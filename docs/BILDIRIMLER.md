@@ -455,9 +455,13 @@ Pencere sonundan 30 dakika sonra (Hobby planında saat esnek) o günün çalış
   haftanın planı yazılmamış bir şube için yöneticilere bildirim denendiğinde yazılır: "… yöneticilere bildirim gitti",
   bildirim açık yönetici cihazı yoksa bilgi; hiçbir cihaza gidemediyse "Vardiya hatırlatması hata" (iş "Kısmen").
 - Stok defterinin adımı (`stokDefteri`, [STOK-DEFTERI.md](STOK-DEFTERI.md) › Dönem mührü) yalnız bir şube için bir şey olduğu
-  sabah yazılır: "Stok defteri: açılış sayımı kesinleşti", "Stok defteri: dönem mühürlendi", "Stok defteri: sayım kesinleşti, mühür
-  bekliyor" (hata değil, iş "Çalıştı" kalır) ya da "Stok defteri hata" (iş "Kısmen"). Şube başına ne olduğu (Tuzla ve Marina ayrı;
-  mühür bekliyorsa nedeni) işin satırının altında yazar.
+  sabah yazılır: "Stok defteri: açılış sayımı kesinleşti", "Stok defteri: dönem mühürlendi", "Stok defteri: mühür bekliyor,
+  yeniden denenecek" (geçici: defter o an başka işlemdeydi ya da dönem okunurken değişti), "Stok defteri: süre yetmedi, sonraki
+  koşuda" (bu ikisi hata değil, iş "Çalıştı" kalır) ya da "Stok defteri hata" (iş "Kısmen": kendiliğinden düzelmeyen engel, ör.
+  maliyeti okunamayan transfer, ya da hata). Şube başına ne olduğu (Tuzla ve Marina ayrı; engelde ne yapılacağı) işin satırının
+  altında yazar; "Kısmen" iletisinde önce hatalar, sonra "Bilgi:" ile notlar. Kendiliğinden yazılan her açılış dondurma ve mühür
+  ayrıca yöneticilere telefon bildirimi olarak gider (hatırlatıcı bildirimi açık cihazlara; kaydı Ödemeler › Son gönderimler'de),
+  zile düşmez.
 
 **İki iş birden durursa** (Vercel Cron hiç tetiklemiyor) e-posta da gidemez; panel zil ve Genel bakış'ta yine söyler
 ama panel açılmazsa kimse görmez. Bunun için isteğe bağlı dış izleme: ücretsiz bir uptime servisine (ör. UptimeRobot,

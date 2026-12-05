@@ -222,6 +222,11 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
   const lastEntryId = async (branchId: string, date: string) =>
     (await db.select({ id: s.stockEntries.id }).from(s.stockEntries).where(and(eq(s.stockEntries.branchId, branchId), eq(s.stockEntries.date, date))).orderBy(asc(s.stockEntries.id))).at(-1)!.id;
   const entryCount = async () => (await db.select({ n: sql<number>`count(*)::int` }).from(s.stockEntries))[0].n;
+  /** Ekrandaki düğmenin gönderdiği: açık dönem ve kapatan sayımın ayı (ekran okunduğu gibi) */
+  const screen = async (branchId: string) => {
+    const seal = (await reader.loadLedgerView(branchId)).seal;
+    return { branchId, periodId: seal?.periodId ?? 0, closingMonth: seal?.closingMonth ?? "" };
+  };
   const periods = (branchId: string) => db.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.branchId, branchId)).orderBy(asc(s.stockLedgerPeriods.id));
   const moveCount = async (branchId: string) => (await db.select({ n: sql<number>`count(*)::int` }).from(s.stockLedgerMoves).where(eq(s.stockLedgerMoves.branchId, branchId)))[0].n;
 
@@ -294,7 +299,7 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     assert.equal(before.length, 1, "Marina'ya bir transfer");
     assert.equal(before[0].estimated, false, "mühürden önce: Tuzla'nın canlı yürüyüşünden");
 
-    const res = await ledger.sealStockLedger({ branchId: "tuzla" });
+    const res = await ledger.sealStockLedger(await screen("tuzla"));
     assert.equal(res.ok, true, !res.ok ? res.error : "");
     const [tDec, tJan] = await periods("tuzla");
     assert.deepEqual([tDec.status, tDec.closingCountMonth, tJan.status, tJan.startsOn], ["muhurlu", "2026-12", "acik", "2027-01-01"]);
@@ -474,7 +479,7 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     at("2027-01-01T12:00:00+03:00");
     const view = await incomingMoves("marina", "2026-12-31");
     assert.equal(view.length, 1);
-    const res = await ledger.sealStockLedger({ branchId: "marina" });
+    const res = await ledger.sealStockLedger(await screen("marina"));
     assert.equal(res.ok, true, !res.ok ? res.error : "");
     const [mDec] = await periods("marina");
     ids.marinaSealed = mDec.id;
@@ -529,7 +534,7 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     at("2027-02-02T12:00:00+03:00");
     const tuzlaBefore = await incomingMoves("tuzla", "2027-01-31");
     assert.ok(tuzlaBefore.length >= 2, "Tuzla'ya Ocak'ta iki transfer (2 ve 15 Ocak)");
-    const m = await ledger.sealStockLedger({ branchId: "marina" });
+    const m = await ledger.sealStockLedger(await screen("marina"));
     assert.equal(m.ok, true, !m.ok ? m.error : "");
     const [, mJan] = await periods("marina");
     assert.equal(mJan.status, "muhurlu");
@@ -546,7 +551,7 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     }
     assert.deepEqual(await core.unreadableSourceTransfers("tuzla", "2027-01-01", "2027-01-31", new Date(), db), []);
 
-    const t = await ledger.sealStockLedger({ branchId: "tuzla" });
+    const t = await ledger.sealStockLedger(await screen("tuzla"));
     assert.equal(t.ok, true, !t.ok ? t.error : "");
     const [, tJan] = await periods("tuzla");
     const tuzlaStored = (await core.loadSealedPeriod(tJan.id))!;

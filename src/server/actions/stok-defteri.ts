@@ -102,16 +102,19 @@ export async function stopStockLedger(input: { branchId: string }) {
  * dönem sayımın kendi katmanlarıyla açılır. Kapanış sayımı açılıştan sonraki ilk TAM ay sonu sayımıdır ve ayı bitmiş olmalıdır.
  * Yalnız defterin kendi tablolarına yazar; hiçbir ayın rakamı değişmez. Yalnız yönetici (müdür ve personel çağıramaz).
  *
- * Düğme (Eldeki stok › Dönem mührü, ST1-6 dilim 2b) ekranda gösterilen açık dönemin kimliğini (`periodId`) gönderir: çift
- * tıklama ya da arada başka bir mühür, sonraki dönemin kapatan sayımı da tamsa, ikinci bir dönemi mühürlemez (ikinci istek
- * "zaten mühürlendi" der). Mühürlenemezse (`bekliyor`: ör. okunamayan transfer) neden kullanıcıya döner; yeniden denenmez
+ * Düğme (Eldeki stok › Dönem mührü, ST1-6 dilim 2b) ekranda gösterilen açık dönemin kimliğini (`periodId`) ve kapatan sayımın
+ * ayını (`closingMonth`) gönderir; ikisi de ZORUNLU. Sunucu mühürleyeceği dönem ve ayla aynı olduğunu kilidin içinde doğrular:
+ * çift tıklama ya da arada başka bir mühür ikinci bir dönemi mühürlemez ("zaten mühürlendi"), arada değişen sayım ekranın
+ * söylemediği bir ayı mühürlemez ("Ekrandaki dönem değişti; sayfayı yenileyin"). Mühürlenemezse (`bekliyor`: engel, kilit
+ * süresi, okunurken değişen dönem) neden kullanıcıya döner; yeniden denenmez
  */
-export async function sealStockLedger(input: { branchId: string; periodId?: number }) {
+export async function sealStockLedger(input: { branchId: string; periodId: number; closingMonth: string }) {
   return attempt(async () => {
     const me = await requireAdmin();
     const branchId = zBranch.parse(input.branchId);
-    const periodId = input.periodId === undefined ? undefined : z.number().int().positive().parse(input.periodId);
-    const res = await sealLedgerPeriod(branchId, { by: me.name, manual: true, periodId });
+    const periodId = z.number().int().positive().parse(input.periodId);
+    const closingMonth = zMonth.parse(input.closingMonth);
+    const res = await sealLedgerPeriod(branchId, { by: me.name, manual: true, expect: { periodId, closingMonth } });
     if (res.status !== "muhurlendi") throw new UserError(res.reason);
     // Mühür yazıldı: bundan sonrası (şube adı, işlem geçmişi) hata verse de kullanıcıya hata dönmez; şube adı okunamazsa
     // geçmişe kimliğiyle yazılır

@@ -32,7 +32,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
-import type { LedgerOpening, LedgerSealSummary } from "../src/lib/stok-defteri";
+import { sealButtonIssue, type LedgerOpening, type LedgerSealSummary } from "../src/lib/stok-defteri";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 import { dalCapabilities } from "./helpers/dal-stub";
@@ -229,6 +229,11 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     await db.insert(s.posDailySales).values({ date, branchId, posName: "LATTE M", productId: latte, qty: lattes, revenue: lattes * 120 });
   }
 
+  /** Ekrandaki düğmenin gönderdiği: açık dönem ve kapatan sayımın ayı (ekran okunduğu gibi) */
+  const screen = async (branchId: string) => {
+    const seal = (await reader.loadLedgerView(branchId)).seal;
+    return { branchId, periodId: seal?.periodId ?? 0, closingMonth: seal?.closingMonth ?? "" };
+  };
   const periods = (branchId: string) => db.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.branchId, branchId)).orderBy(asc(s.stockLedgerPeriods.id));
   const moveCount = async (branchId?: string) => {
     const [{ n }] = await db
@@ -319,16 +324,18 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
       { month: "2026-12", branchId: "marina", ingredientId: sugar, qty: 0.5, factor: 1000 },
     ]);
     at("2026-12-31T20:00:00+03:00");
-    const early = await actions.sealStockLedger({ branchId: "tuzla" });
-    assert.equal(early.ok, false, "Aralık bitmedi");
-    assert.match(!early.ok ? early.error : "", /tam bir ay sonu sayımı yok/);
+    // Ekranın düğmesi basılamaz (kapatan sayım yok); çekirdek de yazmaz
+    assert.match(sealButtonIssue((await reader.loadLedgerView("tuzla")).seal) ?? "", /tam bir ay sonu sayımı yok/, "Aralık bitmedi");
+    const early = await core.sealLedgerPeriod("tuzla", { by: "Yönetici", manual: true });
+    assert.equal(early.status, "bekliyor");
+    assert.match(early.status === "bekliyor" ? early.reason : "", /tam bir ay sonu sayımı yok/);
     // 5 Ocak: Aralık bitti ama sayım 11 Ocak'ta kesinleşir; günlük iş (yöneticinin mührü değil) beklemeli
     at("2027-01-05T12:00:00+03:00");
     const auto = await core.sealLedgerPeriod("tuzla", { by: core.AUTO_SEALER });
     assert.equal(auto.status, "bekliyor");
     assert.match(auto.status === "bekliyor" ? auto.reason : "", /kesinleşmedi \(11\.01\.2027/);
     who.role = "staff";
-    const staff = await actions.sealStockLedger({ branchId: "tuzla" });
+    const staff = await actions.sealStockLedger(await screen("tuzla"));
     assert.equal(staff.ok, false, "yalnız yönetici");
     assert.equal(await moveCount(), 0);
     assert.deepEqual(
@@ -362,6 +369,7 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     const decTotal = await countTotal("tuzla", "2026-12");
 
     // Mühür yazıldıktan sonra şube adı okunamazsa kullanıcıya hata dönmez (mühür yazılmıştır); geçmişe kimliğiyle yazılır
+    const input = await screen("tuzla");
     const realSelect = db.select.bind(db);
     const failing = mock.method(db, "select", (fields?: Record<string, unknown>) => {
       if (fields && Object.keys(fields).length === 1 && fields.name === s.branches.name) throw new Error("şube adı okunamadı (deneme)");
@@ -370,7 +378,7 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     const errors = mock.method(console, "error", () => {});
     let res: Awaited<ReturnType<typeof actions.sealStockLedger>>;
     try {
-      res = await actions.sealStockLedger({ branchId: "tuzla" });
+      res = await actions.sealStockLedger(input);
     } finally {
       failing.mock.restore();
       errors.mock.restore();
@@ -475,9 +483,7 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
   test("ikinci mühür hiçbir şey yazmaz (yeni dönemi kapatacak sayım yok)", async () => {
     at("2027-01-12T12:00:00+03:00");
     const n = await moveCount();
-    const again = await actions.sealStockLedger({ branchId: "tuzla" });
-    assert.equal(again.ok, false);
-    assert.match(!again.ok ? again.error : "", /tam bir ay sonu sayımı yok/);
+    assert.match(sealButtonIssue((await reader.loadLedgerView("tuzla")).seal) ?? "", /tam bir ay sonu sayımı yok/);
     assert.equal((await core.sealLedgerPeriod("tuzla", { by: core.AUTO_SEALER })).status, "bekliyor");
     assert.equal(await moveCount(), n);
     assert.equal((await periods("tuzla")).length, 2);
@@ -675,9 +681,10 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     const logsBefore = (await db.select({ id: s.activityLog.id }).from(s.activityLog).where(eq(s.activityLog.action, "Sürekli stok dönemi mühürlendi"))).length;
     const errors = mock.method(console, "error", () => {});
     logFails.on = true;
+    const marinaInput = await screen("marina");
     let sealedRes: Awaited<ReturnType<typeof actions.sealStockLedger>>;
     try {
-      sealedRes = await actions.sealStockLedger({ branchId: "marina" });
+      sealedRes = await actions.sealStockLedger(marinaInput);
     } finally {
       logFails.on = false;
       errors.mock.restore();

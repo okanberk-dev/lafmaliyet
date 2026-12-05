@@ -740,9 +740,9 @@ export const OP_GUIDES: readonly OpGuide[] = [
     path: "/panel/sayim/eldeki",
     steps: [
       "Stok sayımı › Eldeki stok › şubeyi seçin (Tuzla ya da Marina) › Dönem mührü kartı › Dönemi mühürle (yalnız yönetici).",
-      "Onay penceresi hangi şubenin hangi tarihe kadar kapanacağını söyler: o günlere panelden ve kasadan stok hareketi yazılamaz, o günlerin kaydı iptal edilemez, personel o ayın sayımını değiştiremez; ekrandan geri alınamaz.",
-      "Kapatan tam ay sonu sayımı yoksa (ay bitmedi ya da sayım eksik) düğme basılamaz, nedeni kartta yazar. Mühürlenemezse (ör. okunamayan transfer) neden pencerede yazar.",
-      "Basılmazsa sayım ertesi ayın 11'inde kesinleşir ve dönem o sabahki günlük işte kendiliğinden mühürlenir; sonuç Ayarlar › Günlük işler'de ve kartta (son mühürlü dönem) görünür.",
+      "Onay penceresi hangi şubenin hangi tarihe kadar kapanacağını ve dönemde bekleyen giriş, bekleyen satış ya da gün sonu gelmeyen gün varsa sayılarını söyler (mühürlenince bunlar sayım farkına girer, o döneme sonradan yazılmaz); o günlere panelden ve kasadan stok hareketi yazılamaz, o günlerin kaydı iptal edilemez, personel o ayın sayımını değiştiremez; ekrandan geri alınamaz.",
+      "Kapatan tam ay sonu sayımı yoksa (ay bitmedi ya da sayım eksik) düğme basılamaz, nedeni kartta yazar. Maliyeti okunamayan transfer varsa (gönderen şubenin sürekli stoğu durdurulup yeniden başlatıldı) düğme basılamaz ve dönem kendiliğinden de mühürlenmez: o transfer iptal edilince (Stok sayımı › Mal girişi › Son kayıtlar, yönetici) mühürlenir.",
+      "Engel yoksa ve basılmazsa sayım ertesi ayın 11'inde kesinleşir ve dönem o sabahki günlük işte kendiliğinden mühürlenir (her sabah şube başına bir dönem); yöneticilere bildirim gider, sonuç Ayarlar › Günlük işler'de ve kartta (son mühürlü dönem) görünür.",
     ],
     actions: ["sealStockLedger"],
   },

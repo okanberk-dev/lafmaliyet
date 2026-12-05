@@ -1,12 +1,17 @@
 import "server-only";
 
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 
+import { BRANCH_PARAM } from "@/lib/branches";
+import { businessDate } from "@/lib/cash-report";
 import { monthLabel } from "@/lib/format";
-import { listBranches } from "@/server/branches";
-import { getDb, schema as s, type DB } from "@/server/db";
-import { AUTO_SEALER, finalizeLedgerOpening, sealLedgerPeriod } from "@/server/stok-defteri-muhur";
+import { ledgerWorkByDate, STOCK_LEDGER_PATH } from "@/lib/stok-defteri";
 import { logActivity } from "@/server/actions/log";
+import { listBranches } from "@/server/branches";
+import { loadClosedPeriods } from "@/server/closed-period";
+import { getDb, schema as s, type DB } from "@/server/db";
+import { sendPush } from "@/server/push/send";
+import { AUTO_SEALER, finalizeLedgerOpening, sealLedgerPeriod } from "@/server/stok-defteri-muhur";
 
 /**
  * Sabah işinin sürekli stok adımı (ST1-6 dilim 2b; tasarım docs/planlar/surekli-stok.md §10.1, §18 satır 6-2): açık defter
@@ -14,25 +19,26 @@ import { logActivity } from "@/server/actions/log";
  *
  * 1. açılış sayımı kesinleştiyse ve açılış henüz dondurulmadıysa açılışı dondurur (`finalizeLedgerOpening`);
  * 2. dönemi kapatan sayım kesinleştiyse (ertesi ayın 11'i 05:00 ya da ay Dönem kapanışı ile kapandı; elle değil) dönemi
- *    `otomatik` adıyla mühürler (`sealLedgerPeriod`). Mühürden sonra yeni dönemin kapatan sayımı da kesinleşmişse (iş günlerce
- *    çalışmadı ya da mühür uzun süre bekledi) aynı koşuda o da mühürlenir: iş her koşuda şubeyi yetişmiş duruma getirir, aynı
- *    gün ikinci koşu bir şey yazmaz.
+ *    `otomatik` adıyla mühürler (`sealLedgerPeriod`). **Bir koşuda şube başına en çok bir mühür:** birikmiş dönem varsa
+ *    (iş günlerce çalışmadı ya da mühür uzun süre engellendi) sıradaki dönem sonraki koşuda mühürlenir, adımın notu bunu
+ *    söyler. Aynı dönem iki kez mühürlenmez (çekirdek kilidin içinde yeniden bakar).
  *
- * Kesinleşmemiş sayımda hiçbir şey yazılmaz (iki çekirdek de yazmadan döner). `bekliyor` hata değildir ve aynı koşuda YENİDEN
- * DENENMEZ: okunamayan transferin (durdurulup yeniden başlatılan gönderen) engeli kendiliğinden çözülmez, yalnız o transfer
- * iptal edilince kalkar (plan §18 "Sonraki dilimlere notlar"); nedeni adımın notuna yazılır, ertesi sabah yeniden bakılır.
+ * Ön bakış ucuzdur (`ledgerWorkByDate`: dönem satırı ve kapalı aylar, model yok): kesinleşmiş açılış ya da kesinleşmiş bir ay
+ * yoksa şubeye hiç inilmez (ayın çoğu sabahı). Kesinleşmemiş sayımda hiçbir şey yazılmaz.
  *
- * Şubeler birbirinden yalıtıktır ve sırayla, şube kimliği sırasıyla işlenir: birinin hatası ya da `bekliyor`u öbürünü
- * durdurmaz (Tuzla ve Marina ayrı). Tekrar güvenli: çekirdekler şubenin defter kilidini alır ve dondurulmuş açılışa ya da
- * mühürlü döneme ikinci kez yazmaz. Yazılan her açılış ve mühür işlem geçmişine "Sistem" adıyla düşer.
+ * Mührün `bekliyor` türleri (src/lib/stok-defteri/muhur.ts SealWait): `kesinlesmedi` olağandır, yazılmaz; `gecici` (yarış, kilit
+ * süresi) not olur, ertesi sabah yeniden bakılır; `engel` (maliyeti okunamayan transfer: kendiliğinden çözülmez, o transfer
+ * iptal edilince kalkar) adımı HATA yapar (iş "kısmen": zil ve e-posta). Aynı koşuda yeniden denenmez.
  *
- * Süre: sabah işinin kuyruğu jobStart + 55 sn'de biter (src/server/jobs/capped.ts). `deadlineAt`'ten sonra yeni şubeye ya da
- * yeni mühre başlanmaz; başlanamayan şube `left`'e yazılır (adım hata verir, ertesi sabah yeniden). Sürmekte olan iş `running`
- * (süre dolarsa hangi şubede kaldığı söylenir).
+ * Şubeler birbirinden yalıtıktır ve sırayla, şube kimliği sırasıyla işlenir: birinin hatası ya da bekleyişi öbürünü durdurmaz
+ * (Tuzla ve Marina ayrı). Yazılan her açılış ve mühür işlem geçmişine "Sistem" adıyla düşer ve yöneticilere bildirim gider
+ * (`announce`: bildirim kaydı ve telefon bildirimi). İkisi mühürden ayrı sarılır: düşerse şube hata olmaz, mühür başarıdır.
+ *
+ * Süre: sabah işinin kuyruğu jobStart + 55 sn'de biter (src/server/jobs/capped.ts). `deadlineAt`'ten sonra yeni bir açılış
+ * dondurmaya ya da mühre başlanmaz: yapılacak iş varsa şube "süre yetmedi, sonraki koşuda" notunu alır (hata değil); yapılacak
+ * işi olmayan şube hiçbir şey yazmaz. Sürmekte olan iş `busy`: adım beklenmeden yazılırsa (kuyruk sınırı) o şubede hangi işin
+ * sürdüğü söylenir; o işlem ya tamamlanır ya geri alınır (işlemin boşta süre sınırı), sonucu ertesi sabah görünür.
  */
-
-/** Bir koşuda bir şubede en çok bu kadar mühür (yetişme; normalde 0 ya da 1) */
-const MAX_SEALS_PER_RUN = 3;
 
 export interface LedgerDailyBranch {
   branchId: string;
@@ -40,78 +46,139 @@ export interface LedgerDailyBranch {
   branch: string;
   /** Açılış sayımı bu koşuda dondurulduysa ayı */
   frozen: string | null;
-  /** Bu koşuda mühürlenen dönemlerin kapatan sayım ayları (sırayla) */
-  sealed: string[];
-  /** Sayım kesinleşmiş ama mühür yazılamadı: nedeni (hata değil, aynı koşuda yeniden denenmez) */
+  /** Bu koşuda mühürlenen dönemin kapatan sayım ayı */
+  sealed: string | null;
+  /** Birikmiş dönem: mühürden sonra yeni dönemi kapatan sayım da kesinleşmişse ayı (sonraki koşuda mühürlenir) */
+  next: string | null;
+  /** Geçici bekleyiş (yarış, kilit süresi): nedeni; not, ertesi sabah yeniden */
   waiting: string | null;
+  /** Kendiliğinden çözülmeyen engel: nedeni ve ne yapılacağı; adım hata */
+  blocked: string | null;
+  /** Yapılacak iş vardı ama süre başlatmaya yetmedi (not, sonraki koşuda) */
+  late: boolean;
+  /** Şu an sürmekte olan iş (bitince null): adım beklenmeden yazılırsa hangi işin sürdüğü */
+  busy: "acilis" | "muhur" | null;
   /** Hata metni */
   error: string | null;
 }
 
 export interface LedgerDailyRun {
+  /** Yapılacak işi olabilen şubeler (ön bakış), şube kimliği sırasıyla */
   branches: LedgerDailyBranch[];
-  /** Süre yetmediği için başlanamayan şubelerin adı */
-  left: string[];
-  /** Şu an işlenen şubenin adı (bitince null): süre dolup adım beklenmeden kesilirse hangi şubede kaldığı */
-  running: string | null;
 }
 
 /**
  * Adımı çalıştırır. `run` verilirse sonuç ona yazılır (sabah işi süre dolup beklemeyi bırakırsa o ana kadarkini okur).
- * Hata fırlatmaz: şube başına yakalanır; şubelerin listesi okunamazsa fırlatır (çağıran adımı hata yazar)
+ * Hata fırlatmaz: şube başına yakalanır; açık dönemler okunamazsa fırlatır (çağıran adımı hata yazar)
  */
 export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt?: number; run?: LedgerDailyRun } = {}): Promise<LedgerDailyRun> {
   const db = opts.db ?? getDb();
-  const run: LedgerDailyRun = opts.run ?? { branches: [], left: [], running: null };
+  const run: LedgerDailyRun = opts.run ?? { branches: [] };
+  // `now` her çağrıda yeniden: iş saatlerce sürmez, ama verilmişse (test) aynı an
+  const now = () => opts.now ?? new Date();
   const timeLeft = () => opts.deadlineAt === undefined || Date.now() < opts.deadlineAt;
+  const p = s.stockLedgerPeriods;
   const rows = await db
-    .selectDistinct({ branchId: s.stockLedgerPeriods.branchId })
-    .from(s.stockLedgerPeriods)
-    .where(eq(s.stockLedgerPeriods.status, "acik"))
-    .orderBy(asc(s.stockLedgerPeriods.branchId));
+    .select({ branchId: p.branchId, openingCountMonth: p.openingCountMonth, openingLayers: p.openingLayers })
+    .from(p)
+    .where(eq(p.status, "acik"))
+    .orderBy(asc(p.branchId));
+  if (!rows.length) return run;
+  const closed = Object.keys((await loadClosedPeriods(db)).months);
+  const today = businessDate(now());
   const names = new Map((await listBranches(db)).map((b) => [b.id, b.name]));
-  for (const { branchId } of rows) {
+  for (const row of rows) {
+    const work = ledgerWorkByDate({ openingMonth: row.openingCountMonth, openingFrozen: row.openingLayers !== null, today, closedMonths: closed });
+    if (!work.freeze && !work.seal) continue;
+    const { branchId } = row;
     const name = names.get(branchId) ?? branchId;
-    if (!timeLeft()) {
-      run.left.push(name);
-      continue;
-    }
-    const out: LedgerDailyBranch = { branchId, branch: name, frozen: null, sealed: [], waiting: null, error: null };
+    const out: LedgerDailyBranch = { branchId, branch: name, frozen: null, sealed: null, next: null, waiting: null, blocked: null, late: false, busy: null, error: null };
     run.branches.push(out);
-    run.running = name;
     try {
-      // `now` her çağrıda yeniden: iş saatlerce sürmez, ama verilmişse (test) aynı an
-      const now = () => opts.now ?? new Date();
-      const frozen = await finalizeLedgerOpening(branchId, { now: now(), db });
-      if (frozen.status === "donduruldu") {
-        out.frozen = frozen.month;
-        await logActivity(null, "Sürekli stok açılışı kesinleşti", `${name} · ${monthLabel(frozen.month)} sayımı (günlük iş)`, { branchId });
-      }
-      for (let i = 0; i < MAX_SEALS_PER_RUN; i++) {
+      if (work.freeze) {
         if (!timeLeft()) {
-          run.left.push(name);
-          break;
-        }
-        const res = await sealLedgerPeriod(branchId, { by: AUTO_SEALER, now: now(), db });
-        if (res.status === "muhurlendi") {
-          out.sealed.push(res.closingMonth);
-          await logActivity(
-            null,
-            "Sürekli stok dönemi mühürlendi",
-            `${name} · ${monthLabel(res.openingMonth)} → ${monthLabel(res.closingMonth)} sayımı; kendiliğinden (günlük iş)`,
-            { branchId },
-          );
+          out.late = true;
           continue;
         }
-        // Kesinleşmemiş ya da kapatan sayımı olmayan dönem: olağan, bildirilmez. Öteki bekleyiş nedeniyle yazılır, yeniden denenmez
-        if (res.status === "bekliyor" && !res.notFinal) out.waiting = res.reason;
-        break;
+        out.busy = "acilis";
+        const frozen = await finalizeLedgerOpening(branchId, { now: now(), db }).finally(() => {
+          out.busy = null;
+        });
+        if (frozen.status === "donduruldu") {
+          out.frozen = frozen.month;
+          await announce(db, {
+            branchId,
+            key: `stok-acilis:${frozen.periodId}`,
+            action: "Sürekli stok açılışı kesinleşti",
+            detail: `${name} · ${monthLabel(frozen.month)} sayımı (günlük iş)`,
+            title: `${name}: ${monthLabel(frozen.month)} stok açılışı kesinleşti`,
+            body: "Sayım kesinleşti; defterin açılışı dondu, sonradan sayım değişse de değişmez.",
+          });
+        } else if (frozen.status === "bekliyor" && frozen.wait === "gecici") {
+          out.waiting = `açılış: ${frozen.reason}`;
+        }
       }
+      if (!work.seal) continue;
+      if (!timeLeft()) {
+        out.late = true;
+        continue;
+      }
+      out.busy = "muhur";
+      const res = await sealLedgerPeriod(branchId, { by: AUTO_SEALER, now: now(), db }).finally(() => {
+        out.busy = null;
+      });
+      if (res.status === "muhurlendi") {
+        out.sealed = res.closingMonth;
+        out.next = res.next;
+        await announce(db, {
+          branchId,
+          key: `stok-muhur:${res.periodId}`,
+          action: "Sürekli stok dönemi mühürlendi",
+          detail: `${name} · ${monthLabel(res.openingMonth)} → ${monthLabel(res.closingMonth)} sayımı; kendiliğinden (günlük iş)`,
+          title: `${name}: ${monthLabel(res.closingMonth)} stok dönemi kendiliğinden mühürlendi`,
+          body: "Dönemin hareketleri ve sayım farkı saklandı, yeni dönem açıldı. Ayrıntı Eldeki stok'ta.",
+        });
+      } else if (res.status === "bekliyor" && res.wait === "engel") {
+        out.blocked = res.reason;
+      } else if (res.status === "bekliyor" && res.wait === "gecici") {
+        out.waiting = res.reason;
+      }
+      // `kesinlesmedi` ve `yok`: olağan, yazılmaz
     } catch (e) {
       out.error = (e as Error).message || "bilinmeyen hata";
       console.error("[stok-defteri] günlük iş", { branchId, error: out.error });
     }
-    run.running = null;
   }
   return run;
+}
+
+/**
+ * Kendiliğinden yazılan açılış dondurma ya da mühür: işlem geçmişi ("Sistem") ve yöneticilere bildirim (var olan yol: bildirim
+ * kaydı `notification_log`, Ödemeler › Son gönderimler'de görünür; etkin yöneticilerin bildirim açık cihazlarına, hatırlatıcı
+ * konusuyla telefon bildirimi). Kayıt anahtarı dönem başınadır: aynı dönem için ikinci bildirim gitmez. Hata fırlatmaz:
+ * düşerse günlüğe yazılır, açılış ya da mühür başarı sayılır
+ */
+async function announce(db: DB, a: { branchId: string; key: string; action: string; detail: string; title: string; body: string }): Promise<void> {
+  try {
+    await logActivity(null, a.action, a.detail, { branchId: a.branchId });
+  } catch (e) {
+    console.error("[stok-defteri] günlük iş: işlem geçmişine yazılamadı", { branchId: a.branchId, error: (e as Error).message });
+  }
+  try {
+    const [claimed] = await db
+      .insert(s.notificationLog)
+      .values({ key: a.key, channel: "push", subject: a.title, recipients: "(yöneticiler)", ok: true, branchId: a.branchId })
+      .onConflictDoNothing()
+      .returning({ key: s.notificationLog.key });
+    if (!claimed) return;
+    const admins = await db
+      .select({ id: s.users.id })
+      .from(s.users)
+      .where(and(eq(s.users.role, "admin"), eq(s.users.active, true)));
+    if (!admins.length) return;
+    const url = `${STOCK_LEDGER_PATH}?${BRANCH_PARAM}=${encodeURIComponent(a.branchId)}`;
+    await sendPush("reminders", { kind: "reminders", title: a.title, body: a.body, url, tag: a.key }, { userIds: admins.map((u) => u.id), ttl: 24 * 3600, urgency: "normal" });
+  } catch (e) {
+    console.error("[stok-defteri] günlük iş: bildirim gönderilemedi", { branchId: a.branchId, error: (e as Error).message });
+  }
 }

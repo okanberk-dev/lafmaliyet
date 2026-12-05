@@ -65,8 +65,9 @@ const BACKUP_DEADLINE_MS = 40_000;
 /** Yedek adımının beklenme sınırı: son anın üstüne depoya yazma ve eskileri silme payı; kuyruğun 55 sn'sini aşmaz */
 const BACKUP_CAP_MS = 50_000;
 /**
- * Stok defteri adımının son başlama anı (jobStart'tan sonra): bundan sonra yeni şubeye ya da yeni mühre başlanmaz (bir mühür
- * birkaç saniye sürer, kuyruğun 55 sn'sine pay kalır); başlanamayan şube ertesi sabah
+ * Stok defteri adımının son başlama anı (jobStart'tan sonra): bundan sonra yeni açılış dondurmaya ya da mühre başlanmaz (bir
+ * mühür birkaç saniye sürer, kilit beklemesi en çok 5 sn × kilit; kuyruğun 55 sn'sine pay kalır). Yapılacak işi olan şube "süre
+ * yetmedi, sonraki koşuda" notunu alır (hata değil); işi olmayan şube hiçbir şey yazmaz
  */
 const LEDGER_START_DEADLINE_MS = 40_000;
 
@@ -118,9 +119,12 @@ export async function GET(request: NextRequest) {
   // Sürekli stok defteri (docs/STOK-DEFTERI.md › Dönem mührü; ST1-6 dilim 2b): açılışı kesinleşen şubenin açılışı dondurulur,
   // kapatan sayımı kesinleşen şubenin dönemi kendiliğinden mühürlenir. Paraşüt eşitlemesinden SONRA başlar (o sabah gelen geç
   // fatura mühre girsin), sabah e-postasıyla aynı anda sürer; yalnız burada ve bir kez başlar (extras() iki kez çalışabilir).
-  // Şubeler sırayla ve birbirinden yalıtık (src/server/stok-defteri-gunluk.ts); hata fırlatmaz. Süre dolarsa o ana kadarki
-  // sonuç (`ledgerRun`) ve hangi şubede kaldığı yazılır; yarıda kalan mühür işlemi yazılmaz, ertesi sabah yeniden denenir
-  const ledgerRun: LedgerDailyRun = { branches: [], left: [], running: null };
+  // Şubeler sırayla ve birbirinden yalıtık, koşu başına şube başına en çok bir mühür (src/server/stok-defteri-gunluk.ts); hata
+  // fırlatmaz. Kuyruk sınırında adım beklenmeden o ana kadarki sonuçla (`ledgerRun`) yazılır; o anda süren işlem iptal EDİLMEZ:
+  // ya tamamlanır (yazılır; adımın notu "sürüyordu, sonucu ertesi sabah görünür" der) ya da işlev dondurulursa açık işlem boşta
+  // süre sınırında (15 sn) sunucuda geri alınır, kilit bırakılır. Hangisi olduysa ertesi sabah görünür: mühürlenmiş dönem
+  // ikinci kez yazılmaz, mühürlenmemişse yeniden denenir
+  const ledgerRun: LedgerDailyRun = { branches: [] };
   const ledgerP = capped<LedgerDailyRun | { error: string } | null>(
     runLedgerDailyStep({ deadlineAt: jobStart + LEDGER_START_DEADLINE_MS, run: ledgerRun }).catch((e: Error) => ({ error: e.message })),
     jobStart + JOB_TAIL_DEADLINE_MS - Date.now(),

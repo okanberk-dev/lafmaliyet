@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, isNull, lt, lte, ne } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 
 import { resolvePosLine, siteSlotKey } from "@/lib/asilpos/day";
 import { siteBagli } from "@/lib/branch-features";
@@ -28,6 +29,8 @@ import {
   onHand,
   openingFromSheet,
   recipelessCounted,
+  sealBlockedText,
+  sealEndsOn,
   sheetComplete,
   sheetCounts,
   startIssue,
@@ -38,6 +41,7 @@ import {
   type LedgerOpening,
   type LedgerOutflows,
   type LedgerSealState,
+  type LedgerSealSummary,
   type OnHandLine,
   type PendingEntry,
   type RecipelessLine,
@@ -46,7 +50,7 @@ import {
 } from "@/lib/stok-defteri";
 import { estimateOnlineMonth } from "@/lib/stock-estimate";
 import { productLabel } from "@/lib/waste";
-import { effectiveKip, transferCostsFrom, type StockLedgerKip } from "@/lib/stok-defteri/mal-girisi";
+import { effectiveKip, entryRef, transferCostsFrom, type StockLedgerKip } from "@/lib/stok-defteri/mal-girisi";
 import { ledgerAlerts, type LedgerAlert } from "@/lib/stok-defteri/uyari";
 import { withBranchView } from "@/server/branch-scope";
 import { resolveBranchSetting } from "@/server/branch-settings";
@@ -120,6 +124,69 @@ export function periodEnd(p: Pick<LedgerPeriodRow, "status" | "startsOn" | "stop
         ? monthEnd(`${p.closingCountMonth}-01`)
         : businessDate(now);
   return end < p.startsOn ? addDays(p.startsOn, -1) : end;
+}
+
+/**
+ * Şubeye `[startsOn, endsOn]` içinde gelen (iptal edilmemiş) transferlerden maliyeti okunamayanlar (gönderen şube, gün), güne
+ * göre. Okuyucu gelen transferin maliyetini gönderen şubenin güncel döneminin yürüyüşünden (açık dönemi, yoksa en yenisi:
+ * `open ?? periods[0]`) ya da o günü kapsayan dönem MÜHÜRLÜYSE mühürde saklanan çıkıştan okur (loadLedger; ST1-6 dilim 2a).
+ * Kapsayan dönem ikisi de DEĞİLSE (şube durdurulup yeniden başlatıldı: durdurulan dönemin saklanan kaydı yok) transfer tahmini
+ * fiyatla girerdi; mühür bunlar varken yazmaz (dilim 1 koruması; tasarım §9.3, §18). Kapsayan dönem mühürlü ama çıkış saklanan
+ * kayıtta yoksa ve malzeme o dönemde izleniyorduysa (çıkış mühürden sonra yazılmış: yazım yolları reddeder) yine engellenir.
+ * Gönderen şubede o günü kapsayan dönem hiç yoksa engellenmez. (src/server/stok-defteri-muhur.ts aynı adla yeniden verir)
+ */
+export async function unreadableSourceTransfers(branchId: string, startsOn: string, endsOn: string, now: Date, db: DB = getDb()): Promise<{ fromBranch: string; date: string }[]> {
+  const inn = s.stockEntries;
+  const out = alias(s.stockEntries, "cikan");
+  const rows = await db
+    .select({ date: inn.date, fromBranch: out.branchId, outId: out.id, ingredientId: out.ingredientId, outDate: out.date })
+    .from(inn)
+    .innerJoin(out, and(eq(out.transferKey, inn.transferKey), ne(out.id, inn.id), lt(out.qty, 0)))
+    .where(and(eq(inn.branchId, branchId), eq(inn.kind, "transfer"), gt(inn.qty, 0), gte(inn.date, startsOn), lte(inn.date, endsOn), isNull(inn.voidedAt)));
+  if (!rows.length) return [];
+  const sources = new Map<string, LedgerPeriodRow[]>();
+  const stored = new Set<string>();
+  for (const from of new Set(rows.map((r) => r.fromBranch))) {
+    sources.set(from, await loadLedgerPeriods(from, db));
+    const outs = await loadSealedTransferOuts(
+      from,
+      rows.filter((r) => r.fromBranch === from).map((r) => ({ id: r.outId, ingredientId: r.ingredientId, date: r.outDate })),
+      db,
+    );
+    for (const o of outs) if (o.ref) stored.add(o.ref);
+  }
+  return rows
+    .filter((r) => {
+      const periods = sources.get(r.fromBranch)!;
+      const covering = periods.find((p) => p.startsOn <= r.date && r.date <= periodEnd(p, now));
+      if (!covering) return false;
+      if (covering.status === "muhurlu") {
+        // Okuyucu saklanan çıkışı okur. Saklanan çıkış yoksa: malzeme o dönemde izlenmiyorduysa ya da yeniden sayılmalıysa
+        // (çıkış yürüyüşte de yoktu) güncel dönemdeki gibi tahmini, engellenmez; izleniyorduysa çıkış mühürden sonra yazılmış
+        // demektir (yazım yolları bunu reddeder; eski ya da elle yazılmış satır), maliyet okunamaz, engellenir
+        if (stored.has(entryRef(r.outId))) return false;
+        const line = (covering.summary as LedgerSealSummary | null)?.lines.find((l) => l.ingredientId === r.ingredientId);
+        return !!line && !line.recount;
+      }
+      const read = periods.find((p) => p.status === "acik") ?? periods[0];
+      return covering.id !== read.id;
+    })
+    .map(({ date, fromBranch }) => ({ fromBranch, date }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+}
+
+/**
+ * Mührü durduran, kendiliğinden çözülmeyen engel (ST1-6; tek tanım): dönemin `[startsOn, endsOn]` günlerinde maliyeti
+ * okunamayan gelen transfer varsa sade metni (`sealBlockedText`: hangi şubeden, hangi gün, ne yapılacağı), yoksa null. Mühür
+ * (src/server/stok-defteri-muhur.ts sealLedgerPeriod; `bekliyor` türü `engel`) ve Eldeki stok'un mühür durumu (`LedgerView.seal`)
+ * ikisi de bunu çağırır: ekran ile mühür aynı kuralla karar verir
+ */
+export async function sealBlocker(branchId: string, startsOn: string, endsOn: string, now: Date, db: DB = getDb()): Promise<string | null> {
+  const blocked = await unreadableSourceTransfers(branchId, startsOn, endsOn, now, db);
+  if (!blocked.length) return null;
+  const names = new Map((await listBranches(db)).map((b) => [b.id, b.name]));
+  const first = blocked[0];
+  return sealBlockedText({ from: names.get(first.fromBranch) ?? first.fromBranch, date: first.date, more: blocked.length - 1 });
 }
 
 /** Eldeki stok ekranının ve başlatma eyleminin verisi */
@@ -337,12 +404,24 @@ export async function loadLedger(branchId: string, now: Date = new Date(), opts:
   const kip = effectiveKip(setting.value.kip, source.linked);
   const lastPull = source.linked ? await loadLastPull(source.account) : null;
   const pendingList = rawPending ? buildPendingEntries(rawPending) : [];
-  // Mühür durumu: sealLedgerPeriod'un kullandığı kapatan sayım ve kesinleşme kuralıyla aynı (yöneticinin mührü sayılmaz)
+  // Mühür durumu: sealLedgerPeriod'un kullandığı kapatan sayım, kesinleşme kuralı (yöneticinin mührü sayılmaz) ve engelin ön
+  // denetimiyle aynı (`sealBlocker`: kural tek yerde; engel varken kart kendiliğinden mühür vaat etmez, düğme basılamaz). Mührün
+  // kendi okuması (`through`) ve karşı şubenin iç okuması (`transferCosts: false`) engeli hesaplamaz
   let seal: LedgerSealState | null = null;
   if (open) {
     const closingMonth = periodClosingCount(branchId, open.openingCountMonth, model, thisDay(now));
     const finality = closingMonth ? countFinality({ month: closingMonth, today: thisDay(now), closedMonths: Object.keys((await loadClosedPeriods()).months) }) : null;
-    seal = { periodId: open.id, startsOn: open.startsOn, openingMonth: open.openingCountMonth, closingMonth, finality };
+    const endsOn = closingMonth ? sealEndsOn(closingMonth) : null;
+    const blocked = endsOn && opts.through === undefined && opts.transferCosts !== false ? await sealBlocker(branchId, open.startsOn, endsOn, now) : null;
+    // Bekleyen kayıtlar kapatan dönemin günlerinde (ilk günleri kapanış ayının son gününe kadar): onay penceresi sayılarıyla söyler
+    const pending = endsOn
+      ? {
+          entries: pendingList.filter((e) => !e.info && e.first <= endsOn).length,
+          sales: (flows?.pending ?? []).filter((x) => x.first <= endsOn).length,
+          missingDays: (flows?.missingDays ?? []).filter((d) => d >= open.startsOn && d <= endsOn).length,
+        }
+      : { entries: 0, sales: 0, missingDays: 0 };
+    seal = { periodId: open.id, startsOn: open.startsOn, openingMonth: open.openingCountMonth, closingMonth, finality, blocked, pending };
   }
   const recipeIds = new Set(model.ds.recipeItems.map((r) => r.ingredientId));
   const view: LedgerView = {

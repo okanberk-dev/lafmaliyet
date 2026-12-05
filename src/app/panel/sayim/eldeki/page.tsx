@@ -21,7 +21,7 @@ import { isLineAiKind } from "@/lib/invoice-line-ai";
 import { invoiceToStockText } from "@/lib/stok-defteri/kabul";
 import { negativeBalanceBadge, type StockLedgerKip } from "@/lib/stok-defteri/mal-girisi";
 import { LEDGER_ALERT_LABEL, ledgerAlertStatus, ledgerAlertText, type LedgerAlert } from "@/lib/stok-defteri/uyari";
-import { adminActor, isAdmin } from "@/lib/roles";
+import { adminActor } from "@/lib/roles";
 import {
   invoiceIdOfRef,
   lastSealedNote,
@@ -147,11 +147,11 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
   const canStart = !open && start.month !== null && start.issue === null;
   // Açılış Stok değeri alanının şube kipiyle okunur (§6.3); kişinin Stok sayımı ekranı firma genelindeyse orada başka tutar
   const viewNote = openingViewNote(stockView, branches.filter((b) => b.active).length);
-  // Dönem mührü (ST1-6 dilim 2b): yalnız yönetici (bu dal zaten yalnız yöneticinin; düğmenin kapısı ayrıca gerçek role bakar,
-  // müdür "admin" düzeyinde okusa da görmez). Kapatan sayım varken kart Malzemeler'in üstünde (yapılacak iş), yoksa en altta
+  // Dönem mührü (ST1-6 dilim 2b): yalnız yönetici. Bu dal zaten yalnız yöneticinin (adminActor: müdür ve personel "staff"
+  // düzeyindedir, yukarıdaki personel dalında kalır; öteki yalnız-yönetici ekranları gibi tek kapı `user.role`); eylem ayrıca
+  // requireAdmin. Kapatan sayım varken kart Malzemeler'in üstünde (yapılacak iş), yoksa en altta
   const lastSealed = lastSealedNote(view.periods);
-  const sealCard =
-    isAdmin(user.realRole) && (view.seal || lastSealed) ? <SealCard branchId={branch.id} name={name} seal={view.seal} lastSealed={lastSealed} /> : null;
+  const sealCard = view.seal || lastSealed ? <SealCard branchId={branch.id} name={name} seal={view.seal} lastSealed={lastSealed} /> : null;
   const sealDue = view.seal?.closingMonth != null;
 
   const startCard = !open ? (
@@ -291,8 +291,9 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
 
 /**
  * Dönem mührü (yalnız yönetici; ST1-6 dilim 2b, docs/STOK-DEFTERI.md › Dönem mührü): Dönemi mühürle düğmesi (kapatan tam sayım
- * yoksa basılamaz, nedeni açıklamada), sayımın ne zaman kesinleşip günlük işin ne zaman kendiliğinden mühürleyeceği ve şubenin
- * son mühürlü dönemi (hangi aylar, ne zaman, elle mi kendiliğinden mi). Rakam yok. Personel ve müdür bu kartı görmez
+ * yoksa ya da engel varsa basılamaz, nedeni ve ne yapılacağı açıklamada; engel varken kendiliğinden mühür vaat edilmez), sayımın
+ * ne zaman kesinleşip günlük işin ne zaman kendiliğinden mühürleyeceği ve şubenin son mühürlü dönemi (hangi aylar, ne zaman,
+ * elle mi kendiliğinden mi). Rakam yok (pencerede yalnız bekleyen kayıtların sayısı). Personel ve müdür bu kartı görmez
  */
 function SealCard({ branchId, name, seal, lastSealed }: { branchId: string; name: string; seal: LedgerSealState | null; lastSealed: string | null }) {
   const confirm = seal?.closingMonth ? sealConfirmText({ branch: name, state: { ...seal, closingMonth: seal.closingMonth } }) : null;
@@ -308,6 +309,7 @@ function SealCard({ branchId, name, seal, lastSealed }: { branchId: string; name
               branchId={branchId}
               branchName={name}
               periodId={seal.periodId}
+              closingMonth={seal.closingMonth}
               issue={sealButtonIssue(seal)}
               title={confirm?.title ?? ""}
               lines={confirm?.lines ?? []}

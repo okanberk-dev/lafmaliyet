@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gt, gte, isNull, lt, lte, ne } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { businessDate } from "@/lib/cash-report";
@@ -19,13 +19,12 @@ import {
   type CountFinalReason,
   type LedgerOpening,
   type LedgerSealSummary,
+  type SealWait,
 } from "@/lib/stok-defteri";
-import { entryRef } from "@/lib/stok-defteri/mal-girisi";
 import { closedDaysBetween } from "@/server/closed-days";
-import { loadClosedPeriods } from "@/server/closed-period";
-import { listBranches } from "@/server/branches";
-import { branchStockModel, loadLedger, loadLedgerPeriods, periodClosingCount, periodEnd, type LedgerPeriodRow } from "@/server/data/stok-defteri";
-import { loadSealedTransferIns, loadSealedTransferOuts, loadSealedTransferRows } from "@/server/data/stok-girisleri";
+import { isLockTimeout, loadClosedPeriods } from "@/server/closed-period";
+import { branchStockModel, loadLedger, loadLedgerPeriods, periodClosingCount, sealBlocker, unreadableSourceTransfers, type LedgerPeriodRow } from "@/server/data/stok-defteri";
+import { loadSealedTransferIns, loadSealedTransferRows } from "@/server/data/stok-girisleri";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { ledgerBranchLock, ledgerEntriesStamp, lockLedgerBranches } from "@/server/stok-defteri-muhurlu";
 
@@ -55,6 +54,10 @@ import { ledgerBranchLock, ledgerEntriesStamp, lockLedgerBranches } from "@/serv
  * transfer ettiği şubelerin kilitlerini kimlik sırasıyla alır ve kilidin içinde karşı şubelerin saklı transfer satırlarının
  * damgasına bakar (transferCounterparts): iki şube aynı anda mühürlenirse sonraki öbürünün saklı satırlarıyla yeniden hesaplar.
  *
+ * Süre sınırları (ST1-6 dilim 2b): mühür ve açılış dondurma işlemi her kilit için en çok LEDGER_LOCK_WAIT_MS bekler (şubeler
+ * ve dönem satırı ayrı ayrı), aşarsa işlem geri alınır ve sonuç geçici `bekliyor` olur (hata fırlamaz); işlem boşta en çok
+ * LEDGER_IDLE_LIMIT kalır (işlev kesilip bağlantı açık kalırsa sunucu işlemi geri alır, kilit bırakılır).
+ *
  * Elle stok hareketiyle yarış (ST1-6 dilim 2a): mal girişi, düzeltme, transfer ve iptal aynı kilidi alır ve kilidin içinde
  * mühürlü döneme yazmaz (src/server/stok-defteri-muhurlu.ts). Mühür hesaptan önce ve kilidin içinde dönemin elle hareketlerinin
  * damgasına bakar: arada yazılan ya da iptal edilen kayıt varsa yazmaz (hesap eski kayıtlarla yapıldı, `bekliyor`); kilitten
@@ -73,6 +76,32 @@ export const AUTO_SEALER = LEDGER_AUTO_SEALER;
 /** Saklanan hareketler bu kadar satırlık parçalarla yazılır (sorgunun değişken sınırı) */
 const MOVE_CHUNK = 1000;
 
+/**
+ * Mühür ve açılış dondurma işleminin her kilidi (şubelerin defter kilidi, dönem satırının FOR UPDATE'i) için en çok bekleme
+ * (`lock_timeout`, ms). Kilidi tutanlar kısa yazımlardır: elle stok hareketi ve öbür mührün yalnız yazım kısmı (hesap kilitten
+ * önce yapılır), ikisi de saniyenin altında. 5 sn Dönem kapanışının kilidiyle aynı (src/server/closed-period.ts
+ * PERIOD_LOCK_TIMEOUT; src/server/asilpos/gun-fotografi.ts 10 sn ama orada depo yazımı bekleniyor); sabah işinde son başlama
+ * jobStart + 40 sn, üç kilitte en kötü 15 sn bekleme kuyruğun 55 sn'sini aşmaz. Aşımı geçici `bekliyor` (yönetici yeniden
+ * dener, günlük iş ertesi sabah bakar)
+ */
+export const LEDGER_LOCK_WAIT_MS = 5_000;
+/**
+ * İşlem boşta (ifade yok) en çok bu kadar kalır (`idle_in_transaction_session_timeout`). Mühür işleminin içinde ağ çağrısı yok,
+ * ifadeler arasında yalnız birkaç milisaniyelik hesap var; sabah işi kuyruk sınırında beklemeyi bırakıp yanıt verir ve işlev
+ * dondurulursa açık kalan işlem ve şubenin kilidi en çok bu kadar sürer, sonra sunucu işlemi geri alır. Örnek
+ * src/server/asilpos/gun-fotografi.ts 30 sn (içinde depo çağrısı var); burada daha kısa
+ */
+export const LEDGER_IDLE_LIMIT = "15s";
+
+/** Kilit beklemesi süre sınırına takıldı: işlem geri alındı, hiçbir şey yazılmadı (geçici) */
+export const LEDGER_BUSY_TEXT = "Stok defteri şu an başka bir işlemde (stok hareketi ya da başka bir mühür yazılıyor); biraz sonra yeniden deneyin.";
+
+/** İşlemin başında süre sınırları (SET LOCAL: yalnız bu işlem) */
+async function txLimits(tx: Pick<DB, "execute">, lockWaitMs: number) {
+  await tx.execute(sql.raw(`set local lock_timeout = '${Math.max(1, Math.round(lockWaitMs))}ms'`));
+  await tx.execute(sql.raw(`set local idle_in_transaction_session_timeout = '${LEDGER_IDLE_LIMIT}'`));
+}
+
 export type SealResult =
   | {
       status: "muhurlendi";
@@ -84,13 +113,23 @@ export type SealResult =
       finality: CountFinalReason;
       moves: number;
       summary: LedgerSealSummary;
+      /**
+       * Birikmiş dönem: yeni açılan dönemi kapatan sayım da kesinleşmişse (kendiliğinden mühür kuralıyla, elle değil) ayı; yoksa
+       * null. Günlük iş bir koşuda şube başına tek mühür yazar, bunu "sıradaki dönem sonraki koşuda" diye not eder
+       */
+      next: string | null;
     }
-  /**
-   * Mühürlenecek bir şey yok ya da henüz değil (sebebiyle); hiçbir şey yazılmadı. `notFinal`: dönemi kapatan sayım yok ya da
-   * henüz kesinleşmedi (olağan bekleyiş; günlük iş bunu bildirmez). Öteki `bekliyor`lar sayım kesinleşmişken mührü durdurur
-   * (okunamayan transfer, okunurken değişen dönem): günlük iş nedenini yazar, aynı koşuda yeniden denemez
-   */
-  | { status: "yok" | "bekliyor"; reason: string; notFinal?: true };
+  /** Mühürlenecek dönem yok, dönem bu arada kapandı ya da ekrandaki dönem değişti (sebebiyle); hiçbir şey yazılmadı */
+  | { status: "yok"; reason: string }
+  /** Mühür şimdi yazılmadı (sebebiyle; hiçbir şey yazılmadı). `wait`: nedenin türü (src/lib/stok-defteri/muhur.ts SealWait) */
+  | { status: "bekliyor"; reason: string; wait: SealWait };
+
+/** Okunurken değişen dönem (yarış; geçici) */
+const CHANGED_TEXT = "Dönem okunurken değişti; yeniden deneyin.";
+/** Ekrandaki dönem artık açık değil (çift tıklama, bayat sayfa) */
+const PERIOD_GONE_TEXT = "Bu dönem zaten mühürlendi ya da kapandı; sayfayı yenileyin.";
+/** Ekrandaki kapatan sayımın ayı sunucunun mühürleyeceği aydan farklı */
+export const SCREEN_CHANGED_TEXT = "Ekrandaki dönem değişti; sayfayı yenileyin.";
 
 /** Ay sonu sayımının kesinleştiği iş gününün ekrandaki adı ("11.01.2027") */
 const finalDayText = (month: string) => dateTR(countFinalDay(month));
@@ -100,24 +139,35 @@ const finalDayText = (month: string) => dateTR(countFinalDay(month));
  * kesinleştiyse (ertesi ayın 11'i 05:00, ay Dönem kapanışı ile kapandı ya da `manual`: yöneticinin "Dönemi mühürle"si)
  * dönemin hareketlerini sayım farkıyla `stock_ledger_moves`'a, özeti `summary`'ye yazar, açılışı dondurur (henüz
  * dondurulmadıysa), dönemi `muhurlu` yapar ve sayımın kendi FIFO katmanlarıyla yeni dönemi açar. Tuzla ve Marina ayrı ayrı
- * mühürlenir: yalnız `branchId`'nin dönemine yazılır. `periodId` verilirse yalnız o dönem mühürlenir (ekrandaki düğme:
- * çift tıklama ya da arada başka bir mühür, sonraki dönemin kapatan sayımı da tamsa, ikinci bir dönemi mühürlemesin).
+ * mühürlenir: yalnız `branchId`'nin dönemine yazılır.
+ *
+ * `expect` (ekrandaki düğme): ekranın gösterdiği açık dönem ve kapatan sayımın ayı. Sunucu mühürleyeceği dönem ve ayla aynı
+ * olduğunu kilidin içinde doğrular, değilse yazmaz: çift tıklama ya da arada başka bir mühür ikinci bir dönemi, arada değişen
+ * sayım başka bir ayı mühürlemez. `lockWaitMs`: kilit beklemesi (sınama; varsayılan LEDGER_LOCK_WAIT_MS).
+ *
+ * `bekliyor` türleri (`wait`): `kesinlesmedi` (kapatan sayım yok ya da kesinleşmedi), `gecici` (okunurken değişen dönem, kilit
+ * süresi), `engel` (maliyeti okunamayan gelen transfer; `sealBlocker`, ekranla aynı ön denetim).
  */
-export async function sealLedgerPeriod(branchId: string, opts: { by: string; now?: Date; manual?: boolean; db?: DB; periodId?: number }): Promise<SealResult> {
+export async function sealLedgerPeriod(
+  branchId: string,
+  opts: { by: string; now?: Date; manual?: boolean; db?: DB; expect?: { periodId: number; closingMonth: string }; lockWaitMs?: number },
+): Promise<SealResult> {
   const now = opts.now ?? new Date();
   const db = opts.db ?? getDb();
   const today = businessDate(now);
   const periods = await loadLedgerPeriods(branchId, db);
   const open = periods.find((p) => p.status === "acik") ?? null;
   if (!open) return { status: "yok", reason: sealIssue({ open: false, closing: null, finality: null })! };
-  if (opts.periodId !== undefined && open.id !== opts.periodId) return { status: "yok", reason: "Bu dönem zaten mühürlendi ya da kapandı; sayfayı yenileyin." };
+  // Ekrandaki dönem ve ay: önce ucuz ön bakış (ağır hesaptan önce), asıl denetim kilidin içinde
+  if (opts.expect && open.id !== opts.expect.periodId) return { status: "yok", reason: PERIOD_GONE_TEXT };
 
   const model = await branchStockModel(branchId);
   const closingMonth = periodClosingCount(branchId, open.openingCountMonth, model, today);
-  if (!closingMonth) return { status: "bekliyor", reason: sealIssue({ open: true, closing: null, finality: null })!, notFinal: true };
+  if (opts.expect && closingMonth !== opts.expect.closingMonth) return { status: "yok", reason: SCREEN_CHANGED_TEXT };
+  if (!closingMonth) return { status: "bekliyor", reason: sealIssue({ open: true, closing: null, finality: null })!, wait: "kesinlesmedi" };
   const closed = Object.keys((await loadClosedPeriods(db)).months);
   const finality = countFinality({ month: closingMonth, today, closedMonths: closed, manual: opts.manual });
-  if (!finality) return { status: "bekliyor", reason: sealIssue({ open: true, closing: closingMonth, finality: null, finalDay: finalDayText(closingMonth) })!, notFinal: true };
+  if (!finality) return { status: "bekliyor", reason: sealIssue({ open: true, closing: closingMonth, finality: null, finalDay: finalDayText(closingMonth) })!, wait: "kesinlesmedi" };
 
   const endsOn = sealEndsOn(closingMonth);
   // Elle stok hareketlerinin damgası hesaptan ÖNCE: kilidin içinde yeniden bakılır (yarış, yukarıda)
@@ -128,7 +178,7 @@ export async function sealLedgerPeriod(branchId: string, opts: { by: string; now
   const transferPins = await loadSealedTransferIns(branchId, open.startsOn, endsOn, db);
   const { view, moves } = await loadLedger(branchId, now, { through: endsOn });
   if (!view.current || view.current.id !== open.id || !view.opening || view.through !== endsOn) {
-    return { status: "bekliyor", reason: "Dönem okunurken değişti; yeniden deneyin." };
+    return { status: "bekliyor", reason: CHANGED_TEXT, wait: "gecici" };
   }
   /** Hesabın açılışı dondurulmuş muydu (kilidin içinde yeniden bakılır) */
   const frozenAtRead = view.current.openingLayers !== null;
@@ -136,15 +186,9 @@ export async function sealLedgerPeriod(branchId: string, opts: { by: string; now
   // okunur (§9.3): gönderen şubenin o günü ikisinde de değilse (şube durdurulup yeniden başlatıldı) çıkış hiçbir yürüyüşte yok
   // ve transfer tahmini fiyatla girerdi; böyle bir dönem mühürlenmez. Okumadan SONRA bakılır: bu arada gönderen şube yeniden
   // başlatıldıysa burada görülür
-  const blocked = await unreadableSourceTransfers(branchId, open.startsOn, endsOn, now, db);
-  if (blocked.length) {
-    const names = new Map((await listBranches(db)).map((b) => [b.id, b.name]));
-    const first = blocked[0];
-    return {
-      status: "bekliyor",
-      reason: `Bu dönemde ${names.get(first.fromBranch) ?? first.fromBranch} şubesinden gelen transfer var (${dateTR(first.date)}${blocked.length > 1 ? ` ve ${blocked.length - 1} transfer daha` : ""}) ve gönderen şubenin o günü artık güncel döneminde değil (sürekli stok durdurulup yeniden başlatıldı ya da çıkış o günün mühürlü kaydında yok): transferin maliyeti okunamıyor, bu dönem şimdilik mühürlenmez.`,
-    };
-  }
+  // Engel: kendiliğinden çözülmez (o transfer iptal edilince kalkar); ekran aynı ön denetimi kullanır (sealBlocker)
+  const blocked = await sealBlocker(branchId, open.startsOn, endsOn, now, db);
+  if (blocked) return { status: "bekliyor", reason: blocked, wait: "engel" };
   // Gün sonu gelmeyen günler: okuyucu son günü "bugün" sayıp dışarıda bırakır; dönemin son günü de gelmediyse eklenir
   const missingDays = (view.outflows?.missingDays ?? []).filter((d) => d <= endsOn);
   const lastDay = view.outflows?.lastDay ?? null;
@@ -165,59 +209,76 @@ export async function sealLedgerPeriod(branchId: string, opts: { by: string; now
     transferPins,
   });
 
-  return db.transaction(async (tx) => {
-    // Şubenin ve transfer ettiği şubelerin kilitleri, kimlik sırasıyla (transfer yazımıyla aynı sıra: kilitlenme yok). Karşı şube
-    // aynı anda mühürlenirken birimiz öbürünü bekler ve aşağıdaki yeniden denetimde öbürünün saklı satırlarını görür
-    await lockLedgerBranches(tx, [branchId, ...counterAtRead.branches]);
-    // Kilidin içinde yeniden: başka bir mühür (ya da durdurma) bu arada dönemi kapattıysa ikinci bir şey yazılmaz
-    const [row] = await tx.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.id, open.id)).for("update");
-    if (!row || row.status !== "acik" || row.branchId !== branchId) {
-      return { status: "yok" as const, reason: "Bu dönem bu arada kapandı (mühürlendi ya da durduruldu); yeniden yazılmadı." };
-    }
-    // Hesap `view.opening` ile yapıldı: açılış o okunuşta dondurulmamışken bu arada dondurulduysa (finalizeLedgerOpening)
-    // saklanacak açılış hesaplanandan farklı olabilir; yazılmaz. Dondurulmuş açılış bir daha değişmez (yalnız boşken yazılır)
-    if ((row.openingLayers !== null) !== frozenAtRead) {
-      return { status: "bekliyor" as const, reason: "Dönem okunurken değişti; yeniden deneyin." };
-    }
-    // Hesaptan sonra bu döneme mal girişi, düzeltme, transfer yazıldıysa ya da biri iptal edildiyse hesap eksik: yazılmaz.
-    // Kilit alındı: bundan sonra gelen yazım dönemi mühürlü bulur
-    if ((await ledgerEntriesStamp(tx, branchId, open.startsOn, endsOn)) !== stampAtRead) {
-      return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (bu arada stok hareketi girildi ya da iptal edildi); yeniden deneyin." };
-    }
-    // Hesaptan sonra karşı şube mühürlendiyse (saklı transfer satırı eklendi) hesap eski okumayla yapıldı: yazılmaz. Gönderen
-    // önce mühürlendiyse gelen transfer onun saklı çıkışından, alıcı önce mühürlendiyse çıkış onun saklı girişine sabitlenerek
-    // yeniden hesaplanır (iki şubede çıkış + giriş = 0)
-    if ((await transferCounterparts(tx, branchId, open.startsOn, endsOn)).stamp !== counterAtRead.stamp) {
-      return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (transfer yapılan şube bu arada mühürlendi); yeniden deneyin." };
-    }
-    const sealedAt = new Date();
-    await insertMoves(tx, row, seal.moves);
-    const opening: LedgerOpening = row.openingLayers ?? view.opening!;
-    await tx
-      .update(s.stockLedgerPeriods)
-      .set({ status: "muhurlu", closingCountMonth: closingMonth, summary: seal.summary, openingLayers: opening, sealedAt, sealedBy: opts.by })
-      .where(and(eq(s.stockLedgerPeriods.id, row.id), eq(s.stockLedgerPeriods.status, "acik")));
-    const [next] = await tx
-      .insert(s.stockLedgerPeriods)
-      .values({ branchId, openingCountMonth: closingMonth, startsOn: startsOnFor(closingMonth), status: "acik", openingLayers: seal.nextOpening, createdBy: opts.by })
-      .returning({ id: s.stockLedgerPeriods.id });
-    // Miktarı alıcının saklı girişini tutmayan transfer çıkışı sabitlenmedi (uygulama yollarından oluşmaz): o çiftte iki şubenin
-    // toplamı tutmaz, sessiz kalmasın
-    for (const peer of unpinnedTransferPeers(seal.moves, transferPins)) {
-      console.warn("[stok-defteri] mühür: transfer çıkışı alıcının saklı girişine sabitlenmedi, miktarlar tutmuyor", { branchId, periodId: row.id, ...peer });
-    }
-    return {
-      status: "muhurlendi" as const,
-      periodId: row.id,
-      nextPeriodId: next.id,
-      openingMonth: row.openingCountMonth,
-      closingMonth,
-      endsOn,
-      finality,
-      moves: seal.moves.length,
-      summary: seal.summary,
-    };
-  });
+  // Birikmiş dönem (günlük işin notu): yeni dönemi kapatan sayım da kesinleşmiş mi (kendiliğinden kuralıyla; yazımdan bağımsız)
+  const nextClosing = periodClosingCount(branchId, closingMonth, model, today);
+  const backlog = nextClosing && countFinality({ month: nextClosing, today, closedMonths: closed }) ? nextClosing : null;
+
+  const lockWaitMs = opts.lockWaitMs ?? LEDGER_LOCK_WAIT_MS;
+  try {
+    return await db.transaction(async (tx) => {
+      await txLimits(tx, lockWaitMs);
+      // Şubenin ve transfer ettiği şubelerin kilitleri, kimlik sırasıyla (transfer yazımıyla aynı sıra: kilitlenme yok). Karşı şube
+      // aynı anda mühürlenirken birimiz öbürünü bekler ve aşağıdaki yeniden denetimde öbürünün saklı satırlarını görür
+      await lockLedgerBranches(tx, [branchId, ...counterAtRead.branches]);
+      // Kilidin içinde yeniden: başka bir mühür (ya da durdurma) bu arada dönemi kapattıysa ikinci bir şey yazılmaz
+      const [row] = await tx.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.id, open.id)).for("update");
+      if (!row || row.status !== "acik" || row.branchId !== branchId) {
+        return { status: "yok" as const, reason: opts.expect ? PERIOD_GONE_TEXT : "Bu dönem bu arada kapandı (mühürlendi ya da durduruldu); yeniden yazılmadı." };
+      }
+      // Ekrandaki dönem ve ay (düğme): kilidin içinde, mühürlenecek dönem ve ayla aynı olmalı
+      if (opts.expect && (row.id !== opts.expect.periodId || closingMonth !== opts.expect.closingMonth)) {
+        return { status: "yok" as const, reason: row.id !== opts.expect.periodId ? PERIOD_GONE_TEXT : SCREEN_CHANGED_TEXT };
+      }
+      // Hesap `view.opening` ile yapıldı: açılış o okunuşta dondurulmamışken bu arada dondurulduysa (finalizeLedgerOpening)
+      // saklanacak açılış hesaplanandan farklı olabilir; yazılmaz. Dondurulmuş açılış bir daha değişmez (yalnız boşken yazılır)
+      if ((row.openingLayers !== null) !== frozenAtRead) {
+        return { status: "bekliyor" as const, reason: CHANGED_TEXT, wait: "gecici" as const };
+      }
+      // Hesaptan sonra bu döneme mal girişi, düzeltme, transfer yazıldıysa ya da biri iptal edildiyse hesap eksik: yazılmaz.
+      // Kilit alındı: bundan sonra gelen yazım dönemi mühürlü bulur
+      if ((await ledgerEntriesStamp(tx, branchId, open.startsOn, endsOn)) !== stampAtRead) {
+        return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (bu arada stok hareketi girildi ya da iptal edildi); yeniden deneyin.", wait: "gecici" as const };
+      }
+      // Hesaptan sonra karşı şube mühürlendiyse (saklı transfer satırı eklendi) hesap eski okumayla yapıldı: yazılmaz. Gönderen
+      // önce mühürlendiyse gelen transfer onun saklı çıkışından, alıcı önce mühürlendiyse çıkış onun saklı girişine sabitlenerek
+      // yeniden hesaplanır (iki şubede çıkış + giriş = 0)
+      if ((await transferCounterparts(tx, branchId, open.startsOn, endsOn)).stamp !== counterAtRead.stamp) {
+        return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (transfer yapılan şube bu arada mühürlendi); yeniden deneyin.", wait: "gecici" as const };
+      }
+      const sealedAt = new Date();
+      await insertMoves(tx, row, seal.moves);
+      const opening: LedgerOpening = row.openingLayers ?? view.opening!;
+      await tx
+        .update(s.stockLedgerPeriods)
+        .set({ status: "muhurlu", closingCountMonth: closingMonth, summary: seal.summary, openingLayers: opening, sealedAt, sealedBy: opts.by })
+        .where(and(eq(s.stockLedgerPeriods.id, row.id), eq(s.stockLedgerPeriods.status, "acik")));
+      const [next] = await tx
+        .insert(s.stockLedgerPeriods)
+        .values({ branchId, openingCountMonth: closingMonth, startsOn: startsOnFor(closingMonth), status: "acik", openingLayers: seal.nextOpening, createdBy: opts.by })
+        .returning({ id: s.stockLedgerPeriods.id });
+      // Miktarı alıcının saklı girişini tutmayan transfer çıkışı sabitlenmedi (uygulama yollarından oluşmaz): o çiftte iki şubenin
+      // toplamı tutmaz, sessiz kalmasın
+      for (const peer of unpinnedTransferPeers(seal.moves, transferPins)) {
+        console.warn("[stok-defteri] mühür: transfer çıkışı alıcının saklı girişine sabitlenmedi, miktarlar tutmuyor", { branchId, periodId: row.id, ...peer });
+      }
+      return {
+        status: "muhurlendi" as const,
+        periodId: row.id,
+        nextPeriodId: next.id,
+        openingMonth: row.openingCountMonth,
+        closingMonth,
+        endsOn,
+        finality,
+        moves: seal.moves.length,
+        summary: seal.summary,
+        next: backlog,
+      };
+    });
+  } catch (e) {
+    // Kilit süre sınırında alınamadı: işlem geri alındı, hiçbir şey yazılmadı (geçici)
+    if (isLockTimeout(e)) return { status: "bekliyor", reason: LEDGER_BUSY_TEXT, wait: "gecici" };
+    throw e;
+  }
 }
 
 async function insertMoves(tx: Tx, period: Pick<LedgerPeriodRow, "id" | "branchId">, moves: readonly { ingredientId: number; date: string; kind: LedgerPeriodMoveKind; qty: number; value: number; ref: string | null }[]) {
@@ -258,64 +319,22 @@ export async function transferCounterparts(db: Pick<DB, "select">, branchId: str
   return { branches, stamp: refs.sort().join(",") };
 }
 
-/**
- * Şubeye `[startsOn, endsOn]` içinde gelen (iptal edilmemiş) transferlerden maliyeti okunamayanlar (gönderen şube, gün), güne
- * göre. Okuyucu gelen transferin maliyetini gönderen şubenin güncel döneminin yürüyüşünden (açık dönemi, yoksa en yenisi:
- * `open ?? periods[0]`) ya da o günü kapsayan dönem MÜHÜRLÜYSE mühürde saklanan çıkıştan okur (src/server/data/stok-defteri.ts
- * loadLedger; ST1-6 dilim 2a). Kapsayan dönem ikisi de DEĞİLSE (şube durdurulup yeniden başlatıldı: durdurulan dönemin
- * saklanan kaydı yok) transfer tahmini fiyatla girerdi; mühür bunlar varken yazmaz (dilim 1 koruması; tasarım §9.3, §18).
- * Kapsayan dönem mühürlü ama çıkış saklanan kayıtta yoksa ve malzeme o dönemde izleniyorduysa (çıkış mühürden sonra yazılmış:
- * yazım yolları reddeder) yine engellenir. Gönderen şubede o günü kapsayan dönem hiç yoksa engellenmez
- */
-export async function unreadableSourceTransfers(branchId: string, startsOn: string, endsOn: string, now: Date, db: DB = getDb()): Promise<{ fromBranch: string; date: string }[]> {
-  const inn = s.stockEntries;
-  const out = alias(s.stockEntries, "cikan");
-  const rows = await db
-    .select({ date: inn.date, fromBranch: out.branchId, outId: out.id, ingredientId: out.ingredientId, outDate: out.date })
-    .from(inn)
-    .innerJoin(out, and(eq(out.transferKey, inn.transferKey), ne(out.id, inn.id), lt(out.qty, 0)))
-    .where(and(eq(inn.branchId, branchId), eq(inn.kind, "transfer"), gt(inn.qty, 0), gte(inn.date, startsOn), lte(inn.date, endsOn), isNull(inn.voidedAt)));
-  if (!rows.length) return [];
-  const sources = new Map<string, LedgerPeriodRow[]>();
-  const stored = new Set<string>();
-  for (const from of new Set(rows.map((r) => r.fromBranch))) {
-    sources.set(from, await loadLedgerPeriods(from, db));
-    const outs = await loadSealedTransferOuts(
-      from,
-      rows.filter((r) => r.fromBranch === from).map((r) => ({ id: r.outId, ingredientId: r.ingredientId, date: r.outDate })),
-      db,
-    );
-    for (const o of outs) if (o.ref) stored.add(o.ref);
-  }
-  return rows
-    .filter((r) => {
-      const periods = sources.get(r.fromBranch)!;
-      const covering = periods.find((p) => p.startsOn <= r.date && r.date <= periodEnd(p, now));
-      if (!covering) return false;
-      if (covering.status === "muhurlu") {
-        // Okuyucu saklanan çıkışı okur. Saklanan çıkış yoksa: malzeme o dönemde izlenmiyorduysa ya da yeniden sayılmalıysa
-        // (çıkış yürüyüşte de yoktu) güncel dönemdeki gibi tahmini, engellenmez; izleniyorduysa çıkış mühürden sonra yazılmış
-        // demektir (yazım yolları bunu reddeder; eski ya da elle yazılmış satır), maliyet okunamaz, engellenir
-        if (stored.has(entryRef(r.outId))) return false;
-        const line = (covering.summary as LedgerSealSummary | null)?.lines.find((l) => l.ingredientId === r.ingredientId);
-        return !!line && !line.recount;
-      }
-      const read = periods.find((p) => p.status === "acik") ?? periods[0];
-      return covering.id !== read.id;
-    })
-    .map(({ date, fromBranch }) => ({ fromBranch, date }))
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-}
+/** Maliyeti okunamayan gelen transferler (tek tanım src/server/data/stok-defteri.ts; mührün engeli `sealBlocker`) */
+export { unreadableSourceTransfers };
 
-export type FinalizeOpeningResult = { status: "donduruldu"; periodId: number; month: string; finality: CountFinalReason; value: number } | { status: "yok" | "bekliyor" | "zaten"; reason: string };
+export type FinalizeOpeningResult =
+  | { status: "donduruldu"; periodId: number; month: string; finality: CountFinalReason; value: number }
+  | { status: "yok" | "zaten"; reason: string }
+  /** `wait`: açılış sayımı kesinleşmedi (olağan) ya da kilit süre sınırında alınamadı (geçici) */
+  | { status: "bekliyor"; reason: string; wait: Exclude<SealWait, "engel"> };
 
 /**
  * Açık dönemin açılışını dondurur (§6.3): açılış sayımı kesinleşince (ertesi ayın 11'i 05:00 ya da ay Dönem kapanışı ile
  * kapandı) Stok sayımı'nın o ay için şube kipinde hesapladığı FIFO katmanları dönem satırına (`opening_layers`) yazılır; o
  * ana kadar her okunuşta sayımdan hesaplanır. Dondurulduktan sonra sayımdaki düzeltme ya da geç gelen faturanın dönemsel
- * değerlemesi defterin açılışını değiştirmez. Zaten dondurulmuşsa yazmaz.
+ * değerlemesi defterin açılışını değiştirmez. Zaten dondurulmuşsa yazmaz. Kilit süre sınırında alınamazsa geçici `bekliyor`.
  */
-export async function finalizeLedgerOpening(branchId: string, opts: { now?: Date; db?: DB } = {}): Promise<FinalizeOpeningResult> {
+export async function finalizeLedgerOpening(branchId: string, opts: { now?: Date; db?: DB; lockWaitMs?: number } = {}): Promise<FinalizeOpeningResult> {
   const now = opts.now ?? new Date();
   const db = opts.db ?? getDb();
   const [open] = await db
@@ -327,19 +346,25 @@ export async function finalizeLedgerOpening(branchId: string, opts: { now?: Date
   if (open.openingLayers) return { status: "zaten", reason: "Açılış zaten kesinleşmiş." };
   const month = open.openingCountMonth;
   const finality = countFinality({ month, today: businessDate(now), closedMonths: Object.keys((await loadClosedPeriods(db)).months) });
-  if (!finality) return { status: "bekliyor", reason: `Açılış sayımı ${finalDayText(month)} 05:00'te kesinleşir.` };
+  if (!finality) return { status: "bekliyor", reason: `Açılış sayımı ${finalDayText(month)} 05:00'te kesinleşir.`, wait: "kesinlesmedi" };
   const model = await branchStockModel(branchId);
   const opening = openingFromSheet(model.stockSheet(month), open.startsOn);
-  return db.transaction(async (tx) => {
-    await tx.execute(ledgerBranchLock(branchId));
-    const done = await tx
-      .update(s.stockLedgerPeriods)
-      .set({ openingLayers: opening })
-      .where(and(eq(s.stockLedgerPeriods.id, open.id), eq(s.stockLedgerPeriods.status, "acik"), isNull(s.stockLedgerPeriods.openingLayers)))
-      .returning({ id: s.stockLedgerPeriods.id });
-    if (!done.length) return { status: "zaten" as const, reason: "Açılış bu arada kesinleşti ya da dönem kapandı." };
-    return { status: "donduruldu" as const, periodId: open.id, month, finality, value: opening.value };
-  });
+  try {
+    return await db.transaction(async (tx) => {
+      await txLimits(tx, opts.lockWaitMs ?? LEDGER_LOCK_WAIT_MS);
+      await tx.execute(ledgerBranchLock(branchId));
+      const done = await tx
+        .update(s.stockLedgerPeriods)
+        .set({ openingLayers: opening })
+        .where(and(eq(s.stockLedgerPeriods.id, open.id), eq(s.stockLedgerPeriods.status, "acik"), isNull(s.stockLedgerPeriods.openingLayers)))
+        .returning({ id: s.stockLedgerPeriods.id });
+      if (!done.length) return { status: "zaten" as const, reason: "Açılış bu arada kesinleşti ya da dönem kapandı." };
+      return { status: "donduruldu" as const, periodId: open.id, month, finality, value: opening.value };
+    });
+  } catch (e) {
+    if (isLockTimeout(e)) return { status: "bekliyor", reason: LEDGER_BUSY_TEXT, wait: "gecici" };
+    throw e;
+  }
 }
 
 /** Mühürlü dönem: satırı (özet ve dondurulmuş açılışla) ve saklanan hareketleri, yazıldığı sırayla */

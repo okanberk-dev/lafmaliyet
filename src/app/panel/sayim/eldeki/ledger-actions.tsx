@@ -186,15 +186,18 @@ export function PullInvoicesButton({ branchId }: { branchId: string }) {
 
 /**
  * Dönemi mühürle (yalnız yönetici; ST1-6 dilim 2b, docs/STOK-DEFTERI.md › Dönem mührü). `issue` doluysa (kapatan tam sayım yok,
- * ay bitmedi) düğme basılamaz, nedeni kartta yazar. Onay penceresinin metni sunucuda saf işlevle kurulur (`sealConfirmText`).
- * Düğme ekrandaki açık dönemin kimliğini gönderir: çift tıklama ya da arada başka bir mühür ikinci bir dönemi mühürlemez
- * (sunucu "zaten mühürlendi" der); istek sürerken ikinci tıklama gönderilmez. Mühürlenemezse (`bekliyor`) nedeni pencerede
- * kalır; kendiliğinden yeniden denenmez
+ * ay bitmedi ya da mührü durduran engel var: okunamayan transfer) düğme basılamaz, nedeni kartta ve düğmenin ipucunda yazar
+ * (`sealButtonIssue`: sunucunun mühür kararıyla aynı ön denetim). Onay penceresinin metni sunucuda saf işlevle kurulur
+ * (`sealConfirmText`). Düğme ekrandaki açık dönemin kimliğini ve kapatan sayımın ayını gönderir: çift tıklama ya da arada başka
+ * bir mühür ikinci bir dönemi, arada değişen sayım başka bir ayı mühürlemez (sunucu "zaten mühürlendi" ya da "Ekrandaki dönem
+ * değişti" der); istek sürerken ikinci tıklama gönderilmez. Mühürlenemezse (`bekliyor`) nedeni pencerede kalır; kendiliğinden
+ * yeniden denenmez
  */
 export function SealLedgerButton({
   branchId,
   branchName,
   periodId,
+  closingMonth,
   issue,
   title,
   lines,
@@ -202,6 +205,8 @@ export function SealLedgerButton({
   branchId: string;
   branchName: string;
   periodId: number;
+  /** Ekrandaki kapatan sayımın ayı (yoksa düğme basılamaz) */
+  closingMonth: string | null;
   issue: string | null;
   title: string;
   lines: string[];
@@ -212,12 +217,12 @@ export function SealLedgerButton({
   // Geçiş başlamadan gelen ikinci tıklama (aynı karede) ikinci istek göndermesin
   const sending = useRef(false);
   function confirm() {
-    if (sending.current) return;
+    if (sending.current || !closingMonth) return;
     sending.current = true;
     setFailure(null);
     start(async () => {
       try {
-        const res = await sealStockLedger({ branchId, periodId });
+        const res = await sealStockLedger({ branchId, periodId, closingMonth });
         if (!res.ok) {
           setFailure(res.error);
           return;
@@ -237,7 +242,7 @@ export function SealLedgerButton({
           setFailure(null);
           setOpen(true);
         }}
-        disabled={issue !== null}
+        disabled={issue !== null || !closingMonth}
         title={issue ?? undefined}
       >
         Dönemi mühürle
