@@ -61,7 +61,9 @@ olduğu iş başlamadan koddan bakılır.
      ve Maaşlar o oranla hesaplar" der; SGK uyarısı (`sgkOffLegal`) Maaşlar'ın tersine sürüm 3 aylarını dışlamaz, salt
      okunur aya oran girmeyi söyleyebilir (`src/app/panel/personel/staff-editor.tsx` dışlar). AYARLAR §7 "kayıt bunu henüz
      reddetmiyor" diyor; PR 10-b'den beri reddediyor (`tests/surum3-kapali-ay.test.ts` "şube değişince … reddedilir").
-     SUBE.md "Yazarken hangi şube: gider, personel" tablosunun Personel satırı bu kilidi anmıyor.
+     SUBE.md "Yazarken hangi şube: gider, personel" tablosunun Personel satırı bu kilidi anmıyor. **Düzeltildi (5b, 0.55.2):**
+     Ayarlar cümlesi sürüm 3 ayında bordro kuralını söyler, uyarı Maaşlar'la aynı yardımcıyla (`src/lib/month-settings.ts`
+     `sgkRateMonths`) sürüm 3 aylarını saymaz; AYARLAR §3/§7 ve SUBE Personel satırı güncel.
   3. "Tümü" = Σ şube personel hücreleri süren ayda 1 kuruş ayrılabilir: **doğrulandı ✓.** Hücre başına en çok 1 kuruş
      (geçici test, iki şube, 1–29 açık gün × 4 maaş: sürüm 3'te 348 hücrenin 91'i, sürüm 2'de 75'i ±1 kuruş); ay bitince
      fark yok (`tests/personel-bordro-surum3.test.ts` "Tuzla, Marina ve Tümü ayrı doğru"). Belgede yazmayan: iki hücre aynı

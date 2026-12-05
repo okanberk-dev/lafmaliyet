@@ -13,6 +13,7 @@ import type { Dataset } from "../src/lib/calc/types";
 import {
   sgkOffLegal,
   sgkOffLegalText,
+  sgkRateMonths,
   versionDiff,
   affectedText,
   BASE_MONTH,
@@ -302,6 +303,19 @@ test("SGK uyarısı canlı durumda: Aralık %15,75 kalmışsa 'Açık Aralık 20
   assert.match(text, /Açık Aralık 2026 ayında işveren SGK %15,75, yasal orandan 4 puan farklı/);
   assert.match(text, /Aralık 2026 seçip "şu aydan itibaren" %19,75 girin \(kapalı aylar eski oranla kalır\)/);
   assert.doesNotMatch(text, /Temmuz/);
+});
+
+test("SGK uyarısı hesap kuralı sürümü 3 aylarını saymaz (Ayarlar ve Maaşlar aynı kural): sürüm 3 ayında uyarı yok, sürüm 2 ayında var", () => {
+  const closed = unionClosedMonths(settledLive, []);
+  const rates = rateRow("2099-01", 0.1975); // Aralık ve sonrası %15,75 kalmış
+  // Aralık'tan itibaren sürüm 3: o aylarda oran kullanılmaz, Maaşlar'da salt okunur → "Aralık'ta %19,75 girin" denmez
+  const v3 = Object.fromEntries(LIVE_MONTHS.map((m) => [m, m >= "2026-12"]));
+  assert.equal(sgkOffLegal(rates, sgkRateMonths(LIVE_MONTHS, v3), closed, 0.1975), null);
+  // Aralık sürüm 2'de (sürüm 3 Ocak'tan): uyarı Aralık'ı gösterir
+  const v2 = Object.fromEntries(LIVE_MONTHS.map((m) => [m, m >= "2027-01"]));
+  assert.deepEqual(sgkOffLegal(rates, sgkRateMonths(LIVE_MONTHS, v2), closed, 0.1975), { month: "2026-12", value: 0.1575 });
+  // Sürüm 3 hiç yoksa ay listesi aynen kalır
+  assert.deepEqual(sgkRateMonths(LIVE_MONTHS, {}), LIVE_MONTHS);
 });
 
 test("kapalı ay listesi: hesabı oturmuş aylar ile dönem kapanışının birleşimi, eskiden yeniye ve yinelenmeden", () => {

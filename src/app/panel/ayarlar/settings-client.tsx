@@ -49,7 +49,7 @@ import { ToggleRow } from "@/components/ui/toggle-row";
 import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
 import type { Settings } from "@/lib/calc/types";
 import { monthLabel, num, pct, tl } from "@/lib/format";
-import { isMonthSettingKey, sgkOffLegal, sgkOffLegalText, unionClosedMonths } from "@/lib/month-settings";
+import { isMonthSettingKey, sgkOffLegal, sgkOffLegalText, sgkRateMonths, unionClosedMonths } from "@/lib/month-settings";
 import { cn } from "@/lib/utils";
 import { deleteCategory, saveCategories } from "@/server/actions/products";
 import { restoreSettingChanges, saveSettings } from "@/server/actions/settings";
@@ -103,17 +103,27 @@ export function SettingsForm({
   /**
    * Bordro kuralları: "henüz girilmedi" uyarıları (src/lib/bordro/rules.ts pendingRulesNotice), yılın yasal işveren
    * SGK oranı (Maaşlar'daki oranla farkın açıklaması) ve hesabı oturmuş aylar (Maaşlar'ın "kapalı aylar" listesi;
-   * SGK uyarısı bunu dönem kapanışıyla birleştirir)
+   * SGK uyarısı bunu dönem kapanışıyla birleştirir). `legalMonths`: seçilebilir aylardan hesap kuralı sürümü 3'te
+   * olanlar (o aylarda oran kullanılmaz, Maaşlar'da salt okunur; uyarı onları saymaz), `nowLegal`: bu ay sürüm 3'te mi
    */
-  payroll: { notices: string[]; year: number; legalEmployer: number; fullEmployer: number; settledMonths: string[] };
+  payroll: {
+    notices: string[];
+    year: number;
+    legalEmployer: number;
+    fullEmployer: number;
+    settledMonths: string[];
+    legalMonths: Record<string, boolean>;
+    nowLegal: boolean;
+  };
 }) {
   const [eff, setEff] = useState<Effective>(() => defaultEffective(effectiveMonths));
   // Seçilen ayın kayıtlı ayarları: ay bazlı anahtarlar o ayın değeri, öbürleri bugünkü (docs/AYARLAR.md)
   const saved = useMemo<Settings>(() => ({ ...settings, ...(monthValues[eff.month] ?? {}) }), [settings, monthValues, eff.month]);
-  // İşveren SGK'nın yasal orandan farklı olduğu, son kapalı aydan sonraki en eski açık ay (yalnız bu ay değil; docs/AYARLAR.md §3)
+  // İşveren SGK'nın yasal orandan farklı olduğu, son kapalı aydan sonraki en eski açık ay (yalnız bu ay değil; docs/AYARLAR.md §3).
+  // Hesap kuralı sürümü 3 ayları sayılmaz (Maaşlar'la aynı kural): o aylarda oran kullanılmaz, Maaşlar'da alanlar salt okunur
   const sgkOff = sgkOffLegal(
     Object.fromEntries(effectiveMonths.months.map((m) => [m, monthValues[m]?.isverenSgk])),
-    effectiveMonths.months,
+    sgkRateMonths(effectiveMonths.months, payroll.legalMonths),
     // Ekranın kapalı ayları: hesabı oturmuş aylar (Maaşlar'ın kapalı aylar listesi) ∪ dönem kapanışı (docs/AYARLAR.md §5)
     unionClosedMonths(payroll.settledMonths, effectiveMonths.closed),
     payroll.legalEmployer,
@@ -348,7 +358,10 @@ export function SettingsForm({
           <div className="grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">{PERSONNEL_FIELDS.map(field)}</div>
           {/* Sahibin kararı (30 Kasım 2026): teşvik yok, işveren SGK yasal oran; Maaşlar › SGK oranları'ndan açık en eski aydan girilir */}
           <p className="text-xs leading-5 text-ink-mute">
-            SGK oranları Maaşlar › SGK oranları&apos;nda, ay bazlı; Gelir-gider ve Maaşlar o oranla hesaplar. İşveren SGK bu ay {pct(settings.isverenSgk, 2)}.{" "}
+            SGK oranları Maaşlar › SGK oranları&apos;nda, ay bazlı.{" "}
+            {payroll.nowLegal
+              ? "Bu ay hesap kuralı sürümü 3'te: Gelir-gider ve Maaşlar tam zamanlı personeli bu oranlarla değil, yılın bordro kuralıyla hesaplar; sürüm 1 ve 2 aylarını kendi oranıyla."
+              : `Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar${Object.values(payroll.legalMonths).some(Boolean) ? " (hesap kuralı sürümü 3 aylarında bu oranlar değil, bordro kuralından)" : ""}. İşveren SGK bu ay ${pct(settings.isverenSgk, 2)}.`}{" "}
             {payroll.year} yasal oranı {pct(payroll.legalEmployer, 2)} ({pct(payroll.fullEmployer, 2)} − imalat dışı işyerinde 2 puan Hazine indirimi); ek
             teşvik yok (sahibin kararı).
             {sgkOff ? ` ${sgkOffLegalText(sgkOff, payroll.legalEmployer)}` : ""}

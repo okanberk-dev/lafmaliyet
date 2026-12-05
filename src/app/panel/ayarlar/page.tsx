@@ -529,6 +529,9 @@ async function SettingsContent() {
           fullEmployer: legalSgk.overrideMax ?? legalSgk.value,
           // Maaşlar'ın "kapalı aylar" listesiyle aynı kural (SGK uyarısı ekranlar arası tutarlı olsun)
           settledMonths: sgkSettledMonths(model.ds, nowMonth),
+          // Hesap kuralı sürümü 3 ayları (Maaşlar'la aynı kaynak: motorun yasalBordroAt'ı); SGK uyarısı onları saymaz
+          legalMonths: Object.fromEntries(effectiveMonths.months.map((m) => [m, model.yasalBordroAt(m)])),
+          nowLegal: model.yasalBordroAt(nowMonth),
         }}
       />
       <MonthChangesCard

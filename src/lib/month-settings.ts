@@ -374,6 +374,15 @@ export function sgkOffLegal(
   return null;
 }
 
+/**
+ * sgkOffLegal'ın bakacağı aylar: hesap kuralı sürümü 3 ayları çıkarılır (o aylarda personel maliyeti yasal bordrodan,
+ * SGK oranları bordro kuralından; Maaşlar › SGK oranları'nda alanlar salt okunur, oran girilemez). Maaşlar ve Ayarlar aynı
+ * kuralı okur. `legalMonths`: ay → sürüm 3'te mi (model.yasalBordroAt)
+ */
+export function sgkRateMonths(months: readonly string[], legalMonths: Readonly<Record<string, boolean>>): string[] {
+  return months.filter((m) => legalMonths[m] !== true);
+}
+
 /** sgkOffLegal'ın yönlendirmesi: "Açık Kasım 2026'da işveren SGK %15,75, yasal orandan 4 puan farklı: …" */
 export function sgkOffLegalText(off: { month: string; value: number }, legal: number): string {
   const points = (Math.abs(off.value - legal) * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
