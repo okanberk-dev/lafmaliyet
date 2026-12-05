@@ -67,7 +67,7 @@ export function SiteLinkDialog({
   product: SiteLinkProduct;
   /** Ürünün şimdiki bağlantısı (değiştirirken) */
   current: { siteMenuId: string; slot: SiteMenuSlot } | null;
-  /** Bağlama önizlemesi (ürün kartı verir; eşleştirme ekranında yok): ana şubenin elle fiyatı, kalkacak ileri tarihli şube fiyatları */
+  /** Bağlama önizlemesi: ürün kartı ana şubenin elle fiyatını ve kalkacak ileri tarihli şube fiyatlarını verir, eşleştirme ekranı yalnız ileri tarihli satırları */
   linkPrices?: LinkPricePreview | null;
   onLinked?: (values: LinkedValues) => void;
 }) {

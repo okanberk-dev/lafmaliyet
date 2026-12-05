@@ -22,6 +22,7 @@ import {
   undoRow,
   type CarryPlan,
   type LinkPricePreview,
+  type PlanGroup,
   type SlotMinor,
   type UndoLeft,
 } from "@/lib/site-menu/link-prices";
@@ -30,6 +31,7 @@ import { toMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { logActivity } from "@/server/actions/log";
 import { UserError } from "@/server/actions/util";
 import { getDb, schema as s } from "@/server/db";
+import { isPinOnAddActor } from "@/server/menu/sale-items";
 import { writeBranchRowOf } from "@/server/prices/branch-write";
 import { siteLinkSecret } from "@/server/site-link";
 
@@ -270,7 +272,13 @@ async function homeOwnPrices(db: Reader, home: string | null, productIds: readon
     .from(s.products)
     .where(inArray(s.products.saleItemId, free));
   const prices = await db
-    .select({ saleItemId: s.saleItemBranchPrices.saleItemId, priceMinor: s.saleItemBranchPrices.priceMinor, priceMinorL: s.saleItemBranchPrices.priceMinorL, effectiveFrom: s.saleItemBranchPrices.effectiveFrom })
+    .select({
+      saleItemId: s.saleItemBranchPrices.saleItemId,
+      priceMinor: s.saleItemBranchPrices.priceMinor,
+      priceMinorL: s.saleItemBranchPrices.priceMinorL,
+      effectiveFrom: s.saleItemBranchPrices.effectiveFrom,
+      createdBy: s.saleItemBranchPrices.createdBy,
+    })
     .from(s.saleItemBranchPrices)
     .where(and(inArray(s.saleItemBranchPrices.saleItemId, free), inArray(s.saleItemBranchPrices.branchId, [home])));
   for (const id of new Set(productIds)) {
@@ -281,8 +289,14 @@ async function homeOwnPrices(db: Reader, home: string | null, productIds: readon
     const panelSlot = slots.M.id === id ? "M" : slots.L?.id === id ? "L" : null;
     if (!panelSlot) continue;
     const base = { priceMinor: toMinor(slots.M.price), priceMinorL: slots.L ? toMinor(slots.L.price) : 0 };
-    const bRows = prices.filter((p) => p.saleItemId === itemId).map((p) => ({ priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, effectiveFrom: iso(p.effectiveFrom) }));
+    const mine = prices.filter((p) => p.saleItemId === itemId);
+    const bRows = mine.map((p) => ({ priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, effectiveFrom: iso(p.effectiveFrom) }));
     const facts = branchSlotFacts(base, bRows, t, panelSlot);
+    // Şubeye eklenirken kendiliğinden yazılan sabitleme satırı (pinOnAddActor) bugünkü tabana eşitse elle girilmiş fiyat
+    // değildir: şube tabanı satıyor, bağlanınca sitenin fiyatını alır (10. soru). Tabandan farklıysa şubenin kendi fiyatıdır
+    const ms = (v: Date | string) => Date.parse(iso(v));
+    const rule = mine.filter((p) => ms(p.effectiveFrom) <= t).sort((a, b) => ms(b.effectiveFrom) - ms(a.effectiveFrom))[0];
+    if (facts.own && rule && isPinOnAddActor(rule.createdBy) && facts.priceMinor === (panelSlot === "L" ? base.priceMinorL : base.priceMinor)) continue;
     if (facts.own) out.set(id, { minor: facts.priceMinor, branchName: branch.name, slot: slots.L ? panelSlot : null });
   }
   return out;
@@ -315,6 +329,27 @@ export async function linkPricePreview(db: Reader, productId: number, home: stri
     plans: plans.map((x) => ({ ...x, effectiveFrom: iso(x.effectiveFrom) })),
     alone: rowIds.length === 1,
   };
+}
+
+/**
+ * Eşleştirme'nin toplu önizlemesi (KALANLAR §4 #11 c; saf hesap src/lib/site-menu/link-prices.ts › bulkDroppedPlans): ileri
+ * tarihli panel şube fiyatı olan her bağsız kalemin satırları ve o satırlar. Yalnız okur
+ */
+export async function futurePlanGroups(db: Reader, t: number = Date.now()): Promise<PlanGroup[]> {
+  const bp = s.saleItemBranchPrices;
+  const plans = await db
+    .select({ saleItemId: bp.saleItemId, branchName: s.branches.name, effectiveFrom: bp.effectiveFrom, priceMinor: bp.priceMinor, priceMinorL: bp.priceMinorL })
+    .from(bp)
+    .innerJoin(s.branches, eq(s.branches.id, bp.branchId))
+    .innerJoin(s.saleItems, eq(s.saleItems.id, bp.saleItemId))
+    .where(and(eq(bp.source, "panel"), gt(bp.effectiveFrom, new Date(t)), isNull(s.saleItems.siteMenuId), isNull(s.saleItems.archivedAt)));
+  const ids = [...new Set(plans.map((p) => p.saleItemId))];
+  if (!ids.length) return [];
+  const rows = await db.select({ id: s.products.id, saleItemId: s.products.saleItemId }).from(s.products).where(inArray(s.products.saleItemId, ids));
+  return ids.map((id) => ({
+    rowIds: rows.filter((r) => r.saleItemId === id).map((r) => r.id),
+    plans: plans.filter((p) => p.saleItemId === id).map((p) => ({ branchName: p.branchName, effectiveFrom: iso(p.effectiveFrom), priceMinor: p.priceMinor, priceMinorL: p.priceMinorL })),
+  }));
 }
 
 /**

@@ -193,7 +193,7 @@ Sahibin sözü (29 Kasım 2026): _"Asil yönetim panelinden … ürünü ekledim
   olur, yazılamazsa bağlanmaz ([SUBE.md](SUBE.md) › Hangi şubede satılacak: bağlanırken fiyat; "Siteye bağla" ve Öneriler de aynı çekirdekten).
   Ana şubenin elle girilmiş fiyatı girilen fiyattan farklıysa siteye gitmeden reddedilir; pencere bunu ve kalkacak ileri
   tarihli şube fiyatlarını önceden söyler ([SUBE.md](SUBE.md) › Hangi şubede satılacak: bağlanırken ana şube, bölünme,
-  ileri tarihli fiyat).
+  ileri tarihli fiyat; Eşleştirme'deki toplu bağlama da kalkacak ileri tarihli satırları düğmenin üstünde söyler).
   Kalem sitede açılıp bağlanamazsa kalem sitede kalır: Tekrar dene siteye yeniden gitmeden bağlar,
   ya da Siteye bağla / Site menüsü › Yalnız sitede. Eylem `openExistingOnSite` (`requireAdmin`,
   `src/server/site-menu/create.ts` › `openExistingSiteProduct`).

@@ -1259,8 +1259,14 @@ fiyat ezilirdi (örnek: Tuzla 90 ₺, site 95 ₺ → Tuzla 95 ₺). Bu yüzden 
 ₺'den satmaya devam eder; ileti şubeyi, iki fiyatı ve yapılacak işi söyler (Fiyatlar › Şube fiyatı'ndan fiyatı tabana
 döndürün ya da sitedeki fiyatı 90 ₺ yapın). "Sitede aç ve bağla" girilen fiyatla siteye gitmeden reddeder (kalem sitede
 sahipsiz kalmaz); 90 ₺ girilirse açılır ve bağlanır. Elle fiyat yoksa ya da sitedekine eşitse ret yok: Tuzla sitedeki
-fiyatı alır (10. soru). Ana şube kalemin menüsünde değilse (satmıyor) ret yok. Öbür şubelerin elle fiyatı yukarıdaki gibi
-sitede kendi satırı olur. Kural `homeOwnRefusals`.
+fiyatı alır (10. soru). Ana şube kalemin menüsünde değilse (satmıyor) ret yok. Şubeye eklenirken kendiliğinden yazılan
+sabitleme satırı (Kim "Ad (şubeye eklenirken)") bugünkü tabana eşitse elle fiyat sayılmaz: şube tabanı satıyordu, sitedeki
+fiyatı alır (önce Marina'da açılıp sonra Tuzla'ya eklenen ürün); taban sonradan değiştiyse o satır şubenin kendi fiyatıdır,
+ret geçerli. Öbür şubelerin elle fiyatı yukarıdaki gibi sitede kendi satırı olur. Kural `homeOwnRefusals`.
+
+### Bağlanırken bölünme ve ileri tarihli fiyat (6 Aralık 2026)
+
+Üstteki bölümün devamı (sorular 10 ve 11, "Panelde girilen şube fiyatı ezilmez").
 
 **Bölünme (yalnız bir boy bağlanır):** iki boylu bağsız kalemin yalnız M'si bağlanınca M bağlı kaleme geçer, L eski
 kalemde tek başına kalır. Tek satırlı bağsız kalemde L kalemin tek fiyatıdır (M yuvası); önceden kalemin şube satırlarının
@@ -1270,6 +1276,15 @@ işlemde kalemin şube satırları L'nin değerine çevrilir (`keepLoneLPrices`)
 bugünkü boylarıyla okur). Yalnız L bağlanırsa kalan M'nin satırları zaten doğru, dokunulmaz. Göç yok: daha önce bölünmüş
 kalemlere dokunulmadı.
 
+**Bölünmenin geri dönüşü:** M'nin bağı kalkınca (Bağlantıyı kaldır ya da site kalemi silinip eşitleme koşunca) M aynı
+adlı tek L'li kaleme geri katılır; aynı işlemde satırlar iki boy biçimine döner (`restoreLoneLPrices`): L'nin kendi
+fiyatı olan satır {M: M'nin bugünkü fiyatı, L: eski değer} olur. M'nin bugünkü fiyatı şubenin bağlı kalemdeki fiyatıdır
+(sitenin son fiyatı panelin başlangıcı olur; Marina'nın sitedeki 120 ₺'si). Şubede L tabanı izliyorsa ve M'nin bugünkü
+fiyatı tabanından farklıysa o an {M, L taban} satırı yazılır. Örnek: taban 95/110, Marina 120/140, yalnız M bağlandı
+(L 140), sonra bağ kalktı → Marina 120/140, Tuzla 95/110; Tuzla'nın elle 95/100'ü 95/100'e döner. Tek başına açılmış
+L'nin kalemine yeni bir M ürünü katılınca da aynı çevrim yapılır (M tabandan satar, L kendi fiyatında kalır). Bağsız başka
+kalemden gelen M (ad değişikliği) bağlama yolu değildir, eskisi gibi kalır.
+
 **İleri tarihli panel fiyatları:** kalem bağ alınca (ya da boşalıp kapanınca) panelin anı gelmemiş şube satırları kalkar
 (`dropFuturePanelPrices`). Korunmaz: bağlı kalemin şube fiyatı sitenindir, o satırlar bağlı kalemde okunmaz ve panelden
 iptal edilemezdi; "ezilmez" kararı yürürlükteki fiyatı korur, anı gelmemiş satır yürürlükte değildir; siteye taşımak (ana
@@ -1277,8 +1292,11 @@ iptal edilemezdi; "ezilmez" kararı yürürlükteki fiyatı korur, anı gelmemi�
 ürün kartının bağlama önizlemesi (Siteye bağla, Öneriyi bağla, Sitede aç ve bağla) kaç satırın kalkacağını ve hangileri
 olduğunu söyler; sonuç iletisi ve İşlem geçmişi ("Site menüsüne bağlandı", "Ürün sitede açıldı ve bağlandı") kalkanları
 yazar ("1 ileri tarihli şube fiyatı kalktı (Marina: 7 Aralık 05:00 130 ₺) …"). Bölünmede kalan boyun satırları kalkmaz,
-kalan boyun fiyatına çevrilir. Önizleme `linkPricePreview` ve `linkPreviewNotes`; Site menüsü › Eşleştirme'nin
-penceresinde önizleme yok, sonuç iletisi var.
+kalan boyun fiyatına çevrilir. Önizleme `linkPricePreview` ve `linkPreviewNotes`. Site menüsü › Eşleştirme'de seçili
+öneriler bağlanırsa kalkacak satırlar "Önerileri bağla" düğmesinin üstünde önceden yazılır (seçim değiştikçe;
+`futurePlanGroups` ve `bulkDroppedPlans`: kalemin bütün satırları aynı site kalemine bağlanıyorsa kalkar, bölünecek
+kalemde kalmaz); bu ekrandan açılan Siteye bağla penceresi de ileri tarihli satırları söyler (ana şubenin elle fiyatını
+yalnız ürün kartının penceresi önceden söyler, bağlama ikisinde de denetler).
 
 ### Alanlar: Ödemeler, Nakit planı, Tedarikçiler, Komisyon (parça 4)
 

@@ -15,7 +15,7 @@ import {
 import { BOUND_BRANCHES_TEXT, planPanelBranchPrice } from "@/lib/menu/branches";
 import { posMenuKasaKey, posMenuStateKey } from "@/lib/menu/pos-menu";
 import { AYNA_ANA_SUBE, planSiteFiyatAynasi, siteAdi, type SiteKopyaFarki } from "@/lib/menu/site-aynasi";
-import type { BranchPriceSet, SlotPrices } from "@/lib/prices/branch";
+import { branchPriceAt, type BranchPriceSet, type SlotPrices } from "@/lib/prices/branch";
 import { pinRow } from "@/lib/prices/pin";
 import { LAST_BRANCH_TEXT } from "@/lib/site-menu/listed";
 import { siteBranchPriceSchema, type SiteBranchPrice } from "@/lib/site-menu/schema";
@@ -606,6 +606,58 @@ export async function keepLoneLPrices(tx: Tx, hadM: readonly number[]): Promise<
 }
 
 /**
+ * keepLoneLPrices'ın tersi (KALANLAR §4 #11 b): bağsız M, satırı yalnız bağsız bir L olan kaleme geri katılıyor. Tek
+ * satırlı kalemde satırların M'si L'nin fiyatıdır (bölünmede çevrildi ya da L tek başına açıldı); M katılınca okuyucular
+ * M'yi M'nin, L'yi L'nin yerinden okur. Yalnız M bağlı kalemden (bağı kalktı: Bağlantıyı kaldır ya da site kalemi silindi)
+ * ya da hiçbir kalemden (yeni ürün) geliyorsa: bağsız başka kalemden gelişi (ad değişikliği) bağlama yolu değildir,
+ * eskisi gibi kalır
+ */
+function joinsLoneL(row: Row, current: SaleItemState<Row> | null, to: SaleItemState<Row>): boolean {
+  if (row.siteMenuId !== null || row.size === "L" || to.siteMenuId !== null) return false;
+  if (to.rows.length !== 1 || to.rows[0].size !== "L" || to.rows[0].siteMenuId !== null) return false;
+  return current === null || current.siteMenuId !== null;
+}
+
+/**
+ * Satırları iki boy biçimine döndürür (joinsLoneL): L'nin kendi fiyatı olan satır {M: M'nin bugünkü fiyatı, L: eski
+ * değer} olur; "tabana dön" satırı aynı kalır. M'nin bugünkü fiyatı şube şube önceki kalemdendir (bağlı kalemde sitenin
+ * satırları, loadBranchMenu'nun kuralı; yoksa M'nin tabanı): bağ kalkınca sitenin son fiyatı panelin başlangıcı olur.
+ * Şubede `now` anında L tabanı izliyorsa (satır yok ya da "tabana dön") ve M'nin bugünkü fiyatı tabanından farklıysa
+ * (Marina'nın sitedeki 120 ₺'si) `now` anına {M, L taban} satırı yazılır. Kalemin satırları değiştiği için `rev` ve
+ * şubelerin işareti syncSaleItems'ta artar
+ */
+async function restoreLoneLPrices(tx: Tx, targetId: number, productId: number, current: SaleItemState<Row> | null, now: Date): Promise<void> {
+  const p = s.saleItemBranchPrices;
+  const [prod] = await tx.select({ price: s.products.price }).from(s.products).where(eq(s.products.id, productId)).limit(1);
+  if (!prod) return;
+  const mBase = toMinor(prod.price);
+  const t = now.getTime();
+  const cols = { branchId: p.branchId, priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, effectiveFrom: p.effectiveFrom, source: p.source };
+  const rulesOf = (rows: { branchId: string; priceMinor: number | null; priceMinorL: number; effectiveFrom: Date }[], b: string) =>
+    rows.filter((r) => r.branchId === b).map((r) => ({ priceMinor: r.priceMinor, priceMinorL: r.priceMinorL, effectiveFrom: iso(r.effectiveFrom) }));
+  const mNow = new Map<string, number>();
+  if (current) {
+    const prev = (await tx.select(cols).from(p).where(eq(p.saleItemId, current.id))).filter((r) => !(current.siteMenuId !== null && r.source === "panel"));
+    for (const b of new Set(prev.map((r) => r.branchId))) mNow.set(b, branchPriceAt({ priceMinor: mBase, priceMinorL: 0 }, rulesOf(prev, b), t).priceMinor);
+  }
+  const rows = await tx.select(cols).from(p).where(eq(p.saleItemId, targetId));
+  for (const b of new Set([...rows.map((r) => r.branchId), ...mNow.keys()])) {
+    const m = mNow.get(b) ?? mBase;
+    const lNow = branchPriceAt({ priceMinor: 1, priceMinorL: 0 }, rulesOf(rows, b), t).from !== null;
+    await tx
+      .update(p)
+      .set({ priceMinorL: sql`${p.priceMinor}`, priceMinor: m })
+      .where(and(eq(p.saleItemId, targetId), eq(p.branchId, b), isNotNull(p.priceMinor)));
+    if (!lNow && m !== mBase) {
+      await tx
+        .insert(p)
+        .values({ saleItemId: targetId, branchId: b, priceMinor: m, priceMinorL: 0, effectiveFrom: now, source: "site", createdBy: "laffogato.net", createdAt: now })
+        .onConflictDoUpdate({ target: [p.saleItemId, p.branchId, p.effectiveFrom], set: { priceMinor: m, priceMinorL: 0 } });
+    }
+  }
+}
+
+/**
  * Kalemin adı ve kategorisi satırlarından: bağsız kalemde ad satırın adı; kategori her kalemde ana satırınki. Yalnız
  * biri gerçekten değişiyorsa yazar: `updated_at` kasaya gider (`updatedAt`), kalemi değiştirmeyen eşitleme (her reçete
  * kaydı) onu yenilerse menü ucu işaret oynamadan değişen içerik görür (yanlış "kaçan yazım" uyarısı, gereksiz çekim)
@@ -685,6 +737,8 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
       // Var olan kaleme satır taşınıyor (M'nin yanına L, ikinci yuva): ona dokunmadan önceki hâli de alınır. Yoksa hedef
       // "yeni açıldı" sayılır, kasaya giden alanı (priceMinorL) değiştiği hâlde `rev`'i artmazdı
       if (!before.has(target) && !created.has(target)) for (const [k, v] of await menuSignatures(tx, [target])) before.set(k, v);
+      const to = states.find((st) => st.id === target);
+      if (to && joinsLoneL(row, current, to)) await restoreLoneLPrices(tx, target, row.id, current, now);
     } else if (choice.kind === "retarget") {
       target = current!.id;
       const name = choice.siteMenuId ? ((await siteItemName(tx, choice.siteMenuId)) ?? row.name) : row.name;
@@ -877,7 +931,10 @@ export async function setSaleItemBranches(
 }
 
 /** P5-Ş1 satırının "Kim"i: Fiyatlar › Geçmiş'te nereden geldiği görünür */
-export const pinOnAddActor = (by: string) => `${by} (şubeye eklenirken)`;
+const PIN_ON_ADD_SUFFIX = " (şubeye eklenirken)";
+export const pinOnAddActor = (by: string) => `${by}${PIN_ON_ADD_SUFFIX}`;
+/** Satır şubeye eklenirken kendiliğinden yazıldı (pinOnAddActor; elle girilmedi) */
+export const isPinOnAddActor = (by: string | null) => by !== null && by.endsWith(PIN_ON_ADD_SUFFIX);
 
 /**
  * P5-Ş1: başka şubede satılan kaleme açılan şubenin bugünkü fiyatı kendi satırına (setSaleItemBranches). `onBefore`:

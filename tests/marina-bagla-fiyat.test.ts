@@ -16,6 +16,8 @@ import {
   carryUndoFailedText,
   droppedPlansText,
   linkPreviewNotes,
+  bulkDroppedPlans,
+  bulkPlansNote,
   panelOwnPrice,
   planCarry,
   undoRow,
@@ -134,4 +136,35 @@ test("önizleme: ana şubenin elle fiyatı sitedekinden farklıysa 'bağlanmaz' 
   assert.match(plain(whole[0].text), /^Bağlanınca 1 ileri tarihli şube fiyatı kalkar \(Marina: 7 Aralık 05:00 130 ₺\)/);
   assert.deepEqual(linkPreviewNotes({ ...p, alone: true }, [], false).map((n) => n.tone), ["warn"], "tek satırlı kalem bağ alır");
   assert.deepEqual(linkPreviewNotes({ home: null, plans: [], alone: true }, [{ productId: 1, siteMinor: 1 }], true), []);
+});
+
+test("toplu önizleme: kalemin bütün satırları aynı site kalemine bağlanıyorsa ileri tarihli satırları kalkar; bölünmede, başka kaleme ya da seçilmeyince kalmaz", () => {
+  const marina = { branchName: "Marina", effectiveFrom: "2026-12-07T02:00:00.000Z", priceMinor: 13_000, priceMinorL: 0 };
+  const tuzla = { branchName: "Tuzla", effectiveFrom: "2026-12-08T02:00:00.000Z", priceMinor: 10_000, priceMinorL: 11_500 };
+  const groups = [
+    { rowIds: [1], plans: [marina] },
+    { rowIds: [2, 3], plans: [tuzla] },
+  ];
+  assert.deepEqual(bulkDroppedPlans(groups, [{ productId: 1, siteMenuId: "a" }]), [marina], "tek satırlı kalem (Marina)");
+  assert.deepEqual(bulkDroppedPlans(groups, [{ productId: 2, siteMenuId: "b" }]), [], "yalnız M: bölünür (Tuzla'nın satırı kalır)");
+  assert.deepEqual(
+    bulkDroppedPlans(groups, [
+      { productId: 2, siteMenuId: "b" },
+      { productId: 3, siteMenuId: "c" },
+    ]),
+    [],
+    "iki boy ayrı kalemlere: bağ almaz",
+  );
+  assert.deepEqual(
+    bulkDroppedPlans(groups, [
+      { productId: 2, siteMenuId: "b" },
+      { productId: 3, siteMenuId: "b" },
+    ]),
+    [tuzla],
+    "iki boy aynı kaleme (Tuzla)",
+  );
+  assert.equal(bulkPlansNote([]), null);
+  const n = bulkPlansNote([marina, tuzla])!;
+  assert.equal(n.tone, "warn");
+  assert.match(plain(n.text), /^Seçilenler bağlanırsa 2 ileri tarihli şube fiyatı kalkar \(Marina: 7 Aralık 05:00 130 ₺; Tuzla: 8 Aralık 05:00 M 100 ₺, L 115 ₺\)/);
 });

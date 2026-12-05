@@ -137,6 +137,35 @@ export function linkPreviewNotes(p: LinkPricePreview, links: readonly { productI
   return out;
 }
 
+/** Bağsız kalemin satırları ve ileri tarihli panel şube fiyatları (Eşleştirme'nin toplu önizlemesi; sunucu futurePlanGroups) */
+export interface PlanGroup {
+  rowIds: number[];
+  plans: DroppedPlan[];
+}
+
+/**
+ * Seçili öneriler bağlanınca kalkacak ileri tarihli şube fiyatları (KALANLAR §4 #11 c; bağlamanın kendi hesabı
+ * src/server/site-menu/link.ts › droppedPlans): kalemin bütün satırları aynı site kalemine bağlanıyorsa kalem bağ alır,
+ * satırları kalkar; yalnız bir kısmı bağlanıyorsa kalem bölünür, satırlar kalan boyla kalır
+ */
+export function bulkDroppedPlans(groups: readonly PlanGroup[], links: readonly { productId: number; siteMenuId: string }[]): DroppedPlan[] {
+  const to = new Map(links.map((l) => [l.productId, l.siteMenuId]));
+  return groups.flatMap((g) => {
+    const ids = new Set(g.rowIds.map((id) => to.get(id)));
+    return ids.size === 1 && !ids.has(undefined) ? g.plans : [];
+  });
+}
+
+/** Toplu bağlamadan önce söylenecek uyarı (bulkDroppedPlans); kalkacak satır yoksa null */
+export function bulkPlansNote(plans: readonly DroppedPlan[]): LinkPreviewNote | null {
+  if (!plans.length) return null;
+  return {
+    tone: "warn",
+    title: "İleri tarihli şube fiyatları kalkar",
+    text: `Seçilenler bağlanırsa ${plans.length} ileri tarihli şube fiyatı kalkar (${plansList(plans)}): bağlı ürünün şube fiyatı sitenindir. Gerekirse bağladıktan sonra Fiyatlar'dan yeniden planlayın.`,
+  };
+}
+
 /** Sitedeki satırın "Kim"i: Fiyatlar › Geçmiş'te nereden geldiği görünür */
 export const carryActor = (by: string) => `${by} (siteye bağlanırken)`;
 /** Bağlama kurulamayınca yazılan satırı geri alan satırın "Kim"i */
