@@ -446,6 +446,8 @@ personele hiç gitmez. Oda hangi gün ve saatte dolu, hangisinde boş:
 | Son dakika iptal | Başlangıçtan önceki 24 saat içinde ya da sonra iptal edilen rezervasyonlar ÷ rezervasyonlar (iptaller dahil; ödeme sayfasında süresi dolan tutma rezervasyon değil). Anı bilinmeyen iptal ayrı sayılır, "son dakika" sayılmaz |
 | Kaç gün önceden | Sitede rezervasyonun yapıldığı gün ile oturumun iş günü arasındaki fark: ortalama, ortanca ("yarısı en çok 2 gün önceden"), aynı gün payı. Rezervasyonsuz oturumlar girmez |
 
+### Doluluk ekranında dönem, ızgara ve oda saatleri
+
 - **Dönem:** son 4 hafta (varsayılan), son 12 hafta ya da takvim ayı. Bugün hiç sayılmaz (yarım kalan akşam her
   karşılaştırmayı kötü gösterirdi); içinde bulunulan ay dünkü güne kadar. Sayılar dönemde başlayan oturumlardan,
   dakikalar döneme kırpılarak.
@@ -463,6 +465,9 @@ personele hiç gitmez. Oda hangi gün ve saatte dolu, hangisinde boş:
   başlangıç 23:00); ekranın altındaki Veri ve ayarlar › Değiştir.
   Kapanış gece yarısını geçebilir (en geç 05:00). Değişiklik geçmiş aylara da uygulanır, işlem geçmişine düşer
   (`integration_state` › `karaoke.hours`).
+
+### Geçmişin siteden alınması, iptal anı ve eksikler
+
 - **Geçmişi siteden al:** panelin karaoke bağlantısı 21 Ekim 2026'da kuruldu; öncesi için düğme sitenin aynı imzalı
   ucunu (`GET /api/panel/karaoke?from&to`; site geçmiş tarihleri de verir, istek başına en çok 400 gün) Ocak 2026'dan
   bugünden iki gün öncesine kadar takvim ayı ay ay, en yeniden okur. En çok 45 sn sürer; yetmezse **Devam et**

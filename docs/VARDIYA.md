@@ -43,6 +43,9 @@ Sahibin isteği (22 Kasım 2026): "Asil yönetim paneline de vardiya ayarlama di
   boş satırı yok sayılır. Hesabın adı okunmaz, hata metni her nedende aynı (hesabın var olup olmadığını söylemez):
   önceden müdür kimlik kimlik satır gönderip bütün hesapların adını kendi planında okur, sonra o kişilere "Vardiyanız
   değişti" gönderebilirdi (`src/server/vardiya/store.ts` › `shiftAccounts`; test `tests/roller-db.test.ts`).
+
+### Kutulara yazım, kaydetme ve kopyalama
+
 - **Kutular yazılır:**
 
   | Yazılan | Anlamı |
@@ -65,6 +68,9 @@ Sahibin isteği (22 Kasım 2026): "Asil yönetim paneline de vardiya ayarlama di
 - **Geçen haftayı kopyala:** geçen haftanın planı yalnız **boş** kutulara kopyalanır (yazılmış kutunun üstüne yazmaz);
   kaydedilene kadar taslaktır.
 - **Toplamlar:** satırın sonunda kişinin haftalık saati ("37,5 sa"), altta gün gün çalışan sayısı ve haftanın toplamı.
+
+### Kimler listede görünür, telefonda ve personelde ekran
+
 - **Boş bırakılan listede yazmaz** (sahibin isteği, 23 Kasım 2026: "boş bıraktıklarım da hiç listede yazmasın";
   `listedRows`): ızgarada yalnız haftasına bir şey yazılmış kişiler durur; haftası boş personel listenin altındaki
   **Bu hafta yazılmayanlar** düğmelerindedir, dokununca listeye girer ve ilk kutusuna gidilir. Telefonda liste günlüktür:

@@ -216,6 +216,8 @@ listesini işletme kapalıysa (işletme geneli işaret ya da o gün açık her �
 Tuzla'nın eksik listesini susturmaz. E-postada kapalı işaretli şubede günün izi varsa (o şubenin kasa raporu ya da
 başlamış listesi) eksikler yine yazılır.
 
+### Personele e-posta hatırlatması: saatler ve tetikleyiciler
+
 **Personele e-posta hatırlatması** (17 Kasım 2026; `src/lib/checklist-alerts.ts`,
 `src/server/notify/checklist-alerts.ts`): iş bugünün listelerine bakar ve personele e-posta gönderir.
 
@@ -241,6 +243,8 @@ değiştirmek için `ALERT_SEND_MINUTES`'i ve `.github/workflows/kontrol-hatirla
   günde 57 yerine 11 çalışma); bu yüzden yalnız yedektir.
 
 Aynı uyarı iki tetikleyiciden de bir kez gider (aşağıda: sahiplenme).
+
+### Hatırlatma kime, ne zaman ve kaç kez gider
 
 | Liste | Zamanı geldi | Gecikti |
 |-------|--------------|---------|

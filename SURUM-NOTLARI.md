@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.50.5 (5 Aralık 2026)
+
+**Asistan uzun konuların sonunu da biliyor**
+- Kasa raporu, Paraşüt, fotoğraftan okuma, bildirimler, Bugün, komisyon, tedarikçiler ve öteki rehber konularında asistan artık uzun bölümlerin sonunu atlamıyor; sorduğunuz ayrıntı bölümün sonunda olsa da yanıtlayabiliyor. Asistanın yanıtlarında geliştirme sürecine ait "PR" sözcüğü de artık geçmiyor.
+
 ## 0.50.4 (5 Aralık 2026)
 
 **Asistan teknik ayar adlarını ve iş numaralarını anmıyor**

@@ -187,6 +187,8 @@ kapalı durumu, türü ve kasa programını hiç göndermez, Yönetim konsolunda
 Menüde ve komut paletinde "Şube ekleme" yok; eski adres `/panel/sube-ekleme` asıl yöneticiyi konsolun Şubeler ve kasalar
 sayfasına yönlendirir, öteki yönetici tek cümle görür ([SUBE.md › Şube ekleme](SUBE.md#şube-ekleme)).
 
+### Asıl yöneticinin hesabı ve adresi korunur
+
 **Hesabı korunur.** Başka yönetici asıl yöneticinin hesabında şunları yapamaz (adını değiştirebilir):
 
 - e-postasını, parolasını, rolünü ve erişimini değiştirmek (`saveUser`, `setUserActive`);
@@ -204,6 +206,8 @@ benzersiz, hesap silinemez, adresi değiştirilemez. Hesap bir gün yok olursa, 
 yalnız veritabanından ya da `LADMIN_ANA_ADMIN` değiştirilerek düzelir. Asıl yönetici kilitlenirse:
 [DEPLOY.md › Asıl yönetici kilitlenirse](DEPLOY.md#asıl-yönetici-kilitlenirse) (sırayla 15 dakika, Parolamı unuttum,
 kurtarma kodları, en son `scripts/asil-yonetici-kurtar.ts`).
+
+### Yönetim konsolu ve konsoldaki şube işlemleri
 
 **Yönetim konsolu** (`https://yonetim.laffogato.net`, 28 Kasım 2026; tasarım
 [planlar/yonetim-konsolu.md](planlar/yonetim-konsolu.md)): yalnız asıl yöneticinin girdiği ayrı adres ve ayrı oturum.
@@ -322,6 +326,9 @@ oturumları kapanır (oturum sürümü).
   günü), bu yüzden yalnız şubesinin kasadan çıkanlarına ve harcama kayıtlarına, yalnız personelin kategorisindekilere
   bakar; öteki şubenin satırı, işletme geneli (şubesiz) harcama kaydı ve yöneticinin kategorisindeki satır ve kayıt
   okunmaz (`src/server/photo-read/read.ts` › `recentReceipts`).
+
+### Müdüre kapalı ücret ve raporlar
+
 - **İşçilik / ciro müdüre kişisel ücretsiz.** Günlük görünüm kapalı: tek kişinin çalıştığı günün işçiliği o kişinin
   günlük ücretidir. Part-time'ın Vardiya'daki günlük ücreti (ve yemek kartı) müdürün rakamlarına hiç girmez, işçiliğin
   tutarı (₺: haftalar, ay, günlerin toplamı, Gelir-gider'le farkın notu) ona gitmez; yalnız ciro ve oran. Sebep: müdür
@@ -334,6 +341,9 @@ oturumları kapanır (oturum sürümü).
   `src/server/data/iscilik.ts` › `loadLaborReport` (`wages`), `src/lib/iscilik.ts` › `withoutDayWages`.
 - **Genel bakış, Şube karşılaştırma, Kaçak ve Kayıp önleme müdüre açılmadı:** işletme geneli kâr, kira ve maaşı ve
   öteki şubeleri bir arada gösteriyorlar. Müdürün şube raporları: Bugün'deki şube günü ve İşçilik / ciro.
+
+### İki adımlı doğrulama, e-posta ve saha kuralları
+
 - **İki adımlı doğrulama** isteğe bağlıdır (Hesabım'dan açılır; sahibin kararı, PR #154). `ADMIN_2FA_REQUIRED=1`
   iken rakam gören her rolde (yönetici, müdür; `TWO_FACTOR_ROLES`) zorunlu: kurmamış kişi girişten sonra
   kurulum ekranına gider, kurana kadar paneli kullanamaz; `ADMIN_2FA_OPTIONAL=1` acil durumda zorunluluğu kapatır

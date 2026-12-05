@@ -48,6 +48,8 @@ Sabah e-postasının önizlemesi (Ödemeler › E-posta bildirimleri) şube seç
 - Kartın altında şubenin markası belirsiz satışı yazar ("Şubenin markası belirsiz satışı: yemek kartı 1.000 ₺. Hiçbir
   kanala yazılmaz, paya girmez …").
 
+### Ekranın bölümleri
+
 Telefonda tek sütun, bu sırayla; geniş ekranda kanal kartları iki sütun.
 
 | Bölüm | İçerik |
@@ -62,6 +64,8 @@ Telefonda tek sütun, bu sırayla; geniş ekranda kanal kartları iki sütun.
 
 Ay seçici (`?ay=YYYY-MM`) verinin başladığı aydan bu aya kadar; açılışta komisyon faturası olan son ay. Hiç komisyon
 faturası ve Z'de yemek kartı / online yoksa yalnız "Henüz komisyon faturası yok".
+
+### Kanal kartı ve hakediş penceresi
 
 **Kanal kartı** (`#pluxee`, `#trendyol` …; zil, e-posta ve Bugün buraya getirir):
 
@@ -158,6 +162,9 @@ ekran ve uyarılar bugünkü gibi; geçiş gününden önceki AsilPOS günleri (
   hiçbir karta yazılmaz, markası belirsiz satırda; AsilPOS'ta ödeme türünün kanalını seçin." (Platformlar satırının
   altında da). Grupta tek kanal olsa da o tutar ona yazılmaz (23 Kasım 2026; eskiden "Bu ay tek kart olduğu için ona
   yazıldı": kartın oranı düşük, beklenen hakedişi yüksek görünürdü).
+
+### Geçiş ayı, eski kasada kalan şube ve markası belirsiz satış
+
 - **Geçiş ayı:** geçiş gününden önceki günlerin Z'si (grubun tek toplamı) hiçbir kanala yazılmaz, tek kanal olsa da
   (23 Kasım 2026; eskiden tek kanalda kanalın AsilPOS ödemelerine eklenirdi, birden çok kanalda ay bilinmezdi): grubun
   **Marka belirsiz** satırında durur, kanalın satışı AsilPOS ödemeleridir ve `kasa-eksik` bilgisi "Z'de markası belirsiz
@@ -176,6 +183,9 @@ ekran ve uyarılar bugünkü gibi; geçiş gününden önceki AsilPOS günleri (
   gelmemiş günün kasa raporu. Yemek kartları kartının ve Platformlar satırının altında: "Marka belirsiz: 6.300 ₺
   (eski kasada kalan şubenin Z'si 6.000 ₺, AsilPOS'ta kanalı seçilmemiş ödeme 300 ₺). Hiçbir karta yazılmaz; kartın oranı
   yalnız markası bilinen satışla hesaplanır." Grubun Z toplamı ve ortalama oranı onu da içerir.
+
+### Eksik gün, etkin kanal ve grubun toplamı
+
 - **Eksik gün:** gün sonu gelmeyen gün kasa raporu varsa grubun toplamına rapordan girer (kart kart bilinmez), ikisi de
   yoksa eksik sayılır (kapalı işaretli gün değil). Günler takvim günüdür: "Tümü"de iki kasanın aynı eksik günü "N gün"
   metninde bir kez, kayıtlı gün sayısı da takvim günü (çok şube, inceleme 27 Kasım 2026). Kanalın satışı o zaman ödemelerinin toplamıdır; `kasa-eksik` bilgisi
@@ -255,6 +265,8 @@ varken satışı yazılmamış kart varsa kart kart oranın ekstreyle çıkacağ
 Bu turda yok (kesildi): faturada yazan işlem tutarı ve dönem okuması, oran sıçraması, taban farkı, başka kategorideki
 kanal faturası ve platformun tek kalemli faturası uyarıları; Tedarikçiler'deki bağlantı; Nakit planı satırları.
 
+### Gelir-gider'deki banka POS komisyonu
+
 **Gelir-gider'in banka POS komisyonu** (`commission:pos`, denetim E-43) yalnız banka kartı payıyla hesaplanır: kasa
 raporu olan ayda Σ kart ÷ Σ Z (`TillMonth.bankShare`, `engine.ts bankShareOf`); yemek kartı hariç, çünkü yemek
 kartlarının komisyonu bu ekrandaki faturalarıyla Gelir-gider'in Komisyon bölümünde zaten sayılır. Satışlar'da kartlı
@@ -267,6 +279,8 @@ yazılmamışsa hücrede uyarı çıkar: banka faturasıysa tahmin onu ikinci ke
 komisyon faturası satırı Faturalar'da o ayın tarihli Komisyon faturalarını açar (bu ekran 1-5'inde kesilen yemek kartı
 faturasını önceki aya koyar).
 Bankanın POS komisyonunu ayrıca fatura ya da dekont olarak gönderip göndermediği sahibe soru (denetim, soru 9).
+
+### Tümü görünümünde kart komisyonu
 
 **"Tümü" şube görünümlerinin toplamıdır** (28 Kasım 2026; `engine.ts` › `posCommission`, `kartsizAyPos`;
 `tests/kart-komisyonu-tumu.test.ts`). Komisyon şube şube hesaplanır ve toplanır; her şube "Tümü"de kendi görünümündeki

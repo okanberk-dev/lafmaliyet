@@ -38,6 +38,9 @@ yalnız düzen ve metin sadeleşti (`src/app/panel/kasa/cash-form.tsx`, `page.ts
   kartı alanlarında doğruluk ipucu alanın altında kısa satır ("İsteğe bağlı; en büyük rakam (KÜMÜLATİF) değil",
   "İsteğe bağlı; altındaki banka satırları değil"): yer tutucu alan dolunca kaybolur. AsilPOS'tan dolan alanlara rozet basılmaz
   (bant söyler); fotoğraftan dolan alan "Fotoğraftan" rozetini taşır, AsilPOS'tan farklı olan turuncu kalır.
+
+### Kasa (nakit) ve sonuç çubuğu
+
 - **Kasa (nakit).** "Neye çıktı" fişlerden gelen kalemlerle yetinildiğinde gizli (adları kendiliğinden yazılır); elle
   yazılan çıkışta, adlar değiştirildiyse ya da fişlerin toplamının üstüne elle tutar eklendiyse görünür; fişlerden
   fazlası varken personelde zorunlu ([fişsiz çıkış](#gün-içinde-kasadan-çıkanlar)). Sayımdan sonraki alanın adı **Sayımdan sonra teslim** ("Gün içinde çıkan"ın ipucunda "teslim" geçmez).
@@ -46,6 +49,9 @@ yalnız düzen ve metin sadeleşti (`src/app/panel/kasa/cash-form.tsx`, `page.ts
   ve geç raporda **Onaya gönder**, gönderilmiş raporun düzenlenmesinde **Güncelle**); klavye açıkken ve Sonuç kartı
   göründüğünde gizlenir. Çubuk varken bildirimler üstte çıkar (çubuğu örtmez). Fark varken not boşsa ilk gönderim nota götürür ("750 ₺ eksik:
   nedenini nota yazın"); not zorunlu değil, yeniden basınca gönderir. Açılış devirle tutmuyorsa not eskisi gibi zorunlu.
+
+### Taslak ve sayfadan ayrılma
+
 - **Taslak ve ayrılma uyarısı** (denetim 25 Kasım 2026, bulgu 87; `src/lib/cash-draft.ts`, stok sayımının deseni):
   yazılanlar bu cihazda taslak olarak durur (`laf:kasa-taslak:{şube}:{gün}`; yalnız değiştirilen alanlar, kasayı sayan ve
   formda yüklenen fotoğrafların kimlikleri). Z fişi çekilirken telefon sekmeyi yeniden yüklese, sayfa kapansa ya da
@@ -62,6 +68,9 @@ yalnız düzen ve metin sadeleşti (`src/app/panel/kasa/cash-form.tsx`, `page.ts
   başka güne ya da şubeye geçerken "… bu taslak silinir" ve kırmızı **Taslağı silip geç**; Zayi & ikram, Bugün gibi başka
   bir sayfaya giderken "Bu cihazda kalır; sayfaya dönünce geri yükleyebilirsiniz" ve nötr **Sayfadan çık**. Yöneticinin
   Onaylar'daki "Düzeltip onayla"sı taslak tutmaz; düzenlenemeyen raporda (kör kasa, kilitli gün) taslak yok.
+
+### Gönderilmiş rapor ve gün görünümü
+
 - **Gönderilmiş rapor.** Kartın üstünde fark (bir kez; başlıktaki rozet kalktı; AsilPOS gününde personele fark yerine
   "Gün sonu alındı", açılış ve sayılan da yok: [kör kasa](ASILPOS.md#gün-sonu-otomasyonu-22-kasım-2026)), e-posta durumu ve eylemler; satır
   satır döküm **Rapor dökümü** altında katlı ("Z 18.450 ₺ · nakit 6.200 ₺ · sayılan 6.400 ₺"). Açılış ya da ertesi
@@ -74,6 +83,8 @@ yalnız düzen ve metin sadeleşti (`src/app/panel/kasa/cash-form.tsx`, `page.ts
   söyler ("… · AsilPOS düzeltti · 2 ödeme iptali").
 - **Dil.** Aynı cihaz tek adla: **Yazarkasa Z raporu** (fotoğrafın türü "Yazarkasa Z"). Düz Türkçe: "Fiş AsilPOS'la
   aynı / AsilPOS'tan farklı", "Fiş fotoğrafı yok", "Açılış devirden farklı" (ok ve ≠ işaretleri yerine).
+
+### Formun hesapladıkları ve kim ne zaman düzeltir
 
 Yazarken hesaplananlar:
 
@@ -180,6 +191,9 @@ yazarkasa Z'si okunurken eski kasa Z'sinin fotoğrafı çekilebilir; **Raporu g�
   - Banka POS Z bölümüne eski kasanın Z'si: "Bu eski kasanın Z raporu gibi görünüyor." ve **Eski kasa bölümüne okut**.
   - Banka POS Z bölümüne X raporu ("Bu bir X raporu (gün içi) gibi görünüyor; yazarkasadan Z raporunu alıp çekin."),
     mali hafıza / dönem raporu ("… günün Z raporunu çekin.") ya da başka bir kâğıt: düğme yok.
+
+### Banka POS Z bölümünde okuma
+
 - **Banka POS Z bölümü** ([YAZARKASA-Z.md](YAZARKASA-Z.md)): Z no, günlük toplam, oran oran KDV, ödemeler ve fiş sayısı
   okunur; kümülatif (KÜM.) satırlar günün rakamı olarak hiçbir alana gitmez. Rakamlar birbirini tutmuyorsa tutmayan
   alanın altında tek bir sade neden yazar ("Nakit, kart ve öteki ödemeler toplanınca günlük toplam çıkmıyor (120 ₺
@@ -206,6 +220,8 @@ yazarkasa Z'si okunurken eski kasa Z'sinin fotoğrafı çekilebilir; **Raporu g�
 - Okuma kapalıysa ya da bu ortamda kurulu değilse fotoğraf yine kanıt olarak eklenir, rakamlar elle yazılır.
 
 Ayrıntı (depo, kim görür, saklama, maliyet, KVKK): [FOTOGRAF.md](FOTOGRAF.md).
+
+### AsilPOS gününde fotoğraf ve kasa rakamları
 
 **AsilPOS günü** (yalnız AsilPOS'a geçiş gününden itibaren, Ayarlar › AsilPOS (kasa); boşken eski kasa geçerli, form ve metinler
 bugünkü gibi; denetim B09): Z bölümünün adı **AsilPOS gün sonu (Z)**, eski kasa Z fotoğrafı çekilmez (Banka POS Z bölümü
@@ -239,6 +255,9 @@ Banka POS'tan (yazarkasa) alınan mali Z raporu eski kasanın Z'sinden ayrı bir
 - **Canlı denetim** (elle yazılana da; gönderimi engellemez): alan başına tek turuncu neden ve kartın altında tek özet
   satırı ("2 rakam birbirini tutmuyor; turuncu olanları fişle karşılaştırın."). Z no önceki yazarkasa Z'siyle
   karşılaştırılır: personelin formuna önceki Z'nin yalnız günü ve numarası gelir.
+
+### Yazarkasa ile eski kasanın karşılaştırması
+
 - **Karşılaştırmalar** (1 ₺ tolerans; satır yalnız iki tarafın da değeri varsa çıkar):
 
 | Satır | Kim görür | Metin |
@@ -255,6 +274,9 @@ Banka POS'tan (yazarkasa) alınan mali Z raporu eski kasanın Z'sinden ayrı bir
   girmez; yöneticinin ekranında ve e-postasında eksiksiz durur (plan İlke 8, S2'nin varsayılanı). Personel yalnız kart
   satırını (düzeltebileceği tek fark) ve yazarkasanın kendi içinde tutmadığını görür. Toplam ve nakit farkı rozet de
   almaz.
+
+### Kümülatif, düzeltme ve eski raporlar
+
 - **Kümülatif (yönetici ve müdür).** Fotoğraftaki KÜM. satırları sunucuda okunur ve yalnız inandırıcıysa saklanır (önceki
   saklanan kümülatifle zincir tutuyor, ilk kümülatif ya da arada girilmemiş Z'ler; elle düzeltilmiş raporda hiç). Kayıtlı
   raporda "Kümülatif (cihaz açılışından beri): 1.259.350 ₺ · KDV 118.943,94 ₺" ve **Kümülatifi temizle** (yalnız yönetici; onay penceresi:
@@ -282,7 +304,9 @@ Banka POS'tan (yazarkasa) alınan mali Z raporu eski kasanın Z'sinden ayrı bir
   okunan tutarı (öneri olarak) döner; yazarkasa Z'sinin toplamı ya da kartı hiçbir zaman Banka POS'a yazılmaz. Eski kasa
   bölümünün yanlış belge düğmesi bu süre boyunca `kasa-pos` der: eski sayfa onu kendi "Banka POS bölümüne okut"
   düğmesiyle gösterir ve aynı eski yoldan okutur; yeni sayfa onu Banka POS Z bölümüne çevirir (`kasa-pos`un
-  kaldırıldığı PR'da `kasa-okc` olur).
+  kaldırıldığı değişiklikte `kasa-okc` olur).
+
+### Yazarkasa Z okumasıyla doldurma ne zaman açılır
 
 **Fotoğraftan doldurma kapısı ve sahipten beklenenler.** Yazarkasa Z'sinin okuması bugün hiçbir alanı doldurmaz
 (`OKC_PREFILL_ENABLED = false`, yukarıda [Fotoğraftan doldurma](#fotoğraftan-doldurma)). Kapı, gerçek fişlerle yapılan
@@ -313,6 +337,9 @@ Formun üstündeki kart: gün içinde kasadan çıkan her para bir satır (marke
   ödeme şekli nakit, harcama tarihi fişin tarihi (kasa gününden en çok 3 gün önceyse). Fatura ya da e-Arşiv fatura
   yazılmaz (Paraşüt'ten de gelir, iki kez sayılmasın); teslim hiçbir zaman. Yönetici her satırda
   "Aylık harcamalar'a da yaz"ı seçer. Personel yalnız alım ve genel gider kategorilerini seçebilir.
+
+### Faturalı alımlar: faturası beklenen satırlar
+
 - **Faturalı alımlar** (denetim E-42): e-Arşiv ve kâğıt fatura Paraşüt'e ancak muhasebeci girerse düşer
   ([PARASUT.md](PARASUT.md)), bu yüzden fatura ya da e-Arşiv belgeli alışveriş satırı (personelin ya da "Aylık
   harcamalar'a da yaz"ı kapalı yöneticinin) faturası gelene kadar yöneticinin **bekleyen listesinde** durur
@@ -346,6 +373,9 @@ Formun üstündeki kart: gün içinde kasadan çıkan her para bir satır (marke
   harcamalar'a yazılır (kategori sorulur); faturası geldiyse ya da yönetici listeden çıkardıysa yazılmaz (inceleme D5).
 - Akşam raporunun **Gün içinde kasadan çıkan** tutarı ve **Neye çıktı** notu satırlardan dolar ("Fişlerden: 2 kalem ·
   …"). Yazılan tutar satırların toplamından azsa uyarı çıkar (engellemez).
+
+### Fişsiz çıkış ve AsilPOS günü
+
 - **Fişsiz çıkış** (denetim 25 Kasım 2026, bulgu 2): yazılan tutar satırların toplamından 1 ₺ ya da daha fazlaysa fark
   fişsizdir. Satır girmeden alana yazılan çıkış olması gereken nakdi düşürür ve açığı örtebilir; bu yüzden:
   - Personel **Neye çıktı**'yı yazmadan gönderemez (form alanın altında "Kasadan çıkanlar'dan 500 ₺ fazla: neye çıktığını
@@ -375,6 +405,9 @@ Formun üstündeki kart: gün içinde kasadan çıkan her para bir satır (marke
   ekleyin; Gün içinde çıkan kendiliğinden 5.450 ₺ olur." Fişler varken alanın altında "AsilPOS'ta 5.450 ₺" görünür ama
   **AsilPOS'takini yaz** yoktur (fişsiz çıkış olurdu). Geç rapor ve düzeltme kartında fişlerden fazlası AsilPOS'taki teslim
   kadarsa "fişsiz" sayılmaz: "Fark AsilPOS'taki teslim (5.000 ₺), fişsiz değil".
+
+### Kasadan çıkan satırı düzeltme ve silme
+
 - Satıra dokununca düzeltilir ya da silinir (Geri al 8 saniye; satır harcama kaydıyla birlikte, olduğu gibi ve eski
   numarasıyla geri gelir). Geri al'ın taşıdığı kopya sunucunun mühürüdür (`src/lib/cash-outs.ts` › `cashOutUndoJson`):
   yalnız silen kişi, 15 dakika içinde ve bir kez kullanır; istemcinin yazdığı bir kopya kabul edilmez. Gün personele
@@ -478,6 +511,9 @@ personel o güne kasadan çıkan yazamaz ("Bu gün kafe kapalı işaretli; kayı
   varsa (kasa raporu, AsilPOS'un satışlı gün sonu, kasadan çıkan, zayi / ikram, açılan kontrol listesi, karaoke,
   personelin işlem geçmişi kaydı, Z no boşluğu) istek açılmaz: "O gün panelde kayıt var; kafe açık görünüyor. Raporu girin ya da yöneticiye söyleyin."
   Bekleyen durumda "Kapalıydı dediniz · onay bekliyor" ve **Geri çek** (kişi başına günde bir); form yerinde kalır.
+
+### Kapalı gün için kanıt ve yöneticinin onayı
+
 - **Kanıt** (`src/server/closed-days.ts` › `closedDayEvidence`, canlı): iş günü penceresi [D 05:00, D+1 05:00).
   Karaoke `starts_at` ile, personelin işlem geçmişinde hesap, parola, iki adımlı, kurtarma, diğer cihazlar, oturum,
   bildirim ayarı, hatırlatıcı, özel gün ve kapalı gün işlemleri hariç her yazım (silme kayıtları dahil; kanıtı silmek işe
@@ -496,6 +532,9 @@ personel o güne kasadan çıkan yazamaz ("Bu gün kafe kapalı işaretli; kayı
   yazılır.
 - **Yönetici, Kasa › raporsuz gün (`?gun=`):** **Kafe kapalıydı**, onaysız; pencerede o günün izleri uyarı olarak.
   Aynı günün bekleyen bildirimi onaylanmış olur. Raporu olan gün işaretlenmez.
+
+### Kapalı işaretinin kalkması, Bugün ve zil
+
 - **Kapalı satırı silmek ya da düzenlemek** (L5'ten önce Özel günler'de; bugün İleri tarihli kapalı günler'de silmek):
   onaylanmış bildirimin kapalı satırı silinince bildirim "geri alındı" olur
   ("Yönetici kapalı işaretini kaldırdı"). Satır düzenlenip bildirimin gününü artık kapatmıyorsa (türü değişti, günü
@@ -659,6 +698,8 @@ değiştirmek doğrudan kaydedilir.
   **Geri çek**. Zilde (İsteklerim) "22 Ekim kasa düzeltmeniz onaylandı" / "… reddedildi"; gün hâlâ açıksa rapora,
   değilse İsteklerim'e götürür.
 
+### Düzeltme isteğinde yöneticinin kararı
+
 **Yönetici:**
 
 - **Onaylar › Kasa**, istek başına kart (`#istek-<id>`), en eski gün önce. Düzeltmede "Değişecek" listesi raporun
@@ -681,6 +722,9 @@ değiştirmek doğrudan kaydedilir.
   susmaz.
 - **İşlem geçmişi:** "Kasa düzeltmesi önerildi", "Kasa raporunun silinmesi istendi", "… geri çekildi"; "Kasa
   düzeltmesi onaylandı / reddedildi", "Kasa raporu silindi … · Mehmet istedi".
+
+### Kasa e-postasının alıcıları ve personelin gördüğü hata
+
 - **Kasa e-postasının alıcıları** arasına personel hesabının ya da pasif hesabın adresi yazılamaz: e-postada karaoke ön
   ödemesi var. Kural gönderim anında da uygulanır (`cashEmailRecipients`, ortak süzgeç `src/server/notify/recipients.ts`):
   ayarlar kaydedildikten sonra personele indirilen, pasif yapılan ya da personel hesabı açılan adres raporu ve deneme
@@ -723,6 +767,9 @@ değişmez. Karar: dalga 10 ([planlar/personel-yetki.md](planlar/personel-yetki.
   gününde (G8) fotoğraf gerekmez: açıklama bunu söyler ("… AsilPOS'un gün sonu gelen günlerde fotoğraf gerekmez, ötekilerde
   Z raporunun fotoğrafıyla …") ve o günlerin çipi fotoğraf deposu yokken de görünür ("Fotoğraf eklenemiyor; öteki
   günleri yöneticiye yazın.").
+
+### Geç rapor formu ve AsilPOS günü
+
 - **`/panel/kasa?gun=D`** geç rapor kipinde açılır: eski kasa Z no'su ve en az bir eski kasa Z fotoğrafı zorunlu (Banka POS Z
   raporu kartı da görünür; fotoğrafı ve rakamları isteğe bağlı). **AsilPOS gününde** (geçiş gününden sonra; B09, G8)
   kanıt AsilPOS'un gün sonudur: geldiyse (gün sonu tam, 24 Kasım 2026) geç rapor yoktur, rapor AsilPOS'tan yazılır ve
@@ -750,6 +797,8 @@ değişmez. Karar: dalga 10 ([planlar/personel-yetki.md](planlar/personel-yetki.
   (`{ needsApproval, request: "kasa-gec" }`), form yazılanlarla geç rapora geçer.
 - Zil (İsteklerim): "14 Ekim kasa raporu onaylandı" / "… reddedildi". Bugün'deki dünün satırı: "… raporu girilmedi.
   Kafe açıktıysa bugün girin; yarından itibaren yöneticinin onayıyla girilir."
+
+### Geç raporda yöneticinin kararı
 
 **Yönetici:**
 
@@ -817,6 +866,9 @@ silinen rapor ayın rakamını hemen değiştirir.
 - Raporu girilmemiş günler (süren ayda düne kadar) Satışlar'da sayılır: "3 gün rapor yok: 5, 12, 20 Kasım. O günler
   açıksanız ciro ve açık gün eksik kalır." **Kasa raporuna git**. Kapanmış ayda Genel bakış'ın "Bu ayın işleri"
   kartı uyarır.
+
+### AsilPOS günü, föy yedeği ve sabit giderin günü
+
 - **AsilPOS günü raporsuz kaldıysa** (yalnız geçiş gününden sonra; denetim B09, G6): o günün rakamları AsilPOS'un gün
   sonundan (Z toplamı, kart, yemek kartı, indirim, ödenmez) aya girer, gün yine "rapor yok" sayılır: "1 gün rapor yok:
   3 Kasım. Ciro ve açık gün bu günlerde AsilPOS'un gün sonundan sayıldı." Rapor girilince rapor kazanır. Tek yükleyici
@@ -833,6 +885,9 @@ silinen rapor ayın rakamını hemen değiştirir.
   kalemler (personel yemeği) açık günle çarpılır. Açık gün elle yazıldıysa açık gün ÷ ayın gün sayısı.
   Oran hiçbir zaman 1'i aşmaz (iki şube aynı gün açıkken de). Biten ay ayın sonuna kadar sayılır: ayın 1'inde 00:00 ile
   05:00 arasında son günün raporu daha beklenirken de kira ve maaş tam ay (denetim 13 Kasım HM-10). Genel bakış'ta "Bu ay düşülen sabit gider" kutusu "Ayın geçen günü (16 / 31 gün)" yazar.
+
+### Ay ortasında yüklenmiş satış listesi
+
 - **Ay ortasında yüklenmiş satış listesi** (eski kasa listesi dosya yüklemesi MK4-c'de, 2 Aralık 2026'da kalktı; yüklenmiş
   listeler ve kapsam kayıtları durur, okunur): süren ayda listenin son günü "Liste hangi güne kadar?" ile kaydedilmişti
   (varsayılan dün; `integration_state › sales.coverage`). Kasa raporları o günden ileri gittiyse listeye dayanan
@@ -977,6 +1032,9 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   `offDevice`: Z'nin kartında ve nakdinde var, yazarkasada ve banka gün sonunda yok) aynı yoldan AsilPOS'un kartından ve
   nakdinden düşülür (ayrı satır "− Yazarkasadan geçmeyen kart"; [ASILPOS.md](ASILPOS.md) › Kart: yazarkasadan geçmeyen
   ödeme). Geçiş günü boşken metin bugünkü gibi.
+
+### Banka POS Z bloğu: WhatsApp ve e-postada kim neyi görür
+
 - **Banka POS Z bloğu: kim neyi görür.** Kart satırının kaynağı formdakiyle aynı (yazarkasa kartı, yoksa banka gün
   sonu).
 
@@ -998,6 +1056,9 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   yazılan alan ("⚠️ Fotoğraftan farklı yazılan: Kart (fotoğrafta 8.915 ₺)") ve "Gün içinde çıkan"ın altında kasadan
   çıkan satırlar (en çok 6) yer alır. WhatsApp'ta bloğa girmeyen yazarkasa rakamı farklı yazıldıysa yalnız adı geçer
   ("Günlük toplam (banka POS Z)"); e-postada değeriyle ve Banka POS Z bölümünün altında.
+
+### WhatsApp, deneme e-postası, zil ve Bugün
+
 - **WhatsApp:** "WhatsApp ile gönder" ayrıntılı metni hazır açar. Ayarlarda numara girildiyse o sohbet açılır,
   girilmediyse kişi ya da grup seçilir. "Metni kopyala" ile başka yere de yapıştırılır.
 - **AsilPOS gününde personelin metni sayımsız** (kör kasa; sahibin isteği, 28 Kasım 2026): Marina'da personel iki düğmeyi
@@ -1041,6 +1102,9 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   içinde kalır (`kasaMonthOptions`). Seçici panelin ortak ay seçicisidir (`MonthPicker`: telefonda 16px yazı, dokunmatikte
   44px; öbür parametreler korunur). Şubenin en eski günü okunamazsa seçici gizlenir, önceki ay oku eskisi gibi sınırsız
   kalır (`kasaPrevMonth`). "Tümü"de her şubenin bölümü kendi listesiyle; ay ikisinde de aynı `?ay=`.
+
+### Eski kasadan içe aktarılan günler
+
 - **Eski kasadan içe aktarılan günler (30 Kasım 2026; sahibin isteği: "detaylı içerikleri görünsün"):** Eski kasadan
   içe aktarılmış gün (içe aktarma ekranı MK4-c'de kalktı, veri ve bu okuma durur; [ASILPOS.md › eski kasa geçmişini içe aktarma](ASILPOS.md#eski-kasa-geçmişini-içe-aktarma-29-kasım-2026-ekran-mk4-cde-kalktı)),
   kasa raporu ve kapanmış föyü olmayan günde "Rapor girilmedi" yerine **salt okunur** satır olarak çizilir: ciro, nakit,
@@ -1058,6 +1122,9 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   kartın ay satırı) `tillRows`'tan; ay başlığında ayrı tek satır: "Eski kasadan içe aktarılan: N gün, X ₺ (ay rakamına
   ayrıca girmez; ay rakamı Satışlar'dan)". Kurallar `src/lib/kasa-gunden-gune.ts`; testler `tests/kasa-modpos-gunleri.test.ts`
   ve `tests/kasa-modpos-gunleri-db.test.ts` (`KASA_MODPOS_GUNLERI_TEST_DATABASE_URL`).
+
+### Ay özeti, eski kasa kaydı ve rapor alıcıları
+
 - **Ay özeti:** Z toplamı, net kasa farkı, eksik ve fazlaların toplamı, rapor girilen gün sayısı; altında ayın açık
   gün ve cirosunun nereden geldiği ve Satışlar'a bağlantı. Yazarkasa Z'si girilen ayda iki bilgi satırı: "Yazarkasa
   (mali) toplamı: 381.809 ₺ · 28 / 30 gün · eski kasa toplamından %11 az" ve "KDV: %10 34.710 ₺ · %20 0 ₺" (KDV dökümü

@@ -200,6 +200,8 @@ biri:
 - **Hesaptaki ödemeyi say** (hesapta para varsa; yeni borçta açık gelir, düzeltmede kapalı) ve **Ödendi** (borç,
   ödemesi ve dağıtımı birlikte). Düzeltmede sayılan para "Geri al"la ödemeden çıkar.
 
+### Ödeme ekle: kasadan, elden ya da havaleyle
+
 **Ödeme ekle** (ödeme günü, tutar, nasıl ödendi, not, dekont fotoğrafı):
 
 - Şekiller: **Kasadan**, **Elden (kasa dışı)**, **Havale / EFT**, **Kart**, **Çek / senet**, **Diğer**. Varsayılan:
@@ -220,6 +222,8 @@ biri:
   okuyan her ekran (Ödemeler, plan, zil, e-posta) onu en eski vadeden mahsup eder, kalıcı dağıtım için **Borçlara
   say**.
 - Fatura satırının menüsündeki **Kısmi ödeme** pencereyi o fatura seçili açar.
+
+### Faturası gelen alım ve hesap hareketleri listesi
 
 **Faturası geldi:** bir ya da birkaç faturasız alım tek faturaya bağlanır: borca sayılan ödemeler faturaya geçer,
 borcun gider kaydı silinir, önceki hâli (kaydın kimliği, ödeme şekli ve yazanıyla) saklanır; bağ kaldırılınca geri
@@ -244,6 +248,8 @@ başka bir kartın ödemesinden sayılan para da ödeme satırı olarak görün�
 adı yalnız ekranda); son satır her zaman Kalan borçtur. Telefonda
 liste görünümü.
 
+### Geri alma, geçmiş ay ve kasa bağı
+
 **Geri al ve geçmiş ay:** her ekleme, düzeltme, dağıtım, bağlama ve çevirme bildirimdeki **Geri al** ile geri alınır;
 yeni ödemeler 30 gün Son ödenenler'de durur (Ödemeye çevir'le açılan ödeme oradan geri alınınca Kasa satırı alışverişe,
 gider kaydı yerine döner). Geçmiş bir ayın giderini değiştiren işlem (gider yazan borç, kip
@@ -257,6 +263,8 @@ ayın kaydı geçmiş ay sayılmaz, onay istemez.
 ("Bu satır yöneticinin kaydına bağlı…"; tutar söylenmez). Yönetici satırın tutarını ve gününü düzeltince ödeme de
 değişir (sayılan toplamın altına inemez); satır alışverişe çevrilemez ve Kasa'dan silinmez, ödeme Tedarikçiler'den
 silinir (kasaya açtığı satırsa o da silinir).
+
+### Kalan borç ve ödendi işaretinin kuralları
 
 Çekirdek kurallar:
 
