@@ -73,8 +73,33 @@ olduğu iş başlamadan koddan bakılır.
   İADE eksi gider yazılır (eski davranış). `cardOf` (Tedarikçiler kartı) adla eşleşince kartın vergi nosu gönderenin geçerli
   ve farklı vergi nosuyla çelişse de tedarikçi sayar (kural yalnız `invoicedFrom`'da). Tek eksi fatura eşleşen bütün kayıtları
   kapatır (aynı tedarikçi, ±31 gün, ±1 ₺); döviz iade e-faturası ham tutarıyla ₺ diye görünür; iadenin etiketi sonraki
-  eşitlemede müşteri → tedarikçi değişebilir, özette duyurulmaz. Ayrı iş (para): araştırmada `retire`'ın kapalı ayı
-  denetlediği görüldü; kapalı aya yeni/güncellenen fatura yazımı ayrıca doğrulanmadı.
+  eşitlemede müşteri → tedarikçi değişebilir, özette duyurulmaz.
+- **Paraşüt eşitlemesinin kapalı aya yazımı (KALANLAR §4 #3; 5 Aralık 2026 kodda doğrulandı, geçici veritabanında deneme
+  çalıştırılmadı):** kapalı ay denetimi yalnız kaldırma yolunda var (`src/server/parasut/sync.ts` `retire` →
+  `closedMonthOf`, e-faturada `applyEInvoice`); `applyDraft` (`sync.ts` 521–735) kapalı aya hiç bakmaz, `assertMonthOpen`
+  çağrılmaz.
+  1. **Yeni fatura:** kapalı aya tarihli olsa da yazılır (`sync.ts` ~679 insert); `created_at` kapanıştan sonra olduğu için
+     bekler (`src/lib/closed-period.ts` `periodStateOf`), `countedRecords`/`redateLots` (`src/server/data/dataset.ts`
+     231–232) onu hesaptan çıkarır: Gelir-gider, Genel bakış, FIFO partileri ve muhasebe paketi değişmez, kayıt "Kapalı
+     döneme düşenler"e gelir. İstisna: `recomputePurchaseQuantities` (`sync.ts` ~1969) kalemleri faturanın tarihiyle,
+     bekleme süzgeci olmadan sayar; kapalı ayın alınan miktarı (Tutarlılık) değişir (belgede bilinen).
+  2. **Var olan faturanın güncellenmesi:** eşleşen kayda `amount`, `vat`, `payable`, `date` ve kalemler kilitsiz yazılır
+     (`sync.ts` ~622–629, `writeLines`). Kapalı ayda sayılan faturanın tutarı değişirse ayın gideri ve KDV'si, kalemleri
+     değişirse FIFO partileri değişir. Örnek: Ekim kapalı, Tuzla'nın 15 Ekim faturası Paraşüt'te 1.000 ₺ + KDV'den
+     1.500 ₺ + KDV'ye düzeltildi → Tuzla'nın Ekim gideri 550 ₺ artar, Ekim'in sağlaması "Kapanıştan sonra değişti" der.
+     Yeniden tarihleme: kapalı aydan çıkan fatura ayı azaltır; kapanıştan önce açılmış açık ay faturası kapalı aya
+     taşınırsa bekletilmez (`created_at` kapanıştan önce), doğrudan kapalı ayda sayılır. Sağlama yalnız sayı ve ödenecek
+     toplamına bakar: kalem (miktar, FIFO) değişikliğini göremez.
+  3. **Tuzla ve Marina:** kapalı aylar şubesiz, işletme geneli (`parseClosedPeriods`, `donem.kapali`); `applyDraft`
+     hesaptan bağımsız; güncelleme şubeyi değiştirmez. İki şube (ve ayrı Paraşüt hesabı) aynı davranır; etki kaydın
+     şubesinin Gelir-giderine düşer.
+  4. Durum belgeyle tutarlı: `docs/DONEM-KAPANISI.md` §2 ("Eşitlemenin kapalı ayın rakamına hâlâ dokunabildiği yollar")
+     ve §6 ("Paraşüt'te değişen eski fatura kilitlenmez, sağlama uyarısıyla görünür") bunu bilerek bırakıyor; yani hata
+     değil, açık bir karar. Kapatmak isteniyorsa en küçük düzeltme: güncelleme dalında `closedMonthOf(match)` ya da yeni
+     tarih kapalı aydaysa ve tutar/tarih/kalem değişiyorsa bunları yazmamak, `keepInClosedMonth` gibi bir kez not +
+     kontrol (ödeme ipuçları, vade, e-fatura bağı yine yazılır). §6'yı değiştirdiği için önce sahibin kararı, sonra
+     bağımsız inceleme; deneme testi `tests/fatura-tek-islem-db.test.ts` kalıbıyla (sahte Paraşüt, `lm_*` geçici
+     veritabanı) yazılmalı.
 - **Sesli asistan (EL1):** canlı ElevenLabs'te telaffuz sözlüğünün yüklenmesi ve ajana bağlanması, Türkçe sesin alias'ları
   okuyuşu, gerçek tarayıcıda mikrofon (iPhone Safari, Android Chrome) ve canlı ajanla uçtan uca görüşme doğrulanmadı;
   kurulum betiğinin (`scripts/elevenlabs-setup.ts`, önce `--kuru`) PEL-3 ve PEL-4'ten sonra canlıya karşı çalıştırıldığı
