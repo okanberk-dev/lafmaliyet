@@ -59,6 +59,14 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **ST1-6 dilim 2b (6-2): günlük işte kesinleşme, Dönemi mühürle, mühürlü dönemin notu** (5 Aralık; dal `st1-6-2b`; 0.51.0; göç
+  yok): sabah işi açık dönemi olan her şubede (kimlik sırasıyla, birbirinden yalıtık) kesinleşen açılışı dondurur ve kesinleşen
+  dönemi `otomatik` mühürler (`src/server/stok-defteri-gunluk.ts`); `bekliyor` hata değil, nedeni iş satırında, aynı koşuda yeniden
+  denenmez; birikmiş dönemler aynı koşuda yetişir, ikinci koşu yazmaz. Eldeki stok'ta Dönem mührü kartı: yalnız yönetici, kapatan tam
+  sayım yoksa basılamaz (neden kartta), onay penceresi şube, günler, yazım ve iptal yasağı, personelin sayımı ve geri alınamazlığı
+  söyler; düğme açık dönemin kimliğini gönderir (çift tıklama ikinci dönemi mühürlemez); son mühürlü dönemin notu (elle /
+  kendiliğinden). İş sağlığında yeni `stokDefteri` adımı ve adım notu. **Birleştirme koşulu:** kasanın `donem` metni (kasa
+  0.33.2) iki şubede kurulu ve bağımsız inceleme. [plan §18](docs/planlar/surekli-stok.md), [docs/STOK-DEFTERI.md › 10d](docs/STOK-DEFTERI.md).
 - **ST1-6: mührün dördüncü ön koşulu, transfer değerleme farkı** (5 Aralık; dal `st1-6-transfer-farki`; sürüm artmaz, göç yok;
   düğme ve günlük işin mühür adımı dilim 2b): alıcı gönderenden önce mühürlendiyse gönderen mühürlenirken transfer çıkışını
   alıcının saklı girişine sabitler, kendi FIFO değeriyle farkı aynı türde (`transfer_cikis`), miktarsız, `transfer-farki:` kaynaklı

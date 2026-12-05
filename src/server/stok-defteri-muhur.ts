@@ -9,6 +9,7 @@ import { dateTR } from "@/lib/format";
 import {
   countFinalDay,
   countFinality,
+  LEDGER_AUTO_SEALER,
   openingFromSheet,
   sealEndsOn,
   sealIssue,
@@ -31,7 +32,7 @@ import { ledgerBranchLock, ledgerEntriesStamp, lockLedgerBranches } from "@/serv
 /**
  * Sayımın kesinleşmesi ve dönem mührü: sunucu tarafı (tasarım docs/planlar/surekli-stok.md §10.1, §10.2, §4.4; ST1-6
  * dilim 1; saf kurallar src/lib/stok-defteri/muhur.ts). Yetki çağıranın işidir (yöneticinin eylemi
- * src/server/actions/stok-defteri.ts sealStockLedger; günlük iş sonraki dilimde).
+ * src/server/actions/stok-defteri.ts sealStockLedger; günlük iş src/server/stok-defteri-gunluk.ts, dilim 2b).
  *
  * Yazdığı yerler YALNIZ defterin kendi tablolarıdır (§6.2): `stock_ledger_moves` (mühürlenen dönemin hareketleri, yalnız
  * ekleme) ve `stock_ledger_periods` (dönemin durumu, kapanış sayımı, özet, açılışın dondurulması; yeni dönem). Sayım, fatura,
@@ -66,8 +67,8 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 /** Şubenin defter kilidi (tek tanım src/server/stok-defteri-muhurlu.ts; elle stok hareketi de alır, ST1-6 dilim 2a) */
 export { ledgerBranchLock };
 
-/** Günlük işin mühür ve kesinleşmede `sealed_by` / `created_by` olarak yazdığı ad (§4.2) */
-export const AUTO_SEALER = "otomatik";
+/** Günlük işin mühür ve kesinleşmede `sealed_by` / `created_by` olarak yazdığı ad (§4.2; tek tanım saf modülde) */
+export const AUTO_SEALER = LEDGER_AUTO_SEALER;
 
 /** Saklanan hareketler bu kadar satırlık parçalarla yazılır (sorgunun değişken sınırı) */
 const MOVE_CHUNK = 1000;
@@ -84,8 +85,12 @@ export type SealResult =
       moves: number;
       summary: LedgerSealSummary;
     }
-  /** Mühürlenecek bir şey yok ya da henüz değil (sebebiyle); hiçbir şey yazılmadı */
-  | { status: "yok" | "bekliyor"; reason: string };
+  /**
+   * Mühürlenecek bir şey yok ya da henüz değil (sebebiyle); hiçbir şey yazılmadı. `notFinal`: dönemi kapatan sayım yok ya da
+   * henüz kesinleşmedi (olağan bekleyiş; günlük iş bunu bildirmez). Öteki `bekliyor`lar sayım kesinleşmişken mührü durdurur
+   * (okunamayan transfer, okunurken değişen dönem): günlük iş nedenini yazar, aynı koşuda yeniden denemez
+   */
+  | { status: "yok" | "bekliyor"; reason: string; notFinal?: true };
 
 /** Ay sonu sayımının kesinleştiği iş gününün ekrandaki adı ("11.01.2027") */
 const finalDayText = (month: string) => dateTR(countFinalDay(month));
@@ -95,22 +100,24 @@ const finalDayText = (month: string) => dateTR(countFinalDay(month));
  * kesinleştiyse (ertesi ayın 11'i 05:00, ay Dönem kapanışı ile kapandı ya da `manual`: yöneticinin "Dönemi mühürle"si)
  * dönemin hareketlerini sayım farkıyla `stock_ledger_moves`'a, özeti `summary`'ye yazar, açılışı dondurur (henüz
  * dondurulmadıysa), dönemi `muhurlu` yapar ve sayımın kendi FIFO katmanlarıyla yeni dönemi açar. Tuzla ve Marina ayrı ayrı
- * mühürlenir: yalnız `branchId`'nin dönemine yazılır.
+ * mühürlenir: yalnız `branchId`'nin dönemine yazılır. `periodId` verilirse yalnız o dönem mühürlenir (ekrandaki düğme:
+ * çift tıklama ya da arada başka bir mühür, sonraki dönemin kapatan sayımı da tamsa, ikinci bir dönemi mühürlemesin).
  */
-export async function sealLedgerPeriod(branchId: string, opts: { by: string; now?: Date; manual?: boolean; db?: DB }): Promise<SealResult> {
+export async function sealLedgerPeriod(branchId: string, opts: { by: string; now?: Date; manual?: boolean; db?: DB; periodId?: number }): Promise<SealResult> {
   const now = opts.now ?? new Date();
   const db = opts.db ?? getDb();
   const today = businessDate(now);
   const periods = await loadLedgerPeriods(branchId, db);
   const open = periods.find((p) => p.status === "acik") ?? null;
   if (!open) return { status: "yok", reason: sealIssue({ open: false, closing: null, finality: null })! };
+  if (opts.periodId !== undefined && open.id !== opts.periodId) return { status: "yok", reason: "Bu dönem zaten mühürlendi ya da kapandı; sayfayı yenileyin." };
 
   const model = await branchStockModel(branchId);
   const closingMonth = periodClosingCount(branchId, open.openingCountMonth, model, today);
-  if (!closingMonth) return { status: "bekliyor", reason: sealIssue({ open: true, closing: null, finality: null })! };
+  if (!closingMonth) return { status: "bekliyor", reason: sealIssue({ open: true, closing: null, finality: null })!, notFinal: true };
   const closed = Object.keys((await loadClosedPeriods(db)).months);
   const finality = countFinality({ month: closingMonth, today, closedMonths: closed, manual: opts.manual });
-  if (!finality) return { status: "bekliyor", reason: sealIssue({ open: true, closing: closingMonth, finality: null, finalDay: finalDayText(closingMonth) })! };
+  if (!finality) return { status: "bekliyor", reason: sealIssue({ open: true, closing: closingMonth, finality: null, finalDay: finalDayText(closingMonth) })!, notFinal: true };
 
   const endsOn = sealEndsOn(closingMonth);
   // Elle stok hareketlerinin damgası hesaptan ÖNCE: kilidin içinde yeniden bakılır (yarış, yukarıda)

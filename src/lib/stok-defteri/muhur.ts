@@ -32,7 +32,7 @@
  */
 import { shiftMonth, type StockSheet } from "@/lib/calc/engine";
 import type { Unit } from "@/lib/calc/types";
-import { dateTR } from "@/lib/format";
+import { dateTimeTR, dateTR, monthLabel } from "@/lib/format";
 import { monthEnd } from "@/lib/reminders";
 
 import { openingFromSheet, startsOnFor } from "./baslangic";
@@ -84,6 +84,85 @@ export function sealIssue(c: { open: boolean; closing: string | null; finality: 
   if (!c.closing) return "Dönemi kapatacak tam bir ay sonu sayımı yok: açılıştan sonraki ayın sayımı, ay bitince ve bütün kalemler sayılınca mühürlenir.";
   if (!c.finality) return `Sayım henüz kesinleşmedi${c.finalDay ? ` (${c.finalDay} 05:00'te kesinleşir)` : ""}; yönetici isterse Dönemi mühürle diyebilir.`;
   return null;
+}
+
+// ---------------------------------------------------------------- Dönemi mühürle düğmesi, günlük iş, mühürlü dönemin notu (ST1-6 dilim 2b)
+
+/** Günlük işin mühür ve kesinleşmede `sealed_by` / `created_by` olarak yazdığı ad (§4.2); elle mühürde yöneticinin adı yazar */
+export const LEDGER_AUTO_SEALER = "otomatik";
+
+/**
+ * Açık dönemin mühür durumu (Eldeki stok'un "Dönem mührü" kartı): dönemi kapatacak sayım (yoksa null) ve kesinleşip
+ * kesinleşmediği. Düğme yalnız kapatan sayım varken basılır (`sealButtonIssue`); kesinleşmemiş sayımı yönetici beklemeden
+ * mühürleyebilir (§10.1, kesinleşme "elle")
+ */
+export interface LedgerSealState {
+  /** Açık dönemin kimliği (düğme bunu gönderir: çift tıklama ya da arada başka mühür ikinci dönemi mühürlemesin) */
+  periodId: number;
+  /** Açık dönemin ilk günü */
+  startsOn: string;
+  /** Açılış sayımının ayı */
+  openingMonth: string;
+  /** Dönemi kapatacak sayımın ayı (açılıştan sonraki ilk tam ay sonu sayımı, ayı bitmiş); yoksa null */
+  closingMonth: string | null;
+  /** Kapatan sayım kesinleştiyse nedeni (pencere kapandı ya da ay Dönem kapanışı ile kapandı); değilse null */
+  finality: CountFinalReason | null;
+}
+
+/** Düğme basılamıyorsa nedeni (sade Türkçe; sunucunun iletisiyle aynı cümle, `sealIssue`); basılabiliyorsa null */
+export function sealButtonIssue(s: LedgerSealState | null): string | null {
+  if (!s) return sealIssue({ open: false, closing: null, finality: null });
+  return s.closingMonth ? null : sealIssue({ open: true, closing: null, finality: null });
+}
+
+/**
+ * Kartın açıklaması: düğme neden basılamıyor, ya da sayım ne zaman kesinleşir ve günlük iş ne zaman kendiliğinden mühürler.
+ * Rakam yok
+ */
+export function sealStateText(s: LedgerSealState | null): string {
+  const issue = sealButtonIssue(s);
+  if (issue || !s?.closingMonth) return issue ?? "";
+  const month = monthLabel(s.closingMonth);
+  return s.finality
+    ? `${month} sayımı kesinleşti; dönem sabahki günlük işte (08:00–09:00) kendiliğinden mühürlenir. Hemen kapatmak için Dönemi mühürle'ye basın.`
+    : `${month} sayımı ${dateTR(countFinalDay(s.closingMonth))} 05:00'te kesinleşir; o sabah günlük iş dönemi kendiliğinden mühürler. Beklemeden kapatmak için Dönemi mühürle'ye basın.`;
+}
+
+/**
+ * "Dönemi mühürle"nin onay penceresi: hangi şube, hangi günler kapanır; mühürden sonra o günlere panelden ve kasadan stok
+ * hareketi yazılamaz ve o günlerin kaydı iptal edilemez (§18 ön koşul 2); personel o ayın sayımını değiştiremez (ön koşul 3);
+ * ekrandan geri alınamaz. Rakam yok. Kapatan sayım yoksa çağrılmaz (düğme basılamaz)
+ */
+export function sealConfirmText(a: { branch: string; state: LedgerSealState & { closingMonth: string } }): { title: string; lines: string[] } {
+  const { branch, state } = a;
+  const endsOn = sealEndsOn(state.closingMonth);
+  const month = monthLabel(state.closingMonth);
+  const span = `${dateTR(state.startsOn)} – ${dateTR(endsOn)}`;
+  return {
+    title: `${branch}: stok dönemi ${dateTR(endsOn)} tarihine kadar mühürlensin mi?`,
+    lines: [
+      `${branch} şubesinin stok dönemi (${span}) ${month} sayımıyla kapanır: dönemin hareketleri ve sayım farkı saklanır, yeni dönem ${dateTR(startsOnFor(state.closingMonth))} tarihinden ${month} sayımıyla açılır.`,
+      `Mühürden sonra ${span} günlerine panelden ve kasadan stok hareketi (mal girişi, düzeltme, transfer) yazılamaz; o günlerin kayıtları iptal edilemez.`,
+      `Personel ${month} sayımını artık değiştiremez.`,
+      state.finality
+        ? "Sayım kesinleşti: basmazsanız dönem sabahki günlük işte kendiliğinden mühürlenir."
+        : `Sayım normalde ${dateTR(countFinalDay(state.closingMonth))} 05:00'te kesinleşir ve dönem o sabah kendiliğinden mühürlenir; şimdi mühürlerseniz beklemeden kesinleşir.`,
+      "Mühür ekrandan geri alınamaz. Stok sayımı, Gelir-gider ve kapalı aylar değişmez.",
+    ],
+  };
+}
+
+/**
+ * Şubenin son mühürlü dönemi (yönetici; Eldeki stok): hangi aylar, hangi günler, ne zaman, elle mi kendiliğinden mi. Rakam
+ * yok. Mühürlü dönem yoksa null. `periods`: şubenin dönemleri (sıra fark etmez)
+ */
+export function lastSealedNote(
+  periods: readonly { status: string; openingCountMonth: string; closingCountMonth: string | null; startsOn: string; sealedAt: Date | string | null; sealedBy: string | null }[],
+): string | null {
+  const p = periods.filter((x) => x.status === "muhurlu" && x.closingCountMonth).sort((a, b) => (a.startsOn < b.startsOn ? 1 : a.startsOn > b.startsOn ? -1 : 0))[0];
+  if (!p?.closingCountMonth) return null;
+  const how = p.sealedBy === LEDGER_AUTO_SEALER ? "kendiliğinden (günlük iş)" : `elle${p.sealedBy ? ` (${p.sealedBy})` : ""}`;
+  return `${monthLabel(p.openingCountMonth)} sayımından ${monthLabel(p.closingCountMonth)} sayımına (${dateTR(p.startsOn)} – ${dateTR(sealEndsOn(p.closingCountMonth))}) · ${p.sealedAt ? `${dateTimeTR(p.sealedAt)} · ` : ""}${how}`;
 }
 
 // ---------------------------------------------------------------- Mühürlü dönemin kapısı (ST1-6 dilim 2a, plan §18)

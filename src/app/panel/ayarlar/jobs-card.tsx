@@ -63,7 +63,8 @@ function JobRow({ health: h, job, now }: { health: JobHealth; job: (typeof JOB_K
       </p>
       {steps.length ? <p className="mt-0.5 text-[13px] text-pretty text-ink-mute">{steps.join(" · ")}</p> : null}
       {showError ? <Notice tone="bad" size="sm" title={run.message} className="mt-1" /> : null}
-      {run?.message && h.state === "skipped" ? <p className="mt-0.5 text-[13px] text-ink-mute">{run.message}</p> : null}
+      {/* Atlanan işin nedeni; tamam biten işte adımların notu (ör. stok defteri: hangi şubede ne yapıldı, mühür neden bekliyor) */}
+      {run?.message && (h.state === "skipped" || h.state === "ok") ? <p className="mt-0.5 text-[13px] text-pretty text-ink-mute">{run.message}</p> : null}
     </li>
   );
 }

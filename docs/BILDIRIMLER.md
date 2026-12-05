@@ -454,6 +454,10 @@ Pencere sonundan 30 dakika sonra (Hobby planında saat esnek) o günün çalış
 - Vardiya hatırlatmasının adımı (`vardiya`, [VARDIYA.md](VARDIYA.md) › Bildirimler) yalnız Cuma–Pazar sabahı gelecek
   haftanın planı yazılmamış bir şube için yöneticilere bildirim denendiğinde yazılır: "… yöneticilere bildirim gitti",
   bildirim açık yönetici cihazı yoksa bilgi; hiçbir cihaza gidemediyse "Vardiya hatırlatması hata" (iş "Kısmen").
+- Stok defterinin adımı (`stokDefteri`, [STOK-DEFTERI.md](STOK-DEFTERI.md) › Dönem mührü) yalnız bir şube için bir şey olduğu
+  sabah yazılır: "Stok defteri: açılış sayımı kesinleşti", "Stok defteri: dönem mühürlendi", "Stok defteri: sayım kesinleşti, mühür
+  bekliyor" (hata değil, iş "Çalıştı" kalır) ya da "Stok defteri hata" (iş "Kısmen"). Şube başına ne olduğu (Tuzla ve Marina ayrı;
+  mühür bekliyorsa nedeni) işin satırının altında yazar.
 
 **İki iş birden durursa** (Vercel Cron hiç tetiklemiyor) e-posta da gidemez; panel zil ve Genel bakış'ta yine söyler
 ama panel açılmazsa kimse görmez. Bunun için isteğe bağlı dış izleme: ücretsiz bir uptime servisine (ör. UptimeRobot,

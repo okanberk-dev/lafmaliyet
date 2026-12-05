@@ -1,4 +1,4 @@
-import { Boxes, FileClock, History, PackageOpen, Unlink } from "lucide-react";
+import { Boxes, FileClock, History, Lock, PackageOpen, Unlink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
@@ -21,9 +21,10 @@ import { isLineAiKind } from "@/lib/invoice-line-ai";
 import { invoiceToStockText } from "@/lib/stok-defteri/kabul";
 import { negativeBalanceBadge, type StockLedgerKip } from "@/lib/stok-defteri/mal-girisi";
 import { LEDGER_ALERT_LABEL, ledgerAlertStatus, ledgerAlertText, type LedgerAlert } from "@/lib/stok-defteri/uyari";
-import { adminActor } from "@/lib/roles";
+import { adminActor, isAdmin } from "@/lib/roles";
 import {
   invoiceIdOfRef,
+  lastSealedNote,
   LEDGER_MOVE_LABEL,
   moveHistory,
   moveSourceText,
@@ -33,9 +34,13 @@ import {
   PENDING_ENTRY_LABEL,
   pendingEntryCount,
   pendingTotals,
+  sealButtonIssue,
+  sealConfirmText,
+  sealStateText,
   STOCK_LEDGER_PATH,
   STOCK_PERIOD_PATH,
   type InvoiceInfo,
+  type LedgerSealState,
   type OnHandLine,
   type OpeningExtra,
   type PendingEntry,
@@ -48,7 +53,7 @@ import { listBranches } from "@/server/branches";
 import { loadLedgerView, type LedgerView } from "@/server/data/stok-defteri";
 import { lineAiPage, type LineAiPage } from "@/server/invoice-line-ai";
 
-import { AcceptInvoiceButton, PullInvoicesButton, StartLedgerButton, StopLedgerButton, UndoZeroFillButton, ZeroRemainingButton } from "./ledger-actions";
+import { AcceptInvoiceButton, PullInvoicesButton, SealLedgerButton, StartLedgerButton, StopLedgerButton, UndoZeroFillButton, ZeroRemainingButton } from "./ledger-actions";
 
 export const metadata: Metadata = { title: "Eldeki stok" };
 // Bekleyen girişler'deki "Öner" ve "Hepsini tara" bu sayfanın sunucu eylemiyle yapay zekâ çağırır (Haiku 20 sn + Opus 30 sn)
@@ -85,7 +90,8 @@ function Header({ role, meta, actions }: { role: "admin" | "staff"; meta?: React
  * defteri. Yalnız yönetici; eldeki stok = başlangıç sayımı + faturayla giren (ST1-3) − satış düşüşü (satış × satış
  * günündeki reçete, fire, zayi, ikram, iptal, online; ST1-2). Girmeyen kalem ve faturalar Bekleyenler'de. Defter açılmamış
  * şubede "Sürekli stoğu başlat" (yalnız en son tam sayımdan), açıksa "Durdur". `?malzeme=<id>` malzemenin hareket
- * geçmişini açar (§11.2).
+ * geçmişini açar (§11.2). "Dönem mührü" kartı (ST1-6 dilim 2b): Dönemi mühürle düğmesi ve onay penceresi, şubenin son
+ * mühürlü dönemi; yalnız yönetici ve yalnız tek şube seçiliyken (Tümü'de önce şube sorulur).
  */
 export default function StockLedgerPage({ searchParams }: PageProps<"/panel/sayim/eldeki">) {
   return (
@@ -141,6 +147,12 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
   const canStart = !open && start.month !== null && start.issue === null;
   // Açılış Stok değeri alanının şube kipiyle okunur (§6.3); kişinin Stok sayımı ekranı firma genelindeyse orada başka tutar
   const viewNote = openingViewNote(stockView, branches.filter((b) => b.active).length);
+  // Dönem mührü (ST1-6 dilim 2b): yalnız yönetici (bu dal zaten yalnız yöneticinin; düğmenin kapısı ayrıca gerçek role bakar,
+  // müdür "admin" düzeyinde okusa da görmez). Kapatan sayım varken kart Malzemeler'in üstünde (yapılacak iş), yoksa en altta
+  const lastSealed = lastSealedNote(view.periods);
+  const sealCard =
+    isAdmin(user.realRole) && (view.seal || lastSealed) ? <SealCard branchId={branch.id} name={name} seal={view.seal} lastSealed={lastSealed} /> : null;
+  const sealDue = view.seal?.closingMonth != null;
 
   const startCard = !open ? (
     <Card>
@@ -261,6 +273,7 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
             {focused ? <HistoryCard line={focused} invoices={new Map(Object.entries(view.invoiceInfo).map(([id, info]) => [Number(id), info]))} /> : null}
             {view.recipeless.length ? <RecipelessCard lines={view.recipeless} /> : null}
             {view.alerts.length ? <AlertsNotice alerts={view.alerts} /> : null}
+            {sealDue ? sealCard : null}
             <LinesCard lines={lines} extras={opening.extras} openingValue={opening.value} viewNote={viewNote} kip={view.kip} thresholds={view.thresholds} />
             {waiting > 0 || view.pending.length ? (
               <div id="bekleyenler" className="space-y-4">
@@ -268,10 +281,48 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
                 {outflows?.pending.length ? <PendingCard pending={outflows.pending} /> : null}
               </div>
             ) : null}
+            {!sealDue ? sealCard : null}
           </>
         ) : null}
       </div>
     </>
+  );
+}
+
+/**
+ * Dönem mührü (yalnız yönetici; ST1-6 dilim 2b, docs/STOK-DEFTERI.md › Dönem mührü): Dönemi mühürle düğmesi (kapatan tam sayım
+ * yoksa basılamaz, nedeni açıklamada), sayımın ne zaman kesinleşip günlük işin ne zaman kendiliğinden mühürleyeceği ve şubenin
+ * son mühürlü dönemi (hangi aylar, ne zaman, elle mi kendiliğinden mi). Rakam yok. Personel ve müdür bu kartı görmez
+ */
+function SealCard({ branchId, name, seal, lastSealed }: { branchId: string; name: string; seal: LedgerSealState | null; lastSealed: string | null }) {
+  const confirm = seal?.closingMonth ? sealConfirmText({ branch: name, state: { ...seal, closingMonth: seal.closingMonth } }) : null;
+  return (
+    <Card>
+      <CardHeader
+        icon={<Lock />}
+        title="Dönem mührü"
+        description={seal ? sealStateText(seal) : "Açık sürekli stok yok: mühürlenecek dönem yok."}
+        actions={
+          seal ? (
+            <SealLedgerButton
+              branchId={branchId}
+              branchName={name}
+              periodId={seal.periodId}
+              issue={sealButtonIssue(seal)}
+              title={confirm?.title ?? ""}
+              lines={confirm?.lines ?? []}
+            />
+          ) : undefined
+        }
+      />
+      {lastSealed ? (
+        <CardContent className="text-[13px] text-ink-mute">
+          <p>
+            Son mühürlü dönem: <span className="text-ink">{lastSealed}</span>
+          </p>
+        </CardContent>
+      ) : null}
+    </Card>
   );
 }
 

@@ -9,6 +9,18 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## ST1-6 dilim 2b (5 Aralık 2026): günlük işte kesinleşme, Dönemi mühürle, mühürlü dönemin notu (dal st1-6-2b)
+
+Sürüm 0.51.0, göç yok. Günlük iş: `src/server/stok-defteri-gunluk.ts` `runLedgerDailyStep` (açık dönemi olan şubeler kimlik
+sırasıyla; `finalizeLedgerOpening`, sonra `sealLedgerPeriod` `otomatik`, mühürlendikçe en çok 3 kez; `bekliyor` `notFinal` değilse
+nedeni yazılır ve döngüden çıkılır; şube başına `try`), `/api/cron/gunluk` Paraşüt'ten sonra bir kez başlatır (son başlama
+jobStart + 40 sn). İş sağlığı: `stokDefteriStep`, `StepResult.note` (`dailyOutcome` notları iletiye ekler, Günlük işler tamam
+biten işin iletisini gösterir). Ekran: `LedgerView.seal`, Eldeki stok'ta `SealCard` + `SealLedgerButton` (yalnız yönetici; tek
+şube; `periodId` ile çift tıklama koruması), saf `sealConfirmText`, `sealStateText`, `sealButtonIssue`, `lastSealedNote`,
+`LEDGER_AUTO_SEALER`. Asistan rehberi düğmeyi anlatır, `sealStockLedger` "haric" kalır. Testler:
+`tests/stok-defteri-muhur-gunluk-db.test.ts`, `tests/stok-defteri-muhur-dugme.test.ts`. Birleştirme koşulu: kasanın `donem`
+metni (kasa 0.33.2) iki şubede kurulu ve bağımsız inceleme. Sonrakiler: 6-3 (yeniden mühürle), 6-4, 6-5.
+
 ## ST1-6 dördüncü ön koşul (5 Aralık 2026): transfer değerleme farkı (dal st1-6-transfer-farki)
 
 Sürüm artmaz (canlıda mühürlü dönem yok), göç yok; dilim 2b'nin düğmesi ve günlük işi ayrı PR. Gönderen alıcıdan sonra

@@ -18,6 +18,7 @@ import { buildSiteLinkIndex, siteBranchOf } from "@/lib/site-sales/calc";
 import {
   buildPendingEntries,
   closingCountOf,
+  countFinality,
   incompleteCountOf,
   invoiceIdOfRef,
   invoiceToStockState,
@@ -36,6 +37,7 @@ import {
   type LedgerMoveInput,
   type LedgerOpening,
   type LedgerOutflows,
+  type LedgerSealState,
   type OnHandLine,
   type PendingEntry,
   type RecipelessLine,
@@ -50,6 +52,7 @@ import { withBranchView } from "@/server/branch-scope";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { closedDaysBetween } from "@/server/closed-days";
+import { loadClosedPeriods } from "@/server/closed-period";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { invoiceSourceOf } from "@/server/parasut/accounts";
@@ -164,6 +167,11 @@ export interface LedgerView {
     lastPull: Date | null;
     waiting: number;
   };
+  /**
+   * Açık dönemin mühür durumu (ST1-6 dilim 2b; Eldeki stok'un "Dönem mührü" kartı ve "Dönemi mühürle" düğmesi): kapatan sayım
+   * (`periodClosingCount`, mührün tek tanımı) ve kesinleşmesi (`countFinality`, elle değil). Açık dönem yoksa null
+   */
+  seal: LedgerSealState | null;
   /** Başlatma: seçilebilen tek ay (en son tam sayım), ilk günü, Stok sayımı tutarı ve başlatılamamanın sebebi */
   start: {
     month: string | null;
@@ -329,6 +337,13 @@ export async function loadLedger(branchId: string, now: Date = new Date(), opts:
   const kip = effectiveKip(setting.value.kip, source.linked);
   const lastPull = source.linked ? await loadLastPull(source.account) : null;
   const pendingList = rawPending ? buildPendingEntries(rawPending) : [];
+  // Mühür durumu: sealLedgerPeriod'un kullandığı kapatan sayım ve kesinleşme kuralıyla aynı (yöneticinin mührü sayılmaz)
+  let seal: LedgerSealState | null = null;
+  if (open) {
+    const closingMonth = periodClosingCount(branchId, open.openingCountMonth, model, thisDay(now));
+    const finality = closingMonth ? countFinality({ month: closingMonth, today: thisDay(now), closedMonths: Object.keys((await loadClosedPeriods()).months) }) : null;
+    seal = { periodId: open.id, startsOn: open.startsOn, openingMonth: open.openingCountMonth, closingMonth, finality };
+  }
   const recipeIds = new Set(model.ds.recipeItems.map((r) => r.ingredientId));
   const view: LedgerView = {
     branch,
@@ -354,6 +369,7 @@ export async function loadLedger(branchId: string, now: Date = new Date(), opts:
     inflows: inflows ? { invoices: inflows.invoices, entries: inflows.entries, refunds: inflows.refunds, dropped: inflows.dropped } : null,
     pending: pendingList,
     invoiceInfo: inflows ? Object.fromEntries(inflows.invoiceInfo) : {},
+    seal,
     start: {
       month: latest,
       startsOn: latest ? startsOnFor(latest) : null,

@@ -100,13 +100,18 @@ export async function stopStockLedger(input: { branchId: string }) {
  * Dönemi mühürle (yönetici; ST1-6, tasarım §10.1): sayım ertesi ayın 11'ini beklemeden kesinleşir ve şubenin açık dönemi
  * kapanış sayımıyla mühürlenir (src/server/stok-defteri-muhur.ts sealLedgerPeriod): hareketler ve sayım farkı saklanır, yeni
  * dönem sayımın kendi katmanlarıyla açılır. Kapanış sayımı açılıştan sonraki ilk TAM ay sonu sayımıdır ve ayı bitmiş olmalıdır.
- * Yalnız defterin kendi tablolarına yazar; hiçbir ayın rakamı değişmez. Ekrandaki düğmesi sonraki dilimde
+ * Yalnız defterin kendi tablolarına yazar; hiçbir ayın rakamı değişmez. Yalnız yönetici (müdür ve personel çağıramaz).
+ *
+ * Düğme (Eldeki stok › Dönem mührü, ST1-6 dilim 2b) ekranda gösterilen açık dönemin kimliğini (`periodId`) gönderir: çift
+ * tıklama ya da arada başka bir mühür, sonraki dönemin kapatan sayımı da tamsa, ikinci bir dönemi mühürlemez (ikinci istek
+ * "zaten mühürlendi" der). Mühürlenemezse (`bekliyor`: ör. okunamayan transfer) neden kullanıcıya döner; yeniden denenmez
  */
-export async function sealStockLedger(input: { branchId: string }) {
+export async function sealStockLedger(input: { branchId: string; periodId?: number }) {
   return attempt(async () => {
     const me = await requireAdmin();
     const branchId = zBranch.parse(input.branchId);
-    const res = await sealLedgerPeriod(branchId, { by: me.name, manual: true });
+    const periodId = input.periodId === undefined ? undefined : z.number().int().positive().parse(input.periodId);
+    const res = await sealLedgerPeriod(branchId, { by: me.name, manual: true, periodId });
     if (res.status !== "muhurlendi") throw new UserError(res.reason);
     // Mühür yazıldı: bundan sonrası (şube adı, işlem geçmişi) hata verse de kullanıcıya hata dönmez; şube adı okunamazsa
     // geçmişe kimliğiyle yazılır
@@ -128,7 +133,7 @@ export async function sealStockLedger(input: { branchId: string }) {
       console.error("Sürekli stok mührü yazıldı; işlem geçmişine yazılamadı", e);
     }
     refresh();
-    return { periodId: res.periodId, nextPeriodId: res.nextPeriodId, closingMonth: res.closingMonth, moves: res.moves };
+    return { periodId: res.periodId, nextPeriodId: res.nextPeriodId, closingMonth: res.closingMonth, endsOn: res.endsOn, moves: res.moves };
   });
 }
 

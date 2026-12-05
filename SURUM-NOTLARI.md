@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.51.0 (5 Aralık 2026)
+
+**Stok dönemi kendiliğinden ya da "Dönemi mühürle" düğmesiyle kapanır**
+- Ay sonu sayımı kesinleşince (ertesi ayın 11'i sabahı) her şubenin stok dönemi sabahki otomatik işte kendiliğinden kapanır: dönemin hareketleri ve sayım farkı saklanır, yeni dönem o sayımla açılır. Tuzla ve Marina ayrı ayrı kapanır; birinde sorun olsa da öbürü kapanır. Kapanamazsa nedeni Ayarlar › Günlük işler'de yazar.
+- Yönetici beklemek istemezse Eldeki stok'taki "Dönem mührü" kartında "Dönemi mühürle"ye basabilir. Onay penceresi hangi şubenin hangi tarihe kadar kapanacağını, o günlere artık stok hareketi yazılamayacağını, personelin o ayın sayımını değiştiremeyeceğini ve bunun geri alınamayacağını söyler. Ay bitmeden ya da sayım eksikken düğme basılamaz, nedeni kartta yazar. Kartta şubenin son kapanan dönemi, ne zaman ve elle mi kendiliğinden mi kapandığı da görünür.
+
 ## 0.50.4 (5 Aralık 2026)
 
 **Asistan teknik ayar adlarını ve iş numaralarını anmıyor**

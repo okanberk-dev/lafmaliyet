@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { backupStep, countStep, dailyOutcome, digestStep, gunSonuStep, photosStep, quotaStep, reminderStep, requestsStep, vardiyaStep, type CoreStep, type JobOutcome, type OptionalStep, type StepResult } from "@/lib/job-health";
+import { backupStep, countStep, dailyOutcome, digestStep, gunSonuStep, photosStep, quotaStep, reminderStep, requestsStep, stokDefteriStep, vardiyaStep, type CoreStep, type JobOutcome, type OptionalStep, type StepResult } from "@/lib/job-health";
 import { todayTR } from "@/lib/reminders";
 import { weeklyStep, WEEKLY_DEADLINE_MS, type WeeklyRunResult } from "@/lib/weekly/core";
 import { capped, JOB_SEND_DEADLINE_MS, JOB_TAIL_DEADLINE_MS, tailStepDeadline } from "@/server/jobs/capped";
@@ -28,6 +28,7 @@ import { syncSiteMenu } from "@/server/site-menu/sync";
 import { syncSiteSales } from "@/server/site-sales/sync";
 import { expireStaffRequests } from "@/server/staff-requests/core";
 import { cleanupPhotos } from "@/server/storage/photos";
+import { runLedgerDailyStep, type LedgerDailyRun } from "@/server/stok-defteri-gunluk";
 import { pushPlanReminders } from "@/server/vardiya/notify";
 import { runWeeklyStep } from "@/server/weekly/send";
 
@@ -48,6 +49,8 @@ import { runWeeklyStep } from "@/server/weekly/send";
 // Otomatik haftalık yedek); veritabanının boyutu ölçülür, %70 ve %90 kota eşiği ilk geçildiğinde yöneticilere zil ve
 // e-posta gider (docs/YEDEK.md › Veritabanı kotası). AsilPOS Uzaktan ve site panelin kasalara dağıttığı anahtarı
 // kabul ediyor mu, sınanır (docs/ASILPOS.md › Anahtar değişimi; reddeden uç Ayarlar › AsilPOS'ta ve zilde uyarı olur).
+// Sürekli stok defterinde açılış sayımı kesinleşen şubenin açılışı dondurulur, dönemi kapatan sayımı kesinleşen (ertesi ayın
+// 11'i ya da Dönem kapanışı) şubenin dönemi kendiliğinden mühürlenir (docs/STOK-DEFTERI.md › Dönem mührü).
 // Her çalışma ve adımlarının sonucu job_runs'a yazılır (Ayarlar › Günlük işler); e-posta gidemezse ya da iş hiç
 // çalışmazsa ertesi sabah Paraşüt işinin bekçisi söyler. Zaman bütçesi jobStart'tan: sabah e-postasının gönderimi en
 // geç 48 sn'de kesilir (takılan Resend işlevi bitirmesin), kuyruk en geç 55 sn'de biter (src/server/jobs/capped.ts).
@@ -61,6 +64,11 @@ export const maxDuration = 60;
 const BACKUP_DEADLINE_MS = 40_000;
 /** Yedek adımının beklenme sınırı: son anın üstüne depoya yazma ve eskileri silme payı; kuyruğun 55 sn'sini aşmaz */
 const BACKUP_CAP_MS = 50_000;
+/**
+ * Stok defteri adımının son başlama anı (jobStart'tan sonra): bundan sonra yeni şubeye ya da yeni mühre başlanmaz (bir mühür
+ * birkaç saniye sürer, kuyruğun 55 sn'sine pay kalır); başlanamayan şube ertesi sabah
+ */
+const LEDGER_START_DEADLINE_MS = 40_000;
 
 /** Site eşitlemelerinin sonucu adım koduna (hata metniyle) */
 function siteStep(r: { status: string; error?: string; results?: { month: string; status: string; error?: string }[] }): StepResult {
@@ -107,6 +115,17 @@ export async function GET(request: NextRequest) {
     sync = { ok: false, error: (e as Error).message };
     syncStep = { code: "error", error: sync.error };
   }
+  // Sürekli stok defteri (docs/STOK-DEFTERI.md › Dönem mührü; ST1-6 dilim 2b): açılışı kesinleşen şubenin açılışı dondurulur,
+  // kapatan sayımı kesinleşen şubenin dönemi kendiliğinden mühürlenir. Paraşüt eşitlemesinden SONRA başlar (o sabah gelen geç
+  // fatura mühre girsin), sabah e-postasıyla aynı anda sürer; yalnız burada ve bir kez başlar (extras() iki kez çalışabilir).
+  // Şubeler sırayla ve birbirinden yalıtık (src/server/stok-defteri-gunluk.ts); hata fırlatmaz. Süre dolarsa o ana kadarki
+  // sonuç (`ledgerRun`) ve hangi şubede kaldığı yazılır; yarıda kalan mühür işlemi yazılmaz, ertesi sabah yeniden denenir
+  const ledgerRun: LedgerDailyRun = { branches: [], left: [], running: null };
+  const ledgerP = capped<LedgerDailyRun | { error: string } | null>(
+    runLedgerDailyStep({ deadlineAt: jobStart + LEDGER_START_DEADLINE_MS, run: ledgerRun }).catch((e: Error) => ({ error: e.message })),
+    jobStart + JOB_TAIL_DEADLINE_MS - Date.now(),
+    null,
+  ).then((r) => r ?? ledgerRun);
   // Kişisel hatırlatıcı bildirimi, karaoke ve menü eşitlemesi, online satışlar sabah e-postasını bekletmez, bozamaz;
   // her biri kendi hatasını yakalar, biri bozulsa öteki çalışır
   // Süresi dolan fotoğraflar: en çok 100 adet, kendi sınırında (en çok 8 sn, kuyruğun 55 sn'sini aşmadan)
@@ -244,7 +263,7 @@ export async function GET(request: NextRequest) {
       { error: "süre doldu" },
     );
   const extras = async () => {
-    const [reminders, karaoke, menu, sales, photos, mcp, count, weekly, requests, gunSonu, vardiya, backup, quota, mutabakat, hatalar, anahtar, telaffuz, asistan] = await Promise.all([
+    const [reminders, karaoke, menu, sales, photos, mcp, count, weekly, requests, gunSonu, vardiya, backup, quota, ledger, mutabakat, hatalar, anahtar, telaffuz, asistan] = await Promise.all([
       pushReminderSummaries().catch((e: Error) => ({ error: e.message })),
       // Karaoke eşitlemesi ve KVKK: 3 × 366 günden eski oturumların adı ve notu silinir (docs/KARAOKE.md › KVKK); ardından
       // karaoke e-postaları (misafirin hatırlatması, personelin sabah listesi), kuyruğun 55 sn'sini aşmadan
@@ -260,6 +279,7 @@ export async function GET(request: NextRequest) {
       vardiyaTask(),
       backupP,
       quotaP,
+      ledgerP,
       reconTask(),
       errorsTask(),
       anahtarTask(),
@@ -273,6 +293,7 @@ export async function GET(request: NextRequest) {
     const gunSonuResult = gunSonuStep(gunSonu);
     const backupResult = backupStep(backup);
     const quotaResult = quotaStep(quota);
+    const ledgerResult = stokDefteriStep(ledger);
     const steps: Record<Exclude<CoreStep, "sync" | "digest">, StepResult> & Partial<Record<OptionalStep, StepResult>> = {
       reminders: reminderStep(reminders),
       karaoke: siteStep(karaoke),
@@ -286,8 +307,9 @@ export async function GET(request: NextRequest) {
       ...(vardiyaResult ? { vardiya: vardiyaResult } : {}),
       ...(backupResult ? { backup: backupResult } : {}),
       ...(quotaResult ? { quota: quotaResult } : {}),
+      ...(ledgerResult ? { stokDefteri: ledgerResult } : {}),
     };
-    return { body: { reminders, karaoke: karaoke.status, menu: menu.status, sales: sales.status, photos, mcp, requests, backup: backup.status, quota: quota.status === "ok" ? { pct: Math.floor(quota.pct), level: quota.level } : "error", hatalar, anahtar, asistan, telaffuz, mutabakat }, steps, weekly: weekly.status };
+    return { body: { reminders, karaoke: karaoke.status, menu: menu.status, sales: sales.status, photos, mcp, requests, backup: backup.status, quota: quota.status === "ok" ? { pct: Math.floor(quota.pct), level: quota.level } : "error", stokDefteri: ledger, hatalar, anahtar, asistan, telaffuz, mutabakat }, steps, weekly: weekly.status };
   };
   let outcome: JobOutcome = { status: "error", steps: {}, message: "İş yarıda kaldı" };
   try {

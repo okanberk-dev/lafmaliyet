@@ -88,6 +88,8 @@
 > hata verirse kullanıcıya hata dönmez. (9) "Yeniden sayılmalı" kararı bugünkü birimle kalır: okuyucular hareketleri bugünkü
 > çarpanlarla (fatura bağlantısı, zayi) verir ve birim geçmişi saklanmıyor; dönem bittikten sonra birim ailesi değişen
 > malzemenin hareketleri kapanış sayımının birimiyle güvenle yürütülemez.
+> **Dilim 6-2 (2b, 5 Aralık 2026, 0.51.0):** günlük işin kesinleşme adımı, Eldeki stok'ta Dönemi mühürle ve son mühürlü dönemin
+> notu geldi (§18'in altında "Dilim 6-2 yapıldı").
 > Güvence testleri: `tests/stok-defteri-muhur.test.ts` (saf, §16 test 6–7; özetin kimlikleri eksiyle kapanan, fazla, kaçak ve
 > hareketsiz kalemde) ve `tests/stok-defteri-muhur-db.test.ts` (mühürlü rakam sonradan değişmez; öncesi değişmez; Tuzla ve
 > Marina ayrı; tekrar ve eşzamanlı mühür tek yazar; Marina'nın Tahmini stok'u değişmez; Ocak hareketleri mühre girmez;
@@ -544,8 +546,8 @@ Marina'nın dönemi Aralık; 15 Aralık Tuzla → Marina 1 KG, Tuzla'da 0,2 KG; 
 girişi 400 TL, Tuzla'nın saklı çıkışı 2480 TL, 2080 TL fark; kesimsiz okuma burada tutardı). **Karar (dördüncü ön koşul,
 §18):** gönderen, alıcıdan sonra mühürlenirken alıcının saklı girişi varsa çıkışını o donmuş değere sabitler; kendi FIFO
 değeriyle farkı ayrı bir "transfer değerleme farkı" satırı olarak saklar (toplam iki şubede korunur, fark görünür kalır;
-mühürlü dönem değişmez). Bu karar üç durumu da kapsar. **Yapıldı** (dilim 2b'nin düğmesi ve kendiliğinden mührü henüz yok;
-nasıl yapıldığı §18 madde 4). Fark satırı şu durumlarda doğar (tam liste): zincir; iki mühür arasında gönderenin dönemine geç
+mühürlü dönem değişmez). Bu karar üç durumu da kapsar. **Yapıldı** (nasıl yapıldığı §18 madde 4; düğme ve kendiliğinden mühür
+dilim 6-2'de geldi). Fark satırı şu durumlarda doğar (tam liste): zincir; iki mühür arasında gönderenin dönemine geç
 kayıt (fatura, mal girişi, düzeltme, gün sonu); gönderenin dönemi alıcınınkinden uzun (o ayın sayımı eksik ya da alıcının
 mühründen sonra silindi; E4 burada 2080 TL fark satırıdır); tahmini fiyatla dondurulan giriş (alıcının kesiminde yetmeyen parça
 ay sonu fiyatıyla göründü, gönderen sonra gerçek maliyetle yürür). Fark eksi ya da artı olabilir (gönderenin FIFO değeri
@@ -786,7 +788,7 @@ ve "kaç gün" alanı olmadığını** denetler (K9). Sayım formunda beklenen m
 | Dilim | Kapsam | Boyut | Bağımlılık | Göç | Bağımsız inceleme |
 | --- | --- | --- | --- | --- | --- |
 | 6-1 | Kesinleşme kuralı; mühür çekirdeği (sayım farkı, özet, yeni açılış); mühür ve açılış dondurma (tek işlem, tekrar güvenli); `sealStockLedger` eylemi (düğmesiz); testler | M | ST1-5 | Yok | Evet (stok değeri) |
-| 6-2 | Günlük işte kesinleşme adımı (açılışı dondur + mühür, şube başına, `otomatik`; iş sağlığı satırı); Eldeki stok'ta **Dönemi mühürle** düğmesi ve onay penceresi; mühürlü dönemin notu | S–M | 6-1 | Yok | Evet (kendiliğinden yazım) |
+| 6-2 | **Yapıldı (0.51.0; aşağıda).** Günlük işte kesinleşme adımı (açılışı dondur + mühür, şube başına, `otomatik`; iş sağlığı satırı); Eldeki stok'ta **Dönemi mühürle** düğmesi ve onay penceresi; mühürlü dönemin notu | S–M | 6-1 | Yok | Evet (kendiliğinden yazım) |
 | 6-3 | **Yeniden mühürle** ve "Sayım mühürden sonra değişti" (§10.1); mühürlü dönemi koruyan tetik (`stock_ledger_moves` yalnız ekleme, mühürlü satırın özeti ve açılışı yalnız yeniden mühürle yolundan); sayım yazımının mühürle yarışı (elle stok hareketinin kilidi dilim 2a'da alındı) | M | 6-1 | Evet (tetik, yalnız ekleme) | Evet (kapalı ay, stok değeri) |
 | 6-4 | Raporlar › **Stok farkı** (§10.3; mühürlü dönem özetten, açık dönem geçici) ve Stok sayımı'nda "Beklenenle karşılaştır" (§11.4); personel sızıntı taraması | M | 6-1 (6-2 ile paralel) | Yok | Evet (K9, roller) |
 | 6-5 | **Mutabakat kartı** (§12.2) ve mühürlü dönem seçicisi, kayıttan hareket geçmişi (§11.2) | M | 6-4 | Yok | Evet (Gelir-gider okunur) |
@@ -891,6 +893,33 @@ panelin yayınını durdurmaz ama dilim 2b'den önce yapılır:
    gösterip kaydı kalıcı reddeder ve personele ne yapacağını söylemez. Kasaya bu alan için metin gerekir; anlamı madde 2'deki
    giriş ve düzeltme metniyle aynı (o dönemin sayımı o günkü hareketi zaten içerir, yeniden girilmez; hareket sayımdan sonra
    olduysa bugünün tarihiyle girilir). Panel tarafı değişmez. **Henüz yapılmadı.**
+
+**Dilim 6-2 yapıldı (5 Aralık 2026, sürüm 0.51.0; göç yok).** Birleştirme koşulu: madde 5 (kasanın `donem` metni) iki şubenin
+kasasında kurulu ve bağımsız inceleme.
+- **Günlük iş** (`src/server/stok-defteri-gunluk.ts` `runLedgerDailyStep`; `/api/cron/gunluk`): açık dönemi olan her şube, şube
+  kimliği sırasıyla ve sırayla; önce `finalizeLedgerOpening` (açılış kesinleştiyse ve dondurulmadıysa), sonra
+  `sealLedgerPeriod(…, { by: "otomatik" })` (elle değil: yalnız pencere ya da Dönem kapanışı). Mühürlenince aynı koşuda yeniden
+  bakılır (en çok 3): iş günlerce çalışmadıysa birikmiş dönemler sırayla mühürlenir, aynı gün ikinci koşu bir şey yazmaz.
+  `sealLedgerPeriod`'un `bekliyor`u iki türlü: `notFinal` (kapatan sayım yok ya da kesinleşmedi; olağan, bildirilmez) ve öteki
+  (okunamayan transfer, okunurken değişen dönem): nedeni adıma yazılır, döngüden çıkılır, aynı koşuda yeniden denenmez. Şube
+  başına `try`: hata öbür şubeyi durdurmaz. Paraşüt eşitlemesinden sonra başlar, sabah e-postasıyla aynı anda sürer, bir kez
+  (extras() iki kez çalışabilir); jobStart + 40 sn'den sonra yeni şubeye ya da mühre başlanmaz, kuyruğun 55 sn sınırında o ana
+  kadarki sonuç yazılır. Açılış ve mühür işlem geçmişine "Sistem" adıyla.
+- **İş sağlığı** (`src/lib/job-health.ts` `stokDefteriStep`): adım yalnız bir şey olan gün; kod en önemli sonuç (hata >
+  mühürlendi > bekliyor > donduruldu), şube başına metin hatada adımın hatası (iş "kısmen"), değilse `StepResult.note`: yeni alan,
+  `dailyOutcome` notları hatalardan sonra iletiye yazar, Ayarlar › Günlük işler tamam biten işin iletisini gösterir. `bekliyor`
+  hata değildir.
+- **Düğme** (Eldeki stok › Dönem mührü kartı; `SealLedgerButton`): yalnız yönetici (`isAdmin(realRole)`; eylem `requireAdmin`).
+  "Tümü"de sayfa önce şube sorar (§11.1, K8): kart yalnız tek şube seçiliyken. Kapatan tam sayım yoksa basılamaz, nedeni
+  `sealIssue`'nun cümlesiyle kartta. Durum `LedgerView.seal` (`periodClosingCount` + `countFinality`, mührün tek tanımı).
+  Onay metni saf `sealConfirmText` (şube, günler, yazım ve iptal yasağı, personelin sayımı, geri alınamaz; rakam yalnız tarih).
+  Düğme ekrandaki açık dönemin kimliğini gönderir (`sealLedgerPeriod` `periodId`): çift tıklama ya da bayat sayfa, sonraki
+  dönemin kapatan sayımı da tamsa, ikinci dönemi mühürlemez. `bekliyor` nedeni pencerede kalır, yeniden denenmez.
+- **Not** (`lastSealedNote`): son mühürlü dönem, günleri, anı, elle (yöneticinin adı) ya da kendiliğinden. K9 miktarla ilgilidir,
+  not rakamsız; yine de §11.6'da mühür yalnız yöneticinin satırında olduğundan not da yalnız yöneticiye gösterilir.
+- Testler: `tests/stok-defteri-muhur-gunluk-db.test.ts` (kesinleşmemiş sayımda yazmaz; açılış dondurma ve ikinci koşu; hata ve
+  `bekliyor` iken öbür şube; tek çağrı; yetişme; çift tıklama; gerçek transfer `bekliyor`u; personel ve müdür; rakamlar elle),
+  `tests/stok-defteri-muhur-dugme.test.ts` (metinler, adım, kaynak).
 
 **Dilim 6-3'ün açık sorusu** (ikinci bağımsız inceleme, 5 Aralık 2026; etkisi sınanmadı): sayım listesi işletmede ortaktır
 (`ingredients.count_from`), mühür denetimi (`staffSealedCountIssue`) ise tek şubeye bakar. Başka şubeye kilitli personel ya da

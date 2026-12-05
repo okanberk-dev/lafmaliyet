@@ -70,7 +70,8 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
   geneli" görünümdeyse (iki ya da daha çok şube açıkken) orada başka bir tutar çıkabilir; Eldeki stok ve başlatma
   penceresi bunu not olarak söyler.
 - Açılış her açılışta sayımdan yeniden okunur: sayımdaki düzeltme (personelin ertesi ayın 10'una kadarki penceresi dahil)
-  deftere de yansır. Açılışın sayım kesinleşince dondurulması dönem mührüyle gelir. Başlatıldıktan sonra sayımdan kalem silinirse ekran "sayım artık tam değil" der.
+  deftere de yansır. Sayım kesinleşince (ertesi ayın 11'i) sabahki günlük iş açılışı dondurur; ondan sonra sayımdaki düzeltme
+  defterin açılışını değiştirmez (§10d). Başlatıldıktan sonra sayımdan kalem silinirse ekran "sayım artık tam değil" der.
 - Miktarlar malzemenin kendi biriminde (gr, ml, adet, dilim) tutulur, ekranda sayım biriminde (KG, LT, ADET, DİLİM)
   yazar. Değerler KDV hariçtir.
 - Sayım anındaki birim sayımın kendi çarpanından çıkar (KG / LT → gr / ml, ADET / DİLİM → adet / dilim). Sayımdan sonra
@@ -322,9 +323,33 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   personelde yalnız "Azaldı" / "Bitti"), kart Eldeki stok'a bağlanır; öbür şubeler eskisi gibi Tahmini stok'tan.
 - Zil ve sabah e-postasına satır ile "kaç gün yeter" sütunu sonraki adımdır.
 
+## 10d. Dönem mührü (5 Aralık 2026)
+
+- **Ne yapar:** ay sonu sayımı kesinleşince şubenin stok dönemi kapanır: dönemin hareketleri ve sayım farkı (sayılan − beklenen)
+  saklanır, yeni dönem o sayımla açılır. Mühürlü dönemin rakamları sonradan değişmez. Tuzla ve Marina ayrı ayrı mühürlenir.
+- **Kendiliğinden:** her sabahki günlük iş (08:00–09:00) açık defteri olan her şubeye sırayla bakar. Açılış sayımı kesinleştiyse
+  açılışı dondurur; dönemi kapatan sayım kesinleştiyse (ertesi ayın 11'i 05:00'ten sonra ya da ay Dönem kapanışı ile kapandıysa)
+  dönemi mühürler. Sayım kesinleşmeden hiçbir şey yazılmaz. Aynı gün iki kez çalışırsa ikincisi bir şey yazmaz. İş birkaç gün
+  çalışmadıysa birikmiş dönemler aynı sabah sırayla mühürlenir.
+- **Mühür bekliyorsa:** sayım kesinleştiği hâlde mühür yazılamazsa (ör. sürekli stoğu durdurulup yeniden başlatılan şubeden gelen
+  transferin maliyeti okunamıyor) bu hata değildir: neden Ayarlar › Günlük işler'de sabah işinin satırında yazar ve ertesi sabah
+  yeniden bakılır. Transfer engeli kendiliğinden kalkmaz, yalnız o transfer iptal edilince. Bir şubede hata olursa iş "kısmen" olur,
+  öbür şube yine işlenir; sabah işinin öteki adımları etkilenmez.
+- **Dönemi mühürle** (yalnız yönetici): Eldeki stok'ta şube seçiliyken **Dönem mührü** kartında ("Tümü"de önce şube sorulur).
+  Sayım kesinleşmeden de basılabilir: dönemi beklemeden kapatır. Dönemi kapatacak tam bir ay sonu sayımı yoksa (ay bitmedi ya da
+  sayım eksik) düğme basılamaz, nedeni kartta yazar. Kart ayrıca sayımın ne zaman kesinleşeceğini ve dönemin o sabah kendiliğinden
+  mühürleneceğini söyler.
+- **Onay penceresi** şunları söyler: hangi şubenin hangi günleri kapanır; mühürden sonra o günlere panelden ve kasadan stok hareketi
+  (mal girişi, düzeltme, transfer) yazılamaz ve o günlerin kayıtları iptal edilemez; personel o ayın sayımını değiştiremez; mühür
+  ekrandan geri alınamaz; Stok sayımı, Gelir-gider ve kapalı aylar değişmez. Mühürlenemezse neden pencerede yazar, kendiliğinden
+  yeniden denenmez. Düğmeye iki kez basmak iki dönem mühürlemez.
+- **Son mühürlü dönem:** kartta hangi aylar, hangi günler, ne zaman ve elle mi (yöneticinin adıyla) kendiliğinden mi. Personel ve
+  müdür kartı görmez. Her mühür ve açılış dondurma işlem geçmişine yazılır (kendiliğinden olanlar "Sistem" adıyla).
+- **Henüz yok:** mühürden sonra sayım değişirse "Yeniden mühürle", Stok farkı raporu ve mutabakat kartı sonraki adımlardır.
+
 ## 11. Değişmeyenler
 
-- Defter yalnız kendi tablolarına (`stock_ledger_periods`; mühürlü hareketler için `stock_ledger_moves`, sonraki adım) ve
+- Defter yalnız kendi tablolarına (`stock_ledger_periods`; mühürlü hareketler için `stock_ledger_moves`, §10d) ve
   işlem geçmişine yazar; satış düşüşü ve fatura girişi yalnız okur (göç yok: hareketler kaynaktan türetilir). Stok paketi 1 iki küçük
   **yalnız ekleme** iz tablosu ekledi: `stock_invoice_accepts` (§9) ve `stock_count_zero_fills` (§2; göç 0112, geri almak için tablolar
   düşürülür, veri kaybı yok). Stok paketi 2 öneriler için `invoice_line_suggestions`'ı ekledi (§6a; göç 0113, yalnız ekleme;
@@ -339,5 +364,5 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
 
 ## 12. Sonraki adımlar
 
-Eldeki stoğun tam listesi ve asgari seviye uyarısı (transfer, faturaya bağlama ve kip ST1-4c'de geldi), sayım farkı raporu ve dönem mührü sırayla
-gelir ([planlar/surekli-stok.md](planlar/surekli-stok.md) §18).
+Eldeki stoğun tam listesi, asgari seviye uyarısı, transfer, faturaya bağlama ve kip geldi; dönem mührü §10d'de. Yeniden
+mühürle, sayım farkı raporu ve mutabakat kartı sırayla gelir ([planlar/surekli-stok.md](planlar/surekli-stok.md) §18).
