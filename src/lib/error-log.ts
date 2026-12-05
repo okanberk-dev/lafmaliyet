@@ -332,6 +332,16 @@ export function actionErrorEntry(err: unknown, page: string | null): ErrorEntry 
   return { source: "action", name: d.name, message: d.message, stack: d.stack, digest: d.digest, path: page, detail: "Sunucu eylemi" };
 }
 
+/**
+ * Arka plan işinin (sabah işi) yakaladığı ve kendi satırına kısa iletiyle yazdığı beklenmeyen hata: sunucu hatası olarak, adres
+ * olmadan. İleti `describeError`'dan: sorgu hatasında yalnız SQL, parametreler (özet JSON'u, tutarlar) hiç alınmaz
+ */
+export function jobErrorEntry(err: unknown, job: string): ErrorEntry | null {
+  const d = describeError(err);
+  if (d.digest && FRAMEWORK_DIGEST.test(d.digest)) return null;
+  return { source: "server", name: d.name, message: d.message, stack: d.stack, digest: d.digest, path: null, route: null, detail: job };
+}
+
 // ---------------------------------------------------------------- Tarayıcı hataları
 
 /** Tarayıcının gönderdiği hata türü */

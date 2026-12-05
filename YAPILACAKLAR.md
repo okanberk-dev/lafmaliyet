@@ -24,8 +24,8 @@ güncellemesinde silinir. Önceki kayıtlar git geçmişinde ve `SURUM-NOTLARI.m
 Sıra KALANLAR.md §4'teki gibidir. Yeni madde etiketle ve iş koduyla tek satır eklenir; ayrıntı bir plan belgesindeyse
 bağlantı verilir, değilse DEVAM.md'ye yazılır.
 
-- **[Ladmin] ST1-6 dilim 6-3b: Yeniden mühürle** ve "Sayım mühürden sonra değişti" kartı; 6-3a (koruma) 0.54.0 ile ana
-  dalda. İlk mühürden (en erken 1 Ocak 2027) önce canlıda olmalı: mühür anında girdilerin fotoğrafı tutulmazsa o dönemler
+- **[Ladmin] ST1-6 dilim 6-3b: Yeniden mühürle** ve "Sayım mühürden sonra değişti" kartı: **PR açık, inceleme bekliyor
+  (0.55.0; göç 0122).** 6-3a (koruma) 0.54.0 ile ana dalda. İlk mühürden (en erken 1 Ocak 2027) önce canlıda olmalı: mühür anında girdilerin fotoğrafı tutulmazsa o dönemler
   yeniden mühürlenemez. Teknik notlar [DEVAM.md › ST1-6 dilim 6-3a](docs/planlar/DEVAM.md), [plan §18](docs/planlar/surekli-stok.md),
   sıra ve ilk adım KALANLAR.md §4.
 

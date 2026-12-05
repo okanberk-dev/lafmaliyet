@@ -29,6 +29,9 @@ import {
   onHand,
   openingFromSheet,
   recipelessCounted,
+  resealChanges,
+  resealIssue,
+  resealLedger,
   sealBlockedText,
   sealEndsOn,
   sheetComplete,
@@ -40,6 +43,7 @@ import {
   type LedgerMoveInput,
   type LedgerOpening,
   type LedgerOutflows,
+  type LedgerResealState,
   type LedgerSealState,
   type LedgerSealSummary,
   type SealBlocker,
@@ -241,6 +245,11 @@ export interface LedgerView {
    * (`periodClosingCount`, mührün tek tanımı) ve kesinleşmesi (`countFinality`, elle değil). Açık dönem yoksa null
    */
   seal: LedgerSealState | null;
+  /**
+   * Son mühürlü dönemin sayımı mühürden sonra değiştiyse durumu (ST1-6 dilim 6-3b; Dönem mührü kartının uyarısı ve "Yeniden
+   * mühürle"); değişmediyse, mühürlü dönem yoksa ya da mühür durumu istenmediyse null
+   */
+  reseal: LedgerResealState | null;
   /** Başlatma: seçilebilen tek ay (en son tam sayım), ilk günü, Stok sayımı tutarı ve başlatılamamanın sebebi */
   start: {
     month: string | null;
@@ -438,6 +447,9 @@ export async function loadLedger(
       : { entries: 0, sales: 0, missingDays: 0 };
     seal = { periodId: open.id, startsOn: open.startsOn, openingMonth: open.openingCountMonth, closingMonth, finality, blocked, pending };
   }
+  // "Sayım mühürden sonra değişti" (ST1-6 dilim 6-3b): son mühürlü dönemin saklı özeti bugünkü sayımla karşılaştırılır (yalnız
+  // miktarlar; bildirim yok, kendiliğinden yeniden mühür yok). Yalnız mühür durumunu isteyene (Eldeki stok'un yönetici sayfası)
+  const reseal = opts.seal ? await resealStateOf(periods, model) : null;
   const recipeIds = new Set(model.ds.recipeItems.map((r) => r.ingredientId));
   const view: LedgerView = {
     branch,
@@ -464,6 +476,7 @@ export async function loadLedger(
     pending: pendingList,
     invoiceInfo: inflows ? Object.fromEntries(inflows.invoiceInfo) : {},
     seal,
+    reseal,
     start: {
       month: latest,
       startsOn: latest ? startsOnFor(latest) : null,
@@ -603,4 +616,37 @@ export async function loadLedgerOutflows(a: {
     packaging: new Set(ds.ingredients.filter((i) => i.category === PACKAGING_CATEGORY).map((i) => i.id)),
     settingsFor: (month) => settingsAt(settingsBase, ds.settingVersions, month),
   });
+}
+
+/**
+ * Son mühürlü dönemin yeniden mühür durumu (Eldeki stok › Dönem mührü kartı; ST1-6 dilim 6-3b): saklı özet ile kapatan ayın
+ * bugünkü sayımı (`resealChanges`, sunucunun yeniden mührüyle aynı işlev). Değişiklik yoksa null. Önizleme (TL) yalnız girdi
+ * fotoğrafı varken ve basılabiliyorken (`resealLedger`, yazmadan)
+ */
+async function resealStateOf(periods: readonly LedgerPeriodRow[], model: Pick<Model, "stockSheet">): Promise<LedgerResealState | null> {
+  const last = periods.filter((p) => p.status === "muhurlu").sort((a, b) => (a.startsOn < b.startsOn ? 1 : a.startsOn > b.startsOn ? -1 : 0))[0];
+  if (!last?.closingCountMonth || !last.summary || !last.openingLayers) return null;
+  const month = last.closingCountMonth;
+  const next = periods.find((p) => p.openingCountMonth === month) ?? null;
+  if (!next?.openingLayers) return null;
+  const sheet = model.stockSheet(month);
+  const summary = last.summary as LedgerSealSummary;
+  const diff = resealChanges({ summary, opening: last.openingLayers, nextOpening: next.openingLayers, closing: sheet });
+  if (!diff.changes.length && !diff.extrasChanged) return null;
+  const monthClosed = month in (await loadClosedPeriods()).months;
+  const issue = resealIssue({ hasInputs: !!last.sealInputs, nextOpen: next.status === "acik", closingMonth: month, monthClosed, count: sheetCounts(sheet) });
+  const plan = !issue && last.sealInputs ? resealLedger({ summary, opening: last.openingLayers, inputs: last.sealInputs, closing: sheet, nextOpening: next.openingLayers, sealNo: 2 }) : null;
+  return {
+    periodId: last.id,
+    closingMonth: month,
+    startsOn: last.startsOn,
+    endsOn: sealEndsOn(month),
+    nextStartsOn: next.startsOn,
+    changes: diff.changes,
+    extrasChanged: diff.extrasChanged,
+    key: diff.key,
+    issue,
+    diffDelta: plan?.diffDelta ?? null,
+    nextDelta: plan?.nextDelta ?? null,
+  };
 }

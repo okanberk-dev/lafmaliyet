@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Notice } from "@/components/ui/notice";
 import { dateTR } from "@/lib/format";
-import { acceptInvoicesToStock, pullInvoicesNow, sealStockLedger, startStockLedger, stopStockLedger, undoZeroFill, zeroRemainingCounts } from "@/server/actions/stok-defteri";
+import { acceptInvoicesToStock, pullInvoicesNow, resealStockLedger, sealStockLedger, startStockLedger, stopStockLedger, undoZeroFill, zeroRemainingCounts } from "@/server/actions/stok-defteri";
 
 /**
  * Sürekli stoğu başlat (yönetici; docs/STOK-DEFTERI.md): onay penceresi başlangıç sayımını, ilk günü ve geri alınamaz
@@ -261,6 +261,84 @@ export function SealLedgerButton({
           </div>
         }
         confirmLabel="Mühürle"
+        pending={pending}
+      />
+    </>
+  );
+}
+
+/**
+ * "Yeniden mühürle" (yönetici; ST1-6 dilim 6-3b, docs/STOK-DEFTERI.md §10d): şubenin son mühürlü dönemini kapatan ayın bugünkü
+ * sayımıyla yeniden mühürler. Onay penceresi neyin değişeceğini söyler (`resealConfirmText`); düğme dönemi ve pencerenin
+ * gösterdiği değişikliğin anahtarını gönderir, sunucu farklı bulursa yazmaz. Yazılmazsa neden pencerede kalır
+ */
+export function ResealLedgerButton({
+  branchId,
+  branchName,
+  periodId,
+  changeKey,
+  issue,
+  title,
+  lines,
+}: {
+  branchId: string;
+  branchName: string;
+  periodId: number;
+  changeKey: string;
+  issue: string | null;
+  title: string;
+  lines: string[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [pending, start] = useActionTransition();
+  // Geçiş başlamadan gelen ikinci tıklama (aynı karede) ikinci istek göndermesin
+  const sending = useRef(false);
+  function confirm() {
+    if (sending.current) return;
+    sending.current = true;
+    setFailure(null);
+    start(async () => {
+      try {
+        const res = await resealStockLedger({ branchId, periodId, key: changeKey });
+        if (!res.ok) {
+          setFailure(res.error);
+          return;
+        }
+        setOpen(false);
+        toast.success(`${branchName}: stok dönemi yeniden mühürlendi`, { description: `${res.data.changed} kalemin sayım düzeltmesi deftere geçti.` });
+      } finally {
+        sending.current = false;
+      }
+    });
+  }
+  return (
+    <>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setFailure(null);
+          setOpen(true);
+        }}
+        disabled={issue !== null}
+        title={issue ?? undefined}
+      >
+        Yeniden mühürle
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        onConfirm={confirm}
+        title={title}
+        description={
+          <div className="space-y-2">
+            {lines.map((l) => (
+              <p key={l}>{l}</p>
+            ))}
+            {failure ? <Notice tone="warn" size="sm" title="Dönem yeniden mühürlenmedi" text={failure} live="polite" /> : null}
+          </div>
+        }
+        confirmLabel="Yeniden mühürle"
         pending={pending}
       />
     </>

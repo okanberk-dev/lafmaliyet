@@ -5,7 +5,8 @@
 //    değeri yeniden yazmak serbest (IS DISTINCT FROM). Mühürlü dönemin hareketleri hiç değişmez ve silinmez; mühürlü dönem
 //    silinmez, özeti dışında hiçbir alanı değişmez. Durdurma (açık → durduruldu) ve açılış dondurma (boş → dolu) takılmaz.
 //    Yeniden mühür kaydı yalnız eklenir.
-// 2. Geçiş (6-3b kullanacak): işlem içinde set_config('stok_defteri.yeniden_muhur', <mühürlü dönem>, true) yalnız o dönemin
+// 2. Geçiş (6-3b; 0122'den beri aynı işlemde o dönemin yeniden mühür kaydı da gerekir): işlem içinde
+//    set_config('stok_defteri.yeniden_muhur', <mühürlü dönem>, true) yalnız o dönemin
 //    özetine ve o dönemin kapanış sayımından açılan AÇIK dönemin açılışına izin verir; başka kimlik (kendi kimliği, öbür
 //    şubenin mühürlü dönemi) geçmez; durdurulmuş dönemde geçmez; işlem bitince (geri alınsa da yazılsa da) aynı bağlantıda kalmaz.
 // 3. Sayım kilidi (paylaşımlı): aynı şubede açık bir sayım yazımı varken sayım kaydı beklemez; özel kilit tutulurken (mührün
@@ -283,10 +284,25 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
       if (e !== ROLLBACK) throw e;
     }
   }
-  /** Yeniden mührün geçişi (işlem içinde, `set_config(..., true)`), sonra `fn`; işlem geri alınır */
+  /**
+   * Yeniden mührün geçişi (6-3b, migration 0122): aynı işlemde dönemin yeniden mühür kaydı (mühürlü dönem ve sonraki dönemi
+   * varsa) + `set_config(..., true)`. Kayıt olmadan ayar tek başına geçmez (bkz. yeniden mühür DB testi).
+   */
+  async function bypass(tx: Tx, periodId: number | string) {
+    const id = Number(periodId);
+    if (Number.isInteger(id)) {
+      await tx.execute(sql`insert into stock_ledger_reseals (period_id, next_period_id, branch_id, seal_no, previous_summary, previous_next_opening, changed_items, created_by)
+        select p.id, n.id, p.branch_id, coalesce((select max(r.seal_no) from stock_ledger_reseals r where r.period_id = p.id), 1) + 1, p.summary, n.opening_layers, 0, 'test'
+        from stock_ledger_periods p
+        join lateral (select q.id, q.opening_layers from stock_ledger_periods q where q.branch_id = p.branch_id and q.starts_on > p.starts_on order by q.starts_on limit 1) n on n.opening_layers is not null
+        where p.id = ${id} and p.status = 'muhurlu'`);
+    }
+    await tx.execute(sql`select set_config('stok_defteri.yeniden_muhur', ${String(periodId)}, true)`);
+  }
+  /** Yeniden mührün geçişi, sonra `fn`; işlem geri alınır */
   const withBypass = (periodId: number | string, fn: (tx: Tx) => Promise<unknown>) =>
     rolledBack(async (tx) => {
-      await tx.execute(sql`select set_config('stok_defteri.yeniden_muhur', ${String(periodId)}, true)`);
+      await bypass(tx, periodId);
       await fn(tx);
     });
 
@@ -548,8 +564,10 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
     await assert.rejects(db.update(M).set({ qty: 1 }).where(eq(M.periodId, dec.id)), dbError(MOVES));
     await assert.rejects(db.update(M).set({ qty: sql`${M.qty}` }).where(eq(M.periodId, dec.id)), dbError(MOVES));
     await assert.rejects(db.delete(M).where(eq(M.periodId, dec.id)), dbError(MOVES));
-    // Ekleme serbest (geri yükleme ve 6-3b'nin fark satırı); geri alınır
-    await rolledBack((tx) => tx.insert(M).values({ periodId: dec.id, branchId: "tuzla", ingredientId: coffee, date: "2026-12-31", kind: "sayim_farki", qty: 1, value: 0.4, ref: "sayim:2026-12#2" }));
+    // Ekleme (0122): yalnız yeniden mühürde (aynı işlemde kayıt + geçiş) sayım farkı satırı; geri alınır. Ayrıntı: yeniden mühür DB testi
+    const diffRow = { periodId: dec.id, branchId: "tuzla", ingredientId: coffee, date: "2026-12-31", kind: "sayim_farki" as const, qty: 1, value: 0.4, ref: "sayim:2026-12#2" };
+    await assert.rejects(db.insert(M).values(diffRow), dbError(/mühürlü döneme yalnız yeniden mühürde sayım farkı satırı eklenir/), "geçişsiz");
+    await withBypass(dec.id, (tx) => tx.insert(M).values(diffRow));
     // Dönem satırı
     await assert.rejects(db.delete(P).where(eq(P.id, dec.id)), dbError(/mühürlü dönem silinmez/));
     const changes: Partial<typeof P.$inferInsert>[] = [
@@ -675,7 +693,7 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
     const changed = { ...opening, value: opening.value + 1 };
     const reopened = raceBefore(async () => {
       await db.transaction(async (tx) => {
-        await tx.execute(sql`select set_config('stok_defteri.yeniden_muhur', ${String(ids.tuzlaDec)}, true)`);
+        await bypass(tx, ids.tuzlaDec);
         await tx.update(P).set({ openingLayers: changed }).where(eq(P.id, jan.id));
       });
     });
@@ -743,7 +761,8 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
     const { readBackupFile, restoreBackup } = await import("../src/server/backup/restore");
     const fingerprint = async (q: postgres.Sql, table: string) => {
       const [r] = await q.unsafe<{ n: number; md5: string }[]>(
-        `SELECT count(*)::int AS n, md5(coalesce(string_agg(row_to_json(t)::text, '|' ORDER BY t.id), '')) AS md5 FROM public.${ident(table)} t`,
+        // created_txid (0122): yeniden mühür kaydının işlem bağı; eklendiği işlemin kimliğiyle yazılır, geri yüklemede de yenilenir
+        `SELECT count(*)::int AS n, md5(coalesce(string_agg((to_jsonb(t) - 'created_txid')::text, '|' ORDER BY t.id), '')) AS md5 FROM public.${ident(table)} t`,
       );
       return `${r.n}:${r.md5}`;
     };
@@ -775,7 +794,21 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
          where not t.tgisinternal and c.relname in ('stock_ledger_periods', 'stock_ledger_moves', 'stock_ledger_reseals') order by 1`;
       assert.deepEqual(
         triggers.map((t) => t.name),
-        ["stock_ledger_moves_yalniz_ekleme", "stock_ledger_periods_ileri", "stock_ledger_periods_muhur", "stock_ledger_reseals_yalniz_ekleme"],
+        [
+          "stock_ledger_moves_muhurlu_ekleme",
+          "stock_ledger_moves_yalniz_ekleme",
+          "stock_ledger_periods_eklendi",
+          "stock_ledger_periods_ileri",
+          "stock_ledger_periods_muhur",
+          "stock_ledger_reseals_islem",
+          "stock_ledger_reseals_yalniz_ekleme",
+        ],
+      );
+      // Geri yüklemenin işlemi bittikten sonra mühürlü döneme hareket eklenmez (aynı işlemde eklenen dönem istisnası kalmaz)
+      await assert.rejects(
+        target`insert into stock_ledger_moves (period_id, branch_id, ingredient_id, date, kind, qty, value, ref)
+          select id, branch_id, ${coffee}, starts_on, 'sayim_farki', 1, 0, 'sayim:x#2' from stock_ledger_periods where status = 'muhurlu' limit 1`,
+        dbError(/mühürlü döneme yalnız yeniden mühürde sayım farkı satırı eklenir/),
       );
       await assert.rejects(target`update stock_ledger_moves set qty = qty + 1`, dbError(MOVES));
       await assert.rejects(target`delete from stock_ledger_periods where status = 'muhurlu'`, dbError(/mühürlü dönem silinmez/));

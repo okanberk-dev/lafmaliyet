@@ -480,6 +480,7 @@ verir (türü `haric`).
 | draftShiftWeekAction | AI içinde AI çağrısı (maliyet). Asistan taslağı kendisi hazırlar ve vardiya_hucre_yaz ya da vardiya_hafta_yaz kartıyla önerir. |
 | requestCashOutChange, requestPhotoRemoval, requestCashCorrection, requestCashDelete, requestLateCashReport, requestClosedDay, requestLateWaste, requestWasteDelete, requestKaraokeTimerDelete, saveStaffSpecialDay, deleteStaffSpecialDay, withdrawStaffRequest | Yalnız personel çağırabiliyor (yöneticide adminDirect ya da "kendisinin değil" hatası). Asistan ileride personele açılırsa bu istekler en güvenli "uygula" adaylarıdır (hiçbir şey yazmaz, onaya gider); yeniden değerlendirilmeli. |
 | sealStockLedger | Sürekli stok dönemini mühürler (ST1-6): sayım farkını ve dönemin hareketlerini dondurur, yeni dönemi açar; asistandan geri alınamaz, stok değerini sabitler. Düğme Eldeki stok › Dönem mührü kartında (yalnız yönetici); asistan yolu ve sonucunu anlatır, kendisi mühürlemez. |
+| resealStockLedger | Sürekli stok defterinin son mühürlü dönemini, mühürden sonra düzeltilen kapatan sayımla yeniden mühürler (ST1-6 dilim 6-3b): yalnız sayımı değişen kalemlere ek sayım farkı satırı yazar, sonraki açık dönemin açılışını aynı farkla düzeltir; eski hareketler değişmez, önceki özet ve açılış saklanır; asistandan geri alınamaz. Düğme Eldeki stok › Dönem mührü kartında, uyarıyla birlikte (yalnız yönetici); asistan yolu anlatır, kendisi yeniden mühürlemez. |
 | proposeNewProduct, addProposalIngredient | Personel akışı; yönetici için urun_ac ve hammadde_ac var (yinelenen yol). |
 
 ---

@@ -5,13 +5,16 @@ import { and, asc, eq } from "drizzle-orm";
 import { BRANCH_PARAM } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { monthLabel } from "@/lib/format";
-import { ledgerWorkByDate, OPENING_WRITE_FAILED_TEXT, SEAL_WRITE_FAILED_TEXT, sealBlockedShort, STOCK_LEDGER_PATH } from "@/lib/stok-defteri";
+import { jobErrorEntry } from "@/lib/error-log";
+import { ledgerWorkByDate, OPENING_WRITE_FAILED_TEXT, SEAL_READ_FAILED_TEXT, sealBlockedShort, STOCK_LEDGER_PATH } from "@/lib/stok-defteri";
 import { logActivity } from "@/server/actions/log";
 import { listBranches } from "@/server/branches";
 import { loadClosedPeriods } from "@/server/closed-period";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { reportError } from "@/server/errors/store";
 import { sendPush } from "@/server/push/send";
 import { AUTO_SEALER, finalizeLedgerOpening, sealLedgerPeriod } from "@/server/stok-defteri-muhur";
+import { UserError } from "@/server/user-error";
 
 /**
  * Sabah işinin sürekli stok adımı (ST1-6 dilim 2b; tasarım docs/planlar/surekli-stok.md §10.1, §18 satır 6-2): açık defter
@@ -151,9 +154,14 @@ export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt
       // `kesinlesmedi` ve `yok`: olağan, yazılmaz
     } catch (e) {
       // Veritabanı hatası (okuma ya da yazım): iletisi SQL'i ve parametreleri (özet, açılış JSON'u) taşır; zile ve e-postaya
-      // kısa sade satır gider, tam hata yalnız sunucu günlüğüne. Mührün yazımı zaten sade iletiyle döner (sealLedgerPeriod)
-      out.error = isDbError(e) ? (stage === "muhur" ? SEAL_WRITE_FAILED_TEXT : OPENING_WRITE_FAILED_TEXT) : (e as Error).message || "bilinmeyen hata";
+      // kısa sade satır gider, tam hata yalnız sunucu günlüğüne. Mührün yazım hatası sealLedgerPeriod'dan zaten sade iletiyle
+      // döner: buraya ham veritabanı hatası olarak gelen mühür hatası hesabın OKUMA aşamasındadır (hiçbir şey yazılmadı)
+      const db = isDbError(e);
+      out.error = db ? (stage === "muhur" ? SEAL_READ_FAILED_TEXT : OPENING_WRITE_FAILED_TEXT) : (e as Error).message || "bilinmeyen hata";
       console.error("[stok-defteri] günlük iş", { branchId, stage, error: e });
+      // Uygulamanın hata kaydına da (Ayarlar › Hata kaydı): ileti sorgunun yalnız SQL'ini taşır, parametreler alınmaz
+      // (jobErrorEntry → describeError). Sade ileti (UserError: mührün yazımı düştü) sunucu tarafında zaten kaydedildi
+      if (db || !(e instanceof UserError)) void reportError(() => jobErrorEntry(e, `Sabah işi · stok defteri (${stage === "muhur" ? "mühür" : "açılış"}) · ${name}`));
     }
   }
   return run;

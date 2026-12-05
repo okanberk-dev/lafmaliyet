@@ -48,7 +48,11 @@ sözleşmesi), #295 (kasa KALANLAR sadeleşti), #296 (kasa KALANLAR öğle durum
 | Tuzla | **0.33.0** | "Otomatik"; 0.33.3 istendi (10:39) | Gün açık, çevrimiçi. Gün kapanınca kurar; akşam Konsol'dan okunur |
 | Marina | **0.33.0** | "Otomatik"; 0.33.3 istendi (10:36) | Gün açık, çevrimiçi. Gün kapanınca kurar; akşam Konsol'dan okunur. Gece kendiliğinden uygulanan ikiz düzeltmesinin **sonucu hâlâ okunamadı** (Uzaktan oturumu kapalı) |
 
-**Açık PR'lar:** yok (panel ve kasa; bu belge PR'ı dışında, devralan `gh pr list` ile doğrular).
+**Açık PR'lar** (panel ve kasa; devralan `gh pr list` ile doğrular):
+
+| PR | İş | Sürüm | Durum |
+| --- | --- | --- | --- |
+| panel (bu PR) | ST1-6 6-3b "Yeniden mühürle" (göç 0122) | 0.55.0 | PR açık, inceleme bekliyor |
 
 **Oturumlar:** AsilPOS Uzaktan oturumu **kapalı** (parola sahipte; ajan girmez). Yönetim konsolu oturumu açık (kasa
 güncellemesi oradan; konsol hesabının panele girişi yok). Durum e-postası Chrome'da Gmail bağlı olmadığı için gönderilemiyor.
@@ -154,7 +158,7 @@ dokunan iş high, inceleme xhigh.
 
 | # | İş | Boy | Effort | Not |
 | --- | --- | --- | --- | --- |
-| 1 | **ST1-6 6-3b "Yeniden mühürle"** ve "Sayım mühürden sonra değişti" kartı | büyük | high (inceleme xhigh) | **İlk mühürden (en erken 1 Ocak 2027) önce canlıda olmalı.** İlk adım (fatura kilidi araştırması) yapıldı (#396). Mühürlü aya geç gelen fatura için fark satırı değil uyarı (fark satırı malı iki kez sayar; uyarı metni dilim 6-6'da); yeniden mühür de aynı fatura okuyucusunu kullanır; kalan milisaniyelik pencere kabul edildi. Tasarım kararları: mühürde girdilerin fotoğrafı (özetten ayrı, tetikle değişmez kolon; ikinci göç), yeniden mühür yalnız sayımı değişen kaleme dokunur, yalnız şubenin son mühürlü dönemi, zincirleme ve kendiliğinden yeniden mühür yok (`docs/planlar/surekli-stok.md` §18, DEVAM › 6-3a). 6-3a'dan kalanlar: okuma hatası da "Stok mührü yazılamadı" diyor; oturum düzeyi `set_config` notu; mühürlü döneme izinsiz hareket ekleme ve durum geçişlerinin (durduruldu → açık/mühürlü) tetikte sınırlanması; iznin aynı işlemdeki yeniden mühür kaydına bağlanması; sabah işinin mühür hatası uygulamanın hata kaydına düşsün |
+| 1 | **ST1-6 6-3b "Yeniden mühürle"** ve "Sayım mühürden sonra değişti" kartı | büyük | high (inceleme xhigh) | **PR açık, inceleme bekliyor (0.55.0; göç 0122).** İlk mühürden (en erken 1 Ocak 2027) önce canlıda olmalı. Yapılanlar: mühürde girdi fotoğrafı (ayrı, tetikle değişmez kolon), yeniden mühür yalnız sayımı değişen kaleme ek fark satırı yazar, yalnız şubenin son mühürlü dönemi, zincir ve kendiliğinden yeniden mühür yok, `loadLedgerInflows` ile kilit içinde yeniden okuma (#396), transfer çiftinde iki şubenin kilidi (`docs/planlar/surekli-stok.md` §18 "Dilim 6-3b", DEVAM › 6-3b). #390 ve #396'dan kalanlar yapıldı ✓: okuma hatası artık "veri okunamadı" diyor; oturum düzeyi `set_config` geçmez (izin aynı işlemdeki yeniden mühür kaydına bağlı); mühürlü döneme izinsiz hareket ekleme ve durduruldu → açık/mühürlü geçişleri tetikte reddedilir; sabah işinin mühür hatası uygulamanın hata kaydına düşer (parametresiz). Sırada: bağımsız inceleme, göçün canlı kopyada denenmesi, birleştirme (gün sonu saatleri dışında) |
 | 2 | "Eksik sayımda dönem sessizce uzar" (kart söyler, bildirim yok; ayrı iş) + 2b küçükleri: iki şube aynı sabah engellenirse kısa satırlar 200 karakteri aşar; yazım tamamlanıp yanıt koparsa adım "hata" görünür | küçük–orta | high | Stok defteri dosyaları; 6-3b ile aynı anda yazılmaz |
 | 3 | Paraşüt: kapalı aya yeni/güncellenen fatura yazımı (araştırmada `retire`'ın kapalı ayı denetlediği görüldü; bu yazım ayrıca doğrulanmadı; DEVAM › Bilinen açıklar) | orta | high | Para; bağımsız inceleme |
 | 5 | Hesap kuralı sürüm 3'ün doğrulanmamış üç noktası (DEVAM › Bilinen açıklar) | küçük | medium | Salt okunur |

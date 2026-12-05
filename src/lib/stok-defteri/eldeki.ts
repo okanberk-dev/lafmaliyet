@@ -221,7 +221,11 @@ export function moveSourceText(ref: string | null, invoices?: ReadonlyMap<number
     const info = invoices?.get(Number(key));
     return info ? `Fatura · ${info.supplier}${info.invoiceNo ? ` · No ${info.invoiceNo}` : ""}` : "Fatura";
   }
-  if (kind === "sayim") return `Sayım (${key})`;
+  if (kind === "sayim") {
+    // Yeniden mührün sayım farkı satırı (muhur.ts resealDiffRef: "sayim:2026-12#2")
+    const [month, no] = key.split("#");
+    return no ? `Sayım (${month}, ${no}. mühür)` : `Sayım (${key})`;
+  }
   if (kind === "giris") return `Mal girişi / düzeltme #${key}`;
   // Mühürde gönderenin transfer değerleme farkı satırı (muhur.ts transferDiffRef: "transfer-farki:giris:12")
   if (kind === "transfer-farki") return "Transfer değerleme farkı";

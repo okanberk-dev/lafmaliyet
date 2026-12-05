@@ -6,13 +6,20 @@ import { alias } from "drizzle-orm/pg-core";
 import { businessDate } from "@/lib/cash-report";
 import type { Unit } from "@/lib/calc/types";
 import { prevMonth } from "@/lib/closed-period";
+import { jobErrorEntry } from "@/lib/error-log";
 import { dateTR } from "@/lib/format";
 import {
   countFinalDay,
   countFinality,
   LEDGER_AUTO_SEALER,
   openingFromSheet,
+  RESEAL_NO_INPUTS_TEXT,
+  RESEAL_NOT_LAST_TEXT,
+  RESEAL_WRITE_FAILED_TEXT,
+  resealIssue,
+  resealLedger,
   SEAL_WRITE_FAILED_TEXT,
+  sheetCounts,
   sealBlockedText,
   sealEndsOn,
   sealIssue,
@@ -32,6 +39,7 @@ import { loadLedgerInflows, type LedgerInflows } from "@/server/data/stok-defter
 import { loadSealedTransferIns, loadSealedTransferRows } from "@/server/data/stok-girisleri";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { reportActionError } from "@/server/errors/action";
+import { reportError } from "@/server/errors/store";
 import { countStamp, ledgerBranchLock, ledgerEntriesStamp, lockLedgerBranches } from "@/server/stok-defteri-muhurlu";
 import { UserError } from "@/server/user-error";
 
@@ -320,7 +328,7 @@ export async function sealLedgerPeriod(
       const opening: { openingLayers?: LedgerOpening } = row.openingLayers === null ? { openingLayers: view.opening! } : {};
       await tx
         .update(s.stockLedgerPeriods)
-        .set({ status: "muhurlu", closingCountMonth: closingMonth, summary: seal.summary, ...opening, sealedAt, sealedBy: opts.by })
+        .set({ status: "muhurlu", closingCountMonth: closingMonth, summary: seal.summary, sealInputs: seal.inputs, ...opening, sealedAt, sealedBy: opts.by })
         .where(and(eq(s.stockLedgerPeriods.id, row.id), eq(s.stockLedgerPeriods.status, "acik")));
       const [next] = await tx
         .insert(s.stockLedgerPeriods)
@@ -353,8 +361,161 @@ export async function sealLedgerPeriod(
     // Düğme (UserError'ı attempt() hata kaydına yazmaz): beklenmeyen hata uygulamanın hata kaydına da düşer (kayıt sorgunun
     // parametrelerini almaz, src/lib/error-log.ts describeError). Sabah işinin hatası zile ve e-postaya kısa satırla gider
     if (opts.manual) reportActionError(e);
+    else void reportError(() => jobErrorEntry(e, `Sabah işi · stok mührü yazılamadı · ${branchId}`));
     throw new UserError(SEAL_WRITE_FAILED_TEXT);
   }
+}
+
+export type ResealResult =
+  | {
+      status: "yeniden_muhurlendi";
+      periodId: number;
+      nextPeriodId: number;
+      closingMonth: string;
+      /** Kaçıncı mühür (ilki dönem satırında; yeniden mühürler 2'den başlar) */
+      sealNo: number;
+      /** Sayımı değişen kalem sayısı (Listede olmayanlar değiştiyse +1) */
+      changed: number;
+      /** Eklenen sayım farkı satırı */
+      moves: number;
+      diffDelta: number;
+      nextDelta: number;
+      summary: LedgerSealSummary;
+    }
+  /** Yeniden mühürlenemez ya da yapılacak bir şey yok (sebebiyle); hiçbir şey yazılmadı */
+  | { status: "yok"; reason: string }
+  /** Şimdi yazılmadı (yarış ya da kilit süresi; geçici): hiçbir şey yazılmadı */
+  | { status: "bekliyor"; reason: string };
+
+/** Ekrandaki değişiklik listesi sunucunun bugünkü hesabından farklı (bu arada sayım değişti) */
+export const RESEAL_SCREEN_CHANGED_TEXT = "Sayım ekrandakinden farklı (bu arada değişti); sayfayı yenileyip yeniden bakın.";
+/** Sayım mühürden sonra değişmedi */
+export const RESEAL_NOTHING_TEXT = "Sayım mühürden sonra değişmedi; yeniden mühürlenecek bir şey yok.";
+
+/**
+ * Şubenin SON mühürlü dönemini, kapatan ayın bugünkü sayımıyla yeniden mühürler (ST1-6 dilim 6-3b; plan §18, saf hesap
+ * src/lib/stok-defteri/muhur.ts resealLedger). Yalnız yönetici (çağıran denetler). Koşullar: dönem şubenin son mühürlü dönemi,
+ * sonraki dönem AÇIK (zincirleme yok), kapatan ay Dönem kapanışı'nda açık, kapatan sayım tam, mühür girdi fotoğraflı
+ * (`seal_inputs`; fotoğrafsız eski mühür yeniden mühürlenmez). Kendiliğinden çalışmaz.
+ *
+ * Kaynaklardan (satış, fatura, mal girişi) hesap için hiçbir şey okunmaz: yalnız fotoğraf ve bugünkü sayım. Mührün okuduğu
+ * fatura girişleri (`loadLedgerInflows`, aynı okuyucu) ve sayımın damgası hesaptan ÖNCE ve kilidin içinde yeniden okunur;
+ * değiştiyse yazılmaz (`bekliyor`). Kilit: şubenin ve dönemde transfer ettiği şubelerin defter kilidi (`lockLedgerBranches`).
+ *
+ * Yazdıkları, tek işlemde: `stock_ledger_reseals`'e önceki özet ve sonraki dönemin önceki açılışıyla bir satır; aynı işlemde
+ * geçiş (`set_config(..., true)`; migration 0122'nin tetiği geçişi o satıra bağlar); değişen her izlenen kalem için bir
+ * `sayim_farki` satırı (`sayim:<ay>#n`; mevcut satırlar değişmez); dönemin özeti; sonraki dönemin açılışı (yalnız değişen
+ * kalemler, değerine yalnız Δ). `expectKey` (ekran): onay penceresinin gösterdiği değişiklik; sunucunun hesabı farklıysa yazmaz.
+ */
+export async function resealLedgerPeriod(
+  branchId: string,
+  opts: { by: string; periodId: number; expectKey?: string; now?: Date; db?: DB; lockWaitMs?: number },
+): Promise<ResealResult> {
+  const db = opts.db ?? getDb();
+  const periods = await loadLedgerPeriods(branchId, db);
+  const target = periods.find((p) => p.id === opts.periodId);
+  if (!target || target.status !== "muhurlu" || !target.closingCountMonth || !target.summary || !target.openingLayers) {
+    return { status: "yok", reason: "Bu dönem bu şubenin mühürlü bir dönemi değil; sayfayı yenileyin." };
+  }
+  const last = periods.filter((p) => p.status === "muhurlu").sort((a, b) => (a.startsOn < b.startsOn ? 1 : a.startsOn > b.startsOn ? -1 : 0))[0];
+  const closingMonth = target.closingCountMonth;
+  const next = periods.find((p) => p.openingCountMonth === closingMonth) ?? null;
+  const inputs = target.sealInputs ?? null;
+  if (!inputs) return { status: "yok", reason: RESEAL_NO_INPUTS_TEXT };
+  if (last.id !== target.id || !next || next.status !== "acik" || !next.openingLayers) return { status: "yok", reason: RESEAL_NOT_LAST_TEXT };
+  const endsOn = sealEndsOn(closingMonth);
+  const monthClosed = closingMonth in (await loadClosedPeriods(db)).months;
+
+  // Damgalar hesaptan ÖNCE (kilidin içinde yeniden bakılır): sayım (kapatan aya kadar; ay sonu tablosunun havuzu önceki
+  // sayımlara dayanır), dönemin fatura girişleri (mührün okuyucusu) ve transfer yapılan şubelerin saklı satırları
+  const countsAtRead = await countStamp(db, branchId, closingMonth);
+  const inflowsAtRead = inflowStamp(await loadLedgerInflows({ branchId, startsOn: target.startsOn, to: endsOn, open: false, db }));
+  const counterAtRead = await transferCounterparts(db, branchId, target.startsOn, endsOn);
+  const model = await branchStockModel(branchId);
+  const sheet = model.stockSheet(closingMonth);
+  const issue = resealIssue({ hasInputs: true, nextOpen: true, closingMonth, monthClosed, count: sheetCounts(sheet) });
+  if (issue) return { status: "yok", reason: issue };
+  const resealsAtRead = await resealCount(db, target.id);
+  const summaryAtRead = target.summary as LedgerSealSummary;
+  const plan = resealLedger({
+    summary: summaryAtRead,
+    opening: target.openingLayers,
+    inputs,
+    closing: sheet,
+    nextOpening: next.openingLayers,
+    sealNo: resealsAtRead + 2,
+  });
+  if (opts.expectKey !== undefined && (plan?.key ?? null) !== opts.expectKey) return { status: "yok", reason: RESEAL_SCREEN_CHANGED_TEXT };
+  if (!plan) return { status: "yok", reason: RESEAL_NOTHING_TEXT };
+
+  try {
+    return await db.transaction(async (tx) => {
+      await txLimits(tx, opts.lockWaitMs ?? LEDGER_LOCK_WAIT_MS);
+      await lockLedgerBranches(tx, [branchId, ...counterAtRead.branches]);
+      const [row] = await tx.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.id, target.id)).for("update");
+      const [nextRow] = await tx.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.id, next.id)).for("update");
+      if (!row || row.status !== "muhurlu" || !nextRow || nextRow.status !== "acik") return { status: "yok" as const, reason: RESEAL_NOT_LAST_TEXT };
+      // Kilidin içinde yeniden: başka bir yeniden mühür, sonraki dönemin mührü ya da açılışın değişmesi
+      if (!sameJson(row.summary, summaryAtRead) || !sameJson(nextRow.openingLayers, next.openingLayers) || (await resealCount(tx, target.id)) !== resealsAtRead) {
+        return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (bu arada yeniden mühürlendi ya da açılışı değişti); sayfayı yenileyin." };
+      }
+      if (closingMonth in (await loadClosedPeriods(tx)).months) return { status: "yok" as const, reason: resealIssue({ hasInputs: true, nextOpen: true, closingMonth, monthClosed: true, count: { counted: 1, total: 1 } })! };
+      if ((await countStamp(tx, branchId, closingMonth)) !== countsAtRead) return { status: "bekliyor" as const, reason: COUNT_CHANGED_TEXT };
+      const inflowsNow = await loadLedgerInflows({ branchId, startsOn: target.startsOn, to: endsOn, open: false, db: tx });
+      if (inflowStamp(inflowsNow) !== inflowsAtRead) return { status: "bekliyor" as const, reason: INVOICES_CHANGED_TEXT };
+      if ((await transferCounterparts(tx, branchId, target.startsOn, endsOn)).stamp !== counterAtRead.stamp) {
+        return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (transfer yapılan şube bu arada mühürlendi); yeniden deneyin." };
+      }
+      const sealNo = resealsAtRead + 2;
+      const changed = plan.changes.length + (plan.extrasChanged ? 1 : 0);
+      // Önce kayıt (önceki rakamlar), sonra aynı işlemde geçiş: tetik geçişi bu kayda bağlar (oturum düzeyi izin geçmez)
+      await tx.insert(s.stockLedgerReseals).values({
+        periodId: row.id,
+        nextPeriodId: nextRow.id,
+        branchId,
+        sealNo,
+        previousSummary: row.summary as LedgerSealSummary,
+        previousNextOpening: nextRow.openingLayers!,
+        changedItems: changed,
+        createdBy: opts.by,
+      });
+      await tx.execute(sql`select set_config('stok_defteri.yeniden_muhur', ${String(row.id)}, true)`);
+      await insertMoves(tx, row, plan.moves);
+      await tx
+        .update(s.stockLedgerPeriods)
+        .set({ summary: plan.summary })
+        .where(and(eq(s.stockLedgerPeriods.id, row.id), eq(s.stockLedgerPeriods.status, "muhurlu")));
+      await tx
+        .update(s.stockLedgerPeriods)
+        .set({ openingLayers: plan.nextOpening })
+        .where(and(eq(s.stockLedgerPeriods.id, nextRow.id), eq(s.stockLedgerPeriods.status, "acik")));
+      return {
+        status: "yeniden_muhurlendi" as const,
+        periodId: row.id,
+        nextPeriodId: nextRow.id,
+        closingMonth,
+        sealNo,
+        changed,
+        moves: plan.moves.length,
+        diffDelta: plan.diffDelta,
+        nextDelta: plan.nextDelta,
+        summary: plan.summary,
+      };
+    });
+  } catch (e) {
+    if (isLockTimeout(e)) return { status: "bekliyor", reason: LEDGER_BUSY_TEXT };
+    // Veritabanı yeniden mührü geri çevirdi (tetik, kısıt) ya da yazım düştü: işlem geri alındı. Sorgu iletisi SQL'i ve
+    // parametreleri (özet JSON'u) taşır: kullanıcıya kısa sade satır, tam hata sunucu günlüğüne ve (parametresiz) hata kaydına
+    console.error("[stok-defteri] yeniden mühür yazılamadı", { branchId, periodId: target.id, error: e });
+    reportActionError(e);
+    throw new UserError(RESEAL_WRITE_FAILED_TEXT);
+  }
+}
+
+/** Dönemin yeniden mühür sayısı (kayıtlar yalnız eklenir) */
+async function resealCount(db: Pick<DB, "select">, periodId: number): Promise<number> {
+  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(s.stockLedgerReseals).where(eq(s.stockLedgerReseals.periodId, periodId));
+  return r?.n ?? 0;
 }
 
 async function insertMoves(tx: Tx, period: Pick<LedgerPeriodRow, "id" | "branchId">, moves: readonly { ingredientId: number; date: string; kind: LedgerPeriodMoveKind; qty: number; value: number; ref: string | null }[]) {

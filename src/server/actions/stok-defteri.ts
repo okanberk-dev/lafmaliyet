@@ -12,7 +12,7 @@ import { sheetCounts, startIssue, startsOnFor } from "@/lib/stok-defteri";
 import { requireAdmin } from "@/server/auth/dal";
 import { branchStockModel, loadLedgerView } from "@/server/data/stok-defteri";
 import { assertMonthOpen } from "@/server/closed-period";
-import { sealLedgerPeriod } from "@/server/stok-defteri-muhur";
+import { resealLedgerPeriod, sealLedgerPeriod } from "@/server/stok-defteri-muhur";
 import { ledgerBranchLock } from "@/server/stok-defteri-muhurlu";
 import { getDb, schema as s } from "@/server/db";
 import { invoiceSourceOf } from "@/server/parasut/accounts";
@@ -138,6 +138,36 @@ export async function sealStockLedger(input: { branchId: string; periodId: numbe
     }
     refresh();
     return { periodId: res.periodId, nextPeriodId: res.nextPeriodId, closingMonth: res.closingMonth, endsOn: res.endsOn, moves: res.moves };
+  });
+}
+
+/**
+ * "Yeniden mühürle" (yalnız yönetici; ST1-6 dilim 6-3b, docs/STOK-DEFTERI.md §10d): şubenin son mühürlü dönemini kapatan ayın
+ * bugünkü sayımıyla yeniden mühürler (`resealLedgerPeriod`). Ekran dönemi ve onay penceresinin gösterdiği değişikliğin
+ * anahtarını gönderir; sunucunun hesabı farklıysa (bu arada sayım değişti) yazmaz. Yazılmazsa neden kullanıcıya döner
+ */
+export async function resealStockLedger(input: { branchId: string; periodId: number; key: string }) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const branchId = zBranch.parse(input.branchId);
+    const periodId = z.number().int().positive().parse(input.periodId);
+    const key = z.string().max(200_000).parse(input.key);
+    const res = await resealLedgerPeriod(branchId, { by: me.name, periodId, expectKey: key });
+    if (res.status !== "yeniden_muhurlendi") throw new UserError(res.reason);
+    let name = branchId;
+    try {
+      const [branch] = await getDb().select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId));
+      name = branch?.name ?? branchId;
+    } catch (e) {
+      console.error("Sürekli stok yeniden mühürlendi; şube adı okunamadı", e);
+    }
+    try {
+      await logActivity(me, "Sürekli stok dönemi yeniden mühürlendi", `${name} · ${monthLabel(res.closingMonth)} sayımı; ${res.sealNo}. mühür, ${res.changed} kalem değişti`, { branchId });
+    } catch (e) {
+      console.error("Sürekli stok yeniden mühürlendi; işlem geçmişine yazılamadı", e);
+    }
+    refresh();
+    return { periodId: res.periodId, closingMonth: res.closingMonth, sealNo: res.sealNo, changed: res.changed, moves: res.moves };
   });
 }
 

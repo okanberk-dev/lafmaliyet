@@ -437,7 +437,7 @@ test("rehber: konular gerçek ekranlara gider; silme, toplu ve şifreli işler b
 
 test("rehber: dönem mührü yalnız dar anahtarla bulunur; durdurma ve kasa sorusu onu döndürmez; düğmeyi anlatır, asistan mühürlemez", () => {
   const ids = (q: string) => searchGuides(q).map((g) => g.id);
-  for (const q of ["dönemi mühürle", "stok dönemini mühürle", "dönem mührü"]) assert.equal(ids(q)[0], "stok-donem-muhru", q);
+  for (const q of ["dönemi mühürle", "stok dönemini mühürle", "dönem mührü", "yeniden mühürle", "dönemi yeniden mühürle"]) assert.equal(ids(q)[0], "stok-donem-muhru", q);
   for (const q of ["sürekli stoğu durdur", "kasayı mühürle", "kasayı mühürlemek istiyorum", "mühürle", "stok sayımını düzelt"]) {
     assert.equal(ids(q).includes("stok-donem-muhru"), false, q);
   }
@@ -448,9 +448,13 @@ test("rehber: dönem mührü yalnız dar anahtarla bulunur; durdurma ve kasa sor
   const steps = guide.steps.join(" ");
   // Düğme Eldeki stok'ta (ST1-6 dilim 2b): asistan yolu ve sonucunu anlatır, kendisi mühürlemez (haric: araç yok)
   assert.equal(guide.kind, "haric");
-  assert.deepEqual(guide.actions, ["sealStockLedger"]);
+  assert.deepEqual(guide.actions, ["sealStockLedger", "resealStockLedger"]);
   assert.match(steps, /Eldeki stok › şubeyi seçin \(Tuzla ya da Marina\) › Dönem mührü kartı › Dönemi mühürle \(yalnız yönetici\)/);
-  assert.match(steps, /ekrandan geri alınamaz/);
+  assert.match(steps, /mühür ekrandan geri alınamaz\./);
+  // Dilim 6-3b: sayım düzeltmesi kendiliğinden geçmez, Yeniden mühürle ile geçer (eski "kendiliğinden geçmez" cümlesi kalmaz)
+  assert.match(steps, /Sayım mühürden sonra düzeltilirse kart uyarır; Yeniden mühürle \(yalnız yönetici, şubenin son mühürlü dönemi\) yalnız değişen kalemlerin sayım farkını ve sonraki açılışı düzeltir, eski hareketler değişmez/);
+  assert.doesNotMatch(steps, /kendiliğinden geçmez/);
+  assert.match(steps, /engel/);
   assert.match(steps, /kendiliğinden mühürlenir/);
   assert.match(guide.why, /Asistan mühürlemez/);
   assert.doesNotMatch(steps, /henüz panelde yok|sonraki adım/);
