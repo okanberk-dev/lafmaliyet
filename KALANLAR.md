@@ -31,14 +31,15 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 
 ## 1. Durum (5 Aralık 2026, 17:55)
 
-**Sürümler:** panel main **0.55.0** (göç 0122); kasa main ve güncelleme kanalı **0.33.3**; site **0.8.1**; lafmobil #52.
+**Sürümler:** panel main **0.55.2** (göç 0122); kasa main ve güncelleme kanalı **0.33.3**; site **0.8.1**; lafmobil #52.
 Ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde. 0.54.0 ve 0.54.1'in canlı doğrulaması günlükte (DURUM.md).
 
 **Bugün birleşenler:** panel #383 (stok mührü 2b, 0.51.0), #387 (gün sonu e-postaları WhatsApp metninin düzeninde, 0.52.0),
 #391 (asistanın stok araçları, 0.53.0), #390 (mühürlü dönem koruması 6-3a, 0.54.0), #392 (bağlarken Marina'nın kendi fiyatı korunur,
 0.54.1), #395 (alıcı listesi girilmemiş yeni şubenin kasa raporu Tuzla'nın alıcılarına gitmiyor, panelde uyarı, 0.54.2),
 #396 (Paraşüt aktarımı faturayı kalemleriyle tek işlemde yazar, stok mührü kilit içinde faturaları yeniden okur, 0.54.3), #398 (stok
-dönemi "Yeniden mühürle" ve mührün girdi fotoğrafı, ST1-6 6-3b, 0.55.0, göç 0122), belgeler #384–#386, #388 (KS1 tasarımı), #397,
+dönemi "Yeniden mühürle" ve mührün girdi fotoğrafı, ST1-6 6-3b, 0.55.0, göç 0122), #399 (0.55.1), #400 (belge), #401 (sürüm 3
+metinleri, 0.55.2), belgeler #384–#386, #388 (KS1 tasarımı), #397,
 #389 (hesap sözleşmesi yeni adla); kasa #291 (0.33.1), #292 (0.33.2), #293 ("Kısmen ödendi" fuşya, 0.33.3), #294 (hesap
 sözleşmesi), #295 (kasa KALANLAR sadeleşti), #296 (kasa KALANLAR öğle durumu).
 
@@ -53,8 +54,7 @@ sözleşmesi), #295 (kasa KALANLAR sadeleşti), #296 (kasa KALANLAR öğle durum
 
 | PR | İş | Sürüm | Durum |
 | --- | --- | --- | --- |
-| panel #400 | Hesap kuralı sürüm 3'ün üç açık noktası doğrulandı (§4 satır 5; yalnız belge) | — | PR açık, CI bekliyor |
-| panel #401 | Sürüm 3 metinleri: Ayarlar SGK cümlesi ve uyarısı, AYARLAR §7, SUBE Personel satırı (§4 satır 5b; #400'ün dalını içerir) | 0.55.2 | PR açık, CI ve inceleme bekliyor |
+| panel #402 | Stok mührü: sayım damgası malzemenin birimini ve fiyat kaynağını da kapsar (§4 satır 1b (c)) | 0.55.3 | PR açık, CI bekliyor |
 
 **Oturumlar:** AsilPOS Uzaktan oturumu **kapalı** (parola sahipte; ajan girmez). Yönetim konsolu oturumu açık (kasa
 güncellemesi oradan; konsol hesabının panele girişi yok). Durum e-postası Chrome'da Gmail bağlı olmadığı için gönderilemiyor.
@@ -160,7 +160,7 @@ dokunan iş high, inceleme xhigh.
 
 | # | İş | Boy | Effort | Not |
 | --- | --- | --- | --- | --- |
-| 1b | 6-3b'den kalan küçük artıklar (inceleme notu, #398; 6-3b birleşti, 0.55.0, 5 Ara): (a) geri yükleme istisnası (aynı işlemde eklenen döneme hareket) işlem-yerel `stok_defteri.eklenen_donem_<id>` ayarıyla elle de açılabiliyor; kasıtlı SQL kapsam dışı, istenirse geri yüklemenin kendi işaretiyle daraltılır. (b) "Yalnız son mühürlü dönem" ve "fotoğraf şart" yalnız uygulamada denetleniyor, veritabanında ikinci güvence yok. (c) Sayım damgası birim ailesi ve fiyat kaynağı değişikliğini kapsamıyor (kısa pencere) | küçük | medium | Stok defteri dosyaları; satır 2'nin PR'ı birleştikten sonra |
+| 1b | 6-3b'den kalan küçük artıklar (inceleme notu, #398; 6-3b birleşti, 0.55.0, 5 Ara): (a) geri yükleme istisnası (aynı işlemde eklenen döneme hareket) işlem-yerel `stok_defteri.eklenen_donem_<id>` ayarıyla elle de açılabiliyor; kasıtlı SQL kapsam dışı, istenirse geri yüklemenin kendi işaretiyle daraltılır. (b) "Yalnız son mühürlü dönem" ve "fotoğraf şart" yalnız uygulamada denetleniyor, veritabanında ikinci güvence yok. (a) ve (b) isteğe bağlı, kasıtlı SQL'e karşı (veritabanı düzeyinde ikinci güvence). (c) **PR #402'de (0.55.3)**: damga birim ailesini ve fiyat kaynağını kapsamıyordu; sorun gerçekti: mühür modeli iki kez okur (kendisi ve defterin okuyucusu), arada değişiklik olursa dondurulmamış açılış ile kapanış ayrı hâllerden yazılıyordu (denemede Marina'nın açılışında kahve 0 TL'lik "su", yeni açılışta izlenen kalem). Okumalardan sonra kilitten önceki değişiklik tek başına yanlış yazmıyordu (hammadde kaydı defter kilidini almaz; "mühür, sonra değişiklik" ile aynı). Damga artık her malzemenin birimi ve fiyat kaynağını içerir; göç yok. Ayrı not (koddan, denenmedi): mühürden SONRA kalem su ve buz yapılırsa "Yeniden mühürle" kartı onu "sayılmadı" diye gösterir ve yeniden mühür farkını geri alır (sayım değişmedi); birim ailesi sonradan değişirse kart çıkmaz (doğru) | küçük | medium | Stok defteri dosyaları; satır 2'nin PR'ı birleştikten sonra |
 | 2 | "Eksik sayımda dönem sessizce uzar" + 2b küçükleri | — | — | **#399 birleşti, 0.55.1, 5 Ara** ✓ |
 | 3 | Paraşüt: kapalı aya yeni/güncellenen fatura yazımı (araştırmada `retire`'ın kapalı ayı denetlediği görüldü; bu yazım ayrıca doğrulanmadı; DEVAM › Bilinen açıklar) | orta | high | Para; bağımsız inceleme |
 | 5 | **Hesap kuralı sürüm 3'ün üç noktası doğrulandı ✓** (5 Aralık; DEVAM › Bilinen açıklar): (1) bordro ayarı kapalı sürüm 3 ayını kaydırabilir ama bugün yazan kod yok, #7 kilidi de eklemeli; (2) Ayarlar cümlesi, AYARLAR §7 ve SUBE kayıt tablosu eski (düzeltmesi 5b); (3) süren ayda Tümü − Σ şube hücre başına en çok 1 kuruş, personel bölümü ve kârda 2 kuruşa çıkabilir; hata değil | — | — | Kalanı 5b ve #7'de |

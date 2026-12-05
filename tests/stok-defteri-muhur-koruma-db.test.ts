@@ -16,7 +16,9 @@
 //    yazılmaz); damgadan önce kaydedilen sayım mühre girer (mühürdeki sayım veritabanındakidir); aynı değeri yeniden kaydetmek
 //    durdurmaz. Açılış dondurma da damgadan sonra kaydedilen sayımla dondurmaz. Gerçek eşzamanlılıkta mühür açık sayım yazımını
 //    bekler, bitince değişikliği görür. Mührün yazımı sürerken gelen personel kaydı mührü bekler ve kilitten sonra dönemi
-//    mühürlü bulur.
+//    mühürlü bulur. Damgada malzemelerin birimi ve fiyat kaynağı da var (ad ve paket fiyatı yok): damgadan sonra ya da hesaptan
+//    sonra birim ailesi ya da su ve buz değişirse Tuzla'nın mührü yazılmaz; Marina'da iki model okuması arasında kalem su ve buz
+//    yapılınca da yazılmaz (eskiden dondurulmamış açılış kalemi "su" diye sıfır değerle, yeni açılış izlenen kalem diye yazıyordu).
 // 5. Açık soru 1 (karar b): personel herhangi bir şubede mühürlü olan aya listeye kalem ekleyemez ve kalemi o aya öne çekemez;
 //    listede olan adı yazan "zaten sayım listesinde" iletisini görür; yönetici ekler, uyarı görür.
 // 6. Açılışın değeri kilidin içinde: hesaptan sonra sonraki dönemin açılışı (geçişle) değiştiyse mühür yazmaz. Veritabanı mührü
@@ -271,6 +273,50 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
     });
   }
 
+  /**
+   * Mührün iki model okumasının arasına `between` sokar: `sealLedgerPeriod` kendi modelini yükledikten sonra, `loadLedger` kendi
+   * modelini yüklemeden önce (damgadan sonraki ilk `select`, Dönem kapanışı okuması, beklenmeden hemen önce); bir kez
+   */
+  function betweenModels(between: () => Promise<void>) {
+    let stampSeen = false;
+    let done = false;
+    const defer = <T extends object>(obj: T): T =>
+      new Proxy(obj, {
+        get(t, prop) {
+          const v = Reflect.get(t, prop, t);
+          if (typeof v !== "function") return v;
+          if (prop === "then") {
+            return (res: (x: unknown) => unknown, rej: (e: unknown) => unknown) => {
+              const first = !done;
+              done = true;
+              return (first ? between() : Promise.resolve()).then(() => v.call(t, res, rej), rej);
+            };
+          }
+          return (...a: unknown[]) => {
+            const out = v.apply(t, a);
+            return out && typeof out === "object" ? defer(out) : out;
+          };
+        },
+      });
+    return new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop === "execute") {
+          return async (q: SQL) => {
+            const out = await target.execute(q);
+            if (dialect.sqlToQuery(q).sql.includes('"stock_counts"')) stampSeen = true;
+            return out;
+          };
+        }
+        if (prop === "select" && stampSeen && !done) return (...a: Parameters<DB["select"]>) => defer(target.select(...a));
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+  }
+
+  /** Malzemenin birimini ya da fiyat kaynağını doğrudan değiştirir (hammadde kaydı gibi; defter kilidi almaz) */
+  const setIngredient = (id: number, set: Partial<Pick<typeof s.ingredients.$inferInsert, "unit" | "priceSource" | "countUnit" | "name" | "packagePrice">>) =>
+    db.update(s.ingredients).set(set).where(eq(s.ingredients.id, id));
+
   const ROLLBACK = new Error("geri al (deneme)");
   type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
   /** `fn`'i bir işlemde çalıştırır ve geri alır (kalıcı değişiklik yok); `fn`'in hatası fırlar */
@@ -402,6 +448,57 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
 
   // ------------------------------------------------------------------ 4. Yarış
 
+  test("damga: malzemenin birim ailesi ya da fiyat kaynağı damgadan sonra değişirse Tuzla'nın mührü yazılmaz (geçici, hiçbir satır yok); ad ve fiyat damgayı değiştirmez", async () => {
+    await setCount("2026-12", "tuzla", coffee, 7.5, 1000);
+    await setCount("2026-12", "tuzla", cups, 180, 1);
+    at("2027-01-05T12:00:00+03:00");
+    const [tp] = await periods("tuzla");
+    const nothingWritten = async (label: string) => {
+      assert.equal(await moveCount(tp.id), 0, `${label}: hiçbir hareket yazılmadı`);
+      assert.deepEqual(
+        (await periods("tuzla")).map((p) => [p.id, p.status]),
+        [[tp.id, "acik"]],
+        label,
+      );
+    };
+    // Damga: birim ve fiyat kaynağı girer; ad ve paket fiyatı girmez (fiyat geçmişi tarihlidir); geri alınınca aynı
+    const stamp = () => gate.countStamp(db, "tuzla", "2026-12");
+    const s0 = await stamp();
+    await setIngredient(coffee, { name: "Espresso çekirdeği (yeni ad)", packagePrice: 410 });
+    assert.equal(await stamp(), s0, "ad ve fiyat damgayı değiştirmez");
+    await setIngredient(coffee, { name: "Espresso çekirdeği", packagePrice: 400 });
+    await setIngredient(coffee, { unit: "adet", countUnit: "ADET" });
+    assert.notEqual(await stamp(), s0, "birim ailesi damgada");
+    await setIngredient(coffee, { unit: "gr", countUnit: "KG" });
+    await setIngredient(cups, { priceSource: "water" });
+    assert.notEqual(await stamp(), s0, "fiyat kaynağı damgada");
+    await setIngredient(cups, { priceSource: "manual" });
+    assert.equal(await stamp(), s0, "geri alınınca aynı");
+    // Marina'nın damgası da birimi görür (malzeme işletmede ortak)
+    const m0 = await gate.countStamp(db, "marina", "2026-12");
+    await setIngredient(coffee, { unit: "adet", countUnit: "ADET" });
+    assert.notEqual(await gate.countStamp(db, "marina", "2026-12"), m0, "Marina'nın damgası");
+    await setIngredient(coffee, { unit: "gr", countUnit: "KG" });
+
+    const sealWith = (d: DB) => core.sealLedgerPeriod("tuzla", { by: "Yönetici", manual: true, db: d });
+    // (a) Damga okunduktan hemen sonra birim ailesi değişti (gr → adet): kilidin içinde damga değişmiş bulunur
+    assert.deepEqual(await sealWith(racing({ afterStamp: () => setIngredient(coffee, { unit: "adet", countUnit: "ADET" }).then(() => {}) })), {
+      status: "bekliyor",
+      reason: core.COUNT_CHANGED_TEXT,
+      wait: "gecici",
+    });
+    await nothingWritten("birim");
+    await setIngredient(coffee, { unit: "gr", countUnit: "KG" });
+    // (b) Hesaptan sonra, kilitten önce fiyat kaynağı değişti (su ve buz)
+    assert.deepEqual(await sealWith(raceBefore(() => setIngredient(cups, { priceSource: "water" }).then(() => {}))), {
+      status: "bekliyor",
+      reason: core.COUNT_CHANGED_TEXT,
+      wait: "gecici",
+    });
+    await nothingWritten("fiyat kaynağı");
+    await setIngredient(cups, { priceSource: "manual" });
+  });
+
   test("yarış: okuma sırasında ya da hesaptan sonra kilitten önce kaydedilen sayım Tuzla'nın mührünü durdurur (geçici, hiçbir satır yok); damgadan önce kaydedilen sayım mühre girer; aynı değeri yeniden kaydetmek durdurmaz; dolu açılış yeniden yazılmaz", async () => {
     // Aralık sayımı (iki şube, tam)
     await setCount("2026-12", "tuzla", coffee, 7.5, 1000);
@@ -516,6 +613,23 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
     // Yönetici listede zaten olan adı yazınca da yalnız "zaten listede" (mühür uyarısı yok)
     assert.deepEqual(await add("2026-12", "Badem sütü", "marina"), { ok: false, error: "“Badem sütü” zaten sayım listesinde." });
     assert.equal(await sealedJson(ids.tuzlaDec), tuzlaSealedJson, "Tuzla'nın mühürlü dönemi aynı");
+  });
+
+  test("damga: Marina'nın iki model okuması arasında malzeme su ve buz yapılırsa mühür yazılmaz (geçici; dondurulmamış açılış boş kalır, hiçbir satır yok)", async () => {
+    at("2027-01-05T12:00:00+03:00");
+    const [badem] = await db.select({ id: s.ingredients.id }).from(s.ingredients).where(eq(s.ingredients.name, "Badem sütü"));
+    assert.equal((await counts.saveStockCounts("2026-12", [{ ingredientId: badem.id, qty: 3, base: null }], "marina")).ok, true);
+    const [mp] = await periods("marina");
+    assert.equal(mp.openingLayers, null, "açılış dondurulmamış");
+    // Mühür kendi modelini (kahve izlenen kalem) okudu; defterin okuyucusu kahveyi su ve buz görür (açılışta "su" olarak)
+    const res = await core.sealLedgerPeriod("marina", { by: "Yönetici", manual: true, db: betweenModels(() => setIngredient(coffee, { priceSource: "water" }).then(() => {})) });
+    await setIngredient(coffee, { priceSource: "manual" });
+    assert.deepEqual(res, { status: "bekliyor", reason: core.COUNT_CHANGED_TEXT, wait: "gecici" });
+    assert.equal(await moveCount(mp.id), 0, "hiçbir hareket yazılmadı");
+    assert.deepEqual(
+      (await periods("marina")).map((p) => [p.id, p.status, p.openingLayers]),
+      [[mp.id, "acik", null]],
+    );
   });
 
   test("mührün yazımı sürerken gelen personel kaydı mührü bekler, kilitten sonra Marina'yı mühürlü bulur ve reddedilir; dondurulmamış açılışı mühür yazar", async () => {

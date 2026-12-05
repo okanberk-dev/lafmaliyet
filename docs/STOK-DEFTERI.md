@@ -413,9 +413,11 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   bekler; olmazsa hiçbir şey yazılmaz ve "Stok defteri şu an başka bir kayıt yazıyor; birkaç saniye sonra yeniden kaydedin."
   yazar (aynı kilidi mühür dışında mal girişi, transfer, iptal, başlatma ve durdurma, "Kalanları 0 say" ve karşı şubenin mührü
   de kısa süre tutar). Mühür sayımın damgasını hesaptan, sayım tablosunu okumadan ÖNCE alır (geçen aya kadar; kapatan ay
-  içinde) ve kilidin içinde yeniden bakar. Mühür
-  hesaplanırken sayım kaydedilirse mühür yazılmaz ("Dönem okunurken değişti (bu arada sayım kaydedildi); yeniden deneyin.";
-  sabah işi ertesi sabah yeniden bakar). Personelin "mühürlendi" denetimi bu sıradan sonra yapılır: mühür yazılırken gelen
+  içinde) ve kilidin içinde yeniden bakar. Damgada malzemelerin birimi ve fiyat kaynağı da vardır (mühür modeli iki kez okur;
+  arada birim ailesi ya da su ve buz değişirse açılış ile kapanış ayrı hâllerden yazılırdı). Mühür hesaplanırken sayım
+  kaydedilirse ya da bir malzemenin birimi veya fiyat kaynağı değişirse mühür yazılmaz ("Dönem okunurken değişti (bu arada
+  sayım kaydedildi ya da bir malzemenin birimi veya fiyat kaynağı değişti); yeniden deneyin."; sabah işi ertesi sabah yeniden
+  bakar). Personelin "mühürlendi" denetimi bu sıradan sonra yapılır: mühür yazılırken gelen
   personel kaydı reddedilir. Mühür, dondurulmuş açılışı da değeriyle denetler: arada değiştiyse yazmaz. Faturalar damgada
   değildir (girişleri her okunuşta kalemlerden türetilir): mühür fatura girişlerini kilidin içinde aynı dönem ve şubeyle yeniden
   okur, hesaptakinden farklıysa (Paraşüt eşitlemesi, faturanın şubesi ya da tarihi, ürün bağlantısı ya da çarpan değişti) yazmaz:

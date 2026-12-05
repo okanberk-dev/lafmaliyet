@@ -176,8 +176,10 @@ export async function staffSealedCountIssue(db: Reader, role: string, month: str
  * Şubenin sayımının damgası, `through` ayına kadar (dahil) bütün aylar: sayım satırları (malzeme, miktar, çarpan), Listede
  * olmayanlar (ad, birim, miktar, fiyat) ve listeyi belirleyen `count_from` (liste işletmede ortak; listeye ekleme geçmiş aya
  * kalem açar). Ay sonu tablosunun FIFO katmanları önceki sayımlara dayandığı için yalnız kapatan ay değil, öncekiler de
- * girer. Aynı değeri yeniden kaydetmek (kişi, zaman) damgayı değiştirmez. Mühür (ve açılış dondurma) hesaptan önce ve
- * kilidin içinde bakar; değiştiyse yazmaz (hesap eski sayımla yapıldı, geçici)
+ * girer. Malzemelerin birimi ve fiyat kaynağı da girer (işletmede ortak; hammadde kaydı defter kilidini almaz): mühür modeli
+ * iki kez okur (kendisi ve defterin okuyucusu), arada birim ailesi ya da su ve buz değişirse açılış ile kapanış ayrı hâllerden
+ * yazılırdı. Aynı değeri yeniden kaydetmek (kişi, zaman) damgayı değiştirmez. Mühür (ve açılış dondurma, yeniden mühür)
+ * hesaptan önce ve kilidin içinde bakar; değiştiyse yazmaz (hesap eski sayımla yapıldı, geçici)
  */
 export async function countStamp(db: Pick<DB, "execute">, branchId: string, through: string): Promise<string> {
   const rows = (await db.execute(sql`
@@ -187,10 +189,12 @@ export async function countStamp(db: Pick<DB, "execute">, branchId: string, thro
       (select md5(coalesce(string_agg(e.month || '|' || e.id || '|' || e.name || '|' || e.unit || '|' || e.qty::text || '|' || e.unit_price::text, ',' order by e.month, e.id), ''))
          from ${s.stockExtras} e where e.branch_id = ${branchId} and e.month <= ${through}) as extras,
       (select md5(coalesce(string_agg(i.id || '|' || i.count_from, ',' order by i.id), ''))
-         from ${s.ingredients} i where i.count_from is not null and i.count_from <= ${through}) as listing
-  `)) as unknown as { counts: string; extras: string; listing: string }[];
+         from ${s.ingredients} i where i.count_from is not null and i.count_from <= ${through}) as listing,
+      (select md5(coalesce(string_agg(u.id || '|' || u.unit || '|' || u.price_source, ',' order by u.id), ''))
+         from ${s.ingredients} u) as units
+  `)) as unknown as { counts: string; extras: string; listing: string; units: string }[];
   const r = rows[0];
-  return `${r.counts}:${r.extras}:${r.listing}`;
+  return `${r.counts}:${r.extras}:${r.listing}:${r.units}`;
 }
 
 /**
