@@ -757,7 +757,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
       "Onay penceresi kapanacak günleri ve dönemde bekleyen giriş, satış ve gün sonu sayısını söyler; bunlar sayım farkına girer, o döneme sonradan yazılmaz.",
       "Mühürden sonra o günlere stok hareketi yazılamaz, kayıtları iptal edilemez, personel o ayın sayımını değiştiremez; mühür ekrandan geri alınamaz.",
       "Sayım mühürden sonra düzeltilirse kart uyarır; Yeniden mühürle (yalnız yönetici, şubenin son mühürlü dönemi) yalnız değişen kalemlerin sayım farkını ve sonraki açılışı düzeltir, eski hareketler değişmez.",
-      "Tam ay sonu sayımı yoksa ya da maliyeti okunamayan transfer (engel) varsa düğme kapalıdır, nedeni kartta yazar. Engel yoksa dönem ertesi ayın 11'i sabahı günlük işte kendiliğinden mühürlenir.",
+      "Sayım eksikse ya da transfer maliyeti okunamıyorsa (engel) düğme kapalı, neden kartta; engel o transfer iptal edilince kalkar. Yoksa ertesi ayın 11'i sabahı kendiliğinden mühürlenir; sonuç Ayarlar › Günlük işler'de.",
     ],
     actions: ["sealStockLedger", "resealStockLedger"],
   },

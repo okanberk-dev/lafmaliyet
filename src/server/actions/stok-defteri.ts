@@ -8,7 +8,7 @@ import { countFactor } from "@/lib/calc/engine";
 import { businessDate } from "@/lib/cash-report";
 import { monthLabel } from "@/lib/format";
 import { dayAblativeTR } from "@/lib/reminders";
-import { sheetCounts, startIssue, startsOnFor } from "@/lib/stok-defteri";
+import { resealDoneText, sheetCounts, startIssue, startsOnFor } from "@/lib/stok-defteri";
 import { requireAdmin } from "@/server/auth/dal";
 import { branchStockModel, loadLedgerView } from "@/server/data/stok-defteri";
 import { assertMonthOpen } from "@/server/closed-period";
@@ -162,12 +162,12 @@ export async function resealStockLedger(input: { branchId: string; periodId: num
       console.error("Sürekli stok yeniden mühürlendi; şube adı okunamadı", e);
     }
     try {
-      await logActivity(me, "Sürekli stok dönemi yeniden mühürlendi", `${name} · ${monthLabel(res.closingMonth)} sayımı; ${res.sealNo}. mühür, ${res.changed} kalem değişti`, { branchId });
+      await logActivity(me, "Sürekli stok dönemi yeniden mühürlendi", `${name} · ${monthLabel(res.closingMonth)} sayımı; ${res.sealNo}. mühür. ${resealDoneText(res)}`, { branchId });
     } catch (e) {
       console.error("Sürekli stok yeniden mühürlendi; işlem geçmişine yazılamadı", e);
     }
     refresh();
-    return { periodId: res.periodId, closingMonth: res.closingMonth, sealNo: res.sealNo, changed: res.changed, moves: res.moves };
+    return { periodId: res.periodId, closingMonth: res.closingMonth, sealNo: res.sealNo, changed: res.changed, moves: res.moves, text: resealDoneText(res) };
   });
 }
 

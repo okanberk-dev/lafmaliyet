@@ -648,5 +648,7 @@ async function resealStateOf(periods: readonly LedgerPeriodRow[], model: Pick<Mo
     issue,
     diffDelta: plan?.diffDelta ?? null,
     nextDelta: plan?.nextDelta ?? null,
+    // Fotoğrafı olmayan (mühürden sonra listeye eklenen) kalem bugünkü değerlemeyle girer (revalueSheet)
+    todayPriced: last.sealInputs ? diff.changes.filter((c) => c.after !== null && !last.sealInputs!.sheet.some((i) => i.ingredientId === c.ingredientId)).map((c) => c.name) : [],
   };
 }

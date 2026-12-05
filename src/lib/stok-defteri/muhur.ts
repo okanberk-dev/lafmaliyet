@@ -1129,6 +1129,8 @@ export interface LedgerResealState {
   /** Önizleme: sayım farkının ve sonraki açılış değerinin değişimi (TL); fotoğraf yoksa ya da basılamıyorsa null */
   diffDelta: number | null;
   nextDelta: number | null;
+  /** Mühürden sonra listeye eklenen değişen kalemler (fotoğrafı yok): bugünkü değerlemeyle girer */
+  todayPriced: string[];
 }
 
 /** Sayım biriminde miktar ("14,5 KG"; sayılmadıysa "sayılmadı") */
@@ -1145,12 +1147,38 @@ export function resealChangeList(changes: readonly ResealChange[], max = 6): str
 const changeCount = (s: Pick<LedgerResealState, "changes" | "extrasChanged">) =>
   [s.changes.length ? `${s.changes.length} kalemde` : null, s.extrasChanged ? "Listede olmayanlar'da" : null].filter(Boolean).join(" ve ");
 
+/**
+ * Yeniden mührün sonucu (bildirim ve işlem geçmişi): kaç kalemin sayım düzeltmesi ve kaç sayım farkı satırı geçti. Yalnız
+ * Listede olmayanlar (ya da izlenmeyen kalem) değiştiyse satır yazılmadığını söyler
+ */
+export function resealDoneText(a: { items: number; extras: boolean; moves: number }): string {
+  const what = [a.items ? `${a.items} kalemin` : null, a.extras ? "Listede olmayanlar'ın" : null].filter(Boolean).join(" ve ");
+  const rows = a.moves ? `${a.moves} sayım farkı satırı eklendi` : "sayım farkı satırı yazılmadı, yalnız dönemin özeti ve sonraki açılış düzeldi";
+  return `${what} sayım düzeltmesi deftere geçti (${rows}).`;
+}
+
 /** Kartın uyarısı: sayım mühürden sonra değişti, ne değişmedi ve ne yapılacağı (ya da neden yapılamadığı) */
 export function resealStateText(s: LedgerResealState): string {
   const month = monthLabel(s.closingMonth);
   const list = s.changes.length ? ` (${resealChangeList(s.changes, 4)})` : "";
   const head = `${month} sayımı mühürden sonra ${changeCount(s)} değişti${list}. Mühürlü dönemin sayım farkı ve ${dateTR(s.nextStartsOn)} açılışı eski sayımla duruyor.`;
   return s.issue ? `${head} ${s.issue}` : `${head} Düzeltmeyi deftere geçirmek için Yeniden mühürle'ye basın.`;
+}
+
+/**
+ * Onay penceresinin satır cümlesi: sayım farkı satırı yalnız dönem başında izlenen ve sayımı değişen kaleme yazılır; izlenmeyen
+ * kalem ve Listede olmayanlar (su dahil) yalnız özeti ve sonraki açılışı düzeltir
+ */
+function rowsLine(branch: string, span: string, s: LedgerResealState): string {
+  const tracked = s.changes.filter((c) => c.tracked).length;
+  const untracked = s.changes.length - tracked;
+  const fixed = `${branch} şubesinin mühürlü döneminin (${span}) hareketleri ve eski sayım farkı satırları değişmez`;
+  const rows = tracked
+    ? `${fixed}; ${untracked || s.extrasChanged ? "dönem başında izlenen ve sayımı değişen her kalem" : "değişen her kalem"} için ek bir sayım farkı satırı yazılır.`
+    : `${fixed}, yeni sayım farkı satırı yazılmaz.`;
+  const rest = [untracked ? "dönem başında izlenmeyen kalemlerde" : null, s.extrasChanged ? "Listede olmayanlar'da (su dahil)" : null].filter(Boolean).join(" ve ");
+  const restLine = rest ? ` ${rest[0].toUpperCase()}${rest.slice(1)} satır yazılmaz; yalnız dönemin özeti ve sonraki açılış düzelir.` : "";
+  return `Yalnız bu kalemlerin sayımı yeni sayıma göre düzeltilir: ${rows}${restLine}`;
 }
 
 const signedTl = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${tl(Math.abs(v), 2)}`;
@@ -1171,9 +1199,12 @@ export function resealConfirmText(a: { branch: string; state: LedgerResealState 
     title: `${branch}: stok dönemi ${month} sayımıyla yeniden mühürlensin mi?`,
     lines: [
       `${month} sayımı mühürden sonra ${changeCount(state)} değişti${state.changes.length ? `: ${resealChangeList(state.changes, 12)}` : ""}.`,
-      `Yalnız bu kalemlerin sayım farkı yeni sayıma göre düzeltilir: ${branch} şubesinin mühürlü döneminin (${span}) hareketleri ve eski sayım farkı satırları değişmez, değişen her kalem için ek bir sayım farkı satırı yazılır.`,
+      rowsLine(branch, span, state),
       `${dateTR(state.nextStartsOn)} tarihinde açılan dönemin açılışı bu kalemlerde yeni sayımla değişir; Eldeki stok bundan sonra yeni açılışla hesaplanır.`,
       ...(money ? [money] : []),
+      ...(state.todayPriced.length
+        ? [`Mühürden sonra listeye eklenen ${state.todayPriced.join(", ")} mühür anının fiyatıyla değil, bugünkü fiyatla değerlenir.`]
+        : []),
       "Öbür kalemler, satış, fatura, mal girişi ve transfer kayıtları değişmez; transfer yapılan şubenin mühürlü rakamları da değişmez.",
       "Önceki özet ve önceki açılış saklanır. Yeniden mühür ekrandan geri alınamaz; sayım yine düzeltilirse dönem yeniden mühürlenebilir (sonraki dönem mühürlenmedikçe ve ay kapanmadıkça). Stok sayımı, Gelir-gider ve kapalı aylar değişmez.",
     ],

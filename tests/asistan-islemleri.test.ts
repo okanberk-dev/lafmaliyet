@@ -454,7 +454,9 @@ test("rehber: dönem mührü yalnız dar anahtarla bulunur; durdurma ve kasa sor
   // Dilim 6-3b: sayım düzeltmesi kendiliğinden geçmez, Yeniden mühürle ile geçer (eski "kendiliğinden geçmez" cümlesi kalmaz)
   assert.match(steps, /Sayım mühürden sonra düzeltilirse kart uyarır; Yeniden mühürle \(yalnız yönetici, şubenin son mühürlü dönemi\) yalnız değişen kalemlerin sayım farkını ve sonraki açılışı düzeltir, eski hareketler değişmez/);
   assert.doesNotMatch(steps, /kendiliğinden geçmez/);
-  assert.match(steps, /engel/);
+  assert.match(steps, /engel o transfer iptal edilince kalkar/);
+  assert.match(steps, /sonuç Ayarlar › Günlük işler'de/);
+  assert.ok(guide.steps.length <= 5 && guide.steps.every((x) => x.length < 220), "en çok 5 adım, her biri 220 karakterden kısa");
   assert.match(steps, /kendiliğinden mühürlenir/);
   assert.match(guide.why, /Asistan mühürlemez/);
   assert.doesNotMatch(steps, /henüz panelde yok|sonraki adım/);

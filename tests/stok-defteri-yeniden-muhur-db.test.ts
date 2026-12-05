@@ -305,6 +305,8 @@ describe("sürekli stok: yeniden mühür (dilim 6-3b)", { skip: !SERVER_URL && "
     const r2 = await ledger.resealStockLedger({ branchId: "tuzla", periodId: st2.periodId, key: st2.key });
     assert.equal(r2.ok, true, !r2.ok ? r2.error : "");
     assert.deepEqual(r2.ok && { sealNo: r2.data.sealNo, changed: r2.data.changed, moves: r2.data.moves }, { sealNo: 2, changed: 1, moves: 1 });
+    assert.equal(r2.ok && r2.data.text, "1 kalemin sayım düzeltmesi deftere geçti (1 sayım farkı satırı eklendi).");
+    assert.deepEqual(st2.todayPriced, [], "listede mühürden önce olan kalem: fotoğrafla değerlenir");
     const after2 = await allMoves(decA.id);
     assert.deepEqual(after2.slice(0, movesA.length), movesA, "eski satırlar değişmedi");
     const added2 = after2.slice(movesA.length);

@@ -306,7 +306,7 @@ export function ResealLedgerButton({
           return;
         }
         setOpen(false);
-        toast.success(`${branchName}: stok dönemi yeniden mühürlendi`, { description: `${res.data.changed} kalemin sayım düzeltmesi deftere geçti.` });
+        toast.success(`${branchName}: stok dönemi yeniden mühürlendi`, { description: res.data.text });
       } finally {
         sending.current = false;
       }

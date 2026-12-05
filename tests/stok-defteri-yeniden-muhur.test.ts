@@ -28,6 +28,7 @@ import {
   resealChanges,
   resealConfirmText,
   resealDiffRef,
+  resealDoneText,
   resealIssue,
   resealLedger,
   resealStateText,
@@ -314,13 +315,15 @@ test("onay penceresi ve kart: neyin değişeceği sade Türkçe; değişmeyenler
     issue: null,
     diffDelta: 1234.5,
     nextDelta: -10,
+    todayPriced: [],
   };
   const c = resealConfirmText({ branch: "Tuzla", state });
   assert.equal(c.title, "Tuzla: stok dönemi Aralık 2026 sayımıyla yeniden mühürlensin mi?");
   const text = c.lines.join("\n");
   assert.match(text, /2 kalemde değişti: Espresso çekirdeği 12 KG → 14,5 KG; Karton bardak 0 ADET → 24 ADET/);
-  assert.match(text, /Yalnız bu kalemlerin sayım farkı yeni sayıma göre düzeltilir/);
-  assert.match(text, /hareketleri ve eski sayım farkı satırları değişmez/);
+  assert.match(text, /Yalnız bu kalemlerin sayımı yeni sayıma göre düzeltilir/);
+  assert.match(text, /hareketleri ve eski sayım farkı satırları değişmez; değişen her kalem için ek bir sayım farkı satırı yazılır\./);
+  assert.doesNotMatch(text, /satır yazılmaz|bugünkü fiyatla/);
   assert.match(text, /01\.01\.2027 tarihinde açılan dönemin açılışı bu kalemlerde yeni sayımla değişir/);
   assert.match(text, /sayım farkı \+1\.234,50\s₺, 01\.01\.2027 açılışı −10,00\s₺ değişir/);
   assert.match(text, /transfer kayıtları değişmez/);
@@ -331,6 +334,22 @@ test("onay penceresi ve kart: neyin değişeceği sade Türkçe; değişmeyenler
   assert.match(card, /Yeniden mühürle'ye basın/);
   assert.match(resealStateText({ ...state, issue: RESEAL_NO_INPUTS_TEXT, diffDelta: null, nextDelta: null }), /yeniden mühürlenemez/);
   assert.doesNotMatch(resealConfirmText({ branch: "Tuzla", state: { ...state, diffDelta: null, nextDelta: null } }).lines.join(" "), /₺/);
+
+  // İzlenmeyen kalem ve Listede olmayanlar: satır yazılmaz, yalnız özet ve açılış
+  const mixed = resealConfirmText({
+    branch: "Tuzla",
+    state: { ...state, changes: [state.changes[0], { ingredientId: 9, name: "Fındık şurubu", countUnit: "ADET", factor: 1, before: null, after: 3, tracked: false }], extrasChanged: true, todayPriced: ["Fındık şurubu"] },
+  }).lines.join("\n");
+  assert.match(mixed, /dönem başında izlenen ve sayımı değişen her kalem için ek bir sayım farkı satırı yazılır\. Dönem başında izlenmeyen kalemlerde ve Listede olmayanlar'da \(su dahil\) satır yazılmaz; yalnız dönemin özeti ve sonraki açılış düzelir\./);
+  assert.match(mixed, /Mühürden sonra listeye eklenen Fındık şurubu mühür anının fiyatıyla değil, bugünkü fiyatla değerlenir\./);
+  const extrasOnly = resealConfirmText({ branch: "Tuzla", state: { ...state, changes: [], extrasChanged: true } }).lines.join("\n");
+  assert.match(extrasOnly, /eski sayım farkı satırları değişmez, yeni sayım farkı satırı yazılmaz\. Listede olmayanlar'da \(su dahil\) satır yazılmaz/);
+  assert.doesNotMatch(extrasOnly, /ek bir sayım farkı satırı yazılır/);
+
+  // Bildirim ve işlem geçmişi: yalnız Listede olmayanlar değişince "1 kalem" demez
+  assert.equal(resealDoneText({ items: 2, extras: false, moves: 2 }), "2 kalemin sayım düzeltmesi deftere geçti (2 sayım farkı satırı eklendi).");
+  assert.equal(resealDoneText({ items: 0, extras: true, moves: 0 }), "Listede olmayanlar'ın sayım düzeltmesi deftere geçti (sayım farkı satırı yazılmadı, yalnız dönemin özeti ve sonraki açılış düzeldi).");
+  assert.equal(resealDoneText({ items: 1, extras: true, moves: 1 }), "1 kalemin ve Listede olmayanlar'ın sayım düzeltmesi deftere geçti (1 sayım farkı satırı eklendi).");
 });
 
 test("sabah işinin hata kaydı satırı: sorgunun parametreleri (özet, tutar) kayda girmez", () => {

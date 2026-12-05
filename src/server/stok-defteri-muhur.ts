@@ -376,6 +376,9 @@ export type ResealResult =
       sealNo: number;
       /** Sayımı değişen kalem sayısı (Listede olmayanlar değiştiyse +1) */
       changed: number;
+      /** Sayımı değişen kalem sayısı (izlenmeyenler dahil) ve Listede olmayanlar değişti mi (bildirimin metni) */
+      items: number;
+      extras: boolean;
       /** Eklenen sayım farkı satırı */
       moves: number;
       diffDelta: number;
@@ -496,6 +499,8 @@ export async function resealLedgerPeriod(
         closingMonth,
         sealNo,
         changed,
+        items: plan.changes.length,
+        extras: plan.extrasChanged,
         moves: plan.moves.length,
         diffDelta: plan.diffDelta,
         nextDelta: plan.nextDelta,
