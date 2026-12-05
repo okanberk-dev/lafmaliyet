@@ -529,8 +529,17 @@ Stok › Transfer: çıkan şube, giren şube, malzeme(ler), miktar. Çıkan şu
 Marina fazla** görünür. İkisi de açık dönemdeyse transfer iki defteri aynı anda değiştirir; biri mühürlüyse reddedilir.
 Gönderen şubenin o günü sonradan mühürlenirse alıcı şube maliyeti mühürde saklanan çıkıştan (`stock_ledger_moves`) okur
 (ST1-6 dilim 2a). Gönderen şube durdurulup yeniden başlatıldıysa durdurulan dönemin saklanan kaydı yoktur: o transfer tahmini
-fiyatla kalır ve alıcı şubenin o dönemi mühürlenmez (`bekliyor`; transfer iptal edilince ya da bugünün tarihiyle yeniden
-girilince açılır).
+fiyatla kalır ve alıcı şubenin o dönemi mühürlenmez (`bekliyor`). Engel yalnız o eski transfer iptal edilince kalkar; aynı
+malı bugünün tarihiyle yeniden girmek engeli kaldırmaz (eski transfer yerinde durur).
+
+Alıcı gönderenden ÖNCE mühürlenirse (bağımsız inceleme, 5 Aralık 2026): alıcının mührü gönderenin açık yürüyüşünü alıcının
+kesimine kadar okur (kesimden sonraki giriş gönderenin yetmeyen çıkışını geriye dönük değerlemesin) ve gönderenin kendi gelen
+transferini, varsa, saklı kayıttan okur (dilim 2a). Yine de gönderen sonra mühürlenince sakladığı çıkış alıcının dondurduğu
+girişten farklı çıkabilir: iki mühür arasında gönderenin dönemine geç fatura ya da düzeltme girerse, ya da gönderenin çıkışı
+alıcıdan aynı dönemde gelmiş transferin katmanından düşüyorsa (alıcının mührü o katmanı tahmini fiyatla görür). **Karar
+(dördüncü ön koşul, §18):** gönderen, alıcıdan sonra mühürlenirken alıcının saklı girişi varsa çıkışını o donmuş değere
+sabitler; kendi FIFO değeriyle farkı ayrı bir "transfer değerleme farkı" satırı olarak saklar (toplam iki şubede korunur, fark
+görünür kalır; mühürlü dönem değişmez). Henüz uygulanmadı.
 
 ### 9.4 Düzeltme
 
@@ -763,8 +772,8 @@ ve "kaç gün" alanı olmadığını** denetler (K9). Sayım formunda beklenen m
 | 6-5 | **Mutabakat kartı** (§12.2) ve mühürlü dönem seçicisi, kayıttan hareket geçmişi (§11.2) | M | 6-4 | Yok | Evet (Gelir-gider okunur) |
 | 6-6 | Geç faturanın mühürlü döneme göre bilgi satırı (§8.3) | S | 6-1 | Yok | Evet |
 
-**Dilim 2'nin kendiliğinden mühür adımı ve Dönemi mühürle düğmesi şu üçü olmadan yayına çıkmaz** (aynı PR'da ya da önce;
-bağımsız inceleme, 5 Aralık 2026):
+**Dilim 2'nin kendiliğinden mühür adımı ve Dönemi mühürle düğmesi şu dördü olmadan yayına çıkmaz** (aynı PR'da ya da önce;
+bağımsız inceleme, 5 Aralık 2026; dördüncüsü dilim 2a'nın bağımsız incelemesinden):
 
 1. **Gelen transferin maliyeti karşı şubenin saklanan kaydından okunur** (§9.3): gönderen şubenin o günü mühürlüyse eş
    çıkışın değeri `stock_ledger_moves`'tan; o zaman dilim 1'in koruması mühürlü gün için kalkar. Durdurulmuş dönemin
@@ -776,17 +785,31 @@ bağımsız inceleme, 5 Aralık 2026):
    gönderenin günü mühürlü ama çıkış saklı kayıtta yoksa ve malzeme o dönemde izleniyorduysa da bekler (mühürden sonra
    yazılmış satır; yazım yolları artık reddeder).
 2. **Tarihi şubenin mühürlü dönemi içinde olan mal girişi, düzeltme, transfer ve iptal yazımı reddedilir.** Karar: mühürlü
-   dönem donmuştur. Bugün ekran "kaydedildi" diyor ama kayıt hiçbir döneme girmiyor; düzeltme bugünün tarihiyle girilir.
+   dönem donmuştur. Bugün ekran "kaydedildi" diyor ama kayıt hiçbir döneme girmiyor. Ret iletisi (5 Aralık 2026, bağımsız
+   inceleme; §8.3 ve §10.2 ile tutarlı; önceki "düzeltme bugünün tarihiyle girilir" çift sayıma götürüyordu: yeni dönemin
+   açılışı o dönemin sayımıdır): giriş, düzeltme ve transferde mal o dönemin sayımında sayıldıysa yeniden girilmez (sayım onu
+   zaten içerir), sayımdan sonra geldiyse bugünün tarihiyle girilir; iptalde o dönemin sayım farkı kaydı zaten içerir, yeni
+   döneme düzeltme girilmez.
    **Yapıldı (dilim 2a):** tek tanım `sealedPeriodOn` (saf) ve `sealedWriteCheck` (src/server/stok-defteri-muhurlu.ts);
    panelin mal girişi, düzeltme, transfer (iki şube) ve iptal (kaydın tarihi, transferde iki satır) eylemleri ve kasanın ucu.
-   Kasa: yeni kayıt 400 `field: "gun"` (açık dönemden önceki günle aynı yanıt; kasa kalıcı ret sayar, yeniden denemez),
-   mühürden önce kabul edilenin tekrarı 200 `tekrar: true`. Denetim yazımla aynı işlemde, şubenin defter kilidinin içinde
+   Kasa: yeni kayıt 400 `field: "donem"` (kasa her 400'ü kalıcı ret sayar, yeniden denemez; `gun`'a "giriş günü geçti,
+   panelden girin" derdi, burada yanlış yönlendirme olurdu; tanımadığı alana "girişi kabul etmedi (alan: donem)" der, kasanın
+   metni ayrı kasa işi), mühürden önce kabul edilenin tekrarı 200 `tekrar: true`. Denetim yazımla aynı işlemde, şubenin defter kilidinin içinde
    (transfer ve iptalinde iki şube, kimlik sırasıyla); mühür hesaptan önce ve kilidin içinde dönemin elle hareketlerinin
    damgasına bakar, arada kayıt girildiyse yazmaz. Mühürle elle stok hareketinin yarışı böylece kapandı (6-3'ten alındı).
 3. **Yönetici elle mühürlediyse personelin o aya sayım düzeltme penceresi kapanır** (kesinleşme "elle"; §10.1).
    **Yapıldı (dilim 2a):** şubenin mühürlü dönemini kapatan ayın sayımını, ek kalemlerini ve listesini personel
    değiştiremez (`staffSealedCountIssue`; ileti miktarsız, K9); sayım sayfası o ayı personele açmaz. Yöneticinin mühürden
    sonraki değişikliği ve sayım yazımının mühürle yarışı dilim 6-3'te.
+
+4. **Alıcı gönderenden önce mühürlenince transferin değeri iki şubede korunur** (bağımsız inceleme, 5 Aralık 2026; §9.3).
+   Gönderen önce mühürlenirse alıcı saklı çıkışı okur, toplam korunur. Ters sırada dilim 2a iki şeyi düzeltti: alıcının mührü
+   gönderenin açık yürüyüşünü alıcının kesimine kadar okur (bugüne kadar değil; kesimsiz canlı okuma değişmedi) ve gönderenin
+   kendi gelen transferini saklı kayıttan okur. Kalan: iki mühür arasında gönderenin dönemine geç fatura ya da düzeltme girmesi
+   ve gönderenin çıkışının aynı dönemde alıcıdan gelmiş transfer katmanından düşmesi (testte zincir: 360 TL fark).
+   **Karar:** gönderen, alıcıdan sonra mühürlenirken alıcının saklı girişi varsa çıkışını o donmuş değere sabitler; kendi FIFO
+   değeriyle farkı ayrı bir "transfer değerleme farkı" satırı olarak saklar (toplam iki şubede korunur, fark görünür kalır;
+   mühürlü dönem değişmez). Dilim 2b'nin kendiliğinden mührü ve düğmesi bu olmadan yayına çıkmaz. **Henüz yapılmadı.**
 
 Sıra: ST1-1 → 2 → 3 → (4 ‖ 5) → 6 → 6b; 7 AS1 ile; 8 ve 9 sahibin isteğine. Her PR ayrı dal, YAPILACAKLAR.md ve
 docs/planlar/DEVAM.md'de kendi satırı; kullanıcıya dönük belge `docs/STOK-DEFTERI.md` ST1-1 ile açılır (Tahmini stok

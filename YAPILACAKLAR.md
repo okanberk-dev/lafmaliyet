@@ -63,7 +63,9 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   ayrı PR): gelen transferin maliyeti gönderenin mühürde saklanan çıkışından (`loadSealedTransferOuts`; durdurulup yeniden başlatılan
   gönderende dilim 1 koruması kalır); mühürlü döneme mal girişi, düzeltme, transfer ve iptal reddi, panel ve kasa ucu (tek tanım
   `sealedPeriodOn`, `src/server/stok-defteri-muhurlu.ts`), yazım şubenin defter kilidini alır, mühür elle hareketlerin damgasına
-  bakar; mühürlü ayın sayımı personele kapalı. [plan §18](docs/planlar/surekli-stok.md).
+  bakar; mühürlü ayın sayımı personele kapalı. Bağımsız inceleme: alıcının mührü gönderenin yürüyüşünü kendi kesimine kadar okur,
+  ret iletisi çift sayıma yönlendirmez, kasaya 400 `field: "donem"`; kalan **dördüncü ön koşul** (alıcı önce mühürlenince transfer
+  değerleme farkı satırı) dilim 2b'den önce. [plan §18](docs/planlar/surekli-stok.md).
 - **ST1-6 dilim 1: sayımın kesinleşmesi ve dönem mührü** (5 Aralık; dal `st1-6-muhur`, PR #373; sürüm artmaz, göç yok; ekran düğmesi
   ve günlük iş dilim 2'de): saf `src/lib/stok-defteri/muhur.ts`, sunucu `src/server/stok-defteri-muhur.ts`, yöneticinin `sealStockLedger`
   eylemi. Bağımsız inceleme düzeltmeleri: özetin türleri ve saklanan satırlar farksız yürüyüşten, tek sayım farkı satırı = özetteki fark

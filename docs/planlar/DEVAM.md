@@ -9,18 +9,23 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
-## ST1-6 dilim 2a (5 Aralık 2026): dilim 2'nin üç ön koşulu (dal st1-6-2a)
+## ST1-6 dilim 2a (5 Aralık 2026): dilim 2'nin üç ön koşulu, dördüncüsünün kararı (dal st1-6-2a)
 
 Sürüm artmaz (canlıda mühürlü dönem yok, görünen bir şey değişmez), göç yok. Dilim 2'nin günlük iş adımı ve "Dönemi mühürle" düğmesi
 bu birleşince ayrı PR. (1) Gelen transferin maliyeti: okuyucu (`loadLedger`) önce gönderenin mühürde saklanan çıkışını
-(`loadSealedTransferOuts`), yoksa güncel döneminin yürüyüşünü okur; `unreadableSourceTransfers` mühürlü günü artık engellemez,
-yalnız durdurulup yeniden başlatılan gönderende (ve saklı kayıtta olmayan izlenen malzemede) bekletir. (2) Mühürlü döneme yazım:
-tek tanım `sealedPeriodOn` / `sealedWriteCheck`; `writeStockEntries`, `writeStockTransfer` (iki şube) ve `voidStockEntry` önce
-bir kez, sonra yazımla aynı işlemde şubenin defter kilidinin içinde (`lockLedgerBranches`, kimlik sırası) denetler; kasa ucu
-yeni kayda 400 `field: "gun"` (lafpos `stokYaniti` kalıcı ret), mühürden önce kabul edilenin tekrarına 200 `tekrar: true`. Mühür
-hesaptan önce ve kilidin içinde `ledgerEntriesStamp`'e bakar. (3) `staffSealedCountIssue`: sayım, ek kalemler, listeye ekleme;
-sayfa `sealedCountMonths`. Test: `tests/stok-defteri-muhur-yazim.test.ts`, `tests/stok-defteri-muhur-yazim-db.test.ts`. Kalan:
-sayım yazımının mühürle yarışı ve yöneticinin mühürden sonraki sayım değişikliği dilim 6-3'te.
+(`loadSealedTransferOuts`; şube + malzeme + gün dizininden), yoksa güncel döneminin yürüyüşünü okur; mühürde (`through`) o
+yürüyüş alıcının kesimine kadar, `transferCosts: false` iç görünüm de gönderenin gelen transferini saklı kayıttan okur; kesimsiz
+canlı okuma değişmedi. `unreadableSourceTransfers` mühürlü günü artık engellemez, yalnız durdurulup yeniden başlatılan gönderende
+(ve saklı kayıtta olmayan izlenen malzemede) bekletir. (2) Mühürlü döneme yazım: tek tanım `sealedPeriodOn` / `sealedWriteCheck`;
+`writeStockEntries`, `writeStockTransfer` (iki şube) ve `voidStockEntry` önce bir kez, sonra yazımla aynı işlemde şubenin defter
+kilidinin içinde (`lockLedgerBranches`, kimlik sırası) denetler; ret iletisi mal o dönemin sayımında sayıldıysa yeniden
+girilmemesini söyler (çift sayım); kasa ucu yeni kayda 400 `field: "donem"` (kasanın `stokYaniti`si her 400'ü kalıcı ret sayar),
+mühürden önce kabul edilenin tekrarına 200 `tekrar: true`. Mühür hesaptan önce ve kilidin içinde `ledgerEntriesStamp`'e bakar.
+(3) `staffSealedCountIssue`: sayım, ek kalemler, listeye ekleme (çekirdekte, `createCountItem`: reçete önerisinin Yeni
+malzemesi de); sayfa `sealedCountMonths`. Test: `tests/stok-defteri-muhur-yazim.test.ts`, `tests/stok-defteri-muhur-yazim-db.test.ts`,
+`tests/stok-defteri-muhur-transfer-db.test.ts`. Kalan: **dördüncü ön koşul** (plan §18: alıcı gönderenden önce mühürlenince
+transferin değeri; "transfer değerleme farkı" satırı) dilim 2b'den önce; sayım yazımının mühürle yarışı ve yöneticinin
+mühürden sonraki sayım değişikliği dilim 6-3'te.
 
 ## ST1-6 dilim 1 (5 Aralık 2026): sayımın kesinleşmesi ve dönem mührü (dal st1-6-muhur, PR #373)
 

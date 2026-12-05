@@ -3006,7 +3006,9 @@ Gövde (JSON, en çok 16 KB, bilinmeyen alan 400):
 ```
 
 - `gun` kasanın iş günü ya da bir önceki gün (gece yarısını geçen açık gün); başkası 400 `field: "gun"`. Şubenin sürekli stoğu
-  açıksa açık dönemin başından önceki gün de 400.
+  açıksa açık dönemin başından önceki gün de 400. Gün şubenin mühürlenmiş stok dönemindeyse (yönetici dönemi bugün mühürlediyse
+  dünkü gün) 400 `field: "donem"`: o döneme kayıt yazılmaz; mal o dönemin sayımında sayıldıysa yeniden girilmez, sayımdan sonra
+  geldiyse panelde bugünün tarihiyle girilir. Kasa her 400'ü kalıcı ret sayar (yeniden denemez).
 - `kalemler` 1–40; `birim` ve `carpan` malzeme listesindeki çiftlerden biri olmalı (değilse 400 `field: "birim"`; malzeme listesi
   eskiyse kasa listeyi yeniler); bilinmeyen ya da kullanımdan kaldırılmış (pasif) malzeme 400 `field: "malzeme"`. **Tutar alınmaz:** giriş son alış fiyatıyla değerlenir.
 - `anahtar` tekrar güvencesidir: aynı kayıt yeniden gönderilirse 200 `{ ok: true, kayit, tekrar: true }` döner, ikinci kayıt açılmaz
