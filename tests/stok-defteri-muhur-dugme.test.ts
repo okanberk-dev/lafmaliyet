@@ -213,7 +213,7 @@ test("kaynak: sabah işi adımı Paraşüt'ten sonra ve extras()'ın dışında 
   assert.ok(syncAt > 0 && ledgerAt > syncAt, "Paraşüt eşitlemesinden sonra");
   assert.ok(ledgerAt < route.indexOf("const extras = async"), "extras()'ın dışında: bir kez başlar");
   const page = read("src/app/panel/sayim/eldeki/page.tsx");
-  const staffStart = page.indexOf('if (user.role !== "admin") {');
+  const staffStart = page.indexOf('if (stockLedgerAudience(user.realRole) !== "admin") {');
   const staffEnd = page.indexOf("// Defter şube başına (K8)");
   assert.ok(staffStart > 0 && staffEnd > staffStart);
   assert.doesNotMatch(page.slice(staffStart, staffEnd), /Seal|seal|mühür/i, "personel dalı");

@@ -20,6 +20,7 @@ import type { OpCardLine } from "@/lib/assistant/ops";
 import { receiptCardWarnings } from "@/lib/assistant/receipt";
 import { longDateTR, nextOccurrence, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
 import { notListedAtHome, SITE_MENU_ID } from "@/lib/site-menu/schema";
+import { entryDayIssue, entryUnits } from "@/lib/stok-defteri/mal-girisi";
 import {
   dayLong,
   expandShiftAbbr,
@@ -46,6 +47,8 @@ import { siteLinkSecret } from "@/server/site-link";
 import { readBranchPrices, readSiteSnapshot } from "@/server/site-menu/sync";
 import { loadShiftPresets } from "@/server/vardiya/presets";
 import { loadShiftEntries, loadShiftWeek, shiftCandidate } from "@/server/vardiya/store";
+// Elle stok hareketinin salt okur denetimleri (yazım çekirdeğinin yazımdan önce sorduklarının aynısı); yazım çekirdeği içe aktarılmaz
+import { entryInvoiceWarning, periodsIssue } from "@/server/stok-girisi-denetim";
 
 import { chatReceipt, chatReceiptStale } from "./receipt";
 import { expenseBranch, physicalBranch, pickByName } from "./resolve";
@@ -1020,6 +1023,82 @@ const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.outpu
   stale: async () => null,
 };
 
+// ---------------------------------------------------------------- Mal girişi (ST1-7)
+
+const stockEntryArgs = z.object({
+  branchId: z.string().min(1).max(24),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  ingredientId: z.number().int().positive(),
+  qty: z.number().positive().max(1_000_000),
+  unit: z.string().min(1).max(12),
+  factor: z.number().positive().max(1_000_000),
+  supplier: z.string().max(120).nullable(),
+});
+
+/** Eylemin iletisi cümle olarak (sonunda nokta yoksa eklenir) */
+const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
+
+/**
+ * Faturasız malın girişi (Stok sayımı › Mal girişi): tek malzeme, tutarsız (son alış fiyatıyla değerlenir). Birim formun
+ * önerdikleri (`entryUnits`: sayım birimi ya da malzemenin kendi birimi). Eylemin reddedeceği güne kart açılmaz: gün kuralı
+ * (`entryDayIssue`: ileri gün, 62 günden eski) ve dönem (`periodsIssue`: mühürlü dönem, açık dönemin başından önce) eylemin ve
+ * yazım çekirdeğinin sorduğu işlevlerden (salt okur); onayda eylem (`addStockEntries`) yetkiyi, günü, dönemi ve mührü kilidin içinde yeniden denetler.
+ * Formun "faturası gelen malı yazmayın" uyarısı kartta da (`entryInvoiceWarning`, okuma)
+ */
+const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs>, z.output<typeof emptyBefore>> = {
+  args: stockEntryArgs,
+  before: emptyBefore,
+  async preview(input, ctx) {
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches);
+    const date = input.tarih ?? businessDate(ctx.now);
+    // Gün kuralı eylemle aynı işlevden (ileri gün, 62 günden eski); kart yalnız yöneticiye açıldığı için yöneticinin kuralı
+    const dayIssue = entryDayIssue(date, businessDate(ctx.now));
+    if (dayIssue) throw new ToolInputError(`${sentence(dayIssue)} Kart açılmadı.`);
+    const rows = await db()
+      .select({ id: s.ingredients.id, name: s.ingredients.name, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit })
+      .from(s.ingredients)
+      .where(eq(s.ingredients.active, true));
+    const ing = pickByName(rows, input.hammadde, (r) => r.name, "Malzeme", "Adını ara ile bulun.");
+    const units = entryUnits(ing);
+    const unit = input.birim ? units.find((u) => foldName(u.unit) === foldName(input.birim!)) : units[0];
+    if (!unit) throw new ToolInputError(`${cleanName(ing.name)} şu birimlerle girilir: ${units.map((u) => u.unit).join(", ")}. Kullanıcıya hangisi olduğunu sor.`);
+    // Dönem: mühürlü dönem ve açık dönemin başından önce (yazım çekirdeğinin kendi ön denetimi, salt okur)
+    const period = await periodsIssue(db(), date, [{ id: b.id }]);
+    if (period) throw new ToolInputError(`${sentence(period.message)} Kart açılmadı.`);
+    const invoiced = await entryInvoiceWarning(db(), b.id, ctx.now);
+    const supplier = plainText(input.tedarikci);
+    const qtyText = `${num(input.miktar, 3)} ${unit.unit}`;
+    const lines: OpCardLine[] = [
+      { label: "Şube", to: b.name },
+      { label: "Gün", to: dayText(date) },
+      { label: "Malzeme", to: cleanName(ing.name) },
+      { label: "Miktar", to: qtyText },
+      ...(supplier ? [{ label: "Tedarikçi", to: supplier }] : []),
+      { label: "Tutar", to: "Girilmez: son alış fiyatıyla değerlenir" },
+    ];
+    return {
+      card: {
+        title: `Mal girişi yazılacak: ${cleanName(ing.name)} ${qtyText}`,
+        subject: cleanName(ing.name),
+        branch: b.name,
+        day: dayText(date),
+        lines,
+        effects: ["stok"],
+        undo: "Asistan geri almaz: Stok sayımı › Mal girişi › Son kayıtlar › kayıt › İptal (yalnız yönetici, nedenle).",
+        undoable: false,
+        warnings: [
+          ...(invoiced ? [`${b.name} şubesinin faturaları panele geliyor: faturası gelen malı yazmayın, fatura stoğa zaten girer, iki kez sayılır. Bu kart faturasız mal için.`] : []),
+          `Miktar ${unit.unit} biriminde; kontrol edin.`,
+        ],
+      },
+      args: { branchId: b.id, date, ingredientId: ing.id, qty: input.miktar, unit: unit.unit, factor: unit.factor, supplier },
+      before: {},
+      branch: b.id,
+    };
+  },
+  stale: async () => null,
+};
+
 // ---------------------------------------------------------------- Vardiya
 
 const shiftArgs = z.object({
@@ -1299,6 +1378,7 @@ export const PREVIEWS: { [N in OpName]: OpPreview<N, unknown, unknown> } = {
   kasadan_cikan_ekle: cashOutAdd as OpPreview<"kasadan_cikan_ekle", unknown, unknown>,
   harcama_ekle: expenseAdd as OpPreview<"harcama_ekle", unknown, unknown>,
   zayi_ikram_ekle: wasteAdd as OpPreview<"zayi_ikram_ekle", unknown, unknown>,
+  mal_girisi_ekle: stockEntryAdd as OpPreview<"mal_girisi_ekle", unknown, unknown>,
   vardiya_hucre_yaz: shiftCells as OpPreview<"vardiya_hucre_yaz", unknown, unknown>,
   vardiya_hafta_yaz: shiftWeekWrite as OpPreview<"vardiya_hafta_yaz", unknown, unknown>,
   vardiya_hafta_kopyala: shiftWeekCopy as OpPreview<"vardiya_hafta_kopyala", unknown, unknown>,

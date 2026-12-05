@@ -13,6 +13,12 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Mühürlenmiş dönemin hareketleri, özeti ve kesinleşmiş açılışı veritabanında da korunur; değiştirilemez, silinemez, boşaltılamaz.
 - Mühür veritabanında yazılamazsa "Dönemi mühürle" ve sabah işinin uyarısı (zil ve e-posta) kısa bir satırla "Stok mührü yazılamadı" der; ayrıntı yalnız sunucu kaydındadır.
 
+## 0.53.0 (5 Aralık 2026)
+
+**Panel asistanına stok sorulabilir, faturasız gelen mal kartla yazılır**
+- Asistana "Stok ne durumda?", "Marina'da sütten ne kadar kaldı?", "Stok dönemi ne zaman kapanır?" ya da "Son mal girişleri neler?" diye sorabilirsiniz. Yanıt Eldeki stok ve Mal girişi ekranlarındaki rakamların aynısıdır ve her zaman tek şubenindir; Tuzla ile Marina karışmaz, "Tümü" seçiliyse asistan hangi şubeyi sorduğunuzu sorar. Panel asistanı şimdilik yalnız yöneticiye açık; ileride müdür ve personele açıldığında Eldeki stok ekranındaki gibi yalnız biten ve azalan malzemenin adını görecekler, miktar ve tutar görmeyecekler.
+- Yönetici "Marina'ya 2 kg espresso geldi" derse asistan bir onay kartı hazırlar; Onayla'ya basmadan hiçbir şey yazılmaz. Kart tek malzeme içindir, tutar girilmez ve kapanmış stok dönemine yazılmaz; kayıt Mal girişi ekranının Son kayıtlar listesinde görünür.
+
 ## 0.52.0 (5 Aralık 2026)
 
 **Gün sonu e-postaları WhatsApp gün sonu metninin düzeninde**

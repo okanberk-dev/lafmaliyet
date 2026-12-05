@@ -13,6 +13,7 @@ import { businessDate } from "@/lib/cash-report";
 import { dateTR, num, tl } from "@/lib/format";
 import { adminActor } from "@/lib/roles";
 import { entryUnits, STOCK_ENTRY_LABEL, STOCK_ENTRY_PATH } from "@/lib/stok-defteri/mal-girisi";
+import { stockLedgerAudience } from "@/lib/stok-defteri/gorunum";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope, currentPhysicalBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -57,7 +58,8 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
   const sp = await searchParams;
   const rawInvoice = Array.isArray(sp.fatura) ? sp.fatura[0] : sp.fatura;
   const user = adminActor(await requireCan("kayit.yaz"));
-  const admin = user.role === "admin";
+  // Tutar yalnız yöneticiye (src/lib/stok-defteri/gorunum.ts; asistanın stok_hareketleri aracıyla aynı kural)
+  const admin = stockLedgerAudience(user.realRole) === "admin";
   const [branch, branches, scope] = await Promise.all([currentPhysicalBranch(), listBranches(), currentBranchScope()]);
   const tills = tillBranches(branches);
   if (tills.length > 1 && !tills.some((b) => b.id === scope)) {

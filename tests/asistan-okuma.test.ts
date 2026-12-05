@@ -505,7 +505,8 @@ test("hepsi: personel okuyamaz; araç hatası Claude'a is_error; açıklamalar '
 // ---------------------------------------------------------------- Araç listesi ve döngü
 
 test("araç listesi: okuma araçları işlem rehberinden ve işlem araçlarından önce; strict kümesi sınıra sığar, önce işlem araçları", () => {
-  const tools = allAssistantTools([], { unlinked: async () => ({ items: [], total: 0 }), plan: async () => Promise.reject(new Error("x")), ...fakeDeps() });
+  const stock = { stockAccess: () => Promise.reject(new Error("x")), ledger: () => Promise.reject(new Error("x")), recentEntries: async () => [] };
+  const tools = allAssistantTools([], { unlinked: async () => ({ items: [], total: 0 }), plan: async () => Promise.reject(new Error("x")), ...fakeDeps(), ...stock });
   const names = tools.map((t) => t.name);
   const readNames = Object.keys(READ_TOOL_LABELS);
   const firstOp = names.indexOf("islem_rehberi");
@@ -725,9 +726,11 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/lib/user-reminders": ["dueGroup"],
     "@/lib/waste": ["productLabel"],
     "@/server/ai/assistant/read-tools": ["DayIkramRead", "ReadToolDeps", "TaskRead"],
+    "@/server/ai/assistant/stok-tools": ["StockToolDeps"],
+    "@/lib/stok-defteri/gorunum": ["stockLedgerAudience"],
     "@/server/actions/notifications": ["loadPanelNotifications"],
     "@/server/auth/dal": ["getCurrentUser"],
-    "@/server/branch-scope": ["currentBranchScope"],
+    "@/server/branch-scope": ["currentBranchScope", "staffBranchLock"],
     "@/server/branches": ["listBranches"],
     "@/server/data/daily-sales": ["dailyBranchSalesFrom", "legacyPosKeys"],
     "@/server/data/asilpos-ikram": ["loadDayAsilposIkram"],
@@ -735,6 +738,8 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/server/data/menu-status": ["loadSoldOut"],
     "@/server/data/prices": ["posPendingSummaries"],
     "@/server/data/stock-estimate": ["loadStockEstimate"],
+    "@/server/data/stok-defteri": ["loadLedgerView"],
+    "@/server/data/stok-girisleri": ["loadRecentEntries"],
     "@/server/data/today": ["loadToday"],
     "@/server/data/today-safe": ["safe"],
     "@/server/data/user-reminders": ["loadDueReminders"],

@@ -19,6 +19,7 @@ import { saveProductLink } from "@/server/actions/parasut";
 import { updateProductPrice } from "@/server/actions/products";
 import { markReminderDone, restoreReminder, saveReminder, setReminderActive } from "@/server/actions/reminders";
 import type { ActionResult } from "@/server/actions/util";
+import { addStockEntries } from "@/server/actions/stok-girisi";
 import { saveShiftWeekAction } from "@/server/actions/vardiya";
 import { addWasteEntry } from "@/server/actions/waste";
 import { getDb, schema as s } from "@/server/db";
@@ -333,6 +334,33 @@ const wasteAdd: OpApplier<WasteArgs, Record<string, never>> = {
   },
 };
 
+// ---------------------------------------------------------------- Mal girişi (ST1-7)
+
+type StockEntryArgs = { branchId: string; date: string; ingredientId: number; qty: number; unit: string; factor: number; supplier: string | null };
+
+/**
+ * Mal girişi sayfasının eylemi (`addStockEntries`) düz işlev gibi: yetki (kayit.yaz), gün ve 62 gün sınırı, şube (formun
+ * kuralı), birim ve çarpan, açık dönemin başı ve mühürlü dönem (kilidin içinde) oradan. Tek satır, tutarsız, faturaya
+ * bağlamasız; istemci anahtarı planın kimliği (aynı plan ikinci kayıt açamaz)
+ */
+const stockEntryAdd: OpApplier<StockEntryArgs, Record<string, never>> = {
+  async apply(args, _before, ctx) {
+    const r = await addStockEntries({
+      kind: "giris",
+      date: args.date,
+      lines: [{ ingredientId: args.ingredientId, qty: args.qty, unit: args.unit, factor: args.factor, amount: null }],
+      supplier: args.supplier,
+      note: null,
+      clientKey: ctx.opId,
+      branchId: args.branchId,
+      invoiceId: null,
+    });
+    if (notOk(r)) return r;
+    if (r.data.repeated) return fail("Bu mal girişi zaten yazılmış; yeni kayıt açılmadı.");
+    return { ok: true, message: "Mal girişi yazıldı (Stok sayımı › Mal girişi).", undo: null };
+  },
+};
+
 // ---------------------------------------------------------------- Vardiya
 
 type ShiftArgs = { branchId: string; monday: string; ref: string; name: string; changes: { date: string; text: string }[] };
@@ -450,6 +478,7 @@ export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   kasadan_cikan_ekle: cashOutAdd as OpApplier<never, never>,
   harcama_ekle: expenseAdd as OpApplier<never, never>,
   zayi_ikram_ekle: wasteAdd as OpApplier<never, never>,
+  mal_girisi_ekle: stockEntryAdd as OpApplier<never, never>,
   vardiya_hucre_yaz: shiftCells as OpApplier<never, never>,
   vardiya_hafta_yaz: shiftBatch as OpApplier<never, never>,
   vardiya_hafta_kopyala: shiftBatch as OpApplier<never, never>,

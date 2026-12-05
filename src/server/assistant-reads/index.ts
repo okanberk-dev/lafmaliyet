@@ -8,10 +8,12 @@ import { dueGroup } from "@/lib/user-reminders";
 import { posMatchKey } from "@/lib/calc/pos-paste";
 import { combineTillPos } from "@/lib/prices/pos";
 import { productLabel } from "@/lib/waste";
+import { stockLedgerAudience } from "@/lib/stok-defteri/gorunum";
 import type { DayIkramRead, ReadToolDeps, TaskRead } from "@/server/ai/assistant/read-tools";
+import type { StockToolDeps } from "@/server/ai/assistant/stok-tools";
 import { loadPanelNotifications } from "@/server/actions/notifications";
 import { getCurrentUser } from "@/server/auth/dal";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, staffBranchLock } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { dailyBranchSalesFrom, legacyPosKeys } from "@/server/data/daily-sales";
 import { loadDayAsilposIkram } from "@/server/data/asilpos-ikram";
@@ -19,6 +21,8 @@ import { loadAsilposDayEnd, loadAsilposZTotals } from "@/server/data/asilpos-day
 import { loadSoldOut } from "@/server/data/menu-status";
 import { posPendingSummaries } from "@/server/data/prices";
 import { loadStockEstimate } from "@/server/data/stock-estimate";
+import { loadLedgerView } from "@/server/data/stok-defteri";
+import { loadRecentEntries } from "@/server/data/stok-girisleri";
 import { loadToday } from "@/server/data/today";
 import { safe } from "@/server/data/today-safe";
 import { loadDueReminders } from "@/server/data/user-reminders";
@@ -33,7 +37,8 @@ import { loadShiftWeek, shiftsOn, todayShifts } from "@/server/vardiya/store";
  * işlevidir (tests/asistan-okuma.test.ts izin listesiyle denetler). AsilPOS'un yazıcıları (src/server/asilpos/gun-sonu.ts,
  * ingest.ts, status.ts'in handlePosDay / noteUnverified) içe aktarılmaz. Serbest metinler (ikram ve iptal gerekçesi,
  * vardiya ve hatırlatıcı notu) burada atılır: asistanın aracına hiç gelmez. Okumalar uçta seçili şubeyle
- * (withBranchScope) çalışır; şubeyi parametre alan okuyuculara şube açıkça verilir.
+ * (withBranchScope) çalışır; şubeyi parametre alan okuyuculara şube açıkça verilir. Sürekli stok okuyucuları (ST1-7)
+ * Eldeki stok ve Mal girişi sayfalarının okuyucularıdır; kim neyi görür sayfanın işlevinden ve oturumdaki gerçek rolden.
  */
 
 const taskRead = (t: DayTask): TaskRead => ({ title: t.title, status: t.status, ...(t.badge ? { badge: t.badge } : {}), detail: t.detail, href: t.href });
@@ -90,7 +95,7 @@ export async function pendingFor(user: ReadUser, notificationsOf: () => Promise<
   };
 }
 
-export const assistantReads: ReadToolDeps = {
+export const assistantReads: ReadToolDeps & StockToolDeps = {
   branches: async () => {
     const [scope, rows] = await Promise.all([currentBranchScope(), listBranches()]);
     return { scope, rows };
@@ -153,4 +158,15 @@ export const assistantReads: ReadToolDeps = {
     return pendingFor(user, loadPanelNotifications);
   },
   stock: (branchId) => loadStockEstimate(branchId),
+  // Sürekli stok (ST1-7; src/server/ai/assistant/stok-tools.ts): soranın düzeyi ve şube kilidi OTURUMDAN (gerçek rol,
+  // stockLedgerAudience: Eldeki stok ve Mal girişi sayfalarının kuralı); veri sayfaların okuyucularından
+  stockAccess: async () => {
+    const [user, scope, branches, lock] = await Promise.all([getCurrentUser(), currentBranchScope(), listBranches(), staffBranchLock()]);
+    if (!user) throw new Error("Stok okuması oturum ister");
+    return { audience: stockLedgerAudience(user.role), lock, scope, branches };
+  },
+  // Eldeki stok'un okuyucusu; mühür durumu yalnız yöneticinin dönem sorusunda (sayfanın kendisi gibi)
+  ledger: (branchId, opts) => loadLedgerView(branchId, new Date(), { seal: opts.seal }),
+  // Mal girişi sayfasının Son kayıtlar listesi; tutar yalnız yöneticiye (withAmount)
+  recentEntries: (branchId, opts) => loadRecentEntries(branchId, { withAmount: opts.withAmount, limit: opts.limit }),
 };

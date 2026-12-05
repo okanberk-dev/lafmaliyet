@@ -82,7 +82,10 @@ test("metin: yöneticiye miktar ve asgari, personele yalnız durum (K9)", () => 
 
 test("kaynak: Bugün'ün kartı personelde miktarsız; Eldeki stok'un personel görünümü yalnız ad ve durum", () => {
   assert.match(read("src/app/panel/bugun/page.tsx"), /loadStockAlert\(\{ amounts: user\.role === "admin" \}\)/);
+  // Personelin satırları tek yerde (ST1-7: asistanın stok_durumu aracı da aynı işlevi kullanır)
   const page = read("src/app/panel/sayim/eldeki/page.tsx");
-  assert.match(page, /return view\.alerts\.map\(\(a\) => \(\{ name: a\.name, status: a\.status \}\)\);/);
-  assert.match(page, /type StaffAlertRow = \{ name: string; status: "bitti" \| "azaldi" \};/);
+  assert.match(page, /staffAlertRows\(view\)/);
+  const rule = read("src/lib/stok-defteri/gorunum.ts");
+  assert.match(rule, /return view\.alerts\.map\(\(a\) => \(\{ name: a\.name, status: a\.status \}\)\);/);
+  assert.match(rule, /export interface StaffAlertRow \{\n  name: string;\n  status: LedgerAlert\["status"\];\n\}/);
 });

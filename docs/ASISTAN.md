@@ -153,6 +153,7 @@ Asistanın onay kartıyla hazırlayabildiği işler:
 | Bir ürünün (tek boy) satış fiyatını (taban) değiştirmek; kart siteye ve AsilPOS'a etkisini, kendi fiyatı olan şubeyi gösterir | "Latte M 90 ₺ olsun" |
 | Bugünün kasasına kasadan çıkan eklemek; Aylık harcamalar'a gider eklemek | "Tuzla kasasından Migros'a 85 ₺ süt aldık" |
 | Zayi ya da ikram kaydı | "Marina'da 2 cheesecake döküldü" |
+| Faturasız gelen malı stoğa yazmak (mal girişi; tek malzeme, tutarsız, kapanmış stok dönemine değil) | "Marina'ya 2 kg espresso geldi" |
 | Tek kişinin vardiyasını ayarlamak (aynı haftanın günleri) | "Ayşe Cuma 10-18, Pazar izinli" |
 
 - **Kart:** ne yapılacağı, eski → yeni değerler, şube, gün, kişi / ürün, dış etki rozetleri (Site / QR menü, AsilPOS,
@@ -219,6 +220,9 @@ Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
 | Bugün | Bugün ekranının özeti: sıradaki iş, Şimdi, Sonra, Tamamlananlar, Bugün kafede |
 | Bekleyen işler | Zildeki bekleyen işler başlık başlık ve bugünkü hatırlatıcılarınız |
 | Stok tahmini | Marina'nın tahmini stoğu (AsilPOS satışı ve kasadan geçmeyen online sipariş düşülmüş), kritik malzemeler, kaç gün yeteceği, önerilen eşik (öneri; eşiği yönetici ekranda kaydeder), tek malzemenin ayrıntısı (yaklaşık) |
+| Eldeki stok | Sürekli stok defteri (Eldeki stok ekranıyla aynı hesap, tek şube): biten ve azalan malzemeler, tek malzemenin eldeki miktarı, toplam değer, bekleyenler. Müdür ve personel yalnız biten / azalan malzemenin adını ve durumunu görür |
+| Stok dönemi | Yalnız yönetici: dönem açık mı, mühür ne zaman ve neden bekliyor, son mühürlü dönem, sayım durumu |
+| Mal girişleri | Mal girişi ekranının Son kayıtlar listesi (mal girişi, düzeltme, transfer); tutar yalnız yöneticiye |
 | İşlem rehberi | Asistanın yapmadığı işlerde (silme, toplu, şifreli, riskli, ayar, güvenlik) ekran ve adımlar |
 
 - **Şube:** araçlar açık ekranın şubesiyle okur (üstteki seçicinin bu sekmedeki değeri; yukarıda Sayfa bağlamı).
@@ -381,7 +385,8 @@ girer: asistan "geçiş dönemi, çarpan, FIFO, kör sayım nedir?" sorularına 
   görünen metin olarak gider: düşünme bloğu taşımadıkları için Sonnet 5.5'in geçmiş denetimi sorun çıkarmaz.
 - Araçlar: `src/server/ai/assistant/tool-defs.ts` (MCP'nin yedi aracı aynen + `panel_rehberi`, `parasut_bekleyenler`),
   `read-tools.ts` (saf: `gun_sonu`, `gunluk_satislar`, `asilpos_durumu`, `menu_durumu`, `vardiya`, `bugun_ozeti`,
-  `bekleyen_isler`, `stok_tahmini`; okuyucular dışarıdan verilir), `op-tools.ts` (işlem araçları ve `islem_rehberi`;
+  `bekleyen_isler`, `stok_tahmini`; okuyucular dışarıdan verilir), `stok-tools.ts` (saf: `stok_durumu`, `stok_donemi`,
+  `stok_hareketleri`; görünüm kuralı sayfalarla tek işlevde, `src/lib/stok-defteri/gorunum.ts`), `op-tools.ts` (işlem araçları ve `islem_rehberi`;
   rehberin girdileri `src/lib/assistant/guides.ts`), `tool-adapter.ts` (zod → `strict: true` araç tanımı; karmaşıklık
   sınırına önce işlem araçları, sonra okuma araçları sığdıkça strict, az karmaşık olan önce; girdi doğrulama, süre
   sınırı ve aracın iptal sinyali, hata sonucu), `tools.ts` (gerçek okuyucular). Araç sonuçları yalnız veri taşır

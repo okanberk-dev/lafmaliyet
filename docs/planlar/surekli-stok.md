@@ -778,9 +778,25 @@ ve "kaç gün" alanı olmadığını** denetler (K9). Sayım formunda beklenen m
 | ST1-5 | **Ekranlar ve uyarılar**: Eldeki stok tam liste, hareket geçmişi, asgari seviye bütün şubelerde, Bugün / Genel bakış kartı, zil ve sabah e-postası | M | ST1-3 (ST1-4 ile paralel olabilir) | Roller tablosu (§11.6) testli; personelin yanıtında miktar ve "kaç gün" yok (K9); telefon e2e |
 | ST1-6 | **Sayım farkı ve mühür**: kesinleşme, günlük işte mühür, yeniden mühürle, Stok farkı raporu, mutabakat kartı | L | ST1-5 | Saf testler 6–7; mühür tek işlem ve tekrar güvenli; kör sayım |
 | ST1-6b | Tahmini stok ve Kaçak raporu defteri okur (paralel ay sonrası) | S | ST1-6, Aralık 2026 sonu sayımı, ana oturumun karşılaştırması | İki rapor Aralık'ta aynı ya da farklar açıklanmış |
-| ST1-7 | **Asistan**: salt okur araçlar ("stok ne durumda", "X'ten ne kadar kaldı", bekleyenler); AS1 kataloğuna onaylı "mal girişi" işlemi | S–M | ST1-5; işlem kısmı AS1 altyapısı | Yetki kullanıcınınki; personele TL yok |
+| ST1-7 | **Yapıldı (0.53.0; aşağıda).** **Asistan**: salt okur araçlar ("stok ne durumda", "X'ten ne kadar kaldı", bekleyenler); AS1 kataloğuna onaylı "mal girişi" işlemi | S–M | ST1-5; işlem kısmı AS1 altyapısı | Yetki kullanıcınınki; personele TL yok |
 | ST1-8 | (öneri) **Ara sayım**: tarihli, kısmi sayım (birkaç kritik kalem); dönemi kapatmaz, o kalemin farkını yazar ve yeni katman tabanı olur; ay içi başlangıç | M | ST1-6 | Ay sonu sayımı ve Stok sayımı tutarı değişmez |
 | ST1-9 | (seçenek) Şube görünümünde mal maliyeti defterden, hesap kuralı sürümüyle | M | EX1 PR 8, ölçüm, sahip onayı | §12.3 |
+
+**ST1-7 (0.53.0, 5 Aralık 2026).** Üç salt okur araç (`stok_durumu`, `stok_donemi`, `stok_hareketleri`;
+`src/server/ai/assistant/stok-tools.ts`) Eldeki stok'un `loadLedgerView`'unu ve Mal girişi'nin `loadRecentEntries`'ini okur;
+görünüm kuralı sayfalarla tek işlevde (`src/lib/stok-defteri/gorunum.ts`). Onaylı `mal_girisi_ekle` AS1 altyapısıyla
+(önizleme, tek kullanımlık onay, `addStockEntries`; AS1-3'e gerek olmadı). Kararlar (planın açık bıraktıkları, temkinli seçim):
+- Müdür ve personel asistanda da Eldeki stok'un personel görünümünü alır (yalnız biten / azalan malzemenin adı ve durumu; K9):
+  "yetkiye göre değer" yerine hiç rakam yok. Dönem ve mühür bilgisi yalnız yöneticiye.
+- Panel asistanının ucu yalnız yöneticiye açık kaldı (asistan planı: müdür sonraki dalga); araçlar rolü yine oturumdan okur
+  ve müdür / personel kuralını uygular (matris testli).
+- Şubesi kilitsiz personelin "kendi şubesi" ekranda seçili şubedir; başka şube adı verirse ret (ekrandan sıkı).
+- Yöneticide "Tümü" ya da online kanal seçiliyse asistan şubeyi sorar; iki şube hiçbir yanıtta birleştirilmez.
+- `stok_donemi` mühür durumunu (`seal: true`) yalnız yöneticinin açık dönem sorusunda ister (aşağıdaki "yalnız bu sayfada"
+  kuralının tek istisnası).
+- Mal girişi kartı: tek malzeme, tutarsız, yalnız `giris`, faturaya bağlamasız; geri alma ekrandan (İptal, yönetici, nedenle).
+  Mühürlü güne kart açılmaz; onayda eylem mührü kilidin içinde yeniden denetler. Kayıt `source = 'asistan'`.
+- Kayıt notu, iptal nedeni, kişi adları ve mühürleyenin adı modele gönderilmez.
 
 **ST1-6'nın dilimleri (5 Aralık 2026).** Her biri ayrı PR, ayrı birleşebilir; hepsi Aralık 2026 sonu sayımının kesinleştiği
 11 Ocak 2027'den önce (dilim 2 tercihen 11 Aralık'tan önce: ilk dönemin açılışı o gün donar).
@@ -930,7 +946,7 @@ kasasında kurulu ve bağımsız inceleme.
 - **Düğme** (Eldeki stok › Dönem mührü kartı; `SealLedgerButton`): yalnız yönetici; sayfanın tek kapısı `adminActor` (öbür
   yönetici ekranlarıyla aynı), eylem `requireAdmin`. "Tümü"de sayfa önce şube sorar (§11.1, K8). Kapatan tam sayım yoksa ya da engel
   varsa basılamaz, nedeni kartta. Mühür durumu (`LedgerView.seal`: engelin taraması, kapalı aylar, bekleyen kayıtlar) yalnız bu
-  sayfada istenir (`loadLedgerView(…, { seal: true })`); öbür okuyucular (kartlar, Tahmini stok, asistan, eylemler) ek sorgu yapmaz.
+  sayfada ve asistanın yöneticiye `stok_donemi` aracında istenir (`loadLedgerView(…, { seal: true })`; ST1-7); öbür okuyucular (kartlar, Tahmini stok, asistanın öbür araçları, eylemler) ek sorgu yapmaz.
   Eylem `periodId` ve `closingMonth` ister (ikisi zorunlu); sunucu ağır hesaptan önce karşılaştırır, uyuşmazsa yazmaz ("Ekrandaki
   dönem değişti; sayfayı yenileyin."). Kilidin içinde dönemin hâlâ açık olduğu, açılışın, elle hareket damgasının ve karşı şube
   damgasının değişmediği yeniden denetlenir (çift tıklamada ikinci istek "zaten mühürlendi"). Onay metni saf `sealConfirmText`: şube, günler, bekleyen

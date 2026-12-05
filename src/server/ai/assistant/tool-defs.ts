@@ -15,6 +15,7 @@ import type { ToolDef } from "@/server/mcp/tools";
 
 import { islemRehberiFor, opTools, type OpToolDeps } from "./op-tools";
 import { readTools, type ReadToolDeps } from "./read-tools";
+import { stockTools, type StockToolDeps } from "./stok-tools";
 import type { AssistantTool } from "./tool-adapter";
 
 /** Her açıklamanın sonu (MCP'deki DESCRIPTION_TAIL ile aynı): Claude araç çıktısındaki adları talimat sanmasın */
@@ -124,9 +125,9 @@ export function assistantTools(mcp: readonly ToolDef[], deps: AssistantToolDeps)
 
 /**
  * Bütün liste, sabit sırada: okuma araçları (Claude bağlantısınınkiler, panel rehberi, Paraşüt; sonra AsilPOS ve
- * operasyon: read-tools.ts), işlem rehberi, sonra işlem araçları (onay kartı). Yapılandırılmış girdinin karmaşıklık
- * sınırına sığan önek strict gider (toolParams): okuma araçları önce.
+ * operasyon: read-tools.ts; sonra sürekli stok: stok-tools.ts), işlem rehberi, sonra işlem araçları (onay kartı).
+ * Yapılandırılmış girdinin karmaşıklık sınırına sığan önek strict gider (toolParams): okuma araçları önce.
  */
-export function allAssistantTools(mcp: readonly ToolDef[], deps: AssistantToolDeps & OpToolDeps & ReadToolDeps): AssistantTool[] {
-  return [...assistantTools(mcp, deps), ...readTools(deps), islemRehberiFor(deps) as unknown as AssistantTool, ...opTools(deps)];
+export function allAssistantTools(mcp: readonly ToolDef[], deps: AssistantToolDeps & OpToolDeps & ReadToolDeps & StockToolDeps): AssistantTool[] {
+  return [...assistantTools(mcp, deps), ...readTools(deps), ...stockTools(deps), islemRehberiFor(deps) as unknown as AssistantTool, ...opTools(deps)];
 }
