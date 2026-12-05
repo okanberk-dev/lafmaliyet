@@ -14,8 +14,8 @@
 //    Yarış: yazım şubenin defter kilidini alır (kilit tutulurken bekler; bekleyiş veritabanından gözlenir, süreye dayanmaz);
 //    ters yönde aynı anda iki transfer kilitlenmez; mühür hesaptan sonra yazılan kaydı görürse yazmaz.
 // 3. Yönetici elle mühürlediyse personelin o aya sayım düzeltme penceresi kapanır (sayım, ek kalemler, listeye ekleme ve
-//    reçete önerisinin Yeni malzemesi); ileti miktar ve tutar taşımaz (K9); mühürlenmemiş şubede pencere bugünkü gibi açık;
-//    yöneticinin kaydı değişmez.
+//    reçete önerisinin Yeni malzemesi; şubesi şube kapsamından: Marina kapsamında geçer, Tuzla kapsamında reddedilir); ileti
+//    miktar ve tutar taşımaz (K9); mühürlenmemiş şubede pencere bugünkü gibi açık; yöneticinin kaydı değişmez.
 // Muhasebe özdeşlikleri her mühürde: açılış + Σhareket = beklenen; beklenen + fark = kapanış; saklanan satırlar = özet.
 //
 // Kendi geçici veritabanını açar (STOK_MUHUR_TEST_DATABASE_URL'in sunucusunda), sonunda siler. Değişken yoksa atlanır.
@@ -58,6 +58,7 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
   let core: typeof import("../src/server/stok-defteri-muhur");
   let gate: typeof import("../src/server/stok-defteri-muhurlu");
   let recipes: typeof import("../src/server/actions/recipe-requests");
+  let scope: typeof import("../src/server/branch-scope");
   const who: { role: "admin" | "staff" } = { role: "admin" };
   let coffee = 0;
   let cups = 0;
@@ -146,6 +147,7 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     core = await import("../src/server/stok-defteri-muhur");
     gate = await import("../src/server/stok-defteri-muhurlu");
     recipes = await import("../src/server/actions/recipe-requests");
+    scope = await import("../src/server/branch-scope");
 
     // İki şube 1 Aralık'ta Kasım sayımından başlatılır
     at("2026-12-01T12:00:00+03:00");
@@ -340,13 +342,15 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
   test("panel: Tuzla'nın mühürlü gününe mal girişi, düzeltme ve iki yöndeki transfer reddedilir (sayımda sayılan mal yeniden girilmez); Marina'ya aynı gün yazılır; yeni dönem açık", async () => {
     at("2027-01-01T12:00:00+03:00");
     const n = await entryCount();
-    const msg = "20.12.2026 günü Tuzla şubesinin mühürlenmiş stok döneminde (01.12.2026 – 31.12.2026): o döneme kayıt yazılmaz. Mal o dönemin sayımında sayıldıysa yeniden girmeyin (sayım onu zaten içerir); sayımdan sonra geldiyse bugünün tarihiyle girin.";
+    const msg = "20.12.2026 günü Tuzla şubesinin mühürlenmiş stok döneminde (01.12.2026 – 31.12.2026): o döneme kayıt yazılmaz. O dönemin sayımı o günkü hareketi zaten içerir (gelen mal sayıldı, çıkan mal sayımda yoktu); yeniden girmeyin. Hareket sayımdan sonra olduysa bugünün tarihiyle girin.";
     const giris = await addEntry({ branchId: "tuzla", date: "2026-12-20", ingredientId: cups, qty: 5, unit: "ADET" });
     assert.deepEqual(giris, { ok: false, error: msg }, "mal girişi");
     const duzeltme = await addEntry({ branchId: "tuzla", date: "2026-12-20", ingredientId: coffee, qty: -0.1, unit: "KG", kind: "duzeltme" });
     assert.deepEqual(duzeltme, { ok: false, error: msg }, "düzeltme");
-    assert.deepEqual(await addTransfer("tuzla", "marina", "2026-12-20", 0.1), { ok: false, error: msg }, "transfer: çıkan şube mühürlü");
-    assert.deepEqual(await addTransfer("marina", "tuzla", "2026-12-20", 0.1), { ok: false, error: msg }, "transfer: giren şube mühürlü");
+    // Transferde ileti mühürlü şubeyi ve öbür şubede ne girileceğini söyler (Marina açık)
+    const sealedTuzla = "20.12.2026 günü Tuzla şubesinin mühürlenmiş stok döneminde (01.12.2026 – 31.12.2026): bu transfer yazılmaz. Tuzla şubesinin sayımı bu hareketi zaten içerir; o şubeye kayıt girmeyin.";
+    assert.deepEqual(await addTransfer("tuzla", "marina", "2026-12-20", 0.1), { ok: false, error: `${sealedTuzla} Malı Marina şubesine aynı günün tarihiyle mal girişi olarak girin.` }, "transfer: çıkan şube mühürlü");
+    assert.deepEqual(await addTransfer("marina", "tuzla", "2026-12-20", 0.1), { ok: false, error: `${sealedTuzla} Çıkan malı Marina şubesinde aynı günün tarihiyle eksi düzeltme olarak girin.` }, "transfer: giren şube mühürlü");
     assert.equal(await entryCount(), n, "hiçbir satır yazılmadı");
 
     // Marina mühürlenmedi: aynı gün bugünkü gibi; Tuzla'nın yeni dönemine (1 Ocak) yazılır
@@ -385,9 +389,15 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     const item = await countPage.addCountItem({ month: "2026-12", name: "Kapı şurubu", group: "ŞURUP", countUnit: "ADET", packageSize: 1, packagePrice: null, branchId: "tuzla" });
     assert.deepEqual(item, { ok: false, error: STAFF_SEALED_COUNT_MESSAGE }, "listeye ekleme");
     assert.equal((await db.select({ id: s.ingredients.id }).from(s.ingredients).where(eq(s.ingredients.name, "Kapı şurubu"))).length, 0, "kalem açılmadı");
-    // Reçete önerisinin "Yeni malzeme"si aynı çekirdekten (createCountItem) geçer: o yoldan da eklenmez (sayfanın şubesi Tuzla)
-    const proposal = await recipes.addProposalIngredient({ month: "2026-12", name: "Kapı şurubu", group: "ŞURUP", countUnit: "ADET", packageSize: 1, packagePrice: null });
-    assert.deepEqual(proposal, { ok: false, error: STAFF_SEALED_COUNT_MESSAGE }, "reçete önerisinin Yeni malzemesi");
+    // Reçete önerisinin "Yeni malzeme"si aynı çekirdekten (createCountItem) geçer ve şubeyi şube kapsamından alır
+    // (`currentPhysicalBranch`). Kapsam testte `withBranchScope` ile kurulur; Tuzla varsayılan şube olduğundan yalnız Tuzla'yı
+    // denemek kapsamın okunduğunu kanıtlamazdı: aynı istek Marina kapsamında mühür denetimini geçer (ad var olan malzemenin,
+    // "Karton bardak": yazmadan "var olan" döner, sonraki testlerin sayım listesi değişmez), Tuzla kapsamında reddedilir
+    const proposal = (name: string) => recipes.addProposalIngredient({ month: "2026-12", name, group: "ŞURUP", countUnit: "ADET", packageSize: 1, packagePrice: null });
+    const viaMarina = await scope.withBranchScope("marina", () => proposal("Karton bardak"));
+    assert.equal(viaMarina.ok && viaMarina.data.existing, true, `Marina kapsamı: mühür denetimi geçildi (${JSON.stringify(viaMarina)})`);
+    assert.deepEqual(await scope.withBranchScope("tuzla", () => proposal("Karton bardak")), { ok: false, error: STAFF_SEALED_COUNT_MESSAGE }, "Tuzla kapsamı: aynı istek reddedilir");
+    assert.deepEqual(await scope.withBranchScope("tuzla", () => proposal("Kapı şurubu")), { ok: false, error: STAFF_SEALED_COUNT_MESSAGE }, "reçete önerisinin Yeni malzemesi (Tuzla)");
     assert.equal((await db.select({ id: s.ingredients.id }).from(s.ingredients).where(eq(s.ingredients.name, "Kapı şurubu"))).length, 0, "kalem açılmadı (öneri yolu)");
     // Marina mühürlenmedi: 1 Ocak'ta geçen ayın penceresi açık (aynı miktar: rakam değişmez)
     assert.equal((await save("marina", 2.6)).ok, true, "Marina'nın penceresi açık");
@@ -485,6 +495,12 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     const n = await entryCount();
     const giris = await addEntry({ branchId: "marina", date: "2026-12-20", ingredientId: cups, qty: 5, unit: "ADET" });
     assert.match(!giris.ok ? giris.error : "", /^20\.12\.2026 günü Marina şubesinin mühürlenmiş stok döneminde/);
+    // İki şube de mühürlü: transfer iletisi ikisini de adlandırır, hiçbir şubeye kayıt girilmez
+    assert.deepEqual(
+      await addTransfer("tuzla", "marina", "2026-12-20", 0.1),
+      { ok: false, error: "20.12.2026 günü iki şubenin de stok dönemi mühürlenmiş: Tuzla (01.12.2026 – 31.12.2026) ve Marina (01.12.2026 – 31.12.2026). Bu transfer yazılmaz; iki şubenin sayımı da bu hareketi zaten içerir, hiçbir şubeye kayıt girmeyin." },
+      "transfer: iki şube mühürlü",
+    );
     const kasaNew = await kasaPost("marina", kasaEntry("marina", "2026-12-31", "kasa-muhur-0005"), new Date());
     assert.deepEqual([kasaNew.status, kasaNew.body], [400, { error: "invalid", field: "donem" }]);
     const kasaOld = await kasaPost("marina", kasaEntry("marina", "2026-12-31", "kasa-muhur-0003"), new Date());

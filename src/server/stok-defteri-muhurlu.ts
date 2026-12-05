@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 
-import { sealedPeriodOn, sealedWriteIssue, STAFF_SEALED_COUNT_MESSAGE } from "@/lib/stok-defteri/muhur";
+import { sealedPeriodOn, sealedTransferIssue, sealedWriteIssue, STAFF_SEALED_COUNT_MESSAGE } from "@/lib/stok-defteri/muhur";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 /**
@@ -34,9 +34,16 @@ type Reader = Pick<DB, "select">;
 
 /**
  * Tarihlerden biri şubesinin mühürlü döneminde mi: ilkinin ret iletisi (şubenin adıyla), yoksa null. `action`: yazım ya da
- * iptal. Tek tanım (`sealedPeriodOn`); dönemi açık, durdurulmuş ya da hiç dönemi olmayan şube için her zaman null
+ * iptal. Tek tanım (`sealedPeriodOn`); dönemi açık, durdurulmuş ya da hiç dönemi olmayan şube için her zaman null.
+ * `transfer`: yazım bir transferse ilk öğe çıkan, ikinci öğe giren şubedir; ret kararı aynı (bir taraf mühürlüyse), yalnız
+ * iletinin metni transferin iki tarafını söyler (`sealedTransferIssue`)
  */
-export async function sealedWriteCheck(db: Reader, items: readonly { branchId: string; date: string }[], action: "yazim" | "iptal"): Promise<string | null> {
+export async function sealedWriteCheck(
+  db: Reader,
+  items: readonly { branchId: string; date: string }[],
+  action: "yazim" | "iptal",
+  opts: { transfer?: boolean } = {},
+): Promise<string | null> {
   if (!items.length) return null;
   const branchIds = [...new Set(items.map((i) => i.branchId))];
   const p = s.stockLedgerPeriods;
@@ -45,16 +52,21 @@ export async function sealedWriteCheck(db: Reader, items: readonly { branchId: s
     .from(p)
     .where(and(inArray(p.branchId, branchIds), eq(p.status, "muhurlu")));
   if (!sealed.length) return null;
-  for (const item of items) {
-    const span = sealedPeriodOn(
+  const spans = items.map((item) =>
+    sealedPeriodOn(
       sealed.filter((r) => r.branchId === item.branchId),
       item.date,
-    );
-    if (!span) continue;
-    const [b] = await db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, item.branchId));
-    return sealedWriteIssue({ date: item.date, branch: b?.name ?? item.branchId, span, action });
+    ),
+  );
+  const first = spans.findIndex((span) => span !== null);
+  if (first < 0) return null;
+  const nameOf = async (branchId: string) => (await db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)))[0]?.name ?? branchId;
+  if (opts.transfer && action === "yazim" && items.length === 2) {
+    const [from, to] = await Promise.all(items.map(async (item, i) => ({ branch: await nameOf(item.branchId), span: spans[i] })));
+    return sealedTransferIssue({ date: items[0].date, from, to });
   }
-  return null;
+  const item = items[first];
+  return sealedWriteIssue({ date: item.date, branch: await nameOf(item.branchId), span: spans[first]!, action });
 }
 
 /** Şubenin mühürlü dönemlerini kapatan sayım ayları (personel bu ayların sayımını değiştiremez) */

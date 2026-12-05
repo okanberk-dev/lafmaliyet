@@ -243,8 +243,11 @@ export async function loadLedger(branchId: string, now: Date = new Date(), opts:
   // ST1-6 dilim 2a (§9.3): çıkan şubenin o günü mühürlüyse maliyet mühürde saklanan çıkıştan okunur (o gün çıkan şubenin
   // güncel yürüyüşünde yok; veritabanı okuması, özyineleme yok: `transferCosts: false` iç görünüm de bunu yapar). Kalanlar çıkan
   // şubenin güncel döneminin yürüyüşünden; mühürde (`through` verildi) o yürüyüş de ALICININ kesimine kadar okunur: kesimden
-  // sonraki giriş çıkan şubenin yetmeyen çıkışını geriye dönük değerlemesin (fifo.ts kural 3; gönderen sonra mühürlenince
-  // sakladığı çıkış da kesimine kadardır). Kesimsiz canlı okuma (Eldeki stok, kartlar) bugüne kadar okur, değişmedi.
+  // sonraki giriş çıkan şubenin yetmeyen çıkışını geriye dönük değerlemesin (fifo.ts kural 3). Gönderen sonra mühürlenince
+  // sakladığı çıkışın alıcının girişiyle tutması YALNIZ iki şubenin kapanış ayları aynıysa doğrudur: gönderen kendi kesimine
+  // kadar okur; sayımı eksikse (dönemi alıcınınkinden uzun) iki kesim arasındaki giriş yetmeyen çıkışı yine değerler ve iki
+  // saklı değer ayrılır (test E4; plan §9.3, §18 dördüncü ön koşul). Kesimsiz canlı okuma (Eldeki stok, kartlar) bugüne kadar
+  // okur, değişmedi.
   // Durdurulup yeniden başlatılan şubenin eski döneminin saklanan kaydı yoktur: o transfer tahmini kalır, alıcı şubenin mührü
   // bekler (unreadableSourceTransfers). Alıcı gönderenden önce mühürlenince kalan açık plan §18 dördüncü ön koşul
   const transferCosts = new Map<number, number>();

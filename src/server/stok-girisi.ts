@@ -56,15 +56,21 @@ export type WriteEntriesResult =
 type Ing = { id: number; name: string; unit: string; countUnit: string | null; active: boolean };
 
 /**
- * Şubelerin dönem denetimi, sırayla: önce mühürlü dönem (`donem`: o döneme yazılmaz; mal o dönemin sayımındaysa yeniden
- * girilmez), sonra açık dönemin başı (`gun`). İhlal ya da null; dönemi açık, durdurulmuş ya da hiç dönemi olmayan şubede yalnız
- * ikincisi (bugünkü gibi)
+ * Şubelerin dönem denetimi, sırayla: önce mühürlü dönem (`donem`: o döneme yazılmaz; o dönemin sayımı o günkü hareketi zaten
+ * içerir, yeniden girilmez), sonra açık dönemin başı (`gun`). İhlal ya da null; dönemi açık, durdurulmuş ya da hiç dönemi
+ * olmayan şubede yalnız ikincisi (bugünkü gibi). `transfer`: şubeler [çıkan, giren] (yalnız ret iletisinin metni için)
  */
-async function periodsIssue(db: Pick<DB, "select">, date: string, branches: readonly { id: string; label?: string }[]): Promise<{ field: "gun" | "donem"; message: string } | null> {
+async function periodsIssue(
+  db: Pick<DB, "select">,
+  date: string,
+  branches: readonly { id: string; label?: string }[],
+  opts: { transfer?: boolean } = {},
+): Promise<{ field: "gun" | "donem"; message: string } | null> {
   const sealed = await sealedWriteCheck(
     db,
     branches.map((b) => ({ branchId: b.id, date })),
     "yazim",
+    opts,
   );
   if (sealed) return { field: "donem", message: sealed };
   for (const b of branches) {
@@ -235,7 +241,7 @@ export async function writeStockTransfer(a: {
   if (await stockEntryRepeated(db, a.clientKey)) return { ok: true, count: a.lines.length, repeated: true, names: [] };
   const branchNames = new Map((await db.select({ id: s.branches.id, name: s.branches.name }).from(s.branches).where(inArray(s.branches.id, [a.fromBranchId, a.toBranchId]))).map((b) => [b.id, b.name]));
   const sides = [a.fromBranchId, a.toBranchId].map((id) => ({ id, label: branchNames.get(id) ?? id }));
-  const early = await periodsIssue(db, a.date, sides);
+  const early = await periodsIssue(db, a.date, sides, { transfer: true });
   if (early) return { ok: false, ...early };
   const checked = await linesIssue(db, a.lines);
   if (!checked.ok) return checked;
@@ -249,7 +255,7 @@ export async function writeStockTransfer(a: {
         const [hit] = await tx.select({ id: s.stockEntries.id }).from(s.stockEntries).where(eq(s.stockEntries.clientKey, keyOf(0)!)).limit(1);
         if (hit) return { repeated: true };
       }
-      const late = await periodsIssue(tx, a.date, sides);
+      const late = await periodsIssue(tx, a.date, sides, { transfer: true });
       if (late) return { issue: late };
       // Satır başına bir anahtar: çıkış ve girişi birebir eşler (aynı malzeme iki satırda olsa da), iptal ikisini kapatır
       const transferId = randomUUID();
