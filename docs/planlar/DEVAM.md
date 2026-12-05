@@ -9,6 +9,17 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## ST1-6 dilim 1 (5 Aralık 2026): sayımın kesinleşmesi ve dönem mührü (dal st1-6-muhur, PR #373)
+
+Sürüm artmaz (kullanıcıya görünen bir şey yok), göç yok. Saf `muhur.ts` (kesinleşme, kapanış sayımı, sayım farkı, özet, yeni açılış),
+sunucu `stok-defteri-muhur.ts` (`sealLedgerPeriod`, `finalizeLedgerOpening`, `loadSealedPeriod`), eylem `sealStockLedger` (düğmesiz).
+Bağımsız inceleme düzeltmeleri: (1) özetin türleri ve saklanan hareket satırları farksız yürüyüşten, tek `sayim_farki` satırı = özetteki
+fark (kapanış − beklenen); eksiyle kapanan kalemde yeniden değerleme iki kez sayılıyordu; kimlik testi saf ve veritabanı yolunda. (2) Gönderen
+şubenin o günü mühürlü olan gelen transfer varken mühür `bekliyor` (maliyet bugün gönderen şubenin açık döneminden okunuyor). (3) Açılış
+hesaptan sonra kilitten önce dondurulduysa yazmaz. (4) Mühür sonrası şube adı / işlem geçmişi hatası kullanıcıya dönmez. (5) `through`
+sınırının okuyucularda kestiği Ocak hareketleriyle kanıtlandı. "Yeniden sayılmalı" kararı bugünkü birimle kaldı (birim geçmişi yok; plan
+dilim 1 notu (9)). Dilim 2'nin düğmesi ve kendiliğinden mührü plan §18'deki üç şart olmadan yayına çıkmaz.
+
 ## A12 + L6 kalanı: asistan bilgisinin kalıntıları ve CI'da tazelik (4 Aralık 2026; dal a12-asistan-bilgi, 0.49.3)
 
 **A12.** `src/lib/assistant/knowledge-data.ts` (üretilen asistan bilgisi) ~216 satırda kod alıntısı düşünce kalan kırıntı taşıyordu: "( )",

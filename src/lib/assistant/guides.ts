@@ -732,6 +732,16 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["requestCashOutChange", "requestPhotoRemoval", "requestCashCorrection", "requestCashDelete", "requestLateCashReport", "requestClosedDay", "requestLateWaste", "requestWasteDelete", "requestKaraokeTimerDelete", "saveStaffSpecialDay", "deleteStaffSpecialDay", "withdrawStaffRequest"],
   },
   {
+    id: "stok-donem-muhru",
+    kind: "haric",
+    topic: "Stok dönemini mühürlemek",
+    keywords: ["dönemi mühürle", "stok dönemini mühürle", "dönem mührü"],
+    why: "Mühür sayım farkını ve dönemin hareketlerini dondurur, yeni dönemi açar; geri alınamaz, stok değerini sabitler.",
+    path: "/panel/sayim/eldeki",
+    steps: ["Dönemi mühürle düğmesi henüz panelde yok; gelince Eldeki stok'ta olacak.", "Şimdilik dönem mühürlenmez."],
+    actions: ["sealStockLedger"],
+  },
+  {
     id: "yeni-urun-onerisi",
     kind: "haric",
     topic: "Yeni ürün önerisi (personel akışı)",
@@ -743,8 +753,11 @@ export const OP_GUIDES: readonly OpGuide[] = [
   },
 ];
 
-/** Her işte geçen fiiller ve dolgu sözcükler: tek başına rehber seçtirmez */
-const STOP = new Set(["degistir", "degistirmek", "duzelt", "duzeltmek", "yap", "yapmak", "ekle", "eklemek", "istiyorum", "nasil", "lutfen", "bunu", "sunu", "icin", "olarak", "bir", "sey", "var", "mi", "misin"]);
+/**
+ * Her işte geçen fiiller ve dolgu sözcükler: tek başına rehber seçtirmez. "Mühürle" de neyin mühürleneceğini söylemez
+ * ("kasayı mühürle" stok dönemi değildir): dönem mührü yalnız "dönemi mühürle" gibi tam anahtarla bulunur
+ */
+const STOP = new Set(["degistir", "degistirmek", "duzelt", "duzeltmek", "yap", "yapmak", "ekle", "eklemek", "istiyorum", "nasil", "lutfen", "bunu", "sunu", "icin", "olarak", "bir", "sey", "var", "mi", "misin", "muhurle", "muhurlemek"]);
 
 const words = (s: string) =>
   foldName(s)

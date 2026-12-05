@@ -170,12 +170,33 @@ export interface LedgerView {
   };
 }
 
+/** loadLedgerView'in seçenekleri */
+export interface LedgerViewOptions {
+  /** false: çıkışları ve girişleri okumaz (başlatma eylemi yalnız başlatma şartlarına bakar) */
+  moves?: boolean;
+  /** false: gelen transferlerin maliyeti çıkan şubenin yürüyüşünden okunmaz (karşılıklı transferde döngü olmasın) */
+  transferCosts?: boolean;
+  /**
+   * Dönemin en geç bu güne kadar okunması (YYYY-MM-DD; ST1-6 mühür: kapanış sayımının ayının son günü). Dönemin kendi son
+   * gününden (bugün ya da durdurulduğu gün) ileri gitmez
+   */
+  through?: string;
+}
+
 /**
  * Şubenin defteri: dönemler, gösterilecek dönemin açılışı ve eldeki stok (başlangıç + giriş − çıkış), başlatma seçeneği. `now`
- * iş gününü (05:00) verir: en son tam sayım bu aydan ileri gitmez. `moves: false` çıkışları ve girişleri okumaz (başlatma eylemi
- * yalnız başlatma şartlarına bakar).
+ * iş gününü (05:00) verir: en son tam sayım bu aydan ileri gitmez.
  */
-export async function loadLedgerView(branchId: string, now: Date = new Date(), opts: { moves?: boolean; transferCosts?: boolean } = {}): Promise<LedgerView> {
+export async function loadLedgerView(branchId: string, now: Date = new Date(), opts: LedgerViewOptions = {}): Promise<LedgerView> {
+  return (await loadLedger(branchId, now, opts)).view;
+}
+
+/**
+ * Defter ve yürüyüşün girdisi: malzeme başına dönemin bütün hareketleri (çıkışlar, fatura girişleri, mal girişi, transfer,
+ * düzeltme; başlangıç ve sayım farkı hariç), tarih süzülmüş. Mühür (src/server/stok-defteri-muhur.ts) aynı girdiyi sayım
+ * farkıyla yeniden yürütür; ekrana yalnız `view` gider
+ */
+export async function loadLedger(branchId: string, now: Date = new Date(), opts: LedgerViewOptions = {}): Promise<{ view: LedgerView; moves: Map<number, LedgerMoveInput[]> }> {
   const [branches, periods, switchDay, model, setting] = await Promise.all([
     listBranches(),
     loadLedgerPeriods(branchId),
@@ -200,7 +221,8 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
     incomplete,
   };
   const opening = current ? (current.openingLayers ?? openingFromSheet(model.stockSheet(current.openingCountMonth), current.startsOn)) : null;
-  const through = current ? periodEnd(current, now) : null;
+  const end = current ? periodEnd(current, now) : null;
+  const through = end && opts.through && opts.through < end ? opts.through : end;
   const run = current && opening && through && opts.moves !== false && through >= current.startsOn ? { current, through } : null;
   const branchRow = branch ?? branches.find((b) => b.id === branchId) ?? null;
   const [flows, inflows, incoming] = run
@@ -276,7 +298,7 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
   const lastPull = source.linked ? await loadLastPull(source.account) : null;
   const pendingList = rawPending ? buildPendingEntries(rawPending) : [];
   const recipeIds = new Set(model.ds.recipeItems.map((r) => r.ingredientId));
-  return {
+  const view: LedgerView = {
     branch,
     periods,
     current,
@@ -310,6 +332,7 @@ export async function loadLedgerView(branchId: string, now: Date = new Date(), o
       zeroFill: zero,
     },
   };
+  return { view, moves };
 }
 
 /** İş günü (05:00 kuralı) */

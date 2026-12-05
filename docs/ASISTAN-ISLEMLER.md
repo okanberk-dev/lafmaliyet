@@ -476,6 +476,7 @@ verir (türü `haric`).
 | savePushSubscription, deletePushSubscription, sendTestPush | Cihaz ve tarayıcı anahtarları; asistan bilemez. |
 | draftShiftWeekAction | AI içinde AI çağrısı (maliyet). Asistan taslağı kendisi hazırlar ve vardiya_hucre_yaz ya da vardiya_hafta_yaz kartıyla önerir. |
 | requestCashOutChange, requestPhotoRemoval, requestCashCorrection, requestCashDelete, requestLateCashReport, requestClosedDay, requestLateWaste, requestWasteDelete, requestKaraokeTimerDelete, saveStaffSpecialDay, deleteStaffSpecialDay, withdrawStaffRequest | Yalnız personel çağırabiliyor (yöneticide adminDirect ya da "kendisinin değil" hatası). Asistan ileride personele açılırsa bu istekler en güvenli "uygula" adaylarıdır (hiçbir şey yazmaz, onaya gider); yeniden değerlendirilmeli. |
+| sealStockLedger | Sürekli stok dönemini mühürler (ST1-6): sayım farkını ve dönemin hareketlerini dondurur, yeni dönemi açar; asistandan geri alınamaz, stok değerini sabitler. Ekran düğmesi sonraki adımda (Eldeki stok › Dönemi mühürle). |
 | proposeNewProduct, addProposalIngredient | Personel akışı; yönetici için urun_ac ve hammadde_ac var (yinelenen yol). |
 
 ---
