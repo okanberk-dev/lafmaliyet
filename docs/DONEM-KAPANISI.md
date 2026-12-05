@@ -34,6 +34,9 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
   - Karar bir kez verilir; dönem yeniden açılsa da yerinde kalır.
 - **Yeniden açma:** gerekçe ister (işlem geçmişine yazılır). Açılınca bekleyen kayıtlar kendiliğinden kendi aylarına
   girer, kayıtlar yeniden düzeltilebilir.
+- **Sürekli stok:** ay kapanınca o ayın stok sayımı da kesinleşir: sürekli stok açık şubelerde ertesi sabahki günlük iş stok
+  defterinin açılışını dondurur ya da dönemi mühürler. Ay yeniden açılsa da bu geri alınmaz. "Ayı kapat" penceresi bunu söyler
+  ([STOK-DEFTERI.md](STOK-DEFTERI.md) › Dönem mührü).
 - **Sağlama:** Ayarlar kapalı ayın bugünkü sayısını ve toplamını kapanıştakiyle karşılaştırır; tutmuyorsa "Kapanıştan
   sonra değişti: …" uyarısı. Kilidin yakalayamadığı yollar bununla görünür: Paraşüt'te sonradan değişen, yeniden
   tarihlenen ya da iptal edilen fatura (eşitleme Paraşüt'ü izler, beyanın kaynağı oradadır), kasadan çıkan fişin

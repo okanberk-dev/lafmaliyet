@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { acceptInvoicesToStock, pullInvoicesNow, startStockLedger, stopStockLedger, undoZeroFill, zeroRemainingCounts } from "@/server/actions/stok-defteri";
+import { Notice } from "@/components/ui/notice";
+import { dateTR } from "@/lib/format";
+import { acceptInvoicesToStock, pullInvoicesNow, sealStockLedger, startStockLedger, stopStockLedger, undoZeroFill, zeroRemainingCounts } from "@/server/actions/stok-defteri";
 
 /**
  * Sürekli stoğu başlat (yönetici; docs/STOK-DEFTERI.md): onay penceresi başlangıç sayımını, ilk günü ve geri alınamaz
@@ -179,5 +181,88 @@ export function PullInvoicesButton({ branchId }: { branchId: string }) {
     <Button variant="secondary" onClick={pull} disabled={pending} title="Faturaları günlük otomatik çekimi beklemeden şimdi alır. Arka arkaya en az 2 dakika arayla.">
       {pending ? "Çekiliyor…" : "Faturaları şimdi çek"}
     </Button>
+  );
+}
+
+/**
+ * Dönemi mühürle (yalnız yönetici; ST1-6 dilim 2b, docs/STOK-DEFTERI.md › Dönem mührü). `issue` doluysa (kapatan tam sayım yok,
+ * ay bitmedi ya da mührü durduran engel var: okunamayan transfer) düğme basılamaz, nedeni kartta ve düğmenin ipucunda yazar
+ * (`sealButtonIssue`: sunucunun mühür kararıyla aynı ön denetim). Onay penceresinin metni sunucuda saf işlevle kurulur
+ * (`sealConfirmText`). Düğme ekrandaki açık dönemin kimliğini ve kapatan sayımın ayını gönderir: çift tıklama ya da arada başka
+ * bir mühür ikinci bir dönemi, arada değişen sayım başka bir ayı mühürlemez (sunucu "zaten mühürlendi" ya da "Ekrandaki dönem
+ * değişti" der); istek sürerken ikinci tıklama gönderilmez. Mühürlenemezse (`bekliyor`) nedeni pencerede kalır; kendiliğinden
+ * yeniden denenmez
+ */
+export function SealLedgerButton({
+  branchId,
+  branchName,
+  periodId,
+  closingMonth,
+  issue,
+  title,
+  lines,
+}: {
+  branchId: string;
+  branchName: string;
+  periodId: number;
+  /** Ekrandaki kapatan sayımın ayı (yoksa düğme basılamaz) */
+  closingMonth: string | null;
+  issue: string | null;
+  title: string;
+  lines: string[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [pending, start] = useActionTransition();
+  // Geçiş başlamadan gelen ikinci tıklama (aynı karede) ikinci istek göndermesin
+  const sending = useRef(false);
+  function confirm() {
+    if (sending.current || !closingMonth) return;
+    sending.current = true;
+    setFailure(null);
+    start(async () => {
+      try {
+        const res = await sealStockLedger({ branchId, periodId, closingMonth });
+        if (!res.ok) {
+          setFailure(res.error);
+          return;
+        }
+        setOpen(false);
+        toast.success(`${branchName}: stok dönemi mühürlendi`, { description: `${dateTR(res.data.endsOn)} tarihine kadar kapandı; yeni dönem açıldı.` });
+      } finally {
+        sending.current = false;
+      }
+    });
+  }
+  return (
+    <>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setFailure(null);
+          setOpen(true);
+        }}
+        disabled={issue !== null || !closingMonth}
+        title={issue ?? undefined}
+      >
+        Dönemi mühürle
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        onConfirm={confirm}
+        title={title}
+        description={
+          <div className="space-y-2">
+            {lines.map((l) => (
+              <p key={l}>{l}</p>
+            ))}
+            {failure ? <Notice tone="warn" size="sm" title="Dönem mühürlenmedi" text={failure} live="polite" /> : null}
+          </div>
+        }
+        confirmLabel="Mühürle"
+        pending={pending}
+      />
+    </>
   );
 }

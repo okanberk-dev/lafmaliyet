@@ -70,7 +70,8 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
   geneli" görünümdeyse (iki ya da daha çok şube açıkken) orada başka bir tutar çıkabilir; Eldeki stok ve başlatma
   penceresi bunu not olarak söyler.
 - Açılış her açılışta sayımdan yeniden okunur: sayımdaki düzeltme (personelin ertesi ayın 10'una kadarki penceresi dahil)
-  deftere de yansır. Açılışın sayım kesinleşince dondurulması dönem mührüyle gelir. Başlatıldıktan sonra sayımdan kalem silinirse ekran "sayım artık tam değil" der.
+  deftere de yansır. Sayım kesinleşince (ertesi ayın 11'i) sabahki günlük iş açılışı dondurur; ondan sonra sayımdaki düzeltme
+  defterin açılışını değiştirmez (§10d). Başlatıldıktan sonra sayımdan kalem silinirse ekran "sayım artık tam değil" der.
 - Miktarlar malzemenin kendi biriminde (gr, ml, adet, dilim) tutulur, ekranda sayım biriminde (KG, LT, ADET, DİLİM)
   yazar. Değerler KDV hariçtir.
 - Sayım anındaki birim sayımın kendi çarpanından çıkar (KG / LT → gr / ml, ADET / DİLİM → adet / dilim). Sayımdan sonra
@@ -322,9 +323,68 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   personelde yalnız "Azaldı" / "Bitti"), kart Eldeki stok'a bağlanır; öbür şubeler eskisi gibi Tahmini stok'tan.
 - Zil ve sabah e-postasına satır ile "kaç gün yeter" sütunu sonraki adımdır.
 
+## 10d. Dönem mührü (5 Aralık 2026)
+
+- **Ne yapar:** ay sonu sayımı kesinleşince şubenin stok dönemi kapanır: dönemin hareketleri ve sayım farkı (sayılan − beklenen)
+  saklanır, yeni dönem o sayımla açılır. Mühürlü dönemin rakamları sonradan değişmez. Tuzla ve Marina ayrı ayrı mühürlenir.
+- **Henüz yok:** mühürden sonra sayım değişirse "Yeniden mühürle", Stok farkı raporu ve mutabakat kartı sonraki adımlardır.
+  "Yeniden mühürle" ilk mühürden önce gelecek. İlk mühür en erken 1 Ocak 2027: Aralık sayımı tamsa yönetici düğmeye basabilir, ya
+  da Aralık Dönem kapanışı'ndan kapatılırsa ertesi sabah günlük iş mühürler. Kimse dokunmazsa 11 Ocak 2027 sabahı.
+
+### Sabah işinde kendiliğinden mühür
+
+- Her sabahki günlük iş (08:00–09:00) açık defteri olan her şubeye sırayla bakar. Açılış sayımı kesinleştiyse açılışı dondurur;
+  dönemi kapatan sayım kesinleştiyse (ertesi ayın 11'i 05:00'ten sonra ya da ay Dönem kapanışı ile kapandıysa) dönemi mühürler.
+  Sayım kesinleşmeden hiçbir şey yazılmaz.
+- **Her koşuda şube başına bir dönem:** aynı dönem iki kez mühürlenmez; birikmiş dönem varsa (iş birkaç gün çalışmadı ya da mühür
+  uzun süre engellendi) her koşu bir dönem mühürler. Sabah işinin notu "sıradaki dönem sonraki koşuda" der.
+- **Donan açılış değişmez:** açılış sayımı kesinleşince dondurulan açılış (ilk dönemde 11 Aralık 2026 sabahı, Kasım sayımıyla),
+  sayım sonradan düzeltilse de değişmez. Mühürlü dönem de öyle: mühürden sonra sayımdaki düzeltme o döneme yansımaz.
+- **Bildirim:** kendiliğinden yazılan her açılış dondurma ve mühür işlem geçmişine "Sistem" adıyla yazılır ve yöneticilere telefon
+  bildirimi gider ("Tuzla: Aralık 2026 stok dönemi kendiliğinden mühürlendi"; hatırlatıcı bildirimi açık cihazlara). Kaydı Ödemeler
+  › Son gönderimler'de görünür; bildirim hiçbir cihaza gidemezse orada "gitmedi" yazar. Elle mühür (Dönemi mühürle) bildirim
+  göndermez. Başarılı mühür zile düşmez.
+- **Süre:** sabah işinin süresi yetmezse yapılacak iş sonraki koşuya kalır, satırda "süre yetmedi, sonraki koşuda" notu yazar (hata
+  değil). Yapılacak işi olmayan sabah her zaman tamamdır. Yazılan mühür hiçbir zaman hata sayılmaz. Mühür sürerken süre biterse not
+  o işin sürdüğünü söyler; sonucu ertesi sabah görünür, mühür iki kez yazılmaz.
+
+### Mühür yazılamazsa
+
+- **Geçici (not):** stok defteri o an başka bir işlemdeyse (stok hareketi ya da öbür şubenin mührü) ya da dönem okunurken
+  değiştiyse mühür yazılmaz. Ayarlar › Günlük işler'de sabah işinin satırında not olur ("mühür bekliyor, yeniden denenecek"), iş
+  tamam sayılır, ertesi sabah yeniden bakılır.
+- **Engel (hata):** kendiliğinden düzelmeyen neden. Bugün tek örneği: dönemde, sürekli stoğu durdurulup yeniden başlatılan (ya da
+  o günün çıkışı mühürlü kaydında olmayan) şubeden gelen transfer var ve maliyeti okunamıyor. Sabah işi "kısmen" olur (zil ve
+  e-posta); kısa ileti şubeyi, hangi transfer olduğunu ve ne yapılacağını söyler ("Marina: dönem mühürlenemiyor; Tuzla şubesinden
+  gelen 15.05.2027 transferinin maliyeti okunamıyor. Transfer iptal edilince mühürlenir (Mal girişi › Son kayıtlar)."), uzun
+  açıklama Günlük işler'de ve kartta. O transfer iptal edilince (Stok sayımı › Mal girişi › Son kayıtlar, yönetici) dönem mühürlenir. Kart ve onay penceresi bu durumda "kendiliğinden mühürlenir" demez; düğme basılamaz ve aynı nedeni
+  yazar.
+- Bir şubenin hatası öbür şubeyi durdurmaz; sabah işinin öteki adımları etkilenmez. "Kısmen" iletisinde önce hatalar, sonra
+  "Bilgi:" ile notlar yazar.
+
+### Dönemi mühürle (yalnız yönetici)
+
+- Eldeki stok'ta şube seçiliyken **Dönem mührü** kartında ("Tümü"de önce şube sorulur). Sayım kesinleşmeden de basılabilir:
+  dönemi beklemeden kapatır. Dönemi kapatacak tam bir ay sonu sayımı yoksa (ay bitmedi ya da sayım eksik) ya da engel varsa düğme
+  basılamaz, nedeni kartta yazar. Engel yoksa kart sayımın ne zaman kesinleşeceğini ve dönemin o sabah kendiliğinden
+  mühürleneceğini söyler.
+- **Onay penceresi** şunları söyler: hangi şubenin hangi günleri kapanır; dönemde bekleyen giriş, bekleyen satış ya da gün sonu
+  gelmeyen gün varsa sayılarıyla (mühürlenince bunlar dönemin sayım farkına girer, sonradan gelse ya da düzeltilse de o döneme
+  yazılmaz; hepsi sıfırsa bu satır yok); mühürden sonra o günlere panelden ve kasadan stok hareketi (mal girişi, düzeltme,
+  transfer) yazılamaz ve o günlerin kayıtları iptal edilemez; personel o ayın sayımını değiştiremez; mühür ekrandan geri alınamaz;
+  Stok sayımı, Gelir-gider ve kapalı aylar değişmez.
+- Düğme ekranda gördüğünüz dönemi gönderir: bu arada dönem mühürlendiyse ya da kapatan sayımın ayı değiştiyse yazılmaz ("Ekrandaki
+  dönem değişti; sayfayı yenileyin."). Düğmeye iki kez basmak iki dönem mühürlemez. Stok defteri o an başka bir işlemdeyse birkaç
+  saniye beklenir, olmazsa "biraz sonra yeniden deneyin" yazar. Mühürlenemezse neden pencerede kalır, kendiliğinden yeniden
+  denenmez.
+- **Ay kapanışı:** Ayarlar › Dönem kapanışı'nda ay kapanınca o ayın sayımı da kesinleşir: sürekli stok açık şubelerde ertesi sabah
+  defterin açılışı donar ya da dönem mühürlenir; ay yeniden açılsa da bu geri alınmaz. "Ayı kapat" penceresi bunu söyler.
+- **Son mühürlü dönem:** kartta hangi aylar, hangi günler, ne zaman ve elle mi (yöneticinin adıyla) kendiliğinden mi. Personel ve
+  müdür kartı görmez. Her mühür ve açılış dondurma işlem geçmişine yazılır (kendiliğinden olanlar "Sistem" adıyla).
+
 ## 11. Değişmeyenler
 
-- Defter yalnız kendi tablolarına (`stock_ledger_periods`; mühürlü hareketler için `stock_ledger_moves`, sonraki adım) ve
+- Defter yalnız kendi tablolarına (`stock_ledger_periods`; mühürlü hareketler için `stock_ledger_moves`, §10d) ve
   işlem geçmişine yazar; satış düşüşü ve fatura girişi yalnız okur (göç yok: hareketler kaynaktan türetilir). Stok paketi 1 iki küçük
   **yalnız ekleme** iz tablosu ekledi: `stock_invoice_accepts` (§9) ve `stock_count_zero_fills` (§2; göç 0112, geri almak için tablolar
   düşürülür, veri kaybı yok). Stok paketi 2 öneriler için `invoice_line_suggestions`'ı ekledi (§6a; göç 0113, yalnız ekleme;
@@ -339,5 +399,5 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
 
 ## 12. Sonraki adımlar
 
-Eldeki stoğun tam listesi ve asgari seviye uyarısı (transfer, faturaya bağlama ve kip ST1-4c'de geldi), sayım farkı raporu ve dönem mührü sırayla
-gelir ([planlar/surekli-stok.md](planlar/surekli-stok.md) §18).
+Eldeki stoğun tam listesi, asgari seviye uyarısı, transfer, faturaya bağlama ve kip geldi; dönem mührü §10d'de. Yeniden
+mühürle, sayım farkı raporu ve mutabakat kartı sırayla gelir ([planlar/surekli-stok.md](planlar/surekli-stok.md) §18).

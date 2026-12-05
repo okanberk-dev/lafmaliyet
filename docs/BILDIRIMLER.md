@@ -471,6 +471,14 @@ Pencere sonundan 30 dakika sonra (Hobby planında saat esnek) o günün çalış
 - Vardiya hatırlatmasının adımı (`vardiya`, [VARDIYA.md](VARDIYA.md) › Bildirimler) yalnız Cuma–Pazar sabahı gelecek
   haftanın planı yazılmamış bir şube için yöneticilere bildirim denendiğinde yazılır: "… yöneticilere bildirim gitti",
   bildirim açık yönetici cihazı yoksa bilgi; hiçbir cihaza gidemediyse "Vardiya hatırlatması hata" (iş "Kısmen").
+- Stok defterinin adımı (`stokDefteri`, [STOK-DEFTERI.md](STOK-DEFTERI.md) › Dönem mührü) yalnız bir şube için bir şey olduğu
+  sabah yazılır: "Stok defteri: açılış sayımı kesinleşti", "Stok defteri: dönem mühürlendi", "Stok defteri: mühür bekliyor,
+  yeniden denenecek" (geçici: defter o an başka işlemdeydi ya da dönem okunurken değişti), "Stok defteri: süre yetmedi, sonraki
+  koşuda" (bu ikisi hata değil, iş "Çalıştı" kalır) ya da "Stok defteri hata" (iş "Kısmen": kendiliğinden düzelmeyen engel, ör.
+  maliyeti okunamayan transfer, ya da hata). Engelin hatası zilde ve e-postada kesilmeyecek kadar kısadır (şube, transfer, ne
+  yapılacağı); uzun açıklama ve şube başına ne olduğu (Tuzla ve Marina ayrı) işin satırının altında yazar; "Kısmen" iletisinde önce hatalar, sonra "Bilgi:" ile notlar. Kendiliğinden yazılan her açılış dondurma ve mühür
+  ayrıca yöneticilere telefon bildirimi olarak gider (hatırlatıcı bildirimi açık cihazlara; kaydı Ödemeler › Son gönderimler'de,
+  gidemediyse "gitmedi"), zile düşmez. Elle mühür bildirim göndermez.
 
 ### Panel kapalıyken dış izleme ve veritabanı kotası
 

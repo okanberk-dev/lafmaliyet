@@ -8,6 +8,7 @@
 
 import { BACKUP_HREF, backupReminder } from "@/lib/backup/format";
 import { DB_QUOTA_HREF, quotaAlert, type DbQuotaState } from "@/lib/db-quota";
+import { monthLabel } from "@/lib/format";
 import { addDays, longDateTR } from "@/lib/reminders";
 
 export type JobKey = "parasut" | "gunluk";
@@ -169,6 +170,7 @@ const STEP_NAMES: Record<string, string> = {
   watchdog: "Sistem uyarısı e-postası",
   checklist: "Kontrol listesi e-postası",
   karaokeMail: "Karaoke e-postası",
+  stokDefteri: "Stok defteri",
 };
 
 /** Adım kodlarının ekrandaki karşılığı (Ayarlar › Günlük işler); sıra da buradan */
@@ -213,6 +215,13 @@ export const STEP_LABELS: Record<string, Record<string, string>> = {
   watchdog: { sent: "Sistem uyarısı e-postası gitti", error: "Sistem uyarısı e-postası gönderilemedi" },
   checklist: { sent: "Kontrol listesi e-postaları gitti", none: "Kontrol listesi: gönderilecek yok", failed: "Kontrol listesi e-postası bir kısmına gidemedi", error: "Kontrol listesi hata" },
   karaokeMail: { sent: "Karaoke e-postaları gitti", none: "Karaoke e-postası: gönderilecek yok", failed: "Karaoke e-postası bir kısmına gidemedi", error: "Karaoke e-postası hata" },
+  stokDefteri: {
+    sealed: "Stok defteri: dönem mühürlendi",
+    waiting: "Stok defteri: mühür bekliyor, yeniden denenecek",
+    frozen: "Stok defteri: açılış sayımı kesinleşti",
+    late: "Stok defteri: süre yetmedi, sonraki koşuda",
+    error: "Stok defteri hata",
+  },
 };
 
 /** Adımların ekrandaki sözcükleri, STEP_LABELS sırasıyla */
@@ -231,11 +240,18 @@ export type CoreStep = "sync" | "digest" | "reminders" | "karaoke" | "menu" | "s
  * Yalnız çalıştığı gün yazılan adımlar (yoksa hiçbir şey yazılmaz): satış tahmini, ModPOS kasa föyü (29 Kasım 2026'da
  * kaldırıldı; adı ve metinleri eski çalışmalar okunsun diye kalır), fotoğraf temizliği, ay sonu sayım bildirimi, haftalık özet, süresi dolan personel istekleri, AsilPOS gün sonu,
  * otomatik haftalık yedek (alındığı ya da alınamadığı gün), veritabanı kotası (eşik geçildiği gün), muhasebe paketi
- * e-postası (4 Aralık 2026'da kaldırıldı, muhasebeciye gönderim yok; adı ve metinleri eski çalışmalar okunsun diye kalır)
+ * e-postası (4 Aralık 2026'da kaldırıldı, muhasebeciye gönderim yok; adı ve metinleri eski çalışmalar okunsun diye kalır),
+ * sürekli stok defteri (açılış kesinleşti, dönem mühürlendi, mühür geçici olarak bekliyor, süre yetmedi ya da hata / engel;
+ * `stokDefteriStep`)
  */
-export type OptionalStep = "forecast" | "modpos" | "photos" | "count" | "weekly" | "requests" | "gunSonu" | "vardiya" | "backup" | "quota" | "muhasebe";
+export type OptionalStep = "forecast" | "modpos" | "photos" | "count" | "weekly" | "requests" | "gunSonu" | "vardiya" | "backup" | "quota" | "muhasebe" | "stokDefteri";
 export type DailyStep = CoreStep | OptionalStep;
-export type StepResult = { code: string; error?: string | null };
+/**
+ * Adımın sonucu: kod (STEP_LABELS), hatası ve hata olmayan bilgi notu (`note`: ör. stok defterinde şube başına ne yapıldı,
+ * mührün neden beklediği). Hata veren adımın da notu olabilir (stok defterinde bir şube hata verirken öbürü mühürlendi). Notlar
+ * iş satırının iletisine hatalardan SONRA ve ayrı yazılır (Ayarlar › Günlük işler gösterir)
+ */
+export type StepResult = { code: string; error?: string | null; note?: string | null };
 
 /**
  * Sabah e-postasının adımı. `off` gitmeme nedeni (src/server/notify/digest.ts): kapalı ve Resend kurulmamış sorun
@@ -272,15 +288,19 @@ const stepFailed = (k: DailyStep, s: StepResult) => s.code === "error" || (k ===
 
 /**
  * Sabah işinin sonucu: e-posta gönderilemediyse (ya da iş istisnayla bittiyse) "error", başka bir adım (Paraşüt dahil)
- * hata verdiyse ya da e-posta alıcısız kaldıysa "partial", aksi "ok". Mesaj hatalı adımların adı ve hatası, e-posta önce.
- * İsteğe bağlı adım verilmediyse hiç yazılmaz (o gün çalışmadı).
+ * hata verdiyse ya da e-posta alıcısız kaldıysa "partial", aksi "ok". Mesaj önce hatalı adımların adı ve hatası (e-posta
+ * önce), sonra ayrı bir "Bilgi:" bölümünde adımların notları (`note`; hata veren adımınki de: hata ile başarı notu aynı cümlede
+ * karışmaz). Yalnız not varsa ileti notlardır, iş "tamam" kalır. İsteğe bağlı adım verilmediyse hiç yazılmaz (o gün çalışmadı).
  */
 export function dailyOutcome(steps: Record<CoreStep, StepResult> & Partial<Record<OptionalStep, StepResult>>): JobOutcome {
-  const order: DailyStep[] = ["digest", "sync", "reminders", "karaoke", "menu", "sales", "forecast", "modpos", "photos", "count", "weekly", "requests", "gunSonu", "vardiya", "backup", "quota", "muhasebe"];
+  const order: DailyStep[] = ["digest", "sync", "reminders", "karaoke", "menu", "sales", "forecast", "modpos", "photos", "count", "weekly", "requests", "gunSonu", "vardiya", "backup", "quota", "muhasebe", "stokDefteri"];
   const present = order.filter((k) => steps[k] !== undefined);
   const failed = present.filter((k) => stepFailed(k, steps[k]!));
   const status = steps.digest.code === "error" ? "error" : failed.length ? "partial" : "ok";
-  const message = failed.length ? cut(failed.map((k) => `${STEP_NAMES[k]}: ${steps[k]!.error || "bilinmeyen hata"}`).join(" · "), 500) : null;
+  const errors = failed.map((k) => `${STEP_NAMES[k]}: ${steps[k]!.error || "bilinmeyen hata"}`).join(" · ");
+  const notes = present.filter((k) => steps[k]!.note).map((k) => `${STEP_NAMES[k]}: ${steps[k]!.note}`).join(" · ");
+  const text = errors && notes ? `${errors} — Bilgi: ${notes}` : errors || notes;
+  const message = text ? cut(text, 500) : null;
   return { status, steps: Object.fromEntries(present.map((k) => [k, steps[k]!.code])), message };
 }
 
@@ -332,6 +352,56 @@ export function gunSonuStep(
   const problems = [...failed.map((d) => `${dayOf(d)} ${why(d)}`.trim()), ...(r.left ?? []).map((d) => `${d} süre yetmedi`)];
   if (problems.length) return { code: "error", error: problems.join(" · ") };
   return r.days.some((d) => d.report === "written" || d.report === "updated" || d.email === "sent") ? { code: "ok" } : undefined;
+}
+
+/** Stok defteri adımının bir şubesi (src/server/stok-defteri-gunluk.ts LedgerDailyBranch ile aynı alanlar) */
+export interface LedgerDailyBranchLite {
+  branch: string;
+  frozen: string | null;
+  sealed: string | null;
+  next: string | null;
+  waiting: string | null;
+  blocked: string | null;
+  blockedShort: string | null;
+  late: boolean;
+  busy: "acilis" | "muhur" | null;
+  error: string | null;
+}
+
+/**
+ * Sürekli stok defterinin adımı (src/server/stok-defteri-gunluk.ts runLedgerDailyStep; docs/STOK-DEFTERI.md › Dönem mührü):
+ * yalnız bir şeyi olan gün yazılır. Şube başına metin (Tuzla ve Marina ayrı).
+ * - HATA (iş "kısmen": zil ve e-posta): bir şubede hata ya da ENGEL (kendiliğinden çözülmeyen `bekliyor`: neden ve ne
+ *   yapılacağı). Adımın `error`'u yalnız bunlardır.
+ * - NOT: açılış dondurma, mühür ("sıradaki dönem sonraki koşuda" dahil), geçici bekleyiş, süre yetmedi (yapılacak iş vardı,
+ *   başlatılamadı), süre dolduğunda süren iş. Hata olan gün de notlar ayrı alanda kalır: başarılı mühür hiçbir zaman hata
+ *   olarak raporlanmaz.
+ * Kod en önemli sonuç: hata > mühürlendi > bekliyor > donduruldu > süre yetmedi. Kesinleşmemiş sayımda adım yok
+ */
+export function stokDefteriStep(r: { branches: LedgerDailyBranchLite[] } | { error: string }): StepResult | undefined {
+  if ("error" in r) return { code: "error", error: r.error };
+  const errors: string[] = [];
+  const notes: string[] = [];
+  for (const b of r.branches) {
+    // Engelin hatası KISA satır (zil 200, sabah e-postası 300 karakterde keser; "ne yapılacağı" kesilmesin); uzun açıklama notta
+    const bad = [...(b.blocked ? [b.blockedShort ?? `dönem mühürlenemiyor: ${b.blocked}`] : []), ...(b.error ? [`hata: ${b.error}`] : [])];
+    const did = [
+      ...(b.blocked && b.blockedShort ? [`engel: ${b.blocked}`] : []),
+      ...(b.frozen ? [`açılış sayımı (${monthLabel(b.frozen)}) kesinleşti`] : []),
+      ...(b.sealed ? [`dönem ${monthLabel(b.sealed)} sayımıyla mühürlendi`] : []),
+      ...(b.next ? [`sıradaki dönem (${monthLabel(b.next)} sayımı) sonraki koşuda`] : []),
+      ...(b.waiting ? [`mühür bekliyor: ${b.waiting}`] : []),
+      ...(b.late ? ["süre yetmedi, sonraki koşuda"] : []),
+      ...(b.busy ? [`süre doldu, ${b.busy === "muhur" ? "mühür" : "açılış dondurma"} işlemi sürüyordu; sonucu ertesi sabah görünür (yazıldıysa ikinci kez yazılmaz)`] : []),
+    ];
+    if (bad.length) errors.push(`${b.branch}: ${bad.join(", ")}`);
+    if (did.length) notes.push(`${b.branch}: ${did.join(", ")}`);
+  }
+  if (!errors.length && !notes.length) return undefined;
+  const note = notes.length ? notes.join(" · ") : null;
+  if (errors.length) return { code: "error", error: errors.join(" · "), ...(note ? { note } : {}) };
+  const code = r.branches.some((b) => b.sealed) ? "sealed" : r.branches.some((b) => b.waiting || b.busy) ? "waiting" : r.branches.some((b) => b.frozen) ? "frozen" : "late";
+  return { code, note };
 }
 
 /**

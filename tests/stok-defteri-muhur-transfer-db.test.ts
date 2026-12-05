@@ -148,7 +148,9 @@ describe("sürekli stok: alıcı önce mühürlenince transferin değeri, kilidi
   const transfer = (from: string, to: string, date: string, kg: number) =>
     entries.addStockTransfer({ fromBranchId: from, toBranchId: to, date, lines: [{ ingredientId: coffee, qty: kg, unit: "KG", factor: 1000, amount: null }], note: null, clientKey: crypto.randomUUID() });
   const seal = async (branchId: string) => {
-    const r = await ledger.sealStockLedger({ branchId });
+    // Ekrandaki düğmenin gönderdiği: açık dönem ve kapatan sayımın ayı
+    const st = (await reader.loadLedgerView(branchId, undefined, { seal: true })).seal;
+    const r = await ledger.sealStockLedger({ branchId, periodId: st?.periodId ?? 0, closingMonth: st?.closingMonth ?? "" });
     assert.equal(r.ok, true, !r.ok ? r.error : "");
   };
 

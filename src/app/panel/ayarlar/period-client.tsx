@@ -167,7 +167,7 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
         tone="primary"
         confirmLabel="Ayı kapat"
         title={picked ? `${picked.title} kapatılsın mı?` : "Ay kapatılsın mı?"}
-        description="Bu ayın faturaları ve harcamaları düzeltilemez, silinemez. Bu aya tarihli yeni fatura ya da harcama gelirse hesaplara girmez, burada kararınızı bekler. Gerekirse ayı yeniden açabilirsiniz."
+        description="Bu ayın faturaları ve harcamaları düzeltilemez, silinemez. Bu aya tarihli yeni fatura ya da harcama gelirse hesaplara girmez, burada kararınızı bekler. Gerekirse ayı yeniden açabilirsiniz. Ay kapanınca o ayın stok sayımı da kesinleşir: sürekli stok açık şubelerde ertesi sabah stok defterinin açılışı donar ya da dönemi mühürlenir ve bu, ay yeniden açılsa da geri alınmaz."
       />
       <ConfirmDialog
         open={accept !== null}

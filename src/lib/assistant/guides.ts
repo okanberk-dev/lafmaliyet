@@ -736,9 +736,15 @@ export const OP_GUIDES: readonly OpGuide[] = [
     kind: "haric",
     topic: "Stok dönemini mühürlemek",
     keywords: ["dönemi mühürle", "stok dönemini mühürle", "dönem mührü"],
-    why: "Mühür sayım farkını ve dönemin hareketlerini dondurur, yeni dönemi açar; geri alınamaz, stok değerini sabitler.",
+    why: "Mühür sayım farkını ve dönemin hareketlerini dondurur, yeni dönemi açar; geri alınamaz, stok değerini sabitler. Asistan mühürlemez, yalnız yolu anlatır.",
     path: "/panel/sayim/eldeki",
-    steps: ["Dönemi mühürle düğmesi henüz panelde yok; gelince Eldeki stok'ta olacak.", "Şimdilik dönem mühürlenmez."],
+    steps: [
+      "Stok sayımı › Eldeki stok › şubeyi seçin (Tuzla ya da Marina) › Dönem mührü kartı › Dönemi mühürle (yalnız yönetici).",
+      "Onay penceresi kapanacak günleri ve dönemde bekleyen giriş, satış ve gün sonu sayısını söyler; bunlar sayım farkına girer, o döneme sonradan yazılmaz.",
+      "Mühürden sonra o günlere stok hareketi yazılamaz, kayıtları iptal edilemez, personel o ayın sayımını değiştiremez; mühür ekrandan geri alınamaz.",
+      "Kapatan tam ay sonu sayımı yoksa ya da maliyeti okunamayan transfer (engel) varsa düğme kapalıdır, nedeni kartta yazar; engel o transfer iptal edilince kalkar.",
+      "Engel yoksa sayım ertesi ayın 11'inde kesinleşir ve dönem o sabahki günlük işte kendiliğinden mühürlenir (her sabah şube başına bir dönem); sonuç Ayarlar › Günlük işler'de.",
+    ],
     actions: ["sealStockLedger"],
   },
   {
