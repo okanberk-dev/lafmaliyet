@@ -4,9 +4,11 @@
 // Bilginin docs/ ile güncel olduğunu tests/panel-asistani.test.ts "bilgi tabanı" testi ve CI'ın "Asistan bilgisi güncel mi" adımı denetler.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 
-import { compileKnowledge, plainDoc, tidyDropped } from "../src/lib/assistant/knowledge-build";
+import { compileKnowledge, plainDoc, sectionsOf, tidyDropped } from "../src/lib/assistant/knowledge-build";
 import { KNOWLEDGE } from "../src/lib/assistant/knowledge-data";
 
 /** Kalıntı kalıpları: boş/yalnız ayırıcılı ayraç, çift/yalnız virgül ve noktalı virgül, ayraç kenarında ayırıcı, kaçak işaret */
@@ -147,4 +149,50 @@ test("compileKnowledge: gönderme belgenin kısa adıyla; yalnız numarası kala
   const alfa = out.filter((s) => s.doc === "A.md");
   assert.deepEqual(alfa.map((s) => s.title), ["1. adım", "Personel (LM-4b, 24 Kasım 2026)"]);
   assert.ok(alfa[0].text.includes('"Beta belgesi" belgesi › Giriş'), alfa[0].text);
+});
+
+// Ortam değişkeni adı ve geliştirme numaraları (5 Aralık 2026): belgenin düz cümlesinde (kod biçimi dışında) kalan
+// "CSP_ENFORCE", "KARAOKE_SYNC_SECRET" gibi adlar ve "PR #188", "laffogato #196", "denetim 21 Kasım #5" gibi numaralar
+// asistanın bilgisine girmez; asistan bunları yazılımcı olmayan kullanıcıya söylemesin. İzinli istisna yok.
+const ORTAM_ADI = /(?<![\p{L}\d_])[A-Z][A-Z\d]*(?:_(?:[A-Z\d]+|…|\*))+(?![\p{L}\d_])/u;
+const IS_NUMARASI = /\bPR\s*#?\d|\bPR-[\p{L}\d]|(?<![\p{L}\d&/#])#\d{1,3}(?!\d)|\bdenetim(?:i)?\s+(?:bulgusu\s+\d|[A-ZÇĞİÖŞÜ]{1,3}-\d)/u;
+
+test("üretilmiş bilgi tabanı: ortam değişkeni adı ve PR / iş / denetim numarası yok", () => {
+  const bulgu: string[] = [];
+  for (const s of KNOWLEDGE) {
+    for (const alan of [s.docTitle, s.title, s.text]) {
+      for (const [ad, re] of [["ortam değişkeni adı", ORTAM_ADI], ["iş numarası", IS_NUMARASI]] as const) {
+        const m = re.exec(alan);
+        if (m) bulgu.push(`${s.doc} › ${s.title}: ${ad}: …${alan.slice(Math.max(0, m.index - 30), m.index + 30)}…`);
+      }
+    }
+  }
+  assert.deepEqual(bulgu.slice(0, 10), [], `${bulgu.length} bulgu: belgede kod biçimine alın ya da cümleyi ne işe yaradığıyla yazın, sonra npm run asistan:bilgi`);
+});
+
+test("plainDoc: düz metindeki ortam değişkeni adı düşer, cümle anlamını korur", () => {
+  assert.equal(plainDoc("Politika CSP_ENFORCE=1 verilene dek yalnız raporlar."), "Politika verilene dek yalnız raporlar.");
+  assert.equal(plainDoc("- Sitede bağlantı anahtarı (KARAOKE_SYNC_SECRET) tanımlı değil · Siteye ekleyin"), "- Sitede bağlantı anahtarı tanımlı değil · Siteye ekleyin");
+  assert.equal(plainDoc("Kasa ASILPOS_… anahtarlarıyla imzalar, panel doğrular."), "Kasa anahtarlarıyla imzalar, panel doğrular.");
+  // Büyük harfli tek sözcük ve kısaltma ad değildir
+  assert.equal(plainDoc("KDV ve SGK oranları AsilPOS'tan gelmez."), "KDV ve SGK oranları AsilPOS'tan gelmez.");
+});
+
+test("plainDoc: PR, iş ve denetim numarası düşer; sipariş numarası ve panel çapası kalır", () => {
+  assert.equal(plainDoc("İsteğe bağlı alanlar (devir, ürünler; AsilPOS PR #188) farklıysa reddedilir."), "İsteğe bağlı alanlar (devir, ürünler) farklıysa reddedilir.");
+  assert.equal(plainDoc("Liste eski kasaya göredir (denetim 21 Kasım #5). Durum şubeyi yazar."), "Liste eski kasaya göredir. Durum şubeyi yazar.");
+  assert.equal(plainDoc("Kayıt şubenindir (21 Kasım denetimi #19/#24): iki şube ayrıdır."), "Kayıt şubenindir: iki şube ayrıdır.");
+  assert.equal(plainDoc("Ad sitenin kuralıyla (laffogato #196) 3 × 366 gün sonra silinir."), "Ad sitenin kuralıyla 3 × 366 gün sonra silinir.");
+  assert.equal(plainDoc("Her kural (EX1 PR 9 ve 10) ay bazlı yürür; sürüm (TUT-1 PR-7, 3 Aralık 2026) şubenindir."), "Her kural ay bazlı yürür; sürüm (3 Aralık 2026) şubenindir.");
+  assert.equal(plainDoc("Muhasebe paketi kendiliğinden gitmez (denetim E-52, E-53). Ay kapanınca hazırlanır."), "Muhasebe paketi kendiliğinden gitmez. Ay kapanınca hazırlanır.");
+  assert.equal(plainDoc('Bildirim: "#10234 hazır" yazar; bağlantı `/panel/ayarlar#kasa` açar.'), 'Bildirim: "#10234 hazır" yazar; bağlantı /panel/ayarlar#kasa açar.');
+});
+
+test("SUBE.md: hiçbir bölüm parça sınırını (SECTION_CHUNKS) aşmaz, belgenin tamamı bilgiye girer", () => {
+  const md = readFileSync(join(process.cwd(), "docs", "SUBE.md"), "utf8");
+  const sinirli = sectionsOf("SUBE.md", md);
+  const sinirsiz = sectionsOf("SUBE.md", md, undefined, Number.POSITIVE_INFINITY);
+  const fazla = sinirsiz.filter((s) => !sinirli.some((k) => k.title === s.title)).map((s) => s.title);
+  assert.deepEqual(fazla, [], "uzun bölümü anlamlı ### alt başlıklara bölün (içerik kısalmaz)");
+  assert.equal(sinirli.length, sinirsiz.length);
 });

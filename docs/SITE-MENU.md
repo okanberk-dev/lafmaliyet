@@ -582,7 +582,7 @@ ve kasaya işlenecekler listesine eklenir; yalnız menü durumu değişen satır
 | Fiyat bu sırada değişti (şimdi …); listeyi yenileyip tekrar dene | Toplu Fiyatlar: önizlemeden sonra fiyat başka yerde değişti; listeyi yenileyip önizlemeyi yeniden alın |
 | Bu ürünün bağlı olduğu kalem sitede yok; bağlantıyı kaldır ya da yeniden bağla. | Kalem sitede silinmiş (sonraki eşitleme bağlantıyı kendiliğinden kaldırır) ya da kimlik yanlış |
 | Site isteği reddetti (imza …) | İki projedeki `KARAOKE_SYNC_SECRET` aynı mı, ikisi de yeniden yayımlandı mı, sunucu saatleri doğru mu? |
-| Sitede KARAOKE_SYNC_SECRET tanımlı değil ya da sitenin veritabanı okunamadı | Siteye değişkeni ekleyip yeniden yayımlayın; sürüyorsa sitenin günlüğüne bakın |
+| Sitede bağlantı anahtarı (`KARAOKE_SYNC_SECRET`) tanımlı değil ya da sitenin veritabanı okunamadı | Siteye değişkeni ekleyip yeniden yayımlayın; sürüyorsa sitenin günlüğüne bakın |
 | Sitede panel menü ucu yok | laffogato.net güncel değil (menü bağlantısı yayımlanmamış); yazımda gövdesi JSON olmayan 404 |
 | Bu ürünün site bağlantısı kopuk … | Sitede kalemin L fiyatı silinmiş: bağlantıyı kaldırın ya da ürünü kalemin tek fiyatına (M) bağlayın. Panelin kopyası eskiyse site isteği `409 single_size` ile reddeder, mesaj aynıdır (tekrar denemek işe yaramaz) |
 | Site bağlantısı kurulmamış … değiştirilemez | Anahtar yok ama ürün bağlı: anahtarı ekleyin ya da bağlantıyı kaldırın |

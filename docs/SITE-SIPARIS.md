@@ -392,7 +392,7 @@ vermesini söyleyen kısa sözü görür.
 | Son kontrol başarısız: Siteye ulaşılamadı / Site 8 saniyede yanıt vermedi | Geçici; ekran dakikada bir yeniden dener, **Yenile** hemen dener. Bu arada siparişleri sitenin panelinden izleyin |
 | Site isteği reddetti (imza) | İki projedeki `KARAOKE_SYNC_SECRET` aynı mı, ikisi de yeniden yayımlandı mı, sunucu saatleri doğru mu? |
 | Sitede panel sipariş ucu yok | laffogato.net güncel değil (sipariş bağlantısı yayımlanmamış) |
-| Sitede KARAOKE_SYNC_SECRET tanımlı değil ya da sitenin veritabanı okunamadı | Siteye değişkeni ekleyip yeniden yayımlayın; sürüyorsa sitenin günlüğüne bakın |
+| Sitede bağlantı anahtarı (`KARAOKE_SYNC_SECRET`) tanımlı değil ya da sitenin veritabanı okunamadı | Siteye değişkeni ekleyip yeniden yayımlayın; sürüyorsa sitenin günlüğüne bakın |
 | Sitenin sipariş listesi tanınmayan sürümde (2); panel güncel değil | Site sözleşmeyi değiştirmiş: paneli güncelleyin |
 | N sipariş okunamadı | Sitenin bir siparişi beklenen biçimde değil; sitenin panelinde kontrol edin |
 | Zil çalmıyor | **Sipariş zili bu cihazda** açık mı, ekrana bir kez dokunuldu mu (tarayıcı ilk dokunuştan önce ses çaldırmaz)? |
@@ -400,7 +400,7 @@ vermesini söyleyen kısa sözü görür.
 | Sitede sipariş ilerletme ucu yok (laffogato.net güncel değil) | Sitenin aşama ucu yayımlanmamış; o zamana kadar aşamayı **Sitede aç** ile sitenin panelinden değiştirin |
 | Sipariş bu arada değişti; ekran yenilendi | Sipariş başka yerden (sitenin paneli, başka cihaz) ilerlemiş; kartın yeni hâline bakın, gerekiyorsa yeniden dokunun |
 | Sipariş sitede bulunamadı ya da artık bar ekranında değil | Sitede iade / iptal edilmiş ya da tamamlanmış; ekran yenilenir, kart kalkar |
-| İmza reddedildi: iki projedeki KARAOKE_SYNC_SECRET aynı mı? | Okumadaki imza hatasıyla aynı: anahtar ve sunucu saatleri |
+| İmza reddedildi: iki projedeki bağlantı anahtarı (`KARAOKE_SYNC_SECRET`) aynı mı? | Okumadaki imza hatasıyla aynı: anahtar ve sunucu saatleri |
 | Site bağlantısında sorun var; sipariş ilerletilmedi. Yöneticiye haber verin. | Personelin gördüğü metin (denetim E-64): bağlantının kurulumuyla ilgili her hata (kapalı bağlantı, imza, uç yok, site güncel değil). Yönetici aynı dokunuşta ayrıntıyı görür; bar ekranının uyarı satırı ve `/api/canli`, `/api/siparisler` da personele yalnız "Site bağlantısında sorun var; yöneticiye haber verin." döner |
 | Site 8 saniyede yanıt vermedi / Siteye ulaşılamadı; tekrar deneyin | Yeniden dokunun; sipariş iki kez ilerlemez (site 409 verir) |
 | Sitede masa çağrısı ucu yok (laffogato.net güncel değil) | Sitenin `POST /api/panel/calls/ack` ucu yayımlanmamış; çağrıyı sitenin panelinden kapatın ya da 15 dakikada kendiliğinden düşer |

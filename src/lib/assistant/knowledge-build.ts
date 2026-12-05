@@ -371,8 +371,28 @@ function devDetail(line: string, titles?: DocTitles): string {
       return m.endsWith(".") ? `${DROP}.` : DROP;
     })
     .replace(new RegExp(String.raw`\b(?:[\w.-]{1,120}/){0,12}[\w.-]{1,120}\.(?:tsx?|mjs|sql|json)\b${tail}`, "gu"), DROP)
-    .replace(new RegExp(String.raw`(?:\b(?:GET|POST|PUT|PATCH|DELETE)\s+)?/api/[\w\p{L}/.:{}?=&<>-]*${tail}`, "gu"), DROP);
+    .replace(new RegExp(String.raw`(?:\b(?:GET|POST|PUT|PATCH|DELETE)\s+)?/api/[\w\p{L}/.:{}?=&<>-]*${tail}`, "gu"), DROP)
+    .replace(ENV_NAME, DROP)
+    .replace(WORK_REF, DROP);
 }
+
+/**
+ * Kod biçimi dışında, düz metinde kalan ortam değişkeni ya da sabit adı ("CSP_ENFORCE", "KARAOKE_SYNC_SECRET'ı",
+ * "ADMIN_PASSWORD ile", "ASILPOS_…"): alt çizgiyle bağlı büyük harf parçaları; değer ataması ("=1") ve eki de düşer.
+ * Kod biçimindekini inlineCode düşürür; bu, belgenin düz cümlesinde yazılanı yakalar (yazılımcı olmayana anlamsız ad)
+ */
+const ENV_NAME = /(?<![\p{L}\d_])[A-Z][A-Z\d]*(?:_(?:[A-Z\d]+|…|\*))+(?![\p{L}\d_])(?:=\S*)?(?:['’]\p{Ll}+)?/gu;
+
+/**
+ * Geliştirme sürecinin numaraları: PR ve iş numarası ("PR #188", "PR 8, PR 9", "PR 11c", "EX1 PR 8", "TUT-1 PR-7",
+ * "laffogato #196", "(#8)") ve
+ * denetim maddesi ("denetim 21 Kasım #5", "21 Kasım denetimi #19/#24", "denetim bulgusu 65", "denetim E-52, E-53",
+ * "denetim 13 Kasım HM-08"). Sipariş numarası ("#10234": dört hane ve üstü) iş numarası değildir, kalır. Kullanıcıya
+ * bir şey anlatmaz; önündeki depo ya da belge etiketi ("laffogato", "site", "kasa deposunun") tidyDropped'ın etiket kuralıyla
+ * gider. Panel yolundaki çapa ("/panel/ayarlar#kasa") sayı değildir, dokunulmaz
+ */
+const WORK_REF =
+  /(?:(?:\bdenetim(?:i)?\s+\d{1,2}\s+\p{L}+|\b\d{1,2}\s+\p{L}+\s+denetimi|\b[A-ZÇĞİÖŞÜ]{1,4}-?\d+|\b[A-ZÇĞİÖŞÜ]{3,}\s*§\s*[\d.]+|\b(?:laffogato|site))\s+)?(?:\bPR(?:\s*#?\d+[a-zç]?|-[\p{L}\d]+)(?![\p{L}\d])|(?<![\p{L}\d&/#])#\d{1,3}(?!\d))(?:(?:\s*[/,]\s*|\s+ve\s+)(?:PR(?:\s*#?\d+[a-zç]?|-[\p{L}\d]+)(?![\p{L}\d])|#\d{1,3}(?!\d)))*(?:\s+ve\s+\d+(?=\)))?|\bdenetim(?:i)?\s+(?:\d{1,2}\s+\p{L}+\s+)?(?:bulgusu\s+\d+|[A-ZÇĞİÖŞÜ]{1,3}-\d+(?:\s*,\s*[A-ZÇĞİÖŞÜ]{1,3}-\d+)*)/gu;
 
 /** Metni en çok `max` karaktere, cümle ya da satır sonunda keser */
 export function clipText(text: string, max = SECTION_MAX): string {
@@ -420,8 +440,8 @@ const withoutRemoved = (plain: string) =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-/** Tek belgenin bölümleri */
-export function sectionsOf(doc: string, md: string, titles?: DocTitles): KnowledgeSection[] {
+/** Tek belgenin bölümleri (`limit`: bölüm başına en çok parça; testler sınırsızla karşılaştırıp düşen parçayı bulur) */
+export function sectionsOf(doc: string, md: string, titles?: DocTitles, limit = SECTION_CHUNKS): KnowledgeSection[] {
   const lines = md.replace(/\r\n?/g, "\n").split("\n");
   const docTitle = (/^#\s+(.+)$/m.exec(md)?.[1] ?? doc.replace(/\.md$/, "")).trim();
   // title: kod işaretsiz (geliştirici / kaldırılan bölüm sınaması); display: kod işaretli (gösterilen başlık plainDoc'tan
@@ -451,7 +471,7 @@ export function sectionsOf(doc: string, md: string, titles?: DocTitles): Knowled
     if (plain.length < 40) continue;
     // Yalnız sıra numarası kalan başlık ("### 1. `POST /api/…`" → "1.") okunur olsun: "1. adım"
     const title = plainDoc(p.display, titles, true).replace(/(^|› )(\d{1,3})\.$/, "$1$2. adım");
-    chunkText(plain).forEach((text, i) =>
+    chunkText(plain, SECTION_MAX, limit).forEach((text, i) =>
       out.push({ doc, docTitle: plainDoc(docTitle, titles, true), title: i ? `${title} (devam ${i + 1})` : title, path: firstPanelPath(raw) ?? docPath, text }),
     );
   }

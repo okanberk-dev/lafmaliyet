@@ -462,7 +462,7 @@ yoklayacak şekilde ekleyin (günde 4 kez yeter: işlerin durumu günde iki kez,
 panelin veritabanı Neon'un ücretsiz planında, her yoklama onu uyandırır ve beş dakika açık tutar (ayda 100 CU-saat;
 saatte bir yoklama tek başına ayda ~15 CU-saat, kota dolunca veritabanı ay sonuna kadar kapanır). Adres giriş istemez,
 yalnız durum adlarını döner (`{ ok, db, ms, isler: { cronSecret, gunluk, parasut } }`); ciddi bir sorun varsa (iş
-çalışmadı, hata verdi, CRON_SECRET yok) **503** döner ve servis e-posta atar (yedek hatırlatması sayılmaz). Aynı
+çalışmadı, hata verdi, günlük işlerin anahtarı (`CRON_SECRET`) tanımlı değil) **503** döner ve servis e-posta atar (yedek hatırlatması sayılmaz). Aynı
 sunucuya gelen yoklamalar 10 dakika aynı yanıtı alır (`cached: true`), veritabanı yeniden sorulmaz.
 `?isler=1` olmadan `/api/health` yalnız veritabanına bakar (yanıt veren veritabanı 5 dakika yeniden sorulmaz).
 

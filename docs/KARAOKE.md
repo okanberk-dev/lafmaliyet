@@ -494,7 +494,7 @@ verin." yazar (denetim E-64, `src/lib/staff-errors.ts`).
 | Mesaj | Ne yapılır |
 |-------|------------|
 | Site isteği reddetti (imza) | İki projedeki `KARAOKE_SYNC_SECRET` aynı mı? İkisi de yeniden yayımlandı mı? |
-| Sitede KARAOKE_SYNC_SECRET tanımlı değil | Siteye değişkeni ekleyip yeniden yayımlayın (site 503 `not_configured` dedi) |
+| Sitede bağlantı anahtarı (`KARAOKE_SYNC_SECRET`) tanımlı değil | Siteye değişkeni ekleyip yeniden yayımlayın (site 503 `not_configured` dedi) |
 | Sitenin veritabanı şu an okunamıyor | Geçici (site 503 `unavailable`); açık bir panel ekranı oldukça panel iki dakikada bir kendisi yeniden dener |
 | Sitede bağlantı kapalı ya da sitenin veritabanı okunamadı | 503 ama neden yazılmamış: önce biraz bekleyin, sürerse sitedeki anahtara bakın |
 | Sitede panel ucu yok | laffogato.net güncel değil (karaoke bağlantısı yayımlanmamış) |
