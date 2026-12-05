@@ -12,6 +12,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { PageSkeleton } from "@/components/ui/misc";
 import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
+import { businessDate } from "@/lib/cash-report";
 import { countFactor, shiftMonth } from "@/lib/calc/engine";
 import { stockVatSummary } from "@/lib/calc/insights";
 import { countGroupOptions } from "@/lib/count-item";
@@ -25,6 +26,7 @@ import { areaScope, currentBranchScope, currentPhysicalBranch, withBranchScope }
 import { listBranches } from "@/server/branches";
 import { availableMonths, loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
+import { sealedCountMonths } from "@/server/stok-defteri-muhurlu";
 
 import { counterLine, countComplete, countOpeningNote, countOpeningOf, countStatus, defaultCountMonth, staffCountMonths, stockOverrides } from "./logic";
 import { CountMonthPicker, StockCountForm, type FormGroup } from "./stock-form";
@@ -115,14 +117,16 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
   const ay = Array.isArray(sp.ay) ? sp.ay[0] : sp.ay;
   const requested = ay && /^\d{4}-(0[1-9]|1[0-2])$/.test(ay) ? ay : null;
   // Personel bu ayın sayımını, ayın ilk 10 gününde geçen ayınkini de değiştirebilir (sunucu da reddeder): başka ay
-  // açılıp boşuna sayılmasın
-  const staffMonths = staffCountMonths();
+  // açılıp boşuna sayılmasın. Şubenin mühürlü stok dönemini kapatan ay personele kapalıdır (ST1-6 dilim 2a, plan §10.1)
+  const sealedMonths = isAdmin ? [] : await sealedCountMonths(branch.id);
+  const staffMonths = staffCountMonths().filter((m) => !sealedMonths.includes(m));
   const allowed = (m: string) => isAdmin || staffMonths.includes(m);
   if (!requested || !allowed(requested)) {
     // Adreste ay yoksa: ayın ilk 10 gününde geçen ayın sayımı tamamlanmamışsa geçen ay, değilse bu ay (iş günü, 05:00).
     // Ay adrese yazılır: kayıttan sonraki yenileme (gece yarısı geçse de) ayı değiştiremez. Personelin açamadığı ay
-    // istendiyse sayfa bunu söyler (?izinsiz=)
-    const month = defaultCountMonth(new Date(), (m) => countComplete(model.stockSheet(m)));
+    // istendiyse sayfa bunu söyler (?izinsiz=). Varsayılan ay personele kapalıysa (mühürlü) bu ay: yönlendirme döngüye girmez
+    const fallback = defaultCountMonth(new Date(), (m) => countComplete(model.stockSheet(m)));
+    const month = allowed(fallback) ? fallback : businessDate().slice(0, 7);
     const q = new URLSearchParams({ ay: month });
     if (requested) q.set("izinsiz", requested);
     // Süzgeçler (?ara, ?durum, ?grup) kalır

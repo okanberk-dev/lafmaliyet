@@ -16,6 +16,7 @@ import { countItemSchema, createCountItem } from "@/server/data/count-item";
 import { lockExtras } from "@/server/data/stock-extras";
 import { assertMonthOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
+import { staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
 
 import { countLogDetail, planStaffExtras, staffCountIssue } from "./logic";
 
@@ -34,6 +35,9 @@ export async function addCountItem(input: z.input<typeof addSchema>) {
     const me = adminActor(await requireCan("kayit.yaz"));
     const { branchId, ...data } = addSchema.parse(input);
     const sube = await formCountBranch(branchId);
+    // Personel, şubenin mühürlü stok dönemini kapatan ayın listesine de eklemez (sayımı değiştiremediği ay; ST1-6 dilim 2a)
+    const sealedIssue = await staffSealedCountIssue(getDb(), me.role, data.month, sube);
+    if (sealedIssue) throw new UserError(sealedIssue);
     const created = await withBranchScope(sube, () => createCountItem(me, data, "sayim"));
     await logActivity(me, "Sayım listesine eklendi", countItemLogDetail({ ...created, countUnit: data.countUnit }));
     refresh();
@@ -80,6 +84,9 @@ export async function saveStaffStockExtras(month: string, extras: { name: string
       const { saved, changed } = await db.transaction(async (tx) => {
         // Kapalı aya yazılmaz (L7); kilit yazımla aynı işlemde
         await assertMonthOpen(tx, m);
+        // Mühürlü stok dönemini kapatan ayın ek kalemleri de sayımdır: personel değiştiremez (ST1-6 dilim 2a, plan §10.1)
+        const sealedIssue = await staffSealedCountIssue(tx, me.role, m, sube);
+        if (sealedIssue) throw new UserError(sealedIssue);
         // Aynı anda tek kayıt; formun gördüğü liste değiştiyse yazılmaz (yöneticinin kaydıyla aynı kapı)
         const existing = await lockExtras(tx, m, sube, b);
         // Fiyat geçmişi bütün şubelerden; şube kipinde şubenin kendi son fiyatı önce, yoksa öbür şubenin

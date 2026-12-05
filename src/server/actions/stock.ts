@@ -21,9 +21,11 @@ import { getDb, schema as s } from "@/server/db";
 import { logActivity } from "./log";
 import { attempt, UserError, zMonth, zText } from "./util";
 import { assertMonthOpen } from "@/server/closed-period";
+import { staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
 
 /**
- * Sayım sonuçlarını kaydeder. Personel de kullanabilir (bu ay; geçen ay yalnız ayın ilk 10 gününde: staffCountIssue).
+ * Sayım sonuçlarını kaydeder. Personel de kullanabilir (bu ay; geçen ay yalnız ayın ilk 10 gününde: staffCountIssue; şubenin
+ * mühürlü stok dönemini kapatan ay hiç: staffSealedCountIssue).
  * qty = null olan satırlar silinir.
  * Her sayımla o anki birim çarpanı (KG/LT = 1000, ADET/DİLİM = 1) saklanır: malzemenin sayım birimi sonradan
  * değişse ya da malzeme pasif yapılsa da geçmiş ayın stok değeri değişmez.
@@ -63,6 +65,10 @@ export async function saveStockCounts(month: string, entries: { ingredientId: nu
       const removed = await db.transaction(async (tx) => {
         // Kapalı aya sayım yazılmaz (L7; dönem Ayarlar › Dönem kapanışı'ndan açılır); kilit yazımla aynı işlemde
         await assertMonthOpen(tx, m);
+        // Personel, şubenin mühürlü stok dönemini kapatan ayın sayımını değiştiremez (yönetici elle mühürlediyse 10'una dek açık
+        // pencere de kapanır; ST1-6 dilim 2a, plan §10.1); denetim yazımla aynı işlemde
+        const sealedIssue = await staffSealedCountIssue(tx, me.role, m, sube);
+        if (sealedIssue) throw new UserError(sealedIssue);
         // Ay satırı yalnızca gerçekten sayım yazılınca açılır: yalnızca silen bir kayıt boş ay bırakmasın
         if (filled.length) await tx.insert(s.months).values({ month: m, branchId: sube }).onConflictDoNothing();
         const checked = data.filter((e) => e.base !== undefined);
