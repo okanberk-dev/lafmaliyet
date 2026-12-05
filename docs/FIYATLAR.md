@@ -304,6 +304,11 @@ fiyatı"); panel yazar ve okur, AsilPOS siteden alır.
     anda kendi fiyatı olmayan ya da planlı satırla tabana dönecek, kalemi satan (`item.branches`) her şube de değişir.
     Pencere bunları adıyla ve yeni fiyatıyla gösterir ("Marina kendi fiyatını tutmuyor: orada da 210 ₺ olur") ve
     "Marina şubesinde de değişsin" onayı ister; sunucu onaysız yazımı (Hemen ve ileri an) reddeder.
+  - **Uzaktan'dan Tuzla fiyatı** (PR-P1, 6 Aralık 2026; [ASILPOS.md › Öteki şubeler](ASILPOS.md#öteki-şubeler-tuzlanın-fiyatı-marinayı-değiştirmez-pr-p1)):
+    Uzaktan varsayılan olarak etkilenen şubeyi önce **bugünkü fiyatında sabitler** (Sabitleme'nin yolu; fiyatı değişmez,
+    Sabitleme kartından geri alınabilir), sonra tabanı yazar: Tuzla'nın fiyatı Marina'yı sessizce değiştirmez. Sabitleme
+    yazılamazsa taban da yazılmaz. "Marina'da da değişsin" (`birlikte`) yalnız sahibin. Planlı "tabana dön" satırı olan
+    şube sabitlemeyle korunmaz: yazım reddedilir. Bu pencere (panel) bugünkü onayıyla kalır.
   - **Tuzla'nın satmadığı kalemde** (`item.branches` Tuzla'yı içermiyor; ör. yalnız Marina'nın sattığı) "Değiştir" yoktur:
     taban orada yalnız öteki şubenin fiyatıdır, fiyat o şubeden değiştirilir; sunucu da reddeder.
   - **Görülen fiyat** (`expectFrom`, yalnız değişen boylar): pencere açıkken başka biri fiyatı değiştirdiyse yazılmaz

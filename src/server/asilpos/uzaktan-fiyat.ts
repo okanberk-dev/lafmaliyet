@@ -1,7 +1,5 @@
 import "server-only";
 
-import { createHash } from "node:crypto";
-
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { posEnv } from "@/lib/asilpos/env";
@@ -11,12 +9,17 @@ import {
   fiyatHatasi,
   fiyatOzeti,
   gecerlilik,
+  govdeOzeti,
   hata,
   kalemGorunumu,
   kalemTutar,
+  KASAYA_ULASMAZ_ENGELI,
   parseUzaktanIstek,
+  sabitlemeNotu,
   SATIRSIZ_ENGELI,
   SECENEK_ENGELI,
+  takipciKipi,
+  UZAKTAN_BIRLIKTE_ROLU,
   UZAKTAN_FIYAT_MAX_BODY,
   UZAKTAN_FIYAT_RATE,
   UZAKTAN_ISTEK_ISLENIYOR_MS,
@@ -36,10 +39,11 @@ import { verifySignature } from "@/lib/karaoke/signature";
 import { slotRows } from "@/lib/menu/sale-items";
 import { menuIsaret, posMenuKasaKey } from "@/lib/menu/pos-menu";
 import { UZAKTAN_PANEL_ANAHTARI_ENV, ISARET_ANAHTARI_MIN } from "@/lib/menu/isaret-tasiyici";
-import { branchPriceAt, HOME_BRANCH_ID, homeFollowers, homeOthers, OPTION_MENU_ITEM_IDS, rowsOf, siteSellsAt } from "@/lib/prices/branch";
+import { branchPriceAt, HOME_BRANCH_ID, homeFollowers, homeOthers, OPTION_MENU_ITEM_IDS, rowsOf, siteSellsAt, type HomeFollower, type HomeOther } from "@/lib/prices/branch";
 import { pushFailureOf } from "@/lib/prices/bulk";
+import { pinRow } from "@/lib/prices/pin";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
-import { fromMinor, toMinor } from "@/lib/site-menu/slot";
+import { fromMinor, toMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { logActivity } from "@/server/actions/log";
 import { resolvePosCaller } from "@/server/asilpos/branch";
 import { readMenuDurumu } from "@/server/asilpos/menu";
@@ -49,6 +53,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { writePanelBranchPrice } from "@/server/menu/sale-items";
 import { CHANGED_ERROR } from "@/server/prices/batch";
 import { writeBranchPrice } from "@/server/prices/branch-write";
+import { pinBranchPrices } from "@/server/prices/pin";
 import { PriceChangedError, writeSalePrice } from "@/server/prices/write";
 import { lockMenu, readBranchPrices, readSiteSnapshot } from "@/server/site-menu/sync";
 import { UserError } from "@/server/user-error";
@@ -70,6 +75,9 @@ import { UserError } from "@/server/user-error";
  * - Çakışma: `surum` tutmazsa hiçbir şey yazılmaz (409 `stale` + güncel kalem); çekirdekler de okumadan sonraki değişikliği
  *   yakalar (`expectFrom`, menü kilidi).
  * - Aynı `requestId` (48 saat) ilk başarılı yanıtı aynen döner: zaman aşımından sonra "Tekrar dene" ikinci satır yazmaz.
+ * - Şubeler bağımsız (PR-P1): Tuzla'nın tabanı yazılırken tabanı izleyen şube `takipci: "sabitle"` ile önce bugünkü
+ *   fiyatında sabitlenir (Sabitleme'nin yolu, pinBranchPrices); `birlikte` (onlar da değişsin) yalnız sahibin. Kasası menüyü
+ *   panelden almayan şubede (kip `site`) sitesiz kalemin fiyatı kasaya ulaşmaz: yazılmaz (KASAYA_ULASMAZ_ENGELI).
  */
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -133,6 +141,10 @@ export async function serveUzaktanMenu(req: UzaktanIstegi, db: DB = getDb(), env
   const branch = (await listBranches(db)).find((b) => b.id === istek.branch && b.active && b.kind === "fiziksel");
   if (!branch) return yanit(hata(400, "Şube açık bir şube değil", "invalid", { field: "branch" }));
   if (!(UZAKTAN_ROLLERI as readonly string[]).includes(istek.actor.role)) return yanit(hata(403, "Fiyatı yalnız sahip ya da yönetici değiştirir", "not_admin"));
+  // "Öteki şubelerde de değişsin" yalnız sahibin (Uzaktan da denetler; panel ona güvenmez). Eski `tabanOnay` bugünkü gibi
+  if (istek.op === "fiyat" && istek.takipci === "birlikte" && istek.actor.role !== UZAKTAN_BIRLIKTE_ROLU) {
+    return yanit(hata(403, "Öteki şubelerin fiyatını da birlikte değiştirmeyi yalnız sahip seçebilir", "not_owner"));
+  }
   const [user] = await db
     .select({ id: s.users.id, name: s.users.name })
     .from(s.users)
@@ -214,6 +226,9 @@ export async function subeKalemleri(db: DB, branchId: string, ref?: KalemRef): P
       .where(and(eq(s.saleItemBranchPrices.branchId, branchId), inArray(s.saleItemBranchPrices.saleItemId, panelIds))),
   ]);
   const memberIds = new Set(members.map((m) => m.saleItemId));
+  // Kasası menüyü siteden alan şube (kip `site`): kasanın menü ucu bu kipte kalem göndermez, sitesiz kalemin fiyatı kasaya
+  // hiç ulaşmaz (src/server/asilpos/menu.ts › servePosMenu). Görünür ama yazılamaz
+  const kasayaUlasmaz = memberIds.size > 0 && (await readMenuDurumu(db, branchId)).kaynak === "site";
   for (const it of saleItems) {
     if (!memberIds.has(it.id)) continue;
     const slots = slotRows(products.filter((p) => p.saleItemId === it.id));
@@ -226,7 +241,7 @@ export async function subeKalemleri(db: DB, branchId: string, ref?: KalemRef): P
       rows: rows
         .filter((r) => r.saleItemId === it.id)
         .map((r) => ({ priceMinor: r.priceMinor, priceMinorL: r.priceMinorL, effectiveFrom: r.effectiveFrom.toISOString(), createdBy: r.createdBy })),
-      engel: null,
+      engel: kasayaUlasmaz ? KASAYA_ULASMAZ_ENGELI : null,
       zamanEngeli: null,
     });
   }
@@ -270,9 +285,6 @@ async function oku(db: DB, istek: UzaktanOku, branch: { id: string; name: string
 }
 
 // ---------------------------------------------------------------- Yazım
-
-/** İsteğin özeti (aynı `requestId` başka bir gövdeyle gelirse yeniden kullanılmaz) */
-const govdeOzeti = (istek: UzaktanFiyat) => createHash("sha256").update(JSON.stringify([istek.branch, istek.actor.email, istek.item, istek.set, istek.effectiveFrom ?? null, istek.surum, istek.tabanOnay ?? false])).digest("hex");
 
 type IstekKaydi = { durum: "isleniyor"; ozet: string; at: string } | { durum: "tamam"; ozet: string; at: string; yanit: UzaktanYaniti };
 
@@ -364,6 +376,7 @@ async function yaz(db: DB, istek: UzaktanFiyat, branch: { id: string; name: stri
   let sonraki = oncekiP;
   let siteyeYazildi = false;
   let degisti = true;
+  let sabitlenen: { id: string; ad: string }[] = [];
 
   try {
     if (!k.siteMenuId) {
@@ -390,12 +403,13 @@ async function yaz(db: DB, istek: UzaktanFiyat, branch: { id: string; name: stri
       degisti = r.degisti;
       sonraki = r.sonraki;
       siteyeYazildi = r.site;
+      sabitlenen = r.sabitlenen;
     }
   } catch (e) {
     return cekirdekHatasi(e, db, branch.id, istek.item, now);
   }
 
-  const mesaj = fiyatOzeti({ sube: branch.name, ad: k.ad, hemen: gec.hemen, iso: gec.iso, onceki: oncekiP, sonraki });
+  const mesaj = fiyatOzeti({ sube: branch.name, ad: k.ad, hemen: gec.hemen, iso: gec.iso, onceki: oncekiP, sonraki }) + sabitlemeNotu(sabitlenen);
   if (degisti) await logActivity(kisi, "Uzaktan'dan fiyat", mesaj, { branchId: branch.id });
   const fresh = (await subeKalemleri(db, branch.id, istek.item))[0];
   return {
@@ -409,17 +423,104 @@ async function yaz(db: DB, istek: UzaktanFiyat, branch: { id: string; name: stri
       effectiveFrom: gec.iso,
       hemen: gec.hemen,
       siteyeYazildi,
+      sabitlenen,
       isaret: await isaretOf(db, branch.id, new Date()),
       item: fresh ? kalemGorunumu(fresh, now) : null,
     },
   };
 }
 
+/** Tuzla'nın değişen boylarında tabanı izleyen şubeler (homeFollowers; Fiyatlar › Şube fiyatı ile ortak kural), panelin son kopyasından */
+async function tabaniIzleyenler(
+  db: DB,
+  k: KalemGirdisi,
+  slots: readonly SiteMenuSlot[],
+  next: { priceMinor: number; priceMinorL: number },
+  t: number,
+): Promise<{ others: HomeOther[]; followers: HomeFollower[] }> {
+  const [snapshot, prices, branches] = await Promise.all([readSiteSnapshot(db), readBranchPrices(db), listBranches(db)]);
+  const item = snapshot.items.find((i) => i.id === k.siteMenuId);
+  if (!item) return { others: [], followers: [] };
+  // Boy boy: şubenin o boyda kendi fiyatı yoksa (L'si 0 olan satır L'de tabanı izler) ya da planlı bir satırla tabana
+  // dönecekse taban o şubeyi de değiştirir
+  const others = homeOthers(item, prices.rows, branches);
+  return { others, followers: homeFollowers({ base: k.base, others, slots, at: t, next }) };
+}
+
+const subeAdlari = (subeler: readonly { ad: string }[]) => subeler.map((b) => b.ad).join(", ");
+
+/**
+ * `sabitle`: tabanı izleyen her şube bugünkü fiyatında sabitlenir (Sabitleme'nin yolu, src/server/prices/pin.ts ›
+ * pinBranchPrices: şubenin kendi satırı "Hemen", fiyat değişmez, Fiyatlar › Sabitleme'den geri alınabilir). Önce
+ * sabitlemenin yeteceği denenir (satır eklenmiş gibi homeFollowers yeniden): planlı "tabana dön" satırı olan şube
+ * sabitlemeyle korunmaz, o zaman hiçbir şey yazılmaz (409 `sabitlenemedi`). Bir şube sabitlenemezse taban yazılmaz
+ * (site kapalı 502 `site`, öteki neden 409 `sabitlenemedi`); sabitlenmiş olanlar kalır (fiyatları değişmedi). Sonunda
+ * izleyenler yeniden okunur: hâlâ biri varsa (bu arada değişti) taban yazılmaz
+ */
+async function takipcileriSabitle(
+  db: DB,
+  k: KalemGirdisi,
+  kisi: { id: number; name: string },
+  ana: { id: string; name: string },
+  izleyen: { others: HomeOther[]; followers: HomeFollower[] },
+  slots: readonly SiteMenuSlot[],
+  next: { priceMinor: number; priceMinorL: number },
+): Promise<{ yanit: UzaktanYaniti } | { sabitlenen: { id: string; ad: string }[] }> {
+  const t = Date.now();
+  const anIso = new Date(t).toISOString();
+  const plan = izleyen.followers.map((f) => {
+    const other = izleyen.others.find((o) => o.id === f.id);
+    return { id: f.id, ad: f.name, row: other ? pinRow(k.base, other.rows, t) : null };
+  });
+  const sanki = izleyen.others.map((o) => {
+    const p = plan.find((x) => x.id === o.id);
+    return p?.row ? { ...o, rows: [...o.rows, { priceMinor: p.row.priceMinor, priceMinorL: p.row.priceMinorL, effectiveFrom: anIso }] } : o;
+  });
+  const korunmaz = homeFollowers({ base: k.base, others: sanki, slots, at: t, next }).map((b) => ({ id: b.id, ad: b.name }));
+  if (korunmaz.length) {
+    const adlar = subeAdlari(korunmaz);
+    return {
+      yanit: yanit(
+        hata(409, `${adlar} şubesinde bu ürünün fiyatı ileride tabana dönecek (planlı satır): bugünkü fiyatında sabitlemek onu korumaz. ${ana.name} fiyatı değişmedi; önce ${adlar} şubesinin planlı fiyatını değiştirin`, "sabitlenemedi", {
+          subeler: korunmaz,
+        }),
+      ),
+    };
+  }
+
+  const sabitlenen: { id: string; ad: string }[] = [];
+  for (const p of plan) {
+    if (!p.row) continue;
+    const r = await pinBranchPrices({ name: kisi.name }, p.id, { site: [{ id: k.siteMenuId!, M: fromMinor(p.row.priceMinor), L: fromMinor(p.row.priceMinorL) }], panel: [] });
+    if (r.applied.length) {
+      sabitlenen.push({ id: p.id, ad: p.ad });
+      await logActivity(kisi, "Şube fiyatı sabitlendi", `${p.ad} · ${k.ad}: Uzaktan'dan ${ana.name} fiyatı değişmeden önce bugünkü fiyatı şubenin kendi fiyatı oldu (fiyat değişmedi)`, { branchId: p.id });
+      continue;
+    }
+    if (r.failed.length) {
+      const neden = r.failed.map((f) => f.reason).join("; ");
+      const ek = { subeler: [{ id: p.id, ad: p.ad }], sabitlenen };
+      if (r.siteDown) return { yanit: yanit(hata(502, `${p.ad} şubesinin bugünkü fiyatı sabitlenemedi (${neden}); ${ana.name} fiyatı değişmedi`, "site", ek)) };
+      return { yanit: yanit(hata(409, `${p.ad} şubesinin bugünkü fiyatı sabitlenemedi (${neden}); ${ana.name} fiyatı değişmedi`, "sabitlenemedi", ek)) };
+    }
+    // Atlandı (bu arada kendi fiyatı yazıldı ya da artık satılmıyor): aşağıdaki yeniden okuma karar verir
+  }
+
+  const kalan = (await tabaniIzleyenler(db, k, slots, next, Date.now())).followers.map((b) => ({ id: b.id, ad: b.name }));
+  if (kalan.length) {
+    const adlar = subeAdlari(kalan);
+    return { yanit: yanit(hata(409, `${adlar} şubesinin fiyatı sabitlenemedi; ${ana.name} fiyatı değişmedi. Güncel fiyata bakıp yeniden deneyin`, "sabitlenemedi", { subeler: kalan, sabitlenen })) };
+  }
+  return { sabitlenen };
+}
+
 /**
  * Ana şubede siteli kalemin tabanı (Tuzla'nın fiyatı sitenin kalemidir): M sonra L, her biri önce siteye
  * (`writeSalePrice`, kaynak "Uzaktan'dan"). Değişen boyu kendi fiyatıyla tutmayan başka şube de etkilenecekse (bugün ya
- * da planlı "tabana dön" satırından sonra) `tabanOnay` gerekir (sessiz değişmesin). Boyların panel satırları yazımdan
- * önce denetlenir; M yazılıp L yazılamazsa yanıt bunu söyler (`kismi`, güncel kalem) ve İşlem geçmişine düşer
+ * da planlı "tabana dön" satırından sonra) istekteki davranış (takipciKipi): `sabitle` önce onları bugünkü fiyatında
+ * sabitler (takipcileriSabitle), `birlikte` (ya da eski `tabanOnay`) onları da değiştirir, ikisi de yoksa 409
+ * `taban_etkiler` (sessiz değişmesin). Boyların panel satırları yazımdan önce denetlenir (sabitlemeden de önce); M yazılıp
+ * L yazılamazsa yanıt bunu söyler (`kismi`, güncel kalem) ve İşlem geçmişine düşer
  */
 async function tabanYaz(
   db: DB,
@@ -428,21 +529,19 @@ async function tabanYaz(
   kisi: { id: number; name: string },
   onceki: { priceMinor: number; priceMinorL: number },
   sube: { id: string; name: string },
-): Promise<{ yanit: UzaktanYaniti } | { degisti: boolean; sonraki: { priceMinor: number; priceMinorL: number }; site: boolean }> {
+): Promise<{ yanit: UzaktanYaniti } | { degisti: boolean; sonraki: { priceMinor: number; priceMinorL: number }; site: boolean; sabitlenen: { id: string; ad: string }[] }> {
   const want = { M: istek.set.priceMinor ?? onceki.priceMinor, L: istek.set.priceMinorL ?? onceki.priceMinorL };
   const degisecek = (["M", "L"] as const).filter((slot) => (slot === "M" ? want.M !== onceki.priceMinor : onceki.priceMinorL > 0 && want.L !== onceki.priceMinorL));
-  if (!degisecek.length) return { degisti: false, sonraki: onceki, site: false };
+  if (!degisecek.length) return { degisti: false, sonraki: onceki, site: false, sabitlenen: [] };
+  const next = { priceMinor: want.M, priceMinorL: want.L };
+  const kip = takipciKipi(istek);
 
-  if (!istek.tabanOnay) {
-    const [snapshot, prices, branches] = await Promise.all([readSiteSnapshot(db), readBranchPrices(db), listBranches(db)]);
-    const item = snapshot.items.find((i) => i.id === k.siteMenuId);
-    // Boy boy: şubenin o boyda kendi fiyatı yoksa (L'si 0 olan satır L'de tabanı izler) ya da planlı bir satırla tabana
-    // dönecekse taban o şubeyi de değiştirir (Fiyatlar › Şube fiyatı ile ortak kural, homeFollowers)
-    const etkilenen = item
-      ? homeFollowers({ base: k.base, others: homeOthers(item, prices.rows, branches), slots: degisecek, at: Date.now(), next: { priceMinor: want.M, priceMinorL: want.L } }).map((b) => ({ id: b.id, ad: b.name }))
-      : [];
-    if (etkilenen.length) {
-      const adlar = etkilenen.map((b) => b.ad).join(", ");
+  let izleyen: { others: HomeOther[]; followers: HomeFollower[] } = { others: [], followers: [] };
+  if (kip !== "birlikte") {
+    izleyen = await tabaniIzleyenler(db, k, degisecek, next, Date.now());
+    if (izleyen.followers.length && kip === "sor") {
+      const etkilenen = izleyen.followers.map((b) => ({ id: b.id, ad: b.name }));
+      const adlar = subeAdlari(etkilenen);
       return {
         yanit: yanit(
           hata(409, `${adlar} şubesinde bu ürünün kendi fiyatı yok: ana şubenin fiyatı değişirse ${adlar} şubesinde de değişir. Yine de değiştirilsin mi?`, "taban_etkiler", { subeler: etkilenen }),
@@ -451,11 +550,19 @@ async function tabanYaz(
     }
   }
 
-  // Değişecek her boyun panel satırı yazımdan önce (yarım yazım olmasın)
+  // Değişecek her boyun panel satırı yazımdan (ve sabitlemeden) önce (yarım yazım olmasın)
   const slots = slotRows(await db.select().from(s.products).where(eq(s.products.siteMenuId, k.siteMenuId!)));
   for (const slot of degisecek) {
     if (!slots[slot]) return { yanit: yanit(hata(422, slot === "L" ? "Bu ürünün L boyu panelde bağlı değil" : "Bu ürünün Asil yönetim panelinde satırı yok", "rule")) };
   }
+
+  let sabitlenen: { id: string; ad: string }[] = [];
+  if (kip === "sabitle" && izleyen.followers.length) {
+    const r = await takipcileriSabitle(db, k, kisi, sube, izleyen, degisecek, next);
+    if ("yanit" in r) return r;
+    sabitlenen = r.sabitlenen;
+  }
+
   const sonraki = { ...onceki };
   let site = false;
   const yazilan: ("M" | "L")[] = [];
@@ -475,14 +582,17 @@ async function tabanYaz(
       // M yazıldı, L yazılamadı: yazılanı söyle ve kaydet
       const r = e instanceof UserError ? await cekirdekHatasi(e, db, HOME_BRANCH_ID, istek.item, new Date()) : yanit(hata(500, "İşlem tamamlanamadı", "server_error"));
       if (!(e instanceof UserError)) console.error("[asilpos uzaktan-fiyat] L yazılamadı:", e instanceof Error ? e.message : e);
-      await logActivity(kisi, "Uzaktan'dan fiyat", `${fiyatOzeti({ sube: sube.name, ad: k.ad, hemen: true, iso: new Date().toISOString(), onceki, sonraki })} (yalnız M; L yazılamadı)`, { branchId: sube.id });
+      await logActivity(kisi, "Uzaktan'dan fiyat", `${fiyatOzeti({ sube: sube.name, ad: k.ad, hemen: true, iso: new Date().toISOString(), onceki, sonraki })} (yalnız M; L yazılamadı)${sabitlemeNotu(sabitlenen)}`, { branchId: sube.id });
       const fresh = (await subeKalemleri(db, sube.id, istek.item))[0];
       return {
-        yanit: { status: r.status, body: { ...r.body, error: `M fiyatı yazıldı, L yazılamadı: ${String(r.body.error)}`, kismi: { priceMinor: sonraki.priceMinor }, item: fresh ? kalemGorunumu(fresh, new Date()) : null } },
+        yanit: {
+          status: r.status,
+          body: { ...r.body, error: `M fiyatı yazıldı, L yazılamadı: ${String(r.body.error)}`, kismi: { priceMinor: sonraki.priceMinor }, sabitlenen, item: fresh ? kalemGorunumu(fresh, new Date()) : null },
+        },
       };
     }
   }
-  return { degisti: true, sonraki, site };
+  return { degisti: true, sonraki, site, sabitlenen };
 }
 
 export type { KalemGorunumu };

@@ -1,10 +1,26 @@
 // AsilPOS Uzaktan'ın fiyat ucu, saf kurallar (P7-a; src/lib/asilpos/uzaktan-fiyat.ts): gövdenin biçimi, "Yarın 05:00"ın
-// etiketi (gece "Bugün"), geçerlilik sınırları, kalemin görünümü ve özeti. Veritabanıyla uç tests/uzaktan-fiyat-db.test.ts.
+// etiketi (gece "Bugün"), geçerlilik sınırları, kalemin görünümü ve özeti; öteki şubeler (`takipci`, eski `tabanOnay`) ve
+// isteğin özeti. Veritabanıyla uç tests/uzaktan-fiyat-db.test.ts.
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { describe, test } from "node:test";
 
-import { fiyatHatasi, fiyatOzeti, fiyatSurumu, gecerlilik, kalemGorunumu, kalemTutar, parseUzaktanIstek, yarin0500 } from "../src/lib/asilpos/uzaktan-fiyat";
+import {
+  fiyatHatasi,
+  fiyatOzeti,
+  fiyatSurumu,
+  gecerlilik,
+  govdeOzeti,
+  KASAYA_ULASMAZ_ENGELI,
+  kalemGorunumu,
+  kalemTutar,
+  parseUzaktanIstek,
+  sabitlemeNotu,
+  takipciKipi,
+  yarin0500,
+  type UzaktanFiyat,
+} from "../src/lib/asilpos/uzaktan-fiyat";
 
 const actor = { email: "Selin@Ornek.Test", name: "Selin", role: "sahip" };
 
@@ -89,5 +105,42 @@ describe("Uzaktan'ın fiyat ucu: saf kurallar", () => {
     assert.equal(fiyatHatasi({ priceMinor: 100 }, true), null);
     const ozet = fiyatOzeti({ sube: "Marina", ad: "Tea", hemen: false, iso: "2026-12-04T02:00:00.000Z", onceki: { priceMinor: 5_000, priceMinorL: 7_500 }, sonraki: { priceMinor: 7_500, priceMinorL: 10_000 } });
     assert.match(ozet, /^Marina · Tea: 4\sAralık 05:00'ten 50\s₺ \/ 75\s₺ → 75\s₺ \/ 100\s₺$/u);
+  });
+
+  test("öteki şubeler: takipci sabitle/birlikte, eski tabanOnay birlikte, ikisi yoksa sor; bilinmeyen değer 400", () => {
+    const base = { v: 1, op: "fiyat", requestId: "0b6f2c1e-7a3d-4e5f-8b9c-1d2e3f4a5b6c", branch: "tuzla", actor, item: { siteMenuId: "mnu-0001" }, set: { priceMinor: 7500 }, surum: "a1b2c3d4e5f6" };
+    const parse = (o: Record<string, unknown>) => {
+      const r = parseUzaktanIstek(JSON.stringify({ ...base, ...o }));
+      assert.ok(r.ok && r.istek.op === "fiyat", JSON.stringify(o));
+      return r.istek as UzaktanFiyat;
+    };
+    assert.equal(takipciKipi(parse({})), "sor", "bugünkü gibi: etkilenen şube varsa 409 taban_etkiler");
+    assert.equal(takipciKipi(parse({ tabanOnay: true })), "birlikte", "bugün kurulu Uzaktan");
+    assert.equal(takipciKipi(parse({ tabanOnay: false })), "sor");
+    assert.equal(takipciKipi(parse({ takipci: "sabitle" })), "sabitle");
+    assert.equal(takipciKipi(parse({ takipci: "birlikte" })), "birlikte");
+    assert.equal(takipciKipi(parse({ takipci: "sabitle", tabanOnay: true })), "sabitle", "takipci eski alanı ezer");
+    const bad = parseUzaktanIstek(JSON.stringify({ ...base, takipci: "hepsi" }));
+    assert.deepEqual(bad.ok ? null : [bad.hata.status, bad.hata.body.field, bad.hata.body.error], [400, "takipci", "Öteki şubeler anlaşılamadı"]);
+  });
+
+  test("isteğin özeti: takipci özeti değiştirir; alan yoksa özet eski biçimle aynı (bugün kurulu Uzaktan'ın yeniden gönderimi)", () => {
+    const istek = { v: 1, op: "fiyat", requestId: "0b6f2c1e-7a3d-4e5f-8b9c-1d2e3f4a5b6c", branch: "tuzla", actor: { email: "selin@ornek.test", name: "Selin", role: "sahip" }, item: { siteMenuId: "mnu-0001" }, set: { priceMinor: 7500 }, surum: "a1b2c3d4e5f6" } as UzaktanFiyat;
+    // Dağıtımdan önceki özet (src/server/asilpos/uzaktan-fiyat.ts'teki eski govdeOzeti)
+    const eski = (i: UzaktanFiyat) => createHash("sha256").update(JSON.stringify([i.branch, i.actor.email, i.item, i.set, i.effectiveFrom ?? null, i.surum, i.tabanOnay ?? false])).digest("hex");
+    assert.equal(govdeOzeti(istek), eski(istek));
+    assert.equal(govdeOzeti({ ...istek, tabanOnay: true }), eski({ ...istek, tabanOnay: true }));
+    const sabitle = govdeOzeti({ ...istek, takipci: "sabitle" });
+    const birlikte = govdeOzeti({ ...istek, takipci: "birlikte" });
+    assert.notEqual(sabitle, govdeOzeti(istek));
+    assert.notEqual(sabitle, birlikte);
+  });
+
+  test("sabitleme notu ve kasaya ulaşmayan kalemin metni", () => {
+    assert.equal(sabitlemeNotu([]), "");
+    assert.equal(sabitlemeNotu([{ ad: "Marina" }]), " · Marina bugünkü fiyatında kaldı");
+    assert.equal(sabitlemeNotu([{ ad: "Marina" }, { ad: "Kadıköy" }]), " · Marina, Kadıköy bugünkü fiyatında kaldı");
+    assert.doesNotMatch(KASAYA_ULASMAZ_ENGELI, /site|laffogato/i, "sitesiz şubede de aynı metin");
+    assert.match(KASAYA_ULASMAZ_ENGELI, /Asil yönetim paneli/);
   });
 });

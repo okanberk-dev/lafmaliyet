@@ -45,6 +45,20 @@ export const uzaktanKisi = (name: string) => `${name.trim().slice(0, 60)}${UZAKT
 /** Uzaktan'daki roller: yalnız sahip ve yönetici fiyat yazar ("yalnız görür" yazamaz) */
 export const UZAKTAN_ROLLERI = ["sahip", "yonetici"] as const;
 
+/**
+ * Tuzla'nın (tabanın) fiyatı değişince tabanı izleyen öteki şubeler (homeFollowers) ne olur (PR-P1; docs/ASILPOS.md ›
+ * Uzaktan'ın fiyat ucu › Öteki şubeler):
+ * - `sabitle`: önce her biri bugünkü fiyatında sabitlenir (kendi satırı olur; fiyatı değişmez), sonra taban yazılır. Şubeler
+ *   birbirinden bağımsız kalır: Tuzla'nın fiyatı Marina'yı sessizce değiştirmez.
+ * - `birlikte`: onlar da yeni fiyata geçer (eski `tabanOnay: true`). **Yalnız sahip** seçer (panel rolü yeniden denetler).
+ * Alan yoksa eski davranış: `tabanOnay: true` `birlikte` gibidir (bugün kurulu Uzaktan; rol denetimi yok), o da yoksa
+ * etkilenen şube varken 409 `taban_etkiler`.
+ */
+export const UZAKTAN_TAKIPCI = ["sabitle", "birlikte"] as const;
+export type UzaktanTakipci = (typeof UZAKTAN_TAKIPCI)[number];
+/** `birlikte`'yi yalnız sahip seçer */
+export const UZAKTAN_BIRLIKTE_ROLU = "sahip";
+
 const zBranch = z.string().regex(/^[a-z0-9-]{1,24}$/);
 const zActor = z.object({
   email: z.string().trim().toLowerCase().email().max(200),
@@ -73,6 +87,9 @@ const fiyatSchema = z.object({
   set: z.object({ priceMinor: zMinor.optional(), priceMinorL: zMinor.optional() }),
   effectiveFrom: zIso.nullish(),
   surum: z.string().regex(/^[0-9a-f]{12}$/),
+  /** Öteki şubeler: `sabitle` ya da `birlikte` (UZAKTAN_TAKIPCI) */
+  takipci: z.enum(UZAKTAN_TAKIPCI).optional(),
+  /** Eski alan (bugün kurulu Uzaktan): `true` `takipci: "birlikte"` gibidir; `takipci` verilirse yok sayılır */
   tabanOnay: z.boolean().optional(),
 });
 
@@ -89,6 +106,7 @@ const FIELD_TR: Record<string, string> = {
   effectiveFrom: "Geçerlilik",
   surum: "Sürüm",
   requestId: "İstek kimliği",
+  takipci: "Öteki şubeler",
 };
 
 /** Gövde: JSON ve biçim; değilse 400 gövdesi (`bad_body` ya da `invalid` + `field`) */
@@ -108,6 +126,24 @@ export function parseUzaktanIstek(body: string): { ok: true; istek: UzaktanIstek
     return { ok: false, hata: hata(400, `${FIELD_TR[field] ?? "Gövde"} anlaşılamadı`, "invalid", { field }) };
   }
   return { ok: true, istek: parsed.data };
+}
+
+/**
+ * Tabanı izleyen şubeler için istenen davranış: `takipci` verildiyse o; yoksa eski `tabanOnay: true` `birlikte`, o da
+ * yoksa `sor` (etkilenen şube varken 409 `taban_etkiler`, bugünkü gibi)
+ */
+export function takipciKipi(istek: Pick<UzaktanFiyat, "takipci" | "tabanOnay">): UzaktanTakipci | "sor" {
+  return istek.takipci ?? (istek.tabanOnay ? "birlikte" : "sor");
+}
+
+/**
+ * İsteğin özeti (aynı `requestId` başka bir gövdeyle gelirse yeniden kullanılmaz). `takipci` yalnız verildiyse eklenir:
+ * alanı göndermeyen (bugün kurulu) Uzaktan'ın yeniden gönderimi dağıtımdan önceki özetle aynı kalır
+ */
+export function govdeOzeti(istek: UzaktanFiyat): string {
+  const parts: unknown[] = [istek.branch, istek.actor.email, istek.item, istek.set, istek.effectiveFrom ?? null, istek.surum, istek.tabanOnay ?? false];
+  if (istek.takipci) parts.push(istek.takipci);
+  return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 }
 
 export interface UzaktanHata {
@@ -232,5 +268,17 @@ export function fiyatOzeti(o: { sube: string; ad: string; hemen: boolean; iso: s
 export const ANA_SUBE_ZAMAN_ENGELI = "Ana şubede siteden gelen ürünün fiyatı hemen geçerli olur; zamanlı fiyat yok";
 /** Seçenek kalemi (şurup, ekstra shot…) şubeye göre fiyatlanmaz */
 export const SECENEK_ENGELI = "Seçenek fiyatı şubeye göre değişmez (her şubede aynı)";
+/**
+ * Sitesiz (panel) kalem, kasası menüyü panelden almayan şubede (kip `site`; src/server/asilpos/menu.ts › servePosMenu bu
+ * kipte kalem göndermez): fiyat panele yazılır ama kasaya hiç ulaşmaz. Uzaktan yazımı kabul etmesin. Metinde site sözü
+ * yok (sitesiz şubede de aynı kural)
+ */
+export const KASAYA_ULASMAZ_ENGELI = "Bu şubenin kasası bu ürünü Asil yönetim panelinden almıyor (Şube ayarları › Menünün kaynağı): fiyatı buradan kasaya ulaşmaz";
+
+/** Sabitlenen şubelerin yanıttaki ve İşlem geçmişindeki notu: " · Marina bugünkü fiyatında kaldı" (yoksa boş) */
+export function sabitlemeNotu(sabitlenen: readonly { ad: string }[]): string {
+  return sabitlenen.length ? ` · ${sabitlenen.map((b) => b.ad).join(", ")} bugünkü fiyatında kaldı` : "";
+}
+
 /** Ana şubede siteli kalemin panelde satırı yok (taban panelin ürün satırından yazılır) */
 export const SATIRSIZ_ENGELI = "Bu ürünün Asil yönetim panelinde satırı yok; fiyatı panelden bağlayın";

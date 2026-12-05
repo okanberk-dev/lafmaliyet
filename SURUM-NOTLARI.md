@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.58.0 (6 Aralık 2026)
+
+- Uzaktan Yönetim'den Tuzla'nın fiyatı değişince Marina'nın fiyatı artık kendiliğinden değişmiyor: Marina o anki fiyatında kalıyor (ikisi birlikte değişsin seçeneği yalnız sahipte); kasaya hiç ulaşmayacak bir fiyat da artık Uzaktan'dan kaydedilmiyor.
+
 ## 0.55.4 (5 Aralık 2026)
 
 - Stok dönemi mühürlendikten sonra bir malzeme su ve buz yapılırsa (ya da su ve buz olmaktan çıkarılırsa) Eldeki stok'taki "Yeniden mühürle" kartı artık o malzemeyi "sayılmadı" diye göstermiyor; sayım değişmediği için yeniden mühür de o malzemenin sayım farkını geri almıyor ve açılışını değiştirmiyor.
