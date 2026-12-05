@@ -155,14 +155,14 @@ export function SiteMenuMatching({
     start(async () => {
       const res = await linkSuggestedProducts(selected.map((s) => ({ productId: s.productId, siteMenuId: s.siteMenuId, slot: s.slot })));
       if (!res.ok) return void toast.error(res.error);
-      const { linked: n, skipped } = res.data;
+      const { linked: n, skipped, plansDropped } = res.data;
       setChosen(new Set());
       if (n) {
-        toast.success(`${num(n)} ürün siteye bağlandı`, {
-          description: skipped.length
-            ? `Bağlanamayan ${num(skipped.length)}: ${skipped.map((x) => `${x.label ?? x.productId} (${x.reason})`).join("; ")}`
-            : "Her biri sitenin fiyatını ve menü durumunu aldı.",
-        });
+        const head = skipped.length
+          ? `Bağlanamayan ${num(skipped.length)}: ${skipped.map((x) => `${x.label ?? x.productId} (${x.reason})`).join("; ")}`
+          : "Her biri sitenin fiyatını ve menü durumunu aldı.";
+        // Kalkan ileri tarihli şube fiyatları (KALANLAR §4 #11 c) iletinin sonunda
+        toast.success(`${num(n)} ürün siteye bağlandı`, { description: plansDropped ? `${head} ${plansDropped}` : head });
       } else {
         toast.error(`Hiçbiri bağlanamadı: ${skipped.map((x) => `${x.label ?? x.productId} (${x.reason})`).join("; ")}`);
       }

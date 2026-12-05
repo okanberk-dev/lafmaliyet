@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.57.1 (6 Aralık 2026)
+
+- Ürünü siteye bağlarken fiyatlar artık sessizce değişmiyor: iki boylu üründe yalnız bir boy bağlanınca panelde kalan boy şubelerde eski fiyatından satmaya devam ediyor; Tuzla'da elle girilmiş fiyat sitedeki fiyattan farklıysa ürün bağlanmıyor ve ekran ne yapılacağını söylüyor; bağlanınca kalkan ileri tarihli şube fiyatları bağlamadan önce gösteriliyor, sonuç bildiriminde ve işlem geçmişinde yazıyor.
+
 ## 0.55.4 (5 Aralık 2026)
 
 - Stok dönemi mühürlendikten sonra bir malzeme su ve buz yapılırsa (ya da su ve buz olmaktan çıkarılırsa) Eldeki stok'taki "Yeniden mühürle" kartı artık o malzemeyi "sayılmadı" diye göstermiyor; sayım değişmediği için yeniden mühür de o malzemenin sayım farkını geri almıyor ve açılışını değiştirmiyor.

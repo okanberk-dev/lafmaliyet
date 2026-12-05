@@ -1,17 +1,18 @@
 import "server-only";
 
-import { and, inArray, isNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull } from "drizzle-orm";
 
 import { siteBagli } from "@/lib/branch-features";
 import { slotRows } from "@/lib/menu/sale-items";
 import { isSiteDown, NOT_TRIED_DOWN, NOT_TRIED_LATE, pushFailureOf } from "@/lib/prices/bulk";
-import { branchPriceAt, rowsOf } from "@/lib/prices/branch";
+import { branchPriceAt, branchSlotFacts, rowsOf } from "@/lib/prices/branch";
 import {
   carryAbortText,
   carryActor,
   carryChangedText,
   carryFailedText,
   carryGoneText,
+  carryHomeText,
   carryNoSiteText,
   carryPriceText,
   carryUndoActor,
@@ -20,6 +21,7 @@ import {
   planCarry,
   undoRow,
   type CarryPlan,
+  type LinkPricePreview,
   type SlotMinor,
   type UndoLeft,
 } from "@/lib/site-menu/link-prices";
@@ -184,6 +186,13 @@ export async function planBranchCarries(db: Reader, list: SiteMenuList, requests
       }
     }
   }
+  // Ana şubenin elle girilmiş fiyatı (KALANLAR §4 #11 a): sitenin fiyatından farklıysa kalem bağlanmaz
+  const homeChecks = requests.flatMap((r) => {
+    const item = list.items.find((i) => i.id === r.siteMenuId);
+    if (!item || item.archived === true || (home !== null && item.branches && !item.branches.includes(home))) return [];
+    return [{ productId: r.productId, siteMenuId: r.siteMenuId, slot: r.slot, siteMinor: r.slot === "L" ? item.priceMinorL : item.priceMinor }];
+  });
+  for (const [siteMenuId, why] of await homeOwnRefusals(db, home, homeChecks, t)) if (!out.refused.has(siteMenuId)) out.refused.set(siteMenuId, why);
   for (const c of carried.values()) {
     const item = list.items.find((i) => i.id === c.siteMenuId);
     if (!item || out.refused.has(c.siteMenuId)) continue;
@@ -198,6 +207,114 @@ export async function planBranchCarries(db: Reader, list: SiteMenuList, requests
   }
   out.targets = out.targets.filter((x) => !out.refused.has(x.siteMenuId));
   return out;
+}
+
+/** Ana şubenin denetlenecek bağlaması: sitenin o yuvadaki fiyatı (kuruş) ana şubenin bağlandıktan sonraki fiyatıdır */
+export interface HomeCheck {
+  productId: number;
+  siteMenuId: string;
+  slot: SiteMenuSlot;
+  siteMinor: number;
+}
+
+/**
+ * Ana şubenin (sitenin `homeBranch`'i, Tuzla) panelde elle girilmiş yürürlükteki fiyatı (KALANLAR §4 #11 a; §7 "Panelde
+ * girilen şube fiyatı ezilmez"). Bağlı kalemde ana şubenin fiyatı sitedeki fiyatın kendisidir (sitede ayrı satırı yok,
+ * panelin satırı okunmaz): şubenin bu boyda kendi fiyatı varsa ve sitenin fiyatından farklıysa bağlansaydı ana şube
+ * sitenin fiyatından satardı. O kalem bağlanmaz; ürün bağsız kalır, kasa elle girilen fiyattan satmaya devam eder.
+ * Kendi fiyatı yoksa (tabanı izliyor) ya da sitenin fiyatına eşitse ret yok: ana şube sitenin fiyatını alır (sahibin
+ * 10. soruya yanıtı). Şube menüde değilse (satmıyor) ret yok. Döner: site kalemi → ret metni
+ */
+export async function homeOwnRefusals(db: Reader, home: string | null, checks: readonly HomeCheck[], t: number): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const own = await homeOwnPrices(db, home, checks.map((c) => c.productId), t);
+  for (const c of checks) {
+    const o = own.get(c.productId);
+    if (o && !out.has(c.siteMenuId) && o.minor !== c.siteMinor) out.set(c.siteMenuId, carryHomeText(o.branchName, o.minor, c.siteMinor, o.slot));
+  }
+  return out;
+}
+
+/**
+ * Ürünlerin ana şubedeki elle girilmiş yürürlükteki fiyatı, `t` anında (homeOwnRefusals ve önizleme): yalnız bağsız ve
+ * kapanmamış kalemin satırı, ana şube açık, fiziksel ve kalemin menüsünde; satırın boyunda şubenin kendi fiyatı var
+ * (branchSlotFacts). Döner: ürün → kuruş, şubenin adı ve iki boylu kalemde boy (tek boyda null)
+ */
+async function homeOwnPrices(db: Reader, home: string | null, productIds: readonly number[], t: number): Promise<Map<number, { minor: number; branchName: string; slot: SiteMenuSlot | null }>> {
+  const out = new Map<number, { minor: number; branchName: string; slot: SiteMenuSlot | null }>();
+  if (home === null || !productIds.length) return out;
+  const [branch] = await db.select({ name: s.branches.name, kind: s.branches.kind, active: s.branches.active }).from(s.branches).where(inArray(s.branches.id, [home]));
+  if (!branch || !branch.active || branch.kind !== "fiziksel") return out;
+  const products = await db.select({ id: s.products.id, saleItemId: s.products.saleItemId }).from(s.products).where(inArray(s.products.id, [...new Set(productIds)]));
+  const itemIds = [...new Set(products.map((p) => p.saleItemId).filter((i): i is number => i !== null))];
+  if (!itemIds.length) return out;
+  const free = (
+    await db
+      .select({ id: s.saleItems.id })
+      .from(s.saleItems)
+      .where(and(inArray(s.saleItems.id, itemIds), isNull(s.saleItems.siteMenuId), isNull(s.saleItems.archivedAt)))
+  ).map((i) => i.id);
+  if (!free.length) return out;
+  const onMenu = new Set(
+    (
+      await db
+        .select({ saleItemId: s.saleItemBranches.saleItemId, onMenu: s.saleItemBranches.onMenu })
+        .from(s.saleItemBranches)
+        .where(and(inArray(s.saleItemBranches.saleItemId, free), inArray(s.saleItemBranches.branchId, [home])))
+    )
+      .filter((m) => m.onMenu)
+      .map((m) => m.saleItemId),
+  );
+  const rows = await db
+    .select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot, price: s.products.price, saleItemId: s.products.saleItemId })
+    .from(s.products)
+    .where(inArray(s.products.saleItemId, free));
+  const prices = await db
+    .select({ saleItemId: s.saleItemBranchPrices.saleItemId, priceMinor: s.saleItemBranchPrices.priceMinor, priceMinorL: s.saleItemBranchPrices.priceMinorL, effectiveFrom: s.saleItemBranchPrices.effectiveFrom })
+    .from(s.saleItemBranchPrices)
+    .where(and(inArray(s.saleItemBranchPrices.saleItemId, free), inArray(s.saleItemBranchPrices.branchId, [home])));
+  for (const id of new Set(productIds)) {
+    const itemId = products.find((p) => p.id === id)?.saleItemId ?? null;
+    if (itemId === null || !onMenu.has(itemId)) continue;
+    const slots = slotRows(rows.filter((r) => r.saleItemId === itemId));
+    if (!slots.M) continue;
+    const panelSlot = slots.M.id === id ? "M" : slots.L?.id === id ? "L" : null;
+    if (!panelSlot) continue;
+    const base = { priceMinor: toMinor(slots.M.price), priceMinorL: slots.L ? toMinor(slots.L.price) : 0 };
+    const bRows = prices.filter((p) => p.saleItemId === itemId).map((p) => ({ priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, effectiveFrom: iso(p.effectiveFrom) }));
+    const facts = branchSlotFacts(base, bRows, t, panelSlot);
+    if (facts.own) out.set(id, { minor: facts.priceMinor, branchName: branch.name, slot: slots.L ? panelSlot : null });
+  }
+  return out;
+}
+
+/**
+ * Ürün kartının bağlama önizlemesi (KALANLAR §4 #11; saf cümleler src/lib/site-menu/link-prices.ts › linkPreviewNotes):
+ * ürünün bağsız kalemindeki satırların ana şubedeki elle fiyatı, kalemin ileri tarihli panel şube fiyatları ve kalemde
+ * başka satır olup olmadığı. Ürün bağlıysa ya da kalemi yoksa null. Yalnız okur
+ */
+export async function linkPricePreview(db: Reader, productId: number, home: string | null, t: number = Date.now()): Promise<LinkPricePreview | null> {
+  const [p] = await db.select({ saleItemId: s.products.saleItemId, siteMenuId: s.products.siteMenuId }).from(s.products).where(inArray(s.products.id, [productId]));
+  if (!p || p.saleItemId === null || p.siteMenuId !== null) return null;
+  const [item] = await db
+    .select({ id: s.saleItems.id })
+    .from(s.saleItems)
+    .where(and(inArray(s.saleItems.id, [p.saleItemId]), isNull(s.saleItems.siteMenuId), isNull(s.saleItems.archivedAt)));
+  if (!item) return null;
+  const rowIds = (await db.select({ id: s.products.id }).from(s.products).where(inArray(s.products.saleItemId, [item.id]))).map((r) => r.id);
+  const own = await homeOwnPrices(db, home, rowIds, t);
+  const bp = s.saleItemBranchPrices;
+  const plans = await db
+    .select({ branchName: s.branches.name, effectiveFrom: bp.effectiveFrom, priceMinor: bp.priceMinor, priceMinorL: bp.priceMinorL })
+    .from(bp)
+    .innerJoin(s.branches, eq(s.branches.id, bp.branchId))
+    .where(and(inArray(bp.saleItemId, [item.id]), eq(bp.source, "panel"), gt(bp.effectiveFrom, new Date(t))));
+  const first = [...own.values()][0];
+  return {
+    home: first ? { name: first.branchName, own: [...own.entries()].map(([id, o]) => ({ productId: id, minor: o.minor })) } : null,
+    plans: plans.map((x) => ({ ...x, effectiveFrom: iso(x.effectiveFrom) })),
+    alone: rowIds.length === 1,
+  };
 }
 
 /**

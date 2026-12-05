@@ -579,6 +579,33 @@ async function dropFuturePanelPrices(tx: Tx, saleItemId: number, now: Date): Pro
 }
 
 /**
+ * Bağlamada kalem bölündü (KALANLAR §4 #11 b; yalnız bağlama çağırır, src/server/site-menu/link.ts › writeLinks): iki
+ * boylu bağsız kalemin M'si siteye bağlandı, kalemde L tek başına kaldı. Tek satırlı bağsız kalemde L kalemin tek
+ * fiyatıdır (M yuvası, slotRows): kalemin şube satırlarının M'si artık L'ye uygulanırdı (Marina'da L 140 yerine 120 ₺).
+ * Satırlar L'nin değerine çevrilir: L'si kendi fiyatıysa o, L'si tabanı izliyorsa "tabana dön" (taban artık L'nin
+ * fiyatı); "tabana dön" satırı aynı kalır. Bütün satırlar (geçmiş ve ileri tarihli) çevrilir: okuyucular satırları
+ * kalemin bugünkü boylarıyla okur. `hadM`: bağlamadan önce M satırı olan bağsız kalemler. Kalemin imzası (satırları)
+ * eşitlemede değiştiği için `rev` ve şubelerin işareti syncSaleItems'ta artmıştır. Döner: satırı çevrilen kalemler
+ */
+export async function keepLoneLPrices(tx: Tx, hadM: readonly number[]): Promise<number[]> {
+  const changed: number[] = [];
+  for (const id of [...new Set(hadM)].sort((a, b) => a - b)) {
+    const [item] = await tx.select({ siteMenuId: s.saleItems.siteMenuId, archivedAt: s.saleItems.archivedAt }).from(s.saleItems).where(eq(s.saleItems.id, id)).limit(1);
+    if (!item || item.siteMenuId !== null || item.archivedAt !== null) continue;
+    const rows = await tx.select({ size: s.products.size, siteMenuId: s.products.siteMenuId }).from(s.products).where(eq(s.products.saleItemId, id));
+    if (rows.length !== 1 || rows[0].size !== "L" || rows[0].siteMenuId !== null) continue;
+    const p = s.saleItemBranchPrices;
+    const done = await tx
+      .update(p)
+      .set({ priceMinor: sql`case when ${p.priceMinor} is not null and ${p.priceMinorL} > 0 then ${p.priceMinorL} else null end`, priceMinorL: 0 })
+      .where(and(eq(p.saleItemId, id), or(isNotNull(p.priceMinor), sql`${p.priceMinorL} > 0`)))
+      .returning({ branchId: p.branchId });
+    if (done.length) changed.push(id);
+  }
+  return changed;
+}
+
+/**
  * Kalemin adı ve kategorisi satırlarından: bağsız kalemde ad satırın adı; kategori her kalemde ana satırınki. Yalnız
  * biri gerçekten değişiyorsa yazar: `updated_at` kasaya gider (`updatedAt`), kalemi değiştirmeyen eşitleme (her reçete
  * kaydı) onu yenilerse menü ucu işaret oynamadan değişen içerik görür (yanlış "kaçan yazım" uyarısı, gereksiz çekim)

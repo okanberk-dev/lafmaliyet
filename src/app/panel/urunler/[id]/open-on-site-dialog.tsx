@@ -21,10 +21,12 @@ import {
   type ExistingSiteRow,
   type SiteFace,
 } from "@/lib/site-menu/create";
+import type { LinkPricePreview } from "@/lib/site-menu/link-prices";
 import type { SiteCategory } from "@/lib/site-menu/schema";
 import { fromMinor, toMinor } from "@/lib/site-menu/slot";
 import { openExistingOnSite } from "@/server/actions/site-menu";
 
+import { LinkPriceNotes } from "../link-price-notes";
 import { priceText } from "../price-text";
 import type { LinkedValues } from "../site-link-dialog";
 
@@ -49,6 +51,7 @@ export function OpenOnSiteDialog({
   categories,
   homeName,
   items,
+  linkPrices,
   onClose,
   onAdopted,
 }: {
@@ -59,6 +62,8 @@ export function OpenOnSiteDialog({
   homeName: string | SiteFace;
   /** Sitenin son listesi: aynı adlı kalem istek gitmeden uyarılır */
   items: { id: string; name: string }[];
+  /** Bağlama önizlemesi: ana şubenin elle fiyatı ve kalkacak ileri tarihli şube fiyatları (KALANLAR §4 #11) */
+  linkPrices?: LinkPricePreview | null;
   onClose: () => void;
   /** Bağlanınca kartın ürününün aldığı değerler */
   onAdopted: (values: LinkedValues) => void;
@@ -77,6 +82,12 @@ export function OpenOnSiteDialog({
   const [locked, setLocked] = useState(false);
   const [problem, setProblem] = useState<SiteProblem | null>(null);
   const siteDuplicate = locked ? null : siteNameTaken(siteName, items);
+  // Önizleme girilen fiyatlarla: ana şube bağlanınca sitenin bu fiyatını alır
+  const typed = [parseNumberTR(price), two ? parseNumberTR(priceL) : null];
+  const previewLinks = rows.flatMap((r, i) => {
+    const v = typed[i];
+    return v !== null && v !== undefined && validSitePrice(toMinor(v)) ? [{ productId: r.productId, siteMinor: toMinor(v) }] : [];
+  });
 
   function fail(field: NonNullable<typeof errors>["field"], text: string, id: string) {
     setErrors({ field, text });
@@ -114,7 +125,7 @@ export function OpenOnSiteDialog({
     if (r.status === "linked") {
       const notice = openedNotice(r.siteName, { onMenu: r.onMenu, recovered: r.recovered, homeName: r.face.home && !r.face.others.length ? r.homeName : r.face });
       toast.success(notice.title, {
-        description: notice.description,
+        description: r.plansDropped ? `${notice.description} ${r.plansDropped}` : notice.description,
         duration: 12_000,
         action: { label: "Sitenin paneli", onClick: () => void window.open(r.adminUrl, "_blank", "noopener,noreferrer") },
       });
@@ -229,6 +240,7 @@ export function OpenOnSiteDialog({
           <p className="text-xs leading-5 text-ink-mute">Panelin satış fiyatı varsayılan; bağlanınca panelde de bu fiyat geçerli olur.</p>
           <Checkbox label="Menüde hemen görünsün" checked={onMenu} onChange={(e) => setOnMenu(e.target.checked)} disabled={locked} />
         </fieldset>
+        {locked ? null : <LinkPriceNotes preview={linkPrices} links={previewLinks} whole />}
         {problem ? (
           <Notice
             tone={problem.tone}

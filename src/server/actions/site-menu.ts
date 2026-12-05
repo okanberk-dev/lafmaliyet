@@ -77,7 +77,7 @@ export async function linkProductToSite(input: z.input<typeof zLink>) {
     const linked = r.linked[0];
     if (!linked) throw new UserError(r.skipped[0]?.reason ?? "Bağlantı kurulamadı");
     refresh();
-    return linked;
+    return { ...linked, plansDropped: r.plansDropped };
   });
 }
 
@@ -88,7 +88,7 @@ export async function linkSuggestedProducts(input: z.input<typeof zLink>[]) {
     const data = z.array(zLink).min(1, "Öneri seçin").max(300).parse(input);
     const r = await linkProducts(me, data);
     if (r.linked.length) refresh();
-    return { linked: r.linked.length, skipped: r.skipped };
+    return { linked: r.linked.length, skipped: r.skipped, plansDropped: r.plansDropped };
   });
 }
 
