@@ -227,7 +227,21 @@ test("Maaşlar: sürüm 3 ayında kesinti notu ve SGK oranı cümleleri bordro k
   // Sürüm 1/2'nin cümlesi aynı kaldı
   assert.match(editor, /İşveren SGK bu ay \{pct\(rates\.isverenSgk, 2\)\}; Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar/);
   // SGK oranı yönlendirmesi sürüm 3 aylarını saymaz (o aylarda oran kullanılmaz, alanlar salt okunur)
-  assert.match(editor, /sgkOffLegal\(\s*[^;]*effectiveMonths\.months\.filter\(\(m\) => legalMonths\[m\] !== true\)/);
+  assert.match(editor, /sgkOffLegal\(\s*[^;]*sgkRateMonths\(effectiveMonths\.months, legalMonths\)/);
   // Kişi penceresinde sürüm 3 ayının kesintisi
   assert.match(editor, /\{legal \? <span className="block text-xs font-normal text-ink-mute">SGK, işsizlik, gelir ve damga vergisi<\/span> : null\}/);
+});
+
+test("Ayarlar › Personel yemek kartı: SGK cümlesi sürüm 3 ayında bordro kuralını söyler, uyarı Maaşlar'ın kuralıyla sürüm 3 aylarını saymaz", () => {
+  const form = read("src/app/panel/ayarlar/settings-client.tsx");
+  // Uyarı Maaşlar'la aynı yardımcıdan (sgkRateMonths), ay listesi sayfadan
+  assert.match(form, /sgkOffLegal\(\s*[^;]*sgkRateMonths\(effectiveMonths\.months, payroll\.legalMonths\)/);
+  // Eski cümle ("o oranla hesaplar") kalmadı; sürüm 3 ayında bordro kuralı, sürüm 1/2'de her ay kendi oranı
+  assert.doesNotMatch(form, /Gelir-gider ve Maaşlar o oranla hesaplar/);
+  assert.match(form, /payroll\.nowLegal\s*\?\s*"Bu ay hesap kuralı sürümü 3'te: Gelir-gider ve Maaşlar tam zamanlı personeli bu oranlarla değil, yılın bordro kuralıyla hesaplar/);
+  assert.match(form, /Gelir-gider ve Maaşlar her ayı kendi oranıyla hesaplar/);
+  // Sayfa sürüm 3 aylarını motordan alır (Maaşlar sayfasıyla aynı kaynak)
+  const page = read("src/app/panel/ayarlar/page.tsx");
+  assert.match(page, /legalMonths: Object\.fromEntries\(effectiveMonths\.months\.map\(\(m\) => \[m, model\.yasalBordroAt\(m\)\]\)\)/);
+  assert.match(page, /nowLegal: model\.yasalBordroAt\(nowMonth\)/);
 });

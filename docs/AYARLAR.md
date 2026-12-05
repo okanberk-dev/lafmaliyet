@@ -60,7 +60,8 @@ tablodan gelen oran %15,75'ti. Kodun varsayılanı değişmez; bu bir veri adım
 oranları'nda açık en eski ay seçilip "şu aydan itibaren" %19,75 girilir. Kapalı aylar %15,75 ile kalır. Nakit planının SGK
 satırı yasal bordroyla zaten %19,75'i kullanır. Hesap kuralı sürümü 3 aylarında (§7) Gelir-gider ve Maaşlar da yasal bordroyu
 kullanır; o aylarda Maaşlar › SGK oranları salt okunurdur. Son kapalı aydan (§5: ekranın kapalı ayları) sonraki açık aylardan
-birinin oranı yasal orandan farklıysa Ayarlar ve Maaşlar en eski o ayı ve farkı ("4 puan") yazar. Kapalı aylar ve
+birinin oranı yasal orandan farklıysa Ayarlar ve Maaşlar en eski o ayı ve farkı ("4 puan") yazar; sürüm 3 ayları
+uyarıya girmez (o aylarda oran kullanılmaz ve girilemez). Kapalı aylar ve
 öncesindeki açık aylar uyarıya girmez: o aylardan "şu aydan itibaren" girilen değişiklik kapalı ayların rakamını
 değiştirirdi. Örnek (1 Aralık 2026): Temmuz–Kasım kapalı, Aralık %19,75 → uyarı yok; Aralık %15,75 kalsaydı "Açık Aralık
 2026 ayında …" der.
@@ -175,14 +176,22 @@ itibaren girilince değişir.
     Gelir-gider'in personel hücresi yalnız varsayım rakamı etkiliyorsa uyarır (ilk satış ayı yılbaşından ve hesap döneminin
     başından sonraysa; ertesi yıl uyarı yok). Yılın bordro değerleri açıklanmadıysa (2027 gibi) aynı hücre "tahmin" uyarısı
     verir. Dikkat: işe başlama ayını, şubeyi ya da ilk satış ayını değiştirmek aynı yılın kapanmış sürüm 3 aylarının
-    kümülatifini de değiştirir; kayıt bunu henüz reddetmiyor (etkinleştirmeden önce sahibe söylenir). Önceki ayların (kapalı ve sürüm 1/2 aylar dahil) tam ay
+    kümülatifini de değiştirir. Maaşlar'ın kaydı bunu reddeder (EX1 PR 10-b; `src/server/staff-legal-lock.ts`, kurallar
+    `src/lib/calc/legal-lock.ts`, testler `tests/surum3-kapali-ay.test.ts` ve `tests/surum3-kapali-ay-db.test.ts`): kişi
+    kaydı, bitiş ve maaş sürümü silme, Ayarlar › Dönem kapanışı'nda kapalı bir sürüm 3 ayının personel rakamını
+    değiştirecekse geri alınır ve ileten "önce dönemi açın" der; rakam değişmiyorsa (ör. vergi dilimi aynı kalıyorsa) kayıt
+    geçer. Bordro ayarları (hesap döneminin başı, SGK işveren payının elle değeri) da o ayların bordrosunu değiştirir; bugün
+    onları ekrandan yazan kod yok, yazan eklenince aynı kilit gerekir (KALANLAR #7). Önceki ayların (kapalı ve sürüm 1/2 aylar dahil) tam ay
     bordrosu yalnız kümülatif için hesaplanır; o ayların Gelir-gider'i kendi sürümünde kalır. Part-time ay matrahı artırmaz.
   - Maaşlar'ın Brüt, kesinti, işveren payı ve maliyet sütunları aynı işlevden (`model.legalInputOf`, `staffCost › legal`).
     Maaşlar › SGK oranları sürüm 3 aylarında salt okunur ve "Bordro kuralından" der; sürüm 1 ve 2 ayları için düzenlenebilir.
+    Ayarlar › Personel yemek kartı'ndaki SGK cümlesi de bu ay sürüm 3'teyse bordro kuralını söyler; ikisinin "yasal orandan
+    farklı" uyarısı sürüm 3 aylarını saymaz (aynı kural: `src/lib/month-settings.ts` `sgkRateMonths`).
     Varsayılan işveren SGK oranı (%15,75) değişmez.
   - Part-time (günlük ücret × gün) ve yemek kartı aynı kalır. "Tümü" şubelerin toplamıdır (her kişinin maliyeti iki görünümde
     aynı); personel hücreleri tam ayda kuruşu kuruşuna tutar, süren ayda Tümü'nün hücresi toplamın gün oranlı yuvarlaması
-    olduğundan şube hücrelerinin toplamından 1 kuruş ayrılabilir (sürüm 2'den kalan durum).
+    olduğundan şube hücrelerinin toplamından 1 kuruş ayrılabilir (sürüm 2'den kalan durum); birkaç hücrenin toplamı olan
+    personel bölümünde ve kârda fark 2 kuruşa çıkabilir. Hata değil, para hesabı aynıdır.
   - Ayarlar'ın etki önizlemesi (`src/app/panel/ayarlar/impact.ts`) bordro ayarlarını ve personelin şubelerinin ilk satış
     ayını (`firstSalesMonths`) taşır:
     sürüm 3 ayında da başabaşı Genel bakış'la aynıdır (`tests/ayni-rakam.test.ts`).

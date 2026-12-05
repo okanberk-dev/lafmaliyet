@@ -27,7 +27,7 @@ import { parseNumberTR } from "@/lib/calc/expr";
 import type { Settings, Staff, StaffKind } from "@/lib/calc/types";
 import { linkValue, parseLinkValue, type StaffLinkOptions } from "@/lib/staff-link";
 import { monthLabel, num, pct, tl } from "@/lib/format";
-import { fromMonthText, sgkOffLegal, sgkOffLegalText, unionClosedMonths } from "@/lib/month-settings";
+import { fromMonthText, sgkOffLegal, sgkOffLegalText, sgkRateMonths, unionClosedMonths } from "@/lib/month-settings";
 import { cn } from "@/lib/utils";
 import { deleteStaffVersion, endStaff, saveStaff, saveStaffRates } from "@/server/actions/costs";
 
@@ -243,7 +243,7 @@ export function StaffEditor({
   // Hesap kuralı sürümü 3 ayları sayılmaz: o aylarda oran kullanılmaz (bordro kuralından) ve alanlar salt okunurdur
   const sgkOff = sgkOffLegal(
     Object.fromEntries(Object.entries(ratesByMonth).map(([m, x]) => [m, x.isverenSgk])),
-    effectiveMonths.months.filter((m) => legalMonths[m] !== true),
+    sgkRateMonths(effectiveMonths.months, legalMonths),
     closedAll,
     sgkLegal.rate,
   );
