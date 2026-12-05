@@ -231,7 +231,7 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
 
   /** Ekrandaki düğmenin gönderdiği: açık dönem ve kapatan sayımın ayı (ekran okunduğu gibi) */
   const screen = async (branchId: string) => {
-    const seal = (await reader.loadLedgerView(branchId)).seal;
+    const seal = (await reader.loadLedgerView(branchId, undefined, { seal: true })).seal;
     return { branchId, periodId: seal?.periodId ?? 0, closingMonth: seal?.closingMonth ?? "" };
   };
   const periods = (branchId: string) => db.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.branchId, branchId)).orderBy(asc(s.stockLedgerPeriods.id));
@@ -325,7 +325,7 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     ]);
     at("2026-12-31T20:00:00+03:00");
     // Ekranın düğmesi basılamaz (kapatan sayım yok); çekirdek de yazmaz
-    assert.match(sealButtonIssue((await reader.loadLedgerView("tuzla")).seal) ?? "", /tam bir ay sonu sayımı yok/, "Aralık bitmedi");
+    assert.match(sealButtonIssue((await reader.loadLedgerView("tuzla", undefined, { seal: true })).seal) ?? "", /tam bir ay sonu sayımı yok/, "Aralık bitmedi");
     const early = await core.sealLedgerPeriod("tuzla", { by: "Yönetici", manual: true });
     assert.equal(early.status, "bekliyor");
     assert.match(early.status === "bekliyor" ? early.reason : "", /tam bir ay sonu sayımı yok/);
@@ -483,7 +483,7 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
   test("ikinci mühür hiçbir şey yazmaz (yeni dönemi kapatacak sayım yok)", async () => {
     at("2027-01-12T12:00:00+03:00");
     const n = await moveCount();
-    assert.match(sealButtonIssue((await reader.loadLedgerView("tuzla")).seal) ?? "", /tam bir ay sonu sayımı yok/);
+    assert.match(sealButtonIssue((await reader.loadLedgerView("tuzla", undefined, { seal: true })).seal) ?? "", /tam bir ay sonu sayımı yok/);
     assert.equal((await core.sealLedgerPeriod("tuzla", { by: core.AUTO_SEALER })).status, "bekliyor");
     assert.equal(await moveCount(), n);
     assert.equal((await periods("tuzla")).length, 2);

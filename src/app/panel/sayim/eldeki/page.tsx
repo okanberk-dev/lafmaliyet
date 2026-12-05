@@ -136,7 +136,8 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
       </>
     );
   }
-  const view = await loadLedgerView(branch.id);
+  // Mühür durumu (Dönem mührü kartı) yalnız bu sayfada istenir: kapatan sayım, engelin ön denetimi, bekleyen kayıtlar
+  const view = await loadLedgerView(branch.id, new Date(), { seal: true });
   const { current, opening, lines, start, outflows } = view;
   // Fatura kalemine yapay zekâ önerisi (ST1-AI): bağlanmamış, çarpanı ya da birimi bekleyen kalemlerin saklı önerileri (istek gitmez)
   const lineAi = await lineAiPage([...new Set(view.pending.filter((e) => isLineAiKind(e.kind)).map((e) => e.key))]);

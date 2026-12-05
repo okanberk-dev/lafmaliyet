@@ -106,8 +106,23 @@ export type SealWait = "kesinlesmedi" | "gecici" | "engel";
  * Maliyeti okunamayan gelen transferin engel metni (sunucu ve ekran aynı cümleyi kullanır): hangi şubeden, hangi gün, neden ve
  * ne yapılacağı. Rakam yok
  */
-export function sealBlockedText(a: { from: string; date: string; more: number }): string {
+/** Mührü durduran engel: maliyeti okunamayan ilk gelen transferin gönderen şubesi (adı), günü ve kalan transfer sayısı */
+export interface SealBlocker {
+  from: string;
+  date: string;
+  more: number;
+}
+
+export function sealBlockedText(a: SealBlocker): string {
   return `Bu dönemde ${a.from} şubesinden gelen transfer var (${dateTR(a.date)}${a.more > 0 ? ` ve ${a.more} transfer daha` : ""}) ve gönderen şubenin o günü artık güncel döneminde değil (sürekli stok durdurulup yeniden başlatıldı ya da çıkış o günün mühürlü kaydında yok): transferin maliyeti okunamıyor. Bu kendiliğinden düzelmez: dönem, o transfer iptal edilince mühürlenir (Stok sayımı › Mal girişi › Son kayıtlar, yönetici).`;
+}
+
+/**
+ * Engelin KISA satırı (sabah işinin hatası; zil 200, sabah e-postası 300 karakterde keser): ne olduğu ve ne yapılacağı,
+ * şube adı hariç (adımı şubeyle başlatır). Uzun açıklama (`sealBlockedText`) adımın notunda, Günlük işler'de ve kartta
+ */
+export function sealBlockedShort(a: SealBlocker): string {
+  return `dönem mühürlenemiyor; ${a.from} şubesinden gelen ${dateTR(a.date)}${a.more > 0 ? ` (+${a.more})` : ""} transferinin maliyeti okunamıyor. Transfer iptal edilince mühürlenir (Mal girişi › Son kayıtlar).`;
 }
 
 /** Kapatan dönemin (açılış günü – kapatan sayımın ayının son günü) bekleyen kayıtları: onay penceresi sayılarıyla söyler */

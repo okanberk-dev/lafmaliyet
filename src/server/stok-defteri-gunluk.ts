@@ -5,7 +5,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { BRANCH_PARAM } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { monthLabel } from "@/lib/format";
-import { ledgerWorkByDate, STOCK_LEDGER_PATH } from "@/lib/stok-defteri";
+import { ledgerWorkByDate, sealBlockedShort, STOCK_LEDGER_PATH } from "@/lib/stok-defteri";
 import { logActivity } from "@/server/actions/log";
 import { listBranches } from "@/server/branches";
 import { loadClosedPeriods } from "@/server/closed-period";
@@ -52,8 +52,10 @@ export interface LedgerDailyBranch {
   next: string | null;
   /** Geçici bekleyiş (yarış, kilit süresi): nedeni; not, ertesi sabah yeniden */
   waiting: string | null;
-  /** Kendiliğinden çözülmeyen engel: nedeni ve ne yapılacağı; adım hata */
+  /** Kendiliğinden çözülmeyen engel: uzun açıklama (adımın notu, kartla aynı cümle) */
   blocked: string | null;
+  /** Engelin kısa satırı (adımın hatası: zil ve e-posta keser; ne olduğu ve ne yapılacağı, şube adı hariç) */
+  blockedShort: string | null;
   /** Yapılacak iş vardı ama süre başlatmaya yetmedi (not, sonraki koşuda) */
   late: boolean;
   /** Şu an sürmekte olan iş (bitince null): adım beklenmeden yazılırsa hangi işin sürdüğü */
@@ -92,7 +94,7 @@ export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt
     if (!work.freeze && !work.seal) continue;
     const { branchId } = row;
     const name = names.get(branchId) ?? branchId;
-    const out: LedgerDailyBranch = { branchId, branch: name, frozen: null, sealed: null, next: null, waiting: null, blocked: null, late: false, busy: null, error: null };
+    const out: LedgerDailyBranch = { branchId, branch: name, frozen: null, sealed: null, next: null, waiting: null, blocked: null, blockedShort: null, late: false, busy: null, error: null };
     run.branches.push(out);
     try {
       if (work.freeze) {
@@ -140,6 +142,7 @@ export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt
         });
       } else if (res.status === "bekliyor" && res.wait === "engel") {
         out.blocked = res.reason;
+        out.blockedShort = sealBlockedShort(res.blocker);
       } else if (res.status === "bekliyor" && res.wait === "gecici") {
         out.waiting = res.reason;
       }
@@ -155,8 +158,9 @@ export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt
 /**
  * Kendiliğinden yazılan açılış dondurma ya da mühür: işlem geçmişi ("Sistem") ve yöneticilere bildirim (var olan yol: bildirim
  * kaydı `notification_log`, Ödemeler › Son gönderimler'de görünür; etkin yöneticilerin bildirim açık cihazlarına, hatırlatıcı
- * konusuyla telefon bildirimi). Kayıt anahtarı dönem başınadır: aynı dönem için ikinci bildirim gitmez. Hata fırlatmaz:
- * düşerse günlüğe yazılır, açılış ya da mühür başarı sayılır
+ * konusuyla telefon bildirimi). Kayıt anahtarı dönem başınadır: aynı dönem için ikinci bildirim gitmez (kayıt bu yüzden
+ * bildirimden ÖNCE yazılır). Bildirim hata verirse ya da hiçbir cihaza gidemezse kayıt `ok: false` ve nedeniyle güncellenir
+ * (Son gönderimler "gitti" demesin). Hata fırlatmaz: düşerse günlüğe yazılır, açılış ya da mühür başarı sayılır
  */
 async function announce(db: DB, a: { branchId: string; key: string; action: string; detail: string; title: string; body: string }): Promise<void> {
   try {
@@ -164,12 +168,13 @@ async function announce(db: DB, a: { branchId: string; key: string; action: stri
   } catch (e) {
     console.error("[stok-defteri] günlük iş: işlem geçmişine yazılamadı", { branchId: a.branchId, error: (e as Error).message });
   }
+  let claimed: { id: number } | undefined;
   try {
-    const [claimed] = await db
+    [claimed] = await db
       .insert(s.notificationLog)
       .values({ key: a.key, channel: "push", subject: a.title, recipients: "(yöneticiler)", ok: true, branchId: a.branchId })
       .onConflictDoNothing()
-      .returning({ key: s.notificationLog.key });
+      .returning({ id: s.notificationLog.id });
     if (!claimed) return;
     const admins = await db
       .select({ id: s.users.id })
@@ -177,8 +182,20 @@ async function announce(db: DB, a: { branchId: string; key: string; action: stri
       .where(and(eq(s.users.role, "admin"), eq(s.users.active, true)));
     if (!admins.length) return;
     const url = `${STOCK_LEDGER_PATH}?${BRANCH_PARAM}=${encodeURIComponent(a.branchId)}`;
-    await sendPush("reminders", { kind: "reminders", title: a.title, body: a.body, url, tag: a.key }, { userIds: admins.map((u) => u.id), ttl: 24 * 3600, urgency: "normal" });
+    const r = await sendPush("reminders", { kind: "reminders", title: a.title, body: a.body, url, tag: a.key }, { userIds: admins.map((u) => u.id), ttl: 24 * 3600, urgency: "normal" });
+    if (r.failed > 0 && r.sent === 0) await markFailed(db, claimed.id, `${r.failed} cihaza gönderilemedi`);
   } catch (e) {
-    console.error("[stok-defteri] günlük iş: bildirim gönderilemedi", { branchId: a.branchId, error: (e as Error).message });
+    const error = (e as Error).message || "bilinmeyen hata";
+    console.error("[stok-defteri] günlük iş: bildirim gönderilemedi", { branchId: a.branchId, error });
+    if (claimed) await markFailed(db, claimed.id, error);
+  }
+}
+
+/** Bildirim kaydını gitmedi olarak işaretler (hata fırlatmaz: kayıt da yazılamazsa yalnız günlüğe) */
+async function markFailed(db: DB, id: number, error: string): Promise<void> {
+  try {
+    await db.update(s.notificationLog).set({ ok: false, error: error.slice(0, 300) }).where(eq(s.notificationLog.id, id));
+  } catch (e) {
+    console.error("[stok-defteri] günlük iş: bildirim kaydı güncellenemedi", { id, error: (e as Error).message });
   }
 }

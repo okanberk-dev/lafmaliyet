@@ -328,7 +328,8 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
 - **Ne yapar:** ay sonu sayımı kesinleşince şubenin stok dönemi kapanır: dönemin hareketleri ve sayım farkı (sayılan − beklenen)
   saklanır, yeni dönem o sayımla açılır. Mühürlü dönemin rakamları sonradan değişmez. Tuzla ve Marina ayrı ayrı mühürlenir.
 - **Henüz yok:** mühürden sonra sayım değişirse "Yeniden mühürle", Stok farkı raporu ve mutabakat kartı sonraki adımlardır.
-  "Yeniden mühürle" ilk kendiliğinden mühürden (11 Ocak 2027 sabahı) önce gelecek.
+  "Yeniden mühürle" ilk mühürden önce gelecek. İlk mühür en erken 1 Ocak 2027: Aralık sayımı tamsa yönetici düğmeye basabilir, ya
+  da Aralık Dönem kapanışı'ndan kapatılırsa ertesi sabah günlük iş mühürler. Kimse dokunmazsa 11 Ocak 2027 sabahı.
 
 ### Sabah işinde kendiliğinden mühür
 
@@ -341,7 +342,8 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   sayım sonradan düzeltilse de değişmez. Mühürlü dönem de öyle: mühürden sonra sayımdaki düzeltme o döneme yansımaz.
 - **Bildirim:** kendiliğinden yazılan her açılış dondurma ve mühür işlem geçmişine "Sistem" adıyla yazılır ve yöneticilere telefon
   bildirimi gider ("Tuzla: Aralık 2026 stok dönemi kendiliğinden mühürlendi"; hatırlatıcı bildirimi açık cihazlara). Kaydı Ödemeler
-  › Son gönderimler'de görünür. Başarılı mühür zile düşmez.
+  › Son gönderimler'de görünür; bildirim hiçbir cihaza gidemezse orada "gitmedi" yazar. Elle mühür (Dönemi mühürle) bildirim
+  göndermez. Başarılı mühür zile düşmez.
 - **Süre:** sabah işinin süresi yetmezse yapılacak iş sonraki koşuya kalır, satırda "süre yetmedi, sonraki koşuda" notu yazar (hata
   değil). Yapılacak işi olmayan sabah her zaman tamamdır. Yazılan mühür hiçbir zaman hata sayılmaz. Mühür sürerken süre biterse not
   o işin sürdüğünü söyler; sonucu ertesi sabah görünür, mühür iki kez yazılmaz.
@@ -353,8 +355,9 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   tamam sayılır, ertesi sabah yeniden bakılır.
 - **Engel (hata):** kendiliğinden düzelmeyen neden. Bugün tek örneği: dönemde, sürekli stoğu durdurulup yeniden başlatılan (ya da
   o günün çıkışı mühürlü kaydında olmayan) şubeden gelen transfer var ve maliyeti okunamıyor. Sabah işi "kısmen" olur (zil ve
-  e-posta); ileti şubeyi, nedeni ve ne yapılacağını söyler: o transfer iptal edilince (Stok sayımı › Mal girişi › Son kayıtlar,
-  yönetici) dönem mühürlenir. Kart ve onay penceresi bu durumda "kendiliğinden mühürlenir" demez; düğme basılamaz ve aynı nedeni
+  e-posta); kısa ileti şubeyi, hangi transfer olduğunu ve ne yapılacağını söyler ("Marina: dönem mühürlenemiyor; Tuzla şubesinden
+  gelen 15.05.2027 transferinin maliyeti okunamıyor. Transfer iptal edilince mühürlenir (Mal girişi › Son kayıtlar)."), uzun
+  açıklama Günlük işler'de ve kartta. O transfer iptal edilince (Stok sayımı › Mal girişi › Son kayıtlar, yönetici) dönem mühürlenir. Kart ve onay penceresi bu durumda "kendiliğinden mühürlenir" demez; düğme basılamaz ve aynı nedeni
   yazar.
 - Bir şubenin hatası öbür şubeyi durdurmaz; sabah işinin öteki adımları etkilenmez. "Kısmen" iletisinde önce hatalar, sonra
   "Bilgi:" ile notlar yazar.

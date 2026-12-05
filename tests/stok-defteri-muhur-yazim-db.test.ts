@@ -224,7 +224,7 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
   const entryCount = async () => (await db.select({ n: sql<number>`count(*)::int` }).from(s.stockEntries))[0].n;
   /** Ekrandaki düğmenin gönderdiği: açık dönem ve kapatan sayımın ayı (ekran okunduğu gibi) */
   const screen = async (branchId: string) => {
-    const seal = (await reader.loadLedgerView(branchId)).seal;
+    const seal = (await reader.loadLedgerView(branchId, undefined, { seal: true })).seal;
     return { branchId, periodId: seal?.periodId ?? 0, closingMonth: seal?.closingMonth ?? "" };
   };
   const periods = (branchId: string) => db.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.branchId, branchId)).orderBy(asc(s.stockLedgerPeriods.id));

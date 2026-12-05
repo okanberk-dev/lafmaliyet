@@ -149,7 +149,7 @@ describe("sürekli stok: transfer değerleme farkı (dördüncü ön koşul)", {
     entries.addStockTransfer({ fromBranchId: from, toBranchId: to, date, lines: [{ ingredientId: coffee, qty: kg, unit: "KG", factor: 1000, amount: null }], note: null, clientKey: crypto.randomUUID() });
   const seal = async (branchId: string) => {
     // Ekrandaki düğmenin gönderdiği: açık dönem ve kapatan sayımın ayı
-    const st = (await reader.loadLedgerView(branchId)).seal;
+    const st = (await reader.loadLedgerView(branchId, undefined, { seal: true })).seal;
     const r = await ledger.sealStockLedger({ branchId, periodId: st?.periodId ?? 0, closingMonth: st?.closingMonth ?? "" });
     assert.equal(r.ok, true, !r.ok ? r.error : "");
   };

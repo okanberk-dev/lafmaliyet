@@ -103,9 +103,10 @@ export async function stopStockLedger(input: { branchId: string }) {
  * Yalnız defterin kendi tablolarına yazar; hiçbir ayın rakamı değişmez. Yalnız yönetici (müdür ve personel çağıramaz).
  *
  * Düğme (Eldeki stok › Dönem mührü, ST1-6 dilim 2b) ekranda gösterilen açık dönemin kimliğini (`periodId`) ve kapatan sayımın
- * ayını (`closingMonth`) gönderir; ikisi de ZORUNLU. Sunucu mühürleyeceği dönem ve ayla aynı olduğunu kilidin içinde doğrular:
- * çift tıklama ya da arada başka bir mühür ikinci bir dönemi mühürlemez ("zaten mühürlendi"), arada değişen sayım ekranın
- * söylemediği bir ayı mühürlemez ("Ekrandaki dönem değişti; sayfayı yenileyin"). Mühürlenemezse (`bekliyor`: engel, kilit
+ * ayını (`closingMonth`) gönderir; ikisi de ZORUNLU. Sunucu ağır hesaptan önce mühürleyeceği dönem ve ayla aynı olduğuna bakar:
+ * bayat sayfa ikinci bir dönemi ("zaten mühürlendi"), arada değişen sayım ekranın söylemediği bir ayı mühürlemez ("Ekrandaki
+ * dönem değişti; sayfayı yenileyin"). Çift tıklamada ikinci istek kilidi bekler; kilidin içinde dönemin hâlâ açık olduğu yeniden
+ * denetlenir, ilki mühürlediyse "zaten mühürlendi". Mühürlenemezse (`bekliyor`: engel, kilit
  * süresi, okunurken değişen dönem) neden kullanıcıya döner; yeniden denenmez
  */
 export async function sealStockLedger(input: { branchId: string; periodId: number; closingMonth: string }) {

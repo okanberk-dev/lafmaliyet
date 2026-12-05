@@ -42,6 +42,7 @@ import {
   type LedgerOutflows,
   type LedgerSealState,
   type LedgerSealSummary,
+  type SealBlocker,
   type OnHandLine,
   type PendingEntry,
   type RecipelessLine,
@@ -177,16 +178,17 @@ export async function unreadableSourceTransfers(branchId: string, startsOn: stri
 
 /**
  * Mührü durduran, kendiliğinden çözülmeyen engel (ST1-6; tek tanım): dönemin `[startsOn, endsOn]` günlerinde maliyeti
- * okunamayan gelen transfer varsa sade metni (`sealBlockedText`: hangi şubeden, hangi gün, ne yapılacağı), yoksa null. Mühür
+ * okunamayan gelen transfer varsa ilkinin gönderen şubesi (adı), günü ve kalan sayısı (metinleri `sealBlockedText` uzun,
+ * `sealBlockedShort` sabah işinin kısa satırı), yoksa null. Mühür
  * (src/server/stok-defteri-muhur.ts sealLedgerPeriod; `bekliyor` türü `engel`) ve Eldeki stok'un mühür durumu (`LedgerView.seal`)
  * ikisi de bunu çağırır: ekran ile mühür aynı kuralla karar verir
  */
-export async function sealBlocker(branchId: string, startsOn: string, endsOn: string, now: Date, db: DB = getDb()): Promise<string | null> {
+export async function sealBlocker(branchId: string, startsOn: string, endsOn: string, now: Date, db: DB = getDb()): Promise<SealBlocker | null> {
   const blocked = await unreadableSourceTransfers(branchId, startsOn, endsOn, now, db);
   if (!blocked.length) return null;
   const names = new Map((await listBranches(db)).map((b) => [b.id, b.name]));
   const first = blocked[0];
-  return sealBlockedText({ from: names.get(first.fromBranch) ?? first.fromBranch, date: first.date, more: blocked.length - 1 });
+  return { from: names.get(first.fromBranch) ?? first.fromBranch, date: first.date, more: blocked.length - 1 };
 }
 
 /** Eldeki stok ekranının ve başlatma eyleminin verisi */
@@ -271,6 +273,12 @@ export interface LedgerViewOptions {
    * bu kesimle okunur (çıkan şubenin sayım durumuna ve düğmeye basılan güne bakılmaz); verilmezse bugüne kadar
    */
   through?: string;
+  /**
+   * true: açık dönemin mühür durumu da hesaplanır (`seal`: kapatan sayım, kesinleşme, engelin ön denetimi, bekleyen kayıtlar).
+   * Yalnız Eldeki stok'un yönetici sayfası ister (ve sınamalar); öbür okuyucular (kartlar, Tahmini stok, asistan, eylemler) mühür
+   * durumuna bakmaz, ek sorgu (kapalı aylar, engelin transfer taraması) yapılmaz, `seal` null
+   */
+  seal?: boolean;
 }
 
 /**
@@ -406,13 +414,14 @@ export async function loadLedger(branchId: string, now: Date = new Date(), opts:
   const pendingList = rawPending ? buildPendingEntries(rawPending) : [];
   // Mühür durumu: sealLedgerPeriod'un kullandığı kapatan sayım, kesinleşme kuralı (yöneticinin mührü sayılmaz) ve engelin ön
   // denetimiyle aynı (`sealBlocker`: kural tek yerde; engel varken kart kendiliğinden mühür vaat etmez, düğme basılamaz). Mührün
-  // kendi okuması (`through`) ve karşı şubenin iç okuması (`transferCosts: false`) engeli hesaplamaz
+  // durumu yalnız isteyene (`opts.seal`: Eldeki stok); mührün kendi okuması ve karşı şubenin iç okuması istemez
   let seal: LedgerSealState | null = null;
-  if (open) {
+  if (open && opts.seal) {
     const closingMonth = periodClosingCount(branchId, open.openingCountMonth, model, thisDay(now));
     const finality = closingMonth ? countFinality({ month: closingMonth, today: thisDay(now), closedMonths: Object.keys((await loadClosedPeriods()).months) }) : null;
     const endsOn = closingMonth ? sealEndsOn(closingMonth) : null;
-    const blocked = endsOn && opts.through === undefined && opts.transferCosts !== false ? await sealBlocker(branchId, open.startsOn, endsOn, now) : null;
+    const blocker = endsOn ? await sealBlocker(branchId, open.startsOn, endsOn, now) : null;
+    const blocked = blocker ? sealBlockedText(blocker) : null;
     // Bekleyen kayıtlar kapatan dönemin günlerinde (ilk günleri kapanış ayının son gününe kadar): onay penceresi sayılarıyla söyler
     const pending = endsOn
       ? {

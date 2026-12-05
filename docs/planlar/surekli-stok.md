@@ -896,8 +896,9 @@ panelin yayınını durdurmaz ama dilim 2b'den önce yapılır:
 
 **Dilim 6-2 yapıldı (5 Aralık 2026, sürüm 0.51.0; göç yok).** Birleştirme koşulu: madde 5 (kasanın `donem` metni) iki şubenin
 kasasında kurulu ve bağımsız inceleme.
-- **6-3 önce gelir:** "Yeniden mühürle" (dilim 6-3) ilk kendiliğinden mühürden, yani **11 Ocak 2027 sabahından önce** yayına
-  çıkmalı: o sabah Aralık dönemleri mühürlenir ve mühürden sonra sayımdaki düzeltmeyi deftere taşıyan başka yol yok. 11 Aralık'ta
+- **6-3 önce gelir:** "Yeniden mühürle" (dilim 6-3) **ilk mühürden önce** yayına çıkmalı: mühürden sonra sayımdaki düzeltmeyi
+  deftere taşıyan başka yol yok. İlk mühür **en erken 1 Ocak 2027**: Aralık sayımı tamsa yönetici o gün düğmeye basabilir, ya da
+  Aralık Dönem kapanışı'ndan (1–10 Ocak) kapatılırsa ertesi sabah günlük iş mühürler. Kimse dokunmazsa 11 Ocak 2027 sabahı. 11 Aralık'ta
   dondurulan açılış, Kasım sayımı sonradan değişse de değişmez (§6.3, §10.1); bu kullanıcı belgesinde de yazar.
 - **Günlük iş** (`src/server/stok-defteri-gunluk.ts` `runLedgerDailyStep`; `/api/cron/gunluk`): açık dönemler şube kimliği
   sırasıyla; önce ucuz ön bakış (`ledgerWorkByDate`: dönem satırı ve kapalı aylar, model yok), yapılacak işi olmayan şubeye
@@ -907,7 +908,8 @@ kasasında kurulu ve bağımsız inceleme.
 - **`bekliyor` türleri** (`SealWait`, yapılandırılmış alan; metin eşleştirme yok): `kesinlesmedi` (kapatan sayım yok ya da
   kesinleşmedi; olağan, yazılmaz), `gecici` (okunurken değişen dönem, bu arada donan açılış, değişen elle hareket damgası, bu arada
   mühürlenen karşı şube, kilit süresi; adımın notu, ertesi sabah yeniden), `engel` (maliyeti okunamayan gelen transfer; kendiliğinden
-  kalkmaz). Engel adımı **hata** yapar (iş "kısmen": zil ve e-posta); ileti şube, neden ve ne yapılacağı. Aynı ön denetim
+  kalkmaz). Engel adımı **hata** yapar (iş "kısmen": zil ve e-posta); hata satırı KISA (`sealBlockedShort`: şube, gönderen şube ve
+  gün, ne yapılacağı; zil 200, e-posta 300 karakterde keser), uzun açıklama (`sealBlockedText`) adımın notunda ve kartta. Aynı ön denetim
   (`sealBlocker`) `LedgerView.seal.blocked`'ı da doldurur: kart ve pencere "kendiliğinden mühürlenir" demez, düğme basılamaz ve aynı
   nedeni yazar. Kural tek yerde (`unreadableSourceTransfers`).
 - **Süre:** jobStart + 40 sn'den sonra yeni açılış dondurmaya ya da mühre başlanmaz; yapılacak işi olan şube "süre yetmedi, sonraki
@@ -918,14 +920,19 @@ kasasında kurulu ve bağımsız inceleme.
   Kilit süresi dolunca (55P03) fırlatmaz, `gecici` döner.
 - **Bildirim:** her kendiliğinden açılış dondurma ve mühür işlem geçmişine "Sistem" adıyla ve var olan bildirim yoluyla (anahtar
   `stok-acilis:<dönem>` / `stok-muhur:<dönem>`, `notification_log`; etkin yöneticilere `reminders` konusuyla telefon bildirimi). Göç
-  yok. Başarılı mühür zile düşmez (zil veriden hesaplanır, saklı zil satırı yok). İkisi mühürden ayrı sarılır: düşerse mühür başarıdır.
+  yok. Kayıt tekillik için bildirimden önce `ok: true` yazılır; `sendPush` hata verir ya da hiçbir cihaza gidemezse `ok: false` ve
+  nedeniyle güncellenir. Elle mühür bildirim göndermez (yönetici zaten ekrandadır). Başarılı mühür zile düşmez (zil veriden
+  hesaplanır, saklı zil satırı yok). İkisi mühürden ayrı sarılır: düşerse mühür başarıdır.
 - **İş sağlığı** (`src/lib/job-health.ts` `stokDefteriStep`): hatalar (engel, hata) ve notlar (donduruldu, mühürlendi, sıradaki,
   geçici bekliyor, süre yetmedi, sürüyordu) ayrı; kod en önemli sonuç (hata > mühürlendi > bekliyor > donduruldu > süre yetmedi).
   `dailyOutcome`: "kısmen" iletisinde önce hatalar, sonra "Bilgi:" ile notlar.
 - **Düğme** (Eldeki stok › Dönem mührü kartı; `SealLedgerButton`): yalnız yönetici; sayfanın tek kapısı `adminActor` (öbür
   yönetici ekranlarıyla aynı), eylem `requireAdmin`. "Tümü"de sayfa önce şube sorar (§11.1, K8). Kapatan tam sayım yoksa ya da engel
-  varsa basılamaz, nedeni kartta. Eylem `periodId` ve `closingMonth` ister (ikisi zorunlu); sunucu kilidin içinde karşılaştırır,
-  uyuşmazsa yazmaz ("Ekrandaki dönem değişti; sayfayı yenileyin."). Onay metni saf `sealConfirmText`: şube, günler, bekleyen
+  varsa basılamaz, nedeni kartta. Mühür durumu (`LedgerView.seal`: engelin taraması, kapalı aylar, bekleyen kayıtlar) yalnız bu
+  sayfada istenir (`loadLedgerView(…, { seal: true })`); öbür okuyucular (kartlar, Tahmini stok, asistan, eylemler) ek sorgu yapmaz.
+  Eylem `periodId` ve `closingMonth` ister (ikisi zorunlu); sunucu ağır hesaptan önce karşılaştırır, uyuşmazsa yazmaz ("Ekrandaki
+  dönem değişti; sayfayı yenileyin."). Kilidin içinde dönemin hâlâ açık olduğu, açılışın, elle hareket damgasının ve karşı şube
+  damgasının değişmediği yeniden denetlenir (çift tıklamada ikinci istek "zaten mühürlendi"). Onay metni saf `sealConfirmText`: şube, günler, bekleyen
   kayıtlar (`sealPendingLine`: bekleyen giriş, bekleyen satış, gün sonu gelmeyen gün; hepsi sıfırsa satır yok), yazım ve iptal
   yasağı, personelin sayımı, geri alınamaz; engel varsa kendiliğinden mühür satırı yok. Dönem kapanışının "Ayı kapat" penceresi ay
   kapanınca sayımın kesinleştiğini ve defterin açılışının donduğunu ya da dönemin mühürlendiğini söyler.

@@ -61,6 +61,9 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
   const sealCalls: string[] = [];
   const override = new Map<string, (opts: { by: string; now?: Date; db?: DB }) => Promise<unknown>>();
   let realCore: typeof import("../src/server/stok-defteri-muhur");
+  /** Telefon bildirimi: deneme bir başlık için düşürebilir ya da cihaza gidemedi diyebilir (varsayılan: gerçek gönderim) */
+  type Push = typeof import("../src/server/push/send").sendPush;
+  let pushImpl: ((...a: Parameters<Push>) => ReturnType<Push>) | null = null;
 
   const at = (iso: string) => {
     mock.timers.reset();
@@ -104,6 +107,9 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
         return u;
       },
     });
+    const pushPath = require.resolve("../src/server/push/send");
+    const realPush = require(pushPath) as typeof import("../src/server/push/send");
+    stub(pushPath, { ...realPush, sendPush: (...a: Parameters<Push>) => (pushImpl ?? realPush.sendPush)(...a) });
     // Mühür çekirdeği: çağrılar sayılır; deneme için bir şubenin sonucu yerine geçer (hata ya da bekliyor)
     const corePath = require.resolve("../src/server/stok-defteri-muhur");
     realCore = require(corePath) as typeof import("../src/server/stok-defteri-muhur");
@@ -245,7 +251,24 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
 
   test("11 Aralık 08:30: iki şubenin açılışı dondurulur (şube kimliği sırası), Sistem adıyla geçmişe ve bildirim kaydına; ikinci koşu hiçbir şey yazmaz", async () => {
     at("2026-12-11T08:30:00+03:00");
-    const r = await run();
+    // Defter kilidi başka işlemdeyken açılış dondurma beklemez: kilit süresi geçici bekleyiş, hiçbir şey yazılmaz
+    const untouched = await snapshot();
+    const busy = await holdingLock("marina", () => core.finalizeLedgerOpening("marina", { lockWaitMs: 200 }));
+    assert.deepEqual(busy, { status: "bekliyor", reason: core.LEDGER_BUSY_TEXT, wait: "gecici" });
+    assert.equal(await snapshot(), untouched, "açılış donmadı, geçmişe ve bildirime yazılmadı");
+    // Marina'nın bildirimi düşer, Tuzla'nınki bir cihaza gider: Son gönderimler Marina'yı "gitmedi" gösterir, açılış yine başarı
+    pushImpl = async (_topic, msg) => {
+      if (msg.title.startsWith("Marina")) throw new Error("bildirim düştü (deneme)");
+      return { sent: 1, removed: 0, failed: 1 };
+    };
+    const quiet = mock.method(console, "error", () => {});
+    let r: Awaited<ReturnType<typeof run>>;
+    try {
+      r = await run();
+    } finally {
+      quiet.mock.restore();
+      pushImpl = null;
+    }
     assert.deepEqual(brief(r), [
       ["marina", "2026-11", null, null, null, null, false, null],
       ["tuzla", "2026-11", null, null, null, null, false, null],
@@ -265,6 +288,13 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
       [`stok-acilis:${m.id}`, "Marina: Kasım 2026 stok açılışı kesinleşti", "marina"],
       [`stok-acilis:${t.id}`, "Tuzla: Kasım 2026 stok açılışı kesinleşti", "tuzla"],
     ]);
+    assert.deepEqual(
+      (await db.select().from(s.notificationLog).orderBy(asc(s.notificationLog.id))).map((n) => [n.branchId, n.ok, n.error]),
+      [
+        ["marina", false, "bildirim düştü (deneme)"],
+        ["tuzla", true, null],
+      ],
+    );
     assert.deepEqual(stokDefteriStep(r), { code: "frozen", note: "Marina: açılış sayımı (Kasım 2026) kesinleşti · Tuzla: açılış sayımı (Kasım 2026) kesinleşti" });
     // İkinci koşu (aynı gün)
     const before = await snapshot();
@@ -276,7 +306,7 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
 
   test("5 Ocak: Aralık bitti, sayım tam ama kesinleşmedi: günlük iş inmez; düğme basılabilir, bekleyen kayıtlar sayılır", async () => {
     at("2026-12-20T12:00:00+03:00");
-    const mid = (await reader.loadLedgerView("tuzla")).seal;
+    const mid = (await reader.loadLedgerView("tuzla", undefined, { seal: true })).seal;
     assert.equal(mid?.closingMonth, null, "Aralık bitmedi: kapatan sayım yok");
     assert.deepEqual(mid?.pending, { entries: 0, sales: 0, missingDays: 0 }, "kapatan sayım yokken sayılmaz");
     // Aralık sayımı: Tuzla 5,5 KG, Marina 0,9 KG
@@ -288,7 +318,11 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
     assert.equal(stokDefteriStep(r), undefined);
     assert.deepEqual(sealCalls, [], "ön bakış: Aralık 11 Ocak'ta kesinleşir, çekirdeğe inilmedi");
     assert.equal(await snapshot(), before, "kesinleşmemiş sayımda hiçbir şey yazılmadı");
-    const view = await reader.loadLedgerView("tuzla");
+    const view = await reader.loadLedgerView("tuzla", undefined, { seal: true });
+    // Mühür durumunu istemeyen okuyucu (kartlar, Tahmini stok, asistan, eylemler): `seal` null, ek sorgu yok; geri kalan aynı
+    const plain = await reader.loadLedgerView("tuzla");
+    assert.equal(plain.seal, null);
+    assert.equal(JSON.stringify({ ...plain, seal: undefined }), JSON.stringify({ ...view, seal: undefined }), "mühür durumu dışında çıktı aynı");
     const [t] = await periods("tuzla");
     // Elle: Aralık'ta Tuzla'nın gün sonu yalnız 5 Aralık'ta geldi: 31 − 1 = 30 gün gün sonu yok; fatura deftere girdi, satış ürüne bağlı
     assert.deepEqual(view.seal, {
@@ -335,12 +369,15 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
     assert.equal(await snapshot(), before);
 
     override.set("marina", () => Promise.reject(new Error("bağlantı koptu (deneme)")));
+    // Tuzla'nın mühür bildirimi hiçbir cihaza gidemez: kayıt "gitmedi", mühür yine başarı
+    pushImpl = async () => ({ sent: 0, removed: 0, failed: 2 });
     const errors = mock.method(console, "error", () => {});
     let r: Awaited<ReturnType<typeof run>>;
     try {
       r = await run();
     } finally {
       errors.mock.restore();
+      pushImpl = null;
     }
     assert.deepEqual(brief(r), [
       ["marina", null, null, null, null, null, false, "bağlantı koptu (deneme)"],
@@ -371,6 +408,8 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
     assert.equal(Number((await db.execute(sql`select count(*)::int as n from stock_ledger_moves where branch_id = 'marina'`))[0].n), 0);
     assert.deepEqual((await systemLog()).at(-1), ["Sürekli stok dönemi mühürlendi", "tuzla", "Tuzla · Kasım 2026 → Aralık 2026 sayımı; kendiliğinden (günlük iş)"]);
     assert.deepEqual((await notices()).at(-1), [`stok-muhur:${old.id}`, "Tuzla: Aralık 2026 stok dönemi kendiliğinden mühürlendi", "tuzla"]);
+    const [lastNotice] = await db.select().from(s.notificationLog).where(eq(s.notificationLog.key, `stok-muhur:${old.id}`));
+    assert.deepEqual([lastNotice.ok, lastNotice.error], [false, "2 cihaza gönderilemedi"]);
     const step = stokDefteriStep(r)!;
     assert.deepEqual(step, { code: "error", error: "Marina: hata: bağlantı koptu (deneme)", note: "Tuzla: dönem Aralık 2026 sayımıyla mühürlendi" });
     const outcome = outcomeOf(step);
@@ -399,7 +438,7 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
     at("2027-02-12T08:30:00+03:00");
     // Marina'nın Aralık'ı ve Ocak'ı mühürlenebilir. Ekranda Aralık dönemi açık
     const [decM] = await periods("marina");
-    const view = await reader.loadLedgerView("marina");
+    const view = await reader.loadLedgerView("marina", undefined, { seal: true });
     assert.equal(view.seal?.periodId, decM.id);
     assert.deepEqual([view.seal?.closingMonth, view.seal?.finality, view.seal?.blocked], ["2026-12", "pencere", null]);
     // Ekranın ayı sunucunun mühürleyeceği aydan farklı (bayat sayfa): yazılmaz
@@ -477,20 +516,21 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
     assert.equal(await snapshot(), settled);
   });
 
-  test("tek mühür kuralı: üç aylık birikim üç koşuda, her koşuda bir mühür; not sıradakini söyler, dördüncü koşu yazmaz", async () => {
+  test("tek mühür kuralı: birikim her koşuda bir mühür; not yalnız kesinleşmiş sıradakini söyler (tam ama kesinleşmemiş sayımda vaat yok), iş bitince yazmaz", async () => {
     // Şubat, Mart ve Nisan sayımları (değişiklik yok); iş 12 Mayıs'a kadar çalışmadı
     at("2027-04-30T20:00:00+03:00");
     for (const m of ["2027-02", "2027-03", "2027-04"]) {
       await months(m);
       await counts(m, 5.5, 0.9);
     }
-    at("2027-05-12T08:30:00+03:00");
-    const expected: [string, string | null][] = [
-      ["2027-02", "2027-03"],
-      ["2027-03", "2027-04"],
-      ["2027-04", null],
+    // 5 Mayıs: Şubat (11 Mart) ve Mart (11 Nisan) kesinleşti; Nisan sayımı TAM ama 11 Mayıs'ta kesinleşir. 12 Mayıs: Nisan da
+    const expected: [string, string, string | null][] = [
+      ["2027-05-05T08:30:00+03:00", "2027-02", "2027-03"],
+      ["2027-05-05T08:30:00+03:00", "2027-03", null],
+      ["2027-05-12T08:30:00+03:00", "2027-04", null],
     ];
-    for (const [sealed, next] of expected) {
+    for (const [day, sealed, next] of expected) {
+      at(day);
       const r = await run();
       assert.deepEqual(brief(r), [
         ["marina", null, sealed, next, null, null, false, null],
@@ -502,6 +542,12 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
         code: "sealed",
         note: `Marina: dönem ${label(sealed)} sayımıyla mühürlendi${tail} · Tuzla: dönem ${label(sealed)} sayımıyla mühürlendi${tail}`,
       });
+      if (sealed === "2027-03") {
+        // Nisan sayımı tam ama kesinleşmedi: bu sabah başka bir şey yok (ön bakış şubeye inmez)
+        const quiet = await snapshot();
+        assert.deepEqual(brief(await run()), []);
+        assert.equal(await snapshot(), quiet, "kesinleşmemiş Nisan için hiçbir şey yazılmadı");
+      }
     }
     assert.deepEqual(
       (await periods("tuzla")).map((p) => [p.status, p.openingCountMonth, p.closingCountMonth]),
@@ -538,7 +584,7 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
     // Ekran (kesinleşmeden önce de): engel, ne yapılacağı; düğme basılamaz, kendiliğinden mühür vaadi yok
     const engel =
       "Bu dönemde Tuzla şubesinden gelen transfer var (15.05.2027) ve gönderen şubenin o günü artık güncel döneminde değil (sürekli stok durdurulup yeniden başlatıldı ya da çıkış o günün mühürlü kaydında yok): transferin maliyeti okunamıyor. Bu kendiliğinden düzelmez: dönem, o transfer iptal edilince mühürlenir (Stok sayımı › Mal girişi › Son kayıtlar, yönetici).";
-    const early = (await reader.loadLedgerView("marina")).seal!;
+    const early = (await reader.loadLedgerView("marina", undefined, { seal: true })).seal!;
     assert.deepEqual([early.closingMonth, early.finality, early.blocked], ["2027-05", null, engel]);
     assert.equal(sealButtonIssue(early), engel);
     assert.equal(sealStateText(early), `Dönem Mayıs 2027 sayımıyla mühürlenemiyor, günlük iş de mühürlemez. ${engel}`);
@@ -554,9 +600,13 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
     assert.deepEqual(sealCalls, ["marina"], "Marina bir kez denendi; Tuzla'nın yeni döneminde kapatacak ay yok");
     assert.equal(JSON.stringify(await periods("marina")), marinaBefore, "Marina'ya hiçbir şey yazılmadı");
     const step = stokDefteriStep(r)!;
-    assert.deepEqual(step, { code: "error", error: `Marina: dönem mühürlenemiyor: ${engel}`, note: "Tuzla: açılış sayımı (Mayıs 2027) kesinleşti" });
+    // Hata KISA satır (şube, ne olduğu, ne yapılacağı); uzun açıklama notta
+    const short = "Marina: dönem mühürlenemiyor; Tuzla şubesinden gelen 15.05.2027 transferinin maliyeti okunamıyor. Transfer iptal edilince mühürlenir (Mal girişi › Son kayıtlar).";
+    assert.deepEqual(step, { code: "error", error: short, note: `Marina: engel: ${engel} · Tuzla: açılış sayımı (Mayıs 2027) kesinleşti` });
     const outcome = outcomeOf(step);
     assert.deepEqual([outcome.status, outcome.steps.stokDefteri], ["partial", "error"], "iş kısmen: zil ve e-posta");
+    // Zil iletiyi 200, sabah e-postası 300 karakterde keser: hata satırı ikisinden önce biter, "iptal" kesilmez
+    assert.ok(outcome.message!.startsWith(`Stok defteri: ${short}`) && `Stok defteri: ${short}`.length < 200, `${`Stok defteri: ${short}`.length} karakter`);
     // Eylem aynı nedenle reddeder
     const mayM = (await periods("marina")).find((x) => x.status === "acik")!;
     const manual = await actions.sealStockLedger({ branchId: "marina", periodId: mayM.id, closingMonth: "2027-05" });
@@ -568,7 +618,7 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
     assert.equal(await snapshot(), before);
     // Transfer iptal edilince engel kalkar: sonraki koşu mühürler
     await db.update(s.stockEntries).set({ voidedAt: new Date(), voidedBy: "Yönetici", voidReason: "deneme" }).where(eq(s.stockEntries.transferKey, "gunluk-1"));
-    assert.equal((await reader.loadLedgerView("marina")).seal?.blocked, null);
+    assert.equal((await reader.loadLedgerView("marina", undefined, { seal: true })).seal?.blocked, null);
     const cleared = await run();
     assert.deepEqual(brief(cleared), [["marina", null, "2027-05", null, null, null, false, null]]);
   });

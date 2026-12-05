@@ -14,6 +14,7 @@ import {
   lastSealedNote,
   LEDGER_AUTO_SEALER,
   ledgerWorkByDate,
+  sealBlockedShort,
   sealBlockedText,
   sealButtonIssue,
   sealConfirmText,
@@ -28,6 +29,7 @@ const none = { entries: 0, sales: 0, missingDays: 0 };
 const open: LedgerSealState = { periodId: 7, startsOn: "2026-12-01", openingMonth: "2026-11", closingMonth: null, finality: null, blocked: null, pending: none };
 const due: LedgerSealState & { closingMonth: string } = { ...open, closingMonth: "2026-12" };
 const blockText = sealBlockedText({ from: "Tuzla", date: "2026-12-15", more: 0 });
+const blockShort = sealBlockedShort({ from: "Tuzla", date: "2026-12-15", more: 0 });
 
 test("düğme: kapatan tam sayım yoksa (ay bitmedi ya da sayım eksik) basılamaz, nedeni sade; varsa basılır (kesinleşmemiş olsa da)", () => {
   const noCount = "Dönemi kapatacak tam bir ay sonu sayımı yok: açılıştan sonraki ayın sayımı, ay bitince ve bütün kalemler sayılınca mühürlenir.";
@@ -134,6 +136,7 @@ const b = (branch: string, x: Partial<LedgerDailyBranchLite> = {}): LedgerDailyB
   next: null,
   waiting: null,
   blocked: null,
+  blockedShort: null,
   late: false,
   busy: null,
   error: null,
@@ -154,11 +157,11 @@ test("sabah işinin stok defteri adımı: yalnız bir şey olan gün; engel ve h
     code: "waiting",
     note: "Marina: mühür bekliyor: Dönem okunurken değişti; yeniden deneyin.",
   });
-  // Engel: hata (neden ve ne yapılacağı); öbür şubenin mührü ayrı notta, hataya karışmaz
-  assert.deepEqual(stokDefteriStep({ branches: [b("Marina", { blocked: blockText }), b("Tuzla", { sealed: "2026-12" })] }), {
+  // Engel: hata KISA satır (ne olduğu ve ne yapılacağı), uzun açıklama notta; öbür şubenin mührü ayrı notta, hataya karışmaz
+  assert.deepEqual(stokDefteriStep({ branches: [b("Marina", { blocked: blockText, blockedShort: blockShort }), b("Tuzla", { sealed: "2026-12" })] }), {
     code: "error",
-    error: `Marina: dönem mühürlenemiyor: ${blockText}`,
-    note: "Tuzla: dönem Aralık 2026 sayımıyla mühürlendi",
+    error: "Marina: dönem mühürlenemiyor; Tuzla şubesinden gelen 15.12.2026 transferinin maliyeti okunamıyor. Transfer iptal edilince mühürlenir (Mal girişi › Son kayıtlar).",
+    note: `Marina: engel: ${blockText} · Tuzla: dönem Aralık 2026 sayımıyla mühürlendi`,
   });
   assert.deepEqual(stokDefteriStep({ branches: [b("Marina", { error: "bağlantı koptu" })] }), { code: "error", error: "Marina: hata: bağlantı koptu" });
   // Süre: başlatılamayan iş not (hata değil); süre dolduğunda süren iş not; mühürden sonra süre bitse de mühür başarı
@@ -185,6 +188,15 @@ test("iş satırı: önce hatalar, notlar ayrı (Bilgi); yalnız not varsa ileti
   // Aynı adımda hata ve not: hata önce, not Bilgi'de
   const own = dailyOutcome({ ...base, stokDefteri: { code: "error", error: "Marina: hata: x", note: "Tuzla: dönem Aralık 2026 sayımıyla mühürlendi" } });
   assert.deepEqual([own.status, own.message], ["partial", "Stok defteri: Marina: hata: x — Bilgi: Stok defteri: Tuzla: dönem Aralık 2026 sayımıyla mühürlendi"]);
+  // Engelin satırı zilin (200) ve sabah e-postasının (300) kestiği yerden önce biter: "iptal edilince" ve yol kesilmez. En uzun
+  // durum: uzun adlı şube, ek transfer sayısı, öbür şubenin notu
+  const step = stokDefteriStep({
+    branches: [b("Marina", { blocked: blockText, blockedShort: sealBlockedShort({ from: "Tuzla", date: "2026-12-15", more: 12 }) }), b("Tuzla", { sealed: "2026-12" })],
+  })!;
+  const blockedMsg = dailyOutcome({ ...base, stokDefteri: step }).message!;
+  const end = blockedMsg.indexOf("(Mal girişi › Son kayıtlar).") + "(Mal girişi › Son kayıtlar).".length;
+  assert.ok(blockedMsg.indexOf("Transfer iptal edilince mühürlenir") > 0 && end < 200, `zil 200'de keser; satırın sonu ${end}. karakterde`);
+  assert.ok(blockedMsg.startsWith("Stok defteri: Marina: dönem mühürlenemiyor;"), "hata önce");
   assert.deepEqual(stepTexts({ stokDefteri: "sealed" }), ["Stok defteri: dönem mühürlendi"]);
   assert.deepEqual(stepTexts({ stokDefteri: "waiting" }), ["Stok defteri: mühür bekliyor, yeniden denenecek"]);
   assert.deepEqual(stepTexts({ stokDefteri: "frozen" }), ["Stok defteri: açılış sayımı kesinleşti"]);

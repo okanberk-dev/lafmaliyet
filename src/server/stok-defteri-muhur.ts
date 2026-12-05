@@ -11,6 +11,7 @@ import {
   countFinality,
   LEDGER_AUTO_SEALER,
   openingFromSheet,
+  sealBlockedText,
   sealEndsOn,
   sealIssue,
   sealLedger,
@@ -19,6 +20,7 @@ import {
   type CountFinalReason,
   type LedgerOpening,
   type LedgerSealSummary,
+  type SealBlocker,
   type SealWait,
 } from "@/lib/stok-defteri";
 import { closedDaysBetween } from "@/server/closed-days";
@@ -122,7 +124,9 @@ export type SealResult =
   /** Mühürlenecek dönem yok, dönem bu arada kapandı ya da ekrandaki dönem değişti (sebebiyle); hiçbir şey yazılmadı */
   | { status: "yok"; reason: string }
   /** Mühür şimdi yazılmadı (sebebiyle; hiçbir şey yazılmadı). `wait`: nedenin türü (src/lib/stok-defteri/muhur.ts SealWait) */
-  | { status: "bekliyor"; reason: string; wait: SealWait };
+  | { status: "bekliyor"; reason: string; wait: Exclude<SealWait, "engel"> }
+  /** Engel: `reason` uzun metin (kart, not), `blocker` yapılandırılmış hâli (sabah işinin kısa hata satırı) */
+  | { status: "bekliyor"; reason: string; wait: "engel"; blocker: SealBlocker };
 
 /** Okunurken değişen dönem (yarış; geçici) */
 const CHANGED_TEXT = "Dönem okunurken değişti; yeniden deneyin.";
@@ -141,9 +145,10 @@ const finalDayText = (month: string) => dateTR(countFinalDay(month));
  * dondurulmadıysa), dönemi `muhurlu` yapar ve sayımın kendi FIFO katmanlarıyla yeni dönemi açar. Tuzla ve Marina ayrı ayrı
  * mühürlenir: yalnız `branchId`'nin dönemine yazılır.
  *
- * `expect` (ekrandaki düğme): ekranın gösterdiği açık dönem ve kapatan sayımın ayı. Sunucu mühürleyeceği dönem ve ayla aynı
- * olduğunu kilidin içinde doğrular, değilse yazmaz: çift tıklama ya da arada başka bir mühür ikinci bir dönemi, arada değişen
- * sayım başka bir ayı mühürlemez. `lockWaitMs`: kilit beklemesi (sınama; varsayılan LEDGER_LOCK_WAIT_MS).
+ * `expect` (ekrandaki düğme): ekranın gösterdiği açık dönem ve kapatan sayımın ayı. Sunucu, ağır hesaptan önce, açık dönemin ve
+ * kapatan sayımın ayının bunlarla aynı olduğuna bakar, değilse yazmaz: çift tıklama, bayat sayfa ya da arada değişen sayım
+ * başka bir dönemi ya da ayı mühürlemez. Kilidin içinde ise dönemin hâlâ açık olduğu (arada başka bir mühür ya da durdurma),
+ * açılışın, elle stok hareketi damgasının ve karşı şubelerin saklı transfer satırlarının değişmediği yeniden denetlenir. `lockWaitMs`: kilit beklemesi (sınama; varsayılan LEDGER_LOCK_WAIT_MS).
  *
  * `bekliyor` türleri (`wait`): `kesinlesmedi` (kapatan sayım yok ya da kesinleşmedi), `gecici` (okunurken değişen dönem, kilit
  * süresi), `engel` (maliyeti okunamayan gelen transfer; `sealBlocker`, ekranla aynı ön denetim).
@@ -158,7 +163,7 @@ export async function sealLedgerPeriod(
   const periods = await loadLedgerPeriods(branchId, db);
   const open = periods.find((p) => p.status === "acik") ?? null;
   if (!open) return { status: "yok", reason: sealIssue({ open: false, closing: null, finality: null })! };
-  // Ekrandaki dönem ve ay: önce ucuz ön bakış (ağır hesaptan önce), asıl denetim kilidin içinde
+  // Ekrandaki dönem ve ay: ağır hesaptan önce (kilidin içindeki yeniden denetim dönemin açık kaldığına bakar: aynı satır)
   if (opts.expect && open.id !== opts.expect.periodId) return { status: "yok", reason: PERIOD_GONE_TEXT };
 
   const model = await branchStockModel(branchId);
@@ -187,8 +192,8 @@ export async function sealLedgerPeriod(
   // ve transfer tahmini fiyatla girerdi; böyle bir dönem mühürlenmez. Okumadan SONRA bakılır: bu arada gönderen şube yeniden
   // başlatıldıysa burada görülür
   // Engel: kendiliğinden çözülmez (o transfer iptal edilince kalkar); ekran aynı ön denetimi kullanır (sealBlocker)
-  const blocked = await sealBlocker(branchId, open.startsOn, endsOn, now, db);
-  if (blocked) return { status: "bekliyor", reason: blocked, wait: "engel" };
+  const blocker = await sealBlocker(branchId, open.startsOn, endsOn, now, db);
+  if (blocker) return { status: "bekliyor", reason: sealBlockedText(blocker), wait: "engel", blocker };
   // Gün sonu gelmeyen günler: okuyucu son günü "bugün" sayıp dışarıda bırakır; dönemin son günü de gelmediyse eklenir
   const missingDays = (view.outflows?.missingDays ?? []).filter((d) => d <= endsOn);
   const lastDay = view.outflows?.lastDay ?? null;
@@ -224,10 +229,6 @@ export async function sealLedgerPeriod(
       const [row] = await tx.select().from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.id, open.id)).for("update");
       if (!row || row.status !== "acik" || row.branchId !== branchId) {
         return { status: "yok" as const, reason: opts.expect ? PERIOD_GONE_TEXT : "Bu dönem bu arada kapandı (mühürlendi ya da durduruldu); yeniden yazılmadı." };
-      }
-      // Ekrandaki dönem ve ay (düğme): kilidin içinde, mühürlenecek dönem ve ayla aynı olmalı
-      if (opts.expect && (row.id !== opts.expect.periodId || closingMonth !== opts.expect.closingMonth)) {
-        return { status: "yok" as const, reason: row.id !== opts.expect.periodId ? PERIOD_GONE_TEXT : SCREEN_CHANGED_TEXT };
       }
       // Hesap `view.opening` ile yapıldı: açılış o okunuşta dondurulmamışken bu arada dondurulduysa (finalizeLedgerOpening)
       // saklanacak açılış hesaplanandan farklı olabilir; yazılmaz. Dondurulmuş açılış bir daha değişmez (yalnız boşken yazılır)

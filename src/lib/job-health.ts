@@ -362,6 +362,7 @@ export interface LedgerDailyBranchLite {
   next: string | null;
   waiting: string | null;
   blocked: string | null;
+  blockedShort: string | null;
   late: boolean;
   busy: "acilis" | "muhur" | null;
   error: string | null;
@@ -382,8 +383,10 @@ export function stokDefteriStep(r: { branches: LedgerDailyBranchLite[] } | { err
   const errors: string[] = [];
   const notes: string[] = [];
   for (const b of r.branches) {
-    const bad = [...(b.blocked ? [`dönem mühürlenemiyor: ${b.blocked}`] : []), ...(b.error ? [`hata: ${b.error}`] : [])];
+    // Engelin hatası KISA satır (zil 200, sabah e-postası 300 karakterde keser; "ne yapılacağı" kesilmesin); uzun açıklama notta
+    const bad = [...(b.blocked ? [b.blockedShort ?? `dönem mühürlenemiyor: ${b.blocked}`] : []), ...(b.error ? [`hata: ${b.error}`] : [])];
     const did = [
+      ...(b.blocked && b.blockedShort ? [`engel: ${b.blocked}`] : []),
       ...(b.frozen ? [`açılış sayımı (${monthLabel(b.frozen)}) kesinleşti`] : []),
       ...(b.sealed ? [`dönem ${monthLabel(b.sealed)} sayımıyla mühürlendi`] : []),
       ...(b.next ? [`sıradaki dönem (${monthLabel(b.next)} sayımı) sonraki koşuda`] : []),
