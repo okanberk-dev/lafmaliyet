@@ -190,7 +190,7 @@ Sahibin sözü (29 Kasım 2026): _"Asil yönetim panelinden … ürünü ekledim
   kaleme bağlanır (`linkAllOrNothing`: bağlama çekirdeği, ya hepsi ya hiçbiri) → işlem geçmişinde **"Ürün sitede açıldı
   ve bağlandı"**. Yeni panel ürünü açılmaz; reçete, fiyat geçmişi ve satışlar yerinde kalır; panelin fiyatı sitedeki
   fiyatla aynı olur; ana şube dışındaki şubenin panelde kendi fiyatı varsa bağlamadan önce sitede o şubenin kendi satırı
-  olur, yazılamazsa bağlanmaz ([SUBE.md](SUBE.md) › Bağlanırken; "Siteye bağla" ve Öneriler de aynı çekirdekten).
+  olur, yazılamazsa bağlanmaz ([SUBE.md](SUBE.md) › Hangi şubede satılacak: bağlanırken fiyat; "Siteye bağla" ve Öneriler de aynı çekirdekten).
   Kalem sitede açılıp bağlanamazsa kalem sitede kalır: Tekrar dene siteye yeniden gitmeden bağlar,
   ya da Siteye bağla / Site menüsü › Yalnız sitede. Eylem `openExistingOnSite` (`requireAdmin`,
   `src/server/site-menu/create.ts` › `openExistingSiteProduct`).

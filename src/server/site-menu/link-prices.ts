@@ -27,7 +27,7 @@ import { getDb, schema as s } from "@/server/db";
 import { writeBranchRowOf } from "@/server/prices/branch-write";
 
 /**
- * Bağlanan ürünün şube fiyatı (docs/SUBE.md › Hangi şubede satılacak: şubeye eklerken fiyat › Bağlanırken; saf kurallar
+ * Bağlanan ürünün şube fiyatı (docs/SUBE.md › Hangi şubede satılacak: bağlanırken fiyat; saf kurallar
  * src/lib/site-menu/link-prices.ts). Bağsız ürünün şube fiyatı panelin satırıdır, bağlı ürününki sitenin: bağlanınca
  * panelin satırı okunmaz (src/server/menu/sale-items.ts › loadBranchMenu). Sahibin kuralı "Marina fiyatları şimdiki gibi
  * kalsın": ana şube (sitenin `homeBranch`'i) dışındaki üye şubenin panelde kendi fiyatı varsa o şubenin bugünkü fiyatı

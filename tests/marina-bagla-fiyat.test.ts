@@ -1,4 +1,4 @@
-// Bağlanan ürünün şube fiyatı, saf kurallar (src/lib/site-menu/link-prices.ts; docs/SUBE.md › Bağlanırken): şubenin
+// Bağlanan ürünün şube fiyatı, saf kurallar (src/lib/site-menu/link-prices.ts; docs/SUBE.md › Hangi şubede satılacak: bağlanırken fiyat): şubenin
 // paneldeki kendi fiyatı ne zaman taşınır, sitedeki satır nasıl kurulur (taşınan boy kendi satırı, taşınmayan boy sitenin
 // bugünkü değerinde), ne zaman yazım gerekmez ve geri almanın satırı. Davranış (üç yol, ret, geri alma) sahte siteyle:
 // tests/marina-bagla-fiyat-db.test.ts.

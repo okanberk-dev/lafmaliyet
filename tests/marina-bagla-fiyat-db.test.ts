@@ -1,5 +1,5 @@
 // Bağlanan ürünün şube fiyatı (sahibin kalıcı kuralı: "Marina fiyatları şimdiki gibi kalsın"; docs/SUBE.md › Hangi şubede
-// satılacak: şubeye eklerken fiyat › Bağlanırken) gerçek Postgres'te ve sitenin sahte uçlarıyla: laffogato.net'e hiç
+// satılacak: bağlanırken fiyat) gerçek Postgres'te ve sitenin sahte uçlarıyla: laffogato.net'e hiç
 // gidilmez, imzalı GET /api/panel/menu, POST /api/panel/menu ve POST /api/panel/menu/items bellekteki bir siteye yönlenir.
 //
 // Hata: bağsız ürünün ana şube dışındaki şubede (testte "marina", adı "Yan Şube") panelde kendi fiyatı varken ürün sitedeki

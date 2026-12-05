@@ -4,7 +4,7 @@ import { fromMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 
 /**
  * Bağlanan ürünün şube fiyatı, saf kurallar (sunucu: src/server/site-menu/link-prices.ts; docs/SUBE.md › Hangi şubede
- * satılacak: şubeye eklerken fiyat › Bağlanırken). Bağsız ürünün şube fiyatı panelin satırıdır; bağlı ürününki sitenin
+ * satılacak: bağlanırken fiyat). Bağsız ürünün şube fiyatı panelin satırıdır; bağlı ürününki sitenin
  * (bağlanınca panelin satırı okunmaz). Sahibin kuralı "Marina fiyatları şimdiki gibi kalsın": ana şube dışındaki üye
  * şubenin panelde kendi fiyatı varsa, bağlamadan önce o şubenin bugünkü fiyatı sitede kendi satırı olur.
  */
