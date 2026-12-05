@@ -4,7 +4,9 @@
 // Kanıtlananlar:
 // - "Mühürlü" tek tanım: tarih şubenin MÜHÜRLÜ bir döneminin ilk gününden kapanış sayımının ayının son gününe kadar (iki uç
 //   dahil). Açık, durdurulmuş ya da hiç dönemi olmayan şube mühürlü sayılmaz; kapanış ayı yazılmamış mühür de.
-// - Yazım ve iptal reddinin iletisi sade Türkçe: tarih, şube, dönemin aralığı ve ne yapılacağı (bugünün tarihiyle düzeltme).
+// - Yazım ve iptal reddinin iletisi sade Türkçe: tarih, şube, dönemin aralığı ve ne yapılacağı. Çift sayıma yönlendirmez
+//   (bağımsız inceleme, 5 Aralık 2026): yeni dönemin açılışı o dönemin sayımıdır; sayımda sayılan mal yeniden girilmez,
+//   iptal edilemeyen kaydın etkisi o dönemin sayım farkındadır, yeni döneme düzeltme girilmez.
 // - Personelin sayım iletisi miktar, tutar ve sayı taşımaz (K9).
 // Çalıştırma: npx tsx --test tests/stok-defteri-muhur-yazim.test.ts
 
@@ -36,12 +38,14 @@ test("açık, durdurulmuş ya da hiç dönemi olmayan şube mühürlü değil (b
   assert.equal(sealedPeriodOn([{ status: "muhurlu", startsOn: "2026-12-01", closingCountMonth: null }], "2026-12-15"), null, "kapanış ayı yok");
 });
 
-test("ret iletisi: tarih, şube, dönemin aralığı ve bugünün tarihiyle düzeltme; iptalde 'iptal edilmez'", () => {
+test("ret iletisi: tarih, şube, dönemin aralığı; sayımda sayılan mal yeniden girilmez (çift sayım); iptalde 'iptal edilmez', yeni döneme düzeltme girilmez", () => {
   const span = { startsOn: "2026-12-01", endsOn: "2026-12-31" };
   const write = sealedWriteIssue({ date: "2026-12-20", branch: "Tuzla", span, action: "yazim" });
-  assert.equal(write, "20.12.2026 günü Tuzla şubesinin mühürlenmiş stok döneminde (01.12.2026 – 31.12.2026): o döneme kayıt yazılmaz. Düzeltmeyi bugünün tarihiyle girin.");
+  assert.equal(write, "20.12.2026 günü Tuzla şubesinin mühürlenmiş stok döneminde (01.12.2026 – 31.12.2026): o döneme kayıt yazılmaz. Mal o dönemin sayımında sayıldıysa yeniden girmeyin (sayım onu zaten içerir); sayımdan sonra geldiyse bugünün tarihiyle girin.");
   const cancel = sealedWriteIssue({ date: "2026-12-02", branch: "Marina", span, action: "iptal" });
-  assert.equal(cancel, "Bu kayıt (02.12.2026) Marina şubesinin mühürlenmiş stok döneminde (01.12.2026 – 31.12.2026): iptal edilmez. Düzeltmeyi bugünün tarihiyle girin.");
+  assert.equal(cancel, "Bu kayıt (02.12.2026) Marina şubesinin mühürlenmiş stok döneminde (01.12.2026 – 31.12.2026): iptal edilmez. O dönemin sayım farkı bunu zaten içeriyor; yeni döneme düzeltme girmeyin.");
+  // Eski yönlendirme ("Düzeltmeyi bugünün tarihiyle girin") yeni dönemde malı ikinci kez saydırırdı
+  for (const m of [write, cancel]) assert.doesNotMatch(m, /Düzeltmeyi bugünün tarihiyle girin/);
 });
 
 test("personelin sayım iletisi miktar, tutar ve sayı taşımaz (K9); ne yapacağını söyler", () => {

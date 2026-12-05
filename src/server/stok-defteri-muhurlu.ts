@@ -26,6 +26,7 @@ export const ledgerBranchLock = (branchId: string) => sql`select pg_advisory_xac
  * sırayla kilitlenir; ters yönde aynı anda yazılan iki transfer birbirini kilitlemez
  */
 export async function lockLedgerBranches(tx: Pick<DB, "execute">, branchIds: readonly string[]): Promise<void> {
+  // Kilitten sonraki yeniden denetim READ COMMITTED'a dayanır: her ifade yeni anlık görüntüyle okur, kilidi bekleyen işlem mührün işlediğini görür (REPEATABLE READ'de görmezdi)
   for (const id of [...new Set(branchIds)].sort()) await tx.execute(ledgerBranchLock(id));
 }
 

@@ -35,9 +35,7 @@ export async function addCountItem(input: z.input<typeof addSchema>) {
     const me = adminActor(await requireCan("kayit.yaz"));
     const { branchId, ...data } = addSchema.parse(input);
     const sube = await formCountBranch(branchId);
-    // Personel, şubenin mühürlü stok dönemini kapatan ayın listesine de eklemez (sayımı değiştiremediği ay; ST1-6 dilim 2a)
-    const sealedIssue = await staffSealedCountIssue(getDb(), me.role, data.month, sube);
-    if (sealedIssue) throw new UserError(sealedIssue);
+    // Mühürlü stok dönemini kapatan ay (personel): denetim çekirdekte (createCountItem), şube kapsamı `sube`
     const created = await withBranchScope(sube, () => createCountItem(me, data, "sayim"));
     await logActivity(me, "Sayım listesine eklendi", countItemLogDetail({ ...created, countUnit: data.countUnit }));
     refresh();

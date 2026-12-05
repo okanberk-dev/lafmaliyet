@@ -174,11 +174,15 @@ export interface LedgerView {
 export interface LedgerViewOptions {
   /** false: çıkışları ve girişleri okumaz (başlatma eylemi yalnız başlatma şartlarına bakar) */
   moves?: boolean;
-  /** false: gelen transferlerin maliyeti çıkan şubenin yürüyüşünden okunmaz (karşılıklı transferde döngü olmasın) */
+  /**
+   * false: gelen transferlerin maliyeti çıkan şubenin yürüyüşünden okunmaz (karşılıklı transferde döngü olmasın); çıkan
+   * şubenin o günü mühürlüyse saklı kayıttan yine okunur (veritabanı okuması), yoksa tahmini
+   */
   transferCosts?: boolean;
   /**
    * Dönemin en geç bu güne kadar okunması (YYYY-MM-DD; ST1-6 mühür: kapanış sayımının ayının son günü). Dönemin kendi son
-   * gününden (bugün ya da durdurulduğu gün) ileri gitmez
+   * gününden (bugün ya da durdurulduğu gün) ileri gitmez. Verilince gelen transferin çıkan şubesinin yürüyüşü de bu kesimle
+   * okunur (verilmezse bugüne kadar)
    */
   through?: string;
 }
@@ -229,21 +233,28 @@ export async function loadLedger(branchId: string, now: Date = new Date(), opts:
     ? await Promise.all([
         loadLedgerOutflows({ branch: branchRow, branchId, startsOn: run.current.startsOn, to: run.through, switchDay, model }),
         loadLedgerInflows({ branchId, startsOn: run.current.startsOn, to: run.through, open: run.current.status === "acik", setting: setting.value.invoiceToStock }),
-        // ST1-4c: gelen transferlerin eşleri (maliyet çıkan şubenin yürüyüşünden)
-        opts.transferCosts === false ? Promise.resolve(new Map<string, Map<number, number>>()) : loadIncomingTransfers(branchId, run.current.startsOn, run.through),
+        // ST1-4c: gelen transferlerin eşleri (maliyet çıkan şubenin saklı kaydından ya da yürüyüşünden)
+        loadIncomingTransfers(branchId, run.current.startsOn, run.through),
       ])
     : [null, null, null];
   // ST1-4c: gelen transfer çıkan şubenin o çıkıştaki FIFO maliyetiyle girer; çıkan şubenin defteri bir kez, kendi gelen
-  // transferleri tahmini (son alış fiyatı) yürütülür (karşılıklı transferde döngü olmasın). Bulunamazsa son alış fiyatı.
+  // transferleri saklı kayıttan ya da tahmini (son alış fiyatı) yürütülür (karşılıklı transferde döngü olmasın). Bulunamazsa
+  // son alış fiyatı.
   // ST1-6 dilim 2a (§9.3): çıkan şubenin o günü mühürlüyse maliyet mühürde saklanan çıkıştan okunur (o gün çıkan şubenin
-  // güncel yürüyüşünde yok); kalanlar çıkan şubenin güncel döneminin yürüyüşünden. Durdurulup yeniden başlatılan şubenin eski
-  // döneminin saklanan kaydı yoktur: o transfer tahmini kalır, alıcı şubenin mührü bekler (unreadableSourceTransfers)
+  // güncel yürüyüşünde yok; veritabanı okuması, özyineleme yok: `transferCosts: false` iç görünüm de bunu yapar). Kalanlar çıkan
+  // şubenin güncel döneminin yürüyüşünden; mühürde (`through` verildi) o yürüyüş de ALICININ kesimine kadar okunur: kesimden
+  // sonraki giriş çıkan şubenin yetmeyen çıkışını geriye dönük değerlemesin (fifo.ts kural 3; gönderen sonra mühürlenince
+  // sakladığı çıkış da kesimine kadardır). Kesimsiz canlı okuma (Eldeki stok, kartlar) bugüne kadar okur, değişmedi.
+  // Durdurulup yeniden başlatılan şubenin eski döneminin saklanan kaydı yoktur: o transfer tahmini kalır, alıcı şubenin mührü
+  // bekler (unreadableSourceTransfers). Alıcı gönderenden önce mühürlenince kalan açık plan §18 dördüncü ön koşul
   const transferCosts = new Map<number, number>();
-  for (const [from, pairs] of incoming ?? []) {
-    for (const [k, v] of transferCostsFrom(pairs, await loadSealedTransferOuts(from, pairs.values()))) transferCosts.set(k, v);
+  for (const [from, outs] of incoming ?? []) {
+    const pairs = new Map([...outs].map(([inId, o]) => [inId, o.id]));
+    for (const [k, v] of transferCostsFrom(pairs, await loadSealedTransferOuts(from, outs.values()))) transferCosts.set(k, v);
+    if (opts.transferCosts === false) continue;
     const rest = new Map([...pairs].filter(([inId]) => !transferCosts.has(inId)));
     if (!rest.size) continue;
-    const other = await loadLedgerView(from, now, { transferCosts: false });
+    const other = await loadLedgerView(from, now, { transferCosts: false, ...(opts.through !== undefined && run ? { through: run.through } : {}) });
     for (const [k, v] of transferCostsFrom(rest, other.lines.flatMap((l) => l.moves))) transferCosts.set(k, v);
   }
   // ST1-4: elle mal girişi, düzeltme ve transfer (iptal edilmemiş). Kalemleri deftere girmiş faturaya bağlı mal girişi yok

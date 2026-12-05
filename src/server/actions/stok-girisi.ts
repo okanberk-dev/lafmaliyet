@@ -91,8 +91,8 @@ const voidSchema = z.object({
 /**
  * İptal (yönetici, nedenle): satır kalır, deftere girmez; işlem geçmişine düşer. Transfer satırı eşiyle birlikte iptal edilir
  * (iki şubenin defteri birlikte düzelir). Kaydın tarihi şubesinin mühürlü dönemindeyse (transferde iki şubeden birininkinde)
- * iptal edilmez (ST1-6 dilim 2a): mühürlü dönem donmuştur, düzeltme bugünün tarihiyle girilir. Denetim iptalle aynı işlemde,
- * satırların şubelerinin defter kilidi (kimlik sırasıyla) alındıktan sonra
+ * iptal edilmez (ST1-6 dilim 2a): mühürlü dönem donmuştur; hatalı kayıt o dönemin sayım farkına zaten yansıdı, yeni döneme
+ * düzeltme girilmez. Denetim iptalle aynı işlemde, satırların şubelerinin defter kilidi (kimlik sırasıyla) alındıktan sonra
  */
 export async function voidStockEntry(input: z.input<typeof voidSchema>) {
   return attempt(async () => {

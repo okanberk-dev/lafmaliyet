@@ -29,43 +29,60 @@ export async function loadEntryMoves(branchId: string, startsOn: string, to: str
   return entryMoves(rows as StockEntryRow[], startsOn, to, opts);
 }
 
+/** Gelen transferin eşi: çıkan satırın kimliği, malzemesi ve günü (saklı kaydı dizinle aramak için) */
+export interface TransferOut {
+  id: number;
+  ingredientId: number;
+  date: string;
+}
+
 /**
- * Şubeye gelen transferlerin eşleri (§9.3): çıkan şube → (gelen satır kimliği → çıkan satır kimliği), `[startsOn, to]`
- * aralığında, iptal edilmemiş. Gelen satırın maliyeti çıkan şubenin yürüyüşünden okunur (transferCostsFrom)
+ * Şubeye gelen transferlerin eşleri (§9.3): çıkan şube → (gelen satır kimliği → çıkan satır), `[startsOn, to]` aralığında,
+ * iptal edilmemiş. Gelen satırın maliyeti çıkan şubenin yürüyüşünden ya da saklı kaydından okunur (transferCostsFrom)
  */
-export async function loadIncomingTransfers(branchId: string, startsOn: string, to: string, db: Reader = getDb()): Promise<Map<string, Map<number, number>>> {
+export async function loadIncomingTransfers(branchId: string, startsOn: string, to: string, db: Reader = getDb()): Promise<Map<string, Map<number, TransferOut>>> {
   const inn = s.stockEntries;
   const out = alias(s.stockEntries, "cikan");
   const rows = await db
-    .select({ inId: inn.id, outId: out.id, fromBranch: out.branchId })
+    .select({ inId: inn.id, outId: out.id, fromBranch: out.branchId, ingredientId: out.ingredientId, date: out.date })
     .from(inn)
     .innerJoin(out, and(eq(out.transferKey, inn.transferKey), ne(out.id, inn.id), lt(out.qty, 0)))
     .where(and(eq(inn.branchId, branchId), eq(inn.kind, "transfer"), gt(inn.qty, 0), gte(inn.date, startsOn), lte(inn.date, to), isNull(inn.voidedAt)));
-  const byBranch = new Map<string, Map<number, number>>();
+  const byBranch = new Map<string, Map<number, TransferOut>>();
   for (const r of rows) {
-    const m = byBranch.get(r.fromBranch) ?? new Map<number, number>();
-    m.set(r.inId, r.outId);
+    const m = byBranch.get(r.fromBranch) ?? new Map<number, TransferOut>();
+    m.set(r.inId, { id: r.outId, ingredientId: r.ingredientId, date: r.date });
     byBranch.set(r.fromBranch, m);
   }
   return byBranch;
 }
 
 /**
- * Gönderen şubenin MÜHÜRLÜ dönemlerinde saklanan transfer çıkışları (§9.3; ST1-6 dilim 2a): `outIds` çıkan satırların
- * kimlikleri; dönen satırlar `ref` (giris:<kimlik>), işaretli miktar ve FIFO değeri, mühür anındaki yürüyüşten
- * (`stock_ledger_moves`). Gelen transferin maliyeti, gönderenin o günü mühürlüyse buradan okunur (transferCostsFrom): mühürlü
- * gün gönderenin güncel yürüyüşünde yoktur, saklanan değer de bir daha değişmez
+ * Gönderen şubenin MÜHÜRLÜ dönemlerinde saklanan transfer çıkışları (§9.3; ST1-6 dilim 2a): `outs` çıkan satırlar; dönen
+ * satırlar `ref` (giris:<kimlik>), işaretli miktar ve FIFO değeri, mühür anındaki yürüyüşten (`stock_ledger_moves`). Gelen
+ * transferin maliyeti, gönderenin o günü mühürlüyse buradan okunur (transferCostsFrom): mühürlü gün gönderenin güncel
+ * yürüyüşünde yoktur, saklanan değer de bir daha değişmez. Çıkan satırların malzemesi ve günü de süzülür: arama şubenin
+ * dizininden (`stock_ledger_moves_branch_idx`: şube, malzeme, gün) gider, şubenin bütün saklı satırları taranmaz
  */
-export async function loadSealedTransferOuts(branchId: string, outIds: Iterable<number>, db: Reader = getDb()): Promise<{ ref: string | null; qty: number; value: number }[]> {
-  const refs = [...new Set(outIds)].map(entryRef);
-  if (!refs.length) return [];
+export async function loadSealedTransferOuts(branchId: string, outs: Iterable<TransferOut>, db: Reader = getDb()): Promise<{ ref: string | null; qty: number; value: number }[]> {
+  const list = [...outs];
+  if (!list.length) return [];
   const m = s.stockLedgerMoves;
   const p = s.stockLedgerPeriods;
   return db
     .select({ ref: m.ref, qty: m.qty, value: m.value })
     .from(m)
     .innerJoin(p, eq(p.id, m.periodId))
-    .where(and(eq(m.branchId, branchId), eq(p.status, "muhurlu"), eq(m.kind, "transfer_cikis"), inArray(m.ref, refs)));
+    .where(
+      and(
+        eq(m.branchId, branchId),
+        inArray(m.ingredientId, [...new Set(list.map((o) => o.ingredientId))]),
+        inArray(m.date, [...new Set(list.map((o) => o.date))]),
+        eq(m.kind, "transfer_cikis"),
+        inArray(m.ref, [...new Set(list.map((o) => entryRef(o.id)))]),
+        eq(p.status, "muhurlu"),
+      ),
+    );
 }
 
 /** Transfer çiftinin iki satırı (iptal ikisini birlikte kapatır) */

@@ -94,12 +94,16 @@ export function sealedPeriodOn(periods: readonly { status: string; startsOn: str
   return null;
 }
 
-/** Mühürlü döneme yazımın ya da iptalin reddi: tarih, şube, dönemin aralığı ve ne yapılacağı */
+/**
+ * Mühürlü döneme yazımın ya da iptalin reddi: tarih, şube, dönemin aralığı ve ne yapılacağı. Yeni dönemin açılışı o dönemin
+ * sayımıdır (§8.3, §10.2): sayımda sayılan malı bugünün tarihiyle yeniden girmek onu iki kez sayar; mühürlü dönemdeki hatalı
+ * kayıt da o dönemin sayım farkına zaten yansıdı, yeni döneme düzeltme girilmez (bağımsız inceleme, 5 Aralık 2026)
+ */
 export function sealedWriteIssue(a: { date: string; branch: string; span: SealedSpan; action: "yazim" | "iptal" }): string {
   const where = `${a.branch} şubesinin mühürlenmiş stok döneminde (${dateTR(a.span.startsOn)} – ${dateTR(a.span.endsOn)})`;
   return a.action === "yazim"
-    ? `${dateTR(a.date)} günü ${where}: o döneme kayıt yazılmaz. Düzeltmeyi bugünün tarihiyle girin.`
-    : `Bu kayıt (${dateTR(a.date)}) ${where}: iptal edilmez. Düzeltmeyi bugünün tarihiyle girin.`;
+    ? `${dateTR(a.date)} günü ${where}: o döneme kayıt yazılmaz. Mal o dönemin sayımında sayıldıysa yeniden girmeyin (sayım onu zaten içerir); sayımdan sonra geldiyse bugünün tarihiyle girin.`
+    : `Bu kayıt (${dateTR(a.date)}) ${where}: iptal edilmez. O dönemin sayım farkı bunu zaten içeriyor; yeni döneme düzeltme girmeyin.`;
 }
 
 /**

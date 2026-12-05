@@ -3,16 +3,19 @@
 //
 // Kanıtlananlar (Tuzla ve Marina ayrı ayrı; transfer iki yönde):
 // 1. Gelen transferin maliyeti gönderen şubenin saklı kaydından: Tuzla Aralık'ı mühürleyince Marina'nın 15 Aralık transferi
-//    Tuzla'nın `stock_ledger_moves`'taki çıkışından okunur (tahmini değil), değer mühürden önceki canlı değerle aynı; Marina'nın
-//    mührü bekletilmez; Marina'nın eldeki stoğu = mühür özeti = saklanan satırlar; gönderenin çıkış değeri = alıcının giriş
-//    değeri. Ocak'ta ters yön: Marina önce mühürlenir, Tuzla'nın gelen transferleri Marina'nın kaydından okunur.
+//    Tuzla'nın `stock_ledger_moves`'taki çıkışından okunur (tahmini değil); Marina'nın mührü bekletilmez; Marina'nın eldeki
+//    stoğu = mühür özeti = saklanan satırlar; gönderen ÖNCE mühürlendiğinde gönderenin çıkış değeri = alıcının giriş değeri.
+//    Ocak'ta ters yön: Marina önce mühürlenir, Tuzla'nın gelen transferleri Marina'nın kaydından okunur. Alıcı gönderenden
+//    önce mühürlenince toplam her zaman korunmaz (plan §18 dördüncü ön koşul; tests/stok-defteri-muhur-transfer-db.test.ts).
 // 2. Mühürlü döneme yazım reddi: mal girişi, düzeltme, transfer (iki şubeden biri mühürlüyse) ve iptal (kaydın tarihi)
-//    panelde; kasanın ucunda yeni kayıt 400 `field: "gun"` (kasa kalıcı ret sayar), mühürden önce kabul edilmiş kaydın
-//    yeniden gönderimi 200 `tekrar: true`. Mühürlenmemiş şube (Marina) aynı gün için bugünkü gibi yazar.
-//    Yarış: yazım şubenin defter kilidini alır (kilit tutulurken bekler); ters yönde aynı anda iki transfer kilitlenmez;
-//    mühür hesaptan sonra yazılan kaydı görürse yazmaz.
-// 3. Yönetici elle mühürlediyse personelin o aya sayım düzeltme penceresi kapanır (sayım, ek kalemler, listeye ekleme);
-//    ileti miktar ve tutar taşımaz (K9); mühürlenmemiş şubede pencere bugünkü gibi açık; yöneticinin kaydı değişmez.
+//    panelde; ileti çift sayıma yönlendirmez (sayımda sayılan mal yeniden girilmez); kasanın ucunda yeni kayıt 400
+//    `field: "donem"` (kasa her 400'ü kalıcı ret sayar), mühürden önce kabul edilmiş kaydın yeniden gönderimi 200
+//    `tekrar: true`. Mühürlenmemiş şube (Marina) aynı gün için bugünkü gibi yazar.
+//    Yarış: yazım şubenin defter kilidini alır (kilit tutulurken bekler; bekleyiş veritabanından gözlenir, süreye dayanmaz);
+//    ters yönde aynı anda iki transfer kilitlenmez; mühür hesaptan sonra yazılan kaydı görürse yazmaz.
+// 3. Yönetici elle mühürlediyse personelin o aya sayım düzeltme penceresi kapanır (sayım, ek kalemler, listeye ekleme ve
+//    reçete önerisinin Yeni malzemesi); ileti miktar ve tutar taşımaz (K9); mühürlenmemiş şubede pencere bugünkü gibi açık;
+//    yöneticinin kaydı değişmez.
 // Muhasebe özdeşlikleri her mühürde: açılış + Σhareket = beklenen; beklenen + fark = kapanış; saklanan satırlar = özet.
 //
 // Kendi geçici veritabanını açar (STOK_MUHUR_TEST_DATABASE_URL'in sunucusunda), sonunda siler. Değişken yoksa atlanır.
@@ -54,6 +57,7 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
   let reader: typeof import("../src/server/data/stok-defteri");
   let core: typeof import("../src/server/stok-defteri-muhur");
   let gate: typeof import("../src/server/stok-defteri-muhurlu");
+  let recipes: typeof import("../src/server/actions/recipe-requests");
   const who: { role: "admin" | "staff" } = { role: "admin" };
   let coffee = 0;
   let cups = 0;
@@ -141,6 +145,7 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     reader = await import("../src/server/data/stok-defteri");
     core = await import("../src/server/stok-defteri-muhur");
     gate = await import("../src/server/stok-defteri-muhurlu");
+    recipes = await import("../src/server/actions/recipe-requests");
 
     // İki şube 1 Aralık'ta Kasım sayımından başlatılır
     at("2026-12-01T12:00:00+03:00");
@@ -185,6 +190,16 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     const z = { zNo: 1, receipts: 1, zTotal: 0, cash: 0, card: 0, mealCard: 0, online: 0, other: 0, offRevenue: 0, discounts: 0, openingCash: 0, cashOut: 0, countedCash: null, handedOver: 0, cashDiff: null };
     await db.insert(s.posDayReports).values({ date, branchId, z, payments: [], ikram: [], source: "asilpos" as const }).onConflictDoNothing();
     await db.insert(s.posDailySales).values({ date, branchId, posName: "LATTE M", productId: latte, qty: lattes, revenue: lattes * 120 });
+  }
+
+  /** Bu veritabanında danışma kilidini (defter kilidi) bekleyen oturum sayısı en az `n` olana dek bekler (süre değil, durum) */
+  async function advisoryWaiters(n: number) {
+    for (let i = 0; i < 500; i++) {
+      const [r] = await admin`select count(*)::int as n from pg_stat_activity where datname = ${DB_NAME} and wait_event_type = 'Lock' and wait_event = 'advisory'`;
+      if (r.n >= n) return;
+      await new Promise((res) => setTimeout(res, 10));
+    }
+    throw new Error(`danışma kilidini bekleyen ${n} oturum görülmedi`);
   }
 
   const factorOf = (unit: string) => (unit === "KG" ? 1000 : 1);
@@ -267,7 +282,7 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
 
   // ------------------------------------------------------------------ 1. Transferin maliyeti saklı kayıttan
 
-  test("1 Ocak: kasanın 31 Aralık girişi mühürden önce kabul; Tuzla elle mühürlenir; Marina'nın 15 Aralık transferi Tuzla'nın saklı çıkışından okunur, değer aynı, toplam korunur, Marina'nın mührü bekletilmez", async () => {
+  test("1 Ocak: kasanın 31 Aralık girişi mühürden önce kabul; Tuzla (gönderen) önce elle mühürlenir; Marina'nın 15 Aralık transferi Tuzla'nın saklı çıkışından okunur, toplam korunur, Marina'nın mührü bekletilmez", async () => {
     // Pazartesi 1 Ocak 12:00 (iş günü 1 Ocak): kasa dünkü (31 Aralık) girişi gönderir, Tuzla henüz mühürlenmedi
     at("2027-01-01T12:00:00+03:00");
     const accepted = await kasaPost("tuzla", kasaEntry("tuzla", "2026-12-31", "kasa-muhur-0001"), new Date());
@@ -294,7 +309,9 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     for (const [label, list] of [["mühür sınırı", afterSeal], ["bugüne kadar", live]] as const) {
       assert.equal(list.length, 1, label);
       assert.equal(list[0].estimated, false, `${label}: tahmini değil (saklı kayıttan)`);
-      close(list[0].value, before[0].value, `${label}: değer mühürden önceki canlı değerle aynı`);
+      // Bu senaryoda: Tuzla'nın 15 Aralık çıkışı açılış katmanından, kesimden sonraki girişe ve gelen transfere dayanmıyor (genel
+      // değil: alıcı önce mühürlenince fark çıkabilir, tests/stok-defteri-muhur-transfer-db.test.ts)
+      close(list[0].value, before[0].value, `${label}: bu senaryoda değer mühürden önceki canlı değerle aynı`);
       close(list[0].value, -tuzlaOuts.get(outRef)!, `${label}: alıcının giriş değeri = gönderenin saklı çıkış değeri`);
     }
     assert.deepEqual(await core.unreadableSourceTransfers("marina", "2026-12-01", "2026-12-31", new Date(), db), [], "Marina'nın mührü bekletilmez");
@@ -302,14 +319,17 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
 
   // ------------------------------------------------------------------ 2. Mühürlü döneme yazım reddi (Tuzla mühürlü, Marina açık)
 
-  test("kasa: mühürden önce kabul edilen kaydın yeniden gönderimi 200 tekrar; yeni kayıt 400 gun (kalıcı ret); Marina aynı gün bugünkü gibi yazar; Tuzla'da bugün yazılır", async () => {
+  test("kasa: mühürden önce kabul edilen kaydın yeniden gönderimi 200 tekrar; yeni kayıt 400 donem (kalıcı ret, gün geçti değil); Marina aynı gün bugünkü gibi yazar; Tuzla'da bugün yazılır", async () => {
     at("2027-01-01T12:00:00+03:00");
     const now = new Date();
     const n = await entryCount();
     const again = await kasaPost("tuzla", kasaEntry("tuzla", "2026-12-31", "kasa-muhur-0001"), now);
     assert.deepEqual([again.status, again.body], [200, { ok: true, kayit: 1, tekrar: true }], "mühürden önce kabul edilmiş: hata değil, tekrar");
     const fresh = await kasaPost("tuzla", kasaEntry("tuzla", "2026-12-31", "kasa-muhur-0002"), now);
-    assert.deepEqual([fresh.status, fresh.body], [400, { error: "invalid", field: "gun" }], "yeni kayıt: kasanın kalıcı ret saydığı yanıt");
+    assert.deepEqual([fresh.status, fresh.body], [400, { error: "invalid", field: "donem" }], "yeni kayıt: kasanın kalıcı ret saydığı yanıt (gün geçti değil)");
+    // Gün kuralı ayrı: dünden önceki gün yine `gun`
+    const old = await kasaPost("tuzla", kasaEntry("tuzla", "2026-12-30", "kasa-muhur-0006"), now);
+    assert.deepEqual([old.status, old.body], [400, { error: "invalid", field: "gun" }], "dünden önceki gün");
     assert.equal(await entryCount(), n, "hiçbir satır yazılmadı");
     const marina = await kasaPost("marina", kasaEntry("marina", "2026-12-31", "kasa-muhur-0003"), now);
     assert.deepEqual([marina.status, marina.body], [200, { ok: true, kayit: 1, tekrar: false }], "Marina mühürlenmedi: bugünkü gibi");
@@ -317,10 +337,10 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     assert.deepEqual([today.status, today.body], [200, { ok: true, kayit: 1, tekrar: false }], "Tuzla'nın yeni dönemi açık");
   });
 
-  test("panel: Tuzla'nın mühürlü gününe mal girişi, düzeltme ve iki yöndeki transfer reddedilir (ne yapılacağını söyler); Marina'ya aynı gün yazılır; yeni dönem açık", async () => {
+  test("panel: Tuzla'nın mühürlü gününe mal girişi, düzeltme ve iki yöndeki transfer reddedilir (sayımda sayılan mal yeniden girilmez); Marina'ya aynı gün yazılır; yeni dönem açık", async () => {
     at("2027-01-01T12:00:00+03:00");
     const n = await entryCount();
-    const msg = "20.12.2026 günü Tuzla şubesinin mühürlenmiş stok döneminde (01.12.2026 – 31.12.2026): o döneme kayıt yazılmaz. Düzeltmeyi bugünün tarihiyle girin.";
+    const msg = "20.12.2026 günü Tuzla şubesinin mühürlenmiş stok döneminde (01.12.2026 – 31.12.2026): o döneme kayıt yazılmaz. Mal o dönemin sayımında sayıldıysa yeniden girmeyin (sayım onu zaten içerir); sayımdan sonra geldiyse bugünün tarihiyle girin.";
     const giris = await addEntry({ branchId: "tuzla", date: "2026-12-20", ingredientId: cups, qty: 5, unit: "ADET" });
     assert.deepEqual(giris, { ok: false, error: msg }, "mal girişi");
     const duzeltme = await addEntry({ branchId: "tuzla", date: "2026-12-20", ingredientId: coffee, qty: -0.1, unit: "KG", kind: "duzeltme" });
@@ -337,10 +357,10 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     assert.equal(await entryCount(), n + 2);
   });
 
-  test("iptal: tarihi Tuzla'nın mühürlü döneminde olan kayıt ve iki şubeden biri mühürlü transfer iptal edilmez; Marina'nın kaydı iptal edilir", async () => {
+  test("iptal: tarihi Tuzla'nın mühürlü döneminde olan kayıt ve iki şubeden biri mühürlü transfer iptal edilmez (yeni döneme düzeltme girilmez); Marina'nın kaydı iptal edilir", async () => {
     at("2027-01-01T12:00:00+03:00");
     const r = await entries.voidStockEntry({ id: ids.tuzlaDec2, reason: "Yanlış girildi" });
-    assert.deepEqual(r, { ok: false, error: "Bu kayıt (02.12.2026) Tuzla şubesinin mühürlenmiş stok döneminde (01.12.2026 – 31.12.2026): iptal edilmez. Düzeltmeyi bugünün tarihiyle girin." });
+    assert.deepEqual(r, { ok: false, error: "Bu kayıt (02.12.2026) Tuzla şubesinin mühürlenmiş stok döneminde (01.12.2026 – 31.12.2026): iptal edilmez. O dönemin sayım farkı bunu zaten içeriyor; yeni döneme düzeltme girmeyin." });
     // Transfer Marina'nın satırından istense de Tuzla'nın satırı mühürlü: ikisi de kalır
     const marinaSide = ids.decTransfer[1];
     const tr = await entries.voidStockEntry({ id: marinaSide, reason: "Yanlış girildi" });
@@ -365,6 +385,10 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     const item = await countPage.addCountItem({ month: "2026-12", name: "Kapı şurubu", group: "ŞURUP", countUnit: "ADET", packageSize: 1, packagePrice: null, branchId: "tuzla" });
     assert.deepEqual(item, { ok: false, error: STAFF_SEALED_COUNT_MESSAGE }, "listeye ekleme");
     assert.equal((await db.select({ id: s.ingredients.id }).from(s.ingredients).where(eq(s.ingredients.name, "Kapı şurubu"))).length, 0, "kalem açılmadı");
+    // Reçete önerisinin "Yeni malzeme"si aynı çekirdekten (createCountItem) geçer: o yoldan da eklenmez (sayfanın şubesi Tuzla)
+    const proposal = await recipes.addProposalIngredient({ month: "2026-12", name: "Kapı şurubu", group: "ŞURUP", countUnit: "ADET", packageSize: 1, packagePrice: null });
+    assert.deepEqual(proposal, { ok: false, error: STAFF_SEALED_COUNT_MESSAGE }, "reçete önerisinin Yeni malzemesi");
+    assert.equal((await db.select({ id: s.ingredients.id }).from(s.ingredients).where(eq(s.ingredients.name, "Kapı şurubu"))).length, 0, "kalem açılmadı (öneri yolu)");
     // Marina mühürlenmedi: 1 Ocak'ta geçen ayın penceresi açık (aynı miktar: rakam değişmez)
     assert.equal((await save("marina", 2.6)).ok, true, "Marina'nın penceresi açık");
     assert.equal((await countPage.saveStaffStockExtras("2026-12", [], undefined, "marina")).ok, true);
@@ -418,7 +442,8 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
         done = true;
         return r;
       });
-    await new Promise((r) => setTimeout(r, 300));
+    // Yazım kilidi bekliyor: veritabanında danışma kilidini bekleyen oturum görülür (süreye dayanmaz)
+    await advisoryWaiters(1);
     assert.equal(done, false, "kilit tutulurken yazım bekler");
     release();
     await holder;
@@ -461,7 +486,7 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     const giris = await addEntry({ branchId: "marina", date: "2026-12-20", ingredientId: cups, qty: 5, unit: "ADET" });
     assert.match(!giris.ok ? giris.error : "", /^20\.12\.2026 günü Marina şubesinin mühürlenmiş stok döneminde/);
     const kasaNew = await kasaPost("marina", kasaEntry("marina", "2026-12-31", "kasa-muhur-0005"), new Date());
-    assert.deepEqual([kasaNew.status, kasaNew.body], [400, { error: "invalid", field: "gun" }]);
+    assert.deepEqual([kasaNew.status, kasaNew.body], [400, { error: "invalid", field: "donem" }]);
     const kasaOld = await kasaPost("marina", kasaEntry("marina", "2026-12-31", "kasa-muhur-0003"), new Date());
     assert.deepEqual([kasaOld.status, kasaOld.body], [200, { ok: true, kayit: 1, tekrar: true }], "Marina'nın mühürden önceki kaydı: tekrar");
     const m20 = await lastEntryId("marina", "2026-12-20");
@@ -475,7 +500,7 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
 
   // ------------------------------------------------------------------ 1'. Ters yön: Marina → Tuzla, Marina önce mühürlenir
 
-  test("ters yön (Ocak): Marina → Tuzla transferi; Marina önce mühürlenir, Tuzla'nın gelen transferleri Marina'nın saklı çıkışından okunur; Tuzla'nın mührü bekletilmez; toplam her çiftte korunur; özdeşlikler", async () => {
+  test("ters yön (Ocak): Marina → Tuzla transferi; Marina önce mühürlenir, Tuzla'nın gelen transferleri Marina'nın saklı çıkışından okunur; Tuzla'nın mührü bekletilmez; bu senaryoda toplam her çiftte korunur; özdeşlikler", async () => {
     at("2027-01-16T12:00:00+03:00");
     const tr = await addTransfer("marina", "tuzla", "2027-01-15", 0.3);
     assert.equal(tr.ok, true, JSON.stringify(tr));
@@ -512,7 +537,9 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     const marinaStored = (await core.loadSealedPeriod(mJan.id))!;
     assertIdentities(tuzlaStored.summary!, tuzlaStored.moves, "Tuzla Ocak");
     assertIdentities(marinaStored.summary!, marinaStored.moves, "Marina Ocak");
-    // Her çiftte gönderenin çıkışı = alıcının girişi (iki yön: Marina → Tuzla 2 ve 15 Ocak, Tuzla → Marina 2 Ocak)
+    // Her çiftte gönderenin çıkışı = alıcının girişi (iki yön: Marina → Tuzla 2 ve 15 Ocak, gönderen önce mühürlendi; Tuzla →
+    // Marina 2 Ocak, alıcı önce mühürlendi ama Tuzla'nın çıkışı açılış katmanından düşüyor, kesimden sonraki girişe ve gelen
+    // transfere dayanmıyor). Genel değil: alıcı önce mühürlenince fark çıkabilir (plan §18 dördüncü ön koşul)
     const pairs = [
       { ins: await storedTransfers(tJan.id, "transfer_giris"), outs: marinaOuts },
       { ins: await storedTransfers(mJan.id, "transfer_giris"), outs: await storedTransfers(tJan.id, "transfer_cikis") },

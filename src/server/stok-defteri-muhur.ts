@@ -212,7 +212,7 @@ export async function unreadableSourceTransfers(branchId: string, startsOn: stri
   const inn = s.stockEntries;
   const out = alias(s.stockEntries, "cikan");
   const rows = await db
-    .select({ date: inn.date, fromBranch: out.branchId, outId: out.id, ingredientId: out.ingredientId })
+    .select({ date: inn.date, fromBranch: out.branchId, outId: out.id, ingredientId: out.ingredientId, outDate: out.date })
     .from(inn)
     .innerJoin(out, and(eq(out.transferKey, inn.transferKey), ne(out.id, inn.id), lt(out.qty, 0)))
     .where(and(eq(inn.branchId, branchId), eq(inn.kind, "transfer"), gt(inn.qty, 0), gte(inn.date, startsOn), lte(inn.date, endsOn), isNull(inn.voidedAt)));
@@ -223,7 +223,7 @@ export async function unreadableSourceTransfers(branchId: string, startsOn: stri
     sources.set(from, await loadLedgerPeriods(from, db));
     const outs = await loadSealedTransferOuts(
       from,
-      rows.filter((r) => r.fromBranch === from).map((r) => r.outId),
+      rows.filter((r) => r.fromBranch === from).map((r) => ({ id: r.outId, ingredientId: r.ingredientId, date: r.outDate })),
       db,
     );
     for (const o of outs) if (o.ref) stored.add(o.ref);

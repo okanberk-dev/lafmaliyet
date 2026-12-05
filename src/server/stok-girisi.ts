@@ -51,24 +51,25 @@ class PartialRepeat extends Error {}
 
 export type WriteEntriesResult =
   | { ok: true; count: number; repeated: boolean; names: string[] }
-  | { ok: false; field: "gun" | "malzeme" | "birim" | "fatura" | "sube"; message: string };
+  | { ok: false; field: "gun" | "donem" | "malzeme" | "birim" | "fatura" | "sube"; message: string };
 
 type Ing = { id: number; name: string; unit: string; countUnit: string | null; active: boolean };
 
 /**
- * Şubelerin dönem denetimi, sırayla: önce mühürlü dönem (o döneme yazılmaz, bugünün tarihiyle düzeltilir), sonra açık
- * dönemin başı. İhlal iletisi ya da null; dönemi açık, durdurulmuş ya da hiç dönemi olmayan şubede yalnız ikincisi (bugünkü gibi)
+ * Şubelerin dönem denetimi, sırayla: önce mühürlü dönem (`donem`: o döneme yazılmaz; mal o dönemin sayımındaysa yeniden
+ * girilmez), sonra açık dönemin başı (`gun`). İhlal ya da null; dönemi açık, durdurulmuş ya da hiç dönemi olmayan şubede yalnız
+ * ikincisi (bugünkü gibi)
  */
-async function periodsIssue(db: Pick<DB, "select">, date: string, branches: readonly { id: string; label?: string }[]): Promise<string | null> {
+async function periodsIssue(db: Pick<DB, "select">, date: string, branches: readonly { id: string; label?: string }[]): Promise<{ field: "gun" | "donem"; message: string } | null> {
   const sealed = await sealedWriteCheck(
     db,
     branches.map((b) => ({ branchId: b.id, date })),
     "yazim",
   );
-  if (sealed) return sealed;
+  if (sealed) return { field: "donem", message: sealed };
   for (const b of branches) {
     const early = await periodIssue(db, b.id, date, b.label);
-    if (early) return early;
+    if (early) return { field: "gun", message: early };
   }
   return null;
 }
@@ -146,7 +147,7 @@ export async function writeStockEntries(a: {
   // Mühürlü döneme ve açık stok döneminin başından önceye yazılmaz (kayıt hiçbir döneme girmez, sayılmış ya da mühürlenmiş
   // dönemi sessizce değiştirirdi); yazımın işleminde kilidin içinde yeniden bakılır
   const early = await periodsIssue(db, a.date, [{ id: a.branchId }]);
-  if (early) return { ok: false, field: "gun", message: early };
+  if (early) return { ok: false, ...early };
   const checked = await linesIssue(db, a.lines);
   if (!checked.ok) return checked;
   const { byId } = checked;
@@ -157,7 +158,7 @@ export async function writeStockEntries(a: {
   }
   const keyOf = (i: number) => (a.clientKey ? `${a.clientKey}:${i}` : null);
   const out = await db
-    .transaction(async (tx): Promise<{ repeated: boolean } | { issue: string }> => {
+    .transaction(async (tx): Promise<{ repeated: boolean } | { issue: { field: "gun" | "donem"; message: string } }> => {
     // Şubenin defter kilidi: mühürle aynı anda yazılmaz (mühür aynı kilidi alır)
     await lockLedgerBranches(tx, [a.branchId]);
     // Aynı formun ikinci basışı ya da yolda kalan isteğin tekrarı: ilk satırın anahtarı varsa yeni kayıt açılmaz; aynı
@@ -201,7 +202,7 @@ export async function writeStockEntries(a: {
       if (e instanceof PartialRepeat) return { repeated: true };
       throw e;
     });
-  if ("issue" in out) return { ok: false, field: "gun", message: out.issue };
+  if ("issue" in out) return { ok: false, ...out.issue };
   const names = a.lines.map((l) => `${byId.get(l.ingredientId)!.name} ${num(l.qty)} ${l.unit}`);
   return { ok: true, count: a.lines.length, repeated: out.repeated, names };
 }
@@ -235,13 +236,13 @@ export async function writeStockTransfer(a: {
   const branchNames = new Map((await db.select({ id: s.branches.id, name: s.branches.name }).from(s.branches).where(inArray(s.branches.id, [a.fromBranchId, a.toBranchId]))).map((b) => [b.id, b.name]));
   const sides = [a.fromBranchId, a.toBranchId].map((id) => ({ id, label: branchNames.get(id) ?? id }));
   const early = await periodsIssue(db, a.date, sides);
-  if (early) return { ok: false, field: "gun", message: early };
+  if (early) return { ok: false, ...early };
   const checked = await linesIssue(db, a.lines);
   if (!checked.ok) return checked;
   const { byId } = checked;
   const keyOf = (i: number) => (a.clientKey ? `${a.clientKey}:${i}` : null);
   const out = await db
-    .transaction(async (tx): Promise<{ repeated: boolean } | { issue: string }> => {
+    .transaction(async (tx): Promise<{ repeated: boolean } | { issue: { field: "gun" | "donem"; message: string } }> => {
       // İki şubenin defter kilidi, kimlik sırasıyla (ters yöndeki transferle kilitlenmez; mühür tek şube kilitler)
       await lockLedgerBranches(tx, [a.fromBranchId, a.toBranchId]);
       if (a.clientKey) {
@@ -274,7 +275,7 @@ export async function writeStockTransfer(a: {
       if (e instanceof PartialRepeat) return { repeated: true };
       throw e;
     });
-  if ("issue" in out) return { ok: false, field: "gun", message: out.issue };
+  if ("issue" in out) return { ok: false, ...out.issue };
   const names = a.lines.map((l) => `${byId.get(l.ingredientId)!.name} ${num(l.qty)} ${l.unit}`);
   return { ok: true, count: a.lines.length, repeated: out.repeated, names };
 }
