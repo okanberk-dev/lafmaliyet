@@ -10,6 +10,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { htmlText } from "./helpers/html-metin";
+
 import { posRevenueBreakdown } from "../src/app/panel/dashboard-breakdowns";
 import { discountColumns, discountTotals } from "../src/app/panel/satislar/sales-logic";
 import { createModel } from "../src/lib/calc/engine";
@@ -374,8 +376,8 @@ test("kasa raporunun kart karşılaştırması yazarkasadan geçmeyen kartı yaz
   // Yöneticinin e-postası (yalnız banka gün sonu yazılmış): satır tutarıyla, fark yok
   const mail = renderCashReport(bank, { by: "Ayşe", revision: 1, submittedAt: new Date("2026-11-22T21:40:00Z"), kasa: "AsilPOS", cardExtra: day.cardExtra, offDevice: day.offDevice });
   const html = plain(mail.html);
-  assert.match(html, /− Yazarkasadan geçmeyen kart[\s\S]{0,400}870 ₺/);
-  assert.match(html, /Fark[\s\S]{0,400}Yok/);
+  // HTML WhatsApp metninin kart satırıyla (gün sonu e-postası WhatsApp düzeninde; 5 Aralık 2026)
+  assert.match(htmlText(html).replace(/&#39;/g, "'"), /Banka POS: 4\.160 ₺ ✅ AsilPOS ile aynı \(AsilPOS'ta yazarkasadan geçmeyen kart 870 ₺ düşüldü\)/);
   assert.doesNotMatch(html, /Banka POS AsilPOS&#39;taki karttan/);
   assert.match(plain(mail.text), /Banka POS: 4\.160 ₺ ✅ AsilPOS ile aynı \(AsilPOS'ta yazarkasadan geçmeyen kart 870 ₺ düşüldü\)/);
   // Bahşiş ve yazarkasadan geçmeyen kart birlikte: ikisi de düşer, ikisi de yazılır
