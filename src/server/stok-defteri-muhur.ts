@@ -14,6 +14,7 @@ import {
   sealIssue,
   sealLedger,
   startsOnFor,
+  unpinnedTransferPeers,
   type CountFinalReason,
   type LedgerOpening,
   type LedgerSealSummary,
@@ -47,7 +48,9 @@ import { ledgerBranchLock, ledgerEntriesStamp, lockLedgerBranches } from "@/serv
  *
  * Transfer değerleme farkı (§9.3, §18 dördüncü ön koşul): gönderen alıcıdan SONRA mühürlenirken döneminde çıkan transferin
  * alıcı tarafında saklı girişi varsa çıkış o donmuş değere sabitlenir, kendi FIFO değeriyle farkı ayrı satıra yazılır
- * (loadSealedTransferIns → sealLedger `transferPins`); iki şubede çıkış + giriş = 0, mühürlü dönem değişmez. Mühür şubenin ve
+ * (loadSealedTransferIns → sealLedger `transferPins`); iki şubede çıkış + giriş = 0 (istisnaları src/lib/stok-defteri/muhur.ts
+ * baş açıklamasında; miktarı tutmayan eş sabitlenmez, uyarı günlüğü yazılır), mühürlü dönem değişmez. Alıcının mührü
+ * gönderenin açık yürüyüşünü her zaman kendi kesimiyle okur (loadLedger `through`; kesim seçimi yok). Mühür şubenin ve
  * transfer ettiği şubelerin kilitlerini kimlik sırasıyla alır ve kilidin içinde karşı şubelerin saklı transfer satırlarının
  * damgasına bakar (transferCounterparts): iki şube aynı anda mühürlenirse sonraki öbürünün saklı satırlarıyla yeniden hesaplar.
  *
@@ -191,6 +194,11 @@ export async function sealLedgerPeriod(branchId: string, opts: { by: string; now
       .insert(s.stockLedgerPeriods)
       .values({ branchId, openingCountMonth: closingMonth, startsOn: startsOnFor(closingMonth), status: "acik", openingLayers: seal.nextOpening, createdBy: opts.by })
       .returning({ id: s.stockLedgerPeriods.id });
+    // Miktarı alıcının saklı girişini tutmayan transfer çıkışı sabitlenmedi (uygulama yollarından oluşmaz): o çiftte iki şubenin
+    // toplamı tutmaz, sessiz kalmasın
+    for (const peer of unpinnedTransferPeers(seal.moves, transferPins)) {
+      console.warn("[stok-defteri] mühür: transfer çıkışı alıcının saklı girişine sabitlenmedi, miktarlar tutmuyor", { branchId, periodId: row.id, ...peer });
+    }
     return {
       status: "muhurlendi" as const,
       periodId: row.id,

@@ -13,12 +13,22 @@
  *   değeri ile yeni açılış değeri arasındaki ayrım "değerleme farkı"dır, gizlenmez (§10.2).
  *
  * Mühürlenen dönemin hareketleri (farksız yürüyüş + tek sayım farkı satırı) gün + malzeme + tür + kaynak başına tek satıra
- * toplanır ve saklanır (`stock_ledger_moves`); özet `summary`'ye yazılır.
- * - **Transfer değerleme farkı (§9.3, §18 dördüncü ön koşul):** gönderen, alıcıdan SONRA mühürlenirken alıcının saklı girişi
- *   olan transfer çıkışını o donmuş değere sabitler (`transferPins`); kendi FIFO değeriyle farkı aynı türde (`transfer_cikis`),
- *   miktarsız, ayırt edici kaynaklı (`transferDiffRef`) ayrı bir satır olarak saklar; özette `transferDiff`. Yürüyüş (katmanlar,
- *   beklenen, kapanış) ve türlerin toplamı değişmez: aynı toplamın iki satıra bölünmüş gösterimi. İki şubede çıkış + giriş = 0. Satış gibi hareketler açık dönemde görünen değerleriyle
- * kalır; artı fark eksiği kapatınca eksik parçanın yeniden değerlenmesi farkın değerindedir. Mühürden sonra kaynakta olan değişiklik kapanmış dönemi değiştirmez (§4.4).
+ * toplanır ve saklanır (`stock_ledger_moves`); özet `summary`'ye yazılır. Satış gibi hareketler açık dönemde görünen
+ * değerleriyle kalır; artı fark eksiği kapatınca eksik parçanın yeniden değerlenmesi farkın değerindedir. Mühürden sonra
+ * kaynakta olan değişiklik kapanmış dönemi değiştirmez (§4.4).
+ * - **Transfer değerleme farkı (§9.3, §18 dördüncü ön koşul):** alıcının mührü gönderenin açık yürüyüşünü her zaman kendi
+ *   kesimiyle okur (kesim seçimi yok). Gönderen alıcıdan SONRA mühürlenirken alıcının saklı girişi olan transfer çıkışını o
+ *   donmuş değere sabitler (`transferPins`); kendi FIFO değeriyle farkı aynı türde (`transfer_cikis`), miktarsız, ayırt edici
+ *   kaynaklı (`transferDiffRef`) ayrı bir satır olarak saklar; özette `transferDiff`. Fark eksi ya da artı olabilir. Yürüyüş
+ *   (katmanlar, beklenen, kapanış) ve türlerin toplamı değişmez: aynı toplamın iki satıra bölünmüş gösterimi. Fark satırının
+ *   doğduğu durumların tam listesi: zincir (gönderenin çıkışı alıcıdan aynı dönemde gelmiş katmandan düşer; alıcının mührü o
+ *   katmanı tahmini fiyatla görür), iki mühür arasında gönderenin dönemine geç kayıt (fatura, mal girişi, düzeltme, gün sonu),
+ *   gönderenin dönemi alıcınınkinden uzun (o ayın sayımı eksik ya da sonradan silindi: kesimden sonraki giriş yetmeyen çıkışı
+ *   değerler), tahmini fiyatla dondurulan giriş (alıcının kesiminde yetmeyen parça ay sonu fiyatıyla göründü, gönderen sonra
+ *   gerçek maliyetle yürür; daha ucuz geç girişte fark artıdır). İki şubede çıkış +
+ *   giriş = 0; istisnalar: malzeme bir şubede izlenmiyor ya da yeniden sayılmalı (o satır saklanmaz, sabitlenecek ya da
+ *   sabitlenen değer yoktur); miktarı tutmayan eş (uygulama yollarından oluşmaz; sunucu uyarı günlüğü yazar,
+ *   `unpinnedTransferPeers`) ve yuvarlama düzeyindeki fark sabitlenmez.
  */
 import { shiftMonth, type StockSheet } from "@/lib/calc/engine";
 import type { Unit } from "@/lib/calc/types";
@@ -171,11 +181,26 @@ export const isTransferDiffRef = (ref: string | null | undefined): boolean => !!
  */
 export type TransferPins = ReadonlyMap<string, QtyValue>;
 
+/** Çıkan miktar (eksi) alıcının saklı girişinin miktarını (artı) tutuyor mu: tutmayan eş sabitlenmez */
+const pinQtyMatches = (outQty: number, pinQty: number) => Math.abs(pinQty + outQty) <= 1e-6 * Math.max(1, Math.abs(outQty));
+
+/**
+ * Mührün saklanacak satırlarında miktarı alıcının saklı girişini tutmayan transfer çıkışları (saf): `pinTransferOuts` bunları
+ * sessizce sabitlemez (iki şubede çıkış + giriş = 0 o çiftte tutmaz). Uygulama yollarından oluşmaz (transferin iki satırı
+ * aynı miktarla yazılır); sunucu uyarı günlüğü yazar. Çıkışı saklanmayan eş (malzeme gönderende izlenmiyor ya da yeniden
+ * sayılmalı) burada yoktur: o durum beklenen istisnadır
+ */
+export function unpinnedTransferPeers(rows: readonly SealMoveRow[], pins: TransferPins): { ref: string; outQty: number; pinQty: number }[] {
+  const outQty = new Map<string, number>();
+  for (const r of rows) if (r.kind === "transfer_cikis" && r.ref && pins.has(r.ref)) outQty.set(r.ref, (outQty.get(r.ref) ?? 0) + r.qty);
+  return [...outQty].filter(([ref, q]) => !pinQtyMatches(q, pins.get(ref)!.qty)).map(([ref, q]) => ({ ref, outQty: q, pinQty: pins.get(ref)!.qty }));
+}
+
 /**
  * Gönderenin hareketlerinde alıcının saklı girişi olan transfer çıkışlarını sabitler (saf): çıkışın değeri alıcının donmuş
  * girişinin eksisi olur; FIFO değeriyle farkı aynı gün, aynı türde (`transfer_cikis`), miktarsız, `transferDiffRef` kaynaklı
- * ayrı bir satırdır. İkisinin toplamı FIFO değeridir: yürüyüş ve türlerin toplamı değişmez. Miktarı tutmayan eş (olmamalı)
- * ve yuvarlama düzeyindeki fark sabitlenmez. Girdi değişmez
+ * ayrı bir satırdır (eksi ya da artı). İkisinin toplamı FIFO değeridir: yürüyüş ve türlerin toplamı değişmez. Miktarı tutmayan
+ * eş (olmamalı; sunucu `unpinnedTransferPeers` ile uyarı yazar) ve yuvarlama düzeyindeki fark sabitlenmez. Girdi değişmez
  */
 export function pinTransferOuts(moves: readonly LedgerMove[], pins: TransferPins): LedgerMove[] {
   if (!pins.size) return [...moves];
@@ -183,7 +208,7 @@ export function pinTransferOuts(moves: readonly LedgerMove[], pins: TransferPins
   for (const m of moves) {
     const pin = m.kind === "transfer_cikis" && m.ref ? pins.get(m.ref) : undefined;
     const diff = pin ? m.value + pin.value : 0;
-    if (!pin || Math.abs(pin.qty + m.qty) > 1e-6 * Math.max(1, Math.abs(m.qty)) || Math.abs(diff) <= 1e-6 * Math.max(1, Math.abs(pin.value))) {
+    if (!pin || !pinQtyMatches(m.qty, pin.qty) || Math.abs(diff) <= 1e-6 * Math.max(1, Math.abs(pin.value))) {
       out.push(m);
       continue;
     }
@@ -210,8 +235,8 @@ export interface SealLine {
   /**
    * Transfer değerleme farkı (sürüm 2; değer, miktarsız): `kinds.transfer_cikis.value`'nun transfer maliyeti OLMAYAN parçası.
    * Gönderen alıcıdan sonra mühürlendi ve çıkışını alıcının saklı girişine sabitledi; kendi FIFO değeriyle farkı (eksi: FIFO
-   * değeri alıcının dondurduğundan büyük). Transfer maliyeti = `kinds.transfer_cikis.value − transferDiff` (alıcının girişinin
-   * eksisi). Sürüm 1 özetinde yok (0 say)
+   * değeri alıcının dondurduğundan büyük; artı: küçük). Transfer maliyeti = `kinds.transfer_cikis.value − transferDiff`
+   * (alıcının girişinin eksisi); raporlar "Transfer (giden)"i böyle, farkı ayrı gösterir. Sürüm 1 özetinde yok (0 say)
    */
   transferDiff?: number;
   /** Beklenen: dönem sonundaki defter bakiyesi, farktan önce (eksi olabilir) */

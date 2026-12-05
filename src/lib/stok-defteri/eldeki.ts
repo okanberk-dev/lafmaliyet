@@ -223,5 +223,7 @@ export function moveSourceText(ref: string | null, invoices?: ReadonlyMap<number
   }
   if (kind === "sayim") return `Sayım (${key})`;
   if (kind === "giris") return `Mal girişi / düzeltme #${key}`;
+  // Mühürde gönderenin transfer değerleme farkı satırı (muhur.ts transferDiffRef: "transfer-farki:giris:12")
+  if (kind === "transfer-farki") return "Transfer değerleme farkı";
   return ref;
 }

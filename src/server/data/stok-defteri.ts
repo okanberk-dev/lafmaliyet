@@ -106,20 +106,6 @@ export function periodClosingCount(branchId: string, openingMonth: string, model
 }
 
 /**
- * Alıcının mührü gönderenin AÇIK yürüyüşünü alıcının kesimiyle mi okur (§9.3, §18 dördüncü ön koşul; kesim seçimi): gönderenin
- * açık dönemini kapatacak sayım (mührün tanımı, `periodClosingCount`) alıcının kesiminin ayıysa evet: gönderen de sonra aynı
- * kesime kadar okuyup mühürlenir, iki saklı değer tutar. Değilse (gönderenin o ayın sayımı eksik ya da ay bitmedi: dönemi daha
- * uzun; açık dönemi yok) bugüne kadar okunur: gönderenin sonraki mührü kesimden sonraki girişleri de görür, bugünkü okuma ona
- * daha yakındır. İki durumda da gönderen sonra mühürlenirken çıkışını alıcının saklı girişine sabitler (fark görünür satırda);
- * bu seçim yalnız o satırı küçültür
- */
-async function senderReadsAtCut(fromBranch: string, through: string, now: Date): Promise<boolean> {
-  const open = (await loadLedgerPeriods(fromBranch)).find((p) => p.status === "acik");
-  if (!open) return false;
-  return periodClosingCount(fromBranch, open.openingCountMonth, await branchStockModel(fromBranch), businessDate(now)) === through.slice(0, 7);
-}
-
-/**
  * Dönemin son günü: açık dönemde bugünün iş günü; durdurulan dönemde durdurulduğu iş günü; mühürlü dönemde kapatan sayımın
  * ayının son günü (ST1-6). Dönemin ilk gününden önce olamaz
  */
@@ -206,9 +192,8 @@ export interface LedgerViewOptions {
   transferCosts?: boolean;
   /**
    * Dönemin en geç bu güne kadar okunması (YYYY-MM-DD; ST1-6 mühür: kapanış sayımının ayının son günü). Dönemin kendi son
-   * gününden (bugün ya da durdurulduğu gün) ileri gitmez. Verilince gelen transferin çıkan şubesinin açık yürüyüşü, çıkan şubenin
-   * açık dönemini kapatacak sayım bu kesimin ayıysa bu kesimle, değilse bugüne kadar okunur (senderReadsAtCut); verilmezse
-   * bugüne kadar
+   * gününden (bugün ya da durdurulduğu gün) ileri gitmez. Verilince gelen transferin çıkan şubesinin açık yürüyüşü de HER ZAMAN
+   * bu kesimle okunur (çıkan şubenin sayım durumuna ve düğmeye basılan güne bakılmaz); verilmezse bugüne kadar
    */
   through?: string;
 }
@@ -268,13 +253,13 @@ export async function loadLedger(branchId: string, now: Date = new Date(), opts:
   // son alış fiyatı.
   // ST1-6 dilim 2a (§9.3): çıkan şubenin o günü mühürlüyse maliyet mühürde saklanan çıkıştan okunur (o gün çıkan şubenin
   // güncel yürüyüşünde yok; veritabanı okuması, özyineleme yok: `transferCosts: false` iç görünüm de bunu yapar). Kalanlar çıkan
-  // şubenin güncel döneminin yürüyüşünden. Mühürde (`through` verildi) kesim seçimi (§18 dördüncü ön koşul, senderReadsAtCut):
-  // çıkan şubenin açık dönemini kapatacak sayım alıcının kesiminin ayıysa yürüyüş ALICININ kesimine kadar okunur (kesimden sonraki
-  // giriş çıkan şubenin yetmeyen çıkışını geriye dönük değerlemesin, fifo.ts kural 3; gönderen de sonra aynı kesimle mühürlenir),
-  // değilse bugüne kadar (gönderenin dönemi daha uzun, sonraki mührü kesimden sonraki girişleri de görür). Kalan ayrılık (zincir,
-  // iki mühür arasında gönderenin dönemine geç giriş) gönderenin mühründe kapanır: çıkış alıcının saklı girişine sabitlenir, fark
-  // "transfer değerleme farkı" satırında (sealLedger `transferPins`). Kesimsiz canlı okuma (Eldeki stok, kartlar) bugüne kadar
-  // okur, değişmedi.
+  // şubenin güncel döneminin yürüyüşünden. Mühürde (`through` verildi) o yürüyüş HER ZAMAN ALICININ kesimine kadar okunur:
+  // kesimden sonraki giriş çıkan şubenin yetmeyen çıkışını geriye dönük değerlemesin (fifo.ts kural 3). Kesim çıkan şubenin
+  // sayım durumuna göre seçilmez: seçim mührün sonucunu düğmeye basılan güne ve karşı şubenin o anki sayımına bağlardı (§18
+  // dördüncü ön koşul). Gönderen sonra mühürlenirken sakladığı çıkış alıcının dondurduğu girişten ayrılırsa (zincir, iki mühür
+  // arasında gönderenin dönemine geç kayıt, gönderenin dönemi daha uzun ya da sayımı sonradan silindi, tahmini fiyatla
+  // dondurulan giriş) çıkış alıcının saklı girişine sabitlenir, fark gönderenin mühründe "transfer değerleme farkı" satırında
+  // (sealLedger `transferPins`). Kesimsiz canlı okuma (Eldeki stok, kartlar) bugüne kadar okur, değişmedi.
   // Durdurulup yeniden başlatılan şubenin eski döneminin saklanan kaydı yoktur: o transfer tahmini kalır, alıcı şubenin mührü
   // bekler (unreadableSourceTransfers)
   const transferCosts = new Map<number, number>();
@@ -284,8 +269,7 @@ export async function loadLedger(branchId: string, now: Date = new Date(), opts:
     if (opts.transferCosts === false) continue;
     const rest = new Map([...pairs].filter(([inId]) => !transferCosts.has(inId)));
     if (!rest.size) continue;
-    const cut = opts.through !== undefined && run && (await senderReadsAtCut(from, run.through, now)) ? { through: run.through } : {};
-    const other = await loadLedgerView(from, now, { transferCosts: false, ...cut });
+    const other = await loadLedgerView(from, now, { transferCosts: false, ...(opts.through !== undefined && run ? { through: run.through } : {}) });
     for (const [k, v] of transferCostsFrom(rest, other.lines.flatMap((l) => l.moves))) transferCosts.set(k, v);
   }
   // ST1-4: elle mal girişi, düzeltme ve transfer (iptal edilmemiş). Kalemleri deftere girmiş faturaya bağlı mal girişi yok
