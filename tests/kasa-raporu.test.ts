@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { withoutLogo } from "./helpers/html-metin";
+import { htmlText, withoutLogo } from "./helpers/html-metin";
 
 import {
   businessDate,
@@ -178,7 +178,8 @@ test("gün içinde giren: WhatsApp'ta ve e-postada nakit satışın altında, ya
   const m = renderCashReport({ ...day, cashIn: 300, countedCash: 3_850 }, { by: "Zeynep", revision: 1, submittedAt: new Date("2026-10-21T20:15:00Z") });
   const html = plain(m.html);
   assert.ok(html.indexOf("+ Nakit satış") < html.indexOf("+ Gün içinde giren") && html.indexOf("+ Gün içinde giren") < html.indexOf("− Gün içinde çıkan"));
-  assert.match(html, /Olması gereken 3\.850 ₺ · sayılan 3\.850 ₺/);
+  // Gövde WhatsApp metninin kasa bölümüyle (5 Aralık 2026): olması gereken, sayılan ve sonuç alt alta
+  assert.match(htmlText(html), /= Olması gereken\s+3\.850 ₺\s+Sayılan\s+3\.850 ₺\s+✅ Kasa tutuyor/);
   assert.match(plain(m.text), /\+ Gün içinde giren: 300 ₺/);
   assert.doesNotMatch(renderCashReport(day, { by: "Zeynep", revision: 1, submittedAt: new Date() }).html, /Gün içinde giren/);
 });
@@ -270,10 +271,11 @@ test("e-posta: yazılan her metin kaçışlı (ad, sayan, onay, şube, cihaz, ne
   const E = "&lt;img src=x onerror=&quot;alert\\(1\\)&quot;&gt;&amp;&#39;";
   assert.match(html, new RegExp(`<title>[^<]*${E}[^<]*</title>`), "konu (şube adı)");
   assert.match(html, new RegExp(`Gün sonu kasa raporu · KR-20261021 · ${E}<`), "başlık (şube adı)");
-  assert.match(html, new RegExp(`>${E} · sayan ${E}2 · 23:15`), "gönderen ve sayan");
+  assert.match(html, new RegExp(`>21 Ekim Çarşamba · ${E} · sayan ${E}2<`), "gönderen ve sayan");
+  assert.match(html, new RegExp(`>Kayıt saati: 23:15<`), "kayıt saati");
   assert.match(html, new RegExp(`>${E}</div>`), "onay satırı");
-  assert.match(html, new RegExp(`>Banka POS Z raporu \\(yazarkasa\\) · ${E} · sicil ${E} · Z no 0188`), "cihaz adı ve sicil");
-  assert.match(html, new RegExp(`>− Gün içinde çıkan<div[^>]*>${E}</div>`), "neye çıktı");
+  assert.match(html, new RegExp(`>${E} · sicil ${E}<`), "cihaz adı ve sicil");
+  assert.match(html, new RegExp(`>− Gün içinde çıkan:</span> 100 ₺ \\(${E}\\)<`), "neye çıktı");
   // Kasadan çıkan satır: yer tam, açıklama 30 karakterde kesilir (cashOutShortLine); ikisi de kaçışlı
   assert.match(html, new RegExp(`· ${E} \\(&lt;img src=x onerror=&quot;alert\\(1\\)&quot;…\\) 100 ₺<`), "kasadan çıkan satır");
   assert.match(html, new RegExp(`>İkram:</span> ${E}<`));
@@ -344,26 +346,26 @@ test("WhatsApp: banka POS Z bloğu yalnız Z no, nakit, kart, kart satırı ve b
   // E-posta (yönetici) değerleriyle
   const md = renderCashReport(okcDay, { by: "Ayşe", revision: 1, submittedAt: new Date(), photoDiffs: diffs });
   assert.match(plain(md.text), /Günlük toplam \(fotoğrafta 11\.450 ₺\); %10 KDV \(fotoğrafta 1\.040,91 ₺\)/);
-  // HTML'de yazarkasa rakamının farkı banka POS Z bölümünün altında, ModPOS'unki kasanın altında
-  const mh = plain(renderCashReport(okcDay, { by: "Ayşe", revision: 1, submittedAt: new Date(), photoDiffs: [...diffs, { field: "cash" as const, label: "Nakit", photo: 2_754, saved: 2_745, confidence: "high" as const, excused: false }] }).html);
-  assert.match(mh, /Fotoğraftan farklı yazılan: Nakit \(fotoğrafta 2\.754 ₺\)</);
-  assert.match(mh, /Fotoğraftan farklı yazılan: Günlük toplam \(fotoğrafta 11\.450 ₺\); %10 KDV \(fotoğrafta 1\.040,91 ₺\); Yazarkasa kredi kartı \(fotoğrafta 8\.951 ₺\)</);
-  assert.ok(mh.indexOf("Günlük toplam (fotoğrafta") > mh.indexOf("Banka POS Z raporu (yazarkasa)"));
-  assert.ok(mh.indexOf("Nakit (fotoğrafta") < mh.indexOf("Banka POS Z raporu (yazarkasa)"));
+  // HTML WhatsApp metninin düzeninde (5 Aralık 2026): farklı yazılanlar başlıkta, bölümlerden önce, tek satırda
+  const mh = plain(htmlText(renderCashReport(okcDay, { by: "Ayşe", revision: 1, submittedAt: new Date(), photoDiffs: [...diffs, { field: "cash" as const, label: "Nakit", photo: 2_754, saved: 2_745, confidence: "high" as const, excused: false }] }).html));
+  assert.match(mh, /⚠️ Fotoğraftan farklı yazılan: Günlük toplam \(fotoğrafta 11\.450 ₺\); %10 KDV \(fotoğrafta 1\.040,91 ₺\); Yazarkasa kredi kartı \(fotoğrafta 8\.951 ₺\); Nakit \(fotoğrafta 2\.754 ₺\)\n/);
+  assert.ok(mh.indexOf("Fotoğraftan farklı yazılan") < mh.indexOf("Eski kasa Z raporu"));
 });
 
 test("e-posta: banka POS Z bölümü yöneticinin bütün satırlarıyla; metin sürümünde günlük toplam, KDV ve karşılaştırmalar", () => {
   const m = renderCashReport(okcDay, { by: "Ayşe", revision: 1, submittedAt: new Date("2026-10-21T20:15:00Z"), photos: { z: true, okc: true, pos: false } });
   const html = plain(m.html);
-  // Bölüm başlıkları (email-kit sectionTitle: başlık kendi <span>'ında, hücrenin tek metni)
+  // Bölüm başlıkları WhatsApp metnindeki adlarıyla (email-kit sectionTitle: başlık kendi <span>'ında, hücrenin tek metni)
   assert.match(html, />Eski kasa Z raporu<\/span><\/td>/);
-  assert.match(html, />Banka POS Z raporu \(yazarkasa\) · Z no 0188 · 143 fiş<\/span><\/td>/);
-  assert.match(html, />Günlük toplam<div[^>]*>KDV 1\.049,09 ₺<\/div><\/td>\s*<td[^>]*>11\.540 ₺</);
-  assert.match(html, />%10<div[^>]*>KDV 1\.049,09 ₺<\/div><\/td>\s*<td[^>]*>11\.540 ₺</);
+  assert.match(html, />Banka POS Z raporu<\/span><\/td>/);
+  assert.match(html, />Z no<\/td>\s*<td[^>]*>0188</);
+  assert.match(html, />Günlük toplam:<\/span> 11\.540 ₺ \(KDV 1\.049,09 ₺\) · 143 fiş</);
+  assert.match(html, />KDV dökümü<\/td>\s*<td[^>]*>%10 11\.540 ₺ \(KDV 1\.049,09 ₺\)</);
   assert.match(html, />Kredi kartı<\/td>\s*<td[^>]*>8\.915 ₺</);
   assert.match(html, />Banka gün sonu<\/td>\s*<td[^>]*>8\.915 ₺</);
-  // Yöneticinin satırları (okcReconcile "admin") e-postada; eski "Kart" bölümü yok
-  for (const l of okcReconcile(okcDay, "admin")) assert.ok(html.includes(plain(l.text).replace(/'/g, "&#39;")), `e-posta: ${l.key}`);
+  // Yöneticinin satırları (okcReconcile "admin") e-postada; kart satırı WhatsApp'taki kısa hâliyle; eski "Kart" bölümü yok
+  assert.match(html, /✅ Kart eski kasa ile aynı</);
+  for (const l of okcReconcile(okcDay, "admin").filter((x) => x.key !== "okc-card")) assert.ok(html.includes(plain(l.text).replace(/'/g, "&#39;")), `e-posta: ${l.key}`);
   assert.deepEqual(
     okcReconcile(okcDay, "admin").map((l) => l.key),
     ["okc-card", "okc-cash", "okc-total", "okc-bank"],
@@ -384,8 +386,7 @@ test("e-posta: banka POS Z bölümü yöneticinin bütün satırlarıyla; metin 
   // Eski rapor (yazarkasa alanı yok): bugünkü "Kart" bölümü, etiket "Banka POS"; banka POS Z bölümü yok
   const old = renderCashReport({ ...day, bankPos: 8_050 }, { by: "Zeynep", revision: 1, submittedAt: new Date() });
   assert.match(plain(old.html), />Kart<\/span><\/td>/);
-  assert.match(plain(old.html), />Banka POS<\/td>\s*<td[^>]*>8\.050 ₺</);
-  assert.match(plain(old.html), /Banka POS eski kasadaki karttan 100 ₺ az\./);
+  assert.match(plain(old.html), />Banka POS:<\/span> 8\.050 ₺ ⚠️ eski kasadan 100 ₺ az</);
   assert.doesNotMatch(old.html, /Banka POS Z raporu|Günlük toplam|Banka gün sonu/);
   assert.match(plain(old.text), /Kart\nBanka POS: 8\.050 ₺ ⚠️ eski kasadan 100 ₺ az/);
 });
@@ -421,8 +422,8 @@ test("fotoğraflı rapor: WhatsApp başta 📷 satırı ve fotoğraftan farklı 
   assert.doesNotMatch(tm, /Dükkân 7/);
 
   const m = renderCashReport(day, { by: "Zeynep", revision: 1, submittedAt: new Date("2026-10-21T20:15:00Z"), ...extras });
-  assert.match(m.html, /Fotoğraflar panelde: Eski kasa Z, banka POS Z</);
-  assert.match(renderCashReport(day, { by: "Z", revision: 1, submittedAt: new Date(), photos: { z: true, okc: false, pos: true } }).html, /Fotoğraflar panelde: Eski kasa Z, banka fişi</);
+  assert.match(m.html, />📷 Eski kasa Z ve banka POS Z fotoğrafı panelde</);
+  assert.match(renderCashReport(day, { by: "Z", revision: 1, submittedAt: new Date(), photos: { z: true, okc: false, pos: true } }).html, />📷 Eski kasa Z ve banka fişi fotoğrafı panelde</);
   assert.match(plain(m.html), /Fotoğraftan farklı yazılan: Kart \(fotoğrafta 8\.915 ₺\)/);
   assert.match(plain(m.html), /· Migros \(süt, beyaz peynir\) 112,50 ₺ 📷/);
   assert.match(plain(m.text), /📷 Eski kasa Z ve banka POS Z fotoğrafı panelde/);
@@ -677,11 +678,14 @@ test("WhatsApp ve e-posta: sayan, değişenler, açılış ↔ devir, ertesi gü
 
   const m = renderCashReport({ ...f, note: "<b>x</b>" }, { by: "Mehmet", countedBy: "Ayşe", revision: 2, submittedAt: new Date("2026-10-21T20:15:00Z"), carry, next, changes });
   const html = plain(m.html);
-  assert.match(html, /Mehmet · sayan Ayşe · 23:15 · güncellendi/);
-  assert.match(html, /Değişen: Sayılan nakit 3\.430 ₺ → 3\.530 ₺; Not değişti/);
+  const seen = htmlText(html);
+  // WhatsApp metninin düzeninde (5 Aralık 2026): başlık "(güncellendi)", tarih · kişi, değişen; uyarılar kendi satırlarında
+  assert.match(seen, /KR-20261021 \(güncellendi\)\n21 Ekim Çarşamba · Mehmet · sayan Ayşe\n/);
+  assert.match(seen, /Değişen: Sayılan nakit 3\.430 ₺ → 3\.530 ₺; Not değişti/);
+  assert.match(html, />Kayıt saati: 23:15</);
   assert.match(html, />İndirim</);
-  // Aynı uyarı kutusunda alt alta (email-kit callout: her uyarı kendi satırında)
-  assert.match(html, /Önceki devir 620 ₺ \(20 Ekim\): açılış 120 ₺ az<\/div><div[^>]*>22 Ekim açılışı \(1\.200 ₺\) bu devirle tutmuyor<\/div>/);
+  assert.match(seen, /Açılış \(devir\)\s+500 ₺\s+⚠️ Önceki devir 620 ₺ \(20 Ekim\): açılış 120 ₺ az\s+\+ Nakit satış/);
+  assert.match(seen, /Teslim edilen: 3\.000 ₺ · Ertesi güne devir: 430 ₺\s*⚠️ 22 Ekim açılışı \(1\.200 ₺\) bu devirle tutmuyor/);
   assert.doesNotMatch(m.html, /<b>x<\/b>/);
   assert.equal(m.subject, renderCashReport(f, { by: "Mehmet", revision: 2, submittedAt: new Date() }).subject, "konu değişmez");
   assert.match(plain(m.text), /⚠️ 22 Ekim açılışı/);

@@ -121,13 +121,49 @@ saf `whatsappText` (`src/lib/cash-report.ts`), sunucuda `cashWhatsapp` (`src/ser
 "WhatsApp ile gönder" ve "Metni kopyala"sı sayfanın okuduğu verilerle aynı işlevi aynı kurallarla çağırır; Günden güne'nin
 WhatsApp düğmesi, kayıtlı raporun yolu (`cashReportWhatsapp`) ve kaydın yanıtı `cashWhatsapp`'ı kullanır. Böylece her
 yolda aynı bölümler, aynı sırayla: başlık (rapor numarası, birden çok kasa açıkken şube), tarih ve kişi, Z no, fotoğraflar,
-farklı yazılanlar, Z bölümü (AsilPOS gününde "AsilPOS gün sonu (Z)"), kasa (nakit), kart ya da yazarkasa Z bölümü,
-kasadan çıkanlar, **Zayi & ikram**, not. Günden güne'deki eski kopyada Zayi & ikram yoktu. Tuzla ve Marina aynı kuraldan
+farklı yazılanlar, Z bölümü (AsilPOS gününde "AsilPOS gün sonu (Z)"), kasa (nakit; kasadan çıkan satırlar "Gün içinde
+çıkan"ın altında), kart ya da yazarkasa Z bölümü, **Zayi & ikram**, not. Günden güne'deki eski kopyada Zayi & ikram yoktu. Tuzla ve Marina aynı kuraldan
 geçer; farklı olan yalnız veri ve cihaz (Marina'da Pavo'nun banka gün sonu, Tuzla'da Beko'nun yazarkasa Z'si). AsilPOS
 gününde fotoğraflar "gün sonu" ve "yazarkasa Z", yazarkasanın bölümü "Yazarkasa Z raporu" adıyla yazılır (eski kasa
 günlerinin metni değişmez). Personelin AsilPOS gününde metin sayımsızdır (kör kasa; iki şubede aynı). Kasadaki "WhatsApp
 için kopyala" bu biçime eşitlenir (kasa deposu, TUT-1 PR-3). `tests/whatsapp-tek-kaynak.test.ts` metnin başka yerde
 kurulmadığını denetler, `tests/whatsapp-kor.test.ts` altın metinleri sabitler.
+
+## Gün sonu e-postaları
+
+Sahibin isteği (5 Aralık 2026): gün sonunda gelen iki e-posta, kasa raporu kaydedilince giden **kasa raporu e-postası**
+(`renderCashReport`) ve AsilPOS gün sonu gelince giden **AsilPOS gün sonu e-postası** (`renderDayEnd`,
+[ASILPOS.md](ASILPOS.md) › Gün sonu otomasyonu), WhatsApp metninin düzeninde ve sırasındadır. Gövde aynı bölümlerden
+kurulur (`cashReportSections`; WhatsApp metni de bunları birleştirir): başlık satırı (rapor numarası ve şube; düzeltilen
+raporda "(güncellendi)"), tarih ve kişi, Z no ve fiş, fotoğraf satırı, ⚠️ farklı yazılanlar ve değişen, Z bölümü, Kasa
+(nakit), Kart ya da Yazarkasa Z raporu, Zayi & ikram, Not. Satırlar WhatsApp metnindekiyle aynıdır; e-posta yalnız
+kendi biçimini kullanır: başlıklar kalın bölüm başlığı, "Etiket: tutar" satırı etiket–değer satırı, ⚠️ ve 🔴 satırı
+turuncu ya da kırmızı, ✅ satırı yeşil (`src/lib/cash-text-email.ts`). Yöneticiye giden e-posta yöneticinin satırlarını
+taşır: yazarkasanın günlük toplamı, KDV dökümü ve karşılaştırmaları, fişsiz çıkış, kartla bahşiş ve yazarkasadan
+geçmeyen kartın tutarı (personelin WhatsApp'ında bunlar yok ya da tutarsız). Kör kasa yalnız personelin WhatsApp
+metnidir; e-postalar sayımlıdır. Düz metin gövdesi WhatsApp metninin yıldızsız hâliyle başlar.
+
+WhatsApp metninde olmayan bilgi silinmez, bu bölümlerden **sonra** gelir:
+
+- **Kasa raporu e-postası:** yöneticinin onay satırı ("Yönetici onayıyla düzeltildi: …"), kayıt saati, "✓ Z fotoğrafı
+  okundu: yazılan rakamlarla tutuyor", kör sayımın uyarısı ([Kör sayım](#kör-sayım)), **İkram ve ödenmez** (AsilPOS'taki
+  ikram, zayi ve iptallerin menü değeri ya da panelde kayıtlı ikram; ödenmez tutarıyla karşılaştırma), **Yazarkasa
+  cihazı** (Şube ayarlarındaki banka POS ve yazarkasa, sicil no), **laffogato.net (kasadan geçmez)**, "Panelde aç".
+- **AsilPOS gün sonu e-postası:** raporun durumu (düzeltildi, kasa sayıldı, kim yazdı, eksikler), **AsilPOS'un gün
+  sonu** (yalnız rapor AsilPOS'tan farklı yazıldıysa: AsilPOS'un kendi toplam satış, Z no ve kasa rakamı), **Ödemeler**
+  (AsilPOS'un ödeme dökümü, sayısıyla), **İkram ve ödenmez** (ikram edilenin adedi ve menü değeri), **Kıyas (toplam
+  satış)** (dün, geçen hafta), **laffogato.net (kasadan geçmez)**, **Cihazlar ve fotoğraf**, **Fotoğraf ↔ AsilPOS**,
+  **Fotoğrafta okunan**, AsilPOS'un gün ayrıntısı (yazarkasadan geçmeyen, iptaller, kasa açılışı ve hareketleri), Pavo
+  karşılaştırması, "Panelde aç".
+
+Aynı bilgi iki kez yazılmaz: AsilPOS gün sonu e-postasında satış, Z no, ödeme türü ve kasa satırı WhatsApp bölümünde
+aynısıyla varsa ek bölümde tekrarlanmaz; büyük kasa sonucu ve "düne göre" kutuları yoktur (sonuç Kasa (nakit)
+bölümünde, kıyas Kıyas'ta). AsilPOS gün sonu e-postası kayıtlı rapor varsa onun bölümlerini kullanır (WhatsApp
+metninin girdileriyle: zayi ve ikram, fotoğraflar, kasadan çıkanlar, AsilPOS'tan farklı yazılanlar, açılış ↔ devir);
+rapor yoksa (sayım yok) başlık, Z ve kasa AsilPOS'un gün sonundan aynı biçimle gelir, kasada "Sayılan: sayım yok".
+Konu satırı, alıcılar, "E-posta gönder" kuralı, tekrar gönderme ve tekillik anahtarları, ekler ve bağlantılar
+değişmedi. Tuzla ve Marina aynı kuraldan geçer. `tests/gun-sonu-eposta-duzeni.test.ts` iki e-postanın bölüm sırasını
+WhatsApp metniyle karşılaştırır ve eski gövdedeki her tutarın yenisinde de geçtiğini Tuzla ve Marina örnekleriyle sınar.
 
 ## Rapor numarası ve yöneticinin rapor penceresi
 
@@ -386,7 +422,7 @@ Formun üstündeki kart: gün içinde kasadan çıkan her para bir satır (marke
   - Yöneticiye her yerde aynı hesapla (`src/lib/asilpos/prefill.ts` › `unreceiptedCashOut`; onay kartlarındaki "Fişsiz
     çıkış" da bu): rapor penceresinin **Kontrol** listesinde "Fişsiz çıkış: 500 ₺ (kasadan çıkan satırlarından fazla);
     neye çıktı: …", ay listesinde ve tek gün görünümünün döküm özetinde **Fişsiz çıkış: 500 ₺** rozeti, kasa
-    e-postasında kasanın altında turuncu kutu (metin sürümünde satır), zilde dünün ve bugünün raporu için "Fişsiz çıkış:
+    e-postasında Kasa (nakit) bölümünde "Gün içinde çıkan"ın altında turuncu satır, zilde dünün ve bugünün raporu için "Fişsiz çıkış:
     500 ₺" (gövdede gün, çıkan ve satırların toplamı, neye çıktığı, gönderen; rapor düzeltilince yeniden okunmamış olur).
     Personelin WhatsApp metninde yok. AsilPOS gününde farkın Kasadan çıkanlar'a girilmemiş AsilPOS teslimi kadarı fişsiz
     sayılmaz (aşağıda, E-35).
@@ -958,7 +994,7 @@ girilen (eski kasa) günleri anlatır. Kurallar `src/lib/kor-sayim.ts` (testleri
   "Sayım değişti: 6.450 ₺ · Ayşe · 20:31 · çekmecenin altında 50 ₺ çıktı". Sayım kilitlendikten sonra değiştiyse kutu
   turuncudur ("Sayım kilitlendikten sonra değişti: 6.400 ₺ → 6.450 ₺"); rapordaki sayılan geçerli sayımdan farklıysa
   (yönetici düzeltti ya da düzeltme önerisi onaylandı) "Raporda sayılan 6.350 ₺, kilitli sayım 6.400 ₺". Aynı uyarı
-  kasa e-postasının **Kasa (nakit)** bölümündeki turuncu kutuda ve metin sürümünde de yazar (`emailReport`,
+  kasa e-postasında WhatsApp bölümlerinden sonra turuncu kutuda ve metin sürümünde de yazar (`emailReport`,
   `renderCashReport` › `blindCount`); sayım tutuyorsa e-posta bugünkü gibidir. Yönetici kör değildir: formu bugünkü gibi
   doldurur, kilit beklemez.
 - **Sunucu zorlar:** personelin doğrudan yazdığı raporda sayılan nakit geçerli (en son) sayıma eşit olmak zorundadır
@@ -1006,11 +1042,12 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
 ## Gönderince
 
 - **E-posta:** yöneticinin seçtiği adreslere gider. Hiç kaydedilmediyse Vercel'deki `CASH_REPORT_RECIPIENTS` (virgülle ayrılmış adresler; adresler kodda durmaz, yerel kurulum gerçek kişilere rapor göndermez); o da yoksa rapor e-postasız kaydedilir.
-  Konu örneği: "Kasa raporu · 21 Ekim Salı · 120 ₺ eksik". İçinde kasa sonucu, eski kasa Z raporu, kasa, Banka POS Z
-  raporu (yazarkasa; yazarkasa alanı olmayan eski raporda "Kart"), günün zayi ve ikramı ve (site o an yanıt verdiyse)
-  "laffogato.net (kasadan geçmez)" bölümü yer alır. Başlıkta gönderen ve (başkaysa) sayan: "Mehmet · sayan Ayşe";
-  güncellenen raporda "Değişen: …"; açılış ya da devir tutmuyorsa kasa bölümünde uyarı ([Açılış ve
-  devir](#açılış-ve-devir)). Panelde kayıtlı ikramın menü fiyatıyla değeri eski kasanın ödenmez tutarıyla karşılaştırılır.
+  Konu örneği: "Kasa raporu · 21 Ekim Salı · 120 ₺ eksik". Gövde WhatsApp gün sonu metninin düzeninde ve sırasındadır
+  (başlık, Z, kasa, kart / yazarkasa, kasadan çıkanlar, zayi ve ikram, not), ardından WhatsApp'ta olmayan bölümler
+  (ikram ve ödenmez, yazarkasa cihazı, site o an yanıt verdiyse "laffogato.net (kasadan geçmez)"); ayrıntı: [Gün sonu
+  e-postaları](#gün-sonu-e-postaları). Başlıkta gönderen ve (başkaysa) sayan: "Mehmet · sayan Ayşe"; güncellenen raporda
+  "Değişen: …"; açılış ya da devir tutmuyorsa kasa bölümünde uyarı ([Açılış ve devir](#açılış-ve-devir)). Panelde
+  kayıtlı ikramın menü fiyatıyla değeri eski kasanın ödenmez tutarıyla karşılaştırılır.
   E-posta gitmezse rapor yine kaydedilir; ekranda "Yeniden dene" çıkar. Resend'e rapor satırına ve sürümüne özgü
   anahtarla gider (`cash-{rapor}-r{sürüm}`, `cashEmailKey`; denetim E-40): aynı sürüm iki kez gitmez, "Yeniden dene" aynı
   anahtarı kullanır. Silinip aynı gün (24 saat içinde) yeniden girilen raporun e-postası da gider: yeni rapor yeni
@@ -1027,10 +1064,10 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   görünüm aynı listeyi gösterir ("AsilPOS'tan farklı" rozeti); yöneticinin zilinde "Kasa raporu AsilPOS'tan farklı", AsilPOS
   günü rapordan sonra farklı rakamla yeniden gönderdiyse "AsilPOS rapordan sonra farklı rakamla geldi". Kart
   karşılaştırması AsilPOS'un kartla bahşişini ve kartla cari tahsilatını düşer (Z'nin kartında yok, banka POS'unda var;
-  personelin formunda ve WhatsApp'ında da, aynı sonuçla; tutar yalnız yöneticinin metninde, Kart bölümünde ve
-  e-postada ayrı satır "− AsilPOS kartla bahşiş + cari tahsilatı"). AsilPOS'un yazarkasadan geçmeyen ödemesi (Faz 2,
+  personelin formunda ve WhatsApp'ında da, aynı sonuçla; tutar yalnız yöneticinin metninde ve e-postada, Kart bölümünün
+  satırında). AsilPOS'un yazarkasadan geçmeyen ödemesi (Faz 2,
   `offDevice`: Z'nin kartında ve nakdinde var, yazarkasada ve banka gün sonunda yok) aynı yoldan AsilPOS'un kartından ve
-  nakdinden düşülür (ayrı satır "− Yazarkasadan geçmeyen kart"; [ASILPOS.md](ASILPOS.md) › Kart: yazarkasadan geçmeyen
+  nakdinden düşülür (tutarı yöneticinin metninde ve e-postada Kart bölümünün satırında; [ASILPOS.md](ASILPOS.md) › Kart: yazarkasadan geçmeyen
   ödeme). Geçiş günü boşken metin bugünkü gibi.
 
 ### Banka POS Z bloğu: WhatsApp ve e-postada kim neyi görür
@@ -1040,10 +1077,10 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
 
 | | WhatsApp (personel de gönderir; grup güvenli kanal değildir) | E-posta (alıcıları yönetici seçer) |
 |---|---|---|
-| Başlık | `*Banka POS Z raporu*` | "Banka POS Z raporu (yazarkasa) · Z no 0188 · 143 fiş" |
+| Başlık | `*Banka POS Z raporu*` | aynı (kalın başlık); cihaz ve sicil no sondaki "Yazarkasa cihazı" bölümünde |
 | Rakamlar | Z no, Nakit, Kredi kartı, Banka gün sonu (varsa) | Günlük toplam ve KDV, oran oran KDV dökümü, Nakit, Kredi kartı, Yemek kartı, Diğer, Banka gün sonu |
 | Kart satırı | "✅ Kart eski kasa ile aynı" / "⚠️ Yazarkasa kartı eski kasadan 120 ₺ fazla" | aynı |
-| Öteki satırlar | yok (günlük toplam, KDV, fiş sayısı, kendi içinde ve eski kasayla toplam, nakit, yemek kartı, banka karşılaştırmaları girmez) | hepsi, renkli kutular (✅ / ℹ️ / ⚠️) |
+| Öteki satırlar | yok (günlük toplam, KDV, fiş sayısı, kendi içinde ve eski kasayla toplam, nakit, yemek kartı, banka karşılaştırmaları girmez) | hepsi (yöneticinin metnindeki satırlar; ✅ / ℹ️ / ⚠️ renkli satır) |
 | "Değişen" ve "Fotoğraftan farklı" | yazarkasanın Z no'su, nakdi, kartı ve banka gün sonu değeriyle; günlük toplam, KDV, döküm, fiş sayısı, yemek kartı ve diğer yalnız adıyla ("Yazarkasa toplam değişti", "Yazarkasa fiş sayısı") | değerleriyle |
 
   Yönetici "WhatsApp ile gönder"e bassa da metin personelinkidir (`whatsappText` → `cashReportText(…, "staff")`).
@@ -1052,10 +1089,10 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
   "*Kart*" bloğu, etiket "Banka POS".
 - **Fotoğraflar** raporla saklanır (eski kasa Z 6 ay, banka POS Z 400 gün; [FOTOGRAF.md](FOTOGRAF.md) § 4). E-postada ve
   WhatsApp'ta fotoğraf ya da adresi yoktur: "📷 Eski kasa Z ve banka POS Z fotoğrafı panelde" satırı (eski banka POS
-  fotoğrafı "banka fişi"; e-postada "Fotoğraflar panelde: Eski kasa Z, banka POS Z"), net okunmuş bir rakamdan farklı
+  fotoğrafı "banka fişi"; e-postada da aynı satır), net okunmuş bir rakamdan farklı
   yazılan alan ("⚠️ Fotoğraftan farklı yazılan: Kart (fotoğrafta 8.915 ₺)") ve "Gün içinde çıkan"ın altında kasadan
   çıkan satırlar (en çok 6) yer alır. WhatsApp'ta bloğa girmeyen yazarkasa rakamı farklı yazıldıysa yalnız adı geçer
-  ("Günlük toplam (banka POS Z)"); e-postada değeriyle ve Banka POS Z bölümünün altında.
+  ("Günlük toplam (banka POS Z)"); e-postada değeriyle, aynı satırda.
 
 ### WhatsApp, deneme e-postası, zil ve Bugün
 
@@ -1073,8 +1110,8 @@ panelde yapılır." Kurallar `src/lib/teslim.ts` (`tests/teslim-defteri.test.ts`
 - **Zil:**
   - Personele: akşam 20:00'den sonra bugünün raporu girilmediyse hatırlatma. Saat şube başına (Şube ayarları › Çalışma
     takvimi); AsilPOS'lu kasada metin şubenin banka POS'unun fişini söyler (Şube ayarları › Banka POS ve yazarkasa;
-    belirtilmediyse Pavo). Kasa raporu e-postasının yazarkasa bölümü başlığında cihaz ve sicil no ([SUBE.md](SUBE.md) ›
-    Şube başına ayarlar).
+    belirtilmediyse Pavo). Kasa raporu e-postasının sonundaki "Yazarkasa cihazı" bölümünde cihaz ve sicil no
+    ([SUBE.md](SUBE.md) › Şube başına ayarlar).
   - Yöneticiye: dünün raporu girilmediyse, son raporda fark varsa, bugünün ya da dünün açılışı devirle tutmuyorsa
     ve son 7 günün bir raporu ertesi gün kasa alanı değiştirilerek düzeltildiyse bildirim (açılış uyarısı rapor
     yeniden gönderilince, düzeltme uyarısı yeni bir ertesi gün düzeltmesiyle yeniden okunmamış olur).

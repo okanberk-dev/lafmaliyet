@@ -135,11 +135,15 @@ test("Gün sonu e-postası: konu Tuzla'nın kasa e-postası biçiminde (şube, t
   assert.ok(!m.subject.endsWith("."));
   const t = plain(m.text);
   assert.match(t, /Toplam satış: 20\.000 ₺/);
-  assert.match(t, /Z no · fiş: 14 · 63 fiş/);
+  // Gövde WhatsApp gün sonu metninin düzeninde (sahibin isteği, 5 Aralık 2026): başlık, Z, kasa; ek bölümler sonra
+  assert.match(t, /^\*?L'Affogato · Gün sonu kasa raporu KR-20261122 · Marina/);
+  assert.match(t, /Z no: 14 · 63 fiş/);
+  assert.doesNotMatch(t, /Z no · fiş:/, "Z no WhatsApp bölümünde, ek bölümde yinelenmez");
   assert.match(t, /· Kredi kartı \(23\): 8\.000 ₺/);
-  assert.match(t, /Ödenmez \/ ikram \(Z\): 250 ₺/);
+  assert.match(t, /• Ödenmez \/ ikram \(ciro dışı\): 250 ₺/);
   assert.match(t, /İkram edilen: 2 adet · menü değeri 250 ₺/);
-  assert.match(t, /Kasa farkı: tutuyor/);
+  assert.match(t, /✅ Kasa tutuyor/);
+  assert.ok(t.indexOf("AsilPOS gün sonu (Z)") < t.indexOf("Kasa (nakit)") && t.indexOf("Kasa (nakit)") < t.indexOf("Kıyas (toplam satış)"), t);
   assert.match(t, /Dün \(21 Kasım Cumartesi\): 18\.000 ₺ \(%11 fazla\)/);
   assert.match(t, /Geçen hafta \(15 Kasım Pazar\): bilinmiyor/);
   assert.match(t, /Online sipariş: 420 ₺/);
@@ -164,9 +168,15 @@ test("Z'nin online alanı paket platformlarının ödemesi: e-postada 'sitede ö
       }),
     ).text,
   );
+  // Rapor (values) AsilPOS'un bu ödemesini taşımıyor: AsilPOS'un satırı kaybolmaz, Ödemeler'de kendi adıyla kalır
   assert.match(t, /Online ödeme \(paket platformu\): 450 ₺/);
   assert.match(t, /· Yemeksepeti \(1\): 450 ₺/);
   assert.doesNotMatch(t, /sitede ödendi/);
+  // Rapor da taşıyorsa satır WhatsApp'taki adıyla Z bölümünde, Ödemeler'de yinelenmez
+  const z = { ...Z, card: 7_550, online: 450 };
+  const same = plain(renderDayEnd(mail({ z, values: autoValuesOf("2026-11-22", z, NO_OUTS, null) })).text);
+  assert.match(same, /• Online: 450 ₺/);
+  assert.doesNotMatch(same, /Online ödeme \(paket platformu\)/);
 });
 
 test("Düzeltme e-postası: konuda ve başta 'düzeltildi'; kasa farkı raporun rakamıyla", () => {
@@ -175,7 +185,7 @@ test("Düzeltme e-postası: konuda ve başta 'düzeltildi'; kasa farkı raporun 
   assert.equal(plain(m.subject), "Kasa raporu KR-20261122 · Marina · 22 Kasım Pazar · 50 ₺ eksik · düzeltildi");
   const t = plain(m.text);
   assert.match(t, /Düzeltildi: AsilPOS bu günü yeniden gönderdi/);
-  assert.match(t, /Kasa farkı: 50 ₺ eksik/);
+  assert.match(t, /Sayılan: 9\.300 ₺\n🔴 50 ₺ EKSİK/);
   assert.match(t, /elle düzeltilen alanlar korundu/);
 });
 
@@ -183,8 +193,8 @@ test("Sayım yoksa e-posta 'sayım yok' der (konuda da), rapor yazılmadığın�
   const m = renderDayEnd(mail({ z: { ...Z, countedCash: null, cashDiff: null }, values: null, report: "no-count", missing: ["bankPos", "countedCash"] }));
   assert.equal(m.subject, "Kasa raporu KR-20261122 · Marina · 22 Kasım Pazar · sayım yok");
   const t = plain(m.text);
-  assert.match(t, /Sayılan nakit: sayım yok/);
-  assert.match(t, /Kasa farkı: sayım yok/);
+  assert.match(t, /Sayılan: sayım yok\n⚠️ Sayım yok/);
+  assert.doesNotMatch(t, /Sayılan: 0 ₺|EKSİK|FAZLA|Kasa tutuyor/, "sayım yokken uydurma sonuç yok");
   assert.match(t, /Kasa raporu yazılmadı/);
   assert.match(t, /Kasa › Geçmiş günler › Kasa föyü/);
 });

@@ -290,6 +290,13 @@ describe("Marina gün sonu otomasyonu: veritabanında", { skip: !SERVER_URL && "
     assert.equal(rep.zTotal, 19_000);
     assert.equal(rep.submittedByName, "Ali");
     assert.match(sent[0].text, /Kasa raporunu personel girdi/);
+    // Gövde kayıtlı raporun WhatsApp metninin bölümleriyle (5 Aralık 2026): gönderen, raporun Z'si, sırayla; AsilPOS'un
+    // farklı rakamı kaybolmaz (WhatsApp bölümünden sonra)
+    const t = sent[0].text.replace(/[\u00a0\u202f]/g, " ");
+    assert.match(t, /^L'Affogato · Gün sonu kasa raporu KR-20261122 · Marina\n22 Kasım Pazar · Ali\nZ no: 14 · 63 fiş\n/);
+    assert.match(t, /AsilPOS gün sonu \(Z\)\nToplam satış: 19\.000 ₺\n/);
+    assert.ok(t.indexOf("AsilPOS gün sonu (Z)") < t.indexOf("Kasa (nakit)") && t.indexOf("Kasa (nakit)") < t.indexOf("Kasa raporunu personel girdi"), t);
+    assert.match(t.slice(t.indexOf("Kasa raporunu personel girdi")), /20\.000 ₺/, "AsilPOS'un toplamı ek bölümde");
   });
 
   test("sayım yoksa rapor yazılmaz (uydurulmaz); e-posta sayım olmadığını söyler", async () => {

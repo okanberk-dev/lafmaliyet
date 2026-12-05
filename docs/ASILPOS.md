@@ -552,7 +552,7 @@ sayımıyla karşılaştırılır; AsilPOS'ta sayım yoksa sayılan karşılaşt
 
 - kayıtlı rapor ve günden güne görünüm (rozet "AsilPOS'tan farklı"): "AsilPOS'tan farklı yazılan · Sayılan nakit 9.350 ₺
   (AsilPOS'ta 9.000 ₺)";
-- e-posta (turuncu kutu) ve WhatsApp metni (`⚠️ AsilPOS'tan farklı yazılan: …`): `cashReportExtras` sunucuda hesaplar;
+- e-posta (başlıkta turuncu satır) ve WhatsApp metni (`⚠️ AsilPOS'tan farklı yazılan: …`): `cashReportExtras` sunucuda hesaplar;
 - yöneticinin zili: "Kasa raporu AsilPOS'tan farklı" (son 7 gün); AsilPOS günü rapordan sonra farklı rakamla yeniden
   gönderdiyse "AsilPOS rapordan sonra farklı rakamla geldi";
 - geç rapor kartı: AsilPOS'un Z'si ("AsilPOS gün sonu · Z 13 · 63 fiş · 20.000 ₺ · nakit 12.000 ₺ · sayılan 9.000 ₺") ve
@@ -1228,10 +1228,14 @@ farkını alıp Tuzla'nınkini almıyordu). Rapor alıcıları boş ya da kapal�
 bildirim adreslerine gider (`dayEndRecipients`; "Bütün şubeler" ya da bu şube seçili adresler). Personel ve pasif
 hesabın adresi gönderimde düşer (`sendableRecipients`). Konu Tuzla'nın kasa e-postasının biçiminde: "Kasa raporu
 KR-20261122 · Marina · 22 Kasım Pazar · 120 ₺ eksik" (sonuç "kasa tutuyor", "120 ₺ eksik", "sayım yok"); Pavo ve
-fotoğraf e-postası da aynı başla başlar, gelen kutusunda günün e-postaları yan yana durur. İçerik: toplam satış, Z no ve fiş, indirim, ödeme
-türleri ve AsilPOS'un ödeme dökümü, ödenmez / ikram ve ikram edilenlerin adedi ve menü değeri, kasa (açılış, olması
-gereken, sayılan, fark), dün ve geçen haftanın aynı günüyle kıyas (satış; AsilPOS günü yoksa o günün kasa raporu),
-Marina'nın laffogato.net online satışı (`&branch=marina`), raporun durumu ve eksikler, **Cihazlar ve fotoğraf** (Banka
+fotoğraf e-postası da aynı başla başlar, gelen kutusunda günün e-postaları yan yana durur. Gövde WhatsApp gün sonu
+metninin düzeninde ve sırasında (sahibin isteği, 5 Aralık 2026; [KASA-RAPORU.md](KASA-RAPORU.md) › Gün sonu e-postaları):
+kayıtlı raporun WhatsApp bölümleri yöneticinin satırlarıyla (başlık, tarih ve kişi, Z no, fotoğraf, farklı yazılanlar,
+Z, kasa, kart ya da yazarkasa Z, zayi ve ikram, not; sunucu `reportTextSections` ile kurar), rapor yoksa başlık, Z ve
+kasa AsilPOS'un gün sonundan ("Sayılan: sayım yok"). Sonra WhatsApp'ta olmayanlar: raporun durumu ve eksikler,
+AsilPOS'un rapordan farklı satış ve kasa rakamı (varsa), AsilPOS'un ödeme dökümü, ikram edilenlerin adedi ve menü
+değeri, dün ve geçen haftanın aynı günüyle kıyas (satış; AsilPOS günü yoksa o günün kasa raporu),
+Marina'nın laffogato.net online satışı (`&branch=marina`), **Cihazlar ve fotoğraf** (Banka
 POS: Σ batch, batch numaralarıyla, ya da boşsa tam neden; yazarkasa: "AsilPOS cihaz belgeleri · N belge · tutar"; gün sonu
 fotoğrafı: bekleniyor / alındı / AsilPOS'tan farklı), **Fotoğraf ↔ AsilPOS** (fotoğraf eklendiyse satır satır: okuyan,
 her satır "fotoğrafta X · AsilPOS'ta Y · aynı | FARK | okunamadı"; fark varsa konunun sonunda "· Fotoğraf FARKLI"), "Panelde

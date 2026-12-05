@@ -1015,8 +1015,24 @@ export function unreceiptedText(amount: number): string {
 export const unreceiptedLabel = (amount: number) => `Fişsiz çıkış: ${money(amount)}`;
 
 /**
+ * Rapor metninin bölümünün anahtarı, WhatsApp metnindeki sırayla: başlık (rapor numarası, tarih ve kişi, Z no, fotoğraf,
+ * farklı yazılanlar, değişen), Z, kasa (nakit; kasadan çıkan satırlar "Gün içinde çıkan"ın altında), kart ya da yazarkasa
+ * Z, zayi ve ikram, not
+ */
+export type CashTextSectionKey = "head" | "z" | "kasa" | "kart" | "waste" | "note";
+
+/**
+ * Rapor metninin bir bölümü: satırları WhatsApp'ın biçimiyle (`*kalın*`; başlıklı bölümün ilk satırı `*Başlık*`). Boş
+ * bölüm listede yok
+ */
+export interface CashTextSection {
+  key: CashTextSectionKey;
+  lines: string[];
+}
+
+/**
  * Rapor metni: WhatsApp (`"staff"`) ya da e-postanın metin sürümü (`"admin"`; yıldızları şablon siler). Kör kasa
- * (`opts.blind`, CashTextOptions) yalnız personelin metnidir
+ * (`opts.blind`, CashTextOptions) yalnız personelin metnidir. Bölümleri `cashReportSections`'tan, aralarında boş satırla
  */
 export function cashReportText(
   f: CashTextFields,
@@ -1024,6 +1040,22 @@ export function cashReportText(
   audience: CashTextAudience,
   opts: CashTextOptions = {},
 ): string {
+  return cashReportSections(f, meta, audience, opts)
+    .map((b) => b.lines.join("\n"))
+    .join("\n\n");
+}
+
+/**
+ * Rapor metninin bölümleri (WhatsApp metni ve iki gün sonu e-postası aynı bölümlerden; docs/KASA-RAPORU.md › WhatsApp
+ * metni, Gün sonu e-postaları): sıra, başlıklar ve satırlar tek yerde. WhatsApp metni bunları birleştirir (`cashReportText`),
+ * e-postalar kendi HTML biçimiyle yazar (src/lib/cash-text-email.ts)
+ */
+export function cashReportSections(
+  f: CashTextFields,
+  meta: { by: string; revision?: number; waste?: DayWaste | null } & CashReportExtras & CashReportIntegrity & CashTextBranch,
+  audience: CashTextAudience,
+  opts: CashTextOptions = {},
+): CashTextSection[] {
   const blind = opts.blind === true;
   if (blind) {
     // Kör kasa: sayımın rakamları ve onlardan çıkanlar hiçbir satıra girmesin (çağıran sıfırlamamış olsa da)
@@ -1077,8 +1109,15 @@ export function cashReportText(
       ];
   const kart = okcTextBlock(f, audience, meta.kasa);
   const waste = meta.waste?.ikram || meta.waste?.zayi ? ["*Zayi & ikram*", ...(meta.waste.ikram ? [`İkram: ${meta.waste.ikram}`] : []), ...(meta.waste.zayi ? [`Zayi: ${meta.waste.zayi}`] : [])] : [];
-  const blocks = [head, z, kasa, kart, waste, f.note ? [`Not: ${f.note}`] : []].filter((b) => b.length);
-  return blocks.map((b) => b.join("\n")).join("\n\n");
+  const blocks: CashTextSection[] = [
+    { key: "head", lines: head },
+    { key: "z", lines: z },
+    { key: "kasa", lines: kasa },
+    { key: "kart", lines: kart },
+    { key: "waste", lines: waste },
+    { key: "note", lines: f.note ? [`Not: ${f.note}`] : [] },
+  ];
+  return blocks.filter((b) => b.lines.length);
 }
 
 /**

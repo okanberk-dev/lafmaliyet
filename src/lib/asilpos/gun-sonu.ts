@@ -1,5 +1,6 @@
-import { carryCheck, carryDiffText, computeCash, openingNeedsNote, reportNo, type CashReportFields } from "@/lib/cash-report";
-import { button, callout, emailShell, esc, hero, heading, para, section, stats, textRowHtml, type Row, type Tone } from "@/lib/email-kit";
+import { carryCheck, carryDiffText, cashReportSections, computeCash, diffKind, openingNeedsNote, reportNo, type CashReportFields, type CashTextSection } from "@/lib/cash-report";
+import { cashSectionsHtml, cashSectionsText, plainLine } from "@/lib/cash-text-email";
+import { button, callout, emailShell, esc, heading, para, section, textRowHtml, type Row, type Tone } from "@/lib/email-kit";
 import { money } from "@/lib/format";
 import { normalizeVat, sameVat, type OkcVatLine } from "@/lib/okc-z";
 import { addDays, longDateTR } from "@/lib/reminders";
@@ -476,6 +477,13 @@ export interface DayEndMail {
    * yazarkasa Z no, KDV dökümü, düzeltmenin nedeni. Eski AsilPOS'un gününde bölümleri boş
    */
   detail?: AsilposDayDetail | null;
+  /**
+   * Kayıtlı kasa raporunun WhatsApp metni bölümleri, yöneticinin satırlarıyla (sunucu kurar: src/server/cash/report-email.ts
+   * reportTextSections). E-postanın gövdesi bunlarla başlar (sahibin isteği, 5 Aralık 2026). Rapor yoksa (sayım yok, rapor
+   * henüz yazılmadı) ya da okunamadıysa verilmez: başlık, Z ve kasa AsilPOS'un gün sonundan aynı biçimle
+   * (dayEndTextSections)
+   */
+  sections?: readonly CashTextSection[] | null;
 }
 
 /** Kıyasın kısa sözü: "%11 fazla" / "%7 az" / "aynı"; kıyas günü bilinmiyorsa ya da cirosu yoksa null */
@@ -535,9 +543,128 @@ const REPORT_TEXT: Record<ReportState, string> = {
   none: "Kasa raporu henüz yok.",
 };
 
-/** E-postanın satırları (başlık, değer); HTML ve düz metin aynı satırlardan */
+/** AsilPOS'un ödeme türü satırının WhatsApp metnindeki adı (paymentLines) */
+const PAY_WA_LABEL: Record<string, string> = { "Online ödeme (paket platformu)": "Online" };
+
+/**
+ * E-postanın WhatsApp düzenindeki bölümleri (docs/KASA-RAPORU.md › Gün sonu e-postaları): kayıtlı raporun bölümleri (`m.sections`).
+ * Verilmediyse aynı işlevle (cashReportSections) raporun alanlarından (`m.values`; fotoğraf, zayi ve kasadan çıkan
+ * satırları olmadan), rapor da yoksa AsilPOS'un gün sonundan: başlık, Z ve kasa ("Sayılan: sayım yok")
+ */
+export function dayEndTextSections(m: DayEndMail): CashTextSection[] {
+  if (m.sections?.length) return [...m.sections];
+  const meta = { by: m.report === "human" ? "personel" : ASILPOS_AUTO_BY, branchName: m.branchName, kasa: "AsilPOS" as const };
+  if (m.values && typeof m.values.countedCash === "number") return cashReportSections(fieldsOfValues(m.date, m.values), meta, "admin");
+  const z = m.z;
+  const fields: CashReportFields = {
+    date: m.date,
+    zNo: String(z.zNo),
+    receipts: z.receipts,
+    zTotal: z.zTotal,
+    cash: z.cash,
+    card: z.card,
+    mealCard: z.mealCard,
+    online: z.online,
+    other: z.other,
+    openingCash: z.openingCash,
+    cashIn: z.cashIn ?? 0,
+    cashOut: z.cashOut,
+    cashOutNote: null,
+    countedCash: 0,
+    handedOver: z.handedOver,
+    bankPos: null,
+    offRevenue: z.offRevenue,
+    discounts: z.discounts || null,
+    note: null,
+  };
+  const base = cashReportSections(fields, meta, "admin").filter((x) => x.key === "head" || x.key === "z");
+  return [...base, { key: "kasa", lines: ["*Kasa (nakit)*", ...dayEndKasaLines(m)] }];
+}
+
+/** Raporun alanları (autoValuesOfReport) rapor metninin girdisi olarak; boş sayı alanı 0, boş metin null */
+function fieldsOfValues(date: string, v: AutoValues): CashReportFields {
+  const num = (k: AutoField) => (typeof v[k] === "number" ? (v[k] as number) : null);
+  const n = (k: AutoField) => num(k) ?? 0;
+  const t = (k: AutoField) => (typeof v[k] === "string" ? (v[k] as string) : typeof v[k] === "number" ? String(v[k]) : null);
+  return {
+    date,
+    zNo: t("zNo"),
+    receipts: num("receipts"),
+    zTotal: n("zTotal"),
+    cash: n("cash"),
+    card: n("card"),
+    mealCard: n("mealCard"),
+    online: n("online"),
+    other: n("other"),
+    openingCash: n("openingCash"),
+    cashIn: n("cashIn"),
+    cashOut: n("cashOut"),
+    cashOutNote: t("cashOutNote"),
+    countedCash: n("countedCash"),
+    handedOver: n("handedOver"),
+    bankPos: num("bankPos"),
+    offRevenue: num("offRevenue"),
+    discounts: num("discounts"),
+    note: t("note"),
+    okcZNo: t("okcZNo"),
+    okcReceipts: num("okcReceipts"),
+    okcTotal: num("okcTotal"),
+    okcVatTotal: num("okcVatTotal"),
+    okcVat: Array.isArray(v.okcVat) ? v.okcVat : null,
+    okcCash: num("okcCash"),
+    okcCard: num("okcCard"),
+    okcMealCard: num("okcMealCard"),
+    okcOther: num("okcOther"),
+  };
+}
+
+/** Olması gereken nakit: raporun alanlarından (computeCash), rapor yoksa AsilPOS'un hesabı */
+function expectedOf(m: DayEndMail): number {
+  const z = m.z;
+  const cash = cashOf(m);
+  return cash ? cash.expectedCash : (z.expectedCash ?? kurus(z.openingCash + z.cash + (z.cashIn ?? 0) - z.cashOut - z.handedOver));
+}
+
+function cashOf(m: Pick<DayEndMail, "values">) {
+  const v = m.values;
+  return v && typeof v.countedCash === "number" ? computeCash(cashFieldsOf(v)) : null;
+}
+
+/** Rapor yokken kasa bölümünün satırları (WhatsApp'ın kasa bölümünün biçimiyle): AsilPOS'un açılışı, hareketleri ve sayımı */
+function dayEndKasaLines(m: DayEndMail): string[] {
+  const z = m.z;
+  const lines = [`Açılış (devir): ${money(z.openingCash)}`, `+ Nakit satış: ${money(z.cash)}`];
+  if (z.cashIn) lines.push(`+ Gün içinde giren: ${money(z.cashIn)}`);
+  if (z.cashOut) lines.push(`− Gün içinde çıkan: ${money(z.cashOut)}`);
+  if (z.handedOver) lines.push(`− Teslim edilen: ${money(z.handedOver)}`);
+  lines.push(`= Olması gereken: ${money(expectedOf(m))}`);
+  lines.push(`Sayılan: ${z.countedCash === null ? "sayım yok" : money(z.countedCash)}`);
+  lines.push(resultLine(z.countedCash === null ? null : z.cashDiff));
+  return lines;
+}
+
+/** Kasa sonucunun WhatsApp satırı: "🔴 *120 ₺ EKSİK*", "✅ *Kasa tutuyor*"; sayım yoksa "⚠️ *Sayım yok*" */
+function resultLine(d: number | null): string {
+  if (d === null) return "⚠️ *Sayım yok*";
+  const k = diffKind(d);
+  return `${k === "short" ? "🔴" : k === "over" ? "🟠" : "✅"} *${k === "even" ? "Kasa tutuyor" : diffWord(d).toLocaleUpperCase("tr")}*`;
+}
+
+/**
+ * WhatsApp düzenindeki bölümlerden sonraki ek bölümler (satırları; HTML ve düz metin aynı satırlardan): ödeme türlerinin
+ * dökümü, ikram edilen, kıyas, laffogato.net, cihazlar ve fotoğraf, fotoğraf ↔ AsilPOS, fotoğrafta okunan, Faz 2
+ * ayrıntısı. AsilPOS'un satış, ödeme ve kasa satırı WhatsApp bölümünde aynısıyla varsa yinelenmez; yoksa (rapor AsilPOS'tan
+ * farklı yazıldı) kaybolmasın diye "AsilPOS'un gün sonu"nda, ödeme ve ödenmez kendi bölümünde kalır
+ */
 export function dayEndSections(m: DayEndMail): { title: string; rows: [string, string][] }[] {
   const z = m.z;
+  const textSections = dayEndTextSections(m);
+  const waIn = (key: CashTextSection["key"]) => (textSections.find((x) => x.key === key)?.lines ?? []).map(plainLine);
+  const head = waIn("head");
+  const zLines = waIn("z");
+  const kasaLines = waIn("kasa");
+  // Satırın WhatsApp bölümünde aynısı var mı (tutar ve ad birlikte)
+  const inZ = (line: string) => zLines.includes(line);
   const pay: [string, string][] = [
     ["Nakit", money(z.cash)],
     ["Kredi / banka kartı", money(z.card)],
@@ -545,30 +672,41 @@ export function dayEndSections(m: DayEndMail): { title: string; rows: [string, s
     ...(z.online ? ([["Online ödeme (paket platformu)", money(z.online)]] as [string, string][]) : []),
     ...(z.other ? ([["Diğer", money(z.other)]] as [string, string][]) : []),
   ];
+  const payRest = pay.filter(([l, v]) => !inZ(`• ${PAY_WA_LABEL[l] ?? l}: ${v}`));
   const detail: [string, string][] = m.payments
     .filter((p) => p.amount > 0)
     .map((p) => [`· ${p.name}${p.count ? ` (${p.count})` : ""}`, money(p.amount)]);
   const ikramValue = kurus(m.ikram.reduce((a, l) => a + l.menuValue, 0));
   const ikramQty = kurus(m.ikram.reduce((a, l) => a + l.qty, 0));
   const v = m.values;
-  const cash = v && typeof v.countedCash === "number" ? computeCash(cashFieldsOf(v)) : null;
+  const cash = cashOf(m);
+  const zMeta = [`Z no: ${z.zNo}`, z.receipts ? `${z.receipts} fiş` : null].filter(Boolean).join(" · ");
+  const sales: [string, string][] = [
+    ...(!inZ(`Toplam satış: ${money(z.zTotal)}`) ? ([["Toplam satış (Z)", money(z.zTotal)]] as [string, string][]) : []),
+    ...(!head.includes(zMeta) ? ([["Z no · fiş", `${z.zNo} · ${z.receipts} fiş`]] as [string, string][]) : []),
+    ...(z.discounts && !inZ(`• İndirim: ${money(z.discounts)}`) ? ([["İndirim", money(z.discounts)]] as [string, string][]) : []),
+  ];
+  const opening = money(z.openingCash);
+  const expected = money(expectedOf(m));
+  const counted = z.countedCash === null ? "sayım yok" : money(v && typeof v.countedCash === "number" ? v.countedCash : z.countedCash);
+  const diff = cash ? diffWord(cash.cashDiff) : z.cashDiff === null ? "sayım yok" : diffWord(z.cashDiff);
+  const result = plainLine(resultLine(cash ? cash.cashDiff : z.countedCash === null ? null : z.cashDiff));
   const kasa: [string, string][] = [
-    ["Açılış", money(z.openingCash)],
-    ["Olması gereken nakit", money(cash ? cash.expectedCash : (z.expectedCash ?? kurus(z.openingCash + z.cash + (z.cashIn ?? 0) - z.cashOut - z.handedOver)))],
-    ["Sayılan nakit", z.countedCash === null ? "sayım yok" : money(v && typeof v.countedCash === "number" ? v.countedCash : z.countedCash)],
-    ["Kasa farkı", cash ? diffWord(cash.cashDiff) : z.cashDiff === null ? "sayım yok" : diffWord(z.cashDiff)],
+    ...(!kasaLines.includes(`Açılış (devir): ${opening}`) ? ([["Açılış", opening]] as [string, string][]) : []),
+    ...(!kasaLines.includes(`= Olması gereken: ${expected}`) ? ([["Olması gereken nakit", expected]] as [string, string][]) : []),
+    ...(!kasaLines.includes(`Sayılan: ${counted}`) ? ([["Sayılan nakit", counted]] as [string, string][]) : []),
+    ...(!kasaLines.includes(result) ? ([["Kasa farkı", diff]] as [string, string][]) : []),
+  ];
+  const offLine = `• Ödenmez / ikram (ciro dışı): ${money(z.offRevenue)}`;
+  const ikram: [string, string][] = [
+    ...(!inZ(offLine) ? ([["Ödenmez / ikram (Z)", money(z.offRevenue)]] as [string, string][]) : []),
+    ["İkram edilen", m.ikram.length ? `${ikramQty} adet · menü değeri ${money(ikramValue)}` : "yok"],
   ];
   return [
-    { title: "Satış", rows: [["Toplam satış (Z)", money(z.zTotal)], ["Z no · fiş", `${z.zNo} · ${z.receipts} fiş`], ...(z.discounts ? ([["İndirim", money(z.discounts)]] as [string, string][]) : [])] },
-    { title: "Ödemeler", rows: [...pay, ...detail] },
-    {
-      title: "İkram ve ödenmez",
-      rows: [
-        ["Ödenmez / ikram (Z)", money(z.offRevenue)],
-        ["İkram edilen", m.ikram.length ? `${ikramQty} adet · menü değeri ${money(ikramValue)}` : "yok"],
-      ],
-    },
-    { title: "Kasa (nakit)", rows: kasa },
+    // Rapor AsilPOS'tan farklı yazıldıysa AsilPOS'un kendi satış ve kasa rakamları (WhatsApp bölümünde aynısı yok)
+    ...(sales.length || kasa.length ? [{ title: "AsilPOS'un gün sonu", rows: [...sales, ...kasa] }] : []),
+    ...(payRest.length || detail.length ? [{ title: "Ödemeler", rows: [...payRest, ...detail] }] : []),
+    { title: "İkram ve ödenmez", rows: ikram },
     {
       title: "Kıyas (toplam satış)",
       rows: [
@@ -791,35 +929,32 @@ function mailRow([label, value]: [string, string]): Row | string {
   return { label, value, tone };
 }
 
-/** Gün sonu e-postası: konu, HTML ve düz metin. Maliyet ve kâr yok (alıcılar yönetici ya da hesabı olmayan adres) */
+/**
+ * Gün sonu e-postası: konu, HTML ve düz metin. Maliyet ve kâr yok (alıcılar yönetici ya da hesabı olmayan adres). Gövde
+ * WhatsApp gün sonu metninin düzeninde ve sırasında (sahibin isteği, 5 Aralık 2026; dayEndTextSections), sonra
+ * WhatsApp'ta olmayanlar: raporun durumu (düzeltme, eksikler), ek bölümler (dayEndSections), Pavo karşılaştırması,
+ * "Panelde aç"
+ */
 export function renderDayEnd(m: DayEndMail): { subject: string; html: string; text: string } {
   const subject = `${dayEndSubject(m.branchName, m.date, { result: dayEndCashResult(m), corrected: m.corrected, recount: m.recount })}${m.bankPos && pavoState(m.bankPos) === "fark" ? " · Pavo FARK VAR" : ""}${m.photo?.check?.state === "fark" ? " · Fotoğraf FARKLI" : ""}`;
+  const textSections = dayEndTextSections(m);
   const sections = dayEndSections(m);
   const notes = dayEndNotes(m);
   const result = dayEndCashResult(m);
-  const resultTone: Tone = result === "kasa tutuyor" ? "good" : / eksik$/.test(result) ? "bad" : "warn";
-  const kasaValue = result === "kasa tutuyor" ? "tutuyor" : result;
-  const cmp = (c: DayCompare) => (c.zTotal === null ? "bilinmiyor" : (compareWord(m.z.zTotal, c.zTotal) ?? money(c.zTotal)));
   const html = emailShell({
     subject,
     preheader: `Toplam satış ${money(m.z.zTotal)} · ${result}${m.corrected ? " · düzeltildi" : ""}`,
     brandSubHtml: `AsilPOS gün sonu · ${esc(m.branchName)}`,
     dateLabel: `${longDateTR(m.date)} ${m.date.slice(0, 4)}`,
-    cardHtml: `${hero({ label: "Toplam satış", value: money(m.z.zTotal), sub: `Z ${m.z.zNo} · ${m.z.receipts} fiş` })}
-${stats([
-  { label: "Kasa", value: kasaValue, tone: resultTone },
-  { label: "Düne göre", value: cmp(m.yesterday) },
-  { label: "Geçen haftaya göre", value: cmp(m.lastWeek) },
-])}
-${callout(m.corrected || m.recount ? "warn" : "neutral", notes, { top: 14 })}
-${sections.map((x, i) => section(x.title, x.rows.map(mailRow), { top: i === 0 ? 30 : 32 })).join("\n")}${m.bankPos ? `\n${pavoSectionHtml(m.bankPos)}` : ""}
+    cardHtml: `${cashSectionsHtml(textSections)}
+${callout(m.corrected || m.recount ? "warn" : "neutral", notes, { top: 28 })}
+${sections.map((x) => section(x.title, x.rows.map(mailRow), { top: 32 })).join("\n")}${m.bankPos ? `\n${pavoSectionHtml(m.bankPos)}` : ""}
 ${button(m.link, "Panelde aç")}`,
     footer: "Bu e-posta kasa raporu alıcılarına gönderildi.",
   });
   const text = [
-    subject,
+    cashSectionsText(textSections),
     "",
-    `Toplam satış: ${money(m.z.zTotal)}`,
     ...notes,
     ...sections.flatMap((s) => ["", s.title, ...s.rows.map(([l, v]) => `${l}: ${v}`)]),
     ...(m.bankPos ? ["", ...pavoSectionText(m.bankPos)] : []),
