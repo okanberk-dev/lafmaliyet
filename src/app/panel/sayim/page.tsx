@@ -19,6 +19,7 @@ import { countGroupOptions } from "@/lib/count-item";
 import { monthLabel, monthShort } from "@/lib/format";
 import { STOCK_ESTIMATE_PATH } from "@/lib/stock-estimate";
 import { STOCK_ENTRY_PATH } from "@/lib/stok-defteri/mal-girisi";
+import { sealedCountNotice } from "@/lib/stok-defteri/muhur";
 import { STOCK_LEDGER_PATH } from "@/lib/stok-defteri/turler";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
@@ -26,7 +27,7 @@ import { areaScope, currentBranchScope, currentPhysicalBranch, withBranchScope }
 import { listBranches } from "@/server/branches";
 import { availableMonths, loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
-import { sealedCountMonths } from "@/server/stok-defteri-muhurlu";
+import { sealedClosingsOf, sealedCountMonths } from "@/server/stok-defteri-muhurlu";
 
 import { counterLine, countComplete, countOpeningNote, countOpeningOf, countStatus, defaultCountMonth, staffCountMonths, stockOverrides } from "./logic";
 import { CountMonthPicker, StockCountForm, type FormGroup } from "./stock-form";
@@ -138,7 +139,7 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
   const prevMonth = shiftMonth(month, -1);
 
   const db = getDb();
-  const [counters, stockEntries] = await Promise.all([
+  const [counters, stockEntries, sealedHere] = await Promise.all([
     db
       .select({ by: s.stockCounts.countedBy, last: sql<Date | string | null>`max(${s.stockCounts.updatedAt})` })
       .from(s.stockCounts)
@@ -152,6 +153,9 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
           .from(s.pnlEntries)
           .where(and(inArray(s.pnlEntries.month, [month, prevMonth]), inArray(s.pnlEntries.rowKey, ["stock:closing", "stock:opening"])))
       : Promise.resolve([]),
+    // Gösterilen ay bu şubenin mühürlü bir stok dönemini kapatıyor mu (yalnız yönetici; personele o ay zaten kapalı).
+    // Sayım yöneticiye açık kalır, düzeltme mühürlü döneme kendiliğinden geçmez (ST1-6 dilim 6-3a)
+    isAdmin ? sealedClosingsOf(db, month).then((list) => list.find((x) => x.branchId === branch.id) ?? null) : Promise.resolve(null),
   ]);
 
   const sheet = model.stockSheet(month);
@@ -252,6 +256,7 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
           action={<NoticeLink href={STOCK_LEDGER_PATH}>Eldeki stok</NoticeLink>}
         />
       ) : null}
+      {sealedHere ? <Notice tone="warn" size="sm" className="mb-4" {...sealedCountNotice(sealedHere.name, sealedHere.span)} /> : null}
       <StockCountForm
         key={`${branch.id}:${month}`}
         branchId={branch.id}

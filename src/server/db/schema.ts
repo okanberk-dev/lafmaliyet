@@ -1452,6 +1452,44 @@ export const stockLedgerMoves = pgTable(
 );
 
 /**
+ * Yeniden mühür kaydı (ST1-6 dilim 6-3; docs/STOK-DEFTERI.md §10d): mühürlü dönemin kapanış sayımı sonradan düzeltilip
+ * dönem yeniden mühürlendiğinde değişmeden önceki özet ve sonraki dönemin eski açılışı burada saklanır. Yalnız ekleme
+ * (migration 0121'deki tetik güncellemeyi ve silmeyi reddeder). 6-3a tabloyu boş kurar; yazan 6-3b'dir.
+ */
+export const stockLedgerReseals = pgTable(
+  "stock_ledger_reseals",
+  {
+    id: serial("id").primaryKey(),
+    /** Yeniden mühürlenen dönem */
+    periodId: integer("period_id")
+      .notNull()
+      .references(() => stockLedgerPeriods.id),
+    /** Açılışı değişen sonraki dönem */
+    nextPeriodId: integer("next_period_id")
+      .notNull()
+      .references(() => stockLedgerPeriods.id),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id),
+    /** Kaçıncı mühür (ilki dönem satırındadır; buradakiler 2'den başlar) */
+    sealNo: integer("seal_no").notNull(),
+    /** Yeniden mühürden önceki özet */
+    previousSummary: jsonb("previous_summary").notNull(),
+    /** Sonraki dönemin yeniden mühürden önceki açılışı */
+    previousNextOpening: jsonb("previous_next_opening").$type<LedgerOpening>().notNull(),
+    /** Sayımı değişen kalem sayısı */
+    changedItems: integer("changed_items").notNull().default(0),
+    createdAt: createdAt(),
+    createdBy: text("created_by"),
+  },
+  (t) => [
+    uniqueIndex("stock_ledger_reseals_period_no_uq").on(t.periodId, t.sealNo),
+    index("stock_ledger_reseals_branch_idx").on(t.branchId),
+    check("stock_ledger_reseals_no_ck", sql`${t.sealNo} >= 2`),
+  ],
+);
+
+/**
  * Elle stok hareketi (ST1-4; tasarım docs/planlar/surekli-stok.md §4.2, §9): faturasız şubenin **mal girişi** ve yöneticinin
  * **düzeltmesi**. Miktar malzemenin kendi biriminde (`qty`), girildiği birim ve çarpan korunur (`entered_qty`, `entered_unit`,
  * `factor`; zayi kaydıyla aynı). Tutar isteğe bağlı, KDV hariç; yoksa son alış fiyatıyla "tahmini maliyet". Silinmez, iptal

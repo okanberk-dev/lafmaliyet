@@ -552,13 +552,25 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     const [mp] = await periods("marina");
     assert.equal(mp.openingLayers, null, "Marina'nın açılışı henüz dondurulmadı");
     const computed = (await reader.loadLedgerView("marina")).opening!;
-    // İşlem açılmadan hemen önce açılış dondurulur (finalizeLedgerOpening'in yazdığı gibi), hesap dondurulmamış açılışla yapıldı
+    // Mührün işleminin başında açılış dondurulur (finalizeLedgerOpening'in yazdığı gibi), hesap dondurulmamış açılışla yapıldı.
+    // Dondurma aynı işlemde yapılır ve sonunda geri alınır: kesinleşmiş açılış bir daha boşaltılamaz (migration 0121'deki
+    // tetik), sonraki test dondurulmamış açılışla mühürler
+    const ROLLBACK = new Error("geri al (deneme)");
     const racing = new Proxy(db, {
       get(target, prop, receiver) {
         if (prop !== "transaction") return Reflect.get(target, prop, receiver);
         return async (fn: Parameters<DB["transaction"]>[0]) => {
-          await db.update(s.stockLedgerPeriods).set({ openingLayers: computed }).where(eq(s.stockLedgerPeriods.id, mp.id));
-          return db.transaction(fn);
+          let out: unknown;
+          try {
+            await db.transaction(async (tx) => {
+              await tx.update(s.stockLedgerPeriods).set({ openingLayers: computed }).where(eq(s.stockLedgerPeriods.id, mp.id));
+              out = await fn(tx);
+              throw ROLLBACK;
+            });
+          } catch (e) {
+            if (e !== ROLLBACK) throw e;
+          }
+          return out;
         };
       },
     });
@@ -570,8 +582,7 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
       (await periods("marina")).map((p) => p.status),
       ["acik"],
     );
-    // Sonraki test dondurulmamış açılışla mühürler
-    await db.update(s.stockLedgerPeriods).set({ openingLayers: null }).where(eq(s.stockLedgerPeriods.id, mp.id));
+    assert.equal((await periods("marina"))[0].openingLayers, null, "dondurma geri alındı");
   });
 
   test("Marina ayrı: 11 Ocak 05:00'ten sonra günlük iş gibi kendiliğinden mühürlenir; aynı anda iki mühürden yalnız biri yazar; Tuzla'nın mührü aynı", async () => {

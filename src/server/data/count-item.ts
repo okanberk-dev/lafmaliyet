@@ -30,7 +30,7 @@ import { adminLevel } from "@/lib/roles";
 import type { CurrentUser } from "@/server/auth/dal";
 import { currentPhysicalBranch } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
-import { staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
+import { ledgerBranchIds, lockLedgerForCount, sealedListCheck } from "@/server/stok-defteri-muhurlu";
 
 /**
  * Sayım listesine yeni kalem açmanın tek yeri: Stok sayımı › "Listeye ekle" (src/app/panel/sayim/actions.ts
@@ -105,6 +105,11 @@ export interface CreatedCountItem extends CountItemRef {
    * kişi miktarı listedeki satıra yazıp ek kalemi kaldırır. Yoksa null
    */
   extraTwin?: { name: string; qty: number; unit: string } | null;
+  /**
+   * Yönetici, herhangi bir şubede mühürlü bir stok dönemini kapatan aya ekledi (izinli; ST1-6 dilim 6-3a, açık soru 1): form
+   * gösterir. Yoksa null
+   */
+  sealedNote?: string | null;
 }
 
 /**
@@ -123,18 +128,22 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
   const m = data.month;
   const monthIssue = staffCountIssue(adminLevel(me.role), m);
   if (monthIssue) throw new UserError(monthIssue);
-  // Personel, şubenin mühürlü stok dönemini kapatan ayın listesine de eklemez (sayımı değiştiremediği ay; ST1-6 dilim 2a).
-  // Çekirdekte: Listeye ekle (şube kapsamıyla) ve reçete önerisinin Yeni malzemesi aynı denetimden geçer
-  if (me.role !== "admin") {
-    const sealedIssue = await staffSealedCountIssue(getDb(), me.role, m, (await currentPhysicalBranch()).id);
-    if (sealedIssue) throw new UserError(sealedIssue);
-  }
+  // Sayım sayfasının şubesi (mühür denetimi ve aynı adlı ek kalem uyarısı)
+  const sube = (await currentPhysicalBranch()).id;
   const unit = BASE_UNIT[data.countUnit];
   if (!countUnitsFor(unit).includes(data.countUnit)) throw new UserError("Sayım birimini seçin");
   const from = countFromMonth(m, currentMonthTR());
   const created = await getDb().transaction(async (tx): Promise<CreatedCountItem> => {
     // Aynı adı iki kişi aynı anda eklemesin (büyük/küçük harf farkı ad sütununun benzersiz dizininden kaçar)
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('sayim-listeye-ekle'))`);
+    // Sayım listesi şubelerde ortak: kalem defteri açılmış her şubenin o ayki sayımına girer. Bütün bu şubelerin defter
+    // kilidi, paylaşımlı (sayım kaydıyla aynı; mühür açık eklemeyi bekler, ekleme süren mührü en çok birkaç saniye bekler)
+    await lockLedgerForCount(tx, await ledgerBranchIds(tx));
+    // Ay HERHANGİ bir şubenin mühürlü dönemini kapatıyorsa personel eklemez (açık soru 1, karar b; kendi şubesi mühürlüyse
+    // bugünkü ileti), yönetici ekler ve uyarı görür. Denetim kilidin içinde: arada yazılan mühür burada görülür. Çekirdekte:
+    // Listeye ekle (şube kapsamıyla) ve reçete önerisinin Yeni malzemesi aynı denetimden geçer
+    const sealed = await sealedListCheck(tx, me.role, m, sube);
+    if (sealed.issue) throw new UserError(sealed.issue);
     const rows = await tx
       .select({
         id: s.ingredients.id,
@@ -153,7 +162,7 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
     const later = laterCountItem(data.name, rows, from);
     if (later) {
       await tx.update(s.ingredients).set({ countFrom: from }).where(eq(s.ingredients.id, later.id));
-      return { id: later.id, name: later.name, unit: later.unit, category: later.category, group: later.countGroup ?? "DİĞER", existed: true, from, packagePrice: null };
+      return { id: later.id, name: later.name, unit: later.unit, category: later.category, group: later.countGroup ?? "DİĞER", existed: true, from, packagePrice: null, sealedNote: sealed.note };
     }
     const dup = findDuplicate(data.name, rows);
     if (dup) {
@@ -179,11 +188,10 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
     // Başlangıç satırı hammaddeye yazılan (KDV hariç) fiyatla
     const start = countItemPriceRow(row.id, values, me.name);
     if (start) await tx.insert(s.ingredientPrices).values(start);
-    return { ...row, group: data.group, existed: false, from, packagePrice: data.packagePrice !== null ? values.packagePrice : null };
+    return { ...row, group: data.group, existed: false, from, packagePrice: data.packagePrice !== null ? values.packagePrice : null, sealedNote: sealed.note };
   });
   // Aynı ayda aynı adlı ek kalem var mı (yalnız ad: birim farklı yazılmış olabilir). Ek kalemler şube başına: sayım
   // sayfasının şubesinin listesine bakılır, öbür şubenin kalemi bu sayımda iki kez sayılmaz (21 Kasım denetimi #19/#24)
-  const sube = (await currentPhysicalBranch()).id;
   const extras = await getDb()
     .select({ name: s.stockExtras.name, qty: s.stockExtras.qty, unit: s.stockExtras.unit })
     .from(s.stockExtras)

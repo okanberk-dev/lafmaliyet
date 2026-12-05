@@ -14,7 +14,8 @@
 //    Yarış: yazım şubenin defter kilidini alır (kilit tutulurken bekler; bekleyiş veritabanından gözlenir, süreye dayanmaz);
 //    ters yönde aynı anda iki transfer kilitlenmez; mühür hesaptan sonra yazılan kaydı görürse yazmaz.
 // 3. Yönetici elle mühürlediyse personelin o aya sayım düzeltme penceresi kapanır (sayım, ek kalemler, listeye ekleme ve
-//    reçete önerisinin Yeni malzemesi; şubesi şube kapsamından: Marina kapsamında geçer, Tuzla kapsamında reddedilir); ileti
+//    reçete önerisinin Yeni malzemesi; şubesi şube kapsamından: liste ortak olduğu için Marina kapsamında da eklenmez ama
+//    iletisi başkadır, dilim 6-3a); ileti
 //    miktar ve tutar taşımaz (K9); mühürlenmemiş şubede pencere bugünkü gibi açık; yöneticinin kaydı değişmez.
 // Muhasebe özdeşlikleri her mühürde: açılış + Σhareket = beklenen; beklenen + fark = kapanış; saklanan satırlar = özet.
 //
@@ -31,7 +32,7 @@ import postgres from "postgres";
 
 import { signedHeaders } from "../src/lib/karaoke/signature";
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
-import { STAFF_SEALED_COUNT_MESSAGE, type LedgerSealSummary } from "../src/lib/stok-defteri";
+import { STAFF_SEALED_COUNT_MESSAGE, staffSealedListIssue, type LedgerSealSummary } from "../src/lib/stok-defteri";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 import { dalCapabilities } from "./helpers/dal-stub";
@@ -396,11 +397,15 @@ describe("sürekli stok: mühürlü dönemin kapısı (dilim 2a)", { skip: !SERV
     assert.equal((await db.select({ id: s.ingredients.id }).from(s.ingredients).where(eq(s.ingredients.name, "Kapı şurubu"))).length, 0, "kalem açılmadı");
     // Reçete önerisinin "Yeni malzeme"si aynı çekirdekten (createCountItem) geçer ve şubeyi şube kapsamından alır
     // (`currentPhysicalBranch`). Kapsam testte `withBranchScope` ile kurulur; Tuzla varsayılan şube olduğundan yalnız Tuzla'yı
-    // denemek kapsamın okunduğunu kanıtlamazdı: aynı istek Marina kapsamında mühür denetimini geçer (ad var olan malzemenin,
-    // "Karton bardak": yazmadan "var olan" döner, sonraki testlerin sayım listesi değişmez), Tuzla kapsamında reddedilir
+    // denemek kapsamın okunduğunu kanıtlamazdı. Sayım listesi şubelerde ortak (açık soru 1, karar b; dilim 6-3a): Marina
+    // kapsamında da personel Tuzla'da mühürlü aya kalem ekleyemez, ama iletisi başkadır (liste ortak, Listede olmayanlar
+    // Marina'da açık); Tuzla kapsamında kendi şubesinin mühür iletisi
     const proposal = (name: string) => recipes.addProposalIngredient({ month: "2026-12", name, group: "ŞURUP", countUnit: "ADET", packageSize: 1, packagePrice: null });
-    const viaMarina = await scope.withBranchScope("marina", () => proposal("Karton bardak"));
-    assert.equal(viaMarina.ok && viaMarina.data.existing, true, `Marina kapsamı: mühür denetimi geçildi (${JSON.stringify(viaMarina)})`);
+    assert.deepEqual(
+      await scope.withBranchScope("marina", () => proposal("Karton bardak")),
+      { ok: false, error: staffSealedListIssue("2026-12", ["Tuzla"]) },
+      "Marina kapsamı: liste ortak, Tuzla'da mühürlü aya eklenmez",
+    );
     assert.deepEqual(await scope.withBranchScope("tuzla", () => proposal("Karton bardak")), { ok: false, error: STAFF_SEALED_COUNT_MESSAGE }, "Tuzla kapsamı: aynı istek reddedilir");
     assert.deepEqual(await scope.withBranchScope("tuzla", () => proposal("Kapı şurubu")), { ok: false, error: STAFF_SEALED_COUNT_MESSAGE }, "reçete önerisinin Yeni malzemesi (Tuzla)");
     assert.equal((await db.select({ id: s.ingredients.id }).from(s.ingredients).where(eq(s.ingredients.name, "Kapı şurubu"))).length, 0, "kalem açılmadı (öneri yolu)");

@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.51.1 (5 Aralık 2026)
+
+**Mühürlenmiş stok dönemi korunur**
+- Yönetici, sayımı bir şubenin mühürlenmiş stok dönemini kapatan ayı Stok sayımı'nda açınca bunu söyleyen bir uyarı görür: orada yapılan düzeltme stok defterine kendiliğinden geçmez.
+- Bir ayın sayımı herhangi bir şubede mühürlendiyse personel o aya sayım listesine kalem ekleyemez; mal "Listede olmayanlar"a yazılır. Yönetici ekleyebilir; eklenen kalemin mühürlü döneme kendiliğinden geçmediği uyarısı çıkar.
+- Dönem mühürlenirken sayım kaydedilirse kayıt birkaç saniye bekler; mühür sürerse yarım bir şey yazılmaz ve birkaç saniye sonra yeniden kaydetmeniz istenir. Mühür hazırlanırken sayım değişirse dönem mühürlenmez, yeniden denemeniz istenir.
+- Mühürlenmiş dönemin hareketleri, özeti ve kesinleşmiş açılışı veritabanında da korunur; değiştirilemez, silinemez.
+
 ## 0.51.0 (5 Aralık 2026)
 
 **Stok dönemi kendiliğinden ya da "Dönemi mühürle" düğmesiyle kapanır**

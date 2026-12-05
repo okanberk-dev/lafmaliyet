@@ -16,7 +16,7 @@ import { countItemSchema, createCountItem } from "@/server/data/count-item";
 import { lockExtras } from "@/server/data/stock-extras";
 import { assertMonthOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
-import { staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
+import { lockLedgerForCount, staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
 
 import { countLogDetail, planStaffExtras, staffCountIssue } from "./logic";
 
@@ -46,6 +46,8 @@ export async function addCountItem(input: z.input<typeof addSchema>) {
       existed: created.existed,
       priced: created.packagePrice !== null,
       extraTwin: created.extraTwin ?? null,
+      // Yönetici herhangi bir şubede mühürlü olan aya ekledi: uyarı (ST1-6 dilim 6-3a, açık soru 1)
+      sealedNote: created.sealedNote ?? null,
     };
   });
 }
@@ -80,9 +82,12 @@ export async function saveStaffStockExtras(month: string, extras: { name: string
       // şube-ayrımı: alan.stok_degeri
       const prefer = (await areaScope("stok_degeri")) === sube ? sube : null;
       const { saved, changed } = await db.transaction(async (tx) => {
+        // Şubenin defter kilidi, paylaşımlı (ST1-6 dilim 6-3a; saveStockCounts gibi): işlemin ilk ifadesi
+        await lockLedgerForCount(tx, [sube]);
         // Kapalı aya yazılmaz (L7); kilit yazımla aynı işlemde
         await assertMonthOpen(tx, m);
-        // Mühürlü stok dönemini kapatan ayın ek kalemleri de sayımdır: personel değiştiremez (ST1-6 dilim 2a, plan §10.1)
+        // Mühürlü stok dönemini kapatan ayın ek kalemleri de sayımdır: personel değiştiremez (ST1-6 dilim 2a, plan §10.1);
+        // defter kilidinden sonra
         const sealedIssue = await staffSealedCountIssue(tx, me.role, m, sube);
         if (sealedIssue) throw new UserError(sealedIssue);
         // Aynı anda tek kayıt; formun gördüğü liste değiştiyse yazılmaz (yöneticinin kaydıyla aynı kapı)

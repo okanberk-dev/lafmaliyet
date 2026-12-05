@@ -32,7 +32,7 @@
  */
 import { shiftMonth, type StockSheet } from "@/lib/calc/engine";
 import type { Unit } from "@/lib/calc/types";
-import { dateTimeTR, dateTR, monthLabel } from "@/lib/format";
+import { dateTimeTR, dateTR, locativeTR, monthLabel } from "@/lib/format";
 import { monthEnd } from "@/lib/reminders";
 
 import { openingFromSheet, startsOnFor } from "./baslangic";
@@ -328,6 +328,44 @@ export function sealedTransferIssue(a: { date: string; from: TransferSide; to: T
  * sayı yok (K9)
  */
 export const STAFF_SEALED_COUNT_MESSAGE = "Bu ayın sayımı yönetici tarafından mühürlendi; personel artık değiştiremez. Düzeltme gerekiyorsa yöneticiye haber verin.";
+
+// ---------------------------------------------------------------- Mühürden sonra sayım (ST1-6 dilim 6-3a, docs/STOK-DEFTERI.md §10d)
+
+/**
+ * Sayım yazımı şubenin defter kilidini paylaşımlı biçimde bekler (mühür özel biçimini tutar); süre dolarsa hiçbir şey
+ * yazılmaz, kişi yeniden kaydeder
+ */
+export const COUNT_LEDGER_BUSY_TEXT = "Stok defteri şu an mühürleniyor; birkaç saniye sonra yeniden kaydedin.";
+
+/** Şube adları: "Marina", "Tuzla ve Marina" */
+const branchList = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} ve ${names[names.length - 1]}`);
+
+/**
+ * Personel, herhangi bir şubede mühürlü dönemi kapatan aya "Listeye ekle" yapamaz (açık soru 1, karar b): sayım listesi
+ * şubelerde ortaktır, kalem o şubenin mühürlü sayımına da girerdi. Kendi şubesi o ayda mühürlüyse önce
+ * STAFF_SEALED_COUNT_MESSAGE söylenir; bu metin yalnız başka şube mühürlüyken (Listede olmayanlar kendi şubesinde açık).
+ * Miktar, tutar ve sayı yok (K9)
+ */
+export function staffSealedListIssue(month: string, branches: readonly string[]): string {
+  return `${monthLabel(month)} sayımı ${locativeTR(branchList(branches))} mühürlendi; liste şubelerde ortak olduğu için bu aya kalem eklenmez. Malı Listede olmayanlar'a yazın; kalem içinde bulunduğumuz aydan eklenebilir.`;
+}
+
+/** Yönetici mühürlü aya kalem ekledi (izinli): eklemenin yanıtında görünen uyarı */
+export function adminSealedListNote(month: string, branches: readonly string[]): string {
+  const many = branches.length > 1;
+  return `${monthLabel(month)} sayımı ${branchList(branches)} ${many ? "şubelerinde" : "şubesinde"} mühürlü. Eklenen kalem ${many ? "bu şubelerin" : "o şubenin"} mühürlü stok dönemine kendiliğinden geçmez.`;
+}
+
+/**
+ * Stok sayımı'nda yöneticiye: gösterilen ay şubenin mühürlü bir stok dönemini kapatıyor. Sayım yönetici için açık kalır;
+ * düzeltme mühürlü döneme (sayım farkı, sonraki dönemin açılışı) kendiliğinden geçmez
+ */
+export function sealedCountNotice(branch: string, span: SealedSpan): { title: string; text: string } {
+  return {
+    title: "Bu ayın sayımı mühürlü bir stok dönemini kapatıyor",
+    text: `Bu ayın sayımı ${branch} şubesinin mühürlenmiş stok dönemini (${dateTR(span.startsOn)} – ${dateTR(span.endsOn)}) kapatıyor. Burada yaptığınız düzeltme stok defterine kendiliğinden geçmez.`,
+  };
+}
 
 /** Sayım farkı hareketinin kaynağı ("sayim:2026-12": dönemi kapatan sayım) */
 export const countDiffRef = (month: string) => `sayim:${month}`;
