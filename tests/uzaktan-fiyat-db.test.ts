@@ -12,7 +12,9 @@
 // - şubeler bağımsız (PR-P1): kasası menüyü siteden alan şubede (kip `site`) sitesiz kalem yazılmaz; Tuzla tabanı
 //   `takipci: "sabitle"` ile yazılırken Marina önce bugünkü fiyatında sabitlenir (fiyatı değişmez, Sabitleme kaydı),
 //   sabitleme yazılamazsa taban yazılmaz; planlı "tabana dön" satırı sabitlemeyle korunmaz (409, hiçbir şey yazılmaz);
-//   `birlikte` yalnız sahibin (yönetici 403), eski `tabanOnay` bugünkü gibi.
+//   `birlikte` yalnız sahibin (yönetici 403; eski `tabanOnay` da aynı denetimle; Marina'nın yazımında denetim yok);
+//   sabitlemeden sonra Tuzla yazılamazsa yanıtta `sabitlenen`; sabitleme sitenin kapalı olması dışında bir nedenle
+//   yazılamazsa (Tuzla'nın zamanlı fiyatı panele gelmedi) 409; sabitlemeden sonra şube hâlâ tabanı izliyorsa 409.
 //
 // UZAKTAN_FIYAT_TEST_DATABASE_URL verilmezse atlanır (npm run test:db bağlar). Test kendi geçici veritabanını açar,
 // migration'ları uygular, sonunda siler. Değerler ve anahtarlar uydurmadır.
@@ -68,7 +70,8 @@ describe("Uzaktan'ın fiyat ucu: veritabanında, sahte siteyle", { skip: !SERVER
   });
   const items = [item("mnu-0001", "Latte", { branches: ["tuzla", "marina"] })];
   let rows: { id: string; branch: string; priceMinor: number | null; priceMinorL: number; effectiveFrom: string; createdAt: string }[] = [];
-  let siteMode: "ok" | "500" = "ok";
+  /** `taban500`: şube satırı yazılır, taban (Tuzla) 500; `yut`: şube satırı 200 ama site satırı tutmaz (bu arada geri alındı) */
+  let siteMode: "ok" | "500" | "taban500" | "yut" = "ok";
   const posts: Record<string, unknown>[] = [];
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
@@ -87,6 +90,8 @@ describe("Uzaktan'ın fiyat ucu: veritabanında, sahte siteyle", { skip: !SERVER
     if (siteMode === "500") return json(500, { error: "unavailable" });
     posts.push(b);
     const it = items.find((i) => i.id === b.id)!;
+    if (b.branchPrice && siteMode === "yut") return json(200, { branchPrices: rows.filter((r) => r.id === it.id && r.branch === b.branch) });
+    if (!b.branchPrice && siteMode === "taban500") return json(500, { error: "unavailable" });
     if (b.branchPrice) {
       const bp = b.branchPrice as { priceMinor: number | null; priceMinorL: number; effectiveFrom: string };
       const from = new Date(bp.effectiveFrom).toISOString();
@@ -376,7 +381,7 @@ describe("Uzaktan'ın fiyat ucu: veritabanında, sahte siteyle", { skip: !SERVER
     ]);
     assert.deepEqual(ok.body.sonraki, { priceMinor: 20_500, priceMinorL: 22_500 });
     assert.deepEqual(ok.body.sabitlenen, [], "eski onay sabitlemez");
-    // Eski davranış: kendi fiyatı olmayan Marina tabanla birlikte değişti (rol denetimi yok: bugün kurulu Uzaktan çalışır)
+    // Eski davranış: kendi fiyatı olmayan Marina tabanla birlikte değişti (sahibin onayı: bugün kurulu Uzaktan çalışır)
     assert.deepEqual((await kalem("marina", ref)).fiyat, { priceMinor: 20_500, priceMinorL: 22_500 });
   });
 
@@ -495,5 +500,102 @@ describe("Uzaktan'ın fiyat ucu: veritabanında, sahte siteyle", { skip: !SERVER
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
     assert.deepEqual([ok.body.sabitlenen, (ok.body.item as Kalem).fiyat.priceMinor], [[], 21_000]);
     assert.deepEqual(posts.map((p) => [p.branch ?? null, p.priceMinor ?? null]), [[null, 21_000]], "yalnız taban");
+  });
+  /** Marina'nın bu kalemdeki bütün satırları silinir: Marina tabanı izler (kendi fiyatı yok) */
+  const marinaTabaniIzlesin = async () => {
+    rows = rows.filter((r) => !(r.id === "mnu-0001" && r.branch === "marina"));
+    const r = await sync.syncSiteMenu("manual");
+    assert.ok(r.status === "ok" || r.status === "fresh", r.status);
+    assert.equal((await kalem("marina", { siteMenuId: "mnu-0001" })).kendi, false);
+  };
+  const tabanFiyati = async () => (await db.select({ id: s.products.id, price: s.products.price }).from(s.products).where(sql`${s.products.siteMenuId} = 'mnu-0001'`)).map((p) => p.price).sort();
+
+  test("yetki: yöneticinin eski tabanOnay'ı da 403 not_owner (hiçbir şey yazılmaz); Marina'nın yazımında takipci denetlenmez", async () => {
+    await marinaTabaniIzlesin();
+    const ref = { siteMenuId: "mnu-0001" };
+    const yonetici = { ...actor, role: "yonetici" };
+    const latte = await kalem("tuzla", ref);
+    const once = await tabanFiyati();
+    posts.length = 0;
+    const no = await fiyat("tuzla", ref, latte.surum, { set: { priceMinor: 21_500 }, tabanOnay: true, actor: yonetici });
+    assert.deepEqual([no.status, no.body.code, no.body.subeler], [403, "not_owner", [{ id: "marina", ad: "Marina" }]], JSON.stringify(no.body));
+    assert.match(String(no.body.error), /Marina şubesinin fiyatını da birlikte değiştirmeyi yalnız sahip onaylayabilir; Tuzla fiyatı değişmedi/);
+    assert.equal(posts.length, 0);
+    assert.deepEqual(await tabanFiyati(), once, "Tuzla'nın fiyatı değişmedi");
+    // Marina'nın kendi yazımı: takipci anlamsız, yönetici yazar
+    const marina = await kalem("marina", ref);
+    const m = await fiyat("marina", ref, marina.surum, { set: { priceMinor: 19_500 }, takipci: "birlikte", actor: yonetici });
+    assert.equal(m.status, 200, JSON.stringify(m.body));
+    assert.deepEqual(await tabanFiyati(), once, "Marina'nın yazımı tabana dokunmaz");
+  });
+
+  test("sabitle: Marina sabitlendi ama Tuzla'nın M'si yazılamadı (site 500): 502, yanıtta sabitlenen; Marina'nın fiyatı değişmedi", async () => {
+    await marinaTabaniIzlesin();
+    const ref = { siteMenuId: "mnu-0001" };
+    const latte = await kalem("tuzla", ref);
+    const marina = await kalem("marina", ref);
+    const once = await tabanFiyati();
+    posts.length = 0;
+    siteMode = "taban500";
+    try {
+      const r = await fiyat("tuzla", ref, latte.surum, { set: { priceMinor: 21_500 }, takipci: "sabitle" });
+      assert.deepEqual([r.status, r.body.code, r.body.sabitlenen], [502, "site", [{ id: "marina", ad: "Marina" }]], JSON.stringify(r.body));
+      assert.match(String(r.body.error), /\(Marina bugünkü fiyatında sabitlendi; fiyatı değişmedi, Fiyatlar › Sabitleme'den geri alınabilir\)$/);
+    } finally {
+      siteMode = "ok";
+    }
+    assert.deepEqual(posts.map((p) => p.branch ?? null), ["marina", null], "önce Marina'nın satırı, sonra tabanın isteği (site 500 verdi)");
+    assert.deepEqual(await tabanFiyati(), once, "Tuzla'nın fiyatı değişmedi");
+    const sonra = await kalem("marina", ref);
+    assert.deepEqual([sonra.kendi, sonra.fiyat], [true, marina.fiyat], "Marina kendi satırıyla bugünkü fiyatında");
+  });
+
+  test("sabitle: Tuzla'nın zamanlı fiyatı panele gelmedi (site açık): 409 sabitlenemedi, hiçbir şey yazılmaz", async () => {
+    await marinaTabaniIzlesin();
+    const ref = { siteMenuId: "mnu-0001" };
+    // Tuzla'nın anı gelmiş ama site tabana işlemediği satırı (appliedAt yok): Marina sitede bu fiyattan satar
+    const gecmis = new Date(Date.now() - 3_600_000);
+    gecmis.setUTCSeconds(0, 0);
+    rows.push({ id: "mnu-0001", branch: "tuzla", priceMinor: 20_900, priceMinorL: 0, effectiveFrom: gecmis.toISOString(), createdAt: new Date().toISOString() });
+    try {
+      const synced = await sync.syncSiteMenu("manual");
+      assert.ok(synced.status === "ok" || synced.status === "fresh", synced.status);
+      const latte = await kalem("tuzla", ref);
+      const marina = await kalem("marina", ref);
+      const once = await tabanFiyati();
+      posts.length = 0;
+      const r = await fiyat("tuzla", ref, latte.surum, { set: { priceMinor: 21_500 }, takipci: "sabitle" });
+      assert.deepEqual([r.status, r.body.code, r.body.subeler, r.body.sabitlenen], [409, "sabitlenemedi", [{ id: "marina", ad: "Marina" }], []], JSON.stringify(r.body));
+      assert.match(String(r.body.error), /Tuzla'nın zamanlı fiyatı yürürlüğe girdi/);
+      assert.equal(posts.length, 0, "siteye hiçbir şey yazılmadı");
+      assert.deepEqual(await tabanFiyati(), once);
+      assert.equal((await kalem("marina", ref)).surum, marina.surum);
+    } finally {
+      rows = rows.filter((x) => x.branch !== "tuzla");
+      await sync.syncSiteMenu("manual");
+    }
+  });
+
+  test("sabitle: sabitlemeden sonra Marina hâlâ tabanı izliyor (site satırı tutmadı): 409 sabitlenemedi + sabitlenen, Tuzla yazılmaz", async () => {
+    await marinaTabaniIzlesin();
+    const ref = { siteMenuId: "mnu-0001" };
+    const latte = await kalem("tuzla", ref);
+    const once = await tabanFiyati();
+    posts.length = 0;
+    siteMode = "yut";
+    try {
+      const r = await fiyat("tuzla", ref, latte.surum, { set: { priceMinor: 21_500 }, takipci: "sabitle" });
+      assert.deepEqual([r.status, r.body.code, r.body.subeler, r.body.sabitlenen], [409, "sabitlenemedi", [{ id: "marina", ad: "Marina" }], [{ id: "marina", ad: "Marina" }]], JSON.stringify(r.body));
+      assert.match(String(r.body.error), /Güncel fiyata bakıp yeniden deneyin$/);
+    } finally {
+      siteMode = "ok";
+    }
+    assert.deepEqual(await tabanFiyati(), once, "Tuzla'nın fiyatı değişmedi");
+    assert.equal((await kalem("marina", ref)).kendi, false);
+  });
+
+  test("oku: panel bildiği takipci değerlerini söyler (Uzaktan iki seçenekli pencereyi buna göre açar)", async () => {
+    const r = await oku("tuzla");
+    assert.deepEqual(r.body.takipci, ["sabitle", "birlikte"]);
   });
 });

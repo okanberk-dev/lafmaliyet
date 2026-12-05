@@ -50,9 +50,11 @@ export const UZAKTAN_ROLLERI = ["sahip", "yonetici"] as const;
  * Uzaktan'ın fiyat ucu › Öteki şubeler):
  * - `sabitle`: önce her biri bugünkü fiyatında sabitlenir (kendi satırı olur; fiyatı değişmez), sonra taban yazılır. Şubeler
  *   birbirinden bağımsız kalır: Tuzla'nın fiyatı Marina'yı sessizce değiştirmez.
- * - `birlikte`: onlar da yeni fiyata geçer (eski `tabanOnay: true`). **Yalnız sahip** seçer (panel rolü yeniden denetler).
- * Alan yoksa eski davranış: `tabanOnay: true` `birlikte` gibidir (bugün kurulu Uzaktan; rol denetimi yok), o da yoksa
- * etkilenen şube varken 409 `taban_etkiler`.
+ * - `birlikte`: onlar da yeni fiyata geçer (eski `tabanOnay: true`). **Yalnız sahip** seçer (panel rolü yeniden denetler;
+ *   yalnız gerçekten başka şube değişecekse, yani Tuzla'nın siteli kaleminde etkilenen şube varken).
+ * Alan yoksa eski davranış: `tabanOnay: true` `birlikte` gibidir (bugün kurulu Uzaktan; aynı sahip denetimi), o da yoksa
+ * etkilenen şube varken 409 `taban_etkiler`. İkisi birlikte gönderilmez: eski panel `takipci`'yi bilmez, `tabanOnay`'ı
+ * `birlikte` sayardı (docs/ASILPOS.md › Öteki şubeler).
  */
 export const UZAKTAN_TAKIPCI = ["sabitle", "birlikte"] as const;
 export type UzaktanTakipci = (typeof UZAKTAN_TAKIPCI)[number];
@@ -278,6 +280,14 @@ export const KASAYA_ULASMAZ_ENGELI = "Bu şubenin kasası bu ürünü Asil yöne
 /** Sabitlenen şubelerin yanıttaki ve İşlem geçmişindeki notu: " · Marina bugünkü fiyatında kaldı" (yoksa boş) */
 export function sabitlemeNotu(sabitlenen: readonly { ad: string }[]): string {
   return sabitlenen.length ? ` · ${sabitlenen.map((b) => b.ad).join(", ")} bugünkü fiyatında kaldı` : "";
+}
+
+/**
+ * Sabitlemeden sonra Tuzla'nın yazımı olmadıysa hata metninin eki: sabitleme kalır (fiyatı değişmedi), sahip bilsin ve
+ * isterse geri alsın (yoksa boş)
+ */
+export function sabitlenenHataEki(sabitlenen: readonly { ad: string }[]): string {
+  return sabitlenen.length ? ` (${sabitlenen.map((b) => b.ad).join(", ")} bugünkü fiyatında sabitlendi; fiyatı değişmedi, Fiyatlar › Sabitleme'den geri alınabilir)` : "";
 }
 
 /** Ana şubede siteli kalemin panelde satırı yok (taban panelin ürün satırından yazılır) */

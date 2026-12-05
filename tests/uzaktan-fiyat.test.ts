@@ -17,6 +17,7 @@ import {
   kalemTutar,
   parseUzaktanIstek,
   sabitlemeNotu,
+  sabitlenenHataEki,
   takipciKipi,
   yarin0500,
   type UzaktanFiyat,
@@ -119,6 +120,7 @@ describe("Uzaktan'ın fiyat ucu: saf kurallar", () => {
     assert.equal(takipciKipi(parse({ tabanOnay: false })), "sor");
     assert.equal(takipciKipi(parse({ takipci: "sabitle" })), "sabitle");
     assert.equal(takipciKipi(parse({ takipci: "birlikte" })), "birlikte");
+    // Sözleşme: ikisi birlikte gönderilmez (eski panel takipci'yi düşürür, tabanOnay'ı birlikte sayardı). Gelirse takipci geçerli
     assert.equal(takipciKipi(parse({ takipci: "sabitle", tabanOnay: true })), "sabitle", "takipci eski alanı ezer");
     const bad = parseUzaktanIstek(JSON.stringify({ ...base, takipci: "hepsi" }));
     assert.deepEqual(bad.ok ? null : [bad.hata.status, bad.hata.body.field, bad.hata.body.error], [400, "takipci", "Öteki şubeler anlaşılamadı"]);
@@ -140,6 +142,8 @@ describe("Uzaktan'ın fiyat ucu: saf kurallar", () => {
     assert.equal(sabitlemeNotu([]), "");
     assert.equal(sabitlemeNotu([{ ad: "Marina" }]), " · Marina bugünkü fiyatında kaldı");
     assert.equal(sabitlemeNotu([{ ad: "Marina" }, { ad: "Kadıköy" }]), " · Marina, Kadıköy bugünkü fiyatında kaldı");
+    assert.equal(sabitlenenHataEki([]), "");
+    assert.equal(sabitlenenHataEki([{ ad: "Marina" }]), " (Marina bugünkü fiyatında sabitlendi; fiyatı değişmedi, Fiyatlar › Sabitleme'den geri alınabilir)");
     assert.doesNotMatch(KASAYA_ULASMAZ_ENGELI, /site|laffogato/i, "sitesiz şubede de aynı metin");
     assert.match(KASAYA_ULASMAZ_ENGELI, /Asil yönetim paneli/);
   });

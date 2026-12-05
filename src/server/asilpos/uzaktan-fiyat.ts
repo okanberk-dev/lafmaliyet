@@ -16,10 +16,12 @@ import {
   KASAYA_ULASMAZ_ENGELI,
   parseUzaktanIstek,
   sabitlemeNotu,
+  sabitlenenHataEki,
   SATIRSIZ_ENGELI,
   SECENEK_ENGELI,
   takipciKipi,
   UZAKTAN_BIRLIKTE_ROLU,
+  UZAKTAN_TAKIPCI,
   UZAKTAN_FIYAT_MAX_BODY,
   UZAKTAN_FIYAT_RATE,
   UZAKTAN_ISTEK_ISLENIYOR_MS,
@@ -76,8 +78,9 @@ import { UserError } from "@/server/user-error";
  *   yakalar (`expectFrom`, menü kilidi).
  * - Aynı `requestId` (48 saat) ilk başarılı yanıtı aynen döner: zaman aşımından sonra "Tekrar dene" ikinci satır yazmaz.
  * - Şubeler bağımsız (PR-P1): Tuzla'nın tabanı yazılırken tabanı izleyen şube `takipci: "sabitle"` ile önce bugünkü
- *   fiyatında sabitlenir (Sabitleme'nin yolu, pinBranchPrices); `birlikte` (onlar da değişsin) yalnız sahibin. Kasası menüyü
- *   panelden almayan şubede (kip `site`) sitesiz kalemin fiyatı kasaya ulaşmaz: yazılmaz (KASAYA_ULASMAZ_ENGELI).
+ *   fiyatında sabitlenir (Sabitleme'nin yolu, pinBranchPrices); `birlikte` (onlar da değişsin; eski `tabanOnay: true` de)
+ *   yalnız sahibin. Kasası menüyü panelden almayan şubede (kip `site`) sitesiz kalemin fiyatı kasaya ulaşmaz: yazılmaz
+ *   (KASAYA_ULASMAZ_ENGELI).
  */
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -141,10 +144,6 @@ export async function serveUzaktanMenu(req: UzaktanIstegi, db: DB = getDb(), env
   const branch = (await listBranches(db)).find((b) => b.id === istek.branch && b.active && b.kind === "fiziksel");
   if (!branch) return yanit(hata(400, "Şube açık bir şube değil", "invalid", { field: "branch" }));
   if (!(UZAKTAN_ROLLERI as readonly string[]).includes(istek.actor.role)) return yanit(hata(403, "Fiyatı yalnız sahip ya da yönetici değiştirir", "not_admin"));
-  // "Öteki şubelerde de değişsin" yalnız sahibin (Uzaktan da denetler; panel ona güvenmez). Eski `tabanOnay` bugünkü gibi
-  if (istek.op === "fiyat" && istek.takipci === "birlikte" && istek.actor.role !== UZAKTAN_BIRLIKTE_ROLU) {
-    return yanit(hata(403, "Öteki şubelerin fiyatını da birlikte değiştirmeyi yalnız sahip seçebilir", "not_owner"));
-  }
   const [user] = await db
     .select({ id: s.users.id, name: s.users.name })
     .from(s.users)
@@ -279,6 +278,9 @@ async function oku(db: DB, istek: UzaktanOku, branch: { id: string; name: string
       kasa,
       yarin0500: yarin.iso,
       yarin0500Etiket: yarin.etiket,
+      // Bu panelin bildiği `takipci` değerleri (PR-P1): Uzaktan iki seçenekli pencereyi yalnız bu alan varken gösterir; eski
+      // panel alanı bilmez, `takipci`'yi düşürür
+      takipci: [...UZAKTAN_TAKIPCI],
       items: kalemler.map((k) => kalemGorunumu(k, now)).sort((a, b) => a.ad.localeCompare(b.ad, "tr")),
     },
   };
@@ -500,8 +502,9 @@ async function takipcileriSabitle(
     if (r.failed.length) {
       const neden = r.failed.map((f) => f.reason).join("; ");
       const ek = { subeler: [{ id: p.id, ad: p.ad }], sabitlenen };
-      if (r.siteDown) return { yanit: yanit(hata(502, `${p.ad} şubesinin bugünkü fiyatı sabitlenemedi (${neden}); ${ana.name} fiyatı değişmedi`, "site", ek)) };
-      return { yanit: yanit(hata(409, `${p.ad} şubesinin bugünkü fiyatı sabitlenemedi (${neden}); ${ana.name} fiyatı değişmedi`, "sabitlenemedi", ek)) };
+      const metin = `${p.ad} şubesinin bugünkü fiyatı sabitlenemedi (${neden}); ${ana.name} fiyatı değişmedi${sabitlenenHataEki(sabitlenen)}`;
+      if (r.siteDown) return { yanit: yanit(hata(502, metin, "site", ek)) };
+      return { yanit: yanit(hata(409, metin, "sabitlenemedi", ek)) };
     }
     // Atlandı (bu arada kendi fiyatı yazıldı ya da artık satılmıyor): aşağıdaki yeniden okuma karar verir
   }
@@ -509,7 +512,9 @@ async function takipcileriSabitle(
   const kalan = (await tabaniIzleyenler(db, k, slots, next, Date.now())).followers.map((b) => ({ id: b.id, ad: b.name }));
   if (kalan.length) {
     const adlar = subeAdlari(kalan);
-    return { yanit: yanit(hata(409, `${adlar} şubesinin fiyatı sabitlenemedi; ${ana.name} fiyatı değişmedi. Güncel fiyata bakıp yeniden deneyin`, "sabitlenemedi", { subeler: kalan, sabitlenen })) };
+    return {
+      yanit: yanit(hata(409, `${adlar} şubesinin fiyatı sabitlenemedi; ${ana.name} fiyatı değişmedi${sabitlenenHataEki(sabitlenen)}. Güncel fiyata bakıp yeniden deneyin`, "sabitlenemedi", { subeler: kalan, sabitlenen })),
+    };
   }
   return { sabitlenen };
 }
@@ -518,8 +523,8 @@ async function takipcileriSabitle(
  * Ana şubede siteli kalemin tabanı (Tuzla'nın fiyatı sitenin kalemidir): M sonra L, her biri önce siteye
  * (`writeSalePrice`, kaynak "Uzaktan'dan"). Değişen boyu kendi fiyatıyla tutmayan başka şube de etkilenecekse (bugün ya
  * da planlı "tabana dön" satırından sonra) istekteki davranış (takipciKipi): `sabitle` önce onları bugünkü fiyatında
- * sabitler (takipcileriSabitle), `birlikte` (ya da eski `tabanOnay`) onları da değiştirir, ikisi de yoksa 409
- * `taban_etkiler` (sessiz değişmesin). Boyların panel satırları yazımdan önce denetlenir (sabitlemeden de önce); M yazılıp
+ * sabitler (takipcileriSabitle), `birlikte` (ya da eski `tabanOnay`) onları da değiştirir (yalnız sahip; yönetici 403
+ * `not_owner`), ikisi de yoksa 409 `taban_etkiler` (sessiz değişmesin). Sabitlemeden sonraki her hata yanıtında `sabitlenen`. Boyların panel satırları yazımdan önce denetlenir (sabitlemeden de önce); M yazılıp
  * L yazılamazsa yanıt bunu söyler (`kismi`, güncel kalem) ve İşlem geçmişine düşer
  */
 async function tabanYaz(
@@ -536,17 +541,21 @@ async function tabanYaz(
   const next = { priceMinor: want.M, priceMinorL: want.L };
   const kip = takipciKipi(istek);
 
-  let izleyen: { others: HomeOther[]; followers: HomeFollower[] } = { others: [], followers: [] };
-  if (kip !== "birlikte") {
-    izleyen = await tabaniIzleyenler(db, k, degisecek, next, Date.now());
-    if (izleyen.followers.length && kip === "sor") {
-      const etkilenen = izleyen.followers.map((b) => ({ id: b.id, ad: b.name }));
-      const adlar = subeAdlari(etkilenen);
+  const izleyen = await tabaniIzleyenler(db, k, degisecek, next, Date.now());
+  if (izleyen.followers.length) {
+    const etkilenen = izleyen.followers.map((b) => ({ id: b.id, ad: b.name }));
+    const adlar = subeAdlari(etkilenen);
+    if (kip === "sor") {
       return {
         yanit: yanit(
           hata(409, `${adlar} şubesinde bu ürünün kendi fiyatı yok: ana şubenin fiyatı değişirse ${adlar} şubesinde de değişir. Yine de değiştirilsin mi?`, "taban_etkiler", { subeler: etkilenen }),
         ),
       };
+    }
+    // Öteki şubeyi de değiştirmek yalnız sahibin: `takipci: "birlikte"` de eski `tabanOnay: true` de (bugün kurulu Uzaktan'ın
+    // "Yine de değiştir"i). Uzaktan da denetler; panel ona güvenmez. Hiçbir şey yazılmaz
+    if (kip === "birlikte" && istek.actor.role !== UZAKTAN_BIRLIKTE_ROLU) {
+      return { yanit: yanit(hata(403, `${adlar} şubesinin fiyatını da birlikte değiştirmeyi yalnız sahip onaylayabilir; ${sube.name} fiyatı değişmedi`, "not_owner", { subeler: etkilenen })) };
     }
   }
 
@@ -578,7 +587,13 @@ async function tabanYaz(
       site = site || w.site;
       yazilan.push(slot);
     } catch (e) {
-      if (!yazilan.length) throw e;
+      if (!yazilan.length && !sabitlenen.length) throw e;
+      if (!yazilan.length) {
+        // Sabitleme yazıldı, Tuzla'nın hiçbir boyu yazılamadı: sabitleme kalır (fiyatı değişmedi), yanıt bunu da söyler
+        const r = e instanceof UserError ? await cekirdekHatasi(e, db, HOME_BRANCH_ID, istek.item, new Date()) : yanit(hata(500, "İşlem tamamlanamadı", "server_error"));
+        if (!(e instanceof UserError)) console.error("[asilpos uzaktan-fiyat] taban yazılamadı:", e instanceof Error ? e.message : e);
+        return { yanit: { status: r.status, body: { ...r.body, error: `${String(r.body.error)}${sabitlenenHataEki(sabitlenen)}`, sabitlenen } } };
+      }
       // M yazıldı, L yazılamadı: yazılanı söyle ve kaydet
       const r = e instanceof UserError ? await cekirdekHatasi(e, db, HOME_BRANCH_ID, istek.item, new Date()) : yanit(hata(500, "İşlem tamamlanamadı", "server_error"));
       if (!(e instanceof UserError)) console.error("[asilpos uzaktan-fiyat] L yazılamadı:", e instanceof Error ? e.message : e);
@@ -587,7 +602,7 @@ async function tabanYaz(
       return {
         yanit: {
           status: r.status,
-          body: { ...r.body, error: `M fiyatı yazıldı, L yazılamadı: ${String(r.body.error)}`, kismi: { priceMinor: sonraki.priceMinor }, sabitlenen, item: fresh ? kalemGorunumu(fresh, new Date()) : null },
+          body: { ...r.body, error: `M fiyatı yazıldı, L yazılamadı: ${String(r.body.error)}${sabitlenenHataEki(sabitlenen)}`, kismi: { priceMinor: sonraki.priceMinor }, sabitlenen, item: fresh ? kalemGorunumu(fresh, new Date()) : null },
         },
       };
     }

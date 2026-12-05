@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.58.0 (6 Aralık 2026)
 
-- Uzaktan Yönetim'den Tuzla'nın fiyatı değişince Marina'nın fiyatı artık kendiliğinden değişmiyor: Marina o anki fiyatında kalıyor (ikisi birlikte değişsin seçeneği yalnız sahipte); kasaya hiç ulaşmayacak bir fiyat da artık Uzaktan'dan kaydedilmiyor.
+- Uzaktan Yönetim'de Tuzla'nın fiyatı Marina'nın fiyatını da değiştirecekse "Yine de değiştir" onayını artık yalnız sahip verebiliyor; yönetici onaylarsa hiçbir fiyat değişmiyor ve nedeni yazıyor. Kasaya hiç ulaşmayacak bir fiyat da artık Uzaktan'dan kaydedilmiyor. Uzaktan'ın sonraki sürümünde gelecek "Yalnız Tuzla değişsin, Marina bugünkü fiyatında kalsın" seçeneği için panel hazır.
 
 ## 0.55.4 (5 Aralık 2026)
 
