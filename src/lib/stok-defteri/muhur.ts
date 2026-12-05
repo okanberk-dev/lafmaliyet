@@ -18,6 +18,7 @@
  */
 import { shiftMonth, type StockSheet } from "@/lib/calc/engine";
 import type { Unit } from "@/lib/calc/types";
+import { dateTR } from "@/lib/format";
 import { monthEnd } from "@/lib/reminders";
 
 import { openingFromSheet, startsOnFor } from "./baslangic";
@@ -70,6 +71,77 @@ export function sealIssue(c: { open: boolean; closing: string | null; finality: 
   if (!c.finality) return `Sayım henüz kesinleşmedi${c.finalDay ? ` (${c.finalDay} 05:00'te kesinleşir)` : ""}; yönetici isterse Dönemi mühürle diyebilir.`;
   return null;
 }
+
+// ---------------------------------------------------------------- Mühürlü dönemin kapısı (ST1-6 dilim 2a, plan §18)
+
+/** Mühürlü dönemin günleri: ilk günü ve kapanış sayımının ayının son günü (ikisi dahil) */
+export interface SealedSpan {
+  startsOn: string;
+  endsOn: string;
+}
+
+/**
+ * Tarih şubenin MÜHÜRLÜ bir döneminde mi (tek tanım; mal girişi, düzeltme, transfer ve iptal yazımı bunu kullanır,
+ * src/server/stok-defteri-muhurlu.ts). Mühürlü dönem donmuştur: o döneme yazılan kayıt hiçbir döneme girmezdi. Açık,
+ * durdurulmuş ya da hiç dönemi olmayan şube mühürlü sayılmaz (bugünkü gibi davranır). `periods`: şubenin dönemleri
+ */
+export function sealedPeriodOn(periods: readonly { status: string; startsOn: string; closingCountMonth: string | null }[], date: string): SealedSpan | null {
+  for (const p of periods) {
+    if (p.status !== "muhurlu" || !p.closingCountMonth) continue;
+    const endsOn = sealEndsOn(p.closingCountMonth);
+    if (p.startsOn <= date && date <= endsOn) return { startsOn: p.startsOn, endsOn };
+  }
+  return null;
+}
+
+/** Şubenin mühürlü döneminin yeri: "Tuzla şubesinin mühürlenmiş stok döneminde (01.12.2026 – 31.12.2026)" */
+const sealedWhere = (branch: string, span: SealedSpan) => `${branch} şubesinin mühürlenmiş stok döneminde (${dateTR(span.startsOn)} – ${dateTR(span.endsOn)})`;
+
+/**
+ * Mühürlü döneme mal girişi ya da düzeltme yazımının ya da bir kaydın iptalinin reddi: tarih, şube, dönemin aralığı ve ne
+ * yapılacağı. Yeni dönemin açılışı o dönemin sayımıdır (§8.3, §10.2): o günkü hareket sayımda zaten vardır (gelen mal sayıldı,
+ * çıkan mal sayımda yoktu); bugünün tarihiyle yeniden girmek onu yeni dönemde ikinci kez sayar (gelen malda sahte fazla, çıkan
+ * malda ertesi sayımda sahte kazanç). Yalnız sayımdan SONRA olan hareket bugünün tarihiyle girilir. Mühürlü dönemdeki hatalı
+ * kayıt da o dönemin sayım farkına zaten yansıdı, yeni döneme düzeltme girilmez (bağımsız incelemeler, 5 Aralık 2026). Giriş
+ * ve düzeltme (iki yön) tek metin; transfer `sealedTransferIssue`. Miktar, tutar ve sayı yok (personel görebilir, K9)
+ */
+export function sealedWriteIssue(a: { date: string; branch: string; span: SealedSpan; action: "yazim" | "iptal" }): string {
+  const where = sealedWhere(a.branch, a.span);
+  return a.action === "yazim"
+    ? `${dateTR(a.date)} günü ${where}: o döneme kayıt yazılmaz. O dönemin sayımı o günkü hareketi zaten içerir (gelen mal sayıldı, çıkan mal sayımda yoktu); yeniden girmeyin. Hareket sayımdan sonra olduysa bugünün tarihiyle girin.`
+    : `Bu kayıt (${dateTR(a.date)}) ${where}: iptal edilmez. O dönemin sayım farkı bunu zaten içeriyor; yeni döneme düzeltme girmeyin.`;
+}
+
+/** Transferin bir tarafı: şubenin adı ve tarih o şubenin mühürlü dönemindeyse dönemin günleri (değilse null) */
+export interface TransferSide {
+  branch: string;
+  span: SealedSpan | null;
+}
+
+/**
+ * Mühürlü döneme transfer yazımının reddi (en az bir taraf mühürlü): hangi şubenin dönemi mühürlü (ikisi de olabilir) ve ne
+ * yapılacağı. Mühürlü şubenin sayımı bu hareketi zaten içerir, o şubeye kayıt girilmez; öbür şube mühürlü değilse hareket orada
+ * aynı günün tarihiyle tek taraflı girilir: mal o şubeye geldiyse mal girişi, o şubeden çıktıysa eksi düzeltme (öbür şubenin
+ * dönemi o güne açık değilse o yazım kendi iletisiyle reddedilir). Yalnız metin seçer; ret kararı `sealedWriteCheck`'te.
+ * Miktar, tutar ve sayı yok (K9)
+ */
+export function sealedTransferIssue(a: { date: string; from: TransferSide; to: TransferSide }): string {
+  const day = dateTR(a.date);
+  const { from, to } = a;
+  if (from.span && to.span)
+    return `${day} günü iki şubenin de stok dönemi mühürlenmiş: ${from.branch} (${dateTR(from.span.startsOn)} – ${dateTR(from.span.endsOn)}) ve ${to.branch} (${dateTR(to.span.startsOn)} – ${dateTR(to.span.endsOn)}). Bu transfer yazılmaz; iki şubenin sayımı da bu hareketi zaten içerir, hiçbir şubeye kayıt girmeyin.`;
+  if (from.span)
+    return `${day} günü ${sealedWhere(from.branch, from.span)}: bu transfer yazılmaz. ${from.branch} şubesinin sayımı bu hareketi zaten içerir; o şubeye kayıt girmeyin. Malı ${to.branch} şubesine aynı günün tarihiyle mal girişi olarak girin.`;
+  if (to.span)
+    return `${day} günü ${sealedWhere(to.branch, to.span)}: bu transfer yazılmaz. ${to.branch} şubesinin sayımı bu hareketi zaten içerir; o şubeye kayıt girmeyin. Çıkan malı ${from.branch} şubesinde aynı günün tarihiyle eksi düzeltme olarak girin.`;
+  throw new Error("sealedTransferIssue: iki taraf da mühürlü değil");
+}
+
+/**
+ * Yönetici ayı mühürlediyse personelin o aya sayım düzeltme penceresi kapanır (§10.1, kesinleşme "elle"). Miktar, tutar ve
+ * sayı yok (K9)
+ */
+export const STAFF_SEALED_COUNT_MESSAGE = "Bu ayın sayımı yönetici tarafından mühürlendi; personel artık değiştiremez. Düzeltme gerekiyorsa yöneticiye haber verin.";
 
 /** Sayım farkı hareketinin kaynağı ("sayim:2026-12": dönemi kapatan sayım) */
 export const countDiffRef = (month: string) => `sayim:${month}`;

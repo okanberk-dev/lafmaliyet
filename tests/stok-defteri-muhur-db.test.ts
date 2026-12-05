@@ -512,9 +512,10 @@ describe("sürekli stok: kesinleşme ve mühür", { skip: !SERVER_URL && "STOK_M
     assert.equal(c.openingCountQty, 8.5, "sayım düzeltmesi dondurulan açılışa girmez");
   });
 
-  test("gelen transfer: gönderen şubenin (Tuzla) o günü mühürlüyse Marina mühürlenmez, hiçbir şey yazılmaz", async () => {
+  test("gelen transfer: gönderenin (Tuzla) mühürlü gününe mühürden sonra yazılmış çıkış saklı kayıtta yok; Marina mühürlenmez, hiçbir şey yazılmaz", async () => {
     at("2027-01-11T05:30:00+03:00");
-    // 15 Aralık Tuzla → Marina 0,5 KG çekirdek: Tuzla'nın Aralık'ı mühürlü, çıkış artık açık dönemde değil
+    // 15 Aralık Tuzla → Marina 0,5 KG çekirdek, doğrudan tabloya (yazım yolları mühürlü güne artık yazmaz): Tuzla'nın Aralık'ı
+    // mühürlü, çıkış ne açık dönemde ne saklı kayıtta (ST1-6 dilim 2a: saklı kayıtta olsaydı maliyet oradan okunurdu)
     const key = "muhur-transfer-1";
     const rows = await db
       .insert(s.stockEntries)

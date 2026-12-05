@@ -59,6 +59,13 @@ export interface StokGirisResult extends EndpointResult {
  * "invalid", field }`, gövdedeki şube anahtarınki değilse 409, gün iş günü ya da dünkü değilse 400 `field: "gun"`, açık
  * dönemden önce / bilinmeyen malzeme / birim tutmuyorsa 400 (alanıyla). Kabul: 200 `{ ok: true, kayit, tekrar }`; aynı
  * `anahtar`ın tekrarı `tekrar: true` ve ikinci kayıt yok. İşlem geçmişine "Mal girişi" satırı (kasa · kişi)
+ *
+ * Mühürlü dönem (ST1-6 dilim 2a): gün şubenin mühürlenmiş stok dönemindeyse (dünkü gün, yönetici dönemi bugün mühürlediyse)
+ * yeni kayıt 400 `{ error: "invalid", field: "donem" }` alır. `gun` değil: kasa `gun`'a "giriş günü geçti, panelden girin" der,
+ * mühürlü dönemde ise mal o dönemin sayımında sayıldıysa yeniden girilmemelidir (sayım onu zaten içerir; plan §8.3). Kasa
+ * deposunun server/sync/stok-girisi.ts stokYaniti'si her 400'ü kalıcı ret sayar, kendiliğinden yeniden denemez; tanımadığı
+ * alana "girişi kabul etmedi (alan: donem)" der. Mühürden ÖNCE kabul edilmiş kaydın yeniden gönderimi tekrar denetimiyle her
+ * şeyden önce yanıtlanır: 200 `tekrar: true` (hata değil)
  */
 export async function receivePosStockEntry(
   input: { secret: string | null; branchId: string | null; url: URL; body: string; timestamp: string | null; signature: string | null; now?: Date },

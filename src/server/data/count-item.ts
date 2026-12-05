@@ -30,11 +30,12 @@ import { adminLevel } from "@/lib/roles";
 import type { CurrentUser } from "@/server/auth/dal";
 import { currentPhysicalBranch } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
+import { staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
 
 /**
  * Sayım listesine yeni kalem açmanın tek yeri: Stok sayımı › "Listeye ekle" (src/app/panel/sayim/actions.ts
  * addCountItem) ve reçete önerisindeki "Yeni malzeme" (src/server/actions/recipe-requests.ts addProposalIngredient)
- * aynı şemayla doğrular, aynı işlevi çağırır: personelin ay kuralı, aynı ad denetimi, danışma kilidi, listeye girdiği
+ * aynı şemayla doğrular, aynı işlevi çağırır: personelin ay kuralı (mühürlü stok dönemini kapatan ay dahil), aynı ad denetimi, danışma kilidi, listeye girdiği
  * ay (count_from), Tahmini. Sunucu eylemi değil (dışarıdan çağrılamaz); yetki ve işlem geçmişi eylemlerde.
  */
 
@@ -122,6 +123,12 @@ export async function createCountItem(me: CurrentUser, data: CountItemInput, sou
   const m = data.month;
   const monthIssue = staffCountIssue(adminLevel(me.role), m);
   if (monthIssue) throw new UserError(monthIssue);
+  // Personel, şubenin mühürlü stok dönemini kapatan ayın listesine de eklemez (sayımı değiştiremediği ay; ST1-6 dilim 2a).
+  // Çekirdekte: Listeye ekle (şube kapsamıyla) ve reçete önerisinin Yeni malzemesi aynı denetimden geçer
+  if (me.role !== "admin") {
+    const sealedIssue = await staffSealedCountIssue(getDb(), me.role, m, (await currentPhysicalBranch()).id);
+    if (sealedIssue) throw new UserError(sealedIssue);
+  }
   const unit = BASE_UNIT[data.countUnit];
   if (!countUnitsFor(unit).includes(data.countUnit)) throw new UserError("Sayım birimini seçin");
   const from = countFromMonth(m, currentMonthTR());
