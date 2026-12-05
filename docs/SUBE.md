@@ -207,6 +207,8 @@ Paraşüt hesabını ve faturalarını gösterir ([Faturanın şubesi](#faturan�
 6](#alanlar-şubeleri-yan-yana-i̇şletme-geneli-giderler-dışa-aktarım-parça-6)); dosyanın ilk sayfası (Nasıl Okunur) kapsamı
 ve kipleri yazar, dosya adı şubeyle biter.
 
+### Raporlar, Komisyon ve e-postalar hangi şubeyle okur
+
 **Raporlar** (26 Kasım 2026, [RAPORLAR.md](RAPORLAR.md)) "Tümü"de **şube şube** okur: her açık fiziksel şube kendi
 görünümüyle (`loadModel({ scope: şube })`; Gelir-gider'de o şube seçiliyken görünen rakamlar). 27 Kasım'dan beri Şube
 karşılaştırma, İşçilik / ciro ve Bugün'ün "Şubelerde gün" kartı **Şubeleri yan yana** alanının kipiyle: varsayılan yalnız
@@ -230,6 +232,8 @@ Marina seçiliyken zam etkisi Marina'nın satışıyla gidiyor, haftalık önizl
 işletmenin bütün ödemelerini karşılaştırıyordu (denetim 21 Kasım #18). Şube başına olan sayım bu e-postalarda ve ay
 sonu bildiriminde **şube şube** okunur (`countProgressByBranch`: her açık şube kendi kapsamında; birden çok şube
 açıkken metin şubenin adını yazar, denetim 21 Kasım #16).
+
+### Süzülmeyen: bütünlük denetimleri
 
 Süzülmeyen: **bütünlük denetimleri**. "Bu ürünün satışı var mı, silinebilir mi" sorusu bütün işletmeye bakar;
 şubeye göre süzülseydi Marina'ya bakarken Tuzla'da satılmış ürün silinebilir olurdu. Aynı şekilde "bu POS adı
@@ -297,7 +301,17 @@ kullanmaz" uyarısı yok; FIFO havuzu şubenin ve işletme genelinin faturaları
 | Tedarikçiye kasadan ödeme (yeni Teslim satırı) | Pencerede seçilen kasa: varsayılanı seçili fiziksel şube (tek kasa açıksa o). "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa varsayılan yok, şube seçilmeden kaydedilmez; sunucu da seçimsiz kaydı reddeder (`chooseTill`, denetim 21 Kasım #31). Var olan satır listesinde her satır kasasının şubesini yazar |
 | Ay bilgisi (ciro, açık gün, indirim, ödenmez, ay notu; Satışlar ve Gelir-gider) | **Formun gösterdiği şubenin** ay satırı: form şubenin kimliğini gönderir, gönderim anındaki seçim değil o yazılır (`formBranch(…, "sales")`; 24 Kasım şube kapsamı). Etkin fiziksel şube olmalı: online kanal seçiliyken ay yazılmaz (kanalın kasa satışı yok; önceden ay "online" şubesine iniyordu), Satışlar'da İçe aktar ve ay formu yerine "kasa satışı yok" satırı çıkar, Gelir-gider'in ay hücreleri kilitlidir (`monthWriteLock`). Önceden Gelir-gider'in ciro, açık gün ve ay notu hücreleri şubesiz yazıyor, her şubede Tuzla'nın satırını eziyordu (denetim 21 Kasım #6). Birden çok kasa açıkken "Tümü"de Gelir-gider'in ciro, açık gün **ve ay notu** kilitlidir ("şubeyi seçin"; sunucu da reddeder): hücre şubelerin toplamını gösterir, yazılan Tuzla'nın ayına inip öteki şubenin cirosunu iki kez saydırırdı; ay notu da artık sessizce Tuzla'ya inmez. Tek kasa açıkken "Tümü" o kasadır, yazılır (`monthWriteBranch`). Satışlar'ın ay formu da birden çok kasa açıkken "Tümü"de çizilmez, yerinde "Hangi şubenin ay bilgisi?" sorusu çıkar (25 Kasım 2026; önceden form başlığında Tuzla yazıp Tuzla'nın ayına yazıyordu, Gelir-gider'le aynı kural değildi). Tek kasa açıkken form o kasanındır, liste ↔ POS kutusu çıkmaz (denetim 13 Kasım HM-02). Şubeyi göndermeyen eski sekme tek şube seçiliyken o şubeye yazar, "Tümü"de birden çok kasa açıkken reddedilir |
 | Satışlar › Satır ekle (eski kasa listesi dosya yüklemesi MK4-c'de kalktı) | Formun gösterdiği şubenin satırı (`formBranch(…, "sales")`). "Tümü"de birden çok kasa açıkken pencere şubeyi sorar, varsayılan yok; ayı AsilPOS'tan gelen şube listede yer almaz (bugün "Tümü"de yalnız Tuzla kalır). Düzeltilen satır kendi şubesinde kalır |
+
+### Yazarken hangi şube: stok sayımı ve zayi
+
+| Kayıt | Şube |
+|---|---|
 | Stok sayımı, zayi | Seçili **fiziksel** şube; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa sayım formu çizilmez, önce **"Hangi şubeyi sayıyorsunuz?"** sorulur (şube kapsamı C), tek kasada o kasa. **Zayi ve ikram** formun şubesine (`formBranch(…, "waste")`, 24 Kasım şube kapsamı): kayıt ve geç kayıt isteği formun gösterdiği şubeyi gönderir; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa form şubeyi sorar (varsayılan yok, şubesiz kayıt reddedilir), başlık birden çok kasa açıkken şubeyi yazar ("Tuzla · Zayi & ikram"); sayfanın kilidi de formun şubesinin. Stok sayımı başlığı birden çok açık şube varken hangi şubenin sayıldığını yazar. Sayımın **"Listede olmayanlar"ı** (ek kalemler) da şubenin: okuma, eşleme, silme ve kayıt o şubenin listesiyle, "Tümü" bütün şubelerinkini toplar (`stock_extras.branch_id`, migration 0059; eski satırlar Tuzla'nın). Önceden liste şubesizdi: Marina'nın formu Tuzla'nın ek kalemlerini gösteriyor, aynı adlı kalemi ezip fiyatsız olanı siliyordu (denetim 21 Kasım #19/#24). Yalnız yeni kalemin fiyatını bulan geçmiş işletme genelidir (fiyat şubeye göre değişmez). Kaydedilmemiş sayımın bu cihazdaki taslağı da şube başına (anahtar `laf:sayim-taslak:<şube>:<ay>`, taslak şubesini de yazar): bir şubenin taslağı öbür şubenin formunda önerilmez, oraya kaydedilmez (#8). Şubesiz eski anahtardaki taslak hangi şubenin olduğu bilinmediği için okunmaz. **Sayım formu şubesini taşır** (kasa formları gibi): sayım, ek kalemler ve "Listeye ekle" formun gösterdiği şubeyi gönderir, sunucu onu doğrular (etkin fiziksel şube; şubesine kilitli personelde yalnız kendi şubesi, `formCountBranch` › `formCountError`) ve yazımı o şubenin kapsamında çalıştırır. Önceden kayıt gönderim anındaki çereze iniyordu: başka sekmede seçici Marina'ya geçince açık kalan Tuzla sayımı Marina'ya yazılıyordu. Şubeyi göndermeyen eski sekme seçili fiziksel şubeye yazar |
+
+### Yazarken hangi şube: gider, personel ve öteki kayıtlar
+
+| Kayıt | Şube |
+|---|---|
 | Harcama, cari "Faturası yok · gider yaz" | Formda seçilen şube ya da **İşletme geneli** (`formBranch(…, "expense")`, 24 Kasım şube kapsamı): varsayılan seçili şube; "Tümü"de tek etkin fiziksel şube varsa o, birden çoksa **şube sorulur** (varsayılan boş, seçilmeden kaydedilmez; [Yeni kaydın şubesi](#yeni-kaydın-şubesi-2-aralık-2026)); tek şube açıkken seçim çizilmez, kayıt o şubeye yazılır. Düzeltme şubeyi değiştirebilir; kasadan çıkan fişin gideri kasanın şubesinde, cari borcun gideri Tedarikçiler'de seçilen şubede kalır (Aylık harcamalar'dan değişmez). Cari giderinde şube seçilmezse düzeltmede kalır, mod değişip yeni kayıt açılırsa önceki gider kaydının şubesi. Şubeyi göndermeyen eski sekme ve asistan: seçili şube, "Tümü"nde işletme geneli |
 | Kasaya işle işareti ("Kasada değiştirdim", Kasadaki fiyatlar) | Listenin gösterdiği kasa (`formBranch(…, "till", { requireExplicit })`; şube kapsamı A3): işaret yalnız o şubenin kasasından düşer, öbür şubenin listesi kalır. "Tümü"de birden çok kasa açıkken her kasa ayrı liste; kasası gelmeyen istek reddedilir. Kasada bekleyen fiyat şube başına (`pos_stale`; [FIYATLAR.md › Şube başına kasa](FIYATLAR.md#şube-başına-kasa-şube-kapsamı-a3-24-kasım-2026)) |
 | Personel | Pencerede seçilen şube (yeni kişide seçili fiziksel şube; "Tümü"de birden çok şube açıkken boş başlar, seçilmeden kaydedilmez) |
@@ -309,6 +323,8 @@ kullanmaz" uyarısı yok; FIFO havuzu şubenin ve işletme genelinin faturaları
 | Özel gün (maç, AVM, kampanya, kapalı, diğer) | Formda seçilen şube ya da "Bütün şubeler" (her tür; yeni gün seçili şubeyle başlar). Personelin eklediği gün şubesine kilitliyse o şubenin, değilse bütün şubelerin. Tek şube seçiliyken liste o şubenin ve bütün şubelerin günleri |
 | Personel hesabı (Kullanıcılar) | Formda seçilen şube ya da "Bütün şubeler"; şubesi olan personel o şubede kilitli |
 | Vardiya planı | Izgaranın şubesi: seçili fiziksel şube. "Tümü" ya da online kanal seçiliyken birden çok şube açıksa ızgara çizilmez, önce **"Hangi şubenin vardiyası?"** sorulur (26 Kasım 2026; önceden sessizce Tuzla'nın planı açılıp Kaydet Tuzla'ya yazıyordu); tek şubede o şube. Kaydet ve Yazarak doldur ızgaranın şubesini gönderir (zorunlu alan; çerez okunmaz). Asistanın vardiya kartı "Tümü"de şubeyi sorar ([VARDIYA.md](VARDIYA.md) › Ekran) |
+
+### Yazarken hangi şube: ortak kapı
 
 **Ortak kapı** (`formBranch(raw, tür)`, `src/server/branch-scope.ts`; kural saf `pickFormBranch`, `src/lib/branches.ts`;
 24 Kasım 2026 şube kapsamı): kasa, sayım, zayi, satış ve gider yazımları formun gönderdiği şubeyi aynı kapıdan geçirir.
@@ -511,6 +527,8 @@ yazma `src/server/branch-settings.ts`.
 | `stok.defter` Faturayla stok girişi | faturanın hammaddeye bağlı kalemleri stoğa kendiliğinden girsin mi: **tarihli** değişiklik listesi ("şu günden itibaren aç / kapa"; [STOK-DEFTERI.md](STOK-DEFTERI.md#9-faturayla-stok-girişi-şube-ayarı)). Şube ayarları kartı yalnız şubeye fatura geliyorsa görünür; yalnız yönetici | hayır: ayar şubenin kendisinin | yok; seçilmemişken varsayılan AÇIK (bugünkü davranış: eşlenmiş kalem faturanın gününde girer) |
 | `sube.kimlik` İşletme adı ve fiş | işletme adı, adres, telefon, fiş üstü, fiş altı: AsilPOS kasasının fişinde ve başlığında görünür, bağlantı sorusunun yanıtında `kimlik` olarak kasaya gider ([ASILPOS.md](ASILPOS.md) › Kimlik); yalnız yönetici | hayır: adres ve telefon şubenin | yok; boşken hiçbir alan kasaya gitmez, kasa kendi ayarını kullanır |
 
+### Şube ayarları: "Diğer şubeyle aynı", geçiş ve okuyanlar
+
 - **"Diğer şubeyle aynı"**: açıkken şube kendi değerini tutmaz (satırda `same_as`), bağlandığı şubenin değerini kullanır;
   değer tek yerden düzenlenir. Kapatılınca o anki değer şubeye kopyalanır, sonra ayrı düzenlenir. Gizli alanlar
   (şifreli, `secrets` sütunu) kopyalanmaz, yeniden girilir; istemciye yalnız "kayıtlı mı" gider. Bugün yalnız AsilPOS'un
@@ -529,6 +547,8 @@ yazma `src/server/branch-settings.ts`.
   adreslerine (bütün şubeler ya da o şube; `dayEndRecipients(db, şube)`, şube zorunlu), çalışanların kısa e-postası
   gün sonunun şubesinin çalışan listesine. Zil ve "bu adres hangi listede" (Hesabım, Kullanıcılar) bütün açık
   şubelerin listelerine bakar.
+### Şube ayarları: ekran, yazım, yedek ve Paraşüt hesabı
+
 - **Ekran**: Ayarlar › Şube ayarları (tek şube seçiliyken doğrudan o şubenin ekranı, "Tümü"de Şubeler listesi; özet
   satırı alıcıların, Paraşüt'ün ve birden çok kasada komisyon ile takvimin kaynağını, karaokenin şubesini ve kullanılmayan
   özellikleri söyler; her fiziksel şubenin satırında
@@ -552,48 +572,57 @@ yazma `src/server/branch-settings.ts`.
   bağlanırken vergi numarası öbür hesabın firmasınınkiyle aynı çıkarsa (ya da okunamazsa) yetki yazılmadan "Aynı vergi
   numarası mı?" diye sorulur: aynı işletmeyse doğru yol "Tuzla ile aynı"dır, faturalar iki kez sayılmasın
   ([PARASUT.md › Aynı vergi numarası mı?](PARASUT.md#şube-başına-paraşüt-hesabı)).
-- **İkinci tur (25 Kasım 2026): komisyon, AsilPOS, eski kasa, çalışma takvimi, banka POS.** Hepsi Şube ayarları ekranında
-  birer kart (`src/app/panel/subeler/[id]/`; "Diğer şubeyle aynı" anahtarı tek bileşen,
-  `src/components/panel/same-as-toggle.tsx`; kart verisi `branchSettingView`, `src/server/branch-settings-view.ts`, gizli
-  alan değerden çıkarılır). Okuyanlar şubeyi verir:
-  - **Komisyon**: süreler şube başına girilir, ama faturalar, hakediş ve işaretleri işletmenindir (hangi şubenin
-    sözleşmesine düştükleri bilinmez). Bu yüzden hakedişin son günü **yemek kartı açık şubelerin en kısa süresiyle**
-    hesaplanır (`businessPayDays`): Komisyon & hakediş (seçici ne olursa olsun), zil, Bugün, sabah e-postası ve haftalık
-    özet aynı son günü görür, kısa süreli şubenin gecikmesi kaçmaz. Şubeler "aynı"yken (sahibin varsayılanı) bugünkü
-    gibi. Kanallar kartı iki ekranda aynı bileşen (`ChannelSettingsCard`), seçili şubenin kendi sürelerini düzenler;
-    kartın kaydı kartın şubesine, bağlı şubeye yazılmaz. Kart yemek kartı özelliği açık şubede (ya da başka şube bu
-    şubenin sürelerini kullanıyorsa: "X şubesinde düzenle" boş sayfaya çıkmasın; Şube ayarları'nın eski kasa kartı da öyleydi,
-    29 Kasım 2026'da kaldırıldı).
-  - **AsilPOS**: her kasanın (şubenin) kendi geçiş günü ve anahtarı (çok şube, 27 Kasım 2026; okuyucu
-    `src/server/pos/tills.ts` `loadPosTills` / `switchDayOf`, eski kayıt doğrudan okunmaz: `tests/sube-ayarlari-2.test.ts`).
-    Geçiş günü bu satıra yazılır (Yönetim konsolu › şube › Şube işlemleri; Asil yönetim panelinin Ayarlar › AsilPOS'u yalnız
-    gösterir); kasa kaynağı başka şubeye geçerse Marina'nın günü ona geçmez. Anahtar şubeyi tanıtır: panel isteğin şubesini imzanın tuttuğu anahtardan bulur (`resolvePosCaller`);
-    iki şubenin anahtarı aynı olamaz, ortamdaki anahtar yalnız Marina'nın ve yalnız Marina'nın saklanan anahtarı yokken.
-    Anahtarlar önbellekli (kayıtta düşer; önbellek ön süzgeç: imza tutunca anahtarlar veritabanından yeniden okunur,
-    döndürülen eski anahtar başka sunucu örneğinde de hemen geçmez, [ASILPOS.md](ASILPOS.md); veritabanı okunamazsa uç
-    503), tarayıcıya, işlem geçmişine ve yedeğe gitmez. Kaydetme ve silme asıl yöneticinin parolasıyla, yalnız Yönetim
-    konsolunda (anahtar gün sonu yazımlarının güven kökü). Asil yönetim panelinde kart kasası AsilPOS olan ya da AsilPOS kurulumu
-    yapılmış şubede durumu ve geçiş gününü gösterir, alan ve düğme yerine "Bu iş Yönetim konsolunda yapılır". Ayarlar ›
-    AsilPOS anahtarın nereden okunduğunu yazar, şube sayfasına bağlanır. Kasa kaynağı başka şubeye geçerse eski şubede
-    kalan anahtar konsoldaki şube sayfasından silinir ("Eski AsilPOS anahtarı").
-    Kütükte AsilPOS'un şubesi yoksa (tek şubeli eski kurulum) geçiş günü eski genel kayda yazılır, okuyan da oradan okur.
-  - **Eski kasa**: ay rakamına yedek şube başına; föy yalnız anahtarı açık şubenin föyüyse aya girer, hiçbir şubede açık
-    değilse föy tablosu okunmaz. Ekrandaki anahtar ve Şube ayarları › eski kasa kartı 29 Kasım 2026'da kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)):
-    değer olduğu gibi okunur.
-  - **Çalışma takvimi**: ayda açık gün veri kümesine seçili şubenin değeriyle girer (Genel bakış ve Analiz'in başabaşı,
-    günlük sabit giderler; "Tümü"de Tuzla'nınki); Ayarlar › Reçete ölçüleri'nden kaldırıldı (eski sekmenin gönderdiği
-    alan yok sayılır). Kasa raporunun beklendiği saat: zil kasa kasa (şubenin saatinden sonra "Bugünün kasa raporu
-    bekliyor"), Bugün seçili şubenin saatiyle, "Tümü"de kasa satırları her kasanın kendi saatiyle (ekran her birinde
-    kendini yeniler). Personel Yardım'ı varsayılan saati yazar, şubeye göre değişebildiğini söyler.
-  - **Banka POS ve yazarkasa**: kasa raporu e-postasının yazarkasa başlığı ("Pavo · sicil AB123 · Z no 12"), akşam
-    hatırlatmasının fişi ("TokenX'in gün sonu fişi"; belirtilmediyse Pavo, bugünkü metin) ve AsilPOS cihazı henüz
-    göndermediyse gün sonu fotoğrafının okunması (TokenX ve Beko ayrı mali Z basar, Pavo basmaz). Eski kasa şubesinde cihaz
-    yalnız e-postanın başlığına girer; "Başka bir cihaz" başlığa yazılmaz, yalnız sicil no. **Beko (Token kablolu)**
-    (TUT-1 PR-8, 3 Aralık 2026): Tuzla'nın yazarkasası listede; kimliği AsilPOS'un sağlayıcı adıyla aynı (`tokenkablo`).
-    AsilPOS'un gönderdiği cihaz her zaman önce gelir, ayar yalnız onun yedeği; akşam hatırlatması Beko'da "Beko
-    yazarkasadan alınan Z raporu"nu ister.
-  - **Tek kasa açıkken** (ör. kapalı şubenin sayfası) şube başka şubeye bağlıysa "aynı" anahtarı yine çizilir: form
-    düzenlenebilir görünüp kayıt reddedilmesin.
+
+### Şube ayarları, ikinci tur (25 Kasım 2026): komisyon ve AsilPOS
+
+Komisyon, AsilPOS, eski kasa, çalışma takvimi ve banka POS: hepsi Şube ayarları ekranında birer kart
+(`src/app/panel/subeler/[id]/`; "Diğer şubeyle aynı" anahtarı tek bileşen, `src/components/panel/same-as-toggle.tsx`; kart
+verisi `branchSettingView`, `src/server/branch-settings-view.ts`, gizli alan değerden çıkarılır). Okuyanlar şubeyi verir:
+
+- **Komisyon**: süreler şube başına girilir, ama faturalar, hakediş ve işaretleri işletmenindir (hangi şubenin
+  sözleşmesine düştükleri bilinmez). Bu yüzden hakedişin son günü **yemek kartı açık şubelerin en kısa süresiyle**
+  hesaplanır (`businessPayDays`): Komisyon & hakediş (seçici ne olursa olsun), zil, Bugün, sabah e-postası ve haftalık
+  özet aynı son günü görür, kısa süreli şubenin gecikmesi kaçmaz. Şubeler "aynı"yken (sahibin varsayılanı) bugünkü
+  gibi. Kanallar kartı iki ekranda aynı bileşen (`ChannelSettingsCard`), seçili şubenin kendi sürelerini düzenler;
+  kartın kaydı kartın şubesine, bağlı şubeye yazılmaz. Kart yemek kartı özelliği açık şubede (ya da başka şube bu
+  şubenin sürelerini kullanıyorsa: "X şubesinde düzenle" boş sayfaya çıkmasın; Şube ayarları'nın eski kasa kartı da öyleydi,
+  29 Kasım 2026'da kaldırıldı).
+- **AsilPOS**: her kasanın (şubenin) kendi geçiş günü ve anahtarı (çok şube, 27 Kasım 2026; okuyucu
+  `src/server/pos/tills.ts` `loadPosTills` / `switchDayOf`, eski kayıt doğrudan okunmaz: `tests/sube-ayarlari-2.test.ts`).
+  Geçiş günü bu satıra yazılır (Yönetim konsolu › şube › Şube işlemleri; Asil yönetim panelinin Ayarlar › AsilPOS'u yalnız
+  gösterir); kasa kaynağı başka şubeye geçerse Marina'nın günü ona geçmez. Anahtar şubeyi tanıtır: panel isteğin şubesini imzanın tuttuğu anahtardan bulur (`resolvePosCaller`);
+  iki şubenin anahtarı aynı olamaz, ortamdaki anahtar yalnız Marina'nın ve yalnız Marina'nın saklanan anahtarı yokken.
+  Anahtarlar önbellekli (kayıtta düşer; önbellek ön süzgeç: imza tutunca anahtarlar veritabanından yeniden okunur,
+  döndürülen eski anahtar başka sunucu örneğinde de hemen geçmez, [ASILPOS.md](ASILPOS.md); veritabanı okunamazsa uç
+  503), tarayıcıya, işlem geçmişine ve yedeğe gitmez. Kaydetme ve silme asıl yöneticinin parolasıyla, yalnız Yönetim
+  konsolunda (anahtar gün sonu yazımlarının güven kökü). Asil yönetim panelinde kart kasası AsilPOS olan ya da AsilPOS kurulumu
+  yapılmış şubede durumu ve geçiş gününü gösterir, alan ve düğme yerine "Bu iş Yönetim konsolunda yapılır". Ayarlar ›
+  AsilPOS anahtarın nereden okunduğunu yazar, şube sayfasına bağlanır. Kasa kaynağı başka şubeye geçerse eski şubede
+  kalan anahtar konsoldaki şube sayfasından silinir ("Eski AsilPOS anahtarı").
+  Kütükte AsilPOS'un şubesi yoksa (tek şubeli eski kurulum) geçiş günü eski genel kayda yazılır, okuyan da oradan okur.
+
+### Şube ayarları, ikinci tur: eski kasa, çalışma takvimi ve banka POS
+
+- **Eski kasa**: ay rakamına yedek şube başına; föy yalnız anahtarı açık şubenin föyüyse aya girer, hiçbir şubede açık
+  değilse föy tablosu okunmaz. Ekrandaki anahtar ve Şube ayarları › eski kasa kartı 29 Kasım 2026'da kaldırıldı ([planlar/modpos-kaldirma.md](planlar/modpos-kaldirma.md)):
+  değer olduğu gibi okunur.
+- **Çalışma takvimi**: ayda açık gün veri kümesine seçili şubenin değeriyle girer (Genel bakış ve Analiz'in başabaşı,
+  günlük sabit giderler; "Tümü"de Tuzla'nınki); Ayarlar › Reçete ölçüleri'nden kaldırıldı (eski sekmenin gönderdiği
+  alan yok sayılır). Kasa raporunun beklendiği saat: zil kasa kasa (şubenin saatinden sonra "Bugünün kasa raporu
+  bekliyor"), Bugün seçili şubenin saatiyle, "Tümü"de kasa satırları her kasanın kendi saatiyle (ekran her birinde
+  kendini yeniler). Personel Yardım'ı varsayılan saati yazar, şubeye göre değişebildiğini söyler.
+- **Banka POS ve yazarkasa**: kasa raporu e-postasının yazarkasa başlığı ("Pavo · sicil AB123 · Z no 12"), akşam
+  hatırlatmasının fişi ("TokenX'in gün sonu fişi"; belirtilmediyse Pavo, bugünkü metin) ve AsilPOS cihazı henüz
+  göndermediyse gün sonu fotoğrafının okunması (TokenX ve Beko ayrı mali Z basar, Pavo basmaz). Eski kasa şubesinde cihaz
+  yalnız e-postanın başlığına girer; "Başka bir cihaz" başlığa yazılmaz, yalnız sicil no. **Beko (Token kablolu)**
+  (TUT-1 PR-8, 3 Aralık 2026): Tuzla'nın yazarkasası listede; kimliği AsilPOS'un sağlayıcı adıyla aynı (`tokenkablo`).
+  AsilPOS'un gönderdiği cihaz her zaman önce gelir, ayar yalnız onun yedeği; akşam hatırlatması Beko'da "Beko
+  yazarkasadan alınan Z raporu"nu ister.
+- **Tek kasa açıkken** (ör. kapalı şubenin sayfası) şube başka şubeye bağlıysa "aynı" anahtarı yine çizilir: form
+  düzenlenebilir görünüp kayıt reddedilmesin.
+
+### Şube ayarları: hazır vardiyalar, paket servis ve ortak kalanlar
+
 - **Hazır vardiyalar (26 Kasım 2026)**: Şube ayarları ekranında **Hazır vardiyalar** kartı
   (`src/app/panel/subeler/[id]/shift-presets-card.tsx`, kayıt `saveShiftPresets`): sabahçı (S) ve akşamcı (A) için
   anahtar ve başlangıç / bitiş saati. Ayarı olmayan şube bugünkü sabit saatleri kullanır (davranış değişmez); iki vardiya
@@ -716,6 +745,8 @@ Kasa raporu şube başınadır: günün raporu, devir zinciri, yazarkasa Z sıra
   aynı alıcılara, aynı sohbete düşer. Birden çok kasa açıkken konu, başlık ve metnin ilk satırı numaranın yanına şubenin
   adını yazar ("KR-20261120 · Marina"); e-postanın "Panelde aç"ı `&sube=` ile o şubenin gününü açar (zil gibi). İşlem
   geçmişinin anahtarı şubenin günüdür (`cashLogKey`). Tek kasada metin ve bağlantı bugünkü gibi.
+### Kasa raporu "Tümü"de: personel ve zayi istekleri, personelin yetkisi
+
 - **Personel istekleri** (düzeltme, silme, geç rapor, kasadan çıkan): onay isteğin kendi raporuna ve şubesine yazar,
   yöneticinin şube seçimine değil (önceden "Tümü"den onaylanan Marina önerisi Tuzla'nın raporuna yazılıyordu). Konu
   şubenin günü (`cashDaySubject`: Tuzla `gun:G`, öteki `gun:G:şube`); bir şubenin raporu girilince ya da silinince
@@ -732,6 +763,8 @@ Kasa raporu şube başınadır: günün raporu, devir zinciri, yazarkasa Z sıra
   zayide `wasteLock`: yeni kayıtta ve geç kayıt isteğinde kaydın ineceği şube, silmede kaydın kendi şubesi; denetim
   21 Kasım #13). Önceden zayi kilidi şubesizdi: iki şube dünü ve bugünü girince dün personele hiç kapanmıyor, Tuzla'nın
   raporları Marina'nın unutulan dününü kapatıyordu.
+### Kasa raporu "Tümü"de: kapalı gün ve kasanın kanıtı şubenindir
+
 - **Kapalı gün** şubenindir (denetim 13 Kasım KP-05; `special_days.branch_id`, göç 0063). Kasa'nın "Kafe kapalıydı"sı
   ve personelin bildirimi formun kasasını yazar; bildirimin onayı bildirimin şubesine (yöneticinin seçimine değil; konu
   Tuzla'da `gun:G`, ötekinde `gun:G:şube`). Şubesi boş satır işletme genelidir ("Bütün şubeler", eski
@@ -1071,6 +1104,8 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   sitede açılmaz. İkisi de siteye istek gitmeden reddeder (önce açıp sonra bağlamayı reddetmek kalemi sitede sahipsiz
   bırakır, site eşitlemesi onu karma kasasına da getirirdi).
 - **Şubeye eklerken fiyat** (P5-Ş1, P5-Ş1-b, P5-Ş1-c): aşağıda, "Hangi şubede satılacak: şubeye eklerken fiyat".
+### Hangi şubede satılacak: ürün kartı › Satıldığı şubeler
+
 - **Ürün kartı › Satıldığı şubeler:** şube şube menüde mi, müşteri menüsünde mi, şubedeki fiyat. **Bağsız** üründe
   şubenin menüsüne alma ya da çıkarma (satır silinmez, `on_menu = false`: kasa "kaldırıldı"yı okur) ve **şube fiyatı**
   buradan, yalnız panelde (`sale_item_branch_prices`, `source = 'panel'`; Tuzla dahil her şube). **Bağlı** üründe salt
@@ -1092,6 +1127,8 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
   dahil**). Son şube reddedilir (her yerden kaldırmak "Menüden kaldır"ın işi). Fiyat bağı kuralı: Tuzla dışındaki şube
   kendi geçerli fiyatı yoksa tabanla satar; Tuzla'dan çıkarma ve Tuzla satmazken ekleme, öbür şubelerin kendi fiyatı
   varken yapılır ([SITE-MENU.md](SITE-MENU.md) › Kalemin şubeleri › Fiyat bağı kuralı).
+### Hangi şubede satılacak: Ürünler listesi, Fiyatlar ve yazım kuralları
+
 - **Ürünler listesi şube kapsamlı:** şube seçiliyken yalnız o şubenin menüsündeki ürünler ve **Şubesiz** ürünler
   (hiçbir şubenin menüsünde olmayan; satırda "Şubesiz" etiketi); "Tümü"de hepsi, satırın ikinci satırında şubeler.
   **"Şubesiz" süzgeci** (`?subesiz=1`) yalnız yöneticiye. *Karar:* tasarım §2.5 Şubesiz ürünü yalnız "Tümü"de ve
@@ -1314,6 +1351,8 @@ kural `sharedRecordsShown`, not metni `sharedRecordsNote` (`src/lib/branch-view.
 | Sabit giderler, yatırımlar, Aylık harcamalar, Gelir-gider | (parça 6'dan beri aynı) tutar ve kalem yok; yatırım yükleyicisi de | `loadInvestments` |
 | Ödemeler › "Sabit giderlerden ekle" adayları | İşletme geneli kalem aday değil (seçime değil kipe bakar) | `loadFixedForReminders` |
 
+### Şube ayrımı 3: kayıt defterleri, seçicinin işareti ve varsayılanlar (2 Aralık 2026)
+
 **Şube ayrımı 3 (kayıt defterleri).** Şube seçiliyken **İşlem geçmişi**, **Son gönderimler**, zilin **kapalı gün / özel gün**
 satırları ve **sayım uyarısı** yalnız şubenin kaydını gösterir; şubesiz kayıtlar (27 Kasım'dan önceki, firmaya giden e-postalar)
 şubenin listesinde değil, Tümü'de ("N şubesiz kayıt · Tümü'de" notu İşlem geçmişi'nin altında). Sayım uyarısında şubesiz eski
@@ -1403,6 +1442,8 @@ beyanla karıştırılabilir. İki ayrı şey:
   tedarikçiye ödenen kısım). Dışa aktarımın şube dosyasında ve şubenin muhasebe paketinde de bu rakamlar durur; şubenin
   KDV toplamı beyan rakamıyla karışmasın diye altında kısa not: dışa aktarımda **"KDV beyanı firma geneli: beyan için
   Tümü dosyası"**, pakette **"KDV beyanı firma geneli: beyan için bütün şubelerin paketi"**.
+
+### Vergi şubeye bölünmez: ekran ekran (önce → şimdi)
 
 Şube ayrımında beyana giden rakamın şube kırılımı yok:
 

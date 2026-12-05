@@ -279,7 +279,7 @@ aydan eski iade için ayın satırındaki ↻ ya da **Başka bir ay**.
 | Sitede panel satış ucu yok | laffogato.net güncel değil (satış bağlantısı yayımlanmamış) |
 | Site dönemi kabul etmedi | Dönem bozuk (panel hatası); işlem geçmişiyle birlikte bildirin |
 | Dönemde çok sipariş var | Sitenin sınırı (dönemde 20 000'den çok sipariş). Panel ayı gün gün bölmez; bu hacimde gün gün çekme eklenmeli |
-| Sitede KARAOKE_SYNC_SECRET tanımlı değil ya da sitenin veritabanı okunamadı | Siteye değişkeni ekleyin; sürüyorsa sitenin günlüğüne bakın |
+| Sitede bağlantı anahtarı (`KARAOKE_SYNC_SECRET`) tanımlı değil ya da sitenin veritabanı okunamadı | Siteye değişkeni ekleyin; sürüyorsa sitenin günlüğüne bakın |
 | Sitenin satış yanıtı … (sürüm / dönem / tutar) | Site sözleşmeyi değiştirmiş: paneli güncelleyin |
 
 Kasa raporunda satır yoksa: bağlantı kurulu mu (Ayarlar › laffogato.net), site o an yanıt verdi mi? Satır

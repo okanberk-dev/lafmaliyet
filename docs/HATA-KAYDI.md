@@ -123,7 +123,7 @@ kuruluysa, sabah e-postasının etkin alıcılarına (personel ve pasif hesap d�
   "gönderiliyor" görünür.
 - E-posta yalnız haber verir; ayrıntı ve öteki hatalar ekranda.
 
-## 6. CSP_ENFORCE kararı
+## 6. Güvenlik politikasını uygulama kararı (`CSP_ENFORCE`)
 
 Güvenlik politikası (CSP, `src/lib/csp.ts`) `CSP_ENFORCE=1` verilene dek Report-Only: tarayıcı engellemez, yalnız
 bildirir ([DEPLOY.md](DEPLOY.md) › Güvenlik başlıkları). Raporlar artık kayda da yazıldığı için karar bir saatlik

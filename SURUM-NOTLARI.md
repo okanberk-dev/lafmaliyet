@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.50.4 (5 Aralık 2026)
+
+**Asistan teknik ayar adlarını ve iş numaralarını anmıyor**
+- Asistan yanıtlarında artık teknik ayar adlarını ve geliştirme sürecindeki iş numaralarını söylemiyor; bir ayardan söz ederken ne işe yaradığını anlatıyor. Şube belgesinin tamamı da artık asistanın bilgisinde, uzun bölümlerin sonu atlanmıyor.
+
 ## 0.50.3 (5 Aralık 2026)
 
 **Kasa raporunda yalnız yöneticinin yapabildiği düğmeler müdüre görünmüyor**

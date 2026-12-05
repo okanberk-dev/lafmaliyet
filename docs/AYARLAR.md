@@ -80,7 +80,7 @@ planı "2027 değeri henüz girilmedi (2026 ile hesaplanıyor)" uyarısını gö
 - SGK prime esas kazanç alt ve üst sınırı (alt sınır asgari ücret, üst sınır 9 katı),
 - asgari ücret desteği (2027 için kanun ya da karar gerekir).
 
-Değer açıklanınca yalnız bir yere girilir: 2027 bordro kuralları dosyasındaki ACIKLANAN_2027 tablosuna (asgari ücret, gelir
+Değer açıklanınca yalnız bir yere girilir: 2027 bordro kuralları dosyasındaki açıklanan değerler tablosuna (`ACIKLANAN_2027`: asgari ücret, gelir
 vergisi tarifesi, asgari ücret desteği). PEK sınırları ve istisna oradan türer, uyarı kendiliğinden kalkar. Tablosu olmayan yıl en son yılın değerleriyle hesaplanır ve aynı biçimde uyarır.
 
 ## 5. "Kapalı ay" iki ayrı kavramdır
@@ -147,9 +147,9 @@ itibaren girilince değişir.
   - Etki: hücre başına en çok yarım kuruş, ay kârında tipik olarak 0 – birkaç kuruş; Satışlar'da kartsız ayda komisyon ve brüt kâr
     Gelir-gider'e eşitlenmenin farkı kadar oynar (yüzlerce lira olabilir). Kasadan gelen payın yuvarlamasının payı
     ciro × oran × %0,005'i geçmez.
-  - **PR 11c gelmeden sürüm 2 etkinleştirilmez:** muhasebe paketi ve çalışma kitabının yıl sütunu bu PR'da değişmedi. Çalışma
-    kitabının ay hücreleri ekranla aynı değerdir (motorun yuvarlanmış değeri); paketin kendi `r2` toplamıyla ve yıl sütununun
-    kayan nokta toplamıyla olası kuruş farkları PR 11c'ye kalır.
+  - **Muhasebe paketi ve çalışma kitabının yıl sütunu da yuvarlanmadan sürüm 2 etkinleştirilmez** (`PR 11c`): bu ikisi
+    burada değişmedi. Çalışma kitabının ay hücreleri ekranla aynı değerdir (motorun yuvarlanmış değeri); paketin kendi `r2`
+    toplamıyla ve yıl sütununun kayan nokta toplamıyla olası kuruş farkları o işe kalır.
   - Geri alma: açık ayda sürüm satırı kaldırılınca rakamlar anında sürüm 1'e döner. Ay sürüm 2'de kapanırsa o ay sürüm 2'de
     sabittir; sürüm dalları kodda kalır, silinmez.
   - Etkinleştirme ayrı bir veri adımıdır (sahibin onayıyla, açık en eski aydan, günlüğe yazılarak); bu PR'da girilmedi.
