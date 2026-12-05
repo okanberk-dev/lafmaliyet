@@ -67,7 +67,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END $$;--> statement-breakpoint
--- Dönem satırının tetiği (0122'nin yerine). Ek kurallar: ekleyen işlemin kimliği değişmez; mühür (açık → mühürlü) girdi
+-- Dönem satırının tetiği (0122'nin yerine). Ek kurallar: yalnız aynı işlemde eklenen dönem silinir; ekleyen işlemin kimliği değişmez; mühür (açık → mühürlü) girdi
 -- fotoğrafsız yazılmaz; mühürlü dönemin özeti (yeniden mühür) yalnız fotoğraflı ve şubenin son mühürlü dönemiyse değişir. Kurallar
 -- yalnız yeni yazımda: fotoğrafsız eski mühürlü satırlar olduğu gibi kalır (değişmedikçe tetik onlara bakmaz).
 CREATE OR REPLACE FUNCTION "stock_ledger_periods_muhur"() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -77,6 +77,12 @@ BEGIN
   IF TG_OP = 'DELETE' THEN
     IF OLD."status" = 'muhurlu' THEN
       RAISE EXCEPTION 'stock_ledger_periods: mühürlü dönem silinmez' USING ERRCODE = 'check_violation';
+    END IF;
+    -- Açık (ya da durdurulan) dönem de silinmez: silinip aynı işlemde doğrudan mühürlü (fotoğrafsız, başka açılışla) yeniden
+    -- eklenirse mühür kuralları aşılırdı. Uygulama dönem silmez; geri yükleme TRUNCATE ile boşaltır. Yalnız aynı işlemde eklenen
+    -- dönem silinebilir (henüz kalıcı değil).
+    IF OLD."created_txid" IS DISTINCT FROM txid_current() THEN
+      RAISE EXCEPTION 'stock_ledger_periods: dönem silinmez (yalnız aynı işlemde eklenen dönem silinir)' USING ERRCODE = 'check_violation';
     END IF;
     RETURN OLD;
   END IF;

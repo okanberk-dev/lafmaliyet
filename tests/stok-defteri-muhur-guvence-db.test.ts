@@ -8,7 +8,8 @@
 //    geçer; satırlar aynı, istisna işlem bitince kalmaz.
 // 3. Mühür (açık → mühürlü) girdi fotoğrafsız yazılmaz; fotoğraflı olağan mühür geçer. Fotoğrafsız eski mühürlü satır bozulmaz
 //    (aynı değeri yazmak serbest) ama yeniden mühürlenmez.
-// 4. Yalnız son mühürlü dönem yeniden mühürlenir: sonra mühürlenmiş dönem varsa yeniden mühür kaydı da (kayıttan sonra aynı işlemde
+// 4. Yalnız aynı işlemde eklenen dönem silinir: açık dönemi silip doğrudan mühürlü (fotoğrafsız) yeniden eklemek reddedilir.
+// 5. Yalnız son mühürlü dönem yeniden mühürlenir: sonra mühürlenmiş dönem varsa yeniden mühür kaydı da (kayıttan sonra aynı işlemde
 //    sonraki dönem mühürlense) özet değişikliği de reddedilir. Olağan yeniden mühür (kayıt + geçiş + sayım farkı + özet + sonraki
 //    dönemin açılışı) geçer.
 //
@@ -43,6 +44,7 @@ const INSERT_DENIED = /mühürlü döneme yalnız yeniden mühürde sayım fark�
 const NO_PHOTO_SEAL = /mühür girdi fotoğrafı olmadan yazılmaz/;
 const NO_PHOTO_RESEAL = /girdi fotoğrafı olmayan mühür yeniden mühürlenmez/;
 const NOT_LAST = /yalnız şubenin son mühürlü dönemi yeniden mühürlenir/;
+const DELETE_DENIED = /dönem silinmez \(yalnız aynı işlemde eklenen dönem silinir\)/;
 // postgres.js jsonb parametresini kendisi JSON'a çevirir: nesne verilir (metin verilirse JSON metni olarak yazılır)
 const PHOTO = { version: 1, walk: [], sheet: [], movedUntracked: [] };
 const OPENING = { value: 10, items: [] };
@@ -213,6 +215,26 @@ describe("sürekli stok: mührün veritabanı güvencesi (0123)", { skip: !SERVE
       });
       const [{ n }] = await q<{ n: number }[]>`select count(*)::int as n from stock_ledger_reseals where branch_id = ${branch}`;
       assert.equal(n, 2, "yalnız iki olağan yeniden mühür kaldı");
+
+      // j. Açık dönem silinip aynı işlemde doğrudan mühürlü (fotoğrafsız, uydurma açılışla) yeniden eklenemez: aynı işlemde eklenmemiş
+      //    dönem silinmez. Tek başına silmek de reddedilir; aynı işlemde eklenen dönem silinebilir
+      await assert.rejects(
+        rolled(async (tx) => {
+          await tx`delete from stock_ledger_periods where id = ${p3.id}`;
+          const fake = await addPeriod(tx, branch, "2026-10", { status: "muhurlu", closing: "2026-11" });
+          await move(tx, fake.id, branch, "satis");
+        }),
+        dbError(DELETE_DENIED),
+        "açık dönemi silip mühürlü yeniden eklemek",
+      );
+      await assert.rejects(q`delete from stock_ledger_periods where id = ${p3.id}`, dbError(DELETE_DENIED), "açık dönem silinmez");
+      await rolled(async (tx) => {
+        // Şubede açık dönem (p3) var; mühürlü dönem aynı işlemde de silinmez: durdurulmuş biçimde eklenir
+        const p5 = await addPeriod(tx, branch, "2026-11", { status: "durduruldu" });
+        const gone = await tx`delete from stock_ledger_periods where id = ${p5.id} returning id`;
+        assert.equal(gone.length, 1, "aynı işlemde eklenen dönem silinir");
+      });
+      assert.equal((await sealedOf(branch)).length, 4, "dönemler yerinde");
     });
   }
 

@@ -791,7 +791,8 @@ describe("sürekli stok: mühür koruması (dilim 6-3a)", { skip: !SERVER_URL &&
       "ilk mühür dönem satırındadır",
     );
     // Şube silme eylemi kullanım sayısıyla önce reddeder (Tuzla ve Marina zaten sabit); veritabanında da mühürlü dönem silinmez
-    await assert.rejects(db.delete(P).where(eq(P.branchId, "tuzla")), dbError(/mühürlü dönem silinmez/));
+    // Açık dönem de silinmez (0123); hangi satırın önce reddedildiği sıraya bağlı
+    await assert.rejects(db.delete(P).where(eq(P.branchId, "tuzla")), dbError(/dönem silinmez/));
     assert.equal((await periods("tuzla")).length, 2);
   });
 
