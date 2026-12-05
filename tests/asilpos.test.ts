@@ -814,27 +814,27 @@ test("geçiş günü: kaynağı değişen günlerin ayları (onay penceresi), bu
   assert.equal(daysUntilText(today, today), null);
   assert.equal(dayMonthYearTR("2026-11-10"), "10 Kasım 2026");
   // Onay penceresi kodun bugün yaptığından fazlasını söylemez: B07/B09 Kasa raporu, geç rapor ve ay rakamı, kapalı gün,
-  // B08 ürün satışları ve satış tahmini, B10 komisyon ve ikram, deneme günleri
-  assert.equal(ASILPOS_SWITCH_EFFECTS.length, 12);
+  // B08 ürün satışları, B10 komisyon ve ikram, deneme günleri. Satış tahmininin maddesi tahminle birlikte kalktı (4 Kasım 2026)
+  assert.equal(ASILPOS_SWITCH_EFFECTS.length, 11);
   assert.match(ASILPOS_SWITCH_EFFECTS[0], /Kasa raporu bu günden itibaren AsilPOS'un gün sonuyla açılır/);
   assert.match(ASILPOS_SWITCH_EFFECTS[1], /Geç kasa raporu bu günden itibaren AsilPOS'un gün sonuyla girilir/);
   assert.match(ASILPOS_SWITCH_EFFECTS[2], /Kafe kapalıydı/);
   assert.match(ASILPOS_SWITCH_EFFECTS[3], /Ürün satışları bu günden itibaren AsilPOS'un gün sonlarından gelir/);
-  assert.match(ASILPOS_SWITCH_EFFECTS[4], /Satış tahmini/);
-  assert.match(ASILPOS_SWITCH_EFFECTS[5], /Komisyon & hakediş bu günden itibaren/);
-  assert.match(ASILPOS_SWITCH_EFFECTS[6], /Ürün ikramı bu günden itibaren AsilPOS'ta işaretlenir/);
-  assert.match(ASILPOS_SWITCH_EFFECTS[7], /deneme sayılır/);
+  assert.match(ASILPOS_SWITCH_EFFECTS[4], /Komisyon & hakediş bu günden itibaren/);
+  assert.match(ASILPOS_SWITCH_EFFECTS[5], /Ürün ikramı bu günden itibaren AsilPOS'ta işaretlenir/);
+  assert.match(ASILPOS_SWITCH_EFFECTS[6], /deneme sayılır/);
   // Denetim B11 (E-39): kasadaki fiyatlar ve metinler
-  assert.match(ASILPOS_SWITCH_EFFECTS[8], /siteye bağlı ürünün yeni fiyatını AsilPOS siteden kendisi alır/);
-  assert.match(ASILPOS_SWITCH_EFFECTS[9], /eski kasa yerine AsilPOS der/);
+  assert.match(ASILPOS_SWITCH_EFFECTS[7], /siteye bağlı ürünün yeni fiyatını AsilPOS siteden kendisi alır/);
+  assert.match(ASILPOS_SWITCH_EFFECTS[8], /eski kasa yerine AsilPOS der/);
   // Marina'nın tahmini stoğu AsilPOS'un günlerini okur (docs/STOK-TAHMINI.md)
-  assert.match(ASILPOS_SWITCH_EFFECTS[10], /Marina'nın tahmini stoğu .* bu günden itibaren AsilPOS'un satışlarını/);
+  assert.match(ASILPOS_SWITCH_EFFECTS[9], /Marina'nın tahmini stoğu .* bu günden itibaren AsilPOS'un satışlarını/);
   // 21 Kasım kararı: geçiş günü yalnız Marina'nın kasasınındır, Tuzla ModPOS'ta kalır
-  assert.match(ASILPOS_SWITCH_EFFECTS[11], /yalnız Marina'nın kasası içindir/);
-  assert.match(ASILPOS_SWITCH_EFFECTS[11], /Tuzla'nın kasası eski kasa olarak kalır/);
+  assert.match(ASILPOS_SWITCH_EFFECTS[10], /yalnız Marina'nın kasası içindir/);
+  assert.match(ASILPOS_SWITCH_EFFECTS[10], /Tuzla'nın kasası eski kasa olarak kalır/);
   // ModPOS'la canlı bağlantı kaldırıldı (docs/planlar/modpos-kaldirma.md): föy çekilmez, saklanan eski föyler okunur
-  assert.match(ASILPOS_SWITCH_EFFECTS[11], /eski kasa kaydı artık çekilmez \(canlı bağlantı kaldırıldı\), saklanan eski kayıtlar Kasa'da okunur/);
-  assert.doesNotMatch(ASILPOS_SWITCH_EFFECTS[11], /çekilmeye/);
+  assert.match(ASILPOS_SWITCH_EFFECTS[10], /eski kasa kaydı artık çekilmez \(canlı bağlantı kaldırıldı\), saklanan eski kayıtlar Kasa'da okunur/);
+  assert.ok(ASILPOS_SWITCH_EFFECTS.every((e) => !/Satış tahmini/.test(e)), "kaldırılan satış tahmini onay penceresinde anılmaz");
+  assert.doesNotMatch(ASILPOS_SWITCH_EFFECTS[10], /çekilmeye/);
 });
 
 test("anahtar: sitenin anahtarıyla (KARAOKE_SYNC_SECRET) aynı ASILPOS_SYNC_SECRET bağlantıyı açmaz; nedeni söylenir", () => {

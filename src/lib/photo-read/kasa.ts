@@ -353,7 +353,10 @@ export function normalizeZ(raw: KasaZ, ctx: { day: string; prevZNo: string | nul
   return { kind: "kasa-z", ok: true, error: null, switchTo: null, printedDay, values, missing, checks: ordered(checks) };
 }
 
-/** Banka POS gün sonu fişi okuması → Banka POS alanı (yazarkasanın Z'si alan doldurmaz, yönerge olur) */
+/**
+ * Banka POS gün sonu fişi okuması → Banka POS alanı (yazarkasanın Z'si alan doldurmaz, yönerge olur). Eski kayıt: yalnız
+ * eski `kasa-pos` fotoğraflarının kayıtlı okumaları için çağrılır (src/server/data/cash-photos.ts); yeni okuma `kasa-okc`
+ */
 export function normalizePos(raw: KasaPos, ctx: { day: string }): CashReading {
   if (raw.documentType !== "bank_pos_end_of_day") return wrongDocument("kasa-pos", raw.documentType);
   if (!raw.readable || raw.issues.includes("not_a_document")) return failed("kasa-pos", UNREADABLE_TEXT);

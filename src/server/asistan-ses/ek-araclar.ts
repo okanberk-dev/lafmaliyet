@@ -623,7 +623,7 @@ function ozelGunler(d: EkOkuyucular): SesAraci {
     name: "ozel_gunler",
     title: "Yaklaşan özel günler",
     description:
-      "Önümüzdeki günlerin (varsayılan 30) özel günleri: tarih aralığı, türü (derbi / maç, AVM etkinliği, kampanya, kafe kapalı, diğer), satış tahminine etkisi ve şubesi. Başlık ve not bu kanalda yok. Örnek: 'Bu ay özel gün var mı?', 'Kafe ne zaman kapalı?'" +
+      "Önümüzdeki günlerin (varsayılan 30) özel günleri: tarih aralığı, türü (derbi / maç, AVM etkinliği, kampanya, kafe kapalı, diğer), girilmiş etki yüzdesi ve şubesi. Başlık ve not bu kanalda yok. Örnek: 'Bu ay özel gün var mı?', 'Kafe ne zaman kapalı?'" +
       KUYRUK,
     inputSchema: ozelGunlerInput,
     run: async (raw, ctx) => {

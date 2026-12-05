@@ -90,3 +90,16 @@ export function legalLockMessage(name: string, month: string, months: readonly s
     `işe başlama ayı, bitiş ayı, şube, çalışma türü ya da geçmiş maaş düzeltilecekse önce dönemi açın (Ayarlar › Dönem kapanışı).`
   );
 }
+
+/**
+ * Bordro ayarının ret metni (Ayarlar › Personel bordrosu; src/server/staff-legal-lock.ts assertPayrollSettingsKeepClosed):
+ * hangi kapalı ay, kimin rakamı, ne yapmalı. Ayar ay bazlı değil, bütün aylara birden uygulanır: "şu aydan itibaren" seçeneği
+ * yok, yalnız dönemi açmak
+ */
+export function payrollSettingsLockMessage(name: string, month: string): string {
+  return (
+    `${monthLabel(month)} kapalı ve o ayın personel gideri yasal bordrodan (hesap kuralı sürümü 3, yıl içi birikimli matrahla) hesaplandı; ` +
+    `bu bordro ayarı kapalı ayın personel rakamını değiştirirdi (${name}). Hesap döneminin başı ya da SGK işveren payı değişecekse önce dönemi ` +
+    `açın (Ayarlar › Dönem kapanışı); asgari ücret desteği kapalı aylara dokunmaz.`
+  );
+}

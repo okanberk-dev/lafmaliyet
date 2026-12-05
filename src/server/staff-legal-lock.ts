@@ -2,9 +2,9 @@ import "server-only";
 
 import { inArray } from "drizzle-orm";
 
-import { DEFAULT_PAYROLL_SETTINGS } from "@/lib/bordro/settings";
+import { DEFAULT_PAYROLL_SETTINGS, payrollEngineChanged, type PayrollSettings } from "@/lib/bordro/settings";
 import { ALL_BRANCHES } from "@/lib/branches";
-import { firstChangedMonth, legalLockMessage, type StaffState } from "@/lib/calc/legal-lock";
+import { firstChangedMonth, legalLockMessage, legalMonthKey, payrollSettingsLockMessage, type LegalBasis, type StaffState } from "@/lib/calc/legal-lock";
 import { loadClosedPeriods } from "@/server/closed-period";
 import { loadModel } from "@/server/data/dataset";
 import { schema as s, type DB } from "@/server/db";
@@ -16,6 +16,10 @@ import { UserError } from "@/server/user-error";
  * yazdıktan sonra aynı işlemde karşılaştırır: kapanmış bir hesap kuralı sürümü 3 ayının personel rakamı değişecekse
  * UserError (işlem geri alınır). Kapalı ay yoksa hiçbir şey okunmaz; kapalı ayların hiçbiri sürüm 3 değilse kayıt bugünkü
  * gibi geçer (sürüm 1 ve 2 aylarının davranışı değişmez).
+ *
+ * Bordro ayarları (Ayarlar › Personel bordrosu; `tax.settings`, src/lib/bordro/settings.ts) da aynı kilitten geçer:
+ * `assertPayrollSettingsKeepClosed` kayıttan önce, aynı işlemde, her kişinin kapanmış sürüm 3 aylarındaki maliyet anahtarını
+ * eski ve yeni ayarla karşılaştırır.
  */
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -93,5 +97,33 @@ export async function assertLegalClosedKept(tx: Tx, snap: LegalLockSnapshot | nu
     const now = after.get(id) ?? null;
     const month = firstChangedMonth(before, now, months, basis);
     if (month) throw new UserError(legalLockMessage((now ?? before)!.row.name, month, months));
+  }
+}
+
+/**
+ * Bordro ayarı (hesap döneminin başı, SGK işveren payının elle değeri) kapanmış bir sürüm 3 ayının personel rakamını
+ * değiştirecekse UserError (kayıttan önce, yazımla aynı işlemde çağrılır; işlem geri alınır). Ayar işletme genelidir: bütün
+ * şubelerin kişileri (Tuzla ve Marina) denetlenir. Motor bu iki değeri yalnız sürüm 3 ayında okur (engine.ts legalInputOf;
+ * sürüm 1 ve 2 aylarında null): kapalı sürüm 1/2 ayları değişmez, denetlenmez. Asgari ücret desteği motora hiç girmez
+ * (yalnız nakit planı): yalnız o değişiyorsa hiçbir şey okunmaz. Her kişinin her kapanmış sürüm 3 ayındaki maliyet anahtarı
+ * (legalMonthKey: brüt, işveren SGK ve işsizlik, maliyet; motorla aynı matrah başlangıcı) eski ve yeni ayarla karşılaştırılır
+ */
+export async function assertPayrollSettingsKeepClosed(tx: Tx, before: PayrollSettings, after: PayrollSettings): Promise<void> {
+  if (!payrollEngineChanged(before, after)) return;
+  const closed = Object.keys((await loadClosedPeriods(tx)).months).sort();
+  if (!closed.length) return;
+  // Kişiler ve aylar kaydedilmiş veriden (staff-legal-lock'un öbür yolu gibi); ayarın eski ve yeni değeri dışarıdan verilir
+  // şube-ayrımı: costs.kapaliAySurum3
+  const model = await loadModel({ scope: ALL_BRANCHES });
+  const months = closed.filter((m) => model.yasalBordroAt(m));
+  if (!months.length) return;
+  const basisOf = (p: PayrollSettings): LegalBasis => ({ periodMonth: p.periodStart.slice(0, 7), firstSalesMonthOf: model.firstSalesMonthOf, overrides: p.overrides });
+  const was = basisOf(before);
+  const now = basisOf(after);
+  const states: StaffState[] = model.ds.staff.map((row) => ({ row, versions: (model.ds.staffVersions ?? []).filter((v) => v.staffId === row.id) }));
+  for (const month of months) {
+    for (const st of states) {
+      if (legalMonthKey(st, month, was) !== legalMonthKey(st, month, now)) throw new UserError(payrollSettingsLockMessage(st.row.name, month));
+    }
   }
 }

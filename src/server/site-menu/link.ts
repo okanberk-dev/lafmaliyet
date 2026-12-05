@@ -1,13 +1,13 @@
 import "server-only";
 
-import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { cleanName } from "@/lib/count-item";
 import { money } from "@/lib/format";
 import { pendingProposalIssue } from "@/lib/recipe-change";
 import { karmaLinkBlockedText } from "@/lib/menu/branches";
 import { OPEN_EXISTING_LINKED } from "@/lib/site-menu/create";
-import { carryUndoFailedText } from "@/lib/site-menu/link-prices";
+import { carryUndoFailedText, droppedPlansText, type DroppedPlan } from "@/lib/site-menu/link-prices";
 import { NEW_FROM_SITE_PENDING_THEN, newFromSiteTaken } from "@/lib/site-menu/new-product";
 import { changeText, rowLabel, type MenuSyncPlan, type SaleValues } from "@/lib/site-menu/plan";
 import { fromMinor, isSingleSize, slotLabel, slotPriceMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
@@ -17,7 +17,7 @@ import { currentBranchScope } from "@/server/branch-scope";
 import { insertProduct } from "@/server/data/product-create";
 import { lockNewProducts, pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { getDb, schema as s } from "@/server/db";
-import { karmaMemberBranches, syncSaleItems } from "@/server/menu/sale-items";
+import { karmaMemberBranches, keepLoneLPrices, syncSaleItems } from "@/server/menu/sale-items";
 import { rematchPosSalesBySite } from "@/server/asilpos/rematch";
 import { siteLinkSecret } from "@/server/site-link";
 
@@ -50,6 +50,8 @@ export interface LinkedProduct {
 export interface LinkResult {
   linked: LinkedProduct[];
   skipped: { productId: number; label: string | null; reason: string }[];
+  /** Bağlanınca kalkan ileri tarihli panel şube fiyatları (droppedPlansText); yoksa null */
+  plansDropped: string | null;
 }
 
 export const LINK_OFF_ERROR = "Site bağlantısı kurulmamış: iki projede de aynı KARAOKE_SYNC_SECRET tanımlanmalı (docs/SITE-MENU.md).";
@@ -150,6 +152,11 @@ async function screenLinks(tx: Pick<Tx, "select" | "execute">, list: SiteList, r
 async function writeLinks(tx: Tx, list: SiteList, screened: Screened, at: Date) {
   const { skipped } = screened;
   const linked: Omit<LinkedProduct, "after">[] = [];
+  const before = await freeItemsBefore(
+    tx,
+    screened.accepted.map((a) => a.p.id),
+    at,
+  );
   for (const { req, p, item } of screened.accepted) {
     await tx.update(s.products).set({ siteMenuId: req.siteMenuId, siteMenuSlot: req.slot, updatedAt: at }).where(eq(s.products.id, p.id));
     linked.push({
@@ -161,18 +168,69 @@ async function writeLinks(tx: Tx, list: SiteList, screened: Screened, at: Date) 
       before: { price: p.price, active: p.active, showOnMenu: p.showOnMenu },
     });
   }
-  if (!linked.length) return { linked: [], skipped, applied: null };
+  if (!linked.length) return { linked: [], skipped, applied: null, plansDropped: null };
   // Sitenin değeri geçerli: liste bütün bağlı satırlara (yeni bağlananlar dahil) uygulanır
   const applied = await applySiteList(tx, list, at);
   if (!applied) throw new UserError("Sitenin menüsü bu sırada değişti; bağlantı kurulmadı. Tekrar dene.");
   // Satış kalemi bağla eşitlenir: sitedeki kalemin kalemine geçer ya da kalemi bağı alır (sitenin adı listeyle yazıldı)
   await syncSaleItems(tx, linked.map((l) => l.productId), { now: at });
+  // Kalem bölündüyse (yalnız M bağlandı) kalan L'nin şube fiyatı bağlamadan önceki gibi kalır (KALANLAR §4 #11 b)
+  await keepLoneLPrices(tx, before.hadM);
+  const plansDropped = await droppedPlans(tx, before);
   // Bu kalemle gelmiş ürünsüz AsilPOS satırları yeniden gönderim olmadan ürüne bağlanır (denetim E-33)
   await rematchPosSalesBySite(
     tx,
     linked.map((l) => ({ productId: l.productId, siteMenuId: l.siteMenuId, slot: l.slot })),
   );
-  return { linked: linked.map((l) => ({ ...l, after: valuesAfter(applied.plan, l.productId, l.before) })), skipped, applied };
+  return { linked: linked.map((l) => ({ ...l, after: valuesAfter(applied.plan, l.productId, l.before) })), skipped, applied, plansDropped };
+}
+
+interface FreeBefore {
+  /** Bağlanan ürünlerin bağlamadan önceki bağsız kalemleri */
+  items: number[];
+  /** Bunlardan M (ya da tek) satırı olanlar: bölünmede kalan L'nin satırları çevrilir */
+  hadM: number[];
+  /** Bu kalemlerin ileri tarihli panel şube fiyatı satırları */
+  plans: (DroppedPlan & { saleItemId: number })[];
+}
+
+/** Bağlamadan önce, bağlanan ürünlerin bağsız kalemleri, M satırları ve ileri tarihli panel şube fiyatları (`at`'ten sonra) */
+async function freeItemsBefore(tx: Tx, productIds: readonly number[], at: Date): Promise<FreeBefore> {
+  const ids = [
+    ...new Set(
+      (await tx.select({ saleItemId: s.products.saleItemId }).from(s.products).where(inArray(s.products.id, productIds.length ? [...productIds] : [-1])))
+        .map((r) => r.saleItemId)
+        .filter((i): i is number => i !== null),
+    ),
+  ];
+  const items = ids.length
+    ? (await tx.select({ id: s.saleItems.id }).from(s.saleItems).where(and(inArray(s.saleItems.id, ids), isNull(s.saleItems.siteMenuId), isNull(s.saleItems.archivedAt)))).map((i) => i.id)
+    : [];
+  if (!items.length) return { items, hadM: [], plans: [] };
+  const rows = await tx.select({ saleItemId: s.products.saleItemId, size: s.products.size }).from(s.products).where(inArray(s.products.saleItemId, items));
+  const hadM = items.filter((id) => rows.some((r) => r.saleItemId === id && r.size !== "L"));
+  const p = s.saleItemBranchPrices;
+  const plans = await tx
+    .select({ saleItemId: p.saleItemId, branchName: s.branches.name, effectiveFrom: p.effectiveFrom, priceMinor: p.priceMinor, priceMinorL: p.priceMinorL })
+    .from(p)
+    .innerJoin(s.branches, eq(s.branches.id, p.branchId))
+    .where(and(inArray(p.saleItemId, items), eq(p.source, "panel"), gt(p.effectiveFrom, at)));
+  return { items, hadM, plans: plans.map((x) => ({ ...x, effectiveFrom: new Date(x.effectiveFrom).toISOString() })) };
+}
+
+/**
+ * Bağlanınca kalkan ileri tarihli panel şube fiyatları (KALANLAR §4 #11 c): kalemi bağ aldıysa (syncSaleItems ›
+ * dropFuturePanelPrices siler) ya da kalem boşalıp kapandıysa satırları artık uygulanmaz. Bölünmede bağsız kalan kalemin
+ * satırları kalır (kalan boyla). Döner: ileti (droppedPlansText) ya da null
+ */
+async function droppedPlans(tx: Tx, before: FreeBefore): Promise<string | null> {
+  if (!before.plans.length) return null;
+  const still = new Set(
+    (await tx.select({ id: s.saleItems.id }).from(s.saleItems).where(and(inArray(s.saleItems.id, before.items), isNull(s.saleItems.siteMenuId), isNull(s.saleItems.archivedAt)))).map(
+      (i) => i.id,
+    ),
+  );
+  return droppedPlansText(before.plans.filter((x) => !still.has(x.saleItemId)));
 }
 
 /**
@@ -249,14 +307,15 @@ async function linkKeepingBranchPrices(
 }
 
 /** Bağlanma kaydı: yeni bağlananların sitenin değerini alması bağlama kaydında, öteki satırlarınki çekme kaydında */
-async function logLinked(user: { name: string }, linked: LinkedProduct[], applied: AppliedList, action: string, detail?: string) {
+async function logLinked(user: { name: string }, linked: LinkedProduct[], applied: AppliedList, action: string, detail?: string, plansDropped: string | null = null) {
   const fresh = new Set(linked.map((l) => l.productId));
   const plan = applied.plan;
   await logApplied({
     plan: { ...plan, changes: plan.changes.filter((c) => !fresh.has(c.productId)) },
     newlyBroken: applied.newlyBroken,
   });
-  await logActivity(user, action, detail ?? linkLines(linked, applied));
+  const text = detail ?? linkLines(linked, applied);
+  await logActivity(user, action, plansDropped ? `${text} · ${plansDropped}` : text);
 }
 
 /** "Latte M → Latte (mnu-0100, M): fiyat …"; satırlar "; " ile */
@@ -274,7 +333,11 @@ function linkLines(linked: readonly LinkedProduct[], applied: AppliedList): stri
  * sonra var olan satırlar bağlama çekirdeğiyle bağlanır, ya hepsi ya hiçbiri (biri atlanırsa işlem geri alınır,
  * UserError). İşlem geçmişinde `action` adıyla; `note` ayrıntının sonuna.
  */
-export async function linkAllOrNothing(user: { name: string }, requests: readonly LinkRequest[], opts: { action: string; note?: string }): Promise<LinkedProduct[]> {
+export async function linkAllOrNothing(
+  user: { name: string },
+  requests: readonly LinkRequest[],
+  opts: { action: string; note?: string },
+): Promise<{ linked: LinkedProduct[]; plansDropped: string | null }> {
   const result = await linkKeepingBranchPrices(user, requests, {
     allOrNothing: true,
     // Var olan ürün bu arada başka bir kaleme bağlandıysa taşınmaz (bağlama çekirdeği bağlı ürünü yeni yuvaya taşırdı)
@@ -290,16 +353,23 @@ export async function linkAllOrNothing(user: { name: string }, requests: readonl
   });
   const applied = result.applied!;
   const lines = linkLines(result.linked, applied);
-  await logLinked(user, result.linked, applied, opts.action, opts.note ? `${lines} · ${opts.note}` : lines);
-  return result.linked;
+  await logLinked(user, result.linked, applied, opts.action, opts.note ? `${lines} · ${opts.note}` : lines, result.plansDropped);
+  return { linked: result.linked, plansDropped: result.plansDropped };
 }
 
 export async function linkProducts(user: { name: string }, requests: readonly LinkRequest[]): Promise<LinkResult> {
   const result = await linkKeepingBranchPrices(user, requests);
   if (result.applied) {
-    await logLinked(user, result.linked, result.applied, result.linked.length === 1 ? "Site menüsüne bağlandı" : `${result.linked.length} ürün site menüsüne bağlandı`);
+    await logLinked(
+      user,
+      result.linked,
+      result.applied,
+      result.linked.length === 1 ? "Site menüsüne bağlandı" : `${result.linked.length} ürün site menüsüne bağlandı`,
+      undefined,
+      result.plansDropped,
+    );
   }
-  return { linked: result.linked, skipped: result.skipped };
+  return { linked: result.linked, skipped: result.skipped, plansDropped: result.plansDropped };
 }
 
 export interface NewFromSiteInput {

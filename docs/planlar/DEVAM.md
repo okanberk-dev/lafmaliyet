@@ -51,11 +51,15 @@ olduğu iş başlamadan koddan bakılır.
 
 - **Hesap kuralı sürümü 3** (personel maliyeti yasal bordrodan, Aralık 2026'dan; üç nokta 5 Aralık 2026'da kodda doğrulandı,
   açık kalanlar KALANLAR §4'te):
-  1. Bordro ayarı (hesap dönemi başı, SGK işveren elle değeri) kapalı sürüm 3 ayını kaydırabilir: **doğrulandı ✓, bugün
-     tetiklenemez.** Kilit (`src/server/staff-legal-lock.ts`) yalnız Maaşlar'ın üç yazan eylemini denetler
-     (`src/server/actions/costs.ts` `legalLockBefore`/`assertLegalClosedKept`); `tax.settings`'e yazan kod yok
-     (`src/lib/bordro/settings.ts` baş yorumu "yazan yok"; `src/` ve `scripts/`'te bu anahtara yazım yok). Ayarları
-     Ayarlar › Personel'e taşıyan iş (KALANLAR §4 #7) yazanı eklerken kapanmış sürüm 3 aylarının kilidini de eklemeli.
+  1. Bordro ayarı (hesap dönemi başı, SGK işveren elle değeri) kapalı sürüm 3 ayını kaydırabilir: **doğrulandı ✓;
+     kapatıldı (6 Aralık 2026, 0.56.0).** Üç ayar Ayarlar › Personel bordrosu'nda düzenlenir
+     (`src/server/actions/payroll-settings.ts` `savePayrollSettings`, yalnız yönetici, `tax.settings`'e birleştirerek yazar);
+     kayıt yazımdan önce aynı işlemde `src/server/staff-legal-lock.ts` `assertPayrollSettingsKeepClosed`'dan geçer: her
+     kişinin her kapanmış sürüm 3 ayındaki maliyet anahtarı (`legalMonthKey`) eski ve yeni ayarla karşılaştırılır, değişen
+     varsa UserError, hiçbir şey yazılmaz. Koddan doğrulanan: motor iki değeri yalnız sürüm 3 ayında okur (`engine.ts`
+     `legalInputOf` sürüm 1/2'de null): kapalı sürüm 1/2 aylarının rakamı değişmez; asgari ücret desteği motora girmez,
+     yalnız nakit planı. Ayar işletme geneli (Tuzla ve Marina aynı değer). Testler `tests/bordro-ayarlari.test.ts`,
+     `tests/bordro-ayarlari-db.test.ts` (iki şube ayrı); belge `docs/AYARLAR.md` §8.
   2. Ayarlar'daki "o oranla hesaplar" cümlesi, `docs/AYARLAR.md` §7, `docs/SUBE.md` kayıt tablosu: **doğrulandı ✓, üçü de
      eski.** Ayarlar `src/app/panel/ayarlar/settings-client.tsx` (Personel yemek kartı kartı) sürüm 3 ayında da "Gelir-gider
      ve Maaşlar o oranla hesaplar" der; SGK uyarısı (`sgkOffLegal`) Maaşlar'ın tersine sürüm 3 aylarını dışlamaz, salt
@@ -104,6 +108,8 @@ olduğu iş başlamadan koddan bakılır.
   okuyuşu, gerçek tarayıcıda mikrofon (iPhone Safari, Android Chrome) ve canlı ajanla uçtan uca görüşme doğrulanmadı;
   kurulum betiğinin (`scripts/elevenlabs-setup.ts`, önce `--kuru`) PEL-3 ve PEL-4'ten sonra canlıya karşı çalıştırıldığı
   belgelenmedi. Firefox'ta yeniden örnekleme modülü CDN'den istenir: CSP uygulanınca orada yalnız yazılı asistan çalışır.
+  PEL-3b (yöneticiye dosya ekleme) gerçek tarayıcıda denenmedi: telefonda kamera / galeri, önizleme → kart → Onayla ve
+  açık görüşmede ajanın "belge okundu" bağlamını nasıl söylediği (`sendContextualUpdate`) canlı ajanla doğrulanmalı.
 - **Yeni kaydın şubesi (SA-1):** formda şube karışıklığı gerçek ekranda yeniden üretilemedi, önlem alındı (`useId` alan
   kimlikleri, sayfa gizlenirken pencereler kapanır); kök neden doğrulanmadı. Canlıda yeniden görülürse tarayıcıda
   `document.querySelectorAll('input')` ve Activity ağacına bakılır.
