@@ -456,7 +456,9 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
 - **Girdi fotoğrafı:** bunu mümkün kılan, mührün o anki yürüyüşünün (her kalemin mühürden önceki katmanları, eksik parçaları,
   sayım fazlasının birim maliyeti) ve ay sonu tablosunun değerleme girdilerinin mühürde saklanmasıdır. Yeniden mühür kalemi bu
   fotoğraftan yeniden değerler; bugünün fiyatları ve sonradan gelen faturalar mühürlü döneme girmez. Mühürden sonra listeye
-  eklenen kalemin fotoğrafı yoktur: bugünkü değerlemeyle girer. **Fotoğrafsız mühür** (0.55.0'dan önceki sürümle mühürlenmiş
+  eklenen kalemin fotoğrafı yoktur: bugünkü değerlemeyle girer. Kalemin su ve buz durumu da fotoğraftakidir (0.55.4):
+  mühürden sonra su ve buz yapılan ya da su ve buz olmaktan çıkan kalemin sayımı değişmiş sayılmaz (kart çıkmaz, sayım farkı
+  geri alınmaz). Birim ailesi sonradan değişirse de değişiklik yoktur (sayımın çarpanı mühür anının birimini verir). **Fotoğrafsız mühür** (0.55.0'dan önceki sürümle mühürlenmiş
   dönem) yeniden mühürlenemez; kart "Bu dönem girdi fotoğrafı saklanmadan (eski sürümle) mühürlendi; yeniden mühürlenemez.
   Sayımdaki düzeltme bu döneme geçmez." der. İlk gerçek mühür 1 Ocak 2027'den önce bu sürüm canlıda olmalıdır.
 - **Listede olmayanlar ve su:** değişirse özet ve sonraki açılışın değeri düzelir, sayım farkı satırı yazılmaz (bu mallar

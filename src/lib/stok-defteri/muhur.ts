@@ -747,7 +747,8 @@ export function sealLedger(a: {
     const diffMove: LedgerMove = { date: endsOn, kind: "sayim_farki", qty: d.qty, value: d.value, shortQty: 0, ref: countDiffRef(closingMonth) };
     return { ingredientId: b.ingredientId, moves: [...pinnedMoves[i], diffMove] };
   });
-  const inputs: SealInputs = { version: 1, walk, sheet: sheetInputsOf(a.closing), movedUntracked };
+  const water = a.closing.groups.flatMap((g) => g.lines.filter((l) => l.ingredient.priceSource === "water").map((l) => l.ingredient.id));
+  const inputs: SealInputs = { version: 1, walk, sheet: sheetInputsOf(a.closing), movedUntracked, water };
   return { closingMonth, endsOn, moves: sealMoveRows(stored), summary, nextOpening, inputs };
 }
 
@@ -801,6 +802,11 @@ export interface SealInputs {
   sheet: SealSheetInput[];
   /** Dönemde hareketi olan, başlangıçta olmayan malzemeler (su ve buz hariç): sayılmasa da izlenmeyenler listesindedir */
   movedUntracked: number[];
+  /**
+   * Mühür anında su ve buz olan sayım tablosu kalemleri. Yeniden mühür kalemin su ve buz durumunu buradan alır
+   * (`sheetAsSealed`): mühürden sonra değişmesi sayımın değişmesi değildir. Bu alandan önce yazılmış fotoğrafta yok
+   */
+  water?: number[];
 }
 
 /** Sayım tablosunun değerleme girdileri (havuzun tükenmiş ve faturasız parçaları atlanır: takeNewestFirst onları almaz) */
@@ -989,14 +995,41 @@ const extraKey = (e: OpeningExtra) => JSON.stringify([e.reason, e.name, e.unit, 
 const extrasKey = (list: readonly OpeningExtra[]) => list.map(extraKey).sort().join("\n");
 
 /**
+ * Kapatan ayın bugünkü sayım tablosu, kalemlerin su ve buz durumu mühür anındaki gibi (girdi fotoğrafı, `SealInputs.water`):
+ * mühürden sonra su ve buz yapılan (ya da su ve buz olmaktan çıkan) kalemin sayımı değişmiş sayılmaz. Fotoğrafta alan yoksa
+ * (eski fotoğraf) özette sayılmış kalem su ve buz değildi; mühür anında tabloda olmayan kalem ve fotoğraf yoksa bugünkü durum
+ */
+export function sheetAsSealed(sheet: StockSheet, a: { summary: LedgerSealSummary; inputs?: SealInputs | null }): StockSheet {
+  if (!a.inputs) return sheet;
+  const water = a.inputs.water ? new Set(a.inputs.water) : null;
+  const onSheet = new Set(a.inputs.sheet.map((i) => i.ingredientId));
+  const counted = new Set([...a.summary.lines, ...a.summary.untracked].filter((l) => l.counted !== null).map((l) => l.ingredientId));
+  const wasWater = (id: number, now: boolean) => (water && onSheet.has(id) ? water.has(id) : counted.has(id) ? false : now);
+  let changed = false;
+  const groups = sheet.groups.map((g) => {
+    const lines = g.lines.map((l) => {
+      const now = l.ingredient.priceSource === "water";
+      const then = wasWater(l.ingredient.id, now);
+      if (then === now) return l;
+      changed = true;
+      return { ...l, ingredient: { ...l.ingredient, priceSource: then ? ("water" as const) : ("manual" as const) } };
+    });
+    return { ...g, lines };
+  });
+  return changed ? { ...sheet, groups } : sheet;
+}
+
+/**
  * Saklı özet (ve sonraki dönemin açılışı) ile bugünkü sayım tablosunun karşılaştırması (saf; değerleme yok, yalnız miktarlar):
  * izlenen her kalemin sayılanı (birim ailesi değiştiyse sayılmamış sayılır, mühürle aynı kural), izlenmeyenlerin sayılanı ve
- * Listede olmayanlar ile su ve buz. Uyarı kartı ve yeniden mühür aynı işlevi kullanır
+ * Listede olmayanlar ile su ve buz. Kalemin su ve buz durumu mühür anınınki (`sheetAsSealed`, `inputs` verilirse). Uyarı
+ * kartı ve yeniden mühür aynı işlevi kullanır
  */
-export function resealChanges(a: { summary: LedgerSealSummary; opening: LedgerOpening; nextOpening: LedgerOpening; closing: StockSheet }): ResealDiff {
-  const counted = countedFromSheet(a.closing);
+export function resealChanges(a: { summary: LedgerSealSummary; opening: LedgerOpening; nextOpening: LedgerOpening; closing: StockSheet; inputs?: SealInputs | null }): ResealDiff {
+  const closing = sheetAsSealed(a.closing, a);
+  const counted = countedFromSheet(closing);
   const openingUnit = new Map(a.opening.lines.map((l) => [l.ingredientId, l.unit]));
-  const sheetLine = new Map(a.closing.groups.flatMap((g) => g.lines.map((l) => [l.ingredient.id, l] as const)));
+  const sheetLine = new Map(closing.groups.flatMap((g) => g.lines.map((l) => [l.ingredient.id, l] as const)));
   const display = (id: number, fallback: { countUnit: string; factor: number }) => {
     const l = sheetLine.get(id);
     return l ? { countUnit: l.countUnit, factor: l.factor } : fallback;
@@ -1021,7 +1054,7 @@ export function resealChanges(a: { summary: LedgerSealSummary; opening: LedgerOp
     const name = counted.get(id)?.name ?? oldUntracked.get(id)?.name ?? `#${id}`;
     changes.push({ ingredientId: id, name, ...display(id, { countUnit: "", factor: 1 }), before, after, tracked: false });
   }
-  const nowExtras = extrasKey(openingFromSheet(a.closing, a.nextOpening.startsOn).extras);
+  const nowExtras = extrasKey(openingFromSheet(closing, a.nextOpening.startsOn).extras);
   const extrasChanged = nowExtras !== extrasKey(a.nextOpening.extras);
   const key = JSON.stringify([changes.map((c) => [c.ingredientId, c.before, c.after]), extrasChanged ? nowExtras : null]);
   return { changes, extrasChanged, key };
@@ -1080,7 +1113,8 @@ export function resealLedger(a: {
   nextOpening: LedgerOpening;
   sealNo: number;
 }): LedgerReseal | null {
-  const revalued = revalueSheet(a.closing, a.inputs.sheet);
+  // Su ve buz durumu mühür anınınki: tablo da açılış da onunla (sheetAsSealed)
+  const revalued = sheetAsSealed(revalueSheet(a.closing, a.inputs.sheet), a);
   const diff = resealChanges({ summary: a.summary, opening: a.opening, nextOpening: a.nextOpening, closing: revalued });
   if (!diff.changes.length && !diff.extrasChanged) return null;
   const changed = new Set(diff.changes.map((c) => c.ingredientId));
