@@ -114,7 +114,7 @@ Ayarlar sayfasının en altında panelin sürümü ve yayına giren commit gör�
 `package.json`'daki `version`'dır (`src/lib/version.ts` onu okur; başka sürüm sabiti yok), commit Vercel'de
 `VERCEL_GIT_COMMIT_SHA`, Coolify'da `SOURCE_COMMIT`'tir (ilk yedi hane); ikisi de yoksa yalnız sürüm yazılır. Satır yalnız
 yönetici ekranındadır (Ayarlar'ı açabilen roller); kasa, site ve AsilPOS Uzaktan yanıtlarına eklenmez. Sürüm notları kökteki
-`SURUM-NOTLARI.md`'de, Türkçe. Kullanıcıya dönük her PR sürümü artırır (özellik ikinci hane, düzeltme üçüncü) ve oraya satır
+`SURUM-NOTLARI.md`'de, Türkçe. Kullanıcıya dönük her değişiklik sürümü artırır (özellik ikinci hane, düzeltme üçüncü) ve oraya satır
 ekler; CI'daki "sürüm uyarısı" işi `src/` değişip sürüm artmadıysa ya da notlar değişmediyse uyarır, işi düşürmez
 (`scripts/ci/surum-uyarisi.mjs`, testi `tests/surum.test.ts`).
 
@@ -123,8 +123,10 @@ ekler; CI'daki "sürüm uyarısı" işi `src/` değişip sürüm artmadıysa ya 
 Rakam değiştiren her hesap kuralı (EX1 PR 9 ve 10) ay bazlı bir sürümle yürürlüğe girer: `hesapSurumu`, ay bazlı ayarlardan
 biri (aynı `setting_versions` düzeneği; kod `src/lib/month-settings.ts` `CALC_VERSION_KEY`). **Sürüm 1 aylar (sürüm satırı
 olmayan her ay, kapalı aylar dahil) bit düzeyinde bugünkü rakamlardır** (kapalı ay çıpası ve golden değişmeden geçer);
-**sürüm 2 ve üstü aylarda tek kuruş politikası işler** (aşağıda). Kod PR'ı rakam değiştirmez: rakam yalnız sürüm 2 bir aydan
+**sürüm 2 ve üstü aylarda tek kuruş politikası işler** (aşağıda). Kod değişikliği rakam değiştirmez: rakam yalnız sürüm 2 bir aydan
 itibaren girilince değişir.
+
+### Sürüm 2: tek kuruş politikası
 
 - **Sürüm 2: tek kuruş politikası (EX1 PR 9; `tests/tek-kurus-surum2.test.ts`).** Yalnız ayın sürümü ≥ 2 ise (motorda tek
   kapı: `createModel › tekKurus`):
@@ -143,7 +145,7 @@ itibaren girilince değişir.
     Genel bakış ve açıklama metinleri bu eşitlik varken "Gelir-gider'in banka POS komisyonunun ciro payı (banka kartı payı,
     yemek kartı hariç)" der (`model.salesCommissionIsPnl`).
   - **Ara değerler ham kalır:** stok, devir, ürün maliyeti ve maliyet oranı zincirine yuvarlama sızmaz (yuvarlama yalnız çıktıda);
-    "şube kırılımı" (`byBranch`) ve Genel bakış'ın reçeteye göre (teorik) sabit gider kırılımı bu PR'ın kapsamı dışında ham.
+    "şube kırılımı" (`byBranch`) ve Genel bakış'ın reçeteye göre (teorik) sabit gider kırılımı bu değişikliğin kapsamı dışında ham.
   - Etki: hücre başına en çok yarım kuruş, ay kârında tipik olarak 0 – birkaç kuruş; Satışlar'da kartsız ayda komisyon ve brüt kâr
     Gelir-gider'e eşitlenmenin farkı kadar oynar (yüzlerce lira olabilir). Kasadan gelen payın yuvarlamasının payı
     ciro × oran × %0,005'i geçmez.
@@ -152,7 +154,9 @@ itibaren girilince değişir.
     toplamıyla ve yıl sütununun kayan nokta toplamıyla olası kuruş farkları o işe kalır.
   - Geri alma: açık ayda sürüm satırı kaldırılınca rakamlar anında sürüm 1'e döner. Ay sürüm 2'de kapanırsa o ay sürüm 2'de
     sabittir; sürüm dalları kodda kalır, silinmez.
-  - Etkinleştirme ayrı bir veri adımıdır (sahibin onayıyla, açık en eski aydan, günlüğe yazılarak); bu PR'da girilmedi.
+  - Etkinleştirme ayrı bir veri adımıdır (sahibin onayıyla, açık en eski aydan, günlüğe yazılarak); bu değişiklikte girilmedi.
+
+### Sürüm 3: personel maliyeti yasal bordrodan
 
 - **Sürüm 3: personel maliyeti yasal bordrodan (EX1 PR 10; `tests/personel-bordro-surum3.test.ts`).** Sürüm 2'nin bütün
   kurallarını taşır; yalnız ayın sürümü ≥ 3 ise (motorda tek kapı: `createModel › yasalBordro`) tam zamanlı kişinin maliyeti
@@ -184,7 +188,9 @@ itibaren girilince değişir.
     sürüm 3 ayında da başabaşı Genel bakış'la aynıdır (`tests/ayni-rakam.test.ts`).
   - Etki: asgari ücret netinde fark yalnız SGK oranındandır (Maaşlar'daki oran %15,75 iken kişi başı ayda ~1.321 ₺); asgari
     ücretin üstündeki maaşlarda personel gideri yükselir, fark yıl içinde büyür (net 35.000: Ocak brüt 42.715,82, Aralık
-    47.534,21). Etkinleştirme sahibin onayıyla, sürüm 2'den sonra, açık en eski aydan; bu PR'da girilmedi.
+    47.534,21). Etkinleştirme sahibin onayıyla, sürüm 2'den sonra, açık en eski aydan; bu değişiklikte girilmedi.
+
+### Sürümün değeri, girilmesi ve kaldırılması
 
 - **Değer:** tamsayı, en az 1, en çok 3. **Taban 1** = bugünkü kurallar: sürüm satırı olmayan her ay (kapalı aylar dahil) 1'dir.
   Yeni kurulum ve testler 1'de. `settings` tablosundaki bir `hesapSurumu` satırı okunmaz (taban hep 1; sürüm yalnız sürüm

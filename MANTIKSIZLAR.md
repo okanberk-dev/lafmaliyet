@@ -20,6 +20,8 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Panel #370'i 22:00 kod yasağına yetiştirmek için düzeltmesi yeniden incelenmeden birleştirmek | Canlı fiyata yazan iş; aceleyle birleşmez | Dar kapsamlı taze bağımsız inceleme 21:13'te ONAY verdi; pencere içinde 21:15'te birleşti (03:06 görevi iptal) | 4 Ara 2026 |
 | Gece tek satırlık bir not için üçüncü bir belge PR'ı açmak | Her belge PR'ı CI ve birleştirme bekletir; bilgi bir sonraki belge PR'ına sığar | Not günlüğe (DURUM.md) yazıldı, 5 Aralık sabahı belge PR'ında toplu işlendi | 5 Ara 2026 |
 | Veritabanı testlerinin yerel sonucuna güvenmek | Yerel deneme veritabanı geride (121 göçün 114'ü); sonuç yanıltıcı | İnceleme taze geçici veritabanıyla ya da CI'da yapılır | 5 Ara 2026 |
+| Kararsız tarama birleştirme testine yeniden deneme eklemek | Kök neden bilinmiyor (CI'da 400 koşuda 2 düşüş, ikisi de Node 24'te; yerelde üretilemedi); yeniden deneme gerçek bir hatayı da gizler | Yalnız düşüşte tanı çıktısı eklendi (#379) | 5 Ara 2026 |
+| ASILPOS.md'yi asistan bilgisi için alt başlıklara bölmek (76 parça sınırı aşıyor) | Teknik sözleşme belgesi; kullanıcı sorusuna yanıt değil, bölmek yalnız belgeyi bozar | Bölünmez; kullanıcı belgeleri bölünür (KALANLAR §4) | 5 Ara 2026 |
 
 ## 2. Mantıksızdı, şöyle yapıldı
 
@@ -39,17 +41,19 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Elle uygulamada ekranda görülen satır sayısı ile kasanın yazdığı küme ayrışabiliyordu | Komut artık görülen satırların kimliklerini taşıyor; kasa yalnız onları ve o an hâlâ uygun olanları yazıyor | 4 Ara 2026 |
 | Panel #370 incelemeden ONAY almıştı ama panelin fiyat kopyası bayatken Marina'nın kendi fiyatı ezilebiliyordu (nadir) | Sabitlemeden önce sitenin yanıtıyla karşılaştırma eklendi; uyuşmazsa hiçbir fiyat yazılmaz | 4 Ara 2026 |
 | Yarım saatte sayaç %56'dan %78'e çıktı; bütün ajanları sürdürmek %95 kuralını tetikleyecekti | Ağır ajanlar güvenli noktada duraklatıldı; bu gece birleşmeyecek işler sayacın yenilenmesine (23:10) ertelendi | 4 Ara 2026 |
-| Bağlamı çok büyümüş ajana "main'i al" gibi mekanik iş vermek | Kısa brifli taze ajan açıldı | 4 Ara 2026 |
+| Bağlamı çok büyümüş ajana "main'i al" gibi mekanik iş vermek | Önce kısa brifli taze ajan açıldı; 5 Ara'dan beri ajan açılmadan GitHub'ın "update branch"iyle | 4 Ara 2026 |
 | Birleştirme betiği yalnız belge değişen PR'da da CI'ın bitmesini bekliyor; belge PR'ı ~20 dakika bekledi | Kural değişmedi (CI yeşil olmadan birleşmez); belge PR'ı itilir itilmez arka planda bekletilip CI bitince birleştirildi | 4 Ara 2026 |
 | 23:07 görevi Marina sonucunu Uzaktan'dan okuyacaktı; oturum kapalıydı | Yönetim konsolundan yalnız kasa sürümü ve gün durumu okundu; sonuç sahibin girişine bırakıldı, parola girilmedi | 4 Ara 2026 |
 | 0.50.0 sürüm notundaki bir satır yanlış bilgi veriyordu; kural "bir sürüm başlığına yalnız o sürümü artıran PR satır yazar" diyor | Yanlışı bırakmak daha kötüydü: #372 o satırı yerinde, en az sözcükle düzeltti | 5 Ara 2026 |
 | Ajanlar CI'ı beklerken aynı uzun raporu üç kez gönderdi (boşa harcanan kullanım) | Ajan artık CI'ı beklemez, tek rapor verir; CI'ı ana oturum arka planda izler | 5 Ara 2026 |
+| Mühürlü döneme yazım reddi "bugünün tarihiyle girin" diyordu; sayımda sayılmış mal ikinci kez girilirdi | Metin "sayım o günkü hareketi zaten içerir" diye değişti, transfer ve iptal için ayrı metin (KALANLAR §7) | 5 Ara 2026 |
+| Transfer değerinde "kesim seçimi" (gönderenin sayımı varsa alıcının kesimi, yoksa bugüne kadar) denendi, ters tepti | Bağımsız incelemenin deneyinde alıcının Aralık mührüne gönderenin Ocak fiyatı girdi (2080 TL fark); sonuç düğmeye basılan güne bağlıydı. Kaldırıldı: alıcı her zaman kendi kesimiyle okur, sapmayı gönderenin mührü fark satırıyla kapatır (#380) | 5 Ara 2026 |
 
 ## 3. Aday (karar bekliyor)
 
 | Ne | Neden şüpheli | Öneri |
 | --- | --- | --- |
 | Her PR'ın YAPILACAKLAR.md ve DEVAM.md'ye de satır eklemesi | Aynı bilgi dört yerde tutuluyor, üst üste PR'larda çakışma çıkarıyor; kuralın kimden geldiği belli değil | PR'da yalnız sürüm notu ve ilgili belge; YAPILACAKLAR ve DEVAM arşive. Şimdilik kural sürüyor |
-| Sürüm kuralı: `src/` değişen ama kullanıcının göreceği hiçbir şey değişmeyen PR | #373 sürüm artırmadı (CI uyarısı zorunlu değil; iki inceleme kabul etti); #374 planı "sürüm artar" dediği için 0.50.2 aldı | AGENTS.md'deki kurala "ekranda ya da davranışta değişiklik yoksa artmaz" cümlesi (sahibin kararı) |
+| Sürüm kuralı: `src/` değişen ama kullanıcının göreceği hiçbir şey değişmeyen PR | #373, #376 ve #380 sürüm artırmadı (CI uyarısı zorunlu değil); #374 planı "sürüm artar" dediği için 0.50.2 aldı | AGENTS.md'deki kurala "ekranda ya da davranışta değişiklik yoksa artmaz" cümlesi (sahibin kararı) |
 | Vercel planı | Bir belge "ücretsiz plan, karar bekliyor", öbürü "ücretli plan" diyor | Ana oturum plan adına bakar, tek satır kalır |
 | Sitedeki e-Arşiv belgesinde muhasebeciye yöneltilmiş sorular | Muhasebeci erişimi kalktı ama bu sorular gerçek muhasebeciyle ilgili | Sahip isterse silinir; şimdilik kaldı |

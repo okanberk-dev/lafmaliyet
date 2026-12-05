@@ -1152,7 +1152,7 @@ saf dosyada (`src/lib/menu/branches.ts`), yazımlar `src/server/menu/sale-items.
 - **Kasaya:** şubenin kipi `karma` iken o şubeye üye bağsız kalem kasaya gider ([ASILPOS.md](ASILPOS.md) › Kip). Maliyet
   ucu (`GET /api/panel/pos/urunler`) değişmedi: bağsız ürünün satırı `siteMenuId`siz olurdu ve kurulu kasaların
   ayrıştırıcısı listeyi bütünüyle reddederdi (kasanın yeni sözleşmesiyle).
-- **Geri alma:** kip `site`; ekran PR'ı geri alınır (göç yalnız ekleme, eski sürüm sütunu okumaz).
+- **Geri alma:** kip `site`; ekran değişikliği geri alınır (göç yalnız ekleme, eski sürüm sütunu okumaz).
 
 ### Hangi şubede satılacak: şubeye eklerken fiyat (P5-Ş1, 4 Aralık 2026)
 

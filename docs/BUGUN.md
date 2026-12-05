@@ -25,6 +25,8 @@ sonra" ya da "Bugünün işleri tamam".
 Geniş ekranda (xl) solda Yapılacaklar, sağda öteki kartlar (yöneticide Şubelerde dün / bugün, İçgörüler, Kıyas, Hatırlatıcılarım, Yaklaşan ödemeler, Bugün
 kafede); telefonda tek sütun, bu sırayla.
 
+### Telefonda görünüm
+
 **Telefon deseni** (29 Eki 2026, [planlar/ux-sade.md](planlar/ux-sade.md) §4.8; [TASARIM.md](TASARIM.md) §6 "Uyarı
 bütçesi"): Yapılacaklar'da yalnız **sıradaki** iş tam kart (açıklamasıyla); öteki işler "Diğer {n} iş" düğmesinin
 arkasında, açıklamasız tek satır. Kartın en altında yan yana tek satır: **Sonra (n)**, **Tamamlananlar (n)** ve
@@ -46,6 +48,11 @@ bu sırayla yazılır; bölümler sırayı korur.
 | Dünkü kontrol listeleri (`liste-dun`) | İkisi | Yönetici: dünün tamamlanmayan ya da sorunlu (aralık dışı ölçüm, "Sorun var"; sonradan düzeltilen dahil) listesi varsa sorun var: "Kapanış: 3 madde yapılmadı · Bar buzdolabı sıcaklığı: 6 °C (0–4 °C)", rozet "1 eksik" ya da "2 sorun". Dünün kasa raporu da yoksa (kasa kullanılmaya başladıysa) "Kasa raporu da yok; kafe kapalıysa önemsemeyin." Kontrol geçmişinin o gününe götürür ([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md)). Personel (dalga 10 §2.5): yapılacak (sorun değil), yalnız açık sorunlar ve başlamış listelerin eksik maddeleri; hiç açılmamış liste yalnız dünün kasa raporu varken (kafe açıktı) yazılır; eylem "Geçmişe bak" (son 7 gün). Dün onaylı kapalıysa ve liste açılmadıysa satır yok; kapalı bildirimi beklerken açıklamanın sonunda "Personel kapalıydık dedi (onay bekliyor)" |
 | Ödemeler (`odeme`) | Yönetici | Geciken sorun var ("Ödendiyse işaretleyin"), bugünkü yapılacak, ikisi de yoksa tamam (yaklaşanlar bilgi) |
 | Hakedişler (`komisyon`) | Yönetici | Yemek kartı ya da platform hakedişinin son günü geçtiyse ve "Hakediş geldi" işaretlenmediyse sorun var: "Pluxee hakedişi (Eylül satışları): son gün 20 Ekim. 1 hakediş daha gecikti. Geldiyse işaretleyin.", rozet "2 gecikti", Komisyon & hakediş'e götürür. Ay hakedişin satış ayıdır (ayın 1–5'inde kesilen yemek kartı faturası önceki ayındır; platformda son gün 90 güne kadar sonra), bu yıldan değilse yılıyla yazılır ("Ekim 2025 satışları"). Geciken yoksa satır yok ([KOMISYON.md](KOMISYON.md)) |
+
+### Fatura, fiyat ve onay satırları
+
+| Satır | Kimde | Kural |
+|-------|-------|-------|
 | Faturalar (`fatura`) | Yönetici | Kontrol bekleyen fatura ya da kasadan faturalı alım (faturası yok, Aylık harcamalar'a yazılmadı; denetim E-42) varsa yapılacak, yoksa tamam. Aylık harcamalar'a yazılmışken faturası gelen kasa alımı (iki kez sayılıyor: gider kaydını silin) da sayılır. Yalnız kasa alımları varsa rozet "2 kasa alımı" ve Faturalar'daki karta götürür |
 | Ürün bağlantıları (`urun`) | Yönetici | Hammaddeye bağlanmayı bekleyen fatura ürünü varsa |
 | Fiyatı girilmemiş hammaddeler (`fiyat-yok`) | Yönetici | Paket fiyatı 0 olan etkin hammadde varsa (çoğu sayımda "Listeye ekle" ile eklenen); faturadan gelen ilk fiyatı onay bekleyen sayılmaz, o "Fiyat onayı"nda (E-06) |
@@ -53,6 +60,11 @@ bu sırayla yazılır; bölümler sırayı korur.
 | Fiyat onayı (`fiyat-onay`) | Yönetici | Onay bekleyen hammadde fiyatı varsa (Hammaddeler › Onay bekleyen fiyatlar): Paraşüt faturasında şimdikinden %40'tan fazla farklı gelen ya da fiyatı olmayan hammaddenin çarpanı faturanın kg / lt biriminden gelmeyen ilk fiyatı ("Faturadan gelen ilk fiyat, çarpanı kesin değil"; onaylanana kadar maliyette 0 ₺) |
 | Hammadde zammı (`zam`) | Yönetici | Fiyatı önerilenin altında kalan ürün varsa; metin Genel bakış ve zil ile aynı (zammın ayda kaç lira kâr götürdüğü) |
 | Kasadaki fiyatlar (`modpos`) | İkisi | Yönetici: "Kasada değişecek 3 fiyat": eski kasada elle değiştirilip Fiyatlar › Kasaya işle'de işaretlenecekler; son 48 saatte personel işaretlediyse sonuna "Ayşe dün 3 fiyatı kasada işaretledi." Bekleyen yok ama personel işareti varsa satır tamam olur ve "Son işaretlenenler"e götürür (dalga 10 §2.2). Personel (§2.2): "Eski kasada değişecek 3 fiyat; değiştirdikçe işaretleyin. En eskisi 2 gündür bekliyor.", eylem "Listeyi aç", `/panel/kasa/fiyatlar`; kontrol listelerinden sonra, zayiden önce gelir. AsilPOS'a geçiş gününden itibaren satır yalnız yöneticide: yalnız siteye bağlı olmayan, fiyatı AsilPOS günü panelde değişen ürünler sayılır, metin "AsilPOS'ta yerel ürünse orada elle değiştirip …; AsilPOS ürünü siteden alıyorsa Ürünler › Site menüsü'nde bağlayın" der (siteye bağlı ürünün fiyatını AsilPOS siteden alır). Personelde satır yok: AsilPOS'ta ürün fiyatını kasiyer değiştiremez (denetim B11) |
+
+### Sayım, kontrol listesi ve kasa raporu satırları
+
+| Satır | Kimde | Kural |
+|-------|-------|-------|
 | Geçen ayın stok sayımı (`sayim-gecen`) | İkisi | Ayın ilk 10 gününde geçen ayın sayımı yoksa ("Girilmedi") ya da yarım kaldıysa ("12 / 40", "Sayıma devam"). Geçen aya götürür. Stok sayımı ekranı da adreste ay yokken aynı kuralla (iş günü, 05:00; tamam = listedeki her kalem sayıldı) yarım kalan geçen ayı açar ve ayı adrese yazar. Personel geçen ayın sayımını yalnız bu 10 günde değiştirir; sonrası yöneticide |
 | Personelin geç sayım kaydı (`sayim-personel`) | Yönetici | Personel geçen ayın sayımını ay bittikten sonra (sonraki ayın 1'i 05:00'ten sonra; personel yalnız ilk 10 günde yazabilir) değiştirdiyse: "Ayşe, Ekim 2026 sayımını değiştirdi" · "Ay bittikten sonra 2 kayıt, 5 kalem. Geçen ayın kapanışı mal maliyetini, kârı ve bu ayın açılışını değiştirir: kontrol edin.", rozet "Kontrol et", o ayın sayımına götürür. Son kayıt son üç iş günündeyse; sonrası yalnız zilde. Kaynak işlem geçmişi (hesabı personel olan "Stok sayımı" ve "Sayım ek kalemleri" kayıtları; `src/server/data/count-alerts.ts`) |
 | Fiyatsız ek kalemler (`sayim-ek-fiyat`) | Yönetici | Bu ayın ya da geçen ayın sayımında "Listede olmayanlar"a miktarıyla girilmiş, birim fiyatı olmayan kalem varsa: "Ekim 2026: 2 ek kalemin fiyatı yok: Bulaşık deterjanı, Kağıt havlu · Birim fiyatı girilmezse kapanış stoğuna 0 ₺ girer…", rozet "2 kalem", o ayın sayımının ek kalemler bölümüne götürür. Fiyat girilince kalkar (denetim E-22). Ek kalemler şube başına: birden çok şube açıkken her ayın her şubesi ayrı ("Kasım 2026 (Marina): …"), bağlantı o şubenin sayımını açar (`&sube=`) |
@@ -61,6 +73,8 @@ bu sırayla yazılır; bölümler sırayı korur.
 | Kasa raporu (`kasa`) | İkisi | Gündüz "Akşam" (sonra), 20:00'den sonra yapılacak, gönderilince personelde "Gönderildi" (tamam), yöneticide farkı ve bütünlüğü (dünkü gibi). Personelin akşam metni günün kasasıyla: "Kapanışta eski kasadan Z raporunu alın …", AsilPOS'a geçiş gününden itibaren "Kapanışta AsilPOS'ta Günü kapat'a basın (gün sonu panele gönderilir) …" (`eveningCashText`; denetim B11) |
 | Kanalın kasası (`kanal`) | İkisi | Yalnız online kanal (laffogato.net) seçiliyken (şube ayrımı, 27 Kasım 2026; [SUBE.md](SUBE.md#şube-ayrımı-27-kasım-2026)): kasa, sayım ve zayi satırlarının yerinde tek satır "laffogato.net: kasa ve stok" · "Bu kanalın kasası ve stoğu yok: kasa raporu, sayım ve kasadaki fiyatlar şubelerde. …", rozet "Yok", "Tümü'nü göster" (`?sube=hepsi`). Önceden kanal seçiliyken Tuzla'nın kasası ve sayımı görünüyordu |
 | Ay sonu stok sayımı (`sayim-son`) | İkisi | Ayın son günü: başlamadıysa "Sayıma başla", yarıdaysa "12 / 40", bittiyse tamam (sayım formundaki "kalem sayıldı" ile aynı kural) |
+
+### Satır sırası, şube seçimi ve personelin gördüğü
 
 Personelin satır sırası: `kasa-dun`, `liste-dun`, `sayim-gecen`, `liste-*`, `modpos`, `zayi`, `kasa`, `kanal`, `sayim-son`.
 

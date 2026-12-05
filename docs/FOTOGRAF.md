@@ -98,6 +98,8 @@ yerine panelin içinde **Belgeyi çek** vizörünü açar (26 Kasım 2026):
   verilince (Permissions API'nin söylediği) kendiliğinden silinir. Bilgisayarda (ince imleç) vizör açılmaz, dosya
   seçimi kalır. Kontrol listesinin fotoğrafı vizörsüz (belge değil).
 
+### Canlı vizörün iç işleyişi
+
 Nasıl çalışır (`src/components/panel/live-camera.tsx`, `camera-shot.ts`, `scan/live.worker.ts`, saf parçalar
 `src/lib/scan/live.ts`; testler `tests/tarama-canli.test.ts`):
 
@@ -311,6 +313,9 @@ Tam yedek fotoğraf **dosyalarını** içermez, yalnız kayıtlarını ([YEDEK.m
   400" büyük olasılıkla buydu (o gün günlük API'nin hata metnini yazmıyordu).
 - İstemler `src/lib/photo-read/prompts.ts`, şemalar `schemas.ts` (açıklamalar modele gider, İngilizce). Yanıt zod ile
   doğrulanır; tutmazsa "Fotoğraftaki rakamlar güvenilir okunamadı. Elle yazın."
+
+### Kapılar, günlük kayıt ve okumanın tutarı
+
 - **Kapılar:** anahtar (`ANTHROPIC_API_KEY`), Ayarlar › Fotoğraftan okuma'daki anahtar, günlük sınır (varsayılan 40,
   yalnız fotoğraf okumaları sayılır; dolunca fotoğraf yine eklenir), fotoğraf başına 3 okuma (ucuz + güçlü iki sayılır). Vardiya'daki yazarak doldurma aynı anahtarı ve aynı aç / kapa
   ayarını kullanır ama günlük sınıra **sayılmaz** (kendi sınırı var: [VARDIYA.md](VARDIYA.md) › Yazarak doldurma).
@@ -371,6 +376,8 @@ sonra, AsilPOS'un gün sonu gelmiş gün) başka sırayla okunur (`src/server/ph
    `model = 'kod-ocr'`, tutar 0 ile yazılır; günlük sınıra, fotoğraf başına 3 okumaya ve Ayarlar kartının okuma sayısına
    sayılmaz. OCR da çalışmazsa okunuş yok (rakam uydurulmaz), karşılaştırma "okunamadı — yönetici baksın".
 
+### AsilPOS gün sonu fotoğrafında kodla okumanın güven kuralı
+
 **Güven kuralı (kod):** OCR'ın sözcük güveni 80'in altındaysa, tutar Türkçe biçimde değilse ya da etiketi seçilmiyorsa
 o rakam "low"dur; kendi içinde tutmayan satırlar (Σ ödemeler ≠ toplam, KDV oranı tutmuyor, Σ KDV ≠ toplam / TOPKDV,
 satış − iade ≠ net) hep birlikte "low" olur. Karşılaştırma kodla okunan "low" rakamı okunmamış sayar: "uyumlu" / "fark"
@@ -388,6 +395,8 @@ Kodla okunan fişte hiçbir rakam tahminle doldurulmaz:
 - Ödeme satırı (nakit, kart, yemek kartı, diğer) tanınmadıysa 0 sayılmaz (OCR etiketi kaçırmış olabilir): AsilPOS'ta da 0
   ise tutar (cihaz sıfır satırını basmaz), değilse "okunamadı". Yapay zekâ okunuşunda basılmayan satır 0 sayılmaya devam
   eder.
+
+### AsilPOS'un kendi gün sonu kâğıdı
 
 **AsilPOS'un kendi gün sonu kâğıdı** (24 Kasım 2026, Marina: fotoğraf "Z raporu" olarak tanınmadı). AsilPOS kapanışta fiş
 yazıcısından kâğıt basar (AsilPOS `src/lib/print.tsx`). Kasanın rakamlarını gören basınca önce AsilPOS'un yönetim raporu
@@ -413,6 +422,8 @@ yalnız cihazdan istenince basar.
   Z kısmı okunmaz, banka satırları batch olur (toplamı TOPLAM'ı tutmuyorsa hepsi şüpheli), karşılaştırma satırları atılır.
 - Her okuma tek günlük satırı bırakır: `[foto] okuma {photoId, kind, steps, model, documentType, ok}` (rakam ve görsel
   yok).
+
+### AsilPOS gün sonu fotoğrafı: elle girilen form, model ayarı ve çalışma ortamı
 
 **Elle girilen raporun formu** (AsilPOS gününde Düzenle, yazarkasa bölümü) aynı okuma yolunu kullanır, alanları yalnız yapay
 zekâ okunuşu doldurur (`formFailureOf`). Kodla okunduysa ya da hiç okunamadıysa form yapay zekânın hatasını eskisi gibi
@@ -560,6 +571,9 @@ npx tsx --test tests/tarama-regresyon.test.ts   # 10 küçük örnek (tests/fixt
   karakter doğruluğu (1 − düzenleme uzaklığı / uzunluk) ve tutarların (1.234,56) aynen bulunma oranı. Kategori,
   zemin, durum ve senaryo kırılımı, karar matrisi, güven eşiği (düşük güvenli kırpma "emin değil" sayılsa ne
   kazanılır, ne kaybedilir), en kötü 10 görsel; `son.json`'da her görselin bulunan köşeleri de.
+
+### Tarayıcının temel ölçümü
+
 - **Temel ölçüm** (26 Kasım 2026; çekirdek `0096e18`, `wip/tarama-cekirdek`; 96 görsel, tohum 2026): kırpılması
   gereken 76 görselde köşe başarısı **41/76 (%54)**, kaçan 10, yanlış dörtgen 25; köşe hatası ort %8,1, p90 %27,6.
   Kareyi dolduran 8 görselin 8'i kırpılmadı (6'sında "kareyi dolduruyor", 2'sinde "belge yok"), ama açık zeminde duran
@@ -591,6 +605,9 @@ npx tsx --test tests/tarama-regresyon.test.ts   # 10 küçük örnek (tests/fixt
   kırpmaların 4'ü nedensiz 0,27–0,29 güvenli; rapordaki "Güven eşiği" tablosu). A4'ün okunabilirliği düşük:
   1500×2000 fotoğrafta yazı ~10 px, kodla okuma zorlanıyor (yapay zekâ okur; tarayıcının değil ölçeğin sınırı). Yana
   dönük fişin yazısı çevrilmediği için okunmuyor.
+
+### Tarayıcının ölçüyle ayarı ve regresyon denetimi
+
 - **Ölçüyle ayar** (26 Kasım 2026, `wip/tarama-2`, çekirdek `f58341e6`; aynı 96 görsel): zayıf kategoriler tek tek
   ele alındı, her değişiklik ölçüldü, kötüleştiren geri alındı (§ 11'deki adımlar: düşük eşikli ikinci Hough, gölge
   şeridi yazı sayılmaz, alt piksel köşe, doygunluk maskesi, 8 adayda ince ayar, kâğıdın bütünü / kâğıdın kendisi,
@@ -663,7 +680,7 @@ yüklemesi ve yeniden okuması reddedilmez: fotoğraf `kasa-okc` olur, `OKC_TASK
 yazılır ve eski sayfaya **eski biçimde** yanıt döner (`kind: "kasa-pos"`, değerlerde yalnız banka gün sonu fişinden
 okunan `bankPos`, doldurma kapısı kapalıyken düşük güvenle öneri; fişte banka gün sonu yoksa PR-a'nın K.KARTI yönergesi;
 yazarkasa Z'sinin toplamı ya da kartı asla; `okcToLegacyPos`). Eski `kasa-pos` fotoğrafları ve okumaları gösterilmeye
-devam eder. Yüklemenin ve yeniden okumanın kaldırılması ayrı küçük bir PR'dır (en erken iki hafta sonra; bekleyen geç
+devam eder. Yüklemenin ve yeniden okumanın kaldırılması ayrı küçük bir değişikliktir (en erken iki hafta sonra; bekleyen geç
 raporlarda `kasa-pos` kalmadığı denetlenerek).
 
 ## 10. Dosyalar
@@ -728,6 +745,9 @@ Belge tarama.
   Kareden taşan uzun fişte kareye dayanan kenar, uzun kenarların kaçış noktasından bulunan kısa kenar yönüyle
   görüntünün içine alınır; köşesi kareden çıkmış ama iki kenarı görünen kâğıtta köşe kenarların kesişimidir (en çok
   %8 dışarıda, `MAX_OUTSIDE`; açılan sayfada dışarısı kâğıt rengiyle dolar).
+
+### Köşe oturtma, açma, doğruluk ve bilinen sınırlar
+
 - **Köşe oturtma** (`refine.ts`): kaba köşeler (kullanıcının sürüklediği, yapay zekânın 0–1000 oranlı ipucu) her kenar
   boyunca kenara dik şeritte aranan geçişe (önce içerisi aydınlık, tutmazsa tersi), RANSAC + en küçük karelerle
   oturtulur; geniş şerit (köşegenin %7,5'i), sonra dar şerit. Korumalar: destek zayıfsa, içeri kayılan şerit kâğıda

@@ -121,6 +121,9 @@ Her şube kendi Paraşüt hesabına (firmasına) bağlanabilir; şubeler aynı f
   alamaz (kayıt reddedilir). DevHub'daki dönüş adresi bütün hesaplarda aynıdır; aynı DevHub uygulaması da kullanılabilir.
 - **Yeniden "aynı" yapmak**: şubenin kendi hesabından fatura geldiyse reddedilir (faturalar sahipsiz kalır, eşitlemesi
   durur). Gelmediyse hesabın ayarları, oturumu, yarım bağlanma isteği ve eşitleme durumu aynı işlemde silinir.
+
+### Şubenin Paraşüt hesabına bağlanması ve aynı vergi numarası
+
 - **Bağlanma (OAuth)**: Bağlantı kartının düğmesi `/panel/parasut/baglan`'a POST'la `hesap=<şube>` gönderir (adreste
   `?hesap=` yok; § 2 › Kimlik). Hesap sunucuda doğrulanır ve bekleyen istekle (state, PKCE doğrulayıcısı, başlatan
   yönetici) state'e bağlı tek kullanımlık kayıtta mühürlü saklanır. Dönüşte belirteç isteğin başlatıldığı hesaba, o
@@ -149,6 +152,9 @@ Her şube kendi Paraşüt hesabına (firmasına) bağlanabilir; şubeler aynı f
     “Paraşüt hesabı bağlanmadı · Yönetici vazgeçti: aynı vergi numarası (…)”.
   - Deneme: `tests/parasut-firma.test.ts` (kurallar, metin, kaynak), `tests/parasut-hesap-db.test.ts` (aynı numara
     sorulur, vazgeç / onayla, ortak kullanıcı, okunamayan numara).
+
+### Hesaplar arası eşitleme, faturanın şubesi ve ekranlar
+
 - **Eşitleme**: sabah işi ve e-posta işinin yeniden denemesi ayarı tamam her farklı hesabı **bir kez, sırayla**
   eşitler (`syncParasutAccounts`; süre hesaplara bölünür, aynı anda tek eşitleme). Bir hesabın eşitlemesi yalnız kendi
   faturalarını ve Paraşüt'e bağlanmamış elle girilmiş / içe aktarılmış kayıtları görür (`invoiceAccountWhere`): öbür hesabın faturasını
@@ -223,6 +229,9 @@ Her şube kendi Paraşüt hesabına (firmasına) bağlanabilir; şubeler aynı f
   `Retry-After`'a uyar, 5xx'te yeniden dener. Bir eşitleme (okuma + yazma) en fazla ~45 sn sürer; süre dolarsa
   kaldığı sayfa kaydedilir ve sonraki çalışma oradan sürer. "Son fatura tarihi" imleci yalnızca tur tamamlanınca
   ilerler, böylece uzun bir ilk eşitlemede eski faturalar atlanmaz.
+
+### Faturanın tutarları ve geç girilen faturalar
+
 - **Tutarlar:** `gross_total` iskonto ve vergiler öncesi brüt, `total_discount` + `total_invoice_discount`
   iskontolar, `total_vat` KDV, `net_total` KDV dahil genel toplam. Her faturada
   `net ≈ brüt − iskontolar + KDV + ÖTV + ÖİV` sınanır; tutarsa maliyet (KDV hariç) `net − KDV` olur ve panelde
@@ -244,6 +253,9 @@ Her şube kendi Paraşüt hesabına (firmasına) bağlanabilir; şubeler aynı f
   yazılamazsa geçilir (e-faturası paneldeki başka kayıtta durduğu için gider kaybolmaz). İlk çalışma yalnız en büyük
   kimliği kaydeder (daha önce kaçanlar için "Tarihten eşitle"). Gelen e-faturalar yalnız tarihe göre listelenebildiği
   için bu tarama gider faturalarına uygulanır.
+
+### Ödeme, vade ve cari takipteki tedarikçi
+
 - **Ödeme ve vade:** `due_date` → vade. Ödendi / ödenmedi'yi **siz işaretlersiniz** (Tedarikçiler ya da Faturalar,
   [TEDARIKCILER.md](TEDARIKCILER.md)): Paraşüt'ten gelen her yeni fatura "ödenmedi" gelir, eşitleme var olan
   faturanın ödeme durumuna dokunmaz; `remaining` / `payment_status` yalnız ipucu olarak saklanır (`parasut_unpaid`,
@@ -354,7 +366,7 @@ kurallar `src/lib/parasut/araci.ts`):
 - **Deneme:** `tests/parasut-araci.test.ts` (imzasız / yanlış / eski imza 401, 409, 503, 400, 429, günlükte belirteç
   yok, kaynak), `tests/parasut-araci-db.test.ts` (gerçek Postgres: geçerli belirteç yenilenmez, bitişe yakında eşzamanlı
   iki istek tek yenileme, eşitleme istemcisi yenisini kullanır, ret ve geçici hata).
-- **Site payı ayrı PR'da** (laffogato deposu): `src/lib/invoice/parasut-client.ts` parola yolunun yerine bu ucu çağırır.
+- **Site payı ayrı değişiklikte** (laffogato deposu): `src/lib/invoice/parasut-client.ts` parola yolunun yerine bu ucu çağırır.
 
 ## 3. Çift sayım olmaz
 
@@ -484,6 +496,8 @@ Kalemler iki yerden gelir ve aynı tabloda (`parasut_bill_lines`) durur:
 Kalemler Faturalar'da faturayı açınca **Kalemler** bölümünde görünür (`GET /api/faturalar/{id}/kalemler`):
 miktar, net birim fiyat, KDV, bağlı hammadde ve bu faturadaki fiyatı (₺/kg, ₺/L, ₺/adet).
 
+### Ürünü hammaddeye bağlamak ve çarpan
+
 Ekrandaki **Ürün → hammadde bağlantıları** (yalnız mal alışı, Temizlik & Sarf ve "Diğer" kategorisindeki faturaların
 kalemleri listelenir; komisyon, kira, demirbaş, yazılım, reklam ve hizmet faturaları gelmez):
 
@@ -503,6 +517,9 @@ kalemleri listelenir; komisyon, kira, demirbaş, yazılım, reklam ve hizmet fat
   olur, paket boyu çarpan olur ve fiyat geçmişine "Paraşüt" olarak yazılır (değişim %0,5'ten küçükse yazılmaz).
   Şimdiki birim fiyattan %40'tan fazla farklı fiyat uygulanmaz, onaya düşer (5b). Bedava gelen kalem (%100 iskonto)
   miktara girer, fiyata girmez.
+
+### Bağlantı önerileri
+
 - **Öneriler** (`src/lib/product-match.ts`): aynı adlı (boyut hariç) ürün daha önce bağlandıysa o hammadde; çarpanı
   yalnız paket de aynıysa (boy ve adet) alınır, değilse addan yeniden tahmin edilir ("SÜT 1 LT" bağlıyken "SÜT 5 LT").
   Bardak ve kapak boyu (oz, cc) farklıysa ayrı üründür, önceki bağlantı önerilmez (8oz bağlıyken 14oz bardak). Bağlı
@@ -519,6 +536,9 @@ kalemleri listelenir; komisyon, kira, demirbaş, yazılım, reklam ve hizmet fat
   ayrı kutuda görünür: kaynağı, hammadde, çarpan, güveni, gerekçesi ve uyarıları; **Uygula** formu doldurur.
   **Hazır olanları bağla** önerisi ve çarpanı belli bütün bekleyenleri listeleyip tek seferde bağlar; yalnız sizin
   seçtikleriniz ve yüksek güvenli öneriler işaretli gelir.
+
+### Hammadde olmayan kalemler ve bekleyen ürünler
+
 - Hammadde olmayan kalemler (kargo, nakliye, hizmet bedeli, klişe, pompa, ekipman) bağlanmaz: **Hammadde değil**
   denince önce **nereye yazılacağı** sorulur (25 Kasım 2026): **Sarf** (Temizlik & Sarf gideri), **Demirbaş** (Kuruluş &
   Demirbaş), **Hizmet** (Hizmet gideri) ya da
@@ -614,6 +634,8 @@ e-postayı gönderir ve konuya girer), Paraşüt sayfasındaki bağlama bildirim
 onaya düştü"). Bekleyen öneri ve son 3 günde karar yoksa kartın yerinde "Onay bekleyen fiyat şu an yok" satırı durur;
 Yardım'ın `#fiyat-onayi` bağlantısı sayfanın başına değil ona iner (denetim UI-08).
 
+### Fiyat onayı: kart, önerilen çarpan ve kararlar
+
 **Kart:** şimdiki ve faturadaki birim fiyat (₺/kg, ₺/L, ₺/adet), canlı fark, tedarikçi, tarih, fatura no (Faturayı
 aç), faturadaki ürün ve çarpan, bir önceki fatura (başka tedarikçi olabilir), etkilenen ürünler (en çok değişenin
 maliyeti) ve arka arkaya benzer fiyat ("Son 2 faturada da bu fiyat"). En çok bir **Çarpanı X yap**, kanıta göre (ilk
@@ -651,6 +673,8 @@ faturadan gelmedi. Faturadaki fiyat ilk gerçek fiyat olabilir." der, rozet "tah
   alınmaz: fiyatı artık o fatura belirler, eski faturanın fiyatı yenisinin üstüne yazılmasın. Son kararlar son 3 günü
   gösterir (geçersiz kalanlar nedeniyle).
 - Toplu onay yok: her öneriye bakılsın. Bekleyen öneri kendiliğinden düşmez.
+
+### Fiyat onayı: sonraki faturalar ve bekleyen alınan miktar
 
 **Sonraki faturalar:** her en yeni fatura bir kez, her zaman hammaddenin şimdiki fiyatına göre değerlendirilir
 (`parasut.prices`): %0,5'ten az fark bekleyen öneriyi geçersiz sayar ("Daha yeni faturada fiyat aynı"); %40 ve altı
@@ -724,6 +748,9 @@ ad benzerliği tahmindir, adında hammaddenin adı geçmeyen ürüne ("PINAR TAM
   istemi (talimat, etkin hammaddeler, örnekler) önbelleğe yazılır: aynı basıştaki sonraki partiler onu önbellekten okur
   (milyon token 0,10 $). Kazancı küçük: önek ~3–7 bin token, okuması parti başına birkaç kuruş; maliyetin çoğu çıktı.
   Örnekler ve fiyatlar hemen her bağlantıda değiştiği için önbellek bir basıştan ötekine nadiren tutar.
+
+### AI önerisi: ne gönderilir, ne döner, nasıl doğrulanır
+
 - **Ne gönderilir:** etkin hammaddelerin kimliği, adı, birimi, kategorisi, paket açıklaması ve birim maliyeti; sistemin
   kendi bağlantılarından en çok **60 örnek** (ürün adı, faturadaki birim, hammadde, çarpan; önce her hammaddeden biri):
   model bu işletmenin geçmiş kararlarından öğrenir. Partideki ürünlerin adı, açıklaması, faturadaki birimi, son birim
@@ -749,6 +776,9 @@ ad benzerliği tahmindir, adında hammaddenin adı geçmeyen ürüne ("PINAR TAM
   gelir. Düğme işaretli gelecek sayıyı da yazar ("Hazır olanları bağla (6 / 18)"); pencerede **Tümünü işaretle** /
   **İşaretleri kaldır** var (anahtarsız ortamda ad benzerliği önerileri işaretsiz gelir). **Bağlantı yalnız "Bağla" ya da penceredeki onayla
   kurulur**; AI'nin söylediği hiçbir şey kendiliğinden yazılmaz.
+
+### AI önerisi: saklama, maliyet ve sınır
+
 - **Saklama:** doğrulanmış öneriler `integration_state` › `parasut.aiSuggestions`'ta: hammadde listesinin özeti (kimlik,
   ad, birim; fiyat değil) ve ürün anahtarı → öneri (önerilen hammaddenin o anki birimiyle). Ürün hâlâ bekliyorsa sayfa
   yenilenince yeniden sorulmadan gösterilir. Liste değişince (hammadde eklenince, adı, birimi ya da etkinliği değişince)

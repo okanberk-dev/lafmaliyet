@@ -34,6 +34,9 @@ ikramı panelde girilmeye ve sayılmaya devam eder; Marina'nın gün sonu yalnı
   geç kayıt isteği onaylanır; o günün ikramı paneldekidir. Gün sonu sonradan gelirse AsilPOS'unki sayılır, panelinki
   "sayılmıyor" olur. Yazma kuralı okuma kuralıyla aynı (`productIkramClosed`, `panelWasteCounts`).
 - **Hammadde ikramı** (ör. personele süt) ve **zayi** panelde kalır, her zaman sayılır.
+
+### AsilPOS'ta zayi ve iptal, gün listesi ve öteki ekranlar
+
 - **AsilPOS'ta zayi yazılan kalem** (kasada "Zayi yaz" / "Zayi kapat") aynı listede gelir, nedeni "Zayi: " ile başlar
   (AsilPOS `compReasonText`): **zayi** olarak sayılır, ikram değil (Tutarlılık'ın zayi sütunu, ay özetinin Zayi'si, kasa
   özetinin zayi satırı). "Ödenmez: …" (personel yemeği, patron hesabı) ikramdır. Panelde de aynı gün aynı ürün zayi
