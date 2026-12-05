@@ -53,7 +53,7 @@ sözleşmesi), #295 (kasa KALANLAR sadeleşti), #296 (kasa KALANLAR öğle durum
 
 | PR | İş | Sürüm | Durum |
 | --- | --- | --- | --- |
-| panel #399 | Eksik sayımda dönem sessizce uzamaz (yöneticiye bildirim) + 2b küçükleri (§4 satır 2) | 0.55.1 | PR açık, CI ve inceleme bekliyor |
+| panel #400 | Hesap kuralı sürüm 3'ün üç açık noktası doğrulandı (§4 satır 5; yalnız belge) | — | PR açık, CI bekliyor |
 
 **Oturumlar:** AsilPOS Uzaktan oturumu **kapalı** (parola sahipte; ajan girmez). Yönetim konsolu oturumu açık (kasa
 güncellemesi oradan; konsol hesabının panele girişi yok). Durum e-postası Chrome'da Gmail bağlı olmadığı için gönderilemiyor.
@@ -153,18 +153,19 @@ Her iş: uygula → (gerekirse) bağımsız inceleme → düzelt → fark okunur
 beklemez, tek rapor verir; CI'ı ana oturum izler. Effort: koordinasyon ve salt okuma medium, canlıya/paraya/stok değerine
 dokunan iş high, inceleme xhigh.
 
-**Şimdi sürenler:** satır 2 (eksik sayım bildirimi ve 2b küçükleri; PR #399 açık).
+**Şimdi sürenler:** yok.
 
 **Pazartesi 7 Aralık 08:00'den sonra, sırayla (alt ajana verilir):**
 
 | # | İş | Boy | Effort | Not |
 | --- | --- | --- | --- | --- |
 | 1b | 6-3b'den kalan küçük artıklar (inceleme notu, #398; 6-3b birleşti, 0.55.0, 5 Ara): (a) geri yükleme istisnası (aynı işlemde eklenen döneme hareket) işlem-yerel `stok_defteri.eklenen_donem_<id>` ayarıyla elle de açılabiliyor; kasıtlı SQL kapsam dışı, istenirse geri yüklemenin kendi işaretiyle daraltılır. (b) "Yalnız son mühürlü dönem" ve "fotoğraf şart" yalnız uygulamada denetleniyor, veritabanında ikinci güvence yok. (c) Sayım damgası birim ailesi ve fiyat kaynağı değişikliğini kapsamıyor (kısa pencere) | küçük | medium | Stok defteri dosyaları; satır 2'nin PR'ı birleştikten sonra |
-| 2 | "Eksik sayımda dönem sessizce uzar" + 2b küçükleri | küçük–orta | high | **PR #399 açık (0.55.1; göç yok), CI ve inceleme bekliyor.** Yapılanlar: kesinleşmiş ama eksik sayımda sabah işi yöneticilere var olan bildirim yoluyla bildirir (anahtar `stok-eksik:<dönem>:<ay>`: dönem ve ay başına bir kez; işlem geçmişi ve not yalnız ilk sabah; hata değil); iki şube aynı sabah engellenirse tek kısa satır (zilin 200'üne sığar), zil/e-posta/iş satırı bölüm ya da sözcük sınırında keser; yazım tamamlanıp yanıt koparsa mühür ve açılış dondurma yeniden okunur, yazıldıysa adım başarı (plan §18 "Eksik sayım bildirimi ve 2b artıkları"). 1b ile aynı dosyalar: biri birleşmeden öbürü başlamaz |
+| 2 | "Eksik sayımda dönem sessizce uzar" + 2b küçükleri | — | — | **#399 birleşti, 0.55.1, 5 Ara** ✓ |
 | 3 | Paraşüt: kapalı aya yeni/güncellenen fatura yazımı (araştırmada `retire`'ın kapalı ayı denetlediği görüldü; bu yazım ayrıca doğrulanmadı; DEVAM › Bilinen açıklar) | orta | high | Para; bağımsız inceleme |
-| 5 | Hesap kuralı sürüm 3'ün doğrulanmamış üç noktası (DEVAM › Bilinen açıklar) | küçük | medium | Salt okunur |
+| 5 | **Hesap kuralı sürüm 3'ün üç noktası doğrulandı ✓** (5 Aralık; DEVAM › Bilinen açıklar): (1) bordro ayarı kapalı sürüm 3 ayını kaydırabilir ama bugün yazan kod yok, #7 kilidi de eklemeli; (2) Ayarlar cümlesi, AYARLAR §7 ve SUBE kayıt tablosu eski (düzeltmesi 5b); (3) süren ayda Tümü − Σ şube hücre başına en çok 1 kuruş, personel bölümü ve kârda 2 kuruşa çıkabilir; hata değil | — | — | Kalanı 5b ve #7'de |
+| 5b | Sürüm 3 metinleri: (a) Ayarlar › Personel yemek kartı kartındaki SGK cümlesi (`src/app/panel/ayarlar/settings-client.tsx`) sürüm 3 ayında da "Gelir-gider ve Maaşlar o oranla hesaplar" ve "İşveren SGK bu ay %…" der, o ayda oran kullanılmaz; SGK uyarısı (`sgkOffLegal`) Maaşlar'ın tersine sürüm 3 aylarını dışlamaz: örnek, Aralık 2026'da Maaşlar'daki oran %15,75 kaldıysa Ayarlar "Maaşlar › SGK oranları'nda Aralık 2026 seçip %19,75 girin" der, oysa o ay orada salt okunur. Para etkisi yok (yanlış yönlendirme). (b) `docs/AYARLAR.md` §7 "kayıt bunu henüz reddetmiyor" → Maaşlar kaydı reddediyor (PR 10-b, `src/server/staff-legal-lock.ts`); bölüm/kâr 2 kuruş notu. (c) `docs/SUBE.md` "Yazarken hangi şube" Personel satırına kapanmış sürüm 3 ayı kilidi. Sonra `npm run asistan:bilgi` (asistan bilgisinde aynı eski cümle) | küçük | medium | (a) `src/` değişir: düzeltme sürümü |
 | 6 | Kasanın panelden beklediği paylar: K7'nin kalanı (gün sonu `urunId`), A3 ("Asil yönetim panelinde aç" ürün kartına), Ş-E6 `ozellikler.garson`, KASA-24S `openingCorrection`, KT1 Z fotoğrafı eksik notu, TERİM-1 | küçük | medium | Önce salt okunur denetim (hangisi yapılmış doğrulanmadı), sonra kalanlar |
-| 7 | Nakit planının üç eski Vergi ayarını Ayarlar › Personel'e taşımak (YAPILACAKLAR) | küçük–orta | high | Para; bağımsız inceleme |
+| 7 | Nakit planının üç eski Vergi ayarını Ayarlar › Personel'e taşımak (YAPILACAKLAR) | küçük–orta | high | Para; bağımsız inceleme. Yazan eklenince kapanmış sürüm 3 aylarının kilidi de (hesap dönemi başı ve SGK elle değeri o ayların bordrosunu değiştirir; DEVAM › Bilinen açıklar) |
 | 8 | P6: sabit listeler ekrandan düzenlenebilsin (DEVAM › P6) | orta | medium | Göçlü |
 | 9 | AS1-3 asistan işlem dalgası (`docs/planlar/asistan-2.md`) · PEL-3b asistana dosya ekleme, yalnız yönetici · L9-b ölü yollar (`docs/planlar/SADELESTIRME.md` §A) | büyük · küçük–orta · orta | high · high · medium | PEL-3b'de dosya üçüncü tarafa gider: bağımsız inceleme |
 | 10 | ŞUBE-SABİTLE'nin siteye toplu yazımı | orta | high | #392 girdikten sonra (aynı fiyat alanı) |
