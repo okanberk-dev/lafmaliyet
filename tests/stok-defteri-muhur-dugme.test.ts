@@ -9,12 +9,17 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { dailyOutcome, stepTexts, stokDefteriStep, type LedgerDailyBranchLite } from "../src/lib/job-health";
+import { cut, dailyOutcome, stepTexts, stokDefteriStep, type LedgerDailyBranchLite } from "../src/lib/job-health";
 import {
+  incompleteSealKey,
+  incompleteSealNote,
+  incompleteSealNotice,
   lastSealedNote,
   LEDGER_AUTO_SEALER,
   ledgerWorkByDate,
+  overdueCountMonth,
   sealBlockedShort,
+  sealBlockedShortMany,
   sealBlockedText,
   sealButtonIssue,
   sealConfirmText,
@@ -202,6 +207,88 @@ test("iş satırı: önce hatalar, notlar ayrı (Bilgi); yalnız not varsa ileti
   assert.deepEqual(stepTexts({ stokDefteri: "frozen" }), ["Stok defteri: açılış sayımı kesinleşti"]);
   assert.deepEqual(stepTexts({ stokDefteri: "late" }), ["Stok defteri: süre yetmedi, sonraki koşuda"]);
   assert.deepEqual(stepTexts({ stokDefteri: "error" }), ["Stok defteri hata"]);
+});
+
+test("iki şube aynı sabah engellenirse engeller tek kısa satır: zilin 200'ü içinde, ne yapılacağı kesilmez; çok uzunsa yalnız şube adları", () => {
+  const ok = { code: "ok" };
+  const base = { sync: { code: "today" }, digest: { code: "sent" }, reminders: ok, karaoke: ok, menu: ok, sales: ok };
+  const tb = { from: "Tuzla", date: "2026-12-15", more: 12 };
+  const mb = { from: "Marina", date: "2026-12-16", more: 0 };
+  const step = stokDefteriStep({
+    branches: [
+      b("Marina", { blocked: sealBlockedText(tb), blockedShort: sealBlockedShort(tb), blocker: tb }),
+      b("Tuzla", { blocked: sealBlockedText(mb), blockedShort: sealBlockedShort(mb), blocker: mb }),
+    ],
+  })!;
+  // Şube ve transferin günü; gönderen şube ve uzun açıklama notta
+  const joint = "dönem mühürlenemiyor, gelen transferin maliyeti okunamıyor: Marina 15.12.2026 (+12), Tuzla 16.12.2026. Transfer iptal edilince mühürlenir (Mal girişi › Son kayıtlar).";
+  assert.deepEqual(step, { code: "error", error: joint, note: `Marina: engel: ${sealBlockedText(tb)} · Tuzla: engel: ${sealBlockedText(mb)}` });
+  const msg = dailyOutcome({ ...base, stokDefteri: step }).message!;
+  assert.ok(`Stok defteri: ${joint}`.length <= 200, `${`Stok defteri: ${joint}`.length} karakter`);
+  // Zilin kestiği metin (200): hata bütün, notlar " — " sınırında düşer, sözcük ortasında kesilmez
+  assert.equal(cut(msg, 200), `Stok defteri: ${joint} …`);
+  assert.equal(cut(msg, 300).startsWith(`Stok defteri: ${joint}`), true);
+  // Bir şubede hata da varsa ayrı kalır
+  const withError = stokDefteriStep({
+    branches: [b("Marina", { blocked: "x", blockedShort: "y", blocker: tb }), b("Tuzla", { blocked: "z", blockedShort: "w", blocker: mb, error: "bağlantı koptu" })],
+  })!;
+  assert.equal(withError.error, `${sealBlockedShortMany([{ branch: "Marina", blocker: tb }, { branch: "Tuzla", blocker: mb }])} · Tuzla: hata: bağlantı koptu`);
+  // Tek şube: eski satır aynen (şube adıyla)
+  assert.equal(stokDefteriStep({ branches: [b("Marina", { blocked: "x", blockedShort: sealBlockedShort(tb), blocker: tb })] })!.error, `Marina: ${sealBlockedShort(tb)}`);
+  // Üç şube: günler sığmazsa yalnız şube adları; adlar da sığmazsa şube sayısı. Sonu her zaman "ne yapılacağı"
+  const three = ["Tuzla", "Marina", "Moda"].map((branch, i) => ({ branch, blocker: { from: "Tuzla", date: `2026-12-1${i}`, more: 10 + i } }));
+  assert.equal(
+    sealBlockedShortMany(three),
+    "dönem mühürlenemiyor, gelen transferin maliyeti okunamıyor: 3 şube (Tuzla, Marina, Moda). Transfer iptal edilince mühürlenir (Mal girişi › Son kayıtlar).",
+  );
+  const long = [
+    { branch: "Bağdat Caddesi Kalamış Şubesi", blocker: { from: "Kadıköy Moda Sahil Şubesi", date: "2026-12-15", more: 3 } },
+    { branch: "Kadıköy Moda Sahil Şubesi", blocker: { from: "Bağdat Caddesi Kalamış Şubesi", date: "2026-12-16", more: 0 } },
+  ];
+  const short = sealBlockedShortMany(long);
+  assert.equal(short, "dönem mühürlenemiyor, gelen transferin maliyeti okunamıyor: 2 şube (ayrıntı Günlük işler'de). Transfer iptal edilince mühürlenir (Mal girişi › Son kayıtlar).");
+  assert.ok(`Stok defteri: ${short}`.length <= 200);
+});
+
+test("okunur kesme: bölüm sınırında, yoksa cümle sonunda, yoksa sözcük arasında; boşluksuz metin sert kesilir; sınır aşılmaz", () => {
+  assert.equal(cut("kısa", 200), "kısa");
+  const parts = `${"a".repeat(120)} — Bilgi: ${"b ".repeat(60)}`;
+  assert.equal(cut(parts, 200), `${"a".repeat(120)} …`);
+  const steps = `Menü: ${"c".repeat(100)} · Stok defteri: ${"d ".repeat(80)}`;
+  assert.equal(cut(steps, 200), `Menü: ${"c".repeat(100)} …`);
+  const words = `${"kelime ".repeat(40)}`;
+  const w = cut(words, 200);
+  assert.ok(w.length <= 200 && w.endsWith("kelime …"), w);
+  assert.equal(cut("x".repeat(400), 200), `${"x".repeat(199)}…`);
+  for (const n of [200, 300, 500]) for (const v of [parts, steps, words, "y".repeat(900)]) assert.ok(cut(v, n).length <= n);
+});
+
+test("eksik sayımda uzayan dönem: kesinleşmiş ayların en yenisi, bildirim ve not metni, anahtar dönem ve ay başına", () => {
+  // Açılış Kasım; 5 Ocak: Aralık kesinleşmedi (11 Ocak) → yok; 11 Ocak: Aralık; 11 Şubat: Ocak (Aralık da eksikti, en yenisi)
+  assert.equal(overdueCountMonth({ openingMonth: "2026-11", today: "2027-01-05", closedMonths: [] }), null);
+  assert.equal(overdueCountMonth({ openingMonth: "2026-11", today: "2027-01-11", closedMonths: [] }), "2026-12");
+  assert.equal(overdueCountMonth({ openingMonth: "2026-11", today: "2027-02-11", closedMonths: [] }), "2027-01");
+  // Dönem kapanışı ile kapanan ay 11'inden önce kesinleşir
+  assert.equal(overdueCountMonth({ openingMonth: "2026-11", today: "2027-01-04", closedMonths: ["2026-12"] }), "2026-12");
+  // Süren ay hiçbir zaman (kapalı işaretli olsa da)
+  assert.equal(overdueCountMonth({ openingMonth: "2026-11", today: "2026-12-20", closedMonths: ["2026-12"] }), null);
+  const x = { periodId: 7, openingMonth: "2026-11", month: "2026-12", counted: 65, total: 109 };
+  assert.equal(incompleteSealKey(x), "stok-eksik:7:2026-12");
+  assert.notEqual(incompleteSealKey({ ...x, month: "2027-01" }), incompleteSealKey(x), "sonraki ay ayrı bildirim");
+  assert.deepEqual(incompleteSealNotice("Tuzla", x), {
+    title: "Tuzla: Aralık 2026 sayımı eksik, stok dönemi mühürlenmedi",
+    body: "Aralık 2026 sayımında 65 / 109 kalem sayıldı. Dönem (Kasım 2026 sayımından beri açık) ilk tam ay sonu sayımıyla mühürlenir; sayım tamamlanmazsa sonraki aya uzar. Ayrıntı Eldeki stok'ta.",
+  });
+  assert.equal(incompleteSealNotice("Marina", { ...x, counted: 0, total: 0 }).body.startsWith("Sayım listesi boş. Dönem"), true);
+  assert.equal(incompleteSealNote(x), "Aralık 2026 sayımı eksik (65 / 109 kalem sayıldı): dönem mühürlenmedi, sonraki tam ay sonu sayımına uzar; yöneticilere bildirim gönderildi");
+  // Adım: not (hata değil, iş tamam); Tuzla ve Marina ayrı; mühür önceliklidir
+  const ext = { month: "2026-12", counted: 65, total: 109 };
+  assert.deepEqual(stokDefteriStep({ branches: [b("Marina"), b("Tuzla", { extended: ext })] }), { code: "extended", note: `Tuzla: ${incompleteSealNote(ext)}` });
+  assert.equal(stokDefteriStep({ branches: [b("Marina", { sealed: "2026-12" }), b("Tuzla", { extended: ext })] })!.code, "sealed");
+  const ok = { code: "ok" };
+  const out = dailyOutcome({ sync: { code: "today" }, digest: { code: "sent" }, reminders: ok, karaoke: ok, menu: ok, sales: ok, stokDefteri: { code: "extended", note: "n" } });
+  assert.equal(out.status, "ok");
+  assert.deepEqual(stepTexts({ stokDefteri: "extended" }), ["Stok defteri: sayım eksik, dönem mühürlenmedi"]);
 });
 
 test("kaynak: sabah işi adımı Paraşüt'ten sonra ve extras()'ın dışında bir kez başlatır; personel dalı mühürden söz etmez (K9)", () => {

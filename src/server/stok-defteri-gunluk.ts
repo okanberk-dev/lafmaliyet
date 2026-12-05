@@ -6,7 +6,17 @@ import { BRANCH_PARAM } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { monthLabel } from "@/lib/format";
 import { jobErrorEntry } from "@/lib/error-log";
-import { ledgerWorkByDate, OPENING_WRITE_FAILED_TEXT, SEAL_READ_FAILED_TEXT, sealBlockedShort, STOCK_LEDGER_PATH } from "@/lib/stok-defteri";
+import {
+  incompleteSealKey,
+  incompleteSealNotice,
+  ledgerWorkByDate,
+  OPENING_WRITE_FAILED_TEXT,
+  SEAL_READ_FAILED_TEXT,
+  sealBlockedShort,
+  STOCK_LEDGER_PATH,
+  type LedgerIncomplete,
+  type SealBlocker,
+} from "@/lib/stok-defteri";
 import { logActivity } from "@/server/actions/log";
 import { listBranches } from "@/server/branches";
 import { loadClosedPeriods } from "@/server/closed-period";
@@ -32,6 +42,10 @@ import { UserError } from "@/server/user-error";
  * Mührün `bekliyor` türleri (src/lib/stok-defteri/muhur.ts SealWait): `kesinlesmedi` olağandır, yazılmaz; `gecici` (yarış, kilit
  * süresi) not olur, ertesi sabah yeniden bakılır; `engel` (maliyeti okunamayan transfer: kendiliğinden çözülmez, o transfer
  * iptal edilince kalkar) adımı HATA yapar (iş "kısmen": zil ve e-posta). Aynı koşuda yeniden denenmez.
+ *
+ * Eksik sayımda dönem sessizce uzamaz: kapatan tam sayım yok ama açılıştan sonra sayımı kesinleşmiş (eksik) bir ay varsa
+ * (`kesinlesmedi` + `incomplete`) yöneticilere aynı yolla bildirim gider, dönem ve ay başına BİR KEZ (anahtar
+ * `stok-eksik:<dönem>:<ay>`; sonraki sabahlar kayıt zaten var, ne bildirim ne işlem geçmişi ne not). Hata değil: adımın notu.
  *
  * Şubeler birbirinden yalıtıktır ve sırayla, şube kimliği sırasıyla işlenir: birinin hatası ya da bekleyişi öbürünü durdurmaz
  * (Tuzla ve Marina ayrı). Yazılan her açılış ve mühür işlem geçmişine "Sistem" adıyla düşer ve yöneticilere bildirim gider
@@ -59,6 +73,10 @@ export interface LedgerDailyBranch {
   blocked: string | null;
   /** Engelin kısa satırı (adımın hatası: zil ve e-posta keser; ne olduğu ve ne yapılacağı, şube adı hariç) */
   blockedShort: string | null;
+  /** Engelin yapılandırılmış hâli (iki şube aynı sabah engellenirse adım tek kısa satır yazar) */
+  blocker: SealBlocker | null;
+  /** Eksik sayımda uzayan dönem: yalnız bildirimin bu koşuda İLK kez gittiği sabah (sonraki sabahlar null) */
+  extended: Pick<LedgerIncomplete, "month" | "counted" | "total"> | null;
   /** Yapılacak iş vardı ama süre başlatmaya yetmedi (not, sonraki koşuda) */
   late: boolean;
   /** Şu an sürmekte olan iş (bitince null): adım beklenmeden yazılırsa hangi işin sürdüğü */
@@ -97,7 +115,7 @@ export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt
     if (!work.freeze && !work.seal) continue;
     const { branchId } = row;
     const name = names.get(branchId) ?? branchId;
-    const out: LedgerDailyBranch = { branchId, branch: name, frozen: null, sealed: null, next: null, waiting: null, blocked: null, blockedShort: null, late: false, busy: null, error: null };
+    const out: LedgerDailyBranch = { branchId, branch: name, frozen: null, sealed: null, next: null, waiting: null, blocked: null, blockedShort: null, blocker: null, extended: null, late: false, busy: null, error: null };
     run.branches.push(out);
     let stage: "acilis" | "muhur" = "acilis";
     try {
@@ -148,10 +166,24 @@ export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt
       } else if (res.status === "bekliyor" && res.wait === "engel") {
         out.blocked = res.reason;
         out.blockedShort = sealBlockedShort(res.blocker);
+        out.blocker = res.blocker;
       } else if (res.status === "bekliyor" && res.wait === "gecici") {
         out.waiting = res.reason;
+      } else if (res.status === "bekliyor" && res.wait === "kesinlesmedi" && res.incomplete) {
+        // Sayımı kesinleşmiş ama eksik ay: dönem uzar. Ay başına bir bildirim; işlem geçmişi ve not yalnız ilk sabah
+        const x = res.incomplete;
+        const notice = incompleteSealNotice(name, x);
+        const sent = await announce(db, {
+          branchId,
+          key: incompleteSealKey(x),
+          action: "Sürekli stok dönemi mühürlenmedi (eksik sayım)",
+          detail: `${name} · ${monthLabel(x.month)} sayımı ${x.counted} / ${x.total} kalem; dönem ${monthLabel(x.openingMonth)} sayımından beri açık (günlük iş)`,
+          ...notice,
+          once: true,
+        });
+        if (sent) out.extended = { month: x.month, counted: x.counted, total: x.total };
       }
-      // `kesinlesmedi` ve `yok`: olağan, yazılmaz
+      // `kesinlesmedi` (eksik ay yok) ve `yok`: olağan, yazılmaz
     } catch (e) {
       // Veritabanı hatası (okuma ya da yazım): iletisi SQL'i ve parametreleri (özet, açılış JSON'u) taşır; zile ve e-postaya
       // kısa sade satır gider, tam hata yalnız sunucu günlüğüne. Mührün yazım hatası sealLedgerPeriod'dan zaten sade iletiyle
@@ -181,14 +213,20 @@ function isDbError(e: unknown): boolean {
  * kaydı `notification_log`, Ödemeler › Son gönderimler'de görünür; etkin yöneticilerin bildirim açık cihazlarına, hatırlatıcı
  * konusuyla telefon bildirimi). Kayıt anahtarı dönem başınadır: aynı dönem için ikinci bildirim gitmez (kayıt bu yüzden
  * bildirimden ÖNCE yazılır). Bildirim hata verirse ya da hiçbir cihaza gidemezse kayıt `ok: false` ve nedeniyle güncellenir
- * (Son gönderimler "gitti" demesin). Hata fırlatmaz: düşerse günlüğe yazılır, açılış ya da mühür başarı sayılır
+ * (Son gönderimler "gitti" demesin). Hata fırlatmaz: düşerse günlüğe yazılır, açılış ya da mühür başarı sayılır.
+ *
+ * `once` (her sabah yeniden denk gelen durum: eksik sayım): işlem geçmişi de yalnız kayıt bu koşuda alınınca yazılır (her sabah
+ * yeni satır olmasın). Açılış ve mühür bir kez olur: geçmişe kayıttan bağımsız yazılır. Kayıt bu koşuda alındıysa true
  */
-async function announce(db: DB, a: { branchId: string; key: string; action: string; detail: string; title: string; body: string }): Promise<void> {
-  try {
-    await logActivity(null, a.action, a.detail, { branchId: a.branchId });
-  } catch (e) {
-    console.error("[stok-defteri] günlük iş: işlem geçmişine yazılamadı", { branchId: a.branchId, error: (e as Error).message });
-  }
+async function announce(db: DB, a: { branchId: string; key: string; action: string; detail: string; title: string; body: string; once?: boolean }): Promise<boolean> {
+  const log = async () => {
+    try {
+      await logActivity(null, a.action, a.detail, { branchId: a.branchId });
+    } catch (e) {
+      console.error("[stok-defteri] günlük iş: işlem geçmişine yazılamadı", { branchId: a.branchId, error: (e as Error).message });
+    }
+  };
+  if (!a.once) await log();
   let claimed: { id: number } | undefined;
   try {
     [claimed] = await db
@@ -196,12 +234,13 @@ async function announce(db: DB, a: { branchId: string; key: string; action: stri
       .values({ key: a.key, channel: "push", subject: a.title, recipients: "(yöneticiler)", ok: true, branchId: a.branchId })
       .onConflictDoNothing()
       .returning({ id: s.notificationLog.id });
-    if (!claimed) return;
+    if (!claimed) return false;
+    if (a.once) await log();
     const admins = await db
       .select({ id: s.users.id })
       .from(s.users)
       .where(and(eq(s.users.role, "admin"), eq(s.users.active, true)));
-    if (!admins.length) return;
+    if (!admins.length) return true;
     const url = `${STOCK_LEDGER_PATH}?${BRANCH_PARAM}=${encodeURIComponent(a.branchId)}`;
     const r = await sendPush("reminders", { kind: "reminders", title: a.title, body: a.body, url, tag: a.key }, { userIds: admins.map((u) => u.id), ttl: 24 * 3600, urgency: "normal" });
     if (r.failed > 0 && r.sent === 0) await markFailed(db, claimed.id, `${r.failed} cihaza gönderilemedi`);
@@ -210,6 +249,7 @@ async function announce(db: DB, a: { branchId: string; key: string; action: stri
     console.error("[stok-defteri] günlük iş: bildirim gönderilemedi", { branchId: a.branchId, error });
     if (claimed) await markFailed(db, claimed.id, error);
   }
+  return !!claimed;
 }
 
 /** Bildirim kaydını gitmedi olarak işaretler (hata fırlatmaz: kayıt da yazılamazsa yalnız günlüğe) */

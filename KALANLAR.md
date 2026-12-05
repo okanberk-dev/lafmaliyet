@@ -1,4 +1,4 @@
-# Kalanlar (5 Aralık 2026, 15:49)
+# Kalanlar (5 Aralık 2026, 17:55)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §4'teki sıradan devam et.
 Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır (§2). Tarihçe burada tutulmaz:
@@ -29,15 +29,16 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 `df -h`). `gh` ve `vercel` bu Mac'te açık (kapsam `okans-projects-fcf7250e`); yerel Postgres `postgres://localhost/postgres`
 (canlı kopya `lm_yedek_prova`). Kasada ayrıca `AGENTS.md`, `docs/KALANLAR.md`; sitede CLAUDE.md › Çalışma Kuralları.
 
-## 1. Durum (5 Aralık 2026, 15:49)
+## 1. Durum (5 Aralık 2026, 17:55)
 
-**Sürümler:** panel main **0.54.3** (göç 0121); kasa main ve güncelleme kanalı **0.33.3**; site **0.8.1**; lafmobil #52.
+**Sürümler:** panel main **0.55.0** (göç 0122); kasa main ve güncelleme kanalı **0.33.3**; site **0.8.1**; lafmobil #52.
 Ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde. 0.54.0 ve 0.54.1'in canlı doğrulaması günlükte (DURUM.md).
 
 **Bugün birleşenler:** panel #383 (stok mührü 2b, 0.51.0), #387 (gün sonu e-postaları WhatsApp metninin düzeninde, 0.52.0),
 #391 (asistanın stok araçları, 0.53.0), #390 (mühürlü dönem koruması 6-3a, 0.54.0), #392 (bağlarken Marina'nın kendi fiyatı korunur,
 0.54.1), #395 (alıcı listesi girilmemiş yeni şubenin kasa raporu Tuzla'nın alıcılarına gitmiyor, panelde uyarı, 0.54.2),
-#396 (Paraşüt aktarımı faturayı kalemleriyle tek işlemde yazar, stok mührü kilit içinde faturaları yeniden okur, 0.54.3), belgeler #384–#386, #388 (KS1 tasarımı),
+#396 (Paraşüt aktarımı faturayı kalemleriyle tek işlemde yazar, stok mührü kilit içinde faturaları yeniden okur, 0.54.3), #398 (stok
+dönemi "Yeniden mühürle" ve mührün girdi fotoğrafı, ST1-6 6-3b, 0.55.0, göç 0122), belgeler #384–#386, #388 (KS1 tasarımı), #397,
 #389 (hesap sözleşmesi yeni adla); kasa #291 (0.33.1), #292 (0.33.2), #293 ("Kısmen ödendi" fuşya, 0.33.3), #294 (hesap
 sözleşmesi), #295 (kasa KALANLAR sadeleşti), #296 (kasa KALANLAR öğle durumu).
 
@@ -52,7 +53,7 @@ sözleşmesi), #295 (kasa KALANLAR sadeleşti), #296 (kasa KALANLAR öğle durum
 
 | PR | İş | Sürüm | Durum |
 | --- | --- | --- | --- |
-| panel #398 | ST1-6 6-3b "Yeniden mühürle" (göç 0122) | 0.55.0 | PR açık, inceleme bekliyor |
+| panel (bu PR, dal `st1-eksik-sayim`) | Eksik sayımda dönem sessizce uzamaz (yöneticiye bildirim) + 2b küçükleri (§4 satır 2) | 0.55.1 | PR açık, CI ve inceleme bekliyor |
 
 **Oturumlar:** AsilPOS Uzaktan oturumu **kapalı** (parola sahipte; ajan girmez). Yönetim konsolu oturumu açık (kasa
 güncellemesi oradan; konsol hesabının panele girişi yok). Durum e-postası Chrome'da Gmail bağlı olmadığı için gönderilemiyor.
@@ -152,15 +153,14 @@ Her iş: uygula → (gerekirse) bağımsız inceleme → düzelt → fark okunur
 beklemez, tek rapor verir; CI'ı ana oturum izler. Effort: koordinasyon ve salt okuma medium, canlıya/paraya/stok değerine
 dokunan iş high, inceleme xhigh.
 
-**Şimdi sürenler:** yok.
+**Şimdi sürenler:** satır 2 (eksik sayım bildirimi ve 2b küçükleri; PR açık).
 
 **Pazartesi 7 Aralık 08:00'den sonra, sırayla (alt ajana verilir):**
 
 | # | İş | Boy | Effort | Not |
 | --- | --- | --- | --- | --- |
-| 1 | **ST1-6 6-3b "Yeniden mühürle"** ve "Sayım mühürden sonra değişti" kartı | büyük | high (inceleme xhigh) | **PR #398 açık, inceleme bekliyor (0.55.0; göç 0122).** İlk mühürden (en erken 1 Ocak 2027) önce canlıda olmalı. Yapılanlar: mühürde girdi fotoğrafı (ayrı, tetikle değişmez kolon), yeniden mühür yalnız sayımı değişen kaleme ek fark satırı yazar, yalnız şubenin son mühürlü dönemi, zincir ve kendiliğinden yeniden mühür yok, `loadLedgerInflows` ile kilit içinde yeniden okuma (#396), transfer çiftinde iki şubenin kilidi (`docs/planlar/surekli-stok.md` §18 "Dilim 6-3b", DEVAM › 6-3b). #390 ve #396'dan kalanlar yapıldı ✓: okuma hatası artık "veri okunamadı" diyor; oturum düzeyi `set_config` geçmez (izin aynı işlemdeki yeniden mühür kaydına bağlı); mühürlü döneme izinsiz hareket ekleme ve durduruldu → açık/mühürlü geçişleri tetikte reddedilir; sabah işinin mühür hatası uygulamanın hata kaydına düşer (parametresiz). Sırada: bağımsız inceleme, göçün canlı kopyada denenmesi, birleştirme (gün sonu saatleri dışında) |
-| 1b | 6-3b'den kalan küçük artıklar (inceleme notu, #398): (a) geri yükleme istisnası (aynı işlemde eklenen döneme hareket) işlem-yerel `stok_defteri.eklenen_donem_<id>` ayarıyla elle de açılabiliyor; kasıtlı SQL kapsam dışı, istenirse geri yüklemenin kendi işaretiyle daraltılır. (b) "Yalnız son mühürlü dönem" ve "fotoğraf şart" yalnız uygulamada denetleniyor, veritabanında ikinci güvence yok. (c) Sayım damgası birim ailesi ve fiyat kaynağı değişikliğini kapsamıyor (kısa pencere) | küçük | medium | 6-3b birleştikten sonra; stok defteri dosyaları |
-| 2 | "Eksik sayımda dönem sessizce uzar" (kart söyler, bildirim yok; ayrı iş) + 2b küçükleri: iki şube aynı sabah engellenirse kısa satırlar 200 karakteri aşar; yazım tamamlanıp yanıt koparsa adım "hata" görünür | küçük–orta | high | Stok defteri dosyaları; 6-3b ile aynı anda yazılmaz |
+| 1b | 6-3b'den kalan küçük artıklar (inceleme notu, #398; 6-3b birleşti, 0.55.0, 5 Ara): (a) geri yükleme istisnası (aynı işlemde eklenen döneme hareket) işlem-yerel `stok_defteri.eklenen_donem_<id>` ayarıyla elle de açılabiliyor; kasıtlı SQL kapsam dışı, istenirse geri yüklemenin kendi işaretiyle daraltılır. (b) "Yalnız son mühürlü dönem" ve "fotoğraf şart" yalnız uygulamada denetleniyor, veritabanında ikinci güvence yok. (c) Sayım damgası birim ailesi ve fiyat kaynağı değişikliğini kapsamıyor (kısa pencere) | küçük | medium | Stok defteri dosyaları; satır 2'nin PR'ı birleştikten sonra |
+| 2 | "Eksik sayımda dönem sessizce uzar" + 2b küçükleri | küçük–orta | high | **PR açık (dal `st1-eksik-sayim`, 0.55.1; göç yok), CI ve inceleme bekliyor.** Yapılanlar: kesinleşmiş ama eksik sayımda sabah işi yöneticilere var olan bildirim yoluyla bildirir (anahtar `stok-eksik:<dönem>:<ay>`: dönem ve ay başına bir kez; işlem geçmişi ve not yalnız ilk sabah; hata değil); iki şube aynı sabah engellenirse tek kısa satır (zilin 200'üne sığar), zil/e-posta/iş satırı bölüm ya da sözcük sınırında keser; yazım tamamlanıp yanıt koparsa mühür ve açılış dondurma yeniden okunur, yazıldıysa adım başarı (plan §18 "Eksik sayım bildirimi ve 2b artıkları"). 1b ile aynı dosyalar: biri birleşmeden öbürü başlamaz |
 | 3 | Paraşüt: kapalı aya yeni/güncellenen fatura yazımı (araştırmada `retire`'ın kapalı ayı denetlediği görüldü; bu yazım ayrıca doğrulanmadı; DEVAM › Bilinen açıklar) | orta | high | Para; bağımsız inceleme |
 | 5 | Hesap kuralı sürüm 3'ün doğrulanmamış üç noktası (DEVAM › Bilinen açıklar) | küçük | medium | Salt okunur |
 | 6 | Kasanın panelden beklediği paylar: K7'nin kalanı (gün sonu `urunId`), A3 ("Asil yönetim panelinde aç" ürün kartına), Ş-E6 `ozellikler.garson`, KASA-24S `openingCorrection`, KT1 Z fotoğrafı eksik notu, TERİM-1 | küçük | medium | Önce salt okunur denetim (hangisi yapılmış doğrulanmadı), sonra kalanlar |
@@ -193,7 +193,7 @@ ModPOS ürünleri ay ay ve Tuzla geçmiş cirosu (Uzaktan › Raporlar).
 | GEÇİŞ Tuzla | Marina panelde 1–2 gün sorunsuz; P5-Ş1-b tamam (0.50.0) |
 | Ş-E5 (uygulamada şube ayrımı), S7 / Ş-E12 (Marina'da online sipariş) | İki GEÇİŞ'ten sonra; mobilde şube menülü mağaza derlemesi sahibin hesabından |
 | B1 bağlantısız akışlar envanteri (`docs/planlar/baglantisiz-akislar.md`, yazılacak) | GEÇİŞ Marina'dan sonra |
-| ST1-6 6-4 … 6-6, ST1-6b (Tahmini stok ve Kaçak raporu defterden), ST1-8 ara sayım | 6-3b + Aralık 2026 sonu sayımı |
+| ST1-6 6-4 … 6-6, ST1-6b (Tahmini stok ve Kaçak raporu defterden), ST1-8 ara sayım | Aralık 2026 sonu sayımı (6-3b ✓ #398) |
 | DS-4/5 (franchise "Şube sahibi"), DS-6 (Uzaktan üyesine şube kapsamı), DS-8 … DS-13, KS1 kodu (`docs/planlar/ks1-sube-sihirbazi.md`) | İlk kiracı ya da franchise belli olunca; KS1'in 9 sorusu ve DS1 soruları (§5) |
 | P8 fotoğraf okuma doğruluğu; P8 → K6 ve L11 (ürün görselleri, Cloudflare R2) | Sahibin Z ve fiş fotoğrafları; R2 kovası ve anahtarı (§5) |
 | KEL-2b/3 (kasa asistanının sesli kısmı) | `lafpos`'ta `ELEVENLABS_API_KEY` (§5) |
@@ -280,7 +280,7 @@ ModPOS ürünleri ay ay ve Tuzla geçmiş cirosu (Uzaktan › Raporlar).
 | Aralık ortası (Ocak'tan önce) | L10: 2027 asgari ücret, gelir vergisi tarifesi, PEK sınırları, asgari ücret desteği açıklanınca `ACIKLANAN_2027`'ye |
 | 22–29 Aralık | SK-08 Vercel (Pro) ve Upstash kullanım kontrolü |
 | 11 Aralık 05:00 | ST1-6: ilk dönemin açılışı donar (2b yayında) |
-| 1 Ocak 2027'den önce | ST1-6 dilim 6-3b "Yeniden mühürle" canlıda (ilk mühür en erken 1 Ocak sabahı) |
+| 1 Ocak 2027'den önce | ST1-6 dilim 6-3b "Yeniden mühürle" canlıda ✓ (#398, 0.55.0, 5 Ara); ilk mühür en erken 1 Ocak sabahı |
 | Aralık sonu sayımından sonra | ST1-6 kalan dilimler; ST1-6b ve ST1-8 |
 | 31 Aralık gecesi – 1 Ocak | Yılbaşı gecesi CI izlenir (ay ve yıl sınırı testleri, 00:00–05:00) |
 | İlk kurumsal sipariş | EF1: faturanın panelde e-Fatura görünmesi yoklanır (deneme faturası kesilmez) |
