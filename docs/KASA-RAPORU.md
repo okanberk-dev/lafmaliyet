@@ -145,8 +145,11 @@ yazarkasadan geçmeyen kartın tutarı (personelin WhatsApp'ında bunlar yok ya 
 e-postada görünen iki satırı ekler (`cashEmailSections`; yöneticinin metni ve WhatsApp metni değişmez): yazarkasa
 bölümünde yazarkasa kartı ↔ kasa kartı satırı ("Yazarkasa kartı, AsilPOS'taki karttan 175 ₺ az. Kartla alınan bir ödeme
 AsilPOS'ta başka ödeme türüyle girilmiş olabilir."; AsilPOS gününde kısa kart satırı bankayla karşılaştırdığı için bu
-farkı yalnız o söyler) ve fişsiz çıkışta "Neye çıktı" boşsa "; neye çıktığı yazılmadı". Kör kasa yalnız personelin
+farkı yalnız o söyler; e-postada kısa satır da neyle karşılaştırdığını yazar: "✅ Kart (banka gün sonu) AsilPOS ile
+aynı") ve fişsiz çıkışta "Neye çıktı" boşsa "; neye çıktığı yazılmadı". Kör kasa yalnız personelin
 WhatsApp metnidir; e-postalar sayımlıdır. Düz metin gövdesi WhatsApp metninin yıldızsız hâliyle başlar.
+
+### Gün sonu e-postalarında WhatsApp'ta olmayan bölümler
 
 WhatsApp metninde olmayan bilgi silinmez, bu bölümlerden **sonra** gelir:
 
@@ -165,6 +168,8 @@ WhatsApp metninde olmayan bilgi silinmez, bu bölümlerden **sonra** gelir:
   **Fotoğrafta okunan**, AsilPOS'un gün ayrıntısı (yazarkasadan geçmeyen, iptaller, kasa açılışı ve hareketleri), Pavo
   karşılaştırması, "Panelde aç".
 
+### Gün sonu e-postalarında tekrar, rapor yokken ve değişmeyenler
+
 Aynı bilgi iki kez yazılmaz: AsilPOS gün sonu e-postasında satış, Z no, ödeme türü ve kasa satırı WhatsApp bölümünde
 aynısıyla varsa ek bölümde tekrarlanmaz; büyük kasa sonucu ve "düne göre" kutuları yoktur (sonuç Kasa (nakit)
 bölümünde, kıyas Kıyas'ta). AsilPOS gün sonu e-postası kayıtlı rapor varsa onun bölümlerini kullanır (WhatsApp
@@ -177,7 +182,9 @@ alanlarından kurulur, başlıkta raporu gönderenin adıyla.
 Konu satırı, alıcılar, "E-posta gönder" kuralı, tekrar gönderme ve tekillik anahtarları, ekler ve bağlantılar
 değişmedi. Tuzla ve Marina aynı kuraldan geçer. `tests/gun-sonu-eposta-duzeni.test.ts` iki e-postanın bölüm sırasını
 WhatsApp metniyle karşılaştırır; eski gövdedeki (HTML ve düz metin) her tutarın ve sayının ("46 fiş") yenisinde de
-geçtiğini, yeni gövdede eskisinde olmayan tutar bulunmadığını ve WhatsApp ile yöneticinin metninin bayt bayt aynı
+geçtiğini, yeni gövdedeki her tutarın eski iki e-postadan birinde ya da yöneticinin metninde zaten bulunduğunu (AsilPOS
+gün sonu e-postası artık kasa raporunun satırlarını da taşır: kasadan çıkanlar, teslim, KDV; bunlar eskiden yalnız kasa
+raporu e-postasındaydı) ve WhatsApp ile yöneticinin metninin bayt bayt aynı
 kaldığını Tuzla ve Marina örnekleriyle ve durumlarıyla (kart farkı, kuruş farkı, fiş sayısı, neye çıktığı yazılmayan
 fişsiz çıkış) sınar.
 

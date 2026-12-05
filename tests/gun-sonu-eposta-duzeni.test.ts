@@ -169,7 +169,7 @@ test("Tuzla ve Marina: cihaz ve veri farkı e-postalarda kendi yerinde", () => {
   const md = sp(marina.dayEnd.text);
   assert.match(md, /Banka POS: 8\.715 ₺ \(000310 540 ₺ \+ 000311 8\.175 ₺\)/);
   assert.match(md, /Pavo – AsilPOS kart karşılaştırması/);
-  assert.match(md, /✅ Kart AsilPOS ile aynı \(AsilPOS kartla bahşiş \+ cari tahsilatı 75 ₺ ve yazarkasadan geçmeyen kart 110 ₺ düşüldü\)/);
+  assert.match(md, /✅ Kart \(banka gün sonu\) AsilPOS ile aynı \(AsilPOS kartla bahşiş \+ cari tahsilatı 75 ₺ ve yazarkasadan geçmeyen kart 110 ₺ düşüldü\)/);
   const mc = sp(marina.cash.text);
   assert.ok(mc.indexOf("Not: Kapanış notu") < mc.indexOf("Yönetici onayıyla düzeltildi"), "onay WhatsApp bölümlerinden sonra");
   assert.match(mc, /Online \(site \+ uygulama\): 1\.240 ₺/);
@@ -226,7 +226,15 @@ test("yazarkasa kartı AsilPOS kartından farklıysa uyarı ve öneri cümlesi i
   }
   // Marina: kısa kart satırı bankayla karşılaştırır ("✅"), uyarıyı yalnız yazarkasa ↔ AsilPOS satırı söyler; turuncu
   const mc = mails(VARIANTS["marina-kart-175"]).cash;
-  assert.match(sp(mc.text), /✅ Kart AsilPOS ile aynı[^\n]*\nBanka gün sonu: 8\.890 ₺\n⚠️ Yazarkasa kartı, AsilPOS'taki karttan 175 ₺ az\./);
+  // Kısa satır neyle karşılaştırdığını söyler (banka gün sonu); iki satır birlikte, iki e-postada, HTML ve düz metinde
+  for (const m of [mc, mails(VARIANTS["marina-kart-175"]).dayEnd]) {
+    assert.match(sp(m.text), /✅ Kart \(banka gün sonu\) AsilPOS ile aynı[^\n]*\nBanka gün sonu: 8\.890 ₺\n⚠️ Yazarkasa kartı, AsilPOS'taki karttan 175 ₺ az\./);
+    assert.match(seen(m.html), /✅ Kart \(banka gün sonu\) AsilPOS ile aynı[\s\S]*⚠️ Yazarkasa kartı, AsilPOS'taki karttan 175 ₺ az\./);
+    assert.doesNotMatch(sp(m.text), /✅ Kart AsilPOS ile aynı/);
+  }
+  // Fark varsa da aynı kalıpla
+  const off = VARIANTS["marina-kart-175"];
+  assert.match(sp(renderCashReport({ ...off.report, bankPos: 9_010 }, off.cashMeta).text), /⚠️ Kart \(banka gün sonu\) AsilPOS'tan 120 ₺ fazla/);
   assert.match(mc.html, new RegExp(`color:${TONE.warn.fg};[^>]*>⚠️ Yazarkasa kartı, AsilPOS&#39;taki karttan 175.₺ az`));
   // WhatsApp metni bu satırı taşımaz (personelin metni değişmedi)
   assert.ok(!whatsappText(VARIANTS["marina-kart-175"].report, { ...VARIANTS["marina-kart-175"].cashMeta, branchName: "Marina" }).includes("Kartla alınan"));

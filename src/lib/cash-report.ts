@@ -1128,6 +1128,9 @@ export function cashReportSections(
  *   öteki karşılaştırma satırlarından önce (eski e-postanın sırası). Kısa kart satırı AsilPOS gününde bankayla (Pavo)
  *   karşılaştırır: yazarkasa kartının farkını yalnız bu satır söyler
  * - Fişsiz çıkışın satırında "Neye çıktı" boşsa "; neye çıktığı yazılmadı"
+ * Kısa kart satırı bankayla karşılaştırdıysa (AsilPOS gününde Pavo) neyle karşılaştırdığını söyler: "✅ Kart (banka gün
+ * sonu) AsilPOS ile aynı", farkta "⚠️ Kart (banka gün sonu) AsilPOS'tan 120 ₺ fazla"; altındaki yazarkasa satırıyla
+ * çelişki gibi okunmasın (inceleme, 5 Aralık 2026)
  */
 export function cashEmailSections(
   f: CashTextFields,
@@ -1142,12 +1145,18 @@ export function cashEmailSections(
       return { ...sec, lines: sec.lines.map((l) => (l === unreceipted ? `${l}; neye çıktığı yazılmadı` : l)) };
     }
     if (sec.key === "kart" && okcHasFigures(fx)) {
+      const out = [...sec.lines];
+      if (computeCash(fx).cardSource === "bank") {
+        const same = `✅ Kart ${kasaIc(k)} ile aynı`;
+        const diff = `⚠️ Banka gün sonu ${kasaHal(k, "tan")} `;
+        const i = out.findIndex((l) => l.startsWith(same) || l.startsWith(diff));
+        if (i >= 0) out[i] = out[i].startsWith(same) ? `✅ Kart (banka gün sonu) ${out[i].slice("✅ Kart ".length)}` : `⚠️ Kart (banka gün sonu) ${out[i].slice("⚠️ Banka gün sonu ".length)}`;
+      }
       const lines = okcReconcile(fx, "admin", k);
       const card = lines.find((l) => l.key === "okc-card");
-      if (!card) return sec;
+      if (!card) return { ...sec, lines: out };
       const rest = new Set(lines.filter((l) => l.key !== "okc-card").map((l) => `${TONE_MARK[l.tone]} ${l.text}`));
-      const at = sec.lines.findIndex((l) => rest.has(l));
-      const out = [...sec.lines];
+      const at = out.findIndex((l) => rest.has(l));
       out.splice(at < 0 ? out.length : at, 0, `${TONE_MARK[card.tone]} ${card.text}`);
       return { ...sec, lines: out };
     }
