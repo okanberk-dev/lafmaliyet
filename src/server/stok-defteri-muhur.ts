@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lte, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { businessDate } from "@/lib/cash-report";
@@ -13,6 +13,7 @@ import {
   countFinality,
   LEDGER_AUTO_SEALER,
   openingFromSheet,
+  overdueCountMonth,
   RESEAL_NO_INPUTS_TEXT,
   RESEAL_NOT_LAST_TEXT,
   RESEAL_WRITE_FAILED_TEXT,
@@ -27,6 +28,7 @@ import {
   startsOnFor,
   unpinnedTransferPeers,
   type CountFinalReason,
+  type LedgerIncomplete,
   type LedgerOpening,
   type LedgerSealSummary,
   type SealBlocker,
@@ -144,8 +146,12 @@ export type SealResult =
     }
   /** Mühürlenecek dönem yok, dönem bu arada kapandı ya da ekrandaki dönem değişti (sebebiyle); hiçbir şey yazılmadı */
   | { status: "yok"; reason: string }
-  /** Mühür şimdi yazılmadı (sebebiyle; hiçbir şey yazılmadı). `wait`: nedenin türü (src/lib/stok-defteri/muhur.ts SealWait) */
-  | { status: "bekliyor"; reason: string; wait: Exclude<SealWait, "engel"> }
+  /**
+   * Mühür şimdi yazılmadı (sebebiyle; hiçbir şey yazılmadı). `wait`: nedenin türü (src/lib/stok-defteri/muhur.ts SealWait).
+   * `incomplete`: kapatan tam sayım yok AMA açılıştan sonra kesinleşmiş bir ay var (sayımı eksik): dönem uzar; sabah işi
+   * yöneticilere ay başına bir kez bildirir
+   */
+  | { status: "bekliyor"; reason: string; wait: Exclude<SealWait, "engel">; incomplete?: LedgerIncomplete }
   /** Engel: `reason` uzun metin (kart, not), `blocker` yapılandırılmış hâli (sabah işinin kısa hata satırı) */
   | { status: "bekliyor"; reason: string; wait: "engel"; blocker: SealBlocker };
 
@@ -197,8 +203,12 @@ const finalDayText = (month: string) => dateTR(countFinalDay(month));
  * başka bir dönemi ya da ayı mühürlemez. Kilidin içinde ise dönemin hâlâ açık olduğu (arada başka bir mühür ya da durdurma),
  * açılışın, elle stok hareketi damgasının ve karşı şubelerin saklı transfer satırlarının değişmediği yeniden denetlenir. `lockWaitMs`: kilit beklemesi (sınama; varsayılan LEDGER_LOCK_WAIT_MS).
  *
- * `bekliyor` türleri (`wait`): `kesinlesmedi` (kapatan sayım yok ya da kesinleşmedi), `gecici` (okunurken değişen dönem, kilit
+ * `bekliyor` türleri (`wait`): `kesinlesmedi` (kapatan sayım yok ya da kesinleşmedi; kapatan sayım yokken açılıştan sonra sayımı
+ * kesinleşmiş eksik bir ay varsa `incomplete` onu söyler: dönem uzar, sabah işi bildirir), `gecici` (okunurken değişen dönem, kilit
  * süresi), `engel` (maliyeti okunamayan gelen transfer; `sealBlocker`, ekranla aynı ön denetim).
+ *
+ * İşlem hata verirse (COMMIT'in yanıtı koptu) mührün yine de yazılıp yazılmadığı yeniden okunur (`sealCommitted`: dönem bu
+ * yazımın anıyla ve adıyla mühürlü): yazılmışsa `muhurlendi` döner, yoksa hata.
  */
 export async function sealLedgerPeriod(
   branchId: string,
@@ -222,8 +232,14 @@ export async function sealLedgerPeriod(
   const model = await branchStockModel(branchId);
   const closingMonth = periodClosingCount(branchId, open.openingCountMonth, model, today);
   if (opts.expect && closingMonth !== opts.expect.closingMonth) return { status: "yok", reason: SCREEN_CHANGED_TEXT };
-  if (!closingMonth) return { status: "bekliyor", reason: sealIssue({ open: true, closing: null, finality: null })!, wait: "kesinlesmedi" };
   const closed = Object.keys((await loadClosedPeriods(db)).months);
+  if (!closingMonth) {
+    // Kesinleşmiş ama eksik sayım: dönem sessizce uzamasın (sabah işi bildirir; kart zaten sealIssue'yu yazar)
+    const overdue = overdueCountMonth({ openingMonth: open.openingCountMonth, today, closedMonths: closed });
+    const c = overdue ? sheetCounts(model.stockSheet(overdue)) : null;
+    const incomplete: LedgerIncomplete | null = overdue && c ? { periodId: open.id, openingMonth: open.openingCountMonth, month: overdue, counted: c.counted, total: c.total } : null;
+    return { status: "bekliyor", reason: sealIssue({ open: true, closing: null, finality: null })!, wait: "kesinlesmedi", ...(incomplete ? { incomplete } : {}) };
+  }
   const finality = countFinality({ month: closingMonth, today, closedMonths: closed, manual: opts.manual });
   if (!finality) return { status: "bekliyor", reason: sealIssue({ open: true, closing: closingMonth, finality: null, finalDay: finalDayText(closingMonth) })!, wait: "kesinlesmedi" };
 
@@ -276,6 +292,20 @@ export async function sealLedgerPeriod(
   const backlog = nextClosing && countFinality({ month: nextClosing, today, closedMonths: closed }) ? nextClosing : null;
 
   const lockWaitMs = opts.lockWaitMs ?? LEDGER_LOCK_WAIT_MS;
+  /** Yazılan mührün anı (işlemin içinde atanır): işlem hata verirse yazımın yine de tamamlanıp tamamlanmadığı bununla bakılır */
+  let writtenAt = null as Date | null;
+  const sealedResult = (nextPeriodId: number) => ({
+    status: "muhurlendi" as const,
+    periodId: open.id,
+    nextPeriodId,
+    openingMonth: open.openingCountMonth,
+    closingMonth,
+    endsOn,
+    finality,
+    moves: seal.moves.length,
+    summary: seal.summary,
+    next: backlog,
+  });
   try {
     return await db.transaction(async (tx) => {
       await txLimits(tx, lockWaitMs);
@@ -322,6 +352,7 @@ export async function sealLedgerPeriod(
         return { status: "bekliyor" as const, reason: "Dönem okunurken değişti (transfer yapılan şube bu arada mühürlendi); yeniden deneyin.", wait: "gecici" as const };
       }
       const sealedAt = new Date();
+      writtenAt = sealedAt;
       await insertMoves(tx, row, seal.moves);
       // Açılış yalnız boşsa yazılır (dondurulmamış açılış hesaptakidir); dolu açılış yeniden yazılmaz (migration 0121'deki
       // tetik kesinleşmiş açılışın değişmesini reddeder; aynı değer reddedilmezdi ama yazmaya gerek yok)
@@ -339,22 +370,18 @@ export async function sealLedgerPeriod(
       for (const peer of unpinnedTransferPeers(seal.moves, transferPins)) {
         console.warn("[stok-defteri] mühür: transfer çıkışı alıcının saklı girişine sabitlenmedi, miktarlar tutmuyor", { branchId, periodId: row.id, ...peer });
       }
-      return {
-        status: "muhurlendi" as const,
-        periodId: row.id,
-        nextPeriodId: next.id,
-        openingMonth: row.openingCountMonth,
-        closingMonth,
-        endsOn,
-        finality,
-        moves: seal.moves.length,
-        summary: seal.summary,
-        next: backlog,
-      };
+      return sealedResult(next.id);
     });
   } catch (e) {
     // Kilit süre sınırında alınamadı: işlem geri alındı, hiçbir şey yazılmadı (geçici)
     if (isLockTimeout(e)) return { status: "bekliyor", reason: LEDGER_BUSY_TEXT, wait: "gecici" };
+    // Yazım tamamlandı ama yanıt koptu (COMMIT'in yanıtı gelmeden bağlantı düştü): mühür veritabanında, bu yazımın anıyla. Başarı
+    // döner (sabah işi "mühürlendi" yazar, bildirim gider); yeniden okunamazsa aşağıdaki gibi hata
+    const committed = writtenAt ? await sealCommitted(db, open.id, closingMonth, writtenAt, opts.by) : null;
+    if (committed !== null) {
+      console.warn("[stok-defteri] mühür yazıldı, yanıt koptu; mühür başarı sayıldı", { branchId, periodId: open.id, error: (e as Error).message });
+      return sealedResult(committed);
+    }
     // Veritabanı mührü geri çevirdi (migration 0121'in tetiği, kısıt) ya da yazım düştü: işlem geri alındı. Sorgu iletisi SQL'i
     // ve parametreleri (özet JSON'u) taşır: zile, e-postaya ve düğmeye kısa sade satır, tam hata yalnız sunucu günlüğüne
     console.error("[stok-defteri] mühür yazılamadı", { branchId, periodId: open.id, error: e });
@@ -363,6 +390,28 @@ export async function sealLedgerPeriod(
     if (opts.manual) reportActionError(e);
     else void reportError(() => jobErrorEntry(e, `Sabah işi · stok mührü yazılamadı · ${branchId}`));
     throw new UserError(SEAL_WRITE_FAILED_TEXT);
+  }
+}
+
+/**
+ * İşlem hata verdikten sonra mühür yine de yazılmış mı (COMMIT tamamlandı, yanıtı koptu): dönem `muhurlu`, kapatan ay, yazan ve
+ * yazılan an bu yazımınki. Yazılmışsa sonraki dönemin kimliği, değilse ya da okunamazsa null (çağıran hatayı sürdürür)
+ */
+async function sealCommitted(db: DB, periodId: number, closingMonth: string, sealedAt: Date, by: string): Promise<number | null> {
+  try {
+    const p = s.stockLedgerPeriods;
+    const [row] = await db.select({ branchId: p.branchId, status: p.status, closingCountMonth: p.closingCountMonth, sealedAt: p.sealedAt, sealedBy: p.sealedBy }).from(p).where(eq(p.id, periodId));
+    if (!row || row.status !== "muhurlu" || row.closingCountMonth !== closingMonth || row.sealedBy !== by || row.sealedAt?.getTime() !== sealedAt.getTime()) return null;
+    const [next] = await db
+      .select({ id: p.id })
+      .from(p)
+      .where(and(eq(p.branchId, row.branchId), eq(p.openingCountMonth, closingMonth)))
+      .orderBy(desc(p.id))
+      .limit(1);
+    return next?.id ?? null;
+  } catch (e) {
+    console.error("[stok-defteri] mühür: yazıldı mı diye yeniden okunamadı", { periodId, error: (e as Error).message });
+    return null;
   }
 }
 
@@ -593,6 +642,8 @@ export async function finalizeLedgerOpening(branchId: string, opts: { now?: Date
   const countsAtRead = await countStamp(db, branchId, month);
   const model = await branchStockModel(branchId);
   const opening = openingFromSheet(model.stockSheet(month), open.startsOn);
+  /** İşlem açılışı yazdı mı (hata verirse yazımın tamamlanıp tamamlanmadığı yeniden okunur) */
+  let wrote = false as boolean;
   try {
     return await db.transaction(async (tx) => {
       await txLimits(tx, opts.lockWaitMs ?? LEDGER_LOCK_WAIT_MS);
@@ -606,11 +657,28 @@ export async function finalizeLedgerOpening(branchId: string, opts: { now?: Date
         .where(and(eq(s.stockLedgerPeriods.id, open.id), eq(s.stockLedgerPeriods.status, "acik"), isNull(s.stockLedgerPeriods.openingLayers)))
         .returning({ id: s.stockLedgerPeriods.id });
       if (!done.length) return { status: "zaten" as const, reason: "Açılış bu arada kesinleşti ya da dönem kapandı." };
+      wrote = true;
       return { status: "donduruldu" as const, periodId: open.id, month, finality, value: opening.value };
     });
   } catch (e) {
     if (isLockTimeout(e)) return { status: "bekliyor", reason: LEDGER_BUSY_TEXT, wait: "gecici" };
+    // Yazım tamamlandı ama yanıt koptu: dönemin açılışı bu yazımın değeriyse başarı (sabah işi "kesinleşti" yazar, bildirim gider)
+    if (wrote && (await openingCommitted(db, open.id, opening))) {
+      console.warn("[stok-defteri] açılış dondu, yanıt koptu; başarı sayıldı", { branchId, periodId: open.id, error: (e as Error).message });
+      return { status: "donduruldu", periodId: open.id, month, finality, value: opening.value };
+    }
     throw e;
+  }
+}
+
+/** İşlem hata verdikten sonra açılış yine de bu değerle yazılmış mı (okunamazsa false: çağıran hatayı sürdürür) */
+async function openingCommitted(db: DB, periodId: number, opening: LedgerOpening): Promise<boolean> {
+  try {
+    const [row] = await db.select({ openingLayers: s.stockLedgerPeriods.openingLayers }).from(s.stockLedgerPeriods).where(eq(s.stockLedgerPeriods.id, periodId));
+    return !!row && row.openingLayers !== null && sameJson(row.openingLayers, opening);
+  } catch (e) {
+    console.error("[stok-defteri] açılış: yazıldı mı diye yeniden okunamadı", { periodId, error: (e as Error).message });
+    return false;
   }
 }
 

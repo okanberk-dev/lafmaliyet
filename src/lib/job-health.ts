@@ -10,6 +10,7 @@ import { BACKUP_HREF, backupReminder } from "@/lib/backup/format";
 import { DB_QUOTA_HREF, quotaAlert, type DbQuotaState } from "@/lib/db-quota";
 import { monthLabel } from "@/lib/format";
 import { addDays, longDateTR } from "@/lib/reminders";
+import { incompleteSealNote, sealBlockedShortMany, type LedgerIncomplete, type SealBlocker } from "@/lib/stok-defteri/muhur";
 
 export type JobKey = "parasut" | "gunluk";
 export const JOB_KEYS: JobKey[] = ["parasut", "gunluk"];
@@ -219,6 +220,7 @@ export const STEP_LABELS: Record<string, Record<string, string>> = {
     sealed: "Stok defteri: dönem mühürlendi",
     waiting: "Stok defteri: mühür bekliyor, yeniden denenecek",
     frozen: "Stok defteri: açılış sayımı kesinleşti",
+    extended: "Stok defteri: sayım eksik, dönem mühürlenmedi",
     late: "Stok defteri: süre yetmedi, sonraki koşuda",
     error: "Stok defteri hata",
   },
@@ -232,7 +234,25 @@ export function stepTexts(steps: Record<string, string> | null): string[] {
     .map((k) => STEP_LABELS[k][steps[k]] ?? `${STEP_NAMES[k]}: ${steps[k]}`);
 }
 
-const cut = (v: string, n: number) => (v.length > n ? `${v.slice(0, n - 1)}…` : v);
+/**
+ * Metni en çok `n` karaktere keser (zil 200, e-posta 300, iş satırı 500). Okunur kesme: önce bölüm sınırında (" — " hatalarla
+ * notları, " · " adımları ya da şubeleri ayırır), yoksa cümle sonunda, yoksa sözcük arasında; metnin ilk yarısından geriye
+ * düşülmez (yoksa sert kesme). Kesilen metin "…" ile biter
+ */
+export function cut(v: string, n: number): string {
+  if (v.length <= n) return v;
+  const head = v.slice(0, n - 1);
+  const min = Math.floor(n / 2);
+  for (const sep of [" — ", " · "]) {
+    const i = head.lastIndexOf(sep);
+    if (i >= min) return `${head.slice(0, i)} …`;
+  }
+  const dot = head.lastIndexOf(". ");
+  if (dot >= min) return `${head.slice(0, dot + 1)} …`;
+  const space = head.lastIndexOf(" ");
+  if (space >= min) return `${head.slice(0, space)} …`;
+  return `${head}…`;
+}
 
 /** Sabah işinin her gün yazılan adımları */
 export type CoreStep = "sync" | "digest" | "reminders" | "karaoke" | "menu" | "sales";
@@ -363,6 +383,10 @@ export interface LedgerDailyBranchLite {
   waiting: string | null;
   blocked: string | null;
   blockedShort: string | null;
+  /** Engelin yapılandırılmış hâli: birden çok şube aynı sabah engellenirse tek kısa satır (`sealBlockedShortMany`) */
+  blocker?: SealBlocker | null;
+  /** Eksik sayımda uzayan dönem: yalnız bildirimin İLK gittiği sabah (sonraki sabahlar not yok) */
+  extended?: Pick<LedgerIncomplete, "month" | "counted" | "total"> | null;
   late: boolean;
   busy: "acilis" | "muhur" | null;
   error: string | null;
@@ -373,20 +397,27 @@ export interface LedgerDailyBranchLite {
  * yalnız bir şeyi olan gün yazılır. Şube başına metin (Tuzla ve Marina ayrı).
  * - HATA (iş "kısmen": zil ve e-posta): bir şubede hata ya da ENGEL (kendiliğinden çözülmeyen `bekliyor`: neden ve ne
  *   yapılacağı). Adımın `error`'u yalnız bunlardır.
- * - NOT: açılış dondurma, mühür ("sıradaki dönem sonraki koşuda" dahil), geçici bekleyiş, süre yetmedi (yapılacak iş vardı,
- *   başlatılamadı), süre dolduğunda süren iş. Hata olan gün de notlar ayrı alanda kalır: başarılı mühür hiçbir zaman hata
- *   olarak raporlanmaz.
- * Kod en önemli sonuç: hata > mühürlendi > bekliyor > donduruldu > süre yetmedi. Kesinleşmemiş sayımda adım yok
+ * - NOT: açılış dondurma, mühür ("sıradaki dönem sonraki koşuda" dahil), geçici bekleyiş, eksik sayımda uzayan dönem (yalnız
+ *   bildirimin ilk gittiği sabah), süre yetmedi (yapılacak iş vardı, başlatılamadı), süre dolduğunda süren iş. Hata olan gün de
+ *   notlar ayrı alanda kalır: başarılı mühür hiçbir zaman hata olarak raporlanmaz.
+ * Birden çok şube aynı sabah engellenirse engeller tek kısa satırdır (`sealBlockedShortMany`; zil 200'de keser).
+ * Kod en önemli sonuç: hata > mühürlendi > bekliyor > uzadı > donduruldu > süre yetmedi. Kesinleşmemiş sayımda adım yok
  */
 export function stokDefteriStep(r: { branches: LedgerDailyBranchLite[] } | { error: string }): StepResult | undefined {
   if ("error" in r) return { code: "error", error: r.error };
   const errors: string[] = [];
   const notes: string[] = [];
+  // Aynı sabah birden çok şube engellendiyse engeller tek KISA satırda (şube başına ayrı satır zilin 200'ünü aşıyordu)
+  const many = r.branches.filter((b) => b.blocked && b.blocker);
+  const joint = many.length > 1;
+  if (joint) errors.push(sealBlockedShortMany(many.map((b) => ({ branch: b.branch, blocker: b.blocker! }))));
   for (const b of r.branches) {
     // Engelin hatası KISA satır (zil 200, sabah e-postası 300 karakterde keser; "ne yapılacağı" kesilmesin); uzun açıklama notta
-    const bad = [...(b.blocked ? [b.blockedShort ?? `dönem mühürlenemiyor: ${b.blocked}`] : []), ...(b.error ? [`hata: ${b.error}`] : [])];
+    const inJoint = joint && !!b.blocked && !!b.blocker;
+    const bad = [...(b.blocked && !inJoint ? [b.blockedShort ?? `dönem mühürlenemiyor: ${b.blocked}`] : []), ...(b.error ? [`hata: ${b.error}`] : [])];
     const did = [
-      ...(b.blocked && b.blockedShort ? [`engel: ${b.blocked}`] : []),
+      ...(b.blocked && (b.blockedShort || inJoint) ? [`engel: ${b.blocked}`] : []),
+      ...(b.extended ? [incompleteSealNote(b.extended)] : []),
       ...(b.frozen ? [`açılış sayımı (${monthLabel(b.frozen)}) kesinleşti`] : []),
       ...(b.sealed ? [`dönem ${monthLabel(b.sealed)} sayımıyla mühürlendi`] : []),
       ...(b.next ? [`sıradaki dönem (${monthLabel(b.next)} sayımı) sonraki koşuda`] : []),
@@ -400,7 +431,15 @@ export function stokDefteriStep(r: { branches: LedgerDailyBranchLite[] } | { err
   if (!errors.length && !notes.length) return undefined;
   const note = notes.length ? notes.join(" · ") : null;
   if (errors.length) return { code: "error", error: errors.join(" · "), ...(note ? { note } : {}) };
-  const code = r.branches.some((b) => b.sealed) ? "sealed" : r.branches.some((b) => b.waiting || b.busy) ? "waiting" : r.branches.some((b) => b.frozen) ? "frozen" : "late";
+  const code = r.branches.some((b) => b.sealed)
+    ? "sealed"
+    : r.branches.some((b) => b.waiting || b.busy)
+      ? "waiting"
+      : r.branches.some((b) => b.extended)
+        ? "extended"
+        : r.branches.some((b) => b.frozen)
+          ? "frozen"
+          : "late";
   return { code, note };
 }
 

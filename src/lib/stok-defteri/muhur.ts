@@ -128,6 +128,72 @@ export function sealBlockedShort(a: SealBlocker): string {
   return `dönem mühürlenemiyor; ${a.from} şubesinden gelen ${dateTR(a.date)}${a.more > 0 ? ` (+${a.more})` : ""} transferinin maliyeti okunamıyor. Transfer iptal edilince mühürlenir (Mal girişi › Son kayıtlar).`;
 }
 
+/** Engelli birden çok şubenin ortak satırının sonu (ne yapılacağı): zil ve e-posta kesse de bu kısım kesilmez */
+const SEAL_BLOCKED_TAIL = "Transfer iptal edilince mühürlenir (Mal girişi › Son kayıtlar).";
+
+/**
+ * Aynı sabah BİRDEN ÇOK şubenin mührü engellenirse tek KISA satır (sabah işinin hatası; tek şubede `${şube}: ${sealBlockedShort}`):
+ * şube başına ayrı kısa satır iki şubede zilin 200 karakterini aşıyordu. Her şube transferin günüyle (gönderen şube ve uzun
+ * açıklama adımın notunda); `max`'ı (satırın önüne adımın adı da eklenir) aşarsa yalnız şube adları, o da aşarsa şube sayısı.
+ * Ne yapılacağı her zaman satırın sonunda
+ */
+export function sealBlockedShortMany(items: readonly { branch: string; blocker: SealBlocker }[], max = 180): string {
+  const head = "dönem mühürlenemiyor, gelen transferin maliyeti okunamıyor:";
+  const detail = items.map(({ branch, blocker: b }) => `${branch} ${dateTR(b.date)}${b.more > 0 ? ` (+${b.more})` : ""}`).join(", ");
+  const line = `${head} ${detail}. ${SEAL_BLOCKED_TAIL}`;
+  if (line.length <= max) return line;
+  const names = `${head} ${items.length} şube (${items.map((i) => i.branch).join(", ")}). ${SEAL_BLOCKED_TAIL}`;
+  return names.length <= max ? names : `${head} ${items.length} şube (ayrıntı Günlük işler'de). ${SEAL_BLOCKED_TAIL}`;
+}
+
+/**
+ * Eksik sayımda uzayan dönem (sabah işinin bildirimi; sunucu src/server/stok-defteri-muhur.ts sealLedgerPeriod `incomplete`):
+ * açılıştan sonra ayı bitmiş ve kesinleşmiş bir ayın sayımı var ama hiçbiri TAM değil, dönem mühürlenmez ve bir sonraki tam
+ * ay sonu sayımına uzar. `month`: kesinleşmiş eksik ayların en yenisi (bildirim ay başına bir kez, bkz. `incompleteSealKey`)
+ */
+export interface LedgerIncomplete {
+  periodId: number;
+  /** Dönemin açılış sayımının ayı (dönem o sayımdan beri açık) */
+  openingMonth: string;
+  month: string;
+  counted: number;
+  total: number;
+}
+
+/**
+ * Eksik sayımda dönemi uzatan ay: açılıştan sonra, ayı bitmiş (iş gününün ayından önce) ve sayımı kesinleşmiş ayların en yenisi.
+ * Çağıran bunu yalnız kapatan sayım YOKKEN sorar (`closingCountOf` null): o zaman aralıktaki her ay eksik ya da hiç sayılmamıştır.
+ * Kesinleşmiş ay yoksa null (olağan bekleyiş: sayım hâlâ düzeltilebilir)
+ */
+export function overdueCountMonth(a: { openingMonth: string; today: string; closedMonths: Iterable<string> }): string | null {
+  const closed = [...a.closedMonths];
+  const thisMonth = a.today.slice(0, 7);
+  let last: string | null = null;
+  for (let m = shiftMonth(a.openingMonth, 1); m < thisMonth; m = shiftMonth(m, 1)) {
+    if (countFinality({ month: m, today: a.today, closedMonths: closed })) last = m;
+  }
+  return last;
+}
+
+/** Eksik sayım bildiriminin kayıt anahtarı (`notification_log`): dönem ve ay başına bir kez, her sabah yeniden gitmez */
+export const incompleteSealKey = (x: Pick<LedgerIncomplete, "periodId" | "month">) => `stok-eksik:${x.periodId}:${x.month}`;
+
+/** "65 / 109 kalem sayıldı" (liste boşsa "sayım listesi boş") */
+const countedText = (x: Pick<LedgerIncomplete, "counted" | "total">) => (x.total > 0 ? `${x.counted} / ${x.total} kalem sayıldı` : "sayım listesi boş");
+
+/** Eksik sayım bildiriminin başlığı ve metni (yöneticilerin telefonu; işlem geçmişi ve sabah işinin notu da aynı bilgiyi yazar) */
+export function incompleteSealNotice(branch: string, x: LedgerIncomplete): { title: string; body: string } {
+  return {
+    title: `${branch}: ${monthLabel(x.month)} sayımı eksik, stok dönemi mühürlenmedi`,
+    body: `${x.total > 0 ? `${monthLabel(x.month)} sayımında ${countedText(x)}` : "Sayım listesi boş"}. Dönem (${monthLabel(x.openingMonth)} sayımından beri açık) ilk tam ay sonu sayımıyla mühürlenir; sayım tamamlanmazsa sonraki aya uzar. Ayrıntı Eldeki stok'ta.`,
+  };
+}
+
+/** Sabah işinin notu (şube adı hariç): "Aralık 2026 sayımı eksik (65 / 109 kalem sayıldı): dönem mühürlenmedi, …" (yalnız ilk sabah) */
+export function incompleteSealNote(x: Pick<LedgerIncomplete, "month" | "counted" | "total">): string {
+  return `${monthLabel(x.month)} sayımı eksik (${countedText(x)}): dönem mühürlenmedi, sonraki tam ay sonu sayımına uzar; yöneticilere bildirim gönderildi`;
+}
+
 /** Kapatan dönemin (açılış günü – kapatan sayımın ayının son günü) bekleyen kayıtları: onay penceresi sayılarıyla söyler */
 export interface LedgerSealPending {
   /** Bekleyen girişler (bilgi satırı hariç: geç fatura bir şey beklemez) */

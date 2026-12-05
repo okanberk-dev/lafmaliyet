@@ -971,7 +971,7 @@ kasasında kurulu ve bağımsız inceleme.
 - **Açık soru 1 kapandı (karar b, 6-3a):** personel herhangi bir şubede mühürlü olan aya listeye kalem ekleyemez; yönetici ekler,
   uyarı görür. **Açık soru 2** yalnız sayım kısmını yeniden hesaplamakla doğmaz (transfer satırlarına dokunulmaz); iki sıradaki
   testleri 6-3b'de.
-- "Eksik sayımda dönem sessizce uzar" 6-3'ün işi değil.
+- "Eksik sayımda dönem sessizce uzar" 6-3'ün işi değil (0.55.1'de ayrı yapıldı, aşağıda).
 
 **Dilim 6-3a yapıldı (5 Aralık 2026, sürüm 0.54.0; göç 0121).**
 - **Tetikler** (`drizzle/0121_stok_muhur_koruma.sql`): `stock_ledger_moves` ve `stock_ledger_reseals` güncelleme ve silmeyi her
@@ -1002,7 +1002,7 @@ kasasında kurulu ve bağımsız inceleme.
   eklenen yeniden mühür kaydına bağlanması (oturum düzeyi izne karşı); durduruldu → açık ve durduruldu → mühürlü geçişlerinin
   tetikte sınırlanması. **Üçü de 6-3b'de yapıldı (aşağıda).**
 
-**Dilim 6-3b (5 Aralık 2026, sürüm 0.55.0; göç 0122; PR açık, inceleme bekliyor).**
+**Dilim 6-3b yapıldı (5 Aralık 2026, sürüm 0.55.0; göç 0122; #398).**
 - **Girdi fotoğrafı** (`stock_ledger_periods.seal_inputs`, `SealInputs` sürüm 1): her kalemin mühürden önceki yürüyüş durumu
   (katmanlar, eksik parçalar, sayım fazlasının birim maliyeti `gainUnit`), ay sonu tablosunun değerleme girdileri (kip, havuz, son
   fiyat) ve izlenmeyen hareketli kalemler. Mühür ve yeniden mühür kalem satırını aynı işlevle kurar (`sealLineOf` +
@@ -1026,6 +1026,23 @@ kasasında kurulu ve bağımsız inceleme.
   `applyCountDiff` = `walkFifo`, metinler) ve `tests/stok-defteri-yeniden-muhur-db.test.ts` (asıl eşitlik gerçek veritabanında,
   #2 ve #3, personel, iki sırada transfer ve karşı şubenin kilidi, yarış, retler, sabah işinin okuma hatası, tetik); koruma testi
   yeni izin düzenine göre güncellendi.
+
+**Eksik sayım bildirimi ve 2b artıkları (5 Aralık 2026, sürüm 0.55.1; göç yok).**
+- **Eksik sayımda dönem sessizce uzamaz:** kapatan tam sayım yokken açılıştan sonra sayımı kesinleşmiş bir ay varsa
+  `sealLedgerPeriod` `kesinlesmedi` ile birlikte `incomplete` döner (`overdueCountMonth`: kesinleşmiş ayların en yenisi; sayılan ve
+  listedeki kalem). Sabah işi var olan bildirim yoluyla (`announce`, `notification_log`, `reminders` konusu) yöneticilere bildirir;
+  anahtar `stok-eksik:<dönem>:<ay>` (`incompleteSealKey`): dönem ve ay başına bir kez, sonraki sabahlar kayıt zaten var. Bu durumda
+  işlem geçmişi de yalnız kayıt alınınca yazılır (`once`), adımın notu yalnız ilk sabah (`extended`, kod `extended`; hata değil).
+  Yeni tablo, kanal ya da göç yok. Kart zaten `sealIssue`'yu yazıyordu.
+- **İki şube aynı sabah engellenirse** adımın hatası tek kısa satır (`sealBlockedShortMany`; şube ve transferin günü, sığmazsa
+  şube adları, o da sığmazsa şube sayısı; sonu her zaman ne yapılacağı), gönderen ve uzun açıklama notta. Zil, e-posta ve iş satırı
+  `cut` ile bölüm (" — ", " · "), cümle ya da sözcük sınırında keser.
+- **Yazım tamamlanıp yanıt koparsa:** mühür işlemi hata verince dönem bu yazımın anı ve adıyla mühürlü mü diye yeniden okunur
+  (`sealCommitted`), açılış dondurmada açılış bu değerle yazılmış mı (`openingCommitted`); yazıldıysa başarı döner (sabah işi
+  "mühürlendi" / "kesinleşti" yazar, bildirim gider; düğme de başarı görür). Yeniden okunamazsa eski hata.
+- Testler: `tests/stok-defteri-muhur-dugme.test.ts` (metinler, iki şubenin satırı, okunur kesme) ve
+  `tests/stok-defteri-muhur-gunluk-db.test.ts` (eksik sayımda bir kez bildirim, sonraki ay ayrı, tamamlanınca uzamış dönemin
+  mührü; yanıtı koparan bağlantıyla mühür ve açılış; Tuzla ve Marina ayrı).
 
 Sıra: ST1-1 → 2 → 3 → (4 ‖ 5) → 6 → 6b; 7 AS1 ile; 8 ve 9 sahibin isteğine. Her PR ayrı dal; açık iş yalnız tek defterde,
 KALANLAR.md'de durur (teknik not DEVAM.md'de, iş ana dala girince silinir); kullanıcıya dönük belge `docs/STOK-DEFTERI.md` ST1-1 ile açılır (Tahmini stok

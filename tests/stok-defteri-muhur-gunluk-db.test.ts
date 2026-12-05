@@ -16,6 +16,9 @@
 // - Engel: gönderen Tuzla durdurulup yeniden başlatılınca Marina'nın Mayıs'ı mühürlenmez: adım HATA (iş kısmen), neden ve ne
 //   yapılacağı; ekranın mühür durumu aynı engeli söyler, kendiliğinden mühür vaat etmez, eylem aynı nedenle reddeder; transfer
 //   iptal edilince sonraki koşu mühürler.
+// - Eksik sayım: sayımı kesinleşmiş ama eksik ayda dönem uzar; yöneticilere dönem ve ay başına bir kez bildirim (ertesi sabah ne
+//   bildirim ne geçmiş ne not), sonraki ayın eksiği ayrı; sayım tamamlanınca uzamış dönem mühürlenir. Tuzla ve Marina ayrı.
+// - Yanıt kopunca (COMMIT'ten sonra bağlantı düştü): yazılan mühür ve açılış dondurma adımda başarı, bildirim gider.
 //
 // Kendi geçici veritabanını açar (STOK_GUNLUK_TEST_DATABASE_URL'in sunucusunda), sonunda siler. Değişken yoksa atlanır.
 // Çalıştırma: STOK_GUNLUK_TEST_DATABASE_URL=postgres://localhost/postgres npx tsx --test tests/stok-defteri-muhur-gunluk-db.test.ts
@@ -621,5 +624,166 @@ describe("sürekli stok: sabah işinin kesinleşme adımı ve Dönemi mühürle"
     assert.equal((await reader.loadLedgerView("marina", undefined, { seal: true })).seal?.blocked, null);
     const cleared = await run();
     assert.deepEqual(brief(cleared), [["marina", null, "2027-05", null, null, null, false, null]]);
+  });
+
+  /** Yazımı tamamlayıp yanıtı koparan bağlantı: işlem veritabanında tamamlanır, çağırana hata döner (COMMIT'in yanıtı gelmedi) */
+  const lostReply = (base: DB): DB =>
+    new Proxy(base, {
+      get(t, k) {
+        if (k === "transaction") {
+          return async (...a: Parameters<DB["transaction"]>) => {
+            await t.transaction(...a);
+            throw Object.assign(new Error("write CONNECTION_CLOSED localhost:5432 (deneme)"), { code: "CONNECTION_CLOSED" });
+          };
+        }
+        const v = Reflect.get(t, k, t);
+        return typeof v === "function" ? v.bind(t) : v;
+      },
+    });
+  const extendedOf = (r: Awaited<ReturnType<typeof run>>) => r.branches.map((b) => [b.branchId, b.extended]);
+
+  test("eksik sayım: Tuzla'nın Haziran sayımı yok, dönem uzar: yöneticilere bir kez bildirim (ertesi sabah yok); Marina ayrı mühürlenir, yanıt kopsa da başarı", async () => {
+    // Haziran sayımı yalnız Marina'da (1,2 KG); Tuzla'da hiç sayılmadı
+    at("2027-06-30T20:00:00+03:00");
+    await months("2027-06");
+    await db.insert(s.stockCounts).values({ month: "2027-06", branchId: "marina", ingredientId: coffee, qty: 1.2, factor: 1000, countedBy: "Ayşe" });
+    // 5 Temmuz: Haziran kesinleşmedi (11 Temmuz): Tuzla'nın sayımı hâlâ girilebilir, bildirim yok, şubeye inilmez
+    at("2027-07-05T08:30:00+03:00");
+    const quietBefore = await snapshot();
+    assert.deepEqual(brief(await run()), []);
+    assert.equal(await snapshot(), quietBefore);
+    // 11 Temmuz: Marina'nın mührü yazılır ama yanıt kopar (bağlantı COMMIT'ten sonra düştü)
+    at("2027-07-11T08:30:00+03:00");
+    const tOpen = (await periods("tuzla")).find((p) => p.status === "acik")!;
+    const mOpen = (await periods("marina")).find((p) => p.status === "acik")!;
+    override.set("marina", (opts) => realCore.sealLedgerPeriod("marina", { ...opts, db: lostReply(opts.db ?? db) }));
+    const warn = mock.method(console, "warn", () => {});
+    let r: Awaited<ReturnType<typeof run>>;
+    try {
+      r = await run();
+    } finally {
+      warn.mock.restore();
+    }
+    assert.deepEqual(brief(r), [
+      ["marina", null, "2027-06", null, null, null, false, null],
+      ["tuzla", null, null, null, null, null, false, null],
+    ]);
+    assert.deepEqual(extendedOf(r), [
+      ["marina", null],
+      ["tuzla", { month: "2027-06", counted: 0, total: 1 }],
+    ]);
+    assert.equal(warn.mock.calls.length, 1, "yanıtın koptuğu sunucu günlüğünde");
+    assert.deepEqual(
+      (await periods("marina")).slice(-2).map((p) => [p.status, p.openingCountMonth, p.closingCountMonth, p.sealedBy]),
+      [
+        ["muhurlu", "2027-05", "2027-06", "otomatik"],
+        ["acik", "2027-06", null, null],
+      ],
+      "Marina'nın mührü yazıldı",
+    );
+    assert.equal(JSON.stringify((await periods("tuzla")).find((p) => p.id === tOpen.id)), JSON.stringify(tOpen), "Tuzla'nın dönemine hiçbir şey yazılmadı");
+    // Bildirimler: Marina'nın mührü ve Tuzla'nın eksik sayımı ayrı ayrı; işlem geçmişinde "Sistem"
+    assert.deepEqual((await notices()).slice(-2), [
+      [`stok-muhur:${mOpen.id}`, "Marina: Haziran 2027 stok dönemi kendiliğinden mühürlendi", "marina"],
+      [`stok-eksik:${tOpen.id}:2027-06`, "Tuzla: Haziran 2027 sayımı eksik, stok dönemi mühürlenmedi", "tuzla"],
+    ]);
+    assert.deepEqual((await systemLog()).slice(-2), [
+      ["Sürekli stok dönemi mühürlendi", "marina", "Marina · Mayıs 2027 → Haziran 2027 sayımı; kendiliğinden (günlük iş)"],
+      ["Sürekli stok dönemi mühürlenmedi (eksik sayım)", "tuzla", "Tuzla · Haziran 2027 sayımı 0 / 1 kalem; dönem Mayıs 2027 sayımından beri açık (günlük iş)"],
+    ]);
+    // Adım: mühür başarı (hata değil), eksik sayım not; iş tamam
+    const step = stokDefteriStep(r)!;
+    assert.deepEqual(step, {
+      code: "sealed",
+      note: "Marina: dönem Haziran 2027 sayımıyla mühürlendi · Tuzla: Haziran 2027 sayımı eksik (0 / 1 kalem sayıldı): dönem mühürlenmedi, sonraki tam ay sonu sayımına uzar; yöneticilere bildirim gönderildi",
+    });
+    assert.equal(outcomeOf(step).status, "ok");
+    // Ertesi sabah: Tuzla yine eksik, ama ne bildirim ne işlem geçmişi ne not (adım yok); Marina'da iş yok
+    at("2027-07-12T08:30:00+03:00");
+    const before = await snapshot();
+    const again = await run();
+    assert.deepEqual(brief(again), [["tuzla", null, null, null, null, null, false, null]]);
+    assert.deepEqual(extendedOf(again), [["tuzla", null]]);
+    assert.equal(stokDefteriStep(again), undefined, "adım yok");
+    assert.equal(await snapshot(), before, "ikinci bildirim yok, geçmişe yazılmadı");
+  });
+
+  test("eksik sayım: sonraki ayın eksiği ayrı bildirim; sayım tamamlanınca uzamış dönem (Mayıs → Temmuz) ertesi sabah mühürlenir", async () => {
+    at("2027-07-31T20:00:00+03:00");
+    await months("2027-07");
+    await db.insert(s.stockCounts).values({ month: "2027-07", branchId: "marina", ingredientId: coffee, qty: 1.1, factor: 1000, countedBy: "Ayşe" });
+    at("2027-08-11T08:30:00+03:00");
+    const tOpen = (await periods("tuzla")).find((p) => p.status === "acik")!;
+    const r = await run();
+    assert.deepEqual(brief(r), [
+      ["marina", null, "2027-07", null, null, null, false, null],
+      ["tuzla", null, null, null, null, null, false, null],
+    ]);
+    assert.deepEqual(extendedOf(r), [
+      ["marina", null],
+      ["tuzla", { month: "2027-07", counted: 0, total: 1 }],
+    ]);
+    const tuzlaNotices = (await notices()).filter(([k]) => String(k).startsWith("stok-eksik:"));
+    assert.deepEqual(tuzlaNotices, [
+      [`stok-eksik:${tOpen.id}:2027-06`, "Tuzla: Haziran 2027 sayımı eksik, stok dönemi mühürlenmedi", "tuzla"],
+      [`stok-eksik:${tOpen.id}:2027-07`, "Tuzla: Temmuz 2027 sayımı eksik, stok dönemi mühürlenmedi", "tuzla"],
+    ]);
+    // Yönetici Temmuz sayımını geç tamamlar (4,8 KG): ertesi sabah dönem Temmuz sayımıyla mühürlenir (Haziran'ı da kapsar)
+    at("2027-08-15T12:00:00+03:00");
+    await db.insert(s.stockCounts).values({ month: "2027-07", branchId: "tuzla", ingredientId: coffee, qty: 4.8, factor: 1000, countedBy: "Yönetici" });
+    at("2027-08-16T08:30:00+03:00");
+    const done = await run();
+    assert.deepEqual(brief(done), [["tuzla", null, "2027-07", null, null, null, false, null]]);
+    assert.deepEqual(extendedOf(done), [["tuzla", null]]);
+    assert.deepEqual(
+      (await periods("tuzla")).slice(-2).map((p) => [p.status, p.openingCountMonth, p.closingCountMonth, p.startsOn]),
+      [
+        ["muhurlu", "2027-05", "2027-07", "2027-06-01"],
+        ["acik", "2027-07", null, "2027-08-01"],
+      ],
+    );
+    assert.equal((await notices()).filter(([k]) => String(k).startsWith("stok-eksik:")).length, 2, "mühürlenince yeni eksik bildirimi yok");
+  });
+
+  test("yanıt kopunca: açılış dondurma ve mühür yazıldıysa adım başarı (Marina açılış, Tuzla mühür; ayrı ayrı), bildirim gider", async () => {
+    // Ağustos sayımları tam; 5 Eylül Marina durdurulup Ağustos sayımıyla yeniden başlatılır (açılış dondurulmamış)
+    at("2027-08-31T20:00:00+03:00");
+    await months("2027-08");
+    await counts("2027-08", 4.5, 1.0);
+    at("2027-09-05T12:00:00+03:00");
+    const st = await actions.stopStockLedger({ branchId: "marina" });
+    assert.equal(st.ok, true, !st.ok ? st.error : "");
+    const rs = await actions.startStockLedger({ branchId: "marina", month: "2027-08" });
+    assert.equal(rs.ok, true, !rs.ok ? rs.error : "");
+    at("2027-09-11T08:30:00+03:00");
+    const mOpen = (await periods("marina")).find((p) => p.status === "acik")!;
+    const tOpen = (await periods("tuzla")).find((p) => p.status === "acik")!;
+    assert.equal(mOpen.openingLayers, null);
+    const warn = mock.method(console, "warn", () => {});
+    let r: Awaited<ReturnType<typeof run>>;
+    try {
+      r = await daily.runLedgerDailyStep({ db: lostReply(db) });
+    } finally {
+      warn.mock.restore();
+    }
+    assert.deepEqual(brief(r), [
+      ["marina", "2027-08", null, null, null, null, false, null],
+      ["tuzla", null, "2027-08", null, null, null, false, null],
+    ]);
+    assert.equal(warn.mock.calls.length, 2, "iki yazımın da yanıtı koptu");
+    assert.notEqual((await periods("marina")).find((p) => p.id === mOpen.id)!.openingLayers, null, "Marina'nın açılışı dondu");
+    assert.deepEqual(
+      (await periods("tuzla")).slice(-2).map((p) => [p.status, p.openingCountMonth, p.closingCountMonth]),
+      [
+        ["muhurlu", "2027-07", "2027-08"],
+        ["acik", "2027-08", null],
+      ],
+    );
+    assert.deepEqual((await notices()).slice(-2), [
+      [`stok-acilis:${mOpen.id}`, "Marina: Ağustos 2027 stok açılışı kesinleşti", "marina"],
+      [`stok-muhur:${tOpen.id}`, "Tuzla: Ağustos 2027 stok dönemi kendiliğinden mühürlendi", "tuzla"],
+    ]);
+    const step = stokDefteriStep(r)!;
+    assert.deepEqual([step.code, step.error], ["sealed", undefined], "hata değil");
   });
 });

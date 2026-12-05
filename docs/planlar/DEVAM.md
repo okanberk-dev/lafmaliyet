@@ -4,30 +4,6 @@
 > silinir (tarihçe git geçmişinde ve `SURUM-NOTLARI.md`'de). Güncel durum, sıra ve kurallar [KALANLAR.md](../../KALANLAR.md)'de,
 > iş listesi [YAPILACAKLAR.md](../../YAPILACAKLAR.md)'de.
 
-## ST1-6 dilim 6-3b (5 Aralık 2026, 0.55.0, PR açık): Yeniden mühürle
-
-Göç `drizzle/0122_stok_muhur_fotograf.sql`: `stock_ledger_periods.seal_inputs` (mührün girdi fotoğrafı, tetikle yalnız mühürde
-yazılır), `stock_ledger_reseals.created_txid` (tetikle eklendiği işlem), `stok_yeniden_muhur_izni()`, mühürlü döneme hareket
-eklemeyi sınırlayan tetik, durduruldu geçişleri. Çekirdek `src/lib/stok-defteri/muhur.ts` (`resealLedger`, `sealLineOf`,
-`applyCountDiff`, `sealTotals`, `resealChanges`, `resealIssue`), yazım `src/server/stok-defteri-muhur.ts` (`resealLedgerPeriod`),
-eylem `resealStockLedger`, kart `src/app/panel/sayim/eldeki/page.tsx`. Ayrıntı plan §18 "Dilim 6-3b". İncelemede bakılacaklar:
-sonraki açılışın değeri eski + Δ (baştan mühürle 1e-12 göreli fark); mühürden sonra listeye eklenen kalem bugünkü değerlemeyle;
-geri yükleme istisnası (aynı işlemde eklenen dönem); Listede olmayanlar değişince Δ satırı yok. Birleşince bu bölüm ve 6-3a
-bölümü silinir.
-
-## ST1-6 dilim 6-3a (5 Aralık 2026, 0.54.0 ile ana dalda): mühür koruması; 6-3b'ye notlar
-
-Sürüm 0.54.0, göç `drizzle/0121_stok_muhur_koruma.sql` (tetikler + boş `stock_ledger_reseals`). Geçiş:
-`set_config('stok_defteri.yeniden_muhur', '<mühürlü dönem>', true)` işlem içinde; tetik yalnız o dönemin özetine ve onun kapanış
-ayından açılan `acik` dönemin açılışına izin verir (6-3b kullanacak; DB testi var). Sayım yazımı `lockLedgerForCount`
-(`src/server/stok-defteri-muhurlu.ts`; paylaşımlı, 5 sn, `COUNT_LEDGER_BUSY_TEXT`), mühür ve açılış dondurma `countStamp`'e bakar
-(mühürde modelden ÖNCE, geçen aya kadar; `COUNT_CHANGED_TEXT`), mühür dolu açılışı yazmaz ve değeriyle karşılaştırır
-(`sameJson`). Özet ve açılış izinle de boşaltılamaz. Listeye ekleme `sealedListCheck` (bütün şubeler; yalnız yazan dallarda;
-personel ret, yönetici `sealedNote`). Mührün yazımı veritabanında düşerse `SEAL_WRITE_FAILED_TEXT` (düğme ve sabah işi; tam hata
-sunucu günlüğünde). Testler: `tests/stok-defteri-muhur-koruma-db.test.ts`. 6-3b'ye: yeniden mühür bu kilidi (özel) ve damgayı
-kullanır; transfer satırlarına dokunmaz (açık soru 2 doğmaz). İncelemeden 6-3b'ye kalanlar: mühürlü döneme izinsiz hareket
-ekleme, iznin yeniden mühür kaydına bağlanması, durduruldu → açık/mühürlü geçişleri (plan §18) — 6-3b'de yapıldı.
-
 ## G2: bekleyen kurulum kodlarının tek seferlik iptali ve iki ortam notu
 
 `scripts/g2-kurulum-kodu-iptal.ts` bu bölümü anar. 0.42.1'den ÖNCE kasası açılışla kurulmuş, sonra yerine geçirme kodu

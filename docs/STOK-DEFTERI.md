@@ -345,6 +345,13 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   bildirimi gider ("Tuzla: Aralık 2026 stok dönemi kendiliğinden mühürlendi"; hatırlatıcı bildirimi açık cihazlara). Kaydı Ödemeler
   › Son gönderimler'de görünür; bildirim hiçbir cihaza gidemezse orada "gitmedi" yazar. Elle mühür (Dönemi mühürle) bildirim
   göndermez. Başarılı mühür zile düşmez.
+- **Eksik sayımda dönem uzar, ama sessizce değil:** dönem açılıştan sonraki ilk TAM ay sonu sayımıyla kapanır. Bir ayın sayımı
+  kesinleştiği halde (ertesi ayın 11'i ya da ay Dönem kapanışı ile kapandı) eksikse dönem mühürlenmez ve sonraki aya uzar. O
+  sabah yöneticilere aynı yolla telefon bildirimi gider ("Tuzla: Aralık 2026 sayımı eksik, stok dönemi mühürlenmedi"; kaç kalemin
+  sayıldığı ve dönemin hangi sayımdan beri açık olduğu), işlem geçmişine "Sistem" adıyla yazılır, sabah işinin satırında not olur
+  (hata değil). Bildirim şube, dönem ve ay başına **bir kez** gider: ertesi sabahlar tekrarlanmaz; sonraki ayın sayımı da eksikse o
+  ay için yeni bildirim gider. Yönetici kalan kalemleri sayarsa (ay kapatılmadıysa) dönem ertesi sabah o sayımla mühürlenir. Tuzla ve
+  Marina ayrı bildirilir.
 - **Süre:** sabah işinin süresi yetmezse yapılacak iş sonraki koşuya kalır, satırda "süre yetmedi, sonraki koşuda" notu yazar (hata
   değil). Yapılacak işi olmayan sabah her zaman tamamdır. Yazılan mühür hiçbir zaman hata sayılmaz. Mühür sürerken süre biterse not
   o işin sürdüğünü söyler; sonucu ertesi sabah görünür, mühür iki kez yazılmaz.
@@ -359,7 +366,11 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   e-posta); kısa ileti şubeyi, hangi transfer olduğunu ve ne yapılacağını söyler ("Marina: dönem mühürlenemiyor; Tuzla şubesinden
   gelen 15.05.2027 transferinin maliyeti okunamıyor. Transfer iptal edilince mühürlenir (Mal girişi › Son kayıtlar)."), uzun
   açıklama Günlük işler'de ve kartta. O transfer iptal edilince (Stok sayımı › Mal girişi › Son kayıtlar, yönetici) dönem mühürlenir. Kart ve onay penceresi bu durumda "kendiliğinden mühürlenir" demez; düğme basılamaz ve aynı nedeni
-  yazar.
+  yazar. İki şube aynı sabah engellenirse kısa ileti tek satırdır ("dönem mühürlenemiyor, gelen transferin maliyeti okunamıyor:
+  Marina 15.05.2027, Tuzla 16.05.2027. Transfer iptal edilince mühürlenir …"): zilin 200 karakterine sığar, gönderen şube notta.
+  Zil ve e-posta uzun iletiyi bölüm ya da sözcük sınırında keser, sözcük ortasında değil.
+- **Yazıldı ama yanıt koptu:** mühür ya da açılış dondurma veritabanına yazıldıktan sonra bağlantı koparsa sabah işi (ve düğme)
+  yazımın tamamlanıp tamamlanmadığına yeniden bakar; yazıldıysa adım başarılı görünür ve bildirim gider.
 - Bir şubenin hatası öbür şubeyi durdurmaz; sabah işinin öteki adımları etkilenmez. "Kısmen" iletisinde önce hatalar, sonra
   "Bilgi:" ile notlar yazar.
 
