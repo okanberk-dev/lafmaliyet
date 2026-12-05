@@ -4,10 +4,11 @@ import { eq, inArray } from "drizzle-orm";
 
 import { siteBagli } from "@/lib/branch-features";
 import { runSiteGroups, pushFailureOf, type SiteWriteOutcome } from "@/lib/prices/bulk";
-import { OPTION_MENU_ITEM_IDS, siteSellsAt, type SlotPrices } from "@/lib/prices/branch";
+import { OPTION_MENU_ITEM_IDS, rowsOf, siteSellsAt, type SlotPrices } from "@/lib/prices/branch";
 import {
   HOME_AHEAD_TEXT,
   homeAhead,
+  listBranchView,
   mergePinRecord,
   PIN_ON_ADD_CONSEQUENCE,
   PIN_STALE_REASON,
@@ -23,7 +24,7 @@ import {
   type PinRow,
 } from "@/lib/prices/pin";
 import type { PushFailure } from "@/lib/site-menu/push";
-import type { SiteBranchPrice, SiteBranchView, SiteMenuItem } from "@/lib/site-menu/schema";
+import type { SiteBranchPrice, SiteBranchView, SiteMenuItem, SiteMenuList } from "@/lib/site-menu/schema";
 import { fromMinor } from "@/lib/site-menu/slot";
 import { UserError } from "@/server/actions/util";
 import { listBranches } from "@/server/branches";
@@ -363,6 +364,29 @@ export async function pinAddedBranch(
     console.error("[sube-ekle-sabitle] site yazımı", e);
     return { kind: "failed", why: "error", reason: "İşlem tamamlanamadı" };
   }
+}
+
+/**
+ * P5-Ş1-c: yeni bağlı ürün birden çok site şubesiyle açılınca (src/server/site-menu/create.ts › createSiteProduct; ör.
+ * Tuzla ve Marina birlikte) ana şube dışındaki şubelerin bugünkü fiyatı kendi satırı olur: her şube için pinAddedBranch
+ * (aynı kurallar: ana şube ve ilk şube değil, kendi fiyatı ezilmez, tazelik kanıtı, aynı hata dili). Kalem açmanın
+ * yanıtında şubenin görünümü yok: kanıt, kalem açıldıktan sonra okunan ve kopyaya yazılan sitenin listesi
+ * (`list`; listBranchView). Hata atmaz; yalnız bir şey yazılan ya da yazılamayan şubeler döner
+ */
+export async function pinCreatedBranches(
+  user: { name: string },
+  input: { siteMenuId: string; list: SiteMenuList },
+): Promise<{ branch: string; result: Exclude<AddPinResult, { kind: "none" }> }[]> {
+  const item = input.list.items.find((i) => i.id === input.siteMenuId);
+  const out: { branch: string; result: Exclude<AddPinResult, { kind: "none" }> }[] = [];
+  if (!item?.branches) return out;
+  for (const branch of item.branches) {
+    const rows = input.list.branchPrices ? rowsOf(input.list.branchPrices, item.id, branch) : null;
+    const view = listBranchView(item, rows, Date.now());
+    const result = await pinAddedBranch(user, { siteMenuId: item.id, branch, branches: item.branches, view });
+    if (result.kind !== "none") out.push({ branch, result });
+  }
+  return out;
 }
 
 /**

@@ -297,6 +297,17 @@ export function pinFreshness(
   return sameFrom && p.priceMinor === site.priceMinor && p.priceMinorL === site.priceMinorL ? "fresh" : "stale";
 }
 
+/**
+ * P5-Ş1-c: yeni açılan kalemde (src/server/site-menu/create.ts › createSiteProduct) şubenin görünümü yazımın yanıtında yok;
+ * kalem açıldıktan sonra okunan sitenin listesinden kurulur (taban ve kalemin o şubedeki satırları; rowsOf). Liste şube
+ * satırlarını göndermediyse null: kanıt yok, pinFreshness `unknown` der, yazılmaz
+ */
+export function listBranchView(base: { priceMinor: number; priceMinorL: number }, rows: readonly BranchPriceRule[] | null, t: number): SiteBranchView | null {
+  if (!rows) return null;
+  const p = branchPriceAt(base, rows, t);
+  return { priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, basePriceMinor: base.priceMinor, basePriceMinorL: base.priceMinorL > 0 ? base.priceMinorL : 0, priceFrom: p.from };
+}
+
 /** Kopya sitedekiyle aynı olmadığı için yazılmayan sabitlemenin nedeni (bildirimde "…sabitlenmedi: <neden>.") */
 export const PIN_STALE_REASON = {
   /** pinFreshness `stale` */
@@ -331,10 +342,49 @@ export function pinFailedOnAddText(branchName: string, f: AddPinFailure): string
     case "unsure":
       return `${branchName} fiyatının sabitlenmesi doğrulanamadı: site 8 saniyede yanıt vermedi, sabitleme sitede yapılmış olabilir. Panel siteyi yeniden okuyor; birkaç dakika sonra ${card} listesine bakın: ürün oradaysa sabitlenmemiştir, oradan sabitleyin.`;
     case "unsupported":
-      return `${branchName} fiyatı şubenin kendi fiyatı olarak sabitlenemedi: site şube fiyatını henüz kabul etmiyor (laffogato.net güncel değil ya da menü çekilmedi). Fiyat değişmedi; şube şimdilik ürünün satış fiyatıyla satar, o değişince bu şubeninki de değişir. Site şube fiyatını kabul edince ${card} bu ürünü de listeler; oradan sabitleyin.`;
+      return `${branchName} fiyatı şubenin kendi fiyatı olarak sabitlenemedi: site şube fiyatını henüz kabul etmiyor (laffogato.net güncel değil ya da menü çekilmedi). Fiyat değişmedi; sabitlenene dek ürünün fiyatı değişirse bu şubedeki fiyat da değişebilir. Site şube fiyatını kabul edince ${card} bu ürünü de listeler; oradan sabitleyin.`;
     case "error":
-      return `${branchName} fiyatı şubenin kendi fiyatı olarak sabitlenemedi (${pinFailureCore(f.reason)}). ${branchName} bu ürünü şimdilik ürünün satış fiyatıyla satıyor (fiyat değişmedi), o değişince bu şubeninki de değişir. ${card} ile yeniden deneyin.`;
+      return `${branchName} fiyatı şubenin kendi fiyatı olarak sabitlenemedi (${pinFailureCore(f.reason)}); fiyat değişmedi. Sabitlenene dek ürünün fiyatı değişirse bu şubedeki fiyat da değişebilir: ${card} ile yeniden deneyin.`;
   }
+}
+
+/** P5-Ş1-c: yeni bağlı ürünün bir şubesinde sabitlemenin sonucu (src/server/prices/pin.ts › pinCreatedBranches) */
+export type CreatedPin = { branch: string; result: { kind: "pinned"; price: SlotPrices } | ({ kind: "failed" } & AddPinFailure) };
+
+/**
+ * P5-Ş1-c (src/server/actions/site-menu.ts › createProductOnSite): ürün açıldıktan ve şube fiyatları sabitlendikten (ya da
+ * sabitlenemedikten) sonra bildirimin parçaları ve şube başına İşlem geçmişi. Ürün açılmıştır: şube adlarını okumak ya da
+ * kayıt yazmak hata atarsa yalnız sunucu günlüğüne düşer, sonuç yine döner (şube adı okunamazsa şubenin kimliği)
+ */
+export async function reportCreatedPins(
+  productName: string,
+  pins: readonly CreatedPin[],
+  io: {
+    branchNames: () => Promise<ReadonlyMap<string, string>>;
+    log: (branchId: string, detail: string) => Promise<unknown>;
+  },
+): Promise<{ pinned: { branch: string; price: SlotPrices }[]; pinError: string | null }> {
+  const pinned: { branch: string; price: SlotPrices }[] = [];
+  const errors: string[] = [];
+  if (!pins.length) return { pinned, pinError: null };
+  let names: ReadonlyMap<string, string> = new Map();
+  try {
+    names = await io.branchNames();
+  } catch (e) {
+    console.error("Yeni ürünün şube fiyatı: şube adları okunamadı", e);
+  }
+  for (const { branch, result } of pins) {
+    const branchName = names.get(branch) ?? branch;
+    if (result.kind === "pinned") pinned.push({ branch: branchName, price: result.price });
+    else errors.push(pinFailedOnAddText(branchName, result));
+    const note = result.kind === "pinned" ? `fiyatı şubenin kendi fiyatı oldu: ${pinPriceText(result.price)} (değişmedi)` : pinOnAddLogText(result);
+    try {
+      await io.log(branch, `${productName} · ${branchName} · ${note}`);
+    } catch (e) {
+      console.error(`Yeni ürünün şube fiyatı: İşlem geçmişine yazılamadı (${branchName})`, e);
+    }
+  }
+  return { pinned, pinError: errors.length ? errors.join(" ") : null };
 }
 
 /**

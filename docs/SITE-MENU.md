@@ -294,7 +294,9 @@ Marina kasası menüyü siteden aldığı için kasaya da gelir. Kasanın kipi `
   `requestId`'yle bir kez yeniden denenir (site eksik satırı yazar), olmazsa fazla şubeye `listed: false` yazılır; o da
   olmazsa **panelde ürün açılmaz** ("Ürün sitede açıldı ama Tuzla menüsünden çıkarılamadı … Tekrar dene") ve Tekrar dene
   aynı isteği gönderir. Tuzla satırı yazılamadığı için sitede taslak kalan kalem düzelince şubesiz "menüye geri koy"
-  ile menüye konur. Eski sitede seçenek yalnız ana şube seçiliyken (bugünkü kural).
+  ile menüye konur. Eski sitede seçenek yalnız ana şube seçiliyken (bugünkü kural). Tuzla ve Marina birlikte açılınca
+  Marina'nın bugünkü fiyatı kendi satırı olur (P5-Ş1-c; [SUBE.md](SUBE.md) › Hangi şubede satılacak): Tuzla'nın fiyatı
+  sonra değişince Marina değişmez.
 - **Sitede aç ve bağla:** site `writes.createBranches` duyurduysa ürün, kaleminin menüsünde olduğu site şubelerinde
   açılır (Marina'daki bağsız ürün sitede yalnız Marina'da); şubesiz ürün ve eski site bugünkü kural.
 - **Geri alma:** seçeneği kapatmak (anahtar kapalı: `listed: false`). Kodu geri almak panel tarafında güvenlidir (alanlar
