@@ -2,7 +2,7 @@
 
 KALANLAR §4.7 L9: "Basitleştirme: önce envanter belgesi, sonra küçük PR'lar (S27-sade, P9-temizlik)". Bu belge yalnız
 envanterdir; hiçbir kod, tablo ya da ekran bu PR'da değişmez. Her satır ayrı, küçük ve geri alınabilir bir PR'a dönüşür.
-Kaynaklar: DEVAM.md › "P9. Temizlik" ve "27 Kasım gece: durum ve sıra" madde 5 (sahibin "kullanan ve satılacak işletmeler için
+Kaynaklar: eski DEVAM.md › "P9. Temizlik" ve "27 Kasım gece: durum ve sıra" madde 5 (5 Aralık'ta silindi, git geçmişinde; sahibin "kullanan ve satılacak işletmeler için
 sade ekranlar" isteği), tamlık denetimi (`lafmaliyet-ekler/tamlik-denetimi-1-aralik.md`: L9 = S27-sade + P9-temizlik-a…d).
 Tarama `origin/main` 0.32.3 üzerinden yapıldı.
 
