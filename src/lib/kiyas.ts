@@ -10,7 +10,7 @@
  * Para TL, kuruşa yuvarlanır (ay rakamının kuralı).
  *
  * **Şube-gün durumları.** Satırı olan gün: Z toplamı sıfırdan büyükse "satış", değilse "satış yok". Kapalı işaretli gün
- * (Özel günler › kapalı) satırı yoksa da "satış yok" sayılır. Satırı da kapalı işareti de olmayan gün "veri yok": sıfır
+ * (Kasa raporu › kapalı günler; Özel günler ekranı 4 Aralık 2026'da kalktı) satırı yoksa da "satış yok" sayılır. Satırı da kapalı işareti de olmayan gün "veri yok": sıfır
  * sayılmaz, kıyasa girmez. Şubenin açılış gününden önceki gün "açılmamış": beklenmez, veri yok sayılmaz. Marina'nın geçiş
  * gününden önceki AsilPOS gün sonları (deneme) hiç sayılmaz.
  *

@@ -165,6 +165,8 @@ function readingOf(kind: CashPhotoKind, result: unknown, day: string): CashReadi
     const raw = KasaOkcRaw.safeParse(result);
     return raw.success ? normalizeOkc(raw.data, { day, prev: { z: null } }) : null;
   }
+  // Eski kayıt: `kasa-pos` (banka gün sonu fişi) okumaları yalnız eski fotoğraflarda kalır; yeni yükleme ve yeniden okuma
+  // `kasa-okc` yazar (docs/planlar/okc-z.md D2). Kayıtlı eski okuma görünsün diye bu yol durur
   const raw = KasaPosRaw.safeParse(result);
   return raw.success ? normalizePos(raw.data, { day }) : null;
 }
