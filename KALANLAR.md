@@ -53,7 +53,7 @@ sözleşmesi), #295 (kasa KALANLAR sadeleşti), #296 (kasa KALANLAR öğle durum
 
 | PR | İş | Sürüm | Durum |
 | --- | --- | --- | --- |
-| panel (bu PR, dal `st1-eksik-sayim`) | Eksik sayımda dönem sessizce uzamaz (yöneticiye bildirim) + 2b küçükleri (§4 satır 2) | 0.55.1 | PR açık, CI ve inceleme bekliyor |
+| panel #399 | Eksik sayımda dönem sessizce uzamaz (yöneticiye bildirim) + 2b küçükleri (§4 satır 2) | 0.55.1 | PR açık, CI ve inceleme bekliyor |
 
 **Oturumlar:** AsilPOS Uzaktan oturumu **kapalı** (parola sahipte; ajan girmez). Yönetim konsolu oturumu açık (kasa
 güncellemesi oradan; konsol hesabının panele girişi yok). Durum e-postası Chrome'da Gmail bağlı olmadığı için gönderilemiyor.
@@ -153,14 +153,14 @@ Her iş: uygula → (gerekirse) bağımsız inceleme → düzelt → fark okunur
 beklemez, tek rapor verir; CI'ı ana oturum izler. Effort: koordinasyon ve salt okuma medium, canlıya/paraya/stok değerine
 dokunan iş high, inceleme xhigh.
 
-**Şimdi sürenler:** satır 2 (eksik sayım bildirimi ve 2b küçükleri; PR açık).
+**Şimdi sürenler:** satır 2 (eksik sayım bildirimi ve 2b küçükleri; PR #399 açık).
 
 **Pazartesi 7 Aralık 08:00'den sonra, sırayla (alt ajana verilir):**
 
 | # | İş | Boy | Effort | Not |
 | --- | --- | --- | --- | --- |
 | 1b | 6-3b'den kalan küçük artıklar (inceleme notu, #398; 6-3b birleşti, 0.55.0, 5 Ara): (a) geri yükleme istisnası (aynı işlemde eklenen döneme hareket) işlem-yerel `stok_defteri.eklenen_donem_<id>` ayarıyla elle de açılabiliyor; kasıtlı SQL kapsam dışı, istenirse geri yüklemenin kendi işaretiyle daraltılır. (b) "Yalnız son mühürlü dönem" ve "fotoğraf şart" yalnız uygulamada denetleniyor, veritabanında ikinci güvence yok. (c) Sayım damgası birim ailesi ve fiyat kaynağı değişikliğini kapsamıyor (kısa pencere) | küçük | medium | Stok defteri dosyaları; satır 2'nin PR'ı birleştikten sonra |
-| 2 | "Eksik sayımda dönem sessizce uzar" + 2b küçükleri | küçük–orta | high | **PR açık (dal `st1-eksik-sayim`, 0.55.1; göç yok), CI ve inceleme bekliyor.** Yapılanlar: kesinleşmiş ama eksik sayımda sabah işi yöneticilere var olan bildirim yoluyla bildirir (anahtar `stok-eksik:<dönem>:<ay>`: dönem ve ay başına bir kez; işlem geçmişi ve not yalnız ilk sabah; hata değil); iki şube aynı sabah engellenirse tek kısa satır (zilin 200'üne sığar), zil/e-posta/iş satırı bölüm ya da sözcük sınırında keser; yazım tamamlanıp yanıt koparsa mühür ve açılış dondurma yeniden okunur, yazıldıysa adım başarı (plan §18 "Eksik sayım bildirimi ve 2b artıkları"). 1b ile aynı dosyalar: biri birleşmeden öbürü başlamaz |
+| 2 | "Eksik sayımda dönem sessizce uzar" + 2b küçükleri | küçük–orta | high | **PR #399 açık (0.55.1; göç yok), CI ve inceleme bekliyor.** Yapılanlar: kesinleşmiş ama eksik sayımda sabah işi yöneticilere var olan bildirim yoluyla bildirir (anahtar `stok-eksik:<dönem>:<ay>`: dönem ve ay başına bir kez; işlem geçmişi ve not yalnız ilk sabah; hata değil); iki şube aynı sabah engellenirse tek kısa satır (zilin 200'üne sığar), zil/e-posta/iş satırı bölüm ya da sözcük sınırında keser; yazım tamamlanıp yanıt koparsa mühür ve açılış dondurma yeniden okunur, yazıldıysa adım başarı (plan §18 "Eksik sayım bildirimi ve 2b artıkları"). 1b ile aynı dosyalar: biri birleşmeden öbürü başlamaz |
 | 3 | Paraşüt: kapalı aya yeni/güncellenen fatura yazımı (araştırmada `retire`'ın kapalı ayı denetlediği görüldü; bu yazım ayrıca doğrulanmadı; DEVAM › Bilinen açıklar) | orta | high | Para; bağımsız inceleme |
 | 5 | Hesap kuralı sürüm 3'ün doğrulanmamış üç noktası (DEVAM › Bilinen açıklar) | küçük | medium | Salt okunur |
 | 6 | Kasanın panelden beklediği paylar: K7'nin kalanı (gün sonu `urunId`), A3 ("Asil yönetim panelinde aç" ürün kartına), Ş-E6 `ozellikler.garson`, KASA-24S `openingCorrection`, KT1 Z fotoğrafı eksik notu, TERİM-1 | küçük | medium | Önce salt okunur denetim (hangisi yapılmış doğrulanmadı), sonra kalanlar |
