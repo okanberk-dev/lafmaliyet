@@ -7,6 +7,7 @@ import { money } from "@/lib/format";
 import { pendingProposalIssue } from "@/lib/recipe-change";
 import { karmaLinkBlockedText } from "@/lib/menu/branches";
 import { OPEN_EXISTING_LINKED } from "@/lib/site-menu/create";
+import { carryUndoFailedText } from "@/lib/site-menu/link-prices";
 import { NEW_FROM_SITE_PENDING_THEN, newFromSiteTaken } from "@/lib/site-menu/new-product";
 import { changeText, rowLabel, type MenuSyncPlan, type SaleValues } from "@/lib/site-menu/plan";
 import { fromMinor, isSingleSize, slotLabel, slotPriceMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
@@ -20,6 +21,7 @@ import { karmaMemberBranches, syncSaleItems } from "@/server/menu/sale-items";
 import { rematchPosSalesBySite } from "@/server/asilpos/rematch";
 import { siteLinkSecret } from "@/server/site-link";
 
+import { assertBranchCarries, logBranchCarries, planBranchCarries, undoBranchCarries, writeBranchCarries } from "./link-prices";
 import { applySiteList, fetchSiteMenu, linkColumns, loadLinkedRows, lockMenu, logApplied, readSiteSnapshot, SiteRequestError, type AppliedList } from "./sync";
 
 /**
@@ -73,26 +75,31 @@ export async function fetchListOrFail(what: string): Promise<SiteList> {
   }
 }
 
+interface Screened {
+  accepted: { req: LinkRequest; p: Awaited<ReturnType<typeof loadLinkProducts>>[number]; item: SiteList["items"][number] }[];
+  skipped: LinkResult["skipped"];
+}
+
+async function loadLinkProducts(db: Pick<Tx, "select">, ids: readonly number[]) {
+  return db
+    .select(linkColumns)
+    .from(s.products)
+    .where(inArray(s.products.id, ids.length ? [...ids] : [-1]));
+}
+
 /**
- * Bağlantıları menü kilidi altında yazar (çağıran `lockMenu`'yu almıştır): yuvası boş ve kalemi sitede olan her
- * istek bağlanır, liste bütün bağlı satırlara uygulanır (yeni bağlanan sitenin fiyatını ve menü durumunu alır) ve bu
- * kalemle gelmiş ürünsüz AsilPOS satırları ürüne bağlanır. Bağlama ve "Panelde aç ve bağla" ortak çekirdeği.
+ * Hangi istek bağlanır (bağlama çekirdeğinin süzgeci; yazmaz): ürün var, karma şubesinin menüsünde bağsız değil, kalem
+ * sitede, yuva kalemde var ve boş. Aynı yuvayı isteyen ikinci istek atlanır. Bağlama kilit altında süzer; bağlanan
+ * ürünün şube fiyatı (link-prices.ts) aynı süzgeçle kilitsiz önceden planlanır
  */
-async function linkUnderLock(tx: Tx, list: SiteList, requests: readonly LinkRequest[], at: Date) {
+async function screenLinks(tx: Pick<Tx, "select" | "execute">, list: SiteList, requests: readonly LinkRequest[]): Promise<Screened> {
   const items = new Map(list.items.map((i) => [i.id, i]));
   const ids = [...new Set(requests.map((r) => r.productId))];
-  const products = new Map(
-    (
-      await tx
-        .select(linkColumns)
-        .from(s.products)
-        .where(inArray(s.products.id, ids.length ? ids : [-1]))
-    ).map((p) => [p.id, p]),
-  );
+  const products = new Map((await loadLinkProducts(tx, ids)).map((p) => [p.id, p]));
   const taken = new Map((await loadLinkedRows(tx)).map((r) => [`${r.siteMenuId}:${r.siteMenuSlot}`, r]));
   // Menüsünü panelden de alan (karma) şubenin menüsündeki bağsız ürün bağlanmaz (kasada ikizi açılırdı; tasarım §4.2)
   const karma = await karmaMemberBranches(tx, ids);
-  const linked: Omit<LinkedProduct, "after">[] = [];
+  const accepted: Screened["accepted"] = [];
   const skipped: LinkResult["skipped"] = [];
   const done = new Set<number>();
   for (const req of requests) {
@@ -128,9 +135,23 @@ async function linkUnderLock(tx: Tx, list: SiteList, requests: readonly LinkRequ
       continue;
     }
     if (p.siteMenuId && p.siteMenuSlot) taken.delete(`${p.siteMenuId}:${p.siteMenuSlot}`);
-    await tx.update(s.products).set({ siteMenuId: req.siteMenuId, siteMenuSlot: req.slot, updatedAt: at }).where(eq(s.products.id, p.id));
     taken.set(key, { id: p.id, name: p.name, size: p.size, price: p.price, active: p.active, showOnMenu: p.showOnMenu, siteMenuId: req.siteMenuId, siteMenuSlot: req.slot });
     done.add(p.id);
+    accepted.push({ req, p, item });
+  }
+  return { accepted, skipped };
+}
+
+/**
+ * Süzgeçten geçen bağlantıları menü kilidi altında yazar (çağıran `lockMenu`'yu almıştır): liste bütün bağlı satırlara
+ * uygulanır (yeni bağlanan sitenin fiyatını ve menü durumunu alır) ve bu kalemle gelmiş ürünsüz AsilPOS satırları ürüne
+ * bağlanır
+ */
+async function writeLinks(tx: Tx, list: SiteList, screened: Screened, at: Date) {
+  const { skipped } = screened;
+  const linked: Omit<LinkedProduct, "after">[] = [];
+  for (const { req, p, item } of screened.accepted) {
+    await tx.update(s.products).set({ siteMenuId: req.siteMenuId, siteMenuSlot: req.slot, updatedAt: at }).where(eq(s.products.id, p.id));
     linked.push({
       productId: p.id,
       label: rowLabel(p),
@@ -152,6 +173,79 @@ async function linkUnderLock(tx: Tx, list: SiteList, requests: readonly LinkRequ
     linked.map((l) => ({ productId: l.productId, siteMenuId: l.siteMenuId, slot: l.slot })),
   );
   return { linked: linked.map((l) => ({ ...l, after: valuesAfter(applied.plan, l.productId, l.before) })), skipped, applied };
+}
+
+/**
+ * Bağlantıları menü kilidi altında yazar (süzgeç ve yazım): yeni açılan ürünlerin bağlanması (createLinkedProducts)
+ * böyle çağırır; yeni ürünün şube fiyatı satırı yoktur. Var olan ürünü bağlayan yollar linkKeepingBranchPrices'tan geçer
+ */
+async function linkUnderLock(tx: Tx, list: SiteList, requests: readonly LinkRequest[], at: Date) {
+  return writeLinks(tx, list, await screenLinks(tx, list, requests), at);
+}
+
+/**
+ * Var olan ürünleri bağlamanın ortak çekirdeği ("Sitede aç ve bağla", "Siteye bağla", Öneriler). Sahibin kuralı ("Marina
+ * fiyatları şimdiki gibi kalsın"): ana şube dışındaki üye şubenin panelde kendi fiyatı varsa bağlamadan önce sitede o
+ * şubenin kendi satırı olur (src/server/site-menu/link-prices.ts); bağlı kalemin şube fiyatı sitenin, panelin satırı
+ * bağlanınca okunmaz. Sıra: liste imzalı çekilir → süzgeç ve fiyat planı (kilitsiz) → satırlar siteye; yazılamayan
+ * kalemin istekleri atlanır (nedeniyle), satırı geri alınır → yazılanlar İşlem geçmişine (bağlamadan önce: iz kalsın)
+ * → yazım olduysa liste yeniden çekilir (site saati yazımla
+ * ilerledi; eski liste uygulanmazdı) → menü kilidi altında `guard`, süzgeç, şube fiyatlarının sitede yazılmış olduğu
+ * denetimi ve bağlama tek işlemde. İşlem herhangi bir nedenle geri dönerse sitede yazılan satırlar geri alınır: site
+ * işleme katılamadığı için "ya hepsi ya hiç" telafiyle. `allOrNothing`: bir istek bile atlanırsa hiçbiri bağlanmaz
+ */
+async function linkKeepingBranchPrices(
+  user: { name: string },
+  requests: readonly LinkRequest[],
+  opts: { allOrNothing?: boolean; guard?: (tx: Tx) => Promise<void> } = {},
+) {
+  let list = await fetchListOrFail("bağlantı kurulmadı");
+  const screened = await screenLinks(getDb(), list, requests);
+  const plan = await planBranchCarries(
+    getDb(),
+    list,
+    screened.accepted.map((a) => a.req),
+    Date.now(),
+  );
+  const { written, refused } = await writeBranchCarries(user, list, plan);
+  try {
+    await logBranchCarries(user, written);
+    const labels = new Map(screened.accepted.map((a) => [a.req.productId, rowLabel(a.p)]));
+    const labelOf = (siteMenuId: string) =>
+      [...new Set(screened.accepted.filter((a) => a.req.siteMenuId === siteMenuId).map((a) => rowLabel(a.p)))].join(" ve ") || siteMenuId;
+    const early = requests.filter((r) => refused.has(r.siteMenuId)).map((r) => ({ productId: r.productId, label: labels.get(r.productId) ?? null, reason: refused.get(r.siteMenuId)! }));
+    if (opts.allOrNothing && early.length) throw new UserError(early[0].reason);
+    const go = requests.filter((r) => !refused.has(r.siteMenuId));
+    if (written.length) list = await fetchListOrFail("bağlantı kurulmadı");
+    const at = new Date();
+    const result = await getDb().transaction(async (tx) => {
+      await lockMenu(tx);
+      await opts.guard?.(tx);
+      const now = await screenLinks(tx, list, go);
+      await assertBranchCarries(
+        tx,
+        list,
+        now.accepted.map((a) => a.req),
+        written,
+        Date.now(),
+        {
+          label: labelOf,
+          skipped: (siteMenuId) => {
+            const ids = new Set(go.filter((r) => r.siteMenuId === siteMenuId).map((r) => r.productId));
+            return now.skipped.find((x) => ids.has(x.productId))?.reason ?? null;
+          },
+        },
+      );
+      const r = await writeLinks(tx, list, now, at);
+      if (opts.allOrNothing && (r.skipped.length || !r.applied || r.linked.length !== requests.length)) throw new UserError(r.skipped[0]?.reason ?? "Bağlantı kurulamadı");
+      return r;
+    });
+    return { ...result, skipped: [...early, ...result.skipped] };
+  } catch (e) {
+    const left = await undoBranchCarries(user, written);
+    if (left.length && e instanceof UserError) throw new UserError(`${e.message} ${carryUndoFailedText(left)}`, { cause: e });
+    throw e;
+  }
 }
 
 /** Bağlanma kaydı: yeni bağlananların sitenin değerini alması bağlama kaydında, öteki satırlarınki çekme kaydında */
@@ -181,34 +275,27 @@ function linkLines(linked: readonly LinkedProduct[], applied: AppliedList): stri
  * UserError). İşlem geçmişinde `action` adıyla; `note` ayrıntının sonuna.
  */
 export async function linkAllOrNothing(user: { name: string }, requests: readonly LinkRequest[], opts: { action: string; note?: string }): Promise<LinkedProduct[]> {
-  const list = await fetchListOrFail("bağlantı kurulmadı");
-  const at = new Date();
-  const result = await getDb().transaction(async (tx) => {
-    await lockMenu(tx);
+  const result = await linkKeepingBranchPrices(user, requests, {
+    allOrNothing: true,
     // Var olan ürün bu arada başka bir kaleme bağlandıysa taşınmaz (bağlama çekirdeği bağlı ürünü yeni yuvaya taşırdı)
-    const ids = requests.map((r) => r.productId);
-    const already = await tx
-      .select({ id: s.products.id })
-      .from(s.products)
-      .where(and(inArray(s.products.id, ids.length ? ids : [-1]), isNotNull(s.products.siteMenuId)))
-      .limit(1);
-    if (already.length) throw new UserError(OPEN_EXISTING_LINKED);
-    const r = await linkUnderLock(tx, list, requests, at);
-    if (r.skipped.length || !r.applied || r.linked.length !== requests.length) throw new UserError(r.skipped[0]?.reason ?? "Bağlantı kurulamadı");
-    return { linked: r.linked, applied: r.applied };
+    guard: async (tx) => {
+      const ids = requests.map((r) => r.productId);
+      const already = await tx
+        .select({ id: s.products.id })
+        .from(s.products)
+        .where(and(inArray(s.products.id, ids.length ? ids : [-1]), isNotNull(s.products.siteMenuId)))
+        .limit(1);
+      if (already.length) throw new UserError(OPEN_EXISTING_LINKED);
+    },
   });
-  const lines = linkLines(result.linked, result.applied);
-  await logLinked(user, result.linked, result.applied, opts.action, opts.note ? `${lines} · ${opts.note}` : lines);
+  const applied = result.applied!;
+  const lines = linkLines(result.linked, applied);
+  await logLinked(user, result.linked, applied, opts.action, opts.note ? `${lines} · ${opts.note}` : lines);
   return result.linked;
 }
 
 export async function linkProducts(user: { name: string }, requests: readonly LinkRequest[]): Promise<LinkResult> {
-  const list = await fetchListOrFail("bağlantı kurulmadı");
-  const at = new Date();
-  const result = await getDb().transaction(async (tx) => {
-    await lockMenu(tx);
-    return linkUnderLock(tx, list, requests, at);
-  });
+  const result = await linkKeepingBranchPrices(user, requests);
   if (result.applied) {
     await logLinked(user, result.linked, result.applied, result.linked.length === 1 ? "Site menüsüne bağlandı" : `${result.linked.length} ürün site menüsüne bağlandı`);
   }

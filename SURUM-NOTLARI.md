@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.54.1 (5 Aralık 2026)
+
+- Panelde yalnız açılmış bir ürün sitedeki ürüne bağlanırken Marina'nın o üründeki kendi fiyatı artık korunuyor; önceden bağlanınca Marina Tuzla'nın fiyatına düşüyordu. Ürün Marina'nın menüsünden çıkarılmış olsa da (ya da bağlantısı daha önce kaldırılmış olsa da) sitedeki ürün Marina'da satılıyorsa Marina menüye kendi fiyatıyla döner. Marina'nın fiyatı sitede yazılamazsa ürün bağlanmaz, ileti hangi ürün olduğunu, nedenini ve ne yapılacağını söyler; hiçbir fiyat değişmez. Tuzla'da ise eskisi gibi bağlanınca sitedeki fiyat geçerli olur.
+
 ## 0.54.0 (5 Aralık 2026)
 
 **Mühürlenmiş stok dönemi korunur**

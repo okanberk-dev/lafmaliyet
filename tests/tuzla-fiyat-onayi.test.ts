@@ -161,7 +161,17 @@ test("kaynak: sunucu Tuzla'da onaysız ve satmadığı kalemde yazmaz; Hemen sun
   const write = read("src/server/prices/branch-write.ts");
   // Yazımın yedeği ham satırlardan (pushRow'a hep sitenin okumasının ham satırları gider; sabitleme de aynı yoldan)
   assert.match(write, /\.\.\.storedRowsOf\(input\.allRows, item\.id, input\.branch\)/);
-  assert.equal([...write.matchAll(/await pushRow\(secret, \{[^}]*allRows: prices\.rows,/g)].length, 2);
+  // Şube fiyatı yazımı pushRow'a kopyanın ham satırlarını verir; sabitleme writeBranchRowOf üzerinden aynı ham satırlarla,
+  // writeBranchRowOf da pushRow'a çağıranın verdiği ham satırları (bağlanırken taşıma: sitenin imzalı listesinin satırları)
+  assert.equal([...write.matchAll(/await pushRow\(secret, \{[^}]*allRows: prices\.rows,/g)].length, 1);
+  assert.match(write, /await writeBranchRowOf\(actor, \{ item, allRows: prices\.rows,/);
+  assert.equal([...write.matchAll(/await pushRow\(secret, \{[^}]*allRows: input\.allRows,/g)].length, 1);
+  // Hazır satır Tuzla'ya hiç yazılmaz (sabitleme ve bağlanırken taşıma): iki girişte de ret
+  assert.equal([...write.matchAll(/if \(input\.branch === HOME_BRANCH_ID\) throw new UserError\("Tuzla'nın fiyatı tabanın kendisidir; sabitlenmez"\);/g)].length, 2);
+  const carry = read("src/server/site-menu/link-prices.ts");
+  assert.match(carry, /const allRows = list\.branchPrices \?\? \[\];/);
+  assert.match(carry, /writeBranchRowOf\(carryUndoActor\(user\.name\), \{ item, allRows: fresh\.branchPrices,/);
+  assert.match(carry, /b\.id === home\) continue;/);
   assert.match(write, /storedRowsOf\(prices\.rows, input\.siteMenuId, input\.branch\)\.filter/);
   assert.match(read("src/server/asilpos/uzaktan-fiyat.ts"), /homeFollowers\(\{ base: k\.base, others: homeOthers\(item, prices\.rows, branches\)/);
   const dialog = read("src/app/panel/urunler/fiyatlar/branch-prices.tsx");
