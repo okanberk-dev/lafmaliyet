@@ -70,8 +70,8 @@ olduğu iş başlamadan koddan bakılır.
   İADE eksi gider yazılır (eski davranış). `cardOf` (Tedarikçiler kartı) adla eşleşince kartın vergi nosu gönderenin geçerli
   ve farklı vergi nosuyla çelişse de tedarikçi sayar (kural yalnız `invoicedFrom`'da). Tek eksi fatura eşleşen bütün kayıtları
   kapatır (aynı tedarikçi, ±31 gün, ±1 ₺); döviz iade e-faturası ham tutarıyla ₺ diye görünür; iadenin etiketi sonraki
-  eşitlemede müşteri → tedarikçi değişebilir, özette duyurulmaz. Ayrı iş (para): `sync.ts` kapalı ayı denetlemiyor, eskiden
-  gider olarak alınmış İADE'nin kaldırılması (`retire`) kapalı ayı değiştirebilir.
+  eşitlemede müşteri → tedarikçi değişebilir, özette duyurulmaz. Ayrı iş (para): araştırmada `retire`'ın kapalı ayı
+  denetlediği görüldü; kapalı aya yeni/güncellenen fatura yazımı ayrıca doğrulanmadı.
 - **Sesli asistan (EL1):** canlı ElevenLabs'te telaffuz sözlüğünün yüklenmesi ve ajana bağlanması, Türkçe sesin alias'ları
   okuyuşu, gerçek tarayıcıda mikrofon (iPhone Safari, Android Chrome) ve canlı ajanla uçtan uca görüşme doğrulanmadı;
   kurulum betiğinin (`scripts/elevenlabs-setup.ts`, önce `--kuru`) PEL-3 ve PEL-4'ten sonra canlıya karşı çalıştırıldığı

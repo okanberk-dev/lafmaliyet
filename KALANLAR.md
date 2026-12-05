@@ -1,4 +1,4 @@
-# Kalanlar (5 Aralık 2026, 12:32)
+# Kalanlar (5 Aralık 2026, 15:49)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §4'teki sıradan devam et.
 Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır (§2). Tarihçe burada tutulmaz:
@@ -29,14 +29,15 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 `df -h`). `gh` ve `vercel` bu Mac'te açık (kapsam `okans-projects-fcf7250e`); yerel Postgres `postgres://localhost/postgres`
 (canlı kopya `lm_yedek_prova`). Kasada ayrıca `AGENTS.md`, `docs/KALANLAR.md`; sitede CLAUDE.md › Çalışma Kuralları.
 
-## 1. Durum (5 Aralık 2026, 12:32)
+## 1. Durum (5 Aralık 2026, 15:49)
 
-**Sürümler:** panel main **0.54.1** (göç 0121); kasa main ve güncelleme kanalı **0.33.3**; site **0.8.1**; lafmobil #52.
+**Sürümler:** panel main **0.54.3** (göç 0121); kasa main ve güncelleme kanalı **0.33.3**; site **0.8.1**; lafmobil #52.
 Ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde. 0.54.0 ve 0.54.1'in canlı doğrulaması günlükte (DURUM.md).
 
 **Bugün birleşenler:** panel #383 (stok mührü 2b, 0.51.0), #387 (gün sonu e-postaları WhatsApp metninin düzeninde, 0.52.0),
 #391 (asistanın stok araçları, 0.53.0), #390 (mühürlü dönem koruması 6-3a, 0.54.0), #392 (bağlarken Marina'nın kendi fiyatı korunur,
-0.54.1), belgeler #384–#386, #388 (KS1 tasarımı),
+0.54.1), #395 (alıcı listesi girilmemiş yeni şubenin kasa raporu Tuzla'nın alıcılarına gitmiyor, panelde uyarı, 0.54.2),
+#396 (Paraşüt aktarımı faturayı kalemleriyle tek işlemde yazar, stok mührü kilit içinde faturaları yeniden okur, 0.54.3), belgeler #384–#386, #388 (KS1 tasarımı),
 #389 (hesap sözleşmesi yeni adla); kasa #291 (0.33.1), #292 (0.33.2), #293 ("Kısmen ödendi" fuşya, 0.33.3), #294 (hesap
 sözleşmesi), #295 (kasa KALANLAR sadeleşti), #296 (kasa KALANLAR öğle durumu).
 
@@ -153,10 +154,9 @@ dokunan iş high, inceleme xhigh.
 
 | # | İş | Boy | Effort | Not |
 | --- | --- | --- | --- | --- |
-| 1 | **ST1-6 6-3b "Yeniden mühürle"** ve "Sayım mühürden sonra değişti" kartı | büyük | high (inceleme xhigh) | **İlk mühürden (en erken 1 Ocak 2027) önce canlıda olmalı.** İlk adım salt okunur araştırma: fatura (Paraşüt) aktarımı stok defteri kilidini almıyor (`src/server/parasut/sync.ts` yalnız kendi kilitlerini alır); fatura mühür hesabına nasıl giriyor, hesapla kilit arasında gelen fatura ne olur. Tasarım kararları: mühürde girdilerin fotoğrafı (özetten ayrı, tetikle değişmez kolon; ikinci göç), yeniden mühür yalnız sayımı değişen kaleme dokunur, yalnız şubenin son mühürlü dönemi, zincirleme ve kendiliğinden yeniden mühür yok (`docs/planlar/surekli-stok.md` §18, DEVAM › 6-3a). 6-3a'dan kalanlar: okuma hatası da "Stok mührü yazılamadı" diyor; oturum düzeyi `set_config` notu; mühürlü döneme izinsiz hareket ekleme ve durum geçişlerinin (durduruldu → açık/mühürlü) tetikte sınırlanması; iznin aynı işlemdeki yeniden mühür kaydına bağlanması; sabah işinin mühür hatası uygulamanın hata kaydına düşsün |
+| 1 | **ST1-6 6-3b "Yeniden mühürle"** ve "Sayım mühürden sonra değişti" kartı | büyük | high (inceleme xhigh) | **İlk mühürden (en erken 1 Ocak 2027) önce canlıda olmalı.** İlk adım (fatura kilidi araştırması) yapıldı (#396). Mühürlü aya geç gelen fatura için fark satırı değil uyarı (fark satırı malı iki kez sayar; uyarı metni dilim 6-6'da); yeniden mühür de aynı fatura okuyucusunu kullanır; kalan milisaniyelik pencere kabul edildi. Tasarım kararları: mühürde girdilerin fotoğrafı (özetten ayrı, tetikle değişmez kolon; ikinci göç), yeniden mühür yalnız sayımı değişen kaleme dokunur, yalnız şubenin son mühürlü dönemi, zincirleme ve kendiliğinden yeniden mühür yok (`docs/planlar/surekli-stok.md` §18, DEVAM › 6-3a). 6-3a'dan kalanlar: okuma hatası da "Stok mührü yazılamadı" diyor; oturum düzeyi `set_config` notu; mühürlü döneme izinsiz hareket ekleme ve durum geçişlerinin (durduruldu → açık/mühürlü) tetikte sınırlanması; iznin aynı işlemdeki yeniden mühür kaydına bağlanması; sabah işinin mühür hatası uygulamanın hata kaydına düşsün |
 | 2 | "Eksik sayımda dönem sessizce uzar" (kart söyler, bildirim yok; ayrı iş) + 2b küçükleri: iki şube aynı sabah engellenirse kısa satırlar 200 karakteri aşar; yazım tamamlanıp yanıt koparsa adım "hata" görünür | küçük–orta | high | Stok defteri dosyaları; 6-3b ile aynı anda yazılmaz |
-| 3 | KS1 yan bulgusu: alıcı listesi girilmemiş yeni şubede kasa raporu e-postası Tuzla'nın alıcılarına gider (`src/lib/branch-settings/rules.ts`) | küçük | high | Gizlilik |
-| 4 | Paraşüt'ten gelen İADE'nin kapalı ayı değiştirebilmesi (`sync.ts` kapalı ayı denetlemiyor; DEVAM › Bilinen açıklar) | orta | high | Para; bağımsız inceleme |
+| 3 | Paraşüt: kapalı aya yeni/güncellenen fatura yazımı (araştırmada `retire`'ın kapalı ayı denetlediği görüldü; bu yazım ayrıca doğrulanmadı; DEVAM › Bilinen açıklar) | orta | high | Para; bağımsız inceleme |
 | 5 | Hesap kuralı sürüm 3'ün doğrulanmamış üç noktası (DEVAM › Bilinen açıklar) | küçük | medium | Salt okunur |
 | 6 | Kasanın panelden beklediği paylar: K7'nin kalanı (gün sonu `urunId`), A3 ("Asil yönetim panelinde aç" ürün kartına), Ş-E6 `ozellikler.garson`, KASA-24S `openingCorrection`, KT1 Z fotoğrafı eksik notu, TERİM-1 | küçük | medium | Önce salt okunur denetim (hangisi yapılmış doğrulanmadı), sonra kalanlar |
 | 7 | Nakit planının üç eski Vergi ayarını Ayarlar › Personel'e taşımak (YAPILACAKLAR) | küçük–orta | high | Para; bağımsız inceleme |

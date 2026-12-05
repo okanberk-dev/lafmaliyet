@@ -28,6 +28,7 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | #387'nin son iki küçük metin düzeltmesine üçüncü bağımsız inceleme | İkinci inceleme "birleşebilir" demişti; son fark beş dosyada birkaç satırlık metindi | Farkı ana oturum okudu, üçüncü tur yapılmadı | 5 Ara 2026 |
 | Bir ajanın yeni göçü `lm_yedek_prova`'da (canlının kopyası) deneme önerisi | Kural göçü önce provada denemeyi söylüyor ama bu göç tetik kuruyordu; canlının tek kopyasını deneme için değiştirmek gereksiz risk | Reddedildi; göç yalnız taze geçici veritabanlarında denendi | 5 Ara 2026 |
 | Her küçük okumayı da alt ajana vermek | Kısa bir dosyayı ya da CI'ın tek hata satırını okumak için ajan açmak, okumanın kendisinden pahalı (haftalık sayaç %89'du) | Bu dosya ve CI'ın tek hata satırı gibi küçük okumaları ana oturum yaptı; büyük okumalar ve bütün yazma alt ajanda kaldı | 5 Ara 2026 |
+| #395'e ve #392'nin son küçük farkına ayrı bağımsız inceleme | Sahip "token harcamasına dikkat" dedi; #395 gizlilik düzeltmesi, canlı veri yazmıyor; #392'nin son farkı küçük | İkisinin farkını ana oturum okudu, bağımsız inceleyiciye verilmedi; para/stok verisine dokunan #396 bağımsız incelemeden geçti ("birleşebilir") | 5 Ara 2026 |
 
 ## 2. Mantıksızdı, şöyle yapıldı
 
