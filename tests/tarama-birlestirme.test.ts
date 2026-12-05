@@ -12,7 +12,7 @@ import { createEngine } from "../src/components/panel/scan/engine";
 import { scanDocument } from "../src/lib/scan";
 import { resizeRgba, toGray, type RgbaImage } from "../src/lib/scan/image";
 import { inkMap } from "../src/lib/scan/metin";
-import { findOverlap, probeOverlap, stitchParts, STITCH_MIN_CONFIDENCE } from "../src/lib/scan/stitch";
+import { findOverlap, probeOverlap, stitchParts, STITCH_MIN_CONFIDENCE, type StitchResult } from "../src/lib/scan/stitch";
 import { MAX_PHOTO_EDGE } from "../src/lib/photo-rules";
 import { dikdortgen, dilim, dondur, fisSatirlari, kagitRgba, sahne, yaziCiz, zSatirlari, type Kagit, type SahneAyari } from "./helpers/tarama-yazi";
 
@@ -86,13 +86,90 @@ function satirKoyulugu(img: RgbaImage, y: number): number {
 
 const GERCEK = kagitRgba(Z, { blur: 0.7 });
 
+// ---------------------------------------------------------------- tanı (yalnız düşüşte yazılır)
+// CI'da ara sıra (400 koşuda 2) "üç parça" testinde stitchParts null döndü; yerelde üretilemedi. Bir sonraki düşüşte
+// nedeni günlükten okumak için: ortam, parçaların boyu ve piksel özeti (yeniden üretilen parçalarla karşılaştırmalı),
+// her parça çiftinin örtüşme yoklaması (sayısal olmayan alanlar ayrıca) ve aynı girdiyle ikinci bir birleştirme denemesi.
+
+/** Baytların FNV-1a özeti (aynı girdinin aynı piksellerle üretildiğini görmek için) */
+function ozet(data: ArrayLike<number>): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < data.length; i++) {
+    h ^= data[i] & 0xff;
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+/** Float32Array'in bayt özeti (kâğıdın mürekkep haritası) */
+function ozetF32(a: Float32Array): string {
+  return ozet(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
+}
+
+/** Sonlu olmayan (NaN, ±Infinity) sayısal alanların adları */
+function sonsuzAlanlar(o: object | null): string[] {
+  if (!o) return [];
+  return Object.entries(o)
+    .filter(([, v]) => typeof v === "number" && !Number.isFinite(v))
+    .map(([k, v]) => `${k}=${v}`);
+}
+
+function birlesmeTanisi(baslik: string, parts: readonly RgbaImage[], r: StitchResult | null, yeniden?: () => RgbaImage[]): string {
+  const satirlar: string[] = [baslik, `ortam: node ${process.version} ${process.platform}/${process.arch}`];
+  satirlar.push(`kâğıt Z: ${Z.width}×${Z.height} mürekkep özeti ${ozetF32(Z.ink)}; yeniden çizilen ${ozetF32(yaziCiz(zSatirlari(2, 20), { width: 576, size: 22 }).ink)}`);
+  const tekrar = yeniden?.();
+  parts.forEach((p, i) => {
+    const t = tekrar?.[i];
+    const yeni = t ? `; yeniden üretilen ${t.width}×${t.height} ${ozet(t.data)}` : "";
+    satirlar.push(`parça ${i}: ${p.width}×${p.height} özet ${ozet(p.data)}${yeni}`);
+  });
+  satirlar.push(`sonuç: ${r ? `sıra [${r.order.join(",")}], güven ${r.confidence}, eşleşme ${r.matches.length}, dikiş [${r.seams.join(",")}], ${r.image.width}×${r.image.height}` : "null"}`);
+  for (let i = 0; i < parts.length; i++) {
+    for (let j = 0; j < parts.length; j++) {
+      if (i === j) continue;
+      let satir: string;
+      try {
+        const pr = probeOverlap(parts[i], parts[j]);
+        const b = pr.best;
+        const nan = sonsuzAlanlar(b);
+        satir = b
+          ? `güven ${b.confidence} (eşik ${STITCH_MIN_CONFIDENCE}) skor ${b.score} şerit ${b.bandScore} fark ${b.margin} satır ${b.lines} ` +
+            `blok ${b.blocks}/kötü ${b.badBlocks}/alt ${b.blockLow} kayma y ${b.offsetY} x ${b.offsetX} ölçek ${b.scaleX}×${b.scaleY} ` +
+            `örtüşme ${b.overlap} dikiş ${b.seam}; sonlu değil: ${nan.length ? nan.join(" ") : "yok"}`
+          : "aday yok";
+        satir += `; nedenler: ${pr.reasons.length ? pr.reasons.join(",") : "-"}`;
+      } catch (e) {
+        satir = `yoklama hata verdi: ${e instanceof Error ? e.stack : String(e)}`;
+      }
+      satirlar.push(`yoklama ${i}→${j}: ${satir}`);
+    }
+  }
+  try {
+    const r2 = stitchParts(parts);
+    satirlar.push(`aynı girdiyle ikinci birleştirme: ${r2 ? `sıra [${r2.order.join(",")}], güven ${r2.confidence}` : "null"}`);
+  } catch (e) {
+    satirlar.push(`ikinci birleştirme hata verdi: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  return satirlar.join("\n");
+}
+
+/** Birleşmeli (ve sıra verilirse o sırada): tutmazsa tanıyla düşer; geçen koşuda hiçbir şey hesaplanmaz */
+function birlesmeli(parts: readonly RgbaImage[], r: StitchResult | null, sira?: number[], yeniden?: () => RgbaImage[]): StitchResult {
+  if (!r) assert.fail(birlesmeTanisi("birleşmeli", parts, r, yeniden));
+  if (sira && (r.order.length !== sira.length || r.order.some((v, i) => v !== sira[i]))) {
+    assert.fail(birlesmeTanisi(`sıra [${r.order.join(",")}], beklenen [${sira.join(",")}]`, parts, r, yeniden));
+  }
+  return r;
+}
+
 test("iki parça: gölge, ışık, kayma ve ölçek farkıyla birleşir; dikiş satır arasından geçer", () => {
-  const ust = parca(Z, 0, 1150, { noise: 3, blur: 0.7, shadow: 0.25, seed: 1 });
-  // alt parça: sarı ve loş ışık, daha bulanık, 14 px sağda, %7 dar ve %5 kısa (başka uzaklıktan çekilmiş)
-  const alt = parca(Z, 850, Z.height, { noise: 4, blur: 1, warm: 0.1, light: 0.88, seed: 2 }, 0.93, 0.95, 14);
-  const r = stitchParts([ust, alt]);
-  assert.ok(r, "birleşmeli");
-  assert.deepEqual(r.order, [0, 1]);
+  const uret = () => [
+    parca(Z, 0, 1150, { noise: 3, blur: 0.7, shadow: 0.25, seed: 1 }),
+    // alt parça: sarı ve loş ışık, daha bulanık, 14 px sağda, %7 dar ve %5 kısa (başka uzaklıktan çekilmiş)
+    parca(Z, 850, Z.height, { noise: 4, blur: 1, warm: 0.1, light: 0.88, seed: 2 }, 0.93, 0.95, 14),
+  ];
+  const [ust, alt] = uret();
+  const r = birlesmeli([ust, alt], stitchParts([ust, alt]), [0, 1], uret);
   const m = r.matches[0];
   assert.ok(Math.abs(m.offsetY - 850) <= 1.5, `dikey yer ${m.offsetY}`);
   assert.ok(Math.abs(m.scaleY - 1 / 0.95) <= 0.006, `dikey ölçek ${m.scaleY}`);
@@ -115,12 +192,16 @@ test("iki parça: gölge, ışık, kayma ve ölçek farkıyla birleşir; dikiş 
 });
 
 test("üç parça karışık sırayla verilse de doğru sırada birleşir; kısa örtüşme de olur", () => {
-  const p0 = parca(Z, 0, 760, { noise: 3, blur: 0.8, seed: 3 });
-  const p1 = parca(Z, 640, 1380, { noise: 3, blur: 0.6, shadow: 0.3, seed: 4 }, 1.04, 1.06, -10);
-  const p2 = parca(Z, 1270, Z.height, { noise: 5, blur: 1.1, light: 0.8, seed: 5 }, 0.97, 0.97, 6);
-  const r = stitchParts([p1, p0, p2]);
-  assert.ok(r, "birleşmeli");
-  assert.deepEqual(r.order, [1, 0, 2]);
+  const uret = () => [
+    parca(Z, 0, 760, { noise: 3, blur: 0.8, seed: 3 }),
+    parca(Z, 640, 1380, { noise: 3, blur: 0.6, shadow: 0.3, seed: 4 }, 1.04, 1.06, -10),
+    parca(Z, 1270, Z.height, { noise: 5, blur: 1.1, light: 0.8, seed: 5 }, 0.97, 0.97, 6),
+  ];
+  const [p0, p1, p2] = uret();
+  const r = birlesmeli([p1, p0, p2], stitchParts([p1, p0, p2]), [1, 0, 2], () => {
+    const [q0, q1, q2] = uret();
+    return [q1, q0, q2];
+  });
   assert.equal(r.matches.length, 2);
   assert.equal(r.seams.length, 2);
   // kısa örtüşmede (4 satır) dikey ölçek ~%1 kesinlikte bulunur: boy %1,5 içinde
@@ -172,10 +253,9 @@ test("tekrarlayan satırlar: örtüşme birden çok yerde tutuyorsa emin olunmaz
 
 test("uzun kenar sınırı: aşan birleşme küçültülür (varsayılan MAX_PHOTO_EDGE)", () => {
   assert.equal(MAX_PHOTO_EDGE, 4096);
-  const ust = parca(Z, 0, 1150, { noise: 3, blur: 0.7, seed: 14 });
-  const alt = parca(Z, 850, Z.height, { noise: 3, blur: 0.8, seed: 15 });
-  const r = stitchParts([ust, alt], { maxEdge: 1500 });
-  assert.ok(r);
+  const uret = () => [parca(Z, 0, 1150, { noise: 3, blur: 0.7, seed: 14 }), parca(Z, 850, Z.height, { noise: 3, blur: 0.8, seed: 15 })];
+  const [ust, alt] = uret();
+  const r = birlesmeli([ust, alt], stitchParts([ust, alt], { maxEdge: 1500 }), undefined, uret);
   assert.ok(Math.max(r.image.width, r.image.height) <= 1500, `${r.image.width}×${r.image.height}`);
   assert.ok(Math.abs(r.scale - 1500 / Z.height) < 0.01, `ölçek ${r.scale}`);
   assert.ok(Math.abs(r.seams[0] - r.matches[0].seam * r.scale) <= 2, "dikiş küçültülmüş ölçüde");
@@ -193,9 +273,7 @@ test("fotoğraftan: kadraja sığmayan Z iki fotoğrafta çekilir, taranır, bir
   const alt = sahne(Z, { width: 820, height: 1150, corners: dondur(dikdortgen((820 - pw) / 2 + 12, -760, pw, ph), -1), noise: 3.5, blur: 1, warm: 0.1, light: 0.9, seed: 22 });
   const s1 = scanDocument(ust).image;
   const s2 = scanDocument(alt).image;
-  const r = stitchParts([s2, s1]);
-  assert.ok(r, "birleşmeli");
-  assert.deepEqual(r.order, [1, 0]);
+  const r = birlesmeli([s2, s1], stitchParts([s2, s1]), [1, 0], () => [scanDocument(alt).image, scanDocument(ust).image]);
   assert.ok(Math.abs(r.image.height - ph) <= 0.01 * ph, `boy ${r.image.height} / ${ph.toFixed(0)}`);
   assert.ok(r.confidence >= 0.8, `güven ${r.confidence}`);
 });
