@@ -641,17 +641,18 @@ test("DEPLOY.md: Neon'un uyanışında yeniden deneme; günlükteki satır creat
   assert.ok(s3.includes("`write CONNECTION_CLOSED …-pooler…:5432`"));
 });
 
-test("DEPLOY.md § 8: Vercel Hobby planı, bir saatlik günlük, 7 günlük hata kümesi, cron penceresi, kullanım şartı", async () => {
+test("DEPLOY.md § 8: Vercel Pro planı, Hobby döneminden kalan sınırlar (bir saatlik günlük, 7 günlük hata kümesi, cron penceresi), kullanım şartı", async () => {
   const doc = read("docs/DEPLOY.md").replace(/\s*\n\s*/g, " ");
-  const s8 = doc.slice(doc.indexOf("## 8. Plan ve günlükler (Vercel Hobby)"));
+  const s8 = doc.slice(doc.indexOf("## 8. Plan ve günlükler (Vercel Pro)"));
   assert.ok(s8.startsWith("## 8."), "bölüm yok");
   for (const s of [
-    "ücretsiz **Hobby** planında",
+    "ücretli **Pro** planında (5 Aralık 2026'da Vercel'in faturalama kaydından okundu",
     "kişisel ve ticari olmayan kullanım",
-    "**Öneri: Pro plan.**",
-    "yalnız son bir saati tutar",
+    "Pro'da hangisinin gevşediği tek tek doğrulanmadı",
+    "yalnız son bir saati tutuyordu",
+    "Pro'daki süre doğrulanmadı",
     "son 7 gün",
-    "**Log drain yok.**",
+    "**Log drain kurulu değil.**",
     "Ayarlar › Günlük işler",
     "`/api/cron/parasut` 07:00–08:00, `/api/cron/gunluk` 08:00–09:00",
     "Günde en çok 100 dağıtım",
@@ -674,6 +675,6 @@ test("DEPLOY.md § 8: Vercel Hobby planı, bir saatlik günlük, 7 günlük hata
   assert.ok(existsSync(join(process.cwd(), "src/instrumentation.ts")), "hata kancası");
   assert.match(s8, /\*\*Hata kancası var \(27 Kasım 2026\)\.\*\* `src\/instrumentation\.ts`/);
   assert.ok(s8.includes("Ayarlar › Hata kaydı") && existsSync(join(process.cwd(), "docs/HATA-KAYDI.md")), "Hata kaydı belgesi");
-  // Sahibe soru 10'un varsayılanı yazılı
-  assert.match(read("docs/planlar/KALAN-ISLER.md"), /10\. \*\*Vercel planı\*\* \(E-67, B05\)[^\n]*\n\s+\*\*Varsayılan:\*\* plan Hobby kalır/);
+  // Sahibe soru 10 yanıtlandı: plan Pro
+  assert.match(read("docs/planlar/KALAN-ISLER.md"), /10\. \*\*Vercel planı\*\* \(E-67, B05\): yanıtlandı; ekip Pro planında/);
 });

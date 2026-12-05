@@ -1,7 +1,7 @@
 # Hata kaydı (27 Kasım 2026)
 
-Canlıdaki hatalar önceden yalnız Vercel'in çalışma günlüğüne düşüyordu; Hobby planında günlük **bir saat** tutulur
-([DEPLOY.md](DEPLOY.md) § 8). "Dün akşam kasa raporu kaydedilmedi" gibi bir sorunun izi ertesi gün yoktu. Artık panel
+Canlıdaki hatalar önceden yalnız Vercel'in çalışma günlüğüne düşüyordu; o günlük Hobby planında **bir saat**
+tutuluyordu (ekip 5 Aralık 2026'da Pro planında; [DEPLOY.md](DEPLOY.md) § 8). "Dün akşam kasa raporu kaydedilmedi" gibi bir sorunun izi ertesi gün yoktu. Artık panel
 hataları kendi veritabanında, kısa ömürlü bir tabloda (`error_log`) tutar ve yöneticiye gösterir.
 
 Ekran: **Ayarlar › Hata kaydı** (`/panel/ayarlar#hatalar`; yalnız yönetici). Plan belgesinde "Ayarlar › Sistem" diye

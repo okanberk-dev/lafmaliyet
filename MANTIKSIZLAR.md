@@ -24,7 +24,10 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | ASILPOS.md'yi asistan bilgisi için alt başlıklara bölmek (76 parça sınırı aşıyor) | Teknik sözleşme belgesi; kullanıcı sorusuna yanıt değil, bölmek yalnız belgeyi bozar | Bölünmez; kullanıcı belgeleri alt başlıklara bölündü (#384) | 5 Ara 2026 |
 | Stok mührü 2b'yi kasa 0.33.2 iki şubede **kurulduktan** sonra birleştirmek | Kasa güncellemeyi yalnız gün kapalıyken kurar: kurulum bu geceye, 2b yarına kalırdı. Koşulun koruduğu bir şey yok: canlıda açılış sayımı Kasım, kapatan sayım Aralık; Aralık bitmeden (1 Ocak 2027) ne düğme ne günlük iş mühürleyebilir, arada kasaya `donem` reddi dönemez | Kasa 0.33.2 ana dala ve güncelleme kanalına girince 2b birleşir; iki kasa "Otomatik", gece kendisi kurar; kurulum akşam/yarın Konsol'dan doğrulanır | 5 Ara 2026 |
 | Kasa #292'ye ve #383'ün son küçük turuna (metin, bildirim kaydının bayrağı, mühür durumunun yalnız isteyene hesaplanması) ayrı bağımsız inceleme | Kural "canlı veriye, paraya dokunan her iş bağımsız incelemeden geçer" diyor ama #292'nin kod farkı üç satır (yanıt alanına bir dal, denetim kaydına bir sayı, bir metin), kuyruk davranışı aynı ve yeni uçtan uca testle kanıtlı; #383 iki bağımsız incelemeden geçmişti | İkisinde de farkın tamamını ana oturum okudu; üçüncü inceleme yapılmadı | 5 Ara 2026 |
-| Kasa 0.33.2'ye "Kısmen ödendi" tonunu ve tasarım turu küçüklerini almak | PR dar kalsın, stok mührünün ön koşulu hızlı girsin | Bilerek alınmadı; kasa kuyruğunda kalır (KALANLAR §4) | 5 Ara 2026 |
+| Kasa 0.33.2'ye "Kısmen ödendi" tonunu ve tasarım turu küçüklerini almak | PR dar kalsın, stok mührünün ön koşulu hızlı girsin | Bilerek alınmadı. Ton ayrı PR'la kasa 0.33.3'te yapıldı (fuşya); "tasarım turu küçükleri" somut kusur ya da ölçü yazılı olmadığı için yapılmadı, sahip bir kusur gösterirse yapılır | 5 Ara 2026 |
+| #387'nin son iki küçük metin düzeltmesine üçüncü bağımsız inceleme | İkinci inceleme "birleşebilir" demişti; son fark beş dosyada birkaç satırlık metindi | Farkı ana oturum okudu, üçüncü tur yapılmadı | 5 Ara 2026 |
+| Bir ajanın yeni göçü `lm_yedek_prova`'da (canlının kopyası) deneme önerisi | Kural göçü önce provada denemeyi söylüyor ama bu göç tetik kuruyordu; canlının tek kopyasını deneme için değiştirmek gereksiz risk | Reddedildi; göç yalnız taze geçici veritabanlarında denendi | 5 Ara 2026 |
+| Her küçük okumayı da alt ajana vermek | Kısa bir dosyayı ya da CI'ın tek hata satırını okumak için ajan açmak, okumanın kendisinden pahalı (haftalık sayaç %89'du) | Bu dosya ve CI'ın tek hata satırı gibi küçük okumaları ana oturum yaptı; büyük okumalar ve bütün yazma alt ajanda kaldı | 5 Ara 2026 |
 
 ## 2. Mantıksızdı, şöyle yapıldı
 
@@ -38,7 +41,7 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Eski adları kaldıracak iş (L12) "en erken 4 Aralık" tarihine bağlıydı; asıl ön koşul kasaların sürümüydü | İş ikiye bölündü: birinci aşama şimdi, ikinci aşama iki kasa da yeni sürüme geçince | 4 Ara 2026 |
 | Muhasebeciye ait işler ve sorular listede duruyordu; erişim kaldırılmıştı | Silindi; kesinti sorusu sahibe taşındı, asistana dosya ekleme yalnız yöneticiye | 4 Ara 2026 |
 | Listede tanımı hiçbir yerde olmayan iş kodları vardı | Listeden çıkarıldı | 4 Ara 2026 |
-| Aynı işi dört ayrı defter tutuyordu | KALANLAR.md tek kalan-iş defteri oldu; YAPILACAKLAR.md ve DEVAM.md yalnız açık işi tutar (#385); kasa `docs/KALANLAR.md` sırada | 4 Ara 2026 |
+| Aynı işi dört ayrı defter tutuyordu | KALANLAR.md tek kalan-iş defteri oldu; YAPILACAKLAR.md ve DEVAM.md yalnız açık işi tutar (#385); kasa `docs/KALANLAR.md` de sadeleşti (kasa #295) | 4 Ara 2026 |
 | Durum e-postası kuralı Chrome bağlı değilken uygulanamıyordu | Kural kaldı; Chrome bağlı değilse e-posta atlanır ve günlüğe yazılır | 4 Ara 2026 |
 | Kasa #291'in ilk düzeltmesi kapalı düğmenin nedenine "önce onayı geri çekin" yazıyordu; eski kasada onay geri çekilince düğme yine açılmıyor, üstelik bu geceki otomatik uygulama iptal oluyordu | Metin değişti: onay beklerken yapılacak bir şey yok, kasa gün kapanınca kendisi uygular | 4 Ara 2026 |
 | Elle uygulamada ekranda görülen satır sayısı ile kasanın yazdığı küme ayrışabiliyordu | Komut artık görülen satırların kimliklerini taşıyor; kasa yalnız onları ve o an hâlâ uygun olanları yazıyor | 4 Ara 2026 |
@@ -51,11 +54,15 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Ajanlar CI'ı beklerken aynı uzun raporu üç kez gönderdi (boşa harcanan kullanım) | Ajan artık CI'ı beklemez, tek rapor verir; CI'ı ana oturum arka planda izler | 5 Ara 2026 |
 | Mühürlü döneme yazım reddi "bugünün tarihiyle girin" diyordu; sayımda sayılmış mal ikinci kez girilirdi | Metin "sayım o günkü hareketi zaten içerir" diye değişti, transfer ve iptal için ayrı metin (KALANLAR §7) | 5 Ara 2026 |
 | Transfer değerinde "kesim seçimi" (gönderenin sayımı varsa alıcının kesimi, yoksa bugüne kadar) denendi, ters tepti | Bağımsız incelemenin deneyinde alıcının Aralık mührüne gönderenin Ocak fiyatı girdi (2080 TL fark); sonuç düğmeye basılan güne bağlıydı. Kaldırıldı: alıcı her zaman kendi kesimiyle okur, sapmayı gönderenin mührü fark satırıyla kapatır (#380) | 5 Ara 2026 |
+| Sürüm kuralı: `src/` değişen ama kullanıcının göreceği hiçbir şey değişmeyen PR (#373, #376, #380 artırmadı; #374 artırdı) | Sahibin "çok mantıklı bulduklarını uygula" sözüyle uygulandı: AGENTS.md'ye "ekranda ya da davranışta değişiklik yoksa sürüm artmaz; CI'ın sürüm uyarısı o durumda beklenir" eklendi | 5 Ara 2026 |
+| Vercel planı belgelerde çelişkiliydi (biri "ücretsiz, karar bekliyor", öbürü "ücretli") | Faturalama kaydından okundu: Pro. Panel ve kasa belgeleri düzeltildi; Hobby döneminden kalan sınır anmaları KALANLAR'da listelendi | 5 Ara 2026 |
+| Stok mührü 2b'yi kasa 0.33.2 kanala girince birleştirmek (§1'deki satır) | Sahibin "şimdiden birleştir" sözüyle kasa kanalı da beklenmeden birleşti; aradaki riski §1'deki gerekçe zaten kapatıyordu | 5 Ara 2026 |
+| ST1-6 dilim 6-3 tek PR'dı | İkiye bölündü: 6-3a koruma (0.54.0, birleşti) ve 6-3b yeniden mühür. 6-3b ilk mühürden önce canlıda olmalı: mühür anında girdilerin fotoğrafı tutulmazsa o dönemler yeniden mühürlenemez | 5 Ara 2026 |
+| #390'da bağımsız inceleme "birleşebilir" dedi ama CI tek testte düştü | Onay CI'ın yerine sayılmadı; düzeltilip CI yeşilken birleşti. Ders: uygulayan ve inceleyen "ilgili testleri" seçerken asistan rehber testini koşmamıştı; asistan metnine dokunan iş o testi de koşar | 5 Ara 2026 |
+| Haftalık sayaç %89–91'e çıktı | Büyük işler (6-3b, AS1-3) yenilenmeye (7 Aralık 08:00) bırakıldı; küçük ve orta işler sürdü | 5 Ara 2026 |
 
 ## 3. Aday (karar bekliyor)
 
 | Ne | Neden şüpheli | Öneri |
 | --- | --- | --- |
-| Sürüm kuralı: `src/` değişen ama kullanıcının göreceği hiçbir şey değişmeyen PR | #373, #376 ve #380 sürüm artırmadı (CI uyarısı zorunlu değil); #374 planı "sürüm artar" dediği için 0.50.2 aldı | AGENTS.md'deki kurala "ekranda ya da davranışta değişiklik yoksa artmaz" cümlesi (sahibin kararı) |
-| Vercel planı | Bir belge "ücretsiz plan, karar bekliyor", öbürü "ücretli plan" diyor | Ana oturum plan adına bakar, tek satır kalır |
-| Sitedeki e-Arşiv belgesinde muhasebeciye yöneltilmiş sorular | Muhasebeci erişimi kalktı ama bu sorular gerçek muhasebeciyle ilgili | Sahip isterse silinir; şimdilik kaldı |
+| Sitedeki e-Arşiv belgesinde muhasebeciye yöneltilmiş 11 soru (site deposu `docs/EARSIV.md` §7'de 9, §8'de 2) | Muhasebeci erişimi kalktı ama bu sorular gerçek muhasebeciyle ilgili | Sahip isterse silinir; şimdilik kaldı |

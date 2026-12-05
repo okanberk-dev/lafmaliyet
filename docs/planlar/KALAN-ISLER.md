@@ -152,8 +152,8 @@ yazılmamış soruda parti en dar, geri alınabilir yolu seçer ve PR gövdesine
    Z; yemek kartı kendi faturasıyla). Ayda kanalı bulunamayan bir Komisyon faturası varsa hücre uyarır: bankanın
    faturasıysa tahmin onu ikinci kez sayar, hücreye 0 yazılır. Banka faturası hep geliyorsa tahmin kendiliğinden
    kapatılabilir (yalnız `engine.ts` `commission:pos`).
-10. **Vercel planı** (E-67, B05): panel Hobby planında (ticari kullanım yok, günlükler bir saat); Pro'ya geçilsin mi?
-    **Varsayılan:** plan Hobby kalır, risk ve sınırlar `docs/DEPLOY.md` § 8'de yazılı (öneri Pro); karar sahibin.
+10. **Vercel planı** (E-67, B05): yanıtlandı; ekip Pro planında (5 Aralık 2026'da faturalama kaydından okundu;
+    `docs/DEPLOY.md` § 8).
     **Ayrıca (E-10):** dal bekçisi yalnız onu içeren commit'lerde çalışır; bekçiden önce açılmış eski dalların
     dağıtımları için Vercel › Project Settings › Build Command'a tek satırlık bir dal denetimi yazılsın mı, eski
     `claude/*` dalları ve önizlemeleri silinsin mi? **Varsayılan:** ayar yok; eski dal dağıtımları yeniden derlenmez,
@@ -687,7 +687,7 @@ paleti aynı başlıkları kullanır. Migration yok. Stok sekmelerinin kenar çu
 - **Vercel Blob:** fotoğraflar `laffogato-foto-panel` (private, fra1) deposunda; projeye **yalnız Production** için
   bağlı (`BLOB_READ_WRITE_TOKEN`, §1). Eski boş `laffogato-foto` kullanılmıyor: projeye **bağlamayın** (Production'ın
   `BLOB_READ_WRITE_TOKEN`'ı onunkiyle değişirse kayıtlı fotoğraflar okunamaz); silinebilir. Anahtar yoksa fotoğraf
-  düğmeleri görünmez, personel tutarları elle yazar. Hobby kotasını Vercel › Usage'da kontrol edin.
+  düğmeleri görünmez, personel tutarları elle yazar. Blob kullanımını Vercel › Usage'da kontrol edin.
 - mcp: `MCP_DISABLED=1` acil kapatma; önizlemelerde kapalı. Canlıda `APP_URL` = `https://ladmin.laffogato.net` olmalı
   (issuer ve kaynak adresi ondan gelir); Vercel Firewall Anthropic'in çıkış aralığını (`160.79.104.0/21`) engellememeli.
   Bağlanma adımları `docs/CLAUDE-BAGLANTISI.md`'de.

@@ -2,29 +2,9 @@
 
 > Bu dosyada yalnız AÇIK işlerin teknik notu, sonrakilere ipuçları ve bilinen açıklar durur; iş ana dala girince bölümü
 > silinir (tarihçe git geçmişinde ve `SURUM-NOTLARI.md`'de). Güncel durum, sıra ve kurallar [KALANLAR.md](../../KALANLAR.md)'de,
-> iş listesi [YAPILACAKLAR.md](../../YAPILACAKLAR.md)'de. Aşağıdaki eski paragraf ve ilk bölüm, açık bir PR'la çakışmasın
-> diye o PR birleşene dek duruyor.
+> iş listesi [YAPILACAKLAR.md](../../YAPILACAKLAR.md)'de.
 
-Bu oturum (session_01Qdyb35Fked3nYaVSW3owcj) kullanım limitine yaklaştığı için kalan işleri, önerileri ve sırayı burada
-bırakıyor. Bütün dallar GitHub'da. Bugün main'e girenler: #151 (Z raporu e-postası, ucuz modelle okuma, faturanın şubesi,
-Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporlar, stok/asistan, muhasebe, personel,
-Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
-#161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
-
-## ST1-6 dilim 2b (5 Aralık 2026): günlük işte kesinleşme, Dönemi mühürle, mühürlü dönemin notu (dal st1-6-2b)
-
-Sürüm 0.51.0, göç yok. Günlük iş: `src/server/stok-defteri-gunluk.ts` `runLedgerDailyStep` (açık dönemi olan şubeler kimlik
-sırasıyla, ucuz ön bakış `ledgerWorkByDate`; `finalizeLedgerOpening`, sonra `sealLedgerPeriod` `otomatik`, koşu başına şube başına
-en çok bir mühür (birikmiş dönem sonraki koşuda); `bekliyor` türleri `SealWait`: `gecici` not, `engel` adım hatası; şube başına `try`), `/api/cron/gunluk` Paraşüt'ten sonra bir kez başlatır (son başlama
-jobStart + 40 sn). İş sağlığı: `stokDefteriStep`, `StepResult.note` (`dailyOutcome` notları iletiye ekler, Günlük işler tamam
-biten işin iletisini gösterir). Ekran: `LedgerView.seal`, Eldeki stok'ta `SealCard` + `SealLedgerButton` (yalnız yönetici; tek
-şube; `periodId` ve `closingMonth` zorunlu, sunucu ağır hesaptan önce karşılaştırır, kilidin içinde dönemin açık kaldığına bakar; engel
-varsa basılamaz; mühür durumu yalnız `{ seal: true }` ile), saf `sealConfirmText`, `sealStateText`, `sealButtonIssue`, `lastSealedNote`,
-`LEDGER_AUTO_SEALER`. Asistan rehberi düğmeyi anlatır, `sealStockLedger` "haric" kalır. Testler:
-`tests/stok-defteri-muhur-gunluk-db.test.ts`, `tests/stok-defteri-muhur-dugme.test.ts`. Birleştirme koşulu: kasanın `donem`
-metni (kasa 0.33.2) iki şubede kurulu ve bağımsız inceleme. Sonrakiler: 6-3 (yeniden mühürle), 6-4, 6-5.
-
-## ST1-6 dilim 6-3a (5 Aralık 2026): mühür koruması (dal st1-6-3a)
+## ST1-6 dilim 6-3a (5 Aralık 2026, 0.54.0 ile ana dalda): mühür koruması; 6-3b'ye notlar
 
 Sürüm 0.54.0, göç `drizzle/0121_stok_muhur_koruma.sql` (tetikler + boş `stock_ledger_reseals`). Geçiş:
 `set_config('stok_defteri.yeniden_muhur', '<mühürlü dönem>', true)` işlem içinde; tetik yalnız o dönemin özetine ve onun kapanış
@@ -36,22 +16,6 @@ personel ret, yönetici `sealedNote`). Mührün yazımı veritabanında düşers
 sunucu günlüğünde). Testler: `tests/stok-defteri-muhur-koruma-db.test.ts`. 6-3b'ye: yeniden mühür bu kilidi (özel) ve damgayı
 kullanır; transfer satırlarına dokunmaz (açık soru 2 doğmaz). İncelemeden 6-3b'ye kalanlar: mühürlü döneme izinsiz hareket
 ekleme, iznin yeniden mühür kaydına bağlanması, durduruldu → açık/mühürlü geçişleri (plan §18).
-
-## ST1-6 dördüncü ön koşul (5 Aralık 2026): transfer değerleme farkı (dal st1-6-transfer-farki)
-
-Sürüm artmaz (canlıda mühürlü dönem yok), göç yok; dilim 2b'nin düğmesi ve günlük işi ayrı PR. Gönderen alıcıdan sonra
-mühürlenirken `loadSealedTransferIns` alıcının saklı girişlerini okur, `sealLedger` `transferPins` / `pinTransferOuts` çıkışı o
-değere sabitler; fark aynı türde (`transfer_cikis`), miktarsız, `transfer-farki:giris:<kimlik>` kaynaklı satır, özette `transferDiff`
-(sürüm 2; türler ve özdeşlikler aynen; fark eksi ya da artı). Kesim seçimi YOK (bağımsız inceleme kaldırdı): alıcının mührü açık
-gönderenin yürüyüşünü her zaman kendi kesimiyle okur, ana daldaki gibi. Fark satırı: zincir, iki mühür arasında gönderenin dönemine
-geç kayıt, gönderenin dönemi daha uzun ya da sayımı sonradan silindi, tahmini fiyatla dondurulan giriş. Miktarı tutmayan eş
-sabitlenmez, mühür `unpinnedTransferPeers` ile `console.warn` yazar. Fark satırının adı `moveSourceText`'te "Transfer değerleme
-farkı". Mühür karşı şubelerin kilitlerini kimlik sırasıyla alır, kilidin içinde `transferCounterparts` damgasına bakar. Testler:
-`tests/stok-defteri-muhur-transfer-db.test.ts` (E1, E4, E5), `tests/stok-defteri-muhur-transfer-farki-db.test.ts` (S1 geç fatura,
-S2 geç mal girişi ve düzeltme, S3 eşzamanlı mühür, S4 sayım sonradan silinir, S5 artı fark), `tests/stok-defteri-muhur-transfer-farki.test.ts`
-(saf, uyarı, okunur ad, 400 senaryoluk tarama). Sonrakilere: 2b'nin günlük işi okunamayan transferin `bekliyor`'unu döngüde
-denemez; 6-4/6-5 "Transfer (giden)" = `kinds.transfer_cikis − transferDiff`, fark ayrı; 6-3: "Yeniden mühürle" alıcının saklı
-girişini değiştirirse gönderenin sabitlediği değer eskide kalır (açık soru). Plan §9.3 ve §18 madde 4.
 
 ## G2: bekleyen kurulum kodlarının tek seferlik iptali ve iki ortam notu
 
