@@ -50,7 +50,7 @@ export interface WeekInfo {
 export interface WeeklySummary {
   week: WeekInfo;
   items: WeeklyItem[];
-  /** Maddelerin üstündeki bağlam satırları (kasa cirosu, satış tahmini) */
+  /** Maddelerin üstündeki bağlam satırları (kasa cirosu; satış tahmininin satırı 4 Kasım 2026'da kalktı) */
   lines: string[];
   /** Okunamayan kaynaklar (dipnotta adlarıyla) */
   failed: WeeklySource[];

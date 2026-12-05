@@ -12,15 +12,15 @@ Uzaktan ve site sözleşmeleri değişmez; Tuzla ve Marina'da aynı davranış; 
 
 ## A. Kaldırılan özelliklerin kalıntıları (P9-temizlik-a)
 
-| # | Kalıntı | Bugün nerede (tarama) | Öneri | Risk |
-| --- | --- | --- | --- | --- |
-| A1 | Satış tahmini (4 Kasım 2026'da kaldırıldı) | 13 kaynak dosyada ad olarak geçiyor (çoğu yorum ve geçmiş notu: `bugun/logic.ts`, `today-cafe.tsx`, `closed-days.ts`, `takvim.ts`, `job-health.ts`, `weekly/items.ts`, özel günler); şemada bir yorum | Yorum ve metinleri "tarihçe" cümlesine indir; çalışan kod yoksa dokunma | Düşük |
-| A2 | Hızlı sayım (`quick_counts` tablosu) | Şemada tablo; `bugun/logic.ts`, `job-health.ts`, `roles.ts`, `staff-requests.ts`, `notify/count-push.ts`'te ad | Okuyan/yazan kod kaldıysa ölü yolu sil; tablo kalır (MK3 benzeri ayrı onaylı iş) | Orta (personel istekleri türleriyle bağlı) |
-| A3 | Mal siparişi (sipariş önerisi, WhatsApp siparişi) | Şemada tablo; Bugün, Onaylar (`ops-section.tsx`, `recent-decisions.tsx`), `staff-requests` çekirdeğinde istek türü | Önce sahibe sor: özellik canlıda kullanılıyor mu (plan `planlar/siparis.md` 27 Kasım'da güncellendi); kullanılmıyorsa ekran ve istek türü gizlenir, veri kalır | Orta–yüksek (onay kuyruğu) |
-| A4 | Eski `kasa-pos` fotoğraf türü | 25 kaynak dosya; `ai_calls.feature` ve fotoğraf türlerinde değer | Değer veridir, kalır (eski kayıtlar okunur); yalnız yeni yazım yolu yoksa kod yolu "eski" diye işaretlenir | Düşük; değeri silmek veri bozar |
-| A5 | Kıyas | `src/app/panel/kiyas-card.tsx` Genel bakış'ta **etkin** (son günün cirosu ve kıyası); DEVAM'daki "Kıyas kartı kalıntısı" ifadesi eski Kıyas ekranını anlatıyor olmalı | Kart kalır; eski ekranın yolu ve metinleri (`weekly/items.ts`, `weekly/collect.ts`) taranır | Düşük |
-| A6 | Mutabakat bölümü (28 Kasım'da kaldırıldı, `docs/arsiv/MUTABAKAT.md`) | `src/server/mutabakat/` sabah işinde hâlâ adım (`body.mutabakat`) | Adımın hâlâ gerekli olup olmadığı (POS blok günleri) ayrıca doğrulanır | Orta |
-| A7 | Özel günler bölümü | L5'te kaldırılıyor (ayrı PR) | — | — |
+| # | Kalıntı | Bugün nerede (tarama) | Öneri | Risk | Sonuç (6 Aralık, L9-b) |
+| --- | --- | --- | --- | --- | --- |
+| A1 | Satış tahmini (4 Kasım 2026'da kaldırıldı) | 13 kaynak dosyada ad olarak geçiyor (çoğu yorum ve geçmiş notu: `bugun/logic.ts`, `today-cafe.tsx`, `closed-days.ts`, `takvim.ts`, `job-health.ts`, `weekly/items.ts`, özel günler); şemada bir yorum | Yorum ve metinleri "tarihçe" cümlesine indir; çalışan kod yoksa dokunma | Düşük | **Bitti.** Çalışan kod yok; yorumlar tarihçe cümlesine indi (takvim, şema, haftalık özet, Kıyas). AsilPOS geçiş gününün onay penceresindeki "Satış tahmini … okur" maddesi silindi (kodun yapmadığını söylüyordu; görünür, 0.55.5). Günlük işlerin kullanılmayan `forecastStep`'i silindi; `forecast` adının adı ve metinleri eski çalışmalar için kalır. Asistanın `ozel_gunler` açıklaması "satış tahminine etkisi" yerine "girilmiş etki yüzdesi". Nakit planındaki "satış tahmini" ayrı ve canlı özellik (beklenen satış), dokunulmadı. Satış birleştirmesindeki "tatlı payı" anmaları tarihçeye indi; yalnız tatlı payının kullandığı, çağıranı kalmamış ay üst sınırı parametresi silindi (davranış aynı) |
+| A2 | Hızlı sayım (`quick_counts` tablosu) | Şemada tablo; `bugun/logic.ts`, `job-health.ts`, `roles.ts`, `staff-requests.ts`, `notify/count-push.ts`'te ad | Okuyan/yazan kod kaldıysa ölü yolu sil; tablo kalır (MK3 benzeri ayrı onaylı iş) | Orta (personel istekleri türleriyle bağlı) | **Ölü yol yok.** Okuyan/yazan kod kalmamış: yalnız tarihçe yorumları, eski adreslerin yönlendirmesi (eski bağlantılar için kalır), şemadaki tablo ve tabloyu sınayan test. Personel isteklerinde `mal-taslak` türü yalnız yorumda; dokunulmadı |
+| A3 | Mal siparişi (sipariş önerisi, WhatsApp siparişi) | Şemada tablo; Bugün, Onaylar (`ops-section.tsx`, `recent-decisions.tsx`), `staff-requests` çekirdeğinde istek türü | Önce sahibe sor: özellik canlıda kullanılıyor mu (plan `planlar/siparis.md` 27 Kasım'da güncellendi); kullanılmıyorsa ekran ve istek türü gizlenir, veri kalır | Orta–yüksek (onay kuyruğu) | Kapsam dışı (sahibin kararı) |
+| A4 | Eski `kasa-pos` fotoğraf türü | 25 kaynak dosya; `ai_calls.feature` ve fotoğraf türlerinde değer | Değer veridir, kalır (eski kayıtlar okunur); yalnız yeni yazım yolu yoksa kod yolu "eski" diye işaretlenir | Düşük; değeri silmek veri bozar | **İşaretlendi.** Yeni yazım yolu yok: yükleme ve yeniden okuma `kasa-okc` yazar (eski sayfanın isteği de çevrilir). Kalan yollar (kayıtlı eski okumanın gösterimi, eski fotoğrafın rapora bağlanırken kendi türünü koruması, banka fişi okuyucusu) "eski kayıt" yorumuyla işaretlendi |
+| A5 | Kıyas | `src/app/panel/kiyas-card.tsx` Genel bakış'ta **etkin** (son günün cirosu ve kıyası); DEVAM'daki "Kıyas kartı kalıntısı" ifadesi eski Kıyas ekranını anlatıyor olmalı | Kart kalır; eski ekranın yolu ve metinleri (`weekly/items.ts`, `weekly/collect.ts`) taranır | Düşük | **Ölü yol yok.** Eski Kıyas ekranının yolu ve metni kalmamış; `weekly/items.ts` ve `collect.ts`'teki anmalar etkin Kıyas kartının şube-gün eşlemesine (`src/lib/kiyas.ts`). Kartın yorumundaki "Özel günler › kapalı" Kasa raporu › kapalı günler oldu |
+| A6 | Mutabakat bölümü (28 Kasım'da kaldırıldı, `docs/arsiv/MUTABAKAT.md`) | `src/server/mutabakat/` sabah işinde hâlâ adım (`body.mutabakat`) | Adımın hâlâ gerekli olup olmadığı (POS blok günleri) ayrıca doğrulanır | Orta | **Gerekli, dokunulmadı.** Kalan tek parça ekstrelerin 90 günlük KVKK saklama süresi (`purgeExpiredStatements`); 28 Kasım'a kadar yüklenenler en geç 27 Şubat 2027'de silinir. O tarihten sonra adım ve dosya kaldırılabilir (tablolar ayrı onaylı iş) |
+| A7 | Özel günler bölümü | L5'te kaldırılıyor (ayrı PR) | — | — | L5'te yapıldı |
 
 ## B. Bayat plan belgeleri (P9-temizlik-b)
 
@@ -96,6 +96,10 @@ işlem geçmişi ve sayfa günlüğü):
     kural). Ölçüm: işlem geçmişi (`activity_log.action`) ve sayfa günlüğünden son 30 günde aday ekranların kullanımı;
     kenar çubuğu ve Ayarlar adayları açık muhasebeci PR'ının dosyalarında (`sidebar.tsx`, `nav.ts`, `sections.ts`), o
     birleşince.
+
+- **6 Aralık, dal `l9b-olu-yollar` (0.55.5, düzeltme):** A1, A2, A4, A5 ve A6'nın sonucu yukarıdaki tabloda. Görünen tek
+  değişiklik AsilPOS geçiş gününün onay penceresinden satış tahmini maddesinin kalkması. Ayrıca `src/lib/asilpos/eski-adlar.ts`
+  hesap sözleşmesi yorumu düzeltildi (belge 5 Aralık'ta yeni ada geçti).
 
 ## Sıra önerisi
 

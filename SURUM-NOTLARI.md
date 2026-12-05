@@ -8,6 +8,14 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Ayarlar'a "Personel bordrosu" kartı geldi: hesap döneminin başı, asgari ücret desteği ve SGK işveren payı artık buradan değiştirilebiliyor (iki şube için tek ayar). Kart, değişikliğin hangi aydan itibaren personel giderini ve nakit planını etkilediğini söylüyor; kapatılmış bir ayın personel rakamını değiştirecek değişiklik kaydedilmiyor.
 
+## 0.55.6 (6 Aralık 2026)
+
+- AsilPOS'a geçiş gününü seçerken çıkan onay penceresi artık kaldırılmış satış tahmininden söz etmiyor; yalnız bugün gerçekten değişenleri sayıyor.
+
+## 0.55.5 (6 Aralık 2026)
+
+- Mühürlü stok dönemlerinin koruması sıkılaştı: mühürlü bir döneme sonradan hareket eklemenin kalan bir yolu kapandı; girdi fotoğrafı olmadan mühür yazılması ve son mühürlü dönemden önceki bir dönemin yeniden mühürlenmesi artık veritabanı tarafından da reddediliyor. Ekranda ve olağan mühür, yeniden mühür ve yedekten geri yükleme akışlarında bir değişiklik yok.
+
 ## 0.55.4 (5 Aralık 2026)
 
 - Stok dönemi mühürlendikten sonra bir malzeme su ve buz yapılırsa (ya da su ve buz olmaktan çıkarılırsa) Eldeki stok'taki "Yeniden mühürle" kartı artık o malzemeyi "sayılmadı" diye göstermiyor; sayım değişmediği için yeniden mühür de o malzemenin sayım farkını geri almıyor ve açılışını değiştirmiyor.

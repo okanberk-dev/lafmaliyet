@@ -544,8 +544,10 @@ describe("sürekli stok: yeniden mühür (dilim 6-3b)", { skip: !SERVER_URL && "
       );
       await assert.rejects(
         rolled(async (tx) => {
-          await resealRow(tx, mDec.id, mJan.id, "marina");
-          await tx`select set_config('stok_defteri.yeniden_muhur', ${String(mDec.id)}, true)`;
+          // Marina'nın son mühürlü dönemi Ocak (Aralık'ın kaydı 0123'ten beri kendisi reddedilir: son değil)
+          const [, , mFeb] = await periods("marina");
+          await resealRow(tx, mJan.id, mFeb.id, "marina");
+          await tx`select set_config('stok_defteri.yeniden_muhur', ${String(mJan.id)}, true)`;
           await insertSql(tx);
         }),
         dbError(INSERT_DENIED),

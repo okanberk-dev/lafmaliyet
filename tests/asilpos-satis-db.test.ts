@@ -1,11 +1,11 @@
 // AsilPOS satışları aylık modele, gerçek Postgres'te (docs/ASILPOS.md › Günlük satış; denetim B08: E-08, E-33, E-34):
-// geçiş günü boşken veri kümesi, tahmin ve tatlı payı AsilPOS satırları varken de bayt bayt aynı (deneme günleri hiçbir
+// geçiş günü boşken veri kümesi AsilPOS satırları varken de bayt bayt aynı (deneme günleri hiçbir
 // hesaba girmez); geçiş günü seçilince geçiş ayında ModPOS listesi kendi son gününe kadar, AsilPOS geçiş gününden itibaren
 // sayılır, sonraki ayda yalnız AsilPOS (yüklü ModPOS listesi sayılmaz), AsilPOS ayına sentetik kapsam; eski listenin
 // kapsam kaydı (MK4-c: dosya yükleme kalktı, liste tests/helpers/eski-liste.ts ile kurulur; AsilPOS ayında elle satır
 // yok); ürünsüz satırların sonradan
-// bağlanması (site kalemi, POS adı eşleştirmesi, Satışlar ve Ayarlar eylemleri); AsilPOS satırı olan ürün silinmez;
-// satış tahmini raporsuz günde AsilPOS Z'si.
+// bağlanması (site kalemi, POS adı eşleştirmesi, Satışlar ve Ayarlar eylemleri); AsilPOS satırı olan ürün silinmez.
+// (Satış tahmininin denetimi tahminle birlikte 4 Kasım 2026'da kalktı.)
 //
 // AsilPOS'un şubesi Marina'dır (ASILPOS_BRANCH_ID): gün sonları, o şubenin ModPOS listesi (geçiş gününden önceki günler)
 // ve kasa raporları Marina'nındır, testler o şubenin seçiminde çalışır (withBranchScope; panelde seçiciden Marina
