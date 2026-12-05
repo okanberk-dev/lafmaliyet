@@ -68,11 +68,25 @@ export const SGK_EMPLOYER_OVERRIDE_KEY = "sgk.isverenOran";
  */
 export const SGK_EMPLOYER_OVERRIDE_MIN = 0.1;
 
-/** Ekrandan gelen değerler: SGK işveren payı null = elle değer yok (kural tablosunun değeri) */
+/**
+ * Ekrandan gelen değerler: SGK işveren payı null = elle değer yok (kural tablosunun değeri), undefined = alana dokunulmadı
+ * (kayıtlı değer olduğu gibi kalır)
+ */
 export interface PayrollSettingsInput {
   periodStart: string;
   minWageSupport: boolean;
-  sgkEmployer: number | null;
+  sgkEmployer?: number | null;
+}
+
+/**
+ * Ekrandan gelen SGK işveren payı kayıtlı elle değerle aynı mı: kart değeri yüzde olarak 4 ondalıkla gösterip geri
+ * gönderir (kesirde en çok 5e-7 yuvarlama), daha hassas saklanmış değer de "aynı" sayılır. En küçük gerçek değişiklik
+ * (yüzdede 0,0001 = kesirde 1e-6) bu payın dışında kalır
+ */
+export function keepsStoredRate(input: unknown, stored: number | null): boolean {
+  if (input === undefined) return true;
+  if (input === null || stored === null) return input === stored;
+  return typeof input === "number" && Number.isFinite(input) && Math.abs(input - stored) <= 5e-7 + 1e-12;
 }
 
 /** Elle değiştirilebilen SGK işveren payı kuralı (okumayla aynı yıl: parsePayrollSettings) */
@@ -88,9 +102,11 @@ export function sgkEmployerOverride(settings: Pick<PayrollSettings, "overrides">
 /**
  * Ekrandan gelen değerlerin sorunu (sade Türkçe), yoksa null. `today` YYYY-MM-DD. Hesap döneminin başı geçerli bir gün,
  * 2000'den önce ve gelecek yılın sonundan sonra olamaz; asgari ücret desteği evet / hayır; SGK işveren payı yalnız elle
- * değiştirilebilen kuraldan, %10 ile kuralın üst sınırı arasında
+ * değiştirilebilen kuraldan, %10 ile kuralın üst sınırı arasında. Sınırlar yalnız değişen SGK değerine uygulanır:
+ * `stored` (kayıtlı elle değer) ile aynı ya da dokunulmamış değer (`keepsStoredRate`) yeniden doğrulanmaz; eski Vergi
+ * ekranı elle değeri 0 ile %21,75 arasında kabul ediyordu, %10'un altında kayıtlı değer öbür alanların kaydını engellemesin
  */
-export function payrollSettingsProblem(input: unknown, today: string): string | null {
+export function payrollSettingsProblem(input: unknown, today: string, stored: number | null = null): string | null {
   if (!isObj(input)) return "Bordro ayarları okunamadı; sayfayı yenileyin";
   const { periodStart, minWageSupport, sgkEmployer } = input;
   // Takvimde olan gün: 30 Şubat gibi tarihler Date.parse'ta ertesi aya kayar, reddedilir
@@ -99,7 +115,7 @@ export function payrollSettingsProblem(input: unknown, today: string): string | 
   const latest = `${Number(today.slice(0, 4)) + 1}-12-31`;
   if (periodStart > latest) return `Hesap döneminin başı ${latest.slice(0, 4)} sonundan sonra olamaz`;
   if (typeof minWageSupport !== "boolean") return "Asgari ücret desteği evet ya da hayır olmalı";
-  if (sgkEmployer !== null) {
+  if (sgkEmployer !== null && !keepsStoredRate(sgkEmployer, stored)) {
     const rule = sgkEmployerRule();
     if (typeof sgkEmployer !== "number" || !Number.isFinite(sgkEmployer)) return "SGK işveren payı bir oran olmalı";
     if (!rule || !overrideAllowed(rule, sgkEmployer)) {
@@ -113,32 +129,40 @@ export function payrollSettingsProblem(input: unknown, today: string): string | 
   return null;
 }
 
-/** Ekrandan gelen (doğrulanmış) değerlerin ayarı: elle değer yalnız SGK işveren payı */
-export function payrollSettingsOf(input: PayrollSettingsInput): PayrollSettings {
+/**
+ * Ekrandan gelen (doğrulanmış) değerlerin ayarı: elle değer yalnız SGK işveren payı. `stored`: kayıtlı elle değer;
+ * dokunulmamış ya da onunla aynı değer (`keepsStoredRate`) kayıtlı değer olarak birebir kalır (yeniden yuvarlanmaz)
+ */
+export function payrollSettingsOf(input: PayrollSettingsInput, stored: number | null = null): PayrollSettings {
+  const { sgkEmployer } = input;
+  // Yüzde alanından gelen kesrin kayan nokta artığı saklanmasın (19,75 / 100 → 0,1975)
+  const rate = keepsStoredRate(sgkEmployer, stored) ? stored : sgkEmployer == null ? null : Math.round(sgkEmployer * 1e6) / 1e6;
   return {
     periodStart: input.periodStart,
     minWageSupport: input.minWageSupport,
-    // Yüzde alanından gelen kesrin kayan nokta artığı saklanmasın (19,75 / 100 → 0,1975)
-    overrides: input.sgkEmployer === null ? {} : { [SGK_EMPLOYER_OVERRIDE_KEY]: { value: Math.round(input.sgkEmployer * 1e6) / 1e6 } },
+    overrides: rate === null ? {} : { [SGK_EMPLOYER_OVERRIDE_KEY]: { value: rate } },
   };
-}
-
-/**
- * Saklı kayda yazılacak değer: eski kayıttaki bordroya ait olmayan alanlar (eski Vergi bölümünün öbür ayarları) ve
- * `overrides` içindeki öbür anahtarlar olduğu gibi kalır; yalnız üç alan değişir. SGK işveren payı elle değeri yoksa
- * anahtar `overrides`'tan çıkar
- */
-export function mergePayrollSettings(stored: unknown, next: PayrollSettings): Record<string, unknown> {
-  const o = isObj(stored) ? stored : {};
-  const overrides: Record<string, unknown> = { ...(isObj(o.overrides) ? o.overrides : {}) };
-  const sgk = next.overrides[SGK_EMPLOYER_OVERRIDE_KEY];
-  if (sgk) overrides[SGK_EMPLOYER_OVERRIDE_KEY] = { value: sgk.value };
-  else delete overrides[SGK_EMPLOYER_OVERRIDE_KEY];
-  return { ...o, periodStart: next.periodStart, minWageSupport: next.minWageSupport, overrides };
 }
 
 /** İki elle değer aynı mı (null = elle değer yok) */
 const sameRate = (a: number | null, b: number | null) => (a === null || b === null ? a === b : Math.abs(a - b) <= 1e-12);
+
+/**
+ * Saklı kayda yazılacak değer: eski kayıttaki bordroya ait olmayan alanlar (eski Vergi bölümünün öbür ayarları) ve
+ * `overrides` içindeki öbür anahtarlar olduğu gibi kalır; yalnız üç alan değişir. SGK işveren payı elle değeri
+ * değişmediyse kayıtlı girdi (eski ekranın not, kim, tarih alanlarıyla) dokunulmadan kalır; değişince `{ value }` yazılır,
+ * elle değer kaldırılınca anahtar `overrides`'tan çıkar
+ */
+export function mergePayrollSettings(stored: unknown, next: PayrollSettings): Record<string, unknown> {
+  const o = isObj(stored) ? stored : {};
+  const overrides: Record<string, unknown> = { ...(isObj(o.overrides) ? o.overrides : {}) };
+  const sgk = sgkEmployerOverride(next);
+  if (!sameRate(sgkEmployerOverride(parsePayrollSettings(stored)), sgk)) {
+    if (sgk !== null) overrides[SGK_EMPLOYER_OVERRIDE_KEY] = { value: sgk };
+    else delete overrides[SGK_EMPLOYER_OVERRIDE_KEY];
+  }
+  return { ...o, periodStart: next.periodStart, minWageSupport: next.minWageSupport, overrides };
+}
 
 /**
  * Motorun okuduğu kısım değişiyor mu: hesap döneminin başının ayı ya da SGK işveren payı elle değeri (engine.ts

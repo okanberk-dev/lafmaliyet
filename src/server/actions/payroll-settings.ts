@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 
 import {
@@ -10,6 +10,7 @@ import {
   payrollSettingsChanges,
   payrollSettingsOf,
   payrollSettingsProblem,
+  sgkEmployerOverride,
   type PayrollSettingsInput,
 } from "@/lib/bordro/settings";
 import { todayTR } from "@/lib/reminders";
@@ -26,19 +27,24 @@ import { attempt, UserError } from "./util";
  * geçmişine "Ayarlar" olarak "eski → yeni" düşer. Ayar işletme genelidir (iki şube de kullanır): işlem geçmişi kaydı
  * şubesiz.
  *
- * Kayıt satır kilidiyle okunur, eski kayıttaki bordroya ait olmayan alanlar korunarak yazılır (`mergePayrollSettings`;
- * anahtar uyumluluk için `tax.settings`). Kapanmış hesap kuralı sürümü 3 ayının personel rakamı değişecekse aynı işlemde
- * UserError ile reddedilir ve hiçbir şey yazılmaz (`assertPayrollSettingsKeepClosed`). Değişmeyen değer yazılmaz.
+ * İşlem anahtar başına danışma kilidiyle sıraya girer (satır henüz yokken `for update` kilit tutmaz; aynı anda iki ilk
+ * kayıt da öncekini görsün), kayıt satır kilidiyle okunur, eski kayıttaki bordroya ait olmayan alanlar korunarak yazılır
+ * (`mergePayrollSettings`; anahtar uyumluluk için `tax.settings`). Doğrulama kayıtlı değeri okuduktan sonra: dokunulmamış
+ * SGK değeri yeniden sınırlanmaz (`payrollSettingsProblem` › `keepsStoredRate`). Kapanmış hesap kuralı sürümü 3 ayının
+ * personel rakamı değişecekse aynı işlemde UserError ile reddedilir ve hiçbir şey yazılmaz (`assertPayrollSettingsKeepClosed`).
+ * Değişmeyen değer yazılmaz.
  */
 export async function savePayrollSettings(input: PayrollSettingsInput) {
   return attempt(async () => {
     const me = await requireAdmin();
-    const problem = payrollSettingsProblem(input, todayTR());
-    if (problem) throw new UserError(problem);
-    const next = payrollSettingsOf(input);
     const changes = await getDb().transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${PAYROLL_SETTINGS_KEY}))`);
       const [row] = await tx.select().from(s.integrationState).where(eq(s.integrationState.key, PAYROLL_SETTINGS_KEY)).for("update");
       const before = parsePayrollSettings(row?.value);
+      const stored = sgkEmployerOverride(before);
+      const problem = payrollSettingsProblem(input, todayTR(), stored);
+      if (problem) throw new UserError(problem);
+      const next = payrollSettingsOf(input, stored);
       const out = payrollSettingsChanges(before, next);
       if (!out.length) return out;
       await assertPayrollSettingsKeepClosed(tx, before, next);

@@ -49,9 +49,11 @@ export function PayrollSettingsCard({
 
   const rate = rateText.trim() === "" ? null : parsePercentInput(rateText);
   const rateBad = rateText.trim() !== "" && rate === null;
-  const input: PayrollSettingsInput = { periodStart, minWageSupport, sgkEmployer: rate };
-  const dirty = periodStart !== saved.periodStart || minWageSupport !== saved.minWageSupport || rateText.trim() !== savedRate;
-  const problem = dirty ? (rateBad ? "SGK işveren payı bir oran olmalı (ör. 19,75)" : payrollSettingsProblem(input, today)) : null;
+  const rateDirty = rateText.trim() !== savedRate;
+  // Dokunulmamış SGK değeri gönderilmez (undefined): sunucu kayıtlı değeri birebir korur, sınırı yalnız değişen değere uygular
+  const input: PayrollSettingsInput = { periodStart, minWageSupport, sgkEmployer: rateDirty ? rate : undefined };
+  const dirty = periodStart !== saved.periodStart || minWageSupport !== saved.minWageSupport || rateDirty;
+  const problem = dirty ? (rateBad ? "SGK işveren payı bir oran olmalı (ör. 19,75)" : payrollSettingsProblem(input, today, saved.sgkEmployer ?? null)) : null;
 
   function reset() {
     setPeriodStart(saved.periodStart);

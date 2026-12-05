@@ -229,22 +229,26 @@ itibaren girilince değişir.
 ## 8. Personel bordrosu (6 Aralık 2026; kod `src/lib/bordro/settings.ts`, `src/server/actions/payroll-settings.ts`; testler `tests/bordro-ayarlari.test.ts`, `tests/bordro-ayarlari-db.test.ts`)
 
 Yasal bordronun üç saklı ayarı Ayarlar › Personel bordrosu kartında (Personel yemek kartı ve QR menünün altında, kendi
-Kaydet'iyle) düzenlenir. Değerler eski Vergi bölümünün kaydında durur (`integration_state` › `tax.settings`; anahtar adı
+Kaydet'iyle) düzenlenir. Kart bilerek ayrı bölüm: Oranlar, Reçete ölçüleri, Personel yemek kartı ve QR menü tek Kaydet'li
+genel ayar formudur; bordro ayarları ay bazlı değildir ve kendi kilidiyle kaydedilir, formun ortasına girmez. Değerler eski Vergi bölümünün kaydında durur (`integration_state` › `tax.settings`; anahtar adı
 uyumluluk için aynı kaldı). Vergi bölümü 27 Kasım 2026'da kalkınca bu üç alanı yazan ekran da gitmişti.
 
 | Ayar | Ne değiştirir | Doğrulama |
 |---|---|---|
 | Hesap döneminin başı (işe başlama günü; varsayılan 25.06.2026) | Yasal bordronun yıl içi birikimli matrahı en erken bu aydan başlar: hesap kuralı sürümü 3 aylarının personel gideri (Gelir-gider, Maaşlar) ve nakit planının maaş ve SGK satırı | Takvimde olan gün; 2000'den önce ve gelecek yılın sonundan sonra olamaz |
 | Asgari ücret desteği | Yalnız nakit planı: SGK priminden kişi başı günlük destek × 30 düşülür. Gelir-gider'e ve Maaşlar'a girmez | Evet / hayır |
-| SGK işveren payı (%) | Boşsa kural tablosundan (%19,75). Elle değer sürüm 3 aylarının personel giderini ve nakit planını değiştirir; Maaşlar › SGK oranları'ndaki ay bazlı oranla ilgisi yoktur (o, sürüm 1 ve 2 aylarınındır) | Yalnız elle değiştirilebilen kural (`sgk.isverenOran`); %10 ile indirimsiz yasal oran (%21,75) arasında; %10'un altı büyük olasılıkla yüzde yerine kesir yazmaktır |
+| SGK işveren payı (%) | Boşsa kural tablosundan (%19,75). Elle değer sürüm 3 aylarının personel giderini ve nakit planını değiştirir; Maaşlar › SGK oranları'ndaki ay bazlı oranla ilgisi yoktur (o, sürüm 1 ve 2 aylarınındır) | Yalnız elle değiştirilebilen kural (`sgk.isverenOran`); %10 ile indirimsiz yasal oran (%21,75) arasında; %10'un altı büyük olasılıkla yüzde yerine kesir yazmaktır. Sınır yalnız değişen değere uygulanır: eski Vergi ekranının kabul ettiği (0 ile %21,75 arası) kayıtlı değer, alana dokunulmadıkça öbür alanların kaydını engellemez |
 
 - **İşletme geneli:** ayar şube başına değildir; Tuzla ve Marina aynı değerleri kullanır, kart bunu söyler.
 - **Yetki ve iz:** Ayarlar'ın öbür kayıtları gibi yalnız yönetici (`requireAdmin`; sayfa da yöneticiye açık). Değişiklik
   işlem geçmişine "Ayarlar" olarak "eski → yeni" düşer ("Hesap döneminin başı: 25.06.2026 → 01.07.2026", "SGK işveren payı
   (bordro): kural tablosundan → %18"); ayar işletme geneli olduğu için kayıt şubesizdir. Değişmeyen değer yazılmaz.
-- **Birleştirerek yazım:** kayıt satır kilidiyle okunur; eski Vergi kaydının bordroya ait olmayan alanları ve `overrides`
-  içindeki öbür anahtarlar silinmez, yalnız üç alan değişir (`mergePayrollSettings`). Elle değer boşaltılınca yalnız
-  `sgk.isverenOran` anahtarı çıkar.
+- **Birleştirerek yazım:** işlem anahtar başına danışma kilidiyle sıraya girer (kayıt satırı henüz yokken aynı anda gelen
+  iki ilk kayıt da birbirini görür), kayıt satır kilidiyle okunur; eski Vergi kaydının bordroya ait olmayan alanları ve
+  `overrides` içindeki öbür anahtarlar silinmez, yalnız üç alan değişir (`mergePayrollSettings`). SGK işveren payı
+  değişmediyse kayıtlı girdi eski ekranın not, kim ve tarih alanlarıyla olduğu gibi kalır; kart dokunulmamış değeri hiç
+  göndermez, 4 ondalıklı gösterimden geri gelen aynı değer de "değişmedi" sayılır (`keepsStoredRate`). Elle değer
+  boşaltılınca yalnız `sgk.isverenOran` anahtarı çıkar.
 - **Kapanmış ay kilidi (§7 sürüm 3):** motor hesap döneminin başını ve SGK işveren payını yalnız sürüm 3 ayında okur
   (`engine.ts` `legalInputOf`; sürüm 1 ve 2 aylarında okunmaz). Kayıt, yazımdan önce aynı işlemde her kişinin her kapanmış
   (Dönem kapanışı) sürüm 3 ayındaki maliyet anahtarını eski ve yeni ayarla karşılaştırır (`src/server/staff-legal-lock.ts`

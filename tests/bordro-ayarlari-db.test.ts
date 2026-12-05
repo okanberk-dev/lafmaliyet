@@ -5,6 +5,8 @@
 // - kapanmış sürüm 3 ayının personel rakamını değiştiren değişiklik (SGK işveren payı, hesap döneminin başı) reddedilir,
 //   hiçbir şey yazılmaz (kayıt, işlem geçmişi); kapalı ayı değiştirmeyen değişiklik (asgari ücret desteği, aynı ay içinde
 //   gün) geçer;
+// - yönetici olmayan reddedilir (yönlendirilir), hiçbir şey yazılmaz;
+// - eski Vergi ekranından kalan %10'un altındaki elle değer (notuyla) dokunulmadan kalır, öbür alanların kaydını engellemez;
 // - kapalı ay sürüm 2'deyse değişiklik geçer ve kapalı ayın Tuzla ve Marina rakamı kuruşu kuruşuna aynı kalır, açık sürüm
 //   3 ayı değişir.
 //
@@ -48,6 +50,8 @@ describe("bordro ayarları: veritabanında", { skip: !SERVER_URL && "BORDRO_AYAR
   let actions: typeof import("../src/server/actions/payroll-settings");
   let closedPeriod: typeof import("../src/server/closed-period");
   let dataset: typeof import("../src/server/data/dataset");
+  /** Taklit requireAdmin: false iken müdür gibi reddeder */
+  let adminMi = true;
 
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
@@ -69,7 +73,10 @@ describe("bordro ayarları: veritabanında", { skip: !SERVER_URL && "BORDRO_AYAR
     await db.insert(s.branches).values(DEFAULT_BRANCHES.map((b) => ({ ...b }))).onConflictDoNothing();
     const [a] = await db.insert(s.users).values({ email: "yonetici@laffogato.net", name: "Yönetici", passwordHash: "x", role: "admin" }).returning();
     const me = async () => ({ ...a, role: "admin" as const });
-    stub(require.resolve("../src/server/auth/dal"), { requireUser: me, requireAdmin: me, getCurrentUser: me });
+    // Gerçek requireAdmin yönetici olmayanı kendi ana ekranına yönlendirir (redirect: attempt yeniden fırlatır)
+    const { redirect } = require("next/navigation") as typeof import("next/navigation");
+    const requireAdmin = async () => (adminMi ? me() : redirect("/panel/kasa"));
+    stub(require.resolve("../src/server/auth/dal"), { requireUser: me, requireAdmin, getCurrentUser: me });
     actions = await import("../src/server/actions/payroll-settings");
     closedPeriod = await import("../src/server/closed-period");
     dataset = await import("../src/server/data/dataset");
@@ -104,7 +111,10 @@ describe("bordro ayarları: veritabanında", { skip: !SERVER_URL && "BORDRO_AYAR
       { name: "Mehmet", branchId: "marina", netSalary: 45_000, sortOrder: 2, startMonth: "2026-08" },
     ]);
   };
-  beforeEach(() => kur({ versions: { "2026-01": 3 }, closed: [KASIM] }));
+  beforeEach(() => {
+    adminMi = true;
+    return kur({ versions: { "2026-01": 3 }, closed: [KASIM] });
+  });
 
   const kayit = async () => (await db.select().from(s.integrationState).where(eq(s.integrationState.key, PAYROLL_SETTINGS_KEY)))[0]?.value as Record<string, unknown>;
   const gecmis = () => db.select().from(s.activityLog);
@@ -185,6 +195,35 @@ describe("bordro ayarları: veritabanında", { skip: !SERVER_URL && "BORDRO_AYAR
     assert.equal(await personel("marina", KASIM), kasim.marina, "Marina'nın kapalı Kasım'ı değişmemeli");
     assert.notEqual(await personel("tuzla", ARALIK), aralik.tuzla, "Tuzla'nın açık sürüm 3 Aralık'ı değişmeli");
     assert.notEqual(await personel("marina", ARALIK), aralik.marina, "Marina'nın açık sürüm 3 Aralık'ı değişmeli");
+  });
+
+  test("yönetici olmayan reddedilir: yönlendirilir, kayıt ve işlem geçmişi değişmez", async () => {
+    await kur({ versions: { "2026-01": 3 }, closed: [] });
+    adminMi = false;
+    await assert.rejects(actions.savePayrollSettings({ ...AYAR, minWageSupport: true }), (e: { digest?: string }) => String(e.digest ?? "").startsWith("NEXT_REDIRECT"));
+    assert.deepEqual(await kayit(), ESKI_KAYIT);
+    assert.equal((await gecmis()).length, 0);
+  });
+
+  test("eski ekranın %10'un altındaki elle değeri: dokunulmadan kalır (notuyla), öbür alanların kaydını engellemez", async () => {
+    // Kapanmış sürüm 3 ayı (Kasım) varken: SGK değeri değişmediği için kilide de takılmaz
+    const sgk = { value: 0.0975, note: "teşvik", by: "Okan", date: "2026-11-01" };
+    const eski = { ...ESKI_KAYIT, overrides: { ...ESKI_KAYIT.overrides, "sgk.isverenOran": sgk } };
+    await db.update(s.integrationState).set({ value: eski }).where(eq(s.integrationState.key, PAYROLL_SETTINGS_KEY));
+    const kasim = { tuzla: await personel("tuzla", KASIM), marina: await personel("marina", KASIM) };
+    gecer(await actions.savePayrollSettings({ periodStart: "2026-06-25", minWageSupport: true }), "alana dokunulmadı");
+    assert.deepEqual(await kayit(), { ...eski, minWageSupport: true }, "elle değer ve notu aynen kalır");
+    gecer(await actions.savePayrollSettings({ periodStart: "2026-06-01", minWageSupport: true, sgkEmployer: 0.0975 }), "aynı değer geri geldi");
+    assert.deepEqual(await kayit(), { ...eski, minWageSupport: true, periodStart: "2026-06-01" });
+    const log = await gecmis();
+    assert.equal(log.length, 2);
+    assert.doesNotMatch(log.map((l) => l.detail).join(" "), /SGK/, "SGK satırı işlem geçmişine düşmez");
+    assert.equal(await personel("tuzla", KASIM), kasim.tuzla);
+    assert.equal(await personel("marina", KASIM), kasim.marina);
+    // Değişen değer ise sınırdan geçer
+    const bad = await actions.savePayrollSettings({ periodStart: "2026-06-01", minWageSupport: true, sgkEmployer: 0.095 });
+    assert.equal(bad.ok, false);
+    assert.match(bad.ok ? "" : (bad.error ?? ""), /%10'dan küçük olamaz/);
   });
 
   test("geçersiz değer sunucuda da reddedilir; hiçbir şey yazılmaz", async () => {

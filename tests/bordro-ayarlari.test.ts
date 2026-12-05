@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import {
+  keepsStoredRate,
   mergePayrollSettings,
   parsePayrollSettings,
   payrollEffectText,
@@ -56,6 +57,26 @@ test("doğrulama: geçerli gün, evet / hayır, SGK işveren payı yalnız %10 i
   for (const [ad, input, re] of bad) assert.match(payrollSettingsProblem(input, TODAY) ?? "", re, ad);
 });
 
+test("dokunulmamış SGK değeri: sınır yalnız değişen değere uygulanır, kayıtlı değer yeniden yuvarlanmaz", () => {
+  // Eski Vergi ekranının kabul ettiği %9,75 (teşvik): yalnız asgari ücret desteği değişince kayıt engellenmez
+  assert.equal(payrollSettingsProblem({ ...ok, minWageSupport: true, sgkEmployer: undefined }, TODAY, 0.0975), null, "alan gönderilmedi");
+  assert.equal(payrollSettingsProblem({ periodStart: "2026-06-25", minWageSupport: true }, TODAY, 0.0975), null, "anahtar yok");
+  assert.equal(payrollSettingsProblem({ ...ok, minWageSupport: true, sgkEmployer: 0.0975 }, TODAY, 0.0975), null, "aynı değer geri geldi");
+  // Değişen değer yine sınırdan geçer
+  assert.match(payrollSettingsProblem({ ...ok, sgkEmployer: 0.095 }, TODAY, 0.0975) ?? "", /%10'dan küçük olamaz/);
+  assert.match(payrollSettingsProblem({ ...ok, sgkEmployer: 0.0975 }, TODAY, null) ?? "", /%10'dan küçük olamaz/, "kayıtlı değer yokken");
+  // Kart 4 ondalıklı yüzde gösterir: 0,15754321 → "15,7543" → 0,157543 aynı sayılır, birebir kayıtlı değer kalır
+  assert.equal(keepsStoredRate(0.157543, 0.15754321), true);
+  assert.equal(keepsStoredRate(0.157544, 0.157543), false, "yüzdede 0,0001 gerçek değişiklik");
+  assert.equal(keepsStoredRate(null, 0.18), false, "elle değeri kaldırmak değişiklik");
+  assert.equal(keepsStoredRate(null, null), true);
+  assert.equal(keepsStoredRate(undefined, 0.18), true);
+  assert.deepEqual(payrollSettingsOf({ ...ok, sgkEmployer: 0.157543 }, 0.15754321).overrides, { [SGK_EMPLOYER_OVERRIDE_KEY]: { value: 0.15754321 } });
+  assert.deepEqual(payrollSettingsOf({ ...ok, sgkEmployer: undefined }, 0.0975).overrides, { [SGK_EMPLOYER_OVERRIDE_KEY]: { value: 0.0975 } });
+  assert.deepEqual(payrollSettingsOf({ ...ok, sgkEmployer: null }, 0.0975).overrides, {}, "boşaltılınca elle değer kalkar");
+  assert.deepEqual(payrollSettingsOf({ ...ok, sgkEmployer: 0.18 }, 0.0975).overrides, { [SGK_EMPLOYER_OVERRIDE_KEY]: { value: 0.18 } });
+});
+
 test("ayar: elle değer yalnız SGK işveren payı, yüzde alanının kayan nokta artığı yuvarlanır; okuma aynı değeri verir", () => {
   const p = payrollSettingsOf({ periodStart: "2026-07-01", minWageSupport: true, sgkEmployer: 19.75 / 100 + 1e-12 });
   assert.deepEqual(p, { periodStart: "2026-07-01", minWageSupport: true, overrides: { [SGK_EMPLOYER_OVERRIDE_KEY]: { value: 0.1975 } } });
@@ -76,6 +97,12 @@ test("birleştirme: eski Vergi kaydının bordroya ait olmayan alanları ve öb�
     },
     checks: { sgk_oran: { by: "Okan", date: "2026-11-01", note: null } },
   };
+  // SGK değişmeyince kayıtlı girdi (eski ekranın not, kim, tarih alanları) dokunulmadan kalır
+  const same = mergePayrollSettings(stored, { periodStart: "2026-07-01", minWageSupport: true, overrides: { "sgk.isverenOran": { value: 0.1475 } } });
+  assert.deepEqual(same, { ...stored, periodStart: "2026-07-01", minWageSupport: true });
+  // Kayıtlı girdi okunamıyorsa (sınır dışı) ve elle değer gelmiyorsa o da silinmez
+  const broken = { ...stored, overrides: { "sgk.isverenOran": { value: 0.5, note: "eski" } } };
+  assert.deepEqual(mergePayrollSettings(broken, { periodStart: "2026-07-01", minWageSupport: true, overrides: {} }).overrides, broken.overrides);
   const next: PayrollSettings = { periodStart: "2026-07-01", minWageSupport: true, overrides: { "sgk.isverenOran": { value: 0.1975 } } };
   const merged = mergePayrollSettings(stored, next);
   assert.deepEqual(merged, {
@@ -201,7 +228,9 @@ test("sürüm 3: kilidin anahtarı motorun rakam değişikliğiyle birebir; Tuzl
 test("bağlantı pini: eylem yalnız yönetici, satır kilidiyle okur, yazmadan önce aynı işlemde kilitten geçer, birleştirerek yazar", () => {
   const src = read("src/server/actions/payroll-settings.ts");
   assert.match(src, /const me = await requireAdmin\(\);/);
+  assert.match(src, /pg_advisory_xact_lock\(hashtext\(\$\{PAYROLL_SETTINGS_KEY\}\)\)/);
   assert.match(src, /\.for\("update"\)/);
+  assert.match(src, /payrollSettingsProblem\(input, todayTR\(\), stored\)/);
   const lock = src.indexOf("await assertPayrollSettingsKeepClosed(tx, before, next)");
   const write = src.indexOf(".insert(s.integrationState)");
   assert.ok(lock > 0 && write > lock, "kilit yazımdan önce, aynı işlemde");
