@@ -54,6 +54,15 @@ test("durum: varsayılan şube hep kendi ayarı; satırı olmayan öbür şube �
   assert.deepEqual(settingMode(linkable, "marina", [{ branchId: "marina", sameAs: "marina" }]), { kind: "own" });
 });
 
+test("kasa raporu alıcıları: satırı olmayan yeni şube Tuzla'ya örtük bağlanmaz; geçişteki Marina bağlı kalır", () => {
+  assert.deepEqual(settingMode(CASH_REPORT_GROUP, "bodrum", []), { kind: "own" }, "yeni şubenin raporu başka şubenin alıcılarına gitmez");
+  assert.equal(settingSource(CASH_REPORT_GROUP, "bodrum", [], ALL).from, "bodrum");
+  assert.deepEqual(settingMode(CASH_REPORT_GROUP, "marina", []), { kind: "linked", to: "tuzla", implicit: true }, "Marina'nın bugünkü davranışı");
+  assert.equal(settingSource(CASH_REPORT_GROUP, "marina", [], ALL).from, "tuzla");
+  assert.deepEqual(settingMode(CASH_REPORT_GROUP, "tuzla", []), { kind: "own" });
+  assert.deepEqual(settingMode(CASH_REPORT_GROUP, "bodrum", [{ branchId: "bodrum", sameAs: "tuzla" }]), { kind: "linked", to: "tuzla", implicit: false }, "elle seçilen 'aynı' sürer");
+});
+
 test("değerin şubesi: bağlıysa hedef; hedef kapandıysa ya da kendisi bağlıysa zincir yok, varsayılan şube", () => {
   assert.equal(settingSource(linkable, "marina", [], ALL).from, "tuzla");
   assert.equal(settingSource(linkable, "marina", [{ branchId: "marina", sameAs: null }], ALL).from, "marina");

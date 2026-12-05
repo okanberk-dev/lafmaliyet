@@ -8,6 +8,10 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Paraşüt eşitlemesi bir faturayı yeniden yazarken aynı anda stok dönemi mühürlenirse o faturanın stok girişi artık mühürden düşmüyor; mühür hesaplanırken bir faturanın stok girişi değişirse mühür yazılmıyor ve "yeniden deneyin" diyor. Eşitleme bir faturada hata alırsa fatura ve kalemleri birlikte eski hâlinde kalıyor.
 
+## 0.54.2 (5 Aralık 2026)
+
+- Yeni açılan bir şubeye kasa raporu alıcısı girilmezse o şubenin kasa raporu e-postası artık hiç gönderilmiyor; önceden Tuzla'nın alıcılarına gidiyordu. Bu durumda şubenin Rapor alıcıları kartı "Bu şubenin alıcısı yok" uyarısını gösterir; isterseniz alıcı yazabilir ya da "Tuzla ile aynı"yı kendiniz seçebilirsiniz. Tuzla ve Marina'da hiçbir şey değişmedi.
+
 ## 0.54.1 (5 Aralık 2026)
 
 - Panelde yalnız açılmış bir ürün sitedeki ürüne bağlanırken Marina'nın o üründeki kendi fiyatı artık korunuyor; önceden bağlanınca Marina Tuzla'nın fiyatına düşüyordu. Ürün Marina'nın menüsünden çıkarılmış olsa da (ya da bağlantısı daha önce kaldırılmış olsa da) sitedeki ürün Marina'da satılıyorsa Marina menüye kendi fiyatıyla döner. Marina'nın fiyatı sitede yazılamazsa ürün bağlanmaz, ileti hangi ürün olduğunu, nedenini ve ne yapılacağını söyler; hiçbir fiyat değişmez. Tuzla'da ise eskisi gibi bağlanınca sitedeki fiyat geçerli olur.

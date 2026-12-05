@@ -138,7 +138,9 @@ async function resolveWith<T extends Record<string, unknown>>(
     // Eski genel kayıt (geçiş): yalnız sahibi şube ve ona bağlı şubeler okur. Eski kaydın gizli alanı yok sayılır
     raw = plainFields(group, await legacyRaw(db, group));
   }
-  return { value: group.read(raw, process.env), mode, from, secrets };
+  // Ortamın varsayılanı (CASH_REPORT_RECIPIENTS) eski kaydın sahibi şubenin (ve ona bağlıların): kendi kaydı olmayan
+  // başka şube onu almaz (yeni şubenin raporu ortamdaki adreslere gitmesin)
+  return { value: group.read(raw, from === legacyOwnerId(group) ? process.env : {}), mode, from, secrets };
 }
 
 /** Grubun bu şubedeki değeri (docs/SUBE.md › Şube başına ayarlar; çözüm sırası dosyanın başında) */

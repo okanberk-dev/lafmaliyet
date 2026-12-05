@@ -539,8 +539,10 @@ yazma `src/server/branch-settings.ts`.
 - **Geçiş: veri göçü yok, hiçbir şey yapmadan çalışır.** Satırı olmayan şube eski genel kayıttan (`integration_state` ›
   `cash.settings`, `komisyon.ayar`; `settings` tablosunun alanları grubun `legacySettings`'iyle: `lafposGecisGunu`,
   `modposAyYedegi`, `acikGun`) okur, ama yalnız kaydın sahibi şube: alıcılar Tuzla'nın, çalışan listesi Marina'nın. "Aynı" sunulan
-  grupta öbür şubeler örtük olarak Tuzla'ya bağlı başlar (bugünkü tek liste). Kayıt yoksa ortamın alıcıları
-  (`CASH_REPORT_RECIPIENTS`). İlk kayıtta satır yazılır, eski kayıt bırakılır (geri dönüş güvenli).
+  grupta öbür şubeler örtük olarak Tuzla'ya bağlı başlar (bugünkü tek liste). Kasa raporu alıcılarında bu örtük bağ yalnız
+  geçişte var olan Marina'da sürer (`implicitLinkFor`): sonradan açılan şube satırı yokken kendi boş listesiyle başlar, raporu
+  Tuzla'nın ya da ortamın alıcılarına gitmez, e-posta gönderilmez ve kart "Bu şubenin alıcısı yok" der (0.54.2). Kayıt yoksa ortamın alıcıları
+  (`CASH_REPORT_RECIPIENTS`; yalnız Tuzla'nın ve ona bağlı şubelerin). İlk kayıtta satır yazılır, eski kayıt bırakılır (geri dönüş güvenli).
 - **Okuyanlar şubeyi verir** (`loadCashSettings(şube)`; şubesiz çağrı kalmadı, `tests/branch-settings.test.ts`): kasa
   raporu e-postası raporun şubesinin alıcılarına, deneme e-postası kartın şubesininkine, WhatsApp metni raporun şubesinin
   numarasına; AsilPOS gün sonu, Pavo ve fotoğraf e-postaları gün sonunun şubesinin alıcılarına ve o şubeye açık bildirim
