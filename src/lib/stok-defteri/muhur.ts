@@ -18,6 +18,7 @@
  */
 import { shiftMonth, type StockSheet } from "@/lib/calc/engine";
 import type { Unit } from "@/lib/calc/types";
+import { dateTR } from "@/lib/format";
 import { monthEnd } from "@/lib/reminders";
 
 import { openingFromSheet, startsOnFor } from "./baslangic";
@@ -70,6 +71,42 @@ export function sealIssue(c: { open: boolean; closing: string | null; finality: 
   if (!c.finality) return `Sayım henüz kesinleşmedi${c.finalDay ? ` (${c.finalDay} 05:00'te kesinleşir)` : ""}; yönetici isterse Dönemi mühürle diyebilir.`;
   return null;
 }
+
+// ---------------------------------------------------------------- Mühürlü dönemin kapısı (ST1-6 dilim 2a, plan §18)
+
+/** Mühürlü dönemin günleri: ilk günü ve kapanış sayımının ayının son günü (ikisi dahil) */
+export interface SealedSpan {
+  startsOn: string;
+  endsOn: string;
+}
+
+/**
+ * Tarih şubenin MÜHÜRLÜ bir döneminde mi (tek tanım; mal girişi, düzeltme, transfer ve iptal yazımı bunu kullanır,
+ * src/server/stok-defteri-muhurlu.ts). Mühürlü dönem donmuştur: o döneme yazılan kayıt hiçbir döneme girmezdi. Açık,
+ * durdurulmuş ya da hiç dönemi olmayan şube mühürlü sayılmaz (bugünkü gibi davranır). `periods`: şubenin dönemleri
+ */
+export function sealedPeriodOn(periods: readonly { status: string; startsOn: string; closingCountMonth: string | null }[], date: string): SealedSpan | null {
+  for (const p of periods) {
+    if (p.status !== "muhurlu" || !p.closingCountMonth) continue;
+    const endsOn = sealEndsOn(p.closingCountMonth);
+    if (p.startsOn <= date && date <= endsOn) return { startsOn: p.startsOn, endsOn };
+  }
+  return null;
+}
+
+/** Mühürlü döneme yazımın ya da iptalin reddi: tarih, şube, dönemin aralığı ve ne yapılacağı */
+export function sealedWriteIssue(a: { date: string; branch: string; span: SealedSpan; action: "yazim" | "iptal" }): string {
+  const where = `${a.branch} şubesinin mühürlenmiş stok döneminde (${dateTR(a.span.startsOn)} – ${dateTR(a.span.endsOn)})`;
+  return a.action === "yazim"
+    ? `${dateTR(a.date)} günü ${where}: o döneme kayıt yazılmaz. Düzeltmeyi bugünün tarihiyle girin.`
+    : `Bu kayıt (${dateTR(a.date)}) ${where}: iptal edilmez. Düzeltmeyi bugünün tarihiyle girin.`;
+}
+
+/**
+ * Yönetici ayı mühürlediyse personelin o aya sayım düzeltme penceresi kapanır (§10.1, kesinleşme "elle"). Miktar, tutar ve
+ * sayı yok (K9)
+ */
+export const STAFF_SEALED_COUNT_MESSAGE = "Bu ayın sayımı yönetici tarafından mühürlendi; personel artık değiştiremez. Düzeltme gerekiyorsa yöneticiye haber verin.";
 
 /** Sayım farkı hareketinin kaynağı ("sayim:2026-12": dönemi kapatan sayım) */
 export const countDiffRef = (month: string) => `sayim:${month}`;
