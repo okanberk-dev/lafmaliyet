@@ -1,4 +1,4 @@
-# Kalanlar (5 Aralık 2026, 17:55)
+# Kalanlar (5 Aralık 2026, 18:30)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §4'teki sıradan devam et.
 Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır (§2). Tarihçe burada tutulmaz:
@@ -54,6 +54,7 @@ sözleşmesi), #295 (kasa KALANLAR sadeleşti), #296 (kasa KALANLAR öğle durum
 | PR | İş | Sürüm | Durum |
 | --- | --- | --- | --- |
 | panel #400 | Hesap kuralı sürüm 3'ün üç açık noktası doğrulandı (§4 satır 5; yalnız belge) | — | PR açık, CI bekliyor |
+| panel #401 | Sürüm 3 metinleri: Ayarlar SGK cümlesi ve uyarısı, AYARLAR §7, SUBE Personel satırı (§4 satır 5b; #400'ün dalını içerir) | 0.55.2 | PR açık, CI ve inceleme bekliyor |
 
 **Oturumlar:** AsilPOS Uzaktan oturumu **kapalı** (parola sahipte; ajan girmez). Yönetim konsolu oturumu açık (kasa
 güncellemesi oradan; konsol hesabının panele girişi yok). Durum e-postası Chrome'da Gmail bağlı olmadığı için gönderilemiyor.
@@ -153,7 +154,7 @@ Her iş: uygula → (gerekirse) bağımsız inceleme → düzelt → fark okunur
 beklemez, tek rapor verir; CI'ı ana oturum izler. Effort: koordinasyon ve salt okuma medium, canlıya/paraya/stok değerine
 dokunan iş high, inceleme xhigh.
 
-**Şimdi sürenler:** yok.
+**Şimdi sürenler:** satır 5b (sürüm 3 metinleri; PR #401 açık).
 
 **Pazartesi 7 Aralık 08:00'den sonra, sırayla (alt ajana verilir):**
 
@@ -163,7 +164,7 @@ dokunan iş high, inceleme xhigh.
 | 2 | "Eksik sayımda dönem sessizce uzar" + 2b küçükleri | — | — | **#399 birleşti, 0.55.1, 5 Ara** ✓ |
 | 3 | Paraşüt: kapalı aya yeni/güncellenen fatura yazımı (araştırmada `retire`'ın kapalı ayı denetlediği görüldü; bu yazım ayrıca doğrulanmadı; DEVAM › Bilinen açıklar) | orta | high | Para; bağımsız inceleme |
 | 5 | **Hesap kuralı sürüm 3'ün üç noktası doğrulandı ✓** (5 Aralık; DEVAM › Bilinen açıklar): (1) bordro ayarı kapalı sürüm 3 ayını kaydırabilir ama bugün yazan kod yok, #7 kilidi de eklemeli; (2) Ayarlar cümlesi, AYARLAR §7 ve SUBE kayıt tablosu eski (düzeltmesi 5b); (3) süren ayda Tümü − Σ şube hücre başına en çok 1 kuruş, personel bölümü ve kârda 2 kuruşa çıkabilir; hata değil | — | — | Kalanı 5b ve #7'de |
-| 5b | Sürüm 3 metinleri: (a) Ayarlar › Personel yemek kartı kartındaki SGK cümlesi (`src/app/panel/ayarlar/settings-client.tsx`) sürüm 3 ayında da "Gelir-gider ve Maaşlar o oranla hesaplar" ve "İşveren SGK bu ay %…" der, o ayda oran kullanılmaz; SGK uyarısı (`sgkOffLegal`) Maaşlar'ın tersine sürüm 3 aylarını dışlamaz: örnek, Aralık 2026'da Maaşlar'daki oran %15,75 kaldıysa Ayarlar "Maaşlar › SGK oranları'nda Aralık 2026 seçip %19,75 girin" der, oysa o ay orada salt okunur. Para etkisi yok (yanlış yönlendirme). (b) `docs/AYARLAR.md` §7 "kayıt bunu henüz reddetmiyor" → Maaşlar kaydı reddediyor (PR 10-b, `src/server/staff-legal-lock.ts`); bölüm/kâr 2 kuruş notu. (c) `docs/SUBE.md` "Yazarken hangi şube" Personel satırına kapanmış sürüm 3 ayı kilidi. Sonra `npm run asistan:bilgi` (asistan bilgisinde aynı eski cümle) | küçük | medium | (a) `src/` değişir: düzeltme sürümü |
+| 5b | Sürüm 3 metinleri | küçük | medium | **PR #401 açık (0.55.2; para hesabı değişmez), CI ve inceleme bekliyor.** Yapılanlar: Ayarlar › Personel yemek kartı'nın SGK cümlesi bu ay sürüm 3'teyse "tam zamanlı personeli bu oranlarla değil, yılın bordro kuralıyla" der, değilse "her ayı kendi oranıyla" (sürüm 3 ayı varsa parantezle); "yasal orandan farklı" uyarısı Maaşlar'la aynı yardımcıyla (`src/lib/month-settings.ts` `sgkRateMonths`) sürüm 3 aylarını saymaz, ay listesi motordan (`model.yasalBordroAt`, Maaşlar sayfasıyla aynı kaynak); `docs/AYARLAR.md` §3/§7 (kayıt reddeder, bordro ayarı #7'de, bölüm/kâr 2 kuruş), `docs/SUBE.md` Personel satırı, DEVAM › Bilinen açıklar 2, asistan bilgisi yenilendi. Testler `tests/ay-ayarlari.test.ts` (sürüm 3 ayında uyarı yok, sürüm 2 ayında var), `tests/surum3-kapali-ay.test.ts` |
 | 6 | Kasanın panelden beklediği paylar: K7'nin kalanı (gün sonu `urunId`), A3 ("Asil yönetim panelinde aç" ürün kartına), Ş-E6 `ozellikler.garson`, KASA-24S `openingCorrection`, KT1 Z fotoğrafı eksik notu, TERİM-1 | küçük | medium | Önce salt okunur denetim (hangisi yapılmış doğrulanmadı), sonra kalanlar |
 | 7 | Nakit planının üç eski Vergi ayarını Ayarlar › Personel'e taşımak (YAPILACAKLAR) | küçük–orta | high | Para; bağımsız inceleme. Yazan eklenince kapanmış sürüm 3 aylarının kilidi de (hesap dönemi başı ve SGK elle değeri o ayların bordrosunu değiştirir; DEVAM › Bilinen açıklar) |
 | 8 | P6: sabit listeler ekrandan düzenlenebilsin (DEVAM › P6) | orta | medium | Göçlü |
