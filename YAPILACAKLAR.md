@@ -59,6 +59,11 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **ST1-6 dilim 2a: dilim 2'nin üç ön koşulu** (5 Aralık; dal `st1-6-2a`; sürüm artmaz, göç yok; düğme ve günlük işin mühür adımı
+  ayrı PR): gelen transferin maliyeti gönderenin mühürde saklanan çıkışından (`loadSealedTransferOuts`; durdurulup yeniden başlatılan
+  gönderende dilim 1 koruması kalır); mühürlü döneme mal girişi, düzeltme, transfer ve iptal reddi, panel ve kasa ucu (tek tanım
+  `sealedPeriodOn`, `src/server/stok-defteri-muhurlu.ts`), yazım şubenin defter kilidini alır, mühür elle hareketlerin damgasına
+  bakar; mühürlü ayın sayımı personele kapalı. [plan §18](docs/planlar/surekli-stok.md).
 - **ST1-6 dilim 1: sayımın kesinleşmesi ve dönem mührü** (5 Aralık; dal `st1-6-muhur`, PR #373; sürüm artmaz, göç yok; ekran düğmesi
   ve günlük iş dilim 2'de): saf `src/lib/stok-defteri/muhur.ts`, sunucu `src/server/stok-defteri-muhur.ts`, yöneticinin `sealStockLedger`
   eylemi. Bağımsız inceleme düzeltmeleri: özetin türleri ve saklanan satırlar farksız yürüyüşten, tek sayım farkı satırı = özetteki fark
