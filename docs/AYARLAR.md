@@ -1,6 +1,7 @@
 # Ay bazlı ayarlar ve bordro kuralları
 
-Son güncelleme: 1 Aralık 2026 (YAPILACAKLAR P5, KALANLAR L10; kapalı ay kavramı §5; hesap kuralı sürümü §7). Ekran: Ayarlar (/panel/ayarlar), Maaşlar › SGK oranları
+Son güncelleme: 6 Aralık 2026 (YAPILACAKLAR P5, KALANLAR L10; kapalı ay kavramı §5; hesap kuralı sürümü §7; Personel
+bordrosu §8). Ekran: Ayarlar (/panel/ayarlar), Maaşlar › SGK oranları
 (/panel/personel) ve Şubeler › POS oranı.
 
 ## 1. Ne değişti
@@ -14,6 +15,9 @@ etkileyen ayarlar **"şu aydan itibaren"** saklanır ve her ay kendi ayarıyla h
 - Maaşlar › SGK oranları: işçi SGK, işçi işsizlik, işveren SGK, işveren işsizlik.
 - Şubeler: şubenin banka POS oranı (şube başına).
 - Ayarlar › Hesap kuralı sürümü (yalnız yönetici; §7): rakam değiştiren kuralların ay ay hangi sürümle çalışacağı.
+
+Ayarlar › Personel bordrosu (§8) ay bazlı değildir: yasal bordronun üç ayarı bütün aylara birden
+uygulanır, kapanmış hesap kuralı sürümü 3 ayının rakamını değiştirecekse kayıt reddedilir.
 
 Ayarlar'ın üstünde ve Maaşlar › SGK oranları'nda "Şu aydan itibaren" ya da "Yalnız bu ay" ve ay seçilir; varsayılan bu
 aydan itibaren (geçmiş aylar değişmez). Alanlar seçilen ayın kayıtlı değerini gösterir ve yeni değer onunla karşılaştırılır
@@ -165,7 +169,7 @@ itibaren girilince değişir.
   - Brüt, işçi kesintileri ve işveren payları Maaşlar › SGK oranları'yla değil, yılın bordro kuralıyla (§4) hesaplanır:
     `src/lib/bordro/payroll.ts` `legalPayslip` (netten brüt; gelir vergisi yıl içi kümülatif matrahla, asgari ücret istisnası,
     damga vergisi, PEK sınırı, işçi %14 + %1, işveren %19,75 + %2; SGK işveren payının elle değeri `tax.settings`'ten, nakit
-    planı gibi). Nakit planının bordrosuyla aynı işlev; işe başlama ayı girili kişide aynı tutar (boş kişide aşağıdaki fark). İşçi kesintileri = brüt − net (SGK, işsizlik, gelir ve
+    planı gibi; Ayarlar › Personel bordrosu, §8). Nakit planının bordrosuyla aynı işlev; işe başlama ayı girili kişide aynı tutar (boş kişide aşağıdaki fark). İşçi kesintileri = brüt − net (SGK, işsizlik, gelir ve
     damga vergisi); yol, prim ve yemek kartı brütleştirilmeden maliyete eklenir.
   - Tam ay bordrosu hesaplanır, Gelir-gider bugünkü gün oranıyla (açık gün ÷ ayın günü) ölçekler; Maaşlar tam ayı gösterir.
   - Kümülatif matrah (`legalCumPrev`) yılbaşında sıfırlanır ve kişinin ilk ayından başlar: işe başlama ayı, boşsa kişinin
@@ -180,8 +184,8 @@ itibaren girilince değişir.
     `src/lib/calc/legal-lock.ts`, testler `tests/surum3-kapali-ay.test.ts` ve `tests/surum3-kapali-ay-db.test.ts`): kişi
     kaydı, bitiş ve maaş sürümü silme, Ayarlar › Dönem kapanışı'nda kapalı bir sürüm 3 ayının personel rakamını
     değiştirecekse geri alınır ve ileten "önce dönemi açın" der; rakam değişmiyorsa (ör. vergi dilimi aynı kalıyorsa) kayıt
-    geçer. Bordro ayarları (hesap döneminin başı, SGK işveren payının elle değeri) da o ayların bordrosunu değiştirir; bugün
-    onları ekrandan yazan kod yok, yazan eklenince aynı kilit gerekir (KALANLAR #7). Önceki ayların (kapalı ve sürüm 1/2 aylar dahil) tam ay
+    geçer. Bordro ayarları (hesap döneminin başı, SGK işveren payının elle değeri) da o ayların bordrosunu değiştirir;
+    Ayarlar › Personel bordrosu'nun kaydı aynı kilitten geçer (§8). Önceki ayların (kapalı ve sürüm 1/2 aylar dahil) tam ay
     bordrosu yalnız kümülatif için hesaplanır; o ayların Gelir-gider'i kendi sürümünde kalır. Part-time ay matrahı artırmaz.
   - Maaşlar'ın Brüt, kesinti, işveren payı ve maliyet sütunları aynı işlevden (`model.legalInputOf`, `staffCost › legal`).
     Maaşlar › SGK oranları sürüm 3 aylarında salt okunur ve "Bordro kuralından" der; sürüm 1 ve 2 ayları için düzenlenebilir.
@@ -221,3 +225,34 @@ itibaren girilince değişir.
   `tekKurus(ay)` (sürüm ≥ 2) ve `yasalBordro(ay)` (sürüm ≥ 3; dışarıya `yasalBordroAt`) bakar (test, kaynakta kullanım yerlerini sayar ve src'de sürümü anan dosya listesini
   sabitler).
 - Göç yoktur: `setting_versions.key` serbest metindir.
+
+## 8. Personel bordrosu (6 Aralık 2026; kod `src/lib/bordro/settings.ts`, `src/server/actions/payroll-settings.ts`; testler `tests/bordro-ayarlari.test.ts`, `tests/bordro-ayarlari-db.test.ts`)
+
+Yasal bordronun üç saklı ayarı Ayarlar › Personel bordrosu kartında (Personel yemek kartı ve QR menünün altında, kendi
+Kaydet'iyle) düzenlenir. Değerler eski Vergi bölümünün kaydında durur (`integration_state` › `tax.settings`; anahtar adı
+uyumluluk için aynı kaldı). Vergi bölümü 27 Kasım 2026'da kalkınca bu üç alanı yazan ekran da gitmişti.
+
+| Ayar | Ne değiştirir | Doğrulama |
+|---|---|---|
+| Hesap döneminin başı (işe başlama günü; varsayılan 25.06.2026) | Yasal bordronun yıl içi birikimli matrahı en erken bu aydan başlar: hesap kuralı sürümü 3 aylarının personel gideri (Gelir-gider, Maaşlar) ve nakit planının maaş ve SGK satırı | Takvimde olan gün; 2000'den önce ve gelecek yılın sonundan sonra olamaz |
+| Asgari ücret desteği | Yalnız nakit planı: SGK priminden kişi başı günlük destek × 30 düşülür. Gelir-gider'e ve Maaşlar'a girmez | Evet / hayır |
+| SGK işveren payı (%) | Boşsa kural tablosundan (%19,75). Elle değer sürüm 3 aylarının personel giderini ve nakit planını değiştirir; Maaşlar › SGK oranları'ndaki ay bazlı oranla ilgisi yoktur (o, sürüm 1 ve 2 aylarınındır) | Yalnız elle değiştirilebilen kural (`sgk.isverenOran`); %10 ile indirimsiz yasal oran (%21,75) arasında; %10'un altı büyük olasılıkla yüzde yerine kesir yazmaktır |
+
+- **İşletme geneli:** ayar şube başına değildir; Tuzla ve Marina aynı değerleri kullanır, kart bunu söyler.
+- **Yetki ve iz:** Ayarlar'ın öbür kayıtları gibi yalnız yönetici (`requireAdmin`; sayfa da yöneticiye açık). Değişiklik
+  işlem geçmişine "Ayarlar" olarak "eski → yeni" düşer ("Hesap döneminin başı: 25.06.2026 → 01.07.2026", "SGK işveren payı
+  (bordro): kural tablosundan → %18"); ayar işletme geneli olduğu için kayıt şubesizdir. Değişmeyen değer yazılmaz.
+- **Birleştirerek yazım:** kayıt satır kilidiyle okunur; eski Vergi kaydının bordroya ait olmayan alanları ve `overrides`
+  içindeki öbür anahtarlar silinmez, yalnız üç alan değişir (`mergePayrollSettings`). Elle değer boşaltılınca yalnız
+  `sgk.isverenOran` anahtarı çıkar.
+- **Kapanmış ay kilidi (§7 sürüm 3):** motor hesap döneminin başını ve SGK işveren payını yalnız sürüm 3 ayında okur
+  (`engine.ts` `legalInputOf`; sürüm 1 ve 2 aylarında okunmaz). Kayıt, yazımdan önce aynı işlemde her kişinin her kapanmış
+  (Dönem kapanışı) sürüm 3 ayındaki maliyet anahtarını eski ve yeni ayarla karşılaştırır (`src/server/staff-legal-lock.ts`
+  `assertPayrollSettingsKeepClosed`, Maaşlar'ın kilidiyle aynı `legalMonthKey`); bir kişinin rakamı değişecekse kayıt
+  reddedilir, hiçbir şey yazılmaz ve ileti "önce dönemi açın" der. Asgari ücret desteği ve aynı ay içinde gün değişikliği
+  motora girmediği için kapalı aya bakılmadan geçer.
+- **Kapalı sürüm 1 ve 2 ayları değişmez** (motor o aylarda bu ayarları okumaz; Tuzla ve Marina ayrı denendi). Açık sürüm 3
+  ayları ve nakit planı yeni ayarla hesaplanır.
+- **Ekrandaki cümle:** kart, ayarın hangi aydan itibaren etkili olduğunu söyler: sürüm 3'teki ilk açık aydan itibaren
+  personel gideri ve nakit planı ("Aralık 2026'dan itibaren …"); sürüm 3'te açık ay yoksa yalnız nakit planı; kapanmış
+  sürüm 3 ayı varsa onu değiştirecek kaydın reddedileceği (`payrollEffectText`).

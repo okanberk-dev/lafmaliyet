@@ -1,0 +1,58 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { refresh } from "next/cache";
+
+import {
+  mergePayrollSettings,
+  parsePayrollSettings,
+  PAYROLL_SETTINGS_KEY,
+  payrollSettingsChanges,
+  payrollSettingsOf,
+  payrollSettingsProblem,
+  type PayrollSettingsInput,
+} from "@/lib/bordro/settings";
+import { todayTR } from "@/lib/reminders";
+import { requireAdmin } from "@/server/auth/dal";
+import { getDb, schema as s } from "@/server/db";
+import { assertPayrollSettingsKeepClosed } from "@/server/staff-legal-lock";
+
+import { logActivity } from "./log";
+import { attempt, UserError } from "./util";
+
+/**
+ * Ayarlar › Personel bordrosu: bordronun üç saklı ayarı (hesap döneminin başı, asgari ücret desteği, SGK işveren payının
+ * elle değeri; src/lib/bordro/settings.ts). Ayarlar'ın öbür kayıtları gibi yalnız yönetici (`requireAdmin`) ve işlem
+ * geçmişine "Ayarlar" olarak "eski → yeni" düşer. Ayar işletme genelidir (iki şube de kullanır): işlem geçmişi kaydı
+ * şubesiz.
+ *
+ * Kayıt satır kilidiyle okunur, eski kayıttaki bordroya ait olmayan alanlar korunarak yazılır (`mergePayrollSettings`;
+ * anahtar uyumluluk için `tax.settings`). Kapanmış hesap kuralı sürümü 3 ayının personel rakamı değişecekse aynı işlemde
+ * UserError ile reddedilir ve hiçbir şey yazılmaz (`assertPayrollSettingsKeepClosed`). Değişmeyen değer yazılmaz.
+ */
+export async function savePayrollSettings(input: PayrollSettingsInput) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const problem = payrollSettingsProblem(input, todayTR());
+    if (problem) throw new UserError(problem);
+    const next = payrollSettingsOf(input);
+    const changes = await getDb().transaction(async (tx) => {
+      const [row] = await tx.select().from(s.integrationState).where(eq(s.integrationState.key, PAYROLL_SETTINGS_KEY)).for("update");
+      const before = parsePayrollSettings(row?.value);
+      const out = payrollSettingsChanges(before, next);
+      if (!out.length) return out;
+      await assertPayrollSettingsKeepClosed(tx, before, next);
+      const value = mergePayrollSettings(row?.value, next);
+      await tx
+        .insert(s.integrationState)
+        .values({ key: PAYROLL_SETTINGS_KEY, value })
+        .onConflictDoUpdate({ target: s.integrationState.key, set: { value, updatedAt: new Date() } });
+      return out;
+    });
+    if (changes.length) {
+      await logActivity(me, "Ayarlar", changes.join(", "), { branchId: null });
+      refresh();
+    }
+    return { changes };
+  });
+}
