@@ -9,6 +9,17 @@ Tuzla kasa, bildirim/güvenlik, yedek/kota, mutabakat; #120 dahil), #153 (raporl
 Paraşüt güvenliği ve CSP, tarayıcı çekirdeği), #160 (belge tarayıcı: ekran, canlı vizör, kalite / yön / uzun fiş),
 #161 (bu not). Başka oturumlardan: #149, #150, #154–#159.
 
+## ST1-6 dördüncü ön koşul (5 Aralık 2026): transfer değerleme farkı (dal st1-6-transfer-farki)
+
+Sürüm artmaz (canlıda mühürlü dönem yok), göç yok; dilim 2b'nin düğmesi ve günlük işi ayrı PR. Gönderen alıcıdan sonra
+mühürlenirken `loadSealedTransferIns` alıcının saklı girişlerini okur, `sealLedger` `transferPins` / `pinTransferOuts` çıkışı o
+değere sabitler; fark aynı türde (`transfer_cikis`), miktarsız, `transfer-farki:giris:<kimlik>` kaynaklı satır, özette `transferDiff`
+(sürüm 2; türler ve özdeşlikler aynen). Kesim seçimi `senderReadsAtCut` (mührün tanımı `periodClosingCount`): gönderenin dönemi de
+o ayda kapanacaksa alıcının kesimi, değilse bugün. Mühür karşı şubelerin kilitlerini kimlik sırasıyla alır, kilidin içinde
+`transferCounterparts` damgasına bakar. Testler: `tests/stok-defteri-muhur-transfer-db.test.ts` (E1, E4),
+`tests/stok-defteri-muhur-transfer-farki-db.test.ts` (geç fatura, geç mal girişi ve düzeltme, eşzamanlı mühür),
+`tests/stok-defteri-muhur-transfer-farki.test.ts` (saf, 400 senaryoluk tarama). Plan §9.3 ve §18 madde 4.
+
 ## ST1-6 dilim 2a (5 Aralık 2026): dilim 2'nin üç ön koşulu, dördüncüsünün kararı (dal st1-6-2a)
 
 Sürüm artmaz (canlıda mühürlü dönem yok, görünen bir şey değişmez), göç yok. Dilim 2'nin günlük iş adımı ve "Dönemi mühürle" düğmesi
@@ -25,7 +36,7 @@ mühürden önce kabul edilenin tekrarına 200 `tekrar: true`. Mühür hesaptan 
 (3) `staffSealedCountIssue`: sayım, ek kalemler, listeye ekleme (çekirdekte, `createCountItem`: reçete önerisinin Yeni
 malzemesi de); sayfa `sealedCountMonths`. Test: `tests/stok-defteri-muhur-yazim.test.ts`, `tests/stok-defteri-muhur-yazim-db.test.ts`,
 `tests/stok-defteri-muhur-transfer-db.test.ts`. Kalan: **dördüncü ön koşul** (plan §18: alıcı gönderenden önce mühürlenince
-transferin değeri, kapanış ayları farklı şubeler dahil, test E4; "transfer değerleme farkı" satırı) ve kasanın `donem` metni
+transferin değeri, kapanış ayları farklı şubeler dahil, test E4; "transfer değerleme farkı" satırı; yapıldı, yukarıda) ve kasanın `donem` metni
 (plan §18 madde 5) dilim 2b'den önce; sayım yazımının mühürle yarışı ve yöneticinin
 mühürden sonraki sayım değişikliği dilim 6-3'te.
 
