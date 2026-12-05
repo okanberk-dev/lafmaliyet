@@ -9,7 +9,7 @@ import { redirect } from "next/navigation";
 import { needsTwoFactorSetup, TWO_FACTOR_SETUP_PATH } from "@/lib/admin-security";
 import type { Role } from "@/lib/constants";
 import { isAnaAdmin, KONSOLDA_YAPILIR, yalnizAsilYonetici, type AsilYoneticiIsi } from "@/lib/asil-yonetici";
-import { BRANCH_ROLES, can, homeFor, isRetiredRole, managerWithoutBranch, type Capability } from "@/lib/roles";
+import { BRANCH_ROLES, can, homeFor, isAdmin, isRetiredRole, managerWithoutBranch, type Capability } from "@/lib/roles";
 import { YONETIM_GIRIS, YONETIM_OTURUM_BITTI } from "@/lib/yonetim-host";
 import { getDb, schema as s } from "@/server/db";
 import { UserError } from "@/server/user-error";
@@ -159,7 +159,7 @@ async function refuse(user: CurrentUser): Promise<never> {
 /** Yalnızca yönetici. Başka rol kendi ana ekranına yönlendirilir (homeFor). */
 export async function requireAdmin(): Promise<CurrentUser> {
   const user = await requireUser();
-  if (user.role !== "admin") return refuse(user);
+  if (!isAdmin(user.role)) return refuse(user);
   return user;
 }
 

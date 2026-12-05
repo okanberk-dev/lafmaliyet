@@ -73,6 +73,15 @@ export function can(role: Role | null | undefined, cap: Capability): boolean {
 }
 
 /**
+ * Yönetici mi: `requireAdmin`in (src/server/auth/dal.ts) kuralı. Yalnız yöneticinin eylemine giden düğme ekranda da buna
+ * bakar: müdür kasanın rakamlarını yöneticinin düzeyinde okusa da (`cashAudience`) o düğmeleri görmez (Kasa raporunun
+ * "Kümülatifi temizle"si ve "Banka POS'a yaz"ı; tests/kasa-mudur-dugmeleri.test.ts)
+ */
+export function isAdmin(role: Role | null | undefined): boolean {
+  return role === "admin";
+}
+
+/**
  * Kaldırılan roller: değeri veritabanında okunur kalır (eski hesap, İşlem geçmişi), hiçbir şey açmaz. Muhasebeci
  * (accountant) 4 Aralık 2026'da kaldırıldı; hesapları göçle pasif yapıldı (drizzle/0120_muhasebeci_kaldir.sql)
  */

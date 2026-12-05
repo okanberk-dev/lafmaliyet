@@ -41,6 +41,7 @@ export function ReportSheet({
   revisions = [],
   proposedBy,
   unreceipted = null,
+  canDeletePhoto = false,
 }: {
   report: CashReportFields & { handedToName?: string | null; revision: number; cashDiff: number; countedByName: string | null; submittedByName: string; createdAt: string; updatedAt: string };
   kasa?: "Eski kasa" | "AsilPOS";
@@ -59,6 +60,8 @@ export function ReportSheet({
   proposedBy?: Record<number, string>;
   /** Fişsiz çıkış (bulgu 2): Kontrol listesinde "Fişsiz çıkış: X ₺" */
   unreceipted?: number | null;
+  /** "Fotoğrafı sil": yalnız yönetici (sayfa `isAdmin` ile verir; sunucu eylemi `requireAdmin`). Müdür fotoğrafları görür */
+  canDeletePhoto?: boolean;
 }) {
   const f = withCardExtra(report, cardExtra, offDevice, kasa);
   const c = computeCash(f);
@@ -147,7 +150,7 @@ export function ReportSheet({
       <Details summary={more}>
         <div className="space-y-4">
           {card}
-          <SavedPhotos photos={photos} diffs={[]} admin />
+          <SavedPhotos photos={photos} diffs={[]} canDelete={canDeletePhoto} />
           <CashRevisions report={report} revisions={revisions} proposedBy={proposedBy} />
         </div>
       </Details>

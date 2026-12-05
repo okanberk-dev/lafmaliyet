@@ -63,7 +63,7 @@ import { ALL_BRANCHES, branchScopeLabel, sortBranches, tillBranches } from "@/li
 import { closedEvidenceText } from "@/lib/closed-days";
 import { modposDayView, type ModposDayView } from "@/lib/cash-modpos";
 import { aiStatus } from "@/server/ai/claude";
-import { can, cashAudience } from "@/lib/roles";
+import { can, cashAudience, isAdmin } from "@/lib/roles";
 import { siteDayTitle } from "@/lib/site-sales/calc";
 import { requireUser, type CurrentUser } from "@/server/auth/dal";
 import { currentBranchScope, currentTillBranch, withBranchScope } from "@/server/branch-scope";
@@ -393,7 +393,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       state={asilposPhoto}
       storage={storage.available}
       reading={ai.state}
-      admin={admin ? { check: asilposPhoto.check, bankPos: report?.bankPos ?? null } : null}
+      admin={admin ? { check: asilposPhoto.check, bankPos: report?.bankPos ?? null, canWrite: isAdmin(user.role) } : null}
     />
   ) : null;
   // Personel bugünü ve dünü düzenler; ertesi günün raporu girildiyse o gün kapanır (kasadan çıkanlar ve fotoğraflar da)
@@ -554,6 +554,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       requests={blind ? null : dayRequests}
       proposedBy={blind ? undefined : proposedBy}
       photoRemoval={removal}
+      canDeletePhoto={isAdmin(user.role)}
       prevOkcZ={prevOkc.z}
       // Kartla bahşiş ve cari tahsilatı personelde de düşer: form, kayıtlı görünüm ve WhatsApp aynı kuralla (G11)
       asilpos={blind && asilposState.day ? blindAsilposDay(asilposState.day) : asilposState.day}
@@ -566,7 +567,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       blindCount={!admin && countState?.on ? { lock: lockOf(countState.rows) } : null}
       handoverAdmins={kimeAdmins}
       // Kümülatif ve yazarkasa dışı tahsilat yalnız yöneticiye: personelin yükünde anahtarı da yok
-      {...(admin && report ? { okcAdmin: okcAdminView(report, photoInfo?.readings ?? [], prevOkc.cum ?? null) } : {})}
+      {...(admin && report ? { okcAdmin: okcAdminView(report, photoInfo?.readings ?? [], prevOkc.cum ?? null, isAdmin(user.role)) } : {})}
     />
   ) : null;
   // Yönetici: bu gün için personelin bekleyen istekleri (Onaylar'daki karta götürür; yöneticinin düzeltmesi isteği kapatmaz)
@@ -813,7 +814,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   const okcAdmin: Record<number, OkcAdminView> = {};
   let lastCum = okcBefore.cum ?? null;
   for (const r of [...monthReports].reverse()) {
-    const view = okcAdminView(r, infos.get(r.id)?.readings ?? [], lastCum);
+    const view = okcAdminView(r, infos.get(r.id)?.readings ?? [], lastCum, isAdmin(user.role));
     if (view) okcAdmin[r.id] = view;
     if (r.okcCumTotal != null && r.okcZNo) lastCum = { date: r.date, zNo: r.okcZNo, cumTotal: r.okcCumTotal, cumVat: r.okcCumVat ?? null };
   }
@@ -895,6 +896,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
             lateApproved={Object.fromEntries(lateApproved)}
             latePending={latePending}
             okcAdmin={okcAdmin}
+            canDeletePhoto={isAdmin(user.role)}
             modposDays={modposDays}
             okcFirst={okcFirst}
             branch={view.branch}
@@ -1167,9 +1169,10 @@ async function closedBarFor(date: string, admin: boolean, user: { id: number }, 
 /**
  * Yöneticinin kayıtlı rapordaki yazarkasa satırı (docs/planlar/okc-z.md §3.7): saklanan kümülatif ve yazarkasa dışı
  * tahsilat; kümülatif saklı değilse ama okunduysa nedeni (önceki saklanan kümülatifle tutmadı ya da yönetici temizledi).
- * Yalnız yönetici dalında çağrılır (personelin DTO'sunda sunucu sütunları yok)
+ * Yalnız rakam gören rolün dalında çağrılır (personelin DTO'sunda sunucu sütunları yok). `canClear`: "Kümülatifi temizle",
+ * yalnız yönetici (`isAdmin`, sunucunun `requireAdmin`iyle aynı kural)
  */
-function okcAdminView(r: CashReportDTO, readings: CashReading[], prevCum: OkcPrev["cum"]): OkcAdminView | null {
+function okcAdminView(r: CashReportDTO, readings: CashReading[], prevCum: OkcPrev["cum"], canClear: boolean): OkcAdminView | null {
   if (!okcHasFigures(r)) return null;
   let note: string | null = null;
   const read = r.okcCumTotal == null ? okcReadFigures(readings) : null;
@@ -1189,7 +1192,7 @@ function okcAdminView(r: CashReportDTO, readings: CashReading[], prevCum: OkcPre
     // Temizlenmiş de olabilir, yazıldığı an önceki bir kümülatifle tutmamış da: hangisi olduğu kayıtlı değil
     else if (res.cumTotal !== null) note = `Kümülatif saklı değil (okunan ${money(res.cumTotal)}). Yeni bir yazarkasa Z fotoğrafı okununca yeniden yazılır.`;
   }
-  return { reportId: r.id, cumTotal: r.okcCumTotal ?? null, cumVat: r.okcCumVat ?? null, outside: r.okcOutside ?? null, note };
+  return { reportId: r.id, cumTotal: r.okcCumTotal ?? null, cumVat: r.okcCumVat ?? null, outside: r.okcOutside ?? null, note, canClear };
 }
 
 /**

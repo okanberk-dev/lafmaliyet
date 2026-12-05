@@ -255,9 +255,9 @@ Banka POS'tan (yazarkasa) alınan mali Z raporu eski kasanın Z'sinden ayrı bir
   girmez; yöneticinin ekranında ve e-postasında eksiksiz durur (plan İlke 8, S2'nin varsayılanı). Personel yalnız kart
   satırını (düzeltebileceği tek fark) ve yazarkasanın kendi içinde tutmadığını görür. Toplam ve nakit farkı rozet de
   almaz.
-- **Kümülatif (yalnız yönetici).** Fotoğraftaki KÜM. satırları sunucuda okunur ve yalnız inandırıcıysa saklanır (önceki
+- **Kümülatif (yönetici ve müdür).** Fotoğraftaki KÜM. satırları sunucuda okunur ve yalnız inandırıcıysa saklanır (önceki
   saklanan kümülatifle zincir tutuyor, ilk kümülatif ya da arada girilmemiş Z'ler; elle düzeltilmiş raporda hiç). Kayıtlı
-  raporda "Kümülatif (cihaz açılışından beri): 1.259.350 ₺ · KDV 118.943,94 ₺" ve **Kümülatifi temizle** (onay penceresi:
+  raporda "Kümülatif (cihaz açılışından beri): 1.259.350 ₺ · KDV 118.943,94 ₺" ve **Kümülatifi temizle** (yalnız yönetici; onay penceresi:
   yanlış okunmuş kümülatif sonraki günlerin denetimini bozar; rapor değişmez, işlem geçmişine "Yazarkasa kümülatifi
   temizlendi" düşer, yeni bir Banka POS Z fotoğrafı okununca yeniden yazılır). Saklanmadıysa "Kümülatif okundu ama önceki Z'yle tutmadığı için saklanmadı
   (1.259.530 ₺)." ya da "Kümülatif saklı değil (okunan …). Yeni bir Banka POS Z fotoğrafı okununca yeniden yazılır."

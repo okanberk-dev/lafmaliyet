@@ -454,6 +454,7 @@ export function CashForm({
   requests = null,
   proposedBy,
   photoRemoval,
+  canDeletePhoto = false,
   mode = "report",
   initial = null,
   late = null,
@@ -507,6 +508,8 @@ export function CashForm({
   proposedBy?: Record<number, string>;
   /** Personel: kayıtlı raporun fotoğraflarında kaldırma isteği ("ok" açılabilir, "pending" bekliyor, "blocked" olmaz) */
   photoRemoval?: Record<number, "ok" | "pending" | "blocked">;
+  /** Kayıtlı raporun "Fotoğrafı sil"i: yalnız yönetici (sayfa `isAdmin` ile verir; sunucu eylemi `requireAdmin`) */
+  canDeletePhoto?: boolean;
   /** "report" gün sonu raporu; "late" personelin geç raporu; "review" yöneticinin "Düzeltip onayla"sı */
   mode?: "report" | "late" | "review";
   /** Geç rapor ve "Düzeltip onayla": rapor yokken formun ilk değerleri */
@@ -1253,7 +1256,7 @@ export function CashForm({
               }
             />
           ) : null}
-          {saved ? <SavedPhotos photos={saved.photos} diffs={diffs} admin={photoUi.admin} removal={photoRemoval} dayEndLabel={asilposPhotoLabel} /> : null}
+          {saved ? <SavedPhotos photos={saved.photos} diffs={diffs} canDelete={canDeletePhoto} removal={photoRemoval} dayEndLabel={asilposPhotoLabel} /> : null}
           <AsilposDiffList diffs={fromAsilpos} />
           {asilposOuts ? <Notice tone="neutral" size="sm" title={asilposOuts.text} /> : null}
           {laterNote ? <Notice tone="neutral" size="sm" title={laterNote} /> : null}
