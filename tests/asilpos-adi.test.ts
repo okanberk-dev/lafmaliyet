@@ -6,7 +6,8 @@
 // - src/lib/asilpos/eski-adlar.ts (TypeScript dosyaları eski adı yalnız oradan alır);
 // - eski yolla kalan URL klasörleri (src/app/api/<eski>/kurulum, src/app/<eski>/indir: kurulu kasalar ve gönderilmiş
 //   e-postalar), gönderilmiş migration'lar (drizzle/0000–0097, günlük ve anlık görüntüler) ile eski adlardan taşıyan
-//   0098 ve eski değerleri yazan çok şube göçü 0099, tests/fixtures (telin altın dosyaları bayt bayt), iki depoda aynı docs/hesap-sozlesmesi.md;
+//   0098 ve eski değerleri yazan çok şube göçü 0099, tests/fixtures (telin altın dosyaları bayt bayt); iki depoda aynı
+//   docs/hesap-sozlesmesi.md 5 Aralık 2026'dan beri yeni adla, öteki belgeler gibi denetlenir;
 // - TypeScript dışındaki dosyalarda (belge, betik, örnek ortam dosyası) ESKI_AD_METINLERI ve migration etiketleri,
 //   belgede ayrıca BELGE_ALINTILARI ve eski git dalları (ESKI_DAL_ADI); eski adlı ortam değişkeni ancak aynı satırda
 //   yeni adıyla ya da ESKI_ENV_ADLARI'ndaysa;
@@ -44,7 +45,7 @@ const goc = (f: string) => {
   return m !== null && Number(m[1]) <= 97;
 };
 /** İçeriğinin tamamı eski adla kalabilen dosyalar */
-const tamDosya = (f: string) => f === "src/lib/asilpos/eski-adlar.ts" || f === HESAP_SOZLESMESI || f.startsWith("tests/fixtures/") || goc(f);
+const tamDosya = (f: string) => f === "src/lib/asilpos/eski-adlar.ts" || f.startsWith("tests/fixtures/") || goc(f);
 /** Eski belgenin yerinde kalan yönlendirme */
 const ESKI_BELGE = `docs/${TEL_KAYNAK.toUpperCase()}.md`;
 /** Adı eski adla kalabilen dosyalar: URL klasörleri, gönderilmiş migration'lar, eski belgenin yönlendirmesi */
@@ -111,8 +112,8 @@ test("telin altın dosyaları AsilPOS deposuyla bayt bayt aynı kalır; hesap s�
   assert.equal(ozet("tests/fixtures/kabul-gunu-2026-11-22.json"), "5fb55e0cc9997c7b84c7ca08b87cad72f4cf47288f5521f6991298a1c08b245c");
   assert.equal(ozet("tests/fixtures/asilpos-gun.golden.json"), "46adb00d0fc3de3be88df7b7cd9a16e8a641b6c5f2c81ec61681230728f0e5d4");
   assert.equal(ozet("tests/fixtures/asilpos-gun-personel.golden.json"), "ea4f82573cb699120dff3bd0c282682ba89091e484e58d0736c7cab293c9b782");
-  // Sabiti tests/hesap-sozlesmesi.test.ts'te; burada yalnız dosyanın ad değişikliğinde dokunulmadığı
-  assert.ok(readFileSync(join(root, HESAP_SOZLESMESI), "utf8").includes(eskiAdlar.ESKI_URUN_ADI));
+  // Sabiti tests/hesap-sozlesmesi.test.ts'te; burada yalnız iki depoda birlikte yeni ada geçtiği (5 Aralık 2026)
+  assert.ok(!readFileSync(join(root, HESAP_SOZLESMESI), "utf8").includes(eskiAdlar.ESKI_URUN_ADI));
 });
 
 test("README ve docs/ASILPOS.md ad değişikliği notuyla başlar; eski belge yeni belgeye yönlendirir", () => {
