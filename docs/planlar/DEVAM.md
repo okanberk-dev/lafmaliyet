@@ -104,6 +104,8 @@ olduğu iş başlamadan koddan bakılır.
   okuyuşu, gerçek tarayıcıda mikrofon (iPhone Safari, Android Chrome) ve canlı ajanla uçtan uca görüşme doğrulanmadı;
   kurulum betiğinin (`scripts/elevenlabs-setup.ts`, önce `--kuru`) PEL-3 ve PEL-4'ten sonra canlıya karşı çalıştırıldığı
   belgelenmedi. Firefox'ta yeniden örnekleme modülü CDN'den istenir: CSP uygulanınca orada yalnız yazılı asistan çalışır.
+  PEL-3b (yöneticiye dosya ekleme) gerçek tarayıcıda denenmedi: telefonda kamera / galeri, önizleme → kart → Onayla ve
+  açık görüşmede ajanın "belge okundu" bağlamını nasıl söylediği (`sendContextualUpdate`) canlı ajanla doğrulanmalı.
 - **Yeni kaydın şubesi (SA-1):** formda şube karışıklığı gerçek ekranda yeniden üretilemedi, önlem alındı (`useId` alan
   kimlikleri, sayfa gizlenirken pencereler kapanır); kök neden doğrulanmadı. Canlıda yeniden görülürse tarayıcıda
   `document.querySelectorAll('input')` ve Activity ağacına bakılır.

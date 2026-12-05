@@ -1,10 +1,12 @@
 "use client";
 
-import { ArrowUp, LoaderCircle, Mic, PhoneOff, Wrench } from "lucide-react";
+import { ArrowUp, LoaderCircle, Mic, Paperclip, PhoneOff, Wrench } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 
+import { PhotoStatus, usePhotoUpload } from "@/components/panel/photo-picker";
 import { ASISTAN_KVKK_BASLIGI, ASISTAN_KVKK_METNI } from "@/lib/asistan-kvkk";
+import { belgeIste, belgeOzeti, type BelgeKarti, type BelgeOlayi, type BelgeOnizleme } from "@/lib/asistan-ses/belge";
 import { istemciAraclari } from "@/lib/asistan-ses/istemci-araclari";
 import {
   baslatSecenekleri,
@@ -19,8 +21,12 @@ import {
   type SesliKanal,
   type SesliSekme,
 } from "@/lib/asistan-ses/istemci";
+import type { OpCard, OpCardState } from "@/lib/assistant/ops";
+import { businessDate } from "@/lib/cash-report";
 import { cn } from "@/lib/utils";
 
+import { BelgeOnizlemeKarti } from "./belge-onizleme";
+import { OpCardView } from "./op-card";
 import { alanaYaz, gorunurFormAlanlari, kartiVurgula } from "./sesli-dom";
 
 /**
@@ -39,11 +45,19 @@ import { alanaYaz, gorunurFormAlanlari, kartiVurgula } from "./sesli-dom";
  * - Belirteç yalnız `Conversation.startSession`'a gider: durumda, konsolda ve tarayıcı deposunda yok (istemci.ts).
  * - İstemci araçları (sayfa aç, form doldur, kart göster) kaydetmez; yaptığı her şey sohbette kısa notla görünür.
  * - Ekran okuyucu: gelen yanıt `aria-live` ile okunur; düğmelerin etiketi var.
+ * - Dosya ekleme (yalnız yönetici; docs/ASISTAN-SES.md › Dosya ekleme): fotoğraf panelin fiş okumasıyla yüklenip okunur
+ *   (`/api/foto`, tür fis; sınırlar ve hata metinleri oradaki), önizleme ve onay kartı `/api/asistan-ses/belge`'den.
+ *   Kayıt yalnız kartın Onayla'sında. Görüşme açıksa ajana YALNIZ `belgeOzeti` gider (durum ve kalem sayısı); dosya,
+ *   görsel, okunan metin, tutar ve ad gitmez. Görüşme kapalıyken de çalışır (hiçbir şey gönderilmez).
  * - Kısa aydınlatma metni (KVKK; tek kaynak src/lib/asistan-kvkk.ts, Ayarlar › Asistan'la aynı): görüşme başlamadan önce
  *   tanıtım metninin altında katlanır not; tarayıcı deposu kullanılmaz (her açılışta katlı gelir).
  */
 
-type Satir = { tur: "kisi" | "asistan" | "not"; metin: string; hata?: boolean } | { tur: "arac"; kartId: string; ad: string; hata: boolean };
+type Satir =
+  | { tur: "kisi" | "asistan" | "not"; metin: string; hata?: boolean }
+  | { tur: "arac"; kartId: string; ad: string; hata: boolean }
+  | { tur: "belge"; onizleme: BelgeOnizleme; hazir: boolean }
+  | { tur: "kart"; state: OpCardState };
 
 type Durum = "bos" | "baglaniyor" | "bagli";
 
@@ -52,9 +66,10 @@ interface Gorusme {
   endSession(): Promise<void>;
   sendUserMessage(text: string): void;
   setMicMuted(muted: boolean): void;
+  sendContextualUpdate(text: string): void;
 }
 
-export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; sheet: boolean; onGezinme?: (yol: string) => void }) {
+export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: SesliSekme; sheet: boolean; branch?: string; onGezinme?: (yol: string) => void }) {
   const router = useRouter();
   const [satirlar, setSatirlar] = useState<Satir[]>([]);
   const [durum, setDurum] = useState<Durum>("bos");
@@ -78,6 +93,11 @@ export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; s
   /** Bu tarayıcıda sesli görüşme açılabilir mi (bileşen yalnız tarayıcıda çizilir: next/dynamic, ssr: false) */
   const [sesDestek] = useState(() => sesliDestekli(typeof navigator === "undefined" ? null : navigator.mediaDevices));
   const sesliDugme = sesli.mikrofon && sesDestek;
+  /** Dosya ekleme yalnız yöneticide (sunucu da denetler: /api/asistan-ses/belge) */
+  const belgeAcik = sesli.rol === "admin";
+  const foto = usePhotoUpload();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [kartMesgul, setKartMesgul] = useState(false);
 
   const ekle = useCallback((s: Satir) => setSatirlar((l) => [...l, s].slice(-80)), []);
 
@@ -208,6 +228,74 @@ export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; s
     }
   };
 
+  /** Görüşme açıksa ajana yalnız belgenin özet metni (durum ve kalem sayısı); kapalıysa hiçbir şey gitmez */
+  const ajanaBildir = (olay: BelgeOlayi) => {
+    const g = gorusmeRef.current;
+    if (!g) return;
+    try {
+      g.sendContextualUpdate(belgeOzeti(olay));
+    } catch {
+      // Görüşme kapanmış: önizleme ekranda kalır
+    }
+  };
+
+  /** Belge seçildi: panelin fiş okumasıyla yüklenir ve okunur, önizleme sunucudan */
+  const belgeSec = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || foto.busy || !belgeAcik) return;
+    setHata(null);
+    setDuyuru("Belge yükleniyor");
+    const r = await foto.upload(file, { kind: "fis", day: businessDate(), read: true });
+    if (!r) {
+      setDuyuru("Belge eklenemedi");
+      return;
+    }
+    const on = await belgeIste<{ onizleme: BelgeOnizleme }>(window.fetch.bind(window), { islem: "onizle", fotoId: r.photo.id, ...(branch ? { sube: branch } : {}) });
+    if (!on.ok) {
+      setHata(on.metin);
+      return;
+    }
+    // Yüklemenin okuma hatası (sınır, servis) aynen: önizlemenin genel metninden önce
+    const onizleme = r.readError && !on.veri.onizleme.okundu ? { ...on.veri.onizleme, hata: r.readError } : on.veri.onizleme;
+    ekle({ tur: "belge", onizleme, hazir: false });
+    setDuyuru(onizleme.okundu ? "Belge okundu; önizleme ekranda" : "Belge okunamadı; nedeni ekranda");
+    ajanaBildir(onizleme.okundu ? { tur: "okundu", kalem: onizleme.kalem } : { tur: "okunamadi" });
+  };
+
+  /** Önizlemeden onay kartı: mevcut kart akışı (planOp); kayıt yalnız kartın Onayla'sında */
+  const belgeKarti = async (fotoId: number, tur: BelgeKarti, secim: { tutar: number | null; kategori: string | null }) => {
+    if (kartMesgul) return;
+    setKartMesgul(true);
+    setHata(null);
+    const r = await belgeIste<{ kart: OpCard }>(window.fetch.bind(window), {
+      islem: "taslak",
+      fotoId,
+      tur,
+      ...(secim.tutar !== null ? { tutar: secim.tutar } : {}),
+      ...(secim.kategori ? { kategori: secim.kategori } : {}),
+      ...(branch ? { sube: branch } : {}),
+    });
+    setKartMesgul(false);
+    if (!r.ok) {
+      setHata(r.metin);
+      return;
+    }
+    setSatirlar((l) => [...l.map((x) => (x.tur === "belge" && x.onizleme.fotoId === fotoId ? { ...x, hazir: true } : x)), { tur: "kart" as const, state: { card: r.veri.kart, status: "pending" as const } }].slice(-80));
+    setDuyuru("Onay kartı hazırlandı; Onayla'ya basmadıkça kaydedilmez");
+    ajanaBildir({ tur: "taslak" });
+  };
+
+  /** Kartın durumu; Vazgeç ya da yapılamadıysa önizlemenin düğmeleri geri gelir (fotoğraf kayda bağlanmadı) */
+  const kartDegisti = useCallback((next: OpCardState) => {
+    const acilir = next.status === "cancelled" || next.status === "failed";
+    setSatirlar((l) =>
+      l.map((x) =>
+        x.tur === "kart" && x.state.card.id === next.card.id ? { ...x, state: next } : acilir && x.tur === "belge" && x.onizleme.fotoId === next.card.photoId ? { ...x, hazir: false } : x,
+      ),
+    );
+  }, []);
+
   const gonder = async () => {
     const metin = input.trim();
     if (!metin || durum === "baglaniyor") return;
@@ -278,6 +366,7 @@ export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; s
               {sesli.deneme ? "Deneme sürecinde. " : ""}
               {sesli.kapsamAdi ? `Yalnız ${sesli.kapsamAdi} şubesinin verisine bakar. ` : ""}
               Hiçbir kaydı değiştirmez; yalnız Kaydet düğmeli formlara yazar ve siz Kaydet&apos;e basmadan kaydedilmez. Görüşme en çok 10 dakika.
+              {belgeAcik ? " Ataş düğmesiyle fiş ya da fatura fotoğrafı ekleyebilirsiniz: önizleme ve onay kartı ekranda, belge ses hizmetine gönderilmez." : ""}
             </p>
             <details className="group rounded-xl px-3 py-2 text-[12.5px] leading-5 text-ink-mute ring-1 ring-line max-lg:text-[14px]" data-kvkk="asistan">
               <summary className="cursor-pointer font-medium text-ink-soft">{ASISTAN_KVKK_BASLIGI}</summary>
@@ -298,6 +387,17 @@ export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; s
             <p key={i} className="text-[14px] leading-6 break-words whitespace-pre-wrap text-ink max-lg:text-[16px] max-lg:leading-7 dark:text-ink-soft">
               {s.metin}
             </p>
+          ) : s.tur === "belge" ? (
+            <BelgeOnizlemeKarti
+              key={i}
+              onizleme={s.onizleme}
+              mesgul={kartMesgul}
+              hazir={s.hazir}
+              onKart={(tur, secim) => void belgeKarti(s.onizleme.fotoId, tur, secim)}
+              onKaldir={() => setSatirlar((l) => l.filter((x) => x !== s))}
+            />
+          ) : s.tur === "kart" ? (
+            <OpCardView key={s.state.card.id} state={s.state} onChange={kartDegisti} />
           ) : s.tur === "arac" ? (
             <p key={i} data-kart-id={s.kartId} className="flex items-center gap-1.5 rounded-lg px-1 text-[12.5px] leading-5 text-ink-mute ring-brand-500 data-[vurgu]:ring-2 max-lg:text-[14px]">
               <Wrench className="size-3.5 shrink-0" aria-hidden="true" />
@@ -327,6 +427,7 @@ export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; s
             {hata}
           </p>
         ) : null}
+        {foto.phase.kind !== "idle" ? <PhotoStatus phase={foto.phase} className="mb-1.5 px-1" /> : null}
         {durum === "bagli" ? (
           <div className="mb-1.5 flex items-center gap-2 px-1 text-[12px] leading-4 text-ink-mute max-lg:text-[13px]">
             <span className="flex-1">
@@ -385,6 +486,23 @@ export function SesliAsistan({ sesli, sheet, onGezinme }: { sesli: SesliSekme; s
             >
               <Mic className="size-5" aria-hidden="true" />
             </button>
+          ) : null}
+          {belgeAcik ? (
+            <>
+              {/* Belge (fiş, e-Arşiv, fatura): panelin fiş okuması; önizleme ve onay kartı ekranda, ElevenLabs'e gitmez */}
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={foto.busy}
+                aria-label="Belge ekle"
+                title="Belge ekle (fiş ya da fatura fotoğrafı): okunur, önizleme ve onay kartı ekranda"
+                data-belge-dugmesi
+                className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-panel text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+              >
+                {foto.busy ? <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Paperclip className="size-5" aria-hidden="true" />}
+              </button>
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => void belgeSec(e)} />
+            </>
           ) : null}
           <label htmlFor={`${id}-soru`} className="sr-only">
             Sesli asistana sorunuz
