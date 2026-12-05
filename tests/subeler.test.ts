@@ -104,7 +104,7 @@ test("tür ↔ kasa kaynağı: online kanalın kasası olmaz, şube kasasız kal
 test("0053_subeler.sql CHECK kuralları saf işlevlerle aynı şeyi söyler", () => {
   const sql = readFileSync(join(process.cwd(), "drizzle/0053_subeler.sql"), "utf8");
   for (const k of BRANCH_KINDS) assert.ok(sql.includes(`'${k}'`), k);
-  // Kasa kaynağının değeri veritabanında eski adla (ESKI_KASA_KAYNAGI; şemanın sütunu çevirir), yeni ad 0098'de eklendi
+  // Kasa kaynağının AsilPOS değeri 0053'te eski adla (ESKI_KASA_KAYNAGI); yeni ad 0098'de eklendi (L12 aşama 1'den beri yazılan)
   for (const p of BRANCH_POS_SOURCES) assert.ok(sql.includes(`'${p === "asilpos" ? ESKI_KASA_KAYNAGI : p}'`), p);
   assert.ok(readFileSync(join(process.cwd(), "drizzle/0098_asilpos_adi.sql"), "utf8").includes(`'${ESKI_KASA_KAYNAGI}','asilpos'`));
   assert.ok(sql.includes("branches_source_kind_ck"), "tür ↔ kaynak kuralı şemada da olmalı");

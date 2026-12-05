@@ -27,6 +27,7 @@ import type { AsilposPhotoCheck } from "../src/lib/asilpos/foto";
 import { photoCheckFromDb, photoCheckToDb } from "../src/lib/asilpos/foto-kayit";
 import { notifyKeys, photoCheckHash, photoCheckHashLegacy, photoRows } from "../src/lib/asilpos/gun-sonu";
 import { settingsFromRows } from "../src/lib/constants";
+import * as schema from "../src/server/db/schema";
 
 const root = join(__dirname, "..");
 const ESKI_AD = new RegExp(TEL_KAYNAK, "i");
@@ -136,6 +137,34 @@ test("saklanan değerler: eski anahtar okunur, yeni anahtar önce; gönderim kay
   const bank = { status: "ok", batchNo: "1", at: "2026-11-22T21:00:00.000Z", pavoCard: 10, asilposCard: 10, diff: 0, acquirers: [], message: null };
   assert.equal(bankPosSchema.parse(bank)[eskiAdlar.TEL_KART_ALANI], 10, "yeni ad saklanan eski ada çevrilir");
   assert.equal(bankPosSchema.parse({ ...bank, asilposCard: undefined, [eskiAdlar.TEL_KART_ALANI]: 7 })[eskiAdlar.TEL_KART_ALANI], 7);
+});
+
+test("kasa kaynağı (L12 aşama 1): yeni değer yazılır, eski değer okunur; kodda kaynağa göre SQL süzmesi yok", () => {
+  const col = schema.branches.posSource;
+  assert.equal(col.mapToDriverValue("asilpos"), "asilpos", "yazılan yeni değer");
+  for (const v of ["modpos", "yok"] as const) assert.equal(col.mapToDriverValue(v), v);
+  assert.equal(col.mapFromDriverValue(eskiAdlar.ESKI_KASA_KAYNAGI), "asilpos", "aşama 1'den önce yazılmış satır");
+  for (const v of ["asilpos", "modpos", "yok"]) assert.equal(col.mapFromDriverValue(v), v);
+  // eq / inArray yalnız yazılan değere çevrilir, eski değerli satırı bulmaz: kaynağa göre süzme okunduktan sonra JS'te
+  // yapılır. Şemanın CHECK'leri (iki değeri de tanır) dışında hiçbir yerde SQL'de karşılaştırılmaz
+  const SQL_SUZME = [
+    /\b(?:eq|ne|inArray|notInArray)\(\s*[\w.]*\bposSource\b/,
+    /\$\{\s*[\w.]*\bposSource\s*\}\s*(?:=|<>|!=|in\b|not\b|is\b)/i,
+    /\bpos_source"?\s*(?:=|<>|!=|in\b|not\b|is\b)/i,
+  ];
+  const yorum = /^\s*(?:\*|\/\/|\/\*)/;
+  const ihlal: string[] = [];
+  for (const f of files) {
+    if (!f.startsWith("src/") || !TS.test(f) || f === "src/server/db/schema.ts") continue;
+    readFileSync(join(root, f), "utf8")
+      .split("\n")
+      .forEach((satir, i) => {
+        if (!yorum.test(satir) && SQL_SUZME.some((r) => r.test(satir))) ihlal.push(`${f}:${i + 1}: ${satir.trim().slice(0, 160)}`);
+      });
+  }
+  assert.deepEqual(ihlal, []);
+  // Şemanın kendi CHECK'leri: eski değer aşama 2'ye dek kabul edilir
+  assert.ok(readFileSync(join(root, "src/server/db/schema.ts"), "utf8").includes('["modpos", ESKI_KASA_KAYNAGI, "asilpos", "yok"]'), "CHECK eski değeri de tanır");
 });
 
 test("gün sonu fotoğrafının karşılaştırması: satırın eski adlı alanı okunur, yazılan eski ad; özetler değişmez", () => {

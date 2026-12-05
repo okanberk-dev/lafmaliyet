@@ -27,7 +27,8 @@ ve hiçbir şey yazılmaz. Açma sırası aşağıda, "Açılış sırası".
 26 Kasım 2026, sahibin kararı: kasanın adı **AsilPOS** oldu (26 Kasım 2026'ya kadar adı LafPOS); panelde ekran, belge, e-posta,
 kod, dosya ve tablo adları yeni adla. Kurulu kasa, canlıdaki eski sürüm (yeni sürümün migration'ı derleme sırasında, eski sürüm hizmet verirken
 çalışır) ve geri dönüş bozulmasın diye eski adlar okunmaya devam eder, yazılan değer eski addır; yazımın yeni ada
-geçmesi sonraki temizlik PR'ının işidir. Eski adlar tek yerde: `src/lib/asilpos/eski-adlar.ts`
+geçmesi sonraki temizlik PR'ının işidir (kasa kaynağı ve gün sonunun göndereni L12 aşama 1'den beri yeni adla yazılır,
+[planlar/L12-DARALTMA.md](planlar/L12-DARALTMA.md)). Eski adlar tek yerde: `src/lib/asilpos/eski-adlar.ts`
 (`tests/asilpos-adi.test.ts` başka yerde eski ad bırakmaz).
 
 - **Uçlar:** `POST /api/lafpos/kurulum` ve `GET /lafpos/indir/<kod>` kalıcı olarak kalır, yeni yollar
@@ -42,10 +43,11 @@ geçmesi sonraki temizlik PR'ının işidir. Eski adlar tek yerde: `src/lib/asil
 - **Veritabanı (migration 0098, yalnız genişletme):** `lafpos_installs` ve `lafpos_day_ends` yeni adına taşındı
   (`asilpos_installs`, `asilpos_day_ends`), eski adla görünüm (view) kaldı; `cash_outs.asilpos_id` ve
   `pos_daily_sales.asilpos_service` eklendi, tetikleyici eski sütunlarla eşit tutar; kasa kaynağının CHECK'i iki değeri
-  de kabul eder. Saklanan değerler eski adla yazılır, okunurken yenisi de tanınır: `branches.pos_source` `'lafpos'`
-  (ekranda AsilPOS), `pos_day_reports.source`, `integration_state` `'lafpos'`, `settings` `lafposGecisGunu`, şube ayarı
-  `pos.lafpos`, `notification_log` önekleri (`lafpos-gun:` …), yazar adları `"LafPOS"` ve `LafPOS (otomatik)` (ekranda
-  AsilPOS). Danışma kilitleri, kurulum kodunun şifreleme amacı (`lafpos-kurulum`) ve Resend'in yinelenme önekleri
+  de kabul eder. `branches.pos_source` ve `pos_day_reports.source` L12 aşama 1'den beri `'asilpos'` yazılır, eski
+  satırların `'lafpos'`'u okunurken yenisine çevrilir (ekranda AsilPOS; kaynağa göre süzme SQL'de değil, okunduktan
+  sonra). Öbür saklanan değerler eski adla yazılır, okunurken yenisi de tanınır: `integration_state` `'lafpos'`,
+  `settings` `lafposGecisGunu`, şube ayarı `pos.lafpos`, `notification_log` önekleri (`lafpos-gun:` …), yazar adları
+  `"LafPOS"` ve `LafPOS (otomatik)` (ekranda AsilPOS). Danışma kilitleri, kurulum kodunun şifreleme amacı (`lafpos-kurulum`) ve Resend'in yinelenme önekleri
   kalıcı olarak eski adla.
 - **Kâğıt:** fotoğraf okuması iki adı da tanır (eski kasanın kâğıdı; banka kısmının kıyas başlığı AsilPOS #189'a kadar
   `PAVO - LAFPOS KARŞILAŞTIRMA`, sonra `PAVO - ASILPOS KARŞILAŞTIRMA`: istemler ve kodla okuma ikisini de bilir).
