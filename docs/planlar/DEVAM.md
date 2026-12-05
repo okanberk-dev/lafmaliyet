@@ -73,10 +73,24 @@ olduğu iş başlamadan koddan bakılır.
 
 ## Bilinen açıklar ve doğrulanmamışlar (izleme)
 
-- **Hesap kuralı sürümü 3** (personel maliyeti yasal bordrodan, Aralık 2026'dan): Bordro ayarının (hesap dönemi başı, SGK
-  işveren elle değeri) değişmesi kapalı sürüm 3 ayını kaydırabilir (kapalı ay kilidi `src/lib/calc/legal-lock.ts`); Ayarlar'daki
-  "o oranla hesaplar" cümlesi, `docs/AYARLAR.md` §7 ve `docs/SUBE.md` kayıt tablosu sürüm 3'e göre sonraya kalmıştı; "Tümü" =
-  Σ şube personel hücrelerinde süren ayda 1 kuruş ayrılabilir (sürüm 2'den kalan). Üçünün bugünkü hâli doğrulanmadı.
+- **Hesap kuralı sürümü 3** (personel maliyeti yasal bordrodan, Aralık 2026'dan; üç nokta 5 Aralık 2026'da kodda doğrulandı,
+  açık kalanlar KALANLAR §4'te):
+  1. Bordro ayarı (hesap dönemi başı, SGK işveren elle değeri) kapalı sürüm 3 ayını kaydırabilir: **doğrulandı ✓, bugün
+     tetiklenemez.** Kilit (`src/server/staff-legal-lock.ts`) yalnız Maaşlar'ın üç yazan eylemini denetler
+     (`src/server/actions/costs.ts` `legalLockBefore`/`assertLegalClosedKept`); `tax.settings`'e yazan kod yok
+     (`src/lib/bordro/settings.ts` baş yorumu "yazan yok"; `src/` ve `scripts/`'te bu anahtara yazım yok). Ayarları
+     Ayarlar › Personel'e taşıyan iş (KALANLAR §4 #7) yazanı eklerken kapanmış sürüm 3 aylarının kilidini de eklemeli.
+  2. Ayarlar'daki "o oranla hesaplar" cümlesi, `docs/AYARLAR.md` §7, `docs/SUBE.md` kayıt tablosu: **doğrulandı ✓, üçü de
+     eski.** Ayarlar `src/app/panel/ayarlar/settings-client.tsx` (Personel yemek kartı kartı) sürüm 3 ayında da "Gelir-gider
+     ve Maaşlar o oranla hesaplar" der; SGK uyarısı (`sgkOffLegal`) Maaşlar'ın tersine sürüm 3 aylarını dışlamaz, salt
+     okunur aya oran girmeyi söyleyebilir (`src/app/panel/personel/staff-editor.tsx` dışlar). AYARLAR §7 "kayıt bunu henüz
+     reddetmiyor" diyor; PR 10-b'den beri reddediyor (`tests/surum3-kapali-ay.test.ts` "şube değişince … reddedilir").
+     SUBE.md "Yazarken hangi şube: gider, personel" tablosunun Personel satırı bu kilidi anmıyor.
+  3. "Tümü" = Σ şube personel hücreleri süren ayda 1 kuruş ayrılabilir: **doğrulandı ✓.** Hücre başına en çok 1 kuruş
+     (geçici test, iki şube, 1–29 açık gün × 4 maaş: sürüm 3'te 348 hücrenin 91'i, sürüm 2'de 75'i ±1 kuruş); ay bitince
+     fark yok (`tests/personel-bordro-surum3.test.ts` "Tuzla, Marina ve Tümü ayrı doğru"). Belgede yazmayan: iki hücre aynı
+     yönde kayınca personel bölümü (ve kâr) 2 kuruş ayrılabilir (örnek: Kasım, 4 açık gün, −2 kuruş). Hata değil
+     (tek kuruş politikası); para etkisi yalnız süren ayın görünümünde en çok birkaç kuruş.
 - **Paraşüt'ten gelen İADE e-faturası:** ilk include reddedilirse (`active_e_document` yok) tedarikçi kartlı içeri alınmış
   İADE eksi gider yazılır (eski davranış). `cardOf` (Tedarikçiler kartı) adla eşleşince kartın vergi nosu gönderenin geçerli
   ve farklı vergi nosuyla çelişse de tedarikçi sayar (kural yalnız `invoicedFrom`'da). Tek eksi fatura eşleşen bütün kayıtları
