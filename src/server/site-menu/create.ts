@@ -29,16 +29,17 @@ import { createBranchesUnsettledMessage, extraCreateBranches } from "@/lib/site-
 import type { PanelSize } from "@/lib/site-menu/new-product";
 import type { SaleValues } from "@/lib/site-menu/plan";
 import type { PushFailure } from "@/lib/site-menu/push";
-import { errorCode, errorField, errorMessage, parseSiteMenuAnswer, type SiteMenuItem } from "@/lib/site-menu/schema";
+import { errorCode, errorField, errorMessage, parseSiteMenuAnswer, type SiteMenuItem, type SiteMenuList } from "@/lib/site-menu/schema";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { UserError } from "@/server/actions/util";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { karmaSiteBlock } from "@/server/menu/sale-items";
+import { pinCreatedBranches } from "@/server/prices/pin";
 import { siteLinkSecret, siteUrl } from "@/server/site-link";
 
-import { assertNewFromSite, createLinkedProducts, LINK_OFF_ERROR, linkAllOrNothing, type LinkedProduct, type NewFromSiteResult } from "./link";
+import { assertNewFromSite, createLinkedProducts, fetchListOrFail, LINK_OFF_ERROR, linkAllOrNothing, type LinkedProduct, type NewFromSiteResult } from "./link";
 import { closeExtraBranch } from "./listed";
 import { callSite, readMenuSyncState, readSiteSnapshot, SiteRequestError } from "./sync";
 
@@ -187,6 +188,8 @@ export type SiteProductResult =
       recovered: boolean;
       created: NewFromSiteResult["created"];
       first: NewFromSiteResult["first"];
+      /** P5-Ş1-c: ana şube dışında birlikte açılan şubelerin fiyatının sabitlenmesi (yazılan ya da yazılamayan) */
+      pins: Awaited<ReturnType<typeof pinCreatedBranches>>;
     }
   /** Sonucu bilinmeyen deneme: pencere açık kalır, sitenin alanları kilitlenir, Tekrar dene aynı `requestId`'yi gönderir */
   | { status: "retry"; message: string }
@@ -360,11 +363,14 @@ export async function createSiteProduct(user: { id?: number; name: string }, inp
   }
 
   let linked: NewFromSiteResult;
+  // Bağlamanın listesi (kalem açıldıktan sonra okunur, kopyaya yazılır): şubelerin fiyatının sabitlenmesinin kanıtı da o
+  let list: SiteMenuList;
   try {
+    list = await fetchListOrFail("ürün açılmadı");
     linked = await createLinkedProducts(
       user,
       { siteMenuId, name, categoryId: input.categoryId, rows, copyFromId: input.copyFromId },
-      { action: "Yeni ürün (sitede de açıldı)", note: recovered ? "kalem ilk denemede sitede açılmıştı" : undefined },
+      { action: "Yeni ürün (sitede de açıldı)", note: recovered ? "kalem ilk denemede sitede açılmıştı" : undefined, list },
     );
   } catch (e) {
     if (!(e instanceof UserError)) console.error("[menu] sitede açılan ürün panelde açılamadı", e);
@@ -372,6 +378,8 @@ export async function createSiteProduct(user: { id?: number; name: string }, inp
     return { status: "site-only", message: siteOnlyMessage(e instanceof UserError ? e.message : "panelde beklenmeyen bir hata oluştu"), siteMenuId };
   }
   const onMenu = linked.created.some((c) => c.showOnMenu);
+  // P5-Ş1-c: Tuzla ile birlikte açılan şubenin (Marina) bugünkü fiyatı kendi satırı olur; hata atmaz, sonucu döner
+  const pins = await pinCreatedBranches(user, { siteMenuId, list });
   return {
     status: "created",
     siteMenuId,
@@ -383,6 +391,7 @@ export async function createSiteProduct(user: { id?: number; name: string }, inp
     recovered,
     created: linked.created,
     first: linked.first,
+    pins,
   };
 }
 

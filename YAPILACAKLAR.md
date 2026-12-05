@@ -24,10 +24,10 @@ Etiketler:
   değişmez); önce sitenin üyelik yanıtıyla kopyanın tazeliği kanıtlanır (taban ve şubenin fiyatı aynı değilse yazılmaz, panel
   siteyi yeniden okur). Sabitlenemezse şube eklenmiş kalır, uyarı nedene göre + İşlem geçmişi. GEÇİŞ Tuzla'nın ön koşulu
   kapandı. [docs/SUBE.md](docs/SUBE.md) › Hangi şubede satılacak.
-- **P5-Ş1-c: yeni bağlı ürün Tuzla ve Marina birlikte seçilerek açılınca Marina sabitlenmez** (P5-Ş1-b'nin dışında kaldı):
-  kalem açmada (`src/server/site-menu/create.ts`, `branches: ["tuzla","marina"]`) Marina tabanı izler. Açılışta ya da hemen
-  sonra Marina'nın bugünkü fiyatı Sabitleme yoluyla kendi satırına yazılmalı (P5-Ş1-b'nin tazelik ve hata dili). Şimdilik
-  Fiyatlar › Şube fiyatı › Sabitleme'den elle.
+- **P5-Ş1-c: yeni bağlı ürün Tuzla ve Marina birlikte açılınca Marina'nın fiyatı sabitlenir** (5 Aralık; dal `p5-s1-c`;
+  0.50.1; göç yok): kalem açılıp bağlandıktan sonra Marina'nın bugünkü fiyatı P5-Ş1-b'nin yolundan (`pinAddedBranch`) kendi
+  satırı; tazelik kanıtı bağlamanın okuduğu sitenin listesi. Sabitlenemezse ürün açılmış kalır, uyarı nedene göre + İşlem
+  geçmişi. Aynı PR: sabitlenemeyince çıkan iki uyarıdan "ürünün satış fiyatıyla satıyor" iddiası kalktı. [docs/SUBE.md](docs/SUBE.md) › Hangi şubede satılacak.
 - **P5-Ş1: başka şubeye eklerken fiyat şube satırına** (4 Aralık; dal `p5-s1-sube-fiyati`, `kasa-guncelleme-kucukler`'in üstünde; 0.48.0):
   bağsız ürün başka şubede satılırken bir şubeye eklenince o şubenin bugünkü fiyatı aynı işlemde kendi satırına (`sale_item_branch_prices`,
   panel, Kim "(şubeye eklenirken)"; fiyat değişmez, taban değişince şube kalır). Bağlı üründe P10 kuralı + Sabitleme (siteye yazım
@@ -59,6 +59,12 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **ST1-6 dilim 1: sayımın kesinleşmesi ve dönem mührü** (5 Aralık; dal `st1-6-muhur`, PR #373; sürüm artmaz, göç yok; ekran düğmesi
+  ve günlük iş dilim 2'de): saf `src/lib/stok-defteri/muhur.ts`, sunucu `src/server/stok-defteri-muhur.ts`, yöneticinin `sealStockLedger`
+  eylemi. Bağımsız inceleme düzeltmeleri: özetin türleri ve saklanan satırlar farksız yürüyüşten, tek sayım farkı satırı = özetteki fark
+  (eksiyle kapanan kalemde yeniden değerleme iki kez sayılıyordu); gönderen şubenin o günü mühürlü gelen transfer varken ve açılış hesaptan
+  sonra dondurulduysa mühür yazmaz; mühür sonrası kayıt hatası kullanıcıya dönmez. Dilim 2'nin düğmesi ve kendiliğinden mührü üç şarta
+  bağlı (transfer maliyeti kayıttan, mühürlü döneme yazım reddi, elle mühürde personel penceresi): [plan §18](docs/planlar/surekli-stok.md).
 - **ST1-5b: azalan ve biten stok uyarısı** (4 Aralık; dal `st1-5b-uyarilar`, #348'in üstünde; sürüm 0.41.1 (özellik; 0.42.0 başka oturuma ayrıldı); göç yok): `src/lib/stok-defteri/uyari.ts`
   (durum, faturasız kural, sıralama, K9 metni), `LedgerView.alerts/thresholds`, Eldeki stok rozetleri ve özet, personelin durum listesi,
   Kritik stok kartı defterden (`loadStockAlert({ amounts })`). Kalan: zil ve sabah e-postası satırı, "kaç gün yeter", süzgeçler.

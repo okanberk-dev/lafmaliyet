@@ -16,6 +16,7 @@ import { parseNumberTR } from "@/lib/calc/expr";
 import type { Size } from "@/lib/calc/types";
 import { SIZE_LABELS, SIZES } from "@/lib/constants";
 import { customerMenuChoice, NEW_PRODUCT_BRANCHES_REQUIRED } from "@/lib/menu/branches";
+import { pinnedOnAddText } from "@/lib/prices/pin";
 import {
   createdNotice,
   duplicateMessage,
@@ -260,9 +261,12 @@ export function NewProductDialog({
     const r = res.data;
     if (r.status === "created") {
       const notice = createdNotice(r.siteName, { onMenu: r.onMenu, recovered: r.recovered, homeName: r.face.home && !r.face.others.length ? r.homeName : r.face });
-      toast.success(notice.title, {
-        description: copyFrom ? `${notice.description} ${copiedSummary(r.first)}` : notice.description,
-        duration: 12_000,
+      // P5-Ş1-c: Tuzla ile birlikte açılan şubenin fiyatı kendi fiyatı oldu (söylenir) ya da olamadı (uyarı)
+      const pins = [...r.pinned.map((p) => pinnedOnAddText(p.branch, p.price)), ...(r.pinError ? [r.pinError] : [])].join(" ");
+      const description = [notice.description, copyFrom ? copiedSummary(r.first) : "", pins].filter(Boolean).join(" ");
+      (r.pinError ? toast.warning : toast.success)(notice.title, {
+        description,
+        duration: r.pinError ? 20_000 : 12_000,
         action: { label: "Sitenin paneli", onClick: () => void window.open(r.adminUrl, "_blank", "noopener,noreferrer") },
       });
       onClose();

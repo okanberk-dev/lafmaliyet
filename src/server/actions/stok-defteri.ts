@@ -12,6 +12,7 @@ import { sheetCounts, startIssue, startsOnFor } from "@/lib/stok-defteri";
 import { requireAdmin } from "@/server/auth/dal";
 import { branchStockModel, loadLedgerView } from "@/server/data/stok-defteri";
 import { assertMonthOpen } from "@/server/closed-period";
+import { sealLedgerPeriod } from "@/server/stok-defteri-muhur";
 import { getDb, schema as s } from "@/server/db";
 import { invoiceSourceOf } from "@/server/parasut/accounts";
 
@@ -91,6 +92,42 @@ export async function stopStockLedger(input: { branchId: string }) {
     await logActivity(me, "Sürekli stok durduruldu", `${branch?.name ?? branchId} · ${monthLabel(stopped[0].month)} sayımından açılan dönem`, { branchId });
     refresh();
     return { id: stopped[0].id };
+  });
+}
+
+/**
+ * Dönemi mühürle (yönetici; ST1-6, tasarım §10.1): sayım ertesi ayın 11'ini beklemeden kesinleşir ve şubenin açık dönemi
+ * kapanış sayımıyla mühürlenir (src/server/stok-defteri-muhur.ts sealLedgerPeriod): hareketler ve sayım farkı saklanır, yeni
+ * dönem sayımın kendi katmanlarıyla açılır. Kapanış sayımı açılıştan sonraki ilk TAM ay sonu sayımıdır ve ayı bitmiş olmalıdır.
+ * Yalnız defterin kendi tablolarına yazar; hiçbir ayın rakamı değişmez. Ekrandaki düğmesi sonraki dilimde
+ */
+export async function sealStockLedger(input: { branchId: string }) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    const branchId = zBranch.parse(input.branchId);
+    const res = await sealLedgerPeriod(branchId, { by: me.name, manual: true });
+    if (res.status !== "muhurlendi") throw new UserError(res.reason);
+    // Mühür yazıldı: bundan sonrası (şube adı, işlem geçmişi) hata verse de kullanıcıya hata dönmez; şube adı okunamazsa
+    // geçmişe kimliğiyle yazılır
+    let name = branchId;
+    try {
+      const [branch] = await getDb().select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId));
+      name = branch?.name ?? branchId;
+    } catch (e) {
+      console.error("Sürekli stok mührü yazıldı; şube adı okunamadı", e);
+    }
+    try {
+      await logActivity(
+        me,
+        "Sürekli stok dönemi mühürlendi",
+        `${name} · ${monthLabel(res.openingMonth)} → ${monthLabel(res.closingMonth)} sayımı; yeni dönem ${dayAblativeTR(startsOnFor(res.closingMonth))} itibaren`,
+        { branchId },
+      );
+    } catch (e) {
+      console.error("Sürekli stok mührü yazıldı; işlem geçmişine yazılamadı", e);
+    }
+    refresh();
+    return { periodId: res.periodId, nextPeriodId: res.nextPeriodId, closingMonth: res.closingMonth, moves: res.moves };
   });
 }
 

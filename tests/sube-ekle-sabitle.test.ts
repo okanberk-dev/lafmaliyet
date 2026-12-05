@@ -10,6 +10,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  type CreatedPin,
+  listBranchView,
   PIN_ON_ADD_CONSEQUENCE,
   PIN_STALE_REASON,
   pinFailedOnAddText,
@@ -18,6 +20,7 @@ import {
   pinOnAddLogText,
   pinRow,
   pinsOnAdd,
+  reportCreatedPins,
 } from "../src/lib/prices/pin";
 import { parseBranchView } from "../src/lib/site-menu/schema";
 
@@ -85,6 +88,27 @@ test("sitenin yanıtı: Tuzla dışındaki şubenin görünümü okunur, yoksa y
   assert.equal(parseBranchView({ error: "stale" }), null);
 });
 
+test("P5-Ş1-c: yeni açılan kalemde şubenin görünümü sitenin listesinden; liste şube satırlarını göndermediyse kanıt yok", () => {
+  const t = Date.parse("2026-12-04T15:00:00Z");
+  const base = { priceMinor: 21_000, priceMinorL: 0 };
+  const view = listBranchView(base, [], t);
+  assert.deepEqual(view, { priceMinor: 21_000, priceMinorL: 0, basePriceMinor: 21_000, basePriceMinorL: 0, priceFrom: null });
+  assert.equal(pinFreshness({ base, rows: [], t }, view), "fresh", "kopya listeyle aynı: sabitlenir");
+  // Şubenin listede kendi satırı var (sitede kendi fiyatı): görünüm onu taşır; kopya bilmiyorsa yazılmaz, biliyorsa pinRow yazmaz
+  const own = [{ priceMinor: 19_500, priceMinorL: 0, effectiveFrom: "2026-12-04T10:00:00.000Z" }];
+  const ownView = listBranchView(base, own, t);
+  assert.deepEqual(ownView, { priceMinor: 19_500, priceMinorL: 0, basePriceMinor: 21_000, basePriceMinorL: 0, priceFrom: "2026-12-04T10:00:00.000Z" });
+  assert.equal(pinFreshness({ base, rows: [], t }, ownView), "stale");
+  assert.equal(pinRow(base, own, t), null);
+  // Taban listede değişmiş (kopya eski): yazılmaz
+  assert.equal(pinFreshness({ base, rows: [], t }, listBranchView({ priceMinor: 23_000, priceMinorL: 0 }, [], t)), "stale");
+  // İki boy; tek boyda L 0
+  assert.deepEqual(listBranchView({ priceMinor: 18_000, priceMinorL: 22_000 }, [], t), { priceMinor: 18_000, priceMinorL: 22_000, basePriceMinor: 18_000, basePriceMinorL: 22_000, priceFrom: null });
+  assert.equal(listBranchView({ priceMinor: 18_000, priceMinorL: -1 }, [], t)?.basePriceMinorL, 0);
+  assert.equal(listBranchView(base, null, t), null, "liste satır göndermedi");
+  assert.equal(pinFreshness({ base, rows: [], t }, null), "unknown");
+});
+
 test("bildirim: başarı P5-Ş1'inkiyle aynı; sabitlenemezse metin nedene göre (yeniden deneme yolu yalnız mümkünse)", () => {
   assert.equal(
     pinnedOnAddText("Marina", { M: 185, L: 0 }).replace(/ /g, " "),
@@ -95,7 +119,7 @@ test("bildirim: başarı P5-Ş1'inkiyle aynı; sabitlenemezse metin nedene göre
   const error = pinFailedOnAddText("Marina", { why: "error", reason: `Siteye ulaşılamadı (HTTP 500); ${PIN_ON_ADD_CONSEQUENCE}. Tekrar dene.` });
   assert.equal(
     error,
-    `Marina fiyatı şubenin kendi fiyatı olarak sabitlenemedi (Siteye ulaşılamadı (HTTP 500)). Marina bu ürünü şimdilik ürünün satış fiyatıyla satıyor (fiyat değişmedi), o değişince bu şubeninki de değişir. ${card} ile yeniden deneyin.`,
+    `Marina fiyatı şubenin kendi fiyatı olarak sabitlenemedi (Siteye ulaşılamadı (HTTP 500)); fiyat değişmedi. Sabitlenene dek ürünün fiyatı değişirse bu şubedeki fiyat da değişebilir: ${card} ile yeniden deneyin.`,
   );
   // Kopya sitedekiyle aynı değil (tazelik, 409 stale, Tuzla'nın panele gelmemiş zamanlı fiyatı): yazılmadı, şubenin ne
   // fiyatla sattığı söylenmez (bilinmiyor), eşitlenince karta bakılır
@@ -117,6 +141,49 @@ test("bildirim: başarı P5-Ş1'inkiyle aynı; sabitlenemezse metin nedene göre
   assert.match(unsupported, /Site şube fiyatını kabul edince .+ bu ürünü de listeler; oradan sabitleyin\.$/);
   assert.doesNotMatch(unsupported, /yeniden deneyin/);
   for (const text of [error, unsure, unsupported]) assert.doesNotMatch(text, /lafmaliyet|ladmin|P5|writeBranchRow|stale/i, "teknik ad yok");
+  // Şubenin ne fiyatla sattığı kanıtsız söylenmez (iki boylu kalemde M kendi fiyatında, L tabanda olabilir)
+  for (const text of [error, unsupported]) {
+    assert.doesNotMatch(text, /satış fiyatıyla|o değişince/, text);
+    assert.match(text, /Fiyat değişmedi|fiyat değişmedi/, "fiyatın yazılmadığı söylenir");
+    assert.match(text, /[Ss]abitlenene dek ürünün fiyatı değişirse bu şubedeki fiyat da değişebilir/, "neden harekete geçmeli");
+  }
+});
+
+test("yeni ürün (P5-Ş1-c): ürün açıldıktan sonra şube adı ya da İşlem geçmişi hata atarsa sonuç yine döner, hata günlüğe düşer", async (t) => {
+  const pins: CreatedPin[] = [
+    { branch: "marina", result: { kind: "pinned", price: { M: 185, L: 0 } } },
+    { branch: "yan", result: { kind: "failed", why: "unsupported" } },
+  ];
+  const logged: unknown[][] = [];
+  t.mock.method(console, "error", (...a: unknown[]) => void logged.push(a));
+  // Şube adları okunamadı, kayıt yazılamadı: şubenin kimliğine düşer, sonuç döner
+  const broken = await reportCreatedPins("Kek", pins, {
+    branchNames: async () => {
+      throw new Error("veritabanı yok");
+    },
+    log: async () => {
+      throw new Error("kayıt yazılamadı");
+    },
+  });
+  assert.deepEqual(broken.pinned, [{ branch: "marina", price: { M: 185, L: 0 } }]);
+  assert.equal(broken.pinError, pinFailedOnAddText("yan", { why: "unsupported" }));
+  assert.equal(logged.length, 3, "şube adları + iki kayıt");
+  // Her şey yolundaysa: şube adı ve şube başına kayıt
+  const lines: [string, string][] = [];
+  const ok = await reportCreatedPins("Kek", pins, {
+    branchNames: async () => new Map([["marina", "Marina"], ["yan", "Yan Şube"]]),
+    log: async (branchId, detail) => void lines.push([branchId, detail]),
+  });
+  assert.deepEqual(ok.pinned, [{ branch: "Marina", price: { M: 185, L: 0 } }]);
+  assert.equal(ok.pinError, pinFailedOnAddText("Yan Şube", { why: "unsupported" }));
+  assert.deepEqual(
+    lines.map(([b, d]) => [b, d.replace(/\u00a0/g, " ")]),
+    [
+      ["marina", "Kek · Marina · fiyatı şubenin kendi fiyatı oldu: 185 ₺ (değişmedi)"],
+      ["yan", `Kek · Yan Şube · ${pinOnAddLogText({ why: "unsupported" })}`],
+    ],
+  );
+  assert.deepEqual(await reportCreatedPins("Kek", [], { branchNames: async () => new Map(), log: async () => {} }), { pinned: [], pinError: null });
 });
 
 test("işlem geçmişi: yapılacak iş başta, neden sonda (kayıt 500 karakterde kesilir)", () => {

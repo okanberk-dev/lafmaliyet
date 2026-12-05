@@ -422,6 +422,21 @@ test("rehber: konular gerçek ekranlara gider; silme, toplu ve şifreli işler b
   assert.deepEqual(searchGuides("zzzz"), []);
 });
 
+test("rehber: dönem mührü yalnız dar anahtarla bulunur; durdurma ve kasa sorusu onu döndürmez; düğme henüz yok", () => {
+  const ids = (q: string) => searchGuides(q).map((g) => g.id);
+  for (const q of ["dönemi mühürle", "stok dönemini mühürle", "dönem mührü"]) assert.equal(ids(q)[0], "stok-donem-muhru", q);
+  for (const q of ["sürekli stoğu durdur", "kasayı mühürle", "kasayı mühürlemek istiyorum", "mühürle", "stok sayımını düzelt"]) {
+    assert.equal(ids(q).includes("stok-donem-muhru"), false, q);
+  }
+  // Durdurma rehberi eklenirse "sürekli stoğu durdur" onu bulmalı
+  const stopGuide = OP_GUIDES.find((g) => g.actions?.includes("stopStockLedger"));
+  if (stopGuide) assert.equal(ids("sürekli stoğu durdur")[0], stopGuide.id);
+  const steps = OP_GUIDES.find((x) => x.id === "stok-donem-muhru")!.steps.join(" ");
+  assert.match(steps, /henüz panelde yok; gelince Eldeki stok'ta olacak/);
+  assert.match(steps, /Şimdilik dönem mühürlenmez/);
+  assert.doesNotMatch(steps, /sonraki adım/);
+});
+
 test("katalog belgesi: depoda, uygulanan araçlar 'uygula', eklenmeyenler 'henüz yok'", () => {
   const doc = read("docs/ASISTAN-ISLEMLER.md");
   for (const n of OP_NAMES) assert.ok(doc.includes(n), n);

@@ -2,6 +2,8 @@
  * Defterin FIFO yürüyüşü (tasarım §5): bir şube + malzemenin hareketleri tarih sırasıyla katman kuyruğundan geçer.
  *
  * 1. Aynı gün girişler çıkışlardan önce (mal sabah gelir); aynı türde verilen sıra korunur (fatura kimliği sırası).
+ *    İstisna: sayım farkı (ST1-6 mühür) artı da olsa o günün bütün hareketlerinden sonra yürür (sayım günün sonundaki
+ *    stoktur; artı fark aynı günün satışından önce eksiği kapatmaz). Açık dönemde sayım farkı yoktur.
  * 2. Çıkış en eski katmandan düşer; katman biterse sıradakine geçer; her parça kendi birim maliyetiyle değerlenir.
  * 3. Katman kalmazsa çıkış eksik parti açar (eksi bakiye; K6). Sonradan gelen giriş önce eksiği kapatır ve kapanan
  *    parçanın değeri o girişin birim maliyetine döner; kapanmayan kısım ay sonu fiyatıyla (`fallbackUnit`) kalır.
@@ -29,11 +31,18 @@ export interface FifoWalk {
   value: number;
 }
 
-/** Hareketleri yürüyüş sırasına koyar: gün, aynı gün girişler önce, sonra verilen sıra */
-export function orderMoves<T extends Pick<LedgerMoveInput, "date" | "qty">>(moves: readonly T[]): T[] {
+/**
+ * Aynı gün içindeki sıra: girişler, çıkışlar, en sonda sayım farkı (ST1-6: sayım günün sonundaki stoktur; fark o günün
+ * bütün hareketlerinden sonra yazılır, artı fark o günün satışından önce eksiği kapatmaz). Sayım farkı açık dönemde hiç
+ * üretilmez: açık dönemin sırası değişmedi
+ */
+const dayRank = (m: { qty: number; kind?: LedgerMoveInput["kind"] }) => (m.kind === "sayim_farki" ? 2 : m.qty < 0 ? 1 : 0);
+
+/** Hareketleri yürüyüş sırasına koyar: gün, aynı gün girişler önce, sonra çıkışlar, sayım farkı en son; sonra verilen sıra */
+export function orderMoves<T extends Pick<LedgerMoveInput, "date" | "qty"> & { kind?: LedgerMoveInput["kind"] }>(moves: readonly T[]): T[] {
   return moves
     .map((m, i) => ({ m, i }))
-    .sort((a, b) => (a.m.date === b.m.date ? Number(a.m.qty < 0) - Number(b.m.qty < 0) || a.i - b.i : a.m.date < b.m.date ? -1 : 1))
+    .sort((a, b) => (a.m.date === b.m.date ? dayRank(a.m) - dayRank(b.m) || a.i - b.i : a.m.date < b.m.date ? -1 : 1))
     .map((x) => x.m);
 }
 

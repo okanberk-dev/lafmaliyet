@@ -1,0 +1,355 @@
+/**
+ * Sayımın kesinleşmesi ve dönem mührü (tasarım docs/planlar/surekli-stok.md §10.1, §10.2, §4.4; ST1-6 dilim 1). Saf:
+ * veritabanı yok; sunucu tarafı src/server/stok-defteri-muhur.ts.
+ *
+ * - **Kesinleşme (§10.1):** ay sonu sayımı ertesi ayın 11'i 05:00'te (personelin düzeltme penceresi 10'unda kapanır; iş günü
+ *   kuralı), ay Dönem kapanışı ile kapanırsa ya da yönetici "Dönemi mühürle" derse, hangisi önce.
+ * - **Dönemi kapatan sayım:** açılış sayımından sonraki İLK tam ay sonu sayımı; ayı bitmiş olmalı (süren ayın sayımı değil).
+ * - **Mühür:** dönem kapatan sayımın ayının son gününe kadar yürür; kalem başına fark = sayılan − beklenen, `sayim_farki`
+ *   hareketi o günün bütün hareketlerinden sonra (fifo.ts orderMoves). Eksi fark (kaçak) defterin sıradaki çıkacak
+ *   katmanlarından (FIFO, en eski), artı fark (fazla) son alış fiyatıyla (mal-girisi.ts withEntryCosts: kendisinden önceki en
+ *   yeni girişin birim maliyeti, yoksa ay sonu fiyatı); dönem eksiyle kapanıyorsa artı fark önce eksiği kapatır (§5.3).
+ * - **Yeni dönem** sayımın kendi FIFO katmanlarıyla açılır (§6.3 ile aynı, sayım çıpadır); defterin farkla düzeltilmiş kapanış
+ *   değeri ile yeni açılış değeri arasındaki ayrım "değerleme farkı"dır, gizlenmez (§10.2).
+ *
+ * Mühürlenen dönemin hareketleri (farksız yürüyüş + tek sayım farkı satırı) gün + malzeme + tür + kaynak başına tek satıra
+ * toplanır ve saklanır (`stock_ledger_moves`); özet `summary`'ye yazılır. Satış gibi hareketler açık dönemde görünen değerleriyle
+ * kalır; artı fark eksiği kapatınca eksik parçanın yeniden değerlenmesi farkın değerindedir. Mühürden sonra kaynakta olan değişiklik kapanmış dönemi değiştirmez (§4.4).
+ */
+import { shiftMonth, type StockSheet } from "@/lib/calc/engine";
+import type { Unit } from "@/lib/calc/types";
+import { monthEnd } from "@/lib/reminders";
+
+import { openingFromSheet, startsOnFor } from "./baslangic";
+import { needsRecount, unitAtCount } from "./birim";
+import { onHand, type OnHandLine } from "./eldeki";
+import type { LedgerMove, LedgerMoveInput, LedgerMoveKind, LedgerOpening } from "./turler";
+
+const EPS = 1e-9;
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/**
+ * Sayımın kesinleştiği ayın günü (ertesi ayın): personelin geçen ayın sayımını düzeltebildiği son gün 10'udur
+ * (src/app/panel/sayim/logic.ts COUNT_GRACE_DAYS; test eşitliği denetler), 11'i 05:00'te pencere kapanır
+ */
+export const COUNT_FINAL_DAY = 11;
+
+/** Ay sonu sayımının kesinleştiği iş günü (YYYY-MM-DD): ertesi ayın 11'i (iş günü 05:00'te başlar) */
+export function countFinalDay(month: string): string {
+  return `${shiftMonth(month, 1)}-${String(COUNT_FINAL_DAY).padStart(2, "0")}`;
+}
+
+/** Sayımı kesinleştiren: düzeltme penceresi kapandı, ay Dönem kapanışı ile kapandı, yönetici "Dönemi mühürle" dedi */
+export type CountFinalReason = "pencere" | "kapanis" | "elle";
+
+/**
+ * Sayım kesinleşti mi (§10.1; hangisi önce). `today`: iş günü (businessDate, 05:00 kuralı); `closedMonths`: Dönem kapanışı
+ * ile kapanmış aylar; `manual`: yöneticinin "Dönemi mühürle"si. Kesinleşmediyse null
+ */
+export function countFinality(a: { month: string; today: string; closedMonths: Iterable<string>; manual?: boolean }): CountFinalReason | null {
+  if (new Set(a.closedMonths).has(a.month)) return "kapanis";
+  if (a.today >= countFinalDay(a.month)) return "pencere";
+  return a.manual ? "elle" : null;
+}
+
+/**
+ * Dönemi kapatan sayım (§10.1): şubenin sayım kaydı olan aylarından, açılış sayımından sonraki İLK TAM ay sonu sayımı. Ayı
+ * bitmiş olmalı: iş gününün ayından önce (süren ayın sayımı ay sonunda yapılır, dönemi kapatmaz). Yoksa null
+ */
+export function closingCountOf(a: { openingMonth: string; months: Iterable<string>; isComplete: (month: string) => boolean; today: string }): string | null {
+  const thisMonth = a.today.slice(0, 7);
+  const candidates = [...new Set(a.months)].filter((m) => MONTH.test(m) && m > a.openingMonth && m < thisMonth).sort();
+  for (const m of candidates) if (a.isComplete(m)) return m;
+  return null;
+}
+
+/** Mühürlenemezse sebebi (sunucu ve ekran aynı cümleyi kullanır) */
+export function sealIssue(c: { open: boolean; closing: string | null; finality: CountFinalReason | null; finalDay?: string | null }): string | null {
+  if (!c.open) return "Bu şubede açık sürekli stok yok.";
+  if (!c.closing) return "Dönemi kapatacak tam bir ay sonu sayımı yok: açılıştan sonraki ayın sayımı, ay bitince ve bütün kalemler sayılınca mühürlenir.";
+  if (!c.finality) return `Sayım henüz kesinleşmedi${c.finalDay ? ` (${c.finalDay} 05:00'te kesinleşir)` : ""}; yönetici isterse Dönemi mühürle diyebilir.`;
+  return null;
+}
+
+/** Sayım farkı hareketinin kaynağı ("sayim:2026-12": dönemi kapatan sayım) */
+export const countDiffRef = (month: string) => `sayim:${month}`;
+
+/** Miktar ve değer (malzemenin kendi biriminde; değer KDV hariç TL, yuvarlanmaz) */
+export interface QtyValue {
+  qty: number;
+  value: number;
+}
+
+/** Mühürlenen dönemin bir malzemesi (özetin satırı). Miktarlar malzemenin kendi biriminde; ekran `factor` ile çevirir */
+export interface SealLine {
+  ingredientId: number;
+  name: string;
+  group: string;
+  /** Açılıştaki sayım birimi ve çarpanı */
+  countUnit: string;
+  factor: number;
+  opening: QtyValue;
+  /** Türe göre hareket toplamları (başlangıç ve sayım farkı hariç), farksız yürüyüşten: açılış + türler = beklenen */
+  kinds: Partial<Record<LedgerMoveKind, QtyValue>>;
+  /** Beklenen: dönem sonundaki defter bakiyesi, farktan önce (eksi olabilir) */
+  expected: QtyValue;
+  /** Sayılan miktar (dönemi kapatan sayım, kendi biriminde); sayılmadıysa ya da yeniden sayılmalıysa null */
+  counted: number | null;
+  /**
+   * Sayım farkı: miktar sayılan − beklenen; değer kapanış − beklenen (eksi kaçak, artı fazla). Artı fark dönemin eksiğini
+   * kapatırsa eksik parçanın yeniden değerlenmesi de buradadır. Fark yoksa (sayılmadı, yeniden sayılmalı) null
+   */
+  diff: QtyValue | null;
+  /** Defterin farkla düzeltilmiş kapanışı */
+  closing: QtyValue;
+  /** Yeni dönemin açılışı (sayımın kendi FIFO değeri); sayılmadıysa null */
+  next: QtyValue | null;
+  /** Değerleme farkı = yeni açılış değeri − kapanış değeri (§10.2; sayılmayan kalemde kapanış değerinin eksisi) */
+  valuation: number;
+  /** Birim ailesi açılıştan sonra değişti: hareketleri bakiyeye katılmadı, fark yazılmadı */
+  recount: boolean;
+  /** Farktan önce eksiyle kapanıyordu (eksik parti: girişi kaydedilmemiş ya da gecikmiş) */
+  short: boolean;
+}
+
+/** Mühürde saklanan hareket (gün + malzeme + tür + kaynak başına bir satır) */
+export interface SealMoveRow {
+  ingredientId: number;
+  date: string;
+  kind: LedgerMoveKind;
+  /** İşaretli, malzemenin kendi biriminde */
+  qty: number;
+  /** FIFO değeri, KDV hariç, yuvarlanmaz */
+  value: number;
+  ref: string | null;
+}
+
+/** Dönem özeti (`stock_ledger_periods.summary`) */
+export interface LedgerSealSummary {
+  /** Biçimin sürümü (özet sonradan genişlerse eski mühürler ayırt edilsin) */
+  version: 1;
+  openingMonth: string;
+  closingMonth: string;
+  startsOn: string;
+  endsOn: string;
+  lines: SealLine[];
+  /**
+   * Defterde izlenmeyen malzemeler: başlangıç sayımında yok (sayım listesine sonradan girmiş), dönemde hareketi ya da kapanış
+   * sayımı var. Hareketleri dönemde düşmedi; yeni dönem sayımlarıyla açılır
+   */
+  untracked: { ingredientId: number; name: string; counted: number | null; next: number }[];
+  /** İzlenmeyen kalemlerin değeri (su ve buz, listede olmayanlar): açılışta ve yeni açılışta */
+  extras: { opening: number; next: number };
+  totals: {
+    /** Açılış değeri (şubenin açılış sayımı tutarı: malzemeler + izlenmeyenler) */
+    openingValue: number;
+    /** Beklenenin değeri (izlenen malzemeler) */
+    expectedValue: number;
+    /** Kaçak (eksi farkların toplamı, ≤ 0), fazla (artı farkların toplamı, ≥ 0), net */
+    loss: number;
+    gain: number;
+    diffValue: number;
+    /** Farkla düzeltilmiş kapanış (izlenen malzemeler) */
+    closingValue: number;
+    /** Yeni dönemin açılış değeri (kapanış sayımının Stok sayımı tutarı: malzemeler + izlenmeyenler) */
+    nextOpeningValue: number;
+    /** Değerleme farkı (izlenen malzemeler): Σ (yeni açılış − kapanış) */
+    valuationDiff: number;
+    /** İzlenmeyen malzemelerin yeni açılıştaki değeri */
+    untrackedValue: number;
+  };
+  /** "Olduğundan büyük görünebilir" uyarıları (§10.3): okuyucu verir, mühür olduğu gibi saklar */
+  warnings: SealWarnings;
+}
+
+export interface SealWarnings {
+  /** Gün sonu gelmeyen (kapalı işaretli olmayan) günler: o günlerin satışı düşmedi */
+  missingDays: string[];
+  /** Bekleyen satış satırı (bağlanmamış ya da reçetesiz ürün) */
+  pendingSales: number;
+  /** Bekleyen giriş satırı (Bekleyenler) */
+  pendingEntries: number;
+  /** Farktan önce eksiyle kapanan kalem */
+  shortLines: number;
+  /** Yeniden sayılmalı kalem */
+  recount: number;
+  /** Kapanış sayımında boş (sayılmadı) kalem */
+  uncounted: number;
+}
+
+/** Mührün sonucu: saklanacak hareketler, özet ve yeni dönemin açılışı */
+export interface LedgerSeal {
+  closingMonth: string;
+  endsOn: string;
+  moves: SealMoveRow[];
+  summary: LedgerSealSummary;
+  /** Yeni dönemin açılışı: kapanış sayımının FIFO katmanları (şube kipi), ilk günü kapanış ayının ertesi ayının 1'i */
+  nextOpening: LedgerOpening;
+}
+
+/** Dönemin son günü: kapanış sayımının ayının son günü */
+export const sealEndsOn = (closingMonth: string) => monthEnd(`${closingMonth}-01`);
+
+/**
+ * Dönemi mühürler (saf). `opening`: dönemin açılışı (kesinleşmiş ya da sayımdan); `moves`: dönemin ilk gününden `endsOn`'a
+ * kadar bütün hareketleri (çıkış, fatura, mal girişi, transfer, düzeltme; okuyucu süzer); `closing`: dönemi kapatan
+ * sayımın Stok sayımı tablosu (şube kipi); `currentUnit`: malzemenin bugünkü birimi. Girdiler değişmez
+ */
+export function sealLedger(a: {
+  opening: LedgerOpening;
+  moves: ReadonlyMap<number, readonly LedgerMoveInput[]>;
+  closing: StockSheet;
+  currentUnit?: (ingredientId: number) => Unit | undefined;
+  /** İzlenmeyenler listesine hiç girmeyen malzemeler (su ve buz: miktar olarak izlenmez, §5.6) */
+  ignore?: ReadonlySet<number>;
+  warnings?: Omit<SealWarnings, "shortLines" | "recount" | "uncounted">;
+}): LedgerSeal {
+  const closingMonth = a.closing.month;
+  const endsOn = sealEndsOn(closingMonth);
+  if (endsOn < a.opening.startsOn) throw new Error(`Mühür: kapanış (${closingMonth}) dönemin ilk gününden (${a.opening.startsOn}) önce`);
+  // Dönemin dışındaki hareket mühre girmez (okuyucu zaten süzer; burada ikinci güvence)
+  const within = new Map<number, LedgerMoveInput[]>();
+  for (const [id, list] of a.moves) within.set(id, list.filter((m) => m.date >= a.opening.startsOn && m.date <= endsOn && m.kind !== "sayim_farki"));
+
+  const before = onHand(a.opening, within, a.currentUnit);
+  const counted = new Map<number, { base: number; unit: Unit; name: string }>();
+  for (const g of a.closing.groups)
+    for (const l of g.lines) {
+      if (l.qty === null || l.ingredient.priceSource === "water") continue;
+      counted.set(l.ingredient.id, { base: l.qty * l.factor, unit: unitAtCount(l.ingredient.unit, l.factor, l.countUnit), name: l.ingredient.name });
+    }
+
+  // Sayım farkı: dönemin son günü, o günün bütün hareketlerinden sonra; birim maliyeti yok (artı fark son alış fiyatıyla)
+  const withDiff = new Map(within);
+  const openingUnit = new Map(a.opening.lines.map((l) => [l.ingredientId, l.unit]));
+  const diffOf = new Map<number, number>();
+  for (const l of before) {
+    const c = counted.get(l.ingredientId);
+    if (!c || l.recount || needsRecount(openingUnit.get(l.ingredientId)!, c.unit)) continue;
+    const d = c.base - l.qty;
+    diffOf.set(l.ingredientId, d);
+    if (Math.abs(d) <= EPS) continue;
+    withDiff.set(l.ingredientId, [...(within.get(l.ingredientId) ?? []), { date: endsOn, kind: "sayim_farki", qty: d, ref: countDiffRef(closingMonth) }]);
+  }
+  const after = onHand(a.opening, withDiff, a.currentUnit);
+
+  const nextOpening = openingFromSheet(a.closing, startsOnFor(closingMonth));
+  const nextById = new Map(nextOpening.lines.map((l) => [l.ingredientId, l]));
+  const tracked = new Set(a.opening.lines.map((l) => l.ingredientId));
+
+  const lines: SealLine[] = after.map((l: OnHandLine, i) => {
+    const b = before[i];
+    const o = a.opening.lines[i];
+    const c = counted.get(l.ingredientId);
+    const hasDiff = diffOf.has(l.ingredientId);
+    if (hasDiff && Math.abs(l.qty - c!.base) > 1e-6 * Math.max(1, Math.abs(c!.base))) {
+      throw new Error(`Mühür: ${l.name} kapanışı sayımla tutmadı (${l.qty} ≠ ${c!.base})`);
+    }
+    const next = nextById.get(l.ingredientId);
+    // Türler farksız yürüyüşten (beklenen de oradan): artı fark eksiği kapatınca farklı yürüyüşte satışın eksik parçası
+    // farkın fiyatına döner; o yeniden değerleme farkın değerindedir (kapanış − beklenen), türlere ikinci kez girmez
+    const kinds: Partial<Record<LedgerMoveKind, QtyValue>> = {};
+    for (const m of b.moves) {
+      if (m.kind === "baslangic" || m.kind === "sayim_farki") continue;
+      const k = (kinds[m.kind] ??= { qty: 0, value: 0 });
+      k.qty += m.qty;
+      k.value += m.value;
+    }
+    return {
+      ingredientId: l.ingredientId,
+      name: l.name,
+      group: l.group,
+      countUnit: l.countUnit,
+      factor: l.factor,
+      opening: { qty: o.qty, value: o.value },
+      kinds,
+      expected: { qty: b.qty, value: b.value },
+      counted: hasDiff ? c!.base : null,
+      diff: hasDiff ? { qty: diffOf.get(l.ingredientId)!, value: l.value - b.value } : null,
+      closing: { qty: l.qty, value: l.value },
+      next: next ? { qty: next.qty, value: next.value } : null,
+      valuation: (next?.value ?? 0) - l.value,
+      recount: l.recount,
+      short: b.qty < -EPS,
+    };
+  });
+
+  const untrackedIds = new Set<number>();
+  for (const id of counted.keys()) if (!tracked.has(id)) untrackedIds.add(id);
+  for (const [id, list] of within) if (!tracked.has(id) && list.length) untrackedIds.add(id);
+  for (const id of a.ignore ?? []) untrackedIds.delete(id);
+  const untracked = [...untrackedIds]
+    .map((id) => {
+      const next = nextById.get(id);
+      const c = counted.get(id);
+      return { ingredientId: id, name: c?.name ?? next?.name ?? `#${id}`, counted: c ? c.base : null, next: next?.value ?? 0 };
+    })
+    .sort((x, y) => x.name.localeCompare(y.name, "tr"));
+
+  const sum = (f: (l: SealLine) => number) => lines.reduce((s, l) => s + f(l), 0);
+  const diffs = lines.map((l) => l.diff?.value ?? 0);
+  const warnings: SealWarnings = {
+    missingDays: a.warnings?.missingDays ?? [],
+    pendingSales: a.warnings?.pendingSales ?? 0,
+    pendingEntries: a.warnings?.pendingEntries ?? 0,
+    shortLines: lines.filter((l) => l.short).length,
+    recount: lines.filter((l) => l.recount).length,
+    uncounted: lines.filter((l) => !l.recount && !counted.has(l.ingredientId)).length,
+  };
+  const summary: LedgerSealSummary = {
+    version: 1,
+    openingMonth: a.opening.month,
+    closingMonth,
+    startsOn: a.opening.startsOn,
+    endsOn,
+    lines,
+    untracked,
+    extras: { opening: a.opening.extras.reduce((s, e) => s + e.value, 0), next: nextOpening.extras.reduce((s, e) => s + e.value, 0) },
+    totals: {
+      openingValue: a.opening.value,
+      expectedValue: sum((l) => l.expected.value),
+      loss: diffs.reduce((s, v) => (v < 0 ? s + v : s), 0),
+      gain: diffs.reduce((s, v) => (v > 0 ? s + v : s), 0),
+      diffValue: diffs.reduce((s, v) => s + v, 0),
+      closingValue: sum((l) => l.closing.value),
+      nextOpeningValue: nextOpening.value,
+      valuationDiff: sum((l) => l.valuation),
+      untrackedValue: untracked.reduce((s, u) => s + u.next, 0),
+    },
+    warnings,
+  };
+  // Saklanan satırlar özetle aynı yürüyüşten: farksız yürüyüşün hareketleri + değeri özetteki fark olan tek sayım farkı satırı
+  // (Σ satırlar = açılış + türler + fark = kapanış)
+  const stored = before.map((b, i) => {
+    const d = lines[i].diff;
+    if (!d || Math.abs(d.qty) <= EPS) return b;
+    const diffMove: LedgerMove = { date: endsOn, kind: "sayim_farki", qty: d.qty, value: d.value, shortQty: 0, ref: countDiffRef(closingMonth) };
+    return { ingredientId: b.ingredientId, moves: [...b.moves, diffMove] };
+  });
+  return { closingMonth, endsOn, moves: sealMoveRows(stored), summary, nextOpening };
+}
+
+/**
+ * Yürüyüşün hareketlerini saklanacak satırlara toplar: malzeme + gün + tür + kaynak başına bir satır (miktar ve değer
+ * toplanır), yürüyüş sırasıyla. Yeniden sayılmalı malzemenin bakiyeye katılmayan hareketleri yürüyüşte de yoktur
+ */
+export function sealMoveRows(lines: readonly Pick<OnHandLine, "ingredientId" | "moves">[]): SealMoveRow[] {
+  const out: SealMoveRow[] = [];
+  for (const l of lines) {
+    const byKey = new Map<string, SealMoveRow>();
+    for (const m of l.moves as readonly LedgerMove[]) {
+      const ref = m.ref ?? null;
+      const key = `${m.date}|${m.kind}|${ref ?? ""}`;
+      const row = byKey.get(key);
+      if (row) {
+        row.qty += m.qty;
+        row.value += m.value;
+        continue;
+      }
+      const created: SealMoveRow = { ingredientId: l.ingredientId, date: m.date, kind: m.kind, qty: m.qty, value: m.value, ref };
+      byKey.set(key, created);
+      out.push(created);
+    }
+  }
+  return out;
+}

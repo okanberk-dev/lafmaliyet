@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { cleanName } from "@/lib/count-item";
+import { reportCreatedPins } from "@/lib/prices/pin";
 import { SITE_ITEM_NAME_MAX, SITE_TAX_CHOICES, validSitePrice } from "@/lib/site-menu/create";
 import { unlinkedSuggestions } from "@/lib/site-menu/names";
 import { BULK_NEW_FROM_SITE_CHUNK, bulkSiteIssue } from "@/lib/site-menu/new-product";
@@ -11,6 +12,7 @@ import { rowLabel } from "@/lib/site-menu/plan";
 import { SITE_CATEGORY_KEY, SITE_MENU_ID, type SiteMenuItem } from "@/lib/site-menu/schema";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { requireAdmin } from "@/server/auth/dal";
+import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { siteLinkSecret } from "@/server/site-link";
 import { createSiteProduct, openExistingSiteProduct } from "@/server/site-menu/create";
@@ -18,6 +20,7 @@ import { createLinkedProducts, fetchListOrFail, LINK_OFF_ERROR, linkProducts, un
 import { renameSiteItems } from "@/server/site-menu/rename";
 import { fetchSiteMenu, loadLinkedRows, SiteRequestError, syncSiteMenu } from "@/server/site-menu/sync";
 
+import { logActivity } from "./log";
 import { attempt, UserError } from "./util";
 
 // laffogato.net menü bağlantısı (docs/SITE-MENU.md): elle eşitleme, bağlama ve bağlantıyı kaldırma. Hepsi
@@ -233,8 +236,16 @@ export async function createProductOnSite(input: z.input<typeof zSiteProduct>) {
     const me = await requireAdmin();
     const data = zSiteProduct.parse(input);
     const r = await createSiteProduct(me, data);
-    if (r.status === "created") refresh();
-    return r;
+    if (r.status !== "created") return r;
+    // P5-Ş1-c: Tuzla ile birlikte açılan şubenin fiyatı kendi satırı oldu ya da olamadı: bildirim ve İşlem geçmişi
+    // (şubeye eklerken P5-Ş1-b'nin diliyle). Ürün her durumda açıldı: bu kayıt işi hata atarsa yalnız günlüğe düşer
+    // (yoksa pencere açık kalır, "Tekrar dene" "aynı adla ürün var" derdi)
+    const { pinned, pinError } = await reportCreatedPins(data.name, r.pins, {
+      branchNames: async () => new Map((await listBranches()).map((b) => [b.id, b.name])),
+      log: (branchId, detail) => logActivity(me, "Yeni ürünün şube fiyatı", detail, { branchId }),
+    });
+    refresh();
+    return { ...r, pinned, pinError };
   });
 }
 
