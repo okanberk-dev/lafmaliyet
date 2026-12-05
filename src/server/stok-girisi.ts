@@ -249,7 +249,8 @@ export async function writeStockTransfer(a: {
   const keyOf = (i: number) => (a.clientKey ? `${a.clientKey}:${i}` : null);
   const out = await db
     .transaction(async (tx): Promise<{ repeated: boolean } | { issue: { field: "gun" | "donem"; message: string } }> => {
-      // İki şubenin defter kilidi, kimlik sırasıyla (ters yöndeki transferle kilitlenmez; mühür tek şube kilitler)
+      // İki şubenin defter kilidi, kimlik sırasıyla (ters yöndeki transferle ve karşı şubeleri de aynı sırayla kilitleyen mühürle
+      // kilitlenmez)
       await lockLedgerBranches(tx, [a.fromBranchId, a.toBranchId]);
       if (a.clientKey) {
         const [hit] = await tx.select({ id: s.stockEntries.id }).from(s.stockEntries).where(eq(s.stockEntries.clientKey, keyOf(0)!)).limit(1);

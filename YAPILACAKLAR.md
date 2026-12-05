@@ -59,6 +59,17 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
 
 ## Bitenler (25 Kasım – 4 Aralık 2026)
 
+- **ST1-6: mührün dördüncü ön koşulu, transfer değerleme farkı** (5 Aralık; dal `st1-6-transfer-farki`; sürüm artmaz, göç yok;
+  düğme ve günlük işin mühür adımı dilim 2b): alıcı gönderenden önce mühürlendiyse gönderen mühürlenirken transfer çıkışını
+  alıcının saklı girişine sabitler, kendi FIFO değeriyle farkı aynı türde (`transfer_cikis`), miktarsız, `transfer-farki:` kaynaklı
+  ayrı satıra ve özetin `transferDiff`'ine (sürüm 2) yazar (fark eksi ya da artı); iki şubede çıkış + giriş = 0 (istisnalar: malzeme
+  bir şubede izlenmiyor ya da yeniden sayılmalı; miktarı tutmayan eş, sunucuda uyarı; yuvarlama), yürüyüş ve özdeşlikler aynı. Kesim
+  seçimi yok: alıcının mührü açık gönderenin yürüyüşünü her zaman kendi kesimiyle okur (bağımsız inceleme: seçim sonucu düğmeye
+  basılan güne ve karşı şubenin sayımına bağlıyordu). Fark satırı zincirde, iki mühür arasında gönderenin dönemine geç kayıtta,
+  gönderenin dönemi daha uzunsa ya da sayımı sonradan silinirse ve tahmini fiyatla dondurulan girişte doğar. Mühür transfer ettiği
+  şubelerin kilitlerini de alır, kilidin içinde karşı şubenin saklı satırlarına bakar. Sonrakilere: 2b'nin günlük işi okunamayan
+  transferin `bekliyor`'unu döngüde denemez; 6-4/6-5 "Transfer (giden)" = `transfer_cikis − transferDiff`, fark ayrı; 6-3'e açık
+  soru (yeniden mühürlenen alıcı). [plan §9.3, §18 madde 4](docs/planlar/surekli-stok.md).
 - **ST1-6 dilim 2a: dilim 2'nin üç ön koşulu** (5 Aralık; dal `st1-6-2a`; sürüm artmaz, göç yok; düğme ve günlük işin mühür adımı
   ayrı PR): gelen transferin maliyeti gönderenin mühürde saklanan çıkışından (`loadSealedTransferOuts`; durdurulup yeniden başlatılan
   gönderende dilim 1 koruması kalır); mühürlü döneme mal girişi, düzeltme, transfer ve iptal reddi, panel ve kasa ucu (tek tanım
@@ -66,7 +77,7 @@ AsilPOS deposunda değişiklik gerektiren her madde sahibin onayını bekler.
   bakar; mühürlü ayın sayımı personele kapalı. Bağımsız inceleme: alıcının mührü gönderenin yürüyüşünü kendi kesimine kadar okur,
   ret iletisi çift sayıma yönlendirmez (ikinci inceleme: giriş ve düzeltmede iki yön tek metin, transferde mühürlü şube ve öbür
   şubede ne girileceği), kasaya 400 `field: "donem"`; kalan **dördüncü ön koşul** (alıcı önce mühürlenince transfer değerleme
-  farkı satırı; gönderenin kapanış ayı alıcınınkinden sonra olan durum da, test E4) dilim 2b'den önce.
+  farkı satırı; gönderenin kapanış ayı alıcınınkinden sonra olan durum da, test E4) dilim 2b'den önce (yapıldı, yukarıda).
   [plan §18](docs/planlar/surekli-stok.md).
   - **[İkisi] Kasanın `donem` metni, dilim 2b'den önce** (kasa deposunda, sahibin onayıyla): panel mühürlü döneme tarihli kasa
     stok girişine 400 `field: "donem"` döner; kasa bugün "…girişi kabul etmedi (alan: donem)" gösterip kaydı kalıcı reddeder,

@@ -17,6 +17,7 @@ import { addDays, monthEnd, shiftMonth } from "@/lib/reminders";
 import { buildSiteLinkIndex, siteBranchOf } from "@/lib/site-sales/calc";
 import {
   buildPendingEntries,
+  closingCountOf,
   incompleteCountOf,
   invoiceIdOfRef,
   invoiceToStockState,
@@ -92,6 +93,16 @@ export async function loadLedgerPeriods(branchId: string, db: Pick<DB, "select">
  */
 export function branchStockModel(branchId: string) {
   return withBranchView({ stok_degeri: "sube", ortak_gider: "sube" }, () => loadModel({ scope: branchId }));
+}
+
+/**
+ * Açık dönemi kapatacak sayımın ayı (§10.1; mührün TEK tanımı, src/server/stok-defteri-muhur.ts sealLedgerPeriod de bunu
+ * kullanır): şubenin sayım kaydı olan aylarından açılış sayımından sonraki ilk TAM ay sonu sayımı, ayı bitmiş (`today`: iş
+ * günü). Yoksa null
+ */
+export function periodClosingCount(branchId: string, openingMonth: string, model: Pick<Model, "ds" | "stockSheet">, today: string): string | null {
+  const months = model.ds.stockCounts.filter((c) => c.branchId === branchId).map((c) => c.month);
+  return closingCountOf({ openingMonth, months, isComplete: (m) => sheetComplete(model.stockSheet(m)), today });
 }
 
 /**
@@ -181,8 +192,8 @@ export interface LedgerViewOptions {
   transferCosts?: boolean;
   /**
    * Dönemin en geç bu güne kadar okunması (YYYY-MM-DD; ST1-6 mühür: kapanış sayımının ayının son günü). Dönemin kendi son
-   * gününden (bugün ya da durdurulduğu gün) ileri gitmez. Verilince gelen transferin çıkan şubesinin yürüyüşü de bu kesimle
-   * okunur (verilmezse bugüne kadar)
+   * gününden (bugün ya da durdurulduğu gün) ileri gitmez. Verilince gelen transferin çıkan şubesinin açık yürüyüşü de HER ZAMAN
+   * bu kesimle okunur (çıkan şubenin sayım durumuna ve düğmeye basılan güne bakılmaz); verilmezse bugüne kadar
    */
   through?: string;
 }
@@ -242,14 +253,15 @@ export async function loadLedger(branchId: string, now: Date = new Date(), opts:
   // son alış fiyatı.
   // ST1-6 dilim 2a (§9.3): çıkan şubenin o günü mühürlüyse maliyet mühürde saklanan çıkıştan okunur (o gün çıkan şubenin
   // güncel yürüyüşünde yok; veritabanı okuması, özyineleme yok: `transferCosts: false` iç görünüm de bunu yapar). Kalanlar çıkan
-  // şubenin güncel döneminin yürüyüşünden; mühürde (`through` verildi) o yürüyüş de ALICININ kesimine kadar okunur: kesimden
-  // sonraki giriş çıkan şubenin yetmeyen çıkışını geriye dönük değerlemesin (fifo.ts kural 3). Gönderen sonra mühürlenince
-  // sakladığı çıkışın alıcının girişiyle tutması YALNIZ iki şubenin kapanış ayları aynıysa doğrudur: gönderen kendi kesimine
-  // kadar okur; sayımı eksikse (dönemi alıcınınkinden uzun) iki kesim arasındaki giriş yetmeyen çıkışı yine değerler ve iki
-  // saklı değer ayrılır (test E4; plan §9.3, §18 dördüncü ön koşul). Kesimsiz canlı okuma (Eldeki stok, kartlar) bugüne kadar
-  // okur, değişmedi.
+  // şubenin güncel döneminin yürüyüşünden. Mühürde (`through` verildi) o yürüyüş HER ZAMAN ALICININ kesimine kadar okunur:
+  // kesimden sonraki giriş çıkan şubenin yetmeyen çıkışını geriye dönük değerlemesin (fifo.ts kural 3). Kesim çıkan şubenin
+  // sayım durumuna göre seçilmez: seçim mührün sonucunu düğmeye basılan güne ve karşı şubenin o anki sayımına bağlardı (§18
+  // dördüncü ön koşul). Gönderen sonra mühürlenirken sakladığı çıkış alıcının dondurduğu girişten ayrılırsa (zincir, iki mühür
+  // arasında gönderenin dönemine geç kayıt, gönderenin dönemi daha uzun ya da sayımı sonradan silindi, tahmini fiyatla
+  // dondurulan giriş) çıkış alıcının saklı girişine sabitlenir, fark gönderenin mühründe "transfer değerleme farkı" satırında
+  // (sealLedger `transferPins`). Kesimsiz canlı okuma (Eldeki stok, kartlar) bugüne kadar okur, değişmedi.
   // Durdurulup yeniden başlatılan şubenin eski döneminin saklanan kaydı yoktur: o transfer tahmini kalır, alıcı şubenin mührü
-  // bekler (unreadableSourceTransfers). Alıcı gönderenden önce mühürlenince kalan açık plan §18 dördüncü ön koşul
+  // bekler (unreadableSourceTransfers)
   const transferCosts = new Map<number, number>();
   for (const [from, outs] of incoming ?? []) {
     const pairs = new Map([...outs].map(([inId, o]) => [inId, o.id]));

@@ -533,8 +533,8 @@ fiyatla kalır ve alıcı şubenin o dönemi mühürlenmez (`bekliyor`). Engel y
 malı bugünün tarihiyle yeniden girmek engeli kaldırmaz (eski transfer yerinde durur).
 
 Alıcı gönderenden ÖNCE mühürlenirse (bağımsız inceleme, 5 Aralık 2026): alıcının mührü gönderenin açık yürüyüşünü alıcının
-kesimine kadar okur (kesimden sonraki giriş gönderenin yetmeyen çıkışını geriye dönük değerlemesin) ve gönderenin kendi gelen
-transferini, varsa, saklı kayıttan okur (dilim 2a). Yine de gönderen sonra mühürlenince sakladığı çıkış alıcının dondurduğu
+kesimine kadar okur (kesimden sonraki giriş gönderenin yetmeyen çıkışını geriye dönük değerlemesin; her zaman, gönderenin
+sayım durumuna bakmadan: §18 madde 4) ve gönderenin kendi gelen transferini, varsa, saklı kayıttan okur (dilim 2a). Yine de gönderen sonra mühürlenince sakladığı çıkış alıcının dondurduğu
 girişten farklı çıkabilir: iki mühür arasında gönderenin dönemine geç fatura ya da düzeltme girerse, gönderenin çıkışı
 alıcıdan aynı dönemde gelmiş transferin katmanından düşüyorsa (alıcının mührü o katmanı tahmini fiyatla görür), ya da
 gönderenin kapanış ayı alıcınınkinden sonraysa (gönderenin sayımı eksik, dönemi uzun). Sonuncusu ikinci bağımsız incelemenin
@@ -544,7 +544,22 @@ Marina'nın dönemi Aralık; 15 Aralık Tuzla → Marina 1 KG, Tuzla'da 0,2 KG; 
 girişi 400 TL, Tuzla'nın saklı çıkışı 2480 TL, 2080 TL fark; kesimsiz okuma burada tutardı). **Karar (dördüncü ön koşul,
 §18):** gönderen, alıcıdan sonra mühürlenirken alıcının saklı girişi varsa çıkışını o donmuş değere sabitler; kendi FIFO
 değeriyle farkı ayrı bir "transfer değerleme farkı" satırı olarak saklar (toplam iki şubede korunur, fark görünür kalır;
-mühürlü dönem değişmez). Bu karar üç durumu da kapsar. Henüz uygulanmadı.
+mühürlü dönem değişmez). Bu karar üç durumu da kapsar. **Yapıldı** (dilim 2b'nin düğmesi ve kendiliğinden mührü henüz yok;
+nasıl yapıldığı §18 madde 4). Fark satırı şu durumlarda doğar (tam liste): zincir; iki mühür arasında gönderenin dönemine geç
+kayıt (fatura, mal girişi, düzeltme, gün sonu); gönderenin dönemi alıcınınkinden uzun (o ayın sayımı eksik ya da alıcının
+mühründen sonra silindi; E4 burada 2080 TL fark satırıdır); tahmini fiyatla dondurulan giriş (alıcının kesiminde yetmeyen parça
+ay sonu fiyatıyla göründü, gönderen sonra gerçek maliyetle yürür). Fark eksi ya da artı olabilir (gönderenin FIFO değeri
+alıcının dondurduğundan küçükse artı). İki şubede çıkış + giriş = 0; istisnalar: malzeme bir şubede izlenmiyor ya da yeniden
+sayılmalıysa o satır saklanmaz; miktarı tutmayan eş (uygulama yollarından oluşmaz, sunucu uyarı günlüğü yazar) ve yuvarlama
+düzeyindeki fark sabitlenmez.
+
+Alıcının mührünün gönderenin açık yürüyüşünü okuyacağı kesim seçilmez (ilk uygulamada gönderenin dönemi o ayda kapanmayacaksa
+bugüne kadar okunuyordu; bağımsız inceleme, 5 Aralık 2026, kaldırıldı): seçim mührün sonucunu düğmeye basılan güne ve karşı
+şubenin o anki sayım durumuna bağlıyordu. İnceleme deneyi: 15 Aralık Tuzla → Marina 1 KG, Tuzla'da 0,2 KG; Tuzla'nın Aralık
+sayımı eksik; 2 Ocak Tuzla'ya 2 KG @ 3 TL/gr; 3 Ocak Marina elle mühürlenir; 4 Ocak Tuzla'nın sayımı tamamlanır ve Tuzla
+mühürlenir. Seçimli kuralda Marina'nın Aralık mührüne Tuzla'nın Ocak fiyatı girer (saklı giriş 2480 TL; Tuzla'da +2080 TL
+transfer farkı); her zaman kesimle 400 / −400, fark satırı yok. "Bugüne kadar" okuma uzun dönemin de yalnız bir kısmını görür.
+İki şubenin toplamı iki kuralda da sabitlemeyle korunur; kalan her sapma gönderenin mühründe fark satırında görünür.
 
 ### 9.4 Düzeltme
 
@@ -829,9 +844,47 @@ panelin yayınını durdurmaz ama dilim 2b'den önce yapılır:
    **Karar:** gönderen, alıcıdan sonra mühürlenirken alıcının saklı girişi varsa çıkışını o donmuş değere sabitler; kendi FIFO
    değeriyle farkı ayrı bir "transfer değerleme farkı" satırı olarak saklar (toplam iki şubede korunur, fark görünür kalır;
    mühürlü dönem değişmez). Bu satır üç durumu da kapsar. Dilim 2b'nin kendiliğinden mührü ve düğmesi bu olmadan yayına
-   çıkmaz. **Henüz yapılmadı.** O PR için tasarım notu: açık gönderenin okunacağı kesim, gönderenin o ay için kesinleşmiş
-   kapanış sayımı varsa alıcının kesimi, yoksa bugüne kadar; amaç açık fark satırını küçültmek. Testler (E1, E4) bugünkü
-   farkı adlandırır ve `test.todo` doğru davranışı söyler (`tests/stok-defteri-muhur-transfer-db.test.ts`).
+   çıkmaz. **Yapıldı (5 Aralık 2026; göç yok, sürüm artmaz):**
+   - **Sabitleme:** gönderenin mührü döneminde çıkan transferlerin alıcı tarafında MÜHÜRDE saklı girişlerini okur
+     (`loadSealedTransferIns`) ve saf mühre verir (`sealLedger` `transferPins`, `pinTransferOuts`): saklanan çıkış (`ref`
+     `giris:<kimlik>`) alıcının donmuş girişinin eksisi olur; gönderenin FIFO değeriyle farkı aynı gün, aynı türde
+     (`transfer_cikis`), miktarsız, kaynağı `transfer-farki:giris:<kimlik>` olan ayrı satırdır. Yeni hareket türü açılmadı:
+     `stock_ledger_moves.kind`'ın CHECK kısıtı (göç 0110) yeni tür için göç isterdi; fark gönderenin transfer çıkışının değerinin
+     parçası olduğundan aynı tür ve ayırt edici kaynak doğru anlamı taşır. Gelen transferin maliyetini okuyanlar
+     (`loadSealedTransferOuts`, `transferCostsFrom`) kaynağı tam eşler ve yalnız eksi miktarlı satırı okur: fark satırı transfer
+     maliyeti sanılmaz (`isTransferDiffRef`).
+   - **Özet sürüm 2:** satırda ve toplamda `transferDiff` (transfer değerleme farkı). Türler aynen yürüyüşten: `transfer_cikis`
+     gönderenin FIFO değeridir (sabit çıkış + fark), transfer maliyeti `kinds.transfer_cikis − transferDiff`. Böylece gönderenin
+     özdeşlikleri aynen tutar (açılış + Σ türler = beklenen; beklenen + fark = kapanış; saklanan satırların türe göre toplamı =
+     özet; saklanan sayım farkı = özetteki fark) ve yürüyüş (katmanlar, kapanış, yeni açılış) değişmez. Sürüm 1 özeti aynen
+     okunur (alan yok, 0); `unreadableSourceTransfers` yalnız `lines[].recount`'a bakar.
+   - **Kesim seçimi yok:** alıcının mührü AÇIK gönderenin yürüyüşünü her zaman alıcının kesimiyle okur (dilim 2a'daki gibi;
+     `loadLedger` `through`). İlk uygulamadaki seçim (gönderenin dönemi o ayda kapanmayacaksa bugüne kadar) bağımsız incelemeyle
+     kaldırıldı: mührün sonucunu düğmeye basılan güne ve karşı şubenin o anki sayım durumuna bağlıyordu (deney ve rakamlar §9.3;
+     test E5); "bugüne kadar" okuma uzun dönemin de yalnız bir kısmını görür. İki şubenin toplamı iki kuralda da sabitlemeyle
+     korunur, kalan her sapma gönderenin mühründe fark satırında görünür. Kesim verilmeyen canlı okuma değişmedi.
+   - **Fark satırının doğduğu durumlar (tam liste):** zincir (E1); iki mühür arasında gönderenin dönemine geç kayıt (fatura, mal
+     girişi, düzeltme, gün sonu; S1, S2); gönderenin dönemi alıcınınkinden uzun, o ayın sayımı eksik (E4) ya da alıcının
+     mühründen sonra silindi (S4); tahmini fiyatla dondurulan giriş (alıcının kesiminde yetmeyen parça ay sonu fiyatıyla
+     göründü, gönderen sonra gerçek maliyetle yürür; S5). Fark eksi ya da artı olabilir (S5: gönderenin FIFO değeri alıcının
+     dondurduğundan küçük, +210 TL).
+   - **"İki şubede çıkış + giriş = 0"ın istisnaları:** malzeme bir şubede izlenmiyor ya da yeniden sayılmalı (o şubede satır
+     saklanmaz; sabitlenecek ya da sabitlenen değer yoktur); miktarı tutmayan eş (uygulama yollarından oluşmaz: `pinTransferOuts`
+     atlar, mühür `unpinnedTransferPeers` ile sunucuya uyarı günlüğü yazar) ve yuvarlama düzeyindeki fark sabitlenmez.
+   - **Eşzamanlı mühür:** mühür şubenin ve transfer ettiği şubelerin kilitlerini kimlik sırasıyla alır, kilidin içinde karşı
+     şubelerin saklı transfer satırlarının damgasına bakar (`transferCounterparts`); iki şube aynı anda mühürlenirse sonraki
+     `bekliyor` döner, yeniden denenince öbürünün saklı satırlarıyla hesaplar.
+   - Durdurulup yeniden başlatılan gönderende koruma aynen (alıcının mührü bekler). Fark satırının okunur adı "Transfer değerleme
+     farkı" (`moveSourceText`; bugün gösteren ekran yok). Testler: E1 (zincir, 360 TL fark satırı), E4 (kapanış ayları farklı,
+     520 / −520, −2080 TL fark satırı) ve E5 (sayım alıcının mühründen sonra tamamlanır, 800 / −800, fark yok)
+     `tests/stok-defteri-muhur-transfer-db.test.ts`; S1 geç fatura (Tuzla gönderen, kapanış ayları farklı, −2080 TL), S2 geç mal
+     girişi ve düzeltme (Marina gönderen, aynı ay, −1120 TL), S3 eşzamanlı mühür, S4 gönderenin sayımı sonradan silinir
+     (−420 TL), S5 artı fark (+210 TL) `tests/stok-defteri-muhur-transfer-farki-db.test.ts`; saf çekirdek, uyarı, okunur ad ve
+     400 senaryoluk tohumlu tarama `tests/stok-defteri-muhur-transfer-farki.test.ts`.
+   - **Sonraki dilimlere notlar:** dilim 2b'nin günlük işi okunamayan transferin `bekliyor`'unu (durdurulup yeniden başlatılan
+     gönderen) döngüde yeniden denememeli: kendiliğinden çözülmez, engel yalnız o transfer iptal edilince kalkar. Dilim 6-4'ün
+     Stok farkı ve 6-5'in mutabakat raporu "Transfer (giden)"i `kinds.transfer_cikis − transferDiff` olarak, transfer değerleme
+     farkını ayrı satırda gösterir (`kinds.transfer_cikis` farkı da içerir). Dilim 6-3'e açık soru aşağıda.
 
 5. **Kasanın `donem` iletisi** (ikinci bağımsız inceleme, 5 Aralık 2026; kasa deposunda, sahibin onayıyla; dilim 2b'den önce):
    panel mühürlü döneme tarihli kasa stok girişine 400 `field: "donem"` döner; kasa bugün "…girişi kabul etmedi (alan: donem)"
@@ -843,6 +896,11 @@ panelin yayınını durdurmaz ama dilim 2b'den önce yapılır:
 (`ingredients.count_from`), mühür denetimi (`staffSealedCountIssue`) ise tek şubeye bakar. Başka şubeye kilitli personel ya da
 yönetici, bir şubenin mühürlü ayına kalem ekleyebilir ve o ayın sayımı o şubede "eksik" görünebilir. 6-3'te "Sayım mühürden
 sonra değişti" ile birlikte ele alınır.
+
+**Dilim 6-3'ün ikinci açık sorusu** (transfer değerleme farkı, 5 Aralık 2026): gönderen alıcıdan sonra mühürlenince çıkışını
+alıcının o andaki saklı girişine sabitler. 6-3'ün "Yeniden mühürle"si alıcının saklı girişini değiştirirse gönderenin sabitlediği
+değer eskide kalır ve iki şubenin toplamı tutmaz. 6-3 bunu ele alır (ör. alıcıyı yeniden mühürlemek gönderenin o dönemini de
+yeniden mühürlemeyi gerektirir ya da fark ayrı satırla kapatılır).
 
 Sıra: ST1-1 → 2 → 3 → (4 ‖ 5) → 6 → 6b; 7 AS1 ile; 8 ve 9 sahibin isteğine. Her PR ayrı dal, YAPILACAKLAR.md ve
 docs/planlar/DEVAM.md'de kendi satırı; kullanıcıya dönük belge `docs/STOK-DEFTERI.md` ST1-1 ile açılır (Tahmini stok

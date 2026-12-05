@@ -13,8 +13,22 @@
  *   değeri ile yeni açılış değeri arasındaki ayrım "değerleme farkı"dır, gizlenmez (§10.2).
  *
  * Mühürlenen dönemin hareketleri (farksız yürüyüş + tek sayım farkı satırı) gün + malzeme + tür + kaynak başına tek satıra
- * toplanır ve saklanır (`stock_ledger_moves`); özet `summary`'ye yazılır. Satış gibi hareketler açık dönemde görünen değerleriyle
- * kalır; artı fark eksiği kapatınca eksik parçanın yeniden değerlenmesi farkın değerindedir. Mühürden sonra kaynakta olan değişiklik kapanmış dönemi değiştirmez (§4.4).
+ * toplanır ve saklanır (`stock_ledger_moves`); özet `summary`'ye yazılır. Satış gibi hareketler açık dönemde görünen
+ * değerleriyle kalır; artı fark eksiği kapatınca eksik parçanın yeniden değerlenmesi farkın değerindedir. Mühürden sonra
+ * kaynakta olan değişiklik kapanmış dönemi değiştirmez (§4.4).
+ * - **Transfer değerleme farkı (§9.3, §18 dördüncü ön koşul):** alıcının mührü gönderenin açık yürüyüşünü her zaman kendi
+ *   kesimiyle okur (kesim seçimi yok). Gönderen alıcıdan SONRA mühürlenirken alıcının saklı girişi olan transfer çıkışını o
+ *   donmuş değere sabitler (`transferPins`); kendi FIFO değeriyle farkı aynı türde (`transfer_cikis`), miktarsız, ayırt edici
+ *   kaynaklı (`transferDiffRef`) ayrı bir satır olarak saklar; özette `transferDiff`. Fark eksi ya da artı olabilir. Yürüyüş
+ *   (katmanlar, beklenen, kapanış) ve türlerin toplamı değişmez: aynı toplamın iki satıra bölünmüş gösterimi. Fark satırının
+ *   doğduğu durumların tam listesi: zincir (gönderenin çıkışı alıcıdan aynı dönemde gelmiş katmandan düşer; alıcının mührü o
+ *   katmanı tahmini fiyatla görür), iki mühür arasında gönderenin dönemine geç kayıt (fatura, mal girişi, düzeltme, gün sonu),
+ *   gönderenin dönemi alıcınınkinden uzun (o ayın sayımı eksik ya da sonradan silindi: kesimden sonraki giriş yetmeyen çıkışı
+ *   değerler), tahmini fiyatla dondurulan giriş (alıcının kesiminde yetmeyen parça ay sonu fiyatıyla göründü, gönderen sonra
+ *   gerçek maliyetle yürür; daha ucuz geç girişte fark artıdır). İki şubede çıkış +
+ *   giriş = 0; istisnalar: malzeme bir şubede izlenmiyor ya da yeniden sayılmalı (o satır saklanmaz, sabitlenecek ya da
+ *   sabitlenen değer yoktur); miktarı tutmayan eş (uygulama yollarından oluşmaz; sunucu uyarı günlüğü yazar,
+ *   `unpinnedTransferPeers`) ve yuvarlama düzeyindeki fark sabitlenmez.
  */
 import { shiftMonth, type StockSheet } from "@/lib/calc/engine";
 import type { Unit } from "@/lib/calc/types";
@@ -152,6 +166,58 @@ export interface QtyValue {
   value: number;
 }
 
+/** Transfer değerleme farkı satırının kaynağı: çıkan satırın kaynağına bağlı ("transfer-farki:giris:12") */
+export const transferDiffRef = (outRef: string) => `transfer-farki:${outRef}`;
+
+/**
+ * Saklı satır transfer değerleme farkı mı (`transfer_cikis` türünde, miktarsız): transfer maliyeti DEĞİLDİR. Gelen transferin
+ * maliyetini okuyanlar (loadSealedTransferOuts, transferCostsFrom) kaynağı tam eşleyerek ve yalnız eksi miktarlı satırı okur
+ */
+export const isTransferDiffRef = (ref: string | null | undefined): boolean => !!ref && ref.startsWith("transfer-farki:");
+
+/**
+ * Alıcının mühürde saklı girişleri (§9.3, §18 dördüncü ön koşul): gönderenin çıkan satırının kaynağı (`giris:<kimlik>`) →
+ * alıcının saklı `transfer_giris` satırının miktarı ve değeri (artı). Gönderen mühürlenirken bu çıkışlar o değere sabitlenir
+ */
+export type TransferPins = ReadonlyMap<string, QtyValue>;
+
+/** Çıkan miktar (eksi) alıcının saklı girişinin miktarını (artı) tutuyor mu: tutmayan eş sabitlenmez */
+const pinQtyMatches = (outQty: number, pinQty: number) => Math.abs(pinQty + outQty) <= 1e-6 * Math.max(1, Math.abs(outQty));
+
+/**
+ * Mührün saklanacak satırlarında miktarı alıcının saklı girişini tutmayan transfer çıkışları (saf): `pinTransferOuts` bunları
+ * sessizce sabitlemez (iki şubede çıkış + giriş = 0 o çiftte tutmaz). Uygulama yollarından oluşmaz (transferin iki satırı
+ * aynı miktarla yazılır); sunucu uyarı günlüğü yazar. Çıkışı saklanmayan eş (malzeme gönderende izlenmiyor ya da yeniden
+ * sayılmalı) burada yoktur: o durum beklenen istisnadır
+ */
+export function unpinnedTransferPeers(rows: readonly SealMoveRow[], pins: TransferPins): { ref: string; outQty: number; pinQty: number }[] {
+  const outQty = new Map<string, number>();
+  for (const r of rows) if (r.kind === "transfer_cikis" && r.ref && pins.has(r.ref)) outQty.set(r.ref, (outQty.get(r.ref) ?? 0) + r.qty);
+  return [...outQty].filter(([ref, q]) => !pinQtyMatches(q, pins.get(ref)!.qty)).map(([ref, q]) => ({ ref, outQty: q, pinQty: pins.get(ref)!.qty }));
+}
+
+/**
+ * Gönderenin hareketlerinde alıcının saklı girişi olan transfer çıkışlarını sabitler (saf): çıkışın değeri alıcının donmuş
+ * girişinin eksisi olur; FIFO değeriyle farkı aynı gün, aynı türde (`transfer_cikis`), miktarsız, `transferDiffRef` kaynaklı
+ * ayrı bir satırdır (eksi ya da artı). İkisinin toplamı FIFO değeridir: yürüyüş ve türlerin toplamı değişmez. Miktarı tutmayan
+ * eş (olmamalı; sunucu `unpinnedTransferPeers` ile uyarı yazar) ve yuvarlama düzeyindeki fark sabitlenmez. Girdi değişmez
+ */
+export function pinTransferOuts(moves: readonly LedgerMove[], pins: TransferPins): LedgerMove[] {
+  if (!pins.size) return [...moves];
+  const out: LedgerMove[] = [];
+  for (const m of moves) {
+    const pin = m.kind === "transfer_cikis" && m.ref ? pins.get(m.ref) : undefined;
+    const diff = pin ? m.value + pin.value : 0;
+    if (!pin || !pinQtyMatches(m.qty, pin.qty) || Math.abs(diff) <= 1e-6 * Math.max(1, Math.abs(pin.value))) {
+      out.push(m);
+      continue;
+    }
+    out.push({ ...m, value: -pin.value });
+    out.push({ date: m.date, kind: "transfer_cikis", qty: 0, value: diff, shortQty: 0, ref: transferDiffRef(m.ref!) });
+  }
+  return out;
+}
+
 /** Mühürlenen dönemin bir malzemesi (özetin satırı). Miktarlar malzemenin kendi biriminde; ekran `factor` ile çevirir */
 export interface SealLine {
   ingredientId: number;
@@ -161,8 +227,18 @@ export interface SealLine {
   countUnit: string;
   factor: number;
   opening: QtyValue;
-  /** Türe göre hareket toplamları (başlangıç ve sayım farkı hariç), farksız yürüyüşten: açılış + türler = beklenen */
+  /**
+   * Türe göre hareket toplamları (başlangıç ve sayım farkı hariç), farksız yürüyüşten: açılış + türler = beklenen. Saklanan
+   * satırların türe göre toplamıyla aynıdır: `transfer_cikis` transfer değerleme farkını da içerir (gönderenin FIFO değeri)
+   */
   kinds: Partial<Record<LedgerMoveKind, QtyValue>>;
+  /**
+   * Transfer değerleme farkı (sürüm 2; değer, miktarsız): `kinds.transfer_cikis.value`'nun transfer maliyeti OLMAYAN parçası.
+   * Gönderen alıcıdan sonra mühürlendi ve çıkışını alıcının saklı girişine sabitledi; kendi FIFO değeriyle farkı (eksi: FIFO
+   * değeri alıcının dondurduğundan büyük; artı: küçük). Transfer maliyeti = `kinds.transfer_cikis.value − transferDiff`
+   * (alıcının girişinin eksisi); raporlar "Transfer (giden)"i böyle, farkı ayrı gösterir. Sürüm 1 özetinde yok (0 say)
+   */
+  transferDiff?: number;
   /** Beklenen: dönem sonundaki defter bakiyesi, farktan önce (eksi olabilir) */
   expected: QtyValue;
   /** Sayılan miktar (dönemi kapatan sayım, kendi biriminde); sayılmadıysa ya da yeniden sayılmalıysa null */
@@ -198,8 +274,11 @@ export interface SealMoveRow {
 
 /** Dönem özeti (`stock_ledger_periods.summary`) */
 export interface LedgerSealSummary {
-  /** Biçimin sürümü (özet sonradan genişlerse eski mühürler ayırt edilsin) */
-  version: 1;
+  /**
+   * Biçimin sürümü (özet sonradan genişlerse eski mühürler ayırt edilsin). 2: satırda ve toplamda `transferDiff` (transfer
+   * değerleme farkı, §18 dördüncü ön koşul); 1'i okuyan yerler aynen okur (yalnız alan yok)
+   */
+  version: 1 | 2;
   openingMonth: string;
   closingMonth: string;
   startsOn: string;
@@ -229,6 +308,8 @@ export interface LedgerSealSummary {
     valuationDiff: number;
     /** İzlenmeyen malzemelerin yeni açılıştaki değeri */
     untrackedValue: number;
+    /** Transfer değerleme farkı (izlenen malzemeler; sürüm 2, sürüm 1'de yok): Σ satırların `transferDiff`'i */
+    transferDiff?: number;
   };
   /** "Olduğundan büyük görünebilir" uyarıları (§10.3): okuyucu verir, mühür olduğu gibi saklar */
   warnings: SealWarnings;
@@ -275,6 +356,8 @@ export function sealLedger(a: {
   /** İzlenmeyenler listesine hiç girmeyen malzemeler (su ve buz: miktar olarak izlenmez, §5.6) */
   ignore?: ReadonlySet<number>;
   warnings?: Omit<SealWarnings, "shortLines" | "recount" | "uncounted">;
+  /** Alıcının saklı girişleri: döneminde çıkan ve alıcı tarafında mühürlü girişi olan transferler (pinTransferOuts) */
+  transferPins?: TransferPins;
 }): LedgerSeal {
   const closingMonth = a.closing.month;
   const endsOn = sealEndsOn(closingMonth);
@@ -305,6 +388,10 @@ export function sealLedger(a: {
   }
   const after = onHand(a.opening, withDiff, a.currentUnit);
 
+  // Transfer değerleme farkı: alıcının saklı girişi olan çıkış o değere sabitlenir, fark ayrı satır (toplam aynı)
+  const pins = a.transferPins ?? new Map<string, QtyValue>();
+  const pinnedMoves = before.map((b) => pinTransferOuts(b.moves, pins));
+
   const nextOpening = openingFromSheet(a.closing, startsOnFor(closingMonth));
   const nextById = new Map(nextOpening.lines.map((l) => [l.ingredientId, l]));
   const tracked = new Set(a.opening.lines.map((l) => l.ingredientId));
@@ -321,11 +408,13 @@ export function sealLedger(a: {
     // Türler farksız yürüyüşten (beklenen de oradan): artı fark eksiği kapatınca farklı yürüyüşte satışın eksik parçası
     // farkın fiyatına döner; o yeniden değerleme farkın değerindedir (kapanış − beklenen), türlere ikinci kez girmez
     const kinds: Partial<Record<LedgerMoveKind, QtyValue>> = {};
-    for (const m of b.moves) {
+    let transferDiff = 0;
+    for (const m of pinnedMoves[i]) {
       if (m.kind === "baslangic" || m.kind === "sayim_farki") continue;
       const k = (kinds[m.kind] ??= { qty: 0, value: 0 });
       k.qty += m.qty;
       k.value += m.value;
+      if (isTransferDiffRef(m.ref)) transferDiff += m.value;
     }
     return {
       ingredientId: l.ingredientId,
@@ -335,6 +424,7 @@ export function sealLedger(a: {
       factor: l.factor,
       opening: { qty: o.qty, value: o.value },
       kinds,
+      transferDiff,
       expected: { qty: b.qty, value: b.value },
       counted: hasDiff ? c!.base : null,
       diff: hasDiff ? { qty: diffOf.get(l.ingredientId)!, value: l.value - b.value } : null,
@@ -369,7 +459,7 @@ export function sealLedger(a: {
     uncounted: lines.filter((l) => !l.recount && !counted.has(l.ingredientId)).length,
   };
   const summary: LedgerSealSummary = {
-    version: 1,
+    version: 2,
     openingMonth: a.opening.month,
     closingMonth,
     startsOn: a.opening.startsOn,
@@ -387,16 +477,17 @@ export function sealLedger(a: {
       nextOpeningValue: nextOpening.value,
       valuationDiff: sum((l) => l.valuation),
       untrackedValue: untracked.reduce((s, u) => s + u.next, 0),
+      transferDiff: sum((l) => l.transferDiff ?? 0),
     },
     warnings,
   };
-  // Saklanan satırlar özetle aynı yürüyüşten: farksız yürüyüşün hareketleri + değeri özetteki fark olan tek sayım farkı satırı
-  // (Σ satırlar = açılış + türler + fark = kapanış)
+  // Saklanan satırlar özetle aynı yürüyüşten: farksız yürüyüşün hareketleri (alıcının saklı girişi olan transfer çıkışı
+  // sabitlenmiş, farkı ayrı satır) + değeri özetteki fark olan tek sayım farkı satırı (Σ satırlar = açılış + türler + fark = kapanış)
   const stored = before.map((b, i) => {
     const d = lines[i].diff;
-    if (!d || Math.abs(d.qty) <= EPS) return b;
+    if (!d || Math.abs(d.qty) <= EPS) return { ingredientId: b.ingredientId, moves: pinnedMoves[i] };
     const diffMove: LedgerMove = { date: endsOn, kind: "sayim_farki", qty: d.qty, value: d.value, shortQty: 0, ref: countDiffRef(closingMonth) };
-    return { ingredientId: b.ingredientId, moves: [...b.moves, diffMove] };
+    return { ingredientId: b.ingredientId, moves: [...pinnedMoves[i], diffMove] };
   });
   return { closingMonth, endsOn, moves: sealMoveRows(stored), summary, nextOpening };
 }
