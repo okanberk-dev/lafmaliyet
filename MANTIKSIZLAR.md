@@ -18,6 +18,8 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Reçetesiz ürün sayısını belgeye yazmak | Belgelerde dört ayrı sayı vardı (6, 7, 15, 16) | Sayılar silindi; Ürünler › Reçete yok süzgeci esas | 4 Ara 2026 |
 | Kasa #291'i bu gece, Marina'nın kendiliğinden uygulamasından önce birleştirmek | İki inceleme "etkilemez" dedi ama sonucu okunamayan (Uzaktan oturumu kapalı) bir gece işleminden hemen önce canlı bulutu ve güncelleme kanalını değiştirmek gereksiz risk | Sabaha bırakıldı; kasalar yeni sürümle açıldığı görülünce birleşir | 4 Ara 2026 |
 | Panel #370'i 22:00 kod yasağına yetiştirmek için düzeltmesi yeniden incelenmeden birleştirmek | Canlı fiyata yazan iş; aceleyle birleşmez | Dar kapsamlı taze bağımsız inceleme 21:13'te ONAY verdi; pencere içinde 21:15'te birleşti (03:06 görevi iptal) | 4 Ara 2026 |
+| Gece tek satırlık bir not için üçüncü bir belge PR'ı açmak | Her belge PR'ı CI ve birleştirme bekletir; bilgi bir sonraki belge PR'ına sığar | Not günlüğe (DURUM.md) yazıldı, 5 Aralık sabahı belge PR'ında toplu işlendi | 5 Ara 2026 |
+| Veritabanı testlerinin yerel sonucuna güvenmek | Yerel deneme veritabanı geride (121 göçün 114'ü); sonuç yanıltıcı | İnceleme taze geçici veritabanıyla ya da CI'da yapılır | 5 Ara 2026 |
 
 ## 2. Mantıksızdı, şöyle yapıldı
 
@@ -25,7 +27,7 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | --- | --- | --- |
 | #363 bir düzeltmeydi ama sürümü özellik gibi artırıyordu (0.50.0) | Kurala göre 0.49.1 olacak; sonraki PR'lar özelliğe ya da düzeltmeye göre numaralanır | 4 Ara 2026 |
 | Devir sırası #362 → #363 → #364 → #366 idi; #363 inceleme düzeltmesine girdi | Ondan bağımsız olan #364 ve #366 önce birleştirildi | 4 Ara 2026 |
-| Kasa #291 "CI yeşil, birleşmeye hazır" görünüyordu | İnceleme, eski sürümlü kasalarda yanlış bir söz verdiğini buldu; olduğu gibi birleştirilmedi, önce düzeltiliyor | 4 Ara 2026 |
+| Kasa #291 "CI yeşil, birleşmeye hazır" görünüyordu | İnceleme, eski sürümlü kasalarda yanlış bir söz verdiğini buldu; olduğu gibi birleştirilmedi, önce düzeltildi | 4 Ara 2026 |
 | Sayaç eşiği belgelerde üç farklı değerdeydi | Tek eşik kaldı: sahibin son sözü, %95 | 4 Ara 2026 |
 | "Aynı anda en çok iki ajan" kuralı sahibin sonraki sözüyle çelişiyordu | Kural kaldırıldı; yerine "aynı dosyalara iki yazan düşmez" | 4 Ara 2026 |
 | Eski adları kaldıracak iş (L12) "en erken 4 Aralık" tarihine bağlıydı; asıl ön koşul kasaların sürümüydü | İş ikiye bölündü: birinci aşama şimdi, ikinci aşama iki kasa da yeni sürüme geçince | 4 Ara 2026 |
@@ -40,11 +42,14 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Bağlamı çok büyümüş ajana "main'i al" gibi mekanik iş vermek | Kısa brifli taze ajan açıldı | 4 Ara 2026 |
 | Birleştirme betiği yalnız belge değişen PR'da da CI'ın bitmesini bekliyor; belge PR'ı ~20 dakika bekledi | Kural değişmedi (CI yeşil olmadan birleşmez); belge PR'ı itilir itilmez arka planda bekletilip CI bitince birleştirildi | 4 Ara 2026 |
 | 23:07 görevi Marina sonucunu Uzaktan'dan okuyacaktı; oturum kapalıydı | Yönetim konsolundan yalnız kasa sürümü ve gün durumu okundu; sonuç sahibin girişine bırakıldı, parola girilmedi | 4 Ara 2026 |
+| 0.50.0 sürüm notundaki bir satır yanlış bilgi veriyordu; kural "bir sürüm başlığına yalnız o sürümü artıran PR satır yazar" diyor | Yanlışı bırakmak daha kötüydü: #372 o satırı yerinde, en az sözcükle düzeltti | 5 Ara 2026 |
+| Ajanlar CI'ı beklerken aynı uzun raporu üç kez gönderdi (boşa harcanan kullanım) | Ajan artık CI'ı beklemez, tek rapor verir; CI'ı ana oturum arka planda izler | 5 Ara 2026 |
 
 ## 3. Aday (karar bekliyor)
 
 | Ne | Neden şüpheli | Öneri |
 | --- | --- | --- |
 | Her PR'ın YAPILACAKLAR.md ve DEVAM.md'ye de satır eklemesi | Aynı bilgi dört yerde tutuluyor, üst üste PR'larda çakışma çıkarıyor; kuralın kimden geldiği belli değil | PR'da yalnız sürüm notu ve ilgili belge; YAPILACAKLAR ve DEVAM arşive. Şimdilik kural sürüyor |
+| Sürüm kuralı: `src/` değişen ama kullanıcının göreceği hiçbir şey değişmeyen PR | #373 sürüm artırmadı (CI uyarısı zorunlu değil; iki inceleme kabul etti); #374 planı "sürüm artar" dediği için 0.50.2 aldı | AGENTS.md'deki kurala "ekranda ya da davranışta değişiklik yoksa artmaz" cümlesi (sahibin kararı) |
 | Vercel planı | Bir belge "ücretsiz plan, karar bekliyor", öbürü "ücretli plan" diyor | Ana oturum plan adına bakar, tek satır kalır |
 | Sitedeki e-Arşiv belgesinde muhasebeciye yöneltilmiş sorular | Muhasebeci erişimi kalktı ama bu sorular gerçek muhasebeciyle ilgili | Sahip isterse silinir; şimdilik kaldı |
