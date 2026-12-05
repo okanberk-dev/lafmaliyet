@@ -148,7 +148,6 @@ const ASILPOS_SWITCH_COMMON: readonly string[] = [
   "Geç kasa raporu bu günden itibaren AsilPOS'un gün sonuyla girilir (gelmediyse yazarkasa Z fotoğrafıyla); kasa raporu girilmemiş günün ciro ve açık günü AsilPOS'un Z'sinden sayılır, gün yine \"rapor yok\" görünür.",
   "\"Kafe kapalıydı\" için bu günden itibaren AsilPOS'un satışlı gün sonu kanıttır: o gün kapalı onaylanamaz, işaretliyse kalkar.",
   "Ürün satışları bu günden itibaren AsilPOS'un gün sonlarından gelir: Satışlar, Tutarlılık, Ürünler, Analiz ve Genel bakış onları ay toplamı olarak sayar. Bu günden sonraki aylara yüklenen eski kasa ürün listesi sayılmaz (silinmez); geçiş ayında eski kasa ürün listesi geçiş gününden önceki günler içindir.",
-  "Satış tahmini bu günden itibaren kasa raporu girilmemiş günde AsilPOS'un Z toplamını, tatlı payı AsilPOS satışlarını da okur.",
   "Komisyon & hakediş bu günden itibaren her yemek kartının ve platformun satışını AsilPOS'un ödeme türlerinden kart kart alır (ödeme türünün kanalı AsilPOS'ta seçili olmalı); yazdığınız ekstre yine önce gelir.",
   "Ürün ikramı bu günden itibaren AsilPOS'ta işaretlenir: AsilPOS'un ikramları Tutarlılık'ın kayıtlı tüketimine, Zayi & ikram'a ve kasa e-postasına girer; gün sonu gelen günde panele girilmiş ürün ikramı sayılmaz, yenisi girilmez. Hammadde ikramı ve zayi panelde kalır.",
   "AsilPOS'tan gelen bu günden önceki günler deneme sayılır: Ayarlar'da görünür, hiçbir hesaba girmez.",

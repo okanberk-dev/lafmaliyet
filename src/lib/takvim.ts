@@ -1,5 +1,6 @@
 /**
- * Satış tahmininin Türkiye takvimi (saf; tests/satis-tahmini.test.ts). Resmî tatiller, bayramlar ve arifeler, Ramazan
+ * Türkiye takvimi (saf): kapalı gün akışı ve özel günler okur (satış tahmini için yazılmıştı, tahmin 4 Kasım 2026'da
+ * kalktı; takvim kaldı). Resmî tatiller, bayramlar ve arifeler, Ramazan
  * ayı ve MEB okul tatilleri; tarihler "YYYY-MM-DD", hafta günü Date.UTC ile (saat dilimi ve yaz saati yok). Tablo
  * elle tutulur: resmî tatiller ve bayramlar 2028 sonuna, okul tatilleri 2026–2027 öğretim yılına kadar. Yeni yıl ve MEB
  * takvimi nasıl eklenir: docs/OZEL-GUNLER.md › Kod. Kaynaklar CALENDAR_SOURCES'ta.

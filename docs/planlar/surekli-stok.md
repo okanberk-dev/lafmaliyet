@@ -1020,6 +1020,10 @@ kasasında kurulu ve bağımsız inceleme.
   hareket ekleme yalnız `sayim_farki` ve izinle, ya da dönem aynı işlemde eklendiyse (geri yükleme; AFTER INSERT tetiği
   `stok_defteri.eklenen_donem_<id>` işlem içi ayarını yazar). `seal_inputs` yalnız açık → mühürlü geçişinde boştan doluya.
   Durduruldu'dan her durum geçişi reddedilir.
+  **0123 notu:** `eklenen_donem` işareti ve AFTER INSERT tetiği 0123'te kaldırıldı (aynı işlemde elle de verilebiliyordu).
+  Geri yükleme istisnası artık dönem satırının `created_txid`'ine dayanır (BEFORE INSERT tetiği yazar, elle verilemez, sonra
+  değişmez). 0123 ayrıca fotoğrafsız mührü, son olmayan dönemin yeniden mührünü ve aynı işlemde eklenmemiş dönemin silinmesini
+  reddeder. Ayrıntı: [STOK-DEFTERI.md §10d › Veritabanı güvencesi](../STOK-DEFTERI.md#veritabanı-güvencesi-0122-0123).
 - **Sabah işi:** hesabın okuma hatası `SEAL_READ_FAILED_TEXT`; veritabanı hatası (ya da beklenmeyen hata) uygulamanın hata
   kaydına `jobErrorEntry` ile (yalnız SQL, parametre yok).
 - Testler: `tests/stok-defteri-yeniden-muhur.test.ts` (saf: asıl eşitlik, yalnız değişen, fotoğraf ve bugünkü değerleme,

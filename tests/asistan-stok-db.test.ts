@@ -251,7 +251,7 @@ describe("asistanın stok araçları: veritabanında", { skip: !SERVER_URL && "A
     // Arada Marina'nın Kasım dönemi mühürlenir (Kasım sayımıyla), yeni dönem 1 Aralık'tan açılır
     await db
       .update(s.stockLedgerPeriods)
-      .set({ status: "muhurlu", closingCountMonth: "2026-11", sealedAt: new Date(), sealedBy: "test" })
+      .set({ status: "muhurlu", closingCountMonth: "2026-11", sealInputs: { version: 1, walk: [], sheet: [], movedUntracked: [] }, sealedAt: new Date(), sealedBy: "test" })
       .where(and(eq(s.stockLedgerPeriods.branchId, "marina"), eq(s.stockLedgerPeriods.status, "acik")));
     await db.insert(s.stockLedgerPeriods).values({ branchId: "marina", openingCountMonth: "2026-11", startsOn: "2026-12-01", status: "acik", createdBy: "test" });
     const before = (await entryRows()).length;

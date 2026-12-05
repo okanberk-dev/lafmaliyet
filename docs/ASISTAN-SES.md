@@ -103,7 +103,7 @@ verilen şube aracın içinde çözülür; müdürde kapı adı şubenin kimliğ
 | `zayi` | Zayi / ikram kayıtları | En çok 31 gün; türüne göre kayıt sayısı ve en çok giden 10 kalem (ad, miktar, birim). Kaydı giren, gerekçe ve not yok |
 | `onaylar_bekleyen` | Bugün'ün Onaylar satırının sayımı, reçete ve fiyat önerileri | Türüne göre sayı ve en eskisinin günü (İstanbul günü); müdüre yalnız şubesinin kasa ve zayi istekleri. İsteyen ve gerekçe yok |
 | `hatirlaticilar` | Ödemeler'in listesi (yalnız hatırlatıcı satırları) | Yöneticiye kira ve fatura hatırlatıcıları ad, tutar, vadeyle; maaş, vergi, ödeme, diğer yalnız türüne göre sayı. Müdüre yalnız şubesinin hatırlatıcıları, yalnız sayı |
-| `ozel_gunler` | Özel günlerin okuması (ekran 4 Aralık 2026'da kalktı, satırlar duruyor; panel adresi Kasa raporu › kapalı günler) | Tarih, tür, satış tahminine etki, şube. Başlık ve not yok (kişinin yazdığı metin) |
+| `ozel_gunler` | Özel günlerin okuması (ekran 4 Aralık 2026'da kalktı, satırlar duruyor; panel adresi Kasa raporu › kapalı günler) | Tarih, tür, girilmiş etki yüzdesi, şube. Başlık ve not yok (kişinin yazdığı metin) |
 | `neden_dustu` | Kasa raporları ve AsilPOS'un gün gün ürün satışı | Aşağıda |
 
 **`neden_dustu(donem, olcu)`**: dönemi (`gun`: geçen haftanın aynı günü; `hafta`: önceki 7 gün; `ay`: ayın başından o
