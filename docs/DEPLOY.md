@@ -691,7 +691,8 @@ DATABASE_URL="<neon bağlantı adresi>" npm run db:reset -- --onay=<sunucu adı>
 ## 8. Plan ve günlükler (Vercel Pro)
 
 Ekip Vercel'in ücretli **Pro** planında (5 Aralık 2026'da Vercel'in faturalama kaydından okundu; 26 Ekim 2026 denetiminde
-(E-67) plan Hobby'ydi, ticari kullanım şartı sorunu Pro ile kalktı). Aşağıdaki sınırlar Hobby döneminde yazıldı ve panel
+(E-67) plan Hobby'ydi; Hobby kişisel ve ticari olmayan kullanım içindir, bu sorun Pro ile kalktı; sahibe soru 10 böylece
+yanıtlandı, `docs/planlar/KALAN-ISLER.md`). Aşağıdaki sınırlar Hobby döneminde yazıldı ve panel
 bunlara göre kuruldu; Pro'da hangisinin gevşediği tek tek doğrulanmadı. Panelin davranışı plana bağlı değil: sınır
 gevşese de aynı çalışır.
 

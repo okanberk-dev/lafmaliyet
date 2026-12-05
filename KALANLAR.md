@@ -152,7 +152,8 @@ Her iş: uygula → (gerekirse) bağımsız inceleme → düzelt → fark okunur
 beklemez, tek rapor verir; CI'ı ana oturum izler. Effort: koordinasyon ve salt okuma medium, canlıya/paraya/stok değerine
 dokunan iş high, inceleme xhigh.
 
-**Şimdi sürenler:** panel #392 (bağımsız inceleme → düzeltme → 0.54.1 → birleştir).
+**Şimdi sürenler:** panel #392. Bağımsız inceleme engel buldu: menüde olmayan ya da bağı çözülüp başka kaleme yeniden
+bağlanan üründe Marina yine ana fiyata düşüyor. Düzeltme turunda; sonra dar yeniden bakış → 0.54.1 → birleştir.
 
 **Pazartesi 7 Aralık 08:00'den sonra, sırayla (alt ajana verilir):**
 
@@ -168,6 +169,7 @@ dokunan iş high, inceleme xhigh.
 | 8 | P6: sabit listeler ekrandan düzenlenebilsin (DEVAM › P6) | orta | medium | Göçlü |
 | 9 | AS1-3 asistan işlem dalgası (`docs/planlar/asistan-2.md`) · PEL-3b asistana dosya ekleme, yalnız yönetici · L9-b ölü yollar (`docs/planlar/SADELESTIRME.md` §A) | büyük · küçük–orta · orta | high · high · medium | PEL-3b'de dosya üçüncü tarafa gider: bağımsız inceleme |
 | 10 | ŞUBE-SABİTLE'nin siteye toplu yazımı | orta | high | #392 girdikten sonra (aynı fiyat alanı) |
+| 11 | Siteye bağlamada fiyat işleri (#392'nin kapsamı dışı, ana dalda da var): (a) bağsız üründe Tuzla'nın panelde kendi fiyatı varsa bağlanınca Tuzla sitenin tabanını alıyor (örnek: 90 ₺ → 95 ₺); (b) iki boylu üründe yalnız bir boy bağlanınca panelde kalan boy Marina'da yanlış fiyattan satıyor (örnek: 140 yerine 120 ₺; kalem bölünmesi); (c) bağlanınca ileri tarihli panel fiyat satırları kullanıcıya söylenmeden siliniyor | orta | high | Para; bağımsız inceleme. #392 girdikten sonra; sahibe sorular 10–11'in yanıtına bakar |
 | son | L9-d büyük dosyaları bölme (`engine.ts`, `schema.ts`) | büyük | medium | En sona; çakışma çok |
 
 **Sahibin yanıtını bekleyen işler** (soru §5 › Sahibe sorular): MK4-b2 → b3 → b4 (ModPOS tablolarının kopyası; ön adım taze tam
@@ -224,6 +226,11 @@ ModPOS ürünleri ay ay ve Tuzla geçmiş cirosu (Uzaktan › Raporlar).
 8. AsilPOS Uzaktan'a giriş: Marina'nın gece ikiz düzeltmesinin sonucu okunacak; Marina'daki 16 yerel Kenya kopyası satıştan
    kalksın mı (öneri: evet).
 9. Kasada gözünüze batan somut bir tasarım kusuru var mı? Varsa gösterin, düzeltilir.
+10. Bir ürün siteye bağlanınca Marina kendi fiyatında kalır, Tuzla sitedeki fiyatı alır. Sitedeki fiyat ile paneldeki ana fiyat
+    farklıysa iki şube ayrışır (örnek: Tuzla 100, Marina 95). İstenen bu mu? (Öneri: evet; "Marina fiyatları şimdiki gibi
+    kalsın" kuralıyla tutarlı.)
+11. Marina'nın bir boyda kendi fiyatı varsa, ürün bağlanınca öbür boyu da o günkü fiyatında sabitlenir ve artık Tuzla'yı
+    izlemez. İstenen bu mu? (Öneri: evet, aynı kural.)
 
 **ACİL, güvenlik**
 - **Üç depo herkese açık:** `lafmaliyet`, `lafpos`, `laffogato` 4 Ara akşamı hâlâ PUBLIC (`gh repo view … --json visibility` ile
