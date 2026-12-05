@@ -4,9 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.55.5 (6 Aralık 2026)
+## 0.55.6 (6 Aralık 2026)
 
 - AsilPOS'a geçiş gününü seçerken çıkan onay penceresi artık kaldırılmış satış tahmininden söz etmiyor; yalnız bugün gerçekten değişenleri sayıyor.
+
+## 0.55.5 (6 Aralık 2026)
+
+- Mühürlü stok dönemlerinin koruması sıkılaştı: mühürlü bir döneme sonradan hareket eklemenin kalan bir yolu kapandı; girdi fotoğrafı olmadan mühür yazılması ve son mühürlü dönemden önceki bir dönemin yeniden mühürlenmesi artık veritabanı tarafından da reddediliyor. Ekranda ve olağan mühür, yeniden mühür ve yedekten geri yükleme akışlarında bir değişiklik yok.
 
 ## 0.55.4 (5 Aralık 2026)
 
