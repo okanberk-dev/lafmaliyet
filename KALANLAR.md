@@ -1,4 +1,4 @@
-# Kalanlar (5 Aralık 2026, 11:25)
+# Kalanlar (5 Aralık 2026, 12:32)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §4'teki sıradan devam et.
 Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır (§2). Tarihçe burada tutulmaz:
@@ -29,15 +29,16 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 `df -h`). `gh` ve `vercel` bu Mac'te açık (kapsam `okans-projects-fcf7250e`); yerel Postgres `postgres://localhost/postgres`
 (canlı kopya `lm_yedek_prova`). Kasada ayrıca `AGENTS.md`, `docs/KALANLAR.md`; sitede CLAUDE.md › Çalışma Kuralları.
 
-## 1. Durum (5 Aralık 2026, 11:25)
+## 1. Durum (5 Aralık 2026, 12:32)
 
-**Sürümler:** panel main **0.54.0** (göç 0121); kasa main ve güncelleme kanalı **0.33.3**; site **0.8.1**; lafmobil #52.
-Ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde. 0.54.0'ın canlı doğrulaması günlükte (DURUM.md).
+**Sürümler:** panel main **0.54.1** (göç 0121); kasa main ve güncelleme kanalı **0.33.3**; site **0.8.1**; lafmobil #52.
+Ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde. 0.54.0 ve 0.54.1'in canlı doğrulaması günlükte (DURUM.md).
 
 **Bugün birleşenler:** panel #383 (stok mührü 2b, 0.51.0), #387 (gün sonu e-postaları WhatsApp metninin düzeninde, 0.52.0),
-#391 (asistanın stok araçları, 0.53.0), #390 (mühürlü dönem koruması 6-3a, 0.54.0), belgeler #384–#386, #388 (KS1 tasarımı),
+#391 (asistanın stok araçları, 0.53.0), #390 (mühürlü dönem koruması 6-3a, 0.54.0), #392 (bağlarken Marina'nın kendi fiyatı korunur,
+0.54.1), belgeler #384–#386, #388 (KS1 tasarımı),
 #389 (hesap sözleşmesi yeni adla); kasa #291 (0.33.1), #292 (0.33.2), #293 ("Kısmen ödendi" fuşya, 0.33.3), #294 (hesap
-sözleşmesi), #295 (kasa KALANLAR sadeleşti).
+sözleşmesi), #295 (kasa KALANLAR sadeleşti), #296 (kasa KALANLAR öğle durumu).
 
 **Kasalar (ayrı ayrı; Yönetim konsolundan son okuma 5 Ara 10:39; kanalın son sürümü 0.33.3):**
 
@@ -46,17 +47,11 @@ sözleşmesi), #295 (kasa KALANLAR sadeleşti).
 | Tuzla | **0.33.0** | "Otomatik"; 0.33.3 istendi (10:39) | Gün açık, çevrimiçi. Gün kapanınca kurar; akşam Konsol'dan okunur |
 | Marina | **0.33.0** | "Otomatik"; 0.33.3 istendi (10:36) | Gün açık, çevrimiçi. Gün kapanınca kurar; akşam Konsol'dan okunur. Gece kendiliğinden uygulanan ikiz düzeltmesinin **sonucu hâlâ okunamadı** (Uzaktan oturumu kapalı) |
 
-**Açık PR'lar** (bu belge PR'ları dışında; devralan `gh pr view` ile doğrular):
-
-| Depo | PR / dal | Ne | Durum |
-| --- | --- | --- | --- |
-| panel | #392 `marina-baglama-fiyat` (girince 0.54.1) | Ürünü siteye bağlarken Marina'nın kendi panel fiyatı ana fiyata düşmesin; yazılamazsa bağlanmaz | Bağımsız incelemede. GEÇİŞ Marina'nın ön koşulu |
-
-Kasada açık PR yok.
+**Açık PR'lar:** yok (panel ve kasa; bu belge PR'ı dışında, devralan `gh pr list` ile doğrular).
 
 **Oturumlar:** AsilPOS Uzaktan oturumu **kapalı** (parola sahipte; ajan girmez). Yönetim konsolu oturumu açık (kasa
 güncellemesi oradan; konsol hesabının panele girişi yok). Durum e-postası Chrome'da Gmail bağlı olmadığı için gönderilemiyor.
-Haftalık sayaç %91 (eşik %95; yenilenme 7 Aralık Pazartesi 08:00): büyük işler o saate bırakıldı. Oturuma bağlı kurulu
+Haftalık sayaç %91 (eşik %99; yenilenme 7 Aralık Pazartesi 08:00): büyük işler o saate bırakıldı. Oturuma bağlı kurulu
 görevler oturum kapanınca ölür, halef yeniden kurar.
 
 ## 2. Kurallar (sahibin)
@@ -119,11 +114,11 @@ görevler oturum kapanınca ölür, halef yeniden kurar.
   önce gerçekten bir şeyi koruyor mu diye bakılır.
 
 **Sayaç, ajanlar, makine**
-- **Sayaç eşiği (sahip, 4 Ara 09:2x): 5 saatlik ya da haftalık sayaç %95** olunca: (1) bütün ajanlar güvenli noktada durur, yarım
+- **Sayaç eşiği (sahibin 5 Aralık sözü): haftalık sayaç %99, 5 saatlik sayaç %95** olunca: (1) bütün ajanlar güvenli noktada durur, yarım
   iş "ARA KAYIT (yarım)" commit'iyle PR'da kalır; (2) yeşil ve incelenmiş PR'lar birleşir (panelde 22:00–03:00 yasağı sürer);
   (3) iki şubeye kasa güncellemesi gönderilir; (4) bu dosya güncellenip main'e girer; (5) durum e-postası; (6) yenilenme
   saatinden ~3 dakika sonraya kendiliğinden devam görevi kurulur.
-- **Durum e-postası:** toplu birleştirme bitince ve %95'te info@hizlakirala.com'a sade Türkçe özet, Chrome'daki Gmail'den;
+- **Durum e-postası:** toplu birleştirme bitince ve sayaç eşiğinde info@hizlakirala.com'a sade Türkçe özet, Chrome'daki Gmail'den;
   Chrome bağlı değilse atlanır ve günlüğe yazılır.
 - **Ajanlar (sahip, 4 Ara 19:4x):** işi **Opus 5.5 alt ajanları** yapar, eforu ana oturum seçer. Ana oturum (Fable 5.2) iş
   yapmaz: yalnız denetler, farkı okur ve birleştirir. İstenildiği kadar alt oturum açılabilir; ama aynı depoda aynı dosyalara
@@ -152,8 +147,7 @@ Her iş: uygula → (gerekirse) bağımsız inceleme → düzelt → fark okunur
 beklemez, tek rapor verir; CI'ı ana oturum izler. Effort: koordinasyon ve salt okuma medium, canlıya/paraya/stok değerine
 dokunan iş high, inceleme xhigh.
 
-**Şimdi sürenler:** panel #392. Bağımsız inceleme engel buldu: menüde olmayan ya da bağı çözülüp başka kaleme yeniden
-bağlanan üründe Marina yine ana fiyata düşüyor. Düzeltme turunda; sonra dar yeniden bakış → 0.54.1 → birleştir.
+**Şimdi sürenler:** yok.
 
 **Pazartesi 7 Aralık 08:00'den sonra, sırayla (alt ajana verilir):**
 
@@ -190,7 +184,7 @@ ModPOS ürünleri ay ay ve Tuzla geçmiş cirosu (Uzaktan › Raporlar).
 
 | İş | Bekliyor |
 | --- | --- |
-| **GEÇİŞ Marina** ("Menüyü tamamen panelden al", yalnız Marina; geri alma "Menüyü yine siteden al") | **#392 (Marina fiyat düzeltmesi) birleşmiş olmalı.** Beş ölçüt: (a) "Yalnız sitede" 0 ✓, (b) "Şubesiz" 0 ✓, (e) fiyat iki kasada ≤ 5 dk ✓ (4 Ara 17:4x); (d) ikiz engeli yok: Marina İKİZ-OTO sonucu + 16 Kenya kopyası kararı (şube sayfası "99 engel"); (c) ölçülecek |
+| **GEÇİŞ Marina** ("Menüyü tamamen panelden al", yalnız Marina; geri alma "Menüyü yine siteden al") | Marina fiyat düzeltmesi ✓ (#392, 0.54.1). Beş ölçüt: (a) "Yalnız sitede" 0 ✓, (b) "Şubesiz" 0 ✓, (e) fiyat iki kasada ≤ 5 dk ✓ (4 Ara 17:4x); (d) ikiz engeli yok: Marina İKİZ-OTO sonucu + 16 Kenya kopyası kararı (şube sayfası "99 engel"); (c) ölçülecek |
 | GEÇİŞ Tuzla | Marina panelde 1–2 gün sorunsuz; P5-Ş1-b tamam (0.50.0) |
 | Ş-E5 (uygulamada şube ayrımı), S7 / Ş-E12 (Marina'da online sipariş) | İki GEÇİŞ'ten sonra; mobilde şube menülü mağaza derlemesi sahibin hesabından |
 | B1 bağlantısız akışlar envanteri (`docs/planlar/baglantisiz-akislar.md`, yazılacak) | GEÇİŞ Marina'dan sonra |

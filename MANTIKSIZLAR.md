@@ -36,7 +36,7 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | #363 bir düzeltmeydi ama sürümü özellik gibi artırıyordu (0.50.0) | Kurala göre 0.49.1 olacak; sonraki PR'lar özelliğe ya da düzeltmeye göre numaralanır | 4 Ara 2026 |
 | Devir sırası #362 → #363 → #364 → #366 idi; #363 inceleme düzeltmesine girdi | Ondan bağımsız olan #364 ve #366 önce birleştirildi | 4 Ara 2026 |
 | Kasa #291 "CI yeşil, birleşmeye hazır" görünüyordu | İnceleme, eski sürümlü kasalarda yanlış bir söz verdiğini buldu; olduğu gibi birleştirilmedi, önce düzeltildi | 4 Ara 2026 |
-| Sayaç eşiği belgelerde üç farklı değerdeydi | Tek eşik kaldı: sahibin son sözü, %95 | 4 Ara 2026 |
+| Sayaç eşiği belgelerde üç farklı değerdeydi | Tek eşik kaldı: sahibin son sözü, %95. 5 Aralık: sahip haftalığı %99 yaptı (5 saatlik %95 kalır) | 4 Ara 2026 |
 | "Aynı anda en çok iki ajan" kuralı sahibin sonraki sözüyle çelişiyordu | Kural kaldırıldı; yerine "aynı dosyalara iki yazan düşmez" | 4 Ara 2026 |
 | Eski adları kaldıracak iş (L12) "en erken 4 Aralık" tarihine bağlıydı; asıl ön koşul kasaların sürümüydü | İş ikiye bölündü: birinci aşama şimdi, ikinci aşama iki kasa da yeni sürüme geçince | 4 Ara 2026 |
 | Muhasebeciye ait işler ve sorular listede duruyordu; erişim kaldırılmıştı | Silindi; kesinti sorusu sahibe taşındı, asistana dosya ekleme yalnız yöneticiye | 4 Ara 2026 |
