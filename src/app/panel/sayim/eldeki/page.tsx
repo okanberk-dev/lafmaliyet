@@ -35,12 +35,15 @@ import {
   PENDING_ENTRY_LABEL,
   pendingEntryCount,
   pendingTotals,
+  resealConfirmText,
+  resealStateText,
   sealButtonIssue,
   sealConfirmText,
   sealStateText,
   STOCK_LEDGER_PATH,
   STOCK_PERIOD_PATH,
   type InvoiceInfo,
+  type LedgerResealState,
   type LedgerSealState,
   type OnHandLine,
   type OpeningExtra,
@@ -54,7 +57,7 @@ import { listBranches } from "@/server/branches";
 import { loadLedgerView, type LedgerView } from "@/server/data/stok-defteri";
 import { lineAiPage, type LineAiPage } from "@/server/invoice-line-ai";
 
-import { AcceptInvoiceButton, PullInvoicesButton, SealLedgerButton, StartLedgerButton, StopLedgerButton, UndoZeroFillButton, ZeroRemainingButton } from "./ledger-actions";
+import { AcceptInvoiceButton, PullInvoicesButton, ResealLedgerButton, SealLedgerButton, StartLedgerButton, StopLedgerButton, UndoZeroFillButton, ZeroRemainingButton } from "./ledger-actions";
 
 export const metadata: Metadata = { title: "Eldeki stok" };
 // Bekleyen girişler'deki "Öner" ve "Hepsini tara" bu sayfanın sunucu eylemiyle yapay zekâ çağırır (Haiku 20 sn + Opus 30 sn)
@@ -154,8 +157,9 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
   // düzeyindedir, yukarıdaki personel dalında kalır; öteki yalnız-yönetici ekranları gibi tek kapı `user.role`); eylem ayrıca
   // requireAdmin. Kapatan sayım varken kart Malzemeler'in üstünde (yapılacak iş), yoksa en altta
   const lastSealed = lastSealedNote(view.periods);
-  const sealCard = view.seal || lastSealed ? <SealCard branchId={branch.id} name={name} seal={view.seal} lastSealed={lastSealed} /> : null;
-  const sealDue = view.seal?.closingMonth != null;
+  const sealCard = view.seal || lastSealed ? <SealCard branchId={branch.id} name={name} seal={view.seal} lastSealed={lastSealed} reseal={view.reseal} /> : null;
+  // Sayım mühürden sonra değiştiyse (6-3b) kart da yapılacak iştir: Malzemeler'in üstünde
+  const sealDue = view.seal?.closingMonth != null || view.reseal !== null;
 
   const startCard = !open ? (
     <Card>
@@ -298,8 +302,21 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
  * ne zaman kesinleşip günlük işin ne zaman kendiliğinden mühürleyeceği ve şubenin son mühürlü dönemi (hangi aylar, ne zaman,
  * elle mi kendiliğinden mi). Rakam yok (pencerede yalnız bekleyen kayıtların sayısı). Personel ve müdür bu kartı görmez
  */
-function SealCard({ branchId, name, seal, lastSealed }: { branchId: string; name: string; seal: LedgerSealState | null; lastSealed: string | null }) {
+function SealCard({
+  branchId,
+  name,
+  seal,
+  lastSealed,
+  reseal,
+}: {
+  branchId: string;
+  name: string;
+  seal: LedgerSealState | null;
+  lastSealed: string | null;
+  reseal: LedgerResealState | null;
+}) {
   const confirm = seal?.closingMonth ? sealConfirmText({ branch: name, state: { ...seal, closingMonth: seal.closingMonth } }) : null;
+  const resealConfirm = reseal ? resealConfirmText({ branch: name, state: reseal }) : null;
   return (
     <Card>
       <CardHeader
@@ -320,11 +337,28 @@ function SealCard({ branchId, name, seal, lastSealed }: { branchId: string; name
           ) : undefined
         }
       />
-      {lastSealed ? (
-        <CardContent className="text-[13px] text-ink-mute">
-          <p>
-            Son mühürlü dönem: <span className="text-ink">{lastSealed}</span>
-          </p>
+      {lastSealed || reseal ? (
+        <CardContent className="space-y-3 text-[13px] text-ink-mute">
+          {lastSealed ? (
+            <p>
+              Son mühürlü dönem: <span className="text-ink">{lastSealed}</span>
+            </p>
+          ) : null}
+          {/* "Sayım mühürden sonra değişti" (ST1-6 dilim 6-3b): saklı özet bugünkü sayımla karşılaştırılır; kendiliğinden yeniden mühür yok */}
+          {reseal && resealConfirm ? (
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <Notice tone="warn" size="sm" title="Sayım mühürden sonra değişti" text={resealStateText(reseal)} />
+              <ResealLedgerButton
+                branchId={branchId}
+                branchName={name}
+                periodId={reseal.periodId}
+                changeKey={reseal.key}
+                issue={reseal.issue}
+                title={resealConfirm.title}
+                lines={resealConfirm.lines}
+              />
+            </div>
+          ) : null}
         </CardContent>
       ) : null}
     </Card>

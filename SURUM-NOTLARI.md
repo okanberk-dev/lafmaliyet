@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.55.0 (5 Aralık 2026)
+
+- Stok dönemi mühürlendikten sonra yönetici o ayın sayımını düzeltirse Eldeki stok'taki Dönem mührü kartı bunu söylüyor ve "Yeniden mühürle" düğmesiyle düzeltme deftere geçiyor: yalnız sayımı değişen kalemlerin sayım farkı ve sonraki dönemin açılışı düzeliyor, eski kayıtlar değişmiyor, önceki rakamlar saklanıyor. Yalnız şubenin son mühürlü dönemi yeniden mühürlenebiliyor; personel bu kartı görmüyor.
+- Stok mührü artık hesabın dayandığı rakamları da saklıyor; bu sürümden önce mühürlenen dönem yeniden mühürlenemiyor. Mühürlü stok dönemine yeniden mühür dışında kayıt eklenemiyor, durdurulan dönem yeniden açılamıyor.
+- Sabah işinde stok mührü veriyi okurken hata alırsa satır artık "veri okunamadı; hiçbir şey yazılmadı" diyor ve hata, Hata kaydı'na da düşüyor.
+
 ## 0.54.3 (5 Aralık 2026)
 
 - Paraşüt eşitlemesi bir faturayı yeniden yazarken aynı anda stok dönemi mühürlenirse o faturanın stok girişi artık mühürden düşmüyor; mühür hesaplanırken bir faturanın stok girişi değişirse mühür yazılmıyor ve "yeniden deneyin" diyor. Eşitleme bir faturada hata alırsa fatura ve kalemleri birlikte eski hâlinde kalıyor.

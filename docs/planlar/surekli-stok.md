@@ -806,7 +806,7 @@ görünüm kuralı sayfalarla tek işlevde (`src/lib/stok-defteri/gorunum.ts`). 
 | 6-1 | Kesinleşme kuralı; mühür çekirdeği (sayım farkı, özet, yeni açılış); mühür ve açılış dondurma (tek işlem, tekrar güvenli); `sealStockLedger` eylemi (düğmesiz); testler | M | ST1-5 | Yok | Evet (stok değeri) |
 | 6-2 | **Yapıldı (0.51.0; aşağıda).** Günlük işte kesinleşme adımı (açılışı dondur + mühür, şube başına, `otomatik`; iş sağlığı satırı); Eldeki stok'ta **Dönemi mühürle** düğmesi ve onay penceresi; mühürlü dönemin notu | S–M | 6-1 | Yok | Evet (kendiliğinden yazım) |
 | 6-3a | **Yapıldı (0.54.0; aşağıda).** Koruma: mühürlü dönemi koruyan tetik (`stock_ledger_moves` yalnız ekleme, mühürlü satırın özeti ve sonraki dönemin açılışı yalnız yeniden mühür geçişiyle), boş `stock_ledger_reseals`; sayım yazımının mühürle yarışı (paylaşımlı kilit, mührün sayım damgası); açılışın değer denetimi; açık soru 1; Stok sayımı uyarısı. Para hesabı yok | S–M | 6-1 | Evet (tetik, yalnız ekleme) | Evet (kilit, göç) |
-| 6-3b | **Yeniden mühürle** ve "Sayım mühürden sonra değişti" kartı (§10.1); kararlar aşağıda | M | 6-3a | Yok | Evet (stok değeri) |
+| 6-3b | **PR açık, inceleme bekliyor (0.55.0; aşağıda).** **Yeniden mühürle** ve "Sayım mühürden sonra değişti" kartı (§10.1); mührün girdi fotoğrafı (göç 0122); 6-3a'dan kalan sıkılaştırmalar | M | 6-3a | Evet (tetik, fotoğraf) | Evet (stok değeri) |
 | 6-4 | Raporlar › **Stok farkı** (§10.3; mühürlü dönem özetten, açık dönem geçici) ve Stok sayımı'nda "Beklenenle karşılaştır" (§11.4); personel sızıntı taraması | M | 6-1 (6-2 ile paralel) | Yok | Evet (K9, roller) |
 | 6-5 | **Mutabakat kartı** (§12.2) ve mühürlü dönem seçicisi, kayıttan hareket geçmişi (§11.2) | M | 6-4 | Yok | Evet (Gelir-gider okunur) |
 | 6-6 | Geç faturanın mühürlü döneme göre bilgi satırı (§8.3) | S | 6-1 | Yok | Evet |
@@ -1000,7 +1000,32 @@ kasasında kurulu ve bağımsız inceleme.
   dolu hedefe geri yükleme; Tuzla ve Marina ayrı).
 - **6-3b'ye bırakılanlar** (bağımsız inceleme): mühürlü döneme izinsiz hareket eklemenin tetikte kısıtlanması; iznin aynı işlemde
   eklenen yeniden mühür kaydına bağlanması (oturum düzeyi izne karşı); durduruldu → açık ve durduruldu → mühürlü geçişlerinin
-  tetikte sınırlanması.
+  tetikte sınırlanması. **Üçü de 6-3b'de yapıldı (aşağıda).**
+
+**Dilim 6-3b (5 Aralık 2026, sürüm 0.55.0; göç 0122; PR açık, inceleme bekliyor).**
+- **Girdi fotoğrafı** (`stock_ledger_periods.seal_inputs`, `SealInputs` sürüm 1): her kalemin mühürden önceki yürüyüş durumu
+  (katmanlar, eksik parçalar, sayım fazlasının birim maliyeti `gainUnit`), ay sonu tablosunun değerleme girdileri (kip, havuz, son
+  fiyat) ve izlenmeyen hareketli kalemler. Mühür ve yeniden mühür kalem satırını aynı işlevle kurar (`sealLineOf` +
+  `applyCountDiff`, `walkFifo`'nun sayım farkı adımının aynısı; 400 rastgele durumda bit bit aynı) ve toplamları aynı işlevle
+  hesaplar (`sealTotals`). Fotoğrafsız mühür yeniden mühürlenemez (`RESEAL_NO_INPUTS_TEXT`).
+- **Yeniden mühür** (`resealLedgerPeriod`, eylem `resealStockLedger`, yalnız yönetici): yalnız son mühürlü dönem, sonraki dönem
+  `acik`, kapatan ay açık, sayım tam (`resealIssue` bu sırayla). Yalnız miktarı değişen kalem (`resealChanges`; Listede
+  olmayanlar ve su değişirse yalnız özet ve açılışın değeri). Δ satırı `sayim:<ay>#n` (n = kaçıncı mühür, 2'den), tarih dönemin son
+  günü. Sonraki açılış: eski sıra korunur, değişen satır yeni sayımdan, değer = eski + Δ. Damgalar (sayım, `loadLedgerInflows`
+  ile fatura girişleri, transfer yapılan şubeler) hesaptan önce, kilidin içinde yeniden; değiştiyse `bekliyor`. Kilit
+  `lockLedgerBranches` (şube + dönemde transfer yapılan şubeler). Yazım: kayıt → `set_config(..., true)` → Δ satırları → özet →
+  sonraki açılış. Ekranın anahtarı (`key`) değişmişse `RESEAL_SCREEN_CHANGED_TEXT`.
+- **Tetik (0122):** `stok_yeniden_muhur_izni(dönem)` = ayar o dönem VE aynı işlemde (`created_txid = txid_current()`, tetikle
+  yazılır) o döneme eklenmiş yeniden mühür kaydı. Özet bu işlevle; sonraki açılış kaydın `next_period_id`'siyle; mühürlü döneme
+  hareket ekleme yalnız `sayim_farki` ve izinle, ya da dönem aynı işlemde eklendiyse (geri yükleme; AFTER INSERT tetiği
+  `stok_defteri.eklenen_donem_<id>` işlem içi ayarını yazar). `seal_inputs` yalnız açık → mühürlü geçişinde boştan doluya.
+  Durduruldu'dan her durum geçişi reddedilir.
+- **Sabah işi:** hesabın okuma hatası `SEAL_READ_FAILED_TEXT`; veritabanı hatası (ya da beklenmeyen hata) uygulamanın hata
+  kaydına `jobErrorEntry` ile (yalnız SQL, parametre yok).
+- Testler: `tests/stok-defteri-yeniden-muhur.test.ts` (saf: asıl eşitlik, yalnız değişen, fotoğraf ve bugünkü değerleme,
+  `applyCountDiff` = `walkFifo`, metinler) ve `tests/stok-defteri-yeniden-muhur-db.test.ts` (asıl eşitlik gerçek veritabanında,
+  #2 ve #3, personel, iki sırada transfer ve karşı şubenin kilidi, yarış, retler, sabah işinin okuma hatası, tetik); koruma testi
+  yeni izin düzenine göre güncellendi.
 
 Sıra: ST1-1 → 2 → 3 → (4 ‖ 5) → 6 → 6b; 7 AS1 ile; 8 ve 9 sahibin isteğine. Her PR ayrı dal; açık iş yalnız tek defterde,
 KALANLAR.md'de durur (teknik not DEVAM.md'de, iş ana dala girince silinir); kullanıcıya dönük belge `docs/STOK-DEFTERI.md` ST1-1 ile açılır (Tahmini stok

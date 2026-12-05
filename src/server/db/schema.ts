@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   customType,
@@ -47,6 +48,7 @@ import { photoCheckFromDb, photoCheckToDb } from "../../lib/asilpos/foto-kayit";
 import type { KasaFoyu } from "../../lib/modpos/foy";
 import type { ModposSheetPrevious } from "../../lib/modpos/z";
 import type { OkcVatLine } from "../../lib/okc-z";
+import type { SealInputs } from "../../lib/stok-defteri/muhur";
 import type { LedgerMoveKind, LedgerOpening, LedgerPeriodStatus } from "../../lib/stok-defteri/turler";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -1393,6 +1395,12 @@ export const stockLedgerPeriods = pgTable(
     openingLayers: jsonb("opening_layers").$type<LedgerOpening>(),
     /** Mühürde kalem kalem özet (ST1-6) */
     summary: jsonb("summary"),
+    /**
+     * Mühür anının girdi fotoğrafı (ST1-6 dilim 6-3b; src/lib/stok-defteri/muhur.ts SealInputs): farksız yürüyüşün sonundaki
+     * FIFO durumu ve kapatan sayımın değerleme girdileri. Yalnız mühürde (açık → mühürlü) yazılır, sonra değişmez (migration
+     * 0122'nin tetiği); yeniden mühür bununla hesaplar. Bu sütundan önce mühürlenen dönemde boş: yeniden mühürlenemez
+     */
+    sealInputs: jsonb("seal_inputs").$type<SealInputs>(),
     sealedAt: timestamp("sealed_at", { withTimezone: true }),
     sealedBy: text("sealed_by"),
     /** Yönetici "Sürekli stoğu durdur" dedi (dönem okunur kalır) */
@@ -1479,6 +1487,11 @@ export const stockLedgerReseals = pgTable(
     previousNextOpening: jsonb("previous_next_opening").$type<LedgerOpening>().notNull(),
     /** Sayımı değişen kalem sayısı */
     changedItems: integer("changed_items").notNull().default(0),
+    /**
+     * Satırı yazan işlemin kimliği (migration 0122; tetik her eklemede `txid_current()` yazar): yeniden mühür geçişi
+     * (`stok_defteri.yeniden_muhur`) yalnız AYNI işlemde bu döneme eklenmiş yeniden mühür satırıyla geçerlidir
+     */
+    createdTxid: bigint("created_txid", { mode: "number" }).notNull().default(sql`txid_current()`),
     createdAt: createdAt(),
     createdBy: text("created_by"),
   },

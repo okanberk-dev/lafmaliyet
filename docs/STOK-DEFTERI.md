@@ -327,8 +327,8 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
 
 - **Ne yapar:** ay sonu sayımı kesinleşince şubenin stok dönemi kapanır: dönemin hareketleri ve sayım farkı (sayılan − beklenen)
   saklanır, yeni dönem o sayımla açılır. Mühürlü dönemin rakamları sonradan değişmez. Tuzla ve Marina ayrı ayrı mühürlenir.
-- **Henüz yok:** mühürden sonra sayım değişirse "Yeniden mühürle" (düzeltmeyi deftere geçirir), Stok farkı raporu ve mutabakat
-  kartı sonraki adımlardır. "Yeniden mühürle" ilk mühürden önce gelecek. Koruması bugün var (aşağıda, "Mühürden sonra sayım"). İlk mühür en erken 1 Ocak 2027: Aralık sayımı tamsa yönetici düğmeye basabilir, ya
+- **Henüz yok:** Stok farkı raporu ve mutabakat kartı sonraki adımlardır. Mühürden sonra sayım düzeltilirse "Yeniden mühürle"
+  (0.55.0, aşağıda) düzeltmeyi deftere geçirir. İlk mühür en erken 1 Ocak 2027: Aralık sayımı tamsa yönetici düğmeye basabilir, ya
   da Aralık Dönem kapanışı'ndan kapatılırsa ertesi sabah günlük iş mühürler. Kimse dokunmazsa 11 Ocak 2027 sabahı.
 
 ### Sabah işinde kendiliğinden mühür
@@ -339,7 +339,8 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
 - **Her koşuda şube başına bir dönem:** aynı dönem iki kez mühürlenmez; birikmiş dönem varsa (iş birkaç gün çalışmadı ya da mühür
   uzun süre engellendi) her koşu bir dönem mühürler. Sabah işinin notu "sıradaki dönem sonraki koşuda" der.
 - **Donan açılış değişmez:** açılış sayımı kesinleşince dondurulan açılış (ilk dönemde 11 Aralık 2026 sabahı, Kasım sayımıyla),
-  sayım sonradan düzeltilse de değişmez. Mühürlü dönem de öyle: mühürden sonra sayımdaki düzeltme o döneme yansımaz.
+  sayım sonradan düzeltilse de değişmez. Mühürlü dönem de öyle: mühürden sonra sayımdaki düzeltme o döneme kendiliğinden
+  yansımaz; yönetici "Yeniden mühürle" ile geçirir (aşağıda). Sabah işi yeniden mühürlemez.
 - **Bildirim:** kendiliğinden yazılan her açılış dondurma ve mühür işlem geçmişine "Sistem" adıyla yazılır ve yöneticilere telefon
   bildirimi gider ("Tuzla: Aralık 2026 stok dönemi kendiliğinden mühürlendi"; hatırlatıcı bildirimi açık cihazlara). Kaydı Ödemeler
   › Son gönderimler'de görünür; bildirim hiçbir cihaza gidemezse orada "gitmedi" yazar. Elle mühür (Dönemi mühürle) bildirim
@@ -386,7 +387,8 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
 
 - **Stok sayımı'nda yönetici:** gösterilen ay şubenin mühürlü bir stok dönemini kapatıyorsa sayfanın üstünde uyarı: "Bu ayın
   sayımı Tuzla şubesinin mühürlenmiş stok dönemini (01.12.2026 – 31.12.2026) kapatıyor. Burada yaptığınız düzeltme stok defterine
-  kendiliğinden geçmez." Sayım yöneticiye açık kalır; düzeltmeyi deftere geçirmek "Yeniden mühürle"nin işi (sonraki adım).
+  kendiliğinden geçmez: deftere geçirmek için Eldeki stok › Dönem mührü kartında Yeniden mühürle'ye basın (yalnız şubenin son
+  mühürlü dönemi)." Sayım yöneticiye açık kalır; düzeltmeyi deftere "Yeniden mühürle" geçirir (aşağıda).
   Personel ve müdür o ayın sayımını zaten değiştiremez.
 - **Listeye ekle:** sayım listesi şubelerde ortaktır. Personel, herhangi bir şubede mühürlü olan aya kalem ekleyemez: kendi
   şubesi mühürlüyse "yönetici tarafından mühürlendi" iletisi, başka şube mühürlüyse "Aralık 2026 sayımı Tuzla'da mühürlendi; liste
@@ -411,10 +413,64 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   hiçbir alanı değişmez; kesinleşmiş açılış değişmez (boştan dolu olmak serbest, aynı değeri yeniden yazmak serbest). Özet ve
   sonraki açık dönemin açılışı yalnız yeniden mühürde, o işlemin içinde verilen izinle değişir; izinle de boşaltılamaz. Eski rakamları saklayacak yeniden
   mühür tablosu (`stock_ledger_reseals`, yalnız ekleme) boş kurulur. Geri yükleme etkilenmez (tabloları boşaltıp satır ekler).
+  0122 bu korumayı sıkılaştırdı (aşağıda, "Yeniden mühürle" › Veritabanı).
 - **Veritabanı mührü geri çevirirse** (tetik, kısıt): hiçbir şey yazılmaz; Dönemi mühürle ve sabah işinin zil ve e-posta satırı
   "Stok mührü yazılamadı; ayrıntı sunucu kaydında." der, tam hata yalnız sunucu günlüğündedir (sorgu ve özet zile gitmez).
+  Sabah işinde mührün hesabı veriyi okurken düşerse (yazmaya gelmeden) satır "Stok mührü için veri okunamadı; hiçbir şey
+  yazılmadı, ayrıntı sunucu kaydında." der (0.55.0). İki durumda da hata Ayarlar › Hata kaydı'na da düşer; kayıt sorgunun yalnız
+  SQL'ini taşır, parametreleri (özet, açılış) taşımaz.
 - **Geri dönüş:** uygulamayı önceki sürüme almak tetikleri kaldırmayı gerektirmez (önceki sürüm tetiklere takılmaz). Tetikleri
   kaldırmak yeni bir göçtür: üç tetiğin `DROP TRIGGER`'ı ve işlevlerinin `DROP FUNCTION`'ı; boş tablo düşürülürse veri kaybı yok.
+  0122'nin geri dönüşü aşağıda.
+
+### Yeniden mühürle (yalnız yönetici, 0.55.0)
+
+- **Ne zaman:** yönetici dönemi kapatan sayımı mühürden sonra düzeltirse Eldeki stok › **Dönem mührü** kartı uyarır ("Sayım
+  mühürden sonra değişti"): hangi kalemler, eski ve yeni miktar ("Espresso çekirdeği 12 KG → 14,5 KG"). Uyarı mühürdeki sayımı
+  bugünkü sayımla karşılaştırır. Personel ve müdür kartı görmez. Tuzla ve Marina ayrıdır: bir şubenin düzeltmesi öbürünü
+  değiştirmez.
+- **Yalnız şubenin son mühürlü dönemi:** sonraki dönem açık olmalı (mühürlenmemiş, sürekli stok durdurulmamış), kapatan ay
+  Dönem kapanışı'nda kapanmamış olmalı, sayım tam olmalı (listedeki her kalem sayılmış). Biri tutmazsa düğme basılamaz, nedeni
+  kartta yazar. Zincir yok: önceki dönemler yeniden mühürlenmez. Kendiliğinden yeniden mühür yok (sabah işi yapmaz).
+- **Ne değişir:** yalnız sayımı değişen kalemler. Her biri için mühürlü döneme ek bir sayım farkı satırı yazılır (yalnız ekleme;
+  kaynağı "Sayım (2026-12, 2. mühür)"); dönemin eski hareketleri ve eski sayım farkı satırları değişmez. Dönemin özeti (sayım
+  farkı, kapanış) yeniden hesaplanır; sonraki dönemin açılışı bu kalemlerde yeni sayımla değişir, değeri yalnız fark kadar
+  oynar. Öbür kalemler, satış, fatura, mal girişi ve transfer kayıtları değişmez; transfer yapılan şubenin mühürlü rakamları da
+  değişmez. Stok sayımı, Gelir-gider ve kapalı aylar değişmez.
+- **Aynı hesap:** mühür ve yeniden mühür toplamları aynı işlevle hesaplar. Yeniden mühürden sonraki rakamlar, düzeltilmiş
+  sayımla baştan mühürlenseydi çıkacak rakamlarla aynıdır (özet, sayım farkı, sonraki açılış; testte kanıtlı). Sonraki açılışın
+  değeri eski değer + fark olarak yazılır (kuruşun çok altında yuvarlama farkı olabilir).
+- **Girdi fotoğrafı:** bunu mümkün kılan, mührün o anki yürüyüşünün (her kalemin mühürden önceki katmanları, eksik parçaları,
+  sayım fazlasının birim maliyeti) ve ay sonu tablosunun değerleme girdilerinin mühürde saklanmasıdır. Yeniden mühür kalemi bu
+  fotoğraftan yeniden değerler; bugünün fiyatları ve sonradan gelen faturalar mühürlü döneme girmez. Mühürden sonra listeye
+  eklenen kalemin fotoğrafı yoktur: bugünkü değerlemeyle girer. **Fotoğrafsız mühür** (0.55.0'dan önceki sürümle mühürlenmiş
+  dönem) yeniden mühürlenemez; kart "Bu dönem girdi fotoğrafı saklanmadan (eski sürümle) mühürlendi; yeniden mühürlenemez.
+  Sayımdaki düzeltme bu döneme geçmez." der. İlk gerçek mühür 1 Ocak 2027'den önce bu sürüm canlıda olmalıdır.
+- **Listede olmayanlar ve su:** değişirse özet ve sonraki açılışın değeri düzelir, sayım farkı satırı yazılmaz (bu mallar
+  satırlı izlenmez).
+- **Onay penceresi** sade Türkçe söyler: hangi kalemler değişti; yalnız onların sayım farkı düzeltilir, eski satırlar değişmez,
+  her biri için ek satır yazılır; sonraki dönemin açılışı değişir (Eldeki stok yeni açılışla hesaplanır); dönemin sayım farkı ve
+  sonraki açılış kaç TL değişir; neler değişmez; önceki özet ve açılış saklanır; yeniden mühür ekrandan geri alınamaz, sayım yine
+  düzeltilirse dönem yeniden mühürlenebilir.
+- **Düğme ekranda gördüğünüzü gönderir:** bu arada sayım yine değiştiyse yazılmaz ("Sayım ekrandakinden farklı (bu arada
+  değişti); sayfayı yenileyip yeniden bakın."). Hesaptan sonra kilitten önce sayım kaydedilirse ya da dönemin bir faturasının stok girişi değişirse
+  hiçbir şey yazılmaz, "Dönem okunurken değişti …; yeniden deneyin." der. Yeniden mühür şubenin defter kilidini ve dönemde
+  transfer yapılan şubenin kilidini de alır (transfer çiftinde iki şube); kilit birkaç saniyede alınamazsa "biraz sonra yeniden
+  deneyin". Her yeniden mühür işlem geçmişine yazılır ("Sürekli stok dönemi yeniden mühürlendi"; kaçıncı mühür, kaç kalem).
+- **Kayıt:** her yeniden mühür `stock_ledger_reseals`'a bir satır yazar (kaçıncı mühür, değişen kalem sayısı, önceki özet ve
+  önceki sonraki açılış, kim). Satır değişmez ve silinmez.
+- **Veritabanı (göç 0122):** mührün girdi fotoğrafı ayrı sütunda (`stock_ledger_periods.seal_inputs`); yalnız mühürde (açık →
+  mühürlü) boştan doluya yazılır, sonra izinle de değişmez ve boşaltılamaz. Mühürlü döneme hareket eklemek de artık serbest değil:
+  yalnız yeniden mühürde, yalnız sayım farkı satırı. Yeniden mühür izni (`stok_defteri.yeniden_muhur`) aynı işlemde eklenen
+  yeniden mühür kaydına bağlıdır (kayıt eklendiği işlemin kimliğini tetikle yazar, elle verilemez): oturum düzeyinde kalmış bir
+  ayar, önceki işlemin kaydı ya da başka dönemin izni geçmez. Durdurulan dönem yeniden açılmaz ve mühürlenmez. Geri yükleme yine
+  çalışır: aynı işlemde eklenen döneme hareket eklenebilir (yedek önce dönemleri, sonra hareketleri yazar); yeniden mühür
+  kayıtlarının işlem bağı geri yüklemede yenilenir.
+- **Geri dönüş (0122):** uygulamayı önceki sürüme almak tetikleri kaldırmayı gerektirmez, ama önceki sürüm girdi fotoğrafı
+  yazmaz: o sürümle yapılan mühür yeniden mühürlenemez. Göçü geri almak yeni bir göçtür: `stock_ledger_moves_muhurlu_ekleme`,
+  `stock_ledger_periods_eklendi` ve `stock_ledger_reseals_islem` tetiklerinin ve işlevlerinin, `stok_yeniden_muhur_izni`
+  işlevinin düşürülmesi, `stock_ledger_periods_muhur` işlevinin 0121'deki hâline dönmesi; sütunlar (`seal_inputs`,
+  `created_txid`) kalabilir (veri kaybı olmasın).
 
 ## 10e. Panel asistanında stok (5 Aralık 2026)
 
