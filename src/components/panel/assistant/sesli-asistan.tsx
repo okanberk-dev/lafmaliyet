@@ -69,6 +69,9 @@ interface Gorusme {
   sendContextualUpdate(text: string): void;
 }
 
+/** Onay kartının süresinin bitmesine kalan (ms); tarih okunamazsa NaN */
+const kartinKalani = (expiresAt: string) => Date.parse(expiresAt) - Date.now();
+
 export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: SesliSekme; sheet: boolean; branch?: string; onGezinme?: (yol: string) => void }) {
   const router = useRouter();
   const [satirlar, setSatirlar] = useState<Satir[]>([]);
@@ -273,7 +276,8 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
       fotoId,
       tur,
       ...(secim.tutar !== null ? { tutar: secim.tutar } : {}),
-      ...(secim.kategori ? { kategori: secim.kategori } : {}),
+      // "Seçilmedi" açıkça gider (null): sunucu önerilen kategoriye düşmez
+      kategori: secim.kategori,
       ...(branch ? { sube: branch } : {}),
     });
     setKartMesgul(false);
@@ -281,14 +285,24 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
       setHata(r.metin);
       return;
     }
-    setSatirlar((l) => [...l.map((x) => (x.tur === "belge" && x.onizleme.fotoId === fotoId ? { ...x, hazir: true } : x)), { tur: "kart" as const, state: { card: r.veri.kart, status: "pending" as const } }].slice(-80));
+    const kart = r.veri.kart;
+    setSatirlar((l) => [...l.map((x) => (x.tur === "belge" && x.onizleme.fotoId === fotoId ? { ...x, hazir: true } : x)), { tur: "kart" as const, state: { card: kart, status: "pending" as const } }].slice(-80));
+    // Kartın süresi ekranda dolar (OpCardView kendi içinde hesaplar, durum "pending" kalır): önizlemenin düğmeleri geri
+    // gelsin, aynı fotoğraftan yeni kart yeni okuma yapmadan hazırlanabilsin
+    const kalan = kartinKalani(kart.expiresAt);
+    if (Number.isFinite(kalan)) {
+      window.setTimeout(
+        () => setSatirlar((l) => (l.some((x) => x.tur === "kart" && x.state.card.id === kart.id && x.state.status === "pending") ? l.map((x) => (x.tur === "belge" && x.onizleme.fotoId === fotoId ? { ...x, hazir: false } : x)) : l)),
+        Math.min(Math.max(0, kalan) + 1_000, 2 ** 31 - 1),
+      );
+    }
     setDuyuru("Onay kartı hazırlandı; Onayla'ya basmadıkça kaydedilmez");
     ajanaBildir({ tur: "taslak" });
   };
 
-  /** Kartın durumu; Vazgeç ya da yapılamadıysa önizlemenin düğmeleri geri gelir (fotoğraf kayda bağlanmadı) */
+  /** Kartın durumu; Vazgeç, yapılamadı ya da süresi dolduysa önizlemenin düğmeleri geri gelir (fotoğraf kayda bağlanmadı) */
   const kartDegisti = useCallback((next: OpCardState) => {
-    const acilir = next.status === "cancelled" || next.status === "failed";
+    const acilir = next.status === "cancelled" || next.status === "failed" || next.status === "expired";
     setSatirlar((l) =>
       l.map((x) =>
         x.tur === "kart" && x.state.card.id === next.card.id ? { ...x, state: next } : acilir && x.tur === "belge" && x.onizleme.fotoId === next.card.photoId ? { ...x, hazir: false } : x,
@@ -389,7 +403,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
             </p>
           ) : s.tur === "belge" ? (
             <BelgeOnizlemeKarti
-              key={i}
+              key={`belge-${s.onizleme.fotoId}`}
               onizleme={s.onizleme}
               mesgul={kartMesgul}
               hazir={s.hazir}

@@ -2,8 +2,8 @@ import { z } from "zod";
 
 import { errorTag } from "@/lib/assistant/error-tag";
 import type { OpCard } from "@/lib/assistant/ops";
-import { BELGE_GOVDE_EN_UZUN, BELGE_METINLERI, belgeOnizlemesi, belgeTaslakGirdisi, type BelgeOkumasi, type BelgeOnizleme } from "@/lib/asistan-ses/belge";
-import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
+import { BELGE_GOVDE_EN_UZUN, BELGE_METINLERI, belgeDenemeFarkli, belgeDenemeNotu, belgeOnizlemesi, belgeTaslakGirdisi, type BelgeOkumasi, type BelgeOnizleme } from "@/lib/asistan-ses/belge";
+import { ALL_BRANCHES, tillBranches, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { createLimiter } from "@/server/auth/rate-limit";
 
 import { asistanSesAyariOku, type AsistanSesAyari } from "./bayrak";
@@ -26,8 +26,10 @@ import { oturumIzni } from "./oturum";
  * oturumu, kişi veritabanından yeniden (oturum ucunun `oturumIzni`'si: personel hiçbir koşulda, deneme modunda yalnız
  * yönetici ve deneme şubesi) ve YALNIZ YÖNETİCİ (müdür ve öteki roller 403). Kişi başı dakikada `BELGE_SINIRI` istek.
  *
- * Şube: oturumun kapsamı tek şubeyse (deneme şubesi) o; değilse ekranın şubesi (tarayıcı panelin seçicisini gönderir,
- * tanınmazsa çerezdeki seçim). "Tümü" seçiliyken kart hazırlanmaz (kayıt tek şubeye yazılır); önizleme yine gösterilir.
+ * Şube (`belgeSubesi`): ekranın şubesi (tarayıcı panelin seçicisini gönderir, tanınmazsa çerezdeki seçim). "Tümü"de
+ * panelin ortak kuralı (costBranchDefault, docs/SUBE.md › Yeni kaydın şubesi): tek etkin fiziksel şube varsa o; birden
+ * çoksa kart hazırlanmaz (kayıt tek şubeye yazılır), önizleme yine gösterilir. Deneme modunda (oturum kapsamı tek şube)
+ * kayıt yalnız deneme şubesine; ekranda başka şube seçiliyse kart hazırlanmaz.
  */
 
 export const BELGE_SINIRI = { limit: 20, windowMs: 60_000 } as const;
@@ -64,7 +66,8 @@ const GOVDE = z.discriminatedUnion("islem", [
       fotoId: z.number().int().positive(),
       tur: z.enum(["kasadan_cikan", "harcama"]),
       tutar: z.number().finite().positive().max(100_000_000).optional(),
-      kategori: z.string().trim().min(2).max(80).optional(),
+      // null: kullanıcı önizlemede "Seçilmedi" dedi (önerilen kategoriye düşülmez); alan yoksa önerilen
+      kategori: z.string().trim().min(2).max(80).nullable().optional(),
       sube: z.string().max(40).optional(),
     })
     .strict(),
@@ -86,11 +89,28 @@ async function govdeOku(req: Request): Promise<z.infer<typeof GOVDE> | null> {
   }
 }
 
-/** Kaydın şubesi: oturum kapsamı tek şubeyse o, değilse ekranın şubesi; yalnız etkin fiziksel şube (yoksa null) */
-export function belgeSubesi(kapsam: "hepsi" | readonly string[], ekran: BranchScope, subeler: readonly BranchRow[]): BranchRow | null {
-  const hedef = kapsam !== "hepsi" ? (kapsam.length === 1 ? kapsam[0] : null) : ekran === ALL_BRANCHES ? null : ekran;
-  if (!hedef) return null;
-  return subeler.find((b) => b.id === hedef && b.active && b.kind === "fiziksel") ?? null;
+/** Kaydın şubesi kararı: şube (ve deneme modunda önizlemenin notu) ya da kart hazırlanamıyorsa nedeni (Türkçe) */
+export type BelgeSubeKarari = { sube: BranchRow; not: string | null } | { sube: null; not: string };
+
+/**
+ * Kaydın şubesi: yalnız etkin fiziksel şube. Deneme modunda (oturum kapsamı tek şube) deneme şubesi; ekranda başka bir şube
+ * seçiliyse ret. Değilse ekranın şubesi; "Tümü"de tek etkin fiziksel şube varsa o (tek şubeli kurulumda seçici çizilmez)
+ */
+export function belgeSubesi(kapsam: "hepsi" | readonly string[], ekran: BranchScope, subeler: readonly BranchRow[]): BelgeSubeKarari {
+  const fiziksel = (id: string) => subeler.find((b) => b.id === id && b.active && b.kind === "fiziksel") ?? null;
+  if (kapsam !== "hepsi") {
+    if (kapsam.length !== 1) return { sube: null, not: BELGE_METINLERI.subeSec };
+    const deneme = fiziksel(kapsam[0]);
+    if (!deneme) return { sube: null, not: BELGE_METINLERI.denemeSubesiKullanilamaz };
+    if (ekran !== ALL_BRANCHES && ekran !== deneme.id) return { sube: null, not: belgeDenemeFarkli(deneme.name) };
+    return { sube: deneme, not: belgeDenemeNotu(deneme.name) };
+  }
+  if (ekran === ALL_BRANCHES) {
+    const kasalar = tillBranches(subeler);
+    return kasalar.length === 1 ? { sube: kasalar[0], not: null } : { sube: null, not: BELGE_METINLERI.subeSec };
+  }
+  const secili = fiziksel(ekran);
+  return secili ? { sube: secili, not: null } : { sube: null, not: BELGE_METINLERI.subeSec };
 }
 
 /** POST /api/asistan-ses/belge */
@@ -115,7 +135,7 @@ export async function belgeIstegi(req: Request, deps: BelgeDeps): Promise<Respon
   try {
     const fis = await deps.fis(ben.id, govde.fotoId);
     if (!fis.ok) return hata(409, fis.hata);
-    const sube = belgeSubesi(izin.kapsam, await deps.ekranSubesi(govde.sube ?? null), subeler);
+    const karar = belgeSubesi(izin.kapsam, await deps.ekranSubesi(govde.sube ?? null), subeler);
 
     if (govde.islem === "onizle") {
       const onizleme: BelgeOnizleme = belgeOnizlemesi({
@@ -124,23 +144,24 @@ export async function belgeIstegi(req: Request, deps: BelgeDeps): Promise<Respon
         categoryName: fis.categoryName,
         itemCount: fis.itemCount,
         cashDay: fis.cashDay,
-        sube: sube?.name ?? null,
+        sube: karar.sube?.name ?? null,
+        subeNotu: karar.not,
         kategoriler: await deps.kategoriler(),
       });
       return Response.json({ tamam: true, onizleme }, { headers: BASLIK });
     }
 
-    if (!sube) return hata(409, BELGE_METINLERI.subeSec);
+    if (!karar.sube) return hata(409, karar.not);
     const t = belgeTaslakGirdisi(govde.tur, {
       fotoId: govde.fotoId,
       okuma: fis.reading,
       kasaGunu: fis.cashDay,
       tutar: govde.tutar ?? null,
-      kategori: govde.kategori ?? null,
+      kategori: govde.kategori,
       varsayilanKategori: fis.categoryName,
     });
     if (!t.ok) return hata(409, t.metin);
-    const kart = await deps.planla(ben.id, t.islem, t.girdi, sube.id);
+    const kart = await deps.planla(ben.id, t.islem, t.girdi, karar.sube.id);
     if (!kart.ok) return hata(409, kart.hata);
     return Response.json({ tamam: true, kart: kart.kart }, { headers: BASLIK });
   } catch (e) {

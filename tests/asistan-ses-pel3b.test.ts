@@ -11,6 +11,8 @@ import { test } from "node:test";
 
 import {
   BELGE_METINLERI,
+  belgeDenemeFarkli,
+  belgeDenemeNotu,
   belgeHataMetni,
   belgeIste,
   belgeOnerisi,
@@ -27,6 +29,7 @@ import type { Role } from "../src/lib/constants";
 import { createLimiter } from "../src/server/auth/rate-limit";
 import { VARSAYILAN_ASISTAN_SES_AYARI, type AsistanSesAyari } from "../src/server/asistan-ses/bayrak";
 import { BELGE_SINIRI, belgeIstegi, belgeSubesi, type BelgeDeps, type BelgeFisi } from "../src/server/asistan-ses/belge";
+import { tutarOku } from "../src/components/panel/assistant/belge-onizleme";
 import type { SesKullanici } from "../src/server/asistan-ses/kapi";
 import { OTURUM_METINLERI } from "../src/server/asistan-ses/oturum";
 
@@ -275,7 +278,7 @@ test("okuma hattı hataları: fiş eklenemiyorsa 409 ve metni aynen; okunamadıy
 
 // ---------------------------------------------------------------- Tuzla ve Marina
 
-test("şube: Tuzla ve Marina ayrı; ekran hangi şubedeyse kart o şubeye; Tümü'de kart yok; deneme modunda yalnız deneme şubesi", async () => {
+test("şube: Tuzla ve Marina ayrı; ekran hangi şubedeyse kart o şubeye; iki şubeli Tümü'de kart yok", async () => {
   for (const [ekran, beklenen] of [
     ["tuzla", "tuzla"],
     ["marina", "marina"],
@@ -301,15 +304,99 @@ test("şube: Tuzla ve Marina ayrı; ekran hangi şubedeyse kart o şubeye; Tüm�
   assert.equal(((await tr.json()) as { hata: string }).hata, BELGE_METINLERI.subeSec);
   assert.equal(t.planlanan.length, 0);
   assert.equal(((await (await belgeIstegi(istek({ islem: "onizle", fotoId: 7 }), t.deps)).json()) as { onizleme: BelgeOnizleme }).onizleme.sube, null);
-  // Deneme modu (Marina): ekran Tuzla olsa da kart Marina'ya
-  const d = dunya({ ayar: DENEME_MARINA, ekran: "tuzla" });
-  await belgeIstegi(istek({ islem: "taslak", fotoId: 7, tur: "kasadan_cikan" }), d.deps);
-  assert.equal(d.planlanan[0].scope, "marina");
   // Yalnız etkin fiziksel şube
-  assert.equal(belgeSubesi("hepsi", "online", SUBELER), null);
-  assert.equal(belgeSubesi("hepsi", "eski", SUBELER), null);
-  assert.equal(belgeSubesi(["tuzla", "marina"], "tuzla", SUBELER), null);
-  assert.equal(belgeSubesi(["marina"], "hepsi", SUBELER)?.id, "marina");
+  assert.equal(belgeSubesi("hepsi", "online", SUBELER).sube, null);
+  assert.equal(belgeSubesi("hepsi", "eski", SUBELER).sube, null);
+  assert.equal(belgeSubesi(["tuzla", "marina"], "tuzla", SUBELER).sube, null);
+  assert.equal(belgeSubesi("hepsi", "hepsi", SUBELER).not, BELGE_METINLERI.subeSec, "iki şubeli Tümü: şube sorulur");
+});
+
+test("şube: tek şubeli kurulumda (seçici çizilmez) Tümü o şube; iki şubeli Tümü'de kart yok", async () => {
+  // Tek etkin fiziksel şube (Marina kapalı, çevrimiçi kanal kasa değil): Tümü → Tuzla, önizleme ve kart
+  const tek = [sube("tuzla", "Tuzla"), sube("marina", "Marina", "fiziksel", false), sube("online", "Çevrimiçi", "online")];
+  const w = dunya({ ekran: "hepsi" });
+  w.deps.subeler = async () => tek;
+  const on = (await (await belgeIstegi(istek({ islem: "onizle", fotoId: 7 }), w.deps)).json()) as { onizleme: BelgeOnizleme };
+  assert.equal(on.onizleme.sube, "Tuzla");
+  assert.equal(on.onizleme.subeNotu, null);
+  assert.equal((await belgeIstegi(istek({ islem: "taslak", fotoId: 7, tur: "kasadan_cikan" }), w.deps)).status, 200);
+  assert.equal(w.planlanan[0].scope, "tuzla");
+  // Tek şube Marina olan kurulum da aynı kural
+  const m = dunya({ ekran: "hepsi" });
+  m.deps.subeler = async () => [sube("tuzla", "Tuzla", "fiziksel", false), sube("marina", "Marina")];
+  assert.equal((await belgeIstegi(istek({ islem: "taslak", fotoId: 7, tur: "harcama" }), m.deps)).status, 200);
+  assert.equal(m.planlanan[0].scope, "marina");
+  // İki etkin şube: Tümü'de kart yok, önizleme nedeni söyler
+  const iki = dunya({ ekran: "hepsi" });
+  const o2 = (await (await belgeIstegi(istek({ islem: "onizle", fotoId: 7 }), iki.deps)).json()) as { onizleme: BelgeOnizleme };
+  assert.equal(o2.onizleme.sube, null);
+  assert.equal(o2.onizleme.subeNotu, BELGE_METINLERI.subeSec);
+  assert.equal((await belgeIstegi(istek({ islem: "taslak", fotoId: 7, tur: "kasadan_cikan" }), iki.deps)).status, 409);
+  assert.equal(iki.planlanan.length, 0);
+});
+
+test("şube: deneme modunda kayıt yalnız deneme şubesine; ekranda başka şube seçiliyse kart yok; deneme şubesi kasa değilse ayrı ileti", async () => {
+  // Deneme Marina, ekran Marina ya da Tümü: kart Marina'ya, önizleme deneme notunu gösterir
+  for (const ekran of ["marina", "hepsi"]) {
+    const d = dunya({ ayar: DENEME_MARINA, ekran });
+    const on = (await (await belgeIstegi(istek({ islem: "onizle", fotoId: 7 }), d.deps)).json()) as { onizleme: BelgeOnizleme };
+    assert.equal(on.onizleme.sube, "Marina");
+    assert.equal(on.onizleme.subeNotu, belgeDenemeNotu("Marina"));
+    assert.equal((await belgeIstegi(istek({ islem: "taslak", fotoId: 7, tur: "kasadan_cikan" }), d.deps)).status, 200);
+    assert.equal(d.planlanan[0].scope, "marina", ekran);
+  }
+  // Deneme Marina, ekran Tuzla: Tuzla fişi Marina kasasına yazılmasın (ret, kart yok)
+  const t = dunya({ ayar: DENEME_MARINA, ekran: "tuzla" });
+  const on = (await (await belgeIstegi(istek({ islem: "onizle", fotoId: 7 }), t.deps)).json()) as { onizleme: BelgeOnizleme };
+  assert.equal(on.onizleme.sube, null);
+  assert.equal(on.onizleme.subeNotu, belgeDenemeFarkli("Marina"));
+  const tr = await belgeIstegi(istek({ islem: "taslak", fotoId: 7, tur: "kasadan_cikan" }), t.deps);
+  assert.equal(tr.status, 409);
+  assert.equal(((await tr.json()) as { hata: string }).hata, belgeDenemeFarkli("Marina"));
+  assert.equal(t.planlanan.length, 0);
+  // Deneme Tuzla, ekran Marina: aynı kural ters yönde
+  const ters = dunya({ ayar: { ...DENEME_MARINA, denemeSubesi: "tuzla" }, ekran: "marina" });
+  assert.equal((await belgeIstegi(istek({ islem: "taslak", fotoId: 7, tur: "harcama" }), ters.deps)).status, 409);
+  assert.equal(ters.planlanan.length, 0);
+  // Deneme şubesi çevrimiçi kanal: seçiciyle çözülmez, ayrı ileti
+  const kanal = dunya({ ayar: { ...DENEME_MARINA, denemeSubesi: "online" }, ekran: "hepsi" });
+  const kr = await belgeIstegi(istek({ islem: "taslak", fotoId: 7, tur: "kasadan_cikan" }), kanal.deps);
+  assert.equal(kr.status, 409);
+  assert.equal(((await kr.json()) as { hata: string }).hata, BELGE_METINLERI.denemeSubesiKullanilamaz);
+  assert.equal(kanal.planlanan.length, 0);
+});
+
+test("kategori: önizlemede \"Seçilmedi\" (null) önerilen kategoriye düşmez; alan yoksa önerilen", async () => {
+  const w = dunya({ ekran: "tuzla" });
+  await belgeIstegi(istek({ islem: "taslak", fotoId: 7, tur: "kasadan_cikan", kategori: null }), w.deps);
+  const [p] = w.planlanan;
+  assert.equal("kategori" in p.girdi, false);
+  assert.equal(p.girdi.harcamalaraYaz, false, "kategorisiz kasadan çıkan Aylık harcamalar'a yazılmaz");
+  assert.equal(OP_INPUTS.kasadan_cikan_ekle.safeParse(p.girdi).success, true);
+  await belgeIstegi(istek({ islem: "taslak", fotoId: 7, tur: "kasadan_cikan" }), w.deps);
+  assert.equal(w.planlanan[1].girdi.kategori, "Mutfak", "alan yoksa önerilen");
+  const h = await belgeIstegi(istek({ islem: "taslak", fotoId: 7, tur: "harcama", kategori: null }), w.deps);
+  assert.equal(h.status, 409, "harcama kartı kategori ister");
+  assert.equal(w.planlanan.length, 2);
+  // İstemci boş seçimi açıkça gönderir
+  assert.match(kod("src/components/panel/assistant/sesli-asistan.tsx"), /\n\s*kategori: secim\.kategori,/);
+});
+
+test("tutar: panelin ortak ayrıştırıcısı ve kuruş yuvarlaması (\"1.250\" bin, \"245,50\" ondalık)", () => {
+  assert.equal(tutarOku("1.250"), 1250);
+  assert.equal(tutarOku("245,50"), 245.5);
+  assert.equal(tutarOku("1.250,75 ₺"), 1250.75);
+  assert.equal(tutarOku("12,345"), 12.35);
+  assert.equal(tutarOku(""), null);
+  assert.equal(tutarOku("0"), null);
+  assert.equal(tutarOku("abc"), null);
+});
+
+test("ekran: önizleme belgeye bağlı anahtarla çizilir; kartın süresi dolunca ya da sunucu 'expired' derse düğmeler geri gelir", () => {
+  const sekme = kod("src/components/panel/assistant/sesli-asistan.tsx");
+  assert.match(sekme, /<BelgeOnizlemeKarti\s+key=\{`belge-\$\{s\.onizleme\.fotoId\}`\}/);
+  assert.match(sekme, /next\.status === "cancelled" \|\| next\.status === "failed" \|\| next\.status === "expired"/);
+  assert.match(sekme, /const kalan = kartinKalani\(kart\.expiresAt\);/);
 });
 
 // ---------------------------------------------------------------- ElevenLabs'e giden metin

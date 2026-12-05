@@ -4,7 +4,9 @@ import { FileText, LoaderCircle } from "lucide-react";
 import { useId, useState } from "react";
 
 import { BELGE_KARTI_ADI, type BelgeKarti, type BelgeOnizleme } from "@/lib/asistan-ses/belge";
+import { parseNumberTR } from "@/lib/calc/expr";
 import { dateTR, money } from "@/lib/format";
+import { kurus } from "@/lib/money";
 import { photoUrl } from "@/lib/photo-rules";
 
 /**
@@ -17,12 +19,10 @@ import { photoUrl } from "@/lib/photo-rules";
 
 const ODEME = { nakit: "nakit", kart: "kart", diger: "diğer" } as const;
 
-/** "245,50" ya da "245.50" → sayı; boş ya da geçersizse null */
+/** Yazılan tutar: panelin ortak ayrıştırıcısı ("1.250" → 1250, "245,50" → 245,5) ve kuruşa yuvarlama; boş, geçersiz ya da 0 → null */
 export function tutarOku(v: string): number | null {
-  const t = v.trim().replace(/\s|₺/g, "");
-  if (!t) return null;
-  const n = Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t);
-  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+  const n = parseNumberTR(v);
+  return n !== null && n > 0 ? kurus(n) : null;
 }
 
 export function BelgeOnizlemeKarti({
@@ -54,7 +54,7 @@ export function BelgeOnizlemeKarti({
     ...(o.fisNo ? ([["Fiş no", o.fisNo]] as [string, string][]) : []),
     ["Ödeme", o.odeme ? ODEME[o.odeme] : "fişte yazmıyor"],
     ["Önerilen kategori", o.kategori ?? "yok"],
-    ["Şube", o.sube ?? "seçilmedi (Tümü)"],
+    ["Şube", o.sube ?? "seçilmedi"],
   ];
   const sirali: BelgeKarti[] = o.oneri === "kasadan_cikan" ? ["kasadan_cikan", "harcama"] : ["harcama", "kasadan_cikan"];
   return (
@@ -75,6 +75,7 @@ export function BelgeOnizlemeKarti({
           {o.hata}
         </p>
       ) : null}
+      {o.sube && o.subeNotu ? <p className="mt-2 text-[12.5px] leading-[18px] text-warn-ink max-sm:text-[13.5px] dark:text-brass-300">{o.subeNotu}</p> : null}
       <dl className="mt-2 space-y-1">
         {satirlar.map(([k, v]) => (
           <div key={k} className="flex items-baseline justify-between gap-3 max-sm:flex-col max-sm:items-start max-sm:gap-0">
@@ -143,7 +144,7 @@ export function BelgeOnizlemeKarti({
             ))}
           </div>
           <p className="mt-2 text-[12px] leading-4 text-ink-mute max-sm:text-[13px]">
-            {o.sube ? "Kasadan çıkan: nakit ödendi, para bugünün kasasından çıktı. Harcama: kartla ya da havaleyle ödendi." : "Kart tek şubeye yazılır: önce üstteki şube seçiciden şubeyi seçin."}{" "}
+            {o.sube ? "Kasadan çıkan: nakit ödendi, para bugünün kasasından çıktı. Harcama: kartla ya da havaleyle ödendi." : (o.subeNotu ?? "Kart tek şubeye yazılır: önce üstteki şube seçiciden şubeyi seçin.")}{" "}
             <button type="button" onClick={onKaldir} className="cursor-pointer underline decoration-current/40 underline-offset-2">
               Kaldır
             </button>

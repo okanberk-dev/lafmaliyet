@@ -559,8 +559,8 @@ aynı bayrakla 404 döner. Görüşme açık olsun olmasın çalışır; site ge
 - **Okuma yeni bir yapay zekâ yolu değildir**: fotoğraf Panel asistanının fiş fotoğrafı gibi panelin kendi ucuyla yüklenip
   okunur (`POST /api/foto`, tür `fis`, `oku=1`; `readPhotoFor`, önce ucuz model). Tür, boyut, saatlik yükleme ve günlük
   okuma sınırları, tarama ekranı ve hata metinleri oradakinin aynısı (yükleme aşaması ve hatası sekmede aynen görünür).
-  Okunan belge türleri o hattın fiş okumasınınkiler: **fiş, e-Arşiv fatura, fatura**. Z raporu (ModPOS / yazarkasa)
-  kasa raporu formunda okunur; asistanda karşılığı bir onay kartı olmadığı için burada yoktur.
+  Okunan belge türleri o hattın fiş okumasınınkiler: **fiş, e-Arşiv fatura, fatura**. Z raporu (yazarkasa) kasa
+  raporu formunda okunur; asistanda karşılığı bir onay kartı olmadığı için burada yoktur.
 - **Önizleme** (`POST /api/asistan-ses/belge`, `{ islem: "onizle", fotoId, sube }`): fotoğraf Panel asistanının kuralıyla
   denetlenir (fiş türünde, yükleyeni bu kişi, bir kayda bağlanmamış, süresi işliyor; `chatReceipt`) ve son okuması
   yöneticinin kurallarıyla yeniden kurulur. Ekranda: belge türü, toplam, tarih, yer, ne alındı, kalem sayısı, KDV, fiş no,
@@ -570,11 +570,16 @@ aynı bayrakla 404 döner. Görüşme açık olsun olmasın çalışır; site ge
   da "Harcama kartı hazırla" (Aylık harcamalar gideri; `harcama_ekle`), ikisi de `fisFotografi` ile (`{ islem: "taslak" }`
   → `planOp`). Okunana göre biri önde (nakit ve bugünün fişi: kasadan çıkan). Kart Panel asistanının onay kartıdır
   (fişin tarihi, numarası ve KDV'si sunucunun okumasından; tutar okunandan farklıysa uyarı); kayıt **yalnız karttaki
-  Onayla'da** yazılır, fotoğraf o anda kayda bağlanır. Uç ve bağımlılıkları hiçbir kayıt yazmaz (test kilitler);
-  bağımlılıkları ajanın araç ucununkinden ayrı dosyada (`belge-varsayilan.ts`): ElevenLabs'in araçları onay kartına uzanmaz.
-- **Şube**: oturumun kapsamı tek şubeyse (deneme modu: deneme şubesi) o; değilse ekranın şubesi (panelin seçicisi). Kart
-  yalnız etkin fiziksel şubeye; "Tümü" seçiliyken kart hazırlanmaz ("önce şubeyi seçin"), önizleme şubesiz görünür. Her
-  şube kendi kasasına ve giderine yazar (Tuzla ve Marina ayrı denenir).
+  Onayla'da** yazılır, fotoğraf o anda kayda bağlanır. Uç iş kaydı yazmaz; yalnız mevcut onay kartının bekleyen plan
+  satırını açar (`planOp`). Kategori "Seçilmedi" yapılırsa kart kategorisiz hazırlanır (kasadan çıkan Aylık harcamalar'a
+  yazılmaz). Kartın süresi dolar, Vazgeç'e basılır ya da kart yapılamazsa önizlemenin düğmeleri geri gelir; aynı
+  fotoğraftan yeni kart yeni okuma yapmaz (günlük okuma hakkı harcanmaz). Bağımlılıkları ajanın araç ucununkinden ayrı dosyada (`belge-varsayilan.ts`): ElevenLabs'in araçları onay kartına uzanmaz.
+- **Şube**: ekranın şubesi (panelin seçicisi). Kart yalnız etkin fiziksel şubeye. "Tümü" seçiliyken panelin ortak kuralı
+  (docs/SUBE.md › Yeni kaydın şubesi): tek etkin fiziksel şube varsa o (tek şubeli kurulumda seçici hiç çizilmez); birden
+  çoksa kart hazırlanmaz ("önce şubeyi seçin"), önizleme şubesiz görünür. Deneme modunda kayıt yalnız deneme şubesine
+  yazılır ve önizleme bunu söyler; ekranda başka bir şube seçiliyse kart hazırlanmaz ("deneme şubesini ya da Tümü'nü
+  seçin"), deneme şubesi kasası olan etkin bir şube değilse ayrı ileti (Ayarlar › Asistan). Her şube kendi kasasına ve
+  giderine yazar (Tuzla ve Marina ayrı denenir).
 - **ElevenLabs'e yalnız özet metin**: görüşme açıksa ajana bağlam olarak (`sendContextualUpdate`) sabit kalıplı tek cümle
   gider: "belge okundu, önizleme ekranda, N kalem", "belge okunamadı" ya da "onay kartı hazırlandı" (`belgeOzeti`,
   `src/lib/asistan-ses/belge.ts`; değişken yalnız kalem sayısı). Dosya, görsel, okunan metin, yer adı, tutar ve tarih

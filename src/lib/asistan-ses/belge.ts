@@ -35,8 +35,10 @@ export interface BelgeOnizleme {
   uyarilar: string[];
   /** Bugünün kasa günü */
   kasaGunu: string;
-  /** Kaydın yazılacağı şube (ekranın ya da oturumun kapsamı); "Tümü" seçiliyse null */
+  /** Kaydın yazılacağı şube (ekranın ya da oturumun kapsamı); seçilemiyorsa null */
   sube: string | null;
+  /** Şubeyle ilgili not: şube yoksa kartın neden hazırlanamadığı, deneme modunda "yalnız deneme şubesine" */
+  subeNotu: string | null;
   /** Seçilebilen etkin gider kategorileri (adları) */
   kategoriler: string[];
   /** Okunana göre önerilen kart */
@@ -71,6 +73,7 @@ export function belgeOnizlemesi(o: {
   itemCount: number;
   cashDay: string;
   sube: string | null;
+  subeNotu?: string | null;
   kategoriler: string[];
 }): BelgeOnizleme {
   const r = o.reading;
@@ -95,6 +98,7 @@ export function belgeOnizlemesi(o: {
     uyarilar: r?.ok ? r.checks.filter((c) => c.text !== "Kategori seçin.").map((c) => c.text) : [],
     kasaGunu: o.cashDay,
     sube: o.sube,
+    subeNotu: o.subeNotu ?? null,
     kategoriler: o.kategoriler,
     oneri: belgeOnerisi({ odeme, tarih, kasaGunu: o.cashDay }),
   };
@@ -104,7 +108,8 @@ const kalemSayisi = (n: unknown): number => (typeof n === "number" && Number.isI
 
 /**
  * Onay kartının girdisi (planOp; `kasadan_cikan_ekle` ya da `harcama_ekle`, `fisFotografi` ile). Tutar kullanıcının
- * önizlemede yazdığı ya da okunan; kategori kullanıcının seçtiği ya da önerilen. Şube girdiye yazılmaz: kart ekranın /
+ * önizlemede yazdığı ya da okunan; kategori kullanıcının seçtiği, hiç verilmediyse (undefined) önerilen. `null`: kullanıcı
+ * "Seçilmedi" dedi, kart kategorisiz (kasadan çıkan Aylık harcamalar'a yazılmaz; harcama kartı kategori ister). Şube girdiye yazılmaz: kart ekranın /
  * oturumun şubesiyle (planOp'un kapsamı) hazırlanır. Fişin tarihi, numarası ve KDV'si kartta sunucunun okumasından
  * (preview.ts › receiptPart). Kart hazırlanamıyorsa Türkçe neden.
  */
@@ -115,7 +120,7 @@ export function belgeTaslakGirdisi(
   const v = o.okuma?.ok ? o.okuma.values : null;
   const tutar = o.tutar ?? v?.amount ?? null;
   if (tutar === null || !Number.isFinite(tutar) || tutar <= 0) return { ok: false, metin: "Tutar okunamadı: önizlemede tutarı yazın." };
-  const kategori = (o.kategori ?? o.varsayilanKategori ?? "").trim() || null;
+  const kategori = ((o.kategori === undefined ? o.varsayilanKategori : o.kategori) ?? "").trim() || null;
   const yer = v?.store ? v.store.slice(0, 60) : undefined;
   const neAlindi = v?.summary ? v.summary.slice(0, 200) : undefined;
   if (tur === "kasadan_cikan") {
@@ -164,8 +169,15 @@ export const BELGE_METINLERI = {
   hiz: "Çok sık denendi; bir dakika sonra yeniden deneyin.",
   govde: "Geçersiz istek",
   subeSec: "Kayıt tek bir şubeye yazılır: önce üstteki şube seçiciden şubeyi seçin.",
+  denemeSubesiKullanilamaz: "Deneme şubesi kasası olan etkin bir şube değil; kart hazırlanamaz. Deneme şubesini Ayarlar › Asistan'dan değiştirin.",
   hata: "Belge şu an işlenemedi; biraz sonra yeniden deneyin.",
 } as const;
+
+/** Deneme modunda önizlemenin notu */
+export const belgeDenemeNotu = (sube: string) => `Deneme modu: kayıt yalnız deneme şubesine (${sube}) yazılır.`;
+
+/** Deneme modunda ekranda başka şube seçiliyken kartın reddi */
+export const belgeDenemeFarkli = (sube: string) => `Deneme modunda kayıt yalnız deneme şubesine (${sube}) yazılır; üstteki şube seçiciden ${sube} ya da Tümü'nü seçin.`;
 
 export const BELGE_UCU = "/api/asistan-ses/belge";
 
@@ -180,7 +192,7 @@ export function belgeHataMetni(status: number, govde: unknown): string {
 
 export type BelgeGovdesi =
   | { islem: "onizle"; fotoId: number; sube?: string }
-  | { islem: "taslak"; fotoId: number; tur: BelgeKarti; tutar?: number; kategori?: string; sube?: string };
+  | { islem: "taslak"; fotoId: number; tur: BelgeKarti; tutar?: number; kategori?: string | null; sube?: string };
 
 /** Dosya ekleme ucunu çağırır (panelin kendi sayfasından, çerez oturumu). Yanıtın gövdesi `tamam` taşımazsa hata */
 export async function belgeIste<T>(fetcher: typeof fetch, govde: BelgeGovdesi): Promise<{ ok: true; veri: T } | { ok: false; metin: string }> {
