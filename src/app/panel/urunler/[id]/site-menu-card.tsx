@@ -15,11 +15,13 @@ import { Notice } from "@/components/ui/notice";
 import { dateTimeTR, tl } from "@/lib/format";
 import { karmaLinkBlockedText } from "@/lib/menu/branches";
 import { openExistingHint, otherBranchMessage, SITE_CREATE_UNSUPPORTED, type ExistingSiteRow, type SiteCreateOption } from "@/lib/site-menu/create";
+import type { LinkPricePreview } from "@/lib/site-menu/link-prices";
 import { CONFIDENCE_LABEL, type LinkSuggestion } from "@/lib/site-menu/names";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor, linkStatus, slotLabel, slotPriceMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { linkProductToSite, unlinkProductFromSite } from "@/server/actions/site-menu";
 
+import { LinkPriceNotes } from "../link-price-notes";
 import { SiteLinkDialog, type LinkedValues, type SiteLinkProduct } from "../site-link-dialog";
 import { OpenOnSiteDialog } from "./open-on-site-dialog";
 
@@ -52,6 +54,8 @@ export interface ProductSiteInfo {
      */
     karma?: string | null;
   } | null;
+  /** Bağlı değilken bağlama önizlemesi: ana şubenin elle fiyatı ve kalkacak ileri tarihli şube fiyatları (KALANLAR §4 #11) */
+  linkPrices?: LinkPricePreview | null;
 }
 
 const money = (minor: number) => tl(fromMinor(minor), minor % 100 ? 2 : 0);
@@ -102,8 +106,8 @@ export function SiteMenuCard({
     toast.success(`${product.name} ${product.size} → ${s.siteName}`, {
       description:
         Math.round(res.data.before.price * 100) !== Math.round(res.data.after.price * 100)
-          ? `Sitenin fiyatı geçerli: ${tl(res.data.before.price, 2)} → ${tl(res.data.after.price, 2)}.`
-          : "Fiyat zaten aynıydı.",
+          ? `Sitenin fiyatı geçerli: ${tl(res.data.before.price, 2)} → ${tl(res.data.after.price, 2)}.${res.data.plansDropped ? ` ${res.data.plansDropped}` : ""}`
+          : `Fiyat zaten aynıydı.${res.data.plansDropped ? ` ${res.data.plansDropped}` : ""}`,
     });
     onAdopted(res.data.after);
   }
@@ -212,6 +216,9 @@ export function SiteMenuCard({
                 <Button size="sm" variant="secondary" onClick={() => void linkSuggestion(site.suggestion!)} disabled={busy || dirty}>
                   <Link2 size={15} aria-hidden="true" /> Öneriyi bağla
                 </Button>
+                <div className="w-full">
+                  <LinkPriceNotes preview={site.linkPrices} links={[{ productId: product.id, siteMinor: site.suggestion.sitePriceMinor }]} />
+                </div>
               </div>
             ) : null}
             {open?.option.kind === "available" && open.karma ? (
@@ -243,12 +250,13 @@ export function SiteMenuCard({
           categories={open.option.categories}
           homeName={open.option.face ?? open.option.homeName}
           items={open.items}
+          linkPrices={site.linkPrices}
           onClose={() => setOpenDialog(false)}
           onAdopted={onAdopted}
         />
       ) : null}
 
-      {dialog ? <SiteLinkDialog open onClose={() => setDialog(false)} product={product} current={link} onLinked={onAdopted} /> : null}
+      {dialog ? <SiteLinkDialog open onClose={() => setDialog(false)} product={product} current={link} linkPrices={site.linkPrices} onLinked={onAdopted} /> : null}
 
       <ConfirmDialog
         open={confirmUnlink}

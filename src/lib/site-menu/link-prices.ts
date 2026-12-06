@@ -1,5 +1,5 @@
 import { money } from "@/lib/format";
-import { branchPriceAt, branchSlotFacts, type BranchPriceRule } from "@/lib/prices/branch";
+import { branchPriceAt, branchSlotFacts, effectiveText, type BranchPriceRule } from "@/lib/prices/branch";
 import { fromMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 
 /**
@@ -65,6 +65,168 @@ export function undoRow(siteRows: readonly BranchPriceRule[], at: number): { pri
   return prev && prev.priceMinor !== null ? { priceMinor: prev.priceMinor, priceMinorL: prev.priceMinorL } : { priceMinor: null, priceMinorL: 0 };
 }
 
+/** Bağlanınca kalkan ileri tarihli panel şube fiyatı satırı (KALANLAR §4 #11 c) */
+export interface DroppedPlan {
+  branchName: string;
+  /** ISO an */
+  effectiveFrom: string;
+  priceMinor: number | null;
+  priceMinorL: number;
+  /**
+   * Bölünmede yalnız bu boyun planı uygulanmaz (slotLostPlans): satır kalan boyla yerinde kalır; `priceMinor` boyun o
+   * andan sonraki fiyatı (null: taban). Yoksa satırın kendisi kalkar
+   */
+  slot?: SiteMenuSlot;
+}
+
+const planPrice = (p: DroppedPlan) =>
+  p.slot
+    ? `${p.slot} ${p.priceMinor === null ? "taban fiyata dönüş" : money(fromMinor(p.priceMinor))}`
+    : p.priceMinor === null
+      ? "taban fiyata dönüş"
+      : p.priceMinorL > 0
+        ? `M ${money(fromMinor(p.priceMinor))}, L ${money(fromMinor(p.priceMinorL))}`
+        : money(fromMinor(p.priceMinor));
+
+/**
+ * Bölünmede (iki boylu bağsız kalemin yalnız bir boyu bağlanır) bağlanan boyun uygulanmayacak ileri tarihli şube
+ * fiyatları (KALANLAR §4 #11 c): satırlar kalan boyla kalemde kalır (src/server/menu/sale-items.ts › keepLoneLPrices), bağlı
+ * boyun şube fiyatı sitenindir. Yalnız o boyu değiştiren planlar (branchSlotFacts › planned; L'si tabanı izlemeye devam
+ * eden satır L için değişiklik değildir). `rows`: kalemin bütün satırları (şube adıyla), `t` an (ms)
+ */
+export function slotLostPlans(
+  base: { priceMinor: number; priceMinorL: number },
+  rows: readonly (BranchPriceRule & { branchName: string })[],
+  t: number,
+  slot: SiteMenuSlot,
+): DroppedPlan[] {
+  return [...new Set(rows.map((r) => r.branchName))].flatMap((branchName) =>
+    branchSlotFacts(
+      base,
+      rows.filter((r) => r.branchName === branchName),
+      t,
+      slot,
+    ).planned.map((x) => ({ branchName, effectiveFrom: x.effectiveFrom, priceMinor: x.priceMinor, priceMinorL: 0, slot })),
+  );
+}
+
+/** Bölünmede bağlanan boyun planlarının cümlesi (slotLostPlans); `when`: "uygulanmaz" (önizleme) ya da "uygulanmayacak" (sonuç) */
+const splitSentence = (plans: readonly DroppedPlan[], when: string) =>
+  `Bağlanan boyun ${plans.length} ileri tarihli şube fiyatı ${when} (${plansList(plans)}): bağlı boyun şube fiyatı sitenindir; panelde kalan boyun planı yerinde kalır.`;
+
+/**
+ * Bağlanınca kalkan ileri tarihli panel şube fiyatları (KALANLAR §4 #11 c): bağlı kalemin şube fiyatı sitenindir, panelin
+ * satırı okunmaz ve panelden iptal edilemezdi (tasarım §2.4; sale-items.ts › dropFuturePanelPrices). Sonuç iletisi ve
+ * İşlem geçmişi kaç satırın kalktığını ve hangileri olduğunu söyler; yoksa null
+ */
+export function droppedPlansText(plans: readonly DroppedPlan[]): string | null {
+  if (!plans.length) return null;
+  const whole = plans.filter((p) => !p.slot);
+  const part = plans.filter((p) => p.slot);
+  return [
+    whole.length ? `${whole.length} ileri tarihli şube fiyatı kalktı (${plansList(whole)}): bağlı ürünün şube fiyatı sitenindir, panelde planlanan fiyat uygulanmazdı.` : null,
+    part.length ? splitSentence(part, "uygulanmayacak") : null,
+    "Gerekirse Fiyatlar'dan yeniden planlayın.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** "Marina: 7 Aralık 05:00 130 ₺; Tuzla: …" (şube adına, sonra ana göre) */
+function plansList(plans: readonly DroppedPlan[]): string {
+  return [...plans]
+    .sort((a, b) => a.branchName.localeCompare(b.branchName, "tr") || Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom))
+    .map((p) => `${p.branchName}: ${effectiveText(p.effectiveFrom)} ${planPrice(p)}`)
+    .join("; ");
+}
+
+/**
+ * Bağlama penceresinin fiyat önizlemesi (sunucu: src/server/site-menu/link-prices.ts › linkPricePreview; ürün kartı
+ * siteye gitmeden kurar). Bağlamanın kendi denetimi (homeOwnRefusals) ve iletisi (droppedPlansText) yine geçerlidir
+ */
+export interface LinkPricePreview {
+  /** Ana şube (Tuzla) ve kalemin satırlarında elle girilmiş yürürlükteki fiyatı (kuruş, satır satır; kendi fiyatı olan satırlar) */
+  home: { name: string; own: { productId: number; minor: number }[] } | null;
+  /** Kalemin ileri tarihli panel şube fiyatları */
+  plans: DroppedPlan[];
+  /** Kalem bölünürse (yalnız bu ürün bağlanır) bu boyun uygulanmayacak ileri tarihli şube fiyatları (slotLostPlans) */
+  split: DroppedPlan[];
+  /** Kalemde başka satır yok: bağlanınca kalem bağ alır, ileri tarihli satırlar kalkar */
+  alone: boolean;
+}
+
+/**
+ * Önizlemenin cümleleri. `links`: bağlanacak satırlar ve sitenin o yuvadaki fiyatı (kuruş); `whole`: kalemin bütün
+ * satırları birlikte bağlanıyor ("Sitede aç ve bağla"). Ana şubenin elle fiyatı sitenin fiyatından farklıysa bağlama
+ * reddedilir (bad); kalem bağ alacaksa ileri tarihli satırların kalkacağı söylenir (warn)
+ */
+export interface LinkPreviewNote {
+  tone: "bad" | "warn";
+  title: string;
+  text: string;
+}
+
+export function linkPreviewNotes(p: LinkPricePreview, links: readonly { productId: number; siteMinor: number }[], whole: boolean): LinkPreviewNote[] {
+  const out: LinkPreviewNote[] = [];
+  for (const l of links) {
+    const own = p.home?.own.find((x) => x.productId === l.productId);
+    if (!p.home || !own || own.minor === l.siteMinor) continue;
+    const ownText = money(fromMinor(own.minor));
+    out.push({
+      tone: "bad",
+      title: `${p.home.name} şubesinin elle girilmiş fiyatı sitedekinden farklı`,
+      text: `${p.home.name} şubesinde panelde elle girilmiş fiyat (${ownText}) sitedeki fiyattan (${money(fromMinor(l.siteMinor))}) farklı: bu hâliyle bağlanmaz, ${p.home.name} kasada ${ownText} fiyatıyla satmaya devam eder. Önce o şubenin fiyatını tabana döndürün ya da sitedeki fiyatı ${ownText} yapın.`,
+    });
+  }
+  if (p.plans.length && (whole || p.alone)) {
+    out.push({ tone: "warn", title: "İleri tarihli şube fiyatları kalkar", text: `Bağlanınca ${p.plans.length} ileri tarihli şube fiyatı kalkar (${plansList(p.plans)}): bağlı ürünün şube fiyatı sitenindir.` });
+  } else if (p.split.length && !whole && !p.alone) {
+    out.push({ tone: "warn", title: "Bağlanan boyun ileri tarihli şube fiyatları uygulanmaz", text: splitSentence(p.split, "uygulanmaz") });
+  }
+  return out;
+}
+
+/** Bağsız kalemin satırları ve ileri tarihli panel şube fiyatları (Eşleştirme'nin toplu önizlemesi; sunucu futurePlanGroups) */
+export interface PlanGroup {
+  rowIds: number[];
+  plans: DroppedPlan[];
+  /** Kalem bölünürse (yalnız o satır bağlanır) satırın boyunun uygulanmayacak ileri tarihli şube fiyatları (slotLostPlans) */
+  split: { productId: number; plans: DroppedPlan[] }[];
+}
+
+/**
+ * Seçili öneriler bağlanınca kalkacak ileri tarihli şube fiyatları (KALANLAR §4 #11 c; bağlamanın kendi hesabı
+ * src/server/site-menu/link.ts › droppedPlans): kalemin bütün satırları bağlanıyorsa (aynı ya da ayrı site kalemlerine:
+ * ikinci satır eski kalemi kendi site kalemine bağlar) kalem bağ alır, satırları kalkar; yalnız bir kısmı bağlanıyorsa
+ * kalem bölünür, satırlar kalan boyla kalır ve bağlanan boyun planları uygulanmaz (`slot`'lu satırlar)
+ */
+export function bulkDroppedPlans(groups: readonly PlanGroup[], links: readonly { productId: number; siteMenuId: string }[]): DroppedPlan[] {
+  const to = new Set(links.map((l) => l.productId));
+  return groups.flatMap((g) => {
+    if (!g.rowIds.length) return [];
+    if (g.rowIds.every((id) => to.has(id))) return g.plans;
+    return g.split.filter((x) => to.has(x.productId)).flatMap((x) => x.plans);
+  });
+}
+
+/** Toplu bağlamadan önce söylenecek uyarı (bulkDroppedPlans); kalkacak satır yoksa null */
+export function bulkPlansNote(plans: readonly DroppedPlan[]): LinkPreviewNote | null {
+  if (!plans.length) return null;
+  const whole = plans.filter((p) => !p.slot);
+  const part = plans.filter((p) => p.slot);
+  return {
+    tone: "warn",
+    title: whole.length ? "İleri tarihli şube fiyatları kalkar" : "Bağlanan boyun ileri tarihli şube fiyatları uygulanmaz",
+    text: [
+      whole.length ? `Seçilenler bağlanırsa ${whole.length} ileri tarihli şube fiyatı kalkar (${plansList(whole)}): bağlı ürünün şube fiyatı sitenindir.` : null,
+      part.length ? splitSentence(part, "uygulanmaz") : null,
+      "Gerekirse bağladıktan sonra Fiyatlar'dan yeniden planlayın.",
+    ]
+      .filter(Boolean)
+      .join(" "),
+  };
+}
+
 /** Sitedeki satırın "Kim"i: Fiyatlar › Geçmiş'te nereden geldiği görünür */
 export const carryActor = (by: string) => `${by} (siteye bağlanırken)`;
 /** Bağlama kurulamayınca yazılan satırı geri alan satırın "Kim"i */
@@ -101,6 +263,17 @@ export function carryFailedText(price: string, reason: string, left: readonly Un
 /** Şube siteye bağlı değil: kendi fiyatı siteye yazılamaz, bağlanırsa taban fiyata düşerdi */
 export function carryNoSiteText(price: string): string {
   return `Bağlantı kurulmadı: ürünün şubedeki kendi fiyatı (${price}) siteye yazılamaz, şube siteye bağlı değil; bağlansaydı şube taban fiyattan satardı. Önce o şubenin fiyatını tabana döndürün ya da ürünü o şubeden çıkarın, sonra bağlayın.`;
+}
+
+/**
+ * Ana şubenin (Tuzla) panelde elle girilmiş yürürlükteki fiyatı sitenin fiyatından farklı (KALANLAR §4 #11 a): bağlı
+ * kalemde ana şubenin fiyatı sitedeki fiyatın kendisidir, bağlansaydı elle girilen fiyat ezilirdi. `slot`: iki boylu
+ * üründe hangi boy (tek boyda null)
+ */
+export function carryHomeText(branchName: string, ownMinor: number, siteMinor: number, slot: SiteMenuSlot | null = null): string {
+  const own = money(fromMinor(ownMinor));
+  const which = slot ? `${slot} ` : "";
+  return `Bağlantı kurulmadı: ürünün ${branchName} şubesinde panelde elle girilmiş ${which}fiyatı (${own}) sitedeki fiyattan (${money(fromMinor(siteMinor))}) farklı. ${branchName} sitenin ana şubesi, fiyatı sitedeki fiyatın kendisidir: bağlansaydı sitedeki fiyattan satardı. Kasada ${own} fiyatıyla satmaya devam ediyor. Önce Fiyatlar › Şube fiyatı'ndan o şubenin fiyatını tabana döndürün ya da sitedeki fiyatı ${own} yapın, sonra bağlayın.`;
 }
 
 /** Sitenin listesi şube satırlarını göndermedi (kanıt yok) ya da ana şubesini duyurmadı */

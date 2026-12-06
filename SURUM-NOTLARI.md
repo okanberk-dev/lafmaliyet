@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.57.1 (6 Aralık 2026)
+
+- Ürünü siteye bağlarken fiyatlar artık sessizce değişmiyor: iki boylu üründe yalnız bir boy bağlanınca (ya da küçük boy silinince veya adı değişince) kalan boy şubelerde eski fiyatından satmaya devam ediyor, bağlantı sonra kalkarsa iki boy da eski fiyatlarına dönüyor; Tuzla'da elle girilmiş fiyat sitedeki fiyattan farklıysa ürün bağlanmıyor ve ekran ne yapılacağını söylüyor; bağlanınca kalkan ya da uygulanmayacak ileri tarihli şube fiyatları bağlamadan önce (Site menüsündeki toplu bağlamada da) gösteriliyor, sonuç bildiriminde ve işlem geçmişinde yazıyor.
+
 ## 0.57.0 (6 Aralık 2026)
 
 - Sağ asistan panosunun Sesli asistan sekmesine yöneticiler artık fiş ya da fatura fotoğrafı ekleyebiliyor: belge okunuyor, okunan değerler ve mevcut kayıtlarla karşılaştırması ekranda görünüyor; tek dokunuşla kasadan çıkan ya da harcama kartı hazırlanıyor ve kayıt yalnız karttaki Onayla'ya basınca yapılıyor. Belgenin kendisi ve içeriği ses hizmetine gönderilmiyor, yalnız "belge okundu" bilgisi gidiyor.

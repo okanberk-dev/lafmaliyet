@@ -18,7 +18,10 @@ import { CONFIDENCE_LABEL, suggestLinks } from "@/lib/site-menu/names";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { defaultSlot, fromMinor, isSingleSize, slotLabel, slotPriceMinor, toMinor, visibilityFromSite, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { cn } from "@/lib/utils";
+import type { LinkPricePreview } from "@/lib/site-menu/link-prices";
 import { linkProductToSite, loadSiteMenuChoices, type SiteMenuChoices } from "@/server/actions/site-menu";
+
+import { LinkPriceNotes } from "./link-price-notes";
 
 export interface SiteLinkProduct {
   id: number;
@@ -56,6 +59,7 @@ export function SiteLinkDialog({
   onClose,
   product,
   current,
+  linkPrices,
   onLinked,
 }: {
   open: boolean;
@@ -63,6 +67,8 @@ export function SiteLinkDialog({
   product: SiteLinkProduct;
   /** Ürünün şimdiki bağlantısı (değiştirirken) */
   current: { siteMenuId: string; slot: SiteMenuSlot } | null;
+  /** Bağlama önizlemesi: ürün kartı ana şubenin elle fiyatını ve kalkacak ileri tarihli şube fiyatlarını verir, eşleştirme ekranı yalnız ileri tarihli satırları */
+  linkPrices?: LinkPricePreview | null;
   onLinked?: (values: LinkedValues) => void;
 }) {
   const listId = useId();
@@ -170,7 +176,7 @@ export function SiteLinkDialog({
       d.before.showOnMenu !== d.after.showOnMenu || d.before.active !== d.after.active ? (item.isActive ? "menüye açıldı (sitede Satışta)" : "QR menüden kalktı (sitede Tükendi)") : null,
     ].filter(Boolean);
     toast.success(`${product.name} ${product.size} → ${item.name} (${slotLabel(effectiveSlot, item)})`, {
-      description: changes.length ? `Sitenin değeri geçerli: ${changes.join(", ")}.` : "Fiyat ve menü durumu zaten aynıydı.",
+      description: `${changes.length ? `Sitenin değeri geçerli: ${changes.join(", ")}.` : "Fiyat ve menü durumu zaten aynıydı."}${d.plansDropped ? ` ${d.plansDropped}` : ""}`,
     });
     onLinked?.(d.after);
     onClose();
@@ -303,6 +309,7 @@ export function SiteLinkDialog({
                 panelde değişince önce siteye yazılır.
               </p>
             ) : null}
+            {priceMinor !== null && !takenByOther && !sameAsCurrent ? <LinkPriceNotes preview={linkPrices} links={[{ productId: product.id, siteMinor: priceMinor }]} /> : null}
           </div>
         ) : choices && !current ? (
           <p className="text-[13px] text-ink-mute">

@@ -17,6 +17,7 @@ import { Notice } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
 import { dateTimeTR, num, tl } from "@/lib/format";
 import type { KasaName } from "@/lib/asilpos/kasa";
+import { bulkDroppedPlans, bulkPlansNote, type LinkPricePreview, type PlanGroup } from "@/lib/site-menu/link-prices";
 import { CONFIDENCE_LABEL, type LinkSuggestion, type SiteGap } from "@/lib/site-menu/names";
 import { BULK_NEW_FROM_SITE_CHUNK, bulkNewFromSite, type NewFromSiteDraft } from "@/lib/site-menu/new-product";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
@@ -65,6 +66,13 @@ function adoptionText(p: Pick<MatchProduct, "price" | "active" | "showOnMenu">, 
   return parts.length ? parts.join(" · ") : null;
 }
 
+/** Tek ürünün bağlama penceresine ileri tarihli satırların önizlemesi (ana şubenin elle fiyatı burada okunmaz; bağlama yine denetler) */
+function dialogPlans(groups: readonly PlanGroup[], p: MatchProduct): LinkPricePreview | null {
+  if (p.link) return null;
+  const g = groups.find((x) => x.rowIds.includes(p.id));
+  return g ? { home: null, plans: g.plans, split: g.split.find((x) => x.productId === p.id)?.plans ?? [], alone: g.rowIds.length === 1 } : null;
+}
+
 /**
  * Site menüsü eşleştirme ekranı: bağlantının durumu ve "Siteyle eşitle", ada göre öneriler (seçilip toplu bağlanır;
  * hiçbiri kendiliğinden uygulanmaz), bağlı ürünler (kopuk ve sitede olmayanlar işaretli), bağlı olmayan panel
@@ -81,6 +89,7 @@ export function SiteMenuMatching({
   drafts = [],
   categories = [],
   pendingNew = [],
+  planGroups = [],
   kasa = "Eski kasa",
 }: {
   configured: boolean;
@@ -95,6 +104,8 @@ export function SiteMenuMatching({
   categories?: { id: number; name: string }[];
   /** Bekleyen yeni ürün önerileri (aynı ad + boyda öneri varken pencere ürün açmaz) */
   pendingNew?: { name: string; size: "M" | "L" | "Tek"; by: string | null }[];
+  /** İleri tarihli panel şube fiyatı olan bağsız kalemler: seçili öneriler bağlanınca kalkacaklar önceden söylenir (KALANLAR §4 #11 c) */
+  planGroups?: PlanGroup[];
   /** Bugünün kasası (src/lib/asilpos/kasa.ts): AsilPOS fiyatı siteden kendisi alır */
   kasa?: KasaName;
 }) {
@@ -133,6 +144,7 @@ export function SiteMenuMatching({
       });
 
   const selected = suggestions.filter((s) => chosen.has(s.productId));
+  const plansNote = bulkPlansNote(bulkDroppedPlans(planGroups, selected));
 
   function syncNow() {
     start(async () => {
@@ -155,14 +167,14 @@ export function SiteMenuMatching({
     start(async () => {
       const res = await linkSuggestedProducts(selected.map((s) => ({ productId: s.productId, siteMenuId: s.siteMenuId, slot: s.slot })));
       if (!res.ok) return void toast.error(res.error);
-      const { linked: n, skipped } = res.data;
+      const { linked: n, skipped, plansDropped } = res.data;
       setChosen(new Set());
       if (n) {
-        toast.success(`${num(n)} ürün siteye bağlandı`, {
-          description: skipped.length
-            ? `Bağlanamayan ${num(skipped.length)}: ${skipped.map((x) => `${x.label ?? x.productId} (${x.reason})`).join("; ")}`
-            : "Her biri sitenin fiyatını ve menü durumunu aldı.",
-        });
+        const head = skipped.length
+          ? `Bağlanamayan ${num(skipped.length)}: ${skipped.map((x) => `${x.label ?? x.productId} (${x.reason})`).join("; ")}`
+          : "Her biri sitenin fiyatını ve menü durumunu aldı.";
+        // Kalkan ileri tarihli şube fiyatları (KALANLAR §4 #11 c) iletinin sonunda
+        toast.success(`${num(n)} ürün siteye bağlandı`, { description: plansDropped ? `${head} ${plansDropped}` : head });
       } else {
         toast.error(`Hiçbiri bağlanamadı: ${skipped.map((x) => `${x.label ?? x.productId} (${x.reason})`).join("; ")}`);
       }
@@ -357,6 +369,11 @@ export function SiteMenuMatching({
                       );
                     })}
                   </ul>
+                  {plansNote ? (
+                    <div className="border-t border-line px-5 py-3">
+                      <Notice tone={plansNote.tone} size="sm" live="polite" title={plansNote.title} text={plansNote.text} />
+                    </div>
+                  ) : null}
                   <CardFooter>
                     <span className="flex flex-wrap gap-2">
                       <Button size="sm" variant="ghost" onClick={() => setChosen(new Set(suggestions.map((x) => x.productId)))}>
@@ -576,6 +593,7 @@ export function SiteMenuMatching({
           onClose={() => setDialogFor(null)}
           product={{ id: dialogFor.id, name: dialogFor.name, size: dialogFor.size, price: dialogFor.price, active: dialogFor.active, showOnMenu: dialogFor.showOnMenu }}
           current={dialogFor.link}
+          linkPrices={dialogPlans(planGroups, dialogFor)}
         />
       ) : null}
 
