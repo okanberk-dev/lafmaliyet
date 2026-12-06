@@ -474,6 +474,8 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   deneyin". Her yeniden mühür işlem geçmişine yazılır ("Sürekli stok dönemi yeniden mühürlendi"; kaçıncı mühür, kaç kalem).
 - **Kayıt:** her yeniden mühür `stock_ledger_reseals`'a bir satır yazar (kaçıncı mühür, değişen kalem sayısı, önceki özet ve
   önceki sonraki açılış, kim). Satır değişmez ve silinmez.
+### Veritabanı güvencesi (0122, 0123)
+
 - **Veritabanı (göç 0122):** mührün girdi fotoğrafı ayrı sütunda (`stock_ledger_periods.seal_inputs`); yalnız mühürde (açık →
   mühürlü) boştan doluya yazılır, sonra izinle de değişmez ve boşaltılamaz. Mühürlü döneme hareket eklemek de artık serbest değil:
   yalnız yeniden mühürde, yalnız sayım farkı satırı. Yeniden mühür izni (`stok_defteri.yeniden_muhur`) aynı işlemde eklenen
@@ -486,6 +488,32 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   `stock_ledger_periods_eklendi` ve `stock_ledger_reseals_islem` tetiklerinin ve işlevlerinin, `stok_yeniden_muhur_izni`
   işlevinin düşürülmesi, `stock_ledger_periods_muhur` işlevinin 0121'deki hâline dönmesi; sütunlar (`seal_inputs`,
   `created_txid`) kalabilir (veri kaybı olmasın).
+- **Veritabanının ikinci güvencesi (göç 0123, 0.55.5):** uygulamanın denetlediği üç kural veritabanında da tetikle reddedilir;
+  dördüncüsü dönem silmeyi kapatır.
+  (1) **Geri yükleme istisnası satıra dayanır:** 0122'de "aynı işlemde eklenen dönem" bir oturum ayarıyla
+  (`stok_defteri.eklenen_donem_<id>`) işaretleniyordu; bu ayar aynı işlemde elle de verilebildiği için mühürlü döneme hareket
+  eklemenin kapısıydı. Artık dönem satırı eklendiği işlemin kimliğini taşır (`stock_ledger_periods.created_txid`; tetik her
+  eklemede yazar, elle verilen değer geçmez, sonra değişmez; 0123'ten önceki satırlarda 0). Mühürlü döneme hareket ve yeniden
+  mühür kaydı yalnız dönem AYNI işlemde eklendiyse kuralsız yazılır (geri yükleme); ayarın kendisi kalktı, elle verilse de
+  geçmez. (2) **Mühür girdi fotoğrafsız yazılmaz:** açık → mühürlü geçişinde `seal_inputs` bir JSON nesnesi olmalı. (3) **Yalnız
+  son mühürlü dönem yeniden mühürlenir:** yeniden mühür kaydı yalnız şubenin mühürlü, girdi fotoğraflı ve son mühürlü dönemine
+  eklenir (şubede daha sonra başlayan mühürlü dönem varsa red; durdurulan dönem sayılmaz); mühürlü dönemin özeti de aynı iki
+  koşulla değişir (kayıttan sonra aynı işlemde sonraki dönem mühürlense de). Kurallar yalnız yeni yazımda: fotoğrafsız eski
+  mühürlü satırlar olduğu gibi kalır, yalnız yeniden mühürlenemez. Geri yükleme yine çalışır: yedekteki eski yeniden mühür
+  kayıtları (artık son olmayan dönemin) ve fotoğrafsız eski mühürler aynı işlemde eklenen dönemlere yüklenir. (4) **Yalnız
+  aynı işlemde eklenen dönem silinir:** mühürlü dönem gibi açık ya da durdurulan dönem de silinmez. Yoksa açık dönem silinip
+  aynı işlemde doğrudan mühürlü (fotoğrafsız, başka açılışla) yeniden eklenebilir, mühür kuralları ve kesinleşmiş açılış
+  aşılırdı. Uygulama dönem silmez; geri yükleme tabloları silerek boşaltır (tetik çalışmaz). Sınır: dönemi doğrudan mühürlü
+  olarak EKLEMEK (yalnız geri yükleme yapar) fotoğraf istemez; eskiden de denetlenmiyordu. Ama var olan dönem silinemediği ve
+  yeni dönem yalnız şubenin son döneminden sonraya eklenebildiği için (daha eski dönem eklenemez) böyle bir satır var olan
+  dönemin yerine konamaz.
+- **Geri dönüş (0123):** uygulamayı 0.55.0 ya da sonrası bir sürüme almak tetikleri kaldırmayı gerektirmez (bu sürümler
+  fotoğrafla mühürler ve yalnız son dönemi yeniden mühürler). Daha eski bir sürüme (girdi fotoğrafından önceki, ör. 0.54.x)
+  dönülecekse önce fotoğraf denetimi bir göçle geri alınmalıdır (`stock_ledger_periods_muhur` 0122'deki hâline): yoksa o sürüm
+  fotoğrafsız mühürlediği için sabahki kendiliğinden mühür iki şubede de reddedilir ("stok mührü yazılamadı"), dönem
+  mühürlenmez (veri bozulmaz). Göçü geri almak yeni bir göçtür: `stock_ledger_periods_islem` tetiğinin ve işlevinin,
+  `stok_sonraki_muhurlu_var` işlevinin düşürülmesi; `stock_ledger_moves_muhurlu_ekleme`, `stock_ledger_reseals_islem` ve
+  `stock_ledger_periods_muhur` işlevlerinin ve `stock_ledger_periods_eklendi` tetiğinin 0122'deki hâline dönmesi; sütun kalabilir.
 
 ## 10e. Panel asistanında stok (5 Aralık 2026)
 

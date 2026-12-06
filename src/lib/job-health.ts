@@ -257,7 +257,8 @@ export function cut(v: string, n: number): string {
 /** Sabah işinin her gün yazılan adımları */
 export type CoreStep = "sync" | "digest" | "reminders" | "karaoke" | "menu" | "sales";
 /**
- * Yalnız çalıştığı gün yazılan adımlar (yoksa hiçbir şey yazılmaz): satış tahmini, ModPOS kasa föyü (29 Kasım 2026'da
+ * Yalnız çalıştığı gün yazılan adımlar (yoksa hiçbir şey yazılmaz): satış tahmini (4 Kasım 2026'da kaldırıldı; adı ve
+ * metinleri eski çalışmalar okunsun diye kalır, yazan yok), ModPOS kasa föyü (29 Kasım 2026'da
  * kaldırıldı; adı ve metinleri eski çalışmalar okunsun diye kalır), fotoğraf temizliği, ay sonu sayım bildirimi, haftalık özet, süresi dolan personel istekleri, AsilPOS gün sonu,
  * otomatik haftalık yedek (alındığı ya da alınamadığı gün), veritabanı kotası (eşik geçildiği gün), muhasebe paketi
  * e-postası (4 Aralık 2026'da kaldırıldı, muhasebeciye gönderim yok; adı ve metinleri eski çalışmalar okunsun diye kalır),
@@ -334,16 +335,6 @@ export function countStep(r: { status: "sent" | "skip"; sent: number; failed: nu
   if (r.status === "skip") return undefined;
   if (r.sent) return { code: "sent" };
   return r.failed ? { code: "error", error: `${r.failed} cihaza gönderilemedi` } : undefined;
-}
-
-/**
- * Satış tahmininin adımı (src/server/forecast/job.ts runForecastJob): kaydedilemediyse hata (iş "kısmen" olur, e-posta
- * yine gider); tahmin için veri yoksa "nodata", hava alınamadıysa "noweather" (ikisi de sorun sayılmaz).
- */
-export function forecastStep(r: { status: "ok" | "skipped" | "error"; weather: string; error?: string }): StepResult {
-  if (r.status === "error") return { code: "error", error: r.error ?? null };
-  if (r.status === "skipped") return { code: "nodata" };
-  return { code: r.weather === "error" ? "noweather" : "ok" };
 }
 
 /**

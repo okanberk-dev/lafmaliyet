@@ -32,6 +32,7 @@ import { productHistoryCounts } from "@/server/data/product-history";
 import { loadRecipeVersions } from "@/server/data/recipe-versions";
 import { getDb } from "@/server/db";
 import { karmaSiteBlock, loadItemBranchesForProduct } from "@/server/menu/sale-items";
+import { linkPricePreview } from "@/server/site-menu/link-prices";
 import { readBranchPrices, syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
@@ -208,6 +209,9 @@ async function RecipeContent({
   // Karma şubesinin menüsündeki bağsız ürün siteye bağlanmaz (tasarım §4.2 madde 4): seçenek kapalı, nedeni yazılı;
   // eylem siteye istek göndermeden aynı denetimi yapar. Okunamazsa seçenek açık kalır, eylem yine reddeder
   const karma = openOption && openOption.kind === "available" ? await karmaSiteBlock(getDb(), { productIds: openRows.map((r) => r.productId) }).catch(() => []) : [];
+  // Bağlama önizlemesi (KALANLAR §4 #11): ana şubenin elle fiyatı ve kalkacak ileri tarihli şube fiyatları. Okunamazsa
+  // önizleme yok, bağlama yine kendi denetimini yapar
+  const linkPrices = !link && siteVisible && siteLinks.configured ? await linkPricePreview(getDb(), product.id, siteLinks.state.homeBranch).catch(() => null) : null;
   const openOnSite =
     openOption && openOption.kind !== "hidden"
       ? { option: openOption, rows: openRows, items: siteItems.map((i) => ({ id: i.id, name: i.name })), karma: karma.length ? karma.join(" ve ") : null }
@@ -269,6 +273,7 @@ async function RecipeContent({
               // "Sitedeki adı" (docs/SITE-MENU.md › Sitedeki ad): site yazma ucunda adı duyurduysa
               renameOk: siteLinks.configured && siteLinks.state.writesName,
               open: openOnSite,
+              linkPrices,
               // Bağlı değilse ada göre öneri (yalnız gösterilir; bağlamak yöneticinin)
               suggestion:
                 !link && siteLinks.configured

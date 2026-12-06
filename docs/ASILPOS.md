@@ -72,7 +72,7 @@ yerine geçer).
 İnternet yoksa gönderim AsilPOS'un giden kutusunda bekler, sonra gider.
 
 - Günün ürün satışı geçiş gününden itibaren aylık maliyet modeline girer ve eski kasanın elle yüklenen aylık listesinin
-  yerini alır: Satışlar, Tutarlılık, Ürünler, Analiz, Genel bakış, satış tahmini (aşağıda, "Günlük satış").
+  yerini alır: Satışlar, Tutarlılık, Ürünler, Analiz, Genel bakış (aşağıda, "Günlük satış").
 - Geçiş gününden itibaren günün Z özeti Kasa raporunda form açılırken kendiliğinden yazılır; personel yine bakıp
   gönderir, eski kasanın Z'sini elle yazmaz. Gönderilmiş rapor AsilPOS'tan farklıysa kayıtlı rapor, e-posta, WhatsApp ve zil
   söyler; satışlı AsilPOS günü "Kafe kapalıydı"nın kanıtıdır.
@@ -372,7 +372,7 @@ Geçiş günü (aşağıda) seçilince AsilPOS'un günlük satırları aylık ma
 `src/lib/asilpos/sales.ts`, okuyucu `src/server/data/asilpos-sales.ts`): `pos_daily_sales` sayılan günlerden (ay, POS adı,
 ürün, hizmet) başına ay toplamına çevrilir, Satışlar'a yüklenen eski kasa ürün listesinin yanına konur. Motor (`engine.ts`)
 değişmez: Satışlar, Tutarlılık (reçeteye göre beklenen tüketim), Ürünler, Analiz, Genel bakış ve asistan aynı satırları
-okur. **Geçiş günü boşken AsilPOS hiç okunmaz**: veri kümesi, satış tahmini ve tatlı payı bayt bayt bugünkü gibidir
+okur. **Geçiş günü boşken AsilPOS hiç okunmaz**: veri kümesi bayt bayt bugünkü gibidir
 (`tests/asilpos-satis-db.test.ts`).
 
 **Her gün tek kaynak.** Eski kasanın listesi aylık toplamdır, gün gün bölünemez; bu yüzden kapsamı (Marina'nın listesinin
@@ -496,8 +496,7 @@ Pencerede menüde olmayan satır için üç seçenek (yalnız eşleşmemiş ya d
   sonraki aylarda da böyle gelir. "Eşleşmeyi kaldır" kaydı siler (geri alma), ürün ya da HİZMET seçmek işareti kaldırır. Eski okuyucular ve
   gün sonu bu kaydı ürün saymaz (`productId` boş). Ayarlar › AsilPOS'un "ürüne bağlanamayan POS adları" sayısı (`loadAsilposCard`), asistanın günlük satış okuması ve Genel bakış net satış dökümü eski ürün adlarını eşleşmeyen saymaz (`legacyPosKeys`, `src/server/data/daily-sales.ts`; döküm ayrı "Eski ürünler" bölümü, `?durum=eski`).
 
-**Satış tahmini** (`src/server/forecast/load.ts`, `mix.ts`): geçiş gününden itibaren kasa raporu girilmemiş günün
-toplamı AsilPOS'un Z'sidir (rapor kazanır); tatlı payı aylık modelin satırlarını okur. **Ürün silme** (`productHistoryCounts`,
+(Tarihçe: satış tahmini de geçiş gününden itibaren AsilPOS'un Z'sini okuyordu; tahmin 4 Kasım 2026'da kalktı.) **Ürün silme** (`productHistoryCounts`,
 denetim E-34): ürüne bağlı AsilPOS günlük satırı varsa (deneme günleri dahil) ürün silinmez, "Menüde aktif" kapatılır;
 yoksa satırların bağı sessizce koparırdı (FK `set null`).
 
@@ -3149,7 +3148,7 @@ Kod: sözleşme `src/lib/asilpos/stok-girisi.ts`, işleyici `src/server/asilpos/
 | `src/server/data/till-scope.ts` | Bugünün kasası (iş günü + geçiş günü) ve Kasaya işle okuyucularının süzgeci (B11) |
 | `src/components/panel/kasa-text.tsx` | Sayfa başlığının günün kasasına göre metni (beklerken ve geçiş günü boşken eski kasanınki; B11) |
 | `src/lib/asilpos/sales.ts` | AsilPOS ay toplamlarıyla eski kasa ürün listesinin birleşmesi (her gün tek kaynak), ayın kaynağı ve Satışlar'ın bandı, eski kasa ürün listesi satırı kuralı (saf) |
-| `src/server/data/asilpos-sales.ts` | Sayılan günlerin ay toplamları ve gün sonları; veri kümesi ve tatlı payı için birleştirme |
+| `src/server/data/asilpos-sales.ts` | Sayılan günlerin ay toplamları ve gün sonları; veri kümesi için birleştirme |
 | `src/server/asilpos/rematch.ts` | Ürünsüz satırların sonradan bağlanması (site kalemi, POS adı) |
 | `src/lib/asilpos/ikram.ts`, `src/server/data/asilpos-ikram.ts` | İkramın kuralı (her gün tek kaynak, ürün ikramının reddi, e-postanın karşılaştırması; saf) ve okuyucusu (veri kümesi, Zayi'nin günü, kasa özeti) |
 | `src/lib/commission/report.ts` (`asilposMonth`, `asilposSales`), `src/lib/commission/channels.ts` (`asilposChannel`), `src/server/data/commission.ts` | Ödeme kanallarının Komisyon & hakediş'e girmesi |
@@ -3186,7 +3185,7 @@ Kod: sözleşme `src/lib/asilpos/stok-girisi.ts`, işleyici `src/server/asilpos/
 | `src/server/closed-days.ts` | Kapalı gün kanıtında AsilPOS'un gün sonu, satışlı gün sonunun kapalı işareti kaldırması (`onAsilposDaySaved`) |
 | `src/server/data/cash-reports.ts` | `tillRows`: raporsuz AsilPOS gününün ay satırı (`asilposTillRows`) |
 | `tests/asilpos.test.ts`, `tests/asilpos-db.test.ts` | İmza, gövde, ürün sırası, form ve kasa eşlemesi, geçiş günü, kartın özeti, altın gövde (`tests/fixtures/asilpos-gun.golden.json`: AsilPOS `tests/fixtures/lafmaliyet-gun.golden.json`'ın bayt bayt kopyası, şubeli); veritabanında yazım, idempotent değişim, Z çakışması (409), ağız ve uçlar |
-| `tests/asilpos-satis.test.ts`, `tests/asilpos-satis-db.test.ts` | Her gün tek kaynak (özellik testi), birleştirme, model (tüketim, karaoke KDV'si), Satışlar'ın bandı, kapsam kuralı, sayılan ilk gün Marina'nın kendi kapsam kaydından; veritabanında geçiş günü boşken bayt bayt aynılık, geçiş ve AsilPOS ayları, kapsam, Tuzla'nın aynı aya ya da Aralık'ta yüklediği liste Marina'nın AsilPOS günlerini düşürmez (eski liste dahil), içe aktarma kartının günü yazılan şubenin ("Tümü"de Tuzla'nın), yükleme reddi ve kırpma, sonradan bağlama, silme engeli, satış tahmini |
+| `tests/asilpos-satis.test.ts`, `tests/asilpos-satis-db.test.ts` | Her gün tek kaynak (özellik testi), birleştirme, model (tüketim, karaoke KDV'si), Satışlar'ın bandı, kapsam kuralı, sayılan ilk gün Marina'nın kendi kapsam kaydından; veritabanında geçiş günü boşken bayt bayt aynılık, geçiş ve AsilPOS ayları, kapsam, Tuzla'nın aynı aya ya da Aralık'ta yüklediği liste Marina'nın AsilPOS günlerini düşürmez (eski liste dahil), içe aktarma kartının günü yazılan şubenin ("Tümü"de Tuzla'nın), yükleme reddi ve kırpma, sonradan bağlama, silme engeli |
 | `tests/asilpos-kasa.test.ts`, `tests/asilpos-kasa-db.test.ts` | Kasa raporunun AsilPOS'la uzlaşması (B09): farklı yazılanlar ve metinler, gün içinde çıkan, kapalı gün kanıtı, e-posta anahtarı, ay satırı, geç rapor ve fotoğraf kanıtı, kart; veritabanında geçiş günü boşken bugünkü gibi, kapalı işaretin kalkması, e-posta, geç rapor ve kartı |
 | `tests/asilpos-komisyon.test.ts`, `tests/asilpos-ikram.test.ts`, `tests/asilpos-komisyon-ikram-db.test.ts` | Ödeme kanalları komisyona (B10, E-37) ve ikram tüketime (E-38): geçiş günü boşken bugünkü gibi, AsilPOS ayı, geçiş ayı, kanalsız ödeme, eksik gün; ikramın kayıtlı tüketime bir kez girmesi, panel ürün ikramının sayılmaması ve reddi, kasa özeti ve e-postası |
 | `tests/asilpos-modpos.test.ts`, `tests/asilpos-modpos-db.test.ts` | Eski kasa dönemi: isteğin denetimi (503 / 401 / 400 / 409), günün biçimi, kaynak ve bilinmeyen indirim, kapanmış föy, KDV sırası, pencere, ürün bloğu (eksi satır eksi gitmez, toplam değişmez; son gün şubenin kendi kapsam kaydından); veritabanında Marina 13–21 Kasım 2026'nın rakamları (kasa raporu ve föy, öncelik, föy günü Ay rakamına yedek'ten bağımsız, panelin ay kuralı değişmez, açık föy, Tuzla ve geçiş günü sonrası dışarıda; Tuzla'nın aynı aya sonradan yüklediği liste Marina'nın bloğunu kaydırmaz) |

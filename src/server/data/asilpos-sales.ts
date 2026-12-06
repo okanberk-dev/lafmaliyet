@@ -175,7 +175,7 @@ export interface MergedSales extends SalesSources {
 }
 
 /**
- * Satış satırlarını geçiş gününe göre birleştirir (veri kümesi ve tatlı payı). Geçiş günü yoksa girdi olduğu gibi
+ * Satış satırlarını geçiş gününe göre birleştirir (veri kümesi; tatlı payı da okurdu, satış tahminiyle 4 Kasım 2026'da kalktı). Geçiş günü yoksa girdi olduğu gibi
  * döner, AsilPOS tablosu okunmaz. `zOf(from, through)`: kasa raporlarının o günlerdeki Z ve indirim toplamı (rapor yoksa
  * null; geçiş ayında liste − indirim ↔ Z karşılaştırması). `today`: iş günü; `currentMonth`: özetin son ayı en az bu.
  *
@@ -198,8 +198,6 @@ export async function mergeWithAsilpos(
     coverageOf: (branchId: string) => Record<string, string>;
     today: string;
     zOf?: (from: string, through: string) => { z: number; discounts: number } | null;
-    /** Yalnız bu aya kadar (dahil) okunur (tatlı payı); verilmezse hepsi */
-    toMonth?: string;
     /**
      * Kasa başına kasa raporlarının son günü (veri kümesi; şube → gün): süren ayın bundan sonraki AsilPOS günleri o
      * kasanın kasa raporu girilince sayılır. AsilPOS gün sonunu kapanışta yollar, kasa raporu ondan sonra (çoğu kez ertesi
@@ -225,7 +223,7 @@ export async function mergeWithAsilpos(
   const holds: Record<string, AsilposHold> = {};
   for (const [id, last] of Object.entries(input.lastTillDays ?? {})) if (id in froms && last.slice(0, 7) === running) holds[id] = { month: running, after: last };
   const others = input.others ?? [];
-  const asilpos = await loadAsilposMonthSales(db, froms, input.toMonth ? `${input.toMonth}-31` : undefined, holds, commonListCuts(others));
+  const asilpos = await loadAsilposMonthSales(db, froms, undefined, holds, commonListCuts(others));
   const merged = mergeSalesSources({ switchDays: input.switchDays, salesLines: input.salesLines, coverage: input.coverage, asilposLines: asilpos.lines, asilposDays: asilpos.days, others });
   // Özet: ilk geçiş ayından, verisi olan son aya (en az bu ay ve geçiş ayı) kadar her ay. Yalnız kasaların şubelerinin
   // listesiyle: ModPOS'ta kalan şubenin listesi ("Tümü") AsilPOS'la çakışmaz, ondan uyarı çıkmaz

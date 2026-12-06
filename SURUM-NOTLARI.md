@@ -8,6 +8,30 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Uzaktan Yönetim'de Tuzla'nın fiyatı Marina'nın fiyatını da değiştirecekse "Yine de değiştir" onayını artık yalnız sahip verebiliyor; yönetici onaylarsa hiçbir fiyat değişmiyor ve nedeni yazıyor. Kasaya hiç ulaşmayacak bir fiyat da artık Uzaktan'dan kaydedilmiyor. Uzaktan'ın sonraki sürümünde gelecek "Yalnız Tuzla değişsin, Marina bugünkü fiyatında kalsın" seçeneği için panel hazır.
 
+## 0.57.2 (6 Aralık 2026)
+
+- Kapatılmış bir aydaki fatura Paraşüt'te sonradan değişirse (tutar, KDV, tarih ya da kalemler) Asil yönetim paneli o ayın rakamını artık kendiliğinden değiştirmiyor: fatura neyin neye değiştiğini söyleyen "dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor" notuyla kontrole düşüyor (aynı değişiklik her eşitlemede yeniden düşmüyor, yeni bir değişiklik yine düşüyor); ayı Ayarlar › Dönem kapanışı'ndan yeniden açınca değişiklik sonraki eşitlemede yazılıyor ve not yazıldığını söylüyor. Elle girilmiş faturanın kapalı ayda Paraşüt faturasına ya da e-faturaya farklı tutarla bağlanması da aynı şekilde bekliyor.
+
+## 0.57.1 (6 Aralık 2026)
+
+- Ürünü siteye bağlarken fiyatlar artık sessizce değişmiyor: iki boylu üründe yalnız bir boy bağlanınca (ya da küçük boy silinince veya adı değişince) kalan boy şubelerde eski fiyatından satmaya devam ediyor, bağlantı sonra kalkarsa iki boy da eski fiyatlarına dönüyor; Tuzla'da elle girilmiş fiyat sitedeki fiyattan farklıysa ürün bağlanmıyor ve ekran ne yapılacağını söylüyor; bağlanınca kalkan ya da uygulanmayacak ileri tarihli şube fiyatları bağlamadan önce (Site menüsündeki toplu bağlamada da) gösteriliyor, sonuç bildiriminde ve işlem geçmişinde yazıyor.
+
+## 0.57.0 (6 Aralık 2026)
+
+- Sağ asistan panosunun Sesli asistan sekmesine yöneticiler artık fiş ya da fatura fotoğrafı ekleyebiliyor: belge okunuyor, okunan değerler ve mevcut kayıtlarla karşılaştırması ekranda görünüyor; tek dokunuşla kasadan çıkan ya da harcama kartı hazırlanıyor ve kayıt yalnız karttaki Onayla'ya basınca yapılıyor. Belgenin kendisi ve içeriği ses hizmetine gönderilmiyor, yalnız "belge okundu" bilgisi gidiyor.
+
+## 0.56.0 (6 Aralık 2026)
+
+- Ayarlar'a "Personel bordrosu" kartı geldi: hesap döneminin başı, asgari ücret desteği ve SGK işveren payı artık buradan değiştirilebiliyor (iki şube için tek ayar). Kart, değişikliğin hangi aydan itibaren personel giderini ve nakit planını etkilediğini söylüyor; kapatılmış bir ayın personel rakamını değiştirecek değişiklik kaydedilmiyor.
+
+## 0.55.6 (6 Aralık 2026)
+
+- AsilPOS'a geçiş gününü seçerken çıkan onay penceresi artık kaldırılmış satış tahmininden söz etmiyor; yalnız bugün gerçekten değişenleri sayıyor.
+
+## 0.55.5 (6 Aralık 2026)
+
+- Mühürlü stok dönemlerinin koruması sıkılaştı: mühürlü bir döneme sonradan hareket eklemenin kalan bir yolu kapandı; girdi fotoğrafı olmadan mühür yazılması ve son mühürlü dönemden önceki bir dönemin yeniden mühürlenmesi artık veritabanı tarafından da reddediliyor. Ekranda ve olağan mühür, yeniden mühür ve yedekten geri yükleme akışlarında bir değişiklik yok.
+
 ## 0.55.4 (5 Aralık 2026)
 
 - Stok dönemi mühürlendikten sonra bir malzeme su ve buz yapılırsa (ya da su ve buz olmaktan çıkarılırsa) Eldeki stok'taki "Yeniden mühürle" kartı artık o malzemeyi "sayılmadı" diye göstermiyor; sayım değişmediği için yeniden mühür de o malzemenin sayım farkını geri almıyor ve açılışını değiştirmiyor.

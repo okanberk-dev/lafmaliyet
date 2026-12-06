@@ -40,6 +40,7 @@ import { pinCreatedBranches } from "@/server/prices/pin";
 import { siteLinkSecret, siteUrl } from "@/server/site-link";
 
 import { assertNewFromSite, createLinkedProducts, fetchListOrFail, LINK_OFF_ERROR, linkAllOrNothing, type LinkedProduct, type NewFromSiteResult } from "./link";
+import { homeOwnRefusals } from "./link-prices";
 import { closeExtraBranch } from "./listed";
 import { callSite, readMenuSyncState, readSiteSnapshot, SiteRequestError } from "./sync";
 
@@ -423,6 +424,8 @@ export type ExistingOnSiteResult =
       recovered: boolean;
       /** Bağlanan satırlar ve bağlandıktan sonraki (sitenin) değerleri */
       linked: { productId: number; label: string; slot: SiteMenuSlot; after: SaleValues }[];
+      /** Bağlanınca kalkan ileri tarihli panel şube fiyatları (iletinin sonuna); yoksa null */
+      plansDropped: string | null;
     }
   | Extract<SiteProductResult, { status: "retry" | "duplicate" | "site-only" }>;
 
@@ -450,6 +453,13 @@ export async function openExistingSiteProduct(user: { id?: number; name: string 
   // Karma şubesinin menüsündeki bağsız ürün siteye bağlanmaz (tasarım §4.2 madde 4): siteye istek gitmeden reddedilir
   // (önce açıp sonra bağlamayı reddetmek kalemi sitede sahipsiz bırakır, site eşitlemesi kasada ikizini açardı)
   await assertNoKarmaBlock({ productIds: rows.map((r) => r.productId) });
+  // Ana şubenin elle girilmiş fiyatı sitenin fiyatından farklıysa bağlanmaz (KALANLAR §4 #11 a; link-prices.ts ›
+  // homeOwnRefusals): siteye istek gitmeden reddedilir, kalem sitede sahipsiz kalmaz
+  if (!siteBranches || siteBranches.includes(home.id)) {
+    const checks = rows.map((r) => ({ productId: r.productId, siteMenuId: "", slot: r.slot, siteMinor: r.slot === "L" ? input.priceMinorL : input.priceMinor }));
+    const [refusal] = (await homeOwnRefusals(getDb(), home.id, checks, Date.now())).values();
+    if (refusal) throw new UserError(refusal);
+  }
   const siteName = cleanSiteName(input.siteName);
 
   const prior = await priorAttempt(input.requestId);
@@ -492,12 +502,13 @@ export async function openExistingSiteProduct(user: { id?: number; name: string 
   }
 
   let linked: LinkedProduct[];
+  let plansDropped: string | null;
   try {
-    linked = await linkAllOrNothing(
+    ({ linked, plansDropped } = await linkAllOrNothing(
       user,
       rows.map((r) => ({ productId: r.productId, siteMenuId, slot: r.slot })),
       { action: "Ürün sitede açıldı ve bağlandı", note: recovered ? "kalem ilk denemede sitede açılmıştı" : undefined },
-    );
+    ));
   } catch (e) {
     if (!(e instanceof UserError)) console.error("[menu] sitede açılan ürün bağlanamadı", e);
     await noteAttempt(input.requestId, siteMenuId);
@@ -513,5 +524,6 @@ export async function openExistingSiteProduct(user: { id?: number; name: string 
     onMenu: linked.some((l) => l.after.showOnMenu),
     recovered,
     linked: linked.map((l) => ({ productId: l.productId, label: l.label, slot: l.slot, after: l.after })),
+    plansDropped,
   };
 }

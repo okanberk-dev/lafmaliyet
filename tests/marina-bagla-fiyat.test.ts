@@ -7,7 +7,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { carryChangedText, carryFailedText, carryGoneText, carryPriceText, carryUndoFailedText, panelOwnPrice, planCarry, undoRow } from "../src/lib/site-menu/link-prices";
+import {
+  carryChangedText,
+  carryFailedText,
+  carryGoneText,
+  carryHomeText,
+  carryPriceText,
+  carryUndoFailedText,
+  droppedPlansText,
+  linkPreviewNotes,
+  bulkDroppedPlans,
+  bulkPlansNote,
+  panelOwnPrice,
+  planCarry,
+  slotLostPlans,
+  undoRow,
+} from "../src/lib/site-menu/link-prices";
 
 const T = Date.parse("2026-12-05T12:00:00+03:00");
 const before = (min: number) => new Date(T - min * 60_000).toISOString();
@@ -84,4 +99,109 @@ test("metinler: geri alınmayan satır türüne göre (yazılamadı, sitede bu a
   assert.match(stale, /başka bir fiyat yazıldı \(şimdi Marina: 110 ₺\)/);
   assert.doesNotMatch(stale, /kaldı/);
   assert.match(carryUndoFailedText([{ kind: "unread", price: "Marina: 120 ₺" }]), /site okunamadı \(Marina: 120 ₺ kalmış olabilir\)/);
+});
+
+// KALANLAR §4 #11: ana şubenin elle fiyatı, kalkan ileri tarihli şube fiyatları ve bağlama önizlemesi
+const plain = (t: string) => t.replace(/\s/g, " ");
+
+test("metin (a): ana şubenin elle fiyatı sitedekinden farklı; şube, iki fiyat, kasada sürdüğü ve yapılacak iş (iki boyda boy)", () => {
+  const t = plain(carryHomeText("Tuzla", 9_000, 9_500));
+  assert.match(t, /^Bağlantı kurulmadı: ürünün Tuzla şubesinde panelde elle girilmiş fiyatı \(90 ₺\) sitedeki fiyattan \(95 ₺\) farklı\./);
+  assert.match(t, /Kasada 90 ₺ fiyatıyla satmaya devam ediyor/);
+  assert.match(t, /tabana döndürün ya da sitedeki fiyatı 90 ₺ yapın/);
+  assert.match(plain(carryHomeText("Tuzla", 10_000, 11_500, "L")), /elle girilmiş L fiyatı \(100 ₺\)/);
+});
+
+test("metin (c): kalkan ileri tarihli satırlar sayısı, şubesi, anı ve fiyatıyla; satır yoksa null", () => {
+  assert.equal(droppedPlansText([]), null);
+  const t = plain(
+    droppedPlansText([
+      { branchName: "Tuzla", effectiveFrom: "2026-12-08T02:00:00.000Z", priceMinor: 10_000, priceMinorL: 0 },
+      { branchName: "Marina", effectiveFrom: "2026-12-07T02:00:00.000Z", priceMinor: 13_000, priceMinorL: 15_000 },
+      { branchName: "Marina", effectiveFrom: "2026-12-09T02:00:00.000Z", priceMinor: null, priceMinorL: 0 },
+    ])!,
+  );
+  assert.match(t, /^3 ileri tarihli şube fiyatı kalktı \(Marina: 7 Aralık 05:00 M 130 ₺, L 150 ₺; Marina: 9 Aralık 05:00 taban fiyata dönüş; Tuzla: 8 Aralık 05:00 100 ₺\)/);
+});
+
+test("önizleme: ana şubenin elle fiyatı sitedekinden farklıysa 'bağlanmaz' (eşitse söz yok); ileri tarihli satırlar yalnız kalem bağ alacaksa", () => {
+  const plans = [{ branchName: "Marina", effectiveFrom: "2026-12-07T02:00:00.000Z", priceMinor: 13_000, priceMinorL: 0 }];
+  const p = { home: { name: "Tuzla", own: [{ productId: 1, minor: 9_000 }] }, plans, split: [], alone: false };
+  const bad = linkPreviewNotes(p, [{ productId: 1, siteMinor: 9_500 }], false);
+  assert.deepEqual(bad.map((n) => n.tone), ["bad"], "bölünme: ileri tarihli satır kalmaz, yalnız ana şube");
+  assert.match(plain(bad[0].text), /Tuzla kasada 90 ₺ fiyatıyla satmaya devam eder/);
+  assert.deepEqual(linkPreviewNotes(p, [{ productId: 1, siteMinor: 9_000 }], false), [], "eşit fiyat ve bölünme: söylenecek yok");
+  assert.deepEqual(linkPreviewNotes(p, [{ productId: 2, siteMinor: 9_500 }], false), [], "öbür satırın elle fiyatı yok");
+  const whole = linkPreviewNotes(p, [{ productId: 1, siteMinor: 9_000 }], true);
+  assert.deepEqual(whole.map((n) => n.tone), ["warn"]);
+  assert.match(plain(whole[0].text), /^Bağlanınca 1 ileri tarihli şube fiyatı kalkar \(Marina: 7 Aralık 05:00 130 ₺\)/);
+  assert.deepEqual(linkPreviewNotes({ ...p, alone: true }, [], false).map((n) => n.tone), ["warn"], "tek satırlı kalem bağ alır");
+  assert.deepEqual(linkPreviewNotes({ home: null, plans: [], split: [], alone: true }, [{ productId: 1, siteMinor: 1 }], true), []);
+  // Bölünmede bağlanan boyun planı uygulanmaz: önceden söylenir (kalem bağ alırsa satırın kalkması söylenir, ikisi birden değil)
+  const split = [{ branchName: "Marina", effectiveFrom: "2026-12-07T02:00:00.000Z", priceMinor: 12_500, priceMinorL: 0, slot: "M" as const }];
+  const part = linkPreviewNotes({ ...p, home: null, split }, [{ productId: 1, siteMinor: 9_500 }], false);
+  assert.deepEqual(part.map((n) => n.title), ["Bağlanan boyun ileri tarihli şube fiyatları uygulanmaz"]);
+  assert.match(plain(part[0].text), /^Bağlanan boyun 1 ileri tarihli şube fiyatı uygulanmaz \(Marina: 7 Aralık 05:00 M 125 ₺\): bağlı boyun şube fiyatı sitenindir; panelde kalan boyun planı yerinde kalır\./);
+  assert.deepEqual(linkPreviewNotes({ ...p, home: null, split }, [], true).map((n) => n.title), ["İleri tarihli şube fiyatları kalkar"], "bütün satırlar birlikte: kalem bağ alır");
+});
+
+test("bölünmede kaybolan plan: yalnız bağlanan boyu değiştiren ileri tarihli satırlar, boyun o andan sonraki fiyatıyla", () => {
+  const base = { priceMinor: 9_500, priceMinorL: 11_000 };
+  const rows = [
+    { branchName: "Marina", priceMinor: 12_000, priceMinorL: 14_000, effectiveFrom: before(60) },
+    { branchName: "Marina", priceMinor: 12_500, priceMinorL: 14_500, effectiveFrom: after(60) },
+    { branchName: "Marina", priceMinor: 12_500, priceMinorL: 15_000, effectiveFrom: after(120) },
+    { branchName: "Tuzla", priceMinor: null, priceMinorL: 0, effectiveFrom: after(60) },
+  ];
+  assert.deepEqual(
+    slotLostPlans(base, rows, T, "M").map((x) => [x.branchName, x.priceMinor, x.slot]),
+    [["Marina", 12_500, "M"]],
+    "M: Marina yarın 125 ₺ (ikinci satır M'yi değiştirmez); Tuzla'nın 'tabana dön'ü zaten tabandaki M'yi değiştirmez",
+  );
+  assert.deepEqual(
+    slotLostPlans(base, rows, T, "L").map((x) => [x.branchName, x.priceMinor]),
+    [
+      ["Marina", 14_500],
+      ["Marina", 15_000],
+    ],
+  );
+  assert.deepEqual(slotLostPlans(base, rows.slice(0, 1), T, "M"), [], "ileri tarihli satır yok");
+  const t = plain(droppedPlansText([{ branchName: "Marina", effectiveFrom: "2026-12-07T02:00:00.000Z", priceMinor: 12_500, priceMinorL: 0, slot: "M" }])!);
+  assert.match(t, /^Bağlanan boyun 1 ileri tarihli şube fiyatı uygulanmayacak \(Marina: 7 Aralık 05:00 M 125 ₺\).*Gerekirse Fiyatlar'dan yeniden planlayın\.$/);
+});
+
+test("toplu önizleme: kalemin bütün satırları bağlanıyorsa (aynı ya da ayrı site kalemlerine) ileri tarihli satırları kalkar; bölünmede yalnız bağlanan boyun planı, seçilmeyince hiçbiri", () => {
+  const marina = { branchName: "Marina", effectiveFrom: "2026-12-07T02:00:00.000Z", priceMinor: 13_000, priceMinorL: 0 };
+  const tuzla = { branchName: "Tuzla", effectiveFrom: "2026-12-08T02:00:00.000Z", priceMinor: 10_000, priceMinorL: 11_500 };
+  const tuzlaM = { branchName: "Tuzla", effectiveFrom: "2026-12-08T02:00:00.000Z", priceMinor: 10_000, priceMinorL: 0, slot: "M" as const };
+  const groups = [
+    { rowIds: [1], plans: [marina], split: [] },
+    { rowIds: [2, 3], plans: [tuzla], split: [{ productId: 2, plans: [tuzlaM] }] },
+  ];
+  assert.deepEqual(bulkDroppedPlans(groups, [{ productId: 1, siteMenuId: "a" }]), [marina], "tek satırlı kalem (Marina)");
+  assert.deepEqual(bulkDroppedPlans(groups, [{ productId: 2, siteMenuId: "b" }]), [tuzlaM], "yalnız M: bölünür, Tuzla'nın satırı kalır ama M'nin planı uygulanmaz");
+  assert.deepEqual(bulkDroppedPlans(groups, [{ productId: 3, siteMenuId: "b" }]), [], "yalnız L: L'nin planı yok (satır L'yi değiştirmiyor)");
+  assert.deepEqual(
+    bulkDroppedPlans(groups, [
+      { productId: 2, siteMenuId: "b" },
+      { productId: 3, siteMenuId: "c" },
+    ]),
+    [tuzla],
+    "iki boy ayrı kalemlere: ikinci satır eski kalemi kendi site kalemine bağlar, satır kalkar",
+  );
+  assert.deepEqual(
+    bulkDroppedPlans(groups, [
+      { productId: 2, siteMenuId: "b" },
+      { productId: 3, siteMenuId: "b" },
+    ]),
+    [tuzla],
+    "iki boy aynı kaleme (Tuzla)",
+  );
+  assert.equal(bulkPlansNote([]), null);
+  const n = bulkPlansNote([marina, tuzla])!;
+  assert.equal(n.tone, "warn");
+  assert.match(plain(n.text), /^Seçilenler bağlanırsa 2 ileri tarihli şube fiyatı kalkar \(Marina: 7 Aralık 05:00 130 ₺; Tuzla: 8 Aralık 05:00 M 100 ₺, L 115 ₺\)/);
+  const m = bulkPlansNote([marina, tuzlaM])!;
+  assert.match(plain(m.text), /kalkar \(Marina: 7 Aralık 05:00 130 ₺\).* Bağlanan boyun 1 ileri tarihli şube fiyatı uygulanmaz \(Tuzla: 8 Aralık 05:00 M 100 ₺\)/);
+  assert.equal(bulkPlansNote([tuzlaM])!.title, "Bağlanan boyun ileri tarihli şube fiyatları uygulanmaz");
 });

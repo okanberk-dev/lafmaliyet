@@ -1406,6 +1406,12 @@ export const stockLedgerPeriods = pgTable(
     /** Yönetici "Sürekli stoğu durdur" dedi (dönem okunur kalır) */
     stoppedAt: timestamp("stopped_at", { withTimezone: true }),
     stoppedBy: text("stopped_by"),
+    /**
+     * Satırı ekleyen işlemin kimliği (migration 0123; tetik her eklemede `txid_current()` yazar, elle verilen değer geçmez,
+     * sonra değişmez; 0123'ten önceki satırlarda 0). Geri yükleme istisnası buna dayanır: mühürlü döneme hareket ve yeniden
+     * mühür kaydı yalnız dönem AYNI işlemde eklendiyse kuralsız yazılır
+     */
+    createdTxid: bigint("created_txid", { mode: "number" }).notNull().default(sql`txid_current()`),
     createdAt: createdAt(),
     createdBy: text("created_by"),
   },
@@ -3117,9 +3123,10 @@ export const fiyatOnerileri = pgTable(
   ],
 );
 
-// ---------------------------------------------------------------- Satış tahmini
+// ---------------------------------------------------------------- Özel günler
 /**
- * Yöneticinin tahmine eklediği özel günler (derbi, AVM etkinliği, kampanya, kafe kapalı). effect −0,30 … +0,30
+ * (Tarihçe: satış tahmini için eklendi; tahmin 4 Kasım 2026'da kalktı, tablo kapalı gün akışı için kaldı.)
+ * Yöneticinin eklediği özel günler (derbi, AVM etkinliği, kampanya, kafe kapalı). effect −0,30 … +0,30
  * (kapalı −1). Geçmiş günler de girilebilir: o gün normal günlerin ortalamasına katılmaz. Ayrıntı: docs/OZEL-GUNLER.md.
  */
 export const specialDays = pgTable(

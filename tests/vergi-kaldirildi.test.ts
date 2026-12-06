@@ -135,7 +135,7 @@ test("veriler silinmedi: vergi tabloları ve sütunları şemada (drizzle-kit DR
     assert.doesNotMatch(sql, /DROP TABLE[^;]*"tax_(assets|filings|adjustments)"/i, f);
     assert.doesNotMatch(sql, /DROP COLUMN[^;]*"(tax_not_asset|tax_doc|tax_withholding)"/i, f);
   }
-  // Saklı ayarlar (integration_state) yerinde: bordro eski Vergi ayarını okur, yazan yok
+  // Saklı ayarlar (integration_state) yerinde: bordro eski Vergi ayarını okur; Ayarlar › Personel bordrosu aynı anahtara yazar
   assert.match(read("src/lib/bordro/settings.ts"), /export const PAYROLL_SETTINGS_KEY = "tax\.settings";/);
   assert.doesNotMatch(code(read("src/server/actions/cash-plan.ts")), /vatCarry: /);
 });

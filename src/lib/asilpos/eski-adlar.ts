@@ -139,7 +139,10 @@ export const ESKI_KAGIT_ADI = "LAFPOS";
 
 // ─── Denetim (tests/asilpos-adi.test.ts) ─────────────────────────────────────
 
-/** İki depoda bayt bayt aynı hesap sözleşmesi: dosyanın tamamı eski adla kalır (SHA-256 iki depoda sabit) */
+/**
+ * İki depoda bayt bayt aynı hesap sözleşmesi (SHA-256 iki depoda sabit). 5 Aralık 2026'da iki depoda birlikte yeni ada
+ * geçti: içinde eski ad yok (tests/asilpos-adi.test.ts denetler); yolu yalnız o denetim için burada
+ */
 export const HESAP_SOZLESMESI = "docs/hesap-sozlesmesi.md";
 /** Gönderilmiş migration'ların etiketleri (`0095_lafpos_kurulum`): dosya adları, günlük ve yedeğin geri yüklemesi */
 export const ESKI_GOC_ETIKETI = /\d{4}_lafpos_[a-z_]+/g;

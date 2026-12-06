@@ -18,6 +18,7 @@ import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { siteUrl } from "@/server/site-link";
+import { futurePlanGroups } from "@/server/site-menu/link-prices";
 import { syncSiteMenu } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
@@ -80,7 +81,7 @@ async function SiteMenuContent() {
       console.error("[menu] sayfa eşitlemesi", e);
     }
   });
-  const [site, till, rows, categories, pendingNew] = await Promise.all([
+  const [site, till, rows, categories, pendingNew, planGroups] = await Promise.all([
     loadSiteLinks(),
     // Bugünün kasası (bilgi metni: AsilPOS fiyatı siteden alır; denetim E-39)
     loadTillScope().catch(() => null),
@@ -104,6 +105,12 @@ async function SiteMenuContent() {
     // Bekleyen yeni ürün önerileri: aynı ad + boyda öneri varken "Panelde aç ve bağla" açmaz (önce öneri onaylanır).
     // Önerenin şubesine göre (şube ayrımı doğrulaması); öbür şubede bekleyen aynı ad + boyu eylem adsız reddeder
     currentBranchScope().then((scope) => pendingNewProposalRows(getDb(), scope)),
+    // Toplu bağlamanın önizlemesi (KALANLAR §4 #11 c): ileri tarihli panel şube fiyatı olan bağsız kalemler. Okunamazsa
+    // önizlemesiz (bağlamanın sonuç iletisi yine söyler)
+    futurePlanGroups(getDb()).catch((e) => {
+      console.error("[menu] ileri tarihli şube fiyatları okunamadı", e);
+      return [];
+    }),
   ]);
   const items = site.snapshot.at ? site.snapshot.items : [];
   const products: MatchProduct[] = rows.map((r) => ({
@@ -137,6 +144,7 @@ async function SiteMenuContent() {
         drafts={drafts}
         categories={categories}
         pendingNew={pendingNew}
+        planGroups={planGroups}
         kasa={till?.kasa ?? "Eski kasa"}
       />
     </>

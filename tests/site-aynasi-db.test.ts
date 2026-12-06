@@ -332,7 +332,14 @@ describe("sitenin kopyasının aynası: veritabanında", { skip: !SERVER_URL && 
       await tx.update(s.products).set({ siteMenuId: null, siteMenuSlot: null }).where(eq(s.products.saleItemId, latte));
       await sale.syncSaleItems(tx, [product.id]);
     });
-    await bind(product.id, "mnu-0001", "M");
+    // İki boy birlikte bağlanır: yalnız M bağlansa kalem bölünür, kalan L'nin satırları L'nin değerine çevrilirdi
+    // (sale-items.ts › keepLoneLPrices); burada sınanan aynanın panel satırına dokunmaması
+    const [productL] = await db.select({ id: s.products.id }).from(s.products).where(and(eq(s.products.saleItemId, latte), eq(s.products.size, "L")));
+    await db.transaction(async (tx) => {
+      await tx.update(s.products).set({ siteMenuId: "mnu-0001", siteMenuSlot: "M" }).where(eq(s.products.id, product.id));
+      await tx.update(s.products).set({ siteMenuId: "mnu-0001", siteMenuSlot: "L" }).where(eq(s.products.id, productL.id));
+      await sale.syncSaleItems(tx, [product.id, productL.id]);
+    });
     assert.deepEqual(await history(), h0);
     assert.ok((await prices()).some((p) => p[4] === PAST && p[5] === "panel" && p[2] === 19_000));
   });
