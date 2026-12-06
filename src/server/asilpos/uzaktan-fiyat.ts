@@ -216,8 +216,10 @@ export async function subeKalemleri(db: DB, branchId: string, ref?: KalemRef, no
           : []
         : rowsOf(prices.rows, item.id, branchId),
       engel,
-      // Tuzla'nın zamanlı fiyatı sitenin Tuzla satırıdır: site duyurmadıysa yalnız Hemen
-      zamanEngeli: home && !state?.writesHomeBranchPrice ? ANA_SUBE_ZAMAN_ENGELI : null,
+      // Tuzla'nın zamanlı fiyatı sitenin Tuzla satırıdır: site duyurmadıysa yalnız Hemen. Duyurduysa da `zamanli` eski kasa
+      // için nedenini korur (notsuz zamanlı pencere açılmasın); yeni kasa `anaZamanli` ile açar
+      zamanEngeli: home ? ANA_SUBE_ZAMAN_ENGELI : null,
+      anaZamanli: home && !!state?.writesHomeBranchPrice,
     });
   }
 
@@ -393,7 +395,7 @@ async function yaz(db: DB, istek: UzaktanFiyat, branch: { id: string; name: stri
   if (sinir) return yanit(hata(422, sinir, "rule"));
   const gec = gecerlilik(istek.effectiveFrom, now);
   if (!gec.ok) return yanit(hata(422, gec.error, "rule"));
-  if (!gec.hemen && k.zamanEngeli) return yanit(hata(422, k.zamanEngeli, "home_timed"));
+  if (!gec.hemen && k.zamanEngeli && !k.anaZamanli) return yanit(hata(422, k.zamanEngeli, "home_timed"));
 
   const set = { ...(istek.set.priceMinor !== undefined ? { M: fromMinor(istek.set.priceMinor) } : {}), ...(istek.set.priceMinorL !== undefined ? { L: fromMinor(istek.set.priceMinorL) } : {}) };
   const t = Date.parse(gec.iso);
@@ -705,6 +707,36 @@ async function tabanZamanliYaz(
 }
 
 /**
+ * Ana şube dışında siteli kalemin satırı iptal edilince şube (bir boyda) tabanı izlemeye döner mi, ve o aralıkta ana
+ * şubenin (Tuzla) bekleyen satırı tabanı değiştirecek mi: değiştirecekse iptal Tuzla'nın bekleyen fiyatını bu şubeye de
+ * geçirir (sessizce değil: yalnız sahip). Aralık satırın anından şubenin bir sonraki kendi satırına dek; denetim satırın
+ * anında ve Tuzla'nın bu aralıktaki her bekleyen satırının anında (homeFollowers). Geçerse ret metni, geçmezse null
+ */
+async function anaSubeGecerMi(
+  db: DB,
+  k: KalemGirdisi,
+  branch: { id: string; name: string },
+  satir: KalemGirdisi["rows"][number],
+  t: number,
+  now: Date,
+): Promise<string | null> {
+  const ana = (await subeKalemleri(db, HOME_BRANCH_ID, { siteMenuId: k.siteMenuId! }, now))[0];
+  if (!ana || !ana.rows.length) return null;
+  const kalan = k.rows.filter((r) => r !== satir);
+  const son = Math.min(...k.rows.map((r) => Date.parse(r.effectiveFrom)).filter((x) => Number.isFinite(x) && x > t), Number.POSITIVE_INFINITY);
+  const anlar = [t, ...ana.rows.map((r) => Date.parse(r.effectiveFrom)).filter((x) => Number.isFinite(x) && x > t && x < son)];
+  for (const x of anlar) {
+    const next = branchPriceAt(ana.base, ana.rows, x);
+    const slots = degisenBoylar(k.base, { M: next.priceMinor, L: next.priceMinorL });
+    const izleyen = homeFollowers({ base: k.base, others: [{ id: branch.id, name: branch.name, rows: [...kalan] }], slots, at: x, next: { priceMinor: next.priceMinor, priceMinorL: next.priceMinorL } });
+    if (izleyen.length) {
+      return `${branch.name} için bekleyen fiyat iptal edilince ${branch.name} bu üründe ana şubenin fiyatını izler; ana şubenin bekleyen fiyatı da ${branch.name} şubesine geçer. Bunu yalnız sahip iptal edebilir; hiçbir şey değişmedi`;
+    }
+  }
+  return null;
+}
+
+/**
  * Bekleyen satırın iptali (Uzaktan dalga 2; `op: "iptal"`). Kalem ve `surum` okumadaki gibi olmalı (409 `stale`), satır
  * anı gelmemiş olmalı (409 `stale`, IPTAL_YOK). Ana şubede (Tuzla) siteli kalemin satırı tabanı izleyen başka şubenin o
  * andaki fiyatını da değiştirecekse (homeFollowers, satırın anında) iptal onların da fiyatını değiştirir: yalnız sahip
@@ -733,6 +765,10 @@ async function iptal(db: DB, istek: UzaktanIptal, branch: { id: string; name: st
       const adlar = subeAdlari(etkilenen);
       return yanit(hata(403, `${adlar} şubesinde bu ürünün kendi fiyatı yok: ${branch.name} için bekleyen fiyatın iptali ${adlar} şubesinin o andaki fiyatını da değiştirir. Bunu yalnız sahip iptal edebilir; hiçbir şey değişmedi`, "not_owner", { subeler: etkilenen }));
     }
+  }
+  if (!home && k.siteMenuId && istek.actor.role !== UZAKTAN_BIRLIKTE_ROLU) {
+    const anaGecer = await anaSubeGecerMi(db, k, branch, satir, t, now);
+    if (anaGecer) return yanit(hata(403, anaGecer, "not_owner", { subeler: [{ id: branch.id, ad: branch.name }] }));
   }
 
   try {

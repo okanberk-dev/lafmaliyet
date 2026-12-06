@@ -186,8 +186,14 @@ export interface KalemGirdisi {
   rows: readonly (BranchPriceRule & { createdBy?: string | null })[];
   /** Bu kalemin fiyatı buradan değişemezse nedeni */
   engel: string | null;
-  /** Zamanlı fiyat (Yarın 05:00) seçilemezse nedeni */
+  /** Zamanlı fiyat (Yarın 05:00) seçilemezse nedeni (eski kasanın gördüğü; Tuzla'da `anaZamanli` olsa da kalır) */
   zamanEngeli: string | null;
+  /**
+   * Ana şubenin (Tuzla) siteli kaleminde zamanlı yazım açık (site `writes.homeBranchPrice` duyurdu; Uzaktan dalga 2). Eski
+   * kasa bu alanı bilmez, `zamanli`'deki nedeni görür ve yalnız Hemen yazar (Tuzla'nın "satır M'yi taşır" ve "bekleyen
+   * yerine geçer" notlarını göstermeyen pencere zamanlı yazım açmasın). Yeni kasa bu alanla açar
+   */
+  anaZamanli?: boolean;
 }
 
 export interface KalemGorunumu {
@@ -204,6 +210,8 @@ export interface KalemGorunumu {
   surum: string;
   can: true | string;
   zamanli: true | string;
+  /** Tuzla'nın siteli kaleminde zamanlı yazım açık (yalnız yeni kasa okur; `zamanli` eski kasa için nedenini korur) */
+  anaZamanli?: true;
 }
 
 const at = (iso: string) => Date.parse(iso);
@@ -239,6 +247,7 @@ export function kalemGorunumu(k: KalemGirdisi, now: Date): KalemGorunumu {
     surum: fiyatSurumu(k.base, k.rows),
     can: k.engel ?? true,
     zamanli: k.engel ?? k.zamanEngeli ?? true,
+    ...(k.anaZamanli && !k.engel ? { anaZamanli: true as const } : {}),
   };
 }
 

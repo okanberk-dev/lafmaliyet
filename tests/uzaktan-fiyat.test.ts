@@ -97,6 +97,11 @@ describe("Uzaktan'ın fiyat ucu: saf kurallar", () => {
     const engelli = kalemGorunumu({ ...k, siteMenuId: "mnu-0080", engel: "Seçenek", zamanEngeli: "Ana" }, now);
     assert.deepEqual([engelli.kaynak, engelli.can, engelli.zamanli], ["site", "Seçenek", "Seçenek"]);
     assert.equal(kalemGorunumu({ ...k, zamanEngeli: "Ana" }, now).zamanli, "Ana");
+    // Dalga 2: Tuzla'da zamanlı yazım açıkken de `zamanli` eski kasa için nedeni korur; yeni kasa `anaZamanli` okur
+    const ana = kalemGorunumu({ ...k, zamanEngeli: "Ana", anaZamanli: true }, now);
+    assert.deepEqual([ana.zamanli, ana.anaZamanli], ["Ana", true]);
+    assert.equal("anaZamanli" in kalemGorunumu({ ...k, zamanEngeli: "Ana", anaZamanli: false }, now), false);
+    assert.equal("anaZamanli" in kalemGorunumu({ ...k, engel: "Seçenek", anaZamanli: true }, now), false);
   });
 
   test("kalem eşleşmesi, fiyat hatası ve özet metni", () => {
