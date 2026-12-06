@@ -482,6 +482,7 @@ const CHANGE_LEADS = {
   relinked: "Paraşüt'te yeniden içeri alınan faturası kayıttan farklı",
   linked: "Paraşüt'teki faturasına bağlandı, kayıttan farklı",
   eInvoice: "Paraşüt'teki e-faturasına bağlanacak, kayıttan farklı",
+  eInvoiceChanged: "Paraşüt'te e-faturası değişti",
 } as const;
 
 /** Notta sonuçlanmamış (son "yazıldı" ya da "kalmadı"dan sonra gelen) bekleyen Paraşüt değişikliği var mı */
@@ -2014,22 +2015,39 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
       match.vat = vat;
       ctx.touchedMonths.add(match.date.slice(0, 7));
     }
-    if (!firstLink && !(fromThis && differs)) return "skipped";
+    if (!firstLink && !(fromThis && differs)) {
+      // E-faturadan açılmış kaydın kapalı ayda bekleyen değişikliği Paraşüt'te geri alındı (e-fatura yine kayıttaki gibi):
+      // not bekleyen değişiklik kalmadığını söyler (gider faturası yolundaki gibi)
+      if (fromThis && changeWaits(match.note)) {
+        const settled = await db.transaction(async (tx) => {
+          if (!(await refreshForUpdate(tx, match))) return null;
+          if (!changeWaits(match.note)) return match.note;
+          const note = settleNote(match.note, CHANGE_SETTLED);
+          await tx.update(s.invoices).set({ note, syncedAt: now }).where(eq(s.invoices.id, match.id));
+          return note;
+        });
+        if (settled === null) forget(ctx, match);
+        else match.note = settled;
+      }
+      return "skipped";
+    }
     // İçe aktarılmış / elle kayıt ilk kez bağlanıyor ve tutarı ya da tarihi farklı: e-faturadaki geçerli (kontrol istenir).
-    // Kaydın sayıldığı ay ya da e-faturanın tarihiyle sayılacağı ay kapalıysa (docs/DONEM-KAPANISI.md §2; Paraşüt gider
-    // faturasına ilk bağlanışla aynı kural) tutar ve tarih yazılmaz, bağ da kurulmaz: kayda not düşülür, kontrol bekler,
-    // işlem geçmişine yazılır; ay açılınca sonraki eşitleme yine bu kayda denk gelir, bağlar ve yazar. Kapalı aylar ve kayıt
-    // yazımın işleminde, kapanışla sıraya girerek okunur
-    const relinkDiffers = !fromThis && differs;
+    // E-faturadan açılmış (gider faturası olmayan) kaydın e-faturası Paraşüt'te değişti: e-faturadaki yazılır. İkisinde de
+    // kaydın sayıldığı ay ya da e-faturanın tarihiyle sayılacağı ay kapalıysa (docs/DONEM-KAPANISI.md §2; sahibin kararı
+    // "kilitlenir, onaya düşer"; Paraşüt gider faturasıyla aynı kural) tutar ve tarih yazılmaz, ilk bağlanışta bağ da
+    // kurulmaz, e-faturadan açılmış kaydın kalemleri yeniden okunmaz: kayda not düşülür, kontrol bekler, işlem geçmişine
+    // yazılır; aynı değişiklik yeniden yazılmaz. Ay açılınca sonraki eşitleme yine bu kayda denk gelir, yazar, not bunu
+    // söyler. Kapalı aylar ve kayıt yazımın işleminde, kapanışla sıraya girerek okunur
+    const lead = fromThis && !firstLink ? CHANGE_LEADS.eInvoiceChanged : CHANGE_LEADS.eInvoice;
     const outcome = await db.transaction(async (tx): Promise<{ held: true; log: ((record: string) => string) | null } | { held: false; set: Partial<typeof s.invoices.$inferInsert> } | null> => {
-      if (relinkDiffers) {
+      if (differs) {
         ctx.closed = await closedPeriodsLocked(tx);
-        // Kayıt eşitleme sürerken silindi: bağlanacak bir şey yok
+        // Kayıt eşitleme sürerken silindi: bağlanacak ya da yazılacak bir şey yok
         if (!(await refreshForUpdate(tx, match))) return null;
         const months = closedMonthsTouched(match, d.date, ctx.closed);
         const parts = months.length ? amountChanges(match, values) : [];
         if (parts.length) {
-          const waits = changeWaitsNote(CHANGE_LEADS.eInvoice, { amounts: parts, lines: null, months });
+          const waits = changeWaitsNote(lead, { amounts: parts, lines: null, months });
           if (sameChangeWaits(match.note, waits.core)) return { held: true, log: null };
           const note = putChange(match.note, waits.add);
           await tx.update(s.invoices).set({ note, needsReview: true, syncedAt: now }).where(eq(s.invoices.id, match.id));
@@ -2039,9 +2057,14 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
       }
       const set: Partial<typeof s.invoices.$inferInsert> = { eInvoiceId: d.eInvoiceId, eInvoiceUuid: d.uuid, parasutAccount: ctx.account, source: "parasut", syncedAt: now };
       if (fromThis) Object.assign(set, values);
-      // E-fatura değişti: kalemler ve belgedeki tutar sıradaki okumada yenilenir
-      if (fromThis && differs) set.ublReadAt = null;
-      else if (differs) {
+      // E-fatura değişti: kalemler ve belgedeki tutar sıradaki okumada yenilenir. Kapalı ayda bekleyen değişiklik şimdi
+      // yazılıyorsa (ay açıldı) not bunu söyler; kayıt bu arada e-faturayla aynı olduysa bekleyen değişiklik kalmadı
+      if (fromThis && differs) {
+        // Kayıt yeniden okununca e-faturayla aynı çıktıysa (bu arada yazılmış) kalemler yeniden okunmaz
+        const changed = amountChanges(match, values).length > 0;
+        if (changed) set.ublReadAt = null;
+        if (changeWaits(match.note)) set.note = settleNote(match.note, changed ? CHANGE_APPLIED : CHANGE_SETTLED);
+      } else if (differs) {
         // Not değişen alanı söyler (FC-X1: tarihi kayan fatura başka aya geçebilir); kapalı ayda bekleyen değişiklik
         // şimdi yazılıyorsa bunu da
         const note = appendNote(match.note, eInvoiceUpdateNote(match, d));

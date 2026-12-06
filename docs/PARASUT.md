@@ -230,7 +230,8 @@ Her şube kendi Paraşüt hesabına (firmasına) bağlanabilir; şubeler aynı f
   Paraşüt'teki değişiklik bekliyor" notuyla kontrole düşer (not neyin neye değiştiğini söyler; Paraşüt'te yeniden
   değişirse yeniden düşer); ay Ayarlar › Dönem kapanışı'ndan yeniden açılınca sonraki eşitleme değişikliği yazar, not
   yazıldığını söyler. Paraşüt bağı, numara, vade ve ödeme ipucu yazılmaya devam eder. Elle kaydın kapalı ayda farklı
-  tutarlı e-faturaya ilk bağlanışı da bekler (bağ ay açılınca kurulur). Paraşüt'te kalkan fatura kapalı ayda silinmez.
+  tutarlı e-faturaya ilk bağlanışı da bekler (bağ ay açılınca kurulur); gider faturası olmadan e-faturadan açılmış
+  kaydın e-faturası değişince de öyle. Paraşüt'te kalkan fatura kapalı ayda silinmez.
   Ayrıntı: [DONEM-KAPANISI.md](DONEM-KAPANISI.md) §2.
 - **Hız sınırı:** Paraşüt 10 saniyede 10 istek kabul ediyor; istemci istekler arasında ~1 sn bekler, 429'da
   `Retry-After`'a uyar, 5xx'te yeniden dener. Bir eşitleme (okuma + yazma) en fazla ~45 sn sürer; süre dolarsa
