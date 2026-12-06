@@ -32,6 +32,10 @@ bağlantı verilir, değilse DEVAM.md'ye yazılır.
 - **[Ladmin] P8: fotoğraf okuma doğruluğu** (orta; ayrıntı DEVAM.md › P8). Regresyon seti sahibin gerçek (adları gizlenmiş)
   Z ve fiş fotoğraflarını bekler (KALANLAR P8-foto).
 - **[Ladmin] EX1 PR 16** (tahminde takvim günü): isteğe bağlı, sahibe sorulmadan yapılmaz (soru KALANLAR §5'te).
+- **[İkisi] Uzaktan'da menüden fiyat düzenleme: K1'in birleşmesi ve dalga 2** (KALANLAR §4 satır 12).
+- **[Ladmin] Siteye bağlamada fiyat: #410'dan kalan küçükler** (KALANLAR §4 satır 11b; eski bölünmüş ürünlerin çevrimi sahibin
+  kararında, §5 soru 13).
+- **[Ladmin] Paraşüt kapalı ay kilidi: #411'den kalan küçük notlar** (KALANLAR §4 satır 3b).
 
 ## Dalga 3 (sonra)
 

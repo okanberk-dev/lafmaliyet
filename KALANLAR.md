@@ -1,4 +1,4 @@
-# Kalanlar (5 Aralık 2026, 18:30)
+# Kalanlar (6 Aralık 2026, sabah)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §4'teki sıradan devam et.
 Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır (§2). Tarihçe burada tutulmaz:
@@ -29,12 +29,20 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 `df -h`). `gh` ve `vercel` bu Mac'te açık (kapsam `okans-projects-fcf7250e`); yerel Postgres `postgres://localhost/postgres`
 (canlı kopya `lm_yedek_prova`). Kasada ayrıca `AGENTS.md`, `docs/KALANLAR.md`; sitede CLAUDE.md › Çalışma Kuralları.
 
-## 1. Durum (5 Aralık 2026, 17:55)
+## 1. Durum (6 Aralık 2026, sabah)
 
-**Sürümler:** panel main **0.55.4** (göç 0122); kasa main ve güncelleme kanalı **0.33.3**; site **0.8.1**; lafmobil #52.
+**Sürümler:** panel main **0.58.0** (göç 0123); kasa main ve güncelleme kanalı **0.33.3**; site **0.8.1**; lafmobil #52.
 Ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde. 0.54.0 ve 0.54.1'in canlı doğrulaması günlükte (DURUM.md).
 
-**Bugün birleşenler:** panel #383 (stok mührü 2b, 0.51.0), #387 (gün sonu e-postaları WhatsApp metninin düzeninde, 0.52.0),
+**6 Aralık gece birleşenler (03:50–05:30, hepsi incelenmiş başta, CI yeşil, yayın yoklandı):** panel #407 (stok mührünün
+veritabanı düzeyinde ikinci güvencesi, 0.55.5, göç 0123), #406 (ölü yollar L9-b, 0.55.6), #408 (vergi ve bordro ayarları
+Ayarlar › Personel bordrosu'nda, kapanmış sürüm 3 aylarının kilidi, 0.56.0), #409 (asistana fiş ya da fatura fotoğrafı, yalnız
+yönetici, 0.57.0), #410 (siteye bağlamada fiyat hataları, §4 #11, 0.57.1), #411 (Paraşüt'te kapalı aydaki fatura değişikliği
+kilitlenir, onaya düşer, 0.57.2), #412 (Uzaktan'dan Tuzla fiyatı değişince Marina sabitlenir, yalnız sahip "birlikte" der,
+0.58.0). Uygulanan güvenlik politikası (`CSP_ENFORCE=1`) #407'nin yayınıyla devreye girdi: başlık uygulanan, panel sayfaları
+açılıyor, ihlal yok (6 Ara 04:2x).
+
+**5 Aralık birleşenler:** panel #383 (stok mührü 2b, 0.51.0), #387 (gün sonu e-postaları WhatsApp metninin düzeninde, 0.52.0),
 #391 (asistanın stok araçları, 0.53.0), #390 (mühürlü dönem koruması 6-3a, 0.54.0), #392 (bağlarken Marina'nın kendi fiyatı korunur,
 0.54.1), #395 (alıcı listesi girilmemiş yeni şubenin kasa raporu Tuzla'nın alıcılarına gitmiyor, panelde uyarı, 0.54.2),
 #396 (Paraşüt aktarımı faturayı kalemleriyle tek işlemde yazar, stok mührü kilit içinde faturaları yeniden okur, 0.54.3), #398 (stok
@@ -43,23 +51,22 @@ metinleri, 0.55.2), #402 (sayım damgası birim ve fiyat kaynağı, 0.55.3), #40
 #389 (hesap sözleşmesi yeni adla); kasa #291 (0.33.1), #292 (0.33.2), #293 ("Kısmen ödendi" fuşya, 0.33.3), #294 (hesap
 sözleşmesi), #295 (kasa KALANLAR sadeleşti), #296 (kasa KALANLAR öğle durumu).
 
-**Kasalar (ayrı ayrı; Yönetim konsolundan son okuma 5 Ara 10:39; kanalın son sürümü 0.33.3):**
+**Kasalar (ayrı ayrı; Uzaktan › Merkez API'den son okuma 5 Ara 23:40; kanalın son sürümü 0.33.3):**
 
 | Kasa | Sürüm | Güncelleme | Not |
 | --- | --- | --- | --- |
-| Tuzla | **0.33.0** | "Otomatik"; 0.33.3 istendi (10:39) | Gün açık, çevrimiçi. Gün kapanınca kurar; akşam Konsol'dan okunur |
-| Marina | **0.33.0** | "Otomatik"; 0.33.3 istendi (10:36) | Gün açık, çevrimiçi. Gün kapanınca kurar; akşam Konsol'dan okunur. Gece kendiliğinden uygulanan ikiz düzeltmesinin **sonucu hâlâ okunamadı** (Uzaktan oturumu kapalı) |
+| Tuzla | **0.33.0** (5 Ara 23:40) | Hedef 0.33.3, gün kapanınca kurar | Gün açık, çevrimiçiydi; 5 Ara gün sonu ve 0.33.3 kurulumu henüz okunmadı |
+| Marina | **0.33.3** (kuruldu 5 Ara 21:52) | Güncel | 1–5 Aralık gün sonları 5/5 panelde; 5 Aralık kasa raporu e-postası gitti (0.52.0'ın ilk gerçek sınaması geçti). **İKİZ-OTO 4 Ara 21:50 uygulanmadı** ("Liste onaydan sonra değişti; hiçbir şey değişmedi"): kasa açıkken yeni kuru çalıştırma ve onay gerekir (6 Ara 11:07) |
 
 **Açık PR'lar** (panel ve kasa; devralan `gh pr list` ile doğrular):
 
 | PR | İş | Sürüm | Durum |
 | --- | --- | --- | --- |
-| yok | | | |
+| kasa [#298](https://github.com/okanberk-dev/lafpos/pull/298) | Uzaktan'da menüden fiyat düzenleme (K1; dal `uzaktan-fiyat-k1`) | kasa 0.34.0 | Açık, baş 32c5c09. Bağımsız xhigh inceleme (bb6a5da) BİRLEŞEBİLİR, önemli yok; 13 küçükten 11'i düzeltildi (32c5c09: kasada yanlış "İnternet yok" şeridi yok, sahipsiz hata süreci kapatmaz, istek bütçesi kasa başına günde ~1.440 + Uzaktan açık saat başına 120, Uzaktan kapalıyken komut en geç ~75 sn'de, açıkken ~25 sn'de kasada). **Birleştirmeden önce:** düzeltme farkı (bb6a5da..32c5c09) 6 Ara 04:4x okundu, temiz; CI ("denetim" + "windows") yeşil, Uzaktan'ın Redis (Upstash) kullanımı ve planı okunur. **Ne zaman:** Marina İKİZ-OTO uygulandıktan sonra (7 Ara), squash `--match-head-commit` |
 
-**Oturumlar:** AsilPOS Uzaktan oturumu **kapalı** (parola sahipte; ajan girmez). Yönetim konsolu oturumu açık (kasa
-güncellemesi oradan; konsol hesabının panele girişi yok). Durum e-postası Chrome'da Gmail bağlı olmadığı için gönderilemiyor.
-Haftalık sayaç %91 (eşik %99; yenilenme 7 Aralık Pazartesi 08:00): büyük işler o saate bırakıldı. Oturuma bağlı kurulu
-görevler oturum kapanınca ölür, halef yeniden kurar.
+**Oturumlar:** sahip 5 Ara 23:40'ta yerleşik tarayıcıda Yönetim konsoluna, Asil yönetim paneline ve AsilPOS Uzaktan'a girdi
+(parola sahipte; ajan girmez). Durum e-postası Chrome'da Gmail bağlı olmadığı için gönderilemiyor. Sayaç 6 Ara 04:00'te:
+5 saatlik %22, haftalık %21. Oturuma bağlı kurulu görevler oturum kapanınca ölür, halef yeniden kurar.
 
 ## 2. Kurallar (sahibin)
 
@@ -146,6 +153,8 @@ görevler oturum kapanınca ölür, halef yeniden kurar.
 | Panelden Marina'ya eklenen ürün kasaya, uygulamaya ve QR'a gitmez | Marina karma kipte; GEÇİŞ Marina'ya dek (§4) |
 | `lafpos` projesinde `ELEVENLABS_API_KEY` boş | Kasa asistanının sesli kısmı kapalı ve zararsız; sahip girer (§5) |
 | Telefonda (Uzaktan) "Tümü" seçiliyken işlem gönderilmez | Önce şube seçilir |
+| Uzaktan'da yönetici, Marina'yı da değiştirecek Tuzla fiyatını onaylayamaz (#412, 0.58.0) | Bugün kurulu Uzaktan'ın "Yine de değiştir"i yalnız sahipte; K1 (kasa 0.34.0) yayına girince "Yalnız Tuzla (Marina bugünkü fiyatında kalsın)" seçeneğiyle yönetici de değiştirir |
+| Güvenlik politikası uygulanıyor (`CSP_ENFORCE=1`, Production, 6 Ara) | Bir sayfa bozulursa değişken silinip yeniden yayınlanır (sahip ya da sahibin yetkisiyle ana oturum) |
 | Vercel'de bilerek bırakılanlar | `LAFPOS_*` (Uzaktan'da `ASILPOS_*` karşılığı yoksa silinince üye girişi kapanır), `DATABASE_*`, `KV_*`, sitedeki `PARASUT_*` (10 Aralık sonrası, §6) |
 
 ## 4. Sıra
@@ -154,17 +163,18 @@ Her iş: uygula → (gerekirse) bağımsız inceleme → düzelt → fark okunur
 beklemez, tek rapor verir; CI'ı ana oturum izler. Effort: koordinasyon ve salt okuma medium, canlıya/paraya/stok değerine
 dokunan iş high, inceleme xhigh.
 
-**Şimdi sürenler:** yok.
+**Şimdi sürenler:** yok (kasa #298 CI'da; birleşmesi 7 Ara, §1).
 
-**Sıradaki:** haftalık sınır 7 Aralık 08:00'de yenilenir; sıradaki iş aşağıdaki tablodaki ilk açık satır.
+**Sıradaki:** aşağıdaki tablodaki ilk açık satır.
 
-**Pazartesi 7 Aralık 08:00'den sonra, sırayla (alt ajana verilir):**
+**Sırayla (alt ajana verilir):**
 
 | # | İş | Boy | Effort | Not |
 | --- | --- | --- | --- | --- |
-| 1b | 6-3b'den kalan küçük artıklar (inceleme notu, #398; 6-3b birleşti, 0.55.0, 5 Ara): (a) geri yükleme istisnası (aynı işlemde eklenen döneme hareket) işlem-yerel `stok_defteri.eklenen_donem_<id>` ayarıyla elle de açılabiliyor; kasıtlı SQL kapsam dışı, istenirse geri yüklemenin kendi işaretiyle daraltılır. (b) "Yalnız son mühürlü dönem" ve "fotoğraf şart" yalnız uygulamada denetleniyor, veritabanında ikinci güvence yok. (a) ve (b) isteğe bağlı, kasıtlı SQL'e karşı (veritabanı düzeyinde ikinci güvence). (c) **#402 birleşti (0.55.3)**: damga birim ailesini ve fiyat kaynağını kapsamıyordu; sorun gerçekti: mühür modeli iki kez okur (kendisi ve defterin okuyucusu), arada değişiklik olursa dondurulmamış açılış ile kapanış ayrı hâllerden yazılıyordu (denemede Marina'nın açılışında kahve 0 TL'lik "su", yeni açılışta izlenen kalem). Okumalardan sonra kilitten önceki değişiklik tek başına yanlış yazmıyordu (hammadde kaydı defter kilidini almaz; "mühür, sonra değişiklik" ile aynı). Damga artık her malzemenin birimi ve fiyat kaynağını içerir; göç yok. (d) **#404 birleşti, 0.55.4, 5 Ara**, mühürden SONRA su ve buz / birim ailesi: denendi (taze geçici veritabanı, Tuzla ve Marina ayrı), su ve buz sorunu gerçekti: çekirdek su yapılınca (sayım aynı) kart onu "sayılmadı" diye listeliyordu (Tuzla 150 → yok, Marina 300 → yok) ve yeniden mühür farkı ters satırla geri alıyordu (Tuzla `sayim:2026-12#2` +50 gr / +20 TL, Marina +200 gr / +80 TL), açılışta çekirdek izlenen kalemden su ve buza geçiyordu. Artık fotoğraf mühür anının su ve buzunu tutar (`seal_inputs.water`), kart ve yeniden mühür kalemin su ve buz durumunu oradan alır (iki yön); alanı olmayan fotoğrafta özette sayılmış kalem su değildi sayılır, fotoğrafsızda bugünkü davranış; göç yok. Birim ailesi sonradan değişince (bardak adet → gr) kart çıkmıyor, yeniden mühür "değişmedi" diyor: sorun yok (sayımın çarpanı mühür anının birimini verir) | küçük | medium | Stok defteri dosyaları; satır 2'nin PR'ı birleştikten sonra |
+| 1b | 6-3b'den kalan küçük artıklar | — | — | **#407 birleşti, 0.55.5, göç 0123, 6 Ara** ✓: (a) geri yükleme istisnası işlem-yerel ayarla değil, aynı işlemin kimliğiyle (`created_txid`); (b) "yalnız son mühürlü dönem" ve "fotoğraf şart" veritabanında da denetleniyor. (c) #402 ve (d) #404 önceden birleşti |
 | 2 | "Eksik sayımda dönem sessizce uzar" + 2b küçükleri | — | — | **#399 birleşti, 0.55.1, 5 Ara** ✓ |
-| 3 | **Paraşüt: kapalı ayda değişen fatura kilitlenir, onaya düşer — yapıldı, birleşme bekliyor (şube `parasut-kapali-ay-kilidi`, 0.57.2).** Sahibin yanıtı (§5 › Sahibe sorular 12): "kilitlenir, onaya düşer". `applyDraft`'ın güncelleme dalı kaydın sayıldığı ay ya da yeni tarihle sayılacağı ay kapalıysa (giren de çıkan da) tarih, tutar ve kalemleri yazmaz; bağ, numara, vade, ödeme ipucu yazılır. Not (değişenler değerleriyle: "Paraşüt'te değişti (tutar … → …, KDV …, kalemler: çıkan …, giren …); … dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor") + kontrol + işlem geçmişi; notun son bekleyeniyle aynı değişiklik çoğalmaz, Paraşüt'te başka değere geçen (ya da ay açılıp yazıldıktan sonra yeniden değişen) yeniden düşer; onay ayı yeniden açmak, sonraki eşitleme yazar ("Paraşüt'te bekleyen değişiklik yazıldı", yalnız kalem / KDV değişikliğinde de); Paraşüt'te geri alınırsa "bekleyen değişiklik kalmadı". Elle kaydın kapalı ayda Paraşüt faturasına ilk bağlanışı "Paraşüt'teki faturasına bağlandı, kayıttan farklı" der; e-faturaya farklı tutarla ilk bağlanışı da bekler (bağ dahil). Karar bekleyen kayıt kilitli değil. Kapalı aylar güncellemenin işleminde paylaşımlı kilitle, kayıt satır kilidiyle okunur (`closedPeriodsLocked`, `refreshForUpdate`: eşitleme sürerken verilen "Kapalı aya işle" kararı görülür); #396'nın tek işlem yapısı korunur. Tuzla ve Marina aynı. Testler `tests/parasut-esitleme-db.test.ts` (taze geçici veritabanı; bağımsız incelemenin bulgularıyla kapanma-açılma-kapanma, gidip gelen tutar, yalnız kalem / KDV, elle kaydın bağlanışı, e-fatura ilk bağlanışı ve yarış senaryosu eklendi). Kalan açık (ayrı iş): Paraşüt gider faturası olmadan e-faturadan açılmış kaydın e-faturası değişince kapalı ayda hâlâ yazılır; tevkifatlı e-faturada boş KDV doldurma (DONEM-KAPANISI §2) | orta | high | Bağımsız inceleme, sonra birleştirme (sahip) |
+| 3 | Paraşüt: kapalı ayda değişen fatura kilitlenir, onaya düşer (soru 12) | — | — | **#411 birleşti, 0.57.2, 6 Ara** ✓. Kalan açıklar (ayrı iş): Paraşüt gider faturası olmadan e-faturadan açılmış kaydın e-faturası değişince kapalı ayda hâlâ yazılır; tevkifatlı e-faturada boş KDV doldurma (DONEM-KAPANISI §2) |
+| 3b | #411'in üçüncü incelemesinden kalan 4 küçük not (para yanlış yazılmaz): İşlem geçmişi satırı 500 karakterde kesiliyor; bekleyen not birikince 1000 karakteri aşabilir; eski bir kayıttaki sahibin elle yazdığı not metninin silinme riski; "bekleyen değişiklik kalmadı / yazıldı" sözlerinin hangi durumda çıktığı | küçük | medium | Paraşüt eşitleme dosyaları (`src/server/parasut/sync.ts`) |
 | 5 | **Hesap kuralı sürüm 3'ün üç noktası doğrulandı ✓** (5 Aralık; DEVAM › Bilinen açıklar): (1) bordro ayarı kapalı sürüm 3 ayını kaydırabilir ama bugün yazan kod yok, #7 kilidi de eklemeli; (2) Ayarlar cümlesi, AYARLAR §7 ve SUBE kayıt tablosu eski (düzeltmesi 5b); (3) süren ayda Tümü − Σ şube hücre başına en çok 1 kuruş, personel bölümü ve kârda 2 kuruşa çıkabilir; hata değil | — | — | Kalanı 5b ve #7'de |
 | 5b | Sürüm 3 metinleri | küçük | medium | **#401 birleşti, 0.55.2, 5 Ara** ✓ (para hesabı değişmez). Yapılanlar: Ayarlar › Personel yemek kartı'nın SGK cümlesi bu ay sürüm 3'teyse "tam zamanlı personeli bu oranlarla değil, yılın bordro kuralıyla" der, değilse "her ayı kendi oranıyla" (sürüm 3 ayı varsa parantezle); "yasal orandan farklı" uyarısı Maaşlar'la aynı yardımcıyla (`src/lib/month-settings.ts` `sgkRateMonths`) sürüm 3 aylarını saymaz, ay listesi motordan (`model.yasalBordroAt`, Maaşlar sayfasıyla aynı kaynak); `docs/AYARLAR.md` §3/§7 (kayıt reddeder, bordro ayarı #7'de, bölüm/kâr 2 kuruş), `docs/SUBE.md` Personel satırı, DEVAM › Bilinen açıklar 2, asistan bilgisi yenilendi. Testler `tests/ay-ayarlari.test.ts` (sürüm 3 ayında uyarı yok, sürüm 2 ayında var), `tests/surum3-kapali-ay.test.ts` |
 | 6 | Kasanın panelden beklediği paylar: **salt okunur denetim 5 Aralık, altısı da ana dalda yapılmış ✓** (aşağıda 6a–6f); kalan iş yok | — | — | Kasa deposunun KALANLAR §4 "Panelin bekleyen payları" ve K7 maddesi eski ("panel alanı atar", "doğrulanamadı" diyor): kasa oturumu kapatır, bu depodan yazılmaz |
@@ -174,26 +184,31 @@ dokunan iş high, inceleme xhigh.
 | 6d | KASA-24S `z.openingCorrection` | — | — | ✓ okunur (`src/lib/asilpos/day.ts`), Kasa raporu notunda "Düzeltme (AsilPOS): …" (`src/lib/asilpos/gun-sonu.ts` `openingCorrectionNote`), gün görünümünde ve e-postada "Açılış düzeltmesi" (`src/lib/asilpos/gun-ayrinti.ts`); test `tests/kasa-zinciri.test.ts` "açılış nakdi düzeltmesi (kasa KASA-24S, …)" |
 | 6e | KT1 gün sonu fotoğrafı eksik notu | — | — | ✓ eksik fotoğraf `asilpos_day_ends.missing` "photo" (`src/lib/asilpos/gun-sonu.ts`), Günden güne'de "Gün sonu fotoğrafı yok" rozeti (`src/app/panel/kasa/cash-history.tsx`), Bugün'de personelin işi, e-postada fotoğraf durumu; testler `tests/asilpos-gun-sonu-tam.test.ts` "Eksikler: … fotoğraf …", "Bugün: AsilPOS gününün raporu fotoğraf bekliyorsa …" |
 | 6f | TERİM-1 kasa düğmelerinin yeni adları | — | — | ✓ `src/lib/asilpos/kasa-yollari.ts` `KASA_MENU_DUGMELERI` (yeni ad, parantezde eski kasanın adı); test `tests/gorunen-adlar.test.ts` "kasa yolu sabitleri …". İsteğe bağlı küçük artık (para yok): iki kasa 0.33.x'te olduğundan "eski kasada …" ekleri (Şube › Menünün kaynağı kartı, `src/lib/menu/pos-menu.ts`) ileride sadeleşebilir; sahip istemedikçe sıraya girmez |
-| 7 | Nakit planının üç eski Vergi ayarını Ayarlar › Personel'e taşımak (YAPILACAKLAR) | küçük–orta | high | Para; bağımsız inceleme. Yazan eklenince kapanmış sürüm 3 aylarının kilidi de (hesap dönemi başı ve SGK elle değeri o ayların bordrosunu değiştirir; DEVAM › Bilinen açıklar) |
+| 7 | Nakit planının üç eski Vergi ayarı Ayarlar › Personel'e | — | — | **#408 birleşti, 0.56.0, 6 Ara** ✓ (Ayarlar › Personel bordrosu kartı; kapanmış sürüm 3 aylarının kilidi; Tuzla ve Marina kişileri birlikte) |
 | 8 | P6: sabit listeler ekrandan düzenlenebilsin (DEVAM › P6) | orta | medium | Göçlü |
-| 9 | AS1-3 asistan işlem dalgası (`docs/planlar/asistan-2.md`) · PEL-3b asistana dosya ekleme, yalnız yönetici · L9-b ölü yollar (`docs/planlar/SADELESTIRME.md` §A) | büyük · küçük–orta · orta | high · high · medium | PEL-3b'de dosya üçüncü tarafa gider: bağımsız inceleme |
+| 9 | AS1-3 asistan işlem dalgası (`docs/planlar/asistan-2.md`) | büyük | high | PEL-3b (**#409, 0.57.0** ✓) ve L9-b ölü yollar (**#406, 0.55.6** ✓) 6 Ara birleşti |
 | 10 | ŞUBE-SABİTLE'nin siteye toplu yazımı | orta | high | #392 girdikten sonra (aynı fiyat alanı) |
-| 11 | Siteye bağlamada fiyat işleri (#392'nin kapsamı dışı, ana dalda da var): (a) bağsız üründe Tuzla'nın panelde kendi fiyatı varsa bağlanınca Tuzla sitenin tabanını alıyor (örnek: 90 ₺ → 95 ₺); (b) iki boylu üründe yalnız bir boy bağlanınca panelde kalan boy Marina'da yanlış fiyattan satıyor (örnek: 140 yerine 120 ₺; kalem bölünmesi); (c) bağlanınca ileri tarihli panel fiyat satırları kullanıcıya söylenmeden siliniyor | orta | high | Para; bağımsız inceleme. #392 girdikten sonra; sahibe sorular 10–11'in yanıtına bakar |
+| 11 | Siteye bağlamada fiyat işleri (a) Tuzla'nın elle fiyatı, (b) kalem bölünmesinde kalan boyun fiyatı, (c) ileri tarihli satırların sessizce silinmesi | — | — | **#410 birleşti, 0.57.1, 6 Ara** ✓ (üç bağımsız inceleme; sahibin 10. ve 11. soru yanıtıyla) |
+| 11b | #410'dan kalan küçükler (üçüncü incelemenin notları; canlıda seyrek): N1 bağı kalkan M sonra iki boyuyla başka bir site kalemine bağlanırsa sitenin ileri tarihli M satırı (`source='site'`) kalır, ertesi gün kasada eski planlı fiyat satılabilir (bir sonraki tam çekme siler; birleşme satırları `source='panel'` yazılsın ya da bağ alırken ileri tarihli bütün satırlar silinip önizlemede sayılsın); N3 M'nin adı ya da boyu değişip yeni kaleme çıkıp geri dönünce şube M fiyatı tabana düşer (yeni kalem açılınca M'nin satırları taşınsın); N4 aynı anda silme ve ad değişikliğinde L iki kez çevrilebilir (`deleteProduct` işlem içindeki `delete … returning` değerini kullansın); N2 yalnız metin (sitenin kendi "tabana dön" planı için yersiz "uygulanmayacak" uyarısı). Ayrıca kapsam dışı, ana dalda da var: bağsız iki boylu üründe yalnız bir boyun adı değişince o boy şube üyeliği olmayan yeni kaleme geçip kasa menüsünden düşüyor | küçük–orta | high | Para; bağımsız inceleme. `src/server/menu/sale-items.ts`, `src/server/actions/products.ts`. Eski bölünmüş tek L'li kalemler için tek seferlik göç sahibin kararında (§5 soru 13) |
+| 12 | **Uzaktan'da menüden fiyat düzenleme (sahibin 5 Ara isteği: menüye dokununca fiyat değişsin, kasada en geç 2 dakikada).** P1 panel **#412 birleşti, 0.58.0, 6 Ara** ✓ (Tuzla değişince Marina sabitlenir; "birlikte" yalnız sahip; `oku` yanıtında `takipci` yetenek alanı). K1 kasa (kasa 0.34.0): menüde dokun-düzenle (siteye ya da panele bağlı ürün ve yalnız kasadaki ürün), büyük değişiklik uyarısı, Tuzla için iki seçenek, "Kasaya geçti" kanıtı, hızlı komut yolu (kasa 20–30 sn'de bir Uzaktan'a sorar; Uzaktan açıkken komut ~10–25 sn'de kasada), panel yazım süresi 45 sn. **Kasa birleştirme zamanı:** kasa kodu ya sabah ~07:00'den önce (kasalar açılışta kurar) ya da Marina İKİZ-OTO uygulandıktan sonra (7 Ara). Dalga 2 (sonra): Tuzla'da zamanlı fiyat ve bekleyen fiyatı iptal, iki şubeyi tek pencereden, ürün görseli düğmesi, toplu % değişikliği. Not: Marina'da kasada görünen 119 ürün kasada açılmış yerel kopya (siteye bağlı 101'i gizli; İKİZ bekliyor), Tuzla'da 28 yerel ürün: bunların fiyatı yalnız komutla gider | büyük | high | Tasarım ve haritalar oturum scratch'indeydi (kalıcı değil); kasa deposunun `docs/UZAKTAN-YONETIM.md`'si K1 ile güncellendi |
 | son | L9-d büyük dosyaları bölme (`engine.ts`, `schema.ts`) | büyük | medium | En sona; çakışma çok |
 
 **Sahibin yanıtını bekleyen işler** (soru §5 › Sahibe sorular): MK4-b2 → b3 → b4 (ModPOS tablolarının kopyası; ön adım taze tam
 yedek ve yerelde geri yükleme provası, göç önce `lm_yedek_prova`'da); L12 aşama 2 (daraltma göçü, sonra kasada `pos-env` yeni
 ada; koşullar: iki kasa 0.33.x ✓, aşama 1 ✓; Vercel'de `ASILPOS_*` adlarına ajan yalnız ad olarak bakabilir; plan
-`docs/planlar/L12-DARALTMA.md`; aşama 2'ye dek `pos_source` üzerinde SQL süzmesi yazılmaz); G2 kurulum kodlarının iptali.
+`docs/planlar/L12-DARALTMA.md`; aşama 2'ye dek `pos_source` üzerinde SQL süzmesi yazılmaz); G2 kurulum kodlarının iptali (ajanca
+çalıştırılamadı: Vercel'deki veritabanı değişkenleri Sensitive; kodlar 14 günde kendiliğinden düşer, en geç ~18 Aralık); eski
+bölünmüş tek L'li ürünlerin bir kerelik çevrimi (soru 13; önce etkilenen ürünlerin salt okunur sayımı).
 
 **İzleme:** tarama birleştirme testi ara sıra düşüyor (kök neden bilinmiyor); düşerse #379'un tanı çıktısı okunur. Boşta
 süre sınırı depoda testle değil deneyle doğrulandı. Canlıdaki stok dönemi durumu okunamadı (konsol hesabının panele girişi yok).
 
-**Akşam okumaları (5 Aralık, ana oturum, salt okur):** Tuzla'nın ve Marina'nın gün sonu panele ulaştı mı; yeni düzenli gün
-sonu e-postaları Tuzla ve Marina için **ayrı ayrı** (0.52.0'ın ilk gerçek sınaması); iki kasa 0.33.3'ü kurdu mu (ayrı ayrı).
-Sonra: Marina İKİZ-OTO sonucu (sahip Uzaktan'a girince), notlu satırlar ve KASA-TEMİZ ürün ürün; GEÇİŞ ölçütü (c) ürünsüz POS
-satırı ≈ 0 (hiç ölçülmedi); Hata kaydı "güvenlik politikası uygulanabilir" diyor mu (öyleyse sahip `CSP_ENFORCE=1` girer);
-ModPOS ürünleri ay ay ve Tuzla geçmiş cirosu (Uzaktan › Raporlar).
+**Okumalar (5 Ara 23:40, ana oturum, salt okur; sonuçlar §1'de):** kasa sürümleri ve gün sonları iki şubede ayrı ayrı okundu;
+Hata kaydı "güvenlik politikası uygulanabilir" dedi, `CSP_ENFORCE=1` sahibin yetkisiyle girildi ve 6 Ara'da doğrulandı. **Sıradaki
+okumalar:** Tuzla'nın 5 Aralık gün sonu panele geldi mi ve 0.33.3'ü kurdu mu; Marina İKİZ-OTO 6 Ara 11:07'de kasa açıkken yeni
+kuru çalıştırma, sonra "Onay ver" (son kuru çalıştırma 4 Ara 21:50: 99 uygulanır, 1 fiyat farkı; elle 25 satır); sonra notlu
+satırlar ve KASA-TEMİZ ürün ürün; GEÇİŞ ölçütü (c) ürünsüz POS satırı ≈ 0 (hiç ölçülmedi); ModPOS ürünleri ay ay ve Tuzla geçmiş
+cirosu (Uzaktan › Raporlar).
 
 **Ön koşul bekleyenler:**
 
@@ -212,8 +227,8 @@ ModPOS ürünleri ay ay ve Tuzla geçmiş cirosu (Uzaktan › Raporlar).
 **Küçük artıklar:**
 - `src/lib/asilpos/eski-adlar.ts:142` yorumu hesap sözleşmesinin "eski adla kaldığını" söylüyor; belge yeni ada geçti. Bir
   sonraki kod PR'ında düzeltilir.
-- Yerel Postgres'te ~10 `laffogato_*` ve ~40 `lm_*` deneme veritabanı. Silmeden önce liste ana oturuma ve sahibe gösterilir;
-  `lm_yedek_prova` ve `lm_a1_canli` korunur.
+- Yerel Postgres'teki 38 deneme veritabanı sahibin yetkisiyle silindi (5 Ara 23:39); `lm_yedek_prova`, `lm_a1_canli`, `lm_p1_prova`,
+  `lm_p1_prova_yedek` kaldı ve korunur.
 - Hobby döneminden kalan anmalar (plan artık Pro; davranışı anlattıkları için dokunulmadı, Pro'da sınırın gevşeyip gevşemediği
   doğrulanmadı): `docs/DEPLOY.md:81` (26 Ekim dağıtım sınırı olayı) ve `:784` ("Hobby esnek"), `docs/BILDIRIMLER.md:161` ve
   `:426`, `docs/HAFTALIK-OZET.md:17`, `docs/KONTROL-LISTELERI.md:274`, `docs/PARASUT.md:986`; `docs/planlar/` altındaki eski
@@ -236,17 +251,20 @@ ModPOS ürünleri ay ay ve Tuzla geçmiş cirosu (Uzaktan › Raporlar).
    kalksın mı (öneri: evet).
 9. Kasada gözünüze batan somut bir tasarım kusuru var mı? Varsa gösterin, düzeltilir.
 10. Bir ürün siteye bağlanınca Marina kendi fiyatında kalır, Tuzla sitedeki fiyatı alır. Sitedeki fiyat ile paneldeki ana fiyat
-    farklıysa iki şube ayrışır (örnek: Tuzla 100, Marina 95). İstenen bu mu? (Öneri: evet; "Marina fiyatları şimdiki gibi
-    kalsın" kuralıyla tutarlı.)
+    farklıysa iki şube ayrışır (örnek: Tuzla 100, Marina 95). İstenen bu mu? **Yanıtlandı: öneri kabul** (#410'da uygulandı).
 11. Marina'nın bir boyda kendi fiyatı varsa, ürün bağlanınca öbür boyu da o günkü fiyatında sabitlenir ve artık Tuzla'yı
-    izlemez. İstenen bu mu? (Öneri: evet, aynı kural.)
+    izlemez. İstenen bu mu? **Yanıtlandı: öneri kabul** (#410'da uygulandı).
 12. ~~Paraşüt'te kapalı bir aydaki fatura sonradan değişirse (tutar, tarih, satır) o ayın rakamı kendiliğinden değişiyor; şu an
     yalnız uyarı çıkıyor. Kapalı aydaki fatura değişikliği kilitlensin ve onaya mı düşsün?~~ **Yanıtlandı: kilitlenir, onaya
-    düşer** (§4 satır 3; 0.57.2, birleşme bekliyor).
+    düşer** (#411, 0.57.2, 6 Ara birleşti).
+13. Siteye bağlamada kalem bölünmesi düzeltmesinden (#410) önce bölünmüş, panelde tek L'si kalmış ürünlerde L hâlâ eski M'nin
+    şube fiyatından satıyor olabilir (örnek: Marina'da L 140 yerine 120 ₺). Bu ürünler bir kerelik taranıp L'nin kendi fiyatına
+    çevrilsin mi? Çevrilirse canlıdaki L fiyatları değişir; önce etkilenen ürün listesi gösterilir. (Öneri: evet, listeyi görüp.)
 
 **ACİL, güvenlik**
-- **Üç depo herkese açık:** `lafmaliyet`, `lafpos`, `laffogato` 4 Ara akşamı hâlâ PUBLIC (`gh repo view … --json visibility` ile
-  bakıldı; `lafmobil` gizli). GitHub › Settings › Change visibility › Private. Ayrıca main için koruma kuralları.
+- **Üç depo herkese açık:** `lafmaliyet`, `lafpos`, `laffogato` PUBLIC (`lafmobil` gizli). **Sahip kararı (5 Ara 23:43): şimdilik
+  açık kalır** (gizlenince GitHub Actions dakikaları paralı olur: ayda brüt ~500–1050 $, dahil 300 $). Main için koruma kuralları
+  ayrıca.
 - **Sızmış anahtarları döndürmek:** Anthropic ve Geliver; depo sırrı `ANTHROPIC_API_KEY` (PR incelemesi işi çalışmıyor, engel değil).
 - **İki adımlı doğrulama:** asıl yönetici hesabında; Vercel'de `ADMIN_2FA_REQUIRED=1`. G2 (soru 4):
   `scripts/g2-kurulum-kodu-iptal.ts`, onaysız koşmaz.
@@ -254,7 +272,7 @@ ModPOS ürünleri ay ay ve Tuzla geçmiş cirosu (Uzaktan › Raporlar).
 **Anahtar ve hesap**
 - `lafpos` › Production'a `ELEVENLABS_API_KEY` (paneldekiyle aynı; "Sensitive" değil) ve o anahtara "Pronunciation Dictionaries" yazma izni.
 - Claude in Chrome'u yeni hesapla bağlamak (durum e-postası).
-- `CSP_ENFORCE=1` (Hata kaydı "uygulanabilir" derse); Cloudflare R2 kovası ve anahtarı (P8/K6).
+- Cloudflare R2 kovası ve anahtarı (P8/K6). (`CSP_ENFORCE=1` 5 Ara 23:40'ta girildi, 6 Ara'da doğrulandı.)
 - Yemeksepeti (NextGen) bilgileri `lafpos`'a; Migros Yemek API başvurusu; Pavo UniCloud; Getir/Yemeksepeti canlı deneme.
 - Hesaplar: Neon kotası, UptimeRobot, Coolify taşıma, Resend, Supabase,
   Sentry, mağaza işleri; Gafdigi'deki ModPOS API anahtarının iptali. Kasa: kod imzası sertifikası; şube başına kafe anahtarı; Merkez TOTP.
@@ -265,8 +283,8 @@ ModPOS ürünleri ay ay ve Tuzla geçmiş cirosu (Uzaktan › Raporlar).
   Granola, Cinnamon Cookies, Kış Çayı, Protein Shake L 270 ₺).
 - Nakit planında yemek kartı komisyonu kesintiyle mi faturayla mı (şimdi %6 kesinti; "faturayla" → `MEAL_CARD_CUT=0`).
 - İptal ve ikram eden kişi AsilPOS'tan panele gitsin mi. Kasa: işletme logosu alanı; harcama ve teslim panele anında mı.
-- Sadeleştirme: az kullanılan ekranların gizlenmesi (önce kullanım ölçülür); mal siparişi canlıda kullanılıyor mu; GitHub'da
-  main'e birleşmiş 224 eski dal ve `earsiv-oauth` silinsin mi.
+- Sadeleştirme: az kullanılan ekranların gizlenmesi (önce kullanım ölçülür); mal siparişi canlıda kullanılıyor mu; sitedeki
+  `earsiv-oauth` dalı silinsin mi (panelde main'e girmiş 307 uzak dal 5 Ara 23:39'da silindi, 421 → 144).
 - ModPOS: eski föydeki kişi adları (MK3'te yeniden sorulur); ~43 ürün notundaki "Patron (ModPOS)" cümlesi.
 - Dışarıya satış, DS1'in 6 sorusu (`docs/planlar/disariya-satis.md` §7). Canlı test satırlarının temizliği (CL-TESTVERI).
 
