@@ -82,8 +82,16 @@ export async function lockClosedPeriodsForChange(tx: Tx): Promise<void> {
  * bırakmak için
  */
 export async function closedMonthsLocked(tx: Reader): Promise<string[]> {
+  return Object.keys((await closedPeriodsLocked(tx)).months).sort();
+}
+
+/**
+ * Kapalı aylar ve kapanış anları, kapanışla sıraya girerek (closedMonthsLocked gibi): kaydın hesap gününü (accountDate) de
+ * bilmesi gereken yazım için. Paraşüt eşitlemesi var olan faturayı güncellerken kendi işleminde okur (sync.ts › applyDraft)
+ */
+export async function closedPeriodsLocked(tx: Reader): Promise<ClosedPeriods> {
   await tx.execute(sql`select pg_advisory_xact_lock_shared(${periodLockKey()})`);
-  return Object.keys((await loadClosedPeriods(tx)).months).sort();
+  return loadClosedPeriods(tx);
 }
 
 export async function loadClosedPeriods(db: Reader = getDb()): Promise<ClosedPeriods> {

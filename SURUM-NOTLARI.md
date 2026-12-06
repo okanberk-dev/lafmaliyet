@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.57.2 (6 Aralık 2026)
+
+- Kapatılmış bir aydaki fatura Paraşüt'te sonradan değişirse (tutar, KDV, tarih ya da kalemler) Asil yönetim paneli o ayın rakamını artık kendiliğinden değiştirmiyor: fatura neyin neye değiştiğini söyleyen "dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor" notuyla kontrole düşüyor (aynı değişiklik her eşitlemede yeniden düşmüyor, yeni bir değişiklik yine düşüyor); ayı Ayarlar › Dönem kapanışı'ndan yeniden açınca değişiklik sonraki eşitlemede yazılıyor ve not yazıldığını söylüyor. Elle girilmiş faturanın kapalı ayda Paraşüt faturasına ya da e-faturaya farklı tutarla bağlanması da aynı şekilde bekliyor.
+
 ## 0.57.1 (6 Aralık 2026)
 
 - Ürünü siteye bağlarken fiyatlar artık sessizce değişmiyor: iki boylu üründe yalnız bir boy bağlanınca (ya da küçük boy silinince veya adı değişince) kalan boy şubelerde eski fiyatından satmaya devam ediyor, bağlantı sonra kalkarsa iki boy da eski fiyatlarına dönüyor; Tuzla'da elle girilmiş fiyat sitedeki fiyattan farklıysa ürün bağlanmıyor ve ekran ne yapılacağını söylüyor; bağlanınca kalkan ya da uygulanmayacak ileri tarihli şube fiyatları bağlamadan önce (Site menüsündeki toplu bağlamada da) gösteriliyor, sonuç bildiriminde ve işlem geçmişinde yazıyor.
