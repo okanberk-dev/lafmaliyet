@@ -173,7 +173,9 @@ test("kaynak: sunucu Tuzla'da onaysız ve satmadığı kalemde yazmaz; Hemen sun
   assert.match(carry, /writeBranchRowOf\(carryUndoActor\(user\.name\), \{ item, allRows: fresh\.branchPrices,/);
   assert.match(carry, /b\.id === home\) continue;/);
   assert.match(write, /storedRowsOf\(prices\.rows, input\.siteMenuId, input\.branch\)\.filter/);
-  assert.match(read("src/server/asilpos/uzaktan-fiyat.ts"), /homeFollowers\(\{ base: k\.base, others: homeOthers\(item, prices\.rows, branches\)/);
+  // Uzaktan aynı kural: etkilenen şubeler aynı işlevlerle (PR-P1: sabitlemeden önce ve sonra aynı okuma, tabaniIzleyenler)
+  const uzaktan = read("src/server/asilpos/uzaktan-fiyat.ts");
+  assert.match(uzaktan, /const others = homeOthers\(item, prices\.rows, branches\);\s+return \{ others, followers: homeFollowers\(\{ base: k\.base, others, slots, at: t, next \}\) \};/);
   const dialog = read("src/app/panel/urunler/fiyatlar/branch-prices.tsx");
   assert.match(dialog, /canWrite && \(i\.sold \|\| !home\)/);
   assert.match(dialog, /followersOk: followers\.length > 0 && followersOk/);

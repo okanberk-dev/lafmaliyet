@@ -2568,25 +2568,70 @@ yönetici** olmalı (panel her istekte yeniden denetler, Uzaktan'a güvenmez). �
   `effectiveFrom`, fiyatlar, `kim`), `surum` (kalemin şubedeki fiyat durumunun 12 haneli özeti), `can` (`true` ya da
   neden), `zamanli` (`true` ya da neden). Yanıtta ayrıca `isaret` (şubenin menü işareti), `kasa` (kasanın son bildirdiği
   `uygulanan`, `kip`, `at`; yoksa null), `home`, `yarin0500` ve `yarin0500Etiket` ("Yarın 05:00 (4 Ara)", gece 05:00'ten
-  önce "Bugün 05:00 (3 Ara)"). Maliyet, reçete ve kişisel veri gitmez.
+  önce "Bugün 05:00 (3 Ara)") ve `takipci` (bu panelin bildiği değerler, `["sabitle", "birlikte"]`; PR-P1'den önceki
+  panelde yok: Uzaktan Tuzla'nın iki seçenekli penceresini yalnız bu alan varken gösterir). Maliyet, reçete ve kişisel
+  veri gitmez.
 - **`fiyat`**: `requestId` (uuid), `item`, `set { priceMinor?, priceMinorL? }` (verilmeyen boy değişmez),
   `effectiveFrom` (null ya da yok = **Hemen**; doluysa saat dilimli ISO, en çok 5 dakika geçmiş, en çok 90 gün ileri),
-  `surum` (okumadaki), `tabanOnay` (aşağıda). Yanıt: `degisti`, `mesaj`, `onceki`, `sonraki`, `effectiveFrom`, `hemen`,
-  `siteyeYazildi`, `isaret`, güncel `item`.
+  `surum` (okumadaki), `takipci` (`"sabitle"` | `"birlikte"`; eski `tabanOnay`; aşağıda › Öteki şubeler). Yanıt:
+  `degisti`, `mesaj`, `onceki`, `sonraki`, `effectiveFrom`, `hemen`, `siteyeYazildi`, `sabitlenen` (`[{ id, ad }]`:
+  bugünkü fiyatında sabitlenen şubeler; yoksa boş), `isaret`, güncel `item`.
 
 ### Yazım yolu
 
 | Kalem | Şube | Yol | Geçerlilik |
 | --- | --- | --- | --- |
-| Sitesiz (panel kalemi) | her şube, Tuzla dahil | panelin şube fiyatı satırı (`writePanelBranchPrice`, menü kilidi altında, özet yeniden denetlenir) | Hemen ya da bir andan |
+| Sitesiz (panel kalemi) | kasası menüyü panelden alan şube (kip `karma` ya da `panel`) | panelin şube fiyatı satırı (`writePanelBranchPrice`, menü kilidi altında, özet yeniden denetlenir) | Hemen ya da bir andan |
 | Siteli | ana şube dışı (Marina) | önce sitenin şube fiyatı, sonra panelin kopyası (`writeBranchPrice`, görülen değerle) | Hemen ya da bir andan |
 | Siteli | ana şube (Tuzla) | taban: M sonra L, her biri önce site (`writeSalePrice`, kaynak "Uzaktan'dan") | yalnız Hemen (422 `home_timed`) |
 
 Tuzla'da siteli kalemin fiyatı sitenin kalemidir; site ana şubeye şube fiyatı yazdırmaz (zamanlı fiyat için sitede ayrı
-iş gerekir). Taban değişince değişen boyu kendi fiyatıyla tutmayan şube de etkilenir (yalnız M'si kendi olan satırın L'si
-tabanı izler; planlı "tabana dön" satırı da sayılır): `tabanOnay` yoksa 409 `taban_etkiler` ve
-`subeler: [{ id, ad }]` döner, kullanıcı onaylarsa aynı istek `tabanOnay: true` ile yeniden gönderilir. Bütün yollar
-şubenin menü işaretini oynatır (P4 taşıyıcıları siteye ve Uzaktan'a haber verir).
+iş gerekir). Bütün yollar şubenin menü işaretini oynatır (P4 taşıyıcıları siteye ve Uzaktan'a haber verir).
+
+**Kasaya ulaşmayan yazım yok** (PR-P1, 6 Aralık 2026): kasası menüyü siteden alan şubede (kip `site`, varsayılan) kasanın
+menü ucu kalem göndermez (`servePosMenu`); sitesiz kalemin fiyatı orada kasaya hiç ulaşmaz. `oku` bu kalemde `can` ve
+`zamanli` alanına nedeni yazar ("Bu şubenin kasası bu ürünü Asil yönetim panelinden almıyor (Şube ayarları › Menünün
+kaynağı): fiyatı buradan kasaya ulaşmaz"; metinde site sözü yok), `fiyat` 422 `rule` ile reddeder. Bugün Tuzla `site`,
+Marina `karma` kipinde: Tuzla'nın sitesiz kalemleri Uzaktan'da görünür ama değiştirilemez.
+
+### Öteki şubeler: Tuzla'nın fiyatı Marina'yı değiştirmez (PR-P1)
+
+6 Aralık 2026. Sahibin kuralı: şubeler bağımsız, bir şubenin fiyatı değişince öbürününki sessizce değişmez. Tuzla'nın
+tabanı değişince değişen boyu kendi fiyatıyla tutmayan şube de etkilenir (yalnız M'si kendi olan satırın L'si tabanı
+izler; planlı "tabana dön" satırı da sayılır; `homeFollowers`, Fiyatlar › Şube fiyatı ile ortak kural). İstekteki
+`takipci` ne olacağını söyler:
+
+- **`sabitle`** (Uzaktan'ın varsayılanı): önce etkilenen her şube **bugünkü fiyatında sabitlenir** (Sabitleme'nin yolu,
+  `pinBranchPrices`: şubenin kendi satırı "Hemen", fiyatı değişmez, kim "… (Uzaktan) (Sabitleme)", Fiyatlar ›
+  Sabitleme'den geri alınabilir, İşlem geçmişinde "Şube fiyatı sabitlendi"), sonra taban yazılır. Sabitleme şubenin
+  geri alınmamış Sabitleme kaydına eklenir (`mergePinRecord`): o şubede açık bir toplu sabitleme varsa Fiyatlar'daki
+  "son sabitleme / kim" Uzaktan'ınkini gösterir ve **"Geri al" ikisini birlikte geri alır**; geri alınan şube yeniden
+  tabanı izler, Tuzla'nın yeni fiyatına geçer. Yanıtta `sabitlenen`
+  ve `mesaj`'ın sonunda " · Marina bugünkü fiyatında kaldı". Sabitleme yetmeyecekse (planlı "tabana dön" satırı:
+  sabitleme bugünü korur, o satırdan sonrasını korumaz) hiçbir şey yazılmaz: 409 `sabitlenemedi` + `subeler`. Bir şube
+  sabitlenemezse taban yazılmaz: site kapalı 502 `site`, öteki neden (ör. Tuzla'nın zamanlı fiyatı panele henüz gelmedi)
+  409 `sabitlenemedi`; daha önce sabitlenen şubeler kalır (fiyatları değişmedi), yanıtta `sabitlenen`. Sabitlemeden
+  sonra etkilenen şubeler yeniden okunur; hâlâ biri varsa (bu arada değişti) taban yazılmaz (409 `sabitlenemedi`).
+  Sabitlemeden sonraki **her** hata yanıtında (Tuzla'nın M'si sitede reddedildi, site kapalı, yarım yazım dahil)
+  `sabitlenen` vardır ve hata metninin sonunda "(Marina bugünkü fiyatında sabitlendi; fiyatı değişmedi, Fiyatlar ›
+  Sabitleme'den geri alınabilir)" yazar: sabitleme kalır.
+- **`birlikte`**: onlar da yeni fiyata geçer (eski `tabanOnay: true`). **Yalnız sahip** seçer: panel `actor.role`'ü
+  yeniden denetler, yönetici 403 `not_owner` + `subeler` alır (hiçbir şey yazılmaz). Denetim yalnız gerçekten başka
+  şube değişecekken yapılır (Tuzla'nın siteli kaleminde etkilenen şube varken); Marina'nın yazımında `takipci` anlamsızdır,
+  yok sayılır.
+- **Alan yoksa eski davranış** (bugün kurulu Uzaktan 0.33.x): `tabanOnay: true` `birlikte` gibidir, **aynı sahip
+  denetimiyle** (yöneticinin "Yine de değiştir"i 403 `not_owner`: Marina'yı değiştiremez; sahip bugünkü gibi yazar); o
+  da yoksa etkilenen şube varken 409 `taban_etkiler` ve `subeler: [{ id, ad }]`. İsteğin özetine (`requestId`'nin
+  yeniden kullanımı) `takipci` yalnız verildiyse girer: eski gövdenin özeti değişmez.
+- **Sözleşme kuralı: `takipci` ile `tabanOnay` birlikte gönderilmez.** Panel geri alınırsa (PR-P1'den önceki sürüm)
+  `takipci` düşer, `tabanOnay: true` `birlikte` sayılır ve Marina sessizce değişirdi. Bu panel ikisi gelirse `takipci`'yi
+  geçerli sayar, ama Uzaktan ikisini birlikte göndermez; yeni seçenekleri yalnız `oku`'nun `takipci` alanı varken sunar.
+- **Süre (K1 için):** `sabitle` arka arkaya üç site yazımı yapabilir (Marina'nın satırı, Tuzla'nın M'si, L'si); sitenin
+  her istekteki süresi 8 sn, en kötü durumda veritabanı ve soğuk başlangıçla 25 sn'ye yaklaşır. Uzaktan'ın yazım süresi
+  (`PANEL_YAZ_MS`) 25 sn: K1 ya bu süreyi artırır ya da zaman aşımını "yazılmış olabilir, yeniden deneyin" diye gösterir.
+  Aynı `requestId` ile yeniden denemek güvenlidir (başarılı yanıt saklıdır; sabitlenmiş şube ikinci kez sabitlenmez).
+
+Marina → Tuzla zaten tek yönlü: Marina'nın yazımı her zaman şubenin kendi satırıdır, tabana dokunmaz.
 
 **Kim ve geçmiş:** kişi panelin kullanıcısının adıdır, sonuna " (Uzaktan)" eklenir ("Selin Kaya (Uzaktan)"). Şube
 fiyatı satırında `created_by`, tabanın geçmişinde (`product_prices`) kaynak `uzaktan` ("Uzaktan'dan") ve `changed_by`;
@@ -2619,18 +2664,23 @@ Hepsinde hiçbir şey yazılmamıştır (tek istisna: Tuzla'da M yazılıp L yaz
 | 403 | `forbidden` | Kasanın anahtarıyla imzalı |
 | 400 | `bad_body`, `invalid` + `field` | Gövde okunamadı; alan biçimi (ör. `branch`: açık fiziksel şube değil) |
 | 403 | `not_admin` | Panelde etkin yönetici değil ya da Uzaktan'da sahip/yönetici değil |
+| 403 | `not_owner` (+ `subeler`) | Başka şubeyi de değiştirecek yazım (`takipci: "birlikte"` ya da eski `tabanOnay: true`) sahipten gelmedi |
 | 429 | `rate_limited` | E-posta başına saatte 60 yazım (sunucu örneği başına; asıl sayaç Uzaktan'da) |
 | 404 | `item_not_found` | Kalem bu şubenin menüsünde yok; kasada açılmış (kaynağı boş) ürünün panelde karşılığı yoktur, fiyatı kasanın kendi komutuyla değişir (Uzaktan bu ürünü panele göndermez). Marina'daki ikiz ürünlerde (yerel `TEA` ↔ siteli `Tea`) yalnız siteli olan panelde |
-| 409 | `stale` (+ `item`), `taban_etkiler` (+ `subeler`), `duplicate`, `in_progress` | Yukarıda; `stale` sitenin "bu arada değişti" yanıtında da |
-| 422 | `rule`, `home_timed` | Kural (0 ₺, tavan, tek boya L, geçmiş ya da 90 gün, seçenek kalemi); Tuzla siteli kalemde zamanlı |
-| 502 | `site` (+ `item`) | Siteli kalemde laffogato.net'e ulaşılamadı ya da reddetti; zaman aşımında site yazmış olabilir, aynı `requestId` ile yeniden denemek güvenli |
+| 409 | `stale` (+ `item`), `taban_etkiler` (+ `subeler`), `sabitlenemedi` (+ `subeler`, `sabitlenen`), `duplicate`, `in_progress` | Yukarıda; `stale` sitenin "bu arada değişti" yanıtında da |
+| 422 | `rule`, `home_timed` | Kural (0 ₺, tavan, tek boya L, geçmiş ya da 90 gün, seçenek kalemi, kasaya ulaşmayan sitesiz kalem); Tuzla siteli kalemde zamanlı |
+| 502 | `site` (+ `item` ya da `subeler`) | Siteli kalemde laffogato.net'e ulaşılamadı ya da reddetti (öteki şubenin sabitlemesinde de: taban yazılmaz); zaman aşımında site yazmış olabilir, aynı `requestId` ile yeniden denemek güvenli |
 | 500 | `server_error` | Beklenmeyen hata |
 
 ### Dosyalar ve testler
 
-`tests/uzaktan-fiyat.test.ts` (saf: gövde, "Yarın 05:00" etiketi, geçerlilik, kalemin görünümü ve özeti) ve
-`tests/uzaktan-fiyat-db.test.ts` (gerçek Postgres ve sahte site: imza, yetki, oku, Marina siteli ve sitesiz yazım, Tuzla
-sitesiz zamanlı satır, Tuzla taban ve onay, yeniden gönderim, çakışma, site kapalı).
+`tests/uzaktan-fiyat.test.ts` (saf: gövde, "Yarın 05:00" etiketi, geçerlilik, kalemin görünümü ve özeti, `takipci` ve
+eski `tabanOnay`, isteğin özeti) ve `tests/uzaktan-fiyat-db.test.ts` (gerçek Postgres ve sahte site: imza, yetki, oku,
+Marina siteli ve sitesiz yazım, kip `site`'ta sitesiz kalem reddi, karmada Tuzla sitesiz zamanlı satır, Tuzla taban ve
+eski onay, `sabitle`: Marina'nın fiyatı değişmez ve Sabitleme kaydı, sabitleme yazılamazsa taban yazılmaz, planlı "tabana
+dön" 409, yöneticinin `birlikte`'si ve eski `tabanOnay`'ı 403 (Marina'nın yazımında denetim yok), sabitlemeden sonra
+Tuzla'nın M'si yazılamazsa yanıtta `sabitlenen`, Tuzla'nın zamanlı fiyatı panele gelmediyse 409, sabitlemeden sonra şube
+hâlâ tabanı izliyorsa 409, `oku`'nun `takipci` alanı; yeniden gönderim, çakışma, site kapalı).
 
 ## Kasanın gün sonu fotoğrafı (1 Aralık 2026)
 

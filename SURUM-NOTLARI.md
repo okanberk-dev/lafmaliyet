@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.58.0 (6 Aralık 2026)
+
+- Uzaktan Yönetim'de Tuzla'nın fiyatı Marina'nın fiyatını da değiştirecekse "Yine de değiştir" onayını artık yalnız sahip verebiliyor; yönetici onaylarsa hiçbir fiyat değişmiyor ve nedeni yazıyor. Kasaya hiç ulaşmayacak bir fiyat da artık Uzaktan'dan kaydedilmiyor. Uzaktan'ın sonraki sürümünde gelecek "Yalnız Tuzla değişsin, Marina bugünkü fiyatında kalsın" seçeneği için panel hazır.
+
 ## 0.57.2 (6 Aralık 2026)
 
 - Kapatılmış bir aydaki fatura Paraşüt'te sonradan değişirse (tutar, KDV, tarih ya da kalemler) Asil yönetim paneli o ayın rakamını artık kendiliğinden değiştirmiyor: fatura neyin neye değiştiğini söyleyen "dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor" notuyla kontrole düşüyor (aynı değişiklik her eşitlemede yeniden düşmüyor, yeni bir değişiklik yine düşüyor); ayı Ayarlar › Dönem kapanışı'ndan yeniden açınca değişiklik sonraki eşitlemede yazılıyor ve not yazıldığını söylüyor. Elle girilmiş faturanın kapalı ayda Paraşüt faturasına ya da e-faturaya farklı tutarla bağlanması da aynı şekilde bekliyor.
