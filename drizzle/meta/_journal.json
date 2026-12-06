@@ -862,6 +862,13 @@
       "when": 1796477889827,
       "tag": "0122_stok_muhur_fotograf",
       "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1796500657104,
+      "tag": "0123_stok_muhur_db_guvence",
+      "breakpoints": true
     }
   ]
 }
