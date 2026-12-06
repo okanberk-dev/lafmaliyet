@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.58.2 (6 Aralık 2026)
+
+- Asil yönetim panelinde bir ürünü siteye bağlarken, bağı kaldırıp yeniden bağlarken ya da iki boylu bir ürünün boyunun adı veya boyu değişince şube fiyatları artık kaybolmuyor: Marina'nın kendi fiyatı yeni yerine taşınıyor, eski bir bağdan kalan ileri tarihli fiyat ertesi gün kasada satılmıyor, sitenin zaten uygulayacağı bir plan için de "uygulanmayacak" uyarısı çıkmıyor.
+
 ## 0.58.0 (6 Aralık 2026)
 
 - Uzaktan Yönetim'de Tuzla'nın fiyatı Marina'nın fiyatını da değiştirecekse "Yine de değiştir" onayını artık yalnız sahip verebiliyor; yönetici onaylarsa hiçbir fiyat değişmiyor ve nedeni yazıyor. Kasaya hiç ulaşmayacak bir fiyat da artık Uzaktan'dan kaydedilmiyor. Uzaktan'ın sonraki sürümünde gelecek "Yalnız Tuzla değişsin, Marina bugünkü fiyatında kalsın" seçeneği için panel hazır.

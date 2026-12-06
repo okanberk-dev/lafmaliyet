@@ -1,4 +1,5 @@
 import { money } from "@/lib/format";
+import { AYNA_ANA_SUBE, AYNA_YAN_AN_MS } from "@/lib/menu/site-aynasi";
 import { branchPriceAt, branchSlotFacts, effectiveText, type BranchPriceRule } from "@/lib/prices/branch";
 import { fromMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 
@@ -65,7 +66,7 @@ export function undoRow(siteRows: readonly BranchPriceRule[], at: number): { pri
   return prev && prev.priceMinor !== null ? { priceMinor: prev.priceMinor, priceMinorL: prev.priceMinorL } : { priceMinor: null, priceMinorL: 0 };
 }
 
-/** Bağlanınca kalkan ileri tarihli panel şube fiyatı satırı (KALANLAR §4 #11 c) */
+/** Bağlanınca kalkan ileri tarihli şube fiyatı satırı (KALANLAR §4 #11 c) */
 export interface DroppedPlan {
   branchName: string;
   /** ISO an */
@@ -77,7 +78,56 @@ export interface DroppedPlan {
    * andan sonraki fiyatı (null: taban). Yoksa satırın kendisi kalkar
    */
   slot?: SiteMenuSlot;
+  /**
+   * Sitenin kendi planı (siteKeepers): ürün → bu satırın o ürüne istediği fiyatı aynı anda kendi satırıyla veren site
+   * hedefleri (`kalem:yuva`). Ürün bunlardan birine bağlanırsa plan sitenin satırıyla yine uygulanır (keptBySite)
+   */
+  keptOn?: Record<number, string[]>;
 }
+
+/** Sitenin kalemleri (taban, Tuzla'nın fiyatı) ve şube satırları: önizlemede sitenin kopyası, bağlamada taze liste */
+export interface SiteSide {
+  items: readonly { id: string; priceMinor: number; priceMinorL: number }[];
+  rows: readonly { id: string; branch: string; priceMinor: number | null; priceMinorL: number; effectiveFrom: string }[];
+}
+
+/**
+ * Sitenin kendi planı (KALANLAR §4 11b N2): panelin bir satırı `at` anında bir boya `intent` fiyatını istiyor (kuruş;
+ * null: taban). Bir site kaleminin aynı şubede aynı anda (aynanın yan anı dahil) kendi satırı varsa ve o satır bir yuvaya
+ * aynı fiyatı veriyorsa, ürün o yuvaya bağlanınca plan sitenin satırıyla yine uygulanır (bağlı kalemin şube fiyatı
+ * sitenin satırlarının aynasıdır): "kalkar" ya da "uygulanmaz" denmez. Örnek: bağ kalkınca sitenin "yarın tabana dön"
+ * planı panelde birleşme satırı oldu, ürün aynı kaleme yeniden bağlanıyor. "Taban" bağlandıktan sonra sitenin tabanıdır.
+ * Ana şube (Tuzla) satır almaz (aynası yok): hiçbir zaman tutmaz. Döner: hedefler (`kalem:yuva`)
+ */
+export function siteKeepers(side: SiteSide, branch: string, at: string, intent: number | null): string[] {
+  if (branch === AYNA_ANA_SUBE) return [];
+  const t = Date.parse(at);
+  const out = new Set<string>();
+  for (const r of side.rows) {
+    if (r.branch !== branch || !(Math.abs(Date.parse(r.effectiveFrom) - t) <= AYNA_YAN_AN_MS)) continue;
+    const item = side.items.find((i) => i.id === r.id);
+    if (!item) continue;
+    for (const slot of item.priceMinorL > 0 ? (["M", "L"] as const) : (["M"] as const)) {
+      const base = slot === "L" ? item.priceMinorL : item.priceMinor;
+      const site = r.priceMinor === null ? base : slot === "M" ? r.priceMinor : r.priceMinorL > 0 ? r.priceMinorL : base;
+      if ((intent ?? base) === site) out.add(`${r.id}:${slot}`);
+    }
+  }
+  return [...out];
+}
+
+/**
+ * Plan, satırlarının bağlanacağı hedeflerde sitenin kendi satırıyla yine uygulanıyor (siteKeepers): her bağlantının
+ * hedefi (`kalem:yuva`) planın o ürün için tuttuğu hedeflerden. Hedefi bilinmeyen bağlantı (yeni açılacak site kalemi)
+ * tutmaz. Kalkan satırda bütün satırların, bölünmede bağlanan satırın bağlantısı verilir
+ */
+export function keptBySite(p: DroppedPlan, links: readonly { productId: number; target?: string | null }[]): boolean {
+  const kept = p.keptOn;
+  return !!kept && links.length > 0 && links.every((l) => !!l.target && (kept[l.productId] ?? []).includes(l.target));
+}
+
+/** Bağlantının hedefi (`kalem:yuva`); yuva bilinmiyorsa null */
+export const linkTarget = (l: { siteMenuId: string; slot?: SiteMenuSlot | null }) => (l.slot ? `${l.siteMenuId}:${l.slot}` : null);
 
 const planPrice = (p: DroppedPlan) =>
   p.slot
@@ -115,8 +165,8 @@ const splitSentence = (plans: readonly DroppedPlan[], when: string) =>
   `Bağlanan boyun ${plans.length} ileri tarihli şube fiyatı ${when} (${plansList(plans)}): bağlı boyun şube fiyatı sitenindir; panelde kalan boyun planı yerinde kalır.`;
 
 /**
- * Bağlanınca kalkan ileri tarihli panel şube fiyatları (KALANLAR §4 #11 c): bağlı kalemin şube fiyatı sitenindir, panelin
- * satırı okunmaz ve panelden iptal edilemezdi (tasarım §2.4; sale-items.ts › dropFuturePanelPrices). Sonuç iletisi ve
+ * Bağlanınca kalkan ileri tarihli şube fiyatları (KALANLAR §4 #11 c, 11b N1): bağlı kalemin şube fiyatı sitenindir, panelin
+ * satırı okunmaz ve panelden iptal edilemezdi (tasarım §2.4; sale-items.ts › dropFuturePrices). Sonuç iletisi ve
  * İşlem geçmişi kaç satırın kalktığını ve hangileri olduğunu söyler; yoksa null
  */
 export function droppedPlansText(plans: readonly DroppedPlan[]): string | null {
@@ -147,7 +197,7 @@ function plansList(plans: readonly DroppedPlan[]): string {
 export interface LinkPricePreview {
   /** Ana şube (Tuzla) ve kalemin satırlarında elle girilmiş yürürlükteki fiyatı (kuruş, satır satır; kendi fiyatı olan satırlar) */
   home: { name: string; own: { productId: number; minor: number }[] } | null;
-  /** Kalemin ileri tarihli panel şube fiyatları */
+  /** Kalemin ileri tarihli şube fiyatları (bütün satırları: panelin ve önceki site bağından kalanlar) */
   plans: DroppedPlan[];
   /** Kalem bölünürse (yalnız bu ürün bağlanır) bu boyun uygulanmayacak ileri tarihli şube fiyatları (slotLostPlans) */
   split: DroppedPlan[];
@@ -156,7 +206,8 @@ export interface LinkPricePreview {
 }
 
 /**
- * Önizlemenin cümleleri. `links`: bağlanacak satırlar ve sitenin o yuvadaki fiyatı (kuruş); `whole`: kalemin bütün
+ * Önizlemenin cümleleri. `links`: bağlanacak satırlar, sitenin o yuvadaki fiyatı (kuruş) ve biliniyorsa hedefi
+ * (`kalem:yuva`; sitenin kendi planı aynı fiyatı veriyorsa o plan söylenmez, keptBySite); `whole`: kalemin bütün
  * satırları birlikte bağlanıyor ("Sitede aç ve bağla"). Ana şubenin elle fiyatı sitenin fiyatından farklıysa bağlama
  * reddedilir (bad); kalem bağ alacaksa ileri tarihli satırların kalkacağı söylenir (warn)
  */
@@ -166,7 +217,7 @@ export interface LinkPreviewNote {
   text: string;
 }
 
-export function linkPreviewNotes(p: LinkPricePreview, links: readonly { productId: number; siteMinor: number }[], whole: boolean): LinkPreviewNote[] {
+export function linkPreviewNotes(p: LinkPricePreview, links: readonly { productId: number; siteMinor: number; target?: string | null }[], whole: boolean): LinkPreviewNote[] {
   const out: LinkPreviewNote[] = [];
   for (const l of links) {
     const own = p.home?.own.find((x) => x.productId === l.productId);
@@ -178,15 +229,17 @@ export function linkPreviewNotes(p: LinkPricePreview, links: readonly { productI
       text: `${p.home.name} şubesinde panelde elle girilmiş fiyat (${ownText}) sitedeki fiyattan (${money(fromMinor(l.siteMinor))}) farklı: bu hâliyle bağlanmaz, ${p.home.name} kasada ${ownText} fiyatıyla satmaya devam eder. Önce o şubenin fiyatını tabana döndürün ya da sitedeki fiyatı ${ownText} yapın.`,
     });
   }
-  if (p.plans.length && (whole || p.alone)) {
-    out.push({ tone: "warn", title: "İleri tarihli şube fiyatları kalkar", text: `Bağlanınca ${p.plans.length} ileri tarihli şube fiyatı kalkar (${plansList(p.plans)}): bağlı ürünün şube fiyatı sitenindir.` });
-  } else if (p.split.length && !whole && !p.alone) {
-    out.push({ tone: "warn", title: "Bağlanan boyun ileri tarihli şube fiyatları uygulanmaz", text: splitSentence(p.split, "uygulanmaz") });
+  const plans = p.plans.filter((x) => !keptBySite(x, links));
+  const split = p.split.filter((x) => !keptBySite(x, links));
+  if (whole || p.alone) {
+    if (plans.length) out.push({ tone: "warn", title: "İleri tarihli şube fiyatları kalkar", text: `Bağlanınca ${plans.length} ileri tarihli şube fiyatı kalkar (${plansList(plans)}): bağlı ürünün şube fiyatı sitenindir.` });
+  } else if (split.length) {
+    out.push({ tone: "warn", title: "Bağlanan boyun ileri tarihli şube fiyatları uygulanmaz", text: splitSentence(split, "uygulanmaz") });
   }
   return out;
 }
 
-/** Bağsız kalemin satırları ve ileri tarihli panel şube fiyatları (Eşleştirme'nin toplu önizlemesi; sunucu futurePlanGroups) */
+/** Bağsız kalemin satırları ve ileri tarihli şube fiyatları (Eşleştirme'nin toplu önizlemesi; sunucu futurePlanGroups) */
 export interface PlanGroup {
   rowIds: number[];
   plans: DroppedPlan[];
@@ -198,14 +251,16 @@ export interface PlanGroup {
  * Seçili öneriler bağlanınca kalkacak ileri tarihli şube fiyatları (KALANLAR §4 #11 c; bağlamanın kendi hesabı
  * src/server/site-menu/link.ts › droppedPlans): kalemin bütün satırları bağlanıyorsa (aynı ya da ayrı site kalemlerine:
  * ikinci satır eski kalemi kendi site kalemine bağlar) kalem bağ alır, satırları kalkar; yalnız bir kısmı bağlanıyorsa
- * kalem bölünür, satırlar kalan boyla kalır ve bağlanan boyun planları uygulanmaz (`slot`'lu satırlar)
+ * kalem bölünür, satırlar kalan boyla kalır ve bağlanan boyun planları uygulanmaz (`slot`'lu satırlar). Hedef kalemin
+ * aynı anda aynı fiyatı veren kendi planı olan satır söylenmez (keptBySite; yuvası verilmeyen bağlantıda bilinmez)
  */
-export function bulkDroppedPlans(groups: readonly PlanGroup[], links: readonly { productId: number; siteMenuId: string }[]): DroppedPlan[] {
-  const to = new Set(links.map((l) => l.productId));
+export function bulkDroppedPlans(groups: readonly PlanGroup[], links: readonly { productId: number; siteMenuId: string; slot?: SiteMenuSlot | null }[]): DroppedPlan[] {
+  const to = new Map(links.map((l) => [l.productId, linkTarget(l)]));
+  const linkOf = (productId: number) => ({ productId, target: to.get(productId) ?? null });
   return groups.flatMap((g) => {
     if (!g.rowIds.length) return [];
-    if (g.rowIds.every((id) => to.has(id))) return g.plans;
-    return g.split.filter((x) => to.has(x.productId)).flatMap((x) => x.plans);
+    if (g.rowIds.every((id) => to.has(id))) return g.plans.filter((p) => !keptBySite(p, g.rowIds.map(linkOf)));
+    return g.split.filter((x) => to.has(x.productId)).flatMap((x) => x.plans.filter((p) => !keptBySite(p, [linkOf(x.productId)])));
   });
 }
 

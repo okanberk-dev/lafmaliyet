@@ -211,7 +211,8 @@ test("satır yazan her yol satış kalemini eşitler: yeni ürün, bağlama, ba�
   assert.match(read("src/server/site-menu/sync.ts"), /await syncSaleItems\(tx, plan\.unlinked\.map/);
   const products = read("src/server/actions/products.ts");
   assert.match(products, /await syncSaleItems\(tx, \[data\.productId\]/);
-  assert.match(products, /await retireEmptySaleItems\(tx, \[p\.saleItemId\]\)/);
+  // Silinen satırın kalemi kilidin içinde, silmenin döndürdüğü satırdan (KALANLAR §4 11b N4)
+  assert.match(products, /await retireEmptySaleItems\(tx, \[row\.saleItemId\]\)/);
   // products'a satır ekleyen ya da site bağını değiştiren başka yol yok (seed hariç)
   const inserts = execSync("grep -rln 'insert(s.products)' src || true", { encoding: "utf8" }).trim().split("\n").filter(Boolean).sort();
   assert.deepEqual(inserts, ["src/server/data/product-create.ts"]);

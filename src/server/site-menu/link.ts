@@ -1,13 +1,13 @@
 import "server-only";
 
-import { and, eq, gt, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { cleanName } from "@/lib/count-item";
 import { money } from "@/lib/format";
 import { pendingProposalIssue } from "@/lib/recipe-change";
 import { karmaLinkBlockedText } from "@/lib/menu/branches";
 import { OPEN_EXISTING_LINKED } from "@/lib/site-menu/create";
-import { carryUndoFailedText, droppedPlansText, type DroppedPlan } from "@/lib/site-menu/link-prices";
+import { carryUndoFailedText, droppedPlansText, keptBySite, type DroppedPlan, type SiteSide } from "@/lib/site-menu/link-prices";
 import { NEW_FROM_SITE_PENDING_THEN, newFromSiteTaken } from "@/lib/site-menu/new-product";
 import { changeText, rowLabel, type MenuSyncPlan, type SaleValues } from "@/lib/site-menu/plan";
 import { fromMinor, isSingleSize, slotLabel, slotPriceMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
@@ -21,7 +21,7 @@ import { karmaMemberBranches, syncSaleItems } from "@/server/menu/sale-items";
 import { rematchPosSalesBySite } from "@/server/asilpos/rematch";
 import { siteLinkSecret } from "@/server/site-link";
 
-import { assertBranchCarries, logBranchCarries, planBranchCarries, slotLossByProduct, undoBranchCarries, writeBranchCarries } from "./link-prices";
+import { assertBranchCarries, futureItemPlans, logBranchCarries, planBranchCarries, slotLossByProduct, undoBranchCarries, writeBranchCarries } from "./link-prices";
 import { applySiteList, fetchSiteMenu, linkColumns, loadLinkedRows, lockMenu, logApplied, readSiteSnapshot, SiteRequestError, type AppliedList } from "./sync";
 
 /**
@@ -154,8 +154,9 @@ async function writeLinks(tx: Tx, list: SiteList, screened: Screened, at: Date) 
   const linked: Omit<LinkedProduct, "after">[] = [];
   const before = await freeItemsBefore(
     tx,
-    screened.accepted.map((a) => a.p.id),
+    screened.accepted.map((a) => a.req),
     at,
+    { items: list.items, rows: list.branchPrices ?? [] },
   );
   for (const { req, p, item } of screened.accepted) {
     await tx.update(s.products).set({ siteMenuId: req.siteMenuId, siteMenuSlot: req.slot, updatedAt: at }).where(eq(s.products.id, p.id));
@@ -188,17 +189,23 @@ async function writeLinks(tx: Tx, list: SiteList, screened: Screened, at: Date) 
 interface FreeBefore {
   /** Bağlanan ürünlerin bağlamadan önceki bağsız kalemleri */
   items: number[];
-  /** Bu kalemlerin ileri tarihli panel şube fiyatı satırları */
+  /** Bu kalemlerin bağlamadan önceki satırları (kalem → ürünler) */
+  rows: Map<number, number[]>;
+  /** Bağlanan ürünlerin hedefi (ürün → `kalem:yuva`) */
+  targets: Map<number, string>;
+  /** Bu kalemlerin ileri tarihli şube fiyatı satırları (futureItemPlans: panelin ve önceki site bağından kalanlar) */
   plans: (DroppedPlan & { saleItemId: number })[];
   /** Kalem bölünürse bağlanan boyların uygulanmayacak ileri tarihli şube fiyatları (slotLossByProduct) */
-  split: (DroppedPlan & { saleItemId: number })[];
+  split: (DroppedPlan & { saleItemId: number; productId: number })[];
 }
 
 /**
- * Bağlamadan önce, bağlanan ürünlerin bağsız kalemleri, ileri tarihli panel şube fiyatları (`at`'ten sonra) ve bölünmede
- * bağlanan boyların uygulanmayacak planları
+ * Bağlamadan önce, bağlanan ürünlerin bağsız kalemleri, ileri tarihli şube fiyatları (`at`'ten sonra) ve bölünmede
+ * bağlanan boyların uygulanmayacak planları; ikisinde de sitenin kendi planı (`side`: uygulanacak liste; withKept)
  */
-async function freeItemsBefore(tx: Tx, productIds: readonly number[], at: Date): Promise<FreeBefore> {
+async function freeItemsBefore(tx: Tx, requests: readonly LinkRequest[], at: Date, side: SiteSide): Promise<FreeBefore> {
+  const productIds = requests.map((r) => r.productId);
+  const targets = new Map(requests.map((r) => [r.productId, `${r.siteMenuId}:${r.slot}`]));
   const ids = [
     ...new Set(
       (await tx.select({ saleItemId: s.products.saleItemId }).from(s.products).where(inArray(s.products.id, productIds.length ? [...productIds] : [-1])))
@@ -209,24 +216,21 @@ async function freeItemsBefore(tx: Tx, productIds: readonly number[], at: Date):
   const items = ids.length
     ? (await tx.select({ id: s.saleItems.id }).from(s.saleItems).where(and(inArray(s.saleItems.id, ids), isNull(s.saleItems.siteMenuId), isNull(s.saleItems.archivedAt)))).map((i) => i.id)
     : [];
-  if (!items.length) return { items, plans: [], split: [] };
-  const loss = await slotLossByProduct(tx, items, at.getTime());
-  const owners = await tx.select({ id: s.products.id, saleItemId: s.products.saleItemId }).from(s.products).where(inArray(s.products.id, [...productIds, -1]));
-  const split = owners.flatMap((o) => (o.saleItemId !== null ? (loss.get(o.id) ?? []).map((x) => ({ ...x, saleItemId: o.saleItemId as number })) : []));
-  const p = s.saleItemBranchPrices;
-  const plans = await tx
-    .select({ saleItemId: p.saleItemId, branchName: s.branches.name, effectiveFrom: p.effectiveFrom, priceMinor: p.priceMinor, priceMinorL: p.priceMinorL })
-    .from(p)
-    .innerJoin(s.branches, eq(s.branches.id, p.branchId))
-    .where(and(inArray(p.saleItemId, items), eq(p.source, "panel"), gt(p.effectiveFrom, at)));
-  return { items, plans: plans.map((x) => ({ ...x, effectiveFrom: new Date(x.effectiveFrom).toISOString() })), split };
+  if (!items.length) return { items, rows: new Map(), targets, plans: [], split: [] };
+  const members = await tx.select({ id: s.products.id, saleItemId: s.products.saleItemId }).from(s.products).where(inArray(s.products.saleItemId, items));
+  const rows = new Map(items.map((i) => [i, members.filter((m) => m.saleItemId === i).map((m) => m.id)]));
+  const loss = await slotLossByProduct(tx, items, at.getTime(), side);
+  const owners = members.filter((m) => targets.has(m.id));
+  const split = owners.flatMap((o) => (loss.get(o.id) ?? []).map((x) => ({ ...x, saleItemId: o.saleItemId as number, productId: o.id })));
+  return { items, rows, targets, plans: await futureItemPlans(tx, items, at.getTime(), side), split };
 }
 
 /**
- * Bağlanınca kalkan ileri tarihli panel şube fiyatları (KALANLAR §4 #11 c): kalemi bağ aldıysa (syncSaleItems ›
- * dropFuturePanelPrices siler) ya da kalem boşalıp kapandıysa satırları artık uygulanmaz. Bölünmede bağsız kalan kalemin
- * satırları kalır (kalan boyla); bağlanan boyun o satırlardaki planı uygulanmaz, o da söylenir. Döner: ileti
- * (droppedPlansText) ya da null
+ * Bağlanınca kalkan ileri tarihli şube fiyatları (KALANLAR §4 #11 c, 11b N1): kalemi bağ aldıysa (syncSaleItems ›
+ * dropFuturePrices siler) ya da kalem boşalıp kapandıysa satırları artık uygulanmaz. Bölünmede bağsız kalan kalemin
+ * satırları kalır (kalan boyla); bağlanan boyun o satırlardaki planı uygulanmaz, o da söylenir. Hedef site kaleminin
+ * aynı anda aynı fiyatı veren kendi planı olan satır söylenmez: bağlandıktan sonra sitenin satırıyla yine uygulanır
+ * (keptBySite; 11b N2). Döner: ileti (droppedPlansText) ya da null
  */
 async function droppedPlans(tx: Tx, before: FreeBefore): Promise<string | null> {
   if (!before.plans.length && !before.split.length) return null;
@@ -235,7 +239,11 @@ async function droppedPlans(tx: Tx, before: FreeBefore): Promise<string | null> 
       (i) => i.id,
     ),
   );
-  return droppedPlansText([...before.plans.filter((x) => !still.has(x.saleItemId)), ...before.split.filter((x) => still.has(x.saleItemId))]);
+  const linkOf = (productId: number) => ({ productId, target: before.targets.get(productId) ?? null });
+  return droppedPlansText([
+    ...before.plans.filter((x) => !still.has(x.saleItemId) && !keptBySite(x, (before.rows.get(x.saleItemId) ?? []).map(linkOf))),
+    ...before.split.filter((x) => still.has(x.saleItemId) && !keptBySite(x, [linkOf(x.productId)])),
+  ]);
 }
 
 /**

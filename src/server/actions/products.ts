@@ -406,19 +406,24 @@ export async function deleteProduct(id: number) {
     // değişirdi (eşleşmesiz satır ortalama maliyet oranıyla hesaplanır), fiyat geçmişi kaybolurdu. Pasif yapılır.
     const blocker = productDeleteBlocker(await productHistoryCounts(p));
     if (blocker) throw new UserError(blocker);
-    await db.transaction(async (tx) => {
+    const gone = await db.transaction(async (tx) => {
       // Önce menü kilidi: silme kalemi ve şubelerin menü işaretini kilitler (src/server/menu/sale-items.ts › Kilit sırası)
       await lockMenu(tx);
-      await tx.delete(s.products).where(eq(s.products.id, p.id));
+      // Satırın kalemi ve boyu kilidin içinde, silinen satırdan: işlemden önce okunan `p` eskimiş olabilir (aynı anda adı ya
+      // da boyu değişip başka kaleme geçti; o eşitleme L'yi zaten çevirdi, ikinci çevrim L'nin fiyatını silerdi; KALANLAR §4 11b N4)
+      const cols = { name: s.products.name, size: s.products.size, saleItemId: s.products.saleItemId, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot };
+      const [row] = await tx.delete(s.products).where(eq(s.products.id, p.id)).returning(cols);
+      if (!row) throw new UserError("Ürün bulunamadı");
       // İki boylu bağsız kalemin M'si gitti: kalan L'nin şube fiyatları L'nin değerine çevrilir (M'ninki L'ye geçmez)
-      if (p.saleItemId !== null && p.size !== "L") await keepLoneLPrices(tx, [p.saleItemId]);
+      if (row.saleItemId !== null && row.size !== "L") await keepLoneLPrices(tx, [row.saleItemId]);
       // Satırı kalmayan satış kalemi arşivlenir (kimliği bir daha verilmez)
-      await retireEmptySaleItems(tx, [p.saleItemId]);
+      await retireEmptySaleItems(tx, [row.saleItemId]);
       // Kasanın menü işareti: kalem arşivlendi ya da bir boyu gitti (L'siz kaldı)
-      await touchSaleItems(tx, [p.saleItemId]);
+      await touchSaleItems(tx, [row.saleItemId]);
+      return row;
     });
     // Sitedeki kalem kalır; yalnız panelin bağlantısı ürünle birlikte gider
-    await logActivity(me, "Ürün silindi", `${p.name} ${p.size}${p.siteMenuId ? ` (site bağlantısı da kaldırıldı: ${p.siteMenuId} ${p.siteMenuSlot})` : ""}`);
+    await logActivity(me, "Ürün silindi", `${gone.name} ${gone.size}${gone.siteMenuId ? ` (site bağlantısı da kaldırıldı: ${gone.siteMenuId} ${gone.siteMenuSlot})` : ""}`);
     refresh();
     return null;
   });

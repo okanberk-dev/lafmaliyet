@@ -18,8 +18,11 @@ import {
   linkPreviewNotes,
   bulkDroppedPlans,
   bulkPlansNote,
+  keptBySite,
+  linkTarget,
   panelOwnPrice,
   planCarry,
+  siteKeepers,
   slotLostPlans,
   undoRow,
 } from "../src/lib/site-menu/link-prices";
@@ -204,4 +207,41 @@ test("toplu önizleme: kalemin bütün satırları bağlanıyorsa (aynı ya da a
   const m = bulkPlansNote([marina, tuzlaM])!;
   assert.match(plain(m.text), /kalkar \(Marina: 7 Aralık 05:00 130 ₺\).* Bağlanan boyun 1 ileri tarihli şube fiyatı uygulanmaz \(Tuzla: 8 Aralık 05:00 M 100 ₺\)/);
   assert.equal(bulkPlansNote([tuzlaM])!.title, "Bağlanan boyun ileri tarihli şube fiyatları uygulanmaz");
+});
+
+test("sitenin kendi planı (KALANLAR §4 11b N2): hedef kalemde aynı anda aynı fiyatı planlayan site satırı planı tutar; uyarıda sayılmaz", () => {
+  const when = "2026-12-07T02:00:00.000Z";
+  const side = {
+    items: [
+      { id: "x", priceMinor: 9_500, priceMinorL: 11_000 },
+      { id: "t", priceMinor: 9_500, priceMinorL: 0 },
+    ],
+    rows: [
+      { id: "x", branch: "marina", priceMinor: null, priceMinorL: 0, effectiveFrom: when },
+      { id: "t", branch: "marina", priceMinor: 13_000, priceMinorL: 0, effectiveFrom: new Date(Date.parse(when) + 1).toISOString() },
+      { id: "t", branch: "tuzla", priceMinor: 13_000, priceMinorL: 0, effectiveFrom: when },
+    ],
+  };
+  assert.deepEqual(siteKeepers(side, "marina", when, 9_500), ["x:M"], "X'in 'tabana dön'ü: M tabanda (95), L tabanda (110) değil");
+  assert.deepEqual(siteKeepers(side, "marina", when, null).sort(), ["x:L", "x:M"], "'tabana dön' planı iki boyda da tutar");
+  assert.deepEqual(siteKeepers(side, "marina", when, 13_000), ["t:M"], "aynanın yan anı (1 ms) aynı an sayılır");
+  assert.deepEqual(siteKeepers(side, "marina", when, 12_500), [], "fiyat farklı: tutmaz");
+  assert.deepEqual(siteKeepers(side, "tuzla", when, 13_000), [], "ana şubenin satırı sitenin kopyasında aynalanmaz: tutmaz");
+  assert.equal(linkTarget({ siteMenuId: "x", slot: "M" }), "x:M");
+  assert.equal(linkTarget({ siteMenuId: "x" }), null);
+  const plan = { branchName: "Marina", effectiveFrom: when, priceMinor: 9_500, priceMinorL: 0, slot: "M" as const, keptOn: { 1: ["x:M"] } };
+  assert.equal(keptBySite(plan, [{ productId: 1, target: "x:M" }]), true);
+  assert.equal(keptBySite(plan, [{ productId: 1, target: "y:M" }]), false, "başka kaleme: plan uygulanmaz");
+  assert.equal(keptBySite(plan, [{ productId: 1 }]), false, "hedef bilinmiyor (sitede yeni açılacak)");
+  assert.equal(keptBySite(plan, []), false);
+  assert.equal(keptBySite({ ...plan, keptOn: undefined }, [{ productId: 1, target: "x:M" }]), false);
+  const p = { home: null, plans: [], split: [plan], alone: false };
+  assert.deepEqual(linkPreviewNotes(p, [{ productId: 1, siteMinor: 9_500, target: "x:M" }], false), [], "aynı kaleme: 'uygulanmaz' denmez");
+  assert.deepEqual(linkPreviewNotes(p, [{ productId: 1, siteMinor: 9_500, target: "y:M" }], false).map((n) => n.title), ["Bağlanan boyun ileri tarihli şube fiyatları uygulanmaz"]);
+  const whole = { branchName: "Marina", effectiveFrom: when, priceMinor: 13_000, priceMinorL: 0, keptOn: { 1: ["t:M"] } };
+  assert.deepEqual(linkPreviewNotes({ home: null, plans: [whole], split: [], alone: true }, [{ productId: 1, siteMinor: 9_500, target: "t:M" }], false), []);
+  const groups = [{ rowIds: [1], plans: [whole], split: [] }];
+  assert.deepEqual(bulkDroppedPlans(groups, [{ productId: 1, siteMenuId: "t", slot: "M" }]), [], "toplu: aynı kaleme");
+  assert.deepEqual(bulkDroppedPlans(groups, [{ productId: 1, siteMenuId: "y", slot: "M" }]), [whole], "toplu: başka kaleme");
+  assert.deepEqual(bulkDroppedPlans(groups, [{ productId: 1, siteMenuId: "t" }]), [whole], "toplu: yuvası bilinmiyor");
 });

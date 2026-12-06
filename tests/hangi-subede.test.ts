@@ -226,14 +226,16 @@ test("kilit sırası: yeni ürün açan her yol önce menü kilidini, sonra yeni
   assert.match(read("src/app/panel/urunler/[id]/page.tsx"), /karmaSiteBlock\(getDb\(\), \{ productIds: openRows\.map\(\(r\) => r\.productId\) \}\)/);
 });
 
-test("site bağı: kalkınca kalem Şubesiz olur (karma kasası ikizini açmasın); bağlanınca panelin anı gelmemiş şube fiyatı silinir, yürürlüktekiler okunmaz", () => {
+test("site bağı: kalkınca kalem Şubesiz olur (karma kasası ikizini açmasın); bağlanınca kalemin anı gelmemiş bütün şube fiyatları silinir, yürürlüktekiler okunmaz", () => {
   const sale = read("src/server/menu/sale-items.ts");
   const sync = sale.slice(sale.indexOf("export async function syncSaleItems"), sale.indexOf("export async function loadBranchMenu"));
-  assert.match(sync, /if \(choice\.siteMenuId\) \{\s*await addSiteBranches\(tx, target, choice\.siteMenuId, now\);\s*await mirrorArchivedOnLink\(tx, target, choice\.siteMenuId, now\);\s*await dropFuturePanelPrices\(tx, target, now\);\s*await mirrorBoundItemPrices\(tx, choice\.siteMenuId, now\);\s*\} else \{\s*await dropBranchesOnUnlink\(tx, target, now\);\s*\}/);
-  const drop = sale.slice(sale.indexOf("async function dropBranchesOnUnlink"), sale.indexOf("async function dropFuturePanelPrices"));
+  assert.match(sync, /if \(choice\.siteMenuId\) \{\s*await addSiteBranches\(tx, target, choice\.siteMenuId, now\);\s*await mirrorArchivedOnLink\(tx, target, choice\.siteMenuId, now\);\s*await dropFuturePrices\(tx, target, now\);\s*await mirrorBoundItemPrices\(tx, choice\.siteMenuId, now\);\s*\} else \{\s*await dropBranchesOnUnlink\(tx, target, now\);\s*\}/);
+  const drop = sale.slice(sale.indexOf("async function dropBranchesOnUnlink"), sale.indexOf("async function dropFuturePrices"));
   assert.match(drop, /\.set\(\{ onMenu: false, customerMenu: false, updatedAt: at \}\)/);
-  const future = sale.slice(sale.indexOf("async function dropFuturePanelPrices"));
-  assert.match(future.slice(0, 600), /eq\(s\.saleItemBranchPrices\.source, "panel"\)/);
+  // Kaynağa bakmaz: önceki bir bağdan kalmış `site` satırı da gider (KALANLAR §4 11b N1)
+  const future = sale.slice(sale.indexOf("async function dropFuturePrices"), sale.indexOf("async function carryLeavingPrices"));
+  assert.match(future, /effectiveFrom\} > \$\{now\.toISOString\(\)\}::timestamptz/);
+  assert.doesNotMatch(future, /source/);
   // İmza müşteri menüsünü de taşır (kasaya gider: customerMenu)
   assert.match(sale, /\.map\(\(x\) => \[x\.branchId, x\.onMenu, x\.customerMenu\]\)/);
   const reader = sale.slice(sale.indexOf("export async function loadBranchMenu"), sale.indexOf("// ---------------------------------------------------------------- Şube üyeliği"));

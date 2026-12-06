@@ -562,20 +562,55 @@ async function dropBranchesOnUnlink(tx: Tx, saleItemId: number, at: Date): Promi
 }
 
 /**
- * Bağsız kalem siteye bağlandı (`retarget` → bağlı): panelin anı gelmemiş şube fiyatı satırları silinir (bağlı kalemin
- * şube fiyatı sitenin, tasarım §2.4; o satırlar artık hiçbir yoldan iptal edilemezdi). Yürürlüğe girmiş panel satırları
- * geçmiş olarak kalır; bağlı kalemde okunmaz (`loadBranchMenu`)
+ * Bağsız kalem siteye bağlandı (`retarget` → bağlı): kalemin anı gelmemiş bütün şube fiyatı satırları silinir (bağlı
+ * kalemin şube fiyatı sitenin, tasarım §2.4; o satırlar artık hiçbir yoldan iptal edilemezdi). Kaynağı ne olursa olsun:
+ * önceki bir bağdan kalmış `site` satırı da gider (KALANLAR §4 11b N1). Bağlanılan kalemin sitede kopyası yoksa ayna
+ * hiçbir satırı silmez (`aynaSilebilir`); kalıntı `site` satırı bağlı okuyucuda okunur, kasa ertesi gün eski bağın
+ * planladığı fiyatı satardı. Önizleme bu satırları sayar (src/server/site-menu/link-prices.ts › futureItemPlans).
+ * Yürürlüğe girmiş satırlar geçmiş olarak kalır; bağlı kalemde panel satırı okunmaz (`loadBranchMenu`)
  */
-async function dropFuturePanelPrices(tx: Tx, saleItemId: number, now: Date): Promise<void> {
+async function dropFuturePrices(tx: Tx, saleItemId: number, now: Date): Promise<void> {
   await tx
     .delete(s.saleItemBranchPrices)
-    .where(
-      and(
-        eq(s.saleItemBranchPrices.saleItemId, saleItemId),
-        eq(s.saleItemBranchPrices.source, "panel"),
-        sql`${s.saleItemBranchPrices.effectiveFrom} > ${now.toISOString()}::timestamptz`,
-      ),
-    );
+    .where(and(eq(s.saleItemBranchPrices.saleItemId, saleItemId), sql`${s.saleItemBranchPrices.effectiveFrom} > ${now.toISOString()}::timestamptz`));
+}
+
+/**
+ * İki boylu bağsız kalemin bir boyu adı ya da boyu değişip yeni açılan bağsız kaleme geçiyor (KALANLAR §4 11b N3; "new").
+ * Giden boyun şube fiyatları yeni kaleme taşınır: şube şube `now`'daki kural (kendi anıyla) ve ileri tarihli satırlar,
+ * giden boyun değeriyle (M: satırın M'si; L: kendi fiyatıysa L'si, tabanı izliyorsa "tabana dön"). Yeni kalemde tek satır
+ * vardır; tek satırlı kalemde satırın M'si o boyun fiyatıdır (slotRows). Değeri değişmeyen satır yazılmaz. Yoksa giden boy
+ * şubede tabana düşerdi (Marina'da M 120 yerine 95 ₺) ve geri dönünce (joinsLoneL) önceki kalemden tabanı alırdı. Yazılan
+ * satırlar `panel`dir (bağsız kalem, iptal edilebilir). Kalan boyun satırları keepLoneLPrices'la çevrilir. Yeni kalemin
+ * `rev`'i 1 kalır; eski kalemin imzası değiştiği için `rev`'i syncSaleItems'ta artar
+ */
+async function carryLeavingPrices(tx: Tx, from: SaleItemState<Row>, toId: number, row: Row, now: Date): Promise<void> {
+  if (row.siteMenuId !== null || from.siteMenuId !== null || from.rows.length !== 2) return;
+  const other = from.rows.find((r) => r.id !== row.id);
+  if (!other || other.siteMenuId !== null) return;
+  /** Giden boy: kalan satır L ise M gidiyor, değilse L */
+  const slot: "M" | "L" = other.size === "L" ? "M" : "L";
+  const p = s.saleItemBranchPrices;
+  const t = now.getTime();
+  const rows = await tx
+    .select({ branchId: p.branchId, priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, effectiveFrom: p.effectiveFrom, createdBy: p.createdBy, createdAt: p.createdAt })
+    .from(p)
+    .where(eq(p.saleItemId, from.id));
+  const valueOf = (r: (typeof rows)[number]) => (slot === "M" ? r.priceMinor : r.priceMinor !== null && r.priceMinorL > 0 ? r.priceMinorL : null);
+  for (const b of [...new Set(rows.map((r) => r.branchId))].sort()) {
+    const mine = rows.filter((r) => r.branchId === b).sort((x, y) => x.effectiveFrom.getTime() - y.effectiveFrom.getTime());
+    const rule = mine.filter((r) => r.effectiveFrom.getTime() <= t).at(-1);
+    let prev: number | null = null;
+    for (const r of [...(rule ? [rule] : []), ...mine.filter((x) => x.effectiveFrom.getTime() > t)]) {
+      const v = valueOf(r);
+      if (v === prev) continue;
+      prev = v;
+      await tx
+        .insert(p)
+        .values({ saleItemId: toId, branchId: b, priceMinor: v, priceMinorL: 0, effectiveFrom: r.effectiveFrom, source: "panel", createdBy: r.createdBy, createdAt: r.createdAt })
+        .onConflictDoNothing();
+    }
+  }
 }
 
 /** Boylar birleşirken (restoreLoneLPrices) yazılan satırın "Kim"i: Fiyatlar › Geçmiş'te nereden geldiği görünür */
@@ -654,7 +689,9 @@ async function restoreLoneLPrices(tx: Tx, targetId: number, productId: number, c
   const prev: PriceRow[] = current ? (await tx.select(cols).from(p).where(eq(p.saleItemId, current.id))).filter((r) => !(bound && r.source === "panel")) : [];
   /** M'nin `at` anındaki fiyatı (geçmiş an `now` sayılır) önceki kalemde; satırı yoksa taban */
   const mAt = (b: string, at: number) => branchPriceAt({ priceMinor: mBase, priceMinorL: 0 }, rulesOf(prev, b), Math.max(at, t)).priceMinor;
-  const source = bound ? ("site" as const) : ("panel" as const);
+  // Yazılan satır her zaman `panel`: kalem bağsızdır ve satır iptal edilebilir kalır (KALANLAR §4 11b N1). `site` yazılsaydı
+  // kalem sonra başka bir site kalemine bağlanınca dropFuturePrices'tan önce silinmez, kasa eski planı satardı
+  const source = "panel" as const;
   const createdBy = joinActor(bound ? "laffogato.net" : (by ?? "panel"));
   const rows: PriceRow[] = await tx.select(cols).from(p).where(eq(p.saleItemId, targetId));
   for (const b of new Set([...rows.map((r) => r.branchId), ...prev.map((r) => r.branchId)])) {
@@ -784,7 +821,7 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
       if (choice.siteMenuId) {
         await addSiteBranches(tx, target, choice.siteMenuId, now);
         await mirrorArchivedOnLink(tx, target, choice.siteMenuId, now);
-        await dropFuturePanelPrices(tx, target, now);
+        await dropFuturePrices(tx, target, now);
         await mirrorBoundItemPrices(tx, choice.siteMenuId, now);
       } else {
         await dropBranchesOnUnlink(tx, target, now);
@@ -802,6 +839,8 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
         await addSiteBranches(tx, target, row.siteMenuId, now);
         await mirrorArchivedOnLink(tx, target, row.siteMenuId, now);
         await mirrorBoundItemPrices(tx, row.siteMenuId, now);
+      } else if (current && current.siteMenuId === null && current.rows.length >= 2) {
+        await carryLeavingPrices(tx, current, target, row, now);
       }
     }
     if (row.saleItemId !== target) {
