@@ -1,11 +1,11 @@
 # Sesli ve yazılı asistan (ElevenLabs): araç sözleşmesi
 
 Durum: 3 Aralık 2026, PEL-1 (çekirdek), PEL-2 (kurulum betiği, oturum ve webhook uçları, Ayarlar › Asistan, görüşme
-kaydı), PEL-3 (ekran: sağ panoda "Sesli asistan" sekmesi, aşağıda "Ekran (PEL-3)"), PEL-4 (eksik okuma araçları,
-Onaylar'a fiyat önerisi) ve PEL-5 (telaffuz sözlüğü, maliyet kartının ayrıntısı, saklama, aydınlatma metni, kurulum
-betiğinin model koruması ve yetim araç düzeltmesi). **Kapalı bayrağın arkasında**: ortam değişkenleri tanımlı ve Ayarlar'da
-asistan açık olmadıkça uçlar 404 döner ve sekme görünmez; ayarın varsayılanı kapalı, açılınca da deneme modu (yalnız
-yönetici, yalnız deneme şubesi).
+kaydı), PEL-3 (ekran: sağ panoda "Sesli asistan" sekmesi, aşağıda "Ekran (PEL-3)"), PEL-3b (yöneticiye dosya ekleme,
+aşağıda "Dosya ekleme"), PEL-4 (eksik okuma araçları, Onaylar'a fiyat önerisi) ve PEL-5 (telaffuz sözlüğü, maliyet
+kartının ayrıntısı, saklama, aydınlatma metni, kurulum betiğinin model koruması ve yetim araç düzeltmesi). **Kapalı
+bayrağın arkasında**: ortam değişkenleri tanımlı ve Ayarlar'da asistan açık olmadıkça uçlar 404 döner ve sekme görünmez;
+ayarın varsayılanı kapalı, açılınca da deneme modu (yalnız yönetici, yalnız deneme şubesi).
 Panel asistanı (Claude, [ASISTAN.md](ASISTAN.md)) ve Claude bağlantısı ([CLAUDE-BAGLANTISI.md](CLAUDE-BAGLANTISI.md)) bu
 işten etkilenmez.
 
@@ -504,7 +504,7 @@ ucunun kurallarıyla aynı yardımcılardan (`oturum.ts` › `oturumIzni`, bayra
 **personel hiçbir koşulda**, rol ayarda izinli (deneme modunda yalnız yönetici) ve kapsam kurulabiliyor (deneme modunda deneme
 şubesi seçili ve etkin). Değilse sekme hiç çizilmez. Sağ pano bugün yalnız yöneticide (alt menünün ve masaüstünün asistan
 düğmesi yöneticiye özel; `ASISTAN_KAPALI=1` ikisini de gizler): deneme kapalıyken izin verilen müdür için sekme
-ayrı bir adımda (PEL-3b) gelir; oturum ucu onlara zaten açıktır. Deneme modunda sekmenin karşılamasında "Yalnız <deneme
+ayrı bir adımda gelir; oturum ucu onlara zaten açıktır. Deneme modunda sekmenin karşılamasında "Yalnız <deneme
 şubesi> şubesinin verisine bakar" yazar.
 
 **Yükleme**: sekme bileşeni (`src/components/panel/assistant/sesli-asistan.tsx`) yalnız sekme seçilince yüklenir
@@ -549,7 +549,39 @@ istek atmaz. Her aracın girdisi tarayıcıda zod'la doğrulanır; hata ajana k�
 | `formDoldur({ alan, deger })` | Sayfanın içeriğindeki (`main#icerik`) görünen ve **Kaydet (gönder) düğmeli bir formun içindeki** bir alana etiketi ya da adıyla yazar (yerel setter + `input` / `change` olayı: React'in kontrollü girdisi görür). **Kaydetmez**: sonuç "yazıldı (kaydedilmedi…)" ya da "alan bulunamadı" | Parola, gizli (hidden), dosya, onay kutusu ve seçenek düğmesi; adı / etiketi parola, PIN, kart, IBAN, kimlik no gibi olan alan; salt okunur ya da kapalı alan; **formun dışındaki ya da düğmesiz formdaki alan** (ör. değişince sunucu eylemiyle kendiliğinden kaydeden seçim kutusu: `change` olayı onu kaydederdi) ve `data-asistan-yazma="hayir"` işaretli alan / kapsayıcı; birden çok eşleşme (adaylar söylenir) |
 | `kartiGoster({ kartId })` | `data-kart-id`'li kartı (Panel asistanının onay kartı, sesli asistanın araç satırı) kaydırıp kısa süre vurgular | Bilinmeyen ya da biçimsiz kimlik ("bulunamadı") |
 
-**Dosya ekleme (belge okuma, plan §3.4)**: bu adımda yok, **PEL-3b'ye ertelendi**. Gerekçe: okuma hattı (`/api/foto`,
-`readPhotoFor`) yeniden kullanılabilir, ama "Kaydet"in yazacağı yer Panel asistanının onay kartı akışıdır (`planOp`) ve bu
-kanalın taslak aracı (`taslak_olustur`) PEL-4'te. Kural değişmez: ElevenLabs'e dosya ve görsel gitmez, yalnız "belge
-okundu, önizleme ekranda, N kalem" gibi özet metin.
+### Dosya ekleme (belge okuma, PEL-3b)
+
+EL1 planı §3.4 "Belge okuma". Sekmenin yazı kutusunun solunda ataş düğmesi ("Belge ekle"). **Yalnız yönetici** görür ve
+kullanır; uç da denetler (müdür, muhasebeci ve personel 403; müdüre sekme açmak ayrı iş). Sekme
+görünmüyorsa (ortam değişkenleri, `ELEVENLABS_API_KEY`, ajan kimliği ya da Ayarlar'da kapalı) dosya ekleme de yoktur; uç
+aynı bayrakla 404 döner. Görüşme açık olsun olmasın çalışır; site gerekmez.
+
+- **Okuma yeni bir yapay zekâ yolu değildir**: fotoğraf Panel asistanının fiş fotoğrafı gibi panelin kendi ucuyla yüklenip
+  okunur (`POST /api/foto`, tür `fis`, `oku=1`; `readPhotoFor`, önce ucuz model). Tür, boyut, saatlik yükleme ve günlük
+  okuma sınırları, tarama ekranı ve hata metinleri oradakinin aynısı (yükleme aşaması ve hatası sekmede aynen görünür).
+  Okunan belge türleri o hattın fiş okumasınınkiler: **fiş, e-Arşiv fatura, fatura**. Z raporu (yazarkasa) kasa
+  raporu formunda okunur; asistanda karşılığı bir onay kartı olmadığı için burada yoktur.
+- **Önizleme** (`POST /api/asistan-ses/belge`, `{ islem: "onizle", fotoId, sube }`): fotoğraf Panel asistanının kuralıyla
+  denetlenir (fiş türünde, yükleyeni bu kişi, bir kayda bağlanmamış, süresi işliyor; `chatReceipt`) ve son okuması
+  yöneticinin kurallarıyla yeniden kurulur. Ekranda: belge türü, toplam, tarih, yer, ne alındı, kalem sayısı, KDV, fiş no,
+  ödeme, önerilen kategori, kaydın şubesi ve okumanın denetimleri (**mevcut kayıtlarla karşılaştırma**: "zaten eklenmiş
+  olabilir", kartla ödenmiş, KDV…). Tutar okunamadıysa ya da yanlışsa yazılabilir, kategori seçilebilir.
+- **Kayıt yalnız mevcut onay kartıyla**: "Kasadan çıkan kartı hazırla" (nakit, bugünün kasasından; `kasadan_cikan_ekle`) ya
+  da "Harcama kartı hazırla" (Aylık harcamalar gideri; `harcama_ekle`), ikisi de `fisFotografi` ile (`{ islem: "taslak" }`
+  → `planOp`). Okunana göre biri önde (nakit ve bugünün fişi: kasadan çıkan). Kart Panel asistanının onay kartıdır
+  (fişin tarihi, numarası ve KDV'si sunucunun okumasından; tutar okunandan farklıysa uyarı); kayıt **yalnız karttaki
+  Onayla'da** yazılır, fotoğraf o anda kayda bağlanır. Uç iş kaydı yazmaz; yalnız mevcut onay kartının bekleyen plan
+  satırını açar (`planOp`). Kategori "Seçilmedi" yapılırsa kart kategorisiz hazırlanır (kasadan çıkan Aylık harcamalar'a
+  yazılmaz). Kartın süresi dolar, Vazgeç'e basılır ya da kart yapılamazsa önizlemenin düğmeleri geri gelir; aynı
+  fotoğraftan yeni kart yeni okuma yapmaz (günlük okuma hakkı harcanmaz). Bağımlılıkları ajanın araç ucununkinden ayrı dosyada (`belge-varsayilan.ts`): ElevenLabs'in araçları onay kartına uzanmaz.
+- **Şube**: ekranın şubesi (panelin seçicisi). Kart yalnız etkin fiziksel şubeye. "Tümü" seçiliyken panelin ortak kuralı
+  (docs/SUBE.md › Yeni kaydın şubesi): tek etkin fiziksel şube varsa o (tek şubeli kurulumda seçici hiç çizilmez); birden
+  çoksa kart hazırlanmaz ("önce şubeyi seçin"), önizleme şubesiz görünür. Deneme modunda kayıt yalnız deneme şubesine
+  yazılır ve önizleme bunu söyler; ekranda başka bir şube seçiliyse kart hazırlanmaz ("deneme şubesini ya da Tümü'nü
+  seçin"), deneme şubesi kasası olan etkin bir şube değilse ayrı ileti (Ayarlar › Asistan). Her şube kendi kasasına ve
+  giderine yazar (Tuzla ve Marina ayrı denenir).
+- **ElevenLabs'e yalnız özet metin**: görüşme açıksa ajana bağlam olarak (`sendContextualUpdate`) sabit kalıplı tek cümle
+  gider: "belge okundu, önizleme ekranda, N kalem", "belge okunamadı" ya da "onay kartı hazırlandı" (`belgeOzeti`,
+  `src/lib/asistan-ses/belge.ts`; değişken yalnız kalem sayısı). Dosya, görsel, okunan metin, yer adı, tutar ve tarih
+  gitmez; görüşme kapalıyken hiçbir şey gönderilmez. Ajan ayrıntı sorulursa ekrandaki önizlemeye yönlendirir.
+- Uç kişi başı dakikada 20 istek; yanıtlar `Cache-Control: no-store`. Testler `tests/asistan-ses-pel3b.test.ts`.
