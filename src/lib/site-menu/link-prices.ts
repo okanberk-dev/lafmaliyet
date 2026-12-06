@@ -187,7 +187,7 @@ export function droppedPlansText(plans: readonly DroppedPlan[]): string | null {
  * adoptSitePlans): bağ kalkınca sitenin planladığı ileri tarihli şube fiyatları panelin satırı olur, günü gelince
  * uygulanır ve Fiyatlar'dan iptal edilebilir. Onay penceresi önceden, sonuç iletisi ve İşlem geçmişi sonra söyler; yoksa null
  */
-export function keptPlansText(plans: readonly Pick<DroppedPlan, "branchName" | "effectiveFrom" | "priceMinor" | "priceMinorL">[]): string | null {
+export function keptPlansText(plans: readonly Pick<DroppedPlan, "branchName" | "effectiveFrom" | "priceMinor" | "priceMinorL" | "slot">[]): string | null {
   if (!plans.length) return null;
   return `Sitede planlanmış ${plans.length} ileri tarihli şube fiyatı panelde kalır ve günü gelince uygulanır (${plansList(plans)}); istemezseniz Fiyatlar › Şube fiyatı'ndan iptal edin.`;
 }

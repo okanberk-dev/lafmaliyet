@@ -326,6 +326,7 @@ async function logLinked(user: { name: string }, linked: LinkedProduct[], applie
   await logApplied({
     plan: { ...plan, changes: plan.changes.filter((c) => !fresh.has(c.productId)) },
     newlyBroken: applied.newlyBroken,
+    plansKept: applied.plansKept,
   });
   const text = detail ?? linkLines(linked, applied);
   await logActivity(user, action, plansDropped ? `${text} · ${plansDropped}` : text);

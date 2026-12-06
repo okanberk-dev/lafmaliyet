@@ -233,7 +233,9 @@ test("site bağı: kalkınca kalem Şubesiz olur (karma kasası ikizini açması
   // Bağ kalkınca sitenin anı gelmemiş satırları panelin satırı olur (iptal edilebilir; #415 incelemesi)
   const adopt = sale.slice(sale.indexOf("async function adoptSitePlans"), sale.indexOf("export interface KeptSitePlan"));
   assert.match(adopt, /\.set\(\{ source: "panel" \}\)/);
-  assert.match(adopt, /eq\(s\.saleItemBranchPrices\.source, "site"\)/);
+  assert.match(adopt, /eq\(p\.source, "site"\)/);
+  // Tek L'li kalemde satırlar L'nin değerine çevrilir (keepLoneLPrices'ın çevrimi; #417 incelemesi)
+  assert.match(adopt, /if \(shape === "L"\)/);
   assert.match(adopt, /effectiveFrom\} > \$\{now\.toISOString\(\)\}::timestamptz/);
   const drop = sale.slice(sale.indexOf("async function dropBranchesOnUnlink"), sale.indexOf("async function dropFuturePrices"));
   assert.match(drop, /\.set\(\{ onMenu: false, customerMenu: false, updatedAt: at \}\)/);
