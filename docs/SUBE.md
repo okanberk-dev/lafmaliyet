@@ -1280,7 +1280,13 @@ içinde silinen satırdan okunur: aynı anda adı değişip kalemden çıkan M'n
 yapılsaydı L'nin fiyatı silinirdi). Yalnız L bağlanırsa (ya da L çıkarsa) kalan M'nin satırları zaten doğru, dokunulmaz.
 Adı ya da boyu değişen boy yeni açılan bir bağsız kaleme çıkarsa şube fiyatları onunla gider (`carryLeavingPrices`):
 şube şube yürürlükteki satır (kendi anıyla) ve ileri tarihli satırlar, o boyun değeriyle, panel satırı olarak. Önceden
-yeni kalemde o boy şubede tabana düşüyordu, geri dönünce de tabanla birleşiyordu (Marina'da M 120 ₺ yerine 95 ₺). Göç yok: bu sürümden önce tek L'ye düşmüş kalemlerin satırları
+yeni kalemde o boy şubede tabana düşüyordu, geri dönünce de tabanla birleşiyordu (Marina'da M 120 ₺ yerine 95 ₺). İki
+boyun da adı değişirse boylar yeni adın kaleminde birleşir, sıra fark etmez: önce L çıkarsa M onun kalemine katılırken
+aşağıdaki geri dönüş kuralı işler; önce M çıkarsa L, M'nin yeni kalemine katılırken L'nin şube fiyatları o kalemin L
+sütununa yazılır (`carryJoiningLPrices`): şube şube L'nin yürürlükteki ve ileri tarihli fiyatı, kalemde o anda satır
+yoksa yeni satırla (Kim "… (boylar birleşirken)", panel satırı). Yoksa L orada tabana düşerdi (taban 95/110, Marina
+120/140, Tuzla elle 100/105 → Marina 120/110, Tuzla 100/110); böyle Marina 120/140, Tuzla 100/105, ileri tarihli plan da.
+Bir şubenin satırları öbür şubeyi değiştirmez. Göç yok: bu sürümden önce tek L'ye düşmüş kalemlerin satırları
 çevrilmedi (kasa o kalemlerde L'yi satırın M'sinden satmayı sürdürür; çevirmek canlı L fiyatlarını değiştirir, sahibin
 kararı gerekir).
 

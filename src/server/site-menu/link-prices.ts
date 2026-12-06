@@ -314,7 +314,8 @@ async function homeOwnPrices(db: Reader, home: string | null, productIds: readon
 
 /**
  * Sitenin son kopyası (kalemler ve şube satırları): önizlemeler sitenin kendi planına bununla bakar (siteKeepers;
- * bağlamanın kendisi taze listeyle: src/server/site-menu/link.ts › writeLinks). Sırayla: işlemin içinde de çağrılır
+ * bağlamanın kendisi taze listeyle: src/server/site-menu/link.ts › writeLinks). Bugün yalnız önizlemeler çağırır
+ * (linkPricePreview, futurePlanGroups), işlemin dışında. İki okuma yine sırayla: Reader bir işlem de olabilir
  */
 export async function copySide(db: Reader): Promise<SiteSide> {
   const items = (await readSiteSnapshot(db)).items;

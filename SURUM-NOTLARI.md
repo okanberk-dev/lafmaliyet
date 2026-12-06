@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.58.2 (6 Aralık 2026)
 
-- Asil yönetim panelinde bir ürünü siteye bağlarken, bağı kaldırıp yeniden bağlarken ya da iki boylu bir ürünün boyunun adı veya boyu değişince şube fiyatları artık kaybolmuyor: Marina'nın kendi fiyatı yeni yerine taşınıyor, eski bir bağdan kalan ileri tarihli fiyat ertesi gün kasada satılmıyor, sitenin zaten uygulayacağı bir plan için de "uygulanmayacak" uyarısı çıkmıyor.
+- Asil yönetim panelinde bir ürünü siteye bağlarken, bağı kaldırıp yeniden bağlarken ya da iki boylu bir ürünün bir boyunun ya da iki boyunun da adı veya boyu değişince şube fiyatları artık kaybolmuyor: Marina'nın kendi fiyatı yeni yerine taşınıyor, eski bir bağdan kalan ileri tarihli fiyat ertesi gün kasada satılmıyor, sitenin zaten uygulayacağı bir plan için de "uygulanmayacak" uyarısı çıkmıyor.
 
 ## 0.58.0 (6 Aralık 2026)
 

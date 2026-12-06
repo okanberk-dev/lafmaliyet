@@ -1520,4 +1520,34 @@ describe("Bağlanan ürünün şube fiyatı: sahte siteyle", { skip: !SERVER_URL
     assert.deepEqual(await kasa("tuzla", p.saleItemId), [11_000, 0], "Tuzla: L 110");
     assert.equal((await db.select({ id: s.products.id }).from(s.products).where(eq(s.products.id, p.id))).length, 0, "M silindi");
   });
+
+  /** Kalemi iki şubenin menüsüne koyar (yalnız üyelik, fiyat satırı yazılmaz): ad değişikliğiyle açılan kalemin şube üyeliği yok */
+  const onBothBranches = async (saleItemId: number) =>
+    db.execute(
+      sql`insert into sale_item_branches (sale_item_id, branch_id, on_menu, customer_menu) values (${saleItemId}, 'tuzla', true, true), (${saleItemId}, 'marina', true, true) on conflict do nothing`,
+    );
+
+  for (const first of ["M", "L"] as const) {
+    test(`iki boyun da adı değişir, önce ${first}: boylar yeni adın kaleminde birleşir; Yan Şube M 120 ve L 140, yarınki planı 125/145; Tuzla'nın elle 100/105'i ayrı`, async () => {
+      const name = `İki Ad ${first} Mocha`;
+      const p = await panelProduct(name, { L: 110, own: { M: 120, L: 140 } });
+      await homeOwn(p.saleItemId, 100, 105);
+      const when = tomorrow();
+      const w = await branchActions.setPanelBranchPrice({ saleItemId: p.saleItemId, branchId: "marina", effectiveFrom: when, M: 125, L: 145 });
+      assert.equal(w.ok, true, JSON.stringify(w));
+      const [a, b] = first === "M" ? [p.id, p.idL!] : [p.idL!, p.id];
+      await rename(a, `${name} Yeni`);
+      const si = (await productOf(a)).saleItemId!;
+      assert.notEqual(si, p.saleItemId, `${first} yeni kaleme çıktı`);
+      const rev = await revOf(si);
+      await rename(b, `${name} Yeni`);
+      assert.equal((await productOf(b)).saleItemId, si, "öbür boy aynı kaleme katıldı");
+      assert.ok((await revOf(si)) > rev, "katılınca rev arttı");
+      await onBothBranches(si);
+      assert.deepEqual(await kasa("marina", si), [12_000, 14_000], "Yan Şube: M 120, L 140 (L tabana düşmez)");
+      assert.deepEqual(await at("marina", si, when), [12_500, 14_500], "yarın Yan Şube 125/145");
+      assert.deepEqual(await kasa("tuzla", si), [10_000, 10_500], "Tuzla: elle 100/105");
+      assert.deepEqual(await at("tuzla", si, when), [10_000, 10_500], "Tuzla yarın da 100/105");
+    });
+  }
 });
