@@ -8,6 +8,10 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Asil yönetim panelinde bir ürünü siteye bağlarken, bağı kaldırıp yeniden bağlarken ya da iki boylu bir ürünün bir boyunun ya da iki boyunun da adı veya boyu değişince şube fiyatları artık kaybolmuyor: Marina'nın kendi fiyatı yeni yerine taşınıyor, eski bir bağdan kalan ileri tarihli fiyat ertesi gün kasada satılmıyor, sitenin zaten uygulayacağı bir plan için de "uygulanmayacak" uyarısı çıkmıyor.
 
+## 0.58.1 (6 Aralık 2026)
+
+- Kapatılmış aydaki faturanın bekleyen Paraşüt değişikliği notu artık uzayıp fatura penceresinde kaydetmeyi engellemiyor: değişiklik yazılınca ya da geri alınınca not kısalıyor, ay kaç kez açılıp kapanırsa kapansın aynı söz bir kez kalıyor. Notta elle yazdığınız metin, bekleyen sözün başını silmiş olsanız da yerinde kalıyor. İşlem geçmişinde dönem ve tutarlar artık önce yazıyor, çok kalemli faturada kalemler kesilmeden "ve N kalem daha" diye bitiyor. Paraşüt'te geri alınan bir değişiklik, Paraşüt ürün bilgisini vermediği eşitlemede de "yazıldı" değil "kalmadı" diye görünüyor.
+
 ## 0.58.0 (6 Aralık 2026)
 
 - Uzaktan Yönetim'de Tuzla'nın fiyatı Marina'nın fiyatını da değiştirecekse "Yine de değiştir" onayını artık yalnız sahip verebiliyor; yönetici onaylarsa hiçbir fiyat değişmiyor ve nedeni yazıyor. Kasaya hiç ulaşmayacak bir fiyat da artık Uzaktan'dan kaydedilmiyor. Uzaktan'ın sonraki sürümünde gelecek "Yalnız Tuzla değişsin, Marina bugünkü fiyatında kalsın" seçeneği için panel hazır.
