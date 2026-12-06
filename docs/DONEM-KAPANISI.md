@@ -56,10 +56,16 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
   Tarihten eşitle)". KDV iki yanda da faturanın KDV'si olarak karşılaştırılır (KDV sütunu boş ya da 0 olan elle ve içe
   aktarılmış kayıtta ödenecek − net; dışa aktarımdaki gibi), ham sütun değil: fatura penceresinden açılmış kaydın KDV'si
   Paraşüt'tekiyle aynıysa "KDV değişti" denmez. Not kısa tutulur (fatura penceresinin not sınırı 1000 karakter): kalemlerden
-  yalnız ilk çıkan ve ilk giren yazılır ("ve 4 kalem daha"), ayrıntı işlem geçmişindedir. Yeni bir bekleyen değişiklik
-  notta öncekinin yerine yazılır (önceki değerler işlem geçmişinde kalır); değişiklik sonuçlanınca notun "yazılması için
-  …" kısmı çıkar. Bekleyen söz nottan elle silinirse ve değişiklik hâlâ bekliyorsa sonraki eşitleme onu bir kez yeniden
-  yazar. Paraşüt fatura listesini ürün bilgisi olmadan verdiği çalışmada (geri çekilen include) kapalı aydaki kalemler
+  yalnız ilk çıkan ve ilk giren yazılır ("ve 4 kalem daha"). İşlem geçmişi satırı da sınırlıdır (500 karakter): önce
+  nereden geldiği, tarih ve tutarlar ve kapalı dönem, kalemler en sonda ve sığdığı kadar yazılır (sığmayanlar "ve N kalem
+  daha"; ad tam sığmazsa kısaltılır); kalemlerin tamamı Paraşüt'tedir. Yeni bir bekleyen değişiklik notta öncekinin
+  yerine yazılır (önceki değerler işlem geçmişinde kalır). Değişiklik sonuçlanınca nottaki söz kısalır: değişenler ve
+  "yazılması için …" kısmı çıkar, nereden geldiği, kapalı dönem ve sonuç kalır ("Paraşüt'te değişti; Ekim 2026 dönemi
+  kapalı olduğu için Paraşüt'teki değişiklik bekliyor · Paraşüt'te bekleyen değişiklik yazıldı"); aynı kısa söz notta
+  zaten varsa eskisi çıkar, ay her açılıp kapandığında not büyümez. Bekleyen söz nottan elle silinirse ve değişiklik
+  hâlâ bekliyorsa sonraki eşitleme onu bir kez yeniden yazar. Yönetici bekleyen sözün başını ("Paraşüt'te değişti …")
+  silmişse eşitleme önceki bir sözün başından başlamaz: yöneticinin yazdığına dokunmaz, yalnız "yazılması için …" kısmını
+  çıkarır. Paraşüt fatura listesini ürün bilgisi olmadan verdiği çalışmada (geri çekilen include) kapalı aydaki kalemler
   karşılaştırılmaz ve yazılmaz: ürün anahtarı ada dayanacağı için her fatura hayalî bir kalem değişikliğiyle
   bekletilirdi. Eşitleme sürerken silinmiş kayda hiçbir şey yazılmaz. Elle girilmiş kayıt kapalı ayda Paraşüt faturasına ilk kez bağlanırken farklı çıkarsa
   (çoğu zaman yalnız kalemler: muhasebeci faturayı Paraşüt'e ay kapandıktan sonra girer) not "Paraşüt'teki faturasına
@@ -69,7 +75,8 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
   ve kontrole düşer. **Onay ayı yeniden açmaktır:** ay açılınca eşitleme faturayı yeniden gördüğünde (son 75 gün,
   ödenmemiş eski fatura ya da "Tarihten eşitle") değişikliği yazar, nota "Paraşüt'te bekleyen değişiklik yazıldı" eklenir
   (yalnız kalem ya da yalnız KDV değişikliğinde de). Değişiklik yazılmadan Paraşüt'te geri alınırsa nota "kayıt
-  Paraşüt'teki ile aynı, bekleyen değişiklik kalmadı" eklenir. Ay yeniden kapanınca gelen yeni değişiklik yine onaya düşer.
+  Paraşüt'teki ile aynı, bekleyen değişiklik kalmadı" eklenir. Paraşüt'ün ürün bilgisi vermediği çalışmada bu ayrım
+  kalemlere bakılmadan, yalnız tarih ve tutarlardan yapılır. Ay yeniden kapanınca gelen yeni değişiklik yine onaya düşer.
   Kapanıştan sonra düşmüş, karar bekleyen kayıt hiçbir hesapta olmadığı için kilitli değildir: Paraşüt'teki değişiklik her
   zamanki gibi yazılır, karar kutusunda güncel hâli görünür. Kapalı aylar ve kayıt güncellemenin kendi işleminde,
   kapanışla sıraya girerek okunur (`closedPeriodsLocked`, kayıt satır kilidiyle): eşitleme sürerken kayda "Kapalı aya

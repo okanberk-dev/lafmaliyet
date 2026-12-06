@@ -1172,6 +1172,14 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     const logs = await keptLogs();
     assert.equal(logs.length, 2, "iki değişiklik de işlem geçmişinde");
     assert.match(logs[0].detail ?? "", /tutar 1\.100,00\s₺ → 1\.320,00\s₺/);
+    // İşlem geçmişi satırı 500 karakterde kesilir: dönem ve tutarlar önde, kalemler sonda ve sığdığı kadar (giren de görünür)
+    for (const l of logs) {
+      const detail = l.detail ?? "";
+      assert.ok(detail.length <= 500, `satır sığıyor: ${detail.length}`);
+      assert.match(detail, /dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor, kayıt ve ayın rakamı değişmedi; kalemler: çıkan /);
+      assert.match(detail, /, giren UHT TAM YAĞLI SÜT 1 LT X 12 ADET KOLİ — ÜRÜN NUMARASI \d/);
+      assert.match(detail, /giren .* ve \d kalem daha$/);
+    }
     // Ay açılınca bekleyen notlu kayıt pencereden kaydedilebilir (not sınırı 1000), sonraki eşitleme yazar; not "ne
     // yapılacağı" kısmını bırakır, yazıldığını söyler
     await reopen();
@@ -1224,6 +1232,123 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     assert.equal(count(r.note, "değişiklik bekliyor"), 1);
     assert.ok(changeOpen(r.note));
     assert.equal((await keptLogs()).length, 1);
+  });
+
+  /** Fatura penceresinden kaydeder (not sınırı 1000 karakter) */
+  async function saveFromDialog(r: typeof s.invoices.$inferSelect) {
+    const invoices = await import("../src/server/actions/invoices");
+    return invoices.saveInvoice({
+      id: r.id,
+      date: r.date,
+      supplier: r.supplier,
+      description: r.description,
+      invoiceNo: r.invoiceNo,
+      category: "Diğer",
+      amount: r.amount,
+      discount: r.discount,
+      payable: r.payable,
+      unpaid: r.unpaid,
+      note: r.note,
+    });
+  }
+
+  test("kapalı ay: ay her kapanıp açıldığında sonuçlanan söz kısalır, not 1000 karakteri aşmaz; fatura penceresi kaydeder", async () => {
+    const day = daysAgo(3);
+    const long = (i: number) => `UHT TAM YAĞLI SÜT 1 LT X 12 ADET KOLİ — ÜRÜN NUMARASI ${i}`;
+    const lines = (qty: number) =>
+      Array.from({ length: 5 }, (_, i) => ({ id: `l323-${i}`, productId: `p33${i}`, name: long(i), code: `K${i}`, qty, price: 20, vatRate: 10 }));
+    fake.bills.set("323", bill("323", { date: day, amount: 1000, vat: 100, lines: lines(10) }));
+    await run();
+    // Dört döngü: kapanır, Paraşüt'te tutar ve kalemler değişir (bekler), ay açılır, sonraki eşitleme yazar
+    for (let i = 1; i <= 4; i++) {
+      await closeMonth(day.slice(0, 7), later());
+      const net = 1000 + i * 200;
+      Object.assign(fake.bills.get("323")!, { amount: net, vat: net / 10, lines: lines(10 + i * 2) });
+      await run();
+      let [r] = await rows();
+      assert.equal(r.payable, 1100 + (i - 1) * 220, `${i}. döngü: kapalı ayın tutarı yerinde`);
+      assert.ok(changeOpen(r.note), `${i}. döngü: değişiklik bekliyor`);
+      assert.ok((r.note ?? "").length < 1000, `${i}. döngü bekleyen not kısa: ${(r.note ?? "").length}`);
+      await reopen();
+      const pending = await saveFromDialog(r);
+      assert.ok(pending.ok, JSON.stringify(pending));
+      await run();
+      [r] = await rows();
+      assert.equal(r.payable, 1100 + i * 220, `${i}. döngü: ay açılınca yazıldı`);
+      assert.ok((r.note ?? "").endsWith(APPLIED), r.note ?? "");
+      assert.ok((r.note ?? "").length < 1000, `${i}. döngü sonuçlanan not kısa: ${(r.note ?? "").length}`);
+      assert.doesNotMatch(r.note ?? "", /kalemler:|Dönem kapanışı'ndan açın/, "sonuçlanan sözde değişenler ve ne yapılacağı yok");
+      assert.equal(count(r.note, APPLIED), 1, "aynı sonuçlanan söz bir kez");
+      const ok = await saveFromDialog(r);
+      assert.ok(ok.ok, JSON.stringify(ok));
+    }
+    const { monthTitle } = await import("../src/lib/closed-period");
+    const [r] = await rows();
+    assert.ok((r.note ?? "").endsWith(`Paraşüt'te değişti; ${monthTitle(day.slice(0, 7))} dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor · ${APPLIED}`), r.note ?? "");
+    assert.equal((await keptLogs()).length, 4, "her değişiklik işlem geçmişinde");
+  });
+
+  test("kapalı ay: sahip bekleyen sözün başını silerse eski sonuçlanmış sözden başlanmaz, sahibin yazdığı kalır", async () => {
+    const day = daysAgo(3);
+    fake.bills.set("324", bill("324", { date: day }));
+    await run();
+    // Bir değişiklik bekleyip ay açılınca yazıldı (sonuçlanmış söz), ay yeniden kapandı, yeni değişiklik bekliyor
+    await closeMonth(day.slice(0, 7), later());
+    Object.assign(fake.bills.get("324")!, { amount: 1200, vat: 120 });
+    await run();
+    await reopen();
+    await run();
+    let [r] = await rows();
+    const settled = r.note ?? "";
+    assert.ok(settled.endsWith(APPLIED), settled);
+    await closeMonth(day.slice(0, 7), later());
+    Object.assign(fake.bills.get("324")!, { amount: 1400, vat: 140 });
+    await run();
+    [r] = await rows();
+    assert.ok(changeOpen(r.note));
+    // Sahip notu pencereden düzeltir: araya kendi notunu yazar, bekleyen sözün başını ("Paraşüt'te değişti") siler
+    const OWNER = "Muhasebeciye soruldu, cevap bekleniyor";
+    const pending = (r.note ?? "").slice(settled.length + 3);
+    assert.ok(pending.startsWith("Paraşüt'te değişti ("), pending);
+    const edited = `${settled} · ${OWNER} · ${pending.slice("Paraşüt'te değişti ".length)}`;
+    await db.update(s.invoices).set({ note: edited, needsReview: false }).where(eq(s.invoices.id, r.id));
+    // Paraşüt'te başka bir değere geçti: yeni bekleyen yazılır, sahibin yazdığı ve eski sonuçlanmış söz kalır
+    Object.assign(fake.bills.get("324")!, { amount: 1500, vat: 150 });
+    await run();
+    [r] = await rows();
+    assert.ok((r.note ?? "").startsWith(`${settled} · ${OWNER} · (tutar 1.320,00`), r.note ?? "");
+    assert.match(r.note ?? "", /Paraşüt'te değişti \(tutar 1\.320,00\s₺ → 1\.650,00\s₺/);
+    assert.equal(count(r.note, "Dönem kapanışı'ndan açın"), 1, "eski bekleyenin ne yapılacağı kısmı çıktı");
+    assert.equal(r.needsReview, true);
+    assert.equal(r.payable, 1320, "kapalı ayın tutarı yerinde");
+    // Ay açılınca yazılır: sahibin yazdığı yine kalır
+    await reopen();
+    await run();
+    [r] = await rows();
+    assert.equal(r.payable, 1650);
+    assert.ok((r.note ?? "").includes(OWNER), r.note ?? "");
+    assert.ok((r.note ?? "").endsWith(APPLIED), r.note ?? "");
+    assert.doesNotMatch(r.note ?? "", /Dönem kapanışı'ndan açın/);
+  });
+
+  test("kapalı ay: ürün bilgisi gelmeyen çalışmada geri alınan değişiklik \"kalmadı\" der, \"yazıldı\" demez", async () => {
+    const day = daysAgo(3);
+    fake.bills.set("325", bill("325", { date: day }));
+    await run();
+    await closeMonth(day.slice(0, 7), later());
+    Object.assign(fake.bills.get("325")!, { amount: 1200, vat: 120 });
+    await run();
+    let [r] = await rows();
+    assert.ok(changeOpen(r.note));
+    // Paraşüt'te geri alındı; ay açıldı; Paraşüt listeyi ürün bilgisi olmadan veriyor
+    Object.assign(fake.bills.get("325")!, { amount: 1000, vat: 100 });
+    await reopen();
+    fake.rejectProducts = true;
+    await run();
+    [r] = await rows();
+    assert.equal(r.payable, 1100);
+    assert.ok((r.note ?? "").endsWith(SETTLED), r.note ?? "");
+    assert.equal(count(r.note, APPLIED), 0);
   });
 
   test("kapalı ay: kayıt eşitleme sürerken silinirse yazım durur (kalem eklenmez, işlem geçmişine yazılmaz)", async () => {
