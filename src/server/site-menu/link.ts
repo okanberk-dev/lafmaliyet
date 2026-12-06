@@ -508,7 +508,7 @@ export async function unlinkProduct(user: { name: string }, productId: number): 
     // Eşitlemeden önce, aynı işlemde ve aynı anla: eşitleme bu satırları panelin satırı yapar
     const plans = (await sitePlansKeptOnUnlink(tx, [p.id], now.getTime())).get(p.id) ?? [];
     await tx.update(s.products).set({ siteMenuId: null, siteMenuSlot: null, updatedAt: now }).where(eq(s.products.id, p.id));
-    await syncSaleItems(tx, [p.id], { by: user.name, now });
+    await syncSaleItems(tx, [p.id], { by: user.name, now, slots: new Map([[p.id, p.siteMenuSlot]]) });
     return { removed: p, kept: keptPlansText(plans) };
   });
   const item = (await readSiteSnapshot()).items.find((i) => i.id === removed.siteMenuId);

@@ -408,7 +408,7 @@ export async function applyPlan(tx: Tx, plan: MenuSyncPlan, now: Date): Promise<
     await tx.update(s.products).set({ siteMenuId: null, siteMenuSlot: null, updatedAt: now }).where(same(u.productId, u.siteMenuId, u.slot));
   }
   // Bağı kalkan satırın satış kalemi eşitlenir (docs/planlar/kasa-menu-panelden.md §2.3)
-  await syncSaleItems(tx, plan.unlinked.map((u) => u.productId), { by: SITE_ACTOR.name, now });
+  await syncSaleItems(tx, plan.unlinked.map((u) => u.productId), { by: SITE_ACTOR.name, now, slots: new Map(plan.unlinked.map((u) => [u.productId, u.slot])) });
   const texts = plan.unlinked.flatMap((u) => {
     const text = keptPlansText(kept.get(u.productId) ?? []);
     return text ? [kept.size > 1 ? `${u.label}: ${text}` : text] : [];

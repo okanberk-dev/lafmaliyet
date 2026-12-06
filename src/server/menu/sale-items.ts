@@ -910,22 +910,24 @@ async function candidateItemIds(tx: Pick<Tx, "selectDistinct">, row: Pick<Row, "
  * fiyatı ve planı panelin başlangıcıdır; boylar birleşirken restoreLoneLPrices'ın yazdığı gibi), ama ayna bağsız kaleme
  * dokunmaz ve iptal (cancelPanelBranchPrice) yalnız panelin satırını siler: `site` kalsaydı plan hiçbir yoldan iptal
  * edilemezdi, Fiyatlar'daki "İptal" "bu satır artık yok" derdi. Kalem sonra bir site kalemine bağlanınca dropFuturePrices
- * bunları da kaldırır. İki boylu kalemde değer aynı kalır; tek boylu kalemde satırlar kalemin boyuna çevrilir (tek L'de
- * L'nin değeri). Önizleme: sitePlansKeptOnUnlink (aynı çevrimle: adoptedValue)
+ * bunları da kaldırır. İki satırlı kalemde değer aynı kalır; tek satırlı kalemde satırlar satırın bağ kalkmadan önceki
+ * yuvasına göre çevrilir (itemShape; ürünün boyu değil: bağlama boy ile yuvayı eşleştirmez). `slots`: bağı bu yazımda
+ * kalkan satırların önceki yuvası. Önizleme: sitePlansKeptOnUnlink (aynı çevrimle: adoptedValue)
  */
-async function adoptSitePlans(tx: Tx, saleItemId: number, now: Date): Promise<void> {
+async function adoptSitePlans(tx: Tx, saleItemId: number, now: Date, slots?: ReadonlyMap<number, SiteMenuSlot | null>): Promise<void> {
   const p = s.saleItemBranchPrices;
-  const shape = itemShape(await tx.select({ size: s.products.size }).from(s.products).where(eq(s.products.saleItemId, saleItemId)));
-  // Sitenin satırları iki boy biçimindedir ({M, L}); bağsız kalem satırlarını kendi boylarıyla okur (slotRows): tek L'li
-  // kalemde satırın M'si L'nin fiyatı olur (keepLoneLPrices'ın çevrimi), tek boylu kalemde L'si okunmaz (sıfırlanır).
-  // Geçmiş satırlar da: L'nin bugünkü fiyatı sitenin son satırındandır. Kalem yeniden bağlanınca ayna sitenin satırlarını
-  // yeniden yazar
-  if (shape === "L") {
+  const rows = await tx.select({ id: s.products.id, size: s.products.size }).from(s.products).where(eq(s.products.saleItemId, saleItemId));
+  const shape = itemShape(rows, (id) => slots?.get(id));
+  // Sitenin satırları iki yuva biçimindedir ({M, L}); bağsız tek satırlı kalem satırın M sütununu okur (slotRows): L
+  // yuvasındaki satırın fiyatı L sütunundan M'ye taşınır (keepLoneLPrices'ın çevrimi), M yuvasındakinin L'si okunmaz
+  // (sıfırlanır). Geçmiş satırlar da: bugünkü fiyat sitenin son satırındandır. Kalem yeniden bağlanınca ayna sitenin
+  // satırlarını yeniden yazar
+  if (shape === "slotL") {
     await tx
       .update(p)
       .set({ priceMinor: sql`case when ${p.priceMinor} is not null and ${p.priceMinorL} > 0 then ${p.priceMinorL} else null end`, priceMinorL: 0 })
       .where(and(eq(p.saleItemId, saleItemId), eq(p.source, "site"), or(isNotNull(p.priceMinor), sql`${p.priceMinorL} > 0`)));
-  } else if (shape === "single") {
+  } else if (shape === "slotM") {
     await tx
       .update(p)
       .set({ priceMinorL: 0 })
@@ -937,15 +939,20 @@ async function adoptSitePlans(tx: Tx, saleItemId: number, now: Date): Promise<vo
     .where(and(eq(p.saleItemId, saleItemId), eq(p.source, "site"), sql`${p.effectiveFrom} > ${now.toISOString()}::timestamptz`));
 }
 
-/** Bağsız kalemin boyları: tek L (L kalemin tek fiyatıdır, M yuvası), tek boy (M ya da boysuz) ya da iki boy */
-function itemShape(rows: readonly { size: string | null }[]): "L" | "single" | "both" {
-  return rows.length === 1 ? (rows[0].size === "L" ? "L" : "single") : "both";
+/**
+ * Bağsız kalacak kalemin biçimi: iki satır ya da tek satır; tek satırın değeri sitenin hangi yuvasındaydı (bağ kalkmadan
+ * önceki yuva; bilinmiyorsa ürünün boyu). L boylu ürün tek boylu site kaleminin M yuvasına, M boylu ürün L yuvasına
+ * bağlanabilir: çevrim yuvaya göre
+ */
+function itemShape(rows: readonly { id: number; size: string | null }[], slotOf: (id: number) => SiteMenuSlot | null | undefined): "slotL" | "slotM" | "both" {
+  if (rows.length !== 1) return "both";
+  return (slotOf(rows[0].id) ?? (rows[0].size === "L" ? "L" : "M")) === "L" ? "slotL" : "slotM";
 }
 
 /** adoptSitePlans'ın satıra yazdığı değer (önizleme bununla hesaplar) */
 function adoptedValue(shape: ReturnType<typeof itemShape>, r: { priceMinor: number | null; priceMinorL: number }): { priceMinor: number | null; priceMinorL: number } {
-  if (shape === "L") return { priceMinor: r.priceMinor !== null && r.priceMinorL > 0 ? r.priceMinorL : null, priceMinorL: 0 };
-  if (shape === "single") return { priceMinor: r.priceMinor, priceMinorL: 0 };
+  if (shape === "slotL") return { priceMinor: r.priceMinor !== null && r.priceMinorL > 0 ? r.priceMinorL : null, priceMinorL: 0 };
+  if (shape === "slotM") return { priceMinor: r.priceMinor, priceMinorL: 0 };
   return r;
 }
 
@@ -990,7 +997,10 @@ export async function sitePlansKeptOnUnlink(
     if (handled.has(row.saleItemId!)) continue;
     const gone = new Set(opts.together ? rows.map((r) => r.id) : [row.id]);
     const unlinked = off(row, gone);
-    const states = (await itemStates(db, [...new Set([...(await candidateItemIds(db, unlinked)), row.saleItemId!])])).map((st) => ({ ...st, rows: st.rows.map((r) => off(r, gone)) }));
+    const raw = await itemStates(db, [...new Set([...(await candidateItemIds(db, unlinked)), row.saleItemId!])]);
+    /** Bağ kalkmadan önceki yuva (adoptSitePlans'a eşitleme iletir) */
+    const slotOf = (id: number) => raw.flatMap((st) => st.rows).find((r) => r.id === id)?.siteMenuSlot;
+    const states = raw.map((st) => ({ ...st, rows: st.rows.map((r) => off(r, gone)) }));
     const current = states.find((st) => st.id === row.saleItemId) ?? null;
     if (!current || current.siteMenuId === null) continue;
     const choice = chooseSaleItem(unlinked, current, states);
@@ -999,8 +1009,10 @@ export async function sitePlansKeptOnUnlink(
     if (choice.kind === "retarget") {
       // Kalem bağsız kalır (adoptSitePlans): kalemin sitenin ileri tarihli satırları, kalemin boylarına çevrilmiş değerle
       handled.add(current.id);
-      const shape = itemShape(current.rows);
-      const slot: SiteMenuSlot | undefined = shape === "L" ? "L" : shape === "single" && current.rows[0].size === "M" ? "M" : undefined;
+      const shape = itemShape(current.rows, slotOf);
+      // Söz ürünün boyunu yazar (kasada satılan o); iki satırlı kalemde satırın kendisi
+      const size = current.rows.length === 1 ? current.rows[0].size : null;
+      const slot: SiteMenuSlot | undefined = size === "L" || size === "M" ? size : undefined;
       const future = await db
         .select({ branchId: bp.branchId, effectiveFrom: bp.effectiveFrom, priceMinor: bp.priceMinor, priceMinorL: bp.priceMinorL })
         .from(bp)
@@ -1037,8 +1049,14 @@ export async function retireEmptySaleItems(tx: Tx, ids: readonly (number | null)
 /**
  * Ürün satırlarının kalemini eşitler (yazımın işleminde, satır yazıldıktan sonra). Kural göç 0106 ile aynı
  * (src/lib/menu/sale-items.ts › chooseSaleItem): bağlı satır sitedeki kalemin kalemine, bağsız satır aynı adın kalemine.
+ * `slots`: bağı bu yazımda kalkan satırların önceki yuvası (kalem bağsız kalınca sitenin satırları yuvaya göre çevrilir:
+ * adoptSitePlans)
  */
-export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts: { by?: string | null; now?: Date } = {}): Promise<void> {
+export async function syncSaleItems(
+  tx: Tx,
+  productIds: readonly number[],
+  opts: { by?: string | null; now?: Date; slots?: ReadonlyMap<number, SiteMenuSlot | null> } = {},
+): Promise<void> {
   const ids = [...new Set(productIds)].sort((a, b) => a - b);
   if (!ids.length) return;
   const now = opts.now ?? new Date();
@@ -1081,7 +1099,7 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
         await mirrorBoundItemPrices(tx, choice.siteMenuId, now);
       } else {
         await dropBranchesOnUnlink(tx, target, now);
-        await adoptSitePlans(tx, target, now);
+        await adoptSitePlans(tx, target, now, opts.slots);
       }
     } else {
       const origin: SaleItemOrigin = row.siteMenuId ? "site" : "panel";

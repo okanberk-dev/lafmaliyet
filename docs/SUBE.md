@@ -1332,8 +1332,9 @@ yalnız ürün kartının penceresi önceden söyler, bağlama ikisinde de denet
 **Bağ kalkınca sitenin planı:** bağı kalkan kalem (Bağlantıyı kaldır ya da site kalemi sitede silinip eşitleme koştu)
 bağsız kalırsa sitenin planladığı, anı gelmemiş şube satırları panelin satırı olur (`adoptSitePlans`) ve günü gelince
 uygulanır; Fiyatlar › Şube fiyatı'ndan ya da ürün kartından iptal edilebilir (önceden sitenin satırı kalıyordu: hiçbir
-çekme silmiyor, iptal "bu satır artık yok" diyordu). İki boylu kalemde değer aynı kalır; tek L'li kalemde satırlar L'nin
-değerine çevrilir (sitenin 130/145 planı L 145 olur; geçmiş satırlar da), tek boylu kalemde L sütunu sıfırlanır. Satır
+çekme silmiyor, iptal "bu satır artık yok" diyordu). İki satırlı kalemde değer aynı kalır; tek satırlı kalemde satırlar
+bağ kalkmadan önceki yuvaya göre çevrilir (ürünün boyuna göre değil: L boylu ürün M yuvasına bağlanabilir): L yuvasındaysa
+L'nin değeri alınır (130/145 planı 145 olur; geçmiş satırlar da), M yuvasındaysa M kalır, L sütunu sıfırlanır. Satır
 kalan bağsız L'nin kalemine dönerse yalnız M'nin fiyatını değiştiren plan kalır (`restoreLoneLPrices`, M'nin değeriyle; L
 panelindir, yalnız L'yi değiştiren plan kalmaz). "Bağlantıyı kaldır" penceresi (ürün kartı ve Site menüsü › Eşleştirme)
 bunları yazımla aynı hesapla önceden listeler (`sitePlansKeptOnUnlink`; "Sitede planlanmış 1 ileri tarihli şube fiyatı

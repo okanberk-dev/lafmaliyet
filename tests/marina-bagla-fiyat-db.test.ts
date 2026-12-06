@@ -1698,4 +1698,31 @@ describe("Bağlanan ürünün şube fiyatı: sahte siteyle", { skip: !SERVER_URL
     assert.deepEqual(await at("marina", si, when), [14_500, 0], "yarın L 145");
     assert.deepEqual(await at("marina", si, new Date().toISOString()), [11_500, 0], "bugün L 115 (bağlanınca sitenin fiyatı ürüne yazıldı)");
   });
+  for (const c of [
+    { size: "L" as const, slot: "M" as const, siteL: 0, today: [12_500, 0], plan: [13_000, 0], sells: [12_500, 13_000] },
+    { size: "M" as const, slot: "L" as const, siteL: 11_500, today: [12_000, 12_500], plan: [13_000, 14_500], sells: [12_500, 14_500] },
+  ]) {
+    test(`bağ çözülünce: ${c.size} boylu ürün sitenin ${c.slot} yuvasına bağlıyken bağı kalkınca satırlar yuvaya göre çevrilir; şube yeniden seçilince Yan Şube bugün ${c.sells[0] / 100}, yarın ${c.sells[1] / 100} ₺ satar`, async () => {
+      const name = `${c.size} Boy ${c.slot} Yuva Keki`;
+      const made = await productActions.createProduct({ name, size: c.size, categoryId: category, price: 110, branches: ["tuzla", "marina"] });
+      assert.equal(made.ok, true, JSON.stringify(made));
+      const [row] = await db.select({ id: s.products.id }).from(s.products).where(eq(s.products.name, name));
+      const x = siteItem(`${name} X`, c.siteL);
+      const l = await siteActions.linkProductToSite({ productId: row.id, siteMenuId: x, slot: c.slot });
+      assert.equal(l.ok, true, JSON.stringify(l));
+      const si = (await productOf(row.id)).saleItemId!;
+      await sitePlan(x, "marina", c.today[0], c.today[1], new Date(Date.now() - 60_000).toISOString());
+      const when = tomorrow();
+      await sitePlan(x, "marina", c.plan[0], c.plan[1], when);
+      const pre = await saleItems.sitePlansKeptOnUnlink(db, [row.id]);
+      assert.deepEqual(pre.get(row.id)?.map((r) => [r.priceMinor, r.priceMinorL]), [[c.sells[1], 0]], "önizleme yuvanın değeri");
+      const u = await siteActions.unlinkProductFromSite(row.id);
+      const text = u.ok ? u.data.plansKept : null;
+      assert.ok(has(text, "panelde kalır", `${c.sells[1] / 100} ₺`), String(text));
+      assert.equal((await productOf(row.id)).saleItemId, si, "kalem aynı (bağsız kaldı)");
+      await onBothBranches(si);
+      assert.deepEqual(await at("marina", si, new Date().toISOString()), [c.sells[0], 0], "bugün");
+      assert.deepEqual(await at("marina", si, when), [c.sells[1], 0], "yarın");
+    });
+  }
 });
