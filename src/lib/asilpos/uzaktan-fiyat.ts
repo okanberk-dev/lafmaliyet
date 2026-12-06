@@ -95,9 +95,26 @@ const fiyatSchema = z.object({
   tabanOnay: z.boolean().optional(),
 });
 
+/**
+ * Bekleyen (anı gelmemiş) satırın iptali (Uzaktan dalga 2): kalemin şubedeki o andaki satırı silinir (siteli kalemde
+ * önce sitede). `surum` okumadaki; tutmazsa hiçbir şey silinmez (409 `stale`). Yetenek `oku`'nun `iptal: true` alanıyla
+ * duyurulur: eski panel `op: "iptal"`'i 400 `invalid` ile reddeder
+ */
+const iptalSchema = z.object({
+  v: z.literal(1),
+  op: z.literal("iptal"),
+  requestId: z.uuid(),
+  branch: zBranch,
+  actor: zActor,
+  item: zItemRef,
+  effectiveFrom: zIso,
+  surum: z.string().regex(/^[0-9a-f]{12}$/),
+});
+
 export type UzaktanOku = z.output<typeof okuSchema>;
 export type UzaktanFiyat = z.output<typeof fiyatSchema>;
-export type UzaktanIstek = UzaktanOku | UzaktanFiyat;
+export type UzaktanIptal = z.output<typeof iptalSchema>;
+export type UzaktanIstek = UzaktanOku | UzaktanFiyat | UzaktanIptal;
 export type KalemRef = z.output<typeof zItemRef>;
 
 const FIELD_TR: Record<string, string> = {
@@ -121,7 +138,7 @@ export function parseUzaktanIstek(body: string): { ok: true; istek: UzaktanIstek
   }
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, hata: hata(400, "Gövde okunamadı", "bad_body") };
   const op = (raw as { op?: unknown }).op;
-  const parsed = op === "oku" ? okuSchema.safeParse(raw) : op === "fiyat" ? fiyatSchema.safeParse(raw) : null;
+  const parsed = op === "oku" ? okuSchema.safeParse(raw) : op === "fiyat" ? fiyatSchema.safeParse(raw) : op === "iptal" ? iptalSchema.safeParse(raw) : null;
   if (!parsed) return { ok: false, hata: hata(400, "İşlem anlaşılamadı", "invalid", { field: "op" }) };
   if (!parsed.success) {
     const field = String(parsed.error.issues[0]?.path[0] ?? "body");
@@ -142,7 +159,9 @@ export function takipciKipi(istek: Pick<UzaktanFiyat, "takipci" | "tabanOnay">):
  * İsteğin özeti (aynı `requestId` başka bir gövdeyle gelirse yeniden kullanılmaz). `takipci` yalnız verildiyse eklenir:
  * alanı göndermeyen (bugün kurulu) Uzaktan'ın yeniden gönderimi dağıtımdan önceki özetle aynı kalır
  */
-export function govdeOzeti(istek: UzaktanFiyat): string {
+export function govdeOzeti(istek: UzaktanFiyat | UzaktanIptal): string {
+  // İptalin özeti ayrı: aynı kimlik bir fiyat yazımında kullanıldıysa iptal onu yeniden kullanamaz (409 `duplicate`)
+  if (istek.op === "iptal") return createHash("sha256").update(JSON.stringify(["iptal", istek.branch, istek.actor.email, istek.item, istek.effectiveFrom, istek.surum])).digest("hex");
   const parts: unknown[] = [istek.branch, istek.actor.email, istek.item, istek.set, istek.effectiveFrom ?? null, istek.surum, istek.tabanOnay ?? false];
   if (istek.takipci) parts.push(istek.takipci);
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
@@ -266,8 +285,20 @@ export function fiyatOzeti(o: { sube: string; ad: string; hemen: boolean; iso: s
   return `${o.sube} · ${o.ad}: ${o.hemen ? "hemen" : effectiveFromText(o.iso)} ${ciftFiyat(o.onceki)} → ${ciftFiyat(o.sonraki)}`;
 }
 
-/** Ana şubede siteli kalemin zamanlı fiyatı (site ana şubeye şube fiyatı yazdırmaz; tasarım §5) */
+/**
+ * Ana şubede siteli kalemin zamanlı fiyatı: site ana şubeye zamanlı satırı yalnız `writes.homeBranchPrice` duyurduysa
+ * kabul eder (site #337); duyurmadıysa (eski site ya da menü çekilmedi) bu neden yazılır, yazım 422 `home_timed`
+ */
 export const ANA_SUBE_ZAMAN_ENGELI = "Ana şubede siteden gelen ürünün fiyatı hemen geçerli olur; zamanlı fiyat yok";
+
+/** İptal edilecek satır kalemin bekleyenleri arasında yok (yürürlüğe girdi ya da bu arada silindi) */
+export const IPTAL_YOK = "Bu bekleyen fiyat artık yok ya da yürürlüğe girdi; güncel fiyata bakın";
+
+/** Bekleyen satırın İşlem geçmişi ve yanıt metni: "Tuzla · Latte: 7 Aralık 05:00'ten bekleyen 135 ₺ iptal edildi" */
+export function iptalOzeti(o: { sube: string; ad: string; iso: string; satir: { priceMinor: number | null; priceMinorL: number } }): string {
+  const fiyat = o.satir.priceMinor === null ? "ana şubenin fiyatına dönüş" : ciftFiyat({ priceMinor: o.satir.priceMinor, priceMinorL: o.satir.priceMinorL });
+  return `${o.sube} · ${o.ad}: ${effectiveFromText(o.iso)} bekleyen ${fiyat} iptal edildi`;
+}
 /** Seçenek kalemi (şurup, ekstra shot…) şubeye göre fiyatlanmaz */
 export const SECENEK_ENGELI = "Seçenek fiyatı şubeye göre değişmez (her şubede aynı)";
 /**

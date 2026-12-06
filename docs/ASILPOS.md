@@ -2558,7 +2558,7 @@ açılışı). Tasarım `docs/planlar/k5-p7-tasarim.md`; Uzaktan'ın ekranı kas
 (değişimde `_ONCEKI` de kabul edilir). Anahtar kasaya hiç gitmez; bir kasanın (ortak ya da şube) anahtarıyla imzalı istek
 403 alır, gövde okunmaz. Uzaktan panelin adresini kendi projesinde bilir (`ASILPOS_PANEL_URL`, varsayılan canlı adres).
 
-Ortak alanlar: `{ "v": 1, "op": "oku" | "fiyat", "branch": "marina", "actor": { "email", "name", "role" } }`.
+Ortak alanlar: `{ "v": 1, "op": "oku" | "fiyat" | "iptal", "branch": "marina", "actor": { "email", "name", "role" } }`.
 `actor.role` Uzaktan'daki rol (`sahip` ya da `yonetici`; "yalnız görür" yazamaz); `actor.email` panelde **etkin bir
 yönetici** olmalı (panel her istekte yeniden denetler, Uzaktan'a güvenmez). Şube açık ve fiziksel olmalı.
 
@@ -2568,14 +2568,25 @@ yönetici** olmalı (panel her istekte yeniden denetler, Uzaktan'a güvenmez). �
   `effectiveFrom`, fiyatlar, `kim`), `surum` (kalemin şubedeki fiyat durumunun 12 haneli özeti), `can` (`true` ya da
   neden), `zamanli` (`true` ya da neden). Yanıtta ayrıca `isaret` (şubenin menü işareti), `kasa` (kasanın son bildirdiği
   `uygulanan`, `kip`, `at`; yoksa null), `home`, `yarin0500` ve `yarin0500Etiket` ("Yarın 05:00 (4 Ara)", gece 05:00'ten
-  önce "Bugün 05:00 (3 Ara)") ve `takipci` (bu panelin bildiği değerler, `["sabitle", "birlikte"]`; PR-P1'den önceki
-  panelde yok: Uzaktan Tuzla'nın iki seçenekli penceresini yalnız bu alan varken gösterir). Maliyet, reçete ve kişisel
-  veri gitmez.
+  önce "Bugün 05:00 (3 Ara)"), `takipci` (bu panelin bildiği değerler, `["sabitle", "birlikte"]`; PR-P1'den önceki
+  panelde yok: Uzaktan Tuzla'nın iki seçenekli penceresini yalnız bu alan varken gösterir) ve `iptal: true` (bu panel
+  bekleyen satırın iptalini bilir; dalga 2'den önceki panelde yok: Uzaktan iptal düğmesini yalnız bu alan varken
+  gösterir). Tuzla'da siteli kalemin `bekleyen`'i sitenin anı gelmemiş Tuzla satırlarıdır (site `writes.homeBranchPrice`
+  duyurduysa; anı geçmiş ya da sitenin tabana işlediği satır sayılmaz). Maliyet, reçete ve kişisel veri gitmez.
 - **`fiyat`**: `requestId` (uuid), `item`, `set { priceMinor?, priceMinorL? }` (verilmeyen boy değişmez),
   `effectiveFrom` (null ya da yok = **Hemen**; doluysa saat dilimli ISO, en çok 5 dakika geçmiş, en çok 90 gün ileri),
   `surum` (okumadaki), `takipci` (`"sabitle"` | `"birlikte"`; eski `tabanOnay`; aşağıda › Öteki şubeler). Yanıt:
   `degisti`, `mesaj`, `onceki`, `sonraki`, `effectiveFrom`, `hemen`, `siteyeYazildi`, `sabitlenen` (`[{ id, ad }]`:
   bugünkü fiyatında sabitlenen şubeler; yoksa boş), `isaret`, güncel `item`.
+- **`iptal`** (Uzaktan dalga 2, 6 Aralık 2026): `requestId`, `item`, `effectiveFrom` (bekleyen satırın anı, zorunlu),
+  `surum` (okumadaki). Anı gelmemiş satır geri alınır: siteli kalemde önce sitede (`cancelBranchPrice`, Fiyatlar › Şube
+  fiyatı'nın iptali; Tuzla dahil), sitesizde panelin satırı menü kilidi altında (`cancelPanelBranchPrice`, özet yeniden
+  denetlenir). Satır yoksa ya da yürürlüğe girdiyse 409 `stale` ve güncel `item`. Tuzla'nın satırı tabanı izleyen başka
+  şubenin o andaki fiyatını da değiştirecekse (`homeFollowers`, satırın anında) iptal onu da değiştirir: **yalnız sahip**
+  (yönetici 403 `not_owner` + `subeler`, hiçbir şey silinmez). Yanıt: `iptal: true`, `mesaj` ("Tuzla · Latte: 7 Aralık
+  05:00'ten bekleyen 135 ₺ iptal edildi"), `effectiveFrom`, `isaret`, güncel `item`. İşlem geçmişinde "Uzaktan'dan fiyat
+  iptali". İstek kimliği yazımdaki gibi (aynı kimlik saklı yanıtı alır; özeti yazımınkinden ayrı). Eski panel `op:
+  "iptal"`'i 400 `invalid` (`field: "op"`) ile reddeder.
 
 ### Yazım yolu
 
@@ -2583,10 +2594,15 @@ yönetici** olmalı (panel her istekte yeniden denetler, Uzaktan'a güvenmez). �
 | --- | --- | --- | --- |
 | Sitesiz (panel kalemi) | kasası menüyü panelden alan şube (kip `karma` ya da `panel`) | panelin şube fiyatı satırı (`writePanelBranchPrice`, menü kilidi altında, özet yeniden denetlenir) | Hemen ya da bir andan |
 | Siteli | ana şube dışı (Marina) | önce sitenin şube fiyatı, sonra panelin kopyası (`writeBranchPrice`, görülen değerle) | Hemen ya da bir andan |
-| Siteli | ana şube (Tuzla) | taban: M sonra L, her biri önce site (`writeSalePrice`, kaynak "Uzaktan'dan") | yalnız Hemen (422 `home_timed`) |
+| Siteli | ana şube (Tuzla) | Hemen: taban, M sonra L, her biri önce site (`writeSalePrice`, kaynak "Uzaktan'dan") | Hemen |
+| Siteli | ana şube (Tuzla) | ileri an: sitenin Tuzla satırı (`writeBranchPrice`; Fiyatlar › Şube fiyatı'nın yolu) | site `writes.homeBranchPrice` duyurduysa (site #337); yoksa 422 `home_timed` |
 
-Tuzla'da siteli kalemin fiyatı sitenin kalemidir; site ana şubeye şube fiyatı yazdırmaz (zamanlı fiyat için sitede ayrı
-iş gerekir). Bütün yollar şubenin menü işaretini oynatır (P4 taşıyıcıları siteye ve Uzaktan'a haber verir).
+Tuzla'da siteli kalemin bugünkü fiyatı sitenin kalemidir (taban). İleri anlı fiyatı sitenin Tuzla satırıdır: anı gelince
+site onu tabana işler, panel sonraki çekmede alır (dalga 2, 6 Aralık 2026). Tuzla'nın zamanlı yazımında öteki şubeler
+Hemen'deki kuralla ama satırın anında denetlenir (aşağıda › Öteki şubeler): `sabitle` Marina'yı bugünden sabitler.
+Yalnız L değişse de satır M'yi o andaki değeriyle taşır (arada M Hemen ile değişirse satırın anında eski M geri gelir;
+Uzaktan penceresi bunu söyler). Bütün yollar şubenin menü işaretini oynatır (P4 taşıyıcıları siteye ve Uzaktan'a haber
+verir).
 
 **Kasaya ulaşmayan yazım yok** (PR-P1, 6 Aralık 2026): kasası menüyü siteden alan şubede (kip `site`, varsayılan) kasanın
 menü ucu kalem göndermez (`servePosMenu`); sitesiz kalemin fiyatı orada kasaya hiç ulaşmaz. `oku` bu kalemde `can` ve

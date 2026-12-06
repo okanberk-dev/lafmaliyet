@@ -1,6 +1,6 @@
 // AsilPOS Uzaktan'ın fiyat ucu, saf kurallar (P7-a; src/lib/asilpos/uzaktan-fiyat.ts): gövdenin biçimi, "Yarın 05:00"ın
 // etiketi (gece "Bugün"), geçerlilik sınırları, kalemin görünümü ve özeti; öteki şubeler (`takipci`, eski `tabanOnay`) ve
-// isteğin özeti. Veritabanıyla uç tests/uzaktan-fiyat-db.test.ts.
+// isteğin özeti; bekleyen satırın iptali (dalga 2). Veritabanıyla uç tests/uzaktan-fiyat-db.test.ts.
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -12,6 +12,7 @@ import {
   fiyatSurumu,
   gecerlilik,
   govdeOzeti,
+  iptalOzeti,
   KASAYA_ULASMAZ_ENGELI,
   kalemGorunumu,
   kalemTutar,
@@ -21,6 +22,7 @@ import {
   takipciKipi,
   yarin0500,
   type UzaktanFiyat,
+  type UzaktanIptal,
 } from "../src/lib/asilpos/uzaktan-fiyat";
 
 const actor = { email: "Selin@Ornek.Test", name: "Selin", role: "sahip" };
@@ -146,5 +148,18 @@ describe("Uzaktan'ın fiyat ucu: saf kurallar", () => {
     assert.equal(sabitlenenHataEki([{ ad: "Marina" }]), " (Marina bugünkü fiyatında sabitlendi; fiyatı değişmedi, Fiyatlar › Sabitleme'den geri alınabilir)");
     assert.doesNotMatch(KASAYA_ULASMAZ_ENGELI, /site|laffogato/i, "sitesiz şubede de aynı metin");
     assert.match(KASAYA_ULASMAZ_ENGELI, /Asil yönetim paneli/);
+  });
+  test("dalga 2 iptal: gövde (an zorunlu), özeti fiyat yazımınınkinden ayrı, İşlem geçmişi metni", () => {
+    const base = { v: 1, op: "iptal", requestId: "0b6f2c1e-7a3d-4e5f-8b9c-1d2e3f4a5b6c", branch: "tuzla", actor, item: { siteMenuId: "mnu-0001" }, effectiveFrom: "2026-12-07T05:00:00+03:00", surum: "a1b2c3d4e5f6" };
+    const ok = parseUzaktanIstek(JSON.stringify(base));
+    assert.ok(ok.ok, "iptal geçer");
+    const yok = parseUzaktanIstek(JSON.stringify({ ...base, effectiveFrom: undefined }));
+    assert.equal(!yok.ok && yok.hata.body.field, "effectiveFrom");
+    const iptal = (ok.ok ? ok.istek : null) as UzaktanIptal;
+    const fiyat = { ...iptal, op: "fiyat", set: { priceMinor: 7500 } } as unknown as UzaktanFiyat;
+    assert.notEqual(govdeOzeti(iptal), govdeOzeti(fiyat), "aynı kimlik iptalde yeniden kullanılmaz");
+    assert.equal(govdeOzeti(iptal), govdeOzeti({ ...iptal }));
+    assert.match(iptalOzeti({ sube: "Tuzla", ad: "Latte", iso: "2026-12-07T02:00:00.000Z", satir: { priceMinor: 13_500, priceMinorL: 15_000 } }), /^Tuzla · Latte: 7\sAralık 05:00'ten bekleyen 135\s₺ \/ 150\s₺ iptal edildi$/u);
+    assert.match(iptalOzeti({ sube: "Marina", ad: "Tea", iso: "2026-12-07T02:00:00.000Z", satir: { priceMinor: null, priceMinorL: 0 } }), /bekleyen ana şubenin fiyatına dönüş iptal edildi$/);
   });
 });
