@@ -14,6 +14,7 @@ import { UserError } from "@/server/user-error";
 
 import { forgetPosBranches, switchDayOf } from "./branch";
 import { loadPosTillIds } from "../pos/tills";
+import { dropAsilposCardExpenses } from "./card-expenses";
 import { detachAsilposCashOuts } from "./cash-moves";
 
 /**
@@ -92,6 +93,9 @@ export async function removeAsilposDay(db: DB, me: Actor, branchId: string, date
     // Şubenin kendi kasasının geçiş günü (kasası AsilPOS değilse gün deneme)
     const counted = isAsilposDay(date, await switchDayOf(branchId, tx));
     await detachAsilposCashOuts(tx, date, counted ? "release" : "drop", { by: { id: me.id, name: me.name }, branchId });
+    // Şirket kartı harcamaları (card-expenses.ts): sayılmayan günde kalkar; sayılan günde bağlarıyla kalır (yeni Z aynı
+    // kimliklerle gelince güncellenir, çift yazılmaz)
+    if (!counted) await dropAsilposCardExpenses(tx, date, { by: { id: me.id, name: me.name }, branchId });
     // Kasanın durum satırı (stateKeysOf; eski adla, yeni adlı satır varsa o da; Marina'nınki genel satır)
     const keys = stateKeysOf(branchId).read;
     await tx.execute(sql`

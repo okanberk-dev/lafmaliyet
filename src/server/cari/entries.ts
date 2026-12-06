@@ -420,6 +420,8 @@ export async function writeDebt(tx: Tx, me: Actor, card: Card, input: DebtWrite,
     if (!adopt) throw new UserError("Harcama kaydı bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
     if (adopt.supplierEntryId !== null && adopt.supplierEntryId !== cur?.id) throw new UserError("Bu harcama kaydı başka bir borca bağlı");
     if (adopt.cashOutId !== null) throw new UserError("Kasadan yazılan harcama peşin alımdır; borca bağlanamaz");
+    // AsilPOS'ta şirket kartıyla girilen harcama kartla ödenmiştir; tutarı ve günü kasanındır (card-expenses.ts)
+    if (adopt.asilposId !== null) throw new UserError("AsilPOS'ta şirket kartıyla girilen harcama ödenmiştir; borca bağlanamaz");
     if (Math.abs(daysBetween(input.date, adopt.date)) > 31) throw new UserError("Harcama kaydı alım gününden en çok 31 gün uzakta olabilir");
   }
 
