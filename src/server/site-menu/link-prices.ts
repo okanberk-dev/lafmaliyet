@@ -19,8 +19,10 @@ import {
   carryUnknownText,
   panelOwnPrice,
   planCarry,
+  slotLostPlans,
   undoRow,
   type CarryPlan,
+  type DroppedPlan,
   type LinkPricePreview,
   type PlanGroup,
   type SlotMinor,
@@ -296,7 +298,13 @@ async function homeOwnPrices(db: Reader, home: string | null, productIds: readon
     // değildir: şube tabanı satıyor, bağlanınca sitenin fiyatını alır (10. soru). Tabandan farklıysa şubenin kendi fiyatıdır
     const ms = (v: Date | string) => Date.parse(iso(v));
     const rule = mine.filter((p) => ms(p.effectiveFrom) <= t).sort((a, b) => ms(b.effectiveFrom) - ms(a.effectiveFrom))[0];
-    if (facts.own && rule && isPinOnAddActor(rule.createdBy) && facts.priceMinor === (panelSlot === "L" ? base.priceMinorL : base.priceMinor)) continue;
+    // Yalnız o boy sabitlemeden hemen önce tabanı izliyorduysa: kendi fiyatı olan boy sabitleme satırına aynen kopyalanır,
+    // elle girilmiş fiyattır (tabana eşit olsa da)
+    if (facts.own && rule && isPinOnAddActor(rule.createdBy) && facts.priceMinor === (panelSlot === "L" ? base.priceMinorL : base.priceMinor)) {
+      const pinAt = ms(rule.effectiveFrom);
+      const prior = bRows.filter((r) => ms(r.effectiveFrom) < pinAt);
+      if (!branchSlotFacts(base, prior, pinAt, panelSlot).own) continue;
+    }
     if (facts.own) out.set(id, { minor: facts.priceMinor, branchName: branch.name, slot: slots.L ? panelSlot : null });
   }
   return out;
@@ -324,32 +332,87 @@ export async function linkPricePreview(db: Reader, productId: number, home: stri
     .innerJoin(s.branches, eq(s.branches.id, bp.branchId))
     .where(and(inArray(bp.saleItemId, [item.id]), eq(bp.source, "panel"), gt(bp.effectiveFrom, new Date(t))));
   const first = [...own.values()][0];
+  const alone = rowIds.length === 1;
   return {
     home: first ? { name: first.branchName, own: [...own.entries()].map(([id, o]) => ({ productId: id, minor: o.minor })) } : null,
     plans: plans.map((x) => ({ ...x, effectiveFrom: iso(x.effectiveFrom) })),
-    alone: rowIds.length === 1,
+    split: alone ? [] : ((await slotLossByProduct(db, [item.id], t)).get(productId) ?? []),
+    alone,
   };
 }
 
 /**
- * Eşleştirme'nin toplu önizlemesi (KALANLAR §4 #11 c; saf hesap src/lib/site-menu/link-prices.ts › bulkDroppedPlans): ileri
- * tarihli panel şube fiyatı olan her bağsız kalemin satırları ve o satırlar. Yalnız okur
+ * Bölünmede bağlanan boyun uygulanmayacak ileri tarihli şube fiyatları (KALANLAR §4 #11 c; saf hesap
+ * src/lib/site-menu/link-prices.ts › slotLostPlans), iki boylu her kalemin her satırı için: o satır tek başına bağlanırsa.
+ * Önizlemeler ve bağlamanın kendisi (src/server/site-menu/link.ts › writeLinks) aynı hesabı okur. `itemIds`: bağsız
+ * kalemler. Döner: ürün → planlar (yoksa girmez). Yalnız okur
  */
-export async function futurePlanGroups(db: Reader, t: number = Date.now()): Promise<PlanGroup[]> {
+export async function slotLossByProduct(db: Reader, itemIds: readonly number[], t: number): Promise<Map<number, DroppedPlan[]>> {
+  const out = new Map<number, DroppedPlan[]>();
+  const ids = [...new Set(itemIds)];
+  if (!ids.length) return out;
   const bp = s.saleItemBranchPrices;
-  const plans = await db
+  const prices = await db
     .select({ saleItemId: bp.saleItemId, branchName: s.branches.name, effectiveFrom: bp.effectiveFrom, priceMinor: bp.priceMinor, priceMinorL: bp.priceMinorL })
     .from(bp)
     .innerJoin(s.branches, eq(s.branches.id, bp.branchId))
+    .where(inArray(bp.saleItemId, ids));
+  const withPlans = ids.filter((id) => prices.some((p) => p.saleItemId === id && Date.parse(iso(p.effectiveFrom)) > t));
+  if (!withPlans.length) return out;
+  const rows = await db
+    .select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot, price: s.products.price, saleItemId: s.products.saleItemId })
+    .from(s.products)
+    .where(inArray(s.products.saleItemId, withPlans));
+  for (const id of withPlans) {
+    const slots = slotRows(rows.filter((r) => r.saleItemId === id));
+    if (!slots.M || !slots.L) continue;
+    const base = { priceMinor: toMinor(slots.M.price), priceMinorL: toMinor(slots.L.price) };
+    const rules = prices
+      .filter((p) => p.saleItemId === id)
+      .map((p) => ({ branchName: p.branchName, priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, effectiveFrom: iso(p.effectiveFrom) }));
+    for (const [slot, row] of [
+      ["M", slots.M],
+      ["L", slots.L],
+    ] as const) {
+      const lost = slotLostPlans(base, rules, t, slot);
+      if (lost.length) out.set(row.id, lost);
+    }
+  }
+  return out;
+}
+
+/**
+ * Eşleştirme'nin toplu önizlemesi (KALANLAR §4 #11 c; saf hesap src/lib/site-menu/link-prices.ts › bulkDroppedPlans): ileri
+ * tarihli şube fiyatı olan her bağsız kalemin satırları, bağ alırsa kalkacak panel satırları ve bölünürse satır satır
+ * bağlanan boyun uygulanmayacak planları (slotLossByProduct). Yalnız okur
+ */
+export async function futurePlanGroups(db: Reader, t: number = Date.now()): Promise<PlanGroup[]> {
+  const bp = s.saleItemBranchPrices;
+  const future = await db
+    .select({ saleItemId: bp.saleItemId, source: bp.source, branchName: s.branches.name, effectiveFrom: bp.effectiveFrom, priceMinor: bp.priceMinor, priceMinorL: bp.priceMinorL })
+    .from(bp)
+    .innerJoin(s.branches, eq(s.branches.id, bp.branchId))
     .innerJoin(s.saleItems, eq(s.saleItems.id, bp.saleItemId))
-    .where(and(eq(bp.source, "panel"), gt(bp.effectiveFrom, new Date(t)), isNull(s.saleItems.siteMenuId), isNull(s.saleItems.archivedAt)));
-  const ids = [...new Set(plans.map((p) => p.saleItemId))];
+    .where(and(gt(bp.effectiveFrom, new Date(t)), isNull(s.saleItems.siteMenuId), isNull(s.saleItems.archivedAt)));
+  const ids = [...new Set(future.map((p) => p.saleItemId))];
   if (!ids.length) return [];
   const rows = await db.select({ id: s.products.id, saleItemId: s.products.saleItemId }).from(s.products).where(inArray(s.products.saleItemId, ids));
-  return ids.map((id) => ({
-    rowIds: rows.filter((r) => r.saleItemId === id).map((r) => r.id),
-    plans: plans.filter((p) => p.saleItemId === id).map((p) => ({ branchName: p.branchName, effectiveFrom: iso(p.effectiveFrom), priceMinor: p.priceMinor, priceMinorL: p.priceMinorL })),
-  }));
+  const loss = await slotLossByProduct(db, ids, t);
+  return ids
+    .map((id) => {
+      const rowIds = rows.filter((r) => r.saleItemId === id).map((r) => r.id);
+      return {
+        rowIds,
+        plans: future
+          .filter((p) => p.saleItemId === id && p.source === "panel")
+          .map((p) => ({ branchName: p.branchName, effectiveFrom: iso(p.effectiveFrom), priceMinor: p.priceMinor, priceMinorL: p.priceMinorL })),
+        split: rowIds.flatMap((productId) => {
+          const plans = loss.get(productId);
+          return plans ? [{ productId, plans }] : [];
+        }),
+      };
+    })
+    .filter((g) => g.plans.length || g.split.length);
 }
 
 /**

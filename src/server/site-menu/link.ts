@@ -17,11 +17,11 @@ import { currentBranchScope } from "@/server/branch-scope";
 import { insertProduct } from "@/server/data/product-create";
 import { lockNewProducts, pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { getDb, schema as s } from "@/server/db";
-import { karmaMemberBranches, keepLoneLPrices, syncSaleItems } from "@/server/menu/sale-items";
+import { karmaMemberBranches, syncSaleItems } from "@/server/menu/sale-items";
 import { rematchPosSalesBySite } from "@/server/asilpos/rematch";
 import { siteLinkSecret } from "@/server/site-link";
 
-import { assertBranchCarries, logBranchCarries, planBranchCarries, undoBranchCarries, writeBranchCarries } from "./link-prices";
+import { assertBranchCarries, logBranchCarries, planBranchCarries, slotLossByProduct, undoBranchCarries, writeBranchCarries } from "./link-prices";
 import { applySiteList, fetchSiteMenu, linkColumns, loadLinkedRows, lockMenu, logApplied, readSiteSnapshot, SiteRequestError, type AppliedList } from "./sync";
 
 /**
@@ -172,10 +172,10 @@ async function writeLinks(tx: Tx, list: SiteList, screened: Screened, at: Date) 
   // Sitenin değeri geçerli: liste bütün bağlı satırlara (yeni bağlananlar dahil) uygulanır
   const applied = await applySiteList(tx, list, at);
   if (!applied) throw new UserError("Sitenin menüsü bu sırada değişti; bağlantı kurulmadı. Tekrar dene.");
-  // Satış kalemi bağla eşitlenir: sitedeki kalemin kalemine geçer ya da kalemi bağı alır (sitenin adı listeyle yazıldı)
+  // Satış kalemi bağla eşitlenir: sitedeki kalemin kalemine geçer ya da kalemi bağı alır (sitenin adı listeyle yazıldı).
+  // Kalem bölündüyse (yalnız M bağlandı) kalan L'nin şube fiyatı bağlamadan önceki gibi kalır (KALANLAR §4 #11 b;
+  // eşitleme çevirir: sale-items.ts › keepLoneLPrices)
   await syncSaleItems(tx, linked.map((l) => l.productId), { now: at });
-  // Kalem bölündüyse (yalnız M bağlandı) kalan L'nin şube fiyatı bağlamadan önceki gibi kalır (KALANLAR §4 #11 b)
-  await keepLoneLPrices(tx, before.hadM);
   const plansDropped = await droppedPlans(tx, before);
   // Bu kalemle gelmiş ürünsüz AsilPOS satırları yeniden gönderim olmadan ürüne bağlanır (denetim E-33)
   await rematchPosSalesBySite(
@@ -188,13 +188,16 @@ async function writeLinks(tx: Tx, list: SiteList, screened: Screened, at: Date) 
 interface FreeBefore {
   /** Bağlanan ürünlerin bağlamadan önceki bağsız kalemleri */
   items: number[];
-  /** Bunlardan M (ya da tek) satırı olanlar: bölünmede kalan L'nin satırları çevrilir */
-  hadM: number[];
   /** Bu kalemlerin ileri tarihli panel şube fiyatı satırları */
   plans: (DroppedPlan & { saleItemId: number })[];
+  /** Kalem bölünürse bağlanan boyların uygulanmayacak ileri tarihli şube fiyatları (slotLossByProduct) */
+  split: (DroppedPlan & { saleItemId: number })[];
 }
 
-/** Bağlamadan önce, bağlanan ürünlerin bağsız kalemleri, M satırları ve ileri tarihli panel şube fiyatları (`at`'ten sonra) */
+/**
+ * Bağlamadan önce, bağlanan ürünlerin bağsız kalemleri, ileri tarihli panel şube fiyatları (`at`'ten sonra) ve bölünmede
+ * bağlanan boyların uygulanmayacak planları
+ */
 async function freeItemsBefore(tx: Tx, productIds: readonly number[], at: Date): Promise<FreeBefore> {
   const ids = [
     ...new Set(
@@ -206,31 +209,33 @@ async function freeItemsBefore(tx: Tx, productIds: readonly number[], at: Date):
   const items = ids.length
     ? (await tx.select({ id: s.saleItems.id }).from(s.saleItems).where(and(inArray(s.saleItems.id, ids), isNull(s.saleItems.siteMenuId), isNull(s.saleItems.archivedAt)))).map((i) => i.id)
     : [];
-  if (!items.length) return { items, hadM: [], plans: [] };
-  const rows = await tx.select({ saleItemId: s.products.saleItemId, size: s.products.size }).from(s.products).where(inArray(s.products.saleItemId, items));
-  const hadM = items.filter((id) => rows.some((r) => r.saleItemId === id && r.size !== "L"));
+  if (!items.length) return { items, plans: [], split: [] };
+  const loss = await slotLossByProduct(tx, items, at.getTime());
+  const owners = await tx.select({ id: s.products.id, saleItemId: s.products.saleItemId }).from(s.products).where(inArray(s.products.id, [...productIds, -1]));
+  const split = owners.flatMap((o) => (o.saleItemId !== null ? (loss.get(o.id) ?? []).map((x) => ({ ...x, saleItemId: o.saleItemId as number })) : []));
   const p = s.saleItemBranchPrices;
   const plans = await tx
     .select({ saleItemId: p.saleItemId, branchName: s.branches.name, effectiveFrom: p.effectiveFrom, priceMinor: p.priceMinor, priceMinorL: p.priceMinorL })
     .from(p)
     .innerJoin(s.branches, eq(s.branches.id, p.branchId))
     .where(and(inArray(p.saleItemId, items), eq(p.source, "panel"), gt(p.effectiveFrom, at)));
-  return { items, hadM, plans: plans.map((x) => ({ ...x, effectiveFrom: new Date(x.effectiveFrom).toISOString() })) };
+  return { items, plans: plans.map((x) => ({ ...x, effectiveFrom: new Date(x.effectiveFrom).toISOString() })), split };
 }
 
 /**
  * Bağlanınca kalkan ileri tarihli panel şube fiyatları (KALANLAR §4 #11 c): kalemi bağ aldıysa (syncSaleItems ›
  * dropFuturePanelPrices siler) ya da kalem boşalıp kapandıysa satırları artık uygulanmaz. Bölünmede bağsız kalan kalemin
- * satırları kalır (kalan boyla). Döner: ileti (droppedPlansText) ya da null
+ * satırları kalır (kalan boyla); bağlanan boyun o satırlardaki planı uygulanmaz, o da söylenir. Döner: ileti
+ * (droppedPlansText) ya da null
  */
 async function droppedPlans(tx: Tx, before: FreeBefore): Promise<string | null> {
-  if (!before.plans.length) return null;
+  if (!before.plans.length && !before.split.length) return null;
   const still = new Set(
     (await tx.select({ id: s.saleItems.id }).from(s.saleItems).where(and(inArray(s.saleItems.id, before.items), isNull(s.saleItems.siteMenuId), isNull(s.saleItems.archivedAt)))).map(
       (i) => i.id,
     ),
   );
-  return droppedPlansText(before.plans.filter((x) => !still.has(x.saleItemId)));
+  return droppedPlansText([...before.plans.filter((x) => !still.has(x.saleItemId)), ...before.split.filter((x) => still.has(x.saleItemId))]);
 }
 
 /**

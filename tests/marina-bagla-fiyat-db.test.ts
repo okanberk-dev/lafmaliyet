@@ -873,14 +873,23 @@ describe("Bağlanan ürünün şube fiyatı: sahte siteyle", { skip: !SERVER_URL
     assert.notEqual(siL, siM, "L bağlı kaleme geçti");
   });
 
-  test("(b) bölünmede ileri tarihli Yan Şube satırı kalan L'yle kalır ve L'nin fiyatını taşır; kalkmaz, iletide kalkan satır yok", async () => {
+  test("(b) bölünmede ileri tarihli Yan Şube satırı kalan L'yle kalır ve L'nin fiyatını taşır; M'nin planı (125 ₺) uygulanmaz: önizleme, sonuç iletisi ve İşlem geçmişi söyler", async () => {
+    const { linkPricePreview } = await import("../src/server/site-menu/link-prices");
     const p = await panelProduct("Bölünen Yarın", { L: 110, own: { M: 120, L: 140 } });
     const w = await branchActions.setPanelBranchPrice({ saleItemId: p.saleItemId, branchId: "marina", effectiveFrom: tomorrow(), M: 125, L: 145 });
     assert.equal(w.ok, true, JSON.stringify(w));
+    const pre = await linkPricePreview(db, p.id, "tuzla", Date.now());
+    assert.deepEqual(pre?.split.map((x) => [x.branchName, x.slot, x.priceMinor]), [["Yan Şube", "M", 12_500]], "önizleme M'nin planını bilir");
+    assert.deepEqual(pre?.plans.length, 1);
+    const since = await lastLogId();
     const id = siteItem("Bölünen Yarın", 11_500);
     const res = await siteActions.linkProductToSite({ productId: p.id, siteMenuId: id, slot: "M" });
     assert.equal(res.ok, true, JSON.stringify(res));
-    assert.ok(res.ok && !res.data.plansDropped, JSON.stringify(res));
+    const text = res.ok ? res.data.plansDropped : null;
+    assert.ok(has(text, "Bağlanan boyun 1 ileri tarihli şube fiyatı uygulanmayacak", "Yan Şube", "M 125 ₺"), String(text));
+    assert.ok(!has(text, "kalktı"), "satır kalkmadı");
+    const log = (await logsSince(since)).find((l) => l.action === "Site menüsüne bağlandı");
+    assert.ok(has(log?.detail, "M 125 ₺"), JSON.stringify(log));
     assert.deepEqual(await futureRows(p.saleItemId), [{ branchId: "marina", priceMinor: 14_500, priceMinorL: 0 }], "yarınki satır L'nin 145 ₺'si");
   });
 
@@ -1102,7 +1111,7 @@ describe("Bağlanan ürünün şube fiyatı: sahte siteyle", { skip: !SERVER_URL
     assert.deepEqual(await kasa("tuzla", p.saleItemId), [9_500, 0]);
   });
 
-  test("toplu önizleme: Eşleştirme seçili önerilerden kalkacak ileri tarihli satırları bağlamadan önce bilir (bölünecek kalemde yok)", async () => {
+  test("toplu önizleme: Eşleştirme seçili önerilerden kalkacak ileri tarihli satırları bağlamadan önce bilir (bölünecek kalemde bağlanan boyun planı)", async () => {
     const { futurePlanGroups } = await import("../src/server/site-menu/link-prices");
     const { bulkDroppedPlans } = await import("../src/lib/site-menu/link-prices");
     const one = await panelProduct("Toplu Yarın Keki", { own: { M: 120 } });
@@ -1120,7 +1129,11 @@ describe("Bağlanan ürünün şube fiyatı: sahte siteyle", { skip: !SERVER_URL
       [["Yan Şube", 13_000]],
       "Yan Şube'nin yarınki satırı kalkar",
     );
-    assert.deepEqual(bulkDroppedPlans(groups, [{ productId: two.id, siteMenuId: b }]), [], "yalnız M: kalem bölünür, Tuzla'nın satırı kalır");
+    assert.deepEqual(
+      bulkDroppedPlans(groups, [{ productId: two.id, siteMenuId: b }]).map((x) => [x.branchName, x.slot, x.priceMinor]),
+      [["Ana Köşk", "M", 10_000]],
+      "yalnız M: kalem bölünür, Tuzla'nın satırı kalır; M'nin yarınki 100 ₺'si uygulanmaz",
+    );
     assert.deepEqual(
       bulkDroppedPlans(groups, [
         { productId: two.id, siteMenuId: b },
@@ -1143,6 +1156,144 @@ describe("Bağlanan ürünün şube fiyatı: sahte siteyle", { skip: !SERVER_URL
     assert.equal(pre?.alone, true);
     const two = await panelProduct("Önizleme Mocha", { L: 110 });
     const pre2 = await linkPricePreview(db, two.id, "tuzla", Date.now());
-    assert.deepEqual(pre2, { home: null, plans: [], alone: false });
+    assert.deepEqual(pre2, { home: null, plans: [], split: [], alone: false });
+  });
+
+  // ------------------------------------------------------------------ İkinci inceleme (#410): tek L'nin satırları her yolda tek boy biçiminde
+
+  /** Kalemin şube satırlarından boylar birleşirken yazılanlar (sale-items.ts › joinActor) */
+  const joinRows = async (saleItemId: number) =>
+    db
+      .select({ createdBy: s.saleItemBranchPrices.createdBy })
+      .from(s.saleItemBranchPrices)
+      .where(sql`${s.saleItemBranchPrices.saleItemId} = ${saleItemId} and ${s.saleItemBranchPrices.createdBy} like '%(boylar birleşirken)'`);
+  const revOf = async (saleItemId: number) => (await db.select({ rev: s.saleItems.rev }).from(s.saleItems).where(eq(s.saleItems.id, saleItemId)))[0].rev;
+  /** Ürünün adını değiştirir ve kalemini eşitler (Ürünler › ürün kartındaki ad değişikliğinin kalem tarafı) */
+  const rename = async (productId: number, name: string) =>
+    db.transaction(async (tx) => {
+      await tx.update(s.products).set({ name }).where(eq(s.products.id, productId));
+      await saleItems.syncSaleItems(tx, [productId]);
+    });
+
+  test("(b) bu sürümden önce bölünmüş kalem (satırlar iki boy biçiminde, Yan Şube {120, 140}): M'nin bağı kalkınca L'nin 140 ₺'si silinmez, Yan Şube 120/140", async () => {
+    const p = await panelProduct("Eski Bölünme", { L: 110, own: { M: 120, L: 140 } });
+    const id = siteItem("Eski Bölünme", 11_500);
+    const res = await siteActions.linkProductToSite({ productId: p.id, siteMenuId: id, slot: "M" });
+    assert.equal(res.ok, true, JSON.stringify(res));
+    // Eski sürümün bölünmesi satırları çevirmezdi
+    await db.execute(sql`update sale_item_branch_prices set price_minor = 12000, price_minor_l = 14000 where sale_item_id = ${p.saleItemId} and branch_id = 'marina'`);
+    const u = await siteActions.unlinkProductFromSite(p.id);
+    assert.equal(u.ok, true, JSON.stringify(u));
+    assert.equal((await productOf(p.id)).saleItemId, p.saleItemId, "M, L'nin kalemine döndü");
+    assert.deepEqual(await kasa("marina", p.saleItemId), [12_000, 14_000], "Yan Şube: M 120 ₺, L 140 ₺");
+    assert.deepEqual(await kasa("tuzla", p.saleItemId), [9_500, 11_000]);
+  });
+
+  test("(b) M silinince kalan L Yan Şube'de 140 ₺'de satar (120 ₺ değil); aynı adla yeni M açılınca M tabandan (95 ₺), L 140 ₺", async () => {
+    const p = await panelProduct("Silinen M Mocha", { L: 110, own: { M: 120, L: 140 } });
+    const del = await productActions.deleteProduct(p.id);
+    assert.equal(del.ok, true, JSON.stringify(del));
+    assert.deepEqual(await kasa("marina", p.saleItemId), [14_000, 0], "Yan Şube: L 140 ₺");
+    assert.deepEqual(await kasa("tuzla", p.saleItemId), [11_000, 0]);
+    const m = await productActions.createProduct({ name: "Silinen M Mocha", size: "M", categoryId: category, price: 95, branches: ["tuzla", "marina"] });
+    assert.equal(m.ok, true, JSON.stringify(m));
+    const rows = await db.select({ saleItemId: s.products.saleItemId }).from(s.products).where(eq(s.products.name, "Silinen M Mocha"));
+    assert.ok(rows.every((r) => r.saleItemId === p.saleItemId), "yeni M, L'nin kalemine katıldı");
+    assert.deepEqual(await kasa("marina", p.saleItemId), [9_500, 14_000], "Yan Şube: M taban, L 140 ₺");
+    assert.deepEqual(await kasa("tuzla", p.saleItemId), [9_500, 11_000]);
+  });
+
+  test("(b) M'nin adı değişip kalemden çıkınca kalan L Yan Şube'de 140 ₺'de; adı geri dönünce M kaleme katılır, L yine 140 ₺", async () => {
+    const p = await panelProduct("Adı Dönen Mocha", { L: 110, own: { M: 120, L: 140 } });
+    await rename(p.id, "Adı Dönen Mocha Yeni");
+    assert.notEqual((await productOf(p.id)).saleItemId, p.saleItemId, "M başka kaleme geçti");
+    assert.deepEqual(await kasa("marina", p.saleItemId), [14_000, 0], "Yan Şube: L 140 ₺");
+    await rename(p.id, "Adı Dönen Mocha");
+    assert.equal((await productOf(p.id)).saleItemId, p.saleItemId, "M geri katıldı");
+    const [m, l] = await kasa("marina", p.saleItemId);
+    assert.equal(l, 14_000, "Yan Şube: L 140 ₺ (M'ye geçmedi)");
+    assert.equal(m, 9_500, "M'nin ara kaleminde şube satırı yoktu: taban");
+  });
+
+  test("(b) bağla-kaldır döngüsü (yalnız M'si kendi fiyatı): üç döngüde fiyatlar sabit, boylar birleşirken yazılan satır birikmez, her dönüşte rev artar", async () => {
+    const p = await panelProduct("Döngü Latte", { L: 110, own: { M: 120 } });
+    const id = siteItem("Döngü Latte", 11_500);
+    let rev = await revOf(p.saleItemId);
+    for (let i = 0; i < 3; i++) {
+      const res = await siteActions.linkProductToSite({ productId: p.id, siteMenuId: id, slot: "M" });
+      assert.equal(res.ok, true, JSON.stringify(res));
+      assert.deepEqual(await kasa("marina", p.saleItemId), [11_000, 0], `döngü ${i + 1}: bölünmede L taban`);
+      const u = await siteActions.unlinkProductFromSite(p.id);
+      assert.equal(u.ok, true, JSON.stringify(u));
+      assert.deepEqual(await kasa("marina", p.saleItemId), [12_000, 11_000], `döngü ${i + 1}: Yan Şube M 120 ₺, L taban`);
+      assert.deepEqual(await kasa("tuzla", p.saleItemId), [9_500, 11_000]);
+      assert.ok((await joinRows(p.saleItemId)).length <= 1, `döngü ${i + 1}: en çok bir birleşme satırı`);
+      const now = await revOf(p.saleItemId);
+      assert.ok(now > rev, `döngü ${i + 1}: rev ${rev} → ${now}`);
+      rev = now;
+    }
+    assert.ok((await joinRows(p.saleItemId)).every((r) => r.createdBy === "laffogato.net (boylar birleşirken)"));
+  });
+
+  test("(b) sitede planlanmış ileri tarihli Yan Şube M fiyatı (yarın 130 ₺) bağ kalkınca da uygulanır; L 140 ₺'de kalır", async () => {
+    const p = await panelProduct("Planlı Dönüş", { L: 110, own: { M: 120, L: 140 } });
+    const id = siteItem("Planlı Dönüş", 11_500);
+    const res = await siteActions.linkProductToSite({ productId: p.id, siteMenuId: id, slot: "M" });
+    assert.equal(res.ok, true, JSON.stringify(res));
+    const when = tomorrow();
+    branchPrices.push({ id, branch: "marina", priceMinor: 13_000, priceMinorL: 0, effectiveFrom: when, createdAt: new Date().toISOString(), actor: "Sitede" });
+    assert.equal((await siteActions.syncSiteMenuNow()).ok, true);
+    const u = await siteActions.unlinkProductFromSite(p.id);
+    assert.equal(u.ok, true, JSON.stringify(u));
+    assert.deepEqual(await kasa("marina", p.saleItemId), [12_000, 14_000], "bugün");
+    const later = (await saleItems.loadBranchMenu("marina", new Date(Date.parse(when) + 3_600_000))).items.find((x) => x.id === p.saleItemId);
+    assert.deepEqual([later?.priceMinor, later?.priceMinorL], [13_000, 14_000], "yarın: M sitenin planladığı 130 ₺, L 140 ₺");
+  });
+
+  test("toplu bağlama: iki boy ayrı site kalemlerine bağlanınca önizleme ve sunucu aynı satırı söyler (kalem bağ alır, Tuzla'nın yarınki satırı kalkar); yalnız M bağlanınca da ikisi aynı", async () => {
+    const { futurePlanGroups } = await import("../src/server/site-menu/link-prices");
+    const { bulkDroppedPlans, droppedPlansText } = await import("../src/lib/site-menu/link-prices");
+    for (const both of [true, false]) {
+      const name = both ? "Ayrı Kalem Mocha" : "Yarım Kalem Mocha";
+      const p = await panelProduct(name, { L: 110 });
+      const w = await branchActions.setPanelBranchPrice({ saleItemId: p.saleItemId, branchId: "tuzla", effectiveFrom: tomorrow(), M: 100, L: 115 });
+      assert.equal(w.ok, true, JSON.stringify(w));
+      const a = siteItem(`${name} Küçük`);
+      const b = siteItem(`${name} Büyük`);
+      const links = [{ productId: p.id, siteMenuId: a, slot: "M" as const }, ...(both ? [{ productId: p.idL!, siteMenuId: b, slot: "M" as const }] : [])];
+      const preview = bulkDroppedPlans(await futurePlanGroups(db), links);
+      assert.ok(preview.length > 0, JSON.stringify(preview));
+      assert.equal(preview.some((x) => x.slot), !both, both ? "iki boy: satırın kendisi kalkar" : "yalnız M: M'nin planı");
+      const res = await siteActions.linkSuggestedProducts(links);
+      assert.equal(res.ok, true, JSON.stringify(res));
+      assert.ok(res.ok && res.data.linked === links.length, JSON.stringify(res));
+      assert.equal(res.ok ? res.data.plansDropped : null, droppedPlansText(preview), "sunucunun iletisi önizlemeyle aynı");
+    }
+  });
+
+  test("(a) Tuzla'nın elle M'si (90 → 95 ₺, tabana eşit) şubeden çıkarılıp geri eklenince sabitleme satırına kopyalansa da elle fiyattır: önizleme görür, site 100 ₺ ile bağlanmaz", async () => {
+    const { linkPricePreview } = await import("../src/server/site-menu/link-prices");
+    const p = await panelProduct("Çıkar Ekle Keki", { L: 110 });
+    await homeOwn(p.saleItemId, 90);
+    await new Promise((r) => setTimeout(r, 1_100));
+    await homeOwn(p.saleItemId, 95);
+    for (const onMenu of [false, true]) {
+      const r = await branchActions.setProductBranch({ productId: p.id, branchId: "tuzla", onMenu });
+      assert.equal(r.ok, true, JSON.stringify(r));
+    }
+    const pins = await db
+      .select({ createdBy: s.saleItemBranchPrices.createdBy })
+      .from(s.saleItemBranchPrices)
+      .where(sql`${s.saleItemBranchPrices.saleItemId} = ${p.saleItemId} and ${s.saleItemBranchPrices.branchId} = 'tuzla'`);
+    assert.ok(pins.some((x) => /şubeye eklenirken/.test(x.createdBy ?? "")), JSON.stringify(pins));
+    const pre = await linkPricePreview(db, p.id, "tuzla", Date.now());
+    assert.deepEqual(pre?.home?.own, [{ productId: p.id, minor: 9_500 }], "önizleme Tuzla'nın elle M'sini görür");
+    posts.length = 0;
+    const id = siteItem("Çıkar Ekle Keki", 11_500);
+    site.get(id)!.priceMinor = 10_000;
+    const res = await siteActions.linkProductToSite({ productId: p.id, siteMenuId: id, slot: "M" });
+    assert.equal(res.ok, false, JSON.stringify(res));
+    assert.equal((await productOf(p.id)).siteMenuId, null);
+    assert.deepEqual(await kasa("tuzla", p.saleItemId), [9_500, 11_000], "Tuzla 95 ₺'de kalır");
   });
 });
