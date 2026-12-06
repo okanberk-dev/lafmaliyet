@@ -1550,4 +1550,85 @@ describe("Bağlanan ürünün şube fiyatı: sahte siteyle", { skip: !SERVER_URL
       assert.deepEqual(await at("tuzla", si, when), [10_000, 10_500], "Tuzla yarın da 100/105");
     });
   }
+
+  // ------------------------------------------------------------------ Bağ çözülünce sitenin planı (#415 incelemesi)
+
+  test("bağ çözülünce: tek boylu ürünün bağı kalkınca sitenin yarınki Yan Şube planı (130 ₺) panelin satırı olur; önizleme, sonuç ve İşlem geçmişi söyler, Fiyatlar'dan iptal edilebilir", async () => {
+    const { keptPlansText } = await import("../src/lib/site-menu/link-prices");
+    const p = await panelProduct("Bağı Çözülen Planlı Keki");
+    const x = siteItem("Bağı Çözülen Planlı Keki X");
+    assert.equal((await siteActions.linkProductToSite({ productId: p.id, siteMenuId: x, slot: "M" })).ok, true);
+    const when = tomorrow();
+    await sitePlan(x, "marina", 13_000, 0, when);
+    assert.deepEqual(await futureSources(p.saleItemId), ["site"], "bağlıyken sitenin satırı");
+    const pre = await saleItems.sitePlansKeptOnUnlink(db, [p.id]);
+    assert.deepEqual(pre.get(p.id)?.map((r) => [r.branchName, r.priceMinor]), [["Yan Şube", 13_000]], "önizleme yarınki planı bilir");
+    const since = await lastLogId();
+    const u = await siteActions.unlinkProductFromSite(p.id);
+    assert.equal(u.ok, true, JSON.stringify(u));
+    const text = u.ok ? u.data.plansKept : null;
+    assert.ok(has(text, "Sitede planlanmış 1 ileri tarihli şube fiyatı panelde kalır", "Yan Şube", "130 ₺", "iptal"), String(text));
+    assert.equal(text, keptPlansText(pre.get(p.id)!), "sonuç önizlemeyle aynı");
+    assert.equal((await productOf(p.id)).saleItemId, p.saleItemId, "kalem aynı (bağsız kaldı)");
+    assert.deepEqual(await futureSources(p.saleItemId), ["panel"], "plan panelin satırı oldu");
+    const log = (await logsSince(since)).find((l) => /Site bağlantısı kaldırıldı/.test(l.action));
+    assert.ok(has(log?.detail, "panelde kalır", "Yan Şube", "130 ₺"), JSON.stringify(log));
+    // Bir sonraki tam çekme bağsız kaleme dokunmaz: satır panelde kalır
+    assert.equal((await siteActions.syncSiteMenuNow()).ok, true);
+    assert.deepEqual(await futureSources(p.saleItemId), ["panel"], "çekmeden sonra da panelin");
+    const c = await branchActions.cancelPanelBranchPriceRow({ saleItemId: p.saleItemId, branchId: "marina", effectiveFrom: when });
+    assert.equal(c.ok, true, JSON.stringify(c));
+    assert.deepEqual(await futureSources(p.saleItemId), [], "iptal edildi");
+    assert.equal((await saleItems.sitePlansKeptOnUnlink(db, [p.id])).size, 0, "bağsız ürünün önizlemesi boş");
+  });
+
+  test("bağ çözülünce: planı olmayan üründe söz yok; iki boy aynı kaleme bağlıyken yalnız M'nin bağı kalkarsa kalem bağlı kalır, plan sitenin satırı olarak kalır, önizleme söz etmez", async () => {
+    const q = await panelProduct("Bağı Çözülen Plansız Keki");
+    const qx = siteItem("Bağı Çözülen Plansız Keki X");
+    assert.equal((await siteActions.linkProductToSite({ productId: q.id, siteMenuId: qx, slot: "M" })).ok, true);
+    const uq = await siteActions.unlinkProductFromSite(q.id);
+    assert.ok(uq.ok && uq.data.plansKept === null, JSON.stringify(uq));
+
+    const p = await panelProduct("İki Bağlı Mocha", { L: 110 });
+    const x = siteItem("İki Bağlı Mocha X", 11_500);
+    assert.equal((await siteActions.linkProductToSite({ productId: p.id, siteMenuId: x, slot: "M" })).ok, true);
+    assert.equal((await siteActions.linkProductToSite({ productId: p.idL!, siteMenuId: x, slot: "L" })).ok, true);
+    const si = (await productOf(p.idL!)).saleItemId!;
+    assert.equal((await productOf(p.id)).saleItemId, si, "iki boy aynı bağlı kalemde");
+    const when = tomorrow();
+    await sitePlan(x, "marina", 13_000, 14_500, when);
+    assert.equal((await saleItems.sitePlansKeptOnUnlink(db, [p.id, p.idL!])).size, 0, "kalem bağlı kalacak: söz yok");
+    const u = await siteActions.unlinkProductFromSite(p.id);
+    assert.ok(u.ok && u.data.plansKept === null, JSON.stringify(u));
+    assert.deepEqual(await futureSources(si), ["site"], "L'nin bağlı kaleminde plan sitenin");
+  });
+
+  test("bağ çözülünce: bölünmeden sonra M'nin bağı kalkıp kalan L'nin kalemine dönerken önizleme ve sonuç sitenin planını söyler", async () => {
+    const p = await panelProduct("Planlı Dönen Mocha", { L: 110 });
+    const x = siteItem("Planlı Dönen Mocha X", 11_500);
+    assert.equal((await siteActions.linkProductToSite({ productId: p.id, siteMenuId: x, slot: "M" })).ok, true);
+    const when = tomorrow();
+    await sitePlan(x, "marina", 13_000, 0, when);
+    const pre = await saleItems.sitePlansKeptOnUnlink(db, [p.id]);
+    assert.deepEqual(pre.get(p.id)?.map((r) => [r.branchName, r.priceMinor]), [["Yan Şube", 13_000]]);
+    const u = await siteActions.unlinkProductFromSite(p.id);
+    assert.ok(u.ok && has(u.data.plansKept, "1 ileri tarihli şube fiyatı panelde kalır", "130 ₺"), JSON.stringify(u));
+    assert.equal((await productOf(p.id)).saleItemId, p.saleItemId, "M, L'nin kalemine döndü");
+    assert.deepEqual(await at("marina", p.saleItemId, when), [13_000, 11_000], "yarın M 130 (söylendiği gibi)");
+    assert.deepEqual(await futureSources(p.saleItemId), ["panel"]);
+  });
+
+  test("bağ çözülünce: site kalemi sitede silinince (çekme bağı kaldırır) sitenin planı panelin satırı olur ve iptal edilebilir", async () => {
+    const p = await panelProduct("Silinen Keki");
+    const x = siteItem("Silinen Keki X");
+    assert.equal((await siteActions.linkProductToSite({ productId: p.id, siteMenuId: x, slot: "M" })).ok, true);
+    const when = tomorrow();
+    await sitePlan(x, "marina", 13_000, 0, when);
+    site.delete(x);
+    assert.equal((await siteActions.syncSiteMenuNow()).ok, true);
+    assert.equal((await productOf(p.id)).siteMenuId, null, "bağ kalktı");
+    assert.deepEqual(await futureSources(p.saleItemId), ["panel"]);
+    const c = await branchActions.cancelPanelBranchPriceRow({ saleItemId: p.saleItemId, branchId: "marina", effectiveFrom: when });
+    assert.equal(c.ok, true, JSON.stringify(c));
+  });
 });

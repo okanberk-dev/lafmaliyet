@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import {
   branchMenu,
@@ -211,7 +211,7 @@ async function mirrorArchivedOnLink(tx: Tx, saleItemId: number, siteMenuId: stri
     .where(and(eq(s.saleItems.id, saleItemId), removed ? isNull(s.saleItems.menuRemovedAt) : isNotNull(s.saleItems.menuRemovedAt)));
 }
 
-async function itemStates(tx: Tx, ids: number[]): Promise<SaleItemState<Row>[]> {
+async function itemStates(tx: Pick<Tx, "select">, ids: number[]): Promise<SaleItemState<Row>[]> {
   if (!ids.length) return [];
   const items = await tx
     .select({ id: s.saleItems.id, siteMenuId: s.saleItems.siteMenuId, archivedAt: s.saleItems.archivedAt })
@@ -839,6 +839,91 @@ async function refreshItem(tx: Tx, saleItemId: number, now: Date): Promise<void>
     );
 }
 
+/** Satırın girebileceği kalemler (chooseSaleItem'ın adayları): bağlı satırda aynı site kalemi, bağsızda aynı adın bağsız kalemleri */
+async function candidateItemIds(tx: Pick<Tx, "selectDistinct">, row: Pick<Row, "siteMenuId" | "name">): Promise<number[]> {
+  const rows = await tx
+    .selectDistinct({ id: s.saleItems.id })
+    .from(s.saleItems)
+    .leftJoin(s.products, eq(s.products.saleItemId, s.saleItems.id))
+    .where(
+      and(
+        isNull(s.saleItems.archivedAt),
+        row.siteMenuId ? eq(s.saleItems.siteMenuId, row.siteMenuId) : and(isNull(s.saleItems.siteMenuId), eq(s.products.name, row.name)),
+      ),
+    );
+  return rows.map((c) => c.id);
+}
+
+/**
+ * Bağı kalkan kalem (`retarget` → bağsız): sitenin planladığı, anı gelmemiş şube fiyatı satırları panelin satırı olur
+ * (`source` 'site' → 'panel'; değer, an ve "Kim" aynı). Kalem artık bağsız: okuyucu bütün satırlarını okur (sitenin son
+ * fiyatı ve planı panelin başlangıcıdır; boylar birleşirken restoreLoneLPrices'ın yazdığı gibi), ama ayna bağsız kaleme
+ * dokunmaz ve iptal (cancelPanelBranchPrice) yalnız panelin satırını siler: `site` kalsaydı plan hiçbir yoldan iptal
+ * edilemezdi, Fiyatlar'daki "İptal" "bu satır artık yok" derdi. Kalem sonra bir site kalemine bağlanınca dropFuturePrices
+ * bunları da kaldırır. Değer değişmediği için kasaya giden hiçbir şey değişmez. Önizleme: sitePlansKeptOnUnlink
+ */
+async function adoptSitePlans(tx: Tx, saleItemId: number, now: Date): Promise<void> {
+  await tx
+    .update(s.saleItemBranchPrices)
+    .set({ source: "panel" })
+    .where(
+      and(
+        eq(s.saleItemBranchPrices.saleItemId, saleItemId),
+        eq(s.saleItemBranchPrices.source, "site"),
+        sql`${s.saleItemBranchPrices.effectiveFrom} > ${now.toISOString()}::timestamptz`,
+      ),
+    );
+}
+
+/** Bağı kalkınca kalemde kalan sitenin planı: şube adı, an (ISO), değer */
+export interface KeptSitePlan {
+  branchName: string;
+  effectiveFrom: string;
+  priceMinor: number | null;
+  priceMinorL: number;
+}
+
+/**
+ * "Bağlantıyı kaldır"ın önizlemesi: satırın bağı kalkarsa sitenin planladığı hangi ileri tarihli şube fiyatları panelde
+ * kalır ve günü gelince uygulanır (Fiyatlar › Şube fiyatı'ndan iptal edilebilir). Eşitlemenin kuralıyla (chooseSaleItem):
+ * kalem bağsız kalırsa (`retarget`: adoptSitePlans) ya da satır kalan bağsız L'nin kalemine katılırsa (restoreLoneLPrices
+ * planı panel satırı olarak yazar). Satır bağlı kalemin tek satırı değilse kalem bağlı kalır, planı sitenin: girmez.
+ * Kalemin `site` kaynaklı, `t`'den sonraki satırları. Yalnız okur. Döner: ürün → planlar (planı olmayan girmez)
+ */
+export async function sitePlansKeptOnUnlink(db: ReadDb & Pick<ReturnType<typeof getDb>, "selectDistinct">, productIds: readonly number[], t: number = Date.now()): Promise<Map<number, KeptSitePlan[]>> {
+  const out = new Map<number, KeptSitePlan[]>();
+  const ids = [...new Set(productIds)];
+  if (!ids.length) return out;
+  const rows = (await db.select(rowColumns).from(s.products).where(and(inArray(s.products.id, ids), isNotNull(s.products.siteMenuId), isNotNull(s.products.saleItemId)))) as Row[];
+  if (!rows.length) return out;
+  const bp = s.saleItemBranchPrices;
+  const future = await db
+    .select({ saleItemId: bp.saleItemId, branchName: s.branches.name, effectiveFrom: bp.effectiveFrom, priceMinor: bp.priceMinor, priceMinorL: bp.priceMinorL })
+    .from(bp)
+    .innerJoin(s.branches, eq(s.branches.id, bp.branchId))
+    .where(and(inArray(bp.saleItemId, [...new Set(rows.map((r) => r.saleItemId!))]), eq(bp.source, "site"), gt(bp.effectiveFrom, new Date(t))));
+  if (!future.length) return out;
+  for (const row of rows) {
+    const plans = future.filter((f) => f.saleItemId === row.saleItemId);
+    if (!plans.length) continue;
+    // Yalnız bellekte (yazım değil): satırın bağı kalkmış hâli
+    const unlinked: Row = { ...row, siteMenuSlot: null, siteMenuId: null };
+    const states = await itemStates(db, [...new Set([...(await candidateItemIds(db, unlinked)), row.saleItemId!])]);
+    const current = states.find((st) => st.id === row.saleItemId) ?? null;
+    if (!current || current.siteMenuId === null) continue;
+    const choice = chooseSaleItem(unlinked, current, states);
+    const to = choice.kind === "move" ? states.find((st) => st.id === choice.to) : undefined;
+    if (choice.kind !== "retarget" && !(to && joinsLoneL(unlinked, to))) continue;
+    out.set(
+      row.id,
+      plans
+        .map((p) => ({ branchName: p.branchName, effectiveFrom: iso(p.effectiveFrom), priceMinor: p.priceMinor, priceMinorL: p.priceMinorL }))
+        .sort((a, b) => a.branchName.localeCompare(b.branchName, "tr") || Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom)),
+    );
+  }
+  return out;
+}
+
 /** Satırı kalmayan kalem arşivlenir, site bağı boşalır (kimlik bir daha verilmez) */
 export async function retireEmptySaleItems(tx: Tx, ids: readonly (number | null)[], now: Date = new Date()): Promise<void> {
   const list = [...new Set(ids.filter((i): i is number => i !== null))];
@@ -876,18 +961,7 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
   for (const id of ids) {
     const [row] = await tx.select(rowColumns).from(s.products).where(eq(s.products.id, id)).limit(1);
     if (!row) continue;
-    const candidateIds = (
-      await tx
-        .selectDistinct({ id: s.saleItems.id })
-        .from(s.saleItems)
-        .leftJoin(s.products, eq(s.products.saleItemId, s.saleItems.id))
-        .where(
-          and(
-            isNull(s.saleItems.archivedAt),
-            row.siteMenuId ? eq(s.saleItems.siteMenuId, row.siteMenuId) : and(isNull(s.saleItems.siteMenuId), eq(s.products.name, row.name)),
-          ),
-        )
-    ).map((c) => c.id);
+    const candidateIds = await candidateItemIds(tx, row);
     const states = await itemStates(tx, [...new Set([...candidateIds, ...(row.saleItemId ? [row.saleItemId] : [])])]);
     const current = states.find((st) => st.id === row.saleItemId) ?? null;
     const choice = chooseSaleItem(row, current, states);
@@ -913,6 +987,7 @@ export async function syncSaleItems(tx: Tx, productIds: readonly number[], opts:
         await mirrorBoundItemPrices(tx, choice.siteMenuId, now);
       } else {
         await dropBranchesOnUnlink(tx, target, now);
+        await adoptSitePlans(tx, target, now);
       }
     } else {
       const origin: SaleItemOrigin = row.siteMenuId ? "site" : "panel";

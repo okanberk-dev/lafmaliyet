@@ -7,7 +7,7 @@ import { money } from "@/lib/format";
 import { pendingProposalIssue } from "@/lib/recipe-change";
 import { karmaLinkBlockedText } from "@/lib/menu/branches";
 import { OPEN_EXISTING_LINKED } from "@/lib/site-menu/create";
-import { carryUndoFailedText, droppedPlansText, keptBySite, type DroppedPlan, type SiteSide } from "@/lib/site-menu/link-prices";
+import { carryUndoFailedText, droppedPlansText, keptBySite, keptPlansText, type DroppedPlan, type SiteSide } from "@/lib/site-menu/link-prices";
 import { NEW_FROM_SITE_PENDING_THEN, newFromSiteTaken } from "@/lib/site-menu/new-product";
 import { changeText, rowLabel, type MenuSyncPlan, type SaleValues } from "@/lib/site-menu/plan";
 import { fromMinor, isSingleSize, slotLabel, slotPriceMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
@@ -17,7 +17,7 @@ import { currentBranchScope } from "@/server/branch-scope";
 import { insertProduct } from "@/server/data/product-create";
 import { lockNewProducts, pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { getDb, schema as s } from "@/server/db";
-import { karmaMemberBranches, syncSaleItems } from "@/server/menu/sale-items";
+import { karmaMemberBranches, sitePlansKeptOnUnlink, syncSaleItems } from "@/server/menu/sale-items";
 import { rematchPosSalesBySite } from "@/server/asilpos/rematch";
 import { siteLinkSecret } from "@/server/site-link";
 
@@ -488,9 +488,13 @@ export async function createLinkedProducts(
   return { siteName: item.name, created, first: result.first };
 }
 
-/** Bağlantıyı kaldırır: ürünün fiyatı ve menü durumu olduğu gibi kalır, bundan sonra yalnız panelde değişir */
-export async function unlinkProduct(user: { name: string }, productId: number): Promise<void> {
-  const removed = await getDb().transaction(async (tx) => {
+/**
+ * Bağlantıyı kaldırır: ürünün fiyatı ve menü durumu olduğu gibi kalır, bundan sonra yalnız panelde değişir. Sitenin
+ * planladığı ileri tarihli şube fiyatları panelde kalır ve iptal edilebilir olur (sale-items.ts › adoptSitePlans); onay
+ * penceresi önceden söyler (sitePlansKeptOnUnlink), sonuç iletisi ve İşlem geçmişi de. Döner: kalan planın cümlesi (yoksa null)
+ */
+export async function unlinkProduct(user: { name: string }, productId: number): Promise<{ plansKept: string | null }> {
+  const { removed, kept } = await getDb().transaction(async (tx) => {
     await lockMenu(tx);
     const [p] = await tx
       .select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot })
@@ -499,10 +503,14 @@ export async function unlinkProduct(user: { name: string }, productId: number): 
       .limit(1);
     if (!p) throw new UserError("Ürün bulunamadı");
     if (!p.siteMenuId) throw new UserError("Bu ürün sitede bir kaleme bağlı değil");
-    await tx.update(s.products).set({ siteMenuId: null, siteMenuSlot: null, updatedAt: new Date() }).where(eq(s.products.id, p.id));
-    await syncSaleItems(tx, [p.id], { by: user.name });
-    return p;
+    const now = new Date();
+    // Eşitlemeden önce, aynı işlemde ve aynı anla: eşitleme bu satırları panelin satırı yapar
+    const plans = (await sitePlansKeptOnUnlink(tx, [p.id], now.getTime())).get(p.id) ?? [];
+    await tx.update(s.products).set({ siteMenuId: null, siteMenuSlot: null, updatedAt: now }).where(eq(s.products.id, p.id));
+    await syncSaleItems(tx, [p.id], { by: user.name, now });
+    return { removed: p, kept: keptPlansText(plans) };
   });
   const item = (await readSiteSnapshot()).items.find((i) => i.id === removed.siteMenuId);
-  await logActivity(user, "Site bağlantısı kaldırıldı", `${rowLabel(removed)}: ${item?.name ?? removed.siteMenuId} (${removed.siteMenuId}, ${removed.siteMenuSlot})`);
+  await logActivity(user, "Site bağlantısı kaldırıldı", `${rowLabel(removed)}: ${item?.name ?? removed.siteMenuId} (${removed.siteMenuId}, ${removed.siteMenuSlot})${kept ? ` · ${kept}` : ""}`);
+  return { plansKept: kept };
 }

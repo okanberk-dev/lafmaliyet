@@ -1329,6 +1329,17 @@ değiştikçe; `futurePlanGroups` ve `bulkDroppedPlans`: kalemin bütün satırl
 kalemlerine, satırlar kalkar; yalnız bir kısmı bağlanıyorsa bağlanan boyun planı uygulanmaz); bu ekrandan açılan Siteye bağla penceresi de ileri tarihli satırları söyler (ana şubenin elle fiyatını
 yalnız ürün kartının penceresi önceden söyler, bağlama ikisinde de denetler).
 
+**Bağ kalkınca sitenin planı:** bağı kalkan kalem (Bağlantıyı kaldır ya da site kalemi sitede silinip eşitleme koştu)
+bağsız kalırsa sitenin planladığı, anı gelmemiş şube satırları panelin satırı olur (`adoptSitePlans`): değer ve an aynı,
+günü gelince uygulanır (sitenin son fiyatı panelin başlangıcıdır, boylar birleşirken `restoreLoneLPrices`'ın yazdığı gibi)
+ve Fiyatlar › Şube fiyatı'ndan ya da ürün kartından iptal edilebilir. Önceden sitenin satırı olarak kalıyordu: ayna bağsız
+kaleme dokunmadığı için hiçbir çekme silmiyor, iptal de yalnız panelin satırını sildiğinden "bu satır artık yok" diyordu.
+"Bağlantıyı kaldır" penceresi (ürün kartı ve Site menüsü › Eşleştirme) bunları önceden sayar ve listeler
+(`sitePlansKeptOnUnlink`; "Sitede planlanmış 1 ileri tarihli şube fiyatı panelde kalır ve günü gelince uygulanır
+(Marina: 7 Aralık 05:00 130 ₺); istemezseniz Fiyatlar › Şube fiyatı'ndan iptal edin."), sonuç iletisi ve İşlem geçmişi de
+yazar. Kalemin öbür satırı bağlı kalıyorsa (iki boy aynı site kalemine bağlıyken yalnız biri) kalem bağlı kalır, plan
+sitenindir: söylenmez. Kalem sonra bir site kalemine bağlanınca bu satırlar da kalkar (`dropFuturePrices`).
+
 ### Alanlar: Ödemeler, Nakit planı, Tedarikçiler, Komisyon (parça 4)
 
 Dört alan kişinin şube görünümüyle okur (`areaScope`); ekranlarında görünüm çipi var, "bu ekran firma geneli" notu kalktı.
