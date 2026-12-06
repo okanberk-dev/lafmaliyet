@@ -3123,9 +3123,10 @@ export const fiyatOnerileri = pgTable(
   ],
 );
 
-// ---------------------------------------------------------------- Satış tahmini
+// ---------------------------------------------------------------- Özel günler
 /**
- * Yöneticinin tahmine eklediği özel günler (derbi, AVM etkinliği, kampanya, kafe kapalı). effect −0,30 … +0,30
+ * (Tarihçe: satış tahmini için eklendi; tahmin 4 Kasım 2026'da kalktı, tablo kapalı gün akışı için kaldı.)
+ * Yöneticinin eklediği özel günler (derbi, AVM etkinliği, kampanya, kafe kapalı). effect −0,30 … +0,30
  * (kapalı −1). Geçmiş günler de girilebilir: o gün normal günlerin ortalamasına katılmaz. Ayrıntı: docs/OZEL-GUNLER.md.
  */
 export const specialDays = pgTable(
