@@ -81,6 +81,9 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
   zamanki gibi yazılır, karar kutusunda güncel hâli görünür. Kapalı aylar ve kayıt güncellemenin kendi işleminde,
   kapanışla sıraya girerek okunur (`closedPeriodsLocked`, kayıt satır kilidiyle): eşitleme sürerken kayda "Kapalı aya
   işle" kararı verilirse değişiklik yine bekler.
+
+### E-fatura yolu ve kapalı ay
+
 - **E-faturaya ilk bağlanış** (aynı kural, `applyEInvoice`): elle girilmiş ya da içe aktarılmış kayıt gelen e-faturaya
   ilk kez bağlanırken tutarı ya da tarihi farklıysa ve kaydın ayı ya da e-faturanın tarihiyle sayılacağı ay kapalıysa
   tutar ve tarih yazılmaz, **bağ da kurulmaz**: not "Paraşüt'teki e-faturasına bağlanacak, kayıttan farklı (…)" der,
@@ -98,9 +101,10 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
   kapalıysa ve doldurma ayın KDV'sini değiştirecekse KDV yazılmaz: not "Tevkifatlı e-faturasındaki KDV kayda yazılacak
   (KDV 100,00 ₺ → 200,00 ₺); … dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor …" der, kayıt kontrol bekler,
   işlem geçmişine bir kez yazılır; e-fatura bağı yine kurulur (tarih ve tutar aynıysa). Ay açılınca sonraki eşitleme
-  KDV'yi yazar, nota "Paraşüt'te bekleyen değişiklik yazıldı" eklenir; doldurma artık gerekmiyorsa (KDV ay açıkken elle
-  girildi) "bekleyen değişiklik kalmadı". Kayıt ilk kez bağlanırken tarihi ya da tutarı da farklıysa bağlanışın kuralı
-  bekletir, onun notu KDV'yi de söyler.
+  KDV'yi yazar, nota "Paraşüt'te bekleyen değişiklik yazıldı" eklenir (yönetici sözün başını silmiş olsa da); KDV ay
+  açıkken elle girildiyse "bekleyen değişiklik kalmadı". KDV hâlâ boşken doldurma yapılamıyorsa (e-faturanın tutarı
+  değişti) söz bekler. Kayıt ilk kez bağlanırken tarihi ya da tutarı da farklıysa bağlanışın kuralı bekletir, onun notu
+  KDV'yi de söyler; ay açılınca bağ ve tutar yazılır, KDV de dolar.
 
 ### Paraşüt'te kalkan fatura ve kapalı ay
 

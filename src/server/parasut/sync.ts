@@ -2019,15 +2019,17 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
     // ayı kapalıysa (docs/DONEM-KAPANISI.md §2; sahibin kararı "kilitlenir, onaya düşer") KDV yazılmaz: ayın indirilecek
     // KDV'si değişirdi. Kayda not düşülür, kontrol bekler, işlem geçmişine bir kez yazılır; ay açılınca sonraki eşitleme
     // yazar, not "yazıldı" der. Kayıt ilk kez bağlanıyor ve tarihi ya da tutarı farklıysa bağlanışın kendi kuralı bekletir
-    // (onun notu KDV'yi de söyler): ayrıca not düşülmez. Doldurma artık gerekmiyorsa (KDV elle girildi) bekleyen söz "kalmadı"
-    // der. Kapalı aylar ve kayıt işlemde, kapanışla sıraya girerek okunur
+    // (onun notu KDV'yi de söyler): ayrıca not düşülmez. KDV elle girildiyse bekleyen söz "kalmadı" der; KDV hâlâ boşken
+    // doldurma yapılamıyorsa (e-faturanın tutarı değişti) söz bekler. Yazılınca bekleyen söz başına bakılmadan sonuçlanır
+    // (başı elle silinmiş olabilir; gider faturası yolundaki gibi). Kapalı aylar ve kayıt işlemde, kapanışla sıraya girerek okunur
     if (!fromThis && (withholdingVatFill(match, d) !== null || pendingLead(match.note) === CHANGE_LEADS.vatFill)) {
       const filled = await db.transaction(async (tx): Promise<{ wrote: boolean; log: ((record: string) => string) | null } | null> => {
         ctx.closed = await closedPeriodsLocked(tx);
         if (!(await refreshForUpdate(tx, match))) return null;
         const vat = withholdingVatFill(match, d);
         if (vat === null) {
-          if (pendingLead(match.note) !== CHANGE_LEADS.vatFill) return { wrote: false, log: null };
+          // KDV hâlâ boş (ör. e-faturanın tutarı değişti, doldurma şimdilik yapılamıyor): yazılacak söz bekler
+          if (pendingLead(match.note) !== CHANGE_LEADS.vatFill || !((match.vat ?? 0) > 0)) return { wrote: false, log: null };
           const note = settleNote(match.note, CHANGE_SETTLED);
           await tx.update(s.invoices).set({ note, syncedAt: now }).where(eq(s.invoices.id, match.id));
           match.note = note;
@@ -2044,7 +2046,9 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
           match.note = note;
           return { wrote: false, log: waits.log };
         }
-        const settle = pendingLead(match.note) === CHANGE_LEADS.vatFill ? { note: settleNote(match.note, CHANGE_APPLIED) } : {};
+        // Bekleyen söz (başı elle silinmiş olsa da: pendingLead null) KDV yazılınca sonuçlanır; başka yoldan gelen söz kendi yolunda
+        const from = pendingLead(match.note);
+        const settle = changeWaits(match.note) && (from === CHANGE_LEADS.vatFill || from === null) ? { note: settleNote(match.note, CHANGE_APPLIED) } : {};
         await tx.update(s.invoices).set({ vat, ...settle }).where(eq(s.invoices.id, match.id));
         Object.assign(match, { vat }, settle);
         return { wrote: true, log: null };

@@ -1165,6 +1165,74 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     assert.ok((r.note ?? "").endsWith(APPLIED), "yeniden eşitleme notu değiştirmez");
   });
 
+  test("kapalı ay: KDV'nin yazılması beklerken e-faturanın tutarı değişirse (KDV hâlâ boş) söz \"kalmadı\" demez, bekler; tutar eski hâline dönüp ay açılınca KDV yazılır", async () => {
+    const day = daysAgo(3);
+    const m = await manual({ invoiceNo: "SUT2026000000842", payable: 1100, date: day });
+    await closeMonth(day.slice(0, 7), later());
+    fake.eInvoices.set("842", eInvoice("842", { type: "TEVKIFAT", date: day, net: 1100, vat: 200 }));
+    await run();
+    let [r] = await rows();
+    assert.equal(r.eInvoiceId, "842");
+    assert.match(r.note ?? "", /Tevkifatlı e-faturasındaki KDV kayda yazılacak/);
+    Object.assign(fake.eInvoices.get("842")!, { net: 1200 });
+    await run();
+    await reopen();
+    await run();
+    [r] = await rows();
+    assert.ok(!(r.vat && r.vat > 0), "KDV hâlâ boş (tutar e-faturayla tutmuyor)");
+    assert.doesNotMatch(r.note ?? "", /kalmadı/, "KDV boşken bekleyen söz sonuçlanmaz");
+    assert.ok((r.note ?? "").endsWith("(eski faturada Paraşüt › Tarihten eşitle)"), r.note ?? "");
+    Object.assign(fake.eInvoices.get("842")!, { net: 1100 });
+    await run();
+    [r] = await rows();
+    assert.deepEqual([r.id, r.payable, r.vat], [m.id, 1100, 200], "tutar tutunca KDV yazıldı");
+    assert.ok((r.note ?? "").endsWith(APPLIED), r.note ?? "");
+  });
+
+  test("kapalı ay: yönetici KDV'nin bekleyen sözünün başını nottan silmişse ay açılınca KDV yazılır ve söz yine sonuçlanır", async () => {
+    const day = daysAgo(3);
+    await manual({ invoiceNo: "SUT2026000000843", payable: 1100, date: day });
+    await closeMonth(day.slice(0, 7), later());
+    fake.eInvoices.set("843", eInvoice("843", { type: "TEVKIFAT", date: day, net: 1100, vat: 200 }));
+    await run();
+    let [r] = await rows();
+    const lead = "Tevkifatlı e-faturasındaki KDV kayda yazılacak";
+    assert.ok((r.note ?? "").includes(lead), r.note ?? "");
+    await db.update(s.invoices).set({ note: (r.note ?? "").replace(lead, "Muhasebeci bakacak") }).where(eq(s.invoices.id, r.id));
+    // Ay kapalıyken sonraki eşitleme sözü "kalmadı" diye sonuçlandırmaz (KDV hâlâ bekliyor)
+    await run();
+    [r] = await rows();
+    assert.ok(!(r.vat && r.vat > 0));
+    assert.doesNotMatch(r.note ?? "", /kalmadı/, r.note ?? "");
+    await reopen();
+    await run();
+    [r] = await rows();
+    assert.equal(r.vat, 200, "ay açılınca yazıldı");
+    assert.ok((r.note ?? "").endsWith(APPLIED), r.note ?? "");
+    assert.ok((r.note ?? "").includes("Muhasebeci bakacak"), "yöneticinin yazdığı kalır");
+  });
+
+  test("kapalı ay: tevkifatlı e-faturaya ilk bağlanışta tarih de farklıysa bağlanışın kuralı bekletir, ayrı KDV sözü düşülmez; ay açılınca bağlanır, tarih ve KDV yazılır", async () => {
+    const ym = daysAgo(35).slice(0, 7);
+    const m = await manual({ invoiceNo: "SUT2026000000844", payable: 1100, date: `${ym}-10` });
+    await closeMonth(ym, later());
+    fake.eInvoices.set("844", eInvoice("844", { type: "TEVKIFAT", date: `${ym}-12`, net: 1100, vat: 200 }));
+    await run();
+    await run();
+    let [r] = await rows();
+    assert.deepEqual([r.id, r.eInvoiceId, r.date, r.needsReview], [m.id, null, `${ym}-10`, true], "bağ ve tarih bekliyor");
+    assert.ok(!(r.vat && r.vat > 0), "KDV yazılmadı");
+    assert.match(r.note ?? "", /Paraşüt'teki e-faturasına bağlanacak, kayıttan farklı/);
+    assert.doesNotMatch(r.note ?? "", /Tevkifatlı e-faturasındaki KDV/, "ayrı KDV sözü yok");
+    assert.equal(count(r.note, "değişiklik bekliyor"), 1);
+    await reopen();
+    await run();
+    await run();
+    [r] = await rows();
+    assert.deepEqual([r.id, r.eInvoiceId, r.date, r.vat], [m.id, "844", `${ym}-12`, 200], "bağlandı, tarih ve KDV yazıldı");
+    assert.doesNotMatch(r.note ?? "", /kalmadı/);
+  });
+
   test("tevkifatlı e-faturaya bağlanan elle kaydın boş KDV'si açık ayda her zamanki gibi dolar", async () => {
     const day = daysAgo(3);
     const [y, mo] = day.slice(0, 7).split("-").map(Number);
