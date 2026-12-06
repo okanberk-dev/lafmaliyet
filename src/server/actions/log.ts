@@ -22,6 +22,9 @@ export async function activityBranch(given?: string | null): Promise<string | nu
   }
 }
 
+/** İşlem geçmişi satırının ayrıntısı en çok bu kadar karakter yazılır (fazlası kesilir) */
+export const ACTIVITY_DETAIL_MAX = 500;
+
 /**
  * İşlem geçmişine kayıt düşer: kişinin o anki adı ve (oturumdaki kullanıcıysa) hesabı. Ad serbest metindir, kişi
  * kendi adını değiştirebilir; hesap kimliği yazıldığı için İşlem geçmişi kaydı yapan hesabın e-postasını gösterir
@@ -34,7 +37,7 @@ export async function logActivity(user: { id?: number; name: string } | null, ac
     const branchId = await activityBranch(opts.branchId);
     await getDb()
       .insert(s.activityLog)
-      .values({ userName: user?.name ?? "Sistem", userId: typeof user?.id === "number" ? user.id : null, action, detail: detail?.slice(0, 500), via: currentVia(), branchId });
+      .values({ userName: user?.name ?? "Sistem", userId: typeof user?.id === "number" ? user.id : null, action, detail: detail?.slice(0, ACTIVITY_DETAIL_MAX), via: currentVia(), branchId });
   } catch (e) {
     console.error("activity log", e);
   }
