@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.58.5 (6 Aralık 2026)
+
+- Asil yönetim panelinde tevkifatlı bir e-faturaya bağlanan elle girilmiş faturanın boş KDV'si, faturanın ayı kapatılmışsa artık kendiliğinden doldurulmuyor: ayın KDV'si değişmiyor, kayıt kontrol bekliyor ve notu hangi KDV'nin yazılacağını söylüyor. Ay yeniden açılınca KDV yazılıyor.
+
 ## 0.58.4 (6 Aralık 2026)
 
 - Asil yönetim panelinde Paraşüt'te gider faturası olmadan yalnız e-faturadan gelen bir kaydın e-faturası sonradan değişirse, kapatılmış ayın rakamı artık kendiliğinden değişmiyor: değişiklik kayda yazılmıyor, kayıt kontrol bekliyor ve notu ne değiştiğini söylüyor. Ay yeniden açılınca değişiklik yazılıyor; Paraşüt'te geri alınırsa not bekleyen değişiklik kalmadığını söylüyor.
