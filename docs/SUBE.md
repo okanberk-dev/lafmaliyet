@@ -1275,8 +1275,18 @@ M'si L'ye uygulanıyordu (Marina'da L 140 ₺ yerine 120 ₺; Tuzla'nın elle L'
 satırları L'nin değerine çevrilir (`keepLoneLPrices`): L'si kendi fiyatıysa o, L'si tabanı izliyorsa "tabana dön" (taban
 artık L'nin fiyatı). Geçmiş ve ileri tarihli satırların hepsi çevrilir (okuyucular satırları kalemin bugünkü boylarıyla
 okur). Çevrim iki boylu bağsız kalemin tek L'ye düştüğü her yolda, aynı işlemde yapılır: M bağlanınca, M'nin adı ya da
-boyu değişip kalemden çıkınca (`syncSaleItems`) ve M silinince (`deleteProduct`). Yalnız L bağlanırsa (ya da L çıkarsa)
-kalan M'nin satırları zaten doğru, dokunulmaz. Göç yok: bu sürümden önce tek L'ye düşmüş kalemlerin satırları
+boyu değişip kalemden çıkınca (`syncSaleItems`) ve M silinince (`deleteProduct`; satırın kalemi ve boyu menü kilidinin
+içinde silinen satırdan okunur: aynı anda adı değişip kalemden çıkan M'nin L'si ikinci kez çevrilmez, çevrim iki kez
+yapılsaydı L'nin fiyatı silinirdi). Yalnız L bağlanırsa (ya da L çıkarsa) kalan M'nin satırları zaten doğru, dokunulmaz.
+Adı ya da boyu değişen boy yeni açılan bir bağsız kaleme çıkarsa şube fiyatları onunla gider (`carryLeavingPrices`):
+şube şube yürürlükteki satır (kendi anıyla) ve ileri tarihli satırlar, o boyun değeriyle, panel satırı olarak. Önceden
+yeni kalemde o boy şubede tabana düşüyordu, geri dönünce de tabanla birleşiyordu (Marina'da M 120 ₺ yerine 95 ₺). İki
+boyun da adı değişirse boylar yeni adın kaleminde birleşir, sıra fark etmez: önce L çıkarsa M onun kalemine katılırken
+aşağıdaki geri dönüş kuralı işler; önce M çıkarsa L, M'nin yeni kalemine katılırken L'nin şube fiyatları o kalemin L
+sütununa yazılır (`carryJoiningLPrices`): şube şube L'nin yürürlükteki ve ileri tarihli fiyatı, kalemde o anda satır
+yoksa yeni satırla (Kim "… (boylar birleşirken)", panel satırı). Yoksa L orada tabana düşerdi (taban 95/110, Marina
+120/140, Tuzla elle 100/105 → Marina 120/110, Tuzla 100/110); böyle Marina 120/140, Tuzla 100/105, ileri tarihli plan da.
+Bir şubenin satırları öbür şubeyi değiştirmez. Göç yok: bu sürümden önce tek L'ye düşmüş kalemlerin satırları
 çevrilmedi (kasa o kalemlerde L'yi satırın M'sinden satmayı sürdürür; çevirmek canlı L fiyatlarını değiştirir, sahibin
 kararı gerekir).
 
@@ -1286,14 +1296,23 @@ aynı işlemde satırlar iki boy biçimine döner (`restoreLoneLPrices`): L'nin 
 andaki fiyatı, L: eski değer} olur. M'nin fiyatı şubenin önceki kalemdeki fiyatıdır (bağlı kalemde sitenin satırları:
 sitenin son fiyatı panelin başlangıcı olur, Marina'nın sitedeki 120 ₺'si; sitede planlanmış ileri tarihli fiyat da o anda
 uygulanır; önceki kalemde satır yoksa taban). Şubede L tabanı izliyorsa ve M'nin bugünkü fiyatı tabanından farklıysa o an
-{M, L taban} satırı yazılır (Kim "laffogato.net (boylar birleşirken)", bağsız kalemden gelişte yazanın adı); bağla-kaldır
+{M, L taban} satırı yazılır (Kim "laffogato.net (boylar birleşirken)", bağsız kalemden gelişte yazanın adı). Birleşme
+satırı her zaman panel satırıdır (kalem bağsız): anı gelmemişse Fiyatlar'dan iptal edilebilir, kalem sonra bir site
+kalemine bağlanınca da kalkar (önceden sitenin planından gelen satır site satırı yazılıyordu; kalem başka bir site
+kalemine bağlanınca silinmiyor, kasa ertesi gün eski planı satıyordu); bağla-kaldır
 döngüsünde bu satırlar birikmez (yeniden bölünmede hiçbir fiyatı değiştirmeyen "tabana dön"e dönen birleşme satırı
 silinir). L'si dolu satır zaten iki boy biçimindedir (bu sürümden önce bölünmüş kalem), dokunulmaz. Örnek: taban
 95/110, Marina 120/140, yalnız M bağlandı (L 140), sonra bağ kalktı → Marina 120/140, Tuzla 95/110; Tuzla'nın elle
 95/100'ü 95/100'e döner. M silinip aynı adla yeniden açılırsa M tabandan satar, L kendi fiyatında kalır.
 
-**İleri tarihli panel fiyatları:** kalem bağ alınca (ya da boşalıp kapanınca) panelin anı gelmemiş şube satırları kalkar
-(`dropFuturePanelPrices`). Korunmaz: bağlı kalemin şube fiyatı sitenindir, o satırlar bağlı kalemde okunmaz ve panelden
+### Bağlanırken ileri tarihli şube fiyatları (6 Aralık 2026)
+
+Üstteki iki bölümün devamı (sorular 10 ve 11).
+
+**İleri tarihli şube fiyatları:** kalem bağ alınca (ya da boşalıp kapanınca) kalemin anı gelmemiş bütün şube satırları
+kalkar (`dropFuturePrices`). Kaynağına bakılmaz: önceki bir site bağından kalmış satır da gider (bağlanılan site
+kaleminin kopyasında satır yoksa ayna hiçbir satırı silmez, kasa ertesi gün eski bağın planını satardı); önizleme ve
+sonuç onları da sayar (`futureItemPlans`). Korunmaz: bağlı kalemin şube fiyatı sitenindir, o satırlar bağlı kalemde okunmaz ve panelden
 iptal edilemezdi; "ezilmez" kararı yürürlükteki fiyatı korur, anı gelmemiş satır yürürlükte değildir; siteye taşımak (ana
 şubede sitenin tabanını ileri tarihte değiştirmek demek) bağlamanın "bugünkü fiyat" kuralının dışında. Artık sessiz değil:
 ürün kartının bağlama önizlemesi (Siteye bağla, Öneriyi bağla, Sitede aç ve bağla) kaç satırın kalkacağını ve hangileri
@@ -1301,7 +1320,10 @@ olduğunu söyler; sonuç iletisi ve İşlem geçmişi ("Site menüsüne bağlan
 yazar ("1 ileri tarihli şube fiyatı kalktı (Marina: 7 Aralık 05:00 130 ₺) …"). Bölünmede kalan boyun satırları kalkmaz,
 kalan boyun fiyatına çevrilir; bağlanan boyun o satırlardaki planı (o boyu değiştiren satırlar, `slotLostPlans`)
 uygulanmaz: önizleme, sonuç iletisi ve İşlem geçmişi bunu da söyler ("Bağlanan boyun 1 ileri tarihli şube fiyatı
-uygulanmayacak (Marina: 7 Aralık 05:00 M 125 ₺) …"). Önizleme `linkPricePreview` ve `linkPreviewNotes`. Site menüsü ›
+uygulanmayacak (Marina: 7 Aralık 05:00 M 125 ₺) …"). Hedef site kaleminin o şubede aynı anda aynı fiyatı veren kendi
+satırı olan plan söylenmez (bağ kalkıp aynı kaleme yeniden bağlanınca sitenin planı, sitenin "tabana dön"ü dahil):
+bağlandıktan sonra sitenin satırıyla yine uygulanır (`siteKeepers`, `keptBySite`; önizlemede sitenin son kopyası,
+bağlamada taze liste). Önizleme `linkPricePreview` ve `linkPreviewNotes`. Site menüsü ›
 Eşleştirme'de seçili öneriler bağlanırsa kalkacak satırlar "Önerileri bağla" düğmesinin üstünde önceden yazılır (seçim
 değiştikçe; `futurePlanGroups` ve `bulkDroppedPlans`: kalemin bütün satırları bağlanıyorsa, aynı ya da ayrı site
 kalemlerine, satırlar kalkar; yalnız bir kısmı bağlanıyorsa bağlanan boyun planı uygulanmaz); bu ekrandan açılan Siteye bağla penceresi de ileri tarihli satırları söyler (ana şubenin elle fiyatını

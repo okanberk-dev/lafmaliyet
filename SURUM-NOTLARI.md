@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.58.2 (6 Aralık 2026)
+
+- Asil yönetim panelinde bir ürünü siteye bağlarken, bağı kaldırıp yeniden bağlarken ya da iki boylu bir ürünün bir boyunun ya da iki boyunun da adı veya boyu değişince şube fiyatları artık kaybolmuyor: Marina'nın kendi fiyatı yeni yerine taşınıyor, eski bir bağdan kalan ileri tarihli fiyat ertesi gün kasada satılmıyor, sitenin zaten uygulayacağı bir plan için de "uygulanmayacak" uyarısı çıkmıyor.
+
 ## 0.58.1 (6 Aralık 2026)
 
 - Kapatılmış aydaki faturanın bekleyen Paraşüt değişikliği notu artık uzayıp fatura penceresinde kaydetmeyi engellemiyor: değişiklik yazılınca ya da geri alınınca not kısalıyor, ay kaç kez açılıp kapanırsa kapansın aynı söz bir kez kalıyor. Notta elle yazdığınız metin, bekleyen sözün başını silmiş olsanız da yerinde kalıyor. İşlem geçmişinde dönem ve tutarlar artık önce yazıyor, çok kalemli faturada kalemler kesilmeden "ve N kalem daha" diye bitiyor. Paraşüt'te geri alınan bir değişiklik, Paraşüt ürün bilgisini vermediği eşitlemede de "yazıldı" değil "kalmadı" diye görünüyor.

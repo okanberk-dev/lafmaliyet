@@ -324,7 +324,7 @@ test("kaynak: çekme aynayı ve işareti kopyayla aynı işlemde, menü kilidi a
   // Kalemin bağlanması (syncSaleItems) kopyadaki satırlarını aynı işlemde aynalar: hem bağ alan hem açılan bağlı kalem
   const syncItems = sale.slice(sale.indexOf("export async function syncSaleItems"));
   assert.equal(syncItems.split("await mirrorBoundItemPrices(tx, ").length - 1, 2);
-  assert.ok(syncItems.indexOf("await dropFuturePanelPrices(tx, target, now);") < syncItems.indexOf("await mirrorBoundItemPrices(tx, choice.siteMenuId, now);"));
+  assert.ok(syncItems.indexOf("await dropFuturePrices(tx, target, now);") < syncItems.indexOf("await mirrorBoundItemPrices(tx, choice.siteMenuId, now);"));
   // Uygulanmayan (eski) liste sitenin kategorilerini yazmaz: kopyanın parçasıdır, işaretsiz yazılırsa fark kaybolurdu
   const syncMenu = sync.slice(sync.indexOf("export async function syncSiteMenu"));
   const notApplied = syncMenu.slice(syncMenu.indexOf("if (!applied) {"), syncMenu.indexOf("await logApplied(applied);"));

@@ -19,12 +19,14 @@ import {
   carryUnknownText,
   panelOwnPrice,
   planCarry,
+  siteKeepers,
   slotLostPlans,
   undoRow,
   type CarryPlan,
   type DroppedPlan,
   type LinkPricePreview,
   type PlanGroup,
+  type SiteSide,
   type SlotMinor,
   type UndoLeft,
 } from "@/lib/site-menu/link-prices";
@@ -37,7 +39,7 @@ import { isPinOnAddActor } from "@/server/menu/sale-items";
 import { writeBranchRowOf } from "@/server/prices/branch-write";
 import { siteLinkSecret } from "@/server/site-link";
 
-import { fetchSiteMenu } from "./sync";
+import { fetchSiteMenu, readBranchPrices, readSiteSnapshot } from "./sync";
 
 /**
  * Bağlanan ürünün şube fiyatı (docs/SUBE.md › Hangi şubede satılacak: bağlanırken fiyat; saf kurallar
@@ -311,9 +313,85 @@ async function homeOwnPrices(db: Reader, home: string | null, productIds: readon
 }
 
 /**
+ * Sitenin son kopyası (kalemler ve şube satırları): önizlemeler sitenin kendi planına bununla bakar (siteKeepers;
+ * bağlamanın kendisi taze listeyle: src/server/site-menu/link.ts › writeLinks). Bugün yalnız önizlemeler çağırır
+ * (linkPricePreview, futurePlanGroups), işlemin dışında. İki okuma yine sırayla: Reader bir işlem de olabilir
+ */
+export async function copySide(db: Reader): Promise<SiteSide> {
+  const items = (await readSiteSnapshot(db)).items;
+  return { items, rows: (await readBranchPrices(db)).rows };
+}
+
+/** Boyun bağlı satırı ve satırın o boya istediği fiyat (kuruş; null: taban) */
+type Intent = { productId: number; intent: number | null };
+
+/** Kalem bağ alınca kalkan satırın satır satır istediği fiyat: M (ya da tek) satırın M'si; L kendi L'si, yoksa taban */
+export function wholeIntents(slots: { M: { id: number } | null; L: { id: number } | null }, r: { priceMinor: number | null; priceMinorL: number }): Intent[] {
+  return [
+    ...(slots.M ? [{ productId: slots.M.id, intent: r.priceMinor }] : []),
+    ...(slots.L ? [{ productId: slots.L.id, intent: r.priceMinor === null ? null : r.priceMinorL > 0 ? r.priceMinorL : null }] : []),
+  ];
+}
+
+/**
+ * Planın satır satır sitenin kendi satırıyla yine uygulandığı hedefler (siteKeepers; KALANLAR §4 11b N2): planın
+ * `keptOn`'u. Tutan hedef yoksa ya da site bilinmiyorsa plan olduğu gibi
+ */
+export function withKept<T extends DroppedPlan>(plan: T, side: SiteSide | null, branchId: string | undefined, intents: readonly Intent[]): T {
+  if (!side || !branchId) return plan;
+  const keptOn: Record<number, string[]> = {};
+  for (const x of intents) {
+    const k = siteKeepers(side, branchId, plan.effectiveFrom, x.intent);
+    if (k.length) keptOn[x.productId] = k;
+  }
+  return Object.keys(keptOn).length ? { ...plan, keptOn } : plan;
+}
+
+const productCols = {
+  id: s.products.id,
+  name: s.products.name,
+  size: s.products.size,
+  siteMenuId: s.products.siteMenuId,
+  siteMenuSlot: s.products.siteMenuSlot,
+  price: s.products.price,
+  saleItemId: s.products.saleItemId,
+};
+
+/**
+ * Kalemlerin ileri tarihli bütün şube fiyatı satırları (`t`'den sonra), satırın kalemi bağ alırsa kalkacaklar
+ * (sale-items.ts › dropFuturePrices): panelin yazdıkları ve önceki bir site bağından kalanlar (KALANLAR §4 11b N1;
+ * `source` ayrımı yok). `side` verilirse sitenin kendi planı (withKept). Önizlemeler ve bağlamanın kendisi
+ * (src/server/site-menu/link.ts › freeItemsBefore) aynı hesabı okur. Yalnız okur
+ */
+export async function futureItemPlans(db: Reader, itemIds: readonly number[], t: number, side: SiteSide | null): Promise<(DroppedPlan & { saleItemId: number })[]> {
+  const ids = [...new Set(itemIds)];
+  if (!ids.length) return [];
+  const bp = s.saleItemBranchPrices;
+  const future = await db
+    .select({ saleItemId: bp.saleItemId, branchId: bp.branchId, branchName: s.branches.name, effectiveFrom: bp.effectiveFrom, priceMinor: bp.priceMinor, priceMinorL: bp.priceMinorL })
+    .from(bp)
+    .innerJoin(s.branches, eq(s.branches.id, bp.branchId))
+    .where(and(inArray(bp.saleItemId, ids), gt(bp.effectiveFrom, new Date(t))));
+  if (!future.length) return [];
+  const rows = side ? await db.select(productCols).from(s.products).where(inArray(s.products.saleItemId, [...new Set(future.map((p) => p.saleItemId))])) : [];
+  return future.map((p) => {
+    const plan = { saleItemId: p.saleItemId, branchName: p.branchName, effectiveFrom: iso(p.effectiveFrom), priceMinor: p.priceMinor, priceMinorL: p.priceMinorL };
+    return withKept(plan, side, p.branchId, wholeIntents(slotRows(rows.filter((r) => r.saleItemId === p.saleItemId)), p));
+  });
+}
+
+/** futureItemPlans'ın satırından kalemin kimliği atılır: önizleme yalnız planı taşır */
+function planOnly(p: DroppedPlan & { saleItemId: number }): DroppedPlan {
+  const { saleItemId, ...plan } = p;
+  void saleItemId;
+  return plan;
+}
+
+/**
  * Ürün kartının bağlama önizlemesi (KALANLAR §4 #11; saf cümleler src/lib/site-menu/link-prices.ts › linkPreviewNotes):
- * ürünün bağsız kalemindeki satırların ana şubedeki elle fiyatı, kalemin ileri tarihli panel şube fiyatları ve kalemde
- * başka satır olup olmadığı. Ürün bağlıysa ya da kalemi yoksa null. Yalnız okur
+ * ürünün bağsız kalemindeki satırların ana şubedeki elle fiyatı, kalemin ileri tarihli şube fiyatları (futureItemPlans)
+ * ve kalemde başka satır olup olmadığı; planlarda sitenin kendi planı (kopyadan; pencere hedefe göre süzer). Ürün
+ * bağlıysa ya da kalemi yoksa null. Yalnız okur
  */
 export async function linkPricePreview(db: Reader, productId: number, home: string | null, t: number = Date.now()): Promise<LinkPricePreview | null> {
   const [p] = await db.select({ saleItemId: s.products.saleItemId, siteMenuId: s.products.siteMenuId }).from(s.products).where(inArray(s.products.id, [productId]));
@@ -325,18 +403,14 @@ export async function linkPricePreview(db: Reader, productId: number, home: stri
   if (!item) return null;
   const rowIds = (await db.select({ id: s.products.id }).from(s.products).where(inArray(s.products.saleItemId, [item.id]))).map((r) => r.id);
   const own = await homeOwnPrices(db, home, rowIds, t);
-  const bp = s.saleItemBranchPrices;
-  const plans = await db
-    .select({ branchName: s.branches.name, effectiveFrom: bp.effectiveFrom, priceMinor: bp.priceMinor, priceMinorL: bp.priceMinorL })
-    .from(bp)
-    .innerJoin(s.branches, eq(s.branches.id, bp.branchId))
-    .where(and(inArray(bp.saleItemId, [item.id]), eq(bp.source, "panel"), gt(bp.effectiveFrom, new Date(t))));
+  const side = await copySide(db);
+  const plans = await futureItemPlans(db, [item.id], t, side);
   const first = [...own.values()][0];
   const alone = rowIds.length === 1;
   return {
     home: first ? { name: first.branchName, own: [...own.entries()].map(([id, o]) => ({ productId: id, minor: o.minor })) } : null,
-    plans: plans.map((x) => ({ ...x, effectiveFrom: iso(x.effectiveFrom) })),
-    split: alone ? [] : ((await slotLossByProduct(db, [item.id], t)).get(productId) ?? []),
+    plans: plans.map(planOnly),
+    split: alone ? [] : ((await slotLossByProduct(db, [item.id], t, side)).get(productId) ?? []),
     alone,
   };
 }
@@ -344,25 +418,24 @@ export async function linkPricePreview(db: Reader, productId: number, home: stri
 /**
  * Bölünmede bağlanan boyun uygulanmayacak ileri tarihli şube fiyatları (KALANLAR §4 #11 c; saf hesap
  * src/lib/site-menu/link-prices.ts › slotLostPlans), iki boylu her kalemin her satırı için: o satır tek başına bağlanırsa.
- * Önizlemeler ve bağlamanın kendisi (src/server/site-menu/link.ts › writeLinks) aynı hesabı okur. `itemIds`: bağsız
- * kalemler. Döner: ürün → planlar (yoksa girmez). Yalnız okur
+ * `side` verilirse sitenin kendi planı (withKept). Önizlemeler ve bağlamanın kendisi (src/server/site-menu/link.ts ›
+ * writeLinks) aynı hesabı okur. `itemIds`: bağsız kalemler. Döner: ürün → planlar (yoksa girmez). Yalnız okur
  */
-export async function slotLossByProduct(db: Reader, itemIds: readonly number[], t: number): Promise<Map<number, DroppedPlan[]>> {
+export async function slotLossByProduct(db: Reader, itemIds: readonly number[], t: number, side: SiteSide | null = null): Promise<Map<number, DroppedPlan[]>> {
   const out = new Map<number, DroppedPlan[]>();
   const ids = [...new Set(itemIds)];
   if (!ids.length) return out;
   const bp = s.saleItemBranchPrices;
   const prices = await db
-    .select({ saleItemId: bp.saleItemId, branchName: s.branches.name, effectiveFrom: bp.effectiveFrom, priceMinor: bp.priceMinor, priceMinorL: bp.priceMinorL })
+    .select({ saleItemId: bp.saleItemId, branchId: bp.branchId, branchName: s.branches.name, effectiveFrom: bp.effectiveFrom, priceMinor: bp.priceMinor, priceMinorL: bp.priceMinorL })
     .from(bp)
     .innerJoin(s.branches, eq(s.branches.id, bp.branchId))
     .where(inArray(bp.saleItemId, ids));
   const withPlans = ids.filter((id) => prices.some((p) => p.saleItemId === id && Date.parse(iso(p.effectiveFrom)) > t));
   if (!withPlans.length) return out;
-  const rows = await db
-    .select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot, price: s.products.price, saleItemId: s.products.saleItemId })
-    .from(s.products)
-    .where(inArray(s.products.saleItemId, withPlans));
+  const rows = await db.select(productCols).from(s.products).where(inArray(s.products.saleItemId, withPlans));
+  // slotLostPlans şubeyi adıyla gruplar: adın şubesi (withKept'in satırları şube kimliğiyle)
+  const branchOf = new Map(prices.map((p) => [p.branchName, p.branchId]));
   for (const id of withPlans) {
     const slots = slotRows(rows.filter((r) => r.saleItemId === id));
     if (!slots.M || !slots.L) continue;
@@ -374,7 +447,7 @@ export async function slotLossByProduct(db: Reader, itemIds: readonly number[], 
       ["M", slots.M],
       ["L", slots.L],
     ] as const) {
-      const lost = slotLostPlans(base, rules, t, slot);
+      const lost = slotLostPlans(base, rules, t, slot).map((x) => withKept(x, side, branchOf.get(x.branchName), [{ productId: row.id, intent: x.priceMinor }]));
       if (lost.length) out.set(row.id, lost);
     }
   }
@@ -383,29 +456,34 @@ export async function slotLossByProduct(db: Reader, itemIds: readonly number[], 
 
 /**
  * Eşleştirme'nin toplu önizlemesi (KALANLAR §4 #11 c; saf hesap src/lib/site-menu/link-prices.ts › bulkDroppedPlans): ileri
- * tarihli şube fiyatı olan her bağsız kalemin satırları, bağ alırsa kalkacak panel satırları ve bölünürse satır satır
- * bağlanan boyun uygulanmayacak planları (slotLossByProduct). Yalnız okur
+ * tarihli şube fiyatı olan her bağsız kalemin satırları, bağ alırsa kalkacak satırları (futureItemPlans) ve bölünürse
+ * satır satır bağlanan boyun uygulanmayacak planları (slotLossByProduct); ikisinde de sitenin kendi planı (kopyadan;
+ * seçilen hedefe göre süzülür). Yalnız okur
  */
 export async function futurePlanGroups(db: Reader, t: number = Date.now()): Promise<PlanGroup[]> {
   const bp = s.saleItemBranchPrices;
-  const future = await db
-    .select({ saleItemId: bp.saleItemId, source: bp.source, branchName: s.branches.name, effectiveFrom: bp.effectiveFrom, priceMinor: bp.priceMinor, priceMinorL: bp.priceMinorL })
-    .from(bp)
-    .innerJoin(s.branches, eq(s.branches.id, bp.branchId))
-    .innerJoin(s.saleItems, eq(s.saleItems.id, bp.saleItemId))
-    .where(and(gt(bp.effectiveFrom, new Date(t)), isNull(s.saleItems.siteMenuId), isNull(s.saleItems.archivedAt)));
-  const ids = [...new Set(future.map((p) => p.saleItemId))];
+  const ids = [
+    ...new Set(
+      (
+        await db
+          .select({ saleItemId: bp.saleItemId })
+          .from(bp)
+          .innerJoin(s.saleItems, eq(s.saleItems.id, bp.saleItemId))
+          .where(and(gt(bp.effectiveFrom, new Date(t)), isNull(s.saleItems.siteMenuId), isNull(s.saleItems.archivedAt)))
+      ).map((p) => p.saleItemId),
+    ),
+  ];
   if (!ids.length) return [];
+  const side = await copySide(db);
+  const future = await futureItemPlans(db, ids, t, side);
   const rows = await db.select({ id: s.products.id, saleItemId: s.products.saleItemId }).from(s.products).where(inArray(s.products.saleItemId, ids));
-  const loss = await slotLossByProduct(db, ids, t);
+  const loss = await slotLossByProduct(db, ids, t, side);
   return ids
     .map((id) => {
       const rowIds = rows.filter((r) => r.saleItemId === id).map((r) => r.id);
       return {
         rowIds,
-        plans: future
-          .filter((p) => p.saleItemId === id && p.source === "panel")
-          .map((p) => ({ branchName: p.branchName, effectiveFrom: iso(p.effectiveFrom), priceMinor: p.priceMinor, priceMinorL: p.priceMinorL })),
+        plans: future.filter((p) => p.saleItemId === id).map(planOnly),
         split: rowIds.flatMap((productId) => {
           const plans = loss.get(productId);
           return plans ? [{ productId, plans }] : [];

@@ -309,7 +309,7 @@ export function SiteLinkDialog({
                 panelde değişince önce siteye yazılır.
               </p>
             ) : null}
-            {priceMinor !== null && !takenByOther && !sameAsCurrent ? <LinkPriceNotes preview={linkPrices} links={[{ productId: product.id, siteMinor: priceMinor }]} /> : null}
+            {priceMinor !== null && !takenByOther && !sameAsCurrent ? <LinkPriceNotes preview={linkPrices} links={[{ productId: product.id, siteMinor: priceMinor, target: item ? `${item.id}:${effectiveSlot}` : null }]} /> : null}
           </div>
         ) : choices && !current ? (
           <p className="text-[13px] text-ink-mute">

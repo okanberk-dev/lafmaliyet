@@ -217,7 +217,10 @@ export function SiteMenuCard({
                   <Link2 size={15} aria-hidden="true" /> Öneriyi bağla
                 </Button>
                 <div className="w-full">
-                  <LinkPriceNotes preview={site.linkPrices} links={[{ productId: product.id, siteMinor: site.suggestion.sitePriceMinor }]} />
+                  <LinkPriceNotes
+                    preview={site.linkPrices}
+                    links={[{ productId: product.id, siteMinor: site.suggestion.sitePriceMinor, target: `${site.suggestion.siteMenuId}:${site.suggestion.slot}` }]}
+                  />
                 </div>
               </div>
             ) : null}

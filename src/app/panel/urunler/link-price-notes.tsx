@@ -12,7 +12,8 @@ export function LinkPriceNotes({
   whole = false,
 }: {
   preview: LinkPricePreview | null | undefined;
-  links: readonly { productId: number; siteMinor: number }[];
+  /** `target`: bağlanacak site kalemi ve boyu (`kimlik:M`); sitenin aynı fiyatı planladığı satır uyarıda sayılmaz */
+  links: readonly { productId: number; siteMinor: number; target?: string | null }[];
   whole?: boolean;
 }) {
   const notes = preview ? linkPreviewNotes(preview, links, whole) : [];

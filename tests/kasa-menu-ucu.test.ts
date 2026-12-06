@@ -356,7 +356,7 @@ test("menü işareti: kasaya giden alanı yazan her yol işareti aynı işlemde 
   assert.ok(record.indexOf("tx.insert(s.productPrices)") < record.indexOf("touchProductMenus(tx"), "geçmiş satırıyla aynı işlemde");
   // Ürün silme: kalem arşivlenir ya da bir boyu gider
   const products = read("src/server/actions/products.ts");
-  assert.match(products, /await retireEmptySaleItems\(tx, \[p\.saleItemId\]\);\s*(?:\/\/[^\n]*\n\s*)*await touchSaleItems\(tx, \[p\.saleItemId\]\);/);
+  assert.match(products, /await retireEmptySaleItems\(tx, \[row\.saleItemId\]\);\s*(?:\/\/[^\n]*\n\s*)*await touchSaleItems\(tx, \[row\.saleItemId\]\);/);
   // Kategori (kasaya `categories[]` ile gider): adı ya da sırası gerçekten değişen kategorinin ve silinen kategorinin
   // kalemlerinin şubeleri aynı işlemde işaretlenir; kategorilere başka dosya yazmaz
   const categoryWriters = files.filter((f) => /\.(insert|update|delete)\(s\.categories\)/.test(read(f)) || /\b(insert into|update|delete from)\s+"?categories\b/i.test(read(f)));
