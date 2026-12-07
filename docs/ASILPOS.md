@@ -340,10 +340,23 @@ saf: `src/lib/asilpos/cash-moves.ts` › `planAsilposCashOuts`):
   "Kart", not "Şirket kartı · AsilPOS · gün", şube kasanınki, `expense_entries.asilpos_id` hareketin kimliği (benzersiz,
   göç 0124). Yeniden gönderim eklemez (yalnız tutar ve gün yeniden yazılır; kategori, açıklama, ödeme şekli ve not
   panelindir); listeyi taşıyan gövdede olmayan o günün kaydı kalkar; alanı taşımayan gövde (eski AsilPOS ya da kart
-  harcaması yok) dokunmaz. Kategorisiz ya da panelde olmayan kategorideki harcama yazılamaz (işlem geçmişine "kategorisiz"
-  düşer; AsilPOS panel bağlıyken kart harcamasında kategori ister). Sayılmayan günde yazılmaz, yazılmışsa kalkar; günün
-  AsilPOS kaydı silinince kayıtlar bağlarıyla kalır. Panelde tutarı, günü ve şubesi değişmez, kayıt silinmez ve borca
-  bağlanmaz. Alanı bilmeyen eski panel listeyi atar: kart harcaması nakit satır olamaz.
+  harcaması yok) dokunmaz. Kategorisiz ya da panelde olmayan kategorideki harcama yazılamaz (kategori zorunlu sütun;
+  kasa hareketinde de kategorisiz harcama gider yazılmaz; panelde sabit bir "varsayılan" kategori yok, tahminle yanlış
+  kategoriye yazılmaz): işlem geçmişine "kategorisiz" düşer, gün görünümünde ve gün sonu e-postasında "yazılamadı" diye
+  görünür (AsilPOS panel bağlıyken kart harcamasında kategori ister). Pasif kategorideki harcama **yazılır ve
+  işaretlenir** (kartla ödenen para gider sayılmalı; kategorilerin üstü yok; kasa yalnız etkin kategorileri önerir, pasif
+  gelmesi listeyi aldıktan sonra pasif yapıldığı demektir): Aylık harcamalar'da "Pasif kategori" rozeti, gün görünümünde
+  ve e-postada satırın notu, işlem geçmişinde sayısı. **Olası çift kayıt:** aynı gün, aynı tutar (kuruşta) ve kategoride
+  elle girilmiş kayıt (kasadan gelmeyen; şubesi kartınki ya da işletme geneli) varsa ikisi de Aylık harcamalar'da "Çift
+  olabilir" rozetiyle, gün görünümünde ve e-postada notla işaretlenir, işlem geçmişine yazılır; hiçbiri silinmez ya da
+  birleştirilmez. Sayılmayan günde yazılmaz, yazılmışsa kalkar; günün AsilPOS kaydı silinince kayıtlar bağlarıyla kalır.
+  Panelde tutarı, günü ve şubesi değişmez, kayıt silinmez ve borca bağlanmaz. Alanı bilmeyen eski panel listeyi atar:
+  kart harcaması nakit satır olamaz.
+- **Gün görünümünde ve gün sonu e-postasında şirket kartı** (7 Aralık 2026): kasa hareketlerinden ayrı "Şirket kartı
+  (AsilPOS)" bölümü: toplam ("kasadan nakit düşmez"), yazılamayanların toplamı ve satır satır açıklama, kategori, tutar ve
+  durum (Aylık harcamalar'da, yazılamadı, pasif kategori, olası çift kayıt). Liste `pos_day_reports.company_card_expenses`'ta
+  saklanır (göç 0125; son gövdeninki, alan gelmezse boş) ve şubenin o günkü kart kayıtlarıyla birleşir: Aylık
+  harcamalar'da duran her kart kaydı görünür. Tuzla ve Marina'da aynı biçim ve davranış.
 - **Elle girilmiş eş sahiplenilir (iki kez sayılmaz):** aynı gün ve şubede, aynı tür ve aynı tutarda (kuruşta),
   AsilPOS'a bağlanmamış satır bire bir sahiplenilir, en eskisi önce; yalnız kimlik yazılır, fotoğrafı, yeri, belgesi,
   kategorisi ve tedarikçi bağı kalır. Satırı bir tedarikçi ödemesi açtıysa artık AsilPOS'undur (ödeme silinince satır

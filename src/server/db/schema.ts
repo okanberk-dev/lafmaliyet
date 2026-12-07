@@ -31,6 +31,7 @@ import type {
   BankPos,
   PosCashMove,
   PosCollection,
+  PosCompanyCardExpense,
   PosCorrection,
   PosDayPush,
   PosDayZ,
@@ -3379,6 +3380,12 @@ export const posDayReports = pgTable(
      * çıkanlar"a satır olur (cash_outs.asilpos_id); giriş yalnız burada. Eski AsilPOS göndermez ya da okunamadıysa null
      */
     cashMoves: jsonb("cash_moves").$type<PosCashMove[]>(),
+    /**
+     * Şirket kartıyla ödenen harcamalar (AsilPOS 0.35.0; son gövdeninkiler): kasadan çıkmaz, Aylık harcamalar'a "Kart"
+     * ödemesiyle yazılır (expense_entries.asilpos_id). Burada gün görünümü ve gün sonu e-postası için saklanır: yazılamayan
+     * (kategorisiz) harcama da görünsün. Kasa alanı yalnız kart harcaması varken yollar; gelmediyse null (göç 0125)
+     */
+    companyCardExpenses: jsonb("company_card_expenses").$type<PosCompanyCardExpense[]>(),
     /**
      * Gün sonu tam (24 Kasım 2026; docs/ASILPOS.md › Gün sonu otomasyonu): yazarkasanın cihaz belgelerinden rakamları (kasa
      * raporunun yazarkasa alanları bundan), siparişsiz tahsilatlar, vardiya devri sayımları ve indirim satırları. Son

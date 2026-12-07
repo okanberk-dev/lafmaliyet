@@ -1,0 +1,1 @@
+ALTER TABLE "pos_day_reports" ADD COLUMN "company_card_expenses" jsonb;

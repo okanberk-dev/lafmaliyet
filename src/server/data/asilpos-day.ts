@@ -12,6 +12,7 @@ import { isAsilposDay } from "@/lib/asilpos/switch";
 import { currentTillBranch } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
+import { loadCardExpenseLines } from "@/server/asilpos/card-expenses";
 import { earliestSwitchDay, switchDayFor } from "@/lib/pos/tills";
 import { loadSwitchDays } from "@/server/pos/tills";
 
@@ -198,6 +199,7 @@ export async function loadAsilposDayDetail(date: string, db: DB = getDb(), branc
         revision: s.posDayReports.revision,
         correction: s.posDayReports.correction,
         cashMoves: s.posDayReports.cashMoves,
+        companyCardExpenses: s.posDayReports.companyCardExpenses,
         okc: s.posDayReports.okc,
         collections: s.posDayReports.collections,
         shiftCounts: s.posDayReports.shiftCounts,
@@ -220,6 +222,8 @@ export async function loadAsilposDayDetail(date: string, db: DB = getDb(), branc
     revision: row.revision ?? undefined,
     correction: row.correction ? sh.correction.parse(row.correction) : undefined,
     cashMoves: row.cashMoves ? sh.cashMoves.parse(row.cashMoves) : undefined,
+    // Şirket kartı (kasa hareketlerinden ayrı): saklı liste ve Aylık harcamalar'daki kayıtlar
+    companyCard: await loadCardExpenseLines(db, date, sube, row.companyCardExpenses ? sh.companyCardExpenses.parse(row.companyCardExpenses) : undefined),
     okc: okcOf(row.okc) ?? undefined,
     collections: row.collections ? sh.collections.parse(row.collections) : undefined,
     shiftCounts: row.shiftCounts ? sh.shiftCounts.parse(row.shiftCounts) : undefined,

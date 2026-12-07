@@ -61,3 +61,151 @@ export function planAsilposCardExpenses(date: string, moves: readonly PosCompany
   for (const r of rows) if (r.date === date && !ids.has(r.asilposId)) plan.remove.push(r.id);
   return plan;
 }
+
+/**
+ * Yazımın kategori kararı (#420 incelemesinin kalanları, 7 Aralık 2026). Mevcut kalıplarla:
+ * - Kategorisiz ya da panelde olmayan kategori: yazılmaz (`expense_entries.category_id` zorunlu; kasa hareketinde de
+ *   kategorisiz harcama gider yazılmaz, kategoriyi yönetici seçer). Panelde bilinen sabit bir "varsayılan" kategori yok
+ *   (adları yönetici değiştirir); tahminle yanlış kategoriye yazmak Gelir-gider'in kalemlerini bozardı. Yazılamayan
+ *   harcama sessiz kalmaz: işlem geçmişine, gün görünümüne ve gün sonu e-postasına "yazılamadı" diye düşer.
+ * - Pasif kategori: yazılır ama işaretlenir. Kartla ödenmiş para gider sayılmalı (atlamak gideri eksik gösterirdi);
+ *   kategorilerde üst kategori yok (düşülecek "aktif üst" olmaz); pasif kategori "yeni harcamada listelenmez, geçmiş
+ *   korunur" kuralıyla kayıtlarını tutar ve düzenlemede kategori değişmedikçe kalır. Kasa yalnız etkin kategorileri
+ *   önerir: pasif gelmesi, kasanın listeyi aldıktan sonra kategorinin pasif yapıldığı demektir. İşaret: Aylık
+ *   harcamalar'da "Pasif kategori" rozeti, gün görünümünde ve e-postada satırın notu, işlem geçmişinde sayısı.
+ */
+export type CardCategoryDecision = "yaz" | "pasif" | "kategorisiz" | "kategori-yok";
+
+export function cardCategoryDecision(categoryId: number | null, categories: ReadonlyMap<number, { active: boolean }>): CardCategoryDecision {
+  if (categoryId === null) return "kategorisiz";
+  const c = categories.get(categoryId);
+  if (!c) return "kategori-yok";
+  return c.active ? "yaz" : "pasif";
+}
+
+/** Aynı harcamanın elle de girilmiş olabileceği kayıtlar için gereken alanlar */
+export interface CardTwinEntry {
+  id: number;
+  date: string;
+  /** null: işletme geneli */
+  branchId: string | null;
+  amount: number;
+  categoryId: number;
+  /** AsilPOS şirket kartı kaydı ise kimliği */
+  asilposId: string | null;
+  /** Kasadan çıkan satırın yazdığı kayıt (nakit; elle girilmiş sayılmaz) */
+  cashOutId: number | null;
+}
+
+/**
+ * Olası çift kayıt (#420 incelemesi): AsilPOS'un şirket kartı kaydıyla aynı gün, aynı tutarda (kuruşta) ve aynı
+ * kategoride elle girilmiş kayıt (kasadan gelmeyen, AsilPOS kimliği olmayan; şubesi kartınki ya da işletme geneli). İkisi
+ * de işaretlenir; hiçbiri silinmez ya da birleştirilmez (hangisinin fazla olduğuna yönetici karar verir). Eşleme yalnız
+ * işarettir: aynı gün aynı tutarda gerçekten iki harcama da olabilir
+ */
+export function cardTwinIds(entries: readonly CardTwinEntry[]): Set<number> {
+  const key = (e: CardTwinEntry) => `${e.date}|${Math.round(e.amount * 100)}|${e.categoryId}`;
+  const manual = new Map<string, CardTwinEntry[]>();
+  for (const e of entries) {
+    if (e.asilposId !== null || e.cashOutId !== null) continue;
+    const k = key(e);
+    manual.set(k, [...(manual.get(k) ?? []), e]);
+  }
+  const out = new Set<number>();
+  for (const e of entries) {
+    if (e.asilposId === null) continue;
+    const twins = (manual.get(key(e)) ?? []).filter((m) => m.branchId === null || m.branchId === e.branchId);
+    if (!twins.length) continue;
+    out.add(e.id);
+    for (const m of twins) out.add(m.id);
+  }
+  return out;
+}
+
+/** Gün görünümündeki ve gün sonu e-postasındaki satırın durumu */
+export type CardLineState = "yazildi" | "kategorisiz" | "kategori-yok" | "baska-sube" | "yazilmadi";
+
+export interface CardExpenseLine {
+  /** Hareketin kimliği */
+  id: string;
+  amount: number;
+  description: string;
+  /** Kategorinin adı (yazılmışsa kaydınki, panelde düzeltilen); bilinmiyorsa null */
+  category: string | null;
+  state: CardLineState;
+  /** Yazıldı ama kategori pasif */
+  passive: boolean;
+  /** Aynı gün, aynı tutar ve kategoride elle girilmiş kayıt var (cardTwinIds) */
+  twin: boolean;
+}
+
+/** Kaydın, satırın gördüğü alanları */
+export interface CardLineEntry {
+  id: number;
+  asilposId: string;
+  amount: number;
+  description: string | null;
+  categoryId: number;
+}
+
+/**
+ * Günün şirket kartı satırları: gövdenin listesi (`moves`, saklı; yoksa undefined) ve şubenin o günkü AsilPOS kart
+ * kayıtları birlikte. Listedeki her harcama bir satır (yazılmışsa kaydın tutarı, açıklaması ve kategorisiyle); listede
+ * olmayan kayıt (alanı taşımayan gövdeden önce yazılmış, ya da bu sütundan önceki gün) de satır olur: Aylık harcamalar'da
+ * duran her kart kaydı görünür. `foreign`: kimliği başka şubenin kaydında olanlar
+ */
+export function cardExpenseLines(
+  moves: readonly PosCompanyCardExpense[] | undefined,
+  entries: readonly CardLineEntry[],
+  categories: ReadonlyMap<number, { name: string; active: boolean }>,
+  twins: ReadonlySet<number>,
+  foreign: ReadonlySet<string> = new Set(),
+): CardExpenseLine[] {
+  const byId = new Map(entries.map((e) => [e.asilposId, e]));
+  const fromEntry = (e: CardLineEntry, fallback = ""): CardExpenseLine => ({
+    id: e.asilposId,
+    amount: e.amount,
+    description: e.description ?? fallback,
+    category: categories.get(e.categoryId)?.name ?? null,
+    state: "yazildi",
+    passive: categories.get(e.categoryId)?.active === false,
+    twin: twins.has(e.id),
+  });
+  const out: CardExpenseLine[] = [];
+  const seen = new Set<string>();
+  for (const m of moves ?? []) {
+    seen.add(m.id);
+    const e = byId.get(m.id);
+    if (e) {
+      out.push(fromEntry(e, m.description));
+      continue;
+    }
+    const decision = cardCategoryDecision(m.categoryId, categories);
+    const state: CardLineState = foreign.has(m.id) ? "baska-sube" : decision === "kategorisiz" || decision === "kategori-yok" ? decision : "yazilmadi";
+    out.push({ id: m.id, amount: m.amount, description: m.description, category: m.categoryId !== null ? (categories.get(m.categoryId)?.name ?? null) : null, state, passive: false, twin: false });
+  }
+  for (const e of [...entries].sort((a, b) => a.id - b.id)) if (!seen.has(e.asilposId)) out.push(fromEntry(e));
+  return out;
+}
+
+/** Satırın durum metni (gün görünümü ve e-posta aynı metni yazar) */
+export function cardLineStateText(l: CardExpenseLine): string {
+  switch (l.state) {
+    case "yazildi":
+      return [
+        "Aylık harcamalar'da",
+        l.passive ? "kategori pasif, düzeltin" : null,
+        l.twin ? "aynı gün aynı tutarda elle girilmiş kayıt var, iki kez sayılmış olabilir" : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+    case "kategorisiz":
+      return "yazılamadı: kategorisiz";
+    case "kategori-yok":
+      return "yazılamadı: kategorisi panelde yok";
+    case "baska-sube":
+      return "yazılmadı: kimliği başka şubenin kaydında";
+    case "yazilmadi":
+      return "Aylık harcamalar'a yazılmadı";
+  }
+}

@@ -52,6 +52,7 @@ import { readUnreadDayPhotos, strongRecheckDayPhotos, type StrongRecheckDeps } f
 import { fetchTillOnlineRow } from "@/server/site-sales/sync";
 import { supersede } from "@/server/staff-requests/core";
 
+import { loadCardExpenseLines } from "./card-expenses";
 import { applyPhotoZNo, dayPhotoIds, linkPendingPhotos, pendingPhotoCheck, photoCheckOf, photoMailParts, refreshDayPhotoCheck } from "./foto";
 import { kurus } from "@/lib/money";
 
@@ -143,6 +144,7 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
       revision: s.posDayReports.revision,
       correction: s.posDayReports.correction,
       cashMoves: s.posDayReports.cashMoves,
+      companyCardExpenses: s.posDayReports.companyCardExpenses,
       okc: s.posDayReports.okc,
       collections: s.posDayReports.collections,
       shiftCounts: s.posDayReports.shiftCounts,
@@ -168,6 +170,8 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
     revision: row.revision ?? undefined,
     correction: row.correction ? sh.correction.parse(row.correction) : undefined,
     cashMoves: row.cashMoves ? sh.cashMoves.parse(row.cashMoves) : undefined,
+    // Şirket kartı (kasa hareketlerinden ayrı): saklı liste ve Aylık harcamalar'daki kayıtlar
+    companyCard: await loadCardExpenseLines(db, date, branchId, row.companyCardExpenses ? sh.companyCardExpenses.parse(row.companyCardExpenses) : undefined),
     okc: okc ?? undefined,
     collections: row.collections ? sh.collections.parse(row.collections) : undefined,
     shiftCounts: row.shiftCounts ? sh.shiftCounts.parse(row.shiftCounts) : undefined,
