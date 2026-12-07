@@ -1154,7 +1154,7 @@ async function HelpContent() {
   const account = NAV_FOOTER.find((i) => i.href === "/panel/hesap");
   return (
     <>
-      <div className="space-y-4">
+      <div className="space-y-4 lg:space-y-6">
         <Card>
           <CardHeader
             icon={<CalendarCheck />}
@@ -1185,7 +1185,7 @@ async function HelpContent() {
           </CardContent>
         </Card>
 
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <Card>
             <CardHeader icon={<Info />} title="Nasıl yapılır?" description="Sık yapılan değişiklikler ve bilinmesi gerekenler" />
             <CardContent>
@@ -1195,7 +1195,7 @@ async function HelpContent() {
             </CardContent>
           </Card>
 
-          <div className="space-y-4">
+          <div className="space-y-4 lg:space-y-6">
             <Card>
               <CardHeader icon={<Palette />} title="Renkler ve işaretler" />
               <CardContent>

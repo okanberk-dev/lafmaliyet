@@ -14,14 +14,14 @@ const arrow =
   "flex h-full w-8 cursor-pointer items-center justify-center rounded-full text-ink-mute hover:bg-sunken hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent pointer-coarse:w-11";
 
 /**
- * Ay seçicinin yükleme ekranındaki yeri: aynı yükseklik (h-9, dokunmatikte h-11) ve yaklaşık genişlik (dokunmatikte
+ * Ay seçicinin yükleme ekranındaki yeri: aynı yükseklik (h-10, dokunmatikte h-11) ve yaklaşık genişlik (dokunmatikte
  * geniş oklar; telefonda yazı 16 px, sm: 14 px). Başlık yüklenince boyu değişmez, altındaki sekme satırı kaymaz.
  */
 export function MonthPickerSkeleton() {
   return (
     <span
       aria-hidden
-      className="block h-9 w-[13rem] animate-pulse rounded-full bg-panel pointer-coarse:h-11 pointer-coarse:w-[14.5rem] sm:w-48 sm:pointer-coarse:w-[13.5rem]"
+      className="block h-10 w-[13rem] animate-pulse rounded-full bg-panel pointer-coarse:h-11 pointer-coarse:w-[14.5rem] sm:w-48 sm:pointer-coarse:w-[13.5rem]"
     />
   );
 }
@@ -51,7 +51,7 @@ export function MonthPicker({ months, value, param = "ay", omit }: { months: str
       aria-label="Ay"
       aria-busy={pending || undefined}
       className={cn(
-        "inline-flex h-9 items-center rounded-full bg-surface p-0.5 ring-1 ring-inset ring-line-strong transition-opacity pointer-coarse:h-11",
+        "inline-flex h-10 items-center rounded-full bg-surface p-1 ring-1 ring-inset ring-line-strong transition-opacity pointer-coarse:h-11 pointer-coarse:p-0",
         pending && "opacity-60",
       )}
     >

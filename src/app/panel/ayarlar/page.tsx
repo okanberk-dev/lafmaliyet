@@ -95,7 +95,7 @@ function SettingsLayout({ nav, children }: { nav: ReactNode; children: ReactNode
   return (
     <div className="xl:grid xl:grid-cols-[13.5rem_minmax(0,1fr)] xl:gap-8">
       {nav}
-      <div className="@container min-w-0 space-y-4 has-[[data-dirty]]:pb-28">{children}</div>
+      <div className="@container min-w-0 space-y-4 has-[[data-dirty]]:pb-28 lg:space-y-6">{children}</div>
     </div>
   );
 }
@@ -124,7 +124,7 @@ function SettingsSkeleton() {
       }
     >
       {/* Telefonda bölümler kapalı akordeon satırları olarak gelir: iskelet de o yükseklikte */}
-      <div className="space-y-4" aria-busy="true" aria-label="Yükleniyor">
+      <div className="space-y-4 lg:space-y-6" aria-busy="true" aria-label="Yükleniyor">
         <Skeleton className="h-28 rounded-3xl max-sm:h-20" />
         {["h-64", "h-72", "h-56", "h-72"].map((h, i) => (
           <Skeleton key={i} className={`${h} rounded-3xl max-sm:h-20`} />
@@ -576,7 +576,7 @@ async function SettingsContent() {
       />
       <ClosedPeriodCard />
       <PackageCard />
-      <div className="grid gap-4 @5xl:grid-cols-2">
+      <div className="grid gap-4 lg:gap-6 @5xl:grid-cols-2">
         <CategoriesEditor categories={model.categories.map((c) => ({ id: c.id, name: c.name, count: productCount.get(c.id) ?? 0 }))} />
         <div className="space-y-2">
         <ActivityLog

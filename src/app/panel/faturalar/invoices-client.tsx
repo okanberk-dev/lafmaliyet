@@ -786,7 +786,7 @@ export function InvoicesClient({
   );
 
   const checkbox = (i: InvoiceRow, className?: string) => (
-    <label className={cn("relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-ink/[0.04] pointer-coarse:size-11", className)}>
+    <label className={cn("relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-sunken pointer-coarse:size-11", className)}>
       <input
         type="checkbox"
         checked={selectedIds.includes(i.id)}
@@ -1182,7 +1182,7 @@ export function InvoicesClient({
                 <tr>
                   <TH sticky>
                     <span className="inline-flex items-center gap-2">
-                      <label className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-ink/[0.04]" title="Bu sayfadakileri seç">
+                      <label className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-sunken" title="Bu sayfadakileri seç">
                         <input
                           type="checkbox"
                           checked={pageAll}

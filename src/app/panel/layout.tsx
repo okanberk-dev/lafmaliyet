@@ -59,7 +59,8 @@ export default function PanelLayout({ children }: LayoutProps<"/panel">) {
         <SidebarWithUser />
       </Suspense>
       <main id="icerik" tabIndex={-1} className="min-w-0 outline-none">
-        <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        {/* Kitin ızgarası (1440 px): kenar çubuğu 12 + 272, 20 px ara, içerik 1104 px (12 × 70 + 11 × 24), sağda 32 px */}
+        <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:pt-8 lg:pr-8 lg:pb-8 lg:pl-5">
           {/* Ses yuvası: ses kilitliyken AlertCenter "Sesli uyarılar kapalı" satırını buraya çizer (sayfayla kayar,
               içeriği örtmez; docs/planlar/ux-sade.md §4.6). Boşken yer kaplamaz. */}
           <div id="ses-yuvasi" />

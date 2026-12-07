@@ -84,7 +84,7 @@ export function AySonuCard({
       />
       <CardContent className="space-y-3">
         {top.map((n) => (
-          <NoticeView key={n.code} notice={n} />
+          <NoticeView key={noticeKey(n)} notice={n} />
         ))}
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
           <BlockWell block={blocks.todate} hideLinks={place === "gelir-gider"} openable={openable} />
@@ -96,7 +96,7 @@ export function AySonuCard({
           ) : outlookNotes.length ? (
             <div className="space-y-2">
               {outlookNotes.map((n) => (
-                <NoticeView key={n.code} notice={n} />
+                <NoticeView key={noticeKey(n)} notice={n} />
               ))}
             </div>
           ) : null}
@@ -105,7 +105,7 @@ export function AySonuCard({
           ) : breakEvenNotes.length ? (
             <div className="space-y-2">
               {breakEvenNotes.map((n) => (
-                <NoticeView key={n.code} notice={n} />
+                <NoticeView key={noticeKey(n)} notice={n} />
               ))}
             </div>
           ) : null}
@@ -158,7 +158,9 @@ function noticeProps(n: AySonuNotice): NoticeProps {
   };
 }
 
-const noticeItem = (n: AySonuNotice): NoticeItem => ({ key: n.code, ...noticeProps(n) });
+/** Aynı koddan birden çok not olabilir (veri-yok-sube her şube için): anahtar kod + başlık */
+const noticeKey = (n: AySonuNotice) => `${n.code}:${n.title}`;
+const noticeItem = (n: AySonuNotice): NoticeItem => ({ key: noticeKey(n), ...noticeProps(n) });
 
 function NoticeView({ notice }: { notice: AySonuNotice }) {
   return <Notice {...noticeProps(notice)} />;

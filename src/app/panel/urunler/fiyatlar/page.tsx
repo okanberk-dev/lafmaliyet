@@ -127,7 +127,7 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
     return (
       <>
         {header}
-        <div className="space-y-4">
+        <div className="space-y-4 lg:space-y-6">
           {tills.length ? null : <EmptyState title={CHANNEL_NO_TILL} description="Kasaya işle şubelerin kasasınındır; soldan bir şube ya da Tümü'nü seçin." />}
           {tills.map((t, i) => (
             <PosChecklist key={t.branchId} items={lists[i]} kasa={t.kasa} branchId={t.branchId} branchName={t.name} />
@@ -162,7 +162,7 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
     return (
       <>
         {header}
-        <div className="space-y-4">
+        <div className="space-y-4 lg:space-y-6">
           {picker}
           {data ? (
             data.branch ? (
@@ -192,7 +192,7 @@ async function PricesContent({ searchParams }: { searchParams: PageProps<"/panel
     return (
       <>
         {header}
-        <div className="space-y-4">
+        <div className="space-y-4 lg:space-y-6">
           <PriceHistory rows={history.rows} products={history.products} kasa={scope.kasa} />
           {branchRows.length ? <BranchPriceHistory rows={branchRows} /> : null}
         </div>

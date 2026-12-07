@@ -76,7 +76,12 @@ ana eylem `bg-primary text-on-primary` (açıkta mor zemin, beyaz yazı).
   Palette: ekranlar, ürünler, hammaddeler; gri hap), kapsız menü: 40px hap satırlar, sade ikon, etkin satır koyu
   mürekkep hap (`bg-ink text-on-solid`), fareyi izleyen tek gri vurgu, yaylı açılan alt listeler; altta **profil menüsü** (sıvı metal avatar; Hesabım, Ayarlar, Yardım, laffogato.net, QR menü önizleme,
   Çıkış).
-- İçerik açık gri sayfa zemininde (`#f6f6f6`), `max-w-[1400px]`, masaüstünde 32px yan boşluk. Telefonun üst
+- İçerik açık gri sayfa zemininde (`#f6f6f6`), `max-w-[1400px]`. **Kitin ızgarası (1440 px):** kenar çubuğu 12 + 272 px,
+  20 px ara, içerik **1104 px** (12 sütun × 70 + 11 oluk × 24), sağda 32 px (`layout.tsx`: `lg:pl-[284px]` + `lg:pl-5
+  lg:pr-8`). Kartlar arasındaki oluk masaüstünde **24 px** (yan yana ve alt alta; telefonda 12–16 px), sayfa başlığının
+  altı 24 px, kart iç boşluğu 20 px (telefonda 16), tablo satırı en az 52 px. Telefonda yan boşluk 16 px (375'te içerik
+  343 px). Boşluklar 4'ün katları: 4 · 8 · 12 · 16 · 20 · 24 · 32 · 48. Araç çubuğundaki kontroller (arama, süzgeç
+  çipi, Temizle, ay seçici, alanlar, düğmeler) masaüstünde 40 px hap, dokunmatikte 44 px. Telefonun üst
   çubuğundaki arama ve zil gri daire düğmeler.
 - **Telefon ve tablet kabuğu (lg altı, `bottom-nav.tsx`, `sidebar.tsx`):** üstte 56px yapışkan çubuk (L'Af karosu →
   ana sayfa, sayfa başlığı, arama, zil), altta 64px + güvenli alan **alt menü**, beş öğe (`BOTTOM_NAV`; yönetici:
@@ -174,7 +179,7 @@ Sayfalar önce `src/components/ui/*` ve `src/components/panel/*`'ı kullanır (b
 | `@/components/akmanos/streak` | streak | Şu an kullanılmıyor (sayım yapılan aylar için ayrılmış desen). |
 | `@/components/akmanos/capacity-allocation-card`, `agent-limits-card` | bölümlü kullanım çubuğu | Gider dağılımı gibi parçalı toplamlar için desen. |
 | `charts.tsx` | — | Recharts; serileri `SERIES[i]` ile, grafikler `Well` içinde. |
-| `YearLineChart`, `DailyRevenueBars`, `MoneySparkline` (`panel/arc-charts.tsx`) | [Arc UI](https://uiarc.dev) ücretsiz `line-chart`, `bar-chart`, `sparkline` (`src/components/arc/`, README) | Genel bakış'ın yıllık gelir-gider çizgisi ve ayın günlük ciro çubukları (ortalama çizgisi, kasa raporlarından), Bugün'ün şube kartında son sekiz gün. İstemci sarmalayıcısı biçimleyiciyi (`tl`) ve renkleri taşır; sunucu yalnız düz veri verir. Arc belirteçleri yalnız `.arc` kabında (`arc/foundation.css`, AkmanOS değerleriyle; panel düzeni içe aktarır); seriler `SERIES` ile aynı renkler. CSS modülleri Tailwind yükleyicisinden geçmez (`next.config.ts`). |
+| `YearLineChart`, `DailyRevenueBars`, `MoneySparkline` (`panel/arc-charts.tsx`) | [Arc UI](https://uiarc.dev) ücretsiz `line-chart`, `bar-chart`, `sparkline` (`src/components/arc/`, README) | Genel bakış'ın yıllık gelir-gider çizgisi ve ayın günlük ciro çubukları (ortalama çizgisi, kasa raporlarından), Bugün'ün şube kartında son sekiz gün. İstemci sarmalayıcısı biçimleyiciyi (`tl`) ve renkleri taşır; sunucu yalnız düz veri verir. Arc belirteçleri yalnız `.arc` kabında (`arc/foundation.css`; renkleri panelin belirteçlerine bağlı: kart, ızgara, `--viz-1..4`, koyu temada kendiliğinden; panel düzeni içe aktarır); seriler mor ciro, mürekkep gider, yeşil kâr, çubuklar mor. Dokunmatikte seri düğmeleri 44 px. CSS modülleri Tailwind yükleyicisinden geçmez (`next.config.ts`). |
 | `Notice({ tone, title, text, children, tech, action, risk, size, live, defaultOpen })`, `NoticeGroup`, `NoticeLink`, `foldPlan`, `TONE_ICON`, `TONE_LABEL`, `TONE_TILE` (`ui/notice.tsx`) | — | Panelin **tek uyarı bileşeni** (ayrıntı aşağıda). Dört ton (bad · warn · neutral · good), üç boy (md sayfa, sm kart ve pencere içi, line kutusuz satır), başlık + isteğe bağlı ikinci satır + kapalı "Ayrıntı" + tek eylem. Sunucu bileşeni, `<details>` ile JavaScript'siz açılır. Zil, "Dikkat edilmesi gerekenler" kartı ve iş listeleri ikon ve kuyuyu `TONE_ICON` / `TONE_TILE`'dan alır. |
 
 ### Uyarılar (`Notice`)
@@ -231,7 +236,9 @@ kendi hata satırı (`Field`), rozetler, toast'lar, `ErrorView` ve `ConfirmDialo
 ## 6. Telefon desenleri
 
 - **Dokunma alanı en az 44px** (`pointer-coarse:`): `Button`, `IconButton`, `Input`/`Select`, `SearchField`,
-  `FilterChip`, `InfoTip` (görünmez kenarla) bunu kendisi verir; sayfalar `pointer-coarse:h-10`/`size-10` geçmez.
+  `FilterChip`, `MonthPicker`, açılır `Notice` özeti, `InfoTip` (görünmez kenarla) bunu kendisi verir; sayfalar
+  `pointer-coarse:h-10`/`size-10` geçmez. Satır onay kutusu 44 px'lik `<label>` içinde; metin içi bağlantı (satır içi)
+  bu kuralın dışında.
 - **Listeler:** sm (ya da tablo genişse md/lg) altında tablo yerine kart; kart her değeri tablo kadar gösterir.
   Sayfa değişince liste başı ekrana gelir (`Pagination`, `[data-page-top]`).
 - **Süzgeçler:** arama + "Süzgeç" düğmesi + etkin süzgeç çipleri; seçimler alttan açılan sayfada (Ürünler,

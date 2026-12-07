@@ -298,7 +298,7 @@ export function SettingsForm({
   const dirtyIn = (fields: FieldDef[]) => fields.some((f) => changedFields.includes(f));
 
   return (
-    <form id="settings-form" onSubmit={save} data-dirty={dirty || undefined} className="space-y-4">
+    <form id="settings-form" onSubmit={save} data-dirty={dirty || undefined} className="space-y-4 lg:space-y-6">
       {payroll.notices.map((n) => (
         <Notice key={n} tone="warn" size="sm" title="Bordro kuralı eksik">
           {n} Nakit planının maaş ve SGK satırı bu yıl için tahminidir; değer açıklanınca girilir.

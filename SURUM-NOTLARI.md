@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.62.0 (7 Aralık 2026)
 
-- Asil yönetim panelinin görünümü yenilendi: açık gri sayfa üstünde beyaz kartlar, kartların içinde soluk gri alanlar, sayfadan ayrık duran beyaz bir sol menü (seçili sayfa koyu hapla gösteriliyor), yuvarlak (hap biçimli) düğmeler, arama ve giriş alanları, rozetler ve sekmeler. Tek vurgu rengi menekşe: ekrandaki ana düğme, Genel bakış'taki "Net satış" kartı, grafiklerde ciro, gösterge, seçili kutular ve odak çizgisi mor. Durum renkleri (yeşil, kehribar, kırmızı) yumuşak zeminli haplarda. Koyu temada da vurgu mor. Ekranların içeriği ve işleyişi değişmedi.
+- Asil yönetim panelinin görünümü yenilendi: açık gri sayfa üstünde beyaz kartlar, kartların içinde soluk gri alanlar, sayfadan ayrık duran beyaz bir sol menü (seçili sayfa koyu hapla gösteriliyor), yuvarlak (hap biçimli) düğmeler, arama ve giriş alanları, rozetler ve sekmeler. Tek vurgu rengi menekşe: ekrandaki ana düğme, Genel bakış'taki "Net satış" kartı, grafiklerde ciro, gösterge, seçili kutular ve odak çizgisi mor. Durum renkleri (yeşil, kehribar, kırmızı) yumuşak zeminli haplarda. Koyu temada da vurgu mor. Masaüstünde kartlar arasındaki boşluklar eşitlendi, tablo satırları aynı yükseklikte, arama kutusu, süzgeçler ve ay seçici aynı boyda. Telefonda küçük kalan düğmeler parmakla rahat basılacak boya getirildi. Genel bakış ve Gelir-gider'deki ay sonu notlarında verisi eksik iki şube artık ikisi de ayrı ayrı görünüyor (biri iki kez görünüyordu). Ekranların içeriği ve işleyişi değişmedi.
 
 ## 0.61.0 (7 Aralık 2026)
 

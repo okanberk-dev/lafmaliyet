@@ -169,8 +169,8 @@ export function KaraokeBoard({
       ) : null}
       {stale ? <Notice tone="warn" risk="bar" live="polite" title={stale} /> : null}
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="min-w-0 space-y-4">
+      <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-4 lg:space-y-6">
           {running.length ? (
             running.map((s) => <RunningCard key={s.id} session={s} now={now} warnMinutes={prefs.warnMinutes} />)
           ) : (
@@ -200,7 +200,7 @@ export function KaraokeBoard({
           <TodayList sessions={todays} now={now} siteAdminBase={siteAdminBase} configured={configured} env={rowEnv} onAdd={() => setDeskOpen(true)} />
           <UpcomingList sessions={later} now={now} siteAdminBase={siteAdminBase} admin={role === "admin"} env={rowEnv} />
         </div>
-        <div className="space-y-4">
+        <div className="space-y-4 lg:space-y-6">
           <QuickTimer sessions={sessions} now={now} />
           <DeviceAlerts role={role} karaoke />
         </div>

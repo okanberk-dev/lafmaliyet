@@ -325,7 +325,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
       {/* ⌘K "Kâr / zarar" (#kar-zarar) başka sayfadan gelince içerik akınca iner */}
       <HashScroll key={`capa-${year}`} />
       {/* ⌘K "Kâr / zarar" buraya iner (docs/planlar/ux-sade.md §3.7) */}
-      <div id="kar-zarar" className="mb-6 grid scroll-mt-20 grid-cols-2 gap-3 lg:grid-cols-4">
+      <div id="kar-zarar" className="mb-6 grid scroll-mt-20 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
         <StatBreakdown
           title={`${year} cirosu`}
           description={`Ay ay ciro (KDV hariç): Satışlar'a girilen POS cirosundan ayın KDV'si düşülür (bu ay ${pct(model.ds.settings.kdv, 0)}; HİZMET işaretli satırlar, karaoke odası: ${pct(model.ds.settings.kdvHizmet, 0)}); laffogato.net online satışları (KDV hariç) eklenir. Yıl kartlarına bu aya kadar, POS cirosu girilmiş aylar girer (Genel bakış ve Claude da aynı kuralla).${openableHref(viewer.role, "/panel/satislar") ? " Aya dokununca Satışlar'da o ay açılır." : ""}`}

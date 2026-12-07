@@ -192,7 +192,7 @@ export function Notice({
         <details className="group/n" open={defaultOpen || undefined}>
           <summary
             className={cn(
-              "flex cursor-pointer list-none flex-col gap-1 outline-none select-none [&::-webkit-details-marker]:hidden focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset",
+              "flex cursor-pointer list-none flex-col justify-center gap-1 outline-none select-none pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset",
               line ? "rounded-sm" : size === "md" ? "rounded-2xl" : "rounded-xl",
               pad,
             )}

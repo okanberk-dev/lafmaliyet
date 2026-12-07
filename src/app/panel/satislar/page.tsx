@@ -237,7 +237,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
       {/* Reçeteli eşleşme yok: tahmini satırların maliyeti 0 sayıldı (EX1 PR 13; rakam değişmez) */}
       {sales.costIncomplete ? <Notice tone="warn" risk="para" size="sm" title={COST_INCOMPLETE_TITLE} text={COST_INCOMPLETE_TEXT} /> : null}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
         <StatBreakdown
           title={`${label} cirosu`}
           description="Satış raporundaki ciro (KDV dahil), kategori kategori, ürün ürün. Eşleşmeyen ve HİZMET satırları ayrı bölümde; kaleme dokununca tabloda açılır."
@@ -348,7 +348,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
           text="Ay bilgisi şubelerde yazılır; yazmak için şube seçiciden şubeyi seçin."
         />
       ) : (
-        <div className="mt-4 grid gap-4 xl:grid-cols-12">
+        <div className="mt-4 grid gap-4 lg:mt-6 lg:gap-6 xl:grid-cols-12">
           <LegacyListNote
             className="xl:col-span-7"
             label={monthLabel(month)}
@@ -409,7 +409,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
         </div>
       )}
 
-      <div className="mt-4">
+      <div className="mt-4 lg:mt-6">
         {/* Süzgeçler (?durum=eslesmeyen, ?ara, ?sirala) adreste; tablo istemcide okur, sunucuya istek gitmez */}
         <SalesTable
           rows={rows}

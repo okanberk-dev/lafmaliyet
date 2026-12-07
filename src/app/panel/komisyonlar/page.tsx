@@ -126,7 +126,7 @@ async function CommissionContent({ searchParams }: { searchParams: PageProps<"/p
 
   const companyReport = (
     <>
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 lg:gap-6">
         <Stat compact label="Kesilen (KDV hariç)" value={money(fees)} sub={`${num(invoiceCount)} fatura`} />
         <Stat
           compact
@@ -147,7 +147,7 @@ async function CommissionContent({ searchParams }: { searchParams: PageProps<"/p
       <section aria-label="Yemek kartları">
         <SectionTitle>Yemek kartları</SectionTitle>
         {mealTotal || mealChannels.length ? (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
             {mealTotal ? <MealTotalCard group={mealTotal} rows={monthRows.filter((r) => r.kind === "meal")} className="lg:col-span-2" /> : null}
             {mealChannels.map((ch) => (
               <ChannelCard key={ch} channel={ch} month={month} report={report} />
@@ -168,7 +168,7 @@ async function CommissionContent({ searchParams }: { searchParams: PageProps<"/p
           </div>
         ) : null}
         {platformChannels.length ? (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
             {platformChannels.map((ch) => (
               <ChannelCard key={ch} channel={ch} month={month} report={report} />
             ))}

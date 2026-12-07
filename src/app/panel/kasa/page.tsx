@@ -851,7 +851,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   const months = firstDayUnknown ? [] : kasaMonthOptions(firstDay, month, today);
   const prevMonth = kasaPrevMonth(months, month, firstDayUnknown);
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 lg:space-y-6">
       {showForm ? (
         <>
           <ScopeNote view={view} />
@@ -875,7 +875,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
         </>
       ) : (
       // Gün açıkken ayın listesi ve ayarlar yok ("Günden güne" düğmesiyle dönülür): tek günün ekranı 12 ekrana çıkıyordu
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0">
           <CashHistory
             monthLabel={monthTitleTR(month)}
@@ -917,7 +917,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
             }
           />
         </div>
-        <div className="space-y-4">
+        <div className="space-y-4 lg:space-y-6">
           {!showForm ? (
             <Card>
               <CardHeader icon={<ReceiptText />} title={view.branch ? `Bugünün raporu · ${view.branch.name}` : "Bugünün raporu"} description={longDateTR(today)} />

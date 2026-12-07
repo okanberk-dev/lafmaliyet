@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 /**
  * Kitin tablosu (DESIGN.md §5.7): beyaz kartın içinde, başlık satırı 13px gri (büyük harf yok), satırlar ince çizgiyle
  * ayrılır, üzerine gelince kuyu grisine döner; sayılar sağa hizalı ve tabular.
- * Kartın içinde `<TableWrap>` yanlardan 8px, hücreler 12px boşluk verir.
+ * Kartın içinde `<TableWrap>` yanlardan 8px, hücreler yanda 12px boşluk verir; satır en az 52px (kitin satırı: iki
+ * satırlı ilk hücre, isim + kod), hücrenin dikey boşluğu 8px.
  */
 export function TableWrap({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("scroll-thin overflow-x-auto px-2 pb-2 first:pt-2", className)} {...props} />;
@@ -44,11 +45,11 @@ export function TH({ className, numeric, sticky, ...props }: ComponentProps<"th"
 }
 
 export function TR({ className, ...props }: ComponentProps<"tr">) {
-  return <tr className={cn("group border-b border-line-strong/70 transition-colors last:border-0 hover:bg-sunken/60", className)} {...props} />;
+  return <tr className={cn("group h-13 border-b border-line-strong/70 transition-colors last:border-0 hover:bg-sunken/60", className)} {...props} />;
 }
 
 export function TD({ className, numeric, sticky, ...props }: ComponentProps<"td"> & { numeric?: boolean; sticky?: boolean }) {
-  return <td className={cn("px-3 py-3 align-middle text-ink", numeric && "text-right whitespace-nowrap tabular", sticky && STICKY, className)} {...props} />;
+  return <td className={cn("px-3 py-2 align-middle text-ink", numeric && "text-right whitespace-nowrap tabular", sticky && STICKY, className)} {...props} />;
 }
 
 /** Toplam / alt bilgi satırı */

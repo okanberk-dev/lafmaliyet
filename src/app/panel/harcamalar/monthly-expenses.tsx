@@ -264,7 +264,7 @@ export function MonthlyExpenses({
   return (
     <>
       {/* Kartlara dokununca rakamın dökümü açılır (kategori ya da kayıt kayıt) */}
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
         <StatBreakdown
           title={`${monthLabel(month)} harcamaları`}
           description="Kategori kategori: girilen harcamalar (ödenen tutar, KDV dahil) ve bağlı faturalar (KDV hariç)."

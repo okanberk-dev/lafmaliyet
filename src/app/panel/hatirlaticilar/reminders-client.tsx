@@ -365,7 +365,7 @@ function RemindersView({
       {scopeBanner}
 
       {/* Özet karoları: dokununca liste o aralığa süzülür */}
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4" role="group" aria-label="Özet ve aralık süzgeci">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 lg:mb-6 lg:gap-6" role="group" aria-label="Özet ve aralık süzgeci">
         {TILES.map((t) => {
           const s = sums[t.key];
           const on = range === t.key;
@@ -440,7 +440,7 @@ function RemindersView({
         </Notice>
       ) : null}
 
-      <div className="grid gap-4 xl:grid-cols-12 xl:items-start">
+      <div className="grid gap-4 lg:gap-6 xl:grid-cols-12 xl:items-start">
         <Card className="xl:col-span-8">
           <div className="flex flex-wrap items-center gap-2 px-3 pt-3 sm:px-5 sm:pt-4">
             <Segmented<View>

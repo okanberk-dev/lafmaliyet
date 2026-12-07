@@ -603,7 +603,7 @@ export function SupplierClient({
     ) : null;
 
   const checkbox = (r: Row, className?: string) => (
-    <label className={cn("relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-ink/[0.04] pointer-coarse:size-11", className)}>
+    <label className={cn("relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-sunken pointer-coarse:size-11", className)}>
       <input
         type="checkbox"
         checked={selected.has(r.id)}

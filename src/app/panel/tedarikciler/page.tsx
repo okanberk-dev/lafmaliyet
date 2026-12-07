@@ -156,7 +156,7 @@ async function SuppliersContent() {
       <BranchViewChip area="tedarikciler" className="mb-4" />
       {branchName && shared ? <SharedCariNotice name={branchName} shared={shared} hidden={ledger.sharedHidden ?? undefined} /> : null}
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
         <StatBreakdown title="Kalan borç" description="Ödenmemiş faturaların kalan tutarı (KDV dahil), tedarikçi tedarikçi. Tedarikçiye dokununca sayfası açılır." groups={breakdown.open} total={open} totalLabel="Kalan borç" exact empty="Ödenmemiş fatura yok.">
           <Stat
             icon={<Wallet />}

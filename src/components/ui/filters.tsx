@@ -150,7 +150,7 @@ export function SearchField({
 
   return (
     <div className={cn("relative min-w-0", className)}>
-      <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-quiet" aria-hidden="true" />
+      <Search size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-quiet" aria-hidden="true" />
       <input
         ref={ref}
         type="search"
@@ -167,7 +167,7 @@ export function SearchField({
         autoComplete="off"
         spellCheck={false}
         className={cn(
-          "h-9 w-full rounded-xl bg-surface pr-10 pl-9 sm:pr-16 text-base text-ink ring-1 ring-line-strong outline-none ring-inset placeholder:text-ink-quiet focus:ring-2 focus:ring-ink/60 sm:text-sm pointer-coarse:h-11 pointer-coarse:pr-11 pointer-coarse:text-base [&::-webkit-search-cancel-button]:hidden",
+          "h-10 w-full rounded-full bg-surface pr-10 pl-10 sm:pr-16 text-base text-ink ring-1 ring-line-strong outline-none ring-inset placeholder:text-ink-quiet focus:ring-2 focus:ring-accent sm:text-sm pointer-coarse:h-11 pointer-coarse:pr-11 pointer-coarse:text-base [&::-webkit-search-cancel-button]:hidden",
           inputClassName,
         )}
       />
@@ -180,7 +180,7 @@ export function SearchField({
               ref.current?.focus();
             }}
             // Dokunmatikte alanın yüksekliği kadar (44px) dokunma alanı
-            className="flex size-7 cursor-pointer items-center justify-center rounded-lg text-ink-quiet hover:bg-ink/[0.05] hover:text-ink pointer-coarse:size-11 pointer-coarse:rounded-xl"
+            className="flex size-7 cursor-pointer items-center justify-center rounded-full text-ink-quiet hover:bg-sunken hover:text-ink pointer-coarse:size-11"
             aria-label="Aramayı temizle"
           >
             <X size={14} />
@@ -216,7 +216,7 @@ export function FilterChip({
       aria-pressed={active}
       onClick={onToggle}
       className={cn(
-        "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium whitespace-nowrap ring-1 transition-colors ring-inset pointer-coarse:h-11",
+        "inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13px] font-medium whitespace-nowrap ring-1 transition-colors ring-inset pointer-coarse:h-11",
         active ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-soft ring-line-strong hover:text-ink hover:ring-ink/30",
         className,
       )}
@@ -256,7 +256,7 @@ export function FilterBar({
         <button
           type="button"
           onClick={onClear}
-          className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-full px-2.5 text-[13px] font-medium text-ink-mute hover:bg-ink/[0.05] hover:text-ink pointer-coarse:h-11"
+          className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-full px-3 text-[13px] font-medium text-ink-mute hover:bg-sunken hover:text-ink pointer-coarse:h-11"
         >
           <X size={14} aria-hidden /> Temizle
         </button>

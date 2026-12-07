@@ -518,10 +518,10 @@ function GroupChips({
     if (left < row.scrollLeft + 16 || right > row.scrollLeft + row.clientWidth - 16) row.scrollTo({ left: Math.max(0, left - 16), behavior: scrollBehavior() });
   }, [active, rowRef]);
   return (
-    <nav aria-label="Gruplara git" className={cn("-mx-4 mt-2 sm:-mx-6 lg:-mx-10", className)}>
+    <nav aria-label="Gruplara git" className={cn("-mx-4 mt-2 sm:-mx-6 lg:-mr-8 lg:-ml-5", className)}>
       <div
         ref={rowRef}
-        className="flex items-center gap-1.5 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] sm:px-6 lg:px-10 [&::-webkit-scrollbar]:hidden"
+        className="flex items-center gap-1.5 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] sm:px-6 lg:pr-8 lg:pl-5 [&::-webkit-scrollbar]:hidden"
       >
         {lead}
         {lead && items.length ? <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-line-strong sm:hidden" /> : null}
@@ -1136,7 +1136,7 @@ const CountToolbar = memo(function CountToolbar({
   return (
     <div
       ref={toolbarRef}
-      className="no-print sticky top-(--mobile-top-h) z-20 -mx-4 border-b border-line bg-background/90 px-4 py-2 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10"
+      className="no-print sticky top-(--mobile-top-h) z-20 -mx-4 border-b border-line bg-background/90 px-4 py-2 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mr-8 lg:-ml-5 lg:pr-8 lg:pl-5"
     >
       {/* Telefonda süzgeç açıkken "12 / 72 kalem" kendi satırına iner: arama kutusu daralıp yazısı kesilmesin */}
       <FilterBar

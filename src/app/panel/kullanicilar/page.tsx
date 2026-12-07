@@ -33,7 +33,7 @@ export default function UsersPage() {
       />
       <Suspense
         fallback={
-          <div aria-busy="true" aria-label="Yükleniyor" className="space-y-4">
+          <div aria-busy="true" aria-label="Yükleniyor" className="space-y-4 lg:space-y-6">
             <Skeleton className="h-[360px] rounded-3xl" />
             <Skeleton className="h-[420px] rounded-3xl" />
           </div>
@@ -80,7 +80,7 @@ async function UsersContent() {
   const unbound = tillBranches(all).length > 1 ? rows.filter((u) => u.role === "staff" && u.active && !u.branchId) : [];
   const scopeName = scope === ALL_BRANCHES ? null : (all.find((b) => b.id === scope)?.name ?? null);
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 lg:space-y-6">
       {scopeName ? (
         <Notice
           tone="neutral"

@@ -113,7 +113,7 @@ export function CashPlanClient({
       ) : (
         <>
           {/* Karolar: telefonda 2×2, md'de 4 sütun (Ödemeler'in karolarıyla aynı ızgara) */}
-          <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+          <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 lg:mb-6 lg:gap-6">
             {flow ? (
               <Stat
                 compact
@@ -207,7 +207,7 @@ export function CashPlanClient({
             <Notice tone="good" live="polite" className="mb-4" title="6 hafta boyunca para yetiyor" text={`En sıkışık gün ${dayMonthTR(lowest.date)}: ${tl(lowest.value)}.`} />
           ) : null}
 
-          <div className="grid gap-4 xl:grid-cols-12 xl:items-start">
+          <div className="grid gap-4 lg:gap-6 xl:grid-cols-12 xl:items-start">
             <Weeks plan={plan} shared={flow?.shared ?? null} className="xl:col-span-8" />
             <div className="space-y-4 xl:col-span-4">
               <Card>

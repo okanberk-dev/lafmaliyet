@@ -628,10 +628,10 @@ export function BulkEditor({
 
   return (
     <>
-      <div className="grid gap-4 xl:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid gap-4 lg:gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
         {/* Denetimler genişte solda; sütun önizlemenin boyuna uzar, önizlemede aşağı inerken kural kartı üstte kalır
             (yalnız yeterince uzun ekranda: kart ekrandan uzunsa alt kısmı görünmez kalırdı) */}
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-4 lg:space-y-6">
           {productsCard}
           <div className="xl:top-6 xl:[@media(min-height:40rem)]:sticky">{ruleCard}</div>
         </div>

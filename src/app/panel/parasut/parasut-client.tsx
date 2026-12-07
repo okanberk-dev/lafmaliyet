@@ -421,7 +421,7 @@ export function ParasutClient({
       />
       {scopeNotice}
 
-      <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:gap-6 xl:grid-cols-4">
         <StatBreakdown
           title="Bağlantı"
           description="Paraşüt bağlantısının ayarları (nereden geldikleri; Client Secret gösterilmez) ve eşitlemenin zamanı."
@@ -560,7 +560,7 @@ export function ParasutClient({
       {connectQuestion ? <ConnectQuestionDialog key={`${connectQuestion.account}:${connectQuestion.kind}`} question={connectQuestion} /> : null}
 
       {/* Yan yana yalnız geniş ekranda: 1024'te kenar çubuğuyla içerik ~660 px kalır, ayar formu sıkışırdı */}
-      <div className="grid gap-4 xl:grid-cols-12">
+      <div className="grid gap-4 lg:gap-6 xl:grid-cols-12">
         <ConnectionCard
           className="xl:col-span-7"
           configured={configured}
@@ -1023,7 +1023,7 @@ function ProductLinks({
 
   return (
     // Kart dökümündeki bağlantı (?durum=…&ara=…#urun-baglantilari) buraya kayar; telefonda üstteki sabit çubuğun altında kalmasın
-    <Card id={LINKS_ID} className="mt-4 scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
+    <Card id={LINKS_ID} className="mt-4 lg:mt-6 scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
       <CardHeader
         icon={<Link2 />}
         title="Ürün → hammadde bağlantıları"
@@ -1835,7 +1835,7 @@ function CategoryRules({ rules, categories }: { rules: Rule[]; categories: reado
   };
 
   return (
-    <Card className="mt-4">
+    <Card className="mt-4 lg:mt-6">
       <CardHeader
         icon={<ListFilter />}
         title="Kategori kuralları"

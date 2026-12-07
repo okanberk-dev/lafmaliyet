@@ -188,7 +188,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
         />
       ) : null}
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
         <StatBreakdown
           title={`${ml} büyük fark`}
           description="Alımı girilen malzemelerde alınan ÷ reçeteye göre kullanım. Büyük fark: 1,5 katından fazla ya da hiç kullanılmadığı hâlde alım var. Malzemeye dokununca tabloda açılır."
@@ -355,7 +355,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
 
       <OnlineSalesCard online={c.online} month={month} monthLabel={ml} configured={Boolean(siteLinkSecret())} kasa={mk.short} />
 
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <div className="mt-6 grid gap-4 lg:grid-cols-2 lg:gap-6">
         <Card>
           <CardHeader icon={<Receipt />} title="Satış kaynakları tutuyor mu?" description={`${ml} · POS ürün listesi ile POS ciro raporu`} />
           <CardContent>

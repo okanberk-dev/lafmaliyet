@@ -243,7 +243,7 @@ export function SiteMenuMatching({
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-4 xl:order-2">
           <StatusCard
             configured={configured}

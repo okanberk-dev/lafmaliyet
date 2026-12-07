@@ -63,7 +63,7 @@ async function ChecklistsContent() {
       <PageHeader path="/panel/kontrol" role={user.role} title={TITLE} description={DESCRIPTION} tabs={<KontrolTabs current="/panel/kontrol" role={user.role} />} />
       <TodayRefresh at={nextRefreshAt(now, checklistBoundaries({ day, lists }))} renderedAt={now.toISOString()} />
       {lists.length ? (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
           {lists.map((l, i) => (
             <ListCard key={checklistKey(l)} list={l} state={states[i]} next={i === nextIndex} />
           ))}

@@ -236,7 +236,7 @@ async function IngredientsContent() {
         more={MORE}
         actions={<NewIngredientButton categories={categories} rows={rows} groupVat={groupVat} />}
       />
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3 lg:gap-6">
         <StatBreakdown
           title="Hammaddeler"
           description={`Aktif malzemeler, kategori kategori (${num(categoryCount)} kategori). Pasif malzemeler sayıya girmez, en altta ayrı. Kategoriye dokununca liste o kategoriye süzülür.`}
