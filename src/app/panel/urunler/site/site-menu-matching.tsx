@@ -90,6 +90,7 @@ export function SiteMenuMatching({
   categories = [],
   pendingNew = [],
   planGroups = [],
+  unlinkPlans = {},
   kasa = "Eski kasa",
 }: {
   configured: boolean;
@@ -106,6 +107,8 @@ export function SiteMenuMatching({
   pendingNew?: { name: string; size: "M" | "L" | "Tek"; by: string | null }[];
   /** İleri tarihli panel şube fiyatı olan bağsız kalemler: seçili öneriler bağlanınca kalkacaklar önceden söylenir (KALANLAR §4 #11 c) */
   planGroups?: PlanGroup[];
+  /** Bağlı ürün → "Bağlantıyı kaldır"da panelde kalacak sitenin ileri tarihli şube fiyatlarının cümlesi (keptPlansText) */
+  unlinkPlans?: Record<number, string>;
   /** Bugünün kasası (src/lib/asilpos/kasa.ts): AsilPOS fiyatı siteden kendisi alır */
   kasa?: KasaName;
 }) {
@@ -220,7 +223,7 @@ export function SiteMenuMatching({
     if (!res) return;
     setUnlinkFor(null);
     if (!res.ok) return void toast.error(res.error);
-    toast.success(`${p.name} ${p.size}: site bağlantısı kaldırıldı`);
+    toast.success(`${p.name} ${p.size}: site bağlantısı kaldırıldı`, res.data?.plansKept ? { description: res.data.plansKept, duration: 15_000 } : undefined);
   }
 
   const health = !configured
@@ -606,7 +609,7 @@ export function SiteMenuMatching({
         confirmLabel="Bağlantıyı kaldır"
         description={
           unlinkFor
-            ? `${unlinkFor.name} · ${unlinkFor.size} ile ${itemById.get(unlinkFor.link?.siteMenuId ?? "")?.name ?? unlinkFor.link?.siteMenuId ?? ""} arasındaki bağlantı kalkar. Fiyat ve menü durumu olduğu gibi kalır; bundan sonra iki yer ayrı değişir.`
+            ? `${unlinkFor.name} · ${unlinkFor.size} ile ${itemById.get(unlinkFor.link?.siteMenuId ?? "")?.name ?? unlinkFor.link?.siteMenuId ?? ""} arasındaki bağlantı kalkar. Ürün şubelerin menüsünden çıkar (Şubesiz); şubesini ürün kartından yeniden seçin. Bundan sonra iki yer ayrı değişir.${unlinkPlans[unlinkFor.id] ? ` ${unlinkPlans[unlinkFor.id]}` : ""}`
             : undefined
         }
       />
