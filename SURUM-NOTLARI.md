@@ -4,7 +4,7 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.64.0 (7 Aralık 2026)
+## 0.64.0 (8 Aralık 2026)
 
 - Asil yönetim panelinin grafikleri ve profil kartı AsilPOS'un görünümüne kavuştu. Grafiklerde ızgara AsilPOS'un noktalı deseninde, çizgilerin altı yumuşakça soluyor, yıllık grafikte cironun son ayı bir noktayla belli, günlük ciro çubuklarının tepeleri yuvarlak ve turuncusu yukarı doğru koyulaşıyor, kategori çubukları soluk bir rayın üstünde duruyor; grafiklerin üstüne gelince çıkan kutular hepsinde aynı. Maliyet göstergesinin boş kısmı artık görünüyor. Genel bakış'taki koyu "Net satış" kartında AsilPOS'un nokta deseni ve turuncu ışığı var. Hesabım'daki profil kartı AsilPOS'un koyu panelinde: noktalarla çizilmiş büyük "A", baş harfli avatar ve rol. Sol menüdeki profil düğmesinde de aynı avatar var; eski hareketli metal avatar kaldırıldı, panel telefonda daha hafif çalışıyor. Ekranlardaki bilgiler değişmedi.
 
