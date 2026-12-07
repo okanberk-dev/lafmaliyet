@@ -1725,4 +1725,34 @@ describe("Bağlanan ürünün şube fiyatı: sahte siteyle", { skip: !SERVER_URL
       assert.deepEqual(await at("marina", si, when), [c.sells[1], 0], "yarın");
     });
   }
+  for (const way of ["Bağlantıyı kaldır", "site kalemi silindi"] as const) {
+    test(`bağ çözülünce (${way}): bölünmüş kalemin M'si sitenin L yuvasına bağlıyken kalan L'nin kalemine dönünce M'nin fiyatı sitenin L sütunundan okunur; Yan Şube bugün 125, yarın 145; Tuzla tabanda`, async () => {
+      const p = await panelProduct(`M L Yuvada Dönen Mocha ${way}`, { L: 110 });
+      const x = siteItem(`M L Yuvada Dönen Mocha ${way} X`, 11_500);
+      const l = await siteActions.linkProductToSite({ productId: p.id, siteMenuId: x, slot: "L" });
+      assert.equal(l.ok, true, JSON.stringify(l));
+      assert.notEqual((await productOf(p.id)).saleItemId, p.saleItemId, "M bağlı kaleme geçti (bölünme)");
+      await sitePlan(x, "marina", 12_000, 12_500, new Date(Date.now() - 60_000).toISOString());
+      const when = tomorrow();
+      await sitePlan(x, "marina", 13_000, 14_500, when);
+      const pre = await saleItems.sitePlansKeptOnUnlink(db, [p.id], Date.now(), { together: way === "site kalemi silindi" });
+      assert.deepEqual(pre.get(p.id)?.map((r) => [r.branchName, r.priceMinor, r.slot]), [["Yan Şube", 14_500, "M"]], "önizleme L yuvasının değeri");
+      if (way === "Bağlantıyı kaldır") {
+        const u = await siteActions.unlinkProductFromSite(p.id);
+        const text = u.ok ? u.data.plansKept : null;
+        assert.ok(has(text, "1 ileri tarihli şube fiyatı panelde kalır", "M 145 ₺") && !text!.includes("130"), String(text));
+      } else {
+        site.delete(x);
+        assert.equal((await siteActions.syncSiteMenuNow()).ok, true);
+      }
+      const after = await productOf(p.id);
+      assert.deepEqual([after.siteMenuId, after.saleItemId], [null, p.saleItemId], "M, L'nin kalemine döndü");
+      const now = new Date().toISOString();
+      assert.deepEqual(await at("marina", p.saleItemId, now), [12_500, 11_000], "Yan Şube bugün M 125 (sitenin L sütunu), L 110");
+      assert.deepEqual(await at("marina", p.saleItemId, when), [14_500, 11_000], "Yan Şube yarın M 145, L 110");
+      const base = Math.round(after.price * 100);
+      assert.deepEqual(await at("tuzla", p.saleItemId, now), [base, 11_000], "Tuzla: M ürünün tabanı, L 110");
+      assert.deepEqual(await at("tuzla", p.saleItemId, when), [base, 11_000], "Tuzla yarın da aynı");
+    });
+  }
 });

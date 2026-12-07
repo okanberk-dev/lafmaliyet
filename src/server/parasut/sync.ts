@@ -2021,7 +2021,7 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
     // yazar, not "yazıldı" der. Kayıt ilk kez bağlanıyor ve tarihi ya da tutarı farklıysa bağlanışın kendi kuralı bekletir
     // (onun notu KDV'yi de söyler): ayrıca not düşülmez. KDV elle girildiyse bekleyen söz "kalmadı" der; KDV hâlâ boşken
     // doldurma yapılamıyorsa (e-faturanın tutarı değişti) söz bekler. Yazılınca bekleyen söz başına bakılmadan sonuçlanır
-    // (başı elle silinmiş olabilir; gider faturası yolundaki gibi). Kapalı aylar ve kayıt işlemde, kapanışla sıraya girerek okunur
+    // (başı elle silinmiş olabilir; gider faturası yolundaki gibi), bekleyen bağlanışın sözü değilse. Kapalı aylar ve kayıt işlemde, kapanışla sıraya girerek okunur
     if (!fromThis && (withholdingVatFill(match, d) !== null || pendingLead(match.note) === CHANGE_LEADS.vatFill)) {
       const filled = await db.transaction(async (tx): Promise<{ wrote: boolean; log: ((record: string) => string) | null } | null> => {
         ctx.closed = await closedPeriodsLocked(tx);
@@ -2046,9 +2046,12 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
           match.note = note;
           return { wrote: false, log: waits.log };
         }
-        // Bekleyen söz (başı elle silinmiş olsa da: pendingLead null) KDV yazılınca sonuçlanır; başka yoldan gelen söz kendi yolunda
+        // Bekleyen söz (başı elle silinmiş olsa da: pendingLead null) KDV yazılınca sonuçlanır; başka yoldan gelen söz kendi yolunda.
+        // Kayıt ilk kez bağlanıyor ve tarihi farklıysa başı silinmiş söz bağlanışındır (KDV yolu o durumda kendi sözünü
+        // düşmez): bağ hâlâ bekleyebilir, sözü bağlanış yazınca kendisi sonuçlandırır
         const from = pendingLead(match.note);
-        const settle = changeWaits(match.note) && (from === CHANGE_LEADS.vatFill || from === null) ? { note: settleNote(match.note, CHANGE_APPLIED) } : {};
+        const own = from === CHANGE_LEADS.vatFill || (from === null && !(firstLink && differs));
+        const settle = changeWaits(match.note) && own ? { note: settleNote(match.note, CHANGE_APPLIED) } : {};
         await tx.update(s.invoices).set({ vat, ...settle }).where(eq(s.invoices.id, match.id));
         Object.assign(match, { vat }, settle);
         return { wrote: true, log: null };
