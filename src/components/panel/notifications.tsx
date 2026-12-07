@@ -158,7 +158,7 @@ export function NotificationMenu({
         aria-controls={open ? menuId : undefined}
         aria-label={items === null ? (failure ? "Bildirimler okunamadı" : "Bildirimler yükleniyor") : unread > 0 ? `Bildirimler, ${unread} okunmamış` : "Bildirimler"}
         badgeClassName="ring-2 ring-chart-metric-bg"
-        className={variant === "sidebar" ? "rounded-2xl bg-chart-metric-bg hover:bg-chart-bg" : "rounded-lg border border-border bg-background hover:bg-chart-bg"}
+        className="rounded-full bg-sunken hover:bg-panel-deep"
       />
 
       <AnimatePresence>
@@ -173,7 +173,7 @@ export function NotificationMenu({
             exit={reduce ? undefined : { opacity: 0, scale: 0.96, y: -8, pointerEvents: "none" }}
             transition={reduce ? { duration: 0 } : SPRING_PANEL}
             className={cn(
-              "absolute top-[calc(100%+0.5rem)] z-[100] flex max-h-[calc(100dvh-5rem-var(--mobile-nav-h,0px))] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl bg-chart-metric-bg shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-black/5",
+              "absolute top-[calc(100%+0.5rem)] z-[100] flex max-h-[calc(100dvh-5rem-var(--mobile-nav-h,0px))] w-[min(22rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-card bg-chart-metric-bg shadow-[0_12px_40px_rgba(0,0,0,0.14)] ring-1 ring-black/5",
               align === "left" ? "left-0 origin-top-left" : "right-0 origin-top-right",
               // Telefonun üst çubuğunda zil en sağda olmayabilir (personelde yanında menü düğmesi var): pencere zile değil
               // üst çubuğa (yapışkan header) göre konumlanır, ekranın sağ kenarına hizalanır, solda ekrandan taşmaz.
@@ -193,7 +193,7 @@ export function NotificationMenu({
                 type="button"
                 disabled={unread === 0}
                 onClick={() => markRead(list.map((n) => n.id))}
-                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-[12px] font-medium text-chart-muted outline-none transition-colors hover:bg-chart-bg hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/20 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent pointer-coarse:h-11"
+                className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-medium text-chart-muted outline-none transition-colors hover:bg-chart-bg hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent pointer-coarse:h-11"
               >
                 <CheckCheck className="size-3.5" strokeWidth={1.75} aria-hidden />
                 Tümünü okundu say
@@ -231,7 +231,7 @@ export function NotificationMenu({
                     type="button"
                     disabled={failure === "failed" && loading}
                     onClick={() => (failure === "stale" ? window.location.reload() : onOpen?.())}
-                    className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-lg bg-background px-2.5 text-[12px] font-semibold text-foreground outline-none ring-1 ring-black/10 transition-colors dark:ring-line-strong hover:bg-chart-bg focus-visible:ring-2 focus-visible:ring-foreground/30 disabled:cursor-default disabled:opacity-60 pointer-coarse:h-11"
+                    className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-background px-3 text-[12px] font-semibold text-foreground outline-none ring-1 ring-black/10 transition-colors dark:ring-line-strong hover:bg-chart-bg focus-visible:ring-2 focus-visible:ring-accent/50 disabled:cursor-default disabled:opacity-60 pointer-coarse:h-11"
                   >
                     {failure === "stale" ? "Yenile" : loading ? "Deneniyor…" : "Yeniden dene"}
                   </button>
@@ -294,7 +294,7 @@ export function NotificationMenu({
                                 markRead([n.id]);
                                 setOpen(false);
                               }}
-                              className="relative flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left outline-none transition-colors hover:bg-chart-bg focus-visible:bg-chart-bg focus-visible:ring-2 focus-visible:ring-foreground/20"
+                              className="relative flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left outline-none transition-colors hover:bg-chart-bg focus-visible:bg-chart-bg focus-visible:ring-2 focus-visible:ring-accent/50"
                             >
                               <span className={cn("mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl", TONE_TILE[tone])} aria-hidden="true">
                                 <Icon className="size-4" strokeWidth={1.75} />
@@ -327,7 +327,7 @@ export function NotificationMenu({
                   key={l.href}
                   href={l.href}
                   onClick={() => setOpen(false)}
-                  className="flex h-10 items-center justify-center rounded-xl bg-chart-bg text-[13px] font-semibold pointer-coarse:h-11 text-foreground outline-none transition-colors hover:bg-foreground hover:text-background focus-visible:ring-2 focus-visible:ring-foreground/20"
+                  className="flex h-10 items-center justify-center rounded-xl bg-chart-bg text-[13px] font-semibold pointer-coarse:h-11 text-foreground outline-none transition-colors hover:bg-foreground hover:text-background focus-visible:ring-2 focus-visible:ring-accent/50"
                 >
                   {l.label}
                 </Link>

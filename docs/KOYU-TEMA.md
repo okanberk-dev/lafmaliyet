@@ -1,5 +1,11 @@
 # Koyu tema: finans paneli görsel dili
 
+> **7 Aralık 2026, AsilPOS yönetim kiti:** koyu zeminler aynı kaldı; vurgu kitin menekşesi oldu. Ana eylem düz mor
+> `#7A55FF` üstünde beyaz (açıktaki degrade ve hâle koyuda yok), vurgu `#8B6CFF` (yumuşak zemin `#221A3D`, yazı
+> `#CFC2FF`), bilgi `#A58BFF`, ciro serisi ve gösterge mor, odak çizgisi ve seçim mor. Kartın içindeki kuyu `#15181A`
+> (açıktaki "iç içe panel" kuralı koyuda da işler). Aşağıdaki "Belirteçler" tablosu güncel değerleri gösterir; 29 Kasım
+> notundaki camgöbeği / beyaz ana eylem tarihçedir.
+
 > **29 Kasım 2026, AsilPOS'un renkleri** (sahibin isteği: "yonetim.laffogato.net de aynı dark ve light mode'da çalışsın"):
 > koyu zeminler sitenin gecesi (sayfa `#050607`, kart `#0D1012`, yükseltilmiş `#181B1D`, iz `#212426`), metin kâğıt
 > beyazı `#EEF0EC`, ikincil adaçayı `#BCBFBC` / `#9AA59F`; ana eylem beyaz dolgu üstünde mürekkep; bilgi ve ciro serisi
@@ -29,7 +35,8 @@ bizim (Türkçe, TL). İncelenen: dört görsel (ana panel düz, eğik görünü
 | Gösterge renkleri | camgöbeği `#19C6D1`, pembe `#F08BE6`, beyaz | Kategori yayları ve nokta lejant |
 
 Bizim uyarlamamızda vurgu: L'Affogato yeşili (marka) + buz mavisinin yerini alan sakin yeşil-nane degrade yerine **buz
-mavisi bilgi/grafik rengi korunur**, ana eylem yeşil kalır. Bordo hiç yok.
+mavisi bilgi/grafik rengi korunur**, ana eylem yeşil kalır. Bordo hiç yok. (7 Aralık 2026'dan beri vurgu ve ana eylem
+AsilPOS kitinin menekşesi; bordo ve pembe-mor yine yok.)
 
 ## Tipografi
 - Yazı: Google Sans Flex (geometrik grotesk). Bizde Inter kalır; ağırlık ve ölçek taklit edilir.
@@ -96,21 +103,25 @@ Yukarıdaki not görsel dilin kaynağıdır (AsilPOS için yazıldı). ladmin'de
 | Rol | Sınıf | Koyu değer |
 |---|---|---|
 | Sayfa | `bg-canvas`, `bg-background` | `#050607` |
-| Kart / panel | `bg-panel`, `bg-chart-card-bg` | `#0D1012` |
-| Yükseltilmiş: kontrol, kuyu, ikon kutusu, menü | `bg-surface`, `bg-chart-metric-bg` | `#181B1D` |
+| Kart / panel, kenar çubuğu | `bg-panel`, `bg-card`, `bg-sidebar`, `bg-chart-card-bg` | `#0D1012` |
+| Kartın içindeki panel (iç içe) | `bg-panel` kartın içinde, `bg-panel-nested` | `#15181A` |
+| Yükseltilmiş: kontrol, kuyu, ikon dairesi, menü | `bg-surface`, `bg-sunken`, `bg-chart-metric-bg` | `#181B1D` |
 | İz / şerit | `bg-panel-deep` | `#212426` |
 | Ayraç | `border-line` | beyaz %8 (kartta ≈ `#202325`) |
 | Metin | `text-ink` · `text-ink-soft` · `text-ink-mute` · `text-ink-quiet` | `#EEF0EC` · `#BCBFBC` · `#9AA59F` · `#8F9A94` |
 | Kuruş / ek (yalnız büyük rakamda) | `text-ink-faint` | `#6B756F` |
-| Ana eylem (Button primary, Fab) | `bg-primary text-on-primary` | `#FFFFFF` / `#0D1012` |
+| Ana eylem (Button primary, Fab, `Stat accent`) | `bg-primary text-on-primary` | `#7A55FF` / `#FFFFFF` |
+| Vurgu | `bg-accent` · `bg-accent-soft text-accent-ink` | `#8B6CFF` · `#221A3D` + `#CFC2FF` |
 | Dolu zeminde yazı (`bg-ink`, `bg-bad`, `bg-warn`, `bg-good`) | `text-on-solid` | `#0D1012` |
-| Olumlu · düşüş · uyarı · bilgi | `text-good` · `text-bad` · `text-warn` · `text-info` | `#72D6A3` · `#FF8278` · `#F2B451` · `#2FD6FF` |
-| Grafik serileri | `SERIES` (`charts.tsx`), Arc `--series-*` | `--viz-1..3`: camgöbeği `#2FD6FF` (ciro), mavi-gri `#7E8FA3`, yeşil `#72D6A3` |
-| Eski "bordo" (açıkta mor) | `bordo-*` | mavi-gri aile (`#1C232B` / `#7E8FA3` / `#C4D0DC`) |
+| Olumlu · düşüş · uyarı · bilgi | `text-good` · `text-bad` · `text-warn` · `text-info` | `#72D6A3` · `#FF8278` · `#F2B451` · `#A58BFF` |
+| Grafik serileri | `SERIES` (`charts.tsx`), Arc `--series-*` | `--viz-1..3`: mor `#8B6CFF` (ciro), mavi-gri `#7E8FA3`, yeşil `#72D6A3` |
+| Eski "bordo" adı | `bordo-*` | vurguyla aynı mor aile (`#221A3D` / `#8B6CFF` / `#CFC2FF`) |
+| Odak çizgisi, seçim | — | `rgb(165 139 255 / .75)`, seçim `rgb(165 139 255 / .35)` |
 
 Gövde metni olan her belirteç üç zeminde (sayfa, kart, yükseltilmiş) en az 4,5:1, arayüz öğeleri (ana eylem, grafik
-serisi, kuruş, odak çizgisi) en az 3:1; koyu belirteçlerde ton 280-355° arası doygun renk (mor / bordo) yok.
-`tests/koyu-tema.test.ts` bunları globals.css'i okuyarak ölçer, açık temanın değerlerinin aynı kaldığını da denetler.
+serisi, kuruş, odak çizgisi) en az 3:1; koyu belirteçlerde ton 280-355° arası doygun renk (pembe-mor / bordo) yok
+(kitin menekşesi ~253°, bu aralığın dışında). `tests/koyu-tema.test.ts` bunları globals.css'i okuyarak ölçer, açık
+temanın kit değerlerini de sabitler.
 
 ### Kod yazarken
 
@@ -118,7 +129,8 @@ serisi, kuruş, odak çizgisi) en az 3:1; koyu belirteçlerde ton 280-355° aras
   `text-black/…`, `#hex` yazılmaz; zorunluysa yanına `dark:` karşılığı eklenir.
 - `bg-ink` (seçili hap, etkin sayfa) üstündeki yazı `text-on-solid`'dir, `text-white` değil: koyuda `bg-ink` beyaz hap
   olur, yazısı koyulaşır. Test (`bg-ink` + `text-white`) bunu yakalar.
-- Sayfanın ana eylemi `Button variant="primary"` (açıkta siyah, koyuda yeşil); elle `bg-ink` düğme yazılmaz.
+- Sayfanın ana eylemi `Button variant="primary"` (iki temada da mor: açıkta degrade ve hâle, koyuda düz); ekranda bir
+  tane olur, ikinci güçlü eylem `variant="dark"`. Elle `bg-ink` ya da `bg-accent` düğme yazılmaz.
 - Büyük rakam `Stat` ile ya da `Figure` (`ui/misc.tsx`) içinde: koyuda kuruş küçük ve soluk, açıkta aynı. `text-xl` ve
   üstü `tabular` + `font-semibold` rakamlar koyuda kendiliğinden normal ağırlığa iner (globals.css).
 - Büyüme hapı `GrowthPill`: koyuda koyu hap + renkli ▲ / ▼; metin zaten ok taşıyorsa (Kıyas) `marker={false}`.

@@ -477,7 +477,7 @@ export function DebtDialog({
               </div>
               {adopted && adoptDiffers && value > 0 ? (
                 <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-2xl bg-warn-soft px-3.5 py-2.5 text-[13px] leading-5 text-warn">
-                  <input type="checkbox" checked={adoptOk} onChange={(e) => setAdoptOk(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-ink" />
+                  <input type="checkbox" checked={adoptOk} onChange={(e) => setAdoptOk(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-accent" />
                   <span>
                     Kaydı borca eşitle:{" "}
                     {[

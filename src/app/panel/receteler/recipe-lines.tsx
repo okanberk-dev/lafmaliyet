@@ -205,7 +205,7 @@ export function RecipeLinesEditor({
                 <button
                   type="button"
                   onClick={() => formulaKeyboard(r.key, qtyId)}
-                  className="mt-2 hidden h-11 w-fit cursor-pointer items-center gap-1.5 rounded-xl bg-surface px-3 text-[13px] font-medium text-ink-mute ring-1 ring-line ring-inset focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none pointer-coarse:flex"
+                  className="mt-2 hidden h-11 w-fit cursor-pointer items-center gap-1.5 rounded-xl bg-surface px-3 text-[13px] font-medium text-ink-mute ring-1 ring-line ring-inset focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none pointer-coarse:flex"
                   title="Miktara formül yazın (ör. 2*ShotCift): harfli klavye açılır"
                 >
                   <Sigma size={14} aria-hidden="true" /> Formül

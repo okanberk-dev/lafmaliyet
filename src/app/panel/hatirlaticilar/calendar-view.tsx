@@ -96,7 +96,7 @@ export function CalendarView({
                     aria-current={isToday ? "date" : undefined}
                     onClick={() => onDay(date)}
                     className={cn(
-                      "flex min-h-12 cursor-pointer flex-col items-center gap-1 rounded-xl px-0.5 pt-1 pb-1.5 transition-colors hover:bg-panel focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none sm:min-h-[5.5rem] sm:items-stretch sm:px-1.5",
+                      "flex min-h-12 cursor-pointer flex-col items-center gap-1 rounded-xl px-0.5 pt-1 pb-1.5 transition-colors hover:bg-panel focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none sm:min-h-[5.5rem] sm:items-stretch sm:px-1.5",
                       list.length && !outside && "bg-panel/60",
                     )}
                   >

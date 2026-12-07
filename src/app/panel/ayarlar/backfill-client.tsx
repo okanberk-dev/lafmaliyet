@@ -171,7 +171,7 @@ export function BackfillPanel({ initial }: { initial: BackfillPreview }) {
                         checked={!i.skip && picked.has(keyOf(i))}
                         disabled={Boolean(i.skip) || pending}
                         onChange={() => toggle(i)}
-                        className="mt-0.5 size-4 shrink-0 cursor-pointer rounded accent-ink pointer-coarse:size-5"
+                        className="mt-0.5 size-4 shrink-0 cursor-pointer rounded accent-accent pointer-coarse:size-5"
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium break-words text-ink">{i.title}</span>

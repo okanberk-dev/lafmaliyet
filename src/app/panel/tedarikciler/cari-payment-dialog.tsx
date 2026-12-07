@@ -518,7 +518,7 @@ export function CariPaymentDialog({
               {converting && chosen ? (
                 chosen.expense ? (
                   <label className="flex cursor-pointer items-start gap-2 rounded-2xl bg-warn-soft px-3.5 py-2.5 text-[13px] leading-5 text-warn">
-                    <input type="checkbox" checked={convertOk} onChange={(e) => setConvertOk(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-ink pointer-coarse:size-5" />
+                    <input type="checkbox" checked={convertOk} onChange={(e) => setConvertOk(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-accent pointer-coarse:size-5" />
                     <span>
                       Bu satırın gider kaydı silinir (ödeme gider değildir): {expenseGoneText(chosen.expense)}. Satır Kasa&apos;da Teslim · ödeme olur.
                     </span>
@@ -560,7 +560,7 @@ export function CariPaymentDialog({
                     return (
                       <li key={k} className="px-3.5 py-2.5">
                         <label className="flex min-h-11 cursor-pointer items-start gap-3">
-                          <input type="checkbox" checked={on} onChange={() => toggle(it)} className="mt-0.5 size-4 shrink-0 cursor-pointer rounded accent-ink pointer-coarse:size-5" />
+                          <input type="checkbox" checked={on} onChange={() => toggle(it)} className="mt-0.5 size-4 shrink-0 cursor-pointer rounded accent-accent pointer-coarse:size-5" />
                           <span className="min-w-0 flex-1 text-sm leading-5">
                             <span className="block break-words text-ink">{it.kind === "debt" ? `Faturasız alım · ${it.label}` : it.label}</span>
                             <span className="block text-xs text-ink-mute tabular">

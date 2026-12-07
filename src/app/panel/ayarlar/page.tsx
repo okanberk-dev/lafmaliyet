@@ -148,7 +148,7 @@ function UsersLinkCard() {
       summary="Kullanıcı ekle, parola, iki adımlı doğrulama"
       description="Kullanıcı ekle, parola, iki adımlı doğrulama. Giriş e-postasını ve parolayı siz belirleyin ya da davet bağlantısı gönderin."
       actions={
-        <ButtonLink href="/panel/kullanicilar" variant="primary">
+        <ButtonLink href="/panel/kullanicilar" variant="dark">
           Kullanıcıları yönet <ChevronRight size={16} />
         </ButtonLink>
       }

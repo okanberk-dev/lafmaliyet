@@ -164,7 +164,7 @@ export function CountUp({ value, digits = 0 }: { value: number; digits?: number 
 export function HeadIcon({ children }: { children: ReactNode }) {
   return (
     <span
-      className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]"
+      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunken text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]"
       aria-hidden="true"
     >
       {children}
@@ -1058,7 +1058,7 @@ function SectionLabel({ section, label, count }: { section: FixedSection; label:
   return (
     <span className="flex min-w-0 items-center gap-2.5">
       <span
-        className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface [&>svg]:size-3.5 [&>svg]:stroke-[2]"
+        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-sunken [&>svg]:size-3.5 [&>svg]:stroke-[2]"
         style={{ color: SECTION_COLOR[section] }}
         aria-hidden="true"
       >

@@ -60,15 +60,15 @@ export function BranchPicker({ scope, branches, locked = false, companyWide = nu
   if (locked) {
     return (
       <div className="shrink-0 px-1">
-        <p className="mb-1.5 text-[11px] font-medium text-chart-muted">Şube</p>
-        <p className="rounded-xl bg-surface px-3 py-2 text-sm font-medium text-ink ring-1 ring-line ring-inset">{acik.find((b) => b.id === scope)?.name ?? scope}</p>
+        <p className="mb-1.5 px-1 text-[11px] font-medium text-ink-mute">Şube</p>
+        <p className="rounded-full bg-sunken px-4 py-2 text-sm font-medium text-ink">{acik.find((b) => b.id === scope)?.name ?? scope}</p>
       </div>
     );
   }
 
   return (
     <div className="shrink-0 px-1">
-      <label htmlFor="sube-secici" className="mb-1.5 block text-[11px] font-medium text-chart-muted">
+      <label htmlFor="sube-secici" className="mb-1.5 block px-1 text-[11px] font-medium text-ink-mute">
         Şube
       </label>
       <Select
@@ -99,7 +99,7 @@ export function BranchPicker({ scope, branches, locked = false, companyWide = nu
       {/* Şube seçiliyken firma geneline alınmış ekranlar (şube ayrımı 3): çipteki düğme tercihi hesaba kalıcı yazıyor, bu
           işaret görünür izi; bağlantı Hesabım › Şube görünümü */}
       {companyWide ? (
-        <Link href={BRANCH_VIEW_HREF} className="mt-1.5 block truncate rounded-md text-xs text-ink-mute underline-offset-2 outline-none hover:text-ink hover:underline focus-visible:ring-2 focus-visible:ring-ink/30" data-company-wide-mark>
+        <Link href={BRANCH_VIEW_HREF} className="mt-1.5 block truncate rounded-md text-xs text-ink-mute underline-offset-2 outline-none hover:text-ink hover:underline focus-visible:ring-2 focus-visible:ring-accent/50" data-company-wide-mark>
           {companyWide}
         </Link>
       ) : null}

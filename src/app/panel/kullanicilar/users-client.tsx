@@ -739,7 +739,7 @@ function ChoiceCards<T extends string>({
               checked={on}
               disabled={locked}
               onChange={() => onChange(o.value)}
-              className="mt-0.5 size-5 shrink-0 accent-ink"
+              className="mt-0.5 size-5 shrink-0 accent-accent"
             />
             <span className="min-w-0">
               <span className="flex items-center gap-1.5 text-sm font-medium text-ink">

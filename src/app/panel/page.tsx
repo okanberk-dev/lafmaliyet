@@ -565,8 +565,10 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
           {t ? (
             <>
               <StatBreakdown {...withComparison(netSalesBreakdown(model, d), { month: prevMonth, value: pt?.netSales, growth: g.netSales })}>
+                {/* Ekranın tek mor vurgusu: ayın cirosu (kit, DESIGN.md §2.1; sayfada ana eylem düğmesi yok) */}
                 <Stat
                   compact
+                  accent
                   icon={<Receipt />}
                   label="Net satış"
                   info={`${mk.report} ürün satışları ÷ (1 + KDV)${
@@ -1097,7 +1099,7 @@ function CountLink({ href, value, label, tone }: { href: string; value: number; 
   return (
     <Link
       href={href}
-      className="group flex items-center justify-between gap-2 rounded-2xl bg-surface px-3.5 py-3 ring-1 ring-line transition-shadow outline-none hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-ink/30"
+      className="group flex items-center justify-between gap-2 rounded-2xl bg-surface px-3.5 py-3 ring-1 ring-line transition-shadow outline-none hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent/50"
     >
       <span className="min-w-0">
         <span className={cn("block text-2xl leading-7 font-semibold tracking-tight tabular", value ? (tone === "bad" ? "text-bad" : "text-warn") : "text-ink")}>

@@ -1281,7 +1281,7 @@ function ProductLinks({
           {ignoredShown.length ? (
             // Aramada eşleşen varsa açık gelir (Faturalar'daki "Hammaddeye bağla" buraya düşebilir)
             <details className="group/ig mx-5 mb-4 rounded-2xl bg-surface" open={q.trim() ? true : undefined}>
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl px-3.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ink/30 [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl px-3.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
                 <PackageX size={16} className="shrink-0 text-ink-mute" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-ink">Hammadde değil · {num(ignoredShown.length)}</span>
@@ -1311,7 +1311,7 @@ function ProductLinks({
 
           {supplierRules.length ? (
             <details className="group/sr mx-5 mb-4 rounded-2xl bg-surface">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl px-3.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ink/30 [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl px-3.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
                 <PackageX size={16} className="shrink-0 text-ink-mute" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-ink">Hep hammadde değil · {num(supplierRules.length)} tedarikçi</span>
@@ -1574,7 +1574,7 @@ function ProductLinks({
                 <label className="flex cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
-                    className="mt-1 size-4 shrink-0 accent-ink pointer-coarse:size-5"
+                    className="mt-1 size-4 shrink-0 accent-accent pointer-coarse:size-5"
                     checked={checked}
                     aria-describedby={p.view ? `${bulkId}-${i}` : undefined}
                     onChange={() =>

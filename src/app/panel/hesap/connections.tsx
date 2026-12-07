@@ -127,7 +127,7 @@ export function ConnectionsCard({ rows, calls, mcpUrl }: { rows: ConnectionView[
 
         {rows.length || calls.length ? (
           <details className="group/calls rounded-2xl bg-surface ring-1 ring-line">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-sm font-medium text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-ink/30 [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-sm font-medium text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
               Son sorular ({calls.length})
               <ChevronDown size={16} className="shrink-0 text-ink-quiet transition-transform group-open/calls:rotate-180" aria-hidden="true" />
             </summary>

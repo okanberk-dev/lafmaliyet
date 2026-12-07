@@ -496,7 +496,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     <Card>
       <div className="space-y-2 px-5 py-4 text-sm">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink" aria-hidden="true">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunken text-ink" aria-hidden="true">
             <Gift size={18} strokeWidth={1.75} />
           </span>
           <p className="min-w-0 flex-1">

@@ -135,7 +135,7 @@ export function SoldOutCard({
     <Card id="tukenenler" ref={ref} className="scroll-mt-20">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 py-3.5">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunken text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]">
             <PackageX aria-hidden="true" />
           </div>
           <div className="min-w-0">

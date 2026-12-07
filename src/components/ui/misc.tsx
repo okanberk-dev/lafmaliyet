@@ -14,12 +14,12 @@ export function PageSkeleton({ rows = 6 }: { rows?: number }) {
     <div className="space-y-4" aria-busy="true" aria-label="Yükleniyor">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-[108px] rounded-2xl" />
+          <Skeleton key={i} className="h-[108px] rounded-card bg-panel" />
         ))}
       </div>
-      <div className="space-y-2.5 rounded-3xl bg-panel p-5">
+      <div className="space-y-2.5 rounded-card bg-panel p-5">
         {Array.from({ length: rows }, (_, i) => (
-          <div key={i} className="h-9 animate-pulse rounded-xl bg-surface/70" />
+          <div key={i} className="h-9 animate-pulse rounded-full bg-sunken" />
         ))}
       </div>
     </div>
@@ -34,7 +34,7 @@ export function EmptyState({ title, description, action, icon }: { title: string
   return (
     <div data-component="empty-state" role="status" className="mx-auto flex w-full max-w-md flex-col items-center gap-5 px-4 py-10 text-center">
       {icon ? (
-        <span className="flex size-14 items-center justify-center rounded-2xl bg-surface text-ink-mute shadow-[0_0_0_1px_rgb(0_0_0/0.08)] [&>svg]:size-6">
+        <span className="flex size-14 items-center justify-center rounded-full bg-sunken text-ink-mute [&>svg]:size-6">
           {icon}
         </span>
       ) : (
@@ -73,6 +73,15 @@ export function DotList({ children, className, itemClassName }: { children: Reac
   );
 }
 
+/**
+ * Vurgulu KPI kartı (kitin "Ciro" kartı): mor degrade, mor parıltı; içindeki mürekkep, ikincil metin, kuyu ve iz
+ * belirteçleri beyaz tonlara döner. Koyu temada düz ana eylem moru (beyaz yazı 4,59).
+ */
+export const ACCENT_CARD =
+  "bg-linear-135 from-primary to-accent-hover text-white shadow-glow dark:bg-none dark:bg-primary dark:shadow-none " +
+  "[--color-ink:#ffffff] [--color-ink-soft:rgb(255_255_255/0.92)] [--color-ink-mute:rgb(255_255_255/0.84)] [--color-ink-quiet:rgb(255_255_255/0.72)] " +
+  "[--color-ink-faint:rgb(255_255_255/0.7)] [--color-sunken:rgb(255_255_255/0.16)] [--color-panel-deep:rgb(255_255_255/0.28)]";
+
 const STAT_TONE = {
   default: "text-ink",
   good: "text-good",
@@ -103,7 +112,7 @@ export function Figure({ children }: { children: ReactNode }) {
 }
 
 /**
- * AkmanOS büyüme rozeti: olumlu limon, olumsuz kırmızı, nötr gri. Koyu temada tam yuvarlak koyu hap (#2B2928), beyaz
+ * Kitin delta rozeti (↑ 4,2% yeşil / ↓ 19% kırmızı): açık zemin, koyu ton yazı, nötr gri. Koyu temada tam yuvarlak koyu hap (#2B2928), beyaz
  * yazı ve başında renkli ▲ / ▼ (renk tek başına anlam taşımaz). `marker={false}`: metin zaten ok taşıyor (Kıyas: "↑ +%12,4"),
  * koyuda yalnız metin renklenir.
  */
@@ -113,8 +122,8 @@ export function GrowthPill({ value, children, marker = true }: { value: number; 
   return (
     <span
       className={cn(
-        "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular",
-        neutral ? "bg-surface text-ink-mute" : up ? "bg-lime text-good-ink" : "bg-bad-soft text-bad",
+        "shrink-0 rounded-full px-2 py-0.5 text-[11px] leading-4 font-semibold tabular",
+        neutral ? "bg-sunken text-ink-mute" : up ? "bg-good-soft text-good-ink" : "bg-bad-soft text-bad-ink",
         "dark:inline-flex dark:items-center dark:gap-1 dark:bg-surface dark:px-2.5 dark:font-medium",
         neutral ? "dark:text-ink-mute" : marker ? "dark:text-ink" : up ? "dark:text-good" : "dark:text-bad",
       )}
@@ -130,7 +139,8 @@ export function GrowthPill({ value, children, marker = true }: { value: number; 
 }
 
 /**
- * AkmanOS "Statistic Cards" karosu: kenarlıklı beyaz ikon kutusu, etiket, büyük rakam, (isteğe bağlı) büyüme rozeti.
+ * KPI kartı (kitin KPI kartı): beyaz kart, yuvarlak gri ikon kuyusu, etiket, büyük rakam (24–28px / 600), (isteğe
+ * bağlı) delta rozeti.
  * `children` verilirse rakamın altına (ör. ilerleme çubuğu) eklenir. `compact`: telefonda (sm altı) iki sütunlu
  * karo ızgaraları için daha sıkı iç boşluk.
  */
@@ -148,6 +158,7 @@ export function Stat({
   badge,
   suffix,
   compact,
+  accent,
 }: {
   label: ReactNode;
   value: ReactNode;
@@ -167,11 +178,20 @@ export function Stat({
   suffix?: ReactNode;
   /** Telefonda sıkı karo (iki sütunlu ızgaralar) */
   compact?: boolean;
+  /**
+   * Ekranın tek vurgusu (kit: en önemli KPI, ör. ciro): mor degrade kart, beyaz yazı. Ekranda ana eylem düğmesi varsa
+   * verilmez. Mürekkep belirteçleri kartın içinde beyaza döner (ⓘ ve rozet de).
+   */
+  accent?: boolean;
 }) {
   return (
-    <div data-component="statistic-cards" className={cn("flex flex-col gap-3 rounded-2xl bg-panel p-3.5", compact && "max-sm:gap-2 max-sm:p-3", className)}>
+    <div
+      data-component="statistic-cards"
+      data-accent={accent || undefined}
+      className={cn("flex flex-col gap-3 rounded-card bg-panel p-4 sm:p-5", accent && ACCENT_CARD, compact && "max-sm:gap-2 max-sm:p-3", className)}
+    >
       {icon ? (
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-line-strong bg-surface text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunken text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]">
           {icon}
         </span>
       ) : null}
@@ -183,7 +203,7 @@ export function Stat({
         </p>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           {/* Koyu temada rakam ince-normal ağırlıkta ve biraz büyük; kuruş küçük ve soluk (Figure) */}
-          <span className={cn("text-xl font-semibold tracking-tight tabular sm:text-2xl dark:text-[1.375rem] dark:font-normal dark:tracking-[-0.025em] sm:dark:text-[1.875rem]", STAT_TONE[tone])}>
+          <span className={cn("text-xl font-semibold tracking-tight tabular sm:text-[26px] sm:leading-8 dark:text-[1.375rem] dark:font-normal dark:tracking-[-0.025em] sm:dark:text-[1.875rem]", STAT_TONE[tone])}>
             <Figure>{value}</Figure>
           </span>
           {suffix ? <span className="text-sm text-ink-mute">{suffix}</span> : null}
@@ -205,7 +225,7 @@ export function Progress({
   tone?: "coffee" | "green" | "amber" | "red" | "ink";
   className?: string;
 }) {
-  const color = { coffee: "bg-brass-500", green: "bg-good", amber: "bg-brass-500", red: "bg-bad", ink: "bg-ink" }[tone];
+  const color = { coffee: "bg-brass-500", green: "bg-success", amber: "bg-brass-500", red: "bg-bad", ink: "bg-ink" }[tone];
   return (
     <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-panel-deep", className)}>
       <div className={cn("h-full rounded-full transition-all duration-500", color)} style={{ width: `${Math.max(0, Math.min(100, value * 100))}%` }} />
@@ -262,7 +282,7 @@ export function SegmentStrip({
   /** Çubukların altına kısa etiketleri yaz */
   showLabels?: boolean;
 }) {
-  const color = { good: "bg-[#22c55e] dark:bg-good", bad: "bg-[#ef4444] dark:bg-bad", warn: "bg-[#eab308] dark:bg-warn", empty: "bg-panel-deep" };
+  const color = { good: "bg-success", bad: "bg-bad", warn: "bg-brass-500 dark:bg-warn", empty: "bg-panel-deep" };
   return (
     <div data-component="system-status-page" className={className}>
       <ul className="flex h-8 gap-[3px]">
@@ -273,7 +293,7 @@ export function SegmentStrip({
             className={cn(
               "flex-1 rounded-[3px] transition-opacity hover:opacity-75",
               color[s.tone],
-              activeKey === s.key && "ring-2 ring-ink ring-offset-2 ring-offset-panel",
+              activeKey === s.key && "ring-2 ring-ink ring-offset-2 ring-offset-card",
             )}
           >
             <span className="sr-only">{s.label}</span>

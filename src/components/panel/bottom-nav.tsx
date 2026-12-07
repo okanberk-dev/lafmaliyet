@@ -196,7 +196,7 @@ export function BottomNav({
                   ) : null}
                   {/* Koyu temada etkin sekme beyaz hap, ikonu koyu (docs/KOYU-TEMA.md) */}
                   {/* Asistan sekmesi: parıltı simgesi marka renginde (masaüstündeki düğmeyle aynı), başka süs yok */}
-                  <span className={cn("relative z-10", item.action === "assistant" && "text-brand-500", on && item.action !== "assistant" && "dark:text-on-solid")}>
+                  <span className={cn("relative z-10", item.action === "assistant" && "text-accent", on && item.action !== "assistant" && "dark:text-on-solid")}>
                     <Icon icon={item.icon} size="lg" />
                   </span>
                   {showBadge ? (
@@ -220,7 +220,7 @@ export function BottomNav({
               </>
             );
             const cls = cn(
-              "flex h-full w-full cursor-pointer flex-col items-center justify-center gap-1 outline-none transition-colors select-none focus-visible:ring-2 focus-visible:ring-foreground/30 focus-visible:ring-inset",
+              "flex h-full w-full cursor-pointer flex-col items-center justify-center gap-1 outline-none transition-colors select-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset",
               on ? "text-foreground" : "text-chart-muted active:text-foreground",
             );
             const label = showBadge ? `${item.label}, ${overdue} gecikmiş ödeme` : showOrders ? `${item.label}, ${openOrders} açık` : item.label;

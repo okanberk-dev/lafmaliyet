@@ -156,7 +156,7 @@ export function RequestDialog({
               return (
                 <li key={i.id}>
                   <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3.5 py-2">
-                    <input type="checkbox" checked={ids.has(i.id)} onChange={() => toggle(i.id)} className="size-4 shrink-0 cursor-pointer rounded accent-ink pointer-coarse:size-5" />
+                    <input type="checkbox" checked={ids.has(i.id)} onChange={() => toggle(i.id)} className="size-4 shrink-0 cursor-pointer rounded accent-accent pointer-coarse:size-5" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm text-ink tabular">
                         {dateTR(i.date)}
@@ -198,7 +198,7 @@ export function RequestDialog({
               {credits.map((i) => (
                 <li key={i.id}>
                   <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3.5 py-2">
-                    <input type="checkbox" checked={ids.has(i.id)} onChange={() => toggle(i.id)} className="size-4 shrink-0 cursor-pointer rounded accent-ink pointer-coarse:size-5" />
+                    <input type="checkbox" checked={ids.has(i.id)} onChange={() => toggle(i.id)} className="size-4 shrink-0 cursor-pointer rounded accent-accent pointer-coarse:size-5" />
                     <span className="min-w-0 flex-1 text-sm text-ink tabular">
                       {dateTR(i.date)}
                       {i.invoiceNo ? <span className="text-ink-mute"> · {i.invoiceNo}</span> : null}
@@ -229,7 +229,7 @@ export function RequestDialog({
                           return next;
                         })
                       }
-                      className="size-4 shrink-0 cursor-pointer rounded accent-ink pointer-coarse:size-5"
+                      className="size-4 shrink-0 cursor-pointer rounded accent-accent pointer-coarse:size-5"
                     />
                     <span className="min-w-0 flex-1 text-sm text-ink tabular">
                       {dateTR(p.date)}
@@ -245,7 +245,7 @@ export function RequestDialog({
 
         {accountCredit > 0.005 ? (
           <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl bg-surface px-3.5 py-2 ring-1 ring-line-strong">
-            <input type="checkbox" checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} className="size-4 shrink-0 cursor-pointer rounded accent-ink pointer-coarse:size-5" />
+            <input type="checkbox" checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} className="size-4 shrink-0 cursor-pointer rounded accent-accent pointer-coarse:size-5" />
             <span className="min-w-0 flex-1 text-sm text-ink">Hesaptaki ödeme</span>
             <span className="shrink-0 text-sm font-medium text-good tabular">−{money(accountCredit)}</span>
           </label>

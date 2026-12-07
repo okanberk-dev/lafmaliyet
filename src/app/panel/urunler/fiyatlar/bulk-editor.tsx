@@ -879,7 +879,7 @@ function PreviewTable({ rows, target, onToggle, onOverride, hasBasis }: RowsProp
                   <label className={cn("flex items-start gap-2.5", p.blocked || p.unchanged ? "cursor-default" : "cursor-pointer")}>
                     <input
                       type="checkbox"
-                      className="mt-1 size-4 shrink-0 cursor-pointer rounded accent-ink disabled:cursor-default"
+                      className="mt-1 size-4 shrink-0 cursor-pointer rounded accent-accent disabled:cursor-default"
                       checked={!p.excluded && !p.blocked && !p.unchanged}
                       disabled={!!p.blocked || p.unchanged}
                       onChange={() => onToggle(p.id)}
@@ -960,7 +960,7 @@ function PreviewCards({ rows, target, onToggle, onOverride }: RowsProps) {
             <label className={cn("flex size-11 shrink-0 items-center justify-center", p.blocked || p.unchanged ? "cursor-default" : "cursor-pointer")}>
               <input
                 type="checkbox"
-                className="size-5 cursor-pointer rounded accent-ink disabled:cursor-default"
+                className="size-5 cursor-pointer rounded accent-accent disabled:cursor-default"
                 checked={!p.excluded && !p.blocked && !p.unchanged}
                 disabled={!!p.blocked || p.unchanged}
                 onChange={() => onToggle(p.id)}

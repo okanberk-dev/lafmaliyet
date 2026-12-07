@@ -39,14 +39,14 @@ export function ChecklistTasks({ tasks, laterLabel }: { tasks: MonthTask[]; late
               <Link
                 href={t.href}
                 className={cn(
-                  "group flex h-full items-start gap-2.5 rounded-xl bg-surface px-3 py-2.5 ring-1 ring-line transition-shadow outline-none hover:shadow-lift hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-ink/30",
+                  "group flex h-full items-start gap-2.5 rounded-2xl bg-surface px-3 py-2.5 ring-1 ring-line transition-shadow outline-none hover:shadow-lift hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent/50",
                   // Tek satır: ikon ve aralıklar biraz daralır, "Açık gün ve POS cirosu" rozetiyle 375px'te tek satıra sığar
                   short && "max-sm:min-h-12 max-sm:items-center max-sm:gap-2.5",
                   next && "ring-2 ring-ink hover:ring-ink",
                 )}
               >
                 <span
-                  className={cn("flex size-7 shrink-0 items-center justify-center rounded-lg [&>svg]:size-4 [&>svg]:stroke-[2]", st.well)}
+                  className={cn("flex size-7 shrink-0 items-center justify-center rounded-full [&>svg]:size-4 [&>svg]:stroke-[2]", st.well)}
                   aria-hidden="true"
                 >
                   {st.icon}
@@ -85,7 +85,7 @@ export function ChecklistTasks({ tasks, laterLabel }: { tasks: MonthTask[]; late
           aria-expanded={more}
           aria-controls={listId}
           onClick={() => setMore((m) => !m)}
-          className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-medium text-ink-mute ring-1 ring-line transition-colors ring-inset hover:bg-ink/[0.04] hover:text-ink sm:hidden"
+          className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-mute ring-1 ring-line transition-colors ring-inset hover:bg-sunken hover:text-ink sm:hidden"
         >
           <ChevronDown size={15} aria-hidden="true" className={cn("motion-safe:transition-transform", more && "rotate-180")} />
           {more ? "Gizle" : `Diğer ${others} iş`}

@@ -157,7 +157,7 @@ export function ChannelCard({ channel, month, report }: { channel: ChannelKey; m
 function InvoiceDetails({ row }: { row: ChannelMonth }) {
   return (
     <details className="group/inv rounded-2xl bg-surface ring-1 ring-line">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-sm font-medium text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-ink/30 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-sm font-medium text-ink outline-none select-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
         Faturalar ({row.invoices.length}) ve kalemler
         <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-ink-quiet transition-transform group-open/inv:rotate-180" />
       </summary>

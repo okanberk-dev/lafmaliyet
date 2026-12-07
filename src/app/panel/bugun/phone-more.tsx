@@ -65,7 +65,7 @@ export function PhoneFoldBar({ folds, link }: { folds: PhoneFold[]; link?: React
             aria-expanded={open.has(f.id)}
             aria-controls={f.id}
             onClick={() => toggle(f.id)}
-            className="relative inline-flex min-h-5 cursor-pointer items-center gap-1 text-[13px] font-semibold text-ink-soft outline-none after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:text-ink focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ink/30"
+            className="relative inline-flex min-h-5 cursor-pointer items-center gap-1 text-[13px] font-semibold text-ink-soft outline-none after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:text-ink focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-accent/50"
           >
             <ChevronDown size={15} aria-hidden="true" className={cn("motion-safe:transition-transform", open.has(f.id) && "rotate-180")} />
             {f.title} <span className="font-normal text-ink-mute tabular">({f.count})</span>

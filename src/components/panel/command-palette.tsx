@@ -143,7 +143,7 @@ export function SearchTrigger({ onClick, compact, className }: { onClick: () => 
         aria-label="Ara"
         aria-haspopup="dialog"
         className={cn(
-          "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-background text-foreground outline-none transition-colors hover:bg-chart-bg focus-visible:ring-2 focus-visible:ring-foreground/30",
+          "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-sunken text-foreground outline-none transition-colors hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50",
           className,
         )}
       >
@@ -158,12 +158,12 @@ export function SearchTrigger({ onClick, compact, className }: { onClick: () => 
       aria-haspopup="dialog"
       aria-keyshortcuts="Meta+K Control+K"
       className={cn(
-        "inline-flex h-11 min-h-11 w-full cursor-pointer items-center gap-2 rounded-2xl bg-chart-metric-bg px-3 text-sm outline-none transition-colors hover:bg-chart-bg focus-visible:ring-2 focus-visible:ring-foreground/30",
+        "inline-flex h-10 min-h-10 w-full cursor-pointer items-center gap-2 rounded-full bg-sunken px-3.5 text-sm outline-none transition-colors hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 pointer-coarse:h-11",
         className,
       )}
     >
-      <Search className="size-4 shrink-0 text-chart-muted" strokeWidth={1.75} aria-hidden />
-      <span className="min-w-0 flex-1 truncate text-left text-chart-muted">Ekran, ürün, hammadde</span>
+      <Search className="size-4 shrink-0 text-ink-mute" strokeWidth={1.75} aria-hidden />
+      <span className="min-w-0 flex-1 truncate text-left text-ink-mute">Ekran, ürün, hammadde</span>
       <CommandPaletteKbd className="shrink-0 normal-case pointer-coarse:hidden">{kbd}</CommandPaletteKbd>
     </button>
   );

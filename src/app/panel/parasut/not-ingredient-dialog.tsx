@@ -60,7 +60,7 @@ export function NotIngredientDialog({
               reason === r ? "bg-surface ring-ink/40" : "hover:bg-surface/60",
             )}
           >
-            <input type="radio" name="neden" value={r} checked={reason === r} onChange={() => setReason(r)} className="mt-1 size-4 accent-ink pointer-coarse:size-5" />
+            <input type="radio" name="neden" value={r} checked={reason === r} onChange={() => setReason(r)} className="mt-1 size-4 accent-accent pointer-coarse:size-5" />
             <span className="min-w-0">
               <span className="block text-sm font-medium text-ink">{REASON_LABEL[r]}</span>
               <span className="block text-xs leading-5 text-ink-mute">{REASON_HINT[r]}</span>

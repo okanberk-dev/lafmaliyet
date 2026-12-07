@@ -609,7 +609,7 @@ export function SupplierClient({
         checked={selected.has(r.id)}
         onChange={() => toggle(r.id)}
         aria-label={`${dateTR(r.date)}${r.invoiceNo ? ` ${r.invoiceNo}` : ""} faturasını seç`}
-        className="size-4 cursor-pointer rounded accent-ink pointer-coarse:size-5"
+        className="size-4 cursor-pointer rounded accent-accent pointer-coarse:size-5"
       />
     </label>
   );

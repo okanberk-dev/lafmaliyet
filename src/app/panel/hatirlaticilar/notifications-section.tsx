@@ -173,8 +173,8 @@ export function NotificationsSection({
     // Yüzen "Ekle" bu bölümün üstüne gelince çekilir ("Adres ekle" ile yanyana iki "Ekle" olmasın)
     <section {...FAB_AVOID} id={SECTION_ID} className={cn("@container scroll-mt-20 rounded-3xl bg-panel", className)} aria-label="E-posta bildirimleri">
       <details ref={detailsRef} className="group/n">
-        <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 rounded-3xl px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ink/30 sm:px-5 [&::-webkit-details-marker]:hidden">
-          <span className="relative flex size-10 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-surface text-ink" aria-hidden="true">
+        <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 rounded-3xl px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:px-5 [&::-webkit-details-marker]:hidden">
+          <span className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-sunken text-ink" aria-hidden="true">
             <Mail size={18} strokeWidth={1.75} />
             <span className={cn("absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-panel", ready ? "bg-good" : enabled ? "bg-brass-500" : "bg-ink-quiet")} />
           </span>
@@ -334,7 +334,7 @@ export function NotificationsSection({
           </div>
 
           <details className="group rounded-2xl bg-surface ring-1 ring-line">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ink/30 [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">
                 <span className="block text-sm font-medium text-ink">Gönderim ayarları</span>
                 <span className="block text-xs text-ink-mute">

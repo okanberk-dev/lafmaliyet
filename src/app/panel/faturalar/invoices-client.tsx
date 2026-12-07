@@ -792,7 +792,7 @@ export function InvoicesClient({
         checked={selectedIds.includes(i.id)}
         onChange={() => toggle(i.id)}
         aria-label={`${splitSupplier(i.supplier).base}, ${dateTR(i.date)} faturasını seç`}
-        className="size-4 cursor-pointer rounded accent-ink pointer-coarse:size-5"
+        className="size-4 cursor-pointer rounded accent-accent pointer-coarse:size-5"
       />
     </label>
   );
@@ -1191,7 +1191,7 @@ export function InvoicesClient({
                           }}
                           onChange={() => selectIds(pageIds, !pageAll)}
                           aria-label={pageAll ? "Bu sayfadaki seçimleri kaldır" : "Bu sayfadaki faturaları seç"}
-                          className="size-4 cursor-pointer rounded accent-ink"
+                          className="size-4 cursor-pointer rounded accent-accent"
                         />
                       </label>
                       <SortButton dir={dirOf("tedarikci")} onClick={() => toggleSort("tedarikci")}>
@@ -1698,7 +1698,7 @@ function CategorySelect({ value, onChange, label }: { value: string; onChange: (
       className={cn(
         // field-sizing: seçili kategorinin genişliği (en uzun seçeneğinki değil)
         "h-7 max-w-full cursor-pointer appearance-none truncate rounded-full border-0 bg-no-repeat py-0 pr-6 pl-2.5 text-[11px] leading-4 font-medium outline-none [field-sizing:content]",
-        "transition-shadow hover:ring-1 hover:ring-ink/25 focus-visible:ring-2 focus-visible:ring-ink/30 pointer-coarse:h-11",
+        "transition-shadow hover:ring-1 hover:ring-ink/25 focus-visible:ring-2 focus-visible:ring-accent/50 pointer-coarse:h-11",
         PILL_TONE[categoryTone(value)],
       )}
       style={{ backgroundImage: CHEVRON, backgroundPosition: "right 8px center", backgroundSize: "12px" }}
@@ -1727,7 +1727,7 @@ function ConfirmPill({ onClick, label, size = "md" }: { onClick: () => void; lab
       aria-label={label}
       title="Kategori doğru: onayla"
       className={cn(
-        "relative inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-surface font-medium text-ink ring-1 ring-ink/20 transition-shadow ring-inset hover:ring-ink/45 focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none",
+        "relative inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-surface font-medium text-ink ring-1 ring-ink/20 transition-shadow ring-inset hover:ring-ink/45 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
         size === "md" ? "h-9 pr-3 pl-2.5 text-[13px] before:absolute before:-inset-1 before:content-['']" : "h-6 pr-2 pl-1.5 text-[11px] pointer-coarse:h-11 pointer-coarse:px-3",
       )}
     >

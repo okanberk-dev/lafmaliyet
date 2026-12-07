@@ -109,7 +109,7 @@ test("bildirim karosu sunucuda / ilk çizimde: süs karo, çizilecek işaret, d�
   const load = async () => (await import("../src/components/ui/toast-icon")).ToastIcon;
   const ok = await html(load, { type: "success" });
   assert.match(ok, /^<span class="sr-only">Tamam: <\/span><span aria-hidden="true" data-slot="toast-icon" data-type="success"/);
-  assert.match(ok, /class="[^"]*\bsize-9\b[^"]*rounded-\[11px\]/);
+  assert.match(ok, /class="[^"]*\bsize-9\b[^"]*rounded-full/);
   assert.match(ok, /<path d="M6 12.5l4 4 8-9" pathLength="1" data-draw=""/);
   const err = await html(load, { type: "error" });
   assert.equal(err.match(/data-draw=""/g)?.length, 2, "✕ iki çizgi");
@@ -132,11 +132,11 @@ test("bildirim kartı: her toast.* çağrısı karoyu sonner'ın icons'ıyla al�
   assert.doesNotMatch(read("package.json"), /figma-squircle|@radix-ui\/react-slot/);
 });
 
-test("bildirim kartının biçimi: 21 px köşe (karo 11 + dolgu 10), panelin gölgesi, hareket azaltmada işaret çizili ve duruk", () => {
+test("bildirim kartının biçimi: 28 px köşe (yuvarlak karo 18 + dolgu 10), panelin gölgesi, hareket azaltmada işaret çizili ve duruk", () => {
   const css = read("src/app/globals.css");
   const card = css.slice(css.indexOf("/* ── Bildirim kartı"), css.indexOf("/* ── Bildirim balonları"));
   assert.ok(card.length > 0);
-  assert.match(card, /\[data-sonner-toast\]\[data-styled="true"\] \{\s*gap: 12px;\s*padding: 10px 14px 10px 10px;\s*border-radius: 21px;\s*box-shadow: var\(--shadow-lift\);/);
+  assert.match(card, /\[data-sonner-toast\]\[data-styled="true"\] \{\s*gap: 12px;\s*padding: 10px 14px 10px 10px;\s*border-radius: 28px;\s*box-shadow: var\(--shadow-lift\);/);
   assert.match(card, /\[data-icon\] \{\s*width: 36px;\s*height: 36px;/);
   assert.match(card, /\[data-description\] \{[^}]*color: var\(--color-ink-mute\);/);
   assert.match(card, /@keyframes laf-toast-draw \{\s*to \{\s*stroke-dashoffset: 0;/);

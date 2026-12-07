@@ -21,10 +21,9 @@ import {
 
 import { num, pct, tl, tlUnit } from "@/lib/format";
 
-// AkmanOS renklerinden doğrulanmış kategorik sıra (dataviz/validate_palette.js, beyaz ve #f4f4f5 zemin, tüm çiftler):
-// 1 mavi #2563eb (ciro) · 2 turuncu #e8590c (gider) · 3 yeşil #16a34a (kâr). Yeşil–turuncu renk körlüğünde 6.8 ΔE:
-// bu yüzden seriler ayrıca işaret türüyle (sütun / çizgi), lejant ve ipucuyla ayrılır.
-// Renkler globals.css değişkenlerinden (--viz-*): açık temada yukarıdaki değerler, koyu temada buz mavisi #BCE1FF,
+// AsilPOS kitinin grafik sırası: 1 vurgu moru #6d3bf5 (ciro) · 2 mürekkep #16141f (gider) · 3 yeşil #30a46c (kâr).
+// Seriler ayrıca işaret türüyle (sütun / çizgi), lejant ve ipucuyla ayrılır; yalnız renge yaslanılmaz.
+// Renkler globals.css değişkenlerinden (--viz-*): açık temada yukarıdaki değerler, koyu temada mor #8B6CFF,
 // mavi-gri #7E8FA3, yeşil #72D6A3; ızgara çok soluk, eksen yazısı küçük gri (docs/KOYU-TEMA.md). SVG özniteliği ve
 // satır içi stil var(--…) okur; renkle hesap yapan yer (ör. "#rrggbb" + saydamlık) bunları kullanmasın.
 export const SERIES = ["var(--viz-1)", "var(--viz-2)", "var(--viz-3)"] as const;

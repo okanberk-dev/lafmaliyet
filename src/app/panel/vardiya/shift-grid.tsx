@@ -139,7 +139,7 @@ function DayPicker({ days, today, value, onChange }: { days: readonly string[]; 
             data-day={i}
             onClick={() => onChange(i)}
             className={cn(
-              "flex h-12 min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl text-[11px] leading-4 font-medium ring-1 transition-colors ring-inset focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none",
+              "flex h-12 min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl text-[11px] leading-4 font-medium ring-1 transition-colors ring-inset focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
               on ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-mute ring-line-strong",
             )}
           >
@@ -415,7 +415,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
               title={c.title}
               onClick={() => setText(r.ref, i, chosen === c.key ? "" : c.text)}
               className={cn(
-                "flex cursor-pointer items-center justify-center rounded-lg text-[13px] font-semibold ring-1 transition-colors ring-inset focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none",
+                "flex cursor-pointer items-center justify-center rounded-lg text-[13px] font-semibold ring-1 transition-colors ring-inset focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
                 big ? "size-11" : "size-7 pointer-coarse:size-10",
                 chosen === c.key ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-mute ring-line-strong hover:text-ink hover:ring-ink/30",
               )}

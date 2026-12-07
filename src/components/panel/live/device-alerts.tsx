@@ -271,7 +271,7 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
         </Button>
         {/* Dört ipucu tek açılırda, metinler aynen (docs/planlar/ux-sade.md H5, §9 #25): dört gri kutu yerine */}
         <details className="group/tips">
-          <summary className="relative inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-[13px] font-medium text-ink-soft underline decoration-current/40 underline-offset-2 outline-none select-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ink/30 [&::-webkit-details-marker]:hidden">
+          <summary className="relative inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-[13px] font-medium text-ink-soft underline decoration-current/40 underline-offset-2 outline-none select-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
             Ses ve bildirim ipuçları ({tips.length})
             <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className="size-3.5 motion-safe:transition-transform group-open/tips:rotate-180" />
           </summary>

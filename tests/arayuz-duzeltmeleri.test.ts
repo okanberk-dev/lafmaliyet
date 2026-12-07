@@ -279,7 +279,7 @@ test("reçete önerisi: öteki satırlardaki malzeme seçicide 'reçetede var' d
 });
 
 test("küçük gri metin kart zemininde AA'yı geçer; personel ortam değişkeni adı görmez", () => {
-  assert.match(read("src/app/globals.css"), /--color-ink-mute: #6b6b74;/);
+  assert.match(read("src/app/globals.css"), /--color-ink-mute: #6b6a75;/);
   const board = read("src/app/panel/siparisler/orders-board.tsx");
   assert.doesNotMatch(board, /bağlantısı kurulmadı \(KARAOKE_SYNC_SECRET\)/);
   assert.doesNotMatch(board, /toast\.error\("laffogato\.net bağlantısı kurulmamış \(KARAOKE_SYNC_SECRET\)"\)/);
@@ -345,7 +345,8 @@ test("karaoke şeridi (SB-03): kabuk şerit kadar iner; zil, çekmece, arama pal
 
   // Masaüstünde zilin penceresi kenar çubuğundan şeridin bulunduğu yere taşar: zil açıkken kenar çubuğu şeridin üstüne çıkar
   assert.match(menu, /data-component="notification-dropdown"\s+data-open=\{open \|\| undefined\}/);
-  const raised = Number(sidebar.match(/<div className="no-print fixed inset-y-0 left-0 z-30 [^"]*has-\[\[data-component=notification-dropdown\]\[data-open\]\]:z-\[(\d+)\]/)?.[1]);
+  // Kenar çubuğu (AsilPOS kiti) yüzen kart: şeridin altından 12px boşlukla başlar
+  const raised = Number(sidebar.match(/<div className="no-print fixed top-\[calc\(var\(--alarm-h\)\+0\.75rem\)\] bottom-3 left-3 z-30 [^"]*has-\[\[data-component=notification-dropdown\]\[data-open\]\]:z-\[(\d+)\]/)?.[1]);
   assert.ok(raised > bannerZ, String(raised));
 
   // Arama paleti (z-61) ve İçeriğe geç şeridin altından başlar

@@ -35,7 +35,7 @@ export function HistoryList({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none max-lg:h-11 max-lg:text-[14px] pointer-coarse:h-11"
+          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:text-[14px] pointer-coarse:h-11"
         >
           <ArrowLeft className="size-3.5 max-lg:size-4" aria-hidden="true" /> Sohbete dön
         </button>
@@ -49,7 +49,7 @@ export function HistoryList({
                 onClick={() => onOpen(c)}
                 disabled={disabled}
                 aria-current={c.id === activeId ? "true" : undefined}
-                className="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col items-start justify-center rounded-lg px-1.5 py-2 text-left hover:bg-panel focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none disabled:opacity-50"
+                className="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col items-start justify-center rounded-lg px-1.5 py-2 text-left hover:bg-panel focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50"
               >
                 <span className={cn("w-full truncate text-[14px] leading-5 text-ink max-lg:text-[16px] max-lg:leading-6", c.id === activeId && "font-semibold")}>{c.title}</span>
                 <span className="text-[12px] leading-4 text-ink-mute max-lg:text-[13px] max-lg:leading-5">
@@ -61,7 +61,7 @@ export function HistoryList({
                 onClick={() => onDelete(c)}
                 aria-label={`Sil: ${c.title}`}
                 title="Sil"
-                className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-mute hover:bg-panel hover:text-bad-ink focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none max-lg:size-11 pointer-coarse:size-11"
+                className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-mute hover:bg-panel hover:text-bad-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:size-11 pointer-coarse:size-11"
               >
                 <Trash2 className="size-4" aria-hidden="true" />
               </button>

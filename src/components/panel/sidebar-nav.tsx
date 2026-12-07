@@ -98,7 +98,7 @@ function SubList({ open, children }: { open: boolean; children: ReactNode }) {
       className="overflow-hidden"
     >
       {/* Kapalı grubun bağlantıları sekmeyle ve ekran okuyucuyla da ulaşılmaz */}
-      <div ref={ref} inert={!open} className="flex flex-col gap-0.5 py-0.5 pr-1 pl-8">
+      <div ref={ref} inert={!open} className="flex flex-col gap-0.5 py-0.5 pr-0 pl-8">
         {children}
       </div>
     </motion.div>
@@ -143,14 +143,16 @@ export function SidebarNav({ items, pathname, label = "Sayfalar" }: { items: Nav
   const isOpen = (id: string) => toggled[id] ?? id === activeParent;
   const scrollBox = useRef<HTMLDivElement>(null);
   useRevealActive(scrollBox, pathname);
-  const lit = (key: string, active: boolean) => navLit(key, active, hovered ?? focused);
+  // Kitin menü öğesi (DESIGN.md §5.3): üzerine gelince gri hap (fareyi izleyen tek vurgu), etkin sayfa koyu hap ve
+  // beyaz yazı. Etkin satırın kendi zemini olduğu için gri vurgu yalnız öteki satırlarda görünür.
+  const lit = (key: string, active: boolean) => !active && navLit(key, false, hovered ?? focused);
 
   const highlight = (rounded: string) => (
     <motion.span
       layoutId="panel-nav-highlight"
       aria-hidden="true"
       transition={reduce ? { duration: 0 } : SPRING_SWAP}
-      className={cn("pointer-events-none absolute inset-0 bg-chart-bg", rounded)}
+      className={cn("pointer-events-none absolute inset-0 bg-sunken", rounded)}
     />
   );
   const point = (key: string) => ({
@@ -162,11 +164,11 @@ export function SidebarNav({ items, pathname, label = "Sayfalar" }: { items: Nav
     },
     onBlur: () => setFocused((f) => (f === key ? null : f)),
   });
-  const tile = (icon: NavNode["icon"], strong: boolean) => (
+  const tile = (icon: NavNode["icon"], strong: boolean, onDark = false) => (
     <span
       className={cn(
-        "relative z-10 flex size-8 shrink-0 items-center justify-center rounded-lg bg-chart-card-bg transition-colors",
-        strong ? "text-foreground" : "text-chart-muted",
+        "relative z-10 flex size-7 shrink-0 items-center justify-center transition-colors",
+        onDark ? "text-on-solid" : strong ? "text-ink" : "text-ink-mute",
       )}
     >
       <Icon icon={icon} size="sm" />
@@ -175,11 +177,11 @@ export function SidebarNav({ items, pathname, label = "Sayfalar" }: { items: Nav
 
   return (
     <nav aria-label={label} className="flex min-h-0 flex-1 flex-col gap-3">
-      <p className="shrink-0 px-2 text-[0.65rem] font-medium tracking-wide text-chart-muted uppercase">{label}</p>
+      <p className="shrink-0 px-3 text-[0.65rem] font-medium tracking-wide text-ink-mute uppercase">{label}</p>
       <div ref={scrollBox} className="sidebar-nav-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <LayoutGroup id={`panel-nav${groupId}`}>
           {/* Fare listeden çıkınca vurgu etkin sayfaya döner; satır aralarındaki 2px boşlukta zıplamaz */}
-          <ul onPointerLeave={() => setHovered(null)} className="flex flex-col gap-0.5 rounded-2xl bg-chart-metric-bg p-1.5">
+          <ul onPointerLeave={() => setHovered(null)} className="flex flex-col gap-0.5 pb-1">
             {items.map((item) => {
               const key = `p-${item.id}`;
               if (!item.children) {
@@ -190,10 +192,13 @@ export function SidebarNav({ items, pathname, label = "Sayfalar" }: { items: Nav
                       href={item.href!}
                       aria-current={active ? "page" : undefined}
                       {...point(key)}
-                      className="relative flex h-11 min-h-11 w-full items-center gap-2 rounded-xl pr-2.5 pl-2 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-foreground/20"
+                      className={cn(
+                        "relative flex h-10 min-h-10 w-full items-center gap-2.5 rounded-full pr-3 pl-2.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 pointer-coarse:h-11",
+                        active ? "bg-ink text-on-solid" : "text-ink",
+                      )}
                     >
-                      {lit(key, active) ? highlight("rounded-xl") : null}
-                      {tile(item.icon, active)}
+                      {lit(key, active) ? highlight("rounded-full") : null}
+                      {tile(item.icon, active, active)}
                       <span className={cn("relative z-10 min-w-0 flex-1 truncate", active ? "font-semibold" : "font-medium")}>{item.label}</span>
                       {item.badge === "orders" ? <OrdersNavBadge className="relative z-10" /> : null}
                       <PendingMark className="relative z-10" />
@@ -207,23 +212,29 @@ export function SidebarNav({ items, pathname, label = "Sayfalar" }: { items: Nav
               const activeChild = activeChildOf(item.children, pathname);
               return (
                 <li key={item.id} className="flex flex-col">
-                  <div className="relative flex h-11 min-h-11 w-full items-stretch rounded-xl" {...point(key)}>
-                    {lit(key, parentActive && !open) ? highlight("rounded-xl") : null}
+                  <div
+                    className={cn("relative flex h-10 min-h-10 w-full items-stretch rounded-full transition-colors pointer-coarse:h-11", parentActive && !open && "bg-ink")}
+                    {...point(key)}
+                  >
+                    {lit(key, parentActive && !open) ? highlight("rounded-full") : null}
                     {/* Düğme satırın tamamını kaplar (44px): üst ve alt kenara dokunmak da grubu açar */}
                     <button
                       type="button"
                       onClick={() => setToggled((t) => ({ ...t, [item.id]: !open }))}
                       aria-expanded={open}
-                      className="relative z-10 flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-xl pr-2.5 pl-2 text-left text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-foreground/20"
+                      className={cn(
+                        "relative z-10 flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-full pr-2 pl-2.5 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
+                        parentActive && !open ? "text-on-solid" : "text-ink",
+                      )}
                     >
-                      {tile(item.icon, parentActive)}
+                      {tile(item.icon, parentActive, parentActive && !open)}
                       <span className="min-w-0 flex-1 truncate">{item.label}</span>
                       {/* Kapalı grupta alt satırın sayısı (yöneticide Kafe › Siparişler) başlıkta görünür */}
                       {!open && item.children.some((c) => c.badge === "orders") ? <OrdersNavBadge /> : null}
                       <motion.span
                         animate={{ rotate: open ? 90 : 0 }}
                         transition={reduce ? { duration: 0 } : SPRING_SWAP}
-                        className="flex size-7 shrink-0 items-center justify-center text-chart-muted"
+                        className={cn("flex size-7 shrink-0 items-center justify-center", parentActive && !open ? "text-on-solid/70" : "text-ink-mute")}
                       >
                         <ChevronRight className="size-4" strokeWidth={1.75} aria-hidden />
                       </motion.span>
@@ -241,13 +252,12 @@ export function SidebarNav({ items, pathname, label = "Sayfalar" }: { items: Nav
                           tabIndex={open ? undefined : -1}
                           {...point(ck)}
                           className={cn(
-                            "relative flex h-9 min-h-9 items-center rounded-lg px-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-foreground/20 pointer-coarse:h-11",
-                            active ? "font-medium text-foreground" : "text-chart-muted hover:text-foreground",
+                            "relative flex h-9 min-h-9 items-center rounded-full px-3 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 pointer-coarse:h-11",
+                            active ? "bg-ink font-medium text-on-solid" : "text-ink-mute hover:text-ink",
                           )}
                         >
-                          {lit(ck, active) ? highlight("rounded-lg") : null}
-                          {/* Soldaki girintide, üst öğenin karosu hizasında: etkin sayfanın noktası, beklerken halka */}
-                          {active ? <span aria-hidden="true" className="pointer-events-none absolute top-1/2 -left-2.5 size-1 -translate-y-1/2 rounded-full bg-foreground" /> : null}
+                          {lit(ck, active) ? highlight("rounded-full") : null}
+                          {/* Soldaki girintide, üst öğenin ikonu hizasında: beklerken halka (etkin alt sayfa koyu hap) */}
                           <PendingMark className="absolute top-1/2 -left-[15px] -translate-y-1/2" />
                           <span className="relative z-10 min-w-0 flex-1 truncate">{child.label}</span>
                           {child.badge === "orders" ? <OrdersNavBadge className="relative z-10" /> : null}

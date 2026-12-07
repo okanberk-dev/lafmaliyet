@@ -60,7 +60,7 @@ export function BelgeOnizlemeKarti({
   return (
     <section aria-label="Belge önizlemesi" className="rounded-2xl bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:text-[14px]" data-component="belge-onizleme">
       <div className="flex items-start gap-2">
-        <FileText className="mt-0.5 size-4 shrink-0 text-brand-500" aria-hidden="true" />
+        <FileText className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <h3 className="text-[14px] leading-5 font-semibold text-ink max-sm:text-[15px]">{o.okundu ? "Belge okundu" : "Belge okunamadı"}</h3>
           <p className="mt-0.5 text-[12px] leading-4 text-ink-mute max-sm:text-[13px]">Önizleme; kaydetmek için kart hazırlayıp Onayla&apos;ya basın.</p>
@@ -134,8 +134,8 @@ export function BelgeOnizlemeKarti({
                 onClick={() => onKart(t, { tutar: yazilan, kategori: kategori || null })}
                 className={
                   i === 0
-                    ? "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-[14px] font-semibold text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50 pointer-coarse:min-h-12"
-                    : "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-panel px-3 text-[14px] font-medium text-ink ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none disabled:opacity-50 pointer-coarse:min-h-12"
+                    ? "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-[14px] font-semibold text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50 pointer-coarse:min-h-12"
+                    : "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-panel px-3 text-[14px] font-medium text-ink ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50 pointer-coarse:min-h-12"
                 }
               >
                 {mesgul && i === 0 ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}

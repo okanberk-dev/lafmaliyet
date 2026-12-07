@@ -101,7 +101,7 @@ export function VoiceButton({ value, onChange, onNote, disabled }: { value: stri
       title={listening ? "Dinlemeyi durdur" : "Sesle sor (Türkçe)"}
       data-voice
       className={cn(
-        "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40",
+        "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40",
         listening ? "bg-ink text-on-solid motion-safe:animate-pulse" : "bg-panel text-ink-soft hover:text-ink",
       )}
     >

@@ -237,7 +237,7 @@ const CountRoll = memo(function CountRoll({ value, still = false }: { value: num
 const ProgressIcon = memo(function ProgressIcon({ complete, still = false }: { complete: boolean; still?: boolean }) {
   const reduce = (useCalmMotion() ?? false) || still;
   return (
-    <span aria-hidden="true" className="relative grid size-9 shrink-0 place-items-center rounded-lg border border-line-strong bg-surface">
+    <span aria-hidden="true" className="relative grid size-9 shrink-0 place-items-center rounded-full bg-sunken">
       <AnimatePresence initial={false} mode="popLayout">
         {complete ? (
           <motion.svg
@@ -2398,7 +2398,7 @@ export function StockCountForm({
                 onClick={goNextEmpty}
                 aria-label="Sıradaki sayılmamış kaleme git"
                 title="Sıradaki sayılmamış kaleme git"
-                className="flex h-11 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl bg-surface px-2 text-ink-soft ring-1 ring-line ring-inset transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none"
+                className="flex h-11 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl bg-surface px-2 text-ink-soft ring-1 ring-line ring-inset transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
               >
                 <ArrowDown size={16} aria-hidden="true" />
                 <span className="text-[11px] leading-none font-medium">Sıradaki</span>

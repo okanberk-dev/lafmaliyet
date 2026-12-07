@@ -370,7 +370,7 @@ function RecipeCard({
             </Badge>
           ) : null}
           {canEdit && waiting ? (
-            <Link href="/panel/onaylar" className="no-print mt-1 inline-flex rounded-full focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none">
+            <Link href="/panel/onaylar" className="no-print mt-1 inline-flex rounded-full focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none">
               <Badge tone="amber" dot>
                 {num(waiting)} öneri onay bekliyor
               </Badge>

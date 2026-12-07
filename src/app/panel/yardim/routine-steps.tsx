@@ -24,7 +24,7 @@ export function RoutineSteps({ steps }: { steps: RoutineStep[] }) {
             <Link
               href={r.href}
               className={cn(
-                "group flex h-full flex-col gap-2 rounded-2xl bg-surface p-4 ring-1 ring-line transition-shadow outline-none hover:shadow-lift focus-visible:ring-2 focus-visible:ring-ink/30",
+                "group flex h-full flex-col gap-2 rounded-2xl bg-surface p-4 ring-1 ring-line transition-shadow outline-none hover:shadow-lift focus-visible:ring-2 focus-visible:ring-accent/50",
                 !details && "max-sm:min-h-12 max-sm:justify-center max-sm:py-2.5",
               )}
             >

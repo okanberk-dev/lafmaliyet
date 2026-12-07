@@ -169,7 +169,7 @@ function Fold({ title, children }: { title: string; children: ReactNode }) {
   return (
     <details className="group/f min-w-0">
       {/* relative: kartın içindeki döküm düğmesinin altında kalmaz */}
-      <summary className="relative flex min-h-11 cursor-pointer list-none items-center gap-1 text-[13px] font-medium text-ink-soft underline decoration-current/40 underline-offset-2 outline-none select-none [&::-webkit-details-marker]:hidden focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ink/30">
+      <summary className="relative flex min-h-11 cursor-pointer list-none items-center gap-1 text-[13px] font-medium text-ink-soft underline decoration-current/40 underline-offset-2 outline-none select-none [&::-webkit-details-marker]:hidden focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-accent/50">
         {title}
         <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" className="size-3.5 shrink-0 motion-safe:transition-transform group-open/f:rotate-180" />
       </summary>

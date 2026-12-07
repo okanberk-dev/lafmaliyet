@@ -95,7 +95,7 @@ function Radio({
   return (
     // Karo telefonda 48px (OPTION_TILE); dokunmatik tablette ve karo içindeki yalın seçenekte 44px
     <label className={cn("flex cursor-pointer items-start gap-2.5 text-sm text-ink", bare ? "pointer-coarse:min-h-11" : cn("sm:pointer-coarse:min-h-11", OPTION_TILE))}>
-      <input type="radio" name={name} checked={checked} onChange={onSelect} className="mt-0.5 size-4 shrink-0 cursor-pointer accent-ink pointer-coarse:size-5" />
+      <input type="radio" name={name} checked={checked} onChange={onSelect} className="mt-0.5 size-4 shrink-0 cursor-pointer accent-accent pointer-coarse:size-5" />
       <span className="min-w-0">
         <span className="block">{children}</span>
         {hint ? <span className="mt-0.5 block text-xs text-ink-mute">{hint}</span> : null}
@@ -169,7 +169,7 @@ export function MonthChoiceField({
         <button
           type="button"
           onClick={() => setAdvanced(true)}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-md text-xs font-medium text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none pointer-coarse:min-h-11"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-md text-xs font-medium text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none pointer-coarse:min-h-11"
         >
           Gelişmiş <ChevronDown size={13} aria-hidden="true" />
         </button>
@@ -211,7 +211,7 @@ export function Disclosure({
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl text-left focus-visible:ring-2 focus-visible:ring-ink/25 focus-visible:outline-none",
+          "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl text-left focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
           tile && "min-h-11 rounded-2xl px-3.5 py-3",
           headClassName,
         )}

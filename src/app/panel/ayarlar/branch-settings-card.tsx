@@ -57,7 +57,7 @@ export async function BranchSettingsLinkCard() {
       summary={summary}
       description="Şubede kullanılan özellikler (karaoke, uygulama siparişleri, garson çağır, yemek kartı) ve şubeye göre değişen ayarlar: kasa raporu alıcıları, çalışanların gün sonu e-postası, Paraşüt hesabı, AsilPOS ya da eski kasa bağlantısı, banka POS ve yazarkasa, komisyon kanalları ve çalışma takvimi. Bir şube öbürüyle aynı ayarı kullanabilir; değer tek yerden düzenlenir."
       actions={
-        <ButtonLink href={href} variant="primary">
+        <ButtonLink href={href} variant="dark">
           {selected ? `${selected.name} ayarları` : "Şubeleri aç"} <ChevronRight size={16} />
         </ButtonLink>
       }

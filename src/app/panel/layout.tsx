@@ -40,17 +40,18 @@ async function SidebarWithUser() {
 }
 
 /**
- * AkmanOS "App Shell": solda 17.5rem zinc-100 kenar çubuğu, sağda beyaz içerik. Telefon ve tablette (lg altı) üstte
- * yapışkan çubuk, altta alt menü; içeriğin altında alt menü kadar boşluk bırakılır (globals.css, --mobile-nav-space).
+ * Kitin uygulama kabuğu (DESIGN.md §4): gri sayfa, solda 272px yüzen beyaz kenar çubuğu (kenarlardan 12px), sağda
+ * içerik 32px kenar boşluğuyla, kartlar beyaz. Telefon ve tablette (lg altı) üstte yapışkan çubuk, altta alt menü;
+ * içeriğin altında alt menü kadar boşluk bırakılır (globals.css, --mobile-nav-space).
  */
 export default function PanelLayout({ children }: LayoutProps<"/panel">) {
   return (
-    <div data-component="app-shell" className="min-h-dvh bg-background text-foreground lg:pl-[17.5rem]">
+    <div data-component="app-shell" className="min-h-dvh bg-background text-foreground lg:pl-[284px]">
       {/* Klavyeyle gezinenler için: menüyü atlayıp doğrudan sayfa içeriğine. Karaoke şeridi varken onun altında
           görünür (--alarm-h, globals.css). Telefonda asistanın sayfası açıkken yok (içerik etkisiz; panel-assistant.tsx) */}
       <a
         href="#icerik"
-        className="no-print sr-only in-data-[assistant=sheet]:hidden focus:not-sr-only focus:fixed focus:top-[calc(var(--alarm-h)+0.75rem)] focus:left-3 focus:z-[70] focus:rounded-xl focus:bg-ink focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-on-solid"
+        className="no-print sr-only in-data-[assistant=sheet]:hidden focus:not-sr-only focus:fixed focus:top-[calc(var(--alarm-h)+0.75rem)] focus:left-3 focus:z-[70] focus:rounded-full focus:bg-ink focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-on-solid"
       >
         İçeriğe geç
       </a>
@@ -58,7 +59,7 @@ export default function PanelLayout({ children }: LayoutProps<"/panel">) {
         <SidebarWithUser />
       </Suspense>
       <main id="icerik" tabIndex={-1} className="min-w-0 outline-none">
-        <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {/* Ses yuvası: ses kilitliyken AlertCenter "Sesli uyarılar kapalı" satırını buraya çizer (sayfayla kayar,
               içeriği örtmez; docs/planlar/ux-sade.md §4.6). Boşken yer kaplamaz. */}
           <div id="ses-yuvasi" />

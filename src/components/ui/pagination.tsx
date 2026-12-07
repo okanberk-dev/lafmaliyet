@@ -110,7 +110,7 @@ export function Pagination({
     scrollListTop(nav.current);
   };
   const btn =
-    "flex h-9 min-w-9 cursor-pointer items-center justify-center rounded-xl px-2.5 text-sm font-medium tabular transition-colors disabled:pointer-events-none disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:min-w-11";
+    "flex h-9 min-w-9 cursor-pointer items-center justify-center rounded-full px-2 text-sm font-medium tabular transition-colors disabled:pointer-events-none disabled:opacity-40 pointer-coarse:h-11 pointer-coarse:min-w-11";
   return (
     <nav ref={nav} className={cn("flex flex-wrap items-center justify-between gap-3 px-5 py-4", className)} aria-label="Sayfalama">
       <p className="text-sm text-ink-mute">

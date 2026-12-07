@@ -167,7 +167,7 @@ export function LinkDialog({
   const debtRow = (d: LinkDebt) => (
     <li key={d.id}>
       <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3.5 py-2">
-        <input type="checkbox" checked={chosen.has(d.id)} onChange={() => toggle(d.id)} className="size-4 shrink-0 cursor-pointer rounded accent-ink pointer-coarse:size-5" />
+        <input type="checkbox" checked={chosen.has(d.id)} onChange={() => toggle(d.id)} className="size-4 shrink-0 cursor-pointer rounded accent-accent pointer-coarse:size-5" />
         <span className="min-w-0 flex-1 text-sm">
           <span className="block break-words text-ink">{debtLabel(d)}</span>
           <span className="block text-xs text-ink-mute tabular">{dateTR(d.date)}</span>
@@ -290,7 +290,7 @@ export function LinkDialog({
             {foreign && foreign.id === invoiceId ? (
               foreign.alias ? (
                 <label className="flex cursor-pointer items-start gap-2.5 rounded-2xl bg-panel px-3.5 py-2.5 text-[13px] leading-5 text-ink">
-                  <input type="checkbox" checked={addAlias} onChange={(e) => setAddAlias(e.target.checked)} className="mt-0.5 size-4 shrink-0 cursor-pointer rounded accent-ink pointer-coarse:size-5" />
+                  <input type="checkbox" checked={addAlias} onChange={(e) => setAddAlias(e.target.checked)} className="mt-0.5 size-4 shrink-0 cursor-pointer rounded accent-accent pointer-coarse:size-5" />
                   <span>
                     ‘{foreign.alias.name}’ {supplierName} için diğer ad olsun (o adla {foreign.alias.count} fatura bu tedarikçiye geçer)
                   </span>

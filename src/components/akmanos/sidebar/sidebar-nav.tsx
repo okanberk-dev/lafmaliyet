@@ -163,7 +163,7 @@ export function SidebarNav({
                       onBlur={() => setHoveredKey(null)}
                       className={cn(
                         "relative z-10 flex min-w-0 flex-1 items-center gap-2 text-left text-sm font-medium outline-none",
-                        "text-foreground focus-visible:ring-2 focus-visible:ring-foreground/20",
+                        "text-foreground focus-visible:ring-2 focus-visible:ring-accent/50",
                       )}
                     >
                       {item.icon ? (
@@ -180,7 +180,7 @@ export function SidebarNav({
                       onClick={() => toggleExpanded(item.id)}
                       onFocus={() => setHoveredKey(pageKey)}
                       onBlur={() => setHoveredKey(null)}
-                      className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-md text-chart-muted outline-none focus-visible:ring-2 focus-visible:ring-foreground/20"
+                      className="relative z-10 flex size-7 shrink-0 items-center justify-center rounded-md text-chart-muted outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                     >
                       <motion.span
                         animate={{ rotate: isExpanded ? 90 : 0 }}
@@ -208,7 +208,7 @@ export function SidebarNav({
                     onBlur={() => setHoveredKey(null)}
                     className={cn(
                       "relative flex h-11 min-h-11 w-full items-center gap-2 rounded-xl pl-2 pr-2.5 text-sm font-medium outline-none",
-                      "text-foreground focus-visible:ring-2 focus-visible:ring-foreground/20",
+                      "text-foreground focus-visible:ring-2 focus-visible:ring-accent/50",
                     )}
                   >
                     {isHighlighted(pageKey, isParentActive) ? (
@@ -254,7 +254,7 @@ export function SidebarNav({
                             childActive
                               ? "font-medium text-foreground"
                               : "text-chart-muted",
-                            "focus-visible:ring-2 focus-visible:ring-foreground/20",
+                            "focus-visible:ring-2 focus-visible:ring-accent/50",
                           )}
                         >
                           {isHighlighted(childKey, childActive) ? (

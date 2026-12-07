@@ -230,7 +230,7 @@ function PickerDialog({
                             aria-current={selected ? "true" : undefined}
                             onClick={() => pick(i)}
                             className={cn(
-                              "flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-1.5 text-left text-sm text-ink hover:bg-panel focus-visible:bg-panel focus-visible:ring-2 focus-visible:ring-ink/25 focus-visible:outline-none disabled:cursor-not-allowed disabled:text-ink-quiet disabled:hover:bg-transparent pointer-coarse:min-h-11 pointer-coarse:text-base",
+                              "flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-1.5 text-left text-sm text-ink hover:bg-panel focus-visible:bg-panel focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:cursor-not-allowed disabled:text-ink-quiet disabled:hover:bg-transparent pointer-coarse:min-h-11 pointer-coarse:text-base",
                               selected && "bg-panel font-medium",
                             )}
                           >
