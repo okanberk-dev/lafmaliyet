@@ -1233,6 +1233,43 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     assert.doesNotMatch(r.note ?? "", /kalmadı/);
   });
 
+  test("kapalı ay: yönetici bağlanışın bekleyen sözünün başını silmişse KDV yazılınca söz \"yazıldı\" demez; bağ beklerken bekler, bağlanınca sonuçlanır", async () => {
+    // Kayıt A ayında, e-fatura B ayında (tarih farklı, tutar aynı); ikisi de kapalı: bağ, tarih ve KDV bekler
+    const ymA = daysAgo(35).slice(0, 7);
+    const dayB = daysAgo(3);
+    const ymB = dayB.slice(0, 7);
+    const m = await manual({ invoiceNo: "SUT2026000000845", payable: 1100, date: `${ymA}-10` });
+    const closeBoth = { months: { [ymA]: { at: later().toISOString(), by: "Test" }, [ymB]: { at: later().toISOString(), by: "Test" } } };
+    await db.insert(s.integrationState).values({ key: "donem.kapali", value: closeBoth }).onConflictDoUpdate({ target: s.integrationState.key, set: { value: closeBoth } });
+    fake.eInvoices.set("845", eInvoice("845", { type: "TEVKIFAT", date: dayB, net: 1100, vat: 200 }));
+    await run();
+    let [r] = await rows();
+    const lead = "Paraşüt'teki e-faturasına bağlanacak, kayıttan farklı";
+    assert.deepEqual([r.id, r.eInvoiceId], [m.id, null], "bağ bekliyor");
+    assert.ok((r.note ?? "").includes(lead), r.note ?? "");
+    // Yönetici bekleyen sözün başını kendi notuyla değiştirir
+    await db.update(s.invoices).set({ note: (r.note ?? "").replace(lead, "Muhasebeci bakacak") }).where(eq(s.invoices.id, r.id));
+    // Yalnız kaydın ayı açılır: KDV yazılabilir, e-faturanın ayı kapalı olduğu için bağ ve tarih bekler
+    await closeMonth(ymB, later());
+    await run();
+    [r] = await rows();
+    assert.equal(r.vat, 200, "kaydın ayı açık: KDV yazıldı");
+    assert.deepEqual([r.eInvoiceId, r.date], [null, `${ymA}-10`], "bağ ve tarih hâlâ bekliyor");
+    assert.equal(count(r.note, APPLIED), 0, `bağ beklerken "yazıldı" denmez: ${r.note}`);
+    assert.doesNotMatch(r.note ?? "", /kalmadı/, r.note ?? "");
+    assert.ok(changeOpen(r.note), r.note ?? "");
+    assert.ok((r.note ?? "").includes("Muhasebeci bakacak"), "yöneticinin yazdığı kalır");
+    await run();
+    [r] = await rows();
+    assert.equal(count(r.note, APPLIED), 0, "sonraki eşitleme de yazıldı demez");
+    await reopen();
+    await run();
+    [r] = await rows();
+    assert.deepEqual([r.id, r.eInvoiceId, r.date, r.vat], [m.id, "845", dayB, 200], "bağlandı, tarih yazıldı");
+    assert.ok((r.note ?? "").endsWith(APPLIED), r.note ?? "");
+    assert.ok((r.note ?? "").includes("Muhasebeci bakacak"), "yöneticinin yazdığı kalır");
+  });
+
   test("tevkifatlı e-faturaya bağlanan elle kaydın boş KDV'si açık ayda her zamanki gibi dolar", async () => {
     const day = daysAgo(3);
     const [y, mo] = day.slice(0, 7).split("-").map(Number);
