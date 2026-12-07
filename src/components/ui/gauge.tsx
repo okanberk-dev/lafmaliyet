@@ -7,22 +7,22 @@ import { cn } from "@/lib/utils";
 import { Figure } from "./misc";
 
 /**
- * AkmanOS "Gauge" (src/components/akmanos/gauge): yarım dairede yuvarlak uçlu çubuklar, vurgu morundan açık
- * leylağa geçen dolgu (AsilPOS kiti), açılışta yumuşak dolma. Paneldeki sürüm metni kendisi yazmak yerine
- * `display` alır ve hedefi ince bir kehribar işaretle gösterir. value ve target 0–1 arası oranlardır.
+ * AkmanOS "Gauge" (src/components/akmanos/gauge): yarım dairede yuvarlak uçlu çubuklar, marka turuncusundan yumuşak
+ * turuncuya geçen dolgu (AsilPOS'un grafik vurgusu), açılışta yumuşak dolma. Paneldeki sürüm metni kendisi yazmak yerine
+ * `display` alır ve hedefi ince bir mürekkep işaretle gösterir. value ve target 0–1 arası oranlardır.
  */
 const GRADIENTS = {
-  brand: ["#6d3bf5", "#c4b2fb"],
+  brand: ["#ff5a1f", "#ffcab7"],
   warn: ["#ba790f", "#f9c66f"],
-  bad: ["#d90022", "#f59aa8"],
+  bad: ["#d11a3f", "#f2a3b4"],
 } as const;
 
 /**
- * Koyu tema (docs/KOYU-TEMA.md): mordan mavi-griye, uyarıda kehribar, kötüde mercan. Açık renk öznitelikte
+ * Koyu tema (docs/KOYU-TEMA.md): turuncudan mavi-griye, uyarıda kehribar, kötüde mercan. Açık renk öznitelikte
  * kalır (açık tema aynı); koyu renk `--gd` değişkeninde, `dark:stroke-(--gd)` sınıfı özniteliği ezer.
  */
 const DARK_GRADIENTS = {
-  brand: ["#8b6cff", "#36403d"],
+  brand: ["#ff5a1f", "#36403d"],
   warn: ["#f2b451", "#6b5330"],
   bad: ["#ff8278", "#6e3a35"],
 } as const;
@@ -103,7 +103,7 @@ export function Gauge({
           const len = r2(Math.hypot(b.x2 - b.x1, b.y2 - b.y1));
           return (
             <g key={b.i}>
-              <line x1={b.x1} y1={b.y1} x2={b.x2} y2={b.y2} strokeWidth={7} strokeLinecap="round" stroke="#ecebf0" className="dark:stroke-panel-deep" />
+              <line x1={b.x1} y1={b.y1} x2={b.x2} y2={b.y2} strokeWidth={7} strokeLinecap="round" stroke="#eef0ec" className="dark:stroke-panel-deep" />
               {f > 0 ? (
                 <line
                   x1={b.x1}
@@ -128,7 +128,7 @@ export function Gauge({
             y1={r2(cy + (inner - 10) * Math.sin(ta))}
             x2={r2(cx + (outer + 8) * Math.cos(ta))}
             y2={r2(cy + (outer + 8) * Math.sin(ta))}
-            stroke="#f5a524"
+            stroke="#0d1012"
             className="dark:stroke-(--viz-target)"
             strokeWidth={3}
             strokeLinecap="round"

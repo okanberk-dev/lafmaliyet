@@ -1,5 +1,13 @@
 # Koyu tema: finans paneli görsel dili
 
+> **7 Aralık 2026 (ikinci tur), AsilPOS'un renkleri** (sahibin isteği: "renkleri AsilPOS'taki gibi yap, iki program
+> uyumlu"): menekşe kalktı, vurgu AsilPOS turuncusu `#FF5A1F` (üzerine gelince ve yazıda `#FF7A47`, yumuşak zemin
+> `#341C14`). Ana eylem yine gecede ters dolgu: beyaz zemin, mürekkep yazı; soldaki ikonu turuncu halkada. Olumlu
+> `#3EE08A`, uyarı `#F5C542`, bilgi AsilPOS camgöbeği `#2FD6FF`; düşüş mercan `#FF8278` kalır (AsilPOS'un kırmızısı
+> pembeye kayar, 280-355° kuralı). Kart saç telli (`#212828`), ciro serisi ve gösterge turuncu, odak çizgisi ve seçim
+> turuncu. Kenar çubuğu, üst çubuk ve giriş ekranındaki karo AsilPOS'un noktalı "A"sı. Aşağıdaki "Belirteçler" tablosu
+> güncel değerleri gösterir; menekşeli notlar tarihçedir.
+
 > **7 Aralık 2026, AsilPOS yönetim kiti:** koyu zeminler aynı kaldı; vurgu kitin menekşesi oldu. Ana eylem düz mor
 > `#7A55FF` üstünde beyaz (açıktaki degrade ve hâle koyuda yok), vurgu `#8B6CFF` (yumuşak zemin `#221A3D`, yazı
 > `#CFC2FF`), bilgi `#A58BFF`, ciro serisi ve gösterge mor, odak çizgisi ve seçim mor. Kartın içindeki kuyu `#15181A`
@@ -36,7 +44,7 @@ bizim (Türkçe, TL). İncelenen: dört görsel (ana panel düz, eğik görünü
 
 Bizim uyarlamamızda vurgu: L'Affogato yeşili (marka) + buz mavisinin yerini alan sakin yeşil-nane degrade yerine **buz
 mavisi bilgi/grafik rengi korunur**, ana eylem yeşil kalır. Bordo hiç yok. (7 Aralık 2026'dan beri vurgu ve ana eylem
-AsilPOS kitinin menekşesi; bordo ve pembe-mor yine yok.)
+AsilPOS kitinin menekşesiydi; aynı gün ikinci turda AsilPOS turuncusu oldu. Bordo ve pembe-mor yine yok.)
 
 ## Tipografi
 - Yazı: Google Sans Flex (geometrik grotesk). Bizde Inter kalır; ağırlık ve ölçek taklit edilir.
@@ -103,25 +111,26 @@ Yukarıdaki not görsel dilin kaynağıdır (AsilPOS için yazıldı). ladmin'de
 | Rol | Sınıf | Koyu değer |
 |---|---|---|
 | Sayfa | `bg-canvas`, `bg-background` | `#050607` |
-| Kart / panel, kenar çubuğu | `bg-panel`, `bg-card`, `bg-sidebar`, `bg-chart-card-bg` | `#0D1012` |
+| Kart / panel, kenar çubuğu | `bg-panel`, `bg-card`, `bg-sidebar`, `bg-chart-card-bg` | `#0D1012`, saç teli `#212828` |
 | Kartın içindeki panel (iç içe) | `bg-panel` kartın içinde, `bg-panel-nested` | `#15181A` |
 | Yükseltilmiş: kontrol, kuyu, ikon dairesi, menü | `bg-surface`, `bg-sunken`, `bg-chart-metric-bg` | `#181B1D` |
 | İz / şerit | `bg-panel-deep` | `#212426` |
 | Ayraç | `border-line` | beyaz %8 (kartta ≈ `#202325`) |
 | Metin | `text-ink` · `text-ink-soft` · `text-ink-mute` · `text-ink-quiet` | `#EEF0EC` · `#BCBFBC` · `#9AA59F` · `#8F9A94` |
 | Kuruş / ek (yalnız büyük rakamda) | `text-ink-faint` | `#6B756F` |
-| Ana eylem (Button primary, Fab, `Stat accent`) | `bg-primary text-on-primary` | `#7A55FF` / `#FFFFFF` |
-| Vurgu | `bg-accent` · `bg-accent-soft text-accent-ink` | `#8B6CFF` · `#221A3D` + `#CFC2FF` |
+| Ana eylem (Button primary, Fab) | `bg-primary text-on-primary` | `#FFFFFF` / `#0D1012` (ikon turuncu halkada) |
+| Öne çıkan kart (`Stat accent`) | — | `#181B1D`, saç teli `#2A3130`, ikon turuncu dairede |
+| Vurgu | `bg-accent` · `bg-accent-soft text-accent-ink` · `text-on-accent` | `#FF5A1F` · `#341C14` + `#FF7A47` · `#0D1012` |
 | Dolu zeminde yazı (`bg-ink`, `bg-bad`, `bg-warn`, `bg-good`) | `text-on-solid` | `#0D1012` |
-| Olumlu · düşüş · uyarı · bilgi | `text-good` · `text-bad` · `text-warn` · `text-info` | `#72D6A3` · `#FF8278` · `#F2B451` · `#A58BFF` |
-| Grafik serileri | `SERIES` (`charts.tsx`), Arc `--series-*` | `--viz-1..3`: mor `#8B6CFF` (ciro), mavi-gri `#7E8FA3`, yeşil `#72D6A3` |
-| Eski "bordo" adı | `bordo-*` | vurguyla aynı mor aile (`#221A3D` / `#8B6CFF` / `#CFC2FF`) |
-| Odak çizgisi, seçim | — | `rgb(165 139 255 / .75)`, seçim `rgb(165 139 255 / .35)` |
+| Olumlu · düşüş · uyarı · bilgi | `text-good` · `text-bad` · `text-warn` · `text-info` | `#3EE08A` · `#FF8278` · `#F5C542` · `#2FD6FF` |
+| Grafik serileri | `SERIES` (`charts.tsx`), Arc `--series-*` | `--viz-1..3`: turuncu `#FF5A1F` (ciro), mavi-gri `#7E8FA3`, yeşil `#3EE08A` |
+| "Bordo" adı (çevrim içi, `Badge tone="violet"`) | `bordo-*` | lavanta-mavi aile (`#231C38` / `#C9B8FF` / `#DDD2FF`, ~254°) |
+| Odak çizgisi, seçim | — | `rgb(255 90 31 / .75)`, seçim `rgb(255 90 31 / .35)` |
 
 Gövde metni olan her belirteç üç zeminde (sayfa, kart, yükseltilmiş) en az 4,5:1, arayüz öğeleri (ana eylem, grafik
 serisi, kuruş, odak çizgisi) en az 3:1; koyu belirteçlerde ton 280-355° arası doygun renk (pembe-mor / bordo) yok
-(kitin menekşesi ~253°, bu aralığın dışında). `tests/koyu-tema.test.ts` bunları globals.css'i okuyarak ölçer, açık
-temanın kit değerlerini de sabitler.
+(turuncu ~16°, bordo ailesi ~254°: aralığın dışında). `tests/koyu-tema.test.ts` bunları globals.css'i okuyarak ölçer,
+açık temanın AsilPOS değerlerini de sabitler.
 
 ### Kod yazarken
 
@@ -129,7 +138,7 @@ temanın kit değerlerini de sabitler.
   `text-black/…`, `#hex` yazılmaz; zorunluysa yanına `dark:` karşılığı eklenir.
 - `bg-ink` (seçili hap, etkin sayfa) üstündeki yazı `text-on-solid`'dir, `text-white` değil: koyuda `bg-ink` beyaz hap
   olur, yazısı koyulaşır. Test (`bg-ink` + `text-white`) bunu yakalar.
-- Sayfanın ana eylemi `Button variant="primary"` (iki temada da mor: açıkta degrade ve hâle, koyuda düz); ekranda bir
+- Sayfanın ana eylemi `Button variant="primary"` (açıkta mürekkep, koyuda beyaz; ikonu turuncu halkada); ekranda bir
   tane olur, ikinci güçlü eylem `variant="dark"`. Elle `bg-ink` ya da `bg-accent` düğme yazılmaz.
 - Büyük rakam `Stat` ile ya da `Figure` (`ui/misc.tsx`) içinde: koyuda kuruş küçük ve soluk, açıkta aynı. `text-xl` ve
   üstü `tabular` + `font-semibold` rakamlar koyuda kendiliğinden normal ağırlığa iner (globals.css).

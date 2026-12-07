@@ -67,7 +67,7 @@ export function CardContent({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("px-5 pb-5 first:pt-5", className)} {...props} />;
 }
 
-/** Kart içinde gri kuyu (kitin ikincil paneli #F3F2F7): grafik, liste ya da form grubunu karttan ayırır */
+/** Kart içinde gri kuyu (AsilPOS kuyusu #F4F4F2): grafik, liste ya da form grubunu karttan ayırır */
 export function Well({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("rounded-2xl bg-sunken p-4", className)} {...props} />;
 }

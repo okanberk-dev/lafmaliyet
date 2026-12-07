@@ -4,15 +4,15 @@ import { Fragment, useId, useState } from "react";
 import type { ComponentProps, KeyboardEvent, ReactNode } from "react";
 import { AnimatePresence, motion, type Transition } from "motion/react";
 
-import { LafTile } from "@/components/brand";
+import { AsilPosTile } from "@/components/brand";
 import { useCalmMotion } from "@/components/ui/motion";
 import { cn } from "@/lib/utils";
 
 /**
- * Sohbet görünümlü sık sorulanlar (rare-ui faq'tan uyarlandı): soru solda balon; dokununca cevap sağda, L'Af
+ * Sohbet görünümlü sık sorulanlar (rare-ui faq'tan uyarlandı): soru solda balon; dokununca cevap sağda, AsilPOS
  * karosunun yanında balon olarak gelir, alttaki sorular yaylı kayar. Panel uyarlaması:
  * - Renkler panelin belirteçlerinden: kapalı soru beyaz kuyu (surface), açık soru siyah (panelin etkin durumu), cevap
- *   L'Affogato yeşilinin açığı (brand-100). Koyu temada belirteçler kendiliğinden döner.
+ *   AsilPOS'un yumuşak turuncusu (accent-soft, "bilgi kutusu"). Koyu temada belirteçler kendiliğinden döner.
  * - Sunucu HTML'inde her soru düğme olarak var (sayfa içi arama, çapa); kapalı cevap DOM'da yok.
  * - Sunucu HTML'i ve hidrasyon hareketsiz (`useCalmMotion`); hareket azaltma tercihinde balonlar zıplamaz, kaymaz.
  * - Klavye: ↑ ↓ sorular arasında (sonda başa döner), Home / End ilk ve son soru; Enter / boşluk açar, kapatır.
@@ -25,7 +25,7 @@ const SHIFT: Transition = { type: "spring", visualDuration: 0.4, bounce: 0.1 };
 const LEAVE: Transition = { duration: 0.16, ease: [0.4, 0, 1, 1] };
 const INSTANT: Transition = { duration: 0 };
 
-// sorunun kuyruğu sol altta, cevabınki sağ altta (L'Af karosuna doğru)
+// sorunun kuyruğu sol altta, cevabınki sağ altta (AsilPOS karosuna doğru)
 const QUESTION_RADIUS = "18px 18px 18px 6px";
 const ANSWER_RADIUS = "18px 18px 6px 18px";
 
@@ -113,7 +113,7 @@ function Answer({ item, ids, open, openId, calm }: BubbleProps) {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.92, transition: calm ? INSTANT : LEAVE }}
           transition={calm ? INSTANT : SEND}
-          // balon L'Af karosunun köşesinden büyür
+          // balon AsilPOS karosunun köşesinden büyür
           style={{ originX: 1, originY: 1 }}
           className="flex items-end justify-end gap-2"
         >
@@ -122,12 +122,12 @@ function Answer({ item, ids, open, openId, calm }: BubbleProps) {
             role="region"
             aria-labelledby={ids.question}
             style={{ borderRadius: ANSWER_RADIUS }}
-            className="max-w-[88%] min-w-0 bg-brand-100 px-4 py-3 text-sm leading-6 text-pretty text-ink-soft sm:max-w-[80%]"
+            className="max-w-[88%] min-w-0 bg-accent-soft px-4 py-3 text-sm leading-6 text-pretty text-ink-soft sm:max-w-[80%]"
           >
             {item.answer}
           </div>
           <span aria-hidden="true" data-slot="faq-avatar" className="mb-0.5 shrink-0">
-            <LafTile className="size-7 rounded-full shadow-soft" />
+            <AsilPosTile className="size-7 rounded-full" />
           </span>
         </motion.div>
       )}

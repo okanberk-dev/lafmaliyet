@@ -3,8 +3,8 @@
  * - Belirteçler :root yerine yalnız `.arc` sınıfının içinde: Arc bileşeni `.arc` kabına sarılır (src/components/panel/arc-charts.tsx),
  *   Tailwind'in aynı adlı değişkenleri (--text-*, --ease-in-out, --font-display) sayfanın geri kalanında değişmez.
  * - Renkler panelin belirteçlerine bağlı (globals.css, docs/TASARIM.md §1, AsilPOS kiti): kart zemini, mürekkep, ızgara,
- *   seriler --viz-1..4 (mor ciro, mürekkep gider, yeşil kâr), çubuklar mor. Koyu temada aynı adlar koyu değerleri verir.
- * - Klavye odağının çizgisi yalnız `.arc` içinde, panelin odağıyla aynı (mor, %50).
+ *   seriler --viz-1..4 (turuncu ciro, mürekkep gider, yeşil kâr), çubuklar turuncu (AsilPOS). Koyu temada aynı adlar koyu değerleri verir.
+ * - Klavye odağının çizgisi yalnız `.arc` içinde, panelin odağıyla aynı (turuncu, %50).
  */
 .arc {
   color-scheme: light;
@@ -21,7 +21,7 @@
   --accent: var(--viz-1);
   --accent-strong: var(--color-accent-ink);
   --accent-subtle: var(--viz-cursor);
-  --accent-foreground: #ffffff;
+  --accent-foreground: var(--color-on-accent);
   --focus-ring: transparent;
   --success: var(--color-good);
   --warning: var(--color-warn);
@@ -83,7 +83,7 @@
 
 /*
  * Koyu tema (docs/KOYU-TEMA.md): <html class="dark" data-theme="dark">. Renkler yukarıdaki bağlarla panelin koyu
- * belirteçlerinden gelir (kart, ızgara, mor ciro, gri-mavi gider, yeşil kâr); burada yalnız gölgeler.
+ * belirteçlerinden gelir (kart, ızgara, turuncu ciro, gri-mavi gider, yeşil kâr); burada yalnız gölgeler.
  * Arc'ın kendi koyu kuralları (bar-chart.module.css › [data-theme="dark"]) çubuğu daha açık karıştırır.
  */
 @media screen {

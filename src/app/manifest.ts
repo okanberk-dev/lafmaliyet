@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 /**
  * Web uygulaması bildirimi (/manifest.webmanifest): panel telefonun ana ekranına eklenince kendi penceresinde açılır.
- * Renkler tasarım belirteçlerinden (globals.css --background: beyaz zemin); ikonlar uygulama ikonundan
- * (src/app/icon.png) üretildi: public/icons/icon-192.png, icon-512.png. Logo ikonun merkezindeki güvenli alanın
- * (çapın %80'i) içinde kaldığı için aynı görsel "maskable" olarak da kullanılır. Panel arama motorlarına kapalı kalır
+ * Renkler tasarım belirteçlerinden (globals.css --background: AsilPOS'un sis zemini #fcfcfa); ikonlar AsilPOS'un
+ * (kasa deposu, AsilPOS Uzaktan'ın ikonları: gece karosunda noktalı "A", turuncu çizgi): public/icons/icon-192.png,
+ * icon-512.png ve işaretin güvenli alanda küçüldüğü icon-maskable-512.png. Panel arama motorlarına kapalı kalır
  * (robots.ts, X-Robots-Tag); bildirim yalnızca kurulum içindir.
  */
 export default function manifest(): MetadataRoute.Manifest {
@@ -18,13 +18,13 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/panel",
     scope: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#ffffff",
+    background_color: "#fcfcfa",
+    theme_color: "#fcfcfa",
     categories: ["business", "finance", "productivity"],
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     // Uzun basınca açılan kısayollar: günün ekranları (iki rol). Personel yöneticinin ekranına (Ödemeler) dokunursa proxy
     // onu kendi ana ekranına (Bugün) götürür

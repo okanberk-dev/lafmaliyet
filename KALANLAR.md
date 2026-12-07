@@ -76,10 +76,10 @@ bağımsız inceleme).
 | Tuzla Viaport Marina | **0.34.1** | Gün açık, çevrimiçi; 0.37.0 gün sonunda kurulur. **İKİZ:** 7 Ara 10:08 kuru çalıştırma 99 uygulanır, 1 fiyat farkı, 0 elle, 1 zaten, "gösterilemedi" yok; "Onay ver (27 satır)" 10:1x'te verildi (72 satır dikkat notlu/elle eşlenmiş/hariç, dokunulmaz). Kasa gün kapalı olduğu ilk anda uygular (§4 #12b) |
 
 **Açık PR'lar:** #427 (`tasarim-kiti` dalı), **0.62.0**: panelin görünümü AsilPOS Admin Design Kit'e göre (sahibin 7 Ara isteği,
-zip ekte geldi). Yalnız görünüm: işleyiş, veri ve göç yok. Belirteçler `globals.css`'te (menekşe tek vurgu `#6d3bf5`, sayfa
-`#f6f6f6`, beyaz kart, kartın içinde `#f3f2f7` kuyu "iç içe panel" kuralıyla, 18/22 px köşe), ortak bileşenler hap biçimli
+zip ekte geldi). Yalnız görünüm: işleyiş, veri ve göç yok. Belirteçler `globals.css`'te (ilk turda menekşe; üçüncü turda
+AsilPOS'un renkleri, aşağıda; beyaz kart, kartın içinde kuyu "iç içe panel" kuralıyla, 18/22 px köşe), ortak bileşenler hap biçimli
 (`ui/button`, `form`, `badge`, `segmented`, `switch`, `pagination`, `dialog`, `stat` + `accent`), kenar çubuğu yüzen 272 px
-kart, koyu temada vurgu mor. Kitin ızgarası (1440'ta içerik 1104 px, kartlar arası 24 px oluk, tablo satırı 52 px,
+kart. Kitin ızgarası (1440'ta içerik 1104 px, kartlar arası 24 px oluk, tablo satırı 52 px,
 araç çubuğu kontrolleri 40 px hap) ve telefonda 44 px dokunma alanı uygulandı; Arc grafikleri panelin belirteçlerine
 bağlandı. Aynı PR iki hata düzeltir: ay sonu notlarında iki şubenin "veri yok" notu aynı anahtarla tek şube gibi
 çiziliyordu (`ay-sonu-card.tsx`), Yardım'ın SSS süzgeci anahtar uyarısı veriyordu (`yardim/kasa-metni.tsx`). Ayrıntı
@@ -90,7 +90,17 @@ alt menüde koyu hap ve etkin sekmeye yeniden dokununca başa kayma (öğeler ay
 `ui/wizard.tsx` Kullanıcı ekle, Yeni ürün ve Yeni tedarikçide (düzenleme pencereleri tek sayfa kaldı); telefonda
 tablo hücre payı, sekmelerin alt satıra inmesi, Raporlar / İşçilik / Gelir-gider şube dağılımı / Kullanıcılar rolleri
 telefona sığar, liste satırları ve küçük düzeltmeler (TASARIM.md §4 Wizard satırı, §6 Listeler). Bilinçli bırakılan:
-satış eşleşme adının telefonda kırılması; giderler ve tedarikçi faturasındaki simge düğmeler (erişilebilir adları var).
+satış eşleşme adının telefonda kırılması; giderler ve tedarikçi faturasındaki simge düğmeler (erişilebilir adları var). Üçüncü tur (sahibin 7 Ara
+"renkleri ve ikonları AsilPOS'tan al, iki program uyumlu"): menekşe kalktı, renkler AsilPOS'un kendisinden (kasa
+deposunun DESIGN.md "Renk sistemi", `keel.css`): sayfa `#fcfcfa`, saç telli beyaz kart (`--card-edge`, `#e9e9ea`),
+kuyu `#f4f4f2`, mürekkep `#0d1012`, tek vurgu turuncu `#ff5a1f` idareli (ana düğme mürekkep, ikonu turuncu halkada;
+seçili menü ikonu, odak, ciro serisi, gösterge), durumlar AsilPOS'un; `Badge tone="violet"` AsilPOS'un çevrim içi moru
+(`bordo-*`). Logo: `AsilPosTile` / `AsilPosMark` (`brand.tsx`, noktalar kasadaki `ASILPOS_ISARET` ile aynı) kenar
+çubuğu, üst çubuk, giriş, yardım sohbeti ve AkmanOS logo yuvasında; uygulama ikonları AsilPOS Uzaktan'ınkiler (RGBA'ya
+çevrildi: Next RGB PNG'li ICO'da derleme hatası verir), `favicon.ico` `public/`'te (kökte olsa QR menüye de yazılırdı),
+QR menü `src/app/menu/icon.png` ile L'Af'ta kaldı (`tests/uygulama-ikonu.test.ts`). Koyuda düşüş mercan kaldı
+(AsilPOS kırmızısı 280-355° kuralına girer). "L'Affogato · Yönetim paneli" yazısı kenar çubuğunda duruyor (işletmenin
+adı, K19).
 
 **Oturumlar:** sahip yerleşik tarayıcıda Yönetim konsoluna, Asil yönetim paneline ve AsilPOS Uzaktan'a girdi (parola sahipte;
 ajan girmez). Durum e-postası Gmail bağlantısı olmadan gönderilemiyor. Oturuma bağlı kurulu görevler oturum kapanınca ölür,
@@ -221,7 +231,7 @@ dokunan iş high, inceleme xhigh.
 | 12 | **Uzaktan'da menüden fiyat düzenleme (sahibin 5 Ara isteği: menüye dokununca fiyat değişsin, kasada en geç 2 dakikada).** P1 panel **#412 birleşti, 0.58.0, 6 Ara** ✓ (Tuzla değişince Marina sabitlenir; "birlikte" yalnız sahip; `oku` yanıtında `takipci` yetenek alanı). K1 kasa **#298 birleşti, kasa 0.34.0, 6 Ara, iki kasada kurulu** ✓: menüde dokun-düzenle (siteye ya da panele bağlı ürün ve yalnız kasadaki ürün), büyük değişiklik uyarısı, Tuzla için iki seçenek, "Kasaya geçti" kanıtı, hızlı komut yolu (kasa 20–30 sn'de bir Uzaktan'a sorar; Uzaktan açıkken komut ~10–25 sn'de kasada), panel yazım süresi 45 sn. **Dalga 2 birleşti (panel #421 0.60.0, kasa #301 0.36.0, 7 Ara)** ✓: Tuzla'da zamanlı fiyat ve bekleyen fiyatı iptal, iki şubeyi tek pencereden, ürün görseli düğmesi, toplu % değişikliği. Not: Marina'da kasada görünen 119 ürün kasada açılmış yerel kopya (siteye bağlı 101'i gizli; İKİZ bekliyor), Tuzla'da 28 yerel ürün: bunların fiyatı yalnız komutla gider | büyük | high | Tasarım ve haritalar oturum scratch'indeydi (kalıcı değil); kasa deposunun `docs/UZAKTAN-YONETIM.md`'si K1 ile güncellendi |
 | 12b | **Marina İKİZ-OTO onayı** (yalnız Marina; Tuzla'ya verilmez). Kasa 0.34.1 Marina'da kurulunca Uzaktan › Kasa › Yerel ikizler'de önce "Kuru çalıştır" (sonuçta "gösterilemedi" uyarısı olmamalı), sonra "Gün kapalıyken kendiliğinden uygula › Onay ver"; kasa sonraki gün kapanışında uygular. **Elle "Uygula"ya basılmaz.** Ertesi sabah sonuç okunur, DURUM.md'ye yazılır; sonra notlu satırlar ve KASA-TEMİZ ürün ürün (§3) | küçük | medium | Onay verildi 7 Ara 10:1x (27 satır) ✓; sonuç gün kapanışından sonra okunacak |
 | 13 | Panelde "gelecek hafta vardiya çizelgesi yazılmadı" uyarısı (6 Ara sabah işi): çizelge yazılır ya da uyarının yerinde olup olmadığı okunur | küçük | medium | Veri işi olabilir (sahip/yönetici yazar) |
-| 14 | Görünüm: AsilPOS yönetim kiti (0.62.0) | büyük | medium | PR #427 açık (`tasarim-kiti`). Kalan küçükler (sırası gelince): sayfa kodunda elle yazılmış ~430 köşe sınıfı (`rounded-lg/xl/2xl`; iç karolar, satırlar, fotoğraflar) kite tek tek bakılmadı, ortak bileşenler ve kabuk kitte; depoda AsilPOS logosu yok, kenar çubuğunda L'Affogato yazısı ve L'Af karosu duruyor (sahip logo verirse değişir); bazı ekranlarda birden çok `Button` (varsayılan primary) mor görünebilir, ikincisi `variant="dark"` ya da `secondary` olmalı; Gelir-gider'in telefondaki ay çubukları 23 px genişlikte (12 ay 343 px'e sığsın diye, 24'ün 1 px altı) |
+| 14 | Görünüm: AsilPOS yönetim kiti (0.62.0) | büyük | medium | PR #427 açık (`tasarim-kiti`). Kalan küçükler (sırası gelince): sayfa kodunda elle yazılmış ~430 köşe sınıfı (`rounded-lg/xl/2xl`; iç karolar, satırlar, fotoğraflar) kite tek tek bakılmadı, ortak bileşenler ve kabuk kitte; bazı ekranlarda birden çok `Button` (varsayılan primary, mürekkep) yan yana görünebilir, ikincisi `variant="dark"` ya da `secondary` olmalı; Gelir-gider'in telefondaki ay çubukları 23 px genişlikte (12 ay 343 px'e sığsın diye, 24'ün 1 px altı) |
 | son | L9-d büyük dosyaları bölme (`engine.ts`, `schema.ts`) | büyük | medium | En sona; çakışma çok |
 
 **Sahibin yanıtını bekleyen işler** (soru §5 › Sahibe sorular): MK4-b2 → b3 → b4 (ModPOS tablolarının kopyası; ön adım taze tam

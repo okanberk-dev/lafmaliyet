@@ -2,62 +2,69 @@
 
 Panel, [AkmanOS](https://akmanos.com) kütüphanesinin (GFA Studio) açık teması ve bileşenleriyle kuruldu. Bileşenlerin
 kaynağı `src/components/akmanos/` altında; her biri sitenin "Copy markdown" dışa aktarımından
-(`https://akmanos.com/api/markdown/<id>`) olduğu gibi alındı (bkz. o klasördeki README). Kafenin kimliği
-laffogato.net'ten geliyor: **L'Af logosu** (`src/components/brand.tsx`, `src/components/laf-paths.ts`) ve uygulama
-ikonu (`src/app/icon.png`, `apple-icon.png`, `favicon.ico`).
+(`https://akmanos.com/api/markdown/<id>`) olduğu gibi alındı (bkz. o klasördeki README). **Ürünün yüzü AsilPOS**
+(7 Aralık 2026, sahibin isteği: "renkleri ve ikonları AsilPOS'taki gibi yap, iki program uyumlu"): kenar çubuğu, üst
+çubuk, giriş ekranı, yardım sohbeti ve uygulama ikonu AsilPOS'un noktalı "A" işaretini taşır (`AsilPosTile`,
+`AsilPosMark`, `src/components/brand.tsx`; noktalar kasa deposundaki `ASILPOS_ISARET` ile bayt bayt aynı; ikonlar
+AsilPOS Uzaktan'ınkiler: `src/app/icon.png`, `apple-icon.png`, `public/favicon.ico`, `public/icons/`). Kafenin kimliği
+yalnız işletmenin göründüğü yerlerde kalır: **L'Af logosu** (`LafMark`, `src/components/laf-paths.ts`) e-posta, fiş,
+QR menü (`/menu` kendi L'Af ikonunu söyler: `src/app/menu/icon.png`, `apple-icon.png`) ve "L'Affogato" adı.
 
-**Görünüm: AsilPOS yönetim kiti (7 Aralık 2026).** Bileşenlerin yapısı AkmanOS'tan kaldı; renk, köşe, boşluk ve
-düğme biçimleri AsilPOS Admin Design Kit'in ölçüleriyle yeniden ayarlandı. İlke: **açık, sade, tek vurgu.** Açık gri
-sayfa, beyaz kartlar, kartın içinde soluk leylak gri kuyular, yüzen beyaz kenar çubuğu, hap biçimli (tam yuvarlak)
-düğme / alan / rozet / sekme, koyu mürekkep etkin durumlar ve **tek vurgu rengi menekşe** (`#6d3bf5`). Geist yazı
-tipi, yaylı (spring) küçük hareketler. Renk yalnızca anlam taşırken kullanılır; mor ekranda bir ana eylem ya da bir
-öne çıkan rakam içindir.
+**Görünüm: AsilPOS yönetim kiti + AsilPOS renkleri (7 Aralık 2026).** Bileşenlerin yapısı AkmanOS'tan kaldı; köşe,
+boşluk ve düğme biçimleri AsilPOS Admin Design Kit'in ölçüleriyle, renkler AsilPOS'un kendisinden (kasa deposunun
+DESIGN.md "Renk sistemi" ve `keel.css`) alındı. İlke: **açık, sade, tek vurgu, idareli.** Sis beyazı sayfa, saç telli
+beyaz kartlar, kartın içinde sıcak gri kuyular, yüzen beyaz kenar çubuğu, hap biçimli (tam yuvarlak) düğme / alan /
+rozet / sekme, koyu mürekkep etkin durumlar ve **tek vurgu rengi AsilPOS turuncusu** (`#ff5a1f`). Geist yazı tipi,
+yaylı (spring) küçük hareketler. Renk yalnızca anlam taşırken kullanılır; turuncu ana eylemin ikon halkası, etkin menü
+ikonu, odak ve bir öne çıkan rakam içindir; geniş alanı boyamaz.
 
-**Koyu tema** (Sistem / Açık / Koyu; finans paneli görünümü): [KOYU-TEMA.md](KOYU-TEMA.md). Aşağıdaki tablo açık
-temanın değerleridir; sınıflar aynı kalır, koyu değerler `html.dark` altında. Dolu `bg-ink` üstünde yazı `text-on-solid`,
-ana eylem `bg-primary text-on-primary` (açıkta mor zemin, beyaz yazı).
+**Koyu tema** (Sistem / Açık / Koyu; AsilPOS'un gecesi): [KOYU-TEMA.md](KOYU-TEMA.md). Aşağıdaki tablo açık temanın
+değerleridir; sınıflar aynı kalır, koyu değerler `html.dark` altında. Dolu `bg-ink` üstünde yazı `text-on-solid`, ana
+eylem `bg-primary text-on-primary` (açıkta mürekkep zemin, beyaz yazı; koyuda ters: beyaz zemin, mürekkep yazı).
 
 ## 1. Renk (Tailwind sınıfı → değer)
 
 | Rol | Sınıf | Değer | Not |
 |-----|-------|-------|-----|
-| Sayfa zemini | `bg-canvas` / `bg-background` | `#f6f6f6` | `--background` |
-| Kart, kenar çubuğu, kontrol | `bg-card`, `bg-sidebar`, `bg-surface` | `#ffffff` | |
-| Kart / panel (bağlama göre) | `bg-panel` | sayfada `#ffffff`, kartın içinde `#f3f2f7` | aşağıda "İç içe panel" |
-| Kuyu, ikon dairesi, segment izi | `bg-sunken` / `bg-panel-nested` | `#f3f2f7` | |
-| İz, şerit, kenar | `bg-panel-deep`, `border-line-strong` | `#e5e4e7` | |
-| Mürekkep | `text-ink` | `#16141f` | etkin menü hapı `bg-ink` |
-| İkincil metin | `text-ink-soft` | `#3d3b48` | |
-| Etiket, açıklama | `text-ink-mute` | `#6b6a75` (beyazda 5,33; sayfada 4,93; kuyuda 4,78) | |
-| Yalnızca ikon/çizgi, yer tutucu | `text-ink-quiet` / `text-ink-faint` | `#9a99a3` | |
-| Çizgi | `border-line` (`rgb(22 20 31 / .08)`) | | |
-| **Vurgu (tek)** | `bg-accent`, `text-accent`, `bg-accent-soft text-accent-ink` | `#6d3bf5` / üzerine gelince `#874ef5` / `#eee8fe` + `#5b3bd6` | ana eylem `bg-primary` aynı mor |
-| Olumlu | `text-good`, `bg-good-soft text-good-ink`, nokta ve ilerleme `bg-success` | `#1a7049` / `#e6f6ee` + `#14583a` / `#30a46c` | `bg-lime` artık soluk yeşil `#c9ecd9` |
-| Olumsuz | `text-bad`, `bg-bad-soft`, `text-bad-ink` | `#d90022` / `#fde7ea` / `#b3001b` (bad-soft üstünde 6,07) | |
-| Uyarı | `text-warn`, `bg-warn-soft`, `text-warn-ink`, `brass-*` (kehribar ölçek, 500 = `#f5a524`) | `#8f5d07` / `#fef3e0` / `#7a4f06` (warn-soft üstünde 6,48) | |
-| Bilgi | `text-info`, `bg-info-soft` | `#5b3bd6` / `#eee8fe` | vurgu ailesinden |
-| Nötr not zemini | `bg-note` | `rgb(22 20 31 / 0.045)` | |
-| Gölge | `shadow-lift` / `shadow-float` / `shadow-glow` | kart düz (gölgesiz); açılır menü, pencere; mor düğmenin hâlesi | |
+| Sayfa zemini | `bg-canvas` / `bg-background` | `#fcfcfa` | `--background`; AsilPOS sis beyazı |
+| Kart, kenar çubuğu, kontrol | `bg-card`, `bg-sidebar`, `bg-surface` | `#ffffff` | kart saç teli `--color-card-line` `#e9e9ea` |
+| Kart / panel (bağlama göre) | `bg-panel` | sayfada `#ffffff` (saç telli), kartın içinde `#f4f4f2` (telsiz) | aşağıda "İç içe panel" |
+| Kuyu (kartın içi) | `bg-panel-nested` | `#f4f4f2` | |
+| İz, ikon dairesi, segment rayı | `bg-sunken` | `#eef0ec` | |
+| İz, şerit, kenar | `bg-panel-deep`, `border-line-strong` | `#e4e6e2`, `#dcdedb` | |
+| Mürekkep | `text-ink` | `#0d1012` | etkin menü hapı `bg-ink` |
+| İkincil metin | `text-ink-soft` | `#3b423e` | |
+| Etiket, açıklama | `text-ink-mute` | `#5b6560` (beyazda 6,04; sayfada 5,88; kuyuda 5,49; izde 5,27) | |
+| Yalnızca ikon/çizgi, yer tutucu | `text-ink-quiet` / `text-ink-faint` | `#9aa59f` / `#7f8682` | |
+| Çizgi | `border-line` (`rgb(13 16 18 / .08)`) | | |
+| **Vurgu (tek)** | `bg-accent`, `text-accent`, `bg-accent-soft text-accent-ink`, `text-on-accent` | `#ff5a1f` / üzerine gelince `#f04e14` / `#ffeee9` + `#bf3908` (beyazda 5,52) / turuncunun üstünde mürekkep `#0d1012` (6,12) | ana eylem `bg-primary` mürekkep, ikonu turuncu halkada |
+| Olumlu | `text-good`, `bg-good-soft text-good-ink`, nokta ve ilerleme `bg-success` | `#0f7a45` (beyazda 5,4) / `#e7f2ec` + `#0b5e35` | `bg-lime` soluk yeşil `#a9d8bf` |
+| Olumsuz | `text-bad`, `bg-bad-soft`, `text-bad-ink` | `#d11a3f` / `#fbeaee` / `#a8102f` (bad-soft üstünde 6,51) | |
+| Uyarı | `text-warn`, `bg-warn-soft`, `text-warn-ink`, `brass-*` (kehribar ölçek, 500 = `#f5a524`) | `#8a5a00` / `#fdf2d5` / `#6b4600` (warn-soft üstünde 7,53) | |
+| Bilgi | `text-info`, `bg-info-soft` | `#0b6f8a` / `#e7f1f3` (5,0) | AsilPOS camgöbeği |
+| Ayrı tür (çevrim içi) | `bordo-*`, `Badge tone="violet"` | `#6d28d9`, rozet `#f1eafd` + `#5b21b6` | AsilPOS'un çevrim içi moru; vurgu değil |
+| Nötr not zemini | `bg-note` | `rgb(13 16 18 / 0.045)` | |
+| Gölge | `shadow-lift` / `shadow-float` / `shadow-glow` | kart düz (gölgesiz, saç telli); açılır menü, pencere; ana düğmenin yumuşak gölgesi | |
 | Köşe | `rounded-card` / `rounded-modal` / `rounded-full` | 18px kart · 22px pencere · tam yuvarlak kontrol | |
-| Grafik serileri | `SERIES` (`charts.tsx`, `--viz-*`) | mor `#6d3bf5` (ciro), mürekkep `#16141f` (gider), yeşil `#30a46c` (kâr); hedef kehribar `#f5a524` | |
+| Grafik serileri | `SERIES` (`charts.tsx`, `--viz-*`) | turuncu `#ff5a1f` (ciro), mürekkep `#0d1012` (gider), yeşil `#0f7a45` (kâr); hedef çizgisi mürekkep | |
 
 - **İç içe panel:** `globals.css` `bg-panel/bg-surface/bg-card/bg-sidebar` ve `dialog`'un çocuklarında `--color-panel`'i
   `--color-panel-nested`'e çevirir. Sayfadaki `bg-panel` kart beyaz, kartın içindeki `bg-panel` kuyu gri olur; sayfa
   kodu tonu kendisi seçmez. İskelet (`Skeleton`) ve `hover:bg-panel` de bağlamı izler.
-- **Ana eylem mor** (`Button variant="primary"`: 135° `#6d3bf5` → `#874ef5` geçiş, `shadow-glow`, ikon beyaz dairede);
-  ekranda tek olur. İkincil eylemler beyaz (`secondary`/`outline`, ince kenar, ikon gri dairede), sayfa başının ikinci
+- **Ana eylem mürekkep** (`Button variant="primary"`: `#0d1012` dolgu, beyaz yazı, `shadow-glow`; soldaki ikon turuncu
+  halkada, AsilPOS'un `Button`'ı gibi; koyuda beyaz dolgu, mürekkep yazı); ekranda tek olur. İkincil eylemler beyaz (`secondary`/`outline`, ince kenar, ikon gri dairede), sayfa başının ikinci
   güçlü eylemi koyu (`dark`), satır içi hafif eylem `neutral`/`ghost`, tehlikeli eylem `danger`. Bütün düğmeler hap.
-- **Öne çıkan rakam:** `Stat accent` (Genel bakış'ta "Net satış") mor geçişli kart; içinde mürekkep değişkenleri
-  beyaza döner, ikon dairesi ve "Döküm ›" beyaz kalır. Ekranda en çok bir tane.
-- Odak halkası mor (`focus-visible:ring-accent/50`; düz öğelerde `outline` `rgb(109 59 245 / .55)`), seçim zemini
-  `#ddd2fd`, onay kutusu `accent-accent`.
-- `brand-*` (yeşil) yalnız QR menü ve L'Af logosu içindir; panel ekranında kullanılmaz. `coffee-*`, `crema`, `paper`
+- **Öne çıkan rakam:** `Stat accent` (Genel bakış'ta "Net satış") gece kartı (`#0d1012`; koyuda bir ton açık, saç
+  telli); içinde mürekkep değişkenleri beyaza döner, ikon dairesi turuncu, "Döküm ›" beyaz. Ekranda en çok bir tane.
+- Odak halkası turuncu (`focus-visible:ring-accent/50`; düz öğelerde `outline` `rgb(240 78 20 / .6)`), seçim zemini
+  `#ffe5db`, onay kutusu `accent-accent`.
+- `brand-*` (yeşil) yalnız QR menü ve L'Af logosu içindir; panel ekranında kullanılmaz (ürünün işareti AsilPOS'unki). `coffee-*`, `crema`, `paper`
   adları eski; sayfalarda kullanılmaz. Tailwind'in `emerald/rose/amber/sky/violet` ölçekleri yalnızca paylaşılan
   bileşenlerin içinde (pastel karolar) kullanılır.
 - Negatif tutar `text-bad` ya da `<Signed>`. Renk tek başına anlam taşımaz: yanında işaret, rozet metni ya da ikon.
 - Uyarı kutusunda metin `text-bad` / `text-warn` ile yazılmaz (`text-bad` bad-soft üstünde 4,48); kutunun mürekkebi
   `text-bad-ink` / `text-warn-ink`, başlık `text-ink`.
-- **Mor (`bg-info-soft`, `bg-accent-soft`) uyarı rengi değildir**: yalnız seçim, hücre ve rozet. Bilgi notu nötr (`bg-note`).
+- **Turuncu (`bg-accent-soft`) ve camgöbeği (`bg-info-soft`) uyarı rengi değildir**: yalnız seçim, hücre ve rozet. Bilgi notu nötr (`bg-note`).
 
 ## 2. Yazı
 
@@ -71,7 +78,7 @@ ana eylem `bg-primary text-on-primary` (açıkta mor zemin, beyaz yazı).
 ## 3. Kabuk (AkmanOS "App Shell" + "Sidebar")
 
 - Solda **yüzen** 272px beyaz kenar çubuğu (kenarlardan 12px içeride, 20px köşe, karaoke şeridi varken onun altından
-  başlar; içerik `lg:pl-[284px]`): L'Af karosu + ad + **bildirim zili** (Ödemeler · Faturalar · Uyarılar
+  başlar; içerik `lg:pl-[284px]`; saç telli): AsilPOS karosu + ad + **bildirim zili** (Ödemeler · Faturalar · Uyarılar
   başlıkları, altta Ödemeler ve Genel bakış düğmeleri; `notifications.tsx`), geniş **⌘K arama** (AkmanOS Command
   Palette: ekranlar, ürünler, hammaddeler; gri hap), kapsız menü: 40px hap satırlar, sade ikon, etkin satır koyu
   mürekkep hap (`bg-ink text-on-solid`), fareyi izleyen tek gri vurgu, yaylı açılan alt listeler; altta **profil menüsü** (sıvı metal avatar; Hesabım, Ayarlar, Yardım, laffogato.net, QR menü önizleme,
@@ -83,13 +90,14 @@ ana eylem `bg-primary text-on-primary` (açıkta mor zemin, beyaz yazı).
   343 px). Boşluklar 4'ün katları: 4 · 8 · 12 · 16 · 20 · 24 · 32 · 48. Araç çubuğundaki kontroller (arama, süzgeç
   çipi, Temizle, ay seçici, alanlar, düğmeler) masaüstünde 40 px hap, dokunmatikte 44 px. Telefonun üst
   çubuğundaki arama ve zil gri daire düğmeler.
-- **Telefon ve tablet kabuğu (lg altı, `bottom-nav.tsx`, `sidebar.tsx`):** üstte 56px yapışkan çubuk (L'Af karosu →
+- **Telefon ve tablet kabuğu (lg altı, `bottom-nav.tsx`, `sidebar.tsx`):** üstte 56px yapışkan çubuk (AsilPOS karosu →
   ana sayfa, sayfa başlığı, arama, zil), altta 64px + güvenli alan **alt menü**, beş öğe (`BOTTOM_NAV`; yönetici:
   Genel bakış · Bugün · Kasa · Ödemeler (gecikmiş sayısı rozeti) · **Tümü**, panel asistanı açıkken Bugün · Kasa ·
-  **Asistan** · Ödemeler · Tümü (Genel bakış üst çubuğun L'Af karosunda ve çekmecede; docs/ASISTAN.md › Telefonda); personel: Bugün · Karaoke · Kasa · Zayi ·
+  **Asistan** · Ödemeler · Tümü (Genel bakış üst çubuğun AsilPOS karosunda ve çekmecede; docs/ASISTAN.md › Telefonda); personel: Bugün · Karaoke · Kasa · Zayi ·
   Reçeteler, öteki ekranları üst çubuktaki menü düğmesiyle açılan çekmecede). "Tümü" kenar çubuğunun içeriğini yaylı
   çekmecede açar (odak çekmecede döner, Esc kapatır; yalnız etkin grup açık gelir, etkin satır kutunun içine kayar). Ekran klavyesi açıkken alt menü gizlenir.
-  Etkin öğe kitteki gibi koyu mürekkep hap içinde beyaz ikon (yaylı kayar, `layoutId`); Asistan ikonu mor. Etkin
+  Etkin öğe kitteki gibi koyu mürekkep hap içinde turuncu ikon (AsilPOS: seçili ikon turuncu; koyuda beyaz hapta
+  mürekkep; yaylı kayar, `layoutId`); Asistan ikonu turuncu. Etkin
   sekmeye yeniden dokunmak sayfanın başına kaydırır (adresteki `?ay=` gibi parametreler korunur, sayfa yenilenmez).
   Öğeler ve sıraları değişmez (K19).
 - Kabuk değişkenleri (`globals.css`): `--mobile-nav-h` alt menünün yüksekliği (güvenli alan dahil; lg ve üstünde ve
@@ -156,13 +164,13 @@ Sayfalar önce `src/components/ui/*` ve `src/components/panel/*`'ı kullanır (b
 | `PageHeader({ title, description, path, role, more, meta, actions, tabs })` | — | Her sayfanın başı. Bağlam satırı `path` ve `role`'den (ağaç); açıklama tek cümle, "ne yaparsınız", ≤ 100 harf; eski uzun metin `more` ile ⓘ "Nasıl çalışır?" içinde (yalnız yönetici ekranında); `meta` açıklamanın altında tek satır (satış kaynağı: `SalesSourceLine`, `src/lib/sales-source.ts`). |
 | `SectionTabs({ section, current })`, `Segmented`, `SegmentedLinks` | sidebar vurgusu | Gri hap iz (`bg-sunken p-1`), beyaz hap seçili parça yaylı kayar (`layoutId`). Telefonda sığmayan parçalar alt satıra iner (iz `rounded-[26px]`), yatay kaydırma yok. |
 | `Card`, `CardHeader({ icon, title, description, meta, actions })`, `CardContent`, `CardFooter`, `Well` | chart-card / list-table başlığı | `rounded-card bg-panel` (sayfada beyaz, gölgesiz); başlıkta gri ikon dairesi; `Well` kartın içinde gri kuyu. |
-| `Stat({ icon, label, value, sub, tone, info, badge, children })`, `GrowthPill` | statistic-cards, growth-badge | `rounded-card bg-panel p-4 sm:p-5`, gri ikon dairesi, 26px rakam, yeşil/kırmızı hap rozet; `accent` mor öne çıkan kart. |
+| `Stat({ icon, label, value, sub, tone, info, badge, children })`, `GrowthPill` | statistic-cards, growth-badge | `rounded-card bg-panel p-4 sm:p-5`, gri ikon dairesi, 26px rakam, yeşil/kırmızı hap rozet; `accent` gece rengi öne çıkan kart (ikon turuncu dairede). |
 | `StatBreakdown({ title, description, groups, total, empty, children })` (`ui/stat-breakdown.tsx`) | — | Stat kartını görünümünü değiştirmeden tıklanır yapar (sağ üstte "Döküm ›"); dokununca o rakamın dökümü `Dialog`'da açılır (satırlar büyükten küçüğe, pay %, toplam satırı; kafe dışı ayrı grup). Faturalar, Tedarikçiler, Aylık harcamalar ve Gelir-gider kartlarında; veri sunucuda `src/lib/breakdown.ts` ile hazırlanır. |
 | `TableWrap`, `Table`, `TH`, `TR`, `TD`, `TFootRow`, `SortButton` | user-list-table / product-list-table | 13px orta kalın gri başlık, ⇅ sıralama, ince satır çizgisi, üzerine gelince soluk gri satır. Telefonda (sm altı) iç hücreler 8 px, ilk ve son hücre 12 px; başlık satır kırabilir. Yapışkan ilk sütun telefonda kırılır (`sm:whitespace-nowrap`). |
-| `useWizard`, `WizardLayout`, `WizardPanel`, `WizardSummary`, `isNextSubmit` (`ui/wizard.tsx`) | kit › Wizard | Çok adımlı oluşturma pencereleri (Kullanıcı ekle, Yeni ürün, Yeni tedarikçi): üstte numaralı adım şeridi (geçilen mor onaylı, etkin koyu; dörtten çok adımda telefonda yalnız etkin adımın adı), yanda canlı Özet ve "Zorunlu alanlar x/y" (telefonda formun altında katlı). Adımlar tek formdur: gizli adımın alanları yerinde kalır. Altbilgide "İleri" formun varsayılan düğmesi (`value="next"`, Enter bir sonraki adıma geçer), bitirme düğmesi her adımda; eksik alan `reveal` ile kendi adımında odaklanır. Düzenleme pencereleri sihirbaz değildir (tek sayfa). |
+| `useWizard`, `WizardLayout`, `WizardPanel`, `WizardSummary`, `isNextSubmit` (`ui/wizard.tsx`) | kit › Wizard | Çok adımlı oluşturma pencereleri (Kullanıcı ekle, Yeni ürün, Yeni tedarikçi): üstte numaralı adım şeridi (geçilen turuncu onaylı, etkin koyu; dörtten çok adımda telefonda yalnız etkin adımın adı), yanda canlı Özet ve "Zorunlu alanlar x/y" (telefonda formun altında katlı). Adımlar tek formdur: gizli adımın alanları yerinde kalır. Altbilgide "İleri" formun varsayılan düğmesi (`value="next"`, Enter bir sonraki adıma geçer), bitirme düğmesi her adımda; eksik alan `reveal` ile kendi adımında odaklanır. Düzenleme pencereleri sihirbaz değildir (tek sayfa). |
 | `Pagination`, `usePaged` | list-table/pagination | "Sayfa 1 / 6", hap sayfa düğmeleri (36px, dokunmatikte 44px), koyu etkin sayfa. |
 | `IconButton({ label, tone })` | list-table/icon-action-button | Satır eylemleri: göz, kalem, kırmızı çöp. |
-| `Badge({ tone, dot })`, `StatusBadge` | hap rozetler | 11px; yeşil / kehribar / kırmızı / gri / mor yumuşak zemin, `dot` ile renkli nokta. |
+| `Badge({ tone, dot })`, `StatusBadge` | hap rozetler | 11px; yeşil / kehribar / kırmızı / gri / mor (AsilPOS çevrim içi) yumuşak zemin, `dot` ile renkli nokta. |
 | `IconTile`, `Avatar`, `toneFor` | avatar karoları | %15 renkli zemin; ton sırası 0 yeşil · 1 turuncu · 2 mavi · 3 kırmızı · 4 mor · 5 gök. |
 | `ActivityList`, `ActivityItem({ icon, tone, title, description, aside, href, dot })` | recent-activity | iOS doygun ikon kuyuları, mavi okunmamış noktası. |
 | `TASK_STYLE`, `TASK_BAR` (`src/app/panel/task-style.tsx`) | — | İş listelerinin durum görünümü (Tamam, Yapılacak, Sorun var, Sonra: ikon, kuyu rengi, rozet, özet şeridi). Genel bakış'ın "Bu ayın işleri" ve Bugün'ün "Yapılacaklar" kartı ortak kullanır; sunucu ve istemci bileşenleri içe aktarır. |
@@ -174,7 +182,7 @@ Sayfalar önce `src/components/ui/*` ve `src/components/panel/*`'ı kullanır (b
 | `Fab` (`ui/fab.tsx`) | — | Telefon ve tabletin yüzen ekleme düğmesi: alt menünün üstünde, aşağı kaydırırken ve klavye açıkken gizlenir. |
 | `FloatingBar` | — | Kaydedilmemiş değişiklik çubuğu; açıkken sayfanın sonuna çubuk kadar boşluk eklenir. |
 | `@/components/akmanos/range-slider` | range-slider | Senaryo ve fiyat simülatöründe kaydırıcılar. |
-| `FaqChat({ items, value, onValueChange, anchors })` (`ui/faq-chat.tsx`) | rare-ui faq (uyarlama) | Yardım'ın "Nasıl yapılır?" listesi (yönetici ve personel): soru solda beyaz balon (başında tek renk konu ikonu), açılınca siyah; cevap sağda `bg-brand-100` balonda L'Af karosuyla, bağlantılar balonun içinde. Kapalı cevap DOM'da yok, her soru sunucu HTML'inde; soru kimliği çapa (`/panel/yardim#claude`). ↑ ↓ Home End sorular arasında; `useCalmMotion`. |
+| `FaqChat({ items, value, onValueChange, anchors })` (`ui/faq-chat.tsx`) | rare-ui faq (uyarlama) | Yardım'ın "Nasıl yapılır?" listesi (yönetici ve personel): soru solda beyaz balon (başında tek renk konu ikonu), açılınca siyah; cevap sağda `bg-accent-soft` (soluk turuncu) balonda AsilPOS karosuyla, bağlantılar balonun içinde. Kapalı cevap DOM'da yok, her soru sunucu HTML'inde; soru kimliği çapa (`/panel/yardim#claude`). ↑ ↓ Home End sorular arasında; `useCalmMotion`. |
 | `NotificationBell({ count, badgeClassName })` (`ui/notification-bell.tsx`) | rare-ui notification-bell (uyarlama) | Kenar çubuğu ve üst çubuktaki zilin tetiği (`notifications.tsx`): lucide zil çizimi, okunmamış sayısı sayfa açıkken artınca tepesinden sallanır, dili gecikmeyle izler; rozet panelin siyah rozeti, rakamı kayan sayaçla döner, 9'dan fazlası "9+". İlk okuma (`count` null → sayı) çaldırmaz. Etiket "Bildirimler, N okunmamış"; `useCalmMotion`. |
 | `ToastIcon`, `TOAST_ICONS` (`ui/toast-icon.tsx`) | rare-ui toast (uyarlama) | Bildirim kartının (sonner) 36 px yuvarlak ikon karosu; `TopLayerToaster` sonner'ın `icons`'ıyla verir, `toast.*` çağıranlar değişmedi. Karo rengi `TONE_TILE` (bilgi nötr), işaret kart oturunca çizilir; "yükleniyor"dan sonuca geçişte bir kez kabarır. Kart 28 px köşe (karoyla eş merkezli), `--shadow-lift`, eylem düğmesi gri hap (dokunmatikte 44 px), kapat farede üstüne gelince görünür (globals.css › "Bildirim kartı"); hareket azaltmada duruk. |
 | `PasswordInput({ value, visible, onVisibleChange, toggle, strength, plain, after })` (`ui/password-input.tsx`), `FloatingPasswordField` (`giris/auth-ui.tsx`) | rare-ui password-input (uyarlama) | Paneldeki her parola alanı (giriş, Claude bağlantı onayı, davet / sıfırlama, Hesabım, kullanıcı ekle / düzenle, parola onay penceresi). Gizliyken karakterler DOM'a hiç yazılmaz (alan React'e `value` olarak verilmez, `value` özniteliği de yok); göster / gizle anında noktalar harfe dönüşür, göz kapağı açılır. "Parolayı göster" / "Parolayı gizle", 44 px. Parola gücü yalnız yeni parola alanında: "Parola gücü" Zayıf / Orta / İyi / Güçlü (`passwordProblem` ile uyumlu). |
@@ -183,7 +191,7 @@ Sayfalar önce `src/components/ui/*` ve `src/components/panel/*`'ı kullanır (b
 | `@/components/akmanos/streak` | streak | Şu an kullanılmıyor (sayım yapılan aylar için ayrılmış desen). |
 | `@/components/akmanos/capacity-allocation-card`, `agent-limits-card` | bölümlü kullanım çubuğu | Gider dağılımı gibi parçalı toplamlar için desen. |
 | `charts.tsx` | — | Recharts; serileri `SERIES[i]` ile, grafikler `Well` içinde. |
-| `YearLineChart`, `DailyRevenueBars`, `MoneySparkline` (`panel/arc-charts.tsx`) | [Arc UI](https://uiarc.dev) ücretsiz `line-chart`, `bar-chart`, `sparkline` (`src/components/arc/`, README) | Genel bakış'ın yıllık gelir-gider çizgisi ve ayın günlük ciro çubukları (ortalama çizgisi, kasa raporlarından), Bugün'ün şube kartında son sekiz gün. İstemci sarmalayıcısı biçimleyiciyi (`tl`) ve renkleri taşır; sunucu yalnız düz veri verir. Arc belirteçleri yalnız `.arc` kabında (`arc/foundation.css`; renkleri panelin belirteçlerine bağlı: kart, ızgara, `--viz-1..4`, koyu temada kendiliğinden; panel düzeni içe aktarır); seriler mor ciro, mürekkep gider, yeşil kâr, çubuklar mor. Dokunmatikte seri düğmeleri 44 px. CSS modülleri Tailwind yükleyicisinden geçmez (`next.config.ts`). |
+| `YearLineChart`, `DailyRevenueBars`, `MoneySparkline` (`panel/arc-charts.tsx`) | [Arc UI](https://uiarc.dev) ücretsiz `line-chart`, `bar-chart`, `sparkline` (`src/components/arc/`, README) | Genel bakış'ın yıllık gelir-gider çizgisi ve ayın günlük ciro çubukları (ortalama çizgisi, kasa raporlarından), Bugün'ün şube kartında son sekiz gün. İstemci sarmalayıcısı biçimleyiciyi (`tl`) ve renkleri taşır; sunucu yalnız düz veri verir. Arc belirteçleri yalnız `.arc` kabında (`arc/foundation.css`; renkleri panelin belirteçlerine bağlı: kart, ızgara, `--viz-1..4`, koyu temada kendiliğinden; panel düzeni içe aktarır); seriler turuncu ciro, mürekkep gider, yeşil kâr, çubuklar turuncu. Dokunmatikte seri düğmeleri 44 px. CSS modülleri Tailwind yükleyicisinden geçmez (`next.config.ts`). |
 | `Notice({ tone, title, text, children, tech, action, risk, size, live, defaultOpen })`, `NoticeGroup`, `NoticeLink`, `foldPlan`, `TONE_ICON`, `TONE_LABEL`, `TONE_TILE` (`ui/notice.tsx`) | — | Panelin **tek uyarı bileşeni** (ayrıntı aşağıda). Dört ton (bad · warn · neutral · good), üç boy (md sayfa, sm kart ve pencere içi, line kutusuz satır), başlık + isteğe bağlı ikinci satır + kapalı "Ayrıntı" + tek eylem. Sunucu bileşeni, `<details>` ile JavaScript'siz açılır. Zil, "Dikkat edilmesi gerekenler" kartı ve iş listeleri ikon ve kuyuyu `TONE_ICON` / `TONE_TILE`'dan alır. |
 
 ### Uyarılar (`Notice`)

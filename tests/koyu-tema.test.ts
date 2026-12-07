@@ -187,45 +187,48 @@ test("koyu belirteçlerde pembe-mor / bordo yok: ton 280-355° arasında doygun 
   assert.ok(checked > 60, `yalnız ${checked} renk denetlendi`);
 });
 
-test("açık tema: anlamsal belirteçlerin açık değerleri (7 Aralık 2026: AsilPOS yönetim kiti)", () => {
+test("açık tema: anlamsal belirteçlerin açık değerleri (7 Aralık 2026: kitin ölçüleri, AsilPOS'un renkleri)", () => {
   const light = vars(block(css, "@theme"));
   const expected: Record<string, string> = {
-    // Sayfa açık gri, kart beyaz, kartın içi (iç içe panel) soluk leylak gri
-    "--color-canvas": "#f6f6f6",
+    // Sayfa AsilPOS'un sis beyazı, kart beyaz (saç telli), kartın içi (iç içe panel) sıcak gri kuyu
+    "--color-canvas": "#fcfcfa",
     "--color-surface": "#ffffff",
     "--color-panel": "#ffffff",
     "--color-card": "#ffffff",
-    "--color-panel-nested": "#f3f2f7",
-    "--color-sunken": "#f3f2f7",
-    "--color-panel-deep": "#e5e4e7",
-    "--color-ink": "#16141f",
-    "--color-ink-soft": "#3d3b48",
-    "--color-ink-mute": "#6b6a75",
-    "--color-ink-quiet": "#9a99a3",
-    "--color-line": "rgb(22 20 31 / 0.08)",
-    "--color-line-strong": "#e5e4e7",
-    "--color-good": "#1a7049",
-    "--color-lime": "#c9ecd9",
-    "--color-bad": "#d90022",
-    "--color-warn": "#8f5d07",
-    "--color-info": "#5b3bd6",
-    // Tek vurgu: menekşe. Ana eylem (bg-primary) mor, dolu mürekkep zeminin yazısı beyaz
-    "--color-accent": "#6d3bf5",
-    "--color-primary": "#6d3bf5",
+    "--color-panel-nested": "#f4f4f2",
+    "--color-sunken": "#eef0ec",
+    "--color-panel-deep": "#e4e6e2",
+    "--color-card-line": "#e9e9ea",
+    "--color-ink": "#0d1012",
+    "--color-ink-soft": "#3b423e",
+    "--color-ink-mute": "#5b6560",
+    "--color-ink-quiet": "#9aa59f",
+    "--color-line": "rgb(13 16 18 / 0.08)",
+    "--color-line-strong": "#dcdedb",
+    "--color-good": "#0f7a45",
+    "--color-lime": "#a9d8bf",
+    "--color-bad": "#d11a3f",
+    "--color-warn": "#8a5a00",
+    "--color-info": "#0b6f8a",
+    // Tek vurgu: AsilPOS turuncusu, idareli. Ana eylem (bg-primary) mürekkep, üstünde turuncu ikon halkası
+    "--color-accent": "#ff5a1f",
+    "--color-accent-ink": "#bf3908",
+    "--color-on-accent": "#0d1012",
+    "--color-primary": "#0d1012",
     "--color-on-primary": "#ffffff",
     "--color-on-solid": "#ffffff",
   };
   for (const [k, v] of Object.entries(expected)) assert.equal(light.get(k), v, k);
   const root = vars(block(css, ":root"));
-  assert.equal(root.get("--background"), "#f6f6f6");
-  assert.equal(root.get("--foreground"), "#16141f");
+  assert.equal(root.get("--background"), "#fcfcfa");
+  assert.equal(root.get("--foreground"), "#0d1012");
   assert.match(css, /:root \{\n {2}color-scheme: light;/);
-  // Grafiklerin açık renkleri kitin sırası (charts.tsx SERIES, GRID): mor ciro, mürekkep gider, yeşil kâr
+  // Grafiklerin açık renkleri (charts.tsx SERIES, GRID): turuncu ciro, mürekkep gider, yeşil kâr
   const viz = vars(css.slice(css.indexOf("--viz-1"), css.indexOf("--viz-target") + 40));
-  assert.equal(viz.get("--viz-1"), "#6d3bf5");
-  assert.equal(viz.get("--viz-2"), "#16141f");
-  assert.equal(viz.get("--viz-3"), "#30a46c");
-  assert.equal(viz.get("--viz-grid"), "#ecebf0");
+  assert.equal(viz.get("--viz-1"), "#ff5a1f");
+  assert.equal(viz.get("--viz-2"), "#0d1012");
+  assert.equal(viz.get("--viz-3"), "#0f7a45");
+  assert.equal(viz.get("--viz-grid"), "#eef0ec");
   // `dark:` öneki işletim sistemine değil <html class="dark">'a bağlı, baskıda hiç
   assert.match(css, /@custom-variant dark \{\s*@media screen \{\s*&:where\(\.dark, \.dark \*\) \{\s*@slot;/);
 });

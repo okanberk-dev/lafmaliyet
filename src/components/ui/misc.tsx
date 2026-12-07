@@ -74,11 +74,12 @@ export function DotList({ children, className, itemClassName }: { children: Reac
 }
 
 /**
- * Vurgulu KPI kartı (kitin "Ciro" kartı): mor degrade, mor parıltı; içindeki mürekkep, ikincil metin, kuyu ve iz
- * belirteçleri beyaz tonlara döner. Koyu temada düz ana eylem moru (beyaz yazı 4,59).
+ * Vurgulu KPI kartı (kitin "Ciro" kartı, AsilPOS renginde): mürekkep dolgu (AsilPOS'un ana eylemi gibi), içindeki
+ * mürekkep, ikincil metin, kuyu ve iz belirteçleri beyaz tonlara döner; ikon dairesi turuncu. Turuncu geniş alanı
+ * boyamaz (AsilPOS: turuncu az kullanılır). Koyu temada kartın bir ton açığı (#181B1D) ve saç teli.
  */
 export const ACCENT_CARD =
-  "bg-linear-135 from-primary to-accent-hover text-white shadow-glow dark:bg-none dark:bg-primary dark:shadow-none " +
+  "bg-[#0d1012] text-white dark:bg-[#181b1d] dark:ring-1 dark:ring-inset dark:ring-[#2a3130] " +
   "[--color-ink:#ffffff] [--color-ink-soft:rgb(255_255_255/0.92)] [--color-ink-mute:rgb(255_255_255/0.84)] [--color-ink-quiet:rgb(255_255_255/0.72)] " +
   "[--color-ink-faint:rgb(255_255_255/0.7)] [--color-sunken:rgb(255_255_255/0.16)] [--color-panel-deep:rgb(255_255_255/0.28)]";
 
@@ -191,7 +192,13 @@ export function Stat({
       className={cn("flex flex-col gap-3 rounded-card bg-panel p-4 sm:p-5", accent && ACCENT_CARD, compact && "max-sm:gap-2 max-sm:p-3", className)}
     >
       {icon ? (
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunken text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]">
+        <span
+          className={cn(
+            "flex size-9 shrink-0 items-center justify-center rounded-full bg-sunken text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]",
+            // Vurgulu kartta ikon AsilPOS'un ok halkası gibi turuncu dairede
+            accent && "bg-accent text-on-accent",
+          )}
+        >
           {icon}
         </span>
       ) : null}

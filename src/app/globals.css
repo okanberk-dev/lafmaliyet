@@ -13,26 +13,28 @@
 /* ─────────────────────────────────────────────────────────────
    Asil yönetim paneli: tasarım dili (docs/TASARIM.md)
 
-   AsilPOS yönetim paneli tasarım kiti (AsilPOS Admin Design Kit, DESIGN.md + tokens/):
-   sayfa #F6F6F6, kartlar beyaz ve gölgesiz (ayrım zemin tonuyla), kart içindeki kuyu / iz / seçili olmayan hap
-   #F3F2F7, mürekkep #16141F, ikincil metin #6B6A75. Tek vurgu marka moru #6D3BF5 (ana eylem, etkin durum, odak,
-   seçili hap; ekranın ≈ %10'u), koyu etkin menü hapı #16141F. Kontroller tam hap (999px), kartlar 18px, pencere 22px.
-   Semantik renkler yalnızca durum için: başarı #30A46C, uyarı #F5A524, tehlike #D90022 (metinde AA'yı geçen koyu
-   tonları aşağıda). Geist yazı tipi (kitin "Inter / Geist"i). AkmanOS bileşenleri src/components/akmanos/ altında
-   kalır, renklerini bu belirteçlerden alır. QR menünün L'Affogato yeşili (brand-*) panelin vurgusu değildir.
+   Ölçüler AsilPOS yönetim paneli tasarım kitinden (AsilPOS Admin Design Kit: hap kontroller, 18px kart, 22px pencere,
+   ızgara), renkler AsilPOS'un kendisinden (kasa deposunun DESIGN.md "Renk sistemi" ve src/styles/keel.css; sahibin
+   7 Aralık 2026 isteği: "renkleri de AsilPOS'taki gibi yap, iki program uyumlu"): sis beyazı zemin #FCFCFA, beyaz kart
+   gölgesiz ve saç telli (#E9E9EA), kart içindeki kuyu #F4F4F2, iz ve seçili olmayan hap #EEF0EC, mürekkep #0D1012,
+   ikincil metin #5B6560. Ana eylem ve seçim mürekkep; marka turuncusu #FF5A1F az kullanılır: ana düğmenin ikon halkası,
+   seçili menünün ikonu, anahtar, odak, grafik vurgusu. Turuncu yazı koyu tonda #BF3908. Durum: başarı #0F7A45, uyarı
+   #8A5A00, tehlike #D11A3F, bilgi camgöbeği #0B6F8A, hepsi yumuşak zeminli. Geist yazı tipi. AkmanOS bileşenleri
+   src/components/akmanos/ altında kalır, renklerini bu belirteçlerden alır. QR menünün L'Affogato yeşili (brand-*)
+   panelin vurgusu değildir.
    ───────────────────────────────────────────────────────────── */
 
 /* AkmanOS belirteçleri (bileşenlerin kendi adları; değerler kitin) */
 :root {
   color-scheme: light;
-  --background: #f6f6f6;
-  --foreground: #16141f;
-  --muted: #6b6a75;
-  --border: #e5e4e7;
-  --chart-bg: #f3f2f7;
+  --background: #fcfcfa;
+  --foreground: #0d1012;
+  --muted: #5b6560;
+  --border: #e9e9ea;
+  --chart-bg: #eef0ec;
   --chart-metric-bg: #ffffff;
   --chart-card-bg: #ffffff;
-  --chart-muted: #6b6a75;
+  --chart-muted: #5b6560;
 }
 
 @theme inline {
@@ -51,34 +53,37 @@
   --font-display: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Panelin anlamsal adları: sayfalar bunları kullanır, değerler AsilPOS tasarım kitinindir */
+/* Panelin anlamsal adları: sayfalar bunları kullanır, değerler AsilPOS'un (kasa deposu keel.css / index.css) */
 @theme {
   /* Zeminler. Kart (bg-panel) sayfada beyazdır; bir kartın, beyaz yüzeyin (pencere, menü) ya da telefonda kart olan
      satırın içinde "panel" kuyu grisine döner (--color-panel-nested, aşağıdaki "İç içe yüzey" kuralı): kartın
      içindeki hap, iz, üzerine gelme ve iskelet ayrışır. Her yerde kart rengi gereken (yapışkan tablo sütunu) bg-card. */
-  --color-canvas: #f6f6f6; /* sayfanın arkası (kit surface/page) */
-  --color-surface: #ffffff; /* kontroller, menüler, pencere (kit surface/card) */
-  --color-panel: #ffffff; /* kart (kit surface/card); iç içe: kuyu grisi */
+  --color-canvas: #fcfcfa; /* sayfanın arkası: AsilPOS sis beyazı (--k-canvas) */
+  --color-surface: #ffffff; /* kontroller, menüler, pencere */
+  --color-panel: #ffffff; /* kart, saç telli (aşağıda "Kart saç teli"); iç içe: kuyu */
   --color-card: #ffffff; /* her zaman kartın rengi */
-  --color-panel-nested: #f3f2f7;
-  --color-sunken: #f3f2f7; /* kuyu, iz, seçili olmayan hap, bölümlü seçimin rayı (kit neutral/grey) */
+  --color-panel-nested: #f4f4f2; /* kartın içindeki kuyu karo */
+  --color-sunken: #eef0ec; /* iz, seçili olmayan hap, bölümlü seçimin rayı, ikon dairesi (AsilPOS --admin-panel) */
   --color-sidebar: #ffffff; /* yüzen kenar çubuğu ve üst çubuk */
-  --color-panel-deep: #e5e4e7; /* ilerleme izi, vurgulu şerit */
-  --color-cream: #f6f5fa;
+  --color-panel-deep: #e4e6e2; /* ilerleme izi, vurgulu şerit, izin üzerine gelme */
+  --color-cream: #fafaf7;
+  --color-card-line: #e9e9ea; /* kartın saç teli (AsilPOS --k-card-line) */
 
   /* Mürekkep */
-  --color-ink: #16141f; /* kit neutral/dark: metin, koyu düğme, etkin menü hapı */
-  --color-ink-soft: #3d3b48;
-  --color-ink-mute: #6b6a75; /* kit caption: beyazda 5,33, sayfada 4,93, kuyuda 4,78 */
-  --color-ink-quiet: #9a99a3; /* yalnızca ikon ve çizgi (beyazda 2,82: metin için yetersiz) */
-  --color-line: rgb(22 20 31 / 0.08);
-  --color-line-strong: #e5e4e7;
+  --color-ink: #0d1012; /* metin, koyu düğme, etkin menü hapı */
+  --color-ink-soft: #3b423e;
+  --color-ink-mute: #5b6560; /* etiket: beyazda 6,05, kuyuda 5,2 */
+  --color-ink-quiet: #9aa59f; /* yalnızca ikon ve çizgi (beyazda 2,5: metin için yetersiz) */
+  --color-line: rgb(13 16 18 / 0.08);
+  --color-line-strong: #dcdedb; /* kontrol halkası, liste ayracı (AsilPOS çizgisi ile güçlü çizgisi arası) */
 
-  /* Vurgu: AsilPOS marka moru (kit brand). Ana eylem, etkin durum, odak halkası, seçili hap, grafiğin ilk serisi */
-  --color-accent: #6d3bf5;
-  --color-accent-hover: #874ef5;
-  --color-accent-soft: #eee8fe;
-  --color-accent-ink: #5b3bd6; /* açık mor zeminde metin (5,79) */
+  /* Vurgu: AsilPOS marka turuncusu. Dolgu ve grafik nesnesi (beyazda 3,1: yazı değil); turuncu yazı accent-ink. Ana
+     düğmenin ikon halkası, seçili menünün ikonu, anahtar, onay kutusu, odak, grafiğin ilk serisi */
+  --color-accent: #ff5a1f;
+  --color-accent-hover: #f04e14;
+  --color-accent-soft: #ffeee9;
+  --color-accent-ink: #bf3908; /* turuncu yazı ve bağlantı: beyazda 5,5, yumuşak turuncuda 4,9 */
+  --color-on-accent: #0d1012; /* turuncu dolgunun üstündeki küçük işaret ve yazı (6,1) */
 
   /* L'Affogato yeşili: yalnız QR menü (/menu) ve kafenin logosu; panelin vurgusu değildir */
   --color-brand-50: #eef5f1;
@@ -102,40 +107,41 @@
   --color-brass-800: #7a4f06;
   --color-brass-900: #3d2805;
 
-  /* Mor (eski adı bordo): vurgunun pastel karoları */
-  --color-bordo-50: #eee8fe;
-  --color-bordo-600: #6d3bf5;
-  --color-bordo-800: #4c2bb8;
+  /* Mor (eski adı bordo): kategori ayırıcı (AsilPOS durum moru #6D28D9, online sipariş) */
+  --color-bordo-50: #f1eafd;
+  --color-bordo-600: #6d28d9;
+  --color-bordo-800: #5b21b6;
 
-  /* Durum (kit semantik tonları; metin tonları beyazda ve açık zeminde en az 4,5:1) */
-  --color-success: #30a46c; /* nokta, çubuk, ikon (beyazda 3,16: metin değil) */
-  --color-good: #1a7049; /* olumlu değer metni */
-  --color-good-soft: #e6f6ee;
-  --color-good-ink: #14583a;
-  --color-lime: #c9ecd9; /* olumlu dolu rozet (eski limon) */
-  --color-warn: #8f5d07; /* uyarı metni (kit #BA790F beyazda 3,6: koyulaştırıldı) */
-  --color-warn-soft: #fef3e0;
-  --color-bad: #d90022; /* kit danger-strong: sil düğmesi, hata çerçevesi, olumsuz tutar */
-  --color-bad-soft: #fde7ea;
-  --color-info: #5b3bd6; /* kit info: seçim, girilen değer, bilgi rozeti */
-  --color-info-soft: #eee8fe;
+  /* Durum (AsilPOS: yumuşak zeminli hap; metin tonları beyazda ve açık zeminde en az 4,5:1) */
+  --color-success: #0f7a45; /* nokta, çubuk, ikon */
+  --color-good: #0f7a45; /* olumlu değer metni (beyazda 5,4) */
+  --color-good-soft: #e7f2ec;
+  --color-good-ink: #0b5e35;
+  --color-lime: #a9d8bf; /* olumlu dolu rozet (AsilPOS başarı çizgisi) */
+  --color-warn: #8a5a00; /* uyarı metni */
+  --color-warn-soft: #fdf2d5;
+  --color-bad: #d11a3f; /* sil düğmesi, hata çerçevesi, olumsuz tutar (pembeye kayan kırmızı: "onayla" ile karışmaz) */
+  --color-bad-soft: #fbeaee;
+  --color-info: #0b6f8a; /* bilgi camgöbeği: seçim, girilen değer, bilgi rozeti */
+  --color-info-soft: #e7f1f3;
 
   /* Uyarı kutusunun mürekkebi ve nötr zemini (Notice, docs/TASARIM.md §4) */
-  --color-bad-ink: #b3001b;
-  --color-warn-ink: #7a4f06;
-  --color-note: rgb(22 20 31 / 0.045);
+  --color-bad-ink: #a8102f;
+  --color-warn-ink: #6b4600;
+  --color-note: rgb(13 16 18 / 0.045);
 
-  /* Koyu temayla gelen adlar (docs/KOYU-TEMA.md). Ana eylem marka moru, üstündeki yazı beyaz (5,84) */
-  --color-primary: #6d3bf5; /* sayfanın ana eylemi (Button primary, Fab) */
+  /* Ana eylem AsilPOS'taki gibi mürekkep dolgu, beyaz yazı; ikonu turuncu halkada (Button). Koyuda dolgu tersine döner */
+  --color-primary: #0d1012; /* sayfanın ana eylemi (Button primary, Fab) */
+  --color-primary-hover: #262b2e;
   --color-on-primary: #ffffff;
   --color-on-solid: #ffffff; /* dolu zemin (bg-ink, bg-bad, bg-warn, bg-good) üstündeki yazı; koyuda zemin açılır, yazı kararır */
-  --color-ink-faint: #9a99a3; /* yalnız koyuda: büyük rakamın kuruşu (Figure); açıkta kullanılmaz */
+  --color-ink-faint: #7f8682; /* büyük rakamın kuruşu (Figure): yalnız iri yazı */
 
-  /* Gölge yalnız ana düğmenin parıltısında ve yüzen katmanda (pencere, çekmece, menü); kartlar gölgesiz */
+  /* Gölge yalnız ana düğmede (AsilPOS --shadow-action) ve yüzen katmanda (pencere, çekmece, menü); kartlar gölgesiz */
   --shadow-soft: 0 0 #0000;
-  --shadow-lift: 0 8px 24px rgb(22 20 31 / 0.1);
-  --shadow-float: 0 24px 60px rgb(22 20 31 / 0.18);
-  --shadow-glow: 0 6px 20px rgb(109 59 245 / 0.35);
+  --shadow-lift: 0 8px 24px rgb(13 16 18 / 0.1);
+  --shadow-float: 0 24px 60px rgb(13 16 18 / 0.18);
+  --shadow-glow: 0 6px 16px -8px rgb(13 16 18 / 0.45);
 
   /* Köşe: kontroller tam hap (rounded-full), kart 18px, pencere 22px, onay kutusu 4px. Tailwind'in 3xl'i (eski kart,
      24px) kitin kart aralığına (16–20px) çekildi: sayfalardaki elle yazılmış kartlar da uyar */
@@ -149,38 +155,54 @@
    sırası sayfalara dokunmadan kurulur. Koyu temada iç içe panel bir ton açık. */
 :where(.bg-panel, .bg-surface, .bg-card, .bg-sidebar, dialog) > * {
   --color-panel: var(--color-panel-nested);
+  --card-edge: 0 0 #0000;
+}
+
+/* Kart saç teli (AsilPOS: kart gölgesiz, zeminden ince çizgiyle ayrılır; koyuda da). Sayfadaki bg-panel kartı içten 1px
+   çizgi alır, kartın içindeki kuyu almaz (yukarıdaki kural sıfırlar). Bileşen katmanında: halka ya da gölge sınıfı olan
+   öğede o sınıf kazanır */
+:root {
+  --card-edge: inset 0 0 0 1px #e9e9ea;
+}
+
+@layer components {
+  .bg-panel {
+    box-shadow: var(--card-edge);
+  }
 }
 
 @media (width < 40rem) {
   :where(.max-sm\:bg-panel) > * {
     --color-panel: var(--color-panel-nested);
+    --card-edge: 0 0 #0000;
   }
 }
 
 /* Grafik renkleri (src/components/charts.tsx, ui/gauge.tsx): SVG özniteliği değişken okur, koyuda aşağıda değişir.
-   Kitin grafik dili: ilk seri marka moru, karşılaştırma koyu mürekkep, olumlu yeşil, nötr gri; hedef kehribar. */
+   AsilPOS'un grafik dili: ilk seri marka turuncusu (vurgu), karşılaştırma mürekkep, olumlu yeşil, nötr gri; hedef
+   mürekkep (turuncu çubuğun üstünde ayrışsın). */
 :root {
-  --viz-1: #6d3bf5; /* ciro */
-  --viz-2: #16141f; /* gider */
-  --viz-3: #30a46c; /* kâr */
-  --viz-4: #9a99a3; /* nötr bölge (menü matrisi "Zayıf") */
-  --viz-grid: #ecebf0;
-  --viz-axis: #e5e4e7;
-  --viz-muted: #6b6a75;
-  --viz-ink: #16141f;
+  --viz-1: #ff5a1f; /* ciro */
+  --viz-2: #0d1012; /* gider */
+  --viz-3: #0f7a45; /* kâr */
+  --viz-4: #9aa59f; /* nötr bölge (menü matrisi "Zayıf") */
+  --viz-grid: #eef0ec;
+  --viz-axis: #e9e9ea;
+  --viz-muted: #5b6560;
+  --viz-ink: #0d1012;
   --viz-dot: #ffffff; /* noktanın çevresindeki boşluk halkası */
-  --viz-cursor: rgb(109 59 245 / 0.06);
-  --viz-target: #f5a524; /* göstergede hedef işareti */
+  --viz-cursor: rgb(255 90 31 / 0.06);
+  --viz-target: #0d1012; /* göstergede hedef işareti */
 }
 
 /* ─────────────────────────────────────────────────────────────
    Koyu tema: finans paneli görünümü (docs/KOYU-TEMA.md)
 
    Sayfa neredeyse siyah (#050607), kartlar koyu (#0D1012), kart içindeki kontrol / kuyu / ikon kutusu bir ton açık
-   (#181B1D). Kartlar kenarlıksız ve gölgesiz, tonla ayrılır. Metin beyaz, ikincil #9AA59F; gövde metni olan her
-   belirteç üç zeminde de en az 4,5:1 (tests/koyu-tema.test.ts ölçer). Tek vurgu açıktaki gibi AsilPOS moru: ana eylem
-   #7A55FF (beyaz yazı 4,59), metin ve çizgi olarak #8B6CFF / #A58BFF; mor yalnız vurgu ailesinde (accent, primary,
-   info, bordo, ilk grafik serisi). Olumlu yeşil, düşüş mercan, uyarı kehribar. Yalnız ekranda: baskı açık temayla çıkar.
+   (#181B1D): AsilPOS'un gecesi. Kartlar gölgesiz, saç teliyle (#212828) ayrılır. Metin beyaz, ikincil #9AA59F; gövde
+   metni olan her belirteç üç zeminde de en az 4,5:1 (tests/koyu-tema.test.ts ölçer). Ana eylem AsilPOS'taki gibi ters
+   dolgu (beyaz, mürekkep yazı), vurgu marka turuncusu #FF5A1F, turuncu yazı #FF7A47. Olumlu yeşil #3EE08A, bilgi
+   camgöbeği, uyarı sarı, düşüş mercan. Yalnız ekranda: baskı açık temayla çıkar.
    ───────────────────────────────────────────────────────────── */
 @media screen {
   html.dark {
@@ -189,6 +211,7 @@
     /* AkmanOS adları */
     --background: #050607;
     --foreground: #eef0ec;
+    --card-edge: inset 0 0 0 1px #212828;
     --muted: #9aa59f;
     --border: #212828;
     --chart-bg: #26292a; /* açılır menüde üzerine gelinen satır (menü #181b1d) */
@@ -206,6 +229,7 @@
     --color-sidebar: #0d1012;
     --color-panel-deep: #212426;
     --color-cream: #0a0c0d;
+    --color-card-line: #212828;
 
     /* Mürekkep */
     --color-ink: #eef0ec;
@@ -216,14 +240,16 @@
     --color-line: rgb(255 255 255 / 0.08);
     --color-line-strong: #2a3130;
     --color-on-solid: #0d1012;
-    --color-primary: #7a55ff;
-    --color-on-primary: #ffffff;
+    --color-primary: #ffffff; /* ana eylem gecede ters dolgu (AsilPOS) */
+    --color-primary-hover: #e4e6e2;
+    --color-on-primary: #0d1012;
 
-    /* Vurgu: açıktaki mor, koyu zeminde okunacak kadar açık */
-    --color-accent: #8b6cff;
-    --color-accent-hover: #a58bff;
-    --color-accent-soft: #221a3d;
-    --color-accent-ink: #cfc2ff;
+    /* Vurgu: marka turuncusu iki temada aynı; turuncu yazı bir ton açık */
+    --color-accent: #ff5a1f;
+    --color-accent-hover: #ff7a47;
+    --color-accent-soft: #341c14;
+    --color-accent-ink: #ff7a47;
+    --color-on-accent: #0d1012;
 
     /* Marka yeşili: koyuda ölçek ters döner (50 en koyu) */
     --color-brand-50: #10241a;
@@ -247,37 +273,37 @@
     --color-brass-800: #f9cf92;
     --color-brass-900: #fde3bd;
 
-    /* Eski adı bordo: vurgunun pastel karoları */
-    --color-bordo-50: #221a3d;
-    --color-bordo-600: #8b6cff;
-    --color-bordo-800: #cfc2ff;
+    /* Eski adı bordo: kategori moru (AsilPOS gecesi) */
+    --color-bordo-50: #231c38;
+    --color-bordo-600: #c9b8ff;
+    --color-bordo-800: #ddd2ff;
 
     /* Durum */
-    --color-success: #72d6a3;
-    --color-good: #72d6a3;
-    --color-good-soft: #183326;
-    --color-good-ink: #bdf2d5;
-    --color-lime: #24513a; /* açıkta limon; koyuda koyu yeşil zemin, üstünde good-ink */
-    --color-warn: #f2b451;
-    --color-warn-soft: #33260f;
+    --color-success: #3ee08a;
+    --color-good: #3ee08a;
+    --color-good-soft: #142d23;
+    --color-good-ink: #9df2c4;
+    --color-lime: #1f6b45; /* açıkta limon; koyuda koyu yeşil zemin, üstünde good-ink */
+    --color-warn: #f5c542;
+    --color-warn-soft: #2d2919;
     --color-bad: #ff8278;
     --color-bad-soft: #3a1b18;
-    --color-info: #a58bff;
-    --color-info-soft: #221a3d;
+    --color-info: #2fd6ff;
+    --color-info-soft: #122c33;
     --color-bad-ink: #ffbcb5;
-    --color-warn-ink: #ffd796;
+    --color-warn-ink: #ffe08a;
     --color-note: rgb(255 255 255 / 0.05);
 
     /* Kartlar gölgesiz; yalnız yüzen katman (menü, pencere) koyu gölge alır */
     --shadow-soft: 0 0 #0000;
     --shadow-lift: 0 4px 14px rgb(0 0 0 / 0.5);
     --shadow-float: 0 12px 40px rgb(0 0 0 / 0.6);
-    --shadow-glow: 0 6px 20px rgb(122 85 255 / 0.3);
+    --shadow-glow: none;
 
-    /* Grafikler: ızgara çok soluk, eksen küçük gri, ilk seri açık mor, karşılaştırma mavi-gri */
-    --viz-1: #8b6cff; /* ciro */
+    /* Grafikler: ızgara çok soluk, eksen küçük gri, ilk seri turuncu, karşılaştırma mavi-gri */
+    --viz-1: #ff5a1f; /* ciro */
     --viz-2: #7e8fa3;
-    --viz-3: #72d6a3;
+    --viz-3: #3ee08a;
     --viz-4: #58616b;
     --viz-grid: #212828;
     --viz-axis: #2a3130;
@@ -285,7 +311,7 @@
     --viz-ink: #bcbfbc;
     --viz-dot: #0d1012;
     --viz-cursor: rgb(255 255 255 / 0.05);
-    --viz-target: #f2b451;
+    --viz-target: #eef0ec;
   }
 
   /* AkmanOS bileşen kapsamları kendi değişkenlerini yeniden yazıyor (aşağıda): koyuda onların karşılığı */
@@ -294,13 +320,13 @@
   }
 
   html.dark [data-component="recent-activity"] {
-    --activity-link: #a58bff;
+    --activity-link: #ff7a47;
     --chart-card-bg: #181b1d;
     --foreground: #eef0ec;
   }
 
   html.dark [data-component="gauge"] {
-    --gauge-gradient-start: #8b6cff;
+    --gauge-gradient-start: #ff5a1f;
     --gauge-gradient-end: #36403d;
     --gauge-track: #212426;
   }
@@ -331,13 +357,13 @@
   }
 
   html.dark ::selection {
-    background: rgb(165 139 255 / 0.35);
+    background: rgb(255 90 31 / 0.35);
     color: #ffffff;
   }
 
   html.dark :where(a, button, [role="button"], summary):focus-visible,
   html.dark :where(input, select, textarea):focus-visible {
-    outline-color: rgb(165 139 255 / 0.75);
+    outline-color: rgb(255 90 31 / 0.75);
   }
 }
 
@@ -634,7 +660,7 @@ html[data-keyboard="open"] [data-component="app-shell"] {
 
   /* Yazı alanlarının halkası kendi sınıfında (focus:ring); sınıfı olmayan alanlar da klavyede belli olsun */
   :where(input, select, textarea):focus-visible {
-    outline: 2px solid rgb(109 59 245 / 0.55);
+    outline: 2px solid rgb(240 78 20 / 0.6);
     outline-offset: 1px;
   }
 
@@ -816,8 +842,8 @@ body {
 }
 
 ::selection {
-  background: #ddd2fd;
-  color: #16141f;
+  background: #ffe5db;
+  color: #0d1012;
 }
 
 /*
@@ -857,11 +883,11 @@ body {
   color: var(--color-info);
 }
 
-/* Odak halkası: kitin 2px mor halkası. Base katmanında: öğenin kendi köşesi (hap düğme) ve halka sınıfları kazanır;
+/* Odak halkası: AsilPOS'un 2px turuncu halkası. Base katmanında: öğenin kendi köşesi (hap düğme) ve halka sınıfları kazanır;
    köşesi olmayan bağlantıda halka hafifçe yuvarlanır */
 @layer base {
   :where(a, button, [role="button"], summary):focus-visible {
-    outline: 2px solid rgb(109 59 245 / 0.55);
+    outline: 2px solid rgb(240 78 20 / 0.6);
     outline-offset: 2px;
     border-radius: 10px;
   }
@@ -892,15 +918,15 @@ body {
 [data-component="system-status-page"],
 [data-component="todo-list"],
 [data-component="pinned-item-list"] {
-  --chart-muted: #6b6a75;
+  --chart-muted: #5b6560;
   color: var(--foreground);
 }
 
 [data-component="recent-activity"] {
-  --activity-link: #6d3bf5;
-  --chart-card-bg: #f3f2f7;
-  --chart-muted: #6b6a75;
-  --foreground: #16141f;
+  --activity-link: #bf3908;
+  --chart-card-bg: #f4f4f2;
+  --chart-muted: #5b6560;
+  --foreground: #0d1012;
 }
 
 [data-component="streak"] {
@@ -909,9 +935,9 @@ body {
 }
 
 [data-component="gauge"] {
-  --gauge-gradient-start: #6d3bf5;
-  --gauge-gradient-end: #c4b2fb;
-  --gauge-track: #ecebf0;
+  --gauge-gradient-start: #ff5a1f;
+  --gauge-gradient-end: #ffcab7;
+  --gauge-track: #eef0ec;
 }
 
 [data-component="gauge"] .gauge-bar-track {

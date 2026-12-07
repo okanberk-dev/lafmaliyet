@@ -168,7 +168,8 @@ export function SidebarNav({ items, pathname, label = "Sayfalar" }: { items: Nav
     <span
       className={cn(
         "relative z-10 flex size-7 shrink-0 items-center justify-center transition-colors",
-        onDark ? "text-on-solid" : strong ? "text-ink" : "text-ink-mute",
+        // Seçili ekranın ikonu AsilPOS'taki gibi marka turuncusu (mürekkep hapta 6,1); koyuda hap açık, ikon koyu
+        onDark ? "text-accent dark:text-on-solid" : strong ? "text-ink" : "text-ink-mute",
       )}
     >
       <Icon icon={icon} size="sm" />

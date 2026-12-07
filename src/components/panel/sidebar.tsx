@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ProfileDropdown, type ProfileDropdownItem } from "@/components/akmanos/profile-dropdown";
 import { SPRING_PANEL } from "@/components/akmanos/lib/motion-ease";
-import { LafTile } from "@/components/brand";
+import { AsilPosTile } from "@/components/brand";
 import { actionFailure, toastUnreachable } from "@/components/ui/action-error";
 import { forgetAssistantData } from "@/lib/assistant/history";
 import { BRANCH_FEATURE_IDS, featureInScope } from "@/lib/branch-features";
@@ -213,13 +213,13 @@ export function Sidebar({
     <aside
       data-component="sidebar"
       className={cn(
-        "flex h-full min-h-0 w-full flex-col gap-5 bg-sidebar p-4 lg:rounded-[20px]",
+        "flex h-full min-h-0 w-full flex-col gap-5 bg-sidebar p-4 lg:rounded-[20px] lg:ring-1 lg:ring-card-line lg:ring-inset",
         drawer && "pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]",
       )}
     >
       <header className="flex shrink-0 items-center gap-2.5 px-1">
         <Link href={home} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/50" aria-label="L'Affogato, ana sayfa">
-          <LafTile className="size-9 rounded-full" />
+          <AsilPosTile />
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-base font-semibold tracking-tight text-foreground">L&apos;Affogato</span>
             <span className="block truncate text-[11px] text-chart-muted">Yönetim paneli</span>
@@ -319,7 +319,7 @@ export function Sidebar({
           className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           aria-label="L'Affogato, ana sayfa"
         >
-          <LafTile className="size-8 rounded-full" />
+          <AsilPosTile className="size-8 rounded-[7px]" />
         </Link>
         {/* Sayfa başlığı ve altında görülen şube (birden çok şube açıkken; docs/SUBE.md › Telefonda üst çubuk). Seçici
             çekmecede: şubeye dokununca çekmece açılır; şubesi kilitli personelde yalnız ad */}

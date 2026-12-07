@@ -15,7 +15,8 @@ import { hasSizeColumns, menuPrices } from "./menu-rows";
 export const metadata: Metadata = {
   title: "Menü",
   description: "L'Affogato menüsü: affogato, espresso bazlı kahveler, buzlu kahveler, frozen, smoothie ve tatlılar.",
-  // Müşteri menüyü ana ekrana eklerse panelin uygulama bildirimi (start_url /panel) ve adı gelmesin
+  // Müşteri menüyü ana ekrana eklerse panelin uygulama bildirimi (start_url /panel) ve adı gelmesin. İkon kafenin
+  // L'Af ikonu (bu klasördeki icon.png, apple-icon.png); panelin ikonu AsilPOS'un
   manifest: null,
   appleWebApp: { capable: false, title: "L'Affogato Menü" },
   applicationName: "L'Affogato Menü",

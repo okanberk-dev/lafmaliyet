@@ -7,7 +7,8 @@ export type Tone = "green" | "amber" | "red" | "blue" | "gray" | "coffee" | "vio
 
 /**
  * Kitin durum hapı (DESIGN.md §2.4, §5.4): açık zemin, koyu ton yazı, 11px; `dot` ile başında 6px nokta.
- * green başarı · amber uyarı · red tehlike · gray nötr · violet marka · blue bilgi (kitte bilgi de mor ailede).
+ * green başarı · amber uyarı · red tehlike · gray nötr · violet ayrı tür (AsilPOS'un çevrim içi moru; vurgunun turuncusu
+ * yalnız düğme ve etkin durumda) · blue bilgi.
  */
 const toneClass: Record<Tone, string> = {
   green: "bg-good-soft text-good-ink",
@@ -16,7 +17,7 @@ const toneClass: Record<Tone, string> = {
   blue: "bg-info-soft text-info",
   gray: "bg-sunken text-ink-mute",
   coffee: "bg-brass-100 text-brass-800",
-  violet: "bg-accent-soft text-accent-ink",
+  violet: "bg-bordo-50 text-bordo-800",
   orange: "bg-brass-100 text-brass-800",
   solid: "bg-ink text-on-solid",
 };
@@ -28,7 +29,7 @@ const dotClass: Record<Tone, string> = {
   blue: "bg-info",
   gray: "bg-ink-quiet",
   coffee: "bg-brass-700",
-  violet: "bg-accent",
+  violet: "bg-bordo-600",
   orange: "bg-brass-500",
   solid: "bg-on-solid",
 };

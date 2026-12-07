@@ -1,6 +1,6 @@
-import { LafTile } from "@/components/brand";
+import { AsilPosTile } from "@/components/brand";
 
-/** AkmanOS kabuğundaki logo yuvası: L'Af uygulama ikonu */
+/** AkmanOS kabuğundaki logo yuvası: AsilPOS uygulama ikonu (panelin kenar çubuğuyla aynı) */
 export function BrandLogoMark({ className }: { src?: string; alt?: string; className?: string }) {
-  return <LafTile className={className ?? "size-8 rounded-lg"} />;
+  return <AsilPosTile className={className ?? "size-8 rounded-[7px]"} />;
 }

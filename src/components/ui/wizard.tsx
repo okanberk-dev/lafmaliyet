@@ -108,7 +108,7 @@ export function isNextSubmit(e: { nativeEvent: Event }): boolean {
 }
 
 /**
- * Adım şeridi: geçilen adım mor onaylı, etkin koyu, sıradaki gri; her adıma dokunulabilir. Telefonda dört ve daha çok
+ * Adım şeridi: geçilen adım turuncu onaylı, etkin koyu, sıradaki gri; her adıma dokunulabilir. Telefonda dört ve daha çok
  * adımda yalnız etkin adımın başlığı yazar ve sütunu geniştir (ötekiler numara; başlıkları ekran okuyucuda kalır).
  */
 export function WizardSteps({ steps, index, onSelect }: { steps: readonly WizardStep[]; index: number; onSelect: (n: number) => void }) {
@@ -137,7 +137,7 @@ export function WizardSteps({ steps, index, onSelect }: { steps: readonly Wizard
                     aria-hidden="true"
                     className={cn(
                       "flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold tabular transition-colors",
-                      done ? "bg-accent text-on-primary" : on ? "bg-ink text-on-solid" : "bg-sunken text-ink-mute",
+                      done ? "bg-accent text-on-accent" : on ? "bg-ink text-on-solid" : "bg-sunken text-ink-mute",
                     )}
                   >
                     {done ? <Check size={14} strokeWidth={2.5} /> : i + 1}

@@ -21,10 +21,10 @@ import {
 
 import { num, pct, tl, tlUnit } from "@/lib/format";
 
-// AsilPOS kitinin grafik sırası: 1 vurgu moru #6d3bf5 (ciro) · 2 mürekkep #16141f (gider) · 3 yeşil #30a46c (kâr).
+// AsilPOS'un grafik sırası: 1 marka turuncusu #ff5a1f (ciro) · 2 mürekkep #0d1012 (gider) · 3 yeşil #0f7a45 (kâr).
 // Seriler ayrıca işaret türüyle (sütun / çizgi), lejant ve ipucuyla ayrılır; yalnız renge yaslanılmaz.
-// Renkler globals.css değişkenlerinden (--viz-*): açık temada yukarıdaki değerler, koyu temada mor #8B6CFF,
-// mavi-gri #7E8FA3, yeşil #72D6A3; ızgara çok soluk, eksen yazısı küçük gri (docs/KOYU-TEMA.md). SVG özniteliği ve
+// Renkler globals.css değişkenlerinden (--viz-*): açık temada yukarıdaki değerler, koyu temada turuncu #FF5A1F,
+// mavi-gri #7E8FA3, yeşil #3EE08A; ızgara çok soluk, eksen yazısı küçük gri (docs/KOYU-TEMA.md). SVG özniteliği ve
 // satır içi stil var(--…) okur; renkle hesap yapan yer (ör. "#rrggbb" + saydamlık) bunları kullanmasın.
 export const SERIES = ["var(--viz-1)", "var(--viz-2)", "var(--viz-3)"] as const;
 const GRID = "var(--viz-grid)";

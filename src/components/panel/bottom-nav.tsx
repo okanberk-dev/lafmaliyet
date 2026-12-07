@@ -130,7 +130,8 @@ function PendingPill() {
 
 /**
  * Telefon ve tabletin alt menüsü (lg altında): 64px + güvenli alan, beyaz kart zemini, her öğe hücrenin tamamı kadar
- * dokunma alanı. Etkin öğenin ikonunun arkasında kitin koyu hapı (kenar çubuğunun etkin satırı gibi), ikon beyaz; hap
+ * dokunma alanı. Etkin öğenin ikonunun arkasında kitin koyu hapı (kenar çubuğunun etkin satırı gibi), ikon AsilPOS'taki
+ * gibi turuncu (koyu temada hap açık, ikon koyu); hap
  * öğeden öğeye yaylı kayar. Etkin öğeye yeniden dokunmak (aynı ekranda) sayfanın başına kaydırır, adresi ve süzgeçleri
  * bozmaz. Yönetici için son öğe "Tümü": çekmeceyi açar. "Ödemeler" öğesinde gecikmiş ödeme sayısı kırmızı rozetle görünür.
  *
@@ -197,7 +198,7 @@ export function BottomNav({
                   ) : null}
                   {/* Etkin sekme koyu hap, ikonu beyaz; koyu temada açık hap, ikonu koyu (docs/KOYU-TEMA.md) */}
                   {/* Asistan sekmesi: parıltı simgesi marka renginde (masaüstündeki düğmeyle aynı), açıkken hapın üstünde beyaz */}
-                  <span className={cn("relative z-10", on ? "text-on-solid" : item.action === "assistant" && "text-accent")}>
+                  <span className={cn("relative z-10", on ? "text-accent dark:text-on-solid" : item.action === "assistant" && "text-accent")}>
                     <Icon icon={item.icon} size="lg" />
                   </span>
                   {showBadge ? (

@@ -4,13 +4,15 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * AsilPOS tasarım kitinin düğmeleri (DESIGN.md §5.1): hepsi tam hap, devre dışı %40.
- * primary   mor degrade, beyaz yazı, mor parıltı; solda ikon varsa beyaz dairenin içinde: sayfadaki tek ana eylem (kaydet, ekle)
+ * Düğmeler: biçim AsilPOS tasarım kitinden (DESIGN.md §5.1; hepsi tam hap, devre dışı %40), renk AsilPOS'tan (kasa
+ * deposu `ui/Button.tsx`: ana eylem mürekkep hap, ikonu turuncu halkada).
+ * primary   mürekkep dolgu, beyaz yazı (koyuda ters: beyaz dolgu, mürekkep yazı), yumuşak gölge; solda ikon varsa
+ *           turuncu dairenin içinde (AsilPOS'un ok halkası): sayfadaki tek ana eylem (kaydet, ekle)
  * secondary beyaz, koyu yazı, ince halka; solda ikon varsa gri dairede: ikincil eylem (dışa aktar, filtre)
  * outline   beyaz + ince halka, ikon dairesiz (toplu içe aktar)
  * ghost     zeminsiz: satır içi ve araç çubuğu eylemleri
  * dark      koyu mürekkep: onay ve uygula (Onayla, Filtreleri uygula)
- * accent    açık mor zemin, mor yazı (kitin "Soft"u: Kaydet ve bitir)
+ * accent    yumuşak turuncu zemin, koyu turuncu yazı (AsilPOS "soft"; kitin "Soft"u: Kaydet ve bitir)
  * neutral   açık gri: vazgeç
  * danger    kırmızı: geri alınamaz eylem (sil)
  */
@@ -18,7 +20,7 @@ type Variant = "primary" | "secondary" | "outline" | "ghost" | "danger" | "accen
 type Size = "xs" | "sm" | "md" | "lg" | "icon" | "icon-sm";
 
 const variantClass: Record<Variant, string> = {
-  primary: "bg-linear-135 from-primary to-accent-hover text-on-primary shadow-glow hover:brightness-110 dark:bg-none dark:bg-primary dark:shadow-none",
+  primary: "bg-primary font-semibold text-on-primary shadow-glow hover:bg-primary-hover dark:shadow-none",
   secondary: "bg-surface text-ink ring-1 ring-inset ring-line-strong hover:bg-sunken",
   outline: "bg-surface text-ink ring-1 ring-inset ring-line-strong hover:bg-sunken",
   ghost: "text-ink-mute hover:bg-panel hover:text-ink dark:hover:bg-surface",
@@ -29,14 +31,14 @@ const variantClass: Record<Variant, string> = {
 };
 
 /**
- * Soldaki ikon (metinli düğmede ilk öğe olan svg) dairenin içinde: ana düğmede beyaz daire mor ikon, ikincilde gri
+ * Soldaki ikon (metinli düğmede ilk öğe olan svg) dairenin içinde: ana düğmede turuncu daire mürekkep ikon, ikincilde gri
  * daire. md ve lg boyda 28px, sm'de 24px; düğmenin sol boşluğu daireye göre daralır. Öteki türlerde ikon düz durur.
  */
 // Tailwind sınıfları kaynakta düz yazılı olmalı (derleyici metni tarar): parçalardan kurulmaz
 const ICON_DOT =
   "[&>svg:first-child:not(:only-child)]:box-content [&>svg:first-child:not(:only-child)]:shrink-0 [&>svg:first-child:not(:only-child)]:rounded-full";
 const iconDotVariant: Partial<Record<Variant, string>> = {
-  primary: "[&>svg:first-child:not(:only-child)]:bg-white [&>svg:first-child:not(:only-child)]:text-accent",
+  primary: "[&>svg:first-child:not(:only-child)]:bg-accent [&>svg:first-child:not(:only-child)]:text-on-accent",
   secondary: "[&>svg:first-child:not(:only-child)]:bg-sunken",
 };
 const iconDotSize: Partial<Record<Size, string>> = {
