@@ -3,8 +3,10 @@ import { Suspense } from "react";
 
 // Arc UI belirteçleri yalnız `.arc` kabının içinde (src/components/arc/README.md)
 import "@/components/arc/foundation.css";
+import { AppMode } from "@/components/panel/app-mode";
 import { PanelAssistantGate } from "@/components/panel/assistant/assistant-gate";
 import { Sidebar, SidebarSkeleton } from "@/components/panel/sidebar";
+import { SPLASH_IMAGES } from "@/lib/app-splash";
 import { assistantEnabled } from "@/lib/assistant/protocol";
 import { requireUser } from "@/server/auth/dal";
 import { companyWideMarkText, companyWideScreens } from "@/lib/branch-view";
@@ -14,6 +16,9 @@ import { loadSearchIndex } from "@/server/data/search";
 export const metadata: Metadata = {
   title: { default: "Asil yönetim paneli", template: "%s · Asil yönetim paneli" },
   robots: { index: false, follow: false },
+  // Kökteki ayarlar (src/app/layout.tsx) ve iPhone / iPad açılış ekranları (src/lib/app-splash.ts): ana ekrandan
+  // açılınca beyaz boş kare yerine AsilPOS karosu. Next alt düzende appleWebApp'i bütün olarak değiştirir: üçü tekrar
+  appleWebApp: { capable: true, title: "Asil panel", statusBarStyle: "default", startupImage: SPLASH_IMAGES },
 };
 
 async function SidebarWithUser() {
@@ -72,6 +77,9 @@ export default function PanelLayout({ children }: LayoutProps<"/panel">) {
       <Suspense fallback={null}>
         <PanelAssistantGate />
       </Suspense>
+      {/* Uygulama kabuğu (iki rol): yükleme isteğini yakalar, ana ekrandan açıkken aşağı çekip yenileme; tarayıcıda
+          hiçbir şey çizmez, göstergede metin yok (K19) */}
+      <AppMode />
     </div>
   );
 }

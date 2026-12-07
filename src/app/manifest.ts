@@ -18,6 +18,10 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/panel",
     scope: "/",
     display: "standalone",
+    // Ana ekrandan ikinci kez açınca yeni pencere yerine açık olan öne gelir ve istenen adrese gider (Chrome, Edge)
+    launch_handler: { client_mode: ["navigate-existing", "auto"] },
+    // Mağazada ayrı uygulama yok: tarayıcı bu web uygulamasının yüklenmesini önerir
+    prefer_related_applications: false,
     background_color: "#fcfcfa",
     theme_color: "#fcfcfa",
     categories: ["business", "finance", "productivity"],
