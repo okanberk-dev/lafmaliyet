@@ -7,6 +7,7 @@ import { z } from "zod";
 import { activeFromRange, currentMonthTR, fixedMonthly, shiftMonth } from "@/lib/calc/engine";
 import { panelGroupOf } from "@/lib/calc/insights";
 import { COMMISSION_CATEGORY, FIXED_ESTIMATE_DESCRIPTION, GOODS_CATEGORIES, INVOICE_CATEGORIES, SEPARATE_CATEGORIES } from "@/lib/constants";
+import { ASILPOS_CARD_TEXT } from "@/lib/asilpos/card-expenses";
 import { EXPENSE_SHARED, zFormBranch } from "@/lib/branches";
 import { dateTR, monthLabel, tl } from "@/lib/format";
 import { requireAdmin } from "@/server/auth/dal";
@@ -82,6 +83,11 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
       const [prev] = await db.select().from(s.expenseEntries).where(eq(s.expenseEntries.id, id)).limit(1);
       if (prev?.cashOutId && (Math.abs(prev.amount - data.amount) >= 0.005 || prev.date !== data.date)) {
         throw new UserError("Bu harcama kasadan çıkan bir fişten; tutarı ve tarihi Kasa raporu'nda düzeltin");
+      }
+      // AsilPOS'ta şirket kartıyla girilen harcama (card-expenses.ts): tutarı, günü ve şubesi kasanındır; gün yeniden
+      // gönderilince ezilirdi
+      if (prev?.asilposId && (Math.abs(prev.amount - data.amount) >= 0.005 || prev.date !== data.date || (rawBranch && rawBranch !== (prev.branchId ?? EXPENSE_SHARED)))) {
+        throw new UserError(ASILPOS_CARD_TEXT.edit);
       }
       // Cari borcun gideri: tutarı, günü ve kategorisi borçla birlikte Tedarikçiler'de değişir (açıklama ve not serbest)
       if (prev?.supplierEntryId && (Math.abs(prev.amount - data.amount) >= 0.005 || prev.date !== data.date || prev.categoryId !== data.categoryId)) {
@@ -178,11 +184,13 @@ export async function deleteExpenseEntry(id: number) {
     const entryId = z.number().int().positive().parse(id);
     // Cari borcun gideri burada silinmez: borç silinince ya da "Faturası gelecek" yapılınca kalkar
     const [owned] = await getDb()
-      .select({ owner: s.expenseEntries.supplierEntryId, date: s.expenseEntries.date, createdAt: s.expenseEntries.createdAt, periodDate: s.expenseEntries.periodDate })
+      .select({ owner: s.expenseEntries.supplierEntryId, asilposId: s.expenseEntries.asilposId, date: s.expenseEntries.date, createdAt: s.expenseEntries.createdAt, periodDate: s.expenseEntries.periodDate })
       .from(s.expenseEntries)
       .where(eq(s.expenseEntries.id, entryId))
       .limit(1);
     if (owned?.owner) throw new UserError(`Bu harcama ${await ownerName(owned.owner)} faturasız alımının gideri; orada silin ya da 'Faturası gelecek' yapın`);
+    // AsilPOS'ta şirket kartıyla girilen harcama silinmez: gün yeniden gönderilince geri gelirdi (card-expenses.ts)
+    if (owned?.asilposId) throw new UserError(ASILPOS_CARD_TEXT.delete);
     // Kapalı ayda sayılan harcama silinmez (docs/DONEM-KAPANISI.md)
     if (owned) await assertPeriodOpen(getDb(), owned);
     const row = await getDb().transaction(async (tx) => {

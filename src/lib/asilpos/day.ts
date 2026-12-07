@@ -269,6 +269,20 @@ const cashMovesSchema = z
   .max(2000)
   .refine((ms) => new Set(ms.map((m) => m.id)).size === ms.length);
 
+/**
+ * Şirket kartıyla ödenen harcama (AsilPOS 0.35.0, 6 Aralık 2026; sahibin isteği "harcamaya kredi kartı da ekle, kasadaki
+ * şirket kartı yaz"): alanları cashMoves satırınınki gibi (tür yok, hep harcama). Kasadan çıkmadığı için `cashMoves`'ta
+ * yoktur ve AsilPOS'un `z.cashOut`'una girmez; panel onu Kasadan çıkanlar'a değil, Aylık harcamalar'a "Kart" ödemesiyle
+ * yazar (src/server/asilpos/card-expenses.ts)
+ */
+export const companyCardExpenseSchema = cashMoveSchema.pick({ id: true, amount: true, description: true, at: true, categoryId: true });
+
+/** Şirket kartı harcamalarının listesi: aynı kimlik iki kez geçmez (geçerse liste okunamaz sayılır, kayıtlara dokunulmaz) */
+const companyCardExpensesSchema = z
+  .array(companyCardExpenseSchema)
+  .max(2000)
+  .refine((ms) => new Set(ms.map((m) => m.id)).size === ms.length);
+
 /** Ödeme türünün cinsi (AsilPOS payment_methods.kind): "Diğer"in içinde cari ile havaleyi ayırır */
 export const PAYMENT_KINDS = ["nakit", "kart", "yemek", "havale", "cari", "online", "diger"] as const;
 const paymentKind = z.enum(PAYMENT_KINDS);
@@ -496,6 +510,11 @@ export const posDaySchema = z.object({
    * `[]`: "hareket yok" eski AsilPOS'tan (alan yok) ayrılır. Bozuk tek hareket bütün listeyi düşürür (satırlara dokunulmaz)
    */
   cashMoves: soft(cashMovesSchema),
+  /**
+   * Şirket kartıyla ödenen harcamalar (AsilPOS 0.35.0). Yalnız böyle harcama varken gelir: alan yoksa "yok" ya da eski
+   * AsilPOS; ikisinde de kayıtlara dokunulmaz. Bozuk tek satır bütün listeyi düşürür (kayıtlara dokunulmaz)
+   */
+  companyCardExpenses: soft(companyCardExpensesSchema),
   // Gün sonu tam (24 Kasım 2026; docs/ASILPOS.md › Gün sonu otomasyonu). Hepsi isteğe bağlı; bozuksa yok sayılır
   /** Yazarkasanın (mali cihaz) günün belgelerinden rakamları; cihaz yoksa ya da eski AsilPOS'ta yok */
   okc: soft(okcSchema),
@@ -529,6 +548,7 @@ export type PosIptal = NonNullable<PosDayPush["iptal"]>[number];
 export type PosCorrection = NonNullable<PosDayPush["correction"]>;
 export type PosOffDevice = NonNullable<PosDayPush["offDevice"]>;
 export type PosCashMove = NonNullable<PosDayPush["cashMoves"]>[number];
+export type PosCompanyCardExpense = NonNullable<PosDayPush["companyCardExpenses"]>[number];
 export type PosCollection = NonNullable<PosDayPush["collections"]>[number];
 export type PosShiftCount = NonNullable<PosDayPush["shiftCounts"]>[number];
 export type PosDiscountLine = NonNullable<PosDayPush["discountLines"]>[number];
@@ -577,7 +597,7 @@ export function parsePosDay(body: string, now: Date = new Date()): PosDayParse {
   return { ok: true, data: r.data };
 }
 
-const TOP_SOFT = ["revision", "correction", "offDevice", "refunds", "iptal", "cashMoves", "okc", "collections", "shiftCounts", "discountLines", "workedStaffRefs", "bankPosPending"] as const;
+const TOP_SOFT = ["revision", "correction", "offDevice", "refunds", "iptal", "cashMoves", "companyCardExpenses", "okc", "collections", "shiftCounts", "discountLines", "workedStaffRefs", "bankPosPending"] as const;
 const Z_SOFT = [
   "listValue",
   "ikramTotal",

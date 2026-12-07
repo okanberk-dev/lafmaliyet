@@ -230,7 +230,8 @@ Her şube kendi Paraşüt hesabına (firmasına) bağlanabilir; şubeler aynı f
   Paraşüt'teki değişiklik bekliyor" notuyla kontrole düşer (not neyin neye değiştiğini söyler; Paraşüt'te yeniden
   değişirse yeniden düşer); ay Ayarlar › Dönem kapanışı'ndan yeniden açılınca sonraki eşitleme değişikliği yazar, not
   yazıldığını söyler. Paraşüt bağı, numara, vade ve ödeme ipucu yazılmaya devam eder. Elle kaydın kapalı ayda farklı
-  tutarlı e-faturaya ilk bağlanışı da bekler (bağ ay açılınca kurulur). Paraşüt'te kalkan fatura kapalı ayda silinmez.
+  tutarlı e-faturaya ilk bağlanışı da bekler (bağ ay açılınca kurulur); gider faturası olmadan e-faturadan açılmış
+  kaydın e-faturası değişince de öyle. Paraşüt'te kalkan fatura kapalı ayda silinmez.
   Ayrıntı: [DONEM-KAPANISI.md](DONEM-KAPANISI.md) §2.
 - **Hız sınırı:** Paraşüt 10 saniyede 10 istek kabul ediyor; istemci istekler arasında ~1 sn bekler, 429'da
   `Retry-After`'a uyar, 5xx'te yeniden dener. Bir eşitleme (okuma + yazma) en fazla ~45 sn sürer; süre dolarsa
@@ -497,7 +498,8 @@ Kalemler iki yerden gelir ve aynı tabloda (`parasut_bill_lines`) durur:
   KDV'yi verir; "ödenecek − KDV" maliyeti eksik çıkarır (ör. 34.200 − 6.000 = 28.200, doğrusu 30.000). Belge
   okununca tevkifat geri eklenir (ödenecek + tevkifat − KDV), notta eski tutar görünür. ÖİV/ÖTV (telekom, içecek)
   gider faturası yolundaki gibi maliyette kalır; tevkifatsız faturanın tutarına dokunulmaz. Elle değiştirilmiş tutara
-  dokunulmaz.
+  dokunulmaz. Tevkifatlı e-faturaya bağlı elle girilmiş ya da içe aktarılmış kaydın boş KDV'si belgedekiyle dolar; kaydın
+  ayı kapalıysa beklenir, kontrole düşer, ay açılınca yazılır ([DONEM-KAPANISI.md](DONEM-KAPANISI.md) §2).
 - **İçeri alınmış gider faturaları:** Paraşüt'teki kalemler (`purchase_bill_details`). Eşitleme bir faturanın satırını ve
   kalemlerini (eskiler silinip yenileri yazılır) tek veritabanı işleminde yazar (`applyDraft`): stok defteri ve mühür kalemsiz
   ara hâli hiç görmez, hata olursa fatura ve kalemleri birlikte eski hâlinde kalır.

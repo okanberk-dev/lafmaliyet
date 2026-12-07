@@ -11,6 +11,7 @@ import { onAsilposDaySaved } from "@/server/closed-days";
 import { schema as s, type DB } from "@/server/db";
 
 import { switchDayOf } from "./branch";
+import { dropAsilposCardExpenses, syncAsilposCardExpenses } from "./card-expenses";
 import { detachAsilposCashOuts, syncAsilposCashOuts } from "./cash-moves";
 
 /**
@@ -155,9 +156,15 @@ export async function storePosDay(db: DB, day: PosDayPush, now: Date, branchId: 
     // listeyi taşıyorsa (eski AsilPOS ya da okunamayan liste satırlara dokunmaz). Deneme günü (geçişten önce) yazmaz; gün
     // sayılan iken yazılmış satırları varsa (geçiş günü sonradan sonraya alındı) onları AsilPOS'tan ayırır: AsilPOS'un
     // açtığı satır kalkar, sahiplenilen elle satır ve tedarikçi ödemesine bağlı satır kalır (inceleme LM-3)
+    // Şirket kartıyla ödenen harcamalar (AsilPOS 0.35.0) kasadan çıkmaz: Kasadan çıkanlar'a değil, Aylık harcamalar'a
+    // "Kart" ödemesiyle (card-expenses.ts); alan yoksa (kart harcaması yok ya da eski AsilPOS) kayıtlara dokunulmaz
     if (isAsilposDay(day.date, await switchDayOf(branchId, tx))) {
       if (day.cashMoves !== undefined) await syncAsilposCashOuts(tx, day.date, day.cashMoves, branchId);
-    } else await detachAsilposCashOuts(tx, day.date, "drop", { branchId });
+      if (day.companyCardExpenses !== undefined) await syncAsilposCardExpenses(tx, day.date, day.companyCardExpenses, branchId);
+    } else {
+      await detachAsilposCashOuts(tx, day.date, "drop", { branchId });
+      await dropAsilposCardExpenses(tx, day.date, { branchId });
+    }
     const unmatched = rows
       .filter((r) => r.productId === null && !r.isService)
       .sort((a, b) => b.qty - a.qty || a.posName.localeCompare(b.posName, "tr"))

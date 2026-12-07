@@ -140,6 +140,7 @@ Gövde katı JSON, en çok 256 KB. Tutarlar TL (iki ondalık; fazlası yuvarlan�
 | `ikram[]` (Faz 2) | `kind` (`ikram`, `odenmez`, `zayi`), `personKind` (yalnız ödenmezde: `personel`, `musteri`, `patron`; yoksa `null`) |
 | `z` (Faz 3) | `expectedOpening` (açılışta beklenen nakit, önceki gerçek günün devri; bilinmiyorsa `null`), `openingDiff` (açılış − beklenen, **işaretli**; beklenen yoksa `null`), `openingReason` (farkın nedeni, en çok 200 karakter; yoksa `null`), `openingCorrection` (yalnız açılışı gün içinde düzeltilmiş günde: kasanın metni, en çok 200; aşağıda "Açılış nakdi düzeltmesi"). Aşağıda "Faz 3: kasa zinciri" |
 | `cashMoves[]` | Faz 3: `id` (hareketin ULID'i, 26 karakter Crockford base32; aynı gün yeniden gönderilince aynı), `kind` (`harcama`, `teslim`, `giris`), `amount` (> 0), `description` (en çok 200, boş olabilir), `at` (ISO; takvimde olan an, "…T25:99" listeyi düşürür), `categoryId` (harcamanın panel gider kategorisi ya da `null`), `recipient` (25 Kasım 2026; yalnız teslimde ve yazılmışsa: paranın verildiği kişi ya da yer, yalnız ad; satırın "Kime"si olur, en çok 60; bozuk gelen yalnız bu alanı düşürür); günün kasa hareketleri yazıldığı sırayla, hareketsiz günde `[]`, en çok 2000; aynı kimlik iki kez geçemez. Hareketi yazan kişi gelmez. Harcama ve teslim "Kasadan çıkanlar"a satır olur, giriş olmaz (aşağıda "Kasadan çıkanlar AsilPOS'tan") |
+| `companyCardExpenses[]` | AsilPOS 0.35.0 (6 Aralık 2026, sahibin isteği "harcamaya kredi kartı da ekle, kasadaki şirket kartı yaz"): şirket kartıyla ödenen harcamalar, alanları `cashMoves` satırınınki gibi (`id`, `amount`, `description`, `at`, `categoryId`; tür yok). Kasadan çıkmadıkları için `cashMoves`'ta ve `z.cashOut`'ta yoktur; **yalnız böyle harcama varken** gelir. Bozuk gelen yalnız bu alanı düşürür. Aylık harcamalar'a "Kart" ödemesiyle yazılır, Kasadan çıkanlar'a girmez (aşağıda "Şirket kartıyla ödenen harcama") |
 
 - **Beyaz liste.** Yalnız tablodaki alanlar okunur ve saklanır; bilinmeyen alan atılır (müşteri ya da personel adı
   gelse de yazılmaz). Her alan yazılmalıdır (sonradan gelen `sube`, `bankPos`, `z.cashIn`, `z.expectedCash`,
@@ -332,6 +333,17 @@ saf: `src/lib/asilpos/cash-moves.ts` › `planAsilposCashOuts`):
   satır elle satırın kuralındadır (faturalı satırın faturası beklenmiyorsa fişe düzeltilince kayıt açılmaz).
 - **Yeniden gönderim eklemez:** aynı kimlikli satır yerinde kalır; AsilPOS'un alanı (tutar, tür) değiştiyse yeniden
   yazılır, panelde yazılanlar (yer, belge, fotoğraf, kategori, açıklama) kalır.
+- **Şirket kartıyla ödenen harcama** (AsilPOS 0.35.0, 6 Aralık 2026): AsilPOS'ta harcamanın ödemesi "Şirket kartı"
+  seçildiyse kasadan çıkmaz; gövdede `cashMoves` yerine `companyCardExpenses[]`'ta gelir. **Kasadan çıkanlar'a hiç
+  girmez** (Kasa raporunun "Gün içinde çıkan"ı, beklenen nakit, fişsiz çıkış onu görmez); kategorisiyle Aylık
+  harcamalar'a yazılır (`src/server/asilpos/card-expenses.ts`, planı saf `src/lib/asilpos/card-expenses.ts`): ödeme
+  "Kart", not "Şirket kartı · AsilPOS · gün", şube kasanınki, `expense_entries.asilpos_id` hareketin kimliği (benzersiz,
+  göç 0124). Yeniden gönderim eklemez (yalnız tutar ve gün yeniden yazılır; kategori, açıklama, ödeme şekli ve not
+  panelindir); listeyi taşıyan gövdede olmayan o günün kaydı kalkar; alanı taşımayan gövde (eski AsilPOS ya da kart
+  harcaması yok) dokunmaz. Kategorisiz ya da panelde olmayan kategorideki harcama yazılamaz (işlem geçmişine "kategorisiz"
+  düşer; AsilPOS panel bağlıyken kart harcamasında kategori ister). Sayılmayan günde yazılmaz, yazılmışsa kalkar; günün
+  AsilPOS kaydı silinince kayıtlar bağlarıyla kalır. Panelde tutarı, günü ve şubesi değişmez, kayıt silinmez ve borca
+  bağlanmaz. Alanı bilmeyen eski panel listeyi atar: kart harcaması nakit satır olamaz.
 - **Elle girilmiş eş sahiplenilir (iki kez sayılmaz):** aynı gün ve şubede, aynı tür ve aynı tutarda (kuruşta),
   AsilPOS'a bağlanmamış satır bire bir sahiplenilir, en eskisi önce; yalnız kimlik yazılır, fotoğrafı, yeri, belgesi,
   kategorisi ve tedarikçi bağı kalır. Satırı bir tedarikçi ödemesi açtıysa artık AsilPOS'undur (ödeme silinince satır

@@ -186,9 +186,9 @@ export async function createAllProductsFromSite(input: z.input<typeof zNewFromSi
 export async function unlinkProductFromSite(productId: number) {
   return attempt(async () => {
     const me = await requireAdmin();
-    await unlinkProduct(me, z.number().int().positive().parse(productId));
+    const res = await unlinkProduct(me, z.number().int().positive().parse(productId));
     refresh();
-    return null;
+    return res;
   });
 }
 

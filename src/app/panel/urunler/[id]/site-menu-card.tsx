@@ -56,6 +56,11 @@ export interface ProductSiteInfo {
   } | null;
   /** Bağlı değilken bağlama önizlemesi: ana şubenin elle fiyatı ve kalkacak ileri tarihli şube fiyatları (KALANLAR §4 #11) */
   linkPrices?: LinkPricePreview | null;
+  /**
+   * Bağlıyken "Bağlantıyı kaldır"ın önizlemesi: bağ kalkınca panelde kalacak sitenin ileri tarihli şube fiyatları
+   * (keptPlansText; yoksa null)
+   */
+  unlinkPlans?: string | null;
 }
 
 const money = (minor: number) => tl(fromMinor(minor), minor % 100 ? 2 : 0);
@@ -94,7 +99,8 @@ export function SiteMenuCard({
     if (!res) return;
     setConfirmUnlink(false);
     if (!res.ok) return void toast.error(res.error);
-    toast.success(`${product.name} ${product.size}: site bağlantısı kaldırıldı`, { description: "Fiyatı ve menü durumu bundan sonra yalnız panelde değişir." });
+    const description = ["Fiyatı ve menü durumu bundan sonra yalnız panelde değişir.", res.data?.plansKept].filter(Boolean).join(" ");
+    toast.success(`${product.name} ${product.size}: site bağlantısı kaldırıldı`, { description, duration: res.data?.plansKept ? 15_000 : undefined });
   }
 
   async function linkSuggestion(s: LinkSuggestion) {
@@ -268,7 +274,7 @@ export function SiteMenuCard({
         pending={busy}
         title="Site bağlantısı kaldırılsın mı?"
         confirmLabel="Bağlantıyı kaldır"
-        description={`${product.name} · ${product.size} ile ${item?.name ?? link?.siteMenuId ?? ""} arasındaki bağlantı kalkar. Ürün şubelerin menüsünden çıkar (Şubesiz); şubesini ürün kartından yeniden seçin. Bundan sonra panelde değişince siteye gitmez, sitede değişince panele gelmez.`}
+        description={`${product.name} · ${product.size} ile ${item?.name ?? link?.siteMenuId ?? ""} arasındaki bağlantı kalkar. Ürün şubelerin menüsünden çıkar (Şubesiz); şubesini ürün kartından yeniden seçin. Bundan sonra panelde değişince siteye gitmez, sitede değişince panele gelmez.${site.unlinkPlans ? ` ${site.unlinkPlans}` : ""}`}
       />
     </Card>
   );
