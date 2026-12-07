@@ -129,7 +129,7 @@ export function keptBySite(p: DroppedPlan, links: readonly { productId: number; 
 /** Bağlantının hedefi (`kalem:yuva`); yuva bilinmiyorsa null */
 export const linkTarget = (l: { siteMenuId: string; slot?: SiteMenuSlot | null }) => (l.slot ? `${l.siteMenuId}:${l.slot}` : null);
 
-const planPrice = (p: DroppedPlan) =>
+const planPrice = (p: Pick<DroppedPlan, "priceMinor" | "priceMinorL" | "slot">) =>
   p.slot
     ? `${p.slot} ${p.priceMinor === null ? "taban fiyata dönüş" : money(fromMinor(p.priceMinor))}`
     : p.priceMinor === null
@@ -182,8 +182,18 @@ export function droppedPlansText(plans: readonly DroppedPlan[]): string | null {
     .join(" ");
 }
 
+/**
+ * "Bağlantıyı kaldır"da panelde kalan sitenin planı (sunucu: src/server/menu/sale-items.ts › sitePlansKeptOnUnlink,
+ * adoptSitePlans): bağ kalkınca sitenin planladığı ileri tarihli şube fiyatları panelin satırı olur, günü gelince
+ * uygulanır ve Fiyatlar'dan iptal edilebilir. Onay penceresi önceden, sonuç iletisi ve İşlem geçmişi sonra söyler; yoksa null
+ */
+export function keptPlansText(plans: readonly Pick<DroppedPlan, "branchName" | "effectiveFrom" | "priceMinor" | "priceMinorL" | "slot">[]): string | null {
+  if (!plans.length) return null;
+  return `Sitede planlanmış ${plans.length} ileri tarihli şube fiyatı panelde kalır ve günü gelince uygulanır (${plansList(plans)}); istemezseniz Fiyatlar › Şube fiyatı'ndan iptal edin.`;
+}
+
 /** "Marina: 7 Aralık 05:00 130 ₺; Tuzla: …" (şube adına, sonra ana göre) */
-function plansList(plans: readonly DroppedPlan[]): string {
+function plansList(plans: readonly Pick<DroppedPlan, "branchName" | "effectiveFrom" | "priceMinor" | "priceMinorL" | "slot">[]): string {
   return [...plans]
     .sort((a, b) => a.branchName.localeCompare(b.branchName, "tr") || Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom))
     .map((p) => `${p.branchName}: ${effectiveText(p.effectiveFrom)} ${planPrice(p)}`)
