@@ -87,6 +87,12 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
   kayıt kontrol bekler. Ay açılınca sonraki eşitleme kayda yine denk gelir, bağlar ve e-faturadaki tutarı yazar; nota
   "Paraşüt'te bekleyen değişiklik yazıldı" eklenir. Kapalı aylar ve kayıt bu yolda da kapanışla sıraya girerek, satır
   kilidiyle okunur: bağlanırken kayda "Kapalı aya işle" kararı verilirse bağ ve tutar bekler.
+- **E-faturadan açılmış kaydın e-faturası değişince** (aynı kural, `applyEInvoice`): Paraşüt gider faturası olmadan
+  e-faturadan açılmış kaydın e-faturasında tarih ya da tutar değişirse ve kaydın ayı ya da e-faturanın yeni tarihiyle
+  sayılacağı ay kapalıysa tarih ve tutarlar yazılmaz, kalemler belgeden yeniden okunmaz: not "Paraşüt'te e-faturası
+  değişti (…)" der, kayıt kontrol bekler, işlem geçmişine bir kez yazılır. Ay açılınca sonraki eşitleme yazar, kalemler
+  sıradaki okumada yenilenir, nota "Paraşüt'te bekleyen değişiklik yazıldı" eklenir; değişiklik Paraşüt'te geri alınırsa
+  "kayıt Paraşüt'teki ile aynı, bekleyen değişiklik kalmadı".
 
 ### Paraşüt'te kalkan fatura ve kapalı ay
 
@@ -116,13 +122,12 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
 
 ### Eşitlemenin henüz kilitlenmemiş yolları
 
-- **Eşitlemenin kapalı ayın rakamına hâlâ dokunabildiği yollar** (henüz kilitlenmedi, ayrı iş): Paraşüt gider faturası
-  olmadan e-faturadan açılmış kaydın e-faturası değişince tarih ve tutarlarının güncellenmesi (sağlama uyarısıyla
-  görünür). Sağlamanın göremedikleri (yalnız ödenecek toplamına bakar): tevkifatlı e-faturaya bağlı elle kaydın boş
-  KDV'sinin doldurulması, kapalı ay faturasının kalemlerinin (FIFO partileri) belgeden yeniden okunması, bekleyen kaydın
-  alış miktarlarında belgenin tarihiyle sayılması. Paraşüt gider faturasından gelen değişiklik (ilk bağlanış ve yeniden
-  içeri alınan e-faturanın yeni gider faturasına bağlanması dahil) ve elle kaydın e-faturaya ilk bağlanışı yukarıdaki
-  kuralla kilitlidir.
+- **Eşitlemenin kapalı ayın rakamına hâlâ dokunabildiği yollar** (henüz kilitlenmedi, ayrı iş; sağlamanın göremedikleri,
+  o yalnız ödenecek toplamına bakar): tevkifatlı e-faturaya bağlı elle kaydın boş KDV'sinin doldurulması, kapalı ay
+  faturasının kalemlerinin (FIFO partileri) belgeden yeniden okunması, bekleyen kaydın alış miktarlarında belgenin
+  tarihiyle sayılması. Paraşüt gider faturasından gelen değişiklik (ilk bağlanış ve yeniden içeri alınan e-faturanın yeni
+  gider faturasına bağlanması dahil), elle kaydın e-faturaya ilk bağlanışı ve e-faturadan açılmış kaydın e-fatura
+  değişikliği (kalemlerinin yeniden okunması dahil) yukarıdaki kuralla kilitlidir.
 
 ### 2a. Kapalı aya yazım (L7, 4 Aralık 2026)
 
