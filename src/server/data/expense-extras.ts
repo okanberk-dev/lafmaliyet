@@ -14,10 +14,12 @@ export interface ExpenseExtra {
   /** Kaydın sahibi bir cari borçsa (faturasız alımın gideri) tedarikçinin kartı: tutar, gün ve kategori orada düzeltilir */
   cariCardId: number | null;
   cariName: string | null;
+  /** AsilPOS'ta şirket kartıyla girilen kaydın kimliği (src/server/asilpos/card-expenses.ts); elle girilende null */
+  asilposId: string | null;
 }
 
 /**
- * Ayın kayıtlarının fiş bilgileri (yalnız fişli, kasaya ya da bir cari borca bağlı olanlar); veri kümesi dosyalarına
+ * Ayın kayıtlarının fiş bilgileri (yalnız fişli, kasaya, bir cari borca ya da AsilPOS'un şirket kartına bağlı olanlar); veri kümesi dosyalarına
  * dokunmadan
  */
 export async function expenseExtras(month: string): Promise<Map<number, ExpenseExtra>> {
@@ -30,6 +32,7 @@ export async function expenseExtras(month: string): Promise<Map<number, ExpenseE
       cashOutDate: s.cashOuts.date,
       cariCardId: s.supplierEntries.supplierId,
       cariName: s.suppliers.name,
+      asilposId: s.expenseEntries.asilposId,
     })
     .from(s.expenseEntries)
     .leftJoin(s.cashOuts, eq(s.cashOuts.id, s.expenseEntries.cashOutId))
@@ -39,7 +42,7 @@ export async function expenseExtras(month: string): Promise<Map<number, ExpenseE
       and(
         gte(s.expenseEntries.date, `${month}-01`),
         lte(s.expenseEntries.date, `${month}-31`),
-        or(isNotNull(s.expenseEntries.photoId), isNotNull(s.expenseEntries.cashOutId), isNotNull(s.expenseEntries.vat), isNotNull(s.expenseEntries.supplierEntryId)),
+        or(isNotNull(s.expenseEntries.photoId), isNotNull(s.expenseEntries.cashOutId), isNotNull(s.expenseEntries.vat), isNotNull(s.expenseEntries.supplierEntryId), isNotNull(s.expenseEntries.asilposId)),
       ),
     );
   return new Map(rows.map(({ id, ...extra }) => [id, extra]));

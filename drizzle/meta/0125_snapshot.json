@@ -1,5 +1,5 @@
 {
-  "id": "24d230c7-69e3-4cc8-84b7-809f3618ac58",
+  "id": "91c7c71f-fab4-415f-8514-6ad68fd080e3",
   "prevId": "3cb292bd-2f04-477b-b408-c105b0482453",
   "version": "7",
   "dialect": "postgresql",
@@ -7900,6 +7900,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "company_card_expenses": {
+          "name": "company_card_expenses",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "okc": {
           "name": "okc",
           "type": "jsonb",
@@ -10620,12 +10626,6 @@
         },
         "image_key": {
           "name": "image_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "image_url": {
-          "name": "image_url",
           "type": "text",
           "primaryKey": false,
           "notNull": false

@@ -10,6 +10,7 @@ import { fixedMonthly, monthOfDate, shiftMonth } from "@/lib/calc/engine";
 import { panelGroupOf } from "@/lib/calc/insights";
 import { COMMISSION_CATEGORY, GOODS_CATEGORIES, INVOICE_CATEGORIES, SEPARATE_CATEGORIES, type Role } from "@/lib/constants";
 import { costBranchFormDefault, sortBranches, tillBranches } from "@/lib/branches";
+import { cardTwinIds } from "@/lib/asilpos/card-expenses";
 import { openableHref } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -111,10 +112,27 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
   // Cari borcun gideri: "Cari · Sütaş" rozeti tedarikçinin sayfasına götürür (tutar, gün ve kategori orada düzeltilir)
   const cariCards = [...new Set([...extras.values()].flatMap((x) => (x.cariCardId !== null ? [x.cariCardId] : [])))];
   const cariHref = new Map(await Promise.all(cariCards.map(async (id) => [id, await supplierSlugOf(id)] as const)));
+  // Şirket kartı (AsilPOS) kayıtları ve olası çift kayıt: aynı gün, aynı tutar ve kategoride elle girilmiş eşi olan kart
+  // kaydı ile o elle kayıt işaretlenir; hiçbiri silinmez, birleştirilmez (src/lib/asilpos/card-expenses.ts cardTwinIds)
+  const catActive = new Map(amounts.map(({ cat }) => [cat.id, cat.active]));
+  const twins = cardTwinIds(
+    allEntries
+      .filter((e) => monthOfDate(e.date) === month)
+      .map((e) => ({
+        id: e.id,
+        date: e.date,
+        branchId: e.branchId ?? null,
+        amount: e.amount,
+        categoryId: e.categoryId,
+        asilposId: extras.get(e.id)?.asilposId ?? null,
+        cashOutId: extras.get(e.id)?.cashOutId ?? null,
+      })),
+  );
   const entries: EntryRow[] = allEntries
     .filter((e) => monthOfDate(e.date) === month && !(sharedHidden && (e.branchId ?? null) === null))
     .map((e) => {
       const x = extras.get(e.id);
+      const card = Boolean(x?.asilposId);
       return {
         id: e.id,
         date: e.date,
@@ -132,6 +150,8 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
           : null,
         branchId: e.branchId ?? null,
         shared: Boolean(branchView) && (e.branchId ?? null) === null,
+        ...(card ? { companyCard: true, passiveCategory: catActive.get(e.categoryId) === false } : {}),
+        ...(twins.has(e.id) ? { twin: true } : {}),
       };
     })
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);

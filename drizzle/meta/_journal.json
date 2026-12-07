@@ -880,8 +880,15 @@
     {
       "idx": 125,
       "version": "7",
-      "when": 1796627915787,
-      "tag": "0125_urun_gorsel_adresi",
+      "when": 1796627693468,
+      "tag": "0125_sirket_karti_gun",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1796647881249,
+      "tag": "0126_urun_gorsel_adresi",
       "breakpoints": true
     }
   ]

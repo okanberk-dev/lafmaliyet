@@ -8,6 +8,10 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Kasalara giden ürün fotoğrafı: laffogato.net'teki ürünlerin fotoğrafları kendiliğinden Asil yönetim panelinden kasalara da gider (menüyü panelden alan kasada da ürün kartında fotoğraf görünür). Ürün sayfasındaki "Menüde" kartında "Kasadaki görsel" bölümünden ürüne laffogato.net'teki başka bir görselin adresi verilebilir ya da verilen kaldırılabilir; siteden gelen fotoğraf elle verilenin üstüne yazılmaz.
 
+## 0.60.1 (7 Aralık 2026)
+
+- Asil yönetim panelinde, kasada şirket kartıyla ödenen harcamalar artık Kasa gün görünümünde ve gün sonu e-postasında ayrı bir "Şirket kartı" bölümünde görünüyor: toplamı (kasadan nakit düşmez) ve satır satır durumu. Kategorisi olmadığı için Aylık harcamalar'a yazılamayan harcama sessizce kaybolmuyor, "yazılamadı" diye görünüyor. Kapatılmış (pasif) bir kategoriyle gelen harcama yine yazılıyor ama "Pasif kategori" diye işaretleniyor. Aynı gün, aynı tutar ve kategoride elle de girilmiş bir harcama varsa ikisi de "Çift olabilir" diye işaretleniyor; hiçbiri silinmiyor. Tuzla ve Marina'da aynı çalışıyor.
+
 ## 0.60.0 (7 Aralık 2026)
 
 - AsilPOS Uzaktan'dan Tuzla'nın fiyatı da ileri bir tarihe (ör. yarın sabah 05:00) yazılabiliyor; bekleyen bir fiyat Uzaktan'dan iptal edilebiliyor. Tuzla'nın bekleyen fiyatı Marina'yı da etkileyecekse iptali yalnız sahip yapar.
