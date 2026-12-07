@@ -16,6 +16,7 @@ import { productBranchPrice } from "@/lib/prices/branch-view";
 import { productDeleteBlocker } from "@/lib/product-delete";
 import { existingSiteRows, siteCreateOption, siteFaceFor } from "@/lib/site-menu/create";
 import { LAST_BRANCH_TEXT, LISTED_UNSUPPORTED, ownPricedBranches, planListed } from "@/lib/site-menu/listed";
+import { keptPlansText } from "@/lib/site-menu/link-prices";
 import { suggestLinks } from "@/lib/site-menu/names";
 import type { SiteBranchPrice, SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor } from "@/lib/site-menu/slot";
@@ -31,7 +32,7 @@ import { loadProductPriceHistory } from "@/server/data/prices";
 import { productHistoryCounts } from "@/server/data/product-history";
 import { loadRecipeVersions } from "@/server/data/recipe-versions";
 import { getDb } from "@/server/db";
-import { karmaSiteBlock, loadItemBranchesForProduct } from "@/server/menu/sale-items";
+import { karmaSiteBlock, loadItemBranchesForProduct, sitePlansKeptOnUnlink } from "@/server/menu/sale-items";
 import { linkPricePreview } from "@/server/site-menu/link-prices";
 import { readBranchPrices, syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
@@ -212,6 +213,9 @@ async function RecipeContent({
   // Bağlama önizlemesi (KALANLAR §4 #11): ana şubenin elle fiyatı ve kalkacak ileri tarihli şube fiyatları. Okunamazsa
   // önizleme yok, bağlama yine kendi denetimini yapar
   const linkPrices = !link && siteVisible && siteLinks.configured ? await linkPricePreview(getDb(), product.id, siteLinks.state.homeBranch).catch(() => null) : null;
+  // Bağlıyken "Bağlantıyı kaldır"ın önizlemesi: panelde kalacak sitenin ileri tarihli şube fiyatları. Okunamazsa söz yok
+  // (bağlantıyı kaldırmanın sonuç iletisi yine söyler)
+  const unlinkPlans = link && siteVisible ? keptPlansText((await sitePlansKeptOnUnlink(getDb(), [product.id]).catch(() => new Map())).get(product.id) ?? []) : null;
   const openOnSite =
     openOption && openOption.kind !== "hidden"
       ? { option: openOption, rows: openRows, items: siteItems.map((i) => ({ id: i.id, name: i.name })), karma: karma.length ? karma.join(" ve ") : null }
@@ -274,6 +278,7 @@ async function RecipeContent({
               renameOk: siteLinks.configured && siteLinks.state.writesName,
               open: openOnSite,
               linkPrices,
+              unlinkPlans,
               // Bağlı değilse ada göre öneri (yalnız gösterilir; bağlamak yöneticinin)
               suggestion:
                 !link && siteLinks.configured

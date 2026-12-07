@@ -17,6 +17,7 @@ import {
   type PushedStamps,
   type UnlinkedRow,
 } from "@/lib/site-menu/plan";
+import { keptPlansText } from "@/lib/site-menu/link-prices";
 import { pullFailureMessage, type PushFailure } from "@/lib/site-menu/push";
 import { parseSiteMenuList, SiteMenuFormatError, type SiteBranchPrice, type SiteCategory, type SiteMenuItem, type SiteMenuList } from "@/lib/site-menu/schema";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
@@ -24,7 +25,7 @@ import { logActivity } from "@/server/actions/log";
 import { isaretleriIslemdenSonraTasi } from "@/server/asilpos/menu-isareti-tasiyici";
 import { withPassiveRelist } from "@/server/data/ingredient-usage";
 import { getDb, schema as s } from "@/server/db";
-import { mirrorSiteArchived, mirrorSiteBranches, mirrorSiteBranchPrices, mirrorSiteNames, syncSaleItems, touchSiteCopy } from "@/server/menu/sale-items";
+import { mirrorSiteArchived, mirrorSiteBranches, mirrorSiteBranchPrices, mirrorSiteNames, sitePlansKeptOnUnlink, syncSaleItems, touchSiteCopy, type KeptSitePlan } from "@/server/menu/sale-items";
 import { recordPriceChange } from "@/server/prices/record";
 import { signedSiteFetch, siteLinkSecret, siteUrl } from "@/server/site-link";
 
@@ -384,7 +385,7 @@ export async function loadLinkedRows(tx: Pick<Tx, "select">): Promise<LinkedRow[
  * Planı yazar; yalnız hâlâ aynı kaleme ve yuvaya bağlı satırlara (arada bağlantı değiştiyse dokunulmaz). Sitenin
  * değiştirdiği fiyat, satıra yazıldıysa, satış fiyatı geçmişine ve kasanın (ModPOS) listesine de girer (docs/FIYATLAR.md).
  */
-export async function applyPlan(tx: Tx, plan: MenuSyncPlan, now: Date): Promise<void> {
+export async function applyPlan(tx: Tx, plan: MenuSyncPlan, now: Date): Promise<string | null> {
   const same = (productId: number, siteMenuId: string, slot: SiteMenuSlot) =>
     and(eq(s.products.id, productId), eq(s.products.siteMenuId, siteMenuId), eq(s.products.siteMenuSlot, slot));
   // Site "Satışta" deyince pasif ürün aktif olur: reçetesindeki pasif malzeme sayım listesine bu aydan girer
@@ -400,17 +401,27 @@ export async function applyPlan(tx: Tx, plan: MenuSyncPlan, now: Date): Promise<
       if (record) await recordPriceChange(tx, record, now);
     }
   });
+  // Site kalemi silindi: eşitleme sitenin ileri tarihli planını panelin satırı yapar; önce, aynı anla, hangileri kalır
+  // (sitePlansKeptOnUnlink; satırların bağı birlikte kalkar). Döner: İşlem geçmişinin cümlesi (logApplied)
+  const kept = plan.unlinked.length ? await sitePlansKeptOnUnlink(tx, plan.unlinked.map((u) => u.productId), now.getTime(), { together: true }) : new Map<number, KeptSitePlan[]>();
   for (const u of plan.unlinked) {
     await tx.update(s.products).set({ siteMenuId: null, siteMenuSlot: null, updatedAt: now }).where(same(u.productId, u.siteMenuId, u.slot));
   }
   // Bağı kalkan satırın satış kalemi eşitlenir (docs/planlar/kasa-menu-panelden.md §2.3)
-  await syncSaleItems(tx, plan.unlinked.map((u) => u.productId), { by: SITE_ACTOR.name, now });
+  await syncSaleItems(tx, plan.unlinked.map((u) => u.productId), { by: SITE_ACTOR.name, now, slots: new Map(plan.unlinked.map((u) => [u.productId, u.slot])) });
+  const texts = plan.unlinked.flatMap((u) => {
+    const text = keptPlansText(kept.get(u.productId) ?? []);
+    return text ? [kept.size > 1 ? `${u.label}: ${text}` : text] : [];
+  });
+  return texts.length ? texts.join(" ") : null;
 }
 
 export interface AppliedList {
   plan: MenuSyncPlan;
   /** Bu çekmede yeni kopan bağlantılar (her çekmede yeniden yazılmasın) */
   newlyBroken: BrokenLink[];
+  /** Silinen site kaleminin panelde kalan planı (applyPlan; yoksa null) */
+  plansKept?: string | null;
 }
 
 /**
@@ -427,7 +438,7 @@ export async function applySiteList(tx: Tx, list: SiteMenuList, at: Date, tryAt:
   const pushed = freshStamps(cur.pushed, Date.now());
   const stale = staleItemIds(list.items, pushed);
   const plan = planMenuSync(list.items, (await loadLinkedRows(tx)).filter((r) => !stale.has(r.siteMenuId)));
-  await applyPlan(tx, plan, at);
+  const plansKept = await applyPlan(tx, plan, at);
   const previous = await readSiteSnapshot(tx);
   const kept = stale.size ? new Map(previous.items.map((i) => [i.id, i])) : null;
   const items = kept ? list.items.map((i) => (stale.has(i.id) ? (kept.get(i.id) ?? i) : i)) : list.items;
@@ -474,18 +485,18 @@ export async function applySiteList(tx: Tx, list: SiteMenuList, at: Date, tryAt:
     },
     tx,
   );
-  return { plan, newlyBroken: plan.broken.filter((b) => !known.has(key(b))) };
+  return { plan, newlyBroken: plan.broken.filter((b) => !known.has(key(b))), plansKept };
 }
 
 /** Çekmenin sonucunu işlem geçmişine yazar (sitenin yaptığı değişiklikler, kaldırılan ve kopan bağlantılar) */
 export async function logApplied(applied: AppliedList): Promise<void> {
-  const { plan, newlyBroken } = applied;
+  const { plan, newlyBroken, plansKept } = applied;
   if (plan.changes.length) await logActivity(SITE_ACTOR, "Site menüsünden güncellendi", planSummary(plan.changes));
   if (plan.unlinked.length) {
     await logActivity(
       SITE_ACTOR,
       "Site bağlantısı kaldırıldı",
-      `Kalem sitede silinmiş: ${plan.unlinked.map((u) => `${u.label} (${u.siteMenuId})`).join(", ")}`,
+      `Kalem sitede silinmiş: ${plan.unlinked.map((u) => `${u.label} (${u.siteMenuId})`).join(", ")}${plansKept ? ` · ${plansKept}` : ""}`,
     );
   }
   if (newlyBroken.length) {
