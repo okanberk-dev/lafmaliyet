@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.60.0 (7 Aralık 2026)
+
+- AsilPOS Uzaktan'dan Tuzla'nın fiyatı da ileri bir tarihe (ör. yarın sabah 05:00) yazılabiliyor; bekleyen bir fiyat Uzaktan'dan iptal edilebiliyor. Tuzla'nın bekleyen fiyatı Marina'yı da etkileyecekse iptali yalnız sahip yapar.
+
 ## 0.59.0 (7 Aralık 2026)
 
 - Kasada şirket kartıyla ödenen harcamalar artık Asil yönetim paneline geliyor: Aylık harcamalar'a, kasada seçilen kategoriyle, ödemesi "Kart" ve notu "Şirket kartı · AsilPOS" olarak yazılıyor. Bu harcamalar kasadan çıkmadığı için Kasadan çıkanlar'a girmiyor, Kasa raporunun nakdini ve kasa farkını değiştirmiyor. Tutarı ve günü kasadan gelir; kategori, açıklama ve not panelde düzeltilebilir.
