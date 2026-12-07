@@ -7,8 +7,8 @@ import { toast } from "sonner";
 
 import { catchingFormAction, useActionTransition } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
-import { AvatarFallback, LiquidMetalAvatar } from "@/components/akmanos/liquid-metal-avatar";
 import { EASE_OUT } from "@/components/akmanos/lib/motion-ease";
+import { AsilAvatar } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
@@ -19,19 +19,11 @@ import { changePasswordAction, updateProfile, type PasswordState } from "@/serve
 /** Ağ kesilirse ya da panel güncellendiyse form hata ekranına düşmez; nedeni formun hata satırında (E-51) */
 const changePassword = catchingFormAction(changePasswordAction);
 
-const initialsOf = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toLocaleUpperCase("tr-TR"))
-    .join("") || "?";
-
 /**
- * AkmanOS sıvı metal avatar (kenar çubuğundaki profil menüsüyle aynı). Fotoğraf yok: baş harfler gösterilir.
- * Hareket azaltma tercihinde metal akışı durur; kart açılırken avatar hafifçe belirir.
+ * AsilPOS avatarı, büyük boy (kenar çubuğundaki profil menüsüyle aynı; `AsilAvatar`, src/components/brand.tsx).
+ * Fotoğraf yok: baş harfler. Kart açılırken avatar hafifçe belirir; hareket azaltılınca anında görünür.
  */
-export function AccountAvatar({ name }: { name: string }) {
+export function AccountAvatar({ name, className }: { name: string; className?: string }) {
   const reduce = useCalmMotion();
   return (
     // Başlangıç sunucuda ve istemcide aynı (hidrasyon uyuşmazlığı olmasın); hareket azaltılınca anında görünür
@@ -40,9 +32,7 @@ export function AccountAvatar({ name }: { name: string }) {
       animate={{ opacity: 1, scale: 1 }}
       transition={reduce ? { duration: 0 } : { duration: 0.45, ease: EASE_OUT }}
     >
-      <LiquidMetalAvatar size="lg" speed={reduce ? 0 : 0.28} className="size-20" aria-hidden="true">
-        <AvatarFallback className="text-xl font-semibold tracking-tight text-ink">{initialsOf(name)}</AvatarFallback>
-      </LiquidMetalAvatar>
+      <AsilAvatar name={name} size="lg" className={className} />
     </motion.div>
   );
 }

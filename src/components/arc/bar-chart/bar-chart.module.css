@@ -19,15 +19,19 @@
 .chart { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 76px; grid-template-rows: auto 26px; min-width: 0; }
 .plot { position: relative; grid-area: 1 / 1; min-width: 0; }
 .svg { display: block; overflow: hidden; }
-.grid { stroke: var(--border); stroke-width: 1; shape-rendering: crispEdges; }
+.grid { stroke: var(--grid-dot); stroke-width: 1.5; stroke-dasharray: 0 6; stroke-linecap: round; }
 .baseline { stroke: var(--border-strong); stroke-width: 1; shape-rendering: crispEdges; }
 .cursor { stroke: var(--border-strong); stroke-width: 1; shape-rendering: crispEdges; }
 .mean { stroke: var(--text-secondary); stroke-width: 1; stroke-dasharray: 3 3; shape-rendering: crispEdges; }
 /* The series is drawn in a soft step of the accent; the scrubbed bar takes the full accent while its neighbours step back. */
-.bar { fill: color-mix(in oklab, var(--accent) 62%, var(--surface)); transition: fill var(--duration-fast) var(--ease-standard); }
+.bar { fill: var(--bar-fill, color-mix(in oklab, var(--accent) 62%, var(--surface))); transition: fill var(--duration-fast) var(--ease-standard); }
+/* Panel: at rest each bar is a gradient, a near-full orange at its top easing to a soft one at the baseline. */
+.barTop { stop-color: color-mix(in oklab, var(--accent) 90%, var(--surface)); }
+.barBottom { stop-color: color-mix(in oklab, var(--accent) 45%, var(--surface)); }
+:global([data-theme="dark"]) .barBottom { stop-color: color-mix(in oklab, var(--accent) 50%, var(--surface)); }
 .chart[data-scrubbing] .bar { fill: color-mix(in oklab, var(--accent) 24%, var(--surface)); }
 /* On a dark surface a lighter mix keeps the hue clear instead of turning muddy. */
-:global([data-theme="dark"]) .bar { fill: color-mix(in oklab, var(--accent) 76%, var(--surface)); }
+:global([data-theme="dark"]) .bar { fill: var(--bar-fill, color-mix(in oklab, var(--accent) 76%, var(--surface))); }
 :global([data-theme="dark"]) .chart[data-scrubbing] .bar { fill: color-mix(in oklab, var(--accent) 34%, var(--surface)); }
 :global([data-theme="dark"]) .chart .bar[data-active] { fill: var(--accent); }
 .chart .bar[data-active] { fill: var(--accent); }

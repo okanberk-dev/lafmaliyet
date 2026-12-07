@@ -51,6 +51,7 @@
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-display: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-asil: var(--font-space-grotesk), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 /* Panelin anlamsal adları: sayfalar bunları kullanır, değerler AsilPOS'un (kasa deposu keel.css / index.css) */
@@ -193,6 +194,32 @@
   --viz-dot: #ffffff; /* noktanın çevresindeki boşluk halkası */
   --viz-cursor: rgb(255 90 31 / 0.06);
   --viz-target: #0d1012; /* göstergede hedef işareti */
+  --viz-grid-dot: rgb(13 16 18 / 0.2); /* noktalı ızgara (AsilPOS nokta matrisi): çizgiden az mürekkep, bir ton koyu */
+  --viz-track: rgb(13 16 18 / 0.05); /* yatay çubuğun rayı */
+}
+
+/* ── AsilPOS nokta matrisi (asilpos.com'un zemini; AsilDots, src/components/brand.tsx; docs/TASARIM.md §1) ──────
+   8 px aralıklı 1 px noktalar, bir köşeden yayılan ışıkla (maske) kenara doğru söner. Yalnız süs: kimlik yüzeyleri
+   (Hesabım'ın profil kartı, profil menüsünün başı, avatar) ve ekranın tek öne çıkan rakamı (Stat accent). İçerik
+   alanına, tabloya, forma konmaz. data-tone="paper": gece zemininde açık noktalar (iki temada aynı). */
+@layer components {
+  .asil-dots {
+    --asil-dot: rgb(13 16 18 / 0.13);
+    --asil-glow: 120% 95% at 100% 0%;
+    background-image: radial-gradient(circle, var(--asil-dot) 1px, transparent 1.3px);
+    background-size: 8px 8px;
+    background-position: right top; /* ızgara sağ üstten döşenir: AsilPosMatrix'in noktaları üstüne oturur */
+    mask-image: radial-gradient(var(--asil-glow), #000 0%, rgb(0 0 0 / 0.55) 38%, transparent 78%);
+  }
+  .asil-dots[data-tone="paper"] {
+    --asil-dot: rgb(238 240 236 / 0.17);
+  }
+  .asil-dots[data-glow="bottom-right"] {
+    --asil-glow: 120% 110% at 100% 100%;
+  }
+  .asil-dots[data-glow="top-left"] {
+    --asil-glow: 120% 95% at 0% 0%;
+  }
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -312,6 +339,13 @@
     --viz-dot: #0d1012;
     --viz-cursor: rgb(255 255 255 / 0.05);
     --viz-target: #eef0ec;
+    --viz-grid-dot: rgb(238 240 236 / 0.18);
+    --viz-track: rgb(255 255 255 / 0.05);
+  }
+
+  /* Nokta matrisi koyu yüzeyde açık noktalar */
+  html.dark .asil-dots[data-tone="ink"] {
+    --asil-dot: rgb(238 240 236 / 0.1);
   }
 
   /* AkmanOS bileşen kapsamları kendi değişkenlerini yeniden yazıyor (aşağıda): koyuda onların karşılığı */
@@ -328,7 +362,7 @@
   html.dark [data-component="gauge"] {
     --gauge-gradient-start: #ff5a1f;
     --gauge-gradient-end: #36403d;
-    --gauge-track: #212426;
+    --gauge-track: rgb(255 255 255 / 0.08);
   }
 
   /* Giriş, parola ve davet kartı (src/app/giris/auth-ui.tsx › authCard): kart siyah / beyaz sınıflarla yazılı
@@ -922,7 +956,6 @@ body {
 [data-component="command-palette"],
 [data-component="notification-dropdown"],
 [data-component="switch-workspace"],
-[data-component="liquid-metal-avatar"],
 [data-component="gauge"],
 [data-component="statistic-cards"],
 [data-component="recent-activity"],
@@ -960,7 +993,7 @@ body {
 [data-component="gauge"] {
   --gauge-gradient-start: #ff5a1f;
   --gauge-gradient-end: #ffcab7;
-  --gauge-track: #eef0ec;
+  --gauge-track: rgb(13 16 18 / 0.08); /* saydam: kuyuda da (Well) beyaz kartta da görünür */
 }
 
 [data-component="gauge"] .gauge-bar-track {

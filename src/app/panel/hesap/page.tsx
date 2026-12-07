@@ -3,14 +3,16 @@ import { Download, KeyRound, MonitorDown, PlugZap, Store, UserRound } from "luci
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { AsilDots, AsilPosMatrix } from "@/components/brand";
 import { PageHeader } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/misc";
+import { ACCENT_CARD, Skeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { ASIL_EPOSTA_SABIT, isAnaAdminEmail } from "@/lib/asil-yonetici";
 import { twoFactorRequiredFor } from "@/lib/admin-security";
+import { cn } from "@/lib/utils";
 import {
   ALWAYS_COMPANY_WIDE,
   BRANCH_VIEW_TITLE,
@@ -106,28 +108,38 @@ async function Account() {
   return (
     <div className="space-y-4 lg:space-y-6">
       <Card>
-        <div className="flex flex-col items-center px-5 pt-8 pb-6 text-center">
-          <AccountAvatar name={user.name} />
-          {/* Uzun ad ve e-posta telefonda kesilmez, alt satıra geçer */}
-          <p className="mt-4 max-w-full text-lg leading-7 font-semibold tracking-tight text-balance break-words text-ink">
-            <span className="sr-only">Ad: </span>
-            {user.name}
-          </p>
-          <p className="max-w-full text-sm break-all text-ink-mute">
-            <span className="sr-only">E-posta: </span>
-            {user.email}
-          </p>
-          <Badge tone={user.role === "admin" ? "solid" : "gray"} className="mt-3">
-            <span className="sr-only">Rol: </span>
-            {ROLES[user.role]}
-          </Badge>
+        {/* Profil kartı: AsilPOS'un gece paneli (iki temada gece; ACCENT_CARD), sağ üstten yayılan nokta matrisi ve turuncu
+            ışık, köşede soluk "A" işareti; avatar, ad (asilpos.com'un yazısı), e-posta ve rol. Süsler ekran okuyucuya kapalı */}
+        <div className={cn(ACCENT_CARD, "relative isolate overflow-hidden rounded-t-card px-5 pt-6 pb-5 sm:px-6 sm:py-7")}>
+          <AsilDots tone="paper" />
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(90%_120%_at_100%_0%,rgb(255_90_31/0.22)_0%,transparent_60%)]" />
+          {/* Nokta matrisinde yanan büyük "A" (telefonda küçük); sağdan ve üstten 8'in katı: zeminin noktalarına oturur */}
+          <AsilPosMatrix cell={8} className="absolute top-4 right-4 -z-10 text-white/40 sm:hidden" />
+          <AsilPosMatrix className="absolute top-2 right-6 -z-10 hidden text-white/40 sm:block" />
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5">
+            <AccountAvatar name={user.name} />
+            {/* Uzun ad ve e-posta telefonda kesilmez, alt satıra geçer */}
+            <div className="min-w-0 max-w-full">
+              <p className="font-asil text-2xl leading-8 tracking-[-0.02em] text-balance break-words text-ink">
+                <span className="sr-only">Ad: </span>
+                {user.name}
+              </p>
+              <p className="text-sm break-all text-ink-mute">
+                <span className="sr-only">E-posta: </span>
+                {user.email}
+              </p>
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs leading-4 font-medium text-ink ring-1 ring-white/15 ring-inset">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />
+                <span className="sr-only">Rol: </span>
+                {ROLES[user.role]}
+              </p>
+            </div>
+          </div>
         </div>
-        <div className="border-t border-line">
-          <CardHeader icon={<UserRound />} title="Hesap bilgileri" description="Giriş yaparken bu e-postayı kullanırsınız." />
-          <CardContent>
-            <ProfileForm name={user.name} email={user.email} emailLocked={isAnaAdminEmail(user.email) ? ASIL_EPOSTA_SABIT : null} />
-          </CardContent>
-        </div>
+        <CardHeader icon={<UserRound />} title="Hesap bilgileri" description="Giriş yaparken bu e-postayı kullanırsınız." />
+        <CardContent>
+          <ProfileForm name={user.name} email={user.email} emailLocked={isAnaAdminEmail(user.email) ? ASIL_EPOSTA_SABIT : null} />
+        </CardContent>
       </Card>
       {install ? (
         <Card id="asilpos" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">

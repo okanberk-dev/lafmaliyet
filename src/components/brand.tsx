@@ -102,3 +102,90 @@ export function AsilPosTile({ className, title }: { className?: string; title?: 
     </span>
   );
 }
+
+/**
+ * AsilPOS'un nokta matrisi (asilpos.com'un zemini: 8 px aralıklı noktalar, bir köşeden yayılan ışık; globals.css
+ * `.asil-dots`). Yalnız süs: kabın içinde mutlak konumlu, ekran okuyucuya ve tıklamaya kapalı. Kap `relative isolate`
+ * (ya da `overflow-hidden`) olmalı. `tone="paper"`: gece zemininde (koyu kart, `ACCENT_CARD`) açık noktalar. `glow`
+ * ışığın çıktığı köşe.
+ */
+export function AsilDots({
+  tone = "ink",
+  glow = "top-right",
+  className,
+}: {
+  tone?: "ink" | "paper";
+  glow?: "top-right" | "bottom-right" | "top-left";
+  className?: string;
+}) {
+  return <span aria-hidden="true" data-tone={tone} data-glow={glow} className={cn("asil-dots pointer-events-none absolute inset-0 -z-10", className)} />;
+}
+
+/**
+ * Büyük "A": işaretin noktaları nokta matrisinin yanan noktaları olarak (asilpos.com'un nokta nokta çizilmiş A'sı).
+ * İşaretin her noktası `cell` px'lik bir göz: 8 px'te tek nokta, 16 px'te 2 × 2 nokta; noktalar `.asil-dots`
+ * ızgarasıyla aynı 8 px aralıkta. Zemin ızgarası kabın sağ üstünden döşenir: işaret kabın sağına ve üstüne 8'in katı
+ * uzaklıkta konunca yanan noktalar zeminin noktalarının üstüne oturur. Çizgi noktaları turuncu. Yalnız süs.
+ */
+export function AsilPosMatrix({ cell = 16, className }: { cell?: 8 | 16; className?: string }) {
+  const n = cell / 8;
+  const size = 9 * cell;
+  const dots = ASILPOS_DOTS.flatMap(([x, y, bar]) => {
+    const i = (x - 2) / 4;
+    const j = (y - 2) / 4;
+    return Array.from({ length: n * n }, (_, k) => ({ cx: i * cell + 4 + 8 * (k % n), cy: j * cell + 4 + 8 * Math.floor(k / n), bar }));
+  });
+  return (
+    <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} aria-hidden="true" className={cn("pointer-events-none shrink-0", className)}>
+      {dots.map(({ cx, cy, bar }) => (
+        <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={1.5} fill={bar ? "#ff5a1f" : "currentColor"} />
+      ))}
+    </svg>
+  );
+}
+
+/** Ad'ın baş harfleri: iki sözcükten birer, tek sözcükte bir harf (Türkçe büyük harf: i → İ) */
+export function initialsOf(name: string): string {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]!.toLocaleUpperCase("tr-TR"))
+      .join("") || "?"
+  );
+}
+
+const AVATAR_SIZE = {
+  sm: { box: "size-9", text: "text-[13px]", dots: "w-[9px]", gap: "gap-[3px]" },
+  lg: { box: "size-[76px]", text: "text-[26px]", dots: "w-[17px]", gap: "gap-1.5" },
+} as const;
+
+/**
+ * AsilPOS avatarı (profil menüsü, Hesabım): fotoğraf yok, gece karosunda (AsilPOS karosunun zemini) açık baş harfler ve
+ * altında "A" işaretinin üç turuncu çizgi noktası. İki temada aynı; koyu yüzeyde ince açık çizgiyle ayrılır. Büyük boyda
+ * karonun içinde soluk nokta matrisi. Süs: adı yanında yazan yerde kullanılır (`aria-hidden`).
+ */
+export function AsilAvatar({ name, size = "sm", className }: { name: string; size?: keyof typeof AVATAR_SIZE; className?: string }) {
+  const s = AVATAR_SIZE[size];
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "relative isolate flex shrink-0 flex-col items-center justify-center overflow-hidden rounded-full bg-[radial-gradient(120%_120%_at_50%_18%,#2a2f33_0%,#0d1012_55%,#050607_100%)] text-[#eef0ec] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1),0_1px_2px_rgb(13_16_18/0.25)]",
+        s.box,
+        s.gap,
+        className,
+      )}
+    >
+      {size === "lg" ? <AsilDots tone="paper" glow="top-left" /> : null}
+      <span className={cn("leading-none font-semibold tracking-tight", s.text)}>{initialsOf(name)}</span>
+      <svg viewBox="0 0 14 3" className={cn("h-auto shrink-0", s.dots)}>
+        <circle cx={1.5} cy={1.5} r={1.5} fill="#ff5a1f" />
+        <circle cx={7} cy={1.5} r={1.5} fill="#ff5a1f" />
+        <circle cx={12.5} cy={1.5} r={1.5} fill="#ff5a1f" />
+      </svg>
+    </span>
+  );
+}

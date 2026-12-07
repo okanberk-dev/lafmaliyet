@@ -9,7 +9,8 @@ import { Figure } from "./misc";
 /**
  * AkmanOS "Gauge" (src/components/akmanos/gauge): yarım dairede yuvarlak uçlu çubuklar, marka turuncusundan yumuşak
  * turuncuya geçen dolgu (AsilPOS'un grafik vurgusu), açılışta yumuşak dolma. Paneldeki sürüm metni kendisi yazmak yerine
- * `display` alır ve hedefi ince bir mürekkep işaretle gösterir. value ve target 0–1 arası oranlardır.
+ * `display` alır ve hedefi ince bir mürekkep işaretle gösterir. value ve target 0–1 arası oranlardır. İz ve hedef
+ * rengi belirteçten (`--gauge-track`, `--viz-target`; koyu değerleri globals.css'te), ayrı `dark:` sınıfı yok.
  */
 const GRADIENTS = {
   brand: ["#ff5a1f", "#ffcab7"],
@@ -103,7 +104,7 @@ export function Gauge({
           const len = r2(Math.hypot(b.x2 - b.x1, b.y2 - b.y1));
           return (
             <g key={b.i}>
-              <line x1={b.x1} y1={b.y1} x2={b.x2} y2={b.y2} strokeWidth={7} strokeLinecap="round" stroke="#eef0ec" className="dark:stroke-panel-deep" />
+              <line x1={b.x1} y1={b.y1} x2={b.x2} y2={b.y2} strokeWidth={7} strokeLinecap="round" stroke="var(--gauge-track)" />
               {f > 0 ? (
                 <line
                   x1={b.x1}
@@ -128,8 +129,7 @@ export function Gauge({
             y1={r2(cy + (inner - 10) * Math.sin(ta))}
             x2={r2(cx + (outer + 8) * Math.cos(ta))}
             y2={r2(cy + (outer + 8) * Math.sin(ta))}
-            stroke="#0d1012"
-            className="dark:stroke-(--viz-target)"
+            stroke="var(--viz-target)"
             strokeWidth={3}
             strokeLinecap="round"
           />

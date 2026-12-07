@@ -322,19 +322,22 @@ export function LineChart({ data, series, label, unit = "", height = 220, format
     return () => controls.forEach(control => control.stop());
   }, [reduced, scale.max, scale.min, steady]);
 
-  // The lines draw left to right the first time the chart is seen with data.
+  // The lines draw left to right the first time the chart is seen with data; then the lead series marks its latest point.
+  const [landed, setLanded] = useState(false);
   useEffect(() => {
     if (empty) return;
-    if (reduced) { drawn.jump(1); return; }
-    if (!inView || drawn.get() >= 1) return;
-    const controls = animate(drawn, 1, draw);
+    if (reduced) { drawn.jump(1); const frame = requestAnimationFrame(() => setLanded(true)); return () => cancelAnimationFrame(frame); }
+    if (!inView) return;
+    if (drawn.get() >= 1) { setLanded(true); return; }
+    const controls = animate(drawn, 1, { ...draw, onComplete: () => setLanded(true) });
     return () => controls.stop();
   }, [drawn, empty, inView, reduced]);
 
   // The crosshair appears on the first scrubbed point and glides between the ones after it; the tooltip follows on its own spring.
   const wasScrubbing = useRef(false);
   useEffect(() => {
-    if (index === null) { wasScrubbing.current = false; return; }
+    // Leaving sends the cursor home to the latest point, where the lead dot rests.
+    if (index === null) { wasScrubbing.current = false; if (reduced) { cursor.jump(1); return; } const home = animate(cursor, 1, glide); return () => home.stop(); }
     const to = last > 0 ? index / last : .5;
     if (reduced || !wasScrubbing.current) { cursor.jump(to); tipSpringX.jump(tipTargetX.get()); tipSpringY.jump(tipTargetY.get()); }
     wasScrubbing.current = true;
@@ -382,7 +385,7 @@ export function LineChart({ data, series, label, unit = "", height = 220, format
         <span className={styles.toggleLabel}>{line.label}</span>
       </button>)}
     </div>}
-    <div className={styles.chart} data-scrubbing={scrubbing || undefined} data-loading={loading || undefined}>
+    <div className={styles.chart} data-scrubbing={scrubbing || undefined} data-loading={loading || undefined} data-landed={landed || undefined}>
       <div ref={plot} className={styles.plot} style={{ height }} role="slider" tabIndex={empty ? -1 : 0} aria-label={`${label}, ${categoryLabel.toLocaleLowerCase("tr-TR")} boyunca gezin`} aria-orientation="horizontal" aria-valuemin={1} aria-valuemax={Math.max(1, data.length)} aria-valuenow={(index ?? last) + 1} aria-valuetext={valueText}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={event => { if (event.pointerType !== "mouse") setActive(null); }} onPointerCancel={() => setActive(null)} onPointerLeave={event => { if (event.pointerType === "mouse") setActive(null); }} onKeyDown={onKeyDown} onBlur={() => setActive(null)}
         onFocus={event => { if (event.currentTarget.matches(":focus-visible") && !empty) setActive(current => current ?? last); }}>
@@ -393,11 +396,14 @@ export function LineChart({ data, series, label, unit = "", height = 220, format
           <line ref={crosshair} className={styles.crosshair} y1={TOP - 4} y2={height} />
           <g className={styles.series} clipPath={`url(#${uid}-draw)`}>
             {series.map((line, at) => <g key={line.key} ref={node => { if (node) groups.current.set(line.key, node); else groups.current.delete(line.key); }} style={{ "--series": colorOf(line, at) } as CSSProperties}>
-              {(line.area ?? at === 0) && <path ref={node => { if (node) areas.current.set(line.key, node); else areas.current.delete(line.key); }} className={styles.area} />}
+              {(line.area ?? at === 0) && <>
+                <linearGradient id={`${uid}-fill-${at}`} x1={0} y1={0} x2={0} y2={1}><stop offset={0} className={styles.fillTop} /><stop offset={1} className={styles.fillBottom} /></linearGradient>
+                <path ref={node => { if (node) areas.current.set(line.key, node); else areas.current.delete(line.key); }} className={styles.area} style={{ fill: `url(#${uid}-fill-${at})` }} />
+              </>}
               <path ref={node => { if (node) lines.current.set(line.key, node); else lines.current.delete(line.key); }} className={styles.line} data-dashed={line.dashed || undefined} />
             </g>)}
           </g>
-          {series.map((line, at) => <circle key={line.key} ref={node => { if (node) dots.current.set(line.key, node); else dots.current.delete(line.key); }} className={styles.dot} r={4} data-hidden={hidden.includes(line.key) || undefined} style={{ "--series": colorOf(line, at) } as CSSProperties} />)}
+          {series.map((line, at) => <circle key={line.key} ref={node => { if (node) dots.current.set(line.key, node); else dots.current.delete(line.key); }} className={styles.dot} r={4} data-hidden={hidden.includes(line.key) || undefined} data-lead={at === 0 || undefined} style={{ "--series": colorOf(line, at) } as CSSProperties} />)}
         </svg>
         <motion.div ref={tip} className={styles.tooltip} style={{ x: tipX, y: tipY }} aria-hidden="true">
           <p className={styles.tipTitle}>{(reading ?? data[last])?.label ?? ""}</p>

@@ -1,5 +1,6 @@
 import { Children, type ReactNode } from "react";
 
+import { AsilDots } from "@/components/brand";
 import { cn } from "@/lib/utils";
 
 import { EmptyIllustration } from "./empty-illustration";
@@ -189,8 +190,15 @@ export function Stat({
     <div
       data-component="statistic-cards"
       data-accent={accent || undefined}
-      className={cn("flex flex-col gap-3 rounded-card bg-panel p-4 sm:p-5", accent && ACCENT_CARD, compact && "max-sm:gap-2 max-sm:p-3", className)}
+      className={cn("flex flex-col gap-3 rounded-card bg-panel p-4 sm:p-5", accent && ACCENT_CARD, accent && "relative isolate overflow-hidden", compact && "max-sm:gap-2 max-sm:p-3", className)}
     >
+      {accent ? (
+        // AsilPOS'un gece paneli: sağ üstten yayılan nokta matrisi, sağ altta turuncu ışık (kasanın ciro bloğu)
+        <>
+          <AsilDots tone="paper" />
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(120%_90%_at_100%_100%,rgb(255_90_31/0.26)_0%,transparent_62%)]" />
+        </>
+      ) : null}
       {icon ? (
         <span
           className={cn(
