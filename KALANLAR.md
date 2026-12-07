@@ -29,9 +29,9 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 `df -h`). `gh` ve `vercel` bu Mac'te açık (kapsam `okans-projects-fcf7250e`); yerel Postgres `postgres://localhost/postgres`
 (canlı kopya `lm_yedek_prova`). Kasada ayrıca `AGENTS.md`, `docs/KALANLAR.md`; sitede CLAUDE.md › Çalışma Kuralları.
 
-## 1. Durum (7 Aralık 2026, akşam)
+## 1. Durum (8 Aralık 2026, gece)
 
-**Sürümler:** panel main **0.62.0** (göç 0126); kasa main ve güncelleme kanalı **0.37.0** (#302, 7 Ara 16:4x; "Şimdi güncelle" 16:5x'te iki kasaya istendi, gün kapalıyken kurarlar); site **0.8.1**;
+**Sürümler:** panel main **0.64.0** (göç 0126); kasa main ve güncelleme kanalı **0.41.0** (#304 0.38.0, #305 0.39.0, #306 0.40.0, #307 0.41.0; 7–8 Ara gece; kasalar gün kapalıyken kurar, "Şimdi güncelle" sahip isterse Uzaktan'dan); site **0.8.1**;
 lafmobil #52. Ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde; saatli kayıt DURUM.md'de.
 
 **6 Aralık birleşenler (hepsi incelenmiş başta, CI yeşil, yayın yoklandı):** panel #407 (stok mührünün veritabanı düzeyinde
@@ -81,17 +81,26 @@ sonra 400 ms içinde gelen bitirme yok sayılır, basılı Enter tekrarı gönde
 | Tuzla Köşk | **0.35.0** (00:51'de kurdu) | 23:36'da gün hâlâ açık, çevrimiçi; 0.37.0 gün sonunda kurulur. Tuzla'ya ikiz onayı verilmez |
 | Tuzla Viaport Marina | **0.37.0** (21:43'te kurdu) | 21:55'ten beri çevrimdışı (kapatıldı). **İKİZ-OTO uygulandı 7 Ara 21:42:** 27 satırın hepsi; 26 siteli ürün görünür, 27 ürün gizlendi, 11 üründe Büyük boy bu şubede kapalı. Önce yedek alındı (7 Ara 18:42 UTC), "Geri al" çalışır. 72 satır (dikkat notlu/elle eşlenmiş/hariç) dokunulmadı; sırada ürün ürün düzeltme (§3) |
 
-**Açık PR'lar:** #428 (`mobil-uygulama`, **0.63.0**, sahibin 7 Ara "ana ekrana ekleme uygulama gibi olsun, sihirbazları
-güzelleştir, bütün sayfalar telefona uysun"): iPhone/iPad'e 18 boyda açılış ekranı (`src/lib/app-splash.ts`,
-`public/splash/`, yalnız panelin düzeninde), `AppMode` kabuğu (iki rol; ana ekrandan açıkken başta aşağı çekip yenileme,
-gösterge yalnız simge, K19), uygulama penceresinde esneme yok, bildirimde `launch_handler`, Hesap'ta yalnız yöneticiye
-"Telefona uygulama olarak ekle" kartı, sihirbaz adım geçişi, pencere karartması AsilPOS mürekkebi. Ayrıntı docs/TASARIM.md
-§6 "Ana ekrandan açılış". Panel kodu: 22:00–03:00 arası birleşmez (sahip o gece için açıkça izin vermedikçe); CI yeşilse
-03:00'ten sonra ya da sahibin izniyle birleşir, sonra Vercel'de yoklanır. Telefonda bütün ekranlar (39 + 23 ek + dinamik
-ürün, kontrol, şube) 375 px'te Playwright ile tarandı: taşma, ekran dışı öğe, konsol hatası yok; küçük görünen bilgi
-ikonları, terimler ve uyarı bağlantıları görünmez kenarla zaten 44 px. Gerçek iPhone'da denenmesi gereken: açılış
-ekranı, çekip yenileme, esnemenin kalkması (Playwright `display-mode` öykünemiyor; mantık `navigator.standalone` ile
-denendi).
+**7–8 Ara gece birleşenler (CI yeşil):** panel #428 (0.63.0, 22:07, ana ekrandan uygulama gibi açılış; ayrıntı
+docs/TASARIM.md §6; gerçek iPhone'da denenmesi gereken: açılış ekranı, çekip yenileme, esnemenin kalkması) ve panel #431
+(0.64.0, 8 Ara 01:12, sahibin 7 Ara gece "admin panelde gönder" izniyle): grafiklerde noktalı ızgara, yumuşak dolgu,
+yuvarlak çubuk, ortak ipucu, göstergenin izi; Genel bakış'ın "Net satış" kartında nokta matrisi; Hesabım'da koyu AsilPOS
+profil kartı (nokta matrisinde "A", baş harf avatarı, rol, ad Space Grotesk); kenar çubuğu ve profil menüsünde aynı avatar
+(`src/components/brand.tsx`), sıvı metal avatar ve `@paper-design/shaders-react` kaldırıldı. Yalnız görünüm; K19 (personelin
+ağacı, menüsü, paleti, ekranları) değişmedi. Vercel'de yoklandı (CSS'te `font-asil`, `asil-dots`). Kasa #304 (0.38.0):
+Yönetim › Müşteri ekranı'ndan en çok 5 görsel, boştayken tam ekran döner, sağ altta "Asil Pos" filigranı. Kasa #305 (0.39.0,
+sahibin "Tuzla gibi ikisi bir olsun", "Hep açık kalsın" seçimi): müşteri ekranı kasa penceresi kapalıyken de açık (bekçi 11);
+yenilenmeyen adisyon görüntüsü 90 sn'de karşılamaya döner. **Donanım notu:** ikinci monitör kapatılır ya da çıkarılırsa
+Windows müşteri penceresini ana ekrana taşıyabilir. Duvar kâğıdının hâlâ eski simgeyi göstermesi küçük iş (artık nadiren
+görünür; `kasa-bilgisayari.ps1` `New-AsilPosGorseli`).
+
+**Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
+sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
+kasadan çıkan olarak girme ("Teslim ekle", Kime: Başka, bahşiş), kart slibi o kadar fazla ve nakit o kadar eksikse (ya da
+tersi) yanlış ödeme türü. Adım 1'de ve özette ("Sayıma dön"); kör sayımda görünmez. **Beklenen tutar ve fark hesabı
+değişmedi**, yalnız öneri (açığı gizleyen ayar yapılmaz). Kasalar gün kapalıyken kurar. Açık PR yok.
+**Sahibe sorulacak:** bahşişin "Teslim ekle › Başka" ile kasadan çıkan girilmesi işletmenin kuralına uyuyor mu (bahşiş
+personele nakit mi dağıtılıyor)?
 
 **#427 (birleşti, 0.62.0):** panelin görünümü AsilPOS Admin Design Kit'e göre (sahibin 7 Ara isteği,
 zip ekte geldi). Yalnız görünüm: işleyiş, veri ve göç yok. Belirteçler `globals.css`'te (ilk turda menekşe; üçüncü turda
@@ -221,7 +230,7 @@ Her iş: uygula → (gerekirse) bağımsız inceleme → düzelt → fark okunur
 beklemez, tek rapor verir; CI'ı ana oturum izler. Effort: koordinasyon ve salt okuma medium, canlıya/paraya/stok değerine
 dokunan iş high, inceleme xhigh.
 
-**Şimdi sürenler:** kasa 0.37.0'ın Tuzla'ya kurulması (gün sonunda ya da açılışta, gün kapalıyken). Marina 0.37.0'ı kurdu, İKİZ-OTO 27 satırı uyguladı (7 Ara 21:42, #12b ✓).
+**Şimdi sürenler:** kasa 0.41.0'ın iki kasaya kurulması (gün kapalıyken; Uzaktan › Merkez'de sabah bir kez okunur). Marina İKİZ-OTO 27 satırı uyguladı (7 Ara 21:42, #12b ✓).
 
 **Sıradaki:** aşağıdaki tablodaki ilk açık satır.
 
@@ -251,7 +260,7 @@ dokunan iş high, inceleme xhigh.
 | 12 | **Uzaktan'da menüden fiyat düzenleme (sahibin 5 Ara isteği: menüye dokununca fiyat değişsin, kasada en geç 2 dakikada).** P1 panel **#412 birleşti, 0.58.0, 6 Ara** ✓ (Tuzla değişince Marina sabitlenir; "birlikte" yalnız sahip; `oku` yanıtında `takipci` yetenek alanı). K1 kasa **#298 birleşti, kasa 0.34.0, 6 Ara, iki kasada kurulu** ✓: menüde dokun-düzenle (siteye ya da panele bağlı ürün ve yalnız kasadaki ürün), büyük değişiklik uyarısı, Tuzla için iki seçenek, "Kasaya geçti" kanıtı, hızlı komut yolu (kasa 20–30 sn'de bir Uzaktan'a sorar; Uzaktan açıkken komut ~10–25 sn'de kasada), panel yazım süresi 45 sn. **Dalga 2 birleşti (panel #421 0.60.0, kasa #301 0.36.0, 7 Ara)** ✓: Tuzla'da zamanlı fiyat ve bekleyen fiyatı iptal, iki şubeyi tek pencereden, ürün görseli düğmesi, toplu % değişikliği. Not: Marina'da kasada görünen 119 ürün kasada açılmış yerel kopya (siteye bağlı 101'i gizli; İKİZ bekliyor), Tuzla'da 28 yerel ürün: bunların fiyatı yalnız komutla gider | büyük | high | Tasarım ve haritalar oturum scratch'indeydi (kalıcı değil); kasa deposunun `docs/UZAKTAN-YONETIM.md`'si K1 ile güncellendi |
 | 12b | **Marina İKİZ-OTO onayı** (yalnız Marina; Tuzla'ya verilmez). Kasa 0.34.1 Marina'da kurulunca Uzaktan › Kasa › Yerel ikizler'de önce "Kuru çalıştır" (sonuçta "gösterilemedi" uyarısı olmamalı), sonra "Gün kapalıyken kendiliğinden uygula › Onay ver"; kasa sonraki gün kapanışında uygular. **Elle "Uygula"ya basılmaz.** Ertesi sabah sonuç okunur, DURUM.md'ye yazılır; sonra notlu satırlar ve KASA-TEMİZ ürün ürün (§3) | küçük | medium | Onay verildi 7 Ara 10:1x ✓; 21:42'de 27 satırın hepsi uygulandı ✓. Sırada notlu satırlar ve KASA-TEMİZ |
 | 13 | Panelde "gelecek hafta vardiya çizelgesi yazılmadı" uyarısı (6 Ara sabah işi): çizelge yazılır ya da uyarının yerinde olup olmadığı okunur | küçük | medium | Veri işi olabilir (sahip/yönetici yazar) |
-| 14 | Görünüm: AsilPOS yönetim kiti (0.62.0) | büyük | medium | #427 birleşti (7 Ara 21:43); uygulama kipi #428 açık (0.63.0). Kalan küçükler (sırası gelince): sayfa kodunda elle yazılmış ~430 köşe sınıfı (`rounded-lg/xl/2xl`; iç karolar, satırlar, fotoğraflar) kite tek tek bakılmadı, ortak bileşenler ve kabuk kitte; aynı görünümde iki ana düğme 39 ekranda Playwright ile sayıldı ve düzeldi (TASARIM.md §1 kuralı); uzun sayfalarda ayrı bölümlerin kendi kaydı (Ayarlar, Kasa'nın şube kartları, Tutarlılık) bilerek birer ana düğme; Gelir-gider'in telefondaki ay çubukları 23 px genişlikte (12 ay 343 px'e sığsın diye, 24'ün 1 px altı) |
+| 14 | Görünüm: AsilPOS yönetim kiti (0.62.0) | büyük | medium | #427 birleşti (7 Ara 21:43); uygulama kipi #428 birleşti (22:07, 0.63.0); grafikler ve profil kartı #431 birleşti (8 Ara 01:12, 0.64.0). Kalan küçükler (sırası gelince): sayfa kodunda elle yazılmış ~430 köşe sınıfı (`rounded-lg/xl/2xl`; iç karolar, satırlar, fotoğraflar) kite tek tek bakılmadı, ortak bileşenler ve kabuk kitte; aynı görünümde iki ana düğme 39 ekranda Playwright ile sayıldı ve düzeldi (TASARIM.md §1 kuralı); uzun sayfalarda ayrı bölümlerin kendi kaydı (Ayarlar, Kasa'nın şube kartları, Tutarlılık) bilerek birer ana düğme; Gelir-gider'in telefondaki ay çubukları 23 px genişlikte (12 ay 343 px'e sığsın diye, 24'ün 1 px altı) |
 | son | L9-d büyük dosyaları bölme (`engine.ts`, `schema.ts`) | büyük | medium | En sona; çakışma çok |
 
 **Sahibin yanıtını bekleyen işler** (soru §5 › Sahibe sorular): MK4-b2 → b3 → b4 (ModPOS tablolarının kopyası; ön adım taze tam
