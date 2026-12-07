@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.64.0 (7 Aralık 2026)
+
+- Asil yönetim panelinin grafikleri ve profil kartı AsilPOS'un görünümüne kavuştu. Grafiklerde ızgara AsilPOS'un noktalı deseninde, çizgilerin altı yumuşakça soluyor, yıllık grafikte cironun son ayı bir noktayla belli, günlük ciro çubuklarının tepeleri yuvarlak ve turuncusu yukarı doğru koyulaşıyor, kategori çubukları soluk bir rayın üstünde duruyor; grafiklerin üstüne gelince çıkan kutular hepsinde aynı. Maliyet göstergesinin boş kısmı artık görünüyor. Genel bakış'taki koyu "Net satış" kartında AsilPOS'un nokta deseni ve turuncu ışığı var. Hesabım'daki profil kartı AsilPOS'un koyu panelinde: noktalarla çizilmiş büyük "A", baş harfli avatar ve rol. Sol menüdeki profil düğmesinde de aynı avatar var; eski hareketli metal avatar kaldırıldı, panel telefonda daha hafif çalışıyor. Ekranlardaki bilgiler değişmedi.
+
 ## 0.63.0 (7 Aralık 2026)
 
 - Asil yönetim paneli telefonun ana ekranına eklenince uygulama gibi çalışıyor: iPhone ve iPad'de açılırken beyaz ekran yerine AsilPOS simgesi görünüyor, sayfa kenarlarda esnemiyor, sayfanın en üstündeyken aşağı çekip bırakınca bilgiler yenileniyor (yazdıklarınız kaybolmadan). Uygulama ana ekrandan ikinci kez açılınca yeni pencere açılmıyor, açık olan öne geliyor. Hesabım'daki yeni "Telefona uygulama olarak ekle" kartı Chrome'da tek dokunuşla yüklüyor, iPhone'da Safari'den nasıl ekleneceğini adım adım gösteriyor (yalnız yöneticide). Adım adım ilerleyen pencerelerde ("Kullanıcı ekle", "Yeni ürün", "Yeni tedarikçi") adımlar yumuşakça geçiyor. Pencerelerin arkasındaki karartma AsilPOS'un koyu rengine uyduruldu.

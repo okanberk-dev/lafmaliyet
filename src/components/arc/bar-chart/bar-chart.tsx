@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { AnimatePresence, animate, cancelFrame, frame, motion, useInView, useMotionValue, usePresence, useReducedMotion, useTransform, type MotionValue, type Variants } from "motion/react";
 import { motionTokens } from "../lib/motion-tokens";
 import styles from "./bar-chart.module.css";
@@ -56,7 +56,7 @@ function soon(start: () => { stop: () => void }) {
 }
 
 /** Room above the top gridline, the share of each slot a bar fills, its widest size, and the radius of its data end. */
-const TOP = 12, FILL = .58, MAX_BAR = 28, RADIUS = 4;
+const TOP = 12, FILL = .58, MAX_BAR = 28, RADIUS = 6;
 const grouped = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 });
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -232,6 +232,7 @@ export function BarChart({ data, label, period, unit = "", averageLabel = "Günl
   const plot = useRef<HTMLDivElement>(null);
   const inView = useInView(figure, { once: true, amount: .35 });
   const titleId = useId();
+  const barFill = `bar${titleId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const count = Math.max(data.length, 1), last = data.length - 1;
   const average = data.length ? data.reduce((sum, item) => sum + item.value, 0) / data.length : 0;
   const peak = data.reduce((max, item) => Math.max(max, item.value), 0);
@@ -357,7 +358,9 @@ export function BarChart({ data, label, period, unit = "", averageLabel = "Günl
     </div>
     <div className={styles.chart} data-scrubbing={scrubbing || undefined}>
       <div ref={plot} className={styles.plot} style={{ height }}>
-        <svg className={styles.svg} width="100%" height={height} role="img" aria-label={summary}>
+        <svg className={styles.svg} width="100%" height={height} role="img" aria-label={summary} style={{ "--bar-fill": `url(#${barFill})` } as CSSProperties}>
+          {/* Each bar deepens toward its rounded top (panel: AsilPOS orange). */}
+          <defs><linearGradient id={barFill} x1={0} y1={0} x2={0} y2={1}><stop offset={0} className={styles.barTop} /><stop offset={1} className={styles.barBottom} /></linearGradient></defs>
           <AnimatePresence initial={false}>{ticks.map(value => <Gridline key={value} value={value} scale={scale} height={height} />)}</AnimatePresence>
           <motion.line className={styles.cursor} x1={cursorX} x2={cursorX} y1={TOP} y2={height} initial={false} animate={{ opacity: scrubbing ? 1 : 0 }} transition={reduced ? { duration: 0 } : fadeFast} />
           <AnimatePresence initial={false}>

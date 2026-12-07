@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Space_Grotesk } from "next/font/google";
 
 import { TopLayerToaster } from "@/components/ui/toaster";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -17,6 +17,16 @@ const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin", "latin-ext"],
   display: "swap",
+});
+
+// asilpos.com'un başlık yazısı (Space Grotesk 500): yalnız Hesabım'daki profil kartının adı (font-asil). Ön yükleme yok,
+// dosya yalnız o ad çizilince iner
+const asilDisplay = Space_Grotesk({
+  variable: "--font-space-grotesk",
+  subsets: ["latin", "latin-ext"],
+  weight: "500",
+  display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -59,7 +69,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // suppressHydrationWarning: koyu temada betik <html>'e sınıf ekler (sunucu HTML'inden farklı; React'e "DOM'dakini koru")
-    <html lang="tr" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="tr" className={`${geistSans.variable} ${geistMono.variable} ${asilDisplay.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         {/* Görünüm seçimi (Sistem / Açık / Koyu) ilk boyamadan önce: src/lib/theme.ts */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

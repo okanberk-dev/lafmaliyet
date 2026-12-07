@@ -243,8 +243,10 @@ export function Sparkline({ data, label, value, change, tone = "accent", width =
           <clipPath id={`${uid}-lit`} clipPathUnits="userSpaceOnUse"><motion.rect x={-16} y={-16} width={lit} height={box.h + 32} /></clipPath>
           <clipPath id={`${uid}-dim`} clipPathUnits="userSpaceOnUse"><motion.rect x={dim} y={-16} width={box.w + 32} height={box.h + 32} /></clipPath>
           <clipPath id={`${uid}-fill`} clipPathUnits="userSpaceOnUse"><motion.rect x={-16} y={-16} width={reveal} height={box.h + 32} /></clipPath>
+          {/* Panel: the fill fades from the line tone to nothing at the baseline (stops take the tone's colour). */}
+          <linearGradient id={`${uid}-wash`} className={styles[tone]} x1={0} y1={0} x2={0} y2={1}><stop offset={0} className={styles.washTop} /><stop offset={1} className={styles.washBottom} /></linearGradient>
         </defs>
-        {area && <motion.path className={`${styles.area} ${styles[tone]}`} d={fill} clipPath={`url(#${uid}-fill)`} />}
+        {area && <motion.path className={`${styles.area} ${styles[tone]}`} d={fill} clipPath={`url(#${uid}-fill)`} style={{ fill: `url(#${uid}-wash)` }} />}
         <line className={styles.baseline} x1="0" y1={box.h - .5} x2={box.w} y2={box.h - .5} />
         {/* While scrubbing, the stretch after the cursor dims, as if the later points have not happened yet. */}
         <motion.path className={styles.trail} d={trail} clipPath={`url(#${uid}-dim)`} initial={false} animate={{ opacity: scrubbing && landed ? 1 : 0 }} transition={reduceMotion ? { duration: 0 } : quick} />

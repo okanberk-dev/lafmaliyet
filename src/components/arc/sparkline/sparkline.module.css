@@ -18,6 +18,8 @@
 .baseline { stroke: var(--border); stroke-width: 1; }
 /* The area under the line carries a faint wash of the line tone. */
 .area.area { fill: color-mix(in oklab, currentColor 9%, transparent); stroke: none; }
+.washTop { stop-color: currentColor; stop-opacity: .2; }
+.washBottom { stop-color: currentColor; stop-opacity: 0; }
 .line, .trail { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .line { transition: stroke var(--duration-standard) var(--ease-standard); }
 .trail { stroke: var(--border-strong); }

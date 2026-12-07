@@ -25,11 +25,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import {
-  AvatarFallback,
-  AvatarImage,
-  LiquidMetalAvatar,
-} from "@/components/akmanos/liquid-metal-avatar";
+import { AsilAvatar, AsilDots } from "@/components/brand";
 import { SPRING_PANEL, SPRING_PRESS, SPRING_SWAP } from "@/components/akmanos/lib/motion-ease";
 import { cn } from "@/components/akmanos/lib/cn";
 import {
@@ -61,8 +57,6 @@ export type ProfileDropdownProps = {
   name?: string;
   email?: string;
   handle?: string;
-  avatarSrc?: string;
-  avatarAlt?: string;
   accountItems?: ProfileDropdownItem[];
   workspaceItems?: ProfileDropdownItem[];
   /** Panel: "Görünüm" bölümü (Sistem / Açık / Koyu seçici), Kafe ile Çıkış arasında */
@@ -116,20 +110,10 @@ const DEFAULT_WORKSPACE: ProfileDropdownItem[] = [
   },
 ];
 
-function initialsFromName(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0]![0] ?? ""}${parts[1]![0] ?? ""}`.toUpperCase();
-  }
-  return name.slice(0, 2).toUpperCase() || "?";
-}
-
 export function ProfileDropdown({
   name = "Gökhan",
   email = "hello@gkhn.dev",
   handle = "@gokhanf4",
-  avatarSrc,
-  avatarAlt,
   accountItems = DEFAULT_ACCOUNT,
   workspaceItems = DEFAULT_WORKSPACE,
   appearance,
@@ -146,7 +130,6 @@ export function ProfileDropdown({
   const menuId = useId();
   const [open, setOpen] = useState(preview);
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
-  const initials = initialsFromName(name);
 
   useEffect(() => {
     if (!open) {
@@ -210,15 +193,8 @@ export function ProfileDropdown({
           menuPlacement === "top" && "w-full max-w-none",
         )}
       >
-        <LiquidMetalAvatar
-          size="sm"
-          className="size-9 shrink-0 [&_[data-slot=avatar]]:inset-[2.5px]"
-          speed={0.28}
-          softness={0.62}
-        >
-          {avatarSrc ? <AvatarImage src={avatarSrc} alt={avatarAlt ?? name} /> : null}
-          <AvatarFallback>{initials}</AvatarFallback>
-        </LiquidMetalAvatar>
+        {/* Panel: sıvı metal avatar yerine AsilPOS avatarı (gece karosu, baş harfler, üç turuncu nokta) */}
+        <AsilAvatar name={name} />
         <span className="min-w-0 flex-1 text-left">
           <span className="block truncate text-[0.8125rem] font-semibold tracking-tight text-foreground">
             {name}
@@ -265,8 +241,7 @@ export function ProfileDropdown({
             transition={reduceMotion ? { duration: 0 } : SPRING_PANEL}
             className={cn(
               "absolute z-[100] w-[17.5rem] overflow-hidden",
-              "rounded-2xl bg-chart-metric-bg shadow-[0_12px_40px_rgba(0,0,0,0.14)] backdrop-blur-xl",
-              "dark:shadow-[0_12px_40px_rgba(0,0,0,0.45)]",
+              "rounded-2xl bg-chart-metric-bg shadow-float backdrop-blur-xl",
               profileMenuInlineAlignClasses(resolvedMenuAlign, menuPlacement),
               preview && "pointer-events-none",
             )}
@@ -278,17 +253,10 @@ export function ProfileDropdown({
                 transition={
                   reduceMotion ? { duration: 0 } : { ...SPRING_SWAP, delay: 0.04 }
                 }
-                className="flex items-center gap-3 px-3.5 py-3.5"
+                className="relative isolate flex items-center gap-3 px-3.5 py-3.5"
               >
-                <LiquidMetalAvatar
-                  size="md"
-                  className="size-11 shrink-0 [&_[data-slot=avatar]]:inset-[3.5px]"
-                  speed={0.28}
-                  softness={0.62}
-                >
-                  {avatarSrc ? <AvatarImage src={avatarSrc} alt="" /> : null}
-                  <AvatarFallback>{initials}</AvatarFallback>
-                </LiquidMetalAvatar>
+                <AsilDots />
+                <AsilAvatar name={name} className="size-11" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[0.9rem] font-semibold tracking-tight text-foreground">
                     {name}

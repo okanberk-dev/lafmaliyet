@@ -4,6 +4,8 @@
  *   Tailwind'in aynı adlı değişkenleri (--text-*, --ease-in-out, --font-display) sayfanın geri kalanında değişmez.
  * - Renkler panelin belirteçlerine bağlı (globals.css, docs/TASARIM.md §1, AsilPOS kiti): kart zemini, mürekkep, ızgara,
  *   seriler --viz-1..4 (turuncu ciro, mürekkep gider, yeşil kâr), çubuklar turuncu (AsilPOS). Koyu temada aynı adlar koyu değerleri verir.
+ * - Panelin dokunuşları (AsilPOS): noktalı ızgara (--grid-dot), çizginin altında seriden saydama inen alan, çubuklarda
+ *   yukarı doğru koyulaşan turuncu ve yuvarlak tepe, çizgide son ayın noktası (line-chart, bar-chart, sparkline).
  * - Klavye odağının çizgisi yalnız `.arc` içinde, panelin odağıyla aynı (turuncu, %50).
  */
 .arc {
@@ -18,6 +20,8 @@
   --border: var(--viz-grid);
   --border-subtle: var(--color-line);
   --border-strong: var(--viz-axis);
+  /* Noktalı ızgara (AsilPOS nokta matrisi; panelin Recharts grafikleriyle aynı) */
+  --grid-dot: var(--viz-grid-dot);
   --accent: var(--viz-1);
   --accent-strong: var(--color-accent-ink);
   --accent-subtle: var(--viz-cursor);
