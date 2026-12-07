@@ -483,6 +483,7 @@ const CHANGE_LEADS = {
   linked: "Paraşüt'teki faturasına bağlandı, kayıttan farklı",
   eInvoice: "Paraşüt'teki e-faturasına bağlanacak, kayıttan farklı",
   eInvoiceChanged: "Paraşüt'te e-faturası değişti",
+  vatFill: "Tevkifatlı e-faturasındaki KDV kayda yazılacak",
 } as const;
 
 /** Notta sonuçlanmamış (son "yazıldı" ya da "kalmadı"dan sonra gelen) bekleyen Paraşüt değişikliği var mı */
@@ -527,6 +528,12 @@ function pendingSpan(note: string | null): { start: number | null; leadEnd: numb
   const sep = note.lastIndexOf("); ", waitsAt);
   const periodAt = start !== null && note.startsWith(" (", leadEnd) && sep > leadEnd ? sep + 3 : -1;
   return { start, leadEnd, periodAt, tailAt, end };
+}
+
+/** Notun son, sonuçlanmamış bekleyen değişikliğinin nereden geldiği (CHANGE_LEADS); yoksa ya da başı elle silinmişse null */
+function pendingLead(note: string | null): string | null {
+  const span = pendingSpan(note);
+  return note && span && span.start !== null ? note.slice(span.start, span.leadEnd) : null;
 }
 
 /**
@@ -2008,12 +2015,53 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
     const differs = Math.abs(match.payable - d.payable) > 1 || match.date !== d.date;
     // Değişmemiş e-faturada da (eski kayıtta boşsa) vergi no yazılır
     await fillTaxNumber(ctx, match, d.supplierTaxNo, "einvoice");
-    // Tevkifatlı e-faturaya bağlı içe aktarılmış / elle kaydın boş KDV'si belgedekiyle dolar (KDV-2 tahmini ondan)
-    const vat = fromThis ? null : withholdingVatFill(match, d);
-    if (vat !== null) {
-      await db.update(s.invoices).set({ vat }).where(eq(s.invoices.id, match.id));
-      match.vat = vat;
-      ctx.touchedMonths.add(match.date.slice(0, 7));
+    // Tevkifatlı e-faturaya bağlı içe aktarılmış / elle kaydın boş KDV'si belgedekiyle dolar (KDV-2 tahmini ondan). Kaydın
+    // ayı kapalıysa (docs/DONEM-KAPANISI.md §2; sahibin kararı "kilitlenir, onaya düşer") KDV yazılmaz: ayın indirilecek
+    // KDV'si değişirdi. Kayda not düşülür, kontrol bekler, işlem geçmişine bir kez yazılır; ay açılınca sonraki eşitleme
+    // yazar, not "yazıldı" der. Kayıt ilk kez bağlanıyor ve tarihi ya da tutarı farklıysa bağlanışın kendi kuralı bekletir
+    // (onun notu KDV'yi de söyler): ayrıca not düşülmez. KDV elle girildiyse bekleyen söz "kalmadı" der; KDV hâlâ boşken
+    // doldurma yapılamıyorsa (e-faturanın tutarı değişti) söz bekler. Yazılınca bekleyen söz başına bakılmadan sonuçlanır
+    // (başı elle silinmiş olabilir; gider faturası yolundaki gibi). Kapalı aylar ve kayıt işlemde, kapanışla sıraya girerek okunur
+    if (!fromThis && (withholdingVatFill(match, d) !== null || pendingLead(match.note) === CHANGE_LEADS.vatFill)) {
+      const filled = await db.transaction(async (tx): Promise<{ wrote: boolean; log: ((record: string) => string) | null } | null> => {
+        ctx.closed = await closedPeriodsLocked(tx);
+        if (!(await refreshForUpdate(tx, match))) return null;
+        const vat = withholdingVatFill(match, d);
+        if (vat === null) {
+          // KDV hâlâ boş (ör. e-faturanın tutarı değişti, doldurma şimdilik yapılamıyor): yazılacak söz bekler
+          if (pendingLead(match.note) !== CHANGE_LEADS.vatFill || !((match.vat ?? 0) > 0)) return { wrote: false, log: null };
+          const note = settleNote(match.note, CHANGE_SETTLED);
+          await tx.update(s.invoices).set({ note, syncedAt: now }).where(eq(s.invoices.id, match.id));
+          match.note = note;
+          return { wrote: false, log: null };
+        }
+        const months = closedMonthsTouched(match, match.date, ctx.closed);
+        const parts = months.length ? amountChanges(match, { ...match, vat }) : [];
+        if (parts.length) {
+          if (firstLink && differs) return { wrote: false, log: null };
+          const waits = changeWaitsNote(CHANGE_LEADS.vatFill, { amounts: parts, lines: null, months });
+          if (sameChangeWaits(match.note, waits.core)) return { wrote: false, log: null };
+          const note = putChange(match.note, waits.add);
+          await tx.update(s.invoices).set({ note, needsReview: true, syncedAt: now }).where(eq(s.invoices.id, match.id));
+          match.note = note;
+          return { wrote: false, log: waits.log };
+        }
+        // Bekleyen söz (başı elle silinmiş olsa da: pendingLead null) KDV yazılınca sonuçlanır; başka yoldan gelen söz kendi yolunda
+        const from = pendingLead(match.note);
+        const settle = changeWaits(match.note) && (from === CHANGE_LEADS.vatFill || from === null) ? { note: settleNote(match.note, CHANGE_APPLIED) } : {};
+        await tx.update(s.invoices).set({ vat, ...settle }).where(eq(s.invoices.id, match.id));
+        Object.assign(match, { vat }, settle);
+        return { wrote: true, log: null };
+      });
+      if (!filled) {
+        forget(ctx, match);
+        return "skipped";
+      }
+      if (filled.wrote) ctx.touchedMonths.add(match.date.slice(0, 7));
+      if (filled.log) {
+        ctx.counts.updated++;
+        await logActivity(null, "Sistem · Kapalı aydaki fatura korundu", filled.log(`${match.supplier} · ${match.invoiceNo ?? match.date}`));
+      }
     }
     if (!firstLink && !(fromThis && differs)) {
       // E-faturadan açılmış kaydın kapalı ayda bekleyen değişikliği Paraşüt'te geri alındı (e-fatura yine kayıttaki gibi):
@@ -2069,7 +2117,7 @@ async function applyEInvoice(d: EInvoiceDraft, ctx: Ctx): Promise<"created" | "l
         // şimdi yazılıyorsa bunu da
         const note = appendNote(match.note, eInvoiceUpdateNote(match, d));
         Object.assign(set, values, { needsReview: true, note: changeWaits(match.note) ? settleNote(note, CHANGE_APPLIED) : note });
-      } else if (changeWaits(match.note)) set.note = settleNote(match.note, CHANGE_SETTLED);
+      } else if (changeWaits(match.note) && pendingLead(match.note) !== CHANGE_LEADS.vatFill) set.note = settleNote(match.note, CHANGE_SETTLED);
       await tx.update(s.invoices).set(set).where(eq(s.invoices.id, match.id));
       return { held: false, set };
     });
