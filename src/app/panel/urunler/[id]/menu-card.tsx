@@ -524,7 +524,7 @@ function ProductImageRow({ productId, name, image, bound }: { productId: number;
             {image.source === null
               ? "Kasada ürün kartı baş harflerle görünür."
               : image.source === "panel" && bound
-                ? "laffogato.net'teki fotoğrafın yerine bu görsel kasalara gider; müşteri menüsü değişmez."
+                ? "Menüyü Asil yönetim panelinden alan kasalarda laffogato.net'teki fotoğrafın yerine bu görsel görünür; menüyü siteden alan kasada ve müşteri menüsünde sitedeki fotoğraf kalır."
                 : "Kasalara bir sonraki menü güncellemesinde gider."}
           </span>
         </span>
