@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/panel/page-header";
 import { buttonClass, ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { siteScopeVisible } from "@/lib/branch-features";
+import { keptPlansText } from "@/lib/site-menu/link-prices";
 import { siteGaps, unlinkedSuggestions } from "@/lib/site-menu/names";
 import { newFromSiteDraft } from "@/lib/site-menu/new-product";
 import { requireAdmin } from "@/server/auth/dal";
@@ -17,6 +18,7 @@ import { loadTillScope } from "@/server/data/till-scope";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { sitePlansKeptOnUnlink } from "@/server/menu/sale-items";
 import { siteUrl } from "@/server/site-link";
 import { futurePlanGroups } from "@/server/site-menu/link-prices";
 import { syncSiteMenu } from "@/server/site-menu/sync";
@@ -113,6 +115,16 @@ async function SiteMenuContent() {
     }),
   ]);
   const items = site.snapshot.at ? site.snapshot.items : [];
+  // "Bağlantıyı kaldır"ın önizlemesi: bağ kalkınca panelde kalacak sitenin ileri tarihli şube fiyatları. Okunamazsa söz
+  // yok (sonuç iletisi yine söyler)
+  const kept = await sitePlansKeptOnUnlink(getDb(), rows.filter((r) => r.siteMenuId).map((r) => r.id)).catch((e) => {
+    console.error("[menu] bağ kalkınca kalacak şube fiyatları okunamadı", e);
+    return new Map<number, never[]>();
+  });
+  const unlinkPlans = Object.fromEntries([...kept].flatMap(([id, plans]) => {
+    const text = keptPlansText(plans);
+    return text ? [[id, text] as const] : [];
+  }));
   const products: MatchProduct[] = rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -145,6 +157,7 @@ async function SiteMenuContent() {
         categories={categories}
         pendingNew={pendingNew}
         planGroups={planGroups}
+        unlinkPlans={unlinkPlans}
         kasa={till?.kasa ?? "Eski kasa"}
       />
     </>

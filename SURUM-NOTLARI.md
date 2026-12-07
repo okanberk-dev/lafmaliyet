@@ -8,6 +8,18 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Kasada şirket kartıyla ödenen harcamalar artık Asil yönetim paneline geliyor: Aylık harcamalar'a, kasada seçilen kategoriyle, ödemesi "Kart" ve notu "Şirket kartı · AsilPOS" olarak yazılıyor. Bu harcamalar kasadan çıkmadığı için Kasadan çıkanlar'a girmiyor, Kasa raporunun nakdini ve kasa farkını değiştirmiyor. Tutarı ve günü kasadan gelir; kategori, açıklama ve not panelde düzeltilebilir.
 
+## 0.58.5 (7 Aralık 2026)
+
+- Asil yönetim panelinde tevkifatlı bir e-faturaya bağlanan elle girilmiş faturanın boş KDV'si, faturanın ayı kapatılmışsa artık kendiliğinden doldurulmuyor: ayın KDV'si değişmiyor, kayıt kontrol bekliyor ve notu hangi KDV'nin yazılacağını söylüyor. Ay yeniden açılınca KDV yazılıyor.
+
+## 0.58.4 (7 Aralık 2026)
+
+- Asil yönetim panelinde Paraşüt'te gider faturası olmadan yalnız e-faturadan gelen bir kaydın e-faturası sonradan değişirse, kapatılmış ayın rakamı artık kendiliğinden değişmiyor: değişiklik kayda yazılmıyor, kayıt kontrol bekliyor ve notu ne değiştiğini söylüyor. Ay yeniden açılınca değişiklik yazılıyor; Paraşüt'te geri alınırsa not bekleyen değişiklik kalmadığını söylüyor.
+
+## 0.58.3 (7 Aralık 2026)
+
+- Asil yönetim panelinde bir ürünün site bağlantısı kaldırılınca sitede o ürün için planlanmış ileri tarihli şube fiyatları artık iptal edilebiliyor: panelde kalıp günü gelince uygulanıyorlar, Fiyatlar'dan "İptal" ile kaldırılabiliyorlar. "Bağlantıyı kaldır" penceresi bu fiyatları önceden sayıp listeliyor, sonuç iletisi ve işlem geçmişi de yazıyor.
+
 ## 0.58.2 (6 Aralık 2026)
 
 - Asil yönetim panelinde bir ürünü siteye bağlarken, bağı kaldırıp yeniden bağlarken ya da iki boylu bir ürünün bir boyunun ya da iki boyunun da adı veya boyu değişince şube fiyatları artık kaybolmuyor: Marina'nın kendi fiyatı yeni yerine taşınıyor, eski bir bağdan kalan ileri tarihli fiyat ertesi gün kasada satılmıyor, sitenin zaten uygulayacağı bir plan için de "uygulanmayacak" uyarısı çıkmıyor.

@@ -229,7 +229,14 @@ test("kilit sırası: yeni ürün açan her yol önce menü kilidini, sonra yeni
 test("site bağı: kalkınca kalem Şubesiz olur (karma kasası ikizini açmasın); bağlanınca kalemin anı gelmemiş bütün şube fiyatları silinir, yürürlüktekiler okunmaz", () => {
   const sale = read("src/server/menu/sale-items.ts");
   const sync = sale.slice(sale.indexOf("export async function syncSaleItems"), sale.indexOf("export async function loadBranchMenu"));
-  assert.match(sync, /if \(choice\.siteMenuId\) \{\s*await addSiteBranches\(tx, target, choice\.siteMenuId, now\);\s*await mirrorArchivedOnLink\(tx, target, choice\.siteMenuId, now\);\s*await dropFuturePrices\(tx, target, now\);\s*await mirrorBoundItemPrices\(tx, choice\.siteMenuId, now\);\s*\} else \{\s*await dropBranchesOnUnlink\(tx, target, now\);\s*\}/);
+  assert.match(sync, /if \(choice\.siteMenuId\) \{\s*await addSiteBranches\(tx, target, choice\.siteMenuId, now\);\s*await mirrorArchivedOnLink\(tx, target, choice\.siteMenuId, now\);\s*await dropFuturePrices\(tx, target, now\);\s*await mirrorBoundItemPrices\(tx, choice\.siteMenuId, now\);\s*\} else \{\s*await dropBranchesOnUnlink\(tx, target, now\);\s*await adoptSitePlans\(tx, target, now, opts\.slots\);\s*\}/);
+  // Bağ kalkınca sitenin anı gelmemiş satırları panelin satırı olur (iptal edilebilir; #415 incelemesi)
+  const adopt = sale.slice(sale.indexOf("async function adoptSitePlans"), sale.indexOf("export interface KeptSitePlan"));
+  assert.match(adopt, /\.set\(\{ source: "panel" \}\)/);
+  assert.match(adopt, /eq\(p\.source, "site"\)/);
+  // Tek L'li kalemde satırlar L'nin değerine çevrilir (keepLoneLPrices'ın çevrimi; #417 incelemesi)
+  assert.match(adopt, /if \(shape === "slotL"\)/);
+  assert.match(adopt, /effectiveFrom\} > \$\{now\.toISOString\(\)\}::timestamptz/);
   const drop = sale.slice(sale.indexOf("async function dropBranchesOnUnlink"), sale.indexOf("async function dropFuturePrices"));
   assert.match(drop, /\.set\(\{ onMenu: false, customerMenu: false, updatedAt: at \}\)/);
   // Kaynağa bakmaz: önceki bir bağdan kalmış `site` satırı da gider (KALANLAR §4 11b N1)
