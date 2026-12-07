@@ -118,6 +118,9 @@ export async function storePosDay(db: DB, day: PosDayPush, now: Date, branchId: 
       refunds: day.refunds ?? null,
       iptal: day.iptal ?? null,
       cashMoves: day.cashMoves ?? null,
+      // Şirket kartı harcamaları (AsilPOS 0.35.0): gün görünümü ve e-posta için (yazılamayan da görünsün). Kasa alanı yalnız
+      // kart harcaması varken yollar: gelmediyse boşalır (Aylık harcamalar'daki kayıtlara bu dokunmaz; card-expenses.ts)
+      companyCardExpenses: day.companyCardExpenses ?? null,
       // Gün sonu tam (24 Kasım 2026): yazarkasanın cihaz belgeleri, tahsilatlar, vardiya sayımları, indirim satırları
       // (günün kendisi: gelmediyse boşalır, eski AsilPOS)
       okc: day.okc ?? null,

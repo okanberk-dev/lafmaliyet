@@ -1,5 +1,6 @@
 import { money } from "@/lib/format";
 
+import { cardLineStateText, type CardExpenseLine } from "./card-expenses";
 import { asilposRecipient } from "./cash-moves";
 import type { PosDayPush, PosRefund } from "./day";
 import { kurus } from "../money";
@@ -18,6 +19,9 @@ import { kurus } from "../money";
  * - Kasa açılışı (Faz 3, kasa zinciri): AsilPOS'un açılışta beklediği (önceki günün devri), fark ve kasiyerin yazdığı neden
  * - Kasa hareketleri (Faz 3): harcama, teslim ve giriş, türüne göre sayı ve toplam; harcama ve teslim "Kasadan
  *   çıkanlar"a satır satır gelir (src/server/asilpos/cash-moves.ts), giriş yalnız burada görünür
+ * - Şirket kartı (AsilPOS 0.35.0; #420 incelemesinin kalanı, 7 Aralık 2026): kartla ödenen harcamalar kasa
+ *   hareketlerinden ayrı bölümde, toplamı ve satır satır durumu (Aylık harcamalar'da, yazılamadı, pasif kategori, olası
+ *   çift kayıt); kasadan nakit düşmez (src/lib/asilpos/card-expenses.ts cardExpenseLines)
  * - Gün sonu tam (24 Kasım 2026): kasaya giren nakdin parçaları (giriş, nakit bahşiş, cari tahsilatı), yazarkasanın cihaz
  *   belgeleri (belge sayısı, tutar, cihazda iptal), AsilPOS'un kapanış notu, föyde sayılan, vardiya devri sayımları ve
  *   indirim satırları
@@ -67,8 +71,29 @@ const COLLECTION_LABEL: Record<string, string> = {
   other: "Diğer tahsilat (cari)",
 };
 
+/** Şirket kartı bölümünde satır satır yazılan en çok harcama (fazlası tek satırda sayılır) */
+export const CARD_LINES_MAX = 20;
+
+/**
+ * Şirket kartı bölümü: toplam (kasadan nakit düşmez), yazılamayanların toplamı ve satırlar. Kart harcaması olmayan günde
+ * bölüm yok
+ */
+export function companyCardSection(lines: readonly CardExpenseLine[]): AsilposDayDetail["sections"][number] | null {
+  if (!lines.length) return null;
+  const notWritten = lines.filter((l) => l.state !== "yazildi");
+  const rows: [string, string][] = [["Şirket kartıyla ödenen", `${lines.length} · ${money(sum(lines.map((l) => l.amount)))} · kasadan nakit düşmez`]];
+  if (notWritten.length) rows.push(["Aylık harcamalar'a yazılamayan", `${notWritten.length} · ${money(sum(notWritten.map((l) => l.amount)))}`]);
+  for (const l of lines.slice(0, CARD_LINES_MAX)) rows.push([`${l.description || "Harcama"} · ${l.category ?? "kategorisiz"}`, `${money(l.amount)} · ${cardLineStateText(l)}`]);
+  if (lines.length > CARD_LINES_MAX) rows.push(["…", `${lines.length - CARD_LINES_MAX} harcama daha (Aylık harcamalar'da)`]);
+  return { title: "Şirket kartı (AsilPOS)", rows };
+}
+
 export function asilposDayDetail(
-  d: Pick<PosDayPush, "z" | "offDevice" | "refunds" | "iptal" | "revision" | "correction" | "cashMoves"> & Partial<Pick<PosDayPush, "okc" | "collections" | "shiftCounts" | "discountLines">>,
+  d: Pick<PosDayPush, "z" | "offDevice" | "refunds" | "iptal" | "revision" | "correction" | "cashMoves"> &
+    Partial<Pick<PosDayPush, "okc" | "collections" | "shiftCounts" | "discountLines">> & {
+      /** Şirket kartı satırları (sunucu kayıtlarla birleştirir: src/server/asilpos/card-expenses.ts loadCardExpenseLines) */
+      companyCard?: readonly CardExpenseLine[];
+    },
 ): AsilposDayDetail {
   const sections: AsilposDayDetail["sections"] = [];
   const pay: [string, string][] = [];
@@ -134,6 +159,9 @@ export function asilposDayDetail(
       rows: [["Harcama", of("harcama")], ["Teslim", of("teslim")], ...toRows, ["Kasaya giren (giriş)", of("giris")]],
     });
   }
+  // Şirket kartı: kasa hareketlerinden ayrı (kasanın nakdine girmez)
+  const card = companyCardSection(d.companyCard ?? []);
+  if (card) sections.push(card);
   // Gün sonu tam: kasaya giren nakdin parçaları (z.cashIn = giriş + nakit tahsilat + nakit bahşiş) ve kartla tahsilat
   if (d.z.cashTips !== undefined || d.collections) {
     const rows: [string, string][] = [];
