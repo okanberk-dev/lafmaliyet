@@ -669,14 +669,23 @@ function joinsLoneL(row: Row, to: SaleItemState<Row>): boolean {
  * Satırları iki boy biçimine döndürür (joinsLoneL). L'nin kendi fiyatı olan tek boy satırı {M: M'nin o andaki fiyatı, L:
  * eski değer} olur; "tabana dön" satırı aynı kalır. L'si 0'dan büyük satır zaten iki boy biçimindedir (bu çevrimden önce
  * bölünmüş kalem): dokunulmaz. M'nin fiyatı şube şube önceki kalemdendir (bağlı kalemde sitenin satırları,
- * loadBranchMenu'nun kuralı; bağsız kalemde bütün satırları; yoksa M'nin tabanı), satırın anında (geçmiş satırda `now`):
+ * loadBranchMenu'nun kuralı, satırın bağ kalkmadan önceki yuvasının sütunundan (`slot`; boyundan değil); bağsız kalemde
+ * bütün satırları; yoksa M'nin tabanı), satırın anında (geçmiş satırda `now`):
  * bağ kalkınca sitenin son fiyatı panelin başlangıcı olur, sitede planlanmış ileri tarihli fiyat da kalır. M'nin fiyatı
  * kalemde satırı olmayan bir anda değişiyorsa (`now`'da L tabanı izlerken M tabandan farklı, ya da önceki kalemin ileri
  * tarihli satırı) o ana {M, L'nin o andaki değeri} satırı yazılır (Kim joinActor). Kalemin satırları değiştiği için
  * `rev` ve şubelerin işareti syncSaleItems'ta artar
  */
-async function restoreLoneLPrices(tx: Tx, targetId: number, productId: number, current: SaleItemState<Row> | null, now: Date, by: string | null): Promise<void> {
-  const inputs = await loneLInputs(tx, targetId, productId, current);
+async function restoreLoneLPrices(
+  tx: Tx,
+  targetId: number,
+  productId: number,
+  current: SaleItemState<Row> | null,
+  now: Date,
+  by: string | null,
+  slot: SiteMenuSlot | null | undefined,
+): Promise<void> {
+  const inputs = await loneLInputs(tx, targetId, productId, current, slot);
   if (!inputs) return;
   const p = s.saleItemBranchPrices;
   // Yazılan satır her zaman `panel`: kalem bağsızdır ve satır iptal edilebilir kalır (KALANLAR §4 11b N1). `site` yazılsaydı
@@ -701,20 +710,35 @@ type PriceWrite = PriceRow & { insert: boolean };
 interface LoneLInputs {
   /** Katılan M'nin tabanı */
   mBase: number;
-  /** Önceki kalemin satırları (bağlı kalemde yalnız sitenin: loadBranchMenu'nun kuralı) */
+  /**
+   * Önceki kalemin satırları (bağlı kalemde yalnız sitenin: loadBranchMenu'nun kuralı), M'nin değeriyle: satır sitenin L
+   * yuvasındaysa sitenin L sütunu M'ye çevrilmiş (adoptedValue)
+   */
   prev: PriceRow[];
   /** Hedef kalemin (tek L) satırları */
   rows: PriceRow[];
 }
 
-/** restoreLoneLPrices'ın girdisi; ürün yoksa null. Önizleme (sitePlansKeptOnUnlink) de bunu okur */
-async function loneLInputs(tx: Pick<Tx, "select">, targetId: number, productId: number, current: SaleItemState<Row> | null): Promise<LoneLInputs | null> {
+/**
+ * restoreLoneLPrices'ın girdisi; ürün yoksa null. Önizleme (sitePlansKeptOnUnlink) de bunu okur. `slot`: katılan satırın
+ * bağ kalkmadan önceki yuvası (bilinmiyorsa M). Bağlama boy ile yuvayı eşleştirmez: M boylu ürün sitenin L yuvasına
+ * bağlıysa sitenin satırlarında fiyatı L sütunundadır; M'nin fiyatı oradan okunur (adoptSitePlans'ın çevrimi), M
+ * sütunundan değil
+ */
+async function loneLInputs(
+  tx: Pick<Tx, "select">,
+  targetId: number,
+  productId: number,
+  current: SaleItemState<Row> | null,
+  slot: SiteMenuSlot | null | undefined,
+): Promise<LoneLInputs | null> {
   const p = s.saleItemBranchPrices;
   const [prod] = await tx.select({ price: s.products.price }).from(s.products).where(eq(s.products.id, productId)).limit(1);
   if (!prod) return null;
   const cols = { branchId: p.branchId, priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, effectiveFrom: p.effectiveFrom, source: p.source };
   const bound = current !== null && current.siteMenuId !== null;
-  const prev = current ? (await tx.select(cols).from(p).where(eq(p.saleItemId, current.id))).filter((r) => !(bound && r.source === "panel")) : [];
+  const prevRows = current ? (await tx.select(cols).from(p).where(eq(p.saleItemId, current.id))).filter((r) => !(bound && r.source === "panel")) : [];
+  const prev = bound && slot === "L" ? prevRows.map((r) => ({ ...r, ...adoptedValue("slotL", r) })) : prevRows;
   const rows = await tx.select(cols).from(p).where(eq(p.saleItemId, targetId));
   return { mBase: toMinor(prod.price), prev, rows };
 }
@@ -1020,7 +1044,7 @@ export async function sitePlansKeptOnUnlink(
       plans = future.map((f) => ({ branchName: names.get(f.branchId) ?? f.branchId, effectiveFrom: iso(f.effectiveFrom), ...adoptedValue(shape, f), ...(slot ? { slot } : {}) }));
     } else if (to && joinsLoneL(unlinked, to)) {
       // Satır kalan bağsız L'nin kalemine katılır: restoreLoneLPrices'ın yazımlarından sonra M'yi değiştiren planlar
-      const inputs = await loneLInputs(db, to.id, row.id, current);
+      const inputs = await loneLInputs(db, to.id, row.id, current, slotOf(row.id));
       plans = inputs
         ? loneLKeptPlans(inputs, t).map((k) => ({ branchName: names.get(k.branchId) ?? k.branchId, effectiveFrom: iso(k.effectiveFrom), priceMinor: k.priceMinor, priceMinorL: 0, slot: "M" as const }))
         : [];
@@ -1086,7 +1110,7 @@ export async function syncSaleItems(
       // "yeni açıldı" sayılır, kasaya giden alanı (priceMinorL) değiştiği hâlde `rev`'i artmazdı
       if (!before.has(target) && !created.has(target)) for (const [k, v] of await menuSignatures(tx, [target])) before.set(k, v);
       const to = states.find((st) => st.id === target);
-      if (to && joinsLoneL(row, to)) await restoreLoneLPrices(tx, target, row.id, current, now, opts.by ?? null);
+      if (to && joinsLoneL(row, to)) await restoreLoneLPrices(tx, target, row.id, current, now, opts.by ?? null, opts.slots?.get(row.id));
       else if (to && joinsLoneM(row, to)) await carryJoiningLPrices(tx, target, to.rows[0].id, row, current, now, opts.by ?? null);
     } else if (choice.kind === "retarget") {
       target = current!.id;

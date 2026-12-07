@@ -101,7 +101,8 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
   kapalıysa ve doldurma ayın KDV'sini değiştirecekse KDV yazılmaz: not "Tevkifatlı e-faturasındaki KDV kayda yazılacak
   (KDV 100,00 ₺ → 200,00 ₺); … dönemi kapalı olduğu için Paraşüt'teki değişiklik bekliyor …" der, kayıt kontrol bekler,
   işlem geçmişine bir kez yazılır; e-fatura bağı yine kurulur (tarih ve tutar aynıysa). Ay açılınca sonraki eşitleme
-  KDV'yi yazar, nota "Paraşüt'te bekleyen değişiklik yazıldı" eklenir (yönetici sözün başını silmiş olsa da); KDV ay
+  KDV'yi yazar, nota "Paraşüt'te bekleyen değişiklik yazıldı" eklenir (yönetici sözün başını silmiş olsa da; kayıt ilk
+  kez bağlanacakken tarihi farklıysa başı silinmiş söz bağlanışındır: bağ beklerken "yazıldı" denmez, bağlanınca denir); KDV ay
   açıkken elle girildiyse "bekleyen değişiklik kalmadı". KDV hâlâ boşken doldurma yapılamıyorsa (e-faturanın tutarı
   değişti) söz bekler. Kayıt ilk kez bağlanırken tarihi ya da tutarı da farklıysa bağlanışın kuralı bekletir, onun notu
   KDV'yi de söyler; ay açılınca bağ ve tutar yazılır, KDV de dolar.

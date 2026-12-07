@@ -1336,7 +1336,8 @@ uygulanır; Fiyatlar › Şube fiyatı'ndan ya da ürün kartından iptal edileb
 bağ kalkmadan önceki yuvaya göre çevrilir (ürünün boyuna göre değil: L boylu ürün M yuvasına bağlanabilir): L yuvasındaysa
 L'nin değeri alınır (130/145 planı 145 olur; geçmiş satırlar da), M yuvasındaysa M kalır, L sütunu sıfırlanır. Satır
 kalan bağsız L'nin kalemine dönerse yalnız M'nin fiyatını değiştiren plan kalır (`restoreLoneLPrices`, M'nin değeriyle; L
-panelindir, yalnız L'yi değiştiren plan kalmaz). "Bağlantıyı kaldır" penceresi (ürün kartı ve Site menüsü › Eşleştirme)
+panelindir, yalnız L'yi değiştiren plan kalmaz). M'nin değeri de yuvaya göre okunur: M boylu ürün sitenin L yuvasına
+bağlıysa sitenin L sütunundan (130/145 planı M 145 olur), M sütunundan değil. "Bağlantıyı kaldır" penceresi (ürün kartı ve Site menüsü › Eşleştirme)
 bunları yazımla aynı hesapla önceden listeler (`sitePlansKeptOnUnlink`; "Sitede planlanmış 1 ileri tarihli şube fiyatı
 panelde kalır ve günü gelince uygulanır (Marina: 7 Aralık 05:00 M 130 ₺); istemezseniz Fiyatlar › Şube fiyatı'ndan iptal
 edin."); sonuç iletisi ve İşlem geçmişi de (site kalemi silinince "Kalem sitede silinmiş" kaydı) yazar. Öbür satır bağlı
