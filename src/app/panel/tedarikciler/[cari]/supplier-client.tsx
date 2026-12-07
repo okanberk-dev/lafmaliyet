@@ -1622,7 +1622,7 @@ function CariPanel({
             {taxNumber ? ` Vergi no faturalardan: ${taxNumber}.` : null}
           </p>
           {manyTaxes}
-          <Button onClick={onEdit} className="mt-1 w-full">
+          <Button variant="secondary" onClick={onEdit} className="mt-1 w-full">
             <Pencil size={16} aria-hidden="true" /> Bilgileri ekle
           </Button>
         </CardContent>

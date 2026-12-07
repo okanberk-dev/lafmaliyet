@@ -186,6 +186,7 @@ export function ConnectionCard({
           key={[settings.clientId.value, settings.clientSecret.source, settings.companyId.value, settings.syncFrom.value, settings.companyLocked].join("|")}
           settings={settings}
           connected={connection.connected}
+          configured={configured}
           hasSynced={hasSynced}
           account={account}
         />
@@ -259,7 +260,7 @@ export function ConnectionCard({
 }
 
 /** Bağlantı ayarlarının formu; istemci ya da firma değişecekse önce sonucu sorar */
-function SettingsForm({ settings, connected, hasSynced, account }: { settings: ParasutSettingsView; connected: boolean; hasSynced: boolean; account?: string }) {
+function SettingsForm({ settings, connected, configured, hasSynced, account }: { settings: ParasutSettingsView; connected: boolean; configured: boolean; hasSynced: boolean; account?: string }) {
   const [saving, startSave] = useActionTransition();
   const [clientId, setClientId] = useState(settings.clientId.value ?? "");
   const [secret, setSecret] = useState("");
@@ -358,7 +359,8 @@ function SettingsForm({ settings, connected, hasSynced, account }: { settings: P
           </Field>
         </div>
         <div className="flex justify-end">
-          <Button type="submit" disabled={saving} className="max-sm:w-full">
+          {/* Ayarlar kaydedilince sayfanın ana eylemi "Paraşüt hesabını bağla" ya da "Şimdi eşitle": Kaydet ikincil */}
+          <Button type="submit" variant={configured ? "secondary" : "primary"} disabled={saving} className="max-sm:w-full">
             <Save size={16} aria-hidden="true" /> {saving ? "Kaydediliyor…" : "Kaydet"}
           </Button>
         </div>

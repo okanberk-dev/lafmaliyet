@@ -143,7 +143,7 @@ export function ChannelCard({ channel, month, report }: { channel: ChannelKey; m
               data={data}
               mode={received ? "duzenle" : "geldi"}
               label={received ? "Düzenle" : "Hakediş geldi"}
-              variant={received ? "ghost" : row?.invoices.length ? "primary" : "secondary"}
+              variant={received ? "ghost" : row?.invoices.length ? "dark" : "secondary"}
               className="max-sm:flex-1"
             />
           </div>

@@ -54,6 +54,11 @@ eylem `bg-primary text-on-primary` (açıkta mürekkep zemin, beyaz yazı; koyud
 - **Ana eylem mürekkep** (`Button variant="primary"`: `#0d1012` dolgu, beyaz yazı, `shadow-glow`; soldaki ikon turuncu
   halkada, AsilPOS'un `Button`'ı gibi; koyuda beyaz dolgu, mürekkep yazı); ekranda tek olur. İkincil eylemler beyaz (`secondary`/`outline`, ince kenar, ikon gri dairede), sayfa başının ikinci
   güçlü eylemi koyu (`dark`), satır içi hafif eylem `neutral`/`ghost`, tehlikeli eylem `danger`. Bütün düğmeler hap.
+  Aynı görünümde iki `primary` olmaz: kartlarda yinelenen eylem `dark` (Komisyonlar'ın "Hakediş geldi"si), sayfa
+  başında aynı eylem varken boş durumun düğmesi `secondary` (Ödemeler, Hatırlatıcılarım), seçili gün / çip `dark`
+  (seçim, eylem değil: Zayi'nin gün şeridi), ana eylemi duruma göre değişen sayfada öteki `secondary` (Paraşüt: ayar
+  kaydedilmemişken Kaydet, bağlı değilken "Paraşüt hesabını bağla", bağlıyken "Şimdi eşitle"). Uzun sayfada ayrı
+  bölümlerin kendi kaydı (Ayarlar, Kasa'nın şube kartları) birer `primary` kalabilir.
 - **Öne çıkan rakam:** `Stat accent` (Genel bakış'ta "Net satış") gece kartı (`#0d1012`; koyuda bir ton açık, saç
   telli); içinde mürekkep değişkenleri beyaza döner, ikon dairesi turuncu, "Döküm ›" beyaz. Ekranda en çok bir tane.
 - Odak halkası turuncu (`focus-visible:ring-accent/50`; düz öğelerde `outline` `rgb(240 78 20 / .6)`), seçim zemini

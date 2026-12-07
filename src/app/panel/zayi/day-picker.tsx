@@ -32,7 +32,7 @@ export function WasteDayStrip({
           { ...today, name: "Bugün" },
           { ...yesterday, name: "Dün" },
         ].map((d) => (
-          <ButtonLink key={d.day} href={`/panel/zayi?gun=${d.day}`} variant={d.day === date ? "primary" : "secondary"} size="sm" aria-current={d.day === date ? "page" : undefined}>
+          <ButtonLink key={d.day} href={`/panel/zayi?gun=${d.day}`} variant={d.day === date ? "dark" : "secondary"} size="sm" aria-current={d.day === date ? "page" : undefined}>
             {d.name} · {d.label}
           </ButtonLink>
         ))}

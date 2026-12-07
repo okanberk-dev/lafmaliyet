@@ -499,7 +499,7 @@ function RemindersView({
                 title="Yaklaşan ödeme yok"
                 description="Kira, vergi ya da maaş için hatırlatıcı ekleyin. Ödenmemiş faturalar burada kendiliğinden görünür."
                 action={
-                  <Button onClick={() => add()} className="max-sm:h-12">
+                  <Button variant="secondary" onClick={() => add()} className="max-sm:h-12">
                     <Plus size={16} /> Ödeme ekle
                   </Button>
                 }

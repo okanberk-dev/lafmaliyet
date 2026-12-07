@@ -413,7 +413,8 @@ export function ParasutClient({
             >
               <ShieldCheck size={16} /> {testing ? "Deneniyor…" : "Bağlantıyı dene"}
             </Button>
-            <Button disabled={!configured || busy} title={configured ? undefined : NOT_CONFIGURED} onClick={() => sync(from || null)} className="max-sm:order-first">
+            {/* Bağlı değilken sayfanın ana eylemi Bağlantı kartındaki "Paraşüt hesabını bağla": eşitleme ikincil */}
+            <Button variant={connection.connected ? "primary" : "secondary"} disabled={!configured || busy} title={configured ? undefined : NOT_CONFIGURED} onClick={() => sync(from || null)} className="max-sm:order-first">
               <RefreshCw size={16} className={cn(syncing && "animate-spin")} /> {syncing ? "Eşitleniyor…" : "Şimdi eşitle"}
             </Button>
           </>

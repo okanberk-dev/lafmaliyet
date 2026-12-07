@@ -82,7 +82,7 @@ export function TwoFactorCard({ enabled, recoveryLeft, claude = false, required 
                 <span className="tabular font-semibold text-ink">3.</span> Uygulamadaki kodu girin, kurtarma kodlarını saklayın.
               </li>
             </ol>
-            <Button onClick={() => setAskPassword("enable")} className="w-full sm:w-auto">
+            <Button variant="dark" onClick={() => setAskPassword("enable")} className="w-full sm:w-auto">
               <Smartphone size={16} /> İki adımlı doğrulamayı aç
             </Button>
           </>

@@ -122,7 +122,7 @@ export function MyReminders({ role, open, done, people }: { role: Role; open: Us
             title="Hatırlatıcılarım"
             description={open.length ? `${open.length} açık hatırlatıcı` : "Henüz hatırlatıcı yok"}
             actions={
-              <Button onClick={() => setEditing("new")} className="max-lg:hidden">
+              <Button variant="secondary" onClick={() => setEditing("new")} className="max-lg:hidden">
                 <Plus size={16} /> Yeni hatırlatıcı
               </Button>
             }
