@@ -172,7 +172,7 @@ Sayfalar önce `src/components/ui/*` ve `src/components/panel/*`'ı kullanır (b
 | `Stat({ icon, label, value, sub, tone, info, badge, children })`, `GrowthPill` | statistic-cards, growth-badge | `rounded-card bg-panel p-4 sm:p-5`, gri ikon dairesi, 26px rakam, yeşil/kırmızı hap rozet; `accent` gece rengi öne çıkan kart (ikon turuncu dairede). |
 | `StatBreakdown({ title, description, groups, total, empty, children })` (`ui/stat-breakdown.tsx`) | — | Stat kartını görünümünü değiştirmeden tıklanır yapar (sağ üstte "Döküm ›"); dokununca o rakamın dökümü `Dialog`'da açılır (satırlar büyükten küçüğe, pay %, toplam satırı; kafe dışı ayrı grup). Faturalar, Tedarikçiler, Aylık harcamalar ve Gelir-gider kartlarında; veri sunucuda `src/lib/breakdown.ts` ile hazırlanır. |
 | `TableWrap`, `Table`, `TH`, `TR`, `TD`, `TFootRow`, `SortButton` | user-list-table / product-list-table | 13px orta kalın gri başlık, ⇅ sıralama, ince satır çizgisi, üzerine gelince soluk gri satır. Telefonda (sm altı) iç hücreler 8 px, ilk ve son hücre 12 px; başlık satır kırabilir. Yapışkan ilk sütun telefonda kırılır (`sm:whitespace-nowrap`). |
-| `useWizard`, `WizardLayout`, `WizardPanel`, `WizardSummary`, `isNextSubmit` (`ui/wizard.tsx`) | kit › Wizard | Çok adımlı oluşturma pencereleri (Kullanıcı ekle, Yeni ürün, Yeni tedarikçi): üstte numaralı adım şeridi (geçilen turuncu onaylı, etkin koyu; dörtten çok adımda telefonda yalnız etkin adımın adı), yanda canlı Özet ve "Zorunlu alanlar x/y" (telefonda formun altında katlı). Adımlar tek formdur: gizli adımın alanları yerinde kalır. Altbilgide "İleri" formun varsayılan düğmesi (`value="next"`, Enter bir sonraki adıma geçer), bitirme düğmesi her adımda; eksik alan `reveal` ile kendi adımında odaklanır. Düzenleme pencereleri sihirbaz değildir (tek sayfa). |
+| `useWizard`, `WizardLayout`, `WizardPanel`, `WizardSummary`, `isNextSubmit` (`ui/wizard.tsx`) | kit › Wizard | Çok adımlı oluşturma pencereleri (Kullanıcı ekle, Yeni ürün, Yeni tedarikçi): üstte numaralı adım şeridi (geçilen turuncu onaylı, etkin koyu; dörtten çok adımda telefonda yalnız etkin adımın adı), yanda canlı Özet ve "Zorunlu alanlar x/y" (telefonda formun altında katlı). Adımlar tek formdur: gizli adımın alanları yerinde kalır. Altbilgide "İleri" formun varsayılan düğmesi (`value="next"`, Enter bir sonraki adıma geçer), bitirme düğmesi her adımda; eksik alan `reveal` ile kendi adımında odaklanır. Adım değiştikten sonra 400 ms içinde gelen bitirme yok sayılır (`settling`: sondan bir önceki adımda "İleri" kalkınca telefonda altbilgi yeniden dizilir, çift dokunuşun ikincisi bitirmeye düşmesin); basılı tutulan Enter'in tekrarı formu göndermez. Görünür olan adım hafifçe belirir (`wizard-step-in`, hareket azaltılmışsa yok). Düzenleme pencereleri sihirbaz değildir (tek sayfa). |
 | `Pagination`, `usePaged` | list-table/pagination | "Sayfa 1 / 6", hap sayfa düğmeleri (36px, dokunmatikte 44px), koyu etkin sayfa. |
 | `IconButton({ label, tone })` | list-table/icon-action-button | Satır eylemleri: göz, kalem, kırmızı çöp. |
 | `Badge({ tone, dot })`, `StatusBadge` | hap rozetler | 11px; yeşil / kehribar / kırmızı / gri / mor (AsilPOS çevrim içi) yumuşak zemin, `dot` ile renkli nokta. |
@@ -290,8 +290,9 @@ kendi hata satırı (`Field`), rozetler, toast'lar, `ErrorView` ve `ConfirmDialo
 - Kabuk ve pencere yükseklikleri `dvh`; `100vh` / `h-screen` yok.
 - Güvenli alan payı (`env(safe-area-inset-*)`): alt menü, üst çubuk, çekmece, alttan açılan pencere, bildirim, yüzen
   çubuk.
-- Pencere, zil, ⌘K, çekmece ve pencere içindeki kayan listeler `overscroll-contain`; sayfanın dikey yenilemesi kalır
-  (kökte yalnız `overscroll-behavior-x: none`).
+- Pencere, zil, ⌘K, çekmece ve pencere içindeki kayan listeler `overscroll-contain`; tarayıcı sekmesinde sayfanın dikey
+  yenilemesi kalır (kökte `overscroll-behavior-x: none`). Ana ekrandan açıkken sayfa hiç esnemez
+  (`@media (display-mode: standalone)`), yenilemeyi panelin kendi aşağı çekişi yapar (aşağıda).
 - Üzerine gelme yalnız `(hover: hover)` ile: Tailwind'in `hover:` öneki zaten öyle; elle yazılan `:hover` (ör.
   `has-[…:hover]`) `[@media(hover:hover)]:` ile sarılır.
 - Sayı alanlarında `inputMode` (yukarıdaki kural); dokunmatikte yazı alanı en az 16px.
@@ -307,6 +308,30 @@ kendi hata satırı (`Field`), rozetler, toast'lar, `ErrorView` ve `ConfirmDialo
   [KOYU-TEMA.md](KOYU-TEMA.md); `colorScheme: "light dark"`, betik koyuda çubuğu `#050302` yapar.
 - **Son kontrol gerçek telefonda** (iPhone Safari, Android Chrome): yazı büyütme, uzun basma, kopyalama ve klavye
   tarayıcının telefon görünümünde denenemez.
+
+### Ana ekrandan açılış (uygulama kipi)
+
+Panel telefonun ya da bilgisayarın ana ekranına eklenince kendi penceresinde açılır (tarayıcı çubuğu yok):
+
+- **Bildirim** (`src/app/manifest.ts`): `display: standalone`, AsilPOS ikonları, günün ekranlarına kısayollar;
+  `launch_handler: navigate-existing` (ikinci açılışta açık pencere öne gelir), `prefer_related_applications: false`.
+  Hizmet çalışanı (`public/sw.js`) yalnız bildirim içindir (kapsamı `/panel/`); çevrimdışı önbellek yok, panel her
+  açılışta güncel veriyi sunucudan alır.
+- **Açılış ekranı** (iPhone / iPad): iOS manifestten açılış ekranı çizmez, her ekran boyuna hazır görüntü ister.
+  `src/lib/app-splash.ts` 18 ekranı (iPhone SE'den 17 Pro Max'e, iPad mini'den 12.9" iPad Pro'ya) ve görüntüleri
+  (`public/splash/`, sis zemini ortasında AsilPOS karosu, paletli PNG, tanesi ~8 KB) panelin düzeninde
+  `appleWebApp.startupImage` olarak verir. Next alt düzende `appleWebApp`'i bütün değiştirir: kökteki ayarlar
+  panelde tekrar yazılıdır. Yeni bir iPhone boyu çıkınca listeye satır, klasöre görüntü eklenir
+  (`tests/uygulama-modu.test.ts` dosyaları ve boylarını denetler).
+- **Kabuk** (`AppMode`, `src/components/panel/app-mode.tsx`, iki rol): tarayıcının yükleme isteğini
+  (`beforeinstallprompt`) sayfa açılır açılmaz yakalar (`src/lib/app-mode.ts`); ana ekrandan açıkken ve dokunmatikte
+  sayfanın başında aşağı çekip bırakmak `router.refresh()` yapar (sayfa yeniden yüklenmez, yazılanlar kaybolmaz; 64 px
+  eşik, eşikte kısa titreşim). Pencere, çekmece, palet açıkken, yazı alanında ya da kendi içinde kaymış alanda çekiş
+  onlarındır; bir alanı dışarıda tutmak için `data-no-pull`. Gösterge yalnız simgedir (`aria-hidden`, yeni metin yok,
+  K19); tarayıcı sekmesinde kabuk hiçbir şey çizmez.
+- **Hesap › Telefona uygulama olarak ekle** (`hesap/install-app.tsx`, yalnız yönetici): Chrome ve Edge'de tek
+  dokunuşla "Uygulamayı yükle", iPhone / iPad Safari'de Paylaş › Ana Ekrana Ekle adımları, ötekilerde tarayıcı menüsü;
+  ana ekrandan açıksa yalnız "Bu cihazda uygulama olarak açık" rozeti.
 
 ## 7. Kodlama kuralları (Next.js 16)
 

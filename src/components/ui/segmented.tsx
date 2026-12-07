@@ -67,7 +67,7 @@ function Highlight({ id }: { id: string }) {
       layoutId={id}
       aria-hidden="true"
       transition={reduce ? { duration: 0 } : SPRING_SWAP}
-      className="pointer-events-none absolute inset-0 rounded-full bg-surface shadow-[0_1px_2px_rgb(22_20_31/0.08)] dark:bg-ink dark:shadow-none"
+      className="pointer-events-none absolute inset-0 rounded-full bg-surface shadow-[0_1px_2px_rgb(13_16_18/0.08)] dark:bg-ink dark:shadow-none"
     />
   );
 }

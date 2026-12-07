@@ -155,7 +155,7 @@ export function ShiftPresetsCard({ branchId, branchName, presets, isDefault }: {
         ) : null}
         <p className="text-xs text-ink-mute">
           Kayıtlı haftalar değişmez: yeni saatle eşleşmeyen eski kutu planda “başka saat” olarak görünür.{" "}
-          <Link href={`${VARDIYA_PATH}?${BRANCH_PARAM}=${encodeURIComponent(branchId)}`} className="font-medium whitespace-nowrap text-ink underline underline-offset-2">
+          <Link href={`${VARDIYA_PATH}?${BRANCH_PARAM}=${encodeURIComponent(branchId)}`} className="relative font-medium whitespace-nowrap text-ink underline underline-offset-2 after:absolute after:-inset-x-1 after:-inset-y-3 after:content-['']">
             Vardiya ekranını aç
           </Link>
         </p>

@@ -32,6 +32,7 @@ import { loadMyConnections } from "@/server/mcp/connections";
 
 import { BranchViewCard, type BranchViewRow } from "./branch-view-card";
 import { ConnectionsCard } from "./connections";
+import { InstallAppCard } from "./install-app";
 import { AccountAvatar, PasswordForm, ProfileForm } from "./password-form";
 import { sessionsNote } from "./session-note";
 import { SessionsCard } from "./sessions";
@@ -191,6 +192,12 @@ async function Account() {
               </CardContent>
             </>
           )}
+        </Card>
+      ) : null}
+      {/* Telefona uygulama olarak ekleme: yalnız yönetici (personelin Hesap'ı aynı kalır, K19) */}
+      {user.role === "admin" ? (
+        <Card id="uygulama" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
+          <InstallAppCard />
         </Card>
       ) : null}
     </div>

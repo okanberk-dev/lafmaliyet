@@ -375,6 +375,14 @@ html {
   overscroll-behavior-x: none;
 }
 
+/* Ana ekrandan açıkken (uygulama penceresi, manifest display: standalone): sayfa başta ve sonda esnemez, uygulama gibi
+   durur. Yenileme panelin kendi aşağı çekişi (src/components/panel/app-mode.tsx); tarayıcı sekmesinde dokunulmaz */
+@media (display-mode: standalone) {
+  html {
+    overscroll-behavior-y: none;
+  }
+}
+
 /* ── Telefon kabuğu: alt menü (src/components/panel/bottom-nav.tsx) ───────────────────────────
    --mobile-nav-h     alt menünün kapladığı yükseklik (64px + güvenli alan); lg ve üstünde ve ekran klavyesi
                       açıkken 0. Sayfalardaki yapışkan/yüzen alt öğeler bunun üstünde durur:
@@ -629,6 +637,21 @@ html[data-keyboard="open"] [data-component="app-shell"] {
 @keyframes sheet-backdrop-in {
   from {
     opacity: 0;
+  }
+}
+
+/* ── Sihirbazın adımı (src/components/ui/wizard.tsx, WizardPanel): görünür olunca hafifçe belirir ──────────────
+   Gizli adım display:none; açılınca canlandırma yeniden başlar (İleri, Geri, şerit, eksik alana götürme) */
+@media (prefers-reduced-motion: no-preference) {
+  [data-wizard-step]:not([hidden]) {
+    animation: wizard-step-in 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@keyframes wizard-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
 }
 
