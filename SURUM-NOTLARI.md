@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.60.1 (7 Aralık 2026)
+
+- Asil yönetim panelinde, kasada şirket kartıyla ödenen harcamalar artık Kasa gün görünümünde ve gün sonu e-postasında ayrı bir "Şirket kartı" bölümünde görünüyor: toplamı (kasadan nakit düşmez) ve satır satır durumu. Kategorisi olmadığı için Aylık harcamalar'a yazılamayan harcama sessizce kaybolmuyor, "yazılamadı" diye görünüyor. Kapatılmış (pasif) bir kategoriyle gelen harcama yine yazılıyor ama "Pasif kategori" diye işaretleniyor. Aynı gün, aynı tutar ve kategoride elle de girilmiş bir harcama varsa ikisi de "Çift olabilir" diye işaretleniyor; hiçbiri silinmiyor. Tuzla ve Marina'da aynı çalışıyor.
+
 ## 0.60.0 (7 Aralık 2026)
 
 - AsilPOS Uzaktan'dan Tuzla'nın fiyatı da ileri bir tarihe (ör. yarın sabah 05:00) yazılabiliyor; bekleyen bir fiyat Uzaktan'dan iptal edilebiliyor. Tuzla'nın bekleyen fiyatı Marina'yı da etkileyecekse iptali yalnız sahip yapar.

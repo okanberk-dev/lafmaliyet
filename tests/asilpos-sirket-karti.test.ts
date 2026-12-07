@@ -10,9 +10,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { planAsilposCardExpenses } from "../src/lib/asilpos/card-expenses";
+import { cardCategoryDecision, cardExpenseLines, cardTwinIds, planAsilposCardExpenses, type CardTwinEntry } from "../src/lib/asilpos/card-expenses";
 import { planAsilposCashOuts } from "../src/lib/asilpos/cash-moves";
 import { parsePosDay, type PosCompanyCardExpense } from "../src/lib/asilpos/day";
+import { asilposDayDetail, CARD_LINES_MAX, companyCardSection } from "../src/lib/asilpos/gun-ayrinti";
 import { autoValuesOf } from "../src/lib/asilpos/gun-sonu";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
@@ -95,4 +96,110 @@ test("plan: yeni kimlik eklenir, bilinen aynıysa dokunulmaz, tutar ya da gün d
   assert.deepEqual([fresh.insert.map((m) => m.id), fresh.update, fresh.remove], [[ulid("K9")], [], []]);
   // Kuruş altı fark güncelleme sayılmaz
   assert.deepEqual(planAsilposCardExpenses(D, [card("K1", 100.004)], [rows[0]]).update, []);
+});
+
+test("kategori kararı: kategorisiz ve panelde olmayan yazılmaz; pasif yazılır (işaretli); etkin yazılır", () => {
+  const cats = new Map([
+    [3, { active: true }],
+    [4, { active: false }],
+  ]);
+  assert.equal(cardCategoryDecision(null, cats), "kategorisiz");
+  assert.equal(cardCategoryDecision(99, cats), "kategori-yok");
+  assert.equal(cardCategoryDecision(4, cats), "pasif");
+  assert.equal(cardCategoryDecision(3, cats), "yaz");
+});
+
+test("olası çift kayıt: aynı gün, kuruşta aynı tutar ve aynı kategoride elle kayıt; kasadan gelen, başka şube, başka gün işaretlenmez", () => {
+  const e = (id: number, o: Partial<CardTwinEntry>): CardTwinEntry => ({ id, date: "2026-11-24", branchId: "marina", amount: 100, categoryId: 3, asilposId: null, cashOutId: null, ...o });
+  const entries = [
+    e(1, { asilposId: ulid("K1") }),
+    e(2, {}), // elle, eşi
+    e(3, { branchId: null }), // işletme geneli elle: eşi sayılır
+    e(4, { branchId: "tuzla" }), // başka şube: sayılmaz
+    e(5, { cashOutId: 9 }), // kasadan nakit: sayılmaz
+    e(6, { date: "2026-11-25" }), // başka gün
+    e(7, { categoryId: 4 }), // başka kategori
+    e(8, { amount: 100.01 }), // kuruşta farklı
+    e(9, { asilposId: ulid("K2"), amount: 55 }), // eşsiz kart kaydı
+    e(10, { amount: 100.004 }), // kuruş altı fark: aynı
+  ];
+  assert.deepEqual([...cardTwinIds(entries)].sort((a, b) => a - b), [1, 2, 3, 10]);
+  // Kart kaydı yoksa elle kayıtlar birbirinin eşi sayılmaz
+  assert.deepEqual([...cardTwinIds([e(1, {}), e(2, {})])], []);
+});
+
+test("gün satırları: yazılan kaydın tutarı/açıklaması/kategorisi; yazılamayan, başka şubenin ve listede olmayan kayıt da görünür", () => {
+  const cats = new Map([
+    [3, { name: "Bakım & onarım", active: true }],
+    [4, { name: "Eski kategori", active: false }],
+  ]);
+  const moves: PosCompanyCardExpense[] = [card("K1", 1_250), card("K2", 40, null), card("K3", 30, 99), card("K4", 20, 4), card("K5", 10)];
+  const entries = [
+    { id: 11, asilposId: ulid("K1"), amount: 1_250, description: "Panelde düzeltildi", categoryId: 3 },
+    { id: 14, asilposId: ulid("K4"), amount: 20, description: null, categoryId: 4 },
+    // Alanı taşımayan gövdeden önce yazılmış kayıt (listede yok)
+    { id: 16, asilposId: ulid("K6"), amount: 7, description: "Eski", categoryId: 3 },
+  ];
+  const lines = cardExpenseLines(moves, entries, cats, new Set([11]), new Set([ulid("K5")]));
+  assert.deepEqual(
+    lines.map((l) => [l.id, l.amount, l.description, l.category, l.state, l.passive, l.twin]),
+    [
+      [ulid("K1"), 1_250, "Panelde düzeltildi", "Bakım & onarım", "yazildi", false, true],
+      [ulid("K2"), 40, "Makine servisi", null, "kategorisiz", false, false],
+      [ulid("K3"), 30, "Makine servisi", null, "kategori-yok", false, false],
+      [ulid("K4"), 20, "Makine servisi", "Eski kategori", "yazildi", true, false],
+      [ulid("K5"), 10, "Makine servisi", "Bakım & onarım", "baska-sube", false, false],
+      [ulid("K6"), 7, "Eski", "Bakım & onarım", "yazildi", false, false],
+    ],
+  );
+  // Liste yok (alan gelmedi ya da eski gün): yalnız kayıtlar
+  assert.deepEqual(cardExpenseLines(undefined, entries.slice(0, 1), cats, new Set()).map((l) => l.id), [ulid("K1")]);
+  assert.deepEqual(cardExpenseLines(undefined, [], cats, new Set()), []);
+});
+
+test("gün görünümü ve e-posta bölümü: kasa hareketlerinden ayrı, toplam, yazılamayanlar ve durum metni", () => {
+  const cats = new Map([
+    [3, { name: "Bakım & onarım", active: true }],
+    [4, { name: "Eski kategori", active: false }],
+  ]);
+  const lines = cardExpenseLines(
+    [card("K1", 1_250), card("K2", 40.5, null), card("K4", 20, 4)],
+    [
+      { id: 11, asilposId: ulid("K1"), amount: 1_250, description: "Makine servisi", categoryId: 3 },
+      { id: 14, asilposId: ulid("K4"), amount: 20, description: "Limon", categoryId: 4 },
+    ],
+    cats,
+    new Set([11]),
+  );
+  const sec = companyCardSection(lines);
+  assert.ok(sec, "bölüm var");
+  assert.equal(sec.title, "Şirket kartı (AsilPOS)");
+  // money() tutar ile ₺ arasına bölünmez boşluk koyar
+  const text = sec.rows.map(([a, b]) => `${a} = ${b}`.replace(/\u00a0/g, " ")).join("\n");
+  assert.match(text, /^Şirket kartıyla ödenen = 3 · 1\.310,50 ₺ · kasadan nakit düşmez/m);
+  assert.match(text, /^Aylık harcamalar'a yazılamayan = 1 · 40,50 ₺$/m);
+  assert.match(text, /^Makine servisi · Bakım & onarım = 1\.250 ₺ · Aylık harcamalar'da · aynı gün aynı tutarda elle girilmiş kayıt var, iki kez sayılmış olabilir$/m);
+  assert.match(text, /^Makine servisi · kategorisiz = 40,50 ₺ · yazılamadı: kategorisiz$/m);
+  assert.match(text, /^Limon · Eski kategori = 20 ₺ · Aylık harcamalar'da · kategori pasif, düzeltin$/m);
+  assert.equal(companyCardSection([]), null, "kart harcaması yoksa bölüm yok");
+  // Çok satırda fazlası tek satır
+  const many = Array.from({ length: CARD_LINES_MAX + 3 }, (_, k) => ({ ...lines[0], id: ulid(`M${k}`) }));
+  const big = companyCardSection(many)!;
+  assert.equal(big.rows.at(-1)?.[1], "3 harcama daha (Aylık harcamalar'da)");
+  assert.equal(big.rows.length, 1 + CARD_LINES_MAX + 1);
+
+  // Ayrıntıda kasa hareketlerinin hemen ardından; kasa hareketleri bölümü kartı saymaz
+  const day = parsePosDay(JSON.stringify({ ...golden(), companyCardExpenses: [card("K1", 1_250)] }), NOW);
+  assert.ok(day.ok);
+  const detail = asilposDayDetail({ ...day.data, companyCard: lines });
+  const titles = detail.sections.map((x) => x.title);
+  const at = titles.indexOf("Şirket kartı (AsilPOS)");
+  assert.ok(at > 0 && titles[at - 1] === "Kasa hareketleri (AsilPOS)", titles.join(", "));
+  const without = asilposDayDetail(day.data);
+  assert.deepEqual(
+    without.sections.find((x) => x.title === "Kasa hareketleri (AsilPOS)"),
+    detail.sections.find((x) => x.title === "Kasa hareketleri (AsilPOS)"),
+    "kasa hareketleri kart harcamasından etkilenmez",
+  );
+  assert.ok(!without.sections.some((x) => x.title === "Şirket kartı (AsilPOS)"));
 });

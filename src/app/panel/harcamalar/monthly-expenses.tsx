@@ -89,6 +89,12 @@ export interface EntryRow {
   branchId?: string | null;
   /** Şube seçiliyken işletme geneli kayıt (şubesi boş): satırda rozet, şubenin toplamına girmez */
   shared?: boolean;
+  /** AsilPOS'ta şirket kartıyla girilen kayıt (tutar, gün ve şube kasanın) */
+  companyCard?: boolean;
+  /** Şirket kartı kaydı pasif kategoride (kasa listeyi aldıktan sonra pasif yapıldı): kategoriyi düzeltin */
+  passiveCategory?: boolean;
+  /** Olası çift kayıt: aynı gün, aynı tutar ve kategoride şirket kartı kaydı ile elle girilmiş kayıt */
+  twin?: boolean;
 }
 
 export interface InvoiceItem {
@@ -478,6 +484,17 @@ export function MonthlyExpenses({
                                   {e.cashOutId ? <Badge tone="gray">Kasadan</Badge> : null}
                                   {e.cari ? <Badge tone="amber">Cari · {e.cari.name}</Badge> : null}
                                   {e.shared ? <Badge tone="gray">İşletme geneli</Badge> : null}
+                                  {e.companyCard ? <Badge tone="gray">Şirket kartı</Badge> : null}
+                                  {e.passiveCategory ? (
+                                    <Badge tone="amber" title="Kategori pasif; kasa harcamayı pasif yapılmadan önceki listeden seçti. Kategoriyi düzeltin">
+                                      Pasif kategori
+                                    </Badge>
+                                  ) : null}
+                                  {e.twin ? (
+                                    <Badge tone="amber" title="Aynı gün, aynı tutar ve kategoride hem kasanın şirket kartı kaydı hem elle girilmiş kayıt var; iki kez sayılmış olabilir. Fazla olan elle kaydı silin (kasanın kaydı silinmez)">
+                                      Çift olabilir
+                                    </Badge>
+                                  ) : null}
                                 </span>
                                 <span className="block text-xs text-ink-mute">
                                   {dateTR(e.date)}
