@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronDown } from "lucide-react";
-import { useCallback, useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -32,21 +32,30 @@ export interface Wizard {
   back: () => void;
   /** Bir alanın adımına geçip o alanı odaklar (gönderimde eksik bulunan alan) */
   reveal: (elementId: string) => void;
+  /**
+   * Adım az önce (400 ms içinde) değişti mi: bitirme gönderimi o arada gelirse yok sayılır. Sondan bir önceki adımda
+   * "İleri" kalkınca altbilgi yeniden dizilir; çift dokunuşun ikincisi bitirme düğmesine düşüp adımı görmeden kaydederdi.
+   */
+  settling: () => boolean;
   /** Sihirbaz gövdesinin işareti (`data-wizard-root`): etki adımın panelini bununla bulur */
   rootId: string;
 }
 
 const FIELD = "input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled)";
+/** Adım değişince bitirme gönderiminin yok sayıldığı süre (ms) */
+const SETTLE_MS = 400;
 
 export function useWizard(steps: readonly WizardStep[]): Wizard {
   const [raw, setRaw] = useState(0);
   // Odaklanacak öğe ve her istekte artan sayaç (aynı adımda kalınsa da etki çalışsın)
   const [focus, setFocus] = useState<{ target: string | null; tick: number }>({ target: null, tick: 0 });
   const rootId = useId();
+  const movedAt = useRef(0);
   const index = Math.max(0, Math.min(raw, steps.length - 1));
 
   const go = useCallback(
     (n: number) => {
+      movedAt.current = performance.now();
       setRaw(Math.max(0, Math.min(n, steps.length - 1)));
       setFocus((f) => ({ target: null, tick: f.tick + 1 }));
     },
@@ -97,6 +106,7 @@ export function useWizard(steps: readonly WizardStep[]): Wizard {
     next: () => go(index + 1),
     back: () => go(index - 1),
     reveal,
+    settling: () => performance.now() - movedAt.current < SETTLE_MS,
     rootId,
   };
 }
@@ -227,10 +237,15 @@ export function WizardSummary({ rows, filled, total }: { rows: readonly SummaryR
   );
 }
 
+/** Basılı tutulan Enter'in tekrarı formu göndermez (adımları peş peşe geçip bitirmesin); çok satırlı alanda serbest */
+function holdEnter(e: KeyboardEvent<HTMLDivElement>) {
+  if (e.key === "Enter" && e.repeat && !(e.target instanceof HTMLTextAreaElement)) e.preventDefault();
+}
+
 /** Sihirbazın gövdesi: adım şeridi, solda adım, yanda özet; adım değişince ekran okuyucuya duyurulur */
 export function WizardLayout({ wizard, steps, summary, children }: { wizard: Wizard; steps: readonly WizardStep[]; summary?: ReactNode; children: ReactNode }) {
   return (
-    <div data-wizard-root={wizard.rootId} className="space-y-5">
+    <div data-wizard-root={wizard.rootId} onKeyDown={holdEnter} className="space-y-5">
       <WizardSteps steps={steps} index={wizard.index} onSelect={wizard.go} />
       <div className={cn("grid gap-4", summary ? "sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-start sm:gap-6" : undefined)}>
         <div className="min-w-0">{children}</div>

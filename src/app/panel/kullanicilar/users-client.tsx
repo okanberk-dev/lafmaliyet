@@ -911,6 +911,8 @@ function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | 
       if (stepReady(wizard.step.id)) wizard.next();
       return;
     }
+    // Az önce adım değişti: çift dokunuşun ikincisi bitirmeye düştü (rol adımından şifreyi görmeden oluşturmasın)
+    if (wizard.settling()) return;
     const found = validateUser({ name, email, password: mode === "password" ? password : "", needPassword: mode === "password" });
     setErrors(found);
     const first = (["name", "email", "password"] as const).find((k) => found[k]);

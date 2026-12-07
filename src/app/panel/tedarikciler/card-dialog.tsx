@@ -301,6 +301,8 @@ export function SupplierCardDialog({
       if (problem) return wizard.reveal(problem.id);
       return wizard.next();
     }
+    // Az önce adım değişti: çift dokunuşun ikincisi bitirmeye düştü ("Diğer adlar"ı görmeden kaydetmesin)
+    if (creating && wizard.settling()) return;
     void save();
   }
 

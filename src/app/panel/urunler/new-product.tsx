@@ -322,6 +322,8 @@ export function NewProductDialog({
     }
     // İleri: ilk adımda yalnız ad zorunlu (aynı ad + boy uyarısı boy seçilince ikinci adımda da yazar)
     if (isNextSubmit(e)) return wizard.next();
+    // Az önce adım değişti: çift dokunuşun ikincisi bitirmeye düştü
+    if (wizard.settling()) return;
     if (branches && !selected.length) {
       setBranchError(NEW_PRODUCT_BRANCHES_REQUIRED);
       wizard.reveal(`np-branch-${branches.branches[0]?.id ?? ""}`);
