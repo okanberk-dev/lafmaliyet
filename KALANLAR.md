@@ -79,7 +79,7 @@ sonra 400 ms içinde gelen bitirme yok sayılır, basılı Enter tekrarı gönde
 | Kasa | Sürüm | Not |
 | --- | --- | --- |
 | Tuzla Köşk | **0.35.0** (00:51'de kurdu) | 23:36'da gün hâlâ açık, çevrimiçi; 0.37.0 gün sonunda kurulur. Tuzla'ya ikiz onayı verilmez |
-| Tuzla Viaport Marina | **0.37.0** (21:43'te kurdu) | 21:55'ten beri çevrimdışı (kapatıldı). **İKİZ-OTO uygulandı 7 Ara 21:42:** 27 satırın hepsi; 26 siteli ürün görünür, 27 ürün gizlendi, 11 üründe Büyük boy bu şubede kapalı. Önce yedek alındı (`lafpos-ikiz-oto-oncesi-20261207-184250.db`), "Geri al" çalışır. 72 satır (dikkat notlu/elle eşlenmiş/hariç) dokunulmadı; sırada ürün ürün düzeltme (§3) |
+| Tuzla Viaport Marina | **0.37.0** (21:43'te kurdu) | 21:55'ten beri çevrimdışı (kapatıldı). **İKİZ-OTO uygulandı 7 Ara 21:42:** 27 satırın hepsi; 26 siteli ürün görünür, 27 ürün gizlendi, 11 üründe Büyük boy bu şubede kapalı. Önce yedek alındı (7 Ara 18:42 UTC), "Geri al" çalışır. 72 satır (dikkat notlu/elle eşlenmiş/hariç) dokunulmadı; sırada ürün ürün düzeltme (§3) |
 
 **Açık PR'lar:** #428 (`mobil-uygulama`, **0.63.0**, sahibin 7 Ara "ana ekrana ekleme uygulama gibi olsun, sihirbazları
 güzelleştir, bütün sayfalar telefona uysun"): iPhone/iPad'e 18 boyda açılış ekranı (`src/lib/app-splash.ts`,
