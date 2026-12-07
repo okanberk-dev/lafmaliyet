@@ -249,6 +249,19 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["linkProductToSite", "createProductsFromSite", "createProductOnSite", "syncSiteMenuNow", "linkSuggestedProducts", "unlinkProductFromSite", "testSiteLinks"],
   },
   {
+    id: "urun-gorseli",
+    kind: "rehber",
+    topic: "Ürünün kasadaki görselini (fotoğrafını) vermek ya da kaldırmak",
+    keywords: ["ürün görseli", "ürün fotoğrafı", "kasadaki görsel", "görsel ekle", "fotoğraf ekle", "kasada fotoğraf"],
+    why: "Görsel kasalardaki ürün kartında görünür; yalnız laffogato.net'teki bir görselin adresi verilir ve adres açılıp denetlenir.",
+    path: "/panel/urunler",
+    steps: [
+      "Ürünler › ürünü açın › Menüde kartı › Kasadaki görsel.",
+      "Görsel ver / Değiştir › laffogato.net'teki görselin adresini yapıştırın › Kaydet. Kaldır: elle verilen görsel kalkar, siteye bağlı üründe sitedeki fotoğraf döner.",
+    ],
+    actions: ["setProductImage"],
+  },
+  {
     id: "satis-eslestir",
     kind: "rehber",
     topic: "Satış satırını ya da AsilPOS adını ürünle eşleştirmek",

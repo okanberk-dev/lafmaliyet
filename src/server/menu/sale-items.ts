@@ -547,6 +547,31 @@ export async function setSaleItemMenuRemoved(
 }
 
 /**
+ * Kalemin elle verilen görseli (`image_url`; kural src/lib/menu/urun-gorseli.ts): adres verilir ya da kaldırılır (null).
+ * Bağlı kalemde de yazılır (görsel kasaya gider; siteye yazılmaz, sitenin müşteri menüsü değişmez). Adres aynıysa hiçbir
+ * şey yazılmaz. Değiştiyse kalemin `rev`'i ve üyesi olduğu şubelerin sayacı aynı işlemde artar. Çağıranın işleminde, menü
+ * kilidi alındıktan sonra; adresi çağıran denetler. Döner: değişti mi, kalemin adı ve üyesi olduğu şubeler
+ */
+export async function setSaleItemImage(
+  tx: Tx,
+  input: { saleItemId: number; url: string | null; by: string; at?: Date },
+): Promise<{ changed: boolean; name: string; branches: string[] }> {
+  const at = input.at ?? new Date();
+  const [item] = await tx
+    .select({ id: s.saleItems.id, name: s.saleItems.name, imageUrl: s.saleItems.imageUrl, archivedAt: s.saleItems.archivedAt })
+    .from(s.saleItems)
+    .where(eq(s.saleItems.id, input.saleItemId))
+    .limit(1);
+  if (!item || item.archivedAt !== null) throw new UserError("Ürün bulunamadı; sayfayı yenileyin");
+  const branches = (await saleItemBranchIds(tx, [item.id])).sort();
+  const url = input.url?.trim() || null;
+  if ((item.imageUrl ?? null) === url) return { changed: false, name: item.name, branches };
+  await tx.update(s.saleItems).set({ imageUrl: url, updatedBy: input.by }).where(eq(s.saleItems.id, item.id));
+  await touchSaleItems(tx, [item.id], at);
+  return { changed: true, name: item.name, branches };
+}
+
+/**
  * Kalemin site bağı kalktı (bağlantı kaldırıldı ya da kalem sitede silindi; `retarget` → bağsız): sitenin kuralıyla
  * açılmış şube satırları kapanır (`on_menu = false`, `customer_menu = false`; satır silinmez, kasa "kaldırıldı"yı okur).
  * Kalem bağsız var olan ürünlerin geri doldurma kuralındaki gibi Şubesiz olur (tasarım §2.3 madde 4): kendiliğinden
@@ -1162,6 +1187,7 @@ export async function loadBranchMenu(branchId: string, at: Date = new Date(), db
         kdvRate: s.saleItems.kdvRate,
         isService: s.saleItems.isService,
         imageKey: s.saleItems.imageKey,
+        imageUrl: s.saleItems.imageUrl,
         siteMenuId: s.saleItems.siteMenuId,
         rev: s.saleItems.rev,
         archivedAt: s.saleItems.archivedAt,
@@ -1533,6 +1559,7 @@ export async function loadItemBranches(saleItemId: number, db: ReadDb = getDb())
       name: s.saleItems.name,
       categoryId: s.saleItems.categoryId,
       siteMenuId: s.saleItems.siteMenuId,
+      imageUrl: s.saleItems.imageUrl,
       archivedAt: s.saleItems.archivedAt,
       menuRemovedAt: s.saleItems.menuRemovedAt,
     })
@@ -1559,6 +1586,8 @@ export async function loadItemBranches(saleItemId: number, db: ReadDb = getDb())
     /** Menüden kaldırıldı, her şube (P10) */
     removed: item.menuRemovedAt !== null,
     categoryId: item.categoryId,
+    /** Panelde elle verilen görsel (src/lib/menu/urun-gorseli.ts); yoksa null */
+    imageUrl: item.imageUrl,
     base,
     branches,
     prices: prices.map((p) => ({ ...p, effectiveFrom: iso(p.effectiveFrom) })).sort((a, b) => Date.parse(a.effectiveFrom) - Date.parse(b.effectiveFrom)),

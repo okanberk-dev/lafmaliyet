@@ -24,7 +24,7 @@ test("öntanımlı: çekirdek uygulanır, tam politika Report-Only; ikisi de ayn
   assert.deepEqual(full.get("default-src"), ["'self'"]);
   assert.deepEqual(full.get("script-src"), ["'self'", "'unsafe-inline'"], "üretimde eval yok");
   assert.deepEqual(full.get("connect-src"), ["'self'", "https://api.elevenlabs.io", "wss://api.elevenlabs.io"], "başka kökene istek yok; yalnız asistanın ElevenLabs uçları");
-  assert.deepEqual(full.get("img-src"), ["'self'", "blob:", "data:"]);
+  assert.deepEqual(full.get("img-src"), ["'self'", "blob:", "data:", "https://laffogato.net"], "ürün kartının kasadaki görsel önizlemesi: yalnız sitenin kökü");
   assert.deepEqual(full.get("frame-src"), ["'self'", "blob:"], "PDF önizlemesi (blob)");
   assert.deepEqual(full.get("object-src"), ["'none'"]);
   assert.equal(full.has("frame-ancestors"), false, "Report-Only'de yok sayılır, uyarı yazdırmasın");
@@ -199,4 +199,10 @@ test("asistan ekranı (PEL-3): script-src gevşemez (blob:, data:, uzak köken, 
   // Mikrofon panelde kendi kökenine açık (bas-konuş); panel dışında kapalı
   const config = read("next.config.ts");
   assert.match(config, /const PANEL_PERMISSIONS = \{ key: "Permissions-Policy", value: "camera=\(self\), microphone=\(self\)/);
+});
+
+test("img-src'teki site kökü LAFFOGATO_URL'den; https değilse eklenmez", () => {
+  const img = (env: Record<string, string | undefined>) => directives(header(cspHeaders({ enforce: true, dev: false, env }), "Content-Security-Policy")!).get("img-src");
+  assert.deepEqual(img({ LAFFOGATO_URL: "https://ornek.test/" }), ["'self'", "blob:", "data:", "https://ornek.test"]);
+  assert.deepEqual(img({ LAFFOGATO_URL: "http://ornek.test" }), ["'self'", "blob:", "data:"]);
 });

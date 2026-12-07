@@ -1,6 +1,6 @@
 "use client";
 
-import { ListChecks, Pencil, RotateCcw, Undo2 } from "lucide-react";
+import { ImageIcon, ListChecks, Pencil, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -13,6 +13,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form";
 import { KeyValue } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
+import { gorselAdresiSorunu, type GorselKaynagi } from "@/lib/menu/urun-gorseli";
 import type { SlotPrices } from "@/lib/prices/branch";
 import { pinnedOnAddText as pinnedText } from "@/lib/prices/pin";
 import {
@@ -29,6 +30,7 @@ import { nameProblem } from "@/lib/site-menu/rename";
 import type { SiteCategory } from "@/lib/site-menu/schema";
 import { setProductBranch, setProductCustomerMenu } from "@/server/actions/sale-item-branches";
 import { renameSiteItem } from "@/server/actions/site-menu";
+import { setProductImage } from "@/server/actions/urun-gorseli";
 import { setProductMenuRemoved, setProductSiteCategory } from "@/server/actions/urun-menusu";
 
 /** "Menüde" kartındaki bir şube: ürün orada satılıyor mu ve "Bu şubede satılmasın / satılsın" kapalıysa nedeni */
@@ -40,6 +42,18 @@ export interface ProductMenuBranch {
   selling: boolean;
   /** Düğme kapalı: nedeni (bayrak yok, ürün menüden kaldırılmış, yalnız bu şubede satılıyor...); açıksa null */
   reason: string | null;
+}
+
+/** "Kasadaki görsel" (7 Ara; kural src/lib/menu/urun-gorseli.ts) */
+export interface ProductImageInfo {
+  /** Kasaya giden görsel; yoksa null */
+  url: string | null;
+  /** `panel`: elle verildi; `site`: laffogato.net'teki görsel; null: görsel yok */
+  source: GorselKaynagi;
+  /** Bağlı üründe sitenin görseli (elle verilen kaldırılınca bu döner); yoksa null */
+  siteImage: string | null;
+  /** Sitenin adı (`laffogato.net`): elle verilen adres yalnız oradan */
+  siteHost: string;
 }
 
 /** Ürün kartının "Menüde" kartının verisi (sunucudan; src/app/panel/urunler/[id]/page.tsx) */
@@ -64,6 +78,8 @@ export interface ProductMenuInfo {
   displayName: string;
   /** Menü kategorisi: bağlıda sitenin kategorisi, bağsızda panelin kategorisi */
   categoryLabel: string;
+  /** Kasadaki görsel; verilmezse bölüm yok */
+  image?: ProductImageInfo;
   /** Bağlı üründe sitenin desteği ve kategorileri; bağsızda null */
   site: {
     /** Site bağlantısının anahtarı tanımlı */
@@ -245,6 +261,8 @@ export function ProductMenuCard({ info }: { info: ProductMenuInfo }) {
             </ul>
           </div>
         ) : null}
+
+        {info.image ? <ProductImageRow productId={info.productId} name={info.displayName} image={info.image} bound={info.bound} /> : null}
 
         {info.bound ? (
           <ul className="space-y-1 text-xs leading-5 text-ink-mute">
@@ -458,6 +476,124 @@ function CategoryDialog({
         </Field>
         <Notice tone="neutral" size="sm" title="Seçenekler değişebilir" text={CATEGORY_OPTIONS_NOTE} />
       </div>
+    </Dialog>
+  );
+}
+
+const IMAGE_SOURCE_TEXT: Record<Exclude<GorselKaynagi, null>, string> = {
+  panel: "Bu panelde verildi",
+  site: "laffogato.net'teki fotoğraf",
+};
+
+/**
+ * "Kasadaki görsel": kasalardaki ürün kartının fotoğrafı. Bağlı üründe kendiliğinden laffogato.net'teki fotoğraf; isteğe
+ * bağlı olarak sitedeki başka bir görselin adresi verilebilir (yükleme görsel deposu gelince). Elle verilen kaldırılınca
+ * bağlı üründe sitenin fotoğrafı döner, bağsız üründe görsel kalmaz (kasada baş harfler)
+ */
+function ProductImageRow({ productId, name, image, bound }: { productId: number; name: string; image: ProductImageInfo; bound: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [broken, setBroken] = useState<string | null>(null);
+
+  async function remove() {
+    setBusy(true);
+    const res = await tryAction(() => setProductImage({ productId, url: null }));
+    setBusy(false);
+    if (!res) return;
+    if (!res.ok) return void toast.error(res.error);
+    toast.success(`${name}: elle verilen görsel kaldırıldı`, {
+      description: image.siteImage ? "Kasalarda yine laffogato.net'teki fotoğraf görünür (bir sonraki menü güncellemesinde)." : "Kasalarda bir sonraki menü güncellemesinde görselsiz görünür.",
+    });
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs font-medium text-ink-mute">Kasadaki görsel</p>
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+        <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-panel ring-1 ring-line">
+          {image.url && broken !== image.url ? (
+            // eslint-disable-next-line @next/next/no-img-element -- laffogato.net'teki herkese açık görsel; iyileştirici gerekmez
+            <img src={image.url} alt="" loading="lazy" decoding="async" className="size-full object-cover" onError={() => setBroken(image.url)} />
+          ) : (
+            <ImageIcon size={20} aria-hidden="true" className="text-ink-quiet" />
+          )}
+        </span>
+        <span className="min-w-0 flex-1 space-y-0.5">
+          <span className="block font-medium text-ink">{image.source ? IMAGE_SOURCE_TEXT[image.source] : "Görsel yok"}</span>
+          <span className="block text-xs leading-5 text-ink-mute">
+            {image.source === null
+              ? "Kasada ürün kartı baş harflerle görünür."
+              : image.source === "panel" && bound
+                ? "laffogato.net'teki fotoğrafın yerine bu görsel kasalara gider; müşteri menüsü değişmez."
+                : "Kasalara bir sonraki menü güncellemesinde gider."}
+          </span>
+        </span>
+        <span className="flex flex-wrap items-center gap-1.5">
+          <Button size="sm" variant="secondary" onClick={() => setEditing(true)} disabled={busy} aria-label={`Kasadaki görseli ${image.source ? "değiştir" : "ver"}: ${name}`}>
+            <Pencil size={14} aria-hidden="true" /> {image.source ? "Değiştir" : "Görsel ver"}
+          </Button>
+          {image.source === "panel" ? (
+            <Button size="sm" variant="ghost" onClick={() => void remove()} disabled={busy} aria-label={`Elle verilen görseli kaldır: ${name}`}>
+              <Trash2 size={14} aria-hidden="true" /> Kaldır
+            </Button>
+          ) : null}
+        </span>
+      </div>
+      {editing ? <ImageDialog productId={productId} name={name} image={image} onClose={() => setEditing(false)} /> : null}
+    </div>
+  );
+}
+
+/** Görsel adresi: yalnız laffogato.net'teki bir görselin https adresi (kasalar görseli yalnız oradan alır) */
+function ImageDialog({ productId, name, image, onClose }: { productId: number; name: string; image: ProductImageInfo; onClose: () => void }) {
+  const [url, setUrl] = useState(image.source === "panel" ? (image.url ?? "") : "");
+  const [busy, setBusy] = useState(false);
+  const problem = url.trim() ? gorselAdresiSorunu(url, `https://${image.siteHost}`) : null;
+  const same = image.source === "panel" && url.trim() === image.url;
+
+  async function save() {
+    if (!url.trim() || problem || same) return;
+    setBusy(true);
+    const res = await tryAction(() => setProductImage({ productId, url }));
+    setBusy(false);
+    if (!res) return;
+    if (!res.ok) return void toast.error(res.error);
+    toast.success(res.data.changed ? `${name}: kasadaki görsel kaydedildi` : `${name}: görsel zaten bu`, {
+      description: "Kasalar bir sonraki menü güncellemesinde gösterir.",
+    });
+    onClose();
+  }
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      size="sm"
+      title="Kasadaki görsel"
+      description={`Kasalardaki ürün kartında görünen fotoğraf. ${image.siteHost}'teki bir görselin adresini yapıştırın (görselin üstüne sağ tıklayıp "Görsel adresini kopyala"). Fotoğraf yükleme, görsel deposu kurulunca gelecek.`}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Vazgeç
+          </Button>
+          <Button onClick={() => void save()} disabled={busy || !url.trim() || !!problem || same}>
+            Kaydet
+          </Button>
+        </>
+      }
+    >
+      <Field label="Görselin adresi" htmlFor="urun-gorsel-adresi" error={problem ?? undefined} hint={image.siteImage ? "Boş bırakıp vazgeçerseniz laffogato.net'teki fotoğraf kalır." : undefined}>
+        <Input
+          id="urun-gorsel-adresi"
+          value={url}
+          maxLength={300}
+          inputMode="url"
+          placeholder={`https://${image.siteHost}/menu/…`}
+          onChange={(e) => setUrl(e.target.value)}
+          data-autofocus
+          autoComplete="off"
+        />
+      </Field>
     </Dialog>
   );
 }

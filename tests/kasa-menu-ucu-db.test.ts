@@ -201,7 +201,7 @@ describe("kasanın menü ucu: veritabanında", { skip: !SERVER_URL && "KASA_MENU
     assert.deepEqual(Object.keys(r.body!), ["version", "now", "sube", "kaynak", "isaret", "nextPriceAt", "complete", "imageBase", "categories", "items"]);
     const { now, ...rest } = r.body!;
     assert.ok(Math.abs(Date.parse(String(now)) - Date.now()) < 60_000, "now sunucunun saati");
-    assert.deepEqual(rest, { version: 1, sube: "marina", kaynak: "site", isaret: `${n}.0`, nextPriceAt: null, complete: true, imageBase: null, categories: [], items: [] });
+    assert.deepEqual(rest, { version: 1, sube: "marina", kaynak: "site", isaret: `${n}.0`, nextPriceAt: null, complete: true, imageBase: "https://laffogato.net/", categories: [], items: [] });
     assert.equal(r.etag, `"${n}.0"`, "ETag işaretin kendisi");
     // Şube göndermeyen istek de anahtarın şubesine yanıtlanır
     assert.equal((await askMenu(KEY_M)).body!.sube, "marina");

@@ -2315,7 +2315,7 @@ If-None-Match: "41.1796436000"
   "isaret": "41.1796436000",
   "nextPriceAt": "2026-12-06T02:00:00.000Z",
   "complete": true,
-  "imageBase": null,
+  "imageBase": "https://laffogato.net/",
   "categories": [
     { "key": "espresso", "name": "Espresso", "sort": 2, "siteKey": "espresso" },
     { "key": "pc-14", "name": "Etkinlik", "sort": 40 }
@@ -2337,7 +2337,7 @@ If-None-Match: "41.1796436000"
 | `isaret` | Menünün işareti `"<n>.<p>"`; `ETag` aynı değerin tırnaklı hâlidir |
 | `nextPriceAt` | Şubenin sıradaki fiyat anı (yoksa `null`). O an gelince hiçbir şey yazılmaz; kasa o anda bir kez çeker |
 | `complete`, `nextAfter` | Liste tam mı. Sayfalama yok: tek yanıt. Emniyet sınırı 2.000 kalem; aşan şubede `complete: false` ve `nextAfter` (son kalemin kimliği) gelir, kasa `?after=<nextAfter>` ile sürdürür ve liste tamamlanmadan hiçbir ürünü kaldırmaz |
-| `imageBase`, `items[].image` | Görselin kökü ve adresi; görsel deposu gelene dek `null` (tasarım P8) |
+| `imageBase`, `items[].image` | Görselin kökü ve adresi (0.61.0): kök sitenin kökü (`LAFFOGATO_URL`, `https://laffogato.net/`); `image` panelde elle verilen görsel (`sale_items.image_url`), yoksa siteye bağlı kalemde sitenin son listesinin kopyasındaki görsel, yoksa `null`; her adres kökte (src/lib/menu/urun-gorseli.ts). Kasa (AsilPOS 0.37.0) `image`'ı yalnız `imageBase` doluyken okur. Görsel deposu (R2) gelince yükleme eklenir |
 | `categories[]` | `key`, `name`, `sort`. Siteye bağlı kalemin kategorisi sitenin kategorisidir (`siteKey`; sitenin son listesinin kopyasından), öbür kalemde panelin kategorisi (`pc-<kimlik>`) |
 | `items[].id`, `rev` | Panelin satış kalemi kimliği (metin; bir daha verilmez) ve sürümü: kasaya giden bir alanı değişince artar |
 | `kdv` | Yüzde, tam sayı; kalemde boşsa 10 |

@@ -211,6 +211,7 @@ const item = (o: Partial<BranchMenuItem> & { id: number }): BranchMenuItem => ({
   kdvRate: null,
   isService: false,
   imageKey: null,
+  imageUrl: null,
   siteMenuId: null,
   rev: 1,
   onMenu: true,

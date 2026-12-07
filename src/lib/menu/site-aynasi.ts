@@ -24,7 +24,7 @@ import type { SiteBranchPrice, SiteCategory, SiteMenuItem } from "../site-menu/s
  *   Yalnız `site` özelliği açık, ana şube (Tuzla) dışındaki şubeler: Tuzla bağlı kalemde tabandır, satır almaz; sitesiz
  *   şubeye hiçbir şey yazılmaz. Şubeler ayrıdır: Marina'nın satırı yalnız Marina'yı işaretler.
  * - **Kopyanın kasaya giden alanları** (`siteKopyaFarki`): bağlı kalemin sitedeki kategorisi (`categoryKey`), sırası
- *   (`sortOrder`) ve kategori adı (`categoryLabel`) ile sitenin kategorilerinin adı ve sırası (`categories`) kasaya
+ *   (`sortOrder`), görseli (`image`, src/lib/menu/urun-gorseli.ts) ve kategori adı (`categoryLabel`) ile sitenin kategorilerinin adı ve sırası (`categories`) kasaya
  *   `GET /api/panel/pos/menu` ile gider (src/lib/menu/pos-menu.ts › posMenuContent). Önceki ve sonraki kopya
  *   karşılaştırılır; yalnız gerçekten değişen kalemin şubeleri işaretlenir.
  *
@@ -175,20 +175,21 @@ export function planSiteFiyatAynasi(input: {
 
 /** Kopyanın karşılaştırılan hâli: kalemler ve sitenin kategorileri (menü sırasıyla) */
 export interface SiteKopyasi {
-  items: readonly Pick<SiteMenuItem, "id" | "categoryKey" | "categoryLabel" | "sortOrder">[];
+  items: readonly (Pick<SiteMenuItem, "id" | "categoryKey" | "categoryLabel" | "sortOrder"> & Pick<Partial<SiteMenuItem>, "image">)[];
   categories: readonly Pick<SiteCategory, "key" | "label">[];
 }
 
 export interface SiteKopyaFarki {
-  /** Kasaya giden kendi alanı (kategorisi ya da sırası) değişen kalemler (site kimliği): `rev` ve şubelerinin işareti */
+  /** Kasaya giden kendi alanı (kategorisi, sırası ya da görseli) değişen kalemler (site kimliği): `rev` ve şubelerinin işareti */
   kalem: string[];
   /** Yalnız kategorisinin adı ya da sırası değişen kalemler: şubelerinin işareti (`rev` artmaz; kategori düzeyi) */
   kategori: string[];
 }
 
 /**
- * Önceki ve sonraki kopyanın kasaya giden farkı. Kalemin kategorisi ya da sırası değiştiyse (ya da kalem kopyaya yeni
- * girdiyse) `kalem`; yalnız kategori adı değiştiyse ya da kaleminin kategorisi sitenin kategorilerinde ad, sıra ya da
+ * Önceki ve sonraki kopyanın kasaya giden farkı. Kalemin kategorisi, sırası ya da görseli değiştiyse (ya da kalem kopyaya
+ * yeni girdiyse) `kalem`. Görsel, kopyaya ilk girdiği çekmede (panel 0.61.0 sonrası ilk çekme) her görselli bağlı kalemde
+ * değişmiş sayılır: kasalar görselleri o işaretle bir kez alır (elle görsel verilmiş kalemde fazladan bir çekim, zararsız); yalnız kategori adı değiştiyse ya da kaleminin kategorisi sitenin kategorilerinde ad, sıra ya da
  * varlık değiştirdiyse `kategori`. Kopyadan çıkan kalem burada sayılmaz: bağı kalkar (çekmenin planı) ve eşitleme
  * işaretler. Ad burada yok: kalemin adı satış kalemine yazılır (mirrorSiteNames), karşılaştırma oradadır
  */
@@ -201,7 +202,7 @@ export function siteKopyaFarki(before: SiteKopyasi, after: SiteKopyasi): SiteKop
   const kategori = new Set<string>();
   for (const i of after.items) {
     const o = old.get(i.id);
-    if (!o || o.categoryKey !== i.categoryKey || o.sortOrder !== i.sortOrder) kalem.add(i.id);
+    if (!o || o.categoryKey !== i.categoryKey || o.sortOrder !== i.sortOrder || (o.image ?? null) !== (i.image ?? null)) kalem.add(i.id);
     else if (o.categoryLabel !== i.categoryLabel || changedCats.has(i.categoryKey)) kategori.add(i.id);
   }
   return { kalem: [...kalem].sort(), kategori: [...kategori].sort() };

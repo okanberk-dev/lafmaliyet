@@ -11,6 +11,7 @@ import { hasFeature, siteScopeVisible } from "@/lib/branch-features";
 import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
 import { productSalesHistory, soldWithOnline } from "@/lib/calc/insights";
 import { monthLabel } from "@/lib/format";
+import { gorselKaynagi, kasaGorseli, siteGorselAdresi, siteKoku } from "@/lib/menu/urun-gorseli";
 import { branchPriceAt, defaultEffectiveFrom, HOME_BRANCH_ID } from "@/lib/prices/branch";
 import { productBranchPrice } from "@/lib/prices/branch-view";
 import { productDeleteBlocker } from "@/lib/product-delete";
@@ -36,6 +37,7 @@ import { karmaSiteBlock, loadItemBranchesForProduct, sitePlansKeptOnUnlink } fro
 import { linkPricePreview } from "@/server/site-menu/link-prices";
 import { readBranchPrices, syncSiteMenuForPage } from "@/server/site-menu/sync";
 import { loadSiteLinks } from "@/server/site-menu/view";
+import { siteUrl } from "@/server/site-link";
 
 import type { ProductBranchesInfo } from "./branches-card";
 import type { ProductMenuInfo } from "./menu-card";
@@ -419,6 +421,15 @@ async function productMenuInfo(
     .map((b) => b.name)
     .join(" ve ");
   const home = ctx.state.homeBranch;
+  const site = siteUrl();
+  // Kasadaki görsel (7 Ara): elle verilen, yoksa bağlı üründe sitenin görseli (src/lib/menu/urun-gorseli.ts)
+  const siteImage = link ? siteGorselAdresi(ctx.siteItem?.image, site) : null;
+  const image = {
+    url: kasaGorseli({ imageUrl: item.imageUrl, siteMenuId: link?.siteMenuId ?? null }, siteImage),
+    source: gorselKaynagi({ imageUrl: item.imageUrl, siteMenuId: link?.siteMenuId ?? null }, siteImage),
+    siteImage,
+    siteHost: siteKoku(site) ? new URL(site).host : "laffogato.net",
+  };
   if (!link) {
     const sellingIds = selling.filter((b) => item.branches.some((r) => r.branchId === b.id && r.onMenu)).map((b) => b.id);
     return {
@@ -436,6 +447,7 @@ async function productMenuInfo(
       }),
       displayName: item.name,
       categoryLabel: ctx.categories.find((c) => c.id === item.categoryId)?.name ?? "",
+      image,
       site: null,
     };
   }
@@ -470,6 +482,7 @@ async function productMenuInfo(
     branches: siteBranches,
     displayName: si?.name || item.name,
     categoryLabel: si ? si.categoryLabel || (ctx.state.siteCategories.find((c) => c.key === si.categoryKey)?.label ?? si.categoryKey) : "",
+    image,
     site: {
       configured: ctx.configured,
       siteMenuId: link.siteMenuId,

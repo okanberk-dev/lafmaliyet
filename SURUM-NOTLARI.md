@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.61.0 (7 Aralık 2026)
+
+- Kasalara giden ürün fotoğrafı: laffogato.net'teki ürünlerin fotoğrafları kendiliğinden Asil yönetim panelinden kasalara da gider (menüyü panelden alan kasada da ürün kartında fotoğraf görünür). Ürün sayfasındaki "Menüde" kartında "Kasadaki görsel" bölümünden ürüne laffogato.net'teki başka bir görselin adresi verilebilir ya da verilen kaldırılabilir; siteden gelen fotoğraf elle verilenin üstüne yazılmaz.
+
 ## 0.60.0 (7 Aralık 2026)
 
 - AsilPOS Uzaktan'dan Tuzla'nın fiyatı da ileri bir tarihe (ör. yarın sabah 05:00) yazılabiliyor; bekleyen bir fiyat Uzaktan'dan iptal edilebiliyor. Tuzla'nın bekleyen fiyatı Marina'yı da etkileyecekse iptali yalnız sahip yapar.
