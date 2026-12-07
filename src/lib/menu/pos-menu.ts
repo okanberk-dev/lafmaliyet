@@ -1,4 +1,5 @@
 import type { BranchMenuItem } from "./sale-items";
+import { kasaGorseli } from "./urun-gorseli";
 
 /**
  * Kasanın menü ucu, saf kurallar (docs/planlar/kasa-menu-panelden.md §3, §5.1; docs/ASILPOS.md › Kasanın menü ucu). Uç
@@ -225,7 +226,10 @@ export interface PosMenuItem {
   /** Şubenin menüsünde mi (kalıcı; Tükendi değil) */
   onMenu: boolean;
   sort: number;
-  /** Herkese açık https adresi; görsel deposu gelene dek null (tasarım P8) */
+  /**
+   * Herkese açık https adresi, yalnız sitenin kökünde (yanıtın `imageBase`'i): panelde elle verilen görsel, yoksa bağlı
+   * kalemde laffogato.net'teki görsel (src/lib/menu/urun-gorseli.ts › kasaGorseli); yoksa null
+   */
   image: string | null;
   siteMenuId: string | null;
   /** Hizmet ürünü; yalnız doğruysa gider */
@@ -251,14 +255,15 @@ const SITE_KEY = /^[a-z0-9][a-z0-9_-]{0,39}$/;
  * - Kategori: siteye bağlı kalemde sitenin kategorisi (`siteKey`; sitenin son listesinin kopyasından), değilse panelin
  *   kategorisi (`pc-<kimlik>`). Bağlı kalemin sitedeki kategorisi bilinmiyorsa panelin kategorisi.
  * - `sort`: şubedeki sıra; boşsa bağlı kalemde sitedeki sıra, o da yoksa 0.
+ * - `image`: panelde elle verilen görsel, yoksa bağlı kalemde sitenin görseli (kasaGorseli).
  * - Maliyet, reçete, kâr, Tükendi ve kasanın kendi alanları gitmez (tasarım §3.2 › Bilerek gitmeyenler).
  */
 export function posMenuContent(input: {
   items: readonly BranchMenuItem[];
   /** Panelin kategorileri */
   categories: readonly { id: number; name: string; sortOrder: number }[];
-  /** Sitenin son listesinin kopyası: kalem kimliği → kategorisi ve sırası */
-  siteItems: ReadonlyMap<string, { categoryKey: string; categoryLabel: string; sortOrder: number }>;
+  /** Sitenin son listesinin kopyası: kalem kimliği → kategorisi, sırası ve görselinin tam adresi (yoksa null) */
+  siteItems: ReadonlyMap<string, { categoryKey: string; categoryLabel: string; sortOrder: number; image?: string | null }>;
   /** Sitenin kategorileri, menü sırasıyla */
   siteCategories: readonly { key: string; label: string }[];
 }): PosMenuContent {
@@ -287,7 +292,7 @@ export function posMenuContent(input: {
       priceMinorL: it.priceMinorL,
       onMenu: it.onMenu,
       sort: it.sortOrder ?? site?.sortOrder ?? 0,
-      image: null,
+      image: kasaGorseli(it, site?.image ?? null),
       siteMenuId: it.siteMenuId,
       ...(it.isService ? { service: true as const } : {}),
       updatedAt: it.updatedAt,

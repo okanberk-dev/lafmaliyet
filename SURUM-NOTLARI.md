@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.61.0 (7 Aralık 2026)
+
+- Kasalara giden ürün fotoğrafı: laffogato.net'teki ürünlerin fotoğrafları kendiliğinden Asil yönetim panelinden kasalara da gider (menüyü panelden alan kasada da ürün kartında fotoğraf görünür). Ürün sayfasındaki "Menüde" kartında "Kasadaki görsel" bölümünden ürüne laffogato.net'teki başka bir görselin adresi verilebilir ya da verilen kaldırılabilir; siteden gelen fotoğraf elle verilenin üstüne yazılmaz.
+
 ## 0.60.2 (7 Aralık 2026)
 
 - Asil yönetim panelinde iki düzeltme. Kapalı aydaki bir faturanın e-faturaya bağlanması hâlâ beklerken notu artık "bekleyen değişiklik yazıldı" demiyor (notun başını elle silmiş olsanız da); bağ kurulunca söylüyor. Site menüsünde büyük boy yerine bağlanmış orta boy ürünün bağlantısı kaldırılınca orta boyun şube fiyatı, sitedeki büyük boy fiyatından alınıyor (önceden yanlışlıkla sitedeki orta boy fiyatı alınıyordu); Tuzla ve Marina aynı davranıyor.

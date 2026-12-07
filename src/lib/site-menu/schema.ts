@@ -70,7 +70,16 @@ export interface SiteMenuItem {
    * durur; eski sitede ya da kaldırılmamış kalemde yok (kopyanın eski biçimi aynı kalır). P10
    */
   archived?: boolean;
+  /**
+   * Kalemin görseli (S2, site src/lib/admin/menu-panel-images.ts): sitenin yolu (`/menu/studio/latte.webp`) ya da tam
+   * adres, fotoğrafın kendisi asla. Yalnız gelince alanda durur; kasaya giden tam adres src/lib/menu/urun-gorseli.ts ›
+   * siteGorselAdresi (yalnız sitenin kökünde https)
+   */
+  image?: string;
 }
+
+/** Sitenin görsel değeri en çok bu kadar karakter (fazlası yok sayılır) */
+const SITE_IMAGE_MAX = 500;
 
 /** Şube anahtarı (tuzla, marina): sitenin `SITE_BRANCHES`'ı, panelin şube kimliğiyle aynı */
 export const SITE_BRANCH_KEY = /^[a-z][a-z0-9-]{1,23}$/;
@@ -112,6 +121,14 @@ export const siteMenuItemSchema = z.object({
   onMenu: z.boolean().optional().catch(undefined),
   // S4: isteğe bağlı; bozuksa yok sayılır (kaldırılmamış sayılır)
   archived: z.boolean().optional().catch(undefined),
+  // S2 görsel: isteğe bağlı; yalnız site yolu ya da http(s) adresi; bozuk, `data:` ya da çok uzunsa yok sayılır
+  image: z
+    .string()
+    .max(SITE_IMAGE_MAX)
+    .transform((v) => v.trim())
+    .refine((v) => (v.startsWith("/") && !v.startsWith("//")) || /^https?:\/\//i.test(v))
+    .nullish()
+    .catch(undefined),
 });
 
 type ParsedItem = z.output<typeof siteMenuItemSchema>;
@@ -138,6 +155,7 @@ export function normalizeListed(item: ParsedItem): SiteMenuItem {
   if (item.branches !== undefined) out.branches = item.branches;
   if (item.onMenu !== undefined) out.onMenu = item.onMenu;
   if (item.archived === true) out.archived = true;
+  if (item.image) out.image = item.image;
   return out;
 }
 

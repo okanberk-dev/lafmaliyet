@@ -488,6 +488,12 @@ export const saleItems = pgTable(
     isService: boolean("is_service").notNull().default(false),
     /** Görsel deposundaki nesnenin adı (tasarım §6.3); gizli değer değil */
     imageKey: text("image_key"),
+    /**
+     * Panelde elle verilen görselin herkese açık https adresi (Ürünler › ürün › Menüde › Kasadaki görsel). Boşsa bağlı
+     * kalemde laffogato.net'teki görsel kasaya gider (sitenin son listesinin kopyasından; src/lib/menu/urun-gorseli.ts).
+     * Sitenin çekmesi bu alana hiç yazmaz: elle konan görsel ezilmez
+     */
+    imageUrl: text("image_url"),
     /** laffogato.net kalemi (mnu-0123); `products.site_menu_id` ile aynı tutulur */
     siteMenuId: text("site_menu_id"),
     /** Nereden açıldı: panel, site, uzaktan, kasa */

@@ -38,6 +38,8 @@ const SERVER_URL = process.env.URUN_KARTI_TEST_DATABASE_URL;
 const DB_NAME = `laffogato_urun_karti_${process.pid}`;
 const SECRET = "urun-karti-test-anahtari-gercek-degil-0123456789";
 const SITE = "http://site.test";
+/** Kasadaki görsel testinin site kökü (görsel yalnız https kökten): yalnız o testte LAFFOGATO_URL */
+const IMAGE_SITE = "https://gorsel.test";
 const SITE_BRANCHES = ["tuzla", "marina"] as const;
 const CATEGORIES = [
   { key: "espresso", label: "Espresso bazlı" },
@@ -63,6 +65,7 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
   let db: import("../src/server/db").DB;
   let siteActions: typeof import("../src/server/actions/site-menu");
   let menuActions: typeof import("../src/server/actions/urun-menusu");
+  let imageActions: typeof import("../src/server/actions/urun-gorseli");
   let branchActions: typeof import("../src/server/actions/sale-item-branches");
   let productActions: typeof import("../src/server/actions/products");
   let saleItems: typeof import("../src/server/menu/sale-items");
@@ -151,6 +154,12 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
 
   async function fakeSite(input: string | URL | Request, init?: RequestInit): Promise<Response> {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+    // Kasadaki görsel testi: görselin açılıp açılmadığı (yalnız başlık); .webp görsel, gerisi sayfa
+    if (url.origin === IMAGE_SITE) {
+      return url.pathname.endsWith(".webp")
+        ? new Response(null, { status: 200, headers: { "content-type": "image/webp" } })
+        : new Response(null, { status: 404, headers: { "content-type": "text/html" } });
+    }
     if (url.origin !== SITE) return realFetch(input, init);
     const method = init?.method ?? "GET";
     const body = typeof init?.body === "string" ? init.body : "";
@@ -341,6 +350,7 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
     });
     siteActions = await import("../src/server/actions/site-menu");
     menuActions = await import("../src/server/actions/urun-menusu");
+    imageActions = await import("../src/server/actions/urun-gorseli");
     branchActions = await import("../src/server/actions/sale-item-branches");
     productActions = await import("../src/server/actions/products");
     saleItems = await import("../src/server/menu/sale-items");
@@ -1428,5 +1438,60 @@ describe("Ürün kartı › Menüde (P10): sahte siteyle", { skip: !SERVER_URL &
     assert.equal(c.ok, false);
     assert.equal(posts.length, 0);
     assert.equal(await removedAt(p.saleItemId), null);
+  });
+  test("kasadaki görsel (7 Ara): yalnız yönetici; adres sitenin kökünde ve açılıyor; rev ve üye şubelerin işareti; kaldırma; arşivli kalem reddedilir", async () => {
+    const p = await panelProduct("Görselli Kurabiye", ["tuzla"]);
+    const rev = async () => (await db.select({ rev: s.saleItems.rev, url: s.saleItems.imageUrl }).from(s.saleItems).where(eq(s.saleItems.id, p.saleItemId)))[0];
+    const site0 = process.env.LAFFOGATO_URL;
+    process.env.LAFFOGATO_URL = IMAGE_SITE;
+    try {
+      const url = `${IMAGE_SITE}/menu/studio/kurabiye.webp`;
+      // Yönetici olmayan: hiçbir şey yazılmaz
+      me.role = "staff";
+      const denied = await imageActions.setProductImage({ productId: p.id, url });
+      assert.equal(denied.ok, false);
+      assert.match(!denied.ok ? denied.error : "", /yalnız yönetici/);
+      me.role = "admin";
+      const r0 = await rev();
+      assert.equal(r0.url, null);
+
+      // Kök dışı, http ve açılmayan adres: hiçbir şey yazılmaz
+      for (const bad of ["https://baska.example/a.webp", `http://gorsel.test/a.webp`, `${IMAGE_SITE}/sayfa`]) {
+        const r = await imageActions.setProductImage({ productId: p.id, url: bad });
+        assert.equal(r.ok, false, bad);
+      }
+      assert.deepEqual(await rev(), r0);
+
+      const before = await marks();
+      const ok = await imageActions.setProductImage({ productId: p.id, url });
+      assert.deepEqual(ok, { ok: true, data: { changed: true, url } });
+      const r1 = await rev();
+      assert.equal(r1.url, url);
+      assert.equal(r1.rev, r0.rev + 1, "kalemin sürümü bir artar");
+      const mid = await marks();
+      assert.equal(mid.tuzla, (before.tuzla ?? 0) + 1, "üye şubenin işareti");
+      assert.equal(mid.marina ?? 0, before.marina ?? 0, "üye olmayan şubenin işareti oynamaz");
+      assert.equal((await kasaItem("tuzla", p.saleItemId))?.imageUrl, url);
+      assert.equal((await lastLog()).action, "Ürünün kasadaki görseli verildi");
+
+      // Aynı adres: yazım ve işaret yok
+      assert.deepEqual(await imageActions.setProductImage({ productId: p.id, url }), { ok: true, data: { changed: false, url } });
+      assert.equal((await rev()).rev, r1.rev);
+      assert.deepEqual(await marks(), mid);
+
+      // Kaldır
+      assert.deepEqual(await imageActions.setProductImage({ productId: p.id, url: null }), { ok: true, data: { changed: true, url: null } });
+      assert.deepEqual(await rev(), { rev: r1.rev + 1, url: null });
+
+      // Arşivli (emekli) kalem: reddedilir, yazılmaz
+      await db.update(s.saleItems).set({ archivedAt: new Date() }).where(eq(s.saleItems.id, p.saleItemId));
+      const archived = await imageActions.setProductImage({ productId: p.id, url });
+      assert.equal(archived.ok, false);
+      assert.equal((await rev()).url, null);
+      await db.update(s.saleItems).set({ archivedAt: null }).where(eq(s.saleItems.id, p.saleItemId));
+    } finally {
+      process.env.LAFFOGATO_URL = site0;
+      me.role = "admin";
+    }
   });
 });
