@@ -1275,9 +1275,16 @@ export const expenseEntries = pgTable(
     supplierEntryId: integer("supplier_entry_id").references(() => supplierEntries.id, { onDelete: "set null" }),
     /** Kapalı dönem kararı: harcamanın hesaplarda sayılacağı gün (faturalardaki `periodDate` ile aynı kural) */
     periodDate: text("period_date"),
+    /**
+     * AsilPOS'ta şirket kartıyla girilen harcamanın kimliği (kasa hareketinin ULID'i; AsilPOS 0.35.0, 6 Aralık 2026): kayıt
+     * gün sonu gövdesinin `companyCardExpenses`'ından geldi (src/server/asilpos/card-expenses.ts). Tutar ve gün kasanındır;
+     * kategori, açıklama, ödeme şekli ve not panelde düzeltilir. Elle girilen kayıtta null
+     */
+    asilposId: text("asilpos_id"),
   },
   (t) => [
     index("expense_entries_date_idx").on(t.date),
+    uniqueIndex("expense_entries_asilpos_uq").on(t.asilposId),
     index("expense_entries_category_idx").on(t.categoryId),
     uniqueIndex("expense_entries_photo_uq").on(t.photoId),
     uniqueIndex("expense_entries_cash_out_uq").on(t.cashOutId),

@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.59.0 (7 Aralık 2026)
+
+- Kasada şirket kartıyla ödenen harcamalar artık Asil yönetim paneline geliyor: Aylık harcamalar'a, kasada seçilen kategoriyle, ödemesi "Kart" ve notu "Şirket kartı · AsilPOS" olarak yazılıyor. Bu harcamalar kasadan çıkmadığı için Kasadan çıkanlar'a girmiyor, Kasa raporunun nakdini ve kasa farkını değiştirmiyor. Tutarı ve günü kasadan gelir; kategori, açıklama ve not panelde düzeltilebilir.
+
 ## 0.58.5 (7 Aralık 2026)
 
 - Asil yönetim panelinde tevkifatlı bir e-faturaya bağlanan elle girilmiş faturanın boş KDV'si, faturanın ayı kapatılmışsa artık kendiliğinden doldurulmuyor: ayın KDV'si değişmiyor, kayıt kontrol bekliyor ve notu hangi KDV'nin yazılacağını söylüyor. Ay yeniden açılınca KDV yazılıyor.
