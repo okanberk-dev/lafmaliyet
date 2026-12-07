@@ -255,9 +255,9 @@ function PackagePriceCell({ row, className }: { row: IngredientRow; className?: 
         }}
         aria-label={`${row.name} paket fiyatı (₺, KDV hariç, ${num(row.packageSize)} ${row.unit})`}
         // Telefon kartında 44px dokunma alanı ve 16px yazı (iOS alanı büyütmesin)
-        className="cell-input bg-surface/70 pr-6 pl-2 ring-line hover:bg-surface hover:ring-line-strong focus:bg-surface pointer-coarse:h-11 max-sm:h-11 max-sm:font-semibold"
+        className="cell-input bg-surface/70 pr-6 pl-2 max-sm:pr-7 ring-line hover:bg-surface hover:ring-line-strong focus:bg-surface pointer-coarse:h-11 max-sm:h-11 max-sm:font-semibold"
       />
-      <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-ink-mute" aria-hidden="true">
+      <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-ink-mute max-sm:right-3 max-sm:text-sm" aria-hidden="true">
         ₺
       </span>
     </div>
@@ -761,7 +761,7 @@ export function IngredientsClient({
               <li
                 key={r.id}
                 className={cn(
-                  "relative rounded-xl px-3 py-3.5 transition-colors has-[[data-card-link]:active]:bg-surface/70 has-[[data-card-link]:hover]:bg-surface/50",
+                  "relative px-3 py-3.5 transition-colors has-[[data-card-link]:active]:bg-surface/70 has-[[data-card-link]:hover]:bg-surface/50",
                   r.isEstimate && ESTIMATE_ROW,
                 )}
               >
@@ -1458,7 +1458,7 @@ function IngredientDialog({
           <div className="rounded-2xl ring-1 ring-line">
             <button
               type="button"
-              className="flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-ink/30"
+              className="flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left text-sm outline-none hover:bg-panel focus-visible:ring-2 focus-visible:ring-accent/50"
               aria-expanded={advanced}
               aria-controls={`${formId}-adv`}
               onClick={() => setAdvanced((a) => !a)}

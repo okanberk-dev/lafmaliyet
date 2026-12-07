@@ -52,7 +52,7 @@ export default function AccountPage() {
 
 function AccountSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Yükleniyor" className="space-y-4">
+    <div aria-busy="true" aria-label="Yükleniyor" className="space-y-4 lg:space-y-6">
       <Skeleton className="h-[320px] rounded-3xl" />
       <Skeleton className="h-[280px] rounded-3xl" />
     </div>
@@ -103,7 +103,7 @@ async function Account() {
   // Parola, iki adımlı ve oturumları kapatma Claude bağlantısını da kapatır: pencereler bunu söyler (YO-08)
   const claude = Boolean(connections?.rows.length);
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 lg:space-y-6">
       <Card>
         <div className="flex flex-col items-center px-5 pt-8 pb-6 text-center">
           <AccountAvatar name={user.name} />

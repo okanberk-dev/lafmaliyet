@@ -121,7 +121,7 @@ export function AnalysisTabs({ menu, scenario }: { menu: ReactNode; scenario: Re
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 lg:gap-6">
       {/* Telefonda iki sekme satırı eşit paylaşır, adlar kısalır (yana kaymadan sığsın) */}
       <Segmented
         label="Analiz aracı"
@@ -239,7 +239,7 @@ function NoRecipeNote({ items, month }: { items: SkippedItem[]; month: string })
           <li key={i.id}>
             <Link
               href={productHref(i.id, month)}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-xl bg-surface px-2.5 text-[13px] font-medium text-ink ring-1 ring-line ring-inset hover:ring-line-strong pointer-coarse:min-h-11"
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-[13px] font-medium text-ink ring-1 ring-line ring-inset hover:ring-line-strong pointer-coarse:min-h-11"
             >
               {i.name} · {i.size}
               <span className="font-normal text-ink-mute tabular">{num(i.qty)} adet</span>
@@ -357,7 +357,7 @@ export function MenuEngineering({
   const noRecipe = cat === null ? allNoRecipe : allNoRecipe.filter((i) => i.categoryId === cat);
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 lg:gap-6">
       <Card>
         <CardHeader
           icon={<ChartScatter />}
@@ -423,7 +423,7 @@ export function MenuEngineering({
 
           {/* Grup lejantı: dört karo; seçili karonun mürekkep çerçevesi yaylı hareketle kayar */}
           <LayoutGroup id={tilesId}>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
               {groups.map(({ k, count, sum, share }, index) => {
                 const active = cls === k;
                 return (
@@ -900,7 +900,7 @@ export function ScenarioSimulator({
   const sharePct = pct(base.fixedShare, 0);
 
   return (
-    <div className="grid gap-4 xl:grid-cols-12">
+    <div className="grid gap-4 lg:gap-6 xl:grid-cols-12">
       <Card className="xl:sticky xl:top-6 xl:col-span-4 xl:self-start">
         <CardHeader
           icon={<SlidersHorizontal />}
@@ -993,7 +993,7 @@ export function ScenarioSimulator({
         </div>
       </Card>
 
-      <div className="flex flex-col gap-4 xl:col-span-8">
+      <div className="flex flex-col gap-4 lg:gap-6 xl:col-span-8">
         {/* Kartlara dokununca rakamın dökümü açılır (senaryonun o anki değerleriyle) */}
         <div className="grid gap-3 sm:grid-cols-2">
           <Reveal index={0}>

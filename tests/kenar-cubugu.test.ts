@@ -397,10 +397,10 @@ test("Stok sekmeleri Sayım, Zayi & ikram ve Tutarlılık sayfalarında; rol say
 test("Stok: yükleme başlığı yüklenen başlıkla aynı boyda (açıklama, ay seçicinin yeri), sekmeler kaymaz", () => {
   const page = (p: string) => readFileSync(join(process.cwd(), "src/app/panel", p, "page.tsx"), "utf8");
   const picker = src("month-picker.tsx");
-  // Ay seçicinin yeri aynı yükseklikte (fare: h-9, dokunmatik: h-11)
+  // Ay seçicinin yeri aynı yükseklikte (fare: h-10, dokunmatik: h-11)
   const box = /export function MonthPickerSkeleton\(\)[\s\S]*?className="([^"]+)"/.exec(picker)?.[1].split(" ") ?? [];
-  const real = /"inline-flex h-9 [^"]*"/.exec(picker)?.[0].replaceAll('"', "").split(" ") ?? [];
-  for (const h of ["h-9", "pointer-coarse:h-11"]) {
+  const real = /"inline-flex h-10 [^"]*"/.exec(picker)?.[0].replaceAll('"', "").split(" ") ?? [];
+  for (const h of ["h-10", "pointer-coarse:h-11"]) {
     assert.ok(box.includes(h), `iskelet ${h}`);
     assert.ok(real.includes(h), `MonthPicker ${h}`);
   }

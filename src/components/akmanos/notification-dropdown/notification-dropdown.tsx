@@ -222,7 +222,7 @@ export function NotificationDropdown({
           "relative inline-flex size-11 items-center justify-center rounded-2xl outline-none",
           "bg-chart-metric-bg text-foreground transition-colors",
           "hover:bg-chart-bg",
-          "focus-visible:ring-2 focus-visible:ring-foreground/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         )}
       >
         <Bell className="size-[18px]" strokeWidth={1.75} aria-hidden />
@@ -299,7 +299,7 @@ export function NotificationDropdown({
                     unreadCount === 0
                       ? "cursor-default text-chart-muted/50"
                       : "text-chart-muted hover:bg-chart-bg hover:text-foreground",
-                    "focus-visible:ring-2 focus-visible:ring-foreground/20",
+                    "focus-visible:ring-2 focus-visible:ring-accent/50",
                   )}
                 >
                   <CheckCheck className="size-3.5" strokeWidth={1.75} aria-hidden />
@@ -329,7 +329,7 @@ export function NotificationDropdown({
                         onClick={() => setFilter(tab.id)}
                         className={cn(
                           "relative z-10 flex h-8 flex-1 items-center justify-center rounded-lg font-sans text-[12px] font-medium outline-none",
-                          "focus-visible:ring-2 focus-visible:ring-foreground/20",
+                          "focus-visible:ring-2 focus-visible:ring-accent/50",
                           active ? "text-foreground" : "text-chart-muted",
                         )}
                       >
@@ -396,7 +396,7 @@ export function NotificationDropdown({
                   className={cn(
                     "flex h-10 w-full items-center justify-center rounded-xl font-sans text-[13px] font-semibold outline-none",
                     "bg-chart-bg text-foreground transition-colors hover:bg-foreground hover:text-background",
-                    "focus-visible:ring-2 focus-visible:ring-foreground/20",
+                    "focus-visible:ring-2 focus-visible:ring-accent/50",
                   )}
                 >
                   {NOTIFICATION_VIEW_ALL_LABEL}
@@ -455,7 +455,7 @@ function NotificationRow({
       onClick={onSelect}
       className={cn(
         "relative flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left outline-none",
-        "focus-visible:ring-2 focus-visible:ring-foreground/20",
+        "focus-visible:ring-2 focus-visible:ring-accent/50",
       )}
     >
       {highlighted ? (

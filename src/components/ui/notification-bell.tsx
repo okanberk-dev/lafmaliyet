@@ -102,7 +102,7 @@ export function NotificationBell({ count, badgeClassName, className, type = "but
       aria-label={bellLabel(count)}
       {...props}
       className={cn(
-        "relative inline-flex size-11 cursor-pointer items-center justify-center text-foreground outline-none transition-[background-color,transform] focus-visible:ring-2 focus-visible:ring-foreground/30 active:scale-95 motion-reduce:active:scale-100",
+        "relative inline-flex size-11 cursor-pointer items-center justify-center text-foreground outline-none transition-[background-color,transform] focus-visible:ring-2 focus-visible:ring-accent/50 active:scale-95 motion-reduce:active:scale-100",
         className,
       )}
     >

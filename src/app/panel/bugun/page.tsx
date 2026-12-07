@@ -91,9 +91,9 @@ async function TodayContent() {
       <TodayRefresh at={nextRefreshAt(now, [...(changeAt ? [changeAt] : []), ...checklistBoundaries(data.facts.checklists)], eveningHours(data.facts))} renderedAt={data.renderedAt} />
       {/* Geniş ekranda solda Yapılacaklar, sağda kartlar (Kasa sayfasının düzeni); telefonda tek sütun, bu sırayla.
           Yöneticide sağ sütunun başında şubelerin günü (Design Lab: şube günlük ciro özeti) */}
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+      <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
         <TodayTasks tasks={tasks} admin={user.role === "admin"} />
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-4 lg:space-y-6">
           {branchDay ? <TodayBranches data={branchDay} /> : null}
           {icgoruler ? <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} kisa /> : null}
           {stockAlert ? <StockAlertCard data={stockAlert} /> : null}

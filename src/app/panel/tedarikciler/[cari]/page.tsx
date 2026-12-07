@@ -133,7 +133,7 @@ async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikci
     <>
       <BranchViewChip area="tedarikciler" className="mb-4" />
       {branchName && g.shared ? <SharedCariNotice name={branchName} shared={{ debt: g.shared.debtOpen, debtCount: g.shared.debtOpenCount, credit: g.shared.credit }} hidden={g.shared.hidden} /> : null}
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
         <StatBreakdown
           title={credit ? "Alacak (fazla ödeme)" : "Kalan borç"}
           description="Ödenmemiş faturalar ve faturasız alımlar (KDV dahil; kısmen ödenmişte kalan); hesapta sayılmamış ödeme düşülür. Kaleme dokununca listede açılır."

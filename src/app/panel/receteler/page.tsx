@@ -64,7 +64,7 @@ function RecipeBookSkeleton() {
         </div>
         <Skeleton className="h-10 w-full max-w-xl" />
       </div>
-      <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:gap-6 2xl:grid-cols-3">
         {Array.from({ length: 6 }, (_, i) => (
           <Skeleton key={i} className="h-56 rounded-3xl" />
         ))}

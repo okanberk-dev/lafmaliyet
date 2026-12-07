@@ -89,7 +89,7 @@ export function TodayReminders({ items, renderedAt }: { items: UserReminderDTO[]
                   onClick={() => complete(r)}
                   aria-label={`${r.title} tamamlandı`}
                   title="Tamamlandı"
-                  className="group/done flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
+                  className="group/done flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
                 >
                   <span className="flex size-6 items-center justify-center rounded-full ring-2 ring-line-strong transition-colors ring-inset group-hover/done:bg-lime/30 group-hover/done:ring-good">
                     <Check size={14} className="text-good-ink opacity-0 transition-opacity group-hover/done:opacity-100" aria-hidden="true" />

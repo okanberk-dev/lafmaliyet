@@ -102,8 +102,8 @@ export function AllReminders({
   return (
     <section className="rounded-3xl bg-panel" aria-label="Tüm hatırlatıcılar">
       <details className="group/a" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-        <summary {...FAB_AVOID} className="flex min-h-16 cursor-pointer list-none items-center gap-3 rounded-3xl px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-ink/30 sm:px-5 [&::-webkit-details-marker]:hidden">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-line-strong bg-surface text-ink" aria-hidden="true">
+        <summary {...FAB_AVOID} className="flex min-h-16 cursor-pointer list-none items-center gap-3 rounded-3xl px-4 py-4 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 sm:px-5 [&::-webkit-details-marker]:hidden">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sunken text-ink" aria-hidden="true">
             <Repeat size={18} strokeWidth={1.75} />
           </span>
           <span className="min-w-0 flex-1">
@@ -127,7 +127,7 @@ export function AllReminders({
               title="Henüz hatırlatıcı yok"
               description="Kira, KDV, SGK ya da maaş gibi düzenli ödemeleri ekleyin; tarih yaklaşınca e-postayla haber verilir. Hazır şablonlardan ya da sabit giderlerden tek dokunuşla da eklenebilir."
               action={
-                <Button onClick={onAdd} className="max-sm:h-12">
+                <Button variant="secondary" onClick={onAdd} className="max-sm:h-12">
                   <Plus size={16} /> Ödeme ekle
                 </Button>
               }

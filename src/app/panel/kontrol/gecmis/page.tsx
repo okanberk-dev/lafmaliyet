@@ -150,7 +150,7 @@ function DayRow({ day, lists, today, now }: { day: string; lists: HistoryList[];
     <li>
       <Link
         href={`/panel/kontrol/gecmis?gun=${day}`}
-        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 outline-none hover:bg-surface/60 focus-visible:bg-surface/60 focus-visible:ring-2 focus-visible:ring-ink/20 focus-visible:ring-inset max-sm:py-3.5"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 outline-none hover:bg-surface/60 focus-visible:bg-surface/60 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset max-sm:py-3.5"
       >
         <span className="w-36 shrink-0 text-sm font-medium text-ink">{longDateTR(day)}</span>
         {/* Telefonda çipler kendi satırına iner: tarih ve sorun rozetleri üstte, çipler altta (üst üste binmez) */}

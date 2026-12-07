@@ -603,13 +603,13 @@ export function SupplierClient({
     ) : null;
 
   const checkbox = (r: Row, className?: string) => (
-    <label className={cn("relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-ink/[0.04] pointer-coarse:size-11", className)}>
+    <label className={cn("relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-sunken pointer-coarse:size-11", className)}>
       <input
         type="checkbox"
         checked={selected.has(r.id)}
         onChange={() => toggle(r.id)}
         aria-label={`${dateTR(r.date)}${r.invoiceNo ? ` ${r.invoiceNo}` : ""} faturasını seç`}
-        className="size-4 cursor-pointer rounded accent-ink pointer-coarse:size-5"
+        className="size-4 cursor-pointer rounded accent-accent pointer-coarse:size-5"
       />
     </label>
   );
@@ -774,8 +774,9 @@ export function SupplierClient({
         description={headerDescription}
         actions={
           <>
-            <ButtonLink href="/panel/tedarikciler" variant="ghost" size="sm">
-              <ArrowLeft size={16} /> Tedarikçiler
+            {/* Telefonda Tedarikçiler, Düzenle ve Sil yalnız simge (adları ekran okuyucuda): başlığın eylemleri tek satıra sığar */}
+            <ButtonLink href="/panel/tedarikciler" variant="ghost" size="sm" className="max-sm:w-11 max-sm:px-0">
+              <ArrowLeft size={16} aria-hidden="true" /> <span className="max-sm:sr-only">Tedarikçiler</span>
             </ButtonLink>
             {hasDebt ? (
               <Button variant="secondary" size="sm" onClick={() => setRequestFor([])} className="text-ink">
@@ -792,12 +793,12 @@ export function SupplierClient({
                 </Button>
               </>
             )}
-            <Button variant="secondary" size="sm" onClick={() => setEditing(true)} className="text-ink">
-              <Pencil size={15} aria-hidden="true" /> Düzenle
+            <Button variant="secondary" size="sm" onClick={() => setEditing(true)} className="text-ink max-sm:w-11 max-sm:px-0">
+              <Pencil size={15} aria-hidden="true" /> <span className="max-sm:sr-only">Düzenle</span>
             </Button>
             {hidden || placeholder ? null : (
-              <Button variant="ghost" size="sm" onClick={() => setRemoving(true)} className="text-bad hover:bg-bad-soft hover:text-bad">
-                <Trash2 size={15} aria-hidden="true" /> Sil
+              <Button variant="ghost" size="sm" onClick={() => setRemoving(true)} className="text-bad hover:bg-bad-soft hover:text-bad max-sm:w-11 max-sm:px-0">
+                <Trash2 size={15} aria-hidden="true" /> <span className="max-sm:sr-only">Sil</span>
               </Button>
             )}
           </>
@@ -1621,7 +1622,7 @@ function CariPanel({
             {taxNumber ? ` Vergi no faturalardan: ${taxNumber}.` : null}
           </p>
           {manyTaxes}
-          <Button onClick={onEdit} className="mt-1 w-full">
+          <Button variant="secondary" onClick={onEdit} className="mt-1 w-full">
             <Pencil size={16} aria-hidden="true" /> Bilgileri ekle
           </Button>
         </CardContent>
@@ -1679,17 +1680,17 @@ function CariPanel({
           {tel || wa || mail ? (
             <div className="flex flex-wrap gap-2">
               {tel ? (
-                <a href={tel} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-surface px-3 text-[13px] font-medium text-ink ring-1 ring-line-strong ring-inset hover:ring-ink/30 pointer-coarse:h-11">
+                <a href={tel} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink ring-1 ring-line-strong ring-inset hover:bg-sunken pointer-coarse:h-11">
                   <Phone size={15} aria-hidden="true" /> Ara
                 </a>
               ) : null}
               {wa ? (
-                <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-surface px-3 text-[13px] font-medium text-ink ring-1 ring-line-strong ring-inset hover:ring-ink/30 pointer-coarse:h-11">
+                <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink ring-1 ring-line-strong ring-inset hover:bg-sunken pointer-coarse:h-11">
                   <MessageCircle size={15} aria-hidden="true" /> WhatsApp
                 </a>
               ) : null}
               {mail ? (
-                <a href={mail} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-surface px-3 text-[13px] font-medium text-ink ring-1 ring-line-strong ring-inset hover:ring-ink/30 pointer-coarse:h-11">
+                <a href={mail} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink ring-1 ring-line-strong ring-inset hover:bg-sunken pointer-coarse:h-11">
                   <Mail size={15} aria-hidden="true" /> E-posta
                 </a>
               ) : null}

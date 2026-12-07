@@ -786,13 +786,13 @@ export function InvoicesClient({
   );
 
   const checkbox = (i: InvoiceRow, className?: string) => (
-    <label className={cn("relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-ink/[0.04] pointer-coarse:size-11", className)}>
+    <label className={cn("relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-sunken pointer-coarse:size-11", className)}>
       <input
         type="checkbox"
         checked={selectedIds.includes(i.id)}
         onChange={() => toggle(i.id)}
         aria-label={`${splitSupplier(i.supplier).base}, ${dateTR(i.date)} faturasını seç`}
-        className="size-4 cursor-pointer rounded accent-ink pointer-coarse:size-5"
+        className="size-4 cursor-pointer rounded accent-accent pointer-coarse:size-5"
       />
     </label>
   );
@@ -1118,7 +1118,11 @@ export function InvoicesClient({
                           <span className="tabular">{dateTR(i.date)}</span>
                           {i.description ? ` · ${i.description}` : ""}
                         </span>
-                        {i.invoiceNo ? <span className="mt-0.5 block text-xs break-all text-ink-mute">No {i.invoiceNo}</span> : null}
+                        {i.invoiceNo ? (
+                          <span className="mt-0.5 block truncate text-xs text-ink-mute tabular" title={`No ${i.invoiceNo}`}>
+                            No {i.invoiceNo}
+                          </span>
+                        ) : null}
                       </span>
                       <span className="shrink-0 text-right tabular">
                         <span className="block text-[15px] leading-5 font-semibold text-ink">{tl(net, 2)}</span>
@@ -1182,7 +1186,7 @@ export function InvoicesClient({
                 <tr>
                   <TH sticky>
                     <span className="inline-flex items-center gap-2">
-                      <label className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-ink/[0.04]" title="Bu sayfadakileri seç">
+                      <label className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-sunken" title="Bu sayfadakileri seç">
                         <input
                           type="checkbox"
                           checked={pageAll}
@@ -1191,7 +1195,7 @@ export function InvoicesClient({
                           }}
                           onChange={() => selectIds(pageIds, !pageAll)}
                           aria-label={pageAll ? "Bu sayfadaki seçimleri kaldır" : "Bu sayfadaki faturaları seç"}
-                          className="size-4 cursor-pointer rounded accent-ink"
+                          className="size-4 cursor-pointer rounded accent-accent"
                         />
                       </label>
                       <SortButton dir={dirOf("tedarikci")} onClick={() => toggleSort("tedarikci")}>
@@ -1698,7 +1702,7 @@ function CategorySelect({ value, onChange, label }: { value: string; onChange: (
       className={cn(
         // field-sizing: seçili kategorinin genişliği (en uzun seçeneğinki değil)
         "h-7 max-w-full cursor-pointer appearance-none truncate rounded-full border-0 bg-no-repeat py-0 pr-6 pl-2.5 text-[11px] leading-4 font-medium outline-none [field-sizing:content]",
-        "transition-shadow hover:ring-1 hover:ring-ink/25 focus-visible:ring-2 focus-visible:ring-ink/30 pointer-coarse:h-11",
+        "transition-shadow hover:ring-1 hover:ring-ink/25 focus-visible:ring-2 focus-visible:ring-accent/50 pointer-coarse:h-11",
         PILL_TONE[categoryTone(value)],
       )}
       style={{ backgroundImage: CHEVRON, backgroundPosition: "right 8px center", backgroundSize: "12px" }}
@@ -1727,7 +1731,7 @@ function ConfirmPill({ onClick, label, size = "md" }: { onClick: () => void; lab
       aria-label={label}
       title="Kategori doğru: onayla"
       className={cn(
-        "relative inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-surface font-medium text-ink ring-1 ring-ink/20 transition-shadow ring-inset hover:ring-ink/45 focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none",
+        "relative inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-surface font-medium text-ink ring-1 ring-ink/20 transition-shadow ring-inset hover:ring-ink/45 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
         size === "md" ? "h-9 pr-3 pl-2.5 text-[13px] before:absolute before:-inset-1 before:content-['']" : "h-6 pr-2 pl-1.5 text-[11px] pointer-coarse:h-11 pointer-coarse:px-3",
       )}
     >

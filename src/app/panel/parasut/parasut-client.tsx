@@ -413,7 +413,8 @@ export function ParasutClient({
             >
               <ShieldCheck size={16} /> {testing ? "Deneniyor…" : "Bağlantıyı dene"}
             </Button>
-            <Button disabled={!configured || busy} title={configured ? undefined : NOT_CONFIGURED} onClick={() => sync(from || null)} className="max-sm:order-first">
+            {/* Bağlı değilken sayfanın ana eylemi Bağlantı kartındaki "Paraşüt hesabını bağla": eşitleme ikincil */}
+            <Button variant={connection.connected ? "primary" : "secondary"} disabled={!configured || busy} title={configured ? undefined : NOT_CONFIGURED} onClick={() => sync(from || null)} className="max-sm:order-first">
               <RefreshCw size={16} className={cn(syncing && "animate-spin")} /> {syncing ? "Eşitleniyor…" : "Şimdi eşitle"}
             </Button>
           </>
@@ -421,7 +422,7 @@ export function ParasutClient({
       />
       {scopeNotice}
 
-      <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:gap-6 xl:grid-cols-4">
         <StatBreakdown
           title="Bağlantı"
           description="Paraşüt bağlantısının ayarları (nereden geldikleri; Client Secret gösterilmez) ve eşitlemenin zamanı."
@@ -560,7 +561,7 @@ export function ParasutClient({
       {connectQuestion ? <ConnectQuestionDialog key={`${connectQuestion.account}:${connectQuestion.kind}`} question={connectQuestion} /> : null}
 
       {/* Yan yana yalnız geniş ekranda: 1024'te kenar çubuğuyla içerik ~660 px kalır, ayar formu sıkışırdı */}
-      <div className="grid gap-4 xl:grid-cols-12">
+      <div className="grid gap-4 lg:gap-6 xl:grid-cols-12">
         <ConnectionCard
           className="xl:col-span-7"
           configured={configured}
@@ -1023,7 +1024,7 @@ function ProductLinks({
 
   return (
     // Kart dökümündeki bağlantı (?durum=…&ara=…#urun-baglantilari) buraya kayar; telefonda üstteki sabit çubuğun altında kalmasın
-    <Card id={LINKS_ID} className="mt-4 scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
+    <Card id={LINKS_ID} className="mt-4 lg:mt-6 scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
       <CardHeader
         icon={<Link2 />}
         title="Ürün → hammadde bağlantıları"
@@ -1281,7 +1282,7 @@ function ProductLinks({
           {ignoredShown.length ? (
             // Aramada eşleşen varsa açık gelir (Faturalar'daki "Hammaddeye bağla" buraya düşebilir)
             <details className="group/ig mx-5 mb-4 rounded-2xl bg-surface" open={q.trim() ? true : undefined}>
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl px-3.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ink/30 [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl px-3.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
                 <PackageX size={16} className="shrink-0 text-ink-mute" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-ink">Hammadde değil · {num(ignoredShown.length)}</span>
@@ -1311,7 +1312,7 @@ function ProductLinks({
 
           {supplierRules.length ? (
             <details className="group/sr mx-5 mb-4 rounded-2xl bg-surface">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl px-3.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ink/30 [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl px-3.5 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
                 <PackageX size={16} className="shrink-0 text-ink-mute" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium text-ink">Hep hammadde değil · {num(supplierRules.length)} tedarikçi</span>
@@ -1574,7 +1575,7 @@ function ProductLinks({
                 <label className="flex cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
-                    className="mt-1 size-4 shrink-0 accent-ink pointer-coarse:size-5"
+                    className="mt-1 size-4 shrink-0 accent-accent pointer-coarse:size-5"
                     checked={checked}
                     aria-describedby={p.view ? `${bulkId}-${i}` : undefined}
                     onChange={() =>
@@ -1835,7 +1836,7 @@ function CategoryRules({ rules, categories }: { rules: Rule[]; categories: reado
   };
 
   return (
-    <Card className="mt-4">
+    <Card className="mt-4 lg:mt-6">
       <CardHeader
         icon={<ListFilter />}
         title="Kategori kuralları"

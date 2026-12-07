@@ -198,7 +198,7 @@ export function AllocationDialog({
                                 return next;
                               })
                             }
-                            className="mt-0.5 size-4 shrink-0 cursor-pointer rounded accent-ink pointer-coarse:size-5"
+                            className="mt-0.5 size-4 shrink-0 cursor-pointer rounded accent-accent pointer-coarse:size-5"
                           />
                           <span className="min-w-0 flex-1 text-sm leading-5">
                             <span className="block break-words text-ink">{it.kind === "debt" ? `Faturasız alım · ${it.label}` : it.label}</span>

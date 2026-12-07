@@ -55,3 +55,50 @@ export function Wordmark({ className, sub }: { className?: string; sub?: string 
     </span>
   );
 }
+
+/**
+ * AsilPOS'un işareti (asilpos.com; AsilPOS kasa deposunun `src/lib/imza.ts` ASILPOS_ISARET ve
+ * `src/components/AsilPosLogo.tsx`): 9 × 9 nokta ızgarasında sivri tepeli "A", çizgisi marka turuncusu. Noktalar ve
+ * oranlar kasadakiyle bayt bayt aynı: iki program aynı logoyu çizer.
+ */
+const ASILPOS_DOTS: readonly (readonly [number, number, 1?])[] = [
+  [18, 2],
+  [14, 6], [18, 6], [22, 6],
+  [14, 10], [18, 10], [22, 10],
+  [10, 14], [14, 14], [22, 14], [26, 14],
+  [10, 18], [14, 18], [22, 18], [26, 18],
+  [6, 22], [10, 22], [14, 22, 1], [18, 22, 1], [22, 22, 1], [26, 22], [30, 22],
+  [6, 26], [10, 26], [26, 26], [30, 26],
+  [2, 30], [6, 30], [30, 30], [34, 30],
+  [2, 34], [6, 34], [30, 34], [34, 34],
+];
+
+export function AsilPosMark({ className, r = 1.6 }: { className?: string; r?: number }) {
+  return (
+    <svg viewBox="0 0 36 36" aria-hidden="true" className={cn("shrink-0 overflow-visible", className)}>
+      {ASILPOS_DOTS.map(([x, y, bar]) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill={bar ? "#ff5a1f" : "currentColor"} />
+      ))}
+    </svg>
+  );
+}
+
+/**
+ * AsilPOS karosu: sitenin ve AsilPOS Uzaktan'ın uygulama simgesi (gece zemini #050607, açık noktalar, turuncu çizgi);
+ * iki temada aynı, koyu yüzeyde kaybolmasın diye ince açık çizgi. Ürünün kendi yüzünde (kenar çubuğu, üst çubuk,
+ * giriş) L'Af karosunun yerinde; işaret karonun ~%62'si, köşe kenarın ~%22'si (kasadaki `AsilPosKaro` oranları).
+ */
+export function AsilPosTile({ className, title }: { className?: string; title?: string }) {
+  return (
+    <span
+      role={title ? "img" : undefined}
+      aria-label={title}
+      className={cn(
+        "grid size-9 shrink-0 place-items-center rounded-[8px] bg-[#050607] text-[#eef0ec] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1),0_1px_2px_rgb(13_16_18/0.25)]",
+        className,
+      )}
+    >
+      <AsilPosMark className="size-[62%]" />
+    </span>
+  );
+}

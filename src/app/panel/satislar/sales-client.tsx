@@ -618,7 +618,7 @@ function parseSort(v: string): { key: SortKey; dir: "asc" | "desc" } | null {
  * yatay kaymadan sığsın); uzun adda kesilen ürün adıdır, boy (· M / · L) her zaman görünür.
  */
 const MATCH_BTN =
-  "inline-flex h-8 max-w-40 cursor-pointer items-center gap-1.5 rounded-[10px] px-2.5 text-left text-[13px] font-medium transition-colors pointer-coarse:h-11 " +
+  "inline-flex h-8 max-w-40 cursor-pointer items-center gap-1.5 rounded-full px-3 text-left text-[13px] font-medium transition-colors pointer-coarse:h-11 max-md:rounded-2xl " +
   // Telefondaki kartta tam genişliğe kadar uzar, uzun ad alt satıra geçer (kesilmez)
   "max-md:h-auto max-md:min-h-11 max-md:max-w-full max-md:py-2";
 

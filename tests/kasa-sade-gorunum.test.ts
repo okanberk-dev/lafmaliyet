@@ -122,7 +122,7 @@ test("Sayfa: personelin AsilPOS gününde fotoğraf kartı en üstte, sayımsız
 
 test("Sayfa: yöneticinin gün görünümünde ay listesi ve ayarlar yok; Pavo ve AsilPOS dökümü katlı, fark varsa açık", () => {
   const admin = page.slice(page.indexOf("const ay = pick(sp.ay);"));
-  assert.match(admin, /\{showForm \? \(\n\s+<>[\s\S]*?<\/>\n\s+\) : \(\n[^\n]*\n\s+<div className="grid gap-4 xl:grid-cols-\[minmax\(0,1fr\)_360px\]">\n\s+<div className="min-w-0">\n\s+<CashHistory/);
+  assert.match(admin, /\{showForm \? \(\n\s+<>[\s\S]*?<\/>\n\s+\) : \(\n[^\n]*\n\s+<div className="grid gap-4 lg:gap-6 xl:grid-cols-\[minmax\(0,1fr\)_360px\]">\n\s+<div className="min-w-0">\n\s+<CashHistory/);
   assert.match(page, /<details open=\{\(pavo !== null && pavo !== "uyumlu"\) \|\| notes\.length > 0\}/);
   assert.match(admin, /<DayDetails pavo=\{bankPos \? pavoView\(bankPos\)\.state : null\} asilpos=\{asilposDetail !== null\} notes=\{dayDetailNotes\(asilposDetail\)\}>/);
   // Hassas işlem (AsilPOS'un düzeltmesi, ödeme iptali) Pavo uyumluyken de katı açar ve özette görünür

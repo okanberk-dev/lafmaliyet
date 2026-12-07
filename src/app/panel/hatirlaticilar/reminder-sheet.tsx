@@ -225,7 +225,7 @@ export function ReminderSheet({
               <button
                 type="button"
                 onClick={() => choose(c.key)}
-                className="relative flex h-full min-h-[7.5rem] w-full cursor-pointer flex-col items-start gap-2 rounded-2xl bg-panel p-3 text-left ring-1 ring-transparent transition-[box-shadow,transform] ring-inset hover:ring-ink/15 focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none active:scale-[0.98]"
+                className="relative flex h-full min-h-[7.5rem] w-full cursor-pointer flex-col items-start gap-2 rounded-2xl bg-panel p-3 text-left ring-1 ring-transparent transition-[box-shadow,transform] ring-inset hover:ring-ink/15 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none active:scale-[0.98]"
               >
                 <CategoryWell category={c.category} size="md" />
                 <span className="min-w-0">
@@ -246,7 +246,7 @@ export function ReminderSheet({
           <button
             type="button"
             onClick={() => choose("ozel")}
-            className="flex h-full min-h-[7.5rem] w-full cursor-pointer flex-col items-start gap-2 rounded-2xl bg-surface p-3 text-left ring-1 ring-line-strong ring-inset transition-[box-shadow,transform] hover:ring-ink/25 focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none active:scale-[0.98]"
+            className="flex h-full min-h-[7.5rem] w-full cursor-pointer flex-col items-start gap-2 rounded-2xl bg-surface p-3 text-left ring-1 ring-line-strong ring-inset transition-[box-shadow,transform] hover:ring-ink/25 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none active:scale-[0.98]"
           >
             <span className="flex size-9 items-center justify-center rounded-[10px] bg-ink text-on-solid" aria-hidden="true">
               <Sparkles size={17} />
@@ -262,7 +262,7 @@ export function ReminderSheet({
       <button
         type="button"
         onClick={() => setStep("fixed")}
-        className="mt-3 flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-2xl bg-surface p-3 text-left ring-1 ring-line-strong ring-inset hover:ring-ink/25 focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none"
+        className="mt-3 flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-2xl bg-surface p-3 text-left ring-1 ring-line-strong ring-inset hover:ring-ink/25 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
       >
         <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-panel text-ink" aria-hidden="true">
           <Repeat size={17} />
@@ -439,7 +439,7 @@ function FormSheet({
                   aria-checked={on}
                   onClick={() => setRepeat(r.value)}
                   className={cn(
-                    "h-11 cursor-pointer rounded-xl px-2 text-[13px] font-medium ring-1 transition-colors ring-inset focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none sm:pointer-fine:h-10",
+                    "h-11 cursor-pointer rounded-full px-2 text-[13px] font-medium ring-1 transition-colors ring-inset focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none sm:pointer-fine:h-10",
                     on ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-mute ring-line-strong hover:text-ink",
                   )}
                 >
@@ -475,7 +475,7 @@ function FormSheet({
                     setKindTouched(true);
                   }}
                   className={cn(
-                    "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-medium ring-1 transition-colors ring-inset focus-visible:ring-2 focus-visible:ring-ink/40 focus-visible:outline-none",
+                    "flex min-h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-xs font-medium ring-1 transition-colors ring-inset focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
                     on ? "bg-panel text-ink ring-ink" : "bg-surface text-ink-mute ring-line-strong hover:text-ink",
                   )}
                 >
@@ -493,7 +493,7 @@ function FormSheet({
               type="button"
               onClick={() => step(-1)}
               aria-label="Bir gün azalt"
-              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
+              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
             >
               <Minus size={16} />
             </button>
@@ -512,7 +512,7 @@ function FormSheet({
               type="button"
               onClick={() => step(1)}
               aria-label="Bir gün artır"
-              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
+              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
             >
               <Plus size={16} />
             </button>

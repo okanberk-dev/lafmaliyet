@@ -451,7 +451,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
             <button
               type="button"
               onClick={() => void bitir(null)}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none max-lg:h-11 max-lg:text-[14px] pointer-coarse:h-11"
+              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:h-11 max-lg:text-[14px] pointer-coarse:h-11"
             >
               <PhoneOff className="size-3.5" aria-hidden="true" /> Görüşmeyi bitir
             </button>
@@ -474,7 +474,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
             onKeyUp={(e) => basKonusTus(e, false)}
             onContextMenu={(e) => e.preventDefault()}
             className={cn(
-              "mb-2 flex min-h-12 w-full cursor-pointer touch-none items-center justify-center gap-2 rounded-xl text-[15px] font-medium select-none focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none max-lg:min-h-14 max-lg:text-[16px]",
+              "mb-2 flex min-h-12 w-full cursor-pointer touch-none items-center justify-center gap-2 rounded-xl text-[15px] font-medium select-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none max-lg:min-h-14 max-lg:text-[16px]",
               konusuyor ? "bg-primary text-on-primary" : "bg-panel text-ink ring-1 ring-line-strong",
             )}
           >
@@ -496,7 +496,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
               disabled={mesgul}
               aria-label="Sesli görüşmeyi başlat"
               title="Sesli görüşmeyi başlat (mikrofon izni istenir)"
-              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-panel text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-panel text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
             >
               <Mic className="size-5" aria-hidden="true" />
             </button>
@@ -511,7 +511,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
                 aria-label="Belge ekle"
                 title="Belge ekle (fiş ya da fatura fotoğrafı): okunur, önizleme ve onay kartı ekranda"
                 data-belge-dugmesi
-                className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-panel text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-panel text-ink-mute hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
               >
                 {foto.busy ? <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Paperclip className="size-5" aria-hidden="true" />}
               </button>
@@ -537,7 +537,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
             aria-label="Gönder"
             title="Gönder (Enter)"
             disabled={!input.trim() || mesgul}
-            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
           >
             <ArrowUp className="size-5" aria-hidden="true" />
           </button>

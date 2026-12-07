@@ -217,11 +217,11 @@ export function Dialog({
         downOnBackdrop.current = false;
       }}
       className={cn(
-        "m-auto w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] rounded-3xl bg-surface p-0 text-ink shadow-[0_12px_40px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_40px_rgba(0,0,0,0.6)] backdrop:bg-ink/20 backdrop:backdrop-blur-[2px] dark:backdrop:bg-black/60",
+        "m-auto w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] rounded-modal bg-surface p-0 text-ink shadow-float backdrop:bg-[rgb(22_20_31/0.4)] dark:backdrop:bg-black/60",
         width,
         // Telefonda alttan açılan sayfa. iOS'ta ekran klavyesi düzeni küçültmez: sayfa klavyenin üstüne çıkar
         // (--keyboard-inset) ve görünür alana sığar (--vvh); ikisi de bottom-nav.tsx'te yazılır, yoksa 0 / 100dvh.
-        "max-sm:mb-(--keyboard-inset,0px) max-sm:w-full max-sm:max-w-none max-sm:max-h-[min(92dvh,calc(var(--vvh,100dvh)-0.5rem))] max-sm:rounded-b-none max-sm:shadow-[0_-8px_40px_rgba(0,0,0,0.16)]",
+        "max-sm:mb-(--keyboard-inset,0px) max-sm:w-full max-sm:max-w-none max-sm:max-h-[min(92dvh,calc(var(--vvh,100dvh)-0.5rem))] max-sm:rounded-b-none max-sm:shadow-[0_-8px_40px_rgb(22_20_31/0.16)]",
       )}
     >
       {open ? (
@@ -245,7 +245,7 @@ export function Dialog({
               <button
                 type="button"
                 onClick={onClose}
-                className="-mt-1 -mr-1.5 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-quiet hover:bg-ink/[0.05] hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none pointer-coarse:size-11 max-sm:-mr-2.5"
+                className="-mt-1 -mr-1.5 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-mute hover:bg-sunken hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none pointer-coarse:size-11 max-sm:-mr-2.5"
                 aria-label="Kapat"
                 title="Kapat (Esc)"
               >

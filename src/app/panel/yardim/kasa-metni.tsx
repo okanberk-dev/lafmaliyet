@@ -35,14 +35,21 @@ export interface KasaHelp {
 /** Kütük okunamadığında: metin bugünkü gibi */
 export const KASA_HELP_UNKNOWN: KasaHelp = { modpos: true, names: [] };
 
+/** Ağaçta ModPOS parçası var mı (yoksa metin olduğu gibi kalır: yeniden kurulmaz, anahtarları bozulmaz) */
+function hasKasaPart(node: ReactNode): boolean {
+  if (Array.isArray(node)) return node.some(hasKasaPart);
+  if (!isValidElement<{ children?: ReactNode }>(node)) return false;
+  return node.type === ModposOnly || node.type === ModposNames || hasKasaPart(node.props.children);
+}
+
 /** Yardım metnini okuyanın kasasına göre süzer (ModposOnly gizlenir ya da açılır, ModposNames adlara döner) */
 export function forKasa(node: ReactNode, k: KasaHelp): ReactNode {
-  if (Array.isArray(node)) return node.map((n) => forKasa(n, k));
+  if (!hasKasaPart(node)) return node;
+  // Yeniden kurulan dizi anahtarsız kalmasın (Children.toArray anahtar verir, boşları atar)
+  if (Array.isArray(node)) return Children.toArray(node.map((n) => forKasa(n, k)));
   if (!isValidElement<{ children?: ReactNode }>(node)) return node;
   if (node.type === ModposOnly) return k.modpos ? forKasa(node.props.children, k) : null;
   if (node.type === ModposNames) return k.modpos && k.names.length ? ` (${namesText(k.names)})` : null;
-  if (node.props.children === undefined) return node;
-  // Children.toArray her öğeye anahtar verir (yeniden kurulan dizi anahtar uyarısı vermez), boşları atar
   const kids = Children.toArray(forKasa(node.props.children, k));
   return cloneElement(node, { children: kids.length === 0 ? null : kids.length === 1 ? kids[0] : kids });
 }

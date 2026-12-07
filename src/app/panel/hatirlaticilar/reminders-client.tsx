@@ -365,7 +365,7 @@ function RemindersView({
       {scopeBanner}
 
       {/* Özet karoları: dokununca liste o aralığa süzülür */}
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4" role="group" aria-label="Özet ve aralık süzgeci">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 lg:mb-6 lg:gap-6" role="group" aria-label="Özet ve aralık süzgeci">
         {TILES.map((t) => {
           const s = sums[t.key];
           const on = range === t.key;
@@ -380,7 +380,7 @@ function RemindersView({
                 if (view === "takvim") setView("liste");
               }}
               className={cn(
-                "flex min-h-[6.5rem] cursor-pointer flex-col justify-between gap-2 rounded-2xl p-3.5 text-left transition-[background-color,box-shadow,transform] focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98]",
+                "flex min-h-[6.5rem] cursor-pointer flex-col justify-between gap-2 rounded-2xl p-3.5 text-left transition-[background-color,box-shadow,transform] focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98]",
                 on ? "bg-ink text-on-solid shadow-[0_8px_24px_rgba(0,0,0,0.16)]" : alert ? "bg-bad-soft ring-1 ring-bad/15 ring-inset hover:ring-bad/30" : "bg-panel hover:bg-panel-deep/60",
               )}
             >
@@ -440,7 +440,7 @@ function RemindersView({
         </Notice>
       ) : null}
 
-      <div className="grid gap-4 xl:grid-cols-12 xl:items-start">
+      <div className="grid gap-4 lg:gap-6 xl:grid-cols-12 xl:items-start">
         <Card className="xl:col-span-8">
           <div className="flex flex-wrap items-center gap-2 px-3 pt-3 sm:px-5 sm:pt-4">
             <Segmented<View>
@@ -499,7 +499,7 @@ function RemindersView({
                 title="Yaklaşan ödeme yok"
                 description="Kira, vergi ya da maaş için hatırlatıcı ekleyin. Ödenmemiş faturalar burada kendiliğinden görünür."
                 action={
-                  <Button onClick={() => add()} className="max-sm:h-12">
+                  <Button variant="secondary" onClick={() => add()} className="max-sm:h-12">
                     <Plus size={16} /> Ödeme ekle
                   </Button>
                 }
@@ -548,7 +548,7 @@ function RemindersView({
             )}
             {coveredBy.length ? (
               <details className="group/c mt-4 rounded-2xl bg-surface ring-1 ring-line">
-                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ink/30 [&::-webkit-details-marker]:hidden">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
                   <Wallet size={16} className="shrink-0 text-ink-mute" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium text-ink">Hesaptaki ödemeyle karşılananlar · {num(covered.length)}</span>

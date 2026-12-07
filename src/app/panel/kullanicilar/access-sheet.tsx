@@ -43,7 +43,7 @@ function Row({
       <button
         type="button"
         onClick={() => onCopy(copyKey, value, `${label} kopyalandı.`)}
-        className="-mr-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none"
+        className="-mr-1 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-ink-mute hover:bg-panel hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
         aria-label={`${label} kopyala`}
       >
         {copied === copyKey ? <Check size={17} className="text-good" /> : <Copy size={17} />}

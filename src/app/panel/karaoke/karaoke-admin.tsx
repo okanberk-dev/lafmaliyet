@@ -67,8 +67,8 @@ export function KaraokeAdmin({
         : { tone: "amber" as const, text: "Henüz eşitlenmedi" };
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-      <div className="min-w-0 space-y-4">
+    <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="min-w-0 space-y-4 lg:space-y-6">
         <Card>
           <CardHeader
             icon={<BarChart3 />}

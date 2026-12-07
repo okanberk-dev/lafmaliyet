@@ -46,7 +46,7 @@ test("açık cevap: soruya bağlı bölge, L'Af işareti süs (aria-hidden), sor
   const controls = button.match(/aria-controls="([^"]+)"/)?.[1];
   assert.ok(questionId && controls, button);
   assert.match(html, new RegExp(`<div[^>]*id="${controls}"[^>]*role="region"[^>]*aria-labelledby="${questionId}"`));
-  // Cevabın yanındaki işaret L'Af karosu, ekran okuyucuya okunmaz
+  // Cevabın yanındaki işaret AsilPOS karosu (panelin cevabı: ürünün yüzü), ekran okuyucuya okunmaz
   assert.match(html, /<span aria-hidden="true"[^>]*data-slot="faq-avatar"[^>]*>.*?<svg[^>]*aria-hidden="true"/);
 });
 
@@ -85,7 +85,7 @@ test("panel uyarlaması: belirteçler, 44 px dokunma, sakin hareket; rare-ui'nin
   assert.match(CHAT, /useCalmMotion\(\)/, "sunucu HTML'i ve hidrasyon hareketsiz");
   assert.match(CHAT, /min-h-11/);
   assert.match(CHAT, /from "@\/components\/brand"/);
-  assert.match(CHAT, /bg-brand-100/);
+  assert.match(CHAT, /bg-accent-soft/);
   assert.doesNotMatch(CHAT, /#FC4C01|#F4F4F9|#262626|#333333|#868593|RareMark|rare-ui\.dev/i);
   assert.doesNotMatch(CHAT, /useReducedMotion/, "hareket kancası panelinki");
   // Renk yalnız belirteçten: elle yazılmış onaltılık renk yok

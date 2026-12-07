@@ -42,7 +42,6 @@ export function DashboardTabs({ tabs, label }: { tabs: DashboardTab[]; label: st
             setValue(v);
             setSwitched(true);
           }}
-          className="max-sm:flex-wrap"
           options={tabs.map((t) => ({
             value: t.value,
             label: t.short ? (

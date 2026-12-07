@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ProfileDropdown, type ProfileDropdownItem } from "@/components/akmanos/profile-dropdown";
 import { SPRING_PANEL } from "@/components/akmanos/lib/motion-ease";
-import { LafTile } from "@/components/brand";
+import { AsilPosTile } from "@/components/brand";
 import { actionFailure, toastUnreachable } from "@/components/ui/action-error";
 import { forgetAssistantData } from "@/lib/assistant/history";
 import { BRANCH_FEATURE_IDS, featureInScope } from "@/lib/branch-features";
@@ -44,14 +44,15 @@ function safeStore(kind: "localStorage" | "sessionStorage"): Storage | null {
 }
 
 const iconButton =
-  "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-background text-foreground outline-none transition-colors hover:bg-chart-bg focus-visible:ring-2 focus-visible:ring-foreground/30";
+  "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-sunken text-foreground outline-none transition-colors hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50";
 
 /** Zil listesi en çok bu kadar sürede bir, sekme yeniden görünür olunca tazelenir (PWA arka plandan dönünce) */
 const ALERTS_STALE_MS = 60_000;
 
 /**
- * AkmanOS "App Shell" + "Sidebar" blokları: zinc-100 kenar çubuğu; logo ve zil, geniş ⌘K araması,
- * beyaz kapta ikon karolu menü, altta profil menüsü. İçerik sağda beyaz zeminde.
+ * Kitin uygulama kabuğu (DESIGN.md §4.2): gri sayfada 272px yüzen beyaz kenar çubuğu (20px köşe, kenarlardan 12px);
+ * üstte logo ve zil, geniş ⌘K araması (hap), şube seçici, hap menü (etkin sayfa koyu hap), altta profil menüsü.
+ * İçerik sağda gri zeminde, kartlar beyaz.
  * Telefon ve tablette (lg altı): üstte 56px yapışkan çubuk (logo, sayfa başlığı, arama, zil), altta alt menü
  * (bottom-nav.tsx) ve "Tümü"yle açılan yaylı çekmece. Arama paleti tek örnektir; kenar çubuğu, çekmece ve üst çubuk
  * aynı paleti açar.
@@ -212,13 +213,13 @@ export function Sidebar({
     <aside
       data-component="sidebar"
       className={cn(
-        "flex h-full min-h-0 w-full flex-col gap-5 bg-chart-card-bg p-4 sm:p-5",
+        "flex h-full min-h-0 w-full flex-col gap-5 bg-sidebar p-4 lg:rounded-[20px] lg:ring-1 lg:ring-card-line lg:ring-inset",
         drawer && "pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))]",
       )}
     >
       <header className="flex shrink-0 items-center gap-2.5 px-1">
-        <Link href={home} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-foreground/20" aria-label="L'Affogato, ana sayfa">
-          <LafTile className="size-8 rounded-lg" />
+        <Link href={home} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/50" aria-label="L'Affogato, ana sayfa">
+          <AsilPosTile />
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-base font-semibold tracking-tight text-foreground">L&apos;Affogato</span>
             <span className="block truncate text-[11px] text-chart-muted">Yönetim paneli</span>
@@ -230,7 +231,7 @@ export function Sidebar({
             ref={closeButtonRef}
             type="button"
             onClick={closeDrawer}
-            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-chart-metric-bg text-foreground outline-none transition-colors hover:bg-chart-bg focus-visible:ring-2 focus-visible:ring-foreground/30"
+            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-sunken text-foreground outline-none transition-colors hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50"
             aria-label="Menüyü kapat"
           >
             <X className="size-[18px]" strokeWidth={1.75} aria-hidden />
@@ -312,13 +313,13 @@ export function Sidebar({
           şeridi varken onun altında yapışır (--alarm-h, globals.css). Zil açıkken sayfanın yüzen düğmelerinin (z-30)
           üstüne çıkar: listenin alt bağlantıları "Yeni" düğmesinin altında kalmaz; çekmece (z-40/50) yine üstte */}
       {/* data-mobile-top: telefonda asistanın tam ekran sayfası açıkken etkisiz (inert) yapılır (panel-assistant.tsx) */}
-      <header className="no-print sticky top-(--alarm-h) z-30 flex h-14 items-center gap-1.5 border-b border-border bg-background/90 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(0.625rem,env(safe-area-inset-left))] backdrop-blur-md has-[[data-component=notification-dropdown][data-open]]:z-[35] lg:hidden" data-mobile-top>
+      <header className="no-print sticky top-(--alarm-h) z-30 flex h-14 items-center gap-1.5 border-b border-line bg-sidebar/90 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(0.625rem,env(safe-area-inset-left))] backdrop-blur-md has-[[data-component=notification-dropdown][data-open]]:z-[35] lg:hidden" data-mobile-top>
         <Link
           href={home}
-          className="flex size-11 shrink-0 items-center justify-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-foreground/20"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
           aria-label="L'Affogato, ana sayfa"
         >
-          <LafTile className="size-8 rounded-lg" />
+          <AsilPosTile className="size-8 rounded-[7px]" />
         </Link>
         {/* Sayfa başlığı ve altında görülen şube (birden çok şube açıkken; docs/SUBE.md › Telefonda üst çubuk). Seçici
             çekmecede: şubeye dokununca çekmece açılır; şubesi kilitli personelde yalnız ad */}
@@ -336,7 +337,7 @@ export function Sidebar({
                 type="button"
                 onClick={openDrawer}
                 data-top-branch
-                className="-my-1 flex min-w-0 cursor-pointer items-center gap-1 self-start rounded-md py-1 text-xs leading-4 text-ink-mute outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-foreground/30"
+                className="-my-1 flex min-w-0 cursor-pointer items-center gap-1 self-start rounded-md py-1 text-xs leading-4 text-ink-mute outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50"
                 aria-label={`Şube: ${barBranch}. Değiştirmek için menüyü açın`}
                 aria-haspopup="dialog"
               >
@@ -348,7 +349,7 @@ export function Sidebar({
           ) : null}
           {/* Şube seçiliyken firma geneline alınmış ekranlar: tercih hesaba kalıcı yazıldığı için görünür işaret (Hesabım) */}
           {barBranch && branch?.companyWide ? (
-            <Link href={BRANCH_VIEW_HREF} className="truncate text-xs leading-4 text-ink-mute underline-offset-2 outline-none hover:text-ink hover:underline focus-visible:ring-2 focus-visible:ring-foreground/30" data-top-company-wide>
+            <Link href={BRANCH_VIEW_HREF} className="truncate text-xs leading-4 text-ink-mute underline-offset-2 outline-none hover:text-ink hover:underline focus-visible:ring-2 focus-visible:ring-accent/50" data-top-company-wide>
               {branch.companyWide}
             </Link>
           ) : null}
@@ -376,9 +377,9 @@ export function Sidebar({
         )}
       </header>
 
-      {/* Masaüstü kenar çubuğu. Zil açıkken karaoke şeridinin (z-70) üstüne çıkar: açılan pencere kenar çubuğundan
-          sağa taşar, "Tümünü okundu say" şeridin altında kalmasın */}
-      <div className="no-print fixed inset-y-0 left-0 z-30 hidden w-[17.5rem] border-r border-border has-[[data-component=notification-dropdown][data-open]]:z-[75] lg:block">
+      {/* Masaüstü kenar çubuğu: sayfanın 12px içinde yüzen 272px kap (kit). Zil açıkken karaoke şeridinin (z-70)
+          üstüne çıkar: açılan pencere kenar çubuğundan sağa taşar, "Tümünü okundu say" şeridin altında kalmasın */}
+      <div className="no-print fixed top-[calc(var(--alarm-h)+0.75rem)] bottom-3 left-3 z-30 hidden w-[272px] has-[[data-component=notification-dropdown][data-open]]:z-[75] lg:block">
         {panel(false)}
       </div>
 
@@ -444,8 +445,8 @@ export function Sidebar({
 export function SidebarSkeleton() {
   return (
     <>
-      <header className="sticky top-0 z-30 h-14 border-b border-border bg-background lg:hidden" />
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[17.5rem] border-r border-border bg-chart-card-bg lg:block" />
+      <header className="sticky top-0 z-30 h-14 border-b border-line bg-sidebar lg:hidden" />
+      <aside className="fixed top-3 bottom-3 left-3 z-30 hidden w-[272px] rounded-[20px] bg-sidebar lg:block" />
       <BottomNavSkeleton />
     </>
   );

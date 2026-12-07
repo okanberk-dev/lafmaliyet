@@ -226,7 +226,7 @@ export function WasteBoard({
   const counts = { zayi: entries.filter((e) => e.kind === "zayi").length, ikram: entries.filter((e) => e.kind === "ikram").length };
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
       <Card>
         <CardHeader
           icon={late ? <Send /> : <Gift />}
@@ -359,7 +359,7 @@ export function WasteBoard({
                 aria-checked={reason === r}
                 onClick={() => setReason(reason === r ? null : r)}
                 className={cn(
-                  "cursor-pointer rounded-full px-3 py-1.5 text-[13px] font-medium ring-1 transition-colors pointer-coarse:py-2.5",
+                  "cursor-pointer rounded-full px-3 py-1.5 text-[13px] font-medium ring-1 transition-colors pointer-coarse:min-h-11 pointer-coarse:py-2.5",
                   reason === r ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-soft ring-line hover:text-ink",
                 )}
               >

@@ -255,7 +255,7 @@ export function SwitchWorkspace({
           "items-center gap-2.5 rounded-2xl py-1.5 pr-2.5 pl-2.5 outline-none",
           "bg-chart-metric-bg transition-colors",
           "hover:bg-chart-bg",
-          "focus-visible:ring-2 focus-visible:ring-foreground/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         )}
       >
         <AnimatePresence mode="wait" initial={false}>
@@ -382,7 +382,7 @@ export function SwitchWorkspace({
                       onClick={() => selectWorkspace(workspace.id)}
                       className={cn(
                         "relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left outline-none",
-                        "focus-visible:ring-2 focus-visible:ring-foreground/20",
+                        "focus-visible:ring-2 focus-visible:ring-accent/50",
                       )}
                     >
                       {isHighlighted ? (
@@ -471,7 +471,7 @@ export function SwitchWorkspace({
                   className={cn(
                     "relative flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left text-[0.8125rem] font-medium",
                     "text-foreground outline-none",
-                    "focus-visible:ring-2 focus-visible:ring-foreground/20",
+                    "focus-visible:ring-2 focus-visible:ring-accent/50",
                   )}
                   onPointerEnter={() => setHoveredId("add-space")}
                   onPointerLeave={() => setHoveredId(null)}

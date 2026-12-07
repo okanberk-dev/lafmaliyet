@@ -65,11 +65,12 @@ export function BranchViewCard({ rows, prefs, always }: { rows: BranchViewRow[];
     <>
       <CardHeader icon={<Store />} title={BRANCH_VIEW_TITLE} description={BRANCH_VIEW_DESCRIPTION} />
       <CardContent className="space-y-4">
-        <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+        {/* Telefonda çerçevesiz, çizgiyle ayrılan satırlar (kartın içinde ikinci kutu metni daraltırdı) */}
+        <ul className="divide-y divide-line rounded-2xl bg-surface ring-1 ring-line max-sm:rounded-none max-sm:bg-transparent max-sm:ring-0">
           {rows.map((r) => {
             const mode = modeOf(r);
             return (
-              <li key={r.area} data-area={r.area} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+              <li key={r.area} data-area={r.area} className="flex flex-col gap-2 px-4 py-3 max-sm:px-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-ink">
                     {r.label}

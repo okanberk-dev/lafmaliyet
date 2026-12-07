@@ -201,7 +201,7 @@ function BranchCard({ branch, view, data }: { branch: LaborBranchReport; view: V
               <TH numeric>Ciro (KDV hariç)</TH>
               {data.wages ? <TH numeric>İşçilik</TH> : null}
               <TH numeric>İşçilik / ciro</TH>
-              <TH>
+              <TH className="max-sm:hidden">
                 <span className="sr-only">Not</span>
               </TH>
             </tr>
@@ -211,8 +211,9 @@ function BranchCard({ branch, view, data }: { branch: LaborBranchReport; view: V
               const note = rowNote(r);
               return (
                 <TR key={r.key}>
-                  <TD sticky className="whitespace-nowrap">
+                  <TD sticky className="sm:whitespace-nowrap">
                     {label(r)}
+                    {note ? <span className="block text-xs text-ink-mute sm:hidden">{note}</span> : null}
                   </TD>
                   <TD numeric className={r.revenue === null ? "text-ink-mute" : undefined}>
                     {r.revenue === null ? "veri yok" : tl(r.revenue)}
@@ -221,7 +222,7 @@ function BranchCard({ branch, view, data }: { branch: LaborBranchReport; view: V
                   <TD numeric className="font-semibold">
                     {ratioText(r.ratio)}
                   </TD>
-                  <TD className="text-xs whitespace-nowrap text-ink-mute">{note}</TD>
+                  <TD className="text-xs whitespace-nowrap text-ink-mute max-sm:hidden">{note}</TD>
                 </TR>
               );
             })}
@@ -233,7 +234,7 @@ function BranchCard({ branch, view, data }: { branch: LaborBranchReport; view: V
                 <TD numeric>{tl(rows.reduce((a, r) => a + (r.revenue ?? 0), 0))}</TD>
                 <TD numeric>{tl(branch.daysLabor)}</TD>
                 <TD />
-                <TD />
+                <TD className="max-sm:hidden" />
               </TFootRow>
             </tfoot>
           ) : null}

@@ -298,14 +298,14 @@ export function SettingsForm({
   const dirtyIn = (fields: FieldDef[]) => fields.some((f) => changedFields.includes(f));
 
   return (
-    <form id="settings-form" onSubmit={save} data-dirty={dirty || undefined} className="space-y-4">
+    <form id="settings-form" onSubmit={save} data-dirty={dirty || undefined} className="space-y-4 lg:space-y-6">
       {payroll.notices.map((n) => (
         <Notice key={n} tone="warn" size="sm" title="Bordro kuralı eksik">
           {n} Nakit planının maaş ve SGK satırı bu yıl için tahminidir; değer açıklanınca girilir.
         </Notice>
       ))}
       {/* Ay bazlı değerlerin ayı: alanlar seçilen ayın kayıtlı değerini gösterir, kayıt seçime göre geçer (docs/AYARLAR.md) */}
-      <div className="space-y-1.5 rounded-xl border border-line bg-panel px-4 py-3">
+      <div className="space-y-1.5 rounded-card bg-panel px-5 py-4">
         <p className="text-sm font-medium">Oranların ve yemek kartının ayı</p>
         <EffectivePicker value={eff} onChange={setEff} months={effectiveMonths} idPrefix="ayar-ay" />
         {eff.month !== effectiveMonths.current ? (

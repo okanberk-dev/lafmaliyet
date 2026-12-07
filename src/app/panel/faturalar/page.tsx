@@ -224,7 +224,7 @@ async function InvoicesContent() {
         <UnassignedBox box={box} options={branchOptions} />
       ) : null}
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
         <StatBreakdown
           title="Bütün faturalar"
           description={`${num(invoices.length)} fatura, kategori kategori (KDV hariç, iskonto düşülmüş). Kafe dışı faturalar toplama girmez. Kategoriye dokununca liste süzülür.`}

@@ -209,7 +209,7 @@ export function PosChecklist(
                         type="checkbox"
                         checked={false}
                         onChange={() => mark([i])}
-                        className="mt-0.5 size-5 shrink-0 cursor-pointer rounded accent-ink"
+                        className="mt-0.5 size-5 shrink-0 cursor-pointer rounded accent-accent"
                         aria-label={`${i.name} ${i.size}: kasada ${money(i.price)} yapıldı`}
                       />
                       <span className="min-w-0 flex-1">

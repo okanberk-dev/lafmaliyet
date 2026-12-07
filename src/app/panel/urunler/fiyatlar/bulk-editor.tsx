@@ -628,10 +628,10 @@ export function BulkEditor({
 
   return (
     <>
-      <div className="grid gap-4 xl:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid gap-4 lg:gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
         {/* Denetimler genişte solda; sütun önizlemenin boyuna uzar, önizlemede aşağı inerken kural kartı üstte kalır
             (yalnız yeterince uzun ekranda: kart ekrandan uzunsa alt kısmı görünmez kalırdı) */}
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-4 lg:space-y-6">
           {productsCard}
           <div className="xl:top-6 xl:[@media(min-height:40rem)]:sticky">{ruleCard}</div>
         </div>
@@ -831,9 +831,9 @@ function NewPrice({ p, onOverride, className }: { p: PreviewRow; onOverride: (ro
             (e.target as HTMLInputElement).blur();
           }
         }}
-        className="cell-input pr-6 pl-2 max-sm:h-11 max-sm:font-semibold"
+        className="cell-input pr-6 pl-2 max-sm:pr-7 max-sm:h-11 max-sm:font-semibold"
       />
-      <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-ink-mute" aria-hidden="true">
+      <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-ink-mute max-sm:right-3 max-sm:text-sm" aria-hidden="true">
         ₺
       </span>
     </span>
@@ -879,7 +879,7 @@ function PreviewTable({ rows, target, onToggle, onOverride, hasBasis }: RowsProp
                   <label className={cn("flex items-start gap-2.5", p.blocked || p.unchanged ? "cursor-default" : "cursor-pointer")}>
                     <input
                       type="checkbox"
-                      className="mt-1 size-4 shrink-0 cursor-pointer rounded accent-ink disabled:cursor-default"
+                      className="mt-1 size-4 shrink-0 cursor-pointer rounded accent-accent disabled:cursor-default"
                       checked={!p.excluded && !p.blocked && !p.unchanged}
                       disabled={!!p.blocked || p.unchanged}
                       onChange={() => onToggle(p.id)}
@@ -960,7 +960,7 @@ function PreviewCards({ rows, target, onToggle, onOverride }: RowsProps) {
             <label className={cn("flex size-11 shrink-0 items-center justify-center", p.blocked || p.unchanged ? "cursor-default" : "cursor-pointer")}>
               <input
                 type="checkbox"
-                className="size-5 cursor-pointer rounded accent-ink disabled:cursor-default"
+                className="size-5 cursor-pointer rounded accent-accent disabled:cursor-default"
                 checked={!p.excluded && !p.blocked && !p.unchanged}
                 disabled={!!p.blocked || p.unchanged}
                 onChange={() => onToggle(p.id)}

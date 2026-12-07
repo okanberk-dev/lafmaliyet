@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, FileSearch, Plus, Trash2, X } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { toastUnreachable } from "@/components/ui/action-error";
@@ -13,6 +13,7 @@ import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
 import { BIG_FIELDS, SHEET_BTN } from "@/components/ui/mobile-filters";
 import { Notice } from "@/components/ui/notice";
 import { ToggleRow } from "@/components/ui/toggle-row";
+import { isNextSubmit, useWizard, WizardLayout, WizardPanel, WizardSummary, type WizardStep } from "@/components/ui/wizard";
 import { supplierDefaultValue } from "@/lib/invoice-branch";
 import { cn } from "@/lib/utils";
 import { saveSupplier, supplierInfoFromParasut } from "@/server/actions/suppliers";
@@ -41,6 +42,14 @@ import {
 } from "./logic";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Yeni tedarikçi sihirbazının adımları (düzenleme tek sayfa): yalnız ad zorunlu, gerisi isteğe bağlı */
+const NEW_STEPS: readonly WizardStep[] = [
+  { id: "kimlik", title: "Kimlik" },
+  { id: "banka", title: "Banka ve iletişim", optional: true },
+  { id: "odeme", title: "Ödeme", optional: true },
+  { id: "adlar", title: "Diğer adlar", optional: true },
+];
 
 function blankForm(card: SupplierCard | null, name: string, inferredTaxNumber: string | null) {
   return {
@@ -77,6 +86,10 @@ type Form = ReturnType<typeof blankForm>;
  * tedarikçide toplanacağı görünür (`taxIndex`); ad ya da diğer ad, vergi nosuyla başka bir kartta duran faturaların
  * adıysa onların buraya geçeceği de yazılır (ad önce gelir). Kaydedince `onSaved` yeni adres parçasıyla çağrılır (ad değiştiyse
  * sayfa oraya geçer). `onDelete` verilirse altta "Tedarikçiyi sil" çıkar (RemoveSupplierDialog).
+ *
+ * Yeni tedarikçi (kart da fatura adı da yok) kitin sihirbazıyla açılır (components/ui/wizard): Kimlik · Banka ve
+ * iletişim · Ödeme · Diğer adlar; yalnız ad zorunlu, öteki adımlar isteğe bağlı, "Kaydet" her adımdan basılır ve hatalı
+ * alanın adımına götürür; yanda canlı özet. Düzenleme aynı alanlarla tek sayfa kalır.
  */
 export function SupplierCardDialog({
   card,
@@ -137,7 +150,8 @@ export function SupplierCardDialog({
   const [filling, setFilling] = useState(false);
   const [filled, setFilled] = useState<ReadonlySet<string>>(() => new Set(suggested ? ["taxNumber"] : []));
   const [tried, setTried] = useState(false);
-  const nameRef = useRef<HTMLInputElement>(null);
+  const creating = !card && !names.length;
+  const wizard = useWizard(NEW_STEPS);
   const set = (p: Partial<Form>) => setF((x) => ({ ...x, ...p }));
 
   // Alan denetimleri: hata kaydı durdurur, uyarı (VKN kontrol hanesi) yalnız söyler
@@ -213,11 +227,14 @@ export function SupplierCardDialog({
   async function save() {
     setTried(true);
     if (!f.name.trim()) {
-      nameRef.current?.focus();
+      wizard.reveal("s-name");
       return toast.error("Tedarikçi adını yazın");
     }
-    const problem = ibanError ?? taxError ?? emailError ?? termError;
-    if (problem) return toast.error(problem);
+    const problem = fieldProblem(["s-iban", "s-tax", "s-email", "s-term"]);
+    if (problem) {
+      wizard.reveal(problem.id);
+      return toast.error(problem.text);
+    }
     setBusy(true);
     keepScroll();
     try {
@@ -261,43 +278,49 @@ export function SupplierCardDialog({
     }
   }
 
-  function onSubmit(e: FormEvent) {
+  /** Alanların ilk hatası (verilen sırayla): kayıt ve "İleri" o alanın adımına götürür */
+  function fieldProblem(ids: string[]): { id: string; text: string } | null {
+    const errors: Record<string, string | null> = { "s-tax": taxError, "s-iban": ibanError, "s-email": emailError, "s-term": termError };
+    for (const id of ids) {
+      const text = errors[id];
+      if (text) return { id, text };
+    }
+    return null;
+  }
+
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (creating && isNextSubmit(e)) {
+      // İleri: yalnız bu adımın alanları (ad ve vergi no; IBAN ve e-posta; vade)
+      const at = wizard.step.id;
+      if (at === "kimlik" && !f.name.trim()) {
+        setTried(true);
+        return wizard.reveal("s-name");
+      }
+      const problem = fieldProblem(at === "kimlik" ? ["s-tax"] : at === "banka" ? ["s-iban", "s-email"] : at === "odeme" ? ["s-term"] : []);
+      if (problem) return wizard.reveal(problem.id);
+      return wizard.next();
+    }
+    // Az önce adım değişti: çift dokunuşun ikincisi bitirmeye düştü ("Diğer adlar"ı görmeden kaydetmesin)
+    if (creating && wizard.settling()) return;
     void save();
   }
 
-  return (
+  // Sihirbazda her bölüm bir adım; düzenlemede bölümler alt alta (bileşen değil işlev: alanlar yeniden kurulmaz)
+  const step = (id: string, children: ReactNode) =>
+    creating ? (
+      <WizardPanel id={id} title={NEW_STEPS.find((x) => x.id === id)!.title} active={wizard.step.id === id} className="space-y-5">
+        {children}
+      </WizardPanel>
+    ) : (
+      children
+    );
+
+  const sections = (
     <>
-      <Dialog
-        open
-        onClose={() => (busy ? undefined : onClose())}
-        size="lg"
-        title={card || names.length ? "Tedarikçiyi düzenle" : "Yeni tedarikçi"}
-        description={
-          card || names.length
-            ? "Ödeme ve iletişim için tedarikçinin bilgileri. Faturalar adla eşleşir; diğer adlarla gelen faturalar da bu tedarikçiye sayılır."
-            : "Ad, unvan, vergi no, IBAN ve iletişim. Yalnız ad zorunlu; gerisini sonra da ekleyebilirsiniz."
-        }
-        footerStartOnPhone="body"
-        footerStart={
-          onDelete ? (
-            <Button variant="ghost" className="text-bad hover:bg-bad-soft hover:text-bad max-sm:min-h-12 max-sm:px-3" onClick={onDelete} disabled={busy}>
-              <Trash2 size={16} /> Tedarikçiyi sil
-            </Button>
-          ) : null
-        }
-        footer={
-          <>
-            <Button variant="ghost" onClick={onClose} disabled={busy} className={SHEET_BTN}>
-              Vazgeç
-            </Button>
-            <Button type="submit" form="supplier-form" disabled={busy || filling} className={SHEET_BTN}>
-              {busy ? "Kaydediliyor…" : "Kaydet"}
-            </Button>
-          </>
-        }
-      >
-        <form id="supplier-form" onSubmit={onSubmit} noValidate className={cn("space-y-5 pb-2", BIG_FIELDS)}>
+      {step(
+        "kimlik",
+        <>
           {canFill ? (
             <Notice
               tone="neutral"
@@ -311,7 +334,6 @@ export function SupplierCardDialog({
               }
             />
           ) : null}
-
           <fieldset className="grid gap-x-3 gap-y-4 sm:grid-cols-2">
             <legend className="mb-2 text-[13px] font-semibold text-ink">Kimlik</legend>
             <Field
@@ -321,7 +343,6 @@ export function SupplierCardDialog({
               error={nameMissing ? "Tedarikçi adını yazın" : undefined}
             >
               <Input
-                ref={nameRef}
                 id="s-name"
                 value={f.name}
                 onChange={(e) => set({ name: e.target.value })}
@@ -379,7 +400,11 @@ export function SupplierCardDialog({
               </div>
             ) : null}
           </fieldset>
-
+        </>,
+      )}
+      {step(
+        "banka",
+        <>
           <fieldset className="grid gap-x-3 gap-y-4 rounded-2xl bg-panel p-4 sm:grid-cols-2">
             <legend className="sr-only">Banka</legend>
             <Field
@@ -424,7 +449,6 @@ export function SupplierCardDialog({
               <Input id="s-holder" value={f.accountHolder} onChange={(e) => set({ accountHolder: e.target.value })} autoComplete="off" />
             </Field>
           </fieldset>
-
           <fieldset className="grid gap-x-3 gap-y-4 sm:grid-cols-2">
             <legend className="mb-2 text-[13px] font-semibold text-ink">İletişim</legend>
             <Field label="Yetkili / satış temsilcisi" htmlFor="s-contact">
@@ -449,7 +473,11 @@ export function SupplierCardDialog({
               <Textarea id="s-address" value={f.address} onChange={(e) => set({ address: e.target.value })} rows={2} className="max-h-32 [field-sizing:content]" />
             </Field>
           </fieldset>
-
+        </>,
+      )}
+      {step(
+        "odeme",
+        <>
           <fieldset className="grid gap-x-3 gap-y-4 sm:grid-cols-2">
             <legend className="mb-2 text-[13px] font-semibold text-ink">Ödeme</legend>
             <Field
@@ -489,7 +517,6 @@ export function SupplierCardDialog({
               offText="Kapalı"
             />
           </fieldset>
-
           {branchOptions.length ? (
             <fieldset className="grid gap-x-3 gap-y-3">
               <legend className="mb-2 text-[13px] font-semibold text-ink">Faturaların şubesi</legend>
@@ -516,7 +543,11 @@ export function SupplierCardDialog({
               ) : null}
             </fieldset>
           ) : null}
-
+        </>,
+      )}
+      {step(
+        "adlar",
+        <>
           <fieldset>
             <legend className="mb-1 text-[13px] font-semibold text-ink">Faturalarda geçen diğer adlar</legend>
             <p className="mb-2.5 text-xs leading-5 text-ink-mute">
@@ -587,11 +618,77 @@ export function SupplierCardDialog({
               </div>
             ) : null}
           </fieldset>
-
           <Field label="Not" htmlFor="s-note" hint="ör. “Ayın 5'inde toplu ödeme”, “Fatura numarasını açıklamaya yazın”">
             <Textarea id="s-note" value={f.note} onChange={(e) => set({ note: e.target.value })} rows={2} className="max-h-40 [field-sizing:content]" />
           </Field>
+        </>,
+      )}
+    </>
+  );
 
+  return (
+    <>
+      <Dialog
+        open
+        onClose={() => (busy ? undefined : onClose())}
+        size={creating ? "xl" : "lg"}
+        title={card || names.length ? "Tedarikçiyi düzenle" : "Yeni tedarikçi"}
+        description={
+          card || names.length
+            ? "Ödeme ve iletişim için tedarikçinin bilgileri. Faturalar adla eşleşir; diğer adlarla gelen faturalar da bu tedarikçiye sayılır."
+            : "Ad, unvan, vergi no, IBAN ve iletişim. Yalnız ad zorunlu; gerisini sonra da ekleyebilirsiniz."
+        }
+        footerStartOnPhone="body"
+        footerStart={
+          onDelete ? (
+            <Button variant="ghost" className="text-bad hover:bg-bad-soft hover:text-bad max-sm:min-h-12 max-sm:px-3" onClick={onDelete} disabled={busy}>
+              <Trash2 size={16} /> Tedarikçiyi sil
+            </Button>
+          ) : null
+        }
+        footer={
+          <>
+            <Button variant="ghost" onClick={creating && !wizard.first ? wizard.back : onClose} disabled={busy} className={SHEET_BTN}>
+              {creating && !wizard.first ? "Geri" : "Vazgeç"}
+            </Button>
+            {/* İleri önce gelir: formun varsayılan düğmesi, Enter bir sonraki adıma geçer */}
+            {creating && !wizard.last ? (
+              <Button type="submit" form="supplier-form" value="next" variant="secondary" disabled={busy} className={SHEET_BTN}>
+                İleri
+              </Button>
+            ) : null}
+            <Button type="submit" form="supplier-form" value="finish" disabled={busy || filling} className={SHEET_BTN}>
+              {busy ? "Kaydediliyor…" : "Kaydet"}
+            </Button>
+          </>
+        }
+      >
+        <form id="supplier-form" onSubmit={onSubmit} noValidate className={cn("space-y-5 pb-2", BIG_FIELDS)}>
+          {creating ? (
+            <WizardLayout
+              wizard={wizard}
+              steps={NEW_STEPS}
+              summary={
+                <WizardSummary
+                  rows={[
+                    { label: "Ad", value: f.name.trim() },
+                    { label: "Unvan", value: f.legalName.trim() },
+                    { label: "Vergi no", value: f.taxNumber.trim() },
+                    { label: "IBAN", value: !f.iban.trim() ? "" : ibanError ? "Hatalı" : `${bank ?? "IBAN"} · …${normalizeIban(f.iban).slice(-4)}` },
+                    { label: "Telefon", value: f.phone.trim() },
+                    { label: "Vade", value: term !== null && !termError ? `${term} gün` : `${defaultTermDays} gün (genel)` },
+                    { label: "Diğer adlar", value: typed.length ? String(typed.length) : "" },
+                  ]}
+                  filled={f.name.trim() ? 1 : 0}
+                  total={1}
+                />
+              }
+            >
+              {sections}
+            </WizardLayout>
+          ) : (
+            sections
+          )}
           {filled.size ? (
             <p className="flex items-center gap-1.5 text-xs text-ink-mute">
               <Badge tone="blue">

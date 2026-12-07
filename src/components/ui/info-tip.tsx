@@ -118,7 +118,7 @@ export function InfoTip({
         }}
         // Görünen ikon 14px; dokunma alanı görünmez bir kenarla farede 30px'e, dokunmatikte 44px'e çıkar
         className={cn(
-          "relative cursor-help rounded-full outline-none after:absolute after:-inset-2 after:content-[''] focus-visible:ring-2 focus-visible:ring-ink/30 pointer-coarse:after:-inset-[15px]",
+          "relative cursor-help rounded-full outline-none after:absolute after:-inset-2 after:content-[''] focus-visible:ring-2 focus-visible:ring-accent/50 pointer-coarse:after:-inset-[15px]",
           tone === "warn" ? "text-warn" : "text-ink-quiet hover:text-ink-mute focus-visible:text-ink-mute",
         )}
       >

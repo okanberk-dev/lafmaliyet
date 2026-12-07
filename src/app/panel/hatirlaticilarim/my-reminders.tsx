@@ -114,7 +114,7 @@ export function MyReminders({ role, open, done, people }: { role: Role; open: Us
   const groups = DUE_GROUPS.map((g) => ({ ...g, items: open.filter((r) => dueGroup(r, now) === g.key) })).filter((g) => g.items.length);
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="min-w-0 space-y-4">
         <Card>
           <CardHeader
@@ -122,7 +122,7 @@ export function MyReminders({ role, open, done, people }: { role: Role; open: Us
             title="Hatırlatıcılarım"
             description={open.length ? `${open.length} açık hatırlatıcı` : "Henüz hatırlatıcı yok"}
             actions={
-              <Button onClick={() => setEditing("new")} className="max-lg:hidden">
+              <Button variant="secondary" onClick={() => setEditing("new")} className="max-lg:hidden">
                 <Plus size={16} /> Yeni hatırlatıcı
               </Button>
             }

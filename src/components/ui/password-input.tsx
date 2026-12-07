@@ -361,7 +361,7 @@ export function PasswordInput({
             onPointerDown={(e) => e.preventDefault()}
             onClick={flip}
             className={cn(
-              "absolute top-1/2 right-0 flex h-full max-h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xl text-ink-mute outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50",
+              "absolute top-1/2 right-0 flex h-full max-h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xl text-ink-mute outline-none transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50",
               toggleClassName,
             )}
           >

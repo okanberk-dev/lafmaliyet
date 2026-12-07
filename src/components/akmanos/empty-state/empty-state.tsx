@@ -23,7 +23,7 @@ function ActionButton({
 }) {
   const className = cn(
     "inline-flex h-11 min-h-11 w-full items-center justify-center rounded-2xl px-5 font-sans text-sm font-medium transition-opacity sm:w-auto sm:min-w-[8.5rem]",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/20",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
     variant === "primary"
       ? "bg-foreground text-background hover:opacity-90"
       : "bg-chart-metric-bg text-foreground hover:opacity-90",

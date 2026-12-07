@@ -536,7 +536,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
         }
       />
 
-      <div className="space-y-4">
+      <div className="space-y-4 lg:space-y-6">
         {/* Kaldırılan bölümün eski adresinden gelindi (/panel/vergi → ?kaldirildi=vergi; src/lib/roles.ts RETIRED_PATHS) */}
         {removed ? <Notice tone="neutral" size="sm" live="polite" title={removed.title} text={removed.text} /> : null}
         {/* Günlük işler çalışmadıysa ya da hata verdiyse kırmızı şerit (yalnız canlıda; kendi başına yüklenir) */}
@@ -561,12 +561,14 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
         <DashboardChecklist month={taskMonth} state={taskState} tasks={tasks} />
 
         {/* 1. Metrikler (AkmanOS statistic-cards: rakam sayılır, yanında önceki aya göre rozet) */}
-        <div className={cn("grid grid-cols-2 gap-3 xl:grid-cols-4", KPI_LABELS)}>
+        <div className={cn("grid grid-cols-2 gap-3 lg:gap-6 xl:grid-cols-4", KPI_LABELS)}>
           {t ? (
             <>
               <StatBreakdown {...withComparison(netSalesBreakdown(model, d), { month: prevMonth, value: pt?.netSales, growth: g.netSales })}>
+                {/* Ekranın tek mor vurgusu: ayın cirosu (kit, DESIGN.md §2.1; sayfada ana eylem düğmesi yok) */}
                 <Stat
                   compact
+                  accent
                   icon={<Receipt />}
                   label="Net satış"
                   info={`${mk.report} ürün satışları ÷ (1 + KDV)${
@@ -689,8 +691,8 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
 
         {/* 2. Uyarılar + maliyet göstergesi. Yan yana yalnız geniş ekranda: 1024'te kenar çubuğuyla içerik ~750 px
             kalır, 5/12'lik maliyet kartı 270 px'e iner ve "ürün “Düşük kâr”" kutuları sözcük sözcük kırılırdı */}
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-          <div className="flex min-w-0 flex-col gap-4 xl:col-span-7">
+        <div className="grid grid-cols-1 gap-4 lg:gap-6 xl:grid-cols-12">
+          <div className="flex min-w-0 flex-col gap-4 lg:gap-6 xl:col-span-7">
             {stockAlert ? <StockAlertCard data={stockAlert} /> : null}
             {shownPayments ? (
               <DashboardPayments
@@ -721,7 +723,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
 
         {/* 3. Para nereye gitti + reçete/fatura karşılaştırması (yan yana xl'de: 1024'te kartlar 330 px'e iner) */}
         {t ? (
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:gap-6 xl:grid-cols-2">
             <WaterfallCard month={month} t={t} rows={waterfall} />
             <Card>
               <CardHeader
@@ -1097,7 +1099,7 @@ function CountLink({ href, value, label, tone }: { href: string; value: number; 
   return (
     <Link
       href={href}
-      className="group flex items-center justify-between gap-2 rounded-2xl bg-surface px-3.5 py-3 ring-1 ring-line transition-shadow outline-none hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-ink/30"
+      className="group flex items-center justify-between gap-2 rounded-2xl bg-surface px-3.5 py-3 ring-1 ring-line transition-shadow outline-none hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent/50"
     >
       <span className="min-w-0">
         <span className={cn("block text-2xl leading-7 font-semibold tracking-tight tabular", value ? (tone === "bad" ? "text-bad" : "text-warn") : "text-ink")}>

@@ -95,7 +95,7 @@ export function ToastIcon({ type }: { type: ToastIconType }) {
         aria-hidden="true"
         data-slot="toast-icon"
         data-type={type}
-        className={cn("relative grid size-9 shrink-0 place-items-center rounded-[11px]", TOAST_TILE[type])}
+        className={cn("relative grid size-9 shrink-0 place-items-center rounded-full", TOAST_TILE[type])}
       >
         <span data-slot="toast-glyph" className="grid place-items-center">
           <Glyph type={type} />

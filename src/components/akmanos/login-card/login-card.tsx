@@ -309,7 +309,7 @@ export function LoginCard({
                   checked={remember}
                   onChange={(event) => setRemember(event.target.checked)}
                   whileTap={reduceMotion ? undefined : { scale: 0.88 }}
-                  className="size-4 rounded accent-foreground"
+                  className="size-4 rounded accent-accent"
                 />
                 {LOGIN_REMEMBER_LABEL}
               </label>

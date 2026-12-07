@@ -157,12 +157,12 @@ export function StatBreakdown({
         aria-expanded={open}
         aria-label={`${title}: dökümü aç`}
         onClick={() => setOpen(true)}
-        className="peer absolute inset-0 cursor-pointer rounded-2xl transition-[background-color,box-shadow] hover:bg-ink/[0.025] hover:ring-1 hover:ring-ink/10 focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none active:bg-ink/[0.04]"
+        className="peer absolute inset-0 cursor-pointer rounded-card transition-[background-color,box-shadow] hover:bg-ink/[0.025] hover:ring-1 hover:ring-ink/10 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none active:bg-ink/[0.04] has-[+[data-accent]]:hover:bg-white/[0.06] has-[+[data-accent]]:hover:ring-white/25"
       />
       {children}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-5 right-3.5 flex items-center gap-0.5 text-xs leading-4 font-medium text-ink-mute transition-colors peer-hover:text-ink peer-focus-visible:text-ink"
+        className="pointer-events-none absolute top-5 right-3.5 flex items-center gap-0.5 text-xs leading-4 font-medium text-ink-mute transition-colors peer-hover:text-ink peer-focus-visible:text-ink in-has-[[data-accent]]:text-white/85 in-has-[[data-accent]]:peer-hover:text-white"
       >
         Döküm
         <ChevronRight size={14} className="-mr-1" />

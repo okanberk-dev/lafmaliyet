@@ -1409,7 +1409,8 @@ export function Findings({ items, scopeBadge = null }: { items: FindingItem[]; /
               <p className="mb-2 text-[13px] font-semibold text-ink-soft">
                 {sec} <span className="font-normal text-ink-mute tabular">· {num(secList.length)}</span>
               </p>
-              <ul className="flex flex-col rounded-2xl bg-surface p-1.5 ring-1 ring-line">
+              {/* Telefonda çerçevesiz (kartın içinde ikinci kutu metni ~185 px'e daraltırdı); satırların üzerine gelme boşluğu kalır */}
+              <ul className="flex flex-col rounded-2xl bg-surface p-1.5 ring-1 ring-line max-sm:-mx-1.5 max-sm:bg-transparent max-sm:ring-0">
                 <AnimatePresence initial={false} mode="popLayout">
                   {secList.map((i) => (
                     <motion.li

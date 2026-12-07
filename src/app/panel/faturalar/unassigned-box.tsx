@@ -27,6 +27,9 @@ export function UnassignedBox({ box, options }: { box: BoxData; options: { value
   const [pending, start] = useActionTransition();
   const [asDefault, setAsDefault] = useState(true);
   const [confirmAll, setConfirmAll] = useState(false);
+  // Telefonda ilk üç tedarikçi; gerisi "Tümünü göster"le (29 satırlık liste özeti ve faturaları sayfanın çok altına itiyordu)
+  const [expanded, setExpanded] = useState(false);
+  const PHONE_ROWS = 3;
   const label = (v: string) => options.find((o) => o.value === v)?.label ?? v;
   const suggestedGroups = box.groups.filter((g) => g.suggestion);
   const suggestedShown = suggestedGroups.reduce((a, g) => a + g.ids.length, 0);
@@ -62,12 +65,15 @@ export function UnassignedBox({ box, options }: { box: BoxData; options: { value
       <CardContent className="space-y-3 px-3 sm:px-5">
         <Checkbox checked={asDefault} onChange={(e) => setAsDefault(e.target.checked)} label="Seçilen şube tedarikçinin varsayılanı da olsun (yeni faturaları oraya gelir)" />
         <ul className="divide-y divide-line-strong/70" aria-busy={pending || undefined}>
-          {box.groups.map((g) => {
+          {box.groups.map((g, gi) => {
             const s = g.suggestion;
             const first = g.invoices[g.invoices.length - 1];
             const last = g.invoices[0];
             return (
-              <li key={`${g.supplier}|${g.ids[0]}`} className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 py-3", pending && "opacity-60")}>
+              <li
+                key={`${g.supplier}|${g.ids[0]}`}
+                className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 py-3", pending && "opacity-60", !expanded && gi >= PHONE_ROWS && "max-sm:hidden")}
+              >
                 <span className="min-w-0 flex-1 basis-56">
                   <span className="block font-medium text-ink">{splitSupplier(g.supplier).base}</span>
                   <span className="block text-[13px] text-ink-mute tabular">
@@ -113,6 +119,16 @@ export function UnassignedBox({ box, options }: { box: BoxData; options: { value
             );
           })}
         </ul>
+        {box.groups.length > PHONE_ROWS ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((x) => !x)}
+            className="flex min-h-11 w-full cursor-pointer items-center justify-center rounded-full px-3 text-[13px] font-medium text-ink-mute ring-1 ring-line transition-colors ring-inset hover:bg-sunken hover:text-ink sm:hidden"
+          >
+            {expanded ? "Daha az göster" : `Tümünü göster (${num(box.groups.length)} tedarikçi)`}
+          </button>
+        ) : null}
         {box.groups.reduce((a, g) => a + g.ids.length, 0) < box.count ? (
           <p className="text-[13px] text-ink-mute">Kalanlar bunlar bitince görünür; listede “Şubesi seçilmemiş” süzgecinden de seçebilirsiniz.</p>
         ) : null}

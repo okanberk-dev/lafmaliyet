@@ -41,7 +41,7 @@ export function DashboardPayments({ items, note, noteHref, className }: { items:
   const noteLine = note ? (
     <p className="px-1 text-[13px] leading-5 text-ink-mute">
       {noteHref ? (
-        <Link href={noteHref} className="rounded underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none">
+        <Link href={noteHref} className="rounded underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none">
           {note}
         </Link>
       ) : (
@@ -85,7 +85,7 @@ export function DashboardPayments({ items, note, noteHref, className }: { items:
               // Telefonda başlık tüm genişliği kullanır; tutar ve "Ödendi" alt satırda (başparmak hizasında)
               <li key={itemKey(i)} className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 rounded-2xl bg-surface p-3 ring-1 ring-line sm:grid-cols-[auto_minmax(0,1fr)_auto]">
                 <DateTile date={i.dueDate} daysLeft={i.daysLeft} />
-                <Link href="/panel/hatirlaticilar" className="min-w-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ink/30">
+                <Link href="/panel/hatirlaticilar" className="min-w-0 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
                   <span className="block text-[15px] leading-5 font-semibold tracking-[-0.01em] text-pretty break-words text-ink">{i.title}</span>
                   <DotList className="mt-1 text-[13px] leading-5">
                     <span className={cn("inline-flex items-center gap-1.5 font-medium", u.text)}>

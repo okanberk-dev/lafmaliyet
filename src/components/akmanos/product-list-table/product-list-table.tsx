@@ -121,7 +121,7 @@ function SelectCheckbox({
       onChange={onChange}
       disabled={disabled}
       aria-label={label}
-      className="size-4 shrink-0 rounded border-border accent-foreground disabled:opacity-40"
+      className="size-4 shrink-0 rounded border-border accent-accent disabled:opacity-40"
     />
   );
 }

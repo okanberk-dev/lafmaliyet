@@ -342,7 +342,7 @@ export function TodoListPanel({
         aria-expanded={currentOpen}
         aria-controls={contentId}
         onClick={() => setOpen(!currentOpen)}
-        className="group flex h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-foreground/30"
+        className="group flex h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
       >
         <TodoHeaderIcon complete={allComplete} />
         <h3 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
@@ -489,7 +489,7 @@ export function TodoList() {
         <button
           type="button"
           onClick={() => setRun((value) => value + 1)}
-          className="absolute bottom-0 left-0 inline-flex h-9 min-h-9 items-center gap-1.5 rounded-xl bg-chart-metric-bg px-3 text-xs font-medium text-chart-muted outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/30"
+          className="absolute bottom-0 left-0 inline-flex h-9 min-h-9 items-center gap-1.5 rounded-xl bg-chart-metric-bg px-3 text-xs font-medium text-chart-muted outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/50"
         >
           <Icon icon={RotateCcw} size={12} />
           Replay

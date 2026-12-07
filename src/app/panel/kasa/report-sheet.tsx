@@ -191,7 +191,7 @@ function Details({ summary, children }: { summary: string; children: ReactNode }
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left text-[13px] outline-none hover:bg-ink/[0.03] focus-visible:ring-2 focus-visible:ring-ink/25"
+        className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left text-[13px] outline-none hover:bg-ink/[0.03] focus-visible:ring-2 focus-visible:ring-accent/50"
       >
         <span className="font-semibold text-ink-soft">
           Ayrıntılar

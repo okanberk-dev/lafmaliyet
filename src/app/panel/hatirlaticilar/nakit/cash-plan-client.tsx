@@ -113,7 +113,7 @@ export function CashPlanClient({
       ) : (
         <>
           {/* Karolar: telefonda 2×2, md'de 4 sütun (Ödemeler'in karolarıyla aynı ızgara) */}
-          <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+          <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 lg:mb-6 lg:gap-6">
             {flow ? (
               <Stat
                 compact
@@ -207,7 +207,7 @@ export function CashPlanClient({
             <Notice tone="good" live="polite" className="mb-4" title="6 hafta boyunca para yetiyor" text={`En sıkışık gün ${dayMonthTR(lowest.date)}: ${tl(lowest.value)}.`} />
           ) : null}
 
-          <div className="grid gap-4 xl:grid-cols-12 xl:items-start">
+          <div className="grid gap-4 lg:gap-6 xl:grid-cols-12 xl:items-start">
             <Weeks plan={plan} shared={flow?.shared ?? null} className="xl:col-span-8" />
             <div className="space-y-4 xl:col-span-4">
               <Card>
@@ -357,7 +357,7 @@ function WeekRow({
   const incoming = w.lines.filter((l) => l.direction === "in");
   return (
     <li className="rounded-2xl bg-surface ring-1 ring-line">
-      <button type="button" aria-expanded={open} aria-controls={panelId} onClick={onToggle} className="flex min-h-11 w-full cursor-pointer flex-col gap-2 rounded-2xl p-3 text-left focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none sm:p-4">
+      <button type="button" aria-expanded={open} aria-controls={panelId} onClick={onToggle} className="flex min-h-11 w-full cursor-pointer flex-col gap-2 rounded-2xl p-3 text-left focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none sm:p-4">
         <span className="flex items-center gap-3">
           <span className="min-w-0 flex-1 text-[15px] leading-5 font-semibold text-ink">
             {weekTitle(w.index)} <span className="font-normal text-ink-mute">· {rangeText(w.from, w.to)}</span>
@@ -432,7 +432,7 @@ function PlanLineRow({ line: l, today }: { line: PlanLine; today: string }) {
   const shownDetail = l.detail && !l.estimated ? l.detail : null;
   const tipDetail = l.detail && l.estimated ? l.detail : null;
   const title = l.href ? (
-    <Link href={l.href} className="rounded outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ink/30">
+    <Link href={l.href} className="rounded outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/50">
       {l.title}
     </Link>
   ) : (

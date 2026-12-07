@@ -85,9 +85,9 @@ test("notice.tsx: ekran okuyucu öneki, rol kuralı, kutunun mürekkebi bad-ink 
   assert.doesNotMatch(src, /(?<![\w:-])text-(bad|warn)(?![\w-])/);
   // Yeni jetonlar tanımlı
   const css = read("src/app/globals.css");
-  assert.match(css, /--color-bad-ink: #b91c1c;/);
-  assert.match(css, /--color-warn-ink: #9a3412;/);
-  assert.match(css, /--color-note: rgb\(23 23 23 \/ 0\.045\);/);
+  assert.match(css, /--color-bad-ink: #a8102f;/);
+  assert.match(css, /--color-warn-ink: #6b4600;/);
+  assert.match(css, /--color-note: rgb\(13 16 18 \/ 0\.045\);/);
   // Ölçüm ve bekçi için kökte veri öznitelikleri
   assert.match(src, /data-notice=\{tone\} data-risk=\{risk\}/);
 });

@@ -2,7 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { tryAction } from "@/components/ui/action-error";
@@ -12,6 +12,7 @@ import { fold, useQueryState } from "@/components/ui/filters";
 import { Checkbox, Field, Input, NumberInput, Select } from "@/components/ui/form";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { ToggleRow } from "@/components/ui/toggle-row";
+import { isNextSubmit, useWizard, WizardLayout, WizardPanel, WizardSummary, type WizardStep } from "@/components/ui/wizard";
 import { parseNumberTR } from "@/lib/calc/expr";
 import type { Size } from "@/lib/calc/types";
 import { SIZE_LABELS, SIZES } from "@/lib/constants";
@@ -119,8 +120,11 @@ interface SiteProblem {
 }
 
 /**
- * Yeni ürün penceresi. Her açılışta temiz başlar (açılınca bağlanır). Enter oluşturur, Esc kapatır.
- * Aynı ad + boyda ürün varsa daha göndermeden uyarır; kopyalanan ürünün fiyatı ve kategorisi öneri olarak gelir.
+ * Yeni ürün penceresi, kitin sihirbazı (components/ui/wizard): 1 Ürün (ad, kategori, reçete kopyası) · 2 Fiyat ve şube
+ * (boy, fiyat, şubeler, müşteri menüsü). Yanda canlı özet ve zorunlu alan sayacı. Her açılışta temiz başlar (açılınca
+ * bağlanır). Enter bir sonraki adıma geçer, son adımda oluşturur; oluşturma düğmesi her adımdan basılır, eksik alanın
+ * adımına götürür. Esc kapatır. Aynı ad + boyda ürün varsa daha göndermeden uyarır (adın ve boyun altında); kopyalanan
+ * ürünün fiyatı ve kategorisi öneri olarak gelir.
  *
  * "Sitede de satılsın" (site bağı kuruluysa ve site kalem açma ucunu duyurduysa; varsayılan açık): ürün laffogato.net
  * menüsünde de açılır ve bu ürüne bağlanır (createProductOnSite). Fiyat sitenin alanlarında (M ya da tek, isteğe bağlı
@@ -155,6 +159,7 @@ export function NewProductDialog({
   const formId = useId();
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState(initialName);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [size, setSize] = useState<Size>("M");
   const [categoryId, setCategoryId] = useState<number>(initialCategory ?? categories[0]?.id ?? 0);
   const [categoryTouched, setCategoryTouched] = useState(initialCategory !== undefined);
@@ -205,6 +210,24 @@ export function NewProductDialog({
   const siteDuplicate = siteMode && !locked && site ? siteNameTaken(effectiveSiteName, site.items) : null;
   // Kopyasız yeni ürünün zayi oranı: kategorideki en sık oran (sunucu da aynı kuralla yazar)
   const categoryFire = categoryFireDefault(products.filter((p) => p.categoryId === categoryId));
+  const duplicateText = duplicate ? `“${duplicate.name} · ${duplicate.size}” zaten var. Başka bir boy seçin ya da adı değiştirin.` : undefined;
+
+  const hasBranches = branches !== null;
+  const steps = useMemo<WizardStep[]>(
+    () => [
+      { id: "urun", title: "Ürün" },
+      { id: "satis", title: hasBranches ? "Fiyat ve şube" : "Fiyat" },
+    ],
+    [hasBranches],
+  );
+  const wizard = useWizard(steps);
+  // Özetin sayacı: yalnız zorunlu alanlar (şubeler verildiyse, sitenin adı ve kategorisi müşteri menüsü açıkken)
+  const required = [
+    Boolean(name.trim()),
+    Boolean(price.trim()) && parseNumberTR(price) !== null,
+    ...(branches ? [selected.length > 0] : []),
+    ...(siteMode ? [Boolean(effectiveSiteName.trim()), Boolean(categoryKey)] : []),
+  ];
 
   function pickCopy(value: string) {
     setCopyFrom(value);
@@ -218,22 +241,22 @@ export function NewProductDialog({
     const p = parseNumberTR(price);
     if (p === null || !validSitePrice(toMinor(p))) {
       setPriceError("Geçerli bir fiyat girin (ör. 185 ya da 185,50)");
-      document.getElementById("np-price")?.focus();
+      wizard.reveal("np-price");
       return;
     }
     if (lParsed === null || (lParsed > 0 && !validSitePrice(toMinor(lParsed)))) {
       setPriceLError("Geçerli bir L fiyatı girin ya da boş bırakın");
-      document.getElementById("np-price-l")?.focus();
+      wizard.reveal("np-price-l");
       return;
     }
     if (!effectiveSiteName.trim()) {
       setSiteError({ field: "name", text: "Sitedeki adı yazın" });
-      document.getElementById("np-site-name")?.focus();
+      wizard.reveal("np-site-name");
       return;
     }
     if (!categoryKey) {
       setSiteError({ field: "category", text: "Sitenin kategorisini seçin" });
-      document.getElementById("np-site-cat")?.focus();
+      wizard.reveal("np-site-cat");
       return;
     }
     if (duplicate || siteDuplicate) return;
@@ -289,19 +312,28 @@ export function NewProductDialog({
     );
   }
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
+    if (!name.trim()) {
+      setNameError("Ürünün adını yazın");
+      wizard.reveal("np-name");
+      return;
+    }
+    // İleri: ilk adımda yalnız ad zorunlu (aynı ad + boy uyarısı boy seçilince ikinci adımda da yazar)
+    if (isNextSubmit(e)) return wizard.next();
+    // Az önce adım değişti: çift dokunuşun ikincisi bitirmeye düştü
+    if (wizard.settling()) return;
     if (branches && !selected.length) {
       setBranchError(NEW_PRODUCT_BRANCHES_REQUIRED);
-      document.getElementById(`np-branch-${branches.branches[0]?.id ?? ""}`)?.focus();
+      wizard.reveal(`np-branch-${branches.branches[0]?.id ?? ""}`);
       return;
     }
     if (siteMode) return submitSite();
     const p = parseNumberTR(price);
     if (p === null || p < 0) {
       setPriceError("Geçerli bir fiyat girin (ör. 185 ya da 185,50)");
-      document.getElementById("np-price")?.focus();
+      wizard.reveal("np-price");
       return;
     }
     if (duplicate) return;
@@ -351,7 +383,7 @@ export function NewProductDialog({
     </Field>
   );
   const sizeField = (
-    <Field label={siteMode ? "Paneldeki boy" : "Boy"} htmlFor="np-size" hint={twoSizes ? "L fiyatı yazıldı: panelde M ve L iki boy açılır" : undefined}>
+    <Field label={siteMode ? "Paneldeki boy" : "Boy"} htmlFor="np-size" error={duplicateText} hint={twoSizes ? "L fiyatı yazıldı: panelde M ve L iki boy açılır" : undefined}>
       {twoSizes ? (
         <Select id="np-size" value="ML" disabled>
           <option value="ML">M ve L — iki boy</option>
@@ -375,222 +407,252 @@ export function NewProductDialog({
       onClose={close}
       title="Yeni ürün"
       description="Ürünü oluşturduktan sonra reçete kartına malzemeleri eklersiniz."
+      size="xl"
       footer={
         <>
-          <Button variant="ghost" onClick={close} disabled={busy && siteMode}>
-            Vazgeç
+          <Button variant="ghost" onClick={wizard.first ? close : wizard.back} disabled={busy && siteMode} className="max-sm:h-11">
+            {wizard.first ? "Vazgeç" : "Geri"}
           </Button>
-          <Button type="submit" form={formId} disabled={busy || !!duplicate || !!siteDuplicate}>
+          {/* İleri önce gelir: formun varsayılan düğmesi, Enter bir sonraki adıma geçer */}
+          {wizard.last ? null : (
+            <Button type="submit" form={formId} value="next" variant="secondary" disabled={busy} className="max-sm:h-11 max-sm:flex-1">
+              İleri
+            </Button>
+          )}
+          <Button type="submit" form={formId} value="finish" disabled={busy || !!duplicate || !!siteDuplicate} className="max-sm:h-11 max-sm:flex-1">
             {submitText}
           </Button>
         </>
       }
     >
-      <form id={formId} onSubmit={submit} className="space-y-4 pb-3" noValidate>
-        <Field
-          label="Ürün adı"
-          htmlFor="np-name"
-          error={duplicate ? `“${duplicate.name} · ${duplicate.size}” zaten var. Başka bir boy seçin ya da adı değiştirin.` : undefined}
-        >
-          <Input
-            id="np-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            maxLength={120}
-            placeholder="ör. Caramel Biscoff Latte"
-            aria-invalid={duplicate ? true : undefined}
-            data-autofocus="always"
-          />
-        </Field>
-        {siteMode ? null : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {sizeField}
-            {priceField}
-          </div>
-        )}
-        <Field label="Kategori" htmlFor="np-cat" hint={copyFrom ? undefined : newProductFireHint(categoryFire)}>
-          <Select
-            id="np-cat"
-            value={categoryId}
-            onChange={(e) => {
-              setCategoryId(Number(e.target.value));
-              setCategoryTouched(true);
-            }}
-          >
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field
-          label="Reçeteyi şu üründen kopyala (isteğe bağlı)"
-          hint={
-            twoSizes
-              ? "Seçilen ürünün malzemeleri iki boya da kopyalanır; L'yi kartında ayarlarsınız."
-              : "Benzer bir ürünün malzemeleri, özel fire oranı ve notu hazır gelir; sonra değiştirirsiniz. Fiyat boşsa o ürünün fiyatı yazılır."
+      <form id={formId} onSubmit={submit} className="pb-3" noValidate>
+        <WizardLayout
+          wizard={wizard}
+          steps={steps}
+          summary={
+            <WizardSummary
+              rows={[
+                { label: "Ad", value: name.trim() },
+                { label: "Kategori", value: categories.find((c) => c.id === categoryId)?.name },
+                { label: "Reçete", value: copyFrom ? `${products.find((p) => String(p.id) === copyFrom)?.label ?? ""} kopyası` : "Boş" },
+                { label: "Boy", value: twoSizes ? "M ve L" : size },
+                { label: "Fiyat", value: price.trim() ? `${price.trim()}${twoSizes ? ` / ${priceL.trim()}` : ""} ₺` : "" },
+                ...(branches ? [{ label: "Şubeler", value: branches.branches.filter((b) => selected.includes(b.id)).map((b) => b.name).join(", ") }] : []),
+                ...(siteCategories ? [{ label: "Müşteri menüsü", value: onSite ? "Açık" : "Kapalı" }] : []),
+                ...(siteMode ? [{ label: "Sitedeki ad", value: effectiveSiteName.trim() }] : []),
+              ]}
+              filled={required.filter(Boolean).length}
+              total={required.length}
+            />
           }
-          htmlFor="np-copy"
         >
-          <Select id="np-copy" value={copyFrom} onChange={(e) => pickCopy(e.target.value)}>
-            <option value="">Boş reçete</option>
-            {groups.map((g) => (
-              <optgroup key={g.key} label={g.label}>
-                {g.items.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                    {p.active === false ? " (pasif)" : ""}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </Select>
-        </Field>
-
-        {branches ? (
-          <Field
-            label="Hangi şubede satılacak"
-            error={branchError}
-            hint={selected.length ? "Ürün seçilen şubelerin menüsüne girer; şubeleri sonra ürün kartından değiştirirsiniz." : "En az bir şube seçin."}
-          >
-            <div className="flex flex-wrap gap-x-5 gap-y-1" role="group" aria-label="Hangi şubede satılacak">
-              {branches.branches.map((b) => (
-                <Checkbox
-                  key={b.id}
-                  id={`np-branch-${b.id}`}
-                  label={b.name}
-                  checked={selected.includes(b.id)}
-                  disabled={busy || locked}
-                  onChange={(e) => {
-                    const on = e.target.checked;
-                    setSelected((cur) => (on ? branches.branches.filter((x) => x.id === b.id || cur.includes(x.id)).map((x) => x.id) : cur.filter((x) => x !== b.id)));
-                    setBranchError(null);
-                  }}
-                />
-              ))}
-            </div>
-          </Field>
-        ) : null}
-        {choice?.kind === "blocked" ? <p className="text-xs leading-5 text-ink-mute">{choice.reason}</p> : null}
-        {site?.option.kind === "unsupported" && choice?.kind !== "hidden" ? <p className="text-xs leading-5 text-ink-mute">{SITE_CREATE_UNSUPPORTED}</p> : null}
-        {site?.option.kind === "other-branch" ? <p className="text-xs leading-5 text-ink-mute">{otherBranchMessage(site.option.homeName)}</p> : null}
-        {site?.option.kind === "available" && (choice === null || choice.kind === "available") ? (
-          <ToggleRow
-            title={siteCreateLabel(face ?? site.option.homeName)}
-            description={`laffogato.net menüsünde de açılır ve bu ürüne bağlanır. ${siteCreateKasaNote(face ?? site.option.homeName)}${
-              branches && onSite && choice?.kind === "available" && selected.some((id) => !choice.siteBranches.includes(id))
-                ? " Siteye bağlı ürünün şubeleri sitenin durumunu izler: öbür seçilen şubeler eklenmez."
-                : ""
-            }`}
-            checked={onSite}
-            onChange={(v) => {
-              setOnSite(v);
-              setPriceError(null);
-            }}
-            label="Müşteri menüsünde de göster"
-            onText="Açık"
-            offText="Kapalı"
-            disabled={busy || locked}
-          />
-        ) : null}
-        {siteMode && siteCategories ? (
-          <fieldset className="space-y-4 rounded-2xl bg-surface p-4 ring-1 ring-line" disabled={busy}>
-            <legend className="sr-only">Sitedeki bilgiler</legend>
-            <Field
-              label="Sitedeki ad"
-              htmlFor="np-site-name"
-              error={
-                siteDuplicate ? (
-                  <>
-                    {duplicateMessage(siteDuplicate.name)} <NoticeLink href={SITE_ONLY_HREF}>Site menüsü</NoticeLink>
-                  </>
-                ) : siteError?.field === "name" ? (
-                  siteError.text
-                ) : undefined
-              }
-              hint={locked ? "İlk istekle aynı kalır (aynı ürün ikinci kez açılmasın)" : "Uygulamada, webde ve kasalarda görünen ad; panelin adı varsayılan"}
-            >
+          <WizardPanel id="urun" title="Ürün" active={wizard.step.id === "urun"} className="space-y-4">
+            <Field label="Ürün adı" htmlFor="np-name" error={duplicateText ?? nameError}>
               <Input
-                id="np-site-name"
-                value={effectiveSiteName}
+                id="np-name"
+                value={name}
                 onChange={(e) => {
-                  setSiteName(e.target.value);
-                  setSiteNameTouched(true);
-                  setSiteError(null);
-                  setProblem(null);
+                  setName(e.target.value);
+                  setNameError(null);
                 }}
                 required
-                maxLength={SITE_ITEM_NAME_MAX}
-                disabled={locked}
-                aria-invalid={siteDuplicate || siteError?.field === "name" ? true : undefined}
+                maxLength={120}
+                placeholder="ör. Caramel Biscoff Latte"
+                aria-invalid={duplicate || nameError ? true : undefined}
+                data-autofocus="always"
               />
             </Field>
-            <Field label="Sitenin kategorisi" htmlFor="np-site-cat" error={siteError?.field === "category" ? siteError.text : undefined}>
+            <Field label="Kategori" htmlFor="np-cat" hint={copyFrom ? undefined : newProductFireHint(categoryFire)}>
               <Select
-                id="np-site-cat"
-                value={categoryKey}
+                id="np-cat"
+                value={categoryId}
                 onChange={(e) => {
-                  setCategoryKey(e.target.value);
-                  setSiteError(null);
+                  setCategoryId(Number(e.target.value));
+                  setCategoryTouched(true);
                 }}
-                disabled={locked}
-                aria-invalid={siteError?.field === "category" ? true : undefined}
               >
-                {categoryKey ? null : <option value="">Kategori seçin</option>}
-                {siteCategories.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.label}
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
                   </option>
                 ))}
               </Select>
             </Field>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {priceField}
-              <Field label="L fiyatı (isteğe bağlı)" htmlFor="np-price-l" error={priceLError} hint="Boşsa ürün tek fiyatlı">
-                <div className="relative">
-                  <NumberInput
-                    id="np-price-l"
-                    value={priceL}
-                    onChange={(e) => {
-                      setPriceL(e.target.value);
-                      setPriceLError(null);
-                    }}
-                    placeholder="ör. 205"
-                    disabled={locked}
-                    aria-invalid={priceLError ? true : undefined}
-                    className="cell-input pr-7"
-                  />
-                  <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-ink-mute">₺</span>
+            <Field
+              label="Reçeteyi şu üründen kopyala (isteğe bağlı)"
+              hint={
+                twoSizes
+                  ? "Seçilen ürünün malzemeleri iki boya da kopyalanır; L'yi kartında ayarlarsınız."
+                  : "Benzer bir ürünün malzemeleri, özel fire oranı ve notu hazır gelir; sonra değiştirirsiniz. Fiyat boşsa o ürünün fiyatı yazılır."
+              }
+              htmlFor="np-copy"
+            >
+              <Select id="np-copy" value={copyFrom} onChange={(e) => pickCopy(e.target.value)}>
+                <option value="">Boş reçete</option>
+                {groups.map((g) => (
+                  <optgroup key={g.key} label={g.label}>
+                    {g.items.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                        {p.active === false ? " (pasif)" : ""}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </Select>
+            </Field>
+          </WizardPanel>
+          <WizardPanel id="satis" title={steps[1]!.title} active={wizard.step.id === "satis"} className="space-y-4">
+            {siteMode ? null : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {sizeField}
+                {priceField}
+              </div>
+            )}
+            {branches ? (
+              <Field
+                label="Hangi şubede satılacak"
+                error={branchError}
+                hint={selected.length ? "Ürün seçilen şubelerin menüsüne girer; şubeleri sonra ürün kartından değiştirirsiniz." : "En az bir şube seçin."}
+              >
+                <div className="flex flex-wrap gap-x-5 gap-y-1" role="group" aria-label="Hangi şubede satılacak">
+                  {branches.branches.map((b) => (
+                    <Checkbox
+                      key={b.id}
+                      id={`np-branch-${b.id}`}
+                      label={b.name}
+                      checked={selected.includes(b.id)}
+                      disabled={busy || locked}
+                      onChange={(e) => {
+                        const on = e.target.checked;
+                        setSelected((cur) => (on ? branches.branches.filter((x) => x.id === b.id || cur.includes(x.id)).map((x) => x.id) : cur.filter((x) => x !== b.id)));
+                        setBranchError(null);
+                      }}
+                    />
+                  ))}
                 </div>
               </Field>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {sizeField}
-              <Field label="KDV" htmlFor="np-tax">
-                <Select id="np-tax" value={tax} onChange={(e) => setTax(e.target.value)} disabled={locked}>
-                  {SITE_TAX_CHOICES.map((v) => (
-                    <option key={v ?? "varsayilan"} value={v === null ? "" : String(v)}>
-                      {v === null ? "Menünün varsayılanı" : `%${v}`}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-            <Checkbox label="Menüde hemen görünsün" checked={onMenu} onChange={(e) => setOnMenu(e.target.checked)} disabled={locked} />
-          </fieldset>
-        ) : null}
-        {problem ? (
-          <Notice
-            tone={problem.tone}
-            size="sm"
-            live="assertive"
-            title={problem.title}
-            text={problem.message}
-            action={problem.recover ? <NoticeLink href={SITE_ONLY_HREF}>Site menüsü › Yalnız sitede</NoticeLink> : undefined}
-          />
-        ) : null}
+            ) : null}
+            {choice?.kind === "blocked" ? <p className="text-xs leading-5 text-ink-mute">{choice.reason}</p> : null}
+            {site?.option.kind === "unsupported" && choice?.kind !== "hidden" ? <p className="text-xs leading-5 text-ink-mute">{SITE_CREATE_UNSUPPORTED}</p> : null}
+            {site?.option.kind === "other-branch" ? <p className="text-xs leading-5 text-ink-mute">{otherBranchMessage(site.option.homeName)}</p> : null}
+            {site?.option.kind === "available" && (choice === null || choice.kind === "available") ? (
+              <ToggleRow
+                title={siteCreateLabel(face ?? site.option.homeName)}
+                description={`laffogato.net menüsünde de açılır ve bu ürüne bağlanır. ${siteCreateKasaNote(face ?? site.option.homeName)}${
+                  branches && onSite && choice?.kind === "available" && selected.some((id) => !choice.siteBranches.includes(id))
+                    ? " Siteye bağlı ürünün şubeleri sitenin durumunu izler: öbür seçilen şubeler eklenmez."
+                    : ""
+                }`}
+                checked={onSite}
+                onChange={(v) => {
+                  setOnSite(v);
+                  setPriceError(null);
+                }}
+                label="Müşteri menüsünde de göster"
+                onText="Açık"
+                offText="Kapalı"
+                disabled={busy || locked}
+              />
+            ) : null}
+            {siteMode && siteCategories ? (
+              <fieldset className="space-y-4 rounded-2xl bg-surface p-4 ring-1 ring-line" disabled={busy}>
+                <legend className="sr-only">Sitedeki bilgiler</legend>
+                <Field
+                  label="Sitedeki ad"
+                  htmlFor="np-site-name"
+                  error={
+                    siteDuplicate ? (
+                      <>
+                        {duplicateMessage(siteDuplicate.name)} <NoticeLink href={SITE_ONLY_HREF}>Site menüsü</NoticeLink>
+                      </>
+                    ) : siteError?.field === "name" ? (
+                      siteError.text
+                    ) : undefined
+                  }
+                  hint={locked ? "İlk istekle aynı kalır (aynı ürün ikinci kez açılmasın)" : "Uygulamada, webde ve kasalarda görünen ad; panelin adı varsayılan"}
+                >
+                  <Input
+                    id="np-site-name"
+                    value={effectiveSiteName}
+                    onChange={(e) => {
+                      setSiteName(e.target.value);
+                      setSiteNameTouched(true);
+                      setSiteError(null);
+                      setProblem(null);
+                    }}
+                    required
+                    maxLength={SITE_ITEM_NAME_MAX}
+                    disabled={locked}
+                    aria-invalid={siteDuplicate || siteError?.field === "name" ? true : undefined}
+                  />
+                </Field>
+                <Field label="Sitenin kategorisi" htmlFor="np-site-cat" error={siteError?.field === "category" ? siteError.text : undefined}>
+                  <Select
+                    id="np-site-cat"
+                    value={categoryKey}
+                    onChange={(e) => {
+                      setCategoryKey(e.target.value);
+                      setSiteError(null);
+                    }}
+                    disabled={locked}
+                    aria-invalid={siteError?.field === "category" ? true : undefined}
+                  >
+                    {categoryKey ? null : <option value="">Kategori seçin</option>}
+                    {siteCategories.map((c) => (
+                      <option key={c.key} value={c.key}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {priceField}
+                  <Field label="L fiyatı (isteğe bağlı)" htmlFor="np-price-l" error={priceLError} hint="Boşsa ürün tek fiyatlı">
+                    <div className="relative">
+                      <NumberInput
+                        id="np-price-l"
+                        value={priceL}
+                        onChange={(e) => {
+                          setPriceL(e.target.value);
+                          setPriceLError(null);
+                        }}
+                        placeholder="ör. 205"
+                        disabled={locked}
+                        aria-invalid={priceLError ? true : undefined}
+                        className="cell-input pr-7"
+                      />
+                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-ink-mute">₺</span>
+                    </div>
+                  </Field>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {sizeField}
+                  <Field label="KDV" htmlFor="np-tax">
+                    <Select id="np-tax" value={tax} onChange={(e) => setTax(e.target.value)} disabled={locked}>
+                      {SITE_TAX_CHOICES.map((v) => (
+                        <option key={v ?? "varsayilan"} value={v === null ? "" : String(v)}>
+                          {v === null ? "Menünün varsayılanı" : `%${v}`}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+                <Checkbox label="Menüde hemen görünsün" checked={onMenu} onChange={(e) => setOnMenu(e.target.checked)} disabled={locked} />
+              </fieldset>
+            ) : null}
+          </WizardPanel>
+            {problem ? (
+              <Notice
+                tone={problem.tone}
+                size="sm"
+                live="assertive"
+                title={problem.title}
+                text={problem.message}
+                action={problem.recover ? <NoticeLink href={SITE_ONLY_HREF}>Site menüsü › Yalnız sitede</NoticeLink> : undefined}
+              />
+            ) : null}
+        </WizardLayout>
       </form>
     </Dialog>
   );

@@ -2,35 +2,35 @@
  * Arc foundation (https://uiarc.dev/r/arc-foundation.json, ücretsiz katman), panele uyarlandı:
  * - Belirteçler :root yerine yalnız `.arc` sınıfının içinde: Arc bileşeni `.arc` kabına sarılır (src/components/panel/arc-charts.tsx),
  *   Tailwind'in aynı adlı değişkenleri (--text-*, --ease-in-out, --font-display) sayfanın geri kalanında değişmez.
- * - Değerler AkmanOS açık temasından (globals.css, docs/TASARIM.md §1): beyaz zemin, #171717 mürekkep, siyah vurgu,
- *   grafik serileri SERIES (mavi, turuncu, yeşil) + mor. Koyu tema ve vurgu rengi seçimi yok.
- * - Klavye odağının çizgisi yalnız `.arc` içinde (Arc'ın küresel kuralı panelin ring-ink/30 odağını ezmesin).
+ * - Renkler panelin belirteçlerine bağlı (globals.css, docs/TASARIM.md §1, AsilPOS kiti): kart zemini, mürekkep, ızgara,
+ *   seriler --viz-1..4 (turuncu ciro, mürekkep gider, yeşil kâr), çubuklar turuncu (AsilPOS). Koyu temada aynı adlar koyu değerleri verir.
+ * - Klavye odağının çizgisi yalnız `.arc` içinde, panelin odağıyla aynı (turuncu, %50).
  */
 .arc {
   color-scheme: light;
-  --background: #ffffff;
-  --surface: #ffffff;
-  --surface-raised: #ffffff;
-  --surface-muted: #f4f4f5;
-  --foreground: #171717;
-  --text-secondary: #3f3f46;
-  --text-muted: #6b6b74;
-  --border: #e4e4e7;
-  --border-subtle: #f4f4f5;
-  --border-strong: #d4d4d8;
-  --accent: #171717;
-  --accent-strong: #0a0a0a;
-  --accent-subtle: rgb(23 23 23 / 0.08);
-  --accent-foreground: #ffffff;
+  --background: var(--color-card);
+  --surface: var(--color-card);
+  --surface-raised: var(--color-surface);
+  --surface-muted: var(--color-sunken);
+  --foreground: var(--color-ink);
+  --text-secondary: var(--color-ink-soft);
+  --text-muted: var(--color-ink-mute);
+  --border: var(--viz-grid);
+  --border-subtle: var(--color-line);
+  --border-strong: var(--viz-axis);
+  --accent: var(--viz-1);
+  --accent-strong: var(--color-accent-ink);
+  --accent-subtle: var(--viz-cursor);
+  --accent-foreground: var(--color-on-accent);
   --focus-ring: transparent;
-  --success: #3f6212;
-  --warning: #c2410c;
-  --danger: #dc2626;
-  --info: #2563eb;
-  --series-1: #2563eb;
-  --series-2: #e8590c;
-  --series-3: #16a34a;
-  --series-4: #9333ea;
+  --success: var(--color-good);
+  --warning: var(--color-warn);
+  --danger: var(--color-bad);
+  --info: var(--color-info);
+  --series-1: var(--viz-1);
+  --series-2: var(--viz-2);
+  --series-3: var(--viz-3);
+  --series-4: var(--viz-4);
   --shadow-resting: 0 1px 2px rgb(0 0 0 / 0.04);
   --shadow-raised: 0 4px 14px rgb(0 0 0 / 0.08);
   --shadow-floating: 0 12px 40px rgb(0 0 0 / 0.14);
@@ -77,46 +77,20 @@
 }
 
 .arc :focus-visible {
-  outline: 2px solid rgb(23 23 23 / 0.3);
+  outline: 2px solid color-mix(in oklab, var(--color-accent) 50%, transparent);
   outline-offset: 2px;
 }
 
 /*
- * Koyu tema (docs/KOYU-TEMA.md): <html class="dark" data-theme="dark">. Grafik kuyunun tonunda (#2B2928), ızgara çok
- * soluk, eksen küçük gri, ilk seri ve çubuklar buz mavisi; ikinci seri mavi-gri, kâr yeşil. Mor yok (4. seri gri-mavi).
+ * Koyu tema (docs/KOYU-TEMA.md): <html class="dark" data-theme="dark">. Renkler yukarıdaki bağlarla panelin koyu
+ * belirteçlerinden gelir (kart, ızgara, turuncu ciro, gri-mavi gider, yeşil kâr); burada yalnız gölgeler.
  * Arc'ın kendi koyu kuralları (bar-chart.module.css › [data-theme="dark"]) çubuğu daha açık karıştırır.
  */
 @media screen {
   html.dark .arc {
     color-scheme: dark;
-    --background: #050302;
-    --surface: #2b2928;
-    --surface-raised: #2b2928;
-    --surface-muted: #1e1c1b;
-    --foreground: #ffffff;
-    --text-secondary: #d6d3d0;
-    --text-muted: #a8a5a2;
-    --border: #2f2d2c;
-    --border-subtle: #1e1c1b;
-    --border-strong: #3a3836;
-    --accent: #bce1ff;
-    --accent-strong: #e2f1ff;
-    --accent-subtle: rgb(188 225 255 / 0.12);
-    --accent-foreground: #0b0a09;
-    --success: #72d6a3;
-    --warning: #f2b451;
-    --danger: #ff8278;
-    --info: #bce1ff;
-    --series-1: #bce1ff;
-    --series-2: #7e8fa3;
-    --series-3: #72d6a3;
-    --series-4: #58616b;
     --shadow-resting: 0 0 #0000;
     --shadow-raised: 0 4px 14px rgb(0 0 0 / 0.5);
     --shadow-floating: 0 12px 40px rgb(0 0 0 / 0.6);
-  }
-
-  html.dark .arc :focus-visible {
-    outline-color: rgb(255 255 255 / 0.5);
   }
 }

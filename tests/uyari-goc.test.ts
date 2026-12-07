@@ -88,8 +88,8 @@ const D_EXPR_ALLOW: readonly [string, string][] = [
   ["src/app/panel/kasa/fold.tsx", "flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5"], // Z'nin katlı alanlarının açma düğmesi (Ayrıntılar'la aynı)
   ["src/app/panel/satislar/sales-client.tsx", "flex items-start gap-2 py-2 pr-1.5 pl-3"], // şüpheli önizleme satırı
   ["src/app/panel/faturalar/invoices-client.tsx", "h-7 max-w-full cursor-pointer appearance-none truncate rounded-full"], // kategori hapı (PILL_TONE)
-  ["src/app/panel/hammaddeler/ingredients-client.tsx", "relative rounded-xl px-3 py-3.5 transition-colors"], // tahmini fiyatlı satır (ESTIMATE_ROW)
-  ["src/app/panel/satislar/sales-client.tsx", "inline-flex h-8 max-w-40 cursor-pointer items-center gap-1.5 rounded-[10px]"], // eşleşme düğmesi (MATCH_TONE)
+  ["src/app/panel/hammaddeler/ingredients-client.tsx", "relative px-3 py-3.5 transition-colors has-"], // tahmini fiyatlı satır (ESTIMATE_ROW)
+  ["src/app/panel/satislar/sales-client.tsx", "inline-flex h-8 max-w-40 cursor-pointer items-center gap-1.5 rounded-full"], // eşleşme düğmesi (MATCH_TONE)
 ];
 
 const allowed = (file: string, text: string, list: readonly [string, string][]) => list.some(([f, part]) => f === file && text.includes(part));

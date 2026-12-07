@@ -102,7 +102,7 @@ export function Terim({ ad, children, className }: { ad: TerimAdi; children?: Re
         }}
         className={cn(
           // Kesik alt çizgi; dokunmatikte görünmez kenar dokunma alanını büyütür
-          "relative cursor-help rounded-sm underline decoration-dashed decoration-ink-quiet decoration-1 underline-offset-[3px] outline-none hover:decoration-ink-mute focus-visible:ring-2 focus-visible:ring-ink/30 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']",
+          "relative cursor-help rounded-sm underline decoration-dashed decoration-ink-quiet decoration-1 underline-offset-[3px] outline-none hover:decoration-ink-mute focus-visible:ring-2 focus-visible:ring-accent/50 pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']",
           className,
         )}
       >

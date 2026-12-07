@@ -325,7 +325,7 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
       {/* ⌘K "Kâr / zarar" (#kar-zarar) başka sayfadan gelince içerik akınca iner */}
       <HashScroll key={`capa-${year}`} />
       {/* ⌘K "Kâr / zarar" buraya iner (docs/planlar/ux-sade.md §3.7) */}
-      <div id="kar-zarar" className="mb-6 grid scroll-mt-20 grid-cols-2 gap-3 lg:grid-cols-4">
+      <div id="kar-zarar" className="mb-6 grid scroll-mt-20 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
         <StatBreakdown
           title={`${year} cirosu`}
           description={`Ay ay ciro (KDV hariç): Satışlar'a girilen POS cirosundan ayın KDV'si düşülür (bu ay ${pct(model.ds.settings.kdv, 0)}; HİZMET işaretli satırlar, karaoke odası: ${pct(model.ds.settings.kdvHizmet, 0)}); laffogato.net online satışları (KDV hariç) eklenir. Yıl kartlarına bu aya kadar, POS cirosu girilmiş aylar girer (Genel bakış ve Claude da aynı kuralla).${openableHref(viewer.role, "/panel/satislar") ? " Aya dokununca Satışlar'da o ay açılır." : ""}`}
@@ -486,7 +486,23 @@ function BranchSplitCard({ year, months, split }: { year: number; months: number
           </>
         }
       />
-      <TableWrap>
+      {/* Telefonda sütun başına bir blok: üç dört tutar sütunu 343 px'e sığmaz, satır adları kelime kelime kırılırdı */}
+      <ul className="divide-y divide-line px-5 pb-2 sm:hidden">
+        {split.columns.map((c) => (
+          <li key={c.key} className="py-3">
+            <p className="text-sm font-semibold text-ink">{c.label}</p>
+            <dl className="mt-1.5 space-y-1 text-[13px]">
+              {rows.map((r) => (
+                <div key={r.key} className="flex items-baseline justify-between gap-3">
+                  <dt className="text-ink-mute">{r.label}</dt>
+                  <dd className={cn("text-ink tabular", r.key === "profit" && "font-semibold", r.key === "profit" && c[r.key] < 0 && "text-bad")}>{tl(c[r.key])}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <TableWrap className="max-sm:hidden">
         <Table>
           <THead>
             <tr>

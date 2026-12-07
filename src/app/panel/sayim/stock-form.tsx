@@ -237,7 +237,7 @@ const CountRoll = memo(function CountRoll({ value, still = false }: { value: num
 const ProgressIcon = memo(function ProgressIcon({ complete, still = false }: { complete: boolean; still?: boolean }) {
   const reduce = (useCalmMotion() ?? false) || still;
   return (
-    <span aria-hidden="true" className="relative grid size-9 shrink-0 place-items-center rounded-lg border border-line-strong bg-surface">
+    <span aria-hidden="true" className="relative grid size-9 shrink-0 place-items-center rounded-full bg-sunken">
       <AnimatePresence initial={false} mode="popLayout">
         {complete ? (
           <motion.svg
@@ -518,10 +518,10 @@ function GroupChips({
     if (left < row.scrollLeft + 16 || right > row.scrollLeft + row.clientWidth - 16) row.scrollTo({ left: Math.max(0, left - 16), behavior: scrollBehavior() });
   }, [active, rowRef]);
   return (
-    <nav aria-label="Gruplara git" className={cn("-mx-4 mt-2 sm:-mx-6 lg:-mx-10", className)}>
+    <nav aria-label="Gruplara git" className={cn("-mx-4 mt-2 sm:-mx-6 lg:-mr-8 lg:-ml-5", className)}>
       <div
         ref={rowRef}
-        className="flex items-center gap-1.5 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] sm:px-6 lg:px-10 [&::-webkit-scrollbar]:hidden"
+        className="flex items-center gap-1.5 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] sm:px-6 lg:pr-8 lg:pl-5 [&::-webkit-scrollbar]:hidden"
       >
         {lead}
         {lead && items.length ? <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-line-strong sm:hidden" /> : null}
@@ -1136,7 +1136,7 @@ const CountToolbar = memo(function CountToolbar({
   return (
     <div
       ref={toolbarRef}
-      className="no-print sticky top-(--mobile-top-h) z-20 -mx-4 border-b border-line bg-background/90 px-4 py-2 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10"
+      className="no-print sticky top-(--mobile-top-h) z-20 -mx-4 border-b border-line bg-background/90 px-4 py-2 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mr-8 lg:-ml-5 lg:pr-8 lg:pl-5"
     >
       {/* Telefonda süzgeç açıkken "12 / 72 kalem" kendi satırına iner: arama kutusu daralıp yazısı kesilmesin */}
       <FilterBar
@@ -2398,7 +2398,7 @@ export function StockCountForm({
                 onClick={goNextEmpty}
                 aria-label="Sıradaki sayılmamış kaleme git"
                 title="Sıradaki sayılmamış kaleme git"
-                className="flex h-11 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl bg-surface px-2 text-ink-soft ring-1 ring-line ring-inset transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none"
+                className="flex h-11 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl bg-surface px-2 text-ink-soft ring-1 ring-line ring-inset transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
               >
                 <ArrowDown size={16} aria-hidden="true" />
                 <span className="text-[11px] leading-none font-medium">Sıradaki</span>

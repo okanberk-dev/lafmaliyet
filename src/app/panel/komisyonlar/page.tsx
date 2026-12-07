@@ -126,7 +126,7 @@ async function CommissionContent({ searchParams }: { searchParams: PageProps<"/p
 
   const companyReport = (
     <>
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 lg:gap-6">
         <Stat compact label="Kesilen (KDV hariç)" value={money(fees)} sub={`${num(invoiceCount)} fatura`} />
         <Stat
           compact
@@ -147,7 +147,7 @@ async function CommissionContent({ searchParams }: { searchParams: PageProps<"/p
       <section aria-label="Yemek kartları">
         <SectionTitle>Yemek kartları</SectionTitle>
         {mealTotal || mealChannels.length ? (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
             {mealTotal ? <MealTotalCard group={mealTotal} rows={monthRows.filter((r) => r.kind === "meal")} className="lg:col-span-2" /> : null}
             {mealChannels.map((ch) => (
               <ChannelCard key={ch} channel={ch} month={month} report={report} />
@@ -168,7 +168,7 @@ async function CommissionContent({ searchParams }: { searchParams: PageProps<"/p
           </div>
         ) : null}
         {platformChannels.length ? (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
             {platformChannels.map((ch) => (
               <ChannelCard key={ch} channel={ch} month={month} report={report} />
             ))}
@@ -190,7 +190,7 @@ async function CommissionContent({ searchParams }: { searchParams: PageProps<"/p
               <li key={u.id}>
                 <Link
                   href={`/panel/faturalar?ara=${encodeURIComponent(u.supplier)}&ay=${u.date.slice(0, 7)}&kategori=${encodeURIComponent(COMMISSION_CATEGORY)}#fatura-listesi`}
-                  className="flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 text-sm text-ink outline-none hover:bg-panel/60 focus-visible:ring-2 focus-visible:ring-ink/30"
+                  className="flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 text-sm text-ink outline-none hover:bg-panel/60 focus-visible:ring-2 focus-visible:ring-accent/50"
                 >
                   <span className="min-w-0 truncate">
                     {u.supplier} · {dateTR(u.date)}
@@ -260,9 +260,9 @@ function CompanyReportFold({ children }: { children: ReactNode }) {
   return (
     <Card>
       <details className="group/firm">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-3xl px-5 py-4 outline-none select-none focus-visible:ring-2 focus-visible:ring-ink/30 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-3xl px-5 py-4 outline-none select-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunken text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]">
               <Building2 />
             </span>
             <span className="min-w-0">
@@ -316,9 +316,9 @@ function RulesCard({ switchDay }: { switchDay: string | null }) {
   return (
     <Card>
       <details className="group/rules">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-3xl px-5 py-4 outline-none select-none focus-visible:ring-2 focus-visible:ring-ink/30 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-3xl px-5 py-4 outline-none select-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 items-center gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunken text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]">
               <Scale />
             </span>
             <span className="text-base font-semibold tracking-tight text-ink">Kurallar ve hesap nasıl yapılır</span>

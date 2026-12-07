@@ -816,7 +816,7 @@ function DocumentField({
     <Field label="Belge" className="sm:col-span-2">
       <div className="rounded-2xl bg-panel p-3">
         <div className="flex items-center gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink" aria-hidden="true">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunken text-ink" aria-hidden="true">
             {invoice && isParasutDocument(invoice) ? <FileText size={16} /> : <Paperclip size={16} />}
           </span>
           <div className="min-w-0 flex-1">

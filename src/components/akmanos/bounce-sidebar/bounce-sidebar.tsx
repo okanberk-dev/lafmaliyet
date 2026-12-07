@@ -218,7 +218,7 @@ export function BounceSidebarNav({
           );
           const interactiveClasses = cn(
             "flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm font-medium outline-none transition-colors",
-            "focus-visible:ring-2 focus-visible:ring-foreground/30",
+            "focus-visible:ring-2 focus-visible:ring-accent/50",
             active
               ? "bg-foreground text-background"
               : "text-chart-muted hover:text-foreground",

@@ -281,7 +281,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
           <Notice tone="neutral" className="mb-6" title="Bu ürün panelde bulunamadı" text="AsilPOS'taki bağlantının işaret ettiği ürün silinmiş ya da başka bir şubeye taşınmış olabilir. Aşağıdaki listeden arayın." />
         </>
       ) : null}
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
         <StatBreakdown
           title="Menüdeki ürünler"
           description={`Menüde (aktif) olan ürünler, kategori kategori; her boy ayrı sayılır (${bd.menuSizes}). Kategoriye dokununca liste o kategoriyle açılır.`}

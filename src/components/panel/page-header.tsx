@@ -41,8 +41,8 @@ export function PageHeader({
     <header className="mb-6">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0">
-          {group ? <p className="mb-1.5 text-[13px] text-ink-mute max-sm:hidden">{group}</p> : null}
-          <h1 className="text-2xl leading-8 font-semibold tracking-tight text-balance text-ink sm:text-[28px] sm:leading-9">{title}</h1>
+          {group ? <p className="mb-1.5 text-xs text-ink-mute max-sm:hidden">{group}</p> : null}
+          <h1 className="text-2xl leading-8 font-semibold tracking-tight text-balance text-ink sm:text-[28px] sm:leading-[1.2]">{title}</h1>
           {description || more ? (
             <p className="mt-1.5 max-w-3xl text-sm leading-6 text-ink-mute">
               {description}
@@ -54,7 +54,7 @@ export function PageHeader({
               ) : null}
             </p>
           ) : null}
-          {meta ? <p className="mt-1 text-[13px] text-ink-mute">{meta}</p> : null}
+          {meta ? <p className="mt-1 text-xs text-ink-mute">{meta}</p> : null}
         </div>
         {actions ? <div className="no-print flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>

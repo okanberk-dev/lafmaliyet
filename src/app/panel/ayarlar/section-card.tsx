@@ -110,7 +110,7 @@ export function SectionCard({
     <>
       <span
         aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]"
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunken text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]"
       >
         {icon}
       </span>
@@ -139,7 +139,7 @@ export function SectionCard({
     </>
   );
   const rowClass =
-    "flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-3xl px-5 py-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:ring-inset";
+    "flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-3xl px-5 py-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset";
 
   return (
     <Card ref={ref} id={id} className={cn(SECTION_SCROLL_MARGIN, className)}>

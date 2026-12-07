@@ -31,6 +31,7 @@ import type { SheetCashOutRow } from "@/lib/cash-outs";
 import { okcHasFigures } from "@/lib/okc-z";
 import { IMPORTED_LABEL, type CashMonthTotals, type ImportedDayView } from "@/lib/kasa-gunden-gune";
 import { longDateTR } from "@/lib/reminders";
+import { cn } from "@/lib/utils";
 import { cashReportWhatsapp, deleteCashReport, resendCashReportEmail } from "@/server/actions/cash-report";
 import type { PhotoDiff } from "@/lib/photo-read/kasa";
 import type { CashPhotoDTO } from "@/server/data/cash-photos";
@@ -219,7 +220,7 @@ export function CashHistory({
                 <ChevronLeft size={16} />
               </ButtonLink>
             ) : null}
-            <span className="min-w-[7.5rem] text-center text-sm font-medium text-ink">{monthLabel}</span>
+            <span className={cn("text-sm font-medium text-ink", (prevHref || nextHref) && "min-w-[7.5rem] text-center")}>{monthLabel}</span>
             {nextHref ? (
               <ButtonLink href={nextHref} variant="ghost" size="icon-sm" aria-label="Sonraki ay" scroll={false}>
                 <ChevronRight size={16} />

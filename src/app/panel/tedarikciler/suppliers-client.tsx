@@ -206,12 +206,24 @@ export function SuppliersClient({
       ) : null}
     </>
   );
+  /** Satırda rozet var mı (`badges` ile aynı koşullar): yoksa telefonda rozet satırı açılmaz */
+  const hasBadges = (r: SupplierListRow) =>
+    Boolean(
+      r.paidOnDelivery ||
+        (r.summary.openCount && r.missing.includes("iban")) ||
+        r.summary.requestedCount ||
+        r.parasutPaid ||
+        r.debtOpenCount ||
+        (r.credit ?? 0) > 0.005 ||
+        r.kasaPending,
+    );
   /** Satırın Kalan borcu; hesaptaki para borcu aşınca alacak */
   const balanceText = (r: SupplierListRow) =>
     r.summary.open < -0.005 && (r.credit ?? 0) > 0.005 ? <span className="text-good">Alacak {money(-r.summary.open)}</span> : r.summary.open ? money(r.summary.open) : null;
 
   return (
-    <Card id="tedarikci-listesi" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
+    // Telefon: listenin sonu yüzen düğmenin altında kalmasın; boşluk kartın içinde değil altında (max-sm:mb-16)
+    <Card id="tedarikci-listesi" className="scroll-mt-[calc(var(--mobile-top-h)+1.5rem)] max-sm:mb-16">
       <CardHeader
         icon={<Truck />}
         title="Tedarikçi listesi"
@@ -415,12 +427,14 @@ export function SuppliersClient({
                   <span className={cn("shrink-0 text-right text-[15px] leading-5 font-semibold tabular", r.summary.open ? "text-ink" : "text-sm font-normal text-ink-quiet")}>
                     {balanceText(r) ?? "Borç yok"}
                   </span>
+                  <ChevronRight size={16} className="mt-0.5 -mr-1 shrink-0 text-ink-quiet" aria-hidden="true" />
                 </div>
-                <div className="mt-2 flex items-center gap-2 pl-12">
-                  <span className="flex min-w-0 flex-1 flex-wrap gap-1">{badges(r)}</span>
-                  {ibanButton(r, "-my-1 size-9 pointer-coarse:size-11")}
-                  <ChevronRight size={16} className="shrink-0 text-ink-quiet" aria-hidden="true" />
-                </div>
+                {hasBadges(r) || r.iban ? (
+                  <div className="mt-2 flex items-center gap-2 pl-12">
+                    <span className="flex min-w-0 flex-1 flex-wrap gap-1">{badges(r)}</span>
+                    {ibanButton(r, "-my-1 size-9 pointer-coarse:size-11")}
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -572,8 +586,6 @@ export function SuppliersClient({
       <Fab onClick={() => setAdding(true)} className="h-12 pr-5 pl-4 sm:hidden">
         <Plus size={18} aria-hidden="true" /> Tedarikçi ekle
       </Fab>
-      {/* Telefon: listenin sonu yüzen düğmenin altında kalmasın */}
-      <div aria-hidden="true" className="h-16 sm:hidden" />
 
       {adding ? (
         <SupplierCardDialog

@@ -78,7 +78,7 @@ export function PayoutButton({
   data: ChannelMonthData;
   mode: DialogMode;
   label: string;
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "dark" | "ghost";
   size?: "xs" | "sm" | "md";
   className?: string;
 }) {

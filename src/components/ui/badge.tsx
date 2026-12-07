@@ -5,13 +5,17 @@ import { cn } from "@/lib/utils";
 
 export type Tone = "green" | "amber" | "red" | "blue" | "gray" | "coffee" | "violet" | "orange" | "solid";
 
-/** AkmanOS hap rozeti: halkasız, açık zemin; olumlu ton AkmanOS limonu (#c0f21e %25 / #1f3a08) */
+/**
+ * Kitin durum hapı (DESIGN.md §2.4, §5.4): açık zemin, koyu ton yazı, 11px; `dot` ile başında 6px nokta.
+ * green başarı · amber uyarı · red tehlike · gray nötr · violet ayrı tür (AsilPOS'un çevrim içi moru; vurgunun turuncusu
+ * yalnız düğme ve etkin durumda) · blue bilgi.
+ */
 const toneClass: Record<Tone, string> = {
-  green: "bg-lime/25 text-good-ink",
-  amber: "bg-warn-soft text-warn",
-  red: "bg-bad-soft text-bad",
+  green: "bg-good-soft text-good-ink",
+  amber: "bg-warn-soft text-warn-ink",
+  red: "bg-bad-soft text-bad-ink",
   blue: "bg-info-soft text-info",
-  gray: "bg-panel text-ink-mute ring-1 ring-inset ring-line",
+  gray: "bg-sunken text-ink-mute",
   coffee: "bg-brass-100 text-brass-800",
   violet: "bg-bordo-50 text-bordo-800",
   orange: "bg-brass-100 text-brass-800",
@@ -19,7 +23,7 @@ const toneClass: Record<Tone, string> = {
 };
 
 const dotClass: Record<Tone, string> = {
-  green: "bg-good",
+  green: "bg-success",
   amber: "bg-brass-500",
   red: "bg-bad",
   blue: "bg-info",
@@ -48,7 +52,7 @@ export function Badge({
     <span
       title={title}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] leading-4 font-medium whitespace-nowrap",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-[3px] text-[11px] leading-4 font-medium whitespace-nowrap",
         toneClass[tone],
         className,
       )}

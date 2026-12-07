@@ -3,15 +3,15 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Panel kartı (AkmanOS chart-card): sıcak gri zemin, rounded-3xl, kenarlıksız.
- * İçindeki kontroller, tablolar ve grafik kuyuları beyazdır.
- * `variant="surface"`: beyaz kart (panel içinde ikinci kat ya da form kartı).
+ * Panel kartı (kitin kartı, DESIGN.md §4.4–4.5): gri sayfada beyaz, 18px köşe, kenarlıksız ve gölgesiz; ayrım zemin
+ * tonuyla. İçinde "panel" kuyu grisidir (globals.css › İç içe yüzey), kontroller beyaz kalır.
+ * `variant="surface"`: ince halkalı beyaz kart (panel içinde ikinci kat ya da form kartı).
  */
 export function Card({ className, variant = "panel", ...props }: ComponentProps<"section"> & { variant?: "panel" | "surface" }) {
   return (
     <section
       className={cn(
-        "flex flex-col rounded-3xl",
+        "flex flex-col rounded-card",
         // Koyu temada kartlar kenarlıksız, tonla ayrılır (docs/KOYU-TEMA.md)
         variant === "panel" ? "bg-panel" : "bg-surface ring-1 ring-line-strong dark:ring-0",
         className,
@@ -22,8 +22,7 @@ export function Card({ className, variant = "panel", ...props }: ComponentProps<
 }
 
 /**
- * Kart başlığı: solda beyaz ikon karosu + başlık + açıklama (+ meta satırı), sağda eylemler.
- * AkmanOS "User list · Manage accounts · Active · 42" düzeni.
+ * Kart başlığı: solda yuvarlak gri ikon kuyusu + başlık (16/600) + açıklama (+ meta satırı), sağda eylemler.
  */
 export function CardHeader({
   title,
@@ -48,7 +47,7 @@ export function CardHeader({
     <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-3 px-5 pt-5 pb-4", className)}>
       <div className="flex min-w-0 items-start gap-3">
         {icon ? (
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunken text-ink [&>svg]:size-[18px] [&>svg]:stroke-[1.75]">
             {icon}
           </div>
         ) : null}
@@ -68,9 +67,9 @@ export function CardContent({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("px-5 pb-5 first:pt-5", className)} {...props} />;
 }
 
-/** Kart içinde beyaz kuyu: grafik, liste ya da form grubunu panelden ayırır */
+/** Kart içinde gri kuyu (AsilPOS kuyusu #F4F4F2): grafik, liste ya da form grubunu karttan ayırır */
 export function Well({ className, ...props }: ComponentProps<"div">) {
-  return <div className={cn("rounded-2xl bg-surface p-4", className)} {...props} />;
+  return <div className={cn("rounded-2xl bg-sunken p-4", className)} {...props} />;
 }
 
 /** Kartın altındaki ince şerit: toplam satırı, sayfalama, not */

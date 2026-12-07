@@ -1,5 +1,5 @@
-// Koyu tema (docs/KOYU-TEMA.md): globals.css'teki `html.dark` belirteçlerinin kontrastı, mor / bordo tonun yokluğu,
-// açık temanın değerlerinin aynı kalması ve ilk boyamadan önce çalışan tema betiği.
+// Koyu tema (docs/KOYU-TEMA.md): globals.css'teki `html.dark` belirteçlerinin kontrastı, pembe-mor / bordo tonun
+// yokluğu (kitin menekşe vurgusu 253° tonda, izinli), açık temanın kit değerleri ve ilk boyamadan önce çalışan tema betiği.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -162,7 +162,7 @@ test("arayüz öğeleri (ana eylem dolgusu, grafik serileri, kuruş, odak) üç 
   for (const bg of Object.values(SURFACES)) assert.ok(contrast(parseColor(focus[1]!)!, color(bg)) >= 3);
 });
 
-test("koyu belirteçlerde mor / bordo yok: ton 280-355° arasında doygun renk tanımlanmaz", () => {
+test("koyu belirteçlerde pembe-mor / bordo yok: ton 280-355° arasında doygun renk tanımlanmaz (kit moru ~253°)", () => {
   const all = [
     ...dark,
     ...vars(block(darkSection, 'html.dark [data-component="recent-activity"]')),
@@ -187,25 +187,33 @@ test("koyu belirteçlerde mor / bordo yok: ton 280-355° arasında doygun renk t
   assert.ok(checked > 60, `yalnız ${checked} renk denetlendi`);
 });
 
-test("açık tema: anlamsal belirteçlerin açık değerleri (29 Kasım 2026: sis zemin ve mürekkep, AsilPOS)", () => {
+test("açık tema: anlamsal belirteçlerin açık değerleri (7 Aralık 2026: kitin ölçüleri, AsilPOS'un renkleri)", () => {
   const light = vars(block(css, "@theme"));
   const expected: Record<string, string> = {
+    // Sayfa AsilPOS'un sis beyazı, kart beyaz (saç telli), kartın içi (iç içe panel) sıcak gri kuyu
     "--color-canvas": "#fcfcfa",
     "--color-surface": "#ffffff",
-    "--color-panel": "#f4f4f5",
-    "--color-panel-deep": "#e4e4e7",
+    "--color-panel": "#ffffff",
+    "--color-card": "#ffffff",
+    "--color-panel-nested": "#f4f4f2",
+    "--color-sunken": "#eef0ec",
+    "--color-panel-deep": "#e4e6e2",
+    "--color-card-line": "#e9e9ea",
     "--color-ink": "#0d1012",
-    "--color-ink-soft": "#3f3f46",
-    "--color-ink-mute": "#6b6b74",
-    "--color-ink-quiet": "#a1a1aa",
-    "--color-line": "rgb(0 0 0 / 0.07)",
-    "--color-line-strong": "#e4e4e7",
-    "--color-good": "#3f6212",
-    "--color-lime": "#c0f21e",
-    "--color-bad": "#dc2626",
-    "--color-warn": "#c2410c",
-    "--color-info": "#2563eb",
-    // Koyu temayla gelen adlar açıkta eski sınıfların değeri: bg-primary = bg-ink, text-on-solid = text-white
+    "--color-ink-soft": "#3b423e",
+    "--color-ink-mute": "#5b6560",
+    "--color-ink-quiet": "#9aa59f",
+    "--color-line": "rgb(13 16 18 / 0.08)",
+    "--color-line-strong": "#dcdedb",
+    "--color-good": "#0f7a45",
+    "--color-lime": "#a9d8bf",
+    "--color-bad": "#d11a3f",
+    "--color-warn": "#8a5a00",
+    "--color-info": "#0b6f8a",
+    // Tek vurgu: AsilPOS turuncusu, idareli. Ana eylem (bg-primary) mürekkep, üstünde turuncu ikon halkası
+    "--color-accent": "#ff5a1f",
+    "--color-accent-ink": "#bf3908",
+    "--color-on-accent": "#0d1012",
     "--color-primary": "#0d1012",
     "--color-on-primary": "#ffffff",
     "--color-on-solid": "#ffffff",
@@ -215,12 +223,12 @@ test("açık tema: anlamsal belirteçlerin açık değerleri (29 Kasım 2026: si
   assert.equal(root.get("--background"), "#fcfcfa");
   assert.equal(root.get("--foreground"), "#0d1012");
   assert.match(css, /:root \{\n {2}color-scheme: light;/);
-  // Grafiklerin açık renkleri eski sabitlerle aynı (charts.tsx SERIES, GRID, AXIS, MUTED; renk körlüğü düzeni)
+  // Grafiklerin açık renkleri (charts.tsx SERIES, GRID): turuncu ciro, mürekkep gider, yeşil kâr
   const viz = vars(css.slice(css.indexOf("--viz-1"), css.indexOf("--viz-target") + 40));
-  assert.equal(viz.get("--viz-1"), "#2563eb");
-  assert.equal(viz.get("--viz-2"), "#e8590c");
-  assert.equal(viz.get("--viz-3"), "#16a34a");
-  assert.equal(viz.get("--viz-grid"), "#e4e4e7");
+  assert.equal(viz.get("--viz-1"), "#ff5a1f");
+  assert.equal(viz.get("--viz-2"), "#0d1012");
+  assert.equal(viz.get("--viz-3"), "#0f7a45");
+  assert.equal(viz.get("--viz-grid"), "#eef0ec");
   // `dark:` öneki işletim sistemine değil <html class="dark">'a bağlı, baskıda hiç
   assert.match(css, /@custom-variant dark \{\s*@media screen \{\s*&:where\(\.dark, \.dark \*\) \{\s*@slot;/);
 });

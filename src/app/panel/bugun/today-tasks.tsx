@@ -111,7 +111,7 @@ export function TodayTasks({ tasks, admin }: { tasks: DayTask[]; admin: boolean 
         ) : null}
         {!tasks.length ? <p className="text-sm text-ink-mute">Bugün için iş yok.</p> : null}
         {admin ? (
-          <Link href="/panel" className="inline-flex min-h-11 items-center gap-1 text-[13px] text-ink-mute outline-none hover:text-ink hover:underline focus-visible:ring-2 focus-visible:ring-ink/30 max-sm:hidden">
+          <Link href="/panel" className="inline-flex min-h-11 items-center gap-1 text-[13px] text-ink-mute outline-none hover:text-ink hover:underline focus-visible:ring-2 focus-visible:ring-accent/50 max-sm:hidden">
             Ayın işleri Genel bakış&apos;ta <ArrowRight size={14} aria-hidden="true" />
           </Link>
         ) : null}
@@ -122,7 +122,7 @@ export function TodayTasks({ tasks, admin }: { tasks: DayTask[]; admin: boolean 
               admin ? (
                 <Link
                   href="/panel"
-                  className="relative inline-flex min-h-5 items-center gap-1 text-[13px] text-ink-mute outline-none after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:text-ink hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ink/30"
+                  className="relative inline-flex min-h-5 items-center gap-1 text-[13px] text-ink-mute outline-none after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:text-ink hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-accent/50"
                 >
                   Ayın işleri Genel bakış&apos;ta <ArrowRight size={14} aria-hidden="true" />
                 </Link>
@@ -139,7 +139,7 @@ export function TodayTasks({ tasks, admin }: { tasks: DayTask[]; admin: boolean 
 function Fold({ title, count, className, children }: { title: string; count: number; className?: string; children: ReactNode }) {
   return (
     <details className={cn("group/fold", className)}>
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl text-[13px] font-semibold text-ink-soft outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/30 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-xl text-[13px] font-semibold text-ink-soft outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
         <ChevronDown size={15} aria-hidden="true" className="motion-safe:transition-transform group-open/fold:rotate-180" />
         {title} <span className="font-normal text-ink-mute tabular">({count})</span>
       </summary>
@@ -158,7 +158,7 @@ function TaskLink({ task: t, next, compact = false }: { task: DayTask; next: boo
     <Link
       href={t.href}
       className={cn(
-        "group flex h-full items-start gap-3 rounded-2xl bg-surface p-3.5 ring-1 ring-line transition-shadow outline-none hover:shadow-lift hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-ink/30",
+        "group flex h-full items-start gap-3 rounded-2xl bg-surface p-3.5 ring-1 ring-line transition-shadow outline-none hover:shadow-lift hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent/50",
         compact && "max-sm:min-h-12 max-sm:items-center max-sm:gap-2.5 max-sm:py-2.5",
         next && "ring-2 ring-ink hover:ring-ink",
       )}

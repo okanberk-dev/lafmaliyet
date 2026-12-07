@@ -113,7 +113,7 @@ export function SettingsNav({ hide = [] }: { hide?: readonly SettingsSectionId[]
       <div
         ref={rowRef}
         onClickCapture={onClickCapture}
-        className="no-print sticky top-(--mobile-top-h) z-20 -mx-4 mb-4 border-b border-line bg-background/90 px-4 py-2 backdrop-blur-md max-sm:hidden sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 xl:hidden"
+        className="no-print sticky top-(--mobile-top-h) z-20 -mx-4 mb-4 border-b border-line bg-background/90 px-4 py-2 backdrop-blur-md max-sm:hidden sm:-mx-6 sm:px-6 lg:-mr-8 lg:-ml-5 lg:pr-8 lg:pl-5 xl:hidden"
       >
         <SegmentedLinks
           label="Ayar bölümleri"

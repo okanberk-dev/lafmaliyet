@@ -155,7 +155,7 @@ const edgeClass = "aria-disabled:cursor-default aria-disabled:opacity-40 aria-di
 
 /** Dar düzenin satır altı düğmesi (Not, Formül): 44px yükseklik, metinli */
 const rowToolClass =
-  "inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-[13px] font-medium text-ink-mute ring-1 ring-line ring-inset hover:bg-surface hover:text-ink sm:h-9 pointer-coarse:h-11";
+  "inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-mute ring-1 ring-line ring-inset hover:bg-surface hover:text-ink sm:h-9 pointer-coarse:h-11";
 
 /** Sayfa açılışında kartların sırayla belirmesi; hareket azaltılmışsa anında görünür */
 function rise(i: number, reduce: boolean | null) {

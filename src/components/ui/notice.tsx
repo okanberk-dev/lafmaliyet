@@ -98,7 +98,7 @@ export interface NoticeProps {
 const present = (n: ReactNode) => n !== undefined && n !== null && n !== false && n !== "";
 
 const SUMMARY =
-  "relative inline-flex cursor-pointer list-none items-center gap-1 text-[13px] font-medium text-ink-soft underline decoration-current/40 underline-offset-2 outline-none select-none [&::-webkit-details-marker]:hidden focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ink/30 after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] pointer-fine:after:-inset-y-1";
+  "relative inline-flex cursor-pointer list-none items-center gap-1 text-[13px] font-medium text-ink-soft underline decoration-current/40 underline-offset-2 outline-none select-none [&::-webkit-details-marker]:hidden focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-accent/50 after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] pointer-fine:after:-inset-y-1";
 const BODY = "mt-1.5 space-y-1 text-ink-soft [&_code]:rounded [&_code]:bg-surface [&_code]:px-1 [&_code]:font-mono [&_code]:text-xs";
 
 /** "Ayrıntı ⌄" / "Gizle ⌃": metin ve ok açık olup olmamasına göre, JavaScript'siz (group-open) */
@@ -121,7 +121,7 @@ export function NoticeTech({ tech, className }: { tech: ReactNode; className?: s
   // Özetin satırı 16 px; ±14 px görünmez kenarla dokunma alanı 44 px
   return (
     <details className={cn("group/t", className)}>
-      <summary className="relative inline-flex cursor-pointer list-none text-xs text-ink-soft underline decoration-current/40 underline-offset-2 outline-none select-none [&::-webkit-details-marker]:hidden focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ink/30 after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] pointer-fine:after:-inset-y-1">
+      <summary className="relative inline-flex cursor-pointer list-none text-xs text-ink-soft underline decoration-current/40 underline-offset-2 outline-none select-none [&::-webkit-details-marker]:hidden focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-accent/50 after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-[''] pointer-fine:after:-inset-y-1">
         Teknik ayrıntı (geliştirici için)
       </summary>
       <div className="mt-1 font-mono text-xs break-words">{tech}</div>
@@ -192,7 +192,7 @@ export function Notice({
         <details className="group/n" open={defaultOpen || undefined}>
           <summary
             className={cn(
-              "flex cursor-pointer list-none flex-col gap-1 outline-none select-none [&::-webkit-details-marker]:hidden focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:ring-inset",
+              "flex cursor-pointer list-none flex-col justify-center gap-1 outline-none select-none pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset",
               line ? "rounded-sm" : size === "md" ? "rounded-2xl" : "rounded-xl",
               pad,
             )}
@@ -332,7 +332,7 @@ export function NoticeGroup({ items, max = 2, label = "Uyarılar", className }: 
       {shown.map(render)}
       {folded.length ? (
         <details className="group/g">
-          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-[13px] font-medium text-ink-mute underline decoration-current/40 underline-offset-2 outline-none select-none [&::-webkit-details-marker]:hidden focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ink/30">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-[13px] font-medium text-ink-mute underline decoration-current/40 underline-offset-2 outline-none select-none [&::-webkit-details-marker]:hidden focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-accent/50">
             <span className="group-open/g:hidden">
               +{folded.length} {quiet ? "not" : "uyarı"} daha
             </span>
@@ -351,7 +351,7 @@ export function NoticeLink({ href, children }: { href: string; children: ReactNo
   return (
     <Link
       href={href}
-      className="relative inline-flex min-h-5 items-center font-medium whitespace-nowrap text-ink underline decoration-ink/30 underline-offset-2 outline-none after:absolute after:-inset-x-1 after:-inset-y-3 after:content-[''] hover:decoration-ink focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ink/30"
+      className="relative inline-flex min-h-5 items-center font-medium whitespace-nowrap text-ink underline decoration-ink/30 underline-offset-2 outline-none after:absolute after:-inset-x-1 after:-inset-y-3 after:content-[''] hover:decoration-ink focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-accent/50"
     >
       {children}
     </Link>

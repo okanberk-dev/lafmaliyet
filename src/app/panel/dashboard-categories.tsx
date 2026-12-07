@@ -330,7 +330,7 @@ function CategoryCard({
   return (
     <div className={cn("rounded-2xl px-3.5 pt-1.5 pb-3", total ? "bg-panel-deep/60" : "bg-surface ring-1 ring-line")}>
       {href ? (
-        <Link href={href} className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ink/30">
+        <Link href={href} className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-accent/50">
           {head}
         </Link>
       ) : (

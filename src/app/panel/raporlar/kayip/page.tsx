@@ -346,17 +346,20 @@ function DaysCard({ data, nameOf }: { data: LossData; nameOf: (id: string) => st
       ) : (
         <p className="px-5 pb-4 text-sm text-ink-mute">Bu dönemde çalışanı bilinen gün yok: AsilPOS&apos;un personel bağlantısı ya da Vardiya planı gerekir.</p>
       )}
-      <p className="px-5 pb-4 text-xs text-pretty text-ink-mute">
-        {branches
-          .map(
-            (b) =>
-              `${nameOf(b.branchId)}: çalışanı bilinen ${num(b.days)} gün (${num(b.asilposDays)} AsilPOS, ${num(b.vardiyaDays)} Vardiya), bilinmeyen ${num(b.unknownDays)}${
-                b.missingMetrics.length ? `; ${b.missingMetrics.map((m) => LOSS_METRIC_LABEL[m].toLocaleLowerCase("tr-TR")).join(", ")} bu şubede gelmiyor` : ""
-              }`,
-          )
-          .join(" · ")}
-        .
-      </p>
+      {/* Şube yoksa (dönemde gün yok) yalnız nokta kalırdı */}
+      {branches.length ? (
+        <p className="px-5 pb-4 text-xs text-pretty text-ink-mute">
+          {branches
+            .map(
+              (b) =>
+                `${nameOf(b.branchId)}: çalışanı bilinen ${num(b.days)} gün (${num(b.asilposDays)} AsilPOS, ${num(b.vardiyaDays)} Vardiya), bilinmeyen ${num(b.unknownDays)}${
+                  b.missingMetrics.length ? `; ${b.missingMetrics.map((m) => LOSS_METRIC_LABEL[m].toLocaleLowerCase("tr-TR")).join(", ")} bu şubede gelmiyor` : ""
+                }`,
+            )
+            .join(" · ")}
+          .
+        </p>
+      ) : null}
     </Card>
   );
 }

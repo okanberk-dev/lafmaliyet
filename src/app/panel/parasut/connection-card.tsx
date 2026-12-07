@@ -186,6 +186,7 @@ export function ConnectionCard({
           key={[settings.clientId.value, settings.clientSecret.source, settings.companyId.value, settings.syncFrom.value, settings.companyLocked].join("|")}
           settings={settings}
           connected={connection.connected}
+          configured={configured}
           hasSynced={hasSynced}
           account={account}
         />
@@ -193,8 +194,11 @@ export function ConnectionCard({
         <div className="space-y-1.5 border-t border-line-strong pt-4">
           <p className="text-[13px] font-medium text-ink-soft">DevHub&apos;a kaydedilecek dönüş adresi (Redirect URL)</p>
           {redirectUri ? (
-            <div className="flex items-start gap-2">
-              <code className="min-w-0 flex-1 rounded-xl bg-surface px-3 py-2 text-[13px] break-all text-ink ring-1 ring-line">{redirectUri}</code>
+            <div className="flex flex-wrap items-start gap-2">
+              {/* Adres tek satırda, sığmazsa kayar (ortadan bölünmez); telefonda kendi satırında, Kopyala altında */}
+              <code className="scroll-thin min-w-0 flex-1 overflow-x-auto rounded-xl bg-surface px-3 py-2 text-[13px] whitespace-nowrap text-ink ring-1 ring-line max-sm:basis-full">
+                {redirectUri}
+              </code>
               <Button
                 variant="secondary"
                 size="sm"
@@ -212,7 +216,7 @@ export function ConnectionCard({
         </div>
 
         <details className="group rounded-2xl bg-surface ring-1 ring-line">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink/30 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
             <span className="flex-1">Nasıl alınır?</span>
             <ChevronDown size={16} className="shrink-0 text-ink-mute transition-transform group-open:rotate-180" aria-hidden="true" />
           </summary>
@@ -256,7 +260,7 @@ export function ConnectionCard({
 }
 
 /** Bağlantı ayarlarının formu; istemci ya da firma değişecekse önce sonucu sorar */
-function SettingsForm({ settings, connected, hasSynced, account }: { settings: ParasutSettingsView; connected: boolean; hasSynced: boolean; account?: string }) {
+function SettingsForm({ settings, connected, configured, hasSynced, account }: { settings: ParasutSettingsView; connected: boolean; configured: boolean; hasSynced: boolean; account?: string }) {
   const [saving, startSave] = useActionTransition();
   const [clientId, setClientId] = useState(settings.clientId.value ?? "");
   const [secret, setSecret] = useState("");
@@ -355,7 +359,8 @@ function SettingsForm({ settings, connected, hasSynced, account }: { settings: P
           </Field>
         </div>
         <div className="flex justify-end">
-          <Button type="submit" disabled={saving} className="max-sm:w-full">
+          {/* Ayarlar kaydedilince sayfanın ana eylemi "Paraşüt hesabını bağla" ya da "Şimdi eşitle": Kaydet ikincil */}
+          <Button type="submit" variant={configured ? "secondary" : "primary"} disabled={saving} className="max-sm:w-full">
             <Save size={16} aria-hidden="true" /> {saving ? "Kaydediliyor…" : "Kaydet"}
           </Button>
         </div>

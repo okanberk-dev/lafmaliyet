@@ -1693,8 +1693,8 @@ export function CashForm({
   const barLabel = pending || busy || reviewPending ? submitLabel : proposal || isLate ? "Onaya gönder" : report ? "Güncelle" : "Gönder";
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-      <div className="min-w-0 space-y-4">
+    <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="min-w-0 space-y-4 lg:space-y-6">
         {draftBanner}
         {isLate && !review ? (
           <Notice

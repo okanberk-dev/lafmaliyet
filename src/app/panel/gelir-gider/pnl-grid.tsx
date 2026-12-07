@@ -346,7 +346,7 @@ function EditableCell({
   const boxClass = cn(
     "relative flex h-8 w-full cursor-text items-center justify-end rounded-lg bg-surface/80 px-2 tabular ring-1 ring-line ring-inset transition-[background-color,box-shadow] pointer-coarse:h-11",
     CELL_MIN,
-    "hover:bg-surface hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-ink/25",
+    "hover:bg-surface hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent/50",
     // .cell-input katmansız bir kural olduğu için negatifte kırmızının önüne geçmesin
     (overridden || kind === "manual") && !negative && "cell-input",
     overridden && kind === "auto" && "bg-info-soft font-medium",
@@ -918,7 +918,7 @@ export function PnlGrid({
                     onClick={() => setPhoneMonth(s.key)}
                     aria-pressed={s.key === phoneMonth}
                     aria-label={`${s.label}. Bu ayı göster`}
-                    className="min-w-0 flex-1 cursor-pointer rounded-md focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none"
+                    className="min-w-0 flex-1 cursor-pointer rounded-md focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
                   />
                 ))}
               </div>
@@ -1097,7 +1097,7 @@ export function PnlGrid({
                         onClick={() => setMonthNoteFor(i)}
                         title={monthNotes[i] ? `${MONTH_NAMES[i]} notunu düzenle` : `${MONTH_NAMES[i]} için not ekle`}
                         aria-label={`${MONTH_NAMES[i]} ${year} ay notu${monthNotes[i] ? `: ${monthNotes[i]}` : " ekle"}`}
-                        className="cursor-pointer rounded-md px-1 underline decoration-transparent decoration-dotted underline-offset-4 hover:decoration-ink-quiet focus-visible:ring-2 focus-visible:ring-ink/25 focus-visible:outline-none"
+                        className="cursor-pointer rounded-md px-1 underline decoration-transparent decoration-dotted underline-offset-4 hover:decoration-ink-quiet focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
                       >
                         {MONTH_NAMES[i]}
                       </button>
@@ -1219,7 +1219,7 @@ function SourceLink({ link, label, className }: { link: RowLink; label: string; 
       aria-label={`${label}: ${link.label} sayfasını aç`}
       title={`${link.label} ›`}
       className={cn(
-        "flex size-6 shrink-0 items-center justify-center rounded-md text-ink-quiet transition-colors hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-ink/25 focus-visible:outline-none pointer-coarse:size-9",
+        "flex size-6 shrink-0 items-center justify-center rounded-md text-ink-quiet transition-colors hover:bg-surface hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none pointer-coarse:size-9",
         className,
       )}
     >
@@ -1313,7 +1313,7 @@ function SectionRows({
                       title={`${monthLink.label} ›`}
                       aria-label={`${def.label} · ${MONTH_NAMES[i]}: ${fmt(c.value, def.format)}. ${monthLink.label} sayfasını aç`}
                       className={cn(
-                        "block rounded-md px-2 py-1 whitespace-nowrap tabular underline decoration-line-strong decoration-dotted underline-offset-4 transition-colors hover:bg-surface hover:text-ink hover:decoration-ink-quiet focus-visible:ring-2 focus-visible:ring-ink/25 focus-visible:outline-none",
+                        "block rounded-md px-2 py-1 whitespace-nowrap tabular underline decoration-line-strong decoration-dotted underline-offset-4 transition-colors hover:bg-surface hover:text-ink hover:decoration-ink-quiet focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
                         def.strong ? "text-ink" : "text-ink-mute",
                         tone(c.value),
                       )}

@@ -209,7 +209,7 @@ export function RecipeBook({
           çubuğunun altında: --mobile-top-h, lg ve üstünde 0) */}
       <div
         ref={barRef}
-        className="no-print sticky top-(--mobile-top-h) z-20 -mx-4 mb-6 space-y-2.5 border-b border-line bg-background/90 px-4 pt-2 pb-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10 lg:pt-3"
+        className="no-print sticky top-(--mobile-top-h) z-20 -mx-4 mb-6 space-y-2.5 border-b border-line bg-background/90 px-4 pt-2 pb-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mr-8 lg:-ml-5 lg:pr-8 lg:pl-5 lg:pt-3"
       >
         {/* Yazdır düğmesi sayfa başlığında: telefonda arama kutusuna yer kalsın */}
         <div className="flex items-center gap-2">
@@ -223,7 +223,7 @@ export function RecipeBook({
           {/* Etiketin içindeki anahtar: yazıya dokunmak da açıp kapatır */}
           <label
             title="Bardak, kapak, pipet gibi ambalaj satırlarını göster"
-            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-surface pr-3 pl-2 text-[13px] font-medium text-ink-mute ring-1 ring-line-strong select-none ring-inset max-sm:h-11 pointer-coarse:h-11"
+            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-surface pr-3 pl-2 text-[13px] font-medium text-ink-mute ring-1 ring-line-strong select-none ring-inset max-sm:h-11 pointer-coarse:h-11"
           >
             <Switch checked={showPack} onChange={(v) => setPack(v ? "1" : "0")} label="Ambalajı göster" onText="Ambalaj görünüyor" offText="Ambalaj gizli" />
             <span className={cn("hidden sm:inline", showPack && "text-ink")}>Ambalajı göster</span>
@@ -282,7 +282,7 @@ export function RecipeBook({
           {visible.map((g) => (
             <section key={g.id} aria-label={g.name} className="scroll-mt-40">
               <SectionTitle actions={<span className="text-[13px] text-ink-mute tabular">{num(g.products.length)} ürün</span>}>{g.name}</SectionTitle>
-              <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+              <div className="grid gap-4 md:grid-cols-2 lg:gap-6 2xl:grid-cols-3">
                 {g.products.map((p) => (
                   <RecipeCard key={p.name} product={p} showPack={showPack} canEdit={canEdit} canPropose={propose !== null} onPropose={() => setEditing(p)} query={q} />
                 ))}
@@ -370,7 +370,7 @@ function RecipeCard({
             </Badge>
           ) : null}
           {canEdit && waiting ? (
-            <Link href="/panel/onaylar" className="no-print mt-1 inline-flex rounded-full focus-visible:ring-2 focus-visible:ring-ink/30 focus-visible:outline-none">
+            <Link href="/panel/onaylar" className="no-print mt-1 inline-flex rounded-full focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none">
               <Badge tone="amber" dot>
                 {num(waiting)} öneri onay bekliyor
               </Badge>
