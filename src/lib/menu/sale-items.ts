@@ -132,6 +132,8 @@ export interface SaleItemRecord {
   kdvRate: number | null;
   isService: boolean;
   imageKey: string | null;
+  /** Panelde elle verilen görselin adresi (`image_url`); verilmezse yok */
+  imageUrl?: string | null;
   siteMenuId: string | null;
   rev: number;
   archivedAt: Date | string | null;
@@ -171,6 +173,8 @@ export interface BranchMenuItem {
   kdvRate: number | null;
   isService: boolean;
   imageKey: string | null;
+  /** Panelde elle verilen görselin adresi; yoksa null (kasaya giden görsel: src/lib/menu/urun-gorseli.ts › kasaGorseli) */
+  imageUrl: string | null;
   siteMenuId: string | null;
   /** Bu şubenin kasasına giden sürüm: kalemin `rev`'i + şubenin satırının `rev`'i (yalnız o şubeyi değiştiren yazımlar) */
   rev: number;
@@ -239,6 +243,7 @@ export function branchMenu(input: {
       kdvRate: item.kdvRate,
       isService: item.isService,
       imageKey: item.imageKey,
+      imageUrl: item.imageUrl ?? null,
       siteMenuId: item.siteMenuId,
       rev: item.rev + (b.rev ?? 0),
       onMenu: b.onMenu && item.archivedAt === null && !item.menuRemovedAt,

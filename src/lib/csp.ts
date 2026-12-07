@@ -74,6 +74,19 @@ export function coreDirectives(env: Record<string, string | undefined>): Record<
 }
 
 /**
+ * Ürün kartının "Kasadaki görsel" önizlemesi (7 Ara): laffogato.net'teki herkese açık görsel. Yalnız sitenin kökü
+ * (`LAFFOGATO_URL`, yoksa https://laffogato.net); https değilse eklenmez
+ */
+export function siteImageOrigin(env: Record<string, string | undefined>): string[] {
+  try {
+    const u = new URL(env.LAFFOGATO_URL?.trim() || "https://laffogato.net");
+    return u.protocol === "https:" ? [u.origin] : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Tam politika: her şey kendi kökeninden; bağlantıda (connect-src) yalnız asistanın ElevenLabs uçları ek. `blob:` ve `data:` görseller (fotoğraf önizlemesi, sıkıştırma, QR), `blob:`
  * çerçeve (fatura belgesinin PDF önizlemesi) ve işçi; servis çalışanı `/sw.js`. Geliştirmede React hata ayıklaması
  * `eval` ve sıcak yenileme websocket'i ister. `frame-ancestors` yalnız uygulanan başlıkta geçerlidir (Report-Only'de
@@ -85,7 +98,7 @@ export function fullDirectives(opts: { dev: boolean; env: Record<string, string 
     "default-src": ["'self'"],
     "script-src": ["'self'", "'unsafe-inline'", ...(opts.dev ? ["'unsafe-eval'"] : [])],
     "style-src": ["'self'", "'unsafe-inline'"],
-    "img-src": ["'self'", "blob:", "data:"],
+    "img-src": ["'self'", "blob:", "data:", ...siteImageOrigin(opts.env)],
     "font-src": ["'self'", "data:"],
     "connect-src": ["'self'", ...ELEVENLABS_CONNECT, ...(opts.dev ? ["ws:", "wss:"] : [])],
     "media-src": ["'self'", "blob:", "data:"],

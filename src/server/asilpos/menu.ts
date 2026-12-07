@@ -26,10 +26,12 @@ import {
   type PosMenuMark,
   yeniSubeMenuKaynagi,
 } from "@/lib/menu/pos-menu";
+import { posMenuImageBase, siteGorselAdresi } from "@/lib/menu/urun-gorseli";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { lockGroup, putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { loadBranchMenu, touchBranchMenu } from "@/server/menu/sale-items";
+import { siteUrl } from "@/server/site-link";
 
 /**
  * Kasanın menü ucu `GET /api/panel/pos/menu`'nün çekirdeği (docs/ASILPOS.md › Kasanın menü ucu; tasarım
@@ -143,11 +145,18 @@ export async function loadPosMenuContent(db: DB, branchId: string, now: Date): P
   ]);
   const value = (key: string) => (state.find((r) => r.key === key)?.value ?? {}) as Record<string, unknown>;
   const text = (v: unknown) => (typeof v === "string" ? v : "");
-  const siteItems = new Map<string, { categoryKey: string; categoryLabel: string; sortOrder: number }>();
+  const siteItems = new Map<string, { categoryKey: string; categoryLabel: string; sortOrder: number; image: string | null }>();
   const rawItems = value("menu_site_items").items;
+  const site = siteUrl();
   for (const it of Array.isArray(rawItems) ? (rawItems as Record<string, unknown>[]) : []) {
     if (!it || typeof it.id !== "string") continue;
-    siteItems.set(it.id, { categoryKey: text(it.categoryKey), categoryLabel: text(it.categoryLabel), sortOrder: typeof it.sortOrder === "number" && Number.isInteger(it.sortOrder) ? it.sortOrder : 0 });
+    siteItems.set(it.id, {
+      categoryKey: text(it.categoryKey),
+      categoryLabel: text(it.categoryLabel),
+      sortOrder: typeof it.sortOrder === "number" && Number.isInteger(it.sortOrder) ? it.sortOrder : 0,
+      // Görselin tam adresi, yalnız sitenin kökünde (src/lib/menu/urun-gorseli.ts)
+      image: siteGorselAdresi(typeof it.image === "string" ? it.image : null, site),
+    });
   }
   const rawCats = value("menu_sync").siteCategories;
   const siteCategories = (Array.isArray(rawCats) ? (rawCats as Record<string, unknown>[]) : []).flatMap((c) => (c && typeof c.key === "string" ? [{ key: c.key, label: text(c.label) }] : []));
@@ -264,8 +273,9 @@ export async function servePosMenu(
       nextPriceAt: durum.nextPriceAt,
       complete: page.complete,
       ...(page.nextAfter !== null ? { nextAfter: page.nextAfter } : {}),
-      // Görsellerin kabul edilen kökü: görsel deposu gelene dek yok (tasarım P8)
-      imageBase: null,
+      // Görsellerin kabul edilen kökü (tasarım §6.3): görsel deposu gelene dek laffogato.net'in kökü; her `image` bu kökte
+      // (src/lib/menu/urun-gorseli.ts). Kasa `image`'ı yalnız bu alan doluyken okur: eski panelin `null`'ı hiçbir görseli silmez
+      imageBase: posMenuImageBase(siteUrl()),
       categories: content.categories,
       items: page.items,
     },
