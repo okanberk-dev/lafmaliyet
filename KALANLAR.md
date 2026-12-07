@@ -31,7 +31,7 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 
 ## 1. Durum (8 Aralık 2026, gece)
 
-**Sürümler:** panel main **0.64.0** (göç 0126); kasa main ve güncelleme kanalı **0.39.0** (#304 0.38.0 ve #305 0.39.0, 7 Ara gece; kasalar gün kapalıyken kurar, "Şimdi güncelle" sahip isterse Uzaktan'dan); kasa #307 (0.40.0) açık; site **0.8.1**;
+**Sürümler:** panel main **0.64.0** (göç 0126); kasa main ve güncelleme kanalı **0.41.0** (#304 0.38.0, #305 0.39.0, #306 0.40.0, #307 0.41.0; 7–8 Ara gece; kasalar gün kapalıyken kurar, "Şimdi güncelle" sahip isterse Uzaktan'dan); site **0.8.1**;
 lafmobil #52. Ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde; saatli kayıt DURUM.md'de.
 
 **6 Aralık birleşenler (hepsi incelenmiş başta, CI yeşil, yayın yoklandı):** panel #407 (stok mührünün veritabanı düzeyinde
@@ -94,11 +94,11 @@ yenilenmeyen adisyon görüntüsü 90 sn'de karşılamaya döner. **Donanım not
 Windows müşteri penceresini ana ekrana taşıyabilir. Duvar kâğıdının hâlâ eski simgeyi göstermesi küçük iş (artık nadiren
 görünür; `kasa-bilgisayari.ps1` `New-AsilPosGorseli`).
 
-**Açık PR'lar:** kasa #307 (`kasa-fark-ipucu`, **0.40.0**, sahibin 7 Ara "kasayı kapatırken açık az çıksın"): gün sonunda
+**Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
 kasadan çıkan olarak girme ("Teslim ekle", Kime: Başka, bahşiş), kart slibi o kadar fazla ve nakit o kadar eksikse (ya da
 tersi) yanlış ödeme türü. Adım 1'de ve özette ("Sayıma dön"); kör sayımda görünmez. **Beklenen tutar ve fark hesabı
-değişmedi**, yalnız öneri (açığı gizleyen ayar yapılmaz). CI yeşilse squash ile birleşir; kasalar gün kapalıyken kurar.
+değişmedi**, yalnız öneri (açığı gizleyen ayar yapılmaz). Kasalar gün kapalıyken kurar. Açık PR yok.
 **Sahibe sorulacak:** bahşişin "Teslim ekle › Başka" ile kasadan çıkan girilmesi işletmenin kuralına uyuyor mu (bahşiş
 personele nakit mi dağıtılıyor)?
 
@@ -230,7 +230,7 @@ Her iş: uygula → (gerekirse) bağımsız inceleme → düzelt → fark okunur
 beklemez, tek rapor verir; CI'ı ana oturum izler. Effort: koordinasyon ve salt okuma medium, canlıya/paraya/stok değerine
 dokunan iş high, inceleme xhigh.
 
-**Şimdi sürenler:** kasa 0.39.0'ın (sonra 0.40.0) iki kasaya kurulması (gün kapalıyken; Uzaktan › Merkez'de sabah bir kez okunur). Marina İKİZ-OTO 27 satırı uyguladı (7 Ara 21:42, #12b ✓).
+**Şimdi sürenler:** kasa 0.41.0'ın iki kasaya kurulması (gün kapalıyken; Uzaktan › Merkez'de sabah bir kez okunur). Marina İKİZ-OTO 27 satırı uyguladı (7 Ara 21:42, #12b ✓).
 
 **Sıradaki:** aşağıdaki tablodaki ilk açık satır.
 
