@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.62.0 (7 Aralık 2026)
+
+- Asil yönetim panelinin görünümü yenilendi: açık gri sayfa üstünde beyaz kartlar, kartların içinde soluk gri alanlar, sayfadan ayrık duran beyaz bir sol menü (seçili sayfa koyu hapla gösteriliyor), yuvarlak (hap biçimli) düğmeler, arama ve giriş alanları, rozetler ve sekmeler. Tek vurgu rengi menekşe: ekrandaki ana düğme, Genel bakış'taki "Net satış" kartı, grafiklerde ciro, gösterge, seçili kutular ve odak çizgisi mor. Durum renkleri (yeşil, kehribar, kırmızı) yumuşak zeminli haplarda. Koyu temada da vurgu mor. Ekranların içeriği ve işleyişi değişmedi.
+
 ## 0.61.0 (7 Aralık 2026)
 
 - Kasalara giden ürün fotoğrafı: laffogato.net'teki ürünlerin fotoğrafları kendiliğinden Asil yönetim panelinden kasalara da gider (menüyü panelden alan kasada da ürün kartında fotoğraf görünür). Ürün sayfasındaki "Menüde" kartında "Kasadaki görsel" bölümünden ürüne laffogato.net'teki başka bir görselin adresi verilebilir ya da verilen kaldırılabilir; siteden gelen fotoğraf elle verilenin üstüne yazılmaz.

@@ -193,7 +193,7 @@ function PersonCard({
                           href={staffDocUrl(d.id)}
                           target="_blank"
                           rel="noopener"
-                          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-ink-soft hover:bg-panel hover:text-ink pointer-coarse:h-11"
+                          className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-soft hover:bg-panel hover:text-ink pointer-coarse:h-11"
                           title={d.fileName ?? undefined}
                         >
                           <ExternalLink size={14} aria-hidden="true" /> Aç

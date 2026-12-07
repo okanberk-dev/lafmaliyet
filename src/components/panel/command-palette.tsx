@@ -350,7 +350,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
             <button
               type="button"
               onClick={onClose}
-              className="hidden h-10 shrink-0 cursor-pointer items-center rounded-lg px-2.5 text-sm font-medium text-foreground hover:bg-chart-metric-bg max-sm:inline-flex pointer-coarse:inline-flex pointer-coarse:h-11"
+              className="hidden h-10 shrink-0 cursor-pointer items-center rounded-full px-3 text-sm font-medium text-foreground hover:bg-sunken max-sm:inline-flex pointer-coarse:inline-flex pointer-coarse:h-11"
             >
               Kapat
             </button>

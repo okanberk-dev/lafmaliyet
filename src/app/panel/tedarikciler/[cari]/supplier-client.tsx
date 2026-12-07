@@ -1679,17 +1679,17 @@ function CariPanel({
           {tel || wa || mail ? (
             <div className="flex flex-wrap gap-2">
               {tel ? (
-                <a href={tel} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-surface px-3 text-[13px] font-medium text-ink ring-1 ring-line-strong ring-inset hover:ring-ink/30 pointer-coarse:h-11">
+                <a href={tel} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink ring-1 ring-line-strong ring-inset hover:bg-sunken pointer-coarse:h-11">
                   <Phone size={15} aria-hidden="true" /> Ara
                 </a>
               ) : null}
               {wa ? (
-                <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-surface px-3 text-[13px] font-medium text-ink ring-1 ring-line-strong ring-inset hover:ring-ink/30 pointer-coarse:h-11">
+                <a href={wa} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink ring-1 ring-line-strong ring-inset hover:bg-sunken pointer-coarse:h-11">
                   <MessageCircle size={15} aria-hidden="true" /> WhatsApp
                 </a>
               ) : null}
               {mail ? (
-                <a href={mail} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-surface px-3 text-[13px] font-medium text-ink ring-1 ring-line-strong ring-inset hover:ring-ink/30 pointer-coarse:h-11">
+                <a href={mail} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-medium text-ink ring-1 ring-line-strong ring-inset hover:bg-sunken pointer-coarse:h-11">
                   <Mail size={15} aria-hidden="true" /> E-posta
                 </a>
               ) : null}

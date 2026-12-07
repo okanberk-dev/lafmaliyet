@@ -1,4 +1,4 @@
-# Kalanlar (7 Aralık 2026, sabah)
+# Kalanlar (7 Aralık 2026, öğleden sonra)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §4'teki sıradan devam et.
 Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır (§2). Tarihçe burada tutulmaz:
@@ -31,7 +31,7 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 
 ## 1. Durum (7 Aralık 2026, sabah)
 
-**Sürümler:** panel main **0.60.0** (göç 0124); kasa main ve güncelleme kanalı **0.36.0** (#301, 7 Ara 01:05; "Şimdi güncelle" 01:27'de iki kasaya istendi, gün kapalıyken kurarlar); site **0.8.1**;
+**Sürümler:** panel main **0.61.0** (göç 0126; 7 Ara öğleden sonra #423 0.60.2, #425 0.60.1, #424 0.61.0 ürün görseli birleşti); kasa main ve güncelleme kanalı **0.36.0** (#301, 7 Ara 01:05; "Şimdi güncelle" 01:27'de iki kasaya istendi, gün kapalıyken kurarlar); site **0.8.1**;
 lafmobil #52. Ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde; saatli kayıt DURUM.md'de.
 
 **6 Aralık birleşenler (hepsi incelenmiş başta, CI yeşil, yayın yoklandı):** panel #407 (stok mührünün veritabanı düzeyinde
@@ -66,7 +66,12 @@ paralı olur).
 | Tuzla Köşk | **0.35.0** (00:51'de kurdu) | Gün kapalı, çevrimdışı; 0.36.0 açılışta kurulur. Tuzla'ya ikiz onayı verilmez |
 | Tuzla Viaport Marina | **0.34.1** | Gün kapalı, çevrimdışı; 0.36.0 açılışta kurulur. **İKİZ:** 0.34.1 ile liste tam gider; 7 Ara 10:13'te kuru çalıştırma ve "Onay ver" (§4 #12b), kasa sonraki gün kapanışında uygular |
 
-**Açık PR'lar:** yok (devralan `gh pr list` ile doğrular).
+**Açık PR'lar:** `tasarim-kiti` dalı, **0.62.0**: panelin görünümü AsilPOS Admin Design Kit'e göre (sahibin 7 Ara isteği,
+zip ekte geldi). Yalnız görünüm: işleyiş, veri ve göç yok. Belirteçler `globals.css`'te (menekşe tek vurgu `#6d3bf5`, sayfa
+`#f6f6f6`, beyaz kart, kartın içinde `#f3f2f7` kuyu "iç içe panel" kuralıyla, 18/22 px köşe), ortak bileşenler hap biçimli
+(`ui/button`, `form`, `badge`, `segmented`, `switch`, `pagination`, `dialog`, `stat` + `accent`), kenar çubuğu yüzen 272 px
+kart, koyu temada vurgu mor. Ayrıntı docs/TASARIM.md §1, docs/KOYU-TEMA.md başı. Yerelde 1440 ve 375 px, açık ve koyu
+yoklandı; birleşince Vercel'de yoklanır (devralan `gh pr list` ile doğrular).
 
 **Oturumlar:** sahip yerleşik tarayıcıda Yönetim konsoluna, Asil yönetim paneline ve AsilPOS Uzaktan'a girdi (parola sahipte;
 ajan girmez). Durum e-postası Gmail bağlantısı olmadan gönderilemiyor. Oturuma bağlı kurulu görevler oturum kapanınca ölür,
@@ -197,6 +202,7 @@ dokunan iş high, inceleme xhigh.
 | 12 | **Uzaktan'da menüden fiyat düzenleme (sahibin 5 Ara isteği: menüye dokununca fiyat değişsin, kasada en geç 2 dakikada).** P1 panel **#412 birleşti, 0.58.0, 6 Ara** ✓ (Tuzla değişince Marina sabitlenir; "birlikte" yalnız sahip; `oku` yanıtında `takipci` yetenek alanı). K1 kasa **#298 birleşti, kasa 0.34.0, 6 Ara, iki kasada kurulu** ✓: menüde dokun-düzenle (siteye ya da panele bağlı ürün ve yalnız kasadaki ürün), büyük değişiklik uyarısı, Tuzla için iki seçenek, "Kasaya geçti" kanıtı, hızlı komut yolu (kasa 20–30 sn'de bir Uzaktan'a sorar; Uzaktan açıkken komut ~10–25 sn'de kasada), panel yazım süresi 45 sn. **Dalga 2 birleşti (panel #421 0.60.0, kasa #301 0.36.0, 7 Ara)** ✓: Tuzla'da zamanlı fiyat ve bekleyen fiyatı iptal, iki şubeyi tek pencereden, ürün görseli düğmesi, toplu % değişikliği. Not: Marina'da kasada görünen 119 ürün kasada açılmış yerel kopya (siteye bağlı 101'i gizli; İKİZ bekliyor), Tuzla'da 28 yerel ürün: bunların fiyatı yalnız komutla gider | büyük | high | Tasarım ve haritalar oturum scratch'indeydi (kalıcı değil); kasa deposunun `docs/UZAKTAN-YONETIM.md`'si K1 ile güncellendi |
 | 12b | **Marina İKİZ-OTO onayı** (yalnız Marina; Tuzla'ya verilmez). Kasa 0.34.1 Marina'da kurulunca Uzaktan › Kasa › Yerel ikizler'de önce "Kuru çalıştır" (sonuçta "gösterilemedi" uyarısı olmamalı), sonra "Gün kapalıyken kendiliğinden uygula › Onay ver"; kasa sonraki gün kapanışında uygular. **Elle "Uygula"ya basılmaz.** Ertesi sabah sonuç okunur, DURUM.md'ye yazılır; sonra notlu satırlar ve KASA-TEMİZ ürün ürün (§3) | küçük | medium | Kasa 0.34.1 Marina'da kurulu (6 Ara) ✓; onay 7 Ara 10:13 |
 | 13 | Panelde "gelecek hafta vardiya çizelgesi yazılmadı" uyarısı (6 Ara sabah işi): çizelge yazılır ya da uyarının yerinde olup olmadığı okunur | küçük | medium | Veri işi olabilir (sahip/yönetici yazar) |
+| 14 | Görünüm: AsilPOS yönetim kiti (0.62.0) | büyük | medium | PR açık (`tasarim-kiti`). Kalan küçükler (sırası gelince): sayfa kodunda elle yazılmış ~430 köşe sınıfı (`rounded-lg/xl/2xl`; iç karolar, satırlar, fotoğraflar) kite tek tek bakılmadı, ortak bileşenler ve kabuk kitte; depoda AsilPOS logosu yok, kenar çubuğunda L'Affogato yazısı ve L'Af karosu duruyor (sahip logo verirse değişir); bazı ekranlarda birden çok `Button` (varsayılan primary) mor görünebilir, ikincisi `variant="dark"` ya da `secondary` olmalı |
 | son | L9-d büyük dosyaları bölme (`engine.ts`, `schema.ts`) | büyük | medium | En sona; çakışma çok |
 
 **Sahibin yanıtını bekleyen işler** (soru §5 › Sahibe sorular): MK4-b2 → b3 → b4 (ModPOS tablolarının kopyası; ön adım taze tam

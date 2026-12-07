@@ -239,7 +239,7 @@ function NoRecipeNote({ items, month }: { items: SkippedItem[]; month: string })
           <li key={i.id}>
             <Link
               href={productHref(i.id, month)}
-              className="inline-flex min-h-8 items-center gap-1.5 rounded-xl bg-surface px-2.5 text-[13px] font-medium text-ink ring-1 ring-line ring-inset hover:ring-line-strong pointer-coarse:min-h-11"
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-[13px] font-medium text-ink ring-1 ring-line ring-inset hover:ring-line-strong pointer-coarse:min-h-11"
             >
               {i.name} · {i.size}
               <span className="font-normal text-ink-mute tabular">{num(i.qty)} adet</span>
