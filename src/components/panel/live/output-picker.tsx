@@ -120,7 +120,9 @@ export function OutputPicker({ role }: { role: Role }) {
         </div>
       </div>
       {computer ? (
+        // Hoparlör kutusunun içinde: ikinci kutu değil, çizgiyle ayrılan satır (kutu içinde kutu dar kalırdı)
         <ToggleRow
+          className="min-h-0 rounded-none border-t border-line bg-transparent px-0 pt-3 pb-0 ring-0"
           title="Yalnız bu bilgisayardan çalsın"
           description="Açıkken sesler yalnız seçilen hoparlörden çıkar; o hoparlör yoksa kafenin genel hoparlörüne geçmez, susar ve burada uyarı çıkar."
           label="Uyarı sesleri yalnız bu bilgisayardan çalsın"

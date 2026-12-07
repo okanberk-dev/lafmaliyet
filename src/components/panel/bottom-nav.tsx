@@ -125,13 +125,14 @@ function useViewportState() {
  */
 function PendingPill() {
   const { pending } = useLinkStatus();
-  return <span aria-hidden="true" data-pending={pending || undefined} className="nav-pending-pill absolute inset-0 rounded-full bg-chart-bg" />;
+  return <span aria-hidden="true" data-pending={pending || undefined} className="nav-pending-pill absolute inset-0 rounded-full bg-sunken" />;
 }
 
 /**
- * Telefon ve tabletin alt menüsü (lg altında): 64px + güvenli alan, her öğe hücrenin tamamı kadar dokunma alanı.
- * Etkin öğenin ikonunun arkasında zinc-100 hap yaylı kayar (kenar çubuğundaki vurgu gibi). Yönetici için son öğe
- * "Tümü": çekmeceyi açar. "Ödemeler" öğesinde gecikmiş ödeme sayısı kırmızı rozetle görünür.
+ * Telefon ve tabletin alt menüsü (lg altında): 64px + güvenli alan, beyaz kart zemini, her öğe hücrenin tamamı kadar
+ * dokunma alanı. Etkin öğenin ikonunun arkasında kitin koyu hapı (kenar çubuğunun etkin satırı gibi), ikon beyaz; hap
+ * öğeden öğeye yaylı kayar. Etkin öğeye yeniden dokunmak (aynı ekranda) sayfanın başına kaydırır, adresi ve süzgeçleri
+ * bozmaz. Yönetici için son öğe "Tümü": çekmeceyi açar. "Ödemeler" öğesinde gecikmiş ödeme sayısı kırmızı rozetle görünür.
  *
  * Panel asistanı (`assistant`: yönetici ve asistan açık; docs/ASISTAN.md): ortadaki "Asistan" sekmesi asistanı açıp
  * kapatır (nav.ts › bottomNavFor). Asistan açıkken alt menü görünür kalır, sekme etkin görünür; asistanın tam ekran
@@ -173,7 +174,7 @@ export function BottomNav({
     <nav
       data-mobile-nav
       aria-label="Alt menü"
-      className="mobile-nav no-print fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur-md lg:hidden"
+      className="mobile-nav no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur-md lg:hidden"
     >
       <LayoutGroup id="mobile-nav">
         <ul className="mx-auto grid h-16 max-w-xl" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
@@ -191,18 +192,18 @@ export function BottomNav({
                       layoutId="mobile-nav-pill"
                       aria-hidden="true"
                       transition={reduce ? { duration: 0 } : SPRING_SWAP}
-                      className="pointer-events-none absolute inset-0 rounded-full bg-chart-bg dark:bg-ink"
+                      className="pointer-events-none absolute inset-0 rounded-full bg-ink"
                     />
                   ) : null}
-                  {/* Koyu temada etkin sekme beyaz hap, ikonu koyu (docs/KOYU-TEMA.md) */}
-                  {/* Asistan sekmesi: parıltı simgesi marka renginde (masaüstündeki düğmeyle aynı), başka süs yok */}
-                  <span className={cn("relative z-10", item.action === "assistant" && "text-accent", on && item.action !== "assistant" && "dark:text-on-solid")}>
+                  {/* Etkin sekme koyu hap, ikonu beyaz; koyu temada açık hap, ikonu koyu (docs/KOYU-TEMA.md) */}
+                  {/* Asistan sekmesi: parıltı simgesi marka renginde (masaüstündeki düğmeyle aynı), açıkken hapın üstünde beyaz */}
+                  <span className={cn("relative z-10", on ? "text-on-solid" : item.action === "assistant" && "text-accent")}>
                     <Icon icon={item.icon} size="lg" />
                   </span>
                   {showBadge ? (
                     <span
                       aria-hidden="true"
-                      className="absolute -top-1 right-1.5 z-20 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-bad px-1 text-[10px] leading-none font-semibold text-on-solid tabular ring-2 ring-background"
+                      className="absolute -top-1 right-1.5 z-20 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-bad px-1 text-[10px] leading-none font-semibold text-on-solid tabular ring-2 ring-card"
                     >
                       {badge}
                     </span>
@@ -210,18 +211,18 @@ export function BottomNav({
                   {showOrders ? (
                     <span
                       aria-hidden="true"
-                      className="absolute -top-1 right-1.5 z-20 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warn px-1 text-[10px] leading-none font-semibold text-on-solid tabular ring-2 ring-background"
+                      className="absolute -top-1 right-1.5 z-20 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warn px-1 text-[10px] leading-none font-semibold text-on-solid tabular ring-2 ring-card"
                     >
                       {ordersBadge}
                     </span>
                   ) : null}
                 </span>
-                <span className={cn("max-w-full truncate px-0.5 text-[11px] leading-4", on ? "font-semibold text-foreground" : "font-medium")}>{item.label}</span>
+                <span className={cn("max-w-full truncate px-0.5 text-[11px] leading-4", on ? "font-semibold text-ink" : "font-medium")}>{item.label}</span>
               </>
             );
             const cls = cn(
               "flex h-full w-full cursor-pointer flex-col items-center justify-center gap-1 outline-none transition-colors select-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset",
-              on ? "text-foreground" : "text-chart-muted active:text-foreground",
+              on ? "text-ink" : "text-ink-mute active:text-ink",
             );
             const label = showBadge ? `${item.label}, ${overdue} gecikmiş ödeme` : showOrders ? `${item.label}, ${openOrders} açık` : item.label;
             return (
@@ -231,7 +232,20 @@ export function BottomNav({
                     {body}
                   </button>
                 ) : item.href ? (
-                  <Link href={item.href} onClick={() => setAssistantOpen(false)} aria-current={on && !menuOpen && !assistantOpen ? "page" : undefined} aria-label={label} className={cls}>
+                  <Link
+                    href={item.href}
+                    onClick={(e) => {
+                      setAssistantOpen(false);
+                      // Etkin öğeye yeniden dokunuş, aynı ekranda: başa kayar (adres, ?ay= ve süzgeçler yerinde kalır)
+                      if (on && pathname === item.href && !menuOpen && !assistantOpen) {
+                        e.preventDefault();
+                        window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+                      }
+                    }}
+                    aria-current={on && !menuOpen && !assistantOpen ? "page" : undefined}
+                    aria-label={label}
+                    className={cls}
+                  >
                     {body}
                   </Link>
                 ) : (
@@ -261,5 +275,5 @@ export function BottomNav({
 
 /** Kabuk yüklenirken alt menünün yeri (aynı yükseklik, boş) */
 export function BottomNavSkeleton() {
-  return <div aria-hidden="true" className="fixed inset-x-0 bottom-0 z-30 h-[calc(4rem+env(safe-area-inset-bottom))] border-t border-border bg-background lg:hidden" />;
+  return <div aria-hidden="true" className="fixed inset-x-0 bottom-0 z-30 h-[calc(4rem+env(safe-area-inset-bottom))] border-t border-line bg-card lg:hidden" />;
 }

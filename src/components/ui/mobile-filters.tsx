@@ -33,7 +33,7 @@ export function FilterButton({ count, onClick, label = "Süzgeç" }: { count: nu
       aria-haspopup="dialog"
       aria-label={count ? `${label}, ${count} etkin` : label}
       className={cn(
-        "inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3.5 text-sm font-medium ring-1 ring-inset transition-colors",
+        "inline-flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 text-sm font-medium ring-1 ring-inset transition-colors",
         count ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-soft ring-line-strong hover:text-ink",
       )}
     >

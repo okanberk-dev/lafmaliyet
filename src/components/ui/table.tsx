@@ -7,8 +7,11 @@ import { cn } from "@/lib/utils";
  * Kitin tablosu (DESIGN.md §5.7): beyaz kartın içinde, başlık satırı 13px gri (büyük harf yok), satırlar ince çizgiyle
  * ayrılır, üzerine gelince kuyu grisine döner; sayılar sağa hizalı ve tabular.
  * Kartın içinde `<TableWrap>` yanlardan 8px, hücreler yanda 12px boşluk verir; satır en az 52px (kitin satırı: iki
- * satırlı ilk hücre, isim + kod), hücrenin dikey boşluğu 8px.
+ * satırlı ilk hücre, isim + kod), hücrenin dikey boşluğu 8px. Telefonda (sm altı) iç hücreler yanda 8px (sütunlar arası
+ * 16px; ilk ve son hücre 12px, metin kartın başlığıyla hizalı kalır) ve başlık metni kelimeden kırılabilir: dar
+ * ekranda sütunlar kaydırmadan sığsın.
  */
+const PHONE_CELL = "max-sm:px-2 max-sm:first:pl-3 max-sm:last:pr-3";
 export function TableWrap({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("scroll-thin overflow-x-auto px-2 pb-2 first:pt-2", className)} {...props} />;
 }
@@ -34,7 +37,8 @@ export function TH({ className, numeric, sticky, ...props }: ComponentProps<"th"
   return (
     <th
       className={cn(
-        "border-b border-line-strong px-3 pt-1 pb-3 text-[13px] font-medium whitespace-nowrap text-ink-mute",
+        "border-b border-line-strong px-3 pt-1 pb-3 text-[13px] font-medium whitespace-nowrap text-ink-mute max-sm:whitespace-normal",
+        PHONE_CELL,
         numeric && "text-right",
         sticky && cn("sticky left-0 z-10 bg-card", STICKY_EDGE),
         className,
@@ -49,7 +53,7 @@ export function TR({ className, ...props }: ComponentProps<"tr">) {
 }
 
 export function TD({ className, numeric, sticky, ...props }: ComponentProps<"td"> & { numeric?: boolean; sticky?: boolean }) {
-  return <td className={cn("px-3 py-2 align-middle text-ink", numeric && "text-right whitespace-nowrap tabular", sticky && STICKY, className)} {...props} />;
+  return <td className={cn("px-3 py-2 align-middle text-ink", PHONE_CELL, numeric && "text-right whitespace-nowrap tabular", sticky && STICKY, className)} {...props} />;
 }
 
 /** Toplam / alt bilgi satırı */

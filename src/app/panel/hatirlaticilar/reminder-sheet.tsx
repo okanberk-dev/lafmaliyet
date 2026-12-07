@@ -439,7 +439,7 @@ function FormSheet({
                   aria-checked={on}
                   onClick={() => setRepeat(r.value)}
                   className={cn(
-                    "h-11 cursor-pointer rounded-xl px-2 text-[13px] font-medium ring-1 transition-colors ring-inset focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none sm:pointer-fine:h-10",
+                    "h-11 cursor-pointer rounded-full px-2 text-[13px] font-medium ring-1 transition-colors ring-inset focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none sm:pointer-fine:h-10",
                     on ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink-mute ring-line-strong hover:text-ink",
                   )}
                 >
@@ -493,7 +493,7 @@ function FormSheet({
               type="button"
               onClick={() => step(-1)}
               aria-label="Bir gün azalt"
-              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
+              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
             >
               <Minus size={16} />
             </button>
@@ -512,7 +512,7 @@ function FormSheet({
               type="button"
               onClick={() => step(1)}
               aria-label="Bir gün artır"
-              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
+              className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
             >
               <Plus size={16} />
             </button>

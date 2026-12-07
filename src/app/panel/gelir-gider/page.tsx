@@ -486,7 +486,23 @@ function BranchSplitCard({ year, months, split }: { year: number; months: number
           </>
         }
       />
-      <TableWrap>
+      {/* Telefonda sütun başına bir blok: üç dört tutar sütunu 343 px'e sığmaz, satır adları kelime kelime kırılırdı */}
+      <ul className="divide-y divide-line px-5 pb-2 sm:hidden">
+        {split.columns.map((c) => (
+          <li key={c.key} className="py-3">
+            <p className="text-sm font-semibold text-ink">{c.label}</p>
+            <dl className="mt-1.5 space-y-1 text-[13px]">
+              {rows.map((r) => (
+                <div key={r.key} className="flex items-baseline justify-between gap-3">
+                  <dt className="text-ink-mute">{r.label}</dt>
+                  <dd className={cn("text-ink tabular", r.key === "profit" && "font-semibold", r.key === "profit" && c[r.key] < 0 && "text-bad")}>{tl(c[r.key])}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <TableWrap className="max-sm:hidden">
         <Table>
           <THead>
             <tr>

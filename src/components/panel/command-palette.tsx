@@ -440,7 +440,7 @@ function PaletteDialog({ entries, onClose }: { entries: Entry[]; onClose: () => 
                   {category ? "Başka bir kategoride olabilir." : "Yazımı kontrol edin; Türkçe karakter gerekmez (sut = süt)."}
                 </p>
                 {category ? (
-                  <button type="button" onClick={() => pickCategory(null)} className="mt-3 inline-flex h-9 cursor-pointer items-center rounded-xl bg-chart-metric-bg px-3 text-[13px] font-medium text-foreground ring-1 ring-border hover:bg-chart-bg pointer-coarse:h-11">
+                  <button type="button" onClick={() => pickCategory(null)} className="mt-3 inline-flex h-9 cursor-pointer items-center rounded-full bg-chart-metric-bg px-3 text-[13px] font-medium text-foreground ring-1 ring-border hover:bg-chart-bg pointer-coarse:h-11">
                     Tüm kategorilerde ara
                   </button>
                 ) : null}

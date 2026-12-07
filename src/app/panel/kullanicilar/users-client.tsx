@@ -21,6 +21,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { ToggleRow } from "@/components/ui/toggle-row";
+import { isNextSubmit, useWizard, WizardLayout, WizardPanel, WizardSummary, type WizardStep } from "@/components/ui/wizard";
 import { twoFactorRequiredFor, twoFactorResetTextFor } from "@/lib/admin-security";
 import { ASIL_EPOSTA_SABIT, ASIL_YONETICI, YONETICI_KONSOLDA, YONETICI_ROLU_KAPALI } from "@/lib/asil-yonetici";
 import { ROLE_ORDER, ROLES, type Role } from "@/lib/constants";
@@ -755,17 +756,6 @@ function ChoiceCards<T extends string>({
   );
 }
 
-function StepLegend({ n, children }: { n: number; children: ReactNode }) {
-  return (
-    <legend className="mb-2 flex items-center gap-2 text-[13px] font-medium text-ink-soft">
-      <span className="flex size-5 items-center justify-center rounded-full bg-ink text-[11px] font-semibold text-on-solid tabular" aria-hidden>
-        {n}
-      </span>
-      {children}
-    </legend>
-  );
-}
-
 type FormErrors = { name?: string; email?: string; password?: string };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -856,10 +846,16 @@ function NameEmailFields({
 
 type Mode = "password" | "invite";
 const NEW_IDS = { name: "nu-n", email: "nu-e", password: "nu-p" } as const;
+const NEW_STEPS: readonly WizardStep[] = [
+  { id: "kisi", title: "Kişi" },
+  { id: "rol", title: "Rol" },
+  { id: "parola", title: "Parola" },
+];
 
 /**
- * Kullanıcı ekle (telefon önce, tek sütun): 1 Kişi (ad, giriş e-postası) · 2 Rol · 3 Parola: "Parolayı ben
- * belirleyeyim" (hazır güçlü parola, göster/gizle, kopyala) ya da "Davet bağlantısı gönder" (72 saat).
+ * Kullanıcı ekle, kitin sihirbazı (components/ui/wizard): 1 Kişi (ad, giriş e-postası) · 2 Rol · 3 Parola: "Parolayı
+ * ben belirleyeyim" (hazır güçlü parola, göster/gizle, kopyala) ya da "Davet bağlantısı gönder" (72 saat). Yanda
+ * canlı özet ve zorunlu alan sayacı; "Kullanıcıyı ekle" her adımdan basılır, eksik alanın adımına götürür.
  */
 function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | null; onClose: () => void; onCreated: (info: AccessInfo) => void }) {
   const [name, setName] = useState("");
@@ -882,16 +878,44 @@ function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | 
   };
 
   const stepUp = useStepUp();
+  const wizard = useWizard(NEW_STEPS);
+  const branches = useContext(BranchesContext);
+  // Özetin sayacı: yalnız zorunlu alanlar (müdürün şubesi, kendi belirlenen parola)
+  const required = [
+    Boolean(name.trim()),
+    EMAIL_RE.test(email.trim()),
+    ...(branchRequired(role) ? [Boolean(branchId)] : []),
+    ...(mode === "password" ? [password.length >= PASSWORD_MIN] : []),
+  ];
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    const found = validateUser({ name, email, password: mode === "password" ? password : "", needPassword: mode === "password" });
-    setErrors(found);
-    if (focusFirst(found, NEW_IDS)) return;
-    if (branchRequired(role) && !branchId) {
+  /** "İleri": yalnız etkin adımın alanlarına bakar (parola son adımda, gönderimde denetlenir) */
+  function stepReady(step: string): boolean {
+    if (step === "kisi") {
+      const found = validateUser({ name, email, password: "", needPassword: false });
+      setErrors((x) => ({ ...x, name: found.name, email: found.email }));
+      const first = found.name ? NEW_IDS.name : found.email ? NEW_IDS.email : null;
+      if (first) wizard.reveal(first);
+      return !first;
+    }
+    if (step === "rol" && branchRequired(role) && !branchId) {
       toast.error("Müdürün şubesini seçin");
+      wizard.reveal("nu-branch");
+      return false;
+    }
+    return true;
+  }
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (isNextSubmit(e)) {
+      if (stepReady(wizard.step.id)) wizard.next();
       return;
     }
+    const found = validateUser({ name, email, password: mode === "password" ? password : "", needPassword: mode === "password" });
+    setErrors(found);
+    const first = (["name", "email", "password"] as const).find((k) => found[k]);
+    if (first) return wizard.reveal(NEW_IDS[first]);
+    if (!stepReady("rol")) return;
     const branch = hasBranch(role) ? branchId || null : null;
     const payload =
       mode === "password" ? ({ mode, name, email, role, active, password, branchId: branch } as const) : ({ mode, name, email, role, active: true, branchId: branch } as const);
@@ -911,6 +935,7 @@ function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | 
           // Aynı e-posta: alanın altında (parola penceresi açıktıysa kapanınca alana odaklanılır)
           if (/e-posta/i.test(res.error)) {
             setErrors({ email: res.error });
+            wizard.reveal(NEW_IDS.email);
             return { focus: NEW_IDS.email };
           }
           return void toast.error(res.error);
@@ -929,6 +954,7 @@ function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | 
         onClose={requestClose}
         title="Kullanıcı ekle"
         description="Kişi, rol ve parola: üç adım."
+        size="xl"
         footer={
           askDiscard ? (
             <CloseGuardFooter
@@ -940,102 +966,126 @@ function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: string | 
             />
           ) : (
             <>
-              <Button variant="ghost" onClick={requestClose} className="max-sm:h-11">
-                Vazgeç
+              <Button variant="ghost" onClick={wizard.first ? requestClose : wizard.back} className="max-sm:h-11">
+                {wizard.first ? "Vazgeç" : "Geri"}
               </Button>
-              <Button type="submit" form="new-user-form" disabled={busy} className="max-sm:h-11 max-sm:flex-1">
+              {/* İleri önce gelir: formun varsayılan düğmesi, Enter bir sonraki adıma geçer */}
+              {wizard.last ? null : (
+                <Button type="submit" form="new-user-form" value="next" variant="secondary" disabled={busy} className="max-sm:h-11 max-sm:flex-1">
+                  İleri
+                </Button>
+              )}
+              <Button type="submit" form="new-user-form" value="finish" disabled={busy} className="max-sm:h-11 max-sm:flex-1">
                 {busy ? "Ekleniyor…" : mode === "password" ? "Kullanıcıyı ekle" : "Ekle ve bağlantı oluştur"}
               </Button>
             </>
           )
         }
       >
-        <form id="new-user-form" onSubmit={submit} noValidate className="space-y-5 pb-2">
-          <fieldset>
-            <StepLegend n={1}>Kişi</StepLegend>
-            <NameEmailFields
-              ids={NEW_IDS}
-              name={name}
-              email={email}
-              errors={errors}
-              onName={(v) => {
-                setName(v);
-                setErrors((x) => ({ ...x, name: undefined }));
-              }}
-              onEmail={(v) => {
-                setEmail(v);
-                setErrors((x) => ({ ...x, email: undefined }));
-              }}
-            />
-          </fieldset>
-          <fieldset>
-            <StepLegend n={2}>Rol</StepLegend>
-            {/* Yönetici hesabını yalnız asıl yönetici Yönetim konsolunda açar (sunucu da reddeder) */}
-            <ChoiceCards name="nu-role" value={role} onChange={setRole} options={ROLE_OPTIONS} disabled={(v) => v === "admin"} />
-            <p className="mt-1.5">
-              <KonsolNotu konsolUrl={konsolUrl} text={YONETICI_ROLU_KAPALI} />
-            </p>
-            {hasBranch(role) ? (
-              <div className="mt-3">
-                <UserBranchField id="nu-branch" value={branchId} onChange={setBranchId} required={branchRequired(role)} />
-              </div>
-            ) : null}
-          </fieldset>
-          <fieldset className="space-y-3">
-            <StepLegend n={3}>Parola</StepLegend>
-            <ChoiceCards<Mode>
-              name="nu-mode"
-              value={mode}
-              onChange={(m) => {
-                setMode(m);
-                setErrors((x) => ({ ...x, password: undefined }));
-              }}
-              columns={false}
-              options={[
-                {
-                  value: "password",
-                  label: "Parolayı ben belirleyeyim",
-                  hint: "Parolayı siz iletirsiniz (WhatsApp, e-posta); kişi sonra Hesabım'dan değiştirebilir.",
-                  icon: <KeyRound />,
-                },
-                {
-                  value: "invite",
-                  label: "Davet bağlantısı gönder",
-                  hint: "Kişi tek kullanımlık bağlantıdan (72 saat geçerli) parolasını kendisi belirler.",
-                  icon: <Send />,
-                },
-              ]}
-            />
-            {mode === "password" ? (
-              <PasswordField
-                id={NEW_IDS.password}
-                label="Parola"
-                hint="En az 8 karakter. Hazır gelen güçlü parolayı kullanabilir ya da kendiniz yazabilirsiniz."
-                error={errors.password}
-                value={password}
+        <form id="new-user-form" onSubmit={submit} noValidate className="pb-2">
+          <WizardLayout
+            wizard={wizard}
+            steps={NEW_STEPS}
+            summary={
+              <WizardSummary
+                rows={[
+                  { label: "Ad", value: name.trim() },
+                  { label: "E-posta", value: email.trim() },
+                  { label: "Rol", value: ROLES[role] },
+                  ...(hasBranch(role) && (branches.length > 1 || branchRequired(role))
+                    ? [{ label: "Şube", value: branchId ? branches.find((b) => b.id === branchId)?.name : branchRequired(role) ? "" : "Bütün şubeler" }]
+                    : []),
+                  { label: "Parola", value: mode === "password" ? "Siz belirlersiniz" : "Davet bağlantısı" },
+                  ...(mode === "password" ? [{ label: "Durum", value: active ? "Aktif" : "Pasif" }] : []),
+                ]}
+                filled={required.filter(Boolean).length}
+                total={required.length}
+              />
+            }
+          >
+            <WizardPanel id="kisi" title="Kişi" active={wizard.step.id === "kisi"}>
+              <NameEmailFields
+                ids={NEW_IDS}
+                name={name}
                 email={email}
-                initiallyVisible
-                onChange={(v) => {
-                  setPassword(v);
-                  setErrors((x) => ({ ...x, password: undefined }));
+                errors={errors}
+                onName={(v) => {
+                  setName(v);
+                  setErrors((x) => ({ ...x, name: undefined }));
+                }}
+                onEmail={(v) => {
+                  setEmail(v);
+                  setErrors((x) => ({ ...x, email: undefined }));
                 }}
               />
-            ) : (
-              <p className="rounded-2xl bg-panel px-3.5 py-3 text-[13px] leading-5 text-ink-soft">
-                Eklediğinizde bağlantı oluşur; sonraki ekrandan kopyalayıp WhatsApp&apos;tan ya da e-postayla iletirsiniz. Kişi parolasını belirleyene kadar
-                listede <span className="font-medium text-ink">Davet bekliyor</span> yazar.
+            </WizardPanel>
+            <WizardPanel id="rol" title="Rol" active={wizard.step.id === "rol"}>
+              {/* Yönetici hesabını yalnız asıl yönetici Yönetim konsolunda açar (sunucu da reddeder) */}
+              <ChoiceCards name="nu-role" value={role} onChange={setRole} options={ROLE_OPTIONS} disabled={(v) => v === "admin"} />
+              <p className="mt-1.5">
+                <KonsolNotu konsolUrl={konsolUrl} text={YONETICI_ROLU_KAPALI} />
               </p>
-            )}
-          </fieldset>
-          {mode === "password" ? (
-            <ToggleRow
-              title="Aktif (giriş yapabilir)"
-              description={active ? "Bu hesapla hemen giriş yapılabilir." : "Pasif hesapla giriş yapılamaz; sonra aktif yapabilirsiniz."}
-              label="Aktif (giriş yapabilir)"
-              checked={active}
-              onChange={setActive}
-            />
-          ) : null}
+              {hasBranch(role) ? (
+                <div className="mt-3">
+                  <UserBranchField id="nu-branch" value={branchId} onChange={setBranchId} required={branchRequired(role)} />
+                </div>
+              ) : null}
+            </WizardPanel>
+            <WizardPanel id="parola" title="Parola" active={wizard.step.id === "parola"} className="space-y-3">
+              <ChoiceCards<Mode>
+                name="nu-mode"
+                value={mode}
+                onChange={(m) => {
+                  setMode(m);
+                  setErrors((x) => ({ ...x, password: undefined }));
+                }}
+                columns={false}
+                options={[
+                  {
+                    value: "password",
+                    label: "Parolayı ben belirleyeyim",
+                    hint: "Parolayı siz iletirsiniz (WhatsApp, e-posta); kişi sonra Hesabım'dan değiştirebilir.",
+                    icon: <KeyRound />,
+                  },
+                  {
+                    value: "invite",
+                    label: "Davet bağlantısı gönder",
+                    hint: "Kişi tek kullanımlık bağlantıdan (72 saat geçerli) parolasını kendisi belirler.",
+                    icon: <Send />,
+                  },
+                ]}
+              />
+              {mode === "password" ? (
+                <PasswordField
+                  id={NEW_IDS.password}
+                  label="Parola"
+                  hint="En az 8 karakter. Hazır gelen güçlü parolayı kullanabilir ya da kendiniz yazabilirsiniz."
+                  error={errors.password}
+                  value={password}
+                  email={email}
+                  initiallyVisible
+                  onChange={(v) => {
+                    setPassword(v);
+                    setErrors((x) => ({ ...x, password: undefined }));
+                  }}
+                />
+              ) : (
+                <p className="rounded-2xl bg-panel px-3.5 py-3 text-[13px] leading-5 text-ink-soft">
+                  Eklediğinizde bağlantı oluşur; sonraki ekrandan kopyalayıp WhatsApp&apos;tan ya da e-postayla iletirsiniz. Kişi parolasını belirleyene kadar
+                  listede <span className="font-medium text-ink">Davet bekliyor</span> yazar.
+                </p>
+              )}
+              {mode === "password" ? (
+                <ToggleRow
+                  title="Aktif (giriş yapabilir)"
+                  description={active ? "Bu hesapla hemen giriş yapılabilir." : "Pasif hesapla giriş yapılamaz; sonra aktif yapabilirsiniz."}
+                  label="Aktif (giriş yapabilir)"
+                  checked={active}
+                  onChange={setActive}
+                />
+              ) : null}
+            </WizardPanel>
+          </WizardLayout>
         </form>
       </Dialog>
       {stepUp.dialog}
@@ -1422,7 +1472,26 @@ export function RolesCard({ twoFactorRequired = false }: { twoFactorRequired?: b
             : " İki adımlı doğrulama herkeste isteğe bağlıdır."
         }`}
       />
-      <TableWrap>
+      {/* Telefonda yetki metni tam genişlikte, altında üç rolün çipi (dar ilk sütunda metin 8-20 satıra kırılırdı) */}
+      <ul className="divide-y divide-line px-5 pb-3 sm:hidden">
+        {ROLE_PERMISSIONS.map((p) => (
+          <li key={p.label} className="py-3">
+            <p className="text-[13px] leading-5 text-ink-soft">{p.label}</p>
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {ROLE_ORDER.map((r) => (
+                <li key={r}>
+                  <Badge tone={p[r] ? "green" : "gray"} className="gap-1 text-xs">
+                    {p[r] ? <Check size={12} aria-hidden="true" /> : <Minus size={12} aria-hidden="true" />}
+                    {ROLES[r]}
+                    <span className="sr-only">{p[r] ? ": var" : ": yok"}</span>
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      <TableWrap className="max-sm:hidden">
         <Table>
           <THead>
             <tr>

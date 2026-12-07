@@ -104,7 +104,8 @@ export function TemplatesClient({
           <ul className="divide-y divide-line border-t border-line">
             {rows.map((t) => (
               <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
-                <div className="min-w-0 flex-1 space-y-0.5">
+                {/* Telefonda metin tam genişlikte, anahtar ve Düzenle alt satırda (yan yana metin 130 px'e sıkışırdı) */}
+                <div className="min-w-0 flex-1 space-y-0.5 max-sm:basis-full">
                   <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-ink">
                     {t.name}
                     {t.branchName ? <Badge tone="blue">{t.branchName}</Badge> : null}
@@ -118,7 +119,7 @@ export function TemplatesClient({
                     {num(t.items)} madde · {num(t.photos)} fotoğraf · {num(t.numbers)} ölçüm
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
                   <Switch checked={t.active} onChange={(v) => toggle(t, v)} label={`${t.name} etkin`} showText onText="Etkin" offText="Pasif" disabled={pending} />
                   <ButtonLink href={`/panel/kontrol/duzenle/${t.id}`} variant="secondary" size="sm">
                     Düzenle

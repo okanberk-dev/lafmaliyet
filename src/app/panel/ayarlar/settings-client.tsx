@@ -305,7 +305,7 @@ export function SettingsForm({
         </Notice>
       ))}
       {/* Ay bazlı değerlerin ayı: alanlar seçilen ayın kayıtlı değerini gösterir, kayıt seçime göre geçer (docs/AYARLAR.md) */}
-      <div className="space-y-1.5 rounded-xl border border-line bg-panel px-4 py-3">
+      <div className="space-y-1.5 rounded-card bg-panel px-5 py-4">
         <p className="text-sm font-medium">Oranların ve yemek kartının ayı</p>
         <EffectivePicker value={eff} onChange={setEff} months={effectiveMonths} idPrefix="ayar-ay" />
         {eff.month !== effectiveMonths.current ? (

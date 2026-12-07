@@ -170,7 +170,7 @@ export function MonthView({
             type="button"
             onClick={() => go(shiftMonth(month, -1))}
             aria-label={`Önceki ay: ${monthLabel(shiftMonth(month, -1))}`}
-            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink"
+            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink"
           >
             <ChevronLeft size={20} aria-hidden="true" />
           </button>
@@ -178,7 +178,7 @@ export function MonthView({
             value={month}
             onChange={(e) => go(e.target.value)}
             aria-label="Ay seçin"
-            className="h-11 min-w-0 flex-1 cursor-pointer appearance-none rounded-xl border-0 bg-surface px-3 text-center text-base font-semibold text-ink ring-1 ring-line-strong ring-inset focus:ring-2 focus:ring-ink/25 focus:outline-none"
+            className="h-11 min-w-0 flex-1 cursor-pointer appearance-none rounded-full border-0 bg-surface px-3 text-center text-base font-semibold text-ink ring-1 ring-line-strong ring-inset focus:ring-2 focus:ring-ink/25 focus:outline-none"
           >
             {months.map((m, idx) => (
               <option key={m} value={m}>
@@ -191,7 +191,7 @@ export function MonthView({
             type="button"
             onClick={() => go(shiftMonth(month, 1))}
             aria-label={`Sonraki ay: ${monthLabel(shiftMonth(month, 1))}`}
-            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink"
+            className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink"
           >
             <ChevronRight size={20} aria-hidden="true" />
           </button>

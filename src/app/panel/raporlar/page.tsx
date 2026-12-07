@@ -143,7 +143,7 @@ function PeriodCard({ period, data }: { period: ComparePeriod; data: BranchCompa
               const strong = r.def.key === "kar" || r.def.key === "ciro";
               return (
                 <TR key={r.def.key}>
-                  <TD sticky className={cn("whitespace-nowrap", strong && "font-semibold")}>
+                  <TD sticky className={cn("sm:whitespace-nowrap", strong && "font-semibold")}>
                     {r.def.label} <InfoTip text={r.def.hint} />
                   </TD>
                   {r.cells.map((c, i) => (

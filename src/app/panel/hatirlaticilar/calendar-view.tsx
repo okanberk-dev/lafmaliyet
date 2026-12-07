@@ -47,7 +47,7 @@ export function CalendarView({
           <button
             type="button"
             onClick={() => onMonth(thisMonth)}
-            className="h-11 cursor-pointer rounded-xl bg-surface px-3 text-[13px] font-medium text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:h-9"
+            className="h-11 cursor-pointer rounded-full bg-surface px-3 text-[13px] font-medium text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:h-9"
           >
             Bugün
           </button>
@@ -56,7 +56,7 @@ export function CalendarView({
           type="button"
           onClick={() => onMonth(shiftMonth(month, -1))}
           aria-label="Önceki ay"
-          className="flex size-11 cursor-pointer items-center justify-center rounded-xl bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
+          className="flex size-11 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
         >
           <ChevronLeft size={18} />
         </button>
@@ -64,7 +64,7 @@ export function CalendarView({
           type="button"
           onClick={() => onMonth(shiftMonth(month, 1))}
           aria-label="Sonraki ay"
-          className="flex size-11 cursor-pointer items-center justify-center rounded-xl bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
+          className="flex size-11 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line-strong ring-inset hover:text-ink sm:pointer-fine:size-9"
         >
           <ChevronRight size={18} />
         </button>

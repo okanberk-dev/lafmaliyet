@@ -109,7 +109,10 @@ export function ConnectionsCard({ rows, calls, mcpUrl }: { rows: ConnectionView[
                 sayfasında <strong className="font-semibold text-ink">Add custom connector</strong> düğmesine basıp bu adresi girin:
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <code className="min-w-0 flex-1 rounded-xl bg-panel px-3 py-2 font-mono text-[13px] break-all text-ink select-all">{mcpUrl}</code>
+                {/* Adres tek satırda, sığmazsa kayar (ortadan bölünmez); telefonda kendi satırında, Kopyala altında */}
+                <code className="scroll-thin min-w-0 flex-1 overflow-x-auto rounded-xl bg-panel px-3 py-2 font-mono text-[13px] whitespace-nowrap text-ink select-all max-sm:basis-full">
+                  {mcpUrl}
+                </code>
                 <Button variant="secondary" size="sm" onClick={copy}>
                   <Copy size={14} /> Kopyala
                 </Button>

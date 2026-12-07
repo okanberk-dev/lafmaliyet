@@ -147,9 +147,10 @@ function FlowLine({
           </span>
         ) : null}
       </span>
-      <span className="text-right whitespace-nowrap">
+      {/* Telefonda yüzde tutarın altında: tutar sütunu daralır, uzun ad (Personel (maaş + SGK, …)) daha az satıra kırılır */}
+      <span className="text-right whitespace-nowrap max-sm:flex max-sm:flex-col max-sm:items-end">
         <span className="font-semibold text-ink tabular">{tl(amount)}</span>
-        <span className="ml-1.5 inline-block min-w-9 text-xs text-ink-mute tabular">{pct(share, 0)}</span>
+        <span className="ml-1.5 inline-block min-w-9 text-xs text-ink-mute tabular max-sm:ml-0 max-sm:min-w-0">{pct(share, 0)}</span>
       </span>
       {sub ? (
         // Yalnız bitiş sütunu değişir: "sm:col-span-1" grid-column'ı baştan yazıp col-start-2'yi silerdi, açıklama

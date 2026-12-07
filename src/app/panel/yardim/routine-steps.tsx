@@ -43,7 +43,7 @@ export function RoutineSteps({ steps }: { steps: RoutineStep[] }) {
         aria-expanded={details}
         aria-controls={listId}
         onClick={() => setDetails((d) => !d)}
-        className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 text-[13px] font-medium text-ink-mute ring-1 ring-line transition-colors ring-inset hover:bg-ink/[0.04] hover:text-ink sm:hidden"
+        className="mt-2 flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-ink-mute ring-1 ring-line transition-colors ring-inset hover:bg-ink/[0.04] hover:text-ink sm:hidden"
       >
         <ChevronDown size={15} aria-hidden="true" className={cn("transition-transform", details && "rotate-180")} />
         {details ? "Açıklamaları gizle" : "Adımların açıklamasını göster"}

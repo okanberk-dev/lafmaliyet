@@ -375,7 +375,7 @@ function QuickTimer({ sessions, now }: { sessions: KaraokeSessionDTO[]; now: num
                 setCustom("");
               }}
               className={cn(
-                "flex h-12 cursor-pointer flex-col items-center justify-center rounded-xl text-sm font-semibold ring-1 transition-colors ring-inset",
+                "flex h-12 cursor-pointer flex-col items-center justify-center rounded-full text-sm font-semibold ring-1 transition-colors ring-inset",
                 !custom && minutes === m ? "bg-ink text-on-solid ring-ink" : "bg-surface text-ink ring-line-strong hover:ring-ink/30",
               )}
             >

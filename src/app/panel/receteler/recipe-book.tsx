@@ -223,7 +223,7 @@ export function RecipeBook({
           {/* Etiketin içindeki anahtar: yazıya dokunmak da açıp kapatır */}
           <label
             title="Bardak, kapak, pipet gibi ambalaj satırlarını göster"
-            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-surface pr-3 pl-2 text-[13px] font-medium text-ink-mute ring-1 ring-line-strong select-none ring-inset max-sm:h-11 pointer-coarse:h-11"
+            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-surface pr-3 pl-2 text-[13px] font-medium text-ink-mute ring-1 ring-line-strong select-none ring-inset max-sm:h-11 pointer-coarse:h-11"
           >
             <Switch checked={showPack} onChange={(v) => setPack(v ? "1" : "0")} label="Ambalajı göster" onText="Ambalaj görünüyor" offText="Ambalaj gizli" />
             <span className={cn("hidden sm:inline", showPack && "text-ink")}>Ambalajı göster</span>

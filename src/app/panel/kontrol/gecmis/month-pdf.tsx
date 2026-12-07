@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { buttonClass } from "@/components/ui/button";
 import { Select } from "@/components/ui/form";
+import { cn } from "@/lib/utils";
 
 /**
  * Kontrol geçmişi › Aylık PDF (yalnız yönetici; docs/KONTROL-LISTELERI.md › Aylık PDF): ay ve şube seçilir, PDF yeni
@@ -17,8 +18,9 @@ export function MonthPdfLink({ months, branches, branch }: { months: { month: st
   const ay = months.find((m) => m.month === month)?.month ?? months[0]?.month ?? "";
   const subeId = branches.find((b) => b.id === sube)?.id ?? branch;
   return (
+    // Telefonda iki seçim satırı paylaşır ("Bütün şubeler" sığar), PDF düğmesi alt satırda tam genişlik
     <div className="flex flex-wrap items-center gap-2">
-      <Select aria-label="Ay" value={month} onChange={(e) => setMonth(e.target.value)} className="w-36">
+      <Select aria-label="Ay" value={month} onChange={(e) => setMonth(e.target.value)} className="w-36 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
         {months.map((m) => (
           <option key={m.month} value={m.month}>
             {m.title}
@@ -26,7 +28,7 @@ export function MonthPdfLink({ months, branches, branch }: { months: { month: st
         ))}
       </Select>
       {branches.length > 1 ? (
-        <Select aria-label="Şube" value={sube} onChange={(e) => setSube(e.target.value)} className="w-36">
+        <Select aria-label="Şube" value={sube} onChange={(e) => setSube(e.target.value)} className="w-36 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1">
           {branches.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
@@ -34,7 +36,7 @@ export function MonthPdfLink({ months, branches, branch }: { months: { month: st
           ))}
         </Select>
       ) : null}
-      <a href={`/api/kontrol/pdf?ay=${encodeURIComponent(ay)}&sube=${encodeURIComponent(subeId)}`} target="_blank" rel="noopener" className={buttonClass("secondary", "md")}>
+      <a href={`/api/kontrol/pdf?ay=${encodeURIComponent(ay)}&sube=${encodeURIComponent(subeId)}`} target="_blank" rel="noopener" className={cn(buttonClass("secondary", "md"), "max-sm:basis-full")}>
         <FileDown size={16} aria-hidden="true" /> Aylık PDF
       </a>
     </div>

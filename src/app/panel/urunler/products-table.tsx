@@ -360,9 +360,9 @@ function PriceCell({ row, className, siteVisible = true }: { row: ProductRow; cl
             }
           }}
           // Telefon kartında 44px dokunma alanı ve 16px yazı (iOS alanı büyütmesin)
-          className="cell-input bg-surface/70 pr-6 pl-2 ring-line hover:bg-surface hover:ring-line-strong focus:bg-surface pointer-coarse:h-11 max-sm:h-11 max-sm:font-semibold"
+          className="cell-input bg-surface/70 pr-6 pl-2 max-sm:pr-7 ring-line hover:bg-surface hover:ring-line-strong focus:bg-surface pointer-coarse:h-11 max-sm:h-11 max-sm:font-semibold"
         />
-        <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-ink-mute" aria-hidden="true">
+        <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-ink-mute max-sm:right-3 max-sm:text-sm" aria-hidden="true">
           ₺
         </span>
       </div>
@@ -1120,7 +1120,7 @@ export function ProductsTable({
             {paged.slice.map((r) => (
               <li
                 key={r.id}
-                className="relative rounded-2xl px-3 py-3.5 transition-colors has-[[data-card-link]:active]:bg-surface/70 [@media(hover:hover)]:has-[[data-card-link]:hover]:bg-surface/50"
+                className="relative px-3 py-3.5 transition-colors has-[[data-card-link]:active]:bg-surface/70 [@media(hover:hover)]:has-[[data-card-link]:hover]:bg-surface/50"
               >
                 <div className="flex items-start justify-between gap-3">
                   <ProductName r={r} compact month={month} branchColumn={branchColumn} />

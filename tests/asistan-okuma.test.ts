@@ -873,7 +873,7 @@ test("alt menü: Asistan sekmesi yalnız yöneticide ve asistan açıkken; açı
   assert.match(nav, /const items = bottomNavFor\(role, \{ assistant, features \}\);/);
   assert.match(nav, /onClick=\{toggleAssistant\}/);
   assert.match(nav, /aria-expanded=\{assistantOpen\}/);
-  assert.match(nav, /onClick=\{\(\) => setAssistantOpen\(false\)\}/);
+  assert.match(nav, /onClick=\{\(e\) => \{\s*setAssistantOpen\(false\);/);
   assert.match(nav, /bottomNavActive\(items, pathname, menuOpen, assistant && assistantOpen\)/);
   // Kenar çubuğu yalnız yöneticide geçirir; düzen sunucuda asistanın kapısıyla aynı koşulu verir
   assert.match(code("src/components/panel/sidebar.tsx"), /assistant=\{isAdmin && assistant\}/);

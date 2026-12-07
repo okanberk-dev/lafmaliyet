@@ -831,9 +831,9 @@ function NewPrice({ p, onOverride, className }: { p: PreviewRow; onOverride: (ro
             (e.target as HTMLInputElement).blur();
           }
         }}
-        className="cell-input pr-6 pl-2 max-sm:h-11 max-sm:font-semibold"
+        className="cell-input pr-6 pl-2 max-sm:pr-7 max-sm:h-11 max-sm:font-semibold"
       />
-      <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-ink-mute" aria-hidden="true">
+      <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-ink-mute max-sm:right-3 max-sm:text-sm" aria-hidden="true">
         ₺
       </span>
     </span>

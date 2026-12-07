@@ -11,9 +11,10 @@ import { cn } from "@/lib/utils";
  * Bölümlü seçim ve durum sekmeleri (kitin "Segmented" ve "Status tabs"ı): gri hap ray, seçili seçenek beyaz hap,
  * sayaç gri. Seçili parçanın beyaz zemini yaylı hareketle (layoutId) bir seçenekten ötekine kayar.
  */
-// Dar ekranda yatay kayar; kaydırma çubuğu gizli, taşan kenar solarak belli olur
+// Telefonda (sm altı) sığmayan seçenekler alt satıra sarılır, hepsi okunur kalır (ray iki satırda köşeleri yuvarlak
+// kutu; tek satırda yine tam hap). Daha genişte sığmazsa yatay kayar; kaydırma çubuğu gizli, taşan kenar solarak belli olur
 const track =
-  "inline-flex max-w-full items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-full bg-sunken p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-surface";
+  "inline-flex max-w-full items-center gap-0.5 overflow-x-auto overscroll-x-contain rounded-full bg-sunken p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:bg-surface max-sm:flex-wrap max-sm:rounded-[26px]";
 // Koyu temada (docs/KOYU-TEMA.md) ray tam yuvarlak #2B2928, seçili seçenek beyaz hap, yazısı koyu (aria-checked /
 // aria-current: Highlight'ın üstündeki yazı ve sayaç)
 const item =

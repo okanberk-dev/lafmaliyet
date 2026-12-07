@@ -89,6 +89,9 @@ ana eylem `bg-primary text-on-primary` (açıkta mor zemin, beyaz yazı).
   **Asistan** · Ödemeler · Tümü (Genel bakış üst çubuğun L'Af karosunda ve çekmecede; docs/ASISTAN.md › Telefonda); personel: Bugün · Karaoke · Kasa · Zayi ·
   Reçeteler, öteki ekranları üst çubuktaki menü düğmesiyle açılan çekmecede). "Tümü" kenar çubuğunun içeriğini yaylı
   çekmecede açar (odak çekmecede döner, Esc kapatır; yalnız etkin grup açık gelir, etkin satır kutunun içine kayar). Ekran klavyesi açıkken alt menü gizlenir.
+  Etkin öğe kitteki gibi koyu mürekkep hap içinde beyaz ikon (yaylı kayar, `layoutId`); Asistan ikonu mor. Etkin
+  sekmeye yeniden dokunmak sayfanın başına kaydırır (adresteki `?ay=` gibi parametreler korunur, sayfa yenilenmez).
+  Öğeler ve sıraları değişmez (K19).
 - Kabuk değişkenleri (`globals.css`): `--mobile-nav-h` alt menünün yüksekliği (güvenli alan dahil; lg ve üstünde ve
   klavye açıkken 0; yapılmamış hatırlatmaların köşe kartı açıkken kartın yüksekliği kadar fazlası, `--reminder-dock-h`,
   docs/HATIRLATICILAR.md): yüzen/yapışkan alt öğeler `bottom-[calc(var(--mobile-nav-h)+0.75rem)]`; `--mobile-nav-space`
@@ -151,11 +154,12 @@ Sayfalar önce `src/components/ui/*` ve `src/components/panel/*`'ı kullanır (b
 | Bileşen | AkmanOS kaynağı | Kullanım |
 |---------|-----------------|----------|
 | `PageHeader({ title, description, path, role, more, meta, actions, tabs })` | — | Her sayfanın başı. Bağlam satırı `path` ve `role`'den (ağaç); açıklama tek cümle, "ne yaparsınız", ≤ 100 harf; eski uzun metin `more` ile ⓘ "Nasıl çalışır?" içinde (yalnız yönetici ekranında); `meta` açıklamanın altında tek satır (satış kaynağı: `SalesSourceLine`, `src/lib/sales-source.ts`). |
-| `SectionTabs({ section, current })`, `Segmented`, `SegmentedLinks` | sidebar vurgusu | Gri hap iz (`bg-sunken p-1`), beyaz hap seçili parça yaylı kayar (`layoutId`). |
+| `SectionTabs({ section, current })`, `Segmented`, `SegmentedLinks` | sidebar vurgusu | Gri hap iz (`bg-sunken p-1`), beyaz hap seçili parça yaylı kayar (`layoutId`). Telefonda sığmayan parçalar alt satıra iner (iz `rounded-[26px]`), yatay kaydırma yok. |
 | `Card`, `CardHeader({ icon, title, description, meta, actions })`, `CardContent`, `CardFooter`, `Well` | chart-card / list-table başlığı | `rounded-card bg-panel` (sayfada beyaz, gölgesiz); başlıkta gri ikon dairesi; `Well` kartın içinde gri kuyu. |
 | `Stat({ icon, label, value, sub, tone, info, badge, children })`, `GrowthPill` | statistic-cards, growth-badge | `rounded-card bg-panel p-4 sm:p-5`, gri ikon dairesi, 26px rakam, yeşil/kırmızı hap rozet; `accent` mor öne çıkan kart. |
 | `StatBreakdown({ title, description, groups, total, empty, children })` (`ui/stat-breakdown.tsx`) | — | Stat kartını görünümünü değiştirmeden tıklanır yapar (sağ üstte "Döküm ›"); dokununca o rakamın dökümü `Dialog`'da açılır (satırlar büyükten küçüğe, pay %, toplam satırı; kafe dışı ayrı grup). Faturalar, Tedarikçiler, Aylık harcamalar ve Gelir-gider kartlarında; veri sunucuda `src/lib/breakdown.ts` ile hazırlanır. |
-| `TableWrap`, `Table`, `TH`, `TR`, `TD`, `TFootRow`, `SortButton` | user-list-table / product-list-table | 13px orta kalın gri başlık, ⇅ sıralama, ince satır çizgisi, üzerine gelince soluk gri satır. |
+| `TableWrap`, `Table`, `TH`, `TR`, `TD`, `TFootRow`, `SortButton` | user-list-table / product-list-table | 13px orta kalın gri başlık, ⇅ sıralama, ince satır çizgisi, üzerine gelince soluk gri satır. Telefonda (sm altı) iç hücreler 8 px, ilk ve son hücre 12 px; başlık satır kırabilir. Yapışkan ilk sütun telefonda kırılır (`sm:whitespace-nowrap`). |
+| `useWizard`, `WizardLayout`, `WizardPanel`, `WizardSummary`, `isNextSubmit` (`ui/wizard.tsx`) | kit › Wizard | Çok adımlı oluşturma pencereleri (Kullanıcı ekle, Yeni ürün, Yeni tedarikçi): üstte numaralı adım şeridi (geçilen mor onaylı, etkin koyu; dörtten çok adımda telefonda yalnız etkin adımın adı), yanda canlı Özet ve "Zorunlu alanlar x/y" (telefonda formun altında katlı). Adımlar tek formdur: gizli adımın alanları yerinde kalır. Altbilgide "İleri" formun varsayılan düğmesi (`value="next"`, Enter bir sonraki adıma geçer), bitirme düğmesi her adımda; eksik alan `reveal` ile kendi adımında odaklanır. Düzenleme pencereleri sihirbaz değildir (tek sayfa). |
 | `Pagination`, `usePaged` | list-table/pagination | "Sayfa 1 / 6", hap sayfa düğmeleri (36px, dokunmatikte 44px), koyu etkin sayfa. |
 | `IconButton({ label, tone })` | list-table/icon-action-button | Satır eylemleri: göz, kalem, kırmızı çöp. |
 | `Badge({ tone, dot })`, `StatusBadge` | hap rozetler | 11px; yeşil / kehribar / kırmızı / gri / mor yumuşak zemin, `dot` ile renkli nokta. |
@@ -240,7 +244,11 @@ kendi hata satırı (`Field`), rozetler, toast'lar, `ErrorView` ve `ConfirmDialo
   `pointer-coarse:h-10`/`size-10` geçmez. Satır onay kutusu 44 px'lik `<label>` içinde; metin içi bağlantı (satır içi)
   bu kuralın dışında.
 - **Listeler:** sm (ya da tablo genişse md/lg) altında tablo yerine kart; kart her değeri tablo kadar gösterir.
-  Sayfa değişince liste başı ekrana gelir (`Pagination`, `[data-page-top]`).
+  Sayfa değişince liste başı ekrana gelir (`Pagination`, `[data-page-top]`). Çizgiyle ayrılan satırlar köşesizdir
+  (yuvarlak satırın alt çizgisi uçta kıvrılır); satırın oku tutarın yanında durur, kendi satırını açmaz. Yüzen
+  düğmenin payı kartın içinde boşluk değil, kartın altında boşluktur. Uzun liste kutuları telefonda ilk birkaç
+  satırı gösterir, gerisi "Tümünü göster" ile açılır.
+- **Özet kutuları:** iki sütunlu ızgarada tek kalan son kutu tam genişlik olur.
 - **Süzgeçler:** arama + "Süzgeç" düğmesi + etkin süzgeç çipleri; seçimler alttan açılan sayfada (Ürünler,
   Hammaddeler: `urunler/filter-sheet.tsx`; Faturalar, Satışlar, Gelir-gider: `ui/mobile-filters.tsx`).
 - **Gelir-gider** telefonda tek ay görünümü (ay seçici yapışkan), hücre düzenleme alttan açılan sayfada.

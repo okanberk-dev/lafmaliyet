@@ -446,7 +446,7 @@ export function ActionMenu({
           setUp(Boolean(r && window.innerHeight - r.bottom < 300));
           setOpen(!open);
         }}
-        className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-surface text-ink-mute ring-1 ring-line-strong transition-colors ring-inset hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none sm:pointer-fine:size-9 sm:pointer-fine:rounded-[10px]"
+        className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface text-ink-mute ring-1 ring-line-strong transition-colors ring-inset hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none sm:pointer-fine:size-9 sm:pointer-fine:rounded-[10px]"
       >
         <Ellipsis size={18} />
       </button>
@@ -502,7 +502,7 @@ export function PaidButton({ onClick, disabled, label, className, compact }: { o
       disabled={disabled}
       aria-label={label}
       className={cn(
-        "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-surface font-medium text-ink ring-1 ring-line-strong ring-inset transition-[background-color,transform] hover:bg-panel active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45",
+        "inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-surface font-medium text-ink ring-1 ring-line-strong ring-inset transition-[background-color,transform] hover:bg-panel active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45",
         "focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
         compact ? "h-11 px-3 text-sm sm:px-2.5 sm:text-[13px] sm:pointer-fine:h-9 sm:pointer-fine:rounded-[10px]" : "h-11 px-4 text-[15px]",
         className,

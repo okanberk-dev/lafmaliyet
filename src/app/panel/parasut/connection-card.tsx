@@ -193,8 +193,11 @@ export function ConnectionCard({
         <div className="space-y-1.5 border-t border-line-strong pt-4">
           <p className="text-[13px] font-medium text-ink-soft">DevHub&apos;a kaydedilecek dönüş adresi (Redirect URL)</p>
           {redirectUri ? (
-            <div className="flex items-start gap-2">
-              <code className="min-w-0 flex-1 rounded-xl bg-surface px-3 py-2 text-[13px] break-all text-ink ring-1 ring-line">{redirectUri}</code>
+            <div className="flex flex-wrap items-start gap-2">
+              {/* Adres tek satırda, sığmazsa kayar (ortadan bölünmez); telefonda kendi satırında, Kopyala altında */}
+              <code className="scroll-thin min-w-0 flex-1 overflow-x-auto rounded-xl bg-surface px-3 py-2 text-[13px] whitespace-nowrap text-ink ring-1 ring-line max-sm:basis-full">
+                {redirectUri}
+              </code>
               <Button
                 variant="secondary"
                 size="sm"

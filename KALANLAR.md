@@ -84,7 +84,13 @@ araç çubuğu kontrolleri 40 px hap) ve telefonda 44 px dokunma alanı uyguland
 bağlandı. Aynı PR iki hata düzeltir: ay sonu notlarında iki şubenin "veri yok" notu aynı anahtarla tek şube gibi
 çiziliyordu (`ay-sonu-card.tsx`), Yardım'ın SSS süzgeci anahtar uyarısı veriyordu (`yardim/kasa-metni.tsx`). Ayrıntı
 docs/TASARIM.md §1, §3, §6, docs/KOYU-TEMA.md başı. Yerelde 39 ekran 1440 ve 375 px'te Playwright ile ölçüldü (yatay
-taşma yok, konsol hatası yok); birleşince Vercel'de yoklanır (devralan `gh pr list` ile doğrular).
+taşma yok, konsol hatası yok); birleşince Vercel'de yoklanır (devralan `gh pr list` ile doğrular). Aynı PR'ın ikinci
+turu (sahibin 7 Ara "alt menüyü kullanışlı yap, sihirbazı gerekli yerlere ekle, bütün sayfalar telefona uysun"):
+alt menüde koyu hap ve etkin sekmeye yeniden dokununca başa kayma (öğeler aynı, K19); kitin sihirbazı
+`ui/wizard.tsx` Kullanıcı ekle, Yeni ürün ve Yeni tedarikçide (düzenleme pencereleri tek sayfa kaldı); telefonda
+tablo hücre payı, sekmelerin alt satıra inmesi, Raporlar / İşçilik / Gelir-gider şube dağılımı / Kullanıcılar rolleri
+telefona sığar, liste satırları ve küçük düzeltmeler (TASARIM.md §4 Wizard satırı, §6 Listeler). Bilinçli bırakılan:
+satış eşleşme adının telefonda kırılması; giderler ve tedarikçi faturasındaki simge düğmeler (erişilebilir adları var).
 
 **Oturumlar:** sahip yerleşik tarayıcıda Yönetim konsoluna, Asil yönetim paneline ve AsilPOS Uzaktan'a girdi (parola sahipte;
 ajan girmez). Durum e-postası Gmail bağlantısı olmadan gönderilemiyor. Oturuma bağlı kurulu görevler oturum kapanınca ölür,
