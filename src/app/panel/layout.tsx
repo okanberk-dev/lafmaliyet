@@ -6,6 +6,7 @@ import "@/components/arc/foundation.css";
 import { AppMode } from "@/components/panel/app-mode";
 import { PanelAssistantGate } from "@/components/panel/assistant/assistant-gate";
 import { Sidebar, SidebarSkeleton } from "@/components/panel/sidebar";
+import { TopActions } from "@/components/panel/top-actions";
 import { SPLASH_IMAGES } from "@/lib/app-splash";
 import { assistantEnabled } from "@/lib/assistant/protocol";
 import { requireUser } from "@/server/auth/dal";
@@ -44,6 +45,12 @@ async function SidebarWithUser() {
   );
 }
 
+/** Yöneticinin masaüstündeki sağ üst köşesi (arama ve profil; top-actions.tsx). Personelde boş */
+async function TopActionsWithUser() {
+  const user = await requireUser();
+  return <TopActions user={{ id: user.id, name: user.name, email: user.email, role: user.role }} />;
+}
+
 /**
  * Kitin uygulama kabuğu (DESIGN.md §4): gri sayfa, solda 272px yüzen beyaz kenar çubuğu (kenarlardan 12px), sağda
  * içerik 32px kenar boşluğuyla, kartlar beyaz. Telefon ve tablette (lg altı) üstte yapışkan çubuk, altta alt menü;
@@ -66,6 +73,10 @@ export default function PanelLayout({ children }: LayoutProps<"/panel">) {
       <main id="icerik" tabIndex={-1} className="min-w-0 outline-none">
         {/* Kitin ızgarası (1440 px): kenar çubuğu 12 + 272, 20 px ara, içerik 1104 px (12 × 70 + 11 × 24), sağda 32 px */}
         <div className="mx-auto w-full max-w-[1400px] px-4 py-6 sm:px-6 lg:pt-8 lg:pr-8 lg:pb-8 lg:pl-5">
+          {/* Yöneticide masaüstünde arama ve profil (sağ üstte) */}
+          <Suspense fallback={null}>
+            <TopActionsWithUser />
+          </Suspense>
           {/* Ses yuvası: ses kilitliyken AlertCenter "Sesli uyarılar kapalı" satırını buraya çizer (sayfayla kayar,
               içeriği örtmez; docs/planlar/ux-sade.md §4.6). Boşken yer kaplamaz. */}
           <div id="ses-yuvasi" />

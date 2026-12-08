@@ -95,7 +95,7 @@ AsilPOS kitinin menekşesiydi; aynı gün ikinci turda AsilPOS turuncusu oldu. B
 Yukarıdaki not görsel dilin kaynağıdır (AsilPOS için yazıldı). ladmin'de şöyle uygulandı:
 
 - **Yazı tipi:** Geist kalır (notta Inter yazıyor; ladmin'in yazısı baştan Geist). Ağırlık ve ölçü taklit edilir.
-- **Seçim:** Ayarlar › Görünüm ve profil menüsünde (kenar çubuğunun altı, telefonda "Tümü" çekmecesinin altı)
+- **Seçim:** Ayarlar › Görünüm ve profil menüsünde (yöneticide masaüstünde sağ üst, personelde kenar çubuğunun altı, telefonda "Tümü" çekmecesinin altı)
   **Sistem · Açık · Koyu**. Varsayılan Sistem: cihaz koyuysa panel koyu açılır. Seçim bu tarayıcıda saklanır
   (`localStorage` › `ladmin-tema`), hesaba bağlı değildir. QR menü (`/menu`) müşterinin ekranı olduğu için hep açık.
 - **Beyaz parlama yok:** kök düzende (`src/app/layout.tsx`) `<head>` içindeki küçük betik (`THEME_SCRIPT`,

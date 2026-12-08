@@ -562,7 +562,7 @@ test("geçmiş: ekranda Geçmiş düğmesi, sunucuya yine yalnız etkin sohbetin
   assert.match(w, /const history = historyForRequest\(base\);/);
   assert.match(w, /base: ChatMessage\[\] = messages/);
   assert.match(w, /window\.localStorage/);
-  assert.match(code("src/components/panel/sidebar.tsx"), /forgetAssistantData\(user\.id, \[safeStore\("localStorage"\), safeStore\("sessionStorage"\)\]\)/);
+  assert.match(code("src/components/panel/profile-menu.tsx"), /forgetAssistantData\(user\.id, \[safeStore\("localStorage"\), safeStore\("sessionStorage"\)\]\)/);
 });
 
 // ---------------------------------------------------------------- 5. Sesle soru
