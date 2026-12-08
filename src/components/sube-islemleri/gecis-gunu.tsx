@@ -22,7 +22,7 @@ import { saveAsilposSwitchDay } from "@/server/actions/asilpos";
 /**
  * Bir kasanın AsilPOS'a geçiş günü (çok şube: `branchId` bölümün şubesi). Kaydetmeden önce
  * onay penceresi: bu günden itibaren ne değişir (`effects`: switchEffects, kodun bugün yaptığı) ve hangi ayların günleri
- * kaynak değiştirir (switchAffectedMonths). Boşaltmak da aynı pencereden: kasa yeniden ModPOS sayılır. Hiçbir kayıt silinmez.
+ * kaynak değiştirir (switchAffectedMonths). Boşaltmak da aynı pencereden: AsilPOS günleri deneme olur. Hiçbir kayıt silinmez.
  */
 export function AsilposSwitchDayForm({
   branchId,
@@ -71,7 +71,7 @@ export function AsilposSwitchDayForm({
         label="AsilPOS'a geçiş günü"
         htmlFor={`asilpos-gecis-${branchId}`}
         error={problem}
-        hint="Kasada AsilPOS'u kullanmaya başladığınız ilk iş günü. Boş bırakın: her şey bugünkü gibi eski kasaya göre çalışır. Tercihen ayın 1'i (eski kasanın o ayki listesi bölünmez)."
+        hint="Kasada AsilPOS'u kullanmaya başladığınız ilk iş günü. Boş kalırsa AsilPOS'tan gelen günler deneme sayılır, hiçbir hesaba girmez."
       >
         <Input
           id={`asilpos-gecis-${branchId}`}
@@ -128,7 +128,7 @@ export function AsilposSwitchDayForm({
               {!linked ? <Notice tone="warn" size="sm" title="Bağlantı kurulmadı: anahtar girilene kadar AsilPOS günleri gelmez" /> : null}
             </>
           ) : (
-            <p>Eski kasa yeniden geçerli olur; AsilPOS&apos;tan gelen bütün günler deneme olur ve hiçbir hesaba girmez.</p>
+            <p>AsilPOS&apos;tan gelen bütün günler deneme olur ve hiçbir hesaba girmez.</p>
           )}
           <p className="text-[13px] text-ink-mute">
             {months.length

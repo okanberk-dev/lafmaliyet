@@ -16,7 +16,7 @@ import { TemplatesClient } from "./templates-client";
 export const metadata: Metadata = { title: "Listeleri düzenle" };
 
 const DESCRIPTION =
-  "Açılış, kapanış ve istediğiniz başka listeler. Maddeleri, saat aralığını ve fotoğraf isteyen maddeleri buradan değiştirin. Değişiklik, o gün başlamış bir listeye değil sonrakilere uygulanır.";
+  "Listelerin maddeleri ve saatleri; değişiklik o gün başlamış listeye değil sonrakilere uygulanır.";
 
 /** Listeleri düzenle (yalnız yönetici): listeler, etkin / pasif, yeni liste */
 export default function ChecklistTemplatesPage() {

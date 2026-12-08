@@ -30,7 +30,7 @@ export function KaraokeRequestCards({ cards }: { cards: KaraokeDeleteCard[] }) {
       <CardHeader
         icon={<MicVocal />}
         title="Karaoke"
-        description="Personelin silinmesini istediği karaoke sayaçları. Onaylarsanız sayaç karaoke geçmişinden ve doluluktan çıkar; oda kullanıldıysa reddedin."
+        description="Personelin silinmesini istediği sayaçlar. Onaylanan sayaç geçmişten ve doluluktan çıkar; oda kullanıldıysa reddedin."
       />
       <div className="divide-y divide-line border-t border-line">
         {cards.map((c) => (

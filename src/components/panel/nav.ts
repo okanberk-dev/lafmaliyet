@@ -291,7 +291,7 @@ export const NAV_FOOTER: NavItem[] = [
     roles: ["admin"],
     keywords: "ürün hammadde bağlantısı eşleştir fatura kalemi",
   },
-  { href: "/panel/ayarlar", label: "Ayarlar", icon: Settings, roles: ["admin"], keywords: "kdv komisyon qr menü yedek kategori laffogato.net bağlantı asilpos kasa geçiş günü modpos api kasa föyü" },
+  { href: "/panel/ayarlar", label: "Ayarlar", icon: Settings, roles: ["admin"], keywords: "kdv komisyon qr menü yedek kategori laffogato.net bağlantı asilpos kasa geçiş günü modpos geçmişi" },
   { href: "/panel/ayarlar#gorunum", label: "Görünüm (açık / koyu tema)", icon: SunMoon, roles: ["admin"], keywords: "koyu tema karanlık mod gece modu dark mode açık tema renk görünüm siyah" },
   { href: "/panel/ayarlar#oranlar", label: "KDV ve komisyon oranları", icon: Percent, roles: ["admin"], keywords: "kdv oranı %10 %20 hizmet pos komisyon oranı" },
   { href: "/panel/ayarlar#gecmis", label: "İşlem geçmişi", icon: History, roles: ["admin"], keywords: "kim neyi değiştirdi kayıt geçmiş log" },

@@ -444,7 +444,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                 month={month}
                 icon={<Trophy />}
                 title="En çok kâr getiren"
-                description="Birim kâr × ayın satış adedi; birim kâr bugünkü ürün kartı ve ayarlarıyla (fiyat, KDV, fire, komisyon bugünün)"
+                description="Birim kâr × ayın satış adedi; birim kâr bugünkü fiyat ve ayarlarla"
                 columns={[{ label: "Satış", numeric: true }, { label: "Toplam kâr", numeric: true }]}
                 rows={d.topProducts.map((x) => ({
                   id: x.p.product.id,
@@ -764,7 +764,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                           {pct(d.invoiceCostRatio)}
                           <InfoTip
                             className="ml-1.5 align-middle"
-                            text="Faturayla alınan mal (kahve, süt, gıda, ambalaj; KDV hariç) ÷ net satış (laffogato.net online dahil). Stok sayımı yoksa ay içinde alınan her şey o ayın maliyeti sayılır."
+                            text="Faturayla alınan mal (KDV hariç) ÷ net satış (laffogato.net online dahil). Stok sayımı yoksa ay içinde alınan her şey o ayın maliyeti sayılır."
                           />
                         </span>
                       </p>
@@ -840,7 +840,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                   description={
                     <span className="inline-flex items-center gap-1.5">
                       {d.profitBasis.invoices ? "Gelir-gider tablosundan, faturaya göre" : "Gelir-gider tablosundan, mal maliyeti reçeteye göre"}
-                      <InfoTip text="Kira, personel gibi aylık giderler ayın gün oranıyla bölünür (kasa raporlarından gelen ayda takvim günüyle: kapalı bir gün kirayı ve maaşı düşürmez). Ciro KDV hariçtir." />
+                      <InfoTip text="Kira ve personel gibi aylık giderler ayın gün oranıyla bölünür; kapalı gün kirayı ve maaşı düşürmez. Ciro KDV hariç." />
                     </span>
                   }
                   actions={
@@ -895,7 +895,7 @@ function DailyRevenueCard({ month, days }: { month: string; days: { date: string
         description={
           <span className="inline-flex items-center gap-1.5">
             Kasa raporlarından, KDV dahil · {days.length} açık gün
-            <InfoTip text="Her açık günün cirosu: Z toplamı, ödenmez / ikram hariç (raporu girilmemiş günde AsilPOS gün sonu ya da eski kasa kaydı). Günlerin toplamı ayın POS cirosudur. Yatay çizgi açık günlerin ortalaması; çubuğa gelin ya da dokunun, o günün cirosu yazar." />
+            <InfoTip text="Her açık günün Z toplamı, ödenmez / ikram hariç (rapor yoksa kasanın gün sonu). Günlerin toplamı ayın POS cirosu; yatay çizgi ortalama." />
           </span>
         }
         actions={
@@ -1064,7 +1064,7 @@ function CostCard({
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <h3 className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
               {year} kâr / zarar
-              <InfoTip text={`Her ay Gelir-gider tablosundaki (${basis.invoices ? "faturaya göre" : "mal maliyeti şubenin satışından reçeteye göre"}) kâr ya da zarar. Gri: o ay için POS cirosu girilmedi ya da veri yok; ciro girilmeden kâr/zarar sayılmaz. Çerçeveli parça seçili ay.`} />
+              <InfoTip text={`Her ay Gelir-gider tablosundaki (${basis.invoices ? "faturaya göre" : "mal maliyeti şubenin satışından reçeteye göre"}) kâr ya da zarar. Gri: POS cirosu yok, kâr/zarar sayılmaz. Çerçeveli parça seçili ay.`} />
             </h3>
             <p className="flex items-center gap-1.5">
               <Badge tone="green" className="tabular">
@@ -1125,7 +1125,7 @@ function WaterfallCard({ month, t, rows }: { month: string; t: Theoretical; rows
             KDV hariç. Malzeme maliyeti reçetelere göre hesaplanır.
             <InfoTip
               className="ml-1.5"
-              text="Sabit giderler 4 grupta: Kira (yalnızca kira satırı), Personel (maaş + SGK, part-time, yemek), Reklam (Instagram, influencer) ve Diğer (elektrik, muhasebe, güvenlik, yazılım, ortak gider…). Tutarlar o ayın Gelir-gider değerleridir. Gelir-gider tablosu kendi bölümlerini (Personel giderleri, Faturalar, Kira, İşletme genel giderleri) kullanır; toplam aynıdır."
+              text="Sabit giderler 4 grupta: Kira, Personel (maaş + SGK, part-time, yemek), Reklam ve Diğer. Tutarlar o ayın Gelir-gider değerleri; Gelir-gider tablosunun bölümleri farklı, toplam aynı."
             />
           </>
         }
@@ -1186,13 +1186,13 @@ function CategoriesTab({ d, target, menu }: { d: DashboardData; target: number; 
       target={target}
       menu={menu}
       salesMonth={other ? `${monthShort(d.categoryMonth!)} ${d.categoryMonth!.slice(0, 4)}` : null}
-      description={`Ort. değerler menüdeki ürünlerin basit ortalamasıdır (her ürün bir oy). ${
+      description={`Ort. değerler menüdeki ürünlerin basit ortalaması. ${
         !d.categoryMonth
           ? "Satış verisi yok."
           : other
             ? `${monthLabel(d.month)} ürün satış raporu yok; satış adedi ve satış ağırlıklı marj ${monthLabel(d.categoryMonth)} satışlarından.`
             : `Satış adedi ve satış ağırlıklı marj ${monthLabel(d.categoryMonth)} satışlarına göredir.`
-      } Marj ve kâr bugünkü ürün kartı ve ayarlarıyla (fiyat, KDV, fire, komisyon bugünün); aydan yalnız satış adedi.`}
+      } Marj ve kâr bugünkü fiyat ve ayarlarla; aydan yalnız satış adedi.`}
     />
   );
 }
@@ -1301,7 +1301,7 @@ function ProductRank({
       ) : (
         <EmptyState
           title="Veri yok"
-          description="Bu ay menüdeki ürünlerle eşleşen satış bulunamadı. Satış raporundaki ürün adları menüdekilerle eşleşiyor mu, Satışlar sayfasından bakın."
+          description="Bu ay menüdeki ürünlerle eşleşen satış yok. Ürün adlarının eşleşmesine Satışlar'dan bakın."
           action={
             <ButtonLink href={`/panel/satislar?ay=${month}`} variant="secondary" size="sm">
               Satışlara git

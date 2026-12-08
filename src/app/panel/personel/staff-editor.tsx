@@ -631,7 +631,7 @@ export function StaffEditor({
                     <TH numeric className={WRAP_HEAD}>
                       <span className="inline-flex items-end gap-1">
                         <span>Yemek / yol / prim</span>
-                        <InfoTip text="Yol parası, prim gibi aylık ek ödemeler (brütleştirilmez). Yemek kartı artık kendi alanında: Yemek kartı sütunu." className="mb-0.5" />
+                        <InfoTip text="Yol parası, prim gibi aylık ek ödemeler (brütleştirilmez). Yemek kartı ayrı sütunda." className="mb-0.5" />
                       </span>
                     </TH>
                     <TH numeric className={WRAP_HEAD}>
@@ -1394,7 +1394,7 @@ function StaffDialog({
             label="Yemek / yol / prim (₺)"
             htmlFor="st-ext"
             error={extError}
-            tip="Yol parası, prim gibi aylık ek ödemeler; brütleştirilmez. Yemek kartı artık kendi alanında (aşağıdaki Yemek kartı kutusu): burada ayrıca yazmayın."
+            tip="Yol parası, prim gibi aylık ek ödemeler; brütleştirilmez. Yemek kartını buraya değil, aşağıdaki Yemek kartı kutusuna yazın."
           >
             <NumberInput
               id="st-ext"

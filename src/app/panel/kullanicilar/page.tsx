@@ -29,7 +29,7 @@ export default function UsersPage() {
         title="Kullanıcılar & roller"
         path="/panel/kullanicilar"
         description="Panele kim girer, neyi görür: kullanıcı ekleyin ya da davet gönderin."
-        more={`Panele kimlerin gireceğini ve neleri göreceğini belirleyin. Kullanıcı ekleyip parolasını siz verebilir ya da davet bağlantısı gönderebilirsiniz. ${TWO_FACTOR_RULE_TEXT}`}
+        more={`Parolayı siz verebilir ya da davet bağlantısı gönderebilirsiniz. ${TWO_FACTOR_RULE_TEXT}`}
       />
       <Suspense
         fallback={

@@ -38,9 +38,8 @@ export async function DatabaseCard() {
       summaryTone={!usage || tone === "bad" ? "bad" : tone === "warn" ? "warn" : undefined}
       description={
         <>
-          Panelin bütün verisi bu veritabanında durur. Kota dolarsa panel yeni kayıt yazamaz: satış, fatura ve kasa raporu girilemez. %70 ve %90 geçilince zil ve
-          e-postayla uyarılırsınız.{" "}
-          <InfoTip text="Veritabanı Neon'da; ücretsiz planın kotası 0,5 GB. Boyutu sabah işi her gün ölçer, eşik başına bir kez uyarır (kullanım eşiğin altına inip yeniden geçerse yine). Plan yükseltilince geliştirici Vercel'de DB_QUOTA_MB'yi yeni kotaya göre günceller." />
+          Kota dolarsa panel yeni kayıt yazamaz (satış, fatura, kasa raporu). %70 ve %90 geçilince zil ve e-postayla uyarılırsınız.{" "}
+          <InfoTip text="Ücretsiz planın kotası 0,5 GB; boyut her sabah ölçülür." />
         </>
       }
     >

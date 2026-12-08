@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Personel belgeleri" };
 
 const DESCRIPTION = "Hijyen eğitimi, sağlık raporu ve SGK belgeleri; bitişe 30 gün kala hatırlatılır.";
 const MORE =
-  "Her çalışanın belgesini türü, düzenlenme ve geçerlilik bitişiyle girin; PDF ya da fotoğrafını ekleyebilirsiniz (en çok 4 MB, yalnız yöneticiler açar). Bitişe 30 gün kala ve süresi dolunca zilde ve sabah e-postasında bir kez hatırlatılır. Yenisini eklediğiniz belge 'Yenilendi' olur, hatırlatılmaz. Ayrılan kişinin belgesi hatırlatılmaz.";
+  "Belgeyi türü, düzenlenme ve bitiş tarihiyle girin; PDF ya da fotoğraf eklenebilir (en çok 4 MB, yalnız yöneticiler açar). Bitişe 30 gün kala ve süresi dolunca zilde ve sabah e-postasında hatırlatılır; yenilenen belge ve ayrılan kişininki hatırlatılmaz.";
 
 function Header() {
   return (

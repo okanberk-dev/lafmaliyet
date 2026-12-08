@@ -71,7 +71,7 @@ export function IcgoruKarti({ items, veri, kisa = false, ozet = null, className 
       <CardHeader
         icon={<Lightbulb />}
         title="İçgörüler"
-        description={<span className="max-sm:hidden">{kisa ? "Son günlerin en önemli notları." : "Son günlerin rakamlarından otomatik çıkarılan notlar; seçili aydan bağımsızdır."}</span>}
+        description={<span className="max-sm:hidden">{kisa ? "Son günlerin en önemli notları." : "Son günlerin rakamlarından çıkan notlar; seçili aydan bağımsız."}</span>}
         meta={
           items.length ? (
             <>

@@ -26,7 +26,7 @@ export const metadata: Metadata = { title: "Maaşlar" };
 const DESCRIPTION = "Çalışanların net maaşı, brüt maaşı ve size maliyeti; SGK oranları en altta.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE =
-  "Net maaştan tahmini brüt maaş ve işveren maliyeti. Bu tutar Sabit giderler ve Gelir-gider tablosuna otomatik gider olarak geçer. SGK oranları tahminidir; muhasebecinizden bordroyu alıp toplam işveren maliyetini kontrol edin. Maaş değişince 'hangi aydan itibaren' sorulur: önceki aylar eski maaşla kalır.";
+  "Net maaştan tahmini brüt ve işveren maliyeti; Sabit giderler ve Gelir-gider'e kendiliğinden gider olarak geçer. SGK oranları tahminidir, bordroyu muhasebecinizle kontrol edin. Maaş değişince önceki aylar eski maaşla kalır.";
 
 function Header() {
   return (

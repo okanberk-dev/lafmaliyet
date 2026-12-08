@@ -84,7 +84,7 @@ export async function AsistanCard() {
       icon={<AudioLines />}
       title="Asistan (sesli ve yazılı)"
       summary={summary}
-      description="Panelde konuşarak ya da yazarak soru sorulan asistan: rakamları panelden okur, hiçbir şey yazmaz. Maaş, ödeme ve tedarikçi ayrıntısı bu asistanda yok. Varsayılan kapalı."
+      description="Panelde sesli ya da yazılı soru sorulan asistan: rakamları okur, hiçbir şey yazmaz. Maaş, ödeme ve tedarikçi ayrıntısını görmez."
     >
       <CardContent className="space-y-4">
         <AsistanSettingsForm

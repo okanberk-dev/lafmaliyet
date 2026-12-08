@@ -33,7 +33,7 @@ export function BlindCountCard({ branchId, branchName, on, isDefault, asilpos }:
   }
 
   const note = asilpos
-    ? "AsilPOS günlerinde sayım zaten AsilPOS'ta kör; bu ayar yalnız panelde girilen (eski kasa) günlere uygulanır."
+    ? "AsilPOS günlerinde sayım zaten AsilPOS'ta kör; bu ayar yalnız AsilPOS'a geçişten önceki günlere uygulanır."
     : isDefault
       ? "Varsayılan: eski kasa kullanan şubede açık."
       : null;

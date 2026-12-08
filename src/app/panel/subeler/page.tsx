@@ -32,7 +32,7 @@ export default function BranchesPage() {
         path="/panel/subeler"
         title="Şubeler"
         description="Fiziksel şubeler ve laffogato.net'in online kanalı. Ciro, kasa ve giderler bu listeye göre ayrılır."
-        more="Menü, reçete, hammadde ve tedarikçiler bütün şubelerde ortaktır; şubeye göre değişen yalnız satış fiyatı ve Satışta / Tükendi durumudur. Bir şubenin kimliği eklendikten sonra değişmez: kayıtlar ona bağlanır. Tuzla ve laffogato.net silinemez, kapatılamaz. Şube açmak, kapatmak, silmek, kasa programını değiştirmek ve kasa kurmak asıl yöneticinin işidir ve Yönetim konsolunda yapılır; burada şubenin adı, açılış günü, POS oranı ve e-postası düzenlenir."
+        more="Menü, reçete, hammadde ve tedarikçiler bütün şubelerde ortak; şubeye göre değişen satış fiyatı ve Satışta / Tükendi durumu. Tuzla ve laffogato.net silinemez, kapatılamaz. Şube açmak, kapatmak ve kasa kurmak Yönetim konsolunda; burada ad, açılış günü, POS oranı ve e-posta düzenlenir."
       />
       <Suspense fallback={<PageSkeleton rows={3} />}>
         <BranchesContent />

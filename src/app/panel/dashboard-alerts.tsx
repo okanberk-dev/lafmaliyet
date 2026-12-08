@@ -53,7 +53,7 @@ export function DashboardAlerts({ items, className }: { items: Alert[]; classNam
         icon={<ListChecks />}
         title="Dikkat edilmesi gerekenler"
         // Telefonda kart kısa kalsın: satırlardaki ok zaten bağlantı olduğunu söylüyor
-        description={<span className="max-sm:hidden">Sistem verileri otomatik kontrol eder; tıklayınca ilgili sayfaya gidersiniz.</span>}
+        description={<span className="max-sm:hidden">Otomatik kontroller; tıklayınca ilgili sayfa açılır.</span>}
         meta={
           items.length ? (
             <>

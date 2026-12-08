@@ -56,7 +56,7 @@ export function KasaRequestCards({
       <CardHeader
         icon={<Wallet />}
         title="Kasa"
-        description="Personelin kasa istekleri, en eski gün önce. Onaylayınca yöneticinin girdiği gibi kaydedilir; reddederseniz notunuz personele görünür."
+        description="Personelin kasa istekleri, en eski gün önce. Onaylanan, sizin girdiğiniz gibi kaydedilir; ret notu personele görünür."
       />
       <div className="divide-y divide-line border-t border-line">
         {cards.map((c) =>

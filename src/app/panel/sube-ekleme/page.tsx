@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Şube ekleme" };
 export default function BranchSetupPage() {
   return (
     <>
-      <PageHeader path="/panel/sube-ekleme" title="Şube ekleme" description="Şube ekleme ve kasa kurulumu Yönetim konsoluna taşındı." />
+      <PageHeader path="/panel/sube-ekleme" title="Şube ekleme" description="Şube ekleme ve kasa kurulumu Yönetim konsolunda yapılır." />
       <Suspense fallback={<PageSkeleton rows={1} />}>
         <SubeEklemeIcerik />
       </Suspense>

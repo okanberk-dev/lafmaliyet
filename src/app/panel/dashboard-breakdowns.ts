@@ -396,7 +396,7 @@ function salesKasaOf(model: Model, month: string) {
 /** POS cirosu kartının açıklaması: ModPOS ayında bugünkü metin; AsilPOS (ya da geçiş) ayında gün sonlarının cirosu */
 function posRevenueText(mk: MonthKasa): string {
   return mk.source === "modpos"
-    ? "Eski kasa ciro raporu, KDV dahil: indirimler düşülmüş, ödenmez / ikram hariç. Bu ayın ürün satışı gelince (AsilPOS gün sonları) kart ürün ürün net satışı gösterir."
+    ? "Eski kasa ciro raporu, KDV dahil: indirimler düşülmüş, ödenmez / ikram hariç."
     : `${mk.long} gün sonlarının cirosu, KDV dahil: indirimler düşülmüş, ödenmez / ikram hariç. Bu ayın ürün satışları gelince kart ürün ürün net satışı gösterir.`;
 }
 

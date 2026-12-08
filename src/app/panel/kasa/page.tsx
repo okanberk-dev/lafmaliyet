@@ -4,7 +4,6 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
 import { BranchChooser } from "@/components/panel/branch-chooser";
-import { KasaText } from "@/components/panel/kasa-text";
 import { PageHeader } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -143,15 +142,9 @@ async function cashMailTo(settings: Awaited<ReturnType<typeof loadCashSettings>>
   return (await cashEmailRecipients(getDb(), settings.recipients)).length;
 }
 
-/** Yöneticinin "Nasıl çalışır?"u: eski uzun açıklama, günün kasasına göre; e-posta kapalıysa rapor WhatsApp'la gider */
+/** Yöneticinin "Nasıl çalışır?"u (AsilPOS; eski kasanın yönergesi kalktı); e-posta kapalıysa e-posta cümlesi yok */
 function more(email: boolean) {
-  const send = email ? "gönderince yöneticiye e-posta gider, WhatsApp ile de paylaşılır" : "gönderince WhatsApp ile paylaşılır (e-posta kapalı)";
-  return (
-    <KasaText
-      modpos={`Her akşam kapanışta eski kasadan Z raporunu alın, kasadaki nakdi sayın ve buraya girin. Eksik / fazla kendiliğinden hesaplanır; ${send}.`}
-      asilpos="Her akşam kapanışta AsilPOS'ta Günü kapat'a basılır: kasa raporu AsilPOS'un gün sonundan kendiliğinden yazılır (sayım AsilPOS'ta), personel yalnız Pavo'nun gün sonu fişinin fotoğrafını ekler; gün sonu e-postası kendiliğinden gider. AsilPOS göndermezse raporu siz girersiniz."
-    />
-  );
+  return `Kapanışta AsilPOS'ta Günü kapat'a basılır; rapor AsilPOS'un gün sonundan kendiliğinden yazılır, personel yalnız Pavo fişinin fotoğrafını ekler.${email ? " Gün sonu e-postası kendiliğinden gider." : ""} AsilPOS göndermezse raporu siz girersiniz.`;
 }
 
 /**

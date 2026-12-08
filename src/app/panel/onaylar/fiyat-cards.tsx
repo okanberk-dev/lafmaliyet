@@ -41,7 +41,7 @@ export function FiyatOnerisiCards({ cards }: { cards: FiyatOnerisiKarti[] }) {
       <CardHeader
         icon={<Tag />}
         title="Fiyat önerileri"
-        description="Asistanın önerdiği fiyatlar. Fiyat buradan değişmez: uygun bulursanız ürünün sayfasında fiyatı kendiniz değiştirin, sonra öneriyi okundu yapın."
+        description="Asistanın önerdiği fiyatlar. Fiyat buradan değişmez: ürünün sayfasında değiştirip öneriyi okundu yapın."
       />
       <div className="divide-y divide-line border-t border-line">
         {cards.map((c) => (

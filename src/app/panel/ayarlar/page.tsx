@@ -77,7 +77,7 @@ export default function SettingsPage() {
         title="Ayarlar"
         path="/panel/ayarlar"
         description="Oranlar, ölçüler ve bağlantılar; değiştirince etkisi hemen altta görünür."
-        more="Bir değeri değiştirince etkisi altta hemen görünür (durumu değişen ürünler, maliyet oranı, başabaş); Kaydet'e basınca bütün hesaplar güncellenir."
+        more="Kaydet'e basınca bütün hesaplar güncellenir."
       />
       <Suspense fallback={<SettingsSkeleton />}>
         <SettingsContent />
@@ -146,7 +146,7 @@ function UsersLinkCard() {
       icon={<Users />}
       title="Kullanıcılar & roller"
       summary="Kullanıcı ekle, parola, iki adımlı doğrulama"
-      description="Kullanıcı ekle, parola, iki adımlı doğrulama. Giriş e-postasını ve parolayı siz belirleyin ya da davet bağlantısı gönderin."
+      description="Kullanıcı ekle, parola, iki adımlı doğrulama."
       actions={
         <ButtonLink href="/panel/kullanicilar" variant="dark">
           Kullanıcıları yönet <ChevronRight size={16} />
@@ -188,10 +188,9 @@ async function BackupCard() {
       summaryTone={autoFailed || !info ? "bad" : !last || backupDue(last.at, now) ? "warn" : undefined}
       description={
         <>
-          Paneldeki bütün veri tek dosyada iner ve gerekirse geri yüklenir. Ayda bir indirip bilgisayarınızda ya da Google Drive&apos;da saklayın. Panel her
-          pazartesi kendiliğinden de yedek alır, son {AUTO_BACKUP_KEEP} haftayı saklar. Parolalar dosyaya yazılmaz; dosyada ciro, maaş ve IBAN&apos;lar var,
-          kimseyle paylaşmayın.{" "}
-          <InfoTip text="Veritabanı Neon'da da kendiliğinden yedeklenir ama yalnız kısa bir süre geriye gidilebilir. Otomatik haftalık yedekler panelin özel dosya deposunda (Vercel) durur; sizde kalan kopyanın yerini tutmaz, bu yüzden ayda bir indirme hatırlatması sürer. Geri yükleme panelden yapılmaz (tek dokunuşla bütün veri değişmesin); geliştirici bilgisayardan bir komutla yapar. Dışa aktarılan çalışma kitabı (.xlsx) okumak içindir, geri yüklenmez." />
+          Bütün veri tek dosyada iner. Ayda bir indirip saklayın; panel her pazartesi de yedek alır, son {AUTO_BACKUP_KEEP} haftayı tutar. Dosyada ciro, maaş ve
+          IBAN&apos;lar var, kimseyle paylaşmayın.{" "}
+          <InfoTip text="Otomatik yedekler sizde kalan kopyanın yerini tutmaz. Geri yükleme panelden yapılmaz, geliştirici yapar. Çalışma kitabı (.xlsx) okumak içindir, geri yüklenmez." />
         </>
       }
       actionsClassName="max-sm:w-full"

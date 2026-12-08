@@ -80,7 +80,7 @@ export type SerbestBilgisi = { canli: boolean; anahtarOrtamda: boolean };
 /** Yön gösteren metinler: konsolun kendi adları (ladmin'e gönderme yok) */
 const YON_METNI = {
   kasaProgrami:
-    "Gün sonu hangi programdan gelir. Şube bugün eski kasayla çalışıyorsa eski kasa seçin: AsilPOS kurulsa da deneme modunda çalışır, eski kasa çekimi durmaz; AsilPOS'a geçiş sonra şubenin Şube işlemleri sayfasında.",
+    "Gün sonu hangi programdan gelir. Günler geçiş gününden itibaren hesaba girer; AsilPOS'a geçiş sonra şubenin Şube işlemleri sayfasında.",
   posOrani: "Bankanın kart satışından kestiği oran; sonradan değiştirilebilir.",
 } as const;
 
@@ -415,7 +415,7 @@ function SerbestDialog({ branch, bilgi, releaseAction, onClose }: { branch: Bran
             text="Yeni anahtar panelde saklanır ve ortamdakinin önüne geçer; ortamdaki anahtar bu şube için bir daha kullanılmaz."
           />
         ) : null}
-        <p className="text-sm text-ink-soft">Şubenin kasa anahtarı yenilenir, bekleyen kurulum bağlantıları iptal olur. Geri alınamaz: eski kasa yeniden bağlanmak için yeni kurulum ister.</p>
+        <p className="text-sm text-ink-soft">Şubenin kasa anahtarı yenilenir, bekleyen kurulum bağlantıları iptal olur. Geri alınamaz: kasanın yeniden bağlanması yeni kurulum ister.</p>
         <Field label={`Onay için şubenin adını yazın: ${branch.name}`} htmlFor="serbest-ad">
           <Input id="serbest-ad" value={ad} autoComplete="off" onChange={(e) => setAd(e.target.value)} />
         </Field>

@@ -125,7 +125,7 @@ export function AllReminders({
           <div className="px-5 pb-5">
             <EmptyState
               title="Henüz hatırlatıcı yok"
-              description="Kira, KDV, SGK ya da maaş gibi düzenli ödemeleri ekleyin; tarih yaklaşınca e-postayla haber verilir. Hazır şablonlardan ya da sabit giderlerden tek dokunuşla da eklenebilir."
+              description="Kira, KDV, SGK ya da maaş gibi düzenli ödemeleri ekleyin; tarih yaklaşınca e-posta gelir."
               action={
                 <Button variant="secondary" onClick={onAdd} className="max-sm:h-12">
                   <Plus size={16} /> Ödeme ekle

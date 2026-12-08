@@ -241,7 +241,7 @@ test("/panel/onaylar: adı Onaylar; bölümler sırasıyla kendi Suspense'inde, 
   assert.match(page, /title="Onaylar"/);
   assert.match(
     page,
-    /Personelin onay isteyen önerileri ve istekleri: kasa, zayi ve ikram, karaoke, reçete\. Reddederseniz notunuz personele görünür; tutar yazmayın\./,
+    /Personelin önerileri ve istekleri: kasa, zayi ve ikram, karaoke, reçete\. Ret notunuz personele görünür; tutar yazmayın\./,
   );
   const order = ["<KasaRequests />", "<OpsRequests />", "<KaraokeRequests />", "<FiyatOnerileri />", "<ApprovalsContent />", "<RecentDecisions />"].map((tag) => page.indexOf(tag));
   for (const [i, at] of order.entries()) assert.ok(at > 0, `bölüm ${i + 1} yok`);

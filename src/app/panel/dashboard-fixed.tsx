@@ -80,7 +80,7 @@ export function FixedReconcile({ f }: { f: FixedMonthBreakdown }) {
     <Well className="px-4 py-2">
       <h3 className="flex items-center gap-1.5 pt-1 text-[13px] font-semibold text-ink">
         Bu ay düşülen sabit gider
-        <InfoTip text="Standart aylık sabit gider: Sabit giderler ve Maaşlar'daki kalemlerin bir aylık tutarı. Net kâr o ayın Gelir-gider tutarlarını kullanır: kalemler açık gün oranıyla bölünür (açık günü kasa raporlarından gelen ayda ayın geçen günüyle: kapalı gün kira ve maaşı düşürmez), Gelir-gider'de elle düzeltilen hücreler, yalnızca bu aya yazılan satırlar (doğalgaz, ciro kirası, harici…) ve Harcamalar sayfasındaki aylık harcamalar eklenir. Fark aşağıda ayrı satırlarda." />
+        <InfoTip text="Standart aylık sabit gider: Sabit giderler ve Maaşlar'ın bir aylık tutarı. Net kâr o ayın Gelir-gider tutarlarını kullanır: gün oranıyla bölünen kalemler, elle düzeltilen hücreler, bu aya özel satırlar ve aylık harcamalar. Fark aşağıda ayrı satırlarda." />
       </h3>
       <div className="divide-y divide-line">
         <div className="flex items-baseline justify-between gap-4 py-1.5 text-[13px]">

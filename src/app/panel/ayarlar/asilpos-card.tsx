@@ -101,11 +101,11 @@ export async function AsilposCard({
       icon={<Store />}
       title="AsilPOS (kasa)"
       summary={summary}
-      // Geçiş günü seçildiyse "ModPOS sayılır" cümlesi geçmişi anlatır: yalnız seçilmeden önce (sahibin isteği 24.11.2026)
+      // Deneme cümlesi yalnız geçiş günü seçilmeden önce (sahibin isteği 24.11.2026)
       description={
         anySwitch
           ? "Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir."
-          : "Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar eski kasa geçerli sayılır: AsilPOS'un gönderdiği günler yalnız burada görünür, hiçbir hesaba girmez."
+          : "Kafenin kasası AsilPOS her iş gününü kapanışta buraya gönderir. Geçiş günü seçilene kadar gelen günler deneme sayılır, hiçbir hesaba girmez."
       }
     >
       <CardContent className="space-y-6">
@@ -253,7 +253,7 @@ function TillSection({
         {/* Geçiş günü burada salt okunur: değiştirmek Yönetim konsolunda (K-C; saveAsilposSwitchDay yalnız konsol oturumuyla) */}
         <div className="space-y-1 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
           <p className="text-ink">
-            <span className="text-ink-mute">AsilPOS&apos;a geçiş günü:</span> {data.switchDay ? dayMonthYearTR(data.switchDay) : "yok (eski kasa geçerli)"}
+            <span className="text-ink-mute">AsilPOS&apos;a geçiş günü:</span> {data.switchDay ? dayMonthYearTR(data.switchDay) : "yok (gelen günler deneme)"}
           </p>
           <KonsolNotu href={anaAdmin ? panelden(`${konsolSubeYolu(data.branchId)}#gecis-gunu`) : null} konu="Geçiş gününü değiştirmek" />
         </div>
@@ -294,10 +294,8 @@ function TillSection({
               Ürüne bağlanamayan POS adları: {num(data.unmatchedCount)}{" "}
               <InfoTip
                 text={`${
-                  data.switchDay
-                    ? "Geçiş gününden önceki günlerde hiçbir hesaba girmez. Geçiş gününden sonra ciroya girer, maliyeti ortalama maliyet oranından tahmin edilir; reçeteye göre tüketime (Tutarlılık, stok) girmez."
-                    : "Geçiş günü seçilene kadar hiçbir hesaba girmez. Seçildikten sonra ciroya girer, maliyeti ortalama maliyet oranından tahmin edilir; reçeteye göre tüketime (Tutarlılık, stok) girmez."
-                } Adı buradan bir ürüne bağlayın (Satışlar'ın POS adı hafızasına yazılır), ürünü Ürünler › Site menüsü'nde sitenin kalemine bağlayın ya da geçiş gününden sonraki aylarda Satışlar'da eşleştirin. Bağlanınca kayıtlı günler de yeniden gönderim olmadan güncellenir.`}
+                  data.switchDay ? "Geçiş gününden önceki günlerde hiçbir hesaba girmez; sonrasında" : "Geçiş günü seçilene kadar hiçbir hesaba girmez; sonra"
+                } ciroya girer, maliyeti ortalama maliyet oranıyla tahmin edilir, stoğa ve Tutarlılık'a girmez. Adı buradan bir ürüne bağlayın ya da ürünü Ürünler › Site menüsü'nde sitenin kalemine bağlayın; kayıtlı günler de güncellenir.`}
               />
             </p>
             <AsilposUnmatchedList items={data.unmatched} more={data.unmatchedCount - data.unmatched.length} products={products} />
@@ -309,7 +307,7 @@ function TillSection({
           <div className="space-y-1.5">
             <p className="text-[13px] font-medium text-ink-soft">
               İkramda ürüne bağlanamayan POS adları: {num(data.unmatchedIkramCount)}{" "}
-              <InfoTip text="AsilPOS'ta ikram edilen, zayi yazılan ya da hazırlandıktan sonra iptal edilen ama ürüne bağlanamayan kalem kayıtlı tüketime (Tutarlılık) girmez; Zayi & ikram'da “ürüne bağlı değil” der. Adı buradan bir ürüne bağlayın (Satışlar'ın POS adı hafızasına yazılır) ya da ürünü Ürünler › Site menüsü'nde sitenin kalemine bağlayın. Bağlanınca geçmiş günlerin ikramı da o ürünle sayılır." />
+              <InfoTip text="İkram, zayi ya da hazırlandıktan sonra iptal edilen ama ürüne bağlanamayan kalem Tutarlılık'a girmez. Adı buradan bir ürüne bağlayın ya da ürünü Ürünler › Site menüsü'nde sitenin kalemine bağlayın; geçmiş günlerin ikramı da o ürünle sayılır." />
             </p>
             <AsilposUnmatchedList items={data.unmatchedIkram} more={data.unmatchedIkramCount - data.unmatchedIkram.length} products={products} ikram />
           </div>

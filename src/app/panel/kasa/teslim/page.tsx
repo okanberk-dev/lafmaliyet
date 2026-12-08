@@ -22,7 +22,7 @@ import { handoverFirstDate, handoverLedger } from "@/server/data/handover-ledger
 export const metadata: Metadata = { title: "Teslim defteri" };
 
 const TITLE = "Teslim defteri";
-const DESCRIPTION = "Kasadan teslim edilen nakit ve kimin aldığı: kasa raporunun sayımdan sonra teslimi ve gün içindeki teslim satırları (AsilPOS'tan gelenler dahil).";
+const DESCRIPTION = "Kasadan teslim edilen nakit ve kimin aldığı (AsilPOS'tan gelenler dahil).";
 
 const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 

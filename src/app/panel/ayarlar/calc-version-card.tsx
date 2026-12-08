@@ -94,11 +94,11 @@ export function CalcVersionCard({
         <>
           {"Rakamlar ay ay bir hesap yöntemiyle hesaplanır; yöntemin numarası "}
           <Terim ad="hesap kuralı sürümü">hesap kuralı sürümüdür</Terim>
-          {". Sürüm 1 bugünkü kurallardır ve bütün aylar bu sürümdedir; kapanmış aylar 1'de kalır. Sürüm 2 "}
+          {". Sürüm 2 "}
           <Terim ad="tek kuruş">tek kuruş politikasıdır</Terim>
-          {": Gelir-gider'de her tutar kuruşa yuvarlanır, satırların toplamı ile toplam her zaman tutar, kartsız ayda Satışlar komisyonu Gelir-gider'e eşit olur; ay kârı birkaç kuruş değişir (kartsız ayda, ciro elle yazılıp kartlı oran kasa raporundan geliyorsa komisyon birkaç on kuruş oynayabilir). Muhasebe paketi ve çalışma kitabı da Gelir-gider'in bu yuvarlanmış tutarlarını kullanır. Yeni bir sürümü yalnız size duyurulduğunda ve ne zaman girileceği söylendiğinde girin. Sürüm 3, sürüm 2'nin kurallarına ek olarak personel giderini "}
+          {": Gelir-gider'de her tutar kuruşa yuvarlanır, satırların toplamı toplamla hep tutar; ay kârı birkaç kuruş değişir. Muhasebe paketi ve çalışma kitabı da Gelir-gider'in bu yuvarlanmış tutarlarını kullanır. Sürüm 3, sürüm 2'nin kurallarına ek olarak personel giderini "}
           <Terim ad="yasal bordro">yasal bordrodan</Terim>
-          {" hesaplar: tam zamanlı kişinin brütü ve işveren payı; gelir vergisi (yıl içinde biriken matrahla ve asgari ücret istisnasıyla), damga vergisi ve yılın SGK oranlarıyla bulunur, Maaşlar'daki SGK oranları o aylarda kullanılmaz. Asgari ücretin üstündeki maaşlarda personel gideri yükselir, fark yıl içinde büyür. Sürüm 3 yalnız seçilen aydan itibaren geçer; kapanmış aylar değişmez."}
+          {" hesaplar (gelir ve damga vergisi, yılın SGK oranları; Maaşlar'daki SGK oranları kullanılmaz); asgari ücretin üstündeki maaşlarda personel gideri yükselir. Yeni sürüm yalnız seçilen aydan itibaren geçer, kapanmış aylar değişmez. Yeni bir sürümü yalnız size duyurulduğunda girin."}
         </>
       }
       actions={

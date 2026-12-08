@@ -359,7 +359,7 @@ export function ReviewList({ pending, recent, env }: { pending: (ReviewItem | Ne
         onClose={() => !busy && setConflict(null)}
         size="lg"
         title="Reçete bu öneriden sonra değişti"
-        description="Aşağıda bugünkü reçete ile önerilen reçete karşılaştırılıyor. Uygularsanız bugünkü reçetenin yerine önerilen geçer."
+        description="Bugünkü ve önerilen reçete aşağıda. Uygularsanız bugünkünün yerine önerilen geçer."
         footer={
           <>
             <Button variant="ghost" onClick={() => setConflict(null)} disabled={busy}>
