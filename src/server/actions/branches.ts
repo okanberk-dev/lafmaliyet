@@ -556,14 +556,20 @@ function profilOf(b: MevcutSube) {
   };
 }
 
+/** Online kanalın profili kuralı (createBranch'teki gibi): yalnız varsayılan profil (TR, kafe, tr), sektörsüz ve kendi şubemiz */
+const PROFIL_YALNIZ_FIZIKSEL = "Ülke, iş türü, dil ve sahiplik yalnız fiziksel şubede";
+function profilOnlineUygun(p: ReturnType<typeof profilOf>): boolean {
+  return varsayilanProfilde(p) && !p.sector && p.ownership === "kendi";
+}
+
 /**
  * Düzenlemede şube profilinin yeni hâli (KP-2): değişmiyorsa null (bugünkü düzenleme aynen). Değişiyorsa kurallar
- * denetlenir: online kanal varsayılan profilde kalır; ülke ve iş türü kasa kullanımdayken ve siteye bağlı şubede
+ * denetlenir: online kanal (düzenlemenin sonundaki türle) varsayılan profilde kalır; ülke ve iş türü kasa kullanımdayken ve siteye bağlı şubede
  * değişmez; sektör iş türüne uyar; franchise sahibin adını ister; varsayılan dışına çıkan şubenin kimliği (işletme adı,
  * fiş başlığı) önceden yazılmış olmalı. İş türü değişince özellikler yeni tipin varsayılanına döner, ülke değişince tipte
  * olmayan (ör. M-Pesa) düşer
  */
-async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof updateInput>, mevcut: MevcutSube) {
+async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof updateInput>, mevcut: MevcutSube, kind: MevcutSube["kind"]) {
   const eski = profilOf(mevcut);
   const country = d.ulke ?? eski.country;
   const businessType = d.isTuru ?? eski.businessType;
@@ -577,9 +583,7 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
   if (!degisen.length) return null;
   // Değişen profil yalnız asıl yöneticide, konsol oturumuyla (kurallardan önce: başka yönetici kuralın metnini değil retti alır)
   await requireAnaAdmin("subeProfili");
-  if (mevcut.kind !== "fiziksel" && (!varsayilanProfilde(yeni) || ownership !== "kendi")) {
-    throw new UserError("Ülke, iş türü, dil ve sahiplik yalnız fiziksel şubede");
-  }
+  if (kind !== "fiziksel" && !profilOnlineUygun(yeni)) throw new UserError(PROFIL_YALNIZ_FIZIKSEL);
   const kilitli = country !== eski.country || yeni.currency !== eski.currency || businessType !== eski.businessType;
   if (kilitli && siteBagli(mevcut)) throw new UserError("Siteye bağlı şubenin ülkesi ve iş türü değişmez");
   if (kilitli && (await asilposInUse(mevcut.id, db))) throw new UserError("Şubenin kasası kullanımda: ülke, para birimi ve iş türü değişmez");
@@ -645,7 +649,12 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
     if (mevcut.posSource !== yeni.posSource || mevcut.kind !== yeni.kind) await requireAnaAdmin("kasaProgrami");
     // Şube profili (KP-2): değişiyorsa yalnız asıl yönetici, konsol oturumuyla (requireAnaAdmin("subeProfili")); kurallar
     // profilDegisimi'nde. Profil alanı gelmeyen düzenleme bugünkü gibi (ek okuma yok)
-    const profilYeni = profilAlaniVar(d) ? await profilDegisimi(db, d, (await getBranch(db, d.id)) ?? mevcut) : null;
+    const profilYeni = profilAlaniVar(d) ? await profilDegisimi(db, d, (await getBranch(db, d.id)) ?? mevcut, yeni.kind) : null;
+    // Tür online'a dönerken profil değişmiyorsa şubenin bugünkü profili denetlenir (createBranch'in kuralı: Kenya perakende
+    // şubesi online kanal olamaz; önce profili varsayılana döner). Profil değişiyorsa kural profilDegisimi'nde yeni türle
+    if (!profilYeni && mevcut.kind !== yeni.kind && yeni.kind !== "fiziksel" && !profilOnlineUygun(profilOf(mevcut))) {
+      throw new UserError(PROFIL_YALNIZ_FIZIKSEL);
+    }
     const emailChange = d.email !== undefined && yeni.kind === "fiziksel";
     const hata = branchChangeError(
       mevcut,
@@ -669,9 +678,12 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
     const yeniEposta = emailChange && (onceki?.email ?? null) !== d.email ? d.email : undefined;
     if (yeniEposta) await assertBranchEmailFree(db, yeniEposta, d.id);
     // Kapatılan şubenin tek şubelik özelliği (karaoke) düşer: başka şubede açılabilsin, şube yeniden açılınca iki şubede
-    // birden açık kalmasın (src/lib/branch-features.ts featureChangeError)
+    // birden açık kalmasın (src/lib/branch-features.ts featureChangeError). Aynı çağrıda tip de değişiyorsa taban yeni
+    // tipin dizisidir (eski tipin özellikleri yeni iş türüyle kalmaz)
     const closing = mevcut.active && !yeni.active;
-    const kept = closing ? BRANCH_FEATURES.filter((f) => f.single).reduce((acc, f) => withFeature(acc, f.id, false), branchFeatures(mevcut)) : null;
+    const kept = closing
+      ? BRANCH_FEATURES.filter((f) => f.single).reduce((acc, f) => withFeature(acc, f.id, false), profilYeni?.features ?? branchFeatures(mevcut))
+      : null;
     const { iptal, posChange } = await db.transaction(async (tx) => {
       if (posOff) await putBranchSetting(tx, ASILPOS_GROUP, d.id, { switchDay: null }, me.name);
       // POS oranı ay bazlı (sütun ilk sürümden önceki aylar için taban kalır): seçilen aydan itibaren sürüm yazılır

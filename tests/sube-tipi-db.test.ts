@@ -9,7 +9,9 @@
 // - profil: kurulum kodu ve bağlantı sorusu yanıtında yalnız varsayılan dışı şubede (Tuzla'da alan yok); kimlik kurulum
 //   yanıtında da gider. Konsol hesabıyla bağlama (acilisBagla) tests/kasa-acilis-db.test.ts'te;
 // - kilit: kasa kullanımdayken ülke ve iş türü değişmez; sektör, dil ve sahiplik değişir; başka yönetici profil
-//   değiştiremez.
+//   değiştiremez;
+// - düzenleme: varsayılan dışı profilli (Kenya, perakende, franchise) şube online kanal olamaz; kapatma ile iş türü aynı
+//   çağrıda gelirse özellikler yeni tipin dizisinden.
 //
 // SUBE_TIPI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/sube-tipi-db.test.ts
@@ -344,5 +346,35 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
     assert.equal((await branchRow("mombasa")).locale, "en");
     // Tuzla ve Marina'nın profili hiçbir adımda değişmedi
     for (const id of ["tuzla", "marina"]) assert.deepEqual(profilSutunlari(await branchRow(id)), ["TR", "TRY", "kafe", null, "tr", "kendi", null, null], id);
+  });
+
+  test("düzenleme: varsayılan dışı profilli şube online kanal olamaz; kapatmayla gelen iş türü yeni tipin özellikleriyle", async () => {
+    await konsol();
+    const yalnizFiziksel = { ok: false, error: "Ülke, iş türü, dil ve sahiplik yalnız fiziksel şubede" };
+    // Kenya perakende şubesi Şube işlemleri'nde Online yapılamaz (createBranch'in kuralı düzenlemede de); kayıt aynı kalır
+    assert.equal((await branches.createBranch({ ...NAIROBI, id: "kisumu", name: "Kisumu" })).ok, true);
+    assert.deepEqual(await branches.updateBranch({ id: "kisumu", kind: "online", posSource: "yok" }), yalnizFiziksel);
+    const k = await branchRow("kisumu");
+    assert.deepEqual([k.kind, k.posSource, k.country, k.businessType], ["fiziksel", "asilpos", "KE", "perakende"]);
+    // Türkiye'de kafe ama franchise: o da online olamaz
+    assert.equal((await branches.createBranch({ id: "kalkan", name: "Kalkan", kind: "fiziksel", posSource: "asilpos", sahiplik: "franchise", sahipAdi: "Kalkan Ltd" })).ok, true);
+    assert.deepEqual(await branches.updateBranch({ id: "kalkan", kind: "online", posSource: "yok" }), yalnizFiziksel);
+    // Varsayılan profilli kafe şubesi bugünkü gibi online olur; online kanalın profili sonradan değişmez
+    assert.equal((await branches.updateBranch({ id: "kalkan", sahiplik: "kendi" })).ok, true);
+    const online = await branches.updateBranch({ id: "kalkan", kind: "online", posSource: "yok" });
+    assert.equal(online.ok, true, JSON.stringify(online));
+    assert.equal((await branchRow("kalkan")).kind, "online");
+    assert.deepEqual(await branches.updateBranch({ id: "kalkan", sahiplik: "franchise", sahipAdi: "Kalkan Ltd" }), yalnizFiziksel);
+    assert.deepEqual(profilSutunlari(await branchRow("kalkan")), ["TR", "TRY", "kafe", null, "tr", "kendi", null, null]);
+
+    // Kapatma ile iş türü aynı çağrıda: özellikler yeni tipin dizisinden (eski kafe özellikleri perakendeye kalmaz)
+    const kemer = await branches.createBranch({ id: "kemer", name: "Kemer", kind: "fiziksel", posSource: "asilpos", ozellikler: ["yemek_karti", "garson"], kimlik: NAIROBI.kimlik });
+    assert.equal(kemer.ok, true, JSON.stringify(kemer));
+    const r = await branches.updateBranch({ id: "kemer", active: false, isTuru: "perakende", sektor: "ev_yasam" });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const row = await branchRow("kemer");
+    assert.deepEqual([row.active, row.businessType, row.sector], [false, "perakende", "ev_yasam"]);
+    assert.deepEqual(row.features, yeniSubeOzellikleri("perakende", "ev_yasam", "TR"));
+    assert.ok(!row.features.some((f) => ["yemek_karti", "garson"].includes(f)), "kafe özellikleri kalmadı");
   });
 });
