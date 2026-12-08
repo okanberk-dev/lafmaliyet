@@ -15,7 +15,7 @@ type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 /**
  * Şubenin bir özelliğini açar ya da kapatır (şube kapsamı B6; docs/SUBE.md › Şube özellikleri). Çağıranın işleminde:
  * özellik kilidi alınır, kütük işlemin içinden okunur, kural (`featureChangeError`: online kanalın özelliği yok, karaoke
- * tek şubede) denetlenir, satır yazılır ve işlem geçmişine "Şube özelliği" düşer. İki sekme aynı anda karaokeyi iki
+ * tek şubede, şubenin tipinde olmayan özellik yok) denetlenir, satır yazılır ve işlem geçmişine "Şube özelliği" düşer. İki sekme aynı anda karaokeyi iki
  * şubede açamaz: ikincisi kilidi bekler, kütüğü yeniden okur ve reddedilir. Değişiklik yoksa yazmaz.
  */
 export async function setBranchFeatureTx(
@@ -26,7 +26,18 @@ export async function setBranchFeatureTx(
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('branch-features'))`);
   const rows = sortBranches(
     await tx
-      .select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, sortOrder: s.branches.sortOrder, features: s.branches.features })
+      .select({
+        id: s.branches.id,
+        name: s.branches.name,
+        kind: s.branches.kind,
+        active: s.branches.active,
+        sortOrder: s.branches.sortOrder,
+        features: s.branches.features,
+        // Şubenin tipi (KP-43): tipinde olmayan özellik açılamaz ve kapatılamaz (featureChangeError)
+        businessType: s.branches.businessType,
+        sector: s.branches.sector,
+        country: s.branches.country,
+      })
       .from(s.branches),
   );
   const branch = rows.find((b) => b.id === d.branchId);

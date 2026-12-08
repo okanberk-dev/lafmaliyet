@@ -11,7 +11,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
-import { BRANCH_FEATURES, type BranchFeature, branchFeatures, featureBranches, hasFeature } from "@/lib/branch-features";
+import { BRANCH_FEATURES, type BranchFeature, branchFeatures, featureBranches, featureListFor, hasFeature } from "@/lib/branch-features";
 import { BLIND_COUNT_GROUP, BRANCH_IDENTITY_GROUP, CALENDAR_GROUP, COMMISSION_GROUP, ASILPOS_GROUP, SHARED_FOR_NOW, SHIFT_PRESET_GROUP, STOCK_LEDGER_GROUP, TILL_DEVICE_GROUP } from "@/lib/branch-settings/groups";
 import { businessDate } from "@/lib/cash-report";
 import { BRANCH_ID_PATTERN, tillBranches } from "@/lib/branches";
@@ -159,7 +159,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
           </nav>
         ) : null}
         {branch.active ? null : <Notice tone="warn" size="sm" title={`${branch.name} kapalı`} text="Ayarları durur; şube yeniden açılınca kullanılır." />}
-        <BranchFeaturesCard branchId={branch.id} branchName={branch.name} features={branchFeatures(branch)} heldBy={heldBy} />
+        <BranchFeaturesCard branchId={branch.id} branchName={branch.name} features={branchFeatures(branch)} heldBy={heldBy} list={featureListFor(branch)} />
         <CashSettingsCard {...cash} emailConfigured={isEmailConfigured()} />
         <ParasutLinkCard data={parasut} />
         {asilposHere && secret ? (

@@ -8,6 +8,8 @@
 
 import { z } from "zod";
 
+import type { IsTuru, Sahiplik, SubeDili } from "./sube-tipi";
+
 /** Panelin varsayılan şubesi; şubesiz geçmiş veri bununla işaretlendi (migration 0054) */
 export const DEFAULT_BRANCH_ID = "tuzla";
 /** laffogato.net: fiziksel şube değil, kendi cirosu olan ayrı satış kanalı */
@@ -57,6 +59,19 @@ export interface BranchRow {
    * src/lib/branch-features.ts). Okunmamışsa (eski okuyucu, test verisi) bugünkü davranış: `branchFeatures`
    */
   features?: string[];
+  /**
+   * Şube profili (KP-2; src/lib/sube-tipi.ts, branches sütunları): ülke, para birimi, iş türü, perakendenin sektörü,
+   * varsayılan dil ve sahiplik. Okunmamışsa (eski okuyucu, test verisi, tohum) varsayılan: TR, TRY, kafe, tr, kendi
+   */
+  country?: string;
+  currency?: string;
+  businessType?: IsTuru;
+  sector?: string | null;
+  locale?: SubeDili;
+  ownership?: Sahiplik;
+  /** Franchise sahibinin adı ve e-postası: yalnız getBranch okur (listBranches istemciye gider, okumaz) */
+  ownerName?: string | null;
+  ownerEmail?: string | null;
 }
 
 /** İlk kurulumda ve boş veritabanında yazılan kayıtlar (idempotent; scripts/seed.ts) */
