@@ -290,6 +290,48 @@ export const OZELLIK_KATALOGU: readonly OzellikBilgisi[] = [
   { id: "transfer", ad: { tr: "Şubeler arası aktarım", en: "Transfer" }, aciklama: "Ürün bir şubenin stoğundan öbürüne aktarılır.", tipler: EV("secimli"), durum: "sirada", gorev: "KP-38" },
 ];
 
+// ---------------------------------------------------------------- Özellik grupları
+
+export type OzellikGrubuKimligi = "satis" | "stok" | "iade" | "kampanya" | "siparis";
+
+export interface OzellikGrubu {
+  id: OzellikGrubuKimligi;
+  ad: { tr: string; en: string };
+  /** Grubun özellikleri, ekrandaki sırasıyla (kayıttaki dizinin sırası kataloğun sırasıdır, bu değil) */
+  ozellikler: readonly PerakendeOzelligi[];
+}
+
+/**
+ * Perakende özelliklerinin konu grupları (sihirbazın Özellikler adımı ve Şube ayarları › Özellikler kartı aynı grupları
+ * kullanır). Her perakende kimliği tam bir gruptadır (tests/sube-tipi.test.ts denetler). Kafenin özellikleri gruplanmaz:
+ * kafe şubesinde kart ve adım bugünkü düz liste
+ */
+export const OZELLIK_GRUPLARI: readonly OzellikGrubu[] = [
+  { id: "satis", ad: { tr: "Satış ve ödeme", en: "Sales and payment" }, ozellikler: ["barkod", "varyant", "haricikart", "mobilpara", "hediyefisi"] },
+  { id: "stok", ad: { tr: "Stok", en: "Stock" }, ozellikler: ["stok", "malkabul", "sayim", "etiket", "transfer"] },
+  { id: "iade", ad: { tr: "İade ve müşteri", en: "Returns and customers" }, ozellikler: ["iade", "magazakredisi", "musteri", "kurumsal", "sadakat", "hediyekarti"] },
+  { id: "kampanya", ad: { tr: "Kampanya", en: "Promotions" }, ozellikler: ["kampanya", "kupon", "set"] },
+  { id: "siparis", ad: { tr: "Sipariş ve teslimat", en: "Orders and delivery" }, ozellikler: ["siparis_telefon", "kurye", "onlineteslim", "pazaryeri"] },
+];
+
+const GRUP_BY_OZELLIK = new Map<string, OzellikGrubu>(OZELLIK_GRUPLARI.flatMap((g) => g.ozellikler.map((id) => [id, g] as const)));
+
+/** Özelliğin grubu; kafe özelliğinde (gruplanmaz) ya da tanınmayan kimlikte undefined */
+export function ozellikGrubu(id: string): OzellikGrubu | undefined {
+  return GRUP_BY_OZELLIK.get(id);
+}
+
+/**
+ * Listeyi (sihirbazın ya da kartın özellikleri) gruplarına böler: grupların sırasıyla, grup içinde grubun sırasıyla.
+ * Listede hiç özelliği olmayan grup düşer (Türkiye'de M-Pesa yalnız satırdan düşer, grup kalır). Listede grubu olmayan
+ * bir özellik varsa (kafe şubesi) ya da liste boşsa null: çağıran bugünkü düz listeyi gösterir
+ */
+export function ozellikGruplari<T extends { id: string }>(liste: readonly T[]): { grup: OzellikGrubu; ozellikler: T[] }[] | null {
+  if (!liste.length || liste.some((f) => !GRUP_BY_OZELLIK.has(f.id))) return null;
+  const byId = new Map(liste.map((f) => [f.id, f]));
+  return OZELLIK_GRUPLARI.map((grup) => ({ grup, ozellikler: grup.ozellikler.flatMap((id) => byId.get(id) ?? []) })).filter((g) => g.ozellikler.length > 0);
+}
+
 const KATALOG_BY_ID = new Map<string, OzellikBilgisi>(OZELLIK_KATALOGU.map((o) => [o.id, o]));
 
 export function ozellikBilgisi(id: string): OzellikBilgisi | undefined {

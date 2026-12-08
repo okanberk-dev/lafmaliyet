@@ -78,7 +78,8 @@ kanal). İki form `createBranch` girdisini aynı yerden kurar (`subeGirdisi`): T
 özellikli ve fişi boş kafe şubesinde sihirbazın girdisi kısa formunkiyle aynıdır ve aynı kaydı üretir
 (`tests/sube-tipi-db.test.ts`). Profil alanları yalnız varsayılan dışındaysa gönderilir.
 
-**Şube tipi kartı:** şubenin Şube işlemleri sayfasında salt okunur: ülke, para birimi, iş türü, sektör, dil, sahiplik.
+**Şube tipi kartı:** şubenin Şube işlemleri sayfasında salt okunur: ülke, para birimi, iş türü, sektör, dil, sahiplik;
+franchise şubede sahibin adı ve e-postası da (yalnız bu sayfada ayrı okunur, şube listesine girmez).
 
 Konsoldaki ekranın bölümleri:
 
@@ -126,8 +127,8 @@ sağda canlı özet (telefonda formun altında katlı, adım şeridinin yerine "
 | 1. Tip | Kafe ya da Perakende › Ev ve yaşam; Market ve Giyim "Yakında" (seçilemez) | Kartta tipin öne çıkan özellikleri |
 | 2. Ülke ve dil | Türkiye ya da Kenya; şubenin dili Türkçe ya da İngilizce | Para birimi ülkeden gelir ve salt okunur (TRY, KES); dilin varsayılanı ülkeden |
 | 3. Kimlik | Şube adı, kimlik, açılış günü, işletme adı, fiş başlığı, adres | Ad ve kimlik bugünkü kurallarla ve tekil; ülkesi Türkiye olmayan ya da perakende şubede işletme adı ve fiş başlığı zorunlu |
-| 4. Özellikler | Tipin kataloğu (src/lib/sube-tipi.ts), önerilenler açık | Kafede bugünkü dört özellik (yemek kartı açık); perakendede "Kasaya eklenince açılır" bölümündekiler seçilir ve saklanır, davranışı kasaya gelince açılır; M-Pesa yalnız Kenya'da |
-| 5. Sahiplik | Kendi şubemiz ya da Franchise | Franchise'ta sahibin adı (zorunlu) ve e-postası; davet gönderilmez, hesap açılmaz |
+| 4. Özellikler | Tipin kataloğu (src/lib/sube-tipi.ts), önerilenler açık | Kafede bugünkü dört özellik, düz liste (yemek kartı açık). Perakendede beş konu grubu (Satış ve ödeme, Stok, İade ve müşteri, Kampanya, Sipariş ve teslimat), her biri başlığı ve açık sayısıyla; bugün çalışan özellik kendi grubunda "Bugün çalışıyor" rozetiyle, öteki "kasaya eklenince açılır" (seçilir ve saklanır, davranışı kasaya gelince açılır); M-Pesa yalnız Kenya'da |
+| 5. Sahiplik | Kendi şubemiz ya da Franchise | Franchise'ta sahibin adı (zorunlu) ve e-postası (sunucuyla aynı doğrulama); davet gönderilmez, hesap açılmaz |
 | 6. Kasa ve personel | POS oranı, şubenin e-postası, ilk personel | Kasa programı AsilPOS; perakendede "Barista" yerine "Kasiyer" yazar (saklanan rol aynı) |
 | 7. Gözden geçir | Bölüm bölüm özet ve "Düzenle" | "Şubeyi aç" |
 
@@ -148,7 +149,7 @@ düğmelerin yerinde salt okunur durum ve "Bu iş Yönetim konsolunda yapılır"
 | Kart | Eylem ve kural |
 |---|---|
 | Açık / kapalı | `updateBranch({id, active})`; onay penceresi. Sabit kayıt (Tuzla, laffogato.net) ve son açık şube kapatılmaz (`branchChangeError`, ekran önceden söyler) |
-| Tür ve kasa programı | `updateBranch({id, kind, posSource})`; onay penceresi ne değişeceğini söyler. AsilPOS'tan eski kasaya dönüşte şube AsilPOS'u kullanıyorsa sunucunun onayı (`posOffConfirmText`), onaylanınca geçiş günü silinir |
+| Tür ve kasa programı | `updateBranch({id, kind, posSource})`; onay penceresi ne değişeceğini söyler. AsilPOS'tan eski kasaya dönüşte şube AsilPOS'u kullanıyorsa sunucunun onayı (`posOffConfirmText`), onaylanınca geçiş günü silinir. Varsayılan dışı profilli şube (ülkesi Türkiye değil, perakende, dili Türkçe değil ya da franchise) online kanal yapılamaz: Şube açmadaki kural ("Ülke, iş türü, dil ve sahiplik yalnız fiziksel şubede") |
 | AsilPOS'a geçiş günü | Yalnız kasa programı AsilPOS olan şubede; form `src/components/sube-islemleri/gecis-gunu.tsx` (`saveAsilposSwitchDay`); onay penceresi etkileri ve ayları sayar, kapalı dönemi etkileyen değişiklik yazılmaz. Asil yönetim panelinin Ayarlar › AsilPOS'u günü yalnız gösterir |
 | AsilPOS bağlantısı (kasa anahtarı) | Kasası AsilPOS olan ya da kurulumu yapılmış şubede; kart `src/components/sube-islemleri/kasa-anahtari.tsx` (`saveAsilposSecret`). Döndürme ve silme parolayla (`requireStepUp`, konsol oturumuyla). Asil yönetim panelinin Şube ayarları kartı yalnız durumu gösterir |
 | Eski AsilPOS anahtarı | Kasası artık AsilPOS olmayan şubede panelde kalan anahtar: yalnız silinir, parolayla |
@@ -506,7 +507,9 @@ veri). Kurallar saf dosyada (`src/lib/branch-features.ts`), okuma `src/server/br
   işlem geçmişine "Şube özelliği"). Karaoke başka şubede açıksa anahtar kapalıdır ve nerede açık olduğunu söyler: önce
   oradan kapatılır. Şubeler listesinde karaokeli şubede "Karaoke", kapalı özellik varsa "Kullanılmıyor: …" çipi.
 - **Kapanan şube** tek şubelik özelliğini (karaoke) bırakır: başka şubede açılabilir, şube yeniden açılınca iki şubede
-  birden açık kalmaz.
+  birden açık kalmaz. Kapatmayla aynı düzenlemede iş türü de değişirse özellikler yeni tipin önerilenlerinden kurulur.
+- **Perakende şubenin kartı** sihirbazın Özellikler adımıyla aynı konu gruplarını gösterir (grup başlığı ve açık sayısı,
+  bugün çalışana "Bugün çalışıyor" rozeti); kafe şubesinde kart bugünkü düz liste.
 - **Geçiş**: sütun eklenince her şube sipariş, garson ve yemek kartıyla başlar; veri adımı Tuzla'ya karaoke ekler (başka
   şubede karaoke yoksa), online kanalı boşaltır. Özelliği okunmamış satır (eski okuyucu) 0102'den önceki varsayılanı
   alır, site bağı hariç (`branchFeatures`, `UNREAD_BRANCH_FEATURES`). `KARAOKE_BRANCH_ID` sabiti kalktı

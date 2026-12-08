@@ -28,7 +28,10 @@ import {
   IS_TURLERI,
   KAFE_OZELLIK_IDS,
   kimlikZorunlu,
+  OZELLIK_GRUPLARI,
   OZELLIK_KATALOGU,
+  ozellikGrubu,
+  ozellikGruplari,
   ozellikSecimiHatasi,
   paraBirimiOf,
   PERAKENDE_OZELLIK_IDS,
@@ -230,9 +233,43 @@ test("perakende şube: kartın listesi tipin kataloğu (kafe kimliği yok, M-Pes
 test("kart ve sunucu tipin listesini kullanır: sayfa featureListFor'u verir, kural tipi okur", () => {
   const card = read("src/app/panel/subeler/[id]/features-card.tsx");
   assert.match(card, /list = BRANCH_FEATURES,/);
-  assert.match(card, /\{list\.map\(\(f\) => \{/);
+  // Kafe şubesinde grup yok: kart bugünkü düz listeyi aynı kapta, aynı satırla çizer; perakende şubede konu grupları
+  assert.match(card, /const gruplar = ozellikGruplari\(list\);/);
+  assert.match(card, /<div className="space-y-2 px-5 pb-5">\{list\.map\(satir\)\}<\/div>/);
+  assert.match(card, /title=\{gruplar \? <OzellikAdi .* \/> : f\.label\}/);
+  assert.equal(ozellikGruplari(featureListFor(BRANCHES[0])), null);
+  assert.equal(ozellikGruplari(BRANCH_FEATURES), null);
   assert.match(read("src/app/panel/subeler/[id]/page.tsx"), /heldBy=\{heldBy\} list=\{featureListFor\(branch\)\} \/>/);
   // Sunucu kuralı şubenin tipiyle denetler (setBranchFeatureTx kütüğü tipiyle okur)
   const server = read("src/server/branch-features.ts");
   assert.match(server, /businessType: s\.branches\.businessType,\s*sector: s\.branches\.sector,\s*country: s\.branches\.country,/);
+});
+
+test("perakende özellikleri konu gruplarında: her kimlik tam bir grupta; kafe gruplanmaz; liste grupların sırasıyla bölünür", () => {
+  const hepsi = OZELLIK_GRUPLARI.flatMap((g) => g.ozellikler);
+  assert.deepEqual([...hepsi].sort(), [...PERAKENDE_OZELLIK_IDS].sort(), "her perakende kimliği bir grupta");
+  assert.equal(new Set(hepsi).size, hepsi.length, "kimlik iki grupta değil");
+  assert.deepEqual(
+    OZELLIK_GRUPLARI.map((g) => [g.ad.tr, g.ozellikler.length]),
+    [
+      ["Satış ve ödeme", 5],
+      ["Stok", 5],
+      ["İade ve müşteri", 6],
+      ["Kampanya", 3],
+      ["Sipariş ve teslimat", 4],
+    ],
+  );
+  for (const id of KAFE_OZELLIK_IDS) assert.equal(ozellikGrubu(id), undefined, id);
+  assert.equal(ozellikGrubu("musteri")?.id, "iade");
+  // Kenya: 23 özellik beş grupta; Türkiye: M-Pesa satırı düşer, Satış ve ödeme grubu kalır
+  const ke = ozellikGruplari(featureListFor(perakende("nairobi")))!;
+  assert.deepEqual(ke.map((g) => g.grup.id), ["satis", "stok", "iade", "kampanya", "siparis"]);
+  assert.deepEqual(ke[0].ozellikler.map((f) => f.id), ["barkod", "varyant", "haricikart", "mobilpara", "hediyefisi"]);
+  assert.equal(ke.reduce((n, g) => n + g.ozellikler.length, 0), PERAKENDE_OZELLIK_IDS.length);
+  const tr = ozellikGruplari(featureListFor(perakende("izmir", "TR")))!;
+  assert.deepEqual(tr[0].ozellikler.map((f) => f.id), ["barkod", "varyant", "haricikart", "hediyefisi"]);
+  assert.equal(tr.length, 5);
+  // Kafe listesi ve boş liste gruplanmaz (çağıran bugünkü düz listeyi çizer)
+  assert.equal(ozellikGruplari([]), null);
+  assert.equal(ozellikGruplari([{ id: "barkod" }, { id: "garson" }]), null);
 });

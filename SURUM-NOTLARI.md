@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.66.0 (8 Aralık 2026)
 
-- Yönetim konsolunda yeni şube artık adım adım bir sihirbazla açılıyor: önce şubenin tipi (kafe ya da ev ve yaşam mağazası; market ve giyim yakında), sonra ülke ve dil (Türkiye ya da Kenya; para birimi ülkeden gelir), şubenin adı ve fiş başlığı, o tipe özel özellikler, sahiplik (kendi şubemiz ya da franchise), kasa ve ilk personel; son adımda her şey bir kez daha gösteriliyor. Eski kısa form "Hızlı ekle" adıyla aynı sayfada duruyor ve Türkiye'deki kafe şubesini eskisi gibi açıyor. Şube işlemleri sayfasında şubenin ülkesi, para birimi, iş türü, dili ve sahipliği görünüyor. Kenya ve perakende şubelerin kasası kurulurken bu bilgileri alıyor; Tuzla ve Marina'da hiçbir şey değişmedi.
+- Yönetim konsolunda yeni şube artık adım adım bir sihirbazla açılıyor: önce şubenin tipi (kafe ya da ev ve yaşam mağazası; market ve giyim yakında), sonra ülke ve dil (Türkiye ya da Kenya; para birimi ülkeden gelir), şubenin adı ve fiş başlığı, o tipe özel özellikler, sahiplik (kendi şubemiz ya da franchise), kasa ve ilk personel; son adımda her şey bir kez daha gösteriliyor. Eski kısa form "Hızlı ekle" adıyla aynı sayfada duruyor ve Türkiye'deki kafe şubesini eskisi gibi açıyor. Mağaza şubesinin özellikleri hem sihirbazda hem Şube ayarları'nda konu başlıklarına ayrıldı (satış ve ödeme, stok, iade ve müşteri, kampanya, sipariş ve teslimat); bugün çalışanlar ayrıca işaretli. Şube işlemleri sayfasında şubenin ülkesi, para birimi, iş türü, dili ve sahipliği, franchise şubede sahibin adı ve e-postası görünüyor. Kenya ve perakende şubelerin kasası kurulurken bu bilgileri alıyor; Tuzla ve Marina'da hiçbir şey değişmedi.
 
 ## 0.65.0 (8 Aralık 2026)
 

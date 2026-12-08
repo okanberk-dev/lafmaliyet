@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { NEW_BRANCH_FEATURES } from "../src/lib/branch-features";
-import { DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
+import { DEFAULT_BRANCHES, epostaGecerli, type BranchRow } from "../src/lib/branches";
 import {
   adimHatalari,
   BOS_TASLAK,
@@ -20,6 +20,7 @@ import {
   SIHIRBAZ_ADIMLARI,
   sihirbazGirdisi,
   subeGirdisi,
+  sunucuHatasiAlani,
   TIP_KARTLARI,
   tipKatalogIds,
   tipSec,
@@ -125,6 +126,30 @@ test("sahiplik ve kasa adımları: franchise'ta sahibin adı; POS oranı, e-post
   assert.equal(personelEtiketi("kafe", "kasiyer"), "Barista");
   assert.equal(personelEtiketi("ev_yasam", "kasiyer"), "Kasiyer");
   assert.equal(personelEtiketi("ev_yasam", "patron"), "Patron");
+});
+
+test("e-posta: sihirbaz sunucunun doğrulayıcısını kullanır; sunucunun reddi doğru alana gider", () => {
+  // Eski istemci denetiminin (boşluksuz @ ve nokta) geçirip sunucunun (z.email) reddettiği adresler istemcide de geçersiz
+  for (const kotu of ["ayse@site.c", "ayşe@site.com", "ayse@site..com", ".ayse@site.com", "ayse@", "a".repeat(195) + "@x.com"]) {
+    assert.equal(epostaGecerli(kotu), false, kotu);
+    const fr = { ...kafe(), sahiplik: "franchise" as const, sahipAdi: "Ayşe", sahipEposta: kotu };
+    assert.deepEqual(adimHatalari("sahiplik", fr, ROWS), { sahipEposta: "E-posta adresi geçersiz" }, kotu);
+    assert.equal(adimHatalari("kasa", { ...kafe(), email: kotu }, ROWS).eposta, "E-posta adresi geçersiz", kotu);
+  }
+  // Sunucu gibi kırpar ve küçük harfe çevirir
+  for (const iyi of ["ayse@site.com", "  Ayse.Kaya+sube@Site.COM.TR  ", "sube_1@ornek-alan.net"]) {
+    assert.equal(epostaGecerli(iyi), true, iyi);
+    assert.deepEqual(adimHatalari("sahiplik", { ...kafe(), sahiplik: "franchise", sahipAdi: "Ayşe", sahipEposta: iyi }, ROWS), {}, iyi);
+  }
+  // Sunucunun reddi: sahibin e-postası sahibin e-postasına, sahibin adı sahibin adına, şubenin e-postası kasa adımına
+  assert.equal(sunucuHatasiAlani("Sahibin e-posta adresi geçersiz"), "sahipEposta");
+  assert.equal(sunucuHatasiAlani("Franchise sahibinin adını yazın"), "sahipAdi");
+  assert.equal(sunucuHatasiAlani("Sahibin adı en çok 120 karakter"), "sahipAdi");
+  assert.equal(sunucuHatasiAlani("E-posta adresi geçersiz"), "eposta");
+  assert.equal(sunucuHatasiAlani("Bu e-posta başka bir hesapta kayıtlı; şube için ayrı bir adres yazın"), "eposta");
+  assert.equal(sunucuHatasiAlani("Bu adda bir şube zaten var"), "ad");
+  assert.equal(sunucuHatasiAlani("Bu kimlikte bir şube zaten var"), "kimlik");
+  assert.equal(sunucuHatasiAlani("Sunucu yanıt vermedi"), null);
 });
 
 test("bitirmede ilk hata kendi adımında; özetin sayacı zorunlu alanları sayar", () => {

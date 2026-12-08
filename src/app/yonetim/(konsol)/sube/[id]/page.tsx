@@ -17,7 +17,7 @@ import { PARA_BIRIMI_ADI } from "@/lib/sube-sihirbazi";
 import { IS_TURU_BILGISI, isSektor, isTuruOf, SAHIPLIK_ADI, SEKTOR_BILGISI, SUBE_DILI_ADI, isSubeDili, paraBirimiOf, ulkeOf } from "@/lib/sube-tipi";
 import { YONETIM_YOLU } from "@/lib/yonetim-host";
 import { requireYonetim } from "@/server/auth/dal";
-import { subeIslemVerisi } from "@/server/sube-islemleri";
+import { subeIslemVerisi, type SubeIslemVerisi } from "@/server/sube-islemleri";
 
 import { DurumKarti, KasaProgramiKarti, SilKarti } from "./sube-islemleri";
 
@@ -69,7 +69,7 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
         </p>
       </div>
       {canli ? <Notice tone="bad" title={canli} text="Kapatma, silme, kasa programı ve kasa anahtarı değişikliği bugünkü kasayı durdurabilir." /> : null}
-      <SubeTipiKarti branch={branch} />
+      <SubeTipiKarti branch={branch} sahip={v.sahip} />
       <DurumKarti branch={branch} rows={v.rows} canli={canli} />
       <KasaProgramiKarti key={`${branch.kind}:${branch.posSource}`} branch={branch} rows={v.rows} canli={canli} />
       {v.gecis ? (
@@ -93,10 +93,11 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
 }
 
 /**
- * Şube tipi (KP-2; salt okunur): ülke, para birimi, iş türü, sektör, dil, sahiplik. Okunmamış alan bugünkü varsayılan
+ * Şube tipi (KP-2; salt okunur): ülke, para birimi, iş türü, sektör, dil, sahiplik; franchise şubede sahibin adı ve
+ * e-postası (subeIslemVerisi ayrı okur; konsol yalnız asıl yöneticiye açık). Okunmamış alan bugünkü varsayılan
  * (TR, TRY, kafe, tr, kendi). Şubeyi açarken sihirbazda seçilir; ülke, para birimi ve iş türü ilk satıştan sonra değişmez
  */
-function SubeTipiKarti({ branch }: { branch: BranchRow }) {
+function SubeTipiKarti({ branch, sahip }: { branch: BranchRow; sahip: SubeIslemVerisi["sahip"] }) {
   const ulke = ulkeOf(branch.country);
   const isTuru = isTuruOf(branch.businessType);
   const para = branch.currency === "TRY" || branch.currency === "KES" ? branch.currency : paraBirimiOf(ulke.kod);
@@ -107,6 +108,13 @@ function SubeTipiKarti({ branch }: { branch: BranchRow }) {
     ["Sektör", isSektor(branch.sector) ? SEKTOR_BILGISI[branch.sector].ad.tr : "Yok"],
     ["Dil", SUBE_DILI_ADI[isSubeDili(branch.locale) ? branch.locale : "tr"].tr],
     ["Sahiplik", SAHIPLIK_ADI[branch.ownership === "franchise" ? "franchise" : "kendi"].tr],
+    // Franchise şubede sahibin adı ve e-postası (yalnız bu sayfada okunur; şube listesinde yok)
+    ...(sahip
+      ? ([
+          ["Sahibin adı", sahip.ad ?? "Yazılmadı"],
+          ["Sahibin e-postası", sahip.eposta ?? "Yazılmadı"],
+        ] as [string, string][])
+      : []),
   ];
   return (
     <Card id="sube-tipi">
@@ -115,7 +123,7 @@ function SubeTipiKarti({ branch }: { branch: BranchRow }) {
         {satirlar.map(([k, val]) => (
           <div key={k} className="flex items-baseline justify-between gap-3 border-b border-line py-2 last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0">
             <dt className="text-ink-mute">{k}</dt>
-            <dd className="min-w-0 text-right font-medium break-words text-ink">{val}</dd>
+            <dd className="min-w-0 text-right font-medium wrap-anywhere text-ink">{val}</dd>
           </div>
         ))}
       </dl>

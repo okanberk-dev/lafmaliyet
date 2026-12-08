@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { KurulumSonucDialog } from "@/components/sube-ekleme/sube-ekleme-client";
+import { OzellikAdi, OzellikGrubuBolumu } from "@/components/sube-sihirbazi/ozellik-gruplari";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -16,7 +17,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { isNextSubmit, useWizard, WizardLayout, WizardPanel, WizardSummary, type WizardStep } from "@/components/ui/wizard";
 import { ILK_PERSONEL_ROLLERI, type IlkPersonelRolu } from "@/lib/asilpos/kasa-acilis";
-import { featureListFor } from "@/lib/branch-features";
+import { featureListFor, type BranchFeatureInfo } from "@/lib/branch-features";
 import { BRANCH_ID_MAX, BRANCH_NAME_MAX, BRANCH_POS_SOURCE_LABEL, suggestBranchId, type BranchRow } from "@/lib/branches";
 import {
   adimHatalari,
@@ -31,6 +32,7 @@ import {
   personelEtiketi,
   SIHIRBAZ_ADIMLARI,
   sihirbazGirdisi,
+  sunucuHatasiAlani,
   taslakTipi,
   TIP_KARTLARI,
   tipKarti,
@@ -45,7 +47,7 @@ import {
   type Taslak,
   type TipSecimi,
 } from "@/lib/sube-sihirbazi";
-import { ozellikBilgisi, SAHIPLIK_ADI, SUBE_DILI_ADI, SUBE_DILLERI, ULKE_KODLARI, ulkeOf, type Sahiplik, type SubeDili, type Ulke } from "@/lib/sube-tipi";
+import { ozellikBilgisi, ozellikGruplari, SAHIPLIK_ADI, SUBE_DILI_ADI, SUBE_DILLERI, ULKE_KODLARI, ulkeOf, type Sahiplik, type SubeDili, type Ulke } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { YONETIM_YOLU } from "@/lib/yonetim-host";
 import type { KurulumSonucu } from "@/server/actions/branches";
@@ -311,41 +313,14 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
                     Önerilenlere dön
                   </Button>
                 </div>
-                {(["var", "sirada"] as const).map((grup) => {
-                  const liste = featureListFor(tip).filter((f) => ozellikSirada(f.id) === (grup === "sirada"));
-                  if (!liste.length) return null;
-                  return (
-                    <section key={grup} aria-label={grup === "var" ? "Bugün çalışanlar" : "Kasaya eklenince açılır"} className="space-y-2">
-                      {grup === "sirada" ? (
-                        <div className="pt-2">
-                          <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
-                            Kasaya eklenince açılır <Badge tone="gray">{liste.length}</Badge>
-                          </h3>
-                          <p className="mt-0.5 text-[13px] text-ink-mute">Seçim şimdi saklanır; özellik kasaya geldiği gün bu şubede kendiliğinden açılır.</p>
-                        </div>
-                      ) : liste.length && featureListFor(tip).some((f) => ozellikSirada(f.id)) ? (
-                        <h3 className="text-sm font-semibold text-ink">Bugün çalışanlar</h3>
-                      ) : null}
-                      <div className="grid gap-2 lg:grid-cols-2">
-                        {liste.map((f) => (
-                          <ToggleRow
-                            key={f.id}
-                            title={f.label}
-                            description={ozellikBilgisi(f.id)?.aciklama ?? f.description}
-                            checked={t.ozellikler.includes(f.id)}
-                            onChange={(on) => {
-                              guncelle((o) => ozellikDegis(o, f.id, on));
-                              setHatalar((x) => temizle(x, "ozellik"));
-                            }}
-                            label={grup === "sirada" ? `${f.label} (kasaya eklenince açılır)` : f.label}
-                            onText="Açık"
-                            offText="Kapalı"
-                          />
-                        ))}
-                      </div>
-                    </section>
-                  );
-                })}
+                <OzellikSecimi
+                  liste={featureListFor(tip)}
+                  secili={t.ozellikler}
+                  onDegis={(id, on) => {
+                    guncelle((o) => ozellikDegis(o, id, on));
+                    setHatalar((x) => temizle(x, "ozellik"));
+                  }}
+                />
               </>
             ) : null}
             <HataSatiri id={ALAN.ozellik} hata={hatalar.ozellik} />
@@ -527,15 +502,51 @@ function temizle(h: Hatalar, adim: AdimKimligi): Hatalar {
   return out;
 }
 
-/** Sunucunun reddi hangi alanın (aynı ad, aynı kimlik, e-posta); bilinmiyorsa yalnız bildirim */
-function sunucuHatasiAlani(error: string): AlanAdi | null {
-  if (/^Bu kimlikte|Şube kimliği/.test(error)) return "kimlik";
-  if (/^Bu adda/.test(error)) return "ad";
-  if (/işletme adı ve fiş başlığı/.test(error)) return "isletme";
-  if (/Franchise sahibinin|Sahibin/.test(error)) return "sahipAdi";
-  if (/e-posta|adres bir hesap/i.test(error)) return "eposta";
-  if (/özellik|Karaoke/i.test(error)) return "ozellik";
-  return null;
+/**
+ * Özellikler adımının anahtarları. Perakendede konu grupları (katalogdaki OZELLIK_GRUPLARI; Şube ayarları › Özellikler
+ * kartı da aynı grupları kullanır); bugün çalışan özellik kendi grubunda "Bugün çalışıyor" rozetiyle durur. Neden ayrı
+ * bölüm değil: tek başlık düzeyi kalır, özellik kasaya geldiğinde yer değiştirmez (yalnız rozeti gelir), tek satırlık
+ * "Bugün çalışanlar" bölümü olmaz. Kafede bugünkü düz liste (hepsi bugün çalışıyor)
+ */
+function OzellikSecimi({ liste, secili, onDegis }: { liste: readonly BranchFeatureInfo[]; secili: readonly string[]; onDegis: (id: string, on: boolean) => void }) {
+  const gruplar = ozellikGruplari(liste);
+  const satir = (f: BranchFeatureInfo) => {
+    const sirada = ozellikSirada(f.id);
+    return (
+      <ToggleRow
+        key={f.id}
+        title={gruplar ? <OzellikAdi ad={f.label} calisiyor={!sirada} /> : f.label}
+        description={ozellikBilgisi(f.id)?.aciklama ?? f.description}
+        checked={secili.includes(f.id)}
+        onChange={(on) => onDegis(f.id, on)}
+        label={sirada ? `${f.label} (kasaya eklenince açılır)` : f.label}
+        onText="Açık"
+        offText="Kapalı"
+      />
+    );
+  };
+  if (!gruplar) return <div className="grid gap-2 lg:grid-cols-2">{liste.map(satir)}</div>;
+  return (
+    <>
+      <p className="max-w-[68ch] text-[13px] leading-5 text-ink-mute">
+        <span className="font-medium text-ink">Kasaya eklenince açılır:</span> seçim şimdi saklanır, özellik kasaya geldiği gün bu şubede
+        kendiliğinden açılır. &ldquo;Bugün çalışıyor&rdquo; yazanlar hemen çalışır.
+      </p>
+      <div className="space-y-5">
+        {gruplar.map(({ grup, ozellikler }) => (
+          <OzellikGrubuBolumu
+            key={grup.id}
+            grup={grup}
+            idOnEki="ss-grup"
+            acik={ozellikler.filter((f) => secili.includes(f.id)).length}
+            listClassName="grid gap-2 lg:grid-cols-2"
+          >
+            {ozellikler.map(satir)}
+          </OzellikGrubuBolumu>
+        ))}
+      </div>
+    </>
+  );
 }
 
 function AdimBasi({ baslik, aciklama }: { baslik: string; aciklama: string }) {

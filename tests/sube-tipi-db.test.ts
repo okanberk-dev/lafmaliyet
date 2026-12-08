@@ -11,7 +11,8 @@
 // - kilit: kasa kullanımdayken ülke ve iş türü değişmez; sektör, dil ve sahiplik değişir; başka yönetici profil
 //   değiştiremez;
 // - düzenleme: varsayılan dışı profilli (Kenya, perakende, franchise) şube online kanal olamaz; kapatma ile iş türü aynı
-//   çağrıda gelirse özellikler yeni tipin dizisinden.
+//   çağrıda gelirse özellikler yeni tipin dizisinden;
+// - konsol: franchise şubenin sahibi Şube tipi kartında, şube listesinde değil.
 //
 // SUBE_TIPI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/sube-tipi-db.test.ts
@@ -376,5 +377,22 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
     assert.deepEqual([row.active, row.businessType, row.sector], [false, "perakende", "ev_yasam"]);
     assert.deepEqual(row.features, yeniSubeOzellikleri("perakende", "ev_yasam", "TR"));
     assert.ok(!row.features.some((f) => ["yemek_karti", "garson"].includes(f)), "kafe özellikleri kalmadı");
+  });
+
+  test("konsolun Şube tipi kartı: franchise şubede sahibin adı ve e-postası; şube listesinde yok", async () => {
+    await konsol();
+    const islem = await import("../src/server/sube-islemleri");
+    const r = await branches.createBranch({ id: "kas", name: "Kaş", kind: "fiziksel", posSource: "asilpos", sahiplik: "franchise", sahipAdi: "Fethiye Kahve Ltd", sahipEposta: "Sahip@Fethiye.com" });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const v = await islem.subeIslemVerisi("kas", db);
+    assert.deepEqual(v?.sahip, { ad: "Fethiye Kahve Ltd", eposta: "sahip@fethiye.com" });
+    // Kendi şubemizde ve online kanalda sahip yok
+    assert.equal((await islem.subeIslemVerisi("tuzla", db))?.sahip, null);
+    assert.equal((await islem.subeIslemVerisi("online", db))?.sahip, null);
+    // İstemciye de giden şube listesi sahibin iletişimini taşımaz
+    const liste = v!.rows.find((b) => b.id === "kas")!;
+    assert.ok(!("ownerName" in liste) && !("ownerEmail" in liste), JSON.stringify(liste));
+    assert.ok(!JSON.stringify(v!.rows).includes("sahip@fethiye.com"));
+    assert.ok(!JSON.stringify(v!.branch).includes("Fethiye Kahve"));
   });
 });

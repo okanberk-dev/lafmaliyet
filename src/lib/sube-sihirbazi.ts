@@ -353,6 +353,22 @@ export function ilkHata(t: Taslak, rows: readonly BranchRow[]): { adim: AdimKiml
   return null;
 }
 
+/**
+ * Sunucunun reddi hangi alanın (aynı ad, aynı kimlik, kimlik bilgisi, sahip, e-posta, özellik); bilinmiyorsa null (yalnız
+ * bildirim). Sahibin e-postasının reddi ("Sahibin e-posta adresi geçersiz") sahibin e-postasına, sahibin adı ve
+ * "Franchise sahibinin adını yazın" sahibin adına, şubenin e-postası (biçim, kullanılan adres) kasa adımındaki e-postaya
+ */
+export function sunucuHatasiAlani(error: string): AlanAdi | null {
+  if (/^Bu kimlikte|Şube kimliği/.test(error)) return "kimlik";
+  if (/^Bu adda/.test(error)) return "ad";
+  if (/işletme adı ve fiş başlığı/.test(error)) return "isletme";
+  if (/^Sahibin e-posta/.test(error)) return "sahipEposta";
+  if (/Franchise sahibinin|Sahibin|Sahip bilgisi/.test(error)) return "sahipAdi";
+  if (/e-posta|adres bir hesap/i.test(error)) return "eposta";
+  if (/özellik|Karaoke/i.test(error)) return "ozellik";
+  return null;
+}
+
 /** Özetin sayacı: zorunlu alanlar (tip, ad, kimlik; kimlik gereken şubede işletme adı ve fiş başlığı; franchise'ta sahibin adı) */
 export function zorunluSayac(t: Taslak): { dolu: number; toplam: number } {
   const liste = [
