@@ -167,7 +167,9 @@ test("sade metin: Marina'nın eski kasa dönemi kapandı (CONTRACT §9); kasa ş
   assert.match(kasa, /AsilPOS'lu şubede/);
   assert.match(PAGE, /q: "Kasadaki fiyatlar \(Kasaya işle\)"/);
   assert.match(answer("zam"), /Kasaya işle/);
-  for (const id of ["fotograf", "komisyon", "ay-ortasi-liste"]) assert.match(answer(id), /AsilPOS'lu şube/, id);
+  for (const id of ["fotograf", "komisyon"]) assert.match(answer(id), /AsilPOS'lu şube/, id);
+  // Eski kasanın ürün listesi sorusu kalktı (8 Ara 2026, sahibin "ModPOS'la ilgili bir şey varsa kaldır" isteği)
+  assert.ok(!PAGE.includes('id: "ay-ortasi-liste"') && !PAGE.includes("Eski kasanın ürün listesi neden yüklenmiyor"));
 });
 
 test("sade metin: ay sonu tahmini Formüller'le birleşti (formül iki yerde yazılmaz)", () => {

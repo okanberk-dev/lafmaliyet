@@ -362,7 +362,7 @@ function UsersList({
       <CardHeader
         icon={<Users />}
         title="Kullanıcılar"
-        description="Kullanıcı ekle: ad, giriş e-postası ve rol; parolayı siz belirleyin ya da davet bağlantısı gönderin. Giriş bilgilerini WhatsApp'tan ya da e-postayla iletirsiniz."
+        description="Giriş bilgilerini WhatsApp'tan ya da e-postayla siz iletirsiniz."
         meta={
           <DotList className="w-full" itemClassName="whitespace-nowrap">
             <span className="inline-flex items-center gap-x-1.5">
@@ -1468,7 +1468,7 @@ export function RolesCard({ twoFactorRequired = false }: { twoFactorRequired?: b
       <CardHeader
         icon={<ShieldCheck />}
         title="Roller"
-        description={`Her kullanıcının tek rolü vardır. Yetkiler hem menüde hem sunucuda denetlenir. Müdür yalnız şubesini görür (şubesi zorunlu). Yönetici hesaplarını yalnız asıl yönetici Yönetim konsolunda açar ve yönetir.${
+        description={`Her kullanıcının tek rolü vardır. Müdür yalnız şubesini görür (şubesi zorunlu). Yönetici hesaplarını asıl yönetici Yönetim konsolunda açar.${
           twoFactorRequired
             ? " Yönetici ve müdür hesaplarında iki adımlı doğrulama zorunludur: kurmamış kişi girişten sonra kurulum ekranına gider."
             : " İki adımlı doğrulama herkeste isteğe bağlıdır."

@@ -48,7 +48,7 @@ export async function PhotoReadingCard() {
       icon={<ScanText />}
       title="Fotoğraftan okuma"
       summary={photoReadingSummary({ configured, enabled: settings.enabled, ...usage })}
-      description="Kasa raporunda Z raporu ve POS fişi, kasadan çıkan fişler fotoğraftan okunur (Claude); fiyat onayında ve Paraşüt'te ürün bağlarken faturanın paket boyu okunur (Claude Haiku). Okunanlar kaydedilmeden önce her zaman kontrol edilir."
+      description="Z raporu, POS fişi, kasadan çıkan fişler ve faturanın paket boyu fotoğraftan okunur (Claude). Okunanlar kaydedilmeden önce kontrol edilir."
     >
       <CardContent className="space-y-3">
         {configured ? (

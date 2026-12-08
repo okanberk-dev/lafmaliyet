@@ -136,7 +136,7 @@ async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikci
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
         <StatBreakdown
           title={credit ? "Alacak (fazla ödeme)" : "Kalan borç"}
-          description="Ödenmemiş faturalar ve faturasız alımlar (KDV dahil; kısmen ödenmişte kalan); hesapta sayılmamış ödeme düşülür. Kaleme dokununca listede açılır."
+          description="Ödenmemiş faturalar ve faturasız alımlar (KDV dahil; kısmen ödenmişte kalan); hesapta sayılmamış ödeme düşülür."
           groups={breakdown.open}
           total={a.balance}
           totalLabel={credit ? "Alacak" : "Kalan borç"}

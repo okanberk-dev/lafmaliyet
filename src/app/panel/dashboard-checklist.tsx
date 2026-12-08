@@ -1,5 +1,6 @@
-import { ChevronDown, CircleCheck, ListChecks } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
+import { CheckCircleIcon, ListChecksIcon } from "@/components/icons";
 import { Card } from "@/components/ui/card";
 import type { MonthState } from "@/lib/calc/insights";
 import { monthLabel } from "@/lib/format";
@@ -14,9 +15,10 @@ import { TASK_BAR } from "./task-style";
  * faturası, stok sayımı) durumu. Başlık ayı adıyla söyler: adreste ay yokken kartın ayı ayın ilk 10 gününde işleri
  * bitmemiş biten ay, değilse bu ay (dashboard-tasks.ts defaultTaskMonth); sayfanın rakamları satış listesi olan son ay.
  * Ödemeler bu listede değil (bugüne bağlı; gecikme varsa sayfanın başında tek satır, page.tsx). Her satır ilgili
- * ekranın tam yerine götürür; sıradaki iş (önce sorunlar, sonra eksikler) siyah çerçeveyle tek birincil eylem olarak
- * öne çıkar. Açık iş yoksa kart tek satıra kapanır (<details>; JavaScript'siz de açılıp kapanır). Telefonda sıradaki
- * iş tam kart, diğerleri "Diğer N iş" arkasında (dashboard-checklist-tasks.tsx).
+ * ekranın tam yerine götürür; sıradaki iş (önce sorunlar, sonra eksikler) çerçeve ve eylem düğmesiyle tek birincil eylem
+ * olarak öne çıkar. Sayfada metriklerin, ay sonu tahmininin ve uyarıların altında durur. Açık iş yoksa kart tek satıra
+ * kapanır (<details>; JavaScript'siz de açılıp kapanır). Telefonda sıradaki iş tam kart, diğerleri "Diğer N iş" arkasında
+ * (dashboard-checklist-tasks.tsx).
  */
 export function DashboardChecklist({ month, state, tasks, className }: { month: string; state: MonthState; tasks: MonthTask[]; className?: string }) {
   const s = taskSummary(tasks);
@@ -40,8 +42,8 @@ export function DashboardChecklist({ month, state, tasks, className }: { month: 
         <summary className="flex cursor-pointer list-none flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-card px-4 pt-4 pb-3 outline-none focus-visible:ring-2 focus-visible:ring-accent/50 [&::-webkit-details-marker]:hidden">
           {/* Telefonda başlık bloğu satırın kalanını alır (ok sağında kalır), ilerleme açıklamanın satırında (§13: kart ≤ 300 px) */}
           <span className="flex min-w-0 items-start gap-3 max-sm:flex-1 max-sm:basis-0">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sunken text-ink [&>svg]:size-4 [&>svg]:stroke-[1.75]">
-              {s.allDone ? <CircleCheck /> : <ListChecks />}
+            <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl [&>svg]:size-5", s.allDone ? "bg-good-soft text-good-ink" : "bg-accent-soft text-accent-ink")}>
+              {s.allDone ? <CheckCircleIcon weight="duotone" /> : <ListChecksIcon weight="duotone" />}
             </span>
             <span className="min-w-0">
               <span role="heading" aria-level={2} className="block text-base leading-6 font-semibold tracking-tight text-ink">
@@ -49,7 +51,6 @@ export function DashboardChecklist({ month, state, tasks, className }: { month: 
               </span>
               <span className="mt-0.5 block text-[13px] leading-5 text-pretty text-ink-mute">
                 {description}
-                <span className="max-sm:hidden">.{s.allDone ? "" : " Bitince ayın kâr/zarar ve maliyet rakamları eksiksiz olur."}</span>
                 <span className="sm:hidden"> · {progress}</span>
               </span>
             </span>

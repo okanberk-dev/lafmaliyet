@@ -116,12 +116,12 @@ export function batchPosNote(kind: "bulk" | "undo", applied: readonly { posPendi
   if (applied.some((a) => a.posPending)) {
     return kasa === "AsilPOS"
       ? "Siteye bağlı olmayanlar Kasaya işle listesinde: AsilPOS ürünü siteden alıyorsa Ürünler › Site menüsü'nde bağlayın ya da fiyatı sitede değiştirin; AsilPOS'ta yerel ürünse orada elle değiştirin."
-      : "Kasadaki (eski kasa) fiyatlar Kasaya işle listesinde.";
+      : "Kasada elle değişecek fiyatlar Kasaya işle listesinde.";
   }
   // AsilPOS gününde siteye bağlı ürünün fiyatını AsilPOS siteden alır: kasada yapılacak bir şey yok
   if (kasa === "AsilPOS" && applied.some((a) => a.site)) return "AsilPOS yeni fiyatları siteden alır; kasada bir şey yapmanız gerekmez.";
   if (kind !== "undo" || !applied.length) return undefined;
-  return `${applied.length === 1 ? "Bu fiyat" : "Bu fiyatlar"} kasada (${kasaIc(kasa)}) henüz değişmemişti; kasada bir şey yapmanız gerekmez.`;
+  return `${applied.length === 1 ? "Bu fiyat" : "Bu fiyatlar"} kasada${kasa === "AsilPOS" ? " (AsilPOS)" : ""} henüz değişmemişti; kasada bir şey yapmanız gerekmez.`;
 }
 
 /**

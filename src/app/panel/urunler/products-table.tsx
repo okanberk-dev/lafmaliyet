@@ -699,7 +699,7 @@ export function ProductsTable({
             {siteConfigured ? (
               <>
                 {" "}
-                Adın yanındaki küre: laffogato.net menüsüne bağlı (üzerine gelince sitedeki kalem ve fiyat); bağlı ürünün fiyatı sitede de değişir.
+                Adın yanındaki küre: laffogato.net&apos;e bağlı; fiyatı sitede de değişir.
               </>
             ) : null}
           </>

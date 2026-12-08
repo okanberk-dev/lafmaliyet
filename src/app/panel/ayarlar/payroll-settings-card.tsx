@@ -81,7 +81,7 @@ export function PayrollSettingsCard({
       title="Personel bordrosu"
       summary={summary}
       dirty={dirty}
-      description="Yasal bordronun üç ayarı: hesap döneminin başı, asgari ücret desteği ve SGK işveren payının elle değeri. İşletme geneli; Tuzla ve Marina aynı değerleri kullanır."
+      description="Yasal bordronun üç ayarı; işletme geneli, bütün şubeler aynı değerleri kullanır."
       actions={
         dirty ? (
           <>

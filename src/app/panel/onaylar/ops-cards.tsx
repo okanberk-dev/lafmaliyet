@@ -37,7 +37,7 @@ export function WasteRequestCards({ cards }: { cards: WasteRequestCard[] }) {
       <CardHeader
         icon={<Gift />}
         title="Zayi ve ikram"
-        description="Personelin geç kayıt ve silme istekleri, en eski gün önce. Onaylayınca kayıt isteyenin adıyla girer ya da silinir; reddederseniz notunuz personele görünür."
+        description="Personelin geç kayıt ve silme istekleri, en eski gün önce. Onaylanan kayıt isteyenin adıyla girer ya da silinir; ret notu personele görünür."
       />
       <div className="divide-y divide-line border-t border-line">
         {cards.map((c) => (c.kind === "zayi-gec" ? <LateWasteItem key={c.id} card={c} /> : <WasteDeleteItem key={c.id} card={c} />))}

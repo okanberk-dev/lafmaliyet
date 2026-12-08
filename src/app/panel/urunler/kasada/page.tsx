@@ -28,7 +28,7 @@ function Header() {
       path="/panel/urunler/kasada"
       title={TITLE}
       description="Kasada açılmış, panelde karşılığı olmayan ürünler; panele alın ya da bağlayın."
-      more="Kasa her gün sonuyla kendi açtığı ürünlerin listesini gönderir. Panelde karşılığı olmayanlar burada: “Panele al” ürünü kasanın adı ve fiyatıyla panelde açar ve kasanın satırlarını ona bağlar (reçetesi boş); “Bağla” panelde aynı adla var olan ürüne bağlar. Kasaya hiçbir şey yazılmaz; fiyat değişmez."
+      more="“Panele al” ürünü kasanın adı ve fiyatıyla açar ve satırlarını ona bağlar (reçetesi boş); “Bağla” aynı adlı panel ürününe bağlar. Kasaya bir şey yazılmaz, fiyat değişmez."
       actions={
         <ButtonLink href="/panel/urunler" variant="ghost" size="sm">
           <ArrowLeft size={16} aria-hidden="true" /> Ürünler

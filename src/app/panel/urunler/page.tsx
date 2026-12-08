@@ -49,7 +49,7 @@ export const metadata: Metadata = { title: "Ürünler & kârlılık" };
 
 const DESCRIPTION = "Her ürünün fiyatı, maliyeti ve kârı; ürüne dokunun, reçete kartı açılır.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
-const MORE = "Her ürün ve boy için satış fiyatı, maliyet, birim kâr, kâr marjı ve önerilen fiyat. Ürün adına dokununca reçete kartı açılır.";
+const MORE = "Her boy ayrı satırdır. Önerilen fiyat, maliyetin hedef orana denk geldiği KDV dahil fiyattır (5 ₺'ye yuvarlanır).";
 
 export default function ProductsPage({ searchParams }: PageProps<"/panel/urunler">) {
   return (
@@ -278,13 +278,13 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
       {baglanti.tur === "bulunamadi" ? (
         <>
           <BaglantiTemizle />
-          <Notice tone="neutral" className="mb-6" title="Bu ürün panelde bulunamadı" text="AsilPOS'taki bağlantının işaret ettiği ürün silinmiş ya da başka bir şubeye taşınmış olabilir. Aşağıdaki listeden arayın." />
+          <Notice tone="neutral" className="mb-6" title="Bu ürün panelde bulunamadı" text="Ürün silinmiş ya da başka şubeye taşınmış olabilir; aşağıdaki listeden arayın." />
         </>
       ) : null}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
         <StatBreakdown
           title="Menüdeki ürünler"
-          description={`Menüde (aktif) olan ürünler, kategori kategori; her boy ayrı sayılır (${bd.menuSizes}). Kategoriye dokununca liste o kategoriyle açılır.`}
+          description={`Menüdeki ürünler kategori kategori; her boy ayrı sayılır (${bd.menuSizes}).`}
           groups={bd.menu}
           total={active.length}
           totalLabel="Menüdeki ürün"
@@ -295,7 +295,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
         </StatBreakdown>
         <StatBreakdown
           title="Hedefin dışındaki ürünler"
-          description="Maliyet oranı (malzeme maliyeti ÷ net satış) hedefin üstünde kalan menü ürünleri, en yüksek oran önce. Ürüne dokununca reçete kartı açılır."
+          description="Maliyet oranı hedefin üstünde kalan menü ürünleri, en yüksek oran önce."
           groups={bd.offTarget}
           total={warn + low}
           totalLabel="Hedefin dışında"
@@ -323,7 +323,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
         </StatBreakdown>
         <StatBreakdown
           title={`${ml} satılan çeşit`}
-          description={`${ml} ${src.inReport} bir menü ürünüyle eşleşen satırlar, kategori kategori; her ürün ve boy bir çeşit, yanında satılan adet. Eşleşmeyen satış satırları sayılmaz. Ürüne dokununca reçete kartı açılır.`}
+          description={`${ml} ${src.inReport} bir menü ürünüyle eşleşen satırlar; her ürün ve boy bir çeşit. Eşleşmeyen satış satırları sayılmaz.`}
           groups={bd.sold}
           total={soldRows.length}
           totalLabel="Satılan çeşit"
@@ -331,7 +331,7 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
           unit="count"
           order="given"
           shares={false}
-          empty="Bu ay satış raporunda eşleşen ürün yok."
+          empty="Bu ay eşleşen satış yok."
         >
           <Stat
             icon={<ShoppingBag />}
@@ -342,20 +342,20 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
         </StatBreakdown>
         <StatBreakdown
           title={`${ml} brüt kâr`}
-          description={`Eşleşen reçeteli ürünlerin birim kârı × satılan adet (${src.kasaPlus}), kategori kategori (KDV ve komisyon düşülmüş). Eşleşmeyen satış satırları ve reçetesi boş ürünler dahil değil. Ürüne dokununca reçete kartı açılır.`}
+          description={`Eşleşen reçeteli ürünlerin birim kârı × satılan adet (${src.kasaPlus}), kategori kategori (KDV ve komisyon düşülmüş). Eşleşmeyen satış satırları ve reçetesi boş ürünler dahil değil.`}
           groups={bd.profit}
           total={totalProfit}
           totalLabel="Brüt kâr"
           order="given"
           shares={!bd.profitHasLoss}
-          empty="Bu ay satış raporunda eşleşen ürün yok."
+          empty="Bu ay eşleşen satış yok."
         >
           <Stat
             icon={<TrendingUp />}
             label={`${ml} brüt kâr`}
             value={<CountUp value={totalProfit} suffix=" ₺" />}
             tone={totalProfit < 0 ? "bad" : "default"}
-            info={`Eşleşen ürünler: ${src.inReport} bir ürünle eşleşen satırların birim kâr × adet toplamı. Eşleşmeyen satırlar ve reçetesi boş ürünler dahil değildir (reçetesiz ürünün maliyeti 0 görünür, kârı neredeyse cirosu kadar olurdu). Ağırlıklı marj = brüt kâr ÷ net ciro (çok satan ürün daha çok sayılır); menünün basit ortalama marjı ${pct(avg.margin)}.`}
+            info={`Eşleşen ürünler: ${src.inReport} bir ürünle eşleşen satırların birim kâr × adet toplamı. Eşleşmeyen satırlar ve reçetesi boş ürünler dahil değildir. Ağırlıklı marj = brüt kâr ÷ net ciro (çok satan ürün daha çok sayılır); menünün basit ortalama marjı ${pct(avg.margin)}.`}
             sub={
               soldNoRecipe.length
                 ? `${totalNet ? `Marj ${pct(totalProfit / totalNet)} · ` : ""}reçetesiz ${num(soldNoRecipe.length)} ürün hariç`

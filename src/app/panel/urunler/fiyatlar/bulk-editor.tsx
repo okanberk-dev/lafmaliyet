@@ -708,7 +708,7 @@ export function BulkEditor({
             ? summary.count > summary.linked
               ? `AsilPOS siteye bağlı ürünlerin fiyatını siteden alır. Bağlı olmayan ${num(summary.count - summary.linked)} ürün Kasaya işle sekmesinde: AsilPOS onları siteden alıyorsa Ürünler › Site menüsü'nde bağlayın ya da fiyatı sitede değiştirin, AsilPOS'ta yerelse orada elle değiştirin.`
               : "AsilPOS yeni fiyatları siteden alır; kasada bir şey yapmanız gerekmez."
-            : "Kasadaki (eski kasa) fiyatları elle değiştirmeniz gerekecek; liste Kasaya işle sekmesinde.",
+            : "Kasada elle değişecek fiyatlar Kasaya işle listesinde.",
           summary.decreases ? `${num(summary.decreases)} ürünün fiyatı düşüyor.` : null,
             ]
         )

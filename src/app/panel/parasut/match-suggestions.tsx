@@ -187,7 +187,7 @@ export function AiSuggestBar({ ai, running, progress, onRun }: { ai: AiMatchStat
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 font-medium text-ink">
           AI ile öneri
-          <InfoTip text="Claude Sonnet 5.5 bekleyen ürünleri hammadde listenizle ve şimdiye kadar yaptığınız bağlantılarla karşılaştırır; her ürün için hammadde, çarpan, güven ve kısa gerekçe döner. Aynı ürünü zaten bağladıysanız sorulmaz. Öneriler saklanır, sayfa yenilenince yeniden sorulmaz. Hiçbir bağlantı siz onaylamadan kurulmaz." />
+          <InfoTip text="Claude bekleyen ürünleri hammadde listenizle ve önceki bağlantılarınızla karşılaştırıp hammadde, çarpan ve güven önerir. Öneriler saklanır; hiçbir bağlantı siz onaylamadan kurulmaz." />
         </p>
         <p className="text-xs break-words text-ink-mute" aria-live="polite">
           {status}

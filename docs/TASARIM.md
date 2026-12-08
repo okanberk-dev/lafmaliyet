@@ -97,7 +97,9 @@ eylem `bg-primary text-on-primary` (açıkta mürekkep zemin, beyaz yazı; koyud
   başlıkları, altta Ödemeler ve Genel bakış düğmeleri; `notifications.tsx`), geniş **⌘K arama** (AkmanOS Command
   Palette: ekranlar, ürünler, hammaddeler; gri hap), kapsız menü: 40px hap satırlar, sade ikon, etkin satır koyu
   mürekkep hap (`bg-ink text-on-solid`), fareyi izleyen tek gri vurgu, yaylı açılan alt listeler; altta **profil menüsü** (`AsilAvatar`; menünün başında nokta matrisi; Hesabım, Ayarlar, Yardım, laffogato.net, QR menü önizleme,
-  Çıkış). **Hesabım'ın profil kartı** gece panelidir (`ACCENT_CARD`): nokta matrisi, turuncu ışık, matriste yanan büyük
+  Çıkış). **Yöneticide masaüstünde** arama ve profil menüsü kenar çubuğunda değil, içeriğin **sağ üstünde** (`top-actions.tsx`;
+  içeriğin sağ kenarıyla hizalı, sayfayla kayar; palet yine tek örnek); telefonda arama üst çubukta, profil çekmecenin
+  altında; personelin kabuğu aynı (K19). **Hesabım'ın profil kartı** gece panelidir (`ACCENT_CARD`): nokta matrisi, turuncu ışık, matriste yanan büyük
   "A", büyük avatar, ad asilpos.com'un başlık yazısıyla (Space Grotesk 500, `font-asil`; kökte Geist gibi `next/font`
   ile, ön yüklemesiz: dosya yalnız bu ad çizilince iner), e-posta ve rol hapı (turuncu nokta).
 - İçerik açık gri sayfa zemininde (`#f6f6f6`), `max-w-[1400px]`. **Kitin ızgarası (1440 px):** kenar çubuğu 12 + 272 px,

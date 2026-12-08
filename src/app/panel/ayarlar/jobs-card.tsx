@@ -122,7 +122,7 @@ export async function JobsCard() {
       icon={<Timer />}
       title="Günlük işler"
       summary={jobsSummary(o, now)}
-      description="Her sabah iki iş kendiliğinden çalışır: 07:00–08:00 Paraşüt eşitlemesi, 08:00–09:00 sabah işi (sabah e-postası, hatırlatıcı bildirimi, laffogato.net eşitlemeleri). Çalışmazsa ya da hata verirse zil, Genel bakış ve e-posta haber verir."
+      description="Her sabah 07:00–08:00 Paraşüt eşitlemesi, 08:00–09:00 sabah işi çalışır. Çalışmazsa ya da hata verirse zil, Genel bakış ve e-posta haber verir."
     >
       <CardContent className="space-y-3">
         {o?.production && !o.cronSecret ? (

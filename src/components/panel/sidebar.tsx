@@ -1,22 +1,18 @@
 "use client";
 
-import { ChevronDown, ExternalLink, HelpCircle, Menu, QrCode, Settings, Store, UserRound, X } from "lucide-react";
+import { ChevronDown, Menu, Store, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { ProfileDropdown, type ProfileDropdownItem } from "@/components/akmanos/profile-dropdown";
 import { SPRING_PANEL } from "@/components/akmanos/lib/motion-ease";
 import { AsilPosTile } from "@/components/brand";
-import { actionFailure, toastUnreachable } from "@/components/ui/action-error";
-import { forgetAssistantData } from "@/lib/assistant/history";
+import { actionFailure } from "@/components/ui/action-error";
 import { BRANCH_FEATURE_IDS, featureInScope } from "@/lib/branch-features";
-import { ROLES, type Role } from "@/lib/constants";
 import { ALERTS_REFRESH_EVENT } from "@/lib/live-poll";
 import { homeFor } from "@/lib/roles";
 import { cn } from "@/lib/utils";
-import { logoutAction } from "@/server/actions/auth";
 import { loadPanelNotifications, type PanelNotification } from "@/server/actions/notifications";
 import { BRANCH_VIEW_HREF } from "@/lib/branch-view";
 import { topBarBranchLabel, type BranchRow, type BranchScope } from "@/lib/branches";
@@ -25,23 +21,13 @@ import type { SearchEntry } from "@/server/data/search";
 import { BottomNav, BottomNavSkeleton } from "./bottom-nav";
 import { BranchPicker } from "./branch-picker";
 import { AlertCenter } from "./live/alert-center";
-import { forgetDeviceOnSignOut } from "./live/push-client";
 import { PanelSearch, SearchTrigger } from "./command-palette";
 import { isSamePage, mobileTitleFor, NAV_FOOTER, NAV_GROUPS, navTreeFor, overdueCount, screenFeatureOn, type NavItem } from "./nav";
 import { NotificationMenu } from "./notifications";
+import { PanelProfileMenu, type PanelUser } from "./profile-menu";
 import { SidebarNav } from "./sidebar-nav";
-import { ThemeChoice } from "./theme-choice";
 
-type User = { id: number; name: string; email: string; role: Role };
-
-/** Tarayıcı deposu (kapalıysa null: gizli sekme, engelli site verisi) */
-function safeStore(kind: "localStorage" | "sessionStorage"): Storage | null {
-  try {
-    return window[kind];
-  } catch {
-    return null;
-  }
-}
+type User = PanelUser;
 
 const iconButton =
   "flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-sunken text-foreground outline-none transition-colors hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50";
@@ -52,7 +38,8 @@ const ALERTS_STALE_MS = 60_000;
 /**
  * Kitin uygulama kabuğu (DESIGN.md §4.2): gri sayfada 272px yüzen beyaz kenar çubuğu (20px köşe, kenarlardan 12px);
  * üstte logo ve zil, geniş ⌘K araması (hap), şube seçici, hap menü (etkin sayfa koyu hap), altta profil menüsü.
- * İçerik sağda gri zeminde, kartlar beyaz.
+ * Yöneticide masaüstünde arama ve profil kenar çubuğunda değil, içeriğin sağ üstünde (top-actions.tsx); çekmecede
+ * (telefon) ikisi de yerinde. İçerik sağda gri zeminde, kartlar beyaz.
  * Telefon ve tablette (lg altı): üstte 56px yapışkan çubuk (logo, sayfa başlığı, arama, zil), altta alt menü
  * (bottom-nav.tsx) ve "Tümü"yle açılan yaylı çekmece. Arama paleti tek örnektir; kenar çubuğu, çekmece ve üst çubuk
  * aynı paleti açar.
@@ -82,7 +69,6 @@ export function Sidebar({
   assistant?: boolean;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const reduce = useReducedMotion();
   // Çekmece hangi sayfada açıldıysa yalnızca orada açık kalır; sayfa değişince kendiliğinden kapanır ve kapalı kalır:
   // adres değişince açıldığı yol da unutulur (denetim UI-04). Unutulmasaydı o sayfaya Geri tuşuyla ya da alt menüden
@@ -180,17 +166,6 @@ export function Sidebar({
   const allowed = (i: NavItem) => i.roles.includes(user.role) && screenFeatureOn(i.href, features);
   const pages = [...NAV_GROUPS.flatMap((g) => g.items.filter(allowed)), ...NAV_FOOTER.filter(allowed)];
 
-  // Yardım iki rolde: her rol kendi sayfasına (personelinkinde yönetici bölümleri yok)
-  const accountItems: ProfileDropdownItem[] = [
-    { id: "hesap", label: "Hesabım", icon: <UserRound className="size-4" strokeWidth={1.75} />, onSelect: () => router.push("/panel/hesap") },
-    ...(isAdmin ? [{ id: "ayarlar", label: "Ayarlar", icon: <Settings className="size-4" strokeWidth={1.75} />, onSelect: () => router.push("/panel/ayarlar") }] : []),
-    { id: "yardim", label: "Yardım", icon: <HelpCircle className="size-4" strokeWidth={1.75} />, onSelect: () => router.push(isAdmin ? "/panel/yardim" : "/panel/yardim/personel") },
-  ];
-  const cafeItems: ProfileDropdownItem[] = [
-    { id: "site", label: "laffogato.net", icon: <ExternalLink className="size-4" strokeWidth={1.75} />, onSelect: () => window.open("https://laffogato.net", "_blank", "noopener") },
-    ...(isAdmin ? [{ id: "qr", label: "QR menü önizleme", icon: <QrCode className="size-4" strokeWidth={1.75} />, onSelect: () => window.open("/menu?onizleme=1", "_blank", "noopener") }] : []),
-  ];
-
   const openDrawer = () => {
     openerRef.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     setOpenFor(pathname);
@@ -241,7 +216,8 @@ export function Sidebar({
         )}
       </header>
 
-      {isAdmin ? (
+      {/* Yöneticide masaüstünde arama sağ üstte (top-actions.tsx) */}
+      {isAdmin && drawer ? (
         <div className="relative z-20 w-full shrink-0">
           <SearchTrigger onClick={openSearch} />
         </div>
@@ -251,24 +227,12 @@ export function Sidebar({
 
       <SidebarNav items={tree} pathname={pathname} />
 
-      <footer className="relative z-20 shrink-0 border-t border-border pt-4">
-        <ProfileDropdown
-          name={user.name}
-          handle={ROLES[user.role]}
-          email={user.email}
-          menuPlacement="top"
-          menuAlign="start"
-          accountItems={accountItems}
-          workspaceItems={cafeItems}
-          appearance={<ThemeChoice inMenu className="dark:bg-panel" />}
-          onSignOut={() => {
-            // Asistanın cihazdaki sohbet geçmişi bu kullanıcıyla gider (docs/ASISTAN.md › Sohbet geçmişi)
-            forgetAssistantData(user.id, [safeStore("localStorage"), safeStore("sessionStorage")]);
-            void forgetDeviceOnSignOut().finally(() => logoutAction().catch(toastUnreachable));
-          }}
-          className="w-full max-w-none"
-        />
-      </footer>
+      {/* Profil menüsü: yöneticide masaüstünde sağ üstte (top-actions.tsx), çekmecede burada */}
+      {!isAdmin || drawer ? (
+        <footer className="relative z-20 shrink-0 border-t border-border pt-4">
+          <PanelProfileMenu user={user} placement="top" align="start" className="w-full max-w-none" />
+        </footer>
+      ) : null}
     </aside>
   );
 

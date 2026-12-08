@@ -935,8 +935,8 @@ export function SupplierClient({
               title="Faturalar"
               description={
                 <>
-                  <span className="lg:hidden">Durum hapına dokunun: ödendi (gün ve şekliyle), talep edildi ya da ödenmedi. Birden çok fatura için kutucukları işaretleyin.</span>
-                  <span className="max-lg:hidden">Paraşüt&apos;ten kendiliğinden gelir. Durum hapına tıklayınca ödendi (gün ve şekliyle), talep edildi ya da ödenmedi yapılır; seçip toplu işaretleyin.</span>
+                  <span className="lg:hidden">Durumu değiştirmek için hapa dokunun; birden çok fatura için kutucukları işaretleyin.</span>
+                  <span className="max-lg:hidden">Paraşüt&apos;ten kendiliğinden gelir. Durumu değiştirmek için hapa tıklayın; seçip toplu işaretleyin.</span>
                 </>
               }
               meta={

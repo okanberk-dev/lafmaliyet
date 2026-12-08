@@ -26,7 +26,7 @@ export async function BackfillCard() {
       title="Açılış öncesi kayıtlar"
       summary={summary}
       summaryTone={preview.ok && preview.items.length ? "warn" : undefined}
-      description="İkinci şube açılmadan önce girilen ve şubesi boş kalmış (işletme geneli) giderleri, sabit giderleri, yatırımları ve ödemeleri ilk açılan şubeye toplu atayın. Her kaydı görürsünüz; ortak kalacakları işaretten çıkarın. Tümü'nün rakamı değişmez, işlem geçmişine her kayıt yazılır ve Geri al vardır."
+      description="İkinci şube açılmadan önce girilen, şubesi boş (işletme geneli) gider, sabit gider, yatırım ve ödemeleri ilk şubeye toplu atayın; ortak kalacakları işaretten çıkarın. Tümü'nün rakamı değişmez, Geri al vardır."
     >
       <CardContent>
         <BackfillPanel initial={preview} />

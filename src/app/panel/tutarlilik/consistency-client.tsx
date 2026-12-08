@@ -320,7 +320,7 @@ function NoPurchaseButton({ month, rows, bulk }: { month: string; rows: Row[]; b
               onClose={() => setConfirm(false)}
               onConfirm={() => void write()}
               title={`${num(rows.length)} malzemeye bu ay alım yok yazılsın mı?`}
-              description={`Bu malzemeler Paraşüt'teki ürünlere bağlı ve bu ay faturaları yok: alınan miktarları 0 yazılır, sayım sapmaları hesaplanır. Nakit ya da elle girilen faturayla alınan varsa önce onun miktarını yazın. Bu ayın faturası sonradan gelirse eşitleme 0'ın yerine faturadaki miktarı yazar.`}
+              description={`Bu malzemeler Paraşüt'teki ürünlere bağlı ve bu ay faturaları yok: alınan miktarları 0 yazılır, sayım sapmaları hesaplanır. Nakit ya da elle girilen faturayla alınan varsa önce onun miktarını yazın. Fatura sonradan gelirse 0'ın yerine faturadaki miktar yazılır.`}
               confirmLabel="Alım yok yaz"
             />,
             document.body,

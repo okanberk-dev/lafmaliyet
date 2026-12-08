@@ -46,14 +46,14 @@ export const maxDuration = 60;
 const TITLE = "Fiyatlar";
 const DESCRIPTION = "Menü fiyatlarını toplu değiştirin; kasada değiştirdiklerinizi işaretleyin.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
-const MORE = "Menü fiyatlarını toplu değiştirin, kasada (eski kasa) elle değiştirdiklerinizi işaretleyin; her fiyat değişikliği geçmişte kalır.";
+const MORE = "Kasada elle değiştirdiğiniz fiyatları Kasaya işle'de işaretleyin. Her fiyat değişikliği Geçmiş'te kalır.";
 /** AsilPOS'a geçiş gününden itibaren (denetim E-39): siteye bağlı ürünün fiyatını AsilPOS siteden alır */
 const MORE_ASILPOS =
-  "Menü fiyatlarını toplu değiştirin; AsilPOS siteye bağlı ürünlerin fiyatını siteden alır, bağlı olmayanlar Kasaya işle'de. Her fiyat değişikliği geçmişte kalır.";
+  "AsilPOS siteye bağlı ürünlerin fiyatını siteden alır, bağlı olmayanlar Kasaya işle'de. Her fiyat değişikliği Geçmiş'te kalır.";
 
 /** "Tümü"de şubelerin kasası farklıyken (karma): metin şubenin kasasına göre */
 const MORE_MIXED =
-  "Menü fiyatlarını toplu değiştirin; her şubede kasaya gidiş şubenin kasasına göre: AsilPOS siteye bağlı ürünlerin fiyatını siteden alır, öteki kasada değiştirdiklerinizi Kasaya işle'de işaretleyin. Her fiyat değişikliği geçmişte kalır.";
+  "AsilPOS siteye bağlı ürünlerin fiyatını siteden alır; öteki kasada değiştirdiklerinizi Kasaya işle'de işaretleyin. Her fiyat değişikliği Geçmiş'te kalır.";
 
 function Header({ tabs, kasa = "Eski kasa" }: { tabs?: ReactNode; kasa?: KasaName | null }) {
   return (

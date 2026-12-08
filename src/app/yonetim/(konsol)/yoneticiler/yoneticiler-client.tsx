@@ -287,7 +287,7 @@ export function Yoneticiler({
       <CardHeader
         icon={<Users />}
         title="Yönetici hesapları"
-        description="Yönetici her şeyi görür ve değiştirir. Yeni yönetici ekleyin, var olan bir hesaba yöneticilik verin ya da bir yöneticinin hesabını yönetin. Her işlem kendi parolanızı ister."
+        description="Yönetici her şeyi görür ve değiştirir. Her işlem kendi parolanızı ister."
         actions={
           <div className="flex flex-wrap gap-2 max-sm:w-full">
             <Button onClick={() => setEkle(true)} className="max-sm:flex-1">

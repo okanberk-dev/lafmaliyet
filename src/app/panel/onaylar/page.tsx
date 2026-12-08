@@ -45,7 +45,7 @@ export default function ApprovalsPage() {
       <PageHeader
         title="Onaylar"
         path="/panel/onaylar"
-        description="Personelin onay isteyen önerileri ve istekleri: kasa, zayi ve ikram, karaoke, reçete. Reddederseniz notunuz personele görünür; tutar yazmayın."
+        description="Personelin önerileri ve istekleri: kasa, zayi ve ikram, karaoke, reçete. Ret notunuz personele görünür; tutar yazmayın."
         actions={
           <ButtonLink href="/panel/receteler" variant="secondary">
             <BookOpen size={16} aria-hidden="true" /> Reçete defteri
@@ -96,7 +96,7 @@ async function ApprovalSections() {
           </Suspense>
         </>
       ) : (
-        <Notice tone="neutral" size="sm" title="Şubenizin kasa ve zayi / ikram istekleri" text="Reçete önerileri ve karaoke istekleri yöneticinin Onaylar'ında. Bekleyen istek yoksa bu sayfa boştur." />
+        <Notice tone="neutral" size="sm" title="Şubenizin kasa ve zayi / ikram istekleri" text="Reçete önerileri ve karaoke istekleri yöneticinin Onaylar'ında." />
       )}
     </div>
   );

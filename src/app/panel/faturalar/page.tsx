@@ -51,7 +51,7 @@ export const metadata: Metadata = { title: "Faturalar" };
 const DESCRIPTION = "Alış faturaları Paraşüt'ten her sabah gelir; elle de ekleyebilirsiniz.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE =
-  "Paraşüt'e gelen e-faturalar her sabah kendiliğinden gelir, Paraşüt'te “içeri al” gerekmez; elle eklediğiniz faturalar da burada. Mal alımları (hammadde, tatlı, ambalaj) gelir-gider tablosuna tedarikçi bazında, komisyon faturaları komisyon giderlerine otomatik gider.";
+  "Paraşüt'te “içeri al” gerekmez. Mal alımları Gelir-gider'e tedarikçi bazında, komisyon faturaları komisyon giderlerine kendiliğinden gider.";
 
 /** Sabit kategori sütununun sağındaki ince çizgi (kayarken içerikten ayrılsın) */
 const EDGE = "shadow-[inset_-1px_0_0_var(--color-line-strong)]";
@@ -227,7 +227,7 @@ async function InvoicesContent() {
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
         <StatBreakdown
           title="Bütün faturalar"
-          description={`${num(invoices.length)} fatura, kategori kategori (KDV hariç, iskonto düşülmüş). Kafe dışı faturalar toplama girmez. Kategoriye dokununca liste süzülür.`}
+          description={`${num(invoices.length)} fatura, kategori kategori (KDV hariç, iskonto düşülmüş). Kafe dışı faturalar toplama girmez.`}
           groups={breakdown.all}
           empty="Henüz fatura yok."
         >
@@ -249,7 +249,7 @@ async function InvoicesContent() {
         />
         <StatBreakdown
           title="Ödenmemiş faturalar"
-          description="Kalan borç (KDV dahil), kategori kategori, tedarikçi tedarikçi. Tedarikçiye dokununca ödenmemiş faturaları listede açılır."
+          description="Kalan borç (KDV dahil), kategori kategori, tedarikçi tedarikçi."
           groups={breakdown.unpaid}
           total={unpaid.total}
           totalLabel="Kalan borç"

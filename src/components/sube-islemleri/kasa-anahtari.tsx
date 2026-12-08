@@ -143,7 +143,7 @@ export function AsilposBranchCard({
         {yer === "ladmin" ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-surface px-4 py-3 text-sm ring-1 ring-line">
             <span className="min-w-0 flex-1 basis-48 text-ink">
-              <span className="text-ink-mute">Geçiş günü:</span> {data.switchDay ? dayMonthYearTR(data.switchDay) : "yok (eski kasa geçerli)"}
+              <span className="text-ink-mute">Geçiş günü:</span> {data.switchDay ? dayMonthYearTR(data.switchDay) : "yok (gelen günler deneme)"}
             </span>
             <ButtonLink href={`/panel/ayarlar?sube=${encodeURIComponent(data.branchId)}#asilpos`} variant="secondary" size="sm" className="max-sm:w-full">
               Ayarlar › AsilPOS

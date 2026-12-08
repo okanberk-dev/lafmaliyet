@@ -87,7 +87,8 @@ function dataset(o: { skip?: string[]; rows?: TillRow[] } & Partial<Dataset> = {
 const textOf = (html: string) => html.split(/<[^>]*>/).join(" ");
 
 /** Kartı sunucuda çizer: HTML ve düz metin (etiketsiz, bölünmez boşluk düz) */
-function render(a: AySonu, role: "admin" | "accountant" = "admin", place: "genel-bakis" | "gelir-gider" = "genel-bakis") {
+// Bloklar kartın içinde yalnız Gelir-gider'de; Genel bakış özet gösterir, bloklar dokununca pencerede (ay-sonu-detay.tsx)
+function render(a: AySonu, role: "admin" | "accountant" = "admin", place: "genel-bakis" | "gelir-gider" = "gelir-gider") {
   const html = renderToStaticMarkup(createElement(AySonuCard, { data: a, role, place }));
   const text = textOf(html)
     .replace(/&#x27;/g, "'")
@@ -113,7 +114,7 @@ test("kart: başlık, üç blok; 'Bugüne kadar net' Gelir-gider'in aynı ayki K
   assert.match(text, /20 Kasım itibarıyla · 10 gün kaldı/);
   for (const t of ["Bugüne kadar", "KDV hariç, Gelir-gider'deki gibi", "Böyle giderse ay sonu", "Zarar etmemek için", "KDV dahil, kasadaki gibi"]) assert.ok(text.includes(t), t);
   // Net satırı: tutar hücrenin tam lirası, eksiyse "−"
-  assert.ok(text.includes(`Net Gelir-gider'de aç ${signed(cell!)}`), `Net ${signed(cell!)}`);
+  assert.ok(text.includes(`Net ${signed(cell!)}`), `Net ${signed(cell!)}`);
   // Tahmin ≈ ve 100 ₺'ye yuvarlı; kartın kâr satırı aySonuOf'un ortası
   const kar = aySonuBlocks(a).outlook!.rows.find((r) => r.key === "kar")!;
   assert.equal(kar.value, a.profit!.mid);
@@ -130,6 +131,27 @@ test("kart: Gelir-gider'de 'Gelir-gider'de aç' bağlantısı yok; Genel bakış
   const a = aySonuOf(createModel(dataset()), { today: TODAY, target: null })!;
   assert.match(render(a, "admin", "genel-bakis").html, /href="\/panel\/gelir-gider\?yil=2026"/);
   assert.doesNotMatch(render(a, "admin", "gelir-gider").html, /Gelir-gider&#x27;de aç/);
+});
+
+test("kart: Genel bakış'ta özet (ay sonu kâr / zarar ve aralık, bugüne kadar net, başabaşa kalan, günde en az); bloklar pencerede", () => {
+  const model = createModel(dataset());
+  const a = aySonuOf(model, { today: TODAY, target: null })!;
+  const { html, text } = render(a, "admin", "genel-bakis");
+  assert.match(html, /id="ay-sonu-tahmini"/);
+  assert.match(text, /Böyle giderse ay sonu Ayrıntılar( · \d+ not)? ›/);
+  assert.ok(text.includes(`≈ ${signed(roundTl(a.profit!.mid))}`), "ay sonu tahmini");
+  assert.ok(text.includes(`Temkinli ≈ ${signed(roundTl(a.profit!.low))}`) && text.includes(`İyimser ≈ ${signed(roundTl(a.profit!.high))}`), "aralık");
+  assert.ok(text.includes(`Bugüne kadar net ${signed(a.todate.profit)}`), "bugüne kadar net");
+  assert.match(html, /aria-haspopup="dialog"/);
+  // Blokların satırları kartta değil (pencere açılınca çizilir)
+  assert.ok(!text.includes("KDV hariç, Gelir-gider'deki gibi"));
+  assert.ok(!text.includes("Tahmini kâr / zarar"));
+  if (a.breakEven) assert.match(text, /Başabaşa kalan/);
+  assert.doesNotMatch(text, /Hedef kâr/, "hedef yokken hedef satırı yok");
+  // Hedef kâr girildiyse "günde en az" kutusunun altında
+  const withTarget = aySonuOf(model, { today: TODAY, target: 900_000 })!;
+  assert.ok(withTarget.breakEven && withTarget.target?.perDay != null && !withTarget.target.reached, "örnekte hedefe ulaşılmıyor");
+  assert.ok(render(withTarget, "admin", "genel-bakis").text.includes(`Hedef kâr ${signed(900_000)} için günde en az`), "hedef satırı");
 });
 
 test("kart: muhasebeci açamayacağı ekrana bağlantı görmez; kişi adı ve kişisel ücret hiçbir yerde yok", () => {
@@ -162,6 +184,12 @@ test("kart: 'henüz erken'de blok 2'nin yerinde uyarı, gün gün tahmin yok; Bu
   assert.ok(!text.includes("Gün gün tahmin"));
   assert.ok(text.includes("Bugüne kadar"));
   if (a.breakEven) assert.ok(text.includes("Zarar etmemek için"));
+  // Genel bakış: koyu panel yok, yerinde uyarı ve "Ayrıntılar" düğmesi; bugüne kadar net yine görünür
+  const gb = render(a, "admin", "genel-bakis").text;
+  assert.match(gb, /Henüz erken: 10 günlük kasa verisi var/);
+  assert.ok(!gb.includes("Böyle giderse ay sonu"));
+  assert.match(gb, /Ayrıntılar/);
+  assert.ok(gb.includes(`Bugüne kadar net ${signed(a.todate.profit)}`));
 });
 
 test("kart: zarar uyarısı blokların üstünde; katkı payı sıfır ya da eksiyken blok 3'ün yerinde bad uyarı", () => {
@@ -183,6 +211,15 @@ test("kart: zarar uyarısı blokların üstünde; katkı payı sıfır ya da eks
   assert.match(text, /Her satış zarar ettiriyor: değişken maliyet cironun %102'si/);
   assert.ok(!text.includes("Bu ayın başabaş cirosu"));
   assert.match(html, /data-notice="bad"[^>]*data-risk="para"/);
+  // Genel bakış: zarar uyarısı pencerede değil, kartta özetin üstünde; panel "Zarar" der; başabaşın yerinde bad uyarı
+  const gb = render(neg, "admin", "genel-bakis");
+  const gbZarar = gb.text.indexOf("Böyle giderse Kasım ≈ 93.000 ₺ zararla kapanır");
+  assert.ok(gbZarar > 0, "Genel bakış'ta zarar uyarısı kartta");
+  assert.ok(gbZarar < gb.text.indexOf("Böyle giderse ay sonu"), "zarar uyarısı özetin üstünde");
+  assert.match(gb.text, /Böyle giderse ay sonu Ayrıntılar ›/, "zarar uyarısı not sayısına girmez");
+  assert.match(gb.text, /≈ −93\.000 ₺ Zarar/);
+  assert.match(gb.text, /Her satış zarar ettiriyor/);
+  assert.ok(!gb.text.includes("Başabaşa kalan"));
 });
 
 test("Claude ay özeti: tahmin alanı kartla aynı hesaptan (temkinli / orta / iyimser, başabaş, günde en az, dayanak, durum)", () => {

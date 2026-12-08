@@ -30,7 +30,7 @@ const DESCRIPTION = {
   staff: "Haftanın vardiya planı. PDF olarak açıp kaydedebilirsiniz.",
 } as const;
 const MORE =
-  "Her kişi için günün kutusuna saatleri yazın (“10-18”, “18-02 bar”), izin için “izin”. “Yazarak doldur”a haftayı düz cümleyle yazınca kutular taslak olarak dolar; yazdığınız metin ve listedeki adlar bunun için Claude'a (Anthropic) gönderilir. Kaydet bütün haftayı yazar; PDF her açılışta kaydedilen plandan çizilir. Personel planı kendi ekranında görür. O gün vardiyası yazılan personel, karaoke rezervasyonlarının e-posta hatırlatmalarını alır.";
+  "Günün kutusuna saatleri yazın (“10-18”, “18-02 bar”), izin için “izin”. “Yazarak doldur”a haftayı cümleyle yazınca kutular taslak olarak dolar; metin ve adlar Claude'a (Anthropic) gönderilir. PDF kaydedilen plandan çizilir. O gün vardiyası olan personel karaoke rezervasyonlarının e-posta hatırlatmalarını alır.";
 
 /**
  * Vardiya planı (docs/VARDIYA.md): hafta `?hafta=YYYY-AA-GG` (haftanın herhangi bir günü; yoksa bu hafta), şube panelin

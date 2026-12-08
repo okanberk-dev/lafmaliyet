@@ -139,7 +139,7 @@ test("Ayarlar ve Maaşlar: alanlar, eylem şeması, düzenleyicinin ipucu", () =
   assert.match(action, /mealCardDays: numKey\.int\(\)/);
   const editor = read("src/app/panel/personel/staff-editor.tsx");
   // "Yemek / yol / prim" ipucu: yemek kartı artık kendi alanında
-  assert.match(editor, /Yemek kartı artık kendi alanında/);
+  assert.match(editor, /Yemek kartını buraya değil, aşağıdaki Yemek kartı kutusuna yazın/);
   assert.match(editor, /id="st-meal"/);
   const costs = read("src/server/actions/costs.ts");
   assert.match(costs, /mealCard: z\.boolean\(\)/);

@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Personel avansları" };
 
 const DESCRIPTION = "Verilen avanslar, maaştan düşülenler ve kişi başı kalan.";
 const MORE =
-  "Avans verdiğinizde 'Avans ver', maaş ödediğiniz ay düştüğünüz tutarı 'Maaştan düş' ile yazın; kalan kişi başına görünür. Avans gider değildir: maaş Giderler & maaşlar'da işveren maliyetiyle zaten kâr-zarara girer, avans o maaşın erken ödenen parçasıdır, ayrıca gider yazılmaz. 'Bu ay ele geçecek' = bu ayın net maaşı + ek ödeme − bu ay maaştan düşülen. Avansı kasadan verdiyseniz kasa sayımı için Kasa raporu'na 'Teslim' olarak da girin.";
+  "Avans verince 'Avans ver', maaştan düşünce 'Maaştan düş' ile yazın. Avans gider değildir (maaşın erken ödenen parçası), ayrıca gider yazılmaz. 'Bu ay ele geçecek' = net maaş + ek ödeme − bu ay maaştan düşülen. Avansı kasadan verdiyseniz Kasa raporu'na 'Teslim' olarak da girin.";
 
 function Header() {
   return (

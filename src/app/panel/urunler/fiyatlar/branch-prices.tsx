@@ -109,13 +109,13 @@ export function BranchPrices({
         <Notice
           tone="neutral"
           title={`${branch.name} için ileri tarihli fiyat henüz yok`}
-          text={`Ana şubenin fiyatı sitenin taban fiyatıdır; "Değiştir" onu hemen değiştirir. laffogato.net ileri tarihli ana şube fiyatını duyurunca (menü eşitlemesinde) ${locativeTR(branch.name)} de bir an seçebilirsiniz.`}
+          text={`"Değiştir" ana şubenin fiyatını hemen değiştirir; site ileri tarihli fiyatı kabul edince ${locativeTR(branch.name)} de an seçilebilir.`}
         />
       ) : !home && !ctx.writes ? (
         <Notice
           tone="neutral"
           title="Site şube fiyatını henüz kabul etmiyor"
-          text="laffogato.net şube fiyatını duyurunca (menü eşitlemesinde) burada değiştirebilirsiniz. Şimdilik yalnız okunur."
+          text="Şimdilik yalnız okunur; site şube fiyatını kabul edince burada değiştirilir."
         />
       ) : null}
       {home ? null : <BranchPin branch={branch} items={items} panelItems={panelItems} siteWritable={ctx.configured && ctx.writes} now={now} record={pin} />}
@@ -125,8 +125,8 @@ export function BranchPrices({
           title={`${branch.name} fiyatları`}
           description={
             home
-              ? `${branch.name} ana şubedir: fiyatı sitenin taban fiyatıdır, kendi fiyatı olmayan her şube de onu izler. "Değiştir" hemen ya da seçtiğiniz anda değiştirir; AsilPOS fiyatı siteden alır. Öteki şubenin fiyatı ${locativeTR(branch.name)} değişince değişmesin isterseniz o şubeyi seçip "Bugünkü fiyatları bu şubeye sabitle"yi kullanın (${locativeTR(branch.name)} sabitleme yok: fiyatı tabanın kendisidir).`
-              : "Taban sitenin fiyatıdır (ana şube ve kendi fiyatı olmayan her şube). Şube fiyatı bir andan itibaren geçerli olur; AsilPOS o anda fiyatı siteden alır."
+              ? `${branch.name} ana şubedir: fiyatı taban fiyattır, kendi fiyatı olmayan her şube onu izler. Öteki şube bundan etkilenmesin isterseniz o şubede "Bugünkü fiyatları bu şubeye sabitle".`
+              : "Taban ana şubenin fiyatıdır. Şube fiyatı seçilen andan geçerli olur; AsilPOS fiyatı o anda siteden alır."
           }
           meta={<span className="tabular">{planned ? `${num(planned)} planlanan değişiklik` : `${num(items.length)} kalem`}</span>}
         />
@@ -238,7 +238,7 @@ function PanelBranchPrices({ branch, items, q, now, defaultEffective }: { branch
       <CardHeader
         icon={<Store />}
         title={`${branch.name}: yalnız panelde olan ürünler`}
-        description="laffogato.net'e bağlı olmayan, bu şubenin menüsündeki ürünler. Taban panelin fiyatıdır; şube fiyatı burada yazılır, siteye gitmez. Ürünü şubenin menüsüne almak reçete kartındaki Satıldığı şubeler'den."
+        description="Siteye bağlı olmayan menü ürünleri; şube fiyatı burada yazılır, siteye gitmez."
         meta={<span className="tabular">{num(items.length)} ürün</span>}
       />
       {shown.length ? (

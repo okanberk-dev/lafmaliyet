@@ -87,7 +87,7 @@ export function InvoiceLineAiToggle({ enabled: initial, disabled }: { enabled: b
   return (
     <ToggleRow
       title="Fatura kalemi önerisi"
-      description="Bekleyen girişler'de ve Paraşüt'te bağlanmamış kaleme hammadde, paket çarpanı ve birim fiyat önerir (önce Claude Haiku, emin değilse Claude Opus). Siz Uygula demedikçe hiçbir şey yazılmaz."
+      description="Bağlanmamış fatura kalemine hammadde, paket çarpanı ve birim fiyat önerir (Claude). Siz Uygula demedikçe hiçbir şey yazılmaz."
       label="Fatura kalemi önerisi"
       checked={enabled}
       onChange={toggle}
@@ -114,7 +114,7 @@ export function InsightSummaryToggle({ enabled: initial, disabled }: { enabled: 
   return (
     <ToggleRow
       title="İçgörü özeti"
-      description="Genel bakış'taki içgörülerden günde bir kez 3-4 cümlelik sabah özeti yazar (Claude Haiku; ayda en çok 1 $). Yalnız notların metni gider; kişi adı ve maaş gitmez."
+      description="İçgörülerden günde bir kez kısa sabah özeti yazar (Claude Haiku; ayda en çok 1 $). Kişi adı ve maaş gitmez."
       label="İçgörü özeti"
       checked={enabled}
       onChange={toggle}

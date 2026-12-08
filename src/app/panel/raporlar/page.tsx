@@ -27,7 +27,7 @@ const PATH = "/panel/raporlar";
 const TITLE = "Şube karşılaştırma";
 const DESCRIPTION = "Şubeler ay ay yan yana: ciro, kasa farkı, ikram, zayi, işçilik, gider ve kâr.";
 const MORE =
-  "Her rakam başka bir ekranın rakamıdır: ciro, açık gün, mal maliyeti, personel, giderler ve kâr Gelir-gider'de o şube seçiliyken görünenler; ödenmez ve indirim ayın bilgisinden; zayi ve ikramın malzeme maliyeti Zayi & ikram'ın ay özetinden; kasa farkı kasa raporlarından; fiş sayısı ve ortalama sepet Kıyas'ın kuralıyla. Soldan bir şube seçiliyken Şube görünümünüze göre (Hesabım › Şube görünümü › Şubeleri yan yana): yalnız seçili şube ya da bütün şubeler yan yana. İşletme geneli giderler (şubesi seçilmemiş) hiçbir şubeye bölünmez; işletmenin toplamı Gelir-gider'de Tümü seçiliyken.";
+  "Rakamlar kendi ekranlarındakiyle aynıdır (Gelir-gider, Zayi & ikram, kasa raporları). Şube seçiliyken yalnız o şube ya da hepsi yan yana: Hesabım › Şube görünümü. İşletme geneli giderler şubelere bölünmez; toplam Gelir-gider'de Tümü seçiliyken.";
 
 /** Ay seçicide gösterilen aylar: bu aydan geriye iki yıl */
 const PICKER_MONTHS = 24;

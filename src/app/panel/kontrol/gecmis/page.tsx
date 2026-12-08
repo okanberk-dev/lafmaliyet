@@ -27,7 +27,7 @@ import { MonthPdfLink } from "./month-pdf";
 export const metadata: Metadata = { title: "Kontrol geçmişi" };
 
 const DESCRIPTION =
-  "Hangi gün hangi liste, kim, ne zaman doldurdu; eksik maddeler, aralık dışı değerler ve fotoğraflar. Fotoğraflar 60 gün saklanır, kayıtlar silinmez.";
+  "Kim, hangi listeyi ne zaman doldurdu; eksikler, aralık dışı değerler ve fotoğraflar (60 gün saklanır).";
 const STAFF_DESCRIPTION = `Son ${STAFF_HISTORY_DAYS} gün: hangi listeyi kim, ne zaman doldurdu; eksik maddeler ve sorunlar. Geçmiş gün doldurulamaz.`;
 
 /**

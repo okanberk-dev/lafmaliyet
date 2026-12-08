@@ -45,7 +45,6 @@ import {
 import { todayTR } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
 import { branchScope } from "@/server/branch-scope";
-import { loadTillScope } from "@/server/data/till-scope";
 import { readHistoryState } from "@/server/karaoke/history";
 import { karaokeCoverage, loadOccupancySessions, readKaraokeHours } from "@/server/karaoke/occupancy";
 import { karaokeSecret } from "@/server/karaoke/sync";
@@ -64,7 +63,7 @@ const DESCRIPTION =
   "Oda hangi gün ve saatte dolu, hangisinde boş; saat başına gelir.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE =
-  "Oda hangi gün ve saatte dolu, hangisinde boş; saat başına gelir, uzatma, son dakika iptali ve rezervasyonların kaç gün önceden yapıldığı. Yalnız yönetici görür.";
+  "Ayrıca uzatma, son dakika iptali ve rezervasyonların kaç gün önceden yapıldığı. Yalnız yönetici görür.";
 
 function Header({ tabs }: { tabs?: ReactNode }) {
   return (
@@ -127,8 +126,7 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
   }
   // Çerez okunduktan sonra (istek anı): önbelleğe alınan kabukta saat okunmaz
   const now = new Date().getTime();
-  // Bugünün kasası (bilgi metni; geçiş günü boşken ve öncesinde ModPOS; denetim E-39)
-  const [{ hours, saved }, coverage, history, till] = await Promise.all([readKaraokeHours(), karaokeCoverage(), readHistoryState(), loadTillScope().catch(() => null)]);
+  const [{ hours, saved }, coverage, history] = await Promise.all([readKaraokeHours(), karaokeCoverage(), readHistoryState()]);
   const configured = Boolean(karaokeSecret());
   const progress = historyProgress(history, todayTR(new Date(now)));
   const historyLabel = progress.complete && progress.done ? "Yeniden al" : progress.done ? "Devam et" : "Geçmişi siteden al";
@@ -315,7 +313,7 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
               <span className="inline-flex items-center gap-1.5">
                 Saat başına gelire girmez
                 <InfoTip
-                  text={`Uzatmaların, rezervasyonsuz oturumların ve odadaki siparişlerin parası kasada (${till?.kasa ?? "Eski kasa"}) alınır; hangi oturuma ait olduğu ayrılmıyor. Uygulama siparişleri bar ekranına “Masa” olarak gelir ve panel sipariş geçmişi tutmaz.`}
+                  text="Uzatmaların, rezervasyonsuz oturumların ve odadaki siparişlerin parası kasada alınır; hangi oturuma ait olduğu ayrılmıyor. Panel uygulama siparişlerinin geçmişini tutmaz."
                 />
               </span>
             </DataRow>

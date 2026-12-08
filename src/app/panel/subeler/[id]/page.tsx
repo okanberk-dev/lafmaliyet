@@ -84,7 +84,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
     <PageHeader
       path="/panel/subeler"
       title="Şube ayarları"
-      description={`${branch.name}: şubede kullanılan özellikler ve şubeye göre değişen ayarlar. "Diğer şubeyle aynı" açıkken değer tek yerden düzenlenir.`}
+      description={`${branch.name} şubesinin özellikleri ve ayarları; "Diğer şubeyle aynı" açıkken değer tek yerden düzenlenir.`}
       actions={
         <ButtonLink href="/panel/subeler" variant="ghost" size="sm">
           <ArrowLeft size={14} aria-hidden="true" /> Şubeler

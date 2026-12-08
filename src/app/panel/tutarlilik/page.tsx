@@ -46,7 +46,7 @@ const TITLE = "Tutarlılık";
 const DESCRIPTION = "Satış, alış ve reçete tutuyor mu: hangi malzeme fazla gidiyor.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE =
-  "POS satışları ↔ faturalar ↔ reçeteler: hangi malzeme reçeteden fazla alınıyor, hangi alım hiçbir reçetede yok, satışlar POS cirosuyla tutuyor mu?";
+  "Reçeteden fazla alınan malzemeyi, hiçbir reçetede olmayan alımı ve satışın kasa cirosuyla tutup tutmadığını gösterir.";
 
 export default function ConsistencyPage({ searchParams }: PageProps<"/panel/tutarlilik">) {
   return (
@@ -126,7 +126,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
       note:
         [
           listDays ? `${listDays} kasa raporları: satış listesi bu günleri kapsıyor` : null,
-          c.sales.asilposLines ? "Yalnız eski kasa ürün listesinin günleri: AsilPOS satırları indirimden sonradır, indirimi bir daha düşülmez" : null,
+          c.sales.asilposLines ? "AsilPOS satırları indirimli gelir; indirimleri bir daha düşülmez" : null,
         ]
           .filter(Boolean)
           .join(". ") || undefined,
@@ -191,7 +191,7 @@ async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
         <StatBreakdown
           title={`${ml} büyük fark`}
-          description="Alımı girilen malzemelerde alınan ÷ reçeteye göre kullanım. Büyük fark: 1,5 katından fazla ya da hiç kullanılmadığı hâlde alım var. Malzemeye dokununca tabloda açılır."
+          description="Alımı girilen malzemelerde alınan ÷ reçeteye göre kullanım. Büyük fark: 1,5 katından fazla ya da hiç kullanılmadığı hâlde alım var."
           groups={bd.severity}
           total={bigCount}
           totalLabel="Büyük fark"

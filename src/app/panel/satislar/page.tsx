@@ -45,7 +45,7 @@ export const metadata: Metadata = { title: "Satışlar" };
  * gelince (bugün hiçbir ay) dördüncü cümle kendiliğinden kullanılır
  */
 const DESCRIPTION: Record<SalesSourceKind, string> = {
-  "modpos-rapor": "Eski kasa dönemi: yüklenmiş ürün listesi salt okunur; eşleşmeyen ürünleri bağlayın.",
+  "modpos-rapor": "Eski kasa dönemi: ürün listesi salt okunur; eşleşmeyen ürünleri bağlayın.",
   asilpos: "AsilPOS'un gün sonları her gece gelir; eşleşmeyen ürünleri bağlayın.",
   gecis: "Geçiş ayı: önce eski kasa listesi (salt okunur), sonra AsilPOS; eşleşmeyenleri bağlayın.",
   "modpos-baglanti": "Eski kasa bağlantısından kendiliğinden gelir; eşleşmeyen ürünleri bağlayın.",
@@ -53,10 +53,10 @@ const DESCRIPTION: Record<SalesSourceKind, string> = {
 
 /** Eski uzun açıklamalar: başlıktaki ⓘ "Nasıl çalışır?", kaynağa göre (docs/ASILPOS.md › Günlük satış) */
 const MORE: Record<SalesSourceKind, string> = {
-  "modpos-rapor": `Eski kasa ürün listesi (artık yüklenmez; daha önce yüklenenler durur). Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır ve sonraki aylarda otomatik uygulanır. ${RECIPE_COST_NOTE}`,
-  asilpos: `AsilPOS'un gün sonlarından gelen ürün satışları, ay toplamı. Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır. ${RECIPE_COST_NOTE}`,
-  gecis: `Geçiş ayı: geçiş gününden önceki günler eski kasa ürün listesinden, sonrası AsilPOS'un gün sonlarından. Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır. ${RECIPE_COST_NOTE}`,
-  "modpos-baglanti": `Eski kasa bağlantısından gelen ürün satışları. Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır. ${RECIPE_COST_NOTE}`,
+  "modpos-rapor": `Daha önce yüklenen eski kasa listesi durur. Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır. ${RECIPE_COST_NOTE}`,
+  asilpos: `Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır. ${RECIPE_COST_NOTE}`,
+  gecis: `Geçiş gününden önceki günler eski kasa listesinden, sonrası AsilPOS'tan. Eşleştirmeler hatırlanır. ${RECIPE_COST_NOTE}`,
+  "modpos-baglanti": `Her POS ürünü menüdeki bir ürünle eşleştirilir; eşleştirmeler hatırlanır. ${RECIPE_COST_NOTE}`,
 };
 
 export default function SalesPage({ searchParams }: PageProps<"/panel/satislar">) {
@@ -240,7 +240,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
         <StatBreakdown
           title={`${label} cirosu`}
-          description="Satış raporundaki ciro (KDV dahil), kategori kategori, ürün ürün. Eşleşmeyen ve HİZMET satırları ayrı bölümde; kaleme dokununca tabloda açılır."
+          description="Ciro (KDV dahil), kategori kategori; eşleşmeyen ve HİZMET satırları ayrı bölümde."
           groups={breakdown.revenue}
           total={sales.revenue}
           totalLabel="Ciro (KDV dahil)"
@@ -284,7 +284,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
         </StatBreakdown>
         <StatBreakdown
           title={`${label} satılan ürün`}
-          description={`${num(rows.length)} POS kalemi, kategori kategori, ürün ürün (adet). HİZMET satırları da sayılır; kaleme dokununca tabloda açılır.`}
+          description={`${num(rows.length)} POS kalemi, kategori kategori (adet); HİZMET satırları da sayılır.`}
           groups={breakdown.qty}
           total={sales.qty}
           totalLabel="Satılan ürün"

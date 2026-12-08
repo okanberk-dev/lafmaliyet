@@ -31,7 +31,7 @@ export const maxDuration = 30;
 const DESCRIPTION = "Barın ekranı: karaoke rezervasyonları ve oda sayacı.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE =
-  "Barın ekranı: karaoke rezervasyonları ve oda sayacı. Yeni rezervasyonda zil çalar, bitime az kala uyarır, süre dolunca “Haber verdim” denene kadar alarm çalar. Rezervasyonsuz gelenler için hızlı sayaç açın. Uygulama siparişleri, masa çağrıları ve tükenen ürünler Siparişler ekranında; açık sipariş ve çağrıların sayısı burada tek satırda.";
+  "Yeni rezervasyonda zil çalar; süre dolunca “Haber verdim” denene kadar alarm çalar. Rezervasyonsuz gelenler için hızlı sayaç açın. Uygulama siparişleri ve masa çağrıları Siparişler ekranında.";
 
 /**
  * Başlık iki rolde: bağlam satırı rolün ağacından (yöneticide "Kafe"; personelde üst düzey ekran, satır yok); "Nasıl

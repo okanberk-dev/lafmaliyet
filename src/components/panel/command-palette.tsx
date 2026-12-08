@@ -132,6 +132,12 @@ function useShortcutLabel() {
   );
 }
 
+/** Paleti başka bir yerden açma isteği (sağ üstteki arama; top-actions.tsx). Palet tek örnektir (sidebar.tsx) */
+const OPEN_SEARCH_EVENT = "panel:arama-ac";
+export function openPanelSearch() {
+  window.dispatchEvent(new Event(OPEN_SEARCH_EVENT));
+}
+
 /** Kenar çubuğundaki geniş arama düğmesi ya da (compact) mobil üst çubuktaki ikon düğmesi */
 export function SearchTrigger({ onClick, compact, className }: { onClick: () => void; compact?: boolean; className?: string }) {
   const kbd = useShortcutLabel();
@@ -517,8 +523,13 @@ export function PanelSearch({
       e.preventDefault();
       setOpen(!open);
     };
+    const onOpen = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(OPEN_SEARCH_EVENT, onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_SEARCH_EVENT, onOpen);
+    };
   }, [open, setOpen]);
 
   const close = useCallback(() => setOpen(false), [setOpen]);

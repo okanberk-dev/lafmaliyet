@@ -425,7 +425,7 @@ export function MonthInfoForm({
         description={
           branchName
             ? `Tümü seçiliyken form ${genitive(branchName)} ay bilgisini gösterir ve yazar; öteki şube için şube seçiciden şubeyi seçin.`
-            : "Patron > Raporlar > Ciro ekranından ya da kasa raporlarından. Gelir-gider tablosu bu ciroyu kullanır."
+            : "Kasa raporlarından kendiliğinden dolar; Gelir-gider bu ciroyu kullanır."
         }
       />
       <CardContent className="flex flex-1 flex-col">
@@ -456,11 +456,8 @@ export function MonthInfoForm({
               aside={chipOf("openDays")}
               tip={
                 <>
-                  Sabit giderler açık gün ÷ ayın gün sayısı oranıyla bölünür (Gelir-gider tablosu). Devam eden ayda bu sayı
-                  &quot;bugüne kadar geçen gün&quot; olarak da kullanılır: Genel bakış&apos;taki ay sonu tahmini POS cirosu ÷ açık gün × ayın
-                  gün sayısıdır. Ay bitince gerçek açık gün sayısını yazın; kapanmış aylarda tahmin yapılmaz. Kasa raporu girilen aylarda boşsa
-                  rapor girilen (satış olan) gün sayılır; o aylarda kira ve maaş gibi aylık giderler ayın geçen takvim günüyle bölünür,
-                  kapalı bir gün onları düşürmez.
+                  Sabit giderler açık gün ÷ ayın gün sayısıyla bölünür; süren ayda ay sonu tahmini de bu sayıyla yapılır. Boşsa kasa
+                  raporu olan gün sayılır; o aylarda kapalı bir gün kirayı ve maaşı düşürmez.
                 </>
               }
               htmlFor="m-days"
@@ -491,7 +488,7 @@ export function MonthInfoForm({
             <Field
               label="Yönetici indirimleri (₺)"
               aside={chipOf("discounts")}
-              tip="KDV dahil (Patron > İndirim)"
+              tip="KDV dahil"
               htmlFor="m-disc"
               error={bad.disc ? "Sayı girin" : undefined}
               hint={hintOf("discounts")}
@@ -1252,7 +1249,7 @@ export function SalesTable({
                   <TH numeric>
                     <HeadLabel sub="indirimden önce">
                       <span className="inline-flex items-center gap-1.5">
-                        <InfoTip text="KDV dahil. Eski kasa ürün listesi indirimden öncedir. AsilPOS satırında indirimden önceki liste değeri; eski bir günü brütsüz geldiyse boş. Ortalama satış fiyatı menü fiyatından %3'ten fazla saparsa uyarı görünür." />
+                        <InfoTip text="KDV dahil, indirimden önceki liste değeri; brütsüz gelen eski günde boş. Ortalama satış fiyatı menü fiyatından %3'ten fazla saparsa uyarı görünür." />
                         <SortButton numeric dir={dirOf("ciro")} onClick={() => toggleSort("ciro")}>
                           Brüt
                         </SortButton>
@@ -1262,7 +1259,7 @@ export function SalesTable({
                   <TH numeric>
                     <HeadLabel sub="indirimden sonra">
                       <span className="inline-flex items-center gap-1.5">
-                        <InfoTip text="KDV dahil. AsilPOS satırı indirimden sonradır (adisyonun indirimi satırlara bölünür). Eski kasa ürün listesinde satır başına indirim bilinmez: ayın indirimi kasa raporlarından. Altındaki “KDV hariç” hesaba giren cironun KDV hariç tutarı." />
+                        <InfoTip text="KDV dahil; adisyonun indirimi satırlara bölünür. Altındaki “KDV hariç” hesaba giren cironun KDV hariç tutarı." />
                         İndirimli
                       </span>
                     </HeadLabel>
@@ -1471,7 +1468,7 @@ export function SalesTable({
           title="Bu ay için satış raporu yok"
           description={
             canAdd
-              ? "Eski kasa ürün listesi artık yüklenmez; AsilPOS ayları her gün sonunda kendiliğinden gelir. Düzeltme için tek tek eklemek isterseniz “Satır ekle”."
+              ? "Bu ayın eski kasa listesi yok. Düzeltme için satırları tek tek ekleyebilirsiniz."
               : "Bu ayda bu seçimde eski kasa satırı yok."
           }
           action={
@@ -1704,7 +1701,7 @@ function LineDialog({
                 <Check size={12} aria-hidden="true" /> Hafızada: {linkLabel} ile otomatik eşleşir
               </span>
             ) : (
-              "Patron'daki adıyla, ör. ICED AMERICANO MEDİUM (büyük/küçük harf fark etmez)"
+              "Kasadaki adıyla, ör. ICED AMERICANO MEDİUM (büyük/küçük harf fark etmez)"
             )
           }
           error={nameMissing ? "Ad girin" : isTotal ? "Bu bir toplam satırı; ürün satırı olarak eklenmez" : undefined}
@@ -1772,7 +1769,7 @@ export function LegacyListNote({
   if (asilpos?.source === "asilpos") {
     return (
       <Card className={className}>
-        <CardHeader icon={<Store />} title="AsilPOS'tan geliyor" description={`${label.split(" ")[0]} satışları her gün sonunda AsilPOS'tan kendiliğinden gelir; eski kasa ürün listesi yüklenmez.`} />
+        <CardHeader icon={<Store />} title="AsilPOS'tan geliyor" description={`${label.split(" ")[0]} satışları her gün sonunda AsilPOS'tan kendiliğinden gelir.`} />
         <CardContent className="flex flex-1 flex-col gap-3 text-sm text-ink-soft">
           <Notice
             tone="neutral"
@@ -1792,7 +1789,7 @@ export function LegacyListNote({
         </CardContent>
         {hasLines ? (
           <CardFooter className="mt-auto">
-            <span>Bu aya daha önce yüklenmiş {num(lineCount)} satırlık eski kasa ürün listesi sayılmıyor (ay AsilPOS&apos;tan); veri silinmedi, durur.</span>
+            <span>Bu aya yüklenmiş {num(lineCount)} satırlık eski kasa listesi sayılmıyor (ay AsilPOS&apos;tan); veri duruyor.</span>
           </CardFooter>
         ) : null}
       </Card>
@@ -1803,7 +1800,7 @@ export function LegacyListNote({
       <CardHeader
         icon={<Archive />}
         title="Eski kasa listesi salt okunur"
-        description="Eski kasanın ürün satış listesi artık yüklenmez. AsilPOS ayları her gün sonunda kendiliğinden gelir; eski aylarda yüklenmiş satırlar aşağıda durur ve hesaba girer."
+        description="Eski aylarda yüklenmiş satırlar aşağıda durur ve hesaba girer."
       />
       <CardContent className="flex flex-1 flex-col gap-3 text-sm text-ink-soft">
         {asilpos?.source === "gecis" ? <Notice tone="neutral" size="sm" title={asilpos.note} /> : null}

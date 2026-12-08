@@ -94,10 +94,10 @@ export async function ErrorLogCard() {
       summaryTone={summary.tone}
       description={
         <>
-          Panelde oluşan hatalar {RETENTION_DAYS} gün burada durur: aynı hata tek satırda, kaç kez ve en son ne zaman görüldüğüyle. Sunucuda hata olunca yöneticilere
-          günde en çok bir e-posta gider. Düzelen satırı Çözüldü işaretleyin; hata yeniden görülürse satır geri gelir.{" "}
+          Panelin hataları {RETENTION_DAYS} gün durur; aynı hata tek satırda. Sunucu hatasında yöneticilere günde en çok bir e-posta gider. Düzeleni Çözüldü
+          işaretleyin; yeniden görülürse satır geri gelir.{" "}
           <InfoTip
-            text={`Sunucu: sayfa ve bağlantı hataları. İşlem: kaydet gibi bir düğmenin "İşlem tamamlanamadı" dediği hata. Tarayıcı: telefonda ya da bilgisayarda ekranın kendi hatası. CSP: güvenlik politikasının engellediği (ya da engelleyeceği) kaynak. Aynı CSP ihlali hangi ekranda olursa olsun tek satırdır; tarayıcı eklentisinin ihlali yazılmaz. Kişisel veri ve parola yazılmaz; metinler kısaltılır. Bir günde sunucu ve işlemde ${DAILY_NEW_CAP.server}, tarayıcı ve CSP'de ${DAILY_NEW_CAP.csp} farklı hata ayrı satır açar, sonrakiler yalnız sayılır.`}
+            text={`Sunucu: sayfa ve bağlantı hataları. İşlem: bir düğmenin "İşlem tamamlanamadı" dediği hata. Tarayıcı: ekranın kendi hatası. CSP: güvenlik politikasının engellediği kaynak. Kişisel veri ve parola yazılmaz. Günde sunucu ve işlemde ${DAILY_NEW_CAP.server}, tarayıcı ve CSP'de ${DAILY_NEW_CAP.csp} farklı hata satır açar; sonrakiler yalnız sayılır.`}
           />
         </>
       }

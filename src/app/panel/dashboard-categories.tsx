@@ -185,7 +185,7 @@ export function CategoriesPanel({
               name="Bütün menü"
               info={
                 menu && menu.count !== totalCount
-                  ? `Ortalamalar reçetesi olan ${num(menu.count)} ürünün basit ortalaması (her ürün bir oy); reçetesi olmayan ${num(totalCount - menu.count)} ürün kategori satırlarının ortalamalarına da katılmaz.`
+                  ? `Ortalamalar reçetesi olan ${num(menu.count)} ürünün basit ortalaması; reçetesi olmayan ${num(totalCount - menu.count)} ürün hiçbir ortalamaya katılmaz.`
                   : undefined
               }
               count={totalCount}
@@ -256,7 +256,7 @@ export function CategoriesPanel({
                     <span className="inline-flex items-center gap-1.5">
                       Bütün menü
                       {menu && menu.count !== totalCount ? (
-                        <InfoTip text={`Ortalamalar reçetesi olan ${num(menu.count)} ürünün basit ortalaması (her ürün bir oy); reçetesi olmayan ${num(totalCount - menu.count)} ürün kategori satırlarının ortalamalarına da katılmaz.`} />
+                        <InfoTip text={`Ortalamalar reçetesi olan ${num(menu.count)} ürünün basit ortalaması; reçetesi olmayan ${num(totalCount - menu.count)} ürün hiçbir ortalamaya katılmaz.`} />
                       ) : null}
                     </span>
                   </TD>
