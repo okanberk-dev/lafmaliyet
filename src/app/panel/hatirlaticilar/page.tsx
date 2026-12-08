@@ -23,6 +23,7 @@ import { invoiceScopeWhere } from "@/server/invoice-scope";
 import { blockedAccounts, loadRecipientsInScope } from "@/server/notify/recipients";
 import { DEFAULT_FROM, isEmailConfigured, resolveFrom } from "@/server/notify/resend";
 import { loadWeeklyPanel } from "@/server/weekly/send";
+import { kapsamSubeTipi } from "@/lib/branch-features";
 
 import { PaymentsBranchArea } from "./branch-area";
 import { RemindersClient } from "./reminders-client";
@@ -107,6 +108,7 @@ async function RemindersContent() {
 
   return (
     <RemindersClient
+      tip={kapsamSubeTipi(scope.scope, scope.branches)}
       scopeBanner={<PaymentsBranchArea chip={<BranchViewChip area="odemeler" className="mb-3" />} shared={shared} unassigned={unassigned} hidden={sharedHidden} />}
       branches={{
         options: allBranches.filter((b) => b.kind === "fiziksel" && (b.active || reminders.some((r) => r.branchId === b.id))).map((b) => ({ id: b.id, name: b.name })),

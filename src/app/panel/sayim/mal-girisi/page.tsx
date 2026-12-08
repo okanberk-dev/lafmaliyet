@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
@@ -58,6 +59,16 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
   const sp = await searchParams;
   const rawInvoice = Array.isArray(sp.fatura) ? sp.fatura[0] : sp.fatura;
   const user = adminActor(await requireCan("kayit.yaz"));
+  // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  const kapali = await tipKapisi("/panel/sayim/mal-girisi", { admin: user.role === "admin" });
+  if (kapali) {
+    return (
+      <>
+        <PageHeader path={STOCK_ENTRY_PATH} role={user.role} title="Mal girişi" />
+        {kapali}
+      </>
+    );
+  }
   // Tutar yalnız yöneticiye (src/lib/stok-defteri/gorunum.ts; asistanın stok_hareketleri aracıyla aynı kural)
   const admin = stockLedgerAudience(user.realRole) === "admin";
   const [branch, branches, scope] = await Promise.all([currentPhysicalBranch(), listBranches(), currentBranchScope()]);

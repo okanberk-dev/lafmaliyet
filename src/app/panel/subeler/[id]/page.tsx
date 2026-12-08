@@ -20,6 +20,7 @@ import { blindCountSettingOn } from "@/lib/kor-sayim";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { konsolSubeYolu, panelden } from "@/lib/yonetim-host";
+import { ayarKartiTipteAcik, type TipliAyarKarti } from "@/lib/sube-tipi";
 import { shiftPresetsOf } from "@/lib/vardiya";
 import { requireAdmin } from "@/server/auth/dal";
 import { branchSettingView } from "@/server/branch-settings-view";
@@ -111,10 +112,14 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
     getDb().select({ id: dbs.asilposInstalls.id }).from(dbs.asilposInstalls).where(eq(dbs.asilposInstalls.branchId, branch.id)).limit(1),
   ]);
   const tillHere = tillIds.includes(branch.id);
+  // Şubenin tipine bağlı kartlar (KP-10; src/lib/sube-tipi.ts TIPLI_AYAR_KARTLARI): yabancı şubede Paraşüt, yazarkasa türü,
+  // paket servis ve komisyon; perakende şubede paket servis, komisyon ve hammadde stoğunun iki kartı yok. Kafe Türkiye
+  // şubesinde (Tuzla, Marina) hepsi açık: sayfa bugünkü gibi
+  const kartAcik = (kart: TipliAyarKarti) => ayarKartiTipteAcik(kart, branch);
   const asilposHere = tillHere || Boolean(installed);
   // Paket servis bağlantıları (Trendyol, Yemeksepeti, Getir) yalnız kasası AsilPOS olan şubede: değerler o kasaya gider. ModPOS'lu
   // şubede ve deneme kurulumunda kart yok (sunucu da reddeder)
-  const paketServisHere = tillHere && branch.posSource === "asilpos";
+  const paketServisHere = tillHere && branch.posSource === "asilpos" && kartAcik("paketServis");
   const [cash, parasut, commission, calendar, device, asilpos, secret, blindCount, shiftPresets, paketServis, stockLedger, invoiceSource, identity, kasaSurum] = await Promise.all([
     cashSettingsCardData(branch.id),
     parasutLinkCardData(branch.id),
@@ -161,7 +166,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
         {branch.active ? null : <Notice tone="warn" size="sm" title={`${branch.name} kapalı`} text="Ayarları durur; şube yeniden açılınca kullanılır." />}
         <BranchFeaturesCard branchId={branch.id} branchName={branch.name} features={branchFeatures(branch)} heldBy={heldBy} list={featureListFor(branch)} />
         <CashSettingsCard {...cash} emailConfigured={isEmailConfigured()} />
-        <ParasutLinkCard data={parasut} />
+        {kartAcik("parasut") ? <ParasutLinkCard data={parasut} /> : null}
         {asilposHere && secret ? (
           <AsilposBranchCard
             data={{
@@ -190,7 +195,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
             <BranchHoursSection branchId={branch.id} branchName={branch.name} />
           </Suspense>
         ) : null}
-        <TillDeviceCard view={device} asilpos={tillHere} />
+        {kartAcik("kasaCihazi") ? <TillDeviceCard view={device} asilpos={tillHere} /> : null}
         <BlindCountCard
           branchId={branch.id}
           branchName={branch.name}
@@ -198,11 +203,11 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
           isDefault={blindCount.value.enabled === null}
           asilpos={tillHere}
         />
-        {invoiceSource.linked ? <StockInvoiceCard branchId={branch.id} branchName={branch.name} changes={stockLedger.value.invoiceToStock} today={businessDate(new Date())} /> : null}
-        <StockKipCard branchId={branch.id} branchName={branch.name} kip={stockLedger.value.kip} invoicesLinked={invoiceSource.linked} />
+        {invoiceSource.linked && kartAcik("faturaStok") ? <StockInvoiceCard branchId={branch.id} branchName={branch.name} changes={stockLedger.value.invoiceToStock} today={businessDate(new Date())} /> : null}
+        {kartAcik("stokKipi") ? <StockKipCard branchId={branch.id} branchName={branch.name} kip={stockLedger.value.kip} invoicesLinked={invoiceSource.linked} /> : null}
         {/* Yemek kartı ve platformlar bu şubede kullanılıyorsa (şube özelliği yemek_karti) ya da başka şube bu şubenin
             sürelerini kullanıyorsa (oradaki "X şubesinde düzenle" buraya gelir) */}
-        {hasFeature(branch, "yemek_karti") || commission.link?.sharedWith.length ? (
+        {kartAcik("komisyon") && (hasFeature(branch, "yemek_karti") || commission.link?.sharedWith.length) ? (
           <ChannelSettingsCard settings={effectiveSettings(commission.value.channels)} branchId={branch.id} link={commission.link} anchor="komisyon" />
         ) : null}
         <CalendarCard view={calendar} />

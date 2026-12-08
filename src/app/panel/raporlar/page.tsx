@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { requireAdmin } from "@/server/auth/dal";
 import { monthParam } from "@/server/data/dataset";
 import { loadBranchCompare, type BranchCompareData } from "@/server/data/sube-karsilastirma";
+import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { compareEmpty } from "./compare-empty";
 import { ReportHeader } from "./header";
@@ -49,6 +50,8 @@ export default function BranchComparePage({ searchParams }: PageProps<"/panel/ra
 
 async function BranchCompareContent({ searchParams }: { searchParams: PageProps<"/panel/raporlar">["searchParams"] }) {
   await requireAdmin();
+  // Seçili şubenin tipi (KP-10): perakende şubede Kaçak raporu sekmesi yok
+  const tip = await seciliSubeTipi();
   const sp = await searchParams;
   const current = businessDate().slice(0, 7);
   const asked = monthParam(sp.ay);
@@ -69,7 +72,7 @@ async function BranchCompareContent({ searchParams }: { searchParams: PageProps<
   if (!data) {
     return (
       <>
-        <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={actions} role="admin" />
+        <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={actions} role="admin" tip={tip} />
         <BranchViewChip area="karsilastirma" className="mb-4" />
         <EmptyState icon={<Store />} {...(await compareEmpty())} />
       </>
@@ -77,7 +80,7 @@ async function BranchCompareContent({ searchParams }: { searchParams: PageProps<
   }
   return (
     <>
-      <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={actions} role="admin" />
+      <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={actions} role="admin" tip={tip} />
       <BranchViewChip area="karsilastirma" className="mb-4" />
       {data.branches.length < 2 && !data.only ? (
         <Notice tone="neutral" size="sm" className="mb-4" title="Tek şube açık">

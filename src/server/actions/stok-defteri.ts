@@ -20,6 +20,7 @@ import { invoiceSourceOf } from "@/server/parasut/accounts";
 import { logActivity } from "./log";
 import { runParasutSync } from "./parasut";
 import { attempt, UserError, zMonth } from "./util";
+import { ekranAcikOlmali } from "@/server/ekran-tipi";
 
 /**
  * Sürekli stok defterinin eylemleri (docs/STOK-DEFTERI.md; tasarım docs/planlar/surekli-stok.md §6, §17). Yalnız yönetici.
@@ -41,6 +42,7 @@ const branchLock = ledgerBranchLock;
 export async function startStockLedger(input: { branchId: string; month: string }) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
     const month = zMonth.parse(input.month);
     const view = await loadLedgerView(branchId, new Date(), { moves: false });
@@ -78,6 +80,7 @@ export async function startStockLedger(input: { branchId: string; month: string 
 export async function stopStockLedger(input: { branchId: string }) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
     const db = getDb();
     const stopped = await db.transaction(async (tx) => {
@@ -112,6 +115,7 @@ export async function stopStockLedger(input: { branchId: string }) {
 export async function sealStockLedger(input: { branchId: string; periodId: number; closingMonth: string }) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
     const periodId = z.number().int().positive().parse(input.periodId);
     const closingMonth = zMonth.parse(input.closingMonth);
@@ -149,6 +153,7 @@ export async function sealStockLedger(input: { branchId: string; periodId: numbe
 export async function resealStockLedger(input: { branchId: string; periodId: number; key: string }) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
     const periodId = z.number().int().positive().parse(input.periodId);
     const key = z.string().max(200_000).parse(input.key);
@@ -191,6 +196,7 @@ function assertCountMonth(month: string, now: Date) {
 export async function zeroRemainingCounts(input: { branchId: string; month: string }) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
     const month = zMonth.parse(input.month);
     const now = new Date();
@@ -243,6 +249,7 @@ export async function zeroRemainingCounts(input: { branchId: string; month: stri
 export async function undoZeroFill(input: { branchId: string; fillId: number }) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
     const fillId = z.number().int().positive().parse(input.fillId);
     const db = getDb();
@@ -292,6 +299,7 @@ export async function undoZeroFill(input: { branchId: string; fillId: number }) 
 export async function acceptInvoicesToStock(input: { branchId: string; invoiceIds: number[] | null }) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
     const wanted = input.invoiceIds === null ? null : z.array(z.number().int().positive()).min(1).max(500).parse(input.invoiceIds);
     const view = await loadLedgerView(branchId);
@@ -334,6 +342,7 @@ const PULL_MIN_GAP_SECONDS = 120;
 export async function pullInvoicesNow(input: { branchId: string }) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
     const source = await invoiceSourceOf(branchId);
     if (!source.linked) throw new UserError("Bu şubede fatura bağlantısı yok.");

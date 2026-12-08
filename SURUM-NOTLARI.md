@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.67.0 (9 Aralık 2026)
+
+- Mağaza ya da yurt dışındaki bir şube seçiliyken panel yalnız o şubenin işine yarayan ekranları gösteriyor: mağazada hammadde, reçete, stok sayımı, karaoke, sipariş, komisyon gibi kafe ekranları, Türkiye dışındaki şubede Paraşüt, maaş ve SGK, nakit planı ve WhatsApp kasa metni yok; Şube ayarları'nda da ilgisiz kartlar gizli. Böyle bir şube Paraşüt, komisyon, eski kasa ve çalışma takvimi ayarlarında artık kendiliğinden Tuzla'nınkini almıyor, kendi ayarıyla başlıyor (istenirse "Tuzla ile aynı" seçilebilir). Tuzla, Marina ve "Tümü" görünümünde hiçbir şey değişmedi.
+
 ## 0.66.0 (8 Aralık 2026)
 
 - Yönetim konsolunda yeni şube artık adım adım bir sihirbazla açılıyor: önce şubenin tipi (kafe ya da ev ve yaşam mağazası; market ve giyim yakında), sonra ülke ve dil (Türkiye ya da Kenya; para birimi ülkeden gelir), şubenin adı ve fiş başlığı, o tipe özel özellikler, sahiplik (kendi şubemiz ya da franchise), kasa ve ilk personel; son adımda her şey bir kez daha gösteriliyor. Eski kısa form "Hızlı ekle" adıyla aynı sayfada duruyor ve Türkiye'deki kafe şubesini eskisi gibi açıyor. Mağaza şubesinin özellikleri hem sihirbazda hem Şube ayarları'nda konu başlıklarına ayrıldı (satış ve ödeme, stok, iade ve müşteri, kampanya, sipariş ve teslimat); bugün çalışanlar ayrıca işaretli. Şube işlemleri sayfasında şubenin ülkesi, para birimi, iş türü, dili ve sahipliği, franchise şubede sahibin adı ve e-postası görünüyor. Kenya ve perakende şubelerin kasası kurulurken bu bilgileri alıyor; Tuzla ve Marina'da hiçbir şey değişmedi.

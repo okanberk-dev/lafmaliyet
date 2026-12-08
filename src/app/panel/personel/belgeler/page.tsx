@@ -13,6 +13,8 @@ import { listBranches } from "@/server/branches";
 import { getDb } from "@/server/db";
 import { listScopeStaff, listStaffDocs } from "@/server/staff-docs";
 import { photoStorage } from "@/server/storage/photos";
+import type { SubeTipi } from "@/lib/sube-tipi";
+import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { DocsBoard, type DocsPerson } from "./docs-board";
 
@@ -22,14 +24,15 @@ const DESCRIPTION = "Hijyen eğitimi, sağlık raporu ve SGK belgeleri; bitişe 
 const MORE =
   "Belgeyi türü, düzenlenme ve bitiş tarihiyle girin; PDF ya da fotoğraf eklenebilir (en çok 4 MB, yalnız yöneticiler açar). Bitişe 30 gün kala ve süresi dolunca zilde ve sabah e-postasında hatırlatılır; yenilenen belge ve ayrılan kişininki hatırlatılmaz.";
 
-function Header() {
+/** Başlık; `tip` seçili şubenin tipi (KP-10: yabancı şubede Maaşlar sekmesi yok), içerik yüklenince */
+function Header({ tip }: { tip?: SubeTipi | null } = {}) {
   return (
     <PageHeader
       path="/panel/personel/belgeler"
       title="Personel belgeleri"
       description={DESCRIPTION}
       more={MORE}
-      tabs={<SectionTabs section="giderler" current="/panel/personel/belgeler" role="admin" />}
+      tabs={<SectionTabs section="giderler" current="/panel/personel/belgeler" role="admin" tip={tip} />}
     />
   );
 }
@@ -51,6 +54,7 @@ export default function StaffDocsPage() {
 
 async function DocsContent() {
   await requireAdmin();
+  const tip = await seciliSubeTipi();
   const scope = await currentBranchScope();
   const db = getDb();
   const [people, docs, branches] = await Promise.all([listScopeStaff(db, scope), listStaffDocs(db, scope), listBranches()]);
@@ -65,7 +69,7 @@ async function DocsContent() {
   }));
   return (
     <>
-      <Header />
+      <Header tip={tip} />
       <DocsBoard people={persons} docs={docs} today={today} storage={photoStorage().available} />
     </>
   );

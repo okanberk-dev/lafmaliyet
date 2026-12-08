@@ -25,6 +25,7 @@ import { getDb, schema as s } from "@/server/db";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMonth, zOptText, type ActionResult } from "./util";
+import { ekranAcikOlmali } from "@/server/ekran-tipi";
 
 // Komisyon & hakediş (yalnız yönetici; docs/KOMISYON.md): kanalın ayına hakedişin geldiği gün ve tutar, kanalın
 // ekstresindeki satış ve not; kanalların ödeme süresi. Banka hesabı panele bağlı değil: hiçbir şey kendiliğinden
@@ -57,6 +58,7 @@ export type ChannelMonthInput = z.input<typeof monthInput>;
 export async function saveChannelMonth(input: ChannelMonthInput): Promise<ActionResult<{ previous: ChannelMonthInput; change: ChannelMonthChange }>> {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/komisyonlar");
     const data = monthInput.parse(input);
     const today = todayTR();
     if (data.month > today.slice(0, 7)) throw new UserError("Gelecek ay işaretlenemez");
@@ -115,6 +117,7 @@ export async function saveCommissionSettings(input: z.input<typeof settingsInput
   return attempt(async () => {
     const me = await requireAdmin();
     const data = settingsInput.parse(input);
+    await ekranAcikOlmali("/panel/komisyonlar", data.branchId ?? null);
     for (const [key, v] of Object.entries(data.channels)) {
       if (v && channelDef(key as (typeof CHANNEL_KEYS)[number]).kind === "meal" && v.payDays > MEAL_MAX_PAY_DAYS) {
         throw new UserError(`Yemek kartında ödeme süresi en çok ${MEAL_MAX_PAY_DAYS} gün olabilir (yönetmelik)`);

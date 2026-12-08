@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { FeatureOff } from "@/components/panel/feature-off";
 import { HashScroll } from "@/components/panel/hash-scroll";
@@ -64,6 +65,16 @@ const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
 async function CommissionContent({ searchParams }: { searchParams: PageProps<"/panel/komisyonlar">["searchParams"] }) {
   await requireAdmin();
   const sp = await searchParams;
+  // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  const kapali = await tipKapisi("/panel/komisyonlar", { admin: true });
+  if (kapali) {
+    return (
+      <>
+        <Header />
+        {kapali}
+      </>
+    );
+  }
   // Yemek kartı ve platformlar seçili şubede kullanılmıyorsa (şube özelliği; docs/SUBE.md › Şube özellikleri) rapor yok:
   // işletmenin faturaları ve hakedişi "Tümü"de ya da yemek kartı açık şubede görünür
   const view = await branchScope();

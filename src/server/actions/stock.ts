@@ -22,6 +22,7 @@ import { logActivity } from "./log";
 import { attempt, UserError, zMonth, zText } from "./util";
 import { assertMonthOpen } from "@/server/closed-period";
 import { lockLedgerForCount, staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
+import { ekranAcikOlmali } from "@/server/ekran-tipi";
 
 /**
  * Sayım sonuçlarını kaydeder. Personel de kullanabilir (bu ay; geçen ay yalnız ayın ilk 10 gününde: staffCountIssue; şubenin
@@ -39,6 +40,7 @@ import { lockLedgerForCount, staffSealedCountIssue } from "@/server/stok-defteri
 export async function saveStockCounts(month: string, entries: { ingredientId: number; qty: number | null; base?: number | null }[], branchId?: string | null) {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz"));
+    await ekranAcikOlmali("/panel/sayim", branchId ?? null);
     const m = zMonth.parse(month);
     // Personel bu ayı, geçen ayı yalnız ayın ilk 10 gününde değiştirir (sayim/logic.ts staffCountIssue)
     const monthIssue = staffCountIssue(me.role, m);
@@ -211,6 +213,7 @@ export async function saveStockExtras(
 ) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/sayim");
     const m = zMonth.parse(month);
     const data = z
       .array(z.object({ name: zText("Ad", 120), unit: zText("Birim", 20), qty: z.number().finite().min(0), unitPrice: z.number().finite().min(0) }))

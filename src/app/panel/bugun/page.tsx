@@ -17,6 +17,8 @@ import { loadStockAlert } from "@/server/data/stock-estimate";
 import { loadToday } from "@/server/data/today";
 import { safe } from "@/server/data/today-safe";
 import { todayShifts } from "@/server/vardiya/store";
+import { ekranTipteAcik } from "@/lib/sube-tipi";
+import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { DashboardPayments } from "../dashboard-payments";
 import { IcgoruKarti } from "../icgoruler-card";
@@ -66,16 +68,18 @@ async function TodayContent() {
   // Bugünün vardiyası (docs/VARDIYA.md): iki rolde, seçili şubenin planı; plan yoksa ya da okunamazsa satır yok
   // İçgörülerin kısa hâli (AI1-a, docs/ICGORULER.md) yalnız yöneticide (tutar taşır) ve yalnız kasa satırlarından çıkanlarla
   // (hesap motoru yüklenmez: Bugün hızlı açılsın); öteki içgörüler Genel bakış'ta
-  const [data, branchDay, stockAlert, shifts, icgoruler] = await Promise.all([
+  const [data, branchDay, stockAlert, shifts, icgoruler, tip] = await Promise.all([
     loadToday(user),
     can(user.role, "rapor.sube") ? safe(loadBranchDay()) : Promise.resolve(null),
     // Sürekli stoktan gelen satırda personele miktar yok (K9; ST1-5b)
     safe(loadStockAlert({ amounts: user.role === "admin" })),
     safe(todayShifts()),
     user.role === "admin" ? safe(loadIcgoruler()) : Promise.resolve(null),
+    // Seçili şubenin tipi (KP-10): perakende ya da yabancı şubede kapalı ekrana giden satır (sayım, Paraşüt, hammadde) yok
+    seciliSubeTipi(),
   ]);
   const now = data.facts.now;
-  const tasks = dayTasks(data.facts);
+  const tasks = dayTasks(data.facts).filter((t) => !t.href || ekranTipteAcik(t.href, tip));
   const summary = daySummary(tasks, data.reminders?.length ?? 0);
   // Tükenen ürünler sonda (satış tahmini 4 Kasım 2026'da kaldırıldı)
   const soldOut = soldOutLine(data.facts);

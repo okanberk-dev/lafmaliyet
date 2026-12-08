@@ -18,7 +18,7 @@
 
 import type { Role } from "./constants";
 import { ALL_BRANCHES, type BranchRow, type BranchScope, DEFAULT_BRANCH_ID } from "./branches";
-import { isTuruOf, ozellikBilgisi, PERAKENDE_OZELLIK_IDS, subeninKatalogu } from "./sube-tipi";
+import { isTuruOf, ozellikBilgisi, PERAKENDE_OZELLIK_IDS, type SubeTipi, subeninKatalogu } from "./sube-tipi";
 
 export type BranchFeature = (typeof BRANCH_FEATURE_IDS)[number];
 /**
@@ -185,6 +185,18 @@ export function featureInScope(feature: BranchFeature, scope: BranchScope, branc
   const b = branches.find((x) => x.id === scope);
   if (b && b.kind !== "fiziksel") return CHANNEL_FEATURES.includes(feature) && featureBranches(branches, feature).length > 0;
   return Boolean(b?.active && hasFeature(b, feature));
+}
+
+/**
+ * Seçili kapsamın şube tipi (KP-10; ekranların tip koşulu, src/lib/sube-tipi.ts TIPLI_EKRANLAR): yalnız TEK fiziksel şube
+ * seçiliyken o şubenin iş türü, sektörü ve ülkesi. "Tümü"de, online kanalda ve kütükte olmayan kapsamda null: ekranlar
+ * tipe göre süzülmez (bugünkü gibi)
+ */
+export function kapsamSubeTipi(scope: BranchScope, branches: readonly FeatureBranch[]): SubeTipi | null {
+  if (scope === ALL_BRANCHES) return null;
+  const b = branches.find((x) => x.id === scope);
+  if (!b || b.kind !== "fiziksel") return null;
+  return { businessType: b.businessType ?? null, sector: b.sector ?? null, country: b.country ?? null };
 }
 
 /**

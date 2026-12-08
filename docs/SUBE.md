@@ -522,6 +522,60 @@ veri). Kurallar saf dosyada (`src/lib/branch-features.ts`), okuma `src/server/br
   verisiyle tahmin eder. Komisyon kanallarının ödeme süreleri 25 Kasım 2026'dan beri şube başına (aşağıda,
   Şube başına ayarlar; varsayılan "Tuzla ile aynı").
 
+## Şube tipine göre ekranlar (9 Aralık 2026)
+
+Şubenin tipi (iş türü ve ülkesi; [Yeni şube: sihirbaz](#yeni-şube-sihirbaz-8-aralık-2026)) panelde hangi ekranların
+görüneceğini belirler (KP-10). Kural tek kayıtta: `src/lib/sube-tipi.ts` › `TIPLI_EKRANLAR`. İki ayrı koşul var: **iş
+türü** (kafeye özel ekranlar perakende şubede kapalı) ve **ülke** (Türkiye'ye özel ekranlar ülkesi Türkiye olmayan
+şubede kapalı). Koşul yalnız **tek şube seçiliyken** ve o şubenin tipi tutmuyorsa çalışır. "Tümü", online kanal ve kafe
+Türkiye şubeleri (Tuzla, Marina) bugünkü gibi: hiçbir ekran kapanmaz (`tests/is-turu-ekranlari.test.ts` menü ağacını,
+alt menüyü, komut paletini ve sekmeleri PR öncesinin değeriyle sabitler). Yeni özellik kimliği eklenmedi, şubelerin
+özellik verisi değişmedi; özelliğe bağlı ekranların kuralı ([Şube özellikleri](#şube-özellikleri-25-kasım-2026)) aynen
+sürer.
+
+| Ekran | Perakende şubede | Ülkesi Türkiye olmayan şubede |
+| --- | --- | --- |
+| Siparişler, Karaoke (ve Doluluk), Site menüsü | Kapalı | Açık (özelliğe ve site bağına göre) |
+| Hammaddeler (fatura okuma ve fiyat onayı dahil), Reçete defteri | Kapalı | Açık |
+| Stok sayımı (Eldeki stok, Mal girişi, Geçmiş dönem, Tahmini stok dahil), Tutarlılık, Kaçak raporu | Kapalı | Açık |
+| Komisyon & hakediş (yemek kartı ve paket servis platformları) | Kapalı | Kapalı |
+| Paraşüt (fatura okuma ve ürün bağlantıları dahil) | Açık | Kapalı |
+| Maaşlar (bordro ve SGK oranları; Personel belgeleri ve avanslar açık kalır) | Açık | Kapalı |
+| Nakit planı (KDV ve SGK ödemeleri üstünde; Ödemeler açık kalır) | Açık | Kapalı |
+| Bugün, Kasa raporu, Satışlar, Giderler, Faturalar (elle), Vardiya, Kontrol listeleri, Zayi & ikram, Kullanıcılar, Şube ayarları ve öbürleri | Açık | Açık |
+
+- **Karar: Stok sayımı perakendede kapalı, Zayi & ikram açık.** Sayım, eldeki stok, mal girişi ve tahmini stok tümüyle
+  hammadde üstünde (`stock_counts`, `stock_ledger_moves` hammaddeye bağlı); perakende şubede sayılacak hammadde yok,
+  mağazanın stoğu kasada tutulur (KP-16). Zayi & ikram ürün ya da hammadde kaydıdır ve ikram perakendede de olur: açık
+  kalır (Stok grubunda tek ekran kalınca grup doğrudan Zayi & ikram'a bağlanır, sekmesi çizilmez).
+- **Menü**: kenar çubuğu, telefonun çekmecesi, alt menü, komut paleti ve bölüm sekmeleri (Maaşlar, Nakit planı, Sayım,
+  Tutarlılık, Kaçak) kapalı ekranı göstermez. Perakende şubede "Kafe" grubunun adı **Mağaza**; personelin alt menüsünde
+  Siparişler, Karaoke ve Reçeteler yerine Zayi, Kontrol ve Vardiya. Bugün'ün kapalı ekrana giden satırları (ay sonu
+  sayımı, Paraşüt ürün bağlantıları, fiyatsız hammadde) da yok.
+- **Adresle açılırsa** ekran "Hammaddeler bu şubede kullanılmıyor" der ve açık olduğu şubelerin düğmelerini verir
+  (`src/components/panel/tip-kapisi.tsx`, `FeatureOff`).
+- **Eylemler sunucuda reddedilir**: kapalı ekranın veri yazan eylemleri (hammadde, fiyat onayı, reçete önerisi, sayım,
+  mal girişi, stok defteri, tutarlılık, Paraşüt ve fatura okuma, maaş, nakit planı, komisyon) o şube seçiliyken
+  "… bu şubede kullanılmıyor" döner (`src/server/ekran-tipi.ts` › `ekranAcikOlmali`). Formun şubesini gönderen eylem
+  (sayım, Şube ayarları'nın komisyon kartı) o şubenin tipine bakar. Onaylar'ın reçete incelemesi ve sabit giderler
+  korunmaz: ekranları her şubede açık.
+- **Kasa raporunun WhatsApp metni** ("WhatsApp ile gönder", "Metni kopyala") ülkesi Türkiye olmayan şubede yok (Türkçe
+  kasa metni; `TIPLI_BOLUMLER`).
+- **Şube ayarları** (`/panel/subeler/[id]`): şubenin tipine göre ilgisiz kartlar gizlenir (`TIPLI_AYAR_KARTLARI`).
+  Ülkesi Türkiye olmayan şubede Paraşüt hesabı, yazarkasa türü (Pavo, TokenX, Beko), paket servis platformları ve
+  komisyon kanalları; perakende şubede paket servis, komisyon, faturayla stok girişi ve stok defteri kipi yok. Kafe
+  Türkiye şubesinde sayfa bugünkü gibi.
+- **Örtük Tuzla bağı yalnız kafe Türkiye şubesinde** (`varsayilanSubeyeOrtukBaglanir`, `src/lib/branch-settings/rules.ts`
+  › `settingMode`): ülkesi Türkiye olmayan ya da perakende şube Paraşüt hesabı, komisyon kanalları, eski kasa ay yedeği
+  ve çalışma takvimi gruplarında satırı yokken **kendi** değeriyle başlar (takvim ayda 30 gün ve 20:00, komisyon
+  varsayılan süreler, ay yedeği kapalı); Tuzla'nın değerini okumaz, Tuzla'nın kartında "bu ayarı kullananlar" arasında
+  sayılmaz. İsterse Şube ayarları'ndan elle "Tuzla ile aynı" seçilir. Yabancı şube Paraşüt hesabı açmaz (hesap
+  listesinde yok, eşitlenmez); perakende Türkiye şubesi kendi hesabıyla başlar, bağlanana kadar eşitlenmez. Yeni kafe
+  Türkiye şubesi bugünkü gibi Tuzla'ya örtük bağlıdır.
+- Açık kalan, tipe göre süzülmeyenler (sonraki iş): Ürünler & kârlılık, Fiyatlar ve Analiz & senaryo (kafenin reçeteli
+  ürünleri; perakende kataloğu gelince), Onaylar'ın reçete ve fiyat bölümleri, Ayarlar'ın KDV oranları ve muhasebe
+  paketi (firma geneli), kasa raporunun yazarkasa Z fotoğrafı, sesli asistan, komut paletinin kayıt araması.
+
 ## Açılış saatleri (4 Aralık 2026)
 
 Şube sayfasında (yalnız yönetici, yalnız **siteye bağlı** şubede: şube özelliği `site`) **Açılış saatleri** kartı: yedi gün,
@@ -575,7 +629,10 @@ yazma `src/server/branch-settings.ts`.
   `modposAyYedegi`, `acikGun`) okur, ama yalnız kaydın sahibi şube: alıcılar Tuzla'nın, çalışan listesi Marina'nın. "Aynı" sunulan
   grupta öbür şubeler örtük olarak Tuzla'ya bağlı başlar (bugünkü tek liste). Kasa raporu alıcılarında bu örtük bağ yalnız
   geçişte var olan Marina'da sürer (`implicitLinkFor`): sonradan açılan şube satırı yokken kendi boş listesiyle başlar, raporu
-  Tuzla'nın ya da ortamın alıcılarına gitmez, e-posta gönderilmez ve kart "Bu şubenin alıcısı yok" der (0.54.2). Kayıt yoksa ortamın alıcıları
+  Tuzla'nın ya da ortamın alıcılarına gitmez, e-posta gönderilmez ve kart "Bu şubenin alıcısı yok" der (0.54.2). Öbür
+  gruplarda (Paraşüt hesabı, komisyon kanalları, eski kasa ay yedeği, çalışma takvimi) örtük bağ yalnız kafe Türkiye
+  şubesinde: ülkesi Türkiye olmayan ya da perakende şube satırı yokken kendi değeriyle başlar ([Şube tipine göre
+  ekranlar](#şube-tipine-göre-ekranlar-9-aralık-2026)). Kayıt yoksa ortamın alıcıları
   (`CASH_REPORT_RECIPIENTS`; yalnız Tuzla'nın ve ona bağlı şubelerin). İlk kayıtta satır yazılır, eski kayıt bırakılır (geri dönüş güvenli).
 - **Okuyanlar şubeyi verir** (`loadCashSettings(şube)`; şubesiz çağrı kalmadı, `tests/branch-settings.test.ts`): kasa
   raporu e-postası raporun şubesinin alıcılarına, deneme e-postası kartın şubesininkine, WhatsApp metni raporun şubesinin

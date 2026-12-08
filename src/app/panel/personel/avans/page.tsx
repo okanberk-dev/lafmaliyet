@@ -13,6 +13,8 @@ import { listBranches } from "@/server/branches";
 import { loadModel } from "@/server/data/dataset";
 import { getDb } from "@/server/db";
 import { listAdvances } from "@/server/staff-advances";
+import type { SubeTipi } from "@/lib/sube-tipi";
+import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { AdvanceBoard, type AdvancePerson } from "./advance-board";
 
@@ -22,14 +24,15 @@ const DESCRIPTION = "Verilen avanslar, maaştan düşülenler ve kişi başı ka
 const MORE =
   "Avans verince 'Avans ver', maaştan düşünce 'Maaştan düş' ile yazın. Avans gider değildir (maaşın erken ödenen parçası), ayrıca gider yazılmaz. 'Bu ay ele geçecek' = net maaş + ek ödeme − bu ay maaştan düşülen. Avansı kasadan verdiyseniz Kasa raporu'na 'Teslim' olarak da girin.";
 
-function Header() {
+/** Başlık; `tip` seçili şubenin tipi (KP-10: yabancı şubede Maaşlar sekmesi yok), içerik yüklenince */
+function Header({ tip }: { tip?: SubeTipi | null } = {}) {
   return (
     <PageHeader
       path="/panel/personel/avans"
       title="Personel avansları"
       description={DESCRIPTION}
       more={MORE}
-      tabs={<SectionTabs section="giderler" current="/panel/personel/avans" role="admin" />}
+      tabs={<SectionTabs section="giderler" current="/panel/personel/avans" role="admin" tip={tip} />}
     />
   );
 }
@@ -51,6 +54,7 @@ export default function StaffAdvancePage() {
 
 async function AdvanceContent() {
   await requireAdmin();
+  const tip = await seciliSubeTipi();
   const scope = await currentBranchScope();
   // Maaşlar'la aynı model: kişiler seçili şubenin, net maaş bu ayın (maaş değişikliği aydan itibaren)
   const [model, rows, branches] = await Promise.all([loadModel(), listAdvances(getDb(), scope), listBranches()]);
@@ -68,7 +72,7 @@ async function AdvanceContent() {
   }));
   return (
     <>
-      <Header />
+      <Header tip={tip} />
       <AdvanceBoard people={people} rows={rows} today={today} />
     </>
   );

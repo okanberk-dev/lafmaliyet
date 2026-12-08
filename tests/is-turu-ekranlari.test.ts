@@ -1,0 +1,393 @@
+// Şube tipine göre ekranlar ve örtük Tuzla bağı (KP-10; docs/SUBE.md › Şube tipine göre ekranlar):
+//
+// sabit      Tuzla, Marina ve "Tümü" (kafe, TR) için menü ağacı, alt menü, komut paleti ve bölüm sekmeleri PR öncesiyle
+//            AYNI: beklenen değer bu dalın tabanında üretildi (tests/fixtures/kp10-kafe-menu.golden.json). Şube satırı
+//            profilli de (TR, kafe) profilsiz de (eski okuyucu) aynı ağacı verir.
+// perakende  Kenya perakende şubesi (ev ve yaşam, KE) seçiliyken beklenen ağaç; kafeye ve Türkiye'ye özel ekranlar yok.
+// birleşim   Kafe TR dışı (yalnız Türkiye ekranları kapalı) ve perakende TR (yalnız kafe ekranları kapalı).
+// kapı       Gizli ekranın sayfası tipKapisi'yle "Bu şubede kullanılmıyor" der; eylemleri ekranAcikOlmali ile reddeder.
+// ayarlar    Şube ayarları kartları: kafe TR'de hepsi (sayfa PR öncesiyle aynı), yabancı ve perakende şubede ilgisizler yok.
+// bağ        Yeni TR kafe şubesi bugünkü gibi Tuzla'ya örtük bağlı; KE ya da perakende şube bağsız (kendi değeri), elle
+//            bağlanabilir. Boş değer her grupta güvenli (takvim, komisyon, eski kasa, Paraşüt hesabı).
+//
+// Çalıştırma: npx tsx --test tests/is-turu-ekranlari.test.ts
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import { bottomNavFor, NAV_FOOTER, NAV_GROUPS, navTreeFor, screenFeatureOn, SECTION_TABS, sectionTabsFor, withSpares } from "../src/components/panel/nav";
+import { BRANCH_FEATURE_IDS, featureInScope, kapsamSubeTipi } from "../src/lib/branch-features";
+import { CALENDAR_GROUP, COMMISSION_GROUP, MODPOS_GROUP, PARASUT_GROUP } from "../src/lib/branch-settings/groups";
+import { settingDependents, settingLinkError, settingLinkTargets, settingMode, settingSource } from "../src/lib/branch-settings/rules";
+import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
+import { CASH_EVENING_HOUR } from "../src/lib/cash-report";
+import { effectiveSettings } from "../src/lib/commission/report";
+import { DEFAULT_SETTINGS } from "../src/lib/constants";
+import { parasutAccounts } from "../src/lib/parasut/accounts";
+import {
+  ayarKartiTipteAcik,
+  bolumTipteAcik,
+  ekranTipteAcik,
+  TIPLI_AYAR_KARTLARI,
+  TIPLI_EKRANLAR,
+  tipliEkran,
+  type SubeTipi,
+  type TipliAyarKarti,
+  varsayilanSubeyeOrtukBaglanir,
+} from "../src/lib/sube-tipi";
+
+const root = join(__dirname, "..");
+const read = (p: string) => readFileSync(join(root, p), "utf8");
+
+const ROLES = ["admin", "manager", "staff"] as const;
+
+const tuzla: BranchRow = { id: "tuzla", name: "Tuzla", kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 0, features: ["karaoke", "siparis", "garson", "yemek_karti", "site"] };
+const marina: BranchRow = { id: "marina", name: "Marina", kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 1, features: ["siparis", "garson", "yemek_karti", "site"] };
+const online: BranchRow = { id: "online", name: "laffogato.net", kind: "online", posSource: "yok", active: true, openedOn: null, sortOrder: 2 };
+/** Göçten sonra listBranches'in verdiği profil (Tuzla ve Marina: TR, TRY, kafe, tr, kendi) */
+const profilli = (b: BranchRow): BranchRow => ({ ...b, country: "TR", currency: "TRY", businessType: "kafe", sector: null, locale: "tr", ownership: "kendi" });
+
+const nairobi: BranchRow = {
+  id: "nairobi",
+  name: "Nairobi",
+  kind: "fiziksel",
+  posSource: "asilpos",
+  active: true,
+  openedOn: null,
+  sortOrder: 4,
+  features: ["barkod", "varyant", "stok", "iade", "mobilpara"],
+  country: "KE",
+  currency: "KES",
+  businessType: "perakende",
+  sector: "ev_yasam",
+  locale: "en",
+};
+const mombasa: BranchRow = { ...profilli({ ...marina, id: "mombasa", name: "Mombasa Kafe", sortOrder: 5, features: ["yemek_karti"] }), country: "KE", currency: "KES", locale: "en" };
+const izmir: BranchRow = { ...profilli({ ...marina, id: "izmir", name: "İzmir Mağaza", sortOrder: 6, features: ["barkod", "stok"] }), businessType: "perakende", sector: "ev_yasam" };
+const bodrum: BranchRow = profilli({ ...marina, id: "bodrum", name: "Bodrum", sortOrder: 3, features: ["yemek_karti"] });
+
+const tree = (n: ReturnType<typeof navTreeFor>) => n.map((x) => ({ id: x.id, label: x.label, href: x.href ?? null, children: x.children?.map((c) => ({ id: c.id, label: c.label, href: c.href })) ?? null }));
+const short = (n: ReturnType<typeof navTreeFor>) => n.map((x) => (x.children ? `${x.id}:${x.label}[${x.children.map((c) => c.id).join(",")}]` : `${x.id}:${x.label}`));
+
+/** Kenar çubuğunun yaptığını yapar (sidebar.tsx): kapsamın özellikleri ve tek şube seçiliyken şubenin tipi */
+function menuOf(scope: string, branches: readonly BranchRow[], role: (typeof ROLES)[number]) {
+  const features = BRANCH_FEATURE_IDS.filter((f) => featureInScope(f, scope, branches));
+  const tip = kapsamSubeTipi(scope, branches);
+  const allowed = (i: { roles: readonly string[]; href: string }) => i.roles.includes(role) && screenFeatureOn(i.href, features, tip);
+  return {
+    features,
+    tree: tree(navTreeFor(role, features, tip)),
+    bottom: [false, true].map((assistant) => bottomNavFor(role, { assistant, features, tip }).map((i) => i.id + "|" + (i.href ?? ""))),
+    palette: [...NAV_GROUPS.flatMap((g) => g.items.filter(allowed)), ...NAV_FOOTER.filter(allowed)].map((i) => i.href),
+    tabs: Object.fromEntries(Object.keys(SECTION_TABS).map((s) => [s, sectionTabsFor(s as keyof typeof SECTION_TABS, role, tip).map((t) => t.href)])),
+  };
+}
+
+const GOLDEN = JSON.parse(read("tests/fixtures/kp10-kafe-menu.golden.json")) as Record<string, ReturnType<typeof menuOf>>;
+
+test("sabit: Tuzla, Marina ve Tümü'nün menüsü (ağaç, alt menü, palet, sekmeler) PR öncesiyle aynı", () => {
+  const setler: [string, BranchRow[]][] = [
+    ["profilsiz", [tuzla, marina, online]],
+    ["profilli", [tuzla, marina, online].map(profilli)],
+    // Kütükte perakende ve yabancı şube varken de Tuzla, Marina ve Tümü'nün menüsü değişmez
+    ["yeni şubelerle", [...[tuzla, marina, online].map(profilli), nairobi, mombasa, izmir]],
+  ];
+  for (const [ad, branches] of setler) {
+    for (const scope of ["tuzla", "marina", ALL_BRANCHES]) {
+      for (const role of ROLES) {
+        const key = `${scope}:${role}`;
+        assert.ok(GOLDEN[key], `taban değeri var: ${key}`);
+        // Yeni şubelerle "Tümü"nün özellik listesine perakende kimlikleri eklenir (menüde karşılığı yok); menü aynı
+        const { features, ...menu } = menuOf(scope, branches, role);
+        const { features: tabanOzellik, ...taban } = GOLDEN[key];
+        assert.deepEqual(menu, taban, `${ad} · ${key}`);
+        assert.deepEqual(features.filter((f) => tabanOzellik.includes(f)), tabanOzellik, `${ad} · ${key}: kafe özellikleri`);
+        if (ad !== "yeni şubelerle") assert.deepEqual(features, tabanOzellik, `${ad} · ${key}: özellikler`);
+      }
+    }
+  }
+  // Yeni TR kafe şubesi de (Bodrum) kafenin ağacını görür: yalnız özellikleri farkı (karaoke, sipariş kapalı) var
+  const bodrumAgac = menuOf("bodrum", [...[tuzla, marina].map(profilli), bodrum], "admin").tree;
+  assert.deepEqual(bodrumAgac, menuOf("bodrum", [tuzla, marina, { ...bodrum, country: undefined, businessType: undefined }], "admin").tree, "profil TR kafe ile profilsiz aynı");
+});
+
+test("sabit: tip verilmeyen çağrılar (Yardım, asistanın ekran listesi) bugünkü gibi", () => {
+  for (const role of ROLES) assert.deepEqual(tree(navTreeFor(role)), tree(navTreeFor(role, undefined, null)), role);
+  for (const e of TIPLI_EKRANLAR) {
+    assert.equal(ekranTipteAcik(e.href, null), true, `Tümü: ${e.href}`);
+    assert.equal(ekranTipteAcik(e.href, { country: "TR", businessType: "kafe" }), true, `kafe TR: ${e.href}`);
+    assert.equal(ekranTipteAcik(e.href, {}), true, `profilsiz: ${e.href}`);
+  }
+  assert.equal(kapsamSubeTipi(ALL_BRANCHES, [nairobi]), null, "Tümü'de tip yok");
+  assert.equal(kapsamSubeTipi("online", [online, nairobi]), null, "online kanalda tip yok");
+  assert.equal(kapsamSubeTipi("yok", [nairobi]), null, "kütükte olmayan kapsam");
+  assert.deepEqual(kapsamSubeTipi("nairobi", [nairobi]), { businessType: "perakende", sector: "ev_yasam", country: "KE" });
+});
+
+test("perakende KE: beklenen menü ağacı ve alt menü", () => {
+  const branches = [...[tuzla, marina, online].map(profilli), nairobi];
+  assert.deepEqual(short(navTreeFor("admin", menuOf("nairobi", branches, "admin").features, kapsamSubeTipi("nairobi", branches))), [
+    "genel:Genel bakış",
+    "bugun:Bugün",
+    "onaylar:Onaylar",
+    "kasa:Kasa raporu",
+    "vardiya:Vardiya ayarlama",
+    "kafe:Mağaza[kontrol-listeleri,hatirlaticilarim-yonetici]",
+    "menu:Menü[urunler,fiyatlar]",
+    "stok:Zayi & ikram",
+    "satis:Satış[satislar,analiz]",
+    "alis:Alış & gider[faturalar,tedarikciler,giderler]",
+    "finans:Kâr & ödemeler[gelir-gider,hatirlaticilar]",
+    "raporlar:Raporlar[rapor-subeler,rapor-iscilik,rapor-kayip]",
+    "ayarlar:Ayarlar[genel-ayarlar,kullanicilar,subeler]",
+    "yardim:Yardım",
+  ]);
+  const tip = kapsamSubeTipi("nairobi", branches);
+  const f = menuOf("nairobi", branches, "staff").features;
+  assert.deepEqual(short(navTreeFor("manager", f, tip)), [
+    "bugun:Bugün",
+    "onaylar:Onaylar",
+    "kasa:Kasa raporu",
+    "vardiya:Vardiya ayarlama",
+    "kontrol:Kontrol listeleri",
+    "stok:Zayi & ikram",
+    "raporlar:İşçilik / ciro",
+    "hatirlaticilarim:Hatırlatıcılarım",
+    "yardim-personel:Yardım",
+  ]);
+  assert.deepEqual(short(navTreeFor("staff", f, tip)), [
+    "bugun:Bugün",
+    "kasa:Kasa raporu",
+    "vardiya:Vardiya",
+    "kontrol:Kontrol listeleri",
+    "stok:Zayi & ikram",
+    "hatirlaticilarim:Hatırlatıcılarım",
+    "yardim-personel:Yardım",
+  ]);
+  // Alt menü beş hücre kalır: Siparişler, Karaoke ve Reçeteler yerine Zayi, Kontrol ve Vardiya
+  assert.deepEqual(menuOf("nairobi", branches, "staff").bottom[0], ["bugun|/panel/bugun", "zayi|/panel/zayi", "kontrol|/panel/kontrol", "kasa|/panel/kasa", "vardiya|/panel/vardiya"]);
+  assert.deepEqual(menuOf("nairobi", branches, "manager").bottom[0], ["bugun|/panel/bugun", "kontrol|/panel/kontrol", "onaylar|/panel/onaylar", "kasa|/panel/kasa", "zayi|/panel/zayi"]);
+  assert.deepEqual(menuOf("nairobi", branches, "admin").bottom[0], ["genel|/panel", "bugun|/panel/bugun", "kasa|/panel/kasa", "odemeler|/panel/hatirlaticilar", "menu|"]);
+  // Komut paleti: kafeye ve Türkiye'ye özel kayıtlar yok
+  const palette = menuOf("nairobi", branches, "admin").palette;
+  for (const href of ["/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/tutarlilik", "/panel/komisyonlar", "/panel/urunler/site", "/panel/parasut", "/panel/parasut#urun-baglantilari", "/panel/personel", "/panel/personel#sgk-oranlari", "/panel/hatirlaticilar/nakit", "/panel/raporlar/kacak", "/panel/siparisler", "/panel/karaoke", "/panel/karaoke/doluluk"]) {
+    assert.equal(palette.includes(href), false, `palette yok: ${href}`);
+  }
+  for (const href of ["/panel", "/panel/bugun", "/panel/kasa", "/panel/satislar", "/panel/giderler", "/panel/faturalar", "/panel/vardiya", "/panel/kontrol", "/panel/kullanicilar", "/panel/subeler", "/panel/zayi", "/panel/personel/belgeler", "/panel/personel/avans", "/panel/urunler"]) {
+    assert.equal(palette.includes(href), true, `palette var: ${href}`);
+  }
+  // Sekmeler: Maaşlar, Nakit planı, Sayım, Tutarlılık ve Kaçak yok; tek kalan sekme çizilmez
+  assert.deepEqual(menuOf("nairobi", branches, "admin").tabs, {
+    giderler: ["/panel/giderler", "/panel/harcamalar", "/panel/personel/belgeler", "/panel/personel/avans"],
+    stok: [],
+    raporlar: ["/panel/raporlar", "/panel/raporlar/iscilik", "/panel/raporlar/kayip"],
+    odeme: [],
+  });
+});
+
+test("birleşim: kafe TR dışı yalnız Türkiye ekranlarını, perakende TR yalnız kafe ekranlarını kapatır", () => {
+  const branches = [...[tuzla, marina].map(profilli), mombasa, izmir];
+  const turkiye = ["/panel/parasut", "/panel/personel", "/panel/hatirlaticilar/nakit", "/panel/komisyonlar"];
+  const kafe = ["/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/tutarlilik", "/panel/raporlar/kacak", "/panel/urunler/site", "/panel/siparisler", "/panel/karaoke", "/panel/komisyonlar"];
+  const kapali = (id: string) => TIPLI_EKRANLAR.filter((e) => !ekranTipteAcik(e.href, kapsamSubeTipi(id, branches))).map((e) => e.href).sort();
+  assert.deepEqual(kapali("mombasa"), [...turkiye].sort(), "kafe KE");
+  assert.deepEqual(kapali("izmir"), [...kafe].sort(), "perakende TR");
+  assert.deepEqual(kapali("nairobi"), [], "kütükte yoksa tip yok");
+  assert.deepEqual(kapali("tuzla"), [], "Tuzla");
+  // Kafe KE: hammadde, reçete, sayım açık; Maaşlar kapalı ama Personel belgeleri ve avanslar açık
+  const t = kapsamSubeTipi("mombasa", branches);
+  assert.equal(screenFeatureOn("/panel/hammaddeler", undefined, t), true);
+  assert.equal(screenFeatureOn("/panel/personel#sgk-oranlari", undefined, t), false);
+  assert.equal(screenFeatureOn("/panel/personel/belgeler", undefined, t), true);
+  assert.equal(screenFeatureOn("/panel/personel/avans", undefined, t), true);
+  assert.equal(screenFeatureOn("/panel/parasut?durum=bekleyen", undefined, t), false, "sorgulu adres");
+  assert.equal(screenFeatureOn("/panel/hatirlaticilar", undefined, t), true, "Ödemeler açık, Nakit planı kapalı");
+  assert.equal(screenFeatureOn("/panel/hatirlaticilar/nakit", undefined, t), false);
+  // Perakende TR: Paraşüt, Maaşlar, Nakit planı açık; Kafe grubunun adı Mağaza
+  const p = kapsamSubeTipi("izmir", branches);
+  for (const href of ["/panel/parasut", "/panel/personel", "/panel/hatirlaticilar/nakit"]) assert.equal(screenFeatureOn(href, undefined, p), true, href);
+  assert.equal(navTreeFor("admin", [], p).find((n) => n.id === "kafe")?.label, "Mağaza");
+  assert.equal(navTreeFor("admin", [], t).find((n) => n.id === "kafe")?.label, "Kafe", "kafe KE'de Kafe");
+  // Alt sayfa en uzun kayıtla eşleşir: Stok sayımı'nın alt ekranları sayımla birlikte kapalı
+  assert.equal(tipliEkran("/panel/sayim/eldeki")?.href, "/panel/sayim");
+  assert.equal(tipliEkran("/panel/personel/avans"), undefined, "Maaşlar tam adres");
+  assert.equal(tipliEkran("/panel/urunler"), undefined, "Ürünler tipe bağlı değil");
+});
+
+test("alt menü yedekleri: kafe şubesinde bugünkü gibi, kapalı yedek sıraya girmez", () => {
+  const items = [
+    { id: "a", label: "A", icon: (() => null) as never, href: "/panel/receteler" },
+    { id: "b", label: "B", icon: (() => null) as never, href: "/panel/kasa" },
+  ];
+  const spares = [
+    { id: "s", label: "S", icon: (() => null) as never, href: "/panel/sayim" },
+    { id: "z", label: "Z", icon: (() => null) as never, href: "/panel/zayi" },
+  ];
+  assert.deepEqual(withSpares(items, spares, [], null).map((i) => i.id), ["a", "b"], "tip yok: süzme yok");
+  assert.deepEqual(withSpares(items, spares, [], { businessType: "perakende", country: "KE" }).map((i) => i.id), ["z", "b"], "Sayım kapalı yedek atlandı");
+});
+
+test("kapı: gizli ekranın sayfası tipKapisi'yle, eylemleri ekranAcikOlmali ile korunur", () => {
+  const sayfalar: [string, string][] = [
+    ["src/app/panel/hammaddeler/page.tsx", "/panel/hammaddeler"],
+    ["src/app/panel/receteler/page.tsx", "/panel/receteler"],
+    ["src/app/panel/sayim/page.tsx", "/panel/sayim"],
+    ["src/app/panel/sayim/eldeki/page.tsx", "/panel/sayim/eldeki"],
+    ["src/app/panel/sayim/gecmis-donem/page.tsx", "/panel/sayim/gecmis-donem"],
+    ["src/app/panel/sayim/mal-girisi/page.tsx", "/panel/sayim/mal-girisi"],
+    ["src/app/panel/sayim/tahmini/page.tsx", "/panel/sayim/tahmini"],
+    ["src/app/panel/tutarlilik/page.tsx", "/panel/tutarlilik"],
+    ["src/app/panel/raporlar/kacak/page.tsx", "/panel/raporlar/kacak"],
+    ["src/app/panel/komisyonlar/page.tsx", "/panel/komisyonlar"],
+    ["src/app/panel/parasut/page.tsx", "/panel/parasut"],
+    ["src/app/panel/personel/page.tsx", "/panel/personel"],
+    ["src/app/panel/hatirlaticilar/nakit/page.tsx", "/panel/hatirlaticilar/nakit"],
+  ];
+  for (const [file, href] of sayfalar) {
+    assert.ok(read(file).includes(`tipKapisi("${href}"`), `${file} kapıyı çağırır`);
+    assert.ok(tipliEkran(href), `${href} kayıtta`);
+  }
+  // Kayıttaki her ekranın ya kendi kapısı var ya da özelliğe / site bağına bağlı (zaten "Bu şubede kullanılmıyor" der)
+  const ozellikli = ["/panel/siparisler", "/panel/karaoke", "/panel/urunler/site"];
+  for (const e of TIPLI_EKRANLAR) assert.ok(ozellikli.includes(e.href) || sayfalar.some(([, h]) => h === e.href), `${e.href} kapılı`);
+  assert.ok(read("src/app/panel/urunler/site/page.tsx").includes("siteScopeVisible"), "site menüsü sitesiz şubede yönlenir");
+
+  const eylemler: [string, string, number][] = [
+    ["src/server/actions/ingredients.ts", "/panel/hammaddeler", 5],
+    ["src/server/actions/price-holds.ts", "/panel/hammaddeler", 3],
+    ["src/server/actions/recipe-requests.ts", "/panel/receteler", 4],
+    ["src/server/actions/stock.ts", "/panel/sayim", 2],
+    ["src/server/actions/stok-girisi.ts", "/panel/sayim/mal-girisi", 3],
+    ["src/server/actions/stock-estimate.ts", "/panel/sayim/tahmini", 2],
+    ["src/server/actions/stok-defteri.ts", "/panel/sayim/eldeki", 8],
+    ["src/server/actions/consistency.ts", "/panel/tutarlilik", 5],
+    ["src/server/actions/parasut.ts", "/panel/parasut", 18],
+    ["src/server/actions/invoice-readings.ts", "/panel/parasut", 2],
+    ["src/server/actions/cash-plan.ts", "/panel/hatirlaticilar/nakit", 2],
+    ["src/server/actions/commission.ts", "/panel/komisyonlar", 2],
+    ["src/server/actions/costs.ts", "/panel/personel", 4],
+  ];
+  for (const [file, href, n] of eylemler) {
+    const src = read(file);
+    assert.equal(src.split(`await ekranAcikOlmali("${href}"`).length - 1, n, `${file}: ${n} eylem`);
+    // Ret attempt'in içinde: UserError kullanıcıya metin olarak döner (fırlatılmış hata değil)
+    for (const m of src.matchAll(/export async function (\w+)[\s\S]*?(?=\nexport |$)/g)) {
+      const body = m[0];
+      const at = body.indexOf("await ekranAcikOlmali(");
+      if (at >= 0) assert.ok(body.indexOf("return attempt(") >= 0 && body.indexOf("return attempt(") < at, `${file} › ${m[1]}: ret attempt içinde`);
+    }
+  }
+  // Onaylar'ın reçete incelemesi (yönetici, Onaylar ekranı) ve sabit giderler korunmaz: ekranları her şubede açık
+  const recete = read("src/server/actions/recipe-requests.ts");
+  for (const fn of ["reviewRecipeChange", "approveNewProduct"]) {
+    const body = recete.slice(recete.indexOf(`export async function ${fn}`)).split("\nexport ")[0];
+    assert.equal(body.includes("ekranAcikOlmali"), false, fn);
+  }
+  const costs = read("src/server/actions/costs.ts");
+  for (const fn of ["saveFixedExpense", "endFixedExpense", "deleteFixedExpense", "saveInvestment"]) {
+    const body = costs.slice(costs.indexOf(`export async function ${fn}`)).split("\nexport ")[0];
+    assert.equal(body.includes("ekranAcikOlmali"), false, fn);
+  }
+  // Bugün'ün satırları tipe göre süzülür (sayım, Paraşüt bağlantısı, fiyatsız hammadde)
+  assert.match(read("src/app/panel/bugun/page.tsx"), /dayTasks\(data\.facts\)\.filter\(\(t\) => !t\.href \|\| ekranTipteAcik\(t\.href, tip\)\)/);
+  // Kenar çubuğu tipi kapsamdan alır ve ağaca, palete ve alt menüye verir
+  const sidebar = read("src/components/panel/sidebar.tsx");
+  assert.match(sidebar, /const tip = branch \? kapsamSubeTipi\(branch\.scope, branch\.branches\) : null;/);
+  assert.match(sidebar, /navTreeFor\(user\.role, features, tip\)/);
+  assert.match(sidebar, /screenFeatureOn\(i\.href, features, tip\)/);
+  assert.match(sidebar, /tip=\{tip\}/);
+});
+
+test("ayarlar: Şube ayarları kartları kafe TR'de PR öncesiyle aynı, yabancı ve perakende şubede ilgisizler yok", () => {
+  const kartlar = Object.keys(TIPLI_AYAR_KARTLARI) as TipliAyarKarti[];
+  const acik = (tip: SubeTipi) => kartlar.filter((k) => ayarKartiTipteAcik(k, tip)).sort();
+  assert.deepEqual(acik({ country: "TR", businessType: "kafe" }), [...kartlar].sort(), "kafe TR: hepsi");
+  assert.deepEqual(acik({}), [...kartlar].sort(), "profilsiz: hepsi");
+  assert.deepEqual(acik({ country: "KE", businessType: "perakende", sector: "ev_yasam" }), [], "perakende KE: hiçbiri");
+  assert.deepEqual(acik({ country: "KE", businessType: "kafe" }), ["faturaStok", "stokKipi"], "kafe KE");
+  assert.deepEqual(acik({ country: "TR", businessType: "perakende", sector: "ev_yasam" }), ["kasaCihazi", "parasut"], "perakende TR");
+  assert.equal(bolumTipteAcik("kasaWhatsapp", { country: "TR" }), true);
+  assert.equal(bolumTipteAcik("kasaWhatsapp", {}), true);
+  assert.equal(bolumTipteAcik("kasaWhatsapp", { country: "KE", businessType: "kafe" }), false);
+
+  // Sayfa: tipli her kart kartAcik'la sarılı; kafe TR'de koşul doğru olduğundan kartın bugünkü koşulu değişmeden kalır
+  const page = read("src/app/panel/subeler/[id]/page.tsx");
+  for (const k of kartlar) assert.ok(page.includes(`kartAcik("${k}")`), `kart: ${k}`);
+  assert.ok(page.includes(`{kartAcik("parasut") ? <ParasutLinkCard data={parasut} /> : null}`));
+  assert.ok(page.includes(`{kartAcik("kasaCihazi") ? <TillDeviceCard view={device} asilpos={tillHere} /> : null}`));
+  assert.ok(page.includes(`const paketServisHere = tillHere && branch.posSource === "asilpos" && kartAcik("paketServis");`));
+  assert.ok(page.includes(`{invoiceSource.linked && kartAcik("faturaStok") ? <StockInvoiceCard`));
+  assert.ok(page.includes(`{kartAcik("stokKipi") ? <StockKipCard branchId={branch.id}`));
+  assert.ok(page.includes(`{kartAcik("komisyon") && (hasFeature(branch, "yemek_karti") || commission.link?.sharedWith.length) ? (`));
+  // Öbür kartlar koşulsuz kaldı (Özellikler, kasa raporu alıcıları, kimlik, kör sayım, takvim, vardiya saatleri)
+  for (const card of ["<BranchFeaturesCard ", "<CashSettingsCard ", "<BranchIdentityCard ", "<BlindCountCard", "<CalendarCard view={calendar} />", "<ShiftPresetsCard"]) {
+    const line = page.split("\n").find((l) => l.includes(card));
+    assert.ok(line && line.trim().startsWith("<"), `${card} koşulsuz`);
+  }
+  // Kasa raporunun WhatsApp metni yabancı şubede yok; Tuzla ve Marina'da bugünkü gibi
+  const kasa = read("src/app/panel/kasa/page.tsx");
+  assert.ok(kasa.includes(`whatsappHere: own ? bolumTipteAcik("kasaWhatsapp", own) : true,`));
+  assert.ok(kasa.includes("const whatsapp = report && view.whatsappHere !== false"));
+});
+
+// ---------------------------------------------------------------- Örtük Tuzla bağı
+
+const links = (rows: { branchId: string; sameAs: string | null }[]) => rows;
+const tills = [...[tuzla, marina].map(profilli), bodrum, nairobi, mombasa, izmir];
+
+test("bağ: yeni TR kafe şubesi bugünkü gibi Tuzla'ya örtük bağlı; KE ya da perakende şube bağsız", () => {
+  assert.equal(varsayilanSubeyeOrtukBaglanir({}), true, "profilsiz şube bugünkü gibi");
+  assert.equal(varsayilanSubeyeOrtukBaglanir({ country: "TR", businessType: "kafe" }), true);
+  assert.equal(varsayilanSubeyeOrtukBaglanir({ country: "KE", businessType: "kafe" }), false);
+  assert.equal(varsayilanSubeyeOrtukBaglanir({ country: "TR", businessType: "perakende" }), false);
+  for (const g of [PARASUT_GROUP, COMMISSION_GROUP, MODPOS_GROUP, CALENDAR_GROUP]) {
+    const none = links([]);
+    assert.deepEqual(settingMode(g, bodrum, none), { kind: "linked", to: "tuzla", implicit: true }, `${g.id}: Bodrum (TR kafe)`);
+    assert.deepEqual(settingMode(g, "bodrum", none), { kind: "linked", to: "tuzla", implicit: true }, `${g.id}: kimlikle çağrı bugünkü kural`);
+    assert.deepEqual(settingMode(g, profilli(marina), none), { kind: "linked", to: "tuzla", implicit: true }, `${g.id}: Marina aynı`);
+    assert.deepEqual(settingMode(g, marina, none), { kind: "linked", to: "tuzla", implicit: true }, `${g.id}: Marina profilsiz aynı`);
+    assert.deepEqual(settingMode(g, profilli(tuzla), none), { kind: "own" }, `${g.id}: Tuzla kendi`);
+    for (const b of [nairobi, mombasa, izmir]) {
+      assert.deepEqual(settingMode(g, b, none), { kind: "own" }, `${g.id}: ${b.id} bağsız`);
+      // Kaynak kendisi (boş ya da varsayılan değer); Tuzla'nın değeri okunmaz
+      assert.equal(settingSource(g, b.id, none, tills).from, b.id, `${g.id}: ${b.id} kendi değerinden okur`);
+      // Elle bağlanabilir: Tuzla hedefler arasında, bağ geçerli, bağlanınca Tuzla'dan okur
+      assert.ok(settingLinkTargets(g, b.id, none, tills).some((t) => t.id === "tuzla"), `${g.id}: ${b.id} Tuzla'ya bağlanabilir`);
+      assert.equal(settingLinkError(g, b.id, "tuzla", none, tills), null, `${g.id}: ${b.id} bağ geçerli`);
+      const linked = links([{ branchId: b.id, sameAs: "tuzla" }]);
+      assert.deepEqual(settingMode(g, b, linked), { kind: "linked", to: "tuzla", implicit: false }, `${g.id}: ${b.id} elle bağlı`);
+      assert.equal(settingSource(g, b.id, linked, tills).from, "tuzla");
+    }
+    // Tuzla'nın ayarını kullananlar: Marina ve Bodrum (örtük), yabancı ve perakende şube değil
+    assert.deepEqual(settingDependents(g, "tuzla", links([]), tills).map((b) => b.id), ["marina", "bodrum"], `${g.id}: Tuzla'ya bağlılar`);
+    // Marina'nın kaynağı bugünkü gibi Tuzla
+    assert.equal(settingSource(g, "marina", links([]), tills).from, "tuzla", `${g.id}: Marina Tuzla'dan okur`);
+  }
+});
+
+test("bağ: boş değer her grupta güvenli (takvim, komisyon, eski kasa, Paraşüt hesabı)", () => {
+  // Takvim: ayda açık gün ve rapor saati varsayılanla (gün hesabı 0'a bölmez)
+  const takvim = CALENDAR_GROUP.read({}, {});
+  assert.equal(takvim.openDays, DEFAULT_SETTINGS.acikGun);
+  assert.ok(takvim.openDays > 0, "açık gün pozitif");
+  assert.equal(takvim.eveningHour, CASH_EVENING_HOUR);
+  // Komisyon: her kanal varsayılan ödeme süresiyle; eski kasa ay yedeği kapalı
+  const kanallar = effectiveSettings(COMMISSION_GROUP.read({}, {}).channels);
+  assert.ok(Object.values(kanallar).every((c) => c.payDays > 0), "ödeme süreleri pozitif");
+  assert.equal(MODPOS_GROUP.read({}, {}).monthFallback, false);
+  assert.deepEqual(PARASUT_GROUP.read({}, {}), {});
+  // Paraşüt hesapları: yabancı şube hesap açmaz (listede yok, eşitlenmez); perakende TR kendi hesabıyla (bağlanana kadar
+  // ayarsız: configuredParasutAccounts eşitlemeye almaz); Tuzla'nın hesabını yalnız Tuzla, Marina ve Bodrum kullanır
+  const accs = parasutAccounts(links([]), tills);
+  assert.deepEqual(
+    accs.map((a) => [a.id, a.users]),
+    [
+      ["tuzla", ["tuzla", "marina", "bodrum"]],
+      ["izmir", ["izmir"]],
+    ],
+  );
+  // Var olan kurulum (Tuzla, Marina) bugünkü gibi tek hesap
+  assert.deepEqual(parasutAccounts(links([]), [tuzla, marina, online]).map((a) => [a.id, a.users]), [["tuzla", ["tuzla", "marina"]]]);
+});

@@ -15,6 +15,7 @@ export function FeatureOff({
   on,
   locked,
   admin,
+  emptyText,
 }: {
   /** "Karaoke bu şubede kullanılmıyor" */
   title: string;
@@ -25,13 +26,17 @@ export function FeatureOff({
   /** Şubesine kilitli personel: başka şubeyi seçemez */
   locked: boolean;
   admin: boolean;
+  /** Hiçbir şubede açık değilken açıklama (şube tipine bağlı ekran, KP-10: "Kafe şubelerinde kullanılır."); yoksa özelliğin metni */
+  emptyText?: string;
 }) {
   const names = on.map((b) => b.name).join(", ");
   const description = on.length
     ? `${names} ${on.length > 1 ? "şubelerinde" : "şubesinde"} açık.${locked ? "" : " O şubeyi seçince burada görünür."}`
-    : admin
-      ? "Hiçbir şubede açık değil. Şubeler › Şube ayarları › Özellikler'den açılır."
-      : "Hiçbir şubede açık değil.";
+    : emptyText
+      ? emptyText
+      : admin
+        ? "Hiçbir şubede açık değil. Şubeler › Şube ayarları › Özellikler'den açılır."
+        : "Hiçbir şubede açık değil.";
   const action =
     !locked && on.length ? (
       <>
@@ -41,7 +46,7 @@ export function FeatureOff({
           </ButtonLink>
         ))}
       </>
-    ) : !on.length && admin ? (
+    ) : !on.length && admin && !emptyText ? (
       <ButtonLink href="/panel/subeler" variant="secondary" className="min-h-11">
         Şubeler
       </ButtonLink>

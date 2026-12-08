@@ -25,6 +25,7 @@ import { applyProductLinks, parasutStateKeys, parasutSyncRunning, syncParasut, u
 
 import { logActivity } from "./log";
 import { attempt, UserError, zDate, zText } from "./util";
+import { ekranAcikOlmali } from "@/server/ekran-tipi";
 
 /*
  * Şube başına Paraşüt hesabı (docs/PARASUT.md › Şube başına Paraşüt hesabı): bağlantı eylemleri ekranın gösterdiği
@@ -52,6 +53,7 @@ async function accountLabel(account: string): Promise<string> {
 export async function testParasutConnection(accountRaw?: string) {
   return attempt(async () => {
     await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const cfg = await configured(await parasutAccountInput(accountRaw));
     try {
       const r = await new ParasutClient(cfg).ping();
@@ -65,6 +67,7 @@ export async function testParasutConnection(accountRaw?: string) {
 export async function runParasutSync(from: string | null, accountRaw?: string) {
   return attempt(async () => {
     await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const account = await parasutAccountInput(accountRaw);
     await configured(account);
     const r = await syncParasut("manual", { account, ...(from ? { from: zDate.parse(from) } : {}) });
@@ -84,6 +87,7 @@ const dismissSchema = z.object({ id: z.string().min(1).max(200), dismissed: z.bo
 export async function dismissSupplierReturn(input: z.input<typeof dismissSchema>, accountRaw?: string) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const { id, dismissed } = dismissSchema.parse(input);
     const account = await parasutAccountInput(accountRaw);
     let entry: ReturnEntry | null = null;
@@ -112,6 +116,7 @@ export async function dismissSupplierReturn(input: z.input<typeof dismissSchema>
 export async function readParasutLines(accountRaw?: string) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const cfg = await configured(await parasutAccountInput(accountRaw));
     // Eşitleme de aynı kalemleri ve alım miktarlarını yazar: ikisi aynı anda çalışmasın
     if (await parasutSyncRunning()) throw new UserError("Paraşüt eşitlemesi sürüyor; bitince yeniden deneyin.");
@@ -140,6 +145,7 @@ export async function readParasutLines(accountRaw?: string) {
 export async function disconnectParasut(accountRaw?: string) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const account = await parasutAccountInput(accountRaw);
     // Oturum, yarıda kalmış "bağla" isteği ve eşitleme durumu tek işlemde (yalnız bu hesabınkiler)
     await getDb().transaction(async (tx) => {
@@ -166,6 +172,7 @@ async function questionCopy(account: string, question: TaxQuestion) {
 export async function confirmParasutConnection(accountRaw: string) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const account = await parasutAccountInput(accountRaw);
     let r: Awaited<ReturnType<typeof confirmParasutConnect>>;
     try {
@@ -185,6 +192,7 @@ export async function confirmParasutConnection(accountRaw: string) {
 export async function cancelParasutConnection(accountRaw: string) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const account = await parasutAccountInput(accountRaw);
     let r: Awaited<ReturnType<typeof dropParasutConnect>>;
     try {
@@ -214,6 +222,7 @@ export async function cancelParasutConnection(accountRaw: string) {
 export async function saveParasutSettings(input: z.input<typeof parasutSettingsInput>, accountRaw?: string) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const data = parasutSettingsInput.parse(input);
     const account = await parasutAccountInput(accountRaw);
     const db = getDb();
@@ -256,6 +265,7 @@ const invoiceScopeInput = z.enum(["branch", "shared"]);
 export async function setParasutInvoiceScope(scopeRaw: ParasutInvoiceScope, accountRaw?: string) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const scope = invoiceScopeInput.parse(scopeRaw);
     const account = await parasutAccountInput(accountRaw);
     const db = getDb();
@@ -294,6 +304,7 @@ const samePattern = (a: string, b: string) => {
 export async function saveCategoryRule(input: z.input<typeof ruleSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const { id, ...data } = ruleSchema.parse(input);
     const db = getDb();
     const same = await db.select().from(s.parasutCategoryRules).where(eq(s.parasutCategoryRules.matchType, data.matchType));
@@ -310,6 +321,7 @@ export async function saveCategoryRule(input: z.input<typeof ruleSchema>) {
 export async function deleteCategoryRule(id: number) {
   return attempt(async () => {
     await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     await getDb().delete(s.parasutCategoryRules).where(eq(s.parasutCategoryRules.id, z.number().int().positive().parse(id)));
     refresh();
     return null;
@@ -328,6 +340,7 @@ const linkSchema = z.object({
 export async function saveProductLink(input: z.input<typeof linkSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const data = linkSchema.parse(input);
     const db = getDb();
     await db
@@ -346,6 +359,7 @@ export async function saveProductLink(input: z.input<typeof linkSchema>) {
 export async function saveProductLinks(input: z.input<typeof linkSchema>[]) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const items = z.array(linkSchema).min(1, "Bağlanacak ürün yok").max(200).parse(input);
     const db = getDb();
     await db.transaction(async (tx) => {
@@ -374,6 +388,7 @@ export async function suggestProductLinksAi() {
   const startedAt = Date.now();
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const r = await suggestNextBatch(me, new Date(), startedAt);
     if (r.asked) {
       await logActivity(
@@ -404,6 +419,7 @@ const ignoreSchema = z.object({
 export async function ignoreProduct(input: z.input<typeof ignoreSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const data = ignoreSchema.parse(input);
     const { reason, ...rest } = data;
     await updateIgnoredProducts((list) => addIgnored(list, { ...rest, ...(reason ? { reason } : {}), at: new Date().toISOString(), by: me.name }));
@@ -428,6 +444,7 @@ const supplierRuleSchema = z.object({
 export async function setSupplierIgnoreRule(input: z.input<typeof supplierRuleSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const { supplier, reason } = supplierRuleSchema.parse(input);
     const key = supplierMatchKey(supplier);
     if (!key) throw new UserError("Tedarikçi adı gerekli");
@@ -448,6 +465,7 @@ export async function setSupplierIgnoreRule(input: z.input<typeof supplierRuleSc
 export async function unignoreProduct(productKey: string) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const key = z.string().min(1).max(600).parse(productKey);
     const before = await updateIgnoredProducts((list) => removeIgnored(list, key));
     const name = before.find((e) => e.productKey === key)?.productName;
@@ -460,6 +478,7 @@ export async function unignoreProduct(productKey: string) {
 export async function deleteProductLink(id: number) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const [d] = await getDb().delete(s.parasutProductLinks).where(eq(s.parasutProductLinks.id, z.number().int().positive().parse(id))).returning();
     await applyProductLinks();
     if (d) await logActivity(me, "Paraşüt ürün bağlantısı silindi", d.productName);

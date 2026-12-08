@@ -18,6 +18,8 @@ import { listBranches } from "@/server/branches";
 import { availableMonths, loadModel } from "@/server/data/dataset";
 import { expenseExtras } from "@/server/data/expense-extras";
 import { supplierSlugOf } from "@/server/data/suppliers";
+import type { SubeTipi } from "@/lib/sube-tipi";
+import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { expenseSplit } from "./summary";
 
@@ -31,7 +33,7 @@ const MORE =
   "Girdiğiniz tutar o ayın gelir-giderine ve Genel bakış'taki “Para nereye gitti”ye kendiliğinden yansır.";
 
 /** `role`: kişinin rolü (ekranı yalnız yönetici açar) */
-function Header({ actions, role }: { actions?: React.ReactNode; role: Role }) {
+function Header({ actions, role, tip }: { actions?: React.ReactNode; role: Role; tip?: SubeTipi | null }) {
   return (
     <PageHeader
       path="/panel/harcamalar"
@@ -39,7 +41,7 @@ function Header({ actions, role }: { actions?: React.ReactNode; role: Role }) {
       description={DESCRIPTION}
       more={MORE}
       role={role}
-      tabs={<SectionTabs section="giderler" current="/panel/harcamalar" role={role} />}
+      tabs={<SectionTabs section="giderler" current="/panel/harcamalar" role={role} tip={tip} />}
       actions={actions}
     />
   );
@@ -182,7 +184,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
 
   return (
     <>
-      <Header actions={<MonthPicker months={months} value={month} />} role={viewer.role} />
+      <Header actions={<MonthPicker months={months} value={month} />} role={viewer.role} tip={await seciliSubeTipi()} />
       {/* İşletme geneli giderler alanının çipi (şube ayrımı parça 6) */}
       <BranchViewChip area="ortak_gider" className="mb-4" />
       {/* Ay değişince form baştan kurulur: tarih yeni ayın tarihi olur (yalnız ?ay= değişince istemci durumu korunurdu) */}

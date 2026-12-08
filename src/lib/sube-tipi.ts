@@ -418,3 +418,120 @@ export function varsayilanProfilde(sube: SubeTipi & { currency?: string | null; 
 export function kimlikZorunlu(sube: { country?: string | null; businessType?: string | null }): boolean {
   return (sube.country ?? VARSAYILAN_ULKE) !== VARSAYILAN_ULKE || (sube.businessType ?? VARSAYILAN_IS_TURU) !== "kafe";
 }
+
+// ---------------------------------------------------------------- Şube tipine göre ekranlar (KP-10)
+
+/**
+ * Ekranın ya da Şube ayarları kartının tip koşulu. İki ayrı koşul: `isTurleri` (yalnız bu iş türlerinde; kafeye özel
+ * ekranlar) ve `ulkeler` (yalnız bu ülkelerde; Türkiye'ye özel ekranlar). Verilmeyen koşul her tipte geçerli
+ */
+export interface TipKosulu {
+  isTurleri?: readonly IsTuru[];
+  ulkeler?: readonly Ulke[];
+}
+
+const KAFEDE: TipKosulu = { isTurleri: ["kafe"] };
+const TURKIYEDE: TipKosulu = { ulkeler: ["TR"] };
+const KAFEDE_TURKIYEDE: TipKosulu = { isTurleri: ["kafe"], ulkeler: ["TR"] };
+
+export interface TipliEkran {
+  /** Ekranın adresi; alt adresleri de kapsar (`tam` değilse) */
+  href: string;
+  /** Kapalı ekranın başlığındaki ad ("Hammaddeler bu şubede kullanılmıyor") */
+  ad: string;
+  /** Yalnız bu adres (alt adresleri değil): Maaşlar kapalıyken Personel belgeleri ve avanslar açık kalır */
+  tam?: true;
+  kosul: TipKosulu;
+}
+
+/**
+ * Şube tipine bağlı ekranlar (KP-10; docs/SUBE.md › Şube tipine göre ekranlar). Yalnız TEK şube seçiliyken ve o şubenin
+ * tipi koşulu tutmuyorsa ekran menüde (kenar çubuğu, çekmece, alt menü, komut paleti, bölüm sekmeleri, Bugün'ün satırları)
+ * yoktur; adresiyle açılırsa "Bu şubede kullanılmıyor" der ve ekranın veri yazan eylemleri o şube seçiliyken reddedilir.
+ * "Tümü" görünümü, online kanal ve kafe Türkiye şubeleri (Tuzla, Marina) bugünkü gibi: her ekran açık.
+ *
+ * Kafeye özel (perakende şubede kapalı): uygulama siparişleri ve garson çağırma, karaoke, site menüsü, hammaddeler (fatura
+ * okuma ve fiyat onayı dahil), reçete defteri, stok sayımı (sayım, eldeki stok, mal girişi, tahmini stok; hepsi hammadde
+ * üstünde), tutarlılık ve kaçak raporu (reçete ve hammadde stoğu üstünde), komisyon ve yemek kartı.
+ * Türkiye'ye özel (ülkesi TR olmayan şubede kapalı): Paraşüt (fatura okuma ve ürün bağlantıları dahil), Maaşlar (bordro
+ * ve SGK oranları), Nakit planı (KDV ve SGK ödemeleri üstünde), komisyon ve yemek kartı.
+ * Siparişler ve Karaoke ayrıca şube özelliğine de bağlıdır (src/components/panel/nav.ts FEATURE_SCREENS)
+ */
+export const TIPLI_EKRANLAR: readonly TipliEkran[] = [
+  { href: "/panel/siparisler", ad: "Siparişler", kosul: KAFEDE },
+  { href: "/panel/karaoke", ad: "Karaoke", kosul: KAFEDE },
+  { href: "/panel/urunler/site", ad: "Site menüsü", kosul: KAFEDE },
+  { href: "/panel/hammaddeler", ad: "Hammaddeler", kosul: KAFEDE },
+  { href: "/panel/receteler", ad: "Reçete defteri", kosul: KAFEDE },
+  { href: "/panel/sayim", ad: "Stok sayımı", kosul: KAFEDE },
+  { href: "/panel/tutarlilik", ad: "Tutarlılık", kosul: KAFEDE },
+  { href: "/panel/raporlar/kacak", ad: "Kaçak raporu", kosul: KAFEDE },
+  { href: "/panel/komisyonlar", ad: "Komisyon & hakediş", kosul: KAFEDE_TURKIYEDE },
+  { href: "/panel/parasut", ad: "Paraşüt", kosul: TURKIYEDE },
+  { href: "/panel/personel", ad: "Maaşlar", tam: true, kosul: TURKIYEDE },
+  { href: "/panel/hatirlaticilar/nakit", ad: "Nakit planı", kosul: TURKIYEDE },
+];
+
+/** Koşul şubenin tipinde tutuyor mu; tip yoksa (Tümü, online kanal, kütükte olmayan kapsam) her zaman */
+export function tipKosuluTutar(kosul: TipKosulu, tip: SubeTipi | null | undefined): boolean {
+  if (!tip) return true;
+  if (kosul.isTurleri && !kosul.isTurleri.includes(isTuruOf(tip.businessType))) return false;
+  if (kosul.ulkeler && !kosul.ulkeler.includes(ulkeOf(tip.country).kod)) return false;
+  return true;
+}
+
+/** Adresin tip kaydı (yoksa ekran tipe bağlı değil). Sorgu ve kare atılır; en uzun eşleşen kayıt geçer */
+export function tipliEkran(href: string): TipliEkran | undefined {
+  const path = href.split(/[?#]/)[0].replace(/(.)\/+$/, "$1");
+  return TIPLI_EKRANLAR.filter((e) => path === e.href || (!e.tam && path.startsWith(`${e.href}/`))).sort((a, b) => b.href.length - a.href.length)[0];
+}
+
+/** Ekran seçili şubenin tipinde açık mı; tip yoksa (Tümü, online kanal) ya da ekran tipe bağlı değilse açık */
+export function ekranTipteAcik(href: string, tip: SubeTipi | null | undefined): boolean {
+  const e = tipliEkran(href);
+  return !e || tipKosuluTutar(e.kosul, tip);
+}
+
+/** Şube ayarları sayfasının tipe bağlı kartları (src/app/panel/subeler/[id]/page.tsx); listede olmayan kart her şubede */
+export type TipliAyarKarti = "parasut" | "paketServis" | "kasaCihazi" | "faturaStok" | "stokKipi" | "komisyon";
+
+/**
+ * Kartların tip koşulu: Paraşüt hesabı (Türkiye), paket servis platformları (Trendyol, Yemeksepeti, Getir: kafe ve
+ * Türkiye), yazarkasa türü (Pavo, TokenX, Beko: Türkiye), faturayla stok girişi ve stok defteri kipi (hammadde stoğu:
+ * kafe), komisyon ve yemek kartı kanalları (kafe ve Türkiye). Kafe Türkiye şubesinde sayfa bugünkü gibi
+ */
+export const TIPLI_AYAR_KARTLARI: Readonly<Record<TipliAyarKarti, TipKosulu>> = {
+  parasut: TURKIYEDE,
+  paketServis: KAFEDE_TURKIYEDE,
+  kasaCihazi: TURKIYEDE,
+  faturaStok: KAFEDE,
+  stokKipi: KAFEDE,
+  komisyon: KAFEDE_TURKIYEDE,
+};
+
+/** Kart şubenin tipinde görünür mü */
+export function ayarKartiTipteAcik(kart: TipliAyarKarti, tip: SubeTipi): boolean {
+  return tipKosuluTutar(TIPLI_AYAR_KARTLARI[kart], tip);
+}
+
+/** Var olan ekranın içinde tipe bağlı bölüm (KP-10): kasa raporunun WhatsApp metni (Türkçe kasa metni; Türkiye) */
+export type TipliBolum = "kasaWhatsapp";
+
+export const TIPLI_BOLUMLER: Readonly<Record<TipliBolum, TipKosulu>> = {
+  kasaWhatsapp: TURKIYEDE,
+};
+
+/** Bölüm şubenin tipinde görünür mü */
+export function bolumTipteAcik(bolum: TipliBolum, tip: SubeTipi): boolean {
+  return tipKosuluTutar(TIPLI_BOLUMLER[bolum], tip);
+}
+
+/**
+ * Yeni şube "Diğer şubeyle aynı" sunulan gruplarda (Paraşüt hesabı, komisyon kanalları, eski kasa ay yedeği, çalışma
+ * takvimi) satırı yokken varsayılan şubeye (Tuzla) örtük bağlı başlar mı: yalnız kafe Türkiye şubesinde (bugünkü gibi).
+ * Ülkesi TR olmayan ya da perakende şube kendi (boş ya da varsayılan) değeriyle başlar; isterse elle bağlanır
+ * (src/lib/branch-settings/rules.ts settingMode)
+ */
+export function varsayilanSubeyeOrtukBaglanir(sube: SubeTipi): boolean {
+  return isTuruOf(sube.businessType) === "kafe" && ulkeOf(sube.country).kod === VARSAYILAN_ULKE;
+}

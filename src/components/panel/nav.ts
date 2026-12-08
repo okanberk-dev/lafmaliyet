@@ -46,6 +46,7 @@ import {
 
 import type { BranchFeature } from "@/lib/branch-features";
 import type { Role } from "@/lib/constants";
+import { ekranTipteAcik, isTuruOf, type IsTuru, type SubeTipi } from "@/lib/sube-tipi";
 
 export interface NavItem {
   href: string;
@@ -316,6 +317,8 @@ export interface NavNode {
   roles: Role[];
   /** Rolüne göre başka ad (aynı ekranı yönetici ayarlar, personel yalnız görür): navTreeFor uygular */
   labelFor?: Partial<Record<Role, string>>;
+  /** Seçili şubenin iş türüne göre başka ad (KP-10: perakende şubede "Kafe" grubu "Mağaza"): navTreeFor uygular */
+  labelForTur?: Partial<Record<IsTuru, string>>;
   /** Satırda canlı sayı: "orders" açık uygulama siparişi ve masa çağrısı (canlı veriden; orders-badge.tsx) */
   badge?: "orders";
   children?: { id: string; label: string; href: string; roles: Role[]; match?: string[]; badge?: "orders" }[];
@@ -359,6 +362,8 @@ export const NAV_TREE: NavNode[] = [
     // 4 Aralık 2026'da kaldırıldı (L5): kafe kapalı günler Kasa raporu'nda, eski adres oraya yönlenir
     id: "kafe",
     label: "Kafe",
+    // Perakende şube seçiliyken (KP-10) grupta yalnız Kontrol listeleri ve Hatırlatıcılarım kalır; adı "Mağaza"
+    labelForTur: { perakende: "Mağaza" },
     icon: Store,
     roles: ["admin"],
     children: [
@@ -507,9 +512,12 @@ export const SECTION_TABS: Record<"giderler" | "stok" | "odeme" | "raporlar", re
   ],
 };
 
-/** Kişinin açabildiği sekmeler (personel Tutarlılık'ı görmez); tek sekme kalırsa sekme çubuğu çizilmez (boş dizi) */
-export function sectionTabsFor(section: keyof typeof SECTION_TABS, role: Role): SectionTab[] {
-  const tabs = SECTION_TABS[section].filter((t) => t.roles.includes(role));
+/**
+ * Kişinin açabildiği sekmeler (personel Tutarlılık'ı görmez; `tip` verilirse seçili şubenin tipinde kapalı ekran da yok,
+ * KP-10: yabancı şubede Maaşlar ve Nakit planı); tek sekme kalırsa sekme çubuğu çizilmez (boş dizi)
+ */
+export function sectionTabsFor(section: keyof typeof SECTION_TABS, role: Role, tip?: SubeTipi | null): SectionTab[] {
+  const tabs = SECTION_TABS[section].filter((t) => t.roles.includes(role) && ekranTipteAcik(t.href, tip));
   return tabs.length > 1 ? tabs : [];
 }
 
@@ -525,8 +533,13 @@ export const FEATURE_SCREENS: readonly { href: string; any: readonly BranchFeatu
   { href: "/panel/komisyonlar", any: ["yemek_karti"] },
 ];
 
-/** Ekran seçili kapsamın özellikleriyle (`on`) görünür mü; `on` verilmezse süzme yok (Yardım, asistanın ekran listesi) */
-export function screenFeatureOn(href: string, on?: readonly BranchFeature[]): boolean {
+/**
+ * Ekran seçili kapsamın özellikleriyle (`on`) ve seçili şubenin tipiyle (`tip`, KP-10; src/lib/sube-tipi.ts
+ * TIPLI_EKRANLAR) görünür mü. `on` verilmezse özelliğe göre, `tip` verilmezse (Tümü, online kanal) tipe göre süzme yok
+ * (Yardım, asistanın ekran listesi)
+ */
+export function screenFeatureOn(href: string, on?: readonly BranchFeature[], tip?: SubeTipi | null): boolean {
+  if (!ekranTipteAcik(href, tip)) return false;
   if (!on) return true;
   const path = href.split(/[?#]/)[0];
   const rule = FEATURE_SCREENS.find((r) => path === r.href || path.startsWith(`${r.href}/`));
@@ -534,13 +547,16 @@ export function screenFeatureOn(href: string, on?: readonly BranchFeature[]): bo
 }
 
 /**
- * Ağacı role (ve verilirse seçili kapsamın şube özelliklerine, `screenFeatureOn`) göre süzer; tek alt sayfası kalan grup
- * doğrudan o sayfaya bağlanır
+ * Ağacı role (ve verilirse seçili kapsamın şube özelliklerine ve tek şube seçiliyse o şubenin tipine, `screenFeatureOn`)
+ * göre süzer; tek alt sayfası kalan grup doğrudan o sayfaya bağlanır. Tip verilmezse (Tümü) ya da kafe Türkiye şubesinde
+ * ağaç bugünküyle aynı (tests/is-turu-ekranlari.test.ts)
  */
-export function navTreeFor(role: Role, features?: readonly BranchFeature[]): NavNode[] {
-  return NAV_TREE.filter((n) => n.roles.includes(role) && (!n.href || screenFeatureOn(n.href, features)))
+export function navTreeFor(role: Role, features?: readonly BranchFeature[], tip?: SubeTipi | null): NavNode[] {
+  const tur = tip ? isTuruOf(tip.businessType) : null;
+  return NAV_TREE.filter((n) => n.roles.includes(role) && (!n.href || screenFeatureOn(n.href, features, tip)))
     .map((n) => (n.labelFor?.[role] ? { ...n, label: n.labelFor[role] } : n))
-    .map((n) => (n.children ? { ...n, children: n.children.filter((c) => c.roles.includes(role) && screenFeatureOn(c.href, features)) } : n))
+    .map((n) => (tur && n.labelForTur?.[tur] ? { ...n, label: n.labelForTur[tur] } : n))
+    .map((n) => (n.children ? { ...n, children: n.children.filter((c) => c.roles.includes(role) && screenFeatureOn(c.href, features, tip)) } : n))
     .map((n) => (n.children && n.children.length === 1 ? { ...n, label: n.children[0].label, href: n.children[0].href, children: undefined } : n))
     .filter((n) => n.href || n.children?.length);
 }
@@ -678,14 +694,17 @@ export const BOTTOM_NAV: Record<Role, BottomNavItem[]> = {
 };
 
 /**
- * Seçili şubede kullanılmayan ekranın (Siparişler, Karaoke; `screenFeatureOn`) alt menüdeki yedeği: personelin beş
- * hücresi beş kalır, boşalan hücreye çekmecedeki günlük ekranlar sırayla girer (Zayi & ikram, Kontrol listeleri)
+ * Seçili şubede kullanılmayan ekranın (Siparişler, Karaoke; perakende şubede Reçeteler de, KP-10; `screenFeatureOn`) alt
+ * menüdeki yedeği: personelin beş hücresi beş kalır, boşalan hücreye çekmecedeki günlük ekranlar sırayla girer (Zayi &
+ * ikram, Kontrol listeleri, Vardiya)
  */
 export const BOTTOM_SPARES: Record<Role, BottomNavItem[]> = {
   admin: [],
   staff: [
     { id: "zayi", label: "Zayi", icon: Gift, href: "/panel/zayi" },
     { id: "kontrol", label: "Kontrol", icon: ListChecks, href: "/panel/kontrol" },
+    // Üçüncü yedek yalnız üç öğesi birden kapalı şubede (perakende, KP-10: Siparişler, Karaoke ve Reçeteler) girer
+    { id: "vardiya", label: "Vardiya", icon: CalendarClock, href: "/panel/vardiya" },
   ],
   manager: [
     { id: "kontrol", label: "Kontrol", icon: ListChecks, href: "/panel/kontrol" },
@@ -694,10 +713,14 @@ export const BOTTOM_SPARES: Record<Role, BottomNavItem[]> = {
   accountant: [],
 };
 
-/** Özelliği kapalı ekranın öğesi yerinde yedekle değişir (yedek kalmazsa öğe düşer); `features` yoksa süzme yok */
-export function withSpares(items: readonly BottomNavItem[], spares: readonly BottomNavItem[], features?: readonly BranchFeature[]): BottomNavItem[] {
-  const queue = spares.filter((sp) => !items.some((i) => i.href === sp.href));
-  return items.flatMap((i) => (!i.href || screenFeatureOn(i.href, features) ? [i] : queue.length ? [queue.shift()!] : []));
+/**
+ * Özelliği kapalı (ya da seçili şubenin tipinde kapalı, KP-10) ekranın öğesi yerinde yedekle değişir (yedek kalmazsa
+ * öğe düşer; kapalı yedek sıraya girmez); `features` ve `tip` yoksa süzme yok
+ */
+export function withSpares(items: readonly BottomNavItem[], spares: readonly BottomNavItem[], features?: readonly BranchFeature[], tip?: SubeTipi | null): BottomNavItem[] {
+  const on = (i: BottomNavItem) => !i.href || screenFeatureOn(i.href, features, tip);
+  const queue = spares.filter((sp) => !items.some((i) => i.href === sp.href) && on(sp));
+  return items.flatMap((i) => (on(i) ? [i] : queue.length ? [queue.shift()!] : []));
 }
 
 /**
@@ -714,8 +737,8 @@ export const ASSISTANT_TAB: BottomNavItem = { id: "asistan", label: "Asistan", i
  * bakış'a gider; çekmecede de durur); Bugün, Kasa ve Ödemeler'in (gecikmiş rozeti) başka tek dokunuşluk yolu yok.
  * Giriş de zaten Genel bakış'ta açılır. Personelin alt menüsü değişmez.
  */
-export function bottomNavFor(role: Role, opts: { assistant?: boolean; features?: readonly BranchFeature[] } = {}): BottomNavItem[] {
-  const items = withSpares(BOTTOM_NAV[role], BOTTOM_SPARES[role], opts.features);
+export function bottomNavFor(role: Role, opts: { assistant?: boolean; features?: readonly BranchFeature[]; tip?: SubeTipi | null } = {}): BottomNavItem[] {
+  const items = withSpares(BOTTOM_NAV[role], BOTTOM_SPARES[role], opts.features, opts.tip);
   if (role !== "admin" || !opts.assistant) return items;
   const rest = items.filter((i) => i.id !== "genel");
   return [...rest.slice(0, 2), ASSISTANT_TAB, ...rest.slice(2)];
