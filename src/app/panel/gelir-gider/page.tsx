@@ -43,7 +43,7 @@ export const metadata: Metadata = { title: "Gelir-gider" };
 
 const DESCRIPTION = "Ay ay gelir, gider ve kâr / zarar (KDV hariç); su faturası gibi tutarları yazın.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
-const MORE = "Aylık gelir-gider tablosu (KDV hariç). Mal alışları faturalardan, sabit giderler ayın gün oranıyla otomatik gelir.";
+const MORE = "Mal alışları faturalardan, sabit giderler ayın gün oranıyla kendiliğinden gelir.";
 
 const SECTION_LABELS: Record<string, string> = {
   mal: "Mal alışları",

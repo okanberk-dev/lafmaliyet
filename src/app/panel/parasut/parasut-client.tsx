@@ -395,7 +395,7 @@ export function ParasutClient({
         path="/panel/parasut"
         title="Paraşüt entegrasyonu"
         description="Paraşüt'teki faturalar her sabah gelir; fatura kalemlerini hammaddeye bağlayın."
-        more="Paraşüt'e gelen e-faturalar (içeri alınmasa da) ve gider faturaları her sabah panele alınır: tutar, KDV, kalemler ve e-fatura PDF'i. Yeni fatura “ödenmedi” gelir; ödendiğini Tedarikçiler ya da Faturalar ekranında siz işaretlersiniz."
+        more="E-faturalar (Paraşüt'te içeri alınmasa da) ve gider faturaları tutar, KDV, kalemler ve PDF'iyle gelir. Yeni fatura “ödenmedi” gelir; ödendiğini Tedarikçiler ya da Faturalar'da siz işaretlersiniz."
         actions={
           <>
             <Button
@@ -442,7 +442,7 @@ export function ParasutClient({
         </StatBreakdown>
         <StatBreakdown
           title="Paraşüt'ten gelen fatura"
-          description="Paraşüt'e bağlı bütün faturalar türüne göre, ay ay (faturanın tarihiyle). Aya dokununca o ayın Paraşüt faturaları Faturalar'da açılır."
+          description="Paraşüt'e bağlı bütün faturalar türüne göre, ay ay (faturanın tarihiyle)."
           groups={invoiceGroups}
           total={stats.invoices}
           unit="count"
@@ -474,7 +474,7 @@ export function ParasutClient({
         </StatBreakdown>
         <StatBreakdown
           title="Bağlı ürün"
-          description="Hammaddeye bağlanan Paraşüt ürünleri, hammadde kategorisine göre; bir hammaddeye birden çok ürün (ör. farklı paketler) bağlanabilir. Hammaddeye dokununca bağlı ürünleri listede açılır."
+          description="Hammaddeye bağlanan Paraşüt ürünleri, hammadde kategorisine göre; bir hammaddeye birden çok ürün (ör. farklı paketler) bağlanabilir."
           groups={linkGroups}
           total={links.length}
           unit="count"
@@ -1138,7 +1138,7 @@ function ProductLinks({
               <p className="mb-2 flex items-center gap-1.5 text-[0.65rem] font-medium tracking-wide text-ink-mute uppercase">
                 <Wand2 size={12} aria-hidden="true" /> Bağlanmayı bekleyenler · {waitingShown.length}
                 {unlinkedTotal > waiting.length ? ` / ${num(unlinkedTotal)}` : ""}
-                <InfoTip text="En sık geçen 40 ürün gösterilir; bağladıkça sıradakiler gelir. Yalnız mal alışı (Hammadde & İçecek, Tatlı & Hazır Ürün, Ambalaj) ve Diğer kategorisindeki faturaların kalemleri listelenir; komisyon, kira, demirbaş ve hizmet faturaları gelmez. Hammadde olmayan kalemleri (kargo, hizmet, ekipman) bağlamayın: “Hammadde değil” deyin, listeden ve zildeki sayıdan çıkar." />
+                <InfoTip text="En sık geçen 40 ürün gösterilir; bağladıkça sıradakiler gelir. Yalnız mal alışı ve Diğer kategorisindeki faturaların kalemleri listelenir. Hammadde olmayan kaleme (kargo, hizmet, ekipman) “Hammadde değil” deyin." />
                 {proposals.length ? (
                   <Button
                     size="sm"

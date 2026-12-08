@@ -194,8 +194,7 @@ export function SiteMenuCard({
               <Notice tone="warn" size="sm" live="polite" title={`${link.siteMenuId} sitenin son listesinde yok`} text="Sonraki eşitlemede bağlantı kaldırılır; fiyat ve durum kalır." />
             ) : (
               <p className="text-[13px] leading-5 text-ink-mute">
-                Fiyat ya da menü durumu (Menüde aktif ve QR menüde göster birlikte açıkken sitede Satışta) kaydedilince önce siteye yazılır; site
-                ulaşılamazsa kaydedilmez. Sitede değişince panel kendiliğinden alır.
+                Fiyat ya da menü durumu kaydedilince önce siteye yazılır; site ulaşılamazsa kaydedilmez. Sitede değişince panel kendiliğinden alır.
               </p>
             )}
             {site.lastError ? <p className="text-[13px] text-bad">Son eşitleme hatası: {site.lastError}</p> : null}

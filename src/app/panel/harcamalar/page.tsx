@@ -28,7 +28,7 @@ export const metadata: Metadata = { title: "Aylık harcamalar" };
 const DESCRIPTION = "Her ay değişen ve faturasız giderler: reklam, influencer, nakit alım, bakım.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE =
-  "Her ay farklı olan (reklam, influencer) ve fatura dışı (nakit alım, bakım) giderler. Girdiğiniz tutar o ayın gelir-giderine ve Genel bakış'taki “Para nereye gitti”ye kendiliğinden yansır.";
+  "Girdiğiniz tutar o ayın gelir-giderine ve Genel bakış'taki “Para nereye gitti”ye kendiliğinden yansır.";
 
 /** `role`: kişinin rolü (ekranı yalnız yönetici açar) */
 function Header({ actions, role }: { actions?: React.ReactNode; role: Role }) {

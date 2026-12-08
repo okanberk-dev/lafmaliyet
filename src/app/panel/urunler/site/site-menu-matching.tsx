@@ -311,7 +311,7 @@ export function SiteMenuMatching({
               <CardHeader
                 icon={<ListChecks />}
                 title="Öneriler"
-                description="Bağlı olmayan ürünler için ada göre öneri: aynı ad, sitenin eski İngilizce adı ya da benzer ad. Hiçbiri kendiliğinden bağlanmaz; seçip “Önerileri bağla”ya basın. Bağlanan ürün sitenin fiyatını ve menü durumunu alır."
+                description="Bağlı olmayan ürünlere ada göre öneri; hiçbiri kendiliğinden bağlanmaz. Bağlanan ürün sitenin fiyatını ve menü durumunu alır."
                 meta={<span className="tabular">{num(selected.length)} / {num(suggestions.length)} seçili</span>}
                 actions={
                   suggestions.length ? (
@@ -461,7 +461,7 @@ export function SiteMenuMatching({
               <CardHeader
                 icon={<Store />}
                 title="Panelde bağlı olmayan ürünler"
-                description="Önerisi olmayan ürünler. Yalnız panelde olanlar (Su, Damla Soda gibi) bağlı kalmaz; fiyatları ve menü durumları yalnız panelde değişir."
+                description="Önerisi olmayan ürünler; yalnız panelde satılanlar (Su, Damla Soda gibi) bağsız kalır."
               />
               {unlinkedNoSuggestion.length ? (
                 <ul className="divide-y divide-line border-t border-line">
@@ -493,7 +493,7 @@ export function SiteMenuMatching({
               <CardHeader
                 icon={<Globe />}
                 title="Yalnız sitede olan kalemler"
-                description="Panelde bağlı ürünü olmayan site kalemleri ve fiyatları. Panelde ürünü yoksa “Panelde aç ve bağla” her fiyatı bir boy olarak sitenin adı, fiyatı ve menü durumuyla açar ve bağlar; reçetesini sonra girin. Panelde başka adla varsa “Panelde bağlı değil” sekmesinden bağlayın."
+                description="Panelde karşılığı olmayan site kalemleri. “Panelde aç ve bağla” her fiyatı bir boy olarak açar ve bağlar (reçetesi boş); panelde başka adla varsa “Panelde bağlı değil”den bağlayın."
                 actions={
                   bulk.ready.length > 1 ? (
                     <Button
@@ -692,8 +692,8 @@ function StatusCard({
               </Notice>
             ) : null}
             <p className="text-[13px] leading-5 text-ink-mute">
-              Sitede bir kalem değişince panel birkaç saniyede alır. Fiyat panelde değişince önce siteye yazılır;{" "}
-              {kasa === "AsilPOS" ? "AsilPOS yeni fiyatı siteden kendisi alır." : "kasadaki (eski kasa) fiyat elle değişir."}
+              Sitede bir kalem değişince panel birkaç saniyede alır. Fiyat panelde değişince önce siteye yazılır
+              {kasa === "AsilPOS" ? "; AsilPOS yeni fiyatı siteden kendisi alır." : "."}
             </p>
           </>
         ) : (

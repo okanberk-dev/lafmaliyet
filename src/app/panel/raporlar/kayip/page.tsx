@@ -31,7 +31,7 @@ const PATH = "/panel/raporlar/kayip";
 const TITLE = "Kayıp önleme";
 const DESCRIPTION = "Kasa farkı, iptal, ikram ve indirimin kişiye göre sapması.";
 const MORE =
-  "Kasa farkı kasayı sayana göre (kasa raporunun Kasayı sayan'ı), kör sayımın sonradan değişmesi değiştirene göre, zayi ve ikram kaydı girene göre: bunlar doğrudan kişinindir. İptal, ikram ve indirimi kimin yaptığını AsilPOS göndermiyor; bunlar kişinin çalıştığı günlerin günlük ortalamasıyla, aynı şubede çalışmadığı günlerinki karşılaştırılarak gösterilir. Kişiye yazılmaz, tek başına kanıt değildir: aynı gün çalışanların hepsi aynı sapmayı alır.";
+  "Kasa farkı kasayı sayana, kör sayım değişikliği değiştirene, zayi ve ikram kaydı girene yazılır. İptal, ikram ve indirimi kimin yaptığını AsilPOS göndermez: kişinin çalıştığı günlerin ortalaması çalışmadığı günlerle karşılaştırılır. Tek başına kanıt değildir; aynı gün çalışanların hepsi aynı sapmayı alır.";
 
 /** AsilPOS'tan gelmeyen alanlar (ekranda ve raporda açıkça) */
 const NOT_FROM_ASILPOS = [
@@ -102,8 +102,8 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
         {dateTR(data.from)} – {dateTR(data.to)} · {data.branches.map((b) => b.name).join(", ")}
       </p>
       <Notice tone="neutral" size="sm" className="mb-6" title="AsilPOS'tan gelmeyenler: kişiye yazılamaz">
-        AsilPOS şunları göndermiyor: {NOT_FROM_ASILPOS.join("; ")}.{data.modpos ? " Eski kasa kaydı (föy ve kasa raporu) iptal göndermez." : ""} Bu yüzden iptal, ikram ve indirim aşağıda kişinin
-        çalıştığı günlerle karşılaştırılır; kasa farkı, kör sayımın değişmesi ve panelde girilen zayi / ikram doğrudan kişinindir.
+        AsilPOS şunları göndermiyor: {NOT_FROM_ASILPOS.join("; ")}.{data.modpos ? " Eski kasa günleri de iptal göndermez." : ""} Bunlar aşağıda kişinin
+        çalıştığı günlerle karşılaştırılır.
       </Notice>
       <div className="space-y-6">
         <CashCard data={data} nameOf={nameOf} />

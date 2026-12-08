@@ -134,7 +134,7 @@ export function ProductBranchesCard({ info }: { info: ProductBranchesInfo }) {
       />
       <CardContent className="space-y-3">
         {info.removed ? (
-          <Notice tone="neutral" size="sm" title="Ürün menüden kaldırıldı" text="Şubeler kaldırılmadan önceki gibi duruyor ve burada değişmez; Menüde kartından Menüye geri koyunca ürün bu şubelerde döner." />
+          <Notice tone="neutral" size="sm" title="Ürün menüden kaldırıldı" text="Menüye geri koyunca ürün bu şubelerde döner." />
         ) : null}
         {!siteVisible ? null : info.bound && info.customerSwitch ? (
           <Notice

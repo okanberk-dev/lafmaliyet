@@ -119,9 +119,9 @@ test("fiyat metinleri: kasa verilmezse (ya da eski kasa) bugünkü metnin aynıs
   assert.equal(priceReminder({ site: true, posPending: true, kasa: "Eski kasa" }), PRICE_PUSH_REMINDER);
   assert.equal(priceReminder({ site: true, posPending: false }), "Fiyat sitede de değişti. Fiyat listesinin tarihini sitede (Ayarlar → Vergi) güncellemeyi unutma.");
   assert.equal(priceReminder({ site: false, posPending: false, kasa: "Eski kasa" }), null);
-  assert.equal(batchPosNote("bulk", [{ posPending: true, site: true }]), "Kasadaki (eski kasa) fiyatlar Kasaya işle listesinde.");
+  assert.equal(batchPosNote("bulk", [{ posPending: true, site: true }]), "Kasada elle değişecek fiyatlar Kasaya işle listesinde.");
   assert.equal(batchPosNote("bulk", [{ posPending: false, site: true }]), undefined);
-  assert.equal(batchPosNote("undo", [{ posPending: false }]), "Bu fiyat kasada (eski kasa) henüz değişmemişti; kasada bir şey yapmanız gerekmez.");
+  assert.equal(batchPosNote("undo", [{ posPending: false }]), "Bu fiyat kasada henüz değişmemişti; kasada bir şey yapmanız gerekmez.");
   assert.match(posChecklistText([ITEM], "2026-10-22"), /^Kasada \(eski kasa\) değişecek fiyatlar · 22 Ekim 2026\n/);
   const now = tr("2026-10-22T14:00");
   const p = { count: 3, oldest: tr("2026-10-19T10:00"), newest: tr("2026-10-22T10:00") };

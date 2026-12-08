@@ -118,7 +118,7 @@ export function SiteSalesCard({ data }: { data: SiteSalesCardData }) {
       <CardHeader
         icon={<Globe />}
         title="laffogato.net online satışları"
-        description={`Uygulama ve web kafe siparişleri, mağaza kolileri ve ön ödemeli karaoke: tabloda Maliyet bölümünde ayrı gelir satırları (KDV hariç). Kasadan (${headKasa}) geçmez; AYLIK CİRO'ya eklenmez, kâr ve oranlar ikisinin toplamıyla hesaplanır.`}
+        description={`Uygulama ve web siparişleri, mağaza kolileri ve ön ödemeli karaoke; tabloda ayrı gelir satırları (KDV hariç). Kasadan (${headKasa}) geçmez; AYLIK CİRO'ya eklenmez ama kâra girer.`}
         meta={
           <Badge tone={health.tone} dot>
             {health.text}

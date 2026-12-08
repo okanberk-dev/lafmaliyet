@@ -25,7 +25,7 @@ const TITLE = "Analiz & senaryo";
 const DESCRIPTION = "Hangi ürünü öne çıkarmalı, hangisine zam yapmalı; fiyat değişirse ay sonu ne olur.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE =
-  "İki araç: hangi ürünü öne çıkarmalı, hangisine zam yapmalı (menü mühendisliği) ve fiyat, maliyet ya da satış değişirse ay sonu ne olur (senaryo).";
+  "Menü mühendisliği ürünleri satış payı ve birim kâra göre gruplar; senaryo ay sonunu yeniden hesaplar.";
 
 export default function AnalysisPage({ searchParams }: PageProps<"/panel/analiz">) {
   return (

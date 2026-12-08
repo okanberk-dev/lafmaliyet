@@ -113,7 +113,7 @@ export function BranchPin({
       <CardHeader
         icon={<Lock />}
         title="Bugünkü fiyatları bu şubeye sabitle"
-        description="Kendi fiyatı olmayan kalemler Tuzla'nın fiyatını izler: Tuzla'da fiyat değişince bu şubede de değişir. Sabitleme bu kalemlere bugünkü fiyatlarını şubenin kendi fiyatı olarak yazar; hiçbir fiyat değişmez, kalemler yalnız Tuzla'yı izlemeyi bırakır."
+        description="Kendi fiyatı olmayan kalemler Tuzla'nın fiyatını izler. Sabitleme bugünkü fiyatlarını şubenin kendi fiyatı yapar; hiçbir fiyat değişmez, kalemler yalnız Tuzla'yı izlemeyi bırakır."
         meta={
           <span className="tabular">
             {candidates.length + waiting.length ? `${num(candidates.length + waiting.length)} kalem Tuzla'yı izliyor` : "Hepsinin kendi fiyatı var"}

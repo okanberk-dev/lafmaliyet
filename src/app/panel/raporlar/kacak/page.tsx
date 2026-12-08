@@ -25,7 +25,7 @@ const PATH = "/panel/raporlar/kacak";
 const TITLE = "Kaçak raporu";
 const DESCRIPTION = "Şubenin ay sonu sayımıyla tahmini stok arasındaki fark, TL olarak.";
 const MORE =
-  "Tahmini stok (Stok sayımı › Tahmini stok'un hesabı): önceki ay sonu sayımı + şubeye gelen faturalı alış − AsilPOS satışının reçeteye göre tüketimi × (1 + genel fire) − girilen zayi ve ikram. Ayın sayımı bundan azsa fark kaçaktır (olağan firenin üstünde kayıp), fazlaysa çoğu kez şubeye işaretlenmemiş bir faturadır. TL, malzemenin ay sonu birim maliyetiyle (Stok sayımı'nın fiyatı, KDV hariç).";
+  "Tahmini stok: önceki ay sonu sayımı + faturalı alış − satışın reçeteye göre tüketimi × (1 + genel fire) − zayi ve ikram. Sayım bundan azsa fark kaçaktır, fazlaysa çoğu kez şubeye işaretlenmemiş bir faturadır. TL, ay sonu birim maliyetiyle (KDV hariç).";
 
 export default function LeakPage({ searchParams }: PageProps<"/panel/raporlar/kacak">) {
   return (

@@ -412,15 +412,15 @@ test("bildirim metni: sitede de değiştiyse tarih ve kasa; yalnız panelde kasa
 
 test("toplu değişikliğin kasa cümlesi: kasada değişecek varsa liste; geri almada kalmadıysa yalnız bu fiyatları anlatır", () => {
   const a = (posPending: boolean) => ({ posPending });
-  assert.equal(batchPosNote("bulk", [a(true), a(false)]), "Kasadaki (eski kasa) fiyatlar Kasaya işle listesinde.");
+  assert.equal(batchPosNote("bulk", [a(true), a(false)]), "Kasada elle değişecek fiyatlar Kasaya işle listesinde.");
   assert.equal(batchPosNote("bulk", [a(false)]), undefined);
-  assert.equal(batchPosNote("undo", [a(false), a(true)]), "Kasadaki (eski kasa) fiyatlar Kasaya işle listesinde.", "kasadaki fiyat önceki değişiklikten de kalmış olabilir");
+  assert.equal(batchPosNote("undo", [a(false), a(true)]), "Kasada elle değişecek fiyatlar Kasaya işle listesinde.", "kasadaki fiyat önceki değişiklikten de kalmış olabilir");
   assert.equal(
     batchPosNote("undo", [a(false), a(false)]),
-    "Bu fiyatlar kasada (eski kasa) henüz değişmemişti; kasada bir şey yapmanız gerekmez.",
+    "Bu fiyatlar kasada henüz değişmemişti; kasada bir şey yapmanız gerekmez.",
     "kasa henüz değişmemişti: geri alınan fiyatlar kasadakine döndü",
   );
-  assert.equal(batchPosNote("undo", [a(false)]), "Bu fiyat kasada (eski kasa) henüz değişmemişti; kasada bir şey yapmanız gerekmez.");
+  assert.equal(batchPosNote("undo", [a(false)]), "Bu fiyat kasada henüz değişmemişti; kasada bir şey yapmanız gerekmez.");
   assert.equal(batchPosNote("undo", []), undefined);
   // Kasaya işle listesinde başka ürünler bekliyor olabilir: cümle bütün kasayı anlatmaz ("kalmadı" demez)
   assert.doesNotMatch(batchPosNote("undo", [a(false)])!, /kalmadı/);
