@@ -1,12 +1,12 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
 
-import { BRANCH_FEATURES, branchFeatures, siteBagli, withFeature } from "@/lib/branch-features";
-import { ASILPOS_GROUP, BRANCH_SETTING_GROUPS } from "@/lib/branch-settings/groups";
+import { BRANCH_FEATURES, branchFeatures, featureChangeError, isBranchFeature, siteBagli, withFeature } from "@/lib/branch-features";
+import { ASILPOS_GROUP, BRANCH_IDENTITY_GROUP, BRANCH_IDENTITY_MAX, BRANCH_SETTING_GROUPS, identityText } from "@/lib/branch-settings/groups";
 import {
   BRANCH_EMAIL_TAKEN,
   BRANCH_KINDS,
@@ -24,6 +24,23 @@ import {
   type BranchPosSource,
 } from "@/lib/branches";
 import { anaAdminEmail } from "@/lib/asil-yonetici";
+import {
+  IS_TURLERI,
+  kimlikZorunlu,
+  paraBirimiOf,
+  SAHIPLIKLER,
+  sektorHatasi,
+  siraliOzellikler,
+  SUBE_DILLERI,
+  ULKE_KODLARI,
+  ulkeOf,
+  varsayilanProfilde,
+  yeniSubeOzellikleri,
+  type IsTuru,
+  type Sahiplik,
+  type SubeDili,
+  type Ulke,
+} from "@/lib/sube-tipi";
 import { ESKI_KASA_KAYNAGI } from "@/lib/asilpos/eski-adlar";
 import { ILK_PERSONEL_ROLLERI, ilkPersonelHatasi, rolEtiketi, type IlkPersonel, type IlkPersonelRolu } from "@/lib/asilpos/kasa-acilis";
 import { YENI_KURULUM_ONEKI, yeniKurulumOnayi } from "@/lib/asilpos/kasa-durumu";
@@ -41,7 +58,7 @@ import { loadKasaDurumu, writeHazirlik } from "@/server/asilpos/kasa-durumu";
 import { issueInstallCode, revokePendingInstalls, sendInstallMail } from "@/server/asilpos/kurulum";
 import { yeniSubeKipiniYaz } from "@/server/asilpos/menu";
 import { staffBranchLock } from "@/server/branch-scope";
-import { branchSettingsCloseError, putBranchSetting } from "@/server/branch-settings";
+import { branchSettingsCloseError, putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
 import { branchUsageCount, getBranch, listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { applySettingChange, settingValueAt } from "@/server/setting-versions";
@@ -115,6 +132,42 @@ function checkPersonel(list: IlkPersonel[]): IlkPersonel[] {
 /** İşlem geçmişi satırı: yalnız roller ("Patron, Müdür, Barista"); ad ve PIN yazılmaz */
 const rollerMetni = (list: readonly IlkPersonel[]) => list.map((p) => rolEtiketi(p.rol)).join(", ");
 
+// ---------------------------------------------------------------- Şube profili (KP-2, KP-43, KP-44; src/lib/sube-tipi.ts)
+
+const ulke = z.enum(ULKE_KODLARI as unknown as [Ulke, ...Ulke[]], { message: "Ülke seçin" });
+const isTuru = z.enum(IS_TURLERI as unknown as [IsTuru, ...IsTuru[]], { message: "İş türü seçin" });
+const subeDili = z.enum(SUBE_DILLERI as unknown as [SubeDili, ...SubeDili[]], { message: "Dil seçin" });
+const sahiplik = z.enum(SAHIPLIKLER as unknown as [Sahiplik, ...Sahiplik[]], { message: "Sahiplik seçin" });
+/** Sektör: liste kodda (sektorHatasi); boş metin "sektör yok" */
+const sektor = z
+  .string()
+  .trim()
+  .max(24)
+  .nullish()
+  .transform((v) => v || null);
+/** Franchise sahibinin adı (yalnız bilgi; davet gönderilmez) */
+const ownerName = z
+  .string()
+  .trim()
+  .max(120, { message: "Sahibin adı en çok 120 karakter" })
+  .nullish()
+  .transform((v) => v || null);
+/** Franchise sahibinin e-postası (yalnız bilgi; hesap açılmaz, davet gitmez) */
+const ownerEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(200)
+  .nullish()
+  .transform((v) => v || null)
+  .refine((v) => v === null || z.email().safeParse(v).success, { message: "Sahibin e-posta adresi geçersiz" });
+/** Kasanın fişindeki kimlik (şube ayarı sube.kimlik): işletme adı, fiş başlığı (fiş üstü), adres */
+const kimlikInput = z.object({
+  isletme: z.string().max(BRANCH_IDENTITY_MAX.isletme * 2).nullish(),
+  fisUst: z.string().max(BRANCH_IDENTITY_MAX.fisUst * 2).nullish(),
+  adres: z.string().max(BRANCH_IDENTITY_MAX.adres * 2).nullish(),
+});
+
 const createInput = z.object({
   id: z.string().trim(),
   name: zText("Şube adı", BRANCH_NAME_MAX),
@@ -125,7 +178,95 @@ const createInput = z.object({
   email: branchEmail,
   /** İsteğe bağlı ilk personel (yalnız fiziksel şube); boşsa kasa bugünkü gibi kendi PIN akışını kullanır */
   personel: personelInput.optional(),
+  /** Ülke (verilmezse TR); para birimi ülkeden gelir, istemciden alınmaz */
+  ulke: ulke.optional(),
+  /** İş türü (verilmezse kafe) ve perakendenin sektörü */
+  isTuru: isTuru.optional(),
+  sektor,
+  /** Şubenin (kasanın) varsayılan dili; verilmezse ülkenin varsayılan dili */
+  dil: subeDili.optional(),
+  /** Açık özellikler (tipin kataloğundan); verilmezse tipin varsayılan kümesi (kafede bugünkü gibi yalnız yemek kartı) */
+  ozellikler: z.array(z.string().max(40)).max(64).optional(),
+  /** Sahiplik (verilmezse kendi şubemiz); franchise ise sahibin adı (ve isteğe bağlı e-postası) */
+  sahiplik: sahiplik.optional(),
+  sahipAdi: ownerName,
+  sahipEposta: ownerEmail,
+  /** Kasanın fişindeki kimlik; ülkesi TR olmayan ya da perakende şubede işletme adı ve fiş başlığı zorunlu */
+  kimlik: kimlikInput.optional(),
 });
+
+/** Yeni şubenin profili: doğrulanmış, yazılacak sütunlar ve kimlik */
+interface YeniSubeProfili {
+  /** Yazılacak sütunlar; kafe, TR ve alanlar verilmediyse boş (veritabanının varsayılanları: bugünkü kayıt) */
+  sutunlar: {
+    country?: Ulke;
+    currency?: string;
+    businessType?: IsTuru;
+    sector?: string | null;
+    locale?: SubeDili;
+    ownership?: Sahiplik;
+    ownerName?: string | null;
+    ownerEmail?: string | null;
+  };
+  /** Fiziksel şubede açıkça yazılan özellikler (online kanalda null: sütunun varsayılanı, bugünkü gibi) */
+  features: string[] | null;
+  /** Şube ayarı sube.kimlik'e yazılacak kimlik (yalnız dolu alan verildiyse) */
+  kimlik: { isletme: string | null; fisUst: string | null; adres: string | null } | null;
+  /** İşlem geçmişinin ek satırı (varsayılan profilde boş) */
+  ozet: string;
+}
+
+/**
+ * Yeni şubenin profil alanlarını denetler (KP-2): ülke, iş türü, sektör, dil, özellikler, sahiplik ve kimlik. Online
+ * kanal yalnız varsayılan profille (TR, kafe) ve özelliksiz açılır. Özellikler şubenin tipinin kataloğuna karşı
+ * denetlenir (featureChangeError: kilitli site, tek şubelik karaoke) ve AÇIKÇA yazılır (sütunun varsayılanı yemek kartı
+ * perakendede yanlış olurdu). Ülkesi TR olmayan ya da perakende şube işletme adı ve fiş başlığı olmadan açılamaz
+ */
+function yeniSubeProfili(d: z.output<typeof createInput>, id: string, mevcut: Awaited<ReturnType<typeof listBranches>>): YeniSubeProfili {
+  const country = d.ulke ?? "TR";
+  const businessType = d.isTuru ?? "kafe";
+  const locale = d.dil ?? ulkeOf(country).varsayilanDil;
+  const ownership = d.sahiplik ?? "kendi";
+  const tip = { country, businessType, sector: d.sektor, locale, currency: paraBirimiOf(country) };
+  if (d.kind !== "fiziksel" && (!varsayilanProfilde(tip) || d.sektor || d.ozellikler?.length || ownership !== "kendi")) {
+    throw new UserError("Ülke, iş türü, dil, özellik ve sahiplik yalnız fiziksel şubede");
+  }
+  const sektorHata = sektorHatasi(businessType, d.sektor);
+  if (sektorHata) throw new UserError(sektorHata);
+  if (ownership === "franchise" && !d.sahipAdi) throw new UserError("Franchise sahibinin adını yazın");
+  if (ownership === "kendi" && (d.sahipAdi || d.sahipEposta)) throw new UserError("Sahip bilgisi yalnız franchise şubede");
+  let features: string[] | null = null;
+  if (d.kind === "fiziksel") {
+    const secim = d.ozellikler ?? yeniSubeOzellikleri(businessType, d.sektor, country);
+    const yeni = { id, name: d.name.trim(), kind: d.kind, active: true, businessType, sector: d.sektor, country };
+    for (const f of secim) {
+      const hata = isBranchFeature(f) ? featureChangeError(yeni, f, true, mevcut) : "Özellik tanınmadı";
+      if (hata) throw new UserError(hata);
+    }
+    features = siraliOzellikler(tip, secim);
+  }
+  const kimlik = d.kimlik
+    ? { isletme: identityText("isletme", d.kimlik.isletme), fisUst: identityText("fisUst", d.kimlik.fisUst), adres: identityText("adres", d.kimlik.adres) }
+    : null;
+  if (kimlikZorunlu(tip) && (!kimlik?.isletme || !kimlik.fisUst)) throw new UserError("Bu şube işletme adı ve fiş başlığı girilmeden açılamaz");
+  const varsayilan = varsayilanProfilde(tip) && ownership === "kendi";
+  const sutunlar: YeniSubeProfili["sutunlar"] = varsayilan
+    ? {}
+    : {
+        country,
+        currency: tip.currency,
+        businessType,
+        sector: d.sektor,
+        locale,
+        ownership,
+        ownerName: ownership === "franchise" ? d.sahipAdi : null,
+        ownerEmail: ownership === "franchise" ? d.sahipEposta : null,
+      };
+  const ozet = varsayilan
+    ? ""
+    : [country, businessType + (d.sektor ? ` (${d.sektor})` : ""), locale, ownership === "franchise" ? "franchise" : null].filter(Boolean).join(" · ");
+  return { sutunlar, features, kimlik: kimlik && (kimlik.isletme || kimlik.fisUst || kimlik.adres) ? kimlik : null, ozet };
+}
 
 /**
  * Yeni şube ya da kanal açar. Kimlik bir daha değişmez: kayıtlar ona bağlanır. Yalnız asıl yönetici (sahibin kararı,
@@ -154,20 +295,37 @@ export async function createBranch(input: z.input<typeof createInput>) {
     // Adres reddedilirse şube kaydı da yazılmaz: denetim eklemeden önce
     if (d.email) await assertBranchEmailFree(db, d.email, d.id.trim());
     const sortOrder = Math.max(0, ...mevcut.map((b) => b.sortOrder)) + 1;
-    const { posRate: oran, email, personel: _p, ...alanlar } = d;
-    void _p;
+    const { posRate: oran, email, personel: _p, ulke: _u, isTuru: _t, sektor: _s, dil: _d, ozellikler: _o, sahiplik: _h, sahipAdi: _a, sahipEposta: _e, kimlik: _k, ...alanlar } = d;
+    void [_p, _u, _t, _s, _d, _o, _h, _a, _e, _k];
     const id = d.id.trim();
-    // Sitesiz şube menünün kaynağı `panel` ile doğar (DS-1; özellikler sütunun varsayılanı, `site` yalnız göçle): şube
-    // satırıyla aynı işlemde. Siteli şube ve online kanal bugünkü gibi (kip yazılmaz, varsayılan `site`)
+    // Şube profili (KP-2): ülke, iş türü, sektör, dil, özellikler, sahiplik ve kimlik; varsayılan kafede bugünkü kayıt
+    const profil = yeniSubeProfili(d, id, mevcut);
+    // Sitesiz şube menünün kaynağı `panel` ile doğar (DS-1; `site` yalnız göçle): şube satırıyla aynı işlemde. Siteli şube
+    // ve online kanal bugünkü gibi (kip yazılmaz, varsayılan `site`). Özellikler fiziksel şubede açıkça yazılır (kafede
+    // verilmezse bugünkü gibi yalnız yemek kartı); kimlik (sube.kimlik) aynı işlemde
     const kip = await db.transaction(async (tx) => {
+      // Tek şubelik özellik (karaoke) seçildiyse özellik kilidi altında kütük yeniden okunur (setBranchFeatureTx ile aynı kilit)
+      const tekil = (profil.features ?? []).filter((f) => BRANCH_FEATURES.some((x) => x.single && x.id === f));
+      if (tekil.length) {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext('branch-features'))`);
+        const guncel = await tx
+          .select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, features: s.branches.features, businessType: s.branches.businessType })
+          .from(s.branches);
+        const yeni = { id, name: d.name.trim(), kind: d.kind, active: true, businessType: d.isTuru ?? "kafe", sector: d.sektor, country: d.ulke ?? "TR" };
+        for (const f of tekil) {
+          const hata = isBranchFeature(f) ? featureChangeError(yeni, f, true, guncel) : null;
+          if (hata) throw new UserError(hata);
+        }
+      }
       const [row] = await tx
         .insert(s.branches)
-        .values({ ...alanlar, id, email, sortOrder, ...(oran !== undefined ? { posRate: oran } : {}) })
+        .values({ ...alanlar, id, email, sortOrder, ...(oran !== undefined ? { posRate: oran } : {}), ...profil.sutunlar, ...(profil.features ? { features: profil.features } : {}) })
         .returning({ id: s.branches.id, kind: s.branches.kind, active: s.branches.active, features: s.branches.features });
+      if (profil.kimlik) await putBranchSetting(tx, BRANCH_IDENTITY_GROUP, row.id, profil.kimlik, me.name);
       return yeniSubeKipiniYaz(tx, { id: row.id, kind: row.kind, site: siteBagli(row) }, me.name);
     });
     forgetPosBranches();
-    await logActivity(me, "Şube eklendi", `${d.name} (${d.id})${email ? ` · ${email}` : ""}`);
+    await logActivity(me, "Şube eklendi", `${d.name} (${d.id})${email ? ` · ${email}` : ""}${profil.ozet ? ` · ${profil.ozet}` : ""}`);
     if (kip) await logActivity(me, "Menünün kaynağı", `${d.name}: Asil yönetim paneli (yeni şube; ürünler ve fiyatlar panelde)`, { branchId: id });
     if (personel.length) {
       await saveIlkPersonel(db, id, personel, me.name);
@@ -355,7 +513,106 @@ const updateInput = z.object({
   posRateFrom: zSettingEffective.optional(),
   /** Kasası AsilPOS olan şube AsilPOS'tan çıkarken onay (posOffConfirmText) */
   confirmPosOff: z.boolean().optional(),
+  /**
+   * Şube profili (KP-2; yalnız asıl yönetici, konsol oturumuyla): verilmeyen alanın eskisi kalır. Ülke (para birimi
+   * ondan gelir) ve iş türü kasa kullanımdayken (asilposInUse) değişmez; sektör, dil ve sahiplik her zaman
+   */
+  ulke: ulke.optional(),
+  isTuru: isTuru.optional(),
+  /** Sektör: verilmezse eskisi (iş türü değişince sektörsüz), boş metin ya da null siler */
+  sektor: z.string().trim().max(24).nullable().optional(),
+  dil: subeDili.optional(),
+  sahiplik: sahiplik.optional(),
+  /** Franchise sahibinin adı ve e-postası: verilmezse eskisi; boş metin ya da null siler */
+  sahipAdi: z.string().trim().max(120, { message: "Sahibin adı en çok 120 karakter" }).nullable().optional(),
+  sahipEposta: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(200)
+    .nullable()
+    .optional()
+    .refine((v) => !v || z.email().safeParse(v).success, { message: "Sahibin e-posta adresi geçersiz" }),
 });
+
+/** Düzenleme profil alanı taşıyor mu (taşımıyorsa bugünkü düzenleme: ek okuma yok) */
+function profilAlaniVar(d: z.output<typeof updateInput>): boolean {
+  return [d.ulke, d.isTuru, d.sektor, d.dil, d.sahiplik, d.sahipAdi, d.sahipEposta].some((v) => v !== undefined);
+}
+
+type MevcutSube = NonNullable<Awaited<ReturnType<typeof getBranch>>>;
+
+/** Şubenin profil sütunları (okunmamış alan varsayılan: TR, TRY, kafe, tr, kendi) */
+function profilOf(b: MevcutSube) {
+  return {
+    country: b.country ?? "TR",
+    currency: b.currency ?? "TRY",
+    businessType: b.businessType ?? "kafe",
+    sector: b.sector ?? null,
+    locale: b.locale ?? "tr",
+    ownership: b.ownership ?? "kendi",
+    ownerName: b.ownerName ?? null,
+    ownerEmail: b.ownerEmail ?? null,
+  };
+}
+
+/**
+ * Düzenlemede şube profilinin yeni hâli (KP-2): değişmiyorsa null (bugünkü düzenleme aynen). Değişiyorsa kurallar
+ * denetlenir: online kanal varsayılan profilde kalır; ülke ve iş türü kasa kullanımdayken ve siteye bağlı şubede
+ * değişmez; sektör iş türüne uyar; franchise sahibin adını ister; varsayılan dışına çıkan şubenin kimliği (işletme adı,
+ * fiş başlığı) önceden yazılmış olmalı. İş türü değişince özellikler yeni tipin varsayılanına döner, ülke değişince tipte
+ * olmayan (ör. M-Pesa) düşer
+ */
+async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof updateInput>, mevcut: MevcutSube) {
+  const eski = profilOf(mevcut);
+  const country = d.ulke ?? eski.country;
+  const businessType = d.isTuru ?? eski.businessType;
+  const sector = d.sektor !== undefined ? d.sektor || null : businessType === eski.businessType ? eski.sector : null;
+  const locale = d.dil ?? eski.locale;
+  const ownership = d.sahiplik ?? eski.ownership;
+  const ownerName = ownership === "kendi" ? null : d.sahipAdi !== undefined ? d.sahipAdi || null : eski.ownerName;
+  const ownerEmail = ownership === "kendi" ? null : d.sahipEposta !== undefined ? d.sahipEposta || null : eski.ownerEmail;
+  const yeni = { country, currency: paraBirimiOf(country), businessType, sector, locale, ownership, ownerName, ownerEmail };
+  const degisen = (Object.keys(yeni) as (keyof typeof yeni)[]).filter((k) => yeni[k] !== eski[k]);
+  if (!degisen.length) return null;
+  // Değişen profil yalnız asıl yöneticide, konsol oturumuyla (kurallardan önce: başka yönetici kuralın metnini değil retti alır)
+  await requireAnaAdmin("subeProfili");
+  if (mevcut.kind !== "fiziksel" && (!varsayilanProfilde(yeni) || ownership !== "kendi")) {
+    throw new UserError("Ülke, iş türü, dil ve sahiplik yalnız fiziksel şubede");
+  }
+  const kilitli = country !== eski.country || yeni.currency !== eski.currency || businessType !== eski.businessType;
+  if (kilitli && siteBagli(mevcut)) throw new UserError("Siteye bağlı şubenin ülkesi ve iş türü değişmez");
+  if (kilitli && (await asilposInUse(mevcut.id, db))) throw new UserError("Şubenin kasası kullanımda: ülke, para birimi ve iş türü değişmez");
+  const sektorHata = sektorHatasi(businessType, sector);
+  if (sektorHata) throw new UserError(sektorHata);
+  if (ownership === "franchise" && !ownerName) throw new UserError("Franchise sahibinin adını yazın");
+  if (kimlikZorunlu(yeni) && !kimlikZorunlu(eski)) {
+    const k = (await resolveBranchSetting(BRANCH_IDENTITY_GROUP, mevcut.id, db)).value;
+    if (!k.isletme || !k.fisUst) throw new UserError("Önce şubenin işletme adını ve fiş başlığını yazın (Şube ayarları › İşletme adı ve fiş)");
+  }
+  const features =
+    businessType !== eski.businessType
+      ? yeniSubeOzellikleri(businessType, sector, country)
+      : country !== eski.country || sector !== eski.sector
+        ? siraliOzellikler(yeni, branchFeatures(mevcut))
+        : null;
+  const metin = degisen
+    .filter((k) => k !== "currency" && k !== "ownerName" && k !== "ownerEmail")
+    .map((k) => `${PROFIL_ALAN_ADI[k]}: ${eski[k] ?? "yok"} → ${yeni[k] ?? "yok"}`);
+  if (degisen.includes("ownerName") || degisen.includes("ownerEmail")) metin.push("sahip bilgisi değişti");
+  return { sutunlar: yeni, features, metin };
+}
+
+const PROFIL_ALAN_ADI: Record<keyof ReturnType<typeof profilOf>, string> = {
+  country: "ülke",
+  currency: "para birimi",
+  businessType: "iş türü",
+  sector: "sektör",
+  locale: "dil",
+  ownership: "sahiplik",
+  ownerName: "sahibin adı",
+  ownerEmail: "sahibin e-postası",
+};
 
 /**
  * Adı, türü, kasa kaynağını, açılış gününü, banka POS oranını, e-postasını ve açık / kapalı durumunu değiştirir (kimlik
@@ -386,6 +643,9 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
     // geçer; değişen korunan alan yalnız konsol oturumuyla (asıl yönetici ladmin'den gelirse "Bu iş Yönetim konsolunda yapılır")
     if (mevcut.active !== yeni.active) await requireAnaAdmin("subeKapatma");
     if (mevcut.posSource !== yeni.posSource || mevcut.kind !== yeni.kind) await requireAnaAdmin("kasaProgrami");
+    // Şube profili (KP-2): değişiyorsa yalnız asıl yönetici, konsol oturumuyla (requireAnaAdmin("subeProfili")); kurallar
+    // profilDegisimi'nde. Profil alanı gelmeyen düzenleme bugünkü gibi (ek okuma yok)
+    const profilYeni = profilAlaniVar(d) ? await profilDegisimi(db, d, (await getBranch(db, d.id)) ?? mevcut) : null;
     const emailChange = d.email !== undefined && yeni.kind === "fiziksel";
     const hata = branchChangeError(
       mevcut,
@@ -431,7 +691,8 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
         posSource: yeni.posSource,
         openedOn: yeni.openedOn,
         active: yeni.active,
-        ...(kept ? { features: kept } : {}),
+        ...(kept ? { features: kept } : profilYeni?.features ? { features: profilYeni.features } : {}),
+        ...(profilYeni ? profilYeni.sutunlar : {}),
         ...(shownRate !== undefined ? { posRate: shownRate } : {}),
         ...(yeniEposta !== undefined ? { email: yeniEposta } : {}),
         updatedAt: new Date(),
@@ -451,6 +712,8 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
       posOff ? "AsilPOS geçiş günü silindi" : null,
       yeniEposta === undefined ? null : yeniEposta ? `e-posta: ${yeniEposta}` : "e-posta silindi",
       iptal ? `${iptal} bekleyen kurulum bağlantısı iptal edildi` : null,
+      ...(profilYeni?.metin ?? []),
+      profilYeni?.features ? "özellikler şube tipine göre yenilendi" : null,
     ].filter(Boolean);
     await logActivity(me, "Şube güncellendi", [yeni.name, ...degisen].join(" · "));
     refresh();
