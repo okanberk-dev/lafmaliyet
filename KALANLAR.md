@@ -107,6 +107,13 @@ telefonda ve personelde yerleri aynı, K19). Bağımsız gözden geçirme yapıl
 metinleri, Bugün'deki cümle, fiyat hatırlatması, personel zili); sunucu metinleri `server/asilpos/admin.ts` "yok (eski kasa
 geçerli)" ve `lib/asilpos/status.ts`. Sahibe sorulacak kaldırılabilecekler §5 soru 10.
 
+**Kenya perakende (Madame Coco), 8 Ara akşamı:** plan kasa deposunda `docs/09-KENYA-PERAKENDE.md` (okanberk-dev/lafpos#309).
+Panelde dal `sube-tipi-sihirbazi` (şube tipi, şube profili, Yeni şube sihirbazı; sürüm 0.66.0; göç 0127:
+`lm_yedek_prova`'da **DENENMEDİ**, birleşmeden önce prova gerekir; PR henüz açılmadı). Kasada açık PR'lar: okanberk-dev/lafpos#310
+(kart başka POS'tan) ve şube profili dalı (`sube-profili`). Sırada: panelde iş türüne göre ekranlar ve örtük Tuzla bağı
+(KP-10), para birimine göre gösterim (KP-9). Sahipte: PR açıklamalarındaki araç satırını silmek (iz denetimi), göç provası,
+birleştirme.
+
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
 kasadan çıkan olarak girme ("Teslim ekle", Kime: Başka, bahşiş), kart slibi o kadar fazla ve nakit o kadar eksikse (ya da

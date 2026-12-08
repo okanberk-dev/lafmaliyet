@@ -36,6 +36,8 @@ bağlantı verilir, değilse DEVAM.md'ye yazılır.
 - **[Ladmin] Siteye bağlamada fiyat: #410'dan kalan küçükler** (KALANLAR §4 satır 11b; eski bölünmüş ürünlerin çevrimi sahibin
   kararında, §5 soru 13).
 - **[Ladmin] Paraşüt kapalı ay kilidi: #411'den kalan küçük notlar** (KALANLAR §4 satır 3b).
+- **[İkisi] KP: Kenya perakende (Madame Coco).** Panelde dal `sube-tipi-sihirbazi` (göç 0127 provası bekliyor), sırada KP-10 ve
+  KP-9 (KALANLAR §1; plan kasa deposunda `docs/09-KENYA-PERAKENDE.md`).
 
 ## Dalga 3 (sonra)
 
