@@ -842,7 +842,7 @@ export function InvoicesClient({
         description={
           <>
             <span className="lg:hidden">
-              Karta dokunun: düzenlenir; sağdaki anahtar ödendi durumunu değiştirir, belge simgesi faturanın PDF&apos;ini açar. Birden çok faturayı “Seç” ile seçip toplu değiştirebilirsiniz.
+              Karta dokununca düzenlenir; sağdaki anahtar ödendi durumunu değiştirir. Toplu değişiklik için “Seç”.
             </span>
             <span className="max-lg:hidden">Satıra tıklayınca düzenlenir. Kategori satırdan değişir; birden çok faturayı seçip toplu değiştirebilirsiniz.</span>
           </>

@@ -229,9 +229,9 @@ export function SuppliersClient({
         title="Tedarikçi listesi"
         description={
           <>
-            <span className="lg:hidden">Tedarikçiye dokunun: bilgileri, faturaları ve ödeme durumu açılır; düzenlemek ve silmek de oradan. Kopyala simgesi IBAN&apos;ı panoya alır.</span>
+            <span className="lg:hidden">Tedarikçiye dokununca sayfası açılır; düzenleme ve silme oradan. Kopyala simgesi IBAN&apos;ı panoya alır.</span>
             <span className="max-lg:hidden">
-              Satıra tıklayınca tedarikçinin sayfası açılır: bilgileri, faturaları ve ödeme durumu; düzenlemek ve silmek de oradan. Kopyala simgesi IBAN&apos;ı panoya alır.
+              Satıra tıklayınca tedarikçinin sayfası açılır; düzenleme ve silme oradan. Kopyala simgesi IBAN&apos;ı panoya alır.
             </span>
           </>
         }

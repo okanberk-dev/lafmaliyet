@@ -1123,7 +1123,7 @@ export function PnlGrid({
                     <span className="flex items-center gap-1.5">
                       {OPEN_DAYS_LABEL}
                       <InfoTip
-                        text={`O ay işletmenin açık olduğu gün; en fazla ayın gün sayısı (Eylül 30, Ekim 31). Süren ayda bugüne kadarki açık gün yazılır. Kasa raporu girilen aylarda boşsa rapor girilen (satış olan) gün sayılır. Kira, personel, reklam gibi aylık giderler gün ÷ ayın gün sayısı oranıyla hesaplanır: açık gün elle yazıldıysa o gün, kasa raporlarından geliyorsa raporların kapsadığı takvim günü (kapalı bir gün kirayı ve maaşı düşürmez). Günlük giderler açık günle çarpılır.${openDaysLocked ? ` ${openDaysLocked}` : ""}`}
+                        text={`O ay açık olunan gün (en çok ayın gün sayısı); süren ayda bugüne kadarki. Boşsa kasa raporu olan gün sayılır. Aylık giderler gün ÷ ayın gün sayısıyla bölünür, kapalı bir gün kirayı ve maaşı düşürmez; günlük giderler açık günle çarpılır.${openDaysLocked ? ` ${openDaysLocked}` : ""}`}
                       />
                     </span>
                   </TD>
@@ -1179,10 +1179,9 @@ export function PnlGrid({
       <CardFooter className="justify-start gap-2 max-md:hidden">
         <RotateCcw size={14} className="shrink-0 text-ink-quiet" aria-hidden="true" />
         <span>
-          Bir hücreyi hesaplanan değere döndürmek için içini silip Enter&apos;a basın. Noktalı çizgili tutar ve ok simgesi (
-          <ArrowUpRight size={13} className="inline align-[-2px]" aria-hidden="true" />) tutarın geldiği sayfayı açar: o ayın faturaları
-          (komisyon faturaları dahil), harcamaları, stok sayımı, satışları (ciro, kartlı satış oranı); personel, sabit giderler. Hücrenin
-          solundaki uyarı ya da bilgi simgesi o ayın hesabını açıklar. Faturadan gelen mal alışlarını değiştirmek için{" "}
+          Hücreyi hesaplanan değere döndürmek için içini silip Enter&apos;a basın. Noktalı çizgili tutar ve ok simgesi (
+          <ArrowUpRight size={13} className="inline align-[-2px]" aria-hidden="true" />) tutarın geldiği sayfayı açar: o ayın faturaları,
+          harcamaları, stok sayımı, satışları (ciro, kartlı satış oranı); personel, sabit giderler. Soldaki simge o ayın hesabını açıklar. Faturadan gelen mal alışlarını değiştirmek için{" "}
           <Link href="/panel/faturalar" className="font-medium text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink">
             Faturalar
           </Link>{" "}

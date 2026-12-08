@@ -27,7 +27,7 @@ export const metadata: Metadata = { title: "Tedarikçiler" };
 const DESCRIPTION = "Tedarikçilerin bilgileri ve borçları: ödendi, ödenmedi, ödeme talebi.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE =
-  "Tedarikçilerin bilgileri (unvan, vergi no, IBAN, iletişim) ve tedarikçi tedarikçi ödeme takibi. Faturalar Paraşüt'ten her sabah kendiliğinden gelir; ödendi, ödenmedi ya da ödemesi talep edildi işaretini siz koyarsınız.";
+  "Faturalar Paraşüt'ten her sabah gelir; ödendi, ödenmedi ya da ödeme talebi işaretini siz koyarsınız.";
 
 /**
  * Listenin satır özeti: hesap özetinin alanları (dökümler istemciye gitmez); cari kaydı olan tedarikçide Kalan borç
@@ -157,7 +157,7 @@ async function SuppliersContent() {
       {branchName && shared ? <SharedCariNotice name={branchName} shared={shared} hidden={ledger.sharedHidden ?? undefined} /> : null}
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
-        <StatBreakdown title="Kalan borç" description="Ödenmemiş faturaların kalan tutarı (KDV dahil), tedarikçi tedarikçi. Tedarikçiye dokununca sayfası açılır." groups={breakdown.open} total={open} totalLabel="Kalan borç" exact empty="Ödenmemiş fatura yok.">
+        <StatBreakdown title="Kalan borç" description="Ödenmemiş faturaların kalan tutarı (KDV dahil), tedarikçi tedarikçi." groups={breakdown.open} total={open} totalLabel="Kalan borç" exact empty="Ödenmemiş fatura yok.">
           <Stat
             icon={<Wallet />}
             label="Kalan borç"
@@ -204,7 +204,7 @@ async function SuppliersContent() {
             icon={<CircleCheck />}
             label="Bu ay ödenen"
             value={<CountUp value={paidTotal} />}
-            info="Ödeme günü bu ayda olan ödemeler ve faturalar; kısmi ödemeler ve hesaba ödemeler dahil. Ödeme günü, ödendi işaretlenirken girilir (varsayılan o gün)."
+            info="Ödeme günü bu ayda olan ödemeler ve faturalar; kısmi ödemeler ve hesaba ödemeler dahil."
             sub={paidCount ? `${num(paidCount)} ${paidHasEntries ? "ödeme" : "fatura"}` : "Henüz yok"}
           />
         </StatBreakdown>

@@ -140,7 +140,7 @@ test("ekran ve yükleyici: yalnız yönetici; AsilPOS'un göndermediği alanlar 
   const page = read("src/app/panel/raporlar/kayip/page.tsx");
   assert.match(page, /await requireAdmin\(\)/);
   for (const what of ["iptali yapan", "indirimi yapan", "ikramı ve ödenmezi veren", "AsilPOS'ta kasayı sayan"]) assert.ok(page.includes(what), what);
-  assert.match(page, /Eski kasa kaydı \(föy ve kasa raporu\) iptal göndermez/);
+  assert.match(page, /Eski kasa günleri de iptal göndermez/);
   const loader = read("src/server/data/kayip-onleme.ts");
   assert.match(loader, /await requireAdmin\(\);/);
   // Otomatik raporun gönderenini (okunan yeni ad ya da ham eski ad) kişi saymaz

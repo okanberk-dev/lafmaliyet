@@ -188,7 +188,7 @@ export function consistencyBreakdowns(c: ConsistencyCalc, month: string): Consis
               key: "indirim",
               label: "Yönetici indirimleri",
               // AsilPOS'un satırları indirimden sonradır: yalnız ModPOS listesi günlerinin indirimi (engine listDiscounts)
-              sub: s.asilposLines ? `${period}; yalnız eski kasa ürün listesinin günleri` : period,
+              sub: s.asilposLines ? `${period}; AsilPOS günleri hariç` : period,
               amount: -s.discounts,
               href: salesHref,
             },

@@ -124,7 +124,7 @@ export function PriceImpactPanel({
       <CardHeader
         icon={<TrendingUp />}
         title="Hammadde zamları · son 30 gün"
-        description={`Fiyatı artan hammaddeler ve bu yüzden maliyeti artan ürünler. Maliyet oranı hedefin (%${num(target * 100)}) üstüne çıkan ürüne fiyat önerilir: zamdan önce hedefteyse hedefi tutturan fiyat, zaten hedefin üstündeyse (hazır alınan ürünler gibi) yalnız zammın payı. Fiyatı değiştirmek size kalmış.`}
+        description={`Fiyatı artan hammaddeler ve maliyeti artan ürünler; maliyet oranı hedefin (%${num(target * 100)}) üstüne çıkana fiyat önerilir.`}
         meta={
           <>
             {actionable.length ? (

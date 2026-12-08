@@ -37,7 +37,7 @@ const TITLE = "Komisyon & hakediş";
 const DESCRIPTION = "Yemek kartı ve platformların kestiği komisyon ve size ödeyecekleri para (hakediş).";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE =
-  "Yemek kartı şirketlerinin ve sipariş platformlarının her ay gerçekte ne kadar kestiği, faturadaki ücretler ve hakedişin gelip gelmediği. Faturalar Paraşüt'ten, satış kasa raporlarından ya da kanalın ekstresinden gelir; hakediş gelince siz işaretlersiniz.";
+  "Faturalar Paraşüt'ten, satış kasa raporlarından ya da kanalın ekstresinden gelir; hakediş gelince siz işaretlersiniz.";
 
 function Header({ more = MORE, actions }: { more?: string; actions?: ReactNode }) {
   return <PageHeader path="/panel/komisyonlar" title={TITLE} description={DESCRIPTION} more={more} actions={actions} />;
@@ -294,11 +294,11 @@ function RulesCard({ switchDay }: { switchDay: string | null }) {
     },
     {
       title: "Gerçek oran",
-      body: `Kanalın o ay kestiği her şey (komisyon, erken ödeme ve diğer ücretler, KDV hariç) ÷ o kanaldan yapılan satış (KDV dahil). Satış, Hakediş penceresine yazdığınız aylık ekstreden gelir; yazmadıysanız ve o ay tek yemek kartının (ya da tek platformun) faturası varsa (sonraki ayın 15'ine kadar başkasınınki de gelmediyse) kasa raporlarındaki Z toplamından. Z'de kartlar tek toplam olduğu için birden çok kart kullanılan ayda kart kart oran ancak ekstreyle çıkar; yemek kartlarının toplam oranı her zaman hesaplanır.${
+      body: `Kanalın o ay kestiği her şey (komisyon, erken ödeme ve diğer ücretler, KDV hariç) ÷ o kanaldan yapılan satış (KDV dahil). Satış önce Hakediş penceresine yazdığınız aylık ekstreden gelir.${
         switchDay
-          ? ` AsilPOS'a geçtiğiniz ${dayAblativeTR(switchDay)} itibaren satış, yazmadıysanız, AsilPOS'un gün sonundaki ödeme türlerinden kart kart gelir (ödeme türünün kanalı AsilPOS'ta seçili olmalı); yazdığınız ekstre yine önce gelir.`
-          : ""
-      }`,
+          ? ` Yazmadıysanız ${dayAblativeTR(switchDay)} itibaren AsilPOS'un gün sonundaki ödeme türlerinden kart kart gelir (ödeme türünün kanalı AsilPOS'ta seçili olmalı); önceki aylarda`
+          : " Yazmadıysanız"
+      } o ay tek kartın (ya da tek platformun) faturası varsa kasa raporlarındaki Z toplamından. Z'de kartlar tek toplam olduğu için birden çok kartın oranı ancak ekstreyle çıkar; yemek kartlarının toplam oranı her zaman hesaplanır.`,
     },
     {
       title: "Hangi ay",

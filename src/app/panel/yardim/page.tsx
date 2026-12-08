@@ -113,12 +113,11 @@ const ROUTINE: { title: string; body: ReactNode; href: string; icon: LucideIcon;
     icon: ClipboardList,
   },
   {
-    title: "Ay bilgilerini girin",
+    title: "Ay bilgilerine bakın",
     body: (
       <>
-        <Path href="/panel/satislar" /> ekranında POS cirosunu (KDV dahil), açık gün sayısını, yönetici indirimlerini ve ödenmez/ikram tutarını yazın; süren ayda
-        açık günü bugüne kadar olarak yazın, ay sonu tahmini bununla yapılır. Boş bıraktığınız alanlar kasa raporlarından dolar; elle yazdığınız her zaman
-        geçerlidir.
+        <Path href="/panel/satislar" /> ekranında POS cirosu (KDV dahil), açık gün, yönetici indirimleri ve ödenmez/ikram kasa raporlarından kendiliğinden
+        dolar; yanlış olanı elle yazın, elle yazdığınız geçerli olur.
       </>
     ),
     href: "/panel/satislar",
@@ -471,7 +470,7 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
             bildirimi <Path href="/panel/onaylar" /> ekranında onaylarsınız. İleri tarih (bayram, tadilat): Kasa raporu&apos;nun günden güne görünümünde sağdaki
             İleri tarihli kapalı günler kartından Kapalı gün ekle; yarından itibaren tek gün ya da en çok 14 gün, isteğe bağlı notla. Gün seçili şubenin
             olur (müdür yalnız kendi şubesine yazar). Kapalı gün eksik rapor ve kontrol listesi uyarılarına girmez, ay sonu tahmininde ve ortalamalarda
-            sayılmaz. Özel günler bölümü 4 Aralık 2026&apos;da kaldırıldı: maç, AVM ve kampanya notlarının ekranı yok, kayıtlar silinmedi.
+            sayılmaz.
           </>
         ),
         icon: CalendarCheck,
@@ -655,7 +654,7 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
           <>
             <Path href="/panel/urunler" /> ekranındaki Hammadde zamları kartı, son 30 günde fiyatı artan malzemelerin ayda kaç lira kâr götürdüğünü yazar: her ürünün
             maliyet artışı (fire payı dahil; Zayi &amp; ikram kayıtları sayılmaz) son satış ayındaki adediyle çarpılır; adetler Ayarlar&apos;daki ayda açık gün
-            sayısına çevrilir. Toplamı Genel bakış&apos;taki uyarıda, zilde ve sabah e-postasında da yazar. Ürün satış raporu yüklenmemişse yalnız birim maliyet
+            sayısına çevrilir. Toplamı Genel bakış&apos;taki uyarıda, zilde ve sabah e-postasında da yazar. Ayın satışı yoksa yalnız birim maliyet
             farkı görünür. Ucuzlayan malzemenin aylık kazancı yeşil yazar.
           </>
         ),
@@ -794,7 +793,7 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
           <>
             Yeni kasa gerçek kullanıma geçerken asıl yöneticinin Asil yönetim paneli e-postası ve parolasıyla girip şubesini seçer; kasası kurulu şube kasada
             seçilemez. Bilgisayar değişecekse Yönetim konsolu › Şubeler ve kasalar › şubenin satırı › Kasayı serbest bırak (şubenin adı ve
-            parolanızla): eski kasa Asil yönetim paneli bağlantısını kaybeder, yeni bilgisayar şubeyi seçebilir. İlk personeli ayarla (aynı satırda) ile patron,
+            parolanızla): eski bilgisayar panel bağlantısını kaybeder, yeni bilgisayar şubeyi seçebilir. İlk personeli ayarla (aynı satırda) ile patron,
             müdür ve baristanın adı ve PIN&apos;i girilir; PIN&apos;ler şifreli durur, kasa aldığını onaylayınca silinir.
           </>
         ),
@@ -839,22 +838,6 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         ),
         icon: CalendarCheck,
         links: [{ href: "/panel/satislar", label: "Açık gün ve POS cirosu" }],
-      },
-      {
-        id: "ay-ortasi-liste",
-        q: "Eski kasanın ürün listesi neden yüklenmiyor?",
-        a: (
-          <>
-            Eski kasanın ürün satış listesi artık yüklenmez; önceden yüklenen aylar <Path href="/panel/satislar" /> ekranında salt okunur durur ve hesaplara
-            girmeye devam eder. AsilPOS&apos;lu şubenin satışları her gün sonunda AsilPOS&apos;tan kendiliğinden gelir; geçiş ayında eski kasa ürün listesi
-            yalnız geçiş gününden önceki günleri sayar (fazlası iki kez sayılırdı).
-          </>
-        ),
-        icon: CalendarCheck,
-        links: [
-          { href: "/panel/satislar", label: "Satışlar" },
-          { href: "/panel/ayarlar#asilpos", label: "Ayarlar › AsilPOS" },
-        ],
       },
       {
         id: "gunluk-isler",

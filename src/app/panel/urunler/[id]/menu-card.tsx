@@ -570,7 +570,7 @@ function ImageDialog({ productId, name, image, onClose }: { productId: number; n
       onClose={onClose}
       size="sm"
       title="Kasadaki görsel"
-      description={`Kasalardaki ürün kartında görünen fotoğraf. ${image.siteHost}'teki bir görselin adresini yapıştırın (görselin üstüne sağ tıklayıp "Görsel adresini kopyala"). Fotoğraf yükleme, görsel deposu kurulunca gelecek.`}
+      description={`Kasalardaki ürün kartında görünen fotoğraf. ${image.siteHost}'teki bir görselin adresini yapıştırın (görselin üstüne sağ tıklayıp "Görsel adresini kopyala").`}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>

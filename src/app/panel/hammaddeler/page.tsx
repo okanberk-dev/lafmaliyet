@@ -49,7 +49,7 @@ export const metadata: Metadata = { title: "Hammaddeler" };
 const DESCRIPTION = "Malzemelerin paket fiyatları (KDV hariç); değişince maliyetler güncellenir.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE =
-  "Faturalardan gelen paket fiyatları (KDV hariç, iskonto düşülmüş). Paket fiyatı değişince bütün ürün maliyetleri kendiliğinden güncellenir, fiyat geçmişi saklanır.";
+  "Fiyatlar faturalardan gelir (KDV hariç, iskonto düşülmüş); fiyat geçmişi saklanır.";
 // Onay bekleyen fiyatın faturasını okuma (belge indirmesi + Claude) bu sayfanın sunucu eylemiyle çalışır
 export const maxDuration = 60;
 
@@ -239,7 +239,7 @@ async function IngredientsContent() {
       <div className="mb-6 grid grid-cols-2 gap-3 max-lg:[&>*:last-child:nth-child(odd)]:col-span-2 lg:grid-cols-3 lg:gap-6">
         <StatBreakdown
           title="Hammaddeler"
-          description={`Aktif malzemeler, kategori kategori (${num(categoryCount)} kategori). Pasif malzemeler sayıya girmez, en altta ayrı. Kategoriye dokununca liste o kategoriye süzülür.`}
+          description={`Aktif malzemeler, kategori kategori (${num(categoryCount)} kategori). Pasif malzemeler sayıya girmez, en altta ayrı.`}
           groups={breakdown.all}
           total={active.length}
           unit="count"
@@ -251,7 +251,7 @@ async function IngredientsContent() {
           title="Tahmini değerler"
           description={`Faturada bulunamayan, varsayımla girilmiş paket fiyatları (aktif malzemeler, KDV hariç); altında neyin doğrulanacağı yazar.${
             estimateShare ? ` Rozetteki oran: ${num(estimates)} ÷ ${num(active.length)} aktif malzeme = ${estimateShare}.` : ""
-          } Malzemeye dokununca listede açılır.`}
+          }`}
           groups={breakdown.estimates}
           total={estimates}
           unit="count"
@@ -275,7 +275,7 @@ async function IngredientsContent() {
         </StatBreakdown>
         <StatBreakdown
           title="Hiçbir reçetede olmayanlar"
-          description="Aktif olup hiçbir aktif ürünün reçetesinde geçmeyen malzemeler (paket fiyatı KDV hariç; yalnız pasif ürünlerin kullandıkları da burada). Maliyetleri satılan hiçbir ürüne yansımaz: kullanılıyorsa reçeteye ekleyin, kullanılmıyorsa pasife alın. Malzemeye dokununca listede açılır."
+          description="Hiçbir aktif ürünün reçetesinde geçmeyen aktif malzemeler (KDV hariç). Kullanılıyorsa reçeteye ekleyin, kullanılmıyorsa pasife alın."
           groups={breakdown.unused}
           total={unused}
           unit="count"
