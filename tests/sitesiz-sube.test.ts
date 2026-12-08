@@ -118,12 +118,14 @@ test("yeni şubenin ilk kipi: sitesiz fiziksel şube panel; siteli şube ve onli
 test("kurulum yanıtı: site ve kip üst düzeyde, yalnız ekleme; bağlantı listesine (kasanın ayarlar dosyası) girmez", () => {
   const kurulum = read("src/server/asilpos/kurulum.ts");
   assert.match(kurulum, /return \{ site: siteBagli\(branch\), \.\.\.\(menu \? \{ kip: menu\.kaynak \} : \{\}\) \};/);
-  assert.match(kurulum, /body: \{ ok: true, sube: \{ id: branch\.id, ad: branch\.name \}, baglanti, \.\.\.\(personel \? \{ personel \} : \{\}\), \.\.\.kipi, \.\.\.kimlik \}/);
+  assert.match(kurulum, /body: \{ ok: true, sube: \{ id: branch\.id, ad: branch\.name \}, baglanti, \.\.\.\(personel \? \{ personel \} : \{\}\), \.\.\.kipi, \.\.\.kimlik, \.\.\.kurulumProfili\(branch\) \}/);
   // Kip okunamazsa alan gitmez, kod harcanmış olsa da yanıt döner (baglantiMenu hata fırlatmaz)
   assert.match(read("src/server/asilpos/menu.ts"), /export async function baglantiMenu[\s\S]*?catch \(e\) \{[\s\S]*?return null;/);
   const acilis = read("src/server/asilpos/acilis.ts");
   // TUT-1 PR-4: kimlik DS-1 alanlarının ardından, yalnız ekleme (üst düzey isletme yok)
-  assert.match(acilis, /const kipi = await kurulumKipi\(db, branch\);[\s\S]*?const kimlik = await kurulumKimligi\(db, branch\.id\);\s*return \{ status: 200, body: \{ ok: true, sube: \{ id: branch\.id, ad: branch\.name \}, baglanti, \.\.\.\(personel \? \{ personel \} : \{\}\), \.\.\.kipi, \.\.\.kimlik \} \};/);
+  assert.match(acilis, /const kipi = await kurulumKipi\(db, branch\);[\s\S]*?const kimlik = await kurulumKimligi\(db, branch\.id\);\s*return \{ status: 200, body: \{ ok: true, sube: \{ id: branch\.id, ad: branch\.name \}, baglanti, \.\.\.\(personel \? \{ personel \} : \{\}\), \.\.\.kipi, \.\.\.kimlik, \.\.\.kurulumProfili\(branch\) \} \};/);
+  // KP-3: profil en sonda, yalnız varsayılan dışı şubede (kurulumProfili varsayılan profilde boş nesne; tests/kasa-profili.test.ts)
+  assert.match(kurulum, /export function kurulumProfili\(branch: ProfilSubesi\): \{ profil\?: KasaProfili \} \{\s*const profil = kasaProfili\(branch\);\s*return profil \? \{ profil \} : \{\};\s*\}/);
   // Kurulum bağlantıları (kasanın beyaz listesindeki adlar) değişmedi: yeni alan oraya girmez
   assert.doesNotMatch(read("src/lib/asilpos/kurulum.ts"), /\bkip\b|out\.site|SITE_KIP/);
 

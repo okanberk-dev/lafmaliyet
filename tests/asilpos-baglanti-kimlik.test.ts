@@ -83,8 +83,8 @@ test("kurulum kodu ve kasa açılışı aynı yardımcıdan: yalnız `kimlik`; �
   const kurulum = read("src/server/asilpos/kurulum.ts");
   assert.match(kurulum, /export async function kurulumKimligi\(db: DB, branchId: string\): Promise<\{ kimlik\?: BaglantiKimlik \}>/);
   assert.match(kurulum, /return kimlik \? \{ kimlik \} : \{\};/);
-  assert.match(kurulum, /\.\.\.kipi, \.\.\.kimlik \}/);
-  assert.match(read("src/server/asilpos/acilis.ts"), /\.\.\.kipi, \.\.\.kimlik \}/);
+  assert.match(kurulum, /\.\.\.kipi, \.\.\.kimlik, \.\.\.kurulumProfili\(branch\) \}/);
+  assert.match(read("src/server/asilpos/acilis.ts"), /\.\.\.kipi, \.\.\.kimlik, \.\.\.kurulumProfili\(branch\) \}/);
   // Kasa (AsilPOS sitesiz-kurulum.ts) üst düzey `isletme`'yi yerel ayarına kalıcı yazar ve fiş başlığını ezer: DS-8'in
   // işletme profiline ayrılmış alan; ne kurulum yanıtının türünde ne de değerinde bulunur
   const fn = kurulum.slice(kurulum.indexOf("export async function kurulumKimligi"), kurulum.indexOf("/** Kurulum yanıtının DS-1 alanları"));

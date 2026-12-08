@@ -618,6 +618,23 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
     }
   });
 
+  test("KP-3: varsayılan dışı şubeye bağlama yanıtı profil ve kimlik taşır, en sonda", async () => {
+    await konsol();
+    const kimlik = { isletme: "Madame Coco Kenya", fisUst: "Madame Coco", adres: "Westlands, Nairobi" };
+    const yeni = await branches.createBranch({ id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", ulke: "KE", isTuru: "perakende", sektor: "ev_yasam", kimlik });
+    assert.equal(yeni.ok, true, JSON.stringify(yeni));
+    const KASA_D = { kimlik: "kasa-d-00000004" };
+    const g = await giris(KASA_D);
+    const r = await call("bagla", { belirtec: g.body.belirtec, sube: "nairobi", kasa: KASA_D });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.deepEqual(Object.keys(r.body), ["ok", "sube", "baglanti", "site", "kip", "kimlik", "profil"]);
+    assert.deepEqual(r.body.kimlik, { isletme: "Madame Coco Kenya", adres: "Westlands, Nairobi", fisUst: "Madame Coco" });
+    const profil = r.body.profil as Record<string, unknown>;
+    assert.deepEqual([profil.v, profil.ulke, profil.isTuru, profil.sektor, profil.paraBirimi, profil.yerel, profil.kesir, profil.dil], [1, "KE", "perakende", "ev_yasam", "KES", "en-KE", 0, "en"]);
+    assert.deepEqual((profil.vergi as { varsayilan: string }).varsayilan, "B");
+    // Tuzla (varsayılan profil): anahtar kümesi bugünkü gibi, profil yok ("bağla: boş şube bağlanır" testindeki tam küme)
+  });
+
   test("parola, belirteç ve PIN hiçbir işlem geçmişi satırında ve integration_state kaydında yok", async () => {
     const logs = JSON.stringify(await db.select().from(s.activityLog));
     const state = JSON.stringify(await db.select().from(s.integrationState));

@@ -7,10 +7,12 @@ import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { accessLink, formatExpiry } from "@/app/panel/kullanicilar/access";
 import type { BaglantiKimlik } from "@/lib/asilpos/baglanti-kimlik";
 import { KURULUM_SIFRE_AMACI } from "@/lib/asilpos/eski-adlar";
+import { kasaProfili, type KasaProfili, type ProfilSubesi } from "@/lib/asilpos/profil";
 import { isBranchAccount, kurulumBaglantilari, kurulumDurumu, kurulumLink, KURULUM_GUN, type KurulumDurumu } from "@/lib/asilpos/kurulum";
 import { kurulumMail } from "@/lib/asilpos/kurulum-mail";
 import { siteBagli } from "@/lib/branch-features";
 import { appUrl } from "@/server/auth/tokens";
+import { PROFIL_SUTUNLARI } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { open, seal } from "@/server/secret-box";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
@@ -130,7 +132,7 @@ export async function installForDownload(raw: string, db: DB = getDb(), now = ne
 const kuruluHatasi = (ad: string) => zatenKuruluMesaji(ad).replace(/\.$/, "");
 
 export type RedeemResult =
-  | { status: 200; body: { ok: true; sube: { id: string; ad: string }; baglanti: Record<string, string>; personel?: KasaPersoneli; kimlik?: BaglantiKimlik } & KurulumKipi }
+  | { status: 200; body: { ok: true; sube: { id: string; ad: string }; baglanti: Record<string, string>; personel?: KasaPersoneli; kimlik?: BaglantiKimlik; profil?: KasaProfili } & KurulumKipi }
   | { status: 404 | 410; body: { ok: false; error: string } }
   /**
    * Şubede kurulu kasa var (Kasa açılışının kuralı; G2): kod tüketilmez, anahtar verilmez. 410: kasa 404 ve 410'u kalıcı
@@ -225,7 +227,7 @@ export async function redeemInstallCode(
     return { status: 410, body: { ok: false, error: d === "kuruldu" ? "Bu kurulum bağlantısı kullanılmış" : d === "iptal" ? "Bu kurulum bağlantısı yenisiyle değiştirildi" : "Kurulum bağlantısının süresi dolmuş" } };
   }
   const [branch] = await db
-    .select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, features: s.branches.features })
+    .select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, features: s.branches.features, ...PROFIL_SUTUNLARI })
     .from(s.branches)
     .where(eq(s.branches.id, row.branchId))
     .limit(1);
@@ -246,8 +248,18 @@ export async function redeemInstallCode(
     console.error("[asilpos] kurulum kodu: kasa kaydı ya da ilk personel yazılamadı", e);
   }
   const kipi = await kurulumKipi(db, branch);
+  // KP-3 (yalnız ekleme): `profil` en sonda, yalnız varsayılan dışı şubede; Tuzla ve Marina'nın yanıtı bayt bayt aynı
   const kimlik = await kurulumKimligi(db, branch.id);
-  return { status: 200, body: { ok: true, sube: { id: branch.id, ad: branch.name }, baglanti, ...(personel ? { personel } : {}), ...kipi, ...kimlik } };
+  return { status: 200, body: { ok: true, sube: { id: branch.id, ad: branch.name }, baglanti, ...(personel ? { personel } : {}), ...kipi, ...kimlik, ...kurulumProfili(branch) } };
+}
+
+/**
+ * Kurulum kodu ve kasa açılışı yanıtının `profil` alanı (KP-3; src/lib/asilpos/profil.ts): şube varsayılan profildeyse
+ * (TR, TRY, kafe, tr) alan yok, yanıt bugünkü gibi. Şube yukarıda okunmuştur: yeni sorgu yok
+ */
+export function kurulumProfili(branch: ProfilSubesi): { profil?: KasaProfili } {
+  const profil = kasaProfili(branch);
+  return profil ? { profil } : {};
 }
 
 /**
