@@ -26,7 +26,7 @@ export const metadata: Metadata = { title: "Sabit giderler" };
 const DESCRIPTION = "Her ay aynı olan giderler: kira, aidat, internet (KDV hariç).";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE =
-  "Günlük, haftalık ve yıllık tutarlar aylığa çevrilir; kapalı gün kirayı ve maaşı düşürmez. Tutar değişince hangi aydan itibaren geçerli olduğu sorulur, önceki aylar eski tutarla kalır.";
+  "Günlük, haftalık ve yıllık tutarlar aylığa çevrilir; açık gün kasa raporlarından geliyorsa kapalı gün kirayı ve maaşı düşürmez. Tutar değişince hangi aydan itibaren geçerli olduğu sorulur, önceki aylar eski tutarla kalır.";
 
 function Header() {
   return (

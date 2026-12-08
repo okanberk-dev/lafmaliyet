@@ -840,7 +840,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                   description={
                     <span className="inline-flex items-center gap-1.5">
                       {d.profitBasis.invoices ? "Gelir-gider tablosundan, faturaya göre" : "Gelir-gider tablosundan, mal maliyeti reçeteye göre"}
-                      <InfoTip text="Kira ve personel gibi aylık giderler ayın gün oranıyla bölünür; kapalı gün kirayı ve maaşı düşürmez. Ciro KDV hariç." />
+                      <InfoTip text="Kira ve personel gibi aylık giderler ayın gün oranıyla bölünür; açık gün kasa raporlarından geliyorsa kapalı gün kirayı ve maaşı düşürmez. Ciro KDV hariç." />
                     </span>
                   }
                   actions={

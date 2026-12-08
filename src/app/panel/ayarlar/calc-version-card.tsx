@@ -94,11 +94,11 @@ export function CalcVersionCard({
         <>
           {"Rakamlar ay ay bir hesap yöntemiyle hesaplanır; yöntemin numarası "}
           <Terim ad="hesap kuralı sürümü">hesap kuralı sürümüdür</Terim>
-          {". Sürüm 2 "}
+          {". Sürüm 1 bugünkü kurallardır ve bütün aylar bu sürümdedir. Sürüm 2 "}
           <Terim ad="tek kuruş">tek kuruş politikasıdır</Terim>
           {": Gelir-gider'de her tutar kuruşa yuvarlanır, satırların toplamı toplamla hep tutar; ay kârı birkaç kuruş değişir. Muhasebe paketi ve çalışma kitabı da Gelir-gider'in bu yuvarlanmış tutarlarını kullanır. Sürüm 3, sürüm 2'nin kurallarına ek olarak personel giderini "}
           <Terim ad="yasal bordro">yasal bordrodan</Terim>
-          {" hesaplar (gelir ve damga vergisi, yılın SGK oranları; Maaşlar'daki SGK oranları kullanılmaz); asgari ücretin üstündeki maaşlarda personel gideri yükselir. Yeni sürüm yalnız seçilen aydan itibaren geçer, kapanmış aylar değişmez. Yeni bir sürümü yalnız size duyurulduğunda girin."}
+          {" hesaplar (gelir ve damga vergisi, yılın SGK oranları; Maaşlar'daki SGK oranları kullanılmaz); asgari ücretin üstündeki maaşlarda personel gideri yükselir. Yeni sürüm yalnız seçilen aydan itibaren geçer, kapanmış aylar değişmez. Yeni bir sürümü yalnız size duyurulduğunda ve ne zaman girileceği söylendiğinde girin."}
         </>
       }
       actions={

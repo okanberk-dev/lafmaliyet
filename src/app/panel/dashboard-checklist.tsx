@@ -15,9 +15,10 @@ import { TASK_BAR } from "./task-style";
  * faturası, stok sayımı) durumu. Başlık ayı adıyla söyler: adreste ay yokken kartın ayı ayın ilk 10 gününde işleri
  * bitmemiş biten ay, değilse bu ay (dashboard-tasks.ts defaultTaskMonth); sayfanın rakamları satış listesi olan son ay.
  * Ödemeler bu listede değil (bugüne bağlı; gecikme varsa sayfanın başında tek satır, page.tsx). Her satır ilgili
- * ekranın tam yerine götürür; sıradaki iş (önce sorunlar, sonra eksikler) siyah çerçeveyle tek birincil eylem olarak
- * öne çıkar. Sayfada metriklerin, ay sonu tahmininin ve uyarıların altında durur. Açık iş yoksa kart tek satıra kapanır (<details>; JavaScript'siz de açılıp kapanır). Telefonda sıradaki
- * iş tam kart, diğerleri "Diğer N iş" arkasında (dashboard-checklist-tasks.tsx).
+ * ekranın tam yerine götürür; sıradaki iş (önce sorunlar, sonra eksikler) çerçeve ve eylem düğmesiyle tek birincil eylem
+ * olarak öne çıkar. Sayfada metriklerin, ay sonu tahmininin ve uyarıların altında durur. Açık iş yoksa kart tek satıra
+ * kapanır (<details>; JavaScript'siz de açılıp kapanır). Telefonda sıradaki iş tam kart, diğerleri "Diğer N iş" arkasında
+ * (dashboard-checklist-tasks.tsx).
  */
 export function DashboardChecklist({ month, state, tasks, className }: { month: string; state: MonthState; tasks: MonthTask[]; className?: string }) {
   const s = taskSummary(tasks);

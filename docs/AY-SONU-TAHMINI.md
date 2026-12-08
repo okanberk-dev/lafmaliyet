@@ -5,6 +5,12 @@ kadar satmalıyım?"** Cevap **Ay sonu tahmini** kartında, yalnız **süren ay*
 rakamı Gelir-gider'dedir; ay bitince kart kalkar.
 
 - **Genel bakış** (`/panel`): KPI satırının hemen altında, tam genişlik. Seçili ay ne olursa olsun bu ayın kartıdır.
+  Burada kart **özet** olarak görünür: solda koyu "Böyle giderse ay sonu" paneli (tahmini kâr ya da zarar, Kâr / Zarar
+  etiketi, temkinli – iyimser aralık şeridi), yanında üç küçük kutu: **Bugüne kadar net** (KDV hariç, "Gelir-gider'de aç"),
+  **Başabaşa kalan** (ilerleme çubuğu, "%… yapıldı") ve **Kalan N günde günde en az** (hedef kâr girildiyse onun için
+  günde en az da). Panele dokununca aşağıdaki üç blok, açılır listeler ve notlar bir pencerede açılır. Tahmin yoksa
+  ("henüz erken") panelin yerinde uyarı ve "Ayrıntılar" düğmesi durur. Zarar uyarısı pencereye girmez, kartta özetin
+  üstünde kalır.
 - **Gelir-gider** (`/panel/gelir-gider`): seçili yıl bu ayı içeriyorsa yıl kartlarının altında, şube kırılımından önce.
 - Çapa `#ay-sonu-tahmini` (bağlantı `/panel#ay-sonu-tahmini`).
 - Kapsam soldaki şube seçicisinin kapsamıdır: şube seçiliyse şubenin, "Tümü"de işletmenin. **Online kanal** seçiliyken kart
@@ -16,7 +22,7 @@ Tasarım ve bütün kararlar: [planlar/ay-sonu-tahmini.md](planlar/ay-sonu-tahmi
 
 ## Kartın üç bloğu
 
-Telefonda alt alta, geniş ekranda yan yana. Tutarlar tam lira; **tahminler "≈" ile ve 100 ₺'ye yuvarlı**.
+Gelir-gider'de kartta, Genel bakış'ta özete dokununca açılan pencerede. Telefonda alt alta, geniş ekranda yan yana. Tutarlar tam lira; **tahminler "≈" ile ve 100 ₺'ye yuvarlı**.
 
 | Blok | Satırlar | Not |
 |---|---|---|
@@ -113,7 +119,7 @@ Ayarlar'ın genel kaydı ona dokunmaz.
 
 | Uyarı | Ne zaman |
 |---|---|
-| "Böyle giderse {Ay} ≈ … zararla kapanır" (kırmızı, blokların üstünde) | Orta tahmin zarar |
+| "Böyle giderse {Ay} ≈ … zararla kapanır" (kırmızı, blokların ya da Genel bakış'ta özetin üstünde) | Orta tahmin zarar |
 | "Her satış zarar ettiriyor: değişken maliyet cironun %…'i" (kırmızı, başabaşın yerinde) | Katkı payı sıfır ya da eksi |
 | "Katkı payı çok düşük" | Katkı payı %10'un altında |
 | "{n} günün kasa raporu yok" (Kasa raporu'na bağlantı) | Raporu eksik geçmiş gün |

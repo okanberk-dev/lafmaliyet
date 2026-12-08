@@ -20,12 +20,14 @@ import {
   aySonuHeader,
   aySonuNotes,
   pnlHref,
+  roundTl,
   signedTl,
   type AySonuBlock,
   type AySonuNotice,
   type AySonuRow,
 } from "@/lib/calc/ay-sonu-text";
 import type { Role } from "@/lib/constants";
+import { tl } from "@/lib/format";
 import { openableHref } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 
@@ -147,11 +149,11 @@ export function AySonuCard({
         actions={actions}
       />
       <CardContent className="space-y-3">
+        {top.map((n) => (
+          <NoticeView key={noticeKey(n)} notice={n} />
+        ))}
         {place === "gelir-gider" ? (
           <>
-            {top.map((n) => (
-              <NoticeView key={noticeKey(n)} notice={n} />
-            ))}
             {blockGrid(false)}
             {folds}
             {rest.length ? <NoticeGroup label="Ay sonu tahmininin notları" items={rest.map(noticeItem)} /> : null}
@@ -166,12 +168,9 @@ export function AySonuCard({
               <AySonuDetay
                 title={header.title}
                 description={header.description}
-                panel={<ProfitPanel a={a} notes={top.length + rest.length} />}
+                panel={<ProfitPanel a={a} notes={rest.length} />}
               >
                 <div className="space-y-3 pb-2">
-                  {top.map((n) => (
-                    <NoticeView key={noticeKey(n)} notice={n} />
-                  ))}
                   {blockGrid(true)}
                   {folds}
                   {rest.length ? <NoticeGroup label="Ay sonu tahmininin notları" items={rest.map(noticeItem)} /> : null}
@@ -186,9 +185,9 @@ export function AySonuCard({
 }
 
 /**
- * Genel bakış'ın özeti: solda büyük "Böyle giderse ay sonu" paneli (dokununca bütün bloklar, zarar uyarısı ve notlar
- * pencerede; tahmin yoksa yerinde "henüz erken" uyarısı), yanında üç küçük kutu: bugüne kadar net, başabaşa kalan, kalan
- * günlerde günde en az.
+ * Genel bakış'ın özeti: solda büyük "Böyle giderse ay sonu" paneli (dokununca bütün bloklar ve notlar pencerede; tahmin
+ * yoksa yerinde "henüz erken" uyarısı), yanında üç küçük kutu: bugüne kadar net, başabaşa kalan, kalan günlerde günde en
+ * az (hedef kâr girildiyse onun için günde en az da). Zarar uyarısı kartta, özetin üstünde kalır.
  * Rakamlar blokların aynısıdır (aySonuOf); yalnız görünüm.
  */
 function AySonuSummary({
@@ -257,7 +256,18 @@ function AySonuSummary({
         <SummaryTile
           icon={<TargetIcon weight="duotone" />}
           label={be.covered ? "Kalan günler" : a.remaining.days > 0 ? `Kalan ${a.remaining.days} günde günde en az` : "Günde en az"}
-          sub={be.covered ? "Sabit giderler karşılandı" : recent ? `Son 4 haftada ${approx(recent.mid)} / gün` : undefined}
+          sub={[
+            be.covered ? "Sabit giderler karşılandı" : recent ? `Son 4 haftada ${approx(recent.mid)} / gün` : null,
+            !a.target
+              ? null
+              : a.target.reached && a.profit
+                ? `Hedef kâr ${tl(a.target.amount)}: bu tempoyla ulaşılıyor`
+                : a.target.perDay !== null
+                  ? `Hedef kâr ${tl(a.target.amount)} için günde en az ${approx(a.target.perDay)}`
+                  : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || undefined}
         >
           {be.covered ? (
             <span className="text-base font-semibold text-good-ink">Kalan her satış kâra yazar</span>
@@ -303,7 +313,7 @@ function ProfitPanel({ a, notes }: { a: AySonu; notes: number }) {
       </span>
     );
   }
-  const loss = p.mid < 0;
+  const loss = roundTl(p.mid) < 0;
   const lo = Math.min(p.low, 0);
   const hi = Math.max(p.high, 0);
   const span = hi - lo || 1;

@@ -457,7 +457,7 @@ export function MonthInfoForm({
               tip={
                 <>
                   Sabit giderler açık gün ÷ ayın gün sayısıyla bölünür; süren ayda ay sonu tahmini de bu sayıyla yapılır. Boşsa kasa
-                  raporu olan gün sayılır; kapalı bir gün kirayı ve maaşı düşürmez.
+                  raporu olan gün sayılır; o aylarda kapalı bir gün kirayı ve maaşı düşürmez.
                 </>
               }
               htmlFor="m-days"

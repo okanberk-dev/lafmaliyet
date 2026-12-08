@@ -296,9 +296,9 @@ function RulesCard({ switchDay }: { switchDay: string | null }) {
       title: "Gerçek oran",
       body: `Kanalın o ay kestiği her şey (komisyon, erken ödeme ve diğer ücretler, KDV hariç) ÷ o kanaldan yapılan satış (KDV dahil). Satış önce Hakediş penceresine yazdığınız aylık ekstreden gelir.${
         switchDay
-          ? ` Yazmadıysanız ${dayAblativeTR(switchDay)} itibaren AsilPOS'un gün sonundaki ödeme türlerinden kart kart gelir (ödeme türünün kanalı AsilPOS'ta seçili olmalı); önceki aylarda`
+          ? ` Yazmadıysanız ${dayAblativeTR(switchDay)} itibaren AsilPOS'un gün sonundaki ödeme türlerinden kart kart gelir (ödeme türünün kanalı AsilPOS'ta seçili olmalı); önceki günlerde`
           : " Yazmadıysanız"
-      } o ay tek kartın (ya da tek platformun) faturası varsa kasa raporlarındaki Z toplamından. Z'de kartlar tek toplam olduğu için birden çok kartın oranı ancak ekstreyle çıkar; yemek kartlarının toplam oranı her zaman hesaplanır.`,
+      } o ay tek kartın (ya da tek platformun) faturası varsa (sonraki ayın 15'ine kadar başkasınınki de gelmediyse) kasa raporlarındaki Z toplamından. Z'de kartlar tek toplam olduğu için birden çok kartın oranı ancak ekstreyle çıkar; yemek kartlarının toplam oranı her zaman hesaplanır.`,
     },
     {
       title: "Hangi ay",

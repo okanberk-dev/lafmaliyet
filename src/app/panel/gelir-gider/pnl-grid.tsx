@@ -1123,7 +1123,7 @@ export function PnlGrid({
                     <span className="flex items-center gap-1.5">
                       {OPEN_DAYS_LABEL}
                       <InfoTip
-                        text={`O ay açık olunan gün (en çok ayın gün sayısı); süren ayda bugüne kadarki. Boşsa kasa raporu olan gün sayılır. Aylık giderler gün ÷ ayın gün sayısıyla bölünür, kapalı bir gün kirayı ve maaşı düşürmez; günlük giderler açık günle çarpılır.${openDaysLocked ? ` ${openDaysLocked}` : ""}`}
+                        text={`O ay açık olunan gün (en çok ayın gün sayısı); süren ayda bugüne kadarki. Boşsa kasa raporu olan gün sayılır. Aylık giderler gün ÷ ayın gün sayısıyla bölünür (kasa raporlarından gelen ayda kapalı bir gün kirayı ve maaşı düşürmez); günlük giderler açık günle çarpılır.${openDaysLocked ? ` ${openDaysLocked}` : ""}`}
                       />
                     </span>
                   </TD>

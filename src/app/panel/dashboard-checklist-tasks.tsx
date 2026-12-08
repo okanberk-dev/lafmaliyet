@@ -71,6 +71,7 @@ export function ChecklistTasks({ tasks, laterLabel }: { tasks: MonthTask[]; late
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex items-center gap-2">
+                    {next ? <span className="sr-only">Sıradaki iş: </span> : null}
                     <span className="truncate text-sm font-semibold text-ink">{t.title}</span>
                     <Badge tone={st.tone} className="shrink-0">
                       {t.status === "later" ? laterLabel : st.label}

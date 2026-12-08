@@ -31,7 +31,7 @@ const PATH = "/panel/raporlar/kayip";
 const TITLE = "Kayıp önleme";
 const DESCRIPTION = "Kasa farkı, iptal, ikram ve indirimin kişiye göre sapması.";
 const MORE =
-  "Kasa farkı kasayı sayana, kör sayım değişikliği değiştirene, zayi ve ikram kaydı girene yazılır. İptal, ikram ve indirimi kimin yaptığını AsilPOS göndermez: kişinin çalıştığı günlerin ortalaması çalışmadığı günlerle karşılaştırılır. Tek başına kanıt değildir; aynı gün çalışanların hepsi aynı sapmayı alır.";
+  "Kasa farkı kasayı sayana, kör sayım değişikliği değiştirene, zayi ve ikram kaydı girene yazılır. İptal, ikram ve indirimi kimin yaptığını AsilPOS göndermez: kişinin çalıştığı günlerin ortalaması çalışmadığı günlerle karşılaştırılır. Kişiye yazılmaz, tek başına kanıt değildir; aynı gün çalışanların hepsi aynı sapmayı alır.";
 
 /** AsilPOS'tan gelmeyen alanlar (ekranda ve raporda açıkça) */
 const NOT_FROM_ASILPOS = [

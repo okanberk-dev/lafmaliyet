@@ -279,7 +279,7 @@ export function MonthView({
                   field: "openDays",
                   rowKey: "openDays",
                   label: "Açık gün sayısı",
-                  hint: "Aylık giderler gün ÷ ayın gün sayısıyla bölünür; kapalı bir gün kirayı ve maaşı düşürmez. Süren ayda bugüne kadarki açık gün yazılır.",
+                  hint: "Aylık giderler gün ÷ ayın gün sayısıyla bölünür; açık gün kasa raporlarından geliyorsa kapalı bir gün kirayı ve maaşı düşürmez. Süren ayda bugüne kadarki açık gün yazılır.",
                   kind: daysKasa !== null ? "auto" : "manual",
                   format: "days",
                   cell: { value: openDays[i], computed: daysKasa, overridden: daysManual },

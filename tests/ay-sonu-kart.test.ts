@@ -147,6 +147,11 @@ test("kart: Genel bakış'ta özet (ay sonu kâr / zarar ve aralık, bugüne kad
   assert.ok(!text.includes("KDV hariç, Gelir-gider'deki gibi"));
   assert.ok(!text.includes("Tahmini kâr / zarar"));
   if (a.breakEven) assert.match(text, /Başabaşa kalan/);
+  assert.doesNotMatch(text, /Hedef kâr/, "hedef yokken hedef satırı yok");
+  // Hedef kâr girildiyse "günde en az" kutusunun altında
+  const withTarget = aySonuOf(model, { today: TODAY, target: 900_000 })!;
+  assert.ok(withTarget.breakEven && withTarget.target?.perDay != null && !withTarget.target.reached, "örnekte hedefe ulaşılmıyor");
+  assert.ok(render(withTarget, "admin", "genel-bakis").text.includes(`Hedef kâr ${signed(900_000)} için günde en az`), "hedef satırı");
 });
 
 test("kart: muhasebeci açamayacağı ekrana bağlantı görmez; kişi adı ve kişisel ücret hiçbir yerde yok", () => {
@@ -179,6 +184,12 @@ test("kart: 'henüz erken'de blok 2'nin yerinde uyarı, gün gün tahmin yok; Bu
   assert.ok(!text.includes("Gün gün tahmin"));
   assert.ok(text.includes("Bugüne kadar"));
   if (a.breakEven) assert.ok(text.includes("Zarar etmemek için"));
+  // Genel bakış: koyu panel yok, yerinde uyarı ve "Ayrıntılar" düğmesi; bugüne kadar net yine görünür
+  const gb = render(a, "admin", "genel-bakis").text;
+  assert.match(gb, /Henüz erken: 10 günlük kasa verisi var/);
+  assert.ok(!gb.includes("Böyle giderse ay sonu"));
+  assert.match(gb, /Ayrıntılar/);
+  assert.ok(gb.includes(`Bugüne kadar net ${signed(a.todate.profit)}`));
 });
 
 test("kart: zarar uyarısı blokların üstünde; katkı payı sıfır ya da eksiyken blok 3'ün yerinde bad uyarı", () => {
@@ -200,6 +211,15 @@ test("kart: zarar uyarısı blokların üstünde; katkı payı sıfır ya da eks
   assert.match(text, /Her satış zarar ettiriyor: değişken maliyet cironun %102'si/);
   assert.ok(!text.includes("Bu ayın başabaş cirosu"));
   assert.match(html, /data-notice="bad"[^>]*data-risk="para"/);
+  // Genel bakış: zarar uyarısı pencerede değil, kartta özetin üstünde; panel "Zarar" der; başabaşın yerinde bad uyarı
+  const gb = render(neg, "admin", "genel-bakis");
+  const gbZarar = gb.text.indexOf("Böyle giderse Kasım ≈ 93.000 ₺ zararla kapanır");
+  assert.ok(gbZarar > 0, "Genel bakış'ta zarar uyarısı kartta");
+  assert.ok(gbZarar < gb.text.indexOf("Böyle giderse ay sonu"), "zarar uyarısı özetin üstünde");
+  assert.match(gb.text, /Böyle giderse ay sonu Ayrıntılar ›/, "zarar uyarısı not sayısına girmez");
+  assert.match(gb.text, /≈ −93\.000 ₺ Zarar/);
+  assert.match(gb.text, /Her satış zarar ettiriyor/);
+  assert.ok(!gb.text.includes("Başabaşa kalan"));
 });
 
 test("Claude ay özeti: tahmin alanı kartla aynı hesaptan (temkinli / orta / iyimser, başabaş, günde en az, dayanak, durum)", () => {

@@ -330,7 +330,8 @@ export function CashOutInvoicesCard({
       <p className="flex items-start gap-2 border-t border-line px-4 py-3 text-xs leading-5 text-ink-mute sm:px-5">
         <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
         Faturası Paraşüt&apos;e düşecekse beklemeniz yeter: aynı mağazadan ±7 gün, ±1 ₺ içinde fatura gelince satır kendiliğinden kalkar. Şirket
-        adına kesilmiş e-Arşiv&apos;i Faturalar&apos;a ekleyin.
+        adına kesilmiş e-Arşiv&apos;i Faturalar&apos;a ekleyin; Aylık harcamalar&apos;a yazılan alımın faturası sonra gelirse burada &quot;iki kez
+        sayılıyor&quot; diye çıkar.
       </p>
       <PhotoViewer photo={viewer} onClose={() => setViewer(null)} />
     </Card>
