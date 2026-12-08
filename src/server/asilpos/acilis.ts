@@ -39,7 +39,7 @@ import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resen
 import { loadNotifySettings } from "@/server/notify/settings";
 import { ensurePosKey, forgetPosKeys } from "@/server/asilpos/branch";
 import { loadKasaDurumlari, loadKasaDurumu, readHazirlik, readKasaKayitlari, readKasaKaydi, writeKasaKaydi } from "@/server/asilpos/kasa-durumu";
-import { PROFIL_SUTUNLARI } from "@/server/branches";
+import { KASA_PROFILI_SUTUNLARI } from "@/server/branches";
 import { kurulumKimligi, kurulumKipi, kurulumProfili, revokePendingInstalls } from "@/server/asilpos/kurulum";
 import { ilkPersonelTeslim, personelForKasa, type KasaPersoneli } from "@/server/asilpos/ilk-personel";
 
@@ -199,7 +199,7 @@ export async function acilisBagla(input: { body: unknown; imzaSubesi: string | n
   const { user } = who;
 
   const [branch] = await db
-    .select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, posSource: s.branches.posSource, features: s.branches.features, ...PROFIL_SUTUNLARI })
+    .select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, posSource: s.branches.posSource, features: s.branches.features, ...KASA_PROFILI_SUTUNLARI })
     .from(s.branches)
     .where(eq(s.branches.id, subeId))
     .limit(1);
@@ -239,7 +239,7 @@ export async function acilisBagla(input: { body: unknown; imzaSubesi: string | n
   // DS-1 (yalnız ekleme): kurulum kodunun yanıtıyla aynı `site` ve `kip` alanları; bugünkü kasa yok sayar
   const kipi = await kurulumKipi(db, branch);
   // TUT-1 PR-4 (yalnız ekleme): kurulum koduyla aynı `kimlik` (üst düzey `isletme` yok); boşsa gitmez
-  // KP-3 (yalnız ekleme): `profil` en sonda, yalnız varsayılan dışı şubede; Tuzla ve Marina'nın yanıtı bayt bayt aynı
+  // KP-3 (yalnız ekleme): `profil` en sonda, varsayılan dışı ya da profili bir kez değişmiş şubede; Tuzla ve Marina'nın yanıtı bayt bayt aynı
   const kimlik = await kurulumKimligi(db, branch.id);
   return { status: 200, body: { ok: true, sube: { id: branch.id, ad: branch.name }, baglanti, ...(personel ? { personel } : {}), ...kipi, ...kimlik, ...kurulumProfili(branch) } };
 }

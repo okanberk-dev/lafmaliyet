@@ -12,7 +12,10 @@
 //   değiştiremez;
 // - düzenleme: varsayılan dışı profilli (Kenya, perakende, franchise) şube online kanal olamaz; kapatma ile iş türü aynı
 //   çağrıda gelirse özellikler yeni tipin dizisinden;
-// - konsol: franchise şubenin sahibi Şube tipi kartında, şube listesinde değil.
+// - konsol: franchise şubenin sahibi Şube tipi kartında, şube listesinde değil;
+// - profilin damgası (profile_changed_at): şube açılırken yazılmaz; dili İngilizce yapılıp Türkçeye dönen şubede kurulum
+//   ve bağlantı yanıtı profili açık varsayılan değerlerle taşır (bağlama: tests/kasa-acilis-db.test.ts); hiç düzenlenmemiş
+//   şubede alan yok; aynı değerle düzenleme ve Tuzla'nın özellik aç-kapası damga yazmaz.
 //
 // SUBE_TIPI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/sube-tipi-db.test.ts
@@ -41,6 +44,7 @@ const PASSWORD = "Sube-Tipi-Testi-4821";
 // Uydurma anahtarlar; gerçek değil
 const KEY_T = "tuzla-kasasi-uydurma-anahtar-0123456789-abcdefgh";
 const KEY_N = "nairobi-kasasi-uydurma-anahtar-0123456789-abcde";
+const KEY_U = "urla-kasasi-uydurma-anahtar-0123456789-abcdefghij";
 const BASE = "https://ladmin.ornek.invalid";
 
 class Jar {
@@ -394,5 +398,62 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
     assert.ok(!("ownerName" in liste) && !("ownerEmail" in liste), JSON.stringify(liste));
     assert.ok(!JSON.stringify(v!.rows).includes("sahip@fethiye.com"));
     assert.ok(!JSON.stringify(v!.branch).includes("Fethiye Kahve"));
+  });
+
+  test("damga: dili İngilizce yapılıp Türkçeye dönen şube profili açık varsayılanla gönderir; hiç düzenlenmemişte alan yok; aynı değer damga yazmaz", async () => {
+    await konsol();
+    const damga = async (id: string) => (await branchRow(id)).profileChangedAt;
+    const VARSAYILAN = { v: 1, ulke: "TR", isTuru: "kafe", paraBirimi: "TRY", yerel: "tr-TR", kesir: 2, dil: "tr", ozellikler: ["yemek_karti"] };
+    // Şube açılırken damga yazılmaz (varsayılan kafe da, Kenya perakende de; reddedilen düzenleme de yazmaz)
+    assert.equal((await branches.createBranch({ id: "urla", name: "Urla", kind: "fiziksel", posSource: "asilpos" })).ok, true);
+    for (const id of ["urla", "bodrum", "kisumu", "tuzla", "marina"]) assert.equal(await damga(id), null, id);
+    await db.transaction((tx) => settingsDb.putBranchSetting(tx, ASILPOS_GROUP, "urla", { secret: KEY_U }, "test"));
+    keys.forgetPosKeys();
+    // Hiç düzenlenmemiş: iki yanıtta da alan yok
+    assert.ok(!("profil" in (await redeem("urla"))));
+    const once = await ask(KEY_U, "urla");
+    assert.equal(once.status, 200, once.text);
+    assert.ok(!("profil" in once.body), once.text);
+    // Aynı değerle "düzenleme" (dil zaten Türkçe) damga yazmaz
+    assert.equal((await branches.updateBranch({ id: "urla", dil: "tr" })).ok, true);
+    assert.equal((await branches.updateBranch({ id: "bodrum", dil: "tr", ulke: "TR", isTuru: "kafe" })).ok, true);
+    assert.equal(await damga("urla"), null);
+    assert.equal(await damga("bodrum"), null);
+    // Dil İngilizce: damga yazılır, profil İngilizce
+    assert.equal((await branches.updateBranch({ id: "urla", dil: "en" })).ok, true);
+    const ilk = await damga("urla");
+    assert.ok(ilk instanceof Date, "dil değişince damga yazıldı");
+    assert.deepEqual((await redeem("urla")).profil, { ...VARSAYILAN, dil: "en" });
+    // Aynı değer (yine İngilizce) damgayı ilerletmez
+    assert.equal((await branches.updateBranch({ id: "urla", dil: "en" })).ok, true);
+    assert.equal((await damga("urla"))?.getTime(), ilk!.getTime());
+    // Türkçeye dönüş: profil varsayılanda ama damga dolu; üç yanıtın ikisi açık varsayılan değerleri taşır, en sonda
+    assert.equal((await branches.updateBranch({ id: "urla", dil: "tr" })).ok, true);
+    const donus = await damga("urla");
+    assert.ok(donus instanceof Date && donus.getTime() >= ilk!.getTime());
+    const k = await redeem("urla");
+    assert.deepEqual(k.profil, VARSAYILAN);
+    assert.equal(Object.keys(k).at(-1), "profil");
+    const b = await ask(KEY_U, "urla");
+    assert.equal(b.status, 200, b.text);
+    assert.deepEqual(b.body.profil, VARSAYILAN);
+    assert.equal(Object.keys(b.body).at(-1), "profil");
+    assert.ok(!("sektor" in (b.body.profil as object)) && !("vergi" in (b.body.profil as object)), "sektör ve vergi yok");
+    // Damga doluyken özellik aç-kapası profile yansır
+    await panel("ana");
+    assert.equal((await branchSettings.setBranchFeature({ branchId: "urla", feature: "garson", on: true })).ok, true);
+    assert.deepEqual((await ask(KEY_U, "urla")).body.profil, { ...VARSAYILAN, ozellikler: ["garson", "yemek_karti"] });
+
+    // Tuzla: özellik aç-kapa damga yazmaz, bağlantı yanıtı bayt bayt aynı (yalnız zamanı değişebilecek alan yok)
+    const tOnce = (await ask(KEY_T, "tuzla")).text;
+    for (const on of [false, true]) {
+      const r = await branchSettings.setBranchFeature({ branchId: "tuzla", feature: "garson", on });
+      assert.equal(r.ok, true, JSON.stringify(r));
+    }
+    assert.equal(await damga("tuzla"), null);
+    assert.equal((await ask(KEY_T, "tuzla")).text, tOnce);
+    // Varsayılan dışı şubede profile giren özellik damga yazar (yanıt zaten profil taşıyordu)
+    assert.equal((await branchSettings.setBranchFeature({ branchId: "kisumu", feature: "kurye", on: true })).ok, true);
+    assert.ok((await damga("kisumu")) instanceof Date, "Kisumu'nun profiline giren özellik damga yazdı");
   });
 });

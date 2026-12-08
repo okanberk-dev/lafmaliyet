@@ -2011,7 +2011,11 @@ tr, kendi oldu. Ülkesi TR olmayan ya da perakende şube işletme adı ve fiş b
 
 **Hangi şubede gider:** profil yalnız varsayılan dışındaki şubede gönderilir (ülke `TR`, para birimi `TRY`, iş türü
 `kafe`, dil `tr` olan şubede alan hiç yoktur): Tuzla'nın ve Marina'nın yanıtları bayt bayt aynı kalır
-(`src/lib/asilpos/profil.ts` `kasaProfili`, `tests/kasa-profili.test.ts`).
+(`src/lib/asilpos/profil.ts` `kasaProfili`, `tests/kasa-profili.test.ts`). Kasa "alan yoksa değişiklik yok" der: profili
+bir kez değişen şubede (`profile_changed_at`; şube açılırken yazılmaz, düzenleme ülkeyi, iş türünü, sektörü, dili ya da
+varsayılan dışında profile giren bir özelliği gerçekten değiştirince aynı işlemde yazılır) profil varsayılana dönse de
+açık varsayılan değerlerle gider, yoksa kasa eski profilde kalırdı. Tuzla'nın ve Marina'nın özellik aç-kapası ve aynı
+değerle düzenleme damga yazmaz (`tests/sube-tipi-db.test.ts`).
 
 **Taşıyan üç yanıt** (yeni istek yok):
 

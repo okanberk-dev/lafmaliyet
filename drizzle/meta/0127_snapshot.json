@@ -1,5 +1,5 @@
 {
-  "id": "95c11026-418a-45a3-8246-8b910cd8c2eb",
+  "id": "6cbca8b0-a79a-4597-8937-d4d87d161e11",
   "prevId": "cb98a09c-1114-40bd-9f1b-1fe3d707a6fa",
   "version": "7",
   "dialect": "postgresql",
@@ -1277,6 +1277,12 @@
         "owner_email": {
           "name": "owner_email",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "profile_changed_at": {
+          "name": "profile_changed_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

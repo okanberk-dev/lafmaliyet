@@ -635,6 +635,20 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
     // Tuzla (varsayılan profil): anahtar kümesi bugünkü gibi, profil yok ("bağla: boş şube bağlanır" testindeki tam küme)
   });
 
+  test("KP-3: dili İngilizce yapılıp Türkçeye dönen kafe şubesine bağlama yanıtı profili açık varsayılanla taşır", async () => {
+    await konsol();
+    assert.equal((await branches.createBranch({ id: "urla", name: "Urla", kind: "fiziksel", posSource: "asilpos" })).ok, true);
+    // Varsayılan dışına çıkıp geri dönüş: kasa "alan yoksa değişiklik yok" der, panel profili açık gönderir
+    assert.equal((await branches.updateBranch({ id: "urla", dil: "en" })).ok, true);
+    assert.equal((await branches.updateBranch({ id: "urla", dil: "tr" })).ok, true);
+    const KASA_E = { kimlik: "kasa-e-00000005" };
+    const g = await giris(KASA_E);
+    const r = await call("bagla", { belirtec: g.body.belirtec, sube: "urla", kasa: KASA_E });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(Object.keys(r.body).at(-1), "profil");
+    assert.deepEqual(r.body.profil, { v: 1, ulke: "TR", isTuru: "kafe", paraBirimi: "TRY", yerel: "tr-TR", kesir: 2, dil: "tr", ozellikler: ["yemek_karti"] });
+  });
+
   test("parola, belirteç ve PIN hiçbir işlem geçmişi satırında ve integration_state kaydında yok", async () => {
     const logs = JSON.stringify(await db.select().from(s.activityLog));
     const state = JSON.stringify(await db.select().from(s.integrationState));

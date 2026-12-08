@@ -401,7 +401,7 @@ export function siraliOzellikler(sube: SubeTipi, secim: readonly string[]): Ozel
     .map((o) => o.id);
 }
 
-/** Şube varsayılan profilde mi (TR, TRY, kafe, tr): Tuzla ve Marina; kasaya profil gitmez */
+/** Şube varsayılan profilde mi (TR, TRY, kafe, tr): Tuzla ve Marina; profili hiç değişmediyse kasaya profil gitmez */
 export function varsayilanProfilde(sube: SubeTipi & { currency?: string | null; locale?: string | null }): boolean {
   return (
     (sube.country ?? VARSAYILAN_ULKE) === VARSAYILAN_ULKE &&

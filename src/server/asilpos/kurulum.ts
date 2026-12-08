@@ -12,7 +12,7 @@ import { isBranchAccount, kurulumBaglantilari, kurulumDurumu, kurulumLink, KURUL
 import { kurulumMail } from "@/lib/asilpos/kurulum-mail";
 import { siteBagli } from "@/lib/branch-features";
 import { appUrl } from "@/server/auth/tokens";
-import { PROFIL_SUTUNLARI } from "@/server/branches";
+import { KASA_PROFILI_SUTUNLARI } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { open, seal } from "@/server/secret-box";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
@@ -227,7 +227,7 @@ export async function redeemInstallCode(
     return { status: 410, body: { ok: false, error: d === "kuruldu" ? "Bu kurulum bağlantısı kullanılmış" : d === "iptal" ? "Bu kurulum bağlantısı yenisiyle değiştirildi" : "Kurulum bağlantısının süresi dolmuş" } };
   }
   const [branch] = await db
-    .select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, features: s.branches.features, ...PROFIL_SUTUNLARI })
+    .select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, features: s.branches.features, ...KASA_PROFILI_SUTUNLARI })
     .from(s.branches)
     .where(eq(s.branches.id, row.branchId))
     .limit(1);
@@ -248,14 +248,15 @@ export async function redeemInstallCode(
     console.error("[asilpos] kurulum kodu: kasa kaydı ya da ilk personel yazılamadı", e);
   }
   const kipi = await kurulumKipi(db, branch);
-  // KP-3 (yalnız ekleme): `profil` en sonda, yalnız varsayılan dışı şubede; Tuzla ve Marina'nın yanıtı bayt bayt aynı
+  // KP-3 (yalnız ekleme): `profil` en sonda, varsayılan dışı ya da profili bir kez değişmiş şubede; Tuzla ve Marina'nın yanıtı bayt bayt aynı
   const kimlik = await kurulumKimligi(db, branch.id);
   return { status: 200, body: { ok: true, sube: { id: branch.id, ad: branch.name }, baglanti, ...(personel ? { personel } : {}), ...kipi, ...kimlik, ...kurulumProfili(branch) } };
 }
 
 /**
  * Kurulum kodu ve kasa açılışı yanıtının `profil` alanı (KP-3; src/lib/asilpos/profil.ts): şube varsayılan profildeyse
- * (TR, TRY, kafe, tr) alan yok, yanıt bugünkü gibi. Şube yukarıda okunmuştur: yeni sorgu yok
+ * (TR, TRY, kafe, tr) ve profili hiç değişmediyse alan yok, yanıt bugünkü gibi. Şube (damgasıyla) yukarıda okunmuştur:
+ * yeni sorgu yok
  */
 export function kurulumProfili(branch: ProfilSubesi): { profil?: KasaProfili } {
   const profil = kasaProfili(branch);

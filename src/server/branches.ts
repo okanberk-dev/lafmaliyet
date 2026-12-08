@@ -19,6 +19,12 @@ export const PROFIL_SUTUNLARI = {
 } as const;
 
 /**
+ * Kasaya giden profilin sütunları (src/lib/asilpos/profil.ts kasaProfili): profil ve damgası (`profileChangedAt`). Yalnız
+ * sunucuda okunan tek şubede (getBranch, kurulum kodu, kasa açılışı); listBranches'e girmez
+ */
+export const KASA_PROFILI_SUTUNLARI = { ...PROFIL_SUTUNLARI, profileChangedAt: s.branches.profileChangedAt } as const;
+
+/**
  * Şube ve kanal kütüğünün okunması (docs/SUBE.md). Kurallar saf dosyada (src/lib/branches.ts); burada yalnız
  * veritabanı var. Liste her istekte okunur: üç-dört satırdır, önbelleğe alınmaz ki yeni açılan şube her ekranda
  * hemen görünsün.
@@ -54,7 +60,7 @@ export async function getBranch(db: DB, id: string): Promise<BranchRow | null> {
       sortOrder: s.branches.sortOrder,
       posRate: s.branches.posRate,
       features: s.branches.features,
-      ...PROFIL_SUTUNLARI,
+      ...KASA_PROFILI_SUTUNLARI,
       // Franchise sahibinin iletişimi yalnız sunucuda okunan tek şubede (listBranches istemci bileşenlerine de gider)
       ownerName: s.branches.ownerName,
       ownerEmail: s.branches.ownerEmail,

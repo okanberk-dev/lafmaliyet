@@ -86,6 +86,11 @@ export interface BranchRow {
   /** Franchise sahibinin adı ve e-postası: yalnız getBranch okur (listBranches istemciye gider, okumaz) */
   ownerName?: string | null;
   ownerEmail?: string | null;
+  /**
+   * Kasaya giden profilin son değiştiği an (src/lib/asilpos/profil.ts): yalnız getBranch ve kasanın yanıtlarını kuran
+   * sorgular okur (listBranches okumaz). Doluysa varsayılana dönmüş şube de profili açık gönderir
+   */
+  profileChangedAt?: Date | null;
 }
 
 /** İlk kurulumda ve boş veritabanında yazılan kayıtlar (idempotent; scripts/seed.ts) */

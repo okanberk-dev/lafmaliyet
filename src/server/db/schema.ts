@@ -286,7 +286,7 @@ export const branches = pgTable(
      * Şube profili (KP-2; src/lib/sube-tipi.ts): ülke (ISO 3166-1, "TR", "KE"), para birimi (ISO 4217; ülkeden gelir,
      * istemciden alınmaz), iş türü, perakendenin sektörü (liste kodda; yeni sektör göç istemez), şubenin varsayılan dili
      * ve sahiplik. Var olan şubeler TR/TRY/kafe/tr/kendi. Ülke, para birimi ve iş türü kasa kullanımdayken değişmez
-     * (updateBranch). Kasaya profil yalnız şube varsayılanın dışındaysa gider (src/lib/asilpos/profil.ts)
+     * (updateBranch). Kasaya profil şube varsayılanın dışındaysa ya da profili bir kez değiştiyse gider (src/lib/asilpos/profil.ts)
      */
     country: text("country").notNull().default("TR"),
     currency: text("currency").notNull().default("TRY"),
@@ -298,6 +298,12 @@ export const branches = pgTable(
     /** Franchise sahibinin adı ve e-postası (yalnız bilgi; davet gönderilmez) */
     ownerName: text("owner_name"),
     ownerEmail: text("owner_email"),
+    /**
+     * Kasaya giden profilin (ülke, iş türü, sektör, dil, profile giren özellikler) son değiştiği an. Şube açılırken
+     * yazılmaz; updateBranch ve setBranchFeatureTx profili gerçekten değiştirince aynı işlemde yazar. Doluysa varsayılana
+     * dönmüş şube de profili açık varsayılan değerlerle gönderir (kasa "alan yoksa değişiklik yok" der; src/lib/asilpos/profil.ts)
+     */
+    profileChangedAt: timestamp("profile_changed_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

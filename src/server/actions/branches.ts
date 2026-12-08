@@ -25,6 +25,7 @@ import {
   type BranchPosSource,
 } from "@/lib/branches";
 import { anaAdminEmail } from "@/lib/asil-yonetici";
+import { profilDegisiyor } from "@/lib/asilpos/profil";
 import {
   IS_TURLERI,
   kimlikZorunlu,
@@ -682,6 +683,11 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
     const kept = closing
       ? BRANCH_FEATURES.filter((f) => f.single).reduce((acc, f) => withFeature(acc, f.id, false), profilYeni?.features ?? branchFeatures(mevcut))
       : null;
+    // Kasaya giden profil gerçekten değişiyorsa damgası aynı işlemde yazılır (src/lib/asilpos/profil.ts profilDegisiyor):
+    // varsayılana dönen şube profili açık varsayılanla göndermeyi sürdürür. Tuzla ve Marina'nın düzenlemesi ve kapanışı
+    // (karaoke düşer) varsayılan profilde kaldıkça damga yazmaz
+    const sonOzellikler = kept ?? profilYeni?.features ?? null;
+    const profilDamgasi = profilDegisiyor(mevcut, { ...mevcut, ...(profilYeni?.sutunlar ?? {}), ...(sonOzellikler ? { features: sonOzellikler } : {}) });
     const { iptal, posChange } = await db.transaction(async (tx) => {
       if (posOff) await putBranchSetting(tx, ASILPOS_GROUP, d.id, { switchDay: null }, me.name);
       // POS oranı ay bazlı (sütun ilk sürümden önceki aylar için taban kalır): seçilen aydan itibaren sürüm yazılır
@@ -703,6 +709,7 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
         active: yeni.active,
         ...(kept ? { features: kept } : profilYeni?.features ? { features: profilYeni.features } : {}),
         ...(profilYeni ? profilYeni.sutunlar : {}),
+        ...(profilDamgasi ? { profileChangedAt: new Date() } : {}),
         ...(shownRate !== undefined ? { posRate: shownRate } : {}),
         ...(yeniEposta !== undefined ? { email: yeniEposta } : {}),
         updatedAt: new Date(),
