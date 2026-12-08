@@ -29,9 +29,9 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 `df -h`). `gh` ve `vercel` bu Mac'te açık (kapsam `okans-projects-fcf7250e`); yerel Postgres `postgres://localhost/postgres`
 (canlı kopya `lm_yedek_prova`). Kasada ayrıca `AGENTS.md`, `docs/KALANLAR.md`; sitede CLAUDE.md › Çalışma Kuralları.
 
-## 1. Durum (8 Aralık 2026, gece)
+## 1. Durum (8 Aralık 2026, sabah)
 
-**Sürümler:** panel main **0.64.0** (göç 0126); kasa main ve güncelleme kanalı **0.41.0** (#304 0.38.0, #305 0.39.0, #306 0.40.0, #307 0.41.0; 7–8 Ara gece; kasalar gün kapalıyken kurar, "Şimdi güncelle" sahip isterse Uzaktan'dan); site **0.8.1**;
+**Sürümler:** panel main **0.65.0** (göç 0126); kasa main ve güncelleme kanalı **0.41.0** (#304 0.38.0, #305 0.39.0, #306 0.40.0, #307 0.41.0; 7–8 Ara gece; kasalar gün kapalıyken kurar, "Şimdi güncelle" sahip isterse Uzaktan'dan); site **0.8.1**;
 lafmobil #52. Ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde; saatli kayıt DURUM.md'de.
 
 **6 Aralık birleşenler (hepsi incelenmiş başta, CI yeşil, yayın yoklandı):** panel #407 (stok mührünün veritabanı düzeyinde
@@ -93,6 +93,19 @@ sahibin "Tuzla gibi ikisi bir olsun", "Hep açık kalsın" seçimi): müşteri e
 yenilenmeyen adisyon görüntüsü 90 sn'de karşılamaya döner. **Donanım notu:** ikinci monitör kapatılır ya da çıkarılırsa
 Windows müşteri penceresini ana ekrana taşıyabilir. Duvar kâğıdının hâlâ eski simgeyi göstermesi küçük iş (artık nadiren
 görünür; `kasa-bilgisayari.ps1` `New-AsilPosGorseli`).
+
+**Panel #433 (birleşti, 8 Ara 09:57, 0.65.0):** sahibin 8 Ara "açıklamaları kısalt, gereksiz özelliği kaldır, ModPOS'la ilgili
+ne varsa kaldır; AsilPOS'a geçtik" ve "ay işleri sade ve aşağıda, kâr/zarar estetik ve tıklayınca pencere, ikon
+kütüphanesi" istekleri. Yönetici ekranlarının açıklamaları kısaldı, eski kasa yönergeleri kalktı (`hasModpos` gizlemesi ve
+geçmiş veri duruyor). Genel bakış: ayın işleri kartı sade (konu ikonu, tek satır, yalnız sıradaki iş öne çıkar) ve
+rakamların ve uyarıların altında; ay sonu tahmini özet (koyu kâr/zarar paneli, aralık şeridi, üç kutu; panele dokununca
+bloklar pencerede; zarar uyarısı kartta kalır), docs/AY-SONU-TAHMINI.md. İkonlar: `@phosphor-icons/react` (MIT; çift ton
+yalnız bu iki kartta, `src/components/icons.ts` tek giriş; panelin geri kalanı lucide). Sahibin ikinci isteğiyle aynı PR'da yöneticide
+masaüstünde ⌘K araması ve profil menüsü kenar çubuğundan içeriğin sağ üstüne taşındı (`top-actions.tsx`, `profile-menu.tsx`;
+telefonda ve personelde yerleri aynı, K19). Bağımsız gözden geçirme yapıldı.
+**Kalanlar:** personelin gördüğü eski kasa metinleri K19 yüzünden durdu (kasa/fiyatlar yedek metni, kasa formunun Z
+metinleri, Bugün'deki cümle, fiyat hatırlatması, personel zili); sunucu metinleri `server/asilpos/admin.ts` "yok (eski kasa
+geçerli)" ve `lib/asilpos/status.ts`. Sahibe sorulacak kaldırılabilecekler §5 soru 10.
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
@@ -328,6 +341,11 @@ cirosu (Uzaktan › Raporlar).
 7. EX1 PR12 kesinti sorusu; EX1 PR16 tahminde takvim günü (~%3 oynar); ST1-9 şube görünümünde mal maliyeti defterden.
 8. Marina'daki 16 yerel Kenya kopyası satıştan kalksın mı (öneri: evet). İkiz düzeltmesinin sonucu #12b'den sonra okunur.
 9. Kasada gözünüze batan somut bir tasarım kusuru var mı? Varsa gösterin, düzeltilir.
+10. (8 Ara, #433) Şunlar kaldırılsın mı? Kullanılmayan kıyas kartı (`kiyas-card.tsx`), kör sayım kartı (geçiş öncesi için),
+    `/panel/sube-ekleme` yönlendirmesi, Ayarlar'daki geriye dönük şube atama kartı, Yardım'daki `ModposOnly` düzeneği,
+    "modpos-baglanti" satış kaynağı türü, Satışlar'da eski aylar için "Satır ekle", Fiyatlar metninin karma/eski kasa
+    sürümleri, Yardım'daki ÖKC geliştirici metni. Ayrıca Ayarlar'da Tuzla'nın kasa programı ve geçiş günü AsilPOS mu
+    (öyleyse eski kasa bölümleri zaten gizlenir)?
 10. Bir ürün siteye bağlanınca Marina kendi fiyatında kalır, Tuzla sitedeki fiyatı alır. Sitedeki fiyat ile paneldeki ana fiyat
     farklıysa iki şube ayrışır (örnek: Tuzla 100, Marina 95). İstenen bu mu? **Yanıtlandı: öneri kabul** (#410'da uygulandı).
 11. Marina'nın bir boyda kendi fiyatı varsa, ürün bağlanınca öbür boyu da o günkü fiyatında sabitlenir ve artık Tuzla'yı
