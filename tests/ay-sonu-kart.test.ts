@@ -138,7 +138,7 @@ test("kart: Genel bakış'ta özet (ay sonu kâr / zarar ve aralık, bugüne kad
   const a = aySonuOf(model, { today: TODAY, target: null })!;
   const { html, text } = render(a, "admin", "genel-bakis");
   assert.match(html, /id="ay-sonu-tahmini"/);
-  assert.match(text, /Böyle giderse ay sonu Ayrıntılar ›/);
+  assert.match(text, /Böyle giderse ay sonu Ayrıntılar( · \d+ not)? ›/);
   assert.ok(text.includes(`≈ ${signed(roundTl(a.profit!.mid))}`), "ay sonu tahmini");
   assert.ok(text.includes(`Temkinli ≈ ${signed(roundTl(a.profit!.low))}`) && text.includes(`İyimser ≈ ${signed(roundTl(a.profit!.high))}`), "aralık");
   assert.ok(text.includes(`Bugüne kadar net ${signed(a.todate.profit)}`), "bugüne kadar net");

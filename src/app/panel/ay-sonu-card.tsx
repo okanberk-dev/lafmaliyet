@@ -147,13 +147,14 @@ export function AySonuCard({
         actions={actions}
       />
       <CardContent className="space-y-3">
-        {top.map((n) => (
-          <NoticeView key={noticeKey(n)} notice={n} />
-        ))}
         {place === "gelir-gider" ? (
           <>
+            {top.map((n) => (
+              <NoticeView key={noticeKey(n)} notice={n} />
+            ))}
             {blockGrid(false)}
             {folds}
+            {rest.length ? <NoticeGroup label="Ay sonu tahmininin notları" items={rest.map(noticeItem)} /> : null}
           </>
         ) : (
           <AySonuSummary
@@ -165,25 +166,29 @@ export function AySonuCard({
               <AySonuDetay
                 title={header.title}
                 description={header.description}
-                panel={<ProfitPanel a={a} />}
+                panel={<ProfitPanel a={a} notes={top.length + rest.length} />}
               >
                 <div className="space-y-3 pb-2">
+                  {top.map((n) => (
+                    <NoticeView key={noticeKey(n)} notice={n} />
+                  ))}
                   {blockGrid(true)}
                   {folds}
+                  {rest.length ? <NoticeGroup label="Ay sonu tahmininin notları" items={rest.map(noticeItem)} /> : null}
                 </div>
               </AySonuDetay>
             }
           />
         )}
-        {rest.length ? <NoticeGroup label="Ay sonu tahmininin notları" items={rest.map(noticeItem)} /> : null}
       </CardContent>
     </Card>
   );
 }
 
 /**
- * Genel bakış'ın özeti: solda büyük "Böyle giderse ay sonu" paneli (dokununca bütün bloklar pencerede; tahmin yoksa
- * yerinde "henüz erken" uyarısı), yanında üç küçük kutu: bugüne kadar net, başabaşa kalan, kalan günlerde günde en az.
+ * Genel bakış'ın özeti: solda büyük "Böyle giderse ay sonu" paneli (dokununca bütün bloklar, zarar uyarısı ve notlar
+ * pencerede; tahmin yoksa yerinde "henüz erken" uyarısı), yanında üç küçük kutu: bugüne kadar net, başabaşa kalan, kalan
+ * günlerde günde en az.
  * Rakamlar blokların aynısıdır (aySonuOf); yalnız görünüm.
  */
 function AySonuSummary({
@@ -251,11 +256,11 @@ function AySonuSummary({
       {be ? (
         <SummaryTile
           icon={<TargetIcon weight="duotone" />}
-          label={a.remaining.days > 0 ? `Kalan ${a.remaining.days} günde günde en az` : "Günde en az"}
+          label={be.covered ? "Kalan günler" : a.remaining.days > 0 ? `Kalan ${a.remaining.days} günde günde en az` : "Günde en az"}
           sub={be.covered ? "Sabit giderler karşılandı" : recent ? `Son 4 haftada ${approx(recent.mid)} / gün` : undefined}
         >
           {be.covered ? (
-            <span className="text-xl font-semibold tracking-tight text-good-ink">—</span>
+            <span className="text-base font-semibold text-good-ink">Kalan her satış kâra yazar</span>
           ) : be.perDay === null ? (
             <span className="text-sm text-ink-soft">Ayın günleri bitti</span>
           ) : (
@@ -289,12 +294,12 @@ function SummaryTile({ icon, label, sub, children }: { icon: ReactNode; label: s
  * Büyük kâr / zarar paneli (gece kartı, AsilPOS noktaları): tahmini ay sonu, kâr mı zarar mı, temkinli – iyimser aralığı
  * bir şeritte (sıfır çizgisi ve ortadaki tahmin noktasıyla). Tahmin yoksa "Ayrıntılar" düğmesi olarak kalır
  */
-function ProfitPanel({ a }: { a: AySonu }) {
+function ProfitPanel({ a, notes }: { a: AySonu; notes: number }) {
   const p = a.state === "tahmin" ? a.profit : null;
   if (!p) {
     return (
       <span className="flex min-h-11 items-center justify-center rounded-full px-3 text-[13px] font-medium text-ink-soft ring-1 ring-line ring-inset group-hover/ays:bg-sunken">
-        Ayrıntılar
+        Ayrıntılar{notes ? ` · ${notes} not` : ""}
       </span>
     );
   }
@@ -310,7 +315,7 @@ function ProfitPanel({ a }: { a: AySonu }) {
       <span className="flex items-start justify-between gap-3">
         <span className="text-[13px] font-medium text-ink-soft">Böyle giderse ay sonu</span>
         <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-white/15 ring-inset transition-colors group-hover/ays:bg-white/20">
-          Ayrıntılar ›
+          Ayrıntılar{notes ? ` · ${notes} not` : ""} ›
         </span>
       </span>
       <span className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
