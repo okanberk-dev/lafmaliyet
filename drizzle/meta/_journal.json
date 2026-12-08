@@ -890,6 +890,13 @@
       "when": 1796647881249,
       "tag": "0126_urun_gorsel_adresi",
       "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1796761317596,
+      "tag": "0127_sube_tipi",
+      "breakpoints": true
     }
   ]
 }
