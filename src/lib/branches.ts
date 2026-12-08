@@ -22,6 +22,20 @@ export const FIXED_BRANCH_IDS: readonly string[] = [DEFAULT_BRANCH_ID, ONLINE_BR
  */
 export const KARAOKE_ELSEWHERE = "Karaoke bu şubede kullanılmıyor";
 
+/** E-posta adresinin en uzun hâli (şubenin ve franchise sahibinin e-postası) */
+export const EPOSTA_MAX = 200;
+
+/**
+ * E-posta adresi geçerli mi: şubenin ve franchise sahibinin e-postası için TEK doğrulayıcı. Sunucunun şeması
+ * (src/server/actions/branches.ts) ve formlar (sihirbaz, Hızlı ekle, "Bilgisayara kur") bunu kullanır; sunucu gibi kırpar
+ * ve küçük harfe çevirir, biçimi Zod'un `z.email()`'iyle denetler. Boş adres geçersizdir (boş bırakılabilen alanda
+ * çağıran önce boşluğa bakar)
+ */
+export function epostaGecerli(raw: string): boolean {
+  const v = raw.trim().toLowerCase();
+  return v.length > 0 && v.length <= EPOSTA_MAX && z.email().safeParse(v).success;
+}
+
 export const BRANCH_ID_MAX = 24;
 export const BRANCH_NAME_MAX = 60;
 /** Kimlik adreste ve çerezde geçer: harfle başlar, küçük harf / rakam / tire */

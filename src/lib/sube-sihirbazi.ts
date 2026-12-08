@@ -14,7 +14,7 @@
 import { doluSatirlar, ILK_PERSONEL_ROLLERI, ilkPersonelHatasi, type IlkPersonel, type IlkPersonelRolu } from "./asilpos/kasa-acilis";
 import { featureChangeError, featureListFor, isBranchFeature } from "./branch-features";
 import { BRANCH_IDENTITY_MAX } from "./branch-settings/groups";
-import { BRANCH_NAME_MAX, branchIdError, DEFAULT_POS_RATE, posRateError, type BranchPosSource, type BranchRow } from "./branches";
+import { BRANCH_NAME_MAX, branchIdError, DEFAULT_POS_RATE, epostaGecerli, posRateError, type BranchPosSource, type BranchRow } from "./branches";
 import { parseNumberTR } from "./calc/expr";
 import { num } from "./format";
 import {
@@ -163,7 +163,6 @@ export const oranOf = (text: string) => {
   const v = parseNumberTR(text.replace(/%/g, ""));
   return v === null ? Number.NaN : Math.round(v * 100) / 10_000;
 };
-export const EPOSTA_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const BOS_TASLAK: Taslak = {
   tip: null,
@@ -321,13 +320,13 @@ export function adimHatalari(adim: AdimKimligi, t: Taslak, rows: readonly Branch
       if (t.sahiplik === "franchise") {
         if (!t.sahipAdi.trim()) h.sahipAdi = "Franchise sahibinin adını yazın";
         else if (t.sahipAdi.trim().length > 120) h.sahipAdi = "Sahibin adı en çok 120 karakter";
-        if (t.sahipEposta.trim() && !EPOSTA_RE.test(t.sahipEposta.trim())) h.sahipEposta = "E-posta adresi geçersiz";
+        if (t.sahipEposta.trim() && !epostaGecerli(t.sahipEposta)) h.sahipEposta = "E-posta adresi geçersiz";
       }
       break;
     case "kasa": {
       const oran = posRateError(oranOf(t.posRate));
       if (oran) h.oran = oran;
-      if (t.email.trim() && !EPOSTA_RE.test(t.email.trim())) h.eposta = "E-posta adresi geçersiz";
+      if (t.email.trim() && !epostaGecerli(t.email)) h.eposta = "E-posta adresi geçersiz";
       const dolu = doluPersonel(t);
       const p = dolu.length ? ilkPersonelHatasi(dolu) : null;
       if (p) h.personel = personelHatasiMetni(t.tip, p);

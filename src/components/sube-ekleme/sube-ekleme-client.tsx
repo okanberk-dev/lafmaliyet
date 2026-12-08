@@ -35,6 +35,7 @@ import {
   branchIdError,
   branchSourceError,
   DEFAULT_POS_RATE,
+  epostaGecerli,
   posRateError,
   suggestBranchId,
   type BranchKind,
@@ -42,7 +43,7 @@ import {
   type BranchRow,
 } from "@/lib/branches";
 import { isStepUpError, type StepUpConfirm } from "@/lib/step-up";
-import { EPOSTA_RE, oranMetni, oranOf, subeGirdisi, type SubeGirdisi } from "@/lib/sube-sihirbazi";
+import { oranMetni, oranOf, subeGirdisi, type SubeGirdisi } from "@/lib/sube-sihirbazi";
 import { konsolSubeYolu } from "@/lib/yonetim-host";
 import type { KurulumSonucu } from "@/server/actions/branches";
 import type { ActionResult } from "@/server/actions/util";
@@ -427,7 +428,7 @@ function YeniSube({ createAction, rows, onKurulum }: { createAction: CreateActio
   const idHata = branchIdError(t.id);
   const kaynakHata = branchSourceError(t.kind, t.posSource);
   const oranHata = fiziksel ? posRateError(oranOf(t.posRate)) : null;
-  const epostaHata = fiziksel && t.email.trim() && !EPOSTA_RE.test(t.email.trim()) ? "E-posta adresi geçersiz" : null;
+  const epostaHata = fiziksel && t.email.trim() && !epostaGecerli(t.email) ? "E-posta adresi geçersiz" : null;
   // İlk personel isteğe bağlı: boşsa kasa bugünkü gibi kendi PIN akışını kullanır
   const personel = fiziksel ? doluSatirlar(ekip) : [];
   const personelHata = personel.length ? ilkPersonelHatasi(personel) : null;
@@ -549,7 +550,7 @@ function YeniSube({ createAction, rows, onKurulum }: { createAction: CreateActio
 /** "Bilgisayara kur": şubenin e-postası (kayıtlıdan dolar); bağlantı oraya gider */
 function KurDialog({ branch, email: kayitli, bekliyor, onClose, onSend }: { branch: BranchRow; email: string; bekliyor: boolean; onClose: () => void; onSend: (email: string) => void }) {
   const [email, setEmail] = useState(kayitli);
-  const hata = !email.trim() ? "Şubenin e-postasını yazın" : !EPOSTA_RE.test(email.trim()) ? "E-posta adresi geçersiz" : null;
+  const hata = !email.trim() ? "Şubenin e-postasını yazın" : !epostaGecerli(email) ? "E-posta adresi geçersiz" : null;
   return (
     <Dialog
       open

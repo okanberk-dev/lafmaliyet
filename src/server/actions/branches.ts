@@ -18,6 +18,7 @@ import {
   branchIdError,
   branchSourceError,
   BRANCH_COOKIE,
+  epostaGecerli,
   parseBranchScope,
   posRateError,
   type BranchKind,
@@ -101,10 +102,9 @@ const branchEmail = z
   .string()
   .trim()
   .toLowerCase()
-  .max(200)
   .optional()
   .transform((v) => v || null)
-  .refine((v) => v === null || z.email().safeParse(v).success, { message: "E-posta adresi geçersiz" });
+  .refine((v) => v === null || epostaGecerli(v), { message: "E-posta adresi geçersiz" });
 
 /**
  * İlk personel (patron, müdür, barista: ad + PIN; docs/ASILPOS.md › Kasa açılışı › İlk personel). Kural saf dosyada
@@ -157,10 +157,9 @@ const ownerEmail = z
   .string()
   .trim()
   .toLowerCase()
-  .max(200)
   .nullish()
   .transform((v) => v || null)
-  .refine((v) => v === null || z.email().safeParse(v).success, { message: "Sahibin e-posta adresi geçersiz" });
+  .refine((v) => v === null || epostaGecerli(v), { message: "Sahibin e-posta adresi geçersiz" });
 /** Kasanın fişindeki kimlik (şube ayarı sube.kimlik): işletme adı, fiş başlığı (fiş üstü), adres */
 const kimlikInput = z.object({
   isletme: z.string().max(BRANCH_IDENTITY_MAX.isletme * 2).nullish(),
@@ -529,10 +528,9 @@ const updateInput = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .max(200)
     .nullable()
     .optional()
-    .refine((v) => !v || z.email().safeParse(v).success, { message: "Sahibin e-posta adresi geçersiz" }),
+    .refine((v) => !v || epostaGecerli(v), { message: "Sahibin e-posta adresi geçersiz" }),
 });
 
 /** Düzenleme profil alanı taşıyor mu (taşımıyorsa bugünkü düzenleme: ek okuma yok) */
