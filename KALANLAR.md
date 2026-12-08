@@ -245,6 +245,23 @@ dokunan iş high, inceleme xhigh.
 
 **Şimdi sürenler:** Tuzla'nın 0.42.0'ı gün sonunda kurması. Marina İKİZ-OTO 70 satırı 8 Ara gün kapanınca uygular; sonucu Uzaktan › Kasa › Yerel ikizler'de okunur (#12b).
 
+**Önce bu (8 Ara akşamı / 9 Ara sabahı, hesap devri: eski oturum kapandı):**
+
+1. **Marina İKİZ sonucu oku.** Uzaktan › Merkez'den tarayıcıyla `https://lafpos.laffogato.net/uzaktan-yonetim?sube=3b37a1336329fb02aa492892&sekme=kasa`;
+   `GET /api/kontrol/durum` (Bearer `localStorage['asilpos.token']`, başlık `x-laf-dukkan: 3b37a1336329fb02aa492892`) →
+   `durum.ikiz.uygulama` / `oto`. Beklenen: 8 Ara gün kapanınca 70 satır kendiliğinden uygulandı (yedekli). Uygulanmadıysa
+   nedenini oku (liste değiştiyse yeniden Kuru çalıştır → notsuz satırlara yeniden onay ya da gün kapalıysa Uygula).
+2. **LOTUS MAGNOLYA 330 ₺ (sahibin kararı, 8 Ara 10:3x).** 70 satır uygulandıktan **sonra** (önce yapılırsa liste değişir,
+   onay geçersiz olur): plandaki `fiyat-farki` satırının `yerelId`'sine `POST /api/kontrol/komut`
+   `{tur:'urun.duzenle', veri:{id: yerelId, fiyat: 33000}, hedef:'3b37a1336329fb02aa492892'}` (fiyat kuruş). Sonra Kuru
+   çalıştır; satır notsuz "Uygulanır" olunca gün kapalıysa Uygula, açıksa yalnız o satıra "Onay ver".
+3. **Kalan iki satır:** L'AF CHOCOLATE (sahibin kaldırdığı) ve Burger Yiyelim MEDIUM TEA (temizlenecek): toplu uygulanmaz,
+   ürün ürün gizlenir (`urun.gorunum {id, gorunur:false}`); yerel L'Af Chocolate için önce siteli kopyanın satışta olduğunu doğrula.
+4. **Tuzla 0.42.0'ı kurdu mu** (`GET /api/merkez/kurulumlar`, hedef 0.42.0). Tuzla'ya ikiz işlemi yapılmaz.
+5. Sonuç DURUM.md'ye ve buraya; sahibe kısa Türkçe rapor.
+
+Sahibin bu konudaki yetkisi §2'de ("Marina yerel ikizlerinde tam yetki"): sormadan yapılır.
+
 **Sıradaki:** aşağıdaki tablodaki ilk açık satır.
 
 **Sırayla (alt ajana verilir):**
