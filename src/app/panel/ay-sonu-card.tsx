@@ -1,10 +1,12 @@
-import { CalendarClock, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { AsilDots } from "@/components/brand";
+import { CalendarDotsIcon, ScalesIcon, TargetIcon, TrendDownIcon, TrendUpIcon, WalletIcon } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, Well } from "@/components/ui/card";
-import { InfoTip, KeyValue, Progress, progressTone, Signed } from "@/components/ui/misc";
+import { ACCENT_CARD, InfoTip, KeyValue, Progress, progressTone, Signed } from "@/components/ui/misc";
 import { Notice, NoticeGroup, NoticeLink, type NoticeItem, type NoticeProps } from "@/components/ui/notice";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import type { AySonu } from "@/lib/calc/ay-sonu";
@@ -17,6 +19,8 @@ import {
   aySonuDayList,
   aySonuHeader,
   aySonuNotes,
+  pnlHref,
+  signedTl,
   type AySonuBlock,
   type AySonuNotice,
   type AySonuRow,
@@ -24,6 +28,8 @@ import {
 import type { Role } from "@/lib/constants";
 import { openableHref } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+
+import { AySonuDetay } from "./ay-sonu-detay";
 
 /**
  * Ay sonu tahmini kartı (docs/planlar/ay-sonu-tahmini.md §12, kullanıcı belgesi docs/AY-SONU-TAHMINI.md): süren ayın
@@ -69,10 +75,68 @@ export function AySonuCard({
     ...(a.fixedEnd.commissionLag > 0.005 ? [{ key: "komisyon-gecikme", label: "Gelmemiş komisyon faturaları", sub: "geçen ayın oranıyla", amount: a.fixedEnd.commissionLag }] : []),
   ];
 
+  const blockGrid = (inDialog: boolean) => (
+    <div className={cn("grid grid-cols-1 gap-3", inDialog ? "lg:grid-cols-3" : "xl:grid-cols-3")}>
+      <BlockWell block={blocks.todate} hideLinks={place === "gelir-gider"} openable={openable} />
+      {blocks.outlook ? (
+        // Blok dokununca Genel bakış'taki tahmin rakamıyla aynı döküm açılır (§12.5)
+        <StatBreakdown {...breakdown} order="given" shares={false}>
+          <BlockWell block={blocks.outlook} openable={openable} />
+        </StatBreakdown>
+      ) : outlookNotes.length ? (
+        <div className="space-y-2">
+          {outlookNotes.map((n) => (
+            <NoticeView key={noticeKey(n)} notice={n} />
+          ))}
+        </div>
+      ) : null}
+      {blocks.breakEven ? (
+        <BlockWell block={blocks.breakEven} openable={openable} />
+      ) : breakEvenNotes.length ? (
+        <div className="space-y-2">
+          {breakEvenNotes.map((n) => (
+            <NoticeView key={noticeKey(n)} notice={n} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+  const folds =
+    estimates.length || days.length ? (
+      <div className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-2">
+        {estimates.length ? (
+          <Fold title={`Tahmin edilen kalemler (${estimates.length})`}>
+            {estimates.map((e) => (
+              <li key={e.key} className="flex items-baseline justify-between gap-3 py-2">
+                <span className="min-w-0">
+                  <span className="block text-sm text-ink">{e.label}</span>
+                  <span className="block text-xs text-ink-mute">{e.sub}</span>
+                </span>
+                <span className="shrink-0 text-sm whitespace-nowrap text-ink tabular">{approx(e.amount)}</span>
+              </li>
+            ))}
+          </Fold>
+        ) : null}
+        {days.length ? (
+          <Fold title="Gün gün tahmin">
+            {days.map((d) => (
+              <li key={d.date} className="flex items-baseline justify-between gap-3 py-2">
+                <span className="min-w-0">
+                  <span className="block text-sm text-ink">{d.label}</span>
+                  {d.sub ? <span className="block text-xs text-ink-mute">{d.sub}</span> : null}
+                </span>
+                <span className={cn("shrink-0 text-sm whitespace-nowrap tabular", d.value === null ? "text-ink-mute" : "text-ink")}>{d.display}</span>
+              </li>
+            ))}
+          </Fold>
+        ) : null}
+      </div>
+    ) : null;
+
   return (
     <Card id={AY_SONU_ANCHOR} className={cn("scroll-mt-20", className)}>
       <CardHeader
-        icon={<CalendarClock />}
+        icon={<CalendarDotsIcon weight="duotone" />}
         title={
           <span className="inline-flex items-center gap-1.5">
             {header.title}
@@ -86,63 +150,196 @@ export function AySonuCard({
         {top.map((n) => (
           <NoticeView key={noticeKey(n)} notice={n} />
         ))}
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-          <BlockWell block={blocks.todate} hideLinks={place === "gelir-gider"} openable={openable} />
-          {blocks.outlook ? (
-            // Kartın "Ayrıntı"sı: Genel bakış'taki tahmin rakamıyla aynı döküm (§12.5); blok dokununca açılır
-            <StatBreakdown {...breakdown} order="given" shares={false}>
-              <BlockWell block={blocks.outlook} openable={openable} />
-            </StatBreakdown>
-          ) : outlookNotes.length ? (
-            <div className="space-y-2">
-              {outlookNotes.map((n) => (
-                <NoticeView key={noticeKey(n)} notice={n} />
-              ))}
-            </div>
-          ) : null}
-          {blocks.breakEven ? (
-            <BlockWell block={blocks.breakEven} openable={openable} />
-          ) : breakEvenNotes.length ? (
-            <div className="space-y-2">
-              {breakEvenNotes.map((n) => (
-                <NoticeView key={noticeKey(n)} notice={n} />
-              ))}
-            </div>
-          ) : null}
-        </div>
-        {estimates.length || days.length ? (
-          <div className="grid grid-cols-1 gap-x-3 gap-y-1 sm:grid-cols-2">
-            {estimates.length ? (
-              <Fold title={`Tahmin edilen kalemler (${estimates.length})`}>
-                {estimates.map((e) => (
-                  <li key={e.key} className="flex items-baseline justify-between gap-3 py-2">
-                    <span className="min-w-0">
-                      <span className="block text-sm text-ink">{e.label}</span>
-                      <span className="block text-xs text-ink-mute">{e.sub}</span>
-                    </span>
-                    <span className="shrink-0 text-sm whitespace-nowrap text-ink tabular">{approx(e.amount)}</span>
-                  </li>
-                ))}
-              </Fold>
-            ) : null}
-            {days.length ? (
-              <Fold title="Gün gün tahmin">
-                {days.map((d) => (
-                  <li key={d.date} className="flex items-baseline justify-between gap-3 py-2">
-                    <span className="min-w-0">
-                      <span className="block text-sm text-ink">{d.label}</span>
-                      {d.sub ? <span className="block text-xs text-ink-mute">{d.sub}</span> : null}
-                    </span>
-                    <span className={cn("shrink-0 text-sm whitespace-nowrap tabular", d.value === null ? "text-ink-mute" : "text-ink")}>{d.display}</span>
-                  </li>
-                ))}
-              </Fold>
-            ) : null}
-          </div>
-        ) : null}
+        {place === "gelir-gider" ? (
+          <>
+            {blockGrid(false)}
+            {folds}
+          </>
+        ) : (
+          <AySonuSummary
+            a={a}
+            netHref={openable(pnlHref(a.month))}
+            outlookNotes={outlookNotes}
+            breakEvenNotes={breakEvenNotes}
+            detail={
+              <AySonuDetay
+                title={header.title}
+                description={header.description}
+                panel={<ProfitPanel a={a} />}
+              >
+                <div className="space-y-3 pb-2">
+                  {blockGrid(true)}
+                  {folds}
+                </div>
+              </AySonuDetay>
+            }
+          />
+        )}
         {rest.length ? <NoticeGroup label="Ay sonu tahmininin notları" items={rest.map(noticeItem)} /> : null}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Genel bakış'ın özeti: solda büyük "Böyle giderse ay sonu" paneli (dokununca bütün bloklar pencerede; tahmin yoksa
+ * yerinde "henüz erken" uyarısı), yanında üç küçük kutu: bugüne kadar net, başabaşa kalan, kalan günlerde günde en az.
+ * Rakamlar blokların aynısıdır (aySonuOf); yalnız görünüm.
+ */
+function AySonuSummary({
+  a,
+  netHref,
+  outlookNotes,
+  breakEvenNotes,
+  detail,
+}: {
+  a: AySonu;
+  netHref: string | null;
+  outlookNotes: AySonuNotice[];
+  breakEvenNotes: AySonuNotice[];
+  detail: ReactNode;
+}) {
+  const be = a.breakEven;
+  const recent = a.remaining.perDay;
+  const doneShare = be && be.kasaMonth > 0 ? be.done / be.kasaMonth : 1;
+  return (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
+      <div className="md:col-span-3 xl:col-span-1">
+        {a.profit && a.state === "tahmin" ? (
+          detail
+        ) : (
+          <div className="space-y-2">
+            {outlookNotes.map((n) => (
+              <NoticeView key={noticeKey(n)} notice={n} />
+            ))}
+            {detail}
+          </div>
+        )}
+      </div>
+      <SummaryTile icon={<WalletIcon weight="duotone" />} label="Bugüne kadar net" sub={`KDV hariç · ${a.todate.openDays} gün`}>
+        <Signed value={a.todate.profit} className="text-xl font-semibold tracking-tight">
+          {signedTl(a.todate.profit)}
+        </Signed>
+        {netHref ? (
+          <Link
+            href={netHref}
+            className="relative mt-1 block w-fit text-xs text-ink-soft underline decoration-current/40 underline-offset-2 hover:text-ink pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-3.5 pointer-coarse:after:content-['']"
+          >
+            Gelir-gider&apos;de aç
+          </Link>
+        ) : null}
+      </SummaryTile>
+      {be ? (
+        <SummaryTile icon={<ScalesIcon weight="duotone" />} label="Başabaşa kalan" sub={`Başabaş ${approx(be.kasaMonth)} · KDV dahil`}>
+          {be.covered ? (
+            <span className="text-xl font-semibold tracking-tight text-good-ink">Aşıldı</span>
+          ) : (
+            <span className="text-xl font-semibold tracking-tight text-ink tabular">{approx(be.remaining)}</span>
+          )}
+          <span className="mt-2 block">
+            <Progress value={doneShare} tone={progressTone(doneShare)} />
+          </span>
+          <span className="mt-1 block text-xs text-ink-mute tabular">%{Math.round(Math.min(1, doneShare) * 100)} yapıldı</span>
+        </SummaryTile>
+      ) : (
+        <div className="space-y-2 md:col-span-2">
+          {breakEvenNotes.map((n) => (
+            <NoticeView key={noticeKey(n)} notice={n} />
+          ))}
+        </div>
+      )}
+      {be ? (
+        <SummaryTile
+          icon={<TargetIcon weight="duotone" />}
+          label={a.remaining.days > 0 ? `Kalan ${a.remaining.days} günde günde en az` : "Günde en az"}
+          sub={be.covered ? "Sabit giderler karşılandı" : recent ? `Son 4 haftada ${approx(recent.mid)} / gün` : undefined}
+        >
+          {be.covered ? (
+            <span className="text-xl font-semibold tracking-tight text-good-ink">—</span>
+          ) : be.perDay === null ? (
+            <span className="text-sm text-ink-soft">Ayın günleri bitti</span>
+          ) : (
+            <span className={cn("text-xl font-semibold tracking-tight tabular", recent && recent.mid < be.perDay ? "text-warn-ink" : "text-ink")}>
+              {approx(be.perDay)}
+            </span>
+          )}
+        </SummaryTile>
+      ) : null}
+    </div>
+  );
+}
+
+/** Küçük özet kutusu: çift tonlu ikon, ad, rakam ve alt satır */
+function SummaryTile({ icon, label, sub, children }: { icon: ReactNode; label: string; sub?: string; children: ReactNode }) {
+  return (
+    <Well className="flex min-w-0 flex-col p-4">
+      <span className="flex items-center gap-2">
+        <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-ink [&>svg]:size-[18px]">
+          {icon}
+        </span>
+        <span className="text-[13px] leading-5 font-medium text-ink-soft">{label}</span>
+      </span>
+      <span className="mt-3 block">{children}</span>
+      {sub ? <span className="mt-auto block pt-2 text-xs text-ink-mute">{sub}</span> : null}
+    </Well>
+  );
+}
+
+/**
+ * Büyük kâr / zarar paneli (gece kartı, AsilPOS noktaları): tahmini ay sonu, kâr mı zarar mı, temkinli – iyimser aralığı
+ * bir şeritte (sıfır çizgisi ve ortadaki tahmin noktasıyla). Tahmin yoksa "Ayrıntılar" düğmesi olarak kalır
+ */
+function ProfitPanel({ a }: { a: AySonu }) {
+  const p = a.state === "tahmin" ? a.profit : null;
+  if (!p) {
+    return (
+      <span className="flex min-h-11 items-center justify-center rounded-full px-3 text-[13px] font-medium text-ink-soft ring-1 ring-line ring-inset group-hover/ays:bg-sunken">
+        Ayrıntılar
+      </span>
+    );
+  }
+  const loss = p.mid < 0;
+  const lo = Math.min(p.low, 0);
+  const hi = Math.max(p.high, 0);
+  const span = hi - lo || 1;
+  const at = (v: number) => `${((v - lo) / span) * 100}%`;
+  const Trend = loss ? TrendDownIcon : TrendUpIcon;
+  return (
+    <span className={cn(ACCENT_CARD, "relative isolate flex h-full min-h-44 flex-col overflow-hidden rounded-card p-5")}>
+      <AsilDots tone="paper" />
+      <span className="flex items-start justify-between gap-3">
+        <span className="text-[13px] font-medium text-ink-soft">Böyle giderse ay sonu</span>
+        <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-white/15 ring-inset transition-colors group-hover/ays:bg-white/20">
+          Ayrıntılar ›
+        </span>
+      </span>
+      <span className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="text-[2rem] leading-10 font-semibold tracking-tight text-ink tabular">{approx(p.mid)}</span>
+        <span
+          className={cn(
+            "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold [&>svg]:size-3.5",
+            loss ? "bg-[#ff5a5f]/20 text-[#ffb3b5]" : "bg-[#3ecf8e]/20 text-[#9ff0c9]",
+          )}
+        >
+          <Trend weight="bold" aria-hidden="true" />
+          {loss ? "Zarar" : "Kâr"}
+        </span>
+      </span>
+      <span className="mt-auto block pt-5" aria-hidden="true">
+        <span className="relative block h-2 rounded-full bg-white/12">
+          <span className="absolute inset-y-0 rounded-full bg-white/30" style={{ left: at(p.low), right: `calc(100% - ${at(p.high)})` }} />
+          {lo < 0 && hi > 0 ? <span className="absolute -inset-y-1 w-px bg-white/60" style={{ left: at(0) }} /> : null}
+          <span
+            className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-2 ring-[#0d1012]"
+            style={{ left: at(p.mid) }}
+          />
+        </span>
+      </span>
+      <span className="mt-2 flex justify-between gap-3 text-xs text-ink-mute tabular">
+        <span>Temkinli {approx(p.low)}</span>
+        <span>İyimser {approx(p.high)}</span>
+      </span>
+    </span>
   );
 }
 

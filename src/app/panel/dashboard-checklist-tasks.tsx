@@ -1,24 +1,45 @@
 "use client";
 
-import { ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useState, type ComponentType } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import {
+  CalendarCheckIcon,
+  CaretRightIcon,
+  ChartLineUpIcon,
+  CoinsIcon,
+  DropIcon,
+  PackageIcon,
+  ReceiptIcon,
+  WalletIcon,
+} from "@/components/icons";
 import { cn } from "@/lib/utils";
 
-import { checklistFold, phoneChecklist, type ChecklistView, type MonthTask } from "./dashboard-tasks";
+import { checklistFold, phoneChecklist, type ChecklistView, type MonthTask, type TaskKey } from "./dashboard-tasks";
 import { TASK_STYLE } from "./task-style";
 
 /** Telefonda / geniş ekranda gizlenen kopyalar (phoneChecklist: DOM sırası görünen sırayla aynı kalsın diye) */
 const VIEW: Record<ChecklistView, string | undefined> = { phone: "sm:hidden", wide: "max-sm:hidden", all: undefined };
 
+/** İşin konusu: çift tonlu Phosphor ikonu (durum rozette ve ikonun kuyusunun renginde) */
+const TASK_ICON: Record<TaskKey, ComponentType<{ weight?: "duotone"; className?: string }>> = {
+  satis: ChartLineUpIcon,
+  gun: CalendarCheckIcon,
+  fatura: ReceiptIcon,
+  harcama: CoinsIcon,
+  su: DropIcon,
+  sayim: PackageIcon,
+  odeme: WalletIcon,
+};
+
 /**
- * Ayın işleri kartının listesi. Geniş ekranda her iş açıklaması ve eylemiyle bir kart. Telefonda ilk ekran rakama
- * dönsün diye kısa: sıradaki iş en üstte tam kart (siyah çerçeve, tek birincil eylem), diğerleri "Diğer N iş"
- * düğmesinin arkasında; açılınca tek satır (ad + durum + ok). Sıradaki iş yoksa katlanmaz: hepsi tek satır, düğme yok
- * (checklistFold). Açıklama tek satırda da ekran okuyucu için kalır. Sunucu HTML'i telefon görünümünü CSS ile verir:
- * ilk boyamada yer kaymaz.
+ * Ayın işleri kartının listesi: her iş tek satır (konu ikonu, ad, durum, tek satırlık açıklama). Yalnız sıradaki iş
+ * turuncu çerçeve ve eylem düğmesiyle öne çıkar; ötekiler satırın tamamıyla ekranına götürür. Telefonda ilk ekran
+ * rakama dönsün diye kısa: sıradaki iş en üstte, diğerleri "Diğer N iş" düğmesinin arkasında, açıklamasız. Sıradaki iş
+ * yoksa katlanmaz (checklistFold). Açıklama gizlendiğinde de ekran okuyucu için kalır. Sunucu HTML'i telefon
+ * görünümünü CSS ile verir: ilk boyamada yer kaymaz.
  */
 export function ChecklistTasks({ tasks, laterLabel }: { tasks: MonthTask[]; laterLabel: string }) {
   const [more, setMore] = useState(false);
@@ -32,48 +53,41 @@ export function ChecklistTasks({ tasks, laterLabel }: { tasks: MonthTask[]; late
       <ul id={listId} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map(({ task: t, next, compact, view }) => {
           const st = TASK_STYLE[t.status];
-          // Yalnızca telefonda tek satır (sm ve üstünde sınıfların etkisi yok); kapalıyken telefonda hiç görünmez
+          const Icon = TASK_ICON[t.key];
+          // Yalnızca telefonda açıklamasız (sm ve üstünde sınıfların etkisi yok); kapalıyken telefonda hiç görünmez
           const short = compact;
           return (
             <li key={`${t.key}-${view}`} className={cn(VIEW[view], compact && fold && !more && "max-sm:hidden")}>
               <Link
                 href={t.href}
                 className={cn(
-                  "group flex h-full items-start gap-2.5 rounded-2xl bg-surface px-3 py-2.5 ring-1 ring-line transition-shadow outline-none hover:shadow-lift hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent/50",
-                  // Tek satır: ikon ve aralıklar biraz daralır, "Açık gün ve POS cirosu" rozetiyle 375px'te tek satıra sığar
-                  short && "max-sm:min-h-12 max-sm:items-center max-sm:gap-2.5",
-                  next && "ring-2 ring-ink hover:ring-ink",
+                  "group flex h-full min-h-12 items-center gap-3 rounded-2xl bg-surface px-3 py-2.5 ring-1 ring-line transition-shadow outline-none hover:shadow-lift hover:ring-line-strong focus-visible:ring-2 focus-visible:ring-accent/50",
+                  next && "ring-2 ring-accent hover:ring-accent",
+                  t.status === "done" && "bg-transparent",
                 )}
               >
-                <span
-                  className={cn("flex size-7 shrink-0 items-center justify-center rounded-full [&>svg]:size-4 [&>svg]:stroke-[2]", st.well)}
-                  aria-hidden="true"
-                >
-                  {st.icon}
+                <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl [&>svg]:size-5", st.well)} aria-hidden="true">
+                  <Icon weight="duotone" />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className={cn("flex flex-wrap items-center justify-between gap-x-2 gap-y-1", short && "max-sm:gap-x-1.5")}>
-                    <span className="text-sm font-semibold text-ink">{t.title}</span>
-                    <Badge tone={st.tone}>{t.status === "later" ? laterLabel : st.label}</Badge>
+                  <span className="flex items-center gap-2">
+                    <span className="truncate text-sm font-semibold text-ink">{t.title}</span>
+                    <Badge tone={st.tone} className="shrink-0">
+                      {t.status === "later" ? laterLabel : st.label}
+                    </Badge>
                   </span>
-                  {/* Telefonda sıradaki işin açıklaması en çok iki satır (§13: kart ≤ 300 px); tamamı ekranında */}
-                  <span className={cn("mt-0.5 line-clamp-2 block text-[13px] leading-5 text-pretty text-ink-mute", short && "max-sm:sr-only")} title={t.detail}>
+                  <span className={cn("block truncate text-[13px] leading-5 text-ink-mute", short && "max-sm:sr-only")} title={t.detail}>
                     {t.detail}
                   </span>
-                  <span className={cn("mt-auto pt-1.5", short && "max-sm:hidden")}>
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 text-[13px] font-medium",
-                        next ? "rounded-full bg-ink px-2.5 py-1 text-on-solid max-sm:py-2" : "text-ink group-hover:underline",
-                      )}
-                    >
-                      {next ? <span className="font-normal text-on-solid/70">Sıradaki:</span> : null}
-                      {t.action}
-                      <ArrowRight size={14} aria-hidden="true" />
-                    </span>
-                  </span>
                 </span>
-                {short ? <ChevronRight size={16} className="shrink-0 text-ink-quiet sm:hidden" aria-hidden="true" /> : null}
+                {next ? (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-ink px-2.5 py-1.5 text-[13px] font-medium text-on-solid">
+                    {t.action}
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </span>
+                ) : (
+                  <CaretRightIcon aria-hidden="true" className="size-4 shrink-0 text-ink-quiet transition-transform group-hover:translate-x-0.5" />
+                )}
               </Link>
             </li>
           );

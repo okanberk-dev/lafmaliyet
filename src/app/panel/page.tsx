@@ -557,8 +557,6 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             action={paymentNotice.tone === "bad" ? <NoticeLink href="/panel/hatirlaticilar">Ödemelere bak</NoticeLink> : undefined}
           />
         ) : null}
-        {/* 0. Ayın işleri: eksik veri, sıradaki iş (ürün satışları yoksa kâr oranının hangi aydan geldiği de burada) */}
-        <DashboardChecklist month={taskMonth} state={taskState} tasks={tasks} />
 
         {/* 1. Metrikler (AkmanOS statistic-cards: rakam sayılır, yanında önceki aya göre rozet) */}
         <div className={cn("grid grid-cols-2 gap-3 lg:gap-6 xl:grid-cols-4", KPI_LABELS)}>
@@ -721,6 +719,8 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
           />
         </div>
 
+        {/* Ayın işleri: eksik veri ve sıradaki iş (rakamların ve uyarıların altında; açık iş yoksa tek satıra kapanır) */}
+        <DashboardChecklist month={taskMonth} state={taskState} tasks={tasks} />
         {/* 3. Para nereye gitti + reçete/fatura karşılaştırması (yan yana xl'de: 1024'te kartlar 330 px'e iner) */}
         {t ? (
           <div className="grid grid-cols-1 gap-4 lg:gap-6 xl:grid-cols-2">

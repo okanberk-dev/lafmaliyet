@@ -87,7 +87,8 @@ function dataset(o: { skip?: string[]; rows?: TillRow[] } & Partial<Dataset> = {
 const textOf = (html: string) => html.split(/<[^>]*>/).join(" ");
 
 /** Kartı sunucuda çizer: HTML ve düz metin (etiketsiz, bölünmez boşluk düz) */
-function render(a: AySonu, role: "admin" | "accountant" = "admin", place: "genel-bakis" | "gelir-gider" = "genel-bakis") {
+// Bloklar kartın içinde yalnız Gelir-gider'de; Genel bakış özet gösterir, bloklar dokununca pencerede (ay-sonu-detay.tsx)
+function render(a: AySonu, role: "admin" | "accountant" = "admin", place: "genel-bakis" | "gelir-gider" = "gelir-gider") {
   const html = renderToStaticMarkup(createElement(AySonuCard, { data: a, role, place }));
   const text = textOf(html)
     .replace(/&#x27;/g, "'")
@@ -113,7 +114,7 @@ test("kart: başlık, üç blok; 'Bugüne kadar net' Gelir-gider'in aynı ayki K
   assert.match(text, /20 Kasım itibarıyla · 10 gün kaldı/);
   for (const t of ["Bugüne kadar", "KDV hariç, Gelir-gider'deki gibi", "Böyle giderse ay sonu", "Zarar etmemek için", "KDV dahil, kasadaki gibi"]) assert.ok(text.includes(t), t);
   // Net satırı: tutar hücrenin tam lirası, eksiyse "−"
-  assert.ok(text.includes(`Net Gelir-gider'de aç ${signed(cell!)}`), `Net ${signed(cell!)}`);
+  assert.ok(text.includes(`Net ${signed(cell!)}`), `Net ${signed(cell!)}`);
   // Tahmin ≈ ve 100 ₺'ye yuvarlı; kartın kâr satırı aySonuOf'un ortası
   const kar = aySonuBlocks(a).outlook!.rows.find((r) => r.key === "kar")!;
   assert.equal(kar.value, a.profit!.mid);
@@ -130,6 +131,22 @@ test("kart: Gelir-gider'de 'Gelir-gider'de aç' bağlantısı yok; Genel bakış
   const a = aySonuOf(createModel(dataset()), { today: TODAY, target: null })!;
   assert.match(render(a, "admin", "genel-bakis").html, /href="\/panel\/gelir-gider\?yil=2026"/);
   assert.doesNotMatch(render(a, "admin", "gelir-gider").html, /Gelir-gider&#x27;de aç/);
+});
+
+test("kart: Genel bakış'ta özet (ay sonu kâr / zarar ve aralık, bugüne kadar net, başabaşa kalan, günde en az); bloklar pencerede", () => {
+  const model = createModel(dataset());
+  const a = aySonuOf(model, { today: TODAY, target: null })!;
+  const { html, text } = render(a, "admin", "genel-bakis");
+  assert.match(html, /id="ay-sonu-tahmini"/);
+  assert.match(text, /Böyle giderse ay sonu Ayrıntılar ›/);
+  assert.ok(text.includes(`≈ ${signed(roundTl(a.profit!.mid))}`), "ay sonu tahmini");
+  assert.ok(text.includes(`Temkinli ≈ ${signed(roundTl(a.profit!.low))}`) && text.includes(`İyimser ≈ ${signed(roundTl(a.profit!.high))}`), "aralık");
+  assert.ok(text.includes(`Bugüne kadar net ${signed(a.todate.profit)}`), "bugüne kadar net");
+  assert.match(html, /aria-haspopup="dialog"/);
+  // Blokların satırları kartta değil (pencere açılınca çizilir)
+  assert.ok(!text.includes("KDV hariç, Gelir-gider'deki gibi"));
+  assert.ok(!text.includes("Tahmini kâr / zarar"));
+  if (a.breakEven) assert.match(text, /Başabaşa kalan/);
 });
 
 test("kart: muhasebeci açamayacağı ekrana bağlantı görmez; kişi adı ve kişisel ücret hiçbir yerde yok", () => {

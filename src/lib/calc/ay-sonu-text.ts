@@ -19,7 +19,7 @@ import { COGS_METHOD_LABELS } from "./engine";
 export const roundTl = (v: number) => Math.round(v / AY_SONU.ROUND_TL) * AY_SONU.ROUND_TL;
 const MINUS = "−";
 /** "−18.000 ₺" (eksi işaretiyle) */
-const signedTl = (v: number) => (v < 0 && Math.round(-v) !== 0 ? `${MINUS}${tl(-v)}` : tl(Math.abs(v) < 0.5 ? 0 : v));
+export const signedTl = (v: number) => (v < 0 && Math.round(-v) !== 0 ? `${MINUS}${tl(-v)}` : tl(Math.abs(v) < 0.5 ? 0 : v));
 /** Tahmin: "≈ 31.500 ₺", eksi "≈ −18.000 ₺" */
 export const approx = (v: number) => `≈ ${signedTl(roundTl(v))}`;
 /** Ayın adı: "Kasım" */
@@ -46,7 +46,7 @@ const SALES_HREF = "/panel/satislar";
 const COUNT_HREF = "/panel/sayim";
 const SHIFTS_HREF = "/panel/vardiya";
 const kasaHref = (day: string) => `/panel/kasa?gun=${day}`;
-const pnlHref = (month: string) => `/panel/gelir-gider?yil=${month.slice(0, 4)}`;
+export const pnlHref = (month: string) => `/panel/gelir-gider?yil=${month.slice(0, 4)}`;
 
 // ---------------------------------------------------------------- Bilgi metinleri (§12.6)
 
