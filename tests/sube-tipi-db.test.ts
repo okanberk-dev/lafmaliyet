@@ -1,5 +1,6 @@
 // Şube tipi ve profili (KP-2, KP-3, KP-43, KP-44), gerçek Postgres'te:
 // - göç 0127: var olan şubeler TR / TRY / kafe / tr / kendi; check kısıtları tanınmayan değeri reddeder;
+// - Türkiye'de kafe şubesi sihirbazla (Yeni şube) ve kısa formla (Hızlı ekle) aynı kaydı üretir;
 // - createBranch: alanları verilmeyen kafe şubesi bugünkü kayıtla aynı (yalnız yemek kartı, profil sütunları varsayılan);
 //   Kenya perakende şubesi ülke, para birimi (ülkeden, istemciden alınmaz), iş türü, sektör, dil, özellikler (açıkça,
 //   yemek kartı yok), sahiplik ve kimlikle (sube.kimlik, aynı işlemde) yazılır; kimliksiz, sektörsüz, tipte olmayan
@@ -67,6 +68,7 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
   let db: import("../src/server/db").DB;
   let dal: typeof import("../src/server/auth/dal");
   let branches: typeof import("../src/server/actions/branches");
+  let sihirbaz: typeof import("../src/lib/sube-sihirbazi");
   let branchSettings: typeof import("../src/server/actions/branch-settings");
   let kurulum: typeof import("../src/server/asilpos/kurulum");
   let route: typeof import("../src/app/api/panel/pos/baglanti/route");
@@ -117,6 +119,7 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
     ids.ali = b.id;
     dal = await import("../src/server/auth/dal");
     branches = await import("../src/server/actions/branches");
+    sihirbaz = await import("../src/lib/sube-sihirbazi");
     branchSettings = await import("../src/server/actions/branch-settings");
     kurulum = await import("../src/server/asilpos/kurulum");
     route = await import("../src/app/api/panel/pos/baglanti/route");
@@ -194,6 +197,34 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
       ok: false,
       error: "Ülke, iş türü, dil, özellik ve sahiplik yalnız fiziksel şubede",
     });
+  });
+
+  test("Türkiye'de kafe şubesi: sihirbaz (Yeni şube) ve kısa form (Hızlı ekle) aynı kaydı üretir", async () => {
+    await konsol();
+    // Sihirbazın taslağı: tip kafe, ülke Türkiye, kendi şubemiz, önerilen özellikler; kısa formun aynı alanları
+    const taslak = { ...sihirbaz.tipSec(sihirbaz.BOS_TASLAK, "kafe"), name: "Datça", id: "datca", openedOn: "2027-02-01", posRate: "1,5" };
+    const kisa = sihirbaz.subeGirdisi({ id: "fethiye", name: "Fethiye", kind: "fiziksel", posSource: "asilpos", openedOn: "2027-02-01", posRate: "1,5", email: "", personel: [] });
+    for (const g of [sihirbaz.sihirbazGirdisi(taslak), kisa]) {
+      const r = await branches.createBranch(g);
+      assert.equal(r.ok, true, JSON.stringify(r));
+    }
+    // Profil alanları açıkça verilse de (TR, kafe, tr, kendi, yemek kartı) kayıt aynı
+    const acik = await branches.createBranch({ ...kisa, id: "ayvalik", name: "Ayvalık", ulke: "TR", isTuru: "kafe", dil: "tr", sahiplik: "kendi", ozellikler: ["yemek_karti"] });
+    assert.equal(acik.ok, true, JSON.stringify(acik));
+    const kayit = async (id: string) => {
+      const { id: _i, name: _n, sortOrder: _s, createdAt: _c, updatedAt: _u, ...rest } = (await branchRow(id)) as Record<string, unknown>;
+      void [_i, _n, _s, _c, _u];
+      return rest;
+    };
+    const fethiye = await kayit("fethiye");
+    assert.deepEqual(await kayit("datca"), fethiye);
+    assert.deepEqual(await kayit("ayvalik"), fethiye);
+    assert.deepEqual(fethiye.features, ["yemek_karti"]);
+    for (const id of ["datca", "fethiye", "ayvalik"]) {
+      assert.equal((await settingsDb.resolveBranchSetting(BRANCH_IDENTITY_GROUP, id, db)).value.isletme, null, `${id}: kimlik yazılmadı`);
+    }
+    const loglar = (await db.select().from(s.activityLog).where(eq(s.activityLog.action, "Şube eklendi"))).slice(-3).map((l) => l.detail);
+    assert.deepEqual(loglar, ["Datça (datca)", "Fethiye (fethiye)", "Ayvalık (ayvalik)"], "işlem geçmişi bugünkü satır");
   });
 
   test("Kenya perakende şubesi: kimlik zorunlu; para birimi ülkeden; özellikler açıkça ve tipin kataloğundan; kimlik aynı işlemde", async () => {

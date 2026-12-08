@@ -244,3 +244,16 @@ test("§8: yeni açıklamalar tek cümle, en çok 100 harf; eski uzun metin ⓘ'
   assert.match(kasa, /if \(!can\(user\.role, "kasa\.rakam"\)\) return \(await staffAsilposDescription\(searchParams\)\) \?\? STAFF_DESCRIPTION;/);
   for (const f of ["src/app/panel/receteler/page.tsx", "src/app/panel/kontrol/page.tsx", "src/app/panel/zayi/page.tsx", "src/app/panel/hatirlaticilarim/page.tsx"]) assert.doesNotMatch(read(f), /\bmore=/, f);
 });
+
+test("Yönetim konsolu › Yeni şube: H1 ve sekme başlığı aynı; adım başlıklarında sonda nokta yok", () => {
+  const sayfa = read("src/app/yonetim/(konsol)/yeni-sube/page.tsx");
+  assert.match(sayfa, /title: "Yeni şube"/);
+  assert.match(sayfa, /<h1 className="[^"]*">Yeni şube<\/h1>/);
+  const sihirbaz = read("src/components/sube-sihirbazi/sube-sihirbazi.tsx");
+  const basliklar = [...sihirbaz.matchAll(/<AdimBasi\s+baslik="([^"]+)"/g)].map((m) => m[1]!);
+  assert.equal(basliklar.length, 7, "her adımda bir başlık");
+  for (const b of basliklar) assert.doesNotMatch(b, /\.$/, b);
+  for (const m of sihirbaz.matchAll(/<OzetBolumu baslik="([^"]+)"/g)) assert.doesNotMatch(m[1]!, /\.$/, m[1]);
+  // Şube işlemleri sayfasının yeni kartı
+  assert.match(read("src/app/yonetim/(konsol)/sube/[id]/page.tsx"), /<CardHeader icon=\{<Store \/>\} title="Şube tipi"/);
+});

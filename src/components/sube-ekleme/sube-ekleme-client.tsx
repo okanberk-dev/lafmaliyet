@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Copy, MonitorDown, Plus, Settings2, Unlink, UsersRound } from "lucide-react";
+import { Building2, Copy, MonitorDown, Settings2, Unlink, UsersRound, Zap } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
@@ -41,9 +41,8 @@ import {
   type BranchPosSource,
   type BranchRow,
 } from "@/lib/branches";
-import { parseNumberTR } from "@/lib/calc/expr";
-import { num } from "@/lib/format";
 import { isStepUpError, type StepUpConfirm } from "@/lib/step-up";
+import { EPOSTA_RE, oranMetni, oranOf, subeGirdisi, type SubeGirdisi } from "@/lib/sube-sihirbazi";
 import { konsolSubeYolu } from "@/lib/yonetim-host";
 import type { KurulumSonucu } from "@/server/actions/branches";
 import type { ActionResult } from "@/server/actions/util";
@@ -59,16 +58,8 @@ import type { ActionResult } from "@/server/actions/util";
  * ekranda yalnız "ayarlı" ya da "teslim edildi" görünür.
  */
 
-export type CreateAction = (input: {
-  id: string;
-  name: string;
-  kind: BranchKind;
-  posSource: BranchPosSource;
-  openedOn: string | null;
-  posRate?: number;
-  email?: string;
-  personel?: IlkPersonel[];
-}) => Promise<ActionResult<{ id: string; kurulum: KurulumSonucu | null }>>;
+/** createBranch (kısa form yalnız bugünkü alanları gönderir: src/lib/sube-sihirbazi.ts subeGirdisi) */
+export type CreateAction = (input: SubeGirdisi) => Promise<ActionResult<{ id: string; kurulum: KurulumSonucu | null }>>;
 
 export type InstallAction = (input: { id: string; email?: string; confirmReplace?: boolean }) => Promise<ActionResult<KurulumSonucu>>;
 export type StaffAction = (input: { id: string; personel: IlkPersonel[] }) => Promise<ActionResult<{ saved: boolean }>>;
@@ -89,16 +80,10 @@ type PersonelSatiri = { rol: IlkPersonelRolu; ad: string; pin: string };
 const BOS_PERSONEL: PersonelSatiri[] = ILK_PERSONEL_ROLLERI.map((r) => ({ rol: r.rol, ad: "", pin: "" }));
 const PERSONEL_TONU: Record<IlkPersonelDurumu, "green" | "blue" | "gray"> = { yok: "gray", ayarli: "blue", gonderildi: "blue", teslim: "green" };
 
-/** Yeni şube formunun taslağı; `posRate` yüzde metni ("2", "1,5") */
+/** Hızlı ekle formunun taslağı; `posRate` yüzde metni ("2", "1,5") */
 type Taslak = { name: string; id: string; kind: BranchKind; posSource: BranchPosSource; posRate: string; openedOn: string; email: string };
 
-const oranMetni = (rate: number) => num(rate * 100, 2);
-const oranOf = (text: string) => {
-  const v = parseNumberTR(text.replace(/%/g, ""));
-  return v === null ? Number.NaN : Math.round(v * 100) / 10_000;
-};
 const BOS: Taslak = { name: "", id: "", kind: "fiziksel", posSource: "asilpos", posRate: oranMetni(DEFAULT_POS_RATE), openedOn: "", email: "" };
-const EPOSTA_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const DURUM_TONU: Record<KasaDurumu["durum"], "green" | "blue" | "gray"> = { kurulu: "green", bekliyor: "blue", yok: "gray" };
 
@@ -230,7 +215,7 @@ export function SubeEkleme({
             })}
           </ul>
         ) : (
-          <EmptyState title="Henüz fiziksel şube yok" description="Yukarıdaki formdan ilk şubeyi ekleyin." />
+          <EmptyState title="Henüz fiziksel şube yok" description="İlk şubeyi Yeni şube düğmesiyle açın." />
         )}
       </Card>
 
@@ -427,7 +412,11 @@ function SerbestDialog({ branch, bilgi, releaseAction, onClose }: { branch: Bran
   );
 }
 
-/** Yeni şube formu: bugünkü ekleme penceresinin alanları. E-posta yazılırsa (fiziksel) kurulum bağlantısı da gider */
+/**
+ * Hızlı ekle: tek ekranda kısa form (bugünkü alanlar; online kanal da buradan). Türkiye'de kafe şubesi açar; başka tip,
+ * ülke, özellik ve sahiplik sihirbazda (Yeni şube, /yonetim/yeni-sube). E-posta yazılırsa (fiziksel) kurulum bağlantısı da
+ * gider
+ */
 function YeniSube({ createAction, rows, onKurulum }: { createAction: CreateAction; rows: BranchRow[]; onKurulum: (k: KurulumSonucu) => void }) {
   const [t, setT] = useState<Taslak>(BOS);
   const [ekip, setEkip] = useState<PersonelSatiri[]>(BOS_PERSONEL);
@@ -456,17 +445,8 @@ function YeniSube({ createAction, rows, onKurulum }: { createAction: CreateActio
     if (hata) return;
     basla(
       async () => {
-        const email = fiziksel ? t.email.trim() : "";
-        const r = await createAction({
-          id: t.id.trim(),
-          name: t.name.trim(),
-          kind: t.kind,
-          posSource: t.posSource,
-          openedOn: t.openedOn || null,
-          ...(fiziksel ? { posRate: oranOf(t.posRate) } : {}),
-          ...(email ? { email } : {}),
-          ...(personel.length ? { personel } : {}),
-        });
+        // Sihirbazla aynı girdi (Türkiye'de kafe şubesi iki yoldan aynı kaydı üretir; src/lib/sube-sihirbazi.ts)
+        const r = await createAction(subeGirdisi({ ...t, personel: ekip }));
         if (!r.ok) return void toast.error(r.error);
         toast.success(`${t.name.trim()} eklendi`);
         setT(BOS);
@@ -480,7 +460,11 @@ function YeniSube({ createAction, rows, onKurulum }: { createAction: CreateActio
 
   return (
     <Card>
-      <CardHeader icon={<Plus />} title="Yeni şube" description="Kimlik eklendikten sonra değişmez: kayıtlar ona bağlanır. E-posta yazılırsa kasa kurulum bağlantısı da gider." />
+      <CardHeader
+        icon={<Zap />}
+        title="Hızlı ekle"
+        description="Türkiye'de kafe şubesi ya da online kanal için kısa form. Kimlik eklendikten sonra değişmez; e-posta yazılırsa kasa kurulum bağlantısı da gider."
+      />
       <form onSubmit={ekle} noValidate className="space-y-4 px-5 pb-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Şube adı" htmlFor="se-ad" error={goster(adHata)}>
@@ -554,7 +538,7 @@ function YeniSube({ createAction, rows, onKurulum }: { createAction: CreateActio
           </fieldset>
         ) : null}
         {rows.length ? <p className="text-xs text-ink-mute">Şu anki şubeler: {rows.map((r) => r.name).join(" · ")}</p> : null}
-        <Button type="submit" disabled={bekliyor} className="max-sm:w-full">
+        <Button type="submit" variant="secondary" disabled={bekliyor} className="max-sm:w-full">
           {bekliyor ? "Ekleniyor…" : fiziksel && t.email.trim() ? "Şubeyi ekle ve kurulum gönder" : "Şubeyi ekle"}
         </Button>
       </form>

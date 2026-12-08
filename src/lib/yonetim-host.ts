@@ -136,10 +136,16 @@ export const KONSOL_SEKMELERI = [
 export const KONSOL_SUBE_YOLU = `${YONETIM_YOLU}/sube`;
 export const konsolSubeYolu = (id: string) => `${KONSOL_SUBE_YOLU}/${encodeURIComponent(id)}`;
 
-/** Sekme bu yolda seçili mi: Şubeler ve kasalar şubenin işlem sayfasında da seçili kalır */
+/**
+ * Şube açma sihirbazı (KP-42; Şubeler ve kasalar › Yeni şube). `/yonetim/sube/yeni` değil: "yeni" geçerli bir şube
+ * kimliğidir ve o şubenin işlem sayfasını gölgelerdi
+ */
+export const KONSOL_YENI_SUBE_YOLU = `${YONETIM_YOLU}/yeni-sube`;
+
+/** Sekme bu yolda seçili mi: Şubeler ve kasalar şubenin işlem sayfasında ve şube açma sihirbazında da seçili kalır */
 export function sekmeAcik(href: string, yol: string): boolean {
   if (yol === href) return true;
-  return href === YONETIM_YOLU && altinda(yol, KONSOL_SUBE_YOLU);
+  return href === YONETIM_YOLU && (altinda(yol, KONSOL_SUBE_YOLU) || altinda(yol, KONSOL_YENI_SUBE_YOLU));
 }
 
 /** Lisans ve güncelleme sekmesinin sabit açıklaması */

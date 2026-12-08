@@ -222,7 +222,9 @@ test("Bilgisayara kur Yönetim konsolunda (yalnız asıl yönetici); ladmin'de k
   assert.ok(read("src/app/yonetim/(konsol)/page.tsx").includes("installAction={sendBranchInstall}"));
   assert.ok(!read("src/app/panel/sube-ekleme/page.tsx").includes("sendBranchInstall"));
   const client = read("src/components/sube-ekleme/sube-ekleme-client.tsx");
-  assert.match(client, /createAction\(\{[\s\S]*?\.\.\.\(email \? \{ email \} : \{\}\)/);
+  // Kısa form ve sihirbaz aynı girdiyi kurar (src/lib/sube-sihirbazi.ts subeGirdisi): e-posta yalnız yazıldıysa
+  assert.match(client, /createAction\(subeGirdisi\(\{ \.\.\.t, personel: ekip \}\)\)/);
+  assert.match(read("src/lib/sube-sihirbazi.ts"), /export function subeGirdisi\([\s\S]*?\.\.\.\(email \? \{ email \} : \{\}\)/);
   assert.match(client, /installAction\(\{ id: b\.id, \.\.\.\(email\.trim\(\) \? \{ email: email\.trim\(\) \} : \{\}\)/);
   assert.ok(client.includes("Bilgisayara kur"));
   // Bayat ipucu ("AsilPOS bugün yalnız bir şubenin gün sonunu alır") hiçbir ekranda kalmadı

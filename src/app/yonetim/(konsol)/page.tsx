@@ -1,4 +1,4 @@
-import { Globe, Settings2 } from "lucide-react";
+import { Globe, Plus, Settings2 } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -7,7 +7,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { SubeEkleme } from "@/components/sube-ekleme/sube-ekleme-client";
-import { konsolSubeYolu } from "@/lib/yonetim-host";
+import { KONSOL_YENI_SUBE_YOLU, konsolSubeYolu } from "@/lib/yonetim-host";
 import { createBranch, releaseBranchTill, saveBranchStaff, sendBranchInstall } from "@/server/actions/branches";
 import { requireYonetim } from "@/server/auth/dal";
 import { subeEklemeVerisi } from "@/server/sube-ekleme";
@@ -15,7 +15,8 @@ import { subeEklemeVerisi } from "@/server/sube-ekleme";
 export const metadata: Metadata = { title: "Şubeler ve kasalar" };
 
 /**
- * Konsol › Şubeler ve kasalar (docs/planlar/yonetim-konsolu.md › K-A, K-C): yeni şube, kasa durumu, Bilgisayara kur, ilk
+ * Konsol › Şubeler ve kasalar (docs/planlar/yonetim-konsolu.md › K-A, K-C): yeni şube (ana düğme sihirbaza götürür,
+ * /yonetim/yeni-sube; kısa form "Hızlı ekle" olarak kalır), kasa durumu, Bilgisayara kur, ilk
  * personel, Kasayı serbest bırak; her şube satırında "Şube işlemleri" (/yonetim/sube/[id]: kapatma, silme, tür, kasa
  * programı, geçiş günü, kasa anahtarı). Online kanallar ayrı listede (kasaları yok). ladmin'deki eski Şube ekleme adresi
  * (/panel/sube-ekleme) asıl yöneticiyi buraya yönlendirir. Eylemler asıl yöneticinin işini yalnız konsol oturumuyla kabul
@@ -24,11 +25,17 @@ export const metadata: Metadata = { title: "Şubeler ve kasalar" };
 export default function SubelerVeKasalarPage() {
   return (
     <>
-      <div className="mb-6">
-        <h1 className="text-xl font-semibold tracking-tight text-ink">Şubeler ve kasalar</h1>
-        <p className="mt-1 max-w-[60ch] text-sm leading-6 text-ink-mute">
-          Yeni şube açın, şubelerin kasa durumunu görün, kasayı bilgisayara kurun, ilk personeli ayarlayın ya da kasayı serbest bırakın. Kapatma, silme, kasa programı, geçiş günü ve kasa anahtarı şubenin Şube işlemleri sayfasında.
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0 flex-1 basis-80">
+          <h1 className="text-xl font-semibold tracking-tight text-ink">Şubeler ve kasalar</h1>
+          <p className="mt-1 max-w-[60ch] text-sm leading-6 text-ink-mute">
+            Yeni şube açın, şubelerin kasa durumunu görün, kasayı bilgisayara kurun, ilk personeli ayarlayın ya da kasayı serbest bırakın. Kapatma, silme, kasa programı, geçiş günü ve kasa anahtarı şubenin Şube işlemleri sayfasında.
+          </p>
+        </div>
+        {/* Ana eylem: şube açma sihirbazı (tip, ülke, özellikler, sahiplik); kısa form aşağıda "Hızlı ekle" */}
+        <ButtonLink href={KONSOL_YENI_SUBE_YOLU} className="max-sm:w-full">
+          <Plus className="size-4" aria-hidden="true" /> Yeni şube
+        </ButtonLink>
       </div>
       <Suspense fallback={<PageSkeleton rows={3} />}>
         <Icerik />

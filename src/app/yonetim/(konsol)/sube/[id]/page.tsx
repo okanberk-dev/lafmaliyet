@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarClock } from "lucide-react";
+import { ArrowLeft, CalendarClock, Store } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -12,7 +12,9 @@ import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { canliBaslik } from "@/lib/asilpos/kasa-acilis";
 import { kasaDurumMetni } from "@/lib/asilpos/kasa-durumu";
-import { BRANCH_ID_PATTERN, BRANCH_KIND_LABEL, BRANCH_POS_SOURCE_LABEL } from "@/lib/branches";
+import { BRANCH_ID_PATTERN, BRANCH_KIND_LABEL, BRANCH_POS_SOURCE_LABEL, type BranchRow } from "@/lib/branches";
+import { PARA_BIRIMI_ADI } from "@/lib/sube-sihirbazi";
+import { IS_TURU_BILGISI, isSektor, isTuruOf, SAHIPLIK_ADI, SEKTOR_BILGISI, SUBE_DILI_ADI, isSubeDili, paraBirimiOf, ulkeOf } from "@/lib/sube-tipi";
 import { YONETIM_YOLU } from "@/lib/yonetim-host";
 import { requireYonetim } from "@/server/auth/dal";
 import { subeIslemVerisi } from "@/server/sube-islemleri";
@@ -67,6 +69,7 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
         </p>
       </div>
       {canli ? <Notice tone="bad" title={canli} text="Kapatma, silme, kasa programı ve kasa anahtarı değişikliği bugünkü kasayı durdurabilir." /> : null}
+      <SubeTipiKarti branch={branch} />
       <DurumKarti branch={branch} rows={v.rows} canli={canli} />
       <KasaProgramiKarti key={`${branch.kind}:${branch.posSource}`} branch={branch} rows={v.rows} canli={canli} />
       {v.gecis ? (
@@ -86,5 +89,36 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
       ) : null}
       <SilKarti branch={branch} silinemez={v.silinemez} canli={canli} />
     </div>
+  );
+}
+
+/**
+ * Şube tipi (KP-2; salt okunur): ülke, para birimi, iş türü, sektör, dil, sahiplik. Okunmamış alan bugünkü varsayılan
+ * (TR, TRY, kafe, tr, kendi). Şubeyi açarken sihirbazda seçilir; ülke, para birimi ve iş türü ilk satıştan sonra değişmez
+ */
+function SubeTipiKarti({ branch }: { branch: BranchRow }) {
+  const ulke = ulkeOf(branch.country);
+  const isTuru = isTuruOf(branch.businessType);
+  const para = branch.currency === "TRY" || branch.currency === "KES" ? branch.currency : paraBirimiOf(ulke.kod);
+  const satirlar: [string, string][] = [
+    ["Ülke", ulke.ad.tr],
+    ["Para birimi", PARA_BIRIMI_ADI[para]],
+    ["İş türü", IS_TURU_BILGISI[isTuru].ad.tr],
+    ["Sektör", isSektor(branch.sector) ? SEKTOR_BILGISI[branch.sector].ad.tr : "Yok"],
+    ["Dil", SUBE_DILI_ADI[isSubeDili(branch.locale) ? branch.locale : "tr"].tr],
+    ["Sahiplik", SAHIPLIK_ADI[branch.ownership === "franchise" ? "franchise" : "kendi"].tr],
+  ];
+  return (
+    <Card id="sube-tipi">
+      <CardHeader icon={<Store />} title="Şube tipi" description="Şube açılırken seçildi. Ülke, para birimi ve iş türü ilk satıştan sonra değişmez." />
+      <dl className="grid gap-x-6 border-t border-line px-5 py-4 text-sm sm:grid-cols-2">
+        {satirlar.map(([k, val]) => (
+          <div key={k} className="flex items-baseline justify-between gap-3 border-b border-line py-2 last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0">
+            <dt className="text-ink-mute">{k}</dt>
+            <dd className="min-w-0 text-right font-medium break-words text-ink">{val}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
   );
 }
