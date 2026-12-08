@@ -31,7 +31,7 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 
 ## 1. Durum (8 Aralık 2026, sabah)
 
-**Sürümler:** panel main **0.65.0** (göç 0126); kasa main ve güncelleme kanalı **0.41.0** (#304 0.38.0, #305 0.39.0, #306 0.40.0, #307 0.41.0; 7–8 Ara gece; kasalar gün kapalıyken kurar, "Şimdi güncelle" sahip isterse Uzaktan'dan); site **0.8.1**;
+**Sürümler:** panel main **0.65.0** (göç 0126); kasa main ve güncelleme kanalı **0.42.0** (#304 0.38.0, #305 0.39.0, #306 0.40.0, #307 0.41.0, #308 0.42.0; 7–8 Ara gece; kasalar gün kapalıyken kurar, "Şimdi güncelle" sahip isterse Uzaktan'dan); site **0.8.1**;
 lafmobil #52. Ayrıntı `SURUM-NOTLARI.md` ve git geçmişinde; saatli kayıt DURUM.md'de.
 
 **6 Aralık birleşenler (hepsi incelenmiş başta, CI yeşil, yayın yoklandı):** panel #407 (stok mührünün veritabanı düzeyinde
@@ -74,12 +74,12 @@ yeniden dizilen altbilgide bitirmeye düşüp Kullanıcı ekle'de parola adımı
 sonra 400 ms içinde gelen bitirme yok sayılır, basılı Enter tekrarı göndermez, `tests/sihirbaz-cift-dokunus.test.ts`).
 İçeriği aşağıda "#427" paragrafında.
 
-**Kasalar (Uzaktan › Merkez, 7 Ara 23:36):**
+**Kasalar (Uzaktan › Merkez, 8 Ara 10:2x):**
 
 | Kasa | Sürüm | Not |
 | --- | --- | --- |
-| Tuzla Köşk | **0.35.0** (00:51'de kurdu) | 23:36'da gün hâlâ açık, çevrimiçi; 0.37.0 gün sonunda kurulur. Tuzla'ya ikiz onayı verilmez |
-| Tuzla Viaport Marina | **0.37.0** (21:43'te kurdu) | 21:55'ten beri çevrimdışı (kapatıldı). **İKİZ-OTO uygulandı 7 Ara 21:42:** 27 satırın hepsi; 26 siteli ürün görünür, 27 ürün gizlendi, 11 üründe Büyük boy bu şubede kapalı. Önce yedek alındı (7 Ara 18:42 UTC), "Geri al" çalışır. 72 satır (dikkat notlu/elle eşlenmiş/hariç) dokunulmadı; sırada ürün ürün düzeltme (§3) |
+| Tuzla Köşk | **0.39.0** (8 Ara 01:05'te kurdu) | Gün açık, çevrimiçi; 0.42.0 istendi, gün sonunda kurulur. Tuzla'ya ikiz işlemi yapılmaz |
+| Tuzla Viaport Marina | **0.42.0** (8 Ara 10:11'de kurdu) | Gün açık, çevrimiçi. **İKİZ:** 7 Ara 21:42'de 27 satır uygulandı ✓. 8 Ara sabah Uzaktan'dan düzeltildi: Bardak grubu (Yenilebilir bardak +80 ₺) 38 siteli kopyaya, Latte çeşidi 2 siteli kopyaya bağlandı; 18 ürünün siteli/panelli kopyasının fiş yeri Mutfak yapıldı (yerel kopyayla aynı); 11 elle eşlenen yerel kopya siteli adla adlandırıldı. Kuru çalıştırma 10:21: 70 notsuz satır; **"Onay ver (70 satır)" 10:2x'te verildi**, kasa gün kapanınca uygular (yedekli, "Geri al" çalışır). Dışarıda: L'AF CHOCOLATE (sahibin kaldırdığı), Burger Yiyelim MEDIUM TEA (temizlenecek), LOTUS MAGNOLYA (fiyat: kasada 290 ₺, siteli 330 ₺) |
 
 **7–8 Ara gece birleşenler (CI yeşil):** panel #428 (0.63.0, 22:07, ana ekrandan uygulama gibi açılış; ayrıntı
 docs/TASARIM.md §6; gerçek iPhone'da denenmesi gereken: açılış ekranı, çekip yenileme, esnemenin kalkması) ve panel #431
@@ -228,7 +228,7 @@ halef yeniden kurar.
 
 | Ne | Ne yapılır |
 | --- | --- |
-| **Uzaktan › Yerel ikizler'de elle "Uygula"ya basılmaz** | Marina'nın İKİZ-OTO sonucu okununca notlu satırlar (paket platformu, fiş yeri, kategori, "ücret değişir"), elle eşlenen 12 çift, Marina'nın yerel L'Af Chocolate'ı ve test ürünleri (KASA-TEMİZ) `marina-ikiz-secenek-onerisi.md`'ye göre **ürün ürün** düzeltilir; toplu Uygula yok |
+| **Marina yerel ikizlerinde tam yetki (sahip, 8 Ara 00:0x)** | Elle "Uygula", onay ve ürün ürün düzeltme sormadan yapılır. Ücret değiştiren satırda önce neden giderilir (seçenek bağlanır, fiyat eşitlenir), sonra uygulanır; her uygulama yedekli. Tuzla'ya ikiz işlemi yapılmaz |
 | **Marina'da Kenya ürünleri iki kez satışta** | Uzaktan'dan eklenen 16 yerel kopya + panelden gelen aynıları. Yerel kopyalara sahibin açık "evet"i olmadan dokunulmaz (§5); geri alınır (Kasada gizli › Geri koy) |
 | Panelden Marina'ya eklenen ürün kasaya, uygulamaya ve QR'a gitmez | Marina karma kipte; GEÇİŞ Marina'ya dek (§4) |
 | `lafpos` projesinde `ELEVENLABS_API_KEY` boş | Kasa asistanının sesli kısmı kapalı ve zararsız; sahip girer (§5) |
@@ -243,7 +243,7 @@ Her iş: uygula → (gerekirse) bağımsız inceleme → düzelt → fark okunur
 beklemez, tek rapor verir; CI'ı ana oturum izler. Effort: koordinasyon ve salt okuma medium, canlıya/paraya/stok değerine
 dokunan iş high, inceleme xhigh.
 
-**Şimdi sürenler:** kasa 0.41.0'ın iki kasaya kurulması (gün kapalıyken; Uzaktan › Merkez'de sabah bir kez okunur). Marina İKİZ-OTO 27 satırı uyguladı (7 Ara 21:42, #12b ✓).
+**Şimdi sürenler:** Tuzla'nın 0.42.0'ı gün sonunda kurması. Marina İKİZ-OTO 70 satırı 8 Ara gün kapanınca uygular; sonucu Uzaktan › Kasa › Yerel ikizler'de okunur (#12b).
 
 **Sıradaki:** aşağıdaki tablodaki ilk açık satır.
 
@@ -271,7 +271,7 @@ dokunan iş high, inceleme xhigh.
 | 11 | Siteye bağlamada fiyat işleri (a) Tuzla'nın elle fiyatı, (b) kalem bölünmesinde kalan boyun fiyatı, (c) ileri tarihli satırların sessizce silinmesi | — | — | **#410 birleşti, 0.57.1, 6 Ara** ✓ (üç bağımsız inceleme; sahibin 10. ve 11. soru yanıtıyla) |
 | 11b | #410'dan kalan küçükler (üçüncü incelemenin notları; canlıda seyrek): N1 bağı kalkan M sonra iki boyuyla başka bir site kalemine bağlanırsa sitenin ileri tarihli M satırı (`source='site'`) kalır, ertesi gün kasada eski planlı fiyat satılabilir (bir sonraki tam çekme siler; birleşme satırları `source='panel'` yazılsın ya da bağ alırken ileri tarihli bütün satırlar silinip önizlemede sayılsın); N3 M'nin adı ya da boyu değişip yeni kaleme çıkıp geri dönünce şube M fiyatı tabana düşer (yeni kalem açılınca M'nin satırları taşınsın); N4 aynı anda silme ve ad değişikliğinde L iki kez çevrilebilir (`deleteProduct` işlem içindeki `delete … returning` değerini kullansın); N2 yalnız metin (sitenin kendi "tabana dön" planı için yersiz "uygulanmayacak" uyarısı). Ayrıca kapsam dışı, ana dalda da var: bağsız iki boylu üründe yalnız bir boyun adı değişince o boy şube üyeliği olmayan yeni kaleme geçip kasa menüsünden düşüyor | küçük–orta | high | **#415 birleşti, 0.58.2, 6 Ara** ✓ (inceleme bulgusu da düzeldi: iki boyun adı önce M değişince L'nin şube fiyatı yeni kaleme yazılır): N1 birleşme satırı `panel` yazılır, bağ alırken ileri tarihli bütün satırlar silinir ve önizlemede sayılır; N2 sitenin aynı anda aynı fiyatlı kendi planı söylenmez; N3 yeni kaleme çıkan boyun şube fiyatları taşınır; N4 silme kalemi ve boyu `delete … returning`'den okur. Testler `tests/marina-bagla-fiyat-db.test.ts` "11b". Kapsam dışı madde (yeni kalemin şube üyeliği) duruyor. **#415 incelemesinin kalan bulgusu #417 ile kapandı (0.58.3, 7 Ara)** ✓. **#417'den kapsam dışı kalan (M'nin fiyatı L yuvasında M sütunundan okunuyordu) #423 ile kapandı (0.60.2, 7 Ara)** ✓. Para; bağımsız inceleme. `src/server/menu/sale-items.ts`, `src/server/actions/products.ts`. Eski bölünmüş tek L'li kalemler için tek seferlik göç sahibin kararında (§5 soru 13) |
 | 12 | **Uzaktan'da menüden fiyat düzenleme (sahibin 5 Ara isteği: menüye dokununca fiyat değişsin, kasada en geç 2 dakikada).** P1 panel **#412 birleşti, 0.58.0, 6 Ara** ✓ (Tuzla değişince Marina sabitlenir; "birlikte" yalnız sahip; `oku` yanıtında `takipci` yetenek alanı). K1 kasa **#298 birleşti, kasa 0.34.0, 6 Ara, iki kasada kurulu** ✓: menüde dokun-düzenle (siteye ya da panele bağlı ürün ve yalnız kasadaki ürün), büyük değişiklik uyarısı, Tuzla için iki seçenek, "Kasaya geçti" kanıtı, hızlı komut yolu (kasa 20–30 sn'de bir Uzaktan'a sorar; Uzaktan açıkken komut ~10–25 sn'de kasada), panel yazım süresi 45 sn. **Dalga 2 birleşti (panel #421 0.60.0, kasa #301 0.36.0, 7 Ara)** ✓: Tuzla'da zamanlı fiyat ve bekleyen fiyatı iptal, iki şubeyi tek pencereden, ürün görseli düğmesi, toplu % değişikliği. Not: Marina'da kasada görünen 119 ürün kasada açılmış yerel kopya (siteye bağlı 101'i gizli; İKİZ bekliyor), Tuzla'da 28 yerel ürün: bunların fiyatı yalnız komutla gider | büyük | high | Tasarım ve haritalar oturum scratch'indeydi (kalıcı değil); kasa deposunun `docs/UZAKTAN-YONETIM.md`'si K1 ile güncellendi |
-| 12b | **Marina İKİZ-OTO onayı** (yalnız Marina; Tuzla'ya verilmez). Kasa 0.34.1 Marina'da kurulunca Uzaktan › Kasa › Yerel ikizler'de önce "Kuru çalıştır" (sonuçta "gösterilemedi" uyarısı olmamalı), sonra "Gün kapalıyken kendiliğinden uygula › Onay ver"; kasa sonraki gün kapanışında uygular. **Elle "Uygula"ya basılmaz.** Ertesi sabah sonuç okunur, DURUM.md'ye yazılır; sonra notlu satırlar ve KASA-TEMİZ ürün ürün (§3) | küçük | medium | Onay verildi 7 Ara 10:1x ✓; 21:42'de 27 satırın hepsi uygulandı ✓. Sırada notlu satırlar ve KASA-TEMİZ |
+| 12b | **Marina İKİZ-OTO onayı** (yalnız Marina; Tuzla'ya verilmez). Kasa 0.34.1 Marina'da kurulunca Uzaktan › Kasa › Yerel ikizler'de önce "Kuru çalıştır" (sonuçta "gösterilemedi" uyarısı olmamalı), sonra "Gün kapalıyken kendiliğinden uygula › Onay ver"; kasa sonraki gün kapanışında uygular. **Elle "Uygula"ya basılmaz.** Ertesi sabah sonuç okunur, DURUM.md'ye yazılır; sonra notlu satırlar ve KASA-TEMİZ ürün ürün (§3) | küçük | medium | 7 Ara: 27 satır uygulandı ✓. 8 Ara: notlar Uzaktan'dan giderildi, 70 satıra onay verildi ✓; sonuç gün kapanışından sonra okunur. Kalan: L'AF CHOCOLATE, Burger Yiyelim MEDIUM TEA, LOTUS MAGNOLYA fiyatı |
 | 13 | Panelde "gelecek hafta vardiya çizelgesi yazılmadı" uyarısı (6 Ara sabah işi): çizelge yazılır ya da uyarının yerinde olup olmadığı okunur | küçük | medium | Veri işi olabilir (sahip/yönetici yazar) |
 | 14 | Görünüm: AsilPOS yönetim kiti (0.62.0) | büyük | medium | #427 birleşti (7 Ara 21:43); uygulama kipi #428 birleşti (22:07, 0.63.0); grafikler ve profil kartı #431 birleşti (8 Ara 01:12, 0.64.0). Kalan küçükler (sırası gelince): sayfa kodunda elle yazılmış ~430 köşe sınıfı (`rounded-lg/xl/2xl`; iç karolar, satırlar, fotoğraflar) kite tek tek bakılmadı, ortak bileşenler ve kabuk kitte; aynı görünümde iki ana düğme 39 ekranda Playwright ile sayıldı ve düzeldi (TASARIM.md §1 kuralı); uzun sayfalarda ayrı bölümlerin kendi kaydı (Ayarlar, Kasa'nın şube kartları, Tutarlılık) bilerek birer ana düğme; Gelir-gider'in telefondaki ay çubukları 23 px genişlikte (12 ay 343 px'e sığsın diye, 24'ün 1 px altı) |
 | son | L9-d büyük dosyaları bölme (`engine.ts`, `schema.ts`) | büyük | medium | En sona; çakışma çok |
