@@ -94,6 +94,17 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
     setT((o) => (typeof patch === "function" ? patch(o) : { ...o, ...patch }));
   }
 
+  /** Alan değişince yalnız o alanın hatası kalkar (öteki alanların hatası yerinde) */
+  function alan(a: AlanAdi, patch: Partial<Taslak>) {
+    guncelle(patch);
+    setHatalar((x) => {
+      if (!x[a]) return x;
+      const out = { ...x };
+      delete out[a];
+      return out;
+    });
+  }
+
   /** Adımın hatalarını gösterir; varsa ilk alana gider */
   function denetle(a: AdimKimligi): boolean {
     const h = adimHatalari(a, t, rows);
@@ -162,7 +173,11 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
   return (
     <>
       <form onSubmit={gonder} noValidate aria-busy={bekliyor || undefined} className="rounded-card bg-panel p-4 ring-1 ring-card-line sm:p-6">
-        <WizardLayout wizard={wizard} steps={ADIMLAR} summary={<WizardSummary rows={ozet} filled={zorunlu.dolu} total={zorunlu.toplam} />}>
+        <WizardLayout wizard={wizard} steps={ADIMLAR} phoneCounter summary={
+            <div className="sm:sticky sm:top-6">
+              <WizardSummary rows={ozet} filled={zorunlu.dolu} total={zorunlu.toplam} />
+            </div>
+          }>
           <WizardPanel id="tip" title="Tip" active={adim === "tip"} className="space-y-4">
             <AdimBasi baslik="Ne tür bir şube açıyorsunuz?" aciklama="Tip, şubenin özelliklerini ve kasanın ekranlarını belirler. İlk satıştan sonra değişmez." />
             <fieldset>
@@ -240,6 +255,7 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
                   onChange={(e) => {
                     const name = e.target.value;
                     guncelle((o) => ({ ...o, name, id: !o.id || o.id === suggestBranchId(o.name) ? suggestBranchId(name) : o.id }));
+                    setHatalar((x) => ({ ...x, ad: undefined, kimlik: undefined }));
                   }}
                 />
               </Field>
@@ -252,7 +268,7 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
                   autoCapitalize="none"
                   autoComplete="off"
                   aria-invalid={hatalar.kimlik ? true : undefined}
-                  onChange={(e) => guncelle({ id: e.target.value })}
+                  onChange={(e) => alan("kimlik", { id: e.target.value })}
                 />
               </Field>
               <Field label="Açılış günü" htmlFor={ALAN.acilis} hint="Boş bırakılabilir.">
@@ -268,13 +284,13 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
               </p>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="İşletme adı" htmlFor={ALAN.isletme} error={hatalar.isletme}>
-                  <Input id={ALAN.isletme} value={t.isletme} maxLength={60} autoComplete="organization" aria-invalid={hatalar.isletme ? true : undefined} onChange={(e) => guncelle({ isletme: e.target.value })} />
+                  <Input id={ALAN.isletme} value={t.isletme} maxLength={60} autoComplete="organization" aria-invalid={hatalar.isletme ? true : undefined} onChange={(e) => alan("isletme", { isletme: e.target.value })} />
                 </Field>
                 <Field label="Adres" htmlFor={ALAN.adres} error={hatalar.adres}>
-                  <Input id={ALAN.adres} value={t.adres} maxLength={200} autoComplete="off" onChange={(e) => guncelle({ adres: e.target.value })} />
+                  <Input id={ALAN.adres} value={t.adres} maxLength={200} autoComplete="off" onChange={(e) => alan("adres", { adres: e.target.value })} />
                 </Field>
                 <Field label="Fiş başlığı" htmlFor={ALAN.fisUst} error={hatalar.fisUst} hint="Fişin en üstünde; birkaç satır olabilir." className="sm:col-span-2">
-                  <Textarea id={ALAN.fisUst} rows={2} value={t.fisUst} maxLength={300} aria-invalid={hatalar.fisUst ? true : undefined} onChange={(e) => guncelle({ fisUst: e.target.value })} />
+                  <Textarea id={ALAN.fisUst} rows={2} value={t.fisUst} maxLength={300} aria-invalid={hatalar.fisUst ? true : undefined} onChange={(e) => alan("fisUst", { fisUst: e.target.value })} />
                 </Field>
               </div>
             </fieldset>
@@ -295,31 +311,41 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
                     Önerilenlere dön
                   </Button>
                 </div>
-                <div className="grid gap-2 lg:grid-cols-2">
-                  {featureListFor(tip).map((f) => {
-                    const sirada = ozellikSirada(f.id);
-                    return (
-                      <ToggleRow
-                        key={f.id}
-                        title={
-                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            {f.label}
-                            {sirada ? <Badge tone="gray">Kasaya eklenince açılır</Badge> : null}
-                          </span>
-                        }
-                        description={ozellikBilgisi(f.id)?.aciklama ?? f.description}
-                        checked={t.ozellikler.includes(f.id)}
-                        onChange={(on) => {
-                          guncelle((o) => ozellikDegis(o, f.id, on));
-                          setHatalar((x) => temizle(x, "ozellik"));
-                        }}
-                        label={f.label}
-                        onText="Açık"
-                        offText="Kapalı"
-                      />
-                    );
-                  })}
-                </div>
+                {(["var", "sirada"] as const).map((grup) => {
+                  const liste = featureListFor(tip).filter((f) => ozellikSirada(f.id) === (grup === "sirada"));
+                  if (!liste.length) return null;
+                  return (
+                    <section key={grup} aria-label={grup === "var" ? "Bugün çalışanlar" : "Kasaya eklenince açılır"} className="space-y-2">
+                      {grup === "sirada" ? (
+                        <div className="pt-2">
+                          <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+                            Kasaya eklenince açılır <Badge tone="gray">{liste.length}</Badge>
+                          </h3>
+                          <p className="mt-0.5 text-[13px] text-ink-mute">Seçim şimdi saklanır; özellik kasaya geldiği gün bu şubede kendiliğinden açılır.</p>
+                        </div>
+                      ) : liste.length && featureListFor(tip).some((f) => ozellikSirada(f.id)) ? (
+                        <h3 className="text-sm font-semibold text-ink">Bugün çalışanlar</h3>
+                      ) : null}
+                      <div className="grid gap-2 lg:grid-cols-2">
+                        {liste.map((f) => (
+                          <ToggleRow
+                            key={f.id}
+                            title={f.label}
+                            description={ozellikBilgisi(f.id)?.aciklama ?? f.description}
+                            checked={t.ozellikler.includes(f.id)}
+                            onChange={(on) => {
+                              guncelle((o) => ozellikDegis(o, f.id, on));
+                              setHatalar((x) => temizle(x, "ozellik"));
+                            }}
+                            label={grup === "sirada" ? `${f.label} (kasaya eklenince açılır)` : f.label}
+                            onText="Açık"
+                            offText="Kapalı"
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  );
+                })}
               </>
             ) : null}
             <HataSatiri id={ALAN.ozellik} hata={hatalar.ozellik} />
@@ -350,7 +376,7 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
               <div className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Sahibin adı" htmlFor={ALAN.sahipAdi} error={hatalar.sahipAdi}>
-                    <Input id={ALAN.sahipAdi} value={t.sahipAdi} maxLength={120} autoComplete="off" aria-invalid={hatalar.sahipAdi ? true : undefined} onChange={(e) => guncelle({ sahipAdi: e.target.value })} />
+                    <Input id={ALAN.sahipAdi} value={t.sahipAdi} maxLength={120} autoComplete="off" aria-invalid={hatalar.sahipAdi ? true : undefined} onChange={(e) => alan("sahipAdi", { sahipAdi: e.target.value })} />
                   </Field>
                   <Field label="Sahibin e-postası" htmlFor={ALAN.sahipEposta} error={hatalar.sahipEposta} hint="Boş bırakılabilir.">
                     <Input
@@ -360,7 +386,7 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
                       autoComplete="off"
                       value={t.sahipEposta}
                       aria-invalid={hatalar.sahipEposta ? true : undefined}
-                      onChange={(e) => guncelle({ sahipEposta: e.target.value })}
+                      onChange={(e) => alan("sahipEposta", { sahipEposta: e.target.value })}
                     />
                   </Field>
                 </div>
@@ -378,7 +404,7 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
                 <span className="text-xs text-ink-mute">Yeni şube AsilPOS ile açılır.</span>
               </div>
               <Field label="Banka POS oranı (%)" htmlFor={ALAN.oran} error={hatalar.oran} hint="Bankanın kart satışından kestiği oran; sonradan değişir.">
-                <NumberInput id={ALAN.oran} value={t.posRate} aria-invalid={hatalar.oran ? true : undefined} onChange={(e) => guncelle({ posRate: e.target.value })} />
+                <NumberInput id={ALAN.oran} value={t.posRate} aria-invalid={hatalar.oran ? true : undefined} onChange={(e) => alan("oran", { posRate: e.target.value })} />
               </Field>
               <Field
                 label="Şubenin e-postası"
@@ -387,7 +413,7 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
                 hint="Şubenin panel hesabı bu adresle açılır, kurulum bağlantısı buraya gider. Boş bırakılabilir."
                 className="sm:col-span-2"
               >
-                <Input id={ALAN.eposta} type="email" inputMode="email" autoComplete="off" value={t.email} aria-invalid={hatalar.eposta ? true : undefined} onChange={(e) => guncelle({ email: e.target.value })} />
+                <Input id={ALAN.eposta} type="email" inputMode="email" autoComplete="off" value={t.email} aria-invalid={hatalar.eposta ? true : undefined} onChange={(e) => alan("eposta", { email: e.target.value })} />
               </Field>
             </div>
             <fieldset className="space-y-3 rounded-2xl p-4 ring-1 ring-line">
@@ -402,7 +428,10 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
                   etiket={personelEtiketi(t.tip, rol)}
                   ilkId={i === 0 ? ALAN.personel : undefined}
                   satir={t.personel.find((p) => p.rol === rol) ?? { rol, ad: "", pin: "" }}
-                  onChange={(patch) => guncelle((o) => ({ ...o, personel: o.personel.map((p) => (p.rol === rol ? { ...p, ...patch } : p)) }))}
+                  onChange={(patch) => {
+                    guncelle((o) => ({ ...o, personel: o.personel.map((p) => (p.rol === rol ? { ...p, ...patch } : p)) }));
+                    setHatalar((x) => ({ ...x, personel: undefined }));
+                  }}
                 />
               ))}
               <HataSatiri hata={hatalar.personel} />

@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.66.0 (8 Aralık 2026)
+
+- Yönetim konsolunda yeni şube artık adım adım bir sihirbazla açılıyor: önce şubenin tipi (kafe ya da ev ve yaşam mağazası; market ve giyim yakında), sonra ülke ve dil (Türkiye ya da Kenya; para birimi ülkeden gelir), şubenin adı ve fiş başlığı, o tipe özel özellikler, sahiplik (kendi şubemiz ya da franchise), kasa ve ilk personel; son adımda her şey bir kez daha gösteriliyor. Eski kısa form "Hızlı ekle" adıyla aynı sayfada duruyor ve Türkiye'deki kafe şubesini eskisi gibi açıyor. Şube işlemleri sayfasında şubenin ülkesi, para birimi, iş türü, dili ve sahipliği görünüyor. Kenya ve perakende şubelerin kasası kurulurken bu bilgileri alıyor; Tuzla ve Marina'da hiçbir şey değişmedi.
+
 ## 0.65.0 (8 Aralık 2026)
 
 - Asil yönetim panelinde açıklamalar kısaldı: sayfa başlıklarının altındaki yazılar, "Nasıl çalışır?" notları, kart açıklamaları ve bilgi ipuçları sadeleşti; yinelenen ve iç işleyişi anlatan cümleler çıktı. Eski kasa programından kalan yönergeler (eski kasadan Z almak, fiyatı eski kasada elle değiştirmek gibi) AsilPOS'a geçmiş şubelerde artık görünmüyor; geçmiş ayların eski kasa kayıtları olduğu gibi duruyor. Genel bakış'ta ayın işleri kartı sadeleşti (her iş tek satır, sıradaki iş turuncu çerçeveli) ve rakamların altına indi. Ay sonu tahmini yeni görünümde: koyu panelde tahmini kâr ya da zarar, temkinli – iyimser aralığı bir şeritte; yanında bugüne kadar net, başabaşa kalan ve günde en az gereken ciro. Panele dokununca bütün döküm ve notlar bir pencerede açılıyor; zarar uyarısı kartta kalıyor. Bu kartlarda yeni, çift tonlu ikonlar var. Bilgisayarda arama ve profil menüsü sol alttan sağ üste taşındı (telefonda yerleri aynı). Hesaplar ve rakamlar değişmedi.

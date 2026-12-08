@@ -1988,6 +1988,42 @@ gönderin, kasa kurulunca günleri Ayarlar › AsilPOS'ta o şubenin bölümünd
 bölümden seçin. Kasası eski kasa olan şubenin anahtarlı kasasının günleri saklanır, hiçbir hesaba girmez. Tuzla eski kasada
 kalır. Kasa tarafında şubeyi değiştirmek (başka şubeye taşımak) yeni bir kurulum kodu ister: anahtar şubeyi tanıtır.
 
+## Şube profili (8 Aralık 2026)
+
+Şubenin ülkesi, iş türü, para birimi, dili ve açık özellikleri panelde durur ve kasaya **şube profili** olarak gider
+(KP-2, KP-3). Sözleşme kasa deposunda: `docs/03-ENTEGRASYON.md` §4i; bu bölüm onun panel payıdır.
+
+**Şubenin alanları** (`branches` sütunları, göç 0127, yalnız ekleme ve varsayılanlı; kayıt `src/lib/sube-tipi.ts`):
+
+| Alan | Değerler | Varsayılan | Not |
+| --- | --- | --- | --- |
+| ülke (`country`) | `TR`, `KE` | `TR` | İlk satıştan sonra değişmez |
+| para birimi (`currency`) | `TRY`, `KES` | `TRY` | Ülkeden gelir, istemciden alınmaz |
+| iş türü (`business_type`) | `kafe`, `perakende` | `kafe` | İlk satıştan sonra değişmez |
+| sektör (`sector`) | yok, `ev_yasam` (ileride `market`, `giyim`) | yok | Yalnız perakendede; liste kodda, yeni sektör göç istemez |
+| dil (`locale`) | `tr`, `en` | ülkenin dili | Kasada cihaz düzeyinde değiştirilebilir |
+| sahiplik (`ownership`) | `kendi`, `franchise` | `kendi` | Franchise'ta sahibin adı ve e-postası; kasaya gitmez |
+| özellikler (`features`) | tipin kataloğu | tipin önerilenleri | Kafe şubelerinin kayıtlı dizisi değişmez |
+
+Şube sihirbazda açılırken seçilir ([SUBE.md › Şube ekleme](SUBE.md#şube-ekleme)); Tuzla ve Marina göçle TR, TRY, kafe,
+tr, kendi oldu. Ülkesi TR olmayan ya da perakende şube işletme adı ve fiş başlığı girilmeden açılamaz; kimlik
+(`sube.kimlik`) şubeyle aynı işlemde yazılır.
+
+**Hangi şubede gider:** profil yalnız varsayılan dışındaki şubede gönderilir (ülke `TR`, para birimi `TRY`, iş türü
+`kafe`, dil `tr` olan şubede alan hiç yoktur): Tuzla'nın ve Marina'nın yanıtları bayt bayt aynı kalır
+(`src/lib/asilpos/profil.ts` `kasaProfili`, `tests/kasa-profili.test.ts`).
+
+**Taşıyan üç yanıt** (yeni istek yok):
+
+1. Kurulum kodunun yanıtı (`redeemInstallCode`, `src/server/asilpos/kurulum.ts`): üst düzeyde, `site` ve `kip`'in yanında.
+2. Yönetim konsolu hesabıyla bağlama (`acilisBagla`, `src/server/asilpos/acilis.ts`): aynı yerde.
+3. 10 dakikalık bağlantı sorusu (`GET /api/panel/pos/baglanti`): `ozellikler` ve `kimlik`'in yanında. Bugünkü
+   `ozellikler: { garson }` nesnesi aynen kalır.
+
+Nesne: `{ v: 1, ulke, isTuru, sektor?, paraBirimi, yerel, kesir, dil, vergi?, ozellikler }`. `vergi` yalnız kodlu
+vergi kullanan ülkede (Kenya: B %16, C %0, A muaf; varsayılan B); `ozellikler` şubede açık kimliklerdir. Profil gün
+sonu özetine ve günlük satırına girmez. Kimlik (`kimlik`) profilli şubede kurulum ve bağlama yanıtında da gider.
+
 ## Kasa açılışı (28 Kasım 2026)
 
 Sahibin isteği ([planlar/istek-28-kasim.md](planlar/istek-28-kasim.md) › C; tasarım

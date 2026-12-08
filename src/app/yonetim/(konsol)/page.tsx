@@ -33,7 +33,7 @@ export default function SubelerVeKasalarPage() {
           </p>
         </div>
         {/* Ana eylem: şube açma sihirbazı (tip, ülke, özellikler, sahiplik); kısa form aşağıda "Hızlı ekle" */}
-        <ButtonLink href={KONSOL_YENI_SUBE_YOLU} className="max-sm:w-full">
+        <ButtonLink href={KONSOL_YENI_SUBE_YOLU} variant="primary" className="max-sm:w-full">
           <Plus className="size-4" aria-hidden="true" /> Yeni şube
         </ButtonLink>
       </div>

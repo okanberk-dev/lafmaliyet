@@ -362,7 +362,7 @@ test("şube açma sihirbazı konsolda: /yonetim/yeni-sube, ana düğme oraya; k�
   assert.deepEqual(konsolYolu("/yonetim/yeni-sube"), { tur: "gec" }, "konsol adresinde açık");
   // Şubeler ve kasalar: ana eylem sihirbaz; kısa form "Hızlı ekle" ve ikincil düğme (sayfada tek ana eylem)
   const ana = read("src/app/yonetim/(konsol)/page.tsx");
-  assert.match(ana, /<ButtonLink href=\{KONSOL_YENI_SUBE_YOLU\}[^>]*>\s*<Plus [^>]*\/> Yeni şube\s*<\/ButtonLink>/);
+  assert.match(ana, /<ButtonLink href=\{KONSOL_YENI_SUBE_YOLU\} variant="primary"[^>]*>\s*<Plus [^>]*\/> Yeni şube\s*<\/ButtonLink>/);
   const ekleme = read("src/components/sube-ekleme/sube-ekleme-client.tsx");
   assert.ok(ekleme.includes('title="Hızlı ekle"'));
   assert.match(ekleme, /<Button type="submit" variant="secondary" disabled=\{bekliyor\}/);

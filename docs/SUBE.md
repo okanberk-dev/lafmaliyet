@@ -71,9 +71,18 @@ paletinde yok. Eski bağlantılar kırılmasın diye adres durur: asıl yönetic
 yönlenir (`YONETIM_URL` tanımlıysa konsolun adresi, değilse aynı adresteki `/yonetim`), öteki yönetici tek cümle görür
 ("Bu iş Yönetim konsolunda yapılır").
 
+**Yeni şube** düğmesi şube açma sihirbazına götürür (aşağıda [Yeni şube: sihirbaz](#yeni-şube-sihirbaz-8-aralık-2026)).
+
+**Hızlı ekle:** bugünkü kısa form aynı sayfada "Hızlı ekle" kartı olarak kalır (Türkiye'de kafe şubesi ya da online
+kanal). İki form `createBranch` girdisini aynı yerden kurar (`subeGirdisi`): Türkiye'de, kendi şubemiz olan, önerilen
+özellikli ve fişi boş kafe şubesinde sihirbazın girdisi kısa formunkiyle aynıdır ve aynı kaydı üretir
+(`tests/sube-tipi-db.test.ts`). Profil alanları yalnız varsayılan dışındaysa gönderilir.
+
+**Şube tipi kartı:** şubenin Şube işlemleri sayfasında salt okunur: ülke, para birimi, iş türü, sektör, dil, sahiplik.
+
 Konsoldaki ekranın bölümleri:
 
-1. **Yeni şube:** ad (kimlik kendiliğinden önerilir: "Laffogato Marina" → `laffogato-marina`), tür, kasa programı, POS
+1. **Hızlı ekle:** ad (kimlik kendiliğinden önerilir: "Laffogato Marina" → `laffogato-marina`), tür, kasa programı, POS
    oranı, açılış günü, şubenin e-postası ve **İlk personel (isteğe bağlı)**: Patron, Müdür, Barista; her biri ad ve PIN
    (4-6 rakam, üçü farklı, kasanın örnek PIN'leri olamaz). E-posta yazılırsa şubenin panel hesabı açılır ve kasa kurulum
    bağlantısı gider ([ASILPOS.md › Şube kurulumu](ASILPOS.md#şube-kurulumu-26-kasım-2026)); şube kasa açılışında
@@ -105,6 +114,28 @@ hazırlanmış şubeyi seçer ([ASILPOS.md › Kasa açılışı](ASILPOS.md#kas
 **Şube kapatılınca** bekleyen kurulum kodları aynı işlemde iptal olur; kapalı şubenin kodu kasaya
 `410 {ok:false, error}` döner (bugünkü "geçersiz / süresi geçmiş kod" yanıtıyla aynı biçim). Kurulu kasanın anahtarı
 değişmez.
+
+### Yeni şube: sihirbaz (8 Aralık 2026)
+
+Yönetim konsolu › Şubeler ve kasalar sayfasının ana düğmesi **Yeni şube** (KP-42) şube açma sihirbazına götürür
+(`/yonetim/yeni-sube`; `/yonetim/sube/yeni` değil, "yeni" geçerli bir şube kimliğidir). Yedi adım, her adımda tek karar;
+sağda canlı özet (telefonda formun altında katlı, adım şeridinin yerine "Adım 3 / 7" sayacı):
+
+| Adım | Ne seçilir | Kural |
+| --- | --- | --- |
+| 1. Tip | Kafe ya da Perakende › Ev ve yaşam; Market ve Giyim "Yakında" (seçilemez) | Kartta tipin öne çıkan özellikleri |
+| 2. Ülke ve dil | Türkiye ya da Kenya; şubenin dili Türkçe ya da İngilizce | Para birimi ülkeden gelir ve salt okunur (TRY, KES); dilin varsayılanı ülkeden |
+| 3. Kimlik | Şube adı, kimlik, açılış günü, işletme adı, fiş başlığı, adres | Ad ve kimlik bugünkü kurallarla ve tekil; ülkesi Türkiye olmayan ya da perakende şubede işletme adı ve fiş başlığı zorunlu |
+| 4. Özellikler | Tipin kataloğu (src/lib/sube-tipi.ts), önerilenler açık | Kafede bugünkü dört özellik (yemek kartı açık); perakendede "Kasaya eklenince açılır" bölümündekiler seçilir ve saklanır, davranışı kasaya gelince açılır; M-Pesa yalnız Kenya'da |
+| 5. Sahiplik | Kendi şubemiz ya da Franchise | Franchise'ta sahibin adı (zorunlu) ve e-postası; davet gönderilmez, hesap açılmaz |
+| 6. Kasa ve personel | POS oranı, şubenin e-postası, ilk personel | Kasa programı AsilPOS; perakendede "Barista" yerine "Kasiyer" yazar (saklanan rol aynı) |
+| 7. Gözden geçir | Bölüm bölüm özet ve "Düzenle" | "Şubeyi aç" |
+
+Taslak yalnız tarayıcıda durur (sunucu taslağı yok); geri gidince girilenler kalır, aynı tipi ya da ülkeyi yeniden
+seçmek seçimleri silmez (tip değişince özellikler yeni tipin önerilenlerine döner). "İleri" yalnız o adımın alanlarına
+bakar, eksik alanda kalır. "Şubeyi aç" bugünkü eylemi çağırır (`createBranch`: şube, özellikler, kimlik, ilk personel ve
+e-posta yazıldıysa kurulum bağlantısı) ve sonucu bugünkü kurulum penceresiyle gösterir; çift dokunuş ikinci şube açmaz.
+Kurallar saf dosyada (`src/lib/sube-sihirbazi.ts`, `tests/sube-sihirbazi.test.ts`), sunucu aynısını yeniden denetler.
 
 ### Şube işlemleri (Yönetim konsolu)
 
