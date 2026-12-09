@@ -159,7 +159,7 @@ test("(b) indirme bağlantıları: tutar taşıyan dosyaya bağlanan her ekran k
   const ekranlar = [...walk("src/app"), ...walk("src/components")].filter((f) => !f.startsWith("src/app/api/"));
   for (const yol of anahtarlar("dosya:")) {
     if (KAYIT[`dosya:${yol}`].sinif !== "para") continue;
-    const baglayan = ekranlar.filter((f) => new RegExp(`["\`]${yol.replace(/[/[\]]/g, "\\$&")}[?"\`]`).test(read(f)));
+    const baglayan = ekranlar.filter((f) => new RegExp(`["\`]${yol.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}[?"\`]`).test(read(f)));
     assert.ok(baglayan.length, `${yol}: bağlanan ekran bulunamadı (tarama bozuldu)`);
     for (const f of baglayan) assert.match(read(f), /<KapaliDosya /, `${f}: ${yol} bağlantısı kapalı metni çizmiyor`);
     assert.ok(
