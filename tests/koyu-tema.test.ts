@@ -243,11 +243,19 @@ function tsxFiles(dir: string): string[] {
 
 test("dolu mürekkep zeminde (bg-ink) yazı text-on-solid: koyuda zemin beyaz olur, text-white okunmaz", () => {
   const bad: string[] = [];
-  for (const f of [...tsxFiles("src/app/panel"), ...tsxFiles("src/components/ui"), ...tsxFiles("src/components/panel")]) {
+  for (const f of [...tsxFiles("src/app/panel"), ...tsxFiles("src/components/ui"), ...tsxFiles("src/components/panel"), ...tsxFiles("src/app/yonetim"), ...tsxFiles("src/components/sube-sihirbazi")]) {
     const src = readFileSync(f, "utf8");
     for (const m of src.matchAll(/"[^"\n]*\bbg-ink\b[^"\n]*"/g)) if (/\btext-white\b/.test(m[0])) bad.push(`${f}: ${m[0]}`);
   }
   assert.deepEqual(bad, []);
+});
+
+test("şube açma sihirbazı ve konsol: koyu temaya elle renk yazılmaz (belirteçler globals.css'te)", () => {
+  for (const f of [...tsxFiles("src/components/sube-sihirbazi"), ...tsxFiles("src/app/yonetim/(konsol)")]) {
+    const src = readFileSync(f, "utf8");
+    assert.doesNotMatch(src, /\bdark:(?:bg|text|ring|border|fill|stroke)-/, f);
+    assert.doesNotMatch(src, /#[0-9a-f]{3,6}\b|\b(?:bg|text|ring|border)-(?:white|black|gray|zinc|neutral|slate|stone)-?\d*\b/i, f);
+  }
 });
 
 /** Betiği sahte bir belgede çalıştırır; `<html>`'in sınıfını ve tarayıcı çubuğu rengini döndürür */

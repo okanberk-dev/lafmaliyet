@@ -8,6 +8,22 @@ import { type BranchRow, type BranchScope, sortBranches } from "@/lib/branches";
 import { getDb, schema as s, type DB } from "./db";
 import { reachableUsers } from "./notify/reachable";
 
+/** Şube profilinin sütunları (KP-2; src/lib/sube-tipi.ts): ülke, para birimi, iş türü, sektör, dil, sahiplik */
+export const PROFIL_SUTUNLARI = {
+  country: s.branches.country,
+  currency: s.branches.currency,
+  businessType: s.branches.businessType,
+  sector: s.branches.sector,
+  locale: s.branches.locale,
+  ownership: s.branches.ownership,
+} as const;
+
+/**
+ * Kasaya giden profilin sütunları (src/lib/asilpos/profil.ts kasaProfili): profil ve damgası (`profileChangedAt`). Yalnız
+ * sunucuda okunan tek şubede (getBranch, kurulum kodu, kasa açılışı); listBranches'e girmez
+ */
+export const KASA_PROFILI_SUTUNLARI = { ...PROFIL_SUTUNLARI, profileChangedAt: s.branches.profileChangedAt } as const;
+
 /**
  * Şube ve kanal kütüğünün okunması (docs/SUBE.md). Kurallar saf dosyada (src/lib/branches.ts); burada yalnız
  * veritabanı var. Liste her istekte okunur: üç-dört satırdır, önbelleğe alınmaz ki yeni açılan şube her ekranda
@@ -25,6 +41,7 @@ export async function listBranches(db: DB = getDb()): Promise<BranchRow[]> {
       sortOrder: s.branches.sortOrder,
       posRate: s.branches.posRate,
       features: s.branches.features,
+      ...PROFIL_SUTUNLARI,
     })
     .from(s.branches)
     .orderBy(asc(s.branches.sortOrder), asc(s.branches.name));
@@ -43,6 +60,10 @@ export async function getBranch(db: DB, id: string): Promise<BranchRow | null> {
       sortOrder: s.branches.sortOrder,
       posRate: s.branches.posRate,
       features: s.branches.features,
+      ...KASA_PROFILI_SUTUNLARI,
+      // Franchise sahibinin iletişimi yalnız sunucuda okunan tek şubede (listBranches istemci bileşenlerine de gider)
+      ownerName: s.branches.ownerName,
+      ownerEmail: s.branches.ownerEmail,
     })
     .from(s.branches)
     .where(eq(s.branches.id, id))

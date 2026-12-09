@@ -2,6 +2,7 @@ import { after, connection, type NextRequest } from "next/server";
 
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { baglantiRaporu, dagitilanBaglantilar } from "@/lib/asilpos/baglanti-dagitim";
+import { kasaProfili } from "@/lib/asilpos/profil";
 import { baglantiOzellikler } from "@/lib/asilpos/baglanti-ozellikler";
 import { kbuildCoz, ksurumCoz } from "@/lib/asilpos/kasa-surum";
 import { pdurumCoz, pdurumYaz, psurumCoz } from "@/lib/asilpos/paket-servis";
@@ -61,6 +62,12 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * kasa anahtarının şubesinin Şube ayarları › İşletme adı ve fiş kaydından, yalnız dolu alanlar (AsilPOS 0.14.0 bunları yerel
  * ayarının üstüne bindirir). Hiçbiri dolu değilse alan gitmez (kasa kendi ayarını kullanır). Yalnız eklemedir: özete
  * (`surum`), `baglanti`ya ve günlük satırına girmez; eski kasa bilinmeyen alanı okumaz
+ *
+ * Şube profili (KP-3; kasa deposu docs/03-ENTEGRASYON.md §4i): `profil: { v, ulke, isTuru, sektor?, paraBirimi, yerel,
+ * kesir, dil, vergi?, ozellikler }` şube varsayılan profilin (TR, TRY, kafe, tr) dışındaysa ya da profili bir kez
+ * değişip varsayılana döndüyse (açık varsayılan değerlerle) eklenir (src/lib/asilpos/profil.ts): Tuzla'nın ve Marina'nın
+ * yanıtı bayt bayt aynı. Yukarıda okunan şubeden, yeni sorgu yok;
+ * özete ve günlük satırına girmez
  */
 export async function GET(request: NextRequest) {
   await connection();
@@ -107,5 +114,7 @@ export async function GET(request: NextRequest) {
   const ozellikler = baglantiOzellikler(branch);
   // Kasanın fişindeki ad, adres, telefon ve fiş yazıları: şube ayarından, yalnız dolu alanlar; boş ya da okunamazsa null (alan gitmez)
   const kimlik = branch === null ? null : await kasaKimligi(db, branchId);
-  return Response.json({ ok: true, ...out, ...(dagitim ? { platform: dagitim } : {}), ...(menu ? { menu } : {}), ...(modpos ? { modpos } : {}), ...(ozellikler ? { ozellikler } : {}), ...(kimlik ? { kimlik } : {}) }, { headers: NO_STORE });
+  // Şube profili (KP-3; src/lib/asilpos/profil.ts): yukarıda okunan şubeden; varsayılan profilde ve damgasızsa (Tuzla, Marina) null, alan gitmez
+  const profil = kasaProfili(branch);
+  return Response.json({ ok: true, ...out, ...(dagitim ? { platform: dagitim } : {}), ...(menu ? { menu } : {}), ...(modpos ? { modpos } : {}), ...(ozellikler ? { ozellikler } : {}), ...(kimlik ? { kimlik } : {}), ...(profil ? { profil } : {}) }, { headers: NO_STORE });
 }

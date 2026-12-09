@@ -242,11 +242,59 @@ function holdEnter(e: KeyboardEvent<HTMLDivElement>) {
   if (e.key === "Enter" && e.repeat && !(e.target instanceof HTMLTextAreaElement)) e.preventDefault();
 }
 
-/** Sihirbazın gövdesi: adım şeridi, solda adım, yanda özet; adım değişince ekran okuyucuya duyurulur */
-export function WizardLayout({ wizard, steps, summary, children }: { wizard: Wizard; steps: readonly WizardStep[]; summary?: ReactNode; children: ReactNode }) {
+/**
+ * Telefonda çok adımlı sihirbazın sayacı ("Adım 3 / 7" ve adımın adı, altında ilerleme çubuğu): yedi adımlık şeridin
+ * numaraları 390 px'te 44 px'ten dar kalır. Adımlar arasında Geri ve İleri ile gidilir; şerit geniş ekranda kalır
+ */
+function WizardCounter({ steps, index }: { steps: readonly WizardStep[]; index: number }) {
+  return (
+    <div className="space-y-2" aria-hidden="true">
+      <p className="flex items-baseline justify-between gap-3 text-[13px]">
+        <span className="font-semibold text-ink">{steps[index]?.title}</span>
+        <span className="text-ink-mute tabular">
+          Adım {index + 1} / {steps.length}
+        </span>
+      </p>
+      <span className="flex gap-1">
+        {steps.map((s, i) => (
+          <span key={s.id} className={cn("h-1 flex-1 rounded-full", i <= index ? "bg-accent" : "bg-sunken")} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Sihirbazın gövdesi: adım şeridi, solda adım, yanda özet; adım değişince ekran okuyucuya duyurulur. `phoneCounter`:
+ * telefonda şerit yerine sayaç (altıdan çok adımlı sayfa sihirbazı; şeridin numaraları dokunmaya dar kalır)
+ */
+export function WizardLayout({
+  wizard,
+  steps,
+  summary,
+  phoneCounter,
+  children,
+}: {
+  wizard: Wizard;
+  steps: readonly WizardStep[];
+  summary?: ReactNode;
+  phoneCounter?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div data-wizard-root={wizard.rootId} onKeyDown={holdEnter} className="space-y-5">
-      <WizardSteps steps={steps} index={wizard.index} onSelect={wizard.go} />
+      {phoneCounter ? (
+        <>
+          <div className="max-sm:hidden">
+            <WizardSteps steps={steps} index={wizard.index} onSelect={wizard.go} />
+          </div>
+          <div className="sm:hidden">
+            <WizardCounter steps={steps} index={wizard.index} />
+          </div>
+        </>
+      ) : (
+        <WizardSteps steps={steps} index={wizard.index} onSelect={wizard.go} />
+      )}
       <div className={cn("grid gap-4", summary ? "sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-start sm:gap-6" : undefined)}>
         <div className="min-w-0">{children}</div>
         {summary}

@@ -44,6 +44,11 @@ export interface SubeIslemVerisi {
   eskiAnahtar: boolean;
   /** Geçiş günü: yalnız kasası AsilPOS olan şubede (sunucu da yalnız orada yazar); yoksa null */
   gecis: GecisGunuVerisi | null;
+  /**
+   * Franchise sahibinin adı ve e-postası (Şube tipi kartı; konsol yalnız asıl yöneticiye açık). Yalnız franchise şubede,
+   * yoksa null. Şube listesine (listBranches, istemci bileşenlerine de gider) girmez: ayrı okunur ve yalnız bu kartta
+   */
+  sahip: { ad: string | null; eposta: string | null } | null;
 }
 
 /**
@@ -58,8 +63,9 @@ export async function subeIslemVerisi(id: string, db: DB = getDb(), now: Date = 
   const rows = await listBranches(db);
   const branch = rows.find((b) => b.id === id);
   if (!branch) return null;
+  const sahip = branch.ownership === "franchise" ? await sahipBilgisi(db, id) : null;
   const silinemez = branchDeleteError(branch, await branchUsageCount(db, id)) ?? (await branchSettingsCloseError(db, branch, BRANCH_SETTING_GROUPS));
-  if (branch.kind !== "fiziksel") return { branch, rows, kasa: null, canli: false, silinemez, asilpos: null, eskiAnahtar: false, gecis: null };
+  if (branch.kind !== "fiziksel") return { branch, rows, kasa: null, canli: false, silinemez, asilpos: null, eskiAnahtar: false, gecis: null, sahip };
 
   const [{ ids: tillIds }, [installed], setting, kasa, serbest] = await Promise.all([
     loadPosTillIds(db, now.getTime(), true),
@@ -110,5 +116,12 @@ export async function subeIslemVerisi(id: string, db: DB = getDb(), now: Date = 
     asilpos,
     eskiAnahtar: !asilposHere && stored !== "none",
     gecis,
+    sahip,
   };
+}
+
+/** Franchise sahibinin iletişimi (yalnız bu sayfa okur; şube listesinde yok) */
+async function sahipBilgisi(db: DB, id: string): Promise<{ ad: string | null; eposta: string | null }> {
+  const [row] = await db.select({ ad: s.branches.ownerName, eposta: s.branches.ownerEmail }).from(s.branches).where(eq(s.branches.id, id)).limit(1);
+  return { ad: row?.ad ?? null, eposta: row?.eposta ?? null };
 }

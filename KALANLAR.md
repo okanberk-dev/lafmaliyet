@@ -107,6 +107,18 @@ telefonda ve personelde yerleri aynı, K19). Bağımsız gözden geçirme yapıl
 metinleri, Bugün'deki cümle, fiyat hatırlatması, personel zili); sunucu metinleri `server/asilpos/admin.ts` "yok (eski kasa
 geçerli)" ve `lib/asilpos/status.ts`. Sahibe sorulacak kaldırılabilecekler §5 soru 10.
 
+**Kenya perakende (Madame Coco), 8 Ara akşamı:** plan kasa deposunda `docs/09-KENYA-PERAKENDE.md` (okanberk-dev/lafpos#309).
+Panelde dal `sube-tipi-sihirbazi` (şube tipi, şube profili, Yeni şube sihirbazı; sürüm 0.66.0; göç 0127:
+`lm_yedek_prova`'da **DENENMEDİ**, birleşmeden önce prova gerekir; PR henüz açılmadı). Kasada açık PR'lar: okanberk-dev/lafpos#310
+(kart başka POS'tan) ve şube profili dalı (`sube-profili`). Sırada: panelde iş türüne göre ekranlar ve örtük Tuzla bağı
+(KP-10), para birimine göre gösterim (KP-9). **Para birimi kapısı (9 Ara):** panel iki para birimini ayıramadığı için
+yeni şube yalnız TRY'de açılır (`src/lib/sube-tipi.ts` `SUBE_ACILABILIR_PARA_BIRIMLERI`, kod sabiti, ayar değil); sihirbazda
+Kenya "Yakında", `createBranch` Kenya'yı ve `updateBranch` ülkeyi Kenya'ya çevirmeyi hiçbir şey yazmadan reddeder. Neden: etkin
+bir KES şubesi yalnız var olarak Tuzla ve Marina'nın çıktısını değiştirirdi ("Tümü" toplamı, `notify-recipients.ts`
+`digestGroups`'ta firma grubu, zil ve asistanın şube listeleri). KES'i listeye KP-9 ekler ("Tümü" yalnız ana para birimli
+şubeler, özet e-postası gruplaması para birimine göre); o güne dek Kenya şubesi açılmaz (docs/SUBE.md › Yeni şube: sihirbaz). Sahipte: PR açıklamalarındaki araç satırını silmek (iz denetimi), göç provası,
+birleştirme.
+
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
 kasadan çıkan olarak girme ("Teslim ekle", Kime: Başka, bahşiş), kart slibi o kadar fazla ve nakit o kadar eksikse (ya da

@@ -48,3 +48,18 @@ test("Yedek: belgeli yedek panelden inemeyecek kadar büyükse ne yapılacağı 
   assert.doesNotMatch(action, /docs\/YEDEK\.md/);
   assert.match(action, /geliştiriciden isteyin/);
 });
+
+test("Yönetim konsolu › Yeni şube (sihirbaz): ekranda geliştirici dili ve uzun tire yok; davet gitmediği söylenir", () => {
+  for (const p of ["src/components/sube-sihirbazi/sube-sihirbazi.tsx", "src/lib/sube-sihirbazi.ts", "src/app/yonetim/(konsol)/yeni-sube/page.tsx"]) {
+    const src = code(p);
+    assert.doesNotMatch(src, /docs\/|createBranch\(|LAFMALIYET_|Vercel|ladmin|lafmaliyet/, p);
+    assert.doesNotMatch(src, /[–—]/, p);
+  }
+  const sihirbaz = code("src/components/sube-sihirbazi/sube-sihirbazi.tsx");
+  // Franchise: davet gönderilmez, hesap açılmaz (sayfada söylenir)
+  assert.ok(sihirbaz.includes('title="Sahibe davet gönderilmez"'));
+  // "Sırada" özellikler seçilir, notuyla
+  assert.ok(sihirbaz.includes("Kasaya eklenince açılır"));
+  // Perakendede "Barista" yerine "Kasiyer" (saklanan rol aynı: kasiyer)
+  assert.match(sihirbaz, /etiket=\{personelEtiketi\(t\.tip, rol\)\}/);
+});

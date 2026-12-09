@@ -17,6 +17,7 @@ import {
   isYonetimHost,
   KONSOL_SEKMELERI,
   KONSOL_SUBE_YOLU,
+  KONSOL_YENI_SUBE_YOLU,
   konsolSubeYolu,
   konsolYolu,
   LISANS_ACIKLAMA,
@@ -194,7 +195,9 @@ test("kabuk ve sekmeler: panelin kabuğu yok, noindex, üç sekme, her sayfa req
   assert.match(layout, /action=\{yonetimCikisAction\}/);
   assert.ok(!layout.includes("@/components/panel/"), "panelin kabuğundan bileşen yok");
   assert.match(read("src/app/yonetim/giris/page.tsx"), /robots: \{ index: false, follow: false \}/);
-  for (const f of ["src/app/yonetim/(konsol)/page.tsx", "src/app/yonetim/(konsol)/lisans/page.tsx", "src/app/yonetim/(konsol)/sube/[id]/page.tsx"]) assert.match(read(f), /await requireYonetim\(\);/, f);
+  for (const f of ["src/app/yonetim/(konsol)/page.tsx", "src/app/yonetim/(konsol)/lisans/page.tsx", "src/app/yonetim/(konsol)/sube/[id]/page.tsx", "src/app/yonetim/(konsol)/yeni-sube/page.tsx"]) {
+    assert.match(read(f), /await requireYonetim\(\);/, f);
+  }
   assert.match(read("src/app/yonetim/(konsol)/yoneticiler/page.tsx"), /const me = await requireYonetim\(\);/);
   // Şubeler ve kasalar: Şube ekleme bileşeni, verisi ve eylemleri yalnız konsolda (K-C: ladmin'deki eski adres yönlenir)
   const konsolAna = read("src/app/yonetim/(konsol)/page.tsx");
@@ -226,6 +229,10 @@ test("kabuk ve sekmeler: panelin kabuğu yok, noindex, üç sekme, her sayfa req
     "src/app/yonetim/(konsol)/lisans/page.tsx",
     "src/app/yonetim/(konsol)/sube/[id]/page.tsx",
     "src/app/yonetim/(konsol)/sube/[id]/sube-islemleri.tsx",
+    "src/app/yonetim/(konsol)/yeni-sube/page.tsx",
+    "src/components/sube-sihirbazi/sube-sihirbazi.tsx",
+    "src/lib/sube-sihirbazi.ts",
+    "src/components/sube-ekleme/sube-ekleme-client.tsx",
     "src/server/sube-islemleri.ts",
     "src/components/sube-islemleri/kasa-anahtari.tsx",
     "src/components/sube-islemleri/gecis-gunu.tsx",
@@ -344,4 +351,30 @@ test("Yöneticiler sekmesi: var olan eylemler ve ladmin › Kullanıcılar'ın k
   const veri = read("src/server/yonetici-hesaplari.ts");
   assert.match(veri, /kalanKod: self\?\.totpEnabled \? \(self\.recoveryCodes\?\.length \?\? 0\) : 0/);
   assert.ok(!/totpSecret|passwordHash: r\./.test(veri.slice(veri.indexOf("const yoneticiler"))), "satırlara parola özeti ya da anahtar girmez");
+});
+
+test("şube açma sihirbazı konsolda: /yonetim/yeni-sube, ana düğme oraya; kısa form Hızlı ekle; bugünkü eylem", () => {
+  // Adres /yonetim/sube/yeni değil: "yeni" geçerli bir şube kimliği (işlem sayfasını gölgelerdi)
+  assert.equal(KONSOL_YENI_SUBE_YOLU, "/yonetim/yeni-sube");
+  assert.ok(!existsSync(join(ROOT, "src/app/yonetim/(konsol)/sube/yeni")));
+  assert.equal(sekmeAcik("/yonetim", "/yonetim/yeni-sube"), true, "Şubeler ve kasalar seçili kalır");
+  assert.equal(sekmeAcik("/yonetim/yoneticiler", "/yonetim/yeni-sube"), false);
+  assert.deepEqual(konsolYolu("/yonetim/yeni-sube"), { tur: "gec" }, "konsol adresinde açık");
+  // Şubeler ve kasalar: ana eylem sihirbaz; kısa form "Hızlı ekle" ve ikincil düğme (sayfada tek ana eylem)
+  const ana = read("src/app/yonetim/(konsol)/page.tsx");
+  assert.match(ana, /<ButtonLink href=\{KONSOL_YENI_SUBE_YOLU\} variant="primary"[^>]*>\s*<Plus [^>]*\/> Yeni şube\s*<\/ButtonLink>/);
+  const ekleme = read("src/components/sube-ekleme/sube-ekleme-client.tsx");
+  assert.ok(ekleme.includes('title="Hızlı ekle"'));
+  assert.match(ekleme, /<Button type="submit" variant="secondary" disabled=\{bekliyor\}/);
+  // Sihirbazın sayfası: bugünkü eylem (createBranch; requireAnaAdmin yalnız konsol oturumu), sonuç bugünkü kurulum penceresi
+  const sayfa = read("src/app/yonetim/(konsol)/yeni-sube/page.tsx");
+  assert.match(sayfa, /<SubeSihirbazi rows=\{rows\} girisHesabi=\{anaAdminEmail\(\)\} createAction=\{createBranch\} \/>/);
+  assert.match(sayfa, /export const metadata: Metadata = \{ title: "Yeni şube" \};/);
+  const sihirbaz = read("src/components/sube-sihirbazi/sube-sihirbazi.tsx");
+  assert.ok(sihirbaz.includes('import { KurulumSonucDialog } from "@/components/sube-ekleme/sube-ekleme-client";'));
+  assert.match(sihirbaz, /const girdi = sihirbazGirdisi\(t\);/);
+  assert.match(sihirbaz, /useWizard\(ADIMLAR\)/);
+  assert.ok(!sihirbaz.includes("@/components/panel/"), "panelin kabuğundan bileşen yok");
+  // Çift gönderim: istek sürerken ikinci gönderim gitmez
+  assert.match(sihirbaz, /if \(gonderiyor\.current\) return;\s*gonderiyor\.current = true;/);
 });

@@ -21,6 +21,7 @@ import {
 // Yalnız tip (derlemede silinir): drizzle-kit'in okuduğu şemaya uygulama kodu girmez
 import type { AdoptPrev, LinkPrev } from "../../lib/cari/account";
 import { DEFAULT_BRANCH_ID, type BranchKind, type BranchPosSource } from "../../lib/branches";
+import type { IsTuru, Sahiplik, SubeDili } from "../../lib/sube-tipi";
 import { ESKI_KASA_KAYNAGI, KASA_YAZARI, OTOMATIK_YAZAR } from "../../lib/asilpos/eski-adlar";
 import { INVOICE_SOURCES } from "../../lib/import-labels";
 import type { PaketServisDurumlari } from "../../lib/asilpos/paket-servis";
@@ -281,12 +282,37 @@ export const branches = pgTable(
      * kurulum bağlantısı buraya gider. Boşsa kurulum bağlantısı gönderilmez (eski şubeler)
      */
     email: text("email"),
+    /**
+     * Şube profili (KP-2; src/lib/sube-tipi.ts): ülke (ISO 3166-1, "TR", "KE"), para birimi (ISO 4217; ülkeden gelir,
+     * istemciden alınmaz), iş türü, perakendenin sektörü (liste kodda; yeni sektör göç istemez), şubenin varsayılan dili
+     * ve sahiplik. Var olan şubeler TR/TRY/kafe/tr/kendi. Ülke, para birimi ve iş türü kasa kullanımdayken değişmez
+     * (updateBranch). Kasaya profil şube varsayılanın dışındaysa ya da profili bir kez değiştiyse gider (src/lib/asilpos/profil.ts)
+     */
+    country: text("country").notNull().default("TR"),
+    currency: text("currency").notNull().default("TRY"),
+    businessType: text("business_type").$type<IsTuru>().notNull().default("kafe"),
+    sector: text("sector"),
+    locale: text("locale").$type<SubeDili>().notNull().default("tr"),
+    /** Kendi şubemiz ya da franchise (KP-44 ilk dilim: yalnız kayıt; rol ve davet yok) */
+    ownership: text("ownership").$type<Sahiplik>().notNull().default("kendi"),
+    /** Franchise sahibinin adı ve e-postası (yalnız bilgi; davet gönderilmez) */
+    ownerName: text("owner_name"),
+    ownerEmail: text("owner_email"),
+    /**
+     * Kasaya giden profilin (ülke, iş türü, sektör, dil, profile giren özellikler) son değiştiği an. Şube açılırken
+     * yazılmaz; updateBranch ve setBranchFeatureTx profili gerçekten değiştirince aynı işlemde yazar. Doluysa varsayılana
+     * dönmüş şube de profili açık varsayılan değerlerle gönderir (kasa "alan yoksa değişiklik yok" der; src/lib/asilpos/profil.ts)
+     */
+    profileChangedAt: timestamp("profile_changed_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     index("branches_active_idx").on(t.active, t.sortOrder),
     check("branches_kind_ck", sql`${t.kind} in ('fiziksel','online')`),
+    check("branches_business_type_ck", sql`${t.businessType} in ('kafe','perakende')`),
+    check("branches_locale_ck", sql`${t.locale} in ('tr','en')`),
+    check("branches_ownership_ck", sql`${t.ownership} in ('kendi','franchise')`),
     check("branches_pos_source_ck", sql`${t.posSource} in (${POS_SOURCE_SQL})`),
     // Online kanalın kasası olmaz, fiziksel şube kasasız kalmaz (src/lib/branches.ts branchSourceError)
     check(

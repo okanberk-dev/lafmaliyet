@@ -13,7 +13,12 @@ import { test } from "node:test";
 const root = join(import.meta.dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
 
-const FORMS = ["src/app/panel/kullanicilar/users-client.tsx", "src/app/panel/urunler/new-product.tsx", "src/app/panel/tedarikciler/card-dialog.tsx"];
+const FORMS = [
+  "src/app/panel/kullanicilar/users-client.tsx",
+  "src/app/panel/urunler/new-product.tsx",
+  "src/app/panel/tedarikciler/card-dialog.tsx",
+  "src/components/sube-sihirbazi/sube-sihirbazi.tsx",
+];
 
 test("sihirbaz adım değişiminin zamanını tutar ve bitirmeyi 400 ms bekletir", () => {
   const src = read("src/components/ui/wizard.tsx");
@@ -38,7 +43,7 @@ for (const file of FORMS) {
     assert.ok(guard > next, "settling denetimi İleri dalından sonra");
     // Denetim bitirmenin (kaydet / oluştur) işinden önce: ilk kayıt çağrısı denetimden sonra gelir
     const save = Math.min(
-      ...["void save()", "submitSite()", "createUser(", "createProduct("].map((s) => src.indexOf(s, next)).filter((i) => i > 0),
+      ...["void save()", "submitSite()", "createUser(", "createProduct(", "createAction("].map((s) => src.indexOf(s, next)).filter((i) => i > 0),
     );
     assert.ok(guard < save, "settling kayıttan önce");
   });

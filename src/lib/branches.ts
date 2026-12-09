@@ -8,6 +8,8 @@
 
 import { z } from "zod";
 
+import type { IsTuru, Sahiplik, SubeDili } from "./sube-tipi";
+
 /** Panelin varsayılan şubesi; şubesiz geçmiş veri bununla işaretlendi (migration 0054) */
 export const DEFAULT_BRANCH_ID = "tuzla";
 /** laffogato.net: fiziksel şube değil, kendi cirosu olan ayrı satış kanalı */
@@ -19,6 +21,20 @@ export const FIXED_BRANCH_IDS: readonly string[] = [DEFAULT_BRANCH_ID, ONLINE_BR
  * özelliğinden okunur (`branches.features`, src/lib/branch-features.ts › karaokeBranchOf; sahibin varsayılanı Tuzla)
  */
 export const KARAOKE_ELSEWHERE = "Karaoke bu şubede kullanılmıyor";
+
+/** E-posta adresinin en uzun hâli (şubenin ve franchise sahibinin e-postası) */
+export const EPOSTA_MAX = 200;
+
+/**
+ * E-posta adresi geçerli mi: şubenin ve franchise sahibinin e-postası için TEK doğrulayıcı. Sunucunun şeması
+ * (src/server/actions/branches.ts) ve formlar (sihirbaz, Hızlı ekle, "Bilgisayara kur") bunu kullanır; sunucu gibi kırpar
+ * ve küçük harfe çevirir, biçimi Zod'un `z.email()`'iyle denetler. Boş adres geçersizdir (boş bırakılabilen alanda
+ * çağıran önce boşluğa bakar)
+ */
+export function epostaGecerli(raw: string): boolean {
+  const v = raw.trim().toLowerCase();
+  return v.length > 0 && v.length <= EPOSTA_MAX && z.email().safeParse(v).success;
+}
 
 export const BRANCH_ID_MAX = 24;
 export const BRANCH_NAME_MAX = 60;
@@ -57,6 +73,24 @@ export interface BranchRow {
    * src/lib/branch-features.ts). Okunmamışsa (eski okuyucu, test verisi) bugünkü davranış: `branchFeatures`
    */
   features?: string[];
+  /**
+   * Şube profili (KP-2; src/lib/sube-tipi.ts, branches sütunları): ülke, para birimi, iş türü, perakendenin sektörü,
+   * varsayılan dil ve sahiplik. Okunmamışsa (eski okuyucu, test verisi, tohum) varsayılan: TR, TRY, kafe, tr, kendi
+   */
+  country?: string;
+  currency?: string;
+  businessType?: IsTuru;
+  sector?: string | null;
+  locale?: SubeDili;
+  ownership?: Sahiplik;
+  /** Franchise sahibinin adı ve e-postası: yalnız getBranch okur (listBranches istemciye gider, okumaz) */
+  ownerName?: string | null;
+  ownerEmail?: string | null;
+  /**
+   * Kasaya giden profilin son değiştiği an (src/lib/asilpos/profil.ts): yalnız getBranch ve kasanın yanıtlarını kuran
+   * sorgular okur (listBranches okumaz). Doluysa varsayılana dönmüş şube de profili açık gönderir
+   */
+  profileChangedAt?: Date | null;
 }
 
 /** İlk kurulumda ve boş veritabanında yazılan kayıtlar (idempotent; scripts/seed.ts) */

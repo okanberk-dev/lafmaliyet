@@ -30,6 +30,7 @@ export const ASIL_YONETICI_ISLERI = {
   subeSilme: "şube silmek",
   subeKapatma: "şubeyi kapatmak ya da yeniden açmak",
   kasaProgrami: "şubenin kasa programını değiştirmek",
+  subeProfili: "şubenin ülkesini, iş türünü, sektörünü, dilini ya da sahipliğini değiştirmek",
   kasaKurma: "kasa kurmak (kurulum bağlantısı göndermek)",
   kasaSerbest: "şubenin kasasını serbest bırakmak",
   ilkPersonel: "şubenin ilk personelini (patron, müdür, barista PIN'leri) ayarlamak",

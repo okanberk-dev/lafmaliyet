@@ -2,6 +2,7 @@ import "server-only";
 
 import { eq, sql } from "drizzle-orm";
 
+import { profilDegisiyor } from "@/lib/asilpos/profil";
 import { type BranchFeature, branchFeatures, featureChangeError, featureLabel, staffFeatureError, withFeature } from "@/lib/branch-features";
 import { sortBranches } from "@/lib/branches";
 import { staffBranchLock } from "@/server/branch-scope";
@@ -15,8 +16,9 @@ type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 /**
  * Şubenin bir özelliğini açar ya da kapatır (şube kapsamı B6; docs/SUBE.md › Şube özellikleri). Çağıranın işleminde:
  * özellik kilidi alınır, kütük işlemin içinden okunur, kural (`featureChangeError`: online kanalın özelliği yok, karaoke
- * tek şubede) denetlenir, satır yazılır ve işlem geçmişine "Şube özelliği" düşer. İki sekme aynı anda karaokeyi iki
- * şubede açamaz: ikincisi kilidi bekler, kütüğü yeniden okur ve reddedilir. Değişiklik yoksa yazmaz.
+ * tek şubede, şubenin tipinde olmayan özellik yok) denetlenir, satır yazılır ve işlem geçmişine "Şube özelliği" düşer. İki sekme aynı anda karaokeyi iki
+ * şubede açamaz: ikincisi kilidi bekler, kütüğü yeniden okur ve reddedilir. Değişiklik yoksa yazmaz. Kasaya giden profil
+ * değişiyorsa (varsayılan dışı şubede profile giren özellik) profilin damgası da yazılır.
  */
 export async function setBranchFeatureTx(
   tx: Tx,
@@ -26,7 +28,21 @@ export async function setBranchFeatureTx(
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('branch-features'))`);
   const rows = sortBranches(
     await tx
-      .select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, active: s.branches.active, sortOrder: s.branches.sortOrder, features: s.branches.features })
+      .select({
+        id: s.branches.id,
+        name: s.branches.name,
+        kind: s.branches.kind,
+        active: s.branches.active,
+        sortOrder: s.branches.sortOrder,
+        features: s.branches.features,
+        // Şubenin tipi (KP-43): tipinde olmayan özellik açılamaz ve kapatılamaz (featureChangeError)
+        businessType: s.branches.businessType,
+        sector: s.branches.sector,
+        country: s.branches.country,
+        // Kasaya giden profilin öbür alanları: profil gerçekten değişiyorsa damga (profilDegisiyor)
+        currency: s.branches.currency,
+        locale: s.branches.locale,
+      })
       .from(s.branches),
   );
   const branch = rows.find((b) => b.id === d.branchId);
@@ -36,7 +52,13 @@ export async function setBranchFeatureTx(
   const current = branchFeatures(branch);
   const next = withFeature(current, d.feature, d.on);
   if (next.length === current.length && next.every((f, i) => f === current[i])) return { features: next, changed: false };
-  await tx.update(s.branches).set({ features: next, updatedAt: new Date() }).where(eq(s.branches.id, d.branchId));
+  // Özellik varsayılan dışı şubenin kasaya giden profiline giriyorsa damgası aynı işlemde (src/lib/asilpos/profil.ts);
+  // varsayılan profildeki şubenin (Tuzla, Marina) aç-kapası damga yazmaz, yanıtı değişmez
+  const damga = profilDegisiyor(branch, { ...branch, features: next });
+  await tx
+    .update(s.branches)
+    .set({ features: next, updatedAt: new Date(), ...(damga ? { profileChangedAt: new Date() } : {}) })
+    .where(eq(s.branches.id, d.branchId));
   await logSetting(tx, me, "Şube özelliği", `${branch.name} · ${featureLabel(d.feature)}: ${d.on ? "açıldı" : "kapatıldı"}`, d.branchId);
   return { features: next, changed: true };
 }
