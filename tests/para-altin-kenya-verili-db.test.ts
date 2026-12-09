@@ -47,8 +47,8 @@ kenyaDenetle("verili", process.env.PARA_KENYA_VERILI_TEST_DATABASE_URL, `laffoga
     "muhasebe-paketi": "P6: muhasebe paketinin Tümü'sü Nairobi'nin giderini ve Z'sini katıyor",
     "disa-aktarim": "P6: dışa aktarımın Tümü dosyası Nairobi'nin tutarlarını, personelini ve yatırımını (Sabit Giderler, ₺ biçimiyle) katıyor",
     "haftalik-ozet": "P6: haftalık özetin kasa cirosu Nairobi'nin günlerini katıyor, Nairobi'nin zayisi zayi maddesine giriyor (weekly/collect.ts)",
-    "sabah-ozeti-gruplar": "P6: [tuzla, marina] alıcısı firma grubundan düşüyor; Tümü önizlemesinde Nairobi'nin alımı",
-    "sabah-ozeti-gonderim": "P6: e-posta grupları değişiyor; işletme geneli e-postada Nairobi'nin alımı",
+    "sabah-ozeti-gruplar": "P6: Tümü önizlemesinde Nairobi'nin kasadan faturalı alımı",
+    "sabah-ozeti-gonderim": "P6: [tuzla, marina] alıcısı firma grubundan düşüp ayrı e-posta alıyor; işletme geneli e-postada Nairobi'nin alımı",
   },
   // Kenya'nın tutarının (777.777) metin olarak göründüğü yerler (toplamlara karışıp sayı olarak görünmeyenler yukarıda)
   isaretli: {
