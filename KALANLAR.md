@@ -148,6 +148,22 @@ stok'un sekmeleri ve Onaylar'ın "Reçete defteri" düğmesi kapalı ekrana göt
 (`markReminderDone`) ve onun geri alması (`restoreReminder`) zil gibi P5/P8'e kalır; sayfa yüklenirken (iskelet) Tahmini
 stok'un ve Zayi'nin sekmeleri tipsiz çizilir (KP-10'daki gibi, içerik gelince düzelir).
 
+**"Tümü" yalnız ana para birimini toplar (P4, 9 Ara):** dal `tumu-ana-para` (`para-hazir-ekranlar`'ın ucundan, sürüm 0.68.0;
+göç yok; itilmedi, PR yok). Para tabloları yeni `paraBranchWhere` / `paraBranchWhereWithShared` / `currentParaBranchWhere`'den
+okur (`src/server/branch-scope.ts`): "Tümü"de şubesiz kayıtlar ve Türk lirası şubeleri (pasif dahil), yabancı para birimli
+şube hariç; yabancı şube seçiliyken işletme geneli yok, firma kipi yok (`areaScope`, `viewScope`, `sharedShownFor`,
+`companyWideScreens`, çip). `branchWhere` değişmedi: denetim kaydı, bildirim günlüğü, personel listesi, vardiya ve özel
+günler "Tümü"de Kenya'yı gösterir. Şube listesi üstünden toplayanlar `toplamaSubeleri()` / `kapsamKasalari()`'ndan
+(`src/lib/branches.ts`). Şube seçicide yabancı şube ayrı grupta ("Kenya şilini › Nairobi · KES"); yokken çizim aynı.
+Yabancı şube yokken SQL aynı: taban dalla 762 veri sorgusu karşılaştırıldı, fark yalnız şube kütüğü okuması. Kenya
+altınlarından P4'ün satırları silindi; ortak yükleyicilerle haftalık özet ve dışa aktarım da düzeldi. Kalan satırlar (P6):
+MCP, asistan (araçlar, işlem önizlemeleri, stok), muhasebe paketi, sabah özetinin önizlemesi ve gönderimi; kaynakta
+`// para-kapsamı: P6 (…)` işaretli. Ad eşlemesindeki satır bağlama P7'nin (`actions/sales.ts` işaretli). "Tümü"nün sayım
+listesi ana para biriminin; ay sonu sayım bildirimi ve şubeye bağlı alıcının satırı bütün kasalarla (yabancı şube kendi
+bildirimini alır, alıcı eşlemesi bozulmaz).
+Testler: `tests/para-kapsami.test.ts` (kaynak taraması ve saf kurallar), `tests/para-kapsami-db.test.ts`,
+`tests/para-kapsami-yok-db.test.ts`; docs/SUBE.md › Tümü ve para birimi.
+
 **KP-10 (9 Ara):** panelde dal `is-turu-ekranlari` (sürüm 0.67.0), `sube-tipi-sihirbazi`'nın (okanberk-dev/lafmaliyet#437)
 üstüne kurulu; yazıldı, incelendi, inceleme düzeltmeleri ve kalan küçük açıklar (yabancı kafede yemek kartı yok, "bu şubede
 kullanılmıyor" düğmeleri, yabancı şubede banka POS kartı, WhatsApp numarası alanı, komut paletinin kayıt araması) kapandı.
