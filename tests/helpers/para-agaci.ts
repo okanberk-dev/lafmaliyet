@@ -8,8 +8,9 @@
 //
 // Bulgu iki türlü:
 //   tl     `src/lib/format.ts`'in tl ailesine (tl, tl2, tlUnit, money) ulaşan kullanım (ad ağaçta)
-//   simge  ağaçtaki bir bildirimin metninde "₺" ya da " TL" (dize, şablon, JSX metni; yorum sayılmaz) ya da Intl'in
-//          para birimi biçimi (`style: "currency"`)
+//   simge  ağaçtaki bir bildirimin metninde "₺" ya da kelime olarak "TL" ("(TL)", " TL", `${x}TL`; dize, şablon, JSX
+//          metni; yorum sayılmaz) ya da Intl'in para birimi biçimi (`style: "currency"`)
+//   `import * as f from "@/lib/format"` tl bulgusudur (dosyanın tamamı, tl ailesi dahil)
 //
 // İstisna satır içi ve gerekçelidir: bulgunun satırında ya da bir üst satırında `// para-ağacı: <gerekçe>` yorumu (gerekçe
 // en az 12 karakter). İstisnalı bildirimin içi izlenmez (gerekçe onun ve kullandıklarının sorumluluğunu alır).
@@ -23,7 +24,11 @@ const ROOT = join(__dirname, "..", "..");
 const FORMAT = join(ROOT, "src", "lib", "format.ts");
 /** Biçimleyicinin TRY'ye bağlı işlevleri (src/lib/format.ts) */
 export const TL_AILESI = ["tl", "tl2", "tlUnit", "money"] as const;
-const SIMGE = /₺| TL\b/;
+/**
+ * "₺" ya da kelime olarak "TL": önünde harf ya da rakam olmayan, ardından kelime süren "TL" ("Tutar (TL)", tek başına "TL",
+ * `${x}TL`, " TL"); "HTML", "TLS", "KTL" sayılmaz
+ */
+const SIMGE = /₺|(?:^|[^\p{L}\p{N}])TL\b/u;
 const ISTISNA = /\/\/\s*para-ağacı:\s*(.{12,})/;
 
 export interface ParaBulgusu {
@@ -173,7 +178,8 @@ export function paraAgaci(kok: string, opts: { sinir?: readonly string[] } = {})
     const rel = relative(ROOT, dosya);
     const buYol = [...yol, `${rel}#${ad}`];
     if (dosya === FORMAT) {
-      if ((TL_AILESI as readonly string[]).includes(ad)) bulgular.push({ tur: "tl", yol: buYol, dosya: rel, satir: 0, metin: ad });
+      // `import * as f from "@/lib/format"` (ya da dinamik import) dosyanın tamamını alır: tl ailesi de içinde
+      if (ad === "*" || (TL_AILESI as readonly string[]).includes(ad)) bulgular.push({ tur: "tl", yol: buYol, dosya: rel, satir: 0, metin: ad });
       continue;
     }
     const m = modul(dosya);

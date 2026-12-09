@@ -253,6 +253,14 @@ test("tarama: hazır ekranın ağacı tl ailesini içe aktarmaz (bugün liste bo
   const tedarikci = paraAgaciTara("src/app/panel/tedarikciler/page.tsx");
   assert.ok(tedarikci.some((b) => b.yol.some((y) => y.startsWith("src/components/"))), "ortak bileşendeki kullanım bulunur");
   assert.ok(paraAgaciTara("src/app/panel/yardim/page.tsx").length === 0, "Yardım'ın kural metni satır içi istisnalı");
+  // Sabit örnekler (inceleme, 2. tur): "(TL)", tek başına "TL", sayıya bitişik `${n}TL` ve biçimleyicinin ad alanıyla
+  // içe aktarılması bulunur; kelimenin içindeki harfler ("HTML", "TLS", "KTL", "ATLAS") bulunmaz
+  for (const f of ["tl-parantez", "tl-tek", "tl-sablon"]) {
+    assert.deepEqual([...new Set(paraAgaciTara(`tests/fixtures/para-agaci/${f}.tsx`).map((b) => b.tur))], ["simge"], `${f}: simge bulunur`);
+  }
+  assert.deepEqual([...new Set(paraAgaciTara("tests/fixtures/para-agaci/tl-ad-alani.tsx").map((b) => b.tur))], ["tl"], "ad alanıyla içe aktarılan biçimleyici");
+  assert.deepEqual(tlIceAktaranlar("tests/fixtures/para-agaci/tl-ad-alani.tsx"), ["tests/fixtures/para-agaci/tl-ad-alani.tsx"]);
+  assert.deepEqual(paraAgaciTara("tests/fixtures/para-agaci/tl-degil.tsx").map(bulguMetni), [], "kelime içindeki harfler simge değil");
 });
 
 test("tarama: istisnalar satır içi ve gerekçeli", () => {
