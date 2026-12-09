@@ -189,7 +189,10 @@ metin). Sabah özetinin alıcı grupları ana para birimindeki kasalarla; yabanc
 iki listesi boş (vardiyanın "Tümü"de Nairobi'yi göstermesi para dışı ve doğru: `parasiz` yoluyla denetlenir); kaynakta
 `para-kapsamı: P6` kalmadı. Yabancı şube yokken SQL taban dalla aynı (katalog, 12.529 sorgu küme olarak). Testler
 `tests/cikti-para.test.ts`, `tests/para-cikti-db.test.ts`; docs/SUBE.md › Ekran dışı çıktılar, docs/BILDIRIMLER.md ›
-Başka para birimli şubenin alıcısı.
+Başka para birimli şubenin alıcısı. Bağımsız incelemenin beş bulgusu kapandı: sesli asistanın kapısı adın tutabileceği her
+şubeyi sorar ve kendi araçları çözdükleri şubeyi ikinci kez sorar; Günlük işler "adres yok" yerine nedeni yazar; indirme
+bağlantıları (`download`) kapalıyken ekranda metin çizer (`KapaliDosya`); sesli asistanın okuyucuları ve fiş kartı taramada
+ve para kuralında; stok araçlarının kapısı yalnız yöneticinin görünümünde.
 
 **KP-10 (9 Ara):** panelde dal `is-turu-ekranlari` (sürüm 0.67.0), `sube-tipi-sihirbazi`'nın (okanberk-dev/lafmaliyet#437)
 üstüne kurulu; yazıldı, incelendi, inceleme düzeltmeleri ve kalan küçük açıklar (yabancı kafede yemek kartı yok, "bu şubede
