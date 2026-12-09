@@ -66,7 +66,7 @@ import { removedNotice } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { businessDate } from "@/lib/cash-report";
 import { requireAdmin } from "@/server/auth/dal";
-import { areaScope, currentBranchScope } from "@/server/branch-scope";
+import { areaScope, currentBranchScope, paraKutugu } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { aySonuScopeOf, loadAySonu } from "@/server/data/ay-sonu";
 import { availableMonths, loadModel, monthParam, resolveMonth } from "@/server/data/dataset";
@@ -239,7 +239,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
     loadParasut(),
     // Kasadan faturalı alımlar (E-42): ayın işlerinde Faturalar'ı açık tutar; seçili şubenin kasasından çıkanlar
     // (docs/SUBE.md › Ödemeler). Okunamazsa liste onsuz
-    Promise.all([loadCashOutInvoiceState(), listBranches()])
+    Promise.all([loadCashOutInvoiceState(), paraKutugu(scope)])
       .then(([state, branches]) => scopeCashOutInvoiceState(state, scope, branches))
       .catch(() => null),
     // Günlük ciro grafiği: ay bilgisinin okuduğu kasa satırları (seçili şubeyle; okunamazsa kart çizilmez)

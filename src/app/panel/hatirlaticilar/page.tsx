@@ -67,7 +67,7 @@ async function RemindersContent() {
     recentNotifications(10, area),
     // Bitiş ayına göre (saklı `active` bayatlayabilir; E-62): biten kalem "Sabit giderlerden ekle"de önerilmez
     // Şube seçiliyken adaylar o şubenin ve işletme genelinin kalemleri (şube kapsamı C P1-3)
-    loadFixedForReminders(db, currentMonthTR(now), scope.scope),
+    loadFixedForReminders(db, currentMonthTR(now), scope.scope, undefined, allBranches),
     // Kaynak etiketi için ("Paraşüt faturası"): yalnız ödenmemiş faturaların kimliği ve kaynağı; şube kipinde şubenin ve
     // işletme genelinin
     sharedShownFor(area).then((sharedOn) =>

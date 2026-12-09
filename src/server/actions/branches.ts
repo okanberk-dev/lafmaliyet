@@ -62,7 +62,7 @@ import { saveIlkPersonel } from "@/server/asilpos/ilk-personel";
 import { loadKasaDurumu, writeHazirlik } from "@/server/asilpos/kasa-durumu";
 import { issueInstallCode, revokePendingInstalls, sendInstallMail } from "@/server/asilpos/kurulum";
 import { yeniSubeKipiniYaz } from "@/server/asilpos/menu";
-import { staffBranchLock } from "@/server/branch-scope";
+import { kutukDegisti, staffBranchLock } from "@/server/branch-scope";
 import { branchSettingsCloseError, putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
 import { branchUsageCount, getBranch, listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
@@ -331,6 +331,8 @@ export async function createBranch(input: z.input<typeof createInput>) {
       return yeniSubeKipiniYaz(tx, { id: row.id, kind: row.kind, site: siteBagli(row) }, me.name);
     });
     forgetPosBranches();
+    // Para yardımcılarının istekteki kütüğü de (aynı istekteki yeniden çizim yeni şubeyi ve para birimini görsün)
+    await kutukDegisti();
     await logActivity(me, "Şube eklendi", `${d.name} (${d.id})${email ? ` · ${email}` : ""}${profil.ozet ? ` · ${profil.ozet}` : ""}`);
     if (kip) await logActivity(me, "Menünün kaynağı", `${d.name}: Asil yönetim paneli (yeni şube; ürünler ve fiyatlar panelde)`, { branchId: id });
     if (personel.length) {
@@ -779,6 +781,8 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
     });
     // Kasa kaynağı ya da durum değiştiyse AsilPOS kasaları değişmiş olabilir: bu sunucunun önbelleği hemen düşer
     forgetPosBranches();
+    // Para yardımcılarının istekteki kütüğü de (aynı istekteki yeniden çizim yeni şubeyi ve para birimini görsün)
+    await kutukDegisti();
     const degisen = [
       mevcut.name === yeni.name ? null : `ad: ${mevcut.name} → ${yeni.name}`,
       mevcut.kind === yeni.kind ? null : `tür: ${mevcut.kind} → ${yeni.kind}`,
@@ -816,6 +820,8 @@ export async function deleteBranch(input: z.input<typeof deleteInput>) {
     if (hata) throw new UserError(hata);
     await db.delete(s.branches).where(eq(s.branches.id, id));
     forgetPosBranches();
+    // Para yardımcılarının istekteki kütüğü de (aynı istekteki yeniden çizim yeni şubeyi ve para birimini görsün)
+    await kutukDegisti();
     await logActivity(me, "Şube silindi", `${mevcut.name} (${id})`);
     refresh();
     return { id };

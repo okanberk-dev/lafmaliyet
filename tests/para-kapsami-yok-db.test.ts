@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
+import * as s from "../src/server/db/schema";
 
 import { girisYap, kur, type Ortam } from "./helpers/para-altin-db";
 
@@ -61,5 +62,48 @@ describe("para kapsamı: yabancı şube yok (bugünkü canlı durum)", { skip },
         `${k}: yabancı şube yokken para sorgusuna koşul eklendi`,
       );
     }
+  });
+
+  test("para koşulu için kütük: tek şubede okunmaz, çağıranın verdiği kütükle okunmaz, istekte bir kez (fazladan tur yok)", async () => {
+    const { getDb } = await import("../src/server/db");
+    const { listBranches } = await import("../src/server/branches");
+    const { currentParaBranchWhere, withBranchScope } = await import("../src/server/branch-scope");
+    const { listAdvances } = await import("../src/server/staff-advances");
+    const { loadFixedForReminders } = await import("../src/server/data/fixed-reminders");
+    const { loadInvestments } = await import("../src/server/data/investments");
+    const { periodCheckOf } = await import("../src/server/closed-period");
+    const db = getDb();
+    const kutukOkumasi = (sorgular: string[]) => sorgular.filter((q) => /\bfrom "branches"/.test(q)).length;
+    const branches = await listBranches();
+    await girisYap(o, o.users.admin, "tuzla");
+    // Tek şube: paraBranchWhere tek eşitliktir, kütüğe bakmaz
+    for (const [ad, fn] of [
+      ["avanslar", () => listAdvances(db, "tuzla")],
+      ["isteğin para koşulu", () => withBranchScope("tuzla", () => currentParaBranchWhere(s.cashReports.branchId))],
+    ] as const) {
+      const { sorgular } = await sorgulariYakala(o, fn as () => Promise<unknown>);
+      assert.equal(kutukOkumasi(sorgular), 0, `${ad} (tek şube) kütük okudu`);
+    }
+    // "Tümü": çağıran kütüğü verdiyse yeniden okunmaz
+    for (const [ad, fn] of [
+      ["avanslar", () => listAdvances(db, ALL_BRANCHES, branches)],
+      ["sabit gider adayları", () => loadFixedForReminders(db, o.ay, ALL_BRANCHES, undefined, branches)],
+      ["yatırımlar", () => loadInvestments(ALL_BRANCHES, db, true, branches)],
+    ] as const) {
+      const { sorgular } = await sorgulariYakala(o, fn as () => Promise<unknown>);
+      assert.equal(kutukOkumasi(sorgular), 0, `${ad} ("Tümü", kütük verildi) kütüğü yeniden okudu`);
+    }
+    // İstekte bir kez: "Tümü"nün para koşulları kütüğü isteğin çerez kabıyla bir kez okur (sunucu eyleminde de: zil); şube
+    // yazılınca (kutukDegisti) yeniden okunur
+    const { kutukDegisti } = await import("../src/server/branch-scope");
+    await girisYap(o, o.users.admin, ALL_BRANCHES);
+    const tumu = () => withBranchScope(ALL_BRANCHES, () => Promise.all([1, 2, 3, 4].map(() => currentParaBranchWhere(s.cashReports.branchId))));
+    assert.equal(kutukOkumasi((await sorgulariYakala(o, tumu)).sorgular), 1, "istekte kütük birden çok kez okundu");
+    assert.equal(kutukOkumasi((await sorgulariYakala(o, tumu)).sorgular), 0, "istekte kütük yeniden okundu");
+    await kutukDegisti();
+    assert.equal(kutukOkumasi((await sorgulariYakala(o, tumu)).sorgular), 1, "şube yazıldıktan sonra kütük yeniden okunmadı");
+    // Dönem sağlaması: kütük fatura okumasıyla aynı turda (sıralı bekleme yok), ayda bir kez
+    const { sorgular } = await sorgulariYakala(o, () => periodCheckOf(db, o.ay, { months: {} } as never));
+    assert.ok(kutukOkumasi(sorgular) <= 1, `dönem sağlaması kütüğü ${kutukOkumasi(sorgular)} kez okudu`);
   });
 });

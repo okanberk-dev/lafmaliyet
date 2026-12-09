@@ -28,7 +28,7 @@ import { groupNewProposals } from "@/lib/recipe-change";
 import type { UpcomingItem } from "@/lib/reminders";
 import { dueGroup } from "@/lib/user-reminders";
 import type { CurrentUser } from "@/server/auth/dal";
-import { areaScope, currentBranchScope, currentPhysicalBranch, currentTillBranch, sharedShownFor, withBranchScope } from "@/server/branch-scope";
+import { areaScope, currentBranchScope, currentPhysicalBranch, currentTillBranch, paraKutugu, sharedShownFor, withBranchScope } from "@/server/branch-scope";
 import { resolveBranchSetting, resolveForTills } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { blindForStaff, cashReportsBetween, cashRevisionsFor, firstCashReportDate, previousCarryOver, previousCarryOverByBranch, type CashReportDTO } from "@/server/data/cash-reports";
@@ -224,8 +224,8 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
         countStockOnlyReview(db, scope, sharedOn),
         // Kasadan faturalı alımlar, faturası yok (E-42) ve faturası sonradan gelip iki kez sayılanlar; okunamazsa satır
         // yalnız faturaları söyler. Seçili şubenin kasasından çıkanlar (docs/SUBE.md › Ödemeler)
-        Promise.all([loadCashOutInvoiceState(db), currentBranchScope(), listBranches()])
-          .then(([state, scope, branches]) => scopeCashOutInvoiceState(state, scope, branches))
+        Promise.all([loadCashOutInvoiceState(db), currentBranchScope().then(async (scope) => [scope, await paraKutugu(scope)] as const)])
+          .then(([state, [scope, branches]]) => scopeCashOutInvoiceState(state, scope, branches))
           .catch(() => ({ pending: [], duplicates: [] })),
       ]).then(([[r], stockOnly, { pending, duplicates }]) => ({
         review: r?.n ?? 0,

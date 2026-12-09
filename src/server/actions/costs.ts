@@ -18,7 +18,7 @@ import { tillRows } from "@/server/data/cash-reports";
 import { fixedReminderMessage, followFixedReminders, type FollowResult } from "@/server/data/fixed-follow";
 import { lockStaffLinks } from "@/server/data/staff-links";
 import { ALL_BRANCHES } from "@/lib/branches";
-import { currentBranchScope, currentPhysicalBranch, paraBranchWhere, withBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, currentPhysicalBranch, paraBranchWhere, paraKutugu, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { applySettingChange } from "@/server/setting-versions";
@@ -73,20 +73,22 @@ async function dataMonths(tx: Tx, before?: string): Promise<string[]> {
   // yazılamaz (P3, paraYazilir); kendi para biriminde yazılabildiğinde engeli kendi aylarıyla kurulur
   // şube-ayrımı: costs.dataMonths
   return withBranchScope(ALL_BRANCHES, async () => {
-    const branches = await listBranches();
+    // Kütük istekte bir kez okunur (tillRows da aynısını okur), kasa satırlarıyla birlikte
     const [rows, till] = await Promise.all([
-      tx
-        .select({
-          month: s.months.month,
-          openDays: s.months.openDays,
-          posRevenue: s.months.posRevenue,
-          discounts: s.months.discounts,
-          offRevenue: s.months.offRevenue,
-          cardShare: s.months.cardShare,
-          note: s.months.note,
-        })
-        .from(s.months)
-        .where(paraBranchWhere(s.months.branchId, ALL_BRANCHES, branches)),
+      paraKutugu(ALL_BRANCHES).then((branches) =>
+        tx
+          .select({
+            month: s.months.month,
+            openDays: s.months.openDays,
+            posRevenue: s.months.posRevenue,
+            discounts: s.months.discounts,
+            offRevenue: s.months.offRevenue,
+            cardShare: s.months.cardShare,
+            note: s.months.note,
+          })
+          .from(s.months)
+          .where(paraBranchWhere(s.months.branchId, ALL_BRANCHES, branches)),
+      ),
       tillRows(tx),
     ]);
     const ms = resolveMonths(rows, tillMonths(till, addDays(businessDate(), -1)))

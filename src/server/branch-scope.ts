@@ -442,16 +442,58 @@ export function paraBranchWhereWithShared(col: PgColumn, scope: BranchScope, bra
   return yabanciParaKapsami(scope, branches) ? eq(col, scope) : or(eq(col, scope), isNull(col));
 }
 
-/**
- * İstekteki şube kütüğü (istekte bir kez okunur; istek dışında her çağrıda okunur). Para yardımcılarına kütük gereken
- * yerler bunu okur ki yabancı şube yokken (bugün) istek başına fazladan kütük okuması olmasın
- */
-export const currentBranches = cache(() => listBranches());
+/** İsteğin çerez kabına bağlı kütük (istek bitince kapla birlikte düşer) */
+const kutukBellegi = new WeakMap<object, Promise<BranchRow[]>>();
 
-/** `currentBranchWhere`'in para karşılığı: isteğin kapsamıyla `paraBranchWhere` */
+/** İsteğin çerez kabı; istek dışında (betik, arka plan işi, çerezsiz test) yok */
+async function istekKabi(): Promise<object | null> {
+  try {
+    return await cookies();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * İstekteki şube kütüğü: istekte bir kez okunur, istek dışında her çağrıda. Para yardımcılarına kütük gereken yerler bunu
+ * okur ki yabancı şube yokken (bugün) istek başına fazladan kütük okuması olmasın. React `cache` yetmez: yalnız sayfa
+ * çiziminde tekilleştirir, zil gibi sunucu eylemlerinde ve rota işleyicilerinde her çağrıda okurdu. Bellek isteğin çerez
+ * kabına bağlıdır (Next onu istek başına bir kez kurar: sayfa, eylem ve rota işleyicisinde aynı nesne). Şubeyi yazan eylem
+ * yazdıktan sonra `kutukDegisti()` der: aynı istekteki yeniden çizim yeni kütüğü okur
+ */
+export async function currentBranches(): Promise<BranchRow[]> {
+  const kap = await istekKabi();
+  if (!kap) return listBranches();
+  let kutuk = kutukBellegi.get(kap);
+  if (!kutuk) {
+    kutuk = listBranches();
+    kutukBellegi.set(kap, kutuk);
+    // Okunamadıysa bellekte kalmaz: aynı istekteki sonraki çağrı yeniden dener
+    kutuk.catch(() => kutukBellegi.delete(kap));
+  }
+  return kutuk;
+}
+
+/** Şube kütüğü yazıldı (açılış, düzenleme, silme): isteğin belleği boşalır */
+export async function kutukDegisti(): Promise<void> {
+  const kap = await istekKabi();
+  if (kap) kutukBellegi.delete(kap);
+}
+
+/**
+ * `paraBranchWhere`'in kütüğü: çağıran verdiyse o; yoksa "Tümü"de istekteki kütük (`currentBranches`), tek şubede boş liste
+ * (`paraBranchWhere` tek şubede kütüğe bakmaz, tek eşitliktir): tek şube seçili ekran para koşulu için kütük okumaz.
+ * `paraBranchWhereWithShared` için kullanılmaz: o tek şubede de kütüğe bakar (yabancı şubede işletme geneli yok)
+ */
+export async function paraKutugu(scope: BranchScope, given?: readonly BranchRow[]): Promise<readonly BranchRow[]> {
+  if (given) return given;
+  return scope === ALL_BRANCHES ? currentBranches() : [];
+}
+
+/** `currentBranchWhere`'in para karşılığı: isteğin kapsamıyla `paraBranchWhere` (kütük yalnız "Tümü"de okunur) */
 export async function currentParaBranchWhere(col: PgColumn): Promise<SQL | undefined> {
-  const [scope, branches] = await Promise.all([currentBranchScope(), currentBranches()]);
-  return paraBranchWhere(col, scope, branches);
+  const scope = await currentBranchScope();
+  return paraBranchWhere(col, scope, await paraKutugu(scope));
 }
 
 /** Birden çok koşulu birleştirir; boş olanları atar (hepsi boşsa `undefined`) */

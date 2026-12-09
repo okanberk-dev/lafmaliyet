@@ -37,7 +37,7 @@ import { posDaySchema, posZSchema } from "@/lib/asilpos/day";
 import { modposChannels } from "@/lib/modpos/z";
 import { addDays, todayTR } from "@/lib/reminders";
 import { ekranTipteAcik } from "@/lib/sube-tipi";
-import { andWhere, areaScope, currentBranchScope, paraBranchWhere, withBranchScope } from "@/server/branch-scope";
+import { andWhere, areaScope, currentBranchScope, paraBranchWhere, paraKutugu, withBranchScope } from "@/server/branch-scope";
 import { resolveBranchSetting, resolveForTills } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { loadSupplierRefs } from "@/server/data/suppliers";
@@ -91,8 +91,9 @@ export async function loadCommissionInput(opts: { resolveNames: boolean; today?:
   // Seçili şube: satış (kasa raporları, AsilPOS) onun; "Tümü"de ana para birimindeki şubeler (P4)
   const scope = await currentBranchScope();
   const branchOnly = scope === ALL_BRANCHES ? null : scope;
-  // Kasa raporu ve AsilPOS günü para kaydıdır: "Tümü" ana para birimindeki şubeleri toplar (P4)
-  const known = await listBranches(db);
+  // Kasa raporu ve AsilPOS günü para kaydıdır: "Tümü" ana para birimindeki şubeleri toplar (P4). Kütük yalnız "Tümü"de,
+  // istekte bir kez okunan (paraKutugu); tek şubede okunmaz
+  const known = await paraKutugu(scope);
   const [invoiceRows, marks, state, till, firstRow, pageNames, closedRows, switchRow, branchRow, channelSettings] = await Promise.all([
     // Komisyon faturaları ve kalemleri tek sorguda (kalemsiz fatura bir satır)
     db

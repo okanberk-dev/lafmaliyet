@@ -2,10 +2,9 @@ import "server-only";
 
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
 import { advanceProblem, advanceTotals, deleteProblem, type AdvanceKind, type AdvanceRow } from "@/lib/staff-advances";
-import { paraBranchWhere } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { paraBranchWhere, paraKutugu } from "@/server/branch-scope";
 import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
 import { UserError } from "@/server/user-error";
@@ -28,10 +27,11 @@ export interface AdvanceListRow extends AdvanceRow {
 /**
  * Kapsamdaki kişilerin hareketleri (eskiden yeniye). Avans kişinin şubesine bağlıdır (staff.branch_id) ve tutardır:
  * "Tümü"de yalnız ana para birimindeki şubelerin ve şubesiz kişilerin hareketleri (P4, paraBranchWhere: Nairobi
- * personelinin şilin avansı Tümü'nün lira listesine girmez), tek şubede o şubenin kişileri
+ * personelinin şilin avansı Tümü'nün lira listesine girmez), tek şubede o şubenin kişileri. Şube kütüğü yalnız "Tümü"de
+ * gerekir: çağıran okuduysa verir, yoksa istekteki kütük (paraKutugu; tek şubede okunmaz)
  */
-export async function listAdvances(db: DB, scope: BranchScope = ALL_BRANCHES): Promise<AdvanceListRow[]> {
-  const branches = await listBranches(db);
+export async function listAdvances(db: DB, scope: BranchScope = ALL_BRANCHES, known?: readonly BranchRow[]): Promise<AdvanceListRow[]> {
+  const branches = await paraKutugu(scope, known);
   const rows = await db
     .select({
       id: s.staffAdvances.id,

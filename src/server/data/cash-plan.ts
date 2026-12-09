@@ -10,7 +10,7 @@ import { addDays, type UpcomingItem } from "@/lib/reminders";
 import { unreachable } from "@/lib/unreachable";
 import { loadExpectedDebtsByCard } from "@/server/data/cari";
 import { ALL_BRANCHES, kapsamKasalari, type BranchRow, type BranchScope, yabanciParaKapsami } from "@/lib/branches";
-import { sharedShownFor, withBranchScope } from "@/server/branch-scope";
+import { currentBranches, sharedShownFor, withBranchScope } from "@/server/branch-scope";
 import { loadPayrollSettings } from "@/server/data/bordro";
 import { loadModel } from "@/server/data/dataset";
 import { listBranches } from "@/server/branches";
@@ -193,8 +193,9 @@ export async function loadAreaCashPlan(
     own?: { scope: BranchScope; model?: Model; upcoming?: Awaited<ReturnType<typeof loadUpcoming>> };
   } = {},
 ): Promise<AreaCashPlan> {
-  // Yabancı para birimli şube (P4): firmanın (Türk lirası) planına hiç bakılmaz; yalnız şubenin akışı, İşletme geneli satırı yok
-  const known = await listBranches();
+  // Yabancı para birimli şube (P4): firmanın (Türk lirası) planına hiç bakılmaz; yalnız şubenin akışı, İşletme geneli satırı yok.
+  // Kütük yalnız şube seçiliyken gerekir (yabancı mı, adı ne), istekte bir kez okunur
+  const known = area === ALL_BRANCHES ? [] : await currentBranches();
   if (yabanciParaKapsami(area, known)) {
     const own = await withBranchScope(area, async () => {
       const [model, upcoming] = await Promise.all([company.own?.scope === area && company.own.model ? company.own.model : loadModel(), loadUpcoming(undefined, { branch: area })]);

@@ -32,7 +32,7 @@ import { asilposAnahtarBell, asilposRejectionBell } from "@/server/bell/asilpos"
 import { opsBell } from "@/server/bell/ops";
 import { vardiyaBell } from "@/server/bell/vardiya";
 import { newDeviceBellRows } from "@/server/auth/new-device";
-import { areaScope, currentBranchScope, sharedShownFor } from "@/server/branch-scope";
+import { areaScope, currentBranchScope, paraKutugu, sharedShownFor } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { closedMarksOn } from "@/server/closed-days";
 import { heldCounts } from "@/server/closed-period";
@@ -317,8 +317,8 @@ async function invoiceNotifications(): Promise<PanelNotification[]> {
     // Kasadan faturalı alımlar: faturası Faturalar'da yok, Aylık harcamalar'a da yazılmadı (E-42); yazılmışken
     // faturası sonradan gelenler (iki kez sayılıyor). Seçili şubenin kasasından çıkanlar (docs/SUBE.md › Ödemeler); zilin
     // kimliği süzülmüş listeden üretilir, öbür şubenin yeni satırı bu şubenin zilini yeniden okunmamış yapmaz
-    Promise.all([loadCashOutInvoiceState(db), currentBranchScope(), listBranches()])
-      .then(([state, scope, branches]) => scopeCashOutInvoiceState(state, scope, branches))
+    Promise.all([loadCashOutInvoiceState(db), currentBranchScope().then(async (scope) => [scope, await paraKutugu(scope)] as const)])
+      .then(([state, [scope, branches]]) => scopeCashOutInvoiceState(state, scope, branches))
       .catch(() => ({ pending: [], duplicates: [] })),
     // Kapalı döneme düşen, kararı bekleyen fatura ve harcamalar (docs/DONEM-KAPANISI.md); kapalı ay yoksa sorgu yok
     // Kapalı aya düşen kayıtlar seçili şubenin ve işletme genelinin (şube ayrımı parça 4)
