@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
 import { PosChecklist } from "@/components/panel/pos-checklist";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
@@ -82,7 +83,9 @@ export default function PricesPage({ searchParams }: PageProps<"/panel/urunler/f
         </>
       }
     >
-      <PricesContent searchParams={searchParams} />
+      <EkranKapisi path="/panel/urunler/fiyatlar" baslik={<PageHeader path="/panel/urunler/fiyatlar" title={TITLE} description={DESCRIPTION} />}>
+        <PricesContent searchParams={searchParams} />
+      </EkranKapisi>
     </Suspense>
   );
 }

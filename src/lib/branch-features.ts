@@ -112,6 +112,8 @@ type FeatureBranch = Pick<BranchRow, "id" | "kind" | "active"> & {
   businessType?: string | null;
   sector?: string | null;
   country?: string | null;
+  /** Şubenin para birimi (ISO 4217); okunmamışsa ana para birimi (Türk lirası) */
+  currency?: string | null;
 };
 
 /**
@@ -201,6 +203,19 @@ export function kapsamSubeTipi(scope: BranchScope, branches: readonly FeatureBra
   const b = branches.find((x) => x.id === scope);
   if (!b || b.kind !== "fiziksel") return null;
   return { businessType: b.businessType ?? null, sector: b.sector ?? null, country: b.country ?? null };
+}
+
+/**
+ * Seçili kapsamın para birimi (P3; ekranların para birimi boyutu, src/lib/ekran-para.ts): yalnız TEK fiziksel şube
+ * seçiliyken o şubenin para birimi. "Tümü"de, online kanalda ve kütükte olmayan kapsamda null: ekranlar para birimine göre
+ * süzülmez. Tipten (kapsamSubeTipi) ayrı tutulur: tip ekranın iş türüne ve ülkeye uyup uymadığını, para birimi tutarının
+ * şubenin parasıyla gösterilip gösterilemediğini söyler; veri süzgeçleri (sayım hatırlatması, hakediş) yalnız tipe bakar
+ */
+export function kapsamParaBirimi(scope: BranchScope, branches: readonly FeatureBranch[]): string | null {
+  if (scope === ALL_BRANCHES) return null;
+  const b = branches.find((x) => x.id === scope);
+  if (!b || b.kind !== "fiziksel") return null;
+  return b.currency ?? null;
 }
 
 /**

@@ -5,6 +5,7 @@ import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
 import { fixedMonthly, monthOfDate, shiftMonth } from "@/lib/calc/engine";
 import { panelGroupOf } from "@/lib/calc/insights";
@@ -58,7 +59,9 @@ export default function ExpensesMonthPage({ searchParams }: PageProps<"/panel/ha
         </>
       }
     >
-      <Content searchParams={searchParams} />
+      <EkranKapisi path="/panel/harcamalar" baslik={<PageHeader path="/panel/harcamalar" title="Aylık harcamalar" description={DESCRIPTION} />}>
+        <Content searchParams={searchParams} />
+      </EkranKapisi>
     </Suspense>
   );
 }

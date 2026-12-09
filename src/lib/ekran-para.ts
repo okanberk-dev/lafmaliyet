@@ -1,0 +1,175 @@
+/**
+ * Ekranların para birimi boyutu (P3; plan: AsilPOS deposunun docs/09-KENYA-PERAKENDE.md §5.1; docs/SUBE.md › Şube tipine
+ * göre ekranlar › Para birimi). Panel bugün her tutarı Türk lirasıyla yazar (src/lib/format.ts `tl`, `tl2`, `tlUnit`,
+ * `money` ve elle yazılmış "₺"). Para birimi Türk lirası olmayan bir şube açıldığında ekranlar biçimleyiciye kademeli
+ * geçecek (P5, P8, P10); geçiş sürerken o şubede HİÇBİR ekran şubenin tutarını "₺" ile göstermesin diye her panel ekranı
+ * bu kayıtta üç sınıftan birindedir:
+ *
+ *   parasiz  Tutar göstermez ve yazmaz (vardiya, kontrol listeleri, kullanıcılar). Her şubede açık.
+ *   para     Tutar gösterir ya da yazar ve henüz biçimleyiciye geçmedi. Yabancı para birimli şubede KAPALI: menüde
+ *            yok, adresle açılırsa "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" der, yazan eylemleri
+ *            reddedilir (src/server/ekran-tipi.ts paraAcikOlmali, ekranAcikOlmali).
+ *   hazir    Biçimleyiciye geçti; yabancı şubede açık. BUGÜN BOŞ (PARA_HAZIR). Ekranı biçimleyiciye geçiren iş (P8: Bugün,
+ *            Kasa raporu; P10a: Genel bakış, Satışlar, Gelir-gider; P10b: Giderler, Harcamalar, Zayi, Raporlar) onu buraya
+ *            taşır ve sekme çubuğuna seçili şubenin para birimini verir.
+ *
+ * Bu, şube tipine göre ekranların (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR) ÜSTÜNE gelen ikinci boyuttur: ikisi aynı
+ * yerlerde uygulanır (menü ağacı, alt menü, komut paleti ve kayıt araması, bölüm sekmeleri, sayfanın sunucu kapısı
+ * tipKapisi, eylemler, kapalı ekranın şube düğmeleri). Bir ekran hem tipçe hem para birimince kapalıysa tipin metni
+ * gelir. "Tümü", online kanal ve ana para birimli şubeler (Tuzla, Marina) seçiliyken bu boyut hiçbir şeyi değiştirmez.
+ *
+ * Sınıf kod okunarak verildi: ekranın ve kullandığı yerel kodun (simge düzeyinde içe aktarma ağacı) tl ailesine ulaşıp
+ * ulaşmadığı ya da "₺" / " TL" yazıp yazmadığı (tests/ekran-para.test.ts aynı taramayı her "parasiz" ekranda koşar).
+ * Emin olunamayan ekran "para"dır; kayıtta olmayan adres yabancı şubede kapalı sayılır (fail-closed).
+ *
+ * Saf: veritabanına ve Next'e bağlı değil.
+ */
+
+import { ANA_PARA_BIRIMI } from "./sube-tipi";
+
+export type EkranParaSinifi = "parasiz" | "para" | "hazir";
+
+export interface EkranParaKaydi {
+  /** Eylemin ret metnindeki ad ("Aylık harcamalar bu şubenin para biriminde henüz kullanılamıyor") */
+  ad: string;
+  sinif: EkranParaSinifi;
+  /**
+   * İşletme geneli (şubesiz) kayıtların ekranı: cari, tedarikçi, ödemeler ve alış faturaları. Bu kayıtlar Türk lirası
+   * sayılır ve bir şubenin para birimine çevrilmez; ekran sınıfından bağımsız olarak yabancı para birimli şubede KAPALI
+   * kalır. "hazir"a geçmesi yetmez: açılması ayrı karar ister (işletme geneli kaydın yabancı şubedeki karşılığı)
+   */
+  isletmeGeneli?: true;
+}
+
+/**
+ * Panelin her ekranı (src/app/panel altındaki her sayfa; anahtar Next'in yol kalıbı, `[id]` tek bölüm). Menüdeki ve
+ * paletteki her hedef bu kalıplardan birine düşer (tests/ekran-para.test.ts). Yönetim konsolu (/yonetim) şube seçmez,
+ * kapsam dışı
+ */
+export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
+  // Genel
+  "/panel": { ad: "Genel bakış", sinif: "para" },
+  "/panel/bugun": { ad: "Bugün", sinif: "para" },
+  "/panel/onaylar": { ad: "Onaylar", sinif: "para" },
+  "/panel/kasa": { ad: "Kasa raporu", sinif: "para" },
+  "/panel/kasa/teslim": { ad: "Teslim defteri", sinif: "para" },
+  "/panel/kasa/fiyatlar": { ad: "Kasadaki fiyatlar", sinif: "para" },
+  "/panel/vardiya": { ad: "Vardiya", sinif: "parasiz" },
+  // Kafe
+  "/panel/siparisler": { ad: "Siparişler", sinif: "para" },
+  "/panel/karaoke": { ad: "Karaoke", sinif: "para" },
+  "/panel/karaoke/doluluk": { ad: "Karaoke doluluğu", sinif: "para" },
+  "/panel/kontrol": { ad: "Kontrol listeleri", sinif: "parasiz" },
+  "/panel/kontrol/[id]": { ad: "Kontrol listesi", sinif: "parasiz" },
+  "/panel/kontrol/gecmis": { ad: "Kontrol geçmişi", sinif: "parasiz" },
+  "/panel/kontrol/duzenle": { ad: "Kontrol listelerini düzenle", sinif: "parasiz" },
+  "/panel/kontrol/duzenle/[id]": { ad: "Kontrol listesini düzenle", sinif: "parasiz" },
+  "/panel/hatirlaticilarim": { ad: "Hatırlatıcılarım", sinif: "parasiz" },
+  // Eski adres: Kasa raporu'nun kapalı günlerine yönlenir (kapı oradadır)
+  "/panel/ozel-gunler": { ad: "Özel günler", sinif: "parasiz" },
+  // Menü
+  "/panel/urunler": { ad: "Ürünler & kârlılık", sinif: "para" },
+  "/panel/urunler/[id]": { ad: "Ürün kartı", sinif: "para" },
+  "/panel/urunler/fiyatlar": { ad: "Fiyatlar", sinif: "para" },
+  "/panel/urunler/kasada": { ad: "Kasada var, panelde yok", sinif: "para" },
+  "/panel/urunler/site": { ad: "Site menüsü", sinif: "para" },
+  "/panel/hammaddeler": { ad: "Hammaddeler", sinif: "para" },
+  "/panel/receteler": { ad: "Reçete defteri", sinif: "para" },
+  // Stok
+  "/panel/sayim": { ad: "Stok sayımı", sinif: "para" },
+  "/panel/sayim/eldeki": { ad: "Eldeki stok", sinif: "para" },
+  "/panel/sayim/gecmis-donem": { ad: "Geçmiş dönem sayımı", sinif: "para" },
+  "/panel/sayim/mal-girisi": { ad: "Mal girişi", sinif: "para" },
+  "/panel/sayim/tahmini": { ad: "Tahmini stok", sinif: "parasiz" },
+  "/panel/zayi": { ad: "Zayi & ikram", sinif: "para" },
+  "/panel/tutarlilik": { ad: "Tutarlılık", sinif: "para" },
+  // Satış
+  "/panel/satislar": { ad: "Satışlar", sinif: "para" },
+  "/panel/komisyonlar": { ad: "Komisyon & hakediş", sinif: "para" },
+  "/panel/analiz": { ad: "Analiz & senaryo", sinif: "para" },
+  // Alış & gider
+  "/panel/faturalar": { ad: "Faturalar", sinif: "para", isletmeGeneli: true },
+  "/panel/tedarikciler": { ad: "Tedarikçiler", sinif: "para", isletmeGeneli: true },
+  "/panel/tedarikciler/[cari]": { ad: "Cari hesap", sinif: "para", isletmeGeneli: true },
+  "/panel/giderler": { ad: "Sabit giderler", sinif: "para" },
+  "/panel/harcamalar": { ad: "Aylık harcamalar", sinif: "para" },
+  "/panel/personel": { ad: "Maaşlar", sinif: "para" },
+  "/panel/personel/avans": { ad: "Personel avansları", sinif: "para" },
+  "/panel/personel/belgeler": { ad: "Personel belgeleri", sinif: "parasiz" },
+  // Kâr & ödemeler
+  "/panel/gelir-gider": { ad: "Gelir-gider", sinif: "para" },
+  "/panel/hatirlaticilar": { ad: "Ödemeler", sinif: "para", isletmeGeneli: true },
+  "/panel/hatirlaticilar/nakit": { ad: "Nakit planı", sinif: "para" },
+  // Raporlar
+  "/panel/raporlar": { ad: "Şube karşılaştırma", sinif: "para" },
+  "/panel/raporlar/iscilik": { ad: "İşçilik / ciro", sinif: "para" },
+  "/panel/raporlar/kacak": { ad: "Kaçak raporu", sinif: "para" },
+  "/panel/raporlar/kayip": { ad: "Kayıp önleme", sinif: "para" },
+  // Ayarlar ve hesap
+  "/panel/ayarlar": { ad: "Ayarlar", sinif: "para" },
+  // Asistanın kayıtlı yanıtları: tutarlar asistanın yazdığı gibi "₺" ile (asistan P6'da para birimini öğrenir)
+  "/panel/ayarlar/asistan-gorusmeleri": { ad: "Asistan görüşmeleri", sinif: "para" },
+  "/panel/kullanicilar": { ad: "Kullanıcılar & roller", sinif: "parasiz" },
+  "/panel/subeler": { ad: "Şubeler", sinif: "parasiz" },
+  // Şube ayarları: para gösteren kartı yok; kasa raporu alıcıları kartının deneme e-postası yabancı şubede çizilmez
+  "/panel/subeler/[id]": { ad: "Şube ayarları", sinif: "parasiz" },
+  "/panel/sube-ekleme": { ad: "Şube ekleme", sinif: "parasiz" },
+  "/panel/parasut": { ad: "Paraşüt", sinif: "para" },
+  "/panel/yardim": { ad: "Yardım", sinif: "parasiz" },
+  "/panel/yardim/personel": { ad: "Yardım", sinif: "parasiz" },
+  "/panel/hesap": { ad: "Hesabım", sinif: "parasiz" },
+};
+
+/** Biçimleyiciye geçmiş ekranların kalıpları. Bugün boş: hiçbir ekran şubenin para biriminde gösterilmiyor */
+export const PARA_HAZIR: readonly string[] = Object.entries(EKRAN_PARA_SINIFI)
+  .filter(([, k]) => k.sinif === "hazir")
+  .map(([kalip]) => kalip);
+
+const KALIPLAR = Object.keys(EKRAN_PARA_SINIFI).map((kalip) => ({ kalip, bolumler: kalip.split("/") }));
+
+/** Adresin yol kalıbı (sorgu, kare ve sondaki eğik çizgi atılır; `[id]` tek bölüme uyar); kayıtta yoksa undefined */
+export function ekranKalibi(href: string): string | undefined {
+  const path = href.split(/[?#]/)[0].replace(/(.)\/+$/, "$1");
+  const bolumler = path.split("/");
+  const uyan = KALIPLAR.filter((k) => k.bolumler.length === bolumler.length && k.bolumler.every((b, i) => b === bolumler[i] || (b.startsWith("[") && b.endsWith("]") && bolumler[i] !== "")));
+  // Sabit bölüm kalıbı önce: /panel/kontrol/gecmis, /panel/kontrol/[id]'ye düşmez
+  return uyan.sort((a, b) => a.bolumler.filter((x) => x.startsWith("[")).length - b.bolumler.filter((x) => x.startsWith("[")).length)[0]?.kalip;
+}
+
+/** Adresin kaydı (kayıtta olmayan adres: undefined) */
+export function ekranParaKaydi(href: string): EkranParaKaydi | undefined {
+  const k = ekranKalibi(href);
+  return k ? EKRAN_PARA_SINIFI[k] : undefined;
+}
+
+/** Para birimi ana para birimi mi (yoksa ya da tanınmıyorsa "Tümü", online kanal, eski satır: ana para birimi sayılır) */
+export function anaParaBiriminde(para: string | null | undefined): boolean {
+  return !para || para === ANA_PARA_BIRIMI;
+}
+
+/**
+ * Ekran şubenin para biriminde açık mı. `para` seçili tek şubenin para birimi (src/lib/branch-features.ts
+ * kapsamParaBirimi); "Tümü"de, online kanalda ve ana para birimli şubede (Tuzla, Marina) null ya da TRY: her ekran açık.
+ * Yabancı para birimli şubede yalnız "parasiz" ve işletme geneli olmayan "hazir" ekran açık; kayıtta olmayan adres kapalı
+ */
+export function ekranParadaAcik(href: string, para: string | null | undefined): boolean {
+  if (anaParaBiriminde(para)) return true;
+  const k = ekranParaKaydi(href);
+  if (!k || k.isletmeGeneli) return false;
+  return k.sinif !== "para";
+}
+
+/** Para birimince kapalı ekranın başlığı (sayfa; FeatureOff) */
+export const PARA_KAPALI_BASLIK = "Bu ekran bu şubenin para biriminde henüz gösterilmiyor";
+
+/** Kapalı ekranın, açık olduğu şube kalmadığında (yalnız yabancı şubeler varken) açıklaması */
+export function paraKapaliNedeni(href: string): string {
+  return ekranParaKaydi(href)?.isletmeGeneli
+    ? "İşletme geneli kayıtlar Türk lirasıyla tutulur; Türk lirasıyla çalışan şubelerde açık."
+    : "Türk lirasıyla çalışan şubelerde açık.";
+}
+
+/** Para birimince kapalı ekranın eylem reddi ("Aylık harcamalar bu şubenin para biriminde henüz kullanılamıyor") */
+export function paraKapaliHatasiMetni(href: string): string {
+  return `${ekranParaKaydi(href)?.ad ?? "Bu ekran"} bu şubenin para biriminde henüz kullanılamıyor`;
+}

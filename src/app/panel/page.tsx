@@ -26,6 +26,7 @@ import { DailyRevenueBars, YearLineChart } from "@/components/panel/arc-charts";
 import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { SalesSourceLine } from "@/components/panel/sales-source-line";
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { buttonClass, ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, Well } from "@/components/ui/card";
@@ -206,6 +207,16 @@ async function loadParasut(): Promise<ParasutFacts | null> {
 
 async function DashboardContent({ searchParams }: { searchParams: PageProps<"/panel">["searchParams"] }) {
   await requireAdmin();
+  // Ekranın para birimi kapısı (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede kapalı
+  const kapali = await tipKapisi("/panel", { admin: true });
+  if (kapali) {
+    return (
+      <>
+        <PageHeader path="/panel" title="Genel bakış" />
+        {kapali}
+      </>
+    );
+  }
   const sp = await searchParams;
   const removed = removedNotice(sp.kaldirildi);
   const scope = await currentBranchScope();

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { ekranParadaAcik } from "@/lib/ekran-para";
 import { CASH_REPORT_GROUP } from "@/lib/branch-settings/groups";
 import { settingDependents, settingLinkTargets, type SettingMode } from "@/lib/branch-settings/rules";
 import { tillBranches } from "@/lib/branches";
@@ -39,6 +40,11 @@ export interface CashSettingsCardData {
    * ülkesi TR olmayan şubede yok, alan da yok (kayıtlı numara silinmez). Türkiye şubesinde bugünkü gibi
    */
   whatsappHere: boolean;
+  /**
+   * Deneme e-postası düğmesi (P3; src/lib/ekran-para.ts): e-posta örnek kasa raporunu Türk lirasıyla yazar; para birimi
+   * Türk lirası olmayan şubede düğme yok (eylem de reddeder). Türkiye şubesinde bugünkü gibi
+   */
+  testHere: boolean;
 }
 
 /**
@@ -67,5 +73,6 @@ export async function cashSettingsCardData(branchId: string): Promise<CashSettin
       : null,
     showStaff: branch?.posSource === "asilpos" || Boolean(view.settings.staffRecipients?.length),
     whatsappHere: branch ? bolumTipteAcik("kasaWhatsapp", branch) : true,
+    testHere: ekranParadaAcik("/panel/kasa", branch?.currency),
   };
 }

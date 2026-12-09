@@ -6,6 +6,7 @@ import { Suspense, type ReactNode } from "react";
 import { FeatureOff } from "@/components/panel/feature-off";
 import { DeviceAlerts } from "@/components/panel/live/device-alerts";
 import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { buttonClass } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
@@ -69,7 +70,9 @@ export default function SiparislerPage() {
         </>
       }
     >
-      <SiparislerContent />
+      <EkranKapisi path="/panel/siparisler" baslik={<PageHeader title="Siparişler" path="/panel/siparisler" description={DESCRIPTION} />}>
+        <SiparislerContent />
+      </EkranKapisi>
     </Suspense>
   );
 }

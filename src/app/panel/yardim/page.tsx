@@ -1042,6 +1042,7 @@ const FORMULAS = [
   ["POS komisyonu (ürün başına)", "Satış fiyatı × komisyon × kartlı satış oranı"],
   ["Birim kâr", "Net satış − ürün maliyeti − POS komisyonu (ürün başına)"],
   ["Maliyet oranı", "Ürün maliyeti ÷ net satış (hedef: Ayarlar › Oranlar, ör. %30)"],
+  // para-ağacı: Türkiye'nin fiyat kuralını anlatan sabit yardım metni; şubenin tutarı değil
   ["Önerilen fiyat", "Maliyet ÷ hedef oran × (1 + KDV), 5\u00a0₺'ye yukarı yuvarlanır"],
   ["Durum", "İyi ≤ hedef · Dikkat ≤ hedef + 10 puan · Düşük kâr > hedef + 10 puan"],
   ["Eşleşmeyen POS ürünü", "Net ciro × reçeteli eşleşen ürünlerin ortalama maliyet oranı"],

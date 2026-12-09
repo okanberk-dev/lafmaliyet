@@ -151,6 +151,7 @@ export function BottomNav({
   assistant = false,
   features,
   tip,
+  para,
 }: {
   role: Role;
   pathname: string;
@@ -164,10 +165,12 @@ export function BottomNav({
   features?: readonly BranchFeature[];
   /** Tek şube seçiliyken o şubenin tipi (KP-10): tipinde kapalı ekranın öğesi de yedeğiyle değişir */
   tip?: SubeTipi | null;
+  /** Tek şube seçiliyken o şubenin para birimi (P3): para biriminde kapalı ekranın öğesi de yedeğiyle değişir */
+  para?: string | null;
 }) {
   const reduce = useReducedMotion();
   useViewportState();
-  const items = bottomNavFor(role, { assistant, features, tip });
+  const items = bottomNavFor(role, { assistant, features, tip, para });
   const assistantOpen = useAssistantOpen();
   const active = bottomNavActive(items, pathname, menuOpen, assistant && assistantOpen);
   const badge = badgeText(overdue);

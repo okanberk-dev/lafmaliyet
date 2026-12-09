@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
 import { ALL_BRANCHES, costBranchFormDefault, tillBranches } from "@/lib/branches";
 import { currentMonthTR, shiftMonth } from "@/lib/calc/engine";
@@ -42,7 +43,9 @@ export default function RemindersPage() {
         </>
       }
     >
-      <RemindersContent />
+      <EkranKapisi path="/panel/hatirlaticilar" baslik={<PageHeader path="/panel/hatirlaticilar" title="Ödemeler" description="Kira, vergi, SGK, maaş ve fatura ödemeleri; zamanı gelenler sabah e-postayla gelir." />}>
+        <RemindersContent />
+      </EkranKapisi>
     </Suspense>
   );
 }

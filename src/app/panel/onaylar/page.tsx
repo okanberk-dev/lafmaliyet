@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
@@ -53,7 +54,9 @@ export default function ApprovalsPage() {
         }
       />
       <Suspense fallback={<PageSkeleton rows={6} />}>
-        <ApprovalSections />
+        <EkranKapisi path="/panel/onaylar">
+          <ApprovalSections />
+        </EkranKapisi>
       </Suspense>
     </>
   );

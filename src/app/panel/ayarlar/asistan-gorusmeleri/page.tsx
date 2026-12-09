@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -47,7 +48,9 @@ export default function AsistanGorusmeleriPage({ searchParams }: PageProps<"/pan
         more="Kişi, kanal, süre, çağrılan araçlar ve ses hizmetinin kredisi. Dökümde yalnız yazılan ya da söylenen metin ve araçlar durur; ses kaydı saklanmaz."
       />
       <Suspense fallback={<Skeleton className="h-[420px] rounded-3xl" />}>
-        <Icerik searchParams={searchParams} />
+        <EkranKapisi path="/panel/ayarlar/asistan-gorusmeleri">
+          <Icerik searchParams={searchParams} />
+        </EkranKapisi>
       </Suspense>
     </>
   );

@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { buttonClass, ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { siteScopeVisible } from "@/lib/branch-features";
@@ -64,7 +65,9 @@ export default function SiteMenuPage() {
         </>
       }
     >
-      <SiteMenuContent />
+      <EkranKapisi path="/panel/urunler/site" baslik={<PageHeader path="/panel/urunler/site" title={TITLE} />}>
+        <SiteMenuContent />
+      </EkranKapisi>
     </Suspense>
   );
 }

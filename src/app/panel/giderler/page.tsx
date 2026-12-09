@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
 import { costBranchFormDefault } from "@/lib/branches";
 import { fixedMonthly, shiftMonth } from "@/lib/calc/engine";
@@ -53,7 +54,9 @@ export default function ExpensesPage() {
         </>
       }
     >
-      <ExpensesContent />
+      <EkranKapisi path="/panel/giderler" baslik={<PageHeader path="/panel/giderler" title="Sabit giderler" description={DESCRIPTION} />}>
+        <ExpensesContent />
+      </EkranKapisi>
     </Suspense>
   );
 }

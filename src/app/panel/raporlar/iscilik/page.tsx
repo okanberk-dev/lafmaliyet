@@ -4,6 +4,8 @@ import { Suspense } from "react";
 
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { MonthPicker, MonthPickerSkeleton } from "@/components/panel/month-picker";
+import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
@@ -52,7 +54,9 @@ export default function LaborPage({ searchParams }: PageProps<"/panel/raporlar/i
         </>
       }
     >
-      <LaborContent searchParams={searchParams} />
+      <EkranKapisi path="/panel/raporlar/iscilik" baslik={<PageHeader path={PATH} title={TITLE} description={DESCRIPTION_NO_WAGES} />}>
+        <LaborContent searchParams={searchParams} />
+      </EkranKapisi>
     </Suspense>
   );
 }

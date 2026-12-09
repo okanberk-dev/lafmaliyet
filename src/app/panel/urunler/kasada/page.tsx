@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { siteScopeVisible } from "@/lib/branch-features";
@@ -48,7 +49,9 @@ export default function KasadaVarPage() {
         </>
       }
     >
-      <KasadaVarContent />
+      <EkranKapisi path="/panel/urunler/kasada" baslik={<PageHeader path="/panel/urunler/kasada" title={TITLE} />}>
+        <KasadaVarContent />
+      </EkranKapisi>
     </Suspense>
   );
 }

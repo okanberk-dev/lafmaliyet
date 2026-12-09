@@ -1,6 +1,7 @@
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/misc";
 import { BRANCH_PARAM } from "@/lib/branches";
+import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ekranTipteAcik, type SubeTipi } from "@/lib/sube-tipi";
 
 /**
@@ -9,7 +10,8 @@ import { ekranTipteAcik, type SubeTipi } from "@/lib/sube-tipi";
  * (yönetici, şubesiz personel) o şubeyi tek dokunuşla seçer: düğme sayfanın adresini `?sube=` ile açar, seçici çereze
  * benimsetir (branch-picker.tsx). Kilitli personele düğme yok. Hiçbir şubede açık değilse yöneticiye Şubeler'in yolu.
  * Ekran o şubenin tipinde kapalıysa (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR: yabancı kafe şubesinde kayıtlı yemek
- * kartı, perakende şubede kafe ekranı) şube listede yok: hiçbir düğme kapalı ekrana götürmez.
+ * kartı, perakende şubede kafe ekranı) ya da şubenin para biriminde kapalıysa (P3; src/lib/ekran-para.ts: biçimleyiciye
+ * geçmemiş ekran Türk lirası olmayan şubede) şube listede yok: hiçbir düğme kapalı ekrana götürmez.
  * Sunucu bileşeni; düğmeler bağlantıdır (44 px).
  */
 export function FeatureOff({
@@ -24,15 +26,15 @@ export function FeatureOff({
   title: string;
   /** Sayfanın adresi (düğme `?sube=` ile bunu açar) */
   path: string;
-  /** Özelliğin açık olduğu etkin şubeler; profili (ülke, iş türü) varsa ekranın tipte kapalı olduğu şube düşer */
-  on: readonly ({ id: string; name: string } & SubeTipi)[];
+  /** Özelliğin açık olduğu etkin şubeler; profili (ülke, iş türü, para birimi) varsa ekranın tipte ya da para biriminde kapalı olduğu şube düşer */
+  on: readonly ({ id: string; name: string; currency?: string | null } & SubeTipi)[];
   /** Şubesine kilitli personel: başka şubeyi seçemez */
   locked: boolean;
   admin: boolean;
   /** Hiçbir şubede açık değilken açıklama (şube tipine bağlı ekran, KP-10: "Kafe şubelerinde kullanılır."); yoksa özelliğin metni */
   emptyText?: string;
 }) {
-  const acik = on.filter((b) => ekranTipteAcik(path, b));
+  const acik = on.filter((b) => ekranTipteAcik(path, b) && ekranParadaAcik(path, b.currency));
   const names = acik.map((b) => b.name).join(", ");
   const description = acik.length
     ? `${names} ${acik.length > 1 ? "şubelerinde" : "şubesinde"} açık.${locked ? "" : " O şubeyi seçince burada görünür."}`
