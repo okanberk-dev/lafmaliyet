@@ -1,13 +1,15 @@
 {
- "sha256": "2a421273ef704da31459ec8a0430d0098e876a32707d3899b0c233645bdf6308",
+ "sha256": "5cc50455340c242907d0d39ccfc7729e7ff1a20a244aab3deb33ac337c78b623",
  "farklar": [
   ".hepsi.2.ciro: 104256.11 → 882033.11",
   ".hepsi.2.netCiro: 94778.28181818181 → 801848.2818181817",
   ".hepsi.2.toplamNetCiro: 94778.28181818181 → 801848.2818181817",
-  ".hepsi.2.gider: 552062.2535840312 → 563668.1962904225",
+  ".hepsi.2.gider: 552062.2535840312 → 815073.1736433635",
   ".hepsi.2.malMaliyeti: 13461.366609603167 → 25067.309315994382",
   ".hepsi.2.alinan: 281160.3 → 1058937.3",
-  ".hepsi.2.kar: -457283.97176584945 → 238180.08552775928",
+  ".hepsi.2.kar: -457283.97176584945 → -13224.891825181781",
+  ".hepsi.2.bolumler.personel: 231409.3871813726 → 482814.3645343137",
+  ".hepsi.2.subeKirilimi.nairobi: undefined → 251404.97735294123",
   ".hepsi.2.posNet.net: 94778.28181818181 → 801848.2818181817",
   ".hepsi.2.posNet.vat: 9477.828181818186 → 80184.82818181824",
   ".hepsi.2.hucreler.6.1.value: 93244.04 → 871021.04",
@@ -16,6 +18,11 @@
   ".hepsi.2.hucreler.8.1.computed: 281160.3 → 1058937.3",
   ".hepsi.2.hucreler.9.1.value: 95526234.0833904 → 96292405.14068401",
   ".hepsi.2.hucreler.9.1.computed: 95526234.0833904 → 96292405.14068401",
+  ".hepsi.2.hucreler.10.1.value: 147255.89166666666 → 328737.19166666665",
+  ".hepsi.2.hucreler.10.1.computed: 147255.89166666666 → 328737.19166666665",
+  ".hepsi.2.hucreler.11.1.value: 56736.82884803924 → 126660.5062009804",
+  ".hepsi.2.hucreler.11.1.computed: 56736.82884803924 → 126660.5062009804",
+  ".hepsi.2.hucreler.11.1.info: …Bu ay: çalışanların SGK + işsizlik kesintisi 25.986 ₺, işveren SGK + işsizlik 30.750 ₺, yemek / yol / prim 0 ₺. Her kişi kendi şubesini… → …Bu ay: çalışanların SGK + işsizlik kesintisi 58.012 ₺, işveren SGK + işsizlik 68.648 ₺, yemek / yol / prim 0 ₺. Her kişi kendi şubesini…",
   ".hepsi.2.hucreler.40.1.info: …Kart payı %98,8: kasa raporlarından kart ÷ Z toplamı (yemek kartı %1,2 hariç).… → …Kart payı %10,7: kasa raporlarından kart ÷ Z toplamı (yemek kartı %10,6 hariç).…"
  ]
 }

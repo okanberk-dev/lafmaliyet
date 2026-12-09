@@ -1,7 +1,8 @@
 {
- "sha256": "e751ea8edad25a4f310f26c85a933d7296469459aecb5e7b1def470f775c899f",
+ "sha256": "42165cbd2ca9ff03dc484bcff71d741170ebeb1bbc0fca462f6cc9c895794ced",
  "farklar": [
   ".hepsi.bugun.branchNames: 2 öğe → 3 öğe",
+  ".hepsi.genelBakis.items: 2 öğe → 4 öğe",
   ".hepsi.genelBakis.branchNames: 2 öğe → 3 öğe"
  ]
 }

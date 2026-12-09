@@ -193,8 +193,9 @@ async function kurIc(serverUrl: string, dbName: string, kenya: KenyaDurumu): Pro
 }
 
 /**
- * Kenya şubesinin işaretli verisi (777.777 KES): kasa raporu, AsilPOS günü, ürün satışları, ay satırı, gider ve kasadan
- * çıkan. Tuzla ve Marina'nın tohumuyla aynı günlerde (dün, evvelsi gün) ve ayda
+ * Kenya şubesinin işaretli verisi (777.777 KES): kasa raporu, AsilPOS günü, ürün satışları, ay satırı, gider, kasadan
+ * çıkan, zayi (777 adet), yatırım, personel (maaşı 777.777) ve avansı. Tuzla ve Marina'nın tohumuyla aynı günlerde (dün,
+ * evvelsi gün) ve ayda
  */
 async function kenyaVerisi(db: DB, seed: SubeTohum): Promise<void> {
   const T = KENYA_TUTAR;
@@ -218,6 +219,11 @@ async function kenyaVerisi(db: DB, seed: SubeTohum): Promise<void> {
   await db.insert(s.posDailySales).values({ date: seed.d1, branchId: b, posName: "Nairobi Espresso", productId: prods[1].id, qty: 777, revenue: T });
   await db.insert(s.expenseEntries).values({ date: seed.d1, categoryId: cat, amount: T, description: "Nairobi gideri", branchId: b });
   await db.insert(s.cashOuts).values({ date: seed.d1, branchId: b, amount: T, kind: "harcama", store: "Nairobi Market", description: "Nairobi süt", docType: "fatura", receiptNo: "N-1", createdByName: "Nairobi Kasa" });
+  // Zayi (maliyeti reçeteden: 777 adet), yatırım, personel ve avansı (Tümü'ye karışan öteki tablolar)
+  await db.insert(s.wasteEntries).values({ date: seed.d1, branchId: b, kind: "zayi", productId: prods[1].id, name: "Nairobi Espresso", qty: 777, unit: "adet", reason: "Nairobi döküldü", createdByName: "Nairobi Kasa" });
+  await db.insert(s.investments).values({ name: "Nairobi yatırımı", amount: T, date: seed.d1, branchId: b });
+  const [st] = await db.insert(s.staff).values({ name: "Nairobi Kasiyer", netSalary: T, branchId: b, startMonth: seed.month }).returning({ id: s.staff.id });
+  await db.insert(s.staffAdvances).values({ staffId: st.id, date: seed.d1, kind: "avans", amount: T, note: "Nairobi avans", createdByName: "Ali Yönetici" });
 }
 
 /** Veritabanının saatiyle (DEFAULT now()) yazılan damgalar sabit ana; kimliği olan tabloda kimlik saniyesi eklenir */
@@ -277,7 +283,7 @@ export interface Cikti {
   /** Hangi madde (görev listesindeki numara) ve okuyan üretim fonksiyonu */
   ne: string;
   run: (o: Ortam) => Promise<unknown>;
-  /** Seçiciden bağımsız, işletme geneli okur (haftalık özet, sayım ilerlemesi, silme engelleri): "tuzla" anahtarı da firmanın çıktısıdır */
+  /** Seçiciden bağımsız, işletme geneli okur (haftalık özet, sayım ilerlemesi): "tuzla" anahtarı da firmanın çıktısıdır */
   firmaGeneli?: true;
 }
 
@@ -385,15 +391,14 @@ export const KATALOG: Cikti[] = [
   { ad: "sayim-ilerlemesi", firmaGeneli: true, ne: "8. countProgressByBranch (src/server/data/count-progress.ts): şube şube sayım ve açık şubeler", run: (o) => ucKapsam(o, async () => (await import("../../src/server/data/count-progress")).countProgressByBranch(o.ay)) },
   {
     ad: "silme-engelleri",
-    // dataMonths şube seçiminden bağımsız okur (withBranchScope "hepsi"): her kapsamda aynı
-    firmaGeneli: true,
-    ne: "8. staffDeleteBlockers ve fixedExpenseDeleteBlockers (src/server/actions/costs.ts dataMonths: kapanmış veri ayları)",
+    ne: "8. staffDeleteBlockers ve fixedExpenseDeleteBlockers (src/server/actions/costs.ts dataMonths: kapanmış veri ayları), sayfaların verdiği listeyle",
     run: (o) =>
       ucKapsam(o, async () => {
         const { staffDeleteBlockers, fixedExpenseDeleteBlockers } = await import("../../src/server/actions/costs");
-        const personel = (await o.db.select({ id: s.staff.id }).from(s.staff).orderBy(s.staff.id)).map((r) => r.id);
-        const sabit = (await o.db.select({ id: s.fixedExpenses.id }).from(s.fixedExpenses).orderBy(s.fixedExpenses.id)).map((r) => r.id);
-        return { personel: await staffDeleteBlockers(personel), sabitGider: await fixedExpenseDeleteBlockers(sabit) };
+        const { loadModel } = await import("../../src/server/data/dataset");
+        // Personel ve Giderler sayfası gibi: seçili kapsamın modelindeki kişiler ve sabit giderler (dataMonths ise firma geneli)
+        const m = await loadModel();
+        return { personel: await staffDeleteBlockers(m.staffList.map((x) => x.id)), sabitGider: await fixedExpenseDeleteBlockers(m.fixedList.map((f) => f.id)) };
       }),
   },
   // 7. Zil: sabah ve akşam, yönetici; akşam şubesiz personel ve şube personeli
