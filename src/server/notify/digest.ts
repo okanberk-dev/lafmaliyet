@@ -4,20 +4,31 @@ import { createHash } from "node:crypto";
 
 import { and, asc, desc, eq, gt, inArray, isNull, like, or } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, toplamaSubeleri, yabanciKasalar } from "@/lib/branches";
 import { latestSalesMonth } from "@/lib/calc/insights";
 import { priceLoss } from "@/lib/calc/price-loss";
 import { cariHints, upcomingWithCari } from "@/lib/cari/upcoming";
 import { digestItemBranch, scopeUpcoming, type InvoiceBranchRef } from "@/lib/upcoming-scope";
 import { pendingCashOutSummary } from "@/lib/cash-outs";
-import { allDroppedSentence, digestGroups, digestItemInGroup, droppedListText, droppedLogSuffix, hasFirmDigestGroup, type DroppedRecipient } from "@/lib/notify-recipients";
+import {
+  allDroppedSentence,
+  digestForeignSkips,
+  digestGroups,
+  digestItemInGroup,
+  droppedListText,
+  droppedLogSuffix,
+  hasFirmDigestGroup,
+  paraAtlandiAnahtari,
+  paraAtlandiMetni,
+  type DroppedRecipient,
+} from "@/lib/notify-recipients";
 import { dueNotifications, todayTR, type UpcomingItem } from "@/lib/reminders";
 import { logActivity } from "@/server/actions/log";
 import { loadModel } from "@/server/data/dataset";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { pendingHoldSummary } from "@/server/data/price-holds";
 import { stockOnlyIds } from "@/server/data/stock-only-invoices";
-import { loadCashOutInvoiceState } from "@/server/data/cash-out-invoices";
+import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
 import { loadCariIndex, type CariIndex } from "@/server/data/cari";
 import { branchWhere, sharedShownFor, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -83,7 +94,7 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
         branchId: s.invoices.branchId,
         companyWide: s.invoices.companyWide,
       })
-      // para-kapsamı: P6 (e-posta): sabah özetinin fatura okuması, para birimine göre gruplama P6'nın işi
+      // para-kapsamı: faturanın şubesi yabancı para birimli şube olamaz (P3, src/lib/invoice-branch.ts); ödenmemiş faturalar Türk lirasıdır
       .from(s.invoices)
       .where(eq(s.invoices.unpaid, true)),
   );
@@ -170,13 +181,14 @@ export type CariUpcomingSummary = ReturnType<typeof cariSummary>;
 export type DigestResult =
   /** `boxes`: haber olan ek kutuların konu parçaları, parçası olmayanın adı (yalnız varsa; digest-extras.ts) */
   /** `partialError`: birden çok alıcı grubundan biri gidemedi (öbürleri gitti); düşen grubun içeriği günlüğe yazılmadı */
-  | { status: "sent"; count: number; recipients: number; invoices?: number; prices?: number; syncError?: boolean; system?: number; holds?: number; boxes?: string[]; partialError?: string }
+  /** `paraAtlandi`: yabancı para birimli şubenin payı atlanıp bildirim günlüğüne yazılan alıcı sayısı (P6; yalnız varsa) */
+  | { status: "sent"; count: number; recipients: number; invoices?: number; prices?: number; syncError?: boolean; system?: number; holds?: number; boxes?: string[]; partialError?: string; paraAtlandi?: number }
   /**
    * `off`: neden gitmedi. "disabled" e-posta kapalı, "nokey" Resend kurulmamış (gönderilecek bir şey olsa da gitmezdi);
    * "norecipient" gönderilecek bir şey vardı ama etkin bildirim adresi yok. Yoksa gönderilecek yeni bir şey yoktu.
    * `blocked`: etkin adresler vardı ama hepsi personel ya da pasif hesabın (droppedListText; Günlük işler nedeni yazar)
    */
-  | { status: "skipped"; reason: string; off?: "disabled" | "nokey" | "norecipient"; blocked?: string }
+  | { status: "skipped"; reason: string; off?: "disabled" | "nokey" | "norecipient"; blocked?: string; paraAtlandi?: number }
   | { status: "error"; error: string };
 
 /** Paraşüt bölümünün anahtarı: her gönderimde yeni satır; "son gönderimden bu yana" buna göre bulunur */
@@ -222,12 +234,12 @@ export async function loadDigestInvoices(): Promise<DigestInvoiceLoad> {
         branchId: s.invoices.branchId,
         companyWide: s.invoices.companyWide,
       })
-      // para-kapsamı: P6 (e-posta): sabah özetinin fatura okuması
+      // para-kapsamı: faturanın şubesi yabancı para birimli şube olamaz (P3); Paraşüt faturaları Türk lirasıdır
       .from(s.invoices)
       .where(and(eq(s.invoices.origin, "parasut"), gt(s.invoices.createdAt, since)))
       .orderBy(desc(s.invoices.date), desc(s.invoices.id)),
     // Kontrol bekleyenler: şubesiyle (şubeye bağlı alıcı grubu yalnız kendi faturalarını sayar)
-    // para-kapsamı: P6 (e-posta): sabah özetinin fatura okuması
+    // para-kapsamı: faturanın şubesi yabancı para birimli şube olamaz (P3)
     db.select({ id: s.invoices.id, branchId: s.invoices.branchId, companyWide: s.invoices.companyWide }).from(s.invoices).where(eq(s.invoices.needsReview, true)),
     // Tedarikçi geçmişi (tek tedarikçi, elle) günlük eşitlemenin sağlığına sayılmaz; hesap başına son çalışma, hatalı önce
     latestParasutRun(db).then((r) => (r ? [r] : [])),
@@ -291,6 +303,17 @@ type CashOutState = Awaited<ReturnType<typeof loadCashOutInvoiceState>>;
  * kasadan faturalı alımlar kasanın şubesinin (eşleştirme bütün şubelerle yapıldı; yalnız gösterim süzülür). Bütün
  * şubelerin grubunda (boş) olduğu gibi. Sabah e-postası ve önizlemesi
  */
+/**
+ * Fatura bölümünün kasadan faturalı alımları ana para birimindeki kasalarınkiler (P6): eşleştirme bütün şubelerle yapıldı
+ * (loadCashOutInvoiceState), yabancı para birimli şubenin alımı firmaya giden e-postaya ve önizlemeye girmez (P4
+ * scopeCashOutInvoiceState). Yabancı şube yokken yükleme olduğu gibi döner (aynı nesne)
+ */
+export function digestInvoicesInMainCurrency<L extends Pick<DigestInvoiceLoad, "invoices" | "cashOutState">>(load: L, branches: readonly BranchRow[]): L {
+  const cashOutState = scopeCashOutInvoiceState(load.cashOutState, ALL_BRANCHES, branches);
+  if (cashOutState === load.cashOutState) return load;
+  return { ...load, cashOutState, invoices: { ...load.invoices, cashOuts: cashOutPartOf(cashOutState) } };
+}
+
 export function groupDigestInvoices(load: Pick<DigestInvoiceLoad, "invoices" | "cashOutState" | "refs">, branchIds: readonly string[], hasFirmGroup = true): DigestInvoices {
   const { invoices, cashOutState, refs } = load;
   if (!branchIds.length) return invoices;
@@ -379,8 +402,8 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   const sent = due.length ? await db.select({ key: s.notificationLog.key }).from(s.notificationLog).where(inArray(s.notificationLog.key, due.map((d) => d.key))) : [];
   const sentKeys = new Set(sent.map((r) => r.key));
   const fresh = due.filter((d) => !sentKeys.has(d.key));
-  const invoiceLoad = await loadDigestInvoices();
-  const { invoices, failedRunKey, sinceKey } = invoiceLoad;
+  const invoiceLoadAll = await loadDigestInvoices();
+  const { failedRunKey, sinceKey } = invoiceLoadAll;
   const prices = await loadDigestPrices().catch((e) => {
     console.error("Sabah e-postası zam bölümü", e);
     return null;
@@ -393,9 +416,6 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
       })
     : [];
   const extras = await extrasP;
-  // Kontrol bekleyen ve eski onay bekleyen sayısı tek başına her gün e-posta göndermez; yeni fatura, hata ya da yeni
-  // onaya düşen fiyat varsa bölümde yer alır. Ek kutulardan yalnız haber olanlar (tahmin değil) e-postayı gönderir
-  const invoiceNews = invoiceNewsOf(invoices);
 
   // Alıcı grupları (şube kapsamı C P1-11): şubesi seçilmemiş adresler bugünkü tek e-postayı alır; şubeye bağlı adresler o
   // şubenin başlığıyla ayrı e-posta (şubenin ve işletme genelinin ödemeleri, şubenin kontrol listeleri, onay bekleyen
@@ -403,8 +423,17 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   // kurulur: bir grubun günlüğe yazdığı anahtar ("kontrol:<gün>") öbür grubun kutusunu düşürmesin. Şube grubunun
   // kutuları yalnız okunur (önizleme gibi)
   const [recipientRows, branchRows] = await Promise.all([activeDigestRecipients(db), listBranches(db)]);
-  // para-kapsamı: P6 (e-posta): sabah özetinin alıcı grupları para birimine göre bölünecek, yabancı şubenin alıcısı sessizce düşmez
-  const tills = tillBranches(branchRows);
+  // Para birimi (P6; docs/BILDIRIMLER.md › Başka para birimli şubenin alıcısı): gruplar ve "bütün şubeler" ölçüsü ana para
+  // birimindeki kasalarla; yabancı para birimli kasaya bağlı alıcının o şubenin payı henüz verilmez, bildirim günlüğüne
+  // yazılır (sessizce düşmez). Kasadan faturalı alımlar da ana para birimindeki kasalarınki. Yabancı şube yokken bugünkü gibi
+  const tills = toplamaSubeleri(branchRows);
+  const foreignSkips = digestForeignSkips(recipientRows, tills, yabanciKasalar(branchRows));
+  const invoiceLoad = digestInvoicesInMainCurrency(invoiceLoadAll, branchRows);
+  const { invoices } = invoiceLoad;
+  // Kontrol bekleyen ve eski onay bekleyen sayısı tek başına her gün e-posta göndermez; yeni fatura, hata ya da yeni
+  // onaya düşen fiyat varsa bölümde yer alır. Ek kutulardan yalnız haber olanlar (tahmin değil) e-postayı gönderir
+  const invoiceNews = invoiceNewsOf(invoices);
+  if (foreignSkips.length) await logForeignSkips(today, foreignSkips, branchRows);
   const reminderBranch = new Map(reminders.map((r) => [r.id, r.branchId ?? null]));
   // Kalemin şubesi: hatırlatıcının ve şubeye seçilmiş faturanın (şube ayrımı parça 4); işletme geneli, şubesi seçilmemiş
   // fatura ve faturasız borç her gruba gider
@@ -520,6 +549,8 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   if (logRows.length) await db.insert(s.notificationLog).values(logRows).onConflictDoNothing();
   if (!recipients) {
     if (error) return { status: "error", error };
+    // Adreslerin hepsi yabancı para birimli şubeye bağlı: "adres yok" denmez, neden söylenir (günlükte de yazılı)
+    if (!allDropped.length && foreignSkips.length) return { status: "skipped", reason: FOREIGN_ONLY_REASON, off: "norecipient", paraAtlandi: foreignSkips.length };
     if (!allDropped.length) return { status: "skipped", reason: "Etkin bildirim adresi yok.", off: "norecipient" };
     return { status: "skipped", reason: allDroppedSentence("Etkin bildirim adreslerinin", allDropped), off: "norecipient", blocked: droppedListText(allDropped) };
   }
@@ -535,7 +566,33 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
     ...(boxes.size ? { boxes: [...boxes] } : {}),
     // Bir grubun e-postası düştü (öbürleri gitti): Günlük işler ve "Şimdi gönder" bunu hata olarak söyler
     ...(error ? { partialError: error } : {}),
+    // Yabancı para birimli şubenin payı atlanan alıcı sayısı (P6; bildirim günlüğünde)
+    ...(foreignSkips.length ? { paraAtlandi: foreignSkips.length } : {}),
   };
+}
+
+/** Bütün adresler yabancı para birimli şubeye bağlıyken gönderimin nedeni (P6) */
+export const FOREIGN_ONLY_REASON = "Bildirim adreslerinin şubeleri başka para biriminde: sabah özeti o şubeler için henüz verilmiyor (bildirim günlüğünde).";
+
+/**
+ * Yabancı para birimli şubenin payı atlanan alıcılar bildirim günlüğüne (Ödemeler › Son gönderimler; tek şubeye bağlıysa o
+ * şubenin kaydı): günde ve alıcı başına bir satır, aynı gün ikinci gönderimde yinelenmez (tekil anahtar). E-posta
+ * gönderilmediği için satır `ok: false`, metni nedendir; işlem geçmişine de yeni satır sayısıyla bir kez yazılır
+ */
+async function logForeignSkips(today: string, skips: readonly { email: string; branchIds: string[]; only: boolean }[], branches: readonly BranchRow[]): Promise<void> {
+  const rows = skips.map((k) => ({
+    key: paraAtlandiAnahtari(today, k.email),
+    subject: "Sabah özeti",
+    recipients: k.email,
+    ok: false,
+    error: paraAtlandiMetni(
+      k.branchIds.map((id) => branches.find((b) => b.id === id) ?? { name: id, currency: null }),
+      k.only,
+    ),
+    branchId: k.branchIds.length === 1 ? k.branchIds[0] : null,
+  }));
+  const added = await getDb().insert(s.notificationLog).values(rows).onConflictDoNothing().returning({ id: s.notificationLog.id });
+  if (added.length) await logActivity(null, "Sabah e-postası", `${added.length} adres atlandı (şube başka para biriminde, özet henüz desteklenmiyor)`);
 }
 
 /**

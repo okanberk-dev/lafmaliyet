@@ -4,7 +4,8 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { ALL_BRANCHES, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches, toplamaSubeleri } from "@/lib/branches";
+import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { foldName, paidFixedRatesOf } from "@/lib/cash-plan";
 import { dateTR, monthLabel, tl } from "@/lib/format";
 import {
@@ -44,7 +45,7 @@ import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { isProductionRuntime, loadEmailProblems } from "@/server/jobs/alerts";
-import { groupDigestInvoices, invoiceNewsOf, loadDigestInvoices, loadDigestPrices, loadUpcoming, renderDigest, runReminderDigest, sendTestEmail } from "@/server/notify/digest";
+import { digestInvoicesInMainCurrency, groupDigestInvoices, invoiceNewsOf, loadDigestInvoices, loadDigestPrices, loadUpcoming, renderDigest, runReminderDigest, sendTestEmail } from "@/server/notify/digest";
 import { loadDigestExtras } from "@/server/notify/digest-extras";
 import { activeDigestRecipients, blockedAccounts } from "@/server/notify/recipients";
 import { loadNotifySettings, saveNotifySettings, type NotifySettings } from "@/server/notify/settings";
@@ -581,7 +582,9 @@ export async function setRecipientActive(id: number, active: boolean) {
 
 /**
  * Bildirim adresinin şubeleri (şube kapsamı C P1-11; docs/BILDIRIMLER.md › Sabah e-postası): boş = bütün şubeler. Şubeler
- * kasası olan etkin şubeler olmalı; bütün kasalar seçildiyse boş yazılır (bütün şubeler, tek e-posta)
+ * kasası olan etkin şubeler olmalı; bütün kasalar seçildiyse boş yazılır (bütün şubeler, tek e-posta). "Bütün kasalar"
+ * ana para birimindeki kasalardır (P6, sabah özetinin gruplamasıyla aynı); başka para birimli şube seçildiyse liste
+ * olduğu gibi kalır (o şubenin payı bildirim günlüğüne yazılır, boş liste onu sessizce düşürürdü)
  */
 export async function setRecipientBranches(id: number, branchIds: string[]) {
   return attempt(async () => {
@@ -591,7 +594,8 @@ export async function setRecipientBranches(id: number, branchIds: string[]) {
     const tills = tillBranches(await listBranches());
     const unknown = wanted.find((b) => !tills.some((t) => t.id === b));
     if (unknown) throw new UserError("Şube bulunamadı ya da kapalı (sayfayı yenileyin)");
-    const ids = tills.every((t) => wanted.includes(t.id)) ? [] : tills.filter((t) => wanted.includes(t.id)).map((t) => t.id);
+    const ana = toplamaSubeleri(tills);
+    const ids = ana.every((t) => wanted.includes(t.id)) && wanted.every((b) => ana.some((t) => t.id === b)) ? [] : tills.filter((t) => wanted.includes(t.id)).map((t) => t.id);
     const [r] = await getDb().update(s.notificationRecipients).set({ branchIds: ids }).where(eq(s.notificationRecipients.id, rid)).returning({ email: s.notificationRecipients.email });
     if (!r) throw new UserError("Adres bulunamadı (sayfayı yenileyin)");
     const names = ids.map((b) => tills.find((t) => t.id === b)?.name ?? b);
@@ -656,17 +660,22 @@ export async function previewDigest() {
   return attempt(async () => {
     await requireAdmin();
     const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-    const group = digestPreviewGroup(scope, tillBranches(branches));
+    // Başka para birimli şube seçiliyken önizleme yok (P6; gönderim de o şubenin payını vermez, günlüğe yazar)
+    const kapali = yabanciKapsamKapali("eposta:sabah-ozeti", scope, branches);
+    if (kapali) throw new UserError(kapali);
+    // Gruplar gönderimle aynı kuralla: ana para birimindeki kasalar (P6; runReminderDigest)
+    const tills = toplamaSubeleri(branches);
+    const group = digestPreviewGroup(scope, tills);
     // Firmaya giden alıcı grubu yoksa şubesiz kalemler şube gruplarına gider (gönderimle aynı kural: runReminderDigest)
-    const hasFirmGroup = hasFirmDigestGroup(digestGroups(await activeDigestRecipients(), tillBranches(branches)));
+    const hasFirmGroup = hasFirmDigestGroup(digestGroups(await activeDigestRecipients(), tills));
     // Gerçek gönderim gibi "Tümü"yle okur, şubenin grubu gönderimin kuralıyla süzülür (runReminderDigest): önceden Marina
     // seçiliyken önizlemenin zam tutarı ve ek kutuları Marina'nın görünümünden hesaplanıyordu (denetim 21 Kasım #18)
     // şube-ayrımı: eposta.firma
-    return withBranchScope(ALL_BRANCHES, () => digestPreview(group ? { id: group.id, name: group.name } : null, hasFirmGroup));
+    return withBranchScope(ALL_BRANCHES, () => digestPreview(group ? { id: group.id, name: group.name } : null, hasFirmGroup, branches));
   });
 }
 
-async function digestPreview(group: { id: string; name: string } | null, hasFirmGroup = true) {
+async function digestPreview(group: { id: string; name: string } | null, hasFirmGroup: boolean, branches: Awaited<ReturnType<typeof listBranches>>) {
   // şube-ayrımı: eposta.firma
   const { today, items, reminders, invoiceBranches } = await loadUpcoming();
   // Şubenin grubu: şubenin ve işletme genelinin kalemleri (hatırlatıcının ve faturanın şubesi; digestItemInGroup)
@@ -683,7 +692,8 @@ async function digestPreview(group: { id: string; name: string } | null, hasFirm
           .where(inArray(s.notificationLog.key, due.map((d) => d.key)))
       : [],
     // Şubenin grubunun fatura bölümü: şubenin ve işletme genelinin faturaları, onay bekleyen fiyatları ve kasadan alımları
-    loadDigestInvoices().then((r) => ({ invoices: groupDigestInvoices(r, group ? [group.id] : [], hasFirmGroup) })),
+    // Kasadan faturalı alımlar ana para birimindeki kasalarınki (P6; gönderimle aynı)
+    loadDigestInvoices().then((r) => ({ invoices: groupDigestInvoices(digestInvoicesInMainCurrency(r, branches), group ? [group.id] : [], hasFirmGroup) })),
     loadDigestPrices().catch(() => null),
     isProductionRuntime() ? loadEmailProblems("digest").catch(() => []) : [],
     loadDigestExtras(today, group ? { preview: true, scope: group.id } : { preview: true }),
