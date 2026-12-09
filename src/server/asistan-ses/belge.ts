@@ -3,7 +3,8 @@ import { z } from "zod";
 import { errorTag } from "@/lib/assistant/error-tag";
 import type { OpCard } from "@/lib/assistant/ops";
 import { BELGE_GOVDE_EN_UZUN, BELGE_METINLERI, belgeDenemeFarkli, belgeDenemeNotu, belgeOnizlemesi, belgeTaslakGirdisi, type BelgeOkumasi, type BelgeOnizleme } from "@/lib/asistan-ses/belge";
-import { ALL_BRANCHES, tillBranches, type BranchRow, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, costBranchDefault, toplamaSubeleri, type BranchRow, type BranchScope } from "@/lib/branches";
+import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import type { createLimiter } from "@/server/auth/rate-limit";
 
 import { asistanSesAyariOku, type AsistanSesAyari } from "./bayrak";
@@ -27,8 +28,9 @@ import { oturumIzni } from "./oturum";
  * yönetici ve deneme şubesi) ve YALNIZ YÖNETİCİ (müdür ve öteki roller 403). Kişi başı dakikada `BELGE_SINIRI` istek.
  *
  * Şube (`belgeSubesi`): ekranın şubesi (tarayıcı panelin seçicisini gönderir, tanınmazsa çerezdeki seçim). "Tümü"de
- * panelin ortak kuralı (costBranchDefault, docs/SUBE.md › Yeni kaydın şubesi): tek etkin fiziksel şube varsa o; birden
- * çoksa kart hazırlanmaz (kayıt tek şubeye yazılır), önizleme yine gösterilir. Deneme modunda (oturum kapsamı tek şube)
+ * panelin ortak kuralı (costBranchDefault, docs/SUBE.md › Yeni kaydın şubesi), ana para birimindeki kasalarla (P6): tek
+ * kasa varsa o; birden çoksa kart hazırlanmaz (kayıt tek şubeye yazılır), önizleme yine gösterilir. Şube para birimi Türk
+ * lirası olmayan şubeyse önizleme de kart da yok (409, kapalı metin). Deneme modunda (oturum kapsamı tek şube)
  * kayıt yalnız deneme şubesine; ekranda başka şube seçiliyse kart hazırlanmaz.
  */
 
@@ -94,7 +96,8 @@ export type BelgeSubeKarari = { sube: BranchRow; not: string | null } | { sube: 
 
 /**
  * Kaydın şubesi: yalnız etkin fiziksel şube. Deneme modunda (oturum kapsamı tek şube) deneme şubesi; ekranda başka bir şube
- * seçiliyse ret. Değilse ekranın şubesi; "Tümü"de tek etkin fiziksel şube varsa o (tek şubeli kurulumda seçici çizilmez)
+ * seçiliyse ret. Değilse ekranın şubesi; "Tümü"de ana para birimindeki tek kasa varsa o (tek şubeli kurulumda seçici
+ * çizilmez; yabancı para birimli şube sayılmaz)
  */
 export function belgeSubesi(kapsam: "hepsi" | readonly string[], ekran: BranchScope, subeler: readonly BranchRow[]): BelgeSubeKarari {
   const fiziksel = (id: string) => subeler.find((b) => b.id === id && b.active && b.kind === "fiziksel") ?? null;
@@ -106,8 +109,12 @@ export function belgeSubesi(kapsam: "hepsi" | readonly string[], ekran: BranchSc
     return { sube: deneme, not: belgeDenemeNotu(deneme.name) };
   }
   if (ekran === ALL_BRANCHES) {
-    const kasalar = tillBranches(subeler);
-    return kasalar.length === 1 ? { sube: kasalar[0], not: null } : { sube: null, not: BELGE_METINLERI.subeSec };
+    // Kart tutar taşır (kasadan çıkan, harcama): "Tümü"nün tek şube kuralı ana para birimindeki kasalarla (P6;
+    // src/server/assistant-ops/resolve.ts › expenseBranch ile aynı). Yabancı para birimli şube "tek şube" sayılmaz
+    const kasalar = toplamaSubeleri(subeler);
+    const d = costBranchDefault(ALL_BRANCHES, kasalar);
+    const tek = "id" in d && d.id ? kasalar.find((b) => b.id === d.id) : undefined;
+    return tek ? { sube: tek, not: null } : { sube: null, not: BELGE_METINLERI.subeSec };
   }
   const secili = fiziksel(ekran);
   return secili ? { sube: secili, not: null } : { sube: null, not: BELGE_METINLERI.subeSec };
@@ -136,6 +143,10 @@ export async function belgeIstegi(req: Request, deps: BelgeDeps): Promise<Respon
     const fis = await deps.fis(ben.id, govde.fotoId);
     if (!fis.ok) return hata(409, fis.hata);
     const karar = belgeSubesi(izin.kapsam, await deps.ekranSubesi(govde.sube ?? null), subeler);
+    // Kaydın şubesi para birimi Türk lirası olmayan şubeyse (P6; src/lib/cikti-para.ts) önizleme de kart da yok: önizleme
+    // okunan tutarı Türk lirasıyla gösterirdi, kartın yazımını P3 zaten reddeder. Yanıt kapalı metin, tutar yok
+    const kapali = karar.sube ? yabanciKapsamKapali(govde.islem === "taslak" && govde.tur === "kasadan_cikan" ? "islem:kasadan_cikan_ekle" : "islem:harcama_ekle", karar.sube.id, subeler) : null;
+    if (kapali) return hata(409, kapali);
 
     if (govde.islem === "onizle") {
       const onizleme: BelgeOnizleme = belgeOnizlemesi({

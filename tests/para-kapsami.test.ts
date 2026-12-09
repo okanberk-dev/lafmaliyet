@@ -100,6 +100,7 @@ const READ_DIRS = [
   "src/server/assistant-ops",
   "src/server/muhasebe",
   "src/app/api/export",
+  "src/server/asistan-ses",
 ];
 const READ_FILES = ["src/server/staff-advances.ts", "src/server/closed-period.ts", "src/server/actions/costs.ts", "src/server/actions/notifications.ts"];
 const PARA_HELPER = /\b(paraBranchWhere|paraBranchWhereWithShared|currentParaBranchWhere)\(/;
@@ -258,6 +259,8 @@ export const TOPLAYAN_DOSYALAR = [
   "src/server/assistant-ops/resolve.ts",
   "src/app/api/export/route.ts",
   "src/server/muhasebe/paket.ts",
+  "src/server/asistan-ses/ek-okuyucular.ts",
+  "src/server/asistan-ses/belge.ts",
 ];
 
 const TOPLAMA_YASAK = [

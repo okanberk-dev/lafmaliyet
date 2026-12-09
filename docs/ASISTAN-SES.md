@@ -91,7 +91,10 @@ listesinde değildir. Bu kanalın araçlarında görünüm (şube / firma) girdi
 PEL-4'ün araçları bu kanala özeldir (`src/server/asistan-ses/ek-araclar.ts`, saf; okuyucuları `ek-okuyucular.ts`, panelin
 mevcut okuma işlevleri): panel asistanı ve Claude bağlantısı değişmedi. Kaçak raporu ve reçete yalnız yöneticiye (Kaçak ve
 Kayıp önleme ekranları müdüre kapalı; kişi bazında **kayıp önleme bu kanalda hiç yoktur**). "Tümü" kapsamında (yönetici)
-verilen şube aracın içinde çözülür; müdürde kapı adı şubenin kimliğine çevirir.
+verilen şube aracın içinde çözülür; müdürde kapı adı şubenin kimliğine çevirir. Tutar taşıyan araç başka para birimli
+şubede çalışmaz: kapı adın tutabileceği her şubeyi sorar, araç da çözdüğü şubeyi ikinci kez sorar (docs/SUBE.md › Ekran
+dışı çıktılar). Okuyucular "Tümü"de panelin para kuralına uyar: ürün cirosu yalnız Türk lirasıyla çalışan kasalardan,
+eldeki stok (miktar) bütün fiziksel şubelerden.
 
 | Araç | Ne okur (mevcut işlev) | Bu kanalda |
 | --- | --- | --- |
@@ -575,8 +578,10 @@ aynı bayrakla 404 döner. Görüşme açık olsun olmasın çalışır; site ge
   yazılmaz). Kartın süresi dolar, Vazgeç'e basılır ya da kart yapılamazsa önizlemenin düğmeleri geri gelir; aynı
   fotoğraftan yeni kart yeni okuma yapmaz (günlük okuma hakkı harcanmaz). Bağımlılıkları ajanın araç ucununkinden ayrı dosyada (`belge-varsayilan.ts`): ElevenLabs'in araçları onay kartına uzanmaz.
 - **Şube**: ekranın şubesi (panelin seçicisi). Kart yalnız etkin fiziksel şubeye. "Tümü" seçiliyken panelin ortak kuralı
-  (docs/SUBE.md › Yeni kaydın şubesi): tek etkin fiziksel şube varsa o (tek şubeli kurulumda seçici hiç çizilmez); birden
-  çoksa kart hazırlanmaz ("önce şubeyi seçin"), önizleme şubesiz görünür. Deneme modunda kayıt yalnız deneme şubesine
+  (docs/SUBE.md › Yeni kaydın şubesi), Türk lirasıyla çalışan kasalarla: tek kasa varsa o (tek şubeli kurulumda seçici hiç
+  çizilmez; başka para birimli şube sayılmaz); birden çoksa kart hazırlanmaz ("önce şubeyi seçin"), önizleme şubesiz
+  görünür. Şube başka para biriminde çalışıyorsa önizleme de kart da yok, kapalı metin döner (docs/SUBE.md › Ekran dışı
+  çıktılar). Deneme modunda kayıt yalnız deneme şubesine
   yazılır ve önizleme bunu söyler; ekranda başka bir şube seçiliyse kart hazırlanmaz ("deneme şubesini ya da Tümü'nü
   seçin"), deneme şubesi kasası olan etkin bir şube değilse ayrı ileti (Ayarlar › Asistan). Her şube kendi kasasına ve
   giderine yazar (Tuzla ve Marina ayrı denenir).
