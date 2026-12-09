@@ -442,7 +442,7 @@ export function paraBranchWhereWithShared(col: PgColumn, scope: BranchScope, bra
   return yabanciParaKapsami(scope, branches) ? eq(col, scope) : or(eq(col, scope), isNull(col));
 }
 
-/** İsteğin çerez kabına bağlı kütük (istek bitince kapla birlikte düşer) */
+/** Çerez kabına bağlı kütük (çizim geçişi ya da eylem bitince kapla birlikte düşer) */
 const kutukBellegi = new WeakMap<object, Promise<BranchRow[]>>();
 
 /** İsteğin çerez kabı; istek dışında (betik, arka plan işi, çerezsiz test) yok */
@@ -455,11 +455,17 @@ async function istekKabi(): Promise<object | null> {
 }
 
 /**
- * İstekteki şube kütüğü: istekte bir kez okunur, istek dışında her çağrıda. Para yardımcılarına kütük gereken yerler bunu
- * okur ki yabancı şube yokken (bugün) istek başına fazladan kütük okuması olmasın. React `cache` yetmez: yalnız sayfa
- * çiziminde tekilleştirir, zil gibi sunucu eylemlerinde ve rota işleyicilerinde her çağrıda okurdu. Bellek isteğin çerez
- * kabına bağlıdır (Next onu istek başına bir kez kurar: sayfa, eylem ve rota işleyicisinde aynı nesne). Şubeyi yazan eylem
- * yazdıktan sonra `kutukDegisti()` der: aynı istekteki yeniden çizim yeni kütüğü okur
+ * İstekteki şube kütüğü: çizim geçişi (ya da eylem, rota işleyicisi) başına bir kez okunur, istek dışında her çağrıda.
+ * Para yardımcılarına kütük gereken yerler bunu okur ki yabancı şube yokken (bugün) fazladan kütük okuması olmasın. React
+ * `cache` yetmez: yalnız sayfa çiziminde tekilleştirir, zil gibi sunucu eylemlerinde ve rota işleyicilerinde her çağrıda
+ * okurdu. Bellek `cookies()`'in verdiği çerez kabına bağlıdır; Next aynı istekte birden çok kap kurabilir, her kap kütüğü
+ * bir kez okur (fazladan okuma olur, bayat okuma olmaz):
+ * - belge isteğinde bazı sayfaları (Genel bakış, Nakit planı) çalışma anı ön getirmesi için ikinci kez çizer
+ *   (`prerender-runtime`, `RequestCookiesAdapter.fresh` ile yeni kap);
+ * - eylemin gövdesi `userspaceMutableCookies`'i görür; ardından gelen yeniden çizimden önce Next
+ *   `synchronizeMutableCookies` ile yeni kap kurar, yeniden çizim kütüğü baştan okur;
+ * - rota işleyicisinin gövdesi ile `after()` içi ayrı kaplardır.
+ * Şubeyi yazan eylem yazdıktan sonra `kutukDegisti()` der: eylemin kendi içinde yazımdan sonra okuyan yer yeni kütüğü görür
  */
 export async function currentBranches(): Promise<BranchRow[]> {
   const kap = await istekKabi();
@@ -474,7 +480,7 @@ export async function currentBranches(): Promise<BranchRow[]> {
   return kutuk;
 }
 
-/** Şube kütüğü yazıldı (açılış, düzenleme, silme): isteğin belleği boşalır */
+/** Şube kütüğü yazıldı (açılış, düzenleme, silme): eylemin çerez kabındaki bellek boşalır (yeniden çizimin kabı zaten yeni) */
 export async function kutukDegisti(): Promise<void> {
   const kap = await istekKabi();
   if (kap) kutukBellegi.delete(kap);
