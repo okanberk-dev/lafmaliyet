@@ -102,6 +102,39 @@ export function paraBirimiOf(ulke: string | null | undefined): ParaBirimi {
   return ulkeOf(ulke).paraBirimi;
 }
 
+// ---------------------------------------------------------------- Şube açılış kapısı (para birimi)
+
+/** Panelin ana para birimi: ekranlar, "Tümü" toplamları ve e-postalar bugün yalnız bunu gösterir */
+export const ANA_PARA_BIRIMI: ParaBirimi = "TRY";
+
+/**
+ * Yeni şube açılabilen ve var olan şubenin ülkesinin çevrilebildiği para birimleri. Bu bir AYAR DEĞİL, kod sabitidir:
+ * panel bugün iki para birimini ayıramaz. Etkin bir KES şubesi yalnız var olarak, tek kayıt girilmeden Tuzla ve
+ * Marina'nın çıktısını değiştirirdi ("Tümü" toplamı, sabah e-postasının alıcı grupları, zilin ve asistanın şube
+ * listeleri). KES'i bu listeye "Tümü" ayrımını (toplamaya yalnız ana para birimli şubeler girer) ve özet e-postası
+ * gruplamasını para birimine göre getiren PR ekler. Ülke, iş türü, sektör, özellik kataloğu ve kasa profili olduğu gibi
+ * durur; yalnız yeni şube yazımı kapalıdır (createBranch, updateBranch; tests/sube-tipi-db.test.ts)
+ */
+export const SUBE_ACILABILIR_PARA_BIRIMLERI: readonly ParaBirimi[] = [ANA_PARA_BIRIMI];
+
+/** Ülkede şube açılabilir mi: ülkenin para birimi açılabilir listede mi (tanınmayan ülke açılmaz) */
+export function subeAcilabilir(ulke: string | null | undefined): boolean {
+  return isUlke(ulke) && SUBE_ACILABILIR_PARA_BIRIMLERI.includes(ULKELER[ulke].paraBirimi);
+}
+
+/** Kapalı ülkenin sihirbazdaki tek satırlık nedeni ("Yakında" rozetiyle) */
+export const ULKE_YAKINDA_NEDENI = "Panel iki para birimini ayrı göstermeye hazır olunca açılır.";
+
+/** Kapalı ülkede şube açma denemesinin reddi (sunucu ve sihirbaz aynı cümleyi gösterir) */
+export function subeAcilamazMetni(ulke: Ulke): string {
+  return `${ULKELER[ulke].ad.tr} şubesi henüz açılamıyor: panel iki para birimini ayrı göstermeye hazır olunca açılacak.`;
+}
+
+/** Var olan şubenin ülkesini kapalı ülkeye çevirme denemesinin reddi */
+export function ulkeCevrilemezMetni(ulke: Ulke): string {
+  return `Şubenin ülkesi henüz ${ULKELER[ulke].ad.tr} yapılamıyor: panel iki para birimini ayrı göstermeye hazır olunca yapılabilecek.`;
+}
+
 // ---------------------------------------------------------------- İş türü ve sektör
 
 export type IsTuru = (typeof IS_TURLERI)[number];

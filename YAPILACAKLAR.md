@@ -37,7 +37,7 @@ bağlantı verilir, değilse DEVAM.md'ye yazılır.
   kararında, §5 soru 13).
 - **[Ladmin] Paraşüt kapalı ay kilidi: #411'den kalan küçük notlar** (KALANLAR §4 satır 3b).
 - **[İkisi] KP: Kenya perakende (Madame Coco).** Panelde dal `sube-tipi-sihirbazi` (göç 0127 provası bekliyor), sırada KP-10 ve
-  KP-9 (KALANLAR §1; plan kasa deposunda `docs/09-KENYA-PERAKENDE.md`).
+  KP-9; Kenya şubesi açılışı KP-9'u bekler (para birimi kapısı; KALANLAR §1; plan kasa deposunda `docs/09-KENYA-PERAKENDE.md`).
 - **[Ladmin] KP: ülkeye göre bordro:** yabancı şubenin çalışanı bugün Türkiye'nin SGK oranlarıyla hesaplanıyor
   ([docs/SUBE.md](docs/SUBE.md) › Şube tipine göre ekranlar).
 

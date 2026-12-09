@@ -25,6 +25,7 @@ import {
 import { type BranchRow, DEFAULT_BRANCHES } from "../src/lib/branches";
 import {
   acikSektorler,
+  ANA_PARA_BIRIMI,
   IS_TURLERI,
   KAFE_OZELLIK_IDS,
   kimlikZorunlu,
@@ -38,8 +39,12 @@ import {
   SEKTOR_BILGISI,
   sektorHatasi,
   siraliOzellikler,
+  SUBE_ACILABILIR_PARA_BIRIMLERI,
+  subeAcilabilir,
+  subeAcilamazMetni,
   subeninKatalogu,
   tipKatalogu,
+  ulkeCevrilemezMetni,
   ULKELER,
   varsayilanProfilde,
   yeniSubeOzellikleri,
@@ -78,6 +83,24 @@ test("ülke tablosu: TR TRY tr-TR kesir 2 dil tr, vergi yok; KE KES en-KE kesir 
   assert.equal(paraBirimiOf("KE"), "KES");
   assert.equal(paraBirimiOf(null), "TRY");
   assert.equal(paraBirimiOf("XX"), "TRY");
+});
+
+test("para birimi kapısı: şube yalnız ana para biriminde (TRY) açılır; Kenya (KES) yakında", () => {
+  // Bilerek yalnız TRY. KES'i bu listeye "Tümü" ayrımını (toplamaya yalnız ana para birimli şubeler) ve sabah
+  // e-postasının alıcı gruplamasını para birimine göre getiren PR ekler; o PR bu satırı da değiştirir. O güne dek etkin
+  // bir KES şubesi yalnız var olarak Tuzla ve Marina'nın "Tümü"sünü ve e-posta gruplarını değiştirirdi
+  assert.equal(ANA_PARA_BIRIMI, "TRY");
+  assert.deepEqual([...SUBE_ACILABILIR_PARA_BIRIMLERI], ["TRY"]);
+  assert.equal(subeAcilabilir("TR"), true);
+  assert.equal(subeAcilabilir("KE"), false);
+  assert.equal(subeAcilabilir("XX"), false, "tanınmayan ülke açılmaz");
+  assert.equal(subeAcilabilir(null), false);
+  // Ülke adı katalogdan; tek cümle, doğal Türkçe
+  assert.equal(subeAcilamazMetni("KE"), "Kenya şubesi henüz açılamıyor: panel iki para birimini ayrı göstermeye hazır olunca açılacak.");
+  assert.equal(ulkeCevrilemezMetni("KE"), "Şubenin ülkesi henüz Kenya yapılamıyor: panel iki para birimini ayrı göstermeye hazır olunca yapılabilecek.");
+  // Kapı yalnız yeni şube yazımını kapatır: ülke tablosu, katalog ve kasa profili Kenya'yı bugünkü gibi tanır
+  assert.equal(ULKELER.KE.paraBirimi, "KES");
+  assert.ok(yeniSubeOzellikleri("perakende", "ev_yasam", "KE").includes("mobilpara"), "Kenya kataloğunda M-Pesa");
 });
 
 test("iş türü ve sektör: kafe ve perakende; perakendede yalnız ev ve yaşam seçilebilir, market ve giyim yakında", () => {

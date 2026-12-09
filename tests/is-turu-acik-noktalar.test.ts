@@ -26,6 +26,7 @@ import { TILL_DEVICES, tillDeviceError, tillDevicesFor } from "../src/lib/branch
 import type { BranchRow } from "../src/lib/branches";
 import { adimHatalari, BOS_TASLAK, ozellikDegis, tipKatalogIds, tipSec, ulkeSec } from "../src/lib/sube-sihirbazi";
 import { tipKatalogu, yeniSubeOzellikleri } from "../src/lib/sube-tipi";
+import { kapiAcikken } from "./helpers/para-kapisi";
 
 const require = createRequire(import.meta.url);
 const stub = (id: string, exports: unknown) => {
@@ -89,22 +90,24 @@ test("yemek kartı: Türkiye'de kafe bugünkü gibi yemek kartıyla doğar; yaba
   assert.equal(featureChangeError({ ...ke, country: "TR" }, "yemek_karti", true, []), null);
 });
 
-test("sihirbaz: kafe Türkiye'de yemek kartıyla, Kenya'ya geçince düşer ve seçilemez; Türkiye'ye dönünce geri gelir", () => {
-  const kafeTr = tipSec(BOS_TASLAK, "kafe");
-  assert.deepEqual(kafeTr.ozellikler, ["yemek_karti"]);
-  assert.deepEqual(tipKatalogIds(kafeTr), ["karaoke", "siparis", "garson", "yemek_karti"]);
-  const kafeKe = ulkeSec(kafeTr, "KE");
-  assert.deepEqual(kafeKe.ozellikler, []);
-  assert.deepEqual(tipKatalogIds(kafeKe), ["karaoke", "siparis", "garson"]);
-  // Önce ülke, sonra tip: Kenya'da kafe yemek kartısız başlar
-  assert.deepEqual(tipSec(ulkeSec(BOS_TASLAK, "KE"), "kafe").ozellikler, []);
-  // Seçilemez: listede yok, elle eklenirse adım geçmez
-  assert.deepEqual(ozellikDegis(kafeKe, "yemek_karti", true).ozellikler, []);
-  assert.match(adimHatalari("ozellik", { ...kafeKe, ozellikler: ["yemek_karti"] }, [tuzla]).ozellik ?? "", /bu şube tipinde yok/);
-  // Türkiye'ye dönünce varsayılan geri gelir; garson gibi elle seçilen kalır
-  const geri = ulkeSec(ozellikDegis(kafeKe, "garson", true), "TR");
-  assert.deepEqual(geri.ozellikler, ["garson", "yemek_karti"]);
-});
+test("sihirbaz: kafe Türkiye'de yemek kartıyla, Kenya'ya geçince düşer ve seçilemez; Türkiye'ye dönünce geri gelir", () =>
+  // Kenya'nın kuralları para birimi kapısı açıkken sınanır (bugün kapı yalnız TRY; tests/helpers/para-kapisi.ts)
+  kapiAcikken(() => {
+    const kafeTr = tipSec(BOS_TASLAK, "kafe");
+    assert.deepEqual(kafeTr.ozellikler, ["yemek_karti"]);
+    assert.deepEqual(tipKatalogIds(kafeTr), ["karaoke", "siparis", "garson", "yemek_karti"]);
+    const kafeKe = ulkeSec(kafeTr, "KE");
+    assert.deepEqual(kafeKe.ozellikler, []);
+    assert.deepEqual(tipKatalogIds(kafeKe), ["karaoke", "siparis", "garson"]);
+    // Önce ülke, sonra tip: Kenya'da kafe yemek kartısız başlar
+    assert.deepEqual(tipSec(ulkeSec(BOS_TASLAK, "KE"), "kafe").ozellikler, []);
+    // Seçilemez: listede yok, elle eklenirse adım geçmez
+    assert.deepEqual(ozellikDegis(kafeKe, "yemek_karti", true).ozellikler, []);
+    assert.match(adimHatalari("ozellik", { ...kafeKe, ozellikler: ["yemek_karti"] }, [tuzla]).ozellik ?? "", /bu şube tipinde yok/);
+    // Türkiye'ye dönünce varsayılan geri gelir; garson gibi elle seçilen kalır
+    const geri = ulkeSec(ozellikDegis(kafeKe, "garson", true), "TR");
+    assert.deepEqual(geri.ozellikler, ["garson", "yemek_karti"]);
+  }));
 
 // ---------------------------------------------------------------- Kullanılmıyor kartının düğmeleri
 

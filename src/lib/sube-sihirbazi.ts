@@ -20,6 +20,8 @@ import { num } from "./format";
 import {
   ozellikBilgisi,
   ozellikSecimiHatasi,
+  subeAcilabilir,
+  subeAcilamazMetni,
   ulkeOf,
   VARSAYILAN_DIL,
   VARSAYILAN_ULKE,
@@ -48,6 +50,7 @@ export type AdimKimligi = (typeof SIHIRBAZ_ADIMLARI)[number]["id"];
 /** Alanların kimlikleri (eksik alan `reveal` ile kendi adımında odaklanır) */
 export const ALAN = {
   tip: "ss-tip",
+  ulke: "ss-ulke",
   ad: "ss-ad",
   kimlik: "ss-kimlik",
   acilis: "ss-acilis",
@@ -211,10 +214,11 @@ export function tipSec(t: Taslak, tip: TipSecimi): Taslak {
 
 /**
  * Ülke seçilir: dil ülkenin varsayılanına döner; ülkeye bağlı özellik (M-Pesa, yemek kartı) kataloğa göre eklenir ya da
- * düşer, öteki seçimler kalır. Aynı ülke yeniden seçilirse taslak değişmez
+ * düşer, öteki seçimler kalır. Aynı ülke yeniden seçilirse taslak değişmez. Para birimi açılabilir listede olmayan ülke
+ * ("Yakında"; src/lib/sube-tipi.ts SUBE_ACILABILIR_PARA_BIRIMLERI) seçilmez
  */
 export function ulkeSec(t: Taslak, ulke: Ulke): Taslak {
-  if (t.ulke === ulke) return t;
+  if (t.ulke === ulke || !subeAcilabilir(ulke)) return t;
   const once = new Set(varsayilanOzellikler(t.tip, t.ulke));
   const sonra = varsayilanOzellikler(t.tip, ulke);
   const katalog = new Set(tipKatalogIds({ ...t, ulke }));
@@ -285,6 +289,8 @@ export function adimHatalari(adim: AdimKimligi, t: Taslak, rows: readonly Branch
       break;
     }
     case "ulke":
+      // Kapalı ülke seçilemez (ulkeSec); taslak başka yoldan o ülkeyle gelse de adım geçmez, sunucu da reddeder
+      if (!subeAcilabilir(t.ulke)) h.ulke = subeAcilamazMetni(t.ulke);
       break;
     case "kimlik": {
       const ad = t.name.trim();
@@ -357,11 +363,12 @@ export function ilkHata(t: Taslak, rows: readonly BranchRow[]): { adim: AdimKiml
 }
 
 /**
- * Sunucunun reddi hangi alanın (aynı ad, aynı kimlik, kimlik bilgisi, sahip, e-posta, özellik); bilinmiyorsa null (yalnız
+ * Sunucunun reddi hangi alanın (ülke, aynı ad, aynı kimlik, kimlik bilgisi, sahip, e-posta, özellik); bilinmiyorsa null (yalnız
  * bildirim). Sahibin e-postasının reddi ("Sahibin e-posta adresi geçersiz") sahibin e-postasına, sahibin adı ve
  * "Franchise sahibinin adını yazın" sahibin adına, şubenin e-postası (biçim, kullanılan adres) kasa adımındaki e-postaya
  */
 export function sunucuHatasiAlani(error: string): AlanAdi | null {
+  if (/henüz açılamıyor|henüz .+ yapılamıyor/.test(error)) return "ulke";
   if (/^Bu kimlikte|Şube kimliği/.test(error)) return "kimlik";
   if (/^Bu adda/.test(error)) return "ad";
   if (/işletme adı ve fiş başlığı/.test(error)) return "isletme";
