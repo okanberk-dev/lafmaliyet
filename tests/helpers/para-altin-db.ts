@@ -443,6 +443,48 @@ export const KATALOG: Cikti[] = [
       return out;
     },
   },
+  // 7. Zil, alt durum: Tuzla'nın dünkü raporunda sayım farkı (1.234 ₺ eksik), Marina'nın dünkü raporu yok. Tohumun
+  // raporları tam ve farksız: kasa farkı ve "Dünkü kasa raporu girilmedi" satırları (bell/kasa.ts cashNotifications; Tümü'de
+  // `many` listesiyle şube şube) yalnız burada oluşur. Değişiklik geçici: okumadan sonra raporlar eski hâline döner
+  // (sonraki çıktılar tohumun raporlarını okur)
+  {
+    ad: "zil-kasa-farki",
+    ne: "7. loadPanelNotifications: kasa farkı ve eksik rapor satırları (src/server/bell/kasa.ts), yönetici, sabah",
+    run: async (o) => {
+      const { loadPanelNotifications } = await import("../../src/server/actions/notifications");
+      const rapor = async (b: string) => {
+        const [r] = await o.db.select({ id: s.cashReports.id }).from(s.cashReports).where(and(eq(s.cashReports.date, o.seed.d1), eq(s.cashReports.branchId, b)));
+        assert.ok(r, `${b}: dünkü kasa raporu tohumda yok`);
+        return r.id;
+      };
+      const tuzla = await rapor("tuzla");
+      const marina = await rapor("marina");
+      // Ham SQL: updated_at ve revision değişmez (sürücünün $onUpdate'i yok); geri alma aynı sütunları eski değerine çeker
+      await o.db.execute(sql`update cash_reports set counted_cash = counted_cash - 1234, cash_diff = cash_diff - 1234 where id = ${tuzla}`);
+      await o.db.execute(sql`update cash_reports set date = '2020-01-01' where id = ${marina}`);
+      const out: Record<string, unknown> = {};
+      const oku = async (on: string) => {
+        for (const k of KAPSAMLAR) {
+          await girisYap(o, o.users.admin, k);
+          out[`${on}${k}`] = await loadPanelNotifications();
+        }
+      };
+      let asilposGunu = false;
+      try {
+        // Marina AsilPOS'ta: gün sonu geldi, rapor yok ("Dünkü kasa sayılmadı · Marina")
+        await oku("");
+        // AsilPOS günü de yok: "Dünkü kasa raporu girilmedi · Marina"
+        asilposGunu = (await o.db.execute(sql`update pos_day_reports set date = '2020-01-01' where date = ${o.seed.d1} and branch_id = 'marina' returning date`)).length > 0;
+        assert.ok(asilposGunu, "marina: dünkü AsilPOS günü tohumda yok");
+        await oku("girilmedi:");
+      } finally {
+        if (asilposGunu) await o.db.execute(sql`update pos_day_reports set date = ${o.seed.d1} where date = '2020-01-01' and branch_id = 'marina'`);
+        await o.db.execute(sql`update cash_reports set counted_cash = counted_cash + 1234, cash_diff = cash_diff + 1234 where id = ${tuzla}`);
+        await o.db.execute(sql`update cash_reports set date = ${o.seed.d1} where id = ${marina}`);
+      }
+      return out;
+    },
+  },
   // 4. MCP yanıtları: her araç, sube = tuzla, marina, hepsi
   {
     ad: "mcp-yanitlari",
