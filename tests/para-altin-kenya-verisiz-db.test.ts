@@ -6,7 +6,8 @@
 // Tuzla seçili ve Marina seçili hiçbir çıktı değişmez (denetlenir). Aşağıdaki liste "Tümü"de BUGÜN değişen çıktılardır:
 // BUGÜN YANLIŞ, P4/P6 düzeltecek. Düzelten PR o satırı siler; çıktı yeniden Türkiye altınıyla bayt bayt aynı olmak zorunda
 // kalır ve tests/fixtures/para-altin/kenya-verisiz/<ad>.json silinir. Listede olmayan her çıktı (motor, nakit planı, günlük
-// ciro, yöneticinin zili, muhasebe paketi, dışa aktarım, haftalık özet, gün sonu e-postaları) bugün de aynı kalır.
+// ciro, yöneticinin zili ve kasa farkı satırları, avanslar, silme engelleri, muhasebe paketi, dışa aktarım, haftalık özet,
+// sabah özetinin önizlemesi, gün sonu e-postaları) bugün de aynı kalır.
 // Denetimin kendisi: tests/helpers/para-altin-kenya.ts.
 //
 // PARA_KENYA_VERISIZ_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar).
