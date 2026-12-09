@@ -1,0 +1,235 @@
+// Ekranların para birimi kapısı (P3; src/lib/ekran-para.ts), gerçek Postgres'te. Kütüğe fikstürle para birimi KES olan
+// iki şube yazılır (bugün sihirbaz açtırmaz: src/lib/sube-tipi.ts SUBE_ACILABILIR_PARA_BIRIMLERI):
+// - kapı: Nairobi (KES perakende) ya da Mombasa (KES kafe) seçiliyken her "para" ekranının sunucu kapısı (tipKapisi)
+//   kapalı, kartı "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" der ve düğmeleri yalnız Tuzla'ya ve Marina'ya
+//   götürür; tipte de kapalı ekranda tipin metni gelir; her "parasiz" ekran açık (tipte kapalı değilse);
+// - Tuzla, Marina ve "Tümü": her ekranın kapısı açık, eylem kapısı serbest; veritabanından okunan kütükle menü KP-10'un
+//   altınıyla aynı;
+// - eylemler: tutar yazan eylem KES şubesinde (seçili ya da formun şubesi) para birimi metniyle reddedilir; aynı eylem
+//   Tuzla'da bu kapıya takılmaz.
+//
+// EKRAN_PARA_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
+// Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/ekran-para-db.test.ts
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { after, before, describe, test } from "node:test";
+
+import { eq } from "drizzle-orm";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import postgres from "postgres";
+import type { ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
+import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
+import { EKRAN_PARA_SINIFI, ekranParadaAcik, PARA_KAPALI_BASLIK, paraKapaliHatasiMetni } from "../src/lib/ekran-para";
+import { ekranTipteAcik, tipliEkran } from "../src/lib/sube-tipi";
+import * as s from "../src/server/db/schema";
+
+const SERVER_URL = process.env.EKRAN_PARA_TEST_DATABASE_URL;
+const DB_NAME = `lm_ekran_para_${process.pid}`;
+const SECRET = "ekran-para-testi-icin-en-az-otuz-iki-karakterlik-anahtar";
+const PASSWORD = "Ekran-Para-Testi-4821";
+
+class Jar {
+  values = new Map<string, string>();
+  get(name: string) {
+    const value = this.values.get(name);
+    return value === undefined ? undefined : { name, value };
+  }
+  set(name: string, value: string, opts: { maxAge?: number } = {}) {
+    if (opts.maxAge === 0 || value === "") this.values.delete(name);
+    else this.values.set(name, value);
+  }
+}
+
+/** Fikstür: para birimi KES olan iki şube (profil sütunları açıkça) */
+const KES = [
+  { id: "nairobi", name: "Nairobi", sortOrder: 5, features: ["barkod", "stok", "iade", "mobilpara"], country: "KE", currency: "KES", businessType: "perakende", sector: "ev_yasam", locale: "en" },
+  { id: "mombasa", name: "Mombasa", sortOrder: 6, features: ["karaoke", "siparis"], country: "KE", currency: "KES", businessType: "kafe", sector: null, locale: "en" },
+] as const;
+
+/** Kalıbın örnek adresi ([id] yerine örnek bölüm) */
+const adres = (kalip: string) => kalip.replace(/\[[^\]]+\]/g, "ornek");
+const metin = (n: ReactNode) => renderToStaticMarkup(n as never).replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
+
+describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL && "EKRAN_PARA_TEST_DATABASE_URL yok" }, () => {
+  let admin: postgres.Sql;
+  let db: import("../src/server/db").DB;
+  let dal: typeof import("../src/server/auth/dal");
+  let kapi: typeof import("../src/components/panel/tip-kapisi");
+  let ekran: typeof import("../src/server/ekran-tipi");
+  let branches: typeof import("../src/server/branches");
+  let cash: typeof import("../src/server/actions/cash-report");
+  let pnl: typeof import("../src/server/actions/pnl");
+  let aySonu: typeof import("../src/server/actions/ay-sonu");
+  let reminders: typeof import("../src/server/actions/reminders");
+  let jar = new Jar();
+  let adminId = 0;
+
+  before(async () => {
+    admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
+    await admin.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
+    await admin.unsafe(`CREATE DATABASE ${DB_NAME}`);
+    const url = new URL(SERVER_URL!);
+    url.pathname = `/${DB_NAME}`;
+    Object.assign(process.env, { DATABASE_URL: url.href, AUTH_SECRET: SECRET, ADMIN_2FA_OPTIONAL: "1" });
+    delete process.env.RESEND_API_KEY;
+    const require = createRequire(import.meta.url);
+    const stub = (id: string, exports: unknown) => {
+      const p = require.resolve(id);
+      require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
+    };
+    stub("server-only", {});
+    stub("next/headers", { cookies: async () => jar, headers: async () => new Headers({ "next-action": "test" }) });
+    stub("next/navigation", {
+      useRouter: () => ({ push() {}, replace() {}, refresh() {}, prefetch() {}, back() {} }),
+      usePathname: () => "/panel",
+      useSearchParams: () => new URLSearchParams(""),
+      redirect: (to: string) => {
+        throw Object.assign(new Error("NEXT_REDIRECT"), { to });
+      },
+      notFound: () => {
+        throw new Error("NEXT_NOT_FOUND");
+      },
+      unstable_rethrow: (e: unknown) => {
+        if ((e as Error)?.message === "NEXT_REDIRECT" || (e as Error)?.message === "NEXT_NOT_FOUND") throw e;
+      },
+    });
+    stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {}, updateTag: () => {}, cacheTag: () => {}, cacheLife: () => {} });
+    const nextServer = require("next/server") as typeof import("next/server");
+    stub("next/server", { ...nextServer, connection: async () => {}, after: () => {} });
+    db = (await import("../src/server/db")).getDb();
+    await migrate(db, { migrationsFolder: "drizzle" });
+    for (const b of DEFAULT_BRANCHES) await db.insert(s.branches).values({ ...b, active: true }).onConflictDoUpdate({ target: s.branches.id, set: { active: true } });
+    for (const b of KES) await db.insert(s.branches).values({ ...b, features: [...b.features], kind: "fiziksel", posSource: "asilpos", active: true });
+    const { hashPassword } = await import("../src/server/auth/password");
+    const [a] = await db.insert(s.users).values({ name: "Yönetici", email: "yonetici@ornek.com", role: "admin", passwordHash: await hashPassword(PASSWORD) }).returning({ id: s.users.id });
+    adminId = a.id;
+    dal = await import("../src/server/auth/dal");
+    kapi = await import("../src/components/panel/tip-kapisi");
+    ekran = await import("../src/server/ekran-tipi");
+    branches = await import("../src/server/branches");
+    cash = await import("../src/server/actions/cash-report");
+    pnl = await import("../src/server/actions/pnl");
+    aySonu = await import("../src/server/actions/ay-sonu");
+    reminders = await import("../src/server/actions/reminders");
+  });
+
+  after(async () => {
+    await db?.$client.end();
+    await admin?.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
+    await admin?.end();
+  });
+
+  const oturum = async (sube: string | null) => {
+    jar = new Jar();
+    const [u] = await db.select().from(s.users).where(eq(s.users.id, adminId));
+    await dal.startSession(u);
+    if (sube) jar.set(BRANCH_COOKIE, sube);
+  };
+  const hata = (r: { ok: boolean; error?: string }) => (r.ok ? null : (r.error ?? ""));
+
+  test("kapı: KES şubesinde para ekranı kapalı (tipin metni önce), parasız ekran açık; düğmeler yalnız Türkiye şubelerine", async () => {
+    const kutuk = (await branches.listBranches()) as BranchRow[];
+    for (const sube of ["nairobi", "mombasa"]) {
+      await oturum(sube);
+      const tip = kapsamSubeTipi(sube, kutuk);
+      assert.equal(kapsamParaBirimi(sube, kutuk), "KES", `${sube}: kütükten para birimi`);
+      for (const [kalip, k] of Object.entries(EKRAN_PARA_SINIFI)) {
+        const yol = adres(kalip);
+        const kart = await kapi.tipKapisi(yol, { admin: true });
+        const tipteKapali = !!tipliEkran(yol) && !ekranTipteAcik(yol, tip);
+        if (k.sinif === "parasiz" && !tipteKapali) {
+          assert.equal(kart, null, `${sube} ${kalip}: parasız ekran açık`);
+          assert.equal(await ekran.ekranKapaliHatasi(yol), null, `${sube} ${kalip}: eylem kapısı serbest`);
+          continue;
+        }
+        assert.ok(kart, `${sube} ${kalip}: kapı kapalı`);
+        const html = metin(kart);
+        if (tipteKapali) {
+          assert.match(html, /bu şubede kullanılmıyor/, `${sube} ${kalip}: tipin metni önce`);
+          assert.equal(await ekran.ekranKapaliHatasi(yol), `${tipliEkran(yol)!.ad} bu şubede kullanılmıyor`);
+        } else {
+          assert.ok(html.includes(PARA_KAPALI_BASLIK), `${sube} ${kalip}: para biriminin metni`);
+          assert.equal(await ekran.ekranKapaliHatasi(yol), paraKapaliHatasiMetni(yol), `${sube} ${kalip}: eylem metni`);
+          assert.equal(await ekran.paraKapaliHatasi(yol), paraKapaliHatasiMetni(yol));
+        }
+        // Düğmeler yalnız ekranın açık olduğu şubelere: para ekranının kartında KES şubesi yok (parasız ama tipte kapalı
+        // ekranın kartı onu açık olan KES şubesine götürebilir: perakende Nairobi'de Tahmini stok → Mombasa)
+        if (k.sinif !== "parasiz") assert.doesNotMatch(html, /sube=nairobi|sube=mombasa/, `${sube} ${kalip}: KES şubesine düğme yok`);
+        for (const [, id] of html.matchAll(/sube=([a-z]+)/g)) {
+          const b = kutuk.find((x) => x.id === id)!;
+          assert.ok(ekranTipteAcik(yol, b) && ekranParadaAcik(yol, b.currency), `${sube} ${kalip}: ${id} düğmesi açık şubeye`);
+        }
+        if (!tipteKapali && !kalip.includes("komisyonlar")) assert.match(html, /sube=tuzla/, `${sube} ${kalip}: Tuzla'ya düğme`);
+      }
+    }
+  });
+
+  test("kapı: Tuzla, Marina ve Tümü'de her ekran açık, eylem kapısı serbest; menü KP-10'un altınıyla aynı", async () => {
+    const kutuk = (await branches.listBranches()) as BranchRow[];
+    for (const sube of ["tuzla", "marina", null]) {
+      await oturum(sube);
+      for (const kalip of Object.keys(EKRAN_PARA_SINIFI)) {
+        const yol = adres(kalip);
+        assert.equal(await kapi.tipKapisi(yol, { admin: true }), null, `${sube ?? "Tümü"} ${kalip}`);
+        assert.equal(await ekran.ekranKapaliHatasi(yol), null, `${sube ?? "Tümü"} ${kalip}: eylem`);
+        assert.equal(await ekran.paraKapaliHatasi(yol), null);
+      }
+      assert.equal(await ekran.seciliParaBirimi(), sube ? "TRY" : null);
+    }
+    // Menü: veritabanının kütüğüyle (KES şubeleri dahil) Tuzla, Marina ve Tümü'nün ağacı, paleti ve sekmeleri aynı
+    const { navTreeFor, paraAgaci, NAV_GROUPS, NAV_FOOTER, screenFeatureOn, SECTION_TABS, sectionTabsFor, bottomNavFor } = await import("../src/components/panel/nav");
+    const GOLDEN = JSON.parse(readFileSync(join(__dirname, "fixtures", "kp10-kafe-menu.golden.json"), "utf8"));
+    for (const scope of ["tuzla", "marina", ALL_BRANCHES]) {
+      for (const role of ["admin", "manager", "staff"] as const) {
+        const features = BRANCH_FEATURE_IDS.filter((f) => featureInScope(f, scope, kutuk));
+        const tip = kapsamSubeTipi(scope, kutuk);
+        const para = kapsamParaBirimi(scope, kutuk);
+        const allowed = (i: { roles: readonly string[]; href: string }) => i.roles.includes(role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para);
+        const tree = paraAgaci(navTreeFor(role, features, tip), para).map((x) => ({ id: x.id, label: x.label, href: x.href ?? null, children: x.children?.map((c) => ({ id: c.id, label: c.label, href: c.href })) ?? null }));
+        const beklenen = GOLDEN[`${scope}:${role}`];
+        assert.deepEqual(tree, beklenen.tree, `${scope}:${role} ağaç`);
+        assert.deepEqual([...NAV_GROUPS.flatMap((g) => g.items.filter(allowed)), ...NAV_FOOTER.filter(allowed)].map((i) => i.href), beklenen.palette, `${scope}:${role} palet`);
+        assert.deepEqual(
+          [false, true].map((assistant) => bottomNavFor(role, { assistant, features, tip, para }).map((i) => i.id + "|" + (i.href ?? ""))),
+          beklenen.bottom,
+          `${scope}:${role} alt menü`,
+        );
+        assert.deepEqual(
+          Object.fromEntries(Object.keys(SECTION_TABS).map((x) => [x, sectionTabsFor(x as keyof typeof SECTION_TABS, role, tip, para).map((t) => t.href)])),
+          beklenen.tabs,
+          `${scope}:${role} sekmeler`,
+        );
+      }
+    }
+  });
+
+  test("eylemler: tutar yazan eylem KES şubesinde reddedilir; Tuzla'da bu kapıya takılmaz", async () => {
+    const PARA = /para biriminde henüz kullanılamıyor$/;
+    // Formun şubesi KES: Tuzla seçiliyken de reddedilir
+    await oturum("tuzla");
+    assert.equal(hata(await cash.sendCashTestEmail("nairobi")), paraKapaliHatasiMetni("/panel/kasa"));
+    assert.equal(hata(await pnl.setMonthField("2026-11", "posRevenue", 1000, "nairobi")), paraKapaliHatasiMetni("/panel/gelir-gider"));
+    assert.equal(hata(await aySonu.saveProfitTarget({ scope: "mombasa", amount: 1000 })), paraKapaliHatasiMetni("/panel"));
+    // Seçili şube KES: işletme geneli ekranın eylemi de (Ödemeler)
+    await oturum("nairobi");
+    const hatirlatici = { id: null, title: "Kira", kind: "kira", amount: 1000, dueDate: "2026-12-20", repeat: "none", remindDaysBefore: 3, note: null, active: true } as never;
+    assert.equal(hata(await reminders.saveReminder(hatirlatici)), paraKapaliHatasiMetni("/panel/hatirlaticilar"));
+    assert.equal(hata(await pnl.setMonthField("2026-11", "posRevenue", 1000)), paraKapaliHatasiMetni("/panel/gelir-gider"));
+    // Açık gün sayısı tutar değil: kapı yok
+    assert.doesNotMatch(hata(await pnl.setMonthField("2026-11", "openDays", 26)) ?? "", PARA);
+    // Tuzla: aynı eylemler bu kapıya takılmaz (kendi doğrulamaları sürer)
+    await oturum("tuzla");
+    assert.doesNotMatch(hata(await cash.sendCashTestEmail("tuzla")) ?? "", PARA);
+    assert.doesNotMatch(hata(await pnl.setMonthField("2026-11", "posRevenue", 1000, "tuzla")) ?? "", PARA);
+    assert.doesNotMatch(hata(await aySonu.saveProfitTarget({ scope: "tuzla", amount: 1000 })) ?? "", PARA);
+    assert.doesNotMatch(hata(await reminders.saveReminder(hatirlatici)) ?? "", PARA);
+    await oturum(null);
+    assert.doesNotMatch(hata(await pnl.setMonthField("2026-11", "posRevenue", 1000, "marina")) ?? "", PARA);
+  });
+});

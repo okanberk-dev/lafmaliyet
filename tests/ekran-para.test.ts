@@ -1,0 +1,445 @@
+// Ekranların para birimi boyutu (P3; src/lib/ekran-para.ts; docs/SUBE.md › Şube tipine göre ekranlar › Para birimi):
+//
+// kayıt      src/app/panel altındaki her sayfa ve menüdeki, alt menüdeki, paletteki, sekmelerdeki her hedef sınıf kaydında.
+//            Yeni sayfa sınıfsız eklenirse bu test düşer.
+// tarama     "parasiz" ekranın sayfası ve KULLANDIĞI yerel kod (simge düzeyinde içe aktarma ağacı; tests/helpers/para-agaci.ts)
+//            tl ailesine ulaşmaz, "₺" / " TL" yazmaz. "hazir" listesi bugün boş; listedeki her ekranın ağacı tl ailesini
+//            içe aktarmaz (P5 biçimleyiciyi getirince kural kendiliğinden devreye girer).
+// kapı       Her "para" ekranının sayfası sunucuda kapılı (EkranKapisi ya da tipKapisi); tutar yazan eylemler
+//            paraAcikOlmali / ekranAcikOlmali ile reddeder.
+// menü       Para birimi Türk lirası olmayan şube seçiliyken ağaç, palet, alt menü ve sekmeler para ekranı göstermez; hiç
+//            ekranı kalmayan grup başlığıyla düşer. Tuzla, Marina ve "Tümü"de menü KP-10'un altınıyla aynı.
+// düğmeler   Kapalı ekranın şube düğmeleri yalnız ekranın gerçekten açık olduğu şubelere götürür.
+// ayarlar    Şube ayarları'nda para gösteren kart yok; kasa raporu alıcıları kartının deneme e-postası yabancı şubede yok.
+// açıklar    Zil, asistan, MCP ve dışa aktarım bu kapının dışında (P5, P6, P8): bugünkü durum belgelenir.
+//
+// Çalıştırma: npx tsx --test tests/ekran-para.test.ts
+
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join, relative } from "node:path";
+import { before, test } from "node:test";
+
+import { createElement, type FunctionComponent } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import {
+  BOTTOM_NAV,
+  BOTTOM_SPARES,
+  bottomNavFor,
+  FEATURE_SCREENS,
+  NAV_FOOTER,
+  NAV_GROUPS,
+  NAV_TREE,
+  navTreeFor,
+  paraAgaci,
+  screenFeatureOn,
+  SECTION_TABS,
+  sectionTabsFor,
+} from "../src/components/panel/nav";
+import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
+import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
+import type { Role } from "../src/lib/constants";
+import {
+  anaParaBiriminde,
+  EKRAN_PARA_SINIFI,
+  ekranKalibi,
+  ekranParadaAcik,
+  ekranParaKaydi,
+  PARA_HAZIR,
+  PARA_KAPALI_BASLIK,
+  paraKapaliHatasiMetni,
+} from "../src/lib/ekran-para";
+import { TIPLI_EKRANLAR } from "../src/lib/sube-tipi";
+import { bulguMetni, paraAgaci as paraAgaciTara, tlIceAktaranlar } from "./helpers/para-agaci";
+
+const root = join(__dirname, "..");
+const read = (p: string) => readFileSync(join(root, p), "utf8");
+
+const require = createRequire(import.meta.url);
+const stub = (id: string, exports: unknown) => {
+  const p = require.resolve(id);
+  require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
+};
+stub("server-only", {});
+stub("next/navigation", {
+  useRouter: () => ({ push() {}, replace() {}, refresh() {}, prefetch() {}, back() {} }),
+  usePathname: () => "/panel",
+  useSearchParams: () => new URLSearchParams(""),
+  redirect: () => {
+    throw new Error("redirect");
+  },
+});
+
+function html<P extends object>(component: FunctionComponent<P>, props: P): string {
+  return renderToStaticMarkup(createElement(component, props)).replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+}
+
+let FeatureOff: typeof import("../src/components/panel/feature-off").FeatureOff;
+let ekranAcikSubeler: typeof import("../src/server/ekran-tipi").ekranAcikSubeler;
+let CashSettingsCard: typeof import("../src/app/panel/kasa/cash-settings").CashSettingsCard;
+
+before(async () => {
+  ({ FeatureOff } = await import("../src/components/panel/feature-off"));
+  ({ ekranAcikSubeler } = await import("../src/server/ekran-tipi"));
+  ({ CashSettingsCard } = await import("../src/app/panel/kasa/cash-settings"));
+});
+
+// ---------------------------------------------------------------- Şubeler
+
+const profil = { country: "TR", currency: "TRY", businessType: "kafe", sector: null, locale: "tr", ownership: "kendi" } as const;
+const tuzla: BranchRow = { id: "tuzla", name: "Tuzla", kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 0, features: ["karaoke", "siparis", "garson", "yemek_karti", "site"], ...profil };
+const marina: BranchRow = { id: "marina", name: "Marina", kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 1, features: ["siparis", "garson", "yemek_karti", "site"], ...profil };
+const online: BranchRow = { id: "online", name: "laffogato.net", kind: "online", posSource: "yok", active: true, openedOn: null, sortOrder: 2 };
+/** Kenya perakende (KES) */
+const nairobi: BranchRow = {
+  id: "nairobi",
+  name: "Nairobi",
+  kind: "fiziksel",
+  posSource: "asilpos",
+  active: true,
+  openedOn: null,
+  sortOrder: 4,
+  features: ["barkod", "varyant", "stok", "iade", "mobilpara"],
+  country: "KE",
+  currency: "KES",
+  businessType: "perakende",
+  sector: "ev_yasam",
+  locale: "en",
+};
+/** Kenya kafe (KES): tipte kafe ekranları açık, para biriminde kapalı */
+const mombasa: BranchRow = { ...marina, id: "mombasa", name: "Mombasa", sortOrder: 5, features: ["karaoke", "siparis"], country: "KE", currency: "KES", locale: "en" };
+const BRANCHES = [tuzla, marina, online, nairobi, mombasa];
+const ROLES = ["admin", "manager", "staff"] as const;
+
+/** Kenar çubuğunun yaptığını yapar (sidebar.tsx): özellikler, tip ve para birimi kapsamdan */
+function menuOf(scope: string, branches: readonly BranchRow[], role: Role) {
+  const features = BRANCH_FEATURE_IDS.filter((f) => featureInScope(f, scope, branches));
+  const tip = kapsamSubeTipi(scope, branches);
+  const para = kapsamParaBirimi(scope, branches);
+  const allowed = (i: { roles: readonly string[]; href: string }) => i.roles.includes(role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para);
+  const tree = paraAgaci(navTreeFor(role, features, tip), para);
+  return {
+    features,
+    tree: tree.map((x) => ({ id: x.id, label: x.label, href: x.href ?? null, children: x.children?.map((c) => ({ id: c.id, label: c.label, href: c.href })) ?? null })),
+    bottom: [false, true].map((assistant) => bottomNavFor(role, { assistant, features, tip, para }).map((i) => i.id + "|" + (i.href ?? ""))),
+    palette: [...NAV_GROUPS.flatMap((g) => g.items.filter(allowed)), ...NAV_FOOTER.filter(allowed)].map((i) => i.href),
+    tabs: Object.fromEntries(Object.keys(SECTION_TABS).map((s) => [s, sectionTabsFor(s as keyof typeof SECTION_TABS, role, tip, para).map((t) => t.href)])),
+  };
+}
+const short = (t: ReturnType<typeof menuOf>["tree"]) => t.map((x) => (x.children ? `${x.id}:${x.label}[${x.children.map((c) => c.id).join(",")}]` : `${x.id}:${x.label}`));
+
+// ---------------------------------------------------------------- Kayıt
+
+/** src/app/panel altındaki sayfaların yol kalıpları ("/panel/urunler/[id]") */
+function sayfaKaliplari(): { kalip: string; dosya: string }[] {
+  const out: { kalip: string; dosya: string }[] = [];
+  const walk = (d: string) => {
+    for (const e of readdirSync(d)) {
+      const p = join(d, e);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (e === "page.tsx") {
+        const rel = relative(join(root, "src", "app"), d).split("\\").join("/");
+        out.push({ kalip: `/${rel}`.replace(/\/\([^)]+\)/g, ""), dosya: relative(root, p).split("\\").join("/") });
+      }
+    }
+  };
+  walk(join(root, "src", "app", "panel"));
+  return out.sort((a, b) => a.kalip.localeCompare(b.kalip));
+}
+
+test("kayıt: src/app/panel altındaki her sayfa sınıf kaydında, kayıtta sayfası olmayan kalıp yok", () => {
+  const sayfalar = sayfaKaliplari();
+  assert.ok(sayfalar.length >= 59, `sayfa sayısı ${sayfalar.length}`);
+  for (const { kalip, dosya } of sayfalar) assert.ok(EKRAN_PARA_SINIFI[kalip], `${dosya} (${kalip}) sınıf kaydında yok: src/lib/ekran-para.ts EKRAN_PARA_SINIFI'na "parasiz" ya da "para" olarak ekleyin`);
+  const kaliplar = new Set(sayfalar.map((s) => s.kalip));
+  for (const k of Object.keys(EKRAN_PARA_SINIFI)) assert.ok(kaliplar.has(k), `${k}: kayıtta var, sayfası yok`);
+});
+
+test("kayıt: menüdeki, alt menüdeki, paletteki, sekmelerdeki ve kapılardaki her hedef bir kayda düşer", () => {
+  const hedefler = new Set<string>([
+    ...NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href)),
+    ...NAV_FOOTER.map((i) => i.href),
+    ...NAV_TREE.flatMap((n) => [n.href, ...(n.children ?? []).map((c) => c.href)].filter((h): h is string => !!h)),
+    ...Object.values(BOTTOM_NAV).flatMap((l) => l.map((i) => i.href).filter((h): h is string => !!h)),
+    ...Object.values(BOTTOM_SPARES).flatMap((l) => l.map((i) => i.href).filter((h): h is string => !!h)),
+    ...Object.values(SECTION_TABS).flatMap((l) => l.map((t) => t.href)),
+    ...FEATURE_SCREENS.map((f) => f.href),
+    ...TIPLI_EKRANLAR.map((e) => e.href),
+    // Paletin kayıt araması (src/server/data/search.ts): ürün kartı, hammadde araması, tedarikçi
+    "/panel/urunler/12",
+    "/panel/hammaddeler?ara=S%C3%BCt",
+    "/panel/tedarikciler/sutas",
+  ]);
+  for (const h of hedefler) assert.ok(ekranKalibi(h), `${h}: sınıf kaydında karşılığı yok`);
+  // Kalıp çözümü: sorgu, kare, sondaki eğik çizgi; sabit bölüm [id]'den önce
+  assert.equal(ekranKalibi("/panel/personel#sgk-oranlari"), "/panel/personel");
+  assert.equal(ekranKalibi("/panel/kontrol/gecmis"), "/panel/kontrol/gecmis");
+  assert.equal(ekranKalibi("/panel/kontrol/42"), "/panel/kontrol/[id]");
+  assert.equal(ekranKalibi("/panel/kontrol/duzenle/7"), "/panel/kontrol/duzenle/[id]");
+  assert.equal(ekranKalibi("/panel/urunler/fiyatlar"), "/panel/urunler/fiyatlar");
+  assert.equal(ekranKalibi("/panel/urunler/12?sube=tuzla"), "/panel/urunler/[id]");
+  assert.equal(ekranKalibi("/panel/kasa/"), "/panel/kasa");
+  assert.equal(ekranKalibi("/panel/yok"), undefined);
+  assert.equal(ekranKalibi("/panel/urunler/12/fazla"), undefined);
+});
+
+test("kayıt: sınıflar; hazır listesi bugün boş; işletme geneli ekranlar sınıfından bağımsız kapalı", () => {
+  // Bugün hiçbir ekran biçimleyiciye geçmedi (P5 temeli getirir, P8 ve P10 ekranları taşır)
+  assert.deepEqual(PARA_HAZIR, []);
+  const sinif = (s: string) => Object.entries(EKRAN_PARA_SINIFI).filter(([, k]) => k.sinif === s).map(([k]) => k).sort();
+  assert.deepEqual(sinif("parasiz"), [
+    "/panel/hatirlaticilarim",
+    "/panel/hesap",
+    "/panel/kontrol",
+    "/panel/kontrol/[id]",
+    "/panel/kontrol/duzenle",
+    "/panel/kontrol/duzenle/[id]",
+    "/panel/kontrol/gecmis",
+    "/panel/kullanicilar",
+    "/panel/ozel-gunler",
+    "/panel/personel/belgeler",
+    "/panel/sayim/tahmini",
+    "/panel/sube-ekleme",
+    "/panel/subeler",
+    "/panel/subeler/[id]",
+    "/panel/vardiya",
+    "/panel/yardim",
+    "/panel/yardim/personel",
+  ]);
+  // Şubesiz kayıtlar (cari, tedarikçi, ödemeler, alış faturası) Türk lirası sayılır: dördü işaretli
+  const ig = Object.entries(EKRAN_PARA_SINIFI).filter(([, k]) => k.isletmeGeneli).map(([k]) => k).sort();
+  assert.deepEqual(ig, ["/panel/faturalar", "/panel/hatirlaticilar", "/panel/tedarikciler", "/panel/tedarikciler/[cari]"]);
+  for (const k of ig) assert.notEqual(EKRAN_PARA_SINIFI[k].sinif, "parasiz", `${k} tutar gösterir`);
+});
+
+test("kayıt: Tümü, online kanal ve Türk lirasıyla çalışan şubede her ekran açık; yabancı şubede yalnız parasız", () => {
+  for (const k of Object.keys(EKRAN_PARA_SINIFI)) {
+    for (const para of [null, undefined, "", "TRY"]) assert.equal(ekranParadaAcik(k, para), true, `${k} · ${String(para)}`);
+    assert.equal(ekranParadaAcik(k, "KES"), EKRAN_PARA_SINIFI[k].sinif === "parasiz", `${k} · KES`);
+  }
+  assert.equal(anaParaBiriminde("TRY"), true);
+  assert.equal(anaParaBiriminde(null), true);
+  assert.equal(anaParaBiriminde("KES"), false);
+  // Kayıtta olmayan adres yabancı şubede kapalı (fail-closed), Türkiye'de açık
+  assert.equal(ekranParadaAcik("/panel/yeni-ekran", "KES"), false);
+  assert.equal(ekranParadaAcik("/panel/yeni-ekran", "TRY"), true);
+  assert.equal(ekranParadaAcik("/panel/vardiya?hafta=2026-12-07", "KES"), true);
+  assert.equal(ekranParadaAcik("/panel/personel#sgk-oranlari", "KES"), false);
+  assert.equal(ekranParaKaydi("/panel/harcamalar")?.ad, "Aylık harcamalar");
+  assert.equal(paraKapaliHatasiMetni("/panel/harcamalar"), "Aylık harcamalar bu şubenin para biriminde henüz kullanılamıyor");
+  assert.equal(PARA_KAPALI_BASLIK, "Bu ekran bu şubenin para biriminde henüz gösterilmiyor");
+});
+
+// ---------------------------------------------------------------- Tarama
+
+test("tarama: parasız ekranın sayfası ve kullandığı yerel kod tl ailesine ulaşmaz, ₺ ya da TL yazmaz", () => {
+  const parasiz = Object.entries(EKRAN_PARA_SINIFI).filter(([, k]) => k.sinif === "parasiz");
+  assert.ok(parasiz.length > 0);
+  for (const [kalip] of parasiz) {
+    const bulgular = paraAgaciTara(`src/app${kalip}/page.tsx`);
+    assert.deepEqual(bulgular.map(bulguMetni), [], `${kalip} "parasiz" ama tutar yazıyor: ya "para" yapın ya da satır içi "para-ağacı: <gerekçe>" işaretiyle istisna verin`);
+  }
+});
+
+test("tarama: hazır ekranın ağacı tl ailesini içe aktarmaz (bugün liste boş; kural ve tarama çalışır durumda)", () => {
+  for (const kalip of PARA_HAZIR) assert.deepEqual(tlIceAktaranlar(`src/app${kalip}/page.tsx`), [], `${kalip} hazır ama tl ailesini kullanıyor`);
+  // Tarama boşa çalışmıyor: para ekranının ağacında tl ailesi ve simge bulunur; ortak bileşenden gelen de (simge
+  // düzeyinde iz: Kasa raporu → kart → format)
+  const kasa = paraAgaciTara("src/app/panel/kasa/page.tsx");
+  assert.ok(kasa.some((b) => b.tur === "tl"), "kasa: tl ailesi bulunur");
+  assert.ok(tlIceAktaranlar("src/app/panel/kasa/page.tsx").length > 0);
+  const tedarikci = paraAgaciTara("src/app/panel/tedarikciler/page.tsx");
+  assert.ok(tedarikci.some((b) => b.yol.some((y) => y.startsWith("src/components/"))), "ortak bileşendeki kullanım bulunur");
+  assert.ok(paraAgaciTara("src/app/panel/yardim/page.tsx").length === 0, "Yardım'ın kural metni satır içi istisnalı");
+});
+
+test("tarama: istisnalar satır içi ve gerekçeli", () => {
+  const istisnalar: string[] = [];
+  const walk = (d: string) => {
+    for (const e of readdirSync(d)) {
+      const p = join(d, e);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (/\.tsx?$/.test(e)) for (const [i, l] of readFileSync(p, "utf8").split("\n").entries()) if (/\/\/\s*para-ağacı:/.test(l)) istisnalar.push(`${relative(root, p)}:${i + 1}: ${l.trim()}`);
+    }
+  };
+  walk(join(root, "src"));
+  // Yeni istisna bilerek eklenir: listeyi güncelleyin ve gerekçesini yazın
+  assert.deepEqual(
+    istisnalar.map((x) => x.split(":")[0]),
+    ["src/app/panel/kasa/cash-settings.tsx", "src/app/panel/yardim/page.tsx", "src/server/actions/branches.ts"],
+    istisnalar.join("\n"),
+  );
+  for (const x of istisnalar) assert.match(x, /para-ağacı:\s*.{12,}/);
+});
+
+// ---------------------------------------------------------------- Kapı
+
+test("kapı: her para ekranının sayfası sunucuda kapılı; tutar yazan eylemler para birimi kapısından geçer", () => {
+  for (const [kalip, k] of Object.entries(EKRAN_PARA_SINIFI)) {
+    if (k.sinif !== "para") continue;
+    const src = read(`src/app${kalip}/page.tsx`);
+    const dinamik = kalip.includes("[");
+    const kapili = dinamik ? /tipKapisi\(`\/panel\//.test(src) : src.includes(`<EkranKapisi path="${kalip}"`) || src.includes(`tipKapisi("${kalip}"`);
+    assert.ok(kapili, `${kalip}: sayfa EkranKapisi ya da tipKapisi ile kapılı değil`);
+  }
+  // EkranKapisi tipKapisi'yi çağırır (iki boyut, tipin metni önce); kapalıyken içerik çizilmez
+  const kapi = read("src/components/panel/tip-kapisi.tsx");
+  assert.ok(kapi.indexOf("ekranTipteAcik(path") < kapi.indexOf("ekranParadaAcik(path"), "tipin kartı önce");
+  assert.match(kapi, /if \(!kapali\) return children;/);
+
+  const eylemler: [string, string, number][] = [
+    ["src/server/actions/cash-report.ts", "/panel/kasa", 6],
+    ["src/server/actions/cash-outs.ts", "/panel/kasa", 1],
+    ["src/server/actions/cash-out-requests.ts", "/panel/kasa", 1],
+    ["src/server/actions/cash-requests.ts", "/panel/kasa", 1],
+    ["src/server/actions/cash-out-invoices.ts", "/panel/harcamalar", 1],
+    ["src/server/actions/expenses.ts", "/panel/harcamalar", 3],
+    ["src/server/actions/waste.ts", "/panel/zayi", 1],
+    ["src/server/actions/waste-requests.ts", "/panel/zayi", 1],
+    ["src/server/actions/costs.ts", "/panel/giderler", 2],
+    ["src/server/actions/staff-docs.ts", "/panel/personel/avans", 1],
+    ["src/server/actions/pnl.ts", "/panel/gelir-gider", 2],
+    ["src/server/actions/ay-sonu.ts", "/panel", 1],
+    ["src/server/actions/sales.ts", "/panel/satislar", 2],
+    ["src/server/actions/sale-item-branches.ts", "/panel/urunler", 1],
+    ["src/server/actions/prices.ts", "/panel/urunler/fiyatlar", 3],
+    ["src/server/actions/pos-marks.ts", "/panel/kasa/fiyatlar", 1],
+    ["src/server/actions/invoices.ts", "/panel/faturalar", 4],
+    ["src/server/actions/cari.ts", "/panel/tedarikciler", 4],
+    ["src/server/actions/reminders.ts", "/panel/hatirlaticilar", 2],
+  ];
+  for (const [file, href, n] of eylemler) {
+    const src = read(file);
+    // costs.ts kaydın yeni ve eski şubesine birlikte bakan paraYazilir'le
+    const kapi = file.endsWith("costs.ts") ? "paraYazilir" : "paraAcikOlmali";
+    assert.equal(src.split(`${kapi}("${href}"`).length - 1, n, `${file}: ${n} kapı`);
+    assert.equal(EKRAN_PARA_SINIFI[href]?.sinif, "para", `${href} para ekranı`);
+    // Ret attempt'in içinde: UserError kullanıcıya metin olarak döner
+    for (const m of src.matchAll(/export async function (\w+)[\s\S]*?(?=\nexport |$)/g)) {
+      const at = Math.max(m[0].indexOf("await paraAcikOlmali("), m[0].indexOf("await paraYazilir("));
+      if (at >= 0) assert.ok(m[0].indexOf("return attempt(") >= 0 && m[0].indexOf("return attempt(") < at, `${file} › ${m[1]}: ret attempt içinde`);
+    }
+  }
+  // Tipe bağlı ekranın eylemi (ekranAcikOlmali) iki boyuta birden bakar
+  const ekran = read("src/server/ekran-tipi.ts");
+  assert.match(ekran, /if \(!ekranTipteAcik\(href, tip\)\) return `\$\{e\.ad\} bu şubede kullanılmıyor`;\n {2}\}\n {2}return paraKapaliHatasi\(href, branchId\);/);
+});
+
+// ---------------------------------------------------------------- Menü
+
+test("menü: Tuzla, Marina ve Tümü'de ağaç, alt menü, palet ve sekmeler KP-10'un altınıyla aynı (yabancı şube kütükteyken de)", () => {
+  const GOLDEN = JSON.parse(read("tests/fixtures/kp10-kafe-menu.golden.json")) as Record<string, ReturnType<typeof menuOf>>;
+  for (const scope of ["tuzla", "marina", ALL_BRANCHES]) {
+    for (const role of ROLES) {
+      const { features, ...menu } = menuOf(scope, BRANCHES, role);
+      const { features: taban, ...beklenen } = GOLDEN[`${scope}:${role}`];
+      assert.deepEqual(menu, beklenen, `${scope}:${role}`);
+      assert.deepEqual(features.filter((f) => taban.includes(f)), taban);
+    }
+  }
+  // Ana para biriminde süzgeç aynı diziyi döner
+  const t = navTreeFor("admin");
+  assert.equal(paraAgaci(t, "TRY"), t);
+  assert.equal(paraAgaci(t, null), t);
+  assert.equal(kapsamParaBirimi(ALL_BRANCHES, BRANCHES), null);
+  assert.equal(kapsamParaBirimi("online", BRANCHES), null);
+  assert.equal(kapsamParaBirimi("tuzla", BRANCHES), "TRY");
+  assert.equal(kapsamParaBirimi("nairobi", BRANCHES), "KES");
+  assert.equal(kapsamParaBirimi("yok", BRANCHES), null);
+});
+
+test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş grup başlığıyla düşer", () => {
+  const admin = menuOf("nairobi", BRANCHES, "admin");
+  assert.deepEqual(short(admin.tree), ["vardiya:Vardiya ayarlama", "kafe:Mağaza[kontrol-listeleri,hatirlaticilarim-yonetici]", "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
+  assert.deepEqual(short(menuOf("nairobi", BRANCHES, "manager").tree), ["vardiya:Vardiya ayarlama", "kontrol:Kontrol listeleri", "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
+  assert.deepEqual(short(menuOf("nairobi", BRANCHES, "staff").tree), ["vardiya:Vardiya", "kontrol:Kontrol listeleri", "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
+  // Hiçbir grupta boş alt liste yok; her bağlantı açık
+  for (const role of ROLES) {
+    for (const n of menuOf("nairobi", BRANCHES, role).tree) {
+      if (n.children) assert.ok(n.children.length > 1, `${role} ${n.id}: tek ya da boş alt liste kalmaz`);
+      for (const h of [n.href, ...(n.children ?? []).map((c) => c.href)]) if (h) assert.equal(ekranParadaAcik(h, "KES"), true, `${role} ${h}`);
+    }
+  }
+  // Palet: yalnız parasız ekranlar
+  assert.deepEqual(admin.palette, ["/panel/kontrol", "/panel/vardiya", "/panel/hatirlaticilarim", "/panel/personel/belgeler", "/panel/kullanicilar", "/panel/subeler", "/panel/yardim", "/panel/hesap"]);
+  // Alt menü: kapalı öğelerin yerine Vardiya ve Kontrol
+  assert.deepEqual(admin.bottom[0], ["vardiya|/panel/vardiya", "kontrol|/panel/kontrol", "menu|"]);
+  assert.deepEqual(admin.bottom[1], ["vardiya|/panel/vardiya", "kontrol|/panel/kontrol", "asistan|", "menu|"]);
+  assert.deepEqual(menuOf("nairobi", BRANCHES, "staff").bottom[0], ["kontrol|/panel/kontrol", "vardiya|/panel/vardiya"]);
+  assert.deepEqual(menuOf("nairobi", BRANCHES, "manager").bottom[0], ["kontrol|/panel/kontrol", "vardiya|/panel/vardiya"]);
+  // Sekmeler: Giderler'de yalnız Belgeler kalır (tek sekme çizilmez)
+  assert.deepEqual(admin.tabs, { giderler: [], stok: [], raporlar: [], odeme: [] });
+  assert.deepEqual(sectionTabsFor("giderler", "admin", null, "KES"), []);
+  assert.deepEqual(sectionTabsFor("giderler", "admin", null, "TRY").length, 5);
+});
+
+test("menü: Kenya kafe (KES) seçiliyken tipte açık ama para biriminde kapalı kafe ekranları da yok", () => {
+  const admin = menuOf("mombasa", BRANCHES, "admin");
+  assert.deepEqual(short(admin.tree), ["vardiya:Vardiya ayarlama", "kafe:Kafe[kontrol-listeleri,hatirlaticilarim-yonetici]", "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
+  for (const href of ["/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/karaoke", "/panel/siparisler"]) assert.equal(admin.palette.includes(href), false, href);
+  // Tipe bağlı süzgeç (KP-10) kendi başına değişmedi: tip kafe ekranlarını açık bırakır
+  assert.equal(screenFeatureOn("/panel/hammaddeler", undefined, kapsamSubeTipi("mombasa", BRANCHES)), true);
+  assert.equal(screenFeatureOn("/panel/hammaddeler", undefined, kapsamSubeTipi("mombasa", BRANCHES), "KES"), false);
+});
+
+test("menü: kenar çubuğu ve düzen para birimini kapsamdan alır (ağaç, palet, alt menü, kayıt araması)", () => {
+  const sidebar = read("src/components/panel/sidebar.tsx");
+  assert.match(sidebar, /const para = branch \? kapsamParaBirimi\(branch\.scope, branch\.branches\) : null;/);
+  assert.match(sidebar, /const agac = paraAgaci\(tree, para\);/);
+  assert.match(sidebar, /<SidebarNav items=\{agac\} /);
+  assert.match(sidebar, /screenFeatureOn\(i\.href, features, tip\) && ekranParadaAcik\(i\.href, para\)/);
+  assert.match(sidebar, /para=\{para\}/);
+  // Paletin kayıtları sunucuda süzülür: ürün kartı ve cari yabancı şubede istemciye hiç gitmez
+  const layout = read("src/app/panel/layout.tsx");
+  assert.match(layout, /const index = anaParaBiriminde\(para\) \? records : records\.filter\(\(e\) => ekranParadaAcik\(e\.href, para\)\);/);
+  assert.match(read("src/components/panel/bottom-nav.tsx"), /bottomNavFor\(role, \{ assistant, features, tip, para \}\)/);
+  // Parasız sayfa sekme çubuğuna para birimini verir (Personel belgeleri: Giderler sekmeleri)
+  assert.match(read("src/app/panel/personel/belgeler/page.tsx"), /para=\{para\}/);
+});
+
+// ---------------------------------------------------------------- Düğmeler
+
+test("düğmeler: kapalı ekranın şube düğmeleri yalnız ekranın açık olduğu şubelere götürür", () => {
+  assert.deepEqual(ekranAcikSubeler("/panel/giderler", BRANCHES).map((b) => b.id), ["tuzla", "marina"]);
+  assert.deepEqual(ekranAcikSubeler("/panel/vardiya", BRANCHES).map((b) => b.id), ["tuzla", "marina", "nairobi", "mombasa"]);
+  // Kafe ekranı: Mombasa tipte açık ama para biriminde kapalı
+  assert.deepEqual(ekranAcikSubeler("/panel/hammaddeler", BRANCHES).map((b) => b.id), ["tuzla", "marina"]);
+  const out = html(FeatureOff, { title: PARA_KAPALI_BASLIK, path: "/panel/giderler", on: BRANCHES.filter((b) => b.kind === "fiziksel"), locked: false, admin: true });
+  assert.match(out, /Tuzla, Marina şubelerinde açık\./);
+  assert.match(out, /href="\/panel\/giderler\?sube=tuzla"/);
+  assert.doesNotMatch(out, /Nairobi|Mombasa/);
+  // Profilsiz şube satırı (para birimi okunmamış) Türk lirası sayılır: düğmesi bugünkü gibi
+  const eski = html(FeatureOff, { title: "x", path: "/panel/karaoke", on: [{ id: "tuzla", name: "Tuzla" }], locked: false, admin: true });
+  assert.match(eski, /Tuzla şubesinde açık/);
+});
+
+// ---------------------------------------------------------------- Şube ayarları
+
+test("ayarlar: Şube ayarları'nda para kartı yok; deneme e-postası yabancı şubede yok, Türkiye'de bugünkü gibi", () => {
+  const settings = { recipients: ["a@ornek.com"], emailEnabled: true };
+  const tr = html(CashSettingsCard, { settings, branchId: "tuzla", emailConfigured: true } as never);
+  assert.match(tr, /Deneme e-postası/);
+  const ke = html(CashSettingsCard, { settings, branchId: "nairobi", emailConfigured: true, testHere: false } as never);
+  assert.doesNotMatch(ke, /Deneme e-postası/);
+  assert.match(read("src/server/cash/settings-card.ts"), /testHere: ekranParadaAcik\("\/panel\/kasa", branch\?\.currency\),/);
+  // Sayfa "parasiz": içe aktarma ağacında başka tutar yok (tarama testi); kart satırı koşulsuz kaldı
+  assert.equal(EKRAN_PARA_SINIFI["/panel/subeler/[id]"].sinif, "parasiz");
+});
+
+// ---------------------------------------------------------------- Bu işin dışında kalanlar (belge)
+
+test("açıklar: zil, asistan, MCP ve dışa aktarım ekran kapısının dışında (P5, P6, P8 kapatır)", () => {
+  // Zil (TopActions) ve asistan (PanelAssistantGate) panel düzeninde, sayfanın kapısının dışında: yabancı şube seçiliyken
+  // de çizilir; metinleri sunucu eyleminde tl ailesiyle ("₺") üretilir. Kenya'nın günü panele girmediği sürece (P12)
+  // zilin kasa satırları boştur; P8 zilin ve asistanın tutar metinlerini biçimleyiciye geçirir
+  const layout = read("src/app/panel/layout.tsx");
+  assert.ok(layout.includes("<TopActionsWithUser />") && layout.includes("<PanelAssistantGate />"));
+  assert.ok(!layout.includes("EkranKapisi"));
+  // MCP ve dışa aktarım seçili şubeye bakmaz, ekran kaydını okumaz (P6: para birimine göre ayrım)
+  for (const dir of ["src/lib/mcp", "src/app/api/export"]) {
+    const files = readdirSync(join(root, dir), { recursive: true }).map(String).filter((f) => /\.tsx?$/.test(f));
+    for (const f of files) assert.ok(!read(join(dir, f)).includes("ekranParadaAcik"), `${dir}/${f}`);
+  }
+});
