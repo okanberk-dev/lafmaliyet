@@ -16,10 +16,14 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 
-import { altin, altinOku, ilkFark, kararli } from "./para-altin";
+import { altin, altinOku, ilkFark, kararli, KENYA_YAZ } from "./para-altin";
 import { hepsiniOku, KATALOG, KENYA_IZ, kur, type KenyaDurumu, type Ortam } from "./para-altin-db";
 
-/** Üst düzey anahtar Tuzla'nın ya da Marina'nın tek şube kapsamı mı ("tuzla", "sabah:marina", `{"sube":"tuzla"}`, "tuzla-personeli") */
+/**
+ * Üst düzey anahtar Tuzla'nın ya da Marina'nın tek şube kapsamı mı ("tuzla", "sabah:marina", `{"sube":"tuzla"}`,
+ * "tuzla-personeli", "onizleme:tuzla", sabah e-postasında yalnız Tuzla'nın alıcısı "alici:tuzla:…"; iki şubenin alıcısı
+ * "alici:tuzla+marina:…" değil)
+ */
 export const trKapsami = (key: string) => /(^|[:"])(tuzla|marina)([:"-]|$)/.test(key);
 
 /** İki ağacın farklı yolları (en çok `max`); uzun metinde ilk farkın çevresi */
@@ -98,7 +102,7 @@ export function kenyaDenetle(durum: Exclude<KenyaDurumu, "yok">, serverUrl: stri
           const trMetin = altinOku(`db/${c.ad}`) ?? "";
           const keMetin = kararli(cikti.get(c.ad));
           assert.notEqual(keMetin, trMetin, `${c.ad}: artık Türkiye altınıyla aynı; düzelmiş: beklenti listesinden silin (${neden})`);
-          altin(`kenya-${durum}/${c.ad}`, { sha256: createHash("sha256").update(keMetin).digest("hex"), farklar: farkYollari(JSON.parse(trMetin), JSON.parse(keMetin)) });
+          altin(`kenya-${durum}/${c.ad}`, { sha256: createHash("sha256").update(keMetin).digest("hex"), farklar: farkYollari(JSON.parse(trMetin), JSON.parse(keMetin)) }, KENYA_YAZ);
         });
       }
     }

@@ -34,9 +34,9 @@ kenyaDenetle("verisiz", process.env.PARA_KENYA_VERISIZ_TEST_DATABASE_URL, `laffo
     "asistan-araclari": "P6: asistanın şube listeleri ve soruları Nairobi'yi sayıyor",
     // BUGÜN YANLIŞ: P6 düzeltecek (assistant-ops/preview.ts: 'hangi şube' sorusu)
     "asistan-onizleme": "P6: işlem önizlemesinin şube sorusunda Nairobi",
-    // BUGÜN YANLIŞ: P6 düzeltecek (notify-recipients.ts digestGroups: kasalar Nairobi'yi sayınca [tuzla, marina] alıcısı firma grubundan düşer)
-    "sabah-ozeti-gruplar": "P6: [tuzla, marina] alıcısı firma grubundan şube grubuna düşüyor",
-    // BUGÜN YANLIŞ: P6 düzeltecek (aynı neden: e-posta 3 → 4; iki şube alıcısı işletme geneli e-postayı almıyor)
+    // BUGÜN YANLIŞ: P6 düzeltecek (digest.ts runReminderDigest: digestGroups'a tillBranches veriliyor; kasalar Nairobi'yi
+    // sayınca [tuzla, marina] alıcısı firma grubundan düşer, e-posta 3 → 4). Önizleme (sabah-ozeti-gruplar) değişmiyor:
+    // firmanın grubu orada işletme geneli alıcıyla var kalıyor
     "sabah-ozeti-gonderim": "P6: [tuzla, marina] alıcısı ayrı e-posta alıyor, işletme geneli e-postadan düşüyor",
   },
 });

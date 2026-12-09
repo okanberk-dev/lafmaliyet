@@ -536,35 +536,42 @@ export const KATALOG: Cikti[] = [
         }
       }),
   },
-  // 2. Sabah özeti: alıcı grupları ve önizleme (seçicinin grubu)
+  // 2. Sabah özeti: önizleme (seçicinin grubu). Alıcı gruplaması gerçek gönderimden okunur (sabah-ozeti-gonderim):
+  // grupları kuran satırlar runReminderDigest'in içinde, burada kopyası yok
   {
     ad: "sabah-ozeti-gruplar",
-    ne: "2. digestGroups (src/lib/notify-recipients.ts) ve çağıranı (runReminderDigest'in kurduğu gruplar), previewDigest",
+    ne: "2. previewDigest (src/server/actions/reminders.ts: digestPreviewGroup, digestGroups ile firmanın grubu): seçicinin grubunun önizlemesi",
     run: async (o) => {
-      const { digestGroups, hasFirmDigestGroup, digestPreviewGroup } = await import("../../src/lib/notify-recipients");
-      const { activeDigestRecipients } = await import("../../src/server/notify/recipients");
-      const { listBranches } = await import("../../src/server/branches");
-      const { tillBranches } = await import("../../src/lib/branches");
-      const tills = tillBranches(await listBranches(o.db));
-      const groups = digestGroups(await activeDigestRecipients(o.db), tills);
       const { previewDigest } = await import("../../src/server/actions/reminders");
-      const onizleme: Record<string, unknown> = {};
+      const out: Record<string, unknown> = {};
       for (const k of KAPSAMLAR) {
         await girisYap(o, o.users.admin, k);
-        onizleme[k] = { grup: digestPreviewGroup(k, tills), sonuc: await previewDigest() };
+        out[`onizleme:${k}`] = await previewDigest();
       }
-      return { kasalar: tills.map((t) => t.id), gruplar: groups, firmaGrubu: hasFirmDigestGroup(groups), onizleme };
+      return out;
     },
   },
   // ---- Gönderenler (günlüğe yazar): en sonda
   {
     ad: "sabah-ozeti-gonderim",
-    ne: "2. runReminderDigest (src/server/notify/digest.ts, digest-template.ts): hangi alıcı hangi e-postayı alıyor",
+    ne: "2. runReminderDigest (src/server/notify/digest.ts: digestGroups ve çağıranı, digest-template.ts): hangi alıcı hangi şube kümesiyle hangi e-postayı alıyor",
     run: async (o) => {
       const { runReminderDigest } = await import("../../src/server/notify/digest");
       const bas = o.giden.length;
       const sonuc = await runReminderDigest("manual");
-      return { sonuc, epostalar: o.giden.slice(bas) };
+      const giden = o.giden.slice(bas);
+      // Alıcı başına: aldığı e-posta (birlikte aldıkları, konu, HTML, düz metin) ya da null. Anahtar alıcının şube kümesiyle
+      // ("alici:tuzla:…" yalnız Tuzla'nın alıcısı, "alici:tuzla+marina:…", "alici:isletme:…"): Kenya denetimi tek şube
+      // alıcılarının e-postasını ayrıca karşılaştırır (tests/helpers/para-altin-kenya.ts trKapsami)
+      const alicilar = await o.db.select({ email: s.notificationRecipients.email, branchIds: s.notificationRecipients.branchIds }).from(s.notificationRecipients).orderBy(s.notificationRecipients.id);
+      const out: Record<string, unknown> = { sonuc, epostaSayisi: giden.length };
+      for (const a of alicilar) {
+        const aldigi = giden.filter((g) => g.to.includes(a.email));
+        out[`alici:${a.branchIds.join("+") || "isletme"}:${a.email}`] = aldigi.length ? aldigi.map((g) => ({ birlikte: g.to, subject: g.subject, html: g.html, text: g.text })) : null;
+      }
+      const bilinen = new Set(alicilar.map((a) => a.email));
+      out.listeDisi = giden.flatMap((g) => g.to).filter((e) => !bilinen.has(e));
+      return out;
     },
   },
   {

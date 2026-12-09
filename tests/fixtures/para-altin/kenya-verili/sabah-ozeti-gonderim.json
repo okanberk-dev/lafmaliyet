@@ -1,6 +1,13 @@
 {
- "sha256": "c10804e6511689f7cd1828f6393de3e1804fc0d28491105865364f65bd108c28",
+ "sha256": "cd67250be9fa3e843088df618073086695341fa2d8f9c063d78bd3b15aea748e",
  "farklar": [
-  ".epostalar: 3 öğe → 4 öğe"
+  ".epostaSayisi: 3 → 4",
+  ".alici:isletme:isletme@ornek.com.0.birlikte: 2 öğe → 1 öğe",
+  ".alici:isletme:isletme@ornek.com.0.html: …:14px;line-height:21px;color:#9a3412;word-break:break-word\">2 kasadan faturalı alım Faturalar'da yok (TZMARK Market 91.902,22 ₺ ve 1 alım daha): Fatur… → …:14px;line-height:21px;color:#9a3412;word-break:break-word\">3 kasadan faturalı alım Faturalar'da yok (Nairobi Market 777.777 ₺ ve 2 alım daha): Fatura…",
+  ".alici:isletme:isletme@ornek.com.0.text: …https://ladmin.laffogato.net/panel/faturalar?durum=kontrol\n\n2 kasadan faturalı alım Faturalar'da yok (TZMARK Market 91.902,22 ₺ ve 1 alım daha): Fatur… → …https://ladmin.laffogato.net/panel/faturalar?durum=kontrol\n\n3 kasadan faturalı alım Faturalar'da yok (Nairobi Market 777.777 ₺ ve 2 alım daha): Fatura…",
+  ".alici:tuzla+marina:iki-sube@ornek.com.0.birlikte: 2 öğe → 1 öğe",
+  ".alici:tuzla+marina:iki-sube@ornek.com.0.subject: …Ödeme hatırlatması: 6 yaklaşan · dünkü 5 kontrol listesi eksik · 4 istek onay bekliyor… → …Tuzla, Marina: Ödeme hatırlatması: 4 yaklaşan · dünkü 5 kontrol listesi eksik · 4 istek on…",
+  ".alici:tuzla+marina:iki-sube@ornek.com.0.html: …<meta name=\"supported-color-schemes\" content=\"light\"><title>Ödeme hatırlatması: 6 yaklaşan · dünkü 5 kontrol listesi eksik · 4 istek onay bekliyor</ti… → …<meta name=\"supported-color-schemes\" content=\"light\"><title>Tuzla, Marina: Ödeme hatırlatması: 4 yaklaşan · dünkü 5 kontrol listesi eksik · 4 istek on…",
+  ".alici:tuzla+marina:iki-sube@ornek.com.0.text: …L'Affogato · 25.11.2026\nÖdeme hatırlatması: 6 yaklaşan · dünkü 5 kontrol listesi eksik · 4 istek onay bekliyor\nTop… → …L'Affogato · 25.11.2026\nTuzla, Marina: Ödeme hatırlatması: 4 yaklaşan · dünkü 5 kontrol listesi eksik · 4 istek on…"
  ]
 }
