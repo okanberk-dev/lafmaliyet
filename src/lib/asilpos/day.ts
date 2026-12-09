@@ -4,6 +4,7 @@ import { businessDate } from "@/lib/cash-report";
 import { slotRows, type SaleRow } from "@/lib/menu/sale-items";
 import { isCalendarDate } from "@/lib/reminders";
 import { SITE_MENU_ID } from "@/lib/site-menu/schema";
+import { ANA_PARA_BIRIMI, PARA_BIRIMLERI, type ParaBirimi } from "@/lib/sube-tipi";
 
 import { TEL_KAYNAK, TEL_KART_ALANI } from "./eski-adlar";
 import { sortStaffRefs, STAFF_REF, STAFF_REFS_MAX } from "./personel";
@@ -16,8 +17,8 @@ import { kurus } from "../money";
  * (tests/asilpos.test.ts).
  *
  * Beyaz liste: yalnız burada adı geçen alanlar okunur ve saklanır, bilinmeyen alan atılır (kişisel veri gelse de
- * yazılmaz). Tutarlar TL (iki ondalık; fazlası yuvarlanır), ciro ve menü değeri KDV dahil. `date` iş günüdür (05:00
- * kuralı, Kasa raporuyla aynı).
+ * yazılmaz). Tutarlar günün para biriminin (`currency`; yoksa TRY) ana birimindedir: Türkiye'de TL (iki ondalık; fazlası
+ * yuvarlanır). Ciro ve menü değeri KDV dahil. `date` iş günüdür (05:00 kuralı, Kasa raporuyla aynı).
  */
 
 /** Gövdenin sürümü: tanınmayan sürüm reddedilir (400, alan `version`) */
@@ -283,8 +284,11 @@ const companyCardExpensesSchema = z
   .max(2000)
   .refine((ms) => new Set(ms.map((m) => m.id)).size === ms.length);
 
-/** Ödeme türünün cinsi (AsilPOS payment_methods.kind): "Diğer"in içinde cari ile havaleyi ayırır */
-export const PAYMENT_KINDS = ["nakit", "kart", "yemek", "havale", "cari", "online", "diger"] as const;
+/**
+ * Ödeme türünün cinsi (AsilPOS payment_methods.kind): "Diğer"in içinde cari ile havaleyi ayırır. `mobil` (KP-8): mobil para
+ * (M-Pesa), `zField: other` ile gelir; yalnız kabul edilir ve saklanır (Kasa raporundaki ayrı satırı sonraki iş)
+ */
+export const PAYMENT_KINDS = ["nakit", "kart", "yemek", "havale", "cari", "online", "diger", "mobil"] as const;
 const paymentKind = z.enum(PAYMENT_KINDS);
 
 const paymentSchema = z.object({
@@ -475,12 +479,44 @@ export type BankPos = z.output<typeof bankPosSchema>;
 /** Gövdenin `workedStaffRefs`'i: en çok 500 kimlik; okunurken tekil ve sayı sırasıyla (src/lib/asilpos/personel.ts) */
 const workedStaffRefsSchema = z.array(z.string().regex(STAFF_REF)).max(STAFF_REFS_MAX).transform(sortStaffRefs);
 
+/**
+ * Gün yükünün para birimi (KP-8; docs/ASILPOS.md › Para birimi): ISO 4217 biçimi (üç büyük harf). Biçim bozuksa gün 400
+ * alır (`field: "currency"`); biçimi doğru ama panelin tanımadığı kod (ör. `USD`) şemadan geçer, alım 503
+ * `currency_not_ready` döner (src/server/asilpos/ingest.ts). Alan yoksa gün ana para biriminde (TRY) sayılır: Türkiye'nin
+ * kasası alanı göndermez. Gün özetine (dayHash) girmez
+ */
+const currencyCode = z.string().regex(/^[A-Z]{3}$/);
+
+/** Yükün para birimi: alan yoksa ana para birimi (TRY) */
+export function posDayCurrency(day: { currency?: string }): string {
+  return day.currency ?? ANA_PARA_BIRIMI;
+}
+
+/** Kod panelin tanıdığı bir para birimi mi (src/lib/sube-tipi.ts PARA_BIRIMLERI) */
+export function isParaBirimi(code: string): code is ParaBirimi {
+  return (PARA_BIRIMLERI as readonly string[]).includes(code);
+}
+
+/**
+ * Günü kabul edilen para birimleri (KP-8 kabul kapısı). Bu bir AYAR DEĞİL, kod sabitidir: panel bugün yalnız ana para
+ * biriminin (TRY) tutarını gösterebilir. Para birimi bu listede olmayan şubenin günü yazılmaz, 503 `currency_not_ready`
+ * alır ve kasanın kuyruğunda bekler (kasa 503'ü kendiliğinden yeniden dener). KES'i bu listeye para sızıntısı taramasını
+ * CI'a getiren ve Kenya'nın gününü açan iş ekler (AsilPOS deposu docs/09-KENYA-PERAKENDE.md §5.1 P12); tests/asilpos-gun-para-birimi.test.ts
+ * listeyi bağlar
+ */
+export const GUN_KABUL_PARA_BIRIMLERI: readonly ParaBirimi[] = [ANA_PARA_BIRIMI];
+
 export const posDaySchema = z.object({
   version: z.literal(ASILPOS_VERSION),
   /** Gönderen: eski kasa eski adı, yeni kasa ileride yeni adı gönderebilir; ikisi de kabul (saklanan eski ad, ingest.ts) */
   source: z.enum([TEL_KAYNAK, "asilpos"]),
   /** Kasanın şubesi (AsilPOS › Ayarlar › Şube); eski kasa göndermez. AsilPOS'un şubesinden (kütükten, asilposBranchId) başkaysa gün reddedilir */
   sube: z.string().regex(/^[a-z][a-z0-9-]{1,23}$/).optional(),
+  /**
+   * KP-8: günün para birimi (ISO 4217, üç büyük harf); yoksa TRY. Tutarlar bu birimin ana birimindedir. Türkiye'nin kasası
+   * göndermez. Soft DEĞİL: biçim bozuksa 400 (`currency`); tanınıp tanınmadığına ve şubeninkiyle uyuşmasına alım karar verir
+   */
+  currency: currencyCode.optional(),
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)

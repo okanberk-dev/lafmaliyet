@@ -19,7 +19,10 @@ export const maxDuration = 60;
  * kurulumda ASILPOS_SYNC_SECRET). Hiçbir kasanın anahtarı yoksa 503, gövde 256 KB'tan büyükse 413, imza tutmazsa 401 (ayrıntı
  * verilmez), gövde sözleşmeye uymazsa 400 `{ error: "invalid", field }`, o güne başka bir Z ile yazılmış özet varsa
  * 409 `{ error: "z_conflict", date, zNo }` (hiçbir şey yazılmaz), kasa başka şubeye ayarlıysa 409 `{ error:
- * "wrong_branch", sube, expected }`; yazılınca 200 `{ ok: true, date, lines, matched, unmatched, counted, switchDay }`
+ * "wrong_branch", sube, expected }`. Para birimi (KP-8; gövdenin `currency`'si, yoksa TRY): şubenin para birimi günü
+ * kabul edilenlerde değilse ya da kod panelce tanınmıyorsa 503 `{ error: "currency_not_ready", currency }` ve
+ * `Retry-After: 3600` (kasa 503'ü kendiliğinden yeniden dener, 400 ve 409'u kalıcı ret sayar), kapı açıkken şubeninkiyle
+ * uyuşmuyorsa 409 `{ error: "currency_mismatch", currency, expected }`; ikisinde de hiçbir şey yazılmaz. Yazılınca 200 `{ ok: true, date, lines, matched, unmatched, counted, switchDay }`
  * (`matched`: ürüne ya da hizmete bağlanan satır, `unmatched`: bağlanamayan POS adları, `counted`: gün AsilPOS'a geçiş
  * gününden önce değil). Kabul edilen her gövde sürüm geçmişine yazılır (pos_day_revisions). Denetim ve yazım src/server/asilpos/ingest.ts'te;
  * sonuç Ayarlar'daki AsilPOS kartı için durum satırına yazılır (src/server/asilpos/status.ts; anahtar yokken hiçbir şey).
@@ -69,7 +72,8 @@ export async function POST(request: NextRequest) {
         }
       });
     }
-    return Response.json(r.body, { status: r.status, headers: NO_STORE });
+    // 503 currency_not_ready Retry-After taşır (receivePosDay); öteki yanıtların ek başlığı yok
+    return Response.json(r.body, { status: r.status, headers: { ...NO_STORE, ...r.headers } });
   } catch (e) {
     console.error("[asilpos] gün sonu yazılamadı:", e);
     return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });

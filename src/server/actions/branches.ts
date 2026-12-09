@@ -570,7 +570,7 @@ function profilOnlineUygun(p: ReturnType<typeof profilOf>): boolean {
 /**
  * Düzenlemede şube profilinin yeni hâli (KP-2): değişmiyorsa null (bugünkü düzenleme aynen). Değişiyorsa kurallar
  * denetlenir: online kanal (düzenlemenin sonundaki türle) varsayılan profilde kalır; ülke ve iş türü kasa kullanımdayken ve siteye bağlı şubede
- * değişmez; sektör iş türüne uyar; franchise sahibin adını ister; varsayılan dışına çıkan şubenin kimliği (işletme adı,
+ * değişmez, ülke (para birimi) şubede para kaydı varken de değişmez; sektör iş türüne uyar; franchise sahibin adını ister; varsayılan dışına çıkan şubenin kimliği (işletme adı,
  * fiş başlığı) önceden yazılmış olmalı. İş türü değişince özellikler yeni tipin varsayılanına döner, ülke değişince tipte
  * olmayan (ör. M-Pesa) düşer
  */
@@ -595,6 +595,9 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
   const kilitli = country !== eski.country || yeni.currency !== eski.currency || businessType !== eski.businessType;
   if (kilitli && siteBagli(mevcut)) throw new UserError("Siteye bağlı şubenin ülkesi ve iş türü değişmez");
   if (kilitli && (await asilposInUse(mevcut.id, db))) throw new UserError("Şubenin kasası kullanımda: ülke, para birimi ve iş türü değişmez");
+  // Para birimi kilidi (KP-8): şubede para kaydı varken ülke ve para birimi değişmez (tutarlar şubenin para biriminde saklanır)
+  const paraDegisir = country !== eski.country || yeni.currency !== eski.currency;
+  if (paraDegisir && (await paraKaydiVar(mevcut.id, db))) throw new UserError(PARA_KAYDI_KILIDI);
   const sektorHata = sektorHatasi(businessType, sector);
   if (sektorHata) throw new UserError(sektorHata);
   if (ownership === "franchise" && !ownerName) throw new UserError("Franchise sahibinin adını yazın");
@@ -613,6 +616,27 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
     .map((k) => `${PROFIL_ALAN_ADI[k]}: ${eski[k] ?? "yok"} → ${yeni[k] ?? "yok"}`);
   if (degisen.includes("ownerName") || degisen.includes("ownerEmail")) metin.push("sahip bilgisi değişti");
   return { sutunlar: yeni, features, metin };
+}
+
+const PARA_KAYDI_KILIDI = "Şubede para kaydı var: ülke ve para birimi değişmez";
+
+/**
+ * Şubede para kaydı var mı (KP-8): kasa raporu, AsilPOS gün kaydı ya da günün satış satırı, Kasadan çıkanlar, aylık satış
+ * satırı, gider ya da şubeye bağlı fatura. Tutarlar şubenin para biriminin ana biriminde saklanır, ayrı para birimi sütunu
+ * yoktur (branches.currency'den türetilir): kayıt varken para birimi değişirse eski tutarlar yeni birimde okunurdu. Tek
+ * sorgu, yalnız exists
+ */
+async function paraKaydiVar(branchId: string, db: ReturnType<typeof getDb>): Promise<boolean> {
+  const [row] = await db.execute<{ var: boolean }>(sql`select (
+    exists (select 1 from ${s.cashReports} where ${s.cashReports.branchId} = ${branchId})
+    or exists (select 1 from ${s.posDayReports} where ${s.posDayReports.branchId} = ${branchId})
+    or exists (select 1 from ${s.posDailySales} where ${s.posDailySales.branchId} = ${branchId})
+    or exists (select 1 from ${s.cashOuts} where ${s.cashOuts.branchId} = ${branchId})
+    or exists (select 1 from ${s.salesLines} where ${s.salesLines.branchId} = ${branchId})
+    or exists (select 1 from ${s.expenseEntries} where ${s.expenseEntries.branchId} = ${branchId})
+    or exists (select 1 from ${s.invoices} where ${s.invoices.branchId} = ${branchId})
+  ) as "var"`);
+  return row?.var === true;
 }
 
 const PROFIL_ALAN_ADI: Record<keyof ReturnType<typeof profilOf>, string> = {

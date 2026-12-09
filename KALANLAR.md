@@ -119,6 +119,17 @@ bir KES şubesi yalnız var olarak Tuzla ve Marina'nın çıktısını değişti
 şubeler, özet e-postası gruplaması para birimine göre); o güne dek Kenya şubesi açılmaz (docs/SUBE.md › Yeni şube: sihirbaz). Sahipte: PR açıklamalarındaki araç satırını silmek (iz denetimi), göç provası,
 birleştirme.
 
+**KP-8 panel payı (P2, 9 Ara):** dal `kp8-gun-para-birimi` (`para-altin-testleri`'nin ucundan, sürüm 0.67.1; göç yok). Gün
+yükünde isteğe bağlı `currency` (yoksa TRY; biçim bozuksa 400), `PAYMENT_KINDS`'e `mobil`; kabul kapısı
+`GUN_KABUL_PARA_BIRIMLERI = ["TRY"]` (`src/lib/asilpos/day.ts`, kod sabiti; KES'i plan §5.1 P12 ekler). Şubenin para birimi
+kapıda değilse ya da kod tanınmıyorsa 503 `currency_not_ready` + `Retry-After: 3600` (kasa 503'ü üstel beklemeyle kendiliğinden
+yeniden dener, 400/409'u 365 gün park eder: bu yüzden 503), kapı açıkken uyuşmazlık 409 `currency_mismatch`; ikisinde de
+hiçbir şey yazılmaz (`src/server/asilpos/ingest.ts`). Para kaydı olan şubenin ülkesi ve para birimi değişmez
+(`src/server/actions/branches.ts` `paraKaydiVar`). Hesap sözleşmesi §1, §5, §6 değişti, yeni SHA `6b2b1e2a…`: kasa deposunun
+kopyası ve sabiti eş PR'la (K4) aynı gün güncellenmeli (testler yalnız kendi deposunun SHA'sına bakar, iki depoyu
+karşılaştıran test yok). Kasanın payı K1–K3 (alanı yalnız TRY dışı profilde göndermek, iki yeni kodu `wrong_branch` gibi
+bekletmek, `kind: mobil`) bundan sonra.
+
 **KP-10 (9 Ara):** panelde dal `is-turu-ekranlari` (sürüm 0.67.0), `sube-tipi-sihirbazi`'nın (okanberk-dev/lafmaliyet#437)
 üstüne kurulu; yazıldı, incelendi, inceleme düzeltmeleri ve kalan küçük açıklar (yabancı kafede yemek kartı yok, "bu şubede
 kullanılmıyor" düğmeleri, yabancı şubede banka POS kartı, WhatsApp numarası alanı, komut paletinin kayıt araması) kapandı.
