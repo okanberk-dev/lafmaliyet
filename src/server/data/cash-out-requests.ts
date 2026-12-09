@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, count, eq, gt, gte, inArray, isNull, lte, or } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope, DEFAULT_BRANCH_ID, requestInScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, DEFAULT_BRANCH_ID, requestInScope, yabanciParaKapsami } from "@/lib/branches";
 import { businessDate, staffCanReport } from "@/lib/cash-report";
 import {
   cashOutChanged,
@@ -29,7 +29,7 @@ import { photoDiffs, photoDiffText, savedFields, suspiciousDiffs } from "@/lib/p
 import { expenseDateFor } from "@/lib/photo-read/receipt";
 import { addDays, dayMonthTR, monthGenitiveTR } from "@/lib/reminders";
 import { waitedText } from "@/lib/staff-requests";
-import { currentTillBranch } from "@/server/branch-scope";
+import { currentBranches, currentTillBranch, paraBranchWhere } from "@/server/branch-scope";
 import { closedDaysBetween } from "@/server/closed-days";
 import { requestBranches } from "@/server/staff-requests/branch";
 import { cashOutsOn, staffCategoryIds } from "@/server/data/cash-outs";
@@ -366,6 +366,11 @@ async function cashOutCard(
   let duplicates: string[] = [];
   if (p.op === "ekle" && p.line) {
     const ref = p.line.receiptDate ?? day;
+    // Yöneticide bütün şubeler, ama yalnız isteğin para birimindekiler (P4): Türk lirası şubesinin isteğinde yabancı para
+    // birimli şubenin aynı sayıdaki satırı tekrar sayılmaz; yabancı şubenin isteğinde yalnız kendi satırları (işletme geneli
+    // gider de değil). Müdürde isteğin şubesi. Yabancı şube yokken koşul bugünküyle aynı (paraBranchWhere)
+    const subeler = allCategories ? await currentBranches() : [];
+    const tekrarKapsami: BranchScope = allCategories && !yabanciParaKapsami(sube, subeler) ? ALL_BRANCHES : sube;
     const [outs, entries] = await Promise.all([
       db
         .select({
@@ -380,7 +385,7 @@ async function cashOutCard(
         })
         .from(s.cashOuts)
         .leftJoin(s.expenseEntries, eq(s.expenseEntries.cashOutId, s.cashOuts.id))
-        .where(and(gte(s.cashOuts.date, addDays(day, -1)), lte(s.cashOuts.date, addDays(day, 1)), allCategories ? undefined : eq(s.cashOuts.branchId, sube))),
+        .where(and(gte(s.cashOuts.date, addDays(day, -1)), lte(s.cashOuts.date, addDays(day, 1)), paraBranchWhere(s.cashOuts.branchId, tekrarKapsami, subeler))),
       db
         .select({
           date: s.expenseEntries.date,
@@ -393,7 +398,7 @@ async function cashOutCard(
         })
         .from(s.expenseEntries)
         .innerJoin(s.expenseCategories, eq(s.expenseCategories.id, s.expenseEntries.categoryId))
-        .where(and(gte(s.expenseEntries.date, addDays(ref, -7)), lte(s.expenseEntries.date, addDays(ref, 7)), allCategories ? undefined : eq(s.expenseEntries.branchId, sube))),
+        .where(and(gte(s.expenseEntries.date, addDays(ref, -7)), lte(s.expenseEntries.date, addDays(ref, 7)), paraBranchWhere(s.expenseEntries.branchId, tekrarKapsami, subeler))),
     ]);
     const near = (a: number) => Math.abs(a - p.line!.amount) <= 0.01;
     duplicates = [

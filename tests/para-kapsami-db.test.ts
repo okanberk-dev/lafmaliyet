@@ -174,6 +174,38 @@ describe("para kapsamı: Kenya şubesi ve verisi var", { skip }, () => {
     }
   });
 
+  test("kasadan çıkan isteğinin olası tekrarı yöneticide de isteğin para birimiyle: Türk lirası isteğinde Nairobi'nin satırı yok", async () => {
+    const { cashOutCards } = await import("../src/server/data/cash-out-requests");
+    const satir = (amount: number) => ({ kind: "harcama", amount, store: "Deneme Market", description: null, receiptDate: null, receiptNo: null, vat: null, docType: "fis", categoryId: null, photoId: null });
+    const istek = (branchId: string, amount: number, anahtar: string) => ({
+      kind: "kasa-cikan" as const,
+      subject: `cikan-yeni:${anahtar}`,
+      day: o.seed.d1,
+      title: "Kasadan çıkan isteği",
+      payload: { op: "ekle", day: o.seed.d1, cashOutId: null, line: satir(amount), before: null, branchId },
+      requestedByName: "Deneme Personel",
+    });
+    const yazilan = await o.db
+      .insert(s.staffRequests)
+      .values([istek("tuzla", KENYA_TUTAR, "tr-kenya-tutari"), istek(KENYA.id, ORTAK_TUTAR, "ke-ortak-tutar"), istek(KENYA.id, KENYA_TUTAR, "ke-kendi")])
+      .returning({ id: s.staffRequests.id });
+    try {
+      // Yönetici (bütün kategoriler): kartın şubesi isteğin şubesi
+      const kartlar = await cashOutCards(new Date(`${o.seed.d1}T12:00:00+03:00`));
+      const tekrarOf = (id: number) => {
+        const c = kartlar.find((k) => k.id === id);
+        assert.ok(c && c.kind === "kasa-cikan", `kart ${id}`);
+        return c.context.duplicates;
+      };
+      const [tr, keOrtak, keKendi] = yazilan.map((r) => tekrarOf(r.id));
+      assert.ok(!tr.some((d) => d.includes("Nairobi")), `Türk lirası isteğinde Nairobi'nin satırı tekrar sayıldı: ${tr.join(" | ")}`);
+      assert.ok(!keOrtak.some((d) => d.includes("İşletme geneli")), `yabancı şubenin isteğinde işletme geneli gider tekrar sayıldı: ${keOrtak.join(" | ")}`);
+      assert.ok(keKendi.some((d) => d.includes("Nairobi")), `yabancı şubenin kendi satırı tekrar sayılmadı: ${keKendi.join(" | ")}`);
+    } finally {
+      for (const r of yazilan) await o.db.delete(s.staffRequests).where(eq(s.staffRequests.id, r.id));
+    }
+  });
+
   test("yabancı şube varken Tümü'nün para sorgusu yabancı şubeleri dışarıda bırakır (koşul eklenir)", async () => {
     const { tillRows } = await import("../src/server/data/cash-reports");
     await girisYap(o, o.users.admin, ALL_BRANCHES);

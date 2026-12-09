@@ -186,6 +186,7 @@ export async function loadCashOutInvoiceState(db: DB | Tx = getDb(), opts: { ids
   const [rows, adoptedRows] = await Promise.all([
     db
       .select(fields)
+      // para-kapsamı: eşleştirme havuzu işletme genelidir (yukarıdaki kural), ekranlar sonucu scopeCashOutInvoiceState ile süzer (Tümü'de yabancı şube düşer)
       .from(co)
       .leftJoin(s.expenseEntries, eq(s.expenseEntries.cashOutId, co.id))
       .leftJoin(s.expenseCategories, eq(s.expenseCategories.id, s.expenseEntries.categoryId))

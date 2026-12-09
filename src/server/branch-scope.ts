@@ -442,12 +442,15 @@ export function paraBranchWhereWithShared(col: PgColumn, scope: BranchScope, bra
   return yabanciParaKapsami(scope, branches) ? eq(col, scope) : or(eq(col, scope), isNull(col));
 }
 
-/** İstekteki şube kütüğü (istekte bir kez okunur; istek dışında her çağrıda okunur) */
-const requestBranches = cache(() => listBranches());
+/**
+ * İstekteki şube kütüğü (istekte bir kez okunur; istek dışında her çağrıda okunur). Para yardımcılarına kütük gereken
+ * yerler bunu okur ki yabancı şube yokken (bugün) istek başına fazladan kütük okuması olmasın
+ */
+export const currentBranches = cache(() => listBranches());
 
 /** `currentBranchWhere`'in para karşılığı: isteğin kapsamıyla `paraBranchWhere` */
 export async function currentParaBranchWhere(col: PgColumn): Promise<SQL | undefined> {
-  const [scope, branches] = await Promise.all([currentBranchScope(), requestBranches()]);
+  const [scope, branches] = await Promise.all([currentBranchScope(), currentBranches()]);
   return paraBranchWhere(col, scope, branches);
 }
 

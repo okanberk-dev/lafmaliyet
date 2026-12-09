@@ -3,21 +3,24 @@
 //
 // (a) Para tablolarından okuyan her sorgu ya para yardımcısından geçer (paraBranchWhere, paraBranchWhereWithShared,
 //     currentParaBranchWhere), ya tek bir şubeyi ya da tek kaydı okur (`eq(… .branchId, …)`, `eq(… .id, …)`), ya da
-//     üstünde gerekçesiyle `// para-kapsamı: <gerekçe>` işareti taşır. P6'ya bırakılan dosyalarda (e-posta, asistan,
+//     üstünde gerekçesiyle `// para-kapsamı: <gerekçe>` işareti taşır. Koşulun bir kolu boşsa (`scope === ALL_BRANCHES ?
+//     undefined : eq(…)`) tek şube sayılmaz; şube kimliği listesi (`inArray(… .branchId, …)`) her dosyada işaret ister.
+//     P6'ya bırakılan dosyalarda (e-posta, asistan,
 //     MCP, dışa aktarım, muhasebe paketi) işaret işin adını taşır: `// para-kapsamı: P6 (…)`.
 // (b) Şube listesi üstünden toplayan dosyalarda `tillBranches`, satır içi `kind === "fiziksel"` süzgeci ve para
 //     tablosunu `inArray(… .branchId, …)` ile okumak yasak (toplamaSubeleri / kapsamKasalari gerekir); bilinçli istisna
 //     işaretlidir.
-// (c) `branchWhere`, `branchWhereWithShared` ve `currentBranchWhere` para tablosunda kullanılmaz (para dışı tablolar:
+// (c) `branchWhere`, `branchWhereWithShared` ve `currentBranchWhere` (takma adla içe aktarılsa da) para tablosunda kullanılmaz (para dışı tablolar:
 //     denetim kaydı, bildirim günlüğü, personel listesi, vardiya, özel günler onlarla okunmaya devam eder).
 // (d) Saf kurallar: toplamaSubeleri, kapsamKasalari, yabancı şube yokken koşul yok, seçicinin grupları, firma kipi.
 //
 // Veritabanındaki sınama: tests/para-kapsami-db.test.ts. Çalıştırma: npx tsx --test tests/para-kapsami.test.ts
 
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
+import { tmpdir } from "node:os";
 import { before, test } from "node:test";
 
 import { PgDialect } from "drizzle-orm/pg-core";
@@ -29,7 +32,7 @@ import { companyWideScreens, showViewChip, viewScope } from "../src/lib/branch-v
 import * as schema from "../src/server/db/schema";
 
 const ROOT = process.cwd();
-const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
+const read = (f: string) => readFileSync(isAbsolute(f) ? f : join(ROOT, f), "utf8");
 
 function walk(dir: string): string[] {
   if (!existsSync(join(ROOT, dir))) return [];
@@ -113,6 +116,11 @@ const READ_DIRS = [
 ];
 const READ_FILES = ["src/server/staff-advances.ts", "src/server/closed-period.ts", "src/server/actions/costs.ts", "src/server/actions/notifications.ts"];
 const PARA_HELPER = /\b(paraBranchWhere|paraBranchWhereWithShared|currentParaBranchWhere)\(/;
+/**
+ * Koşulun bir kolu boş ya da "Tümü"ye bağlı: `scope === ALL_BRANCHES ? undefined : eq(…)`, `herkes ? undefined : eq(…)`,
+ * `x ? eq(…) : undefined`. Böyle bir ifadede tek şube koşulu "Tümü"de (ya da bayrak açıkken) hiç yoktur: toplama sayılır
+ */
+const TUMUDE_BOS = /\bALL_BRANCHES\b|["']hepsi["']|\?\s*undefined\s*:\s*(?:eq|inArray)\(|\b(?:eq|inArray)\([^()]*\)\s*:\s*undefined\b/;
 
 /**
  * Dosyada kapsamı taşıyan adlar: değeri para yardımcısından ya da tek şube koşulundan gelen değişken ve işlev
@@ -124,6 +132,8 @@ function scopeNamesOf(lines: readonly string[]): string[] {
   const out: string[] = [];
   lines.forEach((l, i) => {
     if (isComment(l) || !KAPSAM_KAYNAGI.test(l)) return;
+    // Tek şube koşulu "Tümü"de boşa düşüyorsa (`scope === ALL_BRANCHES ? undefined : eq(…)`) kapsam değildir: Tümü'de koşulsuz
+    if (!PARA_HELPER.test(l) && TUMUDE_BOS.test(l)) return;
     // Aynı satırdaki ya da bir-iki satır yukarıdaki bildirim (uzun satırlar bölünür)
     for (const t of [l, lines[i - 1] ?? "", lines[i - 2] ?? ""]) {
       const one = /\b(?:const|let)\s+(\w+)\s*=/.exec(t);
@@ -180,8 +190,13 @@ export function kapsamsizParaOkumalari(files: readonly string[] = [...READ_DIRS.
         const col = (c: string) => `(?:s\\.${table}${alias ? `|\\b${alias}` : ""})\\.${c}`;
         // Tek şube (`eq(… .branchId, …)`, kasanın koşulu kasaSubesi) ya da kimliğiyle bağlı kayıtlar (kaydın kendisi, faturanın,
         // gün sonunun, kişinin, transferin, kasadan çıkanın, sabit giderin, cari borcun satırları): toplama değil
+        // Şube kimliği LİSTESİ (`inArray(… .branchId, …)`) tek şube değildir: listenin nereden geldiği görünmez (tillBranches
+        // olabilir), her dosyada işaret ister. Koşulun bir kolu boşsa (`… ? undefined : eq(…)`) tek şube de sayılmaz
         const single =
-          new RegExp(`\\b(eq|inArray)\\(\\s*${col("(branchId|id|invoiceId|reportId|staffId|transferKey|cashOutId|fixedExpenseId|supplierEntryId)")}\\b`).test(st) || /\bkasaSubesi\(/.test(st);
+          !TUMUDE_BOS.test(st) &&
+          (new RegExp(`\\beq\\(\\s*${col("(branchId|id|invoiceId|reportId|staffId|transferKey|cashOutId|fixedExpenseId|supplierEntryId)")}\\b`).test(st) ||
+            new RegExp(`\\binArray\\(\\s*${col("(id|invoiceId|reportId|staffId|transferKey|cashOutId|fixedExpenseId|supplierEntryId)")}\\b`).test(st) ||
+            /\bkasaSubesi\(/.test(st));
         // Fatura: invoiceScopeWhere (faturanın şubesi yabancı para birimli şube olamaz: P3, src/lib/invoice-branch.ts;
         // "Tümü"nün faturaları Türk lirasıdır)
         const fatura = table === "invoices" && /\binvoiceScopeWhere\(/.test(st);
@@ -292,6 +307,15 @@ test("(b) toplayan dosyalarda tillBranches, satır içi fiziksel süzgeç ve par
 
 // ---------------------------------------------------------------- (c) branchWhere para tablosunda yok
 
+const ESKI_YARDIMCILAR = ["branchWhere", "branchWhereWithShared", "currentBranchWhere"];
+
+/** Eski yardımcıların dosyadaki adları: kendi adları ve takma adla içe aktarılanlar (`import { branchWhere as bw }`) */
+function eskiYardimciAdlari(text: string): string[] {
+  const out = [...ESKI_YARDIMCILAR];
+  for (const m of text.matchAll(/\b(branchWhere|branchWhereWithShared|currentBranchWhere)\s+as\s+(\w+)/g)) out.push(m[2]);
+  return out;
+}
+
 export function eskiYardimciParaTablosunda(files: readonly string[] = walk("src")): string[] {
   const out: string[] = [];
   for (const file of files) {
@@ -299,9 +323,10 @@ export function eskiYardimciParaTablosunda(files: readonly string[] = walk("src"
     const text = read(file);
     const aliases = aliasesOf(text);
     const lines = text.split("\n");
+    const call = new RegExp(`(?<![A-Za-z])(${eskiYardimciAdlari(text).join("|")})\\(\\s*(?:s\\.(\\w+)|(\\w+))\\.branchId`, "g");
     lines.forEach((line, i) => {
       if (isComment(line)) return;
-      for (const m of line.matchAll(/(?<![A-Za-z])(branchWhere|branchWhereWithShared|currentBranchWhere)\(\s*(?:s\.(\w+)|(\w+))\.branchId/g)) {
+      for (const m of line.matchAll(call)) {
         const table = m[2] ?? aliases.get(m[3]);
         if (!table || !(PARA_TABLOLARI as readonly string[]).includes(table)) continue;
         const { text: st, start } = statementAt(lines, i);
@@ -324,6 +349,39 @@ test("(c) branchWhere ve branchWhereWithShared değişmedi: \"Tümü\"de koşul 
   const src = read("src/server/branch-scope.ts");
   assert.match(src, /export function branchWhere\(col: PgColumn, scope: BranchScope\): SQL \| undefined \{\n {2}return scope === ALL_BRANCHES \? undefined : eq\(col, scope\);\n\}/);
   assert.match(src, /export function branchWhereWithShared\(col: PgColumn, scope: BranchScope\): SQL \| undefined \{\n {2}return scope === ALL_BRANCHES \? undefined : or\(eq\(col, scope\), isNull\(col\)\);\n\}/);
+});
+
+test("tarama atlatma desenlerini de yakalar: Tümü'de boş kollu tek şube, şube listesi, takma adlı branchWhere", () => {
+  const dir = mkdtempSync(join(tmpdir(), "para-kapsami-"));
+  const yaz = (ad: string, kod: string) => {
+    const f = join(dir, ad);
+    writeFileSync(f, kod);
+    return f;
+  };
+  try {
+    // (a) "Tümü"de koşulsuz okuyan üçlü (staff-advances'ın P4 öncesi sızıntısı; cash-out-requests'in tekrar araması)
+    const uclu = yaz("uclu.ts", 'export const a = () => getDb().select().from(s.cashReports).where(scope === "hepsi" ? undefined : eq(s.cashReports.branchId, scope));\n');
+    const bayrak = yaz("bayrak.ts", "export const a = () => db.select().from(s.cashOuts).where(and(gte(s.cashOuts.date, d), herkes ? undefined : eq(s.cashOuts.branchId, sube)));\n");
+    const ad = yaz("ad.ts", "const w = scope === ALL_BRANCHES ? undefined : eq(s.expenseEntries.branchId, scope);\nexport const a = () => db.select().from(s.expenseEntries).where(w);\n");
+    // (a) şube kimliği listesi her dosyada işaret ister (toplayan listesi dışında da)
+    const liste = yaz("liste.ts", "export const a = () => db.select().from(s.cashReports).where(inArray(s.cashReports.branchId, tillBranches(all).map((b) => b.id)));\n");
+    const bulunan = kapsamsizParaOkumalari([uclu, bayrak, ad, liste]);
+    assert.deepEqual([...bulunan.keys()].sort(), [ad, bayrak, liste, uclu].sort());
+    // Tek şube ve kayıt okuması geçer (yanlış alarm yok); ilgisiz bir `: undefined` tek şubeyi bozmaz
+    const tek = yaz(
+      "tek.ts",
+      "export const a = () => db.select().from(s.cashReports).where(eq(s.cashReports.branchId, sube));\nexport const b = (id?: number) => (id ? db.select().from(s.cashOuts).where(eq(s.cashOuts.id, id)).limit(1) : undefined);\n",
+    );
+    assert.deepEqual([...kapsamsizParaOkumalari([tek])], []);
+    // (b) toplayan dosyada tillBranches, satır içi fiziksel süzgeç ve şube listesiyle okuma
+    const toplayan = yaz("toplayan.ts", 'const a = tillBranches(all);\nconst b = all.filter((x) => x.kind === "fiziksel");\nconst c = inArray(s.cashReports.branchId, ids);\n');
+    assert.equal(toplamaIhlalleri([toplayan]).length, 3);
+    // (c) takma adla içe aktarılan branchWhere
+    const takma = yaz("takma.ts", 'import { branchWhere as bw } from "@/server/branch-scope";\nexport const a = () => db.select().from(s.cashReports).where(bw(s.cashReports.branchId, scope));\n');
+    assert.deepEqual(eskiYardimciParaTablosunda([takma]), [`${takma}:2 bw(cashReports)`]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 // ---------------------------------------------------------------- (d) saf kurallar

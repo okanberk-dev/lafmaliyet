@@ -114,6 +114,7 @@ export async function asilposAwaitingCategoryIds(
   const tills = (await loadPosTillIds(db)).ids;
   const days = await db
     .select({ branchId: s.posDayReports.branchId, cashMoves: s.posDayReports.cashMoves })
+    // para-kapsamı: verilen satırların kendi şubelerinin ve günlerinin gün sonu (kayıt kayıt; toplama değil)
     .from(s.posDayReports)
     .where(
       and(
