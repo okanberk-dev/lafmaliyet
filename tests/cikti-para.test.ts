@@ -15,6 +15,10 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { PackageDownload } from "../src/app/panel/ayarlar/package-download";
 import { OP_NAMES } from "../src/lib/assistant/op-specs";
 import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { CIKTI_HAZIR, CIKTI_PARA_SINIFI, type CiktiAdi, type CiktiParaKaydi, paraKapaliMetni, yabanciKapsamKapali } from "../src/lib/cikti-para";
@@ -117,6 +121,9 @@ test("(b) kapı bağlı: tutar taşıyan her araç ve kart kendi kaydının adı
   assert.match(read("src/app/api/export/route.ts"), /yabanciKapsamKapali\("dosya:\/api\/export", scope, branches\)/);
   assert.match(read("src/app/api/muhasebe/paket/route.ts"), /yabanciKapsamKapali\("dosya:\/api\/muhasebe\/paket", scope, branches\)/);
   assert.match(read("src/server/muhasebe/paket.ts"), /yabanciKapsamKapali\("dosya:\/api\/muhasebe\/paket", scope, branches\)/);
+  // Sesli asistanın kendi araçları: aracın çözdüğü şube ikinci kez sorulur (kapının adayları çözücüden ayrışsa da)
+  assert.match(read("src/server/asistan-ses/ek-okuyucular.ts"), /yabanciKapsamKapali\(sesCiktisi\(arac\), picked\.scope, branches\)/);
+  assert.match(read("src/server/asistan-ses/ek-araclar.ts"), /d\.kapsamla\(\(args as \{ sube\?: string \}\)\.sube, \(\) => t\.run\(args, ctx\), t\.name\)/);
   // Sabah özeti: gruplar ana para birimindeki kasalarla, yabancı şubenin alıcısı günlüğe
   const digest = read("src/server/notify/digest.ts");
   assert.match(digest, /const tills = toplamaSubeleri\(branchRows\);\n\s+const foreignSkips = digestForeignSkips\(recipientRows, tills, yabanciKasalar\(branchRows\)\);/);
@@ -145,4 +152,31 @@ test("(c) kapı: Tümü, Türk lirası şubesi, online kanal ve bilinmeyen kimli
   assert.deepEqual(CIKTI_HAZIR, []);
   for (const k of ["arac:vardiya", "arac:ara", "arac:stok_tahmini", "islem:vardiya_hucre_yaz", "arac:panel_rehberi"] as CiktiAdi[]) assert.equal(KAYIT[k].sinif, "parasiz", k);
   for (const k of ["eposta:sabah-ozeti", "dosya:/api/export", "dosya:/api/muhasebe/paket", "arac:kasa_raporlari", "islem:kasadan_cikan_ekle"] as CiktiAdi[]) assert.equal(KAYIT[k].sinif, "para", k);
+});
+
+test("(b) indirme bağlantıları: tutar taşıyan dosyaya bağlanan her ekran kapıyı sorar ve kapalıysa bağlantı yerine metin çizer", () => {
+  // `download` öznitelikli bağlantıda tarayıcı ucun 409'unu ve açıklamasını göstermez (başarısız indirme başlar): kapı ekranda
+  const ekranlar = [...walk("src/app"), ...walk("src/components")].filter((f) => !f.startsWith("src/app/api/"));
+  for (const yol of anahtarlar("dosya:")) {
+    if (KAYIT[`dosya:${yol}`].sinif !== "para") continue;
+    const baglayan = ekranlar.filter((f) => new RegExp(`["\`]${yol.replace(/[/[\]]/g, "\\$&")}[?"\`]`).test(read(f)));
+    assert.ok(baglayan.length, `${yol}: bağlanan ekran bulunamadı (tarama bozuldu)`);
+    for (const f of baglayan) assert.match(read(f), /<KapaliDosya /, `${f}: ${yol} bağlantısı kapalı metni çizmiyor`);
+    assert.ok(
+      ekranlar.some((f) => read(f).includes(`yabanciKapsamKapali("dosya:${yol}"`)),
+      `${yol}: bağlantıyı çizen ekran kapıyı sormuyor`,
+    );
+  }
+});
+
+test("(b) muhasebe paketi: şubenin paketi kapalıyken bağlantısı yerine metin, bütün şubelerin paketi açık; kapalı değilken bugünkü bağlantılar", () => {
+  const months = [{ month: "2026-11", title: "Kasım 2026" }];
+  const metin = yabanciKapsamKapali("dosya:/api/muhasebe/paket", "nairobi", SUBELER)!;
+  const kapali = renderToStaticMarkup(createElement(PackageDownload, { months, branch: { id: "nairobi", name: "Nairobi" }, kapali: metin }));
+  assert.ok(kapali.includes(metin.replace(/'/g, "&#x27;")), kapali);
+  assert.doesNotMatch(kapali, /sube=nairobi/);
+  assert.match(kapali, /href="\/api\/muhasebe\/paket\?ay=2026-11" download=""/);
+  const acik = renderToStaticMarkup(createElement(PackageDownload, { months, branch: { id: "tuzla", name: "Tuzla" } }));
+  assert.match(acik, /href="\/api\/muhasebe\/paket\?ay=2026-11&amp;sube=tuzla" download=""/);
+  assert.doesNotMatch(acik, /role="note"/);
 });

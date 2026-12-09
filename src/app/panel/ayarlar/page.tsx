@@ -5,6 +5,7 @@ import { after } from "next/server";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
+import { KapaliDosya } from "@/components/panel/kapali-dosya";
 import { PageHeader } from "@/components/panel/page-header";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +19,7 @@ import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
 import { AUTO_BACKUP_KEEP, storedBackupLabel } from "@/lib/backup/auto";
 import { backupCardSummary, backupDue, lastBackupText, sizeText } from "@/lib/backup/format";
 import { pendingRulesNotices, rulesFor } from "@/lib/bordro/rules";
+import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { payrollEffectText, sgkEmployerOverride, sgkEmployerRule } from "@/lib/bordro/settings";
 import { todayTR } from "@/lib/reminders";
 import { currentMonthTR, shiftMonth, type Model } from "@/lib/calc/engine";
@@ -168,6 +170,8 @@ async function BackupCard() {
   // Dışa aktarım şube seçiliyken o şubenin dosyası (şube ayrımı parça 6; sekmeler alanlarının kipiyle), yanında bütün
   // şubelerin dosyası. Geri yüklenebilir tam yedek her zaman bütün veritabanı (yedek.tam)
   const exportBranch = await selectedBranchRow();
+  // Dışa aktarım dosyasının kapısı (P6; src/lib/cikti-para.ts): başka para birimli şubede o şubenin bağlantısı yerine metin
+  const exportKapali = exportBranch ? yabanciKapsamKapali("dosya:/api/export", exportBranch.id, [exportBranch]) : null;
   const [info, auto] = await Promise.all([
     loadBackupInfo().catch((e) => {
       console.error("Yedek bilgisi okunamadı", e);
@@ -203,9 +207,14 @@ async function BackupCard() {
           {/* Dosya indiren rota: düz bağlantı (istemci yönlendirmesi önce sayfa isteği yapıp ikinci kez indirmesin) */}
           {exportBranch ? (
             <>
-              <a href={`/api/export?${BRANCH_PARAM}=${encodeURIComponent(exportBranch.id)}`} download className={buttonClass("secondary", "md", "max-sm:w-full")}>
-                <FileSpreadsheet size={16} aria-hidden="true" /> Dışa aktar · {exportBranch.name} (.xlsx)
-              </a>
+              {/* Başka para birimli şubede o şubenin dosyası kapalı (P6): `download` bağlantısı ucun açıklamasını göstermez */}
+              {exportKapali ? (
+                <KapaliDosya metin={exportKapali} />
+              ) : (
+                <a href={`/api/export?${BRANCH_PARAM}=${encodeURIComponent(exportBranch.id)}`} download className={buttonClass("secondary", "md", "max-sm:w-full")}>
+                  <FileSpreadsheet size={16} aria-hidden="true" /> Dışa aktar · {exportBranch.name} (.xlsx)
+                </a>
+              )}
               <a href="/api/export" download className={buttonClass("ghost", "md", "max-sm:w-full")}>
                 Bütün şubeler (.xlsx)
               </a>

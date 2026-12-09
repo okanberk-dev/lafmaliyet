@@ -49,8 +49,10 @@ export async function GET(request: NextRequest) {
 }
 
 /**
- * Kapalı dosyanın yanıtı: 409 ve düz metin (indirme bağlantısı tarayıcıda açılır, kullanıcı metni okur; açıklamalı bir
- * .xlsx başarılı indirme sanılırdı). Uçların öteki hataları da düz metindir (500)
+ * Kapalı dosyanın yanıtı: 409 ve düz metin, dosya yok (açıklamalı bir .xlsx başarılı indirme sanılırdı; uçların öteki
+ * hataları da düz metindir, 500). Paneldeki bağlantılar `download` taşır ve tarayıcı bu metni göstermez: kullanıcı metni
+ * ekranda okur, bağlantıyı çizen ekran aynı kapıyı sorup bağlantı yerine metni çizer (src/components/panel/kapali-dosya.tsx).
+ * Uç yine reddeder: elle yazılan adres ve başka çağıran dosyayı Türk lirasıyla alamaz
  */
 function kapaliDosya(metin: string): Response {
   return new Response(metin, { status: 409, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });

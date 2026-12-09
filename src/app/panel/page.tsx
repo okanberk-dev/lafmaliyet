@@ -23,6 +23,7 @@ import { after } from "next/server";
 import { Suspense, type ReactNode } from "react";
 
 import { DailyRevenueBars, YearLineChart } from "@/components/panel/arc-charts";
+import { KapaliDosya } from "@/components/panel/kapali-dosya";
 import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { SalesSourceLine } from "@/components/panel/sales-source-line";
@@ -65,6 +66,7 @@ import { holdAlert } from "@/lib/price-hold";
 import { removedNotice } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { businessDate } from "@/lib/cash-report";
+import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { requireAdmin } from "@/server/auth/dal";
 import { areaScope, currentBranchScope, paraKutugu } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -247,6 +249,8 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
     // Aydan aya rozetler "Tümü"de aynı şubelerle: şubelerin açılış günleri (src/lib/same-branches.ts; okunamazsa ilk verisi)
     listBranches().catch(() => []),
   ]);
+  // Dışa aktarım dosyasının kapısı (P6; src/lib/cikti-para.ts): başka para birimli şubede bağlantı yerine metin
+  const exportKapali = yabanciKapsamKapali("dosya:/api/export", scope, branchRows);
   // Ekrandaki ödeme listesi (kart, gecikme satırı, ayın işleri): alanın kapsamının (şube kipinde şubenin)
   const shownPayments = paymentsArea === ALL_BRANCHES ? upcoming : branchPayments;
   const month = resolveMonth(sp.ay, model);
@@ -538,11 +542,16 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             {/* Dosya indiren rota: düz bağlantı (istemci yönlendirmesi rotayı iki kez istemesin) */}
             {/* Telefonda kısa ad: ay seçici ile aynı satıra sığar. Dosya ekranın şube seçimiyle (şube kapsamı C P1-9; Ayarlar'daki
                 tam yedek seçicisiz, Tümü) */}
-            <a href={`/api/export?ay=${month}&${BRANCH_PARAM}=${encodeURIComponent(scope)}`} download className={buttonClass("secondary")} aria-label={`${monthLabel(month)} çalışma kitabını dışa aktar (.xlsx)`}>
-              <Download size={16} aria-hidden="true" />
-              <span className="max-[420px]:hidden">Dışa aktar</span>
-              <span className="min-[421px]:hidden">Aktar</span>
-            </a>
+            {/* Başka para birimli şubede dosya kapalı (P6): `download` bağlantısı ucun açıklamasını göstermez, metin çizilir */}
+            {exportKapali ? (
+              <KapaliDosya metin={exportKapali} />
+            ) : (
+              <a href={`/api/export?ay=${month}&${BRANCH_PARAM}=${encodeURIComponent(scope)}`} download className={buttonClass("secondary")} aria-label={`${monthLabel(month)} çalışma kitabını dışa aktar (.xlsx)`}>
+                <Download size={16} aria-hidden="true" />
+                <span className="max-[420px]:hidden">Dışa aktar</span>
+                <span className="min-[421px]:hidden">Aktar</span>
+              </a>
+            )}
           </>
         }
       />

@@ -9,8 +9,8 @@
  *   parasiz  Tutar taşımaz (vardiya, kontrol listesi, panel rehberi, arama, tahmini stok). Her şubede açık.
  *   para     Tutar taşır ve henüz biçimleyiciye geçmedi. Yabancı para birimli şubenin KAPSAMINDA (şube seçili ya da araç o
  *            şubeyi adıyla soruyor) AÇIKÇA KAPALI: tutar yerine tek, kararlı metin döner (`paraKapaliMetni`; MCP ve asistan
- *            aracında `{ kapsam, kapali }` yanıtı, işlem kartında aracın sonucu, dosyada 409 ve açıklama, e-postada
- *            gönderilmez ve bildirim günlüğüne yazılır).
+ *            aracında `{ kapsam, kapali }` yanıtı, işlem kartında aracın sonucu, dosyada ekranda bağlantı yerine metin ve
+ *            uçta 409, e-postada gönderilmez ve bildirim günlüğüne yazılır).
  *   hazir    Biçimleyiciye geçti; yabancı şubede açık. BUGÜN BOŞ. Çıktıyı biçimleyiciye geçiren iş (P8, P10) onu buraya taşır:
  *            kapı tek yerdedir (`yabanciKapsamKapali`), çağıranların hiçbiri değişmez.
  *

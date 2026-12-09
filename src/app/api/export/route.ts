@@ -37,9 +37,10 @@ export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get(BRANCH_PARAM);
   const branches = raw ? await listBranches() : [];
   const scope = raw ? parseBranchScope(raw, branches) : ALL_BRANCHES;
-  // Para birimi Türk lirası olmayan şubenin dosyası henüz yok (P6; src/lib/cikti-para.ts): 409 ve düz metin açıklama (indirme
-  // bağlantısı tarayıcıda açılır, kullanıcı metni okur; uçun öteki hatası da düz metin). "Tümü" dosyası ana para birimindeki
-  // şubelerin (P4: ortak yükleyiciler paraBranchWhere ile okur)
+  // Para birimi Türk lirası olmayan şubenin dosyası henüz yok (P6; src/lib/cikti-para.ts): 409 ve düz metin açıklama (uçun
+  // öteki hatası da düz metin). Paneldeki `download` bağlantısında tarayıcı bu metni göstermez: bağlantıyı çizen ekran aynı
+  // kapıyı sorar, bağlantı yerine metni çizer (KapaliDosya). "Tümü" dosyası ana para birimindeki şubelerin (P4: ortak
+  // yükleyiciler paraBranchWhere ile okur)
   const kapali = yabanciKapsamKapali("dosya:/api/export", scope, branches);
   if (kapali) return new Response(kapali, { status: 409, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   return withBranchScope(scope, () => exportWorkbook(request, scope));
