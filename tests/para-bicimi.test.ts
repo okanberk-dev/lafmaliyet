@@ -8,10 +8,12 @@
 // bilinmiyor  boş ya da tanınmayan para birimi fırlatmaz, her tutar "—" (yanlış işaretle tutar yok).
 // şube        subeParasi / kapsamParasi: "Tümü" ve para birimi okunmamış şube ana para birimi, kütükte olmayan şube bilinmiyor.
 // istemci     (a) fail-closed: yabancı para birimli şubede "₺" yok; para birimi bilinmiyorsa (sağlayıcı yok, okunamadı,
-//             tanınmıyor) "—". (b) Türkiye'de gerileme yok: tek sağlayıcı panelin kabuğunda bütün ağacı (kenar çubuğu,
-//             zil, sayfa, asistan) sarar; kanca panelin kabuğu dışındaki hiçbir sayfadan ulaşılmaz; değer gelene dek bileşen
-//             askıda (yükleniyor), "—" değil; Türk lirasında bugünkü işlevler.
-// hazır       Para birimine hazır ekranın ağacı tl ailesini doğrudan almaz, "₺" / " TL" yazmaz (örnek ağaçla sınanır).
+//             tanınmıyor) "—". (b) Türkiye'de gerileme yok: kancaya ulaşan her sayfa kendi içeriğini SayfaParasi ile sarar
+//             (sağlayıcı sayfanın çiziminde; kabuk ne kancaya ne sağlayıcıya ulaşır: Next gezinmede düzeni yeniden çizmez,
+//             değeri eski şubede kalırdı); değer gelene dek bileşen askıda (yükleniyor), "—" değil; Türk lirasında bugünkü
+//             işlevler.
+// hazır       Para birimine hazır ekranın ağacı tl ailesini doğrudan almaz, "₺" / " TL" yazmaz, biçimi Türk lirasına
+//             sabitlemez (ANA_PARA_BICIMI, paraBicimi("TRY"), yardımcının varsayılanı) (örnek ağaçla sınanır).
 //
 // Sunucunun seçili şubesi (seciliPara, seciliParaDurumu) ve kütük okuması: tests/para-bicimi-db.test.ts.
 // Çalıştırma: npx tsx --test tests/para-bicimi.test.ts
@@ -260,78 +262,98 @@ test("istemci (b): Türkiye'de değer gelince bugünkü Türk lirası işlevleri
   assert.equal(await cizim, `<span>${money(5260)} | ${tlUnit(5.26)}</span>`);
 });
 
-test("istemci (b): tek sağlayıcı panelin kabuğunda bütün ağacı sarar (kenar çubuğu, zil, sayfa, asistan)", () => {
-  const layout = read("src/app/panel/layout.tsx");
-  const govde = layout.slice(layout.indexOf("export default function PanelLayout"));
-  assert.match(govde, /const para = seciliParaDurumu\(\);\n\s+return \(\n\s+<ParaKapsami para=\{para\}>\n/, "söz beklemeden başlatılır, dönüşün kökü sağlayıcı");
-  assert.match(govde, /<\/ParaKapsami>\n\s+\);\n\}/, "sağlayıcı dönüşün sonunda kapanır");
-  const ac = govde.indexOf("<ParaKapsami");
-  const kapa = govde.indexOf("</ParaKapsami>");
-  for (const parca of ["<SidebarWithUser />", "<TopActionsWithUser />", "{children}", "<PanelAssistantGate />", "<AppMode />"]) {
-    const i = govde.indexOf(parca);
-    assert.ok(i > ac && i < kapa, `${parca} sağlayıcının içinde değil`);
-  }
-  assert.doesNotMatch(govde, /await seciliParaDurumu/, "kabuk para birimini beklemez (durağan kabuk korunur)");
-  // Panelin altındaki hiçbir sayfa ya da düzen ikinci bir sağlayıcı kurmaz (tek kaynak)
-  const ikinci: string[] = [];
-  const gez = (dir: string) => {
-    for (const ad of readdirSync(join(root, dir))) {
-      const p = join(dir, ad);
-      if (statSync(join(root, p)).isDirectory()) gez(p);
-      else if (/\.tsx?$/.test(ad) && p !== join("src", "app", "panel", "layout.tsx") && read(p).includes("<ParaKapsami")) ikinci.push(p);
-    }
-  };
-  gez(join("src", "app"));
-  gez(join("src", "components"));
-  assert.deepEqual(ikinci, []);
-});
-
-/** Panelin kabuğunun dışındaki rota dosyaları (sayfa, düzen, hata, bulunamadı …) */
-function panelDisiRotalar(): string[] {
+/** Uygulamanın bütün rota dosyaları (sayfa, düzen, hata, yükleniyor …) */
+function rotaDosyalari(): string[] {
   const out: string[] = [];
   const gez = (dir: string) => {
     for (const ad of readdirSync(join(root, dir))) {
       const p = join(dir, ad);
-      if (statSync(join(root, p)).isDirectory()) {
-        if (p !== join("src", "app", "panel")) gez(p);
-      } else if (/^(page|layout|template|error|global-error|not-found|loading|default|forbidden|unauthorized)\.tsx$/.test(ad)) out.push(p);
+      if (statSync(join(root, p)).isDirectory()) gez(p);
+      else if (/^(page|layout|template|error|global-error|not-found|loading|default|forbidden|unauthorized)\.tsx$/.test(ad)) out.push(p);
     }
   };
   gez(join("src", "app"));
-  // Panelin kendi düzeni de sağlayıcının dışındadır (kancayı kullanan bileşen düzenin JSX'inde sağlayıcının içinde olmalı)
   return out.sort();
 }
 
-test("istemci (b): kanca panelin kabuğunun dışındaki hiçbir sayfadan ulaşılmaz (orada sağlayıcı yok, tutar '—' olurdu)", () => {
-  const rotalar = panelDisiRotalar();
-  assert.ok(rotalar.some((r) => r.includes("yonetim")) && rotalar.includes(join("src", "app", "layout.tsx")), "tarama kökleri bulundu");
-  const KANCA = "src/components/panel/para-kapsami.tsx";
-  const ulasan = rotalar.map((r) => [r, ulasimYolu(r, KANCA, ["useParaBicimi"])] as const).filter(([, y]) => y);
-  assert.deepEqual(
-    ulasan.map(([r, y]) => `${r}: ${y!.join(" → ")}`),
-    [],
-    "panelin kabuğunun dışındaki sayfa para biçimi kancasını kullanan bileşene ulaşıyor: sunucuda paraBicimi / subeParasi ile biçimleyin ya da o sayfaya sağlayıcı kurun",
-  );
-  // Tarama boşa çalışmıyor: kancayı kullanan örnek ağaçta yol bulunur
-  assert.ok(ulasimYolu("tests/fixtures/para-agaci/hazir-dogru.tsx", KANCA, ["useParaBicimi"]), "örnekte kanca bulunur");
-  assert.equal(ulasimYolu("tests/fixtures/para-agaci/hazir-yanlis.tsx", KANCA, ["useParaBicimi"]), null);
+const KANCA = "src/components/panel/para-kapsami.tsx";
+const SAYFA_SAGLAYICISI = "src/components/panel/para-sayfasi.tsx";
+
+/**
+ * Rota dosyasının sağlayıcı kuralına göre bulgusu (null: uyar). Sayfa (`page.tsx` ya da örnek): kancayı kullanan bileşene
+ * ulaşıyorsa kendi dosyasında `<SayfaParasi` çizer. Sayfa olmayan rota dosyası (düzen, şablon, hata, yükleniyor …) ne
+ * kancaya ne sağlayıcıya ulaşır: Next gezinmede onları yeniden çizmez, değer eski şubede kalırdı
+ */
+function saglayiciBulgusu(rota: string, sayfa: boolean): string | null {
+  if (!sayfa) {
+    const y = ulasimYolu(rota, KANCA, ["useParaBicimi", "ParaKapsami"]) ?? ulasimYolu(rota, SAYFA_SAGLAYICISI, ["SayfaParasi"]);
+    return y ? `sayfa olmayan rota dosyası para biçimi kancasına ya da sağlayıcısına ulaşıyor: ${y.join(" → ")}` : null;
+  }
+  const y = ulasimYolu(rota, KANCA, ["useParaBicimi"]);
+  if (!y || /<SayfaParasi[\s>]/.test(read(rota))) return null;
+  return `sayfa para biçimi kancasına ulaşıyor ama içeriğini SayfaParasi ile sarmıyor: ${y.join(" → ")}`;
+}
+
+test("istemci (a)(b): sağlayıcı sayfanın kendi çiziminde; kabuk kancaya ve sağlayıcıya ulaşmaz; kancaya ulaşan her sayfa SayfaParasi çizer", () => {
+  const rotalar = rotaDosyalari();
+  assert.ok(rotalar.includes(join("src", "app", "panel", "layout.tsx")) && rotalar.some((r) => r.includes("yonetim")), "tarama kökleri bulundu");
+  const bulgular = rotalar.map((r) => saglayiciBulgusu(r, r.endsWith("page.tsx"))).filter(Boolean);
+  assert.deepEqual(bulgular, [], "docs/PARA-BICIMI.md › İstemci bileşeni");
+  // Panelin kabuğu para birimini hiç çözmez (zil ve asistan tutarı kendi eylemlerinde seciliPara() ile üretir)
+  const kabuk = read("src/app/panel/layout.tsx");
+  assert.doesNotMatch(kabuk, /seciliParaDurumu|<ParaKapsami|<SayfaParasi/);
+  // Sağlayıcıyı yalnız SayfaParasi kurar: değer hep sayfanın isteğindeki seciliParaDurumu()'ndan gelir
+  const kuran: string[] = [];
+  const gez = (dir: string) => {
+    for (const ad of readdirSync(join(root, dir))) {
+      const p = join(dir, ad);
+      if (statSync(join(root, p)).isDirectory()) gez(p);
+      else if (/\.tsx?$/.test(ad) && /<ParaKapsami[\s>]/.test(read(p))) kuran.push(p);
+    }
+  };
+  gez("src");
+  assert.deepEqual(kuran, [SAYFA_SAGLAYICISI]);
+  // Tarama boşa çalışmıyor: örnek ağaçlar
+  assert.equal(saglayiciBulgusu("tests/fixtures/para-agaci/hazir-dogru.tsx", true), null, "sağlayıcılı sayfa uyar");
+  assert.match(saglayiciBulgusu("tests/fixtures/para-agaci/hazir-saglayicisiz.tsx", true) ?? "", /SayfaParasi ile sarmıyor.*hazir-dogru-bilesen/);
+  assert.match(saglayiciBulgusu("tests/fixtures/para-agaci/hazir-dogru.tsx", false) ?? "", /sayfa olmayan rota/, "düzen olsaydı");
+  assert.match(saglayiciBulgusu("tests/fixtures/para-agaci/kabuk-saglayicili.tsx", false) ?? "", /para-sayfasi\.tsx#SayfaParasi/);
+  assert.equal(saglayiciBulgusu("tests/fixtures/para-agaci/hazir-yanlis.tsx", true), null, "kancasız sayfaya sağlayıcı gerekmez");
+});
+
+test("istemci (a)(b): gezinmede kabuk eski kalsa da sayfanın değeri kazanır (sayfa sağlayıcısı içte)", async () => {
+  await bilesenler();
+  // Kabuk eski çizimde kalmış bir sağlayıcı kursaydı bile (kurmuyor; üstteki test) sayfanın kendi sağlayıcısı içtedir
+  const ic = (birim: string) => createElement(ParaKapsami, { para: Promise.resolve({ birim }) }, sarili(null));
+  const kenyaSayfasi = await ciz(createElement(ParaKapsami, { para: Promise.resolve({ birim: "TRY" }) }, ic("KES")));
+  assert.equal(kenyaSayfasi, `<span>5.260${NBSP}KES | 5,26${NBSP}KES</span>`, "Kenya verisi ₺ ile yazılmaz");
+  const tuzlaSayfasi = await ciz(createElement(ParaKapsami, { para: Promise.resolve({ birim: "KES" }) }, ic("TRY")));
+  assert.equal(tuzlaSayfasi, `<span>${money(5260)} | ${tlUnit(5.26)}</span>`, "Tuzla verisi KES ile yazılmaz");
 });
 
 // ---------------------------------------------------------------- Hazır ekran kuralı
 
-test("hazır ekran: listedeki ekranın ağacı tl ailesini doğrudan almaz, ₺ / TL yazmaz (örnek ağaçla sınanır)", () => {
+test("hazır ekran: listedeki ekranın ağacı tl ailesini doğrudan almaz, ₺ / TL yazmaz, biçimi sabitlemez (örnek ağaçla sınanır)", () => {
   for (const kalip of PARA_HAZIR) {
     const bulgular = hazirEkranBulgulari(`src/app${kalip}/page.tsx`);
     assert.deepEqual(bulgular.map(bulguMetni), [], `${kalip} para birimine hazır ama tutarı Türk lirasıyla yazan kod var (docs/PARA-BICIMI.md)`);
   }
-  // Uyan örnek: sayfa seciliPara, istemci bileşeni useParaBicimi; num ve pct serbest
+  // Uyan örnek: sayfa seciliPara ve subeParasi, yardımcıya biçimi açıkça verir, istemci bileşeni useParaBicimi; num ve pct serbest
   assert.deepEqual(hazirEkranBulgulari("tests/fixtures/para-agaci/hazir-dogru.tsx").map(bulguMetni), []);
   // Çiğneyen örnek: sayfa temiz, ağacındaki bileşen tl'yi doğrudan alır ve "₺" yazar: ikisi de bulunur, yol bileşeni gösterir
   const yanlis = hazirEkranBulgulari("tests/fixtures/para-agaci/hazir-yanlis.tsx");
   assert.deepEqual(yanlis.map((b) => b.tur).sort(), ["simge", "tl"]);
   for (const b of yanlis) assert.ok(b.yol.some((y) => y.includes("hazir-yanlis-bilesen.tsx")), bulguMetni(b));
-  // Araçların kendisi temiz: para biçimine giden yol bulgu değildir
-  for (const dosya of ["src/components/panel/para-kapsami.tsx", "src/server/para.ts", "src/lib/para.ts"]) {
+  // Çiğneyen örnek: tl yok, "₺" yok, ama biçim Türk lirasına sabit: ortak yardımcının varsayılanı ANA_PARA_BICIMI (sayfa
+  // biçimi vermeden çağırır; çıktı Kenya'da da "₺" olurdu) ve paraBicimi("TRY")
+  const sabit = hazirEkranBulgulari("tests/fixtures/para-agaci/hazir-sabit.tsx");
+  assert.deepEqual(sabit.map((b) => b.tur), ["sabit", "sabit"], sabit.map(bulguMetni).join("\n"));
+  assert.ok(sabit.some((b) => b.metin === "ANA_PARA_BICIMI" && b.yol.some((y) => y.includes("hazir-sabit-yardimci.ts#ozet"))), sabit.map(bulguMetni).join("\n"));
+  assert.ok(sabit.some((b) => b.metin === 'paraBicimi("TRY")' && b.dosya.endsWith("hazir-sabit.tsx")), sabit.map(bulguMetni).join("\n"));
+  // P3'ün genel taraması (paraAgaci) sabit biçimi aramaz: dönüşmemiş ekranların listesi değişmez
+  assert.deepEqual(paraAgaci("tests/fixtures/para-agaci/hazir-sabit.tsx").map(bulguMetni), []);
+  // Araçların kendisi temiz: para biçimine giden yol bulgu değildir (içlerindeki ana para birimi "Tümü"nün biçimidir)
+  for (const dosya of ["src/components/panel/para-kapsami.tsx", "src/components/panel/para-sayfasi.tsx", "src/server/para.ts", "src/lib/para.ts"]) {
     assert.deepEqual(paraAgaci(dosya).map(bulguMetni), [], dosya);
   }
   assert.equal(relative(root, join(root, "src")), "src");

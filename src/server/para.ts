@@ -1,35 +1,51 @@
 import "server-only";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
-import type { ParaBicimi } from "@/lib/format";
+import { paraBicimi, type ParaBicimi } from "@/lib/format";
 import { ANA_PARA_BICIMI, kapsamParaBirimiKodu, kapsamParasi, type ParaDurumu } from "@/lib/para";
 
-import { currentBranches, currentBranchScope } from "./branch-scope";
+import { currentBranches, currentBranchScopeDurumu, withBranchScope, type KapsamDurumu } from "./branch-scope";
 
 export { ANA_PARA_BICIMI, kapsamParasi, subeParasi } from "@/lib/para";
 
 /**
- * Seçili şubenin para biçimi, sunucu bileşenleri ve eylemler için (P5; docs/PARA-BICIMI.md): "Tümü"de ana para birimi
- * (Türk lirası), tek şubede şubenin para birimi (`branches.currency`). `kapsam` verilirse o okunur: alanın firma kipi
- * (`areaScope`, "Tümü" döner) ana para birimini verir; yabancı para birimli şubede firma kipi yoktur.
+ * Okumanın kapsamı: verilmezse isteğin seçimi (ya da çevreleyen `withBranchScope`), verilirse o kapsam OKUMAYLA AYNI
+ * daraltmayla: müdürün kilidi `withBranchScope(k, …)` içindeki okumayı müdürün şubesine daraltır (`currentBranchScope`),
+ * biçim de aynı şubenin olur. Verilen kapsamı olduğu gibi almak Kenya şubesinin müdürüne "Tümü" ile okunan KES verisini
+ * "₺" ile yazdırırdı
+ */
+function okumaKapsami(kapsam: BranchScope | undefined): Promise<KapsamDurumu> {
+  if (kapsam === undefined) return currentBranchScopeDurumu();
+  return withBranchScope(kapsam, () => currentBranchScopeDurumu());
+}
+
+/**
+ * Seçili şubenin para biçimi, sunucu bileşenleri, eylemler ve rotalar için (P5; docs/PARA-BICIMI.md): "Tümü"de ana para
+ * birimi (Türk lirası), tek şubede şubenin para birimi (`branches.currency`). Sayfa verisini `withBranchScope(k, …)` ya da
+ * `areaScope(alan)` ile okuyorsa `seciliPara(k)`: biçim okumanın kapsamıyla çözülür (müdürün kilidi dahil). Alanın firma
+ * kipi ("Tümü") ana para birimini verir; yabancı para birimli şubede firma kipi yoktur.
  *
- * Fazladan veritabanı okuması yok: kapsam isteğin seçiminden (`currentBranchScope`), kütük isteğin çerez kabındaki bellekten
- * (`currentBranches`; seçimin kendisi de aynı bellekten okur). "Tümü"de kütüğe hiç bakılmaz. İstek dışında (betik, test)
+ * Fazladan veritabanı okuması yok: kapsam isteğin seçiminden, kütük ve oturum isteğin çerez kabındaki bellekten
+ * (`currentBranches`, branch-scope.ts requestUser); sunucu eyleminde de (zil) ilk seçimden sonraki çağrılar okumaz.
+ * "Tümü"de kütüğe bakılmaz. Kütük okunamadığı için seçimi "Tümü"ye düşen istekte her tutar "—". İstek dışında (betik, test)
  * kapsam "Tümü"dür
  */
 export async function seciliPara(kapsam?: BranchScope): Promise<ParaBicimi> {
-  const scope = kapsam ?? (await currentBranchScope());
+  const { scope, okunamadi } = await okumaKapsami(kapsam);
+  if (okunamadi) return paraBicimi(null);
   if (scope === ALL_BRANCHES) return ANA_PARA_BICIMI;
   return kapsamParasi(scope, await currentBranches());
 }
 
 /**
- * Panelin kabuğunun istemci sağlayıcısına verdiği değer (src/app/panel/layout.tsx → ParaKapsami). Reddedilmez: okuma
- * hatasında `birim: null` (bilinmiyor; istemcide tutar "—", Türk lirası varsayılmaz)
+ * Sayfanın istemci sağlayıcısına verdiği değer (src/components/panel/para-sayfasi.tsx → ParaKapsami). Reddedilmez: kütük
+ * okunamadıysa (seçim bu yüzden "Tümü"ye düştüyse de) `birim: null` (bilinmiyor; istemcide tutar "—", Türk lirası
+ * varsayılmaz). `kapsam` `seciliPara(kapsam)` ile aynı anlamda
  */
-export async function seciliParaDurumu(): Promise<ParaDurumu> {
+export async function seciliParaDurumu(kapsam?: BranchScope): Promise<ParaDurumu> {
   try {
-    const scope = await currentBranchScope();
+    const { scope, okunamadi } = await okumaKapsami(kapsam);
+    if (okunamadi) throw new Error("şube kütüğü okunamadı; seçim Tümü'ye düştü");
     if (scope === ALL_BRANCHES) return { birim: kapsamParaBirimiKodu(scope, []) };
     return { birim: kapsamParaBirimiKodu(scope, await currentBranches()) };
   } catch (e) {

@@ -12,8 +12,9 @@ hiçbir ekranı dönüştürmez; Tuzla, Marina ve "Tümü"nün hiçbir çıktıs
 | --- | --- | --- |
 | Her yerde (saf) | `paraBicimi(birim)` (`src/lib/format.ts`) | `{ birim, bilinen, simge, kod, kesir, tl, money, tl2, tlUnit }` |
 | Her yerde (saf) | `subeParasi(şube)`, `kapsamParasi(kapsam, kütük)` (`src/lib/para.ts`) | Şubenin ya da seçimin biçimi |
-| Sunucu bileşeni, eylem, rota | `seciliPara(kapsam?)` (`src/server/para.ts`) | Seçili şubenin biçimi |
-| İstemci bileşeni | `useParaBicimi()` (`src/components/panel/para-kapsami.tsx`) | Seçili şubenin biçimi |
+| Sunucu bileşeni, eylem, rota | `seciliPara(kapsam?)` (`src/server/para.ts`) | Seçili şubenin (ya da okumanın kapsamının) biçimi |
+| Sayfa (sunucu) | `<SayfaParasi kapsam?>` (`src/components/panel/para-sayfasi.tsx`) | İstemci bileşenlerine sayfanın para birimi |
+| İstemci bileşeni | `useParaBicimi()` (`src/components/panel/para-kapsami.tsx`) | Sayfanın para biriminin biçimi |
 
 **Biçim.** Adlar bugünkü biçimleyicilerle aynıdır; dönüşüm çağrıları değiştirmez, yalnız biçimleyicinin nereden geldiğini
 değiştirir.
@@ -43,11 +44,16 @@ const para = await seciliPara(); // ya da alanın kipiyle: await seciliPara(awai
 return <td>{para.money(toplam)}</td>;
 ```
 
-- `seciliPara()` ek veritabanı okuması yapmaz. Kapsam isteğin seçiminden (`currentBranchScope`), kütük isteğin çerez
-  kabındaki bellekten gelir (`currentBranches`; seçimin kendisi de aynı bellekten okur). "Tümü"de kütüğe hiç bakmaz
-  (`tests/para-bicimi-db.test.ts` sayar).
+- `seciliPara()` ek veritabanı okuması yapmaz. Kapsam isteğin seçiminden (`currentBranchScope`), kütük ve oturum isteğin
+  çerez kabındaki bellekten gelir (`currentBranches`; seçimin kendisi de aynı bellekten okur). Sunucu eyleminde (zil)
+  React `cache` çalışmaz; orada da isteğin ilk seçiminden sonra `seciliPara()` ne kütük ne oturum okur. "Tümü"de kütüğe
+  hiç bakmaz (`tests/para-bicimi-db.test.ts` sayar).
 - Sayfanın okuduğu kapsamla biçimin kapsamı aynı olmalı. Sayfa `withBranchScope(k, …)` ya da `areaScope(alan)` ile
-  okuyorsa biçimi de `seciliPara(k)` ile alın.
+  okuyorsa biçimi de `seciliPara(k)` ile alın (ya da okumanın içinde `seciliPara()`). Verilen kapsam okumayla aynı
+  daraltmayı görür: müdürün kilidi `withBranchScope(k, …)` içindeki okumayı müdürün şubesine daraltır, `seciliPara(k)`
+  de o şubenin biçimini verir (Kenya şubesinin müdürü "Tümü" ile okunan KES verisini "₺" ile görmez).
+- Şube kütüğü okunamazsa seçim eski davranışla "Tümü"ye düşer; `seciliPara()` bunu bilir ve her tutara "—" yazar (Türk
+  lirası varsaymaz).
 - Biçimleyiciyi istemci bileşenine prop olarak geçirmeyin: işlev sunucudan istemciye geçmez. İstemci bileşeni kancayı
   kullanır. Kod gerekiyorsa `para.birim` metin olarak geçer.
 - Önbellekli kapsamda (`"use cache"`) `seciliPara()` çağrılmaz, çünkü `cookies()` okunamaz. Orada biçimi çağıranın
@@ -55,28 +61,53 @@ return <td>{para.money(toplam)}</td>;
 
 ## İstemci bileşeni
 
+Sayfa, dönüşen istemci bileşenlerini kendi sağlayıcısıyla sarar:
+
+```tsx
+// page.tsx (sunucu)
+import { SayfaParasi } from "@/components/panel/para-sayfasi";
+
+export default function Sayfa() {
+  return (
+    <SayfaParasi>
+      <Suspense fallback={<PageSkeleton />}>
+        <Icerik />
+      </Suspense>
+    </SayfaParasi>
+  );
+}
+```
+
 ```tsx
 "use client";
 const { money, tlUnit } = useParaBicimi();
 ```
 
-- **Tek sağlayıcı panelin kabuğundadır** (`src/app/panel/layout.tsx` › `ParaKapsami`). Kenar çubuğu, zil (TopActions),
-  bütün sayfalar ve asistan (PanelAssistantGate) aynı değeri görür. Sayfa başına sağlayıcı gerekmez, kurulmaz da
-  (`tests/para-bicimi.test.ts` tek sağlayıcıyı denetler).
-- **Neden kabukta olabiliyor:** cacheComponents'te çerez okuması Suspense içinde çözülmelidir, layout ile sayfa da
-  paralel çizilir. Bu yüzden kabuk değeri **beklemez**: `seciliParaDurumu()`'nun sözünü başlatıp sağlayıcıya verir
-  (Next'in "promise'i context ile paylaş" düzeni). Kabuk ve sayfanın durağan kabuğu şube okumasını beklemez. Sözü yalnız
-  değeri okuyan bileşen (`use`) çözer.
-- Sunucudan istemciye yalnız `{ birim }` gider. Biçimleyiciyi istemci `paraBicimi(birim)` ile kendisi kurar.
+- **Sağlayıcı sayfadadır, kabukta değil.** Next istemci tarafı gezinmede düzeni (`src/app/panel/layout.tsx`) yeniden
+  çizmez, sayfayı o anki çerez ve kilitle çizer (Next belgesi: "On navigation, layouts preserve state, remain
+  interactive, and do not rerender"). Kabuktaki bir sağlayıcı başka sekmede seçici değişince ya da yönetici personelin
+  şubesini değiştirince eski şubede kalır, sayfanın verisi yenisiyle gelir: Kenya verisi "₺" ile, Tuzla verisi "KES" ile
+  yazılır. Gerçek sunucuda (`next dev`, iki sekme, ortak çerez, kenar çubuğundan gezinme) iki yön de görüldü;
+  `SayfaParasi` ile dört geçişte (Tuzla ↔ Mombasa, "Tümü" → Kisumu, Kisumu → Marina) istemcinin biçimi sunucunun
+  verisiyle aynı çıktı. Geri gezinmede istemci önbelleğinden gelen sayfa da kendi değeriyle gelir.
+- **Kural (testle):** kancaya ulaşan her `page.tsx` kendi dosyasında `<SayfaParasi` çizer. Sayfa olmayan rota dosyası
+  (düzen, şablon, hata, yükleniyor, bulunamadı …) ne kancaya ne sağlayıcıya ulaşır. `ParaKapsami`'yi yalnız `SayfaParasi`
+  kurar; değer hep sayfanın isteğindeki `seciliParaDurumu()`'ndan gelir (`tests/para-bicimi.test.ts` › "sağlayıcı
+  sayfanın kendi çiziminde"). Panelin dışındaki bir sayfa da aynı kuralla kancayı kullanabilir.
+- **Sayfa veriyi başka kapsamla okuyorsa** sağlayıcıya aynı kapsamı verin: `<SayfaParasi kapsam={k}>` (`seciliPara(k)`
+  ile aynı; müdürün kilidi dahil). Kapsamı hesaplayan bileşen asenkronsa sağlayıcıyı onun içinde kurun.
+- **Değer beklenmeden verilir:** `SayfaParasi` `seciliParaDurumu()`'nun sözünü başlatıp sağlayıcıya verir (Next'in
+  "promise'i context ile paylaş" düzeni). Sayfanın durağan kabuğu şube okumasını beklemez; sözü yalnız değeri okuyan
+  bileşen (`use`) çözer. Sunucudan istemciye yalnız `{ birim }` gider, biçimleyiciyi istemci `paraBicimi(birim)` ile kurar.
 - **Değer gelene dek bileşen askıdadır:** en yakın Suspense'in yükleniyor görünümü çizilir, "—" ya da yanlış işaret
   çizilmez. Değer gelince Türkiye'de bugünkü Türk lirası işlevleri döner. Dönüşen bileşen bir Suspense'in içinde
-  olmalıdır. Şube verisi gösteren bileşen zaten öyledir: sayfanın şube okuması da Suspense ister. Değilse
-  `next build` durağan kabukta takılır.
-- Şube seçimi değişince seçicinin eylemi çerezi yazar ve sayfayı yeniler. Kabuk yeniden çizilir, söz yenilenir.
-- **Varsayılan yok (fail-closed):** sağlayıcının dışında (panelin kabuğu dışındaki bir sayfa) ya da sunucu para birimini
-  okuyamadıysa her tutar "—" olur, Türk lirası varsayılmaz. Kancayı kullanan bileşene panelin dışındaki hiçbir sayfadan
-  ulaşılamaz: `tests/para-bicimi.test.ts` her rota dosyasının simge ağacını tarar. Oradan gerekiyorsa sunucuda
-  `paraBicimi` ya da `subeParasi` ile biçimleyin.
+  olmalıdır. Şube verisi gösteren bileşen zaten öyledir: sayfanın şube okuması da Suspense ister. Değilse `next build`
+  durağan kabukta takılır.
+- **Varsayılan yok (fail-closed):** sağlayıcının dışında ya da sunucu para birimini okuyamadıysa (kütük okunamadı ve seçim
+  bu yüzden "Tümü"ye düştüyse de) her tutar "—" olur, Türk lirası varsayılmaz.
+- **Kabuğun parçaları (zil, asistan, kenar çubuğu):** kancayı kullanmaz. Tutarı kendi sunucu eylemlerinde ya da
+  rotalarında `seciliPara()` ile üretir (eylem o anki seçimi okur, kabuk bayat kalsa da tutar doğrudur) ya da eylem
+  sonucu yanında `birim`'i döndürür ve istemci `paraBicimi(birim)` kurar. Bu, kabuğun eski çizimine güvenmez.
 
 ## Şubeden veren çıktılar: e-posta, MCP, asistan, dışa aktarım
 
@@ -86,45 +117,56 @@ Bu çıktılarda seçili şube yoktur ya da çıktı bir şube için üretilir. 
 const para = subeParasi(sube); // null: işletme geneli ya da "Tümü" (ana para birimi)
 ```
 
-- Saf yardımcılar (`cash-report.ts`, `gun-sonu.ts`, `weekly/items.ts`, `mcp/answers/*`) biçimi son parametre olarak alır:
-  `para: ParaBicimi = ANA_PARA_BICIMI`. Varsayılan bugünkü çıktıyı korur.
-- Yabancı şube için üreten çağıran biçimi mutlaka verir.
+- Saf yardımcılar (`cash-report.ts`, `gun-sonu.ts`, `weekly/items.ts`, `mcp/answers/*`) biçimi **zorunlu** parametre olarak
+  alır: `para: ParaBicimi`, varsayılansız. TypeScript her çağrıyı yakalar; unutulan tek argüman Kenya'da "₺" yazamaz.
+  `para: ParaBicimi = ANA_PARA_BICIMI` gibi Türk lirasına düşen varsayılan yazılmaz.
+- Yalnız Türkiye'ye özgü çağrı (işletme geneli kayıt, "Tümü") `ANA_PARA_BICIMI`'yi ya da `subeParasi(null)`'ı açıkça verir.
+  Bugünkü çağrıların çıktısı böyle değişmeden kalır.
 - "Tümü" yalnız ana para birimini toplar (P4, `toplamaSubeleri`). Yabancı şubenin çıktısı ayrı üretilir, Türk lirası
   toplamına girmez.
 
 ## Ekranı "hazır"a almak
 
-1. Ekranın sayfasını ve kullandığı yerel kodu dönüştürün. Sunucuda `seciliPara`, istemcide `useParaBicimi` kullanın.
-   `tl`, `tl2`, `tlUnit` ya da `money`'yi `src/lib/format.ts`'ten doğrudan almayın.
+1. Ekranın sayfasını ve kullandığı yerel kodu dönüştürün. Sunucuda `seciliPara`, istemcide `useParaBicimi` kullanın;
+   istemci bileşeni varsa sayfa içeriğini `<SayfaParasi>` ile sarın (okuma kapsamı farklıysa `kapsam` ile). `tl`, `tl2`,
+   `tlUnit` ya da `money`'yi `src/lib/format.ts`'ten doğrudan almayın; ortak yardımcıya biçimi açıkça verin.
 2. Elle yazılmış "₺" ve " TL" metinlerini (ör. "Tutar (₺)") `para.simge` ile yazın.
 3. Ekranı `src/lib/ekran-para.ts` › `EKRAN_PARA_SINIFI`'nde `sinif: "hazir"` yapın: `PARA_HAZIR`'a kendiliğinden girer.
    Yabancı para birimli şubede açılır. Sekme çubuğuna seçili şubenin para birimini verin.
 4. Tarama testleri:
    - `tests/para-bicimi.test.ts` › "hazır ekran": listedeki ekranın simge düzeyindeki ağacında (ortak bileşenler dahil)
-     tl ailesine doğrudan ulaşan kullanım, "₺" ya da kelime olarak "TL" yoktur (`hazirEkranBulgulari`). İstisna satır içi
-     ve gerekçelidir (`// para-ağacı: <gerekçe>`).
-   - Kancayı kullanan yeni bileşen panelin dışındaki bir sayfaya girerse "kanca panelin kabuğunun dışında" testi düşer.
+     tl ailesine doğrudan ulaşan kullanım, "₺" ya da kelime olarak "TL" ve Türk lirasına sabitlenmiş biçim yoktur
+     (`hazirEkranBulgulari`). Sabit biçim: `ANA_PARA_BICIMI`'ye ulaşan kullanım (yardımcının varsayılanı dahil) ya da
+     sabit değerli `paraBicimi("TRY")`. Para biçimi araçları (`seciliPara`, `seciliParaDurumu`, `subeParasi`,
+     `kapsamParasi`, `useParaBicimi`, `SayfaParasi`) sınırdır. İstisna satır içi ve gerekçelidir
+     (`// para-ağacı: <gerekçe>`).
+   - Kancaya ulaşan sayfa `SayfaParasi` çizmezse ya da kabuk (düzen, yükleniyor …) kancaya ulaşırsa "sağlayıcı sayfanın
+     kendi çiziminde" testi düşer.
    - `tests/ekran-para.test.ts` ve `tests/ekran-para-db.test.ts`: kayıt, kapı ve menü.
    - Türkiye altınları (`tests/para-altin*.test.ts`) bayt bayt aynı kalmalıdır.
 5. `isletmeGeneli` ekranlar (Faturalar, Tedarikçiler, cari, Ödemeler) "hazır" olsa da yabancı şubede kapalı kalır.
    Açılmaları ayrı karar ister.
 
-Kural `hazirEkranBulgulari` ile denetlenir. `paraBicimi("TRY")` ya da `ANA_PARA_BICIMI` ile Türk lirasını sabitlemek
-taramaya takılmaz ama kuralı çiğner: hazır ekran biçimi seçimden (`seciliPara`, `useParaBicimi`) ya da işlenen şubeden
-(`subeParasi`) alır.
+Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`seciliPara`, `SayfaParasi` ile
+`useParaBicimi`) ya da işlenen şubeden (`subeParasi`) alır; onlardan gelen değişken birimle `paraBicimi(birim)` serbesttir.
 
 ## Kararlar
 
 - **Açık biçimleyici, örtük durum yok.** Modül değişkeni eşzamanlı isteklerde güvensizdir. AsyncLocalStorage ve React
   `cache` kutusu sağlayıcısız yerde sessizce Türk lirasına düşer. Üçü de reddedildi.
-- **Tek sağlayıcı kabukta, sayfa başına değil:** zil ve asistan da kabuktadır ve sayfanın sağlayıcısının dışında
-  kalırdı (eleştirinin 7. bulgusu). Söz beklenmeden verildiği için kabuk durağan kalır. Değer yalnız okuyan bileşende ve
-  kendi Suspense'inde çözülür.
+- **Sağlayıcı sayfada, kabukta değil:** ilk tasarım tek sağlayıcıyı kabuğa koymuştu (zil ve asistan da içinde kalsın
+  diye; eleştirinin 7. bulgusu). Bağımsız inceleme gerçek sunucuda gösterdi: Next gezinmede düzeni yeniden çizmediği için
+  kabuğun değeri başka sekmede seçici ya da personelin şubesi değişince eski kalıyor, sayfanın verisi yeni şubeyle
+  geliyordu. Sağlayıcı sayfaya alındı (`SayfaParasi`); veri ile biçim aynı çizimden gelir. Kabuğun parçaları tutarı kendi
+  eylemlerinde üretir.
 - **"Bilinmiyor" yalnız gerçekten bilinmediğinde:** okuma sürerken bileşen askıdadır ve yükleniyor görünümü çizilir.
-  Okuma hatası, tanınmayan para birimi ya da sağlayıcısızlıkta "—" yazılır.
-- **Kütük okuması eklenmedi, azaldı:** isteğin seçimi (`requestBranchScope`) ve sayfanın seçimi (`branchScope`) de kütüğü
-  çerez kabındaki bellekten okur. Sunucu eyleminde (zil) seçim her çağrıda hesaplanır ama kütük kap başına bir kez okunur.
-  Gerçek sunucuda (`next start`, belge isteği) taban dalla ölçüldü: hiçbir sayfada artmadı, hepsinde azaldı (ör. "Tümü"
-  Genel bakış 29 → 21, Tuzla Bugün 38 → 32). Zilin eylemlerinde de azaldı ("Tümü" 45 → 18).
-- **Durağan kabukta değer yok:** derlemede kabuğun sözü bekler durumda kalır (ön üretimde çerez okunmaz). Değer her
+  Okuma hatası (kütük okunamadığı için "Tümü"ye düşen seçim dahil: `currentBranchScopeDurumu` bunu söyler), tanınmayan
+  para birimi ya da sağlayıcısızlıkta "—" yazılır. Okuma düzelince sonraki istekte Türkiye'de yine Türk lirası.
+- **Okuma eklenmedi, azaldı:** isteğin seçimi (`requestBranchScope`) ve sayfanın seçimi (`branchScope`) kütüğü çerez
+  kabındaki bellekten okur; şube seçiminin oturum okuması da (`requestUser`) çerez kabına ve oturum çerezinin değerine
+  bağlıdır. Sunucu eyleminde (zil) seçim her çağrıda hesaplanır ama kütük ve oturum kap başına bir kez okunur; para
+  biçimi ilk seçimden sonra hiçbir okuma eklemez. Gerçek sunucuda (`next start`, belge isteği) taban dalla ölçüldü: kütük
+  okuması hiçbir sayfada artmadı, hepsinde azaldı (ör. "Tümü" Genel bakış 29 → 21, Tuzla Bugün 38 → 32). Zilin
+  eylemlerinde de azaldı ("Tümü" 45 → 18).
+- **Durağan kabukta değer yok:** derlemede sayfanın sözü bekler durumda kalır (ön üretimde çerez okunmaz). Değer her
   istekte çözülür. Sayfa türleri (kısmi ön üretim) taban dalla aynı.

@@ -6,18 +6,18 @@ import { paraBicimi, type ParaBicimi } from "@/lib/format";
 import type { ParaDurumu } from "@/lib/para";
 
 /**
- * Seçili şubenin para birimi, istemci bileşenleri için (P5; docs/PARA-BICIMI.md › İstemci bileşeni). Tek sağlayıcı panelin
- * kabuğunda (src/app/panel/layout.tsx): sayfalar, zil ve asistan aynı değeri görür; sayfa başına sağlayıcı gerekmez.
+ * Seçili şubenin para birimi, istemci bileşenleri için (P5; docs/PARA-BICIMI.md › İstemci bileşeni). Sağlayıcıyı yalnız
+ * sayfanın `SayfaParasi`'si kurar (src/components/panel/para-sayfasi.tsx; tests/para-bicimi.test.ts denetler): değer
+ * sayfanın kendi isteğinde çözülür, sayfanın verisiyle aynı çizimden gelir. Panelin kabuğunda sağlayıcı yok: Next
+ * gezinmede düzeni yeniden çizmez, kabuktaki değer eski şubede kalırdı. Kabuğun parçaları (zil, asistan) tutarı kendi
+ * eylemlerinde `seciliPara()` ile üretir ya da eylemin döndürdüğü `birim` ile `paraBicimi(birim)` kurar.
  *
- * Kabuk değeri BEKLEMEDEN verir (sunucudaki `seciliParaDurumu()` sözü): kabuk ve sayfanın durağan kabuğu şube okumasını
- * beklemez (cacheComponents: çerez okuması Suspense içinde çözülür). Söz, şube seçimi değişince (seçicinin eylemi ve
- * yenilemesi) kabukla birlikte yeniden kurulur.
- *
- * Varsayılan YOK: sağlayıcının dışında (panelin dışındaki bir sayfada kullanılırsa) ya da sunucu para birimini okuyamadıysa
- * biçimleyici her tutara "—" yazar; Türk lirası varsayılmaz, yabancı para birimli şubede "₺" çıkmaz.
+ * Varsayılan YOK: sağlayıcının dışında ya da sunucu para birimini okuyamadıysa biçimleyici her tutara "—" yazar; Türk
+ * lirası varsayılmaz, yabancı para birimli şubede "₺" çıkmaz.
  */
 const ParaBaglami = createContext<Promise<ParaDurumu> | null>(null);
 
+/** Yalnız `SayfaParasi` kurar; başka yerde kurulmaz (değer sunucudaki `seciliParaDurumu()`'ndan gelmeli) */
 export function ParaKapsami({ para, children }: { para: Promise<ParaDurumu>; children?: ReactNode }) {
   return <ParaBaglami value={para}>{children}</ParaBaglami>;
 }
