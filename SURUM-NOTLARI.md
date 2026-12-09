@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.67.0 (9 Aralık 2026)
 
-- Mağaza ya da yurt dışındaki bir şube seçiliyken panel yalnız o şubenin işine yarayan ekranları gösteriyor: mağazada hammadde, reçete, stok sayımı, karaoke, sipariş, komisyon gibi kafe ekranları, Türkiye dışındaki şubede Paraşüt, maaş ve SGK, nakit planı ve WhatsApp kasa metni yok; Şube ayarları'nda da ilgisiz kartlar gizli, yurt dışındaki şubenin banka POS kartında Türkiye'nin yazarkasaları seçilmiyor. Yemek kartı Türkiye'ye özel: yurt dışındaki kafe şubesi (Kenya şubesi açılabildiğinde) yemek kartısız açılacak. "Bu şubede kullanılmıyor" ekranındaki şube düğmeleri yalnız o ekranın gerçekten açık olduğu şubelere götürüyor. Böyle bir şube Paraşüt, komisyon, eski kasa ve çalışma takvimi ayarlarında artık kendiliğinden Tuzla'nınkini almıyor, kendi ayarıyla başlıyor (istenirse "Tuzla ile aynı" seçilebilir). Tuzla, Marina ve "Tümü" görünümünde hiçbir şey değişmedi.
+- Mağaza şubesi seçiliyken panel yalnız o şubenin işine yarayan ekranları gösteriyor: hammadde, reçete, stok sayımı, karaoke, sipariş, komisyon gibi kafe ekranları yok, Şube ayarları'nda da ilgisiz kartlar gizli. Yurt dışındaki şube (Kenya şubesi açılabildiğinde) Paraşüt, maaş ve SGK, nakit planı, WhatsApp kasa metni ve yemek kartı olmadan açılacak; banka POS kartında Türkiye'nin yazarkasaları seçilmeyecek. "Bu şubede kullanılmıyor" ekranındaki şube düğmeleri yalnız o ekranın gerçekten açık olduğu şubelere götürüyor. Mağaza şubesi Paraşüt, komisyon, eski kasa ve çalışma takvimi ayarlarında artık kendiliğinden Tuzla'nınkini almıyor, kendi ayarıyla başlıyor (istenirse "Tuzla ile aynı" seçilebilir). Tuzla, Marina ve "Tümü" görünümünde hiçbir şey değişmedi.
 
 ## 0.66.0 (8 Aralık 2026)
 
