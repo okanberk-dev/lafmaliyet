@@ -126,6 +126,23 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     }
   });
 
+  test("(c) asistan: Nairobi'nin müdürü stok araçlarının tutarsız görünümünü alır (kapı yalnız yöneticinin görünümünde)", async () => {
+    const [mudur] = await o.db.insert(s.users).values({ name: "Nairobi Müdürü", email: "nairobi-mudur@ornek.com", role: "manager", branchId: "nairobi", passwordHash: "x" }).returning({ id: s.users.id });
+    try {
+      await girisYap(o, mudur.id, "nairobi");
+      const { withBranchScope } = await import("../src/server/branch-scope");
+      for (const name of ["stok_durumu", "stok_hareketleri"]) {
+        const r = (await withBranchScope("nairobi", () => asistan(name, {}))) as Record<string, unknown>;
+        assert.equal(r.kapali, undefined, `${name}: ${JSON.stringify(r).slice(0, 300)}`);
+        assert.equal(r.sube, "Nairobi", name);
+        assert.doesNotMatch(JSON.stringify(r), /tutarKdvHaric|toplamDegerKdvHaric|₺|\bTL\b/, name);
+        assert.doesNotMatch(JSON.stringify(r), KENYA_IZ, name);
+      }
+    } finally {
+      await o.db.delete(s.users).where(eq(s.users.id, mudur.id));
+    }
+  });
+
   test("(b) asistan: Tümü'de şubeyi adıyla soran para aracı Nairobi'de kapalı; şube sorusu Nairobi'yi saymaz", async () => {
     for (const [name, args] of [
       ["gun_sonu", { baslangic: "2026-11-24", sube: "Nairobi" }],

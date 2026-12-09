@@ -168,7 +168,9 @@ export function stokDurumu(deps: StockToolDeps): AssistantTool<typeof stokDurumu
     run: async (args) => {
       const access = await deps.stockAccess();
       const branch = stockBranch(access, args.sube);
-      const kapali = yabanciKapsamKapali("arac:stok_durumu", branch.id, access.branches);
+      // Tutar (defterin değeri) yalnız yöneticinin görünümünde: kapı yalnız orada (P6). Müdür ve personelin görünümü ad ve
+      // durumdur, başka para birimli şubede de açık kalır
+      const kapali = access.audience === "admin" ? yabanciKapsamKapali("arac:stok_durumu", branch.id, access.branches) : null;
       if (kapali) return kapaliYanit(branch.name, kapali);
       const view = await deps.ledger(branch.id, { seal: false });
       const open = view.periods.some((p) => p.status === "acik");
@@ -314,7 +316,8 @@ export function stokHareketleri(deps: StockToolDeps): AssistantTool<typeof stokH
     run: async (args) => {
       const access = await deps.stockAccess();
       const branch = stockBranch(access, args.sube);
-      const kapali = yabanciKapsamKapali("arac:stok_hareketleri", branch.id, access.branches);
+      // Tutar yalnız yöneticinin görünümünde: kapı yalnız orada (P6); müdür ve personel tutarsız listeyi görür
+      const kapali = access.audience === "admin" ? yabanciKapsamKapali("arac:stok_hareketleri", branch.id, access.branches) : null;
       if (kapali) return kapaliYanit(branch.name, kapali);
       // Tutar yalnız yöneticiye: Mal girişi sayfasıyla aynı kural (stockLedgerAudience)
       const admin = access.audience === "admin";
