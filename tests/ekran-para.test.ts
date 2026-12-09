@@ -481,3 +481,20 @@ test("faturanın şubesi: para birimi Türk lirası olmayan şube seçicide yok,
   assert.match(sync, /const invoiceBranch = tlFaturaSubesi\(accountBranch, branches\)/);
   assert.match(sync, /tlFaturaSubesi\(supplierDefaultValue\(c\), branches\)/);
 });
+
+// ---------------------------------------------------------------- Başlıklar
+
+test("başlıklar: açık ekranın sekmeleri ve kapalı ekranın başlığı kapalı ekrana götürmez", () => {
+  // Tahmini stok parasız ve Kenya kafede (Mombasa) tipte de açık: Stok sekmeleri seçili şubenin tipini ve para birimini alır;
+  // Sayım, Zayi & ikram ve Tutarlılık para biriminde kapalı, sekme kalmaz, çubuk çizilmez
+  const tahmini = read("src/app/panel/sayim/tahmini/page.tsx");
+  assert.match(tahmini, /<SectionTabs section="stok" current="\/panel\/sayim" role=\{role\} tip=\{tip\} para=\{para\} \/>/);
+  assert.equal(tahmini.match(/<Header role=\{user\.role\}[^>]*tip=\{tip\} para=\{para\} \/>/g)?.length, 3, "içeriğin her başlığı tip ve para birimini verir");
+  for (const role of ["admin", "staff"] as const) assert.deepEqual(sectionTabsFor("stok", role, { businessType: "kafe", country: "KE" }, "KES"), [], `${role}: Kenya kafede Stok sekmesi yok`);
+  assert.deepEqual(sectionTabsFor("stok", "admin", { businessType: "kafe", country: "TR" }, "TRY").map((t) => t.href), sectionTabsFor("stok", "admin").map((t) => t.href), "Türkiye'de bugünkü gibi");
+  // Onaylar: başlık kapının dışında; "Reçete defteri" düğmesi Onaylar ve Reçete defteri açıksa (yüklenirken çizili)
+  const onaylar = read("src/app/panel/onaylar/page.tsx");
+  assert.match(onaylar, /<Suspense fallback=\{RECETE_DEFTERI\}>\s*<ReceteDefteriDugmesi \/>/);
+  assert.match(onaylar, /ekranKapaliHatasi\("\/panel\/onaylar"\), ekranKapaliHatasi\("\/panel\/receteler"\)/);
+  assert.match(onaylar, /return onaylar \|\| receteler \? null : RECETE_DEFTERI;/);
+});
