@@ -4,6 +4,9 @@
 //   değeriyle (varsayılanlar) başlar; elle "Tuzla ile aynı" seçilince Tuzla'dan okur, ayrılınca o anki değer kopyalanır;
 // - Paraşüt: yabancı şube hesap açmaz (hesap listesinde yok, eşitlenmez); perakende TR şube kendi (bağlanmamış) hesabıyla;
 //   Tuzla'nın hesabını Tuzla, Marina ve Bodrum kullanır;
+// - sayım hatırlatmaları (inceleme bulgusu 1): perakende şube sayılacak şube değil; ay sonu bildirimi, sabah e-postası ve
+//   zil (seçiliyken ve "Tümü"de) onu saymaz, Tuzla, Marina ve öbür kafe şubeleri bugünkü gibi;
+// - hakediş süresi (inceleme bulgusu 2): yabancı kafe şubesinin varsayılan süresi Tuzla'nın uzun platform süresini kısaltmaz;
 // - eylemler: seçili şube (çerez) perakendeyse hammadde, yabancıysa maaş ve Paraşüt eylemi "… bu şubede kullanılmıyor"
 //   der; Tuzla, Marina ve "Tümü" seçiliyken kapı geçilir (eylemin kendi doğrulaması sürer). Formun şubesini alan eylem
 //   (komisyon süreleri) o şubenin tipine bakar.
@@ -13,7 +16,7 @@
 
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { after, before, describe, test } from "node:test";
+import { after, before, describe, mock, test } from "node:test";
 
 import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
@@ -217,5 +220,73 @@ describe("şube tipine göre ekranlar ve örtük bağ, veritabanında", { skip: 
     await oturum("nairobi");
     assert.equal(hata(await commission.saveCommissionSettings({ branchId: "tuzla", channels: { pluxee: { payDays: 28 } } })), null);
     assert.equal((await settingsDb.resolveBranchSetting(COMMISSION_GROUP, "tuzla", db)).value.channels.pluxee?.payDays, 28);
+  });
+
+  test("sayım hatırlatmaları perakende şubeyi saymaz: ay sonu bildirimi, sabah e-postası ve zil", async () => {
+    const { countProgressByBranch } = await import("../src/server/data/count-progress");
+    const { opsBell, pastCountDigestLines } = await import("../src/server/bell/ops");
+    const { monthEndCountPushes } = await import("../src/app/panel/sayim/logic");
+    await db.insert(s.ingredients).values({ name: "Süt", category: "Süt", unit: "ml", packagePrice: 40, packageSize: 1000, priceSource: "manual", countUnit: "LT", countGroup: "SÜT" });
+
+    // Sayılacak şubeler: kafe şubeleri (yabancı Mombasa dahil); Nairobi ve İzmir (perakende) yok. Alıcı eşlemesi (`open`)
+    // bütün açık şubeler: perakende şubenin personeli şubesiz sayılıp Tuzla'nın bildirimini almaz
+    const p = await countProgressByBranch("2026-11");
+    assert.deepEqual(
+      p.counts.map((c) => [c.id, c.progress]),
+      ["tuzla", "marina", "bodrum", "mombasa"].map((id) => [id, { counted: 0, total: 1 }]),
+    );
+    assert.deepEqual(p.open, ["tuzla", "marina", "bodrum", "nairobi", "mombasa", "izmir"]);
+    assert.equal(p.named, true);
+    assert.deepEqual(
+      monthEndCountPushes("2026-11-30", p.counts, p.named).map((x) => x.branchId),
+      ["tuzla", "marina", "bodrum", "mombasa"],
+      "ay sonu bildirimi perakende şubeye gitmez",
+    );
+
+    // Sabah e-postası: "Tümü"de kafe şubelerinin satırları; perakende şubeye bağlı alıcıya satır yok
+    const now = new Date("2026-12-03T09:00:00Z");
+    const all = await pastCountDigestLines(now);
+    assert.deepEqual(
+      all.lines.map((l) => l.text.split(":")[0]),
+      ["Tuzla", "Marina", "Bodrum", "Mombasa"],
+    );
+    assert.deepEqual(await pastCountDigestLines(now, "nairobi"), { lines: [], href: null });
+    assert.deepEqual(await pastCountDigestLines(now, "izmir"), { lines: [], href: null });
+    assert.equal((await pastCountDigestLines(now, "marina")).lines.length, 1, "Marina bugünkü gibi");
+
+    // Zil: perakende şube seçiliyken satır yok; Tuzla seçiliyken bugünkü tek satır; "Tümü"de kafe şubeleri
+    const zil = async (sube: string | null) => {
+      await oturum(sube);
+      const user = await dal.getCurrentUser();
+      assert.ok(user);
+      mock.timers.enable({ apis: ["Date"], now });
+      try {
+        return (await opsBell(user, () => {})).filter((n) => n.id.startsWith("sayim-gecen")).map((n) => n.title);
+      } finally {
+        mock.timers.reset();
+      }
+    };
+    assert.deepEqual(await zil("nairobi"), []);
+    assert.deepEqual(await zil("izmir"), []);
+    assert.deepEqual(await zil("tuzla"), ["Kasım 2026 sayımı girilmedi"]);
+    assert.deepEqual(await zil("mombasa"), ["Kasım 2026 sayımı girilmedi"]);
+    assert.deepEqual(
+      (await zil(null)).map((t) => t.split(":")[0]),
+      ["Tuzla", "Marina", "Bodrum", "Mombasa"],
+    );
+  });
+
+  test("hakediş süresi: yabancı kafe şubesi Tuzla'nın uzun platform süresini kısaltmaz; TR kafe şubesi bugünkü gibi sayılır", async () => {
+    const { loadBusinessPayDays } = await import("../src/server/data/commission");
+    await db.transaction((tx) => settingsDb.putBranchSetting(tx, COMMISSION_GROUP, "tuzla", { channels: { trendyol: { payDays: 45 }, pluxee: { payDays: 25 } } }, "test"));
+    // Mombasa (kafe, KE, yemek kartı açık) kendi varsayılanıyla (30 gün) başlar ama hesaba girmez: Tuzla'nın 45 günü kalır
+    assert.deepEqual((await settingsDb.resolveBranchSetting(COMMISSION_GROUP, "mombasa", db)).mode, { kind: "own" });
+    const once = await loadBusinessPayDays(db);
+    assert.equal(once.trendyol.payDays, 45);
+    assert.equal(once.pluxee.payDays, 25);
+    // Bodrum (kafe, TR, yemek kartı açık) kendi süresini girerse bugünkü gibi en kısası geçer
+    await db.transaction((tx) => settingsDb.unlinkBranchSetting(tx, COMMISSION_GROUP, "bodrum", "test"));
+    await db.transaction((tx) => settingsDb.putBranchSetting(tx, COMMISSION_GROUP, "bodrum", { channels: { trendyol: { payDays: 40 }, pluxee: { payDays: 25 } } }, "test"));
+    assert.equal((await loadBusinessPayDays(db)).trendyol.payDays, 40);
   });
 });

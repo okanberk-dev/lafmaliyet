@@ -13,7 +13,7 @@ import { listBranches } from "@/server/branches";
 import { loadModel } from "@/server/data/dataset";
 import { getDb } from "@/server/db";
 import { listAdvances } from "@/server/staff-advances";
-import type { SubeTipi } from "@/lib/sube-tipi";
+import { calisanYokMetni, type SubeTipi } from "@/lib/sube-tipi";
 import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { AdvanceBoard, type AdvancePerson } from "./advance-board";
@@ -73,7 +73,7 @@ async function AdvanceContent() {
   return (
     <>
       <Header tip={tip} />
-      <AdvanceBoard people={people} rows={rows} today={today} />
+      <AdvanceBoard people={people} rows={rows} today={today} emptyText={calisanYokMetni("avans", tip)} />
     </>
   );
 }

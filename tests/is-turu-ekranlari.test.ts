@@ -7,6 +7,8 @@
 // birleşim   Kafe TR dışı (yalnız Türkiye ekranları kapalı) ve perakende TR (yalnız kafe ekranları kapalı).
 // kapı       Gizli ekranın sayfası tipKapisi'yle "Bu şubede kullanılmıyor" der; eylemleri ekranAcikOlmali ile reddeder.
 // ayarlar    Şube ayarları kartları: kafe TR'de hepsi (sayfa PR öncesiyle aynı), yabancı ve perakende şubede ilgisizler yok.
+// inceleme   Maaşlar kapalı şubede Personel belgeleri ve avansların boş metni çıkmaz değil; yabancı şubede cihaz
+//            seçilmediyse akşam hatırlatması Pavo demez (sayım ve hakediş: tests/is-turu-ekranlari-db.test.ts).
 // bağ        Yeni TR kafe şubesi bugünkü gibi Tuzla'ya örtük bağlı; KE ya da perakende şube bağsız (kendi değeri), elle
 //            bağlanabilir. Boş değer her grupta güvenli (takvim, komisyon, eski kasa, Paraşüt hesabı).
 //
@@ -19,7 +21,7 @@ import { test } from "node:test";
 
 import { bottomNavFor, NAV_FOOTER, NAV_GROUPS, navTreeFor, screenFeatureOn, SECTION_TABS, sectionTabsFor, withSpares } from "../src/components/panel/nav";
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamSubeTipi } from "../src/lib/branch-features";
-import { CALENDAR_GROUP, COMMISSION_GROUP, MODPOS_GROUP, PARASUT_GROUP } from "../src/lib/branch-settings/groups";
+import { CALENDAR_GROUP, COMMISSION_GROUP, MODPOS_GROUP, PARASUT_GROUP, tillDeviceFor, tillDeviceGenitive } from "../src/lib/branch-settings/groups";
 import { settingDependents, settingLinkError, settingLinkTargets, settingMode, settingSource } from "../src/lib/branch-settings/rules";
 import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { CASH_EVENING_HOUR } from "../src/lib/cash-report";
@@ -29,6 +31,7 @@ import { parasutAccounts } from "../src/lib/parasut/accounts";
 import {
   ayarKartiTipteAcik,
   bolumTipteAcik,
+  calisanYokMetni,
   ekranTipteAcik,
   TIPLI_AYAR_KARTLARI,
   TIPLI_EKRANLAR,
@@ -390,4 +393,44 @@ test("bağ: boş değer her grupta güvenli (takvim, komisyon, eski kasa, Paraş
   );
   // Var olan kurulum (Tuzla, Marina) bugünkü gibi tek hesap
   assert.deepEqual(parasutAccounts(links([]), [tuzla, marina, online]).map((a) => [a.id, a.users]), [["tuzla", ["tuzla", "marina"]]]);
+});
+
+test("inceleme: Maaşlar kapalı şubede belgeler ve avansların boş metni kişinin nereden ekleneceğini söyler", () => {
+  // Kafe ve perakende Türkiye şubesi, "Tümü": bugünkü metin
+  for (const tip of [null, tuzla, marina, izmir]) {
+    assert.equal(calisanYokMetni("belge", tip), "Önce Maaşlar'dan çalışanları ekleyin; belgeleri burada kişi kişi girilir.");
+    assert.equal(calisanYokMetni("avans", tip), "Önce Maaşlar'dan çalışanları ekleyin; avanslar burada kişi kişi tutulur.");
+  }
+  // Ülkesi TR olmayan şube (Maaşlar kapalı): Tümü'de Maaşlar'dan, şube seçilerek; maaşı Türkiye'nin SGK oranlarıyla
+  for (const tip of [nairobi, mombasa]) {
+    assert.equal(ekranTipteAcik("/panel/personel", tip), false);
+    for (const ne of ["belge", "avans"] as const) {
+      const m = calisanYokMetni(ne, tip);
+      assert.match(m, /^Maaşlar bu şubede kullanılmıyor \(Türkiye'deki şubelerde\)\. Çalışan, Tümü görünümünde Maaşlar'dan bu şube seçilerek eklenir/);
+      assert.match(m, /Türkiye'nin SGK oranlarıyla/);
+    }
+  }
+  for (const [p, ne] of [
+    ["src/app/panel/personel/belgeler/page.tsx", "belge"],
+    ["src/app/panel/personel/avans/page.tsx", "avans"],
+  ] as const) {
+    assert.match(read(p), new RegExp(`emptyText=\\{calisanYokMetni\\("${ne}", tip\\)\\}`), p);
+  }
+  for (const p of ["src/app/panel/personel/belgeler/docs-board.tsx", "src/app/panel/personel/avans/advance-board.tsx"]) {
+    assert.match(read(p), /title="Henüz çalışan yok" description=\{emptyText\}/, p);
+  }
+});
+
+test("inceleme: yabancı şubede cihaz seçilmediyse akşam hatırlatması banka POS'u der; Türkiye şubesinde bugünkü gibi", () => {
+  // Türkiye şubesi (profilli ya da profilsiz): cihaz yoksa bugünkü metin (Pavo)
+  for (const b of [tuzla, marina, bodrum, izmir]) {
+    assert.equal(tillDeviceFor(null, b.country), null, b.id);
+    assert.equal(tillDeviceGenitive(tillDeviceFor(null, b.country)), "Pavo'nun", b.id);
+  }
+  // Ülkesi TR olmayan şube: "banka POS'unun"; seçilmiş cihaz her şubede seçildiği gibi
+  for (const b of [nairobi, mombasa]) assert.equal(tillDeviceGenitive(tillDeviceFor(null, b.country)), "banka POS'unun", b.id);
+  assert.equal(tillDeviceFor("tokenx", "KE"), "tokenx");
+  assert.equal(tillDeviceFor("tokenkablo", "TR"), "tokenkablo");
+  const kasa = read("src/server/bell/kasa.ts");
+  assert.match(kasa, /deviceOf: \(id\) => tillDeviceFor\(devices\.get\(id\)\?\.value\.device \?\? null, branches\.find\(\(b\) => b\.id === id\)\?\.country\),/);
 });

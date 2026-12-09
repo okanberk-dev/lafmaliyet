@@ -48,7 +48,8 @@ function statusOf(d: StaffDocRow, today: string): Status {
 
 type Editing = { mode: "add"; staffId: number | null } | { mode: "edit"; doc: StaffDocRow };
 
-export function DocsBoard({ people, docs, today, storage }: { people: DocsPerson[]; docs: StaffDocRow[]; today: string; storage: boolean }) {
+/** `emptyText`: kişi yokken metin (src/lib/sube-tipi.ts calisanYokMetni; Maaşlar kapalı şubede nereden eklendiği) */
+export function DocsBoard({ people, docs, today, storage, emptyText }: { people: DocsPerson[]; docs: StaffDocRow[]; today: string; storage: boolean; emptyText: string }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [removing, setRemoving] = useState<StaffDocRow | null>(null);
   const [pending, setPending] = useState(false);
@@ -81,7 +82,7 @@ export function DocsBoard({ people, docs, today, storage }: { people: DocsPerson
   };
 
   if (!people.length) {
-    return <EmptyState icon={<FileBadge />} title="Henüz çalışan yok" description="Önce Maaşlar'dan çalışanları ekleyin; belgeleri burada kişi kişi girilir." />;
+    return <EmptyState icon={<FileBadge />} title="Henüz çalışan yok" description={emptyText} />;
   }
 
   return (

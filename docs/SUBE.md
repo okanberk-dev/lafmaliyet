@@ -548,6 +548,18 @@ sürer.
   hammadde üstünde (`stock_counts`, `stock_ledger_moves` hammaddeye bağlı); perakende şubede sayılacak hammadde yok,
   mağazanın stoğu kasada tutulur (KP-16). Zayi & ikram ürün ya da hammadde kaydıdır ve ikram perakendede de olur: açık
   kalır (Stok grubunda tek ekran kalınca grup doğrudan Zayi & ikram'a bağlanır, sekmesi çizilmez).
+- **Sayım hatırlatmaları perakende şubeyi saymaz**: ay sonu bildirimi, sabah e-postası ve zil (o şube seçiliyken de,
+  "Tümü"de de) yalnız Stok sayımı açık şubelerin sayımına bakar (`countProgressByBranch`); hammadde listesi işletme geneli
+  olduğu için perakende şube önceden hep "sayımı girilmedi" diye çıkıyor, bağlantı kapalı ekrana gidiyordu.
+- **Hakediş süresi** (komisyonun son günü ve gecikme uyarısı) yalnız komisyon ekranı açık şubelerin (kafe ve Türkiye)
+  sürelerinden hesaplanır: yemek kartı açık yabancı kafe şubesinin varsayılan süresi Tuzla'nın uzun platform süresini
+  kısaltmaz.
+- **Karar: Maaşlar yabancı şubede kapalı, Personel belgeleri ve avanslar açık.** Maaş ekranı net maaştan Türkiye'nin SGK
+  oranlarıyla brüt ve işveren maliyeti çıkarır; ülkeye göre bordro sonraki iş. Belgeler ve avanslar kişileri Maaşlar'dan
+  alır: yabancı şubede kişi yokken boş durum metni kişinin "Tümü" görünümünde Maaşlar'dan şubesi seçilerek
+  eklendiğini ve maaşının Türkiye'nin SGK oranlarıyla hesaplandığını söyler (`calisanYokMetni`).
+- **Akşam hatırlatmasının cihazı**: "Banka POS ve yazarkasa" kartı yabancı şubede gizli olduğu için cihaz seçilmemişse
+  metin "Pavo'nun" değil "banka POS'unun gün sonu fişi" der (`tillDeviceFor`); Türkiye şubesinde bugünkü gibi.
 - **Menü**: kenar çubuğu, telefonun çekmecesi, alt menü, komut paleti ve bölüm sekmeleri (Maaşlar, Nakit planı, Sayım,
   Tutarlılık, Kaçak) kapalı ekranı göstermez. Perakende şubede "Kafe" grubunun adı **Mağaza**; personelin alt menüsünde
   Siparişler, Karaoke ve Reçeteler yerine Zayi, Kontrol ve Vardiya. Bugün'ün kapalı ekrana giden satırları (ay sonu

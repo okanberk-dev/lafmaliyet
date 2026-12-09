@@ -535,3 +535,14 @@ export function bolumTipteAcik(bolum: TipliBolum, tip: SubeTipi): boolean {
 export function varsayilanSubeyeOrtukBaglanir(sube: SubeTipi): boolean {
   return isTuruOf(sube.businessType) === "kafe" && ulkeOf(sube.country).kod === VARSAYILAN_ULKE;
 }
+
+/**
+ * Personel belgeleri ve avansların "Henüz çalışan yok" metni (KP-10): kişiler Maaşlar'dan eklenir. Maaşlar seçili
+ * şubenin tipinde kapalıysa (ülkesi TR olmayan şube) sessiz çıkmaz olmasın diye nereden eklendiği ve maaşın Türkiye'nin
+ * SGK oranlarıyla hesaplandığı söylenir; öbür şubelerde metin bugünkü gibi
+ */
+export function calisanYokMetni(ne: "belge" | "avans", tip: SubeTipi | null | undefined): string {
+  const sonu = ne === "belge" ? "belgeleri burada kişi kişi girilir." : "avanslar burada kişi kişi tutulur.";
+  if (ekranTipteAcik("/panel/personel", tip)) return `Önce Maaşlar'dan çalışanları ekleyin; ${sonu}`;
+  return `Maaşlar bu şubede kullanılmıyor (Türkiye'deki şubelerde). Çalışan, Tümü görünümünde Maaşlar'dan bu şube seçilerek eklenir; maaşı Türkiye'nin SGK oranlarıyla hesaplanır. Sonra ${sonu}`;
+}

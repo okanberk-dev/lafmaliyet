@@ -22,6 +22,7 @@ import { menuKaynagiOku, type MenuKaynagi } from "@/lib/menu/pos-menu";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { GECIS_GUNU_AYARI, SUBE_AYAR_GRUBU } from "@/lib/asilpos/eski-adlar";
 import { clockSuffixTR } from "@/lib/reminders";
+import { ulkeOf, VARSAYILAN_ULKE } from "@/lib/sube-tipi";
 import { invoiceToStockOn, readInvoiceToStock, type InvoiceToStockChange } from "@/lib/stok-defteri/kabul";
 import { STOCK_LEDGER_KIP_LABEL, STOCK_LEDGER_KIPS, type StockLedgerKip } from "@/lib/stok-defteri/mal-girisi";
 import { PRESET_KEYS, PRESET_LABELS, presetText, shiftPresetsError, validPresetMinutes, type SavedShiftPreset } from "@/lib/vardiya";
@@ -316,6 +317,15 @@ export function tillDeviceGenitive(device: TillDevice | null): string {
   if (device === "tokenkablo") return "Beko'nun";
   if (device === "diger") return "banka POS'unun";
   return "Pavo'nun";
+}
+
+/**
+ * Akşam hatırlatmasının cihazı (src/server/bell/kasa.ts tillEvenings): şubenin seçtiği; seçilmediyse Türkiye şubesinde
+ * null (bugünkü metin, "Pavo'nun"), ülkesi TR olmayan şubede "diger" ("banka POS'unun"). Pavo, TokenX ve Beko Türkiye'nin
+ * cihazları; "Banka POS ve yazarkasa" kartı o şubede gizli (KP-10, src/lib/sube-tipi.ts TIPLI_AYAR_KARTLARI)
+ */
+export function tillDeviceFor(device: TillDevice | null, country: string | null | undefined): TillDevice | null {
+  return device ?? (ulkeOf(country).kod === VARSAYILAN_ULKE ? null : "diger");
 }
 
 /** Şubenin kör sayım ayarı */

@@ -13,7 +13,7 @@ import { listBranches } from "@/server/branches";
 import { getDb } from "@/server/db";
 import { listScopeStaff, listStaffDocs } from "@/server/staff-docs";
 import { photoStorage } from "@/server/storage/photos";
-import type { SubeTipi } from "@/lib/sube-tipi";
+import { calisanYokMetni, type SubeTipi } from "@/lib/sube-tipi";
 import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { DocsBoard, type DocsPerson } from "./docs-board";
@@ -70,7 +70,7 @@ async function DocsContent() {
   return (
     <>
       <Header tip={tip} />
-      <DocsBoard people={persons} docs={docs} today={today} storage={photoStorage().available} />
+      <DocsBoard people={persons} docs={docs} today={today} storage={photoStorage().available} emptyText={calisanYokMetni("belge", tip)} />
     </>
   );
 }
