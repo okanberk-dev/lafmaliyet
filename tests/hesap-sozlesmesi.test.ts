@@ -13,10 +13,10 @@ import { test } from "node:test";
  * docs/hesap-sozlesmesi.md'nin SHA-256 özeti (AsilPOS ile aynı olmalı). EX1 PR 7 §12 "Yuvarlama yeri"ni ekledi (özet
  * 5ea44107…, önceki d447b402…); EX1 PR 9 §12'yi sürüm 2'nin (tek kuruş politikası) kuralıyla güncelledi: kasa deposundaki
  * kopya ve testin sabiti eş kasa PR'ıyla bu belgeye eşitlenir. KP-8 (gün yükünde para birimi ve mobil para) §1'in
- * birim maddesini, §5'in mobil para satırını ve §6'nın Türkiye dışı dökümsüz gün satırını ekledi (özet 6b2b1e2a…, önceki
+ * birim maddesini, §5'in mobil para satırını ve §6'nın Türkiye dışı dökümsüz gün satırını ekledi (özet f523070a…, önceki
  * 17dca0a9…); kasa deposu aynı baytları eş PR'la alır.
  */
-const HESAP_SOZLESMESI_SHA256 = "6b2b1e2a2e86368313741933e10c32268a13c24a8e79328076f7b562ce5fb8d3";
+const HESAP_SOZLESMESI_SHA256 = "f523070a3ab7c48740f00a41b710b7962ad675b6c97daab635d0803e636c0753";
 
 const root = join(__dirname, "..");
 

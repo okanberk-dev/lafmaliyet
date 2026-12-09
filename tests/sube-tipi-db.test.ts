@@ -20,8 +20,9 @@
 //   açılmaz ve Türkiye şubesinin ülkesi Kenya yapılmaz, hiçbir şey yazılmaz; var olan Kenya şubesinin ülkeye dokunmayan
 //   düzenlemesi geçer. Kenya testleri şubeyi eylemle açtığı için kapı yalnız onların bloğunda açılır
 //   (tests/helpers/para-kapisi.ts; üretim kodunda kanca yok); göç, Türkiye testleri ve son test kapı kapalıyken koşar;
-// - para birimi kilidi (KP-8): şubede para kaydı (kasa raporu, Kasadan çıkanlar…) varken ülke ve para birimi değişmez
-//   (kapı açıkken de); ülkeye dokunmayan düzenleme ve kaydı olmayan şube bugünkü gibi.
+// - para birimi kilidi (KP-8): şubede para kaydı (kasa raporu, Kasadan çıkanlar, kira, elle aylık ciro, maaş, yatırım,
+//   kasa sayımı, sürüm geçmişi, tutarlı mal girişi…) varken ülke ve para birimi değişmez (kapı açıkken de); ülkeye
+//   dokunmayan düzenleme, kaydı olmayan şube ve tutar taşımayan satırı olan şube bugünkü gibi.
 //
 // SUBE_TIPI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/sube-tipi-db.test.ts
@@ -543,6 +544,28 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
     // Kaydı olmayan Kenya şubesi bugünkü gibi Türkiye'ye çekilir
     assert.equal((await branches.updateBranch({ id: "lamu", ulke: "TR" })).ok, true);
     assert.deepEqual([(await branchRow("lamu")).country, (await branchRow("lamu")).currency], ["TR", "TRY"]);
+    // Kasa dışındaki para kayıtları da kilitler (bağımsız inceleme: kira, elle aylık ciro, maaş, yatırım, kasa sayımı,
+    // silinmiş günün sürüm geçmişi, tutarlı mal girişi; her şubede yalnız biri)
+    const [malzeme] = await db.insert(s.ingredients).values({ name: "Kenya testi süt", category: "Süt", unit: "ml" }).returning({ id: s.ingredients.id });
+    const yalnizBir: [string, () => Promise<unknown>][] = [
+      ["kira", () => db.insert(s.fixedExpenses).values({ branchId: "kira", name: "Kira", section: "kira", amount: 150000 })],
+      ["ciro", () => db.insert(s.months).values({ branchId: "ciro", month: "2026-11", posRevenue: 520000 })],
+      ["maas", () => db.insert(s.staff).values({ branchId: "maas", name: "Wanjiru", netSalary: 30000 })],
+      ["yatirim", () => db.insert(s.investments).values({ branchId: "yatirim", name: "Raf", amount: 90000 })],
+      ["sayim", () => db.insert(s.cashCounts).values({ branchId: "sayim", date: "2026-12-01", amount: 5260, userName: "Coco" })],
+      ["gecmis", () => db.insert(s.posDayRevisions).values({ branchId: "gecmis", date: "2026-12-01", zNo: 1, body: {} as never })],
+      ["giris", () => db.insert(s.stockEntries).values({ branchId: "giris", date: "2026-12-01", kind: "giris", ingredientId: malzeme!.id, qty: 1000, enteredQty: 1, enteredUnit: "LT", amount: 250 })],
+    ];
+    await db.insert(s.branches).values([...yalnizBir.map(([id]) => kenya(id)), kenya("bosay"), kenya("tutarsiz")]);
+    for (const [, yaz] of yalnizBir) await yaz();
+    // Tutar taşımayan satırlar para kaydı değildir: yalnız açık gün sayılı ay satırı, tutarsız mal girişi
+    await db.insert(s.months).values({ branchId: "bosay", month: "2026-11", openDays: 26 });
+    await db.insert(s.stockEntries).values({ branchId: "tutarsiz", date: "2026-12-01", kind: "giris", ingredientId: malzeme!.id, qty: 1000, enteredQty: 1, enteredUnit: "LT" });
+    for (const [id] of yalnizBir) {
+      assert.deepEqual(await branches.updateBranch({ id, ulke: "TR" }), kilit, id);
+      assert.deepEqual([(await branchRow(id)).country, (await branchRow(id)).currency], ["KE", "KES"], id);
+    }
+    for (const id of ["bosay", "tutarsiz"]) assert.equal((await branches.updateBranch({ id, ulke: "TR" })).ok, true, `${id}: tutar taşımayan satır kilitlemez`);
     // Türkiye şubesi: kayıt yokken de varken de ülkeye dokunmayan düzenleme bugünkü gibi; ülkesi kapı yüzünden Kenya yapılmaz
     const cevrilemez = { ok: false, error: "Şubenin ülkesi henüz Kenya yapılamıyor: panel iki para birimini ayrı göstermeye hazır olunca yapılabilecek." };
     assert.equal((await branches.updateBranch({ id: "datca", name: "Datça Kafe" })).ok, true);

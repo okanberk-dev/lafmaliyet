@@ -245,10 +245,20 @@ hiçbir şey yazılmaz (gövdesiz günlüğe `[asilpos] reddedildi 503 currency_
 `z.other`'ın içindedir. `kind` gün özetine girmez; bugün yalnız kabul edilir ve saklanır (Kasa raporunda ayrı satırı
 sonraki iş).
 
-**Para birimi kilidi.** Şubede para kaydı varken (kasa raporu, AsilPOS gün kaydı ya da satış satırı, Kasadan çıkanlar,
-aylık satış satırı, gider, şubeye bağlı fatura) şubenin ülkesi ve para birimi değişmez: "Şubede para kaydı var: ülke ve
-para birimi değişmez" (`src/server/actions/branches.ts` › `paraKaydiVar`). Kasa kullanımdayken ve siteye bağlı şubedeki
-bugünkü kilit aynen sürer.
+**Para birimi kilidi.** Şubede para kaydı varken şubenin ülkesi ve para birimi değişmez: "Şubede para kaydı var: ülke ve
+para birimi değişmez" (`src/server/actions/branches.ts` › `paraKaydiVar`). Para kaydı, şubeye bağlı ve tutar taşıyan her
+kayıttır:
+
+- kasa: kasa raporu, kasa sayımı, Kasadan çıkanlar; AsilPOS gün kaydı, gün sonu durumu ve sürüm geçmişi (gün silinince
+  geçmiş kalır, o da sayılır); günün satış satırı; ModPOS kasa föyü ve içe aktarılan ModPOS günleri;
+- gelir-gider: aylık satış satırı; Gelir-gider'de elle yazılan aylık ciro, indirim ya da ciro dışı (yalnız açık gün
+  sayısı yazılmış ay sayılmaz); gider; sabit gider (kira, faturalar…); tek seferlik yatırım; personel (maaş, günlük
+  ücret); şubeye bağlı ya da şubenin Paraşüt hesabından gelmiş fatura;
+- stok: tutarı yazılmış mal girişi, birim fiyatlı ek stok kalemi, stok defteri;
+- menü: şubenin kendi satış fiyatı.
+
+Tek sorgudur (yalnız `exists`). Ayarların aydan itibaren değerleri ayardır, kayıt sayılmaz. Kasa kullanımdayken ve
+siteye bağlı şubedeki bugünkü kilit aynen sürer.
 
 ### Faz 2 alanları (23 Kasım 2026)
 

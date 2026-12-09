@@ -104,8 +104,10 @@ test("mobil para: kind mobil kabul edilir ve saklanır (zField other); gün öze
 test("Ayarlar › AsilPOS kartı: para birimi uyuşmazlığının metni (409 currency_mismatch)", () => {
   const e = { at: "2026-12-09T10:00:00.000Z", status: 409, error: "currency_mismatch", field: null, date: "2026-12-08", zNo: null, sentZNo: null, clearedAt: null, currency: "KES", expected: "TRY" };
   const t = rejectionText(e, "2026-12-09");
-  assert.match(t, /KES gönderdi/);
-  assert.match(t, /şubenin para birimi TRY/);
-  assert.match(t, /hiçbir şey yazılmadı/);
-  assert.match(rejectionText({ ...e, currency: undefined, expected: undefined }, "2026-12-09"), /başka bir para birimiyle gönderdi/);
+  assert.match(t, /^AsilPOS'un kasası gün sonunu KES para birimiyle gönderdi \([^)]+\), ama şubenin para birimi TRY; hiçbir şey yazılmadı\. /);
+  // Eksik alanlarda da cümle kurulur (garip "başka" ya da eksik ek yok)
+  assert.match(rejectionText({ ...e, expected: undefined }, "2026-12-09"), /gün sonunu KES para birimiyle gönderdi \([^)]+\), ama şubenin para birimi bu değil; hiçbir/);
+  assert.match(rejectionText({ ...e, currency: undefined }, "2026-12-09"), /gün sonunu şubenin para biriminden \(TRY\) farklı bir para birimiyle gönderdi \([^)]+\); hiçbir/);
+  assert.match(rejectionText({ ...e, currency: undefined, expected: undefined }, "2026-12-09"), /gün sonunu şubenin para biriminden farklı bir para birimiyle gönderdi \([^)]+\); hiçbir/);
+  for (const x of [e, { ...e, currency: undefined, expected: undefined }]) assert.doesNotMatch(rejectionText(x, "2026-12-09"), /KES gönderdi|birimi başka|\bbaşka\b,/);
 });

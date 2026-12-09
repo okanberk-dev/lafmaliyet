@@ -124,8 +124,8 @@ yükünde isteğe bağlı `currency` (yoksa TRY; biçim bozuksa 400), `PAYMENT_K
 `GUN_KABUL_PARA_BIRIMLERI = ["TRY"]` (`src/lib/asilpos/day.ts`, kod sabiti; KES'i plan §5.1 P12 ekler). Şubenin para birimi
 kapıda değilse ya da kod tanınmıyorsa 503 `currency_not_ready` + `Retry-After: 3600` (kasa 503'ü üstel beklemeyle kendiliğinden
 yeniden dener, 400/409'u 365 gün park eder: bu yüzden 503), kapı açıkken uyuşmazlık 409 `currency_mismatch`; ikisinde de
-hiçbir şey yazılmaz (`src/server/asilpos/ingest.ts`). Para kaydı olan şubenin ülkesi ve para birimi değişmez
-(`src/server/actions/branches.ts` `paraKaydiVar`). Hesap sözleşmesi §1, §5, §6 değişti, yeni SHA `6b2b1e2a…`: kasa deposunun
+hiçbir şey yazılmaz (`src/server/asilpos/ingest.ts`). Para kaydı olan şubenin (kasa, gelir-gider, sabit gider, personel, yatırım,
+stok ve şube fiyatı kayıtları) ülkesi ve para birimi değişmez (`src/server/actions/branches.ts` `paraKaydiVar`). Hesap sözleşmesi §1, §5, §6 değişti, yeni SHA `f523070a…`: kasa deposunun
 kopyası ve sabiti eş PR'la (K4) aynı gün güncellenmeli (testler yalnız kendi deposunun SHA'sına bakar, iki depoyu
 karşılaştıran test yok). Kasanın payı K1–K3 (alanı yalnız TRY dışı profilde göndermek, iki yeni kodu `wrong_branch` gibi
 bekletmek, `kind: mobil`) bundan sonra.

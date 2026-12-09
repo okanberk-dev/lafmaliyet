@@ -187,7 +187,11 @@ export function rejectionText(e: AsilposRejection, today: string): string {
     case "wrong_branch":
       return `AsilPOS'un kasası${e.sube ? ` "${e.sube}"` : " başka bir"} şubeye ayarlı${day ? ` (${day})` : ""}; panel AsilPOS'un gün sonunu ${e.expected ? `"${e.expected}"` : "AsilPOS'un"} şubesi için alıyor, hiçbir şey yazılmadı. AsilPOS'ta ${KASA_SUBE_KIMLIGI}ni düzeltin, sonra ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
     case "currency_mismatch":
-      return `AsilPOS'un kasası gün sonunu ${e.currency ?? "başka bir para birimiyle"} gönderdi${day ? ` (${day})` : ""}; şubenin para birimi ${e.expected ?? "başka"}, hiçbir şey yazılmadı. Kasanın şubesini ve ülkesini denetleyin, sonra ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
+      return `AsilPOS'un kasası gün sonunu ${
+        e.currency
+          ? `${e.currency} para birimiyle gönderdi${day ? ` (${day})` : ""}, ama şubenin para birimi ${e.expected ?? "bu değil"}`
+          : `şubenin para biriminden${e.expected ? ` (${e.expected})` : ""} farklı bir para birimiyle gönderdi${day ? ` (${day})` : ""}`
+      }; hiçbir şey yazılmadı. Kasanın şubesini ve ülkesini denetleyin, sonra ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
     case "server_error":
       return `Panel gün sonunu yazamadı${day ? ` (${day})` : ""}: veritabanı hatası. AsilPOS kendisi yeniden dener; sürerse Vercel günlüğünde [asilpos].`;
     default:

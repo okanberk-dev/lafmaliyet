@@ -13,7 +13,8 @@ Belge yalnız formülleri, yuvarlamayı ve formüllerin hangi gövde alanına ba
 - Para AsilPOS'ta tam sayı kuruştur; hesap yalnız `shared/order-calc.ts` ve `shared/money.ts` ile yapılır.
 - Gün sonu gövdesinde tutarlar şubenin para biriminin ana birimidir. Birim gövdenin `currency` alanıdır (ISO 4217);
   alan yoksa TRY'dir. TRY'de tutarlar TL'dir, iki ondalık (`toTL`). lafmaliyet TL saklar ve iki ondalığa yuvarlar
-  (`kurus`, bkz. §12). Ekranda iki ondalık gösterilir. Kesri olmayan birimde (KES) tutarlar tam sayıdır.
+  (`kurus`, bkz. §12). TRY'de ekranda iki ondalık gösterilir. Kesri olmayan birimde (KES) tutarlar gövdede ve ekranda
+  tam sayıdır; yalnız KDV dökümünün vergi tutarı (`z.vat[].vat`) iki ondalıktır.
 - Saat dilimi Europe/Istanbul.
 - Fiyatlar KDV dahildir. KDV oranı satış anında kaleme dondurulur; ürünün oranı sonradan değişse de eski kalem
   değişmez.

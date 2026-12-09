@@ -1,6 +1,6 @@
 "use server";
 
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, type AnyColumn, type SQL, type Table } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
@@ -621,21 +621,47 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
 const PARA_KAYDI_KILIDI = "Şubede para kaydı var: ülke ve para birimi değişmez";
 
 /**
- * Şubede para kaydı var mı (KP-8): kasa raporu, AsilPOS gün kaydı ya da günün satış satırı, Kasadan çıkanlar, aylık satış
- * satırı, gider ya da şubeye bağlı fatura. Tutarlar şubenin para biriminin ana biriminde saklanır, ayrı para birimi sütunu
- * yoktur (branches.currency'den türetilir): kayıt varken para birimi değişirse eski tutarlar yeni birimde okunurdu. Tek
- * sorgu, yalnız exists
+ * Şubede para kaydı var mı (KP-8): tutar taşıyan, şubeye bağlı her kayıt. Liste, silme engelinin tablolarından
+ * (src/server/branches.ts branchUsageCount) tutar taşımayanlar çıkarılarak türetildi:
+ * - kasa: kasa raporu, kasa sayımı, Kasadan çıkanlar; AsilPOS gün kaydı, gün sonu durumu ve sürüm geçmişi (gün
+ *   silinince geçmiş kalır); günün satış satırı; ModPOS kasa föyü ve içe aktarılan günleri;
+ * - gelir-gider: aylık satış satırı, Gelir-gider'de elle yazılan aylık ciro, indirim ya da ciro dışı (yalnız biri
+ *   doluysa: ay satırı stok ve satış işlemleriyle tutarsız da açılır), gider, sabit gider (kira…; sürümleri ona bağlı),
+ *   yatırım, personel (maaş, günlük ücret), şubeye bağlı ya da şubenin Paraşüt hesabından gelmiş fatura;
+ * - stok: tutarlı mal girişi, birim fiyatlı ek stok kalemi, stok defteri (açılış değeri, hareketlerin değeri);
+ * - menü: şubenin kendi satış fiyatı (yalnız fiyatlı satır; boş satır tabana dönüştür).
+ * Tutarlar şubenin para biriminin ana biriminde saklanır, ayrı para birimi sütunu yoktur (branches.currency'den
+ * türetilir): kayıt varken para birimi değişirse eski tutarlar yeni birimde okunurdu. Ayarların sürümlü değerleri
+ * (setting_versions) kayıt değil ayardır, sayılmaz. Tek sorgu, yalnız exists
  */
 async function paraKaydiVar(branchId: string, db: ReturnType<typeof getDb>): Promise<boolean> {
-  const [row] = await db.execute<{ var: boolean }>(sql`select (
-    exists (select 1 from ${s.cashReports} where ${s.cashReports.branchId} = ${branchId})
-    or exists (select 1 from ${s.posDayReports} where ${s.posDayReports.branchId} = ${branchId})
-    or exists (select 1 from ${s.posDailySales} where ${s.posDailySales.branchId} = ${branchId})
-    or exists (select 1 from ${s.cashOuts} where ${s.cashOuts.branchId} = ${branchId})
-    or exists (select 1 from ${s.salesLines} where ${s.salesLines.branchId} = ${branchId})
-    or exists (select 1 from ${s.expenseEntries} where ${s.expenseEntries.branchId} = ${branchId})
-    or exists (select 1 from ${s.invoices} where ${s.invoices.branchId} = ${branchId})
-  ) as "var"`);
+  const varMi = (t: Table & { branchId: AnyColumn }, kosul?: SQL) =>
+    sql`exists (select 1 from ${t} where ${t.branchId} = ${branchId}${kosul ? sql` and (${kosul})` : sql``})`;
+  const kosullar = [
+    varMi(s.cashReports),
+    varMi(s.cashCounts),
+    varMi(s.cashOuts),
+    varMi(s.posDayReports),
+    varMi(s.asilposDayEnds),
+    varMi(s.posDayRevisions),
+    varMi(s.posDailySales),
+    varMi(s.modposCashSheets),
+    varMi(s.modposImportDays),
+    varMi(s.salesLines),
+    varMi(s.months, sql`${s.months.posRevenue} is not null or ${s.months.discounts} is not null or ${s.months.offRevenue} is not null`),
+    varMi(s.expenseEntries),
+    varMi(s.fixedExpenses),
+    varMi(s.investments),
+    varMi(s.staff),
+    varMi(s.invoices),
+    sql`exists (select 1 from ${s.invoices} where ${s.invoices.parasutAccount} = ${branchId})`,
+    varMi(s.stockEntries, sql`${s.stockEntries.amount} is not null`),
+    varMi(s.stockExtras, sql`${s.stockExtras.unitPrice} <> 0`),
+    varMi(s.stockLedgerPeriods),
+    varMi(s.stockLedgerMoves),
+    varMi(s.saleItemBranchPrices, sql`${s.saleItemBranchPrices.priceMinor} is not null or ${s.saleItemBranchPrices.priceMinorL} > 0`),
+  ];
+  const [row] = await db.execute<{ var: boolean }>(sql`select (${sql.join(kosullar, sql` or `)}) as "var"`);
   return row?.var === true;
 }
 
