@@ -277,7 +277,7 @@ export interface Cikti {
   /** Hangi madde (görev listesindeki numara) ve okuyan üretim fonksiyonu */
   ne: string;
   run: (o: Ortam) => Promise<unknown>;
-  /** Seçiciden bağımsız, işletme geneli okur (haftalık özet): "tuzla" anahtarı da firmanın çıktısıdır */
+  /** Seçiciden bağımsız, işletme geneli okur (haftalık özet, sayım ilerlemesi, silme engelleri): "tuzla" anahtarı da firmanın çıktısıdır */
   firmaGeneli?: true;
 }
 
@@ -377,6 +377,25 @@ export const KATALOG: Cikti[] = [
   { ad: "kiyas", ne: "8. loadKiyas (src/server/data/kiyas.ts)", run: (o) => ucKapsam(o, async () => (await import("../../src/server/data/kiyas")).loadKiyas(null, SIMDI)) },
   { ad: "nakit-plani", ne: "8. loadAreaCashPlan (src/server/data/cash-plan.ts)", run: (o) => ucKapsam(o, async (k) => (await import("../../src/server/data/cash-plan")).loadAreaCashPlan(k).then((p) => ({ view: p.view, flow: p.flow }))) },
   { ad: "gunluk-ciro", ne: "8. tillRows (src/server/data/cash-reports.ts)", run: (o) => ucKapsam(o, async () => (await import("../../src/server/data/cash-reports")).tillRows()) },
+  // 8 (P4'ün listesi). İşçilik/ciro, kayıp önleme, personel avansı, sayım ilerlemesi, silme engelleri (costs.dataMonths)
+  { ad: "iscilik-raporu", ne: "8. loadLaborReport (src/server/data/iscilik.ts): İşçilik/ciro, Tümü toplamı", run: (o) => ucKapsam(o, async () => (await import("../../src/server/data/iscilik")).loadLaborReport(o.ay, SIMDI)) },
+  { ad: "kayip-onleme", ne: "8. loadLossSummary (src/server/data/kayip-onleme.ts): kayıp önleme, şube listesi", run: (o) => ucKapsam(o, async () => (await import("../../src/server/data/kayip-onleme")).loadLossSummary(o.ay, 3, SIMDI)) },
+  { ad: "personel-avanslari", ne: "8. listAdvances (src/server/staff-advances.ts): avans sayfasının listesi (seçili kapsam)", run: (o) => ucKapsam(o, async (k) => (await import("../../src/server/staff-advances")).listAdvances(o.db, k)) },
+  // Seçiciden bağımsız (sabah e-postası, ay sonu bildirimi, zil): her kapsamda aynı, "tuzla" anahtarı kapsam değil
+  { ad: "sayim-ilerlemesi", firmaGeneli: true, ne: "8. countProgressByBranch (src/server/data/count-progress.ts): şube şube sayım ve açık şubeler", run: (o) => ucKapsam(o, async () => (await import("../../src/server/data/count-progress")).countProgressByBranch(o.ay)) },
+  {
+    ad: "silme-engelleri",
+    // dataMonths şube seçiminden bağımsız okur (withBranchScope "hepsi"): her kapsamda aynı
+    firmaGeneli: true,
+    ne: "8. staffDeleteBlockers ve fixedExpenseDeleteBlockers (src/server/actions/costs.ts dataMonths: kapanmış veri ayları)",
+    run: (o) =>
+      ucKapsam(o, async () => {
+        const { staffDeleteBlockers, fixedExpenseDeleteBlockers } = await import("../../src/server/actions/costs");
+        const personel = (await o.db.select({ id: s.staff.id }).from(s.staff).orderBy(s.staff.id)).map((r) => r.id);
+        const sabit = (await o.db.select({ id: s.fixedExpenses.id }).from(s.fixedExpenses).orderBy(s.fixedExpenses.id)).map((r) => r.id);
+        return { personel: await staffDeleteBlockers(personel), sabitGider: await fixedExpenseDeleteBlockers(sabit) };
+      }),
+  },
   // 7. Zil: sabah ve akşam, yönetici; akşam şubesiz personel ve şube personeli
   {
     ad: "zil-yonetici",

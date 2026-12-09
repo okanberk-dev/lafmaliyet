@@ -1,0 +1,14 @@
+{
+ "sha256": "37073f6df717d127779a3183df9718c09c640038694bd1c5301544b2ae7813bf",
+ "farklar": [
+  ".hepsi.branches: 2 öğe → 3 öğe",
+  ".hepsi.total.month.revenue: 94778.2818181818 → 801848.2818181817",
+  ".hepsi.total.month.ratio: 2.1523150304205334 → 0.254403139771223",
+  ".hepsi.total.days.22.revenue: 85547.29 → 792617.29",
+  ".hepsi.total.days.22.ratio: 0.09872905311477775 → 0.010655839892459695",
+  ".hepsi.total.days.23.revenue: 85455.46 → 792525.46",
+  ".hepsi.total.days.23.ratio: 0.09883514685001163 → 0.010657074585635766",
+  ".hepsi.total.weeks.4.revenue: 171002.75 → 1585142.75",
+  ".hepsi.total.weeks.4.ratio: 0.09878207149575426 → 0.010656457203283799"
+ ]
+}

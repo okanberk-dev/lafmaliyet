@@ -28,6 +28,12 @@ kenyaDenetle("verisiz", process.env.PARA_KENYA_VERISIZ_TEST_DATABASE_URL, `laffo
     kiyas: "P4: kıyasta Nairobi eksik gün ve hariç tutulan gün sayılıyor",
     // BUGÜN YANLIŞ: P4 düzeltecek (bell/kasa.ts staffTillsWaiting: Tümü'de her kasanın satırı)
     "zil-personel": "P4: şubesiz personelin zilinde 'Nairobi: Bugünün kasa raporu bekliyor'",
+    // BUGÜN YANLIŞ: P4 düzeltecek (iscilik.ts: Tümü'nün toplamı şube şube; Nairobi'nin ciro günü yokken Tümü'nün ciro ve oranı boşalıyor)
+    "iscilik-raporu": "P4: İşçilik/ciro'nun Tümü toplamında ciro ve oran boşalıyor, Nairobi satırı",
+    // BUGÜN YANLIŞ: P4 düzeltecek (kayip-onleme.ts: şube listesi tillBranches)
+    "kayip-onleme": "P4: kayıp önlemenin Tümü şube listesinde Nairobi",
+    // BUGÜN YANLIŞ: P4 düzeltecek (count-progress.ts: open ve counts tillBranches; her kapsamda aynı)
+    "sayim-ilerlemesi": "P4: sayımın açık şubelerinde ve şube sayımlarında Nairobi",
     // BUGÜN YANLIŞ: P6 düzeltecek (mcp/tools.ts kasaTills; ay_ozeti tahmin notları)
     "mcp-yanitlari": "P6: Tümü'de kasa_raporlari şube listesinde 'Nairobi 0' ve ay_ozeti'nde fazladan not",
     // BUGÜN YANLIŞ: P6 düzeltecek (read-tools.ts, stok-tools.ts şube listeleri)

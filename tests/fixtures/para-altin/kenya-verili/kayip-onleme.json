@@ -1,0 +1,9 @@
+{
+ "sha256": "169b4df04aebf19347785ee920c5d43fcdbacd0cc6617993100b1d35d38da7be",
+ "farklar": [
+  ".hepsi.branches: 2 öğe → 3 öğe",
+  ".hepsi.summary.cash.rows: 2 öğe → 3 öğe",
+  ".hepsi.summary.cash.branches: 2 öğe → 3 öğe",
+  ".hepsi.summary.days.branches: 2 öğe → 3 öğe"
+ ]
+}

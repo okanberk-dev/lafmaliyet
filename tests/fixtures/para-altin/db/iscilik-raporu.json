@@ -1,0 +1,1598 @@
+{
+ "tuzla": {
+  "month": "2026-11",
+  "wages": true,
+  "through": "2026-11-25",
+  "branches": [
+   {
+    "id": "tuzla",
+    "name": "Tuzla",
+    "month": {
+     "labor": 175363.30875,
+     "revenue": 83555.55454545454,
+     "ratio": 2.0987630290288086
+    },
+    "days": [
+     {
+      "key": "2026-11-01",
+      "from": "2026-11-01",
+      "to": "2026-11-01",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-02",
+      "from": "2026-11-02",
+      "to": "2026-11-02",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-03",
+      "from": "2026-11-03",
+      "to": "2026-11-03",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-04",
+      "from": "2026-11-04",
+      "to": "2026-11-04",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-05",
+      "from": "2026-11-05",
+      "to": "2026-11-05",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-06",
+      "from": "2026-11-06",
+      "to": "2026-11-06",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-07",
+      "from": "2026-11-07",
+      "to": "2026-11-07",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-08",
+      "from": "2026-11-08",
+      "to": "2026-11-08",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-09",
+      "from": "2026-11-09",
+      "to": "2026-11-09",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-10",
+      "from": "2026-11-10",
+      "to": "2026-11-10",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-11",
+      "from": "2026-11-11",
+      "to": "2026-11-11",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-12",
+      "from": "2026-11-12",
+      "to": "2026-11-12",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-13",
+      "from": "2026-11-13",
+      "to": "2026-11-13",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-14",
+      "from": "2026-11-14",
+      "to": "2026-11-14",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-15",
+      "from": "2026-11-15",
+      "to": "2026-11-15",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-16",
+      "from": "2026-11-16",
+      "to": "2026-11-16",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-17",
+      "from": "2026-11-17",
+      "to": "2026-11-17",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-18",
+      "from": "2026-11-18",
+      "to": "2026-11-18",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-19",
+      "from": "2026-11-19",
+      "to": "2026-11-19",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-20",
+      "from": "2026-11-20",
+      "to": "2026-11-20",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-21",
+      "from": "2026-11-21",
+      "to": "2026-11-21",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-22",
+      "from": "2026-11-22",
+      "to": "2026-11-22",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-23",
+      "from": "2026-11-23",
+      "to": "2026-11-23",
+      "labor": 7014.53,
+      "revenue": 83547.29,
+      "ratio": 0.08395882559446274,
+      "unknownDays": 0,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-24",
+      "from": "2026-11-24",
+      "to": "2026-11-24",
+      "labor": 7014.53,
+      "revenue": 83546.37,
+      "ratio": 0.08395975013636141,
+      "unknownDays": 0,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-25",
+      "from": "2026-11-25",
+      "to": "2026-11-25",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     }
+    ],
+    "weeks": [
+     {
+      "key": "2026-10-26",
+      "from": "2026-10-26",
+      "to": "2026-11-01",
+      "labor": 47744.08,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-02",
+      "from": "2026-11-02",
+      "to": "2026-11-08",
+      "labor": 49101.73,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-09",
+      "from": "2026-11-09",
+      "to": "2026-11-15",
+      "labor": 49101.73,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-16",
+      "from": "2026-11-16",
+      "to": "2026-11-22",
+      "labor": 49101.73,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-23",
+      "from": "2026-11-23",
+      "to": "2026-11-25",
+      "labor": 21043.6,
+      "revenue": 167093.66,
+      "ratio": 0.08395928786286685,
+      "unknownDays": 1,
+      "closedDays": 0
+     }
+    ],
+    "daysLabor": 175363.31
+   }
+  ],
+  "total": null,
+  "missing": []
+ },
+ "marina": {
+  "month": "2026-11",
+  "wages": true,
+  "through": "2026-11-25",
+  "branches": [
+   {
+    "id": "marina",
+    "name": "Marina",
+    "month": {
+     "labor": 28629.41176470588,
+     "revenue": 11222.727272727272,
+     "ratio": 2.5510208943844854
+    },
+    "days": [
+     {
+      "key": "2026-11-01",
+      "from": "2026-11-01",
+      "to": "2026-11-01",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-02",
+      "from": "2026-11-02",
+      "to": "2026-11-02",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-03",
+      "from": "2026-11-03",
+      "to": "2026-11-03",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-04",
+      "from": "2026-11-04",
+      "to": "2026-11-04",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-05",
+      "from": "2026-11-05",
+      "to": "2026-11-05",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-06",
+      "from": "2026-11-06",
+      "to": "2026-11-06",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-07",
+      "from": "2026-11-07",
+      "to": "2026-11-07",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-08",
+      "from": "2026-11-08",
+      "to": "2026-11-08",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-09",
+      "from": "2026-11-09",
+      "to": "2026-11-09",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-10",
+      "from": "2026-11-10",
+      "to": "2026-11-10",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-11",
+      "from": "2026-11-11",
+      "to": "2026-11-11",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-12",
+      "from": "2026-11-12",
+      "to": "2026-11-12",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-13",
+      "from": "2026-11-13",
+      "to": "2026-11-13",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-14",
+      "from": "2026-11-14",
+      "to": "2026-11-14",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-15",
+      "from": "2026-11-15",
+      "to": "2026-11-15",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-16",
+      "from": "2026-11-16",
+      "to": "2026-11-16",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-17",
+      "from": "2026-11-17",
+      "to": "2026-11-17",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-18",
+      "from": "2026-11-18",
+      "to": "2026-11-18",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-19",
+      "from": "2026-11-19",
+      "to": "2026-11-19",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-20",
+      "from": "2026-11-20",
+      "to": "2026-11-20",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-21",
+      "from": "2026-11-21",
+      "to": "2026-11-21",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-22",
+      "from": "2026-11-22",
+      "to": "2026-11-22",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-23",
+      "from": "2026-11-23",
+      "to": "2026-11-23",
+      "labor": 1431.47,
+      "revenue": 2000,
+      "ratio": 0.715735294117647,
+      "unknownDays": 0,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-24",
+      "from": "2026-11-24",
+      "to": "2026-11-24",
+      "labor": 1431.47,
+      "revenue": 1909.09,
+      "ratio": 0.7498182842271942,
+      "unknownDays": 0,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-25",
+      "from": "2026-11-25",
+      "to": "2026-11-25",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     }
+    ],
+    "weeks": [
+     {
+      "key": "2026-10-26",
+      "from": "2026-10-26",
+      "to": "2026-11-01",
+      "labor": 9743.24,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-02",
+      "from": "2026-11-02",
+      "to": "2026-11-08",
+      "labor": 10020.29,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-09",
+      "from": "2026-11-09",
+      "to": "2026-11-15",
+      "labor": 10020.29,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-16",
+      "from": "2026-11-16",
+      "to": "2026-11-22",
+      "labor": 10020.29,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-23",
+      "from": "2026-11-23",
+      "to": "2026-11-25",
+      "labor": 4294.41,
+      "revenue": 3909.09,
+      "ratio": 0.7323804712786322,
+      "unknownDays": 1,
+      "closedDays": 0
+     }
+    ],
+    "daysLabor": 35786.76
+   }
+  ],
+  "total": null,
+  "missing": []
+ },
+ "hepsi": {
+  "month": "2026-11",
+  "wages": true,
+  "through": "2026-11-25",
+  "branches": [
+   {
+    "id": "tuzla",
+    "name": "Tuzla",
+    "month": {
+     "labor": 175363.30875,
+     "revenue": 83555.55454545454,
+     "ratio": 2.0987630290288086
+    },
+    "days": [
+     {
+      "key": "2026-11-01",
+      "from": "2026-11-01",
+      "to": "2026-11-01",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-02",
+      "from": "2026-11-02",
+      "to": "2026-11-02",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-03",
+      "from": "2026-11-03",
+      "to": "2026-11-03",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-04",
+      "from": "2026-11-04",
+      "to": "2026-11-04",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-05",
+      "from": "2026-11-05",
+      "to": "2026-11-05",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-06",
+      "from": "2026-11-06",
+      "to": "2026-11-06",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-07",
+      "from": "2026-11-07",
+      "to": "2026-11-07",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-08",
+      "from": "2026-11-08",
+      "to": "2026-11-08",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-09",
+      "from": "2026-11-09",
+      "to": "2026-11-09",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-10",
+      "from": "2026-11-10",
+      "to": "2026-11-10",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-11",
+      "from": "2026-11-11",
+      "to": "2026-11-11",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-12",
+      "from": "2026-11-12",
+      "to": "2026-11-12",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-13",
+      "from": "2026-11-13",
+      "to": "2026-11-13",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-14",
+      "from": "2026-11-14",
+      "to": "2026-11-14",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-15",
+      "from": "2026-11-15",
+      "to": "2026-11-15",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-16",
+      "from": "2026-11-16",
+      "to": "2026-11-16",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-17",
+      "from": "2026-11-17",
+      "to": "2026-11-17",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-18",
+      "from": "2026-11-18",
+      "to": "2026-11-18",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-19",
+      "from": "2026-11-19",
+      "to": "2026-11-19",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-20",
+      "from": "2026-11-20",
+      "to": "2026-11-20",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-21",
+      "from": "2026-11-21",
+      "to": "2026-11-21",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-22",
+      "from": "2026-11-22",
+      "to": "2026-11-22",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-23",
+      "from": "2026-11-23",
+      "to": "2026-11-23",
+      "labor": 7014.53,
+      "revenue": 83547.29,
+      "ratio": 0.08395882559446274,
+      "unknownDays": 0,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-24",
+      "from": "2026-11-24",
+      "to": "2026-11-24",
+      "labor": 7014.53,
+      "revenue": 83546.37,
+      "ratio": 0.08395975013636141,
+      "unknownDays": 0,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-25",
+      "from": "2026-11-25",
+      "to": "2026-11-25",
+      "labor": 7014.53,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     }
+    ],
+    "weeks": [
+     {
+      "key": "2026-10-26",
+      "from": "2026-10-26",
+      "to": "2026-11-01",
+      "labor": 47744.08,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-02",
+      "from": "2026-11-02",
+      "to": "2026-11-08",
+      "labor": 49101.73,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-09",
+      "from": "2026-11-09",
+      "to": "2026-11-15",
+      "labor": 49101.73,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-16",
+      "from": "2026-11-16",
+      "to": "2026-11-22",
+      "labor": 49101.73,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-23",
+      "from": "2026-11-23",
+      "to": "2026-11-25",
+      "labor": 21043.6,
+      "revenue": 167093.66,
+      "ratio": 0.08395928786286685,
+      "unknownDays": 1,
+      "closedDays": 0
+     }
+    ],
+    "daysLabor": 175363.31
+   },
+   {
+    "id": "marina",
+    "name": "Marina",
+    "month": {
+     "labor": 28629.41176470588,
+     "revenue": 11222.727272727272,
+     "ratio": 2.5510208943844854
+    },
+    "days": [
+     {
+      "key": "2026-11-01",
+      "from": "2026-11-01",
+      "to": "2026-11-01",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-02",
+      "from": "2026-11-02",
+      "to": "2026-11-02",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-03",
+      "from": "2026-11-03",
+      "to": "2026-11-03",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-04",
+      "from": "2026-11-04",
+      "to": "2026-11-04",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-05",
+      "from": "2026-11-05",
+      "to": "2026-11-05",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-06",
+      "from": "2026-11-06",
+      "to": "2026-11-06",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-07",
+      "from": "2026-11-07",
+      "to": "2026-11-07",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-08",
+      "from": "2026-11-08",
+      "to": "2026-11-08",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-09",
+      "from": "2026-11-09",
+      "to": "2026-11-09",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-10",
+      "from": "2026-11-10",
+      "to": "2026-11-10",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-11",
+      "from": "2026-11-11",
+      "to": "2026-11-11",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-12",
+      "from": "2026-11-12",
+      "to": "2026-11-12",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-13",
+      "from": "2026-11-13",
+      "to": "2026-11-13",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-14",
+      "from": "2026-11-14",
+      "to": "2026-11-14",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-15",
+      "from": "2026-11-15",
+      "to": "2026-11-15",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-16",
+      "from": "2026-11-16",
+      "to": "2026-11-16",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-17",
+      "from": "2026-11-17",
+      "to": "2026-11-17",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-18",
+      "from": "2026-11-18",
+      "to": "2026-11-18",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-19",
+      "from": "2026-11-19",
+      "to": "2026-11-19",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-20",
+      "from": "2026-11-20",
+      "to": "2026-11-20",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-21",
+      "from": "2026-11-21",
+      "to": "2026-11-21",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-22",
+      "from": "2026-11-22",
+      "to": "2026-11-22",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-23",
+      "from": "2026-11-23",
+      "to": "2026-11-23",
+      "labor": 1431.47,
+      "revenue": 2000,
+      "ratio": 0.715735294117647,
+      "unknownDays": 0,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-24",
+      "from": "2026-11-24",
+      "to": "2026-11-24",
+      "labor": 1431.47,
+      "revenue": 1909.09,
+      "ratio": 0.7498182842271942,
+      "unknownDays": 0,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-25",
+      "from": "2026-11-25",
+      "to": "2026-11-25",
+      "labor": 1431.47,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 1,
+      "closedDays": 0
+     }
+    ],
+    "weeks": [
+     {
+      "key": "2026-10-26",
+      "from": "2026-10-26",
+      "to": "2026-11-01",
+      "labor": 9743.24,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-02",
+      "from": "2026-11-02",
+      "to": "2026-11-08",
+      "labor": 10020.29,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-09",
+      "from": "2026-11-09",
+      "to": "2026-11-15",
+      "labor": 10020.29,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-16",
+      "from": "2026-11-16",
+      "to": "2026-11-22",
+      "labor": 10020.29,
+      "revenue": null,
+      "ratio": null,
+      "unknownDays": 7,
+      "closedDays": 0
+     },
+     {
+      "key": "2026-11-23",
+      "from": "2026-11-23",
+      "to": "2026-11-25",
+      "labor": 4294.41,
+      "revenue": 3909.09,
+      "ratio": 0.7323804712786322,
+      "unknownDays": 1,
+      "closedDays": 0
+     }
+    ],
+    "daysLabor": 35786.76
+   }
+  ],
+  "total": {
+   "id": "hepsi",
+   "name": "Şubelerin toplamı",
+   "month": {
+    "labor": 203992.72051470587,
+    "revenue": 94778.2818181818,
+    "ratio": 2.1523150304205334
+   },
+   "days": [
+    {
+     "key": "2026-11-01",
+     "from": "2026-11-01",
+     "to": "2026-11-01",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-02",
+     "from": "2026-11-02",
+     "to": "2026-11-02",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-03",
+     "from": "2026-11-03",
+     "to": "2026-11-03",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-04",
+     "from": "2026-11-04",
+     "to": "2026-11-04",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-05",
+     "from": "2026-11-05",
+     "to": "2026-11-05",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-06",
+     "from": "2026-11-06",
+     "to": "2026-11-06",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-07",
+     "from": "2026-11-07",
+     "to": "2026-11-07",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-08",
+     "from": "2026-11-08",
+     "to": "2026-11-08",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-09",
+     "from": "2026-11-09",
+     "to": "2026-11-09",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-10",
+     "from": "2026-11-10",
+     "to": "2026-11-10",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-11",
+     "from": "2026-11-11",
+     "to": "2026-11-11",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-12",
+     "from": "2026-11-12",
+     "to": "2026-11-12",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-13",
+     "from": "2026-11-13",
+     "to": "2026-11-13",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-14",
+     "from": "2026-11-14",
+     "to": "2026-11-14",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-15",
+     "from": "2026-11-15",
+     "to": "2026-11-15",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-16",
+     "from": "2026-11-16",
+     "to": "2026-11-16",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-17",
+     "from": "2026-11-17",
+     "to": "2026-11-17",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-18",
+     "from": "2026-11-18",
+     "to": "2026-11-18",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-19",
+     "from": "2026-11-19",
+     "to": "2026-11-19",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-20",
+     "from": "2026-11-20",
+     "to": "2026-11-20",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-21",
+     "from": "2026-11-21",
+     "to": "2026-11-21",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-22",
+     "from": "2026-11-22",
+     "to": "2026-11-22",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-23",
+     "from": "2026-11-23",
+     "to": "2026-11-23",
+     "labor": 8446,
+     "revenue": 85547.29,
+     "ratio": 0.09872905311477775,
+     "unknownDays": 0,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-24",
+     "from": "2026-11-24",
+     "to": "2026-11-24",
+     "labor": 8446,
+     "revenue": 85455.46,
+     "ratio": 0.09883514685001163,
+     "unknownDays": 0,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-25",
+     "from": "2026-11-25",
+     "to": "2026-11-25",
+     "labor": 8446,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 1,
+     "closedDays": 0
+    }
+   ],
+   "weeks": [
+    {
+     "key": "2026-10-26",
+     "from": "2026-10-26",
+     "to": "2026-11-01",
+     "labor": 57487.31,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 7,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-02",
+     "from": "2026-11-02",
+     "to": "2026-11-08",
+     "labor": 59122.02,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 7,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-09",
+     "from": "2026-11-09",
+     "to": "2026-11-15",
+     "labor": 59122.02,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 7,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-16",
+     "from": "2026-11-16",
+     "to": "2026-11-22",
+     "labor": 59122.02,
+     "revenue": null,
+     "ratio": null,
+     "unknownDays": 7,
+     "closedDays": 0
+    },
+    {
+     "key": "2026-11-23",
+     "from": "2026-11-23",
+     "to": "2026-11-25",
+     "labor": 25338.01,
+     "revenue": 171002.75,
+     "ratio": 0.09878207149575426,
+     "unknownDays": 1,
+     "closedDays": 0
+    }
+   ],
+   "daysLabor": 211150.07
+  },
+  "missing": []
+ }
+}

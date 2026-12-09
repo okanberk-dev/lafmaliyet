@@ -26,6 +26,12 @@ kenyaDenetle("verili", process.env.PARA_KENYA_VERILI_TEST_DATABASE_URL, `laffoga
     "gunluk-ciro": "P4: Tümü'nün günlük ciro satırlarında Nairobi'nin günleri",
     "zil-yonetici": "P4: yöneticinin zilinde Tümü'de Nairobi'nin kasa satırı",
     "zil-personel": "P4: şubesiz personelin zilinde 'Nairobi: Bugünün kasa raporu bekliyor'",
+    // BUGÜN YANLIŞ: P4 düzeltecek (iscilik.ts: Tümü'nün toplamı şube şube; Nairobi'nin ciro günü yokken Tümü'nün ciro ve oranı boşalıyor)
+    "iscilik-raporu": "P4: İşçilik/ciro'nun Tümü toplamında ciro ve oran boşalıyor, Nairobi satırı",
+    // BUGÜN YANLIŞ: P4 düzeltecek (kayip-onleme.ts: şube listesi tillBranches)
+    "kayip-onleme": "P4: kayıp önlemenin Tümü şube listesinde Nairobi",
+    // BUGÜN YANLIŞ: P4 düzeltecek (count-progress.ts: open ve counts tillBranches; her kapsamda aynı)
+    "sayim-ilerlemesi": "P4: sayımın açık şubelerinde ve şube sayımlarında Nairobi",
     // BUGÜN YANLIŞ: P6 düzeltecek
     "mcp-yanitlari": "P6: ay_ozeti ciro, gider ve kâr; kasa_raporlari Nairobi'nin raporlarını TL toplamına katıyor",
     "asistan-araclari": "P6: asistanın özetleri, gün sonu ve kasa raporları Nairobi'yi katıyor",

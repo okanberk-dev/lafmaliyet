@@ -1,0 +1,17 @@
+{
+ "sha256": "44a90053fb084262e28d671573dac9fef42f49d9fb4d2b05d8025a666965aec7",
+ "farklar": [
+  ".hepsi.branches: 2 öğe → 3 öğe",
+  ".hepsi.total.month.revenue: 94778.2818181818 → null",
+  ".hepsi.total.month.ratio: 2.1523150304205334 → null",
+  ".hepsi.total.days.22.revenue: 85547.29 → null",
+  ".hepsi.total.days.22.ratio: 0.09872905311477775 → null",
+  ".hepsi.total.days.22.unknownDays: 0 → 1",
+  ".hepsi.total.days.23.revenue: 85455.46 → null",
+  ".hepsi.total.days.23.ratio: 0.09883514685001163 → null",
+  ".hepsi.total.days.23.unknownDays: 0 → 1",
+  ".hepsi.total.weeks.4.revenue: 171002.75 → null",
+  ".hepsi.total.weeks.4.ratio: 0.09878207149575426 → null",
+  ".hepsi.total.weeks.4.unknownDays: 1 → 3"
+ ]
+}
