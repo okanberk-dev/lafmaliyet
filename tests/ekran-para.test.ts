@@ -295,10 +295,15 @@ test("kapı: her para ekranının sayfası sunucuda kapılı; tutar yazan eyleml
     ["src/server/actions/cash-out-requests.ts", "/panel/kasa", 1],
     ["src/server/actions/cash-requests.ts", "/panel/kasa", 1],
     ["src/server/actions/cash-out-invoices.ts", "/panel/harcamalar", 1],
-    ["src/server/actions/expenses.ts", "/panel/harcamalar", 3],
+    ["src/server/actions/expenses.ts", "/panel/harcamalar", 4],
     ["src/server/actions/waste.ts", "/panel/zayi", 1],
     ["src/server/actions/waste-requests.ts", "/panel/zayi", 1],
     ["src/server/actions/costs.ts", "/panel/giderler", 2],
+    // Kaydın şubesi (inceleme, 2. tur): seçili kapsamdan bağımsız, kişinin / satırın / defterin şubesi
+    ["src/server/actions/costs.ts", "/panel/personel", 5],
+    ["src/server/actions/stok-girisi.ts", "/panel/sayim/mal-girisi", 4],
+    ["src/server/actions/stok-defteri.ts", "/panel/sayim/eldeki", 8],
+    ["src/server/actions/stock.ts", "/panel/sayim", 1],
     ["src/server/actions/staff-docs.ts", "/panel/personel/avans", 1],
     ["src/server/actions/pnl.ts", "/panel/gelir-gider", 2],
     ["src/server/actions/ay-sonu.ts", "/panel", 1],
@@ -306,8 +311,9 @@ test("kapı: her para ekranının sayfası sunucuda kapılı; tutar yazan eyleml
     ["src/server/actions/sale-item-branches.ts", "/panel/urunler", 1],
     ["src/server/actions/prices.ts", "/panel/urunler/fiyatlar", 3],
     ["src/server/actions/pos-marks.ts", "/panel/kasa/fiyatlar", 1],
-    ["src/server/actions/invoices.ts", "/panel/faturalar", 4],
+    ["src/server/actions/invoices.ts", "/panel/faturalar", 6],
     ["src/server/actions/cari.ts", "/panel/tedarikciler", 4],
+    ["src/server/actions/suppliers.ts", "/panel/tedarikciler", 2],
     ["src/server/actions/reminders.ts", "/panel/hatirlaticilar", 2],
   ];
   for (const [file, href, n] of eylemler) {
@@ -442,4 +448,28 @@ test("açıklar: zil, asistan, MCP ve dışa aktarım ekran kapısının dışı
     const files = readdirSync(join(root, dir), { recursive: true }).map(String).filter((f) => /\.tsx?$/.test(f));
     for (const f of files) assert.ok(!read(join(dir, f)).includes("ekranParadaAcik"), `${dir}/${f}`);
   }
+});
+
+// ---------------------------------------------------------------- Faturanın şubesi
+
+test("faturanın şubesi: para birimi Türk lirası olmayan şube seçicide yok, yazılmaz, kendiliğinden gelen değer yok sayılır", async () => {
+  const { invoiceBranchError, invoiceBranchOptions, newInvoiceBranch, tlFaturaSubesi, INVOICE_SHARED } = await import("../src/lib/invoice-branch");
+  const kutuk = [
+    { id: "tuzla", name: "Tuzla", active: true, sortOrder: 1, currency: "TRY" },
+    { id: "marina", name: "Marina", active: true, sortOrder: 2 },
+    { id: "nairobi", name: "Nairobi", active: true, sortOrder: 5, currency: "KES" },
+  ];
+  assert.deepEqual(invoiceBranchOptions(kutuk).map((o) => o.value), ["tuzla", "marina", INVOICE_SHARED], "seçicide KES şubesi yok");
+  assert.equal(invoiceBranchError("nairobi", kutuk), paraKapaliHatasiMetni("/panel/faturalar"));
+  assert.equal(invoiceBranchError("tuzla", kutuk), null);
+  assert.equal(invoiceBranchError("marina", kutuk), null, "para birimi okunmamış satır Türk lirası sayılır");
+  assert.equal(invoiceBranchError("yok", kutuk), "Şube bulunamadı; sayfayı yenileyin");
+  // Kartın varsayılanı ve Paraşüt hesabının şubesi: KES şubesi yok sayılır, öbürleri olduğu gibi (eşitleme ve saveInvoice)
+  assert.equal(tlFaturaSubesi("nairobi", kutuk), null);
+  for (const v of ["tuzla", INVOICE_SHARED, null, "kutukte-yok"]) assert.equal(tlFaturaSubesi(v, kutuk), v);
+  assert.deepEqual(newInvoiceBranch({ accountBranch: tlFaturaSubesi("nairobi", kutuk), supplierDefault: tlFaturaSubesi("nairobi", kutuk) }), { branchId: null, companyWide: false });
+  // Eşitleme iki değeri de bu süzgeçten geçirir
+  const sync = read("src/server/parasut/sync.ts");
+  assert.match(sync, /const invoiceBranch = tlFaturaSubesi\(accountBranch, branches\)/);
+  assert.match(sync, /tlFaturaSubesi\(supplierDefaultValue\(c\), branches\)/);
 });

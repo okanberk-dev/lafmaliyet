@@ -67,6 +67,13 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
   let pnl: typeof import("../src/server/actions/pnl");
   let aySonu: typeof import("../src/server/actions/ay-sonu");
   let reminders: typeof import("../src/server/actions/reminders");
+  let suppliers: typeof import("../src/server/actions/suppliers");
+  let invoices: typeof import("../src/server/actions/invoices");
+  let expenses: typeof import("../src/server/actions/expenses");
+  let stokGirisi: typeof import("../src/server/actions/stok-girisi");
+  let stokDefteri: typeof import("../src/server/actions/stok-defteri");
+  let stock: typeof import("../src/server/actions/stock");
+  let costs: typeof import("../src/server/actions/costs");
   let jar = new Jar();
   let adminId = 0;
 
@@ -117,6 +124,13 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
     pnl = await import("../src/server/actions/pnl");
     aySonu = await import("../src/server/actions/ay-sonu");
     reminders = await import("../src/server/actions/reminders");
+    suppliers = await import("../src/server/actions/suppliers");
+    invoices = await import("../src/server/actions/invoices");
+    expenses = await import("../src/server/actions/expenses");
+    stokGirisi = await import("../src/server/actions/stok-girisi");
+    stokDefteri = await import("../src/server/actions/stok-defteri");
+    stock = await import("../src/server/actions/stock");
+    costs = await import("../src/server/actions/costs");
   });
 
   after(async () => {
@@ -231,5 +245,94 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
     assert.doesNotMatch(hata(await reminders.saveReminder(hatirlatici)) ?? "", PARA);
     await oturum(null);
     assert.doesNotMatch(hata(await pnl.setMonthField("2026-11", "posRevenue", 1000, "marina")) ?? "", PARA);
+  });
+
+  // İnceleme bulguları (P3, 2. tur): kapı yalnız seçili kapsama değil, kaydın şubesine de bakar; işletme geneli kayıt
+  // (tedarikçi kartı, alış faturası) para birimi Türk lirası olmayan şubeye hiçbir yoldan bağlanmaz; "Geri al" uçları da
+  // kaydetmenin kapısından geçer
+  test("tedarikçi kartı ve fatura: KES şubesi faturanın şubesi olmaz (kart, varsayılan, geri alma)", async () => {
+    const FATURA = paraKapaliHatasiMetni("/panel/faturalar");
+    await oturum("tuzla");
+    const kart = { name: "Kanıt Tedarik", aliases: [], paymentTermDays: null, paymentMethod: null, paidOnDelivery: false } as never;
+    const ilk = await suppliers.saveSupplier({ ...(kart as object), id: null } as never);
+    assert.equal(hata(ilk), null, "kart açılır");
+    const [card] = await db.select().from(s.suppliers).where(eq(s.suppliers.name, "Kanıt Tedarik"));
+    // Şubesi seçilmemiş fatura (kartın adıyla)
+    const [f] = await db.insert(s.invoices).values({ date: "2026-12-01", supplier: "Kanıt Tedarik", category: "Diğer", amount: 1000, payable: 1000, source: "manual", origin: "manual" } as never).returning({ id: s.invoices.id });
+    // Kartın "Faturaların şubesi" KES olamaz; "şubesi seçilmemiş faturalara da uygula" yazmaz
+    const r = await suppliers.saveSupplier({ ...(kart as object), id: card.id, invoiceBranch: "nairobi", applyToUnassigned: true } as never);
+    assert.equal(hata(r), FATURA, "kartın varsayılanı KES şubesi olamaz");
+    assert.equal((await db.select().from(s.invoices).where(eq(s.invoices.id, f.id)))[0].branchId, null, "fatura şubesiz kaldı");
+    assert.equal((await db.select().from(s.suppliers).where(eq(s.suppliers.id, card.id)))[0].defaultBranchId, null, "kart değişmedi");
+    // KES şubesi seçiliyken kart hiç yazılmaz (Tedarikçiler orada kapalı)
+    await oturum("nairobi");
+    assert.equal(hata(await suppliers.saveSupplier({ ...(kart as object), id: card.id } as never)), paraKapaliHatasiMetni("/panel/tedarikciler"));
+    // Eski bir kayıtta kalmış KES varsayılanı yok sayılır: şubesiz yeni fatura KES şubesine yazılmaz
+    await oturum("tuzla");
+    await db.update(s.suppliers).set({ defaultBranchId: "nairobi" }).where(eq(s.suppliers.id, card.id));
+    const yeni = await invoices.saveInvoice({ id: null, date: "2026-12-02", supplier: "Kanıt Tedarik", description: null, invoiceNo: null, category: "Diğer", amount: 2000, discount: 0, payable: 2000, unpaid: true, note: null, vat: 0, dueDate: null } as never);
+    assert.equal(hata(yeni), null, "fatura yazılır");
+    const [son] = await db.select().from(s.invoices).where(eq(s.invoices.payable, 2000));
+    assert.equal(son.branchId, null, "KES varsayılanı yok sayıldı: şubesi seçilmemiş");
+    // Toplu "Şube ata…" ve fatura penceresi: KES şubesi reddedilir
+    assert.equal(hata(await invoices.setInvoiceBranch({ ids: [f.id], value: "nairobi" })), FATURA);
+    assert.equal(hata(await invoices.saveInvoice({ id: null, date: "2026-12-03", supplier: "Kanıt Tedarik", description: null, invoiceNo: null, category: "Diğer", amount: 3000, discount: 0, payable: 3000, unpaid: true, note: null, vat: 0, dueDate: null, branch: "nairobi" } as never)), FATURA);
+    // Geri alma kopyası KES şubesine fatura yazmaz (Tuzla seçiliyken de)
+    const kopya = { date: "2026-12-04", supplier: "Kanıt Tedarik", description: null, invoiceNo: null, category: "Diğer", amount: 4000, discount: 0, payable: 4000, unpaid: true, note: null, source: "manual", origin: "manual", externalId: null, vat: 0, dueDate: null, parasutUnpaid: null, outstanding: null, branchId: "nairobi" };
+    assert.equal(hata(await invoices.restoreInvoice(kopya as never)), FATURA);
+    await oturum("nairobi");
+    assert.equal(hata(await invoices.restoreInvoice({ ...kopya, branchId: null } as never)), FATURA);
+    assert.equal((await db.select().from(s.invoices).where(eq(s.invoices.payable, 4000))).length, 0, "geri alma yazmadı");
+    // Tuzla'ya geri alma bu kapıya takılmaz
+    await oturum("tuzla");
+    assert.equal(hata(await invoices.restoreInvoice({ ...kopya, branchId: "tuzla" } as never)), null);
+  });
+
+  test("harcamanın geri alınması kaydetmenin kapısından geçer", async () => {
+    const HARCAMA = paraKapaliHatasiMetni("/panel/harcamalar");
+    const [cat] = await db.insert(s.expenseCategories).values({ name: "Kanıt gideri" }).returning({ id: s.expenseCategories.id });
+    const kopya = { date: "2026-12-05", categoryId: cat.id, description: "kanıt", amount: 5260, paymentMethod: "nakit" as const, note: null };
+    await oturum("nairobi");
+    assert.equal(hata(await expenses.restoreExpenseEntry(kopya)), HARCAMA, "seçili şubenin kopyası (şubesiz)");
+    await oturum("tuzla");
+    assert.equal(hata(await expenses.restoreExpenseEntry({ ...kopya, branchId: "nairobi" })), HARCAMA, "Tuzla seçiliyken KES şubeli kopya");
+    assert.equal((await db.select().from(s.expenseEntries).where(eq(s.expenseEntries.amount, 5260))).length, 0);
+    assert.equal(hata(await expenses.restoreExpenseEntry({ ...kopya, branchId: "tuzla" })), null, "Tuzla'ya geri alınır");
+  });
+
+  test("stok: mal girişi, transfer, stok defteri ve sayımın ek kalemleri kaydın şubesine bakar", async () => {
+    const MAL = paraKapaliHatasiMetni("/panel/sayim/mal-girisi");
+    const [ing] = await db.insert(s.ingredients).values({ name: "Kanıt unu", category: "Kuru gıda", unit: "gr" } as never).returning({ id: s.ingredients.id });
+    const { businessDate: todayTR } = await import("../src/lib/cash-report");
+    const satir = { ingredientId: ing.id, qty: 1, unit: "KG", factor: 1000, amount: 500 };
+    await oturum("tuzla");
+    assert.equal(hata(await stokGirisi.addStockEntries({ kind: "giris", date: todayTR(), lines: [satir], branchId: "mombasa" } as never)), MAL, "Tuzla seçiliyken Mombasa'ya mal girişi");
+    assert.equal((await db.select().from(s.stockEntries).where(eq(s.stockEntries.branchId, "mombasa"))).length, 0);
+    await oturum(null);
+    assert.equal(hata(await stokGirisi.addStockTransfer({ fromBranchId: "tuzla", toBranchId: "mombasa", date: todayTR(), lines: [{ ...satir, amount: null }] } as never)), MAL, "transferin giren ucu");
+    assert.equal(hata(await stokGirisi.addStockTransfer({ fromBranchId: "mombasa", toBranchId: "tuzla", date: todayTR(), lines: [{ ...satir, amount: null }] } as never)), MAL, "transferin çıkan ucu");
+    await oturum("tuzla");
+    assert.equal(hata(await stokDefteri.startStockLedger({ branchId: "mombasa", month: "2026-11" })), paraKapaliHatasiMetni("/panel/sayim/eldeki"), "defterin şubesi");
+    assert.equal(hata(await stock.saveStockExtras("2026-12", [{ name: "Kanıt", unit: "adet", qty: 1, unitPrice: 10 }], undefined, "mombasa")), paraKapaliHatasiMetni("/panel/sayim"), "sayımın ek kalemi");
+    // Tuzla'nın kendi kaydı bu kapıya takılmaz
+    assert.equal(hata(await stokGirisi.addStockEntries({ kind: "giris", date: todayTR(), lines: [satir], branchId: "tuzla" } as never)), null);
+  });
+
+  test("Maaşlar: kişinin şubesi KES ise maaşa dokunan değişiklik reddedilir, ad ve sıra serbest", async () => {
+    const MAAS = paraKapaliHatasiMetni("/panel/personel");
+    await oturum(null);
+    assert.equal(hata(await costs.saveStaff([{ id: null, name: "Kanıt Kişi", netSalary: 30000, extras: 0, branchId: "nairobi" }])), MAAS, "Tümü'de KES şubesine yeni kişi");
+    assert.equal((await db.select().from(s.staff).where(eq(s.staff.name, "Kanıt Kişi"))).length, 0);
+    // Fikstürle var olan KES personeli (bugün sihirbaz açtırmaz; kapı eski kayda da bakar)
+    const [k] = await db.insert(s.staff).values({ name: "Nairobi Kişi", netSalary: 1000, extras: 0, branchId: "nairobi" }).returning({ id: s.staff.id });
+    const satir = { id: k.id, name: "Nairobi Kişi", netSalary: 1000, extras: 0 };
+    assert.equal(hata(await costs.saveStaff([{ ...satir, name: "Nairobi Kişisi" }])), null, "yalnız ad: serbest (Tümü listeyi bütün kaydeder)");
+    assert.equal(hata(await costs.saveStaff([{ ...satir, netSalary: 2000 }])), MAAS, "maaş değişikliği");
+    assert.equal(hata(await costs.saveStaff([{ ...satir, branchId: "tuzla" }])), MAAS, "KES şubesinden taşıma");
+    assert.equal(hata(await costs.endStaff(k.id, "2026-11")), MAAS, "bitiş ayı");
+    assert.equal(hata(await costs.saveStaff([], [k.id])), MAAS, "silme");
+    assert.equal((await db.select().from(s.staff).where(eq(s.staff.id, k.id)))[0].netSalary, 1000);
+    // Tuzla'nın kişisi bu kapıya takılmaz
+    assert.equal(hata(await costs.saveStaff([{ id: null, name: "Tuzla Kişi", netSalary: 30000, extras: 0, branchId: "tuzla" }])), null);
   });
 });

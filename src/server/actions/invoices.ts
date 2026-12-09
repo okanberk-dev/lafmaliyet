@@ -25,7 +25,7 @@ import { round2 } from "@/lib/cari/balance";
 import { linkedInvoiceProblem, linkedInvoiceRefusal } from "@/lib/cari/match";
 import { sniffMime } from "@/lib/documents";
 import { dateTR, tl } from "@/lib/format";
-import { invoiceBranchCols, invoiceBranchError, invoiceBranchLabel, invoiceBranchValue, supplierDefaultValue } from "@/lib/invoice-branch";
+import { invoiceBranchCols, invoiceBranchError, invoiceBranchLabel, invoiceBranchValue, supplierDefaultValue, tlFaturaSubesi } from "@/lib/invoice-branch";
 import { crossesSeparate, separateMoveMonths } from "@/lib/invoice-linking";
 import { parseBillKey, qualifyBillKey } from "@/lib/parasut/accounts";
 import { addDays, todayTR } from "@/lib/reminders";
@@ -523,13 +523,16 @@ export async function setInvoiceCategory(changes: z.input<typeof categoryChanges
   });
 }
 
-/** Tedarikçi kartının varsayılan şubesi (adı, diğer adları ve vergi noyla; kartı yoksa null) */
+/**
+ * Tedarikçi kartının varsayılan şubesi (adı, diğer adları ve vergi noyla; kartı yoksa null). Para birimi Türk lirası
+ * olmayan şubeyi gösteren varsayılan yok sayılır (P3; tlFaturaSubesi): fatura o şubeye kendiliğinden yazılmaz
+ */
 async function supplierDefaultFor(supplier: string, taxNumber: string | null = null): Promise<string | null> {
   const db = getDb();
   const card = (await cardResolver(db))(supplier, taxNumber);
   if (card === null) return null;
   const [row] = await db.select({ defaultBranchId: s.suppliers.defaultBranchId, defaultCompanyWide: s.suppliers.defaultCompanyWide }).from(s.suppliers).where(eq(s.suppliers.id, card)).limit(1);
-  return supplierDefaultValue(row);
+  return tlFaturaSubesi(supplierDefaultValue(row), await listBranches());
 }
 
 const branchChangesSchema = z.object({
@@ -1176,6 +1179,10 @@ export async function restoreInvoice(snapshot: z.input<typeof snapshotSchema> & 
     // Kopya istemciden gelir: elle girilen faturanın Paraşüt hesabı yoktur; şubesi bilinen bir şube değilse şubesi
     // seçilmemiş yazılır (yabancı anahtar hatası yerine)
     const branchId = row.branchId && (await listBranches()).some((b) => b.id === row.branchId) ? row.branchId : null;
+    // Geri alma da saveInvoice'un kapısından geçer (P3): para birimi Türk lirası olmayan şube seçiliyken ya da kopya öyle
+    // bir şubeye bağlıyken fatura yazılmaz
+    await paraAcikOlmali("/panel/faturalar");
+    if (branchId) await paraAcikOlmali("/panel/faturalar", branchId);
     const values = { ...row, parasutAccount: null, branchId, companyWide: branchId === null && (row.companyWide ?? false) };
     const db = getDb();
     const out = await db.transaction(async (tx) => {

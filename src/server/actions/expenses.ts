@@ -247,6 +247,9 @@ export async function restoreExpenseEntry(snap: ExpenseEntrySnapshot) {
     // Şube yerine döner (kütükte yoksa işletme geneli); eski anlık görüntüde şube yoksa seçili şube
     const branchId =
       snap.branchId === undefined ? await currentExpenseBranch().catch(() => null) : snap.branchId && (await listBranches()).some((b) => b.id === snap.branchId) ? snap.branchId : null;
+    // Geri alma da saveExpenseEntry'nin kapısından geçer (P3; src/lib/ekran-para.ts): şubenin (işletme genelinde seçili
+    // şubenin) para biriminde gösterilemeyen tutar yazılmaz
+    await paraAcikOlmali("/panel/harcamalar", branchId);
     const saved = await db.transaction(async (tx) => {
       let cashOutId: number | null = null;
       let photoId: number | null = null;

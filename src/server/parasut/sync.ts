@@ -13,7 +13,7 @@ import { ayniTutar } from "@/lib/money";
 import { appliedKeyOf, firstPriceCertain, holdLogText, livePct, previousInvoicePrice, priceStep, reopenApplied, repeatCount, staleHolds } from "@/lib/price-hold";
 import { packEvidence } from "@/lib/product-match";
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
-import { newInvoiceBranch, supplierDefaultValue, type InvoiceBranchValue } from "@/lib/invoice-branch";
+import { newInvoiceBranch, supplierDefaultValue, tlFaturaSubesi, type InvoiceBranchValue } from "@/lib/invoice-branch";
 import { parseIgnored, parseIgnoredSuppliers, type IgnoredProduct, type IgnoredSupplier } from "@/lib/product-ignore";
 import { addDays, syncedDueDate, todayTR } from "@/lib/reminders";
 import { bulkPrice } from "@/lib/supplier-prices";
@@ -26,6 +26,7 @@ import { flagStockOnlyInvoices } from "@/server/data/stock-only-invoices";
 import { applyCreditOnArrival, arrivalLedgerBase, cardResolver, releaseInvoiceLinks, resettleAfterSync, trackedCardResolver, type TrackedCard, type Tx } from "@/server/cari/settle";
 import { loadPaidOnDelivery, loadPaymentsSince, type PaidOnDelivery } from "@/server/data/suppliers";
 import { sharedShownFor } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 import { getDb, schema as s } from "@/server/db";
 
@@ -1107,7 +1108,7 @@ async function openRun(trigger: "cron" | "manual" | "history", started: number, 
  */
 async function loadCtx(account: string, listed: Iterable<string> = [], client: ParasutClient | null = null): Promise<Ctx> {
   const db = getDb();
-  const [existingRows, rules, ignoredList, dueSeen, ublRows, paidOnDelivery, paymentsSince, trackedCard, cardOf, invoiceBranch, cardDefaults, closed] = await Promise.all([
+  const [existingRows, rules, ignoredList, dueSeen, ublRows, paidOnDelivery, paymentsSince, trackedCard, cardOf, accountBranch, cardDefaults, closed, branches] = await Promise.all([
     db
       .select({
         id: s.invoices.id,
@@ -1152,8 +1153,12 @@ async function loadCtx(account: string, listed: Iterable<string> = [], client: P
     accountInvoiceBranch(account),
     db.select({ id: s.suppliers.id, defaultBranchId: s.suppliers.defaultBranchId, defaultCompanyWide: s.suppliers.defaultCompanyWide }).from(s.suppliers),
     loadClosedPeriods(db),
+    listBranches(db),
   ]);
-  const defaultOf = new Map(cardDefaults.map((c) => [c.id, supplierDefaultValue(c)]));
+  // Para birimi Türk lirası olmayan şube faturanın şubesi olmaz (P3; tlFaturaSubesi): kartın varsayılanı ya da hesabın
+  // şubesi öyle bir şubeyi gösteriyorsa yeni fatura şubesi seçilmemiş açılır
+  const invoiceBranch = tlFaturaSubesi(accountBranch, branches);
+  const defaultOf = new Map(cardDefaults.map((c) => [c.id, tlFaturaSubesi(supplierDefaultValue(c), branches)]));
   // Kısa adlar kaydı ilk açanın (origin) Paraşüt olmadığı faturalardan öğrenilir. Tedarikçi geçmişine eşitlemenin
   // açıp kontrol edilmiş (onaylanmış, kategorisi değiştirilmiş ya da kurala/geçmişe dayanan) faturaları da katılır;
   // kontrol bekleyen tahminler katılmaz (yanlış bir tahmin kendini çoğaltmasın)
