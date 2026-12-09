@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.67.2 (9 Aralık 2026)
 
-- Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde, panelin o şubenin para biriminde henüz gösteremediği ekranlar (tutar gösteren ya da yazan her ekran; ayrıca Faturalar, Tedarikçiler ve Ödemeler) o şube seçiliyken kapalı gelecek: menüde görünmeyecek, adresiyle açılırsa "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" diyecek ve Türkiye şubelerine geçiş düğmeleri verecek; o şubeye tutar da yazılamayacak. Vardiya, kontrol listeleri, personel belgeleri, kullanıcılar ve şube ayarları gibi tutarsız ekranlar açık kalacak. Tuzla, Marina ve "Tümü" görünümünde hiçbir şey değişmedi.
+- Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde, panelin o şubenin para biriminde henüz gösteremediği ekranlar (tutar gösteren ya da yazan her ekran; ayrıca Faturalar, Tedarikçiler ve Ödemeler) o şube seçiliyken kapalı gelecek: menüde görünmeyecek, adresiyle açılırsa "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" diyecek ve Türkiye şubelerine geçiş düğmeleri verecek; o şubeye tutar da yazılamayacak (başka şube seçiliyken de) ve o şube faturaların şubesi olarak seçilemeyecek. Vardiya, kontrol listeleri, personel belgeleri, kullanıcılar ve şube ayarları gibi tutarsız ekranlar açık kalacak. Tuzla, Marina ve "Tümü" görünümünde hiçbir şey değişmedi.
 
 ## 0.67.1 (9 Aralık 2026)
 

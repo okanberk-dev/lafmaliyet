@@ -139,7 +139,14 @@ Türk lirası). KP-10'un düzeninin üstünde: menü, palet ve kayıt araması, 
 yok (KP-10 altını, para altın testleri). Testler `tests/ekran-para.test.ts` (sınıfsız sayfa, parasız ekranın simge düzeyinde
 içe aktarma ağacı taraması) ve `tests/ekran-para-db.test.ts`. Kapsam dışı ve açık: zil, asistan (P8), MCP, dışa aktarım
 (P6), "Tümü"nün yabancı şubeyi toplaması (P4), Karaoke'nin seans eylemleri ve firma geneli yazımlar (ürün, fiyat tabanı,
-Ayarlar) para kapısı olmadan (yalnız ekranları kapalı); docs/SUBE.md › Şube tipine göre ekranlar: para birimi.
+Ayarlar) para kapısı olmadan (yalnız ekranları kapalı); docs/SUBE.md › Şube tipine göre ekranlar: para birimi. İnceleme
+düzeltmeleri (2. tur): kapı kaydın şubesine de bakar (mal girişi, transferin iki ucu ve iptali, stok defteri, sayımın ek
+kalemleri, Maaşlar; Tuzla ya da "Tümü" seçiliyken de); yabancı para birimli şube faturanın şubesi olamaz (seçicide yok,
+tedarikçi kartı ve toplu atama reddeder, eski kart varsayılanı ve Paraşüt hesabının şubesi yok sayılır); tedarikçi kartı ve
+geçmişi, harcamanın ve faturanın geri alınması kapıdan geçer; tarama "(TL)" ve biçimleyicinin ad alanını da bulur; Tahmini
+stok'un sekmeleri ve Onaylar'ın "Reçete defteri" düğmesi kapalı ekrana götürmez. Hâlâ açık: zilin "Ödendi"si
+(`markReminderDone`) ve onun geri alması (`restoreReminder`) zil gibi P5/P8'e kalır; sayfa yüklenirken (iskelet) Tahmini
+stok'un ve Zayi'nin sekmeleri tipsiz çizilir (KP-10'daki gibi, içerik gelince düzelir).
 
 **KP-10 (9 Ara):** panelde dal `is-turu-ekranlari` (sürüm 0.67.0), `sube-tipi-sihirbazi`'nın (okanberk-dev/lafmaliyet#437)
 üstüne kurulu; yazıldı, incelendi, inceleme düzeltmeleri ve kalan küçük açıklar (yabancı kafede yemek kartı yok, "bu şubede
