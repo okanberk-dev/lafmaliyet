@@ -18,8 +18,8 @@
 //   şubede alan yok; aynı değerle düzenleme ve Tuzla'nın özellik aç-kapası damga yazmaz;
 // - para birimi kapısı (src/lib/sube-tipi.ts SUBE_ACILABILIR_PARA_BIRIMLERI, bugün yalnız TRY): kapalıyken Kenya şubesi
 //   açılmaz ve Türkiye şubesinin ülkesi Kenya yapılmaz, hiçbir şey yazılmaz; var olan Kenya şubesinin ülkeye dokunmayan
-//   düzenlemesi geçer. Yukarıdaki Kenya testleri şubeyi eylemle açtığı için kapı bu dosyada açılır
-//   (tests/helpers/para-kapisi.ts; üretim kodunda kanca yok), son test onu kapatıp sınar.
+//   düzenlemesi geçer. Kenya testleri şubeyi eylemle açtığı için kapı yalnız onların bloğunda açılır
+//   (tests/helpers/para-kapisi.ts; üretim kodunda kanca yok); göç, Türkiye testleri ve son test kapı kapalıyken koşar.
 //
 // SUBE_TIPI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/sube-tipi-db.test.ts
@@ -37,7 +37,7 @@ import { yalnizAsilYonetici } from "../src/lib/asil-yonetici";
 import { ASILPOS_GROUP, BRANCH_IDENTITY_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { signedHeaders } from "../src/lib/karaoke/signature";
-import { yeniSubeOzellikleri } from "../src/lib/sube-tipi";
+import { SUBE_ACILABILIR_PARA_BIRIMLERI, yeniSubeOzellikleri } from "../src/lib/sube-tipi";
 import * as s from "../src/server/db/schema";
 import { kapiyiAc } from "./helpers/para-kapisi";
 
@@ -89,8 +89,6 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
   let jar = new Jar();
   let reqHeaders = new Headers();
   const ids = { ana: 0, ali: 0 };
-  // Kenya şubesinin kurallarını sınayan testler için kapı açık (son test kapatır); dosya kendi sürecinde koşar
-  let kapat = kapiyiAc();
 
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
@@ -144,7 +142,6 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
   });
 
   after(async () => {
-    kapat();
     await db?.$client.end();
     await admin?.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
     await admin?.end();
@@ -216,6 +213,8 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
 
   test("Türkiye'de kafe şubesi: sihirbaz (Yeni şube) ve kısa form (Hızlı ekle) aynı kaydı üretir", async () => {
     await konsol();
+    // Kapı kapalı: Türkiye yolu kapının bugünkü hâliyle sınanır (Kenya blokları aşağıda kapıyı yalnız kendi içinde açar)
+    assert.deepEqual(SUBE_ACILABILIR_PARA_BIRIMLERI, ["TRY"]);
     // Sihirbazın taslağı: tip kafe, ülke Türkiye, kendi şubemiz, önerilen özellikler; kısa formun aynı alanları
     const taslak = { ...sihirbaz.tipSec(sihirbaz.BOS_TASLAK, "kafe"), name: "Datça", id: "datca", openedOn: "2027-02-01", posRate: "1,5" };
     const kisa = sihirbaz.subeGirdisi({ id: "fethiye", name: "Fethiye", kind: "fiziksel", posSource: "asilpos", openedOn: "2027-02-01", posRate: "1,5", email: "", personel: [] });
@@ -242,272 +241,279 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
     assert.deepEqual(loglar, ["Datça (datca)", "Fethiye (fethiye)", "Ayvalık (ayvalik)"], "işlem geçmişi bugünkü satır");
   });
 
-  test("Kenya perakende şubesi: kimlik zorunlu; para birimi ülkeden; özellikler açıkça ve tipin kataloğundan; kimlik aynı işlemde", async () => {
-    await konsol();
-    // Kimliksiz açılmaz; şube yazılmaz
-    const { kimlik: _k, ...kimliksiz } = NAIROBI;
-    void _k;
-    assert.deepEqual(await branches.createBranch(kimliksiz), { ok: false, error: "Bu şube işletme adı ve fiş başlığı girilmeden açılamaz" });
-    assert.deepEqual(await branches.createBranch({ ...NAIROBI, kimlik: { isletme: "Madame Coco", fisUst: "  " } }), { ok: false, error: "Bu şube işletme adı ve fiş başlığı girilmeden açılamaz" });
-    assert.deepEqual(await branches.createBranch({ ...NAIROBI, sektor: null }), { ok: false, error: "Sektör seçin" });
-    const market = await branches.createBranch({ ...NAIROBI, sektor: "market" });
-    assert.ok(!market.ok && /henüz açılmadı/.test(market.error), JSON.stringify(market));
-    assert.deepEqual(await branches.createBranch({ ...NAIROBI, ozellikler: ["barkod", "yemek_karti"] }), { ok: false, error: "Bu özellik bu şube türünde yok" });
-    assert.deepEqual(await branches.createBranch({ ...NAIROBI, ozellikler: ["site"] }), { ok: false, error: "Bu özellik panelden değiştirilemez" });
-    assert.deepEqual(await branches.createBranch({ ...NAIROBI, sahiplik: "franchise" }), { ok: false, error: "Franchise sahibinin adını yazın" });
-    assert.deepEqual(await branches.createBranch({ ...NAIROBI, sahipAdi: "Biri" }), { ok: false, error: "Sahip bilgisi yalnız franchise şubede" });
-    assert.equal(await branchRow("nairobi"), undefined, "reddedilen denemeler şube yazmadı");
-    // Kafe Türkiye'de perakende kimliği seçemez
-    assert.deepEqual(await branches.createBranch({ id: "kas", name: "Kaş", kind: "fiziksel", posSource: "asilpos", ozellikler: ["barkod"] }), { ok: false, error: "Bu özellik bu şube türünde yok" });
-    // Karaoke tek şubede: Tuzla'da açıkken yeni kafede seçilemez
-    assert.match(JSON.stringify(await branches.createBranch({ id: "kas", name: "Kaş", kind: "fiziksel", posSource: "asilpos", ozellikler: ["karaoke"] })), /Karaoke Tuzla şubesinde açık/);
-
-    const r = await branches.createBranch({ ...NAIROBI, sahiplik: "franchise", sahipAdi: "Coco Ltd", sahipEposta: "Sahip@Ornek.com" });
-    assert.equal(r.ok, true, JSON.stringify(r));
-    const row = await branchRow("nairobi");
-    assert.deepEqual(profilSutunlari(row), ["KE", "KES", "perakende", "ev_yasam", "en", "franchise", "Coco Ltd", "sahip@ornek.com"]);
-    assert.deepEqual(row.features, yeniSubeOzellikleri("perakende", "ev_yasam", "KE"));
-    assert.ok(!row.features.includes("yemek_karti"), "sütunun varsayılanı (yemek kartı) yazılmadı");
-    const kimlik = (await settingsDb.resolveBranchSetting(BRANCH_IDENTITY_GROUP, "nairobi", db)).value;
-    assert.deepEqual([kimlik.isletme, kimlik.fisUst, kimlik.adres], ["Madame Coco Kenya", "Madame Coco\nNairobi", "Westlands, Nairobi"]);
-    // Seçilen özellikler kataloğun sırasıyla
-    await konsol();
-    assert.equal((await branches.createBranch({ id: "mombasa", name: "Mombasa", kind: "fiziksel", posSource: "asilpos", ulke: "KE", isTuru: "perakende", sektor: "ev_yasam", dil: "tr", ozellikler: ["mobilpara", "barkod", "barkod"], kimlik: NAIROBI.kimlik })).ok, true);
-    const m = await branchRow("mombasa");
-    assert.deepEqual([m.features, m.locale, m.currency], [["barkod", "mobilpara"], "tr", "KES"]);
-  });
-
-  test("özellikler: perakende şubede kafe kimliği, kafe şubesinde perakende kimliği yazılamaz; tipinkiler yazılır", async () => {
-    // Şube ayarları › Özellikler panelin yönetici oturumuyla
-    await panel("ana");
-    const marinaOnce = (await branchRow("marina")).features;
-    assert.deepEqual(await branchSettings.setBranchFeature({ branchId: "nairobi", feature: "yemek_karti", on: true }), { ok: false, error: "Bu özellik bu şube türünde yok" });
-    assert.deepEqual(await branchSettings.setBranchFeature({ branchId: "marina", feature: "barkod", on: true }), { ok: false, error: "Bu özellik bu şube türünde yok" });
-    assert.deepEqual(await branchSettings.setBranchFeature({ branchId: "tuzla", feature: "stok", on: false }), { ok: false, error: "Bu özellik bu şube türünde yok" });
-    const on = await branchSettings.setBranchFeature({ branchId: "nairobi", feature: "pazaryeri", on: true });
-    assert.ok(on.ok && on.data.features.includes("pazaryeri"), JSON.stringify(on));
-    const off = await branchSettings.setBranchFeature({ branchId: "nairobi", feature: "pazaryeri", on: false });
-    assert.ok(off.ok && !off.data.features.includes("pazaryeri"), JSON.stringify(off));
-    assert.deepEqual((await branchRow("marina")).features, marinaOnce, "Marina'nın dizisi aynı");
-  });
-
-  test("profil: kurulum yanıtında ve bağlantı sorusunda yalnız varsayılan dışı şubede; kimlik kurulum yanıtında da", async () => {
-    // Tuzla: alan yok (yanıtın anahtarları bugünkü gibi)
-    const t = await redeem("tuzla");
-    assert.ok(!("profil" in t), `Tuzla'da profil yok: ${Object.keys(t)}`);
-    const tb = await ask(KEY_T, "tuzla");
-    assert.equal(tb.status, 200);
-    assert.ok(!tb.text.includes("profil"), "Tuzla'nın bağlantı yanıtında profil yok");
-    const bodrum = await redeem("bodrum");
-    assert.ok(!("profil" in bodrum) && !("kimlik" in bodrum), "varsayılan kafe şube: ne profil ne kimlik");
-
-    const n = await redeem("nairobi");
-    assert.deepEqual(n.profil, {
-      v: 1,
-      ulke: "KE",
-      isTuru: "perakende",
-      sektor: "ev_yasam",
-      paraBirimi: "KES",
-      yerel: "en-KE",
-      kesir: 0,
-      dil: "en",
-      vergi: { varsayilan: "B", kodlar: [{ kod: "B", oran: 16 }, { kod: "C", oran: 0 }, { kod: "A", oran: 0, muaf: true }] },
-      ozellikler: yeniSubeOzellikleri("perakende", "ev_yasam", "KE"),
+  // Kenya şubesini eylemle açan ve kurallarını sınayan testler: kapı yalnız bu blokta açık (tests/helpers/para-kapisi.ts).
+  // Yukarıdaki Türkiye testleri ve son test kapı kapalıyken koşar.
+  describe("para birimi kapısı açıkken: Kenya şubesi", () => {
+    let kapat = () => {};
+    before(() => {
+      kapat = kapiyiAc();
     });
-    assert.deepEqual(n.kimlik, { isletme: "Madame Coco Kenya", adres: "Westlands, Nairobi", fisUst: "Madame Coco\nNairobi" });
-    assert.ok(!JSON.stringify(n).includes("Coco Ltd") && !JSON.stringify(n).includes("franchise"), "sahiplik kasaya gitmez");
-    // Bağlantı sorusu: aynı profil, en sonda
-    await db.transaction((tx) => settingsDb.putBranchSetting(tx, ASILPOS_GROUP, "nairobi", { secret: KEY_N }, "test"));
-    keys.forgetPosKeys();
-    const nb = await ask(KEY_N, "nairobi");
-    assert.equal(nb.status, 200, nb.text);
-    assert.deepEqual(nb.body.profil, n.profil);
-    assert.equal(Object.keys(nb.body).at(-1), "profil");
-    assert.deepEqual(nb.body.ozellikler, { garson: false }, "bugünkü ozellikler nesnesi aynen");
-  });
+    after(() => kapat());
 
-  test("kilit: kasa kullanımdayken ülke ve iş türü değişmez; sektör, dil, sahiplik değişir; başka yönetici profil değiştiremez", async () => {
-    await konsol();
-    // Henüz kullanımda değil: ülke Türkiye'ye çekilebilir (para birimi ondan), M-Pesa düşer; geri Kenya
-    const tr = await branches.updateBranch({ id: "mombasa", ulke: "TR" });
-    assert.equal(tr.ok, true, JSON.stringify(tr));
-    let m = await branchRow("mombasa");
-    assert.deepEqual([m.country, m.currency, m.features], ["TR", "TRY", ["barkod"]]);
-    assert.equal((await branches.updateBranch({ id: "mombasa", ulke: "KE" })).ok, true);
-    // Kasa kullanımda (kayıtlı AsilPOS günü): ülke ve iş türü reddedilir
-    const z = { zNo: 1, receipts: 1, zTotal: 100, cash: 100, card: 0, mealCard: 0, online: 0, other: 0, offRevenue: 0, discounts: 0, openingCash: 0, cashOut: 0, countedCash: null, handedOver: 0, cashDiff: null };
-    await db.insert(s.posDayReports).values({ date: "2026-12-07", branchId: "mombasa", z, payments: [], ikram: [], source: "asilpos", receivedAt: new Date() });
-    const kilit = { ok: false, error: "Şubenin kasası kullanımda: ülke, para birimi ve iş türü değişmez" };
-    assert.deepEqual(await branches.updateBranch({ id: "mombasa", ulke: "TR" }), kilit);
-    assert.deepEqual(await branches.updateBranch({ id: "mombasa", isTuru: "kafe" }), kilit);
-    m = await branchRow("mombasa");
-    assert.deepEqual([m.country, m.currency, m.businessType], ["KE", "KES", "perakende"]);
-    // Dil ve sahiplik değişir
-    assert.equal((await branches.updateBranch({ id: "mombasa", dil: "en", sahiplik: "franchise", sahipAdi: "Coco Ltd" })).ok, true);
-    m = await branchRow("mombasa");
-    assert.deepEqual([m.locale, m.ownership, m.ownerName], ["en", "franchise", "Coco Ltd"]);
-    assert.equal((await branches.updateBranch({ id: "mombasa", sahiplik: "kendi" })).ok, true);
-    assert.deepEqual([(await branchRow("mombasa")).ownership, (await branchRow("mombasa")).ownerName], ["kendi", null]);
-    // Siteye bağlı Tuzla'nın ülkesi ve iş türü değişmez; kimliksiz şube varsayılan dışına çıkamaz
-    assert.deepEqual(await branches.updateBranch({ id: "tuzla", isTuru: "perakende", sektor: "ev_yasam" }), { ok: false, error: "Siteye bağlı şubenin ülkesi ve iş türü değişmez" });
-    assert.match(JSON.stringify(await branches.updateBranch({ id: "bodrum", ulke: "KE" })), /Önce şubenin işletme adını ve fiş başlığını yazın/);
-    assert.deepEqual(profilSutunlari(await branchRow("bodrum")), ["TR", "TRY", "kafe", null, "tr", "kendi", null, null]);
-    // Başka yönetici (panel oturumu) profili değiştiremez; profil alanı göndermeyen düzenleme bugünkü gibi
-    await panel();
-    assert.deepEqual(await branches.updateBranch({ id: "mombasa", dil: "tr" }), { ok: false, error: yalnizAsilYonetici("subeProfili") });
-    assert.equal((await branches.updateBranch({ id: "mombasa", name: "Mombasa Mağaza" })).ok, true);
-    assert.equal((await branchRow("mombasa")).locale, "en");
-    // Tuzla ve Marina'nın profili hiçbir adımda değişmedi
-    for (const id of ["tuzla", "marina"]) assert.deepEqual(profilSutunlari(await branchRow(id)), ["TR", "TRY", "kafe", null, "tr", "kendi", null, null], id);
-  });
+    test("Kenya perakende şubesi: kimlik zorunlu; para birimi ülkeden; özellikler açıkça ve tipin kataloğundan; kimlik aynı işlemde", async () => {
+      await konsol();
+      // Kimliksiz açılmaz; şube yazılmaz
+      const { kimlik: _k, ...kimliksiz } = NAIROBI;
+      void _k;
+      assert.deepEqual(await branches.createBranch(kimliksiz), { ok: false, error: "Bu şube işletme adı ve fiş başlığı girilmeden açılamaz" });
+      assert.deepEqual(await branches.createBranch({ ...NAIROBI, kimlik: { isletme: "Madame Coco", fisUst: "  " } }), { ok: false, error: "Bu şube işletme adı ve fiş başlığı girilmeden açılamaz" });
+      assert.deepEqual(await branches.createBranch({ ...NAIROBI, sektor: null }), { ok: false, error: "Sektör seçin" });
+      const market = await branches.createBranch({ ...NAIROBI, sektor: "market" });
+      assert.ok(!market.ok && /henüz açılmadı/.test(market.error), JSON.stringify(market));
+      assert.deepEqual(await branches.createBranch({ ...NAIROBI, ozellikler: ["barkod", "yemek_karti"] }), { ok: false, error: "Bu özellik bu şube türünde yok" });
+      assert.deepEqual(await branches.createBranch({ ...NAIROBI, ozellikler: ["site"] }), { ok: false, error: "Bu özellik panelden değiştirilemez" });
+      assert.deepEqual(await branches.createBranch({ ...NAIROBI, sahiplik: "franchise" }), { ok: false, error: "Franchise sahibinin adını yazın" });
+      assert.deepEqual(await branches.createBranch({ ...NAIROBI, sahipAdi: "Biri" }), { ok: false, error: "Sahip bilgisi yalnız franchise şubede" });
+      assert.equal(await branchRow("nairobi"), undefined, "reddedilen denemeler şube yazmadı");
+      // Kafe Türkiye'de perakende kimliği seçemez
+      assert.deepEqual(await branches.createBranch({ id: "kas", name: "Kaş", kind: "fiziksel", posSource: "asilpos", ozellikler: ["barkod"] }), { ok: false, error: "Bu özellik bu şube türünde yok" });
+      // Karaoke tek şubede: Tuzla'da açıkken yeni kafede seçilemez
+      assert.match(JSON.stringify(await branches.createBranch({ id: "kas", name: "Kaş", kind: "fiziksel", posSource: "asilpos", ozellikler: ["karaoke"] })), /Karaoke Tuzla şubesinde açık/);
 
-  test("düzenleme: varsayılan dışı profilli şube online kanal olamaz; kapatmayla gelen iş türü yeni tipin özellikleriyle", async () => {
-    await konsol();
-    const yalnizFiziksel = { ok: false, error: "Ülke, iş türü, dil ve sahiplik yalnız fiziksel şubede" };
-    // Kenya perakende şubesi Şube işlemleri'nde Online yapılamaz (createBranch'in kuralı düzenlemede de); kayıt aynı kalır
-    assert.equal((await branches.createBranch({ ...NAIROBI, id: "kisumu", name: "Kisumu" })).ok, true);
-    assert.deepEqual(await branches.updateBranch({ id: "kisumu", kind: "online", posSource: "yok" }), yalnizFiziksel);
-    const k = await branchRow("kisumu");
-    assert.deepEqual([k.kind, k.posSource, k.country, k.businessType], ["fiziksel", "asilpos", "KE", "perakende"]);
-    // Türkiye'de kafe ama franchise: o da online olamaz
-    assert.equal((await branches.createBranch({ id: "kalkan", name: "Kalkan", kind: "fiziksel", posSource: "asilpos", sahiplik: "franchise", sahipAdi: "Kalkan Ltd" })).ok, true);
-    assert.deepEqual(await branches.updateBranch({ id: "kalkan", kind: "online", posSource: "yok" }), yalnizFiziksel);
-    // Varsayılan profilli kafe şubesi bugünkü gibi online olur; online kanalın profili sonradan değişmez
-    assert.equal((await branches.updateBranch({ id: "kalkan", sahiplik: "kendi" })).ok, true);
-    const online = await branches.updateBranch({ id: "kalkan", kind: "online", posSource: "yok" });
-    assert.equal(online.ok, true, JSON.stringify(online));
-    assert.equal((await branchRow("kalkan")).kind, "online");
-    assert.deepEqual(await branches.updateBranch({ id: "kalkan", sahiplik: "franchise", sahipAdi: "Kalkan Ltd" }), yalnizFiziksel);
-    assert.deepEqual(profilSutunlari(await branchRow("kalkan")), ["TR", "TRY", "kafe", null, "tr", "kendi", null, null]);
-
-    // Kapatma ile iş türü aynı çağrıda: özellikler yeni tipin dizisinden (eski kafe özellikleri perakendeye kalmaz)
-    const kemer = await branches.createBranch({ id: "kemer", name: "Kemer", kind: "fiziksel", posSource: "asilpos", ozellikler: ["yemek_karti", "garson"], kimlik: NAIROBI.kimlik });
-    assert.equal(kemer.ok, true, JSON.stringify(kemer));
-    const r = await branches.updateBranch({ id: "kemer", active: false, isTuru: "perakende", sektor: "ev_yasam" });
-    assert.equal(r.ok, true, JSON.stringify(r));
-    const row = await branchRow("kemer");
-    assert.deepEqual([row.active, row.businessType, row.sector], [false, "perakende", "ev_yasam"]);
-    assert.deepEqual(row.features, yeniSubeOzellikleri("perakende", "ev_yasam", "TR"));
-    assert.ok(!row.features.some((f) => ["yemek_karti", "garson"].includes(f)), "kafe özellikleri kalmadı");
-  });
-
-  test("konsolun Şube tipi kartı: franchise şubede sahibin adı ve e-postası; şube listesinde yok", async () => {
-    await konsol();
-    const islem = await import("../src/server/sube-islemleri");
-    const r = await branches.createBranch({ id: "kas", name: "Kaş", kind: "fiziksel", posSource: "asilpos", sahiplik: "franchise", sahipAdi: "Fethiye Kahve Ltd", sahipEposta: "Sahip@Fethiye.com" });
-    assert.equal(r.ok, true, JSON.stringify(r));
-    const v = await islem.subeIslemVerisi("kas", db);
-    assert.deepEqual(v?.sahip, { ad: "Fethiye Kahve Ltd", eposta: "sahip@fethiye.com" });
-    // Kendi şubemizde ve online kanalda sahip yok
-    assert.equal((await islem.subeIslemVerisi("tuzla", db))?.sahip, null);
-    assert.equal((await islem.subeIslemVerisi("online", db))?.sahip, null);
-    // İstemciye de giden şube listesi sahibin iletişimini taşımaz
-    const liste = v!.rows.find((b) => b.id === "kas")!;
-    assert.ok(!("ownerName" in liste) && !("ownerEmail" in liste), JSON.stringify(liste));
-    assert.ok(!JSON.stringify(v!.rows).includes("sahip@fethiye.com"));
-    assert.ok(!JSON.stringify(v!.branch).includes("Fethiye Kahve"));
-  });
-
-  test("damga: dili İngilizce yapılıp Türkçeye dönen şube profili açık varsayılanla gönderir; hiç düzenlenmemişte alan yok; aynı değer damga yazmaz", async () => {
-    await konsol();
-    const damga = async (id: string) => (await branchRow(id)).profileChangedAt;
-    const VARSAYILAN = { v: 1, ulke: "TR", isTuru: "kafe", paraBirimi: "TRY", yerel: "tr-TR", kesir: 2, dil: "tr", ozellikler: ["yemek_karti"] };
-    // Şube açılırken damga yazılmaz (varsayılan kafe da, Kenya perakende de; reddedilen düzenleme de yazmaz)
-    assert.equal((await branches.createBranch({ id: "urla", name: "Urla", kind: "fiziksel", posSource: "asilpos" })).ok, true);
-    for (const id of ["urla", "bodrum", "kisumu", "tuzla", "marina"]) assert.equal(await damga(id), null, id);
-    await db.transaction((tx) => settingsDb.putBranchSetting(tx, ASILPOS_GROUP, "urla", { secret: KEY_U }, "test"));
-    keys.forgetPosKeys();
-    // Hiç düzenlenmemiş: iki yanıtta da alan yok
-    assert.ok(!("profil" in (await redeem("urla"))));
-    const once = await ask(KEY_U, "urla");
-    assert.equal(once.status, 200, once.text);
-    assert.ok(!("profil" in once.body), once.text);
-    // Aynı değerle "düzenleme" (dil zaten Türkçe) damga yazmaz
-    assert.equal((await branches.updateBranch({ id: "urla", dil: "tr" })).ok, true);
-    assert.equal((await branches.updateBranch({ id: "bodrum", dil: "tr", ulke: "TR", isTuru: "kafe" })).ok, true);
-    assert.equal(await damga("urla"), null);
-    assert.equal(await damga("bodrum"), null);
-    // Dil İngilizce: damga yazılır, profil İngilizce
-    assert.equal((await branches.updateBranch({ id: "urla", dil: "en" })).ok, true);
-    const ilk = await damga("urla");
-    assert.ok(ilk instanceof Date, "dil değişince damga yazıldı");
-    assert.deepEqual((await redeem("urla")).profil, { ...VARSAYILAN, dil: "en" });
-    // Aynı değer (yine İngilizce) damgayı ilerletmez
-    assert.equal((await branches.updateBranch({ id: "urla", dil: "en" })).ok, true);
-    assert.equal((await damga("urla"))?.getTime(), ilk!.getTime());
-    // Türkçeye dönüş: profil varsayılanda ama damga dolu; üç yanıtın ikisi açık varsayılan değerleri taşır, en sonda
-    assert.equal((await branches.updateBranch({ id: "urla", dil: "tr" })).ok, true);
-    const donus = await damga("urla");
-    assert.ok(donus instanceof Date && donus.getTime() >= ilk!.getTime());
-    const k = await redeem("urla");
-    assert.deepEqual(k.profil, VARSAYILAN);
-    assert.equal(Object.keys(k).at(-1), "profil");
-    const b = await ask(KEY_U, "urla");
-    assert.equal(b.status, 200, b.text);
-    assert.deepEqual(b.body.profil, VARSAYILAN);
-    assert.equal(Object.keys(b.body).at(-1), "profil");
-    assert.ok(!("sektor" in (b.body.profil as object)) && !("vergi" in (b.body.profil as object)), "sektör ve vergi yok");
-    // Damga doluyken özellik aç-kapası profile yansır
-    await panel("ana");
-    assert.equal((await branchSettings.setBranchFeature({ branchId: "urla", feature: "garson", on: true })).ok, true);
-    assert.deepEqual((await ask(KEY_U, "urla")).body.profil, { ...VARSAYILAN, ozellikler: ["garson", "yemek_karti"] });
-
-    // Tuzla: özellik aç-kapa damga yazmaz, bağlantı yanıtı bayt bayt aynı (yalnız zamanı değişebilecek alan yok)
-    const tOnce = (await ask(KEY_T, "tuzla")).text;
-    for (const on of [false, true]) {
-      const r = await branchSettings.setBranchFeature({ branchId: "tuzla", feature: "garson", on });
+      const r = await branches.createBranch({ ...NAIROBI, sahiplik: "franchise", sahipAdi: "Coco Ltd", sahipEposta: "Sahip@Ornek.com" });
       assert.equal(r.ok, true, JSON.stringify(r));
-    }
-    assert.equal(await damga("tuzla"), null);
-    assert.equal((await ask(KEY_T, "tuzla")).text, tOnce);
-    // Varsayılan dışı şubede profile giren özellik damga yazar (yanıt zaten profil taşıyordu)
-    assert.equal((await branchSettings.setBranchFeature({ branchId: "kisumu", feature: "kurye", on: true })).ok, true);
-    assert.ok((await damga("kisumu")) instanceof Date, "Kisumu'nun profiline giren özellik damga yazdı");
+      const row = await branchRow("nairobi");
+      assert.deepEqual(profilSutunlari(row), ["KE", "KES", "perakende", "ev_yasam", "en", "franchise", "Coco Ltd", "sahip@ornek.com"]);
+      assert.deepEqual(row.features, yeniSubeOzellikleri("perakende", "ev_yasam", "KE"));
+      assert.ok(!row.features.includes("yemek_karti"), "sütunun varsayılanı (yemek kartı) yazılmadı");
+      const kimlik = (await settingsDb.resolveBranchSetting(BRANCH_IDENTITY_GROUP, "nairobi", db)).value;
+      assert.deepEqual([kimlik.isletme, kimlik.fisUst, kimlik.adres], ["Madame Coco Kenya", "Madame Coco\nNairobi", "Westlands, Nairobi"]);
+      // Seçilen özellikler kataloğun sırasıyla
+      await konsol();
+      assert.equal((await branches.createBranch({ id: "mombasa", name: "Mombasa", kind: "fiziksel", posSource: "asilpos", ulke: "KE", isTuru: "perakende", sektor: "ev_yasam", dil: "tr", ozellikler: ["mobilpara", "barkod", "barkod"], kimlik: NAIROBI.kimlik })).ok, true);
+      const m = await branchRow("mombasa");
+      assert.deepEqual([m.features, m.locale, m.currency], [["barkod", "mobilpara"], "tr", "KES"]);
+    });
+
+    test("özellikler: perakende şubede kafe kimliği, kafe şubesinde perakende kimliği yazılamaz; tipinkiler yazılır", async () => {
+      // Şube ayarları › Özellikler panelin yönetici oturumuyla
+      await panel("ana");
+      const marinaOnce = (await branchRow("marina")).features;
+      assert.deepEqual(await branchSettings.setBranchFeature({ branchId: "nairobi", feature: "yemek_karti", on: true }), { ok: false, error: "Bu özellik bu şube türünde yok" });
+      assert.deepEqual(await branchSettings.setBranchFeature({ branchId: "marina", feature: "barkod", on: true }), { ok: false, error: "Bu özellik bu şube türünde yok" });
+      assert.deepEqual(await branchSettings.setBranchFeature({ branchId: "tuzla", feature: "stok", on: false }), { ok: false, error: "Bu özellik bu şube türünde yok" });
+      const on = await branchSettings.setBranchFeature({ branchId: "nairobi", feature: "pazaryeri", on: true });
+      assert.ok(on.ok && on.data.features.includes("pazaryeri"), JSON.stringify(on));
+      const off = await branchSettings.setBranchFeature({ branchId: "nairobi", feature: "pazaryeri", on: false });
+      assert.ok(off.ok && !off.data.features.includes("pazaryeri"), JSON.stringify(off));
+      assert.deepEqual((await branchRow("marina")).features, marinaOnce, "Marina'nın dizisi aynı");
+    });
+
+    test("profil: kurulum yanıtında ve bağlantı sorusunda yalnız varsayılan dışı şubede; kimlik kurulum yanıtında da", async () => {
+      // Tuzla: alan yok (yanıtın anahtarları bugünkü gibi)
+      const t = await redeem("tuzla");
+      assert.ok(!("profil" in t), `Tuzla'da profil yok: ${Object.keys(t)}`);
+      const tb = await ask(KEY_T, "tuzla");
+      assert.equal(tb.status, 200);
+      assert.ok(!tb.text.includes("profil"), "Tuzla'nın bağlantı yanıtında profil yok");
+      const bodrum = await redeem("bodrum");
+      assert.ok(!("profil" in bodrum) && !("kimlik" in bodrum), "varsayılan kafe şube: ne profil ne kimlik");
+
+      const n = await redeem("nairobi");
+      assert.deepEqual(n.profil, {
+        v: 1,
+        ulke: "KE",
+        isTuru: "perakende",
+        sektor: "ev_yasam",
+        paraBirimi: "KES",
+        yerel: "en-KE",
+        kesir: 0,
+        dil: "en",
+        vergi: { varsayilan: "B", kodlar: [{ kod: "B", oran: 16 }, { kod: "C", oran: 0 }, { kod: "A", oran: 0, muaf: true }] },
+        ozellikler: yeniSubeOzellikleri("perakende", "ev_yasam", "KE"),
+      });
+      assert.deepEqual(n.kimlik, { isletme: "Madame Coco Kenya", adres: "Westlands, Nairobi", fisUst: "Madame Coco\nNairobi" });
+      assert.ok(!JSON.stringify(n).includes("Coco Ltd") && !JSON.stringify(n).includes("franchise"), "sahiplik kasaya gitmez");
+      // Bağlantı sorusu: aynı profil, en sonda
+      await db.transaction((tx) => settingsDb.putBranchSetting(tx, ASILPOS_GROUP, "nairobi", { secret: KEY_N }, "test"));
+      keys.forgetPosKeys();
+      const nb = await ask(KEY_N, "nairobi");
+      assert.equal(nb.status, 200, nb.text);
+      assert.deepEqual(nb.body.profil, n.profil);
+      assert.equal(Object.keys(nb.body).at(-1), "profil");
+      assert.deepEqual(nb.body.ozellikler, { garson: false }, "bugünkü ozellikler nesnesi aynen");
+    });
+
+    test("kilit: kasa kullanımdayken ülke ve iş türü değişmez; sektör, dil, sahiplik değişir; başka yönetici profil değiştiremez", async () => {
+      await konsol();
+      // Henüz kullanımda değil: ülke Türkiye'ye çekilebilir (para birimi ondan), M-Pesa düşer; geri Kenya
+      const tr = await branches.updateBranch({ id: "mombasa", ulke: "TR" });
+      assert.equal(tr.ok, true, JSON.stringify(tr));
+      let m = await branchRow("mombasa");
+      assert.deepEqual([m.country, m.currency, m.features], ["TR", "TRY", ["barkod"]]);
+      assert.equal((await branches.updateBranch({ id: "mombasa", ulke: "KE" })).ok, true);
+      // Kasa kullanımda (kayıtlı AsilPOS günü): ülke ve iş türü reddedilir
+      const z = { zNo: 1, receipts: 1, zTotal: 100, cash: 100, card: 0, mealCard: 0, online: 0, other: 0, offRevenue: 0, discounts: 0, openingCash: 0, cashOut: 0, countedCash: null, handedOver: 0, cashDiff: null };
+      await db.insert(s.posDayReports).values({ date: "2026-12-07", branchId: "mombasa", z, payments: [], ikram: [], source: "asilpos", receivedAt: new Date() });
+      const kilit = { ok: false, error: "Şubenin kasası kullanımda: ülke, para birimi ve iş türü değişmez" };
+      assert.deepEqual(await branches.updateBranch({ id: "mombasa", ulke: "TR" }), kilit);
+      assert.deepEqual(await branches.updateBranch({ id: "mombasa", isTuru: "kafe" }), kilit);
+      m = await branchRow("mombasa");
+      assert.deepEqual([m.country, m.currency, m.businessType], ["KE", "KES", "perakende"]);
+      // Dil ve sahiplik değişir
+      assert.equal((await branches.updateBranch({ id: "mombasa", dil: "en", sahiplik: "franchise", sahipAdi: "Coco Ltd" })).ok, true);
+      m = await branchRow("mombasa");
+      assert.deepEqual([m.locale, m.ownership, m.ownerName], ["en", "franchise", "Coco Ltd"]);
+      assert.equal((await branches.updateBranch({ id: "mombasa", sahiplik: "kendi" })).ok, true);
+      assert.deepEqual([(await branchRow("mombasa")).ownership, (await branchRow("mombasa")).ownerName], ["kendi", null]);
+      // Siteye bağlı Tuzla'nın ülkesi ve iş türü değişmez; kimliksiz şube varsayılan dışına çıkamaz
+      assert.deepEqual(await branches.updateBranch({ id: "tuzla", isTuru: "perakende", sektor: "ev_yasam" }), { ok: false, error: "Siteye bağlı şubenin ülkesi ve iş türü değişmez" });
+      assert.match(JSON.stringify(await branches.updateBranch({ id: "bodrum", ulke: "KE" })), /Önce şubenin işletme adını ve fiş başlığını yazın/);
+      assert.deepEqual(profilSutunlari(await branchRow("bodrum")), ["TR", "TRY", "kafe", null, "tr", "kendi", null, null]);
+      // Başka yönetici (panel oturumu) profili değiştiremez; profil alanı göndermeyen düzenleme bugünkü gibi
+      await panel();
+      assert.deepEqual(await branches.updateBranch({ id: "mombasa", dil: "tr" }), { ok: false, error: yalnizAsilYonetici("subeProfili") });
+      assert.equal((await branches.updateBranch({ id: "mombasa", name: "Mombasa Mağaza" })).ok, true);
+      assert.equal((await branchRow("mombasa")).locale, "en");
+      // Tuzla ve Marina'nın profili hiçbir adımda değişmedi
+      for (const id of ["tuzla", "marina"]) assert.deepEqual(profilSutunlari(await branchRow(id)), ["TR", "TRY", "kafe", null, "tr", "kendi", null, null], id);
+    });
+
+    test("düzenleme: varsayılan dışı profilli şube online kanal olamaz; kapatmayla gelen iş türü yeni tipin özellikleriyle", async () => {
+      await konsol();
+      const yalnizFiziksel = { ok: false, error: "Ülke, iş türü, dil ve sahiplik yalnız fiziksel şubede" };
+      // Kenya perakende şubesi Şube işlemleri'nde Online yapılamaz (createBranch'in kuralı düzenlemede de); kayıt aynı kalır
+      assert.equal((await branches.createBranch({ ...NAIROBI, id: "kisumu", name: "Kisumu" })).ok, true);
+      assert.deepEqual(await branches.updateBranch({ id: "kisumu", kind: "online", posSource: "yok" }), yalnizFiziksel);
+      const k = await branchRow("kisumu");
+      assert.deepEqual([k.kind, k.posSource, k.country, k.businessType], ["fiziksel", "asilpos", "KE", "perakende"]);
+      // Türkiye'de kafe ama franchise: o da online olamaz
+      assert.equal((await branches.createBranch({ id: "kalkan", name: "Kalkan", kind: "fiziksel", posSource: "asilpos", sahiplik: "franchise", sahipAdi: "Kalkan Ltd" })).ok, true);
+      assert.deepEqual(await branches.updateBranch({ id: "kalkan", kind: "online", posSource: "yok" }), yalnizFiziksel);
+      // Varsayılan profilli kafe şubesi bugünkü gibi online olur; online kanalın profili sonradan değişmez
+      assert.equal((await branches.updateBranch({ id: "kalkan", sahiplik: "kendi" })).ok, true);
+      const online = await branches.updateBranch({ id: "kalkan", kind: "online", posSource: "yok" });
+      assert.equal(online.ok, true, JSON.stringify(online));
+      assert.equal((await branchRow("kalkan")).kind, "online");
+      assert.deepEqual(await branches.updateBranch({ id: "kalkan", sahiplik: "franchise", sahipAdi: "Kalkan Ltd" }), yalnizFiziksel);
+      assert.deepEqual(profilSutunlari(await branchRow("kalkan")), ["TR", "TRY", "kafe", null, "tr", "kendi", null, null]);
+
+      // Kapatma ile iş türü aynı çağrıda: özellikler yeni tipin dizisinden (eski kafe özellikleri perakendeye kalmaz)
+      const kemer = await branches.createBranch({ id: "kemer", name: "Kemer", kind: "fiziksel", posSource: "asilpos", ozellikler: ["yemek_karti", "garson"], kimlik: NAIROBI.kimlik });
+      assert.equal(kemer.ok, true, JSON.stringify(kemer));
+      const r = await branches.updateBranch({ id: "kemer", active: false, isTuru: "perakende", sektor: "ev_yasam" });
+      assert.equal(r.ok, true, JSON.stringify(r));
+      const row = await branchRow("kemer");
+      assert.deepEqual([row.active, row.businessType, row.sector], [false, "perakende", "ev_yasam"]);
+      assert.deepEqual(row.features, yeniSubeOzellikleri("perakende", "ev_yasam", "TR"));
+      assert.ok(!row.features.some((f) => ["yemek_karti", "garson"].includes(f)), "kafe özellikleri kalmadı");
+    });
+
+    test("konsolun Şube tipi kartı: franchise şubede sahibin adı ve e-postası; şube listesinde yok", async () => {
+      await konsol();
+      const islem = await import("../src/server/sube-islemleri");
+      const r = await branches.createBranch({ id: "kas", name: "Kaş", kind: "fiziksel", posSource: "asilpos", sahiplik: "franchise", sahipAdi: "Fethiye Kahve Ltd", sahipEposta: "Sahip@Fethiye.com" });
+      assert.equal(r.ok, true, JSON.stringify(r));
+      const v = await islem.subeIslemVerisi("kas", db);
+      assert.deepEqual(v?.sahip, { ad: "Fethiye Kahve Ltd", eposta: "sahip@fethiye.com" });
+      // Kendi şubemizde ve online kanalda sahip yok
+      assert.equal((await islem.subeIslemVerisi("tuzla", db))?.sahip, null);
+      assert.equal((await islem.subeIslemVerisi("online", db))?.sahip, null);
+      // İstemciye de giden şube listesi sahibin iletişimini taşımaz
+      const liste = v!.rows.find((b) => b.id === "kas")!;
+      assert.ok(!("ownerName" in liste) && !("ownerEmail" in liste), JSON.stringify(liste));
+      assert.ok(!JSON.stringify(v!.rows).includes("sahip@fethiye.com"));
+      assert.ok(!JSON.stringify(v!.branch).includes("Fethiye Kahve"));
+    });
+
+    test("damga: dili İngilizce yapılıp Türkçeye dönen şube profili açık varsayılanla gönderir; hiç düzenlenmemişte alan yok; aynı değer damga yazmaz", async () => {
+      await konsol();
+      const damga = async (id: string) => (await branchRow(id)).profileChangedAt;
+      const VARSAYILAN = { v: 1, ulke: "TR", isTuru: "kafe", paraBirimi: "TRY", yerel: "tr-TR", kesir: 2, dil: "tr", ozellikler: ["yemek_karti"] };
+      // Şube açılırken damga yazılmaz (varsayılan kafe da, Kenya perakende de; reddedilen düzenleme de yazmaz)
+      assert.equal((await branches.createBranch({ id: "urla", name: "Urla", kind: "fiziksel", posSource: "asilpos" })).ok, true);
+      for (const id of ["urla", "bodrum", "kisumu", "tuzla", "marina"]) assert.equal(await damga(id), null, id);
+      await db.transaction((tx) => settingsDb.putBranchSetting(tx, ASILPOS_GROUP, "urla", { secret: KEY_U }, "test"));
+      keys.forgetPosKeys();
+      // Hiç düzenlenmemiş: iki yanıtta da alan yok
+      assert.ok(!("profil" in (await redeem("urla"))));
+      const once = await ask(KEY_U, "urla");
+      assert.equal(once.status, 200, once.text);
+      assert.ok(!("profil" in once.body), once.text);
+      // Aynı değerle "düzenleme" (dil zaten Türkçe) damga yazmaz
+      assert.equal((await branches.updateBranch({ id: "urla", dil: "tr" })).ok, true);
+      assert.equal((await branches.updateBranch({ id: "bodrum", dil: "tr", ulke: "TR", isTuru: "kafe" })).ok, true);
+      assert.equal(await damga("urla"), null);
+      assert.equal(await damga("bodrum"), null);
+      // Dil İngilizce: damga yazılır, profil İngilizce
+      assert.equal((await branches.updateBranch({ id: "urla", dil: "en" })).ok, true);
+      const ilk = await damga("urla");
+      assert.ok(ilk instanceof Date, "dil değişince damga yazıldı");
+      assert.deepEqual((await redeem("urla")).profil, { ...VARSAYILAN, dil: "en" });
+      // Aynı değer (yine İngilizce) damgayı ilerletmez
+      assert.equal((await branches.updateBranch({ id: "urla", dil: "en" })).ok, true);
+      assert.equal((await damga("urla"))?.getTime(), ilk!.getTime());
+      // Türkçeye dönüş: profil varsayılanda ama damga dolu; üç yanıtın ikisi açık varsayılan değerleri taşır, en sonda
+      assert.equal((await branches.updateBranch({ id: "urla", dil: "tr" })).ok, true);
+      const donus = await damga("urla");
+      assert.ok(donus instanceof Date && donus.getTime() >= ilk!.getTime());
+      const k = await redeem("urla");
+      assert.deepEqual(k.profil, VARSAYILAN);
+      assert.equal(Object.keys(k).at(-1), "profil");
+      const b = await ask(KEY_U, "urla");
+      assert.equal(b.status, 200, b.text);
+      assert.deepEqual(b.body.profil, VARSAYILAN);
+      assert.equal(Object.keys(b.body).at(-1), "profil");
+      assert.ok(!("sektor" in (b.body.profil as object)) && !("vergi" in (b.body.profil as object)), "sektör ve vergi yok");
+      // Damga doluyken özellik aç-kapası profile yansır
+      await panel("ana");
+      assert.equal((await branchSettings.setBranchFeature({ branchId: "urla", feature: "garson", on: true })).ok, true);
+      assert.deepEqual((await ask(KEY_U, "urla")).body.profil, { ...VARSAYILAN, ozellikler: ["garson", "yemek_karti"] });
+
+      // Tuzla: özellik aç-kapa damga yazmaz, bağlantı yanıtı bayt bayt aynı (yalnız zamanı değişebilecek alan yok)
+      const tOnce = (await ask(KEY_T, "tuzla")).text;
+      for (const on of [false, true]) {
+        const r = await branchSettings.setBranchFeature({ branchId: "tuzla", feature: "garson", on });
+        assert.equal(r.ok, true, JSON.stringify(r));
+      }
+      assert.equal(await damga("tuzla"), null);
+      assert.equal((await ask(KEY_T, "tuzla")).text, tOnce);
+      // Varsayılan dışı şubede profile giren özellik damga yazar (yanıt zaten profil taşıyordu)
+      assert.equal((await branchSettings.setBranchFeature({ branchId: "kisumu", feature: "kurye", on: true })).ok, true);
+      assert.ok((await damga("kisumu")) instanceof Date, "Kisumu'nun profiline giren özellik damga yazdı");
+    });
   });
+
   test("para birimi kapısı kapalıyken: Kenya şubesi açılmaz, Türkiye şubesinin ülkesi Kenya yapılmaz, hiçbir şey yazılmaz; var olan Kenya şubesinin ülkeye dokunmayan düzenlemesi geçer", async () => {
     await konsol();
-    kapat();
-    try {
-      const subeler = async () => (await db.select().from(s.branches)).length;
-      const gecmis = async () => (await db.select().from(s.activityLog)).length;
-      const [subeOnce, gecmisOnce] = [await subeler(), await gecmis()];
-      const acilamaz = { ok: false, error: "Kenya şubesi henüz açılamıyor: panel iki para birimini ayrı göstermeye hazır olunca açılacak." };
-      const cevrilemez = { ok: false, error: "Şubenin ülkesi henüz Kenya yapılamıyor: panel iki para birimini ayrı göstermeye hazır olunca yapılabilecek." };
-      // Açma: kimlikli, e-postalı ve ilk personelli tam girdi de reddedilir; şube, hesap, kimlik, kurulum kodu yazılmaz
-      assert.deepEqual(await branches.createBranch({ ...NAIROBI, id: "eldoret", name: "Eldoret" }), acilamaz);
-      const personel = [{ rol: "patron" as const, ad: "Coco", pin: "640273" }];
-      assert.deepEqual(await branches.createBranch({ ...NAIROBI, id: "nakuru", name: "Nakuru", email: "nakuru@ornek.com", personel }), acilamaz);
-      assert.deepEqual(await branches.createBranch({ id: "thika", name: "Thika", kind: "fiziksel", posSource: "asilpos", ulke: "KE", kimlik: NAIROBI.kimlik }), acilamaz, "Kenya'da kafe de");
-      for (const id of ["eldoret", "nakuru", "thika"]) {
-        assert.equal(await branchRow(id), undefined, `${id} yazılmadı`);
-        assert.equal((await settingsDb.resolveBranchSetting(BRANCH_IDENTITY_GROUP, id, db)).value.isletme, null, `${id}: kimlik yazılmadı`);
-      }
-      assert.equal(await subeler(), subeOnce);
-      assert.equal((await db.select().from(s.users).where(eq(s.users.email, "nakuru@ornek.com"))).length, 0, "şube hesabı açılmadı");
-      // Çevirme: Türkiye şubesinin ülkesi Kenya yapılmaz; aynı çağrıdaki ad değişikliği de yazılmaz, satır bayt bayt aynı
-      const datca = await branchRow("datca");
-      assert.deepEqual(await branches.updateBranch({ id: "datca", ulke: "KE" }), cevrilemez);
-      assert.deepEqual(await branches.updateBranch({ id: "datca", name: "Datça Nairobi", ulke: "KE", isTuru: "perakende", sektor: "ev_yasam" }), cevrilemez);
-      assert.deepEqual(await branchRow("datca"), datca);
-      for (const id of ["tuzla", "marina"]) assert.deepEqual(profilSutunlari(await branchRow(id)), ["TR", "TRY", "kafe", null, "tr", "kendi", null, null], id);
-      assert.equal(await gecmis(), gecmisOnce, "reddedilen denemeler işlem geçmişine yazılmadı");
-
-      // Zaten Kenya'da olan şube (kapı açıkken açıldı): ülkeye dokunmayan düzenleme geçer, aynı ülkeyi göndermek de
-      assert.equal((await branches.updateBranch({ id: "kisumu", dil: "tr" })).ok, true);
-      assert.equal((await branches.updateBranch({ id: "kisumu", ulke: "KE", dil: "en", name: "Kisumu Mağaza" })).ok, true);
-      const k = await branchRow("kisumu");
-      assert.deepEqual([k.name, k.country, k.currency, k.locale], ["Kisumu Mağaza", "KE", "KES", "en"]);
-      // Türkiye'ye çekilebilir (ana para birimi); geri Kenya yapılamaz
-      assert.equal((await branches.updateBranch({ id: "kisumu", ulke: "TR" })).ok, true);
-      assert.deepEqual([(await branchRow("kisumu")).country, (await branchRow("kisumu")).currency], ["TR", "TRY"]);
-      assert.deepEqual(await branches.updateBranch({ id: "kisumu", ulke: "KE" }), cevrilemez);
-      assert.equal((await branchRow("kisumu")).country, "TR");
-      // Türkiye'de ev ve yaşam şubesi açılır
-      const kadikoy = await branches.createBranch({ id: "kadikoy", name: "Kadıköy", kind: "fiziksel", posSource: "asilpos", isTuru: "perakende", sektor: "ev_yasam", kimlik: NAIROBI.kimlik });
-      assert.equal(kadikoy.ok, true, JSON.stringify(kadikoy));
-      assert.deepEqual([(await branchRow("kadikoy")).country, (await branchRow("kadikoy")).currency], ["TR", "TRY"]);
-    } finally {
-      kapat = kapiyiAc();
+    assert.deepEqual(SUBE_ACILABILIR_PARA_BIRIMLERI, ["TRY"], "kapı kapalı: yukarıdaki blok kapattı");
+    const subeler = async () => (await db.select().from(s.branches)).length;
+    const gecmis = async () => (await db.select().from(s.activityLog)).length;
+    const [subeOnce, gecmisOnce] = [await subeler(), await gecmis()];
+    const acilamaz = { ok: false, error: "Kenya şubesi henüz açılamıyor: panel iki para birimini ayrı göstermeye hazır olunca açılacak." };
+    const cevrilemez = { ok: false, error: "Şubenin ülkesi henüz Kenya yapılamıyor: panel iki para birimini ayrı göstermeye hazır olunca yapılabilecek." };
+    // Açma: kimlikli, e-postalı ve ilk personelli tam girdi de reddedilir; şube, hesap, kimlik, kurulum kodu yazılmaz
+    assert.deepEqual(await branches.createBranch({ ...NAIROBI, id: "eldoret", name: "Eldoret" }), acilamaz);
+    const personel = [{ rol: "patron" as const, ad: "Coco", pin: "640273" }];
+    assert.deepEqual(await branches.createBranch({ ...NAIROBI, id: "nakuru", name: "Nakuru", email: "nakuru@ornek.com", personel }), acilamaz);
+    assert.deepEqual(await branches.createBranch({ id: "thika", name: "Thika", kind: "fiziksel", posSource: "asilpos", ulke: "KE", kimlik: NAIROBI.kimlik }), acilamaz, "Kenya'da kafe de");
+    for (const id of ["eldoret", "nakuru", "thika"]) {
+      assert.equal(await branchRow(id), undefined, `${id} yazılmadı`);
+      assert.equal((await settingsDb.resolveBranchSetting(BRANCH_IDENTITY_GROUP, id, db)).value.isletme, null, `${id}: kimlik yazılmadı`);
     }
+    assert.equal(await subeler(), subeOnce);
+    assert.equal((await db.select().from(s.users).where(eq(s.users.email, "nakuru@ornek.com"))).length, 0, "şube hesabı açılmadı");
+    // Çevirme: Türkiye şubesinin ülkesi Kenya yapılmaz; aynı çağrıdaki ad değişikliği de yazılmaz, satır bayt bayt aynı
+    const datca = await branchRow("datca");
+    assert.deepEqual(await branches.updateBranch({ id: "datca", ulke: "KE" }), cevrilemez);
+    assert.deepEqual(await branches.updateBranch({ id: "datca", name: "Datça Nairobi", ulke: "KE", isTuru: "perakende", sektor: "ev_yasam" }), cevrilemez);
+    assert.deepEqual(await branchRow("datca"), datca);
+    for (const id of ["tuzla", "marina"]) assert.deepEqual(profilSutunlari(await branchRow(id)), ["TR", "TRY", "kafe", null, "tr", "kendi", null, null], id);
+    assert.equal(await gecmis(), gecmisOnce, "reddedilen denemeler işlem geçmişine yazılmadı");
+
+    // Zaten Kenya'da olan şube (kapı açıkken açıldı): ülkeye dokunmayan düzenleme geçer, aynı ülkeyi göndermek de
+    assert.equal((await branches.updateBranch({ id: "kisumu", dil: "tr" })).ok, true);
+    assert.equal((await branches.updateBranch({ id: "kisumu", ulke: "KE", dil: "en", name: "Kisumu Mağaza" })).ok, true);
+    const k = await branchRow("kisumu");
+    assert.deepEqual([k.name, k.country, k.currency, k.locale], ["Kisumu Mağaza", "KE", "KES", "en"]);
+    // Türkiye'ye çekilebilir (ana para birimi); geri Kenya yapılamaz
+    assert.equal((await branches.updateBranch({ id: "kisumu", ulke: "TR" })).ok, true);
+    assert.deepEqual([(await branchRow("kisumu")).country, (await branchRow("kisumu")).currency], ["TR", "TRY"]);
+    assert.deepEqual(await branches.updateBranch({ id: "kisumu", ulke: "KE" }), cevrilemez);
+    assert.equal((await branchRow("kisumu")).country, "TR");
+    // Türkiye'de ev ve yaşam şubesi açılır
+    const kadikoy = await branches.createBranch({ id: "kadikoy", name: "Kadıköy", kind: "fiziksel", posSource: "asilpos", isTuru: "perakende", sektor: "ev_yasam", kimlik: NAIROBI.kimlik });
+    assert.equal(kadikoy.ok, true, JSON.stringify(kadikoy));
+    assert.deepEqual([(await branchRow("kadikoy")).country, (await branchRow("kadikoy")).currency], ["TR", "TRY"]);
   });
 });
