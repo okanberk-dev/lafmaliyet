@@ -35,6 +35,7 @@ import { eq } from "drizzle-orm";
 import { BRANCH_COOKIE } from "../src/lib/branches";
 
 import { girisYap, kur, yeniIstek, type Ortam } from "./helpers/para-altin-db";
+import { yorumsuz } from "./helpers/yorumsuz";
 
 const SERVER_URL = process.env.PARA_BICIMI_TEST_DATABASE_URL;
 const skip = !SERVER_URL && "PARA_BICIMI_TEST_DATABASE_URL yok";
@@ -58,23 +59,6 @@ async function sorgulariYakala<T>(o: Ortam, fn: () => Promise<T>, bozan?: (q: st
 }
 
 const kutukOkumasi = (sorgular: string[]) => sorgular.filter((q) => /\bfrom "branches"/.test(q)).length;
-
-/**
- * React'in ön çizime koyduğu yorum işaretlerini ("<!-- -->", "<!--$-->") atar; çıktı yalnız metin karşılaştırmasında
- * kullanılır. Düzenli ifadeyle değil konumla: kapanmamış yorumun gerisi de atılır
- */
-function yorumsuz(html: string): string {
-  let cikti = "";
-  let i = 0;
-  for (;;) {
-    const bas = html.indexOf("<!--", i);
-    if (bas < 0) return cikti + html.slice(i);
-    cikti += html.slice(i, bas);
-    const son = html.indexOf("-->", bas + 4);
-    if (son < 0) return cikti;
-    i = son + 3;
-  }
-}
 
 /** Sağlayıcının altında para biçimine geçmiş bir istemci bileşeni, söz çözülene dek beklenerek çizilir */
 async function saglayiciylaCiz(para: Promise<ParaDurumu>): Promise<string> {

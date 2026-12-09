@@ -36,6 +36,7 @@ import { ANA_PARA_BICIMI, kapsamParaBirimiKodu, kapsamParasi, subeParasi, type P
 import { ANA_PARA_BIRIMI, PARA_BIRIMLERI, ULKELER } from "../src/lib/sube-tipi";
 
 import { bulguMetni, hazirEkranBulgulari, paraAgaci, TL_AILESI, ulasimYolu } from "./helpers/para-agaci";
+import { yorumsuz } from "./helpers/yorumsuz";
 
 const root = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -220,7 +221,7 @@ async function ciz(node: ReactNode): Promise<string> {
   const { prelude } = await prerenderToNodeStream(node);
   const parcalar: Buffer[] = [];
   for await (const p of prelude.pipe(new PassThrough())) parcalar.push(p as Buffer);
-  return Buffer.concat(parcalar).toString("utf8").replace(/<!--.*?-->/g, "");
+  return yorumsuz(Buffer.concat(parcalar).toString("utf8"));
 }
 
 const sarili = (para: Promise<ParaDurumu> | null, v = 5260) => {
