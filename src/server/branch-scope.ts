@@ -445,7 +445,11 @@ export function paraBranchWhereWithShared(col: PgColumn, scope: BranchScope, bra
 /** Çerez kabına bağlı kütük (çizim geçişi ya da eylem bitince kapla birlikte düşer) */
 const kutukBellegi = new WeakMap<object, Promise<BranchRow[]>>();
 
-/** İsteğin çerez kabı; istek dışında (betik, arka plan işi, çerezsiz test) yok */
+/**
+ * İsteğin çerez kabı; istek dışında (betik, arka plan işi, çerezsiz test) yok. Önbellekli kapsamdan ("use cache",
+ * unstable_cache) ÇAĞRILMAZ: Next orada `cookies()` hatasını fırlatmadan önce kaydeder, buradaki yakalama onu gizleyemez
+ * ve sayfa hata verir (bugün `src` altında öyle bir kapsam yok; eklenirse kütük oraya çağıranın listesiyle verilir)
+ */
 async function istekKabi(): Promise<object | null> {
   try {
     return await cookies();
@@ -472,10 +476,13 @@ export async function currentBranches(): Promise<BranchRow[]> {
   if (!kap) return listBranches();
   let kutuk = kutukBellegi.get(kap);
   if (!kutuk) {
-    kutuk = listBranches();
-    kutukBellegi.set(kap, kutuk);
-    // Okunamadıysa bellekte kalmaz: aynı istekteki sonraki çağrı yeniden dener
-    kutuk.catch(() => kutukBellegi.delete(kap));
+    const okuma = listBranches();
+    kutuk = okuma;
+    kutukBellegi.set(kap, okuma);
+    // Okunamadıysa bellekte kalmaz: aynı kaptaki sonraki çağrı yeniden dener (arada yerine konan yeni okumaya dokunmaz)
+    okuma.catch(() => {
+      if (kutukBellegi.get(kap) === okuma) kutukBellegi.delete(kap);
+    });
   }
   return kutuk;
 }
