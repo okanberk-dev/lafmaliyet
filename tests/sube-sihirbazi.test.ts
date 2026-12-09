@@ -1,7 +1,8 @@
 // Şube açma sihirbazının saf mantığı (KP-42; src/lib/sube-sihirbazi.ts): adımların doğrulaması, tipe ve ülkeye göre
 // varsayılan özellikler, geri gidince seçimlerin kalması, perakendede "Kasiyer", ve Türkiye'de kafe şubesinde sihirbazın
 // createBranch girdisinin kısa formunkiyle ("Hızlı ekle") aynı olması (iki yol aynı kaydı üretir; veritabanında
-// tests/sube-tipi-db.test.ts).
+// tests/sube-tipi-db.test.ts), ve para birimi kapısı: Kenya (KES) seçilmez, ülke adımı geçmez. Kenya'nın kurallarını
+// sınayan testler kapıyı kendi içinde açar (tests/helpers/para-kapisi.ts).
 // Çalıştırma: npx tsx --test tests/sube-sihirbazi.test.ts
 
 import assert from "node:assert/strict";
@@ -29,7 +30,8 @@ import {
   zorunluSayac,
   type Taslak,
 } from "../src/lib/sube-sihirbazi";
-import { yeniSubeOzellikleri } from "../src/lib/sube-tipi";
+import { SUBE_ACILABILIR_PARA_BIRIMLERI, yeniSubeOzellikleri } from "../src/lib/sube-tipi";
+import { kapiAcikken } from "./helpers/para-kapisi";
 
 const ROWS: BranchRow[] = DEFAULT_BRANCHES.map((b) => ({ ...b, active: true }));
 
@@ -60,58 +62,61 @@ test("yedi adım bu sırayla; tip kartları: kafe ve ev ve yaşam seçilir, mark
   assert.deepEqual(adimHatalari("tip", kafe(), ROWS), {});
 });
 
-test("varsayılan özellikler tipten: kafede bugünkü gibi yalnız yemek kartı; ev ve yaşamda tipin önerilenleri, M-Pesa yalnız Kenya", () => {
-  assert.deepEqual(kafe().ozellikler, [...NEW_BRANCH_FEATURES]);
-  assert.deepEqual(tipKatalogIds(kafe()), ["karaoke", "siparis", "garson", "yemek_karti"], "kafede bugünkü dört özellik; site yok");
-  const ev = tipSec(BOS_TASLAK, "ev_yasam");
-  assert.deepEqual(ev.ozellikler, yeniSubeOzellikleri("perakende", "ev_yasam", "TR"));
-  assert.ok(!ev.ozellikler.includes("yemek_karti") && !ev.ozellikler.includes("mobilpara"));
-  assert.ok(ev.ozellikler.includes("barkod") && ev.ozellikler.includes("iade"));
-  // Kenya'ya geçince M-Pesa eklenir, dil İngilizce olur; Türkiye'ye dönünce M-Pesa düşer, dil Türkçe
-  const ke = ulkeSec(ev, "KE");
-  assert.ok(ke.ozellikler.includes("mobilpara"));
-  assert.equal(ke.dil, "en");
-  assert.deepEqual(ke.ozellikler, varsayilanOzellikler("ev_yasam", "KE"));
-  const tr = ulkeSec(ke, "TR");
-  assert.ok(!tr.ozellikler.includes("mobilpara"));
-  assert.equal(tr.dil, "tr");
-  // Kafede seçilemeyen kimlik ve perakendede kafe kimliği adımı geçmez
-  assert.match(adimHatalari("ozellik", { ...kafe(), ozellikler: ["barkod"] }, ROWS).ozellik ?? "", /bu şube tipinde yok/);
-  assert.match(adimHatalari("ozellik", { ...ev, ozellikler: ["yemek_karti"] }, ROWS).ozellik ?? "", /bu şube tipinde yok/);
-  // Karaoke tek şubede: Tuzla'da açıkken yeni şubede açılamaz
-  assert.match(adimHatalari("ozellik", ozellikDegis(kafe(), "karaoke", true), ROWS).ozellik ?? "", /Tuzla şubesinde açık/);
-  // "Sırada" olan özellik seçilir (notuyla); bugün çalışan değil
-  assert.equal(ozellikSirada("barkod"), true);
-  assert.equal(ozellikSirada("yemek_karti"), false);
-});
+test("varsayılan özellikler tipten: kafede bugünkü gibi yalnız yemek kartı; ev ve yaşamda tipin önerilenleri, M-Pesa yalnız Kenya", () =>
+  kapiAcikken(() => {
+    assert.deepEqual(kafe().ozellikler, [...NEW_BRANCH_FEATURES]);
+    assert.deepEqual(tipKatalogIds(kafe()), ["karaoke", "siparis", "garson", "yemek_karti"], "kafede bugünkü dört özellik; site yok");
+    const ev = tipSec(BOS_TASLAK, "ev_yasam");
+    assert.deepEqual(ev.ozellikler, yeniSubeOzellikleri("perakende", "ev_yasam", "TR"));
+    assert.ok(!ev.ozellikler.includes("yemek_karti") && !ev.ozellikler.includes("mobilpara"));
+    assert.ok(ev.ozellikler.includes("barkod") && ev.ozellikler.includes("iade"));
+    // Kenya'ya geçince M-Pesa eklenir, dil İngilizce olur; Türkiye'ye dönünce M-Pesa düşer, dil Türkçe
+    const ke = ulkeSec(ev, "KE");
+    assert.ok(ke.ozellikler.includes("mobilpara"));
+    assert.equal(ke.dil, "en");
+    assert.deepEqual(ke.ozellikler, varsayilanOzellikler("ev_yasam", "KE"));
+    const tr = ulkeSec(ke, "TR");
+    assert.ok(!tr.ozellikler.includes("mobilpara"));
+    assert.equal(tr.dil, "tr");
+    // Kafede seçilemeyen kimlik ve perakendede kafe kimliği adımı geçmez
+    assert.match(adimHatalari("ozellik", { ...kafe(), ozellikler: ["barkod"] }, ROWS).ozellik ?? "", /bu şube tipinde yok/);
+    assert.match(adimHatalari("ozellik", { ...ev, ozellikler: ["yemek_karti"] }, ROWS).ozellik ?? "", /bu şube tipinde yok/);
+    // Karaoke tek şubede: Tuzla'da açıkken yeni şubede açılamaz
+    assert.match(adimHatalari("ozellik", ozellikDegis(kafe(), "karaoke", true), ROWS).ozellik ?? "", /Tuzla şubesinde açık/);
+    // "Sırada" olan özellik seçilir (notuyla); bugün çalışan değil
+    assert.equal(ozellikSirada("barkod"), true);
+    assert.equal(ozellikSirada("yemek_karti"), false);
+  }));
 
-test("geri gidince girilenler kaybolmaz: aynı tip ya da ülke yeniden seçilince taslak değişmez; özellik seçimi kalır", () => {
-  let t = ozellikDegis(tipSec(BOS_TASLAK, "ev_yasam"), "kurye", true);
-  t = { ...t, name: "Nairobi", isletme: "Madame Coco" };
-  assert.equal(tipSec(t, "ev_yasam"), t);
-  assert.equal(ulkeSec(t, "TR"), t);
-  const ke = ulkeSec(t, "KE");
-  assert.ok(ke.ozellikler.includes("kurye"), "elle açılan özellik ülke değişince kalır");
-  assert.equal(ke.name, "Nairobi");
-  // Tip değişince özellikler yeni tipin önerilenlerine döner (başka tipin kimliği taşınmaz)
-  assert.deepEqual(tipSec(ke, "kafe").ozellikler, ["yemek_karti"]);
-});
+test("geri gidince girilenler kaybolmaz: aynı tip ya da ülke yeniden seçilince taslak değişmez; özellik seçimi kalır", () =>
+  kapiAcikken(() => {
+    let t = ozellikDegis(tipSec(BOS_TASLAK, "ev_yasam"), "kurye", true);
+    t = { ...t, name: "Nairobi", isletme: "Madame Coco" };
+    assert.equal(tipSec(t, "ev_yasam"), t);
+    assert.equal(ulkeSec(t, "TR"), t);
+    const ke = ulkeSec(t, "KE");
+    assert.ok(ke.ozellikler.includes("kurye"), "elle açılan özellik ülke değişince kalır");
+    assert.equal(ke.name, "Nairobi");
+    // Tip değişince özellikler yeni tipin önerilenlerine döner (başka tipin kimliği taşınmaz)
+    assert.deepEqual(tipSec(ke, "kafe").ozellikler, ["yemek_karti"]);
+  }));
 
-test("kimlik adımı: ad ve kimlik bugünkü kurallarla, tekil; ülkesi TR olmayan ya da perakende şubede işletme adı ve fiş başlığı zorunlu", () => {
-  assert.deepEqual(adimHatalari("kimlik", kafe(), ROWS), {}, "Türkiye'de kafe: fiş isteğe bağlı");
-  assert.deepEqual(adimHatalari("kimlik", { ...kafe(), name: "", id: "" }, ROWS), { ad: "Şube adı gerekli", kimlik: "Şube kimliği gerekli" });
-  assert.equal(adimHatalari("kimlik", { ...kafe(), id: "Bodrum!" }, ROWS).kimlik, "Şube kimliği harfle başlamalı; yalnız küçük harf, rakam ve tire içerebilir");
-  assert.equal(adimHatalari("kimlik", { ...kafe(), id: "tuzla" }, ROWS).kimlik, "Bu kimlikte bir şube zaten var");
-  assert.equal(adimHatalari("kimlik", { ...kafe(), name: "TUZLA" }, ROWS).ad, "Bu adda bir şube zaten var");
-  // "yeni" geçerli bir kimlik (sihirbazın adresi bu yüzden /yonetim/yeni-sube)
-  assert.deepEqual(adimHatalari("kimlik", { ...kafe(), id: "yeni" }, ROWS), {});
-  const ev = { ...tipSec(BOS_TASLAK, "ev_yasam"), name: "Kadıköy", id: "kadikoy" };
-  assert.equal(kimlikGerekli(ev), true);
-  assert.equal(kimlikGerekli(ulkeSec(kafe(), "KE")), true, "Kenya'da kafe de");
-  assert.equal(kimlikGerekli(kafe()), false);
-  assert.deepEqual(adimHatalari("kimlik", ev, ROWS), { isletme: "Bu şubede işletme adı gerekli", fisUst: "Bu şubede fiş başlığı gerekli" });
-  assert.deepEqual(adimHatalari("kimlik", { ...ev, isletme: "Madame Coco", fisUst: "Madame Coco\nKadıköy" }, ROWS), {});
-});
+test("kimlik adımı: ad ve kimlik bugünkü kurallarla, tekil; ülkesi TR olmayan ya da perakende şubede işletme adı ve fiş başlığı zorunlu", () =>
+  kapiAcikken(() => {
+    assert.deepEqual(adimHatalari("kimlik", kafe(), ROWS), {}, "Türkiye'de kafe: fiş isteğe bağlı");
+    assert.deepEqual(adimHatalari("kimlik", { ...kafe(), name: "", id: "" }, ROWS), { ad: "Şube adı gerekli", kimlik: "Şube kimliği gerekli" });
+    assert.equal(adimHatalari("kimlik", { ...kafe(), id: "Bodrum!" }, ROWS).kimlik, "Şube kimliği harfle başlamalı; yalnız küçük harf, rakam ve tire içerebilir");
+    assert.equal(adimHatalari("kimlik", { ...kafe(), id: "tuzla" }, ROWS).kimlik, "Bu kimlikte bir şube zaten var");
+    assert.equal(adimHatalari("kimlik", { ...kafe(), name: "TUZLA" }, ROWS).ad, "Bu adda bir şube zaten var");
+    // "yeni" geçerli bir kimlik (sihirbazın adresi bu yüzden /yonetim/yeni-sube)
+    assert.deepEqual(adimHatalari("kimlik", { ...kafe(), id: "yeni" }, ROWS), {});
+    const ev = { ...tipSec(BOS_TASLAK, "ev_yasam"), name: "Kadıköy", id: "kadikoy" };
+    assert.equal(kimlikGerekli(ev), true);
+    assert.equal(kimlikGerekli(ulkeSec(kafe(), "KE")), true, "Kenya'da kafe de");
+    assert.equal(kimlikGerekli(kafe()), false);
+    assert.deepEqual(adimHatalari("kimlik", ev, ROWS), { isletme: "Bu şubede işletme adı gerekli", fisUst: "Bu şubede fiş başlığı gerekli" });
+    assert.deepEqual(adimHatalari("kimlik", { ...ev, isletme: "Madame Coco", fisUst: "Madame Coco\nKadıköy" }, ROWS), {});
+  }));
 
 test("sahiplik ve kasa adımları: franchise'ta sahibin adı; POS oranı, e-posta ve ilk personel bugünkü kurallarla", () => {
   assert.deepEqual(adimHatalari("sahiplik", { ...kafe(), sahiplik: "franchise" }, ROWS), { sahipAdi: "Franchise sahibinin adını yazın" });
@@ -194,24 +199,50 @@ test("Türkiye'de kafe şubesi: sihirbazın girdisi kısa formunkiyle aynı (pro
   assert.equal("sahipAdi" in sihirbazGirdisi({ ...kafe(), sahipAdi: "Ayşe" }), false);
 });
 
-test("Kenya perakende şubesi: ülke, iş türü, sektör ve kimlik gider; dil ve özellikler varsayılansa sunucu ülkeden ve tipten kurar", () => {
-  const t: Taslak = {
-    ...ulkeSec(tipSec(BOS_TASLAK, "ev_yasam"), "KE"),
-    name: "Nairobi",
-    id: "nairobi",
-    isletme: "Madame Coco Kenya",
-    fisUst: "Madame Coco\nNairobi",
-  };
-  assert.equal(ilkHata(t, ROWS), null);
-  const g = sihirbazGirdisi(t);
-  assert.equal(g.ulke, "KE");
-  assert.equal(g.isTuru, "perakende");
-  assert.equal(g.sektor, "ev_yasam");
-  assert.equal(g.dil, undefined, "Kenya'nın varsayılan dili (en) gönderilmez");
-  assert.equal(g.ozellikler, undefined, "tipin önerilen özellikleri sunucuda da aynı");
-  assert.deepEqual(g.kimlik, { isletme: "Madame Coco Kenya", fisUst: "Madame Coco\nNairobi", adres: null });
-  assert.equal(g.kind, "fiziksel");
-  assert.equal(g.posSource, "asilpos");
-  // M-Pesa kapatılınca seçim açıkça gider
-  assert.ok(!sihirbazGirdisi(ozellikDegis(t, "mobilpara", false)).ozellikler?.includes("mobilpara"));
+test("Kenya perakende şubesi: ülke, iş türü, sektör ve kimlik gider; dil ve özellikler varsayılansa sunucu ülkeden ve tipten kurar", () =>
+  kapiAcikken(() => {
+    const t: Taslak = {
+      ...ulkeSec(tipSec(BOS_TASLAK, "ev_yasam"), "KE"),
+      name: "Nairobi",
+      id: "nairobi",
+      isletme: "Madame Coco Kenya",
+      fisUst: "Madame Coco\nNairobi",
+    };
+    assert.equal(ilkHata(t, ROWS), null);
+    const g = sihirbazGirdisi(t);
+    assert.equal(g.ulke, "KE");
+    assert.equal(g.isTuru, "perakende");
+    assert.equal(g.sektor, "ev_yasam");
+    assert.equal(g.dil, undefined, "Kenya'nın varsayılan dili (en) gönderilmez");
+    assert.equal(g.ozellikler, undefined, "tipin önerilen özellikleri sunucuda da aynı");
+    assert.deepEqual(g.kimlik, { isletme: "Madame Coco Kenya", fisUst: "Madame Coco\nNairobi", adres: null });
+    assert.equal(g.kind, "fiziksel");
+    assert.equal(g.posSource, "asilpos");
+    // M-Pesa kapatılınca seçim açıkça gider
+    assert.ok(!sihirbazGirdisi(ozellikDegis(t, "mobilpara", false)).ozellikler?.includes("mobilpara"));
+  }));
+
+test("para birimi kapısı: Kenya (KES) seçilmez, taslak başka yoldan Kenya'yla gelse de ülke adımı ve bitirme geçmez; sunucunun reddi ülke adımına", () => {
+  // Kapı kapalı (bugünkü sabit: yalnız TRY). Kenya görünür ama seçilmez: ulkeSec taslağı değiştirmez
+  assert.deepEqual([...SUBE_ACILABILIR_PARA_BIRIMLERI], ["TRY"]);
+  const ev: Taslak = { ...tipSec(BOS_TASLAK, "ev_yasam"), name: "Nairobi", id: "nairobi", isletme: "Madame Coco Kenya", fisUst: "Madame Coco\nNairobi" };
+  assert.equal(ulkeSec(ev, "KE"), ev);
+  assert.equal(ulkeSec(kafe(), "KE").ulke, "TR");
+  // Türkiye seçilebilir kalır; ülke adımı geçer
+  assert.deepEqual(adimHatalari("ulke", ev, ROWS), {});
+  assert.equal(ilkHata(ev, ROWS), null, "Türkiye'de ev ve yaşam açılır");
+  // Adres ya da form oynanarak Kenya'yla gelen taslak: ülke adımı ve bitirme geçmez, hata ülke adımında
+  const ke: Taslak = { ...ev, ulke: "KE", dil: "en" };
+  const metin = "Kenya şubesi henüz açılamıyor: panel iki para birimini ayrı göstermeye hazır olunca açılacak.";
+  assert.deepEqual(adimHatalari("ulke", ke, ROWS), { ulke: metin });
+  assert.deepEqual(ilkHata(ke, ROWS), { adim: "ulke", alan: "ulke", metin });
+  // Sunucunun iki reddi de (açma ve ülkeyi çevirme) ülke alanına gider
+  assert.equal(sunucuHatasiAlani(metin), "ulke");
+  assert.equal(sunucuHatasiAlani("Şubenin ülkesi henüz Kenya yapılamıyor: panel iki para birimini ayrı göstermeye hazır olunca yapılabilecek."), "ulke");
+  assert.equal(sunucuHatasiAlani("Market sektörü henüz açılmadı"), null, "sektörün reddi ülkeye gitmez");
+  // Kapı açılınca (KES'i getiren PR) Kenya bugünkü kurallarla seçilir
+  return kapiAcikken(() => {
+    assert.equal(ulkeSec(ev, "KE").ulke, "KE");
+    assert.deepEqual(adimHatalari("ulke", ke, ROWS), {});
+  });
 });

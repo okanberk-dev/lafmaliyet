@@ -47,7 +47,21 @@ import {
   type Taslak,
   type TipSecimi,
 } from "@/lib/sube-sihirbazi";
-import { ozellikBilgisi, ozellikGruplari, SAHIPLIK_ADI, SUBE_DILI_ADI, SUBE_DILLERI, ULKE_KODLARI, ulkeOf, type Sahiplik, type SubeDili, type Ulke } from "@/lib/sube-tipi";
+import {
+  ozellikBilgisi,
+  ozellikGruplari,
+  SAHIPLIK_ADI,
+  subeAcilabilir,
+  SUBE_DILI_ADI,
+  SUBE_DILLERI,
+  ULKE_KODLARI,
+  ULKE_YAKINDA_NEDENI,
+  ulkeOf,
+  YAKINDA,
+  type Sahiplik,
+  type SubeDili,
+  type Ulke,
+} from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { YONETIM_YOLU } from "@/lib/yonetim-host";
 import type { KurulumSonucu } from "@/server/actions/branches";
@@ -207,19 +221,28 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
             <fieldset>
               <legend className="mb-2 text-[13px] font-medium text-ink-soft">Ülke</legend>
               <div className="grid gap-3 sm:grid-cols-2">
-                {ULKE_KODLARI.map((u) => (
-                  <SecimKarti
-                    key={u}
-                    name="ss-ulke"
-                    secili={t.ulke === u}
-                    onSec={() => guncelle((o) => ulkeSec(o, u))}
-                    simge={<Globe2 />}
-                    baslik={ulkeOf(u).ad.tr}
-                    aciklama={`${PARA_BIRIMI_ADI[ulkeOf(u).paraBirimi]}. ${ULKE_NOTU[u]}`}
-                  />
-                ))}
+                {ULKE_KODLARI.map((u) => {
+                  // Para birimi açılabilir listede olmayan ülke görünür ama seçilemez (src/lib/sube-tipi.ts subeAcilabilir)
+                  const acik = subeAcilabilir(u);
+                  return (
+                    <SecimKarti
+                      key={u}
+                      name="ss-ulke"
+                      secili={t.ulke === u}
+                      onSec={() => {
+                        guncelle((o) => ulkeSec(o, u));
+                        setHatalar((x) => temizle(x, "ulke"));
+                      }}
+                      simge={<Globe2 />}
+                      baslik={ulkeOf(u).ad.tr}
+                      aciklama={acik ? `${PARA_BIRIMI_ADI[ulkeOf(u).paraBirimi]}. ${ULKE_NOTU[u]}` : `${PARA_BIRIMI_ADI[ulkeOf(u).paraBirimi]}.`}
+                      yakinda={acik ? undefined : { id: `ss-ulke-${u.toLowerCase()}-neden`, neden: ULKE_YAKINDA_NEDENI }}
+                    />
+                  );
+                })}
               </div>
             </fieldset>
+            <HataSatiri id={ALAN.ulke} hata={hatalar.ulke} />
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <span className="text-[13px] font-medium text-ink-soft">Para birimi</span>
@@ -490,7 +513,7 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
 function temizle(h: Hatalar, adim: AdimKimligi): Hatalar {
   const alanlar: Record<AdimKimligi, AlanAdi[]> = {
     tip: ["tip"],
-    ulke: [],
+    ulke: ["ulke"],
     kimlik: ["ad", "kimlik", "isletme", "fisUst", "adres"],
     ozellik: ["ozellik"],
     sahiplik: ["sahipAdi", "sahipEposta"],
@@ -567,7 +590,11 @@ function HataSatiri({ hata, id }: { hata?: string; id?: string }) {
   );
 }
 
-/** Seçim kartı (radyo): simge, başlık, tek cümle; seçili kart mürekkep halkalı */
+/**
+ * Seçim kartı (radyo): simge, başlık, tek cümle; seçili kart mürekkep halkalı. `yakinda` verilen kart (kapalı ülke)
+ * "Yakında" rozetli ve tek satır nedenli; radyo odak sırasında kalır (aria-disabled, neden aria-describedby ile okunur)
+ * ama seçilmez. `disabled` (yakında tip kartları) radyoyu odak sırasından çıkarır
+ */
 function SecimKarti({
   name,
   id,
@@ -578,6 +605,7 @@ function SecimKarti({
   ust,
   aciklama,
   disabled,
+  yakinda,
   rozet,
   children,
 }: {
@@ -590,25 +618,40 @@ function SecimKarti({
   ust?: string;
   aciklama: string;
   disabled?: boolean;
+  /** Görünür ama seçilemez (kapalı ülke): nedenin kimliği ve metni */
+  yakinda?: { id: string; neden: string };
   rozet?: ReactNode;
   children?: ReactNode;
 }) {
+  const kapali = disabled || !!yakinda;
   return (
     <label
       className={cn(
         "relative flex min-h-11 gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line transition-shadow has-focus-visible:ring-2 has-focus-visible:ring-accent/60",
         secili && "ring-2 ring-ink",
-        disabled ? "cursor-not-allowed" : "cursor-pointer hover:ring-line-strong",
-        secili && !disabled && "hover:ring-ink",
+        kapali ? "cursor-not-allowed" : "cursor-pointer hover:ring-line-strong",
+        secili && !kapali && "hover:ring-ink",
       )}
     >
-      <input id={id} type="radio" name={name} className="sr-only" checked={secili} disabled={disabled} onChange={onSec} />
+      <input
+        id={id}
+        type="radio"
+        name={name}
+        className="sr-only"
+        checked={secili}
+        disabled={disabled}
+        aria-disabled={yakinda ? true : undefined}
+        aria-describedby={yakinda?.id}
+        onChange={() => {
+          if (!yakinda) onSec();
+        }}
+      />
       <span
         aria-hidden="true"
         className={cn(
           "flex size-10 shrink-0 items-center justify-center rounded-full [&>svg]:size-5 [&>svg]:stroke-[1.75]",
           secili ? "bg-ink text-on-solid" : "bg-sunken text-ink",
-          disabled && "text-ink-quiet",
+          kapali && "text-ink-quiet",
         )}
       >
         {simge}
@@ -616,10 +659,15 @@ function SecimKarti({
       <span className="min-w-0 flex-1">
         {ust ? <span className="block text-[12px] leading-4 text-ink-mute">{ust}</span> : null}
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className={cn("text-[15px] font-semibold tracking-tight", disabled ? "text-ink-mute" : "text-ink")}>{baslik}</span>
-          {rozet}
+          <span className={cn("text-[15px] font-semibold tracking-tight", kapali ? "text-ink-mute" : "text-ink")}>{baslik}</span>
+          {rozet ?? (yakinda ? <Badge tone="gray">{YAKINDA.tr}</Badge> : null)}
         </span>
         <span className="mt-1 block text-[13px] leading-5 text-ink-mute">{aciklama}</span>
+        {yakinda ? (
+          <span id={yakinda.id} className="mt-1 block text-[13px] leading-5 text-ink-soft">
+            {yakinda.neden}
+          </span>
+        ) : null}
         {children}
       </span>
       {secili ? (

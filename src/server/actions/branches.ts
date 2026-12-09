@@ -33,8 +33,11 @@ import {
   SAHIPLIKLER,
   sektorHatasi,
   siraliOzellikler,
+  subeAcilabilir,
+  subeAcilamazMetni,
   SUBE_DILLERI,
   ULKE_KODLARI,
+  ulkeCevrilemezMetni,
   ulkeOf,
   varsayilanProfilde,
   yeniSubeOzellikleri,
@@ -178,7 +181,7 @@ const createInput = z.object({
   email: branchEmail,
   /** İsteğe bağlı ilk personel (yalnız fiziksel şube); boşsa kasa bugünkü gibi kendi PIN akışını kullanır */
   personel: personelInput.optional(),
-  /** Ülke (verilmezse TR); para birimi ülkeden gelir, istemciden alınmaz */
+  /** Ülke (verilmezse TR); para birimi ülkeden gelir, istemciden alınmaz. Para birimi açılabilir listede olmalı (subeAcilabilir) */
   ulke: ulke.optional(),
   /** İş türü (verilmezse kafe) ve perakendenin sektörü */
   isTuru: isTuru.optional(),
@@ -278,6 +281,9 @@ export async function createBranch(input: z.input<typeof createInput>) {
   return attempt(async () => {
     const me = await requireAnaAdmin("subeAcma");
     const d = createInput.parse(input);
+    // Para birimi kapısı (src/lib/sube-tipi.ts SUBE_ACILABILIR_PARA_BIRIMLERI): panel iki para birimini ayıramadığı
+    // için para birimi açılabilir listede olmayan ülkede şube açılmaz; hiçbir şey okunmadan ve yazılmadan döner
+    if (d.ulke && !subeAcilabilir(d.ulke)) throw new UserError(subeAcilamazMetni(d.ulke));
     const idHata = branchIdError(d.id);
     if (idHata) throw new UserError(idHata);
     const uyumsuz = branchSourceError(d.kind, d.posSource);
@@ -582,6 +588,9 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
   if (!degisen.length) return null;
   // Değişen profil yalnız asıl yöneticide, konsol oturumuyla (kurallardan önce: başka yönetici kuralın metnini değil retti alır)
   await requireAnaAdmin("subeProfili");
+  // Para birimi kapısı (createBranch'teki gibi): ülke, para birimi açılabilir listede olmayan bir ülkeye çevrilmez. Ülkesi
+  // değişmeyen düzenleme (zaten yabancı para birimli şubenin dili, sahipliği) engellenmez
+  if (d.ulke !== undefined && d.ulke !== eski.country && !subeAcilabilir(d.ulke)) throw new UserError(ulkeCevrilemezMetni(d.ulke));
   if (kind !== "fiziksel" && !profilOnlineUygun(yeni)) throw new UserError(PROFIL_YALNIZ_FIZIKSEL);
   const kilitli = country !== eski.country || yeni.currency !== eski.currency || businessType !== eski.businessType;
   if (kilitli && siteBagli(mevcut)) throw new UserError("Siteye bağlı şubenin ülkesi ve iş türü değişmez");
