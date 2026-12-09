@@ -109,8 +109,12 @@ export async function staffBranchRefusal(_me: { role: string }, branchId: string
   return otherBranchError(branchId, branches, await lockedBranch(branches));
 }
 
-export async function branchScope(raw?: unknown, db: DB = getDb()): Promise<BranchScopeState> {
-  const branches = await listBranches(db);
+/**
+ * Sayfanın şube seçimi (seçici, kenar çubuğu, sayfa kapısı). Kütük isteğin çerez kabındaki bellekten (`currentBranches`:
+ * seçim, para koşulu ve para biçimi aynı kütüğü kullanır); `db` verilirse o veritabanından okunur
+ */
+export async function branchScope(raw?: unknown, db?: DB): Promise<BranchScopeState> {
+  const branches = db ? await listBranches(db) : await currentBranches();
   const locked = await lockedBranch(branches);
   const fromUrl = typeof raw === "string" && raw ? raw : null;
   const chosen = locked ?? fromUrl ?? (await cookies()).get(BRANCH_COOKIE)?.value ?? null;
@@ -128,13 +132,16 @@ export async function branchScope(raw?: unknown, db: DB = getDb()): Promise<Bran
  * İsteğin şube seçimi, imza değiştirmeden. Okuma işlevlerinin hepsine parametre eklemek yerine seçim tıpkı oturum
  * gibi (`requireUser`) buradan okunur; `cache` sayesinde bir istekte çerez bir kez okunur.
  *
+ * Kütük isteğin çerez kabındaki bellekten (`currentBranches`): React `cache`'in tekilleştirmediği sunucu eylemlerinde
+ * (zil) her çağrı kütüğü yeniden okumaz; para biçimi (src/server/para.ts seciliPara) ve para koşulu aynı kütüğü kullanır.
+ *
  * İSTEK DIŞINDA (göç betiği, arka plan işi, test, `npm run build` sırasındaki ön üretim) `cookies()` fırlatır:
  * o zaman "hepsi"ye düşeriz, yani süzme yok — betik bütün şubeleri görür, ki doğrusu budur.
  */
 const requestBranchScope = cache(async (): Promise<BranchScope> => {
   try {
     const jar = await cookies();
-    const branches = await listBranches();
+    const branches = await currentBranches();
     const locked = await lockedBranch(branches);
     return parseBranchScope(locked ?? jar.get(BRANCH_COOKIE)?.value ?? null, branches);
   } catch {

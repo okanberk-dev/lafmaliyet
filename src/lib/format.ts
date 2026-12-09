@@ -1,4 +1,5 @@
 import { MONTH_NAMES } from "./constants";
+import type { ParaBirimi } from "./sube-tipi";
 
 const nf = (min: number, max: number) =>
   new Intl.NumberFormat("tr-TR", { minimumFractionDigits: min, maximumFractionDigits: max });
@@ -51,6 +52,112 @@ export function tlUnit(v: number | null | undefined): string {
   const abs = Math.abs(v);
   const digits = abs >= 10 ? 2 : abs >= 1 ? 3 : 4;
   return `${num(v, digits, 2)}${NBSP}₺`;
+}
+
+// ---------------------------------------------------------------- Para birimine göre biçim (P5)
+
+/**
+ * Bir para biriminin biçimleyicileri (P5; docs/PARA-BICIMI.md). Adlar bugünkü dışa aktarılan biçimleyicilerle aynıdır
+ * (`tl`, `money`, `tl2`, `tlUnit`): bir ekranı para birimine hazırlamak çağrıları değiştirmez, yalnız biçimleyicinin
+ * nereden geldiğini değiştirir (`const { tl, money } = paraBicimi(birim)`, sunucuda `seciliPara()`, istemcide
+ * `useParaBicimi()`).
+ */
+export interface ParaBicimi {
+  /** İstenen para birimi (ISO 4217; tanınmayan değer olduğu gibi, boşsa "") */
+  birim: string;
+  /** Para birimi panelce tanınıyor mu; değilse her biçimleyici "—" yazar */
+  bilinen: boolean;
+  /** Tutarın yanındaki işaret: TRY "₺", KES "KES" (simge yerine kod); tanınmayan birimde boş */
+  simge: string;
+  /** ISO kodu (tanınmayan birimde boş) */
+  kod: string;
+  /** Fiyat ve toplamın ondalık hanesi (TRY 2, KES 0); birim fiyat (`tlUnit`) bundan bağımsız kesirli kalır */
+  kesir: number;
+  /** Tutar, verilen ondalıkla (varsayılan tam); Türk lirası dışında ondalık para biriminin kesrini aşamaz (KES'te hep tam) */
+  tl: (v: number | null | undefined, digits?: number) => string;
+  /** Ödeme tutarı: küsuratlıysa kesirli (TRY 12.500,50 ₺), değilse tam; KES'te hep tam */
+  money: (v: number | null | undefined) => string;
+  /** Küçük tutar (TRY'de 2 ondalık); KES'te tam */
+  tl2: (v: number | null | undefined) => string;
+  /** Çok küçük birim fiyat ve maliyet: 2-4 ondalık, her para biriminde kesirli */
+  tlUnit: (v: number | null | undefined) => string;
+}
+
+/** Bilinmeyen para biriminde tutarın yerine yazılan işaret (eksik değerin "–"sinden ayrı: bu "gösterilemiyor" demek) */
+export const PARA_BILINMIYOR = "—";
+
+/**
+ * Para birimlerinin gösterimi (kod tablosu). Biçim Intl'in para birimi stiline BIRAKILMAZ: ICU sürümüne göre "Ksh" ya da
+ * "KES" yazar. Sayı panelin diliyle (tr-TR) ondalık biçimleyiciden, işaret buradan gelir. Kesir ülke tablosundaki
+ * (src/lib/sube-tipi.ts ULKELER) ile aynı: TRY 2, KES 0 (tests/para-bicimi.test.ts)
+ */
+const PARA_GOSTERIMI: Readonly<Record<ParaBirimi, { simge: string; kesir: number }>> = {
+  TRY: { simge: "₺", kesir: 2 },
+  KES: { simge: "KES", kesir: 0 },
+};
+
+/** Türk lirası: bugünkü işlevlerin KENDİSİ (nesne kimliği eşit; var olan çağrılar ve çıktıları değişmez) */
+const TRY_BICIMI: ParaBicimi = Object.freeze({ birim: "TRY", bilinen: true, simge: "₺", kod: "TRY", kesir: 2, tl, money, tl2, tlUnit });
+
+const bilinmiyor = () => PARA_BILINMIYOR;
+const BILINMEYEN_BICIMLER = new Map<string, ParaBicimi>();
+
+/** Tanınmayan ya da boş para birimi: her tutar "—" (yanlış işaretle tutar gösterilmez; fırlatmaz) */
+function bilinmeyenBicim(birim: string): ParaBicimi {
+  let b = BILINMEYEN_BICIMLER.get(birim);
+  if (!b) {
+    b = Object.freeze({ birim, bilinen: false, simge: "", kod: "", kesir: 0, tl: bilinmiyor, money: bilinmiyor, tl2: bilinmiyor, tlUnit: bilinmiyor });
+    // Tanınmayan değerler sınırsız olabilir (bozuk kayıt): yalnız ilk birkaçı bellekte tutulur
+    if (BILINMEYEN_BICIMLER.size < 16) BILINMEYEN_BICIMLER.set(birim, b);
+  }
+  return b;
+}
+
+/** Türk lirası dışındaki tanınan para birimi: sayı tr-TR ile, işaret sonda bölünmez boşlukla ("5.260 KES") */
+function koduSondaBicim(birim: ParaBirimi): ParaBicimi {
+  const { simge, kesir } = PARA_GOSTERIMI[birim];
+  const bicimTl = (v: number | null | undefined, digits = 0): string => {
+    if (v === null || v === undefined || !Number.isFinite(v)) return "–";
+    const d = Math.min(Math.max(0, digits), kesir);
+    return `${num(v, d, d)}${NBSP}${simge}`;
+  };
+  return Object.freeze({
+    birim,
+    bilinen: true,
+    simge,
+    kod: birim,
+    kesir,
+    tl: bicimTl,
+    money: (v: number | null | undefined) => {
+      if (v === null || v === undefined || !Number.isFinite(v)) return "–";
+      return bicimTl(v, Number.isInteger(Math.round(v * 10 ** kesir) / 10 ** kesir) ? 0 : kesir);
+    },
+    tl2: (v: number | null | undefined) => bicimTl(v, 2),
+    tlUnit: (v: number | null | undefined) => {
+      if (v === null || v === undefined || !Number.isFinite(v)) return "–";
+      const abs = Math.abs(v);
+      const digits = abs >= 10 ? 2 : abs >= 1 ? 3 : 4;
+      return `${num(v, digits, 2)}${NBSP}${simge}`;
+    },
+  });
+}
+
+const BICIMLER = new Map<string, ParaBicimi>([["TRY", TRY_BICIMI]]);
+
+/**
+ * Para biriminin biçimleyicileri. TRY'de bugünkü `tl`, `money`, `tl2`, `tlUnit` işlevlerinin kendisi döner. KES'te sayı
+ * panelin diliyle gruplanır, kesir yok, kod sonda: "5.260 KES"; birim fiyat (`tlUnit`) kesirli kalır. Boş ya da tanınmayan
+ * para birimi fırlatmaz: her tutar "—" (fail-closed; "Tümü" ya da para birimi okunmamış şube için `subeParasi` /
+ * `kapsamParasi` ana para birimini verir, burada varsayılan YOK)
+ */
+export function paraBicimi(birim: string | null | undefined): ParaBicimi {
+  const k = typeof birim === "string" ? birim : "";
+  const hazir = BICIMLER.get(k);
+  if (hazir) return hazir;
+  if (!Object.hasOwn(PARA_GOSTERIMI, k)) return bilinmeyenBicim(k);
+  const b = koduSondaBicim(k as ParaBirimi);
+  BICIMLER.set(k, b);
+  return b;
 }
 
 /** %25,4 */
