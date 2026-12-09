@@ -222,11 +222,11 @@ export async function saveStockExtras(
     const b = z.string().max(20_000).optional().parse(base);
     // Formun gösterdiği şubenin listesi (formCountBranch; sayımla aynı kural)
     const sube = await formCountBranch(zFormBranch.parse(branchId));
-    // Birim fiyat yazar: formun şubesinin para birimi de açık olmalı (P3; kapı seçili kapsama yukarıda bakar)
-    await paraAcikOlmali("/panel/sayim", sube);
     return withBranchScope(sube, async () => {
       const db = getDb();
       const buSube = and(eq(s.stockExtras.month, m), eq(s.stockExtras.branchId, sube));
+      // Birim fiyat yazar: formun şubesinin para birimi de açık olmalı (P3; kapı seçili kapsama yukarıda bakar)
+      await paraAcikOlmali("/panel/sayim", sube);
       const changed = await db.transaction(async (tx) => {
         // Listede olmayanlar da sayımdır (mührün açılışına girer): şubenin defter kilidi, paylaşımlı (saveStockCounts gibi)
         await lockLedgerForCount(tx, [sube]);
