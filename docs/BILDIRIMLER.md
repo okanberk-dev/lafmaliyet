@@ -379,7 +379,7 @@ başka para biriminde verilmiyor. Bu yüzden alıcı grupları yalnız Türk lir
 | --- | --- |
 | Boş (bütün şubeler) | Firmaya giden e-posta; içinde yalnız Türk lirası şubelerinin ve işletme geneli kalemler |
 | Tuzla ve Marina (Türk lirası şubelerinin hepsi) | Firmaya giden e-postada kalır. Kenya şubesi açılınca da ayrı e-postaya düşmez |
-| Yalnız Kenya şubesi | E-posta gitmez. Bildirim günlüğüne (Ödemeler › Son gönderimler) "Sabah özeti gitmedi · adres" satırı yazılır, nedeni "Atlandı: Nairobi (KES) başka para biriminde; sabah özeti o şube için henüz verilmiyor". Günde ve adres başına bir satır, aynı gün yeniden gönderimde yinelenmez. İşlem geçmişine "N adres atlandı" yazılır. Adreslerin hepsi böyleyse sonuç "adres yok" değil, nedenidir |
+| Yalnız Kenya şubesi | E-posta gitmez. Bildirim günlüğüne (Ödemeler › Son gönderimler) "Sabah özeti gitmedi · adres" satırı yazılır, nedeni "Atlandı: Nairobi (KES) başka para biriminde; sabah özeti o şube için henüz verilmiyor". Günde ve adres başına bir satır, aynı gün yeniden gönderimde yinelenmez. İşlem geçmişine "N adres atlandı" yazılır. Adreslerin hepsi böyleyse sonuç "adres yok" değil, nedenidir: "Şimdi gönder" nedeni gösterir, Ayarlar › Günlük işler "gönderilecek bir şey vardı ama etkin bildirim adreslerinin şubeleri başka para biriminde" yazar. Türk lirası şubelerinin kalemleri o gün kimseye gitmediği için iş yine "Kısmen" sayılır (personel adresinin düzeniyle aynı) |
 | Tuzla ve Kenya şubesi | Tuzla'nın e-postasını alır; Kenya payı aynı satırla günlüğe düşer ("Öteki şubelerin e-postası gider") |
 
 Hatırlatıcılar › E-posta bildirimleri'nde böyle bir adresin altında aynı not durur. Kenya şubesi seçiliyken "Önizle"

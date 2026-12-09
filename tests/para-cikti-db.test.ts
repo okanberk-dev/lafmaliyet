@@ -342,7 +342,13 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
       const { runReminderDigest, FOREIGN_ONLY_REASON } = await import("../src/server/notify/digest");
       const bas = o.giden.length;
       const r = await runReminderDigest("manual");
+      // Sabah işinin adımı da (Ayarlar › Günlük işler) "adres yok" demez, nedeni yazar
+      const { digestStep } = await import("../src/lib/job-health");
+      const adim = digestStep(r);
       assert.deepEqual(r, { status: "skipped", reason: FOREIGN_ONLY_REASON, off: "norecipient", paraAtlandi: 1 });
+      assert.equal(adim.code, "norecipient");
+      assert.match(String(adim.error), /şubeleri başka para biriminde; sabah özeti o şubeler için henüz verilmiyor \(1 adres bildirim günlüğünde\)$/);
+      assert.doesNotMatch(String(adim.error), /adresi yok/);
       assert.equal(o.giden.length, bas, "e-posta gitti");
       const log = await atlanan();
       assert.deepEqual(
