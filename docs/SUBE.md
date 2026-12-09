@@ -238,9 +238,12 @@ açılabildiği gün hazırdır.
 | P6'ya kalanlar | Sabah ve haftalık özet e-postası, asistan, MCP, muhasebe paketi: kendi şube listeleri henüz `toplamaSubeleri`'ne geçmedi; kaynakta `// para-kapsamı: P6 (…)` işaretli. Ortak yükleyicilerden okudukları rakamlar (model, kasa satırları) zaten ana para birimini toplar |
 
 Kaynak taraması `tests/para-kapsami.test.ts`: para tablosundan okuyan her sorgu para yardımcısından geçer, tek şubeyi ya da
-kaydı okur ya da gerekçeli `// para-kapsamı:` işareti taşır; toplayan dosyalarda `tillBranches`, satır içi
-`kind === "fiziksel"` süzgeci ve para tablosunu `inArray(branchId)` ile okumak yasak; `branchWhere` para tablosunda
-kullanılmaz. Veritabanında: `tests/para-kapsami-db.test.ts`, `tests/para-kapsami-yok-db.test.ts` ve Kenya altınları
+kaydı okur ya da gerekçeli `// para-kapsamı:` işareti taşır. Kolu boş tek şube koşulu (`scope === ALL_BRANCHES ? undefined
+: eq(…)`, `herkes ? undefined : eq(…)`) tek şube sayılmaz: "Tümü"de koşulsuzdur; şube kimliği listesiyle okuma
+(`inArray(branchId, …)`) her dosyada işaret ister. Toplayan dosyalarda `tillBranches`, satır içi `kind === "fiziksel"`
+süzgeci ve para tablosunu `inArray(branchId)` ile okumak yasak; `branchWhere` (takma adla içe aktarılsa da) para tablosunda
+kullanılmaz. Kasadan çıkan isteğinin olası tekrar araması da isteğin para birimiyledir: Türk lirası isteğinde yabancı
+şubenin satırı, yabancı şubenin isteğinde işletme geneli gider tekrar sayılmaz. Veritabanında: `tests/para-kapsami-db.test.ts`, `tests/para-kapsami-yok-db.test.ts` ve Kenya altınları
 (`tests/para-altin-kenya-*-db.test.ts`).
 
 ### Telefonda üst çubuk
