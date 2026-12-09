@@ -1,0 +1,3833 @@
+{
+ "tuzla": {
+  "months": [
+   "2026-09",
+   "2026-10",
+   "2026-11"
+  ],
+  "current": "2026-11",
+  "branches": [
+   {
+    "id": "tuzla",
+    "name": "Tuzla",
+    "openedOn": null
+   }
+  ],
+  "periods": [
+   {
+    "key": "toplam",
+    "rows": [
+     {
+      "def": {
+       "key": "ciro",
+       "label": "Ciro (KDV dahil)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kasa cirosu: KDV dahil, ödenmez / ikram hariç"
+      },
+      "cells": [
+       {
+        "value": 815518.11,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "acik-gun",
+       "label": "Açık gün",
+       "format": "int",
+       "hint": "Gelir-gider'in açık günü"
+      },
+      "cells": [
+       {
+        "value": 71,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gunluk",
+       "label": "Açık gün başına ciro",
+       "format": "tl",
+       "better": "high",
+       "hint": "Ciro ÷ açık gün"
+      },
+      "cells": [
+       {
+        "value": 11486.170563380281,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "fis",
+       "label": "Fiş sayısı",
+       "format": "int",
+       "better": "high",
+       "hint": "Kasa satırlarındaki fiş (adisyon) sayısı; yazılmayan gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": 1837,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "sepet",
+       "label": "Ortalama sepet",
+       "format": "tl",
+       "better": "high",
+       "hint": "Fişi bilinen günlerin cirosu ÷ fiş sayısı"
+      },
+      "cells": [
+       {
+        "value": 100.06,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kasa-farki",
+       "label": "Kasa farkı",
+       "format": "tl",
+       "better": "zero",
+       "hint": "Kasa raporlarının kasa farkı toplamı (eksik eksi, fazla artı)"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram",
+       "label": "Ödenmez / ikram (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki ödenmez / ikram tutarı, menü fiyatıyla"
+      },
+      "cells": [
+       {
+        "value": 18815,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-oran",
+       "label": "Ödenmez / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Ödenmez / ikram ÷ ciro (KDV dahil)"
+      },
+      "cells": [
+       {
+        "value": 0.023071222783758904,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "indirim",
+       "label": "İndirim (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki indirim toplamı; girilmeyen gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": 11997,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "zayi",
+       "label": "Zayi (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: kayıtlı zayinin malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 192.42,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-maliyet",
+       "label": "İkram (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: ikramın malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ciro-net",
+       "label": "Ciro (KDV hariç)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kâra giren cirosu"
+      },
+      "cells": [
+       {
+        "value": 741224.8,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal",
+       "label": "Mal maliyeti",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider: şubenin satışından reçeteye göre"
+      },
+      "cells": [
+       {
+        "value": 187885.92,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal-oran",
+       "label": "Mal maliyeti / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Mal maliyeti ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.25348034766240957,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik",
+       "label": "İşçilik",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in personel giderleri (işveren maliyeti)"
+      },
+      "cells": [
+       {
+        "value": 494411.39,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik-oran",
+       "label": "İşçilik / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "İşçilik ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.6670194926019745,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gider",
+       "label": "Giderler (mal dahil)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in toplam gideri; işletme geneli giderler şubeye bölünmez"
+      },
+      "cells": [
+       {
+        "value": 916007.74,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar",
+       "label": "Kâr / zarar",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider: ciro (KDV hariç) − giderler"
+      },
+      "cells": [
+       {
+        "value": -174782.94,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar-oran",
+       "label": "Kâr / ciro",
+       "format": "pct",
+       "better": "high",
+       "hint": "Kâr ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": -0.23580287653624107,
+        "best": false
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "2026-11",
+    "rows": [
+     {
+      "def": {
+       "key": "ciro",
+       "label": "Ciro (KDV dahil)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kasa cirosu: KDV dahil, ödenmez / ikram hariç"
+      },
+      "cells": [
+       {
+        "value": 91911.11,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "acik-gun",
+       "label": "Açık gün",
+       "format": "int",
+       "hint": "Gelir-gider'in açık günü"
+      },
+      "cells": [
+       {
+        "value": 25,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gunluk",
+       "label": "Açık gün başına ciro",
+       "format": "tl",
+       "better": "high",
+       "hint": "Ciro ÷ açık gün"
+      },
+      "cells": [
+       {
+        "value": 3676.4444,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "fis",
+       "label": "Fiş sayısı",
+       "format": "int",
+       "better": "high",
+       "hint": "Kasa satırlarındaki fiş (adisyon) sayısı; yazılmayan gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": 1837,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "sepet",
+       "label": "Ortalama sepet",
+       "format": "tl",
+       "better": "high",
+       "hint": "Fişi bilinen günlerin cirosu ÷ fiş sayısı"
+      },
+      "cells": [
+       {
+        "value": 100.06,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kasa-farki",
+       "label": "Kasa farkı",
+       "format": "tl",
+       "better": "zero",
+       "hint": "Kasa raporlarının kasa farkı toplamı (eksik eksi, fazla artı)"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram",
+       "label": "Ödenmez / ikram (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki ödenmez / ikram tutarı, menü fiyatıyla"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-oran",
+       "label": "Ödenmez / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Ödenmez / ikram ÷ ciro (KDV dahil)"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "indirim",
+       "label": "İndirim (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki indirim toplamı; girilmeyen gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "zayi",
+       "label": "Zayi (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: kayıtlı zayinin malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 192.416256,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-maliyet",
+       "label": "İkram (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: ikramın malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ciro-net",
+       "label": "Ciro (KDV hariç)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kâra giren cirosu"
+      },
+      "cells": [
+       {
+        "value": 83555.55454545454,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal",
+       "label": "Mal maliyeti",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider: şubenin satışından reçeteye göre"
+      },
+      "cells": [
+       {
+        "value": 13311.997977600002,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal-oran",
+       "label": "Mal maliyeti / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Mal maliyeti ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.15931912665791986,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik",
+       "label": "İşçilik",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in personel giderleri (işveren maliyeti)"
+      },
+      "cells": [
+       {
+        "value": 175363.30875,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik-oran",
+       "label": "İşçilik / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "İşçilik ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 2.0987630290288086,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gider",
+       "label": "Giderler (mal dahil)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in toplam gideri; işletme geneli giderler şubeye bölünmez"
+      },
+      "cells": [
+       {
+        "value": 267560.6261442667,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar",
+       "label": "Kâr / zarar",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider: ciro (KDV hariç) − giderler"
+      },
+      "cells": [
+       {
+        "value": -184005.07159881215,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar-oran",
+       "label": "Kâr / ciro",
+       "format": "pct",
+       "better": "high",
+       "hint": "Kâr ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": -2.2021883835228775,
+        "best": false
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "2026-10",
+    "rows": [
+     {
+      "def": {
+       "key": "ciro",
+       "label": "Ciro (KDV dahil)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kasa cirosu: KDV dahil, ödenmez / ikram hariç"
+      },
+      "cells": [
+       {
+        "value": 293909,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "acik-gun",
+       "label": "Açık gün",
+       "format": "int",
+       "hint": "Gelir-gider'in açık günü"
+      },
+      "cells": [
+       {
+        "value": 16,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gunluk",
+       "label": "Açık gün başına ciro",
+       "format": "tl",
+       "better": "high",
+       "hint": "Ciro ÷ açık gün"
+      },
+      "cells": [
+       {
+        "value": 18369.3125,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "fis",
+       "label": "Fiş sayısı",
+       "format": "int",
+       "better": "high",
+       "hint": "Kasa satırlarındaki fiş (adisyon) sayısı; yazılmayan gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "sepet",
+       "label": "Ortalama sepet",
+       "format": "tl",
+       "better": "high",
+       "hint": "Fişi bilinen günlerin cirosu ÷ fiş sayısı"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kasa-farki",
+       "label": "Kasa farkı",
+       "format": "tl",
+       "better": "zero",
+       "hint": "Kasa raporlarının kasa farkı toplamı (eksik eksi, fazla artı)"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram",
+       "label": "Ödenmez / ikram (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki ödenmez / ikram tutarı, menü fiyatıyla"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-oran",
+       "label": "Ödenmez / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Ödenmez / ikram ÷ ciro (KDV dahil)"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "indirim",
+       "label": "İndirim (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki indirim toplamı; girilmeyen gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "zayi",
+       "label": "Zayi (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: kayıtlı zayinin malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-maliyet",
+       "label": "İkram (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: ikramın malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ciro-net",
+       "label": "Ciro (KDV hariç)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kâra giren cirosu"
+      },
+      "cells": [
+       {
+        "value": 267190,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal",
+       "label": "Mal maliyeti",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider: şubenin satışından reçeteye göre"
+      },
+      "cells": [
+       {
+        "value": 68086.23290231671,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal-oran",
+       "label": "Mal maliyeti / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Mal maliyeti ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.2548232826914058,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik",
+       "label": "İşçilik",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in personel giderleri (işveren maliyeti)"
+      },
+      "cells": [
+       {
+        "value": 108612.11380645161,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik-oran",
+       "label": "İşçilik / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "İşçilik ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.40649767508683565,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gider",
+       "label": "Giderler (mal dahil)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in toplam gideri; işletme geneli giderler şubeye bölünmez"
+      },
+      "cells": [
+       {
+        "value": 230422.86382489736,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar",
+       "label": "Kâr / zarar",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider: ciro (KDV hariç) − giderler"
+      },
+      "cells": [
+       {
+        "value": 36767.13617510264,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar-oran",
+       "label": "Kâr / ciro",
+       "format": "pct",
+       "better": "high",
+       "hint": "Kâr ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.13760670749317955,
+        "best": false
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "2026-09",
+    "rows": [
+     {
+      "def": {
+       "key": "ciro",
+       "label": "Ciro (KDV dahil)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kasa cirosu: KDV dahil, ödenmez / ikram hariç"
+      },
+      "cells": [
+       {
+        "value": 429698,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "acik-gun",
+       "label": "Açık gün",
+       "format": "int",
+       "hint": "Gelir-gider'in açık günü"
+      },
+      "cells": [
+       {
+        "value": 30,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gunluk",
+       "label": "Açık gün başına ciro",
+       "format": "tl",
+       "better": "high",
+       "hint": "Ciro ÷ açık gün"
+      },
+      "cells": [
+       {
+        "value": 14323.266666666666,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "fis",
+       "label": "Fiş sayısı",
+       "format": "int",
+       "better": "high",
+       "hint": "Kasa satırlarındaki fiş (adisyon) sayısı; yazılmayan gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "sepet",
+       "label": "Ortalama sepet",
+       "format": "tl",
+       "better": "high",
+       "hint": "Fişi bilinen günlerin cirosu ÷ fiş sayısı"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kasa-farki",
+       "label": "Kasa farkı",
+       "format": "tl",
+       "better": "zero",
+       "hint": "Kasa raporlarının kasa farkı toplamı (eksik eksi, fazla artı)"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram",
+       "label": "Ödenmez / ikram (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki ödenmez / ikram tutarı, menü fiyatıyla"
+      },
+      "cells": [
+       {
+        "value": 18815,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-oran",
+       "label": "Ödenmez / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Ödenmez / ikram ÷ ciro (KDV dahil)"
+      },
+      "cells": [
+       {
+        "value": 0.04378656637917793,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "indirim",
+       "label": "İndirim (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki indirim toplamı; girilmeyen gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": 11997,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "zayi",
+       "label": "Zayi (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: kayıtlı zayinin malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-maliyet",
+       "label": "İkram (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: ikramın malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ciro-net",
+       "label": "Ciro (KDV hariç)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kâra giren cirosu"
+      },
+      "cells": [
+       {
+        "value": 390479.2424242424,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal",
+       "label": "Mal maliyeti",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider: şubenin satışından reçeteye göre"
+      },
+      "cells": [
+       {
+        "value": 106487.6924347446,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal-oran",
+       "label": "Mal maliyeti / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Mal maliyeti ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.2727102515709385,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik",
+       "label": "İşçilik",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in personel giderleri (işveren maliyeti)"
+      },
+      "cells": [
+       {
+        "value": 210435.9705,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik-oran",
+       "label": "İşçilik / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "İşçilik ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.5389171757083274,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gider",
+       "label": "Giderler (mal dahil)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in toplam gideri; işletme geneli giderler şubeye bölünmez"
+      },
+      "cells": [
+       {
+        "value": 418024.2501347446,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar",
+       "label": "Kâr / zarar",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider: ciro (KDV hariç) − giderler"
+      },
+      "cells": [
+       {
+        "value": -27545.00771050225,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar-oran",
+       "label": "Kâr / ciro",
+       "format": "pct",
+       "better": "high",
+       "hint": "Kâr ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": -0.07054154156695361,
+        "best": false
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "only": "Tuzla"
+ },
+ "marina": {
+  "months": [
+   "2026-09",
+   "2026-10",
+   "2026-11"
+  ],
+  "current": "2026-11",
+  "branches": [
+   {
+    "id": "marina",
+    "name": "Marina",
+    "openedOn": null
+   }
+  ],
+  "periods": [
+   {
+    "key": "toplam",
+    "rows": [
+     {
+      "def": {
+       "key": "ciro",
+       "label": "Ciro (KDV dahil)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kasa cirosu: KDV dahil, ödenmez / ikram hariç"
+      },
+      "cells": [
+       {
+        "value": 23567,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "acik-gun",
+       "label": "Açık gün",
+       "format": "int",
+       "hint": "Gelir-gider'in açık günü"
+      },
+      "cells": [
+       {
+        "value": 38,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gunluk",
+       "label": "Açık gün başına ciro",
+       "format": "tl",
+       "better": "high",
+       "hint": "Ciro ÷ açık gün"
+      },
+      "cells": [
+       {
+        "value": 620.1842105263158,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "fis",
+       "label": "Fiş sayısı",
+       "format": "int",
+       "better": "high",
+       "hint": "Kasa satırlarındaki fiş (adisyon) sayısı; yazılmayan gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": 79,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "sepet",
+       "label": "Ortalama sepet",
+       "format": "tl",
+       "better": "high",
+       "hint": "Fişi bilinen günlerin cirosu ÷ fiş sayısı"
+      },
+      "cells": [
+       {
+        "value": 54.43,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kasa-farki",
+       "label": "Kasa farkı",
+       "format": "tl",
+       "better": "zero",
+       "hint": "Kasa raporlarının kasa farkı toplamı (eksik eksi, fazla artı)"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram",
+       "label": "Ödenmez / ikram (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki ödenmez / ikram tutarı, menü fiyatıyla"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-oran",
+       "label": "Ödenmez / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Ödenmez / ikram ÷ ciro (KDV dahil)"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "indirim",
+       "label": "İndirim (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki indirim toplamı; girilmeyen gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "zayi",
+       "label": "Zayi (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: kayıtlı zayinin malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 42.68,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-maliyet",
+       "label": "İkram (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: ikramın malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ciro-net",
+       "label": "Ciro (KDV hariç)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kâra giren cirosu"
+      },
+      "cells": [
+       {
+        "value": 21424.55,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal",
+       "label": "Mal maliyeti",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider: şubenin satışından reçeteye göre"
+      },
+      "cells": [
+       {
+        "value": 1391.01,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal-oran",
+       "label": "Mal maliyeti / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Mal maliyeti ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.06492598444308048,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik",
+       "label": "İşçilik",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in personel giderleri (işveren maliyeti)"
+      },
+      "cells": [
+       {
+        "value": 53564.71,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik-oran",
+       "label": "İşçilik / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "İşçilik ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 2.5001556625460046,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gider",
+       "label": "Giderler (mal dahil)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in toplam gideri; işletme geneli giderler şubeye bölünmez"
+      },
+      "cells": [
+       {
+        "value": 74049.08,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar",
+       "label": "Kâr / zarar",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider: ciro (KDV hariç) − giderler"
+      },
+      "cells": [
+       {
+        "value": -52624.54,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar-oran",
+       "label": "Kâr / ciro",
+       "format": "pct",
+       "better": "high",
+       "hint": "Kâr ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": -2.4562728272005714,
+        "best": false
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "2026-11",
+    "rows": [
+     {
+      "def": {
+       "key": "ciro",
+       "label": "Ciro (KDV dahil)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kasa cirosu: KDV dahil, ödenmez / ikram hariç"
+      },
+      "cells": [
+       {
+        "value": 12345,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "acik-gun",
+       "label": "Açık gün",
+       "format": "int",
+       "hint": "Gelir-gider'in açık günü"
+      },
+      "cells": [
+       {
+        "value": 20,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gunluk",
+       "label": "Açık gün başına ciro",
+       "format": "tl",
+       "better": "high",
+       "hint": "Ciro ÷ açık gün"
+      },
+      "cells": [
+       {
+        "value": 617.25,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "fis",
+       "label": "Fiş sayısı",
+       "format": "int",
+       "better": "high",
+       "hint": "Kasa satırlarındaki fiş (adisyon) sayısı; yazılmayan gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": 79,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "sepet",
+       "label": "Ortalama sepet",
+       "format": "tl",
+       "better": "high",
+       "hint": "Fişi bilinen günlerin cirosu ÷ fiş sayısı"
+      },
+      "cells": [
+       {
+        "value": 54.43,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kasa-farki",
+       "label": "Kasa farkı",
+       "format": "tl",
+       "better": "zero",
+       "hint": "Kasa raporlarının kasa farkı toplamı (eksik eksi, fazla artı)"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram",
+       "label": "Ödenmez / ikram (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki ödenmez / ikram tutarı, menü fiyatıyla"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-oran",
+       "label": "Ödenmez / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Ödenmez / ikram ÷ ciro (KDV dahil)"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "indirim",
+       "label": "İndirim (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki indirim toplamı; girilmeyen gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "zayi",
+       "label": "Zayi (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: kayıtlı zayinin malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 42.67675200000001,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-maliyet",
+       "label": "İkram (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: ikramın malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ciro-net",
+       "label": "Ciro (KDV hariç)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kâra giren cirosu"
+      },
+      "cells": [
+       {
+        "value": 11222.727272727272,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal",
+       "label": "Mal maliyeti",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider: şubenin satışından reçeteye göre"
+      },
+      "cells": [
+       {
+        "value": 149.36863200000002,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal-oran",
+       "label": "Mal maliyeti / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Mal maliyeti ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.013309477132442286,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik",
+       "label": "İşçilik",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in personel giderleri (işveren maliyeti)"
+      },
+      "cells": [
+       {
+        "value": 28629.41176470588,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik-oran",
+       "label": "İşçilik / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "İşçilik ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 2.5510208943844854,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gider",
+       "label": "Giderler (mal dahil)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in toplam gideri; işletme geneli giderler şubeye bölünmez"
+      },
+      "cells": [
+       {
+        "value": 38922.321884205885,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar",
+       "label": "Kâr / zarar",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider: ciro (KDV hariç) − giderler"
+      },
+      "cells": [
+       {
+        "value": -27699.594611478613,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar-oran",
+       "label": "Kâr / ciro",
+       "format": "pct",
+       "better": "high",
+       "hint": "Kâr ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": -2.468169629212351,
+        "best": false
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "2026-10",
+    "rows": [
+     {
+      "def": {
+       "key": "ciro",
+       "label": "Ciro (KDV dahil)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kasa cirosu: KDV dahil, ödenmez / ikram hariç"
+      },
+      "cells": [
+       {
+        "value": 11222,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "acik-gun",
+       "label": "Açık gün",
+       "format": "int",
+       "hint": "Gelir-gider'in açık günü"
+      },
+      "cells": [
+       {
+        "value": 18,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gunluk",
+       "label": "Açık gün başına ciro",
+       "format": "tl",
+       "better": "high",
+       "hint": "Ciro ÷ açık gün"
+      },
+      "cells": [
+       {
+        "value": 623.4444444444445,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "fis",
+       "label": "Fiş sayısı",
+       "format": "int",
+       "better": "high",
+       "hint": "Kasa satırlarındaki fiş (adisyon) sayısı; yazılmayan gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "sepet",
+       "label": "Ortalama sepet",
+       "format": "tl",
+       "better": "high",
+       "hint": "Fişi bilinen günlerin cirosu ÷ fiş sayısı"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kasa-farki",
+       "label": "Kasa farkı",
+       "format": "tl",
+       "better": "zero",
+       "hint": "Kasa raporlarının kasa farkı toplamı (eksik eksi, fazla artı)"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram",
+       "label": "Ödenmez / ikram (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki ödenmez / ikram tutarı, menü fiyatıyla"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-oran",
+       "label": "Ödenmez / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Ödenmez / ikram ÷ ciro (KDV dahil)"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "indirim",
+       "label": "İndirim (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki indirim toplamı; girilmeyen gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "zayi",
+       "label": "Zayi (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: kayıtlı zayinin malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-maliyet",
+       "label": "İkram (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: ikramın malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ciro-net",
+       "label": "Ciro (KDV hariç)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kâra giren cirosu"
+      },
+      "cells": [
+       {
+        "value": 10201.81818181818,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal",
+       "label": "Mal maliyeti",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider: şubenin satışından reçeteye göre"
+      },
+      "cells": [
+       {
+        "value": 1241.6405839288889,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal-oran",
+       "label": "Mal maliyeti / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Mal maliyeti ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.12170777422222225,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik",
+       "label": "İşçilik",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in personel giderleri (işveren maliyeti)"
+      },
+      "cells": [
+       {
+        "value": 24935.29411764706,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik-oran",
+       "label": "İşçilik / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "İşçilik ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 2.4442009917494003,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gider",
+       "label": "Giderler (mal dahil)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in toplam gideri; işletme geneli giderler şubeye bölünmez"
+      },
+      "cells": [
+       {
+        "value": 35126.76292093079,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar",
+       "label": "Kâr / zarar",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider: ciro (KDV hariç) − giderler"
+      },
+      "cells": [
+       {
+        "value": -24924.944739112612,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar-oran",
+       "label": "Kâr / ciro",
+       "format": "pct",
+       "better": "high",
+       "hint": "Kâr ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": -2.443186527626437,
+        "best": false
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "2026-09",
+    "rows": [
+     {
+      "def": {
+       "key": "ciro",
+       "label": "Ciro (KDV dahil)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kasa cirosu: KDV dahil, ödenmez / ikram hariç"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "acik-gun",
+       "label": "Açık gün",
+       "format": "int",
+       "hint": "Gelir-gider'in açık günü"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gunluk",
+       "label": "Açık gün başına ciro",
+       "format": "tl",
+       "better": "high",
+       "hint": "Ciro ÷ açık gün"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "fis",
+       "label": "Fiş sayısı",
+       "format": "int",
+       "better": "high",
+       "hint": "Kasa satırlarındaki fiş (adisyon) sayısı; yazılmayan gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "sepet",
+       "label": "Ortalama sepet",
+       "format": "tl",
+       "better": "high",
+       "hint": "Fişi bilinen günlerin cirosu ÷ fiş sayısı"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kasa-farki",
+       "label": "Kasa farkı",
+       "format": "tl",
+       "better": "zero",
+       "hint": "Kasa raporlarının kasa farkı toplamı (eksik eksi, fazla artı)"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram",
+       "label": "Ödenmez / ikram (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki ödenmez / ikram tutarı, menü fiyatıyla"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-oran",
+       "label": "Ödenmez / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Ödenmez / ikram ÷ ciro (KDV dahil)"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "indirim",
+       "label": "İndirim (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki indirim toplamı; girilmeyen gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "zayi",
+       "label": "Zayi (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: kayıtlı zayinin malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-maliyet",
+       "label": "İkram (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: ikramın malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ciro-net",
+       "label": "Ciro (KDV hariç)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kâra giren cirosu"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal",
+       "label": "Mal maliyeti",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider: şubenin satışından reçeteye göre"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal-oran",
+       "label": "Mal maliyeti / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Mal maliyeti ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik",
+       "label": "İşçilik",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in personel giderleri (işveren maliyeti)"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik-oran",
+       "label": "İşçilik / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "İşçilik ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gider",
+       "label": "Giderler (mal dahil)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in toplam gideri; işletme geneli giderler şubeye bölünmez"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar",
+       "label": "Kâr / zarar",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider: ciro (KDV hariç) − giderler"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar-oran",
+       "label": "Kâr / ciro",
+       "format": "pct",
+       "better": "high",
+       "hint": "Kâr ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "only": "Marina"
+ },
+ "hepsi": {
+  "months": [
+   "2026-09",
+   "2026-10",
+   "2026-11"
+  ],
+  "current": "2026-11",
+  "branches": [
+   {
+    "id": "tuzla",
+    "name": "Tuzla",
+    "openedOn": null
+   },
+   {
+    "id": "marina",
+    "name": "Marina",
+    "openedOn": null
+   }
+  ],
+  "periods": [
+   {
+    "key": "toplam",
+    "rows": [
+     {
+      "def": {
+       "key": "ciro",
+       "label": "Ciro (KDV dahil)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kasa cirosu: KDV dahil, ödenmez / ikram hariç"
+      },
+      "cells": [
+       {
+        "value": 815518.11,
+        "best": true
+       },
+       {
+        "value": 23567,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "acik-gun",
+       "label": "Açık gün",
+       "format": "int",
+       "hint": "Gelir-gider'in açık günü"
+      },
+      "cells": [
+       {
+        "value": 71,
+        "best": false
+       },
+       {
+        "value": 38,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gunluk",
+       "label": "Açık gün başına ciro",
+       "format": "tl",
+       "better": "high",
+       "hint": "Ciro ÷ açık gün"
+      },
+      "cells": [
+       {
+        "value": 11486.170563380281,
+        "best": true
+       },
+       {
+        "value": 620.1842105263158,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "fis",
+       "label": "Fiş sayısı",
+       "format": "int",
+       "better": "high",
+       "hint": "Kasa satırlarındaki fiş (adisyon) sayısı; yazılmayan gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": 1837,
+        "best": true
+       },
+       {
+        "value": 79,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "sepet",
+       "label": "Ortalama sepet",
+       "format": "tl",
+       "better": "high",
+       "hint": "Fişi bilinen günlerin cirosu ÷ fiş sayısı"
+      },
+      "cells": [
+       {
+        "value": 100.06,
+        "best": true
+       },
+       {
+        "value": 54.43,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kasa-farki",
+       "label": "Kasa farkı",
+       "format": "tl",
+       "better": "zero",
+       "hint": "Kasa raporlarının kasa farkı toplamı (eksik eksi, fazla artı)"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       },
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram",
+       "label": "Ödenmez / ikram (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki ödenmez / ikram tutarı, menü fiyatıyla"
+      },
+      "cells": [
+       {
+        "value": 18815,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-oran",
+       "label": "Ödenmez / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Ödenmez / ikram ÷ ciro (KDV dahil)"
+      },
+      "cells": [
+       {
+        "value": 0.023071222783758904,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "indirim",
+       "label": "İndirim (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki indirim toplamı; girilmeyen gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": 11997,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "zayi",
+       "label": "Zayi (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: kayıtlı zayinin malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 192.42,
+        "best": false
+       },
+       {
+        "value": 42.68,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-maliyet",
+       "label": "İkram (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: ikramın malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       },
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ciro-net",
+       "label": "Ciro (KDV hariç)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kâra giren cirosu"
+      },
+      "cells": [
+       {
+        "value": 741224.8,
+        "best": true
+       },
+       {
+        "value": 21424.55,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal",
+       "label": "Mal maliyeti",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider: şubenin satışından reçeteye göre"
+      },
+      "cells": [
+       {
+        "value": 187885.92,
+        "best": false
+       },
+       {
+        "value": 1391.01,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal-oran",
+       "label": "Mal maliyeti / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Mal maliyeti ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.25348034766240957,
+        "best": false
+       },
+       {
+        "value": 0.06492598444308048,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik",
+       "label": "İşçilik",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in personel giderleri (işveren maliyeti)"
+      },
+      "cells": [
+       {
+        "value": 494411.39,
+        "best": false
+       },
+       {
+        "value": 53564.71,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik-oran",
+       "label": "İşçilik / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "İşçilik ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.6670194926019745,
+        "best": true
+       },
+       {
+        "value": 2.5001556625460046,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gider",
+       "label": "Giderler (mal dahil)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in toplam gideri; işletme geneli giderler şubeye bölünmez"
+      },
+      "cells": [
+       {
+        "value": 916007.74,
+        "best": false
+       },
+       {
+        "value": 74049.08,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar",
+       "label": "Kâr / zarar",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider: ciro (KDV hariç) − giderler"
+      },
+      "cells": [
+       {
+        "value": -174782.94,
+        "best": false
+       },
+       {
+        "value": -52624.54,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar-oran",
+       "label": "Kâr / ciro",
+       "format": "pct",
+       "better": "high",
+       "hint": "Kâr ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": -0.23580287653624107,
+        "best": true
+       },
+       {
+        "value": -2.4562728272005714,
+        "best": false
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "2026-11",
+    "rows": [
+     {
+      "def": {
+       "key": "ciro",
+       "label": "Ciro (KDV dahil)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kasa cirosu: KDV dahil, ödenmez / ikram hariç"
+      },
+      "cells": [
+       {
+        "value": 91911.11,
+        "best": true
+       },
+       {
+        "value": 12345,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "acik-gun",
+       "label": "Açık gün",
+       "format": "int",
+       "hint": "Gelir-gider'in açık günü"
+      },
+      "cells": [
+       {
+        "value": 25,
+        "best": false
+       },
+       {
+        "value": 20,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gunluk",
+       "label": "Açık gün başına ciro",
+       "format": "tl",
+       "better": "high",
+       "hint": "Ciro ÷ açık gün"
+      },
+      "cells": [
+       {
+        "value": 3676.4444,
+        "best": true
+       },
+       {
+        "value": 617.25,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "fis",
+       "label": "Fiş sayısı",
+       "format": "int",
+       "better": "high",
+       "hint": "Kasa satırlarındaki fiş (adisyon) sayısı; yazılmayan gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": 1837,
+        "best": true
+       },
+       {
+        "value": 79,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "sepet",
+       "label": "Ortalama sepet",
+       "format": "tl",
+       "better": "high",
+       "hint": "Fişi bilinen günlerin cirosu ÷ fiş sayısı"
+      },
+      "cells": [
+       {
+        "value": 100.06,
+        "best": true
+       },
+       {
+        "value": 54.43,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kasa-farki",
+       "label": "Kasa farkı",
+       "format": "tl",
+       "better": "zero",
+       "hint": "Kasa raporlarının kasa farkı toplamı (eksik eksi, fazla artı)"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       },
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram",
+       "label": "Ödenmez / ikram (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki ödenmez / ikram tutarı, menü fiyatıyla"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-oran",
+       "label": "Ödenmez / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Ödenmez / ikram ÷ ciro (KDV dahil)"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "indirim",
+       "label": "İndirim (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki indirim toplamı; girilmeyen gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "zayi",
+       "label": "Zayi (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: kayıtlı zayinin malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 192.416256,
+        "best": false
+       },
+       {
+        "value": 42.67675200000001,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-maliyet",
+       "label": "İkram (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: ikramın malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       },
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ciro-net",
+       "label": "Ciro (KDV hariç)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kâra giren cirosu"
+      },
+      "cells": [
+       {
+        "value": 83555.55454545454,
+        "best": true
+       },
+       {
+        "value": 11222.727272727272,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal",
+       "label": "Mal maliyeti",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider: şubenin satışından reçeteye göre"
+      },
+      "cells": [
+       {
+        "value": 13311.997977600002,
+        "best": false
+       },
+       {
+        "value": 149.36863200000002,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal-oran",
+       "label": "Mal maliyeti / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Mal maliyeti ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.15931912665791986,
+        "best": false
+       },
+       {
+        "value": 0.013309477132442286,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik",
+       "label": "İşçilik",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in personel giderleri (işveren maliyeti)"
+      },
+      "cells": [
+       {
+        "value": 175363.30875,
+        "best": false
+       },
+       {
+        "value": 28629.41176470588,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik-oran",
+       "label": "İşçilik / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "İşçilik ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 2.0987630290288086,
+        "best": true
+       },
+       {
+        "value": 2.5510208943844854,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gider",
+       "label": "Giderler (mal dahil)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in toplam gideri; işletme geneli giderler şubeye bölünmez"
+      },
+      "cells": [
+       {
+        "value": 267560.6261442667,
+        "best": false
+       },
+       {
+        "value": 38922.321884205885,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar",
+       "label": "Kâr / zarar",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider: ciro (KDV hariç) − giderler"
+      },
+      "cells": [
+       {
+        "value": -184005.07159881215,
+        "best": false
+       },
+       {
+        "value": -27699.594611478613,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar-oran",
+       "label": "Kâr / ciro",
+       "format": "pct",
+       "better": "high",
+       "hint": "Kâr ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": -2.2021883835228775,
+        "best": true
+       },
+       {
+        "value": -2.468169629212351,
+        "best": false
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "2026-10",
+    "rows": [
+     {
+      "def": {
+       "key": "ciro",
+       "label": "Ciro (KDV dahil)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kasa cirosu: KDV dahil, ödenmez / ikram hariç"
+      },
+      "cells": [
+       {
+        "value": 293909,
+        "best": true
+       },
+       {
+        "value": 11222,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "acik-gun",
+       "label": "Açık gün",
+       "format": "int",
+       "hint": "Gelir-gider'in açık günü"
+      },
+      "cells": [
+       {
+        "value": 16,
+        "best": false
+       },
+       {
+        "value": 18,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gunluk",
+       "label": "Açık gün başına ciro",
+       "format": "tl",
+       "better": "high",
+       "hint": "Ciro ÷ açık gün"
+      },
+      "cells": [
+       {
+        "value": 18369.3125,
+        "best": true
+       },
+       {
+        "value": 623.4444444444445,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "fis",
+       "label": "Fiş sayısı",
+       "format": "int",
+       "better": "high",
+       "hint": "Kasa satırlarındaki fiş (adisyon) sayısı; yazılmayan gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "sepet",
+       "label": "Ortalama sepet",
+       "format": "tl",
+       "better": "high",
+       "hint": "Fişi bilinen günlerin cirosu ÷ fiş sayısı"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kasa-farki",
+       "label": "Kasa farkı",
+       "format": "tl",
+       "better": "zero",
+       "hint": "Kasa raporlarının kasa farkı toplamı (eksik eksi, fazla artı)"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram",
+       "label": "Ödenmez / ikram (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki ödenmez / ikram tutarı, menü fiyatıyla"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-oran",
+       "label": "Ödenmez / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Ödenmez / ikram ÷ ciro (KDV dahil)"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "indirim",
+       "label": "İndirim (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki indirim toplamı; girilmeyen gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "zayi",
+       "label": "Zayi (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: kayıtlı zayinin malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       },
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-maliyet",
+       "label": "İkram (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: ikramın malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       },
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ciro-net",
+       "label": "Ciro (KDV hariç)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kâra giren cirosu"
+      },
+      "cells": [
+       {
+        "value": 267190,
+        "best": true
+       },
+       {
+        "value": 10201.81818181818,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal",
+       "label": "Mal maliyeti",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider: şubenin satışından reçeteye göre"
+      },
+      "cells": [
+       {
+        "value": 68086.23290231671,
+        "best": false
+       },
+       {
+        "value": 1241.6405839288889,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal-oran",
+       "label": "Mal maliyeti / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Mal maliyeti ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.2548232826914058,
+        "best": false
+       },
+       {
+        "value": 0.12170777422222225,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik",
+       "label": "İşçilik",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in personel giderleri (işveren maliyeti)"
+      },
+      "cells": [
+       {
+        "value": 108612.11380645161,
+        "best": false
+       },
+       {
+        "value": 24935.29411764706,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik-oran",
+       "label": "İşçilik / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "İşçilik ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.40649767508683565,
+        "best": true
+       },
+       {
+        "value": 2.4442009917494003,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gider",
+       "label": "Giderler (mal dahil)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in toplam gideri; işletme geneli giderler şubeye bölünmez"
+      },
+      "cells": [
+       {
+        "value": 230422.86382489736,
+        "best": false
+       },
+       {
+        "value": 35126.76292093079,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar",
+       "label": "Kâr / zarar",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider: ciro (KDV hariç) − giderler"
+      },
+      "cells": [
+       {
+        "value": 36767.13617510264,
+        "best": true
+       },
+       {
+        "value": -24924.944739112612,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar-oran",
+       "label": "Kâr / ciro",
+       "format": "pct",
+       "better": "high",
+       "hint": "Kâr ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.13760670749317955,
+        "best": true
+       },
+       {
+        "value": -2.443186527626437,
+        "best": false
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "key": "2026-09",
+    "rows": [
+     {
+      "def": {
+       "key": "ciro",
+       "label": "Ciro (KDV dahil)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kasa cirosu: KDV dahil, ödenmez / ikram hariç"
+      },
+      "cells": [
+       {
+        "value": 429698,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "acik-gun",
+       "label": "Açık gün",
+       "format": "int",
+       "hint": "Gelir-gider'in açık günü"
+      },
+      "cells": [
+       {
+        "value": 30,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gunluk",
+       "label": "Açık gün başına ciro",
+       "format": "tl",
+       "better": "high",
+       "hint": "Ciro ÷ açık gün"
+      },
+      "cells": [
+       {
+        "value": 14323.266666666666,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "fis",
+       "label": "Fiş sayısı",
+       "format": "int",
+       "better": "high",
+       "hint": "Kasa satırlarındaki fiş (adisyon) sayısı; yazılmayan gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "sepet",
+       "label": "Ortalama sepet",
+       "format": "tl",
+       "better": "high",
+       "hint": "Fişi bilinen günlerin cirosu ÷ fiş sayısı"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kasa-farki",
+       "label": "Kasa farkı",
+       "format": "tl",
+       "better": "zero",
+       "hint": "Kasa raporlarının kasa farkı toplamı (eksik eksi, fazla artı)"
+      },
+      "cells": [
+       {
+        "value": null,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram",
+       "label": "Ödenmez / ikram (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki ödenmez / ikram tutarı, menü fiyatıyla"
+      },
+      "cells": [
+       {
+        "value": 18815,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-oran",
+       "label": "Ödenmez / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Ödenmez / ikram ÷ ciro (KDV dahil)"
+      },
+      "cells": [
+       {
+        "value": 0.04378656637917793,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "indirim",
+       "label": "İndirim (Z)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Z'deki indirim toplamı; girilmeyen gün sayılmaz"
+      },
+      "cells": [
+       {
+        "value": 11997,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "zayi",
+       "label": "Zayi (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: kayıtlı zayinin malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       },
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ikram-maliyet",
+       "label": "İkram (malzeme maliyeti)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Zayi & ikram'ın ay özeti: ikramın malzeme maliyeti, KDV hariç"
+      },
+      "cells": [
+       {
+        "value": 0,
+        "best": false
+       },
+       {
+        "value": 0,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "ciro-net",
+       "label": "Ciro (KDV hariç)",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider'in kâra giren cirosu"
+      },
+      "cells": [
+       {
+        "value": 390479.2424242424,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal",
+       "label": "Mal maliyeti",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider: şubenin satışından reçeteye göre"
+      },
+      "cells": [
+       {
+        "value": 106487.6924347446,
+        "best": false
+       },
+       {
+        "value": 0,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "mal-oran",
+       "label": "Mal maliyeti / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "Mal maliyeti ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.2727102515709385,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik",
+       "label": "İşçilik",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in personel giderleri (işveren maliyeti)"
+      },
+      "cells": [
+       {
+        "value": 210435.9705,
+        "best": false
+       },
+       {
+        "value": 0,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "iscilik-oran",
+       "label": "İşçilik / ciro",
+       "format": "pct",
+       "better": "low",
+       "hint": "İşçilik ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": 0.5389171757083274,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "gider",
+       "label": "Giderler (mal dahil)",
+       "format": "tl",
+       "better": "low",
+       "hint": "Gelir-gider'in toplam gideri; işletme geneli giderler şubeye bölünmez"
+      },
+      "cells": [
+       {
+        "value": 418024.2501347446,
+        "best": false
+       },
+       {
+        "value": 0,
+        "best": true
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar",
+       "label": "Kâr / zarar",
+       "format": "tl",
+       "better": "high",
+       "hint": "Gelir-gider: ciro (KDV hariç) − giderler"
+      },
+      "cells": [
+       {
+        "value": -27545.00771050225,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     },
+     {
+      "def": {
+       "key": "kar-oran",
+       "label": "Kâr / ciro",
+       "format": "pct",
+       "better": "high",
+       "hint": "Kâr ÷ ciro (KDV hariç)"
+      },
+      "cells": [
+       {
+        "value": -0.07054154156695361,
+        "best": false
+       },
+       {
+        "value": null,
+        "best": false
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "only": null
+ }
+}

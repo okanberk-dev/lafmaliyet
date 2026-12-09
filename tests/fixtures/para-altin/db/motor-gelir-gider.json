@@ -1,0 +1,2785 @@
+{
+ "tuzla": [
+  {
+   "ay": "2026-09",
+   "ciro": 429698,
+   "netCiro": 390479.2424242424,
+   "toplamNetCiro": 390479.2424242424,
+   "hizmetCirosu": 2050,
+   "gider": 418024.2501347446,
+   "malMaliyeti": 106487.6924347446,
+   "alinan": 0,
+   "kar": -27545.00771050225,
+   "bolumler": {
+    "personel": 210435.9705,
+    "faturalar": 0,
+    "kira": 91905.05,
+    "genel": 0,
+    "komisyon": 9195.5372
+   },
+   "subeKirilimi": {
+    "tuzla": 302341.0205
+   },
+   "isletmeGeneli": {
+    "toplam": 0,
+    "parcalar": [],
+    "gizli": true
+   },
+   "posNet": {
+    "net": 390479.2424242424,
+    "vat": 39218.75757575763,
+    "byDay": false
+   },
+   "hucreler": [
+    [
+     "manual:diger_mal",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:1",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "stock:opening",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "info": "Tuzla seçili: stok devri işletme genelinde, şubeye bölünmez. Şubenin mal maliyeti satışından reçeteye göre."
+     }
+    ],
+    [
+     "stock:closing",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "info": "Tuzla seçili: stok devri işletme genelinde, şubeye bölünmez. Şubenin mal maliyeti satışından reçeteye göre."
+     }
+    ],
+    [
+     "stock:purchased",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false,
+      "info": "Bilgi: şubeye seçilmiş mal faturaları (İşletme geneli faturalar Tümü'de); mal maliyetine girmez (şubenin mal maliyeti reçeteden)."
+     }
+    ],
+    [
+     "personnel:net",
+     {
+      "value": 151907.07,
+      "computed": 151907.07,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "personnel:employer",
+     {
+      "value": 58528.90049999999,
+      "computed": 58528.90049999999,
+      "overridden": false,
+      "note": null,
+      "info": "Bu ay: çalışanların SGK + işsizlik kesintisi 26.807 ₺, işveren SGK + işsizlik 31.722 ₺, yemek / yol / prim 0 ₺."
+     }
+    ],
+    [
+     "fixed:18",
+     {
+      "value": 91905.05,
+      "computed": 91905.05,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:personel_extra",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:su",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:dogalgaz",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:ciro_kirasi",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:sigorta",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:harici",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:diger",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:2",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:3",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:4",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "commission:pos",
+     {
+      "value": 9195.5372,
+      "computed": 9195.5372,
+      "overridden": false,
+      "note": null,
+      "info": "Kartlı satış oranı %85,6 (Ayarlar; bu ay kasa raporu yok, yemek kartı payı ayrılamadı)."
+     }
+    ]
+   ]
+  },
+  {
+   "ay": "2026-10",
+   "ciro": 293909,
+   "netCiro": 267190,
+   "toplamNetCiro": 267190,
+   "hizmetCirosu": 0,
+   "gider": 230422.86382489736,
+   "malMaliyeti": 68086.23290231671,
+   "alinan": 0,
+   "kar": 36767.13617510264,
+   "bolumler": {
+    "personel": 108612.11380645161,
+    "faturalar": 0,
+    "kira": 47434.86451612903,
+    "genel": 0,
+    "komisyon": 6289.6526
+   },
+   "subeKirilimi": {
+    "tuzla": 156046.97832258063
+   },
+   "isletmeGeneli": {
+    "toplam": 0,
+    "parcalar": [],
+    "gizli": true
+   },
+   "posNet": {
+    "net": 267190,
+    "vat": 26719,
+    "byDay": false
+   },
+   "hucreler": [
+    [
+     "manual:diger_mal",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:1",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "stock:opening",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "info": "Tuzla seçili: stok devri işletme genelinde, şubeye bölünmez. Şubenin mal maliyeti satışından reçeteye göre."
+     }
+    ],
+    [
+     "stock:closing",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "info": "Tuzla seçili: stok devri işletme genelinde, şubeye bölünmez. Şubenin mal maliyeti satışından reçeteye göre."
+     }
+    ],
+    [
+     "stock:purchased",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false,
+      "info": "Bilgi: şubeye seçilmiş mal faturaları (İşletme geneli faturalar Tümü'de); mal maliyetine girmez (şubenin mal maliyeti reçeteden)."
+     }
+    ],
+    [
+     "personnel:net",
+     {
+      "value": 78403.64903225806,
+      "computed": 78403.64903225806,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "personnel:employer",
+     {
+      "value": 30208.46477419354,
+      "computed": 30208.46477419354,
+      "overridden": false,
+      "note": null,
+      "info": "Bu ay (16 / 31 gün): çalışanların SGK + işsizlik kesintisi 13.836 ₺, işveren SGK + işsizlik 16.373 ₺, yemek / yol / prim 0 ₺."
+     }
+    ],
+    [
+     "fixed:18",
+     {
+      "value": 47434.86451612903,
+      "computed": 47434.86451612903,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:personel_extra",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:su",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:dogalgaz",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:ciro_kirasi",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:sigorta",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:harici",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:diger",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:2",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:3",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:4",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "commission:pos",
+     {
+      "value": 6289.6526,
+      "computed": 6289.6526,
+      "overridden": false,
+      "note": null,
+      "info": "Kartlı satış oranı %85,6 (Ayarlar; bu ay kasa raporu yok, yemek kartı payı ayrılamadı)."
+     }
+    ]
+   ]
+  },
+  {
+   "ay": "2026-11",
+   "ciro": 91911.11,
+   "netCiro": 83555.55454545454,
+   "toplamNetCiro": 83555.55454545454,
+   "hizmetCirosu": 0,
+   "gider": 267560.6261442667,
+   "malMaliyeti": 13311.997977600002,
+   "alinan": 276520.3,
+   "kar": -184005.07159881215,
+   "bolumler": {
+    "personel": 175363.30875,
+    "faturalar": 0,
+    "kira": 76587.54166666667,
+    "genel": 0,
+    "komisyon": 2297.77775
+   },
+   "subeKirilimi": {
+    "tuzla": 251950.8504166667
+   },
+   "isletmeGeneli": {
+    "toplam": 0,
+    "parcalar": [],
+    "gizli": true
+   },
+   "posNet": {
+    "net": 83555.55454545454,
+    "vat": 8355.555454545465,
+    "byDay": false
+   },
+   "hucreler": [
+    [
+     "purchase:TZMARK Kahve",
+     {
+      "value": 91926.26,
+      "computed": 91926.26,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:TZMARK Gıda",
+     {
+      "value": 91990,
+      "computed": 91990,
+      "overridden": false
+     }
+    ],
+    [
+     "manual:diger_mal",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:1",
+     {
+      "value": 92604.04,
+      "computed": 92604.04,
+      "overridden": false
+     }
+    ],
+    [
+     "stock:opening",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "info": "Tuzla seçili: stok devri işletme genelinde, şubeye bölünmez. Şubenin mal maliyeti satışından reçeteye göre."
+     }
+    ],
+    [
+     "stock:closing",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "info": "Tuzla seçili: stok devri işletme genelinde, şubeye bölünmez. Şubenin mal maliyeti satışından reçeteye göre."
+     }
+    ],
+    [
+     "stock:purchased",
+     {
+      "value": 276520.3,
+      "computed": 276520.3,
+      "overridden": false,
+      "info": "Bilgi: şubeye seçilmiş mal faturaları (İşletme geneli faturalar Tümü'de); mal maliyetine girmez (şubenin mal maliyeti reçeteden)."
+     }
+    ],
+    [
+     "personnel:net",
+     {
+      "value": 126589.225,
+      "computed": 126589.225,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "personnel:employer",
+     {
+      "value": 48774.08374999999,
+      "computed": 48774.08374999999,
+      "overridden": false,
+      "note": null,
+      "info": "Bu ay (25 / 30 gün): çalışanların SGK + işsizlik kesintisi 22.339 ₺, işveren SGK + işsizlik 26.435 ₺, yemek / yol / prim 0 ₺."
+     }
+    ],
+    [
+     "fixed:18",
+     {
+      "value": 76587.54166666667,
+      "computed": 76587.54166666667,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:personel_extra",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:su",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:dogalgaz",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:ciro_kirasi",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:sigorta",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:harici",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:diger",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:2",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:3",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:4",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "commission:pos",
+     {
+      "value": 2297.77775,
+      "computed": 2297.77775,
+      "overridden": false,
+      "note": null,
+      "info": "Kart payı %100,0: kasa raporlarından kart ÷ Z toplamı."
+     }
+    ]
+   ]
+  }
+ ],
+ "marina": [
+  {
+   "ay": "2026-09",
+   "ciro": null,
+   "netCiro": null,
+   "toplamNetCiro": null,
+   "hizmetCirosu": 0,
+   "gider": 0,
+   "malMaliyeti": 0,
+   "alinan": 0,
+   "kar": 0,
+   "bolumler": {
+    "personel": 0,
+    "faturalar": 0,
+    "kira": 0,
+    "genel": 0,
+    "komisyon": 0
+   },
+   "subeKirilimi": {},
+   "isletmeGeneli": {
+    "toplam": 0,
+    "parcalar": [],
+    "gizli": true
+   },
+   "posNet": null,
+   "hucreler": [
+    [
+     "manual:diger_mal",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:1",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "stock:opening",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "info": "Marina seçili: stok devri işletme genelinde, şubeye bölünmez. Şubenin mal maliyeti satışından reçeteye göre."
+     }
+    ],
+    [
+     "stock:closing",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "info": "Marina seçili: stok devri işletme genelinde, şubeye bölünmez. Şubenin mal maliyeti satışından reçeteye göre."
+     }
+    ],
+    [
+     "stock:purchased",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false,
+      "info": "Bilgi: şubeye seçilmiş mal faturaları (İşletme geneli faturalar Tümü'de); mal maliyetine girmez (şubenin mal maliyeti reçeteden)."
+     }
+    ],
+    [
+     "personnel:net",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "personnel:employer",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false,
+      "note": null,
+      "info": "Bu ay (0 / 30 gün): çalışanların SGK + işsizlik kesintisi 0 ₺, işveren SGK + işsizlik 0 ₺, yemek / yol / prim 0 ₺."
+     }
+    ],
+    [
+     "fixed:17",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:personel_extra",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:su",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:dogalgaz",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:ciro_kirasi",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:sigorta",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:harici",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:diger",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:2",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:3",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:4",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "commission:pos",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false,
+      "note": null,
+      "info": "Kartlı satış oranı %85,6 (Ayarlar; bu ay kasa raporu yok, yemek kartı payı ayrılamadı)."
+     }
+    ]
+   ]
+  },
+  {
+   "ay": "2026-10",
+   "ciro": 11222,
+   "netCiro": 10201.81818181818,
+   "toplamNetCiro": 10201.81818181818,
+   "hizmetCirosu": 0,
+   "gider": 35126.76292093079,
+   "malMaliyeti": 1241.6405839288889,
+   "alinan": 0,
+   "kar": -24924.944739112612,
+   "bolumler": {
+    "personel": 24935.29411764706,
+    "faturalar": 0,
+    "kira": 8709.677419354839,
+    "genel": 0,
+    "komisyon": 240.1508
+   },
+   "subeKirilimi": {
+    "marina": 33644.971537001904
+   },
+   "isletmeGeneli": {
+    "toplam": 0,
+    "parcalar": [],
+    "gizli": true
+   },
+   "posNet": {
+    "net": 10201.81818181818,
+    "vat": 1020.1818181818198,
+    "byDay": false
+   },
+   "hucreler": [
+    [
+     "manual:diger_mal",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:1",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "stock:opening",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "info": "Marina seçili: stok devri işletme genelinde, şubeye bölünmez. Şubenin mal maliyeti satışından reçeteye göre."
+     }
+    ],
+    [
+     "stock:closing",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "info": "Marina seçili: stok devri işletme genelinde, şubeye bölünmez. Şubenin mal maliyeti satışından reçeteye göre."
+     }
+    ],
+    [
+     "stock:purchased",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false,
+      "info": "Bilgi: şubeye seçilmiş mal faturaları (İşletme geneli faturalar Tümü'de); mal maliyetine girmez (şubenin mal maliyeti reçeteden)."
+     }
+    ],
+    [
+     "personnel:net",
+     {
+      "value": 18000,
+      "computed": 18000,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "personnel:employer",
+     {
+      "value": 6935.29411764706,
+      "computed": 6935.29411764706,
+      "overridden": false,
+      "note": null,
+      "info": "Bu ay (18 / 31 gün): çalışanların SGK + işsizlik kesintisi 3.176 ₺, işveren SGK + işsizlik 3.759 ₺, yemek / yol / prim 0 ₺."
+     }
+    ],
+    [
+     "fixed:17",
+     {
+      "value": 8709.677419354839,
+      "computed": 8709.677419354839,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:personel_extra",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:su",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:dogalgaz",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:ciro_kirasi",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:sigorta",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:harici",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:diger",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:2",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:3",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:4",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "commission:pos",
+     {
+      "value": 240.1508,
+      "computed": 240.1508,
+      "overridden": false,
+      "note": null,
+      "info": "Kartlı satış oranı %85,6 (Ayarlar; bu ay kasa raporu yok, yemek kartı payı ayrılamadı)."
+     }
+    ]
+   ]
+  },
+  {
+   "ay": "2026-11",
+   "ciro": 12345,
+   "netCiro": 11222.727272727272,
+   "toplamNetCiro": 11222.727272727272,
+   "hizmetCirosu": 0,
+   "gider": 38922.321884205885,
+   "malMaliyeti": 149.36863200000002,
+   "alinan": 3340,
+   "kar": -27699.594611478613,
+   "bolumler": {
+    "personel": 28629.41176470588,
+    "faturalar": 0,
+    "kira": 10000,
+    "genel": 0,
+    "komisyon": 143.54148750000002
+   },
+   "subeKirilimi": {
+    "marina": 38629.41176470588
+   },
+   "isletmeGeneli": {
+    "toplam": 0,
+    "parcalar": [],
+    "gizli": true
+   },
+   "posNet": {
+    "net": 11222.727272727272,
+    "vat": 1122.272727272728,
+    "byDay": false
+   },
+   "hucreler": [
+    [
+     "purchase:Marina Kahve",
+     {
+      "value": 700,
+      "computed": 700,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Marina Süt AŞ",
+     {
+      "value": 1300,
+      "computed": 1300,
+      "overridden": false
+     }
+    ],
+    [
+     "manual:diger_mal",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:1",
+     {
+      "value": 1340,
+      "computed": 1340,
+      "overridden": false
+     }
+    ],
+    [
+     "stock:opening",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "info": "Marina seçili: stok devri işletme genelinde, şubeye bölünmez. Şubenin mal maliyeti satışından reçeteye göre."
+     }
+    ],
+    [
+     "stock:closing",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "info": "Marina seçili: stok devri işletme genelinde, şubeye bölünmez. Şubenin mal maliyeti satışından reçeteye göre."
+     }
+    ],
+    [
+     "stock:purchased",
+     {
+      "value": 3340,
+      "computed": 3340,
+      "overridden": false,
+      "info": "Bilgi: şubeye seçilmiş mal faturaları (İşletme geneli faturalar Tümü'de); mal maliyetine girmez (şubenin mal maliyeti reçeteden)."
+     }
+    ],
+    [
+     "personnel:net",
+     {
+      "value": 20666.666666666664,
+      "computed": 20666.666666666664,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "personnel:employer",
+     {
+      "value": 7962.745098039217,
+      "computed": 7962.745098039217,
+      "overridden": false,
+      "note": null,
+      "info": "Bu ay (20 / 30 gün): çalışanların SGK + işsizlik kesintisi 3.647 ₺, işveren SGK + işsizlik 4.316 ₺, yemek / yol / prim 0 ₺."
+     }
+    ],
+    [
+     "fixed:17",
+     {
+      "value": 10000,
+      "computed": 10000,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:personel_extra",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:su",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:dogalgaz",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:ciro_kirasi",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:sigorta",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:harici",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:diger",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:2",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:3",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:4",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "commission:pos",
+     {
+      "value": 143.54148750000002,
+      "computed": 143.54148750000002,
+      "overridden": false,
+      "note": null,
+      "info": "Kart payı %46,5: kasa raporlarından kart ÷ Z toplamı (yemek kartı %9,3 hariç)."
+     }
+    ]
+   ]
+  }
+ ],
+ "hepsi": [
+  {
+   "ay": "2026-09",
+   "ciro": 429698,
+   "netCiro": 390479.2424242424,
+   "toplamNetCiro": 390479.2424242424,
+   "hizmetCirosu": 2050,
+   "gider": -29619411.42167256,
+   "malMaliyeti": -30284838.103686288,
+   "alinan": 173982.74000000002,
+   "kar": 30009890.664096802,
+   "bolumler": {
+    "personel": 286280.0881470588,
+    "faturalar": 17500,
+    "kira": 267239.05,
+    "genel": 83961.16666666667,
+    "komisyon": 10446.377200000003
+   },
+   "subeKirilimi": {
+    "marina": 57944.117647058825,
+    "tuzla": 302341.0205
+   },
+   "isletmeGeneli": {
+    "toplam": 295946.00666666677,
+    "parcalar": [
+     {
+      "key": "fixed:1",
+      "label": "Kira",
+      "amount": 160000
+     },
+     {
+      "key": "fixed:2",
+      "label": "Personel yemeği",
+      "amount": 9900
+     },
+     {
+      "key": "fixed:3",
+      "label": "Part-time çalışan",
+      "amount": 13000
+     },
+     {
+      "key": "fixed:4",
+      "label": "Instagram reklamı",
+      "amount": 30000
+     },
+     {
+      "key": "fixed:5",
+      "label": "Influencer",
+      "amount": 50000
+     },
+     {
+      "key": "fixed:6",
+      "label": "Elektrik (ana fatura)",
+      "amount": 12000
+     },
+     {
+      "key": "fixed:7",
+      "label": "Elektrik (Opera yansıtma)",
+      "amount": 2000
+     },
+     {
+      "key": "fixed:8",
+      "label": "Ortak gider avansı (Opera)",
+      "amount": 334
+     },
+     {
+      "key": "fixed:9",
+      "label": "Güvenlik / alarm (Pronet)",
+      "amount": 3500
+     },
+     {
+      "key": "fixed:10",
+      "label": "Muhasebeci",
+      "amount": 10000
+     },
+     {
+      "key": "fixed:11",
+      "label": "İlaçlama (Kılavuz IPM)",
+      "amount": 2500
+     },
+     {
+      "key": "fixed:12",
+      "label": "Paraşüt aboneliği",
+      "amount": 840
+     },
+     {
+      "key": "fixed:13",
+      "label": "ÖKC / yazarkasa entegrasyonu (Token)",
+      "amount": 417
+     },
+     {
+      "key": "fixed:14",
+      "label": "ModPOS / Patron aboneliği",
+      "amount": 4.166666666666667
+     },
+     {
+      "key": "fixed:15",
+      "label": "Spotify (müzik)",
+      "amount": 200
+     },
+     {
+      "key": "commission:Trendyol Go",
+      "label": "Trendyol Go komisyonu",
+      "amount": 1184.78
+     },
+     {
+      "key": "commission:Set Kart",
+      "label": "Set Kart komisyonu",
+      "amount": 39.28
+     },
+     {
+      "key": "commission:Pluxee",
+      "label": "Pluxee komisyonu",
+      "amount": 26.78
+     }
+    ],
+    "gizli": null
+   },
+   "posNet": {
+    "net": 390479.2424242424,
+    "vat": 39218.75757575763,
+    "byDay": false
+   },
+   "hucreler": [
+    [
+     "purchase:Kaldi",
+     {
+      "value": 97755,
+      "computed": 97755,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Erbak Uludağ",
+     {
+      "value": 8834.76,
+      "computed": 8834.76,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Pruva",
+     {
+      "value": 3207.8599999999997,
+      "computed": 3207.8599999999997,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Sibel Akyol",
+     {
+      "value": 9998.4,
+      "computed": 9998.4,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:MT Premium Gıda",
+     {
+      "value": 6840,
+      "computed": 6840,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:AEM Lojistik",
+     {
+      "value": 30288,
+      "computed": 30288,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Ispaş",
+     {
+      "value": 4090.1000000000004,
+      "computed": 4090.1000000000004,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Başak Gıda",
+     {
+      "value": 4158.42,
+      "computed": 4158.42,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Sütaş",
+     {
+      "value": 6221.7,
+      "computed": 6221.7,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Serendi Ambalaj",
+     {
+      "value": 2588.5,
+      "computed": 2588.5,
+      "overridden": false
+     }
+    ],
+    [
+     "manual:diger_mal",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:1",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "stock:opening",
+     {
+      "value": 44592812.92274662,
+      "computed": 44592812.92274662,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "stock:purchased",
+     {
+      "value": 173982.74000000002,
+      "computed": 173982.74000000002,
+      "overridden": false
+     }
+    ],
+    [
+     "stock:closing",
+     {
+      "value": 75051633.76643291,
+      "computed": 75051633.76643291,
+      "overridden": false,
+      "note": null,
+      "info": "Ay sonu sayımı yok: tahmini devir (açılış + alınan − tahmini mal maliyeti). Sayım girilince ya da buraya yazılınca o tutar geçer.",
+      "tag": "tahmini"
+     }
+    ],
+    [
+     "personnel:net",
+     {
+      "value": 182907.07,
+      "computed": 182907.07,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "personnel:employer",
+     {
+      "value": 70473.01814705878,
+      "computed": 70473.01814705878,
+      "overridden": false,
+      "note": null,
+      "info": "Bu ay: çalışanların SGK + işsizlik kesintisi 32.278 ₺, işveren SGK + işsizlik 38.195 ₺, yemek / yol / prim 0 ₺."
+     }
+    ],
+    [
+     "fixed:17",
+     {
+      "value": 15000,
+      "computed": 15000,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:18",
+     {
+      "value": 91905.05,
+      "computed": 91905.05,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:1",
+     {
+      "value": 160000,
+      "computed": 160000,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:2",
+     {
+      "value": 9900,
+      "computed": 9900,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:3",
+     {
+      "value": 13000,
+      "computed": 13000,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:4",
+     {
+      "value": 30000,
+      "computed": 30000,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:5",
+     {
+      "value": 50000,
+      "computed": 50000,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:6",
+     {
+      "value": 12000,
+      "computed": 12000,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:7",
+     {
+      "value": 2000,
+      "computed": 2000,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:8",
+     {
+      "value": 334,
+      "computed": 334,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:9",
+     {
+      "value": 3500,
+      "computed": 3500,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:10",
+     {
+      "value": 10000,
+      "computed": 10000,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:11",
+     {
+      "value": 2500,
+      "computed": 2500,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:12",
+     {
+      "value": 840,
+      "computed": 840,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:13",
+     {
+      "value": 417,
+      "computed": 417,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:14",
+     {
+      "value": 4.166666666666667,
+      "computed": 4.166666666666667,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:15",
+     {
+      "value": 200,
+      "computed": 200,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:16",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:personel_extra",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:su",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:dogalgaz",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:ciro_kirasi",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:sigorta",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:harici",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:diger",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:2",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:3",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:4",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "commission:pos",
+     {
+      "value": 9195.5372,
+      "computed": 9195.5372,
+      "overridden": false,
+      "note": null,
+      "info": "Kartlı satış oranı %85,6 (Ayarlar; bu ay kasa raporu yok, yemek kartı payı ayrılamadı)."
+     }
+    ],
+    [
+     "commission:Trendyol Go",
+     {
+      "value": 1184.78,
+      "computed": 1184.78,
+      "overridden": false
+     }
+    ],
+    [
+     "commission:Set Kart",
+     {
+      "value": 39.28,
+      "computed": 39.28,
+      "overridden": false
+     }
+    ],
+    [
+     "commission:Pluxee",
+     {
+      "value": 26.78,
+      "computed": 26.78,
+      "overridden": false
+     }
+    ]
+   ]
+  },
+  {
+   "ay": "2026-10",
+   "ciro": 305131,
+   "netCiro": 277391.8181818182,
+   "toplamNetCiro": 277391.8181818182,
+   "hizmetCirosu": 0,
+   "gider": -19734640.914823648,
+   "malMaliyeti": -20102894.5035671,
+   "alinan": 104006.88,
+   "kar": 20012032.733005464,
+   "bolumler": {
+    "personel": 152842.24663377606,
+    "faturalar": 10161.290322580646,
+    "kira": 149241.70322580644,
+    "genel": 48751.645161290326,
+    "komisyon": 7256.703400000001
+   },
+   "subeKirilimi": {
+    "marina": 33644.971537001904,
+    "tuzla": 156046.97832258063
+   },
+   "isletmeGeneli": {
+    "toplam": 172031.83548387093,
+    "parcalar": [
+     {
+      "key": "fixed:1",
+      "label": "Kira",
+      "amount": 92903.2258064516
+     },
+     {
+      "key": "fixed:2",
+      "label": "Personel yemeği",
+      "amount": 5940
+     },
+     {
+      "key": "fixed:3",
+      "label": "Part-time çalışan",
+      "amount": 7548.387096774193
+     },
+     {
+      "key": "fixed:4",
+      "label": "Instagram reklamı",
+      "amount": 17419.354838709678
+     },
+     {
+      "key": "fixed:5",
+      "label": "Influencer",
+      "amount": 29032.25806451613
+     },
+     {
+      "key": "fixed:6",
+      "label": "Elektrik (ana fatura)",
+      "amount": 6967.741935483871
+     },
+     {
+      "key": "fixed:7",
+      "label": "Elektrik (Opera yansıtma)",
+      "amount": 1161.2903225806451
+     },
+     {
+      "key": "fixed:8",
+      "label": "Ortak gider avansı (Opera)",
+      "amount": 193.93548387096774
+     },
+     {
+      "key": "fixed:9",
+      "label": "Güvenlik / alarm (Pronet)",
+      "amount": 2032.258064516129
+     },
+     {
+      "key": "fixed:10",
+      "label": "Muhasebeci",
+      "amount": 5806.451612903225
+     },
+     {
+      "key": "fixed:11",
+      "label": "İlaçlama (Kılavuz IPM)",
+      "amount": 1451.6129032258063
+     },
+     {
+      "key": "fixed:12",
+      "label": "Paraşüt aboneliği",
+      "amount": 487.741935483871
+     },
+     {
+      "key": "fixed:13",
+      "label": "ÖKC / yazarkasa entegrasyonu (Token)",
+      "amount": 242.1290322580645
+     },
+     {
+      "key": "fixed:14",
+      "label": "ModPOS / Patron aboneliği",
+      "amount": 2.4193548387096775
+     },
+     {
+      "key": "fixed:15",
+      "label": "Spotify (müzik)",
+      "amount": 116.12903225806451
+     },
+     {
+      "key": "commission:Trendyol Go",
+      "label": "Trendyol Go komisyonu",
+      "amount": 569.5999999999999
+     },
+     {
+      "key": "commission:Yemek Sepeti",
+      "label": "Yemek Sepeti komisyonu",
+      "amount": 157.3
+     }
+    ],
+    "gizli": null
+   },
+   "posNet": {
+    "net": 277391.8181818182,
+    "vat": 27739.181818181823,
+    "byDay": false
+   },
+   "hucreler": [
+    [
+     "purchase:AEM Lojistik",
+     {
+      "value": 24501,
+      "computed": 24501,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Başak Gıda",
+     {
+      "value": 4158.42,
+      "computed": 4158.42,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Kaldi",
+     {
+      "value": 44321,
+      "computed": 44321,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Ispaş",
+     {
+      "value": 9543.56,
+      "computed": 9543.56,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Sibel Akyol",
+     {
+      "value": 9996,
+      "computed": 9996,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Pruva",
+     {
+      "value": 4076.659999999999,
+      "computed": 4076.659999999999,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Sütaş",
+     {
+      "value": 7410.24,
+      "computed": 7410.24,
+      "overridden": false
+     }
+    ],
+    [
+     "manual:diger_mal",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:1",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "stock:opening",
+     {
+      "value": 75051633.76643291,
+      "computed": 75051633.76643291,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "stock:purchased",
+     {
+      "value": 104006.88,
+      "computed": 104006.88,
+      "overridden": false
+     }
+    ],
+    [
+     "stock:closing",
+     {
+      "value": 95258535.15,
+      "computed": 95258535.15,
+      "overridden": false,
+      "note": null,
+      "tag": "sayım"
+     }
+    ],
+    [
+     "personnel:net",
+     {
+      "value": 96403.64903225806,
+      "computed": 96403.64903225806,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "personnel:employer",
+     {
+      "value": 37143.758891840596,
+      "computed": 37143.758891840596,
+      "overridden": false,
+      "note": null,
+      "info": "Bu ay: çalışanların SGK + işsizlik kesintisi 17.012 ₺, işveren SGK + işsizlik 20.131 ₺, yemek / yol / prim 0 ₺. Her kişi kendi şubesinin günüyle oranlandı."
+     }
+    ],
+    [
+     "fixed:17",
+     {
+      "value": 8709.677419354839,
+      "computed": 8709.677419354839,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:18",
+     {
+      "value": 47434.86451612903,
+      "computed": 47434.86451612903,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:1",
+     {
+      "value": 92903.2258064516,
+      "computed": 92903.2258064516,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:2",
+     {
+      "value": 5940,
+      "computed": 5940,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:3",
+     {
+      "value": 7548.387096774193,
+      "computed": 7548.387096774193,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:4",
+     {
+      "value": 17419.354838709678,
+      "computed": 17419.354838709678,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:5",
+     {
+      "value": 29032.25806451613,
+      "computed": 29032.25806451613,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:6",
+     {
+      "value": 6967.741935483871,
+      "computed": 6967.741935483871,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:7",
+     {
+      "value": 1161.2903225806451,
+      "computed": 1161.2903225806451,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:8",
+     {
+      "value": 193.93548387096774,
+      "computed": 193.93548387096774,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:9",
+     {
+      "value": 2032.258064516129,
+      "computed": 2032.258064516129,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:10",
+     {
+      "value": 5806.451612903225,
+      "computed": 5806.451612903225,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:11",
+     {
+      "value": 1451.6129032258063,
+      "computed": 1451.6129032258063,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:12",
+     {
+      "value": 487.741935483871,
+      "computed": 487.741935483871,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:13",
+     {
+      "value": 242.1290322580645,
+      "computed": 242.1290322580645,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:14",
+     {
+      "value": 2.4193548387096775,
+      "computed": 2.4193548387096775,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:15",
+     {
+      "value": 116.12903225806451,
+      "computed": 116.12903225806451,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:16",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:personel_extra",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:su",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:dogalgaz",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:ciro_kirasi",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:sigorta",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:harici",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:diger",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:2",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:3",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:4",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "commission:pos",
+     {
+      "value": 6529.803400000001,
+      "computed": 6529.803400000001,
+      "overridden": false,
+      "note": null,
+      "info": "Kartlı satış oranı %85,6 (Ayarlar; bu ay kasa raporu yok, yemek kartı payı ayrılamadı)."
+     }
+    ],
+    [
+     "commission:Trendyol Go",
+     {
+      "value": 569.5999999999999,
+      "computed": 569.5999999999999,
+      "overridden": false
+     }
+    ],
+    [
+     "commission:Yemek Sepeti",
+     {
+      "value": 157.3,
+      "computed": 157.3,
+      "overridden": false
+     }
+    ]
+   ]
+  },
+  {
+   "ay": "2026-11",
+   "ciro": 104256.11,
+   "netCiro": 94778.28181818181,
+   "toplamNetCiro": 94778.28181818181,
+   "hizmetCirosu": 0,
+   "gider": 552062.2535840312,
+   "malMaliyeti": 13461.366609603167,
+   "alinan": 281160.3,
+   "kar": -457283.97176584945,
+   "bolumler": {
+    "personel": 231409.3871813726,
+    "faturalar": 14583.333333333332,
+    "kira": 220199.20833333334,
+    "genel": 69967.63888888888,
+    "komisyon": 2441.3192375000003
+   },
+   "subeKirilimi": {
+    "marina": 38629.41176470588,
+    "tuzla": 251950.8504166667
+   },
+   "isletmeGeneli": {
+    "toplam": 245579.30555555556,
+    "parcalar": [
+     {
+      "key": "fixed:1",
+      "label": "Kira",
+      "amount": 133333.33333333334
+     },
+     {
+      "key": "fixed:2",
+      "label": "Personel yemeği",
+      "amount": 8250
+     },
+     {
+      "key": "fixed:3",
+      "label": "Part-time çalışan",
+      "amount": 10833.333333333334
+     },
+     {
+      "key": "fixed:4",
+      "label": "Instagram reklamı",
+      "amount": 25000
+     },
+     {
+      "key": "fixed:5",
+      "label": "Influencer",
+      "amount": 41666.666666666664
+     },
+     {
+      "key": "fixed:6",
+      "label": "Elektrik (ana fatura)",
+      "amount": 10000
+     },
+     {
+      "key": "fixed:7",
+      "label": "Elektrik (Opera yansıtma)",
+      "amount": 1666.6666666666667
+     },
+     {
+      "key": "fixed:8",
+      "label": "Ortak gider avansı (Opera)",
+      "amount": 278.3333333333333
+     },
+     {
+      "key": "fixed:9",
+      "label": "Güvenlik / alarm (Pronet)",
+      "amount": 2916.6666666666665
+     },
+     {
+      "key": "fixed:10",
+      "label": "Muhasebeci",
+      "amount": 8333.333333333334
+     },
+     {
+      "key": "fixed:11",
+      "label": "İlaçlama (Kılavuz IPM)",
+      "amount": 2083.3333333333335
+     },
+     {
+      "key": "fixed:12",
+      "label": "Paraşüt aboneliği",
+      "amount": 700
+     },
+     {
+      "key": "fixed:13",
+      "label": "ÖKC / yazarkasa entegrasyonu (Token)",
+      "amount": 347.5
+     },
+     {
+      "key": "fixed:14",
+      "label": "ModPOS / Patron aboneliği",
+      "amount": 3.4722222222222223
+     },
+     {
+      "key": "fixed:15",
+      "label": "Spotify (müzik)",
+      "amount": 166.66666666666666
+     }
+    ],
+    "gizli": null
+   },
+   "posNet": {
+    "net": 94778.28181818181,
+    "vat": 9477.828181818186,
+    "byDay": false
+   },
+   "hucreler": [
+    [
+     "purchase:Marina Kahve",
+     {
+      "value": 700,
+      "computed": 700,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:TZMARK Kahve",
+     {
+      "value": 91926.26,
+      "computed": 91926.26,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Marina Süt AŞ",
+     {
+      "value": 1300,
+      "computed": 1300,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:TZMARK Gıda",
+     {
+      "value": 91990,
+      "computed": 91990,
+      "overridden": false
+     }
+    ],
+    [
+     "purchase:Ortak Muhasebe",
+     {
+      "value": 2000,
+      "computed": 2000,
+      "overridden": false
+     }
+    ],
+    [
+     "manual:diger_mal",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:1",
+     {
+      "value": 93244.04,
+      "computed": 93244.04,
+      "overridden": false
+     }
+    ],
+    [
+     "stock:opening",
+     {
+      "value": 95258535.15,
+      "computed": 95258535.15,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "stock:purchased",
+     {
+      "value": 281160.3,
+      "computed": 281160.3,
+      "overridden": false
+     }
+    ],
+    [
+     "stock:closing",
+     {
+      "value": 95526234.0833904,
+      "computed": 95526234.0833904,
+      "overridden": false,
+      "note": null,
+      "info": "Ay sonu sayımı yok: tahmini devir (açılış + alınan − tahmini mal maliyeti). Sayım girilince ya da buraya yazılınca o tutar geçer.",
+      "tag": "tahmini"
+     }
+    ],
+    [
+     "personnel:net",
+     {
+      "value": 147255.89166666666,
+      "computed": 147255.89166666666,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "personnel:employer",
+     {
+      "value": 56736.82884803924,
+      "computed": 56736.82884803924,
+      "overridden": false,
+      "note": null,
+      "info": "Bu ay: çalışanların SGK + işsizlik kesintisi 25.986 ₺, işveren SGK + işsizlik 30.750 ₺, yemek / yol / prim 0 ₺. Her kişi kendi şubesinin günüyle oranlandı."
+     }
+    ],
+    [
+     "fixed:17",
+     {
+      "value": 10000,
+      "computed": 10000,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:18",
+     {
+      "value": 76587.54166666667,
+      "computed": 76587.54166666667,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:1",
+     {
+      "value": 133333.33333333334,
+      "computed": 133333.33333333334,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:2",
+     {
+      "value": 8250,
+      "computed": 8250,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:3",
+     {
+      "value": 10833.333333333334,
+      "computed": 10833.333333333334,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:4",
+     {
+      "value": 25000,
+      "computed": 25000,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:5",
+     {
+      "value": 41666.666666666664,
+      "computed": 41666.666666666664,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:6",
+     {
+      "value": 10000,
+      "computed": 10000,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:7",
+     {
+      "value": 1666.6666666666667,
+      "computed": 1666.6666666666667,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:8",
+     {
+      "value": 278.3333333333333,
+      "computed": 278.3333333333333,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:9",
+     {
+      "value": 2916.6666666666665,
+      "computed": 2916.6666666666665,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:10",
+     {
+      "value": 8333.333333333334,
+      "computed": 8333.333333333334,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:11",
+     {
+      "value": 2083.3333333333335,
+      "computed": 2083.3333333333335,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:12",
+     {
+      "value": 700,
+      "computed": 700,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:13",
+     {
+      "value": 347.5,
+      "computed": 347.5,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:14",
+     {
+      "value": 3.4722222222222223,
+      "computed": 3.4722222222222223,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:15",
+     {
+      "value": 166.66666666666666,
+      "computed": 166.66666666666666,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "fixed:16",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:personel_extra",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:su",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:dogalgaz",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:ciro_kirasi",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:sigorta",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:harici",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "manual:diger",
+     {
+      "value": null,
+      "computed": null,
+      "overridden": false,
+      "note": null
+     }
+    ],
+    [
+     "expense:2",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:3",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "expense:4",
+     {
+      "value": 0,
+      "computed": 0,
+      "overridden": false
+     }
+    ],
+    [
+     "commission:pos",
+     {
+      "value": 2441.3192375000003,
+      "computed": 2441.3192375000003,
+      "overridden": false,
+      "note": null,
+      "info": "Kart payı %98,8: kasa raporlarından kart ÷ Z toplamı (yemek kartı %1,2 hariç)."
+     }
+    ]
+   ]
+  }
+ ]
+}

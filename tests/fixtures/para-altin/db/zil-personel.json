@@ -1,0 +1,210 @@
+{
+ "subesiz:hepsi": [
+  {
+   "id": "kasa-bekliyor-2026-11-25-tuzla",
+   "kind": "warning",
+   "title": "Tuzla: Bugünün kasa raporu bekliyor",
+   "body": "Kapanışta eski kasanın Z raporunu ve kasayı girin",
+   "timeLabel": "Bugün",
+   "unread": true,
+   "href": "/panel/kasa?sube=tuzla",
+   "group": "kasa"
+  },
+  {
+   "id": "kasa-bekliyor-2026-11-25-marina",
+   "kind": "warning",
+   "title": "Marina: Bugünün kasa raporu bekliyor",
+   "body": "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Pavo'nun gün sonu fişinin fotoğrafını ekleyin",
+   "timeLabel": "Bugün",
+   "unread": true,
+   "href": "/panel/kasa?sube=marina",
+   "group": "kasa"
+  },
+  {
+   "id": "kontrol-gecikti-1-2026-11-25",
+   "kind": "warning",
+   "title": "Açılış listesi gecikti",
+   "body": "Son saat 11:00 · 0 / 15 madde",
+   "timeLabel": "Bugün",
+   "unread": true,
+   "href": "/panel/kontrol/1",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-gecikti-3-2026-11-25",
+   "kind": "warning",
+   "title": "Marina Açılış listesi gecikti",
+   "body": "Son saat 11:00 · 0 / 34 madde",
+   "timeLabel": "Bugün",
+   "unread": true,
+   "href": "/panel/kontrol/3",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-bekliyor-5-2026-11-25",
+   "kind": "info",
+   "title": "Tuvalet çizelgesi bekliyor",
+   "body": "Son saat 01:30 · 0 / 48 madde",
+   "timeLabel": "Bugün",
+   "unread": false,
+   "href": "/panel/kontrol/5",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-bekliyor-2-2026-11-25",
+   "kind": "info",
+   "title": "Kapanış listesi bekliyor",
+   "body": "Son saat 02:00 · 0 / 15 madde",
+   "timeLabel": "Bugün",
+   "unread": false,
+   "href": "/panel/kontrol/2",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-bekliyor-4-2026-11-25",
+   "kind": "info",
+   "title": "Marina Kapanış listesi bekliyor",
+   "body": "Son saat 02:00 · 0 / 21 madde",
+   "timeLabel": "Bugün",
+   "unread": false,
+   "href": "/panel/kontrol/4",
+   "group": "kontrol"
+  }
+ ],
+ "subesiz:tuzla": [
+  {
+   "id": "kasa-bekliyor-2026-11-25",
+   "kind": "warning",
+   "title": "Bugünün kasa raporu bekliyor",
+   "body": "Kapanışta eski kasanın Z raporunu ve kasayı girin",
+   "timeLabel": "Bugün",
+   "unread": true,
+   "href": "/panel/kasa",
+   "group": "kasa"
+  },
+  {
+   "id": "kontrol-gecikti-1-2026-11-25",
+   "kind": "warning",
+   "title": "Açılış listesi gecikti",
+   "body": "Son saat 11:00 · 0 / 15 madde",
+   "timeLabel": "Bugün",
+   "unread": true,
+   "href": "/panel/kontrol/1",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-bekliyor-5-2026-11-25",
+   "kind": "info",
+   "title": "Tuvalet çizelgesi bekliyor",
+   "body": "Son saat 01:30 · 0 / 48 madde",
+   "timeLabel": "Bugün",
+   "unread": false,
+   "href": "/panel/kontrol/5",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-bekliyor-2-2026-11-25",
+   "kind": "info",
+   "title": "Kapanış listesi bekliyor",
+   "body": "Son saat 02:00 · 0 / 15 madde",
+   "timeLabel": "Bugün",
+   "unread": false,
+   "href": "/panel/kontrol/2",
+   "group": "kontrol"
+  }
+ ],
+ "tuzla-personeli": [
+  {
+   "id": "kasa-bekliyor-2026-11-25",
+   "kind": "warning",
+   "title": "Bugünün kasa raporu bekliyor",
+   "body": "Kapanışta eski kasanın Z raporunu ve kasayı girin",
+   "timeLabel": "Bugün",
+   "unread": true,
+   "href": "/panel/kasa",
+   "group": "kasa"
+  },
+  {
+   "id": "istek-6-rejected",
+   "kind": "warning",
+   "title": "20 Kasım kasa raporu reddedildi",
+   "body": "Rapor kaydedilmedi",
+   "timeLabel": "20.11.2026",
+   "unread": true,
+   "href": "/panel/kasa#isteklerim",
+   "group": "onay"
+  },
+  {
+   "id": "kontrol-gecikti-1-2026-11-25",
+   "kind": "warning",
+   "title": "Açılış listesi gecikti",
+   "body": "Son saat 11:00 · 0 / 15 madde",
+   "timeLabel": "Bugün",
+   "unread": true,
+   "href": "/panel/kontrol/1",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-bekliyor-5-2026-11-25",
+   "kind": "info",
+   "title": "Tuvalet çizelgesi bekliyor",
+   "body": "Son saat 01:30 · 0 / 48 madde",
+   "timeLabel": "Bugün",
+   "unread": false,
+   "href": "/panel/kontrol/5",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-bekliyor-2-2026-11-25",
+   "kind": "info",
+   "title": "Kapanış listesi bekliyor",
+   "body": "Son saat 02:00 · 0 / 15 madde",
+   "timeLabel": "Bugün",
+   "unread": false,
+   "href": "/panel/kontrol/2",
+   "group": "kontrol"
+  }
+ ],
+ "marina-personeli": [
+  {
+   "id": "kasa-bekliyor-2026-11-25",
+   "kind": "warning",
+   "title": "Bugünün kasa raporu bekliyor",
+   "body": "Kapanışta AsilPOS'ta Günü kapat'a basın; rapor AsilPOS'tan gelir, sonra Pavo'nun gün sonu fişinin fotoğrafını ekleyin",
+   "timeLabel": "Bugün",
+   "unread": true,
+   "href": "/panel/kasa",
+   "group": "kasa"
+  },
+  {
+   "id": "istek-5-rejected",
+   "kind": "warning",
+   "title": "20 Kasım kasa raporu reddedildi",
+   "body": "Rapor kaydedilmedi",
+   "timeLabel": "20.11.2026",
+   "unread": true,
+   "href": "/panel/kasa#isteklerim",
+   "group": "onay"
+  },
+  {
+   "id": "kontrol-gecikti-3-2026-11-25",
+   "kind": "warning",
+   "title": "Marina Açılış listesi gecikti",
+   "body": "Son saat 11:00 · 0 / 34 madde",
+   "timeLabel": "Bugün",
+   "unread": true,
+   "href": "/panel/kontrol/3",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-bekliyor-4-2026-11-25",
+   "kind": "info",
+   "title": "Marina Kapanış listesi bekliyor",
+   "body": "Son saat 02:00 · 0 / 21 madde",
+   "timeLabel": "Bugün",
+   "unread": false,
+   "href": "/panel/kontrol/4",
+   "group": "kontrol"
+  }
+ ]
+}

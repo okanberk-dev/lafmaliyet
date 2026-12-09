@@ -1,0 +1,8 @@
+{
+ "sha256": "0cd32b37d55219124836808d1897214fce0a9edba250768e4b32b6b9107eea69",
+ "farklar": [
+  ".hepsi.facts.invoices.cashOuts.count: 2 → 3",
+  ".hepsi.facts.invoices.cashOuts.summary: …TZMARK Market 91.902,22 ₺ ve 1 alım daha… → …Nairobi Market 777.777 ₺ ve 2 alım daha…",
+  ".hepsi.facts.cash.tills: 2 öğe → 3 öğe"
+ ]
+}

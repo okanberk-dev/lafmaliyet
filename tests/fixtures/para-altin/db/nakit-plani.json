@@ -1,0 +1,1531 @@
+{
+ "tuzla": {
+  "view": {
+   "plan": {
+    "today": "2026-11-25",
+    "end": "2027-01-05",
+    "opening": null,
+    "weeks": [
+     {
+      "index": 0,
+      "from": "2026-11-25",
+      "to": "2026-12-01",
+      "in": 21586.610939039998,
+      "outKnown": 183899.09,
+      "outEstimated": 173845.6948387097,
+      "net": -336158.17389966967,
+      "endBalance": null,
+      "cumulative": -336158.17389966967,
+      "low": {
+       "date": "2026-12-01",
+       "value": -336158.17389966967
+      },
+      "lines": [
+       {
+        "key": "invoice:83",
+        "kind": "invoice",
+        "direction": "out",
+        "title": "TZMARK Gıda",
+        "date": "2026-11-27",
+        "amount": 91990,
+        "estimated": false,
+        "overdue": false,
+        "detail": "Ödenmemiş fatura",
+        "href": "/panel/hatirlaticilar?kaynak=fatura"
+       },
+       {
+        "key": "reminder:2@2026-11-27",
+        "kind": "reminder",
+        "direction": "out",
+        "title": "TZMARK Elektrik",
+        "date": "2026-11-27",
+        "amount": 91909.09,
+        "estimated": false,
+        "overdue": false,
+        "href": "/panel/hatirlaticilar"
+       },
+       {
+        "key": "salary@2026-12-01",
+        "kind": "salary",
+        "direction": "out",
+        "title": "Maaşlar (Kasım)",
+        "date": "2026-12-01",
+        "amount": 151907.07,
+        "estimated": true,
+        "overdue": false
+       },
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 21938.624838709675,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): TZMARK kira 21.939 ₺"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 21586.610939039998,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     },
+     {
+      "index": 1,
+      "from": "2026-12-02",
+      "to": "2026-12-08",
+      "in": 25184.379428879998,
+      "outKnown": 0,
+      "outEstimated": 24903.30387096774,
+      "net": 281.0755579122597,
+      "endBalance": null,
+      "cumulative": -335877.0983417578,
+      "low": {
+       "date": "2026-12-02",
+       "value": -336118.0202485394
+      },
+      "lines": [
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 24903.30387096774,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): TZMARK kira 24.903 ₺"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 25184.379428879998,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     },
+     {
+      "index": 2,
+      "from": "2026-12-09",
+      "to": "2026-12-15",
+      "in": 25184.379428879998,
+      "outKnown": 0,
+      "outEstimated": 24903.30387096774,
+      "net": 281.0755579122597,
+      "endBalance": null,
+      "cumulative": -335596.0227838459,
+      "low": {
+       "date": "2026-12-09",
+       "value": -335836.9446906275
+      },
+      "lines": [
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 24903.30387096774,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): TZMARK kira 24.903 ₺"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 25184.379428879998,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     },
+     {
+      "index": 3,
+      "from": "2026-12-16",
+      "to": "2026-12-22",
+      "in": 25184.379428879998,
+      "outKnown": 0,
+      "outEstimated": 24903.30387096774,
+      "net": 281.0755579122597,
+      "endBalance": null,
+      "cumulative": -335314.947225934,
+      "low": {
+       "date": "2026-12-16",
+       "value": -335555.8691327156
+      },
+      "lines": [
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 24903.30387096774,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): TZMARK kira 24.903 ₺"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 25184.379428879998,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     },
+     {
+      "index": 4,
+      "from": "2026-12-23",
+      "to": "2026-12-29",
+      "in": 25184.379428879998,
+      "outKnown": 0,
+      "outEstimated": 24903.30387096774,
+      "net": 281.0755579122597,
+      "endBalance": null,
+      "cumulative": -335033.8716680221,
+      "low": {
+       "date": "2026-12-23",
+       "value": -335274.79357480374
+      },
+      "lines": [
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 24903.30387096774,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): TZMARK kira 24.903 ₺"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 25184.379428879998,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     },
+     {
+      "index": 5,
+      "from": "2026-12-30",
+      "to": "2027-01-05",
+      "in": 25184.379428879998,
+      "outKnown": 0,
+      "outEstimated": 176810.37387096774,
+      "net": -151625.99444208774,
+      "endBalance": null,
+      "cumulative": -486659.8661101102,
+      "low": {
+       "date": "2027-01-01",
+       "value": -486820.48071463127
+      },
+      "lines": [
+       {
+        "key": "salary@2027-01-01",
+        "kind": "salary",
+        "direction": "out",
+        "title": "Maaşlar (Aralık)",
+        "date": "2027-01-01",
+        "amount": 151907.07,
+        "estimated": true,
+        "overdue": false
+       },
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 24903.30387096774,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): TZMARK kira 24.903 ₺"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 25184.379428879998,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     }
+    ],
+    "totals": {
+     "in": 147508.50808344004,
+     "outKnown": 183899.09,
+     "outEstimated": 450269.28419354866,
+     "net": -486659.8661101086,
+     "endBalance": null
+    },
+    "firstNegative": null,
+    "lowest": {
+     "date": "2027-01-01",
+     "value": -486820.48071463127,
+     "basis": "cumulative"
+    },
+    "requiredCash": 486820.48071463127,
+    "basis": {
+     "sales": {
+      "kind": "pos",
+      "month": "2026-11",
+      "daily": 3676.4444,
+      "openDays": 25,
+      "cardShare": 0.856
+     },
+     "online": null,
+     "goods": null,
+     "goodsReduced": [],
+     "cari": {
+      "count": 0,
+      "credited": false
+     },
+     "payroll": {
+      "net": 151907.07,
+      "sgk": 77546.41,
+      "people": 3
+     },
+     "salaryMode": "default",
+     "sgkMode": "default",
+     "fixedSpread": {
+      "count": 1,
+      "monthly": 110286.06,
+      "vat": true,
+      "withheld": false
+     },
+     "expenseSpread": {
+      "count": 0,
+      "monthly": 0
+     },
+     "closedDays": [],
+     "overdueInvoices": 0,
+     "sgkRates": {
+      "year": 2026,
+      "isveren": 0.1975,
+      "issizlik": 0.02
+     }
+    },
+    "unknownAmounts": [],
+    "notIncluded": [],
+    "reminderDrift": [],
+    "estimates": [
+     {
+      "key": "sales",
+      "title": "Satışlar",
+      "monthly": 107933.0546952,
+      "status": "on",
+      "note": "Kasım 2026 POS cirosundan",
+      "direction": "in"
+     },
+     {
+      "key": "salary",
+      "title": "Maaşlar",
+      "monthly": 151907.07,
+      "status": "on",
+      "note": "her ayın 1'inde",
+      "direction": "out"
+     },
+     {
+      "key": "goods",
+      "title": "Mal alımı (yeni faturalar)",
+      "monthly": 0,
+      "status": "on",
+      "note": "en az 2 haftalık fatura gerekir",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:18",
+      "title": "TZMARK kira",
+      "monthly": 110286.06,
+      "status": "on",
+      "note": "ay içine yayılır · %20 KDV dahil",
+      "direction": "out"
+     }
+    ],
+    "excluded": [
+     "sgk"
+    ],
+    "hasData": true,
+    "taxFirmWide": true
+   },
+   "state": {
+    "balance": null,
+    "balanceDate": null,
+    "balanceBy": null,
+    "excluded": [],
+    "vatCarry": null
+   },
+   "carry": {
+    "date": "2026-11-24",
+    "amount": 91961.01,
+    "tills": 1
+   },
+   "invoiceTermDays": 30
+  },
+  "flow": {
+   "name": "Tuzla",
+   "shared": [
+    {
+     "index": 0,
+     "amount": 0,
+     "top": [],
+     "count": 2
+    },
+    {
+     "index": 1,
+     "amount": 0,
+     "top": [],
+     "count": 0
+    },
+    {
+     "index": 2,
+     "amount": 0,
+     "top": [],
+     "count": 0
+    },
+    {
+     "index": 3,
+     "amount": 0,
+     "top": [],
+     "count": 0
+    },
+    {
+     "index": 4,
+     "amount": 0,
+     "top": [],
+     "count": 0
+    },
+    {
+     "index": 5,
+     "amount": 0,
+     "top": [],
+     "count": 0
+    }
+   ],
+   "sharedTotal": 0,
+   "firmOpening": null,
+   "sharedCount": 2,
+   "hidden": true
+  }
+ },
+ "marina": {
+  "view": {
+   "plan": {
+    "today": "2026-11-25",
+    "end": "2027-01-05",
+    "opening": null,
+    "weeks": [
+     {
+      "index": 0,
+      "from": "2026-11-25",
+      "to": "2026-12-01",
+      "in": 3624.2450999999996,
+      "outKnown": 3230,
+      "outEstimated": 34580.645161290326,
+      "net": -34186.400061290326,
+      "endBalance": null,
+      "cumulative": -34186.400061290326,
+      "low": {
+       "date": "2026-12-01",
+       "value": -34186.400061290326
+      },
+      "lines": [
+       {
+        "key": "reminder:1@2026-11-27",
+        "kind": "reminder",
+        "direction": "out",
+        "title": "Marina Elektrik",
+        "date": "2026-11-27",
+        "amount": 1800,
+        "estimated": false,
+        "overdue": false,
+        "href": "/panel/hatirlaticilar"
+       },
+       {
+        "key": "invoice:82",
+        "kind": "invoice",
+        "direction": "out",
+        "title": "Marina Süt AŞ",
+        "date": "2026-11-27",
+        "amount": 1430,
+        "estimated": false,
+        "overdue": false,
+        "detail": "Ödenmemiş fatura",
+        "href": "/panel/hatirlaticilar?kaynak=fatura"
+       },
+       {
+        "key": "salary@2026-12-01",
+        "kind": "salary",
+        "direction": "out",
+        "title": "Maaşlar (Kasım)",
+        "date": "2026-12-01",
+        "amount": 31000,
+        "estimated": true,
+        "overdue": false
+       },
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 3580.6451612903224,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): Marina kira 3.581 ₺"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 3624.2450999999996,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     },
+     {
+      "index": 1,
+      "from": "2026-12-02",
+      "to": "2026-12-08",
+      "in": 4228.2859499999995,
+      "outKnown": 0,
+      "outEstimated": 4064.5161290322576,
+      "net": 163.7698209677419,
+      "endBalance": null,
+      "cumulative": -34022.63024032262,
+      "low": {
+       "date": "2026-12-02",
+       "value": -34163.00437258065
+      },
+      "lines": [
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 4064.5161290322576,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): Marina kira 4.065 ₺"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 4228.2859499999995,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     },
+     {
+      "index": 2,
+      "from": "2026-12-09",
+      "to": "2026-12-15",
+      "in": 4228.2859499999995,
+      "outKnown": 0,
+      "outEstimated": 4064.5161290322576,
+      "net": 163.7698209677419,
+      "endBalance": null,
+      "cumulative": -33858.86041935492,
+      "low": {
+       "date": "2026-12-09",
+       "value": -33999.23455161295
+      },
+      "lines": [
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 4064.5161290322576,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): Marina kira 4.065 ₺"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 4228.2859499999995,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     },
+     {
+      "index": 3,
+      "from": "2026-12-16",
+      "to": "2026-12-22",
+      "in": 4228.2859499999995,
+      "outKnown": 0,
+      "outEstimated": 4064.5161290322576,
+      "net": 163.7698209677419,
+      "endBalance": null,
+      "cumulative": -33695.090598387214,
+      "low": {
+       "date": "2026-12-16",
+       "value": -33835.464730645246
+      },
+      "lines": [
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 4064.5161290322576,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): Marina kira 4.065 ₺"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 4228.2859499999995,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     },
+     {
+      "index": 4,
+      "from": "2026-12-23",
+      "to": "2026-12-29",
+      "in": 4228.2859499999995,
+      "outKnown": 0,
+      "outEstimated": 4064.5161290322576,
+      "net": 163.7698209677419,
+      "endBalance": null,
+      "cumulative": -33531.32077741951,
+      "low": {
+       "date": "2026-12-23",
+       "value": -33671.69490967754
+      },
+      "lines": [
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 4064.5161290322576,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): Marina kira 4.065 ₺"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 4228.2859499999995,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     },
+     {
+      "index": 5,
+      "from": "2026-12-30",
+      "to": "2027-01-05",
+      "in": 4228.2859499999995,
+      "outKnown": 0,
+      "outEstimated": 35064.51612903226,
+      "net": -30836.23017903226,
+      "endBalance": null,
+      "cumulative": -64367.5509564518,
+      "low": {
+       "date": "2027-01-01",
+       "value": -64461.13371129049
+      },
+      "lines": [
+       {
+        "key": "salary@2027-01-01",
+        "kind": "salary",
+        "direction": "out",
+        "title": "Maaşlar (Aralık)",
+        "date": "2027-01-01",
+        "amount": 31000,
+        "estimated": true,
+        "overdue": false
+       },
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 4064.5161290322576,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): Marina kira 4.065 ₺"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 4228.2859499999995,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     }
+    ],
+    "totals": {
+     "in": 24765.67485000001,
+     "outKnown": 3230,
+     "outEstimated": 85903.22580645168,
+     "net": -64367.55095645167,
+     "endBalance": null
+    },
+    "firstNegative": null,
+    "lowest": {
+     "date": "2027-01-01",
+     "value": -64461.13371129049,
+     "basis": "cumulative"
+    },
+    "requiredCash": 64461.13371129049,
+    "basis": {
+     "sales": {
+      "kind": "pos",
+      "month": "2026-11",
+      "daily": 617.25,
+      "openDays": 20,
+      "cardShare": 0.856
+     },
+     "online": null,
+     "goods": null,
+     "goodsReduced": [],
+     "cari": {
+      "count": 0,
+      "credited": false
+     },
+     "payroll": {
+      "net": 31000,
+      "sgk": 13414.33,
+      "people": 1
+     },
+     "salaryMode": "default",
+     "sgkMode": "default",
+     "fixedSpread": {
+      "count": 1,
+      "monthly": 18000,
+      "vat": true,
+      "withheld": false
+     },
+     "expenseSpread": {
+      "count": 0,
+      "monthly": 0
+     },
+     "closedDays": [],
+     "overdueInvoices": 0,
+     "sgkRates": {
+      "year": 2026,
+      "isveren": 0.1975,
+      "issizlik": 0.02
+     }
+    },
+    "unknownAmounts": [],
+    "notIncluded": [],
+    "reminderDrift": [],
+    "estimates": [
+     {
+      "key": "sales",
+      "title": "Satışlar",
+      "monthly": 18121.2255,
+      "status": "on",
+      "note": "Kasım 2026 POS cirosundan",
+      "direction": "in"
+     },
+     {
+      "key": "salary",
+      "title": "Maaşlar",
+      "monthly": 31000,
+      "status": "on",
+      "note": "her ayın 1'inde",
+      "direction": "out"
+     },
+     {
+      "key": "goods",
+      "title": "Mal alımı (yeni faturalar)",
+      "monthly": 0,
+      "status": "on",
+      "note": "en az 2 haftalık fatura gerekir",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:17",
+      "title": "Marina kira",
+      "monthly": 18000,
+      "status": "on",
+      "note": "ay içine yayılır · %20 KDV dahil",
+      "direction": "out"
+     }
+    ],
+    "excluded": [
+     "sgk"
+    ],
+    "hasData": true,
+    "taxFirmWide": true
+   },
+   "state": {
+    "balance": null,
+    "balanceDate": null,
+    "balanceBy": null,
+    "excluded": [],
+    "vatCarry": null
+   },
+   "carry": {
+    "date": "2026-11-24",
+    "amount": 1400,
+    "tills": 1
+   },
+   "invoiceTermDays": 30
+  },
+  "flow": {
+   "name": "Marina",
+   "shared": [
+    {
+     "index": 0,
+     "amount": 0,
+     "top": [],
+     "count": 2
+    },
+    {
+     "index": 1,
+     "amount": 0,
+     "top": [],
+     "count": 0
+    },
+    {
+     "index": 2,
+     "amount": 0,
+     "top": [],
+     "count": 0
+    },
+    {
+     "index": 3,
+     "amount": 0,
+     "top": [],
+     "count": 0
+    },
+    {
+     "index": 4,
+     "amount": 0,
+     "top": [],
+     "count": 0
+    },
+    {
+     "index": 5,
+     "amount": 0,
+     "top": [],
+     "count": 0
+    }
+   ],
+   "sharedTotal": 0,
+   "firmOpening": null,
+   "sharedCount": 2,
+   "hidden": true
+  }
+ },
+ "hepsi": {
+  "view": {
+   "plan": {
+    "today": "2026-11-25",
+    "end": "2027-01-05",
+    "opening": null,
+    "weeks": [
+     {
+      "index": 0,
+      "from": "2026-11-25",
+      "to": "2026-12-01",
+      "in": 24486.00701904,
+      "outKnown": 203545.86,
+      "outEstimated": 368419.8010445469,
+      "net": -547479.6540255069,
+      "endBalance": null,
+      "cumulative": -547479.6540255069,
+      "low": {
+       "date": "2026-12-01",
+       "value": -547479.6540255069
+      },
+      "lines": [
+       {
+        "key": "invoice:23",
+        "kind": "invoice",
+        "direction": "out",
+        "title": "Kaldi",
+        "date": "2026-11-25",
+        "due": "2026-09-13",
+        "amount": 11516.77,
+        "estimated": false,
+        "overdue": true,
+        "detail": "Fatura KLA2026000000487 · vade tahmini (30 gün)",
+        "href": "/panel/hatirlaticilar?kaynak=fatura"
+       },
+       {
+        "key": "invoice:83",
+        "kind": "invoice",
+        "direction": "out",
+        "title": "TZMARK Gıda",
+        "date": "2026-11-27",
+        "amount": 91990,
+        "estimated": false,
+        "overdue": false,
+        "detail": "Ödenmemiş fatura",
+        "href": "/panel/hatirlaticilar?kaynak=fatura"
+       },
+       {
+        "key": "reminder:2@2026-11-27",
+        "kind": "reminder",
+        "direction": "out",
+        "title": "TZMARK Elektrik",
+        "date": "2026-11-27",
+        "amount": 91909.09,
+        "estimated": false,
+        "overdue": false,
+        "href": "/panel/hatirlaticilar"
+       },
+       {
+        "key": "reminder:3@2026-11-27",
+        "kind": "reminder",
+        "direction": "out",
+        "title": "Ortak Muhasebe ücreti",
+        "date": "2026-11-27",
+        "amount": 2500,
+        "estimated": false,
+        "overdue": false,
+        "href": "/panel/hatirlaticilar"
+       },
+       {
+        "key": "invoice:84",
+        "kind": "invoice",
+        "direction": "out",
+        "title": "Ortak Muhasebe",
+        "date": "2026-11-27",
+        "amount": 2400,
+        "estimated": false,
+        "overdue": false,
+        "detail": "Ödenmemiş fatura",
+        "href": "/panel/hatirlaticilar?kaynak=fatura"
+       },
+       {
+        "key": "reminder:1@2026-11-27",
+        "kind": "reminder",
+        "direction": "out",
+        "title": "Marina Elektrik",
+        "date": "2026-11-27",
+        "amount": 1800,
+        "estimated": false,
+        "overdue": false,
+        "href": "/panel/hatirlaticilar"
+       },
+       {
+        "key": "invoice:82",
+        "kind": "invoice",
+        "direction": "out",
+        "title": "Marina Süt AŞ",
+        "date": "2026-11-27",
+        "amount": 1430,
+        "estimated": false,
+        "overdue": false,
+        "detail": "Ödenmemiş fatura",
+        "href": "/panel/hatirlaticilar?kaynak=fatura"
+       },
+       {
+        "key": "sgk@2026-11-30",
+        "kind": "sgk",
+        "direction": "out",
+        "title": "SGK primi (Ekim)",
+        "date": "2026-11-30",
+        "amount": 90960.74,
+        "estimated": true,
+        "overdue": false
+       },
+       {
+        "key": "salary@2026-12-01",
+        "kind": "salary",
+        "direction": "out",
+        "title": "Maaşlar (Kasım)",
+        "date": "2026-12-01",
+        "amount": 182907.07,
+        "estimated": true,
+        "overdue": false
+       },
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 94551.99104454686,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): Kira 38.194 ₺ · TZMARK kira 21.939 ₺ · Influencer 11.935 ₺ · Instagram reklamı 7.161 ₺ …"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 24486.00701904,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     },
+     {
+      "index": 1,
+      "from": "2026-12-02",
+      "to": "2026-12-08",
+      "in": 28567.00818888,
+      "outKnown": 0,
+      "outEstimated": 107472.8006451613,
+      "net": -78905.7924562813,
+      "endBalance": null,
+      "cumulative": -626385.4464817885,
+      "low": {
+       "date": "2026-12-08",
+       "value": -626385.4464817885
+      },
+      "lines": [
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 107472.8006451613,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): Kira 43.355 ₺ · TZMARK kira 24.903 ₺ · Influencer 13.548 ₺ · Instagram reklamı 8.129 ₺ …"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 28567.00818888,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     },
+     {
+      "index": 2,
+      "from": "2026-12-09",
+      "to": "2026-12-15",
+      "in": 28567.00818888,
+      "outKnown": 0,
+      "outEstimated": 107472.8006451613,
+      "net": -78905.7924562813,
+      "endBalance": null,
+      "cumulative": -705291.2389380701,
+      "low": {
+       "date": "2026-12-15",
+       "value": -705291.2389380701
+      },
+      "lines": [
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 107472.8006451613,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): Kira 43.355 ₺ · TZMARK kira 24.903 ₺ · Influencer 13.548 ₺ · Instagram reklamı 8.129 ₺ …"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 28567.00818888,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     },
+     {
+      "index": 3,
+      "from": "2026-12-16",
+      "to": "2026-12-22",
+      "in": 28567.00818888,
+      "outKnown": 0,
+      "outEstimated": 107472.8006451613,
+      "net": -78905.7924562813,
+      "endBalance": null,
+      "cumulative": -784197.0313943517,
+      "low": {
+       "date": "2026-12-22",
+       "value": -784197.0313943517
+      },
+      "lines": [
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 107472.8006451613,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): Kira 43.355 ₺ · TZMARK kira 24.903 ₺ · Influencer 13.548 ₺ · Instagram reklamı 8.129 ₺ …"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 28567.00818888,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     },
+     {
+      "index": 4,
+      "from": "2026-12-23",
+      "to": "2026-12-29",
+      "in": 28567.00818888,
+      "outKnown": 0,
+      "outEstimated": 128519.3749308756,
+      "net": -99952.36674199559,
+      "endBalance": null,
+      "cumulative": -884149.3981363473,
+      "low": {
+       "date": "2026-12-29",
+       "value": -884149.3981363473
+      },
+      "lines": [
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 107472.8006451613,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): Kira 43.355 ₺ · TZMARK kira 24.903 ₺ · Influencer 13.548 ₺ · Instagram reklamı 8.129 ₺ …"
+       },
+       {
+        "key": "goods",
+        "kind": "goods",
+        "direction": "out",
+        "title": "Mal alımı (yeni faturalar)",
+        "date": null,
+        "amount": 21046.574285714287,
+        "estimated": true,
+        "overdue": false,
+        "detail": "TZMARK Gıda 6.571 ₺ · TZMARK Kahve 6.566 ₺ · Kaldi 3.197 ₺ · AEM Lojistik 1.768 ₺"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 28567.00818888,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     },
+     {
+      "index": 5,
+      "from": "2026-12-30",
+      "to": "2027-01-05",
+      "in": 28567.00818888,
+      "outKnown": 0,
+      "outEstimated": 418172.1156451613,
+      "net": -389605.1074562813,
+      "endBalance": null,
+      "cumulative": -1273754.5055926284,
+      "low": {
+       "date": "2027-01-05",
+       "value": -1273754.5055926284
+      },
+      "lines": [
+       {
+        "key": "sgk@2026-12-31",
+        "kind": "sgk",
+        "direction": "out",
+        "title": "SGK primi (Kasım)",
+        "date": "2026-12-31",
+        "amount": 90960.74,
+        "estimated": true,
+        "overdue": false
+       },
+       {
+        "key": "salary@2027-01-01",
+        "kind": "salary",
+        "direction": "out",
+        "title": "Maaşlar (Aralık)",
+        "date": "2027-01-01",
+        "amount": 182907.07,
+        "estimated": true,
+        "overdue": false
+       },
+       {
+        "key": "fixed",
+        "kind": "fixed",
+        "direction": "out",
+        "title": "Sabit giderler",
+        "date": null,
+        "amount": 107472.8006451613,
+        "estimated": true,
+        "overdue": false,
+        "detail": "Ay içine yayıldı (faturadaki KDV dahil): Kira 43.355 ₺ · TZMARK kira 24.903 ₺ · Influencer 13.548 ₺ · Instagram reklamı 8.129 ₺ …"
+       },
+       {
+        "key": "goods",
+        "kind": "goods",
+        "direction": "out",
+        "title": "Mal alımı (yeni faturalar)",
+        "date": null,
+        "amount": 36831.505000000005,
+        "estimated": true,
+        "overdue": false,
+        "detail": "TZMARK Gıda 11.499 ₺ · TZMARK Kahve 11.491 ₺ · Kaldi 5.596 ₺ · AEM Lojistik 3.093 ₺"
+       },
+       {
+        "key": "sales",
+        "kind": "sales",
+        "direction": "in",
+        "title": "Satışlar",
+        "date": null,
+        "amount": 28567.00818888,
+        "estimated": true,
+        "overdue": false
+       }
+      ]
+     }
+    ],
+    "totals": {
+     "in": 167321.04796343998,
+     "outKnown": 203545.86,
+     "outEstimated": 1237529.6935560673,
+     "net": -1273754.5055926272,
+     "endBalance": null
+    },
+    "firstNegative": null,
+    "lowest": {
+     "date": "2027-01-05",
+     "value": -1273754.5055926284,
+     "basis": "cumulative"
+    },
+    "requiredCash": 1273754.5055926284,
+    "basis": {
+     "sales": {
+      "kind": "pos",
+      "month": "2026-11",
+      "daily": 4170.2444,
+      "openDays": 25,
+      "cardShare": 0.856
+     },
+     "online": null,
+     "goods": {
+      "spanDays": 56,
+      "weekly": 36831.505,
+      "top": [
+       {
+        "supplier": "TZMARK Gıda",
+        "weekly": 11498.75,
+        "lagDays": 30
+       },
+       {
+        "supplier": "TZMARK Kahve",
+        "weekly": 11490.7825,
+        "lagDays": 30
+       },
+       {
+        "supplier": "Kaldi",
+        "weekly": 5595.52625,
+        "lagDays": 30
+       },
+       {
+        "supplier": "AEM Lojistik",
+        "weekly": 3093.25125,
+        "lagDays": 30
+       }
+      ]
+     },
+     "goodsReduced": [],
+     "cari": {
+      "count": 0,
+      "credited": false
+     },
+     "payroll": {
+      "net": 182907.07,
+      "sgk": 90960.74,
+      "people": 4
+     },
+     "salaryMode": "default",
+     "sgkMode": "default",
+     "fixedSpread": {
+      "count": 16,
+      "monthly": 475335.26,
+      "vat": true,
+      "withheld": false
+     },
+     "expenseSpread": {
+      "count": 0,
+      "monthly": 0
+     },
+     "closedDays": [],
+     "overdueInvoices": 1,
+     "sgkRates": {
+      "year": 2026,
+      "isveren": 0.1975,
+      "issizlik": 0.02
+     }
+    },
+    "unknownAmounts": [],
+    "notIncluded": [
+     {
+      "title": "ModPOS / Patron aboneliği",
+      "amount": 60,
+      "period": "yillik"
+     }
+    ],
+    "reminderDrift": [],
+    "estimates": [
+     {
+      "key": "sales",
+      "title": "Satışlar",
+      "monthly": 122430.0350952,
+      "status": "on",
+      "note": "Kasım 2026 POS cirosundan",
+      "direction": "in"
+     },
+     {
+      "key": "salary",
+      "title": "Maaşlar",
+      "monthly": 182907.07,
+      "status": "on",
+      "note": "her ayın 1'inde",
+      "direction": "out"
+     },
+     {
+      "key": "sgk",
+      "title": "SGK primleri",
+      "monthly": 90960.74,
+      "status": "on",
+      "note": "takip eden ayın son günü",
+      "direction": "out"
+     },
+     {
+      "key": "goods",
+      "title": "Mal alımı (yeni faturalar)",
+      "monthly": 157849.30714285714,
+      "status": "on",
+      "note": "son 56 günün mal faturalarından, tedarikçinin vadesinde",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:17",
+      "title": "Marina kira",
+      "monthly": 18000,
+      "status": "on",
+      "note": "ay içine yayılır · %20 KDV dahil",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:18",
+      "title": "TZMARK kira",
+      "monthly": 110286.06,
+      "status": "on",
+      "note": "ay içine yayılır · %20 KDV dahil",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:1",
+      "title": "Kira",
+      "monthly": 192000,
+      "status": "on",
+      "note": "ay içine yayılır · %20 KDV dahil",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:2",
+      "title": "Personel yemeği",
+      "monthly": 9900,
+      "status": "on",
+      "note": "ay içine yayılır",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:3",
+      "title": "Part-time çalışan",
+      "monthly": 13000,
+      "status": "on",
+      "note": "ay içine yayılır",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:4",
+      "title": "Instagram reklamı",
+      "monthly": 36000,
+      "status": "on",
+      "note": "ay içine yayılır · %20 KDV dahil",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:5",
+      "title": "Influencer",
+      "monthly": 60000,
+      "status": "on",
+      "note": "ay içine yayılır · %20 KDV dahil",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:6",
+      "title": "Elektrik (ana fatura)",
+      "monthly": 14400,
+      "status": "on",
+      "note": "ay içine yayılır · %20 KDV dahil",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:7",
+      "title": "Elektrik (Opera yansıtma)",
+      "monthly": 2400,
+      "status": "on",
+      "note": "ay içine yayılır · %20 KDV dahil",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:8",
+      "title": "Ortak gider avansı (Opera)",
+      "monthly": 400.8,
+      "status": "on",
+      "note": "ay içine yayılır · %20 KDV dahil",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:9",
+      "title": "Güvenlik / alarm (Pronet)",
+      "monthly": 4200,
+      "status": "on",
+      "note": "ay içine yayılır · %20 KDV dahil",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:10",
+      "title": "Muhasebeci",
+      "monthly": 10000,
+      "status": "on",
+      "note": "ay içine yayılır",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:11",
+      "title": "İlaçlama (Kılavuz IPM)",
+      "monthly": 3000,
+      "status": "on",
+      "note": "ay içine yayılır · %20 KDV dahil",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:12",
+      "title": "Paraşüt aboneliği",
+      "monthly": 1008,
+      "status": "on",
+      "note": "ay içine yayılır · %20 KDV dahil",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:13",
+      "title": "ÖKC / yazarkasa entegrasyonu (Token)",
+      "monthly": 500.4,
+      "status": "on",
+      "note": "ay içine yayılır · %20 KDV dahil",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:14",
+      "title": "ModPOS / Patron aboneliği",
+      "monthly": 5,
+      "status": "yearly",
+      "note": "Yıllık: gününü bilmek için Ödemeler'e ekleyin · %20 KDV dahil",
+      "direction": "out"
+     },
+     {
+      "key": "fixed:15",
+      "title": "Spotify (müzik)",
+      "monthly": 240,
+      "status": "on",
+      "note": "ay içine yayılır · %20 KDV dahil",
+      "direction": "out"
+     }
+    ],
+    "excluded": [],
+    "hasData": true
+   },
+   "state": {
+    "balance": null,
+    "balanceDate": null,
+    "balanceBy": null,
+    "excluded": [],
+    "vatCarry": null
+   },
+   "carry": {
+    "date": "2026-11-24",
+    "amount": 93361.01,
+    "tills": 2
+   },
+   "invoiceTermDays": 30
+  },
+  "flow": null
+ }
+}

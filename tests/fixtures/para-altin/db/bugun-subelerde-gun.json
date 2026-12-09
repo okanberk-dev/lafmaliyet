@@ -1,0 +1,223 @@
+{
+ "tuzla": {
+  "day": "2026-11-24",
+  "isToday": false,
+  "rows": [
+   {
+    "id": "tuzla",
+    "name": "Tuzla",
+    "source": "rapor",
+    "revenue": 91901.01,
+    "receipts": 919,
+    "avgReceipt": 100,
+    "lastWeek": null,
+    "change": null,
+    "cashDiff": 0
+   }
+  ],
+  "revenue": 91901.01,
+  "receipts": 919,
+  "change": null,
+  "payments": {
+   "cash": 91921.01,
+   "card": 91931.01,
+   "mealCard": 91941.01,
+   "online": 0,
+   "other": 0
+  },
+  "missing": 0,
+  "trend": [
+   {
+    "day": "2026-11-17",
+    "revenue": null,
+    "missing": 1
+   },
+   {
+    "day": "2026-11-18",
+    "revenue": null,
+    "missing": 1
+   },
+   {
+    "day": "2026-11-19",
+    "revenue": null,
+    "missing": 1
+   },
+   {
+    "day": "2026-11-20",
+    "revenue": null,
+    "missing": 1
+   },
+   {
+    "day": "2026-11-21",
+    "revenue": null,
+    "missing": 1
+   },
+   {
+    "day": "2026-11-22",
+    "revenue": null,
+    "missing": 1
+   },
+   {
+    "day": "2026-11-23",
+    "revenue": 91902.02,
+    "missing": 0
+   },
+   {
+    "day": "2026-11-24",
+    "revenue": 91901.01,
+    "missing": 0
+   }
+  ]
+ },
+ "marina": {
+  "day": "2026-11-24",
+  "isToday": false,
+  "rows": [
+   {
+    "id": "marina",
+    "name": "Marina",
+    "source": "rapor",
+    "revenue": 2100,
+    "receipts": 41,
+    "avgReceipt": 51.22,
+    "lastWeek": null,
+    "change": null,
+    "cashDiff": 0
+   }
+  ],
+  "revenue": 2100,
+  "receipts": 41,
+  "change": null,
+  "payments": {
+   "cash": 900,
+   "card": 1000,
+   "mealCard": 200,
+   "online": 0,
+   "other": 0
+  },
+  "missing": 0,
+  "trend": [
+   {
+    "day": "2026-11-17",
+    "revenue": null,
+    "missing": 1
+   },
+   {
+    "day": "2026-11-18",
+    "revenue": null,
+    "missing": 1
+   },
+   {
+    "day": "2026-11-19",
+    "revenue": null,
+    "missing": 1
+   },
+   {
+    "day": "2026-11-20",
+    "revenue": null,
+    "missing": 1
+   },
+   {
+    "day": "2026-11-21",
+    "revenue": null,
+    "missing": 1
+   },
+   {
+    "day": "2026-11-22",
+    "revenue": null,
+    "missing": 1
+   },
+   {
+    "day": "2026-11-23",
+    "revenue": 2200,
+    "missing": 0
+   },
+   {
+    "day": "2026-11-24",
+    "revenue": 2100,
+    "missing": 0
+   }
+  ]
+ },
+ "hepsi": {
+  "day": "2026-11-24",
+  "isToday": false,
+  "rows": [
+   {
+    "id": "tuzla",
+    "name": "Tuzla",
+    "source": "rapor",
+    "revenue": 91901.01,
+    "receipts": 919,
+    "avgReceipt": 100,
+    "lastWeek": null,
+    "change": null,
+    "cashDiff": 0
+   },
+   {
+    "id": "marina",
+    "name": "Marina",
+    "source": "rapor",
+    "revenue": 2100,
+    "receipts": 41,
+    "avgReceipt": 51.22,
+    "lastWeek": null,
+    "change": null,
+    "cashDiff": 0
+   }
+  ],
+  "revenue": 94001.01,
+  "receipts": 960,
+  "change": null,
+  "payments": {
+   "cash": 92821.01,
+   "card": 92931.01,
+   "mealCard": 92141.01,
+   "online": 0,
+   "other": 0
+  },
+  "missing": 0,
+  "trend": [
+   {
+    "day": "2026-11-17",
+    "revenue": null,
+    "missing": 2
+   },
+   {
+    "day": "2026-11-18",
+    "revenue": null,
+    "missing": 2
+   },
+   {
+    "day": "2026-11-19",
+    "revenue": null,
+    "missing": 2
+   },
+   {
+    "day": "2026-11-20",
+    "revenue": null,
+    "missing": 2
+   },
+   {
+    "day": "2026-11-21",
+    "revenue": null,
+    "missing": 2
+   },
+   {
+    "day": "2026-11-22",
+    "revenue": null,
+    "missing": 2
+   },
+   {
+    "day": "2026-11-23",
+    "revenue": 94102.02,
+    "missing": 0
+   },
+   {
+    "day": "2026-11-24",
+    "revenue": 94001.01,
+    "missing": 0
+   }
+  ]
+ }
+}
