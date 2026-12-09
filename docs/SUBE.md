@@ -125,7 +125,7 @@ sağda canlı özet (telefonda formun altında katlı, adım şeridinin yerine "
 | Adım | Ne seçilir | Kural |
 | --- | --- | --- |
 | 1. Tip | Kafe ya da Perakende › Ev ve yaşam; Market ve Giyim "Yakında" (seçilemez) | Kartta tipin öne çıkan özellikleri |
-| 2. Ülke ve dil | Türkiye ya da Kenya; şubenin dili Türkçe ya da İngilizce | Para birimi ülkeden gelir ve salt okunur (TRY, KES); dilin varsayılanı ülkeden |
+| 2. Ülke ve dil | Türkiye; Kenya görünür ama "Yakında" (seçilemez, aşağıda); şubenin dili Türkçe ya da İngilizce | Para birimi ülkeden gelir ve salt okunur (TRY); dilin varsayılanı ülkeden |
 | 3. Kimlik | Şube adı, kimlik, açılış günü, işletme adı, fiş başlığı, adres | Ad ve kimlik bugünkü kurallarla ve tekil; ülkesi Türkiye olmayan ya da perakende şubede işletme adı ve fiş başlığı zorunlu |
 | 4. Özellikler | Tipin kataloğu (src/lib/sube-tipi.ts), önerilenler açık | Kafede bugünkü dört özellik, düz liste (yemek kartı açık). Perakendede beş konu grubu (Satış ve ödeme, Stok, İade ve müşteri, Kampanya, Sipariş ve teslimat), her biri başlığı ve açık sayısıyla; bugün çalışan özellik kendi grubunda "Bugün çalışıyor" rozetiyle, öteki "kasaya eklenince açılır" (seçilir ve saklanır, davranışı kasaya gelince açılır); M-Pesa yalnız Kenya'da |
 | 5. Sahiplik | Kendi şubemiz ya da Franchise | Franchise'ta sahibin adı (zorunlu) ve e-postası (sunucuyla aynı doğrulama); davet gönderilmez, hesap açılmaz |
@@ -137,6 +137,21 @@ seçmek seçimleri silmez (tip değişince özellikler yeni tipin önerilenlerin
 bakar, eksik alanda kalır. "Şubeyi aç" bugünkü eylemi çağırır (`createBranch`: şube, özellikler, kimlik, ilk personel ve
 e-posta yazıldıysa kurulum bağlantısı) ve sonucu bugünkü kurulum penceresiyle gösterir; çift dokunuş ikinci şube açmaz.
 Kurallar saf dosyada (`src/lib/sube-sihirbazi.ts`, `tests/sube-sihirbazi.test.ts`), sunucu aynısını yeniden denetler.
+
+**Kenya "yakında" (para birimi kapısı, 9 Aralık 2026).** Panel bugün iki para birimini ayrı gösteremez: Bugün'ün,
+raporların ve özet e-postasının "Tümü"sü bütün etkin fiziksel şubeleri tek TL toplamında birleştirir, sabah e-postasının
+alıcı grupları da "bütün şubeler" sayısına bakar. Etkin bir Kenya (KES) şubesi bu yüzden tek kayıt girilmeden, yalnız
+var olarak Tuzla'nın ve Marina'nın çıktısını değiştirirdi (firma grubundaki alıcı işletme geneli kalemleri görmez olur,
+zil ve asistan üç şube sayar, elle girilen KES tutarı "Tümü"ye TL diye karışır). O yüzden yeni şube yalnız ana para
+biriminde (TRY) açılır: sihirbazda Kenya kartı görünür, "Yakında" rozetli ve tek satır nedenli ("Panel iki para birimini
+ayrı göstermeye hazır olunca açılır"), klavyede odaklanır ve ekran okuyucu nedeni okur ama seçilmez. Denetim sunucuda:
+`createBranch` para birimi açılabilir listede olmayan ülkede şube açmaz, `updateBranch` var olan şubenin ülkesini öyle
+bir ülkeye çevirmez; ikisi de hiçbir şey yazmadan tek cümle döner ("Kenya şubesi henüz açılamıyor: panel iki para
+birimini ayrı göstermeye hazır olunca açılacak."), sihirbaz bu reddi Ülke adımında gösterir. Liste bir ayar değil, kod
+sabitidir (`src/lib/sube-tipi.ts` `SUBE_ACILABILIR_PARA_BIRIMLERI`, bugün yalnız `TRY`); KES'i "Tümü" ayrımını (toplama
+yalnız ana para birimli şubeler girer) ve özet e-postasının gruplamasını para birimine göre getiren PR (KP-9) ekler.
+Ülke kaydı, iş türü, sektör, özellik kataloğu ve kasa profili Kenya'yı bugünkü gibi tanır; kapanan yalnız yeni şube
+yazımıdır. Türkiye'de kafe ve ev ve yaşam şubesi açılır.
 
 ### Şube işlemleri (Yönetim konsolu)
 

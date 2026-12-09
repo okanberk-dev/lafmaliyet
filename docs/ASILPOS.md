@@ -2006,7 +2006,8 @@ kalır. Kasa tarafında şubeyi değiştirmek (başka şubeye taşımak) yeni bi
 | özellikler (`features`) | tipin kataloğu | tipin önerilenleri | Kafe şubelerinin kayıtlı dizisi değişmez |
 
 Şube sihirbazda açılırken seçilir ([SUBE.md › Şube ekleme](SUBE.md#şube-ekleme)); Tuzla ve Marina göçle TR, TRY, kafe,
-tr, kendi oldu. Ülkesi TR olmayan ya da perakende şube işletme adı ve fiş başlığı girilmeden açılamaz; kimlik
+tr, kendi oldu. Yeni şube bugün yalnız ana para biriminde (TRY) açılır: Kenya (KES) şubesi panel iki para birimini ayrı
+göstermeye hazır olunca açılır (SUBE.md › Yeni şube: sihirbaz, para birimi kapısı). Ülkesi TR olmayan ya da perakende şube işletme adı ve fiş başlığı girilmeden açılamaz; kimlik
 (`sube.kimlik`) şubeyle aynı işlemde yazılır.
 
 **Hangi şubede gider:** profil varsayılan dışındaki şubede ya da profili bir kez değişmiş şubede gönderilir; profili
