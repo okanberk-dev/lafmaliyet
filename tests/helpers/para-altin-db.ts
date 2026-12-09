@@ -25,6 +25,7 @@ import type { DB } from "../../src/server/db";
 import * as s from "../../src/server/db/schema";
 
 import { kitapDokumu } from "./para-altin";
+import { ortamiSabitle } from "./para-altin-ortam";
 import { seedSubeAyrimi, type SubeTohum } from "./sube-ayrimi-tohum";
 
 /** Sabit an: 25 Kasım 2026 Çarşamba 09:30 İstanbul (iş günü 25 Kasım; tohumun dünü 24, ayı Kasım) */
@@ -102,9 +103,8 @@ async function kurIc(serverUrl: string, dbName: string, kenya: KenyaDurumu): Pro
   url.pathname = `/${dbName}`;
   // E-posta gönderilebilir görünür; Resend'e giden istek yakalanır (ağ yok)
   Object.assign(process.env, { DATABASE_URL: url.href, AUTH_SECRET: "para-altin-testi-icin-en-az-otuz-iki-karakterlik-anahtar", ADMIN_2FA_OPTIONAL: "1", RESEND_API_KEY: "re_test_para_altin" });
-  delete process.env.EMAIL_FROM;
-  delete process.env.LAFFOGATO_URL;
-  delete process.env.SITE_SALES_URL;
+  // APP_URL, EMAIL_FROM, LAFFOGATO_URL, SITE_SALES_URL sabit (yerel ortam çıktıyı değiştirmesin; APP_URL modül yüklenirken okunur)
+  ortamiSabitle();
   const giden: Ortam["giden"] = [];
   const realFetch = globalThis.fetch;
   gercekFetch = realFetch;

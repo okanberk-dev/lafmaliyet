@@ -12,6 +12,9 @@
 // TZ=Europe/Istanbul ile aynı sonuç. İlk üretim ya da bilinçli yenileme: PARA_ALTIN_YAZ=1.
 // Çalıştırma: npx tsx --test tests/para-altin.test.ts
 
+// Ortam önce (APP_URL modül yüklenirken okunur): yerel APP_URL çıktıyı değiştirmesin
+import "./helpers/para-altin-ortam";
+
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
