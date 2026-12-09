@@ -1,0 +1,1510 @@
+{
+ "tuzla": {
+  "faturaOdendiMarina": {
+   "title": "Marina Süt AŞ faturası ödendi işaretlenecek",
+   "subject": "Marina Süt AŞ",
+   "branch": "İşletme geneli",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Fatura",
+     "to": "24.11.2026 faturası (24.11.2026)"
+    },
+    {
+     "label": "Tutar",
+     "to": "1.430,00 ₺"
+    },
+    {
+     "label": "Durum",
+     "from": "Ödenmedi",
+     "to": "Ödendi"
+    },
+    {
+     "label": "Ödeme günü",
+     "to": "25 Kasım Çarşamba 2026"
+    },
+    {
+     "label": "Ödeme şekli",
+     "to": "Havale / EFT"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [
+    {
+     "label": "Ödenmemiş faturalar",
+     "delta": -1430
+    }
+   ],
+   "undo": "Sonuç kartındaki Geri al eski durumu geri yazar; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
+   "undoable": true,
+   "warnings": [
+    "Tedarikçinin hesabında sayılmamış ödeme yok: fatura bu gün ve şekille işaretlenir.",
+    "Yalnız işaret: banka ödemesi yapmaz, Paraşüt'e yazmaz."
+   ]
+  },
+  "faturaOdendiTuzla": {
+   "title": "TZMARK Gıda faturasının ödemesi talep edilecek",
+   "subject": "TZMARK Gıda",
+   "branch": "İşletme geneli",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Fatura",
+     "to": "24.11.2026 faturası (24.11.2026)"
+    },
+    {
+     "label": "Tutar",
+     "to": "91.990,00 ₺"
+    },
+    {
+     "label": "Durum",
+     "from": "Ödenmedi",
+     "to": "Ödemesi istendi"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [],
+   "undo": "Sonuç kartındaki Geri al eski durumu geri yazar; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
+   "undoable": true,
+   "warnings": [
+    "Yalnız işaret: banka ödemesi yapmaz, Paraşüt'e yazmaz."
+   ]
+  },
+  "hatirlaticiEkle": {
+   "title": "Hatırlatıcı eklenecek: Kira",
+   "subject": "Kira",
+   "branch": "Tuzla",
+   "day": "1 Aralık Salı 2026",
+   "lines": [
+    {
+     "label": "Başlık",
+     "to": "Kira"
+    },
+    {
+     "label": "Tür",
+     "to": "Kira"
+    },
+    {
+     "label": "Tutar",
+     "to": "12.500,00 ₺"
+    },
+    {
+     "label": "İlk tarih",
+     "to": "1 Aralık Salı 2026"
+    },
+    {
+     "label": "Tekrar",
+     "to": "Her ay"
+    },
+    {
+     "label": "Hatırlatma",
+     "to": "3 gün önce"
+    }
+   ],
+   "effects": [
+    "eposta",
+    "nakit"
+   ],
+   "undo": "Sonuç kartındaki Geri al hatırlatıcıyı kapatır (silmez); Ödemeler › Hatırlatıcılar'da kapalılar arasında kalır.",
+   "undoable": true,
+   "warnings": [
+    "Sabah e-postasında ve nakit planında görünür; ödendi işaretini Ödemeler'den koyarsınız."
+   ]
+  },
+  "hatirlaticiEkleTuzla": {
+   "title": "Hatırlatıcı eklenecek: Kira",
+   "subject": "Kira",
+   "branch": "Tuzla",
+   "day": "1 Aralık Salı 2026",
+   "lines": [
+    {
+     "label": "Başlık",
+     "to": "Kira"
+    },
+    {
+     "label": "Tür",
+     "to": "Kira"
+    },
+    {
+     "label": "Tutar",
+     "to": "12.500,50 ₺"
+    },
+    {
+     "label": "İlk tarih",
+     "to": "1 Aralık Salı 2026"
+    },
+    {
+     "label": "Tekrar",
+     "to": "Her ay"
+    },
+    {
+     "label": "Hatırlatma",
+     "to": "3 gün önce"
+    }
+   ],
+   "effects": [
+    "eposta",
+    "nakit"
+   ],
+   "undo": "Sonuç kartındaki Geri al hatırlatıcıyı kapatır (silmez); Ödemeler › Hatırlatıcılar'da kapalılar arasında kalır.",
+   "undoable": true,
+   "warnings": [
+    "Sabah e-postasında ve nakit planında görünür; ödendi işaretini Ödemeler'den koyarsınız."
+   ]
+  },
+  "hatirlaticiOdendiMarina": {
+   "title": "Marina Elektrik bu dönem ödendi işaretlenecek",
+   "subject": "Marina Elektrik",
+   "branch": "Marina",
+   "day": "27 Kasım Cuma 2026",
+   "lines": [
+    {
+     "label": "Tutar",
+     "to": "1.800,00 ₺"
+    },
+    {
+     "label": "Kapanan dönem",
+     "to": "27 Kasım Cuma 2026"
+    },
+    {
+     "label": "Sıradaki dönem",
+     "to": "Yok (tek seferlik; kapanır)"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [
+    {
+     "label": "Bekleyen ödemeler (Kasım 2026)",
+     "delta": -1800,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Sonuç kartındaki Geri al eski hâline döndürür; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
+   "undoable": true,
+   "warnings": [
+    "Yalnız işaret: banka ödemesi yapmaz."
+   ]
+  },
+  "hatirlaticiOdendiTuzla": {
+   "title": "TZMARK Elektrik bu dönem ödendi işaretlenecek",
+   "subject": "TZMARK Elektrik",
+   "branch": "Tuzla",
+   "day": "27 Kasım Cuma 2026",
+   "lines": [
+    {
+     "label": "Tutar",
+     "to": "91.909,09 ₺"
+    },
+    {
+     "label": "Kapanan dönem",
+     "to": "27 Kasım Cuma 2026"
+    },
+    {
+     "label": "Sıradaki dönem",
+     "to": "Yok (tek seferlik; kapanır)"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [
+    {
+     "label": "Bekleyen ödemeler (Kasım 2026)",
+     "delta": -91909.09,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Sonuç kartındaki Geri al eski hâline döndürür; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
+   "undoable": true,
+   "warnings": [
+    "Yalnız işaret: banka ödemesi yapmaz."
+   ]
+  },
+  "tedarikciOdemesiMarina": {
+   "title": "Marina Süt AŞ için 1.430,00 ₺ ödeme kaydı girilecek",
+   "subject": "Marina Süt AŞ",
+   "branch": "İşletme geneli",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Tedarikçi",
+     "to": "Marina Süt AŞ"
+    },
+    {
+     "label": "Tutar",
+     "to": "1.430,00 ₺"
+    },
+    {
+     "label": "Ödeme günü",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Ödeme şekli",
+     "to": "Havale / EFT"
+    },
+    {
+     "label": "Nereye sayılır",
+     "to": "En eski vadeli borçtan başlayarak açık kalemlere; artan hesapta durur"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [
+    {
+     "label": "Marina Süt AŞ bakiyesi (borç)",
+     "delta": -1430,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Asistan geri almaz: Ödemeler › Son ödenenler › Geri al (30 gün) ya da Tedarikçiler › hareket › Sil.",
+   "undoable": false,
+   "warnings": [
+    "Yalnız kayıt: banka ödemesi yapmaz."
+   ]
+  },
+  "tedarikciOdemesiTuzla": {
+   "title": "TZMARK Gıda için 1.234,56 ₺ ödeme kaydı girilecek",
+   "subject": "TZMARK Gıda",
+   "branch": "İşletme geneli",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Tedarikçi",
+     "to": "TZMARK Gıda"
+    },
+    {
+     "label": "Tutar",
+     "to": "1.234,56 ₺"
+    },
+    {
+     "label": "Ödeme günü",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Ödeme şekli",
+     "to": "Elden (nakit, kasa dışı)"
+    },
+    {
+     "label": "Nereye sayılır",
+     "to": "Hiçbir kaleme sayılmaz, hesapta bekler"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [
+    {
+     "label": "TZMARK Gıda bakiyesi (borç)",
+     "delta": -1234.56,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Asistan geri almaz: Ödemeler › Son ödenenler › Geri al (30 gün) ya da Tedarikçiler › hareket › Sil.",
+   "undoable": false,
+   "warnings": [
+    "Yalnız kayıt: banka ödemesi yapmaz."
+   ]
+  },
+  "hammaddeFiyati": {
+   "title": "Espresso çekirdeği paket fiyatı 45,50 ₺ olacak",
+   "subject": "Espresso çekirdeği",
+   "branch": "İşletme geneli",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Paket fiyatı",
+     "from": "1.022,00 ₺",
+     "to": "45,50 ₺"
+    },
+    {
+     "label": "Paket",
+     "to": "Espresso Blend 1 kg"
+    },
+    {
+     "label": "Birim fiyat",
+     "from": "1,022 ₺ / gr",
+     "to": "0,0455 ₺ / gr"
+    },
+    {
+     "label": "Etkilenen ürünler",
+     "to": "52 aktif ürün: L'Affogato L, Espresso M, Espresso L, Americano M, Americano L…"
+    }
+   ],
+   "effects": [
+    "maliyet"
+   ],
+   "money": [
+    {
+     "label": "Paket fiyatı",
+     "delta": -976.5
+    }
+   ],
+   "undo": "Sonuç kartındaki Geri al eski fiyatı geri yazar (fiyat geçmişinde iki satır kalır).",
+   "undoable": true,
+   "warnings": [
+    "Fiyat -%95,5 değişiyor: paket boyunu ve fiyatın paketin tamamı için olduğunu kontrol edin.",
+    "Ürün maliyetleri, marjlar ve zam uyarıları yeni fiyatla hesaplanır; fiyat geçmişine yazılır."
+   ]
+  },
+  "zayiUrun": {
+   "title": "Zayi kaydı girilecek: L'Affogato L 2 adet",
+   "subject": "L'Affogato L",
+   "branch": "Tuzla",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Şube",
+     "to": "Tuzla"
+    },
+    {
+     "label": "Gün",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Tür",
+     "to": "Zayi"
+    },
+    {
+     "label": "Ürün",
+     "to": "L'Affogato L"
+    },
+    {
+     "label": "Miktar",
+     "to": "2 adet"
+    }
+   ],
+   "effects": [
+    "stok"
+   ],
+   "undo": "Asistan geri almaz (silmek gerekir): Zayi › kayıt › Sil.",
+   "undoable": false,
+   "warnings": []
+  },
+  "zayiUrunTuzla": {
+   "title": "İkram kaydı girilecek: L'Affogato L 2 adet",
+   "subject": "L'Affogato L",
+   "branch": "Tuzla",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Şube",
+     "to": "Tuzla"
+    },
+    {
+     "label": "Gün",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Tür",
+     "to": "İkram"
+    },
+    {
+     "label": "Ürün",
+     "to": "L'Affogato L"
+    },
+    {
+     "label": "Miktar",
+     "to": "2 adet"
+    }
+   ],
+   "effects": [
+    "stok"
+   ],
+   "undo": "Asistan geri almaz (silmek gerekir): Zayi › kayıt › Sil.",
+   "undoable": false,
+   "warnings": []
+  },
+  "zayiHammaddeMarina": {
+   "title": "Zayi kaydı girilecek: Espresso çekirdeği 0,5 KG",
+   "subject": "Espresso çekirdeği",
+   "branch": "Marina",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Şube",
+     "to": "Marina"
+    },
+    {
+     "label": "Gün",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Tür",
+     "to": "Zayi"
+    },
+    {
+     "label": "Hammadde",
+     "to": "Espresso çekirdeği"
+    },
+    {
+     "label": "Miktar",
+     "to": "0,5 KG"
+    }
+   ],
+   "effects": [
+    "stok"
+   ],
+   "undo": "Asistan geri almaz (silmek gerekir): Zayi › kayıt › Sil.",
+   "undoable": false,
+   "warnings": [
+    "Miktar hammaddenin sayım biriminde (KG); kontrol edin."
+   ]
+  },
+  "malGirisi": {
+   "title": "Mal girişi yazılacak: Espresso çekirdeği 3 KG",
+   "subject": "Espresso çekirdeği",
+   "branch": "Tuzla",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Şube",
+     "to": "Tuzla"
+    },
+    {
+     "label": "Gün",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Malzeme",
+     "to": "Espresso çekirdeği"
+    },
+    {
+     "label": "Miktar",
+     "to": "3 KG"
+    },
+    {
+     "label": "Tutar",
+     "to": "Girilmez: son alış fiyatıyla değerlenir"
+    }
+   ],
+   "effects": [
+    "stok"
+   ],
+   "undo": "Asistan geri almaz: Stok sayımı › Mal girişi › Son kayıtlar › kayıt › İptal (yalnız yönetici, nedenle).",
+   "undoable": false,
+   "warnings": [
+    "Tuzla şubesinin faturaları panele geliyor: faturası gelen malı yazmayın, fatura stoğa zaten girer, iki kez sayılır. Bu kart faturasız mal için.",
+    "Miktar KG biriminde; kontrol edin."
+   ]
+  },
+  "malGirisiTuzla": {
+   "title": "Mal girişi yazılacak: Espresso çekirdeği 3 KG",
+   "subject": "Espresso çekirdeği",
+   "branch": "Tuzla",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Şube",
+     "to": "Tuzla"
+    },
+    {
+     "label": "Gün",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Malzeme",
+     "to": "Espresso çekirdeği"
+    },
+    {
+     "label": "Miktar",
+     "to": "3 KG"
+    },
+    {
+     "label": "Tedarikçi",
+     "to": "TZMARK Gıda"
+    },
+    {
+     "label": "Tutar",
+     "to": "Girilmez: son alış fiyatıyla değerlenir"
+    }
+   ],
+   "effects": [
+    "stok"
+   ],
+   "undo": "Asistan geri almaz: Stok sayımı › Mal girişi › Son kayıtlar › kayıt › İptal (yalnız yönetici, nedenle).",
+   "undoable": false,
+   "warnings": [
+    "Tuzla şubesinin faturaları panele geliyor: faturası gelen malı yazmayın, fatura stoğa zaten girer, iki kez sayılır. Bu kart faturasız mal için.",
+    "Miktar KG biriminde; kontrol edin."
+   ]
+  }
+ },
+ "marina": {
+  "faturaOdendiMarina": {
+   "title": "Marina Süt AŞ faturası ödendi işaretlenecek",
+   "subject": "Marina Süt AŞ",
+   "branch": "İşletme geneli",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Fatura",
+     "to": "24.11.2026 faturası (24.11.2026)"
+    },
+    {
+     "label": "Tutar",
+     "to": "1.430,00 ₺"
+    },
+    {
+     "label": "Durum",
+     "from": "Ödenmedi",
+     "to": "Ödendi"
+    },
+    {
+     "label": "Ödeme günü",
+     "to": "25 Kasım Çarşamba 2026"
+    },
+    {
+     "label": "Ödeme şekli",
+     "to": "Havale / EFT"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [
+    {
+     "label": "Ödenmemiş faturalar",
+     "delta": -1430
+    }
+   ],
+   "undo": "Sonuç kartındaki Geri al eski durumu geri yazar; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
+   "undoable": true,
+   "warnings": [
+    "Tedarikçinin hesabında sayılmamış ödeme yok: fatura bu gün ve şekille işaretlenir.",
+    "Yalnız işaret: banka ödemesi yapmaz, Paraşüt'e yazmaz."
+   ]
+  },
+  "faturaOdendiTuzla": {
+   "title": "TZMARK Gıda faturasının ödemesi talep edilecek",
+   "subject": "TZMARK Gıda",
+   "branch": "İşletme geneli",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Fatura",
+     "to": "24.11.2026 faturası (24.11.2026)"
+    },
+    {
+     "label": "Tutar",
+     "to": "91.990,00 ₺"
+    },
+    {
+     "label": "Durum",
+     "from": "Ödenmedi",
+     "to": "Ödemesi istendi"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [],
+   "undo": "Sonuç kartındaki Geri al eski durumu geri yazar; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
+   "undoable": true,
+   "warnings": [
+    "Yalnız işaret: banka ödemesi yapmaz, Paraşüt'e yazmaz."
+   ]
+  },
+  "hatirlaticiEkle": {
+   "title": "Hatırlatıcı eklenecek: Kira",
+   "subject": "Kira",
+   "branch": "Marina",
+   "day": "1 Aralık Salı 2026",
+   "lines": [
+    {
+     "label": "Başlık",
+     "to": "Kira"
+    },
+    {
+     "label": "Tür",
+     "to": "Kira"
+    },
+    {
+     "label": "Tutar",
+     "to": "12.500,00 ₺"
+    },
+    {
+     "label": "İlk tarih",
+     "to": "1 Aralık Salı 2026"
+    },
+    {
+     "label": "Tekrar",
+     "to": "Her ay"
+    },
+    {
+     "label": "Hatırlatma",
+     "to": "3 gün önce"
+    }
+   ],
+   "effects": [
+    "eposta",
+    "nakit"
+   ],
+   "undo": "Sonuç kartındaki Geri al hatırlatıcıyı kapatır (silmez); Ödemeler › Hatırlatıcılar'da kapalılar arasında kalır.",
+   "undoable": true,
+   "warnings": [
+    "Sabah e-postasında ve nakit planında görünür; ödendi işaretini Ödemeler'den koyarsınız."
+   ]
+  },
+  "hatirlaticiEkleTuzla": {
+   "title": "Hatırlatıcı eklenecek: Kira",
+   "subject": "Kira",
+   "branch": "Tuzla",
+   "day": "1 Aralık Salı 2026",
+   "lines": [
+    {
+     "label": "Başlık",
+     "to": "Kira"
+    },
+    {
+     "label": "Tür",
+     "to": "Kira"
+    },
+    {
+     "label": "Tutar",
+     "to": "12.500,50 ₺"
+    },
+    {
+     "label": "İlk tarih",
+     "to": "1 Aralık Salı 2026"
+    },
+    {
+     "label": "Tekrar",
+     "to": "Her ay"
+    },
+    {
+     "label": "Hatırlatma",
+     "to": "3 gün önce"
+    }
+   ],
+   "effects": [
+    "eposta",
+    "nakit"
+   ],
+   "undo": "Sonuç kartındaki Geri al hatırlatıcıyı kapatır (silmez); Ödemeler › Hatırlatıcılar'da kapalılar arasında kalır.",
+   "undoable": true,
+   "warnings": [
+    "Sabah e-postasında ve nakit planında görünür; ödendi işaretini Ödemeler'den koyarsınız."
+   ]
+  },
+  "hatirlaticiOdendiMarina": {
+   "title": "Marina Elektrik bu dönem ödendi işaretlenecek",
+   "subject": "Marina Elektrik",
+   "branch": "Marina",
+   "day": "27 Kasım Cuma 2026",
+   "lines": [
+    {
+     "label": "Tutar",
+     "to": "1.800,00 ₺"
+    },
+    {
+     "label": "Kapanan dönem",
+     "to": "27 Kasım Cuma 2026"
+    },
+    {
+     "label": "Sıradaki dönem",
+     "to": "Yok (tek seferlik; kapanır)"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [
+    {
+     "label": "Bekleyen ödemeler (Kasım 2026)",
+     "delta": -1800,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Sonuç kartındaki Geri al eski hâline döndürür; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
+   "undoable": true,
+   "warnings": [
+    "Yalnız işaret: banka ödemesi yapmaz."
+   ]
+  },
+  "hatirlaticiOdendiTuzla": {
+   "title": "TZMARK Elektrik bu dönem ödendi işaretlenecek",
+   "subject": "TZMARK Elektrik",
+   "branch": "Tuzla",
+   "day": "27 Kasım Cuma 2026",
+   "lines": [
+    {
+     "label": "Tutar",
+     "to": "91.909,09 ₺"
+    },
+    {
+     "label": "Kapanan dönem",
+     "to": "27 Kasım Cuma 2026"
+    },
+    {
+     "label": "Sıradaki dönem",
+     "to": "Yok (tek seferlik; kapanır)"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [
+    {
+     "label": "Bekleyen ödemeler (Kasım 2026)",
+     "delta": -91909.09,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Sonuç kartındaki Geri al eski hâline döndürür; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
+   "undoable": true,
+   "warnings": [
+    "Yalnız işaret: banka ödemesi yapmaz."
+   ]
+  },
+  "tedarikciOdemesiMarina": {
+   "title": "Marina Süt AŞ için 1.430,00 ₺ ödeme kaydı girilecek",
+   "subject": "Marina Süt AŞ",
+   "branch": "İşletme geneli",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Tedarikçi",
+     "to": "Marina Süt AŞ"
+    },
+    {
+     "label": "Tutar",
+     "to": "1.430,00 ₺"
+    },
+    {
+     "label": "Ödeme günü",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Ödeme şekli",
+     "to": "Havale / EFT"
+    },
+    {
+     "label": "Nereye sayılır",
+     "to": "En eski vadeli borçtan başlayarak açık kalemlere; artan hesapta durur"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [
+    {
+     "label": "Marina Süt AŞ bakiyesi (borç)",
+     "delta": -1430,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Asistan geri almaz: Ödemeler › Son ödenenler › Geri al (30 gün) ya da Tedarikçiler › hareket › Sil.",
+   "undoable": false,
+   "warnings": [
+    "Yalnız kayıt: banka ödemesi yapmaz."
+   ]
+  },
+  "tedarikciOdemesiTuzla": {
+   "title": "TZMARK Gıda için 1.234,56 ₺ ödeme kaydı girilecek",
+   "subject": "TZMARK Gıda",
+   "branch": "İşletme geneli",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Tedarikçi",
+     "to": "TZMARK Gıda"
+    },
+    {
+     "label": "Tutar",
+     "to": "1.234,56 ₺"
+    },
+    {
+     "label": "Ödeme günü",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Ödeme şekli",
+     "to": "Elden (nakit, kasa dışı)"
+    },
+    {
+     "label": "Nereye sayılır",
+     "to": "Hiçbir kaleme sayılmaz, hesapta bekler"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [
+    {
+     "label": "TZMARK Gıda bakiyesi (borç)",
+     "delta": -1234.56,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Asistan geri almaz: Ödemeler › Son ödenenler › Geri al (30 gün) ya da Tedarikçiler › hareket › Sil.",
+   "undoable": false,
+   "warnings": [
+    "Yalnız kayıt: banka ödemesi yapmaz."
+   ]
+  },
+  "hammaddeFiyati": {
+   "title": "Espresso çekirdeği paket fiyatı 45,50 ₺ olacak",
+   "subject": "Espresso çekirdeği",
+   "branch": "İşletme geneli",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Paket fiyatı",
+     "from": "1.022,00 ₺",
+     "to": "45,50 ₺"
+    },
+    {
+     "label": "Paket",
+     "to": "Espresso Blend 1 kg"
+    },
+    {
+     "label": "Birim fiyat",
+     "from": "1,022 ₺ / gr",
+     "to": "0,0455 ₺ / gr"
+    },
+    {
+     "label": "Etkilenen ürünler",
+     "to": "52 aktif ürün: L'Affogato L, Espresso M, Espresso L, Americano M, Americano L…"
+    }
+   ],
+   "effects": [
+    "maliyet"
+   ],
+   "money": [
+    {
+     "label": "Paket fiyatı",
+     "delta": -976.5
+    }
+   ],
+   "undo": "Sonuç kartındaki Geri al eski fiyatı geri yazar (fiyat geçmişinde iki satır kalır).",
+   "undoable": true,
+   "warnings": [
+    "Fiyat -%95,5 değişiyor: paket boyunu ve fiyatın paketin tamamı için olduğunu kontrol edin.",
+    "Ürün maliyetleri, marjlar ve zam uyarıları yeni fiyatla hesaplanır; fiyat geçmişine yazılır."
+   ]
+  },
+  "zayiUrun": {
+   "title": "Zayi kaydı girilecek: L'Affogato L 2 adet",
+   "subject": "L'Affogato L",
+   "branch": "Marina",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Şube",
+     "to": "Marina"
+    },
+    {
+     "label": "Gün",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Tür",
+     "to": "Zayi"
+    },
+    {
+     "label": "Ürün",
+     "to": "L'Affogato L"
+    },
+    {
+     "label": "Miktar",
+     "to": "2 adet"
+    }
+   ],
+   "effects": [
+    "stok"
+   ],
+   "undo": "Asistan geri almaz (silmek gerekir): Zayi › kayıt › Sil.",
+   "undoable": false,
+   "warnings": []
+  },
+  "zayiUrunTuzla": {
+   "title": "İkram kaydı girilecek: L'Affogato L 2 adet",
+   "subject": "L'Affogato L",
+   "branch": "Tuzla",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Şube",
+     "to": "Tuzla"
+    },
+    {
+     "label": "Gün",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Tür",
+     "to": "İkram"
+    },
+    {
+     "label": "Ürün",
+     "to": "L'Affogato L"
+    },
+    {
+     "label": "Miktar",
+     "to": "2 adet"
+    }
+   ],
+   "effects": [
+    "stok"
+   ],
+   "undo": "Asistan geri almaz (silmek gerekir): Zayi › kayıt › Sil.",
+   "undoable": false,
+   "warnings": []
+  },
+  "zayiHammaddeMarina": {
+   "title": "Zayi kaydı girilecek: Espresso çekirdeği 0,5 KG",
+   "subject": "Espresso çekirdeği",
+   "branch": "Marina",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Şube",
+     "to": "Marina"
+    },
+    {
+     "label": "Gün",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Tür",
+     "to": "Zayi"
+    },
+    {
+     "label": "Hammadde",
+     "to": "Espresso çekirdeği"
+    },
+    {
+     "label": "Miktar",
+     "to": "0,5 KG"
+    }
+   ],
+   "effects": [
+    "stok"
+   ],
+   "undo": "Asistan geri almaz (silmek gerekir): Zayi › kayıt › Sil.",
+   "undoable": false,
+   "warnings": [
+    "Miktar hammaddenin sayım biriminde (KG); kontrol edin."
+   ]
+  },
+  "malGirisi": {
+   "title": "Mal girişi yazılacak: Espresso çekirdeği 3 KG",
+   "subject": "Espresso çekirdeği",
+   "branch": "Marina",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Şube",
+     "to": "Marina"
+    },
+    {
+     "label": "Gün",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Malzeme",
+     "to": "Espresso çekirdeği"
+    },
+    {
+     "label": "Miktar",
+     "to": "3 KG"
+    },
+    {
+     "label": "Tutar",
+     "to": "Girilmez: son alış fiyatıyla değerlenir"
+    }
+   ],
+   "effects": [
+    "stok"
+   ],
+   "undo": "Asistan geri almaz: Stok sayımı › Mal girişi › Son kayıtlar › kayıt › İptal (yalnız yönetici, nedenle).",
+   "undoable": false,
+   "warnings": [
+    "Marina şubesinin faturaları panele geliyor: faturası gelen malı yazmayın, fatura stoğa zaten girer, iki kez sayılır. Bu kart faturasız mal için.",
+    "Miktar KG biriminde; kontrol edin."
+   ]
+  },
+  "malGirisiTuzla": {
+   "title": "Mal girişi yazılacak: Espresso çekirdeği 3 KG",
+   "subject": "Espresso çekirdeği",
+   "branch": "Tuzla",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Şube",
+     "to": "Tuzla"
+    },
+    {
+     "label": "Gün",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Malzeme",
+     "to": "Espresso çekirdeği"
+    },
+    {
+     "label": "Miktar",
+     "to": "3 KG"
+    },
+    {
+     "label": "Tedarikçi",
+     "to": "TZMARK Gıda"
+    },
+    {
+     "label": "Tutar",
+     "to": "Girilmez: son alış fiyatıyla değerlenir"
+    }
+   ],
+   "effects": [
+    "stok"
+   ],
+   "undo": "Asistan geri almaz: Stok sayımı › Mal girişi › Son kayıtlar › kayıt › İptal (yalnız yönetici, nedenle).",
+   "undoable": false,
+   "warnings": [
+    "Tuzla şubesinin faturaları panele geliyor: faturası gelen malı yazmayın, fatura stoğa zaten girer, iki kez sayılır. Bu kart faturasız mal için.",
+    "Miktar KG biriminde; kontrol edin."
+   ]
+  }
+ },
+ "hepsi": {
+  "faturaOdendiMarina": {
+   "title": "Marina Süt AŞ faturası ödendi işaretlenecek",
+   "subject": "Marina Süt AŞ",
+   "branch": "İşletme geneli",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Fatura",
+     "to": "24.11.2026 faturası (24.11.2026)"
+    },
+    {
+     "label": "Tutar",
+     "to": "1.430,00 ₺"
+    },
+    {
+     "label": "Durum",
+     "from": "Ödenmedi",
+     "to": "Ödendi"
+    },
+    {
+     "label": "Ödeme günü",
+     "to": "25 Kasım Çarşamba 2026"
+    },
+    {
+     "label": "Ödeme şekli",
+     "to": "Havale / EFT"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [
+    {
+     "label": "Ödenmemiş faturalar",
+     "delta": -1430
+    }
+   ],
+   "undo": "Sonuç kartındaki Geri al eski durumu geri yazar; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
+   "undoable": true,
+   "warnings": [
+    "Tedarikçinin hesabında sayılmamış ödeme yok: fatura bu gün ve şekille işaretlenir.",
+    "Yalnız işaret: banka ödemesi yapmaz, Paraşüt'e yazmaz."
+   ]
+  },
+  "faturaOdendiTuzla": {
+   "title": "TZMARK Gıda faturasının ödemesi talep edilecek",
+   "subject": "TZMARK Gıda",
+   "branch": "İşletme geneli",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Fatura",
+     "to": "24.11.2026 faturası (24.11.2026)"
+    },
+    {
+     "label": "Tutar",
+     "to": "91.990,00 ₺"
+    },
+    {
+     "label": "Durum",
+     "from": "Ödenmedi",
+     "to": "Ödemesi istendi"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [],
+   "undo": "Sonuç kartındaki Geri al eski durumu geri yazar; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
+   "undoable": true,
+   "warnings": [
+    "Yalnız işaret: banka ödemesi yapmaz, Paraşüt'e yazmaz."
+   ]
+  },
+  "hatirlaticiEkle": {
+   "hata": "Panelde “Tümü” seçili ve birden çok şube var; bu kayıt hangi şubenin? Kullanıcıya sor (Tuzla, Marina ya da işletme geneli); kendin seçme."
+  },
+  "hatirlaticiEkleTuzla": {
+   "title": "Hatırlatıcı eklenecek: Kira",
+   "subject": "Kira",
+   "branch": "Tuzla",
+   "day": "1 Aralık Salı 2026",
+   "lines": [
+    {
+     "label": "Başlık",
+     "to": "Kira"
+    },
+    {
+     "label": "Tür",
+     "to": "Kira"
+    },
+    {
+     "label": "Tutar",
+     "to": "12.500,50 ₺"
+    },
+    {
+     "label": "İlk tarih",
+     "to": "1 Aralık Salı 2026"
+    },
+    {
+     "label": "Tekrar",
+     "to": "Her ay"
+    },
+    {
+     "label": "Hatırlatma",
+     "to": "3 gün önce"
+    }
+   ],
+   "effects": [
+    "eposta",
+    "nakit"
+   ],
+   "undo": "Sonuç kartındaki Geri al hatırlatıcıyı kapatır (silmez); Ödemeler › Hatırlatıcılar'da kapalılar arasında kalır.",
+   "undoable": true,
+   "warnings": [
+    "Sabah e-postasında ve nakit planında görünür; ödendi işaretini Ödemeler'den koyarsınız."
+   ]
+  },
+  "hatirlaticiOdendiMarina": {
+   "title": "Marina Elektrik bu dönem ödendi işaretlenecek",
+   "subject": "Marina Elektrik",
+   "branch": "Marina",
+   "day": "27 Kasım Cuma 2026",
+   "lines": [
+    {
+     "label": "Tutar",
+     "to": "1.800,00 ₺"
+    },
+    {
+     "label": "Kapanan dönem",
+     "to": "27 Kasım Cuma 2026"
+    },
+    {
+     "label": "Sıradaki dönem",
+     "to": "Yok (tek seferlik; kapanır)"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [
+    {
+     "label": "Bekleyen ödemeler (Kasım 2026)",
+     "delta": -1800,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Sonuç kartındaki Geri al eski hâline döndürür; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
+   "undoable": true,
+   "warnings": [
+    "Yalnız işaret: banka ödemesi yapmaz."
+   ]
+  },
+  "hatirlaticiOdendiTuzla": {
+   "title": "TZMARK Elektrik bu dönem ödendi işaretlenecek",
+   "subject": "TZMARK Elektrik",
+   "branch": "Tuzla",
+   "day": "27 Kasım Cuma 2026",
+   "lines": [
+    {
+     "label": "Tutar",
+     "to": "91.909,09 ₺"
+    },
+    {
+     "label": "Kapanan dönem",
+     "to": "27 Kasım Cuma 2026"
+    },
+    {
+     "label": "Sıradaki dönem",
+     "to": "Yok (tek seferlik; kapanır)"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [
+    {
+     "label": "Bekleyen ödemeler (Kasım 2026)",
+     "delta": -91909.09,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Sonuç kartındaki Geri al eski hâline döndürür; ya da Ödemeler › Son ödenenler › Geri al (30 gün).",
+   "undoable": true,
+   "warnings": [
+    "Yalnız işaret: banka ödemesi yapmaz."
+   ]
+  },
+  "tedarikciOdemesiMarina": {
+   "title": "Marina Süt AŞ için 1.430,00 ₺ ödeme kaydı girilecek",
+   "subject": "Marina Süt AŞ",
+   "branch": "İşletme geneli",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Tedarikçi",
+     "to": "Marina Süt AŞ"
+    },
+    {
+     "label": "Tutar",
+     "to": "1.430,00 ₺"
+    },
+    {
+     "label": "Ödeme günü",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Ödeme şekli",
+     "to": "Havale / EFT"
+    },
+    {
+     "label": "Nereye sayılır",
+     "to": "En eski vadeli borçtan başlayarak açık kalemlere; artan hesapta durur"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [
+    {
+     "label": "Marina Süt AŞ bakiyesi (borç)",
+     "delta": -1430,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Asistan geri almaz: Ödemeler › Son ödenenler › Geri al (30 gün) ya da Tedarikçiler › hareket › Sil.",
+   "undoable": false,
+   "warnings": [
+    "Yalnız kayıt: banka ödemesi yapmaz."
+   ]
+  },
+  "tedarikciOdemesiTuzla": {
+   "title": "TZMARK Gıda için 1.234,56 ₺ ödeme kaydı girilecek",
+   "subject": "TZMARK Gıda",
+   "branch": "İşletme geneli",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Tedarikçi",
+     "to": "TZMARK Gıda"
+    },
+    {
+     "label": "Tutar",
+     "to": "1.234,56 ₺"
+    },
+    {
+     "label": "Ödeme günü",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Ödeme şekli",
+     "to": "Elden (nakit, kasa dışı)"
+    },
+    {
+     "label": "Nereye sayılır",
+     "to": "Hiçbir kaleme sayılmaz, hesapta bekler"
+    }
+   ],
+   "effects": [
+    "nakit"
+   ],
+   "money": [
+    {
+     "label": "TZMARK Gıda bakiyesi (borç)",
+     "delta": -1234.56,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Asistan geri almaz: Ödemeler › Son ödenenler › Geri al (30 gün) ya da Tedarikçiler › hareket › Sil.",
+   "undoable": false,
+   "warnings": [
+    "Yalnız kayıt: banka ödemesi yapmaz."
+   ]
+  },
+  "hammaddeFiyati": {
+   "title": "Espresso çekirdeği paket fiyatı 45,50 ₺ olacak",
+   "subject": "Espresso çekirdeği",
+   "branch": "İşletme geneli",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Paket fiyatı",
+     "from": "1.022,00 ₺",
+     "to": "45,50 ₺"
+    },
+    {
+     "label": "Paket",
+     "to": "Espresso Blend 1 kg"
+    },
+    {
+     "label": "Birim fiyat",
+     "from": "1,022 ₺ / gr",
+     "to": "0,0455 ₺ / gr"
+    },
+    {
+     "label": "Etkilenen ürünler",
+     "to": "52 aktif ürün: L'Affogato L, Espresso M, Espresso L, Americano M, Americano L…"
+    }
+   ],
+   "effects": [
+    "maliyet"
+   ],
+   "money": [
+    {
+     "label": "Paket fiyatı",
+     "delta": -976.5
+    }
+   ],
+   "undo": "Sonuç kartındaki Geri al eski fiyatı geri yazar (fiyat geçmişinde iki satır kalır).",
+   "undoable": true,
+   "warnings": [
+    "Fiyat -%95,5 değişiyor: paket boyunu ve fiyatın paketin tamamı için olduğunu kontrol edin.",
+    "Ürün maliyetleri, marjlar ve zam uyarıları yeni fiyatla hesaplanır; fiyat geçmişine yazılır."
+   ]
+  },
+  "zayiUrun": {
+   "hata": "Panelde “Tümü” seçili; bu kayıt tek bir şubeye yazılır. Kullanıcıya hangi şube olduğunu sor (Tuzla, Marina); kendin seçme."
+  },
+  "zayiUrunTuzla": {
+   "title": "İkram kaydı girilecek: L'Affogato L 2 adet",
+   "subject": "L'Affogato L",
+   "branch": "Tuzla",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Şube",
+     "to": "Tuzla"
+    },
+    {
+     "label": "Gün",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Tür",
+     "to": "İkram"
+    },
+    {
+     "label": "Ürün",
+     "to": "L'Affogato L"
+    },
+    {
+     "label": "Miktar",
+     "to": "2 adet"
+    }
+   ],
+   "effects": [
+    "stok"
+   ],
+   "undo": "Asistan geri almaz (silmek gerekir): Zayi › kayıt › Sil.",
+   "undoable": false,
+   "warnings": []
+  },
+  "zayiHammaddeMarina": {
+   "title": "Zayi kaydı girilecek: Espresso çekirdeği 0,5 KG",
+   "subject": "Espresso çekirdeği",
+   "branch": "Marina",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Şube",
+     "to": "Marina"
+    },
+    {
+     "label": "Gün",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Tür",
+     "to": "Zayi"
+    },
+    {
+     "label": "Hammadde",
+     "to": "Espresso çekirdeği"
+    },
+    {
+     "label": "Miktar",
+     "to": "0,5 KG"
+    }
+   ],
+   "effects": [
+    "stok"
+   ],
+   "undo": "Asistan geri almaz (silmek gerekir): Zayi › kayıt › Sil.",
+   "undoable": false,
+   "warnings": [
+    "Miktar hammaddenin sayım biriminde (KG); kontrol edin."
+   ]
+  },
+  "malGirisi": {
+   "hata": "Panelde “Tümü” seçili; bu kayıt tek bir şubeye yazılır. Kullanıcıya hangi şube olduğunu sor (Tuzla, Marina); kendin seçme."
+  },
+  "malGirisiTuzla": {
+   "title": "Mal girişi yazılacak: Espresso çekirdeği 3 KG",
+   "subject": "Espresso çekirdeği",
+   "branch": "Tuzla",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Şube",
+     "to": "Tuzla"
+    },
+    {
+     "label": "Gün",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Malzeme",
+     "to": "Espresso çekirdeği"
+    },
+    {
+     "label": "Miktar",
+     "to": "3 KG"
+    },
+    {
+     "label": "Tedarikçi",
+     "to": "TZMARK Gıda"
+    },
+    {
+     "label": "Tutar",
+     "to": "Girilmez: son alış fiyatıyla değerlenir"
+    }
+   ],
+   "effects": [
+    "stok"
+   ],
+   "undo": "Asistan geri almaz: Stok sayımı › Mal girişi › Son kayıtlar › kayıt › İptal (yalnız yönetici, nedenle).",
+   "undoable": false,
+   "warnings": [
+    "Tuzla şubesinin faturaları panele geliyor: faturası gelen malı yazmayın, fatura stoğa zaten girer, iki kez sayılır. Bu kart faturasız mal için.",
+    "Miktar KG biriminde; kontrol edin."
+   ]
+  }
+ }
+}

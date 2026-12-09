@@ -1,0 +1,560 @@
+{
+ "tuzla": [
+  {
+   "id": "ciro-hafta:tuzla",
+   "tur": "ciro-hafta",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "bu haftanın cirosu geçen haftaya göre %31 düştü",
+   "baslik": "bu haftanın cirosu geçen haftaya göre %31 düştü",
+   "rakam": "61.672 ₺ (öncesi 89.244 ₺, −27.572 ₺)",
+   "neden": "16 Kasım – 22 Kasım günlerinin ciro toplamı, 9 Kasım – 15 Kasım ile kıyaslandı; ciro KDV dahil, ödenmez ve ikram hariç.",
+   "href": "/panel/kasa",
+   "bak": "Kasa raporları",
+   "onem": "yuksek",
+   "ton": "kotu",
+   "siddet": 3.089472982406601
+  },
+  {
+   "id": "fis:tuzla",
+   "tur": "fis",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "fiş sayısı %40 azaldı",
+   "baslik": "fiş sayısı %40 azaldı",
+   "rakam": "Fiş 700 → 420 · ortalama fiş 127 ₺ → 147 ₺",
+   "neden": "Bu hafta fiş sayısı ve ortalama fiş (ciro ÷ fiş), geçen hafta ile aynı günlerde kıyaslandı.",
+   "href": "/panel/kasa",
+   "bak": "Kasa raporları",
+   "onem": "yuksek",
+   "ton": "kotu",
+   "siddet": 3.3333333333333335
+  },
+  {
+   "id": "ciro-yil:tuzla",
+   "tur": "ciro-yil",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "bu haftanın cirosu geçen yılın aynı günlerine göre %27 düştü",
+   "baslik": "bu haftanın cirosu geçen yılın aynı günlerine göre %27 düştü",
+   "rakam": "61.672 ₺ (öncesi 84.003 ₺, −22.331 ₺)",
+   "neden": "16 Kasım – 22 Kasım günlerinin ciro toplamı, 17 Kasım – 23 Kasım 2025 ile kıyaslandı; ciro KDV dahil, ödenmez ve ikram hariç.",
+   "href": "/panel/kasa",
+   "bak": "Kasa raporları",
+   "onem": "orta",
+   "ton": "kotu",
+   "siddet": 1.772218703820984
+  },
+  {
+   "id": "ikram:tuzla",
+   "tur": "ikram",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "ödenmez ve ikram oranı %3,4",
+   "baslik": "ödenmez ve ikram oranı %3,4",
+   "rakam": "5.324 ₺ (son 14 gün)",
+   "neden": "9 Kasım – 22 Kasım kasa raporlarındaki ödenmez ve ikram tutarı ÷ (ciro + ödenmez ve ikram); eşikler %3 dikkat, %6 önemli.",
+   "href": "/panel/zayi",
+   "bak": "Zayi ve ikram",
+   "onem": "orta",
+   "ton": "kotu",
+   "siddet": 1.1357577766925475
+  },
+  {
+   "id": "kasa-farki:tuzla",
+   "tur": "kasa-farki",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "kasa 5 gün üst üste eksik çıktı",
+   "baslik": "kasa 5 gün üst üste eksik çıktı",
+   "rakam": "Toplam −617 ₺ · son rapor 22 Kasım",
+   "neden": "Son 5 kasa raporunda sayılan nakit olması gerekenden 1 ₺'den fazla eksikti; art arda 3 günden dikkat, 5 günden önemli sayılır.",
+   "href": "/panel/raporlar/kayip",
+   "bak": "Kayıp önleme",
+   "onem": "yuksek",
+   "ton": "kotu",
+   "siddet": 1.6666666666666667
+  },
+  {
+   "id": "fire:tuzla",
+   "tur": "fire",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "zayi maliyeti ciroya oranla %6,0",
+   "baslik": "zayi maliyeti ciroya oranla %6,0",
+   "rakam": "5.432 ₺ · Kasım 2026",
+   "neden": "Kasım 2026 ayında kayıtlı zayi (atılan, dökülen, bozulan) malzemenin maliyeti ÷ KDV hariç ciro; eşikler %1,5 dikkat, %3 önemli.",
+   "href": "/panel/zayi",
+   "bak": "Zayi ve ikram",
+   "onem": "yuksek",
+   "ton": "kotu",
+   "siddet": 3.9795385739638798
+  },
+  {
+   "id": "personel-ciro:tuzla",
+   "tur": "personel-ciro",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "personel gideri ciroya oranla %47,0",
+   "baslik": "personel gideri ciroya oranla %47,0",
+   "rakam": "Hedef %30 · Kasım 2026",
+   "neden": "Kasım 2026 ayında Gelir-gider'deki personel gideri ÷ KDV hariç ciro (İşçilik / ciro raporuyla aynı oran); %38 ve üstü önemli sayılır.",
+   "href": "/panel/raporlar/iscilik",
+   "bak": "İşçilik / ciro",
+   "onem": "yuksek",
+   "ton": "kotu",
+   "siddet": 1.5666666666666667
+  },
+  {
+   "id": "maliyet-orani:tuzla",
+   "tur": "maliyet-orani",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "2 ürünün maliyet oranı arttı",
+   "baslik": "2 ürünün maliyet oranı arttı",
+   "rakam": "En çok: Latte Medium %24 → %31",
+   "neden": "Fiyatı son 30 günde artan hammaddelerin girdiği ürünlerin maliyet oranı, artıştan önceki hesapla kıyaslandı; 3 puandan fazla artanlar sayılır.",
+   "href": "/panel/urunler#zamlar",
+   "bak": "Ürünler › zamlar",
+   "onem": "orta",
+   "ton": "kotu",
+   "siddet": 1.4000000000000001,
+   "anahtar": "maliyet-orani|2 ürünün maliyet oranı arttı|En çok: Latte Medium %24 → %31"
+  },
+  {
+   "id": "marj-dusen:tuzla",
+   "tur": "marj-dusen",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "2 ürünün kâr marjı hedefin altına indi",
+   "baslik": "2 ürünün kâr marjı hedefin altına indi",
+   "rakam": "En çok: Latte Medium marj %76 → %66",
+   "neden": "Maliyeti artan ürünlerden, artıştan önce hedefteyken şimdi “Dikkat” ya da “Düşük kâr” durumuna geçenler (hedef maliyet oranı Ayarlar'da).",
+   "href": "/panel/urunler#zamlar",
+   "bak": "Ürünler › zamlar",
+   "onem": "orta",
+   "ton": "kotu",
+   "siddet": 1.9999999999999996,
+   "anahtar": "marj-dusen|2 ürünün kâr marjı hedefin altına indi|En çok: Latte Medium marj %76 → %66"
+  }
+ ],
+ "marina": [
+  {
+   "id": "ciro-hafta:marina",
+   "tur": "ciro-hafta",
+   "sube": {
+    "id": "marina",
+    "name": "Marina"
+   },
+   "konu": "bu haftanın cirosu geçen haftaya göre %47 arttı",
+   "baslik": "bu haftanın cirosu geçen haftaya göre %47 arttı",
+   "rakam": "30.800 ₺ (öncesi 21.000 ₺, +9.800 ₺)",
+   "neden": "16 Kasım – 22 Kasım günlerinin ciro toplamı, 9 Kasım – 15 Kasım ile kıyaslandı; ciro KDV dahil, ödenmez ve ikram hariç.",
+   "href": "/panel/kasa",
+   "bak": "Kasa raporları",
+   "onem": "dusuk",
+   "ton": "iyi",
+   "siddet": 4.666666666666665
+  },
+  {
+   "id": "fis:marina",
+   "tur": "fis",
+   "sube": {
+    "id": "marina",
+    "name": "Marina"
+   },
+   "konu": "fiş sayısı %100 arttı, ortalama fiş %27 düştü",
+   "baslik": "fiş sayısı %100 arttı, ortalama fiş %27 düştü",
+   "rakam": "Fiş 280 → 560 · ortalama fiş 75 ₺ → 55 ₺",
+   "neden": "Bu hafta fiş sayısı ve ortalama fiş (ciro ÷ fiş), geçen hafta ile aynı günlerde kıyaslandı.",
+   "href": "/panel/kasa",
+   "bak": "Kasa raporları",
+   "onem": "dusuk",
+   "ton": "bilgi",
+   "siddet": 8.333333333333334
+  },
+  {
+   "id": "ciro-yil:marina",
+   "tur": "ciro-yil",
+   "sube": {
+    "id": "marina",
+    "name": "Marina"
+   },
+   "konu": "bu haftanın cirosu geçen yılın aynı günlerine göre %76 arttı",
+   "baslik": "bu haftanın cirosu geçen yılın aynı günlerine göre %76 arttı",
+   "rakam": "30.800 ₺ (öncesi 17.505 ₺, +13.295 ₺)",
+   "neden": "16 Kasım – 22 Kasım günlerinin ciro toplamı, 17 Kasım – 23 Kasım 2025 ile kıyaslandı; ciro KDV dahil, ödenmez ve ikram hariç.",
+   "href": "/panel/kasa",
+   "bak": "Kasa raporları",
+   "onem": "dusuk",
+   "ton": "iyi",
+   "siddet": 5.063147722349961
+  },
+  {
+   "id": "kasa-farki:marina",
+   "tur": "kasa-farki",
+   "sube": {
+    "id": "marina",
+    "name": "Marina"
+   },
+   "konu": "kasa 3 gün üst üste eksik çıktı",
+   "baslik": "kasa 3 gün üst üste eksik çıktı",
+   "rakam": "Toplam −120 ₺ · son rapor 22 Kasım",
+   "neden": "Son 3 kasa raporunda sayılan nakit olması gerekenden 1 ₺'den fazla eksikti; art arda 3 günden dikkat, 5 günden önemli sayılır.",
+   "href": "/panel/raporlar/kayip",
+   "bak": "Kayıp önleme",
+   "onem": "orta",
+   "ton": "kotu",
+   "siddet": 1
+  },
+  {
+   "id": "fire:marina",
+   "tur": "fire",
+   "sube": {
+    "id": "marina",
+    "name": "Marina"
+   },
+   "konu": "zayi maliyeti ciroya oranla %8,0",
+   "baslik": "zayi maliyeti ciroya oranla %8,0",
+   "rakam": "2.400 ₺ · Kasım 2026",
+   "neden": "Kasım 2026 ayında kayıtlı zayi (atılan, dökülen, bozulan) malzemenin maliyeti ÷ KDV hariç ciro; eşikler %1,5 dikkat, %3 önemli.",
+   "href": "/panel/zayi",
+   "bak": "Zayi ve ikram",
+   "onem": "yuksek",
+   "ton": "kotu",
+   "siddet": 5.333333333333334
+  },
+  {
+   "id": "maliyet-orani:marina",
+   "tur": "maliyet-orani",
+   "sube": {
+    "id": "marina",
+    "name": "Marina"
+   },
+   "konu": "1 ürünün maliyet oranı arttı",
+   "baslik": "1 ürünün maliyet oranı arttı",
+   "rakam": "En çok: Mocha Large %24 → %31",
+   "neden": "Fiyatı son 30 günde artan hammaddelerin girdiği ürünlerin maliyet oranı, artıştan önceki hesapla kıyaslandı; 3 puandan fazla artanlar sayılır.",
+   "href": "/panel/urunler#zamlar",
+   "bak": "Ürünler › zamlar",
+   "onem": "orta",
+   "ton": "kotu",
+   "siddet": 1.4000000000000001,
+   "anahtar": "maliyet-orani|1 ürünün maliyet oranı arttı|En çok: Mocha Large %24 → %31"
+  },
+  {
+   "id": "marj-dusen:marina",
+   "tur": "marj-dusen",
+   "sube": {
+    "id": "marina",
+    "name": "Marina"
+   },
+   "konu": "1 ürünün kâr marjı hedefin altına indi",
+   "baslik": "1 ürünün kâr marjı hedefin altına indi",
+   "rakam": "En çok: Mocha Large marj %76 → %58",
+   "neden": "Maliyeti artan ürünlerden, artıştan önce hedefteyken şimdi “Dikkat” ya da “Düşük kâr” durumuna geçenler (hedef maliyet oranı Ayarlar'da).",
+   "href": "/panel/urunler#zamlar",
+   "bak": "Ürünler › zamlar",
+   "onem": "yuksek",
+   "ton": "kotu",
+   "siddet": 3.600000000000001,
+   "anahtar": "marj-dusen|1 ürünün kâr marjı hedefin altına indi|En çok: Mocha Large marj %76 → %58"
+  }
+ ],
+ "tumu": [
+  {
+   "id": "fire:marina",
+   "tur": "fire",
+   "sube": {
+    "id": "marina",
+    "name": "Marina"
+   },
+   "konu": "zayi maliyeti ciroya oranla %8,0",
+   "baslik": "Marina: zayi maliyeti ciroya oranla %8,0",
+   "rakam": "2.400 ₺ · Kasım 2026",
+   "neden": "Kasım 2026 ayında kayıtlı zayi (atılan, dökülen, bozulan) malzemenin maliyeti ÷ KDV hariç ciro; eşikler %1,5 dikkat, %3 önemli.",
+   "href": "/panel/zayi",
+   "bak": "Zayi ve ikram",
+   "onem": "yuksek",
+   "ton": "kotu",
+   "siddet": 5.333333333333334
+  },
+  {
+   "id": "fire:tuzla",
+   "tur": "fire",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "zayi maliyeti ciroya oranla %6,0",
+   "baslik": "Tuzla: zayi maliyeti ciroya oranla %6,0",
+   "rakam": "5.432 ₺ · Kasım 2026",
+   "neden": "Kasım 2026 ayında kayıtlı zayi (atılan, dökülen, bozulan) malzemenin maliyeti ÷ KDV hariç ciro; eşikler %1,5 dikkat, %3 önemli.",
+   "href": "/panel/zayi",
+   "bak": "Zayi ve ikram",
+   "onem": "yuksek",
+   "ton": "kotu",
+   "siddet": 3.9795385739638798
+  },
+  {
+   "id": "marj-dusen:marina",
+   "tur": "marj-dusen",
+   "sube": {
+    "id": "marina",
+    "name": "Marina"
+   },
+   "konu": "1 ürünün kâr marjı hedefin altına indi",
+   "baslik": "Marina: 1 ürünün kâr marjı hedefin altına indi",
+   "rakam": "En çok: Mocha Large marj %76 → %58",
+   "neden": "Maliyeti artan ürünlerden, artıştan önce hedefteyken şimdi “Dikkat” ya da “Düşük kâr” durumuna geçenler (hedef maliyet oranı Ayarlar'da).",
+   "href": "/panel/urunler#zamlar",
+   "bak": "Ürünler › zamlar",
+   "onem": "yuksek",
+   "ton": "kotu",
+   "siddet": 3.600000000000001,
+   "anahtar": "marj-dusen|1 ürünün kâr marjı hedefin altına indi|En çok: Mocha Large marj %76 → %58"
+  },
+  {
+   "id": "fis:tuzla",
+   "tur": "fis",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "fiş sayısı %40 azaldı",
+   "baslik": "Tuzla: fiş sayısı %40 azaldı",
+   "rakam": "Fiş 700 → 420 · ortalama fiş 127 ₺ → 147 ₺",
+   "neden": "Bu hafta fiş sayısı ve ortalama fiş (ciro ÷ fiş), geçen hafta ile aynı günlerde kıyaslandı.",
+   "href": "/panel/kasa",
+   "bak": "Kasa raporları",
+   "onem": "yuksek",
+   "ton": "kotu",
+   "siddet": 3.3333333333333335
+  },
+  {
+   "id": "ciro-hafta:tuzla",
+   "tur": "ciro-hafta",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "bu haftanın cirosu geçen haftaya göre %31 düştü",
+   "baslik": "Tuzla: bu haftanın cirosu geçen haftaya göre %31 düştü",
+   "rakam": "61.672 ₺ (öncesi 89.244 ₺, −27.572 ₺)",
+   "neden": "16 Kasım – 22 Kasım günlerinin ciro toplamı, 9 Kasım – 15 Kasım ile kıyaslandı; ciro KDV dahil, ödenmez ve ikram hariç.",
+   "href": "/panel/kasa",
+   "bak": "Kasa raporları",
+   "onem": "yuksek",
+   "ton": "kotu",
+   "siddet": 3.089472982406601
+  },
+  {
+   "id": "kasa-farki:tuzla",
+   "tur": "kasa-farki",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "kasa 5 gün üst üste eksik çıktı",
+   "baslik": "Tuzla: kasa 5 gün üst üste eksik çıktı",
+   "rakam": "Toplam −617 ₺ · son rapor 22 Kasım",
+   "neden": "Son 5 kasa raporunda sayılan nakit olması gerekenden 1 ₺'den fazla eksikti; art arda 3 günden dikkat, 5 günden önemli sayılır.",
+   "href": "/panel/raporlar/kayip",
+   "bak": "Kayıp önleme",
+   "onem": "yuksek",
+   "ton": "kotu",
+   "siddet": 1.6666666666666667
+  },
+  {
+   "id": "personel-ciro:tuzla",
+   "tur": "personel-ciro",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "personel gideri ciroya oranla %47,0",
+   "baslik": "Tuzla: personel gideri ciroya oranla %47,0",
+   "rakam": "Hedef %30 · Kasım 2026",
+   "neden": "Kasım 2026 ayında Gelir-gider'deki personel gideri ÷ KDV hariç ciro (İşçilik / ciro raporuyla aynı oran); %38 ve üstü önemli sayılır.",
+   "href": "/panel/raporlar/iscilik",
+   "bak": "İşçilik / ciro",
+   "onem": "yuksek",
+   "ton": "kotu",
+   "siddet": 1.5666666666666667
+  },
+  {
+   "id": "marj-dusen:tuzla",
+   "tur": "marj-dusen",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "2 ürünün kâr marjı hedefin altına indi",
+   "baslik": "Tuzla: 2 ürünün kâr marjı hedefin altına indi",
+   "rakam": "En çok: Latte Medium marj %76 → %66",
+   "neden": "Maliyeti artan ürünlerden, artıştan önce hedefteyken şimdi “Dikkat” ya da “Düşük kâr” durumuna geçenler (hedef maliyet oranı Ayarlar'da).",
+   "href": "/panel/urunler#zamlar",
+   "bak": "Ürünler › zamlar",
+   "onem": "orta",
+   "ton": "kotu",
+   "siddet": 1.9999999999999996,
+   "anahtar": "marj-dusen|2 ürünün kâr marjı hedefin altına indi|En çok: Latte Medium marj %76 → %66"
+  },
+  {
+   "id": "ciro-yil:tuzla",
+   "tur": "ciro-yil",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "bu haftanın cirosu geçen yılın aynı günlerine göre %27 düştü",
+   "baslik": "Tuzla: bu haftanın cirosu geçen yılın aynı günlerine göre %27 düştü",
+   "rakam": "61.672 ₺ (öncesi 84.003 ₺, −22.331 ₺)",
+   "neden": "16 Kasım – 22 Kasım günlerinin ciro toplamı, 17 Kasım – 23 Kasım 2025 ile kıyaslandı; ciro KDV dahil, ödenmez ve ikram hariç.",
+   "href": "/panel/kasa",
+   "bak": "Kasa raporları",
+   "onem": "orta",
+   "ton": "kotu",
+   "siddet": 1.772218703820984
+  },
+  {
+   "id": "maliyet-orani:tuzla",
+   "tur": "maliyet-orani",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "2 ürünün maliyet oranı arttı",
+   "baslik": "Tuzla: 2 ürünün maliyet oranı arttı",
+   "rakam": "En çok: Latte Medium %24 → %31",
+   "neden": "Fiyatı son 30 günde artan hammaddelerin girdiği ürünlerin maliyet oranı, artıştan önceki hesapla kıyaslandı; 3 puandan fazla artanlar sayılır.",
+   "href": "/panel/urunler#zamlar",
+   "bak": "Ürünler › zamlar",
+   "onem": "orta",
+   "ton": "kotu",
+   "siddet": 1.4000000000000001,
+   "anahtar": "maliyet-orani|2 ürünün maliyet oranı arttı|En çok: Latte Medium %24 → %31"
+  },
+  {
+   "id": "maliyet-orani:marina",
+   "tur": "maliyet-orani",
+   "sube": {
+    "id": "marina",
+    "name": "Marina"
+   },
+   "konu": "1 ürünün maliyet oranı arttı",
+   "baslik": "Marina: 1 ürünün maliyet oranı arttı",
+   "rakam": "En çok: Mocha Large %24 → %31",
+   "neden": "Fiyatı son 30 günde artan hammaddelerin girdiği ürünlerin maliyet oranı, artıştan önceki hesapla kıyaslandı; 3 puandan fazla artanlar sayılır.",
+   "href": "/panel/urunler#zamlar",
+   "bak": "Ürünler › zamlar",
+   "onem": "orta",
+   "ton": "kotu",
+   "siddet": 1.4000000000000001,
+   "anahtar": "maliyet-orani|1 ürünün maliyet oranı arttı|En çok: Mocha Large %24 → %31"
+  },
+  {
+   "id": "ikram:tuzla",
+   "tur": "ikram",
+   "sube": {
+    "id": "tuzla",
+    "name": "Tuzla"
+   },
+   "konu": "ödenmez ve ikram oranı %3,4",
+   "baslik": "Tuzla: ödenmez ve ikram oranı %3,4",
+   "rakam": "5.324 ₺ (son 14 gün)",
+   "neden": "9 Kasım – 22 Kasım kasa raporlarındaki ödenmez ve ikram tutarı ÷ (ciro + ödenmez ve ikram); eşikler %3 dikkat, %6 önemli.",
+   "href": "/panel/zayi",
+   "bak": "Zayi ve ikram",
+   "onem": "orta",
+   "ton": "kotu",
+   "siddet": 1.1357577766925475
+  },
+  {
+   "id": "kasa-farki:marina",
+   "tur": "kasa-farki",
+   "sube": {
+    "id": "marina",
+    "name": "Marina"
+   },
+   "konu": "kasa 3 gün üst üste eksik çıktı",
+   "baslik": "Marina: kasa 3 gün üst üste eksik çıktı",
+   "rakam": "Toplam −120 ₺ · son rapor 22 Kasım",
+   "neden": "Son 3 kasa raporunda sayılan nakit olması gerekenden 1 ₺'den fazla eksikti; art arda 3 günden dikkat, 5 günden önemli sayılır.",
+   "href": "/panel/raporlar/kayip",
+   "bak": "Kayıp önleme",
+   "onem": "orta",
+   "ton": "kotu",
+   "siddet": 1
+  },
+  {
+   "id": "fis:marina",
+   "tur": "fis",
+   "sube": {
+    "id": "marina",
+    "name": "Marina"
+   },
+   "konu": "fiş sayısı %100 arttı, ortalama fiş %27 düştü",
+   "baslik": "Marina: fiş sayısı %100 arttı, ortalama fiş %27 düştü",
+   "rakam": "Fiş 280 → 560 · ortalama fiş 75 ₺ → 55 ₺",
+   "neden": "Bu hafta fiş sayısı ve ortalama fiş (ciro ÷ fiş), geçen hafta ile aynı günlerde kıyaslandı.",
+   "href": "/panel/kasa",
+   "bak": "Kasa raporları",
+   "onem": "dusuk",
+   "ton": "bilgi",
+   "siddet": 8.333333333333334
+  },
+  {
+   "id": "ciro-yil:marina",
+   "tur": "ciro-yil",
+   "sube": {
+    "id": "marina",
+    "name": "Marina"
+   },
+   "konu": "bu haftanın cirosu geçen yılın aynı günlerine göre %76 arttı",
+   "baslik": "Marina: bu haftanın cirosu geçen yılın aynı günlerine göre %76 arttı",
+   "rakam": "30.800 ₺ (öncesi 17.505 ₺, +13.295 ₺)",
+   "neden": "16 Kasım – 22 Kasım günlerinin ciro toplamı, 17 Kasım – 23 Kasım 2025 ile kıyaslandı; ciro KDV dahil, ödenmez ve ikram hariç.",
+   "href": "/panel/kasa",
+   "bak": "Kasa raporları",
+   "onem": "dusuk",
+   "ton": "iyi",
+   "siddet": 5.063147722349961
+  },
+  {
+   "id": "ciro-hafta:marina",
+   "tur": "ciro-hafta",
+   "sube": {
+    "id": "marina",
+    "name": "Marina"
+   },
+   "konu": "bu haftanın cirosu geçen haftaya göre %47 arttı",
+   "baslik": "Marina: bu haftanın cirosu geçen haftaya göre %47 arttı",
+   "rakam": "30.800 ₺ (öncesi 21.000 ₺, +9.800 ₺)",
+   "neden": "16 Kasım – 22 Kasım günlerinin ciro toplamı, 9 Kasım – 15 Kasım ile kıyaslandı; ciro KDV dahil, ödenmez ve ikram hariç.",
+   "href": "/panel/kasa",
+   "bak": "Kasa raporları",
+   "onem": "dusuk",
+   "ton": "iyi",
+   "siddet": 4.666666666666665
+  }
+ ]
+}

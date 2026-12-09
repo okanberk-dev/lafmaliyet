@@ -37,6 +37,8 @@ kenyaDenetle("verili", process.env.PARA_KENYA_VERILI_TEST_DATABASE_URL, `laffoga
     "mcp-yanitlari": "P6: ay_ozeti ciro, gider ve kâr; kasa_raporlari Nairobi'nin raporlarını TL toplamına katıyor",
     "asistan-araclari": "P6: asistanın özetleri, gün sonu ve kasa raporları Nairobi'yi katıyor",
     "asistan-onizleme": "P6: işlem önizlemesinin şube sorusunda Nairobi",
+    "asistan-onizleme-para": "P6: işlem önizlemelerinin Tümü'deki şube sorusunda Nairobi",
+    "asistan-stok": "P6: stok araçlarının Tümü'deki şube sorusunda Nairobi",
     "muhasebe-paketi": "P6: muhasebe paketinin Tümü'sü Nairobi'nin giderini ve Z'sini katıyor",
     "disa-aktarim": "P6: dışa aktarımın Tümü dosyası Nairobi'nin tutarlarını katıyor",
     "haftalik-ozet": "P6: haftalık özetin kasa maddeleri Nairobi'nin günlerini katıyor (weekly/collect.ts)",

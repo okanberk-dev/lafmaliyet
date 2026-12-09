@@ -549,6 +549,84 @@ export const KATALOG: Cikti[] = [
         };
       }),
   },
+  {
+    ad: "asistan-onizleme-para",
+    ne: "9. src/server/assistant-ops/preview.ts: para geçen öteki önizlemeler (fatura, hatırlatıcı, tedarikçi ödemesi, hammadde fiyatı ve birim fiyatı tlUnit, zayi, mal girişi)",
+    run: (o) =>
+      ucKapsam(o, async (k) => {
+        const { PREVIEWS } = await import("../../src/server/assistant-ops/preview");
+        const { OP_INPUTS } = await import("../../src/lib/assistant/op-specs");
+        const { listBranches } = await import("../../src/server/branches");
+        const branches = await listBranches();
+        const ctx = { userId: o.users.admin, scope: k, branches, now: SIMDI };
+        const [urun] = await o.db.select({ name: s.products.name, size: s.products.size }).from(s.products).where(sql`${s.products.price} > 0`).orderBy(s.products.id).limit(1);
+        // Birim fiyatı 1 ₺'nin altında kalan hammadde (paket ≥ 100 birim): tlUnit dört hane yazar
+        const [ham] = await o.db
+          .select({ name: s.ingredients.name })
+          .from(s.ingredients)
+          .where(sql`${s.ingredients.active} and ${s.ingredients.packageSize} >= 100 and ${s.ingredients.priceSource} <> 'water' and ${s.ingredients.packagePrice} > 0 and ${s.ingredients.packagePrice} <> 45.5`)
+          .orderBy(s.ingredients.id)
+          .limit(1);
+        assert.ok(ham, "paketi 100 birimden büyük hammadde yok");
+        const kart = async (op: keyof typeof PREVIEWS, input: Record<string, unknown>) =>
+          hataDaCikti(async () => (await PREVIEWS[op].preview((OP_INPUTS[op] as unknown as { parse: (v: unknown) => never }).parse(input), ctx)).card);
+        const tz = "TZMARK";
+        return {
+          faturaOdendiMarina: await kart("fatura_odendi", { tedarikci: "Marina Süt AŞ", durum: "odendi", odemeSekli: "havale" }),
+          faturaOdendiTuzla: await kart("fatura_odendi", { tedarikci: `${tz} Gıda`, durum: "odeme_talep_edildi" }),
+          hatirlaticiEkle: await kart("hatirlatici_ekle", { baslik: "Kira", tur: "kira", tutar: 12_500, ilkTarih: "2026-12-01", tekrar: "monthly" }),
+          hatirlaticiEkleTuzla: await kart("hatirlatici_ekle", { baslik: "Kira", tur: "kira", tutar: 12_500.5, ilkTarih: "2026-12-01", tekrar: "monthly", sube: "Tuzla" }),
+          hatirlaticiOdendiMarina: await kart("hatirlatici_odendi", { hatirlatici: "Marina Elektrik" }),
+          hatirlaticiOdendiTuzla: await kart("hatirlatici_odendi", { hatirlatici: `${tz} Elektrik` }),
+          tedarikciOdemesiMarina: await kart("tedarikci_odemesi_ekle", { tedarikci: "Marina Süt AŞ", tutar: 1_430, tarih: o.seed.d1, odemeSekli: "havale", dagitim: "otomatik" }),
+          tedarikciOdemesiTuzla: await kart("tedarikci_odemesi_ekle", { tedarikci: `${tz} Gıda`, tutar: 1_234.56, tarih: o.seed.d1, odemeSekli: "elden", dagitim: "hesapta_beklesin" }),
+          hammaddeFiyati: await kart("hammadde_fiyati_degistir", { hammadde: ham.name, paketFiyati: 45.5 }),
+          zayiUrun: await kart("zayi_ikram_ekle", { tur: "zayi", urun: urun.name, boy: urun.size, miktar: 2, tarih: o.seed.d1 }),
+          zayiUrunTuzla: await kart("zayi_ikram_ekle", { sube: "Tuzla", tur: "ikram", urun: urun.name, boy: urun.size, miktar: 2, tarih: o.seed.d1 }),
+          zayiHammaddeMarina: await kart("zayi_ikram_ekle", { sube: "Marina", tur: "zayi", hammadde: ham.name, miktar: 0.5, tarih: o.seed.d1 }),
+          malGirisi: await kart("mal_girisi_ekle", { hammadde: ham.name, miktar: 3, tarih: o.seed.d1 }),
+          malGirisiTuzla: await kart("mal_girisi_ekle", { sube: "Tuzla", hammadde: ham.name, miktar: 3, tarih: o.seed.d1, tedarikci: `${tz} Gıda` }),
+        };
+      }),
+  },
+  // 9. Asistan, sürekli stok: dönem ve son mal girişleri (tutarKdvHaric). Mal girişleri geçici: okumadan sonra silinir
+  // (tohumda elle stok kaydı yok; sonraki çıktılar onları görmesin)
+  {
+    ad: "asistan-stok",
+    ne: "9. src/server/ai/assistant/stok-tools.ts: stok_donemi ve stok_hareketleri (Tuzla ve Marina'nın mal girişi, tutar KDV hariç)",
+    run: async (o) => {
+      const [ham] = await o.db.select({ id: s.ingredients.id }).from(s.ingredients).where(sql`${s.ingredients.active} and ${s.ingredients.packageSize} >= 100`).orderBy(s.ingredients.id).limit(1);
+      const an = new Date(`${DAMGA.replace(" ", "T").replace("+00", "Z")}`);
+      const eklenen = await o.db
+        .insert(s.stockEntries)
+        .values([
+          { branchId: "tuzla", date: o.seed.d1, kind: "giris", ingredientId: ham.id, qty: 9_000, enteredQty: 9, enteredUnit: "KG", factor: 1_000, amount: 91_911.11, supplier: "TZMARK Gıda", createdByName: "TZMARK Can", createdAt: an },
+          { branchId: "marina", date: o.seed.d1, kind: "giris", ingredientId: ham.id, qty: 2_000, enteredQty: 2, enteredUnit: "KG", factor: 1_000, amount: 412.5, supplier: "Marina Süt AŞ", createdByName: "Ayşe Marina", createdAt: an },
+        ])
+        .returning({ id: s.stockEntries.id });
+      try {
+        return await ucKapsam(o, async () => {
+          const { ASSISTANT_TOOLS } = await import("../../src/server/ai/assistant/tools");
+          const out: Record<string, unknown> = {};
+          for (const [name, args] of [
+            ["stok_donemi", {}],
+            ["stok_donemi", { sube: "Tuzla" }],
+            ["stok_donemi", { sube: "Marina" }],
+            ["stok_hareketleri", {}],
+            ["stok_hareketleri", { sube: "Tuzla" }],
+            ["stok_hareketleri", { sube: "Marina" }],
+          ] as const) {
+            const t = ASSISTANT_TOOLS.find((x) => x.name === name);
+            assert.ok(t, `asistan aracı yok: ${name}`);
+            out[`${name} ${JSON.stringify(args)}`] = await hataDaCikti(() => (t.run as (a: unknown, c: unknown) => Promise<unknown>)(t.inputSchema.parse(args), { base: "", now: SIMDI }));
+          }
+          return out;
+        });
+      } finally {
+        for (const e of eklenen) await o.db.delete(s.stockEntries).where(eq(s.stockEntries.id, e.id));
+      }
+    },
+  },
   // 9. Muhasebe paketi
   {
     ad: "muhasebe-paketi",
