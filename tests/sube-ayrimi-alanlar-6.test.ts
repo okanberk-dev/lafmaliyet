@@ -311,7 +311,8 @@ test("kaynak: üç yükleyici Şubeleri yan yana alanının kapsamıyla; raporla
 test("kaynak: İşletme geneli giderler veri kümesinin bayrağı; ekranları çipi çizer ve Yalnız not'ta tutar yazmaz", () => {
   const ds = read("src/server/data/dataset.ts");
   assert.match(ds, /currentBranchView\("ortak_gider"\)/);
-  assert.match(ds, /const sharedHidden = sharedCostsHidden\(branch !== null, sharedMode\);/);
+  // Yabancı para birimli şubede kip ne olursa olsun tutarsız (P4: işletme geneli Türk lirası şilin ekranına gelmez)
+  assert.match(ds, /const sharedHidden = sharedCostsHidden\(branch !== null, sharedMode\) \|\| yabanci;/);
   assert.match(ds, /\.\.\.\(sharedHidden \? \{ sharedCostsHidden: true \} : \{\}\)/);
   for (const f of ["src/app/panel/gelir-gider/page.tsx", "src/app/panel/harcamalar/page.tsx", "src/app/panel/giderler/page.tsx"]) assert.match(read(f), /<BranchViewChip area="ortak_gider"/, f);
   const harcama = read("src/app/panel/harcamalar/page.tsx");
