@@ -38,6 +38,8 @@ export const EXCLUDED_DOCS = [
   "MAL-SIPARISI.md",
   // Asistanın işlem kataloğu (geliştirici belgesi: eylem adları, uyarlayıcılar); kullanıcıya dönük özeti ASISTAN.md'de
   "ASISTAN-ISLEMLER.md",
+  // Para biçimi araçlarının geliştirici kılavuzu (bir ekranı para birimine hazırlamak); kullanıcıya dönük kuralı SUBE.md'de
+  "PARA-BICIMI.md",
   // Ad değişikliğinde eski adla kalan tek satırlık yönlendirme (docs/ASILPOS.md'ye): bilgisi yeni belgede
   `${ESKI_URUN_ADI.toUpperCase()}.md`,
 ] as const;

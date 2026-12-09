@@ -164,6 +164,16 @@ bildirimini alır, alıcı eşlemesi bozulmaz).
 Testler: `tests/para-kapsami.test.ts` (kaynak taraması ve saf kurallar), `tests/para-kapsami-db.test.ts`,
 `tests/para-kapsami-yok-db.test.ts`; docs/SUBE.md › Tümü ve para birimi.
 
+**Para biçiminin temeli (P5, 9 Ara):** dal `para-bicimi-temel` (`tumu-ana-para`'nın ucundan, sürüm 0.68.1; göç yok;
+itilmedi, PR yok). Hiçbir ekran dönüşmedi; araçlar sonraki işler (P6, P8, P10) için: `paraBicimi(birim)`
+(`src/lib/format.ts`; TRY'de bugünkü `tl`/`money`/`tl2`/`tlUnit`'in kendisi, KES'te "5.260 KES", birim fiyat kesirli,
+tanınmayan birimde "—"), `subeParasi` / `kapsamParasi` (`src/lib/para.ts`), `seciliPara()` (`src/server/para.ts`) ve tek
+istemci sağlayıcısı panelin kabuğunda (`src/app/panel/layout.tsx` › `ParaKapsami`, kanca `useParaBicimi`): kabuk sözü
+beklemeden verir, zil ve asistan da içinde; varsayılan yok (sağlayıcısız ya da okunamadıysa "—"), değer gelene dek bileşen
+askıda. İsteğin ve sayfanın şube seçimi kütüğü istekteki bellekten okur: gerçek sunucuda kütük okuması hiçbir sayfada
+artmadı, hepsinde azaldı. Hazır ekran kuralı taramada (`hazirEkranBulgulari`; örnek ağaçla sınanır). Adımlar
+docs/PARA-BICIMI.md. Testler `tests/para-bicimi.test.ts`, `tests/para-bicimi-db.test.ts`.
+
 **KP-10 (9 Ara):** panelde dal `is-turu-ekranlari` (sürüm 0.67.0), `sube-tipi-sihirbazi`'nın (okanberk-dev/lafmaliyet#437)
 üstüne kurulu; yazıldı, incelendi, inceleme düzeltmeleri ve kalan küçük açıklar (yabancı kafede yemek kartı yok, "bu şubede
 kullanılmıyor" düğmeleri, yabancı şubede banka POS kartı, WhatsApp numarası alanı, komut paletinin kayıt araması) kapandı.
