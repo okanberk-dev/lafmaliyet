@@ -17,6 +17,8 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 
+import { eq } from "drizzle-orm";
+
 import { ALL_BRANCHES } from "../src/lib/branches";
 import * as s from "../src/server/db/schema";
 
@@ -132,6 +134,44 @@ describe("para kapsamı: Kenya şubesi ve verisi var", { skip }, () => {
         assert.equal(await areaScope("odemeler"), ALL_BRANCHES, "Türk lirası şubesinde firma kipi bozuldu");
       });
     });
+  });
+
+  test("yabancı şube seçiliyken Gelir-gider'in elle yazılan (işletme geneli, Türk lirası) hücreleri ve işletmenin ayları girmez", async () => {
+    const { loadModel } = await import("../src/server/data/dataset");
+    await girisYap(o, o.users.admin, KENYA.id);
+    const { withBranchScope, withBranchView } = await scope();
+    const ay = o.seed.month;
+    // Kip "Tutarla göster" (firma): Türk lirası şubesinde işletme geneli payı bilgi satırında görünür, yabancı şubede görünmez
+    const oku = () => withBranchView({ ortak_gider: "firma" }, () => withBranchScope(KENYA.id, () => loadModel()));
+    const once = (await oku()).pnlMonth(ay);
+    // pnl_entries şubesizdir: elle yazılan mal ve gider hücresi, silinmiş sabit giderin hücresi (işletme geneli)
+    const yazilan = await o.db
+      .insert(s.pnlEntries)
+      .values([
+        { month: ay, rowKey: "manual:diger_mal", amount: ORTAK_TUTAR },
+        { month: ay, rowKey: "manual:su", amount: ORTAK_TUTAR },
+        { month: ay, rowKey: "fixed:987654", amount: ORTAK_TUTAR },
+        { month: ay, rowKey: "stopaj:987654", amount: ORTAK_TUTAR },
+      ])
+      .returning({ id: s.pnlEntries.id });
+    try {
+      const model = await oku();
+      const pm = model.pnlMonth(ay);
+      assert.equal(model.ds.pnlEntries.length, 0, "yabancı şubenin modelinde işletme geneli Gelir-gider hücresi");
+      assert.equal(pm.purchases, once.purchases, "yabancı şubenin alınan malına Türk lirası hücresi eklendi");
+      assert.deepEqual(pm.sections, once.sections, "yabancı şubenin gider bölümlerine Türk lirası hücresi eklendi");
+      assert.equal(pm.shared.total, 0, "yabancı şubede işletme geneli payı (bilgi) tutarla");
+      assert.deepEqual(pm.shared.parts, []);
+      assert.equal(model.ds.sharedCostsHidden, true);
+      assert.equal(model.ds.companyMonths, undefined, "yabancı şubenin modeli işletmenin (Türk lirası) aylarını taşıyor");
+      // Türk lirası şubesinde aynı kipte işletme geneli payı görünür (kural yalnız yabancı şubeye)
+      await girisYap(o, o.users.admin, "marina");
+      const marina = await withBranchView({ ortak_gider: "firma" }, () => withBranchScope("marina", () => loadModel()));
+      assert.ok(marina.ds.companyMonths !== undefined, "Türk lirası şubesinde işletmenin ayları düştü");
+      assert.ok(marina.pnlMonth(ay).shared.parts.some((x) => x.key === "manual:su" && x.amount === ORTAK_TUTAR), "Türk lirası şubesinde işletme geneli payı bozuldu");
+    } finally {
+      for (const r of yazilan) await o.db.delete(s.pnlEntries).where(eq(s.pnlEntries.id, r.id));
+    }
   });
 
   test("yabancı şube varken Tümü'nün para sorgusu yabancı şubeleri dışarıda bırakır (koşul eklenir)", async () => {

@@ -88,12 +88,14 @@ async function readDataset(): Promise<Dataset> {
   // giderlerin tutarı yazılmaz (sharedCostsHidden; şubenin kârı değişmez, işletme geneli zaten ona girmez)
   const [scope, branches, writeBranch, posTills, sharedMode] = await Promise.all([currentBranchScope(), listBranches(), currentWriteBranch(), loadPosTills(db), currentBranchView("ortak_gider")]);
   const branch = scope === ALL_BRANCHES ? null : (branches.find((b) => b.id === scope) ?? null);
-  const sharedHidden = sharedCostsHidden(branch !== null, sharedMode);
   // "Tümü" yalnız ana para birimini toplar (P4; docs/SUBE.md › Tümü ve para birimi): para birimi başka olan şubenin (Nairobi,
   // KES) ay satırı, satışı, kasası, gideri, sabit gideri, personeli, sayımı ve zayisi "Tümü"ye girmez (paraBranchWhere);
   // o şube seçiliyken yalnız kendi verisi, işletme geneli kayıt yok (`yabanci`). Yabancı şube yokken koşul eklenmez
   const yabanciIds = new Set(yabanciParaSubeIdleri(branches));
   const yabanci = yabanciParaKapsami(scope, branches);
+  // Yabancı para birimli şubede işletme geneli giderler hiç yazılmaz (sharedShownFor ile aynı): "İşletme geneli payı (bilgi)"
+  // satırı Türk lirası tutarı şilin ekranına taşımaz, kip "Tutarla göster" olsa da
+  const sharedHidden = sharedCostsHidden(branch !== null, sharedMode) || yabanci;
   const [
     storedSettings,
     settingVersions,
@@ -262,18 +264,23 @@ async function readDataset(): Promise<Dataset> {
   // not" kipindeyken işletme geneli kalem şubenin görünümüne hiç gelmez (Sabit giderler listesi, dışa aktarım; parça 6)
   // "Tümü"de yabancı para birimli şubenin kalemi düşer, o şube seçiliyken işletme geneli kalem gelmez (P4)
   const fixedInScope = fixedExpenses.filter((f) =>
-    branch === null ? f.branchId === null || !yabanciIds.has(f.branchId) : f.branchId === null ? !sharedHidden && !yabanci : f.branchId === branch.id,
+    branch === null ? f.branchId === null || !yabanciIds.has(f.branchId) : f.branchId === null ? !sharedHidden : f.branchId === branch.id,
   );
   const fixedIds = new Set(fixedInScope.map((f) => f.id));
   const allFixedIds = new Set(fixedExpenses.map((f) => f.id));
   // "Tümü"de düşen (yabancı para birimli şubenin) sabit giderinin elle girilmiş hücresi de düşer; yabancı şube yokken liste aynı
   const droppedFixed = new Set([...allFixedIds].filter((id) => !fixedIds.has(id)));
+  // Yabancı para birimli şube seçiliyken yalnız kendi sabit giderinin hücreleri: elle yazılan hücreler (pnl_entries şubesizdir,
+  // Türk lirası) ve silinmiş kalemin hücresi işletme genelidir, şilin hesabına girmez (P4)
+  const ownFixedCell = (rowKey: string) => fixedIds.has(Number(/^(?:fixed|stopaj):(\d+)$/.exec(rowKey)?.[1]));
   const pnlInScope =
     branch === null
       ? droppedFixed.size
         ? pnlEntries.filter((e) => !droppedFixed.has(Number(/^(?:fixed|stopaj):(\d+)$/.exec(e.rowKey)?.[1])))
         : pnlEntries
-      : pnlEntries.filter((e) => branchPnlEntry(e.rowKey, fixedIds, allFixedIds));
+      : yabanci
+        ? pnlEntries.filter((e) => ownFixedCell(e.rowKey))
+        : pnlEntries.filter((e) => branchPnlEntry(e.rowKey, fixedIds, allFixedIds));
   // Adı bir kanala bağlanmayan Komisyon faturası: kanal tedarikçi kartının adları ve diğer adlarıyla da aranır (ekranın
   // kuralı, vergi no öteki faturalar üzerinden de; Gelir-gider'in POS komisyonu uyarısı, denetim B16)
   const channelNamesOf = invoices.some((i) => i.category === COMMISSION_CATEGORY && !channelOf([i.supplier]))
@@ -381,8 +388,10 @@ async function readDataset(): Promise<Dataset> {
   const monthInfo = branch !== null ? resolveMonths(entriesOf(months), monthsOf(till, opened)) : allBranchMonths(months, till, closedPast);
   // Şube seçiliyken "Tümü"nün ay bilgisi (Faz 5, sahibin kararı 4): işletme geneli giderler işletmenin günüyle
   // oranlanır, "İşletme geneli payı (bilgi)" satırı Tümü'nün saydığı tutarı gösterir (engine.ts companyDays)
+  // Yabancı para birimli şubede yok: işletmenin (Türk lirası şubelerinin) günü ve ilk veri ayı şilin hesabına girmez; işletme
+  // geneli kalem zaten gelmez (nakit planının "firmanın planına hiç bakılmaz" kuralı)
   const companyMonths =
-    branch === null
+    branch === null || yabanci
       ? null
       // şube-ayrımı: dataset.companyMonths
       : await withBranchScope(ALL_BRANCHES, async () => {
