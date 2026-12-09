@@ -16,18 +16,10 @@
 import { kenyaDenetle } from "./helpers/para-altin-kenya";
 
 kenyaDenetle("verisiz", process.env.PARA_KENYA_VERISIZ_TEST_DATABASE_URL, `laffogato_para_kenya_verisiz_${process.pid}`, {
-  degisen: {
-    // BUGÜN YANLIŞ: P6 düzeltecek (mcp/tools.ts kasaTills; ay_ozeti tahmin notları)
-    "mcp-yanitlari": "P6: Tümü'de kasa_raporlari şube listesinde 'Nairobi 0' ve ay_ozeti'nde fazladan not",
-    // BUGÜN YANLIŞ: P6 düzeltecek (read-tools.ts, stok-tools.ts şube listeleri)
-    "asistan-araclari": "P6: asistanın şube listeleri ve soruları Nairobi'yi sayıyor",
-    // BUGÜN YANLIŞ: P6 düzeltecek (assistant-ops/preview.ts: 'hangi şube' sorusu)
-    "asistan-onizleme": "P6: işlem önizlemesinin şube sorusunda Nairobi",
-    "asistan-onizleme-para": "P6: işlem önizlemelerinin Tümü'deki şube sorusunda Nairobi",
-    "asistan-stok": "P6: stok araçlarının Tümü'deki şube sorusunda Nairobi",
-    // BUGÜN YANLIŞ: P6 düzeltecek (digest.ts runReminderDigest: digestGroups'a tillBranches veriliyor; kasalar Nairobi'yi
-    // sayınca [tuzla, marina] alıcısı firma grubundan düşer, e-posta 3 → 4). Önizleme (sabah-ozeti-gruplar) değişmiyor:
-    // firmanın grubu orada işletme geneli alıcıyla var kalıyor
-    "sabah-ozeti-gonderim": "P6: [tuzla, marina] alıcısı ayrı e-posta alıyor, işletme geneli e-postadan düşüyor",
+  // P4 ve P6 kendi satırlarını sildi: "Tümü"ye karışan para çıktısı kalmadı
+  degisen: {},
+  // Para dışı bilgi "Tümü"de Kenya'yı da gösterir (DOĞRU, P4 kararı): asistanın vardiya aracı bütün şubelerin vardiyasını okur
+  parasiz: {
+    "asistan-araclari": [["hepsi", "vardiya {}", "subeler"]],
   },
 });

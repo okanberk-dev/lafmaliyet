@@ -1358,3 +1358,23 @@ test("kurulum SDK katmanı (PEL-5): yetim araç araması adıyla (search) ve say
   assert.deepEqual(r.map((x) => [x.id, x.toolConfig.name]), [["tool_1", "ara_genis"], ["tool_2", "ara"]]);
   assert.deepEqual(istekler, ["/v1/convai/tools?search=ara&page_size=100", "/v1/convai/tools?search=ara&page_size=100&cursor=c2"]);
 });
+
+test("kapı para birimi (P6): başka para birimli şubenin kapsamında tutar taşıyan araç çalışmaz, kapalı metin döner; para dışı araç çalışır", async () => {
+  const KE = { id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 4, country: "KE", currency: "KES" } as BranchRow;
+  const AY: SesAraci = { name: "ay_ozeti", title: "Ay özeti", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
+  const w = kapiDunyasi(ROLLU);
+  w.deps = { ...w.deps, subeler: async () => [...SUBELER, KE], araclar: () => [ARAC, VARDIYA, AY] };
+  const kapali = { kapsam: "Nairobi", kapali: "Nairobi başka para birimiyle (KES) çalışıyor; ay özeti henüz bu para biriminde verilmiyor." };
+  // Belirtecin kapsamı Nairobi: araç hiç çalışmaz, yanıt tek metin (tutar yok)
+  let res = await aracIstegi(aracIstek(1, ["nairobi"], {}), "ay_ozeti", w.deps);
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { tamam: true, arac: "ay_ozeti", veri: kapali });
+  // "hepsi" kapsamında şube adıyla sorulursa da
+  res = await aracIstegi(aracIstek(1, "hepsi", { sube: "Nairobi" }), "ay_ozeti", w.deps);
+  assert.deepEqual(await res.json(), { tamam: true, arac: "ay_ozeti", veri: kapali });
+  assert.equal(w.calisan, 0);
+  // Para dışı araç (vardiya) Nairobi'de çalışır; Türk lirası şubesinde para aracı çalışır
+  assert.equal((await aracIstegi(aracIstek(1, ["nairobi"], {}), "vardiya", w.deps)).status, 200);
+  assert.equal((await aracIstegi(aracIstek(1, ["dogu"], {}), "ay_ozeti", w.deps)).status, 200);
+  assert.equal(w.calisan, 2);
+});
