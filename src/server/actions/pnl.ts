@@ -12,6 +12,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMonth } from "./util";
@@ -39,6 +40,8 @@ export async function setPnlCell(month: string, rowKey: string, amount: number |
     // "Tümü"ye girerdi, şubede görünmezdi (docs/SUBE.md › Şube görünümünde maliyet)
     if (companyPnlKey(key) && (await currentBranchScope()) !== ALL_BRANCHES) throw new UserError("Bu satır işletmenin toplamıdır: yazmak için şube seçiciden Tümü'yü seçin");
     const n = note === undefined ? undefined : zNote.parse(note);
+    // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    await paraAcikOlmali("/panel/gelir-gider");
     const db = getDb();
     const fixedId = fixedIdOfKey(key);
     if (fixedId !== null && amount !== null) {
@@ -131,6 +134,8 @@ export async function setMonthField(month: string, field: "posRevenue" | "openDa
     // Alan adı istemciden gelir: tür yalnız derlemede denetlenir, burada da doğrulanır (başka sütuna yazılamaz)
     const openDays = z.enum(["posRevenue", "openDays"]).parse(field) === "openDays";
     const sube = await monthCellBranch(branchId);
+    // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    if (!openDays) await paraAcikOlmali("/panel/gelir-gider", sube);
     const dim = daysInMonth(m);
     const v =
       value === null

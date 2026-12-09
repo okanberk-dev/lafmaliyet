@@ -42,6 +42,7 @@ import { loadTermDays } from "@/server/data/suppliers";
 import { currentBranchScope, currentExpenseBranch, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { isProductionRuntime, loadEmailProblems } from "@/server/jobs/alerts";
 import { groupDigestInvoices, invoiceNewsOf, loadDigestInvoices, loadDigestPrices, loadUpcoming, renderDigest, runReminderDigest, sendTestEmail } from "@/server/notify/digest";
 import { loadDigestExtras } from "@/server/notify/digest-extras";
@@ -85,6 +86,10 @@ export async function saveReminder(input: z.input<typeof reminderSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
     const { id, endOfMonth, branchId: rawBranch, ...data } = reminderSchema.parse(input);
+    // İşletme geneli kayıt Türk lirasıdır (P3; src/lib/ekran-para.ts): para birimi Türk lirası olmayan şube seçiliyken ya
+    // da kayıt öyle bir şubeye bağlanırken yazılmaz
+    await paraAcikOlmali("/panel/hatirlaticilar");
+    if (rawBranch) await paraAcikOlmali("/panel/hatirlaticilar", rawBranch);
     const db = getDb();
     const eom = Boolean(endOfMonth) && isLastDayOfMonth(data.dueDate) && (data.repeat === "monthly" || data.repeat === "quarterly");
     const fresh = eom ? endOfMonthAnchor(data.dueDate) : data.dueDate;

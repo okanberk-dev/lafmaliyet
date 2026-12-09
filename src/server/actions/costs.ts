@@ -28,7 +28,7 @@ import { assertLegalClosedKept, legalLockBefore } from "@/server/staff-legal-loc
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMonth, zOptText, zRate, zSettingEffective, zText } from "./util";
-import { ekranAcikOlmali } from "@/server/ekran-tipi";
+import { ekranAcikOlmali, paraAcikOlmali } from "@/server/ekran-tipi";
 
 // ---------------------------------------------------------------- Geçmiş aylar (ortak)
 //
@@ -130,6 +130,14 @@ async function checkedBranch(raw: string | null | undefined, physical: boolean, 
   const b = (await listBranches()).find((x) => x.id === raw && x.active);
   if (!b || (physical && b.kind !== "fiziksel")) throw new UserError("Seçilen şube bulunamadı ya da kapalı (sayfayı yenileyin)");
   return b.id;
+}
+
+/**
+ * Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts): kaydın yazılacağı şube ve
+ * düzeltmede bugünkü şubesi. İşletme geneli (şubesiz) kayıt Türk lirasıdır, serbest
+ */
+async function paraYazilir(href: string, ...subeler: (string | null | undefined)[]): Promise<void> {
+  for (const b of new Set(subeler)) if (b) await paraAcikOlmali(href, b);
 }
 
 // ---------------------------------------------------------------- Personel
@@ -617,6 +625,8 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
     const { id, active, effectiveFrom, startMonth: startInput, officialAmount, officialBasis, landlordType, prorate, branchId: branchInput, ...data } = fixedSchema.parse(input);
     const branchId = await checkedBranch(branchInput, false, !id);
     const branchSet = branchId !== undefined ? { branchId } : {};
+    const [onceki] = id ? await getDb().select({ branchId: s.fixedExpenses.branchId }).from(s.fixedExpenses).where(eq(s.fixedExpenses.id, id)).limit(1) : [];
+    await paraYazilir("/panel/giderler", branchId, onceki?.branchId);
     // Resmi kira yalnız kira bölümünde (başka bölüme taşınınca silinir)
     const official =
       data.section !== "kira"
@@ -881,6 +891,8 @@ export async function saveInvestment(input: z.input<typeof investmentSchema>) {
     const branchId = await checkedBranch(branchInput, false, !id);
     const branchSet = branchId !== undefined ? { branchId } : {};
     const db = getDb();
+    const [onceki] = id ? await db.select({ branchId: s.investments.branchId }).from(s.investments).where(eq(s.investments.id, id)).limit(1) : [];
+    await paraYazilir("/panel/giderler", branchId, onceki?.branchId);
     let savedId: number;
     let savedBranch: string | null;
     if (id) {

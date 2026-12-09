@@ -25,6 +25,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { loadBatch } from "@/server/data/prices";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { readBranchPrices, readSiteSnapshot } from "@/server/site-menu/sync";
 import { applyPriceBatch, CHANGED_ERROR, type BatchResult } from "@/server/prices/batch";
 import { applyBranchPriceBatch, cancelBranchPrice, writeBranchPrice } from "@/server/prices/branch-write";
@@ -223,6 +224,8 @@ export async function setBranchPrice(input: z.input<typeof branchSetSchema>) {
     const me = await requireAdmin();
     const data = branchSetSchema.parse(input);
     const branch = await branchOf(data.branch, { home: true });
+    // Şube fiyatı şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    await paraAcikOlmali("/panel/urunler/fiyatlar", branch.id);
     const set = data.base ? ({ base: true } as const) : { ...(data.M !== undefined ? { M: data.M } : {}), ...(data.L !== undefined ? { L: data.L } : {}) };
     const effectiveFrom = data.immediate ? serverNow() : data.effectiveFrom;
     const expectFrom = data.expectFrom ?? {};
@@ -283,6 +286,7 @@ export async function applyBranchPrices(input: z.input<typeof branchBulkSchema>)
     const me = await requireAdmin();
     const data = branchBulkSchema.parse(input);
     const branch = await branchOf(data.branch);
+    await paraAcikOlmali("/panel/urunler/fiyatlar", branch.id);
     const items = data.items.filter((i) => toMinor(i.to) !== toMinor(i.from));
     if (!items.length) throw new UserError("Değişecek fiyat yok");
     const effectiveFrom = data.immediate ? serverNow() : data.effectiveFrom;
@@ -324,6 +328,7 @@ export async function pinBranch(input: z.input<typeof pinSchema>) {
     const me = await requireAdmin();
     const data = pinSchema.parse(input);
     const branch = await branchOf(data.branch);
+    await paraAcikOlmali("/panel/urunler/fiyatlar", branch.id);
     if (!data.site.length && !data.panel.length) throw new UserError("Sabitlenecek kalem yok: bütün kalemlerin kendi fiyatı var");
     const result = await pinBranchPrices(me, branch.id, { site: data.site, panel: data.panel });
     if (!result.applied.length && !result.failed.length) throw new UserError("Sabitlenecek kalem kalmadı; sayfayı yenileyin");

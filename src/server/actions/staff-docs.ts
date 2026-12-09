@@ -1,5 +1,6 @@
 "use server";
 
+import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
@@ -8,7 +9,8 @@ import { ADVANCE_KIND_LABEL } from "@/lib/staff-advances";
 import { DOC_KINDS, docTitle, MAX_DOC_BYTES } from "@/lib/staff-docs";
 import { todayTR } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
-import { getDb } from "@/server/db";
+import { getDb, schema as s } from "@/server/db";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { addAdvance, deleteAdvance } from "@/server/staff-advances";
 import { addStaffDoc, deleteStaffDoc, updateStaffDoc } from "@/server/staff-docs";
 
@@ -103,6 +105,9 @@ export async function addStaffAdvance(input: z.input<typeof advanceSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
     const data = advanceSchema.parse(input);
+    // Avansın tutarı kişinin şubesinin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    const [kisi] = await getDb().select({ branchId: s.staff.branchId }).from(s.staff).where(eq(s.staff.id, data.staffId)).limit(1);
+    if (kisi?.branchId) await paraAcikOlmali("/panel/personel/avans", kisi.branchId);
     const saved = await addAdvance(getDb(), me, data, todayTR());
     await logActivity(me, data.kind === "avans" ? "Personel avansı verildi" : "Avans maaştan düşüldü", `${saved.staffName} · ${dateTR(data.date)} · ${tl(data.amount, 2)} · kalan ${tl(saved.balance, 2)}`);
     refresh();

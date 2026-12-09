@@ -50,6 +50,7 @@ import { acceptedStockOnly, flagStockOnlyInvoices, stockOnlyIds, updateAcceptedS
 import { assertPeriodOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
 import { storeUpload } from "@/server/documents";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { invoiceAccountOf, invoiceAccountWhere } from "@/server/parasut/accounts";
 import { findSameInvoiceNo, invoiceNoKey } from "@/server/parasut/mapping";
 import { applyProductLinks, IGNORE_KEY } from "@/server/parasut/sync";
@@ -180,6 +181,10 @@ export async function saveInvoice(input: z.input<typeof invoiceSchema>) {
       const error = invoiceBranchError(branch, await listBranches());
       if (error) throw new UserError(error);
     }
+    // İşletme geneli kayıt Türk lirasıdır (P3; src/lib/ekran-para.ts): para birimi Türk lirası olmayan şube seçiliyken ya
+    // da kayıt öyle bir şubeye bağlanırken yazılmaz
+    await paraAcikOlmali("/panel/faturalar");
+    if (branch) await paraAcikOlmali("/panel/faturalar", branch);
     const none: CreditUse = { allocationIds: [], used: new Map(), closed: [] };
     if (!id) {
       // Aynı anahtarla eklenmiş fatura (UI-03; kısayola ikinci basış, yanıtı yolda kalan isteğin tekrarı): yenisi
@@ -552,7 +557,11 @@ export async function setInvoiceBranch(input: z.input<typeof branchChangesSchema
     for (const v of new Set(wanted.values())) {
       const error = invoiceBranchError(v, branches);
       if (error) throw new UserError(error);
+      if (v) await paraAcikOlmali("/panel/faturalar", v);
     }
+    // İşletme geneli kayıt Türk lirasıdır (P3; src/lib/ekran-para.ts): para birimi Türk lirası olmayan şube seçiliyken ya
+    // da kayıt öyle bir şubeye bağlanırken yazılmaz
+    await paraAcikOlmali("/panel/faturalar");
     const db = getDb();
     const result = await db.transaction(async (tx) => {
       const rows = await tx

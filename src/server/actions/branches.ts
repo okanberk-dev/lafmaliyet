@@ -753,7 +753,7 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
       const eff = d.posRateFrom ?? { mode: "from" as const, month: currentMonthTR() };
       const rate =
         d.posRate !== undefined && yeni.kind === "fiziksel"
-          ? await applySettingChange(tx, { key: POS_RATE_KEY, branchId: d.id, value: d.posRate, month: eff.month, mode: eff.mode, by: me.name }, yeni.name)
+          ? await applySettingChange(tx, { key: POS_RATE_KEY, branchId: d.id, value: d.posRate, month: eff.month, mode: eff.mode, by: me.name }, yeni.name) // para-ağacı: yalnız POS oranını (yüzde) yazar, işlem geçmişinin metninde tutar yok
           : null;
       // Sütun bu ayın oranını gösterir (Şubeler listesi, kurulum); hesap sürümlerden okur (ilk değişiklik başlangıç
       // sürümünü de yazar: sütunun değişmesi geçmiş ayı değiştirmez)

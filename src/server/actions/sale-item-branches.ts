@@ -13,6 +13,7 @@ import { isStaleFailure } from "@/lib/site-menu/push";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { cancelPanelBranchPrice, setSaleItemBranches, writePanelBranchPrice } from "@/server/menu/sale-items";
 import { pinAddedBranch } from "@/server/prices/pin";
 import { writeSiteListed } from "@/server/site-menu/listed";
@@ -131,6 +132,8 @@ export async function setPanelBranchPrice(input: z.input<typeof priceInput>) {
   return attempt(async () => {
     const me = await requireAdmin();
     const d = priceInput.parse(input);
+    // Şube fiyatı şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    await paraAcikOlmali("/panel/urunler", d.branchId);
     const set = d.base ? ({ base: true } as const) : { ...(d.M !== undefined ? { M: d.M } : {}), ...(d.L !== undefined ? { L: d.L } : {}) };
     const w = await getDb().transaction(async (tx) => {
       await lockMenu(tx);

@@ -25,6 +25,7 @@ import { getDb, schema as s } from "@/server/db";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { writePosMapping } from "@/server/asilpos/pos-mapping";
 import { rematchPosSalesByName } from "@/server/asilpos/rematch";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { createLinkedProducts } from "@/server/site-menu/link";
 import { lockMenu } from "@/server/site-menu/sync";
 import { writeCoverage } from "@/server/sales-coverage";
@@ -97,6 +98,8 @@ export async function saveMonthInfo(input: z.input<typeof monthInfoSchema>) {
     const { branchId, ...data } = monthInfoSchema.parse(input);
     // Formun şubesinin ay satırı; kasa raporu okumaları (hasTillRowsIn) da o şubenin
     const sube = await salesBranch(branchId);
+    // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    await paraAcikOlmali("/panel/satislar", sube);
     return withBranchScope(sube, async () => {
       const { removed, kasa } = await getDb().transaction(async (tx) => {
         // Kapalı ayın cirosu panelden değişmez (L7); kilit yazımla aynı işlemde
@@ -660,6 +663,8 @@ export async function saveLine(input: { id: number | null; month: string; posNam
     const lineBranch = input.id
       ? (await getDb().select({ b: s.salesLines.branchId }).from(s.salesLines).where(eq(s.salesLines.id, z.number().int().parse(input.id))))[0]?.b
       : await salesBranch(input.branchId);
+    // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    if (lineBranch) await paraAcikOlmali("/panel/satislar", lineBranch);
     const switchDay = await loadBranchSwitchDay(lineBranch);
     if (monthSource(month, switchDay) === "asilpos") {
       throw new UserError(`${monthLabel(month)} AsilPOS'tan geliyor; satırlar her gün sonunda AsilPOS'tan gelir, elle eski kasa satırı eklenmez.`);

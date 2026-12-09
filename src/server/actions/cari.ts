@@ -33,6 +33,7 @@ import { cardInvoiceIds, deleteAllocations, ensureCard, lockCard, lockCards, rec
 import { forgetPaid, rememberPaid } from "@/server/data/recent-paid";
 import { supplierSlugOf } from "@/server/data/suppliers";
 import { getDb, schema as s } from "@/server/db";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { loadNotifySettings } from "@/server/notify/settings";
 import { open, seal } from "@/server/secret-box";
 
@@ -156,6 +157,10 @@ export async function saveSupplierDebt(input: z.input<typeof debtSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
     const d = debtSchema.parse(input);
+    // İşletme geneli kayıt Türk lirasıdır (P3; src/lib/ekran-para.ts): para birimi Türk lirası olmayan şube seçiliyken ya
+    // da kayıt öyle bir şubeye bağlanırken yazılmaz
+    await paraAcikOlmali("/panel/tedarikciler");
+    for (const b of [d.expenseBranch, d.paid?.cashOut?.mode === "new" ? d.paid.cashOut.branchId : null]) if (b) await paraAcikOlmali("/panel/tedarikciler", b);
     const today = todayTR();
     if (d.date > addDays(today, 1)) throw new UserError("Alım günü ileri bir tarih olamaz");
     if (d.dueDate && d.dueDate < d.date) throw new UserError("Vade alım gününden önce olamaz");
@@ -255,6 +260,10 @@ export async function saveSupplierPayment(input: z.input<typeof paymentSchema>) 
   return attempt(async () => {
     const me = await requireAdmin();
     const p = paymentSchema.parse(input);
+    // İşletme geneli kayıt Türk lirasıdır (P3; src/lib/ekran-para.ts): para birimi Türk lirası olmayan şube seçiliyken ya
+    // da kayıt öyle bir şubeye bağlanırken yazılmaz
+    await paraAcikOlmali("/panel/tedarikciler");
+    if (p.cashOut?.mode === "new" && p.cashOut.branchId) await paraAcikOlmali("/panel/tedarikciler", p.cashOut.branchId);
     if (p.date > addDays(todayTR(), 1)) throw new UserError("Ödeme günü ileri bir tarih olamaz");
     const { card, created, written } = await getDb().transaction(async (tx) => {
       const { card, created } = await ensureCard(tx, p.target as CardTarget);

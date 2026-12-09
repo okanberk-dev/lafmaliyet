@@ -18,6 +18,7 @@ import { linkedUntil } from "@/lib/photo-rules";
 import { addDays, todayTR } from "@/lib/reminders";
 import { assertPeriodOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { getPhoto, keepPhoto, releasePhoto } from "@/server/storage/photos";
 import { assertNotHeld } from "@/server/staff-requests/core";
 
@@ -81,6 +82,8 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
     if (id) {
       // Kasadan çıkan bir fişten yazılan kaydın tutarı ve tarihi kasada düzeltilir (iki yer ayrışmasın)
       const [prev] = await db.select().from(s.expenseEntries).where(eq(s.expenseEntries.id, id)).limit(1);
+      // Tutar şubenin para biriminde gösterilemiyorsa düzeltilmez (P3; src/lib/ekran-para.ts)
+      if (prev) await paraAcikOlmali("/panel/harcamalar", prev.branchId);
       if (prev?.cashOutId && (Math.abs(prev.amount - data.amount) >= 0.005 || prev.date !== data.date)) {
         throw new UserError("Bu harcama kasadan çıkan bir fişten; tutarı ve tarihi Kasa raporu'nda düzeltin");
       }
@@ -112,6 +115,7 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
         }
         if (prev.supplierEntryId) throw new UserError(`Bu harcama ${await ownerName(prev.supplierEntryId)} faturasız alımından; şubesini Tedarikçiler'de düzeltin`);
         moved = { branch: await formBranch(rawBranch, "expense") };
+        await paraAcikOlmali("/panel/harcamalar", moved.branch);
       }
       // Çevirmenin tahmini kaydı: tutarı ya da günü düzeltilince ödenen tutar olur (nakit planı ödenmiş sayar; E-13)
       if (
@@ -133,6 +137,8 @@ export async function saveExpenseEntry(input: z.input<typeof entrySchema>) {
       // göndermeyen eski sekmede ve asistanda seçili şube, "Tümü"nde işletme geneli
       moved = { branch: await formBranch(rawBranch, "expense") };
       const branch = moved.branch;
+      // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+      await paraAcikOlmali("/panel/harcamalar", branch);
       if (photoId) {
         // Fişli yeni kayıt (asistanın fiş kartı): fotoğraf aynı işlemde denetlenir ve bağlanır (kasadan çıkanın fişi gibi)
         saved = await db.transaction(async (tx) => {
