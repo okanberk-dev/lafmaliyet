@@ -10,6 +10,7 @@ import { TopActions } from "@/components/panel/top-actions";
 import { SPLASH_IMAGES } from "@/lib/app-splash";
 import { assistantEnabled } from "@/lib/assistant/protocol";
 import { kapsamParaBirimi } from "@/lib/branch-features";
+import { yabanciParaKapsami } from "@/lib/branches";
 import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
 import { requireUser } from "@/server/auth/dal";
 import { companyWideMarkText, companyWideScreens } from "@/lib/branch-view";
@@ -40,7 +41,14 @@ async function SidebarWithUser() {
   // çipteki düğme tercihi hesaba kalıcı yazıyor, işaret bunun görünür izi. Şubenin para biriminde kapalı ekran sayılmaz (P3):
   // Türk lirası olmayan şubede firma kipindeki ekranların hepsi kapalı, işaret çıkmaz
   const companyWide = companyWideMarkText(
-    companyWideScreens({ scope: branch.scope, activeBranches: branch.branches.filter((b) => b.active).length, role: user.role, locked: branch.locked || user.role === "manager", prefs }).filter((p) =>
+    companyWideScreens({
+      scope: branch.scope,
+      activeBranches: branch.branches.filter((b) => b.active).length,
+      role: user.role,
+      locked: branch.locked || user.role === "manager",
+      prefs,
+      yabanci: yabanciParaKapsami(branch.scope, branch.branches),
+    }).filter((p) =>
       ekranParadaAcik(p, para),
     ).length,
   );

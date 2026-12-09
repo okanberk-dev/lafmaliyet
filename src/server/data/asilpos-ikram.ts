@@ -8,7 +8,7 @@ import { iptalWasteLines, asilposCompKind, asilposLineKind, asilposZKinds, type 
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { countedTillIds, earliestSwitchDay, singleTill, switchDayFor, tillDayKey, type SwitchDays } from "@/lib/pos/tills";
 import { productLabel } from "@/lib/waste";
-import { currentBranchWhere, currentTillBranch } from "@/server/branch-scope";
+import { currentParaBranchWhere, currentTillBranch } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { loadSwitchDays } from "@/server/pos/tills";
 
@@ -51,7 +51,7 @@ export async function loadAsilposIkram(db: Reader, switchDays: SwitchDays, range
     return range.from && range.from > sd ? range.from : sd;
   };
   // Şube verilirse yalnız o şubenin gün sonları (tek kasanın günü); yoksa seçili şube ("Tümü"de hepsi)
-  const sube = branchId !== undefined ? undefined : await currentBranchWhere(s.posDayReports.branchId);
+  const sube = branchId !== undefined ? undefined : await currentParaBranchWhere(s.posDayReports.branchId);
   const perTill = or(...tills.map((id) => and(eq(s.posDayReports.branchId, id), gte(s.posDayReports.date, fromOf(id)))));
   const [rows, linked, mappings, saleRows] = await Promise.all([
     tills.length

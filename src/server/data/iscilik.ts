@@ -2,8 +2,7 @@ import "server-only";
 
 import { and, gte, lte } from "drizzle-orm";
 
-import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
-import { compareBranchesIn } from "@/lib/branch-view";
+import { ALL_BRANCHES, kapsamKasalari } from "@/lib/branches";
 import { isPartTime, staffShiftRef } from "@/lib/calc/engine";
 import { businessDate } from "@/lib/cash-report";
 import {
@@ -26,7 +25,7 @@ import { cellReader } from "@/lib/kiyas";
 import { addDays, shiftMonth } from "@/lib/reminders";
 import { can } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
-import { areaScope, branchWhere, staffBranchLock, withBranchScope } from "@/server/branch-scope";
+import { areaScope, paraBranchWhere, staffBranchLock, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { closedDaysBetween } from "@/server/closed-days";
 import { tillRows } from "@/server/data/cash-reports";
@@ -99,7 +98,8 @@ export async function loadLaborReport(month: string, now: Date = new Date()): Pr
   // şube-ayrımı: alan.karsilastirma
   const compareScope = await areaScope("karsilastirma");
   const all = await listBranches(db);
-  const branches = compareBranchesIn(tillBranches(all), compareScope).filter((b) => lock === null || b.id === lock);
+  // "Tümü"de ana para birimindeki kasalar (P4: yabancı para birimli şube Tümü toplamına girmez; yalnız kendisi seçiliyken)
+  const branches = kapsamKasalari(compareScope, all).filter((b) => lock === null || b.id === lock);
   if (!branches.length) return null;
   const range = dayRange(from, to);
   const months = [...new Set(range.map((d) => d.slice(0, 7)))];
@@ -111,7 +111,7 @@ export async function loadLaborReport(month: string, now: Date = new Date()): Pr
     db
       .select({ branchId: s.cashReports.branchId, date: s.cashReports.date, receipts: s.cashReports.receipts })
       .from(s.cashReports)
-      .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, to), branchWhere(s.cashReports.branchId, compareScope))),
+      .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, to), paraBranchWhere(s.cashReports.branchId, compareScope, all))),
     Promise.all(branches.map(async (b) => [b.id, new Set(await closedDaysBetween(from, to, db, b.id))] as const)),
   ]);
   const closedBy = new Map(closed);

@@ -28,6 +28,7 @@ import { invoiceScopeWhere } from "@/server/invoice-scope";
 export async function unassignedInvoiceCount(db: DB = getDb()): Promise<{ count: number; total: number }> {
   const [row] = await db
     .select({ n: sql<number>`count(*)`.mapWith(Number), total: sql<number>`coalesce(sum(${s.invoices.amount} - ${s.invoices.discount}), 0)`.mapWith(Number) })
+    // para-kapsamı: fatura yabancı para birimli şubeye yazılamaz (P3), şubesi seçilmemiş faturalar Türk lirasıdır
     .from(s.invoices)
     .where(and(isNull(s.invoices.branchId), eq(s.invoices.companyWide, false)));
   return { count: row?.n ?? 0, total: row?.total ?? 0 };
@@ -58,8 +59,10 @@ async function evidenceOf(db: DB, keyOf: KeyOf, cardOf: (supplier: string, taxNu
   const [assigned, cash, cards] = await Promise.all([
     db
       .select({ supplier: s.invoices.supplier, tax: s.invoices.supplierTaxNumber, branchId: s.invoices.branchId, companyWide: s.invoices.companyWide })
+      // para-kapsamı: faturanın şube önerisi (yalnız şube kimliği), tutar okunmaz
       .from(s.invoices)
       .where(or(isNotNull(s.invoices.branchId), eq(s.invoices.companyWide, true))),
+    // para-kapsamı: kasadan çıkanın mağaza adı ve şubesi (şube önerisi), tutar okunmaz
     db.select({ store: s.cashOuts.store, branchId: s.cashOuts.branchId }).from(s.cashOuts).where(isNotNull(s.cashOuts.store)),
     db.select({ id: s.suppliers.id, defaultBranchId: s.suppliers.defaultBranchId, defaultCompanyWide: s.suppliers.defaultCompanyWide }).from(s.suppliers),
   ]);
@@ -110,6 +113,7 @@ export async function loadUnassignedBox(opts: { limit?: number; branches?: Branc
       amount: s.invoices.amount,
       discount: s.invoices.discount,
     })
+    // para-kapsamı: fatura yabancı para birimli şubeye yazılamaz (P3), şubesi seçilmemiş faturalar Türk lirasıdır
     .from(s.invoices)
     .where(and(isNull(s.invoices.branchId), eq(s.invoices.companyWide, false)))
     .orderBy(sql`${s.invoices.date} desc`, sql`${s.invoices.id} desc`);

@@ -18,7 +18,7 @@ import { tillRows } from "@/server/data/cash-reports";
 import { fixedReminderMessage, followFixedReminders, type FollowResult } from "@/server/data/fixed-follow";
 import { lockStaffLinks } from "@/server/data/staff-links";
 import { ALL_BRANCHES } from "@/lib/branches";
-import { currentBranchScope, currentPhysicalBranch, withBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, currentPhysicalBranch, paraBranchWhere, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { applySettingChange } from "@/server/setting-versions";
@@ -68,8 +68,12 @@ async function dataMonths(tx: Tx, before?: string): Promise<string[]> {
   // seçicisinin ilk veri ayı. Seçili şubeye göre süzülürse Marina seçiliyken `past` boşalır, staffUsedMonths
   // hiçbir ay bulmaz ve Tuzla'da maaş hesabına girmiş kişi silinebilir hale gelir (docs/SUBE.md › Neyi süzer,
   // neyi süzmez). Aynısı sabit gider için geçerli. tillRows de bu kapsamın içinde: o da ay rakamını getiriyor.
+  // "Tümü" ana para biriminin aylarıdır (P4): yabancı para birimli şubenin (Nairobi) ayı Türkiye şubelerinin maaş ve
+  // sabit gider engeline girmez (paraBranchWhere; tillRows da öyle okur). O şubenin maaşı ve sabit gideri bu eylemlerle
+  // yazılamaz (P3, paraYazilir); kendi para biriminde yazılabildiğinde engeli kendi aylarıyla kurulur
   // şube-ayrımı: costs.dataMonths
   return withBranchScope(ALL_BRANCHES, async () => {
+    const branches = await listBranches();
     const [rows, till] = await Promise.all([
       tx
         .select({
@@ -81,7 +85,8 @@ async function dataMonths(tx: Tx, before?: string): Promise<string[]> {
           cardShare: s.months.cardShare,
           note: s.months.note,
         })
-        .from(s.months),
+        .from(s.months)
+        .where(paraBranchWhere(s.months.branchId, ALL_BRANCHES, branches)),
       tillRows(tx),
     ]);
     const ms = resolveMonths(rows, tillMonths(till, addDays(businessDate(), -1)))
@@ -665,6 +670,7 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
       let fromMonth: string | null = null;
       let previous: Result["previous"] = null;
       if (!id) {
+        // para-kapsamı: yeni kalemin sıra numarası, tutar okunmaz
         const all = await tx.select({ o: s.fixedExpenses.sortOrder }).from(s.fixedExpenses);
         const startMonth = startInput !== undefined ? startInput : eff === "all" ? null : eff;
         const endMonth = active === false ? shiftMonth(cur, -1) : null;

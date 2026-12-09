@@ -163,6 +163,7 @@ const kasa: Collector = {
     ]);
     // Birden çok kasa açıkken eksik maddesi şubeyi yazar ve o şubenin kasasına bağlanır (tek kasada şube yazılmaz)
     const all = await listBranches().catch(() => []);
+    // para-kapsamı: P6 (e-posta): haftalık özet toplamaSubeleri'ne geçecek
     const tills = tillBranches(all);
     const branchOf = (id: string) => (tills.length > 1 ? tills.find((b) => b.id === id) : undefined);
     // Ciro ay bilgisinin kuralıyla: Z toplamının içindeki ödenmez / ikram düşer (dayRevenue; denetim 13 Kasım HM-08)

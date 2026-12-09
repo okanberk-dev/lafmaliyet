@@ -107,6 +107,9 @@ export function paraBirimiOf(ulke: string | null | undefined): ParaBirimi {
 /** Panelin ana para birimi: ekranlar, "Tümü" toplamları ve e-postalar bugün yalnız bunu gösterir */
 export const ANA_PARA_BIRIMI: ParaBirimi = "TRY";
 
+/** Para biriminin adı (şube seçicisinin grup başlığı: "Türk lirası", "Kenya şilini") */
+export const PARA_BIRIMI_GRUP_ADI: Readonly<Record<ParaBirimi, string>> = { TRY: "Türk lirası", KES: "Kenya şilini" };
+
 /**
  * Yeni şube açılabilen ve var olan şubenin ülkesinin çevrilebildiği para birimleri. Bu bir AYAR DEĞİL, kod sabitidir:
  * panel bugün iki para birimini ayıramaz. Etkin bir KES şubesi yalnız var olarak, tek kayıt girilmeden Tuzla ve

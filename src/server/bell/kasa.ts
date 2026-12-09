@@ -4,7 +4,7 @@ import { inArray } from "drizzle-orm";
 
 import { logBellFailed, type BellFailed } from "@/lib/bell-failed";
 import { CALENDAR_GROUP, TILL_DEVICE_GROUP, tillDeviceFor, tillDeviceGenitive, type TillDevice } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES, DEFAULT_BRANCH_ID, selectedChannel, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, DEFAULT_BRANCH_ID, selectedChannel, toplamaSubeleri } from "@/lib/branches";
 import {
   branchDayKey,
   businessDate,
@@ -75,7 +75,9 @@ interface BellTills {
 
 async function bellTills(): Promise<BellTills> {
   const [scope, branches, till] = await Promise.all([currentBranchScope(), listBranches(), currentTillBranch()]);
-  const tills = tillBranches(branches);
+  // "Tümü"nün kasaları ana para birimindekiler (P4: yabancı para birimli şubenin kasa satırı Tümü'nün zilinde yok; o şube
+  // seçiliyken kendi satırıyla gelir)
+  const tills = toplamaSubeleri(branches);
   const named = tills.length > 1;
   return {
     of: (id) => ({ id, name: branches.find((b) => b.id === id)?.name ?? id, named }),
@@ -511,7 +513,8 @@ async function requestNotifications(user: CurrentUser): Promise<PanelNotificatio
  */
 async function staffTillsWaiting(day: string, now: Date, evening: Awaited<ReturnType<typeof tillEvenings>>): Promise<PanelNotification[] | null> {
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-  const tills = tillBranches(branches);
+  // Ana para birimindeki kasalar (P4)
+  const tills = toplamaSubeleri(branches);
   if (scope !== ALL_BRANCHES || tills.length < 2) return null;
   // Seçim "Tümü": okuma süzülmez, her kasanın raporu gelir
   const [reports, switchDays] = await Promise.all([cashReportsBetween(day, day), loadSwitchDays().catch(() => ({}))]);

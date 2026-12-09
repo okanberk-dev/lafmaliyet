@@ -29,6 +29,7 @@ import { type BranchTill, loadTillScope, posStaleJoin, tillProductFilter, tillSi
 // bir kafede bütün adları ModPOS dönemine sayardı.
 export async function modposNameFilter(db: DB): Promise<(posName: string) => boolean> {
   const [modpos, asilpos] = await Promise.all([
+    // para-kapsamı: yalnız POS adları (ModPOS dönemi süzgeci), tutar okunmaz
     db.select({ posName: s.salesLines.posName }).from(s.salesLines).groupBy(s.salesLines.posName),
     db.select({ posName: s.posDailySales.posName }).from(s.posDailySales).groupBy(s.posDailySales.posName),
   ]);
@@ -44,6 +45,7 @@ export async function modposNameFilter(db: DB): Promise<(posName: string) => boo
  */
 export async function kasaNameFilter(db: DB, kasa: KasaName): Promise<(posName: string) => boolean> {
   if (kasa === "Eski kasa") return modposNameFilter(db);
+  // para-kapsamı: yalnız POS adları, tutar okunmaz
   const rows = await db.select({ posName: s.posDailySales.posName }).from(s.posDailySales).groupBy(s.posDailySales.posName);
   const inAsilpos = new Set(rows.map((r) => posMatchKey(r.posName)));
   return (posName) => inAsilpos.has(posMatchKey(posName));

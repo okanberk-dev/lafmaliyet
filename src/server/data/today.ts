@@ -18,7 +18,7 @@ import {
 import { featureInScope, karaokeBranchOf } from "@/lib/branch-features";
 import { adminLevel, cashAudience } from "@/lib/roles";
 import { CALENDAR_GROUP } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES, requestInScope, selectedChannel, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, requestInScope, selectedChannel, toplamaSubeleri } from "@/lib/branches";
 import { shiftMonth } from "@/lib/calc/engine";
 import { priceAlert } from "@/lib/calc/price-impact";
 import { branchDayKey, businessDate } from "@/lib/cash-report";
@@ -163,7 +163,8 @@ interface CashView {
 async function cashView(admin: boolean): Promise<CashView> {
   if (!admin) return { till: await currentTillBranch(), tills: null };
   const [scope, branches, till] = await Promise.all([currentBranchScope(), listBranches(), currentTillBranch()]);
-  const tills = tillBranches(branches);
+  // "Tümü"nün kasaları ana para birimindekiler (P4: yabancı para birimli şubenin kasası Tümü'de sayılmaz)
+  const tills = toplamaSubeleri(branches);
   const many = scope === ALL_BRANCHES && tills.length > 1;
   return { till: many ? null : till, tills: many ? tills.map(({ id, name }) => ({ id, name })) : null };
 }
@@ -223,8 +224,8 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
         countStockOnlyReview(db, scope, sharedOn),
         // Kasadan faturalı alımlar, faturası yok (E-42) ve faturası sonradan gelip iki kez sayılanlar; okunamazsa satır
         // yalnız faturaları söyler. Seçili şubenin kasasından çıkanlar (docs/SUBE.md › Ödemeler)
-        Promise.all([loadCashOutInvoiceState(db), currentBranchScope()])
-          .then(([state, scope]) => scopeCashOutInvoiceState(state, scope))
+        Promise.all([loadCashOutInvoiceState(db), currentBranchScope(), listBranches()])
+          .then(([state, scope, branches]) => scopeCashOutInvoiceState(state, scope, branches))
           .catch(() => ({ pending: [], duplicates: [] })),
       ]).then(([[r], stockOnly, { pending, duplicates }]) => ({
         review: r?.n ?? 0,

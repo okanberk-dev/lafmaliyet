@@ -317,8 +317,8 @@ async function invoiceNotifications(): Promise<PanelNotification[]> {
     // Kasadan faturalı alımlar: faturası Faturalar'da yok, Aylık harcamalar'a da yazılmadı (E-42); yazılmışken
     // faturası sonradan gelenler (iki kez sayılıyor). Seçili şubenin kasasından çıkanlar (docs/SUBE.md › Ödemeler); zilin
     // kimliği süzülmüş listeden üretilir, öbür şubenin yeni satırı bu şubenin zilini yeniden okunmamış yapmaz
-    Promise.all([loadCashOutInvoiceState(db), currentBranchScope()])
-      .then(([state, scope]) => scopeCashOutInvoiceState(state, scope))
+    Promise.all([loadCashOutInvoiceState(db), currentBranchScope(), listBranches()])
+      .then(([state, scope, branches]) => scopeCashOutInvoiceState(state, scope, branches))
       .catch(() => ({ pending: [], duplicates: [] })),
     // Kapalı döneme düşen, kararı bekleyen fatura ve harcamalar (docs/DONEM-KAPANISI.md); kapalı ay yoksa sorgu yok
     // Kapalı aya düşen kayıtlar seçili şubenin ve işletme genelinin (şube ayrımı parça 4)

@@ -80,6 +80,7 @@ export const STOCK_ADMIN_ONLY = "Dönem, mühür ve sayım bilgisi yalnız yöne
  * kanal seçiliyken kasası olan birden çok şube varsa ret ve şubeyi sorma yönergesi (şubeler birleştirilmez).
  */
 export function stockBranch(access: StockAccess, raw: string | undefined): BranchRow {
+  // para-kapsamı: P6 (asistan): stok araçlarının şube sorusu toplamaSubeleri'ne geçecek
   const tills = tillBranches(access.branches);
   const find = (q: string) => {
     const f = foldName(q);

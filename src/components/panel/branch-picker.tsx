@@ -10,14 +10,19 @@ import {
   branchLinkStep,
   type BranchRow,
   type BranchScope,
+  seciciGruplari,
   sortBranches,
 } from "@/lib/branches";
 import { BRANCH_VIEW_HREF } from "@/lib/branch-view";
+import { ANA_PARA_BIRIMI, PARA_BIRIMI_GRUP_ADI, type ParaBirimi } from "@/lib/sube-tipi";
 import { chooseBranchScope } from "@/server/actions/branches";
 
 import { useActionTransition } from "../ui/action-error";
 import { Select } from "../ui/form";
 import { BRANCH_LEAVE } from "../ui/leave-guard";
+
+/** Grup başlığı: para biriminin adı ("Türk lirası", "Kenya şilini"); tanınmayan kod olduğu gibi */
+const paraGrubuAdi = (para: string) => PARA_BIRIMI_GRUP_ADI[para as ParaBirimi] ?? para;
 
 /**
  * Panelin şube seçicisi (docs/SUBE.md › Seçici). Kenar çubuğunun başlığının altında durur: masaüstünde sürekli
@@ -29,6 +34,10 @@ import { BRANCH_LEAVE } from "../ui/leave-guard";
  * adresten düşürülür: bağlantı yine çalışır, panelin tamamı tek seçimde kalır.
  *
  * Tek şube açıkken seçici gösterilmez: tek şubeli bir işletmeye "Tümü / Tuzla" sormak gürültü olur.
+ *
+ * Para birimi (P4; docs/SUBE.md › Tümü ve para birimi): "Tümü" yalnız ana para birimindeki şubeleri toplar. Başka para
+ * birimiyle çalışan açık şube varsa liste gruplanır: ana para grubunda "Tümü" ve Türk lirası şubeleri, ayrı grupta yabancı
+ * şube para birimi rozetiyle ("Nairobi · KES"). Öyle bir şube yokken çizim bugünküyle aynı (tests/para-kapsami.test.ts).
  */
 export function BranchPicker({ scope, branches, locked = false, companyWide = null }: { scope: BranchScope; branches: readonly BranchRow[]; locked?: boolean; companyWide?: string | null }) {
   const [pending, run] = useActionTransition();
@@ -55,6 +64,8 @@ export function BranchPicker({ scope, branches, locked = false, companyWide = nu
 
   const acik = sortBranches(branches.filter((b) => b.active));
   if (acik.length < 2) return null;
+  // Para birimi grupları (P4): yabancı para birimli açık şube yokken düz liste, bugünkü çizim
+  const gruplar = seciciGruplari(acik);
 
   // Şubesi yönetici tarafından belirlenen personel: seçici yerine yalnız şubenin adı
   if (locked) {
@@ -89,12 +100,37 @@ export function BranchPicker({ scope, branches, locked = false, companyWide = nu
           run(() => chooseBranchScope({ scope: secim }), { maybeSaved: true });
         }}
       >
-        <option value={ALL_BRANCHES}>Tümü</option>
-        {acik.map((b) => (
-          <option key={b.id} value={b.id}>
-            {b.name}
-          </option>
-        ))}
+        {gruplar.yabanci.length ? (
+          <>
+            {/* Ana para grubu: "Tümü" yalnız bu şubeleri toplar (P4); yabancı para birimli şube ayrı grupta, rozetiyle */}
+            <optgroup label={paraGrubuAdi(ANA_PARA_BIRIMI)}>
+              <option value={ALL_BRANCHES}>Tümü</option>
+              {gruplar.ana.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </optgroup>
+            {gruplar.yabanci.map((g) => (
+              <optgroup key={g.para} label={paraGrubuAdi(g.para)}>
+                {g.subeler.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {`${b.name} · ${g.para}`}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </>
+        ) : (
+          <>
+            <option value={ALL_BRANCHES}>Tümü</option>
+            {acik.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </>
+        )}
       </Select>
       {/* Şube seçiliyken firma geneline alınmış ekranlar (şube ayrımı 3): çipteki düğme tercihi hesaba kalıcı yazıyor, bu
           işaret görünür izi; bağlantı Hesabım › Şube görünümü */}

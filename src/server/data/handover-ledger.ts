@@ -4,7 +4,7 @@ import { and, eq, gt, gte, isNotNull, lte } from "drizzle-orm";
 
 import { isAsilposCashOutBy } from "@/lib/asilpos/cash-moves";
 import { sortLedger, type HandoverRow } from "@/lib/teslim";
-import { currentBranchWhere } from "@/server/branch-scope";
+import { currentParaBranchWhere } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
 
 /**
@@ -27,7 +27,7 @@ export async function handoverLedger(month: string): Promise<HandoverRow[]> {
         by: s.cashReports.submittedByName,
       })
       .from(s.cashReports)
-      .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, to), gt(s.cashReports.handedOver, 0), await currentBranchWhere(s.cashReports.branchId))),
+      .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, to), gt(s.cashReports.handedOver, 0), await currentParaBranchWhere(s.cashReports.branchId))),
     db
       .select({
         id: s.cashOuts.id,
@@ -39,7 +39,7 @@ export async function handoverLedger(month: string): Promise<HandoverRow[]> {
         asilposId: s.cashOuts.asilposId,
       })
       .from(s.cashOuts)
-      .where(and(gte(s.cashOuts.date, from), lte(s.cashOuts.date, to), eq(s.cashOuts.kind, "teslim"), await currentBranchWhere(s.cashOuts.branchId))),
+      .where(and(gte(s.cashOuts.date, from), lte(s.cashOuts.date, to), eq(s.cashOuts.kind, "teslim"), await currentParaBranchWhere(s.cashOuts.branchId))),
   ]);
   const clean = (v: string | null) => v?.replace(/\s+/g, " ").trim() || null;
   return sortLedger([
@@ -70,13 +70,13 @@ export async function handoverFirstDate(): Promise<string | null> {
     db
       .select({ date: s.cashReports.date })
       .from(s.cashReports)
-      .where(and(gt(s.cashReports.handedOver, 0), await currentBranchWhere(s.cashReports.branchId)))
+      .where(and(gt(s.cashReports.handedOver, 0), await currentParaBranchWhere(s.cashReports.branchId)))
       .orderBy(s.cashReports.date)
       .limit(1),
     db
       .select({ date: s.cashOuts.date })
       .from(s.cashOuts)
-      .where(and(eq(s.cashOuts.kind, "teslim"), isNotNull(s.cashOuts.date), await currentBranchWhere(s.cashOuts.branchId)))
+      .where(and(eq(s.cashOuts.kind, "teslim"), isNotNull(s.cashOuts.date), await currentParaBranchWhere(s.cashOuts.branchId)))
       .orderBy(s.cashOuts.date)
       .limit(1),
   ]);

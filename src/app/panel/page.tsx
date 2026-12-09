@@ -239,8 +239,8 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
     loadParasut(),
     // Kasadan faturalı alımlar (E-42): ayın işlerinde Faturalar'ı açık tutar; seçili şubenin kasasından çıkanlar
     // (docs/SUBE.md › Ödemeler). Okunamazsa liste onsuz
-    loadCashOutInvoiceState()
-      .then((state) => scopeCashOutInvoiceState(state, scope))
+    Promise.all([loadCashOutInvoiceState(), listBranches()])
+      .then(([state, branches]) => scopeCashOutInvoiceState(state, scope, branches))
       .catch(() => null),
     // Günlük ciro grafiği: ay bilgisinin okuduğu kasa satırları (seçili şubeyle; okunamazsa kart çizilmez)
     tillRows().catch(() => null),

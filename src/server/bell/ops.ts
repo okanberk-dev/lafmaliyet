@@ -271,7 +271,8 @@ export async function pastCountDigestLines(now: Date, scope: BranchScope = ALL_B
   const day = businessDate(now);
   if (Number(day.slice(8, 10)) > 10) return { lines: [], href: null };
   const month = shiftMonth(day.slice(0, 7), -1);
-  const prev = await countProgressByBranch(month).catch(() => null);
+  // Şubeye bağlı alıcı bütün kasalardan kendi şubesininkini alır (yabancı para birimli şube de); "Tümü" ana para birimininki (P4)
+  const prev = await countProgressByBranch(month, { yabanci: scope !== ALL_BRANCHES }).catch(() => null);
   // Şubeye bağlı alıcının e-postası (şube kapsamı C P1-11): yalnız o şubenin sayımı (satır yine şubenin adıyla)
   const counts = prev ? pastCountReminders(day, scope === ALL_BRANCHES ? prev.counts : prev.counts.filter((c) => c.id === scope), prev.named) : [];
   if (!counts.length) return { lines: [], href: null };

@@ -2,15 +2,14 @@ import "server-only";
 
 import { and, gte, lte } from "drizzle-orm";
 
-import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
-import { compareBranchesIn } from "@/lib/branch-view";
+import { ALL_BRANCHES, kapsamKasalari } from "@/lib/branches";
 import type { MonthField } from "@/lib/calc/types";
 import { businessDate } from "@/lib/cash-report";
 import { cellReader } from "@/lib/kiyas";
 import { addDays, shiftMonth } from "@/lib/reminders";
 import { branchCompare, cashDiffByMonth, EMPTY_FIGURES, monthDays, receiptFigures, type BranchMonthFigures, type ComparePeriod } from "@/lib/sube-karsilastirma";
 import { requireAdmin } from "@/server/auth/dal";
-import { areaScope, branchWhere, withBranchScope } from "@/server/branch-scope";
+import { areaScope, paraBranchWhere, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { closedDaysBetween } from "@/server/closed-days";
 import { tillRows } from "@/server/data/cash-reports";
@@ -34,7 +33,7 @@ export interface BranchCompareData {
 
 /**
  * Şube karşılaştırma (Raporlar; docs/RAPORLAR.md, hesap src/lib/sube-karsilastirma.ts). Yalnız yönetici. Şubeleri yan
- * yana alanının kipiyle (şube ayrımı parça 6): "Tümü"de ve "Yan yana" kipinde her açık fiziksel şube, "Yalnız seçili şube"
+ * yana alanının kipiyle (şube ayrımı parça 6): "Tümü"de ve "Yan yana" kipinde ana para birimindeki her açık fiziksel şube, "Yalnız seçili şube"
  * kipinde yalnız seçili şube; her şube kendi görünümüyle okunur (Gelir-gider'de o şube seçiliyken görünen rakamlar), kasa
  * satırları ve raporlar alanın kapsamıyla. Her rakam başka bir ekranınkidir:
  * - ciro, açık gün, mal maliyeti, personel, giderler, kâr: Gelir-gider'in ay hesabı (`pnlMonth`, şubenin görünümü);
@@ -59,7 +58,9 @@ export async function loadBranchCompare(lastMonth: string, span: number, now: Da
   // şube-ayrımı: alan.karsilastirma
   const compareScope = await areaScope("karsilastirma");
   const all = await listBranches(db);
-  const branches = compareBranchesIn(tillBranches(all), compareScope);
+  // "Tümü"de (Yan yana kipi) ana para birimindeki kasalar (P4: yabancı para birimli şube karşılaştırmaya girmez; yalnız
+  // kendisi seçiliyken kendi sütunuyla); "Yalnız seçili şube" kipinde seçim (compareBranchesIn'in kuralı)
+  const branches = kapsamKasalari(compareScope, all);
   if (!branches.length) return null;
 
   const [models, rows, switchDay, reports, closed] = await Promise.all([
@@ -70,7 +71,7 @@ export async function loadBranchCompare(lastMonth: string, span: number, now: Da
     db
       .select({ branchId: s.cashReports.branchId, date: s.cashReports.date, cashDiff: s.cashReports.cashDiff, receipts: s.cashReports.receipts })
       .from(s.cashReports)
-      .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, to), branchWhere(s.cashReports.branchId, compareScope))),
+      .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, to), paraBranchWhere(s.cashReports.branchId, compareScope, all))),
     Promise.all(branches.map(async (b) => [b.id, new Set(await closedDaysBetween(from, to, db, b.id))] as const)),
   ]);
 

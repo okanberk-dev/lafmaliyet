@@ -2,14 +2,14 @@ import "server-only";
 
 import { and, gte, lte } from "drizzle-orm";
 
-import { compareBranchesIn } from "@/lib/branch-view";
 import { branchDaySummary, type BranchDaySource, type BranchDaySummary } from "@/lib/branch-day";
+import { kapsamKasalari } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { posZSchema } from "@/lib/asilpos/day";
 import { foyZ } from "@/lib/modpos/z";
 import { addDays } from "@/lib/reminders";
 import { requireCan } from "@/server/auth/dal";
-import { areaScope, branchWhere, staffBranchLock, withBranchScope } from "@/server/branch-scope";
+import { areaScope, paraBranchWhere, staffBranchLock, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { modposFallbackSheets, modposTillRow } from "@/server/data/cash-reports";
 import { getDb, schema as s } from "@/server/db";
@@ -37,10 +37,8 @@ export async function loadBranchDay(now: Date = new Date()): Promise<BranchDaySu
   const switchDay = earliestSwitchDay(switchDays);
   // Müdür yalnız kendi şubesinin satırını görür (docs/ROLLER.md); kayıtlar aşağıda alanın kapsamıyla okunur, kart yalnız
   // bu şubelerin satırını kurar
-  const branches = compareBranchesIn(
-    all.filter((b) => b.active && b.kind === "fiziksel" && (lock === null || b.id === lock)),
-    compareScope,
-  );
+  // "Tümü"de ana para birimindeki kasalar (P4: yabancı para birimli şube Tümü'ye girmez; yalnız kendisi seçiliyken)
+  const branches = kapsamKasalari(compareScope, all).filter((b) => lock === null || b.id === lock);
   if (!branches.length) return null;
 
   const asilposFrom = switchDay === null || switchDay > today ? null : switchDay > from ? switchDay : from;
@@ -60,13 +58,13 @@ export async function loadBranchDay(now: Date = new Date()): Promise<BranchDaySu
         cashDiff: s.cashReports.cashDiff,
       })
       .from(s.cashReports)
-      .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, today), branchWhere(s.cashReports.branchId, compareScope))),
+      .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, today), paraBranchWhere(s.cashReports.branchId, compareScope, all))),
     asilposFrom === null
       ? Promise.resolve([])
       : db
           .select({ branchId: s.posDayReports.branchId, date: s.posDayReports.date, z: s.posDayReports.z })
           .from(s.posDayReports)
-          .where(and(gte(s.posDayReports.date, asilposFrom), lte(s.posDayReports.date, today), branchWhere(s.posDayReports.branchId, compareScope)))
+          .where(and(gte(s.posDayReports.date, asilposFrom), lte(s.posDayReports.date, today), paraBranchWhere(s.posDayReports.branchId, compareScope, all)))
           .then((rows) => rows.filter((r) => isCountedPosDay(switchDays, r.branchId, r.date))),
     // Alanın kapsamındaki şubelerin föyleri; anahtar kapalıyken föy tablosu okunmaz
     withBranchScope(compareScope, () => modposFallbackSheets(db, from, today)),

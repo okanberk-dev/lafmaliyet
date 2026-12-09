@@ -2,10 +2,11 @@ import "server-only";
 
 import { and, asc, eq } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchScope, yabanciParaSubeIdleri } from "@/lib/branches";
 import { activeFromRange } from "@/lib/calc/engine";
 import { paidFixedRatesOf } from "@/lib/cash-plan";
 import { sharedShownFor } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
 import { schema as s, type DB } from "@/server/db";
 
 /**
@@ -21,6 +22,8 @@ import { schema as s, type DB } from "@/server/db";
 export async function loadFixedForReminders(db: DB, currentMonth: string, scope: BranchScope = ALL_BRANCHES, shared?: boolean) {
   // İşletme geneli kalemler aday olur mu: İşletme geneli kayıtlar alanının kipiyle (şube ayrımı 2; seçime değil kipe bakar)
   const withShared = scope === ALL_BRANCHES || (shared ?? (await sharedShownFor(scope)));
+  // "Tümü"nün adayları ana para birimindeki şubelerin ve işletme genelinin kalemleri (P4: Nairobi'nin şilin kirası Ödemeler'e önerilmez)
+  const yabanci = new Set(yabanciParaSubeIdleri(await listBranches(db)));
   const [rows, versions, monthly] = await Promise.all([
     db
       .select({
@@ -38,11 +41,13 @@ export async function loadFixedForReminders(db: DB, currentMonth: string, scope:
         endMonth: s.fixedExpenses.endMonth,
         branchId: s.fixedExpenses.branchId,
       })
+      // para-kapsamı: sabit giderler küçük tablo, hepsi okunur, adaylar aşağıda kapsamla süzülür (Tümü'de yabancı para birimli şubeninki düşer)
       .from(s.fixedExpenses)
       .orderBy(asc(s.fixedExpenses.sortOrder), asc(s.fixedExpenses.id))
       .then((xs) => xs.map((x) => paidFixedRatesOf(x, Number(currentMonth.slice(0, 4))))),
     db
       .select({ fixedExpenseId: s.fixedExpenseVersions.fixedExpenseId, fromMonth: s.fixedExpenseVersions.fromMonth, period: s.fixedExpenseVersions.period, amount: s.fixedExpenseVersions.amount })
+      // para-kapsamı: sabit giderin sürümleri, kalemle eşlenir
       .from(s.fixedExpenseVersions),
     db
       .select({ name: s.expenseCategories.name })
@@ -52,7 +57,7 @@ export async function loadFixedForReminders(db: DB, currentMonth: string, scope:
   return {
     all: rows,
     /** "Sabit giderlerden ekle" adayları: bitmemiş (bitiş ayı yok ya da bu ay ve sonrası) kalemler, Giderler'deki kuralla */
-    candidates: rows.filter((r) => activeFromRange(r.endMonth, currentMonth) && (scope === ALL_BRANCHES || (withShared && r.branchId === null) || r.branchId === scope)),
+    candidates: rows.filter((r) => activeFromRange(r.endMonth, currentMonth) && (scope === ALL_BRANCHES ? r.branchId === null || !yabanci.has(r.branchId) : (withShared && r.branchId === null) || r.branchId === scope)),
     versions,
     /** Her ay girilen harcama kategorileri: aylık girişe çevrilmiş gider "bitti" diye uyarılmaz (fixedReminderDrifts) */
     monthlyExpenseNames: monthly.map((c) => c.name),

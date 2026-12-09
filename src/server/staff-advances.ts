@@ -4,6 +4,8 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import { advanceProblem, advanceTotals, deleteProblem, type AdvanceKind, type AdvanceRow } from "@/lib/staff-advances";
+import { paraBranchWhere } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
 import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
 import { UserError } from "@/server/user-error";
@@ -23,8 +25,13 @@ export interface AdvanceListRow extends AdvanceRow {
   createdAt: string;
 }
 
-/** Kapsamdaki kişilerin hareketleri (eskiden yeniye) */
+/**
+ * Kapsamdaki kişilerin hareketleri (eskiden yeniye). Avans kişinin şubesine bağlıdır (staff.branch_id) ve tutardır:
+ * "Tümü"de yalnız ana para birimindeki şubelerin ve şubesiz kişilerin hareketleri (P4, paraBranchWhere: Nairobi
+ * personelinin şilin avansı Tümü'nün lira listesine girmez), tek şubede o şubenin kişileri
+ */
 export async function listAdvances(db: DB, scope: BranchScope = ALL_BRANCHES): Promise<AdvanceListRow[]> {
+  const branches = await listBranches(db);
   const rows = await db
     .select({
       id: s.staffAdvances.id,
@@ -40,7 +47,7 @@ export async function listAdvances(db: DB, scope: BranchScope = ALL_BRANCHES): P
     })
     .from(s.staffAdvances)
     .innerJoin(s.staff, eq(s.staff.id, s.staffAdvances.staffId))
-    .where(scope === ALL_BRANCHES ? undefined : eq(s.staff.branchId, scope))
+    .where(paraBranchWhere(s.staff.branchId, scope, branches))
     .orderBy(asc(s.staffAdvances.date), asc(s.staffAdvances.id));
   return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
 }

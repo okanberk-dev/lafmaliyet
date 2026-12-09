@@ -307,13 +307,16 @@ export async function loadWasteRequestQueue(modelOf: (branchId: string) => Promi
   const days = [...new Set(rows.map((r) => r.day).filter((d): d is string => !!d))];
   const months = [...new Set(days.map((d) => d.slice(0, 7)))];
   const [entries, reports, counted, branches] = await Promise.all([
+    // para-kapsamı: geç zayi isteklerinin günleri: satırlar isteğin şubesiyle eşlenir, toplanmaz
     db.select().from(s.wasteEntries).where(inArray(s.wasteEntries.date, days)),
     db
       .select({ date: s.cashReports.date, branchId: s.cashReports.branchId, emailedAt: s.cashReports.emailedAt, offRevenue: s.cashReports.offRevenue })
+      // para-kapsamı: geç zayi isteğinin günündeki rapor, isteğin şubesiyle eşlenir
       .from(s.cashReports)
       .where(inArray(s.cashReports.date, days)),
     db
       .select({ month: s.stockCounts.month, n: count() })
+      // para-kapsamı: ayın sayımı var mı (adet), tutar okunmaz
       .from(s.stockCounts)
       .where(inArray(s.stockCounts.month, months))
       .groupBy(s.stockCounts.month),

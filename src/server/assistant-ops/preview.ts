@@ -434,6 +434,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
         allocated: s.invoices.allocated,
         outstanding: s.invoices.outstanding,
       })
+      // para-kapsamı: P6 (asistan): işlem önizlemesinin fatura okuması
       .from(s.invoices)
       .where(eq(s.invoices.unpaid, true));
     const q = foldName(input.tedarikci);
@@ -688,6 +689,7 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
     // bugünkü türü (Fiyatlar › Kasaya işle ile aynı kural): AsilPOS gününde bağlı olmayan ürün de listeye düşer, AsilPOS'ta
     // yerel ürünse fiyat orada elle değişir
     const switchDays = await asilposSwitchDaysOf(db());
+    // para-kapsamı: P6 (asistan): işlem önizlemesinin kasaları toplamaSubeleri'ne geçecek
     const tills = tillBranches(ctx.branches).map((b) => branchTill(switchDays, b.id, ctx.now, ctx.branches));
     const asilposTill = tills.some((t) => t.asilpos);
     const modposTill = !tills.length || tills.some((t) => !t.asilpos);

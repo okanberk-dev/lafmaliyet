@@ -3,7 +3,7 @@ import "server-only";
 import { and, count, eq, exists, isNull, lte, or } from "drizzle-orm";
 
 import type { BranchCount } from "@/app/panel/sayim/logic";
-import { tillBranches } from "@/lib/branches";
+import { tillBranches, toplamaSubeleri } from "@/lib/branches";
 import { ekranTipteAcik } from "@/lib/sube-tipi";
 import { currentPhysicalBranch, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -48,14 +48,20 @@ export async function countProgress(month: string): Promise<{ counted: number; t
  * kapsamında okunur (`withBranchScope`; açılışı aydan sonra olan şube o ayı saymaz). Seçiciden bağımsız okuyanlar (sabah
  * e-postası, ay sonu bildirimi) bunu kullanır: günlük işte şube seçimi yok, `countProgress` "Tümü"de Tuzla'yı okuyordu
  * ve Marina'nın yarım sayımı hiç söylenmiyordu (denetim 21 Kasım #16). `named`: birden çok şube açık (metin şubenin
- * adını, adres `&sube=`'yi taşır); `open`: açık fiziksel şubelerin kimlikleri (bildirimin alıcıları). Stok sayımı tipinde
- * kapalı şube (perakende) `counts`'ta yoktur.
+ * adını, adres `&sube=`'yi taşır); `open`: listenin açık fiziksel şubelerinin kimlikleri. Stok sayımı tipinde
+ * kapalı şube (perakende) `counts`'ta yoktur. "Tümü"nün listesi ana para birimindeki kasalardır (P4, toplamaSubeleri):
+ * yabancı para birimli şube zilin ve sabah e-postasının "Tümü" satırlarına girmez (seçiliyken kendi satırı zilde,
+ * countProgress). `yabanci`: şube başına teslim edilenler (ay sonu bildirimi, şubeye bağlı alıcının e-postası) bütün
+ * kasalarla okur; yabancı şubenin kendi bildirimi ve satırı düşmez, alıcı eşlemesi (`open`) bütün açık kasalardır.
  */
-export async function countProgressByBranch(month: string): Promise<{ named: boolean; open: string[]; counts: BranchCount[] }> {
-  const tills = tillBranches(await listBranches());
+export async function countProgressByBranch(month: string, opts: { yabanci?: boolean } = {}): Promise<{ named: boolean; open: string[]; counts: BranchCount[] }> {
+  const all = await listBranches();
+  // para-kapsamı: yabanci, şube başına teslim (bildirim, şubenin alıcısı): toplama değil, her şube kendi satırını alır
+  const tills = opts.yabanci ? tillBranches(all) : toplamaSubeleri(all);
   // Stok sayımı kapalı tipteki şube (perakende; KP-10, src/lib/sube-tipi.ts TIPLI_EKRANLAR) sayılacak şube değildir: hammadde
   // listesi işletme geneli olduğu için orada hep "0 / N" çıkıyor, bildirim ve zil kapalı ekrana götürüyordu. `open` (alıcı
-  // eşlemesi) bütün açık şubeler kalır: o şubenin personeli şubesiz sayılıp başka şubenin bildirimini almasın
+  // eşlemesi) listenin bütün açık şubeleri kalır (perakende dahil): o şubenin personeli şubesiz sayılıp başka şubenin
+  // bildirimini almasın (ay sonu bildirimi `yabanci` ile okur: yabancı para birimli şubenin personeli de)
   const counted = tills.length
     ? tills.filter((b) => !b.openedOn || b.openedOn.slice(0, 7) <= month).filter((b) => ekranTipteAcik("/panel/sayim", b))
     : [await currentPhysicalBranch()];

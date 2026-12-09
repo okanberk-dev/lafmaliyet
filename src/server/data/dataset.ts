@@ -4,7 +4,7 @@ import { and, asc, eq, gte, inArray, or } from "drizzle-orm";
 
 import { channelNameResolver } from "@/app/panel/tedarikciler/logic";
 import { CALENDAR_GROUP } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES, branchPnlEntry, DEFAULT_BRANCH_ID, DEFAULT_POS_RATE, monthWriteLock, tillBranches, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, branchPnlEntry, DEFAULT_BRANCH_ID, DEFAULT_POS_RATE, kapsamKasalari, monthWriteLock, yabanciParaKapsami, yabanciParaSubeIdleri, type BranchScope } from "@/lib/branches";
 import { parsePayrollSettings, PAYROLL_SETTINGS_KEY } from "@/lib/bordro/settings";
 import { TILL_RECENT_DAYS } from "@/lib/calc/ay-sonu";
 import { activeFromRange, createModel, currentMonthTR, type ModelOptions } from "@/lib/calc/engine";
@@ -24,7 +24,7 @@ import { countedTillIds, earliestSwitchDay, scopeSwitchDay, scopeSwitchDays, typ
 import { addDays, monthEnd } from "@/lib/reminders";
 import { readCoverage, SALES_COVERAGE_BRANCH_KEY, SALES_COVERAGE_KEY } from "@/lib/sales-coverage";
 import { sharedCostsHidden } from "@/lib/branch-view";
-import { areaScope, branchWhere, branchWhereWithShared, currentBranchScope, currentBranchView, currentWriteBranch, withBranchScope } from "@/server/branch-scope";
+import { areaScope, branchWhere, currentBranchScope, currentBranchView, currentWriteBranch, paraBranchWhere, paraBranchWhereWithShared, withBranchScope } from "@/server/branch-scope";
 import { invoiceAccountDates, loadClosedPeriods } from "@/server/closed-period";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 import { loadSplitLines } from "./invoice-split";
@@ -89,6 +89,11 @@ async function readDataset(): Promise<Dataset> {
   const [scope, branches, writeBranch, posTills, sharedMode] = await Promise.all([currentBranchScope(), listBranches(), currentWriteBranch(), loadPosTills(db), currentBranchView("ortak_gider")]);
   const branch = scope === ALL_BRANCHES ? null : (branches.find((b) => b.id === scope) ?? null);
   const sharedHidden = sharedCostsHidden(branch !== null, sharedMode);
+  // "Tümü" yalnız ana para birimini toplar (P4; docs/SUBE.md › Tümü ve para birimi): para birimi başka olan şubenin (Nairobi,
+  // KES) ay satırı, satışı, kasası, gideri, sabit gideri, personeli, sayımı ve zayisi "Tümü"ye girmez (paraBranchWhere);
+  // o şube seçiliyken yalnız kendi verisi, işletme geneli kayıt yok (`yabanci`). Yabancı şube yokken koşul eklenmez
+  const yabanciIds = new Set(yabanciParaSubeIdleri(branches));
+  const yabanci = yabanciParaKapsami(scope, branches);
   const [
     storedSettings,
     settingVersions,
@@ -131,21 +136,25 @@ async function readDataset(): Promise<Dataset> {
     db.select().from(s.categories).orderBy(asc(s.categories.sortOrder)),
     db.select().from(s.products).orderBy(asc(s.products.sortOrder), asc(s.products.id)),
     db.select().from(s.recipeItems).orderBy(asc(s.recipeItems.sortOrder), asc(s.recipeItems.id)),
-    db.select().from(s.months).where(branchWhere(s.months.branchId, scope)).orderBy(asc(s.months.month)),
-    db.select().from(s.salesLines).where(branchWhere(s.salesLines.branchId, scope)).orderBy(asc(s.salesLines.sortOrder), asc(s.salesLines.id)),
+    db.select().from(s.months).where(paraBranchWhere(s.months.branchId, scope, branches)).orderBy(asc(s.months.month)),
+    db.select().from(s.salesLines).where(paraBranchWhere(s.salesLines.branchId, scope, branches)).orderBy(asc(s.salesLines.sortOrder), asc(s.salesLines.id)),
     // Faturanın şubesi (docs/SUBE.md › Faturanın şubesi): tek şube seçiliyken o şubenin faturaları; bilinçli işletme geneli
     // faturalar yalnız İşletme geneli kayıtlar alanı "Tutarla göster" kipindeyse (şube ayrımı 2; "Yalnız not"ta Faturalar'ın
     // listesine, toplamına ve sayısına girmez, ekran yalnız sayısını söyler: `sharedInvoiceCount`). Öbür şubenin ve şubesi
-    // seçilmemiş faturalar okunmaz. Firma geneli Nakit "Tümü"yle okur
-    db.select().from(s.invoices).where(invoiceScopeWhere(scope, !sharedHidden || branches.filter((b) => b.active).length < 2)).orderBy(asc(s.invoices.date), asc(s.invoices.id)),
+    // seçilmemiş faturalar okunmaz. Firma geneli Nakit "Tümü"yle okur. Yabancı para birimli şubede işletme geneli fatura yok
+    // para-kapsamı: fatura yabancı para birimli şubeye yazılamaz (P3, src/lib/invoice-branch.ts), "Tümü"nün faturaları Türk lirasıdır
+    db.select().from(s.invoices).where(invoiceScopeWhere(scope, !yabanci && (!sharedHidden || branches.filter((b) => b.active).length < 2))).orderBy(asc(s.invoices.date), asc(s.invoices.id)),
     // Tedarikçi kartlarının adları ve vergi no: komisyon faturasının kanalı Komisyon & hakediş'teki gibi bulunur
     db.select({ id: s.suppliers.id, name: s.suppliers.name, aliases: s.suppliers.aliases, taxNumber: s.suppliers.taxNumber }).from(s.suppliers),
-    db.select().from(s.staff).where(branchWhere(s.staff.branchId, scope)).orderBy(asc(s.staff.sortOrder), asc(s.staff.id)),
+    // Maaşlar Gelir-gider'in personel giderine girer: personel modelde para kaydıdır (Personel belgeleri ve vardiyanın kişi
+    // listesi "Tümü"de bütün şubeleri gösterir: src/server/staff-docs.ts listScopeStaff)
+    db.select().from(s.staff).where(paraBranchWhere(s.staff.branchId, scope, branches)).orderBy(asc(s.staff.sortOrder), asc(s.staff.id)),
     db.select().from(s.staffVersions).orderBy(asc(s.staffVersions.staffId), asc(s.staffVersions.fromMonth)),
+    // para-kapsamı: sabit giderler küçük tablo, hepsi okunur, kapsam aşağıda (fixedInScope: "Tümü"de yabancı para birimli şubeninki düşer)
     db.select().from(s.fixedExpenses).orderBy(asc(s.fixedExpenses.sortOrder), asc(s.fixedExpenses.id)),
     db.select().from(s.fixedExpenseVersions).orderBy(asc(s.fixedExpenseVersions.fixedExpenseId), asc(s.fixedExpenseVersions.fromMonth)),
     db.select().from(s.pnlEntries),
-    db.select().from(s.stockCounts).where(branchWhere(s.stockCounts.branchId, scope)),
+    db.select().from(s.stockCounts).where(paraBranchWhere(s.stockCounts.branchId, scope, branches)),
     // Sayımlar ay sonunda geçerli fiyatla değerlenir (engine.ts stockSheet)
     db
       .select({
@@ -166,7 +175,7 @@ async function readDataset(): Promise<Dataset> {
     // Fiyatı onay bekleyen hammaddeler: fiyatsızsa "paket fiyatını girin" değil, onaya götürülür (Genel bakış, zil)
     db.selectDistinct({ id: s.ingredientPriceHolds.ingredientId }).from(s.ingredientPriceHolds).where(eq(s.ingredientPriceHolds.status, "pending")),
     // "Listede olmayanlar" sayım gibi şube başına (21 Kasım denetimi #19/#24): "Tümü"de bütün şubelerinki toplanır
-    db.select().from(s.stockExtras).where(branchWhere(s.stockExtras.branchId, scope)).orderBy(asc(s.stockExtras.id)),
+    db.select().from(s.stockExtras).where(paraBranchWhere(s.stockExtras.branchId, scope, branches)).orderBy(asc(s.stockExtras.id)),
     db.select().from(s.purchaseQuantities),
     db.select().from(s.expenseCategories).orderBy(asc(s.expenseCategories.sortOrder), asc(s.expenseCategories.id)),
     // Kasadan çıkan satırın belgesi (fiş / e-Arşiv / fatura / yok)
@@ -175,7 +184,7 @@ async function readDataset(): Promise<Dataset> {
       .from(s.expenseEntries)
       .leftJoin(s.cashOuts, eq(s.cashOuts.id, s.expenseEntries.cashOutId))
       // Şubenin giderleri ve işletme geneli giderler (şubesi boş): kira, muhasebe, abonelik her şubede görünür
-      .where(branchWhereWithShared(s.expenseEntries.branchId, scope))
+      .where(paraBranchWhereWithShared(s.expenseEntries.branchId, scope, branches))
       .orderBy(asc(s.expenseEntries.date), asc(s.expenseEntries.id)),
     db
       .select({
@@ -189,7 +198,7 @@ async function readDataset(): Promise<Dataset> {
         branchId: s.wasteEntries.branchId,
       })
       .from(s.wasteEntries)
-      .where(branchWhere(s.wasteEntries.branchId, scope)),
+      .where(paraBranchWhere(s.wasteEntries.branchId, scope, branches)),
     // Vardiya'nın çalışma günleri (Faz 5): part-time kişinin çağrıldığı gün (şubenin; "Tümü"de bütün şubelerin)
     db
       .select({ branchId: s.shifts.branchId, personRef: s.shifts.personRef, date: s.shifts.date })
@@ -237,7 +246,9 @@ async function readDataset(): Promise<Dataset> {
   // geçiş günü metinler içindir: tek şubede o şubenin, "Tümü"de kasaların en erkeni. Veri kümesini okuyan her ekran
   // (Satışlar, Genel bakış, Gelir-gider, Ürünler, Analiz, Zayi) bunu görür
   const allSwitchDays = posTills.switchDays;
-  const viewSwitchDays: SwitchDays = scopeSwitchDays(allSwitchDays, scope);
+  // "Tümü"nün kasaları yalnız ana para birimindekiler (P4): yabancı para birimli şubenin AsilPOS günü "Tümü"de sayılmaz
+  const viewSwitchDays: SwitchDays =
+    scope === ALL_BRANCHES && yabanciIds.size ? Object.fromEntries(Object.entries(allSwitchDays).filter(([id]) => !yabanciIds.has(id))) : scopeSwitchDays(allSwitchDays, scope);
   // Ayda açık gün seçili şubenin (şube ayarı isletme.takvim; "Tümü"de ve online kanalda varsayılan şubenin). Taban
   // ayarlar sürümsüz; veri kümesinin `settings`'i bu ayınkiler (ay bazlı anahtarlar bu ayda geçerli sürümden,
   // src/lib/month-settings.ts), `settingsBase` bu
@@ -249,10 +260,20 @@ async function readDataset(): Promise<Dataset> {
   // Sabit giderler küçük tablo: hepsi okunur, şubeninkiler ve işletme genelinkiler burada ayrılır (silinmiş ya da
   // başka şubenin kaleminin elle girilmiş hücresi de buna göre ayıklanır: branchPnlEntry). İşletme geneli giderler "Yalnız
   // not" kipindeyken işletme geneli kalem şubenin görünümüne hiç gelmez (Sabit giderler listesi, dışa aktarım; parça 6)
-  const fixedInScope = fixedExpenses.filter((f) => branch === null || (f.branchId === null ? !sharedHidden : f.branchId === branch.id));
+  // "Tümü"de yabancı para birimli şubenin kalemi düşer, o şube seçiliyken işletme geneli kalem gelmez (P4)
+  const fixedInScope = fixedExpenses.filter((f) =>
+    branch === null ? f.branchId === null || !yabanciIds.has(f.branchId) : f.branchId === null ? !sharedHidden && !yabanci : f.branchId === branch.id,
+  );
   const fixedIds = new Set(fixedInScope.map((f) => f.id));
   const allFixedIds = new Set(fixedExpenses.map((f) => f.id));
-  const pnlInScope = branch === null ? pnlEntries : pnlEntries.filter((e) => branchPnlEntry(e.rowKey, fixedIds, allFixedIds));
+  // "Tümü"de düşen (yabancı para birimli şubenin) sabit giderinin elle girilmiş hücresi de düşer; yabancı şube yokken liste aynı
+  const droppedFixed = new Set([...allFixedIds].filter((id) => !fixedIds.has(id)));
+  const pnlInScope =
+    branch === null
+      ? droppedFixed.size
+        ? pnlEntries.filter((e) => !droppedFixed.has(Number(/^(?:fixed|stopaj):(\d+)$/.exec(e.rowKey)?.[1])))
+        : pnlEntries
+      : pnlEntries.filter((e) => branchPnlEntry(e.rowKey, fixedIds, allFixedIds));
   // Adı bir kanala bağlanmayan Komisyon faturası: kanal tedarikçi kartının adları ve diğer adlarıyla da aranır (ekranın
   // kuralı, vergi no öteki faturalar üzerinden de; Gelir-gider'in POS komisyonu uyarısı, denetim B16)
   const channelNamesOf = invoices.some((i) => i.category === COMMISSION_CATEGORY && !channelOf([i.supplier]))
@@ -365,7 +386,7 @@ async function readDataset(): Promise<Dataset> {
       ? null
       // şube-ayrımı: dataset.companyMonths
       : await withBranchScope(ALL_BRANCHES, async () => {
-          const [allMonths, allTill] = await Promise.all([db.select().from(s.months).orderBy(asc(s.months.month)), tillRows()]);
+          const [allMonths, allTill] = await Promise.all([db.select().from(s.months).where(paraBranchWhere(s.months.branchId, ALL_BRANCHES, branches)).orderBy(asc(s.months.month)), tillRows()]);
           return allBranchMonths(allMonths, allTill, closedFor(closedRows, allTill));
         });
 
@@ -375,7 +396,7 @@ async function readDataset(): Promise<Dataset> {
   // raporu olan gün hariç (closedDays'in kuralı). Yalnız ay sonu tahmini okur: başka hiçbir hesabın girdisi değil
   const recentFrom = addDays(`${currentMonth}-01`, -TILL_RECENT_DAYS);
   const recentTo = monthEnd(`${currentMonth}-01`);
-  const viewBranches = tillBranches(branch === null ? branches : [branch]).map((b) => ({ id: b.id, name: b.name, openedOn: b.openedOn }));
+  const viewBranches = kapsamKasalari(scope, branch === null ? branches : [branch]).map((b) => ({ id: b.id, name: b.name, openedOn: b.openedOn }));
   const closedByBranch = Object.fromEntries(
     viewBranches.map((b) => [
       b.id,
@@ -452,6 +473,7 @@ async function readDataset(): Promise<Dataset> {
     // Kapalı işaretli bütün günler (ileri tarihliler dahil): süren ayın ay sonu öngörüsü bunları açık saymaz (E-41).
     // Raporlu gün ve satışlı yedek satır (AsilPOS gün sonu, ModPOS föyü) kapalı sayılmaz (tillMonths ile aynı kural)
     // Şubelerin banka POS oranı (Şubeler): banka POS komisyonu şube şube kart × oran (engine.ts posCommission)
+    // para-kapsamı: oran tablosu (şube kimliğiyle aranır), toplanmaz
     branchRates: branches.filter((b) => b.kind === "fiziksel").map((b) => ({ id: b.id, name: b.name, posRate: b.posRate ?? DEFAULT_POS_RATE })),
     closedDays: closedDaysIn(
       scopeClosedRows,

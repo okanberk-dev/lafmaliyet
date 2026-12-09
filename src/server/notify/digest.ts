@@ -83,6 +83,7 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
         branchId: s.invoices.branchId,
         companyWide: s.invoices.companyWide,
       })
+      // para-kapsamı: P6 (e-posta): sabah özetinin fatura okuması, para birimine göre gruplama P6'nın işi
       .from(s.invoices)
       .where(eq(s.invoices.unpaid, true)),
   );
@@ -221,10 +222,12 @@ export async function loadDigestInvoices(): Promise<DigestInvoiceLoad> {
         branchId: s.invoices.branchId,
         companyWide: s.invoices.companyWide,
       })
+      // para-kapsamı: P6 (e-posta): sabah özetinin fatura okuması
       .from(s.invoices)
       .where(and(eq(s.invoices.origin, "parasut"), gt(s.invoices.createdAt, since)))
       .orderBy(desc(s.invoices.date), desc(s.invoices.id)),
     // Kontrol bekleyenler: şubesiyle (şubeye bağlı alıcı grubu yalnız kendi faturalarını sayar)
+    // para-kapsamı: P6 (e-posta): sabah özetinin fatura okuması
     db.select({ id: s.invoices.id, branchId: s.invoices.branchId, companyWide: s.invoices.companyWide }).from(s.invoices).where(eq(s.invoices.needsReview, true)),
     // Tedarikçi geçmişi (tek tedarikçi, elle) günlük eşitlemenin sağlığına sayılmaz; hesap başına son çalışma, hatalı önce
     latestParasutRun(db).then((r) => (r ? [r] : [])),
@@ -400,6 +403,7 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   // kurulur: bir grubun günlüğe yazdığı anahtar ("kontrol:<gün>") öbür grubun kutusunu düşürmesin. Şube grubunun
   // kutuları yalnız okunur (önizleme gibi)
   const [recipientRows, branchRows] = await Promise.all([activeDigestRecipients(db), listBranches(db)]);
+  // para-kapsamı: P6 (e-posta): sabah özetinin alıcı grupları para birimine göre bölünecek, yabancı şubenin alıcısı sessizce düşmez
   const tills = tillBranches(branchRows);
   const reminderBranch = new Map(reminders.map((r) => [r.id, r.branchId ?? null]));
   // Kalemin şubesi: hatırlatıcının ve şubeye seçilmiş faturanın (şube ayrımı parça 4); işletme geneli, şubesi seçilmemiş

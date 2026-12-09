@@ -130,7 +130,7 @@ test("kaynak: kayıt parça 5'in alanlarını taşır, parça 5'in bekleyenleri 
     COMPANY_WIDE_READS.some((r) => (r.kind as string) === "bekliyor"),
     false,
   );
-  assert.match(read("src/server/branch-scope.ts"), /if \(\(await listBranches\(\)\)\.filter\(\(b\) => b\.active\)\.length < 2\) return ALL_BRANCHES;/);
+  assert.match(read("src/server/branch-scope.ts"), /const branches = await listBranches\(\);[\s\S]*?if \(branches\.filter\(\(b\) => b\.active\)\.length < 2\) return ALL_BRANCHES;/);
 });
 
 test("kaynak: seçimle okunanlar (tahmini stoğun faturaları, öneriler, tedarikçi fiyatları, şube fiyatı)", () => {

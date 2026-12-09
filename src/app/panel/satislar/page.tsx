@@ -12,7 +12,7 @@ import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { GrowthPill, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
-import { ALL_BRANCHES, DEFAULT_BRANCH_ID, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, DEFAULT_BRANCH_ID, toplamaSubeleri } from "@/lib/branches";
 import { COST_INCOMPLETE_TEXT, COST_INCOMPLETE_TITLE, listDaysText } from "@/lib/calc/insights";
 import { asilposListPart, manualOf } from "@/lib/cash-month";
 import { RECIPE_COST_NOTE } from "@/lib/constants";
@@ -26,7 +26,7 @@ import { siteGaps } from "@/lib/site-menu/names";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { salesSourceOf, type SalesSourceKind } from "@/lib/sales-source";
 import { requireAdmin } from "@/server/auth/dal";
-import { branchWhere, currentBranchScope, currentWriteBranch } from "@/server/branch-scope";
+import { currentBranchScope, currentWriteBranch, paraBranchWhere } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { availableMonths, loadModel, resolveMonth } from "@/server/data/dataset";
 import { loadProductAliases } from "@/server/data/product-aliases";
@@ -109,7 +109,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
     const siteRows = await getDb()
       .selectDistinct({ posName: d.posName, siteMenuId: d.siteMenuId, slot: d.slot })
       .from(d)
-      .where(and(gte(d.date, `${month}-01`), lte(d.date, `${month}-31`), isNull(d.productId), eq(d.isService, false), isNotNull(d.siteMenuId), branchWhere(d.branchId, scope)));
+      .where(and(gte(d.date, `${month}-01`), lte(d.date, `${month}-31`), isNull(d.productId), eq(d.isService, false), isNotNull(d.siteMenuId), paraBranchWhere(d.branchId, scope, branches)));
     for (const r of siteRows) if (r.siteMenuId && !siteByName.has(r.posName)) siteByName.set(r.posName, { siteMenuId: r.siteMenuId, slot: r.slot });
   }
   // Sitedeki ve kasadaki ad ("tea" → Çay): ürün seçicide aranır ve görünür
@@ -186,7 +186,8 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   const channel = branches.find((b) => b.id === scope && b.kind !== "fiziksel") ?? null;
   // Elle satırın yazılabileceği şubeler (docs/SUBE.md › Yazarken hangi şube): tek şubede o şube; "Tümü"de açık kasalar,
   // ayı AsilPOS'tan gelen şube hariç. Birden çoksa form şubeyi sorar, varsayılan yok
-  const tills = channel ? [] : scope === ALL_BRANCHES ? tillBranches(branches) : branches.filter((b) => b.id === scope);
+  // "Tümü"de ana para birimindeki kasalar (P4)
+  const tills = channel ? [] : scope === ALL_BRANCHES ? toplamaSubeleri(branches) : branches.filter((b) => b.id === scope);
   // Ayı AsilPOS'tan gelen şube (çok şube: her kasa kendi geçiş günüyle) yazılamaz
   const writable = tills
     .filter((b) => monthSource(month, switchDayFor(model.ds.posSwitchDays ?? {}, b.id)) !== "asilpos")

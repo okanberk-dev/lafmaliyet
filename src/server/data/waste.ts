@@ -6,7 +6,7 @@ import { countFactor } from "@/lib/calc/engine";
 import type { DayWaste } from "@/lib/cash-report";
 import { asilposListByKind, panelWasteCounts, type AsilposZKinds } from "@/lib/asilpos/ikram";
 import { productLabel, summarize, type WasteChoice, type WasteKind, type WasteLine } from "@/lib/waste";
-import { currentBranchWhere, currentTillBranch } from "@/server/branch-scope";
+import { currentParaBranchWhere, currentTillBranch } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { tillDayKey } from "@/lib/pos/tills";
 import { UserError } from "@/server/user-error";
@@ -64,7 +64,7 @@ export interface WasteEntryDTO extends WasteLine {
 
 /** [from, to] günlerinin zayi ve ikram kayıtları: verilen şubenin, yoksa seçili şubenin ("Tümü"de hepsi) */
 export async function wasteEntriesBetween(from: string, to: string, branchId?: string): Promise<WasteEntryDTO[]> {
-  const sube = branchId !== undefined ? eq(s.wasteEntries.branchId, branchId) : await currentBranchWhere(s.wasteEntries.branchId);
+  const sube = branchId !== undefined ? eq(s.wasteEntries.branchId, branchId) : await currentParaBranchWhere(s.wasteEntries.branchId);
   const rows = await getDb()
     .select()
     .from(s.wasteEntries)

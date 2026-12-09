@@ -174,7 +174,8 @@ test("ay sonu sayımı hatırlatması: ayın son günü, liste doluysa ve tamaml
   assert.match(monthEndCountPush("2026-10-31", { counted: 30, total: 72 })!.body, /^Kapanıştan sonra kalan 42 kalemi sayın \(30 \/ 72 sayıldı\)/);
   const push = read("src/server/notify/count-push.ts");
   // Şube şube (denetim 21 Kasım #16): her açık şubenin sayımı, bildirim şubenin alıcılarına
-  assert.match(push, /if \(!isLastDayOfMonth\(day\)\) return \{ status: "skip", sent: 0, failed: 0 \};\s+const \{ named, open, counts \} = await countProgressByBranch\(day\.slice\(0, 7\)\);\s+const pushes = monthEndCountPushes\(day, counts, named\);/);
+  // Şube başına teslim: bütün kasalar (yabancı para birimli şube de, P4 `yabanci`); "Tümü"nün listesi ana para biriminin
+  assert.match(push, /if \(!isLastDayOfMonth\(day\)\) return \{ status: "skip", sent: 0, failed: 0 \};[\s\S]*?const \{ named, open, counts \} = await countProgressByBranch\(day\.slice\(0, 7\), \{ yabanci: true \}\);\s+const pushes = monthEndCountPushes\(day, counts, named\);/);
   assert.match(push, /const userIds = branchId \? users\.filter\(\(u\) => countPushReaches\(u\.branchId, branchId, open\)\)\.map\(\(u\) => u\.id\) : undefined;/);
   assert.doesNotMatch(push, /countProgress\(/, "seçimin şubesiyle (günlük işte Tuzla) okunmaz");
 });
@@ -243,13 +244,13 @@ test("geçen ayın sayımı sabah e-postasında şube şube: yarım her şubenin
   // Sunucu: e-posta ve bildirim seçiciden bağımsız, her açık şube kendi kapsamında; açılışı aydan sonra olan şube sayılmaz
   const progress = read("src/server/data/count-progress.ts");
   const byBranch = progress.slice(progress.indexOf("export async function countProgressByBranch"));
-  assert.match(byBranch, /const tills = tillBranches\(await listBranches\(\)\);/);
+  assert.match(byBranch, /const tills = opts\.yabanci \? tillBranches\(all\) : toplamaSubeleri\(all\);/);
   assert.match(byBranch, /tills\.filter\(\(b\) => !b\.openedOn \|\| b\.openedOn\.slice\(0, 7\) <= month\)/);
   assert.match(byBranch, /withBranchScope\(b\.id, \(\) => countProgress\(month\)\)/);
   assert.match(byBranch, /return \{ named: tills\.length > 1, open: tills\.map\(\(b\) => b\.id\), counts \};/);
   const ops = read("src/server/bell/ops.ts");
   const lines = ops.slice(ops.indexOf("export async function pastCountDigestLines"));
-  assert.match(lines, /const prev = await countProgressByBranch\(month\)\.catch\(\(\) => null\);/);
+  assert.match(lines, /const prev = await countProgressByBranch\(month, \{ yabanci: scope !== ALL_BRANCHES \}\)\.catch\(\(\) => null\);/);
   // Şubeye bağlı alıcının e-postası yalnız o şubenin sayımı (şube kapsamı C P1-11); "Tümü"de hepsi, satır adıyla
   assert.match(lines, /const counts = prev \? pastCountReminders\(day, scope === ALL_BRANCHES \? prev\.counts : prev\.counts\.filter\(\(c\) => c\.id === scope\), prev\.named\) : \[\];/);
   // Tek yarım şubede o şubenin sayımı, birden çoğunda ayın sayımı
