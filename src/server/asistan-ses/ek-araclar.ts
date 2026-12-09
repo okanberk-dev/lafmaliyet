@@ -175,9 +175,11 @@ export interface EkOkuyucular {
   rol(): Role;
   /**
    * Aracı gövdedeki şubeyle çalıştırır: kapı daraltılmış kapsamda (müdür) adı zaten şubenin kimliğine çevirip kapsamı
-   * kurmuştur; "Tümü" kapsamında (yönetici) verilen şube burada çözülür (bilinmeyen ad ToolInputError)
+   * kurmuştur; "Tümü" kapsamında (yönetici) verilen şube burada çözülür (bilinmeyen ad ToolInputError). `arac` verilirse
+   * çözülen şube para birimi Türk lirası olmayan şubeyse ve araç tutar taşıyorsa araç çalışmaz, kapalı metin
+   * ToolInputError olur (P6, kapının para kapısından sonra ikinci kilit: src/lib/cikti-para.ts)
    */
-  kapsamla<T>(sube: string | undefined, fn: () => Promise<T>): Promise<T>;
+  kapsamla<T>(sube: string | undefined, fn: () => Promise<T>, arac?: string): Promise<T>;
   aylar(aylar: string[], ctx: SesAracBaglami): Promise<AyOku[]>;
   faturalar(from: string, to: string): Promise<FaturaOku[]>;
   urunler(): Promise<UrunOku[]>;
@@ -881,7 +883,7 @@ function fiyatOnerisi(d: EkOkuyucular): SesAraci {
 
 /** Aracı gövdedeki şubenin kapsamında çalıştırır (`sube` her aracın girdisinde) */
 function subeli(d: EkOkuyucular, t: SesAraci): SesAraci {
-  return { ...t, run: (args, ctx) => d.kapsamla((args as { sube?: string }).sube, () => t.run(args, ctx)) };
+  return { ...t, run: (args, ctx) => d.kapsamla((args as { sube?: string }).sube, () => t.run(args, ctx), t.name) };
 }
 
 /** PEL-4'ün araçları (matris.ts sırası araclar.ts'te kurulur) */

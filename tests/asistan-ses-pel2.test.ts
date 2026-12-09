@@ -15,7 +15,7 @@ import { test } from "node:test";
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import { z } from "zod";
 
-import type { BranchRow } from "../src/lib/branches";
+import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
 import type { Role } from "../src/lib/constants";
 import { createLimiter } from "../src/server/auth/rate-limit";
 import {
@@ -28,7 +28,7 @@ import {
 } from "../src/server/asistan-ses/bayrak";
 import { belirtecDogrula, belirtecUret } from "../src/server/asistan-ses/belirtec";
 import { elevenLabsAraclari, type ElevenLabsAraci } from "../src/server/asistan-ses/elevenlabs";
-import { aracIstegi, ARAC_SINIRI, type AracDeps, type SesAraci, type SesKullanici } from "../src/server/asistan-ses/kapi";
+import { aracIstegi, ARAC_SINIRI, paraKapisiHedefi, subeAdaylari, type AracDeps, type SesAraci, type SesKullanici } from "../src/server/asistan-ses/kapi";
 import type { OturumKaydiGirdisi } from "../src/server/asistan-ses/kayit";
 import {
   ajanOzeti,
@@ -1377,4 +1377,43 @@ test("kapı para birimi (P6): başka para birimli şubenin kapsamında tutar ta�
   assert.equal((await aracIstegi(aracIstek(1, ["nairobi"], {}), "vardiya", w.deps)).status, 200);
   assert.equal((await aracIstegi(aracIstek(1, ["dogu"], {}), "ay_ozeti", w.deps)).status, 200);
   assert.equal(w.calisan, 2);
+});
+
+test("kapı para birimi (P6): \"hepsi\" kapsamında şube adı aracın çözücüsüyle ayrışsa da (büyük harf, kimlik ile ad farklı, başıyla) para aracı yabancı şubede çalışmaz", async () => {
+  const AY: SesAraci = { name: "ay_ozeti", title: "Ay özeti", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
+  for (const [ke, sorular] of [
+    // Kimlik ile ad farklı: kullanıcı "Kenya'nın cirosu" der, ajan kimliği büyük ya da küçük harfle gönderir
+    [{ id: "nairobi", name: "Nairobi Westlands" }, ["NAIROBI", "nairobi", "Nairobi Westlands", "nairobi westlands", "Nairobi"]],
+    [{ id: "kenya", name: "Nairobi" }, ["Kenya", "KENYA", "kenya", "Nairobi", "NAİROBİ", "Nai"]],
+  ] as const) {
+    const KE = { ...ke, kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 4, country: "KE", currency: "KES" } as BranchRow;
+    const w = kapiDunyasi(ROLLU);
+    w.deps = { ...w.deps, subeler: async () => [...SUBELER, KE], araclar: () => [ARAC, VARDIYA, AY] };
+    for (const sube of sorular) {
+      const res = await aracIstegi(aracIstek(1, "hepsi", { sube }), "ay_ozeti", w.deps);
+      assert.equal(res.status, 200, sube);
+      assert.deepEqual(await res.json(), { tamam: true, arac: "ay_ozeti", veri: { kapsam: ke.name, kapali: `${ke.name} başka para birimiyle (KES) çalışıyor; ay özeti henüz bu para biriminde verilmiyor.` } }, sube);
+    }
+    assert.equal(w.calisan, 0, ke.id);
+    // Türk lirası şubesinin adı ve "hepsi" araca gider
+    assert.equal((await aracIstegi(aracIstek(1, "hepsi", { sube: "DOGU" }), "ay_ozeti", w.deps)).status, 200);
+    assert.equal((await aracIstegi(aracIstek(1, "hepsi", { sube: "hepsi" }), "ay_ozeti", w.deps)).status, 200);
+    assert.equal(w.calisan, 2, ke.id);
+  }
+});
+
+test("kapı para birimi (P6): adın tutabileceği şubeler iki çözücünün birleşimi; boş ve \"Tümü\" adı hiçbir şube", () => {
+  const KE = { id: "kenya", name: "Nairobi Westlands", kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 4, country: "KE", currency: "KES" } as BranchRow;
+  const liste = [...SUBELER, KE];
+  const ids = (q: string) => subeAdaylari(q, liste).map((b) => b.id);
+  assert.deepEqual(ids("KENYA"), ["kenya"]);
+  assert.deepEqual(ids("nairobi"), ["kenya"]);
+  assert.deepEqual(ids("Doğu"), ["dogu"]);
+  assert.deepEqual(ids("eski"), ["eski"]);
+  for (const q of ["", "  ", "hepsi", "Tümü", "tumu", "all"]) assert.deepEqual(ids(q), [], q);
+  assert.equal(paraKapisiHedefi("ay_ozeti", ALL_BRANCHES, "KENYA", liste)?.hedef, "kenya");
+  assert.equal(paraKapisiHedefi("vardiya", ALL_BRANCHES, "KENYA", liste), null);
+  assert.equal(paraKapisiHedefi("ay_ozeti", ALL_BRANCHES, "Doğu", liste), null);
+  assert.equal(paraKapisiHedefi("ay_ozeti", ALL_BRANCHES, undefined, liste), null);
+  assert.equal(paraKapisiHedefi("ay_ozeti", "kenya", undefined, liste)?.hedef, "kenya");
 });

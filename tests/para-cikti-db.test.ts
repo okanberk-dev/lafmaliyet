@@ -163,6 +163,40 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     assert.doesNotMatch(JSON.stringify(tahmin), /₺|\bTL\b/);
   });
 
+  // ---------------------------------------------------------------- (b) Sesli asistanın kendi araçları
+
+  test("(b) sesli asistan: kendi araçları ikinci kilitle; şubenin büyük harfle ya da kimliğiyle sorulması Nairobi'yi açmaz; para dışı araç açık", async () => {
+    const { ekOkuyucular } = await import("../src/server/asistan-ses/ek-okuyucular");
+    const { ekAraclar } = await import("../src/server/asistan-ses/ek-araclar");
+    const k = { id: o.users.admin, name: "Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null } as const;
+    const araclar = ekAraclar(ekOkuyucular(k, "yazili"));
+    const calistir = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
+      const t = araclar.find((x) => x.name === name)!;
+      try {
+        return await kapsamda(ALL_BRANCHES, () => (t.run as (a: unknown, c: unknown) => Promise<unknown>)(t.inputSchema.parse(args), { base: "", now: SIMDI, sesKanali: true }));
+      } catch (e) {
+        return { hata: (e as Error).message };
+      }
+    };
+    for (const [name, args] of [
+      ["gelir_gider", {}],
+      ["receteler", { urun: "Latte" }],
+      ["kacak_kayip", {}],
+      ["zayi", {}],
+      ["hatirlaticilar", {}],
+      ["neden_dustu", {}],
+    ] as const) {
+      // Aracın çözücüsü (mcpBranchScope) kimliği ve adı küçük harfle (tr) birebir arar: üçü de Nairobi'ye çözülür
+      for (const sube of ["NAİROBİ", "nairobi", "Nairobi"]) {
+        const r = (await calistir(name, { ...args, sube })) as { hata?: string };
+        assert.match(String(r.hata), KAPALI, `${name} ${sube}: ${JSON.stringify(r).slice(0, 300)}`);
+        tutarsiz(r, `${name} ${sube}`);
+      }
+    }
+    const stok = (await calistir("hammadde_stok", { sube: "NAİROBİ" })) as { hata?: string };
+    assert.ok(!stok.hata || !KAPALI.test(stok.hata), JSON.stringify(stok).slice(0, 300));
+  });
+
   // ---------------------------------------------------------------- (b, c) İşlem kartları
 
   async function kart(scope: string, op: string, input: Record<string, unknown>): Promise<{ ok: true } | { hata: string }> {
