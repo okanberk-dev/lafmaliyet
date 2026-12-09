@@ -1,6 +1,7 @@
 import "server-only";
 
-import { ALL_BRANCHES, type BranchRow, type BranchScope, costBranchDefault } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, costBranchDefault, tillBranches, toplamaSubeleri } from "@/lib/branches";
+import { CIKTI_PARA_SINIFI, yabanciKapsamKapali, type CiktiAdi, type CiktiParaKaydi } from "@/lib/cikti-para";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
 
 /*
@@ -30,22 +31,50 @@ export function pickByName<T>(rows: readonly T[], query: string, nameOf: (r: T) 
 const COMPANY_WIDE = new Set(["isletme geneli", "isletme", "genel", "hepsi", "tumu", "tum subeler"]);
 
 /**
+ * Kartın şubesi para birimi Türk lirası olmayan şubeyse ve kart tutar taşıyorsa (P6; src/lib/cikti-para.ts) kart açılmaz:
+ * ToolInputError'un metni kapalı metindir (tutar yok), asistan kullanıcıya aktarır. Yazım zaten reddedilir (P3,
+ * paraAcikOlmali); önizleme de "₺" göstermez
+ */
+export function paraKartiKapisi(cikti: CiktiAdi, branchId: string | null | undefined, branches: readonly BranchRow[]): void {
+  const metin = yabanciKapsamKapali(cikti, branchId, branches);
+  if (metin) throw new ToolInputError(metin);
+}
+
+/**
+ * Kartın "Tümü"deki şube sorusunun şubeleri: tutar taşıyan kartta ana para birimindeki kasalar (P4, P6: toplamaSubeleri),
+ * para dışı kartta (vardiya) bütün fiziksel şubeler
+ */
+function soruSubeleri(cikti: CiktiAdi, branches: readonly BranchRow[]): BranchRow[] {
+  const k: CiktiParaKaydi = CIKTI_PARA_SINIFI[cikti];
+  // para-kapsamı: para dışı kart (vardiya) "Tümü"de bütün fiziksel şubeleri sorar (P4 kararı)
+  return k.sinif === "parasiz" ? tillBranches(branches) : toplamaSubeleri(branches);
+}
+
+/**
  * Şubeye özgü yazımın şubesi (kasa, zayi, vardiya): verilen ad ya da kimlik etkin bir fiziksel şube olmalı. Verilmezse
  * paneldeki seçim; "Tümü" seçiliyken şube belirsizdir (yazımlar sessizce Tuzla'ya düşerdi): kart açılmaz, asistan sorar.
+ * Adla sorulan şube bütün fiziksel şubelerde aranır; tutar taşıyan kartın şubesi yabancı para birimli şubeyse kart açılmaz
+ * (`paraKartiKapisi`). "Tümü"nün sorusu `soruSubeleri`'yle
  */
-export function physicalBranch(raw: string | undefined, scope: BranchScope, branches: readonly BranchRow[]): BranchRow {
-  // para-kapsamı: P6 (asistan): şube sorusu toplamaSubeleri'ne geçecek
-  const physical = branches.filter((b) => b.active && b.kind === "fiziksel");
+export function physicalBranch(raw: string | undefined, scope: BranchScope, branches: readonly BranchRow[], cikti: CiktiAdi): BranchRow {
+  // para-kapsamı: adla arama ve seçili şube bütün fiziksel şubelerde; "Tümü"nün sorusu soruSubeleri ile
+  const physical = tillBranches(branches);
   if (raw) {
     const q = foldName(raw);
     const hit = physical.find((b) => b.id === raw || foldName(b.name) === q);
     if (!hit) throw new ToolInputError(`Şube bulunamadı: “${cleanName(raw, 40)}”. Şubeler: ${physical.map((b) => b.name).join(", ")}.`);
+    paraKartiKapisi(cikti, hit.id, branches);
     return hit;
   }
   const chosen = physical.find((b) => b.id === scope);
-  if (chosen) return chosen;
+  if (chosen) {
+    paraKartiKapisi(cikti, chosen.id, branches);
+    return chosen;
+  }
   throw new ToolInputError(
-    `Panelde “Tümü” seçili; bu kayıt tek bir şubeye yazılır. Kullanıcıya hangi şube olduğunu sor (${physical.map((b) => b.name).join(", ")}); kendin seçme.`,
+    `Panelde “Tümü” seçili; bu kayıt tek bir şubeye yazılır. Kullanıcıya hangi şube olduğunu sor (${soruSubeleri(cikti, branches)
+      .map((b) => b.name)
+      .join(", ")}); kendin seçme.`,
   );
 }
 
@@ -55,15 +84,17 @@ export function physicalBranch(raw: string | undefined, scope: BranchScope, bran
  * 2026; eskiden sessizce işletme geneliydi): kart açılmaz, asistan kullanıcıya sorar. Dönüş: kayıt şubesi (null = işletme
  * geneli) ve yazımın kapsamı.
  */
-export function expenseBranch(raw: string | undefined, scope: BranchScope, branches: readonly BranchRow[]): { branchId: string | null; scope: BranchScope; label: string } {
+export function expenseBranch(raw: string | undefined, scope: BranchScope, branches: readonly BranchRow[], cikti: CiktiAdi): { branchId: string | null; scope: BranchScope; label: string } {
   // şube-ayrımı: asistan.isletme-geneli
   if (raw && COMPANY_WIDE.has(foldName(raw))) return { branchId: null, scope: ALL_BRANCHES, label: "İşletme geneli" };
   if (raw) {
-    const b = physicalBranch(raw, scope, branches);
+    const b = physicalBranch(raw, scope, branches, cikti);
     return { branchId: b.id, scope: b.id, label: b.name };
   }
-  // para-kapsamı: P6 (asistan): şube sorusu toplamaSubeleri'ne geçecek
-  const physical = branches.filter((b) => b.active && b.kind === "fiziksel");
+  // Seçili yabancı para birimli şube: kart açılmaz (işletme geneli kayıt da o şubenin görünümünden yazılmaz)
+  paraKartiKapisi(cikti, scope, branches);
+  // "Tümü"nün sorusu ve tek şube kuralı ana para birimindeki kasalarla (P6): yabancı şube "tek şube" sayılmaz
+  const physical = soruSubeleri(cikti, branches);
   const d = costBranchDefault(scope, physical);
   if ("ask" in d) {
     throw new ToolInputError(

@@ -4,6 +4,7 @@ import type { NextRequest } from "next/server";
 import { branchPurchaseNote } from "@/app/panel/tutarlilik/branch-note";
 import { modeOfScope } from "@/lib/branch-view";
 import { ALL_BRANCHES, BRANCH_PARAM, branchScopeLabel, parseBranchScope, type BranchScope } from "@/lib/branches";
+import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { createModel } from "@/lib/calc/engine";
 import { getCurrentUser } from "@/server/auth/dal";
 import { areaScope, withBranchScope } from "@/server/branch-scope";
@@ -34,7 +35,13 @@ export async function GET(request: NextRequest) {
   if (!user || user.role !== "admin") return Response.json({ error: "Bu işlem için yönetici girişi gerekli" }, { status: 403 });
 
   const raw = request.nextUrl.searchParams.get(BRANCH_PARAM);
-  const scope = raw ? parseBranchScope(raw, await listBranches()) : ALL_BRANCHES;
+  const branches = raw ? await listBranches() : [];
+  const scope = raw ? parseBranchScope(raw, branches) : ALL_BRANCHES;
+  // Para birimi Türk lirası olmayan şubenin dosyası henüz yok (P6; src/lib/cikti-para.ts): 409 ve düz metin açıklama (indirme
+  // bağlantısı tarayıcıda açılır, kullanıcı metni okur; uçun öteki hatası da düz metin). "Tümü" dosyası ana para birimindeki
+  // şubelerin (P4: ortak yükleyiciler paraBranchWhere ile okur)
+  const kapali = yabanciKapsamKapali("dosya:/api/export", scope, branches);
+  if (kapali) return new Response(kapali, { status: 409, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   return withBranchScope(scope, () => exportWorkbook(request, scope));
 }
 

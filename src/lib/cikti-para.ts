@@ -1,0 +1,186 @@
+/**
+ * Ekran dışı çıktıların para birimi boyutu (P6; plan: AsilPOS deposunun docs/09-KENYA-PERAKENDE.md §5.1; docs/SUBE.md ›
+ * Tümü ve para birimi › Ekran dışı çıktılar). Ekranların karşılığı src/lib/ekran-para.ts'tedir (P3): bu kayıt e-postalar,
+ * Claude bağlantısının (MCP) ve panel asistanının araçları, asistanın işlem kartları, indirilen dosyalar ve cihaz
+ * bildirimleri içindir. Panel bugün her tutarı Türk lirasıyla yazar; para birimi Türk lirası olmayan bir şube (Nairobi,
+ * KES) açıldığında bu çıktılar biçimleyiciye kademeli geçecek (P8: gün sonu e-postası, zil ve asistanın tutar metinleri;
+ * P10: raporlar). Geçiş sürerken hiçbir çıktı o şubenin tutarını "₺" ile yazmasın diye her çıktı üç sınıftan birindedir:
+ *
+ *   parasiz  Tutar taşımaz (vardiya, kontrol listesi, panel rehberi, arama, tahmini stok). Her şubede açık.
+ *   para     Tutar taşır ve henüz biçimleyiciye geçmedi. Yabancı para birimli şubenin KAPSAMINDA (şube seçili ya da araç o
+ *            şubeyi adıyla soruyor) AÇIKÇA KAPALI: tutar yerine tek, kararlı metin döner (`paraKapaliMetni`; MCP ve asistan
+ *            aracında `{ kapsam, kapali }` yanıtı, işlem kartında aracın sonucu, dosyada 409 ve açıklama, e-postada
+ *            gönderilmez ve bildirim günlüğüne yazılır).
+ *   hazir    Biçimleyiciye geçti; yabancı şubede açık. BUGÜN BOŞ. Çıktıyı biçimleyiciye geçiren iş (P8, P10) onu buraya taşır:
+ *            kapı tek yerdedir (`yabanciKapsamKapali`), çağıranların hiçbiri değişmez.
+ *
+ * "Tümü" ve işletme geneli çıktı (sabah ve haftalık özet, "Tümü" dosyası) yalnız ana para birimindeki şubeleri toplar ve
+ * listeler (P4: toplamaSubeleri, paraBranchWhere); yabancı şube orada hiç görünmez, kapı "Tümü"de hiçbir şeyi kapatmaz.
+ * Para DIŞI bilgi (personel, vardiya, kontrol listesi, denetim kaydı) "Tümü"de yabancı şubeyi göstermeye devam eder.
+ *
+ * Kayıtta olmayan çıktı yoktur: Claude bağlantısının ve asistanın her aracı, her işlem kartı, belge döndüren her uç ve
+ * e-posta ya da bildirim gönderen her dosya buradadır (tests/cikti-para.test.ts tarar; yeni araç ya da uç kayda girmeden
+ * eklenemez). Saf: veritabanına ve Next'e bağlı değil.
+ */
+
+import { ALL_BRANCHES, type BranchRow, type BranchScope, anaParaSubesi } from "./branches";
+
+export type CiktiParaSinifi = "parasiz" | "para" | "hazir";
+
+/** Çıktının türü: kapalı metnin fiili ("verilmiyor" ya da işlem kartında "hazırlanamıyor") */
+export type CiktiTuru = "eposta" | "arac" | "islem" | "dosya" | "bildirim";
+
+export interface CiktiParaKaydi {
+  /** Kapalı metindeki ad, cümle içi yazımla ("ay özeti", "kasadan çıkan kartı") */
+  ad: string;
+  tur: CiktiTuru;
+  sinif: CiktiParaSinifi;
+  /**
+   * Çıktının şube kapsamı yoktur (işletme geneli: haftalık özet, Paraşüt'ün bekleyen ürünleri) ya da yalnız ana para
+   * birimindeki şubeleri toplar. Kapı yabancı şube kapsamında yine kapatır (o kapsamda işletme geneli Türk lirası verisi
+   * şubenin görünümüne girmez; P4 sharedShownFor)
+   */
+  isletmeGeneli?: true;
+  /** Kayıt neden bu sınıfta ve hangi iş açacak (belge ve inceleme için; kapalı metne girmez) */
+  not?: string;
+}
+
+const para = (ad: string, tur: CiktiTuru, not?: string, isletmeGeneli?: true): CiktiParaKaydi => ({ ad, tur, sinif: "para", ...(not ? { not } : {}), ...(isletmeGeneli ? { isletmeGeneli } : {}) });
+const parasiz = (ad: string, tur: CiktiTuru, not?: string): CiktiParaKaydi => ({ ad, tur, sinif: "parasiz", ...(not ? { not } : {}) });
+
+/**
+ * Ekran dışı çıktıların kaydı. Anahtar: `eposta:<ad>`, `arac:<araç adı>` (Claude bağlantısı ve panel asistanı aynı aracı
+ * paylaşır; sesli asistan da), `islem:<işlem adı>` (asistanın onay kartı), `dosya:<uç yolu>`, `bildirim:<dosya>` (cihaz
+ * bildirimi ve sistem e-postası gönderen dosyalar)
+ */
+export const CIKTI_PARA_SINIFI = {
+  // ---- E-postalar
+  "eposta:sabah-ozeti": para("sabah özeti", "eposta", "Alıcı grupları ana para birimindeki kasalarla kurulur; yabancı şubeye bağlı alıcı günlüğe yazılır (digestForeignSkips)"),
+  "eposta:haftalik-ozet": para("haftalık özet", "eposta", "İşletme geneli, yalnız ana para birimi (toplamaSubeleri); alıcıları yöneticiler, şubeye bağlı değil", true),
+  "eposta:kasa-raporu": para("kasa raporu e-postası", "eposta", "P8. Yabancı şubede kasa raporu yazılamaz ve yeniden gönderilemez (P3, paraAcikOlmali)"),
+  "eposta:gun-sonu": para("gün sonu e-postası", "eposta", "P8. Yabancı şubenin günü kabul edilmez (GUN_KABUL_PARA_BIRIMLERI): gün sonu oluşmaz, e-posta tetiklenmez"),
+  "eposta:deneme": parasiz("deneme e-postası", "eposta", "Örnek satır; şubenin verisi yok"),
+
+  // ---- Claude bağlantısının araçları (asistan da kullanır: src/server/mcp/tools.ts)
+  "arac:ay_ozeti": para("ay özeti", "arac"),
+  "arac:urun_karliligi": para("ürün kârlılığı", "arac"),
+  "arac:zam_etkisi": para("zam etkisi", "arac"),
+  "arac:tedarikci_ozeti": para("tedarikçi özeti", "arac"),
+  "arac:odemeler": para("ödemeler listesi", "arac"),
+  "arac:kasa_raporlari": para("kasa raporları", "arac"),
+  "arac:ara": parasiz("arama", "arac", "Ad, tür ve bağlantı; tutar yok"),
+
+  // ---- Panel asistanının öteki okuma araçları
+  "arac:panel_rehberi": parasiz("panel rehberi", "arac", "Belgelerden metin; rakam yok"),
+  "arac:parasut_bekleyenler": para("Paraşüt'te bekleyen ürünler", "arac", "Son birim fiyat; Paraşüt faturaları Türk lirasıdır", true),
+  "arac:gun_sonu": para("gün sonu özeti", "arac"),
+  "arac:gunluk_satislar": para("günlük satışlar", "arac"),
+  "arac:asilpos_durumu": para("AsilPOS durumu", "arac", "Son günlerin Z toplamları"),
+  "arac:menu_durumu": parasiz("menü durumu", "arac", "Tükendi ve kasaya işlenecek fiyat sayısı; tutar yok"),
+  "arac:vardiya": parasiz("vardiya", "arac", "Para dışı: Tümü'de bütün şubeler"),
+  "arac:bugun_ozeti": para("Bugün özeti", "arac", "Bugün ekranı ve kasanın tutarları (P8)"),
+  "arac:bekleyen_isler": para("bekleyen işler", "arac", "Zilin satırları tutar taşır (P8)"),
+  "arac:stok_tahmini": parasiz("tahmini stok", "arac", "Miktar ve gün; tutar yok. Tümü'de soru ana para birimindeki kasalarla (tahmin ekranı gibi)"),
+  "arac:stok_durumu": para("stok durumu", "arac", "Defterin değeri"),
+  "arac:stok_donemi": para("stok dönemi", "arac", "Dönemin değeri ve mal girişleri"),
+  "arac:stok_hareketleri": para("stok hareketleri", "arac", "Mal girişinin tutarı"),
+  "arac:islem_rehberi": parasiz("işlem rehberi", "arac"),
+
+  // ---- Sesli asistanın kendi araçları (src/server/asistan-ses/ek-araclar.ts)
+  "arac:gelir_gider": para("gelir-gider özeti", "arac"),
+  "arac:faturalar": para("faturalar", "arac", "Faturalar Türk lirasıdır", true),
+  "arac:receteler": para("reçeteler", "arac", "Maliyet ve fiyat"),
+  "arac:kacak_kayip": para("kaçak ve kayıp raporu", "arac"),
+  "arac:hammadde_stok": parasiz("hammadde stoğu", "arac", "Miktar; tutar yok"),
+  "arac:zayi": para("zayi ve ikram", "arac", "Maliyet tutarı"),
+  "arac:onaylar_bekleyen": parasiz("bekleyen onaylar", "arac", "Tür, sayı ve gün; tutar yok"),
+  "arac:hatirlaticilar": para("ödeme hatırlatıcıları", "arac"),
+  "arac:ozel_gunler": parasiz("özel günler", "arac"),
+  "arac:neden_dustu": para("ciro düşüşü açıklaması", "arac"),
+  "arac:fiyat_onerisi": para("fiyat önerisi", "arac", "Türkiye'nin menüsü ve fiyatı"),
+
+  // ---- Asistanın işlem kartları (src/server/assistant-ops/preview.ts)
+  "islem:urun_tukendi_yap": parasiz("Tükendi kartı", "islem"),
+  "islem:urun_satisa_ac": parasiz("satışa açma kartı", "islem"),
+  "islem:parasut_urun_bagla": para("Paraşüt ürünü bağlama kartı", "islem", "Birim fiyat ve hammadde fiyatı", true),
+  "islem:hatirlatici_ekle": para("hatırlatıcı kartı", "islem"),
+  "islem:hatirlatici_odendi": para("ödendi kartı", "islem"),
+  "islem:fatura_odendi": para("fatura ödendi kartı", "islem", "Fatura işletme geneli ya da Türk lirası şubesinin (P3)", true),
+  "islem:tedarikci_odemesi_ekle": para("tedarikçi ödemesi kartı", "islem", undefined, true),
+  "islem:hammadde_fiyati_degistir": para("hammadde fiyatı kartı", "islem", "Hammadde fiyatı işletme geneli (Türk lirası)", true),
+  "islem:urun_fiyati_degistir": para("ürün fiyatı kartı", "islem", "Menü ve fiyat Türkiye'nin; kasaları ana para birimindeki kasalar"),
+  "islem:kasadan_cikan_ekle": para("kasadan çıkan kartı", "islem"),
+  "islem:harcama_ekle": para("harcama kartı", "islem"),
+  "islem:zayi_ikram_ekle": para("zayi ve ikram kartı", "islem", "Maliyet tutarı"),
+  "islem:mal_girisi_ekle": para("mal girişi kartı", "islem", "Tutar ve birim fiyat"),
+  "islem:vardiya_hucre_yaz": parasiz("vardiya kartı", "islem"),
+  "islem:vardiya_hafta_yaz": parasiz("haftalık vardiya kartı", "islem"),
+  "islem:vardiya_hafta_kopyala": parasiz("vardiya kopyalama kartı", "islem"),
+  "islem:vardiya_gun_bosalt": parasiz("vardiya boşaltma kartı", "islem"),
+
+  // ---- Belge döndüren uçlar (src/app/api)
+  "dosya:/api/export": para("dışa aktarım dosyası", "dosya"),
+  "dosya:/api/muhasebe/paket": para("muhasebe paketi", "dosya", "Perakende şubede ekranda zaten gizli (KP-10); uç da reddeder"),
+  "dosya:/api/faturalar/[id]/belge": parasiz("faturanın belgesi", "dosya", "Faturanın kendi PDF'i ya da fotoğrafı; panel tutar yazmaz"),
+  "dosya:/api/foto/[id]": parasiz("fotoğraf", "dosya"),
+  "dosya:/api/kontrol/pdf": parasiz("kontrol listesi PDF'i", "dosya"),
+  "dosya:/api/personel/belge/[id]": parasiz("personel belgesi", "dosya"),
+  "dosya:/api/vardiya/pdf": parasiz("vardiya PDF'i", "dosya"),
+  "dosya:/api/yedek": parasiz("yedek", "dosya", "Ham veritabanı yedeği: tutar biçimlenmez, para birimi satırın şubesinde"),
+  "dosya:/api/yedek/kayitli": parasiz("kayıtlı yedek", "dosya", "Ham veritabanı yedeği"),
+
+  // ---- E-posta ve cihaz bildirimi gönderen öteki dosyalar
+  "bildirim:src/server/actions/cash-report.ts": para("kasa raporu deneme e-postası", "bildirim", "Yabancı şubede gönderilmez (P3, paraAcikOlmali)"),
+  "bildirim:src/server/actions/invites.ts": parasiz("davet e-postası", "bildirim"),
+  "bildirim:src/server/actions/push.ts": parasiz("deneme bildirimi", "bildirim"),
+  "bildirim:src/server/asilpos/acilis.ts": parasiz("AsilPOS açılış e-postası", "bildirim"),
+  "bildirim:src/server/asilpos/kurulum.ts": parasiz("AsilPOS kurulum e-postası", "bildirim"),
+  "bildirim:src/server/auth/new-device.ts": parasiz("yeni cihaz e-postası", "bildirim"),
+  "bildirim:src/server/jobs/alerts.ts": parasiz("günlük işlerin uyarısı", "bildirim"),
+  "bildirim:src/server/karaoke/reminders.ts": para("karaoke hatırlatması", "bildirim", "Yalnız karaoke özelliği olan şubede (Tuzla); perakende tipte karaoke yok (KP-10)"),
+  "bildirim:src/server/karaoke/staff-mail.ts": parasiz("karaoke personel e-postası", "bildirim"),
+  "bildirim:src/server/karaoke/sync.ts": parasiz("karaoke bildirimi", "bildirim"),
+  "bildirim:src/server/mcp/notify.ts": parasiz("Claude bağlantısı bildirimi", "bildirim"),
+  "bildirim:src/server/notify/checklist-alerts.ts": parasiz("kontrol listesi uyarısı", "bildirim"),
+  "bildirim:src/server/notify/count-push.ts": parasiz("sayım hatırlatması", "bildirim"),
+  "bildirim:src/server/notify/reminder-push.ts": parasiz("kişisel hatırlatıcı özeti", "bildirim"),
+  "bildirim:src/server/site-orders/sync.ts": parasiz("sipariş bildirimi", "bildirim", "Masa ve adet; tutar yok"),
+  "bildirim:src/server/staff-requests/push.ts": parasiz("onay isteği bildirimi", "bildirim", "İsteğin başlığı; tutar yazılmaz"),
+  "bildirim:src/server/stok-defteri-gunluk.ts": parasiz("stok defteri bildirimi", "bildirim", "Biten ve azalan malzeme; tutar yok"),
+  "bildirim:src/server/vardiya/notify.ts": parasiz("vardiya bildirimi", "bildirim"),
+} as const satisfies Record<string, CiktiParaKaydi>;
+
+export type CiktiAdi = keyof typeof CIKTI_PARA_SINIFI;
+
+/** Biçimleyiciye geçmiş çıktılar. Bugün boş: hiçbir çıktı yabancı şubenin para biriminde verilmiyor */
+export const CIKTI_HAZIR: readonly CiktiAdi[] = (Object.keys(CIKTI_PARA_SINIFI) as CiktiAdi[]).filter((k) => (CIKTI_PARA_SINIFI[k] as CiktiParaKaydi).sinif === "hazir");
+
+const FIIL: Record<CiktiTuru, string> = { eposta: "verilmiyor", arac: "verilmiyor", islem: "hazırlanamıyor", dosya: "verilmiyor", bildirim: "verilmiyor" };
+
+/**
+ * Kapalı çıktının tek metni: "Nairobi başka para birimiyle (KES) çalışıyor; ay özeti henüz bu para biriminde verilmiyor."
+ * Tutar, "₺" ve "TL" yazmaz (tests/cikti-para.test.ts)
+ */
+export function paraKapaliMetni(cikti: CiktiAdi, sube: Pick<BranchRow, "name" | "currency">): string {
+  const k: CiktiParaKaydi = CIKTI_PARA_SINIFI[cikti];
+  return `${sube.name} başka para birimiyle (${sube.currency ?? "bilinmeyen"}) çalışıyor; ${k.ad} henüz bu para biriminde ${FIIL[k.tur]}.`;
+}
+
+/**
+ * TEK OKUMA NOKTASI: çıktı bu kapsamda kapalı mı. `kapsam` seçili kapsam ya da çıktının okuduğu şube (araç şubeyi adıyla
+ * sorduysa o şubenin kimliği). Kapalıysa kullanıcıya dönük metin, değilse null. "Tümü", online kanal, ana para birimli
+ * şube (Tuzla, Marina) ve kütükte olmayan kimlik null verir (asıl doğrulamayı çıktının kendisi yapar); yabancı para
+ * birimli şubede yalnız "parasiz" ve "hazir" çıktı açık. P8 ve P10 bir çıktıyı açarken yalnız kaydını "hazir" yapar
+ */
+export function yabanciKapsamKapali(cikti: CiktiAdi, kapsam: BranchScope | null | undefined, branches: readonly Pick<BranchRow, "id" | "name" | "currency">[]): string | null {
+  if (!kapsam || kapsam === ALL_BRANCHES) return null;
+  const sube = branches.find((b) => b.id === kapsam);
+  if (!sube || anaParaSubesi(sube)) return null;
+  const k: CiktiParaKaydi = CIKTI_PARA_SINIFI[cikti];
+  return k.sinif === "para" ? paraKapaliMetni(cikti, sube) : null;
+}
+
+/** Kapalı çıktının MCP ve asistan yanıtı: kapsam ve metin, hiçbir tutar yok (model `kapali`yı kullanıcıya aktarır) */
+export function kapaliYanit(kapsam: string, metin: string): { kapsam: string; kapali: string } {
+  return { kapsam, kapali: metin };
+}

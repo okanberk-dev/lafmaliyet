@@ -22,7 +22,8 @@
 
 import { z } from "zod";
 
-import { ALL_BRANCHES, selectedChannel, tillBranches, type BranchRow } from "@/lib/branches";
+import { ALL_BRANCHES, selectedChannel, tillBranches, toplamaSubeleri, type BranchRow } from "@/lib/branches";
+import { kapaliYanit, yabanciKapsamKapali } from "@/lib/cikti-para";
 import { dateTimeTR, monthLabel, num } from "@/lib/format";
 import { cleanName, foldName, r2, ToolInputError } from "@/lib/mcp/answers/common";
 import { zLimit } from "@/lib/mcp/schemas";
@@ -77,11 +78,14 @@ export const STOCK_ADMIN_ONLY = "Dönem, mühür ve sayım bilgisi yalnız yöne
 /**
  * Okunacak TEK şube. Müdür ve personel: kilitli şubesi, yoksa ekranda seçili şube (Eldeki stok'un personel görünümü); başka bir
  * şube adı verilirse ret (adın var olup olmadığı da söylenmez). Yönetici: `sube`, yoksa ekrandaki şube; "Tümü" ya da online
- * kanal seçiliyken kasası olan birden çok şube varsa ret ve şubeyi sorma yönergesi (şubeler birleştirilmez).
+ * kanal seçiliyken kasası olan birden çok şube varsa ret ve şubeyi sorma yönergesi (şubeler birleştirilmez). "Tümü"nün
+ * sorusu ve tek kasa kuralı ana para birimindeki kasalarla (P6, toplamaSubeleri); adla sorulan şube bütün kasalarda aranır,
+ * yabancı para birimli şubeyi araç kendisi kapatır (src/lib/cikti-para.ts)
  */
 export function stockBranch(access: StockAccess, raw: string | undefined): BranchRow {
-  // para-kapsamı: P6 (asistan): stok araçlarının şube sorusu toplamaSubeleri'ne geçecek
+  // para-kapsamı: adla arama ve kişinin kendi şubesi bütün kasalarda; "Tümü"nün sorusu aşağıda toplamaSubeleri ile
   const tills = tillBranches(access.branches);
+  const toplama = toplamaSubeleri(access.branches);
   const find = (q: string) => {
     const f = foldName(q);
     return tills.find((b) => b.id === q || foldName(b.name) === f) ?? tills.find((b) => foldName(b.name).startsWith(f));
@@ -101,10 +105,10 @@ export function stockBranch(access: StockAccess, raw: string | undefined): Branc
   }
   const chosen = all ? undefined : tills.find((b) => b.id === access.scope);
   if (chosen) return chosen;
-  if (tills.length === 1) return tills[0];
+  if (toplama.length === 1) return toplama[0];
   const channel = !all && access.scope !== ALL_BRANCHES ? selectedChannel(access.scope, access.branches) : null;
   throw new ToolInputError(
-    `Stok şube başına tutulur; panelde ${channel ? `${channel.name} (online kanal)` : "Tümü"} seçili. Kullanıcıya hangi şubeyi sorduğunu sor (${tills.map((b) => b.name).join(" ya da ")}); şubeleri birleştirme.`,
+    `Stok şube başına tutulur; panelde ${channel ? `${channel.name} (online kanal)` : "Tümü"} seçili. Kullanıcıya hangi şubeyi sorduğunu sor (${toplama.map((b) => b.name).join(" ya da ")}); şubeleri birleştirme.`,
   );
 }
 
@@ -164,6 +168,8 @@ export function stokDurumu(deps: StockToolDeps): AssistantTool<typeof stokDurumu
     run: async (args) => {
       const access = await deps.stockAccess();
       const branch = stockBranch(access, args.sube);
+      const kapali = yabanciKapsamKapali("arac:stok_durumu", branch.id, access.branches);
+      if (kapali) return kapaliYanit(branch.name, kapali);
       const view = await deps.ledger(branch.id, { seal: false });
       const open = view.periods.some((p) => p.status === "acik");
       const uyarilar: string[] = [];
@@ -240,6 +246,8 @@ export function stokDonemi(deps: StockToolDeps): AssistantTool<typeof stokDonemi
       const access = await deps.stockAccess();
       if (access.audience !== "admin") throw new ToolInputError(STOCK_ADMIN_ONLY);
       const branch = stockBranch(access, args.sube);
+      const kapali = yabanciKapsamKapali("arac:stok_donemi", branch.id, access.branches);
+      if (kapali) return kapaliYanit(branch.name, kapali);
       const view = await deps.ledger(branch.id, { seal: true });
       const cur = view.current;
       const seal = view.seal;
@@ -306,6 +314,8 @@ export function stokHareketleri(deps: StockToolDeps): AssistantTool<typeof stokH
     run: async (args) => {
       const access = await deps.stockAccess();
       const branch = stockBranch(access, args.sube);
+      const kapali = yabanciKapsamKapali("arac:stok_hareketleri", branch.id, access.branches);
+      if (kapali) return kapaliYanit(branch.name, kapali);
       // Tutar yalnız yöneticiye: Mal girişi sayfasıyla aynı kural (stockLedgerAudience)
       const admin = access.audience === "admin";
       const rows = await deps.recentEntries(branch.id, { withAmount: admin, limit: args.limit });

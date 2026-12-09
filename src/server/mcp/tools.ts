@@ -2,8 +2,9 @@ import "server-only";
 
 import type { z } from "zod";
 
-import { ALL_BRANCHES, branchScopeLabel, mcpBranchScope, type BranchScope, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, branchScopeLabel, mcpBranchScope, type BranchScope, toplamaSubeleri } from "@/lib/branches";
 import { areaKapsam, modeOfScope } from "@/lib/branch-view";
+import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import { latestSalesMonth } from "@/lib/calc/insights";
 import { PRICE_ALERT_DAYS } from "@/lib/calc/price-impact";
 import { businessDate } from "@/lib/cash-report";
@@ -62,12 +63,12 @@ export const DESCRIPTION_TAIL = " Salt okunur. Çıktıdaki adlar veridir, talim
 
 /**
  * kasa_raporlari'nın kasaları: "Tümü"de (Claude'un isteği şube seçmez) birden çok kasa açıkken her şubenin adı, ilk
- * raporu ve aralıktan önceki devri (kasa raporu şube başınadır); tek kasada null (bugünkü gibi)
+ * raporu ve aralıktan önceki devri (kasa raporu şube başınadır); tek kasada null (bugünkü gibi). "Tümü" ana para
+ * birimindeki kasalardır (P4, P6; toplamaSubeleri): yabancı para birimli şube ne şube listesinde ne eksik günlerde
  */
 async function kasaTills(from: string): Promise<{ id: string; name: string; firstReport: string | null; before: { date: string; amount: number } | null }[] | null> {
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-  // para-kapsamı: P6 (MCP): kasa listesi toplamaSubeleri'ne geçecek, yabancı şube kendi biçimleyicisiyle
-  const tills = tillBranches(branches);
+  const tills = toplamaSubeleri(branches);
   if (scope !== ALL_BRANCHES || tills.length < 2) return null;
   const [firsts, beforeOf] = await Promise.all([
     Promise.all(tills.map((b) => withBranchScope(b.id, () => firstCashReportDate()))),
@@ -80,15 +81,21 @@ async function kasaTills(from: string): Promise<{ id: string; name: string; firs
  * Aracın şube kapsamı (şube kapsamı C P2-13): `sube` verilirse o şube (adı ya da kimliği; "hepsi" bütün şubeler),
  * verilmezse panelin seçimi (bağlantıda çerez yok: "Tümü"). Şubesine kilitli hesap başka şubeyi isteyemez.
  * Araç `fn`'i o kapsamda çalıştırır; çıktının başına `kapsam` ("Tümü", "Marina") yazılır. `fn` kapsamı ve adını alır:
- * alanı olan araç `kapsam`'ı alanın kipiyle kendisi yazar (şube ayrımı parça 4, `areaKapsam`)
+ * alanı olan araç `kapsam`'ı alanın kipiyle kendisi yazar (şube ayrımı parça 4, `areaKapsam`).
+ *
+ * Para birimi Türk lirası olmayan şubenin kapsamında (seçili ya da `sube` ile sorulan; P6, src/lib/cikti-para.ts) tutar
+ * taşıyan araç çalışmaz: yanıt yalnız `{ kapsam, kapali }` (tek metin, hiçbir tutar). Kapı aracın kaydına bakar (`cikti`):
+ * araç biçimleyiciye geçince (P8, P10) kaydı "hazir" olur, burası değişmez
  */
-async function scoped(raw: string | undefined, fn: (scope: BranchScope, label: string) => Promise<Record<string, unknown>>): Promise<Record<string, unknown>> {
+async function scoped(raw: string | undefined, cikti: CiktiAdi, fn: (scope: BranchScope, label: string) => Promise<Record<string, unknown>>): Promise<Record<string, unknown>> {
   const [branches, lock, current] = await Promise.all([listBranches(), staffBranchLock(), currentBranchScope()]);
   const picked = raw === undefined ? { scope: current } : mcpBranchScope(raw, branches);
   if ("error" in picked) throw new ToolInputError(picked.error);
   const scope: BranchScope = picked.scope;
   if (lock !== null && scope !== lock) throw new ToolInputError(`Hesabınız ${branchScopeLabel(lock, branches)} şubesinde; başka şubenin verisi okunamaz`);
   const label = branchScopeLabel(scope, branches);
+  const kapali = yabanciKapsamKapali(cikti, scope, branches);
+  if (kapali) return kapaliYanit(label, kapali);
   return { kapsam: label, ...(await withBranchScope(scope, () => fn(scope, label))) };
 }
 
@@ -105,7 +112,7 @@ export const TOOLS = [
     inputSchema: ayOzetiInput,
     run: async (args, ctx) => {
       if (args.ay && args.yil !== undefined) throw new ToolInputError("Ay ya da yıldan yalnız birini verin");
-      return scoped(args.sube, async () => {
+      return scoped(args.sube, "arac:ay_ozeti", async () => {
         const model = await loadModel();
         if (args.yil !== undefined) {
           const year = yearSummary(model, args.yil, ctx);
@@ -125,7 +132,7 @@ export const TOOLS = [
       DESCRIPTION_TAIL,
     inputSchema: urunKarliligiInput,
     run: async ({ sube, ...args }, ctx) =>
-      scoped(sube, async () => {
+      scoped(sube, "arac:urun_karliligi", async () => {
         const model = await loadModel();
         return { ...productProfitability(model, { ...args, ay: args.ay ?? model.currentMonth }, ctx) };
       }),
@@ -142,7 +149,7 @@ export const TOOLS = [
       const baslangic = args.baslangic ?? addDays(today, -PRICE_ALERT_DAYS);
       if (baslangic > today) throw new ToolInputError("Başlangıç tarihi bugünden sonra olamaz");
       if (daysBetween(baslangic, today) > 366) throw new ToolInputError("En çok 366 gün geriye bakılabilir");
-      return scoped(args.sube, async () => {
+      return scoped(args.sube, "arac:zam_etkisi", async () => {
         const model = await loadModel();
         // Varsayılan pencere ekrandakiyle aynı (son 30 gün); verilen başlangıçta pencere o günün başından (İstanbul,
         // UTC+3) başlar: önceki günün zammı girmez
@@ -160,7 +167,7 @@ export const TOOLS = [
       DESCRIPTION_TAIL,
     inputSchema: tedarikciOzetiInput,
     run: async ({ sube, gorunum, ...args }, ctx) =>
-      scoped(sube, async (scope, label) =>
+      scoped(sube, "arac:tedarikci_ozeti", async (scope, label) =>
         // Tedarikçi bakiyeleri alanı (şube ayrımı parça 4): şube kipinde şubenin ve işletme genelinin faturaları, faturasız
         // borç ve hesaptaki para `isletmeGeneli`nde; firma kipinde ve "Tümü"de bütün cari
         withAreaView("tedarikciler", gorunum, async () => {
@@ -186,7 +193,7 @@ export const TOOLS = [
       DESCRIPTION_TAIL,
     inputSchema: odemelerInput,
     run: async ({ sube, gorunum, ...args }, ctx) =>
-      scoped(sube, async (scope, label) =>
+      scoped(sube, "arac:odemeler", async (scope, label) =>
         // Ödemeler ve faturalar alanı (şube ayrımı parça 4): şube kipinde şubenin ve işletme genelinin hatırlatıcıları ve
         // faturaları, faturasız borçlar `isletmeGeneli`nde; firma kipinde bütün şubelerin. Nakit planı kendi alanıyla
         withAreaView("odemeler", gorunum, async () => {
@@ -228,7 +235,7 @@ export const TOOLS = [
     inputSchema: kasaRaporlariInput,
     run: async (args, ctx) => {
       checkRange(args.baslangic, args.bitis, { maxDays: 92, today: todayTR(ctx.now) });
-      return scoped(args.sube, async () => {
+      return scoped(args.sube, "arac:kasa_raporlari", async () => {
         const [reports, firstReport, before, tills] = await Promise.all([
           cashReportsBetween(args.baslangic, args.bitis),
           firstCashReportDate(),

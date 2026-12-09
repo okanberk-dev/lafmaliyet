@@ -2,7 +2,8 @@ import type { z } from "zod";
 
 import { errorTag } from "@/lib/assistant/error-tag";
 import { VIEW_AREA_KEYS, type BranchViewPrefs } from "@/lib/branch-view";
-import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, branchScopeLabel } from "@/lib/branches";
+import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import type { Role } from "@/lib/constants";
 import { fitOutput, foldName, ToolInputError } from "@/lib/mcp/answers/common";
 import { can, managerWithoutBranch } from "@/lib/roles";
@@ -208,6 +209,9 @@ async function govdeOku(req: Request): Promise<{ ok: true; value: unknown } | { 
   }
 }
 
+/** Asistanın aracının ekran dışı çıktı kaydı (src/lib/cikti-para.ts): her araç kayıtta (tip denetler) */
+export const sesCiktisi = (arac: SesAracAdi): CiktiAdi => `arac:${arac}` satisfies CiktiAdi;
+
 /** POST /api/asistan-ses/arac/<ad> */
 export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Promise<Response> {
   const ayar = await asistanSesAyariOku(deps.env, deps.ayar);
@@ -252,8 +256,14 @@ export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Prom
 
   const kapsam = gecerliKapsam(yuk.kapsam, k);
   if (!kapsam) return reddet("kapsam", { uid: k.id });
-  const secim = subeSecimi(args.sube, kapsam, await deps.subeler());
+  const subeler = await deps.subeler();
+  const secim = subeSecimi(args.sube, kapsam, subeler);
   if (!secim) return reddet("sube", { uid: k.id });
+  // Para birimi Türk lirası olmayan şubenin kapsamında tutar taşıyan araç çalışmaz (P6; src/lib/cikti-para.ts): yanıt
+  // `{ kapsam, kapali }`, tutar yok. Kapsam "hepsi"yken araç şubeyi adıyla soruyorsa o şube
+  const hedef = secim.kapsam !== ALL_BRANCHES ? secim.kapsam : typeof args.sube === "string" ? subeler.find((b) => b.id === args.sube || foldName(b.name) === foldName(String(args.sube)))?.id : undefined;
+  const kapali = yabanciKapsamKapali(sesCiktisi(arac), hedef, subeler);
+  if (kapali) return Response.json({ tamam: true, arac, veri: kapaliYanit(branchScopeLabel(hedef!, subeler), kapali) }, { headers: BASLIK });
   if (secim.sube !== undefined) args.sube = secim.sube;
   // Tek şubelik okumada "firma" görünümü öteki şubeleri de okurdu: ret (bu kanalın araçlarında görünüm girdisi yok; testle
   // kilitli, ikinci kilit)
