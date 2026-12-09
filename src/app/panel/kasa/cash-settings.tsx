@@ -22,7 +22,9 @@ import type { CashSettingsCardData } from "@/server/cash/settings-card";
  * (veri src/server/cash/settings-card.ts). Birden çok kasa açıkken alıcılarda "Diğer şubeyle aynı": açıkken form çizilmez,
  * bağlandığı şubenin alıcıları salt okunur görünür; kapatılınca bugünkü değerler şubeye kopyalanır. Çalışan listesi her
  * şubenin kendisinin. `blocked`: kayıtlı adreslerden personel ya da pasif hesabın olanlar (E-53): gönderimde düşer,
- * burada ve zilde söylenir. `anchor`: kartın çapası (zilin bağlantısı #rapor-alicilari)
+ * burada ve zilde söylenir. `anchor`: kartın çapası (zilin bağlantısı #rapor-alicilari). `whatsappHere`: ülkesi TR
+ * olmayan şubede (KP-10) kasa raporunun WhatsApp metni yok: numara alanı ve WhatsApp sözü çizilmez, kayıt numaraya
+ * dokunmaz (kayıtlı değer silinmez)
  */
 export function CashSettingsCard({
   settings,
@@ -33,7 +35,8 @@ export function CashSettingsCard({
   link = null,
   showStaff = true,
   anchor = "rapor-alicilari",
-}: Partial<Pick<CashSettingsCardData, "blocked" | "branchName" | "link" | "showStaff">> &
+  whatsappHere = true,
+}: Partial<Pick<CashSettingsCardData, "blocked" | "branchName" | "link" | "showStaff" | "whatsappHere">> &
   Pick<CashSettingsCardData, "settings" | "branchId"> & { emailConfigured: boolean; anchor?: string }) {
   const [recipients, setRecipients] = useState(settings.recipients.join("\n"));
   const [emailEnabled, setEmailEnabled] = useState(settings.emailEnabled);
@@ -51,7 +54,12 @@ export function CashSettingsCard({
     start(async () => {
       // Alıcılar başka şubeninkiyse yalnız çalışan listesi gider (sunucu bağlı şubeye alıcı yazmaz)
       // Çalışan listesi yalnız alanı çizildiyse (ModPOS'lu şubenin kartında yok; sunucu gönderilmeyene dokunmaz)
-      const res = await updateCashSettings({ branchId, ...(linked ? {} : { recipients, emailEnabled, whatsapp }), ...(showStaff ? { staffRecipients, staffAmounts } : {}) });
+      // WhatsApp numarası yalnız alanı çizildiyse (yabancı şubede yok; sunucu gönderilmeyen numaraya dokunmaz)
+      const res = await updateCashSettings({
+        branchId,
+        ...(linked ? {} : { recipients, emailEnabled, ...(whatsappHere ? { whatsapp } : {}) }),
+        ...(showStaff ? { staffRecipients, staffAmounts } : {}),
+      });
       if (!res.ok) return void toast.error(res.error);
       if (!linked) {
         setRecipients(res.data.recipients.join("\n"));
@@ -99,7 +107,7 @@ export function CashSettingsCard({
           <Notice
             tone="neutral"
             size="sm"
-            title="E-posta gönderimi kurulmadı: raporlar WhatsApp'la gider"
+            title={whatsappHere ? "E-posta gönderimi kurulmadı: raporlar WhatsApp'la gider" : "E-posta gönderimi kurulmadı: raporlar yalnız panelde"}
             tech="Vercel'de RESEND_API_KEY tanımlı değil. Raporlar yine kaydedilir."
           />
         ) : null}
@@ -135,7 +143,11 @@ export function CashSettingsCard({
         {link && (linked || link.targets.length) ? (
           <ToggleRow
             title={linked ? `${link.toName ?? targetName} ile aynı` : link.targets.length === 1 ? `${targetName} ile aynı` : "Diğer şubeyle aynı"}
-            description={linked ? `${here}, ${link.toName} şubesinin alıcılarını ve WhatsApp numarasını kullanır` : "Açarsanız bu şubenin alıcıları silinir, seçtiğiniz şubeninki kullanılır"}
+            description={
+              linked
+                ? `${here}, ${link.toName} şubesinin alıcılarını${whatsappHere ? " ve WhatsApp numarasını" : ""} kullanır`
+                : "Açarsanız bu şubenin alıcıları silinir, seçtiğiniz şubeninki kullanılır"
+            }
             label="Diğer şubeyle aynı alıcılar"
             checked={linked}
             disabled={pending}
@@ -155,7 +167,7 @@ export function CashSettingsCard({
             <p className="text-ink">
               <span className="text-ink-mute">E-posta:</span> {settings.emailEnabled ? settings.recipients.join(", ") || "alıcı yok" : "kapalı"}
             </p>
-            {settings.whatsapp ? (
+            {settings.whatsapp && whatsappHere ? (
               <p className="text-ink">
                 <span className="text-ink-mute">WhatsApp:</span> {settings.whatsapp}
               </p>
@@ -168,7 +180,7 @@ export function CashSettingsCard({
           </div>
         ) : (
           <>
-            <ToggleRow title="E-posta gönder" description="Kapalıyken rapor yalnız panelde ve WhatsApp'ta" label="Kasa raporu e-postası" checked={emailEnabled} onChange={setEmailEnabled} />
+            <ToggleRow title="E-posta gönder" description={whatsappHere ? "Kapalıyken rapor yalnız panelde ve WhatsApp'ta" : "Kapalıyken rapor yalnız panelde"} label="Kasa raporu e-postası" checked={emailEnabled} onChange={setEmailEnabled} />
             <Field label="E-posta adresleri" htmlFor={`${anchor}-alicilar`} hint="Her satıra bir adres (en çok 10)">
               <Textarea id={`${anchor}-alicilar`} value={recipients} onChange={(e) => setRecipients(e.target.value)} rows={3} spellCheck={false} autoCapitalize="none" />
             </Field>
@@ -182,7 +194,7 @@ export function CashSettingsCard({
             <ToggleRow title="Çalışan e-postasında tutarlar" description="Açıkken ciro ve ödeme türleri de yazar; kapalıyken yalnız gün sonu alındı ve fiş sayısı" label="Çalışan e-postasında tutarlar" checked={staffAmounts} onChange={setStaffAmounts} />
           </>
         ) : null}
-        {linked ? null : (
+        {linked || !whatsappHere ? null : (
           <Field label="WhatsApp numarası" htmlFor={`${anchor}-wp`} hint="İsteğe bağlı: “WhatsApp ile gönder” bu sohbeti açar; boşsa kişi ya da grup seçilir">
             <Input id={`${anchor}-wp`} value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} inputMode="tel" placeholder="ör. 0532 123 45 67" autoComplete="off" />
           </Field>
@@ -206,7 +218,7 @@ export function CashSettingsCard({
         tone="primary"
         confirmLabel="Ayır"
         title={`${here} kendi alıcılarını kullansın mı?`}
-        description={`Bugünkü değerler (${link?.toName ?? "bağlı"} şubesinin alıcıları ve WhatsApp numarası) bu şubeye kopyalanır; sonra ayrı düzenlenir.`}
+        description={`Bugünkü değerler (${link?.toName ?? "bağlı"} şubesinin alıcıları${whatsappHere ? " ve WhatsApp numarası" : ""}) bu şubeye kopyalanır; sonra ayrı düzenlenir.`}
       />
       <ConfirmDialog
         open={confirm === "link"}
@@ -218,7 +230,9 @@ export function CashSettingsCard({
         title={`${here} ve ${link && link.targets.length > 1 ? "seçilen şube" : targetName} aynı alıcıları kullansın mı?`}
         description={
           <div className="space-y-3">
-            <p>Bu şubenin kendi alıcıları ve WhatsApp numarası silinir; değer tek yerden, {targetName} şubesinden düzenlenir.</p>
+            <p>
+              Bu şubenin kendi alıcıları{whatsappHere ? " ve WhatsApp numarası" : ""} silinir; değer tek yerden, {targetName} şubesinden düzenlenir.
+            </p>
             {link && link.targets.length > 1 ? (
               <Field label="Hangi şubeyle aynı" htmlFor={`${anchor}-hedef`}>
                 <Select id={`${anchor}-hedef`} value={target} onChange={(e) => setTarget(e.target.value)}>

@@ -242,7 +242,7 @@ test("kaynak: AsilPOS'un imzalı uçları anahtarı şube ayarından okur (panel
 test("ekran: Şube ayarları yeni kartları çizer; Komisyon aynı bileşen, şubeyle; eski kasa kartı kaldırıldı", () => {
   const page = read("src/app/panel/subeler/[id]/page.tsx");
   assert.doesNotMatch(page, /ModposBranchCard|MODPOS_GROUP/, "Eski kasa kartı canlı bağlantıyla birlikte kaldırıldı (docs/planlar/modpos-kaldirma.md)");
-  for (const re of [/<AsilposBranchCard/, /<TillDeviceCard view=\{device\} asilpos=\{tillHere\} \/>/, /<ChannelSettingsCard settings=\{effectiveSettings\(commission\.value\.channels\)\}/, /<CalendarCard view=\{calendar\} \/>/]) {
+  for (const re of [/<AsilposBranchCard/, /<TillDeviceCard view=\{device\} asilpos=\{tillHere\} yazarkasa=\{kartAcik\("kasaCihazi"\)\} \/>/, /<ChannelSettingsCard settings=\{effectiveSettings\(commission\.value\.channels\)\}/, /<CalendarCard view=\{calendar\} \/>/]) {
     assert.match(page, re);
   }
   // AsilPOS kartı kasası AsilPOS olan ya da kurulumu yapılmış şubede (çok şube; sunucu aynı kurala bakar)

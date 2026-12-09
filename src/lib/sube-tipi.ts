@@ -255,14 +255,16 @@ const EV = (ev_yasam: TipteDurum) => ({ ev_yasam }) as const;
 
 /**
  * Özellik kataloğu. Kafe satırları bugünkü Özellikler kartının adları ve açıklamaları (branch-features BRANCH_FEATURES):
- * kafede yalnız yemek kartı varsayılan açık (NEW_BRANCH_FEATURES). Perakende satırlarının varsayılanı plan §3.4'ün
- * "Ev ve yaşam" sütunu (+ açık, o isteğe bağlı)
+ * kafede yalnız yemek kartı varsayılan açık (NEW_BRANCH_FEATURES). Yemek kartı ve platformlar (Sodexo, Multinet,
+ * Trendyol, Yemeksepeti, Getir) Türkiye'ye özel: ülkesi TR olmayan kafe şubesinde katalogda yok, o şube yemek kartısız
+ * doğar ve seçemez (M-Pesa'nın Kenya koşulunun eşi; KP-10). Perakende satırlarının varsayılanı plan §3.4'ün "Ev ve
+ * yaşam" sütunu (+ açık, o isteğe bağlı)
  */
 export const OZELLIK_KATALOGU: readonly OzellikBilgisi[] = [
   { id: "karaoke", ad: { tr: "Karaoke", en: "Karaoke" }, aciklama: "Karaoke odası: rezervasyonlar, oda sayacı, alarm ve personel e-postası. Yalnız bir şubede açık olabilir.", tipler: K("secimli"), durum: "var" },
   { id: "siparis", ad: { tr: "Uygulama siparişleri", en: "App orders" }, aciklama: "laffogato.net'ten (uygulama ve web) gelen kafe siparişleri, zili ve bildirimi.", tipler: K("secimli"), durum: "var" },
   { id: "garson", ad: { tr: "Garson çağır", en: "Call waiter" }, aciklama: "Masadaki QR'dan gelen masa çağrıları, zili ve bildirimi.", tipler: K("secimli"), durum: "var" },
-  { id: "yemek_karti", ad: { tr: "Yemek kartı ve platformlar", en: "Meal vouchers and platforms" }, aciklama: "Komisyon & hakediş ekranı, uyarıları ve sabah e-postasındaki bölümü.", tipler: K("acik"), durum: "var" },
+  { id: "yemek_karti", ad: { tr: "Yemek kartı ve platformlar", en: "Meal vouchers and platforms" }, aciklama: "Komisyon & hakediş ekranı, uyarıları ve sabah e-postasındaki bölümü.", tipler: K("acik"), durum: "var", ulkeler: ["TR"] },
   { id: "site", ad: { tr: "Site ve uygulama", en: "Website and app" }, aciklama: "laffogato.net ve mobil uygulama bağlantısı; yalnız göçle açılır.", tipler: K("secimli"), durum: "var", kilitli: true },
 
   { id: "barkod", ad: { tr: "Barkodla satış", en: "Barcode sales" }, aciklama: "Ürün barkod okutularak satılır.", tipler: EV("acik"), durum: "sirada", gorev: "KP-15" },
@@ -353,7 +355,8 @@ function tipAnahtari(isTuru: IsTuru, sektor: string | null | undefined): TipAnah
 
 /**
  * Tipin kataloğu: o iş türünde, sektörde ve ülkede geçerli özellikler (kataloğun sırasıyla). Kafede bugünkü beş kimlik
- * (site dahil, kilitli); perakendede sektörün kimlikleri, ülke koşullu olan (M-Pesa) yalnız o ülkede
+ * (site dahil, kilitli; yemek kartı yalnız Türkiye'de); perakendede sektörün kimlikleri, ülke koşullu olan (M-Pesa)
+ * yalnız o ülkede
  */
 export function tipKatalogu(isTuru: IsTuru, sektor: string | null | undefined, ulke: string | null | undefined): OzellikBilgisi[] {
   const tip = tipAnahtari(isTuru, sektor);
@@ -368,8 +371,9 @@ export function subeninKatalogu(sube: SubeTipi): OzellikBilgisi[] {
 }
 
 /**
- * Yeni şubenin özellikleri: tipin varsayılan açık kimlikleri (kataloğun sırasıyla). Kafede bugünkü gibi yalnız yemek
- * kartı (NEW_BRANCH_FEATURES); kilitli özellik (site) hiç
+ * Yeni şubenin özellikleri: tipin varsayılan açık kimlikleri (kataloğun sırasıyla). Kafe Türkiye şubesinde bugünkü gibi
+ * yalnız yemek kartı (NEW_BRANCH_FEATURES); ülkesi TR olmayan kafe şubesinde hiçbiri (yemek kartı Türkiye'ye özel);
+ * kilitli özellik (site) hiç
  */
 export function yeniSubeOzellikleri(isTuru: IsTuru, sektor: string | null | undefined, ulke: string | null | undefined): OzellikKimligi[] {
   const tip = tipAnahtari(isTuru, sektor);
@@ -492,12 +496,16 @@ export function ekranTipteAcik(href: string, tip: SubeTipi | null | undefined): 
   return !e || tipKosuluTutar(e.kosul, tip);
 }
 
-/** Şube ayarları sayfasının tipe bağlı kartları (src/app/panel/subeler/[id]/page.tsx); listede olmayan kart her şubede */
+/**
+ * Şube ayarları sayfasının tipe bağlı kartları ve kart parçaları (src/app/panel/subeler/[id]/page.tsx); listede olmayan
+ * kart her şubede
+ */
 export type TipliAyarKarti = "parasut" | "paketServis" | "kasaCihazi" | "faturaStok" | "stokKipi" | "komisyon";
 
 /**
  * Kartların tip koşulu: Paraşüt hesabı (Türkiye), paket servis platformları (Trendyol, Yemeksepeti, Getir: kafe ve
- * Türkiye), yazarkasa türü (Pavo, TokenX, Beko: Türkiye), faturayla stok girişi ve stok defteri kipi (hammadde stoğu:
+ * Türkiye), yazarkasa türü (Pavo, TokenX, Beko seçenekleri ve kartın "yazarkasa" adı: Türkiye; "Banka POS" kartı her
+ * şubede, ülkesi TR olmayan şubede "Başka bir cihaz"la), faturayla stok girişi ve stok defteri kipi (hammadde stoğu:
  * kafe), komisyon ve yemek kartı kanalları (kafe ve Türkiye). Kafe Türkiye şubesinde sayfa bugünkü gibi
  */
 export const TIPLI_AYAR_KARTLARI: Readonly<Record<TipliAyarKarti, TipKosulu>> = {

@@ -94,7 +94,9 @@ test("geri gidince girilenler kaybolmaz: aynı tip ya da ülke yeniden seçilinc
   assert.ok(ke.ozellikler.includes("kurye"), "elle açılan özellik ülke değişince kalır");
   assert.equal(ke.name, "Nairobi");
   // Tip değişince özellikler yeni tipin önerilenlerine döner (başka tipin kimliği taşınmaz)
-  assert.deepEqual(tipSec(ke, "kafe").ozellikler, ["yemek_karti"]);
+  // Kenya'da kafe yemek kartısız (Türkiye'ye özel); Türkiye'de bugünkü gibi yemek kartıyla
+  assert.deepEqual(tipSec(ke, "kafe").ozellikler, []);
+  assert.deepEqual(tipSec(ulkeSec(t, "TR"), "kafe").ozellikler, ["yemek_karti"]);
 });
 
 test("kimlik adımı: ad ve kimlik bugünkü kurallarla, tekil; ülkesi TR olmayan ya da perakende şubede işletme adı ve fiş başlığı zorunlu", () => {

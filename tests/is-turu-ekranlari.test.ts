@@ -319,7 +319,8 @@ test("ayarlar: Şube ayarları kartları kafe TR'de PR öncesiyle aynı, yabanc�
   const page = read("src/app/panel/subeler/[id]/page.tsx");
   for (const k of kartlar) assert.ok(page.includes(`kartAcik("${k}")`), `kart: ${k}`);
   assert.ok(page.includes(`{kartAcik("parasut") ? <ParasutLinkCard data={parasut} /> : null}`));
-  assert.ok(page.includes(`{kartAcik("kasaCihazi") ? <TillDeviceCard view={device} asilpos={tillHere} /> : null}`));
+  // Banka POS kartı her şubede (yabancı şube de banka POS'unu girer); Türkiye'nin yazarkasa seçenekleri yalnız Türkiye'de
+  assert.ok(page.includes(`<TillDeviceCard view={device} asilpos={tillHere} yazarkasa={kartAcik("kasaCihazi")} />`));
   assert.ok(page.includes(`const paketServisHere = tillHere && branch.posSource === "asilpos" && kartAcik("paketServis");`));
   assert.ok(page.includes(`{invoiceSource.linked && kartAcik("faturaStok") ? <StockInvoiceCard`));
   assert.ok(page.includes(`{kartAcik("stokKipi") ? <StockKipCard branchId={branch.id}`));

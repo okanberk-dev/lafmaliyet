@@ -127,7 +127,7 @@ sağda canlı özet (telefonda formun altında katlı, adım şeridinin yerine "
 | 1. Tip | Kafe ya da Perakende › Ev ve yaşam; Market ve Giyim "Yakında" (seçilemez) | Kartta tipin öne çıkan özellikleri |
 | 2. Ülke ve dil | Türkiye ya da Kenya; şubenin dili Türkçe ya da İngilizce | Para birimi ülkeden gelir ve salt okunur (TRY, KES); dilin varsayılanı ülkeden |
 | 3. Kimlik | Şube adı, kimlik, açılış günü, işletme adı, fiş başlığı, adres | Ad ve kimlik bugünkü kurallarla ve tekil; ülkesi Türkiye olmayan ya da perakende şubede işletme adı ve fiş başlığı zorunlu |
-| 4. Özellikler | Tipin kataloğu (src/lib/sube-tipi.ts), önerilenler açık | Kafede bugünkü dört özellik, düz liste (yemek kartı açık). Perakendede beş konu grubu (Satış ve ödeme, Stok, İade ve müşteri, Kampanya, Sipariş ve teslimat), her biri başlığı ve açık sayısıyla; bugün çalışan özellik kendi grubunda "Bugün çalışıyor" rozetiyle, öteki "kasaya eklenince açılır" (seçilir ve saklanır, davranışı kasaya gelince açılır); M-Pesa yalnız Kenya'da |
+| 4. Özellikler | Tipin kataloğu (src/lib/sube-tipi.ts), önerilenler açık | Kafede bugünkü dört özellik, düz liste (yemek kartı açık; ülkesi Türkiye olmayan kafede yemek kartı yok, üç özellik). Perakendede beş konu grubu (Satış ve ödeme, Stok, İade ve müşteri, Kampanya, Sipariş ve teslimat), her biri başlığı ve açık sayısıyla; bugün çalışan özellik kendi grubunda "Bugün çalışıyor" rozetiyle, öteki "kasaya eklenince açılır" (seçilir ve saklanır, davranışı kasaya gelince açılır); M-Pesa yalnız Kenya'da |
 | 5. Sahiplik | Kendi şubemiz ya da Franchise | Franchise'ta sahibin adı (zorunlu) ve e-postası (sunucuyla aynı doğrulama); davet gönderilmez, hesap açılmaz |
 | 6. Kasa ve personel | POS oranı, şubenin e-postası, ilk personel | Kasa programı AsilPOS; perakendede "Barista" yerine "Kasiyer" yazar (saklanan rol aynı) |
 | 7. Gözden geçir | Bölüm bölüm özet ve "Düzenle" | "Şubeyi aç" |
@@ -531,7 +531,7 @@ türü** (kafeye özel ekranlar perakende şubede kapalı) ve **ülke** (Türkiy
 Türkiye şubeleri (Tuzla, Marina) bugünkü gibi: hiçbir ekran kapanmaz (`tests/is-turu-ekranlari.test.ts` menü ağacını,
 alt menüyü, komut paletini ve sekmeleri PR öncesinin değeriyle sabitler). Yeni özellik kimliği eklenmedi, şubelerin
 özellik verisi değişmedi; özelliğe bağlı ekranların kuralı ([Şube özellikleri](#şube-özellikleri-25-kasım-2026)) aynen
-sürer.
+sürer. Tek yeni katalog koşulu yemek kartının ülkesi (aşağıda).
 
 | Ekran | Perakende şubede | Ülkesi Türkiye olmayan şubede |
 | --- | --- | --- |
@@ -543,6 +543,8 @@ sürer.
 | Maaşlar (bordro ve SGK oranları; Personel belgeleri ve avanslar açık kalır) | Açık | Kapalı |
 | Nakit planı (KDV ve SGK ödemeleri üstünde; Ödemeler açık kalır) | Açık | Kapalı |
 | Bugün, Kasa raporu, Satışlar, Giderler, Faturalar (elle), Vardiya, Kontrol listeleri, Zayi & ikram, Kullanıcılar, Şube ayarları ve öbürleri | Açık | Açık |
+
+### Şube tipine göre ekranlar: kararlar
 
 - **Karar: Stok sayımı perakendede kapalı, Zayi & ikram açık.** Sayım, eldeki stok, mal girişi ve tahmini stok tümüyle
   hammadde üstünde (`stock_counts`, `stock_ledger_moves` hammaddeye bağlı); perakende şubede sayılacak hammadde yok,
@@ -558,25 +560,45 @@ sürer.
   oranlarıyla brüt ve işveren maliyeti çıkarır; ülkeye göre bordro sonraki iş. Belgeler ve avanslar kişileri Maaşlar'dan
   alır: yabancı şubede kişi yokken boş durum metni kişinin "Tümü" görünümünde Maaşlar'dan şubesi seçilerek
   eklendiğini ve maaşının Türkiye'nin SGK oranlarıyla hesaplandığını söyler (`calisanYokMetni`).
-- **Akşam hatırlatmasının cihazı**: "Banka POS ve yazarkasa" kartı yabancı şubede gizli olduğu için cihaz seçilmemişse
-  metin "Pavo'nun" değil "banka POS'unun gün sonu fişi" der (`tillDeviceFor`); Türkiye şubesinde bugünkü gibi.
+### Şube tipine göre ekranlar: yemek kartı ve banka POS
+
+- **Yemek kartı Türkiye'ye özel** (katalogda ülke koşulu, M-Pesa'nın Kenya koşulunun eşi; `OZELLIK_KATALOGU`):
+  ülkesi Türkiye olmayan kafe şubesi sihirbazda ve kısa formda yemek kartısız doğar, Özellikler kartında ve sihirbazda
+  yemek kartı seçeneği yok, gönderilirse "bu şube türünde yok" diye reddedilir; ülke Türkiye'den başka ülkeye
+  değişince özellik düşer. Türkiye kafe şubesi (kısa form dahil) bugünkü gibi yemek kartıyla doğar. Kural gelmeden
+  kaydedilmiş özellik veride kalır ama ekran ve hakediş zaten ülke koşuluyla kapalı.
+- **Banka POS kartı her şubede**: "Banka POS ve yazarkasa" kartı (Şube ayarları) Türkiye şubesinde bugünkü gibi.
+  Ülkesi Türkiye olmayan şubede kartın adı **Banka POS**; Türkiye'nin yazarkasaları (Pavo, TokenX, Beko) seçenekte yok,
+  "Başka bir cihaz" ve "Belirtilmedi" kalır; sicil yerine "Cihazın seri no" (`tillDevicesFor`). Sunucu yazarkasanın yeni
+  seçilmesini reddeder, kural gelmeden kaydedilmiş değer aynen kalabilir (`tillDeviceError`).
+- **Akşam hatırlatmasının cihazı**: yabancı şubede cihaz seçilmemişse metin "Pavo'nun" değil "banka POS'unun gün sonu
+  fişi" der (`tillDeviceFor`); Türkiye şubesinde bugünkü gibi.
+### Şube tipine göre ekranlar: menü, kapalı ekran ve eylemler
+
 - **Menü**: kenar çubuğu, telefonun çekmecesi, alt menü, komut paleti ve bölüm sekmeleri (Maaşlar, Nakit planı, Sayım,
-  Tutarlılık, Kaçak) kapalı ekranı göstermez. Perakende şubede "Kafe" grubunun adı **Mağaza**; personelin alt menüsünde
+  Tutarlılık, Kaçak) kapalı ekranı göstermez; komut paletinin kayıt araması da kapalı ekrana götüren kaydı (perakende
+  şubede hammadde) listelemez. Perakende şubede "Kafe" grubunun adı **Mağaza**; personelin alt menüsünde
   Siparişler, Karaoke ve Reçeteler yerine Zayi, Kontrol ve Vardiya. Bugün'ün kapalı ekrana giden satırları (ay sonu
   sayımı, Paraşüt ürün bağlantıları, fiyatsız hammadde) da yok.
 - **Adresle açılırsa** ekran "Hammaddeler bu şubede kullanılmıyor" der ve açık olduğu şubelerin düğmelerini verir
-  (`src/components/panel/tip-kapisi.tsx`, `FeatureOff`).
+  (`src/components/panel/tip-kapisi.tsx`, `FeatureOff`). Düğmeler yalnız ekranın o şubenin tipinde ve (özelliğe bağlı
+  ekranda) özelliğinde açık olduğu şubeler (`ekranAcikSubeler`); özelliğin "bu şubede kullanılmıyor" kartı da (komisyon,
+  karaoke, siparişler) tipte kapalı şubeyi listelemez: yemek kartı kaydı kalmış yabancı kafe şubesi komisyonun
+  düğmelerinde yok. Hiçbir düğme kapalı ekrana götürmez.
 - **Eylemler sunucuda reddedilir**: kapalı ekranın veri yazan eylemleri (hammadde, fiyat onayı, reçete önerisi, sayım,
   mal girişi, stok defteri, tutarlılık, Paraşüt ve fatura okuma, maaş, nakit planı, komisyon) o şube seçiliyken
   "… bu şubede kullanılmıyor" döner (`src/server/ekran-tipi.ts` › `ekranAcikOlmali`). Formun şubesini gönderen eylem
   (sayım, Şube ayarları'nın komisyon kartı) o şubenin tipine bakar. Onaylar'ın reçete incelemesi ve sabit giderler
   korunmaz: ekranları her şubede açık.
 - **Kasa raporunun WhatsApp metni** ("WhatsApp ile gönder", "Metni kopyala") ülkesi Türkiye olmayan şubede yok (Türkçe
-  kasa metni; `TIPLI_BOLUMLER`).
+  kasa metni; `TIPLI_BOLUMLER`); Kasa raporu alıcıları kartında WhatsApp numarası alanı da yok. Kart numarayı
+  göndermez, sunucu gönderilmeyen numaraya dokunmaz: kayıtlı numara silinmez.
+### Şube tipine göre ekranlar: Şube ayarları ve örtük Tuzla bağı
+
 - **Şube ayarları** (`/panel/subeler/[id]`): şubenin tipine göre ilgisiz kartlar gizlenir (`TIPLI_AYAR_KARTLARI`).
-  Ülkesi Türkiye olmayan şubede Paraşüt hesabı, yazarkasa türü (Pavo, TokenX, Beko), paket servis platformları ve
-  komisyon kanalları; perakende şubede paket servis, komisyon, faturayla stok girişi ve stok defteri kipi yok. Kafe
-  Türkiye şubesinde sayfa bugünkü gibi.
+  Ülkesi Türkiye olmayan şubede Paraşüt hesabı, paket servis platformları ve komisyon kanalları yok, banka POS kartında
+  yazarkasa türü (Pavo, TokenX, Beko) yok; perakende şubede paket servis, komisyon, faturayla stok girişi ve stok defteri
+  kipi yok. Kafe Türkiye şubesinde sayfa bugünkü gibi.
 - **Örtük Tuzla bağı yalnız kafe Türkiye şubesinde** (`varsayilanSubeyeOrtukBaglanir`, `src/lib/branch-settings/rules.ts`
   › `settingMode`): ülkesi Türkiye olmayan ya da perakende şube Paraşüt hesabı, komisyon kanalları, eski kasa ay yedeği
   ve çalışma takvimi gruplarında satırı yokken **kendi** değeriyle başlar (takvim ayda 30 gün ve 20:00, komisyon
@@ -586,7 +608,8 @@ sürer.
   Türkiye şubesi bugünkü gibi Tuzla'ya örtük bağlıdır.
 - Açık kalan, tipe göre süzülmeyenler (sonraki iş): Ürünler & kârlılık, Fiyatlar ve Analiz & senaryo (kafenin reçeteli
   ürünleri; perakende kataloğu gelince), Onaylar'ın reçete ve fiyat bölümleri, Ayarlar'ın KDV oranları ve muhasebe
-  paketi (firma geneli), kasa raporunun yazarkasa Z fotoğrafı, sesli asistan, komut paletinin kayıt araması.
+  paketi (firma geneli), kasa raporunun yazarkasa Z fotoğrafı, sesli asistan. Ülkeye göre bordro sonraki iş: yabancı
+  şubenin çalışanı bugün Türkiye'nin SGK oranlarıyla hesaplanıyor.
 
 ## Açılış saatleri (4 Aralık 2026)
 
@@ -620,7 +643,7 @@ yazma `src/server/branch-settings.ts`.
 | `pos.lafpos` AsilPOS bağlantısı ve geçiş günü | geçiş günü; AsilPOS'un imza anahtarı (**şifreli**, isteğe bağlı; yoksa `ASILPOS_SYNC_SECRET`) | hayır: geçiş günü şubenin kendi kasasının, AsilPOS en çok bir şubenin kasası | Marina (`settings` › `lafposGecisGunu`; değeri yalnız AsilPOS'un şubesininki okunur) |
 | `modpos` eski kasa ay yedeği | ay rakamına yedek ([MODPOS-API.md](arsiv/MODPOS-API.md) › Ay rakamına yedek); anahtar şube başına ortamda kalır | evet | Tuzla (`settings` › `modposAyYedegi`) |
 | `isletme.takvim` Çalışma takvimi | ayda açık gün (başabaş, günlük giderler); kasa raporunun beklendiği saat (zil ve Bugün; 12:00–23:00, varsayılan 20:00) | evet | Tuzla (`settings` › `acikGun`; saat bugün sabitti) |
-| `kasa.cihaz` Banka POS ve yazarkasa | cihaz (Pavo, TokenX, Beko, başka), yazarkasa sicil no, bankası | hayır: cihaz şubenin kendisinin | yok (boşken her şey bugünkü gibi) |
+| `kasa.cihaz` Banka POS ve yazarkasa | cihaz (Pavo, TokenX, Beko, başka; ülkesi Türkiye olmayan şubede yalnız başka), yazarkasa sicil no, bankası | hayır: cihaz şubenin kendisinin | yok (boşken her şey bugünkü gibi) |
 | `kasa.kor` Kör sayım | açık / kapalı ([KASA-RAPORU.md](KASA-RAPORU.md#kör-sayım)): personel önce sayılan nakdi kilitler, fark sonra görünür | hayır: ayar şubenin kendisinin | yok; seçilmemişken varsayılan: eski kasa kullanan şubede açık, AsilPOS'un şubesinde kapalı |
 | `vardiya.hazir` Hazır vardiyalar | sabahçı ve akşamcı: kullanılıyor mu, başlangıç ve bitiş ([VARDIYA.md](VARDIYA.md#şube-ayarı-26-kasım-2026)); Vardiya ekranının S / A düğmeleri, "s" / "a" kısaltması, yazarak doldurma, PDF ve asistanın vardiya kartı | hayır: saatler şubenin açılışına bağlı (Tuzla ile Marina'nınki bugün de ayrı) | yok; seçilmemişken bugünkü sabit saatler (`SHIFT_PRESETS`: Tuzla 09:00–18:00 / 16:00–01:00, Marina 09:30–18:30 / 13:00–22:00, öbür şubede hazır vardiya yok) |
 | `pos.menu` Menünün kaynağı | kip: kasa ürünü ve fiyatı nereden alır (`site`, `karma`, `panel`; [ASILPOS.md](ASILPOS.md#kasanın-menü-ucu-30-kasım-2026)). Şube ayarları › AsilPOS › "Menünün kaynağı" kartında yalnız yönetici değiştirir: `site` ↔ `karma` serbest, `panel` kasanın engelsiz ve taze geçiş raporuyla ([ASILPOS.md › Kasanın geçiş raporu](ASILPOS.md#kasanın-geçiş-raporu-30-kasım-2026)) | hayır: bir şubenin kipi öbürünü izlemez | yok; satırı olmayan şube `site` (bugünkü davranış) |

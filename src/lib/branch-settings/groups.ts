@@ -303,6 +303,27 @@ export const TILL_DEVICE_GROUP: BranchSettingGroup<TillDeviceSetting> = {
   summary: (v) => [v.device ? tillDeviceLabel(v.device) : "cihaz belirtilmedi", v.registerNo ? `sicil ${v.registerNo}` : null].filter(Boolean).join(" · "),
 };
 
+/** Türkiye'nin yazarkasaları (ÖKC): Pavo, TokenX, Beko. Ülkesi TR olmayan şubede seçilmez (KP-10) */
+export const TURKIYE_TILL_DEVICES: readonly TillDevice[] = ["pavo", "tokenx", "tokenkablo"];
+
+/**
+ * Şubenin "Banka POS ve yazarkasa" kartında seçilebilen cihazlar (KP-10): Türkiye şubesinde (ve profili okunmamış
+ * şubede) bugünkü liste, aynı dizi; ülkesi TR olmayan şubede yalnız "Başka bir cihaz" (Türkiye'nin yazarkasaları yok)
+ */
+export function tillDevicesFor(country: string | null | undefined): readonly (typeof TILL_DEVICES)[number][] {
+  if (ulkeOf(country).kod === VARSAYILAN_ULKE) return TILL_DEVICES;
+  return TILL_DEVICES.filter((d) => !TURKIYE_TILL_DEVICES.includes(d.id));
+}
+
+/**
+ * Cihazın şubede kaydedilip kaydedilemeyeceği; olursa null. Ülkesi TR olmayan şubede Türkiye'nin yazarkasası yeni
+ * seçilemez; kayıtlı değer (`current`) aynen yeniden kaydedilebilir (sicil ya da banka değişirken kayıt düşmesin)
+ */
+export function tillDeviceError(device: TillDevice | null, country: string | null | undefined, current: TillDevice | null): string | null {
+  if (!device || device === current || tillDevicesFor(country).some((d) => d.id === device)) return null;
+  return `${tillDeviceLabel(device)} Türkiye'deki şubelerin yazarkasası; bu şubede "Başka bir cihaz" seçin`;
+}
+
 /** Cihazın adı ("Pavo") */
 export function tillDeviceLabel(device: TillDevice): string {
   return TILL_DEVICES.find((d) => d.id === device)?.label ?? device;
@@ -322,7 +343,7 @@ export function tillDeviceGenitive(device: TillDevice | null): string {
 /**
  * Akşam hatırlatmasının cihazı (src/server/bell/kasa.ts tillEvenings): şubenin seçtiği; seçilmediyse Türkiye şubesinde
  * null (bugünkü metin, "Pavo'nun"), ülkesi TR olmayan şubede "diger" ("banka POS'unun"). Pavo, TokenX ve Beko Türkiye'nin
- * cihazları; "Banka POS ve yazarkasa" kartı o şubede gizli (KP-10, src/lib/sube-tipi.ts TIPLI_AYAR_KARTLARI)
+ * cihazları; o şubenin "Banka POS" kartında seçenek değil (KP-10, tillDevicesFor)
  */
 export function tillDeviceFor(device: TillDevice | null, country: string | null | undefined): TillDevice | null {
   return device ?? (ulkeOf(country).kod === VARSAYILAN_ULKE ? null : "diger");

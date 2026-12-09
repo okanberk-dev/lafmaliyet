@@ -113,6 +113,10 @@ Panelde dal `sube-tipi-sihirbazi` (şube tipi, şube profili, Yeni şube sihirba
 (kart başka POS'tan) ve şube profili dalı (`sube-profili`). Sırada: panelde iş türüne göre ekranlar ve örtük Tuzla bağı
 (KP-10), para birimine göre gösterim (KP-9). Sahipte: PR açıklamalarındaki araç satırını silmek (iz denetimi), göç provası,
 birleştirme.
+**KP-10 (9 Ara):** panelde dal `is-turu-ekranlari` (sürüm 0.67.0), `sube-tipi-sihirbazi`'nın (okanberk-dev/lafmaliyet#437)
+üstüne kurulu; yazıldı, incelendi, inceleme düzeltmeleri ve kalan küçük açıklar (yabancı kafede yemek kartı yok, "bu şubede
+kullanılmıyor" düğmeleri, yabancı şubede banka POS kartı, WhatsApp numarası alanı, komut paletinin kayıt araması) kapandı.
+PR açılacak; #437 birleşince hedefi main olur. Göç yok. Ülkeye göre bordro sonraki iş (YAPILACAKLAR).
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi

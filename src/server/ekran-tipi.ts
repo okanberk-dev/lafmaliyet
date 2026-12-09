@@ -1,6 +1,7 @@
 import "server-only";
 
-import { kapsamSubeTipi } from "@/lib/branch-features";
+import { screenFeatureOn } from "@/components/panel/nav";
+import { branchFeatures, kapsamSubeTipi } from "@/lib/branch-features";
 import { type BranchRow, tillBranches } from "@/lib/branches";
 import { ekranTipteAcik, type SubeTipi, tipliEkran } from "@/lib/sube-tipi";
 
@@ -38,7 +39,11 @@ export async function ekranAcikOlmali(href: string, branchId?: string | null): P
   if (err) throw new UserError(err);
 }
 
-/** Ekranın açık olduğu etkin şubeler (kapalı ekranın "şu şubelerde açık" düğmeleri), kütüğün sırasıyla */
+/**
+ * Ekranın açık olduğu etkin şubeler (kapalı ekranın "şu şubelerde açık" düğmeleri), kütüğün sırasıyla: ekran şubenin
+ * tipinde açık VE şube özelliğine bağlıysa (Komisyon & hakediş: yemek kartı; src/components/panel/nav.ts FEATURE_SCREENS)
+ * özelliği o şubede açık. Düğme hiçbir zaman başka bir "bu şubede kullanılmıyor" ekranına götürmez
+ */
 export function ekranAcikSubeler(href: string, branches: readonly BranchRow[]): BranchRow[] {
-  return tillBranches(branches).filter((b) => ekranTipteAcik(href, b));
+  return tillBranches(branches).filter((b) => screenFeatureOn(href, branchFeatures(b), b));
 }

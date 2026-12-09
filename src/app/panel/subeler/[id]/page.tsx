@@ -112,9 +112,9 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
     getDb().select({ id: dbs.asilposInstalls.id }).from(dbs.asilposInstalls).where(eq(dbs.asilposInstalls.branchId, branch.id)).limit(1),
   ]);
   const tillHere = tillIds.includes(branch.id);
-  // Şubenin tipine bağlı kartlar (KP-10; src/lib/sube-tipi.ts TIPLI_AYAR_KARTLARI): yabancı şubede Paraşüt, yazarkasa türü,
-  // paket servis ve komisyon; perakende şubede paket servis, komisyon ve hammadde stoğunun iki kartı yok. Kafe Türkiye
-  // şubesinde (Tuzla, Marina) hepsi açık: sayfa bugünkü gibi
+  // Şubenin tipine bağlı kartlar (KP-10; src/lib/sube-tipi.ts TIPLI_AYAR_KARTLARI): yabancı şubede Paraşüt, paket servis
+  // ve komisyon yok, banka POS kartında Türkiye'nin yazarkasaları yok; perakende şubede paket servis, komisyon ve hammadde
+  // stoğunun iki kartı yok. Kafe Türkiye şubesinde (Tuzla, Marina) hepsi açık: sayfa bugünkü gibi
   const kartAcik = (kart: TipliAyarKarti) => ayarKartiTipteAcik(kart, branch);
   const asilposHere = tillHere || Boolean(installed);
   // Paket servis bağlantıları (Trendyol, Yemeksepeti, Getir) yalnız kasası AsilPOS olan şubede: değerler o kasaya gider. ModPOS'lu
@@ -195,7 +195,8 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
             <BranchHoursSection branchId={branch.id} branchName={branch.name} />
           </Suspense>
         ) : null}
-        {kartAcik("kasaCihazi") ? <TillDeviceCard view={device} asilpos={tillHere} /> : null}
+        {/* Banka POS her şubede; Türkiye'nin yazarkasa seçenekleri ve adı yalnız Türkiye şubesinde (KP-10) */}
+        <TillDeviceCard view={device} asilpos={tillHere} yazarkasa={kartAcik("kasaCihazi")} />
         <BlindCountCard
           branchId={branch.id}
           branchName={branch.name}

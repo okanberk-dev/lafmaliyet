@@ -168,6 +168,9 @@ export function Sidebar({
   const barBranch = branch ? topBarBranchLabel(branch.scope, branch.branches) : null;
   const allowed = (i: NavItem) => i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip);
   const pages = [...NAV_GROUPS.flatMap((g) => g.items.filter(allowed)), ...NAV_FOOTER.filter(allowed)];
+  // Paletin kayıt araması da (KP-10): tipte kapalı ekrana götüren kayıt (perakende şubede hammadde) yok. "Tümü"de ve kafe
+  // Türkiye şubesinde süzmeyen tip: liste bugünkü gibi
+  const records = tip ? index.filter((e) => screenFeatureOn(e.href, features, tip)) : index;
 
   const openDrawer = () => {
     openerRef.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
@@ -405,7 +408,7 @@ export function Sidebar({
 
       <AlertCenter role={user.role} userId={user.id} branchScope={branch?.scope ?? null} />
 
-      {isAdmin ? <PanelSearch pages={pages} index={index} open={searchOpen} onOpenChange={setSearchOpen} hideTrigger /> : null}
+      {isAdmin ? <PanelSearch pages={pages} index={records} open={searchOpen} onOpenChange={setSearchOpen} hideTrigger /> : null}
     </>
   );
 }

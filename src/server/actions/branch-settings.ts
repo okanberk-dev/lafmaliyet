@@ -20,6 +20,7 @@ import {
   SHIFT_PRESET_GROUP,
   STOCK_LEDGER_GROUP,
   TILL_DEVICE_GROUP,
+  tillDeviceError,
   tillDeviceLabel,
   type TillDevice,
 } from "@/lib/branch-settings/groups";
@@ -159,14 +160,18 @@ const deviceInput = z.object({
 /**
  * Şubenin banka POS'u ve yazarkasası (şube ayarı kasa.cihaz): cihazın türü, sicil no ve bankası. Kasa raporu
  * e-postasının yazarkasa başlığı, akşam hatırlatmasının metni ve AsilPOS'un cihazı henüz göndermediği gündeki fotoğraf
- * okuması bunu kullanır. Yalnız yönetici; tek işlem, işlem geçmişine yazılır
+ * okuması bunu kullanır. Yalnız yönetici; tek işlem, işlem geçmişine yazılır. Ülkesi TR olmayan şubede Türkiye'nin
+ * yazarkasası (Pavo, TokenX, Beko) yeni seçilemez (KP-10; tillDeviceError)
  */
 export async function saveTillDevice(input: z.input<typeof deviceInput>) {
   return attempt(async () => {
     const me = await requireAdmin();
     const d = deviceInput.parse(input);
-    const name = (await listBranches()).find((b) => b.id === d.branchId)?.name ?? d.branchId;
+    const branch = (await listBranches()).find((b) => b.id === d.branchId);
+    const name = branch?.name ?? d.branchId;
     const value = await getDb().transaction(async (tx) => {
+      const err = tillDeviceError(d.device, branch?.country, (await resolveBranchSetting(TILL_DEVICE_GROUP, d.branchId, tx)).value.device);
+      if (err) throw new UserError(err);
       const v = await putBranchSetting(
         tx,
         TILL_DEVICE_GROUP,
