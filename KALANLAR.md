@@ -130,6 +130,17 @@ kopyası ve sabiti eş PR'la (K4) aynı gün güncellenmeli (testler yalnız ken
 karşılaştıran test yok). Kasanın payı K1–K3 (alanı yalnız TRY dışı profilde göndermek, iki yeni kodu `wrong_branch` gibi
 bekletmek, `kind: mobil`) bundan sonra.
 
+**Para birimine hazır olmayan ekranlar (P3, 9 Ara):** dal `para-hazir-ekranlar` (`kp8-gun-para-birimi`'nin ucundan, sürüm
+0.67.2; göç yok). Her panel ekranı tek kayıtta üç sınıftan birinde (`src/lib/ekran-para.ts` `EKRAN_PARA_SINIFI`): parasız
+(17 ekran, her şubede açık), para (42 ekran, para birimi Türk lirası olmayan şubede kapalı), hazır (bugün boş; P8, P10a,
+P10b dolduracak). Faturalar, Tedarikçiler, cari ve Ödemeler sınıftan bağımsız yabancı şubede kapalı (işletme geneli kayıt
+Türk lirası). KP-10'un düzeninin üstünde: menü, palet ve kayıt araması, alt menü, sekmeler, sayfa kapısı (`EkranKapisi`,
+`tipKapisi`), tutar yazan eylemler (`paraAcikOlmali`), Şube ayarları'nda deneme e-postası. Tuzla, Marina ve "Tümü"de değişiklik
+yok (KP-10 altını, para altın testleri). Testler `tests/ekran-para.test.ts` (sınıfsız sayfa, parasız ekranın simge düzeyinde
+içe aktarma ağacı taraması) ve `tests/ekran-para-db.test.ts`. Kapsam dışı ve açık: zil, asistan (P8), MCP, dışa aktarım
+(P6), "Tümü"nün yabancı şubeyi toplaması (P4), Karaoke'nin seans eylemleri ve firma geneli yazımlar (ürün, fiyat tabanı,
+Ayarlar) para kapısı olmadan (yalnız ekranları kapalı); docs/SUBE.md › Şube tipine göre ekranlar: para birimi.
+
 **KP-10 (9 Ara):** panelde dal `is-turu-ekranlari` (sürüm 0.67.0), `sube-tipi-sihirbazi`'nın (okanberk-dev/lafmaliyet#437)
 üstüne kurulu; yazıldı, incelendi, inceleme düzeltmeleri ve kalan küçük açıklar (yabancı kafede yemek kartı yok, "bu şubede
 kullanılmıyor" düğmeleri, yabancı şubede banka POS kartı, WhatsApp numarası alanı, komut paletinin kayıt araması) kapandı.

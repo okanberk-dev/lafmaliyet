@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.67.2 (9 Aralık 2026)
+
+- Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde, panelin o şubenin para biriminde henüz gösteremediği ekranlar (tutar gösteren ya da yazan her ekran; ayrıca Faturalar, Tedarikçiler ve Ödemeler) o şube seçiliyken kapalı gelecek: menüde görünmeyecek, adresiyle açılırsa "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" diyecek ve Türkiye şubelerine geçiş düğmeleri verecek; o şubeye tutar da yazılamayacak. Vardiya, kontrol listeleri, personel belgeleri, kullanıcılar ve şube ayarları gibi tutarsız ekranlar açık kalacak. Tuzla, Marina ve "Tümü" görünümünde hiçbir şey değişmedi.
+
 ## 0.67.1 (9 Aralık 2026)
 
 - Başka para birimiyle çalışan bir şubenin kasası gün sonunu gönderdiğinde panel o günü, o para birimini göstermeye hazır olana dek almıyor; gün kaybolmuyor, kasada bekliyor ve panel hazır olunca kendiliğinden gidiyor. Kasa yanlış para birimiyle gönderirse gün yazılmıyor, Ayarlar'daki kasa kartında nedeni görünüyor. M-Pesa gibi mobil para ödemeleri gün sonunda kendi türüyle saklanıyor. Para kaydı olan şubenin ülkesi ve para birimi artık değiştirilemiyor. Tuzla ve Marina'da hiçbir şey değişmedi.
