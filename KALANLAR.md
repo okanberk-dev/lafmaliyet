@@ -109,10 +109,11 @@ geçerli)" ve `lib/asilpos/status.ts`. Sahibe sorulacak kaldırılabilecekler §
 
 **Kenya perakende (Madame Coco), 8 Ara akşamı:** plan kasa deposunda `docs/09-KENYA-PERAKENDE.md` (okanberk-dev/lafpos#309).
 Panelde dal `sube-tipi-sihirbazi` (şube tipi, şube profili, Yeni şube sihirbazı; sürüm 0.66.0; göç 0127:
-`lm_yedek_prova`'da **DENENMEDİ**, birleşmeden önce prova gerekir; PR henüz açılmadı). Kasada açık PR'lar: okanberk-dev/lafpos#310
-(kart başka POS'tan) ve şube profili dalı (`sube-profili`). Sırada: panelde iş türüne göre ekranlar ve örtük Tuzla bağı
-(KP-10), para birimine göre gösterim (KP-9). Sahipte: PR açıklamalarındaki araç satırını silmek (iz denetimi), göç provası,
+`lm_yedek_prova`'da **DENENMEDİ**, birleşmeden önce prova gerekir; PR okanberk-dev/lafmaliyet#437). Kasada açık PR'lar: okanberk-dev/lafpos#310
+(kart başka POS'tan) ve şube profili dalı (`sube-profili`). Panelde iş türüne göre ekranlar ve örtük Tuzla bağı
+(KP-10) yazıldı (aşağıda); sırada para birimine göre gösterim (KP-9). Sahipte: PR açıklamalarındaki araç satırını silmek (iz denetimi), göç provası,
 birleştirme.
+
 **KP-10 (9 Ara):** panelde dal `is-turu-ekranlari` (sürüm 0.67.0), `sube-tipi-sihirbazi`'nın (okanberk-dev/lafmaliyet#437)
 üstüne kurulu; yazıldı, incelendi, inceleme düzeltmeleri ve kalan küçük açıklar (yabancı kafede yemek kartı yok, "bu şubede
 kullanılmıyor" düğmeleri, yabancı şubede banka POS kartı, WhatsApp numarası alanı, komut paletinin kayıt araması) kapandı.
