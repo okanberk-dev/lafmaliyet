@@ -156,9 +156,8 @@ okur (`src/server/branch-scope.ts`): "Tümü"de şubesiz kayıtlar ve Türk lira
 günler "Tümü"de Kenya'yı gösterir. Şube listesi üstünden toplayanlar `toplamaSubeleri()` / `kapsamKasalari()`'ndan
 (`src/lib/branches.ts`). Şube seçicide yabancı şube ayrı grupta ("Kenya şilini › Nairobi · KES"); yokken çizim aynı.
 Yabancı şube yokken SQL aynı: taban dalla 762 veri sorgusu karşılaştırıldı, fark yalnız şube kütüğü okuması. Kenya
-altınlarından P4'ün satırları silindi; ortak yükleyicilerle haftalık özet ve dışa aktarım da düzeldi. Kalan satırlar (P6):
-MCP, asistan (araçlar, işlem önizlemeleri, stok), muhasebe paketi, sabah özetinin önizlemesi ve gönderimi; kaynakta
-`// para-kapsamı: P6 (…)` işaretli. Ad eşlemesindeki satır bağlama P7'nin (`actions/sales.ts` işaretli). "Tümü"nün sayım
+altınlarından P4'ün satırları silindi; ortak yükleyicilerle haftalık özet ve dışa aktarım da düzeldi. Kalan satırları P6
+kapattı (aşağıda). Ad eşlemesindeki satır bağlama P7'nin (`actions/sales.ts` işaretli). "Tümü"nün sayım
 listesi ana para biriminin; ay sonu sayım bildirimi ve şubeye bağlı alıcının satırı bütün kasalarla (yabancı şube kendi
 bildirimini alır, alıcı eşlemesi bozulmaz).
 Testler: `tests/para-kapsami.test.ts` (kaynak taraması ve saf kurallar), `tests/para-kapsami-db.test.ts`,
@@ -178,6 +177,19 @@ gerçek sunucuda kütük okuması hiçbir sayfada artmadı, hepsinde azaldı; ey
 eklemez. Hazır ekran kuralı taramada (`hazirEkranBulgulari`: tl ailesi, "₺" / " TL" ve Türk lirasına sabit biçim, ör.
 yardımcının `= ANA_PARA_BICIMI` varsayılanı; örnek ağaçla sınanır); ortak yardımcının biçim parametresi zorunlu. Adımlar
 docs/PARA-BICIMI.md. Testler `tests/para-bicimi.test.ts`, `tests/para-bicimi-db.test.ts`.
+
+**Ekran dışı çıktılarda para birimi (P6, 9 Ara):** dal `tumu-eposta-asistan-mcp` (`para-bicimi-temel`'in ucundan, sürüm
+0.68.2; göç yok; itilmedi, PR yok). Ekranların P3 kaydının karşılığı `src/lib/cikti-para.ts`: her e-posta, Claude bağlantısının,
+panel ve sesli asistanın aracı, işlem kartı, belge döndüren uç ve gönderen dosya `parasiz` / `para` / `hazir`; tek okuma
+noktası `yabanciKapsamKapali(çıktı, kapsam, şubeler)` (P8 ve P10 bir çıktıyı açarken kaydını `hazir` yapar). "Tümü" ve
+işletme geneli çıktılar `toplamaSubeleri` / `paraBranchWhere` ile; yabancı şubenin kapsamında tutar taşıyan çıktı kapalı
+metni verir (MCP ve asistan `{ kapsam, kapali }`, işlem kartı ToolInputError, dışa aktarım ve muhasebe paketi 409 düz
+metin). Sabah özetinin alıcı grupları ana para birimindeki kasalarla; yabancı şubeye bağlı alıcı bildirim günlüğüne
+"Atlandı" satırıyla yazılır (günde bir, `para-atlandi:<gün>:<adres>`), Hatırlatıcılar'daki satırda not. Kenya altınlarının
+iki listesi boş (vardiyanın "Tümü"de Nairobi'yi göstermesi para dışı ve doğru: `parasiz` yoluyla denetlenir); kaynakta
+`para-kapsamı: P6` kalmadı. Yabancı şube yokken SQL taban dalla aynı (katalog, 12.529 sorgu küme olarak). Testler
+`tests/cikti-para.test.ts`, `tests/para-cikti-db.test.ts`; docs/SUBE.md › Ekran dışı çıktılar, docs/BILDIRIMLER.md ›
+Başka para birimli şubenin alıcısı.
 
 **KP-10 (9 Ara):** panelde dal `is-turu-ekranlari` (sürüm 0.67.0), `sube-tipi-sihirbazi`'nın (okanberk-dev/lafmaliyet#437)
 üstüne kurulu; yazıldı, incelendi, inceleme düzeltmeleri ve kalan küçük açıklar (yabancı kafede yemek kartı yok, "bu şubede

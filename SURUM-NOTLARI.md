@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.68.2 (9 Aralık 2026)
+
+- Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde sabah ve haftalık özet, asistan, Claude bağlantısı, dışa aktarım ve muhasebe paketi farklı para birimlerini toplamayacak; "Tümü" yalnız Türk lirasıyla çalışan şubeleri gösterecek. O şubenin özetleri ve dosyaları kendi para biriminde verilene dek kapalı olacak: asistan ve Claude "bu şube başka para birimiyle çalışıyor" diyecek, hiçbir tutar yazmayacak. O şubeye bağlı bildirim adresine sabah özeti gitmeyecek, ama adres sessizce düşmeyecek: Son gönderimler'de ve adresin satırında nedeniyle görünecek. Tuzla, Marina ve "Tümü"de hiçbir şey değişmedi.
+
 ## 0.68.1 (9 Aralık 2026)
 
 - Bugün görünen bir değişiklik yok: panel, tutarları her şubenin kendi para biriminde gösterebilmek için gereken altyapıyı aldı (Kenya şubesinde tutarlar "5.260 KES" diye yazılacak; para birimi bilinmeyen yerde tutar yerine "—" çıkacak, yanlışlıkla "₺" yazılmayacak). Ekranlar bu altyapıya sonraki sürümlerde tek tek geçecek. Tuzla, Marina ve "Tümü"de hiçbir şey değişmedi.
