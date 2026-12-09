@@ -165,6 +165,7 @@ test("düzenle penceresi (gerçek çizim): her kalem kendi değerlerini gösteri
     note,
     amount,
     monthly: amount,
+    stopaj: 0,
     history: [{ fromMonth: null, versionId: null, period: "aylik" as const, amount }],
   });
   const A = row(1, "Kalem Alfa", 1111, "not alfa");
