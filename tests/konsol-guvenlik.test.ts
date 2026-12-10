@@ -66,6 +66,7 @@ test("kilit: kademe yalnız asıl yöneticide, sayaç ve e-posta sınırı verit
   assert.match(u, /if \(!isEmailConfigured\(\)\) return;/, "anahtar yoksa sessizce geçer");
   assert.match(u, /lockMailAt/);
   assert.match(u, /after\(/, "e-posta girişi bekletmez");
+  assert.match(u, /dateTimeTR\(i\.at\)\.replace\(\/\\u00a0\/g, " "\)/, "tarihteki bölünmez boşluk düz boşluğa çevrilir (yeni cihaz e-postası gibi)");
 });
 
 // ---------------------------------------------------------------- F2

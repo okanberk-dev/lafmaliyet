@@ -54,7 +54,7 @@ async function kilitEpostasiGonder(user: { id: number; name: string; email: stri
 export function renderKilitUyarisi(i: { name: string; where: string; sure: string; seri: number; at: Date; base: string }) {
   const subject = "Hesabınız hatalı girişler yüzünden kilitlendi";
   const link = `${i.base}/panel/hesap`;
-  const when = dateTimeTR(i.at).replace(/ /g, " ");
+  const when = dateTimeTR(i.at).replace(/\u00a0/g, " ");
   const first = i.name.trim().split(/\s+/)[0] || "Merhaba";
   const lead = `${first}, ${when} itibarıyla Asil yönetim panelindeki hesabınıza art arda hatalı giriş denendi (${i.where}). Hesap ${i.sure} kilitlendi${i.seri > 1 ? `; bu, art arda ${i.seri}. kilit` : ""}.`;
   const advice =
