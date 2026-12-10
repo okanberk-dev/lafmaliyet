@@ -7,9 +7,8 @@ import { SectionTabs } from "@/components/panel/section-tabs";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
 import { costBranchFormDefault } from "@/lib/branches";
-import { fixedMonthly, shiftMonth } from "@/lib/calc/engine";
+import { rentStopajOf, shiftMonth } from "@/lib/calc/engine";
 import { breakEvenOf } from "@/lib/calc/insights";
-import { FIXED_SECTIONS } from "@/lib/constants";
 import { monthLabel } from "@/lib/format";
 import { investmentBranchLabel, investmentTotals } from "@/lib/investments";
 import { fixedExpenseDeleteBlockers } from "@/server/actions/costs";
@@ -20,7 +19,8 @@ import { loadInvestments } from "@/server/data/investments";
 import type { SubeTipi } from "@/lib/sube-tipi";
 import { seciliSubeTipi } from "@/server/ekran-tipi";
 
-import { FixedExpensesClient, FixedSummary, InvestmentsClient, type FixedBranches, type FixedRow, type SectionTotal } from "./expenses-client";
+import { FixedExpensesClient, FixedSummary, InvestmentsClient, type FixedBranches, type FixedRow } from "./expenses-client";
+import { fixedSectionTotals } from "./section-totals";
 import { choiceMonths, closedDataMonths } from "./history-text";
 
 export const metadata: Metadata = { title: "Sabit giderler" };
@@ -77,11 +77,8 @@ async function ExpensesContent() {
   // Bu ayın kalemleri ve tutarları (bitmiş / başlamamış kalemler toplama girmez). Şube seçiliyken işletme geneli kalemler
   // toplama ve başabaşa girmez (sahibin kararı 4; model.fixedOwnInMonth), özette bilgi olarak yazılır
   const own = model.fixedOwnInMonth(cur);
-  const bySection: SectionTotal[] = FIXED_SECTIONS.map((sec) => ({
-    key: sec.key,
-    label: sec.label,
-    total: own.filter((f) => f.section === sec.key).reduce((a, f) => a + fixedMonthly(f, st), 0) + (sec.key === "personel" ? model.personnel.total : 0),
-  }));
+  // Bölüm kartları kira stopajını da sayar: toplamları sayfanın başındaki aylık sabit giderle aynı (section-totals.ts)
+  const bySection = fixedSectionTotals(own, st, cur, model.personnel.total);
   // Başabaş Genel bakış ve Analiz'le aynı kuraldan (breakEvenOf, denetim E-59): her ay girilen harcamalar dahil, son
   // kapanmış online ayın brüt kârı düşülmüş
   const be = breakEvenOf(model, cur);
@@ -112,6 +109,7 @@ async function ExpensesContent() {
     taxWithholding: f.taxWithholding ?? null,
     prorate: f.prorate !== false,
     monthly: f.monthly,
+    stopaj: rentStopajOf(f, cur),
     startMonth: f.startMonth ?? null,
     endMonth: f.endMonth ?? null,
     status: f.status,

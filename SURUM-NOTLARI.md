@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.68.2 (9 Aralık 2026)
+
+- Sabit giderler'de kira stopajı artık kira kaleminin altında yazıyor ("+ stopaj 20.000 ₺") ve bölüm kartlarıyla listenin toplamına giriyor. Önce sayfanın başındaki aylık toplam stopajı sayıyor, kartlar ve liste saymıyordu; Tuzla'da başlık 325.669 ₺, liste 305.669 ₺ görünüyordu. Şimdi üçü de aynı. Gelir-gider ve kâr hesabı değişmedi.
+
 ## 0.68.1 (9 Aralık 2026)
 
 - Bugün görünen bir değişiklik yok: panel, tutarları her şubenin kendi para biriminde gösterebilmek için gereken altyapıyı aldı (Kenya şubesinde tutarlar "5.260 KES" diye yazılacak; para birimi bilinmeyen yerde tutar yerine "—" çıkacak, yanlışlıkla "₺" yazılmayacak). Ekranlar bu altyapıya sonraki sürümlerde tek tek geçecek. Tuzla, Marina ve "Tümü"de hiçbir şey değişmedi.
