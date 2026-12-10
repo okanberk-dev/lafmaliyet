@@ -9,8 +9,7 @@ import { awaitingUntil } from "@/lib/site-orders/follow";
 import { siteErrorFor } from "@/lib/staff-errors";
 import { kontrolOutcome } from "@/lib/job-health";
 import { getCurrentUser } from "@/server/auth/dal";
-import { currentBranchScope } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { currentBranchScope, currentBranches } from "@/server/branch-scope";
 import { pendingKaraokeAsks } from "@/server/data/karaoke-requests";
 import { getDb } from "@/server/db";
 import { loadDueReminders, remindersMarker } from "@/server/data/user-reminders";
@@ -46,7 +45,8 @@ export async function GET(request: NextRequest) {
   const me = await getCurrentUser();
   if (!me) return Response.json({ error: "Giriş gerekli" }, { status: 401, headers });
   const today = todayTR();
-  const [karaoke, marker, orders] = await Promise.all([readKaraokeLive(), remindersMarker(me.id), ordersVersion()]);
+  // Şube kapsamı ve kütük de aynı turda (kütük kapsamın belleğinden: istekte bir kez okunur)
+  const [karaoke, marker, orders, scope, branchRows] = await Promise.all([readKaraokeLive(), remindersMarker(me.id), ordersVersion(), currentBranchScope(), currentBranches()]);
   const linked = Boolean(karaokeSecret());
   if (linked && needsCatchUp(karaoke.sync, Date.now())) {
     after(async () => {
@@ -112,7 +112,6 @@ export async function GET(request: NextRequest) {
   // yalnız seçili kapsamda açıksa gelir (şubesine kilitli personelde hep kendi şubesi; "Tümü"de herhangi bir şubede açıksa).
   // Kapalıysa oturum, silme isteği, sipariş ve çağrı gitmez (misafir adı, alarm, zil). Üç işaret ETag'te: seçim, kişinin
   // şubesi ya da şubenin özelliği değişince eski yanıt 304 ile onaylanmaz
-  const [scope, branchRows] = await Promise.all([currentBranchScope(), listBranches()]);
   // Saha verisi yalnız ekranı açabilene (docs/ROLLER.md): Karaoke'yi ya da Siparişler'i açamayan role canlı
   // uç da oturum, silme isteği, sipariş ve çağrı vermez (yanıt 200, listeler boş: kabuk bağlantı hatası göstermez).
   // Müdürde kapsam şubesine kilitli (seçici çerezi yok sayılır)
