@@ -271,6 +271,46 @@ ekranda aynı simgeyle durur (adları farklı); sahip ayırt etmek isterse panel
 ajan girmez). Durum e-postası Gmail bağlantısı olmadan gönderilemiyor. Oturuma bağlı kurulu görevler oturum kapanınca ölür,
 halef yeniden kurar.
 
+## Kenya perakende (Madame Coco): ana dalda olanlar ve kalanlar (10 Aralık 2026)
+
+Plan ve görev tanımları kasa deposunda: `docs/09-KENYA-PERAKENDE.md` (§4 görevler, §5.1 panelde para birimi sırası,
+Durum tablosu); kasanın kalanları orada `docs/KALANLAR.md` › "Kenya perakende". Bu bölüm yalnız panelin "ne ana dalda, ne
+kaldı" kaydıdır; ayrıntılar yukarıda §1'in Kenya kayıtlarında ve `docs/SUBE.md`, `docs/PARA-BICIMI.md`, `docs/ASILPOS.md`'de.
+
+**Ana dalda (merge commit ile; Tuzla, Marina ve "Tümü" çıktıları sabitleyen testlerle aynı):**
+
+| PR | İş | Sürüm |
+| --- | --- | --- |
+| #437 | Şubeye ülke, para birimi, iş türü; profil yanıtları; Yeni şube sihirbazı; sahiplik (KP-2, KP-3, KP-42 … KP-44; göç 0127); P0 açılış kapısı | 0.66.0 |
+| #438 | İş türüne göre ekranlar, örtük Tuzla bağı (KP-10) | 0.67.0 |
+| #439 | P1: Tuzla ve Marina çıktılarını sabitleyen testler; "Kenya şubesi var" ölçümü | test |
+| #440 | P2: gün yükünde para birimi ve mobil para, kabul kapısı, para birimi kilidi, hesap sözleşmesi | 0.67.1 |
+| #441 | P3: dönüşmemiş para ekranları yabancı para birimli şubede kapalı | 0.67.2 |
+| #442 | P4: "Tümü" yalnız ana para birimini toplar; seçicide ayrı grup | 0.68.0 |
+| #443 | P5: para biçimleyicisinin temeli (`paraBicimi`, `seciliPara`, `SayfaParasi`, `useParaBicimi`) | 0.68.1 |
+| #445 | P6: ekran dışı çıktılar (özet e-postaları, asistan, MCP, dışa aktarım, muhasebe paketi) farklı para birimlerini toplamaz | 0.69.1 |
+
+**İki kapı hâlâ kapalı (kod sabiti, ikisi de `["TRY"]`):** `SUBE_ACILABILIR_PARA_BIRIMLERI` (yabancı para birimli şube
+açılamaz; sihirbazda Kenya "Yakında") ve `GUN_KABUL_PARA_BIRIMLERI` (o şubenin günü kabul edilmez; kasa günü bekletir).
+İlki P9'da, ikincisi P12'de açılır.
+
+**Kalanlar, sırayla (her biri ayrı dal ve PR):**
+
+1. **P7 ad eşlemesinin şube ayrımı:** ad eşlemesi ve "adı hatırla" bugün küresel; Kenya satırı Türkiye ürününe bağlanabilir.
+   Kaynakta `actions/sales.ts` işaretli. P12'nin koşulu.
+2. **P8:** Bugün, Kasa raporu (mobil ödeme ayrı satır), gün sonu e-postası, zil ve asistanın tutar metinleri şubenin para
+   biriminde (`src/lib/ekran-para.ts` ve `src/lib/cikti-para.ts` kayıtları "hazir" yapılarak; kılavuz `docs/PARA-BICIMI.md`).
+3. **P9:** açılış kapısına KES (koşul: P3, P4, P6 yayında; kasada K1, K2 yayında: ikisi de yayında).
+4. **P10a, P10b:** Genel bakış, Satışlar, Gelir-gider; Giderler, Harcamalar, Zayi, Raporlar. **P11:** yabancı şubede KDV
+   hariç ciro ve kâr. **P12:** para sızıntısı taraması CI'da, sonra kabul kapısına KES.
+5. **KP-51** (yurt dışı şubede fatura ve muhasebe bağlantısı isteğe bağlı; P9'dan önce) ve **KP-47** (barkod okuyucu
+   bileşeni) araya alınabilir. **Perakende kataloğu** KP-20'den başlar (KP-20b, KP-21, KP-23); **mağaza stoğu** (Dalga 2b:
+   KP-45 … KP-56) KP-20'den sonra.
+
+**Bilinen küçük açıklar:** şube seçici başka sekmede değişince gezinmede eski değerini gösterir (para biçimini
+etkilemez); adreslerin hepsi öbür şubeye bağlıyken sabah işi "kısmen" sayılır; zil eyleminde şube seçimi kütüğü her
+çağrıda okur (eski davranış); yurt dışı şubenin çalışanı Türkiye'nin SGK oranlarıyla hesaplanır (ülkeye göre bordro ayrı iş).
+
 ## 2. Kurallar (sahibin)
 
 **Dal, PR, birleştirme**
