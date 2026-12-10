@@ -15,8 +15,10 @@ import { ESKI_ENV_ONEKI, ESKI_INDIR_YOLU, ESKI_KURULUM_YOLU, KANAL_ALANI } from 
 import { config, proxy } from "../src/proxy";
 import {
   isYonetimHost,
+  KONSOL_LISANS_YOLU,
   KONSOL_SEKMELERI,
   KONSOL_SUBE_YOLU,
+  KONSOL_SUBELER_YOLU,
   KONSOL_YENI_SUBE_YOLU,
   konsolSubeYolu,
   konsolYolu,
@@ -180,27 +182,30 @@ test("bağlantılar APP_URL'den (isteğin adresinden değil); Merkez Uzaktan'ın
   assert.match(read("src/app/giris/login-form.tsx"), /params\.get\("parola"\) === "unuttum" \? "forgot" : "login"/);
 });
 
-test("kabuk ve sekmeler: panelin kabuğu yok, noindex, üç sekme, her sayfa requireYonetim ister, metinler sabit", () => {
+test("kabuk ve bölümler: panelin kabuğu yok, noindex, dört bölüm (Genel durum giriş), her sayfa requireYonetim ister, metinler sabit", () => {
   assert.deepEqual(
     KONSOL_SEKMELERI.map((s) => [s.href, s.label]),
     [
-      ["/yonetim", "Şubeler ve kasalar"],
+      ["/yonetim", "Genel durum"],
+      ["/yonetim/subeler", "Şubeler ve kasalar"],
       ["/yonetim/yoneticiler", "Yöneticiler"],
       ["/yonetim/lisans", "Lisans ve güncelleme"],
     ],
   );
+  assert.equal(KONSOL_SUBELER_YOLU, "/yonetim/subeler");
+  assert.equal(KONSOL_LISANS_YOLU, "/yonetim/lisans");
   const layout = read("src/app/yonetim/(konsol)/layout.tsx");
   assert.ok(layout.includes("Yönetim konsolu") && layout.includes("Asil yönetim paneline git") && layout.includes("Çıkış"));
   assert.match(layout, /robots: \{ index: false, follow: false \}/);
   assert.match(layout, /action=\{yonetimCikisAction\}/);
   assert.ok(!layout.includes("@/components/panel/"), "panelin kabuğundan bileşen yok");
   assert.match(read("src/app/yonetim/giris/page.tsx"), /robots: \{ index: false, follow: false \}/);
-  for (const f of ["src/app/yonetim/(konsol)/page.tsx", "src/app/yonetim/(konsol)/lisans/page.tsx", "src/app/yonetim/(konsol)/sube/[id]/page.tsx", "src/app/yonetim/(konsol)/yeni-sube/page.tsx"]) {
+  for (const f of ["src/app/yonetim/(konsol)/page.tsx", "src/app/yonetim/(konsol)/subeler/page.tsx", "src/app/yonetim/(konsol)/lisans/page.tsx", "src/app/yonetim/(konsol)/sube/[id]/page.tsx", "src/app/yonetim/(konsol)/yeni-sube/page.tsx"]) {
     assert.match(read(f), /await requireYonetim\(\);/, f);
   }
   assert.match(read("src/app/yonetim/(konsol)/yoneticiler/page.tsx"), /const me = await requireYonetim\(\);/);
   // Şubeler ve kasalar: Şube ekleme bileşeni, verisi ve eylemleri yalnız konsolda (K-C: ladmin'deki eski adres yönlenir)
-  const konsolAna = read("src/app/yonetim/(konsol)/page.tsx");
+  const konsolAna = read("src/app/yonetim/(konsol)/subeler/page.tsx");
   assert.ok(konsolAna.includes('from "@/components/sube-ekleme/sube-ekleme-client"'));
   assert.ok(konsolAna.includes("await subeEklemeVerisi()"));
   assert.match(konsolAna, /createAction=\{createBranch\}\s*installAction=\{sendBranchInstall\}\s*staffAction=\{saveBranchStaff\}\s*releaseAction=\{releaseBranchTill\}/);
@@ -208,7 +213,7 @@ test("kabuk ve sekmeler: panelin kabuğu yok, noindex, üç sekme, her sayfa req
     const t = read(f);
     assert.ok(!t.includes("sube-ekleme-client") && !t.includes("subeEklemeVerisi") && !t.includes("createBranch"), f);
   }
-  const konsolSayfasi = read("src/app/yonetim/(konsol)/page.tsx") + read("src/components/sube-ekleme/sube-ekleme-client.tsx");
+  const konsolSayfasi = read("src/app/yonetim/(konsol)/subeler/page.tsx") + read("src/components/sube-ekleme/sube-ekleme-client.tsx");
   assert.ok(!/["'`>][^"'`<]*(?:ladmin|Asil yönetim paneli) › Şube ekleme/.test(konsolSayfasi), "konsolun metinleri Asil yönetim paneli › Şube ekleme demez");
   assert.equal(LISANS_ACIKLAMA, "Lisans, dükkânlar ve güncelleme gönderme AsilPOS Merkez'de; AsilPOS Uzaktan'daki üye girişinizle girilir, Asil yönetim paneli parolasıyla değil.");
   // Konsolun giriş kartı: sabit iki cümle
@@ -226,6 +231,10 @@ test("kabuk ve sekmeler: panelin kabuğu yok, noindex, üç sekme, her sayfa req
     "src/app/yonetim/(konsol)/layout.tsx",
     "src/app/yonetim/(konsol)/sekmeler.tsx",
     "src/app/yonetim/(konsol)/page.tsx",
+    "src/app/yonetim/(konsol)/genel-durum.tsx",
+    "src/app/yonetim/(konsol)/kabuk.tsx",
+    "src/app/yonetim/(konsol)/subeler/page.tsx",
+    "src/lib/konsol-durum.ts",
     "src/app/yonetim/(konsol)/lisans/page.tsx",
     "src/app/yonetim/(konsol)/sube/[id]/page.tsx",
     "src/app/yonetim/(konsol)/sube/[id]/sube-islemleri.tsx",
@@ -245,20 +254,26 @@ test("kabuk ve sekmeler: panelin kabuğu yok, noindex, üç sekme, her sayfa req
 });
 
 test("şube işlemleri konsolda: şube satırından işlem sayfasına; var olan eylemler ve ladmin'in bileşenleri; metin ladmin'e göndermez", () => {
-  // Adres ve sekme: işlem sayfasında Şubeler ve kasalar seçili kalır
+  // Adres ve bölüm: işlem sayfasında Şubeler ve kasalar seçili kalır; Genel durum yalnız kendi adresinde
   assert.equal(KONSOL_SUBE_YOLU, "/yonetim/sube");
   assert.equal(konsolSubeYolu("marina"), "/yonetim/sube/marina");
   assert.equal(sekmeAcik("/yonetim", "/yonetim"), true);
-  assert.equal(sekmeAcik("/yonetim", "/yonetim/sube/marina"), true);
+  assert.equal(sekmeAcik("/yonetim/subeler", "/yonetim/subeler"), true);
+  assert.equal(sekmeAcik("/yonetim/subeler", "/yonetim/sube/marina"), true);
+  assert.equal(sekmeAcik("/yonetim", "/yonetim/sube/marina"), false);
   assert.equal(sekmeAcik("/yonetim/lisans", "/yonetim/sube/marina"), false);
   assert.equal(sekmeAcik("/yonetim", "/yonetim/lisans"), false);
-  assert.equal(sekmeAcik("/yonetim", "/yonetim/subex"), false);
+  assert.equal(sekmeAcik("/yonetim", "/yonetim/subeler"), false);
+  assert.equal(sekmeAcik("/yonetim/subeler", "/yonetim/subex"), false);
+  assert.deepEqual(konsolYolu("/yonetim/subeler"), { tur: "gec" }, "konsol adresinde açık");
   assert.deepEqual(konsolYolu("/yonetim/sube/marina"), { tur: "gec" }, "konsol adresinde açık");
   assert.match(read("src/app/yonetim/(konsol)/sekmeler.tsx"), /const acik = yol !== null && sekmeAcik\(s\.href, yol\);/);
   // Dinamik yolda usePathname ön çizimde bilinmez (Next 16): sekmeler kabukta Suspense içinde, yedeği seçimsiz aynı liste
   assert.match(read("src/app/yonetim/(konsol)/layout.tsx"), /<Suspense fallback=\{<KonsolSekmeleriYedek \/>\}>\s*<KonsolSekmeleri \/>\s*<\/Suspense>/);
+  // Ray: seçili bölüm aria-current ile söylenir (renk tek başına anlam taşımaz)
+  assert.match(read("src/app/yonetim/(konsol)/sekmeler.tsx"), /aria-current=\{acik \? "page" : undefined\}/);
   // Şubeler ve kasalar: bileşen yalnız konsolda (yer seçeneği kalktı); satırda "Şube işlemleri"; online kanallar da listede
-  const ana = read("src/app/yonetim/(konsol)/page.tsx");
+  const ana = read("src/app/yonetim/(konsol)/subeler/page.tsx");
   assert.match(ana, /releaseAction=\{releaseBranchTill\}\s*\/>/);
   assert.match(ana, /href=\{konsolSubeYolu\(b\.id\)\}/);
   const ekleme = read("src/components/sube-ekleme/sube-ekleme-client.tsx");
@@ -357,11 +372,12 @@ test("şube açma sihirbazı konsolda: /yonetim/yeni-sube, ana düğme oraya; k�
   // Adres /yonetim/sube/yeni değil: "yeni" geçerli bir şube kimliği (işlem sayfasını gölgelerdi)
   assert.equal(KONSOL_YENI_SUBE_YOLU, "/yonetim/yeni-sube");
   assert.ok(!existsSync(join(ROOT, "src/app/yonetim/(konsol)/sube/yeni")));
-  assert.equal(sekmeAcik("/yonetim", "/yonetim/yeni-sube"), true, "Şubeler ve kasalar seçili kalır");
+  assert.equal(sekmeAcik("/yonetim/subeler", "/yonetim/yeni-sube"), true, "Şubeler ve kasalar seçili kalır");
+  assert.equal(sekmeAcik("/yonetim", "/yonetim/yeni-sube"), false);
   assert.equal(sekmeAcik("/yonetim/yoneticiler", "/yonetim/yeni-sube"), false);
   assert.deepEqual(konsolYolu("/yonetim/yeni-sube"), { tur: "gec" }, "konsol adresinde açık");
   // Şubeler ve kasalar: ana eylem sihirbaz; kısa form "Hızlı ekle" ve ikincil düğme (sayfada tek ana eylem)
-  const ana = read("src/app/yonetim/(konsol)/page.tsx");
+  const ana = read("src/app/yonetim/(konsol)/subeler/page.tsx");
   assert.match(ana, /<ButtonLink href=\{KONSOL_YENI_SUBE_YOLU\} variant="primary"[^>]*>\s*<Plus [^>]*\/> Yeni şube\s*<\/ButtonLink>/);
   const ekleme = read("src/components/sube-ekleme/sube-ekleme-client.tsx");
   assert.ok(ekleme.includes('title="Hızlı ekle"'));

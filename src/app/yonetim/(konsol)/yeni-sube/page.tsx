@@ -6,7 +6,7 @@ import { SubeSihirbazi } from "@/components/sube-sihirbazi/sube-sihirbazi";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { anaAdminEmail } from "@/lib/asil-yonetici";
-import { YONETIM_YOLU } from "@/lib/yonetim-host";
+import { KONSOL_SUBELER_YOLU } from "@/lib/yonetim-host";
 import { createBranch } from "@/server/actions/branches";
 import { requireYonetim } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
@@ -23,12 +23,12 @@ export default function YeniSubePage() {
   return (
     <>
       <div className="mb-4">
-        <ButtonLink href={YONETIM_YOLU} variant="ghost" size="sm">
+        <ButtonLink href={KONSOL_SUBELER_YOLU} variant="ghost" size="sm" className="-ml-3.5">
           <ArrowLeft className="size-3.5" aria-hidden /> Şubeler ve kasalar
         </ButtonLink>
       </div>
       <div className="mb-6">
-        <h1 className="text-xl font-semibold tracking-tight text-ink">Yeni şube</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">Yeni şube</h1>
         <p className="mt-1 max-w-[60ch] text-sm leading-6 text-ink-mute">Yedi kısa adımda şubeyi açın: tipini seçin, ülkesini ve dilini, fişini, özelliklerini ve kasasını ayarlayın.</p>
       </div>
       <Suspense fallback={<PageSkeleton rows={4} />}>
