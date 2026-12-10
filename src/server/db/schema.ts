@@ -94,6 +94,13 @@ export const users = pgTable(
     recoveryCodes: jsonb("recovery_codes").$type<string[]>(),
     failedLogins: integer("failed_logins").notNull().default(0),
     lockedUntil: timestamp("locked_until", { withTimezone: true }),
+    /**
+     * Asıl yöneticinin art arda kilit sayısı (kademeli kilit; src/lib/giris-kilidi.ts). Yalnız locked_until son
+     * KILIT_SERI_SAAT saat içindeyse geçerli; başarılı giriş kilidi boşaltınca seri de düşer. Geçici: yedeğe girmez
+     */
+    lockStreak: integer("lock_streak").notNull().default(0),
+    /** Asıl yöneticiye en son kilit e-postasının gittiği an (saatte en çok bir e-posta; geçici, yedeğe girmez) */
+    lockMailAt: timestamp("lock_mail_at", { withTimezone: true }),
     /** Parola, iki adımlı doğrulama ya da yetki değişince artar; eski oturumlar geçersiz olur */
     sessionVersion: integer("session_version").notNull().default(1),
     /**

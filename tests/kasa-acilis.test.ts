@@ -199,8 +199,8 @@ test("kaynak: giriş panelin korumalarını (ortak modül) kullanır, çerez ve 
   const acilis = read("src/server/asilpos/acilis.ts");
   assert.match(acilis, /from "@\/server\/auth\/giris-korumalari"/);
   const giris = fnBody("src/server/asilpos/acilis.ts", "acilisGiris");
-  for (const s of ["loginIp.hit(input.ip)", "ghostAttempt(eposta, parola)", "charge(user.id, null)", "verifyPassword(parola, user.passwordHash)", "secondFactorOk(user, kod", "padTo(started)"]) assert.ok(giris.includes(s), s);
-  assert.ok(giris.indexOf("verifyPassword(") < giris.indexOf("isAnaAdmin(user)"), "403 parola doğrulandıktan sonra");
+  for (const s of ["loginIp.hit(input.ip)", "ghostAttempt(eposta, parola)", "charge(user.id, null, isAnaAdmin(user))", "verifyPassword(parola, user.passwordHash)", "secondFactorOk(user, kod", "padTo(started)"]) assert.ok(giris.includes(s), s);
+  assert.ok(giris.indexOf("verifyPassword(") < giris.indexOf("if (!isAnaAdmin(user))"), "403 parola doğrulandıktan sonra");
   assert.ok(giris.indexOf("verifyPassword(") < giris.indexOf("ikiAdim: true"), "parola yanlışken iki adımlı söylenmez");
   for (const no of ["startSession", "cookies(", "rememberDevice", "lastLoginAt"]) assert.ok(!acilis.includes(no), `${no} yok`);
   // Panelin girişi aynı modülden (davranış aynı; tests/giris-cihaz.test.ts)

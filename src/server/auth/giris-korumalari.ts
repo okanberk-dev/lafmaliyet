@@ -2,11 +2,13 @@ import "server-only";
 
 import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
 
+import { KILIT_KADEMELERI_DK, KILIT_SERI_SAAT, kalanSureMetni, kilitDakikasi, kilitSuresiMetni } from "@/lib/giris-kilidi";
 import { logActivity } from "@/server/actions/log";
 import { getDb, schema as s } from "@/server/db";
 import { open } from "@/server/secret-box";
 
 import { consumeRecoveryList, consumeTotpStep, DEVICE_MAX_FAILED, refundDeviceAttempt, reserveDeviceAttempt, type Reservation } from "./login-locks";
+import { kilitUyarisi } from "./kilit-uyarisi";
 import { hashPassword, verifyPassword } from "./password";
 import { createLimiter, createLockout } from "./rate-limit";
 import { isKnownDevice, type DeviceToken } from "./session";
@@ -23,7 +25,9 @@ import { consumeRecoveryCode, verifyTotp } from "./totp";
  * bellekte, sunucusuz örnek başına sayılır, ilk savunmadır; iki kilit veritabanındadır.
  * - Aynı IP'den 15 dakikada en fazla 20 deneme, bilinen cihazınki de. Başarılı giriş geri verilir: kafedeki ortak IP
  *   kapanmasın.
- * - Hesap kilidi: 5 denemede 15 dakika. Bilinen cihaza (bu tarayıcıdan güncel oturum sürümüyle girilmiş) uygulanmaz;
+ * - Hesap kilidi: 5 denemede 15 dakika; asıl yöneticide kilit tekrarlandıkça 1 saat, sonra 6 saat (kademe ve sayaç
+ *   veritabanında; src/lib/giris-kilidi.ts) ve kilit asıl yöneticiye e-postayla bildirilir (saatte en çok bir;
+ *   src/server/auth/kilit-uyarisi.ts). Bilinen cihaza (bu tarayıcıdan güncel oturum sürümüyle girilmiş) uygulanmaz;
  *   e-postayı bilen biri 5 yanlış parolayla sahibini panelden kapatamasın.
  * - Bilinen cihazın kendi payı (src/server/auth/login-locks.ts): cihaz + kişi başına 10 denemede 15 dakika. Bunu
  *   yalnızca o cihaz tüketebilir. Önceden bellekteydi ve kilidi yazılmazdı: ortak tablette biri sahibinin parolasını
@@ -61,9 +65,9 @@ const activeLock = (u: { lockedUntil: Date | null }) => (u.lockedUntil && u.lock
 /** Bu tarayıcı kişi için bilinen cihazsa (güncel oturum sürümüyle) cihazın kimliği (hata payının anahtarı), değilse null */
 export const knownDeviceId = (user: { id: number; sessionVersion: number }, device: DeviceToken | null) => (device && isKnownDevice(device, user) ? device.did : null);
 
+/** Kilidin sözü: bir saate kadar dakika, kademeli kilitte (asıl yönetici) saat */
 export function lockedMessage(until: Date) {
-  const min = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 60_000));
-  return `Çok fazla hatalı deneme. ${min} dakika sonra yeniden deneyin.`;
+  return `Çok fazla hatalı deneme. ${kalanSureMetni(until)} sonra yeniden deneyin.`;
 }
 
 /**
@@ -83,20 +87,38 @@ export async function ghostAttempt(email: string, password: string): Promise<{ e
  * sıfırlar ve 15 dakikalık kilidi başlatır, kendisi yine değerlendirilir; doğruysa completeLogin kilidi kaldırır.
  * Kilit bitince yeniden 5 hak. Sayaç hiçbir zaman kilitsiz 5'te kalmaz (yarıda kalan istek hesabı süresiz kilitlemez).
  */
-async function reserveAttempt(userId: number): Promise<Reservation> {
+async function reserveAttempt(userId: number, kademeli: boolean): Promise<Reservation> {
   const db = getDb();
+  const yeni = sql`${s.users.failedLogins} + 1 >= ${sql.raw(String(MAX_FAILED))}`;
   const [row] = await db
     .update(s.users)
     .set({
-      failedLogins: sql`CASE WHEN ${s.users.failedLogins} + 1 >= ${sql.raw(String(MAX_FAILED))} THEN 0 ELSE ${s.users.failedLogins} + 1 END`,
-      lockedUntil: sql`CASE WHEN ${s.users.failedLogins} + 1 >= ${sql.raw(String(MAX_FAILED))} THEN now() + interval '${sql.raw(String(LOCK_MINUTES))} minutes' ELSE ${s.users.lockedUntil} END`,
+      failedLogins: sql`CASE WHEN ${yeni} THEN 0 ELSE ${s.users.failedLogins} + 1 END`,
+      lockedUntil: sql`CASE WHEN ${yeni} THEN now() + ${kademeli ? kademeSuresi : sql.raw(`interval '${LOCK_MINUTES} minutes'`)} ELSE ${s.users.lockedUntil} END`,
+      ...(kademeli ? { lockStreak: sql`CASE WHEN ${yeni} THEN LEAST(${oncekiSeri} + 1, ${sql.raw(String(KILIT_KADEMELERI_DK.length))}) ELSE ${s.users.lockStreak} END` } : {}),
     })
     .where(and(eq(s.users.id, userId), or(isNull(s.users.lockedUntil), lte(s.users.lockedUntil, sql`now()`))))
-    .returning({ lockedUntil: s.users.lockedUntil });
-  if (row) return { ok: true, locked: activeLock(row) };
+    .returning({ lockedUntil: s.users.lockedUntil, lockStreak: s.users.lockStreak });
+  if (row) {
+    const locked = activeLock(row);
+    return { ok: true, locked, ...(locked && kademeli ? { seri: row.lockStreak } : {}) };
+  }
   const [cur] = await db.select({ lockedUntil: s.users.lockedUntil }).from(s.users).where(eq(s.users.id, userId)).limit(1);
   return { ok: false, until: (cur && activeLock(cur)) ?? new Date(Date.now() + LOCK_MS) };
 }
+
+/**
+ * Kademeli kilitte önceki kilitlerin sayısı: kilit alanı son KILIT_SERI_SAAT saat içinde bittiyse (ya da sürüyorsa)
+ * kayıtlı seri, değilse 0. Başarılı giriş ve kilidi açma alanı boşaltır, seri de düşer. UPDATE'in SET'i satırın eski
+ * hâlini okur
+ */
+const oncekiSeri = sql`(CASE WHEN ${s.users.lockedUntil} > now() - interval '${sql.raw(String(KILIT_SERI_SAAT))} hours' THEN ${s.users.lockStreak} ELSE 0 END)`;
+/** Bu kilidin süresi: önceki seriye göre kademe (15 dakika, 1 saat, 6 saat; src/lib/giris-kilidi.ts) */
+const kademeSuresi = sql`(CASE ${oncekiSeri} ${sql.raw(
+  KILIT_KADEMELERI_DK.slice(0, -1)
+    .map((dk, i) => `WHEN ${i} THEN interval '${dk} minutes'`)
+    .join(" "),
+)} ELSE interval '${sql.raw(String(KILIT_KADEMELERI_DK[KILIT_KADEMELERI_DK.length - 1]))} minutes' END)`;
 
 /**
  * reserveAttempt'in saydığı denemeyi geri verir (parola doğru, kod adımına geçiliyor). Sayaç bir azalır, sıfırlanmaz:
@@ -115,8 +137,12 @@ async function refundAttempt(userId: number) {
     .where(eq(s.users.id, userId));
 }
 
-/** Denemeyi doğrulamadan önce sayar: bilinen cihazda cihazın payından, değilse hesabın kilidinden (ikisi de veritabanında) */
-export const charge = (userId: number, deviceId: string | null): Promise<Reservation> => (deviceId ? reserveDeviceAttempt(getDb(), userId, deviceId) : reserveAttempt(userId));
+/**
+ * Denemeyi doğrulamadan önce sayar: bilinen cihazda cihazın payından, değilse hesabın kilidinden (ikisi de
+ * veritabanında). `kademeli`: asıl yöneticinin hesabı (isAnaAdmin); hesap kilidi tekrarlandıkça büyür
+ */
+export const charge = (userId: number, deviceId: string | null, kademeli = false): Promise<Reservation> =>
+  deviceId ? reserveDeviceAttempt(getDb(), userId, deviceId) : reserveAttempt(userId, kademeli);
 
 /** charge()'ın saydığı denemeyi geri verir */
 export async function refund(userId: number, deviceId: string | null) {
@@ -126,13 +152,17 @@ export async function refund(userId: number, deviceId: string | null) {
 
 /**
  * Kilit başladı: işlem geçmişine yazılır (sahibi kimin denediğini görsün). Bilinen cihazın kilidi de: yalnız o cihaz
- * kilitlenir ama ortak tablette sahibinin parolasını deneyen biri böyle görünür.
+ * kilitlenir ama ortak tablette sahibinin parolasını deneyen biri böyle görünür. `seri`: kademeli kilidin sırası
+ * (charge'ın döndürdüğü); verilmezse bugünkü 15 dakika. Asıl yöneticinin kilidi ayrıca e-postayla bildirilir
+ * (kilitUyarisi: saatte en çok bir, e-posta anahtarı yoksa sessizce geçer; hata girişi bozmaz)
  */
-export async function logLock(user: { id: number; name: string; email: string }, where: string, deviceId: string | null) {
+export async function logLock(user: { id: number; name: string; email: string; role: string }, where: string, deviceId: string | null, seri?: number) {
+  const sure = kilitSuresiMetni(seri ? kilitDakikasi(seri) : LOCK_MINUTES);
   const detail = deviceId
     ? `${user.email}: ${where}, bilinen bir cihazdan ${DEVICE_MAX_FAILED} hatalı deneme · o cihaz ${LOCK_MINUTES} dakika`
-    : `${user.email}: ${where}, ${MAX_FAILED} hatalı deneme · ${LOCK_MINUTES} dakika`;
+    : `${user.email}: ${where}, ${MAX_FAILED} hatalı deneme · ${sure}${seri && seri > 1 ? ` (art arda ${seri}. kilit)` : ""}`;
   await logActivity({ id: user.id, name: user.name }, "Hesap kilitlendi", detail);
+  await kilitUyarisi(user, { where, sure: deviceId ? `${LOCK_MINUTES} dakika (yalnız o cihaz)` : sure, seri: seri ?? 1 }).catch((e: unknown) => console.error("[giriş] kilit uyarısı", e));
 }
 
 /**
