@@ -77,7 +77,9 @@ test("konsol oturumu 12 saat: belirteç 12 saatte biter, eski 30 günlük belirt
   assert.equal((await verifyYonetim(t, new Date(now.getTime() + 11 * 3600_000)))?.sub, "7");
   assert.equal(await verifyYonetim(t, new Date(now.getTime() + 12 * 3600_000 + 1000)), null);
   // Bu sürümden önce verilen 30 günlük konsol belirteci: süresi bitmemiş olsa da 12 saati geçince düşer
-  const key = new TextEncoder().encode("gelistirme-icin-guvensiz-anahtar-degistirin-lutfen");
+  // Kodla aynı anahtar: CI AUTH_SECRET verir, yerelde geliştirme anahtarına düşülür
+  const sir = process.env.AUTH_SECRET;
+  const key = new TextEncoder().encode(sir && sir.length >= 32 ? sir : "gelistirme-icin-guvensiz-anahtar-degistirin-lutfen");
   const iat = Math.floor(now.getTime() / 1000);
   const eski = await new SignJWT({ name: "Asıl", role: "admin", sv: 1, typ: "yonetim" })
     .setProtectedHeader({ alg: "HS256" })
