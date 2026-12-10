@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton, Stat } from "@/components/ui/misc";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { dateTR, monthLabel, num, tl } from "@/lib/format";
@@ -63,7 +64,9 @@ export default function SuppliersPage() {
         </>
       }
     >
-      <SuppliersContent />
+      <EkranKapisi path="/panel/tedarikciler" baslik={<PageHeader path="/panel/tedarikciler" title="Tedarikçiler" description={DESCRIPTION} more={MORE} />}>
+        <SuppliersContent />
+      </EkranKapisi>
     </Suspense>
   );
 }

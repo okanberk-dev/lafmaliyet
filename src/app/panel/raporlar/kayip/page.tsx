@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { MonthPicker, MonthPickerSkeleton } from "@/components/panel/month-picker";
+import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
@@ -22,6 +24,7 @@ import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { monthParam } from "@/server/data/dataset";
 import { loadLossSummary, type LossData } from "@/server/data/kayip-onleme";
+import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { ReportHeader } from "../header";
 
@@ -54,13 +57,17 @@ export default function LossPage({ searchParams }: PageProps<"/panel/raporlar/ka
         </>
       }
     >
-      <LossContent searchParams={searchParams} />
+      <EkranKapisi path="/panel/raporlar/kayip" baslik={<PageHeader path={PATH} title={TITLE} description={DESCRIPTION} />}>
+        <LossContent searchParams={searchParams} />
+      </EkranKapisi>
     </Suspense>
   );
 }
 
 async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/raporlar/kayip">["searchParams"] }) {
   await requireAdmin();
+  // Seçili şubenin tipi (KP-10): perakende şubede Kaçak raporu sekmesi yok
+  const tip = await seciliSubeTipi();
   const sp = await searchParams;
   const current = businessDate().slice(0, 7);
   const asked = monthParam(sp.ay);
@@ -78,7 +85,7 @@ async function LossContent({ searchParams }: { searchParams: PageProps<"/panel/r
       <MonthPicker months={months} value={last} />
     </>
   );
-  const header = <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={actions} role="admin" />;
+  const header = <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} actions={actions} role="admin" tip={tip} />;
   if (!data) {
     // Online kanal seçiliyken kanalın kasası yok (şube ayrımı): rapor şubelerin
     const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);

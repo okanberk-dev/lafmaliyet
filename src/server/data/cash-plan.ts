@@ -9,8 +9,8 @@ import type { PayrollSettings } from "@/lib/bordro/settings";
 import { addDays, type UpcomingItem } from "@/lib/reminders";
 import { unreachable } from "@/lib/unreachable";
 import { loadExpectedDebtsByCard } from "@/server/data/cari";
-import { ALL_BRANCHES, tillBranches, type BranchRow, type BranchScope } from "@/lib/branches";
-import { sharedShownFor, withBranchScope } from "@/server/branch-scope";
+import { ALL_BRANCHES, kapsamKasalari, type BranchRow, type BranchScope, yabanciParaKapsami } from "@/lib/branches";
+import { currentBranches, sharedShownFor, withBranchScope } from "@/server/branch-scope";
 import { loadPayrollSettings } from "@/server/data/bordro";
 import { loadModel } from "@/server/data/dataset";
 import { listBranches } from "@/server/branches";
@@ -86,12 +86,13 @@ async function payrollSettingsForPlan(): Promise<PayrollSettings | null> {
 }
 
 /**
- * İşletmenin kasalarındaki nakit: açık her fiziksel şubenin (tillBranches) son raporunun ertesi güne devri toplanır.
+ * İşletmenin kasalarındaki nakit: açık her fiziksel şubenin son raporunun ertesi güne devri toplanır ("Tümü"de ana para
+ * birimindeki kasalar, şube seçiliyken o kasa: kapsamKasalari; P4).
  * Devir zinciri şube başınadır (previousCarryOver tek kasayı okur, "Tümü"de Tuzla'yı): yalnız birini yazmak Marina'nın
  * kasasındaki parayı düşürürdü. Hiç raporu olmayan şube sayılmaz; hiçbiri yoksa null
  */
-async function tillsCarry(before: string, branches: readonly BranchRow[]): Promise<CashPlanView["carry"]> {
-  const ids = tillBranches(branches).map((b) => b.id);
+async function tillsCarry(before: string, scope: BranchScope, branches: readonly BranchRow[]): Promise<CashPlanView["carry"]> {
+  const ids = kapsamKasalari(scope, branches).map((b) => b.id);
   const of = await previousCarryOverByBranch(before, ids);
   const carries = ids.map(of).filter((c): c is { date: string; amount: number } => c !== null);
   if (!carries.length) return null;
@@ -127,7 +128,7 @@ export async function loadCashPlan(model: Model, upcoming: Awaited<ReturnType<ty
     cashReportsBetween(addDays(today, -SALES_LOOKBACK_DAYS), addDays(today, -1)),
     loadTermDays(),
     loadPaidOnDelivery(),
-    branchesP.then((bs) => tillsCarry(addDays(today, 1), branch ? bs.filter((b) => b.id === branch) : bs)),
+    branchesP.then((bs) => tillsCarry(addDays(today, 1), branch ?? ALL_BRANCHES, bs)),
     // Faturası beklenen cari borçlar: o tedarikçinin mal tahmini bu kadar düşer (K19); kayıt yokken boş. Cari firmanın:
     // şubenin akışında yok
     branch ? [] : loadExpectedDebtsByCard(),
@@ -192,6 +193,16 @@ export async function loadAreaCashPlan(
     own?: { scope: BranchScope; model?: Model; upcoming?: Awaited<ReturnType<typeof loadUpcoming>> };
   } = {},
 ): Promise<AreaCashPlan> {
+  // Yabancı para birimli şube (P4): firmanın (Türk lirası) planına hiç bakılmaz; yalnız şubenin akışı, İşletme geneli satırı yok.
+  // Kütük yalnız şube seçiliyken gerekir (yabancı mı, adı ne), istekte bir kez okunur
+  const known = area === ALL_BRANCHES ? [] : await currentBranches();
+  if (yabanciParaKapsami(area, known)) {
+    const own = await withBranchScope(area, async () => {
+      const [model, upcoming] = await Promise.all([company.own?.scope === area && company.own.model ? company.own.model : loadModel(), loadUpcoming(undefined, { branch: area })]);
+      return { model, view: await loadCashPlan(model, upcoming, { branch: area }) };
+    });
+    return { ...own, flow: null };
+  }
   // Firmanın planı: firma kipinde ekranın kendisi; şube kipinde yalnız açılış bakiyesi ve İşletme geneli satırları
   // şube-ayrımı: nakit.bakiye
   const firm = await withBranchScope(ALL_BRANCHES, async () => {
@@ -200,14 +211,11 @@ export async function loadAreaCashPlan(
   });
   if (area === ALL_BRANCHES) return { model: firm.model, view: firm.view, flow: null };
   const reuse = company.own?.scope === area ? company.own : undefined;
-  const [own, branches] = await Promise.all([
-    withBranchScope(area, async () => {
-      const [model, upcoming] = await Promise.all([reuse?.model ?? loadModel(), reuse?.upcoming ?? loadUpcoming(undefined, { branch: area })]);
-      return { model, view: await loadCashPlan(model, upcoming, { branch: area }) };
-    }),
-    listBranches(),
-  ]);
-  const name = branches.find((b) => b.id === area)?.name ?? area;
+  const own = await withBranchScope(area, async () => {
+    const [model, upcoming] = await Promise.all([reuse?.model ?? loadModel(), reuse?.upcoming ?? loadUpcoming(undefined, { branch: area })]);
+    return { model, view: await loadCashPlan(model, upcoming, { branch: area }) };
+  });
+  const name = known.find((b) => b.id === area)?.name ?? area;
   const flow = branchCashFlow(firm.view.plan, sharedPlanIdsOf(firm.upcoming), name);
   // İşletme geneli kayıtlar "Yalnız not" kipinde (varsayılan): İşletme geneli satırı tutarsız ve adsız, yalnız not
   return { ...own, flow: (await sharedShownFor(area)) ? flow : hideSharedFlow(flow) };

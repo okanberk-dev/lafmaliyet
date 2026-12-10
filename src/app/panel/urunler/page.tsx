@@ -8,6 +8,7 @@ import { AnchorNote } from "@/components/panel/anchor-note";
 import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { SalesSourceLine } from "@/components/panel/sales-source-line";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
@@ -61,7 +62,9 @@ export default function ProductsPage({ searchParams }: PageProps<"/panel/urunler
         </>
       }
     >
-      <ProductsContent searchParams={searchParams} />
+      <EkranKapisi path="/panel/urunler" baslik={<PageHeader title="Ürünler & kârlılık" path="/panel/urunler" description={DESCRIPTION} more={MORE} />}>
+        <ProductsContent searchParams={searchParams} />
+      </EkranKapisi>
     </Suspense>
   );
 }

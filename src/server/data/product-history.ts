@@ -16,6 +16,7 @@ export async function productHistoryCounts(p: { id: number; siteMenuId: string |
   const [salesLines, posDailySales, [waste], [prices], siteMonths] = await Promise.all([
     salesLinesCount(p.id),
     posDailySalesCount(p.id),
+    // para-kapsamı: ürünün kullanıldığı kayıt sayısı (silme engeli), tutar okunmaz
     db.select({ n: count() }).from(s.wasteEntries).where(eq(s.wasteEntries.productId, p.id)),
     db.select({ n: count() }).from(s.productPrices).where(and(eq(s.productPrices.productId, p.id), ne(s.productPrices.source, "create"))),
     p.siteMenuId && p.siteMenuSlot ? loadSiteSales() : Promise.resolve([]),
@@ -32,12 +33,14 @@ export async function productHistoryCounts(p: { id: number; siteMenuId: string |
 export async function salesLinesCount(productId: number, db: DB = getDb()): Promise<number> {
   // ŞUBEYE GÖRE SÜZÜLMEZ: bu bir görünüm değil, silme güvenliği. Marina'ya bakarken Tuzla'da satılmış ürün
   // silinebilir olurdu (tests/urunler.test.ts bekçisi).
+  // para-kapsamı: ürünün kullanıldığı kayıt sayısı (silme engeli), tutar okunmaz
   const [r] = await db.select({ n: count() }).from(s.salesLines).where(eq(s.salesLines.productId, productId));
   return r?.n ?? 0;
 }
 
 /** Ürüne bağlı AsilPOS günlük satış satırı (pos_daily_sales; silinirse bağı sessizce kopardı: FK "set null") */
 export async function posDailySalesCount(productId: number, db: DB = getDb()): Promise<number> {
+  // para-kapsamı: ürünün kullanıldığı kayıt sayısı (silme engeli), tutar okunmaz
   const [r] = await db.select({ n: count() }).from(s.posDailySales).where(eq(s.posDailySales.productId, productId));
   return r?.n ?? 0;
 }
@@ -50,6 +53,7 @@ export async function posDailySalesCount(productId: number, db: DB = getDb()): P
  */
 export async function ingredientHistoryCounts(db: DB = getDb()): Promise<Map<number, { counts: number; purchases: number; waste: number }>> {
   const [counts, purchases, waste] = await Promise.all([
+    // para-kapsamı: hammaddenin kullanıldığı kayıt sayısı (silme engeli), tutar okunmaz
     db.select({ id: s.stockCounts.ingredientId, n: count() }).from(s.stockCounts).groupBy(s.stockCounts.ingredientId),
     db.select({ id: s.purchaseQuantities.ingredientId, n: count() }).from(s.purchaseQuantities).groupBy(s.purchaseQuantities.ingredientId),
     db.select({ id: s.wasteEntries.ingredientId, n: count() }).from(s.wasteEntries).where(isNotNull(s.wasteEntries.ingredientId)).groupBy(s.wasteEntries.ingredientId),

@@ -6,7 +6,7 @@ import { ownerRowsAmountOnly, staffCategory, type CashOutDocType, type CashOutKi
 import type { Role } from "@/lib/constants";
 import { asilposAwaitingCategory, asilposInsertedRow } from "@/lib/asilpos/cash-moves";
 import { ownerRowAmountOnly } from "@/lib/roles";
-import { currentBranchWhere } from "@/server/branch-scope";
+import { currentParaBranchWhere } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { loadPosTillIds } from "@/server/pos/tills";
 
@@ -77,7 +77,7 @@ const columns = {
  * e-posta ve "fişsiz" denetimi iki kasayı karıştırıyordu.
  */
 export async function cashOutsBetween(from: string, to: string, branchId?: string): Promise<CashOutDTO[]> {
-  const sube = branchId !== undefined ? eq(s.cashOuts.branchId, branchId) : await currentBranchWhere(s.cashOuts.branchId);
+  const sube = branchId !== undefined ? eq(s.cashOuts.branchId, branchId) : await currentParaBranchWhere(s.cashOuts.branchId);
   const rows = await getDb()
     .select(columns)
     .from(s.cashOuts)
@@ -114,6 +114,7 @@ export async function asilposAwaitingCategoryIds(
   const tills = (await loadPosTillIds(db)).ids;
   const days = await db
     .select({ branchId: s.posDayReports.branchId, cashMoves: s.posDayReports.cashMoves })
+    // para-kapsamı: verilen satırların kendi şubelerinin ve günlerinin gün sonu (kayıt kayıt; toplama değil)
     .from(s.posDayReports)
     .where(
       and(

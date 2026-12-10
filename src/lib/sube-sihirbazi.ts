@@ -192,7 +192,10 @@ export function taslakTipi(t: Pick<Taslak, "tip" | "ulke">): { businessType: IsT
   return { businessType: k?.isTuru ?? "kafe", sector: k?.sektor ?? null, country: t.ulke };
 }
 
-/** Tipin varsayılan özellikleri (kafede bugünkü gibi yalnız yemek kartı; perakendede tipin "+" sütunu, M-Pesa yalnız Kenya) */
+/**
+ * Tipin varsayılan özellikleri (Türkiye'de kafede bugünkü gibi yalnız yemek kartı, yabancı kafede hiçbiri: yemek kartı
+ * Türkiye'ye özel; perakendede tipin "+" sütunu, M-Pesa yalnız Kenya)
+ */
 export function varsayilanOzellikler(tip: TipSecimi | null, ulke: Ulke): string[] {
   const k = tipKarti(tip);
   if (!k || !k.acik) return [];
@@ -210,9 +213,9 @@ export function tipSec(t: Taslak, tip: TipSecimi): Taslak {
 }
 
 /**
- * Ülke seçilir: dil ülkenin varsayılanına döner; ülkeye bağlı özellik (M-Pesa) kataloğa göre eklenir ya da düşer, öteki
- * seçimler kalır. Aynı ülke yeniden seçilirse taslak değişmez. Para birimi açılabilir listede olmayan ülke ("Yakında";
- * src/lib/sube-tipi.ts SUBE_ACILABILIR_PARA_BIRIMLERI) seçilmez
+ * Ülke seçilir: dil ülkenin varsayılanına döner; ülkeye bağlı özellik (M-Pesa, yemek kartı) kataloğa göre eklenir ya da
+ * düşer, öteki seçimler kalır. Aynı ülke yeniden seçilirse taslak değişmez. Para birimi açılabilir listede olmayan ülke
+ * ("Yakında"; src/lib/sube-tipi.ts SUBE_ACILABILIR_PARA_BIRIMLERI) seçilmez
  */
 export function ulkeSec(t: Taslak, ulke: Ulke): Taslak {
   if (t.ulke === ulke || !subeAcilabilir(ulke)) return t;

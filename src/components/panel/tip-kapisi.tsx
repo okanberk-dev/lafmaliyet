@@ -1,0 +1,58 @@
+import type { ReactNode } from "react";
+
+import { Card } from "@/components/ui/card";
+import { kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
+import { ekranParadaAcik, PARA_KAPALI_BASLIK, paraKapaliNedeni } from "@/lib/ekran-para";
+import { ekranTipteAcik, tipliEkran } from "@/lib/sube-tipi";
+import { requireUser } from "@/server/auth/dal";
+import { branchScope } from "@/server/branch-scope";
+import { ekranAcikSubeler } from "@/server/ekran-tipi";
+
+import { FeatureOff } from "./feature-off";
+
+/**
+ * Şube tipine bağlı ekranın kapısı (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde ekran kapalıysa
+ * "Hammaddeler bu şubede kullanılmıyor" kartı (açık olduğu şubelerin düğmeleriyle; FeatureOff), değilse null. Sayfa
+ * başlığını kendisi çizer, kartı onun altına koyar. "Tümü"de ve kafe Türkiye şubesinde her zaman null.
+ *
+ * Aynı kapı ekranın para birimi boyutuna da bakar (P3; src/lib/ekran-para.ts): tipte açık ama şubenin para biriminde
+ * kapalı ekranda (Türk lirası olmayan şubede biçimleyiciye geçmemiş ya da işletme geneli ekran) "Bu ekran bu şubenin
+ * para biriminde henüz gösterilmiyor" kartı; düğmeler yalnız ekranın gerçekten açık olduğu şubelere götürür. İki boyut
+ * birlikte kapalıysa tipin kartı gelir. `path` sayfanın gerçek adresidir (düğmeler `?sube=` ile onu açar)
+ */
+export async function tipKapisi(path: string, opts: { admin: boolean }): Promise<ReactNode | null> {
+  const e = tipliEkran(path);
+  const view = await branchScope();
+  if (e && !ekranTipteAcik(path, kapsamSubeTipi(view.scope, view.branches))) {
+    const neden = e.kosul.isTurleri && e.kosul.ulkeler ? "Kafe şubelerinde ve Türkiye'de kullanılır." : e.kosul.isTurleri ? "Kafe şubelerinde kullanılır." : "Türkiye'deki şubelerde kullanılır.";
+    return (
+      <Card>
+        <FeatureOff title={`${e.ad} bu şubede kullanılmıyor`} path={path} on={ekranAcikSubeler(path, view.branches)} locked={view.locked} admin={opts.admin} emptyText={neden} />
+      </Card>
+    );
+  }
+  if (ekranParadaAcik(path, kapsamParaBirimi(view.scope, view.branches))) return null;
+  return (
+    <Card>
+      <FeatureOff title={PARA_KAPALI_BASLIK} path={path} on={ekranAcikSubeler(path, view.branches)} locked={view.locked} admin={opts.admin} emptyText={paraKapaliNedeni(path)} />
+    </Card>
+  );
+}
+
+/**
+ * Sayfanın kapısı, sarmalayıcı biçimi (P3): tipKapisi kapalı derse `baslik` (sayfa başlığı; zaten sayfanın üstünde
+ * çiziliyorsa verilmez) ve kart, açık derse `children`. Kapalıyken `children` hiç çizilmez (sunucu bileşenleri ve veri
+ * okumaları çalışmaz). Birden çok Suspense bölümü olan sayfada bölümlerin hepsini sarar. Sayfanın Suspense'i içinde
+ * durur (seçili şubeyi çerezden okur). Tuzla, Marina ve "Tümü"de `children`ı olduğu gibi verir
+ */
+export async function EkranKapisi({ path, baslik, children }: { path: string; baslik?: ReactNode; children: ReactNode }) {
+  const user = await requireUser();
+  const kapali = await tipKapisi(path, { admin: user.role === "admin" });
+  if (!kapali) return children;
+  return (
+    <>
+      {baslik}
+      {kapali}
+    </>
+  );
+}

@@ -24,7 +24,7 @@ import { foyZ } from "@/lib/modpos/z";
 import type { OkcPrev, OkcRow, OkcVatLine } from "@/lib/okc-z";
 import { addDays } from "@/lib/reminders";
 import { emailErrorFor } from "@/lib/staff-errors";
-import { andWhere, currentBranchWhere, currentTillBranch } from "@/server/branch-scope";
+import { andWhere, currentParaBranchWhere, currentTillBranch } from "@/server/branch-scope";
 import { putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
 import { getDb, schema as s } from "@/server/db";
 import { loadSwitchDays } from "@/server/pos/tills";
@@ -347,9 +347,10 @@ export async function firstCashReportDate(): Promise<string | null> {
 
 /**
  * Seçili şubenin koşulu (docs/SUBE.md). Kasa raporunun anahtarı artık (gün, şube): aynı güne iki şube rapor
- * girebildiği için süzmeden okuyan sorgu yanlış şubenin satırını döndürür. "Tümü" seçiliyken koşul yoktur.
+ * girebildiği için süzmeden okuyan sorgu yanlış şubenin satırını döndürür. "Tümü" seçiliyken yalnız ana para birimindeki
+ * şubelerin raporları (P4, currentParaBranchWhere; yabancı para birimli şube yokken koşul yoktur).
  */
-const subeKosulu = () => currentBranchWhere(s.cashReports.branchId);
+const subeKosulu = () => currentParaBranchWhere(s.cashReports.branchId);
 
 /**
  * Tek kasanın koşulu: günün raporu, devir zinciri, yazarkasa Z sırası ve ay satırı şubenin kendi kasasınındır. Şube
@@ -440,7 +441,7 @@ export async function asilposTillRows(db: Db | Tx = getDb(), from?: string, to?:
   const rows = await db
     .select({ date: s.posDayReports.date, branchId: s.posDayReports.branchId, z: s.posDayReports.z })
     .from(s.posDayReports)
-    .where(and(perTill, to !== undefined ? lte(s.posDayReports.date, to) : undefined, await currentBranchWhere(s.posDayReports.branchId)))
+    .where(and(perTill, to !== undefined ? lte(s.posDayReports.date, to) : undefined, await currentParaBranchWhere(s.posDayReports.branchId)))
     .orderBy(asc(s.posDayReports.date), asc(s.posDayReports.branchId));
   return rows.flatMap((r) => {
     const z = posZSchema.safeParse(r.z);

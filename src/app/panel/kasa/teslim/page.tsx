@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { MonthPicker, MonthPickerSkeleton } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -41,7 +42,9 @@ export default function HandoverLedgerPage({ searchParams }: PageProps<"/panel/k
         </>
       }
     >
-      <HandoverLedgerContent searchParams={searchParams} />
+      <EkranKapisi path="/panel/kasa/teslim" baslik={<PageHeader path="/panel/kasa/teslim" title={TITLE} description={DESCRIPTION} />}>
+        <HandoverLedgerContent searchParams={searchParams} />
+      </EkranKapisi>
     </Suspense>
   );
 }

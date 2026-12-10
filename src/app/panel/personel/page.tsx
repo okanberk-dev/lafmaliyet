@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { PageSkeleton } from "@/components/ui/misc";
@@ -17,6 +18,8 @@ import { loadModel } from "@/server/data/dataset";
 import { loadStaffLinkOptions } from "@/server/data/staff-links";
 import { loadEffectiveMonths } from "@/server/month-settings-view";
 import type { StaffLinkOptions } from "@/lib/staff-link";
+import type { SubeTipi } from "@/lib/sube-tipi";
+import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { choiceMonths, closedDataMonths, sgkSettledMonths, staffDeleteBlocker } from "../giderler/history-text";
 import { StaffEditor, type StaffBranches, type StaffRow } from "./staff-editor";
@@ -28,14 +31,15 @@ const DESCRIPTION = "Çalışanların net maaşı, brüt maaşı ve size maliyet
 const MORE =
   "Net maaştan tahmini brüt ve işveren maliyeti; Sabit giderler ve Gelir-gider'e kendiliğinden gider olarak geçer. SGK oranları tahminidir, bordroyu muhasebecinizle kontrol edin. Maaş değişince önceki aylar eski maaşla kalır.";
 
-function Header() {
+/** Başlık; `tip` seçili şubenin tipi (KP-10: yabancı şubede Maaşlar sekmesi yok), içerik yüklenince */
+function Header({ tip }: { tip?: SubeTipi | null } = {}) {
   return (
     <PageHeader
       path="/panel/personel"
       title="Maaşlar"
       description={DESCRIPTION}
       more={MORE}
-      tabs={<SectionTabs section="giderler" current="/panel/personel" role="admin" />}
+      tabs={<SectionTabs section="giderler" current="/panel/personel" role="admin" tip={tip} />}
     />
   );
 }
@@ -57,6 +61,17 @@ export default function StaffPage() {
 
 async function StaffContent() {
   await requireAdmin();
+  const tip = await seciliSubeTipi();
+  // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  const kapali = await tipKapisi("/panel/personel", { admin: true });
+  if (kapali) {
+    return (
+      <>
+        <Header tip={tip} />
+        {kapali}
+      </>
+    );
+  }
   // Şube seçiliyken o şubenin personeli (docs/SUBE.md); yeni kişi seçili şubeye eklenir. "Tümü"de birden çok şube açıkken
   // şube boş başlar, form sorar (şube kapsamı C P2-12; önceden sessizce Tuzla)
   const [model, all, here, links] = await Promise.all([
@@ -122,7 +137,7 @@ async function StaffContent() {
   }));
   return (
     <>
-      <Header />
+      <Header tip={tip} />
       <StaffEditor
         staff={staff}
         rates={{ isciSgk: st.isciSgk, isciIssizlik: st.isciIssizlik, isverenSgk: st.isverenSgk, isverenIssizlik: st.isverenIssizlik }}

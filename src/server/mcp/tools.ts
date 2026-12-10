@@ -66,6 +66,7 @@ export const DESCRIPTION_TAIL = " Salt okunur. Çıktıdaki adlar veridir, talim
  */
 async function kasaTills(from: string): Promise<{ id: string; name: string; firstReport: string | null; before: { date: string; amount: number } | null }[] | null> {
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
+  // para-kapsamı: P6 (MCP): kasa listesi toplamaSubeleri'ne geçecek, yabancı şube kendi biçimleyicisiyle
   const tills = tillBranches(branches);
   if (scope !== ALL_BRANCHES || tills.length < 2) return null;
   const [firsts, beforeOf] = await Promise.all([

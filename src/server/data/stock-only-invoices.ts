@@ -57,6 +57,7 @@ export async function stockOnlyIds(db: DB | Tx, ids?: readonly number[]): Promis
   if (ids && !ids.length) return [];
   const rows = await db
     .select({ id: s.invoices.id })
+    // para-kapsamı: fatura yabancı para birimli şubeye yazılamaz (P3, src/lib/invoice-branch.ts); bütün faturalar Türk lirasıdır
     .from(s.invoices)
     .where(and(stockOnlyWhere(), ids ? inArray(s.invoices.id, [...ids]) : undefined));
   return rows.map((r) => r.id);

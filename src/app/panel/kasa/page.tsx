@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -12,6 +13,7 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Terim } from "@/components/ui/terim";
+import { bolumTipteAcik } from "@/lib/sube-tipi";
 import { pavoView } from "@/lib/asilpos/bank-pos";
 import { dayDetailNotes } from "@/lib/asilpos/gun-ayrinti";
 import { kasaMonthLine, resolveMonth, tillMonths, tillOpenedOn } from "@/lib/cash-month";
@@ -58,7 +60,7 @@ import { BLIND_TEXT, blindAsilposDay, blindReport, staffBlindDay, staffBlindView
 import { LEGACY_POS_BRANCH_ID, posTillIds } from "@/lib/pos/tills";
 import { addDays, dayLocativeTR, isCalendarDate, longDateTR, monthTitleTR, shiftMonth, todayTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
-import { ALL_BRANCHES, branchScopeLabel, sortBranches, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, branchScopeLabel, toplamaSubeleri } from "@/lib/branches";
 import { closedEvidenceText } from "@/lib/closed-days";
 import { modposDayView, type ModposDayView } from "@/lib/cash-modpos";
 import { aiStatus } from "@/server/ai/claude";
@@ -157,7 +159,8 @@ async function CashDescription({ searchParams }: { searchParams: PageProps<"/pan
   // Açıklamanın kasası: tek şubede o şube; "Tümü"de birden çok kasa açıkken herhangi birinin e-postası gidiyorsa "e-posta
   // gider" (her şubenin kartı kendi alıcılarını ayrıca söyler; yalnız Tuzla'nınkine bakılmaz)
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-  const tills = tillBranches(branches);
+  // "Tümü"nün kasaları ana para birimindekiler (P4)
+  const tills = toplamaSubeleri(branches);
   const read = scope === ALL_BRANCHES && tills.length > 1 ? tills.map((b) => b.id) : [await currentTillBranch()];
   const mailTo = Math.max(0, ...(await Promise.all(read.map(async (id) => cashMailTo(await loadCashSettings(id))))));
   return (
@@ -180,7 +183,9 @@ export default function CashPage({ searchParams }: PageProps<"/panel/kasa">) {
         }
       />
       <Suspense fallback={<PageSkeleton rows={8} />}>
-        <CashContent searchParams={searchParams} />
+        <EkranKapisi path="/panel/kasa">
+          <CashContent searchParams={searchParams} />
+        </EkranKapisi>
       </Suspense>
     </>
   );
@@ -222,6 +227,11 @@ interface KasaView {
   till: string;
   /** Birden çok şube açıkken kasanın şubesi (başlıkta adı, bağlantılarda `?sube=`); tek şubede null */
   branch: { id: string; name: string } | null;
+  /**
+   * Kasa raporunun WhatsApp metni ("WhatsApp ile gönder", "Metni kopyala") bu kasada var mı (KP-10; src/lib/sube-tipi.ts
+   * TIPLI_BOLUMLER): ülkesi TR olmayan şubede yok. Verilmezse var (bugünkü gibi)
+   */
+  whatsappHere?: boolean;
   /** Seçili kapsamın adı kasanın şubesi değilse ("Tümü", "laffogato.net"): form hangi şubeye yazdığını söyler */
   scopeLabel: string | null;
   /**
@@ -245,7 +255,8 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
   const user = await requireUser();
   const sp = await searchParams;
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-  const tills = sortBranches(branches.filter((b) => b.kind === "fiziksel" && b.active));
+  // "Tümü"nün şube şube görünümü ana para birimindeki kasalarla (P4: yabancı para birimli şubenin kasası Tümü'de çizilmez)
+  const tills = toplamaSubeleri(branches);
   const many = tills.length > 1;
   // "Tümü"de şube şube görünüm: bütün şubeleri gören ve rakam gören rol (yönetici); müdür şubesine kilitli
   if (can(user.role, "sube.tumu") && can(user.role, "kasa.rakam") && scope === ALL_BRANCHES && many && !isDay(pick(sp.gun))) {
@@ -289,6 +300,7 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
   const view: KasaView = {
     till,
     branch: many && own ? { id: own.id, name: own.name } : null,
+    whatsappHere: own ? bolumTipteAcik("kasaWhatsapp", own) : true,
     scopeLabel: many && scope !== till ? branchScopeLabel(scope, branches) : null,
     settings: "rapor-alicilari",
   };
@@ -436,7 +448,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // açılış, sayılan, teslim, olması gereken, fark ve devir yok; açılış ↔ devir ve "Değişen" yok, yalnız sayan. Sayımsız
   // raporla ve AsilPOS'un sayımsız günüyle kurulur (AsilPOS'tan farklı yazılanlar personelin kartındaki gibi); notu metin
   // kendisi süzer. Yönetici ve ModPOS günü eskisi gibi
-  const whatsapp = report
+  // Yabancı şubede WhatsApp metni yok (KP-10; view.whatsappHere): Türkçe kasa metni Türkiye'nin
+  const whatsapp = report && view.whatsappHere !== false
     ? (() => {
         if (blind) {
           const uncounted = blindReport(report);

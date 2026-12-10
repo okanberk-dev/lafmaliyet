@@ -8,7 +8,7 @@
 
 import { z } from "zod";
 
-import type { IsTuru, Sahiplik, SubeDili } from "./sube-tipi";
+import { ANA_PARA_BIRIMI, type IsTuru, type Sahiplik, type SubeDili } from "./sube-tipi";
 
 /** Panelin varsayılan şubesi; şubesiz geçmiş veri bununla işaretlendi (migration 0054) */
 export const DEFAULT_BRANCH_ID = "tuzla";
@@ -224,6 +224,73 @@ export function sortBranches<T extends { sortOrder: number; name: string }>(rows
  */
 export function tillBranches<T extends Pick<BranchRow, "kind" | "active" | "sortOrder" | "name">>(rows: readonly T[]): T[] {
   return sortBranches(rows.filter((b) => b.kind === "fiziksel" && b.active));
+}
+
+// ---------------------------------------------------------------- "Tümü" ve para birimi (P4; docs/SUBE.md › Tümü)
+
+/**
+ * Şube panelin ana para biriminde mi (`ANA_PARA_BIRIMI`, Türk lirası). Para birimi okunmamış satır (eski okuyucu, tohum,
+ * online kanal) ana para birimi sayılır (src/lib/ekran-para.ts anaParaBiriminde ile aynı kural)
+ */
+export function anaParaSubesi(b: Pick<BranchRow, "currency">): boolean {
+  return !b.currency || b.currency === ANA_PARA_BIRIMI;
+}
+
+/**
+ * Para birimi ana para birimi olmayan şubelerin kimlikleri (pasifler dahil, ekrandaki sırayla). "Tümü"nün para okuması
+ * bunları dışarıda bırakır (src/server/branch-scope.ts paraBranchWhere): şilin lira diye toplanmaz. Bugün boş (yabancı
+ * para birimli şube açılamıyor: SUBE_ACILABILIR_PARA_BIRIMLERI); boşken hiçbir sorguya koşul eklenmez
+ */
+export function yabanciParaSubeIdleri(rows: readonly Pick<BranchRow, "id" | "currency" | "sortOrder" | "name">[]): string[] {
+  return sortBranches(rows.filter((b) => !anaParaSubesi(b))).map((b) => b.id);
+}
+
+/** Seçim yabancı para birimli tek bir şube mi ("Tümü" ve bilinmeyen kimlik değil) */
+export function yabanciParaKapsami(scope: BranchScope, rows: readonly Pick<BranchRow, "id" | "currency">[]): boolean {
+  if (scope === ALL_BRANCHES) return false;
+  const b = rows.find((x) => x.id === scope);
+  return !!b && !anaParaSubesi(b);
+}
+
+/**
+ * Şube listesi üstünden toplayan her yerin şubeleri (P4): kasası olan şubeler (`tillBranches`) ∩ ana para birimi. "Tümü"
+ * toplamı, şube karşılaştırması, kıyas, Bugün'ün kasaları, zilin şube satırları, işçilik, kayıp önleme ve sayım bunlarla
+ * kurulur; yabancı para birimli şube (Nairobi) ayrı durur ve yalnız kendisi seçiliyken görünür (`kapsamKasalari`).
+ * Yabancı şube yokken `tillBranches` ile aynı liste. E-posta, asistan, MCP ve dışa aktarım P6'da buna geçer
+ */
+export function toplamaSubeleri<T extends Pick<BranchRow, "kind" | "active" | "sortOrder" | "name" | "currency">>(rows: readonly T[]): T[] {
+  return tillBranches(rows).filter(anaParaSubesi);
+}
+
+/** Şube seçicisinin yabancı para birimi grubu: para birimi ve o para birimindeki açık şubeler (ekrandaki sırayla) */
+export interface SeciciParaGrubu<T> {
+  para: string;
+  subeler: T[];
+}
+
+/**
+ * Şube seçicisinin grupları (src/components/panel/branch-picker.tsx; P4): ana para grubunda "Tümü" ve ana para birimindeki
+ * açık şubeler (Tuzla, Marina, online kanal), ardından her yabancı para birimi kendi grubunda ("Kenya şilini": Nairobi).
+ * Yabancı para birimli açık şube yoksa `yabanci` boştur ve seçici bugünkü gibi düz liste çizer
+ */
+export function seciciGruplari<T extends Pick<BranchRow, "active" | "sortOrder" | "name" | "currency">>(rows: readonly T[]): { ana: T[]; yabanci: SeciciParaGrubu<T>[] } {
+  const acik = sortBranches(rows.filter((b) => b.active));
+  const yabanci: SeciciParaGrubu<T>[] = [];
+  for (const b of acik) {
+    if (anaParaSubesi(b)) continue;
+    const g = yabanci.find((x) => x.para === b.currency);
+    if (g) g.subeler.push(b);
+    else yabanci.push({ para: b.currency!, subeler: [b] });
+  }
+  return { ana: acik.filter(anaParaSubesi), yabanci };
+}
+
+/**
+ * Kapsamın kasaları: "Tümü"de `toplamaSubeleri`, tek şube seçiliyken yalnız o şube (kasalıysa; yabancı para birimli
+ * şube de: kendi verisi kendi görünümünde). Online kanal ve bilinmeyen kimlikte boş
+ */
+export function kapsamKasalari<T extends Pick<BranchRow, "id" | "kind" | "active" | "sortOrder" | "name" | "currency">>(scope: BranchScope, rows: readonly T[]): T[] {
+  return scope === ALL_BRANCHES ? toplamaSubeleri(rows) : tillBranches(rows).filter((b) => b.id === scope);
 }
 
 /**

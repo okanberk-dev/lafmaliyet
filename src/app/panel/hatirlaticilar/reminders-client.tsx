@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 import { applySupplierCredit, dismissLinkCandidate } from "@/server/actions/cari";
 import { deleteReminder, setReminderActive } from "@/server/actions/reminders";
 import type { NotifySettings } from "@/server/notify/settings";
+import type { SubeTipi } from "@/lib/sube-tipi";
 
 import { AllReminders, oneOf } from "./all-reminders";
 import { calendarEntries } from "./calendar-entries";
@@ -127,7 +128,10 @@ function RemindersView({
   weekly = null,
   drifts = NO_DRIFTS,
   scopeBanner = null,
+  tip = null,
 }: {
+  /** Seçili şubenin tipi (KP-10): yabancı şubede Nakit planı sekmesi yok */
+  tip?: SubeTipi | null;
   /** Şube kipinin çipi, şubesi seçilmemiş faturalar ve İşletme geneli bölümü (sunucu bileşeni; branch-area.tsx) */
   scopeBanner?: ReactNode;
   today: string;
@@ -360,7 +364,7 @@ function RemindersView({
             <Plus size={16} /> Ödeme ekle
           </Button>
         }
-        tabs={<SectionTabs section="odeme" current="/panel/hatirlaticilar" role="admin" />}
+        tabs={<SectionTabs section="odeme" current="/panel/hatirlaticilar" role="admin" tip={tip} />}
       />
       {scopeBanner}
 

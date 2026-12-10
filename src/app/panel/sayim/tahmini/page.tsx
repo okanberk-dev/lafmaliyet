@@ -2,6 +2,7 @@ import { Boxes, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
@@ -12,6 +13,7 @@ import { Notice, NoticeLink } from "@/components/ui/notice";
 import { SegmentedLinks } from "@/components/ui/segmented";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import type { BranchRow } from "@/lib/branches";
+import type { SubeTipi } from "@/lib/sube-tipi";
 import { dateTR, monthLabel, monthShort, num } from "@/lib/format";
 import { addDays, dayAblativeTR, dayMonthTR, shiftMonth } from "@/lib/reminders";
 import { siteBranchOf } from "@/lib/site-sales/calc";
@@ -36,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
+import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
 import { loadReceiptInvoices, loadStockEstimate, pickStockBranch, type ReceiptList } from "@/server/data/stock-estimate";
 import { readBranchSalesState, type BranchSalesSyncState } from "@/server/site-sales/sync";
 
@@ -52,7 +55,7 @@ const DESCRIPTION = "Son sayımdan beri gelen mal, AsilPOS ve online satış, za
  * Başlık ve Stok sekmeleri (ekran Stok sayımı'nın alt ekranı: sekmede Sayım seçili). Rol bilinmeden (yükleniyor)
  * personelin sekmeleri çizilir; yöneticinin Tutarlılık'ı içerik gelince eklenir.
  */
-function Header({ role, meta, branch }: { role: "admin" | "staff"; meta?: ReactNode; branch?: string }) {
+function Header({ role, meta, branch, tip, para }: { role: "admin" | "staff"; meta?: ReactNode; branch?: string; tip?: SubeTipi | null; para?: string | null }) {
   return (
     <PageHeader
       path={STOCK_ESTIMATE_PATH}
@@ -60,7 +63,9 @@ function Header({ role, meta, branch }: { role: "admin" | "staff"; meta?: ReactN
       title="Tahmini stok"
       description={branch ? `${branch} · ${DESCRIPTION}` : DESCRIPTION}
       meta={meta}
-      tabs={<SectionTabs section="stok" current="/panel/sayim" role={role} />}
+      // Seçili şubenin tipinde ya da para biriminde kapalı sekme yok (KP-10, P3): Kenya'da Sayım, Zayi & ikram ve Tutarlılık
+      // kapalı, sekme kalmayınca çubuk çizilmez
+      tabs={<SectionTabs section="stok" current="/panel/sayim" role={role} tip={tip} para={para} />}
     />
   );
 }
@@ -88,6 +93,17 @@ export default function StockEstimatePage({ searchParams }: PageProps<"/panel/sa
 
 async function StockEstimateContent({ searchParams }: { searchParams: PageProps<"/panel/sayim/tahmini">["searchParams"] }) {
   const user = adminActor(await requireCan("kayit.yaz"));
+  // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  const kapali = await tipKapisi("/panel/sayim/tahmini", { admin: user.role === "admin" });
+  if (kapali) {
+    return (
+      <>
+        <PageHeader path="/panel/sayim/tahmini" role={user.role} title="Tahmini stok" />
+        {kapali}
+      </>
+    );
+  }
+  const [tip, para] = await Promise.all([seciliSubeTipi(), seciliParaBirimi()]);
   const leadDays = parseLeadDays((await searchParams).tedarik);
   const admin = user.role === "admin";
   // Şube: seçili şube; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa sorulur. Şubesine kilitli personelin
@@ -96,7 +112,7 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
   if ("ask" in pick) {
     return (
       <>
-        <Header role={user.role} />
+        <Header role={user.role} tip={tip} para={para} />
         <BranchChooser
           title="Hangi şubenin tahmini stoğu?"
           description="Tahmini stok şube başına hesaplanır. Şubeyi seçin; tahmin o şubenin sayımı, satışı ve faturalarıyla açılır."
@@ -112,7 +128,7 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
   if (!data) {
     return (
       <>
-        <Header role={user.role} branch={pick.name} />
+        <Header role={user.role} branch={pick.name} tip={tip} para={para} />
         <Notice
           tone="neutral"
           title={STOCK_ESTIMATE_OTHER_BRANCH}
@@ -151,7 +167,7 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
 
   return (
     <>
-      <Header role={user.role} meta={meta} branch={pick.name} />
+      <Header role={user.role} meta={meta} branch={pick.name} tip={tip} para={para} />
       <div className="space-y-4">
         {estimate.counts.tahmin === 0 ? (
           <Notice

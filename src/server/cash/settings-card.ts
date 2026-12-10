@@ -1,8 +1,10 @@
 import "server-only";
 
+import { ekranParadaAcik } from "@/lib/ekran-para";
 import { CASH_REPORT_GROUP } from "@/lib/branch-settings/groups";
 import { settingDependents, settingLinkTargets, type SettingMode } from "@/lib/branch-settings/rules";
 import { tillBranches } from "@/lib/branches";
+import { bolumTipteAcik } from "@/lib/sube-tipi";
 import type { DroppedRecipient } from "@/lib/notify-recipients";
 import { settingLinks } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
@@ -33,6 +35,16 @@ export interface CashSettingsCardData {
   link: CashSettingsLink | null;
   /** Çalışan listesi alanı: AsilPOS'lu şubede ya da listesi doluysa (ModPOS'lu şubede çalışan e-postası gitmez) */
   showStaff: boolean;
+  /**
+   * WhatsApp numarası alanı (KP-10; src/lib/sube-tipi.ts TIPLI_BOLUMLER.kasaWhatsapp): kasa raporunun WhatsApp metni
+   * ülkesi TR olmayan şubede yok, alan da yok (kayıtlı numara silinmez). Türkiye şubesinde bugünkü gibi
+   */
+  whatsappHere: boolean;
+  /**
+   * Deneme e-postası düğmesi (P3; src/lib/ekran-para.ts): e-posta örnek kasa raporunu Türk lirasıyla yazar; para birimi
+   * Türk lirası olmayan şubede düğme yok (eylem de reddeder). Türkiye şubesinde bugünkü gibi
+   */
+  testHere: boolean;
 }
 
 /**
@@ -60,5 +72,7 @@ export async function cashSettingsCardData(branchId: string): Promise<CashSettin
         }
       : null,
     showStaff: branch?.posSource === "asilpos" || Boolean(view.settings.staffRecipients?.length),
+    whatsappHere: branch ? bolumTipteAcik("kasaWhatsapp", branch) : true,
+    testHere: ekranParadaAcik("/panel/kasa", branch?.currency),
   };
 }

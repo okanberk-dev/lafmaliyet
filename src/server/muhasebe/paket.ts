@@ -66,6 +66,7 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
       .where(
         and(
           or(and(gte(s.expenseEntries.date, from), lte(s.expenseEntries.date, to)), and(gte(s.expenseEntries.periodDate, from), lte(s.expenseEntries.periodDate, to))),
+          // para-kapsamı: P6 (muhasebe paketi): "Tümü" dosyası yabancı para birimli şubeyi henüz ayırmıyor, P6 paraBranchWhere'e geçirir
           sharedShown ? branchWhereWithShared(s.expenseEntries.branchId, scope) : branchWhere(s.expenseEntries.branchId, scope),
         ),
       )
@@ -73,6 +74,7 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
     db
       .select()
       .from(s.cashReports)
+      // para-kapsamı: P6 (muhasebe paketi): "Tümü" dosyası yabancı para birimli şubeyi henüz ayırmıyor, P6 paraBranchWhere'e geçirir
       .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, to), branchWhere(s.cashReports.branchId, scope)))
       .orderBy(asc(s.cashReports.date), asc(s.cashReports.branchId)),
   ]);

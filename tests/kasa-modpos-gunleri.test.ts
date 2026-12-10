@@ -117,9 +117,13 @@ test("çift sayım yok: ayın özeti yalnız kasa raporlarından; içe aktarıla
   assert.doesNotMatch(month, /monthImported|importedDays/);
 });
 
-test("ay rakamı ve öbür ekranlar içe aktarılan günü okumaz: yalnız eski kasa dönemi ucu, Kasa'nın listesi, içe aktarma ve şube silme", () => {
+test("ay rakamı ve öbür ekranlar içe aktarılan günü okumaz: yalnız eski kasa dönemi ucu, Kasa'nın listesi, içe aktarma, şube silme ve para birimi kilidi", () => {
   const readers = walk("src").filter((f) => /\bs\.modposImportDays\b|\bloadImportedDays\(|\bloadKasaImportedDays\(/.test(read(f)));
-  assert.deepEqual(readers.sort(), ["src/app/panel/kasa/page.tsx", "src/server/asilpos/modpos-gecmis.ts", "src/server/asilpos/modpos-gunler.ts", "src/server/branches.ts"]);
+  assert.deepEqual(readers.sort(), ["src/app/panel/kasa/page.tsx", "src/server/actions/branches.ts", "src/server/asilpos/modpos-gecmis.ts", "src/server/asilpos/modpos-gunler.ts", "src/server/branches.ts"]);
+  // Para birimi kilidi (KP-8) yalnız varlığa bakar (exists), rakam okumaz
+  const kilit = read("src/server/actions/branches.ts");
+  assert.deepEqual(kilit.match(/[^\n]*\bs\.modposImportDays\b[^\n]*/g), ["    varMi(s.modposImportDays),"]);
+  assert.match(kilit.slice(kilit.indexOf("async function paraKaydiVar")), /sql`exists \(select 1 from \$\{t\} where/);
   for (const f of ["src/server/data/cash-reports.ts", "src/lib/cash-month.ts"]) assert.doesNotMatch(read(f), /modposImportDays|modpos_import_days|loadKasaImportedDays/, f);
 });
 

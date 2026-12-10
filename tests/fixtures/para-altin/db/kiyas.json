@@ -1,0 +1,860 @@
+{
+ "tuzla": {
+  "data": {
+   "day": {
+    "date": "2026-11-24",
+    "isToday": false,
+    "revenue": 91901.01,
+    "receipts": 919,
+    "avgReceipt": 100,
+    "state": "satis",
+    "missing": [],
+    "noSale": []
+   },
+   "days": [
+    {
+     "key": "dun",
+     "label": "Önceki gün",
+     "prevLabel": "Önceki gün",
+     "curFrom": "2026-11-24",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-11-23",
+     "prevTo": "2026-11-23",
+     "unpairedDays": 0,
+     "state": "ok",
+     "cur": {
+      "revenue": 91901.01,
+      "receipts": 919,
+      "avgReceipt": 100,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 91901.01
+     },
+     "prev": {
+      "revenue": 91902.02,
+      "receipts": 918,
+      "avgReceipt": 100.11,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 91902.02
+     },
+     "diff": -1.01,
+     "change": -0.00001098996518256179,
+     "receiptsChange": 0.0010893246187364536,
+     "avgReceiptChange": -0.0010987913295374963,
+     "sides": {
+      "cur": "satis",
+      "prev": "satis"
+     },
+     "curAll": {
+      "revenue": 91901.01,
+      "receipts": 919,
+      "avgReceipt": 100,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 91901.01
+     },
+     "prevAll": {
+      "revenue": 91902.02,
+      "receipts": 918,
+      "avgReceipt": 100.11,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 91902.02
+     },
+     "excluded": [],
+     "notOpen": []
+    },
+    {
+     "key": "gecen-hafta",
+     "label": "Geçen hafta aynı gün",
+     "prevLabel": "Geçen hafta aynı gün",
+     "curFrom": "2026-11-24",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-11-17",
+     "prevTo": "2026-11-17",
+     "unpairedDays": 0,
+     "state": "veri-yok",
+     "cur": null,
+     "prev": null,
+     "diff": null,
+     "change": null,
+     "receiptsChange": null,
+     "avgReceiptChange": null,
+     "sides": {
+      "cur": "satis",
+      "prev": "bilinmiyor"
+     },
+     "curAll": {
+      "revenue": 91901.01,
+      "receipts": 919,
+      "avgReceipt": 100,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 91901.01
+     },
+     "prevAll": null,
+     "excluded": [
+      {
+       "id": "tuzla",
+       "name": "Tuzla",
+       "days": 1,
+       "curDays": 0,
+       "prevDays": 1
+      }
+     ],
+     "notOpen": []
+    },
+    {
+     "key": "gecen-ay",
+     "label": "Geçen ay aynı gün",
+     "prevLabel": "Geçen ay aynı gün",
+     "curFrom": "2026-11-24",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-10-24",
+     "prevTo": "2026-10-24",
+     "unpairedDays": 0,
+     "state": "veri-yok",
+     "cur": null,
+     "prev": null,
+     "diff": null,
+     "change": null,
+     "receiptsChange": null,
+     "avgReceiptChange": null,
+     "sides": {
+      "cur": "satis",
+      "prev": "bilinmiyor"
+     },
+     "curAll": {
+      "revenue": 91901.01,
+      "receipts": 919,
+      "avgReceipt": 100,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 91901.01
+     },
+     "prevAll": null,
+     "excluded": [
+      {
+       "id": "tuzla",
+       "name": "Tuzla",
+       "days": 1,
+       "curDays": 0,
+       "prevDays": 1
+      }
+     ],
+     "notOpen": []
+    }
+   ],
+   "periods": [
+    {
+     "key": "bu-hafta",
+     "label": "Bu hafta",
+     "prevLabel": "Geçen hafta",
+     "curFrom": "2026-11-23",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-11-16",
+     "prevTo": "2026-11-17",
+     "unpairedDays": 0,
+     "state": "veri-yok",
+     "cur": null,
+     "prev": null,
+     "diff": null,
+     "change": null,
+     "receiptsChange": null,
+     "avgReceiptChange": null,
+     "sides": {
+      "cur": "satis",
+      "prev": "bilinmiyor"
+     },
+     "curAll": {
+      "revenue": 183803.03,
+      "receipts": 1837,
+      "avgReceipt": 100.06,
+      "days": 2,
+      "openDays": 2,
+      "dailyAvg": 91901.52
+     },
+     "prevAll": null,
+     "excluded": [
+      {
+       "id": "tuzla",
+       "name": "Tuzla",
+       "days": 2,
+       "curDays": 0,
+       "prevDays": 2
+      }
+     ],
+     "notOpen": []
+    },
+    {
+     "key": "bu-ay",
+     "label": "Bu ay",
+     "prevLabel": "Geçen ay",
+     "curFrom": "2026-11-01",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-10-01",
+     "prevTo": "2026-10-24",
+     "unpairedDays": 0,
+     "state": "veri-yok",
+     "cur": null,
+     "prev": null,
+     "diff": null,
+     "change": null,
+     "receiptsChange": null,
+     "avgReceiptChange": null,
+     "sides": {
+      "cur": "satis",
+      "prev": "bilinmiyor"
+     },
+     "curAll": {
+      "revenue": 183803.03,
+      "receipts": 1837,
+      "avgReceipt": 100.06,
+      "days": 2,
+      "openDays": 2,
+      "dailyAvg": 91901.52
+     },
+     "prevAll": null,
+     "excluded": [
+      {
+       "id": "tuzla",
+       "name": "Tuzla",
+       "days": 24,
+       "curDays": 22,
+       "prevDays": 24
+      }
+     ],
+     "notOpen": []
+    },
+    {
+     "key": "son-7",
+     "label": "Son 7 gün",
+     "prevLabel": "Önceki 7 gün",
+     "curFrom": "2026-11-18",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-11-11",
+     "prevTo": "2026-11-17",
+     "unpairedDays": 0,
+     "state": "veri-yok",
+     "cur": null,
+     "prev": null,
+     "diff": null,
+     "change": null,
+     "receiptsChange": null,
+     "avgReceiptChange": null,
+     "sides": {
+      "cur": "satis",
+      "prev": "bilinmiyor"
+     },
+     "curAll": {
+      "revenue": 183803.03,
+      "receipts": 1837,
+      "avgReceipt": 100.06,
+      "days": 2,
+      "openDays": 2,
+      "dailyAvg": 91901.52
+     },
+     "prevAll": null,
+     "excluded": [
+      {
+       "id": "tuzla",
+       "name": "Tuzla",
+       "days": 7,
+       "curDays": 5,
+       "prevDays": 7
+      }
+     ],
+     "notOpen": []
+    }
+   ]
+  },
+  "branchNames": [
+   "Tuzla"
+  ]
+ },
+ "marina": {
+  "data": {
+   "day": {
+    "date": "2026-11-24",
+    "isToday": false,
+    "revenue": 2100,
+    "receipts": 41,
+    "avgReceipt": 51.22,
+    "state": "satis",
+    "missing": [],
+    "noSale": []
+   },
+   "days": [
+    {
+     "key": "dun",
+     "label": "Önceki gün",
+     "prevLabel": "Önceki gün",
+     "curFrom": "2026-11-24",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-11-23",
+     "prevTo": "2026-11-23",
+     "unpairedDays": 0,
+     "state": "ok",
+     "cur": {
+      "revenue": 2100,
+      "receipts": 41,
+      "avgReceipt": 51.22,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 2100
+     },
+     "prev": {
+      "revenue": 2200,
+      "receipts": 38,
+      "avgReceipt": 57.89,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 2200
+     },
+     "diff": -100,
+     "change": -0.045454545454545414,
+     "receiptsChange": 0.07894736842105265,
+     "avgReceiptChange": -0.1152185178787356,
+     "sides": {
+      "cur": "satis",
+      "prev": "satis"
+     },
+     "curAll": {
+      "revenue": 2100,
+      "receipts": 41,
+      "avgReceipt": 51.22,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 2100
+     },
+     "prevAll": {
+      "revenue": 2200,
+      "receipts": 38,
+      "avgReceipt": 57.89,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 2200
+     },
+     "excluded": [],
+     "notOpen": []
+    },
+    {
+     "key": "gecen-hafta",
+     "label": "Geçen hafta aynı gün",
+     "prevLabel": "Geçen hafta aynı gün",
+     "curFrom": "2026-11-24",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-11-17",
+     "prevTo": "2026-11-17",
+     "unpairedDays": 0,
+     "state": "veri-yok",
+     "cur": null,
+     "prev": null,
+     "diff": null,
+     "change": null,
+     "receiptsChange": null,
+     "avgReceiptChange": null,
+     "sides": {
+      "cur": "satis",
+      "prev": "bilinmiyor"
+     },
+     "curAll": {
+      "revenue": 2100,
+      "receipts": 41,
+      "avgReceipt": 51.22,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 2100
+     },
+     "prevAll": null,
+     "excluded": [
+      {
+       "id": "marina",
+       "name": "Marina",
+       "days": 1,
+       "curDays": 0,
+       "prevDays": 1
+      }
+     ],
+     "notOpen": []
+    },
+    {
+     "key": "gecen-ay",
+     "label": "Geçen ay aynı gün",
+     "prevLabel": "Geçen ay aynı gün",
+     "curFrom": "2026-11-24",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-10-24",
+     "prevTo": "2026-10-24",
+     "unpairedDays": 0,
+     "state": "veri-yok",
+     "cur": null,
+     "prev": null,
+     "diff": null,
+     "change": null,
+     "receiptsChange": null,
+     "avgReceiptChange": null,
+     "sides": {
+      "cur": "satis",
+      "prev": "bilinmiyor"
+     },
+     "curAll": {
+      "revenue": 2100,
+      "receipts": 41,
+      "avgReceipt": 51.22,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 2100
+     },
+     "prevAll": null,
+     "excluded": [
+      {
+       "id": "marina",
+       "name": "Marina",
+       "days": 1,
+       "curDays": 0,
+       "prevDays": 1
+      }
+     ],
+     "notOpen": []
+    }
+   ],
+   "periods": [
+    {
+     "key": "bu-hafta",
+     "label": "Bu hafta",
+     "prevLabel": "Geçen hafta",
+     "curFrom": "2026-11-23",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-11-16",
+     "prevTo": "2026-11-17",
+     "unpairedDays": 0,
+     "state": "veri-yok",
+     "cur": null,
+     "prev": null,
+     "diff": null,
+     "change": null,
+     "receiptsChange": null,
+     "avgReceiptChange": null,
+     "sides": {
+      "cur": "satis",
+      "prev": "bilinmiyor"
+     },
+     "curAll": {
+      "revenue": 4300,
+      "receipts": 79,
+      "avgReceipt": 54.43,
+      "days": 2,
+      "openDays": 2,
+      "dailyAvg": 2150
+     },
+     "prevAll": null,
+     "excluded": [
+      {
+       "id": "marina",
+       "name": "Marina",
+       "days": 2,
+       "curDays": 0,
+       "prevDays": 2
+      }
+     ],
+     "notOpen": []
+    },
+    {
+     "key": "bu-ay",
+     "label": "Bu ay",
+     "prevLabel": "Geçen ay",
+     "curFrom": "2026-11-01",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-10-01",
+     "prevTo": "2026-10-24",
+     "unpairedDays": 0,
+     "state": "veri-yok",
+     "cur": null,
+     "prev": null,
+     "diff": null,
+     "change": null,
+     "receiptsChange": null,
+     "avgReceiptChange": null,
+     "sides": {
+      "cur": "satis",
+      "prev": "bilinmiyor"
+     },
+     "curAll": {
+      "revenue": 4300,
+      "receipts": 79,
+      "avgReceipt": 54.43,
+      "days": 2,
+      "openDays": 2,
+      "dailyAvg": 2150
+     },
+     "prevAll": null,
+     "excluded": [
+      {
+       "id": "marina",
+       "name": "Marina",
+       "days": 24,
+       "curDays": 22,
+       "prevDays": 24
+      }
+     ],
+     "notOpen": []
+    },
+    {
+     "key": "son-7",
+     "label": "Son 7 gün",
+     "prevLabel": "Önceki 7 gün",
+     "curFrom": "2026-11-18",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-11-11",
+     "prevTo": "2026-11-17",
+     "unpairedDays": 0,
+     "state": "veri-yok",
+     "cur": null,
+     "prev": null,
+     "diff": null,
+     "change": null,
+     "receiptsChange": null,
+     "avgReceiptChange": null,
+     "sides": {
+      "cur": "satis",
+      "prev": "bilinmiyor"
+     },
+     "curAll": {
+      "revenue": 4300,
+      "receipts": 79,
+      "avgReceipt": 54.43,
+      "days": 2,
+      "openDays": 2,
+      "dailyAvg": 2150
+     },
+     "prevAll": null,
+     "excluded": [
+      {
+       "id": "marina",
+       "name": "Marina",
+       "days": 7,
+       "curDays": 5,
+       "prevDays": 7
+      }
+     ],
+     "notOpen": []
+    }
+   ]
+  },
+  "branchNames": [
+   "Marina"
+  ]
+ },
+ "hepsi": {
+  "data": {
+   "day": {
+    "date": "2026-11-24",
+    "isToday": false,
+    "revenue": 94001.01,
+    "receipts": 960,
+    "avgReceipt": 97.92,
+    "state": "satis",
+    "missing": [],
+    "noSale": []
+   },
+   "days": [
+    {
+     "key": "dun",
+     "label": "Önceki gün",
+     "prevLabel": "Önceki gün",
+     "curFrom": "2026-11-24",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-11-23",
+     "prevTo": "2026-11-23",
+     "unpairedDays": 0,
+     "state": "ok",
+     "cur": {
+      "revenue": 94001.01,
+      "receipts": 960,
+      "avgReceipt": 97.92,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 94001.01
+     },
+     "prev": {
+      "revenue": 94102.02,
+      "receipts": 956,
+      "avgReceipt": 98.43,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 94102.02
+     },
+     "diff": -101.01,
+     "change": -0.0010734094762260282,
+     "receiptsChange": 0.004184100418409997,
+     "avgReceiptChange": -0.005181347150259086,
+     "sides": {
+      "cur": "satis",
+      "prev": "satis"
+     },
+     "curAll": {
+      "revenue": 94001.01,
+      "receipts": 960,
+      "avgReceipt": 97.92,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 94001.01
+     },
+     "prevAll": {
+      "revenue": 94102.02,
+      "receipts": 956,
+      "avgReceipt": 98.43,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 94102.02
+     },
+     "excluded": [],
+     "notOpen": []
+    },
+    {
+     "key": "gecen-hafta",
+     "label": "Geçen hafta aynı gün",
+     "prevLabel": "Geçen hafta aynı gün",
+     "curFrom": "2026-11-24",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-11-17",
+     "prevTo": "2026-11-17",
+     "unpairedDays": 0,
+     "state": "veri-yok",
+     "cur": null,
+     "prev": null,
+     "diff": null,
+     "change": null,
+     "receiptsChange": null,
+     "avgReceiptChange": null,
+     "sides": {
+      "cur": "satis",
+      "prev": "bilinmiyor"
+     },
+     "curAll": {
+      "revenue": 94001.01,
+      "receipts": 960,
+      "avgReceipt": 97.92,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 94001.01
+     },
+     "prevAll": null,
+     "excluded": [
+      {
+       "id": "tuzla",
+       "name": "Tuzla",
+       "days": 1,
+       "curDays": 0,
+       "prevDays": 1
+      },
+      {
+       "id": "marina",
+       "name": "Marina",
+       "days": 1,
+       "curDays": 0,
+       "prevDays": 1
+      }
+     ],
+     "notOpen": []
+    },
+    {
+     "key": "gecen-ay",
+     "label": "Geçen ay aynı gün",
+     "prevLabel": "Geçen ay aynı gün",
+     "curFrom": "2026-11-24",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-10-24",
+     "prevTo": "2026-10-24",
+     "unpairedDays": 0,
+     "state": "veri-yok",
+     "cur": null,
+     "prev": null,
+     "diff": null,
+     "change": null,
+     "receiptsChange": null,
+     "avgReceiptChange": null,
+     "sides": {
+      "cur": "satis",
+      "prev": "bilinmiyor"
+     },
+     "curAll": {
+      "revenue": 94001.01,
+      "receipts": 960,
+      "avgReceipt": 97.92,
+      "days": 1,
+      "openDays": 1,
+      "dailyAvg": 94001.01
+     },
+     "prevAll": null,
+     "excluded": [
+      {
+       "id": "tuzla",
+       "name": "Tuzla",
+       "days": 1,
+       "curDays": 0,
+       "prevDays": 1
+      },
+      {
+       "id": "marina",
+       "name": "Marina",
+       "days": 1,
+       "curDays": 0,
+       "prevDays": 1
+      }
+     ],
+     "notOpen": []
+    }
+   ],
+   "periods": [
+    {
+     "key": "bu-hafta",
+     "label": "Bu hafta",
+     "prevLabel": "Geçen hafta",
+     "curFrom": "2026-11-23",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-11-16",
+     "prevTo": "2026-11-17",
+     "unpairedDays": 0,
+     "state": "veri-yok",
+     "cur": null,
+     "prev": null,
+     "diff": null,
+     "change": null,
+     "receiptsChange": null,
+     "avgReceiptChange": null,
+     "sides": {
+      "cur": "satis",
+      "prev": "bilinmiyor"
+     },
+     "curAll": {
+      "revenue": 188103.03,
+      "receipts": 1916,
+      "avgReceipt": 98.17,
+      "days": 2,
+      "openDays": 2,
+      "dailyAvg": 94051.52
+     },
+     "prevAll": null,
+     "excluded": [
+      {
+       "id": "tuzla",
+       "name": "Tuzla",
+       "days": 2,
+       "curDays": 0,
+       "prevDays": 2
+      },
+      {
+       "id": "marina",
+       "name": "Marina",
+       "days": 2,
+       "curDays": 0,
+       "prevDays": 2
+      }
+     ],
+     "notOpen": []
+    },
+    {
+     "key": "bu-ay",
+     "label": "Bu ay",
+     "prevLabel": "Geçen ay",
+     "curFrom": "2026-11-01",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-10-01",
+     "prevTo": "2026-10-24",
+     "unpairedDays": 0,
+     "state": "veri-yok",
+     "cur": null,
+     "prev": null,
+     "diff": null,
+     "change": null,
+     "receiptsChange": null,
+     "avgReceiptChange": null,
+     "sides": {
+      "cur": "satis",
+      "prev": "bilinmiyor"
+     },
+     "curAll": {
+      "revenue": 188103.03,
+      "receipts": 1916,
+      "avgReceipt": 98.17,
+      "days": 2,
+      "openDays": 2,
+      "dailyAvg": 94051.52
+     },
+     "prevAll": null,
+     "excluded": [
+      {
+       "id": "tuzla",
+       "name": "Tuzla",
+       "days": 24,
+       "curDays": 22,
+       "prevDays": 24
+      },
+      {
+       "id": "marina",
+       "name": "Marina",
+       "days": 24,
+       "curDays": 22,
+       "prevDays": 24
+      }
+     ],
+     "notOpen": []
+    },
+    {
+     "key": "son-7",
+     "label": "Son 7 gün",
+     "prevLabel": "Önceki 7 gün",
+     "curFrom": "2026-11-18",
+     "curTo": "2026-11-24",
+     "prevFrom": "2026-11-11",
+     "prevTo": "2026-11-17",
+     "unpairedDays": 0,
+     "state": "veri-yok",
+     "cur": null,
+     "prev": null,
+     "diff": null,
+     "change": null,
+     "receiptsChange": null,
+     "avgReceiptChange": null,
+     "sides": {
+      "cur": "satis",
+      "prev": "bilinmiyor"
+     },
+     "curAll": {
+      "revenue": 188103.03,
+      "receipts": 1916,
+      "avgReceipt": 98.17,
+      "days": 2,
+      "openDays": 2,
+      "dailyAvg": 94051.52
+     },
+     "prevAll": null,
+     "excluded": [
+      {
+       "id": "tuzla",
+       "name": "Tuzla",
+       "days": 7,
+       "curDays": 5,
+       "prevDays": 7
+      },
+      {
+       "id": "marina",
+       "name": "Marina",
+       "days": 7,
+       "curDays": 5,
+       "prevDays": 7
+      }
+     ],
+     "notOpen": []
+    }
+   ]
+  },
+  "branchNames": [
+   "Tuzla",
+   "Marina"
+  ]
+ }
+}

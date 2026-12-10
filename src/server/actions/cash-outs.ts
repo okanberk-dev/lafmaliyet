@@ -16,6 +16,7 @@ import { assertCashOutDeletable, lockCashOutLink, syncLinkedCashOut } from "@/se
 import { staffCashOutGate } from "@/server/cash-outs/guard";
 import { assertOwnerRowOpen, cashOutSchema, lockCashOut, removeCashOut, writeCashOut, type CashOutActor, type CashOutData, type CashOutInput } from "@/server/cash-outs/write";
 import { getDb } from "@/server/db";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { open, seal } from "@/server/secret-box";
 
 import { logActivity } from "./log";
@@ -86,6 +87,8 @@ export async function saveCashOut(input: z.input<typeof saveSchema>) {
     // Müdür "admin" düzeyinde yazar ama bütün kategorileri seçemez: kural yazım yolunda (writeCashOut, gerçek rol
     // `realRole`), isteğin onayı da aynı kuraldan geçer (docs/ROLLER.md › Kararlar)
     const till = await formTillBranch(branchId);
+    // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    await paraAcikOlmali("/panel/kasa", till);
     return withBranchScope(till, () => persist(asActor(me, opsLevel(me.role)), d));
   });
 }

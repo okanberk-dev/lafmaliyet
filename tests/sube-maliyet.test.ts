@@ -112,20 +112,24 @@ test("Tümü: aynı ayın aynı malzemesi her şubeden bir satır; işletmenin s
 
 test("veri yükleyici: şube süzgeci her tabloda, giderde işletme geneli de; online satış yalnız Tümü ve online kanalda", () => {
   const d = oku("src/server/data/dataset.ts");
+  // Para tabloları (P4): "Tümü" ana para birimindeki şubeleri toplar (paraBranchWhere), tek şubede o şube
   for (const col of ["months", "salesLines", "staff", "stockCounts", "wasteEntries"]) {
-    assert.match(d, new RegExp(`branchWhere\\(s\\.${col}\\.branchId, scope\\)`), col);
+    assert.match(d, new RegExp(`paraBranchWhere\\(s\\.${col}\\.branchId, scope, branches\\)`), col);
   }
-  assert.match(d, /branchWhereWithShared\(s\.expenseEntries\.branchId, scope\)/);
+  assert.match(d, /paraBranchWhereWithShared\(s\.expenseEntries\.branchId, scope, branches\)/);
   // Sabit gider: şubenin ve işletme genelinin kalemleri (şubesi boş)
-  // İşletme geneli kalem şubede de gelir; İşletme geneli giderler "Yalnız not" kipinde gelmez (şube ayrımı parça 6)
-  assert.match(d, /branch === null \|\| \(f\.branchId === null \? !sharedHidden : f\.branchId === branch\.id\)/);
+  // İşletme geneli kalem şubede de gelir; İşletme geneli giderler "Yalnız not" kipinde gelmez (şube ayrımı parça 6); "Tümü"de
+  // yabancı para birimli şubenin kalemi düşer, o şube seçiliyken işletme geneli gelmez (P4)
+  // Yabancı para birimli şubede sharedHidden hep açık (işletme geneli kalem gelmez; P4)
+  assert.match(d, /const sharedHidden = sharedCostsHidden\(branch !== null, sharedMode\) \|\| yabanci;/);
+  assert.match(d, /branch === null \? f\.branchId === null \|\| !yabanciIds\.has\(f\.branchId\) : f\.branchId === null \? !sharedHidden : f\.branchId === branch\.id/);
   assert.match(d, /scope === ALL_BRANCHES \|\| branch\?\.kind === "online" \? loadSiteSales\(\) : Promise\.resolve\(\[\]\)/);
   assert.match(d, /branchView: branch \? \{ id: branch\.id, name: branch\.name, kind: branch\.kind \} : null/);
   assert.match(d, /opts\.scope === undefined \? readDataset\(\) : withBranchScope\(opts\.scope, readDataset\)/);
   // AsilPOS gün sonları da şubeye göre (kasa raporu, satış, ikram)
-  assert.match(oku("src/server/data/asilpos-sales.ts"), /currentBranchWhere\(d\.branchId\)/);
-  assert.match(oku("src/server/data/asilpos-ikram.ts"), /currentBranchWhere\(s\.posDayReports\.branchId\)/);
-  assert.match(oku("src/server/data/cash-reports.ts"), /lte\(s\.posDayReports\.date, to\) : undefined, await currentBranchWhere\(s\.posDayReports\.branchId\)/);
+  assert.match(oku("src/server/data/asilpos-sales.ts"), /currentParaBranchWhere\(d\.branchId\)/);
+  assert.match(oku("src/server/data/asilpos-ikram.ts"), /currentParaBranchWhere\(s\.posDayReports\.branchId\)/);
+  assert.match(oku("src/server/data/cash-reports.ts"), /lte\(s\.posDayReports\.date, to\) : undefined, await currentParaBranchWhere\(s\.posDayReports\.branchId\)/);
 });
 
 test("işletme geneli okumalar şube seçiminden bağımsız: nakit planının firması, tutarlılık (Vergi 27 Kasım 2026'da kaldırıldı)", () => {

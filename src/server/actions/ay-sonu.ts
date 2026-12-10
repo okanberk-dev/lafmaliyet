@@ -10,6 +10,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 import { readProfitTargets } from "@/server/data/ay-sonu";
 import { getDb, schema as s } from "@/server/db";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 
 import { logActivity } from "./log";
 import { attempt, UserError, type ActionResult } from "./util";
@@ -28,6 +29,8 @@ export async function saveProfitTarget(input: z.input<typeof targetSchema>): Pro
     const { scope, amount } = targetSchema.parse(input);
     const branches = await listBranches();
     if (scope !== ALL_BRANCHES && !branches.some((b) => b.id === scope && b.kind === "fiziksel")) throw new UserError("Şube bulunamadı");
+    // Kâr hedefi şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    if (scope !== ALL_BRANCHES) await paraAcikOlmali("/panel", scope);
     const db = getDb();
     const before = await db.transaction(async (tx) => {
       // İki yönetici aynı anda farklı kapsama yazarsa biri kaybolmasın: anahtar başına işlem kilidi

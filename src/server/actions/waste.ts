@@ -9,6 +9,7 @@ import { asActor, opsLevel } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { formBranch, withBranchScope } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { addWaste, removeWaste } from "@/server/waste/core";
 
 import { logActivity } from "./log";
@@ -49,6 +50,8 @@ export async function addWasteEntry(input: z.input<typeof entrySchema>) {
     const me = await requireCan("kayit.yaz");
     const { branchId, ...data } = entrySchema.parse(input);
     const sube = await wasteBranch(branchId);
+    // Zayinin değeri şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    await paraAcikOlmali("/panel/zayi", sube);
     // Yazım formun şubesinin kapsamında: kilit, kapalı gün ve AsilPOS okumaları da o şubenin
     const target = await withBranchScope(sube, () => addWaste(getDb(), asActor(me, opsLevel(me.role)), data, undefined, sube));
     // Aynı anahtarın tekrarı: kayıt zaten yazılmış ve işlem geçmişinde; ikinci satır yazılmaz

@@ -1,0 +1,379 @@
+{
+ "tuzla": {
+  "months": [
+   "2026-09",
+   "2026-10",
+   "2026-11"
+  ],
+  "from": "2026-09-01",
+  "to": "2026-11-25",
+  "branches": [
+   {
+    "id": "tuzla",
+    "name": "Tuzla",
+    "asilpos": false
+   }
+  ],
+  "modpos": true,
+  "summary": {
+   "cash": {
+    "rows": [
+     {
+      "branchId": "tuzla",
+      "person": {
+       "key": "x:tzmark can",
+       "name": "TZMARK Can"
+      },
+      "reports": 2,
+      "total": 0,
+      "mean": 0,
+      "shortDays": 0,
+      "worst": 0,
+      "deviation": null,
+      "flag": false
+     }
+    ],
+    "branches": [
+     {
+      "branchId": "tuzla",
+      "reports": 2,
+      "mean": 0,
+      "unknown": 0,
+      "unknownTotal": 0
+     }
+    ]
+   },
+   "recount": {
+    "rows": [
+     {
+      "branchId": "tuzla",
+      "person": {
+       "key": "x:tzmark can",
+       "name": "TZMARK Can"
+      },
+      "locks": 1,
+      "changes": 0,
+      "changeDays": 0,
+      "net": 0,
+      "largest": 0
+     }
+    ],
+    "branches": [
+     {
+      "branchId": "tuzla",
+      "days": 1,
+      "changedDays": 0
+     }
+    ]
+   },
+   "waste": {
+    "rows": [
+     {
+      "branchId": "tuzla",
+      "person": {
+       "key": "x:tzmark can",
+       "name": "TZMARK Can"
+      },
+      "entries": 1,
+      "zayiCost": 192.42,
+      "ikramCost": 0,
+      "share": 1
+     }
+    ],
+    "unknown": {
+     "entries": 0,
+     "cost": 0
+    }
+   },
+   "days": {
+    "rows": [],
+    "branches": [
+     {
+      "branchId": "tuzla",
+      "days": 0,
+      "asilposDays": 0,
+      "vardiyaDays": 0,
+      "unknownDays": 2,
+      "missingMetrics": [
+       "iptal",
+       "ikram",
+       "discount"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "marina": {
+  "months": [
+   "2026-09",
+   "2026-10",
+   "2026-11"
+  ],
+  "from": "2026-09-01",
+  "to": "2026-11-25",
+  "branches": [
+   {
+    "id": "marina",
+    "name": "Marina",
+    "asilpos": true
+   }
+  ],
+  "modpos": true,
+  "summary": {
+   "cash": {
+    "rows": [
+     {
+      "branchId": "marina",
+      "person": {
+       "key": "x:ayşe marina",
+       "name": "Ayşe Marina"
+      },
+      "reports": 2,
+      "total": 0,
+      "mean": 0,
+      "shortDays": 0,
+      "worst": 0,
+      "deviation": null,
+      "flag": false
+     }
+    ],
+    "branches": [
+     {
+      "branchId": "marina",
+      "reports": 2,
+      "mean": 0,
+      "unknown": 0,
+      "unknownTotal": 0
+     }
+    ]
+   },
+   "recount": {
+    "rows": [
+     {
+      "branchId": "marina",
+      "person": {
+       "key": "x:ayşe marina",
+       "name": "Ayşe Marina"
+      },
+      "locks": 1,
+      "changes": 0,
+      "changeDays": 0,
+      "net": 0,
+      "largest": 0
+     }
+    ],
+    "branches": [
+     {
+      "branchId": "marina",
+      "days": 1,
+      "changedDays": 0
+     }
+    ]
+   },
+   "waste": {
+    "rows": [
+     {
+      "branchId": "marina",
+      "person": {
+       "key": "x:ayşe marina",
+       "name": "Ayşe Marina"
+      },
+      "entries": 1,
+      "zayiCost": 42.68,
+      "ikramCost": 0,
+      "share": 1
+     }
+    ],
+    "unknown": {
+     "entries": 0,
+     "cost": 0
+    }
+   },
+   "days": {
+    "rows": [],
+    "branches": [
+     {
+      "branchId": "marina",
+      "days": 0,
+      "asilposDays": 0,
+      "vardiyaDays": 0,
+      "unknownDays": 2,
+      "missingMetrics": [
+       "iptal"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "hepsi": {
+  "months": [
+   "2026-09",
+   "2026-10",
+   "2026-11"
+  ],
+  "from": "2026-09-01",
+  "to": "2026-11-25",
+  "branches": [
+   {
+    "id": "tuzla",
+    "name": "Tuzla",
+    "asilpos": false
+   },
+   {
+    "id": "marina",
+    "name": "Marina",
+    "asilpos": true
+   }
+  ],
+  "modpos": true,
+  "summary": {
+   "cash": {
+    "rows": [
+     {
+      "branchId": "marina",
+      "person": {
+       "key": "x:ayşe marina",
+       "name": "Ayşe Marina"
+      },
+      "reports": 2,
+      "total": 0,
+      "mean": 0,
+      "shortDays": 0,
+      "worst": 0,
+      "deviation": null,
+      "flag": false
+     },
+     {
+      "branchId": "tuzla",
+      "person": {
+       "key": "x:tzmark can",
+       "name": "TZMARK Can"
+      },
+      "reports": 2,
+      "total": 0,
+      "mean": 0,
+      "shortDays": 0,
+      "worst": 0,
+      "deviation": null,
+      "flag": false
+     }
+    ],
+    "branches": [
+     {
+      "branchId": "marina",
+      "reports": 2,
+      "mean": 0,
+      "unknown": 0,
+      "unknownTotal": 0
+     },
+     {
+      "branchId": "tuzla",
+      "reports": 2,
+      "mean": 0,
+      "unknown": 0,
+      "unknownTotal": 0
+     }
+    ]
+   },
+   "recount": {
+    "rows": [
+     {
+      "branchId": "marina",
+      "person": {
+       "key": "x:ayşe marina",
+       "name": "Ayşe Marina"
+      },
+      "locks": 1,
+      "changes": 0,
+      "changeDays": 0,
+      "net": 0,
+      "largest": 0
+     },
+     {
+      "branchId": "tuzla",
+      "person": {
+       "key": "x:tzmark can",
+       "name": "TZMARK Can"
+      },
+      "locks": 1,
+      "changes": 0,
+      "changeDays": 0,
+      "net": 0,
+      "largest": 0
+     }
+    ],
+    "branches": [
+     {
+      "branchId": "marina",
+      "days": 1,
+      "changedDays": 0
+     },
+     {
+      "branchId": "tuzla",
+      "days": 1,
+      "changedDays": 0
+     }
+    ]
+   },
+   "waste": {
+    "rows": [
+     {
+      "branchId": "marina",
+      "person": {
+       "key": "x:ayşe marina",
+       "name": "Ayşe Marina"
+      },
+      "entries": 1,
+      "zayiCost": 42.68,
+      "ikramCost": 0,
+      "share": 1
+     },
+     {
+      "branchId": "tuzla",
+      "person": {
+       "key": "x:tzmark can",
+       "name": "TZMARK Can"
+      },
+      "entries": 1,
+      "zayiCost": 192.42,
+      "ikramCost": 0,
+      "share": 1
+     }
+    ],
+    "unknown": {
+     "entries": 0,
+     "cost": 0
+    }
+   },
+   "days": {
+    "rows": [],
+    "branches": [
+     {
+      "branchId": "tuzla",
+      "days": 0,
+      "asilposDays": 0,
+      "vardiyaDays": 0,
+      "unknownDays": 2,
+      "missingMetrics": [
+       "iptal",
+       "ikram",
+       "discount"
+      ]
+     },
+     {
+      "branchId": "marina",
+      "days": 0,
+      "asilposDays": 0,
+      "vardiyaDays": 0,
+      "unknownDays": 2,
+      "missingMetrics": [
+       "iptal"
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

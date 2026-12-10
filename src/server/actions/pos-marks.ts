@@ -13,6 +13,7 @@ import { formBranch, staffBranchRefusal } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadTillScope } from "@/server/data/till-scope";
 import { getDb } from "@/server/db";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { markPos, undoPos } from "@/server/prices/pos-marks";
 
 import { logActivity } from "./log";
@@ -59,6 +60,8 @@ export async function markPosDone(items: z.input<typeof zPosDone>, branchId?: st
     const me = adminActor(await requireCan("kayit.yaz"));
     const data = zPosDone.parse(items);
     const till = await formBranch(zFormBranch.parse(branchId), "till", { requireExplicit: true });
+    // Kasadaki fiyatlar şubenin para biriminde gösterilemiyorsa işaretlenmez (P3; src/lib/ekran-para.ts)
+    await paraAcikOlmali("/panel/kasa/fiyatlar", till);
     if (me.role !== "admin" && (await loadTillScope(undefined, undefined, till)).asilpos) throw new UserError("Kasada AsilPOS kullanılıyor: fiyatı AsilPOS'ta yönetici değiştirir, işaretlemeniz gerekmez");
     const r = await markPos(getDb(), { id: me.id, name: me.name, role: me.role }, data, new Date(), till);
     if (r.done.length) await logActivity(me, "Kasaya işlendi", `${await tillPrefix(till)}${r.done.map(posText).join(", ")}`);

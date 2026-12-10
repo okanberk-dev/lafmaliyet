@@ -17,6 +17,7 @@ import { requireAdmin, requireCan, requireUser } from "@/server/auth/dal";
 import { formTillBranch, staffBranchRefusal, withBranchScope } from "@/server/branch-scope";
 import { logSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { lockCashCountCore } from "@/server/cash/blind-count";
 import { emailReport, type CashEmailOutcome } from "@/server/cash/report-email";
 import { clearOkcCumulativeCore, isAsilposTillDay, removeCashReport, reportSchema, saveCashReport } from "@/server/cash/report-store";
@@ -63,6 +64,8 @@ export async function submitCashReport(input: z.input<typeof submitSchema>) {
     const me = await requireCan("kayit.yaz");
     const { branchId, ...data } = submitSchema.parse(input);
     const till = await formTillBranch(branchId);
+    // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    await paraAcikOlmali("/panel/kasa", till);
     // laffogato.net'in o günkü online satışı e-postaya bilgi satırı olarak girer: istek kayıtla aynı anda başlar, site
     // yavaşsa e-posta en çok 8 saniye bekler, ulaşılamazsa satırsız gider (kasa rakamlarına hiç girmez)
     const site = fetchTillOnlineRow(data.date, till);
@@ -121,6 +124,8 @@ export async function lockCashCount(input: z.input<typeof countSchema>) {
     const me = await requireCan("kayit.yaz");
     const { branchId, ...data } = countSchema.parse(input);
     const till = await formTillBranch(branchId);
+    // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    await paraAcikOlmali("/panel/kasa", till);
     // İşlem geçmişi sayımla aynı işlemde (lockCashCountCore); kapalı ay kilidi de (L7)
     const lock = await lockCashCountCore(getDb(), asActor(me, opsLevel(me.role)), { ...data, branchId: till }, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, data.date) });
     refresh();
@@ -140,6 +145,8 @@ export async function resendCashReportEmail(id: number) {
     const otherBranch = await staffBranchRefusal(me, row.branchId);
     if (otherBranch) throw new UserError(otherBranch);
     if (opsLevel(me.role) !== "admin" && (row.submittedBy !== me.id || !staffCanReport(row.date))) throw new UserError("Bu raporu yalnız yönetici yeniden gönderebilir");
+    // E-posta raporu Türk lirasıyla yazar (P3): para birimi Türk lirası olmayan şubenin raporu yeniden gönderilmez
+    await paraAcikOlmali("/panel/kasa", row.branchId);
     const email = await emailReport(row.id);
     refresh();
     return outcomeFor(me.role, email);
@@ -233,6 +240,8 @@ export async function setAsilposBankPos(input: z.input<typeof asilposBankSchema>
   return attempt(async () => {
     const me = adminActor(await requireAdmin());
     const data = asilposBankSchema.parse(input);
+    // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    await paraAcikOlmali("/panel/kasa", data.branchId);
     await setAsilposBankPosCore(getDb(), me, data, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, data.date) });
     refresh();
     return null;
@@ -290,7 +299,8 @@ export async function updateCashSettings(input: z.input<typeof settingsSchema>) 
     await getDb().transaction(async (tx) => {
       await saveCashSettings(
         {
-          ...(report ? { recipients: valid, emailEnabled, whatsapp } : {}),
+          // Numara yalnız gönderildiyse (yabancı şubenin kartında alan yok, KP-10): gönderilmeyen kayıtlı numara silinmez
+          ...(report ? { recipients: valid, emailEnabled, ...(data.whatsapp !== undefined ? { whatsapp } : {}) } : {}),
           ...(staffGiven ? { staffRecipients: staff.valid, staffAmounts: data.staffAmounts ?? false } : {}),
         },
         branchId,
@@ -313,6 +323,8 @@ export async function sendCashTestEmail(branchId?: string | null) {
     // Kartın şubesinin alıcıları ("aynı"ysa bağlandığı şubeninki); göndermeyen eski sekmede varsayılan şube
     const till = zFormBranch.parse(branchId) || DEFAULT_BRANCH_ID;
     if (!tillBranches(await listBranches()).some((b) => b.id === till)) throw new UserError("Şube bulunamadı; sayfayı yenileyin");
+    // Örnek rapor Türk lirasıyla yazılır (P3): para birimi Türk lirası olmayan şubenin deneme e-postası gitmez
+    await paraAcikOlmali("/panel/kasa", till);
     const settings = await loadCashSettings(till);
     if (!settings.recipients.length) throw new UserError("Önce bir adres girin");
     // Personel hesabının ya da pasif hesabın adresi (ayar kaydedildikten sonra değişen) deneme e-postasını da almaz
@@ -373,6 +385,8 @@ export async function cashReportWhatsapp(date: string, branchId?: string | null)
     // Salt okunur: rakam gören rol (yönetici, müdür şubesinin) her günü, personel düzenleyebildiği günü
     if (cashAudience(me.role) !== "admin" && !staffCanReport(d)) throw new UserError("Bu raporu yalnız yönetici görebilir");
     const till = await formTillBranch(zFormBranch.parse(branchId));
+    // WhatsApp metni tutarları Türk lirasıyla yazar (P3)
+    await paraAcikOlmali("/panel/kasa", till);
     // Kör kasa (bulgu 0; sahibin isteği, 28 Kasım 2026): personel AsilPOS gününün metnini sayımsız alır (Kasa sayfasındaki
     // gibi): açılış, sayılan, teslim, olması gereken, fark ve devir yok; açılış ↔ devir ve "Değişen" yok, yalnız sayan
     const blind = cashAudience(me.role) !== "admin" && (await isAsilposTillDay(getDb(), d, till));

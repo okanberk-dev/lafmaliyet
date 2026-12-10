@@ -36,6 +36,7 @@ export async function dailyProductSalesFrom(db: DB, from: string, to: string): P
   const t = s.posDailySales;
   const rows = await db
     .select({ date: t.date, posName: t.posName, productId: t.productId, qty: t.qty, revenue: t.revenue, isService: t.isService })
+    // para-kapsamı: işletme geneli adet okuyucusu, bugün çağıranı yok, ekranlar tek şube okuyucusunu (branchDailySales) kullanır
     .from(t)
     .where(and(gte(t.date, from), lte(t.date, to)))
     .orderBy(asc(t.date), asc(t.posName));

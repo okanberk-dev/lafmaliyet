@@ -163,9 +163,12 @@ export function effectiveView(area: ViewArea, role: Role, locked: boolean, prefs
   return prefs[area] ?? defaultView(area);
 }
 
-/** Okumanın kapsamı: firma kipinde "Tümü", şube kipinde seçim (src/server/branch-scope.ts › areaScope) */
-export function viewScope(scope: BranchScope, mode: ViewMode): BranchScope {
-  return mode === "firma" ? ALL_BRANCHES : scope;
+/**
+ * Okumanın kapsamı: firma kipinde "Tümü", şube kipinde seçim (src/server/branch-scope.ts › areaScope). Seçim yabancı para
+ * birimli şubeyse (`yabanci`; P4) kip yok sayılır: "Tümü" ana para biriminin toplamıdır, şilin görünümü ona dönmez
+ */
+export function viewScope(scope: BranchScope, mode: ViewMode, yabanci = false): BranchScope {
+  return mode === "firma" && !yabanci ? ALL_BRANCHES : scope;
 }
 
 /**
@@ -192,9 +195,12 @@ export function lockedViewLine(branchName: string): string {
   return `Hesabınız ${branchName} şubesine bağlı: her ekran yalnız ${accusativeTR(branchName)} gösterir.`;
 }
 
-/** Ekranın çipi çizilir mi: tek şube seçili, birden çok şube açık, rol bütün şubeleri görür, hesap kilitli değil */
-export function showViewChip(o: { scope: BranchScope; activeBranches: number; role: Role; locked: boolean }): boolean {
-  return o.scope !== ALL_BRANCHES && o.activeBranches >= 2 && can(o.role, "sube.tumu") && !o.locked;
+/**
+ * Ekranın çipi çizilir mi: tek şube seçili, birden çok şube açık, rol bütün şubeleri görür, hesap kilitli değil; seçili
+ * şube yabancı para birimli değil (`yabanci`; P4: o şubede firma kipi yok, "Firma geneline geç" düğmesi çizilmez)
+ */
+export function showViewChip(o: { scope: BranchScope; activeBranches: number; role: Role; locked: boolean; yabanci?: boolean }): boolean {
+  return o.scope !== ALL_BRANCHES && o.activeBranches >= 2 && can(o.role, "sube.tumu") && !o.locked && !o.yabanci;
 }
 
 export interface ViewChipText {
@@ -298,8 +304,9 @@ export function sharedRecordsShown(scopeIsAll: boolean, mode: ViewMode): boolean
  * bunun görünür izi. Tek şube seçili değilse, tek şube açıkken, kilitli hesapta ve bütün şubeleri görmeyen rolde yok.
  * Ekran sayısı: firma kipindeki alanların rolün açabildiği (ayrıntı sayfaları hariç) ekranları, bir ekran bir kez
  */
-export function companyWideScreens(o: { scope: BranchScope; activeBranches: number; role: Role; locked: boolean; prefs: BranchViewPrefs }): string[] {
-  if (o.scope === ALL_BRANCHES || o.activeBranches < 2 || o.locked || !can(o.role, "sube.tumu")) return [];
+export function companyWideScreens(o: { scope: BranchScope; activeBranches: number; role: Role; locked: boolean; prefs: BranchViewPrefs; yabanci?: boolean }): string[] {
+  // Yabancı para birimli şube seçiliyken (`yabanci`; P4) firma kipi uygulanmaz (areaScope), işaret de yok
+  if (o.scope === ALL_BRANCHES || o.activeBranches < 2 || o.locked || o.yabanci || !can(o.role, "sube.tumu")) return [];
   const paths = new Set<string>();
   for (const a of viewAreasFor(o.role)) {
     if (effectiveView(a, o.role, o.locked, o.prefs) !== "firma") continue;

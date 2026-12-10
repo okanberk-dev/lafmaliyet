@@ -1,0 +1,11 @@
+{
+ "sha256": "6bee24e0a3777278c55ce3fb7f75fb1a765aac07cdf7f7b0b3f414bbb29bc4da",
+ "farklar": [
+  ".hepsi.gun_sonu {\"baslangic\":\"2026-11-24\"}.gunSonlari: 2 öğe → 3 öğe",
+  ".hepsi.vardiya {}.subeler: 2 öğe → 3 öğe",
+  ".hepsi.stok_tahmini {\"hepsi\":true}.not: …e başına hesaplanır: sube parametresiyle Tuzla ya da Marina şubesini belirtin.… → …e başına hesaplanır: sube parametresiyle Tuzla ya da Marina ya da Nairobi şubesini belirtin.…",
+  ".hepsi.stok_durumu {}.hata: …. Kullanıcıya hangi şubeyi sorduğunu sor (Tuzla ya da Marina); şubeleri birleştirme.… → …. Kullanıcıya hangi şubeyi sorduğunu sor (Tuzla ya da Marina ya da Nairobi); şubeleri birleştirme.…",
+  ".hepsi.kasa_raporlari {\"baslangic\":\"2026-11-01\",\"bitis\":\"2026-11-25\"}.subeler: 2 öğe → 3 öğe",
+  ".hepsi.kasa_raporlari {\"baslangic\":\"2026-11-01\",\"bitis\":\"2026-11-25\"}.hesap.1: …Dönemde 4 rapor (Tuzla 2, Marina 2; her şubenin kasası ayrı, toplamlar şubelerin toplamı): Z toplamı 188.103,03 ₺ (nakit 185… → …Dönemde 4 rapor (Tuzla 2, Marina 2, Nairobi 0; her şubenin kasası ayrı, toplamlar şubelerin toplamı): Z toplamı 188.103,03 ₺…"
+ ]
+}

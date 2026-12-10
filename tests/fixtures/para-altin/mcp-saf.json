@@ -1,0 +1,488 @@
+{
+ "aylar": [
+  "2026-07",
+  "2026-08",
+  "2026-09",
+  "2026-10"
+ ],
+ "ayOzeti": [
+  {
+   "ay": "2026-09",
+   "ayAdi": "Eylül 2026",
+   "durum": "bitti",
+   "acikGun": 30,
+   "ayinGunSayisi": 30,
+   "gerceklesen": {
+    "ciroKdvDahil": 429698,
+    "ciroKdvHaric": 390479.24,
+    "onlineKdvHaric": null,
+    "toplamCiroKdvHaric": 390479.24,
+    "malMaliyeti": 173982.74,
+    "malAlimi": 173982.74,
+    "acilisStok": 0,
+    "kapanisStok": 0,
+    "personel": 116017.65,
+    "faturalar": 17500,
+    "kira": 160334,
+    "genel": 83961.17,
+    "komisyon": 10446.38,
+    "toplamGider": 562241.93,
+    "kar": -171762.69,
+    "karMarjiYuzde": -44
+   },
+   "teorik": {
+    "netSatis": 401621.97,
+    "onlineNetSatis": null,
+    "onlineBrutKar": null,
+    "malzeme": 101907.31,
+    "komisyon": 9457.84,
+    "brutKar": 290256.83,
+    "indirim": 10906.36,
+    "sabitGider": 377812.81,
+    "netKar": -98462.35
+   },
+   "tahmin": null,
+   "basaBas": {
+    "gunlukCiroKdvDahil": 19175.69,
+    "gunlukOrtalama": 14731.83,
+    "ilerlemeYuzde": 76.8
+   },
+   "enCokKazandiran": [
+    {
+     "ad": "L'Affogato",
+     "boy": "L",
+     "adet": 265,
+     "kar": 51490.72
+    },
+    {
+     "ad": "Ice Americano",
+     "boy": "M",
+     "adet": 172,
+     "kar": 22216.65
+    },
+    {
+     "ad": "Çay",
+     "boy": "M",
+     "adet": 355,
+     "kar": 16232.89
+    },
+    {
+     "ad": "Ice Latte",
+     "boy": "M",
+     "adet": 103,
+     "kar": 14235.59
+    },
+    {
+     "ad": "Türk Kahvesi",
+     "boy": "M",
+     "adet": 95,
+     "kar": 10950.08
+    }
+   ],
+   "uyarilar": [
+    "Eylül 2026 sayımı girilmedi: kapanış stoğu 0 sayıldı, alınan malın tamamı maliyet.",
+    "13 POS ürününün reçetesi yok",
+    "24 ürünün kârı düşük",
+    "2 reçete satırında miktar eksik",
+    "18 hammaddenin fiyatı tahmini",
+    "1 hammadde hiçbir reçetede yok"
+   ],
+   "hesap": [
+    "Kâr = KDV hariç ciro − giderler = 390.479 ₺ − 562.242 ₺ = -171.763 ₺",
+    "KDV hariç ciro = (429.698 ₺ − 2.050 ₺ hizmet) ÷ 1,10 + 2.050 ₺ ÷ 1,20 = 390.479 ₺ (Eski kasa; online satış yok)",
+    "Giderler = mal maliyeti 173.983 ₺ + personel 116.018 ₺ + faturalar 17.500 ₺ + kira 160.334 ₺ + genel 83.961 ₺ + komisyon 10.446 ₺",
+    "Mal maliyeti = açılış stoğu 0 ₺ + alınan mal 173.983 ₺ − kapanış stoğu 0 ₺",
+    "Reçeteye göre net kâr = brüt kâr 290.257 ₺ (net satış 401.622 ₺ − malzeme 101.907 ₺ − komisyon 9.458 ₺) − indirim 10.906 ₺ − sabit gider 377.813 ₺ = -98.462 ₺",
+    "Olağan bir ayda günlük başabaş = 377.813 ₺ standart aylık sabit gider ÷ %65,7 brüt kâr oranı ÷ ayda 30 açık gün = 19.176 ₺ (KDV dahil; standart bir ayın planlama rakamı, bu ayın kalan günleri için tahmin.gundeEnAzKdvDahil)"
+   ],
+   "kaynak": [
+    "Ciro ve açık gün: Satışlar'a girilen ay bilgisi",
+    "Giderler: faturalar (Paraşüt ve elle girilen), sabit giderler ve personel açık güne göre, aylık harcamalar (Gelir-gider)",
+    "laffogato.net online satışı bu ay için yok"
+   ],
+   "veriOlanAylar": [
+    "2026-07",
+    "2026-08",
+    "2026-09",
+    "2026-10"
+   ],
+   "panelAdresi": "https://panel.test/panel?ay=2026-09",
+   "gelirGiderAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  },
+  {
+   "ay": "2026-10",
+   "ayAdi": "Ekim 2026",
+   "durum": "suruyor",
+   "acikGun": 16,
+   "ayinGunSayisi": 31,
+   "gerceklesen": {
+    "ciroKdvDahil": 293909,
+    "ciroKdvHaric": 267190,
+    "onlineKdvHaric": null,
+    "toplamCiroKdvHaric": 267190,
+    "malMaliyeti": 104006.88,
+    "malAlimi": 104006.88,
+    "acilisStok": 0,
+    "kapanisStok": 0,
+    "personel": 60050.4,
+    "faturalar": 9032.26,
+    "kira": 82753.03,
+    "genel": 43334.8,
+    "komisyon": 7016.55,
+    "toplamGider": 306193.92,
+    "kar": -39003.92,
+    "karMarjiYuzde": -14.6
+   },
+   "teorik": null,
+   "tahmin": null,
+   "basaBas": {
+    "gunlukCiroKdvDahil": 19175.69,
+    "gunlukOrtalama": 18369.31,
+    "ilerlemeYuzde": 95.8
+   },
+   "enCokKazandiran": [],
+   "uyarilar": [
+    "Ekim 2026 için ürün satış listesi yok: reçeteye göre kâr hesaplanamadı.",
+    "Ekim 2026 sayımı girilmedi: kapanış stoğu 0 sayıldı, alınan malın tamamı maliyet.",
+    "24 ürünün kârı düşük",
+    "2 reçete satırında miktar eksik",
+    "18 hammaddenin fiyatı tahmini",
+    "1 hammadde hiçbir reçetede yok",
+    "Geçen ayın stok sayımı yok"
+   ],
+   "hesap": [
+    "Kâr = KDV hariç ciro − giderler = 267.190 ₺ − 306.194 ₺ = -39.004 ₺",
+    "KDV hariç ciro = 293.909 ₺ ÷ 1,10 = 267.190 ₺ (Eski kasa; online satış yok)",
+    "Giderler = mal maliyeti 104.007 ₺ + personel 60.050 ₺ + faturalar 9.032 ₺ + kira 82.753 ₺ + genel 43.335 ₺ + komisyon 7.017 ₺",
+    "Mal maliyeti = açılış stoğu 0 ₺ + alınan mal 104.007 ₺ − kapanış stoğu 0 ₺",
+    "Sabit giderler açık güne göre: 16 / 31 gün",
+    "Olağan bir ayda günlük başabaş = 377.813 ₺ standart aylık sabit gider ÷ %65,7 brüt kâr oranı ÷ ayda 30 açık gün = 19.176 ₺ (KDV dahil; standart bir ayın planlama rakamı, bu ayın kalan günleri için tahmin.gundeEnAzKdvDahil)"
+   ],
+   "kaynak": [
+    "Ciro ve açık gün: Satışlar'a girilen ay bilgisi",
+    "Giderler: faturalar (Paraşüt ve elle girilen), sabit giderler ve personel açık güne göre, aylık harcamalar (Gelir-gider)",
+    "laffogato.net online satışı bu ay için yok",
+    "Brüt kâr oranı Eylül 2026 satış listesinden"
+   ],
+   "veriOlanAylar": [
+    "2026-07",
+    "2026-08",
+    "2026-09",
+    "2026-10"
+   ],
+   "panelAdresi": "https://panel.test/panel?ay=2026-10",
+   "gelirGiderAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+  }
+ ],
+ "yilOzeti": {
+  "yil": 2026,
+  "aylar": [
+   {
+    "ay": "2026-01",
+    "ayAdi": "Ocak 2026",
+    "ciroKdvHaric": 0,
+    "gider": 0,
+    "kar": null,
+    "ciroGirildi": false
+   },
+   {
+    "ay": "2026-02",
+    "ayAdi": "Şubat 2026",
+    "ciroKdvHaric": 0,
+    "gider": 0,
+    "kar": null,
+    "ciroGirildi": false
+   },
+   {
+    "ay": "2026-03",
+    "ayAdi": "Mart 2026",
+    "ciroKdvHaric": 0,
+    "gider": 0,
+    "kar": null,
+    "ciroGirildi": false
+   },
+   {
+    "ay": "2026-04",
+    "ayAdi": "Nisan 2026",
+    "ciroKdvHaric": 0,
+    "gider": 0,
+    "kar": null,
+    "ciroGirildi": false
+   },
+   {
+    "ay": "2026-05",
+    "ayAdi": "Mayıs 2026",
+    "ciroKdvHaric": 0,
+    "gider": 0,
+    "kar": null,
+    "ciroGirildi": false
+   },
+   {
+    "ay": "2026-06",
+    "ayAdi": "Haziran 2026",
+    "ciroKdvHaric": 0,
+    "gider": 0,
+    "kar": null,
+    "ciroGirildi": false
+   },
+   {
+    "ay": "2026-07",
+    "ayAdi": "Temmuz 2026",
+    "ciroKdvHaric": 157806.36,
+    "gider": 438556.86,
+    "kar": -280750.5,
+    "ciroGirildi": true
+   },
+   {
+    "ay": "2026-08",
+    "ayAdi": "Ağustos 2026",
+    "ciroKdvHaric": 454545.45,
+    "gider": 449551.84,
+    "kar": 4993.61,
+    "ciroGirildi": true
+   },
+   {
+    "ay": "2026-09",
+    "ayAdi": "Eylül 2026",
+    "ciroKdvHaric": 390479.24,
+    "gider": 562241.93,
+    "kar": -171762.69,
+    "ciroGirildi": true
+   },
+   {
+    "ay": "2026-10",
+    "ayAdi": "Ekim 2026",
+    "ciroKdvHaric": 267190,
+    "gider": 306193.92,
+    "kar": -39003.92,
+    "ciroGirildi": true
+   },
+   {
+    "ay": "2026-11",
+    "ayAdi": "Kasım 2026",
+    "ciroKdvHaric": 0,
+    "gider": 0,
+    "kar": null,
+    "ciroGirildi": false
+   },
+   {
+    "ay": "2026-12",
+    "ayAdi": "Aralık 2026",
+    "ciroKdvHaric": 0,
+    "gider": 0,
+    "kar": null,
+    "ciroGirildi": false
+   }
+  ],
+  "toplam": {
+   "ciroKdvHaric": 1270021.06,
+   "gider": 1756544.56,
+   "kar": -486523.49
+  },
+  "hesap": [
+   "Her ayın kârı = KDV hariç ciro (Eski kasa + laffogato.net online) − giderler (Gelir-gider)",
+   "Yıl toplamı cirosu girilmiş 4 ay: Temmuz 2026, Ağustos 2026, Eylül 2026, Ekim 2026 → ciro 1.270.021 ₺ − gider 1.756.545 ₺ = -486.523 ₺"
+  ],
+  "kaynak": [
+   "Gelir-gider tablosu: ciro Satışlar'daki ay bilgisinden ya da kasa raporlarından, giderler faturalardan ve sabit giderlerden",
+   "Ay sonu sayımı olmayan aylar: Temmuz 2026, Ağustos 2026, Eylül 2026, Ekim 2026: kapanış stoğu 0 sayıldı, alınan malın tamamı maliyet"
+  ],
+  "panelAdresi": "https://panel.test/panel/gelir-gider?yil=2026"
+ },
+ "urunKarliligi": {
+  "ay": "2026-09",
+  "satisAyi": "2026-09",
+  "satisAyiNotu": null,
+  "urunler": [
+   {
+    "ad": "L'Affogato",
+    "boy": "L",
+    "kategori": "Espresso Bazlı",
+    "fiyatKdvDahil": 300,
+    "birimMaliyet": 72,
+    "birimKar": 194.3,
+    "marjYuzde": 71.2,
+    "maliyetOraniYuzde": 26.4,
+    "maliyetEksik": false,
+    "durum": "İyi",
+    "adet": 265,
+    "toplamKar": 51490.72,
+    "menuSinifi": "Yıldız",
+    "oneri": "Çok satıyor, çok kazandırıyor. Kalitesini ve yerini koruyun.",
+    "panelAdresi": "https://panel.test/panel/urunler/1?ay=2026-09"
+   },
+   {
+    "ad": "Ice Americano",
+    "boy": "M",
+    "kategori": "Buzlu Kahveler",
+    "fiyatKdvDahil": 175,
+    "birimMaliyet": 26.18,
+    "birimKar": 129.17,
+    "marjYuzde": 81.2,
+    "maliyetOraniYuzde": 16.5,
+    "maliyetEksik": false,
+    "durum": "İyi",
+    "adet": 172,
+    "toplamKar": 22216.65,
+    "menuSinifi": "Yıldız",
+    "oneri": "Çok satıyor, çok kazandırıyor. Kalitesini ve yerini koruyun.",
+    "panelAdresi": "https://panel.test/panel/urunler/65?ay=2026-09"
+   },
+   {
+    "ad": "Çay",
+    "boy": "M",
+    "kategori": "Sıcak İçecekler",
+    "fiyatKdvDahil": 60,
+    "birimMaliyet": 7.53,
+    "birimKar": 45.73,
+    "marjYuzde": 83.8,
+    "maliyetOraniYuzde": 13.8,
+    "maliyetEksik": false,
+    "durum": "İyi",
+    "adet": 355,
+    "toplamKar": 16232.89,
+    "menuSinifi": "Beygir",
+    "oneri": "Çok satıyor ama az kazandırıyor. Küçük zam ya da maliyet düşürme deneyin.",
+    "panelAdresi": "https://panel.test/panel/urunler/93?ay=2026-09"
+   },
+   {
+    "ad": "Ice Latte",
+    "boy": "M",
+    "kategori": "Buzlu Kahveler",
+    "fiyatKdvDahil": 195,
+    "birimMaliyet": 34.89,
+    "birimKar": 138.21,
+    "marjYuzde": 78,
+    "maliyetOraniYuzde": 19.7,
+    "maliyetEksik": false,
+    "durum": "İyi",
+    "adet": 103,
+    "toplamKar": 14235.59,
+    "menuSinifi": "Yıldız",
+    "oneri": "Çok satıyor, çok kazandırıyor. Kalitesini ve yerini koruyun.",
+    "panelAdresi": "https://panel.test/panel/urunler/67?ay=2026-09"
+   },
+   {
+    "ad": "Türk Kahvesi",
+    "boy": "M",
+    "kategori": "Espresso Bazlı",
+    "fiyatKdvDahil": 140,
+    "birimMaliyet": 9.01,
+    "birimKar": 115.26,
+    "marjYuzde": 90.6,
+    "maliyetOraniYuzde": 7.1,
+    "maliyetEksik": false,
+    "durum": "İyi",
+    "adet": 95,
+    "toplamKar": 10950.08,
+    "menuSinifi": "Yıldız",
+    "oneri": "Çok satıyor, çok kazandırıyor. Kalitesini ve yerini koruyun.",
+    "panelAdresi": "https://panel.test/panel/urunler/28?ay=2026-09"
+   },
+   {
+    "ad": "Ice Americano",
+    "boy": "L",
+    "kategori": "Buzlu Kahveler",
+    "fiyatKdvDahil": 190,
+    "birimMaliyet": 45.91,
+    "birimKar": 122.75,
+    "marjYuzde": 71.1,
+    "maliyetOraniYuzde": 26.6,
+    "maliyetEksik": false,
+    "durum": "İyi",
+    "adet": 62,
+    "toplamKar": 7610.52,
+    "menuSinifi": "Yıldız",
+    "oneri": "Çok satıyor, çok kazandırıyor. Kalitesini ve yerini koruyun.",
+    "panelAdresi": "https://panel.test/panel/urunler/66?ay=2026-09"
+   },
+   {
+    "ad": "Latte",
+    "boy": "M",
+    "kategori": "Espresso Bazlı",
+    "fiyatKdvDahil": 195,
+    "birimMaliyet": 26.09,
+    "birimKar": 147.01,
+    "marjYuzde": 82.9,
+    "maliyetOraniYuzde": 14.7,
+    "maliyetEksik": false,
+    "durum": "İyi",
+    "adet": 46,
+    "toplamKar": 6762.54,
+    "menuSinifi": "Yıldız",
+    "oneri": "Çok satıyor, çok kazandırıyor. Kalitesini ve yerini koruyun.",
+    "panelAdresi": "https://panel.test/panel/urunler/6?ay=2026-09"
+   },
+   {
+    "ad": "Americano",
+    "boy": "M",
+    "kategori": "Espresso Bazlı",
+    "fiyatKdvDahil": 165,
+    "birimMaliyet": 25.43,
+    "birimKar": 121.04,
+    "marjYuzde": 80.7,
+    "maliyetOraniYuzde": 17,
+    "maliyetEksik": false,
+    "durum": "İyi",
+    "adet": 54,
+    "toplamKar": 6535.93,
+    "menuSinifi": "Yıldız",
+    "oneri": "Çok satıyor, çok kazandırıyor. Kalitesini ve yerini koruyun.",
+    "panelAdresi": "https://panel.test/panel/urunler/4?ay=2026-09"
+   },
+   {
+    "ad": "Su (cam)",
+    "boy": "Tek",
+    "kategori": "Şişe İçecekler",
+    "fiyatKdvDahil": 60,
+    "birimMaliyet": 20.42,
+    "birimKar": 32.84,
+    "marjYuzde": 60.2,
+    "maliyetOraniYuzde": 37.4,
+    "maliyetEksik": false,
+    "durum": "Dikkat",
+    "adet": 180,
+    "toplamKar": 5911.05,
+    "menuSinifi": "Beygir",
+    "oneri": "Çok satıyor ama az kazandırıyor. Küçük zam ya da maliyet düşürme deneyin.",
+    "panelAdresi": "https://panel.test/panel/urunler/99?ay=2026-09"
+   },
+   {
+    "ad": "Türk Kahvesi",
+    "boy": "L",
+    "kategori": "Espresso Bazlı",
+    "fiyatKdvDahil": 180,
+    "birimMaliyet": 14.89,
+    "birimKar": 144.89,
+    "marjYuzde": 88.5,
+    "maliyetOraniYuzde": 9.1,
+    "maliyetEksik": false,
+    "durum": "İyi",
+    "adet": 37,
+    "toplamKar": 5360.99,
+    "menuSinifi": "Yıldız",
+    "oneri": "Çok satıyor, çok kazandırıyor. Kalitesini ve yerini koruyun.",
+    "panelAdresi": "https://panel.test/panel/urunler/29?ay=2026-09"
+   }
+  ],
+  "toplam": {
+   "urunSayisi": 129,
+   "satilanAdet": 2426,
+   "ortalamaKatkiPayi": 112.13,
+   "hedefMaliyetOraniYuzde": 30
+  },
+  "uyarilar": [],
+  "hesap": [
+   "Birim kâr = fiyat ÷ 1,10 (KDV) − maliyet − komisyon (fiyat × %2,5 × kartlı oran %85,6)",
+   "Maliyet = reçete malzemeleri (KDV hariç) + fire %5,0; ürüne özel fire varsa o",
+   "Toplam kâr = birim kâr × Eylül 2026 satış adedi",
+   "Örnek, L'Affogato L: 300,00 ₺ ÷ 1,10 = 272,73 ₺ − maliyet 72,00 ₺ − komisyon 6,42 ₺ = 194,30 ₺ birim kâr",
+   "Menü sınıfı (Kasavana-Smith): satış payı ≥ %0,54 (= 1 ÷ 129 ürün × 0,7) ise çok satan; birim kâr ≥ 112,13 ₺ (satış ağırlıklı ortalama) ise çok kazandıran. Reçetesi boş ürün sınıflanmaz ve eşiklere girmez."
+  ],
+  "kaynak": [
+   "Adetler Eylül 2026 Eski kasa ürün satış listesinden (Satışlar); laffogato.net online siparişleri dahil değil",
+   "Fiyat ve maliyet bugünkü reçete ve hammadde fiyatlarıyla (Ürünler ekranıyla aynı)"
+  ],
+  "panelAdresi": "https://panel.test/panel/urunler?ay=2026-09"
+ }
+}

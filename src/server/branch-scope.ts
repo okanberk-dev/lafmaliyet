@@ -4,7 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { cache } from "react";
 
 import { cookies } from "next/headers";
-import { and, eq, isNull, or, type SQL } from "drizzle-orm";
+import { and, eq, isNull, notInArray, or, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
 import {
@@ -23,12 +23,15 @@ import {
   pickFormBranch,
   shownScopeError,
   tillBranches,
+  yabanciParaKapsami,
+  yabanciParaSubeIdleri,
 } from "@/lib/branches";
 
 import { type BranchViewPrefs, effectiveView, parseBranchView, sharedRecordsShown, type ViewArea, type ViewMode, viewScope } from "@/lib/branch-view";
 import { BRANCH_ROLES } from "@/lib/roles";
 
-import { getCurrentUser } from "./auth/dal";
+import { getCurrentUser, type CurrentUser } from "./auth/dal";
+import { LEGACY_COOKIES, readCookie, SESSION_COOKIE } from "./auth/session";
 import { listBranches } from "./branches";
 import { getDb, schema as s, type DB } from "./db";
 import { UserError } from "./user-error";
@@ -58,13 +61,34 @@ export interface BranchScopeState {
   locked: boolean;
 }
 
-/** İstekteki kullanıcı (istekte bir kez okunur; istek dışında null) */
-const requestUser = cache(async () => {
-  try {
-    return await getCurrentUser();
-  } catch {
-    return null;
-  }
+/** Oturumun okunması; her hata (eşzamanlı olanlar dahil: test dublörü) reddedilen söz olur, çağıran null'a çevirir */
+async function oturumOku(): Promise<CurrentUser | null> {
+  return getCurrentUser();
+}
+
+/** Çerez kabına bağlı oturum okuması; oturum çerezi değişince (giriş, çıkış) yeniden okunur */
+const oturumBellegi = new WeakMap<object, { anahtar: string; okuma: Promise<CurrentUser | null> }>();
+
+/**
+ * İstekteki kullanıcı (istek dışında null). Sayfa çiziminde React `cache` tekilleştirir; sunucu eyleminde ve rota
+ * işleyicisinde (zil) `cache` çalışmaz, orada okuma isteğin çerez kabına bağlı bellektedir (`currentBranches` gibi): şube
+ * seçimi, müdürün kilidi ve para biçimi (src/server/para.ts) her çağrıda oturumu yeniden okumaz. Bellek oturum çerezinin
+ * değerine de bağlıdır: eylem içinde giriş ya da çıkış olursa yeniden okunur. Okunamazsa bellekte kalmaz (sonraki çağrı
+ * yeniden dener). Eylemin içinde kişinin kendi satırı değişirse (rol, şube) eylemin geri kalanı eski satırı görür; ardından
+ * gelen yeniden çizim yeni kapla baştan okur (sayfa çizimindeki `cache` ile aynı)
+ */
+const requestUser = cache(async (): Promise<CurrentUser | null> => {
+  const kap = await istekKabi();
+  if (!kap) return oturumOku().catch(() => null);
+  const anahtar = readCookie(kap as { get(name: string): { value: string } | undefined }, SESSION_COOKIE, LEGACY_COOKIES.session.name) ?? "";
+  const bellek = oturumBellegi.get(kap);
+  if (bellek && bellek.anahtar === anahtar) return bellek.okuma.catch(() => null);
+  const kayit = { anahtar, okuma: oturumOku() };
+  oturumBellegi.set(kap, kayit);
+  kayit.okuma.catch(() => {
+    if (oturumBellegi.get(kap) === kayit) oturumBellegi.delete(kap);
+  });
+  return kayit.okuma.catch(() => null);
 });
 
 /**
@@ -107,8 +131,12 @@ export async function staffBranchRefusal(_me: { role: string }, branchId: string
   return otherBranchError(branchId, branches, await lockedBranch(branches));
 }
 
-export async function branchScope(raw?: unknown, db: DB = getDb()): Promise<BranchScopeState> {
-  const branches = await listBranches(db);
+/**
+ * Sayfanın şube seçimi (seçici, kenar çubuğu, sayfa kapısı). Kütük isteğin çerez kabındaki bellekten (`currentBranches`:
+ * seçim, para koşulu ve para biçimi aynı kütüğü kullanır); `db` verilirse o veritabanından okunur
+ */
+export async function branchScope(raw?: unknown, db?: DB): Promise<BranchScopeState> {
+  const branches = db ? await listBranches(db) : await currentBranches();
   const locked = await lockedBranch(branches);
   const fromUrl = typeof raw === "string" && raw ? raw : null;
   const chosen = locked ?? fromUrl ?? (await cookies()).get(BRANCH_COOKIE)?.value ?? null;
@@ -126,19 +154,41 @@ export async function branchScope(raw?: unknown, db: DB = getDb()): Promise<Bran
  * İsteğin şube seçimi, imza değiştirmeden. Okuma işlevlerinin hepsine parametre eklemek yerine seçim tıpkı oturum
  * gibi (`requireUser`) buradan okunur; `cache` sayesinde bir istekte çerez bir kez okunur.
  *
+ * Kütük isteğin çerez kabındaki bellekten (`currentBranches`): React `cache`'in tekilleştirmediği sunucu eylemlerinde
+ * (zil) her çağrı kütüğü yeniden okumaz; para biçimi (src/server/para.ts seciliPara) ve para koşulu aynı kütüğü kullanır.
+ *
  * İSTEK DIŞINDA (göç betiği, arka plan işi, test, `npm run build` sırasındaki ön üretim) `cookies()` fırlatır:
  * o zaman "hepsi"ye düşeriz, yani süzme yok — betik bütün şubeleri görür, ki doğrusu budur.
  */
 const requestBranchScope = cache(async (): Promise<BranchScope> => {
   try {
-    const jar = await cookies();
-    const branches = await listBranches();
-    const locked = await lockedBranch(branches);
-    return parseBranchScope(locked ?? jar.get(BRANCH_COOKIE)?.value ?? null, branches);
+    return await istekSecimiOkumasi();
   } catch {
     return ALL_BRANCHES;
   }
 });
+
+/**
+ * İsteğin seçiminin kendisi, yutmadan: istek dışında (`cookies()` fırlar) ya da şube kütüğü okunamazsa reddedilir. Sayfa
+ * çiziminde tek `cache` girdisi: `requestBranchScope` ve `currentBranchScopeDurumu` aynı sonucu görür (okuma sonradan
+ * başarılı olsa da bu çizim düşen seçimle kalır, veri ile para biçimi ayrışmaz)
+ */
+const istekSecimiOkumasi = cache(async (): Promise<BranchScope> => {
+  const jar = await cookies();
+  const branches = await currentBranches();
+  const locked = await lockedBranch(branches);
+  return parseBranchScope(locked ?? jar.get(BRANCH_COOKIE)?.value ?? null, branches);
+});
+
+/** Seçimin kendisi ve gerçekten okunup okunmadığı (`currentBranchScopeDurumu`) */
+export interface KapsamDurumu {
+  scope: BranchScope;
+  /**
+   * İstekte şube kütüğü okunamadı ve seçim bu yüzden "Tümü"ye düştü (`requestBranchScope` hatayı yutar). Para biçimi
+   * (src/server/para.ts seciliParaDurumu) bu durumda Türk lirası varsaymaz, tutar "—" olur
+   */
+  okunamadi: boolean;
+}
 
 /** `withBranchScope` ile verilen kapsam (yoksa isteğin seçimi) */
 const scopeOverride = new AsyncLocalStorage<BranchScope>();
@@ -151,6 +201,22 @@ export async function currentBranchScope(): Promise<BranchScope> {
     return lock ?? override;
   }
   return requestBranchScope();
+}
+
+/**
+ * `currentBranchScope` ve seçimin gerçekten okunup okunmadığı: kütük okunamadığı için "Tümü"ye düşen seçim
+ * `okunamadi: true` verir. Aynı istekteki seçimle aynı okumadır (sayfa çiziminde ikisi de `istekSecimiOkumasi`'nın tek
+ * `cache` girdisini paylaşır). `withBranchScope` içinde verilen
+ * kapsam (müdürün kilidiyle) okunmuş sayılır
+ */
+export async function currentBranchScopeDurumu(): Promise<KapsamDurumu> {
+  if (scopeOverride.getStore() !== undefined) return { scope: await currentBranchScope(), okunamadi: false };
+  try {
+    return { scope: await istekSecimiOkumasi(), okunamadi: false };
+  } catch {
+    // İstek dışında (betik, test) seçim gerçekten "Tümü"dür; istekte reddedildiyse kütük okunamamıştır
+    return { scope: await requestBranchScope(), okunamadi: (await istekKabi()) !== null };
+  }
 }
 
 /**
@@ -213,9 +279,13 @@ export async function currentBranchView(area: ViewArea): Promise<ViewMode> {
 export async function areaScope(area: ViewArea): Promise<BranchScope> {
   const scope = await currentBranchScope();
   if (scope === ALL_BRANCHES) return scope;
+  const branches = await listBranches();
+  // Yabancı para birimli şube (P4): firma kipi yok, okuma hep o şubenin ("Tümü" ana para biriminin toplamıdır; şilin
+  // görünümünden lira verisine geçilmez)
+  if (yabanciParaKapsami(scope, branches)) return scope;
   // Tek şube açıkken kip anlamsız (kart ve çip yok, seçici çizilmez): firmanın tamamı o şubedir. Yazdığı şubeyle açılan
   // ekran (stok sayımı: withBranchScope(şube)) şubesi seçilmemiş faturayı da görmeye devam eder (şube ayrımı parça 5)
-  if ((await listBranches()).filter((b) => b.active).length < 2) return ALL_BRANCHES;
+  if (branches.filter((b) => b.active).length < 2) return ALL_BRANCHES;
   return viewScope(scope, await currentBranchView(area));
 }
 
@@ -230,7 +300,10 @@ export async function areaScope(area: ViewArea): Promise<BranchScope> {
  */
 export async function sharedShownFor(scope: BranchScope): Promise<boolean> {
   if (scope === ALL_BRANCHES) return true;
-  if ((await listBranches()).filter((b) => b.active).length < 2) return true;
+  const branches = await listBranches();
+  // Yabancı para birimli şube (P4): işletme geneli kayıt Türk lirasıdır, o şubenin görünümüne hiçbir kipte girmez
+  if (yabanciParaKapsami(scope, branches)) return false;
+  if (branches.filter((b) => b.active).length < 2) return true;
   return sharedRecordsShown(false, await currentBranchView("ortak_gider"));
 }
 
@@ -398,6 +471,106 @@ export function branchWhere(col: PgColumn, scope: BranchScope): SQL | undefined 
  */
 export function branchWhereWithShared(col: PgColumn, scope: BranchScope): SQL | undefined {
   return scope === ALL_BRANCHES ? undefined : or(eq(col, scope), isNull(col));
+}
+
+// ---------------------------------------------------------------- Para tabloları: "Tümü" yalnız ana para birimi (P4)
+
+/**
+ * PARA tablolarının şube koşulu (P4; docs/SUBE.md › Tümü ve para birimi): kasa raporu, gün özeti ve satırları, günlük ve
+ * aylık satış, ay satırı, gider, sabit gider, yatırım, zayi, kasadan çıkan, kasa sayımı, avans, fatura ve tutar taşıyan
+ * öbür tablolar (tam liste: tests/para-kapsami.test.ts PARA_TABLOLARI). `branchWhere`'den tek farkı "Tümü"dür: "Tümü"
+ * yalnız ana para birimindeki (Türk lirası) şubeleri ve şubesiz kayıtları toplar; para birimi başka olan şube (Nairobi,
+ * KES) dışarıda kalır, şilin lira diye toplanmaz. Pasif Türk lirası şubesi içeride kalır (pasif şubenin parası
+ * işletmenindir). Tek şube seçiliyken `branchWhere` ile aynı (yabancı şubede yalnız kendi verisi).
+ *
+ * Yabancı para birimli şube yokken (bugün) koşul EKLENMEZ: üretilen SQL `branchWhere`'inkiyle bayt bayt aynı
+ * (tests/para-kapsami.test.ts ve tests/para-kapsami-yok-db.test.ts denetler). Kimlikler istek başına okunan şube kütüğünden
+ * (`branches`, listBranches); alt sorgu yok. Para DIŞI tablolar (denetim kaydı, bildirim günlüğü, personel listesi,
+ * vardiya, özel ve kapalı günler) `branchWhere` ile okunmaya devam eder: "Tümü"de Kenya'yı da gösterirler
+ */
+export function paraBranchWhere(col: PgColumn, scope: BranchScope, branches: readonly BranchRow[]): SQL | undefined {
+  if (scope !== ALL_BRANCHES) return eq(col, scope);
+  const yabanci = yabanciParaSubeIdleri(branches);
+  if (!yabanci.length) return undefined;
+  // Şubesiz (işletme geneli) kayıt ana para birimindedir: boş bırakılabilen sütunda NOT IN boş satırı da atardı
+  return col.notNull ? notInArray(col, yabanci) : or(isNull(col), notInArray(col, yabanci));
+}
+
+/**
+ * `branchWhereWithShared`'in para karşılığı (gider, sabit gider, yatırım): tek ana para birimli şube seçiliyken o şubenin
+ * ve işletme geneli (şubesiz) kayıtlar; yabancı para birimli şube seçiliyken YALNIZ o şubenin (işletme geneli kayıt Türk
+ * lirasıdır, o şubeye girmez); "Tümü"de `paraBranchWhere`
+ */
+export function paraBranchWhereWithShared(col: PgColumn, scope: BranchScope, branches: readonly BranchRow[]): SQL | undefined {
+  if (scope === ALL_BRANCHES) return paraBranchWhere(col, scope, branches);
+  return yabanciParaKapsami(scope, branches) ? eq(col, scope) : or(eq(col, scope), isNull(col));
+}
+
+/** Çerez kabına bağlı kütük (çizim geçişi ya da eylem bitince kapla birlikte düşer) */
+const kutukBellegi = new WeakMap<object, Promise<BranchRow[]>>();
+
+/**
+ * İsteğin çerez kabı; istek dışında (betik, arka plan işi, çerezsiz test) yok. Önbellekli kapsamdan ("use cache",
+ * unstable_cache) ÇAĞRILMAZ: Next orada `cookies()` hatasını fırlatmadan önce kaydeder, buradaki yakalama onu gizleyemez
+ * ve sayfa hata verir (bugün `src` altında öyle bir kapsam yok; eklenirse kütük oraya çağıranın listesiyle verilir)
+ */
+async function istekKabi(): Promise<object | null> {
+  try {
+    return await cookies();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * İstekteki şube kütüğü: çizim geçişi (ya da eylem, rota işleyicisi) başına bir kez okunur, istek dışında her çağrıda.
+ * Para yardımcılarına kütük gereken yerler bunu okur ki yabancı şube yokken (bugün) fazladan kütük okuması olmasın. React
+ * `cache` yetmez: yalnız sayfa çiziminde tekilleştirir, zil gibi sunucu eylemlerinde ve rota işleyicilerinde her çağrıda
+ * okurdu. Bellek `cookies()`'in verdiği çerez kabına bağlıdır; Next aynı istekte birden çok kap kurabilir, her kap kütüğü
+ * bir kez okur (fazladan okuma olur, bayat okuma olmaz):
+ * - belge isteğinde bazı sayfaları (Genel bakış, Nakit planı) çalışma anı ön getirmesi için ikinci kez çizer
+ *   (`prerender-runtime`, `RequestCookiesAdapter.fresh` ile yeni kap);
+ * - eylemin gövdesi `userspaceMutableCookies`'i görür; ardından gelen yeniden çizimden önce Next
+ *   `synchronizeMutableCookies` ile yeni kap kurar, yeniden çizim kütüğü baştan okur;
+ * - rota işleyicisinin gövdesi ile `after()` içi ayrı kaplardır.
+ * Şubeyi yazan eylem yazdıktan sonra `kutukDegisti()` der: eylemin kendi içinde yazımdan sonra okuyan yer yeni kütüğü görür
+ */
+export async function currentBranches(): Promise<BranchRow[]> {
+  const kap = await istekKabi();
+  if (!kap) return listBranches();
+  let kutuk = kutukBellegi.get(kap);
+  if (!kutuk) {
+    const okuma = listBranches();
+    kutuk = okuma;
+    kutukBellegi.set(kap, okuma);
+    // Okunamadıysa bellekte kalmaz: aynı kaptaki sonraki çağrı yeniden dener (arada yerine konan yeni okumaya dokunmaz)
+    okuma.catch(() => {
+      if (kutukBellegi.get(kap) === okuma) kutukBellegi.delete(kap);
+    });
+  }
+  return kutuk;
+}
+
+/** Şube kütüğü yazıldı (açılış, düzenleme, silme): eylemin çerez kabındaki bellek boşalır (yeniden çizimin kabı zaten yeni) */
+export async function kutukDegisti(): Promise<void> {
+  const kap = await istekKabi();
+  if (kap) kutukBellegi.delete(kap);
+}
+
+/**
+ * `paraBranchWhere`'in kütüğü: çağıran verdiyse o; yoksa "Tümü"de istekteki kütük (`currentBranches`), tek şubede boş liste
+ * (`paraBranchWhere` tek şubede kütüğe bakmaz, tek eşitliktir): tek şube seçili ekran para koşulu için kütük okumaz.
+ * `paraBranchWhereWithShared` için kullanılmaz: o tek şubede de kütüğe bakar (yabancı şubede işletme geneli yok)
+ */
+export async function paraKutugu(scope: BranchScope, given?: readonly BranchRow[]): Promise<readonly BranchRow[]> {
+  if (given) return given;
+  return scope === ALL_BRANCHES ? currentBranches() : [];
+}
+
+/** `currentBranchWhere`'in para karşılığı: isteğin kapsamıyla `paraBranchWhere` (kütük yalnız "Tümü"de okunur) */
+export async function currentParaBranchWhere(col: PgColumn): Promise<SQL | undefined> {
+  const scope = await currentBranchScope();
+  return paraBranchWhere(col, scope, await paraKutugu(scope));
 }
 
 /** Birden çok koşulu birleştirir; boş olanları atar (hepsi boşsa `undefined`) */

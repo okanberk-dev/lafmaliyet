@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { hasFeature, siteScopeVisible } from "@/lib/branch-features";
@@ -112,6 +113,17 @@ async function RecipeContent({
   searchParams: PageProps<"/panel/urunler/[id]">["searchParams"];
 }) {
   await requireAdmin();
+  // Ekranın para birimi kapısı (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede kart kapalı (site eşitlemesi de
+  // başlamaz)
+  const kapali = await tipKapisi(`/panel/urunler/${encodeURIComponent((await params).id)}`, { admin: true });
+  if (kapali) {
+    return (
+      <>
+        <PageHeader path="/panel/urunler" title="Reçete kartı" />
+        {kapali}
+      </>
+    );
+  }
   // laffogato.net menüsü en çok beş dakikada bir (Ürünler sayfasıyla aynı kural; sayfa beklemez, yalnız sitenin kalem
   // açma duyurusu panelin kopyasında yokken bekler: "Sitede aç ve bağla" ilk açılışta da görünür)
   await syncSiteMenuForPage(after);

@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, gte, inArray, lte } from "drizzle-orm";
 
-import { ALL_BRANCHES } from "@/lib/branches";
+import { ALL_BRANCHES, kapsamKasalari } from "@/lib/branches";
 import type { Model } from "@/lib/calc/engine";
 import {
   icgoruBirlestir,
@@ -61,7 +61,8 @@ export async function loadIcgoruler(o: { model?: Model | null; till?: readonly T
   const from = addDays(today, -LOOKBACK_DAYS);
   const scope = await currentBranchScope();
   const all = await listBranches(db);
-  const branches = all.filter((b) => b.active && b.kind === "fiziksel" && (scope === ALL_BRANCHES || b.id === scope));
+  // "Tümü"de ana para birimindeki kasalar (P4: yabancı para birimli şubenin kasa farkı ve içgörüsü Tümü'ye girmez)
+  const branches = kapsamKasalari(scope, all);
   if (!branches.length) return null;
   const ids = branches.map((b) => b.id);
 
@@ -71,6 +72,7 @@ export async function loadIcgoruler(o: { model?: Model | null; till?: readonly T
     db
       .select({ branchId: s.cashReports.branchId, date: s.cashReports.date, receipts: s.cashReports.receipts, cashDiff: s.cashReports.cashDiff })
       .from(s.cashReports)
+      // para-kapsamı: kimlikler kapsamKasalari'ndan ("Tümü"de ana para birimindeki kasalar, yabancı şube yokken sorgu aynı)
       .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, today), inArray(s.cashReports.branchId, ids))),
     Promise.all(branches.map(async (b) => [b.id, new Set(await closedDaysBetween(from, today, db, b.id))] as const)),
   ]);

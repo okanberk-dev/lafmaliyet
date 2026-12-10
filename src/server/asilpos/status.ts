@@ -174,8 +174,8 @@ type PosDayInput = Parameters<typeof receivePosDay>[1];
  * (ertesi günün beklenen açılışı; sayılmayan günde null, src/server/asilpos/devir.ts) eklenir; gövde `workedStaffRefs`
  * taşıdıysa `staff: { counted, unknown, otherBranch }` (personel kimliklerinin sınıfı, src/lib/asilpos/personel.ts); eski
  * AsilPOS bilmediği alanları atar; o günün açık reddi kapanır. 400 ve 409 son ret olarak (alan, gün, iki Z
- * no) ve günü okunduysa güne göre yazılır, gövdesiz günlüğe düşer; 401 ve 413 yalnız sayaçtır; 503'te (anahtar yok)
- * hiçbir şey yazılmaz. Veritabanı hatası son ret olarak yazılmaya çalışılır ve yeniden fırlar (uç 500 döner, AsilPOS
+ * no) ve günü okunduysa güne göre yazılır, gövdesiz günlüğe düşer; 401 ve 413 yalnız sayaçtır; 503'te (anahtar yok ya da
+ * para birimi henüz kabul edilmiyor) hiçbir şey yazılmaz. Veritabanı hatası son ret olarak yazılmaya çalışılır ve yeniden fırlar (uç 500 döner, AsilPOS
  * yeniden dener).
  */
 export async function handlePosDay(db: DB, input: PosDayInput, now: Date = new Date(), opts: { unverifiedWindowMs?: number } = {}): Promise<EndpointResult> {
@@ -190,6 +190,12 @@ export async function handlePosDay(db: DB, input: PosDayInput, now: Date = new D
     console.warn("[asilpos] reddedildi", 500, "server_error", sent.date ?? "-", sent.zNo ?? "-");
     await patchState(db, branchId, { lastError: rejection(at, 500, "server_error", { date: sent.date, sentZNo: sent.zNo }) });
     throw e;
+  }
+  // 503: anahtar yok (not_configured) ya da para birimi henüz kabul edilmiyor (currency_not_ready, KP-8). İkisinde de hiçbir
+  // şey yazılmaz; kasa yeniden dener. Para biriminin reti gövdesiz günlüğe düşer
+  if (r.status === 503 && r.body.error === "currency_not_ready") {
+    const sent = peekPosDay(input.body);
+    console.warn("[asilpos] reddedildi", 503, "currency_not_ready", String(r.body.currency ?? "-"), sent.date ?? "-", sent.zNo ?? "-");
   }
   if (r.status === 503) return r;
   if (r.status === 401 || r.status === 413 || branchId === null) {
@@ -247,6 +253,8 @@ export async function handlePosDay(db: DB, input: PosDayInput, now: Date = new D
   const e = rejection(at, r.status, error, { field: typeof r.body.field === "string" ? r.body.field : null, date, zNo, sentZNo: error === "z_conflict" ? sent.zNo : null });
   // Yanlış şube: kasanın şubesi ve beklenen kartta yazılsın (rejectionText)
   if (error === "wrong_branch") Object.assign(e, { sube: typeof r.body.sube === "string" ? r.body.sube : null, expected: typeof r.body.expected === "string" ? r.body.expected : null });
+  // Para birimi uyuşmuyor (KP-8): kasanın gönderdiği ve şubenin para birimi kartta yazılsın
+  if (error === "currency_mismatch") Object.assign(e, { currency: typeof r.body.currency === "string" ? r.body.currency : null, expected: typeof r.body.expected === "string" ? r.body.expected : null });
   if (isDayRejection(e)) await noteDayRejection(db, branchId, e);
   else await patchState(db, branchId, { lastError: e });
   return r;

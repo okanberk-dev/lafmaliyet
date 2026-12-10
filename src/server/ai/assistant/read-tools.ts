@@ -168,6 +168,7 @@ const WEEKDAY = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma
 const weekdayOf = (d: string) => WEEKDAY[new Date(`${d}T12:00:00Z`).getUTCDay()];
 
 /** Panelin fiziksel şubeleri (kasası ve vardiyası olan), sıralı */
+// para-kapsamı: P6 (asistan): şube listeleri toplamaSubeleri'ne geçecek
 const physical = (rows: readonly BranchRow[]) => sortBranches(rows.filter((b) => b.active && b.kind === "fiziksel"));
 
 /** Online kanal seçiliyken şube adı verilmeyen okuma (şube ayrımı, 27 Kasım 2026): kanalın kasası ve vardiyası yok */

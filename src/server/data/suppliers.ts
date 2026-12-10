@@ -56,6 +56,7 @@ export async function loadSupplierCards(): Promise<SupplierCard[]> {
 export async function loadSupplierRefs(): Promise<SupplierRef[]> {
   return getDb()
     .select({ supplier: s.invoices.supplier, supplierTaxNumber: s.invoices.supplierTaxNumber, date: sql<string>`max(${s.invoices.date})` })
+    // para-kapsamı: tedarikçi ve cari işletme genelidir, Türk lirası (yabancı para birimli şubede kapalı, P3)
     .from(s.invoices)
     .groupBy(s.invoices.supplier, s.invoices.supplierTaxNumber);
 }
@@ -160,6 +161,7 @@ const LEDGER_COLUMNS = {
 };
 
 export async function loadLedgerInvoices() {
+  // para-kapsamı: tedarikçi ve cari işletme genelidir, Türk lirası (P3)
   return getDb().select(LEDGER_COLUMNS).from(s.invoices).orderBy(desc(s.invoices.date), desc(s.invoices.id));
 }
 

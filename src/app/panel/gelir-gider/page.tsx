@@ -6,6 +6,7 @@ import { HashScroll } from "@/components/panel/hash-scroll";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { SalesSourceLine } from "@/components/panel/sales-source-line";
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { Card, CardHeader } from "@/components/ui/card";
 import { InfoTip, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
@@ -13,7 +14,7 @@ import { Notice, NoticeLink } from "@/components/ui/notice";
 import { SegmentedLinks } from "@/components/ui/segmented";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { branchBreakdown, type BranchBreakdown } from "@/lib/branch-breakdown";
-import { branchViewNote, monthWriteBranch, monthWriteLock, monthWriteNote } from "@/lib/branches";
+import { branchViewNote, monthWriteBranch, monthWriteLock, monthWriteNote, toplamaSubeleri } from "@/lib/branches";
 import { daysInMonth, pnlYearValue, uncountedCogsSummary, yearMonths, type PnlRowDef } from "@/lib/calc/engine";
 import { manualOf } from "@/lib/cash-month";
 import { missingRevenueText, yearTotals } from "@/lib/calc/insights";
@@ -81,6 +82,16 @@ export default function PnlPage({ searchParams }: PageProps<"/panel/gelir-gider"
 async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/gelir-gider">["searchParams"] }) {
   // Yalnız yönetici (docs/ROLLER.md); açamayacağı ekrana bağlantı çizilmez (openableHref)
   const viewer = await requireCan("muhasebe.oku");
+  // Ekranın para birimi kapısı (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede kapalı
+  const kapali = await tipKapisi("/panel/gelir-gider", { admin: viewer.role === "admin" });
+  if (kapali) {
+    return (
+      <>
+        <PageHeader path="/panel/gelir-gider" role={viewer.role} title="Gelir-gider" description={DESCRIPTION} />
+        {kapali}
+      </>
+    );
+  }
   // Personel hücrelerinin kişi kişi metni (part-time'ın adı, günü, günlük ücreti; yemek kartının AsilPOS'lularının adı)
   // yalnız maaşı görenin (`maas`; bugün yalnız yönetici). Hücreler
   // istemciye (PnlGrid, ay görünümü) ipucu ve uyarısıyla gider, metin motorda kişisiz kurulur
@@ -125,7 +136,8 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
   // "Tümü"nün şube kırılımı (Faz 5, sahibin kararı 4; docs/SUBE.md): birden çok fiziksel şube açıkken, yıl kartlarıyla aynı
   // aylar. Her şube kendi görünümündeki gibi (işletme geneli şubeye bölünmez), işletme geneli ayrı sütunda bir kez.
   // Okunamazsa kart çizilmez
-  const physical = branchList.filter((b) => b.active && b.kind === "fiziksel");
+  // Ana para birimindeki kasalar (P4: yabancı para birimli şube Tümü'nün kırılımına girmez)
+  const physical = toplamaSubeleri(branchList);
   const branchSplit =
     !model.ds.branchView && physical.length > 1 && yt.counted.length
       ? await Promise.all(physical.map(async (b) => ({ id: b.id, name: b.name, model: await loadModel({ scope: b.id, personal }) })))

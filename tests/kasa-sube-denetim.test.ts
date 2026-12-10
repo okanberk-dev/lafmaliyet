@@ -126,13 +126,14 @@ test("#12 yazımlar formun kasasının kapsamında: rapor, istekler, geç rapor 
   assert.match(report, /const till = await formTillBranch\(branchId\);/);
   assert.match(report, /withBranchScope\(till, \(\) => saveCashReport\(getDb\(\), asActor\(me, opsLevel\(me\.role\)\), data/);
   const requests = read("src/server/actions/cash-requests.ts");
-  assert.match(requests, /withBranchScope\(await formTillBranch\(raw\), fn\)/);
+  // Para birimi kapısı (P3) kasanın şubesine bakar, sonra yazım o şubenin kapsamında
+  assert.match(requests, /const till = await formTillBranch\(raw\);\n\s*await paraAcikOlmali\("\/panel\/kasa", till\);\n\s*return withBranchScope\(till, fn\);/);
   assert.match(requests, /inFormTill\(parsed\.branchId, \(\) => proposeCashCorrection\(/);
   assert.match(requests, /inFormTill\(data\.branchId, \(\) => proposeCashDelete\(/);
   assert.match(requests, /inFormTill\(branchId, \(\) =>\s*proposeLateReport\(/);
   const outs = read("src/server/actions/cash-outs.ts");
-  assert.match(outs, /const till = await formTillBranch\(branchId\);\n\s*return withBranchScope\(till, \(\) => persist\(asActor\(me, opsLevel\(me\.role\)\), d\)\);/);
-  assert.match(read("src/server/actions/cash-out-requests.ts"), /withBranchScope\(await formTillBranch\(data\.branchId\), \(\) => proposeCashOutChange\(/);
+  assert.match(outs, /const till = await formTillBranch\(branchId\);\n(?:\s*\/\/[^\n]*\n)*\s*await paraAcikOlmali\("\/panel\/kasa", till\);\n\s*return withBranchScope\(till, \(\) => persist\(asActor\(me, opsLevel\(me\.role\)\), d\)\);/);
+  assert.match(read("src/server/actions/cash-out-requests.ts"), /const till = await formTillBranch\(data\.branchId\);\n(?:\s*\/\/[^\n]*\n)*\s*await paraAcikOlmali\("\/panel\/kasa", till\);\n\s*const out = await withBranchScope\(till, \(\) => proposeCashOutChange\(/);
 });
 
 test("#12 sayfa formlara kasayı koyar, formlar gönderir; form anahtarı kasayı da taşır", () => {
@@ -158,6 +159,6 @@ test("WhatsApp metni formun kasasının raporundan (24 Kasım şube kapsamı, pl
   const fn = src.slice(src.indexOf("export async function cashReportWhatsapp("));
   assert.match(fn, /export async function cashReportWhatsapp\(date: string, branchId\?: string \| null\)/);
   // Arada yalnız kör kasanın kararı (bulgu 0; 28 Kasım 2026'dan beri red değil, sayımsız metin: tests/whatsapp-kor.test.ts)
-  assert.match(fn, /const till = await formTillBranch\(zFormBranch\.parse\(branchId\)\);\s*(?:\/\/[^\n]*\n\s*)*const blind = cashAudience\(me\.role\) !== "admin" && \(await isAsilposTillDay\(getDb\(\), d, till\)\);\s*const r = await getCashReport\(d, "staff", till\);/);
+  assert.match(fn, /const till = await formTillBranch\(zFormBranch\.parse\(branchId\)\);\s*(?:\/\/[^\n]*\n\s*)*(?:await paraAcikOlmali\("\/panel\/kasa", till\);\s*(?:\/\/[^\n]*\n\s*)*)?const blind = cashAudience\(me\.role\) !== "admin" && \(await isAsilposTillDay\(getDb\(\), d, till\)\);\s*const r = await getCashReport\(d, "staff", till\);/);
   assert.doesNotMatch(fn.slice(0, fn.indexOf("\n}\n")), /getCashReport\(d\)/, "şubesiz okuma kalmadı");
 });

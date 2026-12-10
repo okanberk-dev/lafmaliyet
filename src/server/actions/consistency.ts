@@ -11,6 +11,7 @@ import { MANAGED_QTY_NOTE, NO_PURCHASE_NOTE } from "@/server/parasut/constants";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zClientKey, zMonth, zOptText, zText } from "./util";
+import { ekranAcikOlmali } from "@/server/ekran-tipi";
 
 /**
  * Ay içinde faturayla alınan miktar (malzemenin kendi biriminde: gr, ml, adet). 0 geçerlidir: "bu ay hiç alınmadı"
@@ -19,6 +20,7 @@ import { attempt, UserError, zClientKey, zMonth, zOptText, zText } from "./util"
 export async function setPurchaseQty(month: string, ingredientId: number, qty: number | null, note?: string | null) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/tutarlilik");
     const m = zMonth.parse(month);
     const id = z.number().int().positive("Malzeme seçin").parse(ingredientId);
     const db = getDb();
@@ -57,6 +59,7 @@ export async function setPurchaseQty(month: string, ingredientId: number, qty: n
 export async function setNoPurchase(month: string, ingredientIds: number[], undo = false) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/tutarlilik");
     const m = zMonth.parse(month);
     const ids = [...new Set(z.array(z.number().int().positive()).min(1, "Malzeme seçin").max(500, "Tek seferde en fazla 500 malzeme").parse(ingredientIds))];
     const back = z.boolean().parse(undo);
@@ -95,6 +98,7 @@ export async function setNoPurchase(month: string, ingredientIds: number[], undo
 export async function saveFinding(input: { id: number | null; section: string; title: string; detail?: string | null; clientKey?: string | null }) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/tutarlilik");
     const data = z
       .object({ id: z.number().int().nullable(), section: zText("Bölüm", 80), title: zText("Başlık", 200), detail: zOptText(2000), clientKey: zClientKey })
       .parse(input);
@@ -118,6 +122,7 @@ export async function saveFinding(input: { id: number | null; section: string; t
 export async function setFindingResolved(id: number, resolved: boolean) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/tutarlilik");
     const [f] = await getDb()
       .update(s.findings)
       .set({ resolved, resolvedAt: resolved ? new Date() : null })
@@ -132,6 +137,7 @@ export async function setFindingResolved(id: number, resolved: boolean) {
 export async function deleteFinding(id: number) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/tutarlilik");
     const [f] = await getDb().delete(s.findings).where(eq(s.findings.id, id)).returning();
     if (f) await logActivity(me, "Bulgu silindi", f.title);
     refresh();

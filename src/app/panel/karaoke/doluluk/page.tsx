@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from "react";
 import { FeatureOff } from "@/components/panel/feature-off";
 import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -92,7 +93,9 @@ export default function OccupancyPage({ searchParams }: PageProps<"/panel/karaok
         </>
       }
     >
-      <OccupancyContent searchParams={searchParams} />
+      <EkranKapisi path="/panel/karaoke/doluluk" baslik={<PageHeader path="/panel/karaoke/doluluk" title={TITLE} description={DESCRIPTION} />}>
+        <OccupancyContent searchParams={searchParams} />
+      </EkranKapisi>
     </Suspense>
   );
 }

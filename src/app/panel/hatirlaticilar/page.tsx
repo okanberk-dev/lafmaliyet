@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
 import { ALL_BRANCHES, costBranchFormDefault, tillBranches } from "@/lib/branches";
 import { currentMonthTR, shiftMonth } from "@/lib/calc/engine";
@@ -23,6 +24,7 @@ import { invoiceScopeWhere } from "@/server/invoice-scope";
 import { blockedAccounts, loadRecipientsInScope } from "@/server/notify/recipients";
 import { DEFAULT_FROM, isEmailConfigured, resolveFrom } from "@/server/notify/resend";
 import { loadWeeklyPanel } from "@/server/weekly/send";
+import { kapsamSubeTipi } from "@/lib/branch-features";
 
 import { PaymentsBranchArea } from "./branch-area";
 import { RemindersClient } from "./reminders-client";
@@ -41,7 +43,9 @@ export default function RemindersPage() {
         </>
       }
     >
-      <RemindersContent />
+      <EkranKapisi path="/panel/hatirlaticilar" baslik={<PageHeader path="/panel/hatirlaticilar" title="Ödemeler" description="Kira, vergi, SGK, maaş ve fatura ödemeleri; zamanı gelenler sabah e-postayla gelir." />}>
+        <RemindersContent />
+      </EkranKapisi>
     </Suspense>
   );
 }
@@ -63,7 +67,7 @@ async function RemindersContent() {
     recentNotifications(10, area),
     // Bitiş ayına göre (saklı `active` bayatlayabilir; E-62): biten kalem "Sabit giderlerden ekle"de önerilmez
     // Şube seçiliyken adaylar o şubenin ve işletme genelinin kalemleri (şube kapsamı C P1-3)
-    loadFixedForReminders(db, currentMonthTR(now), scope.scope),
+    loadFixedForReminders(db, currentMonthTR(now), scope.scope, undefined, allBranches),
     // Kaynak etiketi için ("Paraşüt faturası"): yalnız ödenmemiş faturaların kimliği ve kaynağı; şube kipinde şubenin ve
     // işletme genelinin
     sharedShownFor(area).then((sharedOn) =>
@@ -107,6 +111,7 @@ async function RemindersContent() {
 
   return (
     <RemindersClient
+      tip={kapsamSubeTipi(scope.scope, scope.branches)}
       scopeBanner={<PaymentsBranchArea chip={<BranchViewChip area="odemeler" className="mb-3" />} shared={shared} unassigned={unassigned} hidden={sharedHidden} />}
       branches={{
         options: allBranches.filter((b) => b.kind === "fiziksel" && (b.active || reminders.some((r) => r.branchId === b.id))).map((b) => ({ id: b.id, name: b.name })),

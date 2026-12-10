@@ -14,6 +14,7 @@ import { getDb, schema as s } from "@/server/db";
 import { logActivity } from "./log";
 import { attempt, zMoney } from "./util";
 import { kurus } from "@/lib/money";
+import { ekranAcikOlmali } from "@/server/ekran-tipi";
 
 /**
  * Nakit planının ayarını satır kilidiyle değiştirir (aynı anda iki kayıt birbirinin alanını silmesin). Kayıttaki eski
@@ -36,6 +37,7 @@ const zBalance = zMoney.min(-100_000_000, "Tutar çok küçük").max(100_000_000
 export async function saveCashBalance(amount: number | null) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/hatirlaticilar/nakit");
     const value = zBalance.parse(amount);
     const rounded = value === null ? null : kurus(value);
     await updateState((st) => ({ ...st, balance: rounded, balanceDate: rounded === null ? null : todayTR(), balanceBy: rounded === null ? null : me.name }));
@@ -51,6 +53,7 @@ const zExcluded = z.array(z.string().regex(EXCLUDABLE_KEY, "Geçersiz kalem")).m
 export async function saveCashPlanExcluded(keys: string[]) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/hatirlaticilar/nakit");
     const excluded = [...new Set(zExcluded.parse(keys))];
     await updateState((st) => ({ ...st, excluded }));
     await logActivity(me, "Nakit planı: tahmin ayarı", excluded.length ? `${excluded.length} kalem tahmine katılmıyor` : "bütün kalemler tahmine katılıyor");

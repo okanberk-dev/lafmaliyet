@@ -26,6 +26,7 @@ import { DailyRevenueBars, YearLineChart } from "@/components/panel/arc-charts";
 import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { SalesSourceLine } from "@/components/panel/sales-source-line";
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { buttonClass, ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, Well } from "@/components/ui/card";
@@ -65,7 +66,7 @@ import { removedNotice } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { businessDate } from "@/lib/cash-report";
 import { requireAdmin } from "@/server/auth/dal";
-import { areaScope, currentBranchScope } from "@/server/branch-scope";
+import { areaScope, currentBranchScope, paraKutugu } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { aySonuScopeOf, loadAySonu } from "@/server/data/ay-sonu";
 import { availableMonths, loadModel, monthParam, resolveMonth } from "@/server/data/dataset";
@@ -206,6 +207,16 @@ async function loadParasut(): Promise<ParasutFacts | null> {
 
 async function DashboardContent({ searchParams }: { searchParams: PageProps<"/panel">["searchParams"] }) {
   await requireAdmin();
+  // Ekranın para birimi kapısı (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede kapalı
+  const kapali = await tipKapisi("/panel", { admin: true });
+  if (kapali) {
+    return (
+      <>
+        <PageHeader path="/panel" title="Genel bakış" />
+        {kapali}
+      </>
+    );
+  }
   const sp = await searchParams;
   const removed = removedNotice(sp.kaldirildi);
   const scope = await currentBranchScope();
@@ -228,8 +239,8 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
     loadParasut(),
     // Kasadan faturalı alımlar (E-42): ayın işlerinde Faturalar'ı açık tutar; seçili şubenin kasasından çıkanlar
     // (docs/SUBE.md › Ödemeler). Okunamazsa liste onsuz
-    loadCashOutInvoiceState()
-      .then((state) => scopeCashOutInvoiceState(state, scope))
+    Promise.all([loadCashOutInvoiceState(), paraKutugu(scope)])
+      .then(([state, branches]) => scopeCashOutInvoiceState(state, scope, branches))
       .catch(() => null),
     // Günlük ciro grafiği: ay bilgisinin okuduğu kasa satırları (seçili şubeyle; okunamazsa kart çizilmez)
     tillRows().catch(() => null),

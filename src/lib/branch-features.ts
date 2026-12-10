@@ -18,7 +18,7 @@
 
 import type { Role } from "./constants";
 import { ALL_BRANCHES, type BranchRow, type BranchScope, DEFAULT_BRANCH_ID } from "./branches";
-import { isTuruOf, ozellikBilgisi, PERAKENDE_OZELLIK_IDS, subeninKatalogu } from "./sube-tipi";
+import { isTuruOf, ozellikBilgisi, PERAKENDE_OZELLIK_IDS, type SubeTipi, subeninKatalogu } from "./sube-tipi";
 
 export type BranchFeature = (typeof BRANCH_FEATURE_IDS)[number];
 /**
@@ -59,10 +59,14 @@ export const BRANCH_FEATURES: readonly BranchFeatureInfo[] = [
 /**
  * Şubenin Özellikler kartının listesi (KP-43): şubenin tipinde geçerli, formdan değiştirilebilen özellikler. Kafe şubesinde
  * (Tuzla, Marina; tipi okunmamış satır da) bugünkü liste, aynı nesne (BRANCH_FEATURES): perakende kimlikleri görünmez.
- * Perakende şubede tipin kataloğu (src/lib/sube-tipi.ts): kafe kimlikleri görünmez
+ * Perakende şubede tipin kataloğu (src/lib/sube-tipi.ts): kafe kimlikleri görünmez. Ülkesi TR olmayan kafe şubesinde
+ * bugünkü liste, katalogda o ülkede olmayan özellik (yemek kartı, Türkiye'ye özel; KP-10) olmadan
  */
 export function featureListFor(b: { businessType?: string | null; sector?: string | null; country?: string | null }): readonly BranchFeatureInfo[] {
-  if (isTuruOf(b.businessType) === "kafe") return BRANCH_FEATURES;
+  if (isTuruOf(b.businessType) === "kafe") {
+    const katalog = new Set<string>(subeninKatalogu(b).map((o) => o.id));
+    return BRANCH_FEATURES.every((f) => katalog.has(f.id)) ? BRANCH_FEATURES : BRANCH_FEATURES.filter((f) => katalog.has(f.id));
+  }
   return subeninKatalogu(b)
     .filter((o) => !o.kilitli)
     .map((o) => ({ id: o.id, label: o.ad.tr, description: o.aciklama }));
@@ -108,6 +112,8 @@ type FeatureBranch = Pick<BranchRow, "id" | "kind" | "active"> & {
   businessType?: string | null;
   sector?: string | null;
   country?: string | null;
+  /** Şubenin para birimi (ISO 4217); okunmamışsa ana para birimi (Türk lirası) */
+  currency?: string | null;
 };
 
 /**
@@ -185,6 +191,31 @@ export function featureInScope(feature: BranchFeature, scope: BranchScope, branc
   const b = branches.find((x) => x.id === scope);
   if (b && b.kind !== "fiziksel") return CHANNEL_FEATURES.includes(feature) && featureBranches(branches, feature).length > 0;
   return Boolean(b?.active && hasFeature(b, feature));
+}
+
+/**
+ * Seçili kapsamın şube tipi (KP-10; ekranların tip koşulu, src/lib/sube-tipi.ts TIPLI_EKRANLAR): yalnız TEK fiziksel şube
+ * seçiliyken o şubenin iş türü, sektörü ve ülkesi. "Tümü"de, online kanalda ve kütükte olmayan kapsamda null: ekranlar
+ * tipe göre süzülmez (bugünkü gibi)
+ */
+export function kapsamSubeTipi(scope: BranchScope, branches: readonly FeatureBranch[]): SubeTipi | null {
+  if (scope === ALL_BRANCHES) return null;
+  const b = branches.find((x) => x.id === scope);
+  if (!b || b.kind !== "fiziksel") return null;
+  return { businessType: b.businessType ?? null, sector: b.sector ?? null, country: b.country ?? null };
+}
+
+/**
+ * Seçili kapsamın para birimi (P3; ekranların para birimi boyutu, src/lib/ekran-para.ts): yalnız TEK fiziksel şube
+ * seçiliyken o şubenin para birimi. "Tümü"de, online kanalda ve kütükte olmayan kapsamda null: ekranlar para birimine göre
+ * süzülmez. Tipten (kapsamSubeTipi) ayrı tutulur: tip ekranın iş türüne ve ülkeye uyup uymadığını, para birimi tutarının
+ * şubenin parasıyla gösterilip gösterilemediğini söyler; veri süzgeçleri (sayım hatırlatması, hakediş) yalnız tipe bakar
+ */
+export function kapsamParaBirimi(scope: BranchScope, branches: readonly FeatureBranch[]): string | null {
+  if (scope === ALL_BRANCHES) return null;
+  const b = branches.find((x) => x.id === scope);
+  if (!b || b.kind !== "fiziksel") return null;
+  return b.currency ?? null;
 }
 
 /**

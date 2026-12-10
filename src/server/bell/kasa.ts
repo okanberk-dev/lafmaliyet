@@ -3,8 +3,8 @@ import "server-only";
 import { inArray } from "drizzle-orm";
 
 import { logBellFailed, type BellFailed } from "@/lib/bell-failed";
-import { CALENDAR_GROUP, TILL_DEVICE_GROUP, tillDeviceGenitive, type TillDevice } from "@/lib/branch-settings/groups";
-import { ALL_BRANCHES, DEFAULT_BRANCH_ID, selectedChannel, tillBranches } from "@/lib/branches";
+import { CALENDAR_GROUP, TILL_DEVICE_GROUP, tillDeviceFor, tillDeviceGenitive, type TillDevice } from "@/lib/branch-settings/groups";
+import { ALL_BRANCHES, DEFAULT_BRANCH_ID, selectedChannel, toplamaSubeleri } from "@/lib/branches";
 import {
   branchDayKey,
   businessDate,
@@ -75,7 +75,9 @@ interface BellTills {
 
 async function bellTills(): Promise<BellTills> {
   const [scope, branches, till] = await Promise.all([currentBranchScope(), listBranches(), currentTillBranch()]);
-  const tills = tillBranches(branches);
+  // "Tümü"nün kasaları ana para birimindekiler (P4: yabancı para birimli şubenin kasa satırı Tümü'nün zilinde yok; o şube
+  // seçiliyken kendi satırıyla gelir)
+  const tills = toplamaSubeleri(branches);
   const named = tills.length > 1;
   return {
     of: (id) => ({ id, name: branches.find((b) => b.id === id)?.name ?? id, named }),
@@ -186,10 +188,12 @@ const eveningText = (asilpos: boolean, device: TillDevice | null = null, beko = 
 /** Şubelerin kasa raporu saati (şube ayarı isletme.takvim, Çalışma takvimi) ve banka POS'u (kasa.cihaz): açık şube → değer */
 async function tillEvenings(): Promise<{ hourOf: (id: string) => number; deviceOf: (id: string) => TillDevice | null; earliest: number }> {
   const [hours, devices] = await Promise.all([resolveForTills(CALENDAR_GROUP), resolveForTills(TILL_DEVICE_GROUP)]).catch(() => [new Map(), new Map()] as const);
+  // Şubenin ülkesi (cihaz seçilmediyse yabancı şubede "banka POS'unun"; KP-10): okunamazsa Türkiye, bugünkü metin
+  const branches = await listBranches().catch(() => []);
   const hourOf = (id: string) => hours.get(id)?.value.eveningHour ?? CASH_EVENING_HOUR;
   return {
     hourOf,
-    deviceOf: (id) => devices.get(id)?.value.device ?? null,
+    deviceOf: (id) => tillDeviceFor(devices.get(id)?.value.device ?? null, branches.find((b) => b.id === id)?.country),
     earliest: Math.min(CASH_EVENING_HOUR + 24, ...[...hours.values()].map((r) => r.value.eveningHour)),
   };
 }
@@ -509,7 +513,8 @@ async function requestNotifications(user: CurrentUser): Promise<PanelNotificatio
  */
 async function staffTillsWaiting(day: string, now: Date, evening: Awaited<ReturnType<typeof tillEvenings>>): Promise<PanelNotification[] | null> {
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-  const tills = tillBranches(branches);
+  // Ana para birimindeki kasalar (P4)
+  const tills = toplamaSubeleri(branches);
   if (scope !== ALL_BRANCHES || tills.length < 2) return null;
   // Seçim "Tümü": okuma süzülmez, her kasanın raporu gelir
   const [reports, switchDays] = await Promise.all([cashReportsBetween(day, day), loadSwitchDays().catch(() => ({}))]);

@@ -1,0 +1,88 @@
+{
+ "tuzla": [
+  {
+   "date": "2026-11-23",
+   "branchId": "tuzla",
+   "zTotal": 91902.02,
+   "card": 91932.02,
+   "mealCard": 91942.02,
+   "discounts": null,
+   "offRevenue": null,
+   "payments": 275796.06
+  },
+  {
+   "date": "2026-11-24",
+   "branchId": "tuzla",
+   "zTotal": 91901.01,
+   "card": 91931.01,
+   "mealCard": 91941.01,
+   "discounts": null,
+   "offRevenue": null,
+   "payments": 275793.03
+  }
+ ],
+ "marina": [
+  {
+   "date": "2026-11-23",
+   "branchId": "marina",
+   "zTotal": 2200,
+   "card": 1000,
+   "mealCard": 200,
+   "discounts": null,
+   "offRevenue": null,
+   "payments": 2200
+  },
+  {
+   "date": "2026-11-24",
+   "branchId": "marina",
+   "zTotal": 2100,
+   "card": 1000,
+   "mealCard": 200,
+   "discounts": null,
+   "offRevenue": null,
+   "payments": 2100
+  }
+ ],
+ "hepsi": [
+  {
+   "date": "2026-11-23",
+   "branchId": "marina",
+   "zTotal": 2200,
+   "card": 1000,
+   "mealCard": 200,
+   "discounts": null,
+   "offRevenue": null,
+   "payments": 2200
+  },
+  {
+   "date": "2026-11-23",
+   "branchId": "tuzla",
+   "zTotal": 91902.02,
+   "card": 91932.02,
+   "mealCard": 91942.02,
+   "discounts": null,
+   "offRevenue": null,
+   "payments": 275796.06
+  },
+  {
+   "date": "2026-11-24",
+   "branchId": "tuzla",
+   "zTotal": 91901.01,
+   "card": 91931.01,
+   "mealCard": 91941.01,
+   "discounts": null,
+   "offRevenue": null,
+   "payments": 275793.03
+  },
+  {
+   "date": "2026-11-24",
+   "branchId": "marina",
+   "zTotal": 2100,
+   "card": 1000,
+   "mealCard": 200,
+   "discounts": null,
+   "offRevenue": null,
+   "payments": 2100
+  }
+ ]
+}

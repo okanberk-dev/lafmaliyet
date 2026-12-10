@@ -4,21 +4,23 @@ import { Suspense } from "react";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
 import { costBranchFormDefault } from "@/lib/branches";
-import { fixedMonthly, shiftMonth } from "@/lib/calc/engine";
+import { rentStopajOf, shiftMonth } from "@/lib/calc/engine";
 import { breakEvenOf } from "@/lib/calc/insights";
-import { FIXED_SECTIONS } from "@/lib/constants";
 import { monthLabel } from "@/lib/format";
 import { investmentBranchLabel, investmentTotals } from "@/lib/investments";
 import { fixedExpenseDeleteBlockers } from "@/server/actions/costs";
 import { requireAdmin } from "@/server/auth/dal";
-import { currentBranchScope } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { currentBranchScope, currentBranches } from "@/server/branch-scope";
 import { loadModel } from "@/server/data/dataset";
 import { loadInvestments } from "@/server/data/investments";
+import type { SubeTipi } from "@/lib/sube-tipi";
+import { seciliSubeTipi } from "@/server/ekran-tipi";
 
-import { FixedExpensesClient, FixedSummary, InvestmentsClient, type FixedBranches, type FixedRow, type SectionTotal } from "./expenses-client";
+import { FixedExpensesClient, FixedSummary, InvestmentsClient, type FixedBranches, type FixedRow } from "./expenses-client";
+import { fixedSectionTotals } from "./section-totals";
 import { choiceMonths, closedDataMonths } from "./history-text";
 
 export const metadata: Metadata = { title: "Sabit giderler" };
@@ -28,14 +30,15 @@ const DESCRIPTION = "Her ay aynı olan giderler: kira, aidat, internet (KDV hari
 const MORE =
   "Günlük, haftalık ve yıllık tutarlar aylığa çevrilir; açık gün kasa raporlarından geliyorsa kapalı gün kirayı ve maaşı düşürmez. Tutar değişince hangi aydan itibaren geçerli olduğu sorulur, önceki aylar eski tutarla kalır.";
 
-function Header() {
+/** Başlık; `tip` seçili şubenin tipi (KP-10: yabancı şubede Maaşlar sekmesi yok), içerik yüklenince */
+function Header({ tip }: { tip?: SubeTipi | null } = {}) {
   return (
     <PageHeader
       path="/panel/giderler"
       title="Sabit giderler"
       description={DESCRIPTION}
       more={MORE}
-      tabs={<SectionTabs section="giderler" current="/panel/giderler" role="admin" />}
+      tabs={<SectionTabs section="giderler" current="/panel/giderler" role="admin" tip={tip} />}
     />
   );
 }
@@ -50,16 +53,20 @@ export default function ExpensesPage() {
         </>
       }
     >
-      <ExpensesContent />
+      <EkranKapisi path="/panel/giderler" baslik={<PageHeader path="/panel/giderler" title="Sabit giderler" description={DESCRIPTION} />}>
+        <ExpensesContent />
+      </EkranKapisi>
     </Suspense>
   );
 }
 
 async function ExpensesContent() {
   await requireAdmin();
+  const tip = await seciliSubeTipi();
   // Yatırımlar şube seçiliyken o şubenin ve işletme genelinin (şube ayrımı, migration 0101)
   const scope = await currentBranchScope();
-  const [model, investments, all] = await Promise.all([loadModel(), loadInvestments(scope), listBranches()]);
+  // Kütük istekte bir kez okunur: yatırımların para koşulu aynısını okur (currentBranches)
+  const [model, investments, all] = await Promise.all([loadModel(), loadInvestments(scope), currentBranches()]);
   // Şube seçimi (docs/SUBE.md): şube seçiliyken o şubenin ve işletme genelinin kalemleri listelenir; yeni kalem seçili
   // şubeye; "Tümü"nde tek etkin fiziksel şube varsa ona, birden çoksa şube sorulur (şube ayrımı 1: sessiz işletme geneli yok)
   const open = all.filter((b) => b.active);
@@ -70,11 +77,8 @@ async function ExpensesContent() {
   // Bu ayın kalemleri ve tutarları (bitmiş / başlamamış kalemler toplama girmez). Şube seçiliyken işletme geneli kalemler
   // toplama ve başabaşa girmez (sahibin kararı 4; model.fixedOwnInMonth), özette bilgi olarak yazılır
   const own = model.fixedOwnInMonth(cur);
-  const bySection: SectionTotal[] = FIXED_SECTIONS.map((sec) => ({
-    key: sec.key,
-    label: sec.label,
-    total: own.filter((f) => f.section === sec.key).reduce((a, f) => a + fixedMonthly(f, st), 0) + (sec.key === "personel" ? model.personnel.total : 0),
-  }));
+  // Bölüm kartları kira stopajını da sayar: toplamları sayfanın başındaki aylık sabit giderle aynı (section-totals.ts)
+  const bySection = fixedSectionTotals(own, st, cur, model.personnel.total);
   // Başabaş Genel bakış ve Analiz'le aynı kuraldan (breakEvenOf, denetim E-59): her ay girilen harcamalar dahil, son
   // kapanmış online ayın brüt kârı düşülmüş
   const be = breakEvenOf(model, cur);
@@ -105,6 +109,7 @@ async function ExpensesContent() {
     taxWithholding: f.taxWithholding ?? null,
     prorate: f.prorate !== false,
     monthly: f.monthly,
+    stopaj: rentStopajOf(f, cur),
     startMonth: f.startMonth ?? null,
     endMonth: f.endMonth ?? null,
     status: f.status,
@@ -118,7 +123,7 @@ async function ExpensesContent() {
 
   return (
     <>
-      <Header />
+      <Header tip={tip} />
       {/* İşletme geneli giderler alanının çipi (şube ayrımı parça 6) */}
       <BranchViewChip area="ortak_gider" className="mb-4" />
 

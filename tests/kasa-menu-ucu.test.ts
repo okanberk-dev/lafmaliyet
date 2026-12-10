@@ -105,7 +105,7 @@ test("kip: yalnız Şube ayarları'ndaki eylem ve şube ekleme (yeni sitesiz şu
   // kendi ayarı var" diye reddedilir (grup 'aynı' sunmaz)
   const server = read("src/server/branch-settings.ts");
   assert.match(server, /const err = settingLinkError\(group, branchId, target, rows, branches\);\s*if \(err\) throw new UserError\(err\);/);
-  assert.match(server, /if \(settingMode\(group, branchId, rows\)\.kind === "own"\) throw new UserError\("Bu şubenin zaten kendi ayarı var"\);/);
+  assert.match(server, /if \(settingMode\(group, branch, rows\)\.kind === "own"\) throw new UserError\("Bu şubenin zaten kendi ayarı var"\);/);
   // Öbür eylem dosyalarında ve uçlarda kip yazımı (doğrudan ya da yeni şube sarmalayıcısıyla) geçmez
   for (const f of files.filter((x) => (x.startsWith("src/server/actions/") || x.startsWith("src/app/api/")) && !WRITERS.includes(x))) {
     assert.doesNotMatch(read(f), /POS_MENU_GROUP|pos\.menu|writeMenuKaynagi|yeniSubeKipiniYaz/, `${f}: kipe dokunuyor`);

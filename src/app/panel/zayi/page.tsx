@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -30,6 +31,8 @@ import { wasteChoices, wasteEntriesBetween } from "@/server/data/waste";
 import { myWasteRequests, pendingWasteSummary, wasteDayMarks } from "@/server/data/waste-requests";
 import { getDb } from "@/server/db";
 import { wasteLock } from "@/server/waste/core";
+import type { SubeTipi } from "@/lib/sube-tipi";
+import { kapsamSubeTipi } from "@/lib/branch-features";
 
 import { WasteDayStrip } from "./day-picker";
 import { WasteBoard, type AsilposDayView } from "./waste-board";
@@ -41,7 +44,7 @@ export const metadata: Metadata = { title: "Zayi & ikram" };
  * iki rolün de gördüğü sekmeler çizilir; yöneticinin Tutarlılık'ı içerik gelince eklenir, sekme satırı yer değiştirmez.
  * Rol kişinin gerçek rolü (çekirdeğin düzeyi değil): müdür zayiyi "admin" düzeyinde yazar ama Tutarlılık ona kapalı.
  */
-function WasteHeader({ role, branch = null }: { role: Role; branch?: string | null }) {
+function WasteHeader({ role, branch = null, tip }: { role: Role; branch?: string | null; tip?: SubeTipi | null }) {
   return (
     <PageHeader
       // Birden çok kasa açıkken formun şubesi başlıkta ("Tuzla · Zayi & ikram"); "Tümü"de form şubeyi sorar
@@ -51,7 +54,8 @@ function WasteHeader({ role, branch = null }: { role: Role; branch?: string | nu
       // İki rolde tek cümle (docs/planlar/ux-sade.md §8): yöneticinin karşılaştırma ekranı anılmaz, personel açamaz. AsilPOS gününde
       // ürün ikramının AsilPOS'ta işaretlendiğini İkram seçilince formun notu söyler (productIkramNote, asilpos.note)
       description="Atılan, bozulan (zayi) ve ödenmeden verilen (ikram) ürünleri girin."
-      tabs={<SectionTabs section="stok" current="/panel/zayi" role={role} />}
+      // Perakende şube seçiliyken (KP-10) Sayım ve Tutarlılık sekmesi yok: Zayi tek kalınca sekme çizilmez
+      tabs={<SectionTabs section="stok" current="/panel/zayi" role={role} tip={tip} />}
     />
   );
 }
@@ -66,7 +70,9 @@ export default function WastePage({ searchParams }: PageProps<"/panel/zayi">) {
         </>
       }
     >
-      <WasteContent searchParams={searchParams} />
+      <EkranKapisi path="/panel/zayi" baslik={<PageHeader title="Zayi & ikram" path="/panel/zayi" description="Atılan, bozulan (zayi) ve ödenmeden verilen (ikram) ürünleri girin." />}>
+        <WasteContent searchParams={searchParams} />
+      </EkranKapisi>
     </Suspense>
   );
 }
@@ -87,7 +93,7 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
   const tills = tillBranches(branchRows);
   const chosen = tills.find((b) => b.id === scope) ?? (tills.length === 1 ? tills[0] : null);
   const formBranches = (chosen ? [chosen] : tills).map((b) => ({ id: b.id, name: b.name }));
-  const header = <WasteHeader role={user.role} branch={chosen && tills.length > 1 ? chosen.name : null} />;
+  const header = <WasteHeader role={user.role} branch={chosen && tills.length > 1 ? chosen.name : null} tip={kapsamSubeTipi(scope, branchRows)} />;
   const gun = pick(sp.gun);
   // Takvimde olmayan gün (2026-02-30, ay 00) bugüne düşer (KP-09'daki kasa sayfası gibi)
   const date = gun && isCalendarDate(gun) && gun <= today ? gun : today;

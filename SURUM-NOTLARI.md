@@ -4,6 +4,30 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.68.2 (9 Aralık 2026)
+
+- Sabit giderler'de kira stopajı artık kira kaleminin altında yazıyor ("+ stopaj 20.000 ₺") ve bölüm kartlarıyla listenin toplamına giriyor. Önce sayfanın başındaki aylık toplam stopajı sayıyor, kartlar ve liste saymıyordu; Tuzla'da başlık 325.669 ₺, liste 305.669 ₺ görünüyordu. Şimdi üçü de aynı. Gelir-gider ve kâr hesabı değişmedi.
+
+## 0.68.1 (9 Aralık 2026)
+
+- Bugün görünen bir değişiklik yok: panel, tutarları her şubenin kendi para biriminde gösterebilmek için gereken altyapıyı aldı (Kenya şubesinde tutarlar "5.260 KES" diye yazılacak; para birimi bilinmeyen yerde tutar yerine "—" çıkacak, yanlışlıkla "₺" yazılmayacak). Ekranlar bu altyapıya sonraki sürümlerde tek tek geçecek. Tuzla, Marina ve "Tümü"de hiçbir şey değişmedi.
+
+## 0.68.0 (9 Aralık 2026)
+
+- Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde, o şube başka para birimiyle (Kenya şilini) çalıştığı için "Tümü" görünümünün toplamlarına, Gelir-gider'e, Bugün'e, şube karşılaştırmasına, kıyasa, nakit planına, zile, işçilik ve kayıp önleme raporlarına, sayıma ve personel avanslarına girmeyecek; şilin tutarı lira diye toplanmayacak. Şube seçicide ayrı bir grupta "Nairobi · KES" diye duracak; seçildiğinde yalnız kendi verisini gösterecek, işletme geneli kayıtlar ve "Firma geneline geç" o şubede olmayacak. Denetim kaydı, bildirim günlüğü, personel belgeleri ve vardiya "Tümü"de o şubeyi göstermeye devam edecek. Tuzla, Marina ve "Tümü"de hiçbir şey değişmedi.
+
+## 0.67.2 (9 Aralık 2026)
+
+- Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde, panelin o şubenin para biriminde henüz gösteremediği ekranlar (tutar gösteren ya da yazan her ekran; ayrıca Faturalar, Tedarikçiler ve Ödemeler) o şube seçiliyken kapalı gelecek: menüde görünmeyecek, adresiyle açılırsa "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" diyecek ve Türkiye şubelerine geçiş düğmeleri verecek; o şubeye tutar da yazılamayacak (başka şube seçiliyken de) ve o şube faturaların şubesi olarak seçilemeyecek. Vardiya, kontrol listeleri, personel belgeleri, kullanıcılar ve şube ayarları gibi tutarsız ekranlar açık kalacak. Tuzla, Marina ve "Tümü" görünümünde hiçbir şey değişmedi.
+
+## 0.67.1 (9 Aralık 2026)
+
+- Başka para birimiyle çalışan bir şubenin kasası gün sonunu gönderdiğinde panel o günü, o para birimini göstermeye hazır olana dek almıyor; gün kaybolmuyor, kasada bekliyor ve panel hazır olunca kendiliğinden gidiyor. Kasa yanlış para birimiyle gönderirse gün yazılmıyor, Ayarlar'daki kasa kartında nedeni görünüyor. M-Pesa gibi mobil para ödemeleri gün sonunda kendi türüyle saklanıyor. Para kaydı olan şubenin ülkesi ve para birimi artık değiştirilemiyor. Tuzla ve Marina'da hiçbir şey değişmedi.
+
+## 0.67.0 (9 Aralık 2026)
+
+- Mağaza şubesi seçiliyken panel yalnız o şubenin işine yarayan ekranları gösteriyor: hammadde, reçete, stok sayımı, karaoke, sipariş, komisyon gibi kafe ekranları yok, Şube ayarları'nda da ilgisiz kartlar gizli. Yurt dışındaki şube (Kenya şubesi açılabildiğinde) Paraşüt, maaş ve SGK, nakit planı, WhatsApp kasa metni ve yemek kartı olmadan açılacak; banka POS kartında Türkiye'nin yazarkasaları seçilmeyecek. "Bu şubede kullanılmıyor" ekranındaki şube düğmeleri yalnız o ekranın gerçekten açık olduğu şubelere götürüyor. Mağaza şubesi Paraşüt, komisyon, eski kasa ve çalışma takvimi ayarlarında artık kendiliğinden Tuzla'nınkini almıyor, kendi ayarıyla başlıyor (istenirse "Tuzla ile aynı" seçilebilir). Tuzla, Marina ve "Tümü" görünümünde hiçbir şey değişmedi.
+
 ## 0.66.0 (8 Aralık 2026)
 
 - Yönetim konsolunda yeni şube artık adım adım bir sihirbazla açılıyor: önce şubenin tipi (kafe ya da ev ve yaşam mağazası; market ve giyim yakında), sonra ülke ve dil (bugün Türkiye; para birimi ülkeden gelir), şubenin adı ve fiş başlığı, o tipe özel özellikler, sahiplik (kendi şubemiz ya da franchise), kasa ve ilk personel; son adımda her şey bir kez daha gösteriliyor. Eski kısa form "Hızlı ekle" adıyla aynı sayfada duruyor ve Türkiye'deki kafe şubesini eskisi gibi açıyor. Mağaza şubesinin özellikleri hem sihirbazda hem Şube ayarları'nda konu başlıklarına ayrıldı (satış ve ödeme, stok, iade ve müşteri, kampanya, sipariş ve teslimat); bugün çalışanlar ayrıca işaretli. Şube işlemleri sayfasında şubenin ülkesi, para birimi, iş türü, dili ve sahipliği, franchise şubede sahibin adı ve e-postası görünüyor. Mağaza şubesinin kasası kurulurken bu bilgileri alıyor. Kenya sihirbazda "Yakında" diye görünüyor ama seçilemiyor: Kenya şubesi, panel iki para birimini (TL ve Kenya şilini) ayrı göstermeye hazır olunca sonraki bir sürümde açılacak. Tuzla ve Marina'da hiçbir şey değişmedi.

@@ -1,0 +1,490 @@
+{
+ "tuzla": {
+  "fiyat": {
+   "title": "L'Affogato L fiyatı 123,50 ₺ olacak",
+   "subject": "L'Affogato L",
+   "branch": "Bütün şubeler (menü ortak)",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Satış fiyatı",
+     "from": "300,00 ₺",
+     "to": "123,50 ₺ (-%58,8)"
+    },
+    {
+     "label": "Birim maliyet",
+     "to": "72,00 ₺"
+    },
+    {
+     "label": "Marj",
+     "from": "%71,2",
+     "to": "%33,5"
+    },
+    {
+     "label": "Site menüsü",
+     "to": "Bağlı değil"
+    }
+   ],
+   "effects": [
+    "asilpos",
+    "modpos"
+   ],
+   "money": [
+    {
+     "label": "Satış fiyatı (adet başına)",
+     "delta": -176.5
+    },
+    {
+     "label": "Net kâr (adet başına, KDV ve komisyon sonrası)",
+     "delta": -156.67744545454542
+    }
+   ],
+   "undo": "Sonuç kartındaki Geri al eski fiyatı geri yazar (fiyat bu arada başka yerde değişmediyse).",
+   "undoable": true,
+   "warnings": [
+    "Fiyat -%58,8 değişiyor: tutarı kontrol edin.",
+    "Sitede değişmez. Eski kasa kullanan kasada elle değiştirin; AsilPOS ürünü siteden alıyorsa fiyat AsilPOS'ta da değişmez: Ürünler › Site menüsü'nde bağlayın ya da fiyatı sitede değiştirin; AsilPOS'ta yerel ürünse orada elle değiştirin. Her kasanın Kasaya işle listesine düşer."
+   ]
+  },
+  "kasadanCikan": {
+   "title": "Tuzla kasasından 250,00 ₺ çıkış eklenecek",
+   "subject": "Market",
+   "branch": "Tuzla",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Kasa",
+     "to": "Tuzla"
+    },
+    {
+     "label": "Gün",
+     "to": "25 Kasım Çarşamba 2026"
+    },
+    {
+     "label": "Tür",
+     "to": "Alışveriş"
+    },
+    {
+     "label": "Tutar",
+     "to": "250,00 ₺"
+    },
+    {
+     "label": "Yer",
+     "to": "Market"
+    },
+    {
+     "label": "Belge",
+     "to": "Fiş"
+    },
+    {
+     "label": "Aylık harcamalar'a",
+     "to": "Hayır"
+    }
+   ],
+   "effects": [
+    "kasa"
+   ],
+   "money": [
+    {
+     "label": "Tuzla kasasındaki nakit",
+     "delta": -250,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Asistan geri almaz (silmek gerekir): Kasa › Kasadan çıkanlar › satır › Sil (bildirimde 15 dk Geri al).",
+   "undoable": false,
+   "warnings": [
+    "Akşam kasa raporunun “Gün içinde kasadan çıkan” toplamına girer; AsilPOS'a gitmez."
+   ]
+  },
+  "kasadanCikanTuzla": {
+   "title": "Tuzla kasasından 250,00 ₺ çıkış eklenecek",
+   "subject": "Market",
+   "branch": "Tuzla",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Kasa",
+     "to": "Tuzla"
+    },
+    {
+     "label": "Gün",
+     "to": "25 Kasım Çarşamba 2026"
+    },
+    {
+     "label": "Tür",
+     "to": "Alışveriş"
+    },
+    {
+     "label": "Tutar",
+     "to": "250,00 ₺"
+    },
+    {
+     "label": "Yer",
+     "to": "Market"
+    },
+    {
+     "label": "Belge",
+     "to": "Fiş"
+    },
+    {
+     "label": "Aylık harcamalar'a",
+     "to": "Hayır"
+    }
+   ],
+   "effects": [
+    "kasa"
+   ],
+   "money": [
+    {
+     "label": "Tuzla kasasındaki nakit",
+     "delta": -250,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Asistan geri almaz (silmek gerekir): Kasa › Kasadan çıkanlar › satır › Sil (bildirimde 15 dk Geri al).",
+   "undoable": false,
+   "warnings": [
+    "Akşam kasa raporunun “Gün içinde kasadan çıkan” toplamına girer; AsilPOS'a gitmez."
+   ]
+  },
+  "harcama": {
+   "title": "Temizlik & sarf malzemesi gideri eklenecek: 480,00 ₺",
+   "subject": "Temizlik & sarf malzemesi",
+   "branch": "Tuzla",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Kategori",
+     "to": "Temizlik & sarf malzemesi"
+    },
+    {
+     "label": "Tutar",
+     "to": "480,00 ₺"
+    },
+    {
+     "label": "Gün",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Ödeme şekli",
+     "to": "Belirtilmedi"
+    },
+    {
+     "label": "Şube",
+     "to": "Tuzla"
+    }
+   ],
+   "effects": [
+    "gelirGider"
+   ],
+   "money": [
+    {
+     "label": "Kasım 2026 gideri (Tuzla)",
+     "delta": 480,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Asistan geri almaz (silmek gerekir): Aylık harcamalar › kayıt › Sil (bildirimde Geri al).",
+   "undoable": false,
+   "warnings": []
+  }
+ },
+ "marina": {
+  "fiyat": {
+   "title": "L'Affogato L fiyatı 123,50 ₺ olacak",
+   "subject": "L'Affogato L",
+   "branch": "Bütün şubeler (menü ortak)",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Satış fiyatı",
+     "from": "300,00 ₺",
+     "to": "123,50 ₺ (-%58,8)"
+    },
+    {
+     "label": "Birim maliyet",
+     "to": "72,00 ₺"
+    },
+    {
+     "label": "Marj",
+     "from": "%71,2",
+     "to": "%33,5"
+    },
+    {
+     "label": "Site menüsü",
+     "to": "Bağlı değil"
+    }
+   ],
+   "effects": [
+    "asilpos",
+    "modpos"
+   ],
+   "money": [
+    {
+     "label": "Satış fiyatı (adet başına)",
+     "delta": -176.5
+    },
+    {
+     "label": "Net kâr (adet başına, KDV ve komisyon sonrası)",
+     "delta": -156.67744545454542
+    }
+   ],
+   "undo": "Sonuç kartındaki Geri al eski fiyatı geri yazar (fiyat bu arada başka yerde değişmediyse).",
+   "undoable": true,
+   "warnings": [
+    "Fiyat -%58,8 değişiyor: tutarı kontrol edin.",
+    "Sitede değişmez. Eski kasa kullanan kasada elle değiştirin; AsilPOS ürünü siteden alıyorsa fiyat AsilPOS'ta da değişmez: Ürünler › Site menüsü'nde bağlayın ya da fiyatı sitede değiştirin; AsilPOS'ta yerel ürünse orada elle değiştirin. Her kasanın Kasaya işle listesine düşer."
+   ]
+  },
+  "kasadanCikan": {
+   "title": "Marina kasasından 250,00 ₺ çıkış eklenecek",
+   "subject": "Market",
+   "branch": "Marina",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Kasa",
+     "to": "Marina"
+    },
+    {
+     "label": "Gün",
+     "to": "25 Kasım Çarşamba 2026"
+    },
+    {
+     "label": "Tür",
+     "to": "Alışveriş"
+    },
+    {
+     "label": "Tutar",
+     "to": "250,00 ₺"
+    },
+    {
+     "label": "Yer",
+     "to": "Market"
+    },
+    {
+     "label": "Belge",
+     "to": "Fiş"
+    },
+    {
+     "label": "Aylık harcamalar'a",
+     "to": "Hayır"
+    }
+   ],
+   "effects": [
+    "kasa"
+   ],
+   "money": [
+    {
+     "label": "Marina kasasındaki nakit",
+     "delta": -250,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Asistan geri almaz (silmek gerekir): Kasa › Kasadan çıkanlar › satır › Sil (bildirimde 15 dk Geri al).",
+   "undoable": false,
+   "warnings": [
+    "Marina bu gün AsilPOS'ta: kasadan çıkanı AsilPOS'ta (Kasa › Harcama / Teslim) girin. Aynı tür ve tutarda AsilPOS girişi gün sonunda bu satırı sahiplenir; AsilPOS'a girilmezse AsilPOS'un kasa sayımı eksik çıkar, tutarı farklıysa panelde ayrı bir satır olarak kalır.",
+    "Akşam kasa raporunun “Gün içinde kasadan çıkan” toplamına girer."
+   ]
+  },
+  "kasadanCikanTuzla": {
+   "title": "Tuzla kasasından 250,00 ₺ çıkış eklenecek",
+   "subject": "Market",
+   "branch": "Tuzla",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Kasa",
+     "to": "Tuzla"
+    },
+    {
+     "label": "Gün",
+     "to": "25 Kasım Çarşamba 2026"
+    },
+    {
+     "label": "Tür",
+     "to": "Alışveriş"
+    },
+    {
+     "label": "Tutar",
+     "to": "250,00 ₺"
+    },
+    {
+     "label": "Yer",
+     "to": "Market"
+    },
+    {
+     "label": "Belge",
+     "to": "Fiş"
+    },
+    {
+     "label": "Aylık harcamalar'a",
+     "to": "Hayır"
+    }
+   ],
+   "effects": [
+    "kasa"
+   ],
+   "money": [
+    {
+     "label": "Tuzla kasasındaki nakit",
+     "delta": -250,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Asistan geri almaz (silmek gerekir): Kasa › Kasadan çıkanlar › satır › Sil (bildirimde 15 dk Geri al).",
+   "undoable": false,
+   "warnings": [
+    "Akşam kasa raporunun “Gün içinde kasadan çıkan” toplamına girer; AsilPOS'a gitmez."
+   ]
+  },
+  "harcama": {
+   "title": "Temizlik & sarf malzemesi gideri eklenecek: 480,00 ₺",
+   "subject": "Temizlik & sarf malzemesi",
+   "branch": "Marina",
+   "day": "24 Kasım Salı 2026",
+   "lines": [
+    {
+     "label": "Kategori",
+     "to": "Temizlik & sarf malzemesi"
+    },
+    {
+     "label": "Tutar",
+     "to": "480,00 ₺"
+    },
+    {
+     "label": "Gün",
+     "to": "24 Kasım Salı 2026"
+    },
+    {
+     "label": "Ödeme şekli",
+     "to": "Belirtilmedi"
+    },
+    {
+     "label": "Şube",
+     "to": "Marina"
+    }
+   ],
+   "effects": [
+    "gelirGider"
+   ],
+   "money": [
+    {
+     "label": "Kasım 2026 gideri (Marina)",
+     "delta": 480,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Asistan geri almaz (silmek gerekir): Aylık harcamalar › kayıt › Sil (bildirimde Geri al).",
+   "undoable": false,
+   "warnings": []
+  }
+ },
+ "hepsi": {
+  "fiyat": {
+   "title": "L'Affogato L fiyatı 123,50 ₺ olacak",
+   "subject": "L'Affogato L",
+   "branch": "Bütün şubeler (menü ortak)",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Satış fiyatı",
+     "from": "300,00 ₺",
+     "to": "123,50 ₺ (-%58,8)"
+    },
+    {
+     "label": "Birim maliyet",
+     "to": "72,00 ₺"
+    },
+    {
+     "label": "Marj",
+     "from": "%71,2",
+     "to": "%33,5"
+    },
+    {
+     "label": "Site menüsü",
+     "to": "Bağlı değil"
+    }
+   ],
+   "effects": [
+    "asilpos",
+    "modpos"
+   ],
+   "money": [
+    {
+     "label": "Satış fiyatı (adet başına)",
+     "delta": -176.5
+    },
+    {
+     "label": "Net kâr (adet başına, KDV ve komisyon sonrası)",
+     "delta": -156.67744545454542
+    }
+   ],
+   "undo": "Sonuç kartındaki Geri al eski fiyatı geri yazar (fiyat bu arada başka yerde değişmediyse).",
+   "undoable": true,
+   "warnings": [
+    "Fiyat -%58,8 değişiyor: tutarı kontrol edin.",
+    "Sitede değişmez. Eski kasa kullanan kasada elle değiştirin; AsilPOS ürünü siteden alıyorsa fiyat AsilPOS'ta da değişmez: Ürünler › Site menüsü'nde bağlayın ya da fiyatı sitede değiştirin; AsilPOS'ta yerel ürünse orada elle değiştirin. Her kasanın Kasaya işle listesine düşer."
+   ]
+  },
+  "kasadanCikan": {
+   "hata": "Panelde “Tümü” seçili; bu kayıt tek bir şubeye yazılır. Kullanıcıya hangi şube olduğunu sor (Tuzla, Marina); kendin seçme."
+  },
+  "kasadanCikanTuzla": {
+   "title": "Tuzla kasasından 250,00 ₺ çıkış eklenecek",
+   "subject": "Market",
+   "branch": "Tuzla",
+   "day": "25 Kasım Çarşamba 2026",
+   "lines": [
+    {
+     "label": "Kasa",
+     "to": "Tuzla"
+    },
+    {
+     "label": "Gün",
+     "to": "25 Kasım Çarşamba 2026"
+    },
+    {
+     "label": "Tür",
+     "to": "Alışveriş"
+    },
+    {
+     "label": "Tutar",
+     "to": "250,00 ₺"
+    },
+    {
+     "label": "Yer",
+     "to": "Market"
+    },
+    {
+     "label": "Belge",
+     "to": "Fiş"
+    },
+    {
+     "label": "Aylık harcamalar'a",
+     "to": "Hayır"
+    }
+   ],
+   "effects": [
+    "kasa"
+   ],
+   "money": [
+    {
+     "label": "Tuzla kasasındaki nakit",
+     "delta": -250,
+     "month": "2026-11"
+    }
+   ],
+   "undo": "Asistan geri almaz (silmek gerekir): Kasa › Kasadan çıkanlar › satır › Sil (bildirimde 15 dk Geri al).",
+   "undoable": false,
+   "warnings": [
+    "Akşam kasa raporunun “Gün içinde kasadan çıkan” toplamına girer; AsilPOS'a gitmez."
+   ]
+  },
+  "harcama": {
+   "hata": "Panelde “Tümü” seçili ve birden çok şube var; bu kayıt hangi şubenin? Kullanıcıya sor (Tuzla, Marina ya da işletme geneli); kendin seçme."
+  }
+ }
+}

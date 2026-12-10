@@ -187,6 +187,7 @@ export async function loadCariIndex(today = todayTR(), opts: { unpaid?: Promise<
         allocated: s.invoices.allocated,
         ledgerBase: s.invoices.ledgerBase,
       })
+      // para-kapsamı: cari işletme genelidir, Türk lirası (yabancı para birimli şubede kapalı, P3), fatura yabancı şubeye yazılamaz
       .from(s.invoices)
       .where(gte(s.invoices.date, from));
     const linkedDebts = entries.debts.filter((d) => d.invoiceId !== null);
@@ -208,9 +209,11 @@ export async function loadCariIndex(today = todayTR(), opts: { unpaid?: Promise<
   const [lines, handled, unpaid] = await Promise.all([
     db
       .select({ id: s.cashOuts.id, date: s.cashOuts.date, kind: s.cashOuts.kind, store: s.cashOuts.store, docType: s.cashOuts.docType, amount: s.cashOuts.amount, branchId: s.cashOuts.branchId })
+      // para-kapsamı: cari işletme genelidir, yabancı para birimli şubenin kasasından ödeme yazılamaz (P3, gün kabul kapısı P12)
       .from(s.cashOuts)
       .where(gte(s.cashOuts.date, since)),
     loadKasaHandled(),
+    // para-kapsamı: cari işletme genelidir, Türk lirası (P3)
     opts.unpaid ?? db.select({ date: s.invoices.date, supplier: s.invoices.supplier, tax: s.invoices.supplierTaxNumber }).from(s.invoices).where(eq(s.invoices.unpaid, true)),
   ]);
   const openSince = new Map<number, string>();
@@ -393,6 +396,7 @@ export async function loadSupplierCari<I extends AccountInvoice & { category: st
           createdByName: s.cashOuts.createdByName,
           branchId: s.cashOuts.branchId,
         })
+        // para-kapsamı: cari işletme genelidir, yabancı para birimli şubenin kasasından ödeme yazılamaz (P3)
         .from(s.cashOuts)
         .where(gte(s.cashOuts.date, since)),
       loadKasaHandled(),

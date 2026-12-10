@@ -5,7 +5,7 @@ import { and, asc, eq, gte, inArray, min, or } from "drizzle-orm";
 import { channelNameResolver, type SupplierRef } from "@/app/panel/tedarikciler/logic";
 import { COMMISSION_GROUP } from "@/lib/branch-settings/groups";
 import { featureBranches } from "@/lib/branch-features";
-import { ALL_BRANCHES, type BranchScope, DEFAULT_BRANCH_ID } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, DEFAULT_BRANCH_ID } from "@/lib/branches";
 import type { ViewMode } from "@/lib/branch-view";
 import { tillOpenedOn } from "@/lib/cash-month";
 import { businessDate } from "@/lib/cash-report";
@@ -36,7 +36,8 @@ import { COMMISSION_CATEGORY } from "@/lib/constants";
 import { posDaySchema, posZSchema } from "@/lib/asilpos/day";
 import { modposChannels } from "@/lib/modpos/z";
 import { addDays, todayTR } from "@/lib/reminders";
-import { andWhere, areaScope, branchWhere, currentBranchScope, withBranchScope } from "@/server/branch-scope";
+import { ekranTipteAcik } from "@/lib/sube-tipi";
+import { andWhere, areaScope, currentBranchScope, paraBranchWhere, paraKutugu, withBranchScope } from "@/server/branch-scope";
 import { resolveBranchSetting, resolveForTills } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { loadSupplierRefs } from "@/server/data/suppliers";
@@ -87,9 +88,12 @@ export async function loadCommissionInput(opts: { resolveNames: boolean; today?:
   const db = getDb();
   const today = opts.today ?? todayTR();
   const { fromMonth, fromDay } = reportWindow(today);
-  // Seçili şube: satış (kasa raporları, AsilPOS) onun; "Tümü"de koşul yok
+  // Seçili şube: satış (kasa raporları, AsilPOS) onun; "Tümü"de ana para birimindeki şubeler (P4)
   const scope = await currentBranchScope();
   const branchOnly = scope === ALL_BRANCHES ? null : scope;
+  // Kasa raporu ve AsilPOS günü para kaydıdır: "Tümü" ana para birimindeki şubeleri toplar (P4). Kütük yalnız "Tümü"de,
+  // istekte bir kez okunan (paraKutugu); tek şubede okunmaz
+  const known = await paraKutugu(scope);
   const [invoiceRows, marks, state, till, firstRow, pageNames, closedRows, switchRow, branchRow, channelSettings] = await Promise.all([
     // Komisyon faturaları ve kalemleri tek sorguda (kalemsiz fatura bir satır)
     db
@@ -107,6 +111,7 @@ export async function loadCommissionInput(opts: { resolveNames: boolean; today?:
         lineDescription: s.parasutBillLines.description,
         lineNet: s.parasutBillLines.netTotal,
       })
+      // para-kapsamı: komisyon faturası: fatura yabancı para birimli şubeye yazılamaz (P3, src/lib/invoice-branch.ts)
       .from(s.invoices)
       .leftJoin(s.parasutBillLines, eq(s.parasutBillLines.invoiceId, s.invoices.id))
       .where(and(eq(s.invoices.category, COMMISSION_CATEGORY), gte(s.invoices.date, fromDay)))
@@ -136,10 +141,10 @@ export async function loadCommissionInput(opts: { resolveNames: boolean; today?:
         branchId: s.cashReports.branchId,
       })
       .from(s.cashReports)
-      .where(andWhere(gte(s.cashReports.date, fromDay), branchWhere(s.cashReports.branchId, scope)))
+      .where(andWhere(gte(s.cashReports.date, fromDay), paraBranchWhere(s.cashReports.branchId, scope, known)))
       .orderBy(asc(s.cashReports.date)),
     // İlk raporun günü (ay ortasında başlayan ilk ay), seçili şubenin
-    db.select({ first: min(s.cashReports.date) }).from(s.cashReports).where(branchWhere(s.cashReports.branchId, scope)),
+    db.select({ first: min(s.cashReports.date) }).from(s.cashReports).where(paraBranchWhere(s.cashReports.branchId, scope, known)),
     opts.resolveNames ? supplierNames(true) : Promise.resolve(null),
     // Kapalı işaretli günler (eksik rapor sayılmaz; dalga 10 §2.9): şube seçiliyken yalnız onun ve işletme genelinin
     db
@@ -166,7 +171,7 @@ export async function loadCommissionInput(opts: { resolveNames: boolean; today?:
   const brandsFrom = switchDay && modposFrom ? (modposFrom < switchDay ? modposFrom : switchDay) : (switchDay ?? modposFrom);
   const brandsStart = brandsFrom ? (`${brandsFrom.slice(0, 7)}-01` > fromDay ? `${brandsFrom.slice(0, 7)}-01` : fromDay) : null;
   const [asilposDays, modposBrands] = await Promise.all([
-    asilposFrom ? loadAsilposPaymentDays(switchDays, fromDay, scope) : Promise.resolve([]),
+    asilposFrom ? loadAsilposPaymentDays(switchDays, fromDay, scope, known) : Promise.resolve([]),
     brandsStart ? loadModposBrands(brandsStart, today) : Promise.resolve([]),
   ]);
   // Hafif yol: faturadaki adı bir kanala bağlanmayan fatura varsa kartların adları da aranır (Kanalı bulunamayan
@@ -227,7 +232,7 @@ const paymentsSchema = posDaySchema.shape.payments;
  * tanınmayan null). Özeti okunamayan gün atlanır (gelmemiş sayılır); ödemeleri okunamayan günün Z'si sayılır, ödemeleri
  * boş. Yalnız yönetici okur (zil ve ekran); ikram ve satır okunmaz.
  */
-async function loadAsilposPaymentDays(switchDays: SwitchDays, from: string, scope: string): Promise<AsilposDayIn[]> {
+async function loadAsilposPaymentDays(switchDays: SwitchDays, from: string, scope: string, known: readonly BranchRow[]): Promise<AsilposDayIn[]> {
   const tills = Object.entries(switchDays).filter((e): e is [string, string] => e[1] !== null);
   if (!tills.length) return [];
   const rows = await getDb()
@@ -236,7 +241,7 @@ async function loadAsilposPaymentDays(switchDays: SwitchDays, from: string, scop
     .where(
       andWhere(
         or(...tills.map(([id, sd]) => and(eq(s.posDayReports.branchId, id), gte(s.posDayReports.date, sd > from ? sd : from)))),
-        branchWhere(s.posDayReports.branchId, scope),
+        paraBranchWhere(s.posDayReports.branchId, scope, known),
       ),
     )
     .orderBy(asc(s.posDayReports.date), asc(s.posDayReports.branchId));
@@ -276,11 +281,17 @@ async function supplierNames(withRefs: boolean): Promise<(supplier: string, taxN
 /**
  * İşletmenin hakedişinin ödeme süreleri (businessPayDays): yemek kartı açık kasaların şube ayarı `komisyon`, kanal kanal
  * en kısası. Ekran, zil, Bugün, sabah e-postası ve haftalık özet aynı süreyi okur; seçici değiştirmez. Yemek kartı
- * hiçbir kasada açık değilse varsayılan şubeninki (eski kayıt komisyon.ayar ona aittir)
+ * hiçbir kasada açık değilse varsayılan şubeninki (eski kayıt komisyon.ayar ona aittir). Komisyon ekranı tipinde kapalı
+ * şube (perakende ya da ülkesi TR olmayan; KP-10, src/lib/sube-tipi.ts TIPLI_EKRANLAR) sayılmaz: süresini kimse
+ * giremez, kendi varsayılanı (30 gün) Tuzla'nın uzun platform süresini kısaltıp gecikme uyarısını erkene çekiyordu
  */
-async function loadBusinessPayDays(db: ReturnType<typeof getDb>): Promise<Record<ChannelKey, ChannelSettings>> {
+export async function loadBusinessPayDays(db: ReturnType<typeof getDb>): Promise<Record<ChannelKey, ChannelSettings>> {
   const [tills, branches] = await Promise.all([resolveForTills(COMMISSION_GROUP, db), listBranches(db)]);
-  const meal = new Set(featureBranches(branches, "yemek_karti").map((b) => b.id));
+  const meal = new Set(
+    featureBranches(branches, "yemek_karti")
+      .filter((b) => ekranTipteAcik("/panel/komisyonlar", b))
+      .map((b) => b.id),
+  );
   const list = [...tills].filter(([id]) => meal.has(id)).map(([, r]) => r.value.channels);
   return businessPayDays(list.length ? list : [(await resolveBranchSetting(COMMISSION_GROUP, DEFAULT_BRANCH_ID, db)).value.channels]);
 }

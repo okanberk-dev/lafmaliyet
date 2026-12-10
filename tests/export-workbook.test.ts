@@ -12,6 +12,7 @@ import ExcelJS from "exceljs";
 import { createModel } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
 import { datasetFromSeed, investmentSeed, type SeedData } from "./fixtures/baslangic";
+import { altin, kitapDokumu } from "./helpers/para-altin";
 
 import { buildWorkbook, excelDate, fixedRangeInYear, GUIDE_SHEET, investmentDate, invoiceCategories, pnlYearTotal } from "../src/app/api/export/workbook";
 
@@ -557,4 +558,12 @@ test("Satış listesi olmayan ayda TOPLAM satırı boş; hiç verisi olmayan ayd
   assert.equal(val(row.getCell(2)), null);
   // Verisi olan ayda değer yerinde
   assert.equal(typeof val(rowOf(sheet("Özet"), "Kâr / zarar (faturaya göre, Gelir-gider)").getCell(2)), "number");
+});
+
+// Para altın (docs: AsilPOS deposunun docs/09-KENYA-PERAKENDE.md §5.1 P1): para birimi ayrımından önce çalışma
+// kitabının bütün hücreleri, biçimleri ("₺" dahil), formülleri ve notları bayt bayt donar. Yukarıdaki denetimler rakamları
+// eşikle sınar; bu döküm tek karakterin değişmediğini kanıtlar. Beklenen: tests/fixtures/para-altin/calisma-kitabi.json
+// (tests/helpers/para-altin.ts; ilk üretim PARA_ALTIN_YAZ=1). Şube seçimiyle (route.ts) dosyalar: tests/para-altin-db.test.ts.
+test("Para altın: Eylül ve Ekim 2026 kitaplarının bütün hücreleri bayt bayt aynı", () => {
+  altin("calisma-kitabi", { "2026-09": kitapDokumu(buildWorkbook(model, "2026-09", extras)), "2026-10": kitapDokumu(buildWorkbook(model, "2026-10", extras)) });
 });

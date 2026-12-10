@@ -870,7 +870,8 @@ test("arayüz (telefon 390 / 360 px): yüzen düğme yok, alt menünün üstünd
 
 test("alt menü: Asistan sekmesi yalnız yöneticide ve asistan açıkken; açıp kapatır, açıkken etkin, başka öğe kapatır", () => {
   const nav = code("src/components/panel/bottom-nav.tsx");
-  assert.match(nav, /const items = bottomNavFor\(role, \{ assistant, features \}\);/);
+  // Seçili şubenin tipi de verilir (KP-10: perakende ya da yabancı şubede kapalı ekranın öğesi yedeğiyle değişir)
+  assert.match(nav, /const items = bottomNavFor\(role, \{ assistant, features(, tip(, para)?)? \}\);/);
   assert.match(nav, /onClick=\{toggleAssistant\}/);
   assert.match(nav, /aria-expanded=\{assistantOpen\}/);
   assert.match(nav, /onClick=\{\(e\) => \{\s*setAssistantOpen\(false\);/);

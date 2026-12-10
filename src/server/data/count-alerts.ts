@@ -36,9 +36,11 @@ export async function loadUnpricedExtras(months: string[], scope?: BranchScope):
   const [totals, rows, branches] = await Promise.all([
     db
       .select({ month: s.stockExtras.month, branchId: s.stockExtras.branchId, n: count(), newest: max(s.stockExtras.id) })
+      // para-kapsamı: listede olmayan kalemlerin sayısı (zil), tutar okunmaz
       .from(s.stockExtras)
       .where(where)
       .groupBy(s.stockExtras.month, s.stockExtras.branchId),
+    // para-kapsamı: listede olmayan kalemlerin sayısı (zil), tutar okunmaz
     db.select({ month: s.stockExtras.month, branchId: s.stockExtras.branchId, name: s.stockExtras.name }).from(s.stockExtras).where(where).orderBy(asc(s.stockExtras.id)),
     listBranches(db),
   ]);

@@ -289,14 +289,15 @@ test("kaynak: üç yükleyici Şubeleri yan yana alanının kapsamıyla; raporla
   for (const f of ["src/server/data/sube-karsilastirma.ts", "src/server/data/iscilik.ts"]) {
     const src = read(f);
     assert.match(src, /\/\/ şube-ayrımı: alan\.karsilastirma\n\s+const compareScope = await areaScope\("karsilastirma"\);/, f);
-    assert.match(src, /compareBranchesIn\(tillBranches\(all\), compareScope\)/, f);
+    // "Tümü"de (Yan yana) ana para birimindeki kasalar, "Yalnız seçili şube"de seçim (P4: kapsamKasalari, compareBranchesIn'in kuralı)
+    assert.match(src, /kapsamKasalari\(compareScope, all\)/, f);
     assert.match(src, /withBranchScope\(compareScope, \(\) => tillRows\(db\)\)/, f);
-    assert.match(src, /branchWhere\(s\.cashReports\.branchId, compareScope\)/, f);
+    assert.match(src, /paraBranchWhere\(s\.cashReports\.branchId, compareScope, all\)/, f);
     assert.doesNotMatch(src, /withBranchScope\(ALL_BRANCHES/, f);
   }
   const day = read("src/server/data/branch-day.ts");
   assert.match(day, /areaScope\("karsilastirma"\)/);
-  assert.match(day, /branchWhere\(s\.posDayReports\.branchId, compareScope\)/);
+  assert.match(day, /paraBranchWhere\(s\.posDayReports\.branchId, compareScope, all\)/);
   for (const f of ["src/app/panel/raporlar/page.tsx", "src/app/panel/raporlar/iscilik/page.tsx"]) {
     assert.match(read(f), /<BranchViewChip area="karsilastirma"/, f);
     assert.doesNotMatch(read(f), /CompanyWideNotice/, f);
@@ -310,7 +311,8 @@ test("kaynak: üç yükleyici Şubeleri yan yana alanının kapsamıyla; raporla
 test("kaynak: İşletme geneli giderler veri kümesinin bayrağı; ekranları çipi çizer ve Yalnız not'ta tutar yazmaz", () => {
   const ds = read("src/server/data/dataset.ts");
   assert.match(ds, /currentBranchView\("ortak_gider"\)/);
-  assert.match(ds, /const sharedHidden = sharedCostsHidden\(branch !== null, sharedMode\);/);
+  // Yabancı para birimli şubede kip ne olursa olsun tutarsız (P4: işletme geneli Türk lirası şilin ekranına gelmez)
+  assert.match(ds, /const sharedHidden = sharedCostsHidden\(branch !== null, sharedMode\) \|\| yabanci;/);
   assert.match(ds, /\.\.\.\(sharedHidden \? \{ sharedCostsHidden: true \} : \{\}\)/);
   for (const f of ["src/app/panel/gelir-gider/page.tsx", "src/app/panel/harcamalar/page.tsx", "src/app/panel/giderler/page.tsx"]) assert.match(read(f), /<BranchViewChip area="ortak_gider"/, f);
   const harcama = read("src/app/panel/harcamalar/page.tsx");

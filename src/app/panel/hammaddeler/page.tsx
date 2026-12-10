@@ -3,6 +3,7 @@ import { Package, TriangleAlert, Unlink } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { AnchorNote } from "@/components/panel/anchor-note";
 import { PageHeader } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -70,6 +71,16 @@ export default function IngredientsPage() {
 
 async function IngredientsContent() {
   await requireAdmin();
+  // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  const kapali = await tipKapisi("/panel/hammaddeler", { admin: true });
+  if (kapali) {
+    return (
+      <>
+        <PageHeader title="Hammaddeler" path="/panel/hammaddeler" description={DESCRIPTION} more={MORE} />
+        {kapali}
+      </>
+    );
+  }
   const db = getDb();
   const scope = await currentBranchScope();
   const [model, history, links, holds, readState, deps, thresholds, recentWaste] = await Promise.all([
@@ -85,6 +96,7 @@ async function IngredientsContent() {
     db.select({ id: s.stockThresholds.ingredientId, n: count() }).from(s.stockThresholds).groupBy(s.stockThresholds.ingredientId),
     db
       .select({ id: s.wasteEntries.ingredientId, n: count() })
+      // para-kapsamı: birim değişince söylenecek zayi kayıtlarının sayısı, tutar okunmaz
       .from(s.wasteEntries)
       .where(and(isNotNull(s.wasteEntries.ingredientId), gte(s.wasteEntries.date, addDays(todayTR(), -UNIT_WASTE_DAYS))))
       .groupBy(s.wasteEntries.ingredientId),

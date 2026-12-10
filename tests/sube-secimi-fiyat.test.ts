@@ -128,6 +128,6 @@ test("kaynak: Geçerlilik'in varsayılanı Hemen; sekmeler seçili şubeyi okuma
   assert.match(bulk, /\{homeName\} \(ana şube · taban\)/);
   // Yazım kuralı: Toplu değiştir › Şube hâlâ Tuzla'sız (boş değer taban); tek kalem Tuzla'yı alır
   const actions = read("src/server/actions/prices.ts");
-  assert.match(actions, /const branch = await branchOf\(data\.branch\);\n    const items = data\.items/);
+  assert.match(actions, /const branch = await branchOf\(data\.branch\);\n    await paraAcikOlmali\("\/panel\/urunler\/fiyatlar", branch\.id\);\n    const items = data\.items/);
   assert.match(actions, /branchOf\(data\.branch, \{ home: true \}\)/);
 });

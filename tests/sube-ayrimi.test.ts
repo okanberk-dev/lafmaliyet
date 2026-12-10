@@ -175,7 +175,7 @@ const BRANCH_TABLES = [
   "notificationRecipients",
 ] as const;
 
-const SCOPED = /branchWhere|currentBranchWhere|branchWhereWithShared|invoiceScopeWhere|requestInScope|requestsInScope|recipientScopeWhere/;
+const SCOPED = /[bB]ranchWhere|currentBranchWhere|currentParaBranchWhere|branchWhereWithShared|invoiceScopeWhere|requestInScope|requestsInScope|recipientScopeWhere/;
 const READ_DIRS = ["src/server/data", "src/server/bell", "src/server/notify", "src/server/ai", "src/server/mcp", "src/server/assistant-reads"];
 
 /** `.from(s.X)` ifadesi: önceki `;`'den sonrası (en çok 10 satır yukarı) ile sonraki `;`'ye kadar (en çok 20 satır) */

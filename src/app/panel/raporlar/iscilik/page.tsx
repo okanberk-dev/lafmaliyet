@@ -4,6 +4,8 @@ import { Suspense } from "react";
 
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { MonthPicker, MonthPickerSkeleton } from "@/components/panel/month-picker";
+import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
@@ -19,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { requireCan } from "@/server/auth/dal";
 import { monthParam } from "@/server/data/dataset";
 import { loadLaborReport, type LaborBranchReport, type LaborReport, type LaborRowShown } from "@/server/data/iscilik";
+import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { compareEmpty } from "../compare-empty";
 import { ReportHeader } from "../header";
@@ -51,7 +54,9 @@ export default function LaborPage({ searchParams }: PageProps<"/panel/raporlar/i
         </>
       }
     >
-      <LaborContent searchParams={searchParams} />
+      <EkranKapisi path="/panel/raporlar/iscilik" baslik={<PageHeader path={PATH} title={TITLE} description={DESCRIPTION_NO_WAGES} />}>
+        <LaborContent searchParams={searchParams} />
+      </EkranKapisi>
     </Suspense>
   );
 }
@@ -61,6 +66,8 @@ async function LaborContent({ searchParams }: { searchParams: PageProps<"/panel/
   // yeteneği) yalnız yöneticinin: günlük görünüm (tek kişinin günü o kişinin ücreti), işçiliğin tutarı ve part-time'ın
   // Vardiya'daki günü (müdür kendi yazdığı hücrenin öncesini ve sonrasını karşılaştırırdı) müdüre gitmez
   const me = await requireCan("rapor.sube");
+  // Seçili şubenin tipi (KP-10): perakende şubede Kaçak raporu sekmesi yok
+  const tip = await seciliSubeTipi();
   const admin = can(me.role, "maas");
   const description = admin ? DESCRIPTION : DESCRIPTION_NO_WAGES;
   const more = admin ? MORE : MORE_NO_WAGES;
@@ -89,7 +96,7 @@ async function LaborContent({ searchParams }: { searchParams: PageProps<"/panel/
   if (!data) {
     return (
       <>
-        <ReportHeader path={PATH} title={TITLE} description={description} more={more} actions={actions} role={me.role} />
+        <ReportHeader path={PATH} title={TITLE} description={description} more={more} actions={actions} role={me.role} tip={tip} />
         <BranchViewChip area="karsilastirma" className="mb-4" />
         <EmptyState icon={<Users />} {...(await compareEmpty())} />
       </>
@@ -98,7 +105,7 @@ async function LaborContent({ searchParams }: { searchParams: PageProps<"/panel/
   const list = data.total ? [...data.branches, data.total] : data.branches;
   return (
     <>
-      <ReportHeader path={PATH} title={TITLE} description={description} more={more} actions={actions} role={me.role} />
+      <ReportHeader path={PATH} title={TITLE} description={description} more={more} actions={actions} role={me.role} tip={tip} />
       <p className="-mt-2 mb-4 text-xs text-pretty text-ink-mute" role="note">
         Yöntem: {data.wages ? LABOR_METHOD : LABOR_METHOD_NO_WAGES}
       </p>

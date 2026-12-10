@@ -285,12 +285,13 @@ test("kaynak: ödemeler, faturalar, tedarikçiler, nakit planı, stok değeri, k
   assert.match(read("src/server/closed-period.ts"), /invoiceScopeWhere\(scope, shared\)/);
   assert.match(read("src/server/actions/notifications.ts"), /heldCounts\(db, scope, shared\)/);
   assert.match(read("src/server/data/fixed-reminders.ts"), /\(withShared && r\.branchId === null\)/);
-  assert.match(read("src/server/data/investments.ts"), /branchWhere\(s\.investments\.branchId, scope\)/);
+  assert.match(read("src/server/data/investments.ts"), /paraBranchWhere\(s\.investments\.branchId, scope, branches\)/);
   assert.match(read("src/server/data/cari.ts"), /invoiceInScope\(i, scope, sharedOn\)/);
   assert.match(read("src/app/panel/komisyonlar/page.tsx"), /const companyShown = !branchMode \|\| \(await sharedShownFor\(scope\)\);/);
   assert.match(read("src/app/panel/hatirlaticilar/page.tsx"), /hidden=\{sharedHidden\}/);
   assert.match(read("src/app/panel/faturalar/page.tsx"), /<BranchViewChip area="ortak_gider"/);
-  assert.match(read("src/server/data/dataset.ts"), /invoiceScopeWhere\(scope, !sharedHidden \|\|/);
+  // Yabancı para birimli şubede işletme geneli fatura yok (P4)
+  assert.match(read("src/server/data/dataset.ts"), /invoiceScopeWhere\(scope, !yabanci && \(!sharedHidden \|\|/);
   // Kayıt defterleri (şube ayrımı 3)
   assert.match(read("src/server/notify/digest.ts"), /\.from\(s\.notificationLog\)\.where\(branchWhere\(s\.notificationLog\.branchId, scope\)\)/);
   assert.match(read("src/server/closed-days.ts"), /scope === ALL_BRANCHES \? undefined : eq\(s\.activityLog\.branchId, scope\)/);

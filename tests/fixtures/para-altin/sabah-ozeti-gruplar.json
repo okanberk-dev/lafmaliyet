@@ -1,0 +1,106 @@
+{
+ "gruplar": [
+  {
+   "branchIds": [],
+   "emails": [
+    "isletme@ornek.com",
+    "iki-sube@ornek.com"
+   ]
+  },
+  {
+   "branchIds": [
+    "tuzla"
+   ],
+   "emails": [
+    "yalniz-tuzla@ornek.com"
+   ]
+  }
+ ],
+ "firmaGrubu": true,
+ "gorulen": [
+  {
+   "alicilar": [
+    "isletme@ornek.com",
+    "iki-sube@ornek.com"
+   ],
+   "subeler": [],
+   "kalemler": [
+    "tuzla",
+    "marina",
+    null,
+    "kapali"
+   ]
+  },
+  {
+   "alicilar": [
+    "yalniz-tuzla@ornek.com"
+   ],
+   "subeler": [
+    "tuzla"
+   ],
+   "kalemler": [
+    "tuzla"
+   ]
+  }
+ ],
+ "kapali": [
+  [
+   "isletme@ornek.com",
+   false
+  ],
+  [
+   "iki-sube@ornek.com",
+   false
+  ],
+  [
+   "yalniz-tuzla@ornek.com",
+   false
+  ],
+  [
+   "kapali-sube@ornek.com",
+   true
+  ]
+ ],
+ "onizlemeGrubu": [
+  [
+   "tuzla",
+   {
+    "id": "tuzla"
+   }
+  ],
+  [
+   "marina",
+   {
+    "id": "marina"
+   }
+  ],
+  [
+   "hepsi",
+   null
+  ],
+  [
+   "online",
+   null
+  ],
+  [
+   "kapali",
+   null
+  ]
+ ],
+ "firmasiz": [
+  {
+   "branchIds": [],
+   "emails": [
+    "iki-sube@ornek.com"
+   ]
+  },
+  {
+   "branchIds": [
+    "tuzla"
+   ],
+   "emails": [
+    "yalniz-tuzla@ornek.com"
+   ]
+  }
+ ]
+}

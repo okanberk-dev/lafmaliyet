@@ -248,7 +248,8 @@ test("/panel/onaylar: adı Onaylar; bölümler sırasıyla kendi Suspense'inde, 
   assert.deepEqual([...order].sort((a, b) => a - b), order, "bölüm sırası");
   // Rolün bölümleri bir Suspense'te (müdür yalnız Kasa ve Zayi; docs/ROLLER.md), içinde altı bölüm (asistanın fiyat
   // önerileri dahil; docs/ASISTAN-SES.md) ve tek şube seçiliyken "öbür şubelerde N istek daha" notu (şube kapsamı C P1-1)
-  assert.equal(page.match(/<Suspense /g)?.length, 8);
+  // Dokuzuncusu başlığın "Reçete defteri" düğmesi: kapı kapalıysa (P3, para birimi ya da tip) kalkar, yüklenirken çizili
+  assert.equal(page.match(/<Suspense /g)?.length, 9);
   assert.match(page, /async function ApprovalSections\(\) \{\s+const me = await requireCan\("onay"\);/);
   assert.ok(page.indexOf("<OtherBranchRequests />") < order[0], "şube notu bölümlerden önce");
   assert.match(page.slice(page.indexOf("async function ApprovalsContent")), /^async function ApprovalsContent\(\) \{\s+await requireAdmin\(\);/);

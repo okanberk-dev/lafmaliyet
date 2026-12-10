@@ -2,7 +2,7 @@ import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, notExists, notInAr
 import { z } from "zod";
 
 import { supplierResolver } from "@/app/panel/tedarikciler/logic";
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, yabanciParaSubeIdleri } from "@/lib/branches";
 import { CASH_OUT_INVOICE_WINDOW, cashOutInvoiceDay, matchCashOutInvoices, nameKey, sameStoreName, type CashOutDocType } from "@/lib/cash-outs";
 import { addDays, todayTR } from "@/lib/reminders";
 import { getDb, schema as s, type DB } from "@/server/db";
@@ -105,10 +105,20 @@ export interface CashOutInvoiceState {
 
 /**
  * Seçili şubenin kasadan faturalı alımları (docs/SUBE.md › Ödemeler): tek şube seçiliyken yalnız o şubenin kasasından
- * çıkanlar; "Tümü"de hepsi. Eşleştirme süzmeden önce, bütün şubelerin satırlarıyla yapılmıştır (`loadCashOutInvoiceState`).
+ * çıkanlar; "Tümü"de ana para birimindeki şubelerinkiler (P4: yabancı para birimli şubenin satırı "Tümü"ye girmez; yabancı
+ * şube yokken liste olduğu gibi). Eşleştirme süzmeden önce, bütün şubelerin satırlarıyla yapılmıştır (`loadCashOutInvoiceState`).
  */
-export function scopeCashOutInvoiceState<S extends { pending: readonly { branchId: string }[]; duplicates: readonly { branchId: string }[] }>(state: S, scope: BranchScope): S {
-  if (scope === ALL_BRANCHES) return state;
+export function scopeCashOutInvoiceState<S extends { pending: readonly { branchId: string }[]; duplicates: readonly { branchId: string }[] }>(
+  state: S,
+  scope: BranchScope,
+  /** Şube kütüğü ("Tümü"de yabancı para birimli şubeleri ayırmak için; verilmezse süzülmez: eski çağrı, test) */
+  branches: readonly Pick<BranchRow, "id" | "currency" | "sortOrder" | "name">[] = [],
+): S {
+  if (scope === ALL_BRANCHES) {
+    const yabanci = new Set(yabanciParaSubeIdleri(branches));
+    if (!yabanci.size) return state;
+    return { ...state, pending: state.pending.filter((r) => !yabanci.has(r.branchId)), duplicates: state.duplicates.filter((r) => !yabanci.has(r.branchId)) };
+  }
   return { ...state, pending: state.pending.filter((r) => r.branchId === scope), duplicates: state.duplicates.filter((r) => r.branchId === scope) };
 }
 
@@ -176,6 +186,7 @@ export async function loadCashOutInvoiceState(db: DB | Tx = getDb(), opts: { ids
   const [rows, adoptedRows] = await Promise.all([
     db
       .select(fields)
+      // para-kapsamı: eşleştirme havuzu işletme genelidir (yukarıdaki kural), ekranlar sonucu scopeCashOutInvoiceState ile süzer (Tümü'de yabancı şube düşer)
       .from(co)
       .leftJoin(s.expenseEntries, eq(s.expenseEntries.cashOutId, co.id))
       .leftJoin(s.expenseCategories, eq(s.expenseCategories.id, s.expenseEntries.categoryId))
@@ -223,6 +234,7 @@ export async function loadCashOutInvoiceState(db: DB | Tx = getDb(), opts: { ids
     // Aynı yerin son Kasa harcamalarının kategorisi (öneri)
     db
       .select({ store: s.cashOuts.store, categoryId: s.expenseEntries.categoryId })
+      // para-kapsamı: eşleştirme havuzu işletme genelidir, ekranlar sonucu scopeCashOutInvoiceState ile süzer (Tümü'de yabancı şube düşer)
       .from(s.expenseEntries)
       .innerJoin(s.cashOuts, eq(s.cashOuts.id, s.expenseEntries.cashOutId))
       .where(isNotNull(s.cashOuts.store))

@@ -1,3 +1,4 @@
+import { yabanciParaKapsami } from "@/lib/branches";
 import { showViewChip, type ViewArea, viewChipText } from "@/lib/branch-view";
 import { getCurrentUser } from "@/server/auth/dal";
 import { currentBranchScope, currentBranchView, staffBranchLock } from "@/server/branch-scope";
@@ -18,7 +19,7 @@ export async function BranchViewChip({ area, className }: { area: ViewArea; clas
   const [user, scope, branches, lock] = await Promise.all([getCurrentUser(), currentBranchScope(), listBranches(), staffBranchLock()]);
   if (!user) return null;
   const activeBranches = branches.filter((b) => b.active).length;
-  if (!showViewChip({ scope, activeBranches, role: user.role, locked: lock !== null || user.role === "manager" })) return null;
+  if (!showViewChip({ scope, activeBranches, role: user.role, locked: lock !== null || user.role === "manager", yabanci: yabanciParaKapsami(scope, branches) })) return null;
   const branch = branches.find((b) => b.id === scope);
   if (!branch) return null;
   const mode = await currentBranchView(area);

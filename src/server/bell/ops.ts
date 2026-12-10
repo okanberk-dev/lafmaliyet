@@ -13,6 +13,7 @@ import { posBell } from "@/lib/prices/pos";
 import { soldOutBell, soldOutDigestLine } from "@/lib/site-menu/sold-out";
 import { addDays, todayTR } from "@/lib/reminders";
 import { waitedText } from "@/lib/staff-requests";
+import { ekranTipteAcik } from "@/lib/sube-tipi";
 import { LATE_WINDOW_DAYS, staffWasteResult, wasteDeletedNotice, wasteItemText } from "@/lib/waste-requests";
 import type { PanelNotification } from "@/server/actions/notifications";
 import type { CurrentUser } from "@/server/auth/dal";
@@ -26,6 +27,7 @@ import { loadStaffLateEdits, loadUnpricedExtras } from "@/server/data/count-aler
 import { countProgress, countProgressByBranch } from "@/server/data/count-progress";
 import { myKaraokeRequests, pendingKaraokeSummary } from "@/server/data/karaoke-requests";
 import { deletedForOwner, myWasteRequests, pendingWasteSummary } from "@/server/data/waste-requests";
+import { seciliSubeTipi } from "@/server/ekran-tipi";
 import type { DigestBox } from "@/server/notify/digest-template";
 
 /*
@@ -184,13 +186,16 @@ async function soldOutNotifications(user: CurrentUser, now: Date): Promise<Panel
  * 30 / 72". Kural sayim/logic.ts pastCountReminder (tamam = countStatus); sayım tamamlanınca satır kalkar. Tek şube
  * seçiliyken o şubenin sayımı (Stok sayımı ekranının şubesi); "Tümü"de açık her fiziksel şubenin ayrı satırı, sabah
  * e-postasıyla aynı (countProgressByBranch; birden çok şubede "Marina: …", adres o şubeyi seçer). Önceden "Tümü"de
- * yalnız Tuzla'ya bakılıyordu: Tuzla'nın tamam sayımı Marina'nın eksiğini susturuyordu (denetim 13 Kasım ST-04).
+ * yalnız Tuzla'ya bakılıyordu: Tuzla'nın tamam sayımı Marina'nın eksiğini susturuyordu (denetim 13 Kasım ST-04). Stok
+ * sayımı kapalı tipteki şube (perakende; KP-10) ne seçiliyken ne "Tümü"de satır verir (countProgressByBranch onu saymaz).
  */
 async function pastCountNotifications(user: CurrentUser, now: Date): Promise<PanelNotification[]> {
   if (user.role !== "admin") return [];
   const day = businessDate(now);
   if (Number(day.slice(8, 10)) > 10) return [];
   const month = shiftMonth(day.slice(0, 7), -1);
+  // Seçili şubenin tipinde Stok sayımı kapalıysa (perakende; KP-10) uyarı yok: yerine getirilemez, kapalı ekrana götürür
+  if (!ekranTipteAcik("/panel/sayim", await seciliSubeTipi())) return [];
   const rows =
     (await currentBranchScope()) === ALL_BRANCHES
       ? await countProgressByBranch(month).then((p) => pastCountReminders(day, p.counts, p.named))
@@ -266,7 +271,8 @@ export async function pastCountDigestLines(now: Date, scope: BranchScope = ALL_B
   const day = businessDate(now);
   if (Number(day.slice(8, 10)) > 10) return { lines: [], href: null };
   const month = shiftMonth(day.slice(0, 7), -1);
-  const prev = await countProgressByBranch(month).catch(() => null);
+  // Şubeye bağlı alıcı bütün kasalardan kendi şubesininkini alır (yabancı para birimli şube de); "Tümü" ana para birimininki (P4)
+  const prev = await countProgressByBranch(month, { yabanci: scope !== ALL_BRANCHES }).catch(() => null);
   // Şubeye bağlı alıcının e-postası (şube kapsamı C P1-11): yalnız o şubenin sayımı (satır yine şubenin adıyla)
   const counts = prev ? pastCountReminders(day, scope === ALL_BRANCHES ? prev.counts : prev.counts.filter((c) => c.id === scope), prev.named) : [];
   if (!counts.length) return { lines: [], href: null };

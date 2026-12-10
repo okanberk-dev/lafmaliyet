@@ -136,15 +136,80 @@ geçerli)" ve `lib/asilpos/status.ts`. Sahibe sorulacak kaldırılabilecekler §
 
 **Kenya perakende (Madame Coco), 8 Ara akşamı:** plan kasa deposunda `docs/09-KENYA-PERAKENDE.md` (okanberk-dev/lafpos#309).
 Panelde dal `sube-tipi-sihirbazi` (şube tipi, şube profili, Yeni şube sihirbazı; sürüm 0.66.0; göç 0127:
-`lm_yedek_prova`'da **DENENMEDİ**, birleşmeden önce prova gerekir; PR henüz açılmadı). Kasada açık PR'lar: okanberk-dev/lafpos#310
-(kart başka POS'tan) ve şube profili dalı (`sube-profili`). Sırada: panelde iş türüne göre ekranlar ve örtük Tuzla bağı
-(KP-10), para birimine göre gösterim (KP-9). **Para birimi kapısı (9 Ara):** panel iki para birimini ayıramadığı için
+`lm_yedek_prova`'da **DENENMEDİ**, birleşmeden önce prova gerekir; PR okanberk-dev/lafmaliyet#437). Kasada açık PR'lar: okanberk-dev/lafpos#310
+(kart başka POS'tan) ve şube profili dalı (`sube-profili`). Panelde iş türüne göre ekranlar ve örtük Tuzla bağı
+(KP-10) yazıldı (aşağıda); sırada para birimine göre gösterim (KP-9). **Para birimi kapısı (9 Ara):** panel iki para birimini ayıramadığı için
 yeni şube yalnız TRY'de açılır (`src/lib/sube-tipi.ts` `SUBE_ACILABILIR_PARA_BIRIMLERI`, kod sabiti, ayar değil); sihirbazda
 Kenya "Yakında", `createBranch` Kenya'yı ve `updateBranch` ülkeyi Kenya'ya çevirmeyi hiçbir şey yazmadan reddeder. Neden: etkin
 bir KES şubesi yalnız var olarak Tuzla ve Marina'nın çıktısını değiştirirdi ("Tümü" toplamı, `notify-recipients.ts`
 `digestGroups`'ta firma grubu, zil ve asistanın şube listeleri). KES'i listeye KP-9 ekler ("Tümü" yalnız ana para birimli
 şubeler, özet e-postası gruplaması para birimine göre); o güne dek Kenya şubesi açılmaz (docs/SUBE.md › Yeni şube: sihirbaz). Sahipte: PR açıklamalarındaki araç satırını silmek (iz denetimi), göç provası,
 birleştirme.
+
+**KP-8 panel payı (P2, 9 Ara):** dal `kp8-gun-para-birimi` (`para-altin-testleri`'nin ucundan, sürüm 0.67.1; göç yok). Gün
+yükünde isteğe bağlı `currency` (yoksa TRY; biçim bozuksa 400), `PAYMENT_KINDS`'e `mobil`; kabul kapısı
+`GUN_KABUL_PARA_BIRIMLERI = ["TRY"]` (`src/lib/asilpos/day.ts`, kod sabiti; KES'i plan §5.1 P12 ekler). Şubenin para birimi
+kapıda değilse ya da kod tanınmıyorsa 503 `currency_not_ready` + `Retry-After: 3600` (kasa 503'ü üstel beklemeyle kendiliğinden
+yeniden dener, 400/409'u 365 gün park eder: bu yüzden 503), kapı açıkken uyuşmazlık 409 `currency_mismatch`; ikisinde de
+hiçbir şey yazılmaz (`src/server/asilpos/ingest.ts`). Para kaydı olan şubenin (kasa, gelir-gider, sabit gider, personel, yatırım,
+stok ve şube fiyatı kayıtları) ülkesi ve para birimi değişmez (`src/server/actions/branches.ts` `paraKaydiVar`). Hesap sözleşmesi §1, §5, §6 değişti, yeni SHA `f523070a…`: kasa deposunun
+kopyası ve sabiti eş PR'la (K4) aynı gün güncellenmeli (testler yalnız kendi deposunun SHA'sına bakar, iki depoyu
+karşılaştıran test yok). Kasanın payı K1–K3 (alanı yalnız TRY dışı profilde göndermek, iki yeni kodu `wrong_branch` gibi
+bekletmek, `kind: mobil`) bundan sonra.
+
+**Para birimine hazır olmayan ekranlar (P3, 9 Ara):** dal `para-hazir-ekranlar` (`kp8-gun-para-birimi`'nin ucundan, sürüm
+0.67.2; göç yok). Her panel ekranı tek kayıtta üç sınıftan birinde (`src/lib/ekran-para.ts` `EKRAN_PARA_SINIFI`): parasız
+(17 ekran, her şubede açık), para (42 ekran, para birimi Türk lirası olmayan şubede kapalı), hazır (bugün boş; P8, P10a,
+P10b dolduracak). Faturalar, Tedarikçiler, cari ve Ödemeler sınıftan bağımsız yabancı şubede kapalı (işletme geneli kayıt
+Türk lirası). KP-10'un düzeninin üstünde: menü, palet ve kayıt araması, alt menü, sekmeler, sayfa kapısı (`EkranKapisi`,
+`tipKapisi`), tutar yazan eylemler (`paraAcikOlmali`), Şube ayarları'nda deneme e-postası. Tuzla, Marina ve "Tümü"de değişiklik
+yok (KP-10 altını, para altın testleri). Testler `tests/ekran-para.test.ts` (sınıfsız sayfa, parasız ekranın simge düzeyinde
+içe aktarma ağacı taraması) ve `tests/ekran-para-db.test.ts`. Kapsam dışı ve açık: zil, asistan (P8), MCP, dışa aktarım
+(P6), "Tümü"nün yabancı şubeyi toplaması (P4), Karaoke'nin seans eylemleri ve firma geneli yazımlar (ürün, fiyat tabanı,
+Ayarlar) para kapısı olmadan (yalnız ekranları kapalı); docs/SUBE.md › Şube tipine göre ekranlar: para birimi. İnceleme
+düzeltmeleri (2. tur): kapı kaydın şubesine de bakar (mal girişi, transferin iki ucu ve iptali, stok defteri, sayımın ek
+kalemleri, Maaşlar; Tuzla ya da "Tümü" seçiliyken de); yabancı para birimli şube faturanın şubesi olamaz (seçicide yok,
+tedarikçi kartı ve toplu atama reddeder, eski kart varsayılanı ve Paraşüt hesabının şubesi yok sayılır); tedarikçi kartı ve
+geçmişi, harcamanın ve faturanın geri alınması kapıdan geçer; tarama "(TL)" ve biçimleyicinin ad alanını da bulur; Tahmini
+stok'un sekmeleri ve Onaylar'ın "Reçete defteri" düğmesi kapalı ekrana götürmez. Hâlâ açık: zilin "Ödendi"si
+(`markReminderDone`) ve onun geri alması (`restoreReminder`) zil gibi P5/P8'e kalır; sayfa yüklenirken (iskelet) Tahmini
+stok'un ve Zayi'nin sekmeleri tipsiz çizilir (KP-10'daki gibi, içerik gelince düzelir).
+
+**"Tümü" yalnız ana para birimini toplar (P4, 9 Ara):** dal `tumu-ana-para` (`para-hazir-ekranlar`'ın ucundan, sürüm 0.68.0;
+göç yok; itilmedi, PR yok). Para tabloları yeni `paraBranchWhere` / `paraBranchWhereWithShared` / `currentParaBranchWhere`'den
+okur (`src/server/branch-scope.ts`): "Tümü"de şubesiz kayıtlar ve Türk lirası şubeleri (pasif dahil), yabancı para birimli
+şube hariç; yabancı şube seçiliyken işletme geneli yok, firma kipi yok (`areaScope`, `viewScope`, `sharedShownFor`,
+`companyWideScreens`, çip). `branchWhere` değişmedi: denetim kaydı, bildirim günlüğü, personel listesi, vardiya ve özel
+günler "Tümü"de Kenya'yı gösterir. Şube listesi üstünden toplayanlar `toplamaSubeleri()` / `kapsamKasalari()`'ndan
+(`src/lib/branches.ts`). Şube seçicide yabancı şube ayrı grupta ("Kenya şilini › Nairobi · KES"); yokken çizim aynı.
+Yabancı şube yokken SQL aynı: taban dalla 762 veri sorgusu karşılaştırıldı, fark yalnız şube kütüğü okuması. Kenya
+altınlarından P4'ün satırları silindi; ortak yükleyicilerle haftalık özet ve dışa aktarım da düzeldi. Kalan satırlar (P6):
+MCP, asistan (araçlar, işlem önizlemeleri, stok), muhasebe paketi, sabah özetinin önizlemesi ve gönderimi; kaynakta
+`// para-kapsamı: P6 (…)` işaretli. Ad eşlemesindeki satır bağlama P7'nin (`actions/sales.ts` işaretli). "Tümü"nün sayım
+listesi ana para biriminin; ay sonu sayım bildirimi ve şubeye bağlı alıcının satırı bütün kasalarla (yabancı şube kendi
+bildirimini alır, alıcı eşlemesi bozulmaz).
+Testler: `tests/para-kapsami.test.ts` (kaynak taraması ve saf kurallar), `tests/para-kapsami-db.test.ts`,
+`tests/para-kapsami-yok-db.test.ts`; docs/SUBE.md › Tümü ve para birimi.
+
+**Para biçiminin temeli (P5, 9 Ara):** dal `para-bicimi-temel` (`tumu-ana-para`'nın ucundan, sürüm 0.68.1; göç yok;
+itilmedi, PR yok). Hiçbir ekran dönüşmedi; araçlar sonraki işler (P6, P8, P10) için: `paraBicimi(birim)`
+(`src/lib/format.ts`; TRY'de bugünkü `tl`/`money`/`tl2`/`tlUnit`'in kendisi, KES'te "5.260 KES", birim fiyat kesirli,
+tanınmayan birimde "—"), `subeParasi` / `kapsamParasi` (`src/lib/para.ts`), `seciliPara(kapsam?)` (`src/server/para.ts`;
+verilen kapsam okumayla aynı daraltmayı görür, müdürün kilidi dahil) ve istemci için sayfanın sağlayıcısı `SayfaParasi`
+(`src/components/panel/para-sayfasi.tsx`, kanca `useParaBicimi`): sağlayıcı sayfadadır, kabukta değil (Next gezinmede
+düzeni yeniden çizmez; kabuktaki ilk tasarım başka sekmede seçici değişince eski şubede kalıyordu, bağımsız inceleme
+gerçek sunucuda gösterdi, düzeltme `next dev`'de iki sekmeyle doğrulandı). Zil ve asistan tutarı kendi eylemlerinde
+`seciliPara()` ile üretir. Varsayılan yok (sağlayıcısız, okunamadı ya da kütük okunamadığı için "Tümü"ye düşen seçimde
+"—"), değer gelene dek bileşen askıda. İsteğin ve sayfanın şube seçimi kütüğü ve oturumu istekteki çerez kabından okur:
+gerçek sunucuda kütük okuması hiçbir sayfada artmadı, hepsinde azaldı; eylemde para biçimi ilk seçimden sonra okuma
+eklemez. Hazır ekran kuralı taramada (`hazirEkranBulgulari`: tl ailesi, "₺" / " TL" ve Türk lirasına sabit biçim, ör.
+yardımcının `= ANA_PARA_BICIMI` varsayılanı; örnek ağaçla sınanır); ortak yardımcının biçim parametresi zorunlu. Adımlar
+docs/PARA-BICIMI.md. Testler `tests/para-bicimi.test.ts`, `tests/para-bicimi-db.test.ts`.
+
+**KP-10 (9 Ara):** panelde dal `is-turu-ekranlari` (sürüm 0.67.0), `sube-tipi-sihirbazi`'nın (okanberk-dev/lafmaliyet#437)
+üstüne kurulu; yazıldı, incelendi, inceleme düzeltmeleri ve kalan küçük açıklar (yabancı kafede yemek kartı yok, "bu şubede
+kullanılmıyor" düğmeleri, yabancı şubede banka POS kartı, WhatsApp numarası alanı, komut paletinin kayıt araması) kapandı.
+PR açılacak; #437 birleşince hedefi main olur. Göç yok. Ülkeye göre bordro sonraki iş (YAPILACAKLAR).
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi

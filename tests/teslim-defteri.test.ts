@@ -134,5 +134,5 @@ test("ekran: Teslim defteri yöneticinin ve müdürün (şubesinin); ⌘K'da ve 
   const data = read("src/server/data/handover-ledger.ts");
   assert.match(data, /gt\(s\.cashReports\.handedOver, 0\)/);
   assert.match(data, /eq\(s\.cashOuts\.kind, "teslim"\)/);
-  assert.match(data, /currentBranchWhere\(s\.cashOuts\.branchId\)/);
+  assert.match(data, /currentParaBranchWhere\(s\.cashOuts\.branchId\)/);
 });
