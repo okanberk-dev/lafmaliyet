@@ -28,7 +28,8 @@ type Account = { role: Role; active: boolean; email: string };
 export type StepUpCase =
   | { kind: "create"; role: Role }
   | { kind: "save"; before: Account; after: Account & { password: boolean } }
-  | { kind: "link" | "2fa" | "delete"; targetRole: Role };
+  /** unlock, signout: yöneticinin kilidini açmak ve oturumlarını kapatmak (Yönetim konsolu › Yöneticiler) */
+  | { kind: "link" | "2fa" | "delete" | "unlock" | "signout"; targetRole: Role };
 
 export type StepUpChange = "promote" | "demote" | "deactivate" | "activate" | "email" | "password";
 
@@ -71,5 +72,7 @@ export function stepUpWhat(c: StepUpCase): string {
     link: "yönetici için bağlantı",
     "2fa": "yöneticinin iki adımlısını sıfırlama",
     delete: "yönetici silme",
+    unlock: "yöneticinin kilidini açma",
+    signout: "yöneticinin oturumlarını kapatma",
   }[c.kind];
 }

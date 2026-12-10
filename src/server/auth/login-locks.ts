@@ -19,7 +19,8 @@ export const DEVICE_MAX_FAILED = 10;
 export const DEVICE_LOCK_MINUTES = 15;
 
 /** Sayılan deneme: kilit sürüyorsa değerlendirilmez (`until`), değilse `locked` bu denemeyle başlayan kilidin bitişi */
-export type Reservation = { ok: true; locked: Date | null } | { ok: false; until: Date };
+/** `seri`: kademeli hesap kilidinde (asıl yönetici) bu denemeyle başlayan kilit kaçıncı (src/lib/giris-kilidi.ts) */
+export type Reservation = { ok: true; locked: Date | null; seri?: number } | { ok: false; until: Date };
 
 const activeLock = (until: Date | null | undefined, now = Date.now()) => (until && until.getTime() > now ? until : null);
 

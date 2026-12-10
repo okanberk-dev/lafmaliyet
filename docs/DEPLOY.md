@@ -370,6 +370,9 @@ derlenmiş dosyadır (`worker-src 'self' blob:`); tam politika uygulanınca da d
   bilgisayarda tarayıcıya parolanızı kaydettirmeyin; kaydedilmiş parola bu onayı da doldurur. Personel hesabı açmak
   bilerek parola istemez (işlem geçmişine yazılır).
 - **Giriş kilidi:** 5 hatalı denemede hesap 15 dakika kilitlenir (parola ve iki adımlı kod birlikte sayılır).
+  Asıl yöneticinin kilidi art arda büyür: 15 dakika, 1 saat, sonra 6 saat; önceki kilit 24 saatten eskiyse ya da
+  başarılı giriş, parola sıfırlama veya kilit açma araya girdiyse yeniden 15 dakika. Her kilitte asıl yöneticiye
+  e-posta gider (saatte en çok bir, Resend kuruluysa).
   Her deneme doğrulanmadan **önce** sayılır: aynı anda gönderilen yüzlerce istek de 5'i aşamaz. Kilit işlem
   geçmişine "Hesap kilitlendi" diye yazılır. Daha önce bu hesapla giriş yapılmış tarayıcı bu kilide takılmaz
   (başkası adresinizi bilip hesabı kilitleyerek sizi dışarıda bırakamasın); o tarayıcının kendi 10 deneme hakkı
@@ -464,8 +467,10 @@ derlenmiş dosyadır (`worker-src 'self' blob:`); tam politika uygulanınca da d
 Yönetici hesaplarını yalnız asıl yönetici yönettiği için onun hesabını başka bir yönetici açamaz, iki adımlısını
 sıfırlayamaz. Sırayla:
 
-1. **15 dakika bekleyin.** 5 hatalı denemede hesap 15 dakika kilitlenir, sonra kendiliğinden açılır. Daha önce girilmiş
-   tarayıcı bu kilide takılmaz (onun kendi 10 deneme hakkı vardır); mümkünse o tarayıcıdan deneyin.
+1. **Bekleyin ya da bilinen tarayıcıdan girin.** 5 hatalı denemede hesap kilitlenir ve süre dolunca kendiliğinden
+   açılır; asıl yöneticide süre art arda büyür (15 dakika, 1 saat, 6 saat; kilit e-postası ve giriş sayfası kalan
+   süreyi söyler). Daha önce girilmiş tarayıcı bu kilide takılmaz (onun kendi 10 deneme hakkı vardır) ve oradan
+   başarılı giriş kilidi kaldırır; mümkünse o tarayıcıdan deneyin. Beklemek istemezseniz 2. adım da kilidi kaldırır.
 2. **Parolamı unuttum.** Parola unutulduysa giriş sayfasındaki "Parolamı unuttum" asıl yöneticinin adresine 2 saatlik
    sıfırlama bağlantısı gönderir (Resend kurulu olmalı). Bağlantıyla yeni parola belirlenir, açık oturumlar kapanır.
 3. **Kurtarma kodları.** İki adımlı açıksa ve telefon yoksa girişte "Telefonum yanımda değil" ile sekiz kurtarma

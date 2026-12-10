@@ -400,7 +400,7 @@ describe("yetki ve hesap ekranları: veritabanında", { skip: !SERVER_URL && "HE
     await assert.rejects(dal.requireUser(), to(SETUP));
     await assert.rejects(dal.requireAdmin(), to(SETUP));
     await assert.rejects(settings.unlockUser(ids.ayse), to(SETUP), "yönetici eylemi de çalışmaz (attempt yönlendirmeyi geri atar)");
-    await assert.rejects(auth.disableTotp(PASSWORD), to(SETUP), "Hesabım'ın öbür eylemleri de");
+    await assert.rejects(auth.disableTotp(PASSWORD, "000000"), to(SETUP), "Hesabım'ın öbür eylemleri de");
     assert.equal(await dal.awaitingTwoFactorSetup(), true, "Claude onay ekranı girişe değil kuruluma gönderir");
     const me = await dal.requireSignedIn();
     assert.deepEqual([me.id, me.needsTwoFactor, me.totpEnabled], [ids.ali, true, false]);
@@ -416,7 +416,7 @@ describe("yetki ve hesap ekranları: veritabanında", { skip: !SERVER_URL && "HE
     assert.ok((await actions()).includes("İki adımlı doğrulama açıldı"));
 
     // Kapatınca yeniden kurulum ekranı (telefon değiştirirken böyle yapılır); oturum düşmez
-    assert.deepEqual(await auth.disableTotp(PASSWORD), { ok: true, data: null });
+    assert.deepEqual(await auth.disableTotp(PASSWORD, done.data.codes[0]), { ok: true, data: null });
     await assert.rejects(dal.requireUser(), to(SETUP));
     assert.equal((await dal.requireSignedIn()).id, ids.ali);
   });

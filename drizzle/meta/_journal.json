@@ -897,6 +897,13 @@
       "when": 1796768870957,
       "tag": "0127_sube_tipi",
       "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1796929559085,
+      "tag": "0128_giris_kilidi_kademesi",
+      "breakpoints": true
     }
   ]
 }

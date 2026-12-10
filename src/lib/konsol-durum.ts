@@ -11,7 +11,7 @@
 import { geride, kurulumlariEsle, lisansAktif, type KasaKurulumu, type KasaListesi } from "./asilpos/kasa-guncelleme";
 import type { IlkPersonelDurumu } from "./asilpos/kasa-acilis";
 import type { KasaDurumu } from "./asilpos/kasa-durumu";
-import { KONSOL_LISANS_YOLU, KONSOL_SUBELER_YOLU, KONSOL_YENI_SUBE_YOLU, KONSOL_YONETICILER_YOLU, konsolSubeYolu } from "./yonetim-host";
+import { KONSOL_IKI_ADIM_YOLU, KONSOL_LISANS_YOLU, KONSOL_SUBELER_YOLU, KONSOL_YENI_SUBE_YOLU, KONSOL_YONETICILER_YOLU, konsolSubeYolu } from "./yonetim-host";
 
 /** Çevrimdışı kasa bu kadar saattir görülmüyorsa "Dikkat isteyenler"e girer (kısa kesinti, gece kapanışı sayılmaz) */
 export const KASA_SESSIZ_SAAT = 24;
@@ -22,10 +22,8 @@ const SAAT_MS = 3_600_000;
 
 export interface GenelDurumGirdisi {
   now: number;
-  /** Oturumdaki asıl yönetici: kendi iki adımlı durumu ayrı madde (bağlantısı Hesabım) */
+  /** Oturumdaki asıl yönetici: kendi iki adımlı durumu ayrı madde (bağlantısı Yöneticiler'deki iki adımlı kartı) */
   meId: number;
-  /** Asil yönetim paneli › Hesabım'ın adresi (panelBaglantilari().hesabim) */
-  hesabim: string;
   subeler: readonly { id: string; name: string; kind: string; posSource: string; active: boolean }[];
   /** Fiziksel şubelerin kasa durumu (subeEklemeVerisi) */
   kasa: Readonly<Record<string, KasaDurumu>>;
@@ -196,20 +194,18 @@ export function genelDurum(g: GenelDurumGirdisi): GenelDurum {
       tur: "iki-adim-ben",
       ton: "warn",
       baslik: "Hesabınızda iki adımlı doğrulama kapalı",
-      metin: "Yönetici hesaplarını yalnız siz yönettiğiniz için açmanız önerilir.",
-      href: g.hesabim,
-      eylem: "Hesabım'da aç",
-      dis: true,
+      metin: "Yönetici hesaplarını yalnız siz yönettiğiniz için açmanız önerilir. İsteğe bağlıdır; Yöneticiler'deki karttan açılır.",
+      href: KONSOL_IKI_ADIM_YOLU,
+      eylem: "İki adımlıyı aç",
     });
   } else if (g.benim.kalanKod <= KURTARMA_KODU_AZ) {
     dikkat.push({
       tur: "kurtarma-kodu",
       ton: "warn",
       baslik: `${g.benim.kalanKod} kurtarma kodu kaldı`,
-      metin: "Telefonunuz kaybolursa girişte bu kodlar kullanılır. Hesabım'dan yeni kodlar alın.",
-      href: g.hesabim,
+      metin: "Telefonunuz kaybolursa girişte bu kodlar kullanılır. Yöneticiler'deki iki adımlı kartından yeni kodlar alın.",
+      href: KONSOL_IKI_ADIM_YOLU,
       eylem: "Yeni kod al",
-      dis: true,
     });
   }
 

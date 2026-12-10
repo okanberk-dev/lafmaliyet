@@ -249,9 +249,9 @@ describe("Yönetici hesapları: veritabanında", { skip: !SERVER_URL && "YONETIC
     assert.equal((await settings.setUserActive(ids.veli, false, PW)).ok, true);
     assert.equal((await settings.setUserActive(ids.veli, true, PW)).ok, true);
     assert.equal((await settings.resetUserTwoFactor(ids.veli, PW)).ok, true);
-    assert.equal((await settings.unlockUser(ids.veli)).ok, true);
+    assert.equal((await settings.unlockUser(ids.veli, PW)).ok, true);
     const sv = (await row("veli")).sessionVersion;
-    assert.equal((await settings.signOutUserEverywhere(ids.veli)).ok, true);
+    assert.equal((await settings.signOutUserEverywhere(ids.veli, PW)).ok, true);
     const v = await row("veli");
     assert.deepEqual([v.email, v.active, v.totpEnabled, v.lockedUntil, v.failedLogins, v.sessionVersion], ["veli.yeni@ornek.com", true, false, null, 0, sv + 1]);
     const link = await invites.createAccessLink(ids.veli, PW);
@@ -272,8 +272,8 @@ describe("Yönetici hesapları: veritabanında", { skip: !SERVER_URL && "YONETIC
     assert.equal((await settings.setUserActive(ids.veli, false, PW)).ok, true);
     assert.equal((await settings.setUserActive(ids.veli, true, PW)).ok, true);
     assert.equal((await settings.resetUserTwoFactor(ids.veli, PW)).ok, true);
-    assert.equal((await settings.unlockUser(ids.veli)).ok, true);
-    assert.equal((await settings.signOutUserEverywhere(ids.veli)).ok, true);
+    assert.equal((await settings.unlockUser(ids.veli, PW)).ok, true);
+    assert.equal((await settings.signOutUserEverywhere(ids.veli, PW)).ok, true);
     const link = await invites.createAccessLink(ids.veli, PW);
     assert.ok(link.ok, JSON.stringify(link));
     // "Giriş bilgileri"ni e-postayla gönderme de konsoldan çağrılır (e-posta kapalı: okunur hata, yönlendirme değil)

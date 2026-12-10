@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { canOpen, homeFor, REMOVED_PARAM, retiredRedirect } from "@/lib/roles";
-import { isYonetimHost, konsolYolu, YANLIS_ADRES } from "@/lib/yonetim-host";
-import { COOKIE_BASE, LEGACY_COOKIES, readCookie, SESSION_COOKIE, sessionMark, verifySession } from "@/server/auth/session";
+import { isYonetimHost, konsolOturumYolu, konsolYolu, YANLIS_ADRES, YONETIM_GIRIS, YONETIM_OTURUM_BITTI, YONETIM_YOLU } from "@/lib/yonetim-host";
+import { COOKIE_BASE, expiredLoginQuery, LEGACY_COOKIES, readCookie, SESSION_COOKIE, sessionMark, verifySession, verifyYonetim, YONETIM_COOKIE } from "@/server/auth/session";
 
 // İyimser kontrol: imzası geçerli oturum çerezi yoksa panel sayfalarına girilmez.
 // Asıl yetki kontrolü her sayfada ve her sunucu eyleminde ayrıca yapılır (src/server/auth/dal.ts).
@@ -60,11 +60,31 @@ export async function proxy(request: NextRequest) {
 /**
  * Konsol adresinde (src/lib/yonetim-host.ts › konsolYolu): izin listesi geçer (sayfalar kendi oturumunu ister,
  * requireYonetim), kök, panel ve giriş konsolun karşılığına gider (geçici yönlendirme), API 404 ve `yanlis_adres`
- * (kasa yanlış adrese ayarlanırsa anlaşılır hata), gerisi 404. Panelin oturumuna burada hiç bakılmaz
+ * (kasa yanlış adrese ayarlanırsa anlaşılır hata), gerisi 404. Panelin oturumuna burada hiç bakılmaz.
+ *
+ * Konsolun sayfaları (`/yonetim/*`): yanıt hiçbir önbellekte saklanmaz (`private, no-store`; Next'in kabuğu `public`
+ * gönderiyordu). Oturumsuz ziyaretçi boş kabuk yerine hemen girişe gider (konsolOturumYolu: GET ve HEAD, next-action
+ * başlığıyla da, giriş ve oturum-bitti hariç): çerez yoksa 307 girişe; çerezin imzası, türü ya da süresi (12 saat) geçmiyorsa
+ * çerezi silen oturum-bitti yoluna (requireYonetim'in yönlendirmesiyle aynı, çerezin özetiyle). Proxy Node'da çalışır;
+ * doğrulayıcı panelin verifySession'ıyla aynı modülden. Hesabın kendisi (etkin mi, sürüm, kapatılmış oturum) veritabanı
+ * ister: sayfanın kapısı (requireYonetim) yine çalışır
  */
-function konsol(request: NextRequest) {
-  const karar = konsolYolu(request.nextUrl.pathname);
-  if (karar.tur === "gec") return NextResponse.next();
+async function konsol(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const karar = konsolYolu(pathname);
+  const res = await konsolYaniti(request, karar);
+  if (pathname === YONETIM_YOLU || pathname.startsWith(`${YONETIM_YOLU}/`)) res.headers.set("Cache-Control", "private, no-store");
+  return res;
+}
+
+async function konsolYaniti(request: NextRequest, karar: ReturnType<typeof konsolYolu>) {
+  if (karar.tur === "gec") {
+    if (!konsolOturumYolu(request.nextUrl.pathname, request.method)) return NextResponse.next();
+    const token = request.cookies.get(YONETIM_COOKIE)?.value;
+    if (!token) return NextResponse.redirect(new URL(YONETIM_GIRIS, request.url));
+    if (!(await verifyYonetim(token))) return NextResponse.redirect(new URL(`${YONETIM_OTURUM_BITTI}?${await expiredLoginQuery(token)}`, request.url));
+    return NextResponse.next();
+  }
   if (karar.tur === "yonlendir") return NextResponse.redirect(new URL(karar.hedef, request.url));
   if (karar.tur === "yanlis-adres") return NextResponse.json(YANLIS_ADRES, { status: 404, headers: { "Cache-Control": "no-store" } });
   return new NextResponse("Bulunamadı", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });

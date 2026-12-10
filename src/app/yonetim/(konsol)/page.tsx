@@ -4,7 +4,7 @@ import { cache, Suspense } from "react";
 
 import { ButtonLink } from "@/components/ui/button";
 import { genelDurum } from "@/lib/konsol-durum";
-import { KONSOL_YENI_SUBE_YOLU, panelBaglantilari } from "@/lib/yonetim-host";
+import { KONSOL_YENI_SUBE_YOLU } from "@/lib/yonetim-host";
 import { kasaListesi } from "@/server/asilpos/kasa-guncelleme";
 import { requireYonetim } from "@/server/auth/dal";
 import { subeEklemeVerisi } from "@/server/sube-ekleme";
@@ -59,7 +59,6 @@ const durumOku = cache(async () => {
   return genelDurum({
     now: Date.now(),
     meId: me.id,
-    hesabim: panelBaglantilari().hesabim,
     subeler: sube.rows,
     kasa: sube.durum,
     personel: sube.personel,
