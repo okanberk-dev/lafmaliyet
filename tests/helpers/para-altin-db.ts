@@ -252,6 +252,17 @@ export async function girisYap(o: Ortam, kim: number, secim: string): Promise<vo
   jar.set(BRANCH_COOKIE, secim);
 }
 
+/**
+ * Aynı oturumun yeni isteği: çerezler aynı, çerez kabı yeni (sonraki gezinme ya da başka sekme; Next her istekte yeni kap
+ * kurar, kaba bağlı bellekler boş başlar). `cerez` verilirse o çerezler yazılır (ör. başka sekmede seçici değişti)
+ */
+export function yeniIstek(cerez: Record<string, string> = {}): void {
+  const yeni = new Jar();
+  for (const [k, v] of jar.values) yeni.values.set(k, v);
+  for (const [k, v] of Object.entries(cerez)) yeni.set(k, v);
+  jar = yeni;
+}
+
 /** Yönetici, seçici `k`, sayfanın kapsamı `k` */
 async function yoneticiOlarak<T>(o: Ortam, k: string, fn: () => Promise<T>): Promise<T> {
   await girisYap(o, o.users.admin, k);

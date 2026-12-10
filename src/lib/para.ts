@@ -1,0 +1,54 @@
+/**
+ * Şubenin ve şube seçiminin para biçimi (P5; docs/PARA-BICIMI.md). Saf: veritabanına ve Next'e bağlı değil; sunucu
+ * (src/server/para.ts seciliPara), istemci (src/components/panel/para-kapsami.tsx) ve şubeden çıktı üreten işler (e-posta,
+ * MCP, dışa aktarım) aynı kuralı buradan alır.
+ *
+ * Kural: "Tümü" ana para biriminin (Türk lirası) toplamıdır, onun biçimi ana para biriminindir. Tek şube seçiliyken şubenin
+ * para birimi; para birimi okunmamış şube satırı (eski okuyucu, tohum, online kanal) ana para birimi sayılır
+ * (src/lib/branches.ts anaParaSubesi ile aynı). Kütükte olmayan şube ya da tanınmayan para birimi "bilinmiyor"dur: her tutar
+ * "—" (fail-closed; Türk lirası varsayılmaz).
+ */
+
+import { ALL_BRANCHES, type BranchRow, type BranchScope } from "./branches";
+import { paraBicimi, type ParaBicimi } from "./format";
+import { ANA_PARA_BIRIMI } from "./sube-tipi";
+
+/** Ana para biriminin biçimi ("Tümü", firma kipi, işletme geneli kayıt) */
+export const ANA_PARA_BICIMI: ParaBicimi = paraBicimi(ANA_PARA_BIRIMI);
+
+/** Şubenin para birimi kodu (para birimi okunmamış satır ana para birimi) */
+export function subeParaBirimi(sube: Pick<BranchRow, "currency">): string {
+  return sube.currency || ANA_PARA_BIRIMI;
+}
+
+/**
+ * Şubenin biçimi: e-posta, MCP, dışa aktarım gibi işledikleri şubeyi bilen çıktılar için. `null` işletme geneli (şubesiz)
+ * ya da "Tümü" demektir: ana para birimi. Tanınmayan para birimli şubede her tutar "—"
+ */
+export function subeParasi(sube: Pick<BranchRow, "currency"> | null): ParaBicimi {
+  return sube ? paraBicimi(subeParaBirimi(sube)) : ANA_PARA_BICIMI;
+}
+
+/**
+ * Seçimin para birimi kodu: "Tümü"de ana para birimi, tek şubede şubeninki; kütükte olmayan şubede null (bilinmiyor). Kütük
+ * yalnız tek şube seçiliyken okunur
+ */
+export function kapsamParaBirimiKodu(scope: BranchScope, branches: readonly Pick<BranchRow, "id" | "currency">[]): string | null {
+  if (scope === ALL_BRANCHES) return ANA_PARA_BIRIMI;
+  const b = branches.find((x) => x.id === scope);
+  return b ? subeParaBirimi(b) : null;
+}
+
+/** Seçimin biçimi (`kapsamParaBirimiKodu`); kütükte olmayan şubede her tutar "—" */
+export function kapsamParasi(scope: BranchScope, branches: readonly Pick<BranchRow, "id" | "currency">[]): ParaBicimi {
+  return paraBicimi(kapsamParaBirimiKodu(scope, branches));
+}
+
+/**
+ * Sunucunun istemci sağlayıcısına verdiği değer (src/components/panel/para-kapsami.tsx): yalnız para biriminin kodu
+ * (işlev sunucudan istemciye geçmez; biçimleyiciyi istemci `paraBicimi(birim)` ile kurar). `birim: null` bilinmiyor
+ * demektir (okunamadı): tutar "—"
+ */
+export interface ParaDurumu {
+  birim: string | null;
+}

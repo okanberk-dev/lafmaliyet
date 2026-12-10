@@ -6,10 +6,14 @@
 // içe aktarılan adın kaynak dosyadaki bildirimine, aynı dosyanın başka bir üst düzey bildirimine geçer. `import * as` ve
 // `import()` dosyanın tamamını ağaca alır.
 //
-// Bulgu iki türlü:
+// Bulgu üç türlü:
 //   tl     `src/lib/format.ts`'in tl ailesine (tl, tl2, tlUnit, money) ulaşan kullanım (ad ağaçta)
 //   simge  ağaçtaki bir bildirimin metninde "₺" ya da kelime olarak "TL" ("(TL)", " TL", `${x}TL`; dize, şablon, JSX
 //          metni; yorum sayılmaz) ya da Intl'in para birimi biçimi (`style: "currency"`)
+//   sabit  yalnız hazır ekran taramasında (`hazirEkranBulgulari`): biçimi seçimden ya da şubeden almayıp sabitleyen kod:
+//          `ANA_PARA_BICIMI`'ye ulaşan kullanım (ör. `para: ParaBicimi = ANA_PARA_BICIMI` varsayılanı) ya da sabit
+//          değerli `paraBicimi("TRY")` çağrısı. Para biçimi araçları (seciliPara, seciliParaDurumu, subeParasi,
+//          kapsamParasi, useParaBicimi, SayfaParasi) sınırdır: içleri izlenmez
 //   `import * as f from "@/lib/format"` tl bulgusudur (dosyanın tamamı, tl ailesi dahil)
 //
 // İstisna satır içi ve gerekçelidir: bulgunun satırında ya da bir üst satırında `// para-ağacı: <gerekçe>` yorumu (gerekçe
@@ -22,6 +26,17 @@ import ts from "typescript";
 
 const ROOT = join(__dirname, "..", "..");
 const FORMAT = join(ROOT, "src", "lib", "format.ts");
+const LIB_PARA = join(ROOT, "src", "lib", "para.ts");
+/**
+ * Hazır ekran taramasının sınırı: biçimi seçimden ya da şubeden veren araçlar (içlerinde ana para birimi doğal olarak
+ * geçer: "Tümü"nün biçimi). Dosya → adlar (yeniden dışa aktarımlar dahil)
+ */
+const PARA_ARACLARI = new Map<string, readonly string[]>([
+  [join(ROOT, "src", "server", "para.ts"), ["seciliPara", "seciliParaDurumu", "subeParasi", "kapsamParasi"]],
+  [LIB_PARA, ["subeParasi", "kapsamParasi", "kapsamParaBirimiKodu", "subeParaBirimi"]],
+  [join(ROOT, "src", "components", "panel", "para-kapsami.tsx"), ["useParaBicimi"]],
+  [join(ROOT, "src", "components", "panel", "para-sayfasi.tsx"), ["SayfaParasi"]],
+]);
 /** Biçimleyicinin TRY'ye bağlı işlevleri (src/lib/format.ts) */
 export const TL_AILESI = ["tl", "tl2", "tlUnit", "money"] as const;
 /**
@@ -32,7 +47,7 @@ const SIMGE = /₺|(?:^|[^\p{L}\p{N}])TL\b/u;
 const ISTISNA = /\/\/\s*para-ağacı:\s*(.{12,})/;
 
 export interface ParaBulgusu {
-  tur: "tl" | "simge";
+  tur: "tl" | "simge" | "sabit";
   /** Kökten bulguya giden yol: "dosya#ad" */
   yol: string[];
   dosya: string;
@@ -127,8 +142,15 @@ function modul(dosya: string): Modul {
   return m;
 }
 
-/** Düğümün içinde kullanılan değer adları (tür konumları atlanır) ve metinler */
-function tara(n: ts.Node, adlar: Map<string, number[]>, metinler: { pos: number; text: string }[], dinamik: string[], sf: ts.SourceFile): void {
+/** Düğümün içinde kullanılan değer adları (tür konumları atlanır), metinler ve sabit değerli `paraBicimi("…")` çağrıları */
+function tara(
+  n: ts.Node,
+  adlar: Map<string, number[]>,
+  metinler: { pos: number; text: string }[],
+  dinamik: string[],
+  sf: ts.SourceFile,
+  sabitler: { pos: number; text: string }[],
+): void {
   const gez = (x: ts.Node): void => {
     if (ts.isTypeNode(x) || ts.isInterfaceDeclaration(x) || ts.isTypeAliasDeclaration(x)) return;
     if (ts.isIdentifier(x)) {
@@ -152,6 +174,13 @@ function tara(n: ts.Node, adlar: Map<string, number[]>, metinler: { pos: number;
     if (ts.isCallExpression(x) && x.expression.kind === ts.SyntaxKind.ImportKeyword && x.arguments[0] && ts.isStringLiteral(x.arguments[0])) {
       dinamik.push(x.arguments[0].text);
     }
+    // Sabit değerli para biçimi: paraBicimi("TRY"), f.paraBicimi(`KES`)
+    if (ts.isCallExpression(x)) {
+      const c = x.expression;
+      const ad = ts.isIdentifier(c) ? c.text : ts.isPropertyAccessExpression(c) ? c.name.text : null;
+      const a = x.arguments[0];
+      if (ad === "paraBicimi" && a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a))) sabitler.push({ pos: x.getStart(sf), text: x.getText(sf) });
+    }
     ts.forEachChild(x, gez);
   };
   gez(n);
@@ -162,12 +191,16 @@ function istisnaMi(m: Modul, satir: number): boolean {
 }
 
 /**
- * Kök dosyanın (sayfa) bütün üst düzey bildirimlerinden başlayıp tl ailesine ve "₺" / " TL" metnine ulaşan yolları
- * bulur. `sinir` verilirse o dosyalara girilmez (ör. kapı bileşeni: kendisi kapıdır)
+ * Simge düzeyinde ağaç gezintisi: kökün bütün üst düzey bildirimlerinden başlar, her ziyaret edilen (dosya, ad) için
+ * `ziyaret`'i çağırır; "dur" dönen düğüm açılmaz. Açılan bildirimlerin metinleri `metin`'e verilir (istisnalılar hariç)
  */
-export function paraAgaci(kok: string, opts: { sinir?: readonly string[] } = {}): ParaBulgusu[] {
-  const sinir = new Set((opts.sinir ?? []).map((p) => join(ROOT, p)));
-  const bulgular: ParaBulgusu[] = [];
+function gez(
+  kok: string,
+  sinir: ReadonlySet<string>,
+  ziyaret: (dosya: string, ad: string, yol: string[]) => "dur" | "devam",
+  metin?: (m: { yol: string[]; dosya: string; satir: number; text: string }) => void,
+  sabit?: (m: { yol: string[]; dosya: string; satir: number; text: string }) => void,
+): void {
   const goruldu = new Set<string>();
   const kuyruk: { dosya: string; ad: string; yol: string[] }[] = [{ dosya: join(ROOT, kok), ad: "*", yol: [] }];
   while (kuyruk.length) {
@@ -177,11 +210,7 @@ export function paraAgaci(kok: string, opts: { sinir?: readonly string[] } = {})
     goruldu.add(anahtar);
     const rel = relative(ROOT, dosya);
     const buYol = [...yol, `${rel}#${ad}`];
-    if (dosya === FORMAT) {
-      // `import * as f from "@/lib/format"` (ya da dinamik import) dosyanın tamamını alır: tl ailesi de içinde
-      if (ad === "*" || (TL_AILESI as readonly string[]).includes(ad)) bulgular.push({ tur: "tl", yol: buYol, dosya: rel, satir: 0, metin: ad });
-      continue;
-    }
+    if (ziyaret(dosya, ad, buYol) === "dur") continue;
     const m = modul(dosya);
     let dugumler: ts.Node[];
     if (ad === "*") dugumler = [...m.bildirimler.values()].flat().concat(m.varsayilan);
@@ -198,12 +227,17 @@ export function paraAgaci(kok: string, opts: { sinir?: readonly string[] } = {})
       const adlar = new Map<string, number[]>();
       const metinler: { pos: number; text: string }[] = [];
       const dinamik: string[] = [];
-      tara(d, adlar, metinler, dinamik, m.sf);
+      const sabitler: { pos: number; text: string }[] = [];
+      tara(d, adlar, metinler, dinamik, m.sf, sabitler);
       for (const t of metinler) {
-        if (!SIMGE.test(t.text)) continue;
         const satir = m.sf.getLineAndCharacterOfPosition(t.pos).line;
         if (istisnaMi(m, satir)) continue;
-        bulgular.push({ tur: "simge", yol: buYol, dosya: rel, satir: satir + 1, metin: t.text.trim().slice(0, 60) });
+        metin?.({ yol: buYol, dosya: rel, satir: satir + 1, text: t.text });
+      }
+      for (const t of sabitler) {
+        const satir = m.sf.getLineAndCharacterOfPosition(t.pos).line;
+        if (istisnaMi(m, satir)) continue;
+        sabit?.({ yol: buYol, dosya: rel, satir: satir + 1, text: t.text });
       }
       for (const [a, yerler] of adlar) {
         // Her kullanımının satırında istisna olan ad izlenmez
@@ -221,12 +255,80 @@ export function paraAgaci(kok: string, opts: { sinir?: readonly string[] } = {})
       }
     }
   }
+}
+
+/**
+ * Kök dosyanın (sayfa) bütün üst düzey bildirimlerinden başlayıp tl ailesine ve "₺" / " TL" metnine ulaşan yolları
+ * bulur. `sinir` verilirse o dosyalara girilmez (ör. kapı bileşeni: kendisi kapıdır)
+ */
+export function paraAgaci(kok: string, opts: { sinir?: readonly string[]; sabit?: boolean } = {}): ParaBulgusu[] {
+  const sinir = new Set((opts.sinir ?? []).map((p) => join(ROOT, p)));
+  const bulgular: ParaBulgusu[] = [];
+  gez(
+    kok,
+    sinir,
+    (dosya, ad, yol) => {
+      if (opts.sabit) {
+        if (PARA_ARACLARI.get(dosya)?.includes(ad)) return "dur";
+        if (dosya === LIB_PARA && ad === "ANA_PARA_BICIMI") {
+          bulgular.push({ tur: "sabit", yol, dosya: relative(ROOT, dosya), satir: 0, metin: ad });
+          return "dur";
+        }
+      }
+      if (dosya !== FORMAT) return "devam";
+      // `import * as f from "@/lib/format"` (ya da dinamik import) dosyanın tamamını alır: tl ailesi de içinde. Para
+      // birimine göre biçim (`paraBicimi`) ve sayı, yüzde, tarih biçimleyicileri bulgu değildir
+      if (ad === "*" || (TL_AILESI as readonly string[]).includes(ad)) bulgular.push({ tur: "tl", yol, dosya: relative(ROOT, dosya), satir: 0, metin: ad });
+      return "dur";
+    },
+    (t) => {
+      if (SIMGE.test(t.text)) bulgular.push({ tur: "simge", yol: t.yol, dosya: t.dosya, satir: t.satir, metin: t.text.trim().slice(0, 60) });
+    },
+    opts.sabit
+      ? (t) => {
+          // Aynı çağrı birden çok yoldan (dosyanın tamamı, varsayılan dışa aktarım, ad) görülür: bir kez
+          if (!bulgular.some((b) => b.tur === "sabit" && b.dosya === t.dosya && b.satir === t.satir)) {
+            bulgular.push({ tur: "sabit", yol: t.yol, dosya: t.dosya, satir: t.satir, metin: t.text.slice(0, 60) });
+          }
+        }
+      : undefined,
+  );
   return bulgular;
+}
+
+/**
+ * Kökten (sayfa, düzen) `hedef` dosyanın `adlar`ından birine (ya da dosyanın tamamına: `import *`, dinamik import) ulaşan
+ * ilk yol; ulaşılmıyorsa null. Para biçimi kancasının (useParaBicimi) panelin kabuğunun dışında kullanılmadığını denetler
+ */
+export function ulasimYolu(kok: string, hedef: string, adlar: readonly string[]): string[] | null {
+  const hedefDosya = join(ROOT, hedef);
+  let bulunan: string[] | null = null;
+  gez(kok, new Set(), (dosya, ad, yol) => {
+    if (bulunan) return "dur";
+    if (dosya === hedefDosya && (ad === "*" || adlar.includes(ad))) {
+      bulunan = yol;
+      return "dur";
+    }
+    return dosya === FORMAT ? "dur" : "devam";
+  });
+  return bulunan;
+}
+
+/**
+ * Para birimine hazır ekranın bulguları (src/lib/ekran-para.ts "hazir"; docs/PARA-BICIMI.md): ekranın ve kullandığı yerel
+ * kodun ağacında tl ailesi (`tl`, `tl2`, `tlUnit`, `money`) doğrudan içe aktarılmaz, "₺" / " TL" yazılmaz, biçim Türk
+ * lirasına sabitlenmez (`ANA_PARA_BICIMI`, `paraBicimi("TRY")`; ortak yardımcının varsayılanı da). Tutar yalnız
+ * `seciliPara` / `useParaBicimi` / `subeParasi` / `kapsamParasi` üstünden ya da onlardan gelen değişken birimle
+ * `paraBicimi(birim)` ile biçimlenir. Boş liste kurala uyar
+ */
+export function hazirEkranBulgulari(kok: string, opts: { sinir?: readonly string[] } = {}): ParaBulgusu[] {
+  return paraAgaci(kok, { ...opts, sabit: true });
 }
 
 /** Bulguyu tek satırda yazar (test iletisi) */
 export function bulguMetni(b: ParaBulgusu): string {
-  return `${b.tur === "tl" ? `tl ailesi (${b.metin})` : `"${b.metin}" (${b.dosya}:${b.satir})`} ← ${b.yol.join(" → ")}`;
+  const ne = b.tur === "tl" ? `tl ailesi (${b.metin})` : b.tur === "sabit" && !b.satir ? `sabit biçim (${b.metin})` : `"${b.metin}" (${b.dosya}:${b.satir})`;
+  return `${ne} ← ${b.yol.join(" → ")}`;
 }
 
 /**

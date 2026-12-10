@@ -75,6 +75,9 @@ async function TopActionsWithUser() {
  * içeriğin altında alt menü kadar boşluk bırakılır (globals.css, --mobile-nav-space).
  */
 export default function PanelLayout({ children }: LayoutProps<"/panel">) {
+  // Para birimi sağlayıcısı kabukta YOK (P5; docs/PARA-BICIMI.md): Next gezinmede düzeni yeniden çizmez, kabuktaki değer
+  // eski şubede kalırdı. Para birimine hazır sayfa kendi içeriğini SayfaParasi ile sarar; zil ve asistan tutarı kendi
+  // eylemlerinde seciliPara() ile üretir
   return (
     <div data-component="app-shell" className="min-h-dvh bg-background text-foreground lg:pl-[284px]">
       {/* Klavyeyle gezinenler için: menüyü atlayıp doğrudan sayfa içeriğine. Karaoke şeridi varken onun altında

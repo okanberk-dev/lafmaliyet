@@ -30,7 +30,8 @@ import {
 import { type BranchViewPrefs, effectiveView, parseBranchView, sharedRecordsShown, type ViewArea, type ViewMode, viewScope } from "@/lib/branch-view";
 import { BRANCH_ROLES } from "@/lib/roles";
 
-import { getCurrentUser } from "./auth/dal";
+import { getCurrentUser, type CurrentUser } from "./auth/dal";
+import { LEGACY_COOKIES, readCookie, SESSION_COOKIE } from "./auth/session";
 import { listBranches } from "./branches";
 import { getDb, schema as s, type DB } from "./db";
 import { UserError } from "./user-error";
@@ -60,13 +61,34 @@ export interface BranchScopeState {
   locked: boolean;
 }
 
-/** İstekteki kullanıcı (istekte bir kez okunur; istek dışında null) */
-const requestUser = cache(async () => {
-  try {
-    return await getCurrentUser();
-  } catch {
-    return null;
-  }
+/** Oturumun okunması; her hata (eşzamanlı olanlar dahil: test dublörü) reddedilen söz olur, çağıran null'a çevirir */
+async function oturumOku(): Promise<CurrentUser | null> {
+  return getCurrentUser();
+}
+
+/** Çerez kabına bağlı oturum okuması; oturum çerezi değişince (giriş, çıkış) yeniden okunur */
+const oturumBellegi = new WeakMap<object, { anahtar: string; okuma: Promise<CurrentUser | null> }>();
+
+/**
+ * İstekteki kullanıcı (istek dışında null). Sayfa çiziminde React `cache` tekilleştirir; sunucu eyleminde ve rota
+ * işleyicisinde (zil) `cache` çalışmaz, orada okuma isteğin çerez kabına bağlı bellektedir (`currentBranches` gibi): şube
+ * seçimi, müdürün kilidi ve para biçimi (src/server/para.ts) her çağrıda oturumu yeniden okumaz. Bellek oturum çerezinin
+ * değerine de bağlıdır: eylem içinde giriş ya da çıkış olursa yeniden okunur. Okunamazsa bellekte kalmaz (sonraki çağrı
+ * yeniden dener). Eylemin içinde kişinin kendi satırı değişirse (rol, şube) eylemin geri kalanı eski satırı görür; ardından
+ * gelen yeniden çizim yeni kapla baştan okur (sayfa çizimindeki `cache` ile aynı)
+ */
+const requestUser = cache(async (): Promise<CurrentUser | null> => {
+  const kap = await istekKabi();
+  if (!kap) return oturumOku().catch(() => null);
+  const anahtar = readCookie(kap as { get(name: string): { value: string } | undefined }, SESSION_COOKIE, LEGACY_COOKIES.session.name) ?? "";
+  const bellek = oturumBellegi.get(kap);
+  if (bellek && bellek.anahtar === anahtar) return bellek.okuma.catch(() => null);
+  const kayit = { anahtar, okuma: oturumOku() };
+  oturumBellegi.set(kap, kayit);
+  kayit.okuma.catch(() => {
+    if (oturumBellegi.get(kap) === kayit) oturumBellegi.delete(kap);
+  });
+  return kayit.okuma.catch(() => null);
 });
 
 /**
@@ -109,8 +131,12 @@ export async function staffBranchRefusal(_me: { role: string }, branchId: string
   return otherBranchError(branchId, branches, await lockedBranch(branches));
 }
 
-export async function branchScope(raw?: unknown, db: DB = getDb()): Promise<BranchScopeState> {
-  const branches = await listBranches(db);
+/**
+ * Sayfanın şube seçimi (seçici, kenar çubuğu, sayfa kapısı). Kütük isteğin çerez kabındaki bellekten (`currentBranches`:
+ * seçim, para koşulu ve para biçimi aynı kütüğü kullanır); `db` verilirse o veritabanından okunur
+ */
+export async function branchScope(raw?: unknown, db?: DB): Promise<BranchScopeState> {
+  const branches = db ? await listBranches(db) : await currentBranches();
   const locked = await lockedBranch(branches);
   const fromUrl = typeof raw === "string" && raw ? raw : null;
   const chosen = locked ?? fromUrl ?? (await cookies()).get(BRANCH_COOKIE)?.value ?? null;
@@ -128,19 +154,41 @@ export async function branchScope(raw?: unknown, db: DB = getDb()): Promise<Bran
  * İsteğin şube seçimi, imza değiştirmeden. Okuma işlevlerinin hepsine parametre eklemek yerine seçim tıpkı oturum
  * gibi (`requireUser`) buradan okunur; `cache` sayesinde bir istekte çerez bir kez okunur.
  *
+ * Kütük isteğin çerez kabındaki bellekten (`currentBranches`): React `cache`'in tekilleştirmediği sunucu eylemlerinde
+ * (zil) her çağrı kütüğü yeniden okumaz; para biçimi (src/server/para.ts seciliPara) ve para koşulu aynı kütüğü kullanır.
+ *
  * İSTEK DIŞINDA (göç betiği, arka plan işi, test, `npm run build` sırasındaki ön üretim) `cookies()` fırlatır:
  * o zaman "hepsi"ye düşeriz, yani süzme yok — betik bütün şubeleri görür, ki doğrusu budur.
  */
 const requestBranchScope = cache(async (): Promise<BranchScope> => {
   try {
-    const jar = await cookies();
-    const branches = await listBranches();
-    const locked = await lockedBranch(branches);
-    return parseBranchScope(locked ?? jar.get(BRANCH_COOKIE)?.value ?? null, branches);
+    return await istekSecimiOkumasi();
   } catch {
     return ALL_BRANCHES;
   }
 });
+
+/**
+ * İsteğin seçiminin kendisi, yutmadan: istek dışında (`cookies()` fırlar) ya da şube kütüğü okunamazsa reddedilir. Sayfa
+ * çiziminde tek `cache` girdisi: `requestBranchScope` ve `currentBranchScopeDurumu` aynı sonucu görür (okuma sonradan
+ * başarılı olsa da bu çizim düşen seçimle kalır, veri ile para biçimi ayrışmaz)
+ */
+const istekSecimiOkumasi = cache(async (): Promise<BranchScope> => {
+  const jar = await cookies();
+  const branches = await currentBranches();
+  const locked = await lockedBranch(branches);
+  return parseBranchScope(locked ?? jar.get(BRANCH_COOKIE)?.value ?? null, branches);
+});
+
+/** Seçimin kendisi ve gerçekten okunup okunmadığı (`currentBranchScopeDurumu`) */
+export interface KapsamDurumu {
+  scope: BranchScope;
+  /**
+   * İstekte şube kütüğü okunamadı ve seçim bu yüzden "Tümü"ye düştü (`requestBranchScope` hatayı yutar). Para biçimi
+   * (src/server/para.ts seciliParaDurumu) bu durumda Türk lirası varsaymaz, tutar "—" olur
+   */
+  okunamadi: boolean;
+}
 
 /** `withBranchScope` ile verilen kapsam (yoksa isteğin seçimi) */
 const scopeOverride = new AsyncLocalStorage<BranchScope>();
@@ -153,6 +201,22 @@ export async function currentBranchScope(): Promise<BranchScope> {
     return lock ?? override;
   }
   return requestBranchScope();
+}
+
+/**
+ * `currentBranchScope` ve seçimin gerçekten okunup okunmadığı: kütük okunamadığı için "Tümü"ye düşen seçim
+ * `okunamadi: true` verir. Aynı istekteki seçimle aynı okumadır (sayfa çiziminde ikisi de `istekSecimiOkumasi`'nın tek
+ * `cache` girdisini paylaşır). `withBranchScope` içinde verilen
+ * kapsam (müdürün kilidiyle) okunmuş sayılır
+ */
+export async function currentBranchScopeDurumu(): Promise<KapsamDurumu> {
+  if (scopeOverride.getStore() !== undefined) return { scope: await currentBranchScope(), okunamadi: false };
+  try {
+    return { scope: await istekSecimiOkumasi(), okunamadi: false };
+  } catch {
+    // İstek dışında (betik, test) seçim gerçekten "Tümü"dür; istekte reddedildiyse kütük okunamamıştır
+    return { scope: await requestBranchScope(), okunamadi: (await istekKabi()) !== null };
+  }
 }
 
 /**

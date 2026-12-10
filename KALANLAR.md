@@ -164,6 +164,21 @@ bildirimini alır, alıcı eşlemesi bozulmaz).
 Testler: `tests/para-kapsami.test.ts` (kaynak taraması ve saf kurallar), `tests/para-kapsami-db.test.ts`,
 `tests/para-kapsami-yok-db.test.ts`; docs/SUBE.md › Tümü ve para birimi.
 
+**Para biçiminin temeli (P5, 9 Ara):** dal `para-bicimi-temel` (`tumu-ana-para`'nın ucundan, sürüm 0.68.1; göç yok;
+itilmedi, PR yok). Hiçbir ekran dönüşmedi; araçlar sonraki işler (P6, P8, P10) için: `paraBicimi(birim)`
+(`src/lib/format.ts`; TRY'de bugünkü `tl`/`money`/`tl2`/`tlUnit`'in kendisi, KES'te "5.260 KES", birim fiyat kesirli,
+tanınmayan birimde "—"), `subeParasi` / `kapsamParasi` (`src/lib/para.ts`), `seciliPara(kapsam?)` (`src/server/para.ts`;
+verilen kapsam okumayla aynı daraltmayı görür, müdürün kilidi dahil) ve istemci için sayfanın sağlayıcısı `SayfaParasi`
+(`src/components/panel/para-sayfasi.tsx`, kanca `useParaBicimi`): sağlayıcı sayfadadır, kabukta değil (Next gezinmede
+düzeni yeniden çizmez; kabuktaki ilk tasarım başka sekmede seçici değişince eski şubede kalıyordu, bağımsız inceleme
+gerçek sunucuda gösterdi, düzeltme `next dev`'de iki sekmeyle doğrulandı). Zil ve asistan tutarı kendi eylemlerinde
+`seciliPara()` ile üretir. Varsayılan yok (sağlayıcısız, okunamadı ya da kütük okunamadığı için "Tümü"ye düşen seçimde
+"—"), değer gelene dek bileşen askıda. İsteğin ve sayfanın şube seçimi kütüğü ve oturumu istekteki çerez kabından okur:
+gerçek sunucuda kütük okuması hiçbir sayfada artmadı, hepsinde azaldı; eylemde para biçimi ilk seçimden sonra okuma
+eklemez. Hazır ekran kuralı taramada (`hazirEkranBulgulari`: tl ailesi, "₺" / " TL" ve Türk lirasına sabit biçim, ör.
+yardımcının `= ANA_PARA_BICIMI` varsayılanı; örnek ağaçla sınanır); ortak yardımcının biçim parametresi zorunlu. Adımlar
+docs/PARA-BICIMI.md. Testler `tests/para-bicimi.test.ts`, `tests/para-bicimi-db.test.ts`.
+
 **KP-10 (9 Ara):** panelde dal `is-turu-ekranlari` (sürüm 0.67.0), `sube-tipi-sihirbazi`'nın (okanberk-dev/lafmaliyet#437)
 üstüne kurulu; yazıldı, incelendi, inceleme düzeltmeleri ve kalan küçük açıklar (yabancı kafede yemek kartı yok, "bu şubede
 kullanılmıyor" düğmeleri, yabancı şubede banka POS kartı, WhatsApp numarası alanı, komut paletinin kayıt araması) kapandı.
