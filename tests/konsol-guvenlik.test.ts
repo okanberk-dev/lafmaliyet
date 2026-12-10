@@ -135,18 +135,18 @@ test("parola onayı: kasa güncellemesinin üç işi, kilit ve oturum işleri re
 
 // ---------------------------------------------------------------- F4, F5
 
-test("oturum denetimi: /yonetim altındaki GET ve HEAD, sunucu eylemi değilse; giriş ve oturum-bitti hariç", () => {
-  assert.equal(konsolOturumYolu("/yonetim", "GET", false), true);
-  assert.equal(konsolOturumYolu("/yonetim/yoneticiler", "HEAD", false), true);
-  assert.equal(konsolOturumYolu("/yonetim/sube/marina", "GET", false), true);
-  assert.equal(konsolOturumYolu("/yonetim", "POST", false), false, "POST eylemin işi");
-  assert.equal(konsolOturumYolu("/yonetim", "GET", true), false, "next-action başlığı");
-  assert.equal(konsolOturumYolu(YONETIM_GIRIS, "GET", false), false);
-  assert.equal(konsolOturumYolu(`${YONETIM_GIRIS}/kod`, "GET", false), false);
-  assert.equal(konsolOturumYolu(YONETIM_OTURUM_BITTI, "GET", false), false);
-  assert.equal(konsolOturumYolu("/yonetimx", "GET", false), false);
-  assert.equal(konsolOturumYolu("/_next/data/x", "GET", false), false);
-  assert.equal(konsolOturumYolu("/icons/a.png", "GET", false), false);
+test("oturum denetimi: /yonetim altındaki GET ve HEAD (next-action başlığı da); giriş ve oturum-bitti hariç", () => {
+  assert.equal(konsolOturumYolu("/yonetim", "GET"), true);
+  assert.equal(konsolOturumYolu("/yonetim/yoneticiler", "HEAD"), true);
+  assert.equal(konsolOturumYolu("/yonetim/sube/marina", "GET"), true);
+  assert.equal(konsolOturumYolu("/yonetim", "POST"), false, "POST eylemin işi");
+  assert.equal(konsolOturumYolu(YONETIM_GIRIS, "GET"), false);
+  assert.equal(konsolOturumYolu(`${YONETIM_GIRIS}/kod`, "GET"), false);
+  assert.equal(konsolOturumYolu(YONETIM_OTURUM_BITTI, "GET"), false);
+  assert.equal(konsolOturumYolu("/yonetimx", "GET"), false);
+  assert.equal(konsolOturumYolu(`${YONETIM_GIRIS}x`, "GET"), true, "giriş yolu parça sınırında");
+  assert.equal(konsolOturumYolu("/_next/data/x", "GET"), false);
+  assert.equal(konsolOturumYolu("/icons/a.png", "GET"), false);
 });
 
 test("proxy konsolda: çerezsiz /yonetim girişe 307; geçersiz çerez oturum-bitti'ye; geçerli imza geçer; yanıt private, no-store", async () => {
@@ -157,6 +157,8 @@ test("proxy konsolda: çerezsiz /yonetim girişe 307; geçersiz çerez oturum-bi
   assert.equal(r.status, 307);
   assert.equal(r.headers.get("location"), `https://${host}${YONETIM_GIRIS}`);
   assert.equal(r.headers.get("cache-control"), "private, no-store");
+  r = await istek("/yonetim/yoneticiler", undefined, { headers: { "next-action": "x" } });
+  assert.equal(r.headers.get("location"), `https://${host}${YONETIM_GIRIS}`, "next-action başlıklı GET de kapıdan geçer");
   r = await istek("/yonetim/lisans", "bozuk");
   assert.equal(r.status, 307);
   assert.equal(r.headers.get("location"), `https://${host}${YONETIM_OTURUM_BITTI}?${await expiredLoginQuery("bozuk")}`);

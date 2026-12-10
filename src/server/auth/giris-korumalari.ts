@@ -125,6 +125,9 @@ const kademeSuresi = sql`(CASE ${oncekiSeri} ${sql.raw(
  * parolayı bilen biri kod denemelerinin sayacını silemesin. Satırın o anki hâline bakılır (bellekteki kilidin
  * refund()'u gibi): sayaç sıfır ve kilit sürüyorsa kilit bu denemeden sonra (bu ya da eşzamanlı bir denemeyle)
  * başlamıştır; kilit kalkar, sayaç 4'te kalır. Kilitliyken yeni deneme sayılmadığı için bu kilit başkası olamaz.
+ * Kademeli kilitte bu kilidin seriye kattığı da geri alınır, önceki seri kalır: önceki kilit varsa kilit alanı
+ * bitmiş bir ana çekilir (NULL seriyi sıfırlardı ve parolayı bilen biri kod denemelerinde kilidi hep 15 dakikada
+ * tutardı), yoksa boşaltılır. SET satırın eski hâlini okur.
  */
 async function refundAttempt(userId: number) {
   const locked = sql`${s.users.failedLogins} = 0 AND ${s.users.lockedUntil} > now()`;
@@ -132,7 +135,8 @@ async function refundAttempt(userId: number) {
     .update(s.users)
     .set({
       failedLogins: sql`CASE WHEN ${s.users.failedLogins} > 0 THEN ${s.users.failedLogins} - 1 WHEN ${locked} THEN ${sql.raw(String(MAX_FAILED - 1))} ELSE 0 END`,
-      lockedUntil: sql`CASE WHEN ${locked} THEN NULL ELSE ${s.users.lockedUntil} END`,
+      lockedUntil: sql`CASE WHEN ${locked} AND ${s.users.lockStreak} > 1 THEN now() - interval '1 minute' WHEN ${locked} THEN NULL ELSE ${s.users.lockedUntil} END`,
+      lockStreak: sql`CASE WHEN ${locked} THEN GREATEST(${s.users.lockStreak} - 1, 0) ELSE ${s.users.lockStreak} END`,
     })
     .where(eq(s.users.id, userId));
 }

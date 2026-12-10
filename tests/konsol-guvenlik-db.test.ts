@@ -172,6 +172,24 @@ describe("Konsol güvenliği: veritabanında", { skip: !SERVER_URL && "KONSOL_GU
     assert.equal(dakika(await kilitle(ids.ana, true)), 15);
   });
 
+  test("kademeli kilit: parolayı bilen biri kod denemeleriyle kademeyi geri saramaz (parolanın kilidi geri verilince seri de geri döner)", async () => {
+    const sureler: number[] = [];
+    for (let tur = 0; tur < 4; tur++) {
+      for (let i = 0; i < korumalar.MAX_FAILED - 1; i++) assert.ok((await korumalar.charge(ids.ana, null, true)).ok, "4 hatalı kod kilitsiz");
+      // Parola adımı: beşinci sayım kilidi başlatır, parola doğru, sayım geri verilir (auth.ts, yonetim-giris.ts, acilis.ts)
+      assert.ok((await korumalar.charge(ids.ana, null, true)).ok);
+      await korumalar.refund(ids.ana, null);
+      const sonra = await user(ids.ana);
+      assert.ok(!sonra.lockedUntil || sonra.lockedUntil <= new Date(), "doğru parolanın sayımı geri verilince kilit kalmaz");
+      // Kod adımı: bir hatalı kod daha
+      const r = await korumalar.charge(ids.ana, null, true);
+      assert.ok(r.ok && r.locked, "kod sayımı kilidi başlatır");
+      sureler.push(dakika(r as { locked: Date }));
+      await bitir(ids.ana);
+    }
+    assert.deepEqual(sureler, [15, 60, 360, 360]);
+  });
+
   test("öteki hesap: kilit hep 15 dakika, seri yazılmaz; işlem geçmişi süreyi söyler", async () => {
     for (let i = 0; i < 3; i++) {
       const r = await kilitle(ids.ali, false);

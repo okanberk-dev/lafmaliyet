@@ -204,15 +204,15 @@ const ACIK_KLASORLER: readonly string[] = [YONETIM_YOLU, "/_next", "/icons", "/b
 
 /**
  * Konsol adresinde proxy'nin oturum çerezine bakacağı istek (F5; src/proxy.ts › konsol): `/yonetim` altındaki sayfa
- * isteği (GET, HEAD), sunucu eylemi değilse (`next-action` başlığı; eylem kendi kapısına bakar ve yönlendirmesi
- * eylemin yanıtıyla gider). Konsolun girişi (`/yonetim/giris*`) ve çerezi silen yol (`/yonetim/oturum-bitti`) hariç:
- * döngü olmasın. Proxy çerez yoksa girişe, imzası ya da süresi geçmeyen çerezde oturum-bitti yoluna gönderir; geçerli
- * imzalı çerezde sayfanın kendi kapısı (requireYonetim: hesap, sürüm, kapatılmış oturum) yine çalışır
+ * isteği (GET, HEAD; `next-action` başlığı taşısa da). Sunucu eylemi POST'tur, kendi kapısına bakar ve yönlendirmesi
+ * eylemin yanıtıyla gider. Konsolun girişi (`/yonetim/giris` ve altı) ve çerezi silen yol (`/yonetim/oturum-bitti`)
+ * hariç: döngü olmasın. Proxy çerez yoksa girişe, imzası ya da süresi geçmeyen çerezde oturum-bitti yoluna gönderir;
+ * geçerli imzalı çerezde sayfanın kendi kapısı (requireYonetim: hesap, sürüm, kapatılmış oturum) yine çalışır
  */
-export function konsolOturumYolu(pathname: string, method: string, eylemMi: boolean): boolean {
-  if (eylemMi || (method !== "GET" && method !== "HEAD")) return false;
+export function konsolOturumYolu(pathname: string, method: string): boolean {
+  if (method !== "GET" && method !== "HEAD") return false;
   if (!altinda(pathname, YONETIM_YOLU)) return false;
-  if (pathname.startsWith(YONETIM_GIRIS) || altinda(pathname, YONETIM_OTURUM_BITTI)) return false;
+  if (altinda(pathname, YONETIM_GIRIS) || altinda(pathname, YONETIM_OTURUM_BITTI)) return false;
   return true;
 }
 

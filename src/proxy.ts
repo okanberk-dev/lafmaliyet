@@ -63,8 +63,8 @@ export async function proxy(request: NextRequest) {
  * (kasa yanlış adrese ayarlanırsa anlaşılır hata), gerisi 404. Panelin oturumuna burada hiç bakılmaz.
  *
  * Konsolun sayfaları (`/yonetim/*`): yanıt hiçbir önbellekte saklanmaz (`private, no-store`; Next'in kabuğu `public`
- * gönderiyordu). Oturumsuz ziyaretçi boş kabuk yerine hemen girişe gider (konsolOturumYolu: GET ve HEAD, sunucu eylemi
- * değil, giriş ve oturum-bitti hariç): çerez yoksa 307 girişe; çerezin imzası, türü ya da süresi (12 saat) geçmiyorsa
+ * gönderiyordu). Oturumsuz ziyaretçi boş kabuk yerine hemen girişe gider (konsolOturumYolu: GET ve HEAD, next-action
+ * başlığıyla da, giriş ve oturum-bitti hariç): çerez yoksa 307 girişe; çerezin imzası, türü ya da süresi (12 saat) geçmiyorsa
  * çerezi silen oturum-bitti yoluna (requireYonetim'in yönlendirmesiyle aynı, çerezin özetiyle). Proxy Node'da çalışır;
  * doğrulayıcı panelin verifySession'ıyla aynı modülden. Hesabın kendisi (etkin mi, sürüm, kapatılmış oturum) veritabanı
  * ister: sayfanın kapısı (requireYonetim) yine çalışır
@@ -79,7 +79,7 @@ async function konsol(request: NextRequest) {
 
 async function konsolYaniti(request: NextRequest, karar: ReturnType<typeof konsolYolu>) {
   if (karar.tur === "gec") {
-    if (!konsolOturumYolu(request.nextUrl.pathname, request.method, request.headers.has("next-action"))) return NextResponse.next();
+    if (!konsolOturumYolu(request.nextUrl.pathname, request.method)) return NextResponse.next();
     const token = request.cookies.get(YONETIM_COOKIE)?.value;
     if (!token) return NextResponse.redirect(new URL(YONETIM_GIRIS, request.url));
     if (!(await verifyYonetim(token))) return NextResponse.redirect(new URL(`${YONETIM_OTURUM_BITTI}?${await expiredLoginQuery(token)}`, request.url));
