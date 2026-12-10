@@ -120,7 +120,7 @@ test("şube kütüğü: sunucu çiziminde bir kez okunur, her çağırana kendi 
   assert.match(src, /const branchesOnce = cache\(/);
   const fn = src.slice(src.indexOf("export async function listBranches("), src.indexOf("export async function getBranch("));
   assert.match(fn, /branchesOnce\(db\)/, "listBranches belleğe bakar");
-  assert.match(fn, /\.map\(\(b\) => \(\{ \.\.\.b \}\)\)/, "satırlar kopyalanır: çağıran değiştirirse öbürü etkilenmez");
+  assert.match(fn, /\.map\(\(b\) => \(\{ \.\.\.b, features: b\.features && \[\.\.\.b\.features\] \}\)\)/, "satırlar ve özellik dizileri kopyalanır: çağıran değiştirirse öbürü etkilenmez");
 });
 
 test("drizzle-orm paketlenmez (serverExternalPackages): node_modules'tan tek kopya", () => {

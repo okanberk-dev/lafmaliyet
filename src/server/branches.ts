@@ -50,10 +50,10 @@ const branchesOnce = cache(async (db: DB): Promise<BranchRow[]> => {
  * veritabanı var. Liste her istekte okunur: üç-dört satırdır, istekler arası önbelleğe alınmaz ki yeni açılan şube her
  * ekranda hemen görünsün. Bir sunucu bileşeni çiziminde bir kez okunur (React cache; Genel bakış'ta yirmiden fazla
  * okuma birdi); eylemde, uçta ve betikte her çağrı yeniden okur (şubeyi açan eylem kendi yazdığını görür). Her çağırana
- * kendi kopyası gider: biri listeyi ya da satırı değiştirse öbürü etkilenmez
+ * kendi kopyası gider (özellik dizisi dahil): biri listeyi, satırı ya da özelliklerini değiştirse öbürü etkilenmez
  */
 export async function listBranches(db: DB = getDb()): Promise<BranchRow[]> {
-  return (await branchesOnce(db)).map((b) => ({ ...b }));
+  return (await branchesOnce(db)).map((b) => ({ ...b, features: b.features && [...b.features] }));
 }
 
 export async function getBranch(db: DB, id: string): Promise<BranchRow | null> {

@@ -6,7 +6,8 @@ import { connection } from "next/server";
  * (next.config.ts › partialPrefetching; ön belleğe alınabilen içerik için). Panelin hiçbir okuması önbellekli değil, o
  * çizim veriyi zaten dışarıda bırakır; ama bu bekleme olmadan sayfanın bütün okumalarını ve hesabını ikinci kez yapıp
  * atıyordu (Genel bakış'ta modelin bir kopyası daha). O çizimde burada durulur; ekranın gördüğü çizim aynı kalır.
- * İstek dışında (betik, test, `after()` içinde) hiçbir şey beklenmez.
+ * İstek dışında (betik, test, `after()` içinde) hiçbir şey beklenmez. Oturum `"use cache: private"` içinden okunmaz:
+ * orada çerez serbesttir ama `connection()` hata verir.
  */
 export function istekAni(): Promise<void> {
   let p: Promise<void>;
