@@ -21,7 +21,7 @@ export default function YoneticilerPage() {
   return (
     <>
       <div className="mb-6">
-        <h1 className="text-xl font-semibold tracking-tight text-ink">Yöneticiler</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">Yöneticiler</h1>
         <p className="mt-1 max-w-[60ch] text-sm leading-6 text-ink-mute">
           Yönetici hesaplarını yalnız asıl yönetici açar ve yönetir. Müdür ve personel hesapları Asil yönetim paneli › Kullanıcılar&apos;da kalır.
         </p>

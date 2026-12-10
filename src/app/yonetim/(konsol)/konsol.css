@@ -1,0 +1,32 @@
+/*
+ * Yönetim konsolu (yonetim.laffogato.net): yalnız konsolun kabuğunun içinde geçerli (layout.tsx data-component). Panelin
+ * kuralı düğmeyi yalnız dokunmatikte 44 px yapar (button.tsx pointer-coarse); konsol tablette, telefonda ve dokunmatik
+ * kasa bilgisayarında da açıldığı için burada her işaretçide en az 44 px. Pencereler (<dialog>) kabuğun içinde çizilir,
+ * onlara da uyar. Paylaşılan bileşenlere ve globals.css'e dokunulmaz.
+ */
+[data-component="yonetim-kabuk"]
+  :is(
+    button,
+    select,
+    textarea,
+    input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"]),
+    a[class*="rounded-full"],
+    [role="radio"],
+    [role="tab"],
+    summary
+  ) {
+  min-height: 2.75rem;
+}
+
+/* Kare simge düğmeleri (size-8, size-9, size-10) genişlikte de 44 px */
+[data-component="yonetim-kabuk"] :is(button, a)[class*="size-8"],
+[data-component="yonetim-kabuk"] :is(button, a)[class*="size-9"],
+[data-component="yonetim-kabuk"] :is(button, a)[class*="size-10"] {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+/* Bağlantıyla gelinen satır (ör. Genel durum › Dikkat isteyenler › şube): yapışkan üst çubuğun altında kalmasın */
+[data-component="yonetim-kabuk"] [id] {
+  scroll-margin-top: 5rem;
+}

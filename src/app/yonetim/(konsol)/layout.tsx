@@ -1,13 +1,17 @@
+import "./konsol.css";
+
 import { ExternalLink, LogOut } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
-import { LafMark } from "@/components/brand";
+import { AsilPosTile } from "@/components/brand";
 import { buttonClass } from "@/components/ui/button";
-import { panelBaglantilari } from "@/lib/yonetim-host";
+import { panelBaglantilari, YONETIM_YOLU } from "@/lib/yonetim-host";
 import { yonetimCikisAction } from "@/server/actions/yonetim-giris";
 import { requireYonetim } from "@/server/auth/dal";
 
+import { GorunumSecimi, KisiMenusu } from "./kabuk";
 import { KonsolSekmeleri, KonsolSekmeleriYedek } from "./sekmeler";
 
 export const metadata: Metadata = {
@@ -16,9 +20,11 @@ export const metadata: Metadata = {
 };
 
 /**
- * Yönetim konsolunun kabuğu (docs/planlar/yonetim-konsolu.md › K-A): panelin kabuğunu (menü, asistan, şube seçici)
- * almaz. Üstte "Yönetim konsolu", kişinin adı, "ladmin'e git" (APP_URL) ve Çıkış; altında üç sekme. Kişi satırı
- * requireYonetim ister; sayfalar da ayrıca ister (layout sayfa geçişinde yeniden koşmaz, ona güvenilmez).
+ * Yönetim konsolunun kabuğu (docs/planlar/yonetim-konsolu.md › K-A, › 10 Aralık 2026): panelin kabuğunu (menü,
+ * asistan, şube seçici) almaz. AsilPOS Pano dili: üstte ince çubuk (AsilPOS işareti, "Yönetim konsolu"; sağda kişi,
+ * görünüm, "Asil yönetim paneline git" ve Çıkış), geniş ekranda solda bölümlerin rayı; 1024 px altında üst şerit, kişi
+ * menüsü ve altta sekme çubuğu. Kişi satırı requireYonetim ister; sayfalar da ayrıca ister (layout sayfa geçişinde
+ * yeniden koşmaz, ona güvenilmez).
  */
 export default function KonsolLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -29,49 +35,81 @@ export default function KonsolLayout({ children }: { children: React.ReactNode }
       >
         İçeriğe geç
       </a>
-      <header className="border-b border-line bg-panel pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex w-full max-w-[1100px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 pt-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <LafMark className="h-7 shrink-0" title="L'Affogato" />
-            <p className="truncate text-[15px] font-semibold tracking-tight text-ink">Yönetim konsolu</p>
-          </div>
-          <Suspense fallback={<div aria-hidden className="h-8 w-40 animate-pulse rounded-lg bg-surface" />}>
+      <header className="sticky top-0 z-40 border-b border-card-line bg-sidebar pt-[env(safe-area-inset-top)]">
+        <div className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6 lg:px-5">
+          <Link
+            href={YONETIM_YOLU}
+            className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none"
+          >
+            <AsilPosTile className="size-8" />
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-[15px] font-semibold tracking-tight text-ink">Yönetim konsolu</span>
+              <span className="block truncate text-[11px] font-medium text-ink-mute max-sm:hidden">AsilPOS</span>
+            </span>
+          </Link>
+          <Suspense fallback={<div aria-hidden className="h-9 w-16 animate-pulse rounded-full bg-sunken lg:w-96" />}>
             <Kisi />
           </Suspense>
         </div>
-        <div className="mx-auto w-full max-w-[1100px] px-4 sm:px-6">
-          {/* Dinamik yolda (/yonetim/sube/[id]) usePathname ön çizimde bilinmez: Suspense olmadan derleme durur */}
-          <Suspense fallback={<KonsolSekmeleriYedek />}>
-            <KonsolSekmeleri />
-          </Suspense>
-        </div>
       </header>
-      <main id="icerik" tabIndex={-1} className="mx-auto w-full max-w-[1100px] min-w-0 px-4 py-6 outline-none sm:px-6 lg:py-8">
-        {children}
-      </main>
+      <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <aside className="lg:min-h-[calc(100dvh-3.5rem)] lg:border-r lg:border-card-line lg:bg-sidebar">
+          <div className="lg:sticky lg:top-14 lg:max-h-[calc(100dvh-3.5rem)] lg:overflow-y-auto">
+            {/* Dinamik yolda (/yonetim/sube/[id]) usePathname ön çizimde bilinmez: Suspense olmadan derleme durur */}
+            <Suspense fallback={<KonsolSekmeleriYedek />}>
+              <KonsolSekmeleri />
+            </Suspense>
+          </div>
+        </aside>
+        <main
+          id="icerik"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[1120px] min-w-0 px-4 pt-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none sm:px-6 lg:px-8 lg:pt-8 lg:pb-12"
+        >
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
 
-/** Kişinin adı, ladmin bağlantısı ve konsoldan çıkış (yalnız konsol çerezi silinir) */
+/**
+ * Kişinin adı, görünüm, panele bağlantı ve konsoldan çıkış (yalnız konsol çerezi silinir). Geniş ekranda üst çubukta
+ * yan yana; dar ekranda adın baş harfleri bir menü açar, içinde aynı bağlantı ve aynı Çıkış formu
+ */
 async function Kisi() {
   const me = await requireYonetim();
   const ladmin = panelBaglantilari().ladmin;
+  const panelBaglantisi = (genis: boolean) => (
+    <a href={ladmin} className={buttonClass("ghost", "sm", genis ? undefined : "w-full justify-start")}>
+      <ExternalLink className="size-3.5" aria-hidden />
+      Asil yönetim paneline git
+    </a>
+  );
+  const cikis = (genis: boolean) => (
+    <form action={yonetimCikisAction}>
+      <button type="submit" className={buttonClass("secondary", "sm", genis ? undefined : "w-full")}>
+        <LogOut className="size-3.5" aria-hidden />
+        Çıkış
+      </button>
+    </form>
+  );
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-      <span className="max-w-[12rem] truncate text-[13px] text-ink-mute" title={me.email}>
-        {me.name}
-      </span>
-      <a href={ladmin} className={buttonClass("ghost", "sm")}>
-        <ExternalLink className="size-3.5" aria-hidden />
-        Asil yönetim paneline git
-      </a>
-      <form action={yonetimCikisAction}>
-        <button type="submit" className={buttonClass("secondary", "sm")}>
-          <LogOut className="size-3.5" aria-hidden />
-          Çıkış
-        </button>
-      </form>
-    </div>
+    <>
+      <div className="hidden min-w-0 items-center gap-2 lg:flex">
+        <span className="max-w-[14rem] truncate text-[13px] text-ink-mute" title={me.email}>
+          {me.name}
+        </span>
+        <GorunumSecimi kisa />
+        {panelBaglantisi(true)}
+        {cikis(true)}
+      </div>
+      <div className="lg:hidden">
+        <KisiMenusu ad={me.name} email={me.email}>
+          {panelBaglantisi(false)}
+          {cikis(false)}
+        </KisiMenusu>
+      </div>
+    </>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Pin, PinOff, RefreshCw } from "lucide-react";
+import { Pin, PinOff, RefreshCw, Wifi, WifiOff } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -62,10 +62,10 @@ function Satir({ s, enYeni, surumler }: { s: KasaSatiri; enYeni: KasaListesi["en
   }
 
   return (
-    <li className="flex flex-col gap-2 px-5 py-3.5">
+    <li className="flex flex-col gap-2 rounded-2xl bg-panel px-4 py-3.5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-ink">{etiket}</p>
+          <p className="truncate text-sm font-semibold text-ink">{etiket}</p>
           <p className="text-[13px] text-ink-mute">
             Sürüm {surumAdi(k)}
             {k.gunAcik === true ? " · gün açık" : k.gunAcik === false ? " · gün kapalı" : ""}
@@ -74,7 +74,17 @@ function Satir({ s, enYeni, surumler }: { s: KasaSatiri; enYeni: KasaListesi["en
           </p>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {k.online ? <Badge tone="green">Çevrimiçi</Badge> : <Badge tone="gray">Çevrimdışı</Badge>}
+          {k.online ? (
+            <Badge tone="green">
+              <Wifi className="size-3.5" aria-hidden="true" />
+              Çevrimiçi
+            </Badge>
+          ) : (
+            <Badge tone="gray">
+              <WifiOff className="size-3.5" aria-hidden="true" />
+              Çevrimdışı
+            </Badge>
+          )}
           {k.sabit ? <Badge tone="amber">Sabit: {surumAdi(k.sabit)}</Badge> : geride(k, enYeni) ? <Badge tone="blue">Yeni sürüm: {enYeni!.version}</Badge> : enYeni ? <Badge tone="gray">Güncel</Badge> : null}
           {k.istekBekliyor ? <Badge tone="blue">Güncelleme istendi</Badge> : null}
           {!aktif ? <Badge tone="gray">Lisans {k.lisans?.message || "aktif değil"}</Badge> : null}
@@ -99,12 +109,12 @@ function Satir({ s, enYeni, surumler }: { s: KasaSatiri; enYeni: KasaListesi["en
               <PinOff className="size-3.5" aria-hidden /> Sabitlemeyi kaldır
             </Button>
           ) : (
-            <Button size="sm" onClick={() => setSoru("guncelle")} disabled={bekliyor} className="max-sm:flex-1">
+            <Button size="sm" variant="secondary" onClick={() => setSoru("guncelle")} disabled={bekliyor} className="max-sm:flex-1">
               <RefreshCw className="size-3.5" aria-hidden /> Şimdi güncelle
             </Button>
           )}
           {secenekler.length ? (
-            <Button size="sm" variant="secondary" onClick={() => setSoru("sabitle")} disabled={bekliyor} className="max-sm:flex-1">
+            <Button size="sm" variant="ghost" onClick={() => setSoru("sabitle")} disabled={bekliyor} className="max-sm:flex-1">
               <Pin className="size-3.5" aria-hidden /> Sürümü sabitle…
             </Button>
           ) : null}
@@ -190,7 +200,7 @@ function Satir({ s, enYeni, surumler }: { s: KasaSatiri; enYeni: KasaListesi["en
 
 export function KasaGuncellemeListesi({ satirlar, enYeni, surumler }: { satirlar: KasaSatiri[]; enYeni: KasaListesi["enYeni"]; surumler: KanalSurumu[] }) {
   return (
-    <ul className="divide-y divide-line border-t border-line">
+    <ul className="flex flex-col gap-2 px-3 pb-3">
       {satirlar.map((s) => (
         <Satir key={s.kurulum.id} s={s} enYeni={enYeni} surumler={surumler} />
       ))}

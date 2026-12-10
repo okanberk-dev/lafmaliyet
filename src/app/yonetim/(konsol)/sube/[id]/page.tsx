@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarClock, Store } from "lucide-react";
+import { ArrowLeft, CalendarClock, CircleCheck, CircleDashed, Clock3, Store, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -11,11 +11,11 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { canliBaslik } from "@/lib/asilpos/kasa-acilis";
-import { kasaDurumMetni } from "@/lib/asilpos/kasa-durumu";
+import { kasaDurumMetni, type KasaDurumu } from "@/lib/asilpos/kasa-durumu";
 import { BRANCH_ID_PATTERN, BRANCH_KIND_LABEL, BRANCH_POS_SOURCE_LABEL, type BranchRow } from "@/lib/branches";
 import { PARA_BIRIMI_ADI } from "@/lib/sube-sihirbazi";
 import { IS_TURU_BILGISI, isSektor, isTuruOf, SAHIPLIK_ADI, SEKTOR_BILGISI, SUBE_DILI_ADI, isSubeDili, paraBirimiOf, ulkeOf } from "@/lib/sube-tipi";
-import { YONETIM_YOLU } from "@/lib/yonetim-host";
+import { KONSOL_SUBELER_YOLU } from "@/lib/yonetim-host";
 import { requireYonetim } from "@/server/auth/dal";
 import { subeIslemVerisi, type SubeIslemVerisi } from "@/server/sube-islemleri";
 
@@ -29,13 +29,14 @@ export const metadata: Metadata = { title: "Şube işlemleri" };
  * anahtarı silme, şubeyi silme. Var olan sunucu eylemleri (updateBranch, saveAsilposSwitchDay, saveAsilposSecret,
  * deleteBranch; requireAnaAdmin yalnız konsol oturumunu kabul eder) ve ladmin'le ortak bileşenler
  * (src/components/sube-islemleri). Her yıkıcı işlem onaylı, kasa anahtarı parolayla; son günlerde kasadan gün sonu gelen
- * şubede (canlı) sayfanın başında ve pencerelerde kırmızı uyarı. Sayfa requireYonetim ister
+ * şubede (canlı) sayfanın başında ve pencerelerde kırmızı uyarı. Geniş ekranda iki sütun (ayarlar solda, şube tipi
+ * sağda); kapatma ve silme sayfanın sonunda ayrı bölümde. Sayfa requireYonetim ister
  */
 export default function SubeIslemleriPage({ params }: PageProps<"/yonetim/sube/[id]">) {
   return (
     <>
       <div className="mb-4">
-        <ButtonLink href={YONETIM_YOLU} variant="ghost" size="sm">
+        <ButtonLink href={KONSOL_SUBELER_YOLU} variant="ghost" size="sm" className="-ml-3.5">
           <ArrowLeft className="size-3.5" aria-hidden /> Şubeler ve kasalar
         </ButtonLink>
       </div>
@@ -54,43 +55,70 @@ async function Icerik({ params }: { params: PageProps<"/yonetim/sube/[id]">["par
   if (!v) notFound();
   const { branch } = v;
   const canli = v.canli ? canliBaslik(branch.name) : null;
+  const KasaSimgesi = v.kasa ? KASA_SIMGESI[v.kasa.durum] : null;
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-4">
+    <div className="flex flex-col gap-5">
       <div>
-        <h1 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xl font-semibold tracking-tight text-ink">
+        <h1 className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-2xl font-semibold tracking-tight text-ink">
           {branch.name}
           {branch.active ? null : <Badge tone="amber">Kapalı</Badge>}
         </h1>
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-mute">
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-ink-mute">
           <code className="text-[13px]">{branch.id}</code>
-          <span>· {BRANCH_KIND_LABEL[branch.kind]}</span>
-          <span>· Kasa programı: {BRANCH_POS_SOURCE_LABEL[branch.posSource]}</span>
-          {v.kasa ? <span>· {kasaDurumMetni(v.kasa)}</span> : null}
+          <Badge tone="gray">{BRANCH_KIND_LABEL[branch.kind]}</Badge>
+          <Badge tone="gray">Kasa programı: {BRANCH_POS_SOURCE_LABEL[branch.posSource]}</Badge>
+          {v.kasa && KasaSimgesi ? (
+            <Badge tone={KASA_TONU[v.kasa.durum]} className="max-w-full whitespace-normal">
+              <KasaSimgesi className="size-3.5 shrink-0" aria-hidden="true" />
+              {kasaDurumMetni(v.kasa)}
+            </Badge>
+          ) : null}
         </p>
       </div>
       {canli ? <Notice tone="bad" title={canli} text="Kapatma, silme, kasa programı ve kasa anahtarı değişikliği bugünkü kasayı durdurabilir." /> : null}
-      <SubeTipiKarti branch={branch} sahip={v.sahip} />
-      <DurumKarti branch={branch} rows={v.rows} canli={canli} />
-      <KasaProgramiKarti key={`${branch.kind}:${branch.posSource}`} branch={branch} rows={v.rows} canli={canli} />
-      {v.gecis ? (
-        <Card id="gecis-gunu">
-          <CardHeader icon={<CalendarClock />} title="AsilPOS'a geçiş günü" description="Bu günden itibaren şubenin gün sonu AsilPOS'tan sayılır. Kapalı dönemi etkileyen değişiklik yazılmaz." />
-          <div className="px-5 pb-5">
-            <AsilposSwitchDayForm branchId={branch.id} {...v.gecis} />
-          </div>
-        </Card>
-      ) : branch.kind === "fiziksel" ? (
-        <Notice tone="neutral" size="sm" title="Geçiş günü yalnız kasa programı AsilPOS olan şubede seçilir." />
-      ) : null}
-      {v.asilpos ? (
-        <AsilposBranchCard data={v.asilpos} yer="konsol" canli={canli} />
-      ) : v.eskiAnahtar ? (
-        <AsilposOldSecretCard branchId={branch.id} yer="konsol" />
-      ) : null}
-      <SilKarti branch={branch} silinemez={v.silinemez} canli={canli} />
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+        {/* Şube tipi (salt okunur): dar ekranda önce, geniş ekranda sağ sütunda */}
+        <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-20 lg:order-last">
+          <SubeTipiKarti branch={branch} sahip={v.sahip} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-5">
+          <KasaProgramiKarti key={`${branch.kind}:${branch.posSource}`} branch={branch} rows={v.rows} canli={canli} />
+          {v.gecis ? (
+            <Card id="gecis-gunu">
+              <CardHeader icon={<CalendarClock />} title="AsilPOS'a geçiş günü" description="Bu günden itibaren şubenin gün sonu AsilPOS'tan sayılır. Kapalı dönemi etkileyen değişiklik yazılmaz." />
+              <div className="px-5 pb-5">
+                <AsilposSwitchDayForm branchId={branch.id} {...v.gecis} />
+              </div>
+            </Card>
+          ) : branch.kind === "fiziksel" ? (
+            <Notice tone="neutral" size="sm" title="Geçiş günü yalnız kasa programı AsilPOS olan şubede seçilir." />
+          ) : null}
+          {v.asilpos ? (
+            <AsilposBranchCard data={v.asilpos} yer="konsol" canli={canli} />
+          ) : v.eskiAnahtar ? (
+            <AsilposOldSecretCard branchId={branch.id} yer="konsol" />
+          ) : null}
+        </div>
+      </div>
+      {/* Kapatma ve silme ayrı bölümde, sayfanın sonunda: ikisi de onay ister (canlı şubede pencerede kırmızı uyarı) */}
+      <section aria-labelledby="kapatma-silme" className="mt-3 flex flex-col gap-3 border-t border-line pt-6">
+        <div>
+          <h2 id="kapatma-silme" className="text-base font-semibold tracking-tight text-ink">
+            Kapatma ve silme
+          </h2>
+          <p className="mt-0.5 text-[13px] text-ink-mute">Kasayı durdurabilecek işlemler. Her biri onay ister.</p>
+        </div>
+        <div className="grid gap-5 md:grid-cols-2">
+          <DurumKarti branch={branch} rows={v.rows} canli={canli} />
+          <SilKarti branch={branch} silinemez={v.silinemez} canli={canli} />
+        </div>
+      </section>
     </div>
   );
 }
+
+const KASA_TONU: Record<KasaDurumu["durum"], "green" | "blue" | "gray"> = { kurulu: "green", bekliyor: "blue", yok: "gray" };
+const KASA_SIMGESI: Record<KasaDurumu["durum"], LucideIcon> = { kurulu: CircleCheck, bekliyor: Clock3, yok: CircleDashed };
 
 /**
  * Şube tipi (KP-2; salt okunur): ülke, para birimi, iş türü, sektör, dil, sahiplik; franchise şubede sahibin adı ve
@@ -119,9 +147,12 @@ function SubeTipiKarti({ branch, sahip }: { branch: BranchRow; sahip: SubeIslemV
   return (
     <Card id="sube-tipi">
       <CardHeader icon={<Store />} title="Şube tipi" description="Şube açılırken seçildi. Ülke, para birimi ve iş türü ilk satıştan sonra değişmez." />
-      <dl className="grid gap-x-6 border-t border-line px-5 py-4 text-sm sm:grid-cols-2">
+      <dl className="grid gap-x-6 border-t border-line px-5 py-3 text-sm sm:grid-cols-2 lg:grid-cols-1">
         {satirlar.map(([k, val]) => (
-          <div key={k} className="flex items-baseline justify-between gap-3 border-b border-line py-2 last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0">
+          <div
+            key={k}
+            className="flex min-h-11 items-center justify-between gap-3 border-b border-line py-2 last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0 lg:[&:nth-last-child(2)]:border-b"
+          >
             <dt className="text-ink-mute">{k}</dt>
             <dd className="min-w-0 text-right font-medium wrap-anywhere text-ink">{val}</dd>
           </div>

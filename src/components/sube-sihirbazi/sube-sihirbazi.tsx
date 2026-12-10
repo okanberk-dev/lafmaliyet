@@ -63,7 +63,7 @@ import {
   type Ulke,
 } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
-import { YONETIM_YOLU } from "@/lib/yonetim-host";
+import { KONSOL_SUBELER_YOLU } from "@/lib/yonetim-host";
 import type { KurulumSonucu } from "@/server/actions/branches";
 import type { ActionResult } from "@/server/actions/util";
 
@@ -164,7 +164,7 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
           setAcildi(true);
           toast.success(`${girdi.name} açıldı`);
           if (r.data.kurulum) setSonuc({ id: r.data.id, kurulum: r.data.kurulum });
-          else router.push(YONETIM_YOLU);
+          else router.push(KONSOL_SUBELER_YOLU);
         } finally {
           gonderiyor.current = false;
         }
@@ -473,7 +473,7 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
           {wizard.first ? (
-            <ButtonLink href={YONETIM_YOLU} variant="ghost" className="max-sm:h-11">
+            <ButtonLink href={KONSOL_SUBELER_YOLU} variant="ghost" className="max-sm:h-11">
               Vazgeç
             </ButtonLink>
           ) : (
@@ -501,7 +501,7 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
           girisHesabi={girisHesabi}
           onClose={() => {
             setSonuc(null);
-            router.push(YONETIM_YOLU);
+            router.push(KONSOL_SUBELER_YOLU);
           }}
         />
       ) : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Gauge, KeyRound, ShieldCheck, Store, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -7,38 +8,81 @@ import { cn } from "@/lib/utils";
 import { KONSOL_SEKMELERI, sekmeAcik } from "@/lib/yonetim-host";
 
 /**
- * Konsolun üç sekmesi (şubenin işlem sayfasında Şubeler ve kasalar seçili); telefonda sığmazsa yatay kayar (sayfa
- * taşmaz). Kabuk bunu Suspense içinde çizer: /yonetim/sube/[id] dinamik yolunda usePathname ön çizimde bilinmez (Next 16
- * cacheComponents; node_modules/next/dist/docs › use-pathname), o sırada seçimsiz aynı sekmeler görünür
+ * Konsolun bölümleri: geniş ekranda (1024 px ve üstü) sol ray, dar ekranda altta sekme çubuğu. Ray AsilPOS Pano'nun
+ * rayı: seçili bölümün zemini yok, simgesi turuncu, adı kalın mürekkep; alt çubukta seçili bölümün simgesi mürekkep
+ * hapta. Seçim aria-current ile de söylenir (renk tek başına anlam taşımaz). Şubenin işlem sayfasında ve şube açma
+ * sihirbazında Şubeler ve kasalar seçili. Kabuk bunu Suspense içinde çizer: /yonetim/sube/[id] dinamik yolunda
+ * usePathname ön çizimde bilinmez (Next 16 cacheComponents; node_modules/next/dist/docs › use-pathname), o sırada
+ * seçimsiz aynı liste görünür
  */
 export function KonsolSekmeleri() {
   return <SekmeListesi yol={usePathname()} />;
 }
 
-/** Ön çizimin yedeği: aynı sekmeler, seçili sekme yok */
+/** Ön çizimin yedeği: aynı bölümler, seçili bölüm yok */
 export function KonsolSekmeleriYedek() {
   return <SekmeListesi yol={null} />;
 }
 
+const SIMGE: Record<(typeof KONSOL_SEKMELERI)[number]["href"], LucideIcon> = {
+  "/yonetim": Gauge,
+  "/yonetim/subeler": Store,
+  "/yonetim/yoneticiler": ShieldCheck,
+  "/yonetim/lisans": KeyRound,
+};
+
 function SekmeListesi({ yol }: { yol: string | null }) {
   return (
-    <nav aria-label="Konsol bölümleri" className="-mb-px flex gap-1 overflow-x-auto pt-2 [scrollbar-width:none]">
-      {KONSOL_SEKMELERI.map((s) => {
-        const acik = yol !== null && sekmeAcik(s.href, yol);
-        return (
-          <Link
-            key={s.href}
-            href={s.href}
-            aria-current={acik ? "page" : undefined}
-            className={cn(
-              "inline-flex min-h-11 shrink-0 items-center border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors",
-              acik ? "border-ink text-ink" : "border-transparent text-ink-mute hover:text-ink",
-            )}
-          >
-            {s.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <>
+      <nav aria-label="Konsol bölümleri" className="hidden flex-col gap-0.5 p-3 lg:flex">
+        <p className="px-3 pt-1 pb-2 text-[11px] font-semibold tracking-[0.08em] text-ink-mute uppercase">Konsol</p>
+        {KONSOL_SEKMELERI.map((s) => {
+          const acik = yol !== null && sekmeAcik(s.href, yol);
+          const Simge = SIMGE[s.href];
+          return (
+            <Link
+              key={s.href}
+              href={s.href}
+              aria-current={acik ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
+                acik ? "font-semibold text-ink" : "font-medium text-ink-mute hover:bg-sunken hover:text-ink",
+              )}
+            >
+              <Simge className={cn("size-[18px] shrink-0", acik ? "text-accent" : "text-ink-mute")} strokeWidth={acik ? 2 : 1.75} aria-hidden="true" />
+              <span className="truncate">{s.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+      <nav
+        aria-label="Konsol bölümleri"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-card-line bg-sidebar px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:hidden"
+      >
+        {KONSOL_SEKMELERI.map((s) => {
+          const acik = yol !== null && sekmeAcik(s.href, yol);
+          const Simge = SIMGE[s.href];
+          return (
+            <Link
+              key={s.href}
+              href={s.href}
+              aria-current={acik ? "page" : undefined}
+              aria-label={s.label}
+              className={cn(
+                "flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] leading-4 transition-colors focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none",
+                acik ? "font-semibold text-ink" : "font-medium text-ink-mute hover:text-ink",
+              )}
+            >
+              <span className={cn("flex h-7 w-12 items-center justify-center rounded-full", acik ? "bg-ink text-on-solid" : "")}>
+                <Simge className="size-[18px]" strokeWidth={acik ? 2 : 1.75} aria-hidden="true" />
+              </span>
+              <span className="max-w-full truncate" aria-hidden="true">
+                {s.kisa}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+    </>
   );
 }

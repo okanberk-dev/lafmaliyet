@@ -23,7 +23,7 @@ import {
   type BranchRow,
 } from "@/lib/branches";
 import { POS_OFF_CONFIRM_PREFIX } from "@/lib/pos/tills";
-import { YONETIM_YOLU } from "@/lib/yonetim-host";
+import { KONSOL_SUBELER_YOLU } from "@/lib/yonetim-host";
 import { deleteBranch, updateBranch } from "@/server/actions/branches";
 
 /*
@@ -65,7 +65,9 @@ export function DurumKarti({ branch, rows, canli }: { branch: BranchRow; rows: B
         description={kapat ? "Şube açık: seçicide, listelerde ve toplamlarda görünür." : "Şube kapalı: seçicide ve toplamlarda görünmez, kayıtları durur."}
       />
       <div className="space-y-2 px-5 pb-5">
-        <Button variant={kapat ? "danger" : "primary"} onClick={() => setSoru(true)} disabled={bekliyor || !!hata} className="max-sm:w-full">
+        {/* Kapatma geri alınabilir (yeniden açılır): kırmızı dolgu yalnız silmede; onay penceresi kırmızı */}
+        <Button variant={kapat ? "secondary" : "primary"} onClick={() => setSoru(true)} disabled={bekliyor || !!hata} className="max-sm:w-full">
+          <Power className="size-4" aria-hidden="true" />
           {kapat ? "Şubeyi kapat" : "Şubeyi yeniden aç"}
         </Button>
         {hata ? <p className="text-[13px] text-ink-mute">{hata}</p> : null}
@@ -213,7 +215,7 @@ export function SilKarti({ branch, silinemez, canli }: { branch: BranchRow; sili
       if (!r.ok) return void toast.error(r.error);
       setSoru(false);
       toast.success(`${branch.name} silindi`);
-      router.push(YONETIM_YOLU);
+      router.push(KONSOL_SUBELER_YOLU);
     });
   }
 

@@ -125,11 +125,21 @@ export function panelBaglantilari(env: Env = process.env) {
 /** Konsol › Yöneticiler (yönetici hesapları yalnız asıl yöneticinin; docs/ROLLER.md › Yönetici hesapları) */
 export const KONSOL_YONETICILER_YOLU = `${YONETIM_YOLU}/yoneticiler`;
 
-/** Konsolun sekmeleri (kabuk: src/app/yonetim/(konsol)/layout.tsx) */
+/** Konsol › Şubeler ve kasalar (şube listesi, kasa kurulumu, ilk personel, serbest bırakma, Hızlı ekle) */
+export const KONSOL_SUBELER_YOLU = `${YONETIM_YOLU}/subeler`;
+
+/** Konsol › Lisans ve güncelleme (AsilPOS Merkez, şubelerin kasası, kasaların güncellemesi) */
+export const KONSOL_LISANS_YOLU = `${YONETIM_YOLU}/lisans`;
+
+/**
+ * Konsolun bölümleri (kabuk: src/app/yonetim/(konsol)/layout.tsx; geniş ekranda sol ray, telefonda alt sekme çubuğu):
+ * Genel durum konsolun girişi (/yonetim). `kisa` alt sekme çubuğunun dar ekrandaki adı
+ */
 export const KONSOL_SEKMELERI = [
-  { href: YONETIM_YOLU, label: "Şubeler ve kasalar" },
-  { href: KONSOL_YONETICILER_YOLU, label: "Yöneticiler" },
-  { href: `${YONETIM_YOLU}/lisans`, label: "Lisans ve güncelleme" },
+  { href: YONETIM_YOLU, label: "Genel durum", kisa: "Genel" },
+  { href: KONSOL_SUBELER_YOLU, label: "Şubeler ve kasalar", kisa: "Şubeler" },
+  { href: KONSOL_YONETICILER_YOLU, label: "Yöneticiler", kisa: "Yöneticiler" },
+  { href: KONSOL_LISANS_YOLU, label: "Lisans ve güncelleme", kisa: "Lisans" },
 ] as const;
 
 /** Bir şubenin konsoldaki işlem sayfası (Şubeler ve kasalar › şube): kapatma, silme, tür, kasa programı, geçiş günü, anahtar */
@@ -142,10 +152,13 @@ export const konsolSubeYolu = (id: string) => `${KONSOL_SUBE_YOLU}/${encodeURICo
  */
 export const KONSOL_YENI_SUBE_YOLU = `${YONETIM_YOLU}/yeni-sube`;
 
-/** Sekme bu yolda seçili mi: Şubeler ve kasalar şubenin işlem sayfasında ve şube açma sihirbazında da seçili kalır */
+/**
+ * Bölüm bu yolda seçili mi: Genel durum yalnız kendi adresinde; Şubeler ve kasalar şubenin işlem sayfasında ve şube
+ * açma sihirbazında da seçili kalır
+ */
 export function sekmeAcik(href: string, yol: string): boolean {
   if (yol === href) return true;
-  return href === YONETIM_YOLU && (altinda(yol, KONSOL_SUBE_YOLU) || altinda(yol, KONSOL_YENI_SUBE_YOLU));
+  return href === KONSOL_SUBELER_YOLU && (altinda(yol, KONSOL_SUBE_YOLU) || altinda(yol, KONSOL_YENI_SUBE_YOLU));
 }
 
 /** Lisans ve güncelleme sekmesinin sabit açıklaması */

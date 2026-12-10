@@ -1,4 +1,4 @@
-import { ExternalLink, KeyRound, MonitorDown } from "lucide-react";
+import { CircleCheck, CircleDashed, Clock3, ExternalLink, KeyRound, MonitorCheck, MonitorDown, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -21,6 +21,8 @@ import { KasaGuncellemeListesi, type KasaSatiri } from "./kasa-guncelleme";
 export const metadata: Metadata = { title: "Lisans ve güncelleme" };
 
 const DURUM_TONU: Record<KasaDurumu["durum"], "green" | "blue" | "gray"> = { kurulu: "green", bekliyor: "blue", yok: "gray" };
+/** Hapın simgesi: renk tek başına anlam taşımaz */
+const DURUM_SIMGESI: Record<KasaDurumu["durum"], LucideIcon> = { kurulu: CircleCheck, bekliyor: Clock3, yok: CircleDashed };
 
 /**
  * Konsol › Lisans ve güncelleme (docs/planlar/yonetim-konsolu.md › K-A): Merkez'e bağlantı ve kısa açıklama, şubelerin
@@ -32,7 +34,7 @@ export default function LisansPage() {
   return (
     <>
       <div className="mb-6">
-        <h1 className="text-xl font-semibold tracking-tight text-ink">Lisans ve güncelleme</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">Lisans ve güncelleme</h1>
         <p className="mt-1 max-w-[60ch] text-sm leading-6 text-ink-mute">{LISANS_ACIKLAMA}</p>
       </div>
       <Suspense fallback={<PageSkeleton rows={2} />}>
@@ -72,27 +74,31 @@ async function Icerik() {
         />
       </Card>
       <Card>
-        <CardHeader title="Şubelerin kasası" description="Salt okunur özet. Kurulum ve serbest bırakma Şubeler ve kasalar sekmesinde." />
+        <CardHeader icon={<MonitorCheck />} title="Şubelerin kasası" description="Salt okunur özet. Kurulum ve serbest bırakma Şubeler ve kasalar bölümünde." />
         {subeler.length ? (
-          <ul className="divide-y divide-line border-t border-line">
+          <ul className="flex flex-col gap-2 px-3 pb-3">
             {subeler.map((b) => {
               const d = durum[b.id] ?? { durum: "yok" };
+              const Simge = DURUM_SIMGESI[d.durum];
               return (
-                <li key={b.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-5 py-3">
+                <li key={b.id} className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-2xl bg-panel px-4 py-3">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-ink">
+                    <p className="truncate text-sm font-semibold text-ink">
                       {b.name}
                       {b.active ? null : <span className="ml-2 text-[13px] font-normal text-ink-mute">(kapalı)</span>}
                     </p>
                     <p className="text-[13px] text-ink-mute">{kasaDurumMetni(d)}</p>
                   </div>
-                  <Badge tone={DURUM_TONU[d.durum]}>{d.durum === "kurulu" ? "Kurulu" : d.durum === "bekliyor" ? "Bekliyor" : "Yok"}</Badge>
+                  <Badge tone={DURUM_TONU[d.durum]}>
+                    <Simge className="size-3.5" aria-hidden="true" />
+                    {d.durum === "kurulu" ? "Kurulu" : d.durum === "bekliyor" ? "Bekliyor" : "Yok"}
+                  </Badge>
                 </li>
               );
             })}
           </ul>
         ) : (
-          <EmptyState title="Henüz fiziksel şube yok" />
+          <EmptyState title="Henüz fiziksel şube yok" description="Şubeler ve kasalar bölümünde Yeni şube ile açın." />
         )}
       </Card>
     </div>
@@ -140,7 +146,11 @@ async function KasaGuncellemeleri() {
     <Card>
       {baslik}
       {r.liste.enYeni ? <p className="px-5 pb-3 text-[13px] text-ink-mute">Kanalın son sürümü: {r.liste.enYeni.version}</p> : null}
-      {satirlar.length ? <KasaGuncellemeListesi satirlar={satirlar} enYeni={r.liste.enYeni} surumler={r.liste.surumler} /> : <EmptyState title="AsilPOS Merkez'de kayıtlı kasa yok" />}
+      {satirlar.length ? (
+        <KasaGuncellemeListesi satirlar={satirlar} enYeni={r.liste.enYeni} surumler={r.liste.surumler} />
+      ) : (
+        <EmptyState title="AsilPOS Merkez'de kayıtlı kasa yok" description="Kasa ilk kez bağlanınca burada görünür; kurulum Şubeler ve kasalar bölümünden." />
+      )}
     </Card>
   );
 }
