@@ -1,0 +1,1839 @@
+[
+ {
+  "ay": "2026-07",
+  "ciro": 173587,
+  "netCiro": 157806.36363636362,
+  "toplamNetCiro": 157806.36363636362,
+  "hizmetCirosu": 0,
+  "gider": 438556.86327375076,
+  "malMaliyeti": 154284.53,
+  "alinan": 154284.53,
+  "kar": -280750.4996373871,
+  "bolumler": {
+   "personel": 86322.44781783682,
+   "faturalar": 12983.870967741936,
+   "kira": 118957.48387096774,
+   "genel": 62293.76881720431,
+   "komisyon": 3714.7618
+  },
+  "subeKirilimi": {
+   "tuzla": 61667.93168880455
+  },
+  "isletmeGeneli": {
+   "toplam": 218889.63978494622,
+   "parcalar": [
+    {
+     "key": "fixed:1",
+     "label": "Kira",
+     "amount": 118709.67741935483
+    },
+    {
+     "key": "fixed:2",
+     "label": "Personel yemeği",
+     "amount": 7590
+    },
+    {
+     "key": "fixed:3",
+     "label": "Part-time çalışan",
+     "amount": 9645.161290322581
+    },
+    {
+     "key": "fixed:4",
+     "label": "Instagram reklamı",
+     "amount": 22258.064516129034
+    },
+    {
+     "key": "fixed:5",
+     "label": "Influencer",
+     "amount": 37096.77419354839
+    },
+    {
+     "key": "fixed:6",
+     "label": "Elektrik (ana fatura)",
+     "amount": 8903.225806451614
+    },
+    {
+     "key": "fixed:7",
+     "label": "Elektrik (Opera yansıtma)",
+     "amount": 1483.8709677419354
+    },
+    {
+     "key": "fixed:8",
+     "label": "Ortak gider avansı (Opera)",
+     "amount": 247.80645161290323
+    },
+    {
+     "key": "fixed:9",
+     "label": "Güvenlik / alarm (Pronet)",
+     "amount": 2596.7741935483873
+    },
+    {
+     "key": "fixed:10",
+     "label": "Muhasebeci",
+     "amount": 7419.354838709677
+    },
+    {
+     "key": "fixed:11",
+     "label": "İlaçlama (Kılavuz IPM)",
+     "amount": 1854.8387096774193
+    },
+    {
+     "key": "fixed:12",
+     "label": "Paraşüt aboneliği",
+     "amount": 623.2258064516129
+    },
+    {
+     "key": "fixed:13",
+     "label": "ÖKC / yazarkasa entegrasyonu (Token)",
+     "amount": 309.38709677419354
+    },
+    {
+     "key": "fixed:14",
+     "label": "ModPOS / Patron aboneliği",
+     "amount": 3.091397849462366
+    },
+    {
+     "key": "fixed:15",
+     "label": "Spotify (müzik)",
+     "amount": 148.38709677419354
+    }
+   ]
+  },
+  "posNet": {
+   "net": 157806.36363636362,
+   "vat": 15780.636363636382,
+   "byDay": false
+  },
+  "hucreler": [
+   [
+    "purchase:Pruva",
+    {
+     "value": 6934.990000000001,
+     "computed": 6934.990000000001,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Sütaş",
+    {
+     "value": 6221.7,
+     "computed": 6221.7,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:MT Premium Gıda",
+    {
+     "value": 11400,
+     "computed": 11400,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Mipak",
+    {
+     "value": 17196.2,
+     "computed": 17196.2,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Serendi Ambalaj",
+    {
+     "value": 102531.64,
+     "computed": 102531.64,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Sibel Akyol",
+    {
+     "value": 10000,
+     "computed": 10000,
+     "overridden": false
+    }
+   ],
+   [
+    "manual:diger_mal",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "stock:opening",
+    {
+     "value": 0,
+     "computed": 0,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "stock:purchased",
+    {
+     "value": 154284.53,
+     "computed": 154284.53,
+     "overridden": false
+    }
+   ],
+   [
+    "stock:closing",
+    {
+     "value": 0,
+     "computed": 0,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "personnel:net",
+    {
+     "value": 44516.12903225807,
+     "computed": 44516.12903225807,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "personnel:employer",
+    {
+     "value": 17151.802656546486,
+     "computed": 17151.802656546486,
+     "overridden": false,
+     "note": null,
+     "info": "Bu ay (23 / 31 gün): çalışanların SGK + işsizlik kesintisi 7.856 ₺, işveren SGK + işsizlik 9.296 ₺, yemek / yol / prim 0 ₺."
+    }
+   ],
+   [
+    "fixed:1",
+    {
+     "value": 118709.67741935483,
+     "computed": 118709.67741935483,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:2",
+    {
+     "value": 7590,
+     "computed": 7590,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:3",
+    {
+     "value": 9645.161290322581,
+     "computed": 9645.161290322581,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:4",
+    {
+     "value": 22258.064516129034,
+     "computed": 22258.064516129034,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:5",
+    {
+     "value": 37096.77419354839,
+     "computed": 37096.77419354839,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:6",
+    {
+     "value": 8903.225806451614,
+     "computed": 8903.225806451614,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:7",
+    {
+     "value": 1483.8709677419354,
+     "computed": 1483.8709677419354,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:8",
+    {
+     "value": 247.80645161290323,
+     "computed": 247.80645161290323,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:9",
+    {
+     "value": 2596.7741935483873,
+     "computed": 2596.7741935483873,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:10",
+    {
+     "value": 7419.354838709677,
+     "computed": 7419.354838709677,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:11",
+    {
+     "value": 1854.8387096774193,
+     "computed": 1854.8387096774193,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:12",
+    {
+     "value": 623.2258064516129,
+     "computed": 623.2258064516129,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:13",
+    {
+     "value": 309.38709677419354,
+     "computed": 309.38709677419354,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:14",
+    {
+     "value": 3.091397849462366,
+     "computed": 3.091397849462366,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:15",
+    {
+     "value": 148.38709677419354,
+     "computed": 148.38709677419354,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:16",
+    {
+     "value": 0,
+     "computed": 0,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:personel_extra",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:su",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:dogalgaz",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:ciro_kirasi",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:sigorta",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:harici",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:diger",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "commission:pos",
+    {
+     "value": 3714.7618,
+     "computed": 3714.7618,
+     "overridden": false,
+     "note": null,
+     "info": "Kartlı satış oranı %85,6 (Ayarlar; bu ay kasa raporu yok, yemek kartı payı ayrılamadı)."
+    }
+   ]
+  ]
+ },
+ {
+  "ay": "2026-08",
+  "ciro": 500000,
+  "netCiro": 454545.45454545453,
+  "toplamNetCiro": 454545.45454545453,
+  "hizmetCirosu": 0,
+  "gider": 449551.8437254902,
+  "malMaliyeti": 60709.030000000006,
+  "alinan": 60709.030000000006,
+  "kar": 4993.61081996432,
+  "bolumler": {
+   "personel": 116347.64705882352,
+   "faturalar": 17500,
+   "kira": 160334,
+   "genel": 83961.16666666667,
+   "komisyon": 10700
+  },
+  "subeKirilimi": {
+   "tuzla": 83117.64705882352
+  },
+  "isletmeGeneli": {
+   "toplam": 295025.1666666667,
+   "parcalar": [
+    {
+     "key": "fixed:1",
+     "label": "Kira",
+     "amount": 160000
+    },
+    {
+     "key": "fixed:2",
+     "label": "Personel yemeği",
+     "amount": 10230
+    },
+    {
+     "key": "fixed:3",
+     "label": "Part-time çalışan",
+     "amount": 13000
+    },
+    {
+     "key": "fixed:4",
+     "label": "Instagram reklamı",
+     "amount": 30000
+    },
+    {
+     "key": "fixed:5",
+     "label": "Influencer",
+     "amount": 50000
+    },
+    {
+     "key": "fixed:6",
+     "label": "Elektrik (ana fatura)",
+     "amount": 12000
+    },
+    {
+     "key": "fixed:7",
+     "label": "Elektrik (Opera yansıtma)",
+     "amount": 2000
+    },
+    {
+     "key": "fixed:8",
+     "label": "Ortak gider avansı (Opera)",
+     "amount": 334
+    },
+    {
+     "key": "fixed:9",
+     "label": "Güvenlik / alarm (Pronet)",
+     "amount": 3500
+    },
+    {
+     "key": "fixed:10",
+     "label": "Muhasebeci",
+     "amount": 10000
+    },
+    {
+     "key": "fixed:11",
+     "label": "İlaçlama (Kılavuz IPM)",
+     "amount": 2500
+    },
+    {
+     "key": "fixed:12",
+     "label": "Paraşüt aboneliği",
+     "amount": 840
+    },
+    {
+     "key": "fixed:13",
+     "label": "ÖKC / yazarkasa entegrasyonu (Token)",
+     "amount": 417
+    },
+    {
+     "key": "fixed:14",
+     "label": "ModPOS / Patron aboneliği",
+     "amount": 4.166666666666667
+    },
+    {
+     "key": "fixed:15",
+     "label": "Spotify (müzik)",
+     "amount": 200
+    }
+   ]
+  },
+  "posNet": {
+   "net": 454545.45454545453,
+   "vat": 45454.54545454547,
+   "byDay": false
+  },
+  "hucreler": [
+   [
+    "purchase:Mipak",
+    {
+     "value": 9644,
+     "computed": 9644,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Pruva",
+    {
+     "value": 2879.8700000000003,
+     "computed": 2879.8700000000003,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Sütaş",
+    {
+     "value": 8598.779999999999,
+     "computed": 8598.779999999999,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Kaldi",
+    {
+     "value": 12587.74,
+     "computed": 12587.74,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Halikarnas Tatlıcısı",
+    {
+     "value": 4895.05,
+     "computed": 4895.05,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:MT Premium Gıda",
+    {
+     "value": 2280,
+     "computed": 2280,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:AEM Lojistik",
+    {
+     "value": 11894,
+     "computed": 11894,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Gıdaser",
+    {
+     "value": 7108.610000000001,
+     "computed": 7108.610000000001,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Serendi Ambalaj",
+    {
+     "value": 820.98,
+     "computed": 820.98,
+     "overridden": false
+    }
+   ],
+   [
+    "manual:diger_mal",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "stock:opening",
+    {
+     "value": 0,
+     "computed": 0,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "stock:purchased",
+    {
+     "value": 60709.030000000006,
+     "computed": 60709.030000000006,
+     "overridden": false
+    }
+   ],
+   [
+    "stock:closing",
+    {
+     "value": 0,
+     "computed": 0,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "personnel:net",
+    {
+     "value": 60000,
+     "computed": 60000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "personnel:employer",
+    {
+     "value": 23117.647058823524,
+     "computed": 23117.647058823524,
+     "overridden": false,
+     "note": null,
+     "info": "Bu ay: çalışanların SGK + işsizlik kesintisi 10.588 ₺, işveren SGK + işsizlik 12.529 ₺, yemek / yol / prim 0 ₺."
+    }
+   ],
+   [
+    "fixed:1",
+    {
+     "value": 160000,
+     "computed": 160000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:2",
+    {
+     "value": 10230,
+     "computed": 10230,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:3",
+    {
+     "value": 13000,
+     "computed": 13000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:4",
+    {
+     "value": 30000,
+     "computed": 30000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:5",
+    {
+     "value": 50000,
+     "computed": 50000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:6",
+    {
+     "value": 12000,
+     "computed": 12000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:7",
+    {
+     "value": 2000,
+     "computed": 2000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:8",
+    {
+     "value": 334,
+     "computed": 334,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:9",
+    {
+     "value": 3500,
+     "computed": 3500,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:10",
+    {
+     "value": 10000,
+     "computed": 10000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:11",
+    {
+     "value": 2500,
+     "computed": 2500,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:12",
+    {
+     "value": 840,
+     "computed": 840,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:13",
+    {
+     "value": 417,
+     "computed": 417,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:14",
+    {
+     "value": 4.166666666666667,
+     "computed": 4.166666666666667,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:15",
+    {
+     "value": 200,
+     "computed": 200,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:16",
+    {
+     "value": 0,
+     "computed": 0,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:personel_extra",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:su",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:dogalgaz",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:ciro_kirasi",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:sigorta",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:harici",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:diger",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "commission:pos",
+    {
+     "value": 10700,
+     "computed": 10700,
+     "overridden": false,
+     "note": null,
+     "info": "Kartlı satış oranı %85,6 (Ayarlar; bu ay kasa raporu yok, yemek kartı payı ayrılamadı)."
+    }
+   ]
+  ]
+ },
+ {
+  "ay": "2026-09",
+  "ciro": 429698,
+  "netCiro": 390479.2424242424,
+  "toplamNetCiro": 390479.2424242424,
+  "hizmetCirosu": 2050,
+  "gider": 562241.9309254902,
+  "malMaliyeti": 173982.74000000002,
+  "alinan": 173982.74000000002,
+  "kar": -171762.68850124785,
+  "bolumler": {
+   "personel": 116017.64705882352,
+   "faturalar": 17500,
+   "kira": 160334,
+   "genel": 83961.16666666667,
+   "komisyon": 10446.377200000003
+  },
+  "subeKirilimi": {
+   "tuzla": 83117.64705882352
+  },
+  "isletmeGeneli": {
+   "toplam": 295946.00666666677,
+   "parcalar": [
+    {
+     "key": "fixed:1",
+     "label": "Kira",
+     "amount": 160000
+    },
+    {
+     "key": "fixed:2",
+     "label": "Personel yemeği",
+     "amount": 9900
+    },
+    {
+     "key": "fixed:3",
+     "label": "Part-time çalışan",
+     "amount": 13000
+    },
+    {
+     "key": "fixed:4",
+     "label": "Instagram reklamı",
+     "amount": 30000
+    },
+    {
+     "key": "fixed:5",
+     "label": "Influencer",
+     "amount": 50000
+    },
+    {
+     "key": "fixed:6",
+     "label": "Elektrik (ana fatura)",
+     "amount": 12000
+    },
+    {
+     "key": "fixed:7",
+     "label": "Elektrik (Opera yansıtma)",
+     "amount": 2000
+    },
+    {
+     "key": "fixed:8",
+     "label": "Ortak gider avansı (Opera)",
+     "amount": 334
+    },
+    {
+     "key": "fixed:9",
+     "label": "Güvenlik / alarm (Pronet)",
+     "amount": 3500
+    },
+    {
+     "key": "fixed:10",
+     "label": "Muhasebeci",
+     "amount": 10000
+    },
+    {
+     "key": "fixed:11",
+     "label": "İlaçlama (Kılavuz IPM)",
+     "amount": 2500
+    },
+    {
+     "key": "fixed:12",
+     "label": "Paraşüt aboneliği",
+     "amount": 840
+    },
+    {
+     "key": "fixed:13",
+     "label": "ÖKC / yazarkasa entegrasyonu (Token)",
+     "amount": 417
+    },
+    {
+     "key": "fixed:14",
+     "label": "ModPOS / Patron aboneliği",
+     "amount": 4.166666666666667
+    },
+    {
+     "key": "fixed:15",
+     "label": "Spotify (müzik)",
+     "amount": 200
+    },
+    {
+     "key": "commission:Trendyol Go",
+     "label": "Trendyol Go komisyonu",
+     "amount": 1184.78
+    },
+    {
+     "key": "commission:Set Kart",
+     "label": "Set Kart komisyonu",
+     "amount": 39.28
+    },
+    {
+     "key": "commission:Pluxee",
+     "label": "Pluxee komisyonu",
+     "amount": 26.78
+    }
+   ]
+  },
+  "posNet": {
+   "net": 390479.2424242424,
+   "vat": 39218.75757575763,
+   "byDay": false
+  },
+  "hucreler": [
+   [
+    "purchase:Kaldi",
+    {
+     "value": 97755,
+     "computed": 97755,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Erbak Uludağ",
+    {
+     "value": 8834.76,
+     "computed": 8834.76,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Pruva",
+    {
+     "value": 3207.8599999999997,
+     "computed": 3207.8599999999997,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Sibel Akyol",
+    {
+     "value": 9998.4,
+     "computed": 9998.4,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:MT Premium Gıda",
+    {
+     "value": 6840,
+     "computed": 6840,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:AEM Lojistik",
+    {
+     "value": 30288,
+     "computed": 30288,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Ispaş",
+    {
+     "value": 4090.1000000000004,
+     "computed": 4090.1000000000004,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Başak Gıda",
+    {
+     "value": 4158.42,
+     "computed": 4158.42,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Sütaş",
+    {
+     "value": 6221.7,
+     "computed": 6221.7,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Serendi Ambalaj",
+    {
+     "value": 2588.5,
+     "computed": 2588.5,
+     "overridden": false
+    }
+   ],
+   [
+    "manual:diger_mal",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "stock:opening",
+    {
+     "value": 0,
+     "computed": 0,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "stock:purchased",
+    {
+     "value": 173982.74000000002,
+     "computed": 173982.74000000002,
+     "overridden": false
+    }
+   ],
+   [
+    "stock:closing",
+    {
+     "value": 0,
+     "computed": 0,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "personnel:net",
+    {
+     "value": 60000,
+     "computed": 60000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "personnel:employer",
+    {
+     "value": 23117.647058823524,
+     "computed": 23117.647058823524,
+     "overridden": false,
+     "note": null,
+     "info": "Bu ay: çalışanların SGK + işsizlik kesintisi 10.588 ₺, işveren SGK + işsizlik 12.529 ₺, yemek / yol / prim 0 ₺."
+    }
+   ],
+   [
+    "fixed:1",
+    {
+     "value": 160000,
+     "computed": 160000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:2",
+    {
+     "value": 9900,
+     "computed": 9900,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:3",
+    {
+     "value": 13000,
+     "computed": 13000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:4",
+    {
+     "value": 30000,
+     "computed": 30000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:5",
+    {
+     "value": 50000,
+     "computed": 50000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:6",
+    {
+     "value": 12000,
+     "computed": 12000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:7",
+    {
+     "value": 2000,
+     "computed": 2000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:8",
+    {
+     "value": 334,
+     "computed": 334,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:9",
+    {
+     "value": 3500,
+     "computed": 3500,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:10",
+    {
+     "value": 10000,
+     "computed": 10000,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:11",
+    {
+     "value": 2500,
+     "computed": 2500,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:12",
+    {
+     "value": 840,
+     "computed": 840,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:13",
+    {
+     "value": 417,
+     "computed": 417,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:14",
+    {
+     "value": 4.166666666666667,
+     "computed": 4.166666666666667,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:15",
+    {
+     "value": 200,
+     "computed": 200,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:16",
+    {
+     "value": 0,
+     "computed": 0,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:personel_extra",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:su",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:dogalgaz",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:ciro_kirasi",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:sigorta",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:harici",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:diger",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "commission:pos",
+    {
+     "value": 9195.5372,
+     "computed": 9195.5372,
+     "overridden": false,
+     "note": null,
+     "info": "Kartlı satış oranı %85,6 (Ayarlar; bu ay kasa raporu yok, yemek kartı payı ayrılamadı)."
+    }
+   ],
+   [
+    "commission:Trendyol Go",
+    {
+     "value": 1184.78,
+     "computed": 1184.78,
+     "overridden": false
+    }
+   ],
+   [
+    "commission:Set Kart",
+    {
+     "value": 39.28,
+     "computed": 39.28,
+     "overridden": false
+    }
+   ],
+   [
+    "commission:Pluxee",
+    {
+     "value": 26.78,
+     "computed": 26.78,
+     "overridden": false
+    }
+   ]
+  ]
+ },
+ {
+  "ay": "2026-10",
+  "ciro": 293909,
+  "netCiro": 267190,
+  "toplamNetCiro": 267190,
+  "hizmetCirosu": 0,
+  "gider": 306193.9171034788,
+  "malMaliyeti": 104006.88,
+  "alinan": 104006.88,
+  "kar": -39003.9171034788,
+  "bolumler": {
+   "personel": 60050.39848197343,
+   "faturalar": 9032.258064516129,
+   "kira": 82753.03225806452,
+   "genel": 43334.79569892473,
+   "komisyon": 7016.5526
+  },
+  "subeKirilimi": {
+   "tuzla": 42899.43074003795
+  },
+  "isletmeGeneli": {
+   "toplam": 152997.9537634408,
+   "parcalar": [
+    {
+     "key": "fixed:1",
+     "label": "Kira",
+     "amount": 82580.64516129032
+    },
+    {
+     "key": "fixed:2",
+     "label": "Personel yemeği",
+     "amount": 5280
+    },
+    {
+     "key": "fixed:3",
+     "label": "Part-time çalışan",
+     "amount": 6709.677419354839
+    },
+    {
+     "key": "fixed:4",
+     "label": "Instagram reklamı",
+     "amount": 15483.870967741936
+    },
+    {
+     "key": "fixed:5",
+     "label": "Influencer",
+     "amount": 25806.451612903227
+    },
+    {
+     "key": "fixed:6",
+     "label": "Elektrik (ana fatura)",
+     "amount": 6193.548387096775
+    },
+    {
+     "key": "fixed:7",
+     "label": "Elektrik (Opera yansıtma)",
+     "amount": 1032.258064516129
+    },
+    {
+     "key": "fixed:8",
+     "label": "Ortak gider avansı (Opera)",
+     "amount": 172.38709677419354
+    },
+    {
+     "key": "fixed:9",
+     "label": "Güvenlik / alarm (Pronet)",
+     "amount": 1806.4516129032259
+    },
+    {
+     "key": "fixed:10",
+     "label": "Muhasebeci",
+     "amount": 5161.290322580645
+    },
+    {
+     "key": "fixed:11",
+     "label": "İlaçlama (Kılavuz IPM)",
+     "amount": 1290.3225806451612
+    },
+    {
+     "key": "fixed:12",
+     "label": "Paraşüt aboneliği",
+     "amount": 433.5483870967742
+    },
+    {
+     "key": "fixed:13",
+     "label": "ÖKC / yazarkasa entegrasyonu (Token)",
+     "amount": 215.2258064516129
+    },
+    {
+     "key": "fixed:14",
+     "label": "ModPOS / Patron aboneliği",
+     "amount": 2.1505376344086025
+    },
+    {
+     "key": "fixed:15",
+     "label": "Spotify (müzik)",
+     "amount": 103.2258064516129
+    },
+    {
+     "key": "commission:Trendyol Go",
+     "label": "Trendyol Go komisyonu",
+     "amount": 569.5999999999999
+    },
+    {
+     "key": "commission:Yemek Sepeti",
+     "label": "Yemek Sepeti komisyonu",
+     "amount": 157.3
+    }
+   ]
+  },
+  "posNet": {
+   "net": 267190,
+   "vat": 26719,
+   "byDay": false
+  },
+  "hucreler": [
+   [
+    "purchase:AEM Lojistik",
+    {
+     "value": 24501,
+     "computed": 24501,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Başak Gıda",
+    {
+     "value": 4158.42,
+     "computed": 4158.42,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Kaldi",
+    {
+     "value": 44321,
+     "computed": 44321,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Ispaş",
+    {
+     "value": 9543.56,
+     "computed": 9543.56,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Sibel Akyol",
+    {
+     "value": 9996,
+     "computed": 9996,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Pruva",
+    {
+     "value": 4076.659999999999,
+     "computed": 4076.659999999999,
+     "overridden": false
+    }
+   ],
+   [
+    "purchase:Sütaş",
+    {
+     "value": 7410.24,
+     "computed": 7410.24,
+     "overridden": false
+    }
+   ],
+   [
+    "manual:diger_mal",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "stock:opening",
+    {
+     "value": 0,
+     "computed": 0,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "stock:purchased",
+    {
+     "value": 104006.88,
+     "computed": 104006.88,
+     "overridden": false
+    }
+   ],
+   [
+    "stock:closing",
+    {
+     "value": 0,
+     "computed": 0,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "personnel:net",
+    {
+     "value": 30967.74193548387,
+     "computed": 30967.74193548387,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "personnel:employer",
+    {
+     "value": 11931.688804554076,
+     "computed": 11931.688804554076,
+     "overridden": false,
+     "note": null,
+     "info": "Bu ay (16 / 31 gün): çalışanların SGK + işsizlik kesintisi 5.465 ₺, işveren SGK + işsizlik 6.467 ₺, yemek / yol / prim 0 ₺."
+    }
+   ],
+   [
+    "fixed:1",
+    {
+     "value": 82580.64516129032,
+     "computed": 82580.64516129032,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:2",
+    {
+     "value": 5280,
+     "computed": 5280,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:3",
+    {
+     "value": 6709.677419354839,
+     "computed": 6709.677419354839,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:4",
+    {
+     "value": 15483.870967741936,
+     "computed": 15483.870967741936,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:5",
+    {
+     "value": 25806.451612903227,
+     "computed": 25806.451612903227,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:6",
+    {
+     "value": 6193.548387096775,
+     "computed": 6193.548387096775,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:7",
+    {
+     "value": 1032.258064516129,
+     "computed": 1032.258064516129,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:8",
+    {
+     "value": 172.38709677419354,
+     "computed": 172.38709677419354,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:9",
+    {
+     "value": 1806.4516129032259,
+     "computed": 1806.4516129032259,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:10",
+    {
+     "value": 5161.290322580645,
+     "computed": 5161.290322580645,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:11",
+    {
+     "value": 1290.3225806451612,
+     "computed": 1290.3225806451612,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:12",
+    {
+     "value": 433.5483870967742,
+     "computed": 433.5483870967742,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:13",
+    {
+     "value": 215.2258064516129,
+     "computed": 215.2258064516129,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:14",
+    {
+     "value": 2.1505376344086025,
+     "computed": 2.1505376344086025,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:15",
+    {
+     "value": 103.2258064516129,
+     "computed": 103.2258064516129,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "fixed:16",
+    {
+     "value": 0,
+     "computed": 0,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:personel_extra",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:su",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:dogalgaz",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:ciro_kirasi",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:sigorta",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:harici",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "manual:diger",
+    {
+     "value": null,
+     "computed": null,
+     "overridden": false,
+     "note": null
+    }
+   ],
+   [
+    "commission:pos",
+    {
+     "value": 6289.6526,
+     "computed": 6289.6526,
+     "overridden": false,
+     "note": null,
+     "info": "Kartlı satış oranı %85,6 (Ayarlar; bu ay kasa raporu yok, yemek kartı payı ayrılamadı)."
+    }
+   ],
+   [
+    "commission:Trendyol Go",
+    {
+     "value": 569.5999999999999,
+     "computed": 569.5999999999999,
+     "overridden": false
+    }
+   ],
+   [
+    "commission:Yemek Sepeti",
+    {
+     "value": 157.3,
+     "computed": 157.3,
+     "overridden": false
+    }
+   ]
+  ]
+ }
+]

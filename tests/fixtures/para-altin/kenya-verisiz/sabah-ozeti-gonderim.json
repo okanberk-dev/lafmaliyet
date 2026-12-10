@@ -1,0 +1,11 @@
+{
+ "sha256": "13b786990fbd92502c9c54ae84fa4b590a1e96d751c1218846baee5a12cc3057",
+ "farklar": [
+  ".epostaSayisi: 3 → 4",
+  ".alici:isletme:isletme@ornek.com.0.birlikte: 2 öğe → 1 öğe",
+  ".alici:tuzla+marina:iki-sube@ornek.com.0.birlikte: 2 öğe → 1 öğe",
+  ".alici:tuzla+marina:iki-sube@ornek.com.0.subject: …Ödeme hatırlatması: 6 yaklaşan · dünkü 5 kontrol listesi eksik · 4 istek onay bekliyor… → …Tuzla, Marina: Ödeme hatırlatması: 4 yaklaşan · dünkü 5 kontrol listesi eksik · 4 istek on…",
+  ".alici:tuzla+marina:iki-sube@ornek.com.0.html: …<meta name=\"supported-color-schemes\" content=\"light\"><title>Ödeme hatırlatması: 6 yaklaşan · dünkü 5 kontrol listesi eksik · 4 istek onay bekliyor</ti… → …<meta name=\"supported-color-schemes\" content=\"light\"><title>Tuzla, Marina: Ödeme hatırlatması: 4 yaklaşan · dünkü 5 kontrol listesi eksik · 4 istek on…",
+  ".alici:tuzla+marina:iki-sube@ornek.com.0.text: …L'Affogato · 25.11.2026\nÖdeme hatırlatması: 6 yaklaşan · dünkü 5 kontrol listesi eksik · 4 istek onay bekliyor\nTop… → …L'Affogato · 25.11.2026\nTuzla, Marina: Ödeme hatırlatması: 4 yaklaşan · dünkü 5 kontrol listesi eksik · 4 istek on…"
+ ]
+}

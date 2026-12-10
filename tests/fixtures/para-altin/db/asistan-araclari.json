@@ -1,0 +1,3377 @@
+{
+ "tuzla": {
+  "bugun_ozeti {}": {
+   "baslik": "7 iş bekliyor (2 sorun)",
+   "siradakiIs": {
+    "is": "Dünkü kasa raporu",
+    "durum": "Açılış devirle tutmuyor",
+    "ayrinti": "TZMARK Can · Z 91.901,01 ₺ · nakit 91.921,01 ₺ · kart 91.931,01 ₺ · Kasa tutuyor · Açılış devirle tutmuyor · Not: TZMARK kasa notu",
+    "ekran": "/panel/kasa?gun=2026-11-24"
+   },
+   "simdi": [
+    {
+     "is": "Dünkü kasa raporu",
+     "durum": "Açılış devirle tutmuyor",
+     "ayrinti": "TZMARK Can · Z 91.901,01 ₺ · nakit 91.921,01 ₺ · kart 91.931,01 ₺ · Kasa tutuyor · Açılış devirle tutmuyor · Not: TZMARK kasa notu",
+     "ekran": "/panel/kasa?gun=2026-11-24"
+    },
+    {
+     "is": "Dünkü kontrol listeleri",
+     "durum": "3 eksik",
+     "ayrinti": "Açılış: hiç açılmadı · Tuvalet çizelgesi: hiç açılmadı · Kapanış: hiç açılmadı",
+     "ekran": "/panel/kontrol/gecmis?gun=2026-11-24"
+    },
+    {
+     "is": "Faturalar",
+     "durum": "2 kontrol",
+     "ayrinti": "1 fatura kontrol bekliyor: kategorisi tahminle yazıldı, doğruysa tek dokunuşla onaylayın. Ayrıca 1 kasadan faturalı alım Faturalar'da yok (TZMARK Market 91.902,22 ₺): Faturalar'a ekleyin ya da Aylık harcamalar'a yazın, yoksa gelir-gidere g…",
+     "ekran": "/panel/faturalar?durum=kontrol"
+    },
+    {
+     "is": "Ürün bağlantıları",
+     "durum": "1 bekliyor",
+     "ayrinti": "1 fatura ürünü hammaddeye bağlanmayı bekliyor; bir kez bağlanınca fiyat ve miktar sonraki faturalardan kendiliğinden gelir.",
+     "ekran": "/panel/parasut?durum=bekleyen"
+    },
+    {
+     "is": "Onaylar",
+     "durum": "3 bekliyor",
+     "ayrinti": "1 geç kasa raporu · 1 yeni ürün önerisi · 1 geç zayi / ikram · en eskisi 5 gündür",
+     "ekran": "/panel/onaylar"
+    },
+    {
+     "is": "Fiyat onayı",
+     "durum": "1 hammadde",
+     "ayrinti": "Faturadaki fiyat şimdikinden %40'tan fazla farklı: Filtre kahve + %9.223. Onaylanana kadar maliyetler şimdiki fiyatla hesaplanır.",
+     "ekran": "/panel/hammaddeler#fiyat-onayi"
+    },
+    {
+     "is": "Açılış listesi",
+     "durum": "todo",
+     "ayrinti": "15 madde, 2 fotoğraflı · son saat 11:00.",
+     "ekran": "/panel/kontrol/1"
+    }
+   ],
+   "sonra": [
+    {
+     "is": "Tuvalet çizelgesi",
+     "durum": "10:00–01:30",
+     "ayrinti": "48 madde, 16 fotoğraflı · 10:00 – 01:30 arası.",
+     "ekran": "/panel/kontrol/5"
+    },
+    {
+     "is": "Kapanış listesi",
+     "durum": "22:00–02:00",
+     "ayrinti": "15 madde, 3 fotoğraflı · 22:00 – 02:00 arası.",
+     "ekran": "/panel/kontrol/2"
+    },
+    {
+     "is": "Bugünkü kasa raporu",
+     "durum": "Akşam",
+     "ayrinti": "Personel kapanışta girer.",
+     "ekran": "/panel/kasa?gun=2026-11-25"
+    }
+   ],
+   "tamamlanan": [
+    "Ödemeler"
+   ],
+   "bugunKafede": [
+    {
+     "satir": "Vardiyada: TZMARK 10:00–19:00 · TZMARK 10:00–15:00",
+     "ekran": "/panel/vardiya"
+    }
+   ],
+   "hatirlaticiSayisi": 0,
+   "kaynak": "Bugün ekranının kuralları (iş günü 05:00'te döner); seçili şubeyle.",
+   "panelAdresi": "/panel/bugun"
+  },
+  "bekleyen_isler {}": {
+   "toplam": 20,
+   "gosterilen": 20,
+   "basliklar": [
+    {
+     "baslik": "Onaylar",
+     "satirlar": [
+      {
+       "baslik": "Yeni ürün önerisi: TZMARK Can Latte · Medium (TZMARK Can)",
+       "ayrinti": "Satış fiyatını yazıp onaylayın",
+       "zaman": "",
+       "onem": "dikkat",
+       "ekran": "/panel/onaylar#oneri-2"
+      },
+      {
+       "baslik": "1 hammadde fiyatı onay bekliyor",
+       "ayrinti": "Filtre kahve + %9.223: faturadaki fiyat şimdikinden %40'tan fazla farklı",
+       "zaman": "",
+       "onem": "dikkat",
+       "ekran": "/panel/hammaddeler#fiyat-onayi"
+      },
+      {
+       "baslik": "Geç kasa raporu onay bekliyor",
+       "ayrinti": "22 Kasım Pazar · TZMARK Can · Z 91.924,24 ₺ · Kasa tutuyor",
+       "zaman": "5 gündür",
+       "onem": "dikkat",
+       "ekran": "/panel/onaylar#istek-2"
+      },
+      {
+       "baslik": "1 zayi / ikram isteği onay bekliyor",
+       "ayrinti": "Geç kayıt ve silme istekleri",
+       "zaman": "5 gündür",
+       "onem": "dikkat",
+       "ekran": "/panel/onaylar#istek-4"
+      }
+     ]
+    },
+    {
+     "baslik": "Kasa",
+     "satirlar": [
+      {
+       "baslik": "Kasa açılışı devirle tutmuyor · Tuzla",
+       "ayrinti": "24 Kasım Salı · açılış 91.951,01 ₺, önceki devir 91.962,02 ₺ (11,01 ₺ az) · TZMARK kasa notu",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kasa?gun=2026-11-24&sube=tuzla"
+      },
+      {
+       "baslik": "Fişsiz çıkış: 597,78 ₺ · Tuzla",
+       "ayrinti": "24 Kasım Salı · Gün içinde çıkan 92.500 ₺, kasadan çıkan satırları 91.902,22 ₺ · neye çıktı: Tuzla buz ve süt · TZMARK Can",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kasa?gun=2026-11-24&sube=tuzla"
+      }
+     ]
+    },
+    {
+     "baslik": "Kontrol listeleri",
+     "satirlar": [
+      {
+       "baslik": "Dünkü açılış listesi eksik",
+       "ayrinti": "24 Kasım Salı · hiç açılmadı",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kontrol/gecmis?gun=2026-11-24"
+      },
+      {
+       "baslik": "Dünkü tuvalet çizelgesi eksik",
+       "ayrinti": "24 Kasım Salı · hiç açılmadı",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kontrol/gecmis?gun=2026-11-24"
+      },
+      {
+       "baslik": "Dünkü kapanış listesi eksik",
+       "ayrinti": "24 Kasım Salı · hiç açılmadı",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kontrol/gecmis?gun=2026-11-24"
+      }
+     ]
+    },
+    {
+     "baslik": "Ödemeler",
+     "satirlar": [
+      {
+       "baslik": "TZMARK Elektrik · 91.909 ₺",
+       "ayrinti": "Son ödeme 27.11.2026",
+       "zaman": "2 gün kaldı",
+       "onem": "bilgi",
+       "ekran": "/panel/hatirlaticilar"
+      },
+      {
+       "baslik": "TZMARK Gıda · 91.990 ₺",
+       "ayrinti": "Son ödeme 27.11.2026 · Ödenmemiş fatura",
+       "zaman": "2 gün kaldı",
+       "onem": "bilgi",
+       "ekran": "/panel/hatirlaticilar"
+      },
+      {
+       "baslik": "2 işletme geneli ödeme yaklaşıyor · Tümü'de",
+       "ayrinti": "Bu şubenin listesinde değil; Tümü'ne geçince Ödemeler'de görünür.",
+       "zaman": "",
+       "onem": "bilgi",
+       "ekran": "/panel/hatirlaticilar?sube=hepsi"
+      }
+     ]
+    },
+    {
+     "baslik": "Faturalar",
+     "satirlar": [
+      {
+       "baslik": "Kasadan faturalı alım bekliyor",
+       "ayrinti": "TZMARK Market 91.902,22 ₺: e-Arşiv / fatura, Faturalar'da yok, gelir-gidere girmedi. Faturalar'a ekleyin ya da Aylık harcamalar'a yazın",
+       "zaman": "24.11.2026",
+       "onem": "dikkat",
+       "ekran": "/panel/faturalar?durum=kontrol#kasa-faturali"
+      },
+      {
+       "baslik": "1 fatura kontrol bekliyor",
+       "ayrinti": "Kategorisi tahminle yazıldı; doğruysa tek dokunuşla onaylayın",
+       "zaman": "",
+       "onem": "dikkat",
+       "ekran": "/panel/faturalar?durum=kontrol"
+      },
+      {
+       "baslik": "1 ürün hammaddeye bağlanmayı bekliyor",
+       "ayrinti": "Faturalardaki ürünü bir kez bağlayın; alınan miktar ve fiyat sonraki faturalardan kendiliğinden gelir",
+       "zaman": "",
+       "onem": "bilgi",
+       "ekran": "/panel/parasut?durum=bekleyen"
+      }
+     ]
+    },
+    {
+     "baslik": "Uyarılar",
+     "satirlar": [
+      {
+       "baslik": "29 ürünün kârı düşük",
+       "ayrinti": "Maliyet oranı hedefin (%30) 10 puandan fazla üstünde. Önerilen fiyatlara bakın.",
+       "zaman": "Kas",
+       "onem": "acil",
+       "ekran": "/panel/urunler?durum=Düşük kâr"
+      },
+      {
+       "baslik": "2 reçete satırında miktar eksik",
+       "ayrinti": "L'Affogato|L: Çikolata sos, L'Affogato|L: Antep fıstığı tozu",
+       "zaman": "Kas",
+       "onem": "bilgi",
+       "ekran": "/panel/urunler/1?ay=2026-11"
+      },
+      {
+       "baslik": "26 hammaddenin fiyatı tahmini",
+       "ayrinti": "Faturada bulunamayan fiyatlar. Gerçek fiyatı girince bütün ürün maliyetleri güncellenir.",
+       "zaman": "Kas",
+       "onem": "bilgi",
+       "ekran": "/panel/hammaddeler?durum=tahmini"
+      },
+      {
+       "baslik": "9 hammadde hiçbir reçetede yok",
+       "ayrinti": "Callei waffle sos sütlü, Çilek şurubu, Cookie şurubu, Lemon tea şurubu ve 5 hammadde daha. Hangi üründe kullanılıyorsa reçeteye ekleyin.",
+       "zaman": "Kas",
+       "onem": "bilgi",
+       "ekran": "/panel/hammaddeler?durum=kullanilmayan"
+      },
+      {
+       "baslik": "1 fatura ödenmemiş görünüyor",
+       "ayrinti": "TZMARK Gıda 91.990 ₺",
+       "zaman": "Kas",
+       "onem": "dikkat",
+       "ekran": "/panel/faturalar?durum=odenmedi"
+      }
+     ]
+    }
+   ],
+   "hatirlaticilarim": [],
+   "kaynak": "Panelin zili ve Hatırlatıcılarım (seçili şubeyle).",
+   "panelAdresi": "/panel/bugun"
+  },
+  "gun_sonu {\"baslangic\":\"2026-11-24\"}": {
+   "donem": "2026-11-24",
+   "gunSonlari": [
+    {
+     "sube": "Tuzla",
+     "kasa": "Eski kasa",
+     "gunler": [
+      "2026-11-24"
+     ],
+     "not": "Bu günlerde şube eski kasada: AsilPOS gün sonu yok. Z, kasa farkı ve ödemeler için kasa_raporlari aracına bak."
+    }
+   ],
+   "kaynak": "AsilPOS'un gün sonunda panele ittiği Z özeti, ödeme türleri ve ikramlar (pos_day_reports); otomatik kasa raporunun durumu. Tutarlar TL, KDV dahil. Ürün ve fiyat siteden, maliyet panelden."
+  },
+  "gunluk_satislar {\"baslangic\":\"2026-11-23\",\"bitis\":\"2026-11-24\"}": {
+   "donem": "2026-11-23 – 2026-11-24",
+   "satislar": null,
+   "not": "Bu şube eski kasada: gün gün ürün satışı yalnız AsilPOS'tan gelir. Ayın ürün satışları ve kârı için urun_karliligi."
+  },
+  "asilpos_durumu {}": {
+   "sube": "Tuzla",
+   "durum": "AsilPOS yok",
+   "ozet": "Bu şubede AsilPOS yok: Tuzla eski kasa kullanıyor."
+  },
+  "menu_durumu {}": {
+   "siteBaglantisi": "kurulu değil (Tükendi kartı çalışmaz)",
+   "tukendi": [],
+   "sitedeKapali": [],
+   "satistaUrun": 0,
+   "kasayaIslenecekFiyat": {
+    "adet": 0,
+    "enEski": null,
+    "kasa": "Eski kasa"
+   },
+   "not": "Eski kasa kullanılıyor: panelde değişen fiyatlar eski kasaya elle işlenir (Kasaya işle listesi).",
+   "kaynak": "Sitenin menüsünün son kopyası ve Tükendi kayıtları; ürünlerin kasa fiyatı işaretleri.",
+   "panelAdresi": "/panel/siparisler#tukenenler",
+   "fiyatListesi": "/panel/kasa/fiyatlar"
+  },
+  "vardiya {}": {
+   "gun": "2026-11-25",
+   "haftaGunu": "Çarşamba",
+   "subeler": [
+    {
+     "sube": "Tuzla",
+     "calisanlar": [
+      {
+       "kisi": "TZMARK Can",
+       "saat": "10:00–19:00"
+      },
+      {
+       "kisi": "TZMARK Yardımcı",
+       "saat": "10:00–15:00"
+      }
+     ]
+    }
+   ],
+   "panelAdresi": "/panel/vardiya?hafta=2026-11-23"
+  },
+  "stok_tahmini {\"hepsi\":true}": {
+   "tahmin": null,
+   "sube": "Tuzla",
+   "not": "Bu şube için tahmini stok yok: Tuzla AsilPOS'a geçmedi (geçiş günü seçilmemiş); tahmini stok yalnız AsilPOS'un gün sonlarıyla hesaplanır."
+  },
+  "stok_durumu {}": {
+   "sube": "Tuzla",
+   "surekliStokAcik": false,
+   "not": "Ekim 2026 sayımı 1 / 80 kalem; kalanlar boş. Sürekli stok tam sayımdan başlar: kalan kalemleri sayın ya da yönetici olarak \"Kalan kalemleri 0 say\" deyin.",
+   "panelAdresi": "/panel/sayim/eldeki"
+  },
+  "ay_ozeti {\"ay\":\"2026-11\"}": {
+   "kapsam": "Tuzla",
+   "ay": "2026-11",
+   "ayAdi": "Kasım 2026",
+   "durum": "suruyor",
+   "acikGun": 25,
+   "ayinGunSayisi": 30,
+   "gerceklesen": {
+    "ciroKdvDahil": 91911.11,
+    "ciroKdvHaric": 83555.55,
+    "onlineKdvHaric": null,
+    "toplamCiroKdvHaric": 83555.55,
+    "malMaliyeti": 13312,
+    "malAlimi": 276520.3,
+    "acilisStok": 0,
+    "kapanisStok": 0,
+    "personel": 175363.31,
+    "faturalar": 0,
+    "kira": 76587.54,
+    "genel": 0,
+    "komisyon": 2297.78,
+    "toplamGider": 267560.63,
+    "kar": -184005.07,
+    "karMarjiYuzde": -220.2
+   },
+   "teorik": {
+    "netSatis": 83556.47,
+    "onlineNetSatis": null,
+    "onlineBrutKar": null,
+    "malzeme": 13312,
+    "komisyon": 2297.8,
+    "brutKar": 67946.67,
+    "indirim": 0,
+    "sabitGider": 251950.85,
+    "netKar": -184004.18
+   },
+   "tahmin": {
+    "durum": "erken",
+    "kalite": null,
+    "kesimGunu": "2026-11-25",
+    "kalanGun": 5,
+    "buguneKadarKar": -184005.07,
+    "aySonuKar": null,
+    "aySonuCiroKdvHaric": null,
+    "kalanCiroKdvDahil": null,
+    "basaBasKdvDahil": 409000,
+    "gundeEnAzKdvDahil": 63400,
+    "dayanakGun": 2,
+    "notlar": [
+     "Henüz erken: 2 günlük kasa verisi var",
+     "İşletme geneli giderler bu şubenin hesabına girmez"
+    ]
+   },
+   "basaBas": {
+    "gunlukCiroKdvDahil": 13632.65,
+    "gunlukOrtalama": 3676.48,
+    "ilerlemeYuzde": 27
+   },
+   "enCokKazandiran": [
+    {
+     "ad": "Espresso",
+     "boy": "L",
+     "adet": 593,
+     "kar": 68280.11
+    }
+   ],
+   "uyarilar": [
+    "Kasım 2026 sayımı girilmedi: mal maliyeti şubenin satışından reçeteye göre (faturalar ve stok devri işletme genelinde).",
+    "29 ürünün kârı düşük",
+    "2 reçete satırında miktar eksik",
+    "26 hammaddenin fiyatı tahmini",
+    "9 hammadde hiçbir reçetede yok",
+    "1 fatura ödenmemiş görünüyor"
+   ],
+   "hesap": [
+    "Kâr = KDV hariç ciro − giderler = 83.556 ₺ − 267.561 ₺ = -184.005 ₺",
+    "KDV hariç ciro = 91.911 ₺ ÷ 1,10 = 83.556 ₺ (Eski kasa; online satış yok)",
+    "Giderler = mal maliyeti 13.312 ₺ + personel 175.363 ₺ + faturalar 0 ₺ + kira 76.588 ₺ + genel 0 ₺ + komisyon 2.298 ₺",
+    "Mal maliyeti = açılış stoğu 0 ₺ + alınan mal 276.520 ₺ − kapanış stoğu 0 ₺",
+    "Sabit giderler açık güne göre: 25 / 30 gün",
+    "Reçeteye göre net kâr = brüt kâr 67.947 ₺ (net satış 83.556 ₺ − malzeme 13.312 ₺ − komisyon 2.298 ₺) − indirim 0 ₺ − sabit gider 251.951 ₺ = -184.004 ₺",
+    "Bu ayın başabaş kasa cirosu ≈ 409.000 ₺ (KDV dahil): bugüne kadar 91.911 ₺, kalan ≈ 317.100 ₺; kalan 5 günde günde en az ≈ 63.400 ₺",
+    "Olağan bir ayda günlük başabaş = 302.341 ₺ standart aylık sabit gider ÷ %73,9 brüt kâr oranı ÷ ayda 30 açık gün = 13.633 ₺ (KDV dahil; standart bir ayın planlama rakamı, bu ayın kalan günleri için tahmin.gundeEnAzKdvDahil)"
+   ],
+   "kaynak": [
+    "Kasa raporları 23 Kasım'da başladı; bu ayın açık gün ve cirosu elle girilir",
+    "Giderler: faturalar (Paraşüt ve elle girilen), sabit giderler ve personel açık güne göre, aylık harcamalar (Gelir-gider)",
+    "laffogato.net online satışı bu ay için yok"
+   ],
+   "veriOlanAylar": [
+    "2026-07",
+    "2026-08",
+    "2026-09",
+    "2026-10",
+    "2026-11"
+   ],
+   "panelAdresi": "/panel?ay=2026-11",
+   "gelirGiderAdresi": "/panel/gelir-gider?yil=2026"
+  },
+  "odemeler {}": {
+   "kapsam": "Tuzla · ödemeler ve faturalar: Yalnız şube",
+   "bugun": "2026-11-25",
+   "ozet": {
+    "gecikmis": {
+     "adet": 0,
+     "toplam": 0
+    },
+    "hafta": {
+     "adet": 2,
+     "toplam": 183899.09
+    },
+    "ay": {
+     "adet": 2,
+     "toplam": 183899.09
+    },
+    "45gun": {
+     "adet": 2,
+     "toplam": 183899.09
+    }
+   },
+   "kalemler": [
+    {
+     "baslik": "TZMARK Elektrik",
+     "tur": "hatırlatıcı",
+     "vade": "2026-11-27",
+     "kalanGun": 2,
+     "durum": "yakında",
+     "tutar": 91909.09,
+     "tahminiVade": false,
+     "tekrar": null
+    },
+    {
+     "baslik": "TZMARK Gıda",
+     "tur": "fatura",
+     "vade": "2026-11-27",
+     "kalanGun": 2,
+     "durum": "yakında",
+     "tutar": 91990,
+     "tahminiVade": false,
+     "tekrar": null
+    }
+   ],
+   "tutariGirilmemis": 0,
+   "hesap": [
+    "Gecikmiş: 0 ödeme, 0 ₺",
+    "Bu hafta: 2 ödeme, 183.899,09 ₺",
+    "Bu ay: 2 ödeme, 183.899,09 ₺",
+    "45 gün içinde: 2 ödeme, 183.899,09 ₺",
+    "Bu hafta ve bu ay bugünden başlar; gecikmişler ayrıca sayılır. Faturada tutar kalan borçtur (kısmen ödenmişte kalan).",
+    "Vadesi yazılmamış faturanın vadesi: fatura günü + tedarikçinin vade günü (kartta yoksa 30 gün)"
+   ],
+   "kaynak": [
+    "Ödemeler ekranındaki liste: ödenmemiş faturalar, tedarikçilere faturasız borçlar ve etkin hatırlatıcılar; banka hareketi değil, 'ödendi' panelin işareti"
+   ],
+   "panelAdresi": "/panel/hatirlaticilar?aralik=45gun",
+   "isletmeGeneli": {
+    "isletmeGeneliKayitSayisi": 2,
+    "subesiSecilmemisFatura": {
+     "adet": 1,
+     "toplam": 11516.77
+    },
+    "aciklama": "Şube görünümü, İşletme geneli kayıtlar 'Yalnız not' kipinde: işletme geneli ödemeler, faturalar ve faturasız borçlar bu şubenin listesine ve toplamlarına girmez, yalnız sayısı yazılır (tutar ve ad yok; Tümü'de görünür). Şubesi seçilmemiş faturalar hiçbir şubenin listesinde değil. Vergi ve SGK ödemeleri firma geneli: şubeye bölünmez."
+   }
+  },
+  "tedarikci_ozeti {}": {
+   "kapsam": "Tuzla · tedarikçi bakiyeleri: Yalnız şube",
+   "donem": {
+    "baslangic": "2026-01-01",
+    "bitis": "2026-11-25"
+   },
+   "tedarikciler": [
+    {
+     "ad": "TZMARK Gıda",
+     "faturaSayisi": 1,
+     "faturaToplamiKdvDahil": 91990,
+     "odendiIsaretli": 0,
+     "acikBorc": 91990,
+     "geciken": 0,
+     "toplamAcikBorc": 91990,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 91990
+    },
+    {
+     "ad": "TZMARK Kahve",
+     "faturaSayisi": 1,
+     "faturaToplamiKdvDahil": 91926.26,
+     "odendiIsaretli": 91926.26,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    }
+   ],
+   "toplam": {
+    "tedarikciSayisi": 2,
+    "faturaSayisi": 2,
+    "faturaToplamiKdvDahil": 183916.26,
+    "odendiIsaretli": 91926.26,
+    "acikBorc": 91990,
+    "geciken": 0,
+    "toplamAcikBorc": 91990,
+    "hesaptakiOdeme": 0
+   },
+   "hesap": [
+    "Dönemde 2 tedarikçiden 2 fatura, toplam 183.916,26 ₺ (KDV dahil)",
+    "Ödendi işaretli 91.926,26 ₺; dönemin kalan borcu 91.990 ₺, geciken 0 ₺",
+    "Dönem dışındakiler dahil bütün açık borç 91.990 ₺ (toplamAcikBorc; faturasız borçlar dahil)",
+    "Sıra: dönemdeki fatura toplamı büyükten küçüğe"
+   ],
+   "kaynak": [
+    "Faturalar Paraşüt'ten ve elle girilenlerden; 'ödendi' bilgisi panel/Paraşüt işareti, banka hareketi değil.",
+    "Ödemeler panelde elle girilir; banka bağlı değil. Faturasız borçlar (elden ya da veresiye alım, eski borç) da elle girilir.",
+    "Ödeme günü girilmemiş faturalarda ödeme tarihi bilinmiyor."
+   ],
+   "panelAdresi": "/panel/tedarikciler",
+   "isletmeGeneli": {
+    "isletmeGeneliKayitSayisi": 1,
+    "aciklama": "Şube görünümü, İşletme geneli kayıtlar 'Yalnız not' kipinde: bakiye yalnız bu şubeye seçilmiş faturalardan; işletme geneli faturalar, faturasız borç ve hesaptaki ödeme bakiyeye girmez, yalnız sayısı yazılır (tutar ve ad yok; Tümü'de görünür)."
+   }
+  },
+  "kasa_raporlari {\"baslangic\":\"2026-11-01\",\"bitis\":\"2026-11-25\"}": {
+   "kapsam": "Tuzla",
+   "donem": {
+    "baslangic": "2026-11-01",
+    "bitis": "2026-11-25"
+   },
+   "raporSayisi": 2,
+   "eksikGunSayisi": 0,
+   "eksikGunler": [],
+   "toplam": {
+    "zToplam": 183803.03,
+    "nakit": 183843.03,
+    "kart": 183863.03,
+    "yemekKarti": 183883.03,
+    "online": 0,
+    "diger": 0,
+    "gunIcindeGiren": 0,
+    "gunIcindeCikan": 92500,
+    "teslimEdilen": 0,
+    "kasaFarkiToplam": 0,
+    "eksikGun": 0,
+    "fazlaGun": 0,
+    "tutanGun": 2
+   },
+   "gunluk": [
+    {
+     "tarih": "2026-11-23",
+     "zToplam": 91902.02,
+     "nakit": 91922.02,
+     "kart": 91932.02,
+     "yemekKarti": 91942.02,
+     "online": 0,
+     "kasaFarki": 0,
+     "fark": "tutuyor",
+     "revizyon": 1,
+     "acilisDevirleTutmuyor": false,
+     "sonradanDuzeltildi": false
+    },
+    {
+     "tarih": "2026-11-24",
+     "zToplam": 91901.01,
+     "nakit": 91921.01,
+     "kart": 91931.01,
+     "yemekKarti": 91941.01,
+     "online": 0,
+     "kasaFarki": 0,
+     "fark": "tutuyor",
+     "revizyon": 1,
+     "acilisDevirleTutmuyor": true,
+     "sonradanDuzeltildi": false
+    }
+   ],
+   "uyarilar": [
+    "1 günde açılış önceki raporun devriyle tutmuyor (Kasa › Günden güne)."
+   ],
+   "hesap": [
+    "Kasa farkı = sayılan nakit − (açılış + nakit satış + gün içinde giren − gün içinde çıkan); 1 ₺'den küçük fark tutuyor sayılır",
+    "Dönemde 2 rapor: Z toplamı 183.803,03 ₺ (nakit 183.843,03 ₺, kart 183.863,03 ₺, yemek kartı 183.883,03 ₺, online 0 ₺, diğer 0 ₺)",
+    "Kasa farkı toplamı 0 ₺: 0 gün eksik, 0 gün fazla, 2 gün tuttu"
+   ],
+   "kaynak": [
+    "Personelin her akşam girdiği gün sonu kasa raporları (Kasa raporu)",
+    "Z'deki online: platform satışları (Yemeksepeti, Getir, Trendyol); laffogato.net online satışları kasadan geçmez, burada yok",
+    "İlk kasa raporu 2026-11-23; ondan önceki günler eksik sayılmaz"
+   ],
+   "panelAdresi": "/panel/kasa?ay=2026-11"
+  },
+  "urun_karliligi {\"ay\":\"2026-11\"}": {
+   "kapsam": "Tuzla",
+   "ay": "2026-11",
+   "satisAyi": "2026-11",
+   "satisAyiNotu": null,
+   "urunler": [
+    {
+     "ad": "Espresso",
+     "boy": "L",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 155,
+     "birimMaliyet": 22.45,
+     "birimKar": 115.14,
+     "marjYuzde": 81.7,
+     "maliyetOraniYuzde": 15.9,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 593,
+     "toplamKar": 68280.11,
+     "menuSinifi": "Yıldız",
+     "oneri": "Çok satıyor, çok kazandırıyor. Kalitesini ve yerini koruyun.",
+     "panelAdresi": "/panel/urunler/3?ay=2026-11"
+    },
+    {
+     "ad": "L'Affogato",
+     "boy": "L",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 300,
+     "birimMaliyet": 72,
+     "birimKar": 194.3,
+     "marjYuzde": 71.2,
+     "maliyetOraniYuzde": 26.4,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/1?ay=2026-11"
+    },
+    {
+     "ad": "White Choc. Mocha",
+     "boy": "M",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 255,
+     "birimMaliyet": 35.65,
+     "birimKar": 190.72,
+     "marjYuzde": 82.3,
+     "maliyetOraniYuzde": 15.4,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/18?ay=2026-11"
+    },
+    {
+     "ad": "Hot Chocolate",
+     "boy": "L",
+     "kategori": "Sıcak İçecekler",
+     "fiyatKdvDahil": 265,
+     "birimMaliyet": 46.73,
+     "birimKar": 188.51,
+     "marjYuzde": 78.2,
+     "maliyetOraniYuzde": 19.4,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/86?ay=2026-11"
+    },
+    {
+     "ad": "Salep",
+     "boy": "L",
+     "kategori": "Sıcak İçecekler",
+     "fiyatKdvDahil": 265,
+     "birimMaliyet": 46.73,
+     "birimKar": 188.51,
+     "marjYuzde": 78.2,
+     "maliyetOraniYuzde": 19.4,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/90?ay=2026-11"
+    },
+    {
+     "ad": "Toffeenut Latte",
+     "boy": "M",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 250,
+     "birimMaliyet": 35.64,
+     "birimKar": 186.28,
+     "marjYuzde": 82,
+     "maliyetOraniYuzde": 15.7,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/24?ay=2026-11"
+    },
+    {
+     "ad": "Pumpkin Spice Latte",
+     "boy": "M",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 250,
+     "birimMaliyet": 35.64,
+     "birimKar": 186.28,
+     "marjYuzde": 82,
+     "maliyetOraniYuzde": 15.7,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/26?ay=2026-11"
+    },
+    {
+     "ad": "Spanish Latte",
+     "boy": "M",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 250,
+     "birimMaliyet": 35.84,
+     "birimKar": 186.09,
+     "marjYuzde": 81.9,
+     "maliyetOraniYuzde": 15.8,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/15?ay=2026-11"
+    },
+    {
+     "ad": "Frappe",
+     "boy": "L",
+     "kategori": "Frappe",
+     "fiyatKdvDahil": 270,
+     "birimMaliyet": 54.88,
+     "birimKar": 184.8,
+     "marjYuzde": 75.3,
+     "maliyetOraniYuzde": 22.4,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/33?ay=2026-11"
+    },
+    {
+     "ad": "Hot Chocolate",
+     "boy": "M",
+     "kategori": "Sıcak İçecekler",
+     "fiyatKdvDahil": 245,
+     "birimMaliyet": 33.38,
+     "birimKar": 184.1,
+     "marjYuzde": 82.7,
+     "maliyetOraniYuzde": 15,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/85?ay=2026-11"
+    }
+   ],
+   "toplam": {
+    "urunSayisi": 129,
+    "satilanAdet": 593,
+    "ortalamaKatkiPayi": 115.14,
+    "hedefMaliyetOraniYuzde": 30
+   },
+   "uyarilar": [],
+   "hesap": [
+    "Birim kâr = fiyat ÷ 1,10 (KDV) − maliyet − komisyon (fiyat × %2,5 × kartlı oran %85,6)",
+    "Maliyet = reçete malzemeleri (KDV hariç) + fire %5,0; ürüne özel fire varsa o",
+    "Toplam kâr = birim kâr × Kasım 2026 satış adedi",
+    "Örnek, Espresso L: 155,00 ₺ ÷ 1,10 = 140,91 ₺ − maliyet 22,45 ₺ − komisyon 3,32 ₺ = 115,14 ₺ birim kâr",
+    "Menü sınıfı (Kasavana-Smith): satış payı ≥ %0,54 (= 1 ÷ 129 ürün × 0,7) ise çok satan; birim kâr ≥ 115,14 ₺ (satış ağırlıklı ortalama) ise çok kazandıran. Reçetesi boş ürün sınıflanmaz ve eşiklere girmez."
+   ],
+   "kaynak": [
+    "Adetler Kasım 2026 Eski kasa ürün satış listesinden (Satışlar); laffogato.net online siparişleri dahil değil",
+    "Fiyat ve maliyet bugünkü reçete ve hammadde fiyatlarıyla (Ürünler ekranıyla aynı)"
+   ],
+   "panelAdresi": "/panel/urunler?ay=2026-11"
+  }
+ },
+ "marina": {
+  "bugun_ozeti {}": {
+   "baslik": "7 iş bekliyor (2 sorun)",
+   "siradakiIs": {
+    "is": "Dünkü kasa raporu",
+    "durum": "Açılış devirle tutmuyor",
+    "ayrinti": "Ayşe Marina · Z 2.100 ₺ · nakit 900 ₺ · kart 1.000 ₺ · Kasa tutuyor · Açılış devirle tutmuyor · Not: Marina kasa notu",
+    "ekran": "/panel/kasa?gun=2026-11-24"
+   },
+   "simdi": [
+    {
+     "is": "Dünkü kasa raporu",
+     "durum": "Açılış devirle tutmuyor",
+     "ayrinti": "Ayşe Marina · Z 2.100 ₺ · nakit 900 ₺ · kart 1.000 ₺ · Kasa tutuyor · Açılış devirle tutmuyor · Not: Marina kasa notu",
+     "ekran": "/panel/kasa?gun=2026-11-24"
+    },
+    {
+     "is": "Dünkü kontrol listeleri",
+     "durum": "2 eksik",
+     "ayrinti": "Marina Açılış: hiç açılmadı · Marina Kapanış: hiç açılmadı",
+     "ekran": "/panel/kontrol/gecmis?gun=2026-11-24"
+    },
+    {
+     "is": "Faturalar",
+     "durum": "2 kontrol",
+     "ayrinti": "1 fatura kontrol bekliyor: kategorisi tahminle yazıldı, doğruysa tek dokunuşla onaylayın. Ayrıca 1 kasadan faturalı alım Faturalar'da yok (Marina Market 450 ₺): Faturalar'a ekleyin ya da Aylık harcamalar'a yazın, yoksa gelir-gidere girmez.",
+     "ekran": "/panel/faturalar?durum=kontrol"
+    },
+    {
+     "is": "Ürün bağlantıları",
+     "durum": "1 bekliyor",
+     "ayrinti": "1 fatura ürünü hammaddeye bağlanmayı bekliyor; bir kez bağlanınca fiyat ve miktar sonraki faturalardan kendiliğinden gelir.",
+     "ekran": "/panel/parasut?durum=bekleyen"
+    },
+    {
+     "is": "Onaylar",
+     "durum": "3 bekliyor",
+     "ayrinti": "1 geç kasa raporu · 1 yeni ürün önerisi · 1 geç zayi / ikram · en eskisi 5 gündür",
+     "ekran": "/panel/onaylar"
+    },
+    {
+     "is": "Fiyat onayı",
+     "durum": "1 hammadde",
+     "ayrinti": "Faturadaki fiyat şimdikinden %40'tan fazla farklı: Espresso çekirdeği − %91. Onaylanana kadar maliyetler şimdiki fiyatla hesaplanır.",
+     "ekran": "/panel/hammaddeler#fiyat-onayi"
+    },
+    {
+     "is": "Marina Açılış listesi",
+     "durum": "todo",
+     "ayrinti": "34 madde, 3 fotoğraflı · son saat 11:00.",
+     "ekran": "/panel/kontrol/3"
+    }
+   ],
+   "sonra": [
+    {
+     "is": "Marina Kapanış listesi",
+     "durum": "22:00–02:00",
+     "ayrinti": "21 madde, 3 fotoğraflı · 22:00 – 02:00 arası.",
+     "ekran": "/panel/kontrol/4"
+    },
+    {
+     "is": "Bugünkü kasa raporu",
+     "durum": "Akşam",
+     "ayrinti": "AsilPOS gün sonu gelince kendiliğinden yazılır.",
+     "ekran": "/panel/kasa?gun=2026-11-25"
+    }
+   ],
+   "tamamlanan": [
+    "Ödemeler"
+   ],
+   "bugunKafede": [
+    {
+     "satir": "Vardiyada: Ayşe 09:30–18:30 · Marina 10:00–15:00",
+     "ekran": "/panel/vardiya"
+    }
+   ],
+   "hatirlaticiSayisi": 0,
+   "kaynak": "Bugün ekranının kuralları (iş günü 05:00'te döner); seçili şubeyle.",
+   "panelAdresi": "/panel/bugun"
+  },
+  "bekleyen_isler {}": {
+   "toplam": 21,
+   "gosterilen": 20,
+   "basliklar": [
+    {
+     "baslik": "Onaylar",
+     "satirlar": [
+      {
+       "baslik": "Yeni ürün önerisi: Ayşe Marina Latte · Medium (Ayşe Marina)",
+       "ayrinti": "Satış fiyatını yazıp onaylayın",
+       "zaman": "",
+       "onem": "dikkat",
+       "ekran": "/panel/onaylar#oneri-1"
+      },
+      {
+       "baslik": "1 hammadde fiyatı onay bekliyor",
+       "ayrinti": "Espresso çekirdeği − %91: faturadaki fiyat şimdikinden %40'tan fazla farklı",
+       "zaman": "",
+       "onem": "dikkat",
+       "ekran": "/panel/hammaddeler#fiyat-onayi"
+      },
+      {
+       "baslik": "Geç kasa raporu onay bekliyor",
+       "ayrinti": "22 Kasım Pazar · Ayşe Marina · Z 1.700 ₺ · Kasa tutuyor",
+       "zaman": "5 gündür",
+       "onem": "dikkat",
+       "ekran": "/panel/onaylar#istek-1"
+      },
+      {
+       "baslik": "1 zayi / ikram isteği onay bekliyor",
+       "ayrinti": "Geç kayıt ve silme istekleri",
+       "zaman": "5 gündür",
+       "onem": "dikkat",
+       "ekran": "/panel/onaylar#istek-3"
+      }
+     ]
+    },
+    {
+     "baslik": "Kasa",
+     "satirlar": [
+      {
+       "baslik": "Kasa açılışı devirle tutmuyor · Marina",
+       "ayrinti": "24 Kasım Salı · açılış 500 ₺, önceki devir 1.500 ₺ (1.000 ₺ az) · Marina kasa notu",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kasa?gun=2026-11-24&sube=marina"
+      },
+      {
+       "baslik": "Kasa raporu AsilPOS'tan farklı · Marina",
+       "ayrinti": "24 Kasım Salı · Fiş sayısı 41 (AsilPOS'ta 40); Nakit 900 ₺ (AsilPOS'ta 1.050 ₺); Kart 1.000 ₺ (AsilPOS'ta 1.050 ₺); Yemek kartı 200 ₺ (AsilPOS'ta 0 ₺); Gün içinde çıkan 1.250 ₺ (AsilPOS'ta 0 ₺)",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kasa?gun=2026-11-24&sube=marina"
+      },
+      {
+       "baslik": "Fişsiz çıkış: 800 ₺ · Marina",
+       "ayrinti": "24 Kasım Salı · Gün içinde çıkan 1.250 ₺, kasadan çıkan satırları 450 ₺ · neye çıktığı yazılmadı · Ayşe Marina",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kasa?gun=2026-11-24&sube=marina"
+      }
+     ]
+    },
+    {
+     "baslik": "Kontrol listeleri",
+     "satirlar": [
+      {
+       "baslik": "Dünkü marina Açılış listesi eksik",
+       "ayrinti": "24 Kasım Salı · hiç açılmadı",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kontrol/gecmis?gun=2026-11-24"
+      },
+      {
+       "baslik": "Dünkü marina Kapanış listesi eksik",
+       "ayrinti": "24 Kasım Salı · hiç açılmadı",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kontrol/gecmis?gun=2026-11-24"
+      }
+     ]
+    },
+    {
+     "baslik": "Ödemeler",
+     "satirlar": [
+      {
+       "baslik": "Marina Elektrik · 1.800 ₺",
+       "ayrinti": "Son ödeme 27.11.2026",
+       "zaman": "2 gün kaldı",
+       "onem": "bilgi",
+       "ekran": "/panel/hatirlaticilar"
+      },
+      {
+       "baslik": "Marina Süt AŞ · 1.430 ₺",
+       "ayrinti": "Son ödeme 27.11.2026 · Ödenmemiş fatura",
+       "zaman": "2 gün kaldı",
+       "onem": "bilgi",
+       "ekran": "/panel/hatirlaticilar"
+      },
+      {
+       "baslik": "2 işletme geneli ödeme yaklaşıyor · Tümü'de",
+       "ayrinti": "Bu şubenin listesinde değil; Tümü'ne geçince Ödemeler'de görünür.",
+       "zaman": "",
+       "onem": "bilgi",
+       "ekran": "/panel/hatirlaticilar?sube=hepsi"
+      }
+     ]
+    },
+    {
+     "baslik": "Faturalar",
+     "satirlar": [
+      {
+       "baslik": "Kasadan faturalı alım bekliyor",
+       "ayrinti": "Marina Market 450 ₺: e-Arşiv / fatura, Faturalar'da yok, gelir-gidere girmedi. Faturalar'a ekleyin ya da Aylık harcamalar'a yazın",
+       "zaman": "24.11.2026",
+       "onem": "dikkat",
+       "ekran": "/panel/faturalar?durum=kontrol#kasa-faturali"
+      },
+      {
+       "baslik": "1 fatura kontrol bekliyor",
+       "ayrinti": "Kategorisi tahminle yazıldı; doğruysa tek dokunuşla onaylayın",
+       "zaman": "",
+       "onem": "dikkat",
+       "ekran": "/panel/faturalar?durum=kontrol"
+      },
+      {
+       "baslik": "1 ürün hammaddeye bağlanmayı bekliyor",
+       "ayrinti": "Faturalardaki ürünü bir kez bağlayın; alınan miktar ve fiyat sonraki faturalardan kendiliğinden gelir",
+       "zaman": "",
+       "onem": "bilgi",
+       "ekran": "/panel/parasut?durum=bekleyen"
+      }
+     ]
+    },
+    {
+     "baslik": "Uyarılar",
+     "satirlar": [
+      {
+       "baslik": "Satış listesi ile POS cirosu tutmuyor",
+       "ayrinti": "Fark -10.995 ₺. Satış raporunu ve indirimleri kontrol edin.",
+       "zaman": "Kas",
+       "onem": "dikkat",
+       "ekran": "/panel/tutarlilik?ay=2026-11"
+      },
+      {
+       "baslik": "29 ürünün kârı düşük",
+       "ayrinti": "Maliyet oranı hedefin (%30) 10 puandan fazla üstünde. Önerilen fiyatlara bakın.",
+       "zaman": "Kas",
+       "onem": "acil",
+       "ekran": "/panel/urunler?durum=Düşük kâr"
+      },
+      {
+       "baslik": "2 reçete satırında miktar eksik",
+       "ayrinti": "L'Affogato|L: Çikolata sos, L'Affogato|L: Antep fıstığı tozu",
+       "zaman": "Kas",
+       "onem": "bilgi",
+       "ekran": "/panel/urunler/1?ay=2026-11"
+      },
+      {
+       "baslik": "26 hammaddenin fiyatı tahmini",
+       "ayrinti": "Faturada bulunamayan fiyatlar. Gerçek fiyatı girince bütün ürün maliyetleri güncellenir.",
+       "zaman": "Kas",
+       "onem": "bilgi",
+       "ekran": "/panel/hammaddeler?durum=tahmini"
+      },
+      {
+       "baslik": "9 hammadde hiçbir reçetede yok",
+       "ayrinti": "Callei waffle sos sütlü, Çilek şurubu, Cookie şurubu, Lemon tea şurubu ve 5 hammadde daha. Hangi üründe kullanılıyorsa reçeteye ekleyin.",
+       "zaman": "Kas",
+       "onem": "bilgi",
+       "ekran": "/panel/hammaddeler?durum=kullanilmayan"
+      }
+     ]
+    }
+   ],
+   "hatirlaticilarim": [],
+   "kaynak": "Panelin zili ve Hatırlatıcılarım (seçili şubeyle).",
+   "panelAdresi": "/panel/bugun"
+  },
+  "gun_sonu {\"baslangic\":\"2026-11-24\"}": {
+   "donem": "2026-11-24",
+   "gunSonlari": [
+    {
+     "gun": "2026-11-24",
+     "haftaGunu": "Salı",
+     "sube": "Marina",
+     "kasa": "AsilPOS",
+     "geldi": true,
+     "zNo": 101,
+     "fisSayisi": 40,
+     "zToplam": 2100,
+     "odemeler": {
+      "nakit": 1050,
+      "kart": 1050,
+      "yemekKarti": 0,
+      "online": 0,
+      "diger": 0
+     },
+     "indirim": 0,
+     "ikramOdenmezZayiDegeri": 0,
+     "kasaSayimi": {
+      "acilis": 500,
+      "acilisFarki": null,
+      "nakitSatis": 1050,
+      "girenNakit": null,
+      "harcama": 0,
+      "teslim": 0,
+      "olmasiGerekenNakit": null,
+      "sayilanNakit": null,
+      "kasaFarki": null,
+      "durum": "sayım yok (AsilPOS'ta gün sonu sayımı yapılmadı)"
+     },
+     "odemeTurleri": [],
+     "ikram": {
+      "zdeToplamlar": null,
+      "ikram": {
+       "adet": 0,
+       "menuDegeri": 0
+      },
+      "odenmez": {
+       "adet": 0,
+       "menuDegeri": 0
+      },
+      "zayi": {
+       "adet": 0,
+       "menuDegeri": 0
+      },
+      "hazirlanmisIptal": 0,
+      "hazirlanmamisIptal": null,
+      "kalemler": []
+     },
+     "pavo": {
+      "durum": "yok",
+      "ozet": "Pavo (banka POS) sonucu bu günle gelmedi."
+     },
+     "otomatikRapor": {
+      "kasaRaporu": "elle girildi ya da yazılmadı",
+      "eksikler": [
+       "gün sonu fotoğrafı (personel ekler)"
+      ]
+     },
+     "kiyas": {
+      "dun": null,
+      "gecenHaftaAyniGun": null,
+      "dunegoreYuzde": null,
+      "gecenHaftayaGoreYuzde": null
+     },
+     "gonderim": {
+      "sonGelis": "20.11.2026 09:00",
+      "sira": null
+     },
+     "panelAdresi": "/panel/kasa?gun=2026-11-24"
+    }
+   ],
+   "kaynak": "AsilPOS'un gün sonunda panele ittiği Z özeti, ödeme türleri ve ikramlar (pos_day_reports); otomatik kasa raporunun durumu. Tutarlar TL, KDV dahil. Ürün ve fiyat siteden, maliyet panelden."
+  },
+  "gunluk_satislar {\"baslangic\":\"2026-11-23\",\"bitis\":\"2026-11-24\"}": {
+   "donem": "2026-11-23 – 2026-11-24",
+   "sube": "Marina",
+   "satisliGun": 1,
+   "toplam": {
+    "adet": 10,
+    "ciro": 1350,
+    "indirim": 0,
+    "hizmetCirosu": 0
+   },
+   "enCokSatanlar": [
+    {
+     "urun": "Espresso M",
+     "adet": 10,
+     "ciro": 1350
+    }
+   ],
+   "gunler": [
+    {
+     "gun": "2026-11-24",
+     "haftaGunu": "Salı",
+     "adet": 10,
+     "ciro": 1350
+    }
+   ],
+   "eslesmeyenAdlar": {
+    "sayi": 0,
+    "ilkler": []
+   },
+   "kaynak": "AsilPOS'un gün sonunda gönderdiği satış listesi (pos_daily_sales). Adet ve ciro KDV dahil, indirimden sonra; hizmet (karaoke) satırları ürünlere katılmaz.",
+   "panelAdresi": "/panel/satislar"
+  },
+  "asilpos_durumu {}": {
+   "sube": "Marina",
+   "durum": "Bağlantı kapalı",
+   "ozet": "Geçiş günü seçili (1 Kasım 2026) ama ASILPOS_SYNC_SECRET yok: AsilPOS günleri gelemez.",
+   "ayrintilar": [
+    "Son gün sonu 24 Kasım (Z 101), alındı 20.11.2026 09:00."
+   ],
+   "gecisGunu": "2026-11-01",
+   "sonGunSonu": {
+    "gun": "2026-11-24",
+    "zNo": 101,
+    "alindi": "20.11.2026 09:00"
+   },
+   "saklananGun": 1,
+   "denemeGunu": 0,
+   "gelmeyenGunler": [
+    "2026-11-10",
+    "2026-11-11",
+    "2026-11-12",
+    "2026-11-13",
+    "2026-11-14",
+    "2026-11-15",
+    "2026-11-16",
+    "2026-11-17",
+    "2026-11-18",
+    "2026-11-19",
+    "2026-11-20",
+    "2026-11-21",
+    "2026-11-22",
+    "2026-11-23"
+   ],
+   "gelmeyenGunSayisi": 23,
+   "retler": [],
+   "sonRet": null,
+   "imzasizIstek": null,
+   "sonGunler": [
+    {
+     "gun": "2026-11-24",
+     "zNo": 101,
+     "zToplam": 2100,
+     "fis": 40,
+     "satirSayisi": 1,
+     "sayiliyor": true
+    }
+   ],
+   "eslesmeyenAdlar": {
+    "sayi": 0,
+    "ilkler": []
+   },
+   "ikramdaEslesmeyenAdlar": {
+    "sayi": 0,
+    "ilkler": []
+   },
+   "asilposNedir": "AsilPOS kafedeki kasa programıdır: ürün ve fiyatı siteden alır, gün sonunu (Z, ödemeler, ikram, satış listesi) panele iter; maliyet panelde hesaplanır.",
+   "onarim": "AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın.",
+   "kaynak": "Ayarlar › AsilPOS kartının verisi (anahtar ve gövde gösterilmez).",
+   "panelAdresi": "/panel/ayarlar#asilpos"
+  },
+  "menu_durumu {}": {
+   "siteBaglantisi": "kurulu değil (Tükendi kartı çalışmaz)",
+   "tukendi": [],
+   "sitedeKapali": [],
+   "satistaUrun": 0,
+   "kasayaIslenecekFiyat": {
+    "adet": 0,
+    "enEski": null,
+    "kasa": "AsilPOS"
+   },
+   "not": "AsilPOS ürün ve fiyatı siteden alır: siteye bağlı ürünün fiyatı ve Tükendi'si AsilPOS'a kendiliğinden gider; listede yalnız siteye bağlı olmayan, panelde değişen fiyatlar kalır.",
+   "kaynak": "Sitenin menüsünün son kopyası ve Tükendi kayıtları; ürünlerin kasa fiyatı işaretleri.",
+   "panelAdresi": "/panel/siparisler#tukenenler",
+   "fiyatListesi": "/panel/kasa/fiyatlar"
+  },
+  "vardiya {}": {
+   "gun": "2026-11-25",
+   "haftaGunu": "Çarşamba",
+   "subeler": [
+    {
+     "sube": "Marina",
+     "calisanlar": [
+      {
+       "kisi": "Ayşe Marina",
+       "saat": "09:30–18:30"
+      },
+      {
+       "kisi": "Marina Yardımcı",
+       "saat": "10:00–15:00"
+      }
+     ]
+    }
+   ],
+   "panelAdresi": "/panel/vardiya?hafta=2026-11-23"
+  },
+  "stok_tahmini {\"hepsi\":true}": {
+   "sube": "Marina",
+   "gun": "2026-11-25",
+   "sonGunSonu": "2026-11-24",
+   "kritikSayisi": 0,
+   "malzemeler": [
+    {
+     "malzeme": "Karton bardak 4oz",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Karton bardak 8oz",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Karton bardak 14oz",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Kapak 8-12oz",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Kapak 14-16oz",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Plastik bardak 12oz",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Plastik bardak 16oz",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Bombe kapak",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Pipet",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Peçete",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Yenilebilir bardak",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Espresso çekirdeği",
+     "tahmin": "≈ 1.224,85 KG",
+     "esik": null,
+     "kritik": false,
+     "durum": "tahmin"
+    },
+    {
+     "malzeme": "Filtre kahve",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Türk kahvesi",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Cold brew kahve (Colombia)",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Çay",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Süt %2,5",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Laktozsuz süt",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Vanilya dondurma",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Çikolata sos",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Beyaz çikolata sos",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Karamel sos",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Tuzlu karamel sos",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Condensed milk",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Şeftali çay şurubu",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Lime şurubu",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Toffeenut şurubu",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Pumpkin spice şurubu",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Çilek püre",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Mango püre",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Frambuaz püre",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Karışık berry püre",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Elma püre",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Ananas püre",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Passionfruit püre",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Kuzu kulağı püre",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Chai şurubu",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Limon özü",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Callei waffle sos sütlü",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    },
+    {
+     "malzeme": "Matcha",
+     "tahmin": null,
+     "esik": null,
+     "kritik": false,
+     "durum": "sayım yok"
+    }
+   ],
+   "kalan": 40,
+   "durumSayilari": {
+    "tahmin": 1,
+    "sayimYok": 79,
+    "asilposOncesi": 0
+   },
+   "gelmeyenGunler": [
+    "2026-11-14",
+    "2026-11-15",
+    "2026-11-16",
+    "2026-11-17",
+    "2026-11-18",
+    "2026-11-19",
+    "2026-11-20",
+    "2026-11-21",
+    "2026-11-22",
+    "2026-11-23"
+   ],
+   "ortalama": {
+    "pencereGun": 14,
+    "sayilanGun": 1,
+    "tedarikSuresiGun": 3
+   },
+   "atlananSatirlar": {
+    "urunsuz": {
+     "satir": 0,
+     "adet": 0,
+     "ilkler": []
+    },
+    "recetesiz": {
+     "satir": 0,
+     "adet": 0,
+     "ilkler": []
+    }
+   },
+   "kaynak": "Son sayım, şubeye gelen faturalar, AsilPOS gün sonu satışları ve kasadan geçmeyen online siparişler (reçeteyle), zayi ve ikram. Yaklaşıktır: sayımla doğrulayın.",
+   "panelAdresi": "/panel/sayim/tahmini",
+   "uyarilar": [
+    "Gün sonu gelmeyen 23 gün var: o günlerin satışı tahmine girmedi."
+   ]
+  },
+  "stok_durumu {}": {
+   "sube": "Marina",
+   "surekliStokAcik": false,
+   "not": "Ekim 2026 sayımı 1 / 80 kalem; kalanlar boş. Sürekli stok tam sayımdan başlar: kalan kalemleri sayın ya da yönetici olarak \"Kalan kalemleri 0 say\" deyin.",
+   "panelAdresi": "/panel/sayim/eldeki"
+  },
+  "ay_ozeti {\"ay\":\"2026-11\"}": {
+   "kapsam": "Marina",
+   "ay": "2026-11",
+   "ayAdi": "Kasım 2026",
+   "durum": "suruyor",
+   "acikGun": 20,
+   "ayinGunSayisi": 30,
+   "gerceklesen": {
+    "ciroKdvDahil": 12345,
+    "ciroKdvHaric": 11222.73,
+    "onlineKdvHaric": null,
+    "toplamCiroKdvHaric": 11222.73,
+    "malMaliyeti": 149.37,
+    "malAlimi": 3340,
+    "acilisStok": 0,
+    "kapanisStok": 0,
+    "personel": 28629.41,
+    "faturalar": 0,
+    "kira": 10000,
+    "genel": 0,
+    "komisyon": 143.54,
+    "toplamGider": 38922.32,
+    "kar": -27699.59,
+    "karMarjiYuzde": -246.8
+   },
+   "teorik": {
+    "netSatis": 1227.27,
+    "onlineNetSatis": null,
+    "onlineBrutKar": null,
+    "malzeme": 149.37,
+    "komisyon": 18.84,
+    "brutKar": 1059.07,
+    "indirim": 0,
+    "sabitGider": 38629.41,
+    "netKar": -37570.34
+   },
+   "tahmin": {
+    "durum": "erken",
+    "kalite": null,
+    "kesimGunu": "2026-11-20",
+    "kalanGun": 10,
+    "buguneKadarKar": -27699.59,
+    "aySonuKar": null,
+    "aySonuCiroKdvHaric": null,
+    "kalanCiroKdvDahil": null,
+    "basaBasKdvDahil": 65400,
+    "gundeEnAzKdvDahil": 5300,
+    "dayanakGun": 0,
+    "notlar": [
+     "Henüz erken: bu şubede kasa verisi yok",
+     "İşletme geneli giderler bu şubenin hesabına girmez"
+    ]
+   },
+   "basaBas": {
+    "gunlukCiroKdvDahil": 2462.06,
+    "gunlukOrtalama": 67.5,
+    "ilerlemeYuzde": 2.7
+   },
+   "enCokKazandiran": [
+    {
+     "ad": "Espresso",
+     "boy": "M",
+     "adet": 10,
+     "kar": 1049.01
+    }
+   ],
+   "uyarilar": [
+    "Kasım 2026 sayımı girilmedi: mal maliyeti şubenin satışından reçeteye göre (faturalar ve stok devri işletme genelinde).",
+    "Satış listesi ile POS cirosu tutmuyor",
+    "29 ürünün kârı düşük",
+    "2 reçete satırında miktar eksik",
+    "26 hammaddenin fiyatı tahmini",
+    "9 hammadde hiçbir reçetede yok"
+   ],
+   "hesap": [
+    "Kâr = KDV hariç ciro − giderler = 11.223 ₺ − 38.922 ₺ = -27.700 ₺",
+    "KDV hariç ciro = 12.345 ₺ ÷ 1,10 = 11.223 ₺ (AsilPOS; online satış yok)",
+    "Giderler = mal maliyeti 149 ₺ + personel 28.629 ₺ + faturalar 0 ₺ + kira 10.000 ₺ + genel 0 ₺ + komisyon 144 ₺",
+    "Mal maliyeti = açılış stoğu 0 ₺ + alınan mal 3.340 ₺ − kapanış stoğu 0 ₺",
+    "Sabit giderler açık güne göre: 20 / 30 gün",
+    "Reçeteye göre net kâr = brüt kâr 1.059 ₺ (net satış 1.227 ₺ − malzeme 149 ₺ − komisyon 19 ₺) − indirim 0 ₺ − sabit gider 38.629 ₺ = -37.570 ₺",
+    "Bu ayın başabaş kasa cirosu ≈ 65.400 ₺ (KDV dahil): bugüne kadar 12.345 ₺, kalan ≈ 53.100 ₺; kalan 10 günde günde en az ≈ 5.300 ₺",
+    "Olağan bir ayda günlük başabaş = 57.944 ₺ standart aylık sabit gider ÷ %78,4 brüt kâr oranı ÷ ayda 30 açık gün = 2.462 ₺ (KDV dahil; standart bir ayın planlama rakamı, bu ayın kalan günleri için tahmin.gundeEnAzKdvDahil)"
+   ],
+   "kaynak": [
+    "Bu ayın açık gün ve cirosu elle girildi (kasa raporlarında 2 gün, 4.300 ₺)",
+    "Giderler: faturalar (Paraşüt ve elle girilen), sabit giderler ve personel açık güne göre, aylık harcamalar (Gelir-gider)",
+    "laffogato.net online satışı bu ay için yok"
+   ],
+   "veriOlanAylar": [
+    "2026-10",
+    "2026-11"
+   ],
+   "panelAdresi": "/panel?ay=2026-11",
+   "gelirGiderAdresi": "/panel/gelir-gider?yil=2026"
+  },
+  "odemeler {}": {
+   "kapsam": "Marina · ödemeler ve faturalar: Yalnız şube",
+   "bugun": "2026-11-25",
+   "ozet": {
+    "gecikmis": {
+     "adet": 0,
+     "toplam": 0
+    },
+    "hafta": {
+     "adet": 2,
+     "toplam": 3230
+    },
+    "ay": {
+     "adet": 2,
+     "toplam": 3230
+    },
+    "45gun": {
+     "adet": 2,
+     "toplam": 3230
+    }
+   },
+   "kalemler": [
+    {
+     "baslik": "Marina Elektrik",
+     "tur": "hatırlatıcı",
+     "vade": "2026-11-27",
+     "kalanGun": 2,
+     "durum": "yakında",
+     "tutar": 1800,
+     "tahminiVade": false,
+     "tekrar": null
+    },
+    {
+     "baslik": "Marina Süt AŞ",
+     "tur": "fatura",
+     "vade": "2026-11-27",
+     "kalanGun": 2,
+     "durum": "yakında",
+     "tutar": 1430,
+     "tahminiVade": false,
+     "tekrar": null
+    }
+   ],
+   "tutariGirilmemis": 0,
+   "hesap": [
+    "Gecikmiş: 0 ödeme, 0 ₺",
+    "Bu hafta: 2 ödeme, 3.230 ₺",
+    "Bu ay: 2 ödeme, 3.230 ₺",
+    "45 gün içinde: 2 ödeme, 3.230 ₺",
+    "Bu hafta ve bu ay bugünden başlar; gecikmişler ayrıca sayılır. Faturada tutar kalan borçtur (kısmen ödenmişte kalan).",
+    "Vadesi yazılmamış faturanın vadesi: fatura günü + tedarikçinin vade günü (kartta yoksa 30 gün)"
+   ],
+   "kaynak": [
+    "Ödemeler ekranındaki liste: ödenmemiş faturalar, tedarikçilere faturasız borçlar ve etkin hatırlatıcılar; banka hareketi değil, 'ödendi' panelin işareti"
+   ],
+   "panelAdresi": "/panel/hatirlaticilar?aralik=45gun",
+   "isletmeGeneli": {
+    "isletmeGeneliKayitSayisi": 2,
+    "subesiSecilmemisFatura": {
+     "adet": 1,
+     "toplam": 11516.77
+    },
+    "aciklama": "Şube görünümü, İşletme geneli kayıtlar 'Yalnız not' kipinde: işletme geneli ödemeler, faturalar ve faturasız borçlar bu şubenin listesine ve toplamlarına girmez, yalnız sayısı yazılır (tutar ve ad yok; Tümü'de görünür). Şubesi seçilmemiş faturalar hiçbir şubenin listesinde değil. Vergi ve SGK ödemeleri firma geneli: şubeye bölünmez."
+   }
+  },
+  "tedarikci_ozeti {}": {
+   "kapsam": "Marina · tedarikçi bakiyeleri: Yalnız şube",
+   "donem": {
+    "baslangic": "2026-01-01",
+    "bitis": "2026-11-25"
+   },
+   "tedarikciler": [
+    {
+     "ad": "Marina Süt AŞ",
+     "faturaSayisi": 1,
+     "faturaToplamiKdvDahil": 1430,
+     "odendiIsaretli": 0,
+     "acikBorc": 1430,
+     "geciken": 0,
+     "toplamAcikBorc": 1430,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 1430
+    },
+    {
+     "ad": "Marina Kahve",
+     "faturaSayisi": 1,
+     "faturaToplamiKdvDahil": 700,
+     "odendiIsaretli": 700,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    }
+   ],
+   "toplam": {
+    "tedarikciSayisi": 2,
+    "faturaSayisi": 2,
+    "faturaToplamiKdvDahil": 2130,
+    "odendiIsaretli": 700,
+    "acikBorc": 1430,
+    "geciken": 0,
+    "toplamAcikBorc": 1430,
+    "hesaptakiOdeme": 0
+   },
+   "hesap": [
+    "Dönemde 2 tedarikçiden 2 fatura, toplam 2.130 ₺ (KDV dahil)",
+    "Ödendi işaretli 700 ₺; dönemin kalan borcu 1.430 ₺, geciken 0 ₺",
+    "Dönem dışındakiler dahil bütün açık borç 1.430 ₺ (toplamAcikBorc; faturasız borçlar dahil)",
+    "Sıra: dönemdeki fatura toplamı büyükten küçüğe"
+   ],
+   "kaynak": [
+    "Faturalar Paraşüt'ten ve elle girilenlerden; 'ödendi' bilgisi panel/Paraşüt işareti, banka hareketi değil.",
+    "Ödemeler panelde elle girilir; banka bağlı değil. Faturasız borçlar (elden ya da veresiye alım, eski borç) da elle girilir.",
+    "Ödeme günü girilmemiş faturalarda ödeme tarihi bilinmiyor."
+   ],
+   "panelAdresi": "/panel/tedarikciler",
+   "isletmeGeneli": {
+    "isletmeGeneliKayitSayisi": 1,
+    "aciklama": "Şube görünümü, İşletme geneli kayıtlar 'Yalnız not' kipinde: bakiye yalnız bu şubeye seçilmiş faturalardan; işletme geneli faturalar, faturasız borç ve hesaptaki ödeme bakiyeye girmez, yalnız sayısı yazılır (tutar ve ad yok; Tümü'de görünür)."
+   }
+  },
+  "kasa_raporlari {\"baslangic\":\"2026-11-01\",\"bitis\":\"2026-11-25\"}": {
+   "kapsam": "Marina",
+   "donem": {
+    "baslangic": "2026-11-01",
+    "bitis": "2026-11-25"
+   },
+   "raporSayisi": 2,
+   "eksikGunSayisi": 0,
+   "eksikGunler": [],
+   "toplam": {
+    "zToplam": 4300,
+    "nakit": 1900,
+    "kart": 2000,
+    "yemekKarti": 400,
+    "online": 0,
+    "diger": 0,
+    "gunIcindeGiren": 0,
+    "gunIcindeCikan": 1250,
+    "teslimEdilen": 0,
+    "kasaFarkiToplam": 0,
+    "eksikGun": 0,
+    "fazlaGun": 0,
+    "tutanGun": 2
+   },
+   "gunluk": [
+    {
+     "tarih": "2026-11-23",
+     "zToplam": 2200,
+     "nakit": 1000,
+     "kart": 1000,
+     "yemekKarti": 200,
+     "online": 0,
+     "kasaFarki": 0,
+     "fark": "tutuyor",
+     "revizyon": 1,
+     "acilisDevirleTutmuyor": false,
+     "sonradanDuzeltildi": false
+    },
+    {
+     "tarih": "2026-11-24",
+     "zToplam": 2100,
+     "nakit": 900,
+     "kart": 1000,
+     "yemekKarti": 200,
+     "online": 0,
+     "kasaFarki": 0,
+     "fark": "tutuyor",
+     "revizyon": 1,
+     "acilisDevirleTutmuyor": true,
+     "sonradanDuzeltildi": false
+    }
+   ],
+   "uyarilar": [
+    "1 günde açılış önceki raporun devriyle tutmuyor (Kasa › Günden güne)."
+   ],
+   "hesap": [
+    "Kasa farkı = sayılan nakit − (açılış + nakit satış + gün içinde giren − gün içinde çıkan); 1 ₺'den küçük fark tutuyor sayılır",
+    "Dönemde 2 rapor: Z toplamı 4.300 ₺ (nakit 1.900 ₺, kart 2.000 ₺, yemek kartı 400 ₺, online 0 ₺, diğer 0 ₺)",
+    "Kasa farkı toplamı 0 ₺: 0 gün eksik, 0 gün fazla, 2 gün tuttu"
+   ],
+   "kaynak": [
+    "Personelin her akşam girdiği gün sonu kasa raporları (Kasa raporu)",
+    "Z'deki online: platform satışları (Yemeksepeti, Getir, Trendyol); laffogato.net online satışları kasadan geçmez, burada yok",
+    "İlk kasa raporu 2026-11-23; ondan önceki günler eksik sayılmaz"
+   ],
+   "panelAdresi": "/panel/kasa?ay=2026-11"
+  },
+  "urun_karliligi {\"ay\":\"2026-11\"}": {
+   "kapsam": "Marina",
+   "ay": "2026-11",
+   "satisAyi": "2026-11",
+   "satisAyiNotu": null,
+   "urunler": [
+    {
+     "ad": "Espresso",
+     "boy": "M",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 135,
+     "birimMaliyet": 14.94,
+     "birimKar": 104.9,
+     "marjYuzde": 85.5,
+     "maliyetOraniYuzde": 12.2,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 10,
+     "toplamKar": 1049.01,
+     "menuSinifi": "Yıldız",
+     "oneri": "Çok satıyor, çok kazandırıyor. Kalitesini ve yerini koruyun.",
+     "panelAdresi": "/panel/urunler/2?ay=2026-11"
+    },
+    {
+     "ad": "L'Affogato",
+     "boy": "L",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 300,
+     "birimMaliyet": 72,
+     "birimKar": 194.3,
+     "marjYuzde": 71.2,
+     "maliyetOraniYuzde": 26.4,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/1?ay=2026-11"
+    },
+    {
+     "ad": "White Choc. Mocha",
+     "boy": "M",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 255,
+     "birimMaliyet": 35.65,
+     "birimKar": 190.72,
+     "marjYuzde": 82.3,
+     "maliyetOraniYuzde": 15.4,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/18?ay=2026-11"
+    },
+    {
+     "ad": "Hot Chocolate",
+     "boy": "L",
+     "kategori": "Sıcak İçecekler",
+     "fiyatKdvDahil": 265,
+     "birimMaliyet": 46.73,
+     "birimKar": 188.51,
+     "marjYuzde": 78.2,
+     "maliyetOraniYuzde": 19.4,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/86?ay=2026-11"
+    },
+    {
+     "ad": "Salep",
+     "boy": "L",
+     "kategori": "Sıcak İçecekler",
+     "fiyatKdvDahil": 265,
+     "birimMaliyet": 46.73,
+     "birimKar": 188.51,
+     "marjYuzde": 78.2,
+     "maliyetOraniYuzde": 19.4,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/90?ay=2026-11"
+    },
+    {
+     "ad": "Toffeenut Latte",
+     "boy": "M",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 250,
+     "birimMaliyet": 35.64,
+     "birimKar": 186.28,
+     "marjYuzde": 82,
+     "maliyetOraniYuzde": 15.7,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/24?ay=2026-11"
+    },
+    {
+     "ad": "Pumpkin Spice Latte",
+     "boy": "M",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 250,
+     "birimMaliyet": 35.64,
+     "birimKar": 186.28,
+     "marjYuzde": 82,
+     "maliyetOraniYuzde": 15.7,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/26?ay=2026-11"
+    },
+    {
+     "ad": "Spanish Latte",
+     "boy": "M",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 250,
+     "birimMaliyet": 35.84,
+     "birimKar": 186.09,
+     "marjYuzde": 81.9,
+     "maliyetOraniYuzde": 15.8,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/15?ay=2026-11"
+    },
+    {
+     "ad": "Frappe",
+     "boy": "L",
+     "kategori": "Frappe",
+     "fiyatKdvDahil": 270,
+     "birimMaliyet": 54.88,
+     "birimKar": 184.8,
+     "marjYuzde": 75.3,
+     "maliyetOraniYuzde": 22.4,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/33?ay=2026-11"
+    },
+    {
+     "ad": "Hot Chocolate",
+     "boy": "M",
+     "kategori": "Sıcak İçecekler",
+     "fiyatKdvDahil": 245,
+     "birimMaliyet": 33.38,
+     "birimKar": 184.1,
+     "marjYuzde": 82.7,
+     "maliyetOraniYuzde": 15,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/85?ay=2026-11"
+    }
+   ],
+   "toplam": {
+    "urunSayisi": 129,
+    "satilanAdet": 10,
+    "ortalamaKatkiPayi": 104.9,
+    "hedefMaliyetOraniYuzde": 30
+   },
+   "uyarilar": [],
+   "hesap": [
+    "Birim kâr = fiyat ÷ 1,10 (KDV) − maliyet − komisyon (fiyat × %2,5 × kartlı oran %85,6)",
+    "Maliyet = reçete malzemeleri (KDV hariç) + fire %5,0; ürüne özel fire varsa o",
+    "Toplam kâr = birim kâr × Kasım 2026 satış adedi",
+    "Örnek, Espresso M: 135,00 ₺ ÷ 1,10 = 122,73 ₺ − maliyet 14,94 ₺ − komisyon 2,89 ₺ = 104,90 ₺ birim kâr",
+    "Menü sınıfı (Kasavana-Smith): satış payı ≥ %0,54 (= 1 ÷ 129 ürün × 0,7) ise çok satan; birim kâr ≥ 104,90 ₺ (satış ağırlıklı ortalama) ise çok kazandıran. Reçetesi boş ürün sınıflanmaz ve eşiklere girmez."
+   ],
+   "kaynak": [
+    "Adetler Kasım 2026 AsilPOS ürün satışlarından (Satışlar); laffogato.net online siparişleri dahil değil",
+    "Fiyat ve maliyet bugünkü reçete ve hammadde fiyatlarıyla (Ürünler ekranıyla aynı)"
+   ],
+   "panelAdresi": "/panel/urunler?ay=2026-11"
+  }
+ },
+ "hepsi": {
+  "bugun_ozeti {}": {
+   "baslik": "10 iş bekliyor (4 sorun)",
+   "siradakiIs": {
+    "is": "Dünkü kasa raporu · Tuzla",
+    "durum": "Açılış devirle tutmuyor",
+    "ayrinti": "TZMARK Can · Z 91.901,01 ₺ · nakit 91.921,01 ₺ · kart 91.931,01 ₺ · Kasa tutuyor · Açılış devirle tutmuyor · Not: TZMARK kasa notu",
+    "ekran": "/panel/kasa?gun=2026-11-24&sube=tuzla"
+   },
+   "simdi": [
+    {
+     "is": "Dünkü kasa raporu · Tuzla",
+     "durum": "Açılış devirle tutmuyor",
+     "ayrinti": "TZMARK Can · Z 91.901,01 ₺ · nakit 91.921,01 ₺ · kart 91.931,01 ₺ · Kasa tutuyor · Açılış devirle tutmuyor · Not: TZMARK kasa notu",
+     "ekran": "/panel/kasa?gun=2026-11-24&sube=tuzla"
+    },
+    {
+     "is": "Dünkü kasa raporu · Marina",
+     "durum": "Açılış devirle tutmuyor",
+     "ayrinti": "Ayşe Marina · Z 2.100 ₺ · nakit 900 ₺ · kart 1.000 ₺ · Kasa tutuyor · Açılış devirle tutmuyor · Not: Marina kasa notu",
+     "ekran": "/panel/kasa?gun=2026-11-24&sube=marina"
+    },
+    {
+     "is": "Dünkü kontrol listeleri",
+     "durum": "5 eksik",
+     "ayrinti": "Açılış: hiç açılmadı · Marina Açılış: hiç açılmadı · Tuvalet çizelgesi: hiç açılmadı · Kapanış: hiç açılmadı · Marina Kapanış: hiç açılmadı",
+     "ekran": "/panel/kontrol/gecmis?gun=2026-11-24"
+    },
+    {
+     "is": "Ödemeler",
+     "durum": "1 gecikti",
+     "ayrinti": "1 ödeme gecikti (11.516,77 ₺). Ödendiyse işaretleyin.",
+     "ekran": "/panel/hatirlaticilar"
+    },
+    {
+     "is": "Faturalar",
+     "durum": "4 kontrol",
+     "ayrinti": "2 fatura kontrol bekliyor: kategorisi tahminle yazıldı, doğruysa tek dokunuşla onaylayın. Ayrıca 2 kasadan faturalı alım Faturalar'da yok (TZMARK Market 91.902,22 ₺ ve 1 alım daha): Faturalar'a ekleyin ya da Aylık harcamalar'a yazın, yoksa…",
+     "ekran": "/panel/faturalar?durum=kontrol"
+    },
+    {
+     "is": "Ürün bağlantıları",
+     "durum": "2 bekliyor",
+     "ayrinti": "2 fatura ürünü hammaddeye bağlanmayı bekliyor; bir kez bağlanınca fiyat ve miktar sonraki faturalardan kendiliğinden gelir.",
+     "ekran": "/panel/parasut?durum=bekleyen"
+    },
+    {
+     "is": "Onaylar",
+     "durum": "6 bekliyor",
+     "ayrinti": "2 geç kasa raporu · 2 yeni ürün önerisi · 2 geç zayi / ikram · en eskisi 5 gündür",
+     "ekran": "/panel/onaylar"
+    },
+    {
+     "is": "Fiyat onayı",
+     "durum": "2 hammadde",
+     "ayrinti": "Faturadaki fiyat şimdikinden %40'tan fazla farklı: Espresso çekirdeği − %91, Filtre kahve + %9.223. Onaylanana kadar maliyetler şimdiki fiyatla hesaplanır.",
+     "ekran": "/panel/hammaddeler#fiyat-onayi"
+    },
+    {
+     "is": "Açılış listesi",
+     "durum": "todo",
+     "ayrinti": "15 madde, 2 fotoğraflı · son saat 11:00.",
+     "ekran": "/panel/kontrol/1"
+    },
+    {
+     "is": "Marina Açılış listesi",
+     "durum": "todo",
+     "ayrinti": "34 madde, 3 fotoğraflı · son saat 11:00.",
+     "ekran": "/panel/kontrol/3"
+    }
+   ],
+   "sonra": [
+    {
+     "is": "Tuvalet çizelgesi",
+     "durum": "10:00–01:30",
+     "ayrinti": "48 madde, 16 fotoğraflı · 10:00 – 01:30 arası.",
+     "ekran": "/panel/kontrol/5"
+    },
+    {
+     "is": "Kapanış listesi",
+     "durum": "22:00–02:00",
+     "ayrinti": "15 madde, 3 fotoğraflı · 22:00 – 02:00 arası.",
+     "ekran": "/panel/kontrol/2"
+    },
+    {
+     "is": "Marina Kapanış listesi",
+     "durum": "22:00–02:00",
+     "ayrinti": "21 madde, 3 fotoğraflı · 22:00 – 02:00 arası.",
+     "ekran": "/panel/kontrol/4"
+    },
+    {
+     "is": "Bugünkü kasa raporu · Tuzla",
+     "durum": "Akşam",
+     "ayrinti": "Personel kapanışta girer.",
+     "ekran": "/panel/kasa?gun=2026-11-25&sube=tuzla"
+    },
+    {
+     "is": "Bugünkü kasa raporu · Marina",
+     "durum": "Akşam",
+     "ayrinti": "AsilPOS gün sonu gelince kendiliğinden yazılır.",
+     "ekran": "/panel/kasa?gun=2026-11-25&sube=marina"
+    }
+   ],
+   "tamamlanan": [],
+   "bugunKafede": [
+    {
+     "satir": "Vardiyada: Ayşe 09:30–18:30 · Marina 10:00–15:00 · TZMARK 10:00–19:00 · ve 1 kişi",
+     "ekran": "/panel/vardiya"
+    }
+   ],
+   "hatirlaticiSayisi": 0,
+   "kaynak": "Bugün ekranının kuralları (iş günü 05:00'te döner); seçili şubeyle.",
+   "panelAdresi": "/panel/bugun"
+  },
+  "bekleyen_isler {}": {
+   "toplam": 32,
+   "gosterilen": 20,
+   "basliklar": [
+    {
+     "baslik": "Onaylar",
+     "satirlar": [
+      {
+       "baslik": "Yeni ürün önerisi: Ayşe Marina Latte · Medium (Ayşe Marina)",
+       "ayrinti": "Satış fiyatını yazıp onaylayın",
+       "zaman": "",
+       "onem": "dikkat",
+       "ekran": "/panel/onaylar#oneri-1"
+      },
+      {
+       "baslik": "Yeni ürün önerisi: TZMARK Can Latte · Medium (TZMARK Can)",
+       "ayrinti": "Satış fiyatını yazıp onaylayın",
+       "zaman": "",
+       "onem": "dikkat",
+       "ekran": "/panel/onaylar#oneri-2"
+      },
+      {
+       "baslik": "2 hammadde fiyatı onay bekliyor",
+       "ayrinti": "Espresso çekirdeği − %91, Filtre kahve + %9.223: faturadaki fiyat şimdikinden %40'tan fazla farklı",
+       "zaman": "",
+       "onem": "dikkat",
+       "ekran": "/panel/hammaddeler#fiyat-onayi"
+      },
+      {
+       "baslik": "Geç kasa raporu onay bekliyor",
+       "ayrinti": "22 Kasım Pazar · Ayşe Marina · Z 1.700 ₺ · Kasa tutuyor",
+       "zaman": "5 gündür",
+       "onem": "dikkat",
+       "ekran": "/panel/onaylar#istek-1"
+      },
+      {
+       "baslik": "Geç kasa raporu onay bekliyor",
+       "ayrinti": "22 Kasım Pazar · TZMARK Can · Z 91.924,24 ₺ · Kasa tutuyor",
+       "zaman": "5 gündür",
+       "onem": "dikkat",
+       "ekran": "/panel/onaylar#istek-2"
+      }
+     ]
+    },
+    {
+     "baslik": "Kasa",
+     "satirlar": [
+      {
+       "baslik": "Kasa açılışı devirle tutmuyor · Tuzla",
+       "ayrinti": "24 Kasım Salı · açılış 91.951,01 ₺, önceki devir 91.962,02 ₺ (11,01 ₺ az) · TZMARK kasa notu",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kasa?gun=2026-11-24&sube=tuzla"
+      },
+      {
+       "baslik": "Kasa açılışı devirle tutmuyor · Marina",
+       "ayrinti": "24 Kasım Salı · açılış 500 ₺, önceki devir 1.500 ₺ (1.000 ₺ az) · Marina kasa notu",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kasa?gun=2026-11-24&sube=marina"
+      },
+      {
+       "baslik": "Kasa raporu AsilPOS'tan farklı · Marina",
+       "ayrinti": "24 Kasım Salı · Fiş sayısı 41 (AsilPOS'ta 40); Nakit 900 ₺ (AsilPOS'ta 1.050 ₺); Kart 1.000 ₺ (AsilPOS'ta 1.050 ₺); Yemek kartı 200 ₺ (AsilPOS'ta 0 ₺); Gün içinde çıkan 1.250 ₺ (AsilPOS'ta 0 ₺)",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kasa?gun=2026-11-24&sube=marina"
+      },
+      {
+       "baslik": "Fişsiz çıkış: 597,78 ₺ · Tuzla",
+       "ayrinti": "24 Kasım Salı · Gün içinde çıkan 92.500 ₺, kasadan çıkan satırları 91.902,22 ₺ · neye çıktı: Tuzla buz ve süt · TZMARK Can",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kasa?gun=2026-11-24&sube=tuzla"
+      },
+      {
+       "baslik": "Fişsiz çıkış: 800 ₺ · Marina",
+       "ayrinti": "24 Kasım Salı · Gün içinde çıkan 1.250 ₺, kasadan çıkan satırları 450 ₺ · neye çıktığı yazılmadı · Ayşe Marina",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kasa?gun=2026-11-24&sube=marina"
+      }
+     ]
+    },
+    {
+     "baslik": "Kontrol listeleri",
+     "satirlar": [
+      {
+       "baslik": "Dünkü açılış listesi eksik",
+       "ayrinti": "24 Kasım Salı · hiç açılmadı",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kontrol/gecmis?gun=2026-11-24"
+      },
+      {
+       "baslik": "Dünkü marina Açılış listesi eksik",
+       "ayrinti": "24 Kasım Salı · hiç açılmadı",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kontrol/gecmis?gun=2026-11-24"
+      },
+      {
+       "baslik": "Dünkü tuvalet çizelgesi eksik",
+       "ayrinti": "24 Kasım Salı · hiç açılmadı",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kontrol/gecmis?gun=2026-11-24"
+      },
+      {
+       "baslik": "Dünkü kapanış listesi eksik",
+       "ayrinti": "24 Kasım Salı · hiç açılmadı",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kontrol/gecmis?gun=2026-11-24"
+      },
+      {
+       "baslik": "Dünkü marina Kapanış listesi eksik",
+       "ayrinti": "24 Kasım Salı · hiç açılmadı",
+       "zaman": "Dün",
+       "onem": "dikkat",
+       "ekran": "/panel/kontrol/gecmis?gun=2026-11-24"
+      }
+     ]
+    },
+    {
+     "baslik": "Ödemeler",
+     "satirlar": [
+      {
+       "baslik": "Kaldi · 11.517 ₺",
+       "ayrinti": "Son ödeme 13.09.2026 · Fatura KLA2026000000487 · vade tahmini (30 gün)",
+       "zaman": "73 gün gecikti",
+       "onem": "acil",
+       "ekran": "/panel/hatirlaticilar"
+      },
+      {
+       "baslik": "Marina Elektrik · Marina · 1.800 ₺",
+       "ayrinti": "Son ödeme 27.11.2026",
+       "zaman": "2 gün kaldı",
+       "onem": "bilgi",
+       "ekran": "/panel/hatirlaticilar"
+      },
+      {
+       "baslik": "Marina Süt AŞ · 1.430 ₺",
+       "ayrinti": "Son ödeme 27.11.2026 · Ödenmemiş fatura",
+       "zaman": "2 gün kaldı",
+       "onem": "bilgi",
+       "ekran": "/panel/hatirlaticilar"
+      },
+      {
+       "baslik": "Ortak Muhasebe · 2.400 ₺",
+       "ayrinti": "Son ödeme 27.11.2026 · Ödenmemiş fatura",
+       "zaman": "2 gün kaldı",
+       "onem": "bilgi",
+       "ekran": "/panel/hatirlaticilar"
+      },
+      {
+       "baslik": "Ortak Muhasebe ücreti · 2.500 ₺",
+       "ayrinti": "Son ödeme 27.11.2026",
+       "zaman": "2 gün kaldı",
+       "onem": "bilgi",
+       "ekran": "/panel/hatirlaticilar"
+      }
+     ]
+    }
+   ],
+   "hatirlaticilarim": [],
+   "kaynak": "Panelin zili ve Hatırlatıcılarım (seçili şubeyle).",
+   "panelAdresi": "/panel/bugun"
+  },
+  "gun_sonu {\"baslangic\":\"2026-11-24\"}": {
+   "donem": "2026-11-24",
+   "gunSonlari": [
+    {
+     "sube": "Tuzla",
+     "kasa": "Eski kasa",
+     "gunler": [
+      "2026-11-24"
+     ],
+     "not": "Bu günlerde şube eski kasada: AsilPOS gün sonu yok. Z, kasa farkı ve ödemeler için kasa_raporlari aracına bak."
+    },
+    {
+     "gun": "2026-11-24",
+     "haftaGunu": "Salı",
+     "sube": "Marina",
+     "kasa": "AsilPOS",
+     "geldi": true,
+     "zNo": 101,
+     "fisSayisi": 40,
+     "zToplam": 2100,
+     "odemeler": {
+      "nakit": 1050,
+      "kart": 1050,
+      "yemekKarti": 0,
+      "online": 0,
+      "diger": 0
+     },
+     "indirim": 0,
+     "ikramOdenmezZayiDegeri": 0,
+     "kasaSayimi": {
+      "acilis": 500,
+      "acilisFarki": null,
+      "nakitSatis": 1050,
+      "girenNakit": null,
+      "harcama": 0,
+      "teslim": 0,
+      "olmasiGerekenNakit": null,
+      "sayilanNakit": null,
+      "kasaFarki": null,
+      "durum": "sayım yok (AsilPOS'ta gün sonu sayımı yapılmadı)"
+     },
+     "odemeTurleri": [],
+     "ikram": {
+      "zdeToplamlar": null,
+      "ikram": {
+       "adet": 0,
+       "menuDegeri": 0
+      },
+      "odenmez": {
+       "adet": 0,
+       "menuDegeri": 0
+      },
+      "zayi": {
+       "adet": 0,
+       "menuDegeri": 0
+      },
+      "hazirlanmisIptal": 0,
+      "hazirlanmamisIptal": null,
+      "kalemler": []
+     },
+     "pavo": {
+      "durum": "yok",
+      "ozet": "Pavo (banka POS) sonucu bu günle gelmedi."
+     },
+     "otomatikRapor": {
+      "kasaRaporu": "elle girildi ya da yazılmadı",
+      "eksikler": [
+       "gün sonu fotoğrafı (personel ekler)"
+      ]
+     },
+     "kiyas": {
+      "dun": null,
+      "gecenHaftaAyniGun": null,
+      "dunegoreYuzde": null,
+      "gecenHaftayaGoreYuzde": null
+     },
+     "gonderim": {
+      "sonGelis": "20.11.2026 09:00",
+      "sira": null
+     },
+     "panelAdresi": "/panel/kasa?gun=2026-11-24"
+    }
+   ],
+   "kaynak": "AsilPOS'un gün sonunda panele ittiği Z özeti, ödeme türleri ve ikramlar (pos_day_reports); otomatik kasa raporunun durumu. Tutarlar TL, KDV dahil. Ürün ve fiyat siteden, maliyet panelden."
+  },
+  "gunluk_satislar {\"baslangic\":\"2026-11-23\",\"bitis\":\"2026-11-24\"}": {
+   "donem": "2026-11-23 – 2026-11-24",
+   "sube": "Marina",
+   "satisliGun": 1,
+   "toplam": {
+    "adet": 10,
+    "ciro": 1350,
+    "indirim": 0,
+    "hizmetCirosu": 0
+   },
+   "enCokSatanlar": [
+    {
+     "urun": "Espresso M",
+     "adet": 10,
+     "ciro": 1350
+    }
+   ],
+   "gunler": [
+    {
+     "gun": "2026-11-24",
+     "haftaGunu": "Salı",
+     "adet": 10,
+     "ciro": 1350
+    }
+   ],
+   "eslesmeyenAdlar": {
+    "sayi": 0,
+    "ilkler": []
+   },
+   "kaynak": "AsilPOS'un gün sonunda gönderdiği satış listesi (pos_daily_sales). Adet ve ciro KDV dahil, indirimden sonra; hizmet (karaoke) satırları ürünlere katılmaz.",
+   "panelAdresi": "/panel/satislar"
+  },
+  "asilpos_durumu {}": {
+   "sube": "Marina",
+   "durum": "Bağlantı kapalı",
+   "ozet": "Geçiş günü seçili (1 Kasım 2026) ama ASILPOS_SYNC_SECRET yok: AsilPOS günleri gelemez.",
+   "ayrintilar": [
+    "Son gün sonu 24 Kasım (Z 101), alındı 20.11.2026 09:00."
+   ],
+   "gecisGunu": "2026-11-01",
+   "sonGunSonu": {
+    "gun": "2026-11-24",
+    "zNo": 101,
+    "alindi": "20.11.2026 09:00"
+   },
+   "saklananGun": 1,
+   "denemeGunu": 0,
+   "gelmeyenGunler": [
+    "2026-11-10",
+    "2026-11-11",
+    "2026-11-12",
+    "2026-11-13",
+    "2026-11-14",
+    "2026-11-15",
+    "2026-11-16",
+    "2026-11-17",
+    "2026-11-18",
+    "2026-11-19",
+    "2026-11-20",
+    "2026-11-21",
+    "2026-11-22",
+    "2026-11-23"
+   ],
+   "gelmeyenGunSayisi": 23,
+   "retler": [],
+   "sonRet": null,
+   "imzasizIstek": null,
+   "sonGunler": [
+    {
+     "gun": "2026-11-24",
+     "zNo": 101,
+     "zToplam": 2100,
+     "fis": 40,
+     "satirSayisi": 1,
+     "sayiliyor": true
+    }
+   ],
+   "eslesmeyenAdlar": {
+    "sayi": 0,
+    "ilkler": []
+   },
+   "ikramdaEslesmeyenAdlar": {
+    "sayi": 0,
+    "ilkler": []
+   },
+   "asilposNedir": "AsilPOS kafedeki kasa programıdır: ürün ve fiyatı siteden alır, gün sonunu (Z, ödemeler, ikram, satış listesi) panele iter; maliyet panelde hesaplanır.",
+   "onarim": "AsilPOS reddedilen ya da silinen günü kendisi yeniden göndermez: AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basın.",
+   "kaynak": "Ayarlar › AsilPOS kartının verisi (anahtar ve gövde gösterilmez).",
+   "panelAdresi": "/panel/ayarlar#asilpos"
+  },
+  "menu_durumu {}": {
+   "siteBaglantisi": "kurulu değil (Tükendi kartı çalışmaz)",
+   "tukendi": [],
+   "sitedeKapali": [],
+   "satistaUrun": 0,
+   "kasayaIslenecekFiyat": {
+    "adet": 0,
+    "enEski": null,
+    "kasa": "Eski kasa",
+    "subeBasina": []
+   },
+   "not": "Eski kasa kullanılıyor: panelde değişen fiyatlar eski kasaya elle işlenir (Kasaya işle listesi).",
+   "kaynak": "Sitenin menüsünün son kopyası ve Tükendi kayıtları; ürünlerin kasa fiyatı işaretleri.",
+   "panelAdresi": "/panel/siparisler#tukenenler",
+   "fiyatListesi": "/panel/kasa/fiyatlar"
+  },
+  "vardiya {}": {
+   "gun": "2026-11-25",
+   "haftaGunu": "Çarşamba",
+   "subeler": [
+    {
+     "sube": "Tuzla",
+     "calisanlar": [
+      {
+       "kisi": "TZMARK Can",
+       "saat": "10:00–19:00"
+      },
+      {
+       "kisi": "TZMARK Yardımcı",
+       "saat": "10:00–15:00"
+      }
+     ]
+    },
+    {
+     "sube": "Marina",
+     "calisanlar": [
+      {
+       "kisi": "Ayşe Marina",
+       "saat": "09:30–18:30"
+      },
+      {
+       "kisi": "Marina Yardımcı",
+       "saat": "10:00–15:00"
+      }
+     ]
+    }
+   ],
+   "panelAdresi": "/panel/vardiya?hafta=2026-11-23"
+  },
+  "stok_tahmini {\"hepsi\":true}": {
+   "tahmin": null,
+   "not": "Tahmini stok şube başına hesaplanır: sube parametresiyle Tuzla ya da Marina şubesini belirtin."
+  },
+  "stok_durumu {}": {
+   "hata": "Stok şube başına tutulur; panelde Tümü seçili. Kullanıcıya hangi şubeyi sorduğunu sor (Tuzla ya da Marina); şubeleri birleştirme."
+  },
+  "ay_ozeti {\"ay\":\"2026-11\"}": {
+   "kapsam": "Tümü",
+   "ay": "2026-11",
+   "ayAdi": "Kasım 2026",
+   "durum": "suruyor",
+   "acikGun": 25,
+   "ayinGunSayisi": 30,
+   "gerceklesen": {
+    "ciroKdvDahil": 104256.11,
+    "ciroKdvHaric": 94778.28,
+    "onlineKdvHaric": null,
+    "toplamCiroKdvHaric": 94778.28,
+    "malMaliyeti": 13461.37,
+    "malAlimi": 281160.3,
+    "acilisStok": 95258535.15,
+    "kapanisStok": 95526234.08,
+    "personel": 231409.39,
+    "faturalar": 14583.33,
+    "kira": 220199.21,
+    "genel": 69967.64,
+    "komisyon": 2441.32,
+    "toplamGider": 552062.25,
+    "kar": -457283.97,
+    "karMarjiYuzde": -482.5
+   },
+   "teorik": {
+    "netSatis": 84783.75,
+    "onlineNetSatis": null,
+    "onlineBrutKar": null,
+    "malzeme": 13461.37,
+    "komisyon": 2209.61,
+    "brutKar": 69112.77,
+    "indirim": 0,
+    "sabitGider": 536159.57,
+    "netKar": -467046.8
+   },
+   "tahmin": {
+    "durum": "erken",
+    "kalite": null,
+    "kesimGunu": "2026-11-25",
+    "kalanGun": 5,
+    "buguneKadarKar": -457283.97,
+    "aySonuKar": null,
+    "aySonuCiroKdvHaric": null,
+    "kalanCiroKdvDahil": null,
+    "basaBasKdvDahil": 868500,
+    "gundeEnAzKdvDahil": 152800,
+    "dayanakGun": 2,
+    "notlar": [
+     "Henüz erken: 2 günlük kasa verisi var",
+     "Komisyon faturalarının bir kısmı gelmedi",
+     "Tuzla yeni: kalan günleri kaba tahmin",
+     "Marina için kasa verisi yok"
+    ]
+   },
+   "basaBas": {
+    "gunlukCiroKdvDahil": 29461.44,
+    "gunlukOrtalama": 3730.48,
+    "ilerlemeYuzde": 12.7
+   },
+   "enCokKazandiran": [
+    {
+     "ad": "Espresso",
+     "boy": "L",
+     "adet": 593,
+     "kar": 68280.11
+    },
+    {
+     "ad": "Espresso",
+     "boy": "M",
+     "adet": 10,
+     "kar": 1049.01
+    }
+   ],
+   "uyarilar": [
+    "Kasım 2026 sayımı girilmedi: mal maliyeti reçeteye göre tahmini; ay sonu sayımı girilince gerçek hesaba döner.",
+    "Satış listesi ile POS cirosu tutmuyor",
+    "29 ürünün kârı düşük",
+    "2 reçete satırında miktar eksik",
+    "26 hammaddenin fiyatı tahmini",
+    "9 hammadde hiçbir reçetede yok"
+   ],
+   "hesap": [
+    "Kâr = KDV hariç ciro − giderler = 94.778 ₺ − 552.062 ₺ = -457.284 ₺",
+    "KDV hariç ciro = 104.256 ₺ ÷ 1,10 = 94.778 ₺ (AsilPOS; online satış yok)",
+    "Giderler = mal maliyeti 13.461 ₺ + personel 231.409 ₺ + faturalar 14.583 ₺ + kira 220.199 ₺ + genel 69.968 ₺ + komisyon 2.441 ₺",
+    "Mal maliyeti = açılış stoğu 95.258.535 ₺ + alınan mal 281.160 ₺ − kapanış stoğu 95.526.234 ₺",
+    "Sabit giderler açık güne göre: 25 / 30 gün",
+    "Reçeteye göre net kâr = brüt kâr 69.113 ₺ (net satış 84.784 ₺ − malzeme 13.461 ₺ − komisyon 2.210 ₺) − indirim 0 ₺ − sabit gider 536.160 ₺ = -467.047 ₺",
+    "Bu ayın başabaş kasa cirosu ≈ 868.500 ₺ (KDV dahil): bugüne kadar 104.256 ₺, kalan ≈ 764.200 ₺; kalan 5 günde günde en az ≈ 152.800 ₺",
+    "Olağan bir ayda günlük başabaş = 654.980 ₺ standart aylık sabit gider ÷ %74,1 brüt kâr oranı ÷ ayda 30 açık gün = 29.461 ₺ (KDV dahil; standart bir ayın planlama rakamı, bu ayın kalan günleri için tahmin.gundeEnAzKdvDahil)"
+   ],
+   "kaynak": [
+    "Bu ayın açık gün ve cirosu elle girildi (kasa raporlarında 2 gün, 188.103,03 ₺)",
+    "Giderler: faturalar (Paraşüt ve elle girilen), sabit giderler ve personel açık güne göre, aylık harcamalar (Gelir-gider)",
+    "laffogato.net online satışı bu ay için yok"
+   ],
+   "veriOlanAylar": [
+    "2026-07",
+    "2026-08",
+    "2026-09",
+    "2026-10",
+    "2026-11"
+   ],
+   "panelAdresi": "/panel?ay=2026-11",
+   "gelirGiderAdresi": "/panel/gelir-gider?yil=2026"
+  },
+  "odemeler {}": {
+   "kapsam": "Tümü",
+   "bugun": "2026-11-25",
+   "ozet": {
+    "gecikmis": {
+     "adet": 1,
+     "toplam": 11516.77
+    },
+    "hafta": {
+     "adet": 6,
+     "toplam": 192029.09
+    },
+    "ay": {
+     "adet": 6,
+     "toplam": 192029.09
+    },
+    "45gun": {
+     "adet": 6,
+     "toplam": 192029.09
+    }
+   },
+   "kalemler": [
+    {
+     "baslik": "Marina Elektrik · Marina",
+     "tur": "hatırlatıcı",
+     "vade": "2026-11-27",
+     "kalanGun": 2,
+     "durum": "yakında",
+     "tutar": 1800,
+     "tahminiVade": false,
+     "tekrar": null
+    },
+    {
+     "baslik": "Marina Süt AŞ",
+     "tur": "fatura",
+     "vade": "2026-11-27",
+     "kalanGun": 2,
+     "durum": "yakında",
+     "tutar": 1430,
+     "tahminiVade": false,
+     "tekrar": null
+    },
+    {
+     "baslik": "Ortak Muhasebe",
+     "tur": "fatura",
+     "vade": "2026-11-27",
+     "kalanGun": 2,
+     "durum": "yakında",
+     "tutar": 2400,
+     "tahminiVade": false,
+     "tekrar": null
+    },
+    {
+     "baslik": "Ortak Muhasebe ücreti",
+     "tur": "hatırlatıcı",
+     "vade": "2026-11-27",
+     "kalanGun": 2,
+     "durum": "yakında",
+     "tutar": 2500,
+     "tahminiVade": false,
+     "tekrar": null
+    },
+    {
+     "baslik": "TZMARK Elektrik · Tuzla",
+     "tur": "hatırlatıcı",
+     "vade": "2026-11-27",
+     "kalanGun": 2,
+     "durum": "yakında",
+     "tutar": 91909.09,
+     "tahminiVade": false,
+     "tekrar": null
+    },
+    {
+     "baslik": "TZMARK Gıda",
+     "tur": "fatura",
+     "vade": "2026-11-27",
+     "kalanGun": 2,
+     "durum": "yakında",
+     "tutar": 91990,
+     "tahminiVade": false,
+     "tekrar": null
+    }
+   ],
+   "tutariGirilmemis": 0,
+   "hesap": [
+    "Gecikmiş: 1 ödeme, 11.516,77 ₺",
+    "Bu hafta: 6 ödeme, 192.029,09 ₺",
+    "Bu ay: 6 ödeme, 192.029,09 ₺",
+    "45 gün içinde: 6 ödeme, 192.029,09 ₺",
+    "Bu hafta ve bu ay bugünden başlar; gecikmişler ayrıca sayılır. Faturada tutar kalan borçtur (kısmen ödenmişte kalan).",
+    "Vadesi yazılmamış faturanın vadesi: fatura günü + tedarikçinin vade günü (kartta yoksa 30 gün)"
+   ],
+   "kaynak": [
+    "Ödemeler ekranındaki liste: ödenmemiş faturalar, tedarikçilere faturasız borçlar ve etkin hatırlatıcılar; banka hareketi değil, 'ödendi' panelin işareti"
+   ],
+   "panelAdresi": "/panel/hatirlaticilar?aralik=45gun"
+  },
+  "tedarikci_ozeti {}": {
+   "kapsam": "Tümü",
+   "donem": {
+    "baslangic": "2026-01-01",
+    "bitis": "2026-11-25"
+   },
+   "tedarikciler": [
+    {
+     "ad": "XND Teknoloji",
+     "faturaSayisi": 3,
+     "faturaToplamiKdvDahil": 1138416.49,
+     "odendiIsaretli": 1138416.49,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "Kaldi",
+     "faturaSayisi": 8,
+     "faturaToplamiKdvDahil": 156840.23,
+     "odendiIsaretli": 145323.46,
+     "acikBorc": 11516.77,
+     "geciken": 11516.77,
+     "toplamAcikBorc": 11516.77,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 11516.77
+    },
+    {
+     "ad": "Serendi Ambalaj",
+     "faturaSayisi": 3,
+     "faturaToplamiKdvDahil": 127129.35,
+     "odendiIsaretli": 127129.35,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "TZMARK Gıda",
+     "faturaSayisi": 1,
+     "faturaToplamiKdvDahil": 91990,
+     "odendiIsaretli": 0,
+     "acikBorc": 91990,
+     "geciken": 0,
+     "toplamAcikBorc": 91990,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 91990
+    },
+    {
+     "ad": "TZMARK Kahve",
+     "faturaSayisi": 1,
+     "faturaToplamiKdvDahil": 91926.26,
+     "odendiIsaretli": 91926.26,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "AEM Lojistik",
+     "faturaSayisi": 7,
+     "faturaToplamiKdvDahil": 67349.83,
+     "odendiIsaretli": 67349.83,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "Opera AVM",
+     "faturaSayisi": 6,
+     "faturaToplamiKdvDahil": 59579.36,
+     "odendiIsaretli": 59579.36,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "Aria Yazılım",
+     "faturaSayisi": 1,
+     "faturaToplamiKdvDahil": 47736,
+     "odendiIsaretli": 47736,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "Berna Kalaycı",
+     "faturaSayisi": 1,
+     "faturaToplamiKdvDahil": 34200,
+     "odendiIsaretli": 34200,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "Sibel Akyol",
+     "faturaSayisi": 3,
+     "faturaToplamiKdvDahil": 32993.84,
+     "odendiIsaretli": 32993.84,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "Sütaş",
+     "faturaSayisi": 5,
+     "faturaToplamiKdvDahil": 28736.95,
+     "odendiIsaretli": 28736.95,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "Mipak",
+     "faturaSayisi": 5,
+     "faturaToplamiKdvDahil": 27108.61,
+     "odendiIsaretli": 27108.61,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "MT Premium Gıda",
+     "faturaSayisi": 3,
+     "faturaToplamiKdvDahil": 20725.2,
+     "odendiIsaretli": 20725.2,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "Pruva",
+     "faturaSayisi": 4,
+     "faturaToplamiKdvDahil": 18047.95,
+     "odendiIsaretli": 18047.95,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "Ispaş",
+     "faturaSayisi": 4,
+     "faturaToplamiKdvDahil": 13770,
+     "odendiIsaretli": 13770,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "Paraşüt",
+     "faturaSayisi": 1,
+     "faturaToplamiKdvDahil": 12096,
+     "odendiIsaretli": 12096,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "Musa Şenkaya",
+     "faturaSayisi": 1,
+     "faturaToplamiKdvDahil": 11750.4,
+     "odendiIsaretli": 11750.4,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "Kılavuz IPM",
+     "faturaSayisi": 3,
+     "faturaToplamiKdvDahil": 10296,
+     "odendiIsaretli": 10296,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "Erbak Uludağ",
+     "faturaSayisi": 3,
+     "faturaToplamiKdvDahil": 8923.09,
+     "odendiIsaretli": 8923.09,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    },
+    {
+     "ad": "Başak Gıda",
+     "faturaSayisi": 2,
+     "faturaToplamiKdvDahil": 8400,
+     "odendiIsaretli": 8400,
+     "acikBorc": 0,
+     "geciken": 0,
+     "toplamAcikBorc": 0,
+     "hesaptakiOdeme": 0,
+     "netBakiye": 0
+    }
+   ],
+   "toplam": {
+    "tedarikciSayisi": 34,
+    "faturaSayisi": 86,
+    "faturaToplamiKdvDahil": 2047504.63,
+    "odendiIsaretli": 1940167.86,
+    "acikBorc": 107336.77,
+    "geciken": 11516.77,
+    "toplamAcikBorc": 107336.77,
+    "hesaptakiOdeme": 0
+   },
+   "hesap": [
+    "Dönemde 34 tedarikçiden 86 fatura, toplam 2.047.504,63 ₺ (KDV dahil)",
+    "Ödendi işaretli 1.940.167,86 ₺; dönemin kalan borcu 107.336,77 ₺, geciken 11.516,77 ₺",
+    "Dönem dışındakiler dahil bütün açık borç 107.336,77 ₺ (toplamAcikBorc; faturasız borçlar dahil)",
+    "Sıra: dönemdeki fatura toplamı büyükten küçüğe"
+   ],
+   "kaynak": [
+    "Faturalar Paraşüt'ten ve elle girilenlerden; 'ödendi' bilgisi panel/Paraşüt işareti, banka hareketi değil.",
+    "Ödemeler panelde elle girilir; banka bağlı değil. Faturasız borçlar (elden ya da veresiye alım, eski borç) da elle girilir.",
+    "Ödeme günü girilmemiş faturalarda ödeme tarihi bilinmiyor."
+   ],
+   "panelAdresi": "/panel/tedarikciler"
+  },
+  "kasa_raporlari {\"baslangic\":\"2026-11-01\",\"bitis\":\"2026-11-25\"}": {
+   "kapsam": "Tümü",
+   "donem": {
+    "baslangic": "2026-11-01",
+    "bitis": "2026-11-25"
+   },
+   "raporSayisi": 4,
+   "eksikGunSayisi": 0,
+   "eksikGunler": [],
+   "subeler": [
+    {
+     "sube": "Tuzla",
+     "raporSayisi": 2,
+     "eksikGunSayisi": 0
+    },
+    {
+     "sube": "Marina",
+     "raporSayisi": 2,
+     "eksikGunSayisi": 0
+    }
+   ],
+   "toplam": {
+    "zToplam": 188103.03,
+    "nakit": 185743.03,
+    "kart": 185863.03,
+    "yemekKarti": 184283.03,
+    "online": 0,
+    "diger": 0,
+    "gunIcindeGiren": 0,
+    "gunIcindeCikan": 93750,
+    "teslimEdilen": 0,
+    "kasaFarkiToplam": 0,
+    "eksikGun": 0,
+    "fazlaGun": 0,
+    "tutanGun": 2
+   },
+   "gunluk": [
+    {
+     "tarih": "2026-11-23",
+     "sube": "Tuzla",
+     "zToplam": 91902.02,
+     "nakit": 91922.02,
+     "kart": 91932.02,
+     "yemekKarti": 91942.02,
+     "online": 0,
+     "kasaFarki": 0,
+     "fark": "tutuyor",
+     "revizyon": 1,
+     "acilisDevirleTutmuyor": false,
+     "sonradanDuzeltildi": false
+    },
+    {
+     "tarih": "2026-11-23",
+     "sube": "Marina",
+     "zToplam": 2200,
+     "nakit": 1000,
+     "kart": 1000,
+     "yemekKarti": 200,
+     "online": 0,
+     "kasaFarki": 0,
+     "fark": "tutuyor",
+     "revizyon": 1,
+     "acilisDevirleTutmuyor": false,
+     "sonradanDuzeltildi": false
+    },
+    {
+     "tarih": "2026-11-24",
+     "sube": "Tuzla",
+     "zToplam": 91901.01,
+     "nakit": 91921.01,
+     "kart": 91931.01,
+     "yemekKarti": 91941.01,
+     "online": 0,
+     "kasaFarki": 0,
+     "fark": "tutuyor",
+     "revizyon": 1,
+     "acilisDevirleTutmuyor": true,
+     "sonradanDuzeltildi": false
+    },
+    {
+     "tarih": "2026-11-24",
+     "sube": "Marina",
+     "zToplam": 2100,
+     "nakit": 900,
+     "kart": 1000,
+     "yemekKarti": 200,
+     "online": 0,
+     "kasaFarki": 0,
+     "fark": "tutuyor",
+     "revizyon": 1,
+     "acilisDevirleTutmuyor": true,
+     "sonradanDuzeltildi": false
+    }
+   ],
+   "uyarilar": [
+    "2 raporda açılış önceki raporun devriyle tutmuyor (Kasa › Günden güne)."
+   ],
+   "hesap": [
+    "Kasa farkı = sayılan nakit − (açılış + nakit satış + gün içinde giren − gün içinde çıkan); 1 ₺'den küçük fark tutuyor sayılır",
+    "Dönemde 4 rapor (Tuzla 2, Marina 2; her şubenin kasası ayrı, toplamlar şubelerin toplamı): Z toplamı 188.103,03 ₺ (nakit 185.743,03 ₺, kart 185.863,03 ₺, yemek kartı 184.283,03 ₺, online 0 ₺, diğer 0 ₺)",
+    "Kasa farkı toplamı 0 ₺: 0 gün eksik, 0 gün fazla, 2 gün tuttu"
+   ],
+   "kaynak": [
+    "Personelin her akşam girdiği gün sonu kasa raporları (Kasa raporu)",
+    "Z'deki online: platform satışları (Yemeksepeti, Getir, Trendyol); laffogato.net online satışları kasadan geçmez, burada yok",
+    "İlk kasa raporu 2026-11-23; ondan önceki günler eksik sayılmaz"
+   ],
+   "panelAdresi": "/panel/kasa?ay=2026-11"
+  },
+  "urun_karliligi {\"ay\":\"2026-11\"}": {
+   "kapsam": "Tümü",
+   "ay": "2026-11",
+   "satisAyi": "2026-11",
+   "satisAyiNotu": null,
+   "urunler": [
+    {
+     "ad": "Espresso",
+     "boy": "L",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 155,
+     "birimMaliyet": 22.45,
+     "birimKar": 115.14,
+     "marjYuzde": 81.7,
+     "maliyetOraniYuzde": 15.9,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 593,
+     "toplamKar": 68280.11,
+     "menuSinifi": "Yıldız",
+     "oneri": "Çok satıyor, çok kazandırıyor. Kalitesini ve yerini koruyun.",
+     "panelAdresi": "/panel/urunler/3?ay=2026-11"
+    },
+    {
+     "ad": "Espresso",
+     "boy": "M",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 135,
+     "birimMaliyet": 14.94,
+     "birimKar": 104.9,
+     "marjYuzde": 85.5,
+     "maliyetOraniYuzde": 12.2,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 10,
+     "toplamKar": 1049.01,
+     "menuSinifi": "Beygir",
+     "oneri": "Çok satıyor ama az kazandırıyor. Küçük zam ya da maliyet düşürme deneyin.",
+     "panelAdresi": "/panel/urunler/2?ay=2026-11"
+    },
+    {
+     "ad": "L'Affogato",
+     "boy": "L",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 300,
+     "birimMaliyet": 72,
+     "birimKar": 194.3,
+     "marjYuzde": 71.2,
+     "maliyetOraniYuzde": 26.4,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/1?ay=2026-11"
+    },
+    {
+     "ad": "White Choc. Mocha",
+     "boy": "M",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 255,
+     "birimMaliyet": 35.65,
+     "birimKar": 190.72,
+     "marjYuzde": 82.3,
+     "maliyetOraniYuzde": 15.4,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/18?ay=2026-11"
+    },
+    {
+     "ad": "Hot Chocolate",
+     "boy": "L",
+     "kategori": "Sıcak İçecekler",
+     "fiyatKdvDahil": 265,
+     "birimMaliyet": 46.73,
+     "birimKar": 188.51,
+     "marjYuzde": 78.2,
+     "maliyetOraniYuzde": 19.4,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/86?ay=2026-11"
+    },
+    {
+     "ad": "Salep",
+     "boy": "L",
+     "kategori": "Sıcak İçecekler",
+     "fiyatKdvDahil": 265,
+     "birimMaliyet": 46.73,
+     "birimKar": 188.51,
+     "marjYuzde": 78.2,
+     "maliyetOraniYuzde": 19.4,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/90?ay=2026-11"
+    },
+    {
+     "ad": "Toffeenut Latte",
+     "boy": "M",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 250,
+     "birimMaliyet": 35.64,
+     "birimKar": 186.28,
+     "marjYuzde": 82,
+     "maliyetOraniYuzde": 15.7,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/24?ay=2026-11"
+    },
+    {
+     "ad": "Pumpkin Spice Latte",
+     "boy": "M",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 250,
+     "birimMaliyet": 35.64,
+     "birimKar": 186.28,
+     "marjYuzde": 82,
+     "maliyetOraniYuzde": 15.7,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/26?ay=2026-11"
+    },
+    {
+     "ad": "Spanish Latte",
+     "boy": "M",
+     "kategori": "Espresso Bazlı",
+     "fiyatKdvDahil": 250,
+     "birimMaliyet": 35.84,
+     "birimKar": 186.09,
+     "marjYuzde": 81.9,
+     "maliyetOraniYuzde": 15.8,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/15?ay=2026-11"
+    },
+    {
+     "ad": "Frappe",
+     "boy": "L",
+     "kategori": "Frappe",
+     "fiyatKdvDahil": 270,
+     "birimMaliyet": 54.88,
+     "birimKar": 184.8,
+     "marjYuzde": 75.3,
+     "maliyetOraniYuzde": 22.4,
+     "maliyetEksik": false,
+     "durum": "İyi",
+     "adet": 0,
+     "toplamKar": 0,
+     "menuSinifi": "Bilmece",
+     "oneri": "Kazandırıyor ama az satıyor. Öne çıkarın, tanıtın, öneri olarak sunun.",
+     "panelAdresi": "/panel/urunler/33?ay=2026-11"
+    }
+   ],
+   "toplam": {
+    "urunSayisi": 129,
+    "satilanAdet": 603,
+    "ortalamaKatkiPayi": 114.97,
+    "hedefMaliyetOraniYuzde": 30
+   },
+   "uyarilar": [],
+   "hesap": [
+    "Birim kâr = fiyat ÷ 1,10 (KDV) − maliyet − komisyon (fiyat × %2,5 × kartlı oran %85,6)",
+    "Maliyet = reçete malzemeleri (KDV hariç) + fire %5,0; ürüne özel fire varsa o",
+    "Toplam kâr = birim kâr × Kasım 2026 satış adedi",
+    "Örnek, Espresso L: 155,00 ₺ ÷ 1,10 = 140,91 ₺ − maliyet 22,45 ₺ − komisyon 3,32 ₺ = 115,14 ₺ birim kâr",
+    "Menü sınıfı (Kasavana-Smith): satış payı ≥ %0,54 (= 1 ÷ 129 ürün × 0,7) ise çok satan; birim kâr ≥ 114,97 ₺ (satış ağırlıklı ortalama) ise çok kazandıran. Reçetesi boş ürün sınıflanmaz ve eşiklere girmez."
+   ],
+   "kaynak": [
+    "Adetler Kasım 2026 AsilPOS ürün satışlarından (Satışlar); laffogato.net online siparişleri dahil değil",
+    "Fiyat ve maliyet bugünkü reçete ve hammadde fiyatlarıyla (Ürünler ekranıyla aynı)"
+   ],
+   "panelAdresi": "/panel/urunler?ay=2026-11"
+  }
+ }
+}

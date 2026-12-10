@@ -1,0 +1,1314 @@
+{
+ "tuzla": [
+  {
+   "id": "onay-yeni-2",
+   "kind": "warning",
+   "title": "Yeni ürün önerisi: TZMARK Can Latte · Medium (TZMARK Can)",
+   "body": "Satış fiyatını yazıp onaylayın",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/onaylar#oneri-2",
+   "group": "onay"
+  },
+  {
+   "id": "fiyat-onay-1-2",
+   "kind": "warning",
+   "title": "1 hammadde fiyatı onay bekliyor",
+   "body": "Filtre kahve +⁠%9.223: faturadaki fiyat şimdikinden %40'tan fazla farklı",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/hammaddeler#fiyat-onayi",
+   "group": "onay"
+  },
+  {
+   "id": "kasa-fark-2026-11-24-r1",
+   "kind": "danger",
+   "title": "Kasa: 1.234 ₺ eksik · Tuzla",
+   "body": "24 Kasım Salı · TZMARK Can · TZMARK kasa notu",
+   "timeLabel": "24.11.2026",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=tuzla",
+   "group": "kasa"
+  },
+  {
+   "id": "kasa-acilis-2026-11-24-r1",
+   "kind": "warning",
+   "title": "Kasa açılışı devirle tutmuyor · Tuzla",
+   "body": "24 Kasım Salı · açılış 91.951,01 ₺, önceki devir 91.962,02 ₺ (11,01 ₺ az) · TZMARK kasa notu",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=tuzla",
+   "group": "kasa"
+  },
+  {
+   "id": "kasa-fissiz-2026-11-24-r1",
+   "kind": "warning",
+   "title": "Fişsiz çıkış: 597,78 ₺ · Tuzla",
+   "body": "24 Kasım Salı · Gün içinde çıkan 92.500 ₺, kasadan çıkan satırları 91.902,22 ₺ · neye çıktı: Tuzla buz ve süt · TZMARK Can",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=tuzla",
+   "group": "kasa"
+  },
+  {
+   "id": "istek-2-1795154402000",
+   "kind": "warning",
+   "title": "Geç kasa raporu onay bekliyor",
+   "body": "22 Kasım Pazar · TZMARK Can · Z 91.924,24 ₺ · Kasa tutuyor",
+   "timeLabel": "5 gündür",
+   "unread": true,
+   "href": "/panel/onaylar#istek-2",
+   "group": "onay"
+  },
+  {
+   "id": "kontrol-eksik-1-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü açılış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-eksik-5-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü tuvalet çizelgesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-eksik-2-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü kapanış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "odeme-reminder:2-2026-11-27",
+   "kind": "info",
+   "title": "TZMARK Elektrik · 91.909 ₺",
+   "body": "Son ödeme 27.11.2026",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-invoice:83-2026-11-27",
+   "kind": "info",
+   "title": "TZMARK Gıda · 91.990 ₺",
+   "body": "Son ödeme 27.11.2026 · Ödenmemiş fatura",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-isletme-geneli-2-0",
+   "kind": "info",
+   "title": "2 işletme geneli ödeme yaklaşıyor · Tümü'de",
+   "body": "Bu şubenin listesinde değil; Tümü'ne geçince Ödemeler'de görünür.",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/hatirlaticilar?sube=hepsi",
+   "group": "odeme"
+  },
+  {
+   "id": "fatura-kasa-1-2",
+   "kind": "warning",
+   "title": "Kasadan faturalı alım bekliyor",
+   "body": "TZMARK Market 91.902,22 ₺: e-Arşiv / fatura, Faturalar'da yok, gelir-gidere girmedi. Faturalar'a ekleyin ya da Aylık harcamalar'a yazın",
+   "timeLabel": "24.11.2026",
+   "unread": true,
+   "href": "/panel/faturalar?durum=kontrol#kasa-faturali",
+   "group": "fatura"
+  },
+  {
+   "id": "fatura-kontrol-1",
+   "kind": "warning",
+   "title": "1 fatura kontrol bekliyor",
+   "body": "Kategorisi tahminle yazıldı; doğruysa tek dokunuşla onaylayın",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/faturalar?durum=kontrol",
+   "group": "fatura"
+  },
+  {
+   "id": "fatura-urun-1",
+   "kind": "info",
+   "title": "1 ürün hammaddeye bağlanmayı bekliyor",
+   "body": "Faturalardaki ürünü bir kez bağlayın; alınan miktar ve fiyat sonraki faturalardan kendiliğinden gelir",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/parasut?durum=bekleyen",
+   "group": "fatura"
+  },
+  {
+   "id": "zayi-istek-1795154404000",
+   "kind": "warning",
+   "title": "1 zayi / ikram isteği onay bekliyor",
+   "body": "Geç kayıt ve silme istekleri",
+   "timeLabel": "5 gündür",
+   "unread": true,
+   "href": "/panel/onaylar#istek-4",
+   "group": "onay"
+  },
+  {
+   "id": "uyari-2026-11-29 ürünün kârı düşük",
+   "kind": "danger",
+   "title": "29 ürünün kârı düşük",
+   "body": "Maliyet oranı hedefin (%30) 10 puandan fazla üstünde. Önerilen fiyatlara bakın.",
+   "timeLabel": "Kas",
+   "unread": true,
+   "href": "/panel/urunler?durum=Düşük kâr",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-2 reçete satırında miktar eksik",
+   "kind": "info",
+   "title": "2 reçete satırında miktar eksik",
+   "body": "L'Affogato|L: Çikolata sos, L'Affogato|L: Antep fıstığı tozu",
+   "timeLabel": "Kas",
+   "unread": false,
+   "href": "/panel/urunler/1?ay=2026-11",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-26 hammaddenin fiyatı tahmini",
+   "kind": "info",
+   "title": "26 hammaddenin fiyatı tahmini",
+   "body": "Faturada bulunamayan fiyatlar. Gerçek fiyatı girince bütün ürün maliyetleri güncellenir.",
+   "timeLabel": "Kas",
+   "unread": false,
+   "href": "/panel/hammaddeler?durum=tahmini",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-9 hammadde hiçbir reçetede yok",
+   "kind": "info",
+   "title": "9 hammadde hiçbir reçetede yok",
+   "body": "Callei waffle sos sütlü, Çilek şurubu, Cookie şurubu, Lemon tea şurubu ve 5 hammadde daha. Hangi üründe kullanılıyorsa reçeteye ekleyin.",
+   "timeLabel": "Kas",
+   "unread": false,
+   "href": "/panel/hammaddeler?durum=kullanilmayan",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-1 fatura ödenmemiş görünüyor",
+   "kind": "warning",
+   "title": "1 fatura ödenmemiş görünüyor",
+   "body": "TZMARK Gıda 91.990 ₺",
+   "timeLabel": "Kas",
+   "unread": true,
+   "href": "/panel/faturalar?durum=odenmedi",
+   "group": "uyari"
+  }
+ ],
+ "marina": [
+  {
+   "id": "onay-yeni-1",
+   "kind": "warning",
+   "title": "Yeni ürün önerisi: Ayşe Marina Latte · Medium (Ayşe Marina)",
+   "body": "Satış fiyatını yazıp onaylayın",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/onaylar#oneri-1",
+   "group": "onay"
+  },
+  {
+   "id": "fiyat-onay-1-1",
+   "kind": "warning",
+   "title": "1 hammadde fiyatı onay bekliyor",
+   "body": "Espresso çekirdeği −⁠%91: faturadaki fiyat şimdikinden %40'tan fazla farklı",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/hammaddeler#fiyat-onayi",
+   "group": "onay"
+  },
+  {
+   "id": "kasa-yok-2026-11-24-marina",
+   "kind": "warning",
+   "title": "Dünkü kasa sayılmadı · Marina",
+   "body": "24 Kasım Salı · AsilPOS gün sonu geldi, çekmece sayılmadı. Rapor sayım gelince kendiliğinden yazılır; AsilPOS'ta Kasa › Geçmiş günler › Kasa föyü'nden sayılır.",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=marina",
+   "group": "kasa"
+  },
+  {
+   "id": "istek-1-1795154401000",
+   "kind": "warning",
+   "title": "Geç kasa raporu onay bekliyor",
+   "body": "22 Kasım Pazar · Ayşe Marina · Z 1.700 ₺ · Kasa tutuyor",
+   "timeLabel": "5 gündür",
+   "unread": true,
+   "href": "/panel/onaylar#istek-1",
+   "group": "onay"
+  },
+  {
+   "id": "kontrol-eksik-3-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü marina Açılış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-eksik-4-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü marina Kapanış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "odeme-reminder:1-2026-11-27",
+   "kind": "info",
+   "title": "Marina Elektrik · 1.800 ₺",
+   "body": "Son ödeme 27.11.2026",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-invoice:82-2026-11-27",
+   "kind": "info",
+   "title": "Marina Süt AŞ · 1.430 ₺",
+   "body": "Son ödeme 27.11.2026 · Ödenmemiş fatura",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-isletme-geneli-2-0",
+   "kind": "info",
+   "title": "2 işletme geneli ödeme yaklaşıyor · Tümü'de",
+   "body": "Bu şubenin listesinde değil; Tümü'ne geçince Ödemeler'de görünür.",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/hatirlaticilar?sube=hepsi",
+   "group": "odeme"
+  },
+  {
+   "id": "fatura-kasa-1-1",
+   "kind": "warning",
+   "title": "Kasadan faturalı alım bekliyor",
+   "body": "Marina Market 450 ₺: e-Arşiv / fatura, Faturalar'da yok, gelir-gidere girmedi. Faturalar'a ekleyin ya da Aylık harcamalar'a yazın",
+   "timeLabel": "24.11.2026",
+   "unread": true,
+   "href": "/panel/faturalar?durum=kontrol#kasa-faturali",
+   "group": "fatura"
+  },
+  {
+   "id": "fatura-kontrol-1",
+   "kind": "warning",
+   "title": "1 fatura kontrol bekliyor",
+   "body": "Kategorisi tahminle yazıldı; doğruysa tek dokunuşla onaylayın",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/faturalar?durum=kontrol",
+   "group": "fatura"
+  },
+  {
+   "id": "fatura-urun-1",
+   "kind": "info",
+   "title": "1 ürün hammaddeye bağlanmayı bekliyor",
+   "body": "Faturalardaki ürünü bir kez bağlayın; alınan miktar ve fiyat sonraki faturalardan kendiliğinden gelir",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/parasut?durum=bekleyen",
+   "group": "fatura"
+  },
+  {
+   "id": "zayi-istek-1795154403000",
+   "kind": "warning",
+   "title": "1 zayi / ikram isteği onay bekliyor",
+   "body": "Geç kayıt ve silme istekleri",
+   "timeLabel": "5 gündür",
+   "unread": true,
+   "href": "/panel/onaylar#istek-3",
+   "group": "onay"
+  }
+ ],
+ "hepsi": [
+  {
+   "id": "onay-yeni-1",
+   "kind": "warning",
+   "title": "Yeni ürün önerisi: Ayşe Marina Latte · Medium (Ayşe Marina)",
+   "body": "Satış fiyatını yazıp onaylayın",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/onaylar#oneri-1",
+   "group": "onay"
+  },
+  {
+   "id": "onay-yeni-2",
+   "kind": "warning",
+   "title": "Yeni ürün önerisi: TZMARK Can Latte · Medium (TZMARK Can)",
+   "body": "Satış fiyatını yazıp onaylayın",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/onaylar#oneri-2",
+   "group": "onay"
+  },
+  {
+   "id": "fiyat-onay-2-2",
+   "kind": "warning",
+   "title": "2 hammadde fiyatı onay bekliyor",
+   "body": "Espresso çekirdeği −⁠%91, Filtre kahve +⁠%9.223: faturadaki fiyat şimdikinden %40'tan fazla farklı",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/hammaddeler#fiyat-onayi",
+   "group": "onay"
+  },
+  {
+   "id": "kasa-yok-2026-11-24-marina",
+   "kind": "warning",
+   "title": "Dünkü kasa sayılmadı · Marina",
+   "body": "24 Kasım Salı · AsilPOS gün sonu geldi, çekmece sayılmadı. Rapor sayım gelince kendiliğinden yazılır; AsilPOS'ta Kasa › Geçmiş günler › Kasa föyü'nden sayılır.",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=marina",
+   "group": "kasa"
+  },
+  {
+   "id": "kasa-fark-2026-11-24-r1",
+   "kind": "danger",
+   "title": "Kasa: 1.234 ₺ eksik · Tuzla",
+   "body": "24 Kasım Salı · TZMARK Can · TZMARK kasa notu",
+   "timeLabel": "24.11.2026",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=tuzla",
+   "group": "kasa"
+  },
+  {
+   "id": "kasa-acilis-2026-11-24-r1",
+   "kind": "warning",
+   "title": "Kasa açılışı devirle tutmuyor · Tuzla",
+   "body": "24 Kasım Salı · açılış 91.951,01 ₺, önceki devir 91.962,02 ₺ (11,01 ₺ az) · TZMARK kasa notu",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=tuzla",
+   "group": "kasa"
+  },
+  {
+   "id": "kasa-fissiz-2026-11-24-r1",
+   "kind": "warning",
+   "title": "Fişsiz çıkış: 597,78 ₺ · Tuzla",
+   "body": "24 Kasım Salı · Gün içinde çıkan 92.500 ₺, kasadan çıkan satırları 91.902,22 ₺ · neye çıktı: Tuzla buz ve süt · TZMARK Can",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=tuzla",
+   "group": "kasa"
+  },
+  {
+   "id": "istek-1-1795154401000",
+   "kind": "warning",
+   "title": "Geç kasa raporu onay bekliyor",
+   "body": "22 Kasım Pazar · Ayşe Marina · Z 1.700 ₺ · Kasa tutuyor",
+   "timeLabel": "5 gündür",
+   "unread": true,
+   "href": "/panel/onaylar#istek-1",
+   "group": "onay"
+  },
+  {
+   "id": "istek-2-1795154402000",
+   "kind": "warning",
+   "title": "Geç kasa raporu onay bekliyor",
+   "body": "22 Kasım Pazar · TZMARK Can · Z 91.924,24 ₺ · Kasa tutuyor",
+   "timeLabel": "5 gündür",
+   "unread": true,
+   "href": "/panel/onaylar#istek-2",
+   "group": "onay"
+  },
+  {
+   "id": "kontrol-eksik-1-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü açılış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-eksik-3-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü marina Açılış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-eksik-5-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü tuvalet çizelgesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-eksik-2-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü kapanış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-eksik-4-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü marina Kapanış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "odeme-invoice:23-2026-09-13",
+   "kind": "danger",
+   "title": "Kaldi · 11.517 ₺",
+   "body": "Son ödeme 13.09.2026 · Fatura KLA2026000000487 · vade tahmini (30 gün)",
+   "timeLabel": "73 gün gecikti",
+   "unread": true,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-reminder:1-2026-11-27",
+   "kind": "info",
+   "title": "Marina Elektrik · Marina · 1.800 ₺",
+   "body": "Son ödeme 27.11.2026",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-invoice:82-2026-11-27",
+   "kind": "info",
+   "title": "Marina Süt AŞ · 1.430 ₺",
+   "body": "Son ödeme 27.11.2026 · Ödenmemiş fatura",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-invoice:84-2026-11-27",
+   "kind": "info",
+   "title": "Ortak Muhasebe · 2.400 ₺",
+   "body": "Son ödeme 27.11.2026 · Ödenmemiş fatura",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-reminder:3-2026-11-27",
+   "kind": "info",
+   "title": "Ortak Muhasebe ücreti · 2.500 ₺",
+   "body": "Son ödeme 27.11.2026",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-reminder:2-2026-11-27",
+   "kind": "info",
+   "title": "TZMARK Elektrik · Tuzla · 91.909 ₺",
+   "body": "Son ödeme 27.11.2026",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-invoice:83-2026-11-27",
+   "kind": "info",
+   "title": "TZMARK Gıda · 91.990 ₺",
+   "body": "Son ödeme 27.11.2026 · Ödenmemiş fatura",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "fatura-kasa-2-2",
+   "kind": "warning",
+   "title": "2 kasadan faturalı alım bekliyor",
+   "body": "TZMARK Market 91.902,22 ₺ ve 1 alım daha: e-Arşiv / fatura, Faturalar'da yok, gelir-gidere girmedi. Faturalar'a ekleyin ya da Aylık harcamalar'a yazın",
+   "timeLabel": "24.11.2026",
+   "unread": true,
+   "href": "/panel/faturalar?durum=kontrol#kasa-faturali",
+   "group": "fatura"
+  },
+  {
+   "id": "fatura-kontrol-2",
+   "kind": "warning",
+   "title": "2 fatura kontrol bekliyor",
+   "body": "Kategorisi tahminle yazıldı; doğruysa tek dokunuşla onaylayın",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/faturalar?durum=kontrol",
+   "group": "fatura"
+  },
+  {
+   "id": "fatura-urun-2",
+   "kind": "info",
+   "title": "2 ürün hammaddeye bağlanmayı bekliyor",
+   "body": "Faturalardaki ürünü bir kez bağlayın; alınan miktar ve fiyat sonraki faturalardan kendiliğinden gelir",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/parasut?durum=bekleyen",
+   "group": "fatura"
+  },
+  {
+   "id": "zayi-istek-1795154404000",
+   "kind": "warning",
+   "title": "2 zayi / ikram isteği onay bekliyor",
+   "body": "Geç kayıt ve silme istekleri",
+   "timeLabel": "5 gündür",
+   "unread": true,
+   "href": "/panel/onaylar#istek-3",
+   "group": "onay"
+  },
+  {
+   "id": "uyari-2026-11-Satış listesi ile POS cirosu tutmuyor",
+   "kind": "warning",
+   "title": "Satış listesi ile POS cirosu tutmuyor",
+   "body": "Fark -12.344 ₺. Satış raporunu ve indirimleri kontrol edin.",
+   "timeLabel": "Kas",
+   "unread": true,
+   "href": "/panel/tutarlilik?ay=2026-11",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-29 ürünün kârı düşük",
+   "kind": "danger",
+   "title": "29 ürünün kârı düşük",
+   "body": "Maliyet oranı hedefin (%30) 10 puandan fazla üstünde. Önerilen fiyatlara bakın.",
+   "timeLabel": "Kas",
+   "unread": true,
+   "href": "/panel/urunler?durum=Düşük kâr",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-2 reçete satırında miktar eksik",
+   "kind": "info",
+   "title": "2 reçete satırında miktar eksik",
+   "body": "L'Affogato|L: Çikolata sos, L'Affogato|L: Antep fıstığı tozu",
+   "timeLabel": "Kas",
+   "unread": false,
+   "href": "/panel/urunler/1?ay=2026-11",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-26 hammaddenin fiyatı tahmini",
+   "kind": "info",
+   "title": "26 hammaddenin fiyatı tahmini",
+   "body": "Faturada bulunamayan fiyatlar. Gerçek fiyatı girince bütün ürün maliyetleri güncellenir.",
+   "timeLabel": "Kas",
+   "unread": false,
+   "href": "/panel/hammaddeler?durum=tahmini",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-9 hammadde hiçbir reçetede yok",
+   "kind": "info",
+   "title": "9 hammadde hiçbir reçetede yok",
+   "body": "Callei waffle sos sütlü, Çilek şurubu, Cookie şurubu, Lemon tea şurubu ve 5 hammadde daha. Hangi üründe kullanılıyorsa reçeteye ekleyin.",
+   "timeLabel": "Kas",
+   "unread": false,
+   "href": "/panel/hammaddeler?durum=kullanilmayan",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-4 fatura ödenmemiş görünüyor",
+   "kind": "warning",
+   "title": "4 fatura ödenmemiş görünüyor",
+   "body": "Kaldi 11.517 ₺, Marina Süt AŞ 1.430 ₺, TZMARK Gıda 91.990 ₺",
+   "timeLabel": "Kas",
+   "unread": true,
+   "href": "/panel/faturalar?durum=odenmedi",
+   "group": "uyari"
+  }
+ ],
+ "girilmedi:tuzla": [
+  {
+   "id": "onay-yeni-2",
+   "kind": "warning",
+   "title": "Yeni ürün önerisi: TZMARK Can Latte · Medium (TZMARK Can)",
+   "body": "Satış fiyatını yazıp onaylayın",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/onaylar#oneri-2",
+   "group": "onay"
+  },
+  {
+   "id": "fiyat-onay-1-2",
+   "kind": "warning",
+   "title": "1 hammadde fiyatı onay bekliyor",
+   "body": "Filtre kahve +⁠%9.223: faturadaki fiyat şimdikinden %40'tan fazla farklı",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/hammaddeler#fiyat-onayi",
+   "group": "onay"
+  },
+  {
+   "id": "kasa-fark-2026-11-24-r1",
+   "kind": "danger",
+   "title": "Kasa: 1.234 ₺ eksik · Tuzla",
+   "body": "24 Kasım Salı · TZMARK Can · TZMARK kasa notu",
+   "timeLabel": "24.11.2026",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=tuzla",
+   "group": "kasa"
+  },
+  {
+   "id": "kasa-acilis-2026-11-24-r1",
+   "kind": "warning",
+   "title": "Kasa açılışı devirle tutmuyor · Tuzla",
+   "body": "24 Kasım Salı · açılış 91.951,01 ₺, önceki devir 91.962,02 ₺ (11,01 ₺ az) · TZMARK kasa notu",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=tuzla",
+   "group": "kasa"
+  },
+  {
+   "id": "kasa-fissiz-2026-11-24-r1",
+   "kind": "warning",
+   "title": "Fişsiz çıkış: 597,78 ₺ · Tuzla",
+   "body": "24 Kasım Salı · Gün içinde çıkan 92.500 ₺, kasadan çıkan satırları 91.902,22 ₺ · neye çıktı: Tuzla buz ve süt · TZMARK Can",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=tuzla",
+   "group": "kasa"
+  },
+  {
+   "id": "istek-2-1795154402000",
+   "kind": "warning",
+   "title": "Geç kasa raporu onay bekliyor",
+   "body": "22 Kasım Pazar · TZMARK Can · Z 91.924,24 ₺ · Kasa tutuyor",
+   "timeLabel": "5 gündür",
+   "unread": true,
+   "href": "/panel/onaylar#istek-2",
+   "group": "onay"
+  },
+  {
+   "id": "kontrol-eksik-1-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü açılış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-eksik-5-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü tuvalet çizelgesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-eksik-2-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü kapanış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "odeme-reminder:2-2026-11-27",
+   "kind": "info",
+   "title": "TZMARK Elektrik · 91.909 ₺",
+   "body": "Son ödeme 27.11.2026",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-invoice:83-2026-11-27",
+   "kind": "info",
+   "title": "TZMARK Gıda · 91.990 ₺",
+   "body": "Son ödeme 27.11.2026 · Ödenmemiş fatura",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-isletme-geneli-2-0",
+   "kind": "info",
+   "title": "2 işletme geneli ödeme yaklaşıyor · Tümü'de",
+   "body": "Bu şubenin listesinde değil; Tümü'ne geçince Ödemeler'de görünür.",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/hatirlaticilar?sube=hepsi",
+   "group": "odeme"
+  },
+  {
+   "id": "fatura-kasa-1-2",
+   "kind": "warning",
+   "title": "Kasadan faturalı alım bekliyor",
+   "body": "TZMARK Market 91.902,22 ₺: e-Arşiv / fatura, Faturalar'da yok, gelir-gidere girmedi. Faturalar'a ekleyin ya da Aylık harcamalar'a yazın",
+   "timeLabel": "24.11.2026",
+   "unread": true,
+   "href": "/panel/faturalar?durum=kontrol#kasa-faturali",
+   "group": "fatura"
+  },
+  {
+   "id": "fatura-kontrol-1",
+   "kind": "warning",
+   "title": "1 fatura kontrol bekliyor",
+   "body": "Kategorisi tahminle yazıldı; doğruysa tek dokunuşla onaylayın",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/faturalar?durum=kontrol",
+   "group": "fatura"
+  },
+  {
+   "id": "fatura-urun-1",
+   "kind": "info",
+   "title": "1 ürün hammaddeye bağlanmayı bekliyor",
+   "body": "Faturalardaki ürünü bir kez bağlayın; alınan miktar ve fiyat sonraki faturalardan kendiliğinden gelir",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/parasut?durum=bekleyen",
+   "group": "fatura"
+  },
+  {
+   "id": "zayi-istek-1795154404000",
+   "kind": "warning",
+   "title": "1 zayi / ikram isteği onay bekliyor",
+   "body": "Geç kayıt ve silme istekleri",
+   "timeLabel": "5 gündür",
+   "unread": true,
+   "href": "/panel/onaylar#istek-4",
+   "group": "onay"
+  },
+  {
+   "id": "uyari-2026-11-29 ürünün kârı düşük",
+   "kind": "danger",
+   "title": "29 ürünün kârı düşük",
+   "body": "Maliyet oranı hedefin (%30) 10 puandan fazla üstünde. Önerilen fiyatlara bakın.",
+   "timeLabel": "Kas",
+   "unread": true,
+   "href": "/panel/urunler?durum=Düşük kâr",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-2 reçete satırında miktar eksik",
+   "kind": "info",
+   "title": "2 reçete satırında miktar eksik",
+   "body": "L'Affogato|L: Çikolata sos, L'Affogato|L: Antep fıstığı tozu",
+   "timeLabel": "Kas",
+   "unread": false,
+   "href": "/panel/urunler/1?ay=2026-11",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-26 hammaddenin fiyatı tahmini",
+   "kind": "info",
+   "title": "26 hammaddenin fiyatı tahmini",
+   "body": "Faturada bulunamayan fiyatlar. Gerçek fiyatı girince bütün ürün maliyetleri güncellenir.",
+   "timeLabel": "Kas",
+   "unread": false,
+   "href": "/panel/hammaddeler?durum=tahmini",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-9 hammadde hiçbir reçetede yok",
+   "kind": "info",
+   "title": "9 hammadde hiçbir reçetede yok",
+   "body": "Callei waffle sos sütlü, Çilek şurubu, Cookie şurubu, Lemon tea şurubu ve 5 hammadde daha. Hangi üründe kullanılıyorsa reçeteye ekleyin.",
+   "timeLabel": "Kas",
+   "unread": false,
+   "href": "/panel/hammaddeler?durum=kullanilmayan",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-1 fatura ödenmemiş görünüyor",
+   "kind": "warning",
+   "title": "1 fatura ödenmemiş görünüyor",
+   "body": "TZMARK Gıda 91.990 ₺",
+   "timeLabel": "Kas",
+   "unread": true,
+   "href": "/panel/faturalar?durum=odenmedi",
+   "group": "uyari"
+  }
+ ],
+ "girilmedi:marina": [
+  {
+   "id": "onay-yeni-1",
+   "kind": "warning",
+   "title": "Yeni ürün önerisi: Ayşe Marina Latte · Medium (Ayşe Marina)",
+   "body": "Satış fiyatını yazıp onaylayın",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/onaylar#oneri-1",
+   "group": "onay"
+  },
+  {
+   "id": "fiyat-onay-1-1",
+   "kind": "warning",
+   "title": "1 hammadde fiyatı onay bekliyor",
+   "body": "Espresso çekirdeği −⁠%91: faturadaki fiyat şimdikinden %40'tan fazla farklı",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/hammaddeler#fiyat-onayi",
+   "group": "onay"
+  },
+  {
+   "id": "kasa-yok-2026-11-24-marina",
+   "kind": "warning",
+   "title": "Dünkü kasa raporu girilmedi · Marina",
+   "body": "24 Kasım Salı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=marina",
+   "group": "kasa"
+  },
+  {
+   "id": "istek-1-1795154401000",
+   "kind": "warning",
+   "title": "Geç kasa raporu onay bekliyor",
+   "body": "22 Kasım Pazar · Ayşe Marina · Z 1.700 ₺ · Kasa tutuyor",
+   "timeLabel": "5 gündür",
+   "unread": true,
+   "href": "/panel/onaylar#istek-1",
+   "group": "onay"
+  },
+  {
+   "id": "kontrol-eksik-3-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü marina Açılış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-eksik-4-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü marina Kapanış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "odeme-reminder:1-2026-11-27",
+   "kind": "info",
+   "title": "Marina Elektrik · 1.800 ₺",
+   "body": "Son ödeme 27.11.2026",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-invoice:82-2026-11-27",
+   "kind": "info",
+   "title": "Marina Süt AŞ · 1.430 ₺",
+   "body": "Son ödeme 27.11.2026 · Ödenmemiş fatura",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-isletme-geneli-2-0",
+   "kind": "info",
+   "title": "2 işletme geneli ödeme yaklaşıyor · Tümü'de",
+   "body": "Bu şubenin listesinde değil; Tümü'ne geçince Ödemeler'de görünür.",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/hatirlaticilar?sube=hepsi",
+   "group": "odeme"
+  },
+  {
+   "id": "fatura-kasa-1-1",
+   "kind": "warning",
+   "title": "Kasadan faturalı alım bekliyor",
+   "body": "Marina Market 450 ₺: e-Arşiv / fatura, Faturalar'da yok, gelir-gidere girmedi. Faturalar'a ekleyin ya da Aylık harcamalar'a yazın",
+   "timeLabel": "24.11.2026",
+   "unread": true,
+   "href": "/panel/faturalar?durum=kontrol#kasa-faturali",
+   "group": "fatura"
+  },
+  {
+   "id": "fatura-kontrol-1",
+   "kind": "warning",
+   "title": "1 fatura kontrol bekliyor",
+   "body": "Kategorisi tahminle yazıldı; doğruysa tek dokunuşla onaylayın",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/faturalar?durum=kontrol",
+   "group": "fatura"
+  },
+  {
+   "id": "fatura-urun-1",
+   "kind": "info",
+   "title": "1 ürün hammaddeye bağlanmayı bekliyor",
+   "body": "Faturalardaki ürünü bir kez bağlayın; alınan miktar ve fiyat sonraki faturalardan kendiliğinden gelir",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/parasut?durum=bekleyen",
+   "group": "fatura"
+  },
+  {
+   "id": "zayi-istek-1795154403000",
+   "kind": "warning",
+   "title": "1 zayi / ikram isteği onay bekliyor",
+   "body": "Geç kayıt ve silme istekleri",
+   "timeLabel": "5 gündür",
+   "unread": true,
+   "href": "/panel/onaylar#istek-3",
+   "group": "onay"
+  }
+ ],
+ "girilmedi:hepsi": [
+  {
+   "id": "onay-yeni-1",
+   "kind": "warning",
+   "title": "Yeni ürün önerisi: Ayşe Marina Latte · Medium (Ayşe Marina)",
+   "body": "Satış fiyatını yazıp onaylayın",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/onaylar#oneri-1",
+   "group": "onay"
+  },
+  {
+   "id": "onay-yeni-2",
+   "kind": "warning",
+   "title": "Yeni ürün önerisi: TZMARK Can Latte · Medium (TZMARK Can)",
+   "body": "Satış fiyatını yazıp onaylayın",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/onaylar#oneri-2",
+   "group": "onay"
+  },
+  {
+   "id": "fiyat-onay-2-2",
+   "kind": "warning",
+   "title": "2 hammadde fiyatı onay bekliyor",
+   "body": "Espresso çekirdeği −⁠%91, Filtre kahve +⁠%9.223: faturadaki fiyat şimdikinden %40'tan fazla farklı",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/hammaddeler#fiyat-onayi",
+   "group": "onay"
+  },
+  {
+   "id": "kasa-yok-2026-11-24-marina",
+   "kind": "warning",
+   "title": "Dünkü kasa raporu girilmedi · Marina",
+   "body": "24 Kasım Salı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=marina",
+   "group": "kasa"
+  },
+  {
+   "id": "kasa-fark-2026-11-24-r1",
+   "kind": "danger",
+   "title": "Kasa: 1.234 ₺ eksik · Tuzla",
+   "body": "24 Kasım Salı · TZMARK Can · TZMARK kasa notu",
+   "timeLabel": "24.11.2026",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=tuzla",
+   "group": "kasa"
+  },
+  {
+   "id": "kasa-acilis-2026-11-24-r1",
+   "kind": "warning",
+   "title": "Kasa açılışı devirle tutmuyor · Tuzla",
+   "body": "24 Kasım Salı · açılış 91.951,01 ₺, önceki devir 91.962,02 ₺ (11,01 ₺ az) · TZMARK kasa notu",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=tuzla",
+   "group": "kasa"
+  },
+  {
+   "id": "kasa-fissiz-2026-11-24-r1",
+   "kind": "warning",
+   "title": "Fişsiz çıkış: 597,78 ₺ · Tuzla",
+   "body": "24 Kasım Salı · Gün içinde çıkan 92.500 ₺, kasadan çıkan satırları 91.902,22 ₺ · neye çıktı: Tuzla buz ve süt · TZMARK Can",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kasa?gun=2026-11-24&sube=tuzla",
+   "group": "kasa"
+  },
+  {
+   "id": "istek-1-1795154401000",
+   "kind": "warning",
+   "title": "Geç kasa raporu onay bekliyor",
+   "body": "22 Kasım Pazar · Ayşe Marina · Z 1.700 ₺ · Kasa tutuyor",
+   "timeLabel": "5 gündür",
+   "unread": true,
+   "href": "/panel/onaylar#istek-1",
+   "group": "onay"
+  },
+  {
+   "id": "istek-2-1795154402000",
+   "kind": "warning",
+   "title": "Geç kasa raporu onay bekliyor",
+   "body": "22 Kasım Pazar · TZMARK Can · Z 91.924,24 ₺ · Kasa tutuyor",
+   "timeLabel": "5 gündür",
+   "unread": true,
+   "href": "/panel/onaylar#istek-2",
+   "group": "onay"
+  },
+  {
+   "id": "kontrol-eksik-1-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü açılış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-eksik-3-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü marina Açılış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-eksik-5-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü tuvalet çizelgesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-eksik-2-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü kapanış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "kontrol-eksik-4-2026-11-24",
+   "kind": "warning",
+   "title": "Dünkü marina Kapanış listesi eksik",
+   "body": "24 Kasım Salı · hiç açılmadı",
+   "timeLabel": "Dün",
+   "unread": true,
+   "href": "/panel/kontrol/gecmis?gun=2026-11-24",
+   "group": "kontrol"
+  },
+  {
+   "id": "odeme-invoice:23-2026-09-13",
+   "kind": "danger",
+   "title": "Kaldi · 11.517 ₺",
+   "body": "Son ödeme 13.09.2026 · Fatura KLA2026000000487 · vade tahmini (30 gün)",
+   "timeLabel": "73 gün gecikti",
+   "unread": true,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-reminder:1-2026-11-27",
+   "kind": "info",
+   "title": "Marina Elektrik · Marina · 1.800 ₺",
+   "body": "Son ödeme 27.11.2026",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-invoice:82-2026-11-27",
+   "kind": "info",
+   "title": "Marina Süt AŞ · 1.430 ₺",
+   "body": "Son ödeme 27.11.2026 · Ödenmemiş fatura",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-invoice:84-2026-11-27",
+   "kind": "info",
+   "title": "Ortak Muhasebe · 2.400 ₺",
+   "body": "Son ödeme 27.11.2026 · Ödenmemiş fatura",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-reminder:3-2026-11-27",
+   "kind": "info",
+   "title": "Ortak Muhasebe ücreti · 2.500 ₺",
+   "body": "Son ödeme 27.11.2026",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-reminder:2-2026-11-27",
+   "kind": "info",
+   "title": "TZMARK Elektrik · Tuzla · 91.909 ₺",
+   "body": "Son ödeme 27.11.2026",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "odeme-invoice:83-2026-11-27",
+   "kind": "info",
+   "title": "TZMARK Gıda · 91.990 ₺",
+   "body": "Son ödeme 27.11.2026 · Ödenmemiş fatura",
+   "timeLabel": "2 gün kaldı",
+   "unread": false,
+   "href": "/panel/hatirlaticilar",
+   "group": "odeme"
+  },
+  {
+   "id": "fatura-kasa-2-2",
+   "kind": "warning",
+   "title": "2 kasadan faturalı alım bekliyor",
+   "body": "TZMARK Market 91.902,22 ₺ ve 1 alım daha: e-Arşiv / fatura, Faturalar'da yok, gelir-gidere girmedi. Faturalar'a ekleyin ya da Aylık harcamalar'a yazın",
+   "timeLabel": "24.11.2026",
+   "unread": true,
+   "href": "/panel/faturalar?durum=kontrol#kasa-faturali",
+   "group": "fatura"
+  },
+  {
+   "id": "fatura-kontrol-2",
+   "kind": "warning",
+   "title": "2 fatura kontrol bekliyor",
+   "body": "Kategorisi tahminle yazıldı; doğruysa tek dokunuşla onaylayın",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/faturalar?durum=kontrol",
+   "group": "fatura"
+  },
+  {
+   "id": "fatura-urun-2",
+   "kind": "info",
+   "title": "2 ürün hammaddeye bağlanmayı bekliyor",
+   "body": "Faturalardaki ürünü bir kez bağlayın; alınan miktar ve fiyat sonraki faturalardan kendiliğinden gelir",
+   "timeLabel": "",
+   "unread": true,
+   "href": "/panel/parasut?durum=bekleyen",
+   "group": "fatura"
+  },
+  {
+   "id": "zayi-istek-1795154404000",
+   "kind": "warning",
+   "title": "2 zayi / ikram isteği onay bekliyor",
+   "body": "Geç kayıt ve silme istekleri",
+   "timeLabel": "5 gündür",
+   "unread": true,
+   "href": "/panel/onaylar#istek-3",
+   "group": "onay"
+  },
+  {
+   "id": "uyari-2026-11-Satış listesi ile POS cirosu tutmuyor",
+   "kind": "warning",
+   "title": "Satış listesi ile POS cirosu tutmuyor",
+   "body": "Fark -12.344 ₺. Satış raporunu ve indirimleri kontrol edin.",
+   "timeLabel": "Kas",
+   "unread": true,
+   "href": "/panel/tutarlilik?ay=2026-11",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-29 ürünün kârı düşük",
+   "kind": "danger",
+   "title": "29 ürünün kârı düşük",
+   "body": "Maliyet oranı hedefin (%30) 10 puandan fazla üstünde. Önerilen fiyatlara bakın.",
+   "timeLabel": "Kas",
+   "unread": true,
+   "href": "/panel/urunler?durum=Düşük kâr",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-2 reçete satırında miktar eksik",
+   "kind": "info",
+   "title": "2 reçete satırında miktar eksik",
+   "body": "L'Affogato|L: Çikolata sos, L'Affogato|L: Antep fıstığı tozu",
+   "timeLabel": "Kas",
+   "unread": false,
+   "href": "/panel/urunler/1?ay=2026-11",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-26 hammaddenin fiyatı tahmini",
+   "kind": "info",
+   "title": "26 hammaddenin fiyatı tahmini",
+   "body": "Faturada bulunamayan fiyatlar. Gerçek fiyatı girince bütün ürün maliyetleri güncellenir.",
+   "timeLabel": "Kas",
+   "unread": false,
+   "href": "/panel/hammaddeler?durum=tahmini",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-9 hammadde hiçbir reçetede yok",
+   "kind": "info",
+   "title": "9 hammadde hiçbir reçetede yok",
+   "body": "Callei waffle sos sütlü, Çilek şurubu, Cookie şurubu, Lemon tea şurubu ve 5 hammadde daha. Hangi üründe kullanılıyorsa reçeteye ekleyin.",
+   "timeLabel": "Kas",
+   "unread": false,
+   "href": "/panel/hammaddeler?durum=kullanilmayan",
+   "group": "uyari"
+  },
+  {
+   "id": "uyari-2026-11-4 fatura ödenmemiş görünüyor",
+   "kind": "warning",
+   "title": "4 fatura ödenmemiş görünüyor",
+   "body": "Kaldi 11.517 ₺, Marina Süt AŞ 1.430 ₺, TZMARK Gıda 91.990 ₺",
+   "timeLabel": "Kas",
+   "unread": true,
+   "href": "/panel/faturalar?durum=odenmedi",
+   "group": "uyari"
+  }
+ ]
+}

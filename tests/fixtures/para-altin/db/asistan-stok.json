@@ -1,0 +1,302 @@
+{
+ "tuzla": {
+  "stok_donemi {}": {
+   "sube": "Tuzla",
+   "donem": null,
+   "muhur": null,
+   "sonMuhurlu": null,
+   "sayim": {
+    "sonTamSayim": null,
+    "eksikSayim": {
+     "ay": "Ekim 2026",
+     "sayilan": 1,
+     "toplam": 80,
+     "bos": 79
+    }
+   },
+   "baslatma": {
+    "ay": null,
+    "engel": "Ekim 2026 sayımı 1 / 80 kalem; kalanlar boş. Sürekli stok tam sayımdan başlar: kalan kalemleri sayın ya da yönetici olarak \"Kalan kalemleri 0 say\" deyin."
+   },
+   "panelAdresi": "/panel/sayim/eldeki"
+  },
+  "stok_donemi {\"sube\":\"Tuzla\"}": {
+   "sube": "Tuzla",
+   "donem": null,
+   "muhur": null,
+   "sonMuhurlu": null,
+   "sayim": {
+    "sonTamSayim": null,
+    "eksikSayim": {
+     "ay": "Ekim 2026",
+     "sayilan": 1,
+     "toplam": 80,
+     "bos": 79
+    }
+   },
+   "baslatma": {
+    "ay": null,
+    "engel": "Ekim 2026 sayımı 1 / 80 kalem; kalanlar boş. Sürekli stok tam sayımdan başlar: kalan kalemleri sayın ya da yönetici olarak \"Kalan kalemleri 0 say\" deyin."
+   },
+   "panelAdresi": "/panel/sayim/eldeki"
+  },
+  "stok_donemi {\"sube\":\"Marina\"}": {
+   "sube": "Marina",
+   "donem": null,
+   "muhur": null,
+   "sonMuhurlu": null,
+   "sayim": {
+    "sonTamSayim": null,
+    "eksikSayim": {
+     "ay": "Ekim 2026",
+     "sayilan": 1,
+     "toplam": 80,
+     "bos": 79
+    }
+   },
+   "baslatma": {
+    "ay": null,
+    "engel": "Ekim 2026 sayımı 1 / 80 kalem; kalanlar boş. Sürekli stok tam sayımdan başlar: kalan kalemleri sayın ya da yönetici olarak \"Kalan kalemleri 0 say\" deyin."
+   },
+   "panelAdresi": "/panel/sayim/eldeki"
+  },
+  "stok_hareketleri {}": {
+   "sube": "Tuzla",
+   "kayitlar": [
+    {
+     "gun": "2026-11-24",
+     "tur": "Mal girişi",
+     "malzeme": "Espresso çekirdeği",
+     "miktar": "9 KG",
+     "tutarKdvHaric": 91911.11,
+     "tedarikci": "TZMARK Gıda",
+     "iptal": false
+    }
+   ],
+   "kaynak": "Mal girişi ekranının Son kayıtlar listesi (en yeniden; iptal edilen satır listede kalır, stoğa girmez). Kayıt notu, iptal nedeni ve kişi adları gönderilmez.",
+   "panelAdresi": "/panel/sayim/mal-girisi"
+  },
+  "stok_hareketleri {\"sube\":\"Tuzla\"}": {
+   "sube": "Tuzla",
+   "kayitlar": [
+    {
+     "gun": "2026-11-24",
+     "tur": "Mal girişi",
+     "malzeme": "Espresso çekirdeği",
+     "miktar": "9 KG",
+     "tutarKdvHaric": 91911.11,
+     "tedarikci": "TZMARK Gıda",
+     "iptal": false
+    }
+   ],
+   "kaynak": "Mal girişi ekranının Son kayıtlar listesi (en yeniden; iptal edilen satır listede kalır, stoğa girmez). Kayıt notu, iptal nedeni ve kişi adları gönderilmez.",
+   "panelAdresi": "/panel/sayim/mal-girisi"
+  },
+  "stok_hareketleri {\"sube\":\"Marina\"}": {
+   "sube": "Marina",
+   "kayitlar": [
+    {
+     "gun": "2026-11-24",
+     "tur": "Mal girişi",
+     "malzeme": "Espresso çekirdeği",
+     "miktar": "2 KG",
+     "tutarKdvHaric": 412.5,
+     "tedarikci": "Marina Süt AŞ",
+     "iptal": false
+    }
+   ],
+   "kaynak": "Mal girişi ekranının Son kayıtlar listesi (en yeniden; iptal edilen satır listede kalır, stoğa girmez). Kayıt notu, iptal nedeni ve kişi adları gönderilmez.",
+   "panelAdresi": "/panel/sayim/mal-girisi"
+  }
+ },
+ "marina": {
+  "stok_donemi {}": {
+   "sube": "Marina",
+   "donem": null,
+   "muhur": null,
+   "sonMuhurlu": null,
+   "sayim": {
+    "sonTamSayim": null,
+    "eksikSayim": {
+     "ay": "Ekim 2026",
+     "sayilan": 1,
+     "toplam": 80,
+     "bos": 79
+    }
+   },
+   "baslatma": {
+    "ay": null,
+    "engel": "Ekim 2026 sayımı 1 / 80 kalem; kalanlar boş. Sürekli stok tam sayımdan başlar: kalan kalemleri sayın ya da yönetici olarak \"Kalan kalemleri 0 say\" deyin."
+   },
+   "panelAdresi": "/panel/sayim/eldeki"
+  },
+  "stok_donemi {\"sube\":\"Tuzla\"}": {
+   "sube": "Tuzla",
+   "donem": null,
+   "muhur": null,
+   "sonMuhurlu": null,
+   "sayim": {
+    "sonTamSayim": null,
+    "eksikSayim": {
+     "ay": "Ekim 2026",
+     "sayilan": 1,
+     "toplam": 80,
+     "bos": 79
+    }
+   },
+   "baslatma": {
+    "ay": null,
+    "engel": "Ekim 2026 sayımı 1 / 80 kalem; kalanlar boş. Sürekli stok tam sayımdan başlar: kalan kalemleri sayın ya da yönetici olarak \"Kalan kalemleri 0 say\" deyin."
+   },
+   "panelAdresi": "/panel/sayim/eldeki"
+  },
+  "stok_donemi {\"sube\":\"Marina\"}": {
+   "sube": "Marina",
+   "donem": null,
+   "muhur": null,
+   "sonMuhurlu": null,
+   "sayim": {
+    "sonTamSayim": null,
+    "eksikSayim": {
+     "ay": "Ekim 2026",
+     "sayilan": 1,
+     "toplam": 80,
+     "bos": 79
+    }
+   },
+   "baslatma": {
+    "ay": null,
+    "engel": "Ekim 2026 sayımı 1 / 80 kalem; kalanlar boş. Sürekli stok tam sayımdan başlar: kalan kalemleri sayın ya da yönetici olarak \"Kalan kalemleri 0 say\" deyin."
+   },
+   "panelAdresi": "/panel/sayim/eldeki"
+  },
+  "stok_hareketleri {}": {
+   "sube": "Marina",
+   "kayitlar": [
+    {
+     "gun": "2026-11-24",
+     "tur": "Mal girişi",
+     "malzeme": "Espresso çekirdeği",
+     "miktar": "2 KG",
+     "tutarKdvHaric": 412.5,
+     "tedarikci": "Marina Süt AŞ",
+     "iptal": false
+    }
+   ],
+   "kaynak": "Mal girişi ekranının Son kayıtlar listesi (en yeniden; iptal edilen satır listede kalır, stoğa girmez). Kayıt notu, iptal nedeni ve kişi adları gönderilmez.",
+   "panelAdresi": "/panel/sayim/mal-girisi"
+  },
+  "stok_hareketleri {\"sube\":\"Tuzla\"}": {
+   "sube": "Tuzla",
+   "kayitlar": [
+    {
+     "gun": "2026-11-24",
+     "tur": "Mal girişi",
+     "malzeme": "Espresso çekirdeği",
+     "miktar": "9 KG",
+     "tutarKdvHaric": 91911.11,
+     "tedarikci": "TZMARK Gıda",
+     "iptal": false
+    }
+   ],
+   "kaynak": "Mal girişi ekranının Son kayıtlar listesi (en yeniden; iptal edilen satır listede kalır, stoğa girmez). Kayıt notu, iptal nedeni ve kişi adları gönderilmez.",
+   "panelAdresi": "/panel/sayim/mal-girisi"
+  },
+  "stok_hareketleri {\"sube\":\"Marina\"}": {
+   "sube": "Marina",
+   "kayitlar": [
+    {
+     "gun": "2026-11-24",
+     "tur": "Mal girişi",
+     "malzeme": "Espresso çekirdeği",
+     "miktar": "2 KG",
+     "tutarKdvHaric": 412.5,
+     "tedarikci": "Marina Süt AŞ",
+     "iptal": false
+    }
+   ],
+   "kaynak": "Mal girişi ekranının Son kayıtlar listesi (en yeniden; iptal edilen satır listede kalır, stoğa girmez). Kayıt notu, iptal nedeni ve kişi adları gönderilmez.",
+   "panelAdresi": "/panel/sayim/mal-girisi"
+  }
+ },
+ "hepsi": {
+  "stok_donemi {}": {
+   "hata": "Stok şube başına tutulur; panelde Tümü seçili. Kullanıcıya hangi şubeyi sorduğunu sor (Tuzla ya da Marina); şubeleri birleştirme."
+  },
+  "stok_donemi {\"sube\":\"Tuzla\"}": {
+   "sube": "Tuzla",
+   "donem": null,
+   "muhur": null,
+   "sonMuhurlu": null,
+   "sayim": {
+    "sonTamSayim": null,
+    "eksikSayim": {
+     "ay": "Ekim 2026",
+     "sayilan": 1,
+     "toplam": 80,
+     "bos": 79
+    }
+   },
+   "baslatma": {
+    "ay": null,
+    "engel": "Ekim 2026 sayımı 1 / 80 kalem; kalanlar boş. Sürekli stok tam sayımdan başlar: kalan kalemleri sayın ya da yönetici olarak \"Kalan kalemleri 0 say\" deyin."
+   },
+   "panelAdresi": "/panel/sayim/eldeki"
+  },
+  "stok_donemi {\"sube\":\"Marina\"}": {
+   "sube": "Marina",
+   "donem": null,
+   "muhur": null,
+   "sonMuhurlu": null,
+   "sayim": {
+    "sonTamSayim": null,
+    "eksikSayim": {
+     "ay": "Ekim 2026",
+     "sayilan": 1,
+     "toplam": 80,
+     "bos": 79
+    }
+   },
+   "baslatma": {
+    "ay": null,
+    "engel": "Ekim 2026 sayımı 1 / 80 kalem; kalanlar boş. Sürekli stok tam sayımdan başlar: kalan kalemleri sayın ya da yönetici olarak \"Kalan kalemleri 0 say\" deyin."
+   },
+   "panelAdresi": "/panel/sayim/eldeki"
+  },
+  "stok_hareketleri {}": {
+   "hata": "Stok şube başına tutulur; panelde Tümü seçili. Kullanıcıya hangi şubeyi sorduğunu sor (Tuzla ya da Marina); şubeleri birleştirme."
+  },
+  "stok_hareketleri {\"sube\":\"Tuzla\"}": {
+   "sube": "Tuzla",
+   "kayitlar": [
+    {
+     "gun": "2026-11-24",
+     "tur": "Mal girişi",
+     "malzeme": "Espresso çekirdeği",
+     "miktar": "9 KG",
+     "tutarKdvHaric": 91911.11,
+     "tedarikci": "TZMARK Gıda",
+     "iptal": false
+    }
+   ],
+   "kaynak": "Mal girişi ekranının Son kayıtlar listesi (en yeniden; iptal edilen satır listede kalır, stoğa girmez). Kayıt notu, iptal nedeni ve kişi adları gönderilmez.",
+   "panelAdresi": "/panel/sayim/mal-girisi"
+  },
+  "stok_hareketleri {\"sube\":\"Marina\"}": {
+   "sube": "Marina",
+   "kayitlar": [
+    {
+     "gun": "2026-11-24",
+     "tur": "Mal girişi",
+     "malzeme": "Espresso çekirdeği",
+     "miktar": "2 KG",
+     "tutarKdvHaric": 412.5,
+     "tedarikci": "Marina Süt AŞ",
+     "iptal": false
+    }
+   ],
+   "kaynak": "Mal girişi ekranının Son kayıtlar listesi (en yeniden; iptal edilen satır listede kalır, stoğa girmez). Kayıt notu, iptal nedeni ve kişi adları gönderilmez.",
+   "panelAdresi": "/panel/sayim/mal-girisi"
+  }
+ }
+}

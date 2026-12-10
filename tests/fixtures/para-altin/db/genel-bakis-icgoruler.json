@@ -1,0 +1,123 @@
+{
+ "tuzla": {
+  "bugun": {
+   "items": [],
+   "branchNames": [
+    "Tuzla"
+   ],
+   "veri": true
+  },
+  "genelBakis": {
+   "items": [
+    {
+     "id": "personel-ciro:tuzla",
+     "tur": "personel-ciro",
+     "sube": {
+      "id": "tuzla",
+      "name": "Tuzla"
+     },
+     "konu": "personel gideri ciroya oranla %209,9",
+     "baslik": "personel gideri ciroya oranla %209,9",
+     "rakam": "Hedef %30 · Kasım 2026",
+     "neden": "Kasım 2026 ayında Gelir-gider'deki personel gideri ÷ KDV hariç ciro (İşçilik / ciro raporuyla aynı oran); %38 ve üstü önemli sayılır.",
+     "href": "/panel/raporlar/iscilik",
+     "bak": "İşçilik / ciro",
+     "onem": "yuksek",
+     "ton": "kotu",
+     "siddet": 6.995876763429362
+    }
+   ],
+   "branchNames": [
+    "Tuzla"
+   ],
+   "veri": true
+  }
+ },
+ "marina": {
+  "bugun": {
+   "items": [],
+   "branchNames": [
+    "Marina"
+   ],
+   "veri": true
+  },
+  "genelBakis": {
+   "items": [
+    {
+     "id": "personel-ciro:marina",
+     "tur": "personel-ciro",
+     "sube": {
+      "id": "marina",
+      "name": "Marina"
+     },
+     "konu": "personel gideri ciroya oranla %255,1",
+     "baslik": "personel gideri ciroya oranla %255,1",
+     "rakam": "Hedef %30 · Kasım 2026",
+     "neden": "Kasım 2026 ayında Gelir-gider'deki personel gideri ÷ KDV hariç ciro (İşçilik / ciro raporuyla aynı oran); %38 ve üstü önemli sayılır.",
+     "href": "/panel/raporlar/iscilik",
+     "bak": "İşçilik / ciro",
+     "onem": "yuksek",
+     "ton": "kotu",
+     "siddet": 8.503402981281619
+    }
+   ],
+   "branchNames": [
+    "Marina"
+   ],
+   "veri": true
+  }
+ },
+ "hepsi": {
+  "bugun": {
+   "items": [],
+   "branchNames": [
+    "Tuzla",
+    "Marina"
+   ],
+   "veri": true
+  },
+  "genelBakis": {
+   "items": [
+    {
+     "id": "personel-ciro:marina",
+     "tur": "personel-ciro",
+     "sube": {
+      "id": "marina",
+      "name": "Marina"
+     },
+     "konu": "personel gideri ciroya oranla %255,1",
+     "baslik": "Marina: personel gideri ciroya oranla %255,1",
+     "rakam": "Hedef %30 · Kasım 2026",
+     "neden": "Kasım 2026 ayında Gelir-gider'deki personel gideri ÷ KDV hariç ciro (İşçilik / ciro raporuyla aynı oran); %38 ve üstü önemli sayılır.",
+     "href": "/panel/raporlar/iscilik",
+     "bak": "İşçilik / ciro",
+     "onem": "yuksek",
+     "ton": "kotu",
+     "siddet": 8.503402981281619
+    },
+    {
+     "id": "personel-ciro:tuzla",
+     "tur": "personel-ciro",
+     "sube": {
+      "id": "tuzla",
+      "name": "Tuzla"
+     },
+     "konu": "personel gideri ciroya oranla %209,9",
+     "baslik": "Tuzla: personel gideri ciroya oranla %209,9",
+     "rakam": "Hedef %30 · Kasım 2026",
+     "neden": "Kasım 2026 ayında Gelir-gider'deki personel gideri ÷ KDV hariç ciro (İşçilik / ciro raporuyla aynı oran); %38 ve üstü önemli sayılır.",
+     "href": "/panel/raporlar/iscilik",
+     "bak": "İşçilik / ciro",
+     "onem": "yuksek",
+     "ton": "kotu",
+     "siddet": 6.995876763429362
+    }
+   ],
+   "branchNames": [
+    "Tuzla",
+    "Marina"
+   ],
+   "veri": true
+  }
+ }
+}

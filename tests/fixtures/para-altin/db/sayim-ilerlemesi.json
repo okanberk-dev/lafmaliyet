@@ -1,0 +1,77 @@
+{
+ "tuzla": {
+  "named": true,
+  "open": [
+   "tuzla",
+   "marina"
+  ],
+  "counts": [
+   {
+    "id": "tuzla",
+    "name": "Tuzla",
+    "progress": {
+     "counted": 0,
+     "total": 80
+    }
+   },
+   {
+    "id": "marina",
+    "name": "Marina",
+    "progress": {
+     "counted": 0,
+     "total": 80
+    }
+   }
+  ]
+ },
+ "marina": {
+  "named": true,
+  "open": [
+   "tuzla",
+   "marina"
+  ],
+  "counts": [
+   {
+    "id": "tuzla",
+    "name": "Tuzla",
+    "progress": {
+     "counted": 0,
+     "total": 80
+    }
+   },
+   {
+    "id": "marina",
+    "name": "Marina",
+    "progress": {
+     "counted": 0,
+     "total": 80
+    }
+   }
+  ]
+ },
+ "hepsi": {
+  "named": true,
+  "open": [
+   "tuzla",
+   "marina"
+  ],
+  "counts": [
+   {
+    "id": "tuzla",
+    "name": "Tuzla",
+    "progress": {
+     "counted": 0,
+     "total": 80
+    }
+   },
+   {
+    "id": "marina",
+    "name": "Marina",
+    "progress": {
+     "counted": 0,
+     "total": 80
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,7 @@
+{
+ "sha256": "3885b3ebeec9f30d0036c014b0531690ae1d1ce69bf444d0e056be5813270fe7",
+ "farklar": [
+  ".hepsi.kasadanCikan.hata: … yazılır. Kullanıcıya hangi şube olduğunu sor (Tuzla, Marina); kendin seçme.… → … yazılır. Kullanıcıya hangi şube olduğunu sor (Tuzla, Marina, Nairobi); kendin seçme.…",
+  ".hepsi.harcama.hata: … var; bu kayıt hangi şubenin? Kullanıcıya sor (Tuzla, Marina ya da işletme geneli); kendin seçme.… → … var; bu kayıt hangi şubenin? Kullanıcıya sor (Tuzla, Marina, Nairobi ya da işletme geneli); kendin seçme.…"
+ ]
+}

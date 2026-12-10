@@ -1,0 +1,56 @@
+{
+ "tuzla": [
+  {
+   "id": 2,
+   "staffId": 4,
+   "staffName": "TZMARK Barista",
+   "branchId": "tuzla",
+   "date": "2026-11-24",
+   "kind": "avans",
+   "amount": 91908.08,
+   "note": "TZMARK avans",
+   "createdByName": "Ali Yönetici",
+   "createdAt": "2026-11-20T06:00:02.000Z"
+  }
+ ],
+ "marina": [
+  {
+   "id": 1,
+   "staffId": 3,
+   "staffName": "Arda Marina",
+   "branchId": "marina",
+   "date": "2026-11-24",
+   "kind": "avans",
+   "amount": 500,
+   "note": "Marina avans",
+   "createdByName": "Ali Yönetici",
+   "createdAt": "2026-11-20T06:00:01.000Z"
+  }
+ ],
+ "hepsi": [
+  {
+   "id": 1,
+   "staffId": 3,
+   "staffName": "Arda Marina",
+   "branchId": "marina",
+   "date": "2026-11-24",
+   "kind": "avans",
+   "amount": 500,
+   "note": "Marina avans",
+   "createdByName": "Ali Yönetici",
+   "createdAt": "2026-11-20T06:00:01.000Z"
+  },
+  {
+   "id": 2,
+   "staffId": 4,
+   "staffName": "TZMARK Barista",
+   "branchId": "tuzla",
+   "date": "2026-11-24",
+   "kind": "avans",
+   "amount": 91908.08,
+   "note": "TZMARK avans",
+   "createdByName": "Ali Yönetici",
+   "createdAt": "2026-11-20T06:00:02.000Z"
+  }
+ ]
+}

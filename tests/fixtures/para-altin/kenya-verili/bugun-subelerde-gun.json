@@ -1,0 +1,17 @@
+{
+ "sha256": "aec600a715ce8d9288a7a024e189649d0cffd906b6ccb81188f4050d10728187",
+ "farklar": [
+  ".hepsi.rows: 2 öğe → 3 öğe",
+  ".hepsi.revenue: 94001.01 → 871778.01",
+  ".hepsi.receipts: 960 → 1037",
+  ".hepsi.payments.cash: 92821.01 → 870598.01",
+  ".hepsi.trend.0.missing: 2 → 3",
+  ".hepsi.trend.1.missing: 2 → 3",
+  ".hepsi.trend.2.missing: 2 → 3",
+  ".hepsi.trend.3.missing: 2 → 3",
+  ".hepsi.trend.4.missing: 2 → 3",
+  ".hepsi.trend.5.missing: 2 → 3",
+  ".hepsi.trend.6.revenue: 94102.02 → 871879.02",
+  ".hepsi.trend.7.revenue: 94001.01 → 871778.01"
+ ]
+}

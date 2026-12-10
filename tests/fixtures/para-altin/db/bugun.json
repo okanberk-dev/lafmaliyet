@@ -1,0 +1,1026 @@
+{
+ "tuzla": {
+  "facts": {
+   "system": [],
+   "payments": [
+    {
+     "source": "reminder",
+     "sourceId": 2,
+     "kind": "fatura",
+     "title": "TZMARK Elektrik",
+     "detail": null,
+     "amount": 91909.09,
+     "remindDaysBefore": 3,
+     "repeat": "none",
+     "ref": "reminder:2",
+     "dueDate": "2026-11-27",
+     "daysLeft": 2,
+     "status": "soon"
+    },
+    {
+     "ref": "invoice:83",
+     "source": "invoice",
+     "sourceId": 83,
+     "kind": "fatura",
+     "title": "TZMARK Gıda",
+     "detail": "Ödenmemiş fatura",
+     "amount": 91990,
+     "dueDate": "2026-11-27",
+     "daysLeft": 2,
+     "status": "soon",
+     "remindDaysBefore": 3,
+     "repeat": "none",
+     "supplierId": 2
+    }
+   ],
+   "paymentsSharedHidden": 2,
+   "commission": {
+    "overdue": []
+   },
+   "invoices": {
+    "review": 1,
+    "stockOnly": 0,
+    "cashOuts": {
+     "count": 1,
+     "summary": "TZMARK Market 91.902,22 ₺"
+    }
+   },
+   "unlinked": 1,
+   "unpriced": {
+    "count": 0,
+    "names": [],
+    "newestId": 0
+   },
+   "approvals": {
+    "changes": 0,
+    "newProducts": 1,
+    "names": [
+     "TZMARK Can Latte"
+    ],
+    "requests": [
+     {
+      "kind": "kasa-gec",
+      "count": 1
+     },
+     {
+      "kind": "zayi-gec",
+      "count": 1
+     }
+    ],
+    "oldestAt": "2026-11-20T06:00:02.000Z"
+   },
+   "holds": {
+    "count": 1,
+    "items": [
+     {
+      "name": "Filtre kahve",
+      "pct": 92.2284279918864
+     }
+    ]
+   },
+   "prices": null,
+   "countAlerts": {
+    "extras": [],
+    "late": {
+     "month": "2026-10",
+     "edits": []
+    }
+   },
+   "pos": {
+    "count": 0,
+    "oldest": null,
+    "kasa": "Eski kasa",
+    "byBranch": null
+   },
+   "ops": {
+    "posMarks": [],
+    "soldOut": null
+   },
+   "role": "admin",
+   "now": "2026-11-25T06:30:00.000Z",
+   "eveningHour": 20,
+   "asilposSwitch": null,
+   "channel": null,
+   "cash": {
+    "today": null,
+    "yesterday": {
+     "date": "2026-11-24",
+     "cashDiff": 0,
+     "zTotal": 91901.01,
+     "cash": 91921.01,
+     "card": 91931.01,
+     "submittedByName": "TZMARK Can",
+     "revision": 1,
+     "note": "TZMARK kasa notu",
+     "flags": [
+      "Açılış devirle tutmuyor"
+     ]
+    },
+    "firstDate": "2026-11-23"
+   },
+   "stock": {
+    "month": "2026-11",
+    "counted": 0,
+    "total": 80,
+    "prevMonth": "2026-10",
+    "prevHasData": true,
+    "prevCounted": 1,
+    "prevTotal": 80
+   },
+   "checklists": {
+    "day": "2026-11-25",
+    "lists": [
+     {
+      "templateId": 1,
+      "name": "Açılış",
+      "opensAt": "08:00",
+      "dueAt": "11:00",
+      "required": 15,
+      "photos": 2,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "tuzla"
+     },
+     {
+      "templateId": 5,
+      "name": "Tuvalet çizelgesi",
+      "opensAt": "10:00",
+      "dueAt": "01:30",
+      "required": 48,
+      "photos": 16,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "tuzla"
+     },
+     {
+      "templateId": 2,
+      "name": "Kapanış",
+      "opensAt": "22:00",
+      "dueAt": "02:00",
+      "required": 15,
+      "photos": 3,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "tuzla"
+     }
+    ]
+   },
+   "checklistsYesterday": {
+    "day": "2026-11-24",
+    "lists": [
+     {
+      "templateId": 1,
+      "name": "Açılış",
+      "opensAt": "08:00",
+      "dueAt": "11:00",
+      "required": 0,
+      "photos": 0,
+      "staffAllowed": true,
+      "run": {
+       "required": 0,
+       "done": 0,
+       "complete": false,
+       "photosLeft": 0,
+       "photos": 0,
+       "missing": [],
+       "issues": [],
+       "contributors": [],
+       "firstAt": null,
+       "lastAt": null,
+       "completedAt": "2026-11-24T08:00:00.000Z"
+      },
+      "branchId": "tuzla"
+     },
+     {
+      "templateId": 5,
+      "name": "Tuvalet çizelgesi",
+      "opensAt": "10:00",
+      "dueAt": "01:30",
+      "required": 48,
+      "photos": 16,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "tuzla"
+     },
+     {
+      "templateId": 2,
+      "name": "Kapanış",
+      "opensAt": "22:00",
+      "dueAt": "02:00",
+      "required": 15,
+      "photos": 3,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "tuzla"
+     }
+    ]
+   },
+   "closed": {
+    "yesterday": null
+   }
+  },
+  "reminders": [],
+  "payments": [
+   {
+    "source": "reminder",
+    "sourceId": 2,
+    "kind": "fatura",
+    "title": "TZMARK Elektrik",
+    "detail": null,
+    "amount": 91909.09,
+    "remindDaysBefore": 3,
+    "repeat": "none",
+    "ref": "reminder:2",
+    "dueDate": "2026-11-27",
+    "daysLeft": 2,
+    "status": "soon"
+   },
+   {
+    "ref": "invoice:83",
+    "source": "invoice",
+    "sourceId": 83,
+    "kind": "fatura",
+    "title": "TZMARK Gıda",
+    "detail": "Ödenmemiş fatura",
+    "amount": 91990,
+    "dueDate": "2026-11-27",
+    "daysLeft": 2,
+    "status": "soon",
+    "remindDaysBefore": 3,
+    "repeat": "none",
+    "supplierId": 2
+   }
+  ],
+  "paymentsSharedHidden": 2,
+  "cafe": {
+   "karaoke": {
+    "reservations": 0,
+    "walkIns": 0,
+    "active": null,
+    "next": null,
+    "changeAt": null
+   },
+   "orders": null,
+   "configured": false,
+   "karaokeHere": true
+  },
+  "renderedAt": "2026-11-25T06:30:00.000Z"
+ },
+ "marina": {
+  "facts": {
+   "system": [],
+   "payments": [
+    {
+     "source": "reminder",
+     "sourceId": 1,
+     "kind": "fatura",
+     "title": "Marina Elektrik",
+     "detail": null,
+     "amount": 1800,
+     "remindDaysBefore": 3,
+     "repeat": "none",
+     "ref": "reminder:1",
+     "dueDate": "2026-11-27",
+     "daysLeft": 2,
+     "status": "soon"
+    },
+    {
+     "ref": "invoice:82",
+     "source": "invoice",
+     "sourceId": 82,
+     "kind": "fatura",
+     "title": "Marina Süt AŞ",
+     "detail": "Ödenmemiş fatura",
+     "amount": 1430,
+     "dueDate": "2026-11-27",
+     "daysLeft": 2,
+     "status": "soon",
+     "remindDaysBefore": 3,
+     "repeat": "none",
+     "supplierId": 1
+    }
+   ],
+   "paymentsSharedHidden": 2,
+   "commission": {
+    "overdue": []
+   },
+   "invoices": {
+    "review": 1,
+    "stockOnly": 0,
+    "cashOuts": {
+     "count": 1,
+     "summary": "Marina Market 450 ₺"
+    }
+   },
+   "unlinked": 1,
+   "unpriced": {
+    "count": 0,
+    "names": [],
+    "newestId": 0
+   },
+   "approvals": {
+    "changes": 0,
+    "newProducts": 1,
+    "names": [
+     "Ayşe Marina Latte"
+    ],
+    "requests": [
+     {
+      "kind": "kasa-gec",
+      "count": 1
+     },
+     {
+      "kind": "zayi-gec",
+      "count": 1
+     }
+    ],
+    "oldestAt": "2026-11-20T06:00:01.000Z"
+   },
+   "holds": {
+    "count": 1,
+    "items": [
+     {
+      "name": "Espresso çekirdeği",
+      "pct": -0.9119373776908024
+     }
+    ]
+   },
+   "prices": null,
+   "countAlerts": {
+    "extras": [],
+    "late": {
+     "month": "2026-10",
+     "edits": []
+    }
+   },
+   "pos": {
+    "count": 0,
+    "oldest": null,
+    "kasa": "AsilPOS",
+    "byBranch": null
+   },
+   "ops": {
+    "posMarks": [],
+    "soldOut": null
+   },
+   "role": "admin",
+   "now": "2026-11-25T06:30:00.000Z",
+   "eveningHour": 20,
+   "asilposSwitch": "2026-11-01",
+   "channel": null,
+   "cash": {
+    "today": null,
+    "yesterday": {
+     "date": "2026-11-24",
+     "cashDiff": 0,
+     "zTotal": 2100,
+     "cash": 900,
+     "card": 1000,
+     "submittedByName": "Ayşe Marina",
+     "revision": 1,
+     "note": "Marina kasa notu",
+     "flags": [
+      "Açılış devirle tutmuyor"
+     ]
+    },
+    "firstDate": "2026-11-23"
+   },
+   "stock": {
+    "month": "2026-11",
+    "counted": 0,
+    "total": 80,
+    "prevMonth": "2026-10",
+    "prevHasData": true,
+    "prevCounted": 1,
+    "prevTotal": 80
+   },
+   "checklists": {
+    "day": "2026-11-25",
+    "lists": [
+     {
+      "templateId": 3,
+      "name": "Marina Açılış",
+      "opensAt": "08:00",
+      "dueAt": "11:00",
+      "required": 34,
+      "photos": 3,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "marina"
+     },
+     {
+      "templateId": 4,
+      "name": "Marina Kapanış",
+      "opensAt": "22:00",
+      "dueAt": "02:00",
+      "required": 21,
+      "photos": 3,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "marina"
+     }
+    ]
+   },
+   "checklistsYesterday": {
+    "day": "2026-11-24",
+    "lists": [
+     {
+      "templateId": 3,
+      "name": "Marina Açılış",
+      "opensAt": "08:00",
+      "dueAt": "11:00",
+      "required": 0,
+      "photos": 0,
+      "staffAllowed": true,
+      "run": {
+       "required": 0,
+       "done": 0,
+       "complete": false,
+       "photosLeft": 0,
+       "photos": 0,
+       "missing": [],
+       "issues": [],
+       "contributors": [],
+       "firstAt": null,
+       "lastAt": null,
+       "completedAt": "2026-11-24T08:00:00.000Z"
+      },
+      "branchId": "marina"
+     },
+     {
+      "templateId": 4,
+      "name": "Marina Kapanış",
+      "opensAt": "22:00",
+      "dueAt": "02:00",
+      "required": 21,
+      "photos": 3,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "marina"
+     }
+    ]
+   },
+   "closed": {
+    "yesterday": null
+   }
+  },
+  "reminders": [],
+  "payments": [
+   {
+    "source": "reminder",
+    "sourceId": 1,
+    "kind": "fatura",
+    "title": "Marina Elektrik",
+    "detail": null,
+    "amount": 1800,
+    "remindDaysBefore": 3,
+    "repeat": "none",
+    "ref": "reminder:1",
+    "dueDate": "2026-11-27",
+    "daysLeft": 2,
+    "status": "soon"
+   },
+   {
+    "ref": "invoice:82",
+    "source": "invoice",
+    "sourceId": 82,
+    "kind": "fatura",
+    "title": "Marina Süt AŞ",
+    "detail": "Ödenmemiş fatura",
+    "amount": 1430,
+    "dueDate": "2026-11-27",
+    "daysLeft": 2,
+    "status": "soon",
+    "remindDaysBefore": 3,
+    "repeat": "none",
+    "supplierId": 1
+   }
+  ],
+  "paymentsSharedHidden": 2,
+  "cafe": {
+   "karaoke": null,
+   "orders": null,
+   "configured": false,
+   "karaokeHere": false
+  },
+  "renderedAt": "2026-11-25T06:30:00.000Z"
+ },
+ "hepsi": {
+  "facts": {
+   "system": [],
+   "payments": [
+    {
+     "ref": "invoice:23",
+     "source": "invoice",
+     "sourceId": 23,
+     "kind": "fatura",
+     "title": "Kaldi",
+     "detail": "Fatura KLA2026000000487 · vade tahmini (30 gün)",
+     "amount": 11516.77,
+     "dueDate": "2026-09-13",
+     "daysLeft": -73,
+     "status": "overdue",
+     "remindDaysBefore": 3,
+     "repeat": "none"
+    },
+    {
+     "source": "reminder",
+     "sourceId": 1,
+     "kind": "fatura",
+     "title": "Marina Elektrik · Marina",
+     "detail": null,
+     "amount": 1800,
+     "remindDaysBefore": 3,
+     "repeat": "none",
+     "ref": "reminder:1",
+     "dueDate": "2026-11-27",
+     "daysLeft": 2,
+     "status": "soon"
+    },
+    {
+     "ref": "invoice:82",
+     "source": "invoice",
+     "sourceId": 82,
+     "kind": "fatura",
+     "title": "Marina Süt AŞ",
+     "detail": "Ödenmemiş fatura",
+     "amount": 1430,
+     "dueDate": "2026-11-27",
+     "daysLeft": 2,
+     "status": "soon",
+     "remindDaysBefore": 3,
+     "repeat": "none",
+     "supplierId": 1
+    },
+    {
+     "ref": "invoice:84",
+     "source": "invoice",
+     "sourceId": 84,
+     "kind": "fatura",
+     "title": "Ortak Muhasebe",
+     "detail": "Ödenmemiş fatura",
+     "amount": 2400,
+     "dueDate": "2026-11-27",
+     "daysLeft": 2,
+     "status": "soon",
+     "remindDaysBefore": 3,
+     "repeat": "none"
+    },
+    {
+     "source": "reminder",
+     "sourceId": 3,
+     "kind": "odeme",
+     "title": "Ortak Muhasebe ücreti",
+     "detail": null,
+     "amount": 2500,
+     "remindDaysBefore": 3,
+     "repeat": "none",
+     "ref": "reminder:3",
+     "dueDate": "2026-11-27",
+     "daysLeft": 2,
+     "status": "soon"
+    },
+    {
+     "source": "reminder",
+     "sourceId": 2,
+     "kind": "fatura",
+     "title": "TZMARK Elektrik · Tuzla",
+     "detail": null,
+     "amount": 91909.09,
+     "remindDaysBefore": 3,
+     "repeat": "none",
+     "ref": "reminder:2",
+     "dueDate": "2026-11-27",
+     "daysLeft": 2,
+     "status": "soon"
+    },
+    {
+     "ref": "invoice:83",
+     "source": "invoice",
+     "sourceId": 83,
+     "kind": "fatura",
+     "title": "TZMARK Gıda",
+     "detail": "Ödenmemiş fatura",
+     "amount": 91990,
+     "dueDate": "2026-11-27",
+     "daysLeft": 2,
+     "status": "soon",
+     "remindDaysBefore": 3,
+     "repeat": "none",
+     "supplierId": 2
+    }
+   ],
+   "paymentsSharedHidden": 0,
+   "commission": {
+    "overdue": []
+   },
+   "invoices": {
+    "review": 2,
+    "stockOnly": 0,
+    "cashOuts": {
+     "count": 2,
+     "summary": "TZMARK Market 91.902,22 ₺ ve 1 alım daha"
+    }
+   },
+   "unlinked": 2,
+   "unpriced": {
+    "count": 0,
+    "names": [],
+    "newestId": 0
+   },
+   "approvals": {
+    "changes": 0,
+    "newProducts": 2,
+    "names": [
+     "Ayşe Marina Latte",
+     "TZMARK Can Latte"
+    ],
+    "requests": [
+     {
+      "kind": "kasa-gec",
+      "count": 2
+     },
+     {
+      "kind": "zayi-gec",
+      "count": 2
+     }
+    ],
+    "oldestAt": "2026-11-20T06:00:01.000Z"
+   },
+   "holds": {
+    "count": 2,
+    "items": [
+     {
+      "name": "Espresso çekirdeği",
+      "pct": -0.9119373776908024
+     },
+     {
+      "name": "Filtre kahve",
+      "pct": 92.2284279918864
+     }
+    ]
+   },
+   "prices": null,
+   "countAlerts": {
+    "extras": [],
+    "late": {
+     "month": "2026-10",
+     "edits": []
+    }
+   },
+   "pos": {
+    "count": 0,
+    "oldest": null,
+    "kasa": "Eski kasa",
+    "byBranch": []
+   },
+   "ops": {
+    "posMarks": [],
+    "soldOut": null
+   },
+   "role": "admin",
+   "now": "2026-11-25T06:30:00.000Z",
+   "eveningHour": 20,
+   "asilposSwitch": null,
+   "channel": null,
+   "cash": {
+    "today": null,
+    "yesterday": {
+     "date": "2026-11-24",
+     "cashDiff": 0,
+     "zTotal": 91901.01,
+     "cash": 91921.01,
+     "card": 91931.01,
+     "submittedByName": "TZMARK Can",
+     "revision": 1,
+     "note": "TZMARK kasa notu",
+     "flags": [
+      "Açılış devirle tutmuyor"
+     ]
+    },
+    "firstDate": "2026-11-23",
+    "tills": [
+     {
+      "id": "tuzla",
+      "name": "Tuzla",
+      "today": null,
+      "yesterday": {
+       "date": "2026-11-24",
+       "cashDiff": 0,
+       "zTotal": 91901.01,
+       "cash": 91921.01,
+       "card": 91931.01,
+       "submittedByName": "TZMARK Can",
+       "revision": 1,
+       "note": "TZMARK kasa notu",
+       "flags": [
+        "Açılış devirle tutmuyor"
+       ]
+      },
+      "firstDate": "2026-11-23",
+      "closed": null,
+      "noCount": [],
+      "asilposSwitch": null,
+      "eveningHour": 20
+     },
+     {
+      "id": "marina",
+      "name": "Marina",
+      "today": null,
+      "yesterday": {
+       "date": "2026-11-24",
+       "cashDiff": 0,
+       "zTotal": 2100,
+       "cash": 900,
+       "card": 1000,
+       "submittedByName": "Ayşe Marina",
+       "revision": 1,
+       "note": "Marina kasa notu",
+       "flags": [
+        "Açılış devirle tutmuyor"
+       ]
+      },
+      "firstDate": "2026-11-23",
+      "closed": null,
+      "noCount": [],
+      "asilposSwitch": "2026-11-01",
+      "eveningHour": 20
+     }
+    ]
+   },
+   "stock": {
+    "month": "2026-11",
+    "counted": 0,
+    "total": 80,
+    "prevMonth": "2026-10",
+    "prevHasData": true,
+    "prevCounted": 1,
+    "prevTotal": 80
+   },
+   "checklists": {
+    "day": "2026-11-25",
+    "lists": [
+     {
+      "templateId": 1,
+      "name": "Açılış",
+      "opensAt": "08:00",
+      "dueAt": "11:00",
+      "required": 15,
+      "photos": 2,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "tuzla"
+     },
+     {
+      "templateId": 3,
+      "name": "Marina Açılış",
+      "opensAt": "08:00",
+      "dueAt": "11:00",
+      "required": 34,
+      "photos": 3,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "marina"
+     },
+     {
+      "templateId": 5,
+      "name": "Tuvalet çizelgesi",
+      "opensAt": "10:00",
+      "dueAt": "01:30",
+      "required": 48,
+      "photos": 16,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "tuzla"
+     },
+     {
+      "templateId": 2,
+      "name": "Kapanış",
+      "opensAt": "22:00",
+      "dueAt": "02:00",
+      "required": 15,
+      "photos": 3,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "tuzla"
+     },
+     {
+      "templateId": 4,
+      "name": "Marina Kapanış",
+      "opensAt": "22:00",
+      "dueAt": "02:00",
+      "required": 21,
+      "photos": 3,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "marina"
+     }
+    ]
+   },
+   "checklistsYesterday": {
+    "day": "2026-11-24",
+    "lists": [
+     {
+      "templateId": 1,
+      "name": "Açılış",
+      "opensAt": "08:00",
+      "dueAt": "11:00",
+      "required": 0,
+      "photos": 0,
+      "staffAllowed": true,
+      "run": {
+       "required": 0,
+       "done": 0,
+       "complete": false,
+       "photosLeft": 0,
+       "photos": 0,
+       "missing": [],
+       "issues": [],
+       "contributors": [],
+       "firstAt": null,
+       "lastAt": null,
+       "completedAt": "2026-11-24T08:00:00.000Z"
+      },
+      "branchId": "tuzla"
+     },
+     {
+      "templateId": 3,
+      "name": "Marina Açılış",
+      "opensAt": "08:00",
+      "dueAt": "11:00",
+      "required": 0,
+      "photos": 0,
+      "staffAllowed": true,
+      "run": {
+       "required": 0,
+       "done": 0,
+       "complete": false,
+       "photosLeft": 0,
+       "photos": 0,
+       "missing": [],
+       "issues": [],
+       "contributors": [],
+       "firstAt": null,
+       "lastAt": null,
+       "completedAt": "2026-11-24T08:00:00.000Z"
+      },
+      "branchId": "marina"
+     },
+     {
+      "templateId": 5,
+      "name": "Tuvalet çizelgesi",
+      "opensAt": "10:00",
+      "dueAt": "01:30",
+      "required": 48,
+      "photos": 16,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "tuzla"
+     },
+     {
+      "templateId": 2,
+      "name": "Kapanış",
+      "opensAt": "22:00",
+      "dueAt": "02:00",
+      "required": 15,
+      "photos": 3,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "tuzla"
+     },
+     {
+      "templateId": 4,
+      "name": "Marina Kapanış",
+      "opensAt": "22:00",
+      "dueAt": "02:00",
+      "required": 21,
+      "photos": 3,
+      "staffAllowed": true,
+      "run": null,
+      "branchId": "marina"
+     }
+    ]
+   },
+   "closed": {
+    "yesterday": null
+   }
+  },
+  "reminders": [],
+  "payments": [
+   {
+    "ref": "invoice:23",
+    "source": "invoice",
+    "sourceId": 23,
+    "kind": "fatura",
+    "title": "Kaldi",
+    "detail": "Fatura KLA2026000000487 · vade tahmini (30 gün)",
+    "amount": 11516.77,
+    "dueDate": "2026-09-13",
+    "daysLeft": -73,
+    "status": "overdue",
+    "remindDaysBefore": 3,
+    "repeat": "none"
+   },
+   {
+    "source": "reminder",
+    "sourceId": 1,
+    "kind": "fatura",
+    "title": "Marina Elektrik · Marina",
+    "detail": null,
+    "amount": 1800,
+    "remindDaysBefore": 3,
+    "repeat": "none",
+    "ref": "reminder:1",
+    "dueDate": "2026-11-27",
+    "daysLeft": 2,
+    "status": "soon"
+   },
+   {
+    "ref": "invoice:82",
+    "source": "invoice",
+    "sourceId": 82,
+    "kind": "fatura",
+    "title": "Marina Süt AŞ",
+    "detail": "Ödenmemiş fatura",
+    "amount": 1430,
+    "dueDate": "2026-11-27",
+    "daysLeft": 2,
+    "status": "soon",
+    "remindDaysBefore": 3,
+    "repeat": "none",
+    "supplierId": 1
+   },
+   {
+    "ref": "invoice:84",
+    "source": "invoice",
+    "sourceId": 84,
+    "kind": "fatura",
+    "title": "Ortak Muhasebe",
+    "detail": "Ödenmemiş fatura",
+    "amount": 2400,
+    "dueDate": "2026-11-27",
+    "daysLeft": 2,
+    "status": "soon",
+    "remindDaysBefore": 3,
+    "repeat": "none"
+   },
+   {
+    "source": "reminder",
+    "sourceId": 3,
+    "kind": "odeme",
+    "title": "Ortak Muhasebe ücreti",
+    "detail": null,
+    "amount": 2500,
+    "remindDaysBefore": 3,
+    "repeat": "none",
+    "ref": "reminder:3",
+    "dueDate": "2026-11-27",
+    "daysLeft": 2,
+    "status": "soon"
+   },
+   {
+    "source": "reminder",
+    "sourceId": 2,
+    "kind": "fatura",
+    "title": "TZMARK Elektrik · Tuzla",
+    "detail": null,
+    "amount": 91909.09,
+    "remindDaysBefore": 3,
+    "repeat": "none",
+    "ref": "reminder:2",
+    "dueDate": "2026-11-27",
+    "daysLeft": 2,
+    "status": "soon"
+   },
+   {
+    "ref": "invoice:83",
+    "source": "invoice",
+    "sourceId": 83,
+    "kind": "fatura",
+    "title": "TZMARK Gıda",
+    "detail": "Ödenmemiş fatura",
+    "amount": 91990,
+    "dueDate": "2026-11-27",
+    "daysLeft": 2,
+    "status": "soon",
+    "remindDaysBefore": 3,
+    "repeat": "none",
+    "supplierId": 2
+   }
+  ],
+  "paymentsSharedHidden": 0,
+  "cafe": {
+   "karaoke": {
+    "reservations": 0,
+    "walkIns": 0,
+    "active": null,
+    "next": null,
+    "changeAt": null
+   },
+   "orders": null,
+   "configured": false,
+   "karaokeHere": true
+  },
+  "renderedAt": "2026-11-25T06:30:00.000Z"
+ }
+}
