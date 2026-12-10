@@ -25,6 +25,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { twoFactorRequiredFor } from "@/lib/admin-security";
 import { ASIL_YONETICI } from "@/lib/asil-yonetici";
+import { KURTARMA_KODU_AZ } from "@/lib/konsol-durum";
 import { ROLES, type Role } from "@/lib/constants";
 import type { AssignableRole } from "@/lib/roles";
 import { passwordProblem } from "@/lib/password-rules";
@@ -97,7 +98,7 @@ export function HesapDurumu({ ikiAdim, kalanKod, hesabim }: { ikiAdim: boolean; 
             title="İki adımlı doğrulama kapalı"
             text="Yönetici hesaplarını yalnız siz yönettiğiniz için hesabınızda açmanız önerilir: Asil yönetim paneli › Hesabım › İki adımlı doğrulama."
           />
-        ) : kalanKod <= 2 ? (
+        ) : kalanKod <= KURTARMA_KODU_AZ ? (
           <Notice
             tone="warn"
             size="sm"
@@ -301,14 +302,14 @@ export function Yoneticiler({
         actionsClassName="max-sm:w-full"
       />
       {yoneticiler.length ? (
-        <ul className="divide-y divide-line border-t border-line" aria-label="Yöneticiler">
+        <ul className="flex flex-col gap-2 px-3 pb-3" aria-label="Yöneticiler">
           {yoneticiler.map((u) => {
             const ben = u.id === meId;
             return (
-              <li key={u.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3.5${u.active ? "" : " opacity-70"}`}>
+              <li key={u.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-panel px-4 py-3.5${u.active ? "" : " opacity-70"}`}>
                 <Avatar name={u.name} />
                 <div className="min-w-0 flex-1 basis-56">
-                  <p className="font-medium break-words text-ink">
+                  <p className="font-semibold break-words text-ink">
                     {u.name}
                     {ben ? <span className="ml-1.5 text-xs font-normal text-ink-mute">(siz)</span> : null}
                   </p>
@@ -334,7 +335,7 @@ export function Yoneticiler({
           })}
         </ul>
       ) : (
-        <EmptyState icon={<Users />} title="Yönetici yok" />
+        <EmptyState icon={<Users />} title="Yönetici yok" description="Yönetici ekle ile ilk hesabı açın." />
       )}
       {acik ? (
         <YoneticiPenceresi
