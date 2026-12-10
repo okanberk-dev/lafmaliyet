@@ -125,6 +125,12 @@ export function panelBaglantilari(env: Env = process.env) {
 /** Konsol › Yöneticiler (yönetici hesapları yalnız asıl yöneticinin; docs/ROLLER.md › Yönetici hesapları) */
 export const KONSOL_YONETICILER_YOLU = `${YONETIM_YOLU}/yoneticiler`;
 
+/**
+ * Konsol › Yöneticiler › İki adımlı doğrulama kartı (asıl yöneticinin kendi iki adımlısı; Genel durum'un "iki adımlı
+ * kapalı" ve "kurtarma kodu az" maddeleri buraya götürür)
+ */
+export const KONSOL_IKI_ADIM_YOLU = `${KONSOL_YONETICILER_YOLU}#iki-adim`;
+
 /** Konsol › Şubeler ve kasalar (şube listesi, kasa kurulumu, ilk personel, serbest bırakma, Hızlı ekle) */
 export const KONSOL_SUBELER_YOLU = `${YONETIM_YOLU}/subeler`;
 
@@ -195,6 +201,20 @@ function altinda(yol: string, taban: string): boolean {
 const ACIK_YOLLAR: readonly string[] = ["/favicon.ico", "/icon.png", "/apple-icon.png", "/robots.txt", "/api/csp-rapor", "/api/hata"];
 /** Konsol adresinde altıyla birlikte açık olan yollar: konsolun kendisi, Next'in derlenmiş dosyaları, simge klasörleri */
 const ACIK_KLASORLER: readonly string[] = [YONETIM_YOLU, "/_next", "/icons", "/brand"];
+
+/**
+ * Konsol adresinde proxy'nin oturum çerezine bakacağı istek (F5; src/proxy.ts › konsol): `/yonetim` altındaki sayfa
+ * isteği (GET, HEAD), sunucu eylemi değilse (`next-action` başlığı; eylem kendi kapısına bakar ve yönlendirmesi
+ * eylemin yanıtıyla gider). Konsolun girişi (`/yonetim/giris*`) ve çerezi silen yol (`/yonetim/oturum-bitti`) hariç:
+ * döngü olmasın. Proxy çerez yoksa girişe, imzası ya da süresi geçmeyen çerezde oturum-bitti yoluna gönderir; geçerli
+ * imzalı çerezde sayfanın kendi kapısı (requireYonetim: hesap, sürüm, kapatılmış oturum) yine çalışır
+ */
+export function konsolOturumYolu(pathname: string, method: string, eylemMi: boolean): boolean {
+  if (eylemMi || (method !== "GET" && method !== "HEAD")) return false;
+  if (!altinda(pathname, YONETIM_YOLU)) return false;
+  if (pathname.startsWith(YONETIM_GIRIS) || altinda(pathname, YONETIM_OTURUM_BITTI)) return false;
+  return true;
+}
 
 /** Konsol adresinde bir isteğin ne olacağı */
 export type KonsolKarari =
