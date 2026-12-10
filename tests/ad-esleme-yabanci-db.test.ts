@@ -23,7 +23,7 @@ import { ALL_BRANCHES } from "../src/lib/branches";
 import { singleTill } from "../src/lib/pos/tills";
 import * as s from "../src/server/db/schema";
 
-import { GECIS, gunGovdesi, gunYaz, hafiza, kurAdEsleme, listeSatiri, listeYaz, NAIROBI, satirlar, SIMDI, type AdEslemeOrtami, type Temel } from "./helpers/ad-esleme-db";
+import { GECIS, gunGovdesi, gunYaz, hafiza, kurAdEsleme, kutukOkumasi, listeSatiri, listeYaz, NAIROBI, satirlar, SIMDI, sorgulariYakala, type AdEslemeOrtami, type Temel } from "./helpers/ad-esleme-db";
 
 const URL_ = process.env.AD_ESLEME_YABANCI_TEST_DATABASE_URL;
 
@@ -135,6 +135,48 @@ describe("ad eşlemesi ve yabancı para birimli şube (P7): Nairobi'nin satırı
     assert.deepEqual((await satirlar(o.db, "CHAI LATTE")).map((x) => [x.productId, x.isService]), [[null, false]]);
     // İkram adı (hiç satırı yok) ay vermeden bugünkü gibi bağlanır: hafıza işletme genelidir, Türkiye'nin kararı
     assert.equal((await o.sales.matchAsilposName({ month: null, posName: "DOGUM GUNU KEKI", productId: t.ihlamur, isService: false })).ok, true);
+  });
+
+  test("eski ürün: istekteki ad satırın adı değilse reddedilir (yalnız Nairobi'de geçen ad Tuzla satırının kimliğiyle işaretlenmez)", async () => {
+    const [keks] = await listeYaz(o.db, "tuzla", "2026-12", [{ posName: "KEKS" }]);
+    await gunYaz(o.db, NAIROBI.id, "2026-12-01", [{ posName: "UGALI" }]);
+    const r = await o.sales.setLegacyMatch({ month: "2026-12", posName: "UGALI", lineId: keks.id });
+    assert.deepEqual(r, { ok: false, error: "Satır bu arada değişmiş; sayfayı yenileyin." });
+    assert.equal(await hafiza(o.db, "UGALI"), undefined, "UGALI eski ürün yapılmadı");
+    assert.equal(await hafiza(o.db, "KEKS"), undefined);
+    // Satırın kendi adıyla (büyük / küçük harf farkı yok) bugünkü gibi
+    assert.deepEqual(await o.sales.setLegacyMatch({ month: "2026-12", posName: "keks", lineId: keks.id }), { ok: true, data: null });
+    assert.equal((await hafiza(o.db, "KEKS"))?.legacy, true);
+  });
+
+  test("ay vermeden: yalnız Nairobi'nin ikramında ya da iptalinde geçen ad reddedilir; Marina'nın ikramında da geçen ad bağlanır", async () => {
+    await gunYaz(o.db, NAIROBI.id, "2026-12-04", [], [
+      { posName: "MAZIWA IKRAM", qty: 1, menuValue: 300, reason: "Personel" },
+      { posName: "CHAI IKRAM", qty: 1, menuValue: 300, reason: "Personel" },
+    ]);
+    await gunYaz(o.db, "marina", "2026-12-04", [], [{ posName: "chai ikram", qty: 1, menuValue: 300, reason: "Personel" }]);
+    await o.db
+      .update(s.posDayReports)
+      .set({ iptal: [{ posName: "MANDAZI IPTAL", siteMenuId: null, slot: null, qty: 1, listValue: 200, reason: "Yanlış ürün", prepared: true, refund: false }] })
+      .where(eq(s.posDayReports.branchId, NAIROBI.id));
+    reddedildi(await o.sales.matchAsilposName({ month: null, posName: "MAZIWA IKRAM", productId: t.latte, isService: false }), "yalnız Nairobi'nin ikramı");
+    reddedildi(await o.sales.matchAsilposName({ month: null, posName: "Mandazi Iptal", productId: t.ihlamur, isService: false }), "yalnız Nairobi'nin iptali");
+    assert.equal(await hafiza(o.db, "MAZIWA IKRAM"), undefined);
+    assert.equal(await hafiza(o.db, "MANDAZI IPTAL"), undefined);
+    assert.deepEqual(await o.sales.matchAsilposName({ month: null, posName: "CHAI IKRAM", productId: t.latte, isService: false }), { ok: true, data: { days: 0, others: 0 } });
+    assert.equal((await hafiza(o.db, "CHAI IKRAM"))?.productId, t.latte);
+    // Okurken Nairobi'nin ikramı yine bağlanmaz, Marina'nınki bağlanır
+    const ke = await o.ikram.loadAsilposIkram(o.db, singleTill(NAIROBI.id, GECIS), {}, NAIROBI.id);
+    assert.deepEqual(ke.lines.map((l) => [l.posName, l.productId]), [["MAZIWA IKRAM", null], ["CHAI IKRAM", null], ["MANDAZI IPTAL", null]]);
+    const tr = await o.ikram.loadAsilposIkram(o.db, singleTill("marina", GECIS), {}, "marina");
+    assert.deepEqual(tr.lines.map((l) => [l.posName, l.productId]), [["chai ikram", t.latte]]);
+  });
+
+  test("kütük işlem başına bir kez: toplu öneri satır başına okumaz (Nairobi varken de)", async () => {
+    const liste = await listeYaz(o.db, "tuzla", "2026-10", Array.from({ length: 30 }, (_, i) => ({ posName: `KEK ${i + 1}` })));
+    const { out, sorgular } = await sorgulariYakala(o.db, () => o.sales.applyLineMatches("2026-10", liste.map((l) => ({ lineId: l.id, productId: t.ihlamur }))));
+    assert.deepEqual(out, { ok: true, data: { applied: 30, skipped: 0 } });
+    assert.equal(kutukOkumasi(sorgular), 1);
   });
 
   test("öneriler: AsilPOS ay toplamında Türkiye satırları bağlanır, yalnız Nairobi'de kalan ad uygulanmaz", async () => {

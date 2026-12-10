@@ -22,7 +22,7 @@ import { insertProduct } from "@/server/data/product-create";
 import { lockNewProducts, pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { andWhere, currentBranchScope, currentParaBranchWhere, formBranch, withBranchScope } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
-import { yabanciHaric, yabanciOlan, yabanciSatirReddi, yabanciSubeler } from "@/server/asilpos/ad-esleme";
+import { yabanciHaric, yabanciOlan, yabanciSatirReddi, yabanciSubeler, yalnizYabancidaGecen } from "@/server/asilpos/ad-esleme";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { writePosMapping } from "@/server/asilpos/pos-mapping";
 import { rematchPosSalesByName } from "@/server/asilpos/rematch";
@@ -364,15 +364,12 @@ async function matchAsilposRows(
     const ids = chosen.map((x) => x.id);
     month = await tx.update(t).set({ productId: pid, isService }).where(inArray(t.id, ids)).returning({ date: t.date });
   } else {
-    // Ay vermeden (Ayarlar › AsilPOS): ürünsüz satırı yalnız yabancı para birimli şubede olan ad oradan bağlanmaz (P7; ad
-    // hafızaya da yazılmaz). Türk lirası şubesinde de satırı olan ya da hiç satırı olmayan ad (ikram adı) bugünkü gibi
+    // Ay vermeden (Ayarlar › AsilPOS): yalnız yabancı para birimli şubede geçen ad (ürünsüz gün sonu satırı, ikram ya da
+    // iptal satırı) oradan bağlanmaz (P7; ad hafızaya da yazılmaz): eşleme o şubenin satırını bağlamaz, ad listede kalırdı.
+    // Türk lirası şubesinde de geçen ya da hiç geçmeyen ad bugünkü gibi
     const yabanci = await yabanciSubeler(tx);
-    if (yabanci.length) {
-      const key = posMatchKey(posName);
-      const acik = await tx.select({ posName: t.posName, branchId: t.branchId }).from(t).where(and(isNull(t.productId), eq(t.isService, false)));
-      const ayni = acik.filter((x) => posMatchKey(x.posName) === key);
-      if (ayni.length && ayni.every((x) => yabanciOlan(yabanci, [x.branchId]))) yabanciSatirReddi(yabanci, ayni.map((x) => x.branchId));
-    }
+    const disarida = await yalnizYabancidaGecen(tx, yabanci, posName);
+    if (disarida) yabanciSatirReddi(yabanci, [disarida.id]);
   }
   await writeMapping(tx, posName, pid, isService, o.index.storedNames(posName));
   const others = await rematchPosSalesByName(tx, posName, { productId: pid, isService });
@@ -479,7 +476,9 @@ async function assertOpenRow(tx: Tx, o: { month: string; posName: string; lineId
     const [line] = await tx.select().from(s.salesLines).where(eq(s.salesLines.id, o.lineId));
     if (!line || line.month !== o.month) throw new UserError("Satır bulunamadı");
     yabanciSatirReddi(yabanci, [line.branchId]);
-    if (line.productId || line.isService) throw new UserError(stale);
+    // İstekteki ad satırın adı olmalı: hafızaya istekteki ad yazılır (eski ürün), başka şubenin adı başka satırın kimliğiyle
+    // işaretlenmesin (P7: yalnız yabancı şubede geçen ad Türkiye satırının kimliğiyle "eski ürün" yapılamaz)
+    if (line.productId || line.isService || posMatchKey(line.posName) !== posMatchKey(o.posName)) throw new UserError(stale);
     return line;
   }
   const d = s.posDailySales;

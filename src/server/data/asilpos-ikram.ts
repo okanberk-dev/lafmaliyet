@@ -7,9 +7,10 @@ import { createPosMappingIndex } from "@/lib/calc/pos-paste";
 import { buildSaleItemIndex, posDaySchema, posZSchema, resolvePosLine, siteSlotKey, yabanciPosLine, type PosIptal } from "@/lib/asilpos/day";
 import { iptalWasteLines, asilposCompKind, asilposLineKind, asilposZKinds, type AsilposIkramData, type AsilposIkramLine, type AsilposZKinds } from "@/lib/asilpos/ikram";
 import { isAsilposDay } from "@/lib/asilpos/switch";
+import { ALL_BRANCHES, type BranchRow } from "@/lib/branches";
 import { countedTillIds, earliestSwitchDay, singleTill, switchDayFor, tillDayKey, type SwitchDays } from "@/lib/pos/tills";
 import { productLabel } from "@/lib/waste";
-import { currentParaBranchWhere, currentTillBranch } from "@/server/branch-scope";
+import { currentBranches, currentBranchScope, currentTillBranch, paraBranchWhere } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { loadSwitchDays } from "@/server/pos/tills";
 
@@ -46,16 +47,27 @@ export async function asilposSwitchDaysOf(db: Reader): Promise<SwitchDays> {
  * deneme günü okunmaz). Şube verilirse yalnız o kasanın günleri; yoksa seçili şube ("Tümü"de bütün kasalar). Satırlar ve
  * `tillDays` (şube, gün) anahtarlı: iki kasanın aynı günü ayrı sayılır
  */
-export async function loadAsilposIkram(db: Reader, switchDays: SwitchDays, range: { from?: string; to?: string } = {}, branchId?: string): Promise<AsilposIkramData> {
+export async function loadAsilposIkram(
+  db: Reader,
+  switchDays: SwitchDays,
+  range: { from?: string; to?: string } = {},
+  branchId?: string,
+  kutuk?: readonly BranchRow[],
+): Promise<AsilposIkramData> {
   const tills = countedTillIds(switchDays).filter((id) => branchId === undefined || id === branchId);
   const fromOf = (id: string) => {
     const sd = switchDayFor(switchDays, id)!;
     return range.from && range.from > sd ? range.from : sd;
   };
-  // Şube verilirse yalnız o şubenin gün sonları (tek kasanın günü); yoksa seçili şube ("Tümü"de hepsi)
-  const sube = branchId !== undefined ? undefined : await currentParaBranchWhere(s.posDayReports.branchId);
+  // Şubelerin para birimi (P7: yabancı para birimli şubenin satırı Türkiye ürünlerine bağlanmaz) ve "Tümü"nün para koşulu
+  // aynı kütükten: çağıranın verdiği (veri kümesi), yoksa isteğin kütüğü (currentBranches: istekte bir kez, şube seçiminin ve
+  // para koşulunun okumasıyla aynı; istek dışında, betikte ve testte her çağrıda bir okuma). Kasa yoksa okunmaz
+  const subeler = kutuk ?? (tills.length ? await currentBranches() : []);
+  // Şube verilirse yalnız o şubenin gün sonları (tek kasanın günü); yoksa seçili şube ("Tümü"de ana para birimindekiler)
+  const scope = branchId !== undefined ? null : await currentBranchScope();
+  const sube = scope === null ? undefined : paraBranchWhere(s.posDayReports.branchId, scope, scope === ALL_BRANCHES ? subeler : []);
   const perTill = or(...tills.map((id) => and(eq(s.posDayReports.branchId, id), gte(s.posDayReports.date, fromOf(id)))));
-  const [rows, linked, mappings, saleRows, subeler] = await Promise.all([
+  const [rows, linked, mappings, saleRows] = await Promise.all([
     tills.length
       ? db
           .select({ date: s.posDayReports.date, branchId: s.posDayReports.branchId, ikram: s.posDayReports.ikram, iptal: s.posDayReports.iptal })
@@ -70,8 +82,6 @@ export async function loadAsilposIkram(db: Reader, switchDays: SwitchDays, range
       .select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot, saleItemId: s.products.saleItemId })
       .from(s.products)
       .where(isNotNull(s.products.saleItemId)),
-    // P7: şubelerin para birimi (yabancı para birimli şubenin satırı Türkiye ürünlerine bağlanmaz); kasa yoksa okunmaz
-    tills.length ? db.select({ id: s.branches.id, currency: s.branches.currency }).from(s.branches) : Promise.resolve([]),
   ]);
   const bySaleItem = buildSaleItemIndex(saleRows);
   const bySite = new Map<string, number>();

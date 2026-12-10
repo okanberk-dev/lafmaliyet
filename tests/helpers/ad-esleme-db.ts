@@ -252,3 +252,44 @@ export async function listeSatiri(db: DB, id: number) {
 export async function hafiza(db: DB, posName: string) {
   return (await db.select().from(s.posMappings).where(eq(s.posMappings.posName, posMatchKey(posName))))[0];
 }
+
+// ---------------------------------------------------------------- Sorgu yakalayıcı
+
+/**
+ * `fn` süresince veritabanına giden sorgular: işlem dışındakiler (`$client.unsafe`; drizzle'ın sarmalayıcısı onu her sorguda
+ * yeniden okur) ve işlemin içindekiler (`begin`'in gövdesine verilen istemcinin `unsafe`'i)
+ */
+export async function sorgulariYakala<T>(db: DB, fn: () => Promise<T>): Promise<{ out: T; sorgular: string[] }> {
+  type Istemci = { unsafe: (q: string, ...rest: unknown[]) => unknown; begin: (...a: unknown[]) => unknown };
+  const client = db.$client as unknown as Istemci;
+  const { unsafe, begin } = client;
+  const sorgular: string[] = [];
+  const sar = (sql: object) =>
+    new Proxy(sql, {
+      get(target, prop, receiver) {
+        const value = Reflect.get(target, prop, receiver) as unknown;
+        if (prop !== "unsafe" || typeof value !== "function") return value;
+        return (q: string, ...rest: unknown[]) => {
+          sorgular.push(q);
+          return (value as (...x: unknown[]) => unknown).call(target, q, ...rest);
+        };
+      },
+    });
+  client.unsafe = (q: string, ...rest: unknown[]) => {
+    sorgular.push(q);
+    return unsafe.call(client, q, ...rest);
+  };
+  client.begin = (...a: unknown[]) => {
+    const govde = a[a.length - 1] as (sql: object) => unknown;
+    return begin.apply(client, [...a.slice(0, -1), (sql: object) => govde(sar(sql))]);
+  };
+  try {
+    return { out: await fn(), sorgular };
+  } finally {
+    client.unsafe = unsafe;
+    client.begin = begin;
+  }
+}
+
+/** Şube kütüğünü okuyan sorgu sayısı */
+export const kutukOkumasi = (sorgular: readonly string[]) => sorgular.filter((q) => /\bfrom "branches"/.test(q)).length;
