@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { MonthPicker, MonthPickerSkeleton } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
@@ -80,6 +81,16 @@ const ALERT_STYLE: Record<Alert["level"], { icon: typeof Info; tone: PastelTone;
 
 async function ConsistencyContent({ searchParams }: { searchParams: PageProps<"/panel/tutarlilik">["searchParams"] }) {
   await requireAdmin();
+  // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  const kapali = await tipKapisi("/panel/tutarlilik", { admin: true });
+  if (kapali) {
+    return (
+      <>
+        <PageHeader path="/panel/tutarlilik" title={TITLE} description={DESCRIPTION} more={MORE} />
+        {kapali}
+      </>
+    );
+  }
   const sp = await searchParams;
   // Tutarlılık alanının kipi (şube ayrımı parça 5; docs/SUBE.md › Şube ayrımı): şube kipinde şubenin satışı, Z'si, reçete
   // kullanımı, sayımı ve zayisi; alınan yalnız şubeye seçilmiş faturalardan (işletme geneli fatura ve elle alım dahil

@@ -45,7 +45,8 @@ export interface AdvancePerson {
 
 type Adding = { staffId: number | null; kind: AdvanceKind };
 
-export function AdvanceBoard({ people, rows, today }: { people: AdvancePerson[]; rows: AdvanceListRow[]; today: string }) {
+/** `emptyText`: kişi yokken metin (src/lib/sube-tipi.ts calisanYokMetni; Maaşlar kapalı şubede nereden eklendiği) */
+export function AdvanceBoard({ people, rows, today, emptyText }: { people: AdvancePerson[]; rows: AdvanceListRow[]; today: string; emptyText: string }) {
   const [adding, setAdding] = useState<Adding | null>(null);
   const [removing, setRemoving] = useState<AdvanceListRow | null>(null);
   const [pending, setPending] = useState(false);
@@ -78,7 +79,7 @@ export function AdvanceBoard({ people, rows, today }: { people: AdvancePerson[];
   };
 
   if (!people.length) {
-    return <EmptyState icon={<HandCoins />} title="Henüz çalışan yok" description="Önce Maaşlar'dan çalışanları ekleyin; avanslar burada kişi kişi tutulur." />;
+    return <EmptyState icon={<HandCoins />} title="Henüz çalışan yok" description={emptyText} />;
   }
 
   return (

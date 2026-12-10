@@ -38,11 +38,11 @@ export async function BranchSettingsLinkCard() {
   const linkText = (what: string, own: string, mode: SettingMode) => (mode.kind === "own" ? `${what} ${own}` : `${what} ${settingModeText(mode, branches)}`);
   const line = (b: (typeof tills)[number]) =>
     [
-      linkText("rapor alıcıları", "kendi", settingMode(CASH_REPORT_GROUP, b.id, links)),
-      linkText("Paraşüt", "kendi hesabı", settingMode(PARASUT_GROUP, b.id, parasutLinks)),
+      linkText("rapor alıcıları", "kendi", settingMode(CASH_REPORT_GROUP, b, links)),
+      linkText("Paraşüt", "kendi hesabı", settingMode(PARASUT_GROUP, b, parasutLinks)),
       // Tek kasada "aynı" yok: komisyon ve takvim satırı yalnız birden çok kasada (yoksa her şey "kendi")
-      tills.length > 1 ? linkText("komisyon", "kendi", settingMode(COMMISSION_GROUP, b.id, commissionLinks)) : null,
-      tills.length > 1 ? linkText("takvim", "kendi", settingMode(CALENDAR_GROUP, b.id, calendarLinks)) : null,
+      tills.length > 1 ? linkText("komisyon", "kendi", settingMode(COMMISSION_GROUP, b, commissionLinks)) : null,
+      tills.length > 1 ? linkText("takvim", "kendi", settingMode(CALENDAR_GROUP, b, calendarLinks)) : null,
       features(b),
     ]
       .filter(Boolean)

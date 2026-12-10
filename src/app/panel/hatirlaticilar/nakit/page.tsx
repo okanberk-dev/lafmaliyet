@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
@@ -42,6 +43,16 @@ export default function CashPlanPage() {
  */
 async function CashPlanContent() {
   await requireAdmin();
+  // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  const kapali = await tipKapisi("/panel/hatirlaticilar/nakit", { admin: true });
+  if (kapali) {
+    return (
+      <>
+        <PageHeader path="/panel/hatirlaticilar/nakit" title={TITLE} description={DESCRIPTION} />
+        {kapali}
+      </>
+    );
+  }
   // şube-ayrımı: alan.nakit
   const area = await areaScope("nakit");
   const { model, view, flow } = await loadAreaCashPlan(area);

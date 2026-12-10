@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SPRING_PANEL } from "@/components/akmanos/lib/motion-ease";
 import { AsilPosTile } from "@/components/brand";
 import { actionFailure } from "@/components/ui/action-error";
-import { BRANCH_FEATURE_IDS, featureInScope } from "@/lib/branch-features";
+import { BRANCH_FEATURE_IDS, featureInScope, kapsamSubeTipi } from "@/lib/branch-features";
 import { ALERTS_REFRESH_EVENT } from "@/lib/live-poll";
 import { homeFor } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -159,12 +159,18 @@ export function Sidebar({
   // Seçili kapsamda açık şube özellikleri (karaoke, uygulama siparişi, garson çağır, yemek kartı; docs/SUBE.md › Şube
   // özellikleri): kapalı özelliğin ekranı kenar çubuğunda, çekmecede, alt menüde ve paletde yok
   const features = branch ? BRANCH_FEATURE_IDS.filter((f) => featureInScope(f, branch.scope, branch.branches)) : undefined;
-  const tree = navTreeFor(user.role, features);
+  // Tek şube seçiliyken o şubenin tipi (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): perakende şubede kafeye, yabancı
+  // şubede Türkiye'ye özel ekranlar yok. "Tümü"de ve kafe Türkiye şubesinde null ya da süzmeyen tip: ağaç bugünkü gibi
+  const tip = branch ? kapsamSubeTipi(branch.scope, branch.branches) : null;
+  const tree = navTreeFor(user.role, features, tip);
   const title = mobileTitleFor(pathname);
   // Telefonun üst çubuğunda görülen şube (tek şube açıkken yok)
   const barBranch = branch ? topBarBranchLabel(branch.scope, branch.branches) : null;
-  const allowed = (i: NavItem) => i.roles.includes(user.role) && screenFeatureOn(i.href, features);
+  const allowed = (i: NavItem) => i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip);
   const pages = [...NAV_GROUPS.flatMap((g) => g.items.filter(allowed)), ...NAV_FOOTER.filter(allowed)];
+  // Paletin kayıt araması da (KP-10): tipte kapalı ekrana götüren kayıt (perakende şubede hammadde) yok. "Tümü"de ve kafe
+  // Türkiye şubesinde süzmeyen tip: liste bugünkü gibi
+  const records = tip ? index.filter((e) => screenFeatureOn(e.href, features, tip)) : index;
 
   const openDrawer = () => {
     openerRef.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
@@ -397,11 +403,12 @@ export function Sidebar({
         menuButtonRef={navMenuRef}
         assistant={isAdmin && assistant}
         features={features}
+        tip={tip}
       />
 
       <AlertCenter role={user.role} userId={user.id} branchScope={branch?.scope ?? null} />
 
-      {isAdmin ? <PanelSearch pages={pages} index={index} open={searchOpen} onOpenChange={setSearchOpen} hideTrigger /> : null}
+      {isAdmin ? <PanelSearch pages={pages} index={records} open={searchOpen} onOpenChange={setSearchOpen} hideTrigger /> : null}
     </>
   );
 }

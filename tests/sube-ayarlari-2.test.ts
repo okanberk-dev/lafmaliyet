@@ -242,7 +242,7 @@ test("kaynak: AsilPOS'un imzalı uçları anahtarı şube ayarından okur (panel
 test("ekran: Şube ayarları yeni kartları çizer; Komisyon aynı bileşen, şubeyle; eski kasa kartı kaldırıldı", () => {
   const page = read("src/app/panel/subeler/[id]/page.tsx");
   assert.doesNotMatch(page, /ModposBranchCard|MODPOS_GROUP/, "Eski kasa kartı canlı bağlantıyla birlikte kaldırıldı (docs/planlar/modpos-kaldirma.md)");
-  for (const re of [/<AsilposBranchCard/, /<TillDeviceCard view=\{device\} asilpos=\{tillHere\} \/>/, /<ChannelSettingsCard settings=\{effectiveSettings\(commission\.value\.channels\)\}/, /<CalendarCard view=\{calendar\} \/>/]) {
+  for (const re of [/<AsilposBranchCard/, /<TillDeviceCard view=\{device\} asilpos=\{tillHere\} yazarkasa=\{kartAcik\("kasaCihazi"\)\} \/>/, /<ChannelSettingsCard settings=\{effectiveSettings\(commission\.value\.channels\)\}/, /<CalendarCard view=\{calendar\} \/>/]) {
     assert.match(page, re);
   }
   // AsilPOS kartı kasası AsilPOS olan ya da kurulumu yapılmış şubede (çok şube; sunucu aynı kurala bakar)
@@ -251,7 +251,8 @@ test("ekran: Şube ayarları yeni kartları çizer; Komisyon aynı bileşen, şu
   // Silmek Yönetim konsolunda (K-C): ladmin'de kart salt okunur, asıl yöneticiye konsola bağlantı
   assert.match(page, /<AsilposOldSecretCard branchId=\{branch\.id\} konsolUrl=\{konsolUrl\} \/>/, "öbür şubede kalan eski anahtar görünür");
   // "X şubesinde düzenle" bağlantısı kartı olan sayfaya çıkar: başka şube bu şubenin ayarını kullanıyorsa kart çizilir
-  assert.match(page, /\{hasFeature\(branch, "yemek_karti"\) \|\| commission\.link\?\.sharedWith\.length \? \(/);
+  // Yabancı ve perakende şubede kart yok (KP-10, kartAcik); kafe Türkiye şubesinde koşul bugünkü gibi
+  assert.match(page, /\{kartAcik\("komisyon"\) && \(hasFeature\(branch, "yemek_karti"\) \|\| commission\.link\?\.sharedWith\.length\) \? \(/);
   // Komisyon ekranının kartı seçili şubenin, "Tümü"de varsayılan şubenin
   const komisyon = read("src/app/panel/komisyonlar/page.tsx");
   assert.match(komisyon, /const settingsBranch = tillBranches\(view\.branches\)\.find\(\(b\) => b\.id === view\.scope\)\?\.id \?\? DEFAULT_BRANCH_ID;/);

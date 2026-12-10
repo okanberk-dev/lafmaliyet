@@ -17,6 +17,8 @@ import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadModel } from "@/server/data/dataset";
 import { loadInvestments } from "@/server/data/investments";
+import type { SubeTipi } from "@/lib/sube-tipi";
+import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { FixedExpensesClient, FixedSummary, InvestmentsClient, type FixedBranches, type FixedRow, type SectionTotal } from "./expenses-client";
 import { choiceMonths, closedDataMonths } from "./history-text";
@@ -28,14 +30,15 @@ const DESCRIPTION = "Her ay aynı olan giderler: kira, aidat, internet (KDV hari
 const MORE =
   "Günlük, haftalık ve yıllık tutarlar aylığa çevrilir; açık gün kasa raporlarından geliyorsa kapalı gün kirayı ve maaşı düşürmez. Tutar değişince hangi aydan itibaren geçerli olduğu sorulur, önceki aylar eski tutarla kalır.";
 
-function Header() {
+/** Başlık; `tip` seçili şubenin tipi (KP-10: yabancı şubede Maaşlar sekmesi yok), içerik yüklenince */
+function Header({ tip }: { tip?: SubeTipi | null } = {}) {
   return (
     <PageHeader
       path="/panel/giderler"
       title="Sabit giderler"
       description={DESCRIPTION}
       more={MORE}
-      tabs={<SectionTabs section="giderler" current="/panel/giderler" role="admin" />}
+      tabs={<SectionTabs section="giderler" current="/panel/giderler" role="admin" tip={tip} />}
     />
   );
 }
@@ -57,6 +60,7 @@ export default function ExpensesPage() {
 
 async function ExpensesContent() {
   await requireAdmin();
+  const tip = await seciliSubeTipi();
   // Yatırımlar şube seçiliyken o şubenin ve işletme genelinin (şube ayrımı, migration 0101)
   const scope = await currentBranchScope();
   const [model, investments, all] = await Promise.all([loadModel(), loadInvestments(scope), listBranches()]);
@@ -118,7 +122,7 @@ async function ExpensesContent() {
 
   return (
     <>
-      <Header />
+      <Header tip={tip} />
       {/* İşletme geneli giderler alanının çipi (şube ayrımı parça 6) */}
       <BranchViewChip area="ortak_gider" className="mb-4" />
 

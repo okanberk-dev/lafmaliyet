@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
@@ -62,6 +63,16 @@ export default function PeriodReportPage({ searchParams }: PageProps<"/panel/say
 
 async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"/panel/sayim/gecmis-donem">["searchParams"] }) {
   const user = adminActor(await requireCan("kayit.yaz"));
+  // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  const kapali = await tipKapisi("/panel/sayim/gecmis-donem", { admin: user.role === "admin" });
+  if (kapali) {
+    return (
+      <>
+        <PageHeader path="/panel/sayim/gecmis-donem" role={user.role} title="Geçmiş dönem" />
+        {kapali}
+      </>
+    );
+  }
   const raw = (await searchParams).kapanis;
   const requested = (Array.isArray(raw) ? raw[0] : raw) ?? null;
   if (user.role !== "admin") {

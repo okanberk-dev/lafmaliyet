@@ -12,6 +12,7 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Terim } from "@/components/ui/terim";
+import { bolumTipteAcik } from "@/lib/sube-tipi";
 import { pavoView } from "@/lib/asilpos/bank-pos";
 import { dayDetailNotes } from "@/lib/asilpos/gun-ayrinti";
 import { kasaMonthLine, resolveMonth, tillMonths, tillOpenedOn } from "@/lib/cash-month";
@@ -222,6 +223,11 @@ interface KasaView {
   till: string;
   /** Birden çok şube açıkken kasanın şubesi (başlıkta adı, bağlantılarda `?sube=`); tek şubede null */
   branch: { id: string; name: string } | null;
+  /**
+   * Kasa raporunun WhatsApp metni ("WhatsApp ile gönder", "Metni kopyala") bu kasada var mı (KP-10; src/lib/sube-tipi.ts
+   * TIPLI_BOLUMLER): ülkesi TR olmayan şubede yok. Verilmezse var (bugünkü gibi)
+   */
+  whatsappHere?: boolean;
   /** Seçili kapsamın adı kasanın şubesi değilse ("Tümü", "laffogato.net"): form hangi şubeye yazdığını söyler */
   scopeLabel: string | null;
   /**
@@ -289,6 +295,7 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
   const view: KasaView = {
     till,
     branch: many && own ? { id: own.id, name: own.name } : null,
+    whatsappHere: own ? bolumTipteAcik("kasaWhatsapp", own) : true,
     scopeLabel: many && scope !== till ? branchScopeLabel(scope, branches) : null,
     settings: "rapor-alicilari",
   };
@@ -436,7 +443,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
   // açılış, sayılan, teslim, olması gereken, fark ve devir yok; açılış ↔ devir ve "Değişen" yok, yalnız sayan. Sayımsız
   // raporla ve AsilPOS'un sayımsız günüyle kurulur (AsilPOS'tan farklı yazılanlar personelin kartındaki gibi); notu metin
   // kendisi süzer. Yönetici ve ModPOS günü eskisi gibi
-  const whatsapp = report
+  // Yabancı şubede WhatsApp metni yok (KP-10; view.whatsappHere): Türkçe kasa metni Türkiye'nin
+  const whatsapp = report && view.whatsappHere !== false
     ? (() => {
         if (blind) {
           const uncounted = blindReport(report);

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { MonthPickerSkeleton } from "@/components/panel/month-picker";
@@ -82,6 +83,16 @@ export default function StockPage({ searchParams }: PageProps<"/panel/sayim">) {
 
 async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/sayim">["searchParams"] }) {
   const user = adminActor(await requireCan("kayit.yaz"));
+  // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  const kapali = await tipKapisi("/panel/sayim", { admin: user.role === "admin" });
+  if (kapali) {
+    return (
+      <>
+        <PageHeader path="/panel/sayim" role={user.role} title="Stok sayımı" />
+        {kapali}
+      </>
+    );
+  }
   const sp = await searchParams;
   // Sayım şube başına (docs/SUBE.md): seçili fiziksel şubenin sayımı gösterilir ve ona yazılır ("Tümü" ya da online
   // kanal seçiliyken Tuzla). Birden çok açık şube varken başlık hangi şubenin sayıldığını söyler

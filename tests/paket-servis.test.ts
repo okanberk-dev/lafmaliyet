@@ -105,7 +105,8 @@ test("eylemler önce yönetici oturumunu ister; ekran yalnız kasası AsilPOS ol
   for (const b of bodies) assert.match(b, /^\w+\([^)]*\) \{\s*return attempt\(async \(\) => \{\s*const me = await requireAdmin\(\);/, b.slice(0, 40));
   const page = read("src/app/panel/subeler/[id]/page.tsx");
   assert.ok(page.indexOf("await requireAdmin();") > 0);
-  assert.match(page, /const paketServisHere = tillHere && branch\.posSource === "asilpos";/);
+  // Yabancı ve perakende şubede kart yok (KP-10, kartAcik); kafe Türkiye şubesinde koşul bugünkü gibi
+  assert.match(page, /const paketServisHere = tillHere && branch\.posSource === "asilpos" && kartAcik\("paketServis"\);/);
   assert.match(page, /\{paketServis \? <PaketServisCard view=\{paketServis\} \/> : null\}/);
   // Kart sır değerini hiç almaz: görünümdeki tek değer alanı yalnız sır olmayan (`gorunur`) alanlarda dolar
   const server = read("src/server/asilpos/paket-servis.ts");

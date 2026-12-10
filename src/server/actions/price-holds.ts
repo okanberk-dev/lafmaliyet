@@ -15,6 +15,7 @@ import { recomputePurchaseQuantities } from "@/server/parasut/sync";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zOptText } from "./util";
+import { ekranAcikOlmali } from "@/server/ekran-tipi";
 
 const zId = z.number().int().positive();
 const h = s.ingredientPriceHolds;
@@ -52,6 +53,7 @@ const isUniqueViolation = (e: unknown) => ((e as { code?: string })?.code ?? (e 
 export async function approvePriceHold(id: number) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/hammaddeler");
     const hid = zId.parse(id);
     const db = getDb();
     // Bağlantı önce ve işlemin dışında denetlenir: geçersiz kalan öneri öyle kalmalı (hata işlemi geri alsa bu yazı da
@@ -143,6 +145,7 @@ const rejectSchema = z.object({
 export async function rejectPriceHold(input: z.input<typeof rejectSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/hammaddeler");
     const data = rejectSchema.parse(input);
     const db = getDb();
     const done = await db.transaction(async (tx) => {
@@ -183,6 +186,7 @@ export async function rejectPriceHold(input: z.input<typeof rejectSchema>) {
 export async function undoPriceHold(id: number) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/hammaddeler");
     const hid = zId.parse(id);
     const db = getDb();
     const done = await db

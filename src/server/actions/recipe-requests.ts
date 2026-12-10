@@ -42,6 +42,7 @@ import { lockMenu } from "@/server/site-menu/sync";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMoney, zOptText } from "./util";
+import { ekranAcikOlmali } from "@/server/ekran-tipi";
 
 const zId = z.number().int().positive();
 
@@ -76,6 +77,7 @@ const productLabel = (p: { name: string; size: string }) => `${p.name} · ${p.si
 export async function proposeRecipeChanges(input: z.input<typeof proposalSchema>) {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz"));
+    await ekranAcikOlmali("/panel/receteler");
     const data = proposalSchema.parse(input);
     const ids = [...new Set(data.changes.map((c) => c.productId))];
     if (ids.length !== data.changes.length) throw new UserError("Aynı boy iki kez gönderildi");
@@ -164,6 +166,7 @@ export async function proposeRecipeChanges(input: z.input<typeof proposalSchema>
 export async function withdrawRecipeChange(id: number) {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz"));
+    await ekranAcikOlmali("/panel/receteler");
     const rid = zId.parse(id);
     const [row] = await getDb()
       .update(s.recipeChangeRequests)
@@ -307,6 +310,7 @@ const newProductSchema = z.object({
 export async function proposeNewProduct(input: z.input<typeof newProductSchema>) {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz"));
+    await ekranAcikOlmali("/panel/receteler");
     const data = newProductSchema.parse(input);
     if (new Set(data.sizes.map((x) => x.size)).size !== data.sizes.length) throw new UserError("Aynı boy iki kez gönderildi");
     const settings = await loadSettings();
@@ -386,6 +390,7 @@ export async function proposeNewProduct(input: z.input<typeof newProductSchema>)
 export async function addProposalIngredient(input: z.input<typeof countItemSchema>) {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz"));
+    await ekranAcikOlmali("/panel/receteler");
     const data = countItemSchema.parse(input);
     const ref = (i: { id: number; name: string; unit: string; category: string }) => ({
       id: i.id,

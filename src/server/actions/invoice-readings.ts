@@ -13,6 +13,7 @@ import { readInvoiceLine, type ReadOutcome } from "@/server/invoice-reading/read
 
 import { logActivity } from "./log";
 import { attempt, UserError } from "./util";
+import { ekranAcikOlmali } from "@/server/ekran-tipi";
 
 /*
  * Faturayı okuma (docs/FATURA-OKUMA.md): Hammaddeler › Onay bekleyen fiyatlar kartı ("Faturayı oku"; kanıtı olmayan
@@ -39,6 +40,7 @@ const toResult = (out: ReadOutcome): ReadResult => (out.status === "ok" ? { stat
 export async function readHoldInvoice(input: z.input<typeof holdSchema>) {
   return attempt(async (): Promise<ReadResult> => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const { id, mode } = holdSchema.parse(input);
     const out = await readHold(me, id, mode);
     if (out.status === "gone") throw new UserError("Bu fiyat önerisi artık geçerli değil; sayfayı yenileyin.");
@@ -70,6 +72,7 @@ export type ProductReading = {
 export async function readProductInvoice(input: z.input<typeof productSchema>) {
   return attempt(async (): Promise<ProductReading | Exclude<ReadResult, { status: "ok" }>> => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/parasut");
     const data = productSchema.parse(input);
     const db = getDb();
     const [ing] = await db

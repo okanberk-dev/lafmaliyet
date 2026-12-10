@@ -51,6 +51,9 @@ async function branchesOf(db: Reader): Promise<BranchRow[]> {
       active: s.branches.active,
       openedOn: s.branches.openedOn,
       sortOrder: s.branches.sortOrder,
+      // Örtük bağın kuralı şubenin ülkesine ve iş türüne bakar (KP-10; src/lib/branch-settings/rules.ts settingMode)
+      country: s.branches.country,
+      businessType: s.branches.businessType,
     })
     .from(s.branches)
     .orderBy(asc(s.branches.sortOrder), asc(s.branches.name));
@@ -224,9 +227,9 @@ export async function putBranchSetting<T extends Record<string, unknown>>(
   by: string,
 ): Promise<T> {
   await lockGroup(tx, group.id);
-  const { branches } = await settingBranch(tx, branchId);
+  const { branch, branches } = await settingBranch(tx, branchId);
   const rows = await rowsOf(tx, group.id);
-  const mode = settingMode(group, branchId, rows);
+  const mode = settingMode(group, branch, rows);
   if (mode.kind === "linked") {
     const to = branches.find((b) => b.id === mode.to)?.name ?? mode.to;
     throw new UserError(`Bu şube ${group.label.toLocaleLowerCase("tr-TR")} için ${to} şubesinin ayarını kullanıyor; ayrı ayar için önce “${to} ile aynı”yı kapatın`);
@@ -269,9 +272,9 @@ export async function linkBranchSetting(tx: Tx, group: BranchSettingGroup, branc
  */
 export async function unlinkBranchSetting(tx: Tx, group: BranchSettingGroup, branchId: string, by: string): Promise<{ secretsLeft: string[] }> {
   await lockGroup(tx, group.id);
-  const { branches } = await settingBranch(tx, branchId);
+  const { branch, branches } = await settingBranch(tx, branchId);
   const rows = await rowsOf(tx, group.id);
-  if (settingMode(group, branchId, rows).kind === "own") throw new UserError("Bu şubenin zaten kendi ayarı var");
+  if (settingMode(group, branch, rows).kind === "own") throw new UserError("Bu şubenin zaten kendi ayarı var");
   const current = await resolveWith(tx, group, branchId, rows, branches);
   await writeRow(tx, group, branchId, { value: plainFields(group, current.value), secrets: null, sameAs: null }, by);
   return { secretsLeft: group.secretFields.filter((f) => current.secrets[f] === "saved") };

@@ -28,6 +28,7 @@ import { assertLegalClosedKept, legalLockBefore } from "@/server/staff-legal-loc
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMonth, zOptText, zRate, zSettingEffective, zText } from "./util";
+import { ekranAcikOlmali } from "@/server/ekran-tipi";
 
 // ---------------------------------------------------------------- Geçmiş aylar (ortak)
 //
@@ -181,6 +182,7 @@ export async function saveStaff(
 ) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/personel");
     const data = staffSchema.parse(rows);
     const removed = z.array(z.number().int().positive()).max(200).parse(removedIds);
     const defaultEff = zEffective.optional().parse(opts.effectiveFrom);
@@ -447,6 +449,7 @@ export async function staffDeleteBlockers(ids: number[]) {
 export async function endStaff(id: number, lastMonth: string | null) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/personel");
     const sid = z.number().int().positive().parse(id);
     const last = lastMonth === null ? null : zMonth.parse(lastMonth);
     const cur = currentMonthTR();
@@ -488,6 +491,7 @@ export async function endStaff(id: number, lastMonth: string | null) {
 export async function deleteStaffVersion(versionId: number) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/personel");
     const vid = z.number().int().positive().parse(versionId);
     const db = getDb();
     const { v, row, prev, uncarried } = await db.transaction(async (tx) => {
@@ -530,6 +534,7 @@ const rateSchema = z
 export async function saveStaffRates(input: z.input<typeof rateSchema>, effective?: z.input<typeof zSettingEffective>) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/personel");
     const data = rateSchema.parse(input);
     const eff = zSettingEffective.parse(effective ?? { mode: "from", month: currentMonthTR() });
     const db = getDb();

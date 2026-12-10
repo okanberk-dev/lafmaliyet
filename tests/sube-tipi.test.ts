@@ -121,7 +121,8 @@ test("iş türü ve sektör: kafe ve perakende; perakendede yalnız ev ve yaşam
 test("katalog: kafe bugünkü beş kimlikten ibaret; perakende ev ve yaşam yirmi üç kimlik; her kimlik bir kez, iki dilli ad ve tek cümle açıklama", () => {
   assert.deepEqual([...KAFE_OZELLIK_IDS], ["karaoke", "siparis", "garson", "yemek_karti", "site"]);
   assert.deepEqual(ids(tipKatalogu("kafe", null, "TR")), ["karaoke", "siparis", "garson", "yemek_karti", "site"], "kafeye yeni kimlik eklenmez");
-  assert.deepEqual(ids(tipKatalogu("kafe", null, "KE")), [...KAFE_OZELLIK_IDS]);
+  // Yemek kartı ve platformlar Türkiye'ye özel (KP-10): ülkesi TR olmayan kafede katalogda yok
+  assert.deepEqual(ids(tipKatalogu("kafe", null, "KE")), KAFE_OZELLIK_IDS.filter((i) => i !== "yemek_karti"));
   assert.equal(PERAKENDE_OZELLIK_IDS.length, 23);
   assert.deepEqual(ids(tipKatalogu("perakende", "ev_yasam", "KE")), [...PERAKENDE_OZELLIK_IDS]);
   // M-Pesa yalnız Kenya'da
@@ -149,7 +150,7 @@ test("katalog: kafe bugünkü beş kimlikten ibaret; perakende ev ve yaşam yirm
 
 test("yeni şubenin özellikleri: kafede bugünkü gibi yalnız yemek kartı; perakende ev ve yaşamda plan §3.4'ün + sütunu; M-Pesa yalnız Kenya", () => {
   assert.deepEqual(yeniSubeOzellikleri("kafe", null, "TR"), [...NEW_BRANCH_FEATURES]);
-  assert.deepEqual(yeniSubeOzellikleri("kafe", null, "KE"), ["yemek_karti"]);
+  assert.deepEqual(yeniSubeOzellikleri("kafe", null, "KE"), [], "yemek kartı Türkiye'ye özel: yabancı kafe yemek kartısız doğar");
   const ke = [
     "barkod",
     "varyant",

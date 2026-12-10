@@ -88,7 +88,8 @@ test("bir ekran bir ad: kenar çubuğu, H1, sekme başlığı, palet ve telefon 
   assert.match(read("src/app/panel/hatirlaticilar/reminders-client.tsx"), /title="Ödemeler"/);
   // Ödemeler ↔ Nakit planı sekmeyle bağlı; Ödemeler başlığındaki "Nakit planı" düğmesi kalktı (K7)
   const reminders = read("src/app/panel/hatirlaticilar/reminders-client.tsx");
-  assert.match(reminders, /<SectionTabs section="odeme" current="\/panel\/hatirlaticilar" role="admin" \/>/);
+  // Ülkesi Türkiye olmayan şubede Nakit planı sekmesi yok (KP-10): sayfa şubenin tipini verir
+  assert.match(reminders, /<SectionTabs section="odeme" current="\/panel\/hatirlaticilar" role="admin"( tip=\{tip\})? \/>/);
   assert.doesNotMatch(reminders, /href="\/panel\/hatirlaticilar\/nakit"/);
   assert.match(read("src/app/panel/hatirlaticilar/nakit/cash-plan-client.tsx"), /<SectionTabs section="odeme" current="\/panel\/hatirlaticilar\/nakit" role="admin" \/>/);
 });

@@ -1,0 +1,1748 @@
+{
+ "tuzla:admin": {
+  "features": [
+   "karaoke",
+   "siparis",
+   "garson",
+   "yemek_karti",
+   "site"
+  ],
+  "tree": [
+   {
+    "id": "genel",
+    "label": "Genel bakış",
+    "href": "/panel",
+    "children": null
+   },
+   {
+    "id": "bugun",
+    "label": "Bugün",
+    "href": "/panel/bugun",
+    "children": null
+   },
+   {
+    "id": "onaylar",
+    "label": "Onaylar",
+    "href": "/panel/onaylar",
+    "children": null
+   },
+   {
+    "id": "kasa",
+    "label": "Kasa raporu",
+    "href": "/panel/kasa",
+    "children": null
+   },
+   {
+    "id": "vardiya",
+    "label": "Vardiya ayarlama",
+    "href": "/panel/vardiya",
+    "children": null
+   },
+   {
+    "id": "kafe",
+    "label": "Kafe",
+    "href": null,
+    "children": [
+     {
+      "id": "siparisler-yonetici",
+      "label": "Siparişler",
+      "href": "/panel/siparisler"
+     },
+     {
+      "id": "karaoke-yonetici",
+      "label": "Karaoke",
+      "href": "/panel/karaoke"
+     },
+     {
+      "id": "kontrol-listeleri",
+      "label": "Kontrol listeleri",
+      "href": "/panel/kontrol"
+     },
+     {
+      "id": "hatirlaticilarim-yonetici",
+      "label": "Hatırlatıcılarım",
+      "href": "/panel/hatirlaticilarim"
+     }
+    ]
+   },
+   {
+    "id": "menu",
+    "label": "Menü",
+    "href": null,
+    "children": [
+     {
+      "id": "urunler",
+      "label": "Ürünler & kârlılık",
+      "href": "/panel/urunler"
+     },
+     {
+      "id": "fiyatlar",
+      "label": "Fiyatlar",
+      "href": "/panel/urunler/fiyatlar"
+     },
+     {
+      "id": "hammaddeler",
+      "label": "Hammaddeler",
+      "href": "/panel/hammaddeler"
+     },
+     {
+      "id": "receteler",
+      "label": "Reçete defteri",
+      "href": "/panel/receteler"
+     }
+    ]
+   },
+   {
+    "id": "stok",
+    "label": "Stok",
+    "href": null,
+    "children": [
+     {
+      "id": "sayim",
+      "label": "Stok sayımı",
+      "href": "/panel/sayim"
+     },
+     {
+      "id": "zayi",
+      "label": "Zayi & ikram",
+      "href": "/panel/zayi"
+     },
+     {
+      "id": "tutarlilik",
+      "label": "Tutarlılık",
+      "href": "/panel/tutarlilik"
+     }
+    ]
+   },
+   {
+    "id": "satis",
+    "label": "Satış",
+    "href": null,
+    "children": [
+     {
+      "id": "satislar",
+      "label": "Satışlar",
+      "href": "/panel/satislar"
+     },
+     {
+      "id": "komisyonlar",
+      "label": "Komisyon & hakediş",
+      "href": "/panel/komisyonlar"
+     },
+     {
+      "id": "analiz",
+      "label": "Analiz & senaryo",
+      "href": "/panel/analiz"
+     }
+    ]
+   },
+   {
+    "id": "alis",
+    "label": "Alış & gider",
+    "href": null,
+    "children": [
+     {
+      "id": "faturalar",
+      "label": "Faturalar",
+      "href": "/panel/faturalar"
+     },
+     {
+      "id": "tedarikciler",
+      "label": "Tedarikçiler",
+      "href": "/panel/tedarikciler"
+     },
+     {
+      "id": "giderler",
+      "label": "Giderler & maaşlar",
+      "href": "/panel/giderler"
+     }
+    ]
+   },
+   {
+    "id": "finans",
+    "label": "Kâr & ödemeler",
+    "href": null,
+    "children": [
+     {
+      "id": "gelir-gider",
+      "label": "Gelir-gider",
+      "href": "/panel/gelir-gider"
+     },
+     {
+      "id": "hatirlaticilar",
+      "label": "Ödemeler",
+      "href": "/panel/hatirlaticilar"
+     },
+     {
+      "id": "nakit",
+      "label": "Nakit planı",
+      "href": "/panel/hatirlaticilar/nakit"
+     }
+    ]
+   },
+   {
+    "id": "raporlar",
+    "label": "Raporlar",
+    "href": null,
+    "children": [
+     {
+      "id": "rapor-subeler",
+      "label": "Şube karşılaştırma",
+      "href": "/panel/raporlar"
+     },
+     {
+      "id": "rapor-iscilik",
+      "label": "İşçilik / ciro",
+      "href": "/panel/raporlar/iscilik"
+     },
+     {
+      "id": "rapor-kacak",
+      "label": "Kaçak raporu",
+      "href": "/panel/raporlar/kacak"
+     },
+     {
+      "id": "rapor-kayip",
+      "label": "Kayıp önleme",
+      "href": "/panel/raporlar/kayip"
+     }
+    ]
+   },
+   {
+    "id": "ayarlar",
+    "label": "Ayarlar",
+    "href": null,
+    "children": [
+     {
+      "id": "genel-ayarlar",
+      "label": "Genel ayarlar",
+      "href": "/panel/ayarlar"
+     },
+     {
+      "id": "kullanicilar",
+      "label": "Kullanıcılar & roller",
+      "href": "/panel/kullanicilar"
+     },
+     {
+      "id": "subeler",
+      "label": "Şubeler",
+      "href": "/panel/subeler"
+     },
+     {
+      "id": "parasut",
+      "label": "Paraşüt entegrasyonu",
+      "href": "/panel/parasut"
+     }
+    ]
+   },
+   {
+    "id": "yardim",
+    "label": "Yardım",
+    "href": "/panel/yardim",
+    "children": null
+   }
+  ],
+  "bottom": [
+   [
+    "genel|/panel",
+    "bugun|/panel/bugun",
+    "kasa|/panel/kasa",
+    "odemeler|/panel/hatirlaticilar",
+    "menu|"
+   ],
+   [
+    "bugun|/panel/bugun",
+    "kasa|/panel/kasa",
+    "asistan|",
+    "odemeler|/panel/hatirlaticilar",
+    "menu|"
+   ]
+  ],
+  "palette": [
+   "/panel",
+   "/panel/bugun",
+   "/panel/onaylar",
+   "/panel/kasa",
+   "/panel/kasa/teslim",
+   "/panel/siparisler",
+   "/panel/karaoke",
+   "/panel/karaoke/doluluk",
+   "/panel/kontrol",
+   "/panel/vardiya",
+   "/panel/hatirlaticilarim",
+   "/panel/urunler",
+   "/panel/urunler/site",
+   "/panel/urunler/kasada",
+   "/panel/urunler/fiyatlar",
+   "/panel/hammaddeler",
+   "/panel/receteler",
+   "/panel/sayim",
+   "/panel/zayi",
+   "/panel/tutarlilik",
+   "/panel/satislar",
+   "/panel/komisyonlar",
+   "/panel/analiz",
+   "/panel/faturalar",
+   "/panel/tedarikciler",
+   "/panel/giderler",
+   "/panel/harcamalar",
+   "/panel/personel",
+   "/panel/personel#sgk-oranlari",
+   "/panel/personel/belgeler",
+   "/panel/personel/avans",
+   "/panel/gelir-gider",
+   "/panel/gelir-gider#kar-zarar",
+   "/panel/hatirlaticilar",
+   "/panel/hatirlaticilar/nakit",
+   "/panel/raporlar",
+   "/panel/raporlar/iscilik",
+   "/panel/raporlar/kacak",
+   "/panel/raporlar/kayip",
+   "/panel/parasut",
+   "/panel/parasut#urun-baglantilari",
+   "/panel/ayarlar",
+   "/panel/ayarlar#gorunum",
+   "/panel/ayarlar#oranlar",
+   "/panel/ayarlar#gecmis",
+   "/panel/ayarlar#yedek",
+   "/panel/kullanicilar",
+   "/panel/subeler",
+   "/panel/yardim",
+   "/panel/hesap"
+  ],
+  "tabs": {
+   "giderler": [
+    "/panel/giderler",
+    "/panel/harcamalar",
+    "/panel/personel",
+    "/panel/personel/belgeler",
+    "/panel/personel/avans"
+   ],
+   "stok": [
+    "/panel/sayim",
+    "/panel/zayi",
+    "/panel/tutarlilik"
+   ],
+   "raporlar": [
+    "/panel/raporlar",
+    "/panel/raporlar/iscilik",
+    "/panel/raporlar/kacak",
+    "/panel/raporlar/kayip"
+   ],
+   "odeme": [
+    "/panel/hatirlaticilar",
+    "/panel/hatirlaticilar/nakit"
+   ]
+  }
+ },
+ "tuzla:manager": {
+  "features": [
+   "karaoke",
+   "siparis",
+   "garson",
+   "yemek_karti",
+   "site"
+  ],
+  "tree": [
+   {
+    "id": "bugun",
+    "label": "Bugün",
+    "href": "/panel/bugun",
+    "children": null
+   },
+   {
+    "id": "onaylar",
+    "label": "Onaylar",
+    "href": "/panel/onaylar",
+    "children": null
+   },
+   {
+    "id": "siparisler",
+    "label": "Siparişler",
+    "href": "/panel/siparisler",
+    "children": null
+   },
+   {
+    "id": "karaoke",
+    "label": "Karaoke",
+    "href": "/panel/karaoke",
+    "children": null
+   },
+   {
+    "id": "kasa",
+    "label": "Kasa raporu",
+    "href": "/panel/kasa",
+    "children": null
+   },
+   {
+    "id": "vardiya",
+    "label": "Vardiya ayarlama",
+    "href": "/panel/vardiya",
+    "children": null
+   },
+   {
+    "id": "kontrol",
+    "label": "Kontrol listeleri",
+    "href": "/panel/kontrol",
+    "children": null
+   },
+   {
+    "id": "menu",
+    "label": "Reçete defteri",
+    "href": "/panel/receteler",
+    "children": null
+   },
+   {
+    "id": "stok",
+    "label": "Stok",
+    "href": null,
+    "children": [
+     {
+      "id": "sayim",
+      "label": "Stok sayımı",
+      "href": "/panel/sayim"
+     },
+     {
+      "id": "zayi",
+      "label": "Zayi & ikram",
+      "href": "/panel/zayi"
+     }
+    ]
+   },
+   {
+    "id": "raporlar",
+    "label": "İşçilik / ciro",
+    "href": "/panel/raporlar/iscilik",
+    "children": null
+   },
+   {
+    "id": "hatirlaticilarim",
+    "label": "Hatırlatıcılarım",
+    "href": "/panel/hatirlaticilarim",
+    "children": null
+   },
+   {
+    "id": "yardim-personel",
+    "label": "Yardım",
+    "href": "/panel/yardim/personel",
+    "children": null
+   }
+  ],
+  "bottom": [
+   [
+    "bugun|/panel/bugun",
+    "siparisler|/panel/siparisler",
+    "onaylar|/panel/onaylar",
+    "kasa|/panel/kasa",
+    "zayi|/panel/zayi"
+   ],
+   [
+    "bugun|/panel/bugun",
+    "siparisler|/panel/siparisler",
+    "onaylar|/panel/onaylar",
+    "kasa|/panel/kasa",
+    "zayi|/panel/zayi"
+   ]
+  ],
+  "palette": [
+   "/panel/bugun",
+   "/panel/onaylar",
+   "/panel/kasa",
+   "/panel/kasa/teslim",
+   "/panel/siparisler",
+   "/panel/karaoke",
+   "/panel/kontrol",
+   "/panel/vardiya",
+   "/panel/hatirlaticilarim",
+   "/panel/receteler",
+   "/panel/sayim",
+   "/panel/zayi",
+   "/panel/raporlar/iscilik",
+   "/panel/hesap"
+  ],
+  "tabs": {
+   "giderler": [],
+   "stok": [
+    "/panel/sayim",
+    "/panel/zayi"
+   ],
+   "raporlar": [],
+   "odeme": []
+  }
+ },
+ "tuzla:staff": {
+  "features": [
+   "karaoke",
+   "siparis",
+   "garson",
+   "yemek_karti",
+   "site"
+  ],
+  "tree": [
+   {
+    "id": "bugun",
+    "label": "Bugün",
+    "href": "/panel/bugun",
+    "children": null
+   },
+   {
+    "id": "siparisler",
+    "label": "Siparişler",
+    "href": "/panel/siparisler",
+    "children": null
+   },
+   {
+    "id": "karaoke",
+    "label": "Karaoke",
+    "href": "/panel/karaoke",
+    "children": null
+   },
+   {
+    "id": "kasa",
+    "label": "Kasa raporu",
+    "href": "/panel/kasa",
+    "children": null
+   },
+   {
+    "id": "vardiya",
+    "label": "Vardiya",
+    "href": "/panel/vardiya",
+    "children": null
+   },
+   {
+    "id": "kontrol",
+    "label": "Kontrol listeleri",
+    "href": "/panel/kontrol",
+    "children": null
+   },
+   {
+    "id": "menu",
+    "label": "Reçete defteri",
+    "href": "/panel/receteler",
+    "children": null
+   },
+   {
+    "id": "stok",
+    "label": "Stok",
+    "href": null,
+    "children": [
+     {
+      "id": "sayim",
+      "label": "Stok sayımı",
+      "href": "/panel/sayim"
+     },
+     {
+      "id": "zayi",
+      "label": "Zayi & ikram",
+      "href": "/panel/zayi"
+     }
+    ]
+   },
+   {
+    "id": "hatirlaticilarim",
+    "label": "Hatırlatıcılarım",
+    "href": "/panel/hatirlaticilarim",
+    "children": null
+   },
+   {
+    "id": "yardim-personel",
+    "label": "Yardım",
+    "href": "/panel/yardim/personel",
+    "children": null
+   }
+  ],
+  "bottom": [
+   [
+    "bugun|/panel/bugun",
+    "siparisler|/panel/siparisler",
+    "karaoke|/panel/karaoke",
+    "kasa|/panel/kasa",
+    "receteler|/panel/receteler"
+   ],
+   [
+    "bugun|/panel/bugun",
+    "siparisler|/panel/siparisler",
+    "karaoke|/panel/karaoke",
+    "kasa|/panel/kasa",
+    "receteler|/panel/receteler"
+   ]
+  ],
+  "palette": [
+   "/panel/bugun",
+   "/panel/kasa",
+   "/panel/siparisler",
+   "/panel/karaoke",
+   "/panel/kontrol",
+   "/panel/vardiya",
+   "/panel/hatirlaticilarim",
+   "/panel/receteler",
+   "/panel/sayim",
+   "/panel/zayi",
+   "/panel/hesap"
+  ],
+  "tabs": {
+   "giderler": [],
+   "stok": [
+    "/panel/sayim",
+    "/panel/zayi"
+   ],
+   "raporlar": [],
+   "odeme": []
+  }
+ },
+ "marina:admin": {
+  "features": [
+   "siparis",
+   "garson",
+   "yemek_karti",
+   "site"
+  ],
+  "tree": [
+   {
+    "id": "genel",
+    "label": "Genel bakış",
+    "href": "/panel",
+    "children": null
+   },
+   {
+    "id": "bugun",
+    "label": "Bugün",
+    "href": "/panel/bugun",
+    "children": null
+   },
+   {
+    "id": "onaylar",
+    "label": "Onaylar",
+    "href": "/panel/onaylar",
+    "children": null
+   },
+   {
+    "id": "kasa",
+    "label": "Kasa raporu",
+    "href": "/panel/kasa",
+    "children": null
+   },
+   {
+    "id": "vardiya",
+    "label": "Vardiya ayarlama",
+    "href": "/panel/vardiya",
+    "children": null
+   },
+   {
+    "id": "kafe",
+    "label": "Kafe",
+    "href": null,
+    "children": [
+     {
+      "id": "siparisler-yonetici",
+      "label": "Siparişler",
+      "href": "/panel/siparisler"
+     },
+     {
+      "id": "kontrol-listeleri",
+      "label": "Kontrol listeleri",
+      "href": "/panel/kontrol"
+     },
+     {
+      "id": "hatirlaticilarim-yonetici",
+      "label": "Hatırlatıcılarım",
+      "href": "/panel/hatirlaticilarim"
+     }
+    ]
+   },
+   {
+    "id": "menu",
+    "label": "Menü",
+    "href": null,
+    "children": [
+     {
+      "id": "urunler",
+      "label": "Ürünler & kârlılık",
+      "href": "/panel/urunler"
+     },
+     {
+      "id": "fiyatlar",
+      "label": "Fiyatlar",
+      "href": "/panel/urunler/fiyatlar"
+     },
+     {
+      "id": "hammaddeler",
+      "label": "Hammaddeler",
+      "href": "/panel/hammaddeler"
+     },
+     {
+      "id": "receteler",
+      "label": "Reçete defteri",
+      "href": "/panel/receteler"
+     }
+    ]
+   },
+   {
+    "id": "stok",
+    "label": "Stok",
+    "href": null,
+    "children": [
+     {
+      "id": "sayim",
+      "label": "Stok sayımı",
+      "href": "/panel/sayim"
+     },
+     {
+      "id": "zayi",
+      "label": "Zayi & ikram",
+      "href": "/panel/zayi"
+     },
+     {
+      "id": "tutarlilik",
+      "label": "Tutarlılık",
+      "href": "/panel/tutarlilik"
+     }
+    ]
+   },
+   {
+    "id": "satis",
+    "label": "Satış",
+    "href": null,
+    "children": [
+     {
+      "id": "satislar",
+      "label": "Satışlar",
+      "href": "/panel/satislar"
+     },
+     {
+      "id": "komisyonlar",
+      "label": "Komisyon & hakediş",
+      "href": "/panel/komisyonlar"
+     },
+     {
+      "id": "analiz",
+      "label": "Analiz & senaryo",
+      "href": "/panel/analiz"
+     }
+    ]
+   },
+   {
+    "id": "alis",
+    "label": "Alış & gider",
+    "href": null,
+    "children": [
+     {
+      "id": "faturalar",
+      "label": "Faturalar",
+      "href": "/panel/faturalar"
+     },
+     {
+      "id": "tedarikciler",
+      "label": "Tedarikçiler",
+      "href": "/panel/tedarikciler"
+     },
+     {
+      "id": "giderler",
+      "label": "Giderler & maaşlar",
+      "href": "/panel/giderler"
+     }
+    ]
+   },
+   {
+    "id": "finans",
+    "label": "Kâr & ödemeler",
+    "href": null,
+    "children": [
+     {
+      "id": "gelir-gider",
+      "label": "Gelir-gider",
+      "href": "/panel/gelir-gider"
+     },
+     {
+      "id": "hatirlaticilar",
+      "label": "Ödemeler",
+      "href": "/panel/hatirlaticilar"
+     },
+     {
+      "id": "nakit",
+      "label": "Nakit planı",
+      "href": "/panel/hatirlaticilar/nakit"
+     }
+    ]
+   },
+   {
+    "id": "raporlar",
+    "label": "Raporlar",
+    "href": null,
+    "children": [
+     {
+      "id": "rapor-subeler",
+      "label": "Şube karşılaştırma",
+      "href": "/panel/raporlar"
+     },
+     {
+      "id": "rapor-iscilik",
+      "label": "İşçilik / ciro",
+      "href": "/panel/raporlar/iscilik"
+     },
+     {
+      "id": "rapor-kacak",
+      "label": "Kaçak raporu",
+      "href": "/panel/raporlar/kacak"
+     },
+     {
+      "id": "rapor-kayip",
+      "label": "Kayıp önleme",
+      "href": "/panel/raporlar/kayip"
+     }
+    ]
+   },
+   {
+    "id": "ayarlar",
+    "label": "Ayarlar",
+    "href": null,
+    "children": [
+     {
+      "id": "genel-ayarlar",
+      "label": "Genel ayarlar",
+      "href": "/panel/ayarlar"
+     },
+     {
+      "id": "kullanicilar",
+      "label": "Kullanıcılar & roller",
+      "href": "/panel/kullanicilar"
+     },
+     {
+      "id": "subeler",
+      "label": "Şubeler",
+      "href": "/panel/subeler"
+     },
+     {
+      "id": "parasut",
+      "label": "Paraşüt entegrasyonu",
+      "href": "/panel/parasut"
+     }
+    ]
+   },
+   {
+    "id": "yardim",
+    "label": "Yardım",
+    "href": "/panel/yardim",
+    "children": null
+   }
+  ],
+  "bottom": [
+   [
+    "genel|/panel",
+    "bugun|/panel/bugun",
+    "kasa|/panel/kasa",
+    "odemeler|/panel/hatirlaticilar",
+    "menu|"
+   ],
+   [
+    "bugun|/panel/bugun",
+    "kasa|/panel/kasa",
+    "asistan|",
+    "odemeler|/panel/hatirlaticilar",
+    "menu|"
+   ]
+  ],
+  "palette": [
+   "/panel",
+   "/panel/bugun",
+   "/panel/onaylar",
+   "/panel/kasa",
+   "/panel/kasa/teslim",
+   "/panel/siparisler",
+   "/panel/kontrol",
+   "/panel/vardiya",
+   "/panel/hatirlaticilarim",
+   "/panel/urunler",
+   "/panel/urunler/site",
+   "/panel/urunler/kasada",
+   "/panel/urunler/fiyatlar",
+   "/panel/hammaddeler",
+   "/panel/receteler",
+   "/panel/sayim",
+   "/panel/zayi",
+   "/panel/tutarlilik",
+   "/panel/satislar",
+   "/panel/komisyonlar",
+   "/panel/analiz",
+   "/panel/faturalar",
+   "/panel/tedarikciler",
+   "/panel/giderler",
+   "/panel/harcamalar",
+   "/panel/personel",
+   "/panel/personel#sgk-oranlari",
+   "/panel/personel/belgeler",
+   "/panel/personel/avans",
+   "/panel/gelir-gider",
+   "/panel/gelir-gider#kar-zarar",
+   "/panel/hatirlaticilar",
+   "/panel/hatirlaticilar/nakit",
+   "/panel/raporlar",
+   "/panel/raporlar/iscilik",
+   "/panel/raporlar/kacak",
+   "/panel/raporlar/kayip",
+   "/panel/parasut",
+   "/panel/parasut#urun-baglantilari",
+   "/panel/ayarlar",
+   "/panel/ayarlar#gorunum",
+   "/panel/ayarlar#oranlar",
+   "/panel/ayarlar#gecmis",
+   "/panel/ayarlar#yedek",
+   "/panel/kullanicilar",
+   "/panel/subeler",
+   "/panel/yardim",
+   "/panel/hesap"
+  ],
+  "tabs": {
+   "giderler": [
+    "/panel/giderler",
+    "/panel/harcamalar",
+    "/panel/personel",
+    "/panel/personel/belgeler",
+    "/panel/personel/avans"
+   ],
+   "stok": [
+    "/panel/sayim",
+    "/panel/zayi",
+    "/panel/tutarlilik"
+   ],
+   "raporlar": [
+    "/panel/raporlar",
+    "/panel/raporlar/iscilik",
+    "/panel/raporlar/kacak",
+    "/panel/raporlar/kayip"
+   ],
+   "odeme": [
+    "/panel/hatirlaticilar",
+    "/panel/hatirlaticilar/nakit"
+   ]
+  }
+ },
+ "marina:manager": {
+  "features": [
+   "siparis",
+   "garson",
+   "yemek_karti",
+   "site"
+  ],
+  "tree": [
+   {
+    "id": "bugun",
+    "label": "Bugün",
+    "href": "/panel/bugun",
+    "children": null
+   },
+   {
+    "id": "onaylar",
+    "label": "Onaylar",
+    "href": "/panel/onaylar",
+    "children": null
+   },
+   {
+    "id": "siparisler",
+    "label": "Siparişler",
+    "href": "/panel/siparisler",
+    "children": null
+   },
+   {
+    "id": "kasa",
+    "label": "Kasa raporu",
+    "href": "/panel/kasa",
+    "children": null
+   },
+   {
+    "id": "vardiya",
+    "label": "Vardiya ayarlama",
+    "href": "/panel/vardiya",
+    "children": null
+   },
+   {
+    "id": "kontrol",
+    "label": "Kontrol listeleri",
+    "href": "/panel/kontrol",
+    "children": null
+   },
+   {
+    "id": "menu",
+    "label": "Reçete defteri",
+    "href": "/panel/receteler",
+    "children": null
+   },
+   {
+    "id": "stok",
+    "label": "Stok",
+    "href": null,
+    "children": [
+     {
+      "id": "sayim",
+      "label": "Stok sayımı",
+      "href": "/panel/sayim"
+     },
+     {
+      "id": "zayi",
+      "label": "Zayi & ikram",
+      "href": "/panel/zayi"
+     }
+    ]
+   },
+   {
+    "id": "raporlar",
+    "label": "İşçilik / ciro",
+    "href": "/panel/raporlar/iscilik",
+    "children": null
+   },
+   {
+    "id": "hatirlaticilarim",
+    "label": "Hatırlatıcılarım",
+    "href": "/panel/hatirlaticilarim",
+    "children": null
+   },
+   {
+    "id": "yardim-personel",
+    "label": "Yardım",
+    "href": "/panel/yardim/personel",
+    "children": null
+   }
+  ],
+  "bottom": [
+   [
+    "bugun|/panel/bugun",
+    "siparisler|/panel/siparisler",
+    "onaylar|/panel/onaylar",
+    "kasa|/panel/kasa",
+    "zayi|/panel/zayi"
+   ],
+   [
+    "bugun|/panel/bugun",
+    "siparisler|/panel/siparisler",
+    "onaylar|/panel/onaylar",
+    "kasa|/panel/kasa",
+    "zayi|/panel/zayi"
+   ]
+  ],
+  "palette": [
+   "/panel/bugun",
+   "/panel/onaylar",
+   "/panel/kasa",
+   "/panel/kasa/teslim",
+   "/panel/siparisler",
+   "/panel/kontrol",
+   "/panel/vardiya",
+   "/panel/hatirlaticilarim",
+   "/panel/receteler",
+   "/panel/sayim",
+   "/panel/zayi",
+   "/panel/raporlar/iscilik",
+   "/panel/hesap"
+  ],
+  "tabs": {
+   "giderler": [],
+   "stok": [
+    "/panel/sayim",
+    "/panel/zayi"
+   ],
+   "raporlar": [],
+   "odeme": []
+  }
+ },
+ "marina:staff": {
+  "features": [
+   "siparis",
+   "garson",
+   "yemek_karti",
+   "site"
+  ],
+  "tree": [
+   {
+    "id": "bugun",
+    "label": "Bugün",
+    "href": "/panel/bugun",
+    "children": null
+   },
+   {
+    "id": "siparisler",
+    "label": "Siparişler",
+    "href": "/panel/siparisler",
+    "children": null
+   },
+   {
+    "id": "kasa",
+    "label": "Kasa raporu",
+    "href": "/panel/kasa",
+    "children": null
+   },
+   {
+    "id": "vardiya",
+    "label": "Vardiya",
+    "href": "/panel/vardiya",
+    "children": null
+   },
+   {
+    "id": "kontrol",
+    "label": "Kontrol listeleri",
+    "href": "/panel/kontrol",
+    "children": null
+   },
+   {
+    "id": "menu",
+    "label": "Reçete defteri",
+    "href": "/panel/receteler",
+    "children": null
+   },
+   {
+    "id": "stok",
+    "label": "Stok",
+    "href": null,
+    "children": [
+     {
+      "id": "sayim",
+      "label": "Stok sayımı",
+      "href": "/panel/sayim"
+     },
+     {
+      "id": "zayi",
+      "label": "Zayi & ikram",
+      "href": "/panel/zayi"
+     }
+    ]
+   },
+   {
+    "id": "hatirlaticilarim",
+    "label": "Hatırlatıcılarım",
+    "href": "/panel/hatirlaticilarim",
+    "children": null
+   },
+   {
+    "id": "yardim-personel",
+    "label": "Yardım",
+    "href": "/panel/yardim/personel",
+    "children": null
+   }
+  ],
+  "bottom": [
+   [
+    "bugun|/panel/bugun",
+    "siparisler|/panel/siparisler",
+    "zayi|/panel/zayi",
+    "kasa|/panel/kasa",
+    "receteler|/panel/receteler"
+   ],
+   [
+    "bugun|/panel/bugun",
+    "siparisler|/panel/siparisler",
+    "zayi|/panel/zayi",
+    "kasa|/panel/kasa",
+    "receteler|/panel/receteler"
+   ]
+  ],
+  "palette": [
+   "/panel/bugun",
+   "/panel/kasa",
+   "/panel/siparisler",
+   "/panel/kontrol",
+   "/panel/vardiya",
+   "/panel/hatirlaticilarim",
+   "/panel/receteler",
+   "/panel/sayim",
+   "/panel/zayi",
+   "/panel/hesap"
+  ],
+  "tabs": {
+   "giderler": [],
+   "stok": [
+    "/panel/sayim",
+    "/panel/zayi"
+   ],
+   "raporlar": [],
+   "odeme": []
+  }
+ },
+ "hepsi:admin": {
+  "features": [
+   "karaoke",
+   "siparis",
+   "garson",
+   "yemek_karti",
+   "site"
+  ],
+  "tree": [
+   {
+    "id": "genel",
+    "label": "Genel bakış",
+    "href": "/panel",
+    "children": null
+   },
+   {
+    "id": "bugun",
+    "label": "Bugün",
+    "href": "/panel/bugun",
+    "children": null
+   },
+   {
+    "id": "onaylar",
+    "label": "Onaylar",
+    "href": "/panel/onaylar",
+    "children": null
+   },
+   {
+    "id": "kasa",
+    "label": "Kasa raporu",
+    "href": "/panel/kasa",
+    "children": null
+   },
+   {
+    "id": "vardiya",
+    "label": "Vardiya ayarlama",
+    "href": "/panel/vardiya",
+    "children": null
+   },
+   {
+    "id": "kafe",
+    "label": "Kafe",
+    "href": null,
+    "children": [
+     {
+      "id": "siparisler-yonetici",
+      "label": "Siparişler",
+      "href": "/panel/siparisler"
+     },
+     {
+      "id": "karaoke-yonetici",
+      "label": "Karaoke",
+      "href": "/panel/karaoke"
+     },
+     {
+      "id": "kontrol-listeleri",
+      "label": "Kontrol listeleri",
+      "href": "/panel/kontrol"
+     },
+     {
+      "id": "hatirlaticilarim-yonetici",
+      "label": "Hatırlatıcılarım",
+      "href": "/panel/hatirlaticilarim"
+     }
+    ]
+   },
+   {
+    "id": "menu",
+    "label": "Menü",
+    "href": null,
+    "children": [
+     {
+      "id": "urunler",
+      "label": "Ürünler & kârlılık",
+      "href": "/panel/urunler"
+     },
+     {
+      "id": "fiyatlar",
+      "label": "Fiyatlar",
+      "href": "/panel/urunler/fiyatlar"
+     },
+     {
+      "id": "hammaddeler",
+      "label": "Hammaddeler",
+      "href": "/panel/hammaddeler"
+     },
+     {
+      "id": "receteler",
+      "label": "Reçete defteri",
+      "href": "/panel/receteler"
+     }
+    ]
+   },
+   {
+    "id": "stok",
+    "label": "Stok",
+    "href": null,
+    "children": [
+     {
+      "id": "sayim",
+      "label": "Stok sayımı",
+      "href": "/panel/sayim"
+     },
+     {
+      "id": "zayi",
+      "label": "Zayi & ikram",
+      "href": "/panel/zayi"
+     },
+     {
+      "id": "tutarlilik",
+      "label": "Tutarlılık",
+      "href": "/panel/tutarlilik"
+     }
+    ]
+   },
+   {
+    "id": "satis",
+    "label": "Satış",
+    "href": null,
+    "children": [
+     {
+      "id": "satislar",
+      "label": "Satışlar",
+      "href": "/panel/satislar"
+     },
+     {
+      "id": "komisyonlar",
+      "label": "Komisyon & hakediş",
+      "href": "/panel/komisyonlar"
+     },
+     {
+      "id": "analiz",
+      "label": "Analiz & senaryo",
+      "href": "/panel/analiz"
+     }
+    ]
+   },
+   {
+    "id": "alis",
+    "label": "Alış & gider",
+    "href": null,
+    "children": [
+     {
+      "id": "faturalar",
+      "label": "Faturalar",
+      "href": "/panel/faturalar"
+     },
+     {
+      "id": "tedarikciler",
+      "label": "Tedarikçiler",
+      "href": "/panel/tedarikciler"
+     },
+     {
+      "id": "giderler",
+      "label": "Giderler & maaşlar",
+      "href": "/panel/giderler"
+     }
+    ]
+   },
+   {
+    "id": "finans",
+    "label": "Kâr & ödemeler",
+    "href": null,
+    "children": [
+     {
+      "id": "gelir-gider",
+      "label": "Gelir-gider",
+      "href": "/panel/gelir-gider"
+     },
+     {
+      "id": "hatirlaticilar",
+      "label": "Ödemeler",
+      "href": "/panel/hatirlaticilar"
+     },
+     {
+      "id": "nakit",
+      "label": "Nakit planı",
+      "href": "/panel/hatirlaticilar/nakit"
+     }
+    ]
+   },
+   {
+    "id": "raporlar",
+    "label": "Raporlar",
+    "href": null,
+    "children": [
+     {
+      "id": "rapor-subeler",
+      "label": "Şube karşılaştırma",
+      "href": "/panel/raporlar"
+     },
+     {
+      "id": "rapor-iscilik",
+      "label": "İşçilik / ciro",
+      "href": "/panel/raporlar/iscilik"
+     },
+     {
+      "id": "rapor-kacak",
+      "label": "Kaçak raporu",
+      "href": "/panel/raporlar/kacak"
+     },
+     {
+      "id": "rapor-kayip",
+      "label": "Kayıp önleme",
+      "href": "/panel/raporlar/kayip"
+     }
+    ]
+   },
+   {
+    "id": "ayarlar",
+    "label": "Ayarlar",
+    "href": null,
+    "children": [
+     {
+      "id": "genel-ayarlar",
+      "label": "Genel ayarlar",
+      "href": "/panel/ayarlar"
+     },
+     {
+      "id": "kullanicilar",
+      "label": "Kullanıcılar & roller",
+      "href": "/panel/kullanicilar"
+     },
+     {
+      "id": "subeler",
+      "label": "Şubeler",
+      "href": "/panel/subeler"
+     },
+     {
+      "id": "parasut",
+      "label": "Paraşüt entegrasyonu",
+      "href": "/panel/parasut"
+     }
+    ]
+   },
+   {
+    "id": "yardim",
+    "label": "Yardım",
+    "href": "/panel/yardim",
+    "children": null
+   }
+  ],
+  "bottom": [
+   [
+    "genel|/panel",
+    "bugun|/panel/bugun",
+    "kasa|/panel/kasa",
+    "odemeler|/panel/hatirlaticilar",
+    "menu|"
+   ],
+   [
+    "bugun|/panel/bugun",
+    "kasa|/panel/kasa",
+    "asistan|",
+    "odemeler|/panel/hatirlaticilar",
+    "menu|"
+   ]
+  ],
+  "palette": [
+   "/panel",
+   "/panel/bugun",
+   "/panel/onaylar",
+   "/panel/kasa",
+   "/panel/kasa/teslim",
+   "/panel/siparisler",
+   "/panel/karaoke",
+   "/panel/karaoke/doluluk",
+   "/panel/kontrol",
+   "/panel/vardiya",
+   "/panel/hatirlaticilarim",
+   "/panel/urunler",
+   "/panel/urunler/site",
+   "/panel/urunler/kasada",
+   "/panel/urunler/fiyatlar",
+   "/panel/hammaddeler",
+   "/panel/receteler",
+   "/panel/sayim",
+   "/panel/zayi",
+   "/panel/tutarlilik",
+   "/panel/satislar",
+   "/panel/komisyonlar",
+   "/panel/analiz",
+   "/panel/faturalar",
+   "/panel/tedarikciler",
+   "/panel/giderler",
+   "/panel/harcamalar",
+   "/panel/personel",
+   "/panel/personel#sgk-oranlari",
+   "/panel/personel/belgeler",
+   "/panel/personel/avans",
+   "/panel/gelir-gider",
+   "/panel/gelir-gider#kar-zarar",
+   "/panel/hatirlaticilar",
+   "/panel/hatirlaticilar/nakit",
+   "/panel/raporlar",
+   "/panel/raporlar/iscilik",
+   "/panel/raporlar/kacak",
+   "/panel/raporlar/kayip",
+   "/panel/parasut",
+   "/panel/parasut#urun-baglantilari",
+   "/panel/ayarlar",
+   "/panel/ayarlar#gorunum",
+   "/panel/ayarlar#oranlar",
+   "/panel/ayarlar#gecmis",
+   "/panel/ayarlar#yedek",
+   "/panel/kullanicilar",
+   "/panel/subeler",
+   "/panel/yardim",
+   "/panel/hesap"
+  ],
+  "tabs": {
+   "giderler": [
+    "/panel/giderler",
+    "/panel/harcamalar",
+    "/panel/personel",
+    "/panel/personel/belgeler",
+    "/panel/personel/avans"
+   ],
+   "stok": [
+    "/panel/sayim",
+    "/panel/zayi",
+    "/panel/tutarlilik"
+   ],
+   "raporlar": [
+    "/panel/raporlar",
+    "/panel/raporlar/iscilik",
+    "/panel/raporlar/kacak",
+    "/panel/raporlar/kayip"
+   ],
+   "odeme": [
+    "/panel/hatirlaticilar",
+    "/panel/hatirlaticilar/nakit"
+   ]
+  }
+ },
+ "hepsi:manager": {
+  "features": [
+   "karaoke",
+   "siparis",
+   "garson",
+   "yemek_karti",
+   "site"
+  ],
+  "tree": [
+   {
+    "id": "bugun",
+    "label": "Bugün",
+    "href": "/panel/bugun",
+    "children": null
+   },
+   {
+    "id": "onaylar",
+    "label": "Onaylar",
+    "href": "/panel/onaylar",
+    "children": null
+   },
+   {
+    "id": "siparisler",
+    "label": "Siparişler",
+    "href": "/panel/siparisler",
+    "children": null
+   },
+   {
+    "id": "karaoke",
+    "label": "Karaoke",
+    "href": "/panel/karaoke",
+    "children": null
+   },
+   {
+    "id": "kasa",
+    "label": "Kasa raporu",
+    "href": "/panel/kasa",
+    "children": null
+   },
+   {
+    "id": "vardiya",
+    "label": "Vardiya ayarlama",
+    "href": "/panel/vardiya",
+    "children": null
+   },
+   {
+    "id": "kontrol",
+    "label": "Kontrol listeleri",
+    "href": "/panel/kontrol",
+    "children": null
+   },
+   {
+    "id": "menu",
+    "label": "Reçete defteri",
+    "href": "/panel/receteler",
+    "children": null
+   },
+   {
+    "id": "stok",
+    "label": "Stok",
+    "href": null,
+    "children": [
+     {
+      "id": "sayim",
+      "label": "Stok sayımı",
+      "href": "/panel/sayim"
+     },
+     {
+      "id": "zayi",
+      "label": "Zayi & ikram",
+      "href": "/panel/zayi"
+     }
+    ]
+   },
+   {
+    "id": "raporlar",
+    "label": "İşçilik / ciro",
+    "href": "/panel/raporlar/iscilik",
+    "children": null
+   },
+   {
+    "id": "hatirlaticilarim",
+    "label": "Hatırlatıcılarım",
+    "href": "/panel/hatirlaticilarim",
+    "children": null
+   },
+   {
+    "id": "yardim-personel",
+    "label": "Yardım",
+    "href": "/panel/yardim/personel",
+    "children": null
+   }
+  ],
+  "bottom": [
+   [
+    "bugun|/panel/bugun",
+    "siparisler|/panel/siparisler",
+    "onaylar|/panel/onaylar",
+    "kasa|/panel/kasa",
+    "zayi|/panel/zayi"
+   ],
+   [
+    "bugun|/panel/bugun",
+    "siparisler|/panel/siparisler",
+    "onaylar|/panel/onaylar",
+    "kasa|/panel/kasa",
+    "zayi|/panel/zayi"
+   ]
+  ],
+  "palette": [
+   "/panel/bugun",
+   "/panel/onaylar",
+   "/panel/kasa",
+   "/panel/kasa/teslim",
+   "/panel/siparisler",
+   "/panel/karaoke",
+   "/panel/kontrol",
+   "/panel/vardiya",
+   "/panel/hatirlaticilarim",
+   "/panel/receteler",
+   "/panel/sayim",
+   "/panel/zayi",
+   "/panel/raporlar/iscilik",
+   "/panel/hesap"
+  ],
+  "tabs": {
+   "giderler": [],
+   "stok": [
+    "/panel/sayim",
+    "/panel/zayi"
+   ],
+   "raporlar": [],
+   "odeme": []
+  }
+ },
+ "hepsi:staff": {
+  "features": [
+   "karaoke",
+   "siparis",
+   "garson",
+   "yemek_karti",
+   "site"
+  ],
+  "tree": [
+   {
+    "id": "bugun",
+    "label": "Bugün",
+    "href": "/panel/bugun",
+    "children": null
+   },
+   {
+    "id": "siparisler",
+    "label": "Siparişler",
+    "href": "/panel/siparisler",
+    "children": null
+   },
+   {
+    "id": "karaoke",
+    "label": "Karaoke",
+    "href": "/panel/karaoke",
+    "children": null
+   },
+   {
+    "id": "kasa",
+    "label": "Kasa raporu",
+    "href": "/panel/kasa",
+    "children": null
+   },
+   {
+    "id": "vardiya",
+    "label": "Vardiya",
+    "href": "/panel/vardiya",
+    "children": null
+   },
+   {
+    "id": "kontrol",
+    "label": "Kontrol listeleri",
+    "href": "/panel/kontrol",
+    "children": null
+   },
+   {
+    "id": "menu",
+    "label": "Reçete defteri",
+    "href": "/panel/receteler",
+    "children": null
+   },
+   {
+    "id": "stok",
+    "label": "Stok",
+    "href": null,
+    "children": [
+     {
+      "id": "sayim",
+      "label": "Stok sayımı",
+      "href": "/panel/sayim"
+     },
+     {
+      "id": "zayi",
+      "label": "Zayi & ikram",
+      "href": "/panel/zayi"
+     }
+    ]
+   },
+   {
+    "id": "hatirlaticilarim",
+    "label": "Hatırlatıcılarım",
+    "href": "/panel/hatirlaticilarim",
+    "children": null
+   },
+   {
+    "id": "yardim-personel",
+    "label": "Yardım",
+    "href": "/panel/yardim/personel",
+    "children": null
+   }
+  ],
+  "bottom": [
+   [
+    "bugun|/panel/bugun",
+    "siparisler|/panel/siparisler",
+    "karaoke|/panel/karaoke",
+    "kasa|/panel/kasa",
+    "receteler|/panel/receteler"
+   ],
+   [
+    "bugun|/panel/bugun",
+    "siparisler|/panel/siparisler",
+    "karaoke|/panel/karaoke",
+    "kasa|/panel/kasa",
+    "receteler|/panel/receteler"
+   ]
+  ],
+  "palette": [
+   "/panel/bugun",
+   "/panel/kasa",
+   "/panel/siparisler",
+   "/panel/karaoke",
+   "/panel/kontrol",
+   "/panel/vardiya",
+   "/panel/hatirlaticilarim",
+   "/panel/receteler",
+   "/panel/sayim",
+   "/panel/zayi",
+   "/panel/hesap"
+  ],
+  "tabs": {
+   "giderler": [],
+   "stok": [
+    "/panel/sayim",
+    "/panel/zayi"
+   ],
+   "raporlar": [],
+   "odeme": []
+  }
+ }
+}

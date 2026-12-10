@@ -18,6 +18,7 @@ import { lockLedgerBranches, sealedWriteCheck } from "@/server/stok-defteri-muhu
 
 import { logActivity } from "./log";
 import { attempt, UserError, zClientKey, zDate, zOptText } from "./util";
+import { ekranAcikOlmali } from "@/server/ekran-tipi";
 
 // Elle stok hareketi (ST1-4; docs/STOK-DEFTERI.md › Mal girişi): faturasız şubenin mal girişi ve yöneticinin düzeltmesi.
 // Personel ve müdür mal girişini bugünün iş gününe yazar, tutar yazamaz; yönetici son 62 güne yazar, tutar girer, düzeltir
@@ -41,6 +42,7 @@ const entrySchema = z.object({
 export async function addStockEntries(input: z.input<typeof entrySchema>) {
   return attempt(async () => {
     const me = await requireCan("kayit.yaz");
+    await ekranAcikOlmali("/panel/sayim/mal-girisi");
     const { branchId: raw, ...d } = entrySchema.parse(input);
     const admin = me.role === "admin";
     if (d.kind === "duzeltme" && !admin) throw new UserError("Düzeltmeyi yalnız yönetici yapar");
@@ -95,6 +97,7 @@ const voidSchema = z.object({
 export async function voidStockEntry(input: z.input<typeof voidSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/sayim/mal-girisi");
     const { id, reason } = voidSchema.parse(input);
     const db = getDb();
     const row = await db.transaction(async (tx) => {
@@ -151,6 +154,7 @@ const transferSchema = z.object({
 export async function addStockTransfer(input: z.input<typeof transferSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/sayim/mal-girisi");
     const d = transferSchema.parse(input);
     const same = transferIssue(d.fromBranchId, d.toBranchId);
     if (same) throw new UserError(same);

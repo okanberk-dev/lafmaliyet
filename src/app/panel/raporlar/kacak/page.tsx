@@ -2,6 +2,7 @@ import { PackageSearch, TrendingDown, TrendingUp } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { MonthPicker, MonthPickerSkeleton } from "@/components/panel/month-picker";
 import { ButtonLink } from "@/components/ui/button";
@@ -44,6 +45,16 @@ export default function LeakPage({ searchParams }: PageProps<"/panel/raporlar/ka
 
 async function LeakContent({ searchParams }: { searchParams: PageProps<"/panel/raporlar/kacak">["searchParams"] }) {
   await requireAdmin();
+  // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  const kapali = await tipKapisi("/panel/raporlar/kacak", { admin: true });
+  if (kapali) {
+    return (
+      <>
+        <ReportHeader path={PATH} title={TITLE} description={DESCRIPTION} more={MORE} role="admin" />
+        {kapali}
+      </>
+    );
+  }
   const sp = await searchParams;
   const data = await loadLeakReport(monthParam(sp.ay));
   const picker = data.months.length ? <MonthPicker months={data.months} value={data.month} /> : null;

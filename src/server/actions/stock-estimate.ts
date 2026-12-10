@@ -15,6 +15,7 @@ import { formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { SITE_SALES_FIRST_MONTH, syncBranchSiteSales } from "@/server/site-sales/sync";
+import { ekranAcikOlmali } from "@/server/ekran-tipi";
 
 /**
  * Tahmini stoğun yazımı (docs/STOK-TAHMINI.md): şube başına kritik eşik ve şubenin online siparişlerini siteden yenileme.
@@ -44,6 +45,7 @@ async function stockBranch(raw: string | null | undefined): Promise<{ id: string
 export async function saveStockThreshold(input: z.input<typeof thresholdSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/sayim/tahmini");
     const { ingredientId, value, branchId } = thresholdSchema.parse(input);
     const branch = await stockBranch(branchId);
     const db = getDb();
@@ -89,6 +91,7 @@ const onlineSchema = z.object({ months: z.array(zMonth).min(1).max(6), branchId:
 export async function refreshStockOnline(input: z.input<typeof onlineSchema>) {
   return attempt(async () => {
     const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/sayim/tahmini");
     const parsed = onlineSchema.parse(input);
     const months = [...new Set(parsed.months)].sort();
     const target = await stockBranch(parsed.branchId);

@@ -8,6 +8,7 @@ import { useEffect, type Ref } from "react";
 import { Icon } from "@/components/akmanos/icons/icon";
 import { SPRING_SWAP } from "@/components/akmanos/lib/motion-ease";
 import type { BranchFeature } from "@/lib/branch-features";
+import type { SubeTipi } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
 import { setAssistantOpen, toggleAssistant, useAssistantOpen } from "./assistant/assistant-open";
@@ -149,6 +150,7 @@ export function BottomNav({
   menuButtonRef,
   assistant = false,
   features,
+  tip,
 }: {
   role: Role;
   pathname: string;
@@ -160,10 +162,12 @@ export function BottomNav({
   assistant?: boolean;
   /** Seçili kapsamda açık şube özellikleri: kapalı özelliğin öğesi yedeğiyle değişir (nav.ts › withSpares) */
   features?: readonly BranchFeature[];
+  /** Tek şube seçiliyken o şubenin tipi (KP-10): tipinde kapalı ekranın öğesi de yedeğiyle değişir */
+  tip?: SubeTipi | null;
 }) {
   const reduce = useReducedMotion();
   useViewportState();
-  const items = bottomNavFor(role, { assistant, features });
+  const items = bottomNavFor(role, { assistant, features, tip });
   const assistantOpen = useAssistantOpen();
   const active = bottomNavActive(items, pathname, menuOpen, assistant && assistantOpen);
   const badge = badgeText(overdue);

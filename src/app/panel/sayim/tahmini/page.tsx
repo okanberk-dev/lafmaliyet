@@ -2,6 +2,7 @@ import { Boxes, ReceiptText } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
@@ -88,6 +89,16 @@ export default function StockEstimatePage({ searchParams }: PageProps<"/panel/sa
 
 async function StockEstimateContent({ searchParams }: { searchParams: PageProps<"/panel/sayim/tahmini">["searchParams"] }) {
   const user = adminActor(await requireCan("kayit.yaz"));
+  // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  const kapali = await tipKapisi("/panel/sayim/tahmini", { admin: user.role === "admin" });
+  if (kapali) {
+    return (
+      <>
+        <PageHeader path="/panel/sayim/tahmini" role={user.role} title="Tahmini stok" />
+        {kapali}
+      </>
+    );
+  }
   const leadDays = parseLeadDays((await searchParams).tedarik);
   const admin = user.role === "admin";
   // Şube: seçili şube; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa sorulur. Şubesine kilitli personelin

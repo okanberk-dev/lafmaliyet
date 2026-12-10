@@ -1,5 +1,6 @@
 import { DEFAULT_BRANCH_ID, type BranchRow } from "@/lib/branches";
 import { settingSource, type SettingLink } from "@/lib/branch-settings/rules";
+import { ulkeOf } from "@/lib/sube-tipi";
 
 /*
  * Şube başına Paraşüt hesabının saf kuralları (docs/PARASUT.md › Şube başına Paraşüt hesabı; docs/SUBE.md › Şube başına
@@ -58,9 +59,11 @@ export interface ParasutAccountInfo {
   users: string[];
 }
 
-type Branch = Pick<BranchRow, "id" | "name" | "kind" | "active" | "sortOrder">;
+type Branch = Pick<BranchRow, "id" | "name" | "kind" | "active" | "sortOrder" | "country" | "businessType">;
 
 const isTill = (b: Branch) => b.kind === "fiziksel" && b.active;
+/** Paraşüt Türkiye'nin: ülkesi TR olmayan şube (KP-10) hesap açmaz, hesap listesinde yok (okunmamış ülke TR) */
+const turkiyede = (b: Branch) => ulkeOf(b.country).kod === "TR";
 
 /** Şubenin kullandığı hesap: kendi ayarıysa kendisi, bağlıysa bağlandığı şube (online kanal ve bilinmeyen: varsayılan) */
 export function accountOfBranch(branchId: string | null, rows: readonly SettingLink[], branches: readonly Branch[]): string {
@@ -76,7 +79,7 @@ export function accountOfBranch(branchId: string | null, rows: readonly SettingL
 export function parasutAccounts(rows: readonly SettingLink[], branches: readonly Branch[]): ParasutAccountInfo[] {
   const users = new Map<string, string[]>();
   users.set(DEFAULT_PARASUT_ACCOUNT, []);
-  for (const b of branches.filter(isTill)) {
+  for (const b of branches.filter((x) => isTill(x) && turkiyede(x))) {
     const acc = accountOfBranch(b.id, rows, branches);
     users.set(acc, [...(users.get(acc) ?? []), b.id]);
   }

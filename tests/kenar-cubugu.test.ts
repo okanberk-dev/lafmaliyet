@@ -378,10 +378,11 @@ test("Stok sekmeleri Sayım, Zayi & ikram ve Tutarlılık sayfalarında; rol say
   assert.match(page("sayim"), /<SectionTabs section="stok" current="\/panel\/sayim" role=\{role\} \/>/);
   assert.match(page("sayim"), /<StockHeader\s+month=\{month\}\s+role=\{user\.role\}/);
   assert.match(page("sayim"), /<StockHeader month=\{null\} role="staff" \/>/);
-  assert.match(page("zayi"), /<SectionTabs section="stok" current="\/panel\/zayi" role=\{role\} \/>/);
+  // Perakende şube seçiliyken (KP-10) Sayım ve Tutarlılık sekmesi yok: içerik şubenin tipini verir
+  assert.match(page("zayi"), /<SectionTabs section="stok" current="\/panel\/zayi" role=\{role\} tip=\{tip\} \/>/);
   // Birden çok kasa açıkken başlık formun şubesini yazar (24 Kasım şube kapsamı)
   // Müdür zayiyi yönetici düzeyinde yönetir (opsLevel) ama başlığın rolü gerçek rol: Tutarlılık sekmesi ona yok (bulgu 4)
-  assert.match(page("zayi"), /<WasteHeader role=\{user\.role\}( asilpos=\{[^}]+\})?( branch=\{[^}]+\})? \/>/);
+  assert.match(page("zayi"), /<WasteHeader role=\{user\.role\}( asilpos=\{[^}]+\})?( branch=\{[^}]+\})?( tip=\{[^}]+\})? \/>/);
   assert.match(page("zayi"), /const level = opsLevel\(user\.role\);/);
   assert.match(page("zayi"), /<WasteHeader role="staff" \/>/);
   // Tutarlılık yalnız yönetici
@@ -422,7 +423,8 @@ test("Stok: yükleme başlığı yüklenen başlıkla aynı boyda (açıklama, a
   const fallback = /fallback=\{\s*<>([\s\S]*?)<\/>\s*\}/.exec(tut)?.[1] ?? "";
   assert.match(fallback, /description=\{DESCRIPTION\}/);
   assert.match(fallback, /actions=\{<MonthPickerSkeleton \/>\}/);
-  assert.equal(tut.match(/description=\{DESCRIPTION\}/g)?.length, 2, "iki başlıkta aynı açıklama");
+  // Üçüncüsü şube tipinin kapısında (KP-10: perakende şubede "Tutarlılık bu şubede kullanılmıyor" kartının başlığı)
+  assert.equal(tut.match(/description=\{DESCRIPTION\}/g)?.length, 3, "üç başlıkta aynı açıklama");
 });
 
 // ---------------------------------------------------------------- Anlaşılır menü (29 Eki 2026, docs/planlar/ux-sade.md §3)
@@ -544,7 +546,7 @@ test("Şube ekleme menüde ve komut paletinde yok (Yönetim konsolunda); asıl y
   assert.equal(groupLabelOf("/panel/sube-ekleme", "admin"), undefined);
   // Menüde asıl yöneticiye özel satır kalmadı: bayrak kabuktan da kalktı (sunucu ve sayfalar kendi denetimini yapar)
   const sidebar = src("sidebar.tsx");
-  assert.match(sidebar, /navTreeFor\(user\.role, features\)/);
+  assert.match(sidebar, /navTreeFor\(user\.role, features, tip\)/);
   assert.doesNotMatch(sidebar, /anaAdmin/);
   assert.doesNotMatch(readFileSync(join(process.cwd(), "src/app/panel/layout.tsx"), "utf8"), /anaAdmin|isAnaAdmin/);
   assert.doesNotMatch(src("nav.ts"), /anaAdmin/);

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { PageHeader } from "@/components/panel/page-header";
 import { Skeleton } from "@/components/ui/misc";
 import { PACKAGING_CATEGORY, RECIPE_PARAMS } from "@/lib/constants";
@@ -76,6 +77,16 @@ function RecipeBookSkeleton() {
 async function RecipeBookContent() {
   const user = adminActor(await requireCan("kayit.yaz"));
   const isAdmin = user.role === "admin";
+  // Şube tipine bağlı ekran (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): seçili şubenin tipinde kapalıysa kart
+  const kapali = await tipKapisi("/panel/receteler", { admin: isAdmin });
+  if (kapali) {
+    return (
+      <>
+        <RecipeBookHeader role={user.role} />
+        {kapali}
+      </>
+    );
+  }
   const [model, mine, pendingKinds, pendingMap, pendingNew] = await Promise.all([
     loadModel(),
     isAdmin ? Promise.resolve([]) : loadMyRequests(user.id),

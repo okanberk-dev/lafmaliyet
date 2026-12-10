@@ -36,6 +36,7 @@ import { COMMISSION_CATEGORY } from "@/lib/constants";
 import { posDaySchema, posZSchema } from "@/lib/asilpos/day";
 import { modposChannels } from "@/lib/modpos/z";
 import { addDays, todayTR } from "@/lib/reminders";
+import { ekranTipteAcik } from "@/lib/sube-tipi";
 import { andWhere, areaScope, branchWhere, currentBranchScope, withBranchScope } from "@/server/branch-scope";
 import { resolveBranchSetting, resolveForTills } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
@@ -276,11 +277,17 @@ async function supplierNames(withRefs: boolean): Promise<(supplier: string, taxN
 /**
  * İşletmenin hakedişinin ödeme süreleri (businessPayDays): yemek kartı açık kasaların şube ayarı `komisyon`, kanal kanal
  * en kısası. Ekran, zil, Bugün, sabah e-postası ve haftalık özet aynı süreyi okur; seçici değiştirmez. Yemek kartı
- * hiçbir kasada açık değilse varsayılan şubeninki (eski kayıt komisyon.ayar ona aittir)
+ * hiçbir kasada açık değilse varsayılan şubeninki (eski kayıt komisyon.ayar ona aittir). Komisyon ekranı tipinde kapalı
+ * şube (perakende ya da ülkesi TR olmayan; KP-10, src/lib/sube-tipi.ts TIPLI_EKRANLAR) sayılmaz: süresini kimse
+ * giremez, kendi varsayılanı (30 gün) Tuzla'nın uzun platform süresini kısaltıp gecikme uyarısını erkene çekiyordu
  */
-async function loadBusinessPayDays(db: ReturnType<typeof getDb>): Promise<Record<ChannelKey, ChannelSettings>> {
+export async function loadBusinessPayDays(db: ReturnType<typeof getDb>): Promise<Record<ChannelKey, ChannelSettings>> {
   const [tills, branches] = await Promise.all([resolveForTills(COMMISSION_GROUP, db), listBranches(db)]);
-  const meal = new Set(featureBranches(branches, "yemek_karti").map((b) => b.id));
+  const meal = new Set(
+    featureBranches(branches, "yemek_karti")
+      .filter((b) => ekranTipteAcik("/panel/komisyonlar", b))
+      .map((b) => b.id),
+  );
   const list = [...tills].filter(([id]) => meal.has(id)).map(([, r]) => r.value.channels);
   return businessPayDays(list.length ? list : [(await resolveBranchSetting(COMMISSION_GROUP, DEFAULT_BRANCH_ID, db)).value.channels]);
 }

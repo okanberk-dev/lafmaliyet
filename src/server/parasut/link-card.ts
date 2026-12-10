@@ -37,7 +37,7 @@ export interface ParasutLinkCardData {
 export async function parasutLinkCardData(branchId: string): Promise<ParasutLinkCardData> {
   const [branches, links] = await Promise.all([listBranches(), settingLinks(PARASUT_GROUP.id)]);
   const name = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
-  const mode = settingMode(PARASUT_GROUP, branchId, links);
+  const mode = settingMode(PARASUT_GROUP, branches.find((b) => b.id === branchId) ?? branchId, links);
   const account = accountOfBranch(branchId, links, branches);
   const [{ resolved }, hasInvoices] = await Promise.all([loadParasutSettings(account), hasParasutInvoices(branchId)]);
   const configured = missingSettings(resolved).length === 0;

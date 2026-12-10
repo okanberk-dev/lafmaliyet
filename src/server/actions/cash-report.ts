@@ -290,7 +290,8 @@ export async function updateCashSettings(input: z.input<typeof settingsSchema>) 
     await getDb().transaction(async (tx) => {
       await saveCashSettings(
         {
-          ...(report ? { recipients: valid, emailEnabled, whatsapp } : {}),
+          // Numara yalnız gönderildiyse (yabancı şubenin kartında alan yok, KP-10): gönderilmeyen kayıtlı numara silinmez
+          ...(report ? { recipients: valid, emailEnabled, ...(data.whatsapp !== undefined ? { whatsapp } : {}) } : {}),
           ...(staffGiven ? { staffRecipients: staff.valid, staffAmounts: data.staffAmounts ?? false } : {}),
         },
         branchId,
