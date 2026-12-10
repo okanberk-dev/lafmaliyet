@@ -6,6 +6,8 @@ import { posMatchKey } from "@/lib/calc/pos-paste";
 import { closedMonthsLocked } from "@/server/closed-period";
 import { schema as s, type DB } from "@/server/db";
 
+import { yabanciHaric, yabanciSubeler } from "./ad-esleme";
+
 /**
  * Ürünsüz AsilPOS satırlarının sonradan bağlanması (docs/ASILPOS.md › Günlük satış; denetim E-33). Ürün gün sonu
  * yazılırken bir kez bulunur (resolvePosLine); bulunamayan satır ürünsüz saklanır. Sonradan ürün sitenin kalemine
@@ -13,6 +15,8 @@ import { schema as s, type DB } from "@/server/db";
  * yeniden göndermeden bağlanır. Yalnız ürünsüz ve hizmet olmayan satırlara dokunulur: bağlı satırın ürünü değişmez.
  * Çağıran işlemin içinde çalışır (eşleştirmeyle aynı işlem). Kapalı ayların (Ayarlar › Dönem kapanışı) satırlarına dokunulmaz:
  * kapalı ayın maliyeti değişmesin (L7); liste kapanışla sıraya girerek aynı işlemde okunur (closedMonthsLocked).
+ * Para birimi ana para birimi olmayan şubenin (Kenya) satırına da dokunulmaz (P7; src/lib/ad-esleme.ts): sitenin kalemi ve
+ * ad hafızası Türkiye'nin ürünlerine çıkar, o satır perakende kataloğu gelene dek ürünsüz kalır. Böyle şube yokken koşul yok.
  */
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -28,12 +32,13 @@ export async function rematchPosSalesBySite(tx: DB | Tx, links: readonly { produ
   const d = s.posDailySales;
   if (!links.length) return 0;
   const open = await openMonthsOnly(tx);
+  const yabanci = yabanciHaric(d.branchId, await yabanciSubeler(tx));
   let n = 0;
   for (const l of links) {
     const done = await tx
       .update(d)
       .set({ productId: l.productId })
-      .where(and(isNull(d.productId), eq(d.isService, false), eq(d.siteMenuId, l.siteMenuId), eq(d.slot, l.slot), open))
+      .where(and(isNull(d.productId), eq(d.isService, false), eq(d.siteMenuId, l.siteMenuId), eq(d.slot, l.slot), open, yabanci))
       .returning({ id: d.id });
     n += done.length;
   }
@@ -43,14 +48,16 @@ export async function rematchPosSalesBySite(tx: DB | Tx, links: readonly { produ
 /**
  * POS adı eşleştirmesi (pos_mappings): adı aynı anahtara (posMatchKey: büyük / küçük harf, I / İ ve boşluk farkı yok)
  * düşen ürünsüz satırlar eşleştirmenin ürününe ya da hizmete bağlanır. Eşleştirme kaldırılınca (ürün yok, hizmet değil)
- * hiçbir şey yapılmaz. Dönen: satır sayısı
+ * hiçbir şey yapılmaz. Hafıza tektir (şubesiz); Türk lirası şubelerinin satırları bağlanır, yabancı para birimli şubeninki
+ * değil (P7). Dönen: satır sayısı
  */
 export async function rematchPosSalesByName(tx: DB | Tx, posName: string, target: { productId: number | null; isService: boolean }): Promise<number> {
   if (target.productId === null && !target.isService) return 0;
   const d = s.posDailySales;
   const key = posMatchKey(posName);
   const openMonths = await openMonthsOnly(tx);
-  const open = await tx.select({ id: d.id, posName: d.posName }).from(d).where(and(isNull(d.productId), eq(d.isService, false), openMonths));
+  const yabanci = yabanciHaric(d.branchId, await yabanciSubeler(tx));
+  const open = await tx.select({ id: d.id, posName: d.posName }).from(d).where(and(isNull(d.productId), eq(d.isService, false), openMonths, yabanci));
   const ids = open.filter((r) => posMatchKey(r.posName) === key).map((r) => r.id);
   if (!ids.length) return 0;
   const done = await tx

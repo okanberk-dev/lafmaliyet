@@ -2,8 +2,9 @@ import "server-only";
 
 import { and, asc, eq, gte, isNotNull, lte, or } from "drizzle-orm";
 
+import { urunBaglanir } from "@/lib/ad-esleme";
 import { createPosMappingIndex } from "@/lib/calc/pos-paste";
-import { buildSaleItemIndex, posDaySchema, posZSchema, resolvePosLine, siteSlotKey, type PosIptal } from "@/lib/asilpos/day";
+import { buildSaleItemIndex, posDaySchema, posZSchema, resolvePosLine, siteSlotKey, yabanciPosLine, type PosIptal } from "@/lib/asilpos/day";
 import { iptalWasteLines, asilposCompKind, asilposLineKind, asilposZKinds, type AsilposIkramData, type AsilposIkramLine, type AsilposZKinds } from "@/lib/asilpos/ikram";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { countedTillIds, earliestSwitchDay, singleTill, switchDayFor, tillDayKey, type SwitchDays } from "@/lib/pos/tills";
@@ -16,7 +17,8 @@ import { loadSwitchDays } from "@/server/pos/tills";
  * AsilPOS'un ikramları (denetim E-38; kural src/lib/asilpos/ikram.ts, docs/ASILPOS.md › İkram). Yalnız geçiş günü
  * seçiliyken ve geçiş gününden itibaren okunur: pos_day_reports.ikram satırları panel ürününe gün sonu satırlarıyla
  * aynı sırayla bağlanır (resolvePosLine: panelin satış kalemi ve boyu, sitenin kalemi ve boyu, sonra POS adı
- * eşleştirmesi; okuma anındaki bağla: ürün sonradan bağlanınca geçmiş ikram da bulunur). Okuma anı kuralı: satır sonradan
+ * eşleştirmesi; okuma anındaki bağla: ürün sonradan bağlanınca geçmiş ikram da bulunur; para birimi ana para birimi
+ * olmayan şubenin satırı hiçbiriyle bağlanmaz, P7: src/lib/ad-esleme.ts). Okuma anı kuralı: satır sonradan
  * başka kaleme geçer ya da kalem arşivlenirse geçmiş günün ikram ve zayi tüketimi de güncel yapıyla çözülür (gün sonu
  * satışları ise yazım anında sabitlenir, pos_daily_sales). Geçiş günü boşken bu dosyadaki hiçbir okuma yapılmaz.
  */
@@ -53,7 +55,7 @@ export async function loadAsilposIkram(db: Reader, switchDays: SwitchDays, range
   // Şube verilirse yalnız o şubenin gün sonları (tek kasanın günü); yoksa seçili şube ("Tümü"de hepsi)
   const sube = branchId !== undefined ? undefined : await currentParaBranchWhere(s.posDayReports.branchId);
   const perTill = or(...tills.map((id) => and(eq(s.posDayReports.branchId, id), gte(s.posDayReports.date, fromOf(id)))));
-  const [rows, linked, mappings, saleRows] = await Promise.all([
+  const [rows, linked, mappings, saleRows, subeler] = await Promise.all([
     tills.length
       ? db
           .select({ date: s.posDayReports.date, branchId: s.posDayReports.branchId, ikram: s.posDayReports.ikram, iptal: s.posDayReports.iptal })
@@ -68,15 +70,20 @@ export async function loadAsilposIkram(db: Reader, switchDays: SwitchDays, range
       .select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot, saleItemId: s.products.saleItemId })
       .from(s.products)
       .where(isNotNull(s.products.saleItemId)),
+    // P7: şubelerin para birimi (yabancı para birimli şubenin satırı Türkiye ürünlerine bağlanmaz); kasa yoksa okunmaz
+    tills.length ? db.select({ id: s.branches.id, currency: s.branches.currency }).from(s.branches) : Promise.resolve([]),
   ]);
   const bySaleItem = buildSaleItemIndex(saleRows);
   const bySite = new Map<string, number>();
   for (const p of linked) if (p.siteMenuId && p.slot) bySite.set(siteSlotKey(p.siteMenuId, p.slot), p.id);
   const index = createPosMappingIndex(mappings);
   const lines: AsilposIkramLine[] = [];
-  const resolve = (l: { posName: string; siteMenuId: string | null; slot: "M" | "L" | null; saleItemId?: number | null }) =>
-    resolvePosLine({ ...l, isService: false }, bySite, (n) => index.get(n), bySaleItem);
+  const baglanmaz = new Set(subeler.filter((b) => !urunBaglanir(b)).map((b) => b.id));
+  type IkramSatiri = { posName: string; siteMenuId: string | null; slot: "M" | "L" | null; saleItemId?: number | null };
+  const turkiye = (l: IkramSatiri) => resolvePosLine({ ...l, isService: false }, bySite, (n) => index.get(n), bySaleItem);
+  const yabanci = () => yabanciPosLine({ isService: false });
   for (const r of rows) {
+    const resolve = baglanmaz.has(r.branchId) ? yabanci : turkiye;
     const parsed = ikramSchema.safeParse(r.ikram);
     if (parsed.success) {
       for (const l of parsed.data) {

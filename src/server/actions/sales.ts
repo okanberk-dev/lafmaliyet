@@ -20,8 +20,9 @@ import { requireAdmin } from "@/server/auth/dal";
 import { hasTillRowsIn } from "@/server/data/cash-reports";
 import { insertProduct } from "@/server/data/product-create";
 import { lockNewProducts, pendingNewProposalRows } from "@/server/data/recipe-requests";
-import { andWhere, branchWhere, currentBranchScope, formBranch, withBranchScope } from "@/server/branch-scope";
+import { andWhere, currentBranchScope, currentParaBranchWhere, formBranch, withBranchScope } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
+import { yabanciHaric, yabanciOlan, yabanciSatirReddi, yabanciSubeler } from "@/server/asilpos/ad-esleme";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { writePosMapping } from "@/server/asilpos/pos-mapping";
 import { rematchPosSalesByName } from "@/server/asilpos/rematch";
@@ -147,7 +148,8 @@ const lineSchema = z.object({
 /**
  * Bir satırı ürünle (ya da HİZMET ile) eşleştirir, aynı aydaki aynı adlı eşleşmemiş satırlara uygular ve
  * POS adını hatırlar. Hafıza anahtarı posMatchKey'dir (büyük/küçük harf ve I/İ farkı yok); aynı anahtara
- * düşen eski kayıtlar (ör. "LATTE MEDİUM" ile "LATTE MEDIUM") tek kayıtta birleşir.
+ * düşen eski kayıtlar (ör. "LATTE MEDİUM" ile "LATTE MEDIUM") tek kayıtta birleşir. Para birimi ana para birimi olmayan
+ * şubenin satırı eşleştirilmez (P7; src/lib/ad-esleme.ts): UserError, hiçbir şey yazılmaz (hafıza da)
  */
 async function writeMatch(
   tx: Tx,
@@ -157,6 +159,7 @@ async function writeMatch(
   applyToSameName: boolean,
   storedNames: string[],
 ): Promise<number> {
+  yabanciSatirReddi(await yabanciSubeler(tx), [line.branchId]);
   await tx.update(s.salesLines).set({ productId, isService }).where(eq(s.salesLines.id, line.id));
   let others = 0;
   if (applyToSameName) {
@@ -333,20 +336,43 @@ async function matchAsilposRows(
     const cur = o.current;
     const unmatched = and(isNull(t.productId), eq(t.isService, false));
     const same = cur ? and(cur.productId === null ? isNull(t.productId) : eq(t.productId, cur.productId), eq(t.isService, cur.isService)) : undefined;
+    // P7: yabancı para birimli şubenin günü seçilmez (hiçbir ürüne geçmez); böyle şube yokken koşul yok
+    const yabanci = await yabanciSubeler(tx);
+    const ay = and(gte(t.date, `${o.month}-01`), lte(t.date, `${o.month}-31`), same ? or(same, unmatched) : unmatched);
     const rows = await tx
       .select({ id: t.id, posName: t.posName, productId: t.productId, isService: t.isService, siteMenuId: t.siteMenuId, slot: t.slot, asilposService: t.asilposService, saleItemId: t.saleItemId })
       .from(t)
-      .where(and(gte(t.date, `${o.month}-01`), lte(t.date, `${o.month}-31`), same ? or(same, unmatched) : unmatched));
+      .where(and(ay, yabanciHaric(t.branchId, yabanci)));
     const key = posMatchKey(posName);
+    type Satir = { posName: string; productId: number | null; isService: boolean };
     // Tıklanan satır: bu ad ve şimdiki eşleşme; ürünsüzler adın anahtarıyla (eşleşme kaldırılırken yalnız tıklanan)
-    const clicked = (x: (typeof rows)[number]) =>
-      cur !== null && x.posName.replace(/\s+/g, " ").trim() === posName && x.productId === cur.productId && x.isService === cur.isService;
-    const open = (x: (typeof rows)[number]) => !clearing && x.productId === null && !x.isService && posMatchKey(x.posName) === key;
+    const clicked = (x: Satir) => cur !== null && x.posName.replace(/\s+/g, " ").trim() === posName && x.productId === cur.productId && x.isService === cur.isService;
+    const open = (x: Satir) => !clearing && x.productId === null && !x.isService && posMatchKey(x.posName) === key;
     const chosen = rows.filter((x) => clicked(x) || open(x));
-    if (!rows.some((x) => (cur ? clicked(x) : open(x)))) throw new UserError("Bu AsilPOS satırı bu arada değişmiş; sayfayı yenileyin.");
+    if (!rows.some((x) => (cur ? clicked(x) : open(x)))) {
+      // Tıklanan satır yalnız yabancı şubede: o şubenin satırı elle de bağlanmaz (ekranı P3'te kapalı; bu sunucu kapısı)
+      if (yabanci.length) {
+        const disarida = await tx
+          .select({ branchId: t.branchId, posName: t.posName, productId: t.productId, isService: t.isService })
+          .from(t)
+          .where(and(ay, inArray(t.branchId, yabanci.map((b) => b.id))));
+        yabanciSatirReddi(yabanci, disarida.filter((x) => (cur ? clicked(x) : open(x))).map((x) => x.branchId));
+      }
+      throw new UserError("Bu AsilPOS satırı bu arada değişmiş; sayfayı yenileyin.");
+    }
     await refuseUnstableMatch(tx, posName, chosen, pid, isService);
     const ids = chosen.map((x) => x.id);
     month = await tx.update(t).set({ productId: pid, isService }).where(inArray(t.id, ids)).returning({ date: t.date });
+  } else {
+    // Ay vermeden (Ayarlar › AsilPOS): ürünsüz satırı yalnız yabancı para birimli şubede olan ad oradan bağlanmaz (P7; ad
+    // hafızaya da yazılmaz). Türk lirası şubesinde de satırı olan ya da hiç satırı olmayan ad (ikram adı) bugünkü gibi
+    const yabanci = await yabanciSubeler(tx);
+    if (yabanci.length) {
+      const key = posMatchKey(posName);
+      const acik = await tx.select({ posName: t.posName, branchId: t.branchId }).from(t).where(and(isNull(t.productId), eq(t.isService, false)));
+      const ayni = acik.filter((x) => posMatchKey(x.posName) === key);
+      if (ayni.length && ayni.every((x) => yabanciOlan(yabanci, [x.branchId]))) yabanciSatirReddi(yabanci, ayni.map((x) => x.branchId));
+    }
   }
   await writeMapping(tx, posName, pid, isService, o.index.storedNames(posName));
   const others = await rematchPosSalesByName(tx, posName, { productId: pid, isService });
@@ -396,7 +422,8 @@ export async function matchAsilposName(input: z.input<typeof asilposMatchSchema>
 /**
  * AsilPOS satırları için önerilen eşleşmeler tek seferde (Satışlar › "Önerileri uygula"; ModPOS satırları
  * applyLineMatches'le): her biri matchAsilposName gibi, ama yalnız o ayın hâlâ ürünsüz satırlarına (bu arada eşleştirilen ad
- * atlanır). Ad hafızaya yazılır, başka aylardaki ürünsüz satırlar da bağlanır.
+ * atlanır). Ad hafızaya yazılır, başka aylardaki ürünsüz satırlar da bağlanır. Para birimi ana para birimi olmayan şubenin
+ * satırı bağlanmaz (P7); yalnız onda kalan ad atlanır.
  */
 export async function applyAsilposMatches(month: string, items: { posName: string; productId: number }[]) {
   return attempt(async () => {
@@ -416,13 +443,14 @@ export async function applyAsilposMatches(month: string, items: { posName: strin
     let others = 0;
     await db.transaction(async (tx) => {
       await assertMonthOpen(tx, m);
+      const yabanci = yabanciHaric(t.branchId, await yabanciSubeler(tx));
       for (const it of list) {
         if (!known.has(it.productId)) continue;
         const posName = it.posName.replace(/\s+/g, " ");
         const done = await tx
           .update(t)
           .set({ productId: it.productId, isService: false })
-          .where(and(eq(t.posName, posName), gte(t.date, `${m}-01`), lte(t.date, `${m}-31`), isNull(t.productId), eq(t.isService, false)))
+          .where(and(eq(t.posName, posName), gte(t.date, `${m}-01`), lte(t.date, `${m}-31`), isNull(t.productId), eq(t.isService, false), yabanci))
           .returning({ id: t.id });
         if (!done.length) continue;
         await writeMapping(tx, posName, it.productId, false, index.storedNames(posName));
@@ -440,23 +468,34 @@ export async function applyAsilposMatches(month: string, items: { posName: strin
 /**
  * Eşleşmemiş satırın hâlâ eşleşmemiş olduğunu doğrular (başka sekmede ya da başka yöneticide eşleştirilmiş olabilir):
  * ModPOS satırı kimliğiyle, AsilPOS ay toplamı adıyla (o ayın ürünsüz günleri). "Eski ürün" ve "Yeni ürün aç" yalnız
- * eşleşmemiş (ya da zaten eski ürün işaretli) satırda çalışır; eşleşmiş satır önce "Eşleşmeyi kaldır"la açılır
+ * eşleşmemiş (ya da zaten eski ürün işaretli) satırda çalışır; eşleşmiş satır önce "Eşleşmeyi kaldır"la açılır. Para
+ * birimi ana para birimi olmayan şubenin satırı açık sayılmaz: yalnız onda kalan satır UserError (P7; ürün açılmaz, ad
+ * hafızaya yazılmaz)
  */
 async function assertOpenRow(tx: Tx, o: { month: string; posName: string; lineId: number | null }) {
   const stale = "Satır bu arada değişmiş; sayfayı yenileyin.";
+  const yabanci = await yabanciSubeler(tx);
   if (o.lineId !== null) {
     const [line] = await tx.select().from(s.salesLines).where(eq(s.salesLines.id, o.lineId));
     if (!line || line.month !== o.month) throw new UserError("Satır bulunamadı");
+    yabanciSatirReddi(yabanci, [line.branchId]);
     if (line.productId || line.isService) throw new UserError(stale);
     return line;
   }
   const d = s.posDailySales;
+  const acik = and(gte(d.date, `${o.month}-01`), lte(d.date, `${o.month}-31`), isNull(d.productId), eq(d.isService, false));
   const rows = await tx
     .select({ posName: d.posName })
     .from(d)
-    .where(and(gte(d.date, `${o.month}-01`), lte(d.date, `${o.month}-31`), isNull(d.productId), eq(d.isService, false)));
+    .where(and(acik, yabanciHaric(d.branchId, yabanci)));
   const key = posMatchKey(o.posName);
-  if (!rows.some((r) => posMatchKey(r.posName) === key)) throw new UserError(stale);
+  if (!rows.some((r) => posMatchKey(r.posName) === key)) {
+    if (yabanci.length) {
+      const disarida = await tx.select({ posName: d.posName, branchId: d.branchId }).from(d).where(and(acik, inArray(d.branchId, yabanci.map((b) => b.id))));
+      yabanciSatirReddi(yabanci, disarida.filter((r) => posMatchKey(r.posName) === key).map((r) => r.branchId));
+    }
+    throw new UserError(stale);
+  }
   return null;
 }
 
@@ -609,13 +648,15 @@ export async function openSiteProductForSalesLine(input: z.input<typeof openSite
     const me = await requireAdmin();
     const data = openSiteForLineSchema.parse(input);
     const posName = data.posName.replace(/\s+/g, " ");
+    const scope = await currentBranchScope();
     // Ay açık ve satır hâlâ eşleşmemiş mi (kapalı ayda ya da başka sekmede eşleştirilmişse ürün açılmaz, ad hafızası da
-    // ezilmez). Ürün kendi işleminde açılır (createLinkedProducts); satırı bağlayan işlem ay kilidini yeniden alır
+    // ezilmez). Ürün kendi işleminde açılır (createLinkedProducts); satırı bağlayan işlem ay kilidini yeniden alır. Yabancı
+    // para birimli şube seçiliyken ürün açılmaz (P7; o şubenin satırı bağlanmaz, ekranı P3'te kapalı)
     await getDb().transaction(async (tx) => {
       await assertMonthOpen(tx, data.month);
+      yabanciSatirReddi(await yabanciSubeler(tx), [scope]);
       await assertOpenRow(tx, { month: data.month, posName, lineId: null });
     });
-    const scope = await currentBranchScope();
     const r = await createLinkedProducts(me, { siteMenuId: data.siteMenuId, name: data.name, categoryId: data.categoryId, rows: data.rows });
     const mine = data.slot ? r.created.find((c) => c.slot === data.slot) : r.created.length === 1 ? r.created[0] : undefined;
     let productId: number | null = null;
@@ -627,13 +668,12 @@ export async function openSiteProductForSalesLine(input: z.input<typeof openSite
           await assertMonthOpen(tx, data.month);
           await writeMapping(tx, posName, mine.productId, false, index.storedNames(posName));
           await rematchPosSalesByName(tx, posName, { productId: mine.productId, isService: false });
-          // Ad hatırlanırken aynı ayın aynı adlı ürünsüz ModPOS satırları da bağlanır (writeMatch ile aynı sınır: ay ve şube; başka
-          // aylar ModPOS içe aktarmasında hafızadan bağlanır)
-          // para-kapsamı: P7 (ad eşlemesi): ürün bağlama, tutar okunmaz, yabancı para birimli şubenin satırının ayrımı P7'nin işi
+          // Ad hatırlanırken aynı ayın aynı adlı ürünsüz eski kasa satırları da bağlanır (writeMatch ile aynı sınır: ay ve seçili
+          // şube; "Tümü"de ana para birimindeki şubeler, yabancı para birimli şubenin satırı bağlanmaz: P7)
           const open = await tx
             .select({ id: s.salesLines.id, posName: s.salesLines.posName })
             .from(s.salesLines)
-            .where(andWhere(eq(s.salesLines.month, data.month), isNull(s.salesLines.productId), eq(s.salesLines.isService, false), branchWhere(s.salesLines.branchId, scope)));
+            .where(andWhere(eq(s.salesLines.month, data.month), isNull(s.salesLines.productId), eq(s.salesLines.isService, false), await currentParaBranchWhere(s.salesLines.branchId)));
           const ids = open.filter((l) => samePosName(l.posName, posName)).map((l) => l.id);
           if (ids.length) await tx.update(s.salesLines).set({ productId: mine.productId }).where(inArray(s.salesLines.id, ids));
         })
@@ -677,7 +717,9 @@ export async function saveLine(input: { id: number | null; month: string; posNam
     const posName = data.posName.replace(/\s+/g, " ");
     const db = getDb();
     const index = createPosMappingIndex(await db.select().from(s.posMappings));
-    const mp = index.get(posName);
+    // Para birimi ana para birimi olmayan şubenin satırına hafızadaki eşleşme uygulanmaz (P7; satır ürünsüz kalır). Bugün o
+    // şubenin satırı yukarıdaki para kapısında (P3) zaten yazılmaz; kapı açılınca (P10a) bu kural geçerli
+    const mp = yabanciOlan(await yabanciSubeler(db), [lineBranch]) ? undefined : index.get(posName);
     let linked = false;
     if (input.id) {
       const [old] = await db.select().from(s.salesLines).where(eq(s.salesLines.id, z.number().int().parse(input.id)));

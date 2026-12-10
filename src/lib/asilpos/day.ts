@@ -803,3 +803,12 @@ export function resolvePosLine(
   if (m && (m.productId !== null || m.isService)) return { productId: m.productId, isService: m.isService, via: "eslestirme" };
   return { productId: null, isService: false, via: null };
 }
+
+/**
+ * Para birimi ana para birimi olmayan şubenin satırı (P7; src/lib/ad-esleme.ts): resolvePosLine'ın hiçbir adımı (satış
+ * kalemi, sitenin kalemi, POS adı eşleştirmesi) çalışmaz, çünkü üçü de panelin Türkiye ürünlerine çıkar. Satır KP-20b'nin
+ * perakende kataloğu gelene dek ürünsüz kalır; yalnız kasanın kendi hizmet işareti (ürün bağı değil) korunur
+ */
+export function yabanciPosLine(line: Pick<PosDayLine, "isService">): PosLineMatch {
+  return line.isService ? { productId: null, isService: true, via: "hizmet" } : { productId: null, isService: false, via: null };
+}
