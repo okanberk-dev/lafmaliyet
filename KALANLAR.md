@@ -1,4 +1,4 @@
-# Kalanlar (10 Aralık 2026, gece)
+# Kalanlar (10 Aralık 2026, sabah)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §4'teki sıradan devam et.
 Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır (§2). Tarihçe burada tutulmaz:
@@ -29,7 +29,7 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 `df -h`). `gh` ve `vercel` bu Mac'te açık (kapsam `okans-projects-fcf7250e`); yerel Postgres `postgres://localhost/postgres`
 (canlı kopya `lm_yedek_prova`). Kasada ayrıca `AGENTS.md`, `docs/KALANLAR.md`; sitede CLAUDE.md › Çalışma Kuralları.
 
-## 1. Durum (10 Aralık 2026, gece)
+## 1. Durum (10 Aralık 2026, sabah)
 
 **9–10 Aralık gece (sahibin açık izniyle: "taslakta main'e atılması gereken varsa gönderebilirsin", "her şeyi yap"):**
 - **Kasa:** 10 PR main'e girdi, squash, tarayıcıdan: #310 (0.43.0, başka POS'tan çekilen kart), #309 (Kenya planı, belge),
@@ -38,14 +38,18 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
   #311→#318 squash sonrası her adımda `git merge -s ours main` ile güncellendi: her adımda main ağacı = önceki dalın
   ağacı ve yeni birleşme ağacı = CI'ın yeşil verdiği ağaç (karma ile doğrulandı); son ağaç (c3cdab9) yerelde de tam
   `npm test`'ten geçti (572 dosya, 7.050 test). vergi-oranlari'nın "windows" işi bir kez "kasa penceresi önceki sürümle
-  açılmadı: 180 sn" ile düştü, yeniden koşunca geçti (zamanlama oynaklığı). Tuzla 0.42.0'da, gün sonunda 0.46.0'ı kurar;
-  Marina çevrimdışı (gün kapalı), açılınca alır.
+  açılmadı: 180 sn" ile düştü, yeniden koşunca geçti (zamanlama oynaklığı). **Tuzla 0.46.0'ı 10 Ara 01:03'te kurdu**;
+  Marina çevrimdışı (9 Ara 21:4x'ten beri), açılınca alır. Sabah ilk açılışta ikisinin de 0.46.0 ile çevrimiçi olduğu
+  Uzaktan › Merkez'den okunur.
 - **Panel:** #437 (0.66.0, göç 0127) 23:36'da birleşti ama **Vercel derlemesi düştü**: göç `branches` tablosunun kilidini
   4 denemede de alamadı (iki postgres.js işlemi 5+ dk açıktı; 55P03). Koruma işlemi geri aldı, şema ve yayındaki sürüm
   değişmedi, canlı 0.65.0'da sorunsuz. **Ders: gece yasağı (22:00–03:00) bu yüzden var; izin olsa da göçlü PR gece
   birleşmez.** Göç provası yerel Postgres 16'da yapıldı (0000–0127; var olan şubeler TR/TRY/kafe/tr/kendi, CHECK'ler
-  çalışıyor). #438–#443 ve #444 (sabit giderlerde kira stopajı, 0.68.2) 03:10'dan sonra sırayla birleşir; ilk yayın
-  0127'yi de uygular.
+  çalışıyor). **10 Ara sabahı (08:4x–09:1x) #438, #439, #440, #441, #442, #443 ve #444 sırayla birleşti** (merge commit,
+  tarayıcıdan); her birinden sonra Vercel yayını "Ready". İlk yayın (#438) 0127'yi 2 sn'de uyguladı ("Veritabanı şeması
+  güncel (128 migration)"). Panel main **0.68.2**. #444: Sabit giderler'de kira stopajı kira satırının altında yazar,
+  kart ve liste toplamı başlıkla aynı (Tuzla 325.669 ₺; kira kartı 180.000 ₺), canlıda doğrulandı. 03:10'daki plan
+  Chrome bağlantısı koptuğu için sabaha kaldı (API'den birleştirme commit iletisine iz ekleyebileceği için yapılmadı).
 - **Veri düzeltmesi (Faturalar, Tuzla):** sınıflanmamış ("Diğer") faturalar Gelir-gider'de "Sarf malzemesi"ne düşüyordu.
   Enerjisa'nın 16.332 ₺'lik elektrik faturası hem sabit gider "Elektrik" hem Sarf olarak iki kez sayılıyordu → "Hizmet"
   yapıldı (sabit elektrik kalır). Bitki çayları (MİM Çay, Deniz Aydoğan, Hasan Kesgin, İsmail Tarık Sırma, Atlas ıhlamur,
@@ -347,7 +351,8 @@ Her iş: uygula → (gerekirse) bağımsız inceleme → düzelt → fark okunur
 beklemez, tek rapor verir; CI'ı ana oturum izler. Effort: koordinasyon ve salt okuma medium, canlıya/paraya/stok değerine
 dokunan iş high, inceleme xhigh.
 
-**Şimdi sürenler:** Tuzla'nın 0.46.0'ı gün sonunda kurması; Marina açılınca alır. Panel #438–#444 03:10'dan sonra (§1).
+**Şimdi sürenler:** Marina'nın 0.46.0'ı açılınca kurması. Panel zinciri ve #444 birleşti (§1). Kenya programının sıradaki
+PR'ları başka oturumda: panel #445, kasa #319, #320 (taslak).
 
 **Önce bu (10 Ara):** 1 ve 4 tamam (9 Ara 22:5x okundu: 70 satır 8 Ara 22:05'te yedekle uygulandı; Tuzla 0.42.0 kurdu).
 2 ve 3 Marina kasası çevrimiçiyken yapılır (9 Ara gece kapalıydı).
