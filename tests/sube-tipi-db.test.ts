@@ -19,7 +19,10 @@
 // - para birimi kapısı (src/lib/sube-tipi.ts SUBE_ACILABILIR_PARA_BIRIMLERI, bugün yalnız TRY): kapalıyken Kenya şubesi
 //   açılmaz ve Türkiye şubesinin ülkesi Kenya yapılmaz, hiçbir şey yazılmaz; var olan Kenya şubesinin ülkeye dokunmayan
 //   düzenlemesi geçer. Kenya testleri şubeyi eylemle açtığı için kapı yalnız onların bloğunda açılır
-//   (tests/helpers/para-kapisi.ts; üretim kodunda kanca yok); göç, Türkiye testleri ve son test kapı kapalıyken koşar.
+//   (tests/helpers/para-kapisi.ts; üretim kodunda kanca yok); göç, Türkiye testleri ve son test kapı kapalıyken koşar;
+// - para birimi kilidi (KP-8): şubede para kaydı (kasa raporu, Kasadan çıkanlar, kira, elle aylık ciro, maaş, yatırım,
+//   kasa sayımı, sürüm geçmişi, tutarlı mal girişi…) varken ülke ve para birimi değişmez (kapı açıkken de); ülkeye
+//   dokunmayan düzenleme, kaydı olmayan şube ve tutar taşımayan satırı olan şube bugünkü gibi.
 //
 // SUBE_TIPI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/sube-tipi-db.test.ts
@@ -515,5 +518,69 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
     const kadikoy = await branches.createBranch({ id: "kadikoy", name: "Kadıköy", kind: "fiziksel", posSource: "asilpos", isTuru: "perakende", sektor: "ev_yasam", kimlik: NAIROBI.kimlik });
     assert.equal(kadikoy.ok, true, JSON.stringify(kadikoy));
     assert.deepEqual([(await branchRow("kadikoy")).country, (await branchRow("kadikoy")).currency], ["TR", "TRY"]);
+  });
+
+  test("para birimi kilidi (KP-8): para kaydı olan şubenin ülkesi ve para birimi değişmez; öteki alanlar ve kaydı olmayan şube bugünkü gibi", async () => {
+    await konsol();
+    const kilit = { ok: false, error: "Şubede para kaydı var: ülke ve para birimi değişmez" };
+    const gecmis = async () => (await db.select().from(s.activityLog)).length;
+    // Kenya şubeleri: kapı açılış eylemini reddettiği için satır doğrudan (kapı açılınca olacak olan); kasa kullanımda değil
+    const kenya = (id: string): typeof s.branches.$inferInsert => ({ id, name: id, kind: "fiziksel", posSource: "asilpos", active: true, country: "KE", currency: "KES", businessType: "perakende", sector: "ev_yasam", locale: "en" });
+    await db.insert(s.branches).values([kenya("garissa"), kenya("lamu"), kenya("malindi")]);
+    await db.insert(s.cashReports).values({ date: "2026-12-01", branchId: "garissa", zTotal: 5260, submittedByName: "Coco" });
+    await db.insert(s.cashOuts).values({ date: "2026-12-01", branchId: "malindi", amount: 300, kind: "harcama", store: "Market", description: "süt", docType: "fis", receiptNo: "M-1", createdByName: "Kasa" });
+    const once = await gecmis();
+    for (const id of ["garissa", "malindi"]) {
+      const row = await branchRow(id);
+      assert.deepEqual(await branches.updateBranch({ id, ulke: "TR" }), kilit, id);
+      assert.deepEqual(await branches.updateBranch({ id, ulke: "TR", name: `${id} yeni`, dil: "tr" }), kilit, `${id}: aynı çağrıdaki öteki alanlar da yazılmaz`);
+      assert.deepEqual(await branchRow(id), row, `${id} satırı bayt bayt aynı`);
+    }
+    assert.equal(await gecmis(), once, "reddedilen denemeler işlem geçmişine yazılmadı");
+    // Ülkeye dokunmayan düzenleme ve aynı ülkeyi göndermek geçer
+    assert.equal((await branches.updateBranch({ id: "garissa", dil: "tr", name: "Garissa Mağaza" })).ok, true);
+    assert.equal((await branches.updateBranch({ id: "garissa", ulke: "KE", dil: "en" })).ok, true);
+    assert.deepEqual([(await branchRow("garissa")).name, (await branchRow("garissa")).country, (await branchRow("garissa")).currency, (await branchRow("garissa")).locale], ["Garissa Mağaza", "KE", "KES", "en"]);
+    // Kaydı olmayan Kenya şubesi bugünkü gibi Türkiye'ye çekilir
+    assert.equal((await branches.updateBranch({ id: "lamu", ulke: "TR" })).ok, true);
+    assert.deepEqual([(await branchRow("lamu")).country, (await branchRow("lamu")).currency], ["TR", "TRY"]);
+    // Kasa dışındaki para kayıtları da kilitler (bağımsız inceleme: kira, elle aylık ciro, maaş, yatırım, kasa sayımı,
+    // silinmiş günün sürüm geçmişi, tutarlı mal girişi; her şubede yalnız biri)
+    const [malzeme] = await db.insert(s.ingredients).values({ name: "Kenya testi süt", category: "Süt", unit: "ml" }).returning({ id: s.ingredients.id });
+    const yalnizBir: [string, () => Promise<unknown>][] = [
+      ["kira", () => db.insert(s.fixedExpenses).values({ branchId: "kira", name: "Kira", section: "kira", amount: 150000 })],
+      ["ciro", () => db.insert(s.months).values({ branchId: "ciro", month: "2026-11", posRevenue: 520000 })],
+      ["maas", () => db.insert(s.staff).values({ branchId: "maas", name: "Wanjiru", netSalary: 30000 })],
+      ["yatirim", () => db.insert(s.investments).values({ branchId: "yatirim", name: "Raf", amount: 90000 })],
+      ["sayim", () => db.insert(s.cashCounts).values({ branchId: "sayim", date: "2026-12-01", amount: 5260, userName: "Coco" })],
+      ["gecmis", () => db.insert(s.posDayRevisions).values({ branchId: "gecmis", date: "2026-12-01", zNo: 1, body: {} as never })],
+      ["giris", () => db.insert(s.stockEntries).values({ branchId: "giris", date: "2026-12-01", kind: "giris", ingredientId: malzeme!.id, qty: 1000, enteredQty: 1, enteredUnit: "LT", amount: 250 })],
+    ];
+    await db.insert(s.branches).values([...yalnizBir.map(([id]) => kenya(id)), kenya("bosay"), kenya("tutarsiz")]);
+    for (const [, yaz] of yalnizBir) await yaz();
+    // Tutar taşımayan satırlar para kaydı değildir: yalnız açık gün sayılı ay satırı, tutarsız mal girişi
+    await db.insert(s.months).values({ branchId: "bosay", month: "2026-11", openDays: 26 });
+    await db.insert(s.stockEntries).values({ branchId: "tutarsiz", date: "2026-12-01", kind: "giris", ingredientId: malzeme!.id, qty: 1000, enteredQty: 1, enteredUnit: "LT" });
+    for (const [id] of yalnizBir) {
+      assert.deepEqual(await branches.updateBranch({ id, ulke: "TR" }), kilit, id);
+      assert.deepEqual([(await branchRow(id)).country, (await branchRow(id)).currency], ["KE", "KES"], id);
+    }
+    for (const id of ["bosay", "tutarsiz"]) assert.equal((await branches.updateBranch({ id, ulke: "TR" })).ok, true, `${id}: tutar taşımayan satır kilitlemez`);
+    // Türkiye şubesi: kayıt yokken de varken de ülkeye dokunmayan düzenleme bugünkü gibi; ülkesi kapı yüzünden Kenya yapılmaz
+    const cevrilemez = { ok: false, error: "Şubenin ülkesi henüz Kenya yapılamıyor: panel iki para birimini ayrı göstermeye hazır olunca yapılabilecek." };
+    assert.equal((await branches.updateBranch({ id: "datca", name: "Datça Kafe" })).ok, true);
+    assert.deepEqual(await branches.updateBranch({ id: "datca", ulke: "KE" }), cevrilemez, "kayıtsız Türkiye şubesi: bugünkü ret");
+    await db.insert(s.cashReports).values({ date: "2026-12-01", branchId: "datca", zTotal: 1000, submittedByName: "Ayşe" });
+    assert.equal((await branches.updateBranch({ id: "datca", name: "Datça", ulke: "TR", sahiplik: "kendi" })).ok, true, "aynı ülke ve öteki alanlar geçer");
+    assert.deepEqual(await branches.updateBranch({ id: "datca", ulke: "KE" }), cevrilemez, "kapı kilitten önce");
+    // Kapı açık olsa da (yalnız bu süreçte) para kaydı olan Türkiye şubesinin ülkesi değişmez
+    const kapat = kapiyiAc();
+    try {
+      assert.deepEqual(await branches.updateBranch({ id: "datca", ulke: "KE" }), kilit);
+    } finally {
+      kapat();
+    }
+    assert.deepEqual([(await branchRow("datca")).name, (await branchRow("datca")).country, (await branchRow("datca")).currency], ["Datça", "TR", "TRY"]);
+    for (const id of ["tuzla", "marina"]) assert.deepEqual(profilSutunlari(await branchRow(id)), ["TR", "TRY", "kafe", null, "tr", "kendi", null, null], id);
   });
 });

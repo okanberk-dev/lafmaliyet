@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.67.1 (9 Aralık 2026)
+
+- Başka para birimiyle çalışan bir şubenin kasası gün sonunu gönderdiğinde panel o günü, o para birimini göstermeye hazır olana dek almıyor; gün kaybolmuyor, kasada bekliyor ve panel hazır olunca kendiliğinden gidiyor. Kasa yanlış para birimiyle gönderirse gün yazılmıyor, Ayarlar'daki kasa kartında nedeni görünüyor. M-Pesa gibi mobil para ödemeleri gün sonunda kendi türüyle saklanıyor. Para kaydı olan şubenin ülkesi ve para birimi artık değiştirilemiyor. Tuzla ve Marina'da hiçbir şey değişmedi.
+
 ## 0.67.0 (9 Aralık 2026)
 
 - Mağaza şubesi seçiliyken panel yalnız o şubenin işine yarayan ekranları gösteriyor: hammadde, reçete, stok sayımı, karaoke, sipariş, komisyon gibi kafe ekranları yok, Şube ayarları'nda da ilgisiz kartlar gizli. Yurt dışındaki şube (Kenya şubesi açılabildiğinde) Paraşüt, maaş ve SGK, nakit planı, WhatsApp kasa metni ve yemek kartı olmadan açılacak; banka POS kartında Türkiye'nin yazarkasaları seçilmeyecek. "Bu şubede kullanılmıyor" ekranındaki şube düğmeleri yalnız o ekranın gerçekten açık olduğu şubelere götürüyor. Mağaza şubesi Paraşüt, komisyon, eski kasa ve çalışma takvimi ayarlarında artık kendiliğinden Tuzla'nınkini almıyor, kendi ayarıyla başlıyor (istenirse "Tuzla ile aynı" seçilebilir). Tuzla, Marina ve "Tümü" görünümünde hiçbir şey değişmedi.

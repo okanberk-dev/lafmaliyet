@@ -93,7 +93,7 @@ gün sonu (ve düzeltme)
                                                        ├─ pos_day_reports: günün özeti (yenisi eskisinin yerine)
                                                        ├─ pos_daily_sales: günün satırları silinir, yenisi yazılır
                                                        └─ cash_outs: kasa hareketleri satır satır (Faz 3, sayılan gün)
-     ◀── 200 {ok, date, lines, matched, unmatched, counted, switchDay, nextOpening, staff?} · 400 {error, field} · 409 {error, date, zNo} · 409 {error: "wrong_branch", sube, expected} · 401 · 413 · 503
+     ◀── 200 {ok, date, lines, matched, unmatched, counted, switchDay, nextOpening, staff?} · 400 {error, field} · 409 {error, date, zNo} · 409 {error: "wrong_branch", sube, expected} · 409 {error: "currency_mismatch", currency, expected} · 401 · 413 · 503 · 503 {error: "currency_not_ready", currency}
                                                     └─ sonuç integration_state › 'lafpos' satırına (Ayarlar › AsilPOS kartı)
 
 GET /api/panel/pos/urunler (imzalı)  ─────────▶  maliyet modelinden siteye bağlı ürünler
@@ -115,13 +115,15 @@ GET /api/panel/pos/gun-fotografi?date= (imzalı) ▶ günün fotoğraf durumu {v
 
 ### Gün sonu: `POST /api/pos/gun`
 
-Gövde katı JSON, en çok 256 KB. Tutarlar TL (iki ondalık; fazlası yuvarlanır), ciro ve menü değeri KDV dahil:
+Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana birimindedir (`currency`; yoksa TRY): Türkiye'de TL
+(iki ondalık; fazlası yuvarlanır). Ciro ve menü değeri KDV dahil:
 
 | Alan | İçerik |
 |------|--------|
 | `version` | `1`; başka sürüm reddedilir |
 | `source` | `"lafpos"` (kasa bunu gönderir; panel `"asilpos"`'u da kabul eder) |
 | `sube` | İsteğe bağlı: kasanın şube kimliği (2-24 karakter, küçük harfle başlar: harf, rakam, tire); AsilPOS'un şubesi (kütükten; bugün `marina`) değilse gün yazılmaz, 409 `wrong_branch` (aşağıda "Şubeler"). Eski kasa göndermez |
+| `currency` | İsteğe bağlı (KP-8, 9 Aralık 2026): günün para birimi, ISO 4217 biçiminde üç büyük harf (`TRY`, `KES`). Yoksa TRY sayılır; Türkiye'nin kasası göndermez. Biçim bozuksa (`try`, `TRYX`, `null`) 400 `{ error: "invalid", field: "currency" }`; tanınmayan ya da günü henüz kabul edilmeyen birim 503, şubeninkiyle uyuşmayan 409 (aşağıda "Para birimi"). Gün özetine (`dayHash`) girmez |
 | `date` | İş günü `YYYY-MM-DD` (gün 05:00'te döner, Kasa raporuyla aynı kural); bugünün iş gününden sonrası reddedilir |
 | `z` | `zNo`, `receipts`, `zTotal`, `cash`, `card`, `mealCard`, `online`, `other`, `offRevenue`, `discounts`, `openingCash`, `cashOut` (harcama), `countedCash` (sayılmadıysa `null`), `handedOver` (gün içindeki teslim), `cashDiff` (`null` olabilir); isteğe bağlı (yazılmayabilir ya da `null`): `cashIn` (≥ 0; nakit satış dışında çekmeceye giren: giriş, nakit müşteri tahsilatı ve nakit bahşiş; yoksa 0 sayılır; Kasa raporunda "Gün içinde kasaya giren"), `expectedCash` (AsilPOS'un olması gereken nakdi), `cardTips` ve `cardCollections` (kartla bahşiş ve kartla cari tahsilatı; aşağıda "Kart") |
 | `lines[]` | `posName`, `siteMenuId` (`null` olabilir), `slot` (`"M"`, `"L"` ya da `null`), `qty`, `revenue`, `isService`; bir POS adı günde bir kez |
@@ -153,7 +155,9 @@ Gövde katı JSON, en çok 256 KB. Tutarlar TL (iki ondalık; fazlası yuvarlan�
 - **Denetim sırası:** anahtar yoksa `503 {"error":"not_configured"}`; gövde 256 KB'tan büyükse
   `413 {"error":"too_large"}`; imza yok, yanlış ya da 5 dakikadan eski / ileriyse `401 {"error":"unauthorized"}`
   (ayrıntı verilmez); gövde sözleşmeye uymazsa `400 {"error":"invalid","field":"lines.3.qty"}` (ilk sorunlu alanın
-  yolu; gövde okunamazsa `body`); o güne panelde başka bir Z no ile yazılmış gün sonu varsa
+  yolu; gövde okunamazsa `body`); kasa başka şubeye ayarlıysa `409 wrong_branch` (aşağıda "Şubeler"); para birimi
+  hazır değilse `503 currency_not_ready`, şubeninkiyle uyuşmuyorsa `409 currency_mismatch` (aşağıda "Para birimi"); o
+  güne panelde başka bir Z no ile yazılmış gün sonu varsa
   `409 {"error":"z_conflict","date":"2026-10-26","zNo":127}` (`zNo` paneldeki Z'nin numarası). Yazılınca
   `200 {"ok":true,"date":"2026-10-26","lines":42,"matched":40,"unmatched":["PUMPKIN CHAI LATTE"],"counted":false,"switchDay":null,"nextOpening":null}`:
   `matched` ürüne ya da hizmete bağlanan satır sayısı, `unmatched` ürüne bağlanamayan POS adları (çok satılan önce, en
@@ -210,6 +214,51 @@ Gövde katı JSON, en çok 256 KB. Tutarlar TL (iki ondalık; fazlası yuvarlan�
   canlıya uygulandı; yeniden üretilmez (`tests/migrations.test.ts` günlükteki zamanını kilitler). Yalnız ekleme: Instant Rollback'te
   eski kod sütunu okumaz, yazdığı raporda 0 kalır; yalnız girenli bir raporun olması gerekenini eski kod girensiz
   hesaplar (giren kadar fazla görünür), düzeltme ileri yayınlanır.
+
+#### Para birimi (KP-8, 9 Aralık 2026)
+
+Gövdenin `currency`'si günün para birimidir; alan yoksa TRY (Türkiye'nin kasası göndermez, yanıtı ve gün özeti
+değişmez). Şubenin para birimi `branches.currency`'dir (ülkeden gelir); ayrı bir para birimi sütunu ya da göç yoktur.
+Denetim `wrong_branch`'tan sonra, yazımdan önce yapılır (`src/server/asilpos/ingest.ts` › `currencyRejection`); iki retin
+ikisinde de hiçbir şey yazılmaz (gün, sürüm geçmişi, satış satırı, stok, Kasadan çıkanlar, denetim kaydı, bildirim):
+
+1. **Kabul kapısı önce.** Şubenin para birimi `GUN_KABUL_PARA_BIRIMLERI`'nde değilse ya da gövdenin para birimi panelin
+   tanımadığı bir kodsa (`src/lib/sube-tipi.ts` `PARA_BIRIMLERI`'nde yok; ör. `USD`):
+   `503 {"error":"currency_not_ready","currency":"KES"}` ve `Retry-After: 3600` (`currency`: hazır olmayan birim, tanınmayan
+   kod ya da şubeninki). Kapı kapalıyken şubeyle uyuşmayan gövde de 503 alır. Kapı `src/lib/asilpos/day.ts`'te bir kod
+   sabitidir, ayar değildir; bugün yalnız `["TRY"]`. KES'i, para sızıntısı taramasını CI'a getirip Kenya'nın gününü açan iş
+   ekler (AsilPOS deposu `docs/09-KENYA-PERAKENDE.md` §5.1 P12).
+2. **Uyuşmazlık.** Kapı açıkken gövdenin para birimi (yoksa TRY) şubeninkinden başkaysa
+   `409 {"error":"currency_mismatch","currency":"KES","expected":"TRY"}`. Bugün yalnız TRY kabul edildiği için bu, TRY
+   şubesine KES (ya da tanınan başka bir birim) gönderen kasada görülür.
+
+**Neden 503.** Bugünkü kasa 400, 409, 413 ve 422'yi kalıcı ret sayar: günü 365 gün park eder ve patrona alarm gönderir
+(yalnız `wrong_branch` günde bir yeniden denenir). Öteki 2xx olmayan yanıtları (503 dahil) geçici sayar ve üstel beklemeyle
+kendiliğinden yeniden dener (bugün en çok yaklaşık 4 saatte bir); `Retry-After`'ı okumaz. Böylece panel o para birimini
+kabul etmeye hazır olana dek Kenya'nın günü kasanın kuyruğunda bekler, kapı açılınca kendiliğinden gider; hiçbir gün
+kaybolmaz. Kasa 503'ün metnini bugün "panel şu an yanıt vermiyor" diye yazar; `currency_not_ready` ve
+`currency_mismatch`'in kendi metni ve `wrong_branch` gibi bekletilmesi kasanın payıdır (K2). 503'te durum satırına
+hiçbir şey yazılmaz (gövdesiz günlüğe `[asilpos] reddedildi 503 currency_not_ready` düşer); 409 `currency_mismatch`
+öteki 409'lar gibi Ayarlar › AsilPOS kartında görünür.
+
+**Mobil para.** M-Pesa gibi mobil para yeni bir Z alanı açmaz: ödeme satırı `zField: "other"`, `kind: "mobil"` ile gelir,
+`z.other`'ın içindedir. `kind` gün özetine girmez; bugün yalnız kabul edilir ve saklanır (Kasa raporunda ayrı satırı
+sonraki iş).
+
+**Para birimi kilidi.** Şubede para kaydı varken şubenin ülkesi ve para birimi değişmez: "Şubede para kaydı var: ülke ve
+para birimi değişmez" (`src/server/actions/branches.ts` › `paraKaydiVar`). Para kaydı, şubeye bağlı ve tutar taşıyan her
+kayıttır:
+
+- kasa: kasa raporu, kasa sayımı, Kasadan çıkanlar; AsilPOS gün kaydı, gün sonu durumu ve sürüm geçmişi (gün silinince
+  geçmiş kalır, o da sayılır); günün satış satırı; ModPOS kasa föyü ve içe aktarılan ModPOS günleri;
+- gelir-gider: aylık satış satırı; Gelir-gider'de elle yazılan aylık ciro, indirim ya da ciro dışı (yalnız açık gün
+  sayısı yazılmış ay sayılmaz); gider; sabit gider (kira, faturalar…); tek seferlik yatırım; personel (maaş, günlük
+  ücret); şubeye bağlı ya da şubenin Paraşüt hesabından gelmiş fatura;
+- stok: tutarı yazılmış mal girişi, birim fiyatlı ek stok kalemi, stok defteri;
+- menü: şubenin kendi satış fiyatı.
+
+Tek sorgudur (yalnız `exists`). Ayarların aydan itibaren değerleri ayardır, kayıt sayılmaz. Kasa kullanımdayken ve
+siteye bağlı şubedeki bugünkü kilit aynen sürer.
 
 ### Faz 2 alanları (23 Kasım 2026)
 
@@ -1358,7 +1407,7 @@ yollamaz.
 | `offDevice.cardTips` | Yazarkasadan geçmeyen kart ödemelerinin bahşişi | Kart karşılaştırmasında kartla bahşişten düşer (yanlış bahşiş farkı yok) |
 | `z.cashTips` | Nakit bahşiş (`z.cashIn`'in içinde) | Gün görünümü: kasaya giren nakdin parçası |
 | `collections[]` | Siparişsiz tahsilat (cari), ödeme türü başına `{ name, zField, channel, kind, count, amount }` | Gün görünümü: nakit / kartla tahsilat |
-| `payments[].kind` | Ödeme türünün cinsi (`nakit`, `kart`, `yemek`, `havale`, `cari`, `online`, `diger`) | Saklanır (Diğer'in içinde cari / havale) |
+| `payments[].kind` | Ödeme türünün cinsi (`nakit`, `kart`, `yemek`, `havale`, `cari`, `online`, `diger`; KP-8'den `mobil`: mobil para, `zField: other`) | Saklanır (Diğer'in içinde cari / havale / mobil para) |
 | `z.closeNote` | AsilPOS'ta kapanış / föy notu (en çok 200) | Otomatik raporun notu, gün görünümü |
 | `z.methodCounts[]` | Föyde ödeme türü başına sayılan `{ name, zField, channel, counted }` | Yalnız bilgi (gün görünümü); Banka POS'u doldurmaz |
 | `shiftCounts[]` | Vardiya devri sayımları `{ at, counted, expected, diff, confirmed }` | Gün görünümü |

@@ -4,9 +4,21 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 
 import { createPosMappingIndex } from "@/lib/calc/pos-paste";
 import { GUN_KILIDI_ONEKI } from "@/lib/asilpos/eski-adlar";
-import { buildSaleItemIndex, lineSaleItemId, parsePosDay, POS_DAY_MAX_BYTES, resolvePosLine, siteSlotKey, type PosDayPush } from "@/lib/asilpos/day";
+import {
+  buildSaleItemIndex,
+  GUN_KABUL_PARA_BIRIMLERI,
+  isParaBirimi,
+  lineSaleItemId,
+  parsePosDay,
+  posDayCurrency,
+  POS_DAY_MAX_BYTES,
+  resolvePosLine,
+  siteSlotKey,
+  type PosDayPush,
+} from "@/lib/asilpos/day";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
 import { isAsilposDay } from "@/lib/asilpos/switch";
+import { VARSAYILAN_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { onAsilposDaySaved } from "@/server/closed-days";
 import { schema as s, type DB } from "@/server/db";
 
@@ -16,8 +28,9 @@ import { detachAsilposCashOuts, syncAsilposCashOuts } from "./cash-moves";
 
 /**
  * AsilPOS'un gün sonunun alınması (docs/ASILPOS.md): `POST /api/pos/gun`'un çekirdeği. Uç yalnız isteği okuyup buraya
- * verir; denetim sırası anahtar (503), boyut (413), imza (401), gövde (400), sonra yazım (o güne başka bir Z ile
- * yazılmış özet varsa 409, hiçbir şey yazılmaz). Veritabanını parametre alır
+ * verir; denetim sırası anahtar (503), boyut (413), imza (401), gövde (400), şube (409 wrong_branch), para birimi (503
+ * currency_not_ready, 409 currency_mismatch), sonra yazım (o güne başka bir Z ile yazılmış özet varsa 409, hiçbir şey
+ * yazılmaz). Veritabanını parametre alır
  * (tests/asilpos-db.test.ts doğrudan çalıştırır).
  */
 
@@ -30,6 +43,34 @@ export { posKeysConfigured, posRequestCaller, type PosCaller } from "./branch";
 export interface EndpointResult {
   status: number;
   body: Record<string, unknown>;
+  /** Yanıtın ek başlıkları (503 currency_not_ready: Retry-After); uç yanıta ekler */
+  headers?: Record<string, string>;
+}
+
+/**
+ * 503 `currency_not_ready`'nin Retry-After'ı (saniye). Bugünkü kasa başlığı okumaz: 503'ü geçici sayar ve kendi üstel
+ * beklemesiyle yeniden dener (AsilPOS deposu server/sync/lafmaliyet.ts); başlık sözleşmenin önerisidir
+ */
+export const CURRENCY_RETRY_AFTER_S = 3600;
+
+/**
+ * Para birimi denetimi (KP-8; docs/ASILPOS.md › Para birimi): şubenin para birimi (branches.currency) okunur, hiçbir şey
+ * yazılmaz. Önce kabul kapısı: şubenin para birimi GUN_KABUL_PARA_BIRIMLERI'nde değilse ya da yükün para birimi panelin
+ * tanımadığı bir kodsa 503 `{ error: "currency_not_ready", currency }` (`currency`: hazır olmayan birim, tanınmayan kod ya
+ * da şubeninki) ve Retry-After. 503: kasa onu kendiliğinden yeniden dener, 400 ve 409'u ise kalıcı ret sayıp günü park
+ * eder; panel hazır olunca gün kendiliğinden gider. Kapı önce: kapalı kapıda uyuşmazlık da 503 alır. Kapı açıkken yükün para
+ * birimi (alan yoksa TRY) şubeninkinden başkaysa 409 `{ error: "currency_mismatch", currency, expected }`. Türkiye'nin
+ * kasası alanı göndermez: TRY şubesinde TRY sayılır, denetim geçer
+ */
+async function currencyRejection(db: DB, branchId: string, day: PosDayPush): Promise<EndpointResult | null> {
+  const sent = posDayCurrency(day);
+  const [row] = await db.select({ currency: s.branches.currency }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+  const expected = row?.currency ?? VARSAYILAN_PARA_BIRIMI;
+  const kabul = (GUN_KABUL_PARA_BIRIMLERI as readonly string[]).includes(expected);
+  const notReady = !isParaBirimi(sent) ? sent : !kabul ? expected : null;
+  if (notReady !== null) return { status: 503, body: { error: "currency_not_ready", currency: notReady }, headers: { "Retry-After": String(CURRENCY_RETRY_AFTER_S) } };
+  if (sent !== expected) return { status: 409, body: { error: "currency_mismatch", currency: sent, expected } };
+  return null;
 }
 
 /** 200 yanıtında en çok bu kadar eşleşmeyen POS adı (AsilPOS bağlantı ekranında gösterir) */
@@ -181,9 +222,11 @@ export async function storePosDay(db: DB, day: PosDayPush, now: Date, branchId: 
  * `POST /api/pos/gun`: imzalı gövdeyi denetler ve yazar. Yanıtlar: 200 `{ ok, date, lines, matched, unmatched }`
  * (`matched`: ürüne ya da hizmete bağlanan satır; `unmatched`: ürüne bağlanamayan POS adları, en çok 50), 400
  * `{ error: "invalid", field }` (ilk sorunlu alanın yolu), 401 `{ error: "unauthorized" }`, 409
- * `{ error: "z_conflict", date, zNo }` (o güne başka bir Z ile yazılmış özet var; `zNo` kayıtlı olanınki, hiçbir şey
- * yazılmadı), 413 `{ error: "too_large" }`, 503 `{ error: "not_configured" }`. Veritabanı hatası fırlar (uç 500 döner,
- * AsilPOS yeniden dener).
+ * `{ error: "wrong_branch", sube, expected }`, 409 `{ error: "currency_mismatch", currency, expected }` (yükün para birimi
+ * şubeninki değil), 409 `{ error: "z_conflict", date, zNo }` (o güne başka bir Z ile yazılmış özet var; `zNo` kayıtlı
+ * olanınki, hiçbir şey yazılmadı), 413 `{ error: "too_large" }`, 503 `{ error: "not_configured" }`, 503
+ * `{ error: "currency_not_ready", currency }` (Retry-After: 3600; panel o para birimini henüz kabul etmiyor, kasa yeniden
+ * dener). Retlerde hiçbir şey yazılmaz. Veritabanı hatası fırlar (uç 500 döner, AsilPOS yeniden dener).
  */
 export async function receivePosDay(
   db: DB,
@@ -199,6 +242,9 @@ export async function receivePosDay(
   const expected = input.branchId;
   if (expected === null) return { status: 401, body: { error: "unauthorized" } };
   if (parsed.data.sube && parsed.data.sube !== expected) return { status: 409, body: { error: "wrong_branch", sube: parsed.data.sube, expected } };
+  // Para birimi (KP-8): şubeden sonra; kapı kapalıysa ya da birim tanınmıyorsa 503, uyuşmuyorsa 409. Hiçbir şey yazılmaz
+  const para = await currencyRejection(db, expected, parsed.data);
+  if (para) return para;
   const r = await storePosDay(db, parsed.data, now, expected);
   if (!r.ok) return { status: 409, body: { error: "z_conflict", date: parsed.data.date, zNo: r.zNo } };
   return { status: 200, body: { ok: true, date: parsed.data.date, lines: r.lines, matched: r.matched, unmatched: r.unmatched } };

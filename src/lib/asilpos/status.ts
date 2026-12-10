@@ -64,9 +64,11 @@ export interface AsilposRejection {
   sentZNo: number | null;
   /** Yönetici o günün kaydını sildi (409'un çözümü); gün AsilPOS'tan elle yeniden gönderilince yazılır */
   clearedAt: string | null;
-  /** 409 wrong_branch: kasanın gönderdiği şube ve panelin beklediği (eski kayıtta yok) */
+  /** 409 wrong_branch: kasanın gönderdiği şube ve panelin beklediği (eski kayıtta yok); currency_mismatch'te `expected` şubenin para birimi */
   sube?: string | null;
   expected?: string | null;
+  /** 409 currency_mismatch (KP-8): kasanın gönderdiği para birimi */
+  currency?: string | null;
 }
 
 /** AsilPOS'ta reddedilen ya da silinen günü yeniden gönderen yol (AsilPOS kendisi yeniden denemez) */
@@ -112,6 +114,7 @@ const rejectionSchema = z.object({
   clearedAt: z.string().nullable().catch(null),
   sube: z.string().nullable().optional().catch(null),
   expected: z.string().nullable().optional().catch(null),
+  currency: z.string().nullable().optional().catch(null),
 });
 const unverifiedSchema = z.object({ count: z.number(), lastAt: z.string(), lastStatus: z.number() });
 
@@ -183,6 +186,12 @@ export function rejectionText(e: AsilposRejection, today: string): string {
       return `Gün sonu sözleşmeye uymadı${day ? ` (${day})` : ""}: ilk sorunlu alan ${e.field ?? "bilinmiyor"}. Hiçbir şey yazılmadı; AsilPOS'un sürümü panelle uyumlu mu? Düzeltilince ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
     case "wrong_branch":
       return `AsilPOS'un kasası${e.sube ? ` "${e.sube}"` : " başka bir"} şubeye ayarlı${day ? ` (${day})` : ""}; panel AsilPOS'un gün sonunu ${e.expected ? `"${e.expected}"` : "AsilPOS'un"} şubesi için alıyor, hiçbir şey yazılmadı. AsilPOS'ta ${KASA_SUBE_KIMLIGI}ni düzeltin, sonra ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
+    case "currency_mismatch":
+      return `AsilPOS'un kasası gün sonunu ${
+        e.currency
+          ? `${e.currency} para birimiyle gönderdi${day ? ` (${day})` : ""}, ama şubenin para birimi ${e.expected ?? "bu değil"}`
+          : `şubenin para biriminden${e.expected ? ` (${e.expected})` : ""} farklı bir para birimiyle gönderdi${day ? ` (${day})` : ""}`
+      }; hiçbir şey yazılmadı. Kasanın şubesini ve ülkesini denetleyin, sonra ${ASILPOS_RESEND_PATH}'e basın (AsilPOS kendisi yeniden denemez).`;
     case "server_error":
       return `Panel gün sonunu yazamadı${day ? ` (${day})` : ""}: veritabanı hatası. AsilPOS kendisi yeniden dener; sürerse Vercel günlüğünde [asilpos].`;
     default:
