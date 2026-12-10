@@ -233,6 +233,23 @@ En çok kazandıracak sihirbazlar ve çağıracakları bugünkü eylemler:
 | Şubeyi kapat | Canlı mı, bekleyen kurulumlar, onay | `updateBranch` |
 | Kasaları güncelle | Geride kalan kasalar, gün kapalı mı, sırayla "Şimdi güncelle" | `kasaSimdiGuncelle` (Lisans ve güncelleme'nin eylemi) |
 
+## Güvenlik (0.70.0)
+
+- **Oturum 12 saat:** konsol belirteci düzenlendiği andan 12 saat sonra geçmez (`YONETIM_SAAT`; eski 30 günlük belirteç
+  de). Panelin oturumu değişmedi.
+- **Proxy kapısı:** `/yonetim` altındaki sayfa isteği (GET, HEAD; eylem değil) çerezsizse girişe, çerez geçersizse
+  çerezi silen `/yonetim/oturum-bitti`'ye gider (`konsolOturumYolu`); giriş ve oturum-bitti dışarıda. Konsolun her
+  yanıtı `Cache-Control: private, no-store`. Sayfa ve eylemler yine `requireYonetim` ister (proxy yalnız ilk kapı).
+- **Kademeli kilit:** asıl yöneticinin hesabı (panel, konsol, kasa açılışı) 5 hatada 15 dakika, art arda (son kilit 24
+  saat içinde) 1 saat, sonra 6 saat kilitlenir; başarılı giriş ya da kilidi açma seriyi sıfırlar. Öteki hesaplar 15
+  dakika. Kilit hesabın adresine e-postayla bildirilir: saatte en çok bir (sınır veritabanında), e-posta anahtarı yoksa
+  sessizce geçer.
+- **Parola onayı:** kasayı şimdi güncellemek, sürüm sabitlemek ve sabitlemeyi kaldırmak, bir yöneticinin kilidini açmak
+  ve oturumlarını kapatmak kendi parolanızı ister (personel ve müdürün kilidi tek dokunuş kalır).
+- **İki adımlı:** isteğe bağlı (`ADMIN_2FA_REQUIRED` tanımsız). Yöneticiler sayfasının başındaki kartta açılır,
+  kapatılır, kurtarma kodları yenilenir; Genel durum'daki uyarı karta götürür. Kapatmak parolanın yanında geçerli kod ya
+  da kurtarma kodu ister (panelin Hesabım'ında da).
+
 ## İncelemenin değiştirdikleri (ilk sürüme göre)
 
 - Konsol artık ayrı oturum türü ve ayrı giriş eylemi taşır; ilk sürümde yalnız alan adına güveniliyordu ve panel

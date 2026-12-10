@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.70.0 (10 Aralık 2026)
+
+- Yönetim konsolu daha sıkı korunuyor: oturum 12 saat sonra kendiliğinden kapanır ve konsol sayfaları giriş yapmadan hiç açılmaz. Asıl yöneticinin hesabı art arda hatalı girişle kilitlenirse kilit her seferinde uzar (15 dakika, 1 saat, 6 saat) ve hesabın adresine saatte en çok bir e-posta gider. Kasa güncellemesi, sürüm sabitleme, bir yöneticinin kilidini açma ve oturumlarını kapatma artık kendi parolanızı ister.
+- İki adımlı doğrulama konsolun Yöneticiler sayfasından açılıp kapatılabilir, kurtarma kodları oradan yenilenir; Genel durum'daki "iki adımlı kapalı" uyarısı doğrudan bu karta götürür. İki adımlı yine isteğe bağlı. Kapatmak artık parolanın yanında uygulamadaki kodu ya da bir kurtarma kodunu da ister (Hesabım'da da).
+
 ## 0.69.0 (10 Aralık 2026)
 
 - Yönetim konsolu yenilendi: girişte kasaların, şubelerin ve yönetici hesaplarının durumunu ve eksikleri tek bakışta gösteren Genel durum sayfası, her eksiğin yanında düzeltileceği yere götüren düğme, solda yeni menü ve telefonda alt sekmeler. Şube listesi artık "Şubeler ve kasalar" bölümünde; açık ve koyu görünüm konsolun kendi düğmesinden seçilir. İşlemler, yetkiler ve kayıtlar değişmedi.
