@@ -214,6 +214,8 @@ export async function requireAnaAdmin(is: AsilYoneticiIsi = "subeAcma"): Promise
  * yan etkisi yok (çerezi silmez)
  */
 export async function getYonetimUser(): Promise<CurrentUser | null> {
+  // Panel oturumundaki gibi (readSessionUser): ön getirme çiziminde çerezden, saatten ve veritabanından önce durur
+  await istekAni();
   const session = await verifyYonetim((await cookies()).get(YONETIM_COOKIE)?.value);
   if (!session || typeof session.sv !== "number") return null;
   const jti = typeof session.jti === "string" ? session.jti : null;
