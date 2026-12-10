@@ -66,8 +66,10 @@ const nextConfig: NextConfig = {
     // çekirdekten yalnız LSTM'li üç sürüm (işlemciye göre biri seçilir), dil verisinden yalnız LSTM'li tur (docs/FOTOGRAF.md)
     ...Object.fromEntries(["/api/foto", "/api/foto/\\[id\\]/oku"].map((route) => [route, OCR_FILES])),
   },
-  // tesseract.js worker_threads ile kendi işçi dosyasını açar: paketlenmez, Node'un require'ıyla yüklenir
-  serverExternalPackages: ["tesseract.js", "tesseract.js-core"],
+  // tesseract.js worker_threads ile kendi işçi dosyasını açar: paketlenmez, Node'un require'ıyla yüklenir. drizzle-orm da
+  // paketlenmez (node_modules'tan tek kopya; iz sürme onu tesseract.js gibi işleve ekler): yerel üretim ölçümünde Genel
+  // bakış 678 → 492 ms, ilk istek ~0,1 sn kısa (docs/planlar/HIZ-OLCUMU.md › 10 Aralık)
+  serverExternalPackages: ["tesseract.js", "tesseract.js-core", "drizzle-orm"],
   turbopack: {
     rules: {
       "*.css": {

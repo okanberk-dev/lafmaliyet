@@ -1,6 +1,7 @@
 import "server-only";
 
 import { asc, count, eq } from "drizzle-orm";
+import { cache } from "react";
 
 import { type BranchFeature, featureAudience, featureInScope, karaokeBranchOf } from "@/lib/branch-features";
 import { type BranchRow, type BranchScope, sortBranches } from "@/lib/branches";
@@ -24,12 +25,8 @@ export const PROFIL_SUTUNLARI = {
  */
 export const KASA_PROFILI_SUTUNLARI = { ...PROFIL_SUTUNLARI, profileChangedAt: s.branches.profileChangedAt } as const;
 
-/**
- * Şube ve kanal kütüğünün okunması (docs/SUBE.md). Kurallar saf dosyada (src/lib/branches.ts); burada yalnız
- * veritabanı var. Liste her istekte okunur: üç-dört satırdır, önbelleğe alınmaz ki yeni açılan şube her ekranda
- * hemen görünsün.
- */
-export async function listBranches(db: DB = getDb()): Promise<BranchRow[]> {
+/** Kütüğün tek okuması (listBranches'in sunucu çizimindeki belleği; anahtar bağlantı) */
+const branchesOnce = cache(async (db: DB): Promise<BranchRow[]> => {
   const rows = await db
     .select({
       id: s.branches.id,
@@ -46,6 +43,17 @@ export async function listBranches(db: DB = getDb()): Promise<BranchRow[]> {
     .from(s.branches)
     .orderBy(asc(s.branches.sortOrder), asc(s.branches.name));
   return sortBranches(rows);
+});
+
+/**
+ * Şube ve kanal kütüğünün okunması (docs/SUBE.md). Kurallar saf dosyada (src/lib/branches.ts); burada yalnız
+ * veritabanı var. Liste her istekte okunur: üç-dört satırdır, istekler arası önbelleğe alınmaz ki yeni açılan şube her
+ * ekranda hemen görünsün. Bir sunucu bileşeni çiziminde bir kez okunur (React cache; Genel bakış'ta yirmiden fazla
+ * okuma birdi); eylemde, uçta ve betikte her çağrı yeniden okur (şubeyi açan eylem kendi yazdığını görür). Her çağırana
+ * kendi kopyası gider: biri listeyi ya da satırı değiştirse öbürü etkilenmez
+ */
+export async function listBranches(db: DB = getDb()): Promise<BranchRow[]> {
+  return (await branchesOnce(db)).map((b) => ({ ...b }));
 }
 
 export async function getBranch(db: DB, id: string): Promise<BranchRow | null> {
