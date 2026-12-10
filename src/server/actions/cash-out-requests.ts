@@ -12,6 +12,7 @@ import { genitive } from "@/lib/recipe-change";
 import { longDateTR } from "@/lib/reminders";
 import { asActor, opsLevel } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { reviewBranchRefusal } from "@/server/staff-requests/branch";
 import { formTillBranch, withBranchScope } from "@/server/branch-scope";
 import { attachCashOutReceiptCore, proposeCashOutChange, proposePhotoRemoval, reviewCashOutRequestCore, reviewPhotoRemovalCore } from "@/server/cash-outs/requests";
@@ -67,7 +68,10 @@ export async function requestCashOutChange(input: z.input<typeof changeSchema>) 
     const me = await requireCan("kayit.yaz");
     if (opsLevel(me.role) === "admin") throw new UserError(CASH_OUT_REQUEST_TEXT.adminDirect);
     const data = changeSchema.parse(input);
-    const out = await withBranchScope(await formTillBranch(data.branchId), () => proposeCashOutChange(getDb(), asActor(me, "staff"), data));
+    const till = await formTillBranch(data.branchId);
+    // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    await paraAcikOlmali("/panel/kasa", till);
+    const out = await withBranchScope(till, () => proposeCashOutChange(getDb(), asActor(me, "staff"), data));
     pushNewRequest(out);
     if (out.created || out.row.version > 1) {
       await logActivity(me, "Kasadan çıkan isteği", cashOutRequestLog({ op: out.payload.op, day: out.payload.day, line: out.payload.line, before: out.payload.before, note: data.message }));

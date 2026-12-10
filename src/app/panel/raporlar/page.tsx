@@ -4,6 +4,8 @@ import { Suspense } from "react";
 
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { MonthPicker, MonthPickerSkeleton } from "@/components/panel/month-picker";
+import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, InfoTip, PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
@@ -43,7 +45,9 @@ export default function BranchComparePage({ searchParams }: PageProps<"/panel/ra
         </>
       }
     >
-      <BranchCompareContent searchParams={searchParams} />
+      <EkranKapisi path="/panel/raporlar" baslik={<PageHeader path={PATH} title={TITLE} description={DESCRIPTION} />}>
+        <BranchCompareContent searchParams={searchParams} />
+      </EkranKapisi>
     </Suspense>
   );
 }

@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -69,7 +70,9 @@ export default function WastePage({ searchParams }: PageProps<"/panel/zayi">) {
         </>
       }
     >
-      <WasteContent searchParams={searchParams} />
+      <EkranKapisi path="/panel/zayi" baslik={<PageHeader title="Zayi & ikram" path="/panel/zayi" description="Atılan, bozulan (zayi) ve ödenmeden verilen (ikram) ürünleri girin." />}>
+        <WasteContent searchParams={searchParams} />
+      </EkranKapisi>
     </Suspense>
   );
 }

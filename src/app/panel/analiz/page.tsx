@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { SalesSourceLine } from "@/components/panel/sales-source-line";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
@@ -37,7 +38,9 @@ export default function AnalysisPage({ searchParams }: PageProps<"/panel/analiz"
         </>
       }
     >
-      <AnalysisContent searchParams={searchParams} />
+      <EkranKapisi path="/panel/analiz" baslik={<PageHeader path="/panel/analiz" title={TITLE} description={DESCRIPTION} more={MORE} />}>
+        <AnalysisContent searchParams={searchParams} />
+      </EkranKapisi>
     </Suspense>
   );
 }

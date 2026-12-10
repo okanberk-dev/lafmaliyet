@@ -9,6 +9,8 @@ import { Sidebar, SidebarSkeleton } from "@/components/panel/sidebar";
 import { TopActions } from "@/components/panel/top-actions";
 import { SPLASH_IMAGES } from "@/lib/app-splash";
 import { assistantEnabled } from "@/lib/assistant/protocol";
+import { kapsamParaBirimi } from "@/lib/branch-features";
+import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
 import { requireUser } from "@/server/auth/dal";
 import { companyWideMarkText, companyWideScreens } from "@/lib/branch-view";
 import { branchScope, userBranchView } from "@/server/branch-scope";
@@ -24,15 +26,23 @@ export const metadata: Metadata = {
 
 async function SidebarWithUser() {
   const user = await requireUser();
-  const [index, branch, prefs] = await Promise.all([
+  const [records, branch, prefs] = await Promise.all([
     user.role === "admin" ? loadSearchIndex() : Promise.resolve([]),
     branchScope(),
     userBranchView(),
   ]);
+  // Paletin kayıt araması şubenin para biriminde kapalı ekrana götürmez (P3; src/lib/ekran-para.ts: Türk lirası olmayan
+  // şubede ürün kartı ve cari yok); "Tümü"de ve Tuzla, Marina'da liste olduğu gibi (aynı dizi). Tipe göre süzme kenar
+  // çubuğunda (KP-10)
+  const para = kapsamParaBirimi(branch.scope, branch.branches);
+  const index = anaParaBiriminde(para) ? records : records.filter((e) => ekranParadaAcik(e.href, para));
   // Şube seçiliyken firma kipine alınmış alanların ekranları: seçicinin altında işaret (şube ayrımı 3, 2 Aralık 2026);
-  // çipteki düğme tercihi hesaba kalıcı yazıyor, işaret bunun görünür izi
+  // çipteki düğme tercihi hesaba kalıcı yazıyor, işaret bunun görünür izi. Şubenin para biriminde kapalı ekran sayılmaz (P3):
+  // Türk lirası olmayan şubede firma kipindeki ekranların hepsi kapalı, işaret çıkmaz
   const companyWide = companyWideMarkText(
-    companyWideScreens({ scope: branch.scope, activeBranches: branch.branches.filter((b) => b.active).length, role: user.role, locked: branch.locked || user.role === "manager", prefs }).length,
+    companyWideScreens({ scope: branch.scope, activeBranches: branch.branches.filter((b) => b.active).length, role: user.role, locked: branch.locked || user.role === "manager", prefs }).filter((p) =>
+      ekranParadaAcik(p, para),
+    ).length,
   );
   return (
     <Sidebar

@@ -8,6 +8,7 @@ import { BranchChooser } from "@/components/panel/branch-chooser";
 import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
 import { SalesSourceLine } from "@/components/panel/sales-source-line";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { GrowthPill, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
@@ -69,7 +70,9 @@ export default function SalesPage({ searchParams }: PageProps<"/panel/satislar">
         </>
       }
     >
-      <SalesContent searchParams={searchParams} />
+      <EkranKapisi path="/panel/satislar" baslik={<PageHeader title="Satışlar" path="/panel/satislar" description={DESCRIPTION["modpos-rapor"]} more={MORE["modpos-rapor"]} />}>
+        <SalesContent searchParams={searchParams} />
+      </EkranKapisi>
     </Suspense>
   );
 }

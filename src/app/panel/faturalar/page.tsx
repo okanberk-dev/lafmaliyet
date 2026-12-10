@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState, InfoTip, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
@@ -86,7 +87,9 @@ export default function InvoicesPage() {
         </>
       }
     >
-      <InvoicesContent />
+      <EkranKapisi path="/panel/faturalar" baslik={<PageHeader path="/panel/faturalar" role="admin" title="Faturalar" description={DESCRIPTION} />}>
+        <InvoicesContent />
+      </EkranKapisi>
     </Suspense>
   );
 }

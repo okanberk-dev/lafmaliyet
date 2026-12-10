@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { todayTR } from "@/lib/reminders";
@@ -47,7 +48,9 @@ export default function StaffAdvancePage() {
         </>
       }
     >
-      <AdvanceContent />
+      <EkranKapisi path="/panel/personel/avans" baslik={<PageHeader path="/panel/personel/avans" title="Personel avansları" description={DESCRIPTION} />}>
+        <AdvanceContent />
+      </EkranKapisi>
     </Suspense>
   );
 }

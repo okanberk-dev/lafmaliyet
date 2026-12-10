@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/panel/page-header";
 import { DEFAULT_ROOM_HOURS } from "@/lib/karaoke/occupancy";
 import { FeatureOff } from "@/components/panel/feature-off";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
 import { featureBranches, featureInScope } from "@/lib/branch-features";
 import { KARAOKE_ELSEWHERE } from "@/lib/branches";
@@ -51,7 +52,9 @@ export default function KaraokePage() {
         </>
       }
     >
-      <KaraokeContent />
+      <EkranKapisi path="/panel/karaoke" baslik={<PageHeader title="Karaoke" path="/panel/karaoke" description={DESCRIPTION} />}>
+        <KaraokeContent />
+      </EkranKapisi>
     </Suspense>
   );
 }

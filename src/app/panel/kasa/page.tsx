@@ -5,6 +5,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -181,7 +182,9 @@ export default function CashPage({ searchParams }: PageProps<"/panel/kasa">) {
         }
       />
       <Suspense fallback={<PageSkeleton rows={8} />}>
-        <CashContent searchParams={searchParams} />
+        <EkranKapisi path="/panel/kasa">
+          <CashContent searchParams={searchParams} />
+        </EkranKapisi>
       </Suspense>
     </>
   );

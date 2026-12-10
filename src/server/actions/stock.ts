@@ -22,7 +22,7 @@ import { logActivity } from "./log";
 import { attempt, UserError, zMonth, zText } from "./util";
 import { assertMonthOpen } from "@/server/closed-period";
 import { lockLedgerForCount, staffSealedCountIssue } from "@/server/stok-defteri-muhurlu";
-import { ekranAcikOlmali } from "@/server/ekran-tipi";
+import { ekranAcikOlmali, paraAcikOlmali } from "@/server/ekran-tipi";
 
 /**
  * Sayım sonuçlarını kaydeder. Personel de kullanabilir (bu ay; geçen ay yalnız ayın ilk 10 gününde: staffCountIssue; şubenin
@@ -225,6 +225,8 @@ export async function saveStockExtras(
     return withBranchScope(sube, async () => {
       const db = getDb();
       const buSube = and(eq(s.stockExtras.month, m), eq(s.stockExtras.branchId, sube));
+      // Birim fiyat yazar: formun şubesinin para birimi de açık olmalı (P3; kapı seçili kapsama yukarıda bakar)
+      await paraAcikOlmali("/panel/sayim", sube);
       const changed = await db.transaction(async (tx) => {
         // Listede olmayanlar da sayımdır (mührün açılışına girer): şubenin defter kilidi, paylaşımlı (saveStockCounts gibi)
         await lockLedgerForCount(tx, [sube]);

@@ -20,7 +20,7 @@ import { invoiceSourceOf } from "@/server/parasut/accounts";
 import { logActivity } from "./log";
 import { runParasutSync } from "./parasut";
 import { attempt, UserError, zMonth } from "./util";
-import { ekranAcikOlmali } from "@/server/ekran-tipi";
+import { ekranAcikOlmali, paraAcikOlmali } from "@/server/ekran-tipi";
 
 /**
  * Sürekli stok defterinin eylemleri (docs/STOK-DEFTERI.md; tasarım docs/planlar/surekli-stok.md §6, §17). Yalnız yönetici.
@@ -44,6 +44,9 @@ export async function startStockLedger(input: { branchId: string; month: string 
     const me = await requireAdmin();
     await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
+    // Kapı seçili kapsama yukarıda bakar; defterin şubesi ayrıca (P3): öbür şube seçiliyken de para birimi Türk lirası
+    // olmayan şubenin maliyet defteri yazılmaz
+    await paraAcikOlmali("/panel/sayim/eldeki", branchId);
     const month = zMonth.parse(input.month);
     const view = await loadLedgerView(branchId, new Date(), { moves: false });
     const issue = startIssue({ ...view.start.check, month });
@@ -82,6 +85,7 @@ export async function stopStockLedger(input: { branchId: string }) {
     const me = await requireAdmin();
     await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
+    await paraAcikOlmali("/panel/sayim/eldeki", branchId);
     const db = getDb();
     const stopped = await db.transaction(async (tx) => {
       await tx.execute(branchLock(branchId));
@@ -117,6 +121,7 @@ export async function sealStockLedger(input: { branchId: string; periodId: numbe
     const me = await requireAdmin();
     await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
+    await paraAcikOlmali("/panel/sayim/eldeki", branchId);
     const periodId = z.number().int().positive().parse(input.periodId);
     const closingMonth = zMonth.parse(input.closingMonth);
     const res = await sealLedgerPeriod(branchId, { by: me.name, manual: true, expect: { periodId, closingMonth } });
@@ -155,6 +160,7 @@ export async function resealStockLedger(input: { branchId: string; periodId: num
     const me = await requireAdmin();
     await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
+    await paraAcikOlmali("/panel/sayim/eldeki", branchId);
     const periodId = z.number().int().positive().parse(input.periodId);
     const key = z.string().max(200_000).parse(input.key);
     const res = await resealLedgerPeriod(branchId, { by: me.name, periodId, expectKey: key });
@@ -198,6 +204,7 @@ export async function zeroRemainingCounts(input: { branchId: string; month: stri
     const me = await requireAdmin();
     await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
+    await paraAcikOlmali("/panel/sayim/eldeki", branchId);
     const month = zMonth.parse(input.month);
     const now = new Date();
     assertCountMonth(month, now);
@@ -251,6 +258,7 @@ export async function undoZeroFill(input: { branchId: string; fillId: number }) 
     const me = await requireAdmin();
     await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
+    await paraAcikOlmali("/panel/sayim/eldeki", branchId);
     const fillId = z.number().int().positive().parse(input.fillId);
     const db = getDb();
     const res = await db.transaction(async (tx) => {
@@ -301,6 +309,7 @@ export async function acceptInvoicesToStock(input: { branchId: string; invoiceId
     const me = await requireAdmin();
     await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
+    await paraAcikOlmali("/panel/sayim/eldeki", branchId);
     const wanted = input.invoiceIds === null ? null : z.array(z.number().int().positive()).min(1).max(500).parse(input.invoiceIds);
     const view = await loadLedgerView(branchId);
     if (view.current?.status !== "acik") throw new UserError("Bu şubede açık sürekli stok yok.");
@@ -344,6 +353,7 @@ export async function pullInvoicesNow(input: { branchId: string }) {
     const me = await requireAdmin();
     await ekranAcikOlmali("/panel/sayim/eldeki");
     const branchId = zBranch.parse(input.branchId);
+    await paraAcikOlmali("/panel/sayim/eldeki", branchId);
     const source = await invoiceSourceOf(branchId);
     if (!source.linked) throw new UserError("Bu şubede fatura bağlantısı yok.");
     const [last] = await getDb()

@@ -46,6 +46,7 @@ import {
 
 import type { BranchFeature } from "@/lib/branch-features";
 import type { Role } from "@/lib/constants";
+import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
 import { ekranTipteAcik, isTuruOf, type IsTuru, type SubeTipi } from "@/lib/sube-tipi";
 
 export interface NavItem {
@@ -514,10 +515,11 @@ export const SECTION_TABS: Record<"giderler" | "stok" | "odeme" | "raporlar", re
 
 /**
  * Kişinin açabildiği sekmeler (personel Tutarlılık'ı görmez; `tip` verilirse seçili şubenin tipinde kapalı ekran da yok,
- * KP-10: yabancı şubede Maaşlar ve Nakit planı); tek sekme kalırsa sekme çubuğu çizilmez (boş dizi)
+ * KP-10: yabancı şubede Maaşlar ve Nakit planı; `para` verilirse şubenin para biriminde kapalı ekran da yok, P3,
+ * src/lib/ekran-para.ts); tek sekme kalırsa sekme çubuğu çizilmez (boş dizi)
  */
-export function sectionTabsFor(section: keyof typeof SECTION_TABS, role: Role, tip?: SubeTipi | null): SectionTab[] {
-  const tabs = SECTION_TABS[section].filter((t) => t.roles.includes(role) && ekranTipteAcik(t.href, tip));
+export function sectionTabsFor(section: keyof typeof SECTION_TABS, role: Role, tip?: SubeTipi | null, para?: string | null): SectionTab[] {
+  const tabs = SECTION_TABS[section].filter((t) => t.roles.includes(role) && ekranTipteAcik(t.href, tip) && ekranParadaAcik(t.href, para));
   return tabs.length > 1 ? tabs : [];
 }
 
@@ -534,12 +536,13 @@ export const FEATURE_SCREENS: readonly { href: string; any: readonly BranchFeatu
 ];
 
 /**
- * Ekran seçili kapsamın özellikleriyle (`on`) ve seçili şubenin tipiyle (`tip`, KP-10; src/lib/sube-tipi.ts
- * TIPLI_EKRANLAR) görünür mü. `on` verilmezse özelliğe göre, `tip` verilmezse (Tümü, online kanal) tipe göre süzme yok
- * (Yardım, asistanın ekran listesi)
+ * Ekran seçili kapsamın özellikleriyle (`on`), seçili şubenin tipiyle (`tip`, KP-10; src/lib/sube-tipi.ts
+ * TIPLI_EKRANLAR) ve para birimiyle (`para`, P3; src/lib/ekran-para.ts) görünür mü. `on` verilmezse özelliğe göre, `tip`
+ * verilmezse (Tümü, online kanal) tipe göre, `para` verilmezse para birimine göre süzme yok (Yardım, asistanın ekran listesi)
  */
-export function screenFeatureOn(href: string, on?: readonly BranchFeature[], tip?: SubeTipi | null): boolean {
+export function screenFeatureOn(href: string, on?: readonly BranchFeature[], tip?: SubeTipi | null, para?: string | null): boolean {
   if (!ekranTipteAcik(href, tip)) return false;
+  if (!ekranParadaAcik(href, para)) return false;
   if (!on) return true;
   const path = href.split(/[?#]/)[0];
   const rule = FEATURE_SCREENS.find((r) => path === r.href || path.startsWith(`${r.href}/`));
@@ -559,6 +562,20 @@ export function navTreeFor(role: Role, features?: readonly BranchFeature[], tip?
     .map((n) => (n.children ? { ...n, children: n.children.filter((c) => c.roles.includes(role) && screenFeatureOn(c.href, features, tip)) } : n))
     .map((n) => (n.children && n.children.length === 1 ? { ...n, label: n.children[0].label, href: n.children[0].href, children: undefined } : n))
     .filter((n) => n.href || n.children?.length);
+}
+
+/**
+ * Ağacın para birimi süzgeci (P3; src/lib/ekran-para.ts): navTreeFor'un (rol, özellik ve tip süzülmüş) ağacından seçili
+ * şubenin para biriminde kapalı ekranları atar; aynı kuralla tek alt sayfası kalan grup doğrudan o sayfaya bağlanır, hiç
+ * ekranı kalmayan grup (başlığıyla) düşer. Süzgeçler değişmeli olduğundan sonuç, iki koşulu birlikte uygulayan tek
+ * süzgeçle aynıdır. "Tümü"de ve ana para birimli şubede (Tuzla, Marina) ağaç olduğu gibi döner (aynı dizi)
+ */
+export function paraAgaci(tree: NavNode[], para: string | null | undefined): NavNode[] {
+  if (anaParaBiriminde(para)) return tree;
+  return tree
+    .map((n) => (n.children ? { ...n, children: n.children.filter((c) => ekranParadaAcik(c.href, para)) } : n))
+    .map((n) => (n.children && n.children.length === 1 ? { ...n, label: n.children[0].label, href: n.children[0].href, children: undefined } : n))
+    .filter((n) => (n.children ? n.children.length > 0 : !!n.href && ekranParadaAcik(n.href, para)));
 }
 
 export function pathMatches(pathname: string, href: string, match: string[] = []) {
@@ -696,10 +713,15 @@ export const BOTTOM_NAV: Record<Role, BottomNavItem[]> = {
 /**
  * Seçili şubede kullanılmayan ekranın (Siparişler, Karaoke; perakende şubede Reçeteler de, KP-10; `screenFeatureOn`) alt
  * menüdeki yedeği: personelin beş hücresi beş kalır, boşalan hücreye çekmecedeki günlük ekranlar sırayla girer (Zayi &
- * ikram, Kontrol listeleri, Vardiya)
+ * ikram, Kontrol listeleri, Vardiya). Yöneticinin ve müdürün Vardiya ve Kontrol yedekleri yalnız para birimi Türk lirası
+ * olmayan şubede girer (P3, src/lib/ekran-para.ts: Genel bakış, Bugün, Kasa ve Ödemeler orada kapalı); Türkiye
+ * şubelerinde yöneticinin öğelerinden hiçbiri kapanmaz
  */
 export const BOTTOM_SPARES: Record<Role, BottomNavItem[]> = {
-  admin: [],
+  admin: [
+    { id: "vardiya", label: "Vardiya", icon: CalendarClock, href: "/panel/vardiya" },
+    { id: "kontrol", label: "Kontrol", icon: ListChecks, href: "/panel/kontrol" },
+  ],
   staff: [
     { id: "zayi", label: "Zayi", icon: Gift, href: "/panel/zayi" },
     { id: "kontrol", label: "Kontrol", icon: ListChecks, href: "/panel/kontrol" },
@@ -709,16 +731,17 @@ export const BOTTOM_SPARES: Record<Role, BottomNavItem[]> = {
   manager: [
     { id: "kontrol", label: "Kontrol", icon: ListChecks, href: "/panel/kontrol" },
     { id: "receteler", label: "Reçeteler", icon: BookOpen, href: "/panel/receteler" },
+    { id: "vardiya", label: "Vardiya", icon: CalendarClock, href: "/panel/vardiya" },
   ],
   accountant: [],
 };
 
 /**
- * Özelliği kapalı (ya da seçili şubenin tipinde kapalı, KP-10) ekranın öğesi yerinde yedekle değişir (yedek kalmazsa
- * öğe düşer; kapalı yedek sıraya girmez); `features` ve `tip` yoksa süzme yok
+ * Özelliği kapalı (ya da seçili şubenin tipinde, KP-10, ya da para biriminde, P3, kapalı) ekranın öğesi yerinde yedekle
+ * değişir (yedek kalmazsa öğe düşer; kapalı yedek sıraya girmez); `features`, `tip` ve `para` yoksa süzme yok
  */
-export function withSpares(items: readonly BottomNavItem[], spares: readonly BottomNavItem[], features?: readonly BranchFeature[], tip?: SubeTipi | null): BottomNavItem[] {
-  const on = (i: BottomNavItem) => !i.href || screenFeatureOn(i.href, features, tip);
+export function withSpares(items: readonly BottomNavItem[], spares: readonly BottomNavItem[], features?: readonly BranchFeature[], tip?: SubeTipi | null, para?: string | null): BottomNavItem[] {
+  const on = (i: BottomNavItem) => !i.href || screenFeatureOn(i.href, features, tip, para);
   const queue = spares.filter((sp) => !items.some((i) => i.href === sp.href) && on(sp));
   return items.flatMap((i) => (on(i) ? [i] : queue.length ? [queue.shift()!] : []));
 }
@@ -737,8 +760,8 @@ export const ASSISTANT_TAB: BottomNavItem = { id: "asistan", label: "Asistan", i
  * bakış'a gider; çekmecede de durur); Bugün, Kasa ve Ödemeler'in (gecikmiş rozeti) başka tek dokunuşluk yolu yok.
  * Giriş de zaten Genel bakış'ta açılır. Personelin alt menüsü değişmez.
  */
-export function bottomNavFor(role: Role, opts: { assistant?: boolean; features?: readonly BranchFeature[]; tip?: SubeTipi | null } = {}): BottomNavItem[] {
-  const items = withSpares(BOTTOM_NAV[role], BOTTOM_SPARES[role], opts.features, opts.tip);
+export function bottomNavFor(role: Role, opts: { assistant?: boolean; features?: readonly BranchFeature[]; tip?: SubeTipi | null; para?: string | null } = {}): BottomNavItem[] {
+  const items = withSpares(BOTTOM_NAV[role], BOTTOM_SPARES[role], opts.features, opts.tip, opts.para);
   if (role !== "admin" || !opts.assistant) return items;
   const rest = items.filter((i) => i.id !== "genel");
   return [...rest.slice(0, 2), ASSISTANT_TAB, ...rest.slice(2)];

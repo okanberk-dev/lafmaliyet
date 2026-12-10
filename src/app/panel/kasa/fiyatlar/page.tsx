@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { KasaText } from "@/components/panel/kasa-text";
 import { PageHeader } from "@/components/panel/page-header";
 import { PosChecklist } from "@/components/panel/pos-checklist";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { CHANNEL_NO_TILL } from "@/lib/branches";
 import { requireCan } from "@/server/auth/dal";
@@ -34,7 +35,9 @@ export default function StaffPosPage() {
     <>
       <PageHeader path="/panel/kasa/fiyatlar" role="staff" title={TITLE} description={<KasaText modpos={DESCRIPTION} asilpos={DESCRIPTION_ASILPOS} />} />
       <Suspense fallback={<PageSkeleton rows={6} />}>
-        <StaffPosContent />
+        <EkranKapisi path="/panel/kasa/fiyatlar">
+          <StaffPosContent />
+        </EkranKapisi>
       </Suspense>
     </>
   );

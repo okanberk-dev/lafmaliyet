@@ -627,6 +627,58 @@ kapısı, [Yeni şube: sihirbaz](#yeni-şube-sihirbaz-8-aralık-2026)): ülke ku
   ürünleri; perakende kataloğu gelince), Onaylar'ın reçete ve fiyat bölümleri, Ayarlar'ın KDV oranları ve muhasebe
   paketi (firma geneli), kasa raporunun yazarkasa Z fotoğrafı, sesli asistan. Ülkeye göre bordro sonraki iş: yabancı
   şubenin çalışanı bugün Türkiye'nin SGK oranlarıyla hesaplanıyor.
+### Şube tipine göre ekranlar: para birimi (9 Aralık 2026)
+
+Panel bugün her tutarı Türk lirasıyla yazar. Para birimi Türk lirası olmayan bir şube (Kenya, KES) açılınca ekranlar
+şubenin para birimine kademeli geçecek; geçiş sürerken o şubede hiçbir ekran tutarı "₺" ile göstermesin diye tipin
+üstüne ikinci bir boyut geldi (P3; kayıt `src/lib/ekran-para.ts` › `EKRAN_PARA_SINIFI`). Her panel ekranı üç sınıftan
+birindedir:
+
+| Sınıf | Anlamı | Para birimi Türk lirası olmayan şubede |
+| --- | --- | --- |
+| Parasız | Tutar göstermez ve yazmaz: Vardiya, Kontrol listeleri (düzenleme ve geçmiş dahil), Hatırlatıcılarım, Personel belgeleri, Tahmini stok, Kullanıcılar, Şubeler, Şube ayarları, Yardım, Hesabım | Açık |
+| Para | Tutar gösterir ya da yazar ve henüz şubenin para birimine geçmedi: geri kalan 42 ekran (Genel bakış, Bugün, Kasa raporu, Satışlar, Giderler, Ürünler, Raporlar, Ayarlar…) | Kapalı |
+| Hazır | Şubenin para birimine geçti | Açık |
+
+- **Bugün hazır ekran yok.** Biçimleyicinin temeli P5'te gelir; ekranları dolduracak işler: P8 (Bugün, Kasa raporu),
+  P10a (Genel bakış, Satışlar, Gelir-gider), P10b (Giderler, Aylık harcamalar, Zayi & ikram, Raporlar). Ekranını
+  dönüştüren iş onu "hazır"a taşır ve sekme çubuğuna seçili şubenin para birimini verir.
+- **İşletme geneli ekranlar ayrıca kapalı**: Faturalar, Tedarikçiler, cari hesap ve Ödemeler şubesiz (işletme geneli)
+  kayıtları gösterir; bu kayıtlar Türk lirası sayılır. Sınıfları ne olursa olsun yabancı para birimli şubede kapalı
+  kalırlar ("hazır"a geçmeleri yetmez, ayrı karar ister; kayıtta `isletmeGeneli`).
+- **Kapalı ekran** menüde (kenar çubuğu, çekmece, alt menü, komut paleti ve kayıt araması, bölüm sekmeleri) yoktur; hiç
+  ekranı kalmayan grup başlığıyla düşer, tek ekranı kalan grup doğrudan ona bağlanır. Adresle açılırsa "Bu ekran bu
+  şubenin para biriminde henüz gösterilmiyor" der; düğmeler yalnız ekranın gerçekten açık olduğu şubelere götürür
+  (`EkranKapisi`, `tipKapisi`; kontrol sunucuda, kapalıyken ekranın verisi okunmaz). Hem tipte hem para biriminde
+  kapalı ekranda tipin metni gelir. Alt menüde kapalı öğelerin yerine Vardiya ve Kontrol listeleri girer.
+- **Eylemler sunucuda reddedilir**: tutar yazan eylemler (kasa raporu ve sayımı, kasadan çıkan ve istekleri, banka POS
+  toplamı, kasa raporunun WhatsApp metni ve e-postası, aylık harcama, sabit gider ve yatırım, personel avansı, zayi ve
+  geç zayi isteği, Gelir-gider hücreleri ve kâr hedefi, satış satırları ve ay bilgisi, şube fiyatları, kasadaki
+  fiyatların işaretlenmesi, faturanın ve faturanın şubesinin yazımı, cari borç ve ödeme, ödeme hatırlatıcısı, tedarikçi
+  kartı ve geçmişi, mal girişi, transfer ve iptali, stok defteri, sayımın ek kalemleri, maaşlar) kaydın şubesi (formun
+  şubesi ya da seçili şube) yabancı para birimliyse "… bu şubenin para biriminde henüz kullanılamıyor" döner
+  (`paraAcikOlmali`; tipe bağlı ekranın eylemi `ekranAcikOlmali` ile iki boyuta birden bakar). Kapı yalnız seçili
+  kapsama değil, **kaydın şubesine** de bakar: Tuzla ya da "Tümü" seçiliyken de yabancı para birimli şubeye mal girişi,
+  transfer ya da maaş yazılmaz (transferde iki uç; Maaşlar'da kişinin eski ve yeni şubesi, yalnız ad ve sıra serbest,
+  çünkü "Tümü" listeyi bütün kaydeder). "Geri al" uçları (harcama, fatura) kaydetmenin kapısından geçer.
+- **Faturanın şubesi Türk lirasıyla çalışan şubedir**: yabancı para birimli şube fatura penceresinin, toplu "Şube ata…"nın
+  ve tedarikçi kartının "Faturaların şubesi" seçeneklerinde yoktur, eylem reddeder (`invoiceBranchError`). Eski kayıtta
+  kalmış böyle bir kart varsayılanı ya da Paraşüt hesabının şubesi yok sayılır: yeni fatura şubesi seçilmemiş açılır
+  (`tlFaturaSubesi`; elle girilen fatura ve eşitleme).
+- **Şube ayarları** açıktır: para gösteren kartı yok. Kasa raporu alıcıları kartının "Deneme e-postası" düğmesi
+  yabancı şubede yok (örnek raporu Türk lirasıyla yazar; eylem de reddeder).
+- **Tuzla, Marina ve "Tümü"de hiçbir şey değişmez**: para birimi boyutu yalnız tek şube seçiliyken ve o şubenin para
+  birimi Türk lirası değilken çalışır (`tests/ekran-para.test.ts` menüyü KP-10'un altınıyla karşılaştırır,
+  `tests/ekran-para-db.test.ts` her ekranın kapısını fikstürle eklenmiş KES şubesinde ve Türkiye şubelerinde dener).
+- **Yeni ekran sınıfsız eklenemez**: her sayfa ve menü hedefi kayıtta olmalı; "parasız" ekranın sayfası ve kullandığı
+  yerel kod (simge düzeyinde içe aktarma ağacı, ortak bileşenler dahil) tl ailesine ulaşmaz (biçimleyiciyi ad alanıyla
+  içe aktarmak da sayılır), "₺" ya da kelime olarak "TL" ("Tutar (TL)", " TL", sayıya bitişik "TL") yazmaz.
+  İstisna satır içi ve gerekçelidir (`para-ağacı:` yorumu). Emin olunamayan ekran "para"dır; kayıtta olmayan adres
+  yabancı şubede kapalı sayılır.
+- **Bu kapının dışında kalanlar** (sonraki işler): zil ve asistan panel düzeninde durur, sayfanın kapısının dışındadır;
+  metinlerini sunucu eyleminde Türk lirasıyla yazar (P8). MCP ve dışa aktarım seçili şubeye bakmaz (P6). "Tümü" bugün
+  yabancı şubenin tutarını da toplar (P4). Para birimi Türk lirası olmayan şube bugün açılamadığı için bunlar canlıda
+  görünmez.
 
 ## Açılış saatleri (4 Aralık 2026)
 

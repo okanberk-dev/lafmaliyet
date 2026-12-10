@@ -6,6 +6,7 @@ import { HashScroll } from "@/components/panel/hash-scroll";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
 import { SalesSourceLine } from "@/components/panel/sales-source-line";
+import { tipKapisi } from "@/components/panel/tip-kapisi";
 import { Card, CardHeader } from "@/components/ui/card";
 import { InfoTip, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
@@ -81,6 +82,16 @@ export default function PnlPage({ searchParams }: PageProps<"/panel/gelir-gider"
 async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/gelir-gider">["searchParams"] }) {
   // Yalnız yönetici (docs/ROLLER.md); açamayacağı ekrana bağlantı çizilmez (openableHref)
   const viewer = await requireCan("muhasebe.oku");
+  // Ekranın para birimi kapısı (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede kapalı
+  const kapali = await tipKapisi("/panel/gelir-gider", { admin: viewer.role === "admin" });
+  if (kapali) {
+    return (
+      <>
+        <PageHeader path="/panel/gelir-gider" role={viewer.role} title="Gelir-gider" description={DESCRIPTION} />
+        {kapali}
+      </>
+    );
+  }
   // Personel hücrelerinin kişi kişi metni (part-time'ın adı, günü, günlük ücreti; yemek kartının AsilPOS'lularının adı)
   // yalnız maaşı görenin (`maas`; bugün yalnız yönetici). Hücreler
   // istemciye (PnlGrid, ay görünümü) ipucu ve uyarısıyla gider, metin motorda kişisiz kurulur

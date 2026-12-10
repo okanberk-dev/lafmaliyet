@@ -11,6 +11,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { cashOutSchema, lockCashOut, writeCashOut } from "@/server/cash-outs/write";
 import { loadCashOutInvoiceState, loadPendingCashOutInvoices, updateHandledCashOuts } from "@/server/data/cash-out-invoices";
 import { getDb, schema as s } from "@/server/db";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 
 import type { ExpenseEntrySnapshot } from "./expenses";
 import { logActivity } from "./log";
@@ -39,6 +40,8 @@ export async function writeCashOutInvoiceExpense(input: { id: number; categoryId
     const saved = await getDb().transaction(async (tx) => {
       const row = await lockCashOut(tx, id);
       if (!row) throw new UserError("Satır bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
+      // Tutar şubenin para biriminde gösterilemiyorsa harcamaya yazılmaz (P3; src/lib/ekran-para.ts)
+      await paraAcikOlmali("/panel/harcamalar", row.branchId);
       if (!(await loadPendingCashOutInvoices(tx, { ids: [id] })).length) throw new UserError(NOT_PENDING);
       const d = cashOutSchema.parse({
         id: row.id,

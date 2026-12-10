@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
 import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
 import { sharedRecordsNote } from "@/lib/branch-view";
@@ -48,7 +49,9 @@ export default function TodayPage() {
         </>
       }
     >
-      <TodayContent />
+      <EkranKapisi path="/panel/bugun" baslik={<PageHeader path="/panel/bugun" title="Bugün" />}>
+        <TodayContent />
+      </EkranKapisi>
     </Suspense>
   );
 }

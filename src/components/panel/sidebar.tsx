@@ -9,7 +9,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SPRING_PANEL } from "@/components/akmanos/lib/motion-ease";
 import { AsilPosTile } from "@/components/brand";
 import { actionFailure } from "@/components/ui/action-error";
-import { BRANCH_FEATURE_IDS, featureInScope, kapsamSubeTipi } from "@/lib/branch-features";
+import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
+import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ALERTS_REFRESH_EVENT } from "@/lib/live-poll";
 import { homeFor } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -22,7 +23,7 @@ import { BottomNav, BottomNavSkeleton } from "./bottom-nav";
 import { BranchPicker } from "./branch-picker";
 import { AlertCenter } from "./live/alert-center";
 import { PanelSearch, SearchTrigger } from "./command-palette";
-import { isSamePage, mobileTitleFor, NAV_FOOTER, NAV_GROUPS, navTreeFor, overdueCount, screenFeatureOn, type NavItem } from "./nav";
+import { isSamePage, mobileTitleFor, NAV_FOOTER, NAV_GROUPS, navTreeFor, overdueCount, paraAgaci, screenFeatureOn, type NavItem } from "./nav";
 import { NotificationMenu } from "./notifications";
 import { PanelProfileMenu, type PanelUser } from "./profile-menu";
 import { SidebarNav } from "./sidebar-nav";
@@ -162,11 +163,15 @@ export function Sidebar({
   // Tek şube seçiliyken o şubenin tipi (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): perakende şubede kafeye, yabancı
   // şubede Türkiye'ye özel ekranlar yok. "Tümü"de ve kafe Türkiye şubesinde null ya da süzmeyen tip: ağaç bugünkü gibi
   const tip = branch ? kapsamSubeTipi(branch.scope, branch.branches) : null;
+  // Tek şube seçiliyken o şubenin para birimi (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede biçimleyiciye
+  // geçmemiş para ekranları yok. "Tümü"de ve Tuzla, Marina'da null ya da TRY: ağaç, palet ve alt menü bugünkü gibi
+  const para = branch ? kapsamParaBirimi(branch.scope, branch.branches) : null;
   const tree = navTreeFor(user.role, features, tip);
+  const agac = paraAgaci(tree, para);
   const title = mobileTitleFor(pathname);
   // Telefonun üst çubuğunda görülen şube (tek şube açıkken yok)
   const barBranch = branch ? topBarBranchLabel(branch.scope, branch.branches) : null;
-  const allowed = (i: NavItem) => i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip);
+  const allowed = (i: NavItem) => i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para);
   const pages = [...NAV_GROUPS.flatMap((g) => g.items.filter(allowed)), ...NAV_FOOTER.filter(allowed)];
   // Paletin kayıt araması da (KP-10): tipte kapalı ekrana götüren kayıt (perakende şubede hammadde) yok. "Tümü"de ve kafe
   // Türkiye şubesinde süzmeyen tip: liste bugünkü gibi
@@ -231,7 +236,7 @@ export function Sidebar({
 
       {branch ? <BranchPicker scope={branch.scope} branches={branch.branches} locked={branch.locked} companyWide={branch.companyWide ?? null} /> : null}
 
-      <SidebarNav items={tree} pathname={pathname} />
+      <SidebarNav items={agac} pathname={pathname} />
 
       {/* Profil menüsü: yöneticide masaüstünde sağ üstte (top-actions.tsx), çekmecede burada */}
       {!isAdmin || drawer ? (
@@ -404,6 +409,7 @@ export function Sidebar({
         assistant={isAdmin && assistant}
         features={features}
         tip={tip}
+        para={para}
       />
 
       <AlertCenter role={user.role} userId={user.id} branchScope={branch?.scope ?? null} />

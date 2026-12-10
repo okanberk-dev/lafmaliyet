@@ -13,6 +13,7 @@ import { longDateTR } from "@/lib/reminders";
 import { asActor, opsLevel } from "@/lib/roles";
 import { emailErrorFor } from "@/lib/staff-errors";
 import { requireCan } from "@/server/auth/dal";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { reviewBranchRefusal } from "@/server/staff-requests/branch";
 import { formTillBranch, withBranchScope } from "@/server/branch-scope";
 import { proposeLateReport } from "@/server/cash/late";
@@ -45,8 +46,15 @@ const clientKey = z
  */
 const tillId = z.string().max(BRANCH_ID_MAX).nullish();
 
-/** İsteğin çekirdeği formun kasasının kapsamında: kilit, kapı ve okumalar o şubenin */
-const inFormTill = async <T>(raw: string | null | undefined, fn: () => Promise<T>): Promise<T> => withBranchScope(await formTillBranch(raw), fn);
+/**
+ * İsteğin çekirdeği formun kasasının kapsamında: kilit, kapı ve okumalar o şubenin. Kasa raporu şubenin para biriminde
+ * gösterilemiyorsa (P3; src/lib/ekran-para.ts) istek açılmaz
+ */
+const inFormTill = async <T>(raw: string | null | undefined, fn: () => Promise<T>): Promise<T> => {
+  const till = await formTillBranch(raw);
+  await paraAcikOlmali("/panel/kasa", till);
+  return withBranchScope(till, fn);
+};
 
 const correctionSchema = z.object({
   date: zDate,

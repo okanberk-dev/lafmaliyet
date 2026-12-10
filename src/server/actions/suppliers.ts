@@ -30,6 +30,7 @@ import { dateTR, money, num } from "@/lib/format";
 import { invoiceBranchCols, invoiceBranchError, invoiceBranchLabel } from "@/lib/invoice-branch";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
+import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { cardInvoiceIds } from "@/server/cari/settle";
 import { accountOf } from "@/lib/cari/account";
 import { loadCardEntries } from "@/server/data/cari";
@@ -174,6 +175,9 @@ export async function saveSupplier(input: CardInput & { id: number | null }) {
     // Cari (K23): ödemesi sayılmış ya da faturasız alımı bağlı faturayı başka tedarikçiye taşıyan ad değişikliği olmaz
     await assertNoCariMove(all, { id: cur?.id ?? null, name: data.name, aliases, taxNumber: data.taxNumber });
     const { invoiceBranch, applyToUnassigned, ...fields } = data;
+    // Tedarikçi kartı işletme geneli kayıttır, Türk lirasıyla tutulur (P3; src/lib/ekran-para.ts): para birimi Türk lirası
+    // olmayan şube seçiliyken yazılmaz; faturaların varsayılan şubesi öyle bir şube olamaz (invoiceBranchError)
+    await paraAcikOlmali("/panel/tedarikciler");
     if (invoiceBranch !== undefined) {
       const error = invoiceBranchError(invoiceBranch, await listBranches());
       if (error) throw new UserError(error);
@@ -376,6 +380,8 @@ export async function restoreSupplier(snapshot: CardInput) {
 export async function importSupplierHistory(input: z.input<typeof targetSchema> & { confirmDevir?: boolean }) {
   return attempt(async () => {
     const me = await requireAdmin();
+    // Faturaları yazar: işletme geneli kayıt Türk lirasıdır (P3), para birimi Türk lirası olmayan şube seçiliyken alınmaz
+    await paraAcikOlmali("/panel/tedarikciler");
     const account = await parasutAccountForScope();
     if (!(await isParasutConfigured(account))) throw new UserError("Paraşüt bağlantısı kurulu değil.");
     const { g } = await findGroup(input);

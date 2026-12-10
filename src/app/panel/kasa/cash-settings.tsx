@@ -24,7 +24,8 @@ import type { CashSettingsCardData } from "@/server/cash/settings-card";
  * şubenin kendisinin. `blocked`: kayıtlı adreslerden personel ya da pasif hesabın olanlar (E-53): gönderimde düşer,
  * burada ve zilde söylenir. `anchor`: kartın çapası (zilin bağlantısı #rapor-alicilari). `whatsappHere`: ülkesi TR
  * olmayan şubede (KP-10) kasa raporunun WhatsApp metni yok: numara alanı ve WhatsApp sözü çizilmez, kayıt numaraya
- * dokunmaz (kayıtlı değer silinmez)
+ * dokunmaz (kayıtlı değer silinmez). `testHere`: deneme e-postası düğmesi; para birimi Türk lirası olmayan şubede (P3)
+ * yok, çünkü e-posta örnek raporu Türk lirasıyla yazar
  */
 export function CashSettingsCard({
   settings,
@@ -36,7 +37,8 @@ export function CashSettingsCard({
   showStaff = true,
   anchor = "rapor-alicilari",
   whatsappHere = true,
-}: Partial<Pick<CashSettingsCardData, "blocked" | "branchName" | "link" | "showStaff" | "whatsappHere">> &
+  testHere = true,
+}: Partial<Pick<CashSettingsCardData, "blocked" | "branchName" | "link" | "showStaff" | "whatsappHere" | "testHere">> &
   Pick<CashSettingsCardData, "settings" | "branchId"> & { emailConfigured: boolean; anchor?: string }) {
   const [recipients, setRecipients] = useState(settings.recipients.join("\n"));
   const [emailEnabled, setEmailEnabled] = useState(settings.emailEnabled);
@@ -72,6 +74,8 @@ export function CashSettingsCard({
 
   function test() {
     start(async () => {
+      // Deneme e-postası örnek raporu Türk lirasıyla yazar: düğme yalnız Türk lirasıyla çalışan şubede çizilir (testHere)
+      // para-ağacı: düğmesi yabancı para birimli şubede yok ve eylem orada reddeder (paraAcikOlmali)
       const res = await sendCashTestEmail(branchId);
       if (res.ok) {
         toast.success(`Deneme e-postası ${res.data.to} adrese gitti`, {
@@ -205,9 +209,11 @@ export function CashSettingsCard({
               {pending ? "Kaydediliyor…" : "Kaydet"}
             </Button>
           )}
-          <Button variant="secondary" onClick={test} disabled={pending || !emailConfigured}>
-            <Send size={14} /> Deneme e-postası
-          </Button>
+          {testHere ? (
+            <Button variant="secondary" onClick={test} disabled={pending || !emailConfigured}>
+              <Send size={14} /> Deneme e-postası
+            </Button>
+          ) : null}
         </div>
       </div>
       <ConfirmDialog

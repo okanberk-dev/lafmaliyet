@@ -11,6 +11,7 @@
  */
 
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "./branches";
+import { anaParaBiriminde, paraKapaliHatasiMetni } from "./ekran-para";
 
 /** Formun ve eylemin "İşletme geneli" değeri (giderlerdeki `EXPENSE_SHARED` ile aynı söz) */
 export const INVOICE_SHARED = "isletme";
@@ -68,19 +69,41 @@ export function invoiceBranchLabel(value: InvoiceBranchValue, branches: readonly
 }
 
 /**
- * Yazılacak değerin kuralı (eylemler): null (seçimi kaldır), "isletme" ya da etkin bir şube (fiziksel ya da online
- * kanal: laffogato.net'in kargo faturası kanalındır). Sorun yoksa null
+ * Faturanın şubesi olabilir mi (P3; src/lib/ekran-para.ts `isletmeGeneli`): alış faturası ve tedarikçi kartı Türk lirasıyla
+ * tutulur, para birimi Türk lirası olmayan şubeye bağlanmaz (o şubede Faturalar ve Tedarikçiler kapalıdır). Para birimi
+ * okunmamış satır (eski okuyucu, test verisi) Türk lirası sayılır
  */
-export function invoiceBranchError(value: InvoiceBranchValue, branches: readonly Pick<BranchRow, "id" | "active">[]): string | null {
-  if (value === null || value === INVOICE_SHARED) return null;
-  return branches.some((b) => b.id === value && b.active) ? null : "Şube bulunamadı; sayfayı yenileyin";
+function tlSubesi(b: { currency?: string | null }): boolean {
+  return anaParaBiriminde(b.currency);
 }
 
-/** Seçicinin seçenekleri: etkin şubeler sırasıyla, sonra İşletme geneli (seçilmemiş ayrıca) */
-export function invoiceBranchOptions(branches: readonly Pick<BranchRow, "id" | "name" | "active" | "sortOrder">[]): { value: string; label: string }[] {
+/**
+ * Yazılacak değerin kuralı (eylemler): null (seçimi kaldır), "isletme" ya da etkin bir şube (fiziksel ya da online
+ * kanal: laffogato.net'in kargo faturası kanalındır). Para birimi Türk lirası olmayan şube olmaz (tlSubesi). Sorun yoksa null
+ */
+export function invoiceBranchError(value: InvoiceBranchValue, branches: readonly (Pick<BranchRow, "id" | "active"> & { currency?: string | null })[]): string | null {
+  if (value === null || value === INVOICE_SHARED) return null;
+  const b = branches.find((x) => x.id === value && x.active);
+  if (!b) return "Şube bulunamadı; sayfayı yenileyin";
+  return tlSubesi(b) ? null : paraKapaliHatasiMetni("/panel/faturalar");
+}
+
+/**
+ * Kendiliğinden gelen şube değeri (tedarikçi kartının varsayılanı, Paraşüt hesabının şubesi) para birimi Türk lirası
+ * olmayan bir şubeyi gösteriyorsa yok sayılır (null: şubesi seçilmemiş, kutuda bekler); öbür değerler olduğu gibi döner.
+ * Kütükte olmayan şube de olduğu gibi döner (eski davranış)
+ */
+export function tlFaturaSubesi(value: InvoiceBranchValue, branches: readonly (Pick<BranchRow, "id"> & { currency?: string | null })[]): InvoiceBranchValue {
+  if (!value || value === INVOICE_SHARED) return value;
+  const b = branches.find((x) => x.id === value);
+  return b && !tlSubesi(b) ? null : value;
+}
+
+/** Seçicinin seçenekleri: etkin ve Türk lirasıyla çalışan şubeler sırasıyla, sonra İşletme geneli (seçilmemiş ayrıca) */
+export function invoiceBranchOptions(branches: readonly (Pick<BranchRow, "id" | "name" | "active" | "sortOrder"> & { currency?: string | null })[]): { value: string; label: string }[] {
   return [
     ...[...branches]
-      .filter((b) => b.active)
+      .filter((b) => b.active && tlSubesi(b))
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((b) => ({ value: b.id, label: b.name })),
     { value: INVOICE_SHARED, label: SHARED_LABEL },

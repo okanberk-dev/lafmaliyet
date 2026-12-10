@@ -28,7 +28,7 @@ import { assertLegalClosedKept, legalLockBefore } from "@/server/staff-legal-loc
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMonth, zOptText, zRate, zSettingEffective, zText } from "./util";
-import { ekranAcikOlmali } from "@/server/ekran-tipi";
+import { ekranAcikOlmali, paraAcikOlmali } from "@/server/ekran-tipi";
 
 // ---------------------------------------------------------------- Geçmiş aylar (ortak)
 //
@@ -132,6 +132,15 @@ async function checkedBranch(raw: string | null | undefined, physical: boolean, 
   return b.id;
 }
 
+/**
+ * Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts): kaydın yazılacağı şube ve
+ * düzeltmede bugünkü şubesi. İşletme geneli (şubesiz) kayıt Türk lirasıdır, serbest. Seçili kapsamdan bağımsızdır: Tuzla ya
+ * da "Tümü" seçiliyken de yabancı para birimli şubenin kaydı yazılmaz
+ */
+async function paraYazilir(href: string, ...subeler: (string | null | undefined)[]): Promise<void> {
+  for (const b of new Set(subeler)) if (b) await paraAcikOlmali(href, b);
+}
+
 // ---------------------------------------------------------------- Personel
 
 const staffRowSchema = z.object({
@@ -217,6 +226,7 @@ export async function saveStaff(
       for (const id of removed) {
         const [row] = await tx.select().from(s.staff).where(eq(s.staff.id, id));
         if (!row) continue;
+        await paraYazilir("/panel/personel", row.branchId);
         const used = staffUsedMonths(row, past);
         if (used.length) {
           throw new UserError(
@@ -233,6 +243,7 @@ export async function saveStaff(
         if (!r.id) {
           const startMonth = r.startMonth !== undefined ? r.startMonth : eff === "all" ? null : eff;
           const endMonth = r.active === false ? shiftMonth(cur, -1) : null;
+          await paraYazilir("/panel/personel", branchOf.get(i) ?? newcomerBranch);
           const [created] = await tx
             .insert(s.staff)
             .values({
@@ -300,6 +311,12 @@ export async function saveStaff(
           firstDataMonth: firstData,
           equal: equalPay,
         });
+        // Maaşa dokunan değişiklik (tutar, şube, çalışma türü, başlangıç ya da bitiş ayı) kişinin eski ve yeni şubesinin para
+        // biriminde gösterilebilmeli (P3); ad ve sıra serbest: "Tümü"de liste bütün olarak kaydedilir
+        const moved = branchOf.has(i) && branchOf.get(i) !== before.branchId;
+        if (plan.action !== "none" || moved || startMonth !== before.startMonth || endMonth !== before.endMonth || (r.kind !== undefined && r.kind !== before.kind)) {
+          await paraYazilir("/panel/personel", before.branchId, branchOf.get(i));
+        }
         let mode: ChangeMode = "none";
         let fromMonth: string | null = null;
         if (plan.action === "base") {
@@ -460,6 +477,7 @@ export async function endStaff(id: number, lastMonth: string | null) {
       const lock = await legalLockBefore(tx, [sid]);
       const [row] = await tx.select().from(s.staff).where(eq(s.staff.id, sid));
       if (!row) throw new UserError("Personel bulunamadı");
+      await paraYazilir("/panel/personel", row.branchId);
       if (last && row.startMonth && last < row.startMonth) {
         throw new UserError(`Bitiş ayı başlangıç ayından (${monthLabel(row.startMonth)}) önce olamaz`);
       }
@@ -499,6 +517,7 @@ export async function deleteStaffVersion(versionId: number) {
       if (!v) throw new UserError("Değişiklik bulunamadı (sayfayı yenileyin)");
       const lock = await legalLockBefore(tx, [v.staffId]);
       const [row] = await tx.select().from(s.staff).where(eq(s.staff.id, v.staffId));
+      await paraYazilir("/panel/personel", row?.branchId);
       const others = (await tx.select().from(s.staffVersions).where(eq(s.staffVersions.staffId, v.staffId))).filter((x) => x.id !== vid);
       const prev = latestBefore(others, v.fromMonth) ?? row;
       const uncarried = prev ? mealCardCarry(others, v.fromMonth, v.mealCard, prev.mealCard) : [];
@@ -617,6 +636,8 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
     const { id, active, effectiveFrom, startMonth: startInput, officialAmount, officialBasis, landlordType, prorate, branchId: branchInput, ...data } = fixedSchema.parse(input);
     const branchId = await checkedBranch(branchInput, false, !id);
     const branchSet = branchId !== undefined ? { branchId } : {};
+    const [onceki] = id ? await getDb().select({ branchId: s.fixedExpenses.branchId }).from(s.fixedExpenses).where(eq(s.fixedExpenses.id, id)).limit(1) : [];
+    await paraYazilir("/panel/giderler", branchId, onceki?.branchId);
     // Resmi kira yalnız kira bölümünde (başka bölüme taşınınca silinir)
     const official =
       data.section !== "kira"
@@ -881,6 +902,8 @@ export async function saveInvestment(input: z.input<typeof investmentSchema>) {
     const branchId = await checkedBranch(branchInput, false, !id);
     const branchSet = branchId !== undefined ? { branchId } : {};
     const db = getDb();
+    const [onceki] = id ? await db.select({ branchId: s.investments.branchId }).from(s.investments).where(eq(s.investments.id, id)).limit(1) : [];
+    await paraYazilir("/panel/giderler", branchId, onceki?.branchId);
     let savedId: number;
     let savedBranch: string | null;
     if (id) {

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
@@ -17,6 +18,7 @@ import { estimateNames, negativeQtyIssue, proposalGroupKey, qtyLabel, sameRecipe
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { ekranKapaliHatasi } from "@/server/ekran-tipi";
 import { loadModelOnce } from "@/server/data/model-once";
 import { approvedNewPairs, countPendingRequests, loadReviewQueue } from "@/server/data/recipe-requests";
 import { getDb } from "@/server/db";
@@ -47,16 +49,32 @@ export default function ApprovalsPage() {
         path="/panel/onaylar"
         description="Personelin önerileri ve istekleri: kasa, zayi ve ikram, karaoke, reçete. Ret notunuz personele görünür; tutar yazmayın."
         actions={
-          <ButtonLink href="/panel/receteler" variant="secondary">
-            <BookOpen size={16} aria-hidden="true" /> Reçete defteri
-          </ButtonLink>
+          // Kapalı ekranın başlığı eylemsiz ve düğme kapalı ekrana götürmez (KP-10, P3): yüklenirken düğme çizili (Tuzla, Marina
+          // ve Tümü'de hiç değişmez), kapı kapalı derse kalkar
+          <Suspense fallback={RECETE_DEFTERI}>
+            <ReceteDefteriDugmesi />
+          </Suspense>
         }
       />
       <Suspense fallback={<PageSkeleton rows={6} />}>
-        <ApprovalSections />
+        <EkranKapisi path="/panel/onaylar">
+          <ApprovalSections />
+        </EkranKapisi>
       </Suspense>
     </>
   );
+}
+
+const RECETE_DEFTERI = (
+  <ButtonLink href="/panel/receteler" variant="secondary">
+    <BookOpen size={16} aria-hidden="true" /> Reçete defteri
+  </ButtonLink>
+);
+
+/** Başlığın "Reçete defteri" düğmesi: Onaylar ve Reçete defteri seçili şubenin tipinde ve para biriminde açıksa */
+async function ReceteDefteriDugmesi() {
+  const [onaylar, receteler] = await Promise.all([ekranKapaliHatasi("/panel/onaylar"), ekranKapaliHatasi("/panel/receteler")]);
+  return onaylar || receteler ? null : RECETE_DEFTERI;
 }
 
 /**

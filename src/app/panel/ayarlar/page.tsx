@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
+import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass, ButtonLink } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
@@ -80,7 +81,9 @@ export default function SettingsPage() {
         more="Kaydet'e basınca bütün hesaplar güncellenir."
       />
       <Suspense fallback={<SettingsSkeleton />}>
-        <SettingsContent />
+        <EkranKapisi path="/panel/ayarlar">
+          <SettingsContent />
+        </EkranKapisi>
       </Suspense>
     </>
   );
