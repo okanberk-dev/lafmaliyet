@@ -15,7 +15,7 @@ import {
   type PeriodRecord,
 } from "@/lib/closed-period";
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
-import { branchWhere, branchWhereWithShared } from "@/server/branch-scope";
+import { currentBranches, paraBranchWhere, paraBranchWhereWithShared, paraKutugu } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
 import { UserError } from "@/server/user-error";
@@ -143,12 +143,17 @@ export async function periodCheckOf(db: Reader, month: string, p: ClosedPeriods,
   const [invoices, expenses] = await Promise.all([
     db
       .select({ date: s.invoices.date, createdAt: s.invoices.createdAt, periodDate: s.invoices.periodDate, payable: s.invoices.payable })
+      // para-kapsamı: fatura yabancı para birimli şubeye yazılamaz (P3, src/lib/invoice-branch.ts)
       .from(s.invoices)
       .where(inMonth(s.invoices.date, s.invoices.periodDate)),
-    db
-      .select({ date: s.expenseEntries.date, createdAt: s.expenseEntries.createdAt, periodDate: s.expenseEntries.periodDate, amount: s.expenseEntries.amount })
-      .from(s.expenseEntries)
-      .where(inMonth(s.expenseEntries.date, s.expenseEntries.periodDate)),
+    // Dönem kapanışı işletmenindir (Türk lirası): yabancı para birimli şubenin harcaması toplama girmez (P4). Kütük istekte
+    // bir kez okunur (aylar birlikte sağlanırken her ay yeniden okunmaz), fatura okumasıyla birlikte
+    paraKutugu(ALL_BRANCHES).then((branches) =>
+      db
+        .select({ date: s.expenseEntries.date, createdAt: s.expenseEntries.createdAt, periodDate: s.expenseEntries.periodDate, amount: s.expenseEntries.amount })
+        .from(s.expenseEntries)
+        .where(and(inMonth(s.expenseEntries.date, s.expenseEntries.periodDate), paraBranchWhere(s.expenseEntries.branchId, ALL_BRANCHES, branches))),
+    ),
   ]);
   const counted = <T extends PeriodRecord>(rows: T[]) => rows.filter((r) => accountDate(r, p)?.slice(0, 7) === month);
   const inv = counted(invoices);
@@ -200,20 +205,25 @@ export async function loadHeldRecords(db: Reader = getDb(), periods?: ClosedPeri
         source: s.invoices.source,
       })
       .from(s.invoices)
+      // para-kapsamı: fatura yabancı para birimli şubeye yazılamaz (P3, src/lib/invoice-branch.ts)
       .where(and(isNull(s.invoices.periodDate), gte(s.invoices.date, from), lte(s.invoices.date, to), invoiceScopeWhere(scope, shared))),
-    db
-      .select({
-        id: s.expenseEntries.id,
-        date: s.expenseEntries.date,
-        createdAt: s.expenseEntries.createdAt,
-        periodDate: s.expenseEntries.periodDate,
-        description: s.expenseEntries.description,
-        amount: s.expenseEntries.amount,
-        category: s.expenseCategories.name,
-      })
-      .from(s.expenseEntries)
-      .leftJoin(s.expenseCategories, eq(s.expenseCategories.id, s.expenseEntries.categoryId))
-      .where(and(isNull(s.expenseEntries.periodDate), gte(s.expenseEntries.date, from), lte(s.expenseEntries.date, to), shared ? branchWhereWithShared(s.expenseEntries.branchId, scope) : branchWhere(s.expenseEntries.branchId, scope))),
+    // Harcamalar para kaydıdır: "Tümü" ana para birimindekiler, yabancı para birimli şubede işletme geneli yok (P4). Kütük
+    // istekte bir kez okunur, fatura okumasıyla birlikte (işletme genelsiz tek şubede okunmaz)
+    (shared ? currentBranches() : paraKutugu(scope)).then((branches) =>
+      db
+        .select({
+          id: s.expenseEntries.id,
+          date: s.expenseEntries.date,
+          createdAt: s.expenseEntries.createdAt,
+          periodDate: s.expenseEntries.periodDate,
+          description: s.expenseEntries.description,
+          amount: s.expenseEntries.amount,
+          category: s.expenseCategories.name,
+        })
+        .from(s.expenseEntries)
+        .leftJoin(s.expenseCategories, eq(s.expenseCategories.id, s.expenseEntries.categoryId))
+        .where(and(isNull(s.expenseEntries.periodDate), gte(s.expenseEntries.date, from), lte(s.expenseEntries.date, to), shared ? paraBranchWhereWithShared(s.expenseEntries.branchId, scope, branches) : paraBranchWhere(s.expenseEntries.branchId, scope, branches))),
+    ),
   ]);
   const held = (r: PeriodRecord) => periodStateOf(r, p).kind === "held";
   const out: HeldRecord[] = [
@@ -261,6 +271,7 @@ export async function invoiceAccountDates(db: Reader, p: ClosedPeriods): Promise
   const months = Object.keys(p.months).sort();
   const rows = await db
     .select({ id: s.invoices.id, date: s.invoices.date, createdAt: s.invoices.createdAt, periodDate: s.invoices.periodDate })
+    // para-kapsamı: fatura yabancı para birimli şubeye yazılamaz (P3), yalnız hesap günü okunur
     .from(s.invoices)
     .where(months.length ? or(isNotNull(s.invoices.periodDate), and(gte(s.invoices.date, `${months[0]}-01`), lte(s.invoices.date, monthLastDay(months[months.length - 1])))) : isNotNull(s.invoices.periodDate));
   const out = new Map<number, string | null>();

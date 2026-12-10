@@ -215,7 +215,7 @@ test("eylem: yalnız kendi satırı, anahtar anahtar birleşir; bütün şubeler
 
 test("çip: sunucu bileşeni kuralı showViewChip'ten okur, düğme eylemi çağırır", () => {
   const chip = read("src/components/panel/branch-view-chip.tsx");
-  assert.match(chip, /showViewChip\(\{ scope, activeBranches, role: user\.role, locked: lock !== null \|\| user\.role === "manager" \}\)/);
+  assert.match(chip, /showViewChip\(\{ scope, activeBranches, role: user\.role, locked: lock !== null \|\| user\.role === "manager", yabanci: yabanciParaKapsami\(scope, branches\) \}\)/);
   assert.match(chip, /const mode = await currentBranchView\(area\);/);
   const client = read("src/components/panel/branch-view-chip-client.tsx");
   assert.match(client, /saveBranchView\(\{ area, mode: text\.switchTo \}\)/);

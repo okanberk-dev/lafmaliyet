@@ -22,7 +22,8 @@ import { reachableUsers } from "./reachable";
 export async function pushMonthEndCount(now = new Date()): Promise<{ status: "sent" | "skip"; sent: number; failed: number }> {
   const day = businessDate(now);
   if (!isLastDayOfMonth(day)) return { status: "skip", sent: 0, failed: 0 };
-  const { named, open, counts } = await countProgressByBranch(day.slice(0, 7));
+  // Şube başına teslim: yabancı para birimli şubenin bildirimi de (kendi personeline), alıcı eşlemesi bütün açık kasalarla (P4)
+  const { named, open, counts } = await countProgressByBranch(day.slice(0, 7), { yabanci: true });
   const pushes = monthEndCountPushes(day, counts, named);
   if (!pushes.length) return { status: "skip", sent: 0, failed: 0 };
   // Şubesi kapalı müdür alıcı değil (reachableUsers); `countPushReaches` şubesi kapalı personeli şubesiz sayar

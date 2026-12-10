@@ -4,16 +4,16 @@ import { and, asc, eq, getTableColumns, gte, lte } from "drizzle-orm";
 
 import type { KasaFoyu } from "@/lib/modpos/foy";
 import type { ModposSheetPrevious } from "@/lib/modpos/z";
-import { andWhere, currentBranchWhere, currentTillBranch } from "@/server/branch-scope";
+import { andWhere, currentParaBranchWhere, currentTillBranch } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 /**
  * Panelde seçili şubenin koşulu (docs/SUBE.md). Föyün anahtarı (gün, şube): süzmeden okuyan sorgu başka şubenin
- * föyünü döndürebilir. "Tümü" seçiliyken koşul yoktur; arka plan işinde de (istek yok) "Tümü"ye düşer. Şube verilirse
+ * föyünü döndürebilir. "Tümü" seçiliyken ana para birimindeki şubeler (P4; yabancı şube yokken koşul yok); arka plan işinde de (istek yok) "Tümü"ye düşer. Şube verilirse
  * yalnız o şube (seçiciden bağımsız). Listeler her föyü şubesiyle döndürür: "Tümü"de okuyan rapor ile föyü
  * (şube, gün) ile eşler, günle değil (src/server/data/modpos-day.ts).
  */
-const subeKosulu = (branchId?: string) => (branchId !== undefined ? eq(s.modposCashSheets.branchId, branchId) : currentBranchWhere(s.modposCashSheets.branchId));
+const subeKosulu = (branchId?: string) => (branchId !== undefined ? eq(s.modposCashSheets.branchId, branchId) : currentParaBranchWhere(s.modposCashSheets.branchId));
 
 /**
  * Tek günün föyü hep tek şubenindir: verilen şube, yoksa seçili şube; "Tümü"de yazılan şube (Tuzla; kasa formu da

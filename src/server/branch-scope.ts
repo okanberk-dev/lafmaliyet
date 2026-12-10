@@ -4,7 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { cache } from "react";
 
 import { cookies } from "next/headers";
-import { and, eq, isNull, or, type SQL } from "drizzle-orm";
+import { and, eq, isNull, notInArray, or, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
 import {
@@ -23,6 +23,8 @@ import {
   pickFormBranch,
   shownScopeError,
   tillBranches,
+  yabanciParaKapsami,
+  yabanciParaSubeIdleri,
 } from "@/lib/branches";
 
 import { type BranchViewPrefs, effectiveView, parseBranchView, sharedRecordsShown, type ViewArea, type ViewMode, viewScope } from "@/lib/branch-view";
@@ -213,9 +215,13 @@ export async function currentBranchView(area: ViewArea): Promise<ViewMode> {
 export async function areaScope(area: ViewArea): Promise<BranchScope> {
   const scope = await currentBranchScope();
   if (scope === ALL_BRANCHES) return scope;
+  const branches = await listBranches();
+  // Yabancı para birimli şube (P4): firma kipi yok, okuma hep o şubenin ("Tümü" ana para biriminin toplamıdır; şilin
+  // görünümünden lira verisine geçilmez)
+  if (yabanciParaKapsami(scope, branches)) return scope;
   // Tek şube açıkken kip anlamsız (kart ve çip yok, seçici çizilmez): firmanın tamamı o şubedir. Yazdığı şubeyle açılan
   // ekran (stok sayımı: withBranchScope(şube)) şubesi seçilmemiş faturayı da görmeye devam eder (şube ayrımı parça 5)
-  if ((await listBranches()).filter((b) => b.active).length < 2) return ALL_BRANCHES;
+  if (branches.filter((b) => b.active).length < 2) return ALL_BRANCHES;
   return viewScope(scope, await currentBranchView(area));
 }
 
@@ -230,7 +236,10 @@ export async function areaScope(area: ViewArea): Promise<BranchScope> {
  */
 export async function sharedShownFor(scope: BranchScope): Promise<boolean> {
   if (scope === ALL_BRANCHES) return true;
-  if ((await listBranches()).filter((b) => b.active).length < 2) return true;
+  const branches = await listBranches();
+  // Yabancı para birimli şube (P4): işletme geneli kayıt Türk lirasıdır, o şubenin görünümüne hiçbir kipte girmez
+  if (yabanciParaKapsami(scope, branches)) return false;
+  if (branches.filter((b) => b.active).length < 2) return true;
   return sharedRecordsShown(false, await currentBranchView("ortak_gider"));
 }
 
@@ -398,6 +407,106 @@ export function branchWhere(col: PgColumn, scope: BranchScope): SQL | undefined 
  */
 export function branchWhereWithShared(col: PgColumn, scope: BranchScope): SQL | undefined {
   return scope === ALL_BRANCHES ? undefined : or(eq(col, scope), isNull(col));
+}
+
+// ---------------------------------------------------------------- Para tabloları: "Tümü" yalnız ana para birimi (P4)
+
+/**
+ * PARA tablolarının şube koşulu (P4; docs/SUBE.md › Tümü ve para birimi): kasa raporu, gün özeti ve satırları, günlük ve
+ * aylık satış, ay satırı, gider, sabit gider, yatırım, zayi, kasadan çıkan, kasa sayımı, avans, fatura ve tutar taşıyan
+ * öbür tablolar (tam liste: tests/para-kapsami.test.ts PARA_TABLOLARI). `branchWhere`'den tek farkı "Tümü"dür: "Tümü"
+ * yalnız ana para birimindeki (Türk lirası) şubeleri ve şubesiz kayıtları toplar; para birimi başka olan şube (Nairobi,
+ * KES) dışarıda kalır, şilin lira diye toplanmaz. Pasif Türk lirası şubesi içeride kalır (pasif şubenin parası
+ * işletmenindir). Tek şube seçiliyken `branchWhere` ile aynı (yabancı şubede yalnız kendi verisi).
+ *
+ * Yabancı para birimli şube yokken (bugün) koşul EKLENMEZ: üretilen SQL `branchWhere`'inkiyle bayt bayt aynı
+ * (tests/para-kapsami.test.ts ve tests/para-kapsami-yok-db.test.ts denetler). Kimlikler istek başına okunan şube kütüğünden
+ * (`branches`, listBranches); alt sorgu yok. Para DIŞI tablolar (denetim kaydı, bildirim günlüğü, personel listesi,
+ * vardiya, özel ve kapalı günler) `branchWhere` ile okunmaya devam eder: "Tümü"de Kenya'yı da gösterirler
+ */
+export function paraBranchWhere(col: PgColumn, scope: BranchScope, branches: readonly BranchRow[]): SQL | undefined {
+  if (scope !== ALL_BRANCHES) return eq(col, scope);
+  const yabanci = yabanciParaSubeIdleri(branches);
+  if (!yabanci.length) return undefined;
+  // Şubesiz (işletme geneli) kayıt ana para birimindedir: boş bırakılabilen sütunda NOT IN boş satırı da atardı
+  return col.notNull ? notInArray(col, yabanci) : or(isNull(col), notInArray(col, yabanci));
+}
+
+/**
+ * `branchWhereWithShared`'in para karşılığı (gider, sabit gider, yatırım): tek ana para birimli şube seçiliyken o şubenin
+ * ve işletme geneli (şubesiz) kayıtlar; yabancı para birimli şube seçiliyken YALNIZ o şubenin (işletme geneli kayıt Türk
+ * lirasıdır, o şubeye girmez); "Tümü"de `paraBranchWhere`
+ */
+export function paraBranchWhereWithShared(col: PgColumn, scope: BranchScope, branches: readonly BranchRow[]): SQL | undefined {
+  if (scope === ALL_BRANCHES) return paraBranchWhere(col, scope, branches);
+  return yabanciParaKapsami(scope, branches) ? eq(col, scope) : or(eq(col, scope), isNull(col));
+}
+
+/** Çerez kabına bağlı kütük (çizim geçişi ya da eylem bitince kapla birlikte düşer) */
+const kutukBellegi = new WeakMap<object, Promise<BranchRow[]>>();
+
+/**
+ * İsteğin çerez kabı; istek dışında (betik, arka plan işi, çerezsiz test) yok. Önbellekli kapsamdan ("use cache",
+ * unstable_cache) ÇAĞRILMAZ: Next orada `cookies()` hatasını fırlatmadan önce kaydeder, buradaki yakalama onu gizleyemez
+ * ve sayfa hata verir (bugün `src` altında öyle bir kapsam yok; eklenirse kütük oraya çağıranın listesiyle verilir)
+ */
+async function istekKabi(): Promise<object | null> {
+  try {
+    return await cookies();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * İstekteki şube kütüğü: çizim geçişi (ya da eylem, rota işleyicisi) başına bir kez okunur, istek dışında her çağrıda.
+ * Para yardımcılarına kütük gereken yerler bunu okur ki yabancı şube yokken (bugün) fazladan kütük okuması olmasın. React
+ * `cache` yetmez: yalnız sayfa çiziminde tekilleştirir, zil gibi sunucu eylemlerinde ve rota işleyicilerinde her çağrıda
+ * okurdu. Bellek `cookies()`'in verdiği çerez kabına bağlıdır; Next aynı istekte birden çok kap kurabilir, her kap kütüğü
+ * bir kez okur (fazladan okuma olur, bayat okuma olmaz):
+ * - belge isteğinde bazı sayfaları (Genel bakış, Nakit planı) çalışma anı ön getirmesi için ikinci kez çizer
+ *   (`prerender-runtime`, `RequestCookiesAdapter.fresh` ile yeni kap);
+ * - eylemin gövdesi `userspaceMutableCookies`'i görür; ardından gelen yeniden çizimden önce Next
+ *   `synchronizeMutableCookies` ile yeni kap kurar, yeniden çizim kütüğü baştan okur;
+ * - rota işleyicisinin gövdesi ile `after()` içi ayrı kaplardır.
+ * Şubeyi yazan eylem yazdıktan sonra `kutukDegisti()` der: eylemin kendi içinde yazımdan sonra okuyan yer yeni kütüğü görür
+ */
+export async function currentBranches(): Promise<BranchRow[]> {
+  const kap = await istekKabi();
+  if (!kap) return listBranches();
+  let kutuk = kutukBellegi.get(kap);
+  if (!kutuk) {
+    const okuma = listBranches();
+    kutuk = okuma;
+    kutukBellegi.set(kap, okuma);
+    // Okunamadıysa bellekte kalmaz: aynı kaptaki sonraki çağrı yeniden dener (arada yerine konan yeni okumaya dokunmaz)
+    okuma.catch(() => {
+      if (kutukBellegi.get(kap) === okuma) kutukBellegi.delete(kap);
+    });
+  }
+  return kutuk;
+}
+
+/** Şube kütüğü yazıldı (açılış, düzenleme, silme): eylemin çerez kabındaki bellek boşalır (yeniden çizimin kabı zaten yeni) */
+export async function kutukDegisti(): Promise<void> {
+  const kap = await istekKabi();
+  if (kap) kutukBellegi.delete(kap);
+}
+
+/**
+ * `paraBranchWhere`'in kütüğü: çağıran verdiyse o; yoksa "Tümü"de istekteki kütük (`currentBranches`), tek şubede boş liste
+ * (`paraBranchWhere` tek şubede kütüğe bakmaz, tek eşitliktir): tek şube seçili ekran para koşulu için kütük okumaz.
+ * `paraBranchWhereWithShared` için kullanılmaz: o tek şubede de kütüğe bakar (yabancı şubede işletme geneli yok)
+ */
+export async function paraKutugu(scope: BranchScope, given?: readonly BranchRow[]): Promise<readonly BranchRow[]> {
+  if (given) return given;
+  return scope === ALL_BRANCHES ? currentBranches() : [];
+}
+
+/** `currentBranchWhere`'in para karşılığı: isteğin kapsamıyla `paraBranchWhere` (kütük yalnız "Tümü"de okunur) */
+export async function currentParaBranchWhere(col: PgColumn): Promise<SQL | undefined> {
+  const scope = await currentBranchScope();
+  return paraBranchWhere(col, scope, await paraKutugu(scope));
 }
 
 /** Birden çok koşulu birleştirir; boş olanları atar (hepsi boşsa `undefined`) */

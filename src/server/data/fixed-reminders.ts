@@ -2,10 +2,10 @@ import "server-only";
 
 import { and, asc, eq } from "drizzle-orm";
 
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, yabanciParaSubeIdleri } from "@/lib/branches";
 import { activeFromRange } from "@/lib/calc/engine";
 import { paidFixedRatesOf } from "@/lib/cash-plan";
-import { sharedShownFor } from "@/server/branch-scope";
+import { paraKutugu, sharedShownFor } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
 
 /**
@@ -18,10 +18,13 @@ import { schema as s, type DB } from "@/server/db";
  * oranı 0; kira kaleminde ev sahibi türü KDV'yi ve stopajı belirler (paidFixedRatesOf, nakit planıyla aynı kural). `scope`: "Sabit giderlerden ekle" adayları tek şube seçiliyken o şubenin kalemleri (işletme geneli kalemler yalnız İşletme geneli kayıtlar "Tutarla göster" kipindeyse)
  * (şube kapsamı C P1-3; öbür şubenin kirası Marina'nın ödemelerine önerilmez); tutar karşılaştırması bütün kalemlerle.
  */
-export async function loadFixedForReminders(db: DB, currentMonth: string, scope: BranchScope = ALL_BRANCHES, shared?: boolean) {
+export async function loadFixedForReminders(db: DB, currentMonth: string, scope: BranchScope = ALL_BRANCHES, shared?: boolean, known?: readonly BranchRow[]) {
   // İşletme geneli kalemler aday olur mu: İşletme geneli kayıtlar alanının kipiyle (şube ayrımı 2; seçime değil kipe bakar)
   const withShared = scope === ALL_BRANCHES || (shared ?? (await sharedShownFor(scope)));
-  const [rows, versions, monthly] = await Promise.all([
+  // "Tümü"nün adayları ana para birimindeki şubelerin ve işletme genelinin kalemleri (P4: Nairobi'nin şilin kirası Ödemeler'e
+  // önerilmez). Kütük yalnız "Tümü"de gerekir, öbür okumalarla birlikte (çağıranınki ya da istekteki; tek şubede okunmaz)
+  const [kutuk, rows, versions, monthly] = await Promise.all([
+    paraKutugu(scope, known),
     db
       .select({
         id: s.fixedExpenses.id,
@@ -38,21 +41,24 @@ export async function loadFixedForReminders(db: DB, currentMonth: string, scope:
         endMonth: s.fixedExpenses.endMonth,
         branchId: s.fixedExpenses.branchId,
       })
+      // para-kapsamı: sabit giderler küçük tablo, hepsi okunur, adaylar aşağıda kapsamla süzülür (Tümü'de yabancı para birimli şubeninki düşer)
       .from(s.fixedExpenses)
       .orderBy(asc(s.fixedExpenses.sortOrder), asc(s.fixedExpenses.id))
       .then((xs) => xs.map((x) => paidFixedRatesOf(x, Number(currentMonth.slice(0, 4))))),
     db
       .select({ fixedExpenseId: s.fixedExpenseVersions.fixedExpenseId, fromMonth: s.fixedExpenseVersions.fromMonth, period: s.fixedExpenseVersions.period, amount: s.fixedExpenseVersions.amount })
+      // para-kapsamı: sabit giderin sürümleri, kalemle eşlenir
       .from(s.fixedExpenseVersions),
     db
       .select({ name: s.expenseCategories.name })
       .from(s.expenseCategories)
       .where(and(eq(s.expenseCategories.monthly, true), eq(s.expenseCategories.active, true))),
   ]);
+  const yabanci = new Set(yabanciParaSubeIdleri(kutuk));
   return {
     all: rows,
     /** "Sabit giderlerden ekle" adayları: bitmemiş (bitiş ayı yok ya da bu ay ve sonrası) kalemler, Giderler'deki kuralla */
-    candidates: rows.filter((r) => activeFromRange(r.endMonth, currentMonth) && (scope === ALL_BRANCHES || (withShared && r.branchId === null) || r.branchId === scope)),
+    candidates: rows.filter((r) => activeFromRange(r.endMonth, currentMonth) && (scope === ALL_BRANCHES ? r.branchId === null || !yabanci.has(r.branchId) : (withShared && r.branchId === null) || r.branchId === scope)),
     versions,
     /** Her ay girilen harcama kategorileri: aylık girişe çevrilmiş gider "bitti" diye uyarılmaz (fixedReminderDrifts) */
     monthlyExpenseNames: monthly.map((c) => c.name),

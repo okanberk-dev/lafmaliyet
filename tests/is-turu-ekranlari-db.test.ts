@@ -228,28 +228,38 @@ describe("şube tipine göre ekranlar ve örtük bağ, veritabanında", { skip: 
     const { monthEndCountPushes } = await import("../src/app/panel/sayim/logic");
     await db.insert(s.ingredients).values({ name: "Süt", category: "Süt", unit: "ml", packagePrice: 40, packageSize: 1000, priceSource: "manual", countUnit: "LT", countGroup: "SÜT" });
 
-    // Sayılacak şubeler: kafe şubeleri (yabancı Mombasa dahil); Nairobi ve İzmir (perakende) yok. Alıcı eşlemesi (`open`)
-    // bütün açık şubeler: perakende şubenin personeli şubesiz sayılıp Tuzla'nın bildirimini almaz
+    // Sayılacak şubeler: kafe şubeleri; Nairobi ve İzmir (perakende) yok. "Tümü"nün listesi ana para birimindeki kasalar (P4:
+    // yabancı Mombasa yok, kendi satırı seçiliyken). Şube başına teslim (`yabanci`: ay sonu bildirimi, şubenin alıcısı) bütün
+    // kasalarla: Mombasa da; alıcı eşlemesi (`open`) bütün açık şubeler, perakende şubenin personeli şubesiz sayılıp
+    // Tuzla'nın bildirimini almaz
     const p = await countProgressByBranch("2026-11");
     assert.deepEqual(
       p.counts.map((c) => [c.id, c.progress]),
+      ["tuzla", "marina", "bodrum"].map((id) => [id, { counted: 0, total: 1 }]),
+    );
+    assert.deepEqual(p.open, ["tuzla", "marina", "bodrum", "izmir"]);
+    assert.equal(p.named, true);
+    const teslim = await countProgressByBranch("2026-11", { yabanci: true });
+    assert.deepEqual(
+      teslim.counts.map((c) => [c.id, c.progress]),
       ["tuzla", "marina", "bodrum", "mombasa"].map((id) => [id, { counted: 0, total: 1 }]),
     );
-    assert.deepEqual(p.open, ["tuzla", "marina", "bodrum", "nairobi", "mombasa", "izmir"]);
-    assert.equal(p.named, true);
+    assert.deepEqual(teslim.open, ["tuzla", "marina", "bodrum", "nairobi", "mombasa", "izmir"]);
     assert.deepEqual(
-      monthEndCountPushes("2026-11-30", p.counts, p.named).map((x) => x.branchId),
+      monthEndCountPushes("2026-11-30", teslim.counts, teslim.named).map((x) => x.branchId),
       ["tuzla", "marina", "bodrum", "mombasa"],
       "ay sonu bildirimi perakende şubeye gitmez",
     );
 
-    // Sabah e-postası: "Tümü"de kafe şubelerinin satırları; perakende şubeye bağlı alıcıya satır yok
+    // Sabah e-postası: "Tümü"de ana para birimindeki kafe şubelerinin satırları; Mombasa'ya bağlı alıcıya kendi satırı;
+    // perakende şubeye bağlı alıcıya satır yok
     const now = new Date("2026-12-03T09:00:00Z");
     const all = await pastCountDigestLines(now);
     assert.deepEqual(
       all.lines.map((l) => l.text.split(":")[0]),
-      ["Tuzla", "Marina", "Bodrum", "Mombasa"],
+      ["Tuzla", "Marina", "Bodrum"],
     );
+    assert.equal((await pastCountDigestLines(now, "mombasa")).lines.length, 1, "Mombasa'nın alıcısı kendi satırını alır");
     assert.deepEqual(await pastCountDigestLines(now, "nairobi"), { lines: [], href: null });
     assert.deepEqual(await pastCountDigestLines(now, "izmir"), { lines: [], href: null });
     assert.equal((await pastCountDigestLines(now, "marina")).lines.length, 1, "Marina bugünkü gibi");
@@ -272,7 +282,7 @@ describe("şube tipine göre ekranlar ve örtük bağ, veritabanında", { skip: 
     assert.deepEqual(await zil("mombasa"), ["Kasım 2026 sayımı girilmedi"]);
     assert.deepEqual(
       (await zil(null)).map((t) => t.split(":")[0]),
-      ["Tuzla", "Marina", "Bodrum", "Mombasa"],
+      ["Tuzla", "Marina", "Bodrum"],
     );
   });
 

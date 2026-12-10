@@ -607,7 +607,8 @@ test("Komisyon ekranı: markası belirsiz satırı ve şube görünümünün not
   // Hafif yol işletmenin raporuyla; Komisyon alanının şube kipinde şubenin satışı olan kanallara süzülür (şube ayrımı parça 4)
   assert.match(data, /const all = await withBranchScope\(ALL_BRANCHES, async \(\) => buildCommissionReport\(await loadCommissionInput\(\{ resolveNames: false, today \}\)\)\);\s*if \(scope === ALL_BRANCHES\) return all;/);
   assert.match(data, /return scopeCommissionReport\(all, branch\);/);
-  assert.match(data, /\.where\(andWhere\(gte\(s\.cashReports\.date, fromDay\), branchWhere\(s\.cashReports\.branchId, scope\)\)\)/);
+  // Para tablosu (P4): "Tümü" ana para birimindeki şubeleri toplar
+  assert.match(data, /\.where\(andWhere\(gte\(s\.cashReports\.date, fromDay\), paraBranchWhere\(s\.cashReports\.branchId, scope, known\)\)\)/);
   assert.match(data, /const \{ asilpos: switchDay, modpos: modposFrom \} = commissionScopeDays\(switchRow, scope\);/);
   // Şube seçiliyken şubenin açılışı ve ModPOS'ta kalan şubenin föy kuralı loader'dan
   assert.match(data, /\.\.\.\(branchOnly \? \{ openedOn: tillOpenedOn\(branchRow\[0\] \?\? null\) \} : \{\}\),/);

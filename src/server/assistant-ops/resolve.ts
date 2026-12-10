@@ -34,6 +34,7 @@ const COMPANY_WIDE = new Set(["isletme geneli", "isletme", "genel", "hepsi", "tu
  * paneldeki seçim; "Tümü" seçiliyken şube belirsizdir (yazımlar sessizce Tuzla'ya düşerdi): kart açılmaz, asistan sorar.
  */
 export function physicalBranch(raw: string | undefined, scope: BranchScope, branches: readonly BranchRow[]): BranchRow {
+  // para-kapsamı: P6 (asistan): şube sorusu toplamaSubeleri'ne geçecek
   const physical = branches.filter((b) => b.active && b.kind === "fiziksel");
   if (raw) {
     const q = foldName(raw);
@@ -61,6 +62,7 @@ export function expenseBranch(raw: string | undefined, scope: BranchScope, branc
     const b = physicalBranch(raw, scope, branches);
     return { branchId: b.id, scope: b.id, label: b.name };
   }
+  // para-kapsamı: P6 (asistan): şube sorusu toplamaSubeleri'ne geçecek
   const physical = branches.filter((b) => b.active && b.kind === "fiziksel");
   const d = costBranchDefault(scope, physical);
   if ("ask" in d) {

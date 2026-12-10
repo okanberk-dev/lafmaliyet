@@ -17,7 +17,7 @@ import {
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { earliestSwitchDay, tillDayKey, type PosFroms, type SwitchDays } from "@/lib/pos/tills";
 import { addDays, shiftMonth } from "@/lib/reminders";
-import { currentBranchWhere } from "@/server/branch-scope";
+import { currentParaBranchWhere } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
 import { kurus } from "@/lib/money";
 
@@ -85,8 +85,8 @@ export async function loadAsilposMonthSales(
     return !!h && outside(h, day);
   };
   const isHeld = (branchId: string, day: string) => waits(branchId, day) || cuts.some((c) => outside(c, day));
-  // Seçili şubenin gün sonları ("Tümü"de koşul yok; docs/SUBE.md › Seçici)
-  const [subeSatir, subeGun] = await Promise.all([currentBranchWhere(d.branchId), currentBranchWhere(r.branchId)]);
+  // Seçili şubenin gün sonları ("Tümü"de ana para birimindeki şubeler, P4; docs/SUBE.md › Tümü ve para birimi)
+  const [subeSatir, subeGun] = await Promise.all([currentParaBranchWhere(d.branchId), currentParaBranchWhere(r.branchId)]);
   const notHeld = and(
     ...Object.entries(holds).map(([id, h]) => sql`not (${d.branchId} = ${id} and ${d.date} > ${h.after} and substr(${d.date}, 1, 7) = ${h.month})`),
     ...cuts.map((h) => sql`not (${d.date} > ${h.after} and substr(${d.date}, 1, 7) = ${h.month})`),

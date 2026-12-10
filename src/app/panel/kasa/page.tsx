@@ -60,7 +60,7 @@ import { BLIND_TEXT, blindAsilposDay, blindReport, staffBlindDay, staffBlindView
 import { LEGACY_POS_BRANCH_ID, posTillIds } from "@/lib/pos/tills";
 import { addDays, dayLocativeTR, isCalendarDate, longDateTR, monthTitleTR, shiftMonth, todayTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
-import { ALL_BRANCHES, branchScopeLabel, sortBranches, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, branchScopeLabel, toplamaSubeleri } from "@/lib/branches";
 import { closedEvidenceText } from "@/lib/closed-days";
 import { modposDayView, type ModposDayView } from "@/lib/cash-modpos";
 import { aiStatus } from "@/server/ai/claude";
@@ -159,7 +159,8 @@ async function CashDescription({ searchParams }: { searchParams: PageProps<"/pan
   // Açıklamanın kasası: tek şubede o şube; "Tümü"de birden çok kasa açıkken herhangi birinin e-postası gidiyorsa "e-posta
   // gider" (her şubenin kartı kendi alıcılarını ayrıca söyler; yalnız Tuzla'nınkine bakılmaz)
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-  const tills = tillBranches(branches);
+  // "Tümü"nün kasaları ana para birimindekiler (P4)
+  const tills = toplamaSubeleri(branches);
   const read = scope === ALL_BRANCHES && tills.length > 1 ? tills.map((b) => b.id) : [await currentTillBranch()];
   const mailTo = Math.max(0, ...(await Promise.all(read.map(async (id) => cashMailTo(await loadCashSettings(id))))));
   return (
@@ -254,7 +255,8 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
   const user = await requireUser();
   const sp = await searchParams;
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-  const tills = sortBranches(branches.filter((b) => b.kind === "fiziksel" && b.active));
+  // "Tümü"nün şube şube görünümü ana para birimindeki kasalarla (P4: yabancı para birimli şubenin kasası Tümü'de çizilmez)
+  const tills = toplamaSubeleri(branches);
   const many = tills.length > 1;
   // "Tümü"de şube şube görünüm: bütün şubeleri gören ve rakam gören rol (yönetici); müdür şubesine kilitli
   if (can(user.role, "sube.tumu") && can(user.role, "kasa.rakam") && scope === ALL_BRANCHES && many && !isDay(pick(sp.gun))) {

@@ -14,7 +14,7 @@ import { Notice, NoticeLink } from "@/components/ui/notice";
 import { SegmentedLinks } from "@/components/ui/segmented";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { branchBreakdown, type BranchBreakdown } from "@/lib/branch-breakdown";
-import { branchViewNote, monthWriteBranch, monthWriteLock, monthWriteNote } from "@/lib/branches";
+import { branchViewNote, monthWriteBranch, monthWriteLock, monthWriteNote, toplamaSubeleri } from "@/lib/branches";
 import { daysInMonth, pnlYearValue, uncountedCogsSummary, yearMonths, type PnlRowDef } from "@/lib/calc/engine";
 import { manualOf } from "@/lib/cash-month";
 import { missingRevenueText, yearTotals } from "@/lib/calc/insights";
@@ -136,7 +136,8 @@ async function PnlContent({ searchParams }: { searchParams: PageProps<"/panel/ge
   // "Tümü"nün şube kırılımı (Faz 5, sahibin kararı 4; docs/SUBE.md): birden çok fiziksel şube açıkken, yıl kartlarıyla aynı
   // aylar. Her şube kendi görünümündeki gibi (işletme geneli şubeye bölünmez), işletme geneli ayrı sütunda bir kez.
   // Okunamazsa kart çizilmez
-  const physical = branchList.filter((b) => b.active && b.kind === "fiziksel");
+  // Ana para birimindeki kasalar (P4: yabancı para birimli şube Tümü'nün kırılımına girmez)
+  const physical = toplamaSubeleri(branchList);
   const branchSplit =
     !model.ds.branchView && physical.length > 1 && yt.counted.length
       ? await Promise.all(physical.map(async (b) => ({ id: b.id, name: b.name, model: await loadModel({ scope: b.id, personal }) })))

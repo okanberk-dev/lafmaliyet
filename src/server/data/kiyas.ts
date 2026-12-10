@@ -2,13 +2,13 @@ import "server-only";
 
 import { and, gte, lte } from "drizzle-orm";
 
-import { ALL_BRANCHES } from "@/lib/branches";
+import { kapsamKasalari } from "@/lib/branches";
 import type { TillRow } from "@/lib/cash-month";
 import { businessDate } from "@/lib/cash-report";
 import { kiyasSummary, type KiyasSummary } from "@/lib/kiyas";
 import { addDays } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
-import { currentBranchScope, currentBranchWhere } from "@/server/branch-scope";
+import { currentBranchScope, currentParaBranchWhere } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { closedDaysBetween } from "@/server/closed-days";
 import { tillRows } from "@/server/data/cash-reports";
@@ -20,7 +20,7 @@ const LOOKBACK_DAYS = 70;
 
 /**
  * "Kıyas" kartının verisi (src/lib/kiyas.ts, docs/KIYAS.md). Yalnız yönetici (tutar taşır; personelin ciroyu gördüğü bir
- * ekran yok). Seçili şubeye uyar: tillRows seçili kapsamla okur, "Tümü"de etkin fiziksel şubelerin toplamı; online kanal
+ * ekran yok). Seçili şubeye uyar: tillRows seçili kapsamla okur, "Tümü"de ana para birimindeki etkin fiziksel şubelerin toplamı; online kanal
  * seçiliyken kasa satırı olmadığından kart çizilmez. `till` verilirse (Genel bakış zaten okudu) yeniden okunmaz.
  * Veri hiç yoksa null.
  */
@@ -31,7 +31,8 @@ export async function loadKiyas(till?: readonly TillRow[] | null, now: Date = ne
   const from = addDays(today, -LOOKBACK_DAYS);
   const scope = await currentBranchScope();
   const all = await listBranches(db);
-  const branches = all.filter((b) => b.active && b.kind === "fiziksel" && (scope === ALL_BRANCHES || b.id === scope));
+  // "Tümü"de ana para birimindeki kasalar (P4: yabancı para birimli şube Tümü'ye girmez; yalnız kendisi seçiliyken)
+  const branches = kapsamKasalari(scope, all);
   if (!branches.length) return null;
 
   const [rows, switchDay, reports, closed] = await Promise.all([
@@ -40,7 +41,7 @@ export async function loadKiyas(till?: readonly TillRow[] | null, now: Date = ne
     db
       .select({ branchId: s.cashReports.branchId, date: s.cashReports.date, receipts: s.cashReports.receipts })
       .from(s.cashReports)
-      .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, today), await currentBranchWhere(s.cashReports.branchId))),
+      .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, today), await currentParaBranchWhere(s.cashReports.branchId))),
     Promise.all(branches.map(async (b) => [b.id, new Set(await closedDaysBetween(from, today, db, b.id))] as const)),
   ]);
   const recent = rows.filter((r) => r.date >= from && r.date <= today);

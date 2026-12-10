@@ -484,7 +484,8 @@ test("kaynak: veri kümesi geçiş günü yokken AsilPOS'u hiç okumaz; Satışl
   assert.match(dataset, /\n\s+lastTillDays,\n/);
   // Görünümün geçiş günü: ModPOS'ta kalan şube seçiliyken yok (denetim 21 Kasım #5)
   assert.match(dataset, /const settings = \{ \.\.\.storedSettings, asilposGecisGunu: scopeSwitchDay\(allSwitchDays, scope\), acikGun: calendar\.value\.openDays \};/);
-  assert.match(dataset, /const viewSwitchDays: SwitchDays = scopeSwitchDays\(allSwitchDays, scope\);/);
+  // "Tümü"nün kasaları ana para birimindekiler (P4): yabancı para birimli şubenin geçiş günü Tümü'de sayılmaz
+  assert.match(dataset, /const viewSwitchDays: SwitchDays =\s+scope === ALL_BRANCHES && yabanciIds\.size \? Object\.fromEntries\(Object\.entries\(allSwitchDays\)\.filter\(\(\[id\]\) => !yabanciIds\.has\(id\)\)\) : scopeSwitchDays\(allSwitchDays, scope\);/);
   // Tahmin: kullanılmayan günlük satır okunmaz, istek başına uyarı yazılmaz (denetim E-08 hız kısmı)
   for (const f of ["src/server/data/dataset.ts"]) {
     const src = read(f);

@@ -82,7 +82,7 @@ test("#19/#24 şema ve migration: stock_extras.branch_id, eski satırlar Tuzla'n
 });
 
 test("#19/#24 okuma şubeye göre: veri kümesi, Bugün'ün geçen ay satırı, Listeye ekle'nin ikizi", () => {
-  assert.match(read("src/server/data/dataset.ts"), /db\.select\(\)\.from\(s\.stockExtras\)\.where\(branchWhere\(s\.stockExtras\.branchId, scope\)\)/);
+  assert.match(read("src/server/data/dataset.ts"), /db\.select\(\)\.from\(s\.stockExtras\)\.where\(paraBranchWhere\(s\.stockExtras\.branchId, scope, branches\)\)/);
   const today = read("src/server/data/today.ts");
   assert.match(today, /\.from\(s\.stockExtras\)\s+\.where\(and\(eq\(s\.stockExtras\.month, prevMonth\), eq\(s\.stockExtras\.branchId, sube\)\)\)/);
   const item = read("src/server/data/count-item.ts");

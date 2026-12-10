@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.68.0 (9 Aralık 2026)
+
+- Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde, o şube başka para birimiyle (Kenya şilini) çalıştığı için "Tümü" görünümünün toplamlarına, Gelir-gider'e, Bugün'e, şube karşılaştırmasına, kıyasa, nakit planına, zile, işçilik ve kayıp önleme raporlarına, sayıma ve personel avanslarına girmeyecek; şilin tutarı lira diye toplanmayacak. Şube seçicide ayrı bir grupta "Nairobi · KES" diye duracak; seçildiğinde yalnız kendi verisini gösterecek, işletme geneli kayıtlar ve "Firma geneline geç" o şubede olmayacak. Denetim kaydı, bildirim günlüğü, personel belgeleri ve vardiya "Tümü"de o şubeyi göstermeye devam edecek. Tuzla, Marina ve "Tümü"de hiçbir şey değişmedi.
+
 ## 0.67.2 (9 Aralık 2026)
 
 - Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde, panelin o şubenin para biriminde henüz gösteremediği ekranlar (tutar gösteren ya da yazan her ekran; ayrıca Faturalar, Tedarikçiler ve Ödemeler) o şube seçiliyken kapalı gelecek: menüde görünmeyecek, adresiyle açılırsa "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" diyecek ve Türkiye şubelerine geçiş düğmeleri verecek; o şubeye tutar da yazılamayacak (başka şube seçiliyken de) ve o şube faturaların şubesi olarak seçilemeyecek. Vardiya, kontrol listeleri, personel belgeleri, kullanıcılar ve şube ayarları gibi tutarsız ekranlar açık kalacak. Tuzla, Marina ve "Tümü" görünümünde hiçbir şey değişmedi.

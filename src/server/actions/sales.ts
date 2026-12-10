@@ -629,6 +629,7 @@ export async function openSiteProductForSalesLine(input: z.input<typeof openSite
           await rematchPosSalesByName(tx, posName, { productId: mine.productId, isService: false });
           // Ad hatırlanırken aynı ayın aynı adlı ürünsüz ModPOS satırları da bağlanır (writeMatch ile aynı sınır: ay ve şube; başka
           // aylar ModPOS içe aktarmasında hafızadan bağlanır)
+          // para-kapsamı: P7 (ad eşlemesi): ürün bağlama, tutar okunmaz, yabancı para birimli şubenin satırının ayrımı P7'nin işi
           const open = await tx
             .select({ id: s.salesLines.id, posName: s.salesLines.posName })
             .from(s.salesLines)

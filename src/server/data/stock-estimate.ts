@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
-import { ALL_BRANCHES, defaultTill, tillBranches, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, defaultTill, kapsamKasalari, toplamaSubeleri, type BranchScope } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { SEPARATE_CATEGORIES, settingsFromRows } from "@/lib/constants";
 import { settingsAt } from "@/lib/month-settings";
@@ -237,7 +237,8 @@ export type StockBranchPick = { id: string; name: string } | { ask: true; tills:
 export async function pickStockBranch(db: DB = getDb()): Promise<StockBranchPick> {
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches(db)]);
   const id = defaultTill(scope, branches);
-  if (id === null) return { ask: true, tills: tillBranches(branches).map((b) => ({ id: b.id, name: b.name })) };
+  // "Tümü"de sorulan şubeler ana para grubunun kasaları (P4; seçicinin "Tümü" grubu): yabancı para birimli şube seçiciden seçilir
+  if (id === null) return { ask: true, tills: toplamaSubeleri(branches).map((b) => ({ id: b.id, name: b.name })) };
   return { id, name: branches.find((b) => b.id === id)?.name ?? id };
 }
 
@@ -263,11 +264,12 @@ export interface StockAlertData {
 export async function loadStockAlert(opts: { amounts?: boolean } = {}): Promise<StockAlertData | null> {
   const amounts = opts.amounts ?? true;
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-  const tills = tillBranches(branches);
-  const chosen = scope === ALL_BRANCHES ? tills : tills.filter((b) => b.id === scope);
+  // "Tümü"de ana para birimindeki kasalar (P4: kart yabancı para birimli şubenin kalemlerini Tümü'de toplamaz)
+  const chosen = kapsamKasalari(scope, branches);
   if (!chosen.length) return null;
   // Sürekli stoğu açık şube (ST1-5b, §11.3): uyarı defterden (eldeki ≤ asgari seviye, ya da bitti); öbür şube Tahmini stok'tan
   const open = new Set(
+    // para-kapsamı: kimlikler kapsamKasalari'ndan ("Tümü"de ana para birimindeki kasalar)
     (await getDb().select({ branchId: s.stockLedgerPeriods.branchId }).from(s.stockLedgerPeriods).where(and(eq(s.stockLedgerPeriods.status, "acik"), inArray(s.stockLedgerPeriods.branchId, chosen.map((b) => b.id))))).map(
       (r) => r.branchId,
     ),

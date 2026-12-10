@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
 
-import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, kapsamKasalari } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { lossSummary, staffPersonKey, type LossCashReport, type LossCount, type LossDay, type LossPerson, type LossSummary, type LossWasteEntry } from "@/lib/kayip-onleme";
 import { isAsilposAutoBy } from "@/lib/asilpos/gun-sonu";
@@ -12,7 +12,7 @@ import { switchDayFor } from "@/lib/pos/tills";
 import { addDays, shiftMonth } from "@/lib/reminders";
 import { monthDays } from "@/lib/sube-karsilastirma";
 import { requireAdmin } from "@/server/auth/dal";
-import { currentBranchScope, currentBranchWhere } from "@/server/branch-scope";
+import { currentBranchScope, currentBranchWhere, currentParaBranchWhere } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
@@ -53,13 +53,14 @@ export async function loadLossSummary(lastMonth: string, span: number, now: Date
   const to = monthEnd < today ? monthEnd : today;
 
   const [all, scope] = await Promise.all([listBranches(db), currentBranchScope()]);
-  const branches = tillBranches(all).filter((b) => scope === ALL_BRANCHES || b.id === scope);
+  // "Tümü"de ana para birimindeki kasalar (P4: yabancı para birimli şubenin kasası, zayisi ve sayımı Tümü'ye girmez)
+  const branches = kapsamKasalari(scope, all);
   if (!branches.length) return null;
 
   const posP = db
     .select({ date: s.posDayReports.date, branchId: s.posDayReports.branchId, z: s.posDayReports.z, ikram: s.posDayReports.ikram, iptal: s.posDayReports.iptal, workedStaff: s.posDayReports.workedStaff })
     .from(s.posDayReports)
-    .where(and(gte(s.posDayReports.date, from), lte(s.posDayReports.date, to), await currentBranchWhere(s.posDayReports.branchId)));
+    .where(and(gte(s.posDayReports.date, from), lte(s.posDayReports.date, to), await currentParaBranchWhere(s.posDayReports.branchId)));
   const [cash, counts, waste, posDays, shifts, staff, users, switchDay, model] = await Promise.all([
     db
       .select({
@@ -74,7 +75,7 @@ export async function loadLossSummary(lastMonth: string, span: number, now: Date
         submittedByName: s.cashReports.submittedByName,
       })
       .from(s.cashReports)
-      .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, to), await currentBranchWhere(s.cashReports.branchId))),
+      .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, to), await currentParaBranchWhere(s.cashReports.branchId))),
     // Kör sayım (Tuzla; docs/KASA-RAPORU.md › Kör sayım): günün ilk satırı kilit, sonrakiler değişiklik
     db
       .select({
@@ -87,7 +88,7 @@ export async function loadLossSummary(lastMonth: string, span: number, now: Date
         createdAt: s.cashCounts.createdAt,
       })
       .from(s.cashCounts)
-      .where(and(gte(s.cashCounts.date, from), lte(s.cashCounts.date, to), await currentBranchWhere(s.cashCounts.branchId))),
+      .where(and(gte(s.cashCounts.date, from), lte(s.cashCounts.date, to), await currentParaBranchWhere(s.cashCounts.branchId))),
     db
       .select({
         branchId: s.wasteEntries.branchId,
@@ -101,7 +102,7 @@ export async function loadLossSummary(lastMonth: string, span: number, now: Date
         createdByName: s.wasteEntries.createdByName,
       })
       .from(s.wasteEntries)
-      .where(and(gte(s.wasteEntries.date, from), lte(s.wasteEntries.date, to), await currentBranchWhere(s.wasteEntries.branchId))),
+      .where(and(gte(s.wasteEntries.date, from), lte(s.wasteEntries.date, to), await currentParaBranchWhere(s.wasteEntries.branchId))),
     posP,
     db
       .select({ branchId: s.shifts.branchId, date: s.shifts.date, personRef: s.shifts.personRef, personName: s.shifts.personName })

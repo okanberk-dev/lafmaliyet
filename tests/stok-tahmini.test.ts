@@ -308,7 +308,8 @@ test("şube başına: tahmin sabit bir şubeye bağlı değil; okuyucu verilen �
   assert.doesNotMatch(loader, /stockReceipts/);
   assert.doesNotMatch(loader, /\.(insert|update|delete)\(/, "okuyucu yazmaz");
   // Kart, seçimdeki şubelerin tahminini okur; online kanal seçiliyken hiçbir şey okunmaz
-  assert.match(loader, /const chosen = scope === ALL_BRANCHES \? tills : tills\.filter\(\(b\) => b\.id === scope\);/);
+  // "Tümü"de ana para birimindeki kasalar, tek şubede o şube (P4)
+  assert.match(loader, /const chosen = kapsamKasalari\(scope, branches\);/);
   const actions = read("src/server/actions/stock-estimate.ts");
   for (const m of actions.matchAll(/\.(insert|update|delete)\(s\.(\w+)\)/g)) {
     assert.ok(["stockThresholds"].includes(m[2]), `eylem yalnız kendi tablosuna yazar: ${m[2]}`);

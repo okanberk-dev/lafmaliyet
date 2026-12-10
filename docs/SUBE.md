@@ -192,7 +192,10 @@ kârı ortak giderle şişirilmez. **Kuruldu (Faz 5, 23 Kasım 2026; sahibin kar
 ## Seçici
 
 Kenar çubuğunun başlığının altında **Şube** seçicisi durur (masaüstünde sürekli görünür, telefonda çekmecede):
-**Tümü · Tuzla · Marina · laffogato.net**. Tek şube açıkken seçici hiç çizilmez.
+**Tümü · Tuzla · Marina · laffogato.net**. Tek şube açıkken seçici hiç çizilmez. Başka para birimiyle çalışan açık bir şube
+varsa liste iki gruba ayrılır: **Türk lirası** grubunda Tümü ve Türk lirası şubeleri, ayrı grupta yabancı şube para birimi
+rozetiyle (**Kenya şilini › Nairobi · KES**); öyle bir şube yokken çizim bugünküyle aynıdır ([Tümü ve para
+birimi](#tümü-ve-para-birimi-p4-9-aralık-2026)).
 
 Seçimin **tek kaynağı `laf_sube` çerezidir** (`chooseBranchScope`, httpOnly, bir yıl). Next'te `layout.tsx`
 adresin sorgusunu almaz, yani seçici `?sube=`'yi kendi başına göremez; çerez olmasaydı kenar çubuğu ile sayfanın
@@ -216,6 +219,32 @@ Tanınmayan ya da pasife alınmış kimlik "Tümü"ye düşer (`parseBranchScope
 Sunucuda seçim, oturum gibi istek kapsamlı okunur (`src/server/branch-scope.ts` › `currentBranchScope`, React
 `cache` ile istek başına bir kez): okuma işlevlerinin imzasına şube parametresi eklenmez. **İstek dışında** (göç
 betiği, arka plan işi, test) `cookies()` fırlar ve "Tümü"ye düşülür — betik bütün şubeleri görür.
+
+### Tümü ve para birimi (P4, 9 Aralık 2026)
+
+"Tümü" **yalnız ana para birimindeki** (`ANA_PARA_BIRIMI`, Türk lirası) şubeleri toplar: başka para birimiyle çalışan
+şubenin (Kenya şilini) tutarı lira diye toplanmaz, şube listelerine karışmaz. O şube seçiliyken yalnız kendi verisi
+görünür. Bugün böyle bir şube açılamadığı için (`SUBE_ACILABILIR_PARA_BIRIMLERI`) hiçbir ekran değişmedi; kural şube
+açılabildiği gün hazırdır.
+
+| Ne | Kural |
+| --- | --- |
+| Para tabloları (kasa raporu, gün özeti ve satırları, günlük ve aylık satış, ay satırı, gider, sabit gider, yatırım, zayi, kasadan çıkan, kasa sayımı, avans, stok sayımı ve değeri, Gelir-gider'in personel gideri) | `paraBranchWhere` / `paraBranchWhereWithShared` / `currentParaBranchWhere` (src/server/branch-scope.ts). "Tümü"de şubesiz (işletme geneli) kayıtlar ve Türk lirası şubeleri, **pasif Türk lirası şubesi dahil** (pasif şubenin parası işletmenindir); yabancı para birimli şube (pasif de) hariç. Tek şube seçiliyken o şube |
+| Yabancı şube seçiliyken | Yalnız o şubenin kaydı; işletme geneli (şubesiz, Türk lirası sayılan) kayıt görünmez (`paraBranchWhereWithShared`, `sharedShownFor` false). Firma kipi yok: `areaScope` ve `viewScope` "Tümü"ye dönmez, çip ve "N ekran firma geneli" işareti çizilmez. Gelir-gider modelinde de: elle yazılan hücreler (pnl_entries şubesizdir) ve silinmiş kalemin hücresi girmez, yalnız şubenin kendi sabit giderinin hücreleri; "İşletme geneli payı (bilgi)" satırı kip ne olursa olsun tutarsız (`sharedCostsHidden`); işletmenin ayları (`companyMonths`) okunmaz |
+| Para DIŞI tablolar | `branchWhere` / `branchWhereWithShared` değişmedi: denetim kaydı, bildirim günlüğü, personel listesi (belgeler, vardiya), vardiya, özel ve kapalı günler "Tümü"de yabancı şubeyi de gösterir |
+| Şube listesi üstünden toplayanlar | `toplamaSubeleri()` (src/lib/branches.ts: kasalı şubeler ∩ ana para birimi) ve `kapsamKasalari(scope, …)` ("Tümü"de toplamaSubeleri, tek şubede o şube): Gelir-gider modeli, Genel bakış içgörüleri, Bugün, Şubelerde gün, şube karşılaştırma, kıyas, nakit planı, zil, İşçilik/ciro, kayıp önleme, sayım ilerlemesi, kritik stok kartı, Kasa raporunun "Tümü"sü, Gelir-gider'in şube kırılımı |
+| Yabancı şube yokken | Hiçbir sorguya koşul eklenmez: üretilen SQL bugünküyle aynı (yabancı şube kimlikleri istek başına okunan şube kütüğünden; alt sorgu yok). Taban dalla karşılaştırma: Gelir-gider modeli, şube karşılaştırma, kasa satırları, kıyas, kayıp önleme, avanslar; üç kapsamda 762 veri sorgusu aynı. Şube kütüğü çizim geçişi başına bir kez okunur (`currentBranches`: `cookies()`'in verdiği çerez kabına bağlı, React `cache`'in tekilleştirmediği zilde ve sunucu eylemlerinde de). Next bir istekte birden çok kap kurabilir: belge isteğinde bazı sayfaları (Genel bakış, Nakit planı) çalışma anı ön getirmesi için ikinci kez çizer, eylem ile ardından gelen yeniden çizim ve rota işleyicisi ile `after()` ayrı kaplardır; her kap kütüğü bir kez okur (fazladan okuma, bayat okuma yok). Şube yazan eylem `kutukDegisti` der: eylemin kendi içinde yazımdan sonraki okumalar için (yeniden çizimin kabını Next zaten yeniler). Tek şube seçiliyken para koşulu kütük okumaz (`paraKutugu`); taban dalla kütük okuması Bugün, İşçilik, şube karşılaştırma ve zilde aynı ya da bir fazla, Genel bakış ve Nakit planının belge isteğinde iki fazla |
+| Şube başına teslim | Ay sonu sayım bildirimi ve şubeye bağlı alıcının sayım satırı bütün kasalarla okunur (`countProgressByBranch(…, { yabanci: true })`): yabancı para birimli şubenin kendi bildirimi düşmez; zilin ve sabah e-postasının "Tümü" satırları ana para birimindekiler |
+| P6'ya kalanlar | Sabah ve haftalık özet e-postası, asistan, MCP, muhasebe paketi: kendi şube listeleri henüz `toplamaSubeleri`'ne geçmedi; kaynakta `// para-kapsamı: P6 (…)` işaretli. Ortak yükleyicilerden okudukları rakamlar (model, kasa satırları) zaten ana para birimini toplar |
+
+Kaynak taraması `tests/para-kapsami.test.ts`: para tablosundan okuyan her sorgu para yardımcısından geçer, tek şubeyi ya da
+kaydı okur ya da gerekçeli `// para-kapsamı:` işareti taşır. Kolu boş tek şube koşulu (`scope === ALL_BRANCHES ? undefined
+: eq(…)`, `herkes ? undefined : eq(…)`) tek şube sayılmaz: "Tümü"de koşulsuzdur; şube kimliği listesiyle okuma
+(`inArray(branchId, …)`) her dosyada işaret ister. Toplayan dosyalarda `tillBranches`, satır içi `kind === "fiziksel"`
+süzgeci ve para tablosunu `inArray(branchId)` ile okumak yasak; `branchWhere` (takma adla içe aktarılsa da) para tablosunda
+kullanılmaz. Kasadan çıkan isteğinin olası tekrar araması da isteğin para birimiyledir: Türk lirası isteğinde yabancı
+şubenin satırı, yabancı şubenin isteğinde işletme geneli gider tekrar sayılmaz. Veritabanında: `tests/para-kapsami-db.test.ts`, `tests/para-kapsami-yok-db.test.ts` ve Kenya altınları
+(`tests/para-altin-kenya-*-db.test.ts`).
 
 ### Telefonda üst çubuk
 

@@ -292,9 +292,11 @@ export async function lateCards(now = new Date()): Promise<(LateCard & { branchI
   // Her isteğin kendi kasası (isteyenin şubesi): günün raporu, ilk rapor, zincir, kasadan çıkanlar ve ay o şubenin.
   // Yöneticinin şube seçimi karta girmez
   const [reported, firsts, branches] = await Promise.all([
+    // para-kapsamı: her geç rapor isteği kendi şubesinin satırıyla eşlenir (şube şube), toplanmaz
     db.select({ date: s.cashReports.date, branchId: s.cashReports.branchId }).from(s.cashReports).where(inArray(s.cashReports.date, days)),
     db
       .select({ branchId: s.cashReports.branchId, date: sql<string>`min(${s.cashReports.date})` })
+      // para-kapsamı: isteğin şubesinin ilk raporu (şube şube eşlenir), toplanmaz
       .from(s.cashReports)
       .groupBy(s.cashReports.branchId),
     listBranches(db),

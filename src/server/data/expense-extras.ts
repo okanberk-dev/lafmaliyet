@@ -34,6 +34,7 @@ export async function expenseExtras(month: string): Promise<Map<number, ExpenseE
       cariName: s.suppliers.name,
       asilposId: s.expenseEntries.asilposId,
     })
+    // para-kapsamı: kayıt kimliğiyle eşlenir, listenin kendisi veri kümesinden kapsamla okunur
     .from(s.expenseEntries)
     .leftJoin(s.cashOuts, eq(s.cashOuts.id, s.expenseEntries.cashOutId))
     .leftJoin(s.supplierEntries, eq(s.supplierEntries.id, s.expenseEntries.supplierEntryId))

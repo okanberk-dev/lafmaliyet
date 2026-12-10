@@ -108,6 +108,7 @@ async function InvoicesContent() {
     listInvoiceDocuments(),
     loadSupplierCards(),
     // Tedarikçinin vergi nosu çekirdek veride yok (hesaplar kullanmaz): pencere ve tedarikçi bağlantısı için ayrıca
+    // para-kapsamı: faturanın vergi nosu (pencere), fatura yabancı para birimli şubeye yazılamaz (P3)
     db.select({ id: s.invoices.id, supplierTaxNumber: s.invoices.supplierTaxNumber }).from(s.invoices).where(isNotNull(s.invoices.supplierTaxNumber)),
     // Faturaya sayılan cari ödemeler ve bağlı faturasız alımlar (pencere ve silme onayı); kayıt yokken boş
     loadInvoiceCariLinks(),
@@ -130,6 +131,7 @@ async function InvoicesContent() {
     // Varsayılan hesabın dışındaki Paraşüt hesabından gelen faturalar (şube başına Paraşüt hesabı; çoğu kurulumda yok)
     db
       .select({ id: s.invoices.id, parasutAccount: s.invoices.parasutAccount })
+      // para-kapsamı: varsayılan dışı Paraşüt hesabının faturaları (hesap bağı), tutar okunmaz
       .from(s.invoices)
       .where(and(isNotNull(s.invoices.parasutAccount), ne(s.invoices.parasutAccount, DEFAULT_PARASUT_ACCOUNT))),
     unassignedInvoiceCount(db),
@@ -145,7 +147,7 @@ async function InvoicesContent() {
   // Kasadan faturalı alımlar seçili şubenin kasasından (docs/SUBE.md › Ödemeler; faturalar işletme geneli kalır); birden çok
   // kasa açıkken satır hangi kasadan çıktığını söyler ("Kasa 24 Kas · Marina")
   const tillName = (id: string) => namedTill(branches, id)?.name ?? null;
-  const scopedCashOuts = scopeCashOutInvoiceState(cashOutState, scope);
+  const scopedCashOuts = scopeCashOutInvoiceState(cashOutState, scope, branches);
   const cashOuts = {
     pending: scopedCashOuts.pending.map((r) => ({ ...r, tillName: tillName(r.branchId) })),
     duplicates: scopedCashOuts.duplicates.map((r) => ({ ...r, tillName: tillName(r.branchId) })),

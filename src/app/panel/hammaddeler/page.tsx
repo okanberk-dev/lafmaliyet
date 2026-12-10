@@ -96,6 +96,7 @@ async function IngredientsContent() {
     db.select({ id: s.stockThresholds.ingredientId, n: count() }).from(s.stockThresholds).groupBy(s.stockThresholds.ingredientId),
     db
       .select({ id: s.wasteEntries.ingredientId, n: count() })
+      // para-kapsamı: birim değişince söylenecek zayi kayıtlarının sayısı, tutar okunmaz
       .from(s.wasteEntries)
       .where(and(isNotNull(s.wasteEntries.ingredientId), gte(s.wasteEntries.date, addDays(todayTR(), -UNIT_WASTE_DAYS))))
       .groupBy(s.wasteEntries.ingredientId),

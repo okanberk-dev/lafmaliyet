@@ -9,8 +9,7 @@ import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { todayTR } from "@/lib/reminders";
 import { staffLeft } from "@/lib/staff-docs";
 import { requireAdmin } from "@/server/auth/dal";
-import { currentBranchScope } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { currentBranchScope, currentBranches } from "@/server/branch-scope";
 import { loadModel } from "@/server/data/dataset";
 import { getDb } from "@/server/db";
 import { listAdvances } from "@/server/staff-advances";
@@ -60,7 +59,8 @@ async function AdvanceContent() {
   const tip = await seciliSubeTipi();
   const scope = await currentBranchScope();
   // Maaşlar'la aynı model: kişiler seçili şubenin, net maaş bu ayın (maaş değişikliği aydan itibaren)
-  const [model, rows, branches] = await Promise.all([loadModel(), listAdvances(getDb(), scope), listBranches()]);
+  // Kütük istekte bir kez okunur: avans listesi "Tümü"nün para koşulu için aynısını okur (currentBranches)
+  const [model, rows, branches] = await Promise.all([loadModel(), listAdvances(getDb(), scope), currentBranches()]);
   const today = todayTR();
   const physical = branches.filter((b) => b.active && b.kind === "fiziksel");
   const nameOf = new Map(branches.map((b) => [b.id, b.name]));

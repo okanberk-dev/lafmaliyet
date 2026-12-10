@@ -14,8 +14,7 @@ import { monthLabel } from "@/lib/format";
 import { investmentBranchLabel, investmentTotals } from "@/lib/investments";
 import { fixedExpenseDeleteBlockers } from "@/server/actions/costs";
 import { requireAdmin } from "@/server/auth/dal";
-import { currentBranchScope } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { currentBranchScope, currentBranches } from "@/server/branch-scope";
 import { loadModel } from "@/server/data/dataset";
 import { loadInvestments } from "@/server/data/investments";
 import type { SubeTipi } from "@/lib/sube-tipi";
@@ -66,7 +65,8 @@ async function ExpensesContent() {
   const tip = await seciliSubeTipi();
   // Yatırımlar şube seçiliyken o şubenin ve işletme genelinin (şube ayrımı, migration 0101)
   const scope = await currentBranchScope();
-  const [model, investments, all] = await Promise.all([loadModel(), loadInvestments(scope), listBranches()]);
+  // Kütük istekte bir kez okunur: yatırımların para koşulu aynısını okur (currentBranches)
+  const [model, investments, all] = await Promise.all([loadModel(), loadInvestments(scope), currentBranches()]);
   // Şube seçimi (docs/SUBE.md): şube seçiliyken o şubenin ve işletme genelinin kalemleri listelenir; yeni kalem seçili
   // şubeye; "Tümü"nde tek etkin fiziksel şube varsa ona, birden çoksa şube sorulur (şube ayrımı 1: sessiz işletme geneli yok)
   const open = all.filter((b) => b.active);
