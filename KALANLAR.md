@@ -188,7 +188,7 @@ günler "Tümü"de Kenya'yı gösterir. Şube listesi üstünden toplayanlar `to
 (`src/lib/branches.ts`). Şube seçicide yabancı şube ayrı grupta ("Kenya şilini › Nairobi · KES"); yokken çizim aynı.
 Yabancı şube yokken SQL aynı: taban dalla 762 veri sorgusu karşılaştırıldı, fark yalnız şube kütüğü okuması. Kenya
 altınlarından P4'ün satırları silindi; ortak yükleyicilerle haftalık özet ve dışa aktarım da düzeldi. Kalan satırları P6
-kapattı (aşağıda). Ad eşlemesindeki satır bağlama P7'nin (`actions/sales.ts` işaretli). "Tümü"nün sayım
+kapattı (aşağıda). Ad eşlemesindeki satır bağlamayı P7 kapattı (aşağıda; işaret kalktı). "Tümü"nün sayım
 listesi ana para biriminin; ay sonu sayım bildirimi ve şubeye bağlı alıcının satırı bütün kasalarla (yabancı şube kendi
 bildirimini alır, alıcı eşlemesi bozulmaz).
 Testler: `tests/para-kapsami.test.ts` (kaynak taraması ve saf kurallar), `tests/para-kapsami-db.test.ts`,
@@ -224,6 +224,26 @@ Başka para birimli şubenin alıcısı. Bağımsız incelemenin beş bulgusu ka
 şubeyi sorar ve kendi araçları çözdükleri şubeyi ikinci kez sorar; Günlük işler "adres yok" yerine nedeni yazar; indirme
 bağlantıları (`download`) kapalıyken ekranda metin çizer (`KapaliDosya`); sesli asistanın okuyucuları ve fiş kartı taramada
 ve para kuralında; stok araçlarının kapısı yalnız yöneticinin görünümünde.
+
+**Ad eşlemesinin şube ayrımı (P7, 11 Ara):** dal `ad-esleme-sube-ayrimi` (`tumu-eposta-asistan-mcp`'nin ucundan, sürüm
+0.69.2; göç yok; itilmedi, PR yok). Değişmez kural: ana para biriminde (TRY) olmayan şubenin satış satırı perakende kataloğu
+(KP-20b) gelene dek hiçbir yoldan `products` satırına bağlanmaz. Gün sonu gelişinde kalem, site ve ad adımı yabancı şubede
+atlanır (üçü de Türkiye ürününe ve reçetesine götürür; kasanın hizmet işareti korunur, satırın kalem ve menü kimliği yine
+saklanır). Türkiye satırından öğrenilen ad hafızası ve site bağı geriye dönük uygulanırken yabancı şubenin satırları hariç
+(`rematchPosSalesByName`, `rematchPosSalesBySite`, `applyAsilposMatches`, Kasada var'ın "öbür şube" yayılması). Elle
+bağlama doğal Türkçe UserError ile reddedilir (satıra ürün, HİZMET, eşleşmeyi kaldırma, eski ürün, yalnız yabancı şubede
+geçen adı eşleme, ürün açarak bağlama, siteden ürün açma, Kasada var'dan panele alma ve yerel ürüne bağlama); ret metni
+rakamsız. Okurken çözenler (kasa ikramı, stok defteri) yabancı şubede çözmez: Türkiye reçetesiyle stok düşmez. Kasada var
+"Tümü"de `kapsamKasalari` ile. `pos_mappings` işletme geneli kaldı. Kapılar `urunBaglanir` (`src/lib/ad-esleme.ts`) ve
+`yabanciSubeler` / `yabanciHaric` / `yabanciSatirReddi` (`src/server/asilpos/ad-esleme.ts`); yabancı şube yokken eklenen
+koşul `undefined` (SQL taban dalla aynı, tek fark yolda bir şube kütüğü okuması). Kaynakta `para-kapsamı: P7` kalmadı.
+Testler: `tests/ad-esleme-db.test.ts` (bugünkü Tuzla ve Marina davranışı; ayrı commit, taban dalda 11/11 geçti),
+`tests/ad-esleme-yabanci-db.test.ts` (Nairobi, KES, "Espresso" örneği; taban dalda 10'u düşer), `tests/ad-esleme.test.ts`
+(saf kural ve kaynak taraması: ürüne bağ yazan her dosya ve işlev kapıdan geçer, okurken çözen her dosya `urunBaglanir`'ı
+sorar). docs/SUBE.md › Ad eşlemesi ve yabancı şube, docs/ASILPOS.md › Günlük satış. Bilerek bırakılan: Ayarlar › AsilPOS
+kartı "Tümü"de yabancı şubenin eşleşmemiş adlarını yine listeler (bağla düğmesi yalnız o şubede geçen adda reddeder); eski
+ürün (`legacy`) işaretinin okuyucuları şubeye ayrılmadı; yabancı satırın saklı `productId`'si okurken sıfırlanmaz (bugün
+yazan yol yok); yeni satır yazımındaki kural (`saveLine`) bugün P3'ün kapısının arkasında, P10a açınca işler.
 
 **KP-10 (9 Ara):** panelde dal `is-turu-ekranlari` (sürüm 0.67.0), `sube-tipi-sihirbazi`'nın (okanberk-dev/lafmaliyet#437)
 üstüne kurulu; yazıldı, incelendi, inceleme düzeltmeleri ve kalan küçük açıklar (yabancı kafede yemek kartı yok, "bu şubede
@@ -290,14 +310,17 @@ kaldı" kaydıdır; ayrıntılar yukarıda §1'in Kenya kayıtlarında ve `docs/
 | #443 | P5: para biçimleyicisinin temeli (`paraBicimi`, `seciliPara`, `SayfaParasi`, `useParaBicimi`) | 0.68.1 |
 | #445 | P6: ekran dışı çıktılar (özet e-postaları, asistan, MCP, dışa aktarım, muhasebe paketi) farklı para birimlerini toplamaz | 0.69.1 |
 
+**Durum (11 Aralık 2026):** P7 dalda (P6'nın dalı `tumu-eposta-asistan-mcp`'nin üstünde), PR bekliyor; sıradaki P8.
+
 **İki kapı hâlâ kapalı (kod sabiti, ikisi de `["TRY"]`):** `SUBE_ACILABILIR_PARA_BIRIMLERI` (yabancı para birimli şube
 açılamaz; sihirbazda Kenya "Yakında") ve `GUN_KABUL_PARA_BIRIMLERI` (o şubenin günü kabul edilmez; kasa günü bekletir).
 İlki P9'da, ikincisi P12'de açılır.
 
 **Kalanlar, sırayla (her biri ayrı dal ve PR):**
 
-1. **P7 ad eşlemesinin şube ayrımı:** ad eşlemesi ve "adı hatırla" bugün küresel; Kenya satırı Türkiye ürününe bağlanabilir.
-   Kaynakta `actions/sales.ts` işaretli. P12'nin koşulu.
+1. **P7 ad eşlemesinin şube ayrımı:** dalda yazıldı (`ad-esleme-sube-ayrimi`, 0.69.2, göç yok; itilmedi, PR yok; §1'de
+   kaydı): yabancı şubenin satırı hiçbir ad, kalem ya da site yolundan Türkiye ürününe bağlanmaz, elle bağlama reddedilir,
+   ad hafızası işletme geneli kalır. PR açılıp ana dala girince yukarıdaki tabloya eklenir. P12'nin koşulu.
 2. **P8:** Bugün, Kasa raporu (mobil ödeme ayrı satır), gün sonu e-postası, zil ve asistanın tutar metinleri şubenin para
    biriminde (`src/lib/ekran-para.ts` ve `src/lib/cikti-para.ts` kayıtları "hazir" yapılarak; kılavuz `docs/PARA-BICIMI.md`).
 3. **P9:** açılış kapısına KES (koşul: P3, P4, P6 yayında; kasada K1, K2 yayında: ikisi de yayında).

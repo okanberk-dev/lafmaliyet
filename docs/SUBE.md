@@ -272,6 +272,35 @@ taşıyan her aracın kapısı kendi kaydıyla çağrılır; kapalı metin rakam
 `tests/para-cikti-db.test.ts` ve Kenya altınları (iki listede de değişen satır yok; vardiyanın "Tümü"de Nairobi'yi
 göstermesi para dışı ve doğrudur, ayrıca denetlenir).
 
+### Ad eşlemesi ve yabancı şube (P7, 11 Aralık 2026)
+
+Kasanın satış satırı ürüne dört adımla bağlanır: kasanın hizmet işareti, satış kalemi, site menüsü kimliği, ad hafızası
+(`pos_mappings`). Bağlanan ürünün reçetesi stoktan düşer, maliyeti ve kârı ondan okunur. Paneldeki ürünler ve reçeteleri
+Türkiye'nin kafe kataloğudur; perakende kataloğu (KP-20b) gelene dek **başka para birimiyle çalışan şubenin satış satırı
+hiçbir yoldan bir ürüne bağlanmaz**. Kenya'da kasada "Espresso" satılsa da Tuzla'nın Espresso'suna, reçetesine ve
+maliyetine bağlanmaz; satır ürünsüz kalır, stoktan bir şey düşmez.
+
+| Yol | Kural |
+| --- | --- |
+| Gün sonu gelişi (kalem, site, ad adımları) | Yabancı şubenin satırı hiçbir adımdan geçmez. Kasanın kendi hizmet işareti (karaoke gibi) korunur: ürün bağı değildir. Kalem ve site adımı da atlanır, çünkü ikisi de Türkiye ürününe (reçetesiyle) götürür; satırın kalem ve menü kimliği yine saklanır |
+| Ad hafızasının geriye dönük uygulanması | Türkiye satırından öğrenilen eşleme (Satışlar'da seçim, "Önerileri uygula", ürün kartı, Kasada var) yalnız ana para birimindeki şubelerin satırlarına yayılır; site bağının ve yeni ürün açmanın yayılması da öyle |
+| Elle bağlama | Yabancı şubenin satırına ürün, "hizmet" ya da "eşleşmeyi kaldır" yazılmaz; yalnız o şubede geçen bir adı eşlemek, onu ürün açarak bağlamak, siteden ürün açmak, Kasada var'dan panele almak ya da yerel ürüne bağlamak da reddedilir. Ret metni: "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere bağlanmaz, perakende kataloğu gelene dek ürünsüz kalır." (rakamsız, "₺" ve "TL" yok). Aynı istekte Türkiye satırı da varsa istek bütün olarak reddedilir |
+| Ad hem Türkiye'de hem yabancı şubede geçiyorsa | Eşleme yazılır (hafıza işletme genelidir) ama yalnız Türkiye satırlarına uygulanır |
+| Okurken çözümleme | Kasa ikramı ve stok defteri saklanan bağı olmayan satırı okurken çözer: yabancı şubede çözmez. "Tümü"de iki kasa birlikte okunsa da Nairobi'nin satırı Tuzla'nın ürününe düşmez |
+| Kasada var | "Tümü"de listede ve sayaçta yalnız ana para birimindeki kasaların ürünleri (`kapsamKasalari`) |
+| Ad hafızası | `pos_mappings` işletme geneli kalır (şube sütunu yok, göç yok) |
+
+Tek noktalar: `urunBaglanir(şube)` (src/lib/ad-esleme.ts, `anaParaSubesi` üstüne; para birimi boşsa Türk lirası sayılır) ve
+yazan yollarda `yabanciSubeler` / `yabanciHaric` / `yabanciSatirReddi` (src/server/asilpos/ad-esleme.ts; şube kütüğünü
+çağıranın işleminde okur). Yabancı şube yokken eklenen koşul boştur: Tuzla, Marina ve "Tümü"nün sorguları ve sonuçları
+taban dalla aynıdır; tek fark yollarda bir şube kütüğü okumasıdır. Bugün yabancı şube açılamadığı ve günü kabul edilmediği
+için hiçbir ekran değişmedi.
+
+Testler: `tests/ad-esleme-db.test.ts` bugünkü Tuzla ve Marina davranışını sabitler (taban dalda da geçer),
+`tests/ad-esleme-yabanci-db.test.ts` Kenya şubesiyle bütün yolları dener, `tests/ad-esleme.test.ts` kaynağı tarar: ürüne
+bağ yazan her dosya ve işlev kapıdan geçer, okurken çözen her dosya `urunBaglanir`'ı sorar, kaynakta `para-kapsamı: P7`
+işareti kalmadı.
+
 ### Telefonda üst çubuk
 
 Sahibin isteği (Dalga 2, 25 Kasım 2026): "Telefonda üst çubukta hangi şubenin görüldüğü yazsın." Seçici telefonda
