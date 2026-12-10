@@ -43,8 +43,10 @@ test("kurulum: bekleyen anahtar başlangıç anıyla saklanır, 15 dakika geçer
 });
 
 test("kurulum eylemi: deneme doğrulamadan önce sayılır, sınırda ve süre dolunca anahtar silinir, işlem geçmişine yazılır (YO-05)", () => {
-  const auth = read("src/server/actions/auth.ts");
-  const confirm = auth.slice(auth.indexOf("export async function confirmTotpSetup"), auth.indexOf("export async function cancelTotpSetup"));
+  // Gövde panel ve konsol için tek yerde (src/server/auth/iki-adim.ts); panelin eylemi onu panel oturumuyla çağırır
+  const auth = read("src/server/auth/iki-adim.ts");
+  const confirm = auth.slice(auth.indexOf("export async function ikiAdimKurulumunuOnayla"), auth.indexOf("export async function ikiAdimKurulumundanVazgec"));
+  assert.match(read("src/server/actions/auth.ts"), /return ikiAdimKurulumunuOnayla\(me, code, rotateSessions\);/);
   assert.ok(confirm.indexOf("setupFails.hit(key)") < confirm.indexOf("verifyTotp(secret"), "sayım doğrulamadan önce");
   assert.match(confirm, /const key = `\$\{me\.id\}:\$\{sealed\}`;/, "sayaç bekleyen anahtar başına: yeni kurulum yeni sayaç");
   assert.match(confirm, /await logActivity\(me, "İki adımlı kurulum durduruldu"/);
@@ -72,10 +74,13 @@ test("Hesabım: iki adımlıyı açmak, kapatmak, parola ve oturumları kapatmak
   assert.equal(sessionsNote(true, "Değişince"), `Değişince diğer cihazlardaki oturumlarınız kapanır. ${CLAUDE_NOTE}`);
   assert.match(CLAUDE_NOTE, /Claude'da yeniden bağlanmanız gerekir/);
   const ui = read("src/app/panel/hesap/two-factor.tsx");
-  // Açma penceresi (parola) ve kurulum penceresi (QR) ikisi de söyler; kapatma Claude'u da söyler
-  assert.equal(ui.match(/sessionsNote\(claude, "Açılınca"\)/g)?.length, 2);
+  // Açma penceresi (parola) ve kurulum penceresi (QR) ikisi de söyler; kapatma Claude'u da söyler. Yönetim konsolunun
+  // kartı (aynı bileşen) kendi sözünü verir (oturumNotu)
+  assert.match(ui, /const acilmaNotu = oturumNotu \?\? sessionsNote\(claude, "Açılınca"\);/);
+  assert.match(ui, /const kapanmaNotu = oturumNotu \?\? sessionsNote\(claude\);/);
+  assert.equal(ui.match(/\$\{acilmaNotu\}|note=\{acilmaNotu\}/g)?.length, 2);
   // Yöneticide iki adımlı zorunluyken kapatma penceresi kurulum ekranını da söyler (src/lib/admin-security.ts)
-  assert.match(ui, /description=\{required \? `\$\{ADMIN_2FA_DISABLE_NOTE\} \$\{sessionsNote\(claude\)\}` : `Girişte yalnızca parola istenir\. \$\{sessionsNote\(claude\)\}`\}/);
+  assert.match(ui, /description=\{required \? `\$\{ADMIN_2FA_DISABLE_NOTE\} \$\{kapanmaNotu\}` : `Girişte yalnızca parola istenir\. \$\{kapanmaNotu\}`\}/);
   const page = read("src/app/panel/hesap/page.tsx");
   assert.match(page, /const claude = Boolean\(connections\?\.rows\.length\);/);
   assert.match(page, /sessionsNote\(claude, "Değişince"\)/);

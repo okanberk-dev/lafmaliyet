@@ -3,39 +3,29 @@
 import { and, count, eq, ne, sql } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import QRCode from "qrcode";
 import { z } from "zod";
 
 import { nameTakenBy, sameName } from "@/lib/activity-person";
-import { ASIL_EPOSTA_SABIT, asilAdresRet, isAnaAdminEmail } from "@/lib/asil-yonetici";
+import { ASIL_EPOSTA_SABIT, asilAdresRet, isAnaAdmin, isAnaAdminEmail } from "@/lib/asil-yonetici";
 import { needsTwoFactorSetup, twoFactorSetupHref } from "@/lib/admin-security";
 import { PROFILE_LIST_REFUSAL, PROFILE_OWN_LIST_REFUSAL } from "@/lib/notify-recipients";
 import type { Role } from "@/lib/constants";
 import { canOpen, homeFor, isRetiredRole } from "@/lib/roles";
 import { WRONG_PASSWORD } from "@/lib/step-up";
-import { openPendingSecret, pendingSecret, SETUP_EXPIRED, SETUP_MAX, SETUP_STOPPED } from "@/lib/two-factor-setup";
 import { hashPassword, passwordProblem, verifyPassword } from "@/server/auth/password";
 import { clearPending, endSession, managerWithoutBranch, readDevice, readPending, rememberDevice, requireSignedIn, requireUser, startPending, startSession } from "@/server/auth/dal";
-import { charge, ghostAttempt, knownDeviceId, LOCK_MS, lockedMessage, logLock, loginIp, padTo, refund, slow, TOO_MANY, WRONG } from "@/server/auth/giris-korumalari";
+import { charge, ghostAttempt, knownDeviceId, lockedMessage, logLock, loginIp, padTo, refund, slow, TOO_MANY, WRONG } from "@/server/auth/giris-korumalari";
 import { clearDeviceAttempts, consumeRecoveryList, consumeTotpStep } from "@/server/auth/login-locks";
-import { clientIp, createLimiter } from "@/server/auth/rate-limit";
+import { clientIp } from "@/server/auth/rate-limit";
 import { noteNewDevice } from "@/server/auth/new-device";
 import { deviceSeenBefore, verifyPending } from "@/server/auth/session";
 import { confirmPassword, requirePassword } from "@/server/auth/step-up";
-import {
-  consumeRecoveryCode,
-  formatSecret,
-  generateRecoveryCodes,
-  generateTotpSecret,
-  hashRecoveryCode,
-  otpauthUri,
-  verifyTotp,
-  wrongLoginCodeMessage,
-} from "@/server/auth/totp";
+import { consumeRecoveryCode, verifyTotp, wrongLoginCodeMessage } from "@/server/auth/totp";
+import { ikiAdimiKapat, ikiAdimKurulumuBaslat, ikiAdimKurulumundanVazgec, ikiAdimKurulumunuOnayla, kurtarmaKodlariniYenile } from "@/server/auth/iki-adim";
 import { expireUserTokens } from "@/server/auth/user-tokens";
 import { getDb, schema as s } from "@/server/db";
 import { listsWithEmail } from "@/server/notify/recipients";
-import { open, seal } from "@/server/secret-box";
+import { open } from "@/server/secret-box";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zText } from "./util";
@@ -123,14 +113,14 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
     return fail(g.error);
   }
 
-  const r = await charge(user.id, deviceId);
+  const r = await charge(user.id, deviceId, isAnaAdmin(user));
   if (!r.ok) {
     // Kilitliyken deneme değerlendirilmez; IP'nin payından da düşmez
     loginIp.undo(ip);
     return fail(lockedMessage(r.until));
   }
   if (!(await verifyPassword(password, user.passwordHash))) {
-    if (r.locked) await logLock(user, "parola", deviceId);
+    if (r.locked) await logLock(user, "parola", deviceId, r.seri);
     return fail(r.locked ? lockedMessage(r.locked) : WRONG);
   }
   loginIp.undo(ip);
@@ -171,7 +161,7 @@ export async function verifyLoginCodeAction(_prev: TotpState, formData: FormData
   }
   const deviceId = knownDeviceId(user, await readDevice());
   // Kod da doğrulanmadan önce sayılır: aynı anda gönderilen yüzlerce kod 15 dakikada 5 denemeyi aşamaz
-  const r = await charge(user.id, deviceId);
+  const r = await charge(user.id, deviceId, isAnaAdmin(user));
   if (!r.ok) {
     await clearPending();
     return { error: lockedMessage(r.until), expired: true };
@@ -193,7 +183,7 @@ export async function verifyLoginCodeAction(_prev: TotpState, formData: FormData
     return {};
   }
 
-  if (r.locked) await logLock(user, "iki adımlı kod", deviceId);
+  if (r.locked) await logLock(user, "iki adımlı kod", deviceId, r.seri);
   await slow();
   if (r.locked) {
     await clearPending();
@@ -319,108 +309,44 @@ export async function signOutOtherSessions(password: string) {
 
 // ---------------------------------------------------------------- İki adımlı doğrulama
 
-/**
- * Kurulum onayının hatalı kodları, bekleyen anahtar başına (anahtar her kurulumda yeniden şifrelenir: yeni kurulum
- * yeni sayaç). Bellekte, örnek başına: ilk savunma; sınıra ulaşan hata anahtarı veritabanından siler, bu bütün örneklere
- * geçer (src/lib/two-factor-setup.ts, denetim YO-05).
+/*
+ * Gövdeler src/server/auth/iki-adim.ts'te (Yönetim konsolu da aynılarını konsol oturumuyla çağırır,
+ * src/server/actions/yonetim-hesap.ts). Buradaki kapı panelin oturumu; oturumu yenileyen rotateSessions.
  */
-const setupFails = createLimiter({ limit: SETUP_MAX, windowMs: LOCK_MS });
-
-/** Onaylanmamış anahtarı siler (açık iki adımlıya ve bu arada başlamış yeni kuruluma dokunmaz) */
-async function dropPendingSecret(userId: number, sealed?: string) {
-  await getDb()
-    .update(s.users)
-    .set({ totpSecret: null, totpLastStep: null })
-    .where(and(eq(s.users.id, userId), eq(s.users.totpEnabled, false), sealed ? eq(s.users.totpSecret, sealed) : undefined));
-}
 
 /**
- * Kurulumu başlatır: yeni anahtar (henüz açık değil, SETUP_MINUTES dakika geçerli) ve QR kodu. Parola ister: açık kalmış
- * bir oturumla başkası kendi telefonunu bağlayıp sahibini dışarıda bırakamasın.
+ * Kurulumu başlatır: yeni anahtar ve QR kodu. Parola ister: açık kalmış bir oturumla başkası kendi telefonunu bağlayıp
+ * sahibini dışarıda bırakamasın.
  */
 export async function beginTotpSetup(password: string) {
   return attempt(async () => {
     // Kurulum ekranından da (iki adımlısı olmayan yönetici ya da müdür; src/lib/admin-security.ts) çağrılır
     const me = await requireSignedIn();
-    const u = await requirePassword(me, password, "Hesabım");
-    if (u.totpEnabled) throw new UserError("İki adımlı doğrulama zaten açık");
-    const secret = generateTotpSecret();
-    await getDb().update(s.users).set({ totpSecret: seal(pendingSecret(secret), "totp"), totpLastStep: null }).where(eq(s.users.id, me.id));
-    const uri = otpauthUri(u.email, secret);
-    const qr = await QRCode.toDataURL(uri, { margin: 1, width: 232, errorCorrectionLevel: "M", color: { dark: "#18181b", light: "#ffffff" } });
-    return { qr, secret: formatSecret(secret), uri };
+    return ikiAdimKurulumuBaslat(me, password);
   });
 }
 
-/** Kurtarma kodlarının saklanan özetleri (kişiye özel, yavaş özet; totp.ts) */
-const hashCodes = (userId: number, codes: string[]) => Promise.all(codes.map((c) => hashRecoveryCode(userId, c)));
-
-/**
- * Uygulamadaki kodla kurulumu onaylar; kurtarma kodlarını bir kez gösterilmek üzere döndürür. Parola istemez (kurulumu
- * başlatmak istedi), bu yüzden sınırlıdır: bekleyen anahtar SETUP_MINUTES dakika geçerli, onunla en çok SETUP_MAX hatalı
- * kod; süresi geçen ya da sınıra ulaşan anahtar silinir, kurulum parolayla yeniden başlar ve işlem geçmişine yazılır
- * (denetim YO-05).
- */
+/** Uygulamadaki kodla kurulumu onaylar; kurtarma kodlarını bir kez gösterilmek üzere döndürür (sınırlar iki-adim.ts'te) */
 export async function confirmTotpSetup(code: string) {
   return attempt(async () => {
     const me = await requireSignedIn();
-    const db = getDb();
-    const [u] = await db.select().from(s.users).where(eq(s.users.id, me.id)).limit(1);
-    if (!u?.totpSecret || u.totpEnabled) throw new UserError("Önce kurulumu başlatın");
-    const sealed = u.totpSecret;
-    const secret = openPendingSecret(open(sealed, "totp"));
-    if (!secret) {
-      await dropPendingSecret(me.id, sealed);
-      throw new UserError(SETUP_EXPIRED);
-    }
-    // Deneme doğrulamadan ÖNCE sayılır: aynı anda gönderilen kodlar da sınırı aşamaz
-    const key = `${me.id}:${sealed}`;
-    if (!setupFails.hit(key)) {
-      await dropPendingSecret(me.id, sealed);
-      throw new UserError(SETUP_STOPPED);
-    }
-    const step = verifyTotp(secret, String(code), null);
-    if (step === null) {
-      if (!setupFails.blocked(key)) throw new UserError("Kod tutmadı. Telefonun saati doğru mu? Uygulamadaki güncel kodu girin.");
-      await dropPendingSecret(me.id, sealed);
-      await logActivity(me, "İki adımlı kurulum durduruldu", `${me.email}: ${SETUP_MAX} hatalı kod`);
-      throw new UserError(SETUP_STOPPED);
-    }
-    const codes = generateRecoveryCodes();
-    // Anahtar onaylanmış biçimde yeniden yazılır; okunan bekleyen anahtar bu arada değiştiyse (yeni kurulum, silindi) açılmaz
-    const [done] = await db
-      .update(s.users)
-      .set({ totpSecret: seal(secret, "totp"), totpEnabled: true, totpLastStep: step, recoveryCodes: await hashCodes(me.id, codes) })
-      .where(and(eq(s.users.id, me.id), eq(s.users.totpSecret, sealed), eq(s.users.totpEnabled, false)))
-      .returning({ id: s.users.id });
-    if (!done) throw new UserError("Önce kurulumu başlatın");
-    await rotateSessions(me.id);
-    await logActivity(me, "İki adımlı doğrulama açıldı", me.email);
-    return { codes };
+    return ikiAdimKurulumunuOnayla(me, code, rotateSessions);
   });
 }
 
-/**
- * Kurulum penceresi kapandı: onaylanmamış anahtar silinir (açık iki adımlıya dokunmaz). Yarım bırakılan kurulumun
- * anahtarı veritabanında beklemesin; pencere kapanmadan bırakıldıysa süresi (SETUP_MINUTES) dolunca onaylanamaz.
- */
+/** Kurulum penceresi kapandı: onaylanmamış anahtar silinir (açık iki adımlıya dokunmaz) */
 export async function cancelTotpSetup() {
   return attempt(async () => {
     const me = await requireSignedIn();
-    await dropPendingSecret(me.id);
-    return null;
+    return ikiAdimKurulumundanVazgec(me);
   });
 }
 
-/** Kapatma parola ister */
-export async function disableTotp(password: string) {
+/** Kapatma parola ve geçerli kod (ya da kurtarma kodu) ister */
+export async function disableTotp(password: string, code: string) {
   return attempt(async () => {
     const me = await requireUser();
-    await requirePassword(me, password, "Hesabım");
-    await getDb().update(s.users).set({ totpEnabled: false, totpSecret: null, totpLastStep: null, recoveryCodes: null }).where(eq(s.users.id, me.id));
-    await rotateSessions(me.id);
-    await logActivity(me, "İki adımlı doğrulama kapatıldı", me.email);
-    return null;
+    return ikiAdimiKapat(me, password, code, rotateSessions);
   });
 }
 
@@ -428,11 +354,6 @@ export async function disableTotp(password: string) {
 export async function regenerateRecoveryCodes(password: string) {
   return attempt(async () => {
     const me = await requireUser();
-    const u = await requirePassword(me, password, "Hesabım");
-    if (!u.totpEnabled) throw new UserError("İki adımlı doğrulama kapalı");
-    const codes = generateRecoveryCodes();
-    await getDb().update(s.users).set({ recoveryCodes: await hashCodes(me.id, codes) }).where(eq(s.users.id, me.id));
-    await logActivity(me, "Kurtarma kodları yenilendi", me.email);
-    return { codes };
+    return kurtarmaKodlariniYenile(me, password);
   });
 }
