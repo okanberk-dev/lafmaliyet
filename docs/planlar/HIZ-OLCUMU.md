@@ -101,3 +101,54 @@ ardışık istek): ısınmış ucun yanıtı 0,21–0,39 sn (TLS ve bağlantı d
 - Önce/sonra aynı yerel ölçüm (canlı verinin kopyası `lm_yedek_prova` üzerinde `next build && next start`, sayfa başına 20
   istek, sıcak süreç, p50) ve yayından bir hafta sonra bu belgedeki canlı sorgu.
 - Davranış aynı: sayfanın testleri ve "rakam değişmez" çıpası yeşil; Tuzla ve Marina'da aynı.
+
+## Genel bakış gerilemesi ve hızlandırma (10 Aralık 2026; dal `panel-hiz`, 0.69.1)
+
+**Canlıda görülen (Vercel Observability, sunucu işlevi p50, ms; 30 Kasım haftası → 7 Aralık haftası):** `/panel` 153 →
+1.357, `/api/siparisler` 1.713 → 1.345, `/panel/faturalar` 200 → 334, `/api/foto/[id]` 194 → 270, `/api/canli` 129 → 132.
+
+**Kök neden: yerelde üretilemedi, kanıtlı değil.** Aynı yöntemle (aşağıda) 5 Aralık'taki ana dal (`0280ff1`) ile bugünkü
+ana dal (`8ac5ebe`) Genel bakış'ı aynı sürede ve aynı sorgu sayısıyla çiziyor: 1.021 ms / 440 SQL ve 1.002 ms / 440 SQL.
+Yani sayfanın tam çizimi bu aralıkta pahalılaşmadı; sığ geçmiş (`f4f0645`, 2 Aralık) yüzünden daha eskisi denenemedi.
+Rotanın p50'si tek tür isteğin değil, karışımın ortancasıdır: aynı rotaya tam sayfa (yerelde ~1.000 ms), istemci geçişi
+(RSC, ~960 ms) ve uygulama kabuğu ön getirmesi (~51 ms) düşer. Ucuz ön getirmelerin payı düşerse ya da tam açılışlar artarsa
+(ör. 7 Aralık'ta gelen "ana ekrandan uygulama gibi açılır", aşağı çekip yenileme) ortanca, çizim pahalılaşmadan sıçrar. Bu
+bir **varsayımdır**; doğrulamak için canlıda `/panel`'in istek sayısı ve p50'si gün gün (6–8 Aralık) karşılaştırılmalı.
+Ayrıca bu PR'dan sonra Next uygulama kabuğu ön getirmesini derlenmiş dosyadan deneyebilir (aşağıda 1): ucuz istekler rotanın
+sayımından çıkarsa rota p50'si düşmeyebilir; karşılaştırmada p50 yanında toplam süre ve CPU'ya da bakılır.
+
+**Yöntem:** `next build && next start` (yerel, 4 çekirdek, makine boşta), yerel Postgres `lm_hiz` (gerçekçi hacim: iki
+şube, Temmuz–Aralık kasa raporları, ~3.600 fatura, 18 personel), yönetici oturumu (Tümü), yol başına 1 ısınma + 15 istek,
+ortanca; SQL sayısı Postgres günlüğünden (`log_min_duration_statement = 0`), CPU sunucu sürecinin `/proc` sayacından.
+`/api/siparisler` yerelde siteye bağlı değil (site adresi yok): ölçülen yalnız uçun kendi işi; canlıdaki süresi siteyi
+beklemekten.
+
+| İstek | main `8ac5ebe` | dal `panel-hiz` |
+| --- | ---: | ---: |
+| `GET /panel` (tam sayfa) | 1.002 ms, 440 SQL, CPU 1.180 ms | **492 ms**, 278 SQL, CPU 610 ms |
+| `/panel` istemci geçişi (RSC) | 961 ms, 440 SQL | **448 ms**, 278 SQL |
+| `/panel` uygulama kabuğu ön getirmesi | 51 ms, 28 SQL | **18 ms**, 0 SQL |
+| `GET /panel/faturalar` | 553 ms, 119 SQL | **481 ms**, 93 SQL |
+| `GET /api/canli` | 17 ms, 13 SQL | 17 ms, 12 SQL |
+| `POST /api/siparisler` | 10 ms, 1 SQL | 8 ms, 1 SQL |
+| İlk istek (sunucu yeni açılmış, `/panel`) | — | 1,36 sn (paketlenmiş drizzle-orm ile 1,48 sn) |
+
+Ekranın içeriği aynı: Genel bakış'ın görünen metni main ile birebir (2.571 sözcük), ön getirme yanıtı yalnız ön getirme
+ipucu bitleri ve derleme kimlikleriyle ayrılıyor. Pasifleşen kullanıcı ve oturum sürümü artınca: sayfa giriş ekranına
+yönlenir (main ile aynı biçimde), canlı uç 401, eylem boş döner.
+
+**Ne yapıldı, payı (her biri ayrı derlemeyle ölçüldü):**
+
+1. **Ön getirme çizimi oturumdan önce durur** (`src/server/istek-ani.ts`, `connection()`): Partial Prefetching açıkken Next
+   her sayfa çiziminde, aynı istekte bir de "çalışma anı ön getirmesi" çizip yanıta gömer (`app-render.js` ›
+   `spawnRuntimePrefetchWithFilledCaches`). Önbelleksiz okumalar o çizimde zaten yanıta giremez; ama sayfanın sorguları
+   yine atılıyordu. `connection()` o çizimde askıda kalır, gerçek istekte geçer. Pay: 411 → 278 SQL, 765 → 492 ms.
+   Yan etki: derlemede oturum çerezi okunmadığı için Next rotaya "kabuğu derlenmiş dosyadan dene" ipucu koyar.
+2. **drizzle-orm paketlenmez** (`serverExternalPackages`): node_modules'tan tek kopya; dosya izleme onu tesseract.js gibi
+   işleve ekler (`.next/node_modules/drizzle-orm-*` ve `page.js.nft.json`'da 108 dosya). Pay: 678 → 492 ms (sıcak), ilk
+   istek ~0,1 sn kısa.
+3. **Oturum ve şube kütüğü çizimde bir kez okunur** (React `cache`): yalnız sunucu bileşeni çiziminde bellekler; eylemde,
+   uçta ve betikte her çağrı yeniden okur (`tests/panel-hiz.test.ts` bunu Next'in Flight sunucusuyla dener). Pay: 440 → 411
+   SQL.
+4. **"Aynı gider iki kez" sadeleştirmesi bellekli** (sınır 5.000 ad): 7.163 fatura adı ×10'da 275 → 3 ms.
+5. **Canlı uç** şube kapsamını ve kütüğü ilk turda okur: bir sorgu ve bir bekleme turu eksik.

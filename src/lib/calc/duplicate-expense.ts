@@ -29,16 +29,33 @@ export interface DuplicateExpense {
   matches: DuplicateMatch[];
 }
 
-/** Karşılaştırma için sade metin: küçük harf, ı → i, şapkasız, harf ve rakam dışı boşluk */
-function foldWords(text: string): string {
-  return text
+/** Sadeleştirme belleğinin en çok kaç adı tuttuğu; dolunca boşalır (bellek büyümez) */
+export const FOLD_LIMIT = 5000;
+const folded = new Map<string, string>();
+
+/**
+ * Karşılaştırma için sade metin: küçük harf, ı → i, şapkasız, harf ve rakam dışı boşluk. Motor her ayın Gelir-gider
+ * hesabında ayın bütün faturalarını ve harcamalarını sadeleştirir; aynı tedarikçinin adı yüzlerce kez gelir ve Türkçe
+ * küçük harfe çevirme pahalıdır (Genel bakış'ta istek başına ~70 ms). Sonuç yalnız metne bağlıdır: aynı ad bir kez
+ * hesaplanır, sonraki çağrı bellekten aynı sonucu alır
+ */
+export function foldWords(text: string): string {
+  const hit = folded.get(text);
+  if (hit !== undefined) return hit;
+  const out = text
     .toLocaleLowerCase("tr-TR")
     .replace(/ı/g, "i")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
+  if (folded.size >= FOLD_LIMIT) folded.clear();
+  folded.set(text, out);
+  return out;
 }
+
+/** Sadeleştirme belleğindeki ad sayısı (yalnız test: sınırın tuttuğunu denetler) */
+export const foldCacheSize = () => folded.size;
 
 /** Sabit giderin adının karşılaştırılan biçimleri: tam ad, parantezsiz ad, parantez içindeki ad(lar) */
 function nameVariants(name: string): string[] {
