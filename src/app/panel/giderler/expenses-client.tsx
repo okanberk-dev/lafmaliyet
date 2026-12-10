@@ -58,6 +58,7 @@ import {
 } from "./history-text";
 import { Disclosure, HistoryList, MonthChoiceField, RangeBadge, ResumeDialog, StopDialog } from "./history-ui";
 import { rentSaveFields } from "./rent-fields";
+import type { SectionTotal } from "./section-totals";
 
 /** Sunucu eyleminin sonucu (server/actions/util ActionResult ile aynı biçim) */
 type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -248,7 +249,8 @@ export function ShareBreakdown({
 
 // ============================================================================ Özet ve dağılım
 
-export type SectionTotal = { key: FixedSection; label: string; total: number };
+/** Bölüm kartının toplamı (kira stopajı dahil; section-totals.ts) */
+export type { SectionTotal } from "./section-totals";
 
 export function FixedSummary({
   total,
@@ -377,6 +379,19 @@ export function FixedSummary({
 // ============================================================================ Sabit giderler
 
 /** Liste satırı: tutar ve dönem bu aya (bitmişse son ayına, başlamadıysa ilk ayına) göre; geçmiş ve silme izni ile */
+/**
+ * Kira kaleminin aylık tutarının altındaki stopaj satırı (resmi kiradan; Gelir-gider "Kira stopajı"). Stopaj yoksa ya da
+ * kalem bu ay geçerli değilse hiçbir şey çizmez
+ */
+function StopajLine({ row }: { row: Pick<FixedRow, "stopaj" | "inRangeNow"> }) {
+  if (!row.inRangeNow || !(row.stopaj > 0.005)) return null;
+  return (
+    <span className="block text-xs font-normal text-ink-mute tabular" title="Resmi kiradan hesaplanır; Gelir-gider'de ayrı satırdır">
+      + stopaj {money(row.stopaj)}
+    </span>
+  );
+}
+
 export type FixedRow = {
   id: number;
   name: string;
@@ -396,6 +411,11 @@ export type FixedRow = {
   /** Açık güne göre oranla (false: biten ayda tam ay) */
   prorate: boolean;
   monthly: number;
+  /**
+   * Bu ayın kira stopajı: resmi kiradan (brüt × yılın oranı), Gelir-gider'de ayrı "Kira stopajı" satırı. Aylık tutara
+   * eklenmez, altında yazılır; bölüm ve liste toplamı onu da sayar (sayfanın başındaki toplamla aynı). Yoksa 0
+   */
+  stopaj: number;
   startMonth: string | null;
   endMonth: string | null;
   status: RangeStatus;
@@ -523,7 +543,8 @@ export function FixedExpensesClient({
       const list = visible.filter((r) => r.section === sec.key);
       const withPersonnel = sec.key === "personel" && showPersonnel;
       // Bölüm toplamı bu ay geçerli kalemlerden (başlamamış kalem dahil değil)
-      const subtotal = list.filter((r) => r.inRangeNow).reduce((a, r) => a + r.monthly, 0) + (withPersonnel ? personnel.total : 0);
+      // Kira stopajı da sayılır: sayfanın başındaki aylık toplam ve bölüm kartları onu sayıyor (aynı toplam üç yerde)
+      const subtotal = list.filter((r) => r.inRangeNow).reduce((a, r) => a + r.monthly + r.stopaj, 0) + (withPersonnel ? personnel.total : 0);
       return { ...sec, rows: list, withPersonnel, subtotal };
     })
     .filter((g) => g.rows.length > 0 || g.withPersonnel);
@@ -797,6 +818,7 @@ export function FixedExpensesClient({
                           </TD>
                           <TD numeric className={cn("font-semibold", dim)}>
                             {money(r.monthly)}
+                            <StopajLine row={r} />
                           </TD>
                           <TD className={cn("max-w-80 min-w-44 text-[13px] text-ink-mute", dim)}>
                             {r.note ? (
@@ -1105,6 +1127,7 @@ function FixedCard({
         <span className="shrink-0 text-right">
           <span className="block font-semibold text-ink tabular">{money(r.monthly)}</span>
           <span className="block text-xs text-ink-mute">aylık</span>
+          <StopajLine row={r} />
         </span>
       </button>
       <div className="mt-1 flex items-center justify-between gap-2">

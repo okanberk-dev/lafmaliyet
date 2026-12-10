@@ -1,81 +1,82 @@
-import { Globe, Plus, Settings2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 
-import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
-import { Card, CardHeader } from "@/components/ui/card";
-import { PageSkeleton } from "@/components/ui/misc";
-import { SubeEkleme } from "@/components/sube-ekleme/sube-ekleme-client";
-import { KONSOL_YENI_SUBE_YOLU, konsolSubeYolu } from "@/lib/yonetim-host";
-import { createBranch, releaseBranchTill, saveBranchStaff, sendBranchInstall } from "@/server/actions/branches";
+import { genelDurum } from "@/lib/konsol-durum";
+import { KONSOL_YENI_SUBE_YOLU, panelBaglantilari } from "@/lib/yonetim-host";
+import { kasaListesi } from "@/server/asilpos/kasa-guncelleme";
 import { requireYonetim } from "@/server/auth/dal";
 import { subeEklemeVerisi } from "@/server/sube-ekleme";
+import { yoneticiHesaplariVerisi } from "@/server/yonetici-hesaplari";
 
-export const metadata: Metadata = { title: "Şubeler ve kasalar" };
+import { DikkatListesi, ListeIskeleti, Ozet, OzetIskeleti, Sihirbazlar, SubeKartlari } from "./genel-durum";
+
+export const metadata: Metadata = { title: "Genel durum" };
 
 /**
- * Konsol › Şubeler ve kasalar (docs/planlar/yonetim-konsolu.md › K-A, K-C): yeni şube (ana düğme sihirbaza götürür,
- * /yonetim/yeni-sube; kısa form "Hızlı ekle" olarak kalır), kasa durumu, Bilgisayara kur, ilk
- * personel, Kasayı serbest bırak; her şube satırında "Şube işlemleri" (/yonetim/sube/[id]: kapatma, silme, tür, kasa
- * programı, geçiş günü, kasa anahtarı). Online kanallar ayrı listede (kasaları yok). ladmin'deki eski Şube ekleme adresi
- * (/panel/sube-ekleme) asıl yöneticiyi buraya yönlendirir. Eylemler asıl yöneticinin işini yalnız konsol oturumuyla kabul
- * eder (requireAnaAdmin, src/server/auth/dal.ts); sayfa ayrıca requireYonetim ister
+ * Konsol › Genel durum (/yonetim; konsolun girişi; docs/planlar/yonetim-konsolu.md › 10 Aralık 2026): kaç kasa
+ * çevrimiçi, açık şube, kanalın son sürümü, yönetici sayısı, "Dikkat isteyenler", şube kartları ve Sihirbazlar. Yeni veri
+ * yok: konsolun üç bölümünün okuduğu işlevler (Şubeler ve kasalar: subeEklemeVerisi; Yöneticiler: yoneticiHesaplariVerisi;
+ * Lisans ve güncelleme: kasaListesi) birlikte okunur, özet saf işlevde (src/lib/konsol-durum.ts). Üç kaynak aynı istekte
+ * bir kez okunur (cache; oturum denetimi requireYonetim aynı işlevde, veriden önce: layout sayfa geçişinde yeniden koşmaz)
+ * ve bölümler ayrı Suspense'te akar; Sihirbazlar veri beklemez
  */
-export default function SubelerVeKasalarPage() {
+export default function GenelDurumPage() {
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0 flex-1 basis-80">
-          <h1 className="text-xl font-semibold tracking-tight text-ink">Şubeler ve kasalar</h1>
-          <p className="mt-1 max-w-[60ch] text-sm leading-6 text-ink-mute">
-            Yeni şube açın, şubelerin kasa durumunu görün, kasayı bilgisayara kurun, ilk personeli ayarlayın ya da kasayı serbest bırakın. Kapatma, silme, kasa programı, geçiş günü ve kasa anahtarı şubenin Şube işlemleri sayfasında.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">Genel durum</h1>
+          <p className="mt-1 max-w-[64ch] text-sm leading-6 text-ink-mute">Kasaların, şubelerin ve yönetici hesaplarının bugünkü hâli; bir şey eksikse nereden düzeltileceği.</p>
         </div>
-        {/* Ana eylem: şube açma sihirbazı (tip, ülke, özellikler, sahiplik); kısa form aşağıda "Hızlı ekle" */}
         <ButtonLink href={KONSOL_YENI_SUBE_YOLU} variant="primary" className="max-sm:w-full">
           <Plus className="size-4" aria-hidden="true" /> Yeni şube
         </ButtonLink>
       </div>
-      <Suspense fallback={<PageSkeleton rows={3} />}>
-        <Icerik />
-      </Suspense>
+      <div className="flex flex-col gap-5">
+        <Suspense fallback={<OzetIskeleti />}>
+          <OzetBolumu />
+        </Suspense>
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <Suspense fallback={<ListeIskeleti />}>
+            <DikkatBolumu />
+          </Suspense>
+          <Sihirbazlar />
+        </div>
+        <Suspense fallback={<ListeIskeleti satir={2} />}>
+          <SubelerBolumu />
+        </Suspense>
+      </div>
     </>
   );
 }
 
-async function Icerik() {
-  await requireYonetim();
-  const veri = await subeEklemeVerisi();
-  const kanallar = veri.rows.filter((b) => b.kind === "online");
-  return (
-    <div className="space-y-4">
-      <SubeEkleme
-        {...veri}
-        createAction={createBranch}
-        installAction={sendBranchInstall}
-        staffAction={saveBranchStaff}
-        releaseAction={releaseBranchTill}
-      />
-      {kanallar.length ? (
-        <Card>
-          <CardHeader icon={<Globe />} title="Online kanallar" description="Kasası olmayan satış kanalları. Kapatma ve silme Şube işlemleri sayfasında." />
-          <ul className="divide-y divide-line border-t border-line">
-            {kanallar.map((b) => (
-              <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 pr-3 pl-5 text-sm">
-                <p className="flex min-w-0 flex-1 basis-56 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-medium break-words text-ink">{b.name}</span>
-                  <code className="text-[12px] text-ink-mute">{b.id}</code>
-                  {b.active ? null : <Badge tone="amber">Kapalı</Badge>}
-                </p>
-                <ButtonLink href={konsolSubeYolu(b.id)} size="sm" variant="secondary" className="max-sm:w-full" aria-label={`${b.name}: şube işlemleri`}>
-                  <Settings2 className="size-4" aria-hidden="true" /> Şube işlemleri
-                </ButtonLink>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
-    </div>
-  );
+/** Oturum denetimi ve üç kaynak birlikte, istek başına bir kez (bölümler aynı sonucu paylaşır) */
+const durumOku = cache(async () => {
+  const me = await requireYonetim();
+  const [sube, yonetici, uzaktan] = await Promise.all([subeEklemeVerisi(), yoneticiHesaplariVerisi(me.id), kasaListesi()]);
+  return genelDurum({
+    now: Date.now(),
+    meId: me.id,
+    hesabim: panelBaglantilari().hesabim,
+    subeler: sube.rows,
+    kasa: sube.durum,
+    personel: sube.personel,
+    yoneticiler: yonetici.yoneticiler,
+    benim: yonetici.benim,
+    uzaktan: uzaktan.ok ? { ok: true, kurulumlar: uzaktan.liste.kurulumlar, enYeni: uzaktan.liste.enYeni } : uzaktan,
+  });
+});
+
+async function OzetBolumu() {
+  return <Ozet d={await durumOku()} />;
+}
+
+async function DikkatBolumu() {
+  return <DikkatListesi maddeler={(await durumOku()).dikkat} />;
+}
+
+async function SubelerBolumu() {
+  return <SubeKartlari kartlar={(await durumOku()).subeKartlari} />;
 }

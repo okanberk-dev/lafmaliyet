@@ -36,6 +36,7 @@ Merkez'de kalır (kasa deposu, `/merkez`; ayrı üyelik); konsol oraya bağlant�
 
 | İş | Konsoldan sonra |
 |---|---|
+| Kasaların, şubelerin ve yönetici hesaplarının özeti; eksiklerin listesi; sihirbazlar | Konsol › Genel durum (10 Aralık 2026) |
 | Şube açma, kapatma, yeniden açma, silme; şubenin türü ve kasa programı | Konsol › Şubeler ve kasalar |
 | AsilPOS'a geçiş günü; kasa anahtarını döndürme ve silme, eski anahtarı silme | Konsol › Şubeler ve kasalar |
 | "Bilgisayara kur", ilk personel (patron, müdür, barista PIN'i), "Kasayı serbest bırak", kasa durumu | Konsol › Şubeler ve kasalar |
@@ -153,6 +154,84 @@ sayfasına ilk personeli ve "Kasayı serbest bırak"ı ekliyor.
 5. **Kasa (ayrı depo):** panel adresi olarak konsol adresinin reddi; açılış akışının metinleri (kasa K5 PR'ıyla).
 6. **Sonra, ayrı iş:** Merkez'in lisans ve güncelleme ekranlarını konsolda tek ekrana almak; yeni cihaz e-postasında
    adresin adı; konsolda "Oturumlar" bölümü.
+
+## Yeni yüz (10 Aralık 2026)
+
+Sahibin isteği: konsol AsilPOS'un tasarım diliyle (kasa deposu `DESIGN.md`, AsilPOS Pano) ve sihirbazlarla "en gelişmiş"
+hâline gelsin. İki adım: bu adım konsolun yüzü (kabuk, Genel durum, bütün ekranlar yeni dilde); sihirbazlar ikinci adım.
+Sunucu eylemi, yetki denetimi, oturum kuralı, onay, doğrulama ve sorgu değişmedi; göç yok; proxy aynı.
+
+**Kabuk** (`src/app/yonetim/(konsol)/layout.tsx`, `sekmeler.tsx`, `kabuk.tsx`): sis beyazı zemin. Üstte ince çubuk:
+AsilPOS işareti ve "Yönetim konsolu"; sağda kişinin adı, görünüm (Sistem, Açık, Koyu; panelinkiyle aynı depo, bu adreste
+ayrı saklanır), "Asil yönetim paneline git" ve Çıkış. 1024 px ve üstünde solda bölümlerin rayı: açık temada beyaz saç
+telli, gecede mürekkep; seçili bölümün zemini yok, simgesi turuncu, adı kalın, `aria-current="page"`. 1024 px altında üst
+şerit (kişinin baş harfleri bir menü açar: ad, e-posta, görünüm, panel bağlantısı, Çıkış) ve altta dört sekmeli çubuk
+(seçili sekmenin simgesi mürekkep hapta; güvenli alan boşluğu). "İçeriğe geç" bağlantısı, odak halkaları, `robots:
+noindex` ve dinamik yoldaki Suspense yerinde. `konsol.css` yalnız konsolun kabuğunda geçerli: her düğme, bağlantı düğmesi
+ve form alanı fareyle de en az 44 px (panelde yalnız dokunmatikte); paylaşılan bileşenlere ve `globals.css`'e dokunulmadı.
+
+**Bölümler ve adresler** (`src/lib/yonetim-host.ts` `KONSOL_SEKMELERI`):
+
+| Bölüm | Adres |
+|---|---|
+| Genel durum (konsolun girişi) | `/yonetim` |
+| Şubeler ve kasalar | `/yonetim/subeler` (`KONSOL_SUBELER_YOLU`); şube `/yonetim/sube/[id]`, sihirbaz `/yonetim/yeni-sube` |
+| Yöneticiler | `/yonetim/yoneticiler` |
+| Lisans ve güncelleme | `/yonetim/lisans` (`KONSOL_LISANS_YOLU`) |
+
+Şubeler ve kasalar, şube sayfasında ve sihirbazda da seçili kalır (`sekmeAcik`). Eski adresler çalışır: `/yonetim` artık
+Genel durum'u açar (girişten sonra da oraya gelinir); Asil yönetim panelinin `/panel/sube-ekleme` yönlendirmesi ve
+Şubeler sayfasındaki konsol bağlantısı `panelden(YONETIM_YOLU)` ile Genel durum'a varır, orada "Yeni şube", Sihirbazlar ve
+"Şubeler ve kasalar" bağlantısı durur (panel dosyalarına bu adımda dokunulmadı). Sihirbazın Vazgeç'i ve bitişi, şube
+silindikten sonraki dönüş ve geri bağlantıları Şubeler ve kasalar'a gider.
+
+**Genel durum** (`src/app/yonetim/(konsol)/page.tsx`, `genel-durum.tsx`; özet saf işlevde `src/lib/konsol-durum.ts`,
+testi `tests/konsol-durum.test.ts`). Yeni veri yok: üç bölümün bugün okuduğu işlevler (`subeEklemeVerisi`,
+`yoneticiHesaplariVerisi`, `kasaListesi`) aynı istekte birlikte ve bir kez okunur (React `cache`; `requireYonetim` aynı
+işlevde, veriden önce). Bölümler ayrı Suspense'te akar, Sihirbazlar veri beklemez.
+
+- Tek büyük rakam: açık şubelerin güncel kasalarından kaçı çevrimiçi (AsilPOS Uzaktan'ın listesi, Lisans ve güncelleme
+  ile aynı eşleme: şube başına en son görülen kurulum; başka işletmenin kasası ve eski kurulum sayılmaz). Uzaktan'a
+  ulaşılamazsa sayı tahmin edilmez: panelin bildiği kurulu kasa sayısı ve nedeni görünür.
+- Yanında: açık şube (kapalı sayısıyla), kanalın son sürümü ve o sürümdeki kasa sayısı, etkin yönetici sayısı.
+- **Dikkat isteyenler** (önce kırmızı, sonra sarı, sonra bilgi; her maddede düzeltildiği yere tek bağlantı):
+  `KASA_SESSIZ_SAAT` (24) saattir görülmeyen kasa (şubenin sayfası); lisansı etkin olmayan kasa ve kanalın gerisindeki
+  kasa (sabitlenen sayılmaz; Lisans ve güncelleme); kasa programı AsilPOS olan açık şubede kurulmamış kasa, ilk personeli
+  ayarlanmamış şube ve bekleyen kurulum (Şubeler ve kasalar'da o şubenin satırı, `#sube-<kimlik>`); asıl yöneticinin
+  kapalı iki adımlısı ya da `KURTARMA_KODU_AZ` (2) ve altı kurtarma kodu (Asil yönetim paneli › Hesabım); iki adımlısı
+  kapalı öteki etkin yöneticiler (tek madde, Yöneticiler).
+- Şube kartları: açık fiziksel şubeler; durum hapı simge ve metinle (Çevrimiçi, Çevrimdışı, Kasa kurulu, Kurulum
+  bekliyor, Eski kasa, Kasa kurulmadı, Lisans etkin değil), kasa sürümü, son görülme, son gün sonu.
+
+**Öteki ekranlar** yeni dilde: başlıklar 24 px, kartın içindeki satırlar kuyu karoları, durum hapları simgeli; Şubeler ve
+kasalar'da satırda sıradaki adım ikincil, öbürleri sade düğme, Hızlı ekle listenin altında kapalı (`#hizli-ekle` ile
+açılır, yazılanlar kapatınca kaybolmaz); şube sayfasında iki sütun (ayarlar ve şube tipi), kapatma ve silme sayfanın
+sonunda "Kapatma ve silme" bölümünde (kapatmanın düğmesi artık kırmızı dolgu değil; ikisi de bugünkü onayla); Lisans ve
+güncelleme'de "Şimdi güncelle" ikincil (sayfanın ana eylemi Merkez'i aç); giriş kartının başlığı "Giriş yap".
+
+### Sihirbazlar için bırakılan çerçeve (ikinci adım)
+
+- **Liste tek yerde:** `KONSOL_SIHIRBAZLARI` (`src/lib/konsol-durum.ts`): `{ id, baslik, aciklama, href, simge }`. Yeni
+  sihirbaz buraya bir satır ekler; simge anahtarı `genel-durum.tsx` `SIHIRBAZ_SIMGESI`'nde Lucide simgesine eşlenir.
+  Genel durum › Sihirbazlar listeyi sırasıyla çizer; testi `tests/konsol-durum.test.ts` (sonda nokta yok, adres konsolun).
+- **Sayfa:** `src/app/yonetim/(konsol)/<ad>/page.tsx`; sayfa `requireYonetim` ister, metadata başlığı H1 ile aynı;
+  adres `konsolYolu` gereği `/yonetim` altında olduğu için proxy değişmez. Rayda hangi bölümün seçili kalacağı `sekmeAcik`.
+  Yeni adres `tests/yonetim-host.test.ts`'in `requireYonetim` listesine eklenir.
+- **Adımlar:** paylaşılan kit `src/components/ui/wizard.tsx`: `useWizard(adimlar)` (`index`, `step`, `first`, `last`,
+  `go`, `next`, `back`, `reveal` eksik alanı kendi adımında odaklar), `WizardLayout` (adım çubuğu, özet, telefonda sayaç),
+  `WizardPanel`, `WizardSummary`, `isNextSubmit`. Örnek: `src/components/sube-sihirbazi/sube-sihirbazi.tsx` (adımlar
+  `src/lib/sube-sihirbazi.ts` `SIHIRBAZ_ADIMLARI`, çift gönderim koruması `tests/sihirbaz-cift-dokunus.test.ts`).
+- **Kural:** sihirbaz var olan eylemi çağırır, yeni eylem ve yeni yetki açmaz; onay ve parola soruları eylemdeki gibi.
+
+En çok kazandıracak sihirbazlar ve çağıracakları bugünkü eylemler:
+
+| Sihirbaz | Adımlar | Eylemler |
+|---|---|---|
+| Kasayı yeni bilgisayara taşı | Şube seç, eski kasayı serbest bırak, ilk personeli gözden geçir, kurulum bağlantısını gönder | `releaseBranchTill`, `saveBranchStaff`, `sendBranchInstall` |
+| Şubeyi AsilPOS'a geçir | Kasa programı, geçiş günü, kasa anahtarı, kurulum | `updateBranch`, `saveAsilposSwitchDay`, `saveAsilposSecret`, `sendBranchInstall` |
+| Yönetici ekle | Ad ve e-posta, parola ya da davet, giriş bilgileri | `createUser`, `createAccessLink` |
+| Şubeyi kapat | Canlı mı, bekleyen kurulumlar, onay | `updateBranch` |
+| Kasaları güncelle | Geride kalan kasalar, gün kapalı mı, sırayla "Şimdi güncelle" | `kasaSimdiGuncelle` (Lisans ve güncelleme'nin eylemi) |
 
 ## İncelemenin değiştirdikleri (ilk sürüme göre)
 

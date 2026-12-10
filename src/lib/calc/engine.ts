@@ -612,6 +612,17 @@ export function officialRentGross(fe: Pick<FixedExpense, "officialAmount" | "off
   return fe.officialBasis === "net" && rate < 1 ? a / (1 - rate) : a;
 }
 
+/**
+ * Kalemin o aydaki aylık kira stopajı: resmi brüt × yılın kira stopajı oranı; resmi kirası yoksa (ya da ev sahibi
+ * şirketse) 0. Standart sabit gidere ve Gelir-gider'in "Kira stopajı" satırına giren tutar; Sabit giderler sayfasının
+ * kartları ve listesi de bunu sayar (tek kural)
+ */
+export function rentStopajOf(f: Pick<FixedExpense, "officialAmount" | "officialBasis" | "landlordType">, month: string): number {
+  const rate = rentWithholdingRate(month);
+  const gross = officialRentGross(f, rate);
+  return gross === null ? 0 : gross * rate;
+}
+
 /** Ayrıca girilmiş "Kira stopajı" sabit gideri (Faz 5): resmi kiradan hesaplanan stopajla aynı tutar olabilir */
 export function isRentStopajItem(f: Pick<FixedExpense, "name">): boolean {
   return /kira\s*stopaj/.test(f.name.toLocaleLowerCase("tr-TR"));
@@ -2365,9 +2376,7 @@ export function createModel(ds: Dataset, opts: ModelOptions = {}) {
 
   /** Kalemin aylık kira stopajı (resmi brüt × kira stopajı oranı; resmi kirası yoksa 0): standart sabit gidere dahil */
   function rentStopajMonthly(f: FixedExpense, month: string): number {
-    const rate = rentWithholdingRate(month);
-    const gross = officialRentGross(f, rate);
-    return gross === null ? 0 : gross * rate;
+    return rentStopajOf(f, month);
   }
 
   // Bugünkü değerler (listeler, başabaş, tahmin): bu ayın kalemleri ve tutarları

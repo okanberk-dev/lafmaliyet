@@ -219,7 +219,7 @@ test("Bilgisayara kur Yönetim konsolunda (yalnız asıl yönetici); ladmin'de k
   assert.ok(!admin.includes("/panel/sube-ekleme"), "Şube ekleme bağlantısı kalktı");
   assert.ok(admin.includes('konu="Şube açmak ve kasa kurmak"'));
   // Konsol › Şubeler ve kasalar: yeni şube (e-postayla kurulum da gider) ve var olan şubeye bağlantı; ladmin'de çizilmez
-  assert.ok(read("src/app/yonetim/(konsol)/page.tsx").includes("installAction={sendBranchInstall}"));
+  assert.ok(read("src/app/yonetim/(konsol)/subeler/page.tsx").includes("installAction={sendBranchInstall}"));
   assert.ok(!read("src/app/panel/sube-ekleme/page.tsx").includes("sendBranchInstall"));
   const client = read("src/components/sube-ekleme/sube-ekleme-client.tsx");
   // Kısa form ve sihirbaz aynı girdiyi kurar (src/lib/sube-sihirbazi.ts subeGirdisi): e-posta yalnız yazıldıysa
