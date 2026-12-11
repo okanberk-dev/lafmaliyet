@@ -710,6 +710,13 @@ birindedir:
   yabancı şubenin tutarını da toplar (P4). Para birimi Türk lirası olmayan şube bugün açılamadığı için bunlar canlıda
   görünmez.
 
+### Perakende kataloğu (KP-20, 11 Aralık 2026)
+
+Perakende şubenin ürünleri kafenin ürün tablolarında değil, şubeye bağlı ayrı bir katalogdadır (alanları ve kuralları
+geliştirici notunda: [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)).
+Kafe ekranlarına tek perakende ürünü girmez. Katalog "Tümü"de ve kafe şubesinde açılmaz; müdür yalnız kendi şubesininkini
+görür. Kataloğunda ürün olan şubenin ülkesi, para birimi ve iş türü değişmez; şube silinmez, kapatılır.
+
 ## Açılış saatleri (4 Aralık 2026)
 
 Şube sayfasında (yalnız yönetici, yalnız **siteye bağlı** şubede: şube özelliği `site`) **Açılış saatleri** kartı: yedi gün,

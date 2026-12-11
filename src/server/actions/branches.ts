@@ -28,6 +28,7 @@ import { anaAdminEmail } from "@/lib/asil-yonetici";
 import { profilDegisiyor } from "@/lib/asilpos/profil";
 import {
   IS_TURLERI,
+  isTuruOf,
   kimlikZorunlu,
   paraBirimiOf,
   SAHIPLIKLER,
@@ -68,6 +69,7 @@ import { branchUsageCount, getBranch, listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { applySettingChange, settingValueAt } from "@/server/setting-versions";
 import { forgetPosBranches, asilposInUse } from "@/server/asilpos/branch";
+import { katalogSatiriVar } from "@/server/perakende/katalog";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zDate, zSettingEffective, zText } from "./util";
@@ -601,6 +603,12 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
   // Para birimi kilidi (KP-8): şubede para kaydı varken ülke ve para birimi değişmez (tutarlar şubenin para biriminde saklanır)
   const paraDegisir = country !== eski.country || yeni.currency !== eski.currency;
   if (paraDegisir && (await paraKaydiVar(mevcut.id, db))) throw new UserError(PARA_KAYDI_KILIDI);
+  // Perakende kataloğu kilidi (KP-20): katalogda ürünü olan şubenin ülkesi, para birimi ve iş türü değişmez (fiyatlar şubenin
+  // para biriminde saklanır, katalog yalnız perakende şubede tutulur). Öbür kilitlerden sonra: kataloğu olmayan şubenin
+  // (Tuzla, Marina) yanıtı ve sorguları aynı. Ülkesi aynı kalıp perakendeye dönen şube kilitlenmez (kataloğu yeniden açılır).
+  // Yazım işleminde şube satırı kilitlenip yeniden sorulur (updateBranch): kataloğun ilk ürünüyle yarışmasın
+  const katalogKilidi = kilitli && (paraDegisir || isTuruOf(businessType) !== "perakende");
+  if (katalogKilidi && (await katalogSatiriVar(mevcut.id, db))) throw new UserError(KATALOG_KILIDI);
   const sektorHata = sektorHatasi(businessType, sector);
   if (sektorHata) throw new UserError(sektorHata);
   if (ownership === "franchise" && !ownerName) throw new UserError("Franchise sahibinin adını yazın");
@@ -618,10 +626,11 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
     .filter((k) => k !== "currency" && k !== "ownerName" && k !== "ownerEmail")
     .map((k) => `${PROFIL_ALAN_ADI[k]}: ${eski[k] ?? "yok"} → ${yeni[k] ?? "yok"}`);
   if (degisen.includes("ownerName") || degisen.includes("ownerEmail")) metin.push("sahip bilgisi değişti");
-  return { sutunlar: yeni, features, metin };
+  return { sutunlar: yeni, features, metin, katalogKilidi };
 }
 
 const PARA_KAYDI_KILIDI = "Şubede para kaydı var: ülke ve para birimi değişmez";
+const KATALOG_KILIDI = "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez";
 
 /**
  * Şubede para kaydı var mı (KP-8): tutar taşıyan, şubeye bağlı her kayıt. Liste, silme engelinin tablolarından
@@ -751,6 +760,12 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
     const sonOzellikler = kept ?? profilYeni?.features ?? null;
     const profilDamgasi = profilDegisiyor(mevcut, { ...mevcut, ...(profilYeni?.sutunlar ?? {}), ...(sonOzellikler ? { features: sonOzellikler } : {}) });
     const { iptal, posChange } = await db.transaction(async (tx) => {
+      // Perakende kataloğu kilidi işlemin içinde yeniden (KP-20): şube satırı kilitlenir (katalog yazımı aynı satırı
+      // paylaşımlı kilitle okur, src/server/perakende/katalog.ts subeKilitle), denetimden sonra kataloğa ürün eklenemez
+      if (profilYeni?.katalogKilidi) {
+        await tx.select({ id: s.branches.id }).from(s.branches).where(eq(s.branches.id, d.id)).for("update");
+        if (await katalogSatiriVar(d.id, tx)) throw new UserError(KATALOG_KILIDI);
+      }
       if (posOff) await putBranchSetting(tx, ASILPOS_GROUP, d.id, { switchDay: null }, me.name);
       // POS oranı ay bazlı (sütun ilk sürümden önceki aylar için taban kalır): seçilen aydan itibaren sürüm yazılır
       const eff = d.posRateFrom ?? { mode: "from" as const, month: currentMonthTR() };

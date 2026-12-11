@@ -34,6 +34,8 @@ export const EXCLUDED_DOCS = [
   "hesap-sozlesmesi.md",
   "YAZARKASA-Z.md",
   "SENKRON.md",
+  // Perakende kataloğunun tasarım notu (tablo, sütunlar, göç, testler); kullanıcıya dönük kısa paragrafı SUBE.md'de
+  "PERAKENDE-KATALOG.md",
   // Panelden kaldırılan özelliğin belgesi (26 Ekim 2026): asistan kalkmış ekranı anlatmasın
   "MAL-SIPARISI.md",
   // Asistanın işlem kataloğu (geliştirici belgesi: eylem adları, uyarlayıcılar); kullanıcıya dönük özeti ASISTAN.md'de
