@@ -70,6 +70,7 @@ import { getDb, schema as s } from "@/server/db";
 import { applySettingChange, settingValueAt } from "@/server/setting-versions";
 import { forgetPosBranches, asilposInUse } from "@/server/asilpos/branch";
 import { katalogSatiriVar } from "@/server/perakende/katalog";
+import { stokBelgesiVar } from "@/server/perakende/stok-belgesi";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zDate, zSettingEffective, zText } from "./util";
@@ -609,6 +610,10 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
   // Yazım işleminde şube satırı kilitlenip yeniden sorulur (updateBranch): kataloğun ilk ürünüyle yarışmasın
   const katalogKilidi = kilitli && (paraDegisir || isTuruOf(businessType) !== "perakende");
   if (katalogKilidi && (await katalogSatiriVar(mevcut.id, db))) throw new UserError(KATALOG_KILIDI);
+  // Mağaza stok belgesi kilidi (KP-46a; docs/MAGAZA-STOK.md): stok belgesi (iptal ve geri çekilmiş dahil) olan şube aynı
+  // koşulla kilitlenir. Belgede ürünsüz okutma (bilinmeyen barkod) da olabildiği için katalogdan ayrı sorulur; kataloğun
+  // kilidinden sonra: belgesi olmayan şubenin (Tuzla, Marina) yanıtı aynı
+  if (katalogKilidi && (await stokBelgesiVar(mevcut.id, db))) throw new UserError(STOK_BELGESI_KILIDI);
   const sektorHata = sektorHatasi(businessType, sector);
   if (sektorHata) throw new UserError(sektorHata);
   if (ownership === "franchise" && !ownerName) throw new UserError("Franchise sahibinin adını yazın");
@@ -631,6 +636,7 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
 
 const PARA_KAYDI_KILIDI = "Şubede para kaydı var: ülke ve para birimi değişmez";
 const KATALOG_KILIDI = "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez";
+const STOK_BELGESI_KILIDI = "Şubede mağaza stok belgesi var: ülke, para birimi ve iş türü değişmez";
 
 /**
  * Şubede para kaydı var mı (KP-8): tutar taşıyan, şubeye bağlı her kayıt. Liste, silme engelinin tablolarından
@@ -765,6 +771,8 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
       if (profilYeni?.katalogKilidi) {
         await tx.select({ id: s.branches.id }).from(s.branches).where(eq(s.branches.id, d.id)).for("update");
         if (await katalogSatiriVar(d.id, tx)) throw new UserError(KATALOG_KILIDI);
+        // Stok belgesi de (KP-46a): belge açma aynı satırı paylaşımlı kilitle okur (src/server/perakende/stok-belgesi.ts)
+        if (await stokBelgesiVar(d.id, tx)) throw new UserError(STOK_BELGESI_KILIDI);
       }
       if (posOff) await putBranchSetting(tx, ASILPOS_GROUP, d.id, { switchDay: null }, me.name);
       // POS oranı ay bazlı (sütun ilk sürümden önceki aylar için taban kalır): seçilen aydan itibaren sürüm yazılır
