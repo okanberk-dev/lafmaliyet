@@ -154,9 +154,10 @@ export async function signYonetim(payload: { sub: string; name: string; role: Ro
 
 /**
  * Konsol belirteci: imza geçerli, tür tam "yonetim" (türsüz eski panel oturumu da geçmez), rol tanınır, verileli en
- * çok YONETIM_SAAT saat olmuş (verilme anı zorunlu)
+ * çok YONETIM_SAAT saat olmuş (verilme anı zorunlu). `now` yalnız testler için; verilmezse saate jose bakar, belirteç
+ * yoksa hiç bakılmaz (Next ön çizimde saati okuyan kodu hata sayar)
  */
-export async function verifyYonetim(token: string | undefined, now: Date = new Date()): Promise<SessionPayload | null> {
+export async function verifyYonetim(token: string | undefined, now?: Date): Promise<SessionPayload | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secretKey(), { algorithms: ["HS256"], maxTokenAge: `${YONETIM_SAAT}h`, currentDate: now });

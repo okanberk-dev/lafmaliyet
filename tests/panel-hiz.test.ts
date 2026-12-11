@@ -92,6 +92,27 @@ test("oturum okuması: ön getirme çiziminde durur (istekAni çerezden ve verit
   assert.ok(wait < body.indexOf("getDb()"), "istekAni veritabanından önce");
 });
 
+test("konsol oturumu okuması da ön getirme çiziminde durur; doğrulayıcı belirteç yokken saate bakmaz", async () => {
+  const src = read("src/server/auth/dal.ts");
+  const start = src.indexOf("export async function getYonetimUser(");
+  assert.ok(start > 0);
+  const body = src.slice(start, src.indexOf("\n}\n", start));
+  const wait = body.indexOf("await istekAni()");
+  assert.ok(wait > 0, "getYonetimUser istekAni'yi bekler");
+  assert.ok(wait < body.indexOf("cookies()"), "istekAni çerezden önce");
+  // Belirteçsiz istekte new Date() çağrılmaz (Next ön çizimde saati okuyan kodu hata sayar)
+  const { verifyYonetim } = await import("../src/server/auth/session");
+  const asil = globalThis.Date;
+  let okundu = 0;
+  globalThis.Date = new Proxy(asil, { construct: (t, a) => (okundu++, Reflect.construct(t, a)) });
+  try {
+    assert.equal(await verifyYonetim(undefined), null);
+  } finally {
+    globalThis.Date = asil;
+  }
+  assert.equal(okundu, 0, "belirteç yokken new Date() yok");
+});
+
 // React cache yalnız bir sunucu bileşeni çiziminde (Flight isteği) bellekler; çizim dışında (sunucu eylemi, route
 // handler, betik) her çağrı yeniden okur: oturumu değiştiren eylem aynı istekte eski oturumu görmez. Flight sunucusu Next'in
 // derlenmiş kopyası, React react-server koşuluyla (çizimdeki gibi) denenir
