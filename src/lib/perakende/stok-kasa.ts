@@ -12,7 +12,7 @@ import { z } from "zod";
 
 import { describeError, redactText } from "../error-log";
 
-import { anMakul, BELGE_SATIR_EN_COK, KASA_DURUM_NEDENLERI, KISI_ADI_EN_COK, OLAY_TOPLU_EN_COK, okutmaGonderimiSemasi, UYGULANMAMA_NEDENLERI, type OkutmaGonderimiGirdisi } from "./stok-belgesi";
+import { anMakul, anSaklanabilir, BELGE_SATIR_EN_COK, KASA_DURUM_NEDENLERI, KISI_ADI_EN_COK, OLAY_TOPLU_EN_COK, okutmaGonderimiSemasi, UYGULANMAMA_NEDENLERI, type OkutmaGonderimiGirdisi } from "./stok-belgesi";
 
 // ---------------------------------------------------------------- Seviye ve sınırlar (sözleşme › Sınırlar, Sürüm uyumu)
 
@@ -219,7 +219,7 @@ const kasaOlayi = z
     geriAlinan: z.string().nullish().transform((v) => v ?? null),
     bolum: z.string().nullish().transform((v) => v ?? null),
     kisi: z.string().max(KISI_ADI_EN_COK).nullish().transform((v) => v ?? null),
-    zaman: z.string().refine((v) => Number.isNaN(Date.parse(v)) || anMakul(new Date(v))),
+    zaman: z.string().refine((v) => Number.isNaN(Date.parse(v)) || anSaklanabilir(new Date(v))),
   })
   .strict()
   .refine((o) => o.perakendeId !== null || o.barkod !== null);
@@ -230,7 +230,7 @@ export const olaylarSemasi = z
     sube: z.string(),
     kasa: kasaKimligi,
     belge: kimlik,
-    gonderim: z.iso.datetime({ offset: true }).refine((v) => anMakul(new Date(v))),
+    gonderim: z.iso.datetime({ offset: true }).refine((v) => anSaklanabilir(new Date(v))),
     olaylar: z.array(kasaOlayi).min(1).max(OLAY_TOPLU_EN_COK),
   })
   .strict();

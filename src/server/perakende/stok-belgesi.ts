@@ -1231,18 +1231,14 @@ export async function kasaSonucuYaz(subeId: string, g: KasaSonucu, db: DB = getD
       if (!tamSayi(urunId) || !tamSayi(beklenen) || !tamSayi(fark)) throw new KasaBelgeHatasi("invalid", { field: "satirlar" });
       await tx.update(sr).set({ beklenen, fark, hareketGordu: hareket === 1 }).where(and(eq(sr.belgeId, b.id), eq(sr.urunId, urunId)));
     }
-    const sayilmayanIds = g.sayilmayanlar.map(([id]) => id).filter(tamSayi);
-    const katalogda = new Set(
-      sayilmayanIds.length
-        ? (await tx.select({ id: s.perakendeUrunler.id }).from(s.perakendeUrunler).where(and(eq(s.perakendeUrunler.branchId, subeId), inArray(s.perakendeUrunler.id, sayilmayanIds)))).map((r) => r.id)
-        : [],
-    );
+    // Tek dizi parametresiyle (subeninUrunleri): kimlik başına bağ parametresi 65.534 sınırına takılıp 500 dönerdi
+    const katalogda = await subeninUrunleri(tx, subeId, g.sayilmayanlar.map(([id]) => id));
     const yeni = g.sayilmayanlar
       .filter(([id, beklenen]) => katalogda.has(id) && tamSayi(beklenen))
       .map(([urunId, beklenen]) => ({ belgeId: b.id, urunId, sayilan: 0, sayilmadi: true, beklenen, fark: -beklenen, hareketGordu: false }));
     for (let i = 0; i < yeni.length; i += 1000) await tx.insert(sr).values(yeni.slice(i, i + 1000)).onConflictDoNothing();
-    const yok = g.kasadaYok.filter(tamSayi);
-    if (yok.length) await tx.update(sr).set({ kasadaYok: true }).where(and(eq(sr.belgeId, b.id), inArray(sr.urunId, yok)));
+    const yok = [...new Set(g.kasadaYok.filter(tamSayi))];
+    if (yok.length) await tx.update(sr).set({ kasadaYok: true }).where(and(eq(sr.belgeId, b.id), sql`${sr.urunId} = any(${`{${yok.join(",")}}`}::int[])`));
     const an = new Date();
     await tx
       .update(s.magazaStokBelgeleri)

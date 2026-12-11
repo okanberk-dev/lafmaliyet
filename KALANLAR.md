@@ -260,7 +260,8 @@ uçları çağıran yan), KP-48, KP-49 (ekranlar; uyarıyı gösterir), KP-24 (�
 İncelemenin düzeltmeleri (aynı dal): liste adayları kilitlenir (aynı anda çeken iki kasadan yalnız biri belgeyi alır);
 sonuçta sayılmayanlara 12.000 sınırı yok (onay Sıfırla'yı denetler); özet şube başına kilitle (eşzamanlı yeniden deneme tek
 kayıt), bakiyelerde yalnız şubenin ürünleri, 10 dakikadan ileri anlı özet 400; durumda eski anahtarın yeniden denemesi
-`tekrar`; kasadan gelen anlar 2000–2100 (dışı 400, 500 değil); kafe şubesinin imzasıyla bildirimler mağaza tablolarını okumadan
+`tekrar`; kasanın kendi anları (özet, uygulandı) 2000–2100, cihazın saatiyle gelenler 1–9999 (saati 1970'te kalmış
+telefonun okutması kabul edilir; dışı 400, 500 değil); sayılmayanların kimlikleri tek dizi parametresiyle; kafe şubesinin imzasıyla bildirimler mağaza tablolarını okumadan
 `perakende_degil`; hata günlüğü sorgu parametresiz; Bitir, tamamla ve onay belgenin kasaya giden biçimini ölçer (1 MB'a zarf
 payıyla sığmazsa eylem geri alınır). **Açık (sözleşme, iki depoda aynı PR serisinde):** sözleşmenin "en büyük belge de tek
 sayfaya sığar" cümlesi barkod ve stok kodunun uzunluğuna bağlı (40'ar karakterle 12.000 satır 1 MB'ı aşar); panel bunu

@@ -694,6 +694,18 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     }
     // Kısıt kalkınca aynı gönderim yazılır
     assert.equal((await iste("olaylar", "garissa", { govde })).govde.yazilan, 1);
+    // Saati sıfırlanmış telefon (1970, 1999) reddedilmez: an panel saatine çevrilir (açılıştan önceye düşmez), cihazın saati
+    // saklanır (doğrulama, 11 Ara 2026: 2000–2100 aralığı bütün gönderimi reddediyordu)
+    for (const yil of ["1970-01-01T00:10:00.000Z", "1999-12-31T23:50:00.000Z"]) {
+      const olay1970 = { id: randomUUID(), barkod: "8680000000099", urunId: null, adet: 1, zaman: yil };
+      const y = await b.okutmalariYaz(kisi.ana, mk.id, { cihaz: "telefon-saatsiz-01", cihazAdi: "Zebra", gonderim: yil, olaylar: [olay1970] }, db);
+      assert.equal(y.yazilan, 1, yil);
+      const [satir] = await db.select({ zaman: s.magazaStokOkutmalari.zaman, istemci: s.magazaStokOkutmalari.istemciZamani }).from(s.magazaStokOkutmalari).where(eq(s.magazaStokOkutmalari.id, olay1970.id));
+      assert.equal(satir.istemci.toISOString(), yil);
+      assert.ok(satir.zaman.getTime() > Date.UTC(2026, 0, 1), `panel anı ${satir.zaman.toISOString()}`);
+    }
+    // Saklanamayan yıl (0000) yine biçim hatası
+    await assert.rejects(b.okutmalariYaz(kisi.ana, mk.id, { cihaz: "telefon-saatsiz-01", cihazAdi: "Zebra", gonderim: "0000-06-01T00:00:00.000Z", olaylar: [{ id: randomUUID(), barkod: "8680000000099", urunId: null, adet: 1, zaman: simdi() }] }, db), /geçersiz/);
   });
 
   test("kafe şubesinin imzasıyla bütün kasa uçları mağaza tablolarını okumadan `perakende_degil` (sorgu günlüğü)", async () => {
@@ -740,7 +752,10 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     const bit = await b.sayimiBitir(kisi.ana, sayim.id, db);
     const kasa = "KASA-eldoret-1";
     assert.equal((await liste("eldoret", kasa)).durum, 200);
-    const govde = { v: 1, sube: "eldoret", kasa, anahtar: anahtar(), belge: sayim.id, surum: bit.surum, egitim: false, satirlar: [[idler[0], 2, 0, 0]], sayilmayanlar: idler.slice(1).map((id) => [id, 1]) };
+    // Yinelenen kimliklerle 66.000 giriş (gövde 1 MB'ın altında): kimlik başına bağ parametresi 65.534 sınırına takılıp 500
+    // dönerdi (doğrulama, 11 Ara 2026); tek dizi parametresiyle 200 ve yinelenenler tek satır
+    const sayilmayanlar = [...idler.slice(1).map((id) => [id, 1]), ...Array.from({ length: 66_000 - (N - 1) }, () => [idler[1], 1])];
+    const govde = { v: 1, sube: "eldoret", kasa, anahtar: anahtar(), belge: sayim.id, surum: bit.surum, egitim: false, satirlar: [[idler[0], 2, 0, 0]], sayilmayanlar };
     const r = await iste("sonuc", "eldoret", { govde });
     assert.deepEqual([r.durum, r.govde.tekrar], [200, false], JSON.stringify(r.govde));
     assert.equal((await belgeOku(sayim.id)).durum, "incelemede");

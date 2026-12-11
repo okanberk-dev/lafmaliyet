@@ -227,8 +227,11 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   uygulandının bakiyelerine yalnız şubenin kataloğundaki ürünler girer. Özetin anı panelin saatinden 10 dakikadan çok ilerideyse
   400 `invalid` (`an`): kasanın saati bozuktur, kabul edilse sonraki özetler "eski an" sayılıp özet donardı. Uygulandının ileri
   anı reddedilmez (uygulama her zaman yazılır), şimdiye çekilir.
-- **Anlar ve sınırlar:** kasadan gelen anlar (olay, gönderim, özet, uygulandı) UTC'de 2000–2100 yılları arasında olmalı; dışı
-  400 `invalid` (veritabanına gitmez). Sonuçta `sayilmayanlar`'ın sınırı yok (büyük katalogda 12.000'i aşar; belgenin 12.000
+- **Anlar ve sınırlar:** kasanın kendi saatiyle yazdığı anlar (özet, uygulandı) UTC'de 2000–2100 yılları arasında olmalı;
+  cihazın saatiyle gelenler (telefon ve kasa olayının `zaman`'ı, `gonderim`) yalnız saklanabilir aralıkta (1–9999): saati
+  sıfırlanmış telefonun (1970) okutması reddedilmez, panel saatine çevrilir. Dışı 400 `invalid` (veritabanına gitmez).
+  Sayılmayanların kimlikleri tek dizi parametresiyle süzülür (yinelenenler dahil 65.534 bağ sınırına takılmaz). Sonuçta
+  `sayilmayanlar`'ın sınırı yok (büyük katalogda 12.000'i aşar; belgenin 12.000
   satırı `satirlar` ve `sifirla` toplamıdır, onay denetler: aşarsa yalnız Değiştirme). Bitir, tamamla ve onay belgenin kasaya
   giden biçimini de ölçer (`src/server/perakende/stok-kasa-cikti.ts`): 1 MB'dan zarf payı (32 KB) düşülünce sığmıyorsa
   ("kasaya tek parça gidemeyecek kadar büyük") eylem geri alınır; uzun barkod ve stok koduyla 12.000 satır 1 MB'ı aşabilir.
