@@ -316,6 +316,16 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/asilpos/stok-belgesi.ts",
     "src/app/api/panel/pos/baglanti/route.ts",
     "src/server/asilpos/acilis.ts",
+    // Telefonun sayımı (KP-48a): sayım sözlüğü katalogdan (barkod, ad, birim); oturumlu üç uç, kapıları, sayım açma eylemi
+    // ve mağaza sayım sayfaları (tests/stok-belgesi.test.ts kendi kapısıyla, tests/magaza-sayim-db.test.ts kafe dalını)
+    "src/server/perakende/sayim-telefon.ts",
+    "src/server/actions/magaza-sayim.ts",
+    "src/app/api/magaza/sayim/olaylar/route.ts",
+    "src/app/api/magaza/sayim/belge/route.ts",
+    "src/app/api/magaza/sayim/sozluk/route.ts",
+    "src/app/panel/magaza/sayim/page.tsx",
+    "src/app/panel/magaza/sayim/yeni/page.tsx",
+    "src/app/panel/magaza/sayim/[id]/page.tsx",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
