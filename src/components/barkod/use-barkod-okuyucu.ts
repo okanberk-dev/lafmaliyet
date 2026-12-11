@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { barkodDisiKutu, metinSonekiMi, OkutmaAlgilayici, tekSeferdeMetinMi, type AlgilayiciKarari, type OlayAni } from "@/lib/barkod/algilayici";
+import { kutudaMetinOkutmasi, metinSonekiMi, OkutmaAlgilayici, type AlgilayiciKarari, type OlayAni } from "@/lib/barkod/algilayici";
 import { OkutmaIsleyici, type Okutma, type OkutmaHatasi } from "@/lib/barkod/okutma";
 
 import { sonucuBildir } from "./geri-bildirim";
@@ -18,11 +18,16 @@ import { anligaDon, anlikOf, kutuyaYaz, odaktakiAnlik, type KutuAnligi } from ".
  *
  * Yalnız perakende şubede etkin olur (src/lib/barkod/etkin.ts okuyucuEtkin); `etkin` false iken hiçbir dinleyici kurulmaz.
  * DataWedge'in dize biçimi tuş olayı göndermez (metin odaktaki kutuya tek seferde girer): onu okutma kutusu karşılar
- * (okutma-kutusu.tsx). Okutma kutusu dışında bir kutu (ör. adet) odaktayken dize biçiminde gelen barkod (tek seferde 8, 12
- * ya da 13 haneli sayı) o kutuya yazılmaz: kanca onu okutma sayar, ardından gelen Enter ya da Tab son eki yutulur (form
- * gönderilmez). Harfli kod (Code 128) dize biçiminde yalnız okutma kutusunda tanınır. Telefon, e-posta, tarih gibi
- * kutular (type, inputmode, autocomplete) ve `data-barkod-yok` işaretli kutular (fatura no, belge no) bu kuralın dışındadır
- * (barkodDisiKutu): ekran klavyesinin pano önerisiyle ya da sesle gelen numara kutuya yazılır.
+ * (okutma-kutusu.tsx). Okutma kutusu dışında bir kutu odaktayken dize biçiminde gelen barkod o kutuya yazılmaz: kanca onu
+ * okutma sayar, ardından gelen Enter ya da Tab son eki yutulur (form gönderilmez). Sayı kutusunda (adet: type=number,
+ * inputmode numeric / decimal) tek seferde gelen en az 6 karakterlik her metin barkoddur; öbür yazı kutularında yalnız 8,
+ * 12 ya da 13 haneli sayı (harfli ya da başka uzunlukta kod sözcük önerisinden ayrılamaz, kutuya yazılır). Telefon,
+ * e-posta, tarih gibi kutular (type, inputmode, autocomplete) ve `data-barkod-yok` işaretli kutular (fatura no, belge no)
+ * bu kuralın dışındadır (kutudaMetinOkutmasi, barkodDisiKutu): ekran klavyesinin pano önerisiyle ya da sesle gelen numara
+ * kutuya yazılır.
+ *
+ * Sessizlik zamanlayıcısı işlenme saatiyle kurulur (son karakterin işlendiği an + SESSIZLIK_MS); kopma tuş damgalarıyla.
+ * Android'de tuş damgasından 10-30 ms sonra işlenir: zamanlayıcı damgaya kurulsaydı 100 ms'den kısa takılmada kodu bölerdi.
  */
 
 export interface BarkodOkuyucuSecenekleri {
@@ -73,6 +78,7 @@ export function useBarkodOkuyucu(secenekler: BarkodOkuyucuSecenekleri): void {
       zamanlayici = undefined;
       const z = algilayici.sessizlikZamani;
       if (z === null) return;
+      // z işlenme saatindedir (son karakterin işlendiği an + SESSIZLIK_MS), performance.now() ile aynı saat
       zamanlayici = setTimeout(
         () => {
           zamanlayici = undefined;
@@ -92,11 +98,11 @@ export function useBarkodOkuyucu(secenekler: BarkodOkuyucuSecenekleri): void {
     const metinOnce = (e: InputEvent) => {
       const el = e.target;
       if (!(el instanceof Element) || el.closest("[data-barkod-kutusu]")) return;
-      // Elle yazmaya açık kutu: yalnız barkoda benzeyen sayı (sözcük önerisi, yapıştırma okutma değildir)
-      if (!tekSeferdeMetinMi(e.inputType, e.data, { siki: true })) return;
-      // Telefon, e-posta, tarih ve işaretli kutu: pano önerisiyle gelen numara kutuya yazılır
+      // Sayı kutusu: en az 6 karakterlik her metin; öbür yazı kutusu: yalnız barkoda benzeyen sayı (sözcük önerisi,
+      // yapıştırma okutma değildir); telefon, e-posta, tarih ve işaretli kutu: pano önerisiyle gelen numara kutuya yazılır
       const nitelik = (ad: string) => el.getAttribute(ad);
-      if (barkodDisiKutu({ tur: el instanceof HTMLInputElement ? el.type : null, kip: nitelik("inputmode"), tamamlama: nitelik("autocomplete"), isaretli: el.closest("[data-barkod-yok]") !== null })) return;
+      const kutu = { tur: el instanceof HTMLInputElement ? el.type : null, kip: nitelik("inputmode"), tamamlama: nitelik("autocomplete"), isaretli: el.closest("[data-barkod-yok]") !== null };
+      if (!kutudaMetinOkutmasi(e.inputType, e.data, kutu)) return;
       const data = e.data ?? "";
       sonMetin = { zaman: e.timeStamp, islenme: performance.now() };
       if (e.cancelable) {
@@ -120,9 +126,10 @@ export function useBarkodOkuyucu(secenekler: BarkodOkuyucuSecenekleri): void {
     };
 
     const tusa = (e: KeyboardEvent) => {
+      const islenme = performance.now();
       if (e.keyCode !== 229 && e.key !== "Unidentified" && e.key !== "Process") {
         const sonek = (e.key === "Enter" || e.key === "Tab") && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
-        const gec = sonek && metinSonekiMi(sonMetin, { zaman: e.timeStamp, islenme: performance.now() });
+        const gec = sonek && metinSonekiMi(sonMetin, { zaman: e.timeStamp, islenme });
         sonMetin = null;
         if (gec) {
           // Dize biçimindeki okutmanın son eki: form gönderilmez, odak kaymaz
@@ -134,6 +141,7 @@ export function useBarkodOkuyucu(secenekler: BarkodOkuyucuSecenekleri): void {
       const k = algilayici.tus({
         key: e.key,
         zaman: e.timeStamp,
+        islenme,
         keyCode: e.keyCode,
         shift: e.shiftKey,
         ctrl: e.ctrlKey,

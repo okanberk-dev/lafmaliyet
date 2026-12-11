@@ -15,8 +15,11 @@ import {
   EN_AZ_UZUNLUK,
   GEC_SONEK_MS,
   KOPMA_MS,
+  kutudaMetinOkutmasi,
   metinSonekiMi,
   OkutmaAlgilayici,
+  okutmaOrtalamasi,
+  sayiKutusu,
   SESSIZLIK_MS,
   tekSeferdeMetinMi,
   type AlgilayiciKarari,
@@ -43,7 +46,7 @@ interface Kayit {
 /**
  * Algılayıcıyı bir tarayıcı gibi sürer: geçen karakter kutuya yazılır, yutulan yazılmaz, geri yazılan eklenir; okutmada
  * kutu dizinin ilk karakterinden önceki hâline döner (kancanın yaptığı). Sessizlik zamanlayıcısı her olaydan önce ve
- * sonda çalıştırılır
+ * sonda, işlenme saatiyle (olayın `islenme`si, yoksa `zaman`ı) çalıştırılır
  */
 function sur(olaylar: TusGirdisi[], bitis = Number.POSITIVE_INFINITY, a = new OkutmaAlgilayici(), kutu = ""): Kayit {
   const k: Kayit = { kararlar: [], okutmalar: [], kutu, yutulan: 0, sonekler: [] };
@@ -62,7 +65,7 @@ function sur(olaylar: TusGirdisi[], bitis = Number.POSITIVE_INFINITY, a = new Ok
     if (z !== null && z <= simdi) uygula(a.sessizlik(Math.max(z, Math.min(simdi, z + 5))));
   };
   for (const g of olaylar) {
-    sessizlik(g.zaman);
+    sessizlik(g.islenme ?? g.zaman);
     const karar = a.tus(g);
     uygula(karar);
     if (karar.sira !== undefined) anlik.set(karar.sira, k.kutu);
@@ -471,6 +474,154 @@ test("dize biçimi öbür kutularda: telefon, e-posta, tarih, parola ve işaretl
   assert.equal(barkodDisiKutu({ tur: "text", tamamlama: "off" }), false);
   assert.equal(barkodDisiKutu({ tur: "text", tamamlama: "telefon" }), false, "belirteç tam eşleşir");
   assert.equal(barkodDisiKutu({ tur: "text", isaretli: true }), true, "data-barkod-yok");
+});
+
+// ── Dördüncü tur (KP-47a): tek saatle sessizlik, tek takılmaya dayanıklı ortalama, sayı kutusunda dize okutması ──
+
+/** `sonra`ıncı karakterden sonra (aralık `sonra` sırasındaki karakterden önce) `ms` takılma, öbür aralıklar `akis`; `sonra` = uzunluk: Enter'dan önce */
+const tekTakilmali = (kod: string, sonra: number, ms: number, akis: number, son?: "Enter") =>
+  yaz(kod, { aralik: (i) => (i === sonra ? ms : akis), son, sonekAraligi: sonra === [...kod].length ? ms : akis });
+
+/** Her tuş damgasından `gecikme` ms sonra işlenir (Android'in giriş gecikmesi) */
+const gecikmeli = (olaylar: TusGirdisi[], gecikme: number) => olaylar.map((g) => ({ ...g, islenme: g.zaman + gecikme }));
+
+test("sessizlik işlenme saatiyle ölçülür: giriş gecikmesi (damga ile işlenme arası) zamanlayıcıyı erkene çekmez", () => {
+  const a = new OkutmaAlgilayici();
+  // Damgası 0, işlenmesi 30: zamanlayıcı işlenme + 100'e kurulur
+  a.tus({ key: "4", zaman: 0, islenme: 30 });
+  assert.equal(a.sessizlikZamani, 30 + SESSIZLIK_MS);
+  assert.deepEqual(a.sessizlik(115), { yut: false }, "damgadan 115 ms geçti ama işlenmeden 85 ms: dizi sürer");
+  // 85 ms takılmadan sonra akış (damga aralığı 85, işlenme aralığı 85): aynı dizi
+  const k = sur(gecikmeli(tekTakilmali(EAN13, 1, 85, 0, "Enter"), 30), Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
+  assert.deepEqual(k.okutmalar, [EAN13]);
+  assert.equal(k.kutu, "1");
+  // Son eksiz okutmada geç son ekin süresi damga saatinde: son karakterin damgası + geçen süre
+  const b = new OkutmaAlgilayici();
+  for (const g of gecikmeli(yaz("96385074", { bas: 0, aralik: 5 }), 30)) b.tus(g);
+  const z = b.sessizlikZamani!;
+  assert.equal(z, 35 + 30 + SESSIZLIK_MS);
+  assert.equal(b.sessizlik(z).okutma?.kod, "96385074");
+  assert.equal(b.tus({ key: "Enter", zaman: 35 + SESSIZLIK_MS + GEC_SONEK_MS, islenme: z + GEC_SONEK_MS }).yut, true, "geç son ek");
+});
+
+test("sabit giriş gecikmesi (20 ve 30 ms) ve ilk ya da orta karakterden sonra 75/10 ve 85/0 ms takılma: kod bütün, adet '1' kalır, Enter yutulur", () => {
+  for (const gecikme of [20, 30]) {
+    for (const kod of ["965432", EAN13, "14006381333931"]) {
+      const n = [...kod].length;
+      for (const sonra of [1, Math.floor(n / 2)]) {
+        for (const [ms, akis] of [
+          [75, 10],
+          [85, 0],
+        ] as const) {
+          const ad = `${kod} gecikme ${gecikme}, ${sonra}. karakterden sonra ${ms}/${akis} ms`;
+          const k = sur(gecikmeli(tekTakilmali(kod, sonra, ms, akis, "Enter"), gecikme), Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
+          assert.deepEqual(k.okutmalar, [kod], ad);
+          assert.equal(k.kutu, "1", ad);
+          assert.equal(k.kararlar[k.kararlar.length - 1].yut, true, `${ad}: form gönderilmez`);
+          // Son eksiz de aynı
+          const s = sur(gecikmeli(tekTakilmali(kod, sonra, ms, akis), gecikme), Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
+          assert.deepEqual(s.okutmalar, [kod], `${ad} son eksiz`);
+          assert.equal(s.kutu, "1", `${ad} son eksiz`);
+        }
+      }
+    }
+  }
+});
+
+test("kısıt: gecikme takılmayla birlikte büyür ve işlenme anları arası SESSIZLIK_MS'yi geçerse son eksiz kesinleşir", () => {
+  // Damga aralığı 90 (KOPMA_MS altında) ama takılmadan sonraki tuşlar 15 ms daha geç işlenir: sayfa 105 ms sessizlik gördü
+  const olaylar = tekTakilmali(EAN13, 7, 90, 0, "Enter").map((g, i) => ({ ...g, islenme: g.zaman + (i >= 7 ? 15 : 0) }));
+  const k = sur(olaylar);
+  assert.deepEqual(k.okutmalar, [EAN13.slice(0, 7), EAN13.slice(7)], "iki parça, ikisi de bilinmeyen barkod (ürüne bağlanmaz)");
+  assert.equal(barkodCoz(k.okutmalar[0]).bicim, "diger");
+  assert.equal(barkodCoz(k.okutmalar[1]).bicim, "diger");
+  // Aynı takılma sabit gecikmeyle (bütün tuşlar 15 ms geç) kodu bölmez
+  assert.deepEqual(sur(gecikmeli(tekTakilmali(EAN13, 7, 90, 0, "Enter"), 15)).okutmalar, [EAN13]);
+});
+
+test("okutmaOrtalamasi: en uzun tek aralık (KOPMA_MS'yi geçmeyen) dışarıda, en az iki aralık kalır", () => {
+  assert.equal(okutmaOrtalamasi([0]), Number.POSITIVE_INFINITY);
+  assert.equal(okutmaOrtalamasi([0, 40]), 40, "tek aralık");
+  assert.equal(okutmaOrtalamasi([0, 10, 70]), 35, "iki aralık: ikisi de sayılır");
+  assert.equal(okutmaOrtalamasi([0, 10, 70, 80]), 10, "üç aralıktan en uzunu (60) dışarıda");
+  // 6 karakter, 30 ms akış, tek 95 ms takılma: 5 aralıktan 4'ü
+  assert.equal(okutmaOrtalamasi([0, 30, 125, 155, 185, 215]), 30);
+  // Yalnız TEK aralık atılır: iki takılma ortalamada kalır
+  assert.equal(okutmaOrtalamasi([0, 30, 90, 120, 180, 210]), 37.5);
+  // KOPMA_MS'yi geçen aralık atılmaz, ondan kısaların en uzunu atılır (dizide zaten olmaz; algılayıcı orada keser)
+  assert.equal(okutmaOrtalamasi([0, 10, 20, 20 + KOPMA_MS + 1]), (10 + KOPMA_MS + 1) / 2);
+});
+
+test("20 ve 30 ms akışta tek takılma (60/75/95 ms; ilk, orta ya da son karakterden sonra, Enter'dan önce) kodu kutuya düşürmez", () => {
+  const kodlar = ["965432", "AB-123", "96385074", "AB12CD34", "196385074", "ABC-12345", "036000291452", EAN13, "14006381333931"];
+  for (const akis of [20, 30]) {
+    for (const kod of kodlar) {
+      const n = [...kod].length;
+      for (const sonra of [1, Math.floor(n / 2), n - 1, n]) {
+        for (const ms of [60, 75, 95]) {
+          const ad = `${kod} ${akis} ms akış, ${sonra}. karakterden sonra ${ms} ms`;
+          const k = sur(tekTakilmali(kod, sonra, ms, akis, "Enter"), Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
+          assert.deepEqual(k.okutmalar, [kod], ad);
+          assert.equal(k.kutu, "1", ad);
+          assert.equal(k.kararlar[k.kararlar.length - 1].yut, true, `${ad}: form gönderilmez`);
+          if (sonra < n) {
+            const s = sur(tekTakilmali(kod, sonra, ms, akis), Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
+            assert.deepEqual(s.okutmalar, [kod], `${ad} son eksiz`);
+            assert.equal(s.kutu, "1", `${ad} son eksiz`);
+          }
+        }
+      }
+    }
+  }
+  // Sınır: iki takılma erimez (6 karakter, 30 ms akış, iki 60 ms): ortalama 37,5 ms, kod kutuya düşer
+  const iki = sur(yaz("965432", { aralik: (i) => (i === 2 || i === 4 ? 60 : 30), son: "Enter" }), Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
+  assert.deepEqual(iki.okutmalar, []);
+  assert.equal(iki.kutu, "1965432");
+});
+
+test("insan yazımı (40/50/60/80 ms, 6-13 karakter) tek uzun arayla da okutma sayılmaz: her karakter kutuya düşer, Enter geçer", () => {
+  for (const aralik of [40, 50, 60, 80]) {
+    for (let n = 6; n <= 13; n++) {
+      const metin = "4006381333931ABCDEFG".slice(0, n);
+      for (const uzun of [null, 90, KOPMA_MS]) {
+        for (const yer of uzun === null ? [0] : [1, Math.floor(n / 2), n - 1]) {
+          const ad = `${n} karakter ${aralik} ms${uzun === null ? "" : `, ${yer}. aralık ${uzun} ms`}`;
+          const k = sur(yaz(metin, { aralik: (i) => (i === yer && uzun !== null ? uzun : aralik), son: "Enter", sonekAraligi: aralik }));
+          assert.deepEqual(k.okutmalar, [], ad);
+          assert.equal(k.kutu, metin, `${ad}: kutuda`);
+          assert.equal(k.kararlar[k.kararlar.length - 1].yut, false, `${ad}: Enter geçer`);
+          assert.ok(okutmaOrtalamasi(yaz(metin, { aralik: (i) => (i === yer && uzun !== null ? uzun : aralik) }).map((g) => g.zaman)) > ARALIK_UST_MS, ad);
+        }
+      }
+    }
+  }
+});
+
+test("dize biçiminde sayı kutusu (type=number, inputmode numeric / decimal): en az 6 karakterlik her metin okutma; öbür kutular yalnız 8, 12, 13 hane", () => {
+  assert.equal(sayiKutusu({ tur: "number" }), true);
+  assert.equal(sayiKutusu({ tur: "NUMBER" }), true);
+  assert.equal(sayiKutusu({ tur: "text", kip: "numeric" }), true);
+  assert.equal(sayiKutusu({ tur: "text", kip: "decimal" }), true);
+  assert.equal(sayiKutusu({ tur: "text" }), false);
+  assert.equal(sayiKutusu({ tur: "search", kip: "search" }), false);
+  assert.equal(sayiKutusu({}), false, "çok satırlı alan");
+  const adet = { tur: "number" };
+  for (const kod of ["965432", "196385074", "14006381333931", "AB-123", "ABC-12345-X", EAN13, "96385074", " 965432 "]) {
+    assert.equal(kutudaMetinOkutmasi("insertText", kod, adet), true, `adet ${kod}`);
+    assert.equal(kutudaMetinOkutmasi("insertText", kod, { tur: "text", kip: "decimal" }), true, `miktar ${kod}`);
+  }
+  assert.equal(kutudaMetinOkutmasi("insertText", "12345", adet), false, "5 karakter: okutma değil");
+  assert.equal(kutudaMetinOkutmasi("insertText", "12", adet), false, "pano önerisiyle kısa sayı");
+  assert.equal(kutudaMetinOkutmasi("insertText", "1234\n5678", adet), false);
+  assert.equal(kutudaMetinOkutmasi("insertFromPaste", "965432", adet), false, "yapıştırma okutma değil");
+  assert.equal(kutudaMetinOkutmasi("insertText", "965432", { tur: "number", isaretli: true }), false, "işaretli sayı kutusu");
+  assert.equal(kutudaMetinOkutmasi("insertText", "965432", { tur: "text", kip: "tel" }), false, "telefon kipi");
+  // Öbür yazı kutuları (arama, not): yalnız 8, 12, 13 haneli sayı
+  for (const tur of ["text", "search", null]) {
+    for (const kod of ["965432", "196385074", "14006381333931", "AB-123", "towels"]) assert.equal(kutudaMetinOkutmasi("insertText", kod, { tur }), false, `${tur} ${kod}`);
+    for (const kod of [EAN13, "96385074", "036000291452"]) assert.equal(kutudaMetinOkutmasi("insertText", kod, { tur }), true, `${tur} ${kod}`);
+  }
+  assert.equal(kutudaMetinOkutmasi("insertText", EAN13, { tur: "tel" }), false);
 });
 
 test("okutma kutusu odağı yalnız boşluktan ve dokunarak geçilen düğmeden geri alır: Tab ile kutudan çıkılır (klavye tuzağı yok)", () => {

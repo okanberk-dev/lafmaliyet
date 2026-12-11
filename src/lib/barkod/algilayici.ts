@@ -8,8 +8,14 @@
  * - Dizi: ardışık iki karakter arası en çok KOPMA_MS olan karakterler. Daha uzun ara yeni dizi başlatır.
  * - Okutma: dizi en az EN_AZ_UZUNLUK karakter, ardışık karakterler arası ortalama en çok ARALIK_UST_MS, sonunda Enter ya da
  *   Tab (son ek) ya da son karakterden sonra SESSIZLIK_MS sessizlik (son eksiz okuyucu). Kod, dizinin karakterleridir.
- * - Okuyucunun ilk karakterden sonraki takılması (DataWedge'de ana iş parçacığı takılması, Bluetooth paketi) ortalamada
- *   erir: kod bütün kalır, okutma dizinin ilk karakterinin hâline döner.
+ * - Ortalama tek takılmaya dayanıklıdır: en az üç aralık varsa en uzun TEK aralık (KOPMA_MS'yi geçmeyen) dışarıda bırakılır,
+ *   kalanların ortalamasına bakılır (okutmaOrtalamasi). Okuyucunun bir takılması (DataWedge'de ana iş parçacığı takılması,
+ *   Bluetooth paketi; ilk karakterden sonra, ortada ya da sonda) akış 20-30 ms olsa da kodu kutuya düşürmez: kod bütün kalır,
+ *   okutma dizinin ilk karakterinin hâline döner. İnsan yazımı (hızlı daktilo 40-60 ms) tek uzun ara çıkınca da eşiğin
+ *   altına inmez.
+ * - Sessizlik tek saatle ölçülür: son karakterin İŞLENDİĞİ an (TusGirdisi.islenme, performance.now()) ile şimdiki an
+ *   arasındaki fark. Kopma ise tuş damgalarıyla: Android'de tuş damgasından 10-30 ms sonra işlenir (giriş gecikmesi); damga
+ *   ile işlenme karıştırılırsa sessizlik zamanlayıcısı 100 ms'den kısa aralıkta çalışıp kodu böler.
  * - Kısıt: okutmadan KOPMA_MS'den kısa önce elle basılan tuş dizinin ilk karakteridir, koda karışır. Zaman onu okuyucunun
  *   takılmasından ayıramaz; ayırmaya çalışmak okuyucunun kendi kodunu bozar. Karışan kod sağlamayla reddedilir ya da
  *   bilinmeyen barkod olur; tuş kutuda kalmaz (okutma kutuyu dizinin başındaki hâline döndürür).
@@ -27,7 +33,8 @@
  *   bitirir (okutma sayılmaz).
  * - Son eksiz okutmadan sonra GEC_SONEK_MS içinde gelen tek Enter ya da Tab, geç kalmış son ektir: yutulur.
  *
- * Zaman damgaları milisaniyedir ve tek saatten gelir (tarayıcıda KeyboardEvent.timeStamp ve performance.now()).
+ * Zamanlar milisaniyedir ve tek saatten gelir (tarayıcıda KeyboardEvent.timeStamp ve performance.now()): `zaman` tuşun
+ * damgası (aralık, ortalama, kopma), `islenme` tuşun işlendiği an (sessizlik).
  * Saf: DOM'a ve Next'e bağlı değil; tests/barkod-okuyucu.test.ts doğrudan çalıştırır.
  */
 
@@ -69,8 +76,13 @@ export const OKUYUCU_AYARLARI: Readonly<OkuyucuAyarlari> = {
 /** Tuş olayının algılayıcının gördüğü kadarı (KeyboardEvent'ten) */
 export interface TusGirdisi {
   key: string;
-  /** ms (KeyboardEvent.timeStamp) */
+  /** ms (KeyboardEvent.timeStamp): tuşun damgası; aralık, ortalama ve kopma buna bakar */
   zaman: number;
+  /**
+   * ms (performance.now()): dinleyicinin tuşu işlediği an; sessizlik buna bakar (sessizlikZamani, sessizlik). Verilmezse
+   * `zaman`
+   */
+  islenme?: number;
   keyCode?: number;
   shift?: boolean;
   ctrl?: boolean;
@@ -211,18 +223,62 @@ export function barkodDisiKutu(k: KutuNitelikleri): boolean {
     .some((b) => BARKOD_DISI_TAMAMLAMA.test(b));
 }
 
+/** Sayı kutusu kipleri (inputmode): adet, miktar, tutar */
+const SAYI_KIP = new Set(["numeric", "decimal"]);
+
+/** Sayı kutusu mu: `type="number"` ya da `inputmode` numeric / decimal (adet, miktar) */
+export function sayiKutusu(k: KutuNitelikleri): boolean {
+  return (k.tur ?? "").toLowerCase() === "number" || SAYI_KIP.has((k.kip ?? "").toLowerCase());
+}
+
+/**
+ * Okutma kutusu dışındaki bir kutuya tek seferde gelen metin (dize biçimi) okutma mı. Telefon, e-posta, tarih gibi kutular
+ * ve işaretli kutular hiç saymaz (barkodDisiKutu). Sayı kutusunda (adet, miktar) en az EN_AZ_UZUNLUK karakterlik her metin,
+ * sayısal ya da harfli, okutmadır: adet kutusuna pano önerisiyle ya da sesle bu uzunlukta metin gelmesinin meşru bir
+ * durumu yok. Öbür yazı kutularında (arama, not) ekran klavyesinin sözcük önerisi de tek seferde gelir: yalnız 8, 12 ya da
+ * 13 haneli sayı (tekSeferdeMetinMi `siki`)
+ */
+export function kutudaMetinOkutmasi(inputType: string | null | undefined, data: string | null | undefined, k: KutuNitelikleri): boolean {
+  if (barkodDisiKutu(k)) return false;
+  return tekSeferdeMetinMi(inputType, data, { siki: !sayiKutusu(k) });
+}
+
 interface Karakter {
   c: string;
+  /** Tuşun damgası */
   t: number;
+  /** Tuşun işlendiği an */
+  islenme: number;
   sira: number;
   /** Yutuldu ve henüz geri yazılmadı */
   yutuldu: boolean;
 }
 
-/** Ardışık karakterler arası ortalama (ms); tek karakterde sonsuz */
+/** Ardışık karakterler arası ortalama (ms); tek karakterde sonsuz. Yutma buna bakar */
 function ortalamaAralik(dizi: readonly Karakter[]): number {
   if (dizi.length < 2) return Number.POSITIVE_INFINITY;
   return (dizi[dizi.length - 1].t - dizi[0].t) / (dizi.length - 1);
+}
+
+/**
+ * Okutma kararının ortalaması (ms), tek takılmaya dayanıklı: ardışık aralıklardan KOPMA_MS'yi geçmeyen en uzun TEK aralık
+ * dışarıda bırakılır, en az iki aralık kalacak biçimde (6 karakterlik kodda 5 aralıktan 4'ü; 3 karakterde ikisi de). Saf
+ * ortalamada 30 ms akışta 6 karakterlik kodun tek 60 ms takılması eşiği geçer; burada geçmez. Sabit aralıklı insan yazımı
+ * (≥ 40 ms) bir aralığı atılınca da aynı ortalamada kalır. Tek karakterde sonsuz
+ */
+export function okutmaOrtalamasi(zamanlar: readonly number[], kopmaMs = KOPMA_MS): number {
+  if (zamanlar.length < 2) return Number.POSITIVE_INFINITY;
+  const araliklar = zamanlar.slice(1).map((t, i) => t - zamanlar[i]);
+  let toplam = araliklar.reduce((a, b) => a + b, 0);
+  let adet = araliklar.length;
+  if (adet >= 3) {
+    const sayilan = araliklar.filter((a) => a <= kopmaMs);
+    if (sayilan.length) {
+      toplam -= Math.max(...sayilan);
+      adet -= 1;
+    }
+  }
+  return toplam / adet;
 }
 
 export class OkutmaAlgilayici {
@@ -241,15 +297,22 @@ export class OkutmaAlgilayici {
     return this.dizi[0]?.sira ?? null;
   }
 
-  /** Sessizlik denetiminin zamanı (ms): bu anda `sessizlik` çağrılmalı; dizi yoksa null */
+  /**
+   * Sessizlik denetiminin zamanı (ms, işlenme saati: son karakterin işlendiği an + SESSIZLIK_MS): bu anda `sessizlik`
+   * çağrılmalı; dizi yoksa null
+   */
   get sessizlikZamani(): number | null {
     const son = this.dizi[this.dizi.length - 1];
-    return son ? son.t + this.ayar.sessizlikMs : null;
+    return son ? son.islenme + this.ayar.sessizlikMs : null;
   }
 
-  /** Dizi şu an okutma sayılır mı (son ek ya da sessizlik gelse): en az EN_AZ_UZUNLUK karakter, ortalaması okuyucu hızında */
+  /**
+   * Dizi şu an okutma sayılır mı (son ek ya da sessizlik gelse): en az EN_AZ_UZUNLUK karakter, tek takılmaya dayanıklı
+   * ortalaması (okutmaOrtalamasi) okuyucu hızında
+   */
   private uygun(): boolean {
-    return this.dizi.length >= this.ayar.enAzUzunluk && ortalamaAralik(this.dizi) <= this.ayar.aralikUstMs;
+    if (this.dizi.length < this.ayar.enAzUzunluk) return false;
+    return okutmaOrtalamasi(this.dizi.map((k) => k.t), this.ayar.kopmaMs) <= this.ayar.aralikUstMs;
   }
 
   /** Yutulmuş ve geri yazılmamış karakterleri verir, işaretlerini kaldırır */
@@ -316,7 +379,7 @@ export class OkutmaAlgilayici {
       return birlestir(onceki, this.bitir());
     }
 
-    const k: Karakter = { c: g.key, t, sira: ++this.siraSayaci, yutuldu: false };
+    const k: Karakter = { c: g.key, t, islenme: g.islenme ?? t, sira: ++this.siraSayaci, yutuldu: false };
     const onceki2 = this.dizi[this.dizi.length - 1];
     this.dizi.push(k);
     const yutmali =
@@ -334,14 +397,18 @@ export class OkutmaAlgilayici {
   }
 
   /**
-   * Sessizlik denetimi: `sessizlikZamani`nda (ya da sonra) çağrılır. Dizi okutma sayılırsa son eksiz okutma döner; sayılmazsa
-   * yutulanlar geri yazılmak üzere döner. Süre dolmadıysa bir şey yapmaz
+   * Sessizlik denetimi: `sessizlikZamani`nda (ya da sonra) çağrılır; `islenme` şimdiki an, tuşların `islenme`siyle aynı
+   * saatten (performance.now()). Son karakterin işlenmesinden bu yana SESSIZLIK_MS geçmediyse bir şey yapmaz. Dizi okutma
+   * sayılırsa son eksiz okutma döner; sayılmazsa yutulanlar geri yazılmak üzere döner. Geç son ekin süresi damga saatinde
+   * sayılır: son karakterin damgası + geçen süre
    */
-  sessizlik(zaman: number): AlgilayiciKarari {
+  sessizlik(islenme: number): AlgilayiciKarari {
     const son = this.dizi[this.dizi.length - 1];
-    if (!son || zaman - son.t < this.ayar.sessizlikMs) return { yut: false };
+    if (!son) return { yut: false };
+    const gecen = islenme - son.islenme;
+    if (gecen < this.ayar.sessizlikMs) return { yut: false };
     if (this.uygun()) {
-      this.sonSessizOkutma = zaman;
+      this.sonSessizOkutma = son.t + gecen;
       return temiz(this.okutmaYap("yok"));
     }
     return temiz(this.bitir());

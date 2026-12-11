@@ -18,15 +18,23 @@ değişmedi.
 
 Okuyucu karakterleri çok hızlı yazar; insan yazamaz. Kurallar:
 
-- Ardışık karakterler arası ortalama en çok 35 ms ve kod en az 6 karakter olmalı.
+- Ardışık karakterler arası ortalama en çok 35 ms ve kod en az 6 karakter olmalı. Ortalamada en uzun tek ara sayılmaz (en
+  az üç ara varsa; 6 karakterlik kodda 5 aradan 4'ü sayılır): okuyucunun bir takılması ortalamayı bozmaz.
 - Okutmanın sonunu Enter ya da Tab bildirir. Okuyucu son ek göndermiyorsa son karakterden sonra 100 ms sessizlik yeter
-  (yalnız patlama okuyucu hızındaysa).
-- İki karakter arası 100 ms'yi geçerse okutma orada biter. Bluetooth'un ya da el terminalinin tek tük takılmaları (ilk
-  karakterden sonraki takılma dahil: el terminalinde 0 ms akışta 45 ms, Bluetooth'ta 10 ms akışta 75 ms) ortalamada erir,
-  kod bütün kalır; 100 ms'den uzun takılma kodu ikiye böler (parçalar tanınmayan barkod olur, ürüne bağlanmaz). Bu yüzden
-  son eksiz kurulumda 100 ms'den yakın gelen iki okutma tek kod olur: okuyucuda Enter son eki açık tutulur (kurulumda 4.
-  adım).
-- İnsan yazımı (karakter başına 80 ms ve üstü) okutma sayılmaz; yazdığı kutuya olduğu gibi düşer.
+  (yalnız patlama okuyucu hızındaysa). Sessizlik, sayfanın son karakteri işlediği andan ölçülür: Android'de tuş, zaman
+  damgasından 10-30 ms sonra işlenir (giriş gecikmesi); gecikme sabit kaldıkça kod bölünmez.
+- İki karakter arası (tuşların zaman damgasıyla) 100 ms'yi geçerse okutma orada biter. Okuyucunun tek takılması (ilk
+  karakterden sonra, ortada ya da sonda; el terminalinde 0 ms akışta 85 ms'ye, Bluetooth'ta 10-20 ms akışta 95 ms'ye
+  kadar) kodu bölmez, kutuya düşürmez; ikinci bir takılma ortalamaya girer (20 ms akışta 6 karakterlik kodda iki 60 ms
+  takılma eşiği geçer, kod kutuya düşer). 100 ms'den uzun takılma kodu ikiye böler (parçalar tanınmayan barkod olur,
+  ürüne bağlanmaz). Bu yüzden son eksiz kurulumda 100 ms'den yakın gelen iki okutma tek kod olur: okuyucuda Enter son eki
+  açık tutulur (kurulumda 4. adım).
+- Kısıt: giriş gecikmesi takılmayla birlikte büyür ve sayfa iki karakter arasında 100 ms'den uzun sessizlik görürse (ör.
+  90 ms takılma ve ardından tuşlar 15 ms daha geç işlenir) okutma orada biter. Ortadan bölünen kod iki tanınmayan barkod
+  olur; ilk karakterden sonra bölünürse o karakter kutuya düşer ve kalanı okutulur (14 haneli koli kodunun kuyruğu geçerli
+  bir EAN-13 olabilir). Okutmada sonuç ekranda görünür; yanlışsa kutu düzeltilir ve kod yeniden okutulur.
+- İnsan yazımı (karakter başına 80 ms ve üstü; hızlı daktilo 40-60 ms) okutma sayılmaz, tek uzun ara (100 ms'ye kadar)
+  çıkınca da; yazdığı kutuya olduğu gibi düşer.
 - Kısıt: okutmadan 100 ms'den (`KOPMA_MS`) kısa önce elle basılan tuş koda karışır. Zaman, insanın bastığı tuşu
   okuyucunun ilk karakterden sonraki takılmasından ayıramaz; ayırmaya çalışmak okuyucunun kendi kodunu bozar (6
   karakterlik kod okutma sayılmaz, 9 ya da 14 haneli kodun ilk hanesi kutuda kalır). Karışan kod sağlamayla reddedilir
@@ -85,8 +93,11 @@ alınmaz. Kutu 48 px, düğme 44 px; erişilebilir adı ve metinleri şubenin di
 
 Dize biçiminde okutma kutusu dışında bir kutu odaktaysa (ör. sayımda adet kutusuna dokunulduysa):
 
-- EAN ve UPC (8, 12 ya da 13 haneli sayı) o kutuya yazılmaz: okutma sayılır, ardından gelen Enter formu göndermez, Tab
-  odağı kaydırmaz. Adet kutusuna barkod yazılıp kaydedilmez.
+- Sayı kutusunda (adet, miktar: türü `number` ya da ekran klavyesi kipi `numeric`, `decimal`) tek seferde gelen en az 6
+  karakterlik her metin, sayısal ya da harfli (6, 9 ya da 14 haneli kod, Code 128 etiketi), o kutuya yazılmaz: okutma
+  sayılır, ardından gelen Enter formu göndermez, Tab odağı kaydırmaz. Adet kutusuna pano önerisiyle ya da sesle bu
+  uzunlukta metin gelmesinin meşru bir durumu yok; adet kutusuna barkod yazılıp kaydedilmez.
+- Öbür yazı kutularında (arama, not) yalnız EAN ve UPC (8, 12 ya da 13 haneli sayı) okutma sayılır, aynı biçimde.
 - Metinden sonra gelen ilk Enter ya da Tab, 300 ms içindeyse son ektir. Yakınlık iki saatle ölçülür: tuşun kendi zamanı
   ile metnin zamanı arasındaki fark (hangisi önce olursa olsun; yavaş el terminali metni geç işleyince Enter'ın zamanı
   metninkinden önce kalabilir) ya da ikisinin sayfada işlendiği anlar arasındaki fark. Arada başka bir tuş gelirse
@@ -96,11 +107,13 @@ Dize biçiminde okutma kutusu dışında bir kutu odaktaysa (ör. sayımda adet 
   işaretli kutular bu kuralın dışındadır: tek seferde gelen sayı kutuya yazılır. Android'de ekran klavyesinin pano önerisi
   ve sesle yazma da metni tek seferde yazar; bu kutulara yapıştırılan telefon, fatura ya da belge numarası okutma sayılmaz.
   Sayım ve mal kabul ekranları (KP-48, KP-49) fatura no, belge no ve telefon gibi alanlara `data-barkod-yok` koyar. Kısıt:
-  işaretsiz bir yazı kutusuna 8, 12 ya da 13 haneli bir sayı pano önerisiyle ya da sesle yazılamaz (okutma ya da "okunamadı"
-  olur); elle tuşlayarak yazılır. Klavye gibi okuyucunun tuşla gelen okutması işaretli kutularda da tanınır.
-- Harfli kod (Code 128 ile basılmış mağaza etiketi) ekran klavyesinin sözcük önerisinden ayırt edilemez: o kutuya yazılır
-  ve Enter formu gönderir. Bu yüzden "Send characters as events" açık tutulur (kurulumda 5. adım); sayım ve mal kabul
-  ekranları (KP-48, KP-49) miktar alanını üst sınırla doğrular.
+  işaretsiz bir yazı kutusuna 8, 12 ya da 13 haneli bir sayı, işaretsiz bir sayı kutusuna 6 karakterden uzun bir metin pano
+  önerisiyle ya da sesle yazılamaz (okutma ya da "okunamadı" olur); elle tuşlayarak yazılır. Klavye gibi okuyucunun tuşla
+  gelen okutması işaretli kutularda da tanınır.
+- Kısıt (yalnız dize biçiminde): 8, 12, 13 hane dışındaki sayısal kod ve harfli kod düz yazı kutusunda (arama, not) dize
+  biçiminde kutuya yazılır ve Enter formu gönderir: ekran klavyesinin sözcük önerisinden ayırt edilemez. Tuş olayı kipinde
+  ("Send characters as events") her kod her kutuda okutma olarak tanınır; bu yüzden o ayar açık tutulur (kurulumda 5. adım).
+  Sayım ve mal kabul ekranları (KP-48, KP-49) miktar alanını sayı kutusu yapar ve üst sınırla doğrular.
 
 ## ZEBRA TC21 DataWedge kurulumu
 
@@ -115,8 +128,9 @@ TC21'de DataWedge uygulamasında Chrome için bir profil açılır:
 3. Keystroke output: açık.
 4. Keystroke output › Basic Data Formatting: "Enable" açık, "Send data" açık, "Send ENTER key" açık.
 5. Keystroke output › "Send characters as events": açık (önerilen). Karakterler tuş olayı olarak gelir; sayfada odak nerede
-   olursa olsun okuyucu katmanı okutmayı tanır. Karakter düşerse "Inter character delay" 20 ms yapılır, yetmezse 30 ms;
-   35 ms'nin üstünde okutma insan yazımı sayılır ve kod kutuya düşer.
+   olursa olsun okuyucu katmanı okutmayı tanır. "Inter character delay" 0 ms (varsayılan) kalır. Karakter düşerse 10 ms,
+   yetmezse en çok 20 ms yapılır: gecikme uzadıkça okuyucunun takılmalarına pay azalır, ortalama 35 ms'yi geçerse okutma
+   insan yazımı sayılır ve kod kutuya düşer.
 6. "Send characters as events" kapalıysa (dize biçimi) kod yalnız odaktaki kutuya gider: ekranın okutma kutusu odakta
    olmalıdır (kutu odağı kendisi tutar).
 7. İsteğe bağlı: Code 128 ile basılmış sayısal mağaza etiketleri için Barcode input › Scan params › "Code ID type":
@@ -137,7 +151,8 @@ TC21 üzerinde Chrome'da, mağaza şubesi seçiliyken okuyucuyu kullanan ekranda
 5. Sağlaması bozuk bir etiket (ya da elle yazılmış yanlış 13 hane + Enter) okutun: "Barkod okunamadı" uyarısı ve pes iki ton.
 6. DataWedge'de "Send characters as events"i kapatın, okutma kutusu odaktayken okutun: okutma bir kez sayılır, kutu boş
    kalır. Klavye düğmesiyle kodu elle yazıp Enter'a basın: okutma sayılır.
-7. Dize biçimindeyken adet kutusuna dokunup bir EAN-13 okutun: adet değişmez, form kaydolmaz, okutma sayılır.
+7. Dize biçimindeyken adet kutusuna dokunup bir EAN-13, sonra harfli bir etiket (Code 128) okutun: adet değişmez, form
+   kaydolmaz, ikisi de okutma sayılır.
 8. Okutma kutusuna elle birkaç hane yazın, sonra bir etiket okutun: yazdığınız kalır, okutma bir kez sayılır.
 9. Arama kutusunda ekran klavyesiyle bir sözcük yazarken (öneri altı çizili) okutun: okutma sayılır, kod kutuda kalmaz,
    arama gönderilmez. Kod kutuda kalıyorsa sonucu not edin (bu durum yalnız masaüstü Chromium'da denendi).
@@ -159,15 +174,21 @@ Saf çekirdek `src/lib/barkod/` altında, DOM'a ve Next'e bağlı değil; `tests
   anıdır. Sabitler: `ARALIK_UST_MS = 35` (ortalama), `EN_AZ_UZUNLUK = 6`, `KOPMA_MS = 100` (dizi kopar),
   `SESSIZLIK_MS = 100` (son eksiz bitiş), `YUTMA_EN_AZ = 3` (yutma bu kadar hızlı karakterden sonra başlar),
   `YUTMA_ARALIK_UST_MS = 70` (yutarken daha uzun ara gelirse yutulanlar geri yazılır), `GEC_SONEK_MS = 300` (son eksiz okutmadan sonra gelen
-  Enter/Tab yutulur). Ortalama ve uzunluk dizinin tamamına bakar; kod dizinin bütün karakterleridir (dizinin başındaki
-  yavaş karakter ayrılmaz). `geriYaz` ile birlikte `geriYazSira` (ilk yutulan karakterin sırası: çağıran o karakterin
+  Enter/Tab yutulur). Uzunluk dizinin tamamına bakar; okutmanın ortalaması `okutmaOrtalamasi(zamanlar)`: `KOPMA_MS`'yi
+  geçmeyen en uzun tek ara dışarıda, en az iki ara kalacak biçimde (yutma saf ortalamaya bakar). Kod dizinin bütün
+  karakterleridir (dizinin başındaki yavaş karakter ayrılmaz). İki saat: tuşun `zaman`ı (`KeyboardEvent.timeStamp`) ara,
+  ortalama ve kopma için; `islenme`si (`performance.now()`, verilmezse `zaman`) sessizlik için: `sessizlikZamani` son
+  karakterin işlenmesi + `SESSIZLIK_MS`, `sessizlik(islenme)` işlenme farkına bakar, geç son ekin süresi damga saatinde
+  (son karakterin damgası + geçen süre). `geriYaz` ile birlikte `geriYazSira` (ilk yutulan karakterin sırası: çağıran o karakterin
   anlığındaki kutuya yazar). `isComposing`'li ama gerçek tuş kodlu (229 değil) tuş sayılır, yutulmaz.
   `tekSeferdeMetinMi(inputType, data, { siki })` dize biçimini tanır (`siki`: yalnız 8, 12, 13 haneli sayı);
   `metinSonekiMi(sonMetin, simdi)` dize okutmasının son ekini: iki taraf da `OlayAni` `{zaman, islenme}` (olayın
   `timeStamp`'i ve işlendiği anın `performance.now()`'ı); damgalar arası mutlak fark ya da işlenme farkı `GEC_SONEK_MS`
   içindeyse son ek. Çağıran metni arada gelen her başka tuşta unutur. `barkodDisiKutu({tur, kip, tamamlama, isaretli})`:
   dize biçiminin öbür kutularda okutma sayılmayacağı kutu (tel, email, url, password, tarih ve saat türleri; tel, email,
-  url kipleri; tel*, email, one-time-code, cc-* belirteçleri; `data-barkod-yok`).
+  url kipleri; tel*, email, one-time-code, cc-* belirteçleri; `data-barkod-yok`). `sayiKutusu(nitelik)`: `number` türü ya
+  da `numeric`, `decimal` kipi. `kutudaMetinOkutmasi(inputType, data, nitelik)`: okutma kutusu dışındaki kutuda dize
+  okutması mı (`barkodDisiKutu` hiç; sayı kutusu `siki` olmadan, öbürü `siki`).
 - `bicim.ts`: `barkodCoz(ham)` → `{tamam, kod, bicim, upcA?}` ya da `{tamam: false, neden: "saglama" | "gecersiz"}`;
   `gs1SaglamaHanesi`, `upcEGenislet`; AIM kimliği (`]C0`, `]E0`, `]E4`). `BARKOD_EN_UZUN = 80`.
 - `okutma.ts`: `OkutmaIsleyici.isle(ham, kaynak, zaman)` → okundu / okunamadi / susturuldu; `TEKRAR_SUSTURMA_MS = 1500`
@@ -182,10 +203,11 @@ React katmanı `src/components/barkod/` altında (istemci):
 - `use-barkod-okuyucu.ts`: `useBarkodOkuyucu({ etkin, onOkut, onHata?, tekrarSustur?, ses?, titresim? })`. Pencerede,
   yakalama aşamasında keydown dinler; `etkin` false iken dinleyici kurmaz. Yutulan olayda `preventDefault` ve
   `stopImmediatePropagation`. Her karakterden önce odaktaki kutunun değeri ve seçimi saklanır; okutmada dizinin ilk
-  karakterinin anlığına dönülür. Pencerede yakalama aşamasında `beforeinput` da dinlenir: okutma kutusu
-  (`data-barkod-kutusu`) dışındaki kutuya tek seferde gelen 8, 12, 13 haneli sayı iptal edilir (edilemezse `input`'ta
-  anlığa dönülür), okutma sayılır (`kaynak: "metin"`), ardından `metinSonekiMi` ile tanınan Enter/Tab yutulur;
-  `barkodDisiKutu` kutuları ve `data-barkod-yok` atası olan kutular hariç.
+  karakterinin anlığına dönülür. Sessizlik zamanlayıcısı `sessizlikZamani`na (işlenme saati) kurulur. Pencerede yakalama
+  aşamasında `beforeinput` da dinlenir: okutma kutusu (`data-barkod-kutusu`) dışındaki kutuya tek seferde gelen ve
+  `kutudaMetinOkutmasi`nın okutma saydığı metin (sayı kutusunda en az 6 karakter, öbüründe 8, 12, 13 haneli sayı) iptal
+  edilir (edilemezse `input`'ta anlığa dönülür), okutma sayılır (`kaynak: "metin"`), ardından `metinSonekiMi` ile
+  tanınan Enter/Tab yutulur; `barkodDisiKutu` kutuları ve `data-barkod-yok` atası olan kutular hariç.
 - `kutu-deger.ts`: anlık üç türlü (`yazi`, `liste`, `duzenlenebilir`). React'in denetimli kutularında değer prototipin
   yerleşik ayarlayıcısıyla yazılır, ardından `input` (listede `change` da) olayı gönderilir; geri yazma `setRangeText`
   ile. Düzenlenebilir alanda geri alma `Selection.modify` + `execCommand("delete")`, geri yazma `execCommand("insertText")`
@@ -217,7 +239,12 @@ ms + 10 ms akış, 45 ms + 0 ms akış; EAN-13 ve harfli kod), Enter'ın donanı
 okutmasından sonra elle harf ve Enter, `type="tel"` ve `data-barkod-yok` kutusuna tek seferde sayı ve işaretli kutuda
 tuşla okutma. Önek ayırmanın kaldırılmasının adımları: adet "1" odaktayken ilk karakterden sonra 45/0 ve 75/10 ms
 takılmayla 6 karakterlik kod (sayısal ve harfli), 9 ve 14 haneli sayısal kod, ilk hanesi 0 olan EAN-13 ve harfli Code
-128 (kod tam, adet "1" kalır, form gönderilmez); toplam 63 adım. Tarayıcıda bekleme CDP'nin gidiş dönüşüyle uzar: 90 ms
-bekleme gerçekte 105 ms olabilir ve diziyi `KOPMA_MS`'de böler (bilinen kısıt); takılma adımı bu yüzden 75 ms bekler, 90
-ms birim testindedir. `npm test`'te değildir: Playwright panelin bağımlılığı değil (CI'da Chromium yok) ve deneme gerçek
+128 (kod tam, adet "1" kalır, form gönderilmez). Dördüncü turun adımları planlı damgalarla (`zamanli`: CDP `timestamp`
+planlanan an, gönderim o andan `gecikme` ms sonra; keydown'da ölçülen gecikme de denetlenir): sabit 20 ve 30 ms giriş
+gecikmesiyle ilk ya da orta karakterden sonra 75/10 ve 85/0 ms takılma (6, 13 ve 14 karakter), 20 ms akışta ilk ya da orta
+karakterden sonra tek 60, 75, 95 ms takılma, hızlı daktilo (40 ms, tek 95 ms ara: okutma değil), dize biçiminde adet
+kutusuna (`type="number"`) 965432, 196385074, 14006381333931 ve AB-123 + Enter (masaüstü; Android'de AB-123) ve düz arama
+kutusunun kısıtı (965432 kutuya yazılır); toplam 112 adım (giriş gecikmeli 18 ve sayı kutusu 5 adımı eski kodda düşer).
+`aralikla()` ile gerçek bekleme CDP'nin gidiş dönüşüyle uzar: 90 ms bekleme gerçekte 105 ms olabilir ve diziyi `KOPMA_MS`'de
+böler (bilinen kısıt); o yoldaki takılma adımları 75 ms bekler, planlı damgalı adımlar 95 ms'ye kadar gider. `npm test`'te değildir: Playwright panelin bağımlılığı değil (CI'da Chromium yok) ve deneme gerçek
 zamanlı tuş aralıklarıyla koşar. Okuyucuya dokunan PR'da yerelde koşulur ve sonucu PR'a yazılır.

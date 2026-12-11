@@ -3,7 +3,8 @@
  * (useBarkodOkuyucu) ve okutma kutusu (OkutmaKutusu) esbuild ile geçici bir HTML düzeneğine derlenir; uygulamaya yeni
  * rota eklenmez. Tuşlar Chrome DevTools Protokolü ile gönderilir: Input.dispatchKeyEvent (klavye gibi okuyucu, ZEBRA
  * TC21 DataWedge "Send characters as events"; hızlı, 0 ms, 50 ms ve insan hızında) ve Input.insertText (DataWedge'in
- * varsayılan dize biçimi, IME commitText). İkinci tur Android Chrome öykünmesiyle (dokunmatik, mobil görüntü alanı,
+ * varsayılan dize biçimi, IME commitText). Planlı damgalı adımlar (zamanli) tuşu damgasından 20-30 ms sonra göndererek
+ * Android'in giriş gecikmesini öykünür. İkinci tur Android Chrome öykünmesiyle (dokunmatik, mobil görüntü alanı,
  * İngilizce metinler) koşar.
  *
  *   npx tsx scripts/barkod-tarayici.ts            # ya da: npm run barkod:tarayici
@@ -58,8 +59,11 @@ import { createRoot } from "react-dom/client";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 
-const w = window as unknown as Record<string, unknown> & { __olay: Record<string, unknown>[]; __dil?: "tr" | "en" };
+const w = window as unknown as Record<string, unknown> & { __olay: Record<string, unknown>[]; __tus: number[]; __dil?: "tr" | "en" };
 w.__olay = [];
+// Her keydown'un giriş gecikmesi (işlenme anı - damga): kancadan önce kurulur
+w.__tus = [];
+window.addEventListener("keydown", (e) => { w.__tus.push(performance.now() - e.timeStamp); }, { capture: true });
 // __agir: okutmanın işleyicisi bu kadar ms ana iş parçacığını tutar (yavaş el terminalinde yeniden çizim)
 const kaydet = (tur: string) => (o: object) => {
   w.__olay.push({ tur, ...o });
@@ -225,7 +229,16 @@ async function kur(p: Sayfa, id: string, deger: string, secim?: number): Promise
     },
     [id, deger, secim ?? null] as [string, string, number | null],
   );
-  await p.evaluate(() => (window as unknown as { __olay: unknown[] }).__olay.splice(0));
+  await p.evaluate(() => {
+    const w = window as unknown as { __olay: unknown[]; __tus: unknown[] };
+    w.__olay.splice(0);
+    w.__tus.splice(0);
+  });
+}
+
+/** Son kurulumdan bu yana gelen tuşların en küçük giriş gecikmesi (ms; işlenme anı - damga) */
+async function gecikmeOlc(p: Sayfa): Promise<number> {
+  return p.evaluate(() => Math.min(...(window as unknown as { __tus: number[] }).__tus.splice(0)));
 }
 
 /** Düzenlenebilir alanı metinle doldurur, imleci `imlec`e koyar */
@@ -286,6 +299,44 @@ async function takilmali(cdp: Cdp, kod: string, ilk: number, akis: number): Prom
   await uyu(ilk);
   if (akis === 0) await yaz(cdp, kod.slice(1), 0, "Enter");
   else await aralikla(cdp, [...kod.slice(1)].map((c, i) => [c, i === 0 ? 0 : akis] as [string, number]).concat([["Enter", akis]]));
+}
+
+/**
+ * Tuşları planlı damgalarla gönderir: her tuşun CDP `timestamp`ı planlanan an, gönderimi o andan `gecikme` ms sonra
+ * (Android'in giriş gecikmesi: tuş damgasından 10-30 ms sonra işlenir). `tuslar`: [karakter, önceki tuştan ms]; aynı ana
+ * düşenler (0 ms) art arda gönderilir. Damgalar kesin olduğundan bekleme 75 ms sınırına bağlı değildir (aralıkla())
+ */
+async function zamanli(cdp: Cdp, tuslar: [string, number][], gecikme = 0): Promise<void> {
+  const t0 = Date.now() + 20;
+  let o = 0;
+  const obekler: { an: number; tuslar: string[] }[] = [];
+  for (const [c, dt] of tuslar) {
+    o += dt;
+    if (dt === 0 && obekler.length) obekler[obekler.length - 1].tuslar.push(c);
+    else obekler.push({ an: t0 + o, tuslar: [c] });
+  }
+  for (const ob of obekler) {
+    const hedef = ob.an + gecikme;
+    const kalan = hedef - Date.now();
+    if (kalan > 2) await uyu(kalan - 1);
+    while (Date.now() < hedef) {
+      /* bekle */
+    }
+    const timestamp = ob.an / 1000;
+    const isler: Promise<unknown>[] = [];
+    for (const c of ob.tuslar) {
+      const d = tusTanimi(c);
+      isler.push(cdp.send("Input.dispatchKeyEvent", { type: d.text ? "keyDown" : "rawKeyDown", ...d, timestamp }));
+      isler.push(cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...d, text: undefined, unmodifiedText: undefined, timestamp }));
+    }
+    await Promise.all(isler);
+  }
+}
+
+/** Kodun planı: `akis` ms akış, `sonra`ıncı karakterden sonra `ms` takılma (sonra = uzunluk: Enter'dan önce), Enter */
+function planla(kod: string, akis: number, takilma: { sonra: number; ms: number } | null, son: "Enter" | null = "Enter"): [string, number][] {
+  const k = [...kod, ...(son ? [son] : [])];
+  return k.map((c, i) => [c, i === 0 ? 0 : takilma && takilma.sonra === i ? takilma.ms : akis] as [string, number]);
 }
 
 const sonuclar: { tur: string; ad: string; tamam: boolean; ayrinti: string }[] = [];
@@ -405,7 +456,7 @@ async function masaustu(tarayici: Tarayici, js: string, css: string | null): Pro
     return bekle(d.ara === EAN13 && g.length === 1 && g[0].ara === EAN13 && !tek(d.olay, "okut").length, ozet(d));
   });
 
-  await adim(T, "DataWedge 50 ms gecikme: okuyucu hızı değil, kod kutuya düşer (kurulumda en çok 30 ms)", async () => {
+  await adim(T, "DataWedge 50 ms gecikme: okuyucu hızı değil, kod kutuya düşer (kurulumda 0, en çok 20 ms)", async () => {
     await kur(p, "duz", "");
     await yaz(cdp, EAN13, 50, "Enter");
     await uyu(250);
@@ -759,6 +810,80 @@ async function masaustu(tarayici: Tarayici, js: string, css: string | null): Pro
     return bekle(d.fatura === "F-1" && tek(d.olay, "okut").length === 1, ozet(d));
   });
 
+  // ── Dördüncü tur (KP-47a): tek saatle sessizlik, tek takılmaya dayanıklı ortalama, sayı kutusunda dize okutması ──
+
+  const okutmaTam = (d: Durum, kod: string) => {
+    const o = tek(d.olay, "okut");
+    return d.adet === "1" && o.length === 1 && o[0].kod === kod && !tek(d.olay, "hata").length && !tek(d.olay, "gonder").length;
+  };
+
+  await p.evaluate(() => (window as unknown as { __sustur: (v: boolean) => void }).__sustur(false));
+  for (const gecikme of [20, 30]) {
+    for (const [ms, akis] of [
+      [75, 10],
+      [85, 0],
+    ] as const) {
+      for (const yer of ["ilk", "orta"] as const) {
+        for (const kod of ["965432", EAN13, "14006381333931"]) {
+          const sonra = yer === "ilk" ? 1 : Math.floor(kod.length / 2);
+          await adim(T, `giriş gecikmesi ${gecikme} ms: adet '1' odaktayken ${kod} ${yer} karakterden sonra ${ms}/${akis} ms takılmayla + Enter: kod tam, adet '1' kalır, form gönderilmez`, async () => {
+            await kur(p, "adet", "1");
+            await zamanli(cdp, planla(kod, akis, { sonra, ms }), gecikme);
+            await uyu(400);
+            const olculen = await gecikmeOlc(p);
+            const d = await durum(p);
+            return bekle(olculen >= gecikme - 1 && okutmaTam(d, kod), `gecikme ${olculen.toFixed(1)} ms ${ozet(d)}`);
+          });
+        }
+      }
+    }
+  }
+
+  for (const yer of ["ilk", "orta"] as const) {
+    for (const ms of [60, 75, 95]) {
+      for (const kod of ["965432", EAN13, "14006381333931"]) {
+        const sonra = yer === "ilk" ? 1 : Math.floor(kod.length / 2);
+        await adim(T, `20 ms akış, ${kod} ${yer} karakterden sonra tek ${ms} ms takılma + Enter: kod tam, adet '1' kalır, form gönderilmez`, async () => {
+          await kur(p, "adet", "1");
+          await zamanli(cdp, planla(kod, 20, { sonra, ms }));
+          await uyu(400);
+          const d = await durum(p);
+          return bekle(okutmaTam(d, kod), ozet(d));
+        });
+      }
+    }
+  }
+  await p.evaluate(() => (window as unknown as { __sustur: (v: boolean) => void }).__sustur(true));
+
+  await adim(T, "hızlı daktilo (40 ms) ortada tek 95 ms arayla: okutma değil, metin arama kutusunda, Enter formu gönderir", async () => {
+    await kur(p, "ara", "");
+    await zamanli(cdp, planla("965432", 40, { sonra: 3, ms: 95 }));
+    await uyu(300);
+    const d = await durum(p);
+    const g = tek(d.olay, "gonder");
+    return bekle(d.ara === "965432" && g.length === 1 && g[0].ara === "965432" && !tek(d.olay, "okut").length, ozet(d));
+  });
+
+  for (const kod of ["965432", "196385074", "14006381333931", "AB-123"]) {
+    await adim(T, `dize biçiminde adet kutusu (type=number) odaktayken ${kod} + Enter: okutma, adet '1' kalır, form gönderilmez`, async () => {
+      await kur(p, "adet", "1");
+      await dize(cdp, kod);
+      await uyu(250);
+      const d = await durum(p);
+      const o = tek(d.olay, "okut");
+      return bekle(d.adet === "1" && o.length === 1 && o[0].kod === kod && o[0].kaynak === "metin" && !tek(d.olay, "gonder").length, ozet(d));
+    });
+  }
+
+  await adim(T, "kısıt: dize biçiminde arama kutusuna 965432 (8, 12, 13 hane değil): kutuya yazılır, Enter formu gönderir", async () => {
+    await kur(p, "ara", "");
+    await dize(cdp, "965432");
+    await uyu(250);
+    const d = await durum(p);
+    const g = tek(d.olay, "gonder");
+    return bekle(d.ara === "965432" && g.length === 1 && !tek(d.olay, "okut").length, ozet(d));
+  });
+
   if (hatalar.length) sonuclar.push({ tur: T, ad: "konsolda hata yok", tamam: false, ayrinti: hatalar.join(" | ") });
   else sonuclar.push({ tur: T, ad: "konsolda hata yok", tamam: true, ayrinti: "" });
   await ctx.close();
@@ -829,6 +954,17 @@ async function android(tarayici: Tarayici, js: string, css: string | null): Prom
     await uyu(250);
     const d = await durum(p);
     return bekle(d.adet === "1" && tek(d.olay, "okut").length === 1 && !tek(d.olay, "gonder").length, ozet(d));
+  });
+
+  await adim(T, "adet kutusuna dokunduktan sonra dize biçiminde harfli kod (AB-123): okutma, adet değişmez, form gönderilmez", async () => {
+    await p.tap("#adet");
+    await uyu(100);
+    await p.evaluate(() => (window as unknown as { __olay: unknown[] }).__olay.splice(0));
+    await dize(cdp, "AB-123");
+    await uyu(250);
+    const d = await durum(p);
+    const o = tek(d.olay, "okut");
+    return bekle(d.adet === "1" && o.length === 1 && o[0].kod === "AB-123" && !tek(d.olay, "gonder").length, ozet(d));
   });
 
   await adim(T, "Bitir düğmesine dokununca Bitir çalışır, odak okutma kutusuna döner", async () => {
