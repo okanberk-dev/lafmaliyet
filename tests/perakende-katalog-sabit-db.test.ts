@@ -8,6 +8,9 @@
 // verisiz Kenya perakende şubesi Nairobi; saat 25 Kasım 2026 09:30'da donuk). Üstüne: üç şubenin kasa anahtarı, Marina'nın menü
 // kipi "panel" ve Tuzla'nınki "karma" (kalemler menü ucunda gitsin), asıl yönetici Ali.
 //
+// Sonra (KP-20 ile) Nairobi'nin kataloğu veri katmanıyla doldurulur (üç ürün, biri arşivde) ve aynı okumalar yeniden yapılır:
+// çıktı yine aynı dosyalarla bayt bayt aynıdır, Nairobi'nin profili ise kataloğu yüzünden kilitlenir.
+//
 // PERAKENDE_SABIT_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). İlk üretim ya da
 // bilinçli yenileme: PERAKENDE_SABIT_YAZ=1.
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/perakende-katalog-sabit-db.test.ts
@@ -64,6 +67,8 @@ describe("perakende kataloğu: kafenin bugünkü çıktısı sabit", { skip: !SE
   /** Yanıttan sonraya bırakılan işler (`after`): her istekten sonra koşulur */
   const afters: (() => unknown)[] = [];
   let ilk: Record<string, unknown>;
+  /** Nairobi'nin kataloğu doluyken aynı okumalar */
+  let dolu: Record<string, unknown>;
 
   /** İmzalı GET; yanıttan sonra `after` işleri koşulur */
   const iste = async (route: { GET: (r: NextRequest) => Promise<Response> }, yol: string, sube: string) => {
@@ -181,6 +186,15 @@ describe("perakende kataloğu: kafenin bugünkü çıktısı sabit", { skip: !SE
     menuRoute = await import("../src/app/api/panel/pos/menu/route");
     baglantiRoute = await import("../src/app/api/panel/pos/baglanti/route");
     ilk = await hepsi();
+    // Nairobi'nin perakende kataloğu (KP-20): veri katmanıyla, asıl yönetici Ali
+    const katalog = await import("../src/server/perakende/katalog");
+    const [ali] = await o.db.select().from(s.users).where(eq(s.users.id, o.users.admin));
+    const kisi = { id: ali.id, name: ali.name, role: ali.role, branchId: ali.branchId };
+    await katalog.urunOlustur(kisi, KENYA.id, { ad: "Duvet Cover Set", barkod: "8680000000013", sku: "MC-DCS-BEJ", grupKodu: "MC-DCS", nitelikler: [{ name: "Colour", value: "Beige" }], kategoriYolu: "Bedroom > Bed Linen", fiyat: 1_990_00, listeFiyati: 2_840_00, vergiKodu: "B", alisMaliyeti: 820_00 });
+    await katalog.urunOlustur(kisi, KENYA.id, { ad: "Duvet Cover Set", barkod: "8680000000020", sku: "MC-DCS-GRI", grupKodu: "MC-DCS", nitelikler: [{ name: "Colour", value: "Grey" }], kategoriYolu: "Bedroom > Bed Linen", fiyat: 1_990_00 });
+    const havlu = await katalog.urunOlustur(kisi, KENYA.id, { ad: "Bath Towel", sku: "MC-BT-01", fiyat: 890_00, satisBirimi: "adet" });
+    await katalog.urunArsivle(kisi, KENYA.id, havlu.urun.id, true);
+    dolu = await hepsi();
   });
 
   after(async () => {
@@ -201,4 +215,21 @@ describe("perakende kataloğu: kafenin bugünkü çıktısı sabit", { skip: !SE
   test("Tuzla ve Marina'nın kasasına giden menü ucu yanıtı bugünkü gibi", () => sabit("menu-ucu", ilk.menu));
   test("Tuzla ve Marina'nın bağlantı yanıtı bugünkü gibi", () => sabit("baglanti", ilk.baglanti));
   test("Tuzla ve Marina'nın şube profili düzenlemesi bugünkü gibi (kilit metinleri)", () => sabit("profil-kilidi", ilk.kilit));
+
+  test("Nairobi'nin kataloğu doluyken Tuzla ve Marina'nın ürün listesi, menü ucu, bağlantı yanıtı ve profil kilidi aynı", async () => {
+    assert.equal((await o.db.select().from(s.perakendeUrunler)).length, 3);
+    sabit("urun-listesi", dolu.urunler);
+    sabit("menu-ucu", dolu.menu);
+    sabit("baglanti", dolu.baglanti);
+    sabit("profil-kilidi", dolu.kilit);
+  });
+
+  test("Nairobi'nin kataloğu doluyken profili kilitli: iş türü, ülke ve para birimi değişmez", async () => {
+    const { updateBranch } = await import("../src/server/actions/branches");
+    const kilit = { ok: false, error: "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez" };
+    assert.deepEqual(await updateBranch({ id: KENYA.id, isTuru: "kafe" }), kilit);
+    assert.deepEqual(await updateBranch({ id: KENYA.id, ulke: "TR" }), kilit);
+    const [n] = await o.db.select().from(s.branches).where(eq(s.branches.id, KENYA.id));
+    assert.deepEqual([n.businessType, n.country, n.currency], ["perakende", "KE", "KES"]);
+  });
 });
