@@ -3179,7 +3179,9 @@ aynı adlı siteli ya da panelli kopyası). **Kasa hiçbir ürünü değiştirme
 ## Mağaza stok belgeleri: geliştirici sözleşmesi (KP-45, 11 Aralık 2026)
 
 Mağaza şubesinde stoğun defterini kasa tutar, sayım, mal kabul ve stok çıkışı panelde belge olarak yapılır ve kasa onaylı
-belgeyi alıp uygular; kasa ile sözleşme [MAGAZA-STOK-SOZLESME.md](MAGAZA-STOK-SOZLESME.md)'de.
+belgeyi alıp uygular; kasa ile sözleşme [MAGAZA-STOK-SOZLESME.md](MAGAZA-STOK-SOZLESME.md)'de. Panelin uçları (KP-46b): belge listesi, kasanın
+bildirimleri ve stok özeti `/api/panel/pos/stok/…` altında ([MAGAZA-STOK.md › Kasa uçları](MAGAZA-STOK.md#9-kasa-uçları-kp-46b));
+perakende şubede aşağıdaki "Kasadan mal girişi" uçları 409 `perakende_sube` döner.
 
 ## Kasadan mal girişi (ST1-4b)
 

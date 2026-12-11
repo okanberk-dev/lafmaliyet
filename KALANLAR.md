@@ -247,6 +247,17 @@ belgenin açılışından önceye düşmez (sözleşmenin iki kopyasına yazıld
 bağlı değil: yükleme yolu alt sınırı uygulamamalı); sonradan metreye çevrilen ürün ve 12.000'i aşan geç okutma sayımı kasaya göndermez; ürün başına toplam 1.000.000;
 `stok.say`/`stok.onay` satırları ROLLER.md'de ekran gelene dek yorumda (asistanın bilgi tabanı taban daldakiyle aynı).
 
+**KP-46b mağaza stok belgesinin kasa uçları (11 Ara):** panelde dal `stok-kasa-uclari`, `stok-belgesi-model`'in üstünde,
+`stok-belgesi` (KP-45 sözleşmesi) birleştirilerek (sürüm artmadı, ekran yok; göç 0131 yalnız ekleme: şubenin stok özeti
+tablosu; itilmedi, PR yok). Altı imzalı uç (`/api/panel/pos/stok/belgeler`, `belge/sonuc`, `belge/durum`, `belge/uygulandi`,
+`belge/olaylar`, `ozet`): şube imzanın şubesi, tekrar anahtarı her denetimden önce, tek işlem, işlem geçmişine "AsilPOS";
+liste sayfalı (1 MB, `devam`), başka kasanın çektiği belge görünmez, "Kasayı serbest bırak" uygulanmamış belgeleri bırakır.
+Bağlantı yanıtına `stok: { isaret, v }` yalnız perakende ve stoğu açık şubede; kafede sorgu yok, yanıt bayt bayt aynı (sorgu
+günlüğüyle altın test `tests/stok-kasa-sabit-db.test.ts`, dosyalar taban dalda üretildi). Kafenin "Kasadan mal girişi"
+uçları perakende şubeye 409 `perakende_sube`. Kasanın bildirdiği stok seviyesi saklanır; düşükse Bitir, tamamla ve onay
+uyarı döndürür (engellemez). Yeni zamanlayıcı ve itme yok. Sıradaki: KP-48a (telefonun okutma ucu), kasada KP-16b (bu
+uçları çağıran yan), KP-48, KP-49 (ekranlar; uyarıyı gösterir), KP-24 (özet ekranı); docs/MAGAZA-STOK.md §9.
+
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
 kasadan çıkan olarak girme ("Teslim ekle", Kime: Başka, bahşiş), kart slibi o kadar fazla ve nakit o kadar eksikse (ya da
