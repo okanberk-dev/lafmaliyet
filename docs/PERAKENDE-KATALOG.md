@@ -48,10 +48,13 @@ Göç `drizzle/0129_perakende_katalogu.sql` (yalnız ekleme: yeni tablo, dizinle
 | kim, ne zaman | `olusturan_id`, `guncelleyen_id`, `created_at`, `updated_at` | — | Kullanıcı silinirse boşalır |
 
 **Görünmeyen ve tam genişlikli karakter:** barkod, stok kodu ve grup kodunda görünmeyen karakter (sıfır genişlikli boşluk,
-yumuşak tire, yön işareti, NUL gibi denetim karakterleri) ve tam genişlikli ya da Latin olmayan harf ve rakam ("８６８…")
-reddedilir ("Barkodda görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden yazın"). Kopyalanan veride olur ve
-aynı görünen iki barkodu ayrı sayardı. Saklanan hâl kasanınkiyle aynı kalır (kasa bu değerleri hiç almaz); kasanın
-normalleştirmesi değişmedi. Ad, nitelik ve kategoride yalnız denetim karakteri reddedilir. Arama ve barkodla bulma metni
+yumuşak tire, yön işareti, NUL gibi denetim karakterleri, varyasyon seçici ve Hangul dolgu harfi gibi göz ardı edilebilir
+karakterler, braille boşluğu, birleştirici işaret, eşi olmayan vekil karakter) ve tam genişlikli ya da Latin olmayan harf ve
+rakam ("８６８…", Kiril "О") reddedilir ("Barkodda görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden
+yazın"). Barkod ayrıca yalnız yazdırılabilir ASCII alır (Code 128 ve EAN başka karakter taşımaz; Türkçe harf stok kodunda
+serbest). Kopyalanan veride olur ve aynı görünen iki barkodu ayrı sayardı. Saklanan hâl kasanınkiyle aynı kalır (kasa bu
+değerleri hiç almaz); kasanın normalleştirmesi değişmedi. Ad, nitelik ve kategoride yalnız denetim karakteri ve eşi olmayan
+vekil karakter reddedilir (emoji serbest). Arama ve barkodla bulma metni
 görünmeyen karakterlerden ayıklanır; sayfa numarası ve ürün kimliği sınır dışıysa (sonsuz, kesirli, çok büyük) ham veritabanı
 hatası yerine varsayılan sayfa ya da "Ürün bu şubenin kataloğunda yok" döner; denetim karakterli şube kimliği "Şube
 bulunamadı" alır.

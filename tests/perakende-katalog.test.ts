@@ -175,6 +175,21 @@ test("kodlarda görünmeyen karakter ve tam genişlikli harf ya da rakam reddedi
   assert.equal(ilk({ sku: "MC-A-01\u200b" }), "Stok kodunda (SKU) görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden yazın");
   assert.equal(ilk({ sku: "ＭＣ-A-01" }), "Stok kodunda (SKU) tam genişlikli ya da Latin olmayan karakter var: kodu Latin harf ve rakamla yazın");
   assert.equal(ilk({ grupKodu: "MC\u00adDCS" }), "Grup kodunda görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden yazın");
+  // Göz ardı edilebilir karakterler (varyasyon seçici, CGJ, Hangul dolgu harfi), braille boşluğu, birleştirici işaret ve eşi
+  // olmayan vekil karakter de görünmez sayılır: aynı görünen iki barkod ya da stok kodu açılmaz
+  for (const c of ["\ufe0f", "\u034f", "\u3164", "\u2800", "\u0301", "\ud800"]) {
+    assert.equal(ilk({ barkod: `8680000000013${c}` }), gorunmez, JSON.stringify(c));
+    assert.equal(ilk({ sku: `MC-DCS-BEJ-200${c}` }), "Stok kodunda (SKU) görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden yazın", JSON.stringify(c));
+  }
+  // Ayrık yazılmış Türkçe harf (C + birleştirici çengel) de reddedilir; klavyeden yazılan tek karakterli hali geçer
+  assert.equal(ilk({ sku: "C\u0327ARS\u0327AF" }), "Stok kodunda (SKU) görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden yazın");
+  // Latin olmayan harf (Kiril О, Yunan Ο) Latin O ile aynı görünür
+  assert.equal(ilk({ sku: "MC-\u041e-01" }), "Stok kodunda (SKU) tam genişlikli ya da Latin olmayan karakter var: kodu Latin harf ve rakamla yazın");
+  assert.equal(ilk({ grupKodu: "MC-\u039f" }), "Grup kodunda tam genişlikli ya da Latin olmayan karakter var: kodu Latin harf ve rakamla yazın");
+  // Barkod yalnız yazdırılabilir ASCII: Türkçe harf ve simge okutulamaz (stok kodunda serbest)
+  assert.equal(ilk({ barkod: "ÇARŞAF1" }), "Barkodda okutulamayan bir karakter var: barkod Türkçe harf ve simge almaz");
+  assert.equal(ilk({ barkod: "MC\u2212001" }), "Barkodda okutulamayan bir karakter var: barkod Türkçe harf ve simge almaz");
+  assert.equal(urunOlusturmaSemasi.parse({ ad: "Towel", fiyat: 100_00, barkod: "mc-001/a+b" }).barkod, "MC-001/A+B");
   // Boşluk türleri (sekme, bölünmez boşluk, BOM) bugünkü gibi atılır: kasanın barkodYaz'ı da atar
   for (const c of ["\t", "\u00a0", "\ufeff", " "]) assert.equal(urunOlusturmaSemasi.parse({ ad: "Towel", fiyat: 100_00, barkod: `868000${c}0000013` }).barkod, "8680000000013");
   // Kodda Türkçe harf ve işaret geçer (mağazanın kendi kodu)
@@ -185,6 +200,10 @@ test("kodlarda görünmeyen karakter ve tam genişlikli harf ya da rakam reddedi
   assert.equal(ilk({ nitelikler: [{ name: "Colour", value: "Be\u0000ige" }] }), "Nitelikte yazdırılamayan karakter var");
   assert.equal(ilk({ nitelikler: [{ name: "Col\u0000our", value: "Beige" }] }), "Nitelikte yazdırılamayan karakter var");
   assert.equal(ilk({ kategoriYolu: "Bedroom > Be\u0000d" }), "Kategori adında yazdırılamayan karakter var");
+  // Eşi olmayan vekil karakter serbest metinde de reddedilir (jsonb almaz); eşli vekil (emoji) ve varyasyon seçici serbest
+  assert.equal(ilk({ nitelikler: [{ name: "Colour", value: "Be\ud800" }] }), "Nitelikte yazdırılamayan karakter var");
+  assert.equal(ilk({ ad: "Towel \udc00" }), "Ürün adında yazdırılamayan karakter var");
+  assert.equal(urunOlusturmaSemasi.parse({ ad: "Towel ❤\ufe0f", fiyat: 100_00 }).ad, "Towel ❤\ufe0f");
   // Arama ve okutma metni görünmeyen karakterlerden ayıklanır (kopyalanan barkod da bulunur)
   assert.equal(aramaMetni(" 8680000000013\u200b\u0000 "), "8680000000013");
   assert.equal(aramaMetni("du\u00advet  cover"), "duvet cover");
@@ -229,7 +248,7 @@ test("tasarım notu asistanın bilgi tabanında yok (geliştirici belgesi); kull
 /** Dosyanın içe aktardığı modül yolları (import ... from, export ... from, yan etkili import, import(), require) */
 function iceAktarmalar(kaynak: string): string[] {
   const out: string[] = [];
-  const kalip = /\b(?:import|export)\s[^;'"]*?\bfrom\s*["']([^"']+)["']|\bimport\s*["']([^"']+)["']|\b(?:import|require)\s*\(\s*["']([^"']+)["']\s*\)/g;
+  const kalip = /\b(?:import|export)\s[^;'"`]*?\bfrom\s*["'`]([^"'`]+)["'`]|\bimport\s*["'`]([^"'`]+)["'`]|\b(?:import|require)\s*\(\s*["'`]([^"'`]+)["'`]\s*\)/g;
   for (const m of kaynak.matchAll(kalip)) out.push(m[1] ?? m[2] ?? m[3]);
   return out;
 }
@@ -256,6 +275,7 @@ test("sızıntı kapısının bulucusu: takma adlı, göreli ve dinamik içe akt
     ["src/server/branch-scope.ts", 'import { katalogListele } from "./perakende/katalog";'],
     ["src/server/menu/sale-items.ts", 'export { katalogListele } from "../perakende/katalog";'],
     ["src/app/api/panel/pos/menu/route.ts", 'const k = await import("../../../../../server/perakende/katalog");'],
+    ["src/server/menu/sale-items.ts", "const k = await import(`../perakende/katalog`);"],
     ["src/app/api/panel/pos/menu/route.ts", 'import {\n  katalogListele,\n} from "@/server/perakende/katalog";'],
     ["src/app/panel/urunler/page.tsx", 'import * as k from "@/server/perakende";'],
     ["scripts/x.ts", 'const k = require("../src/server/perakende/katalog");'],

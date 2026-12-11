@@ -92,25 +92,41 @@ export function metinYaz(s: string | null | undefined): string {
 }
 
 /**
- * Görünmeyen karakterler: denetim (Unicode Cc: NUL, sekme dışı denetimler) ve biçim karakterleri (Cf: sıfır genişlikli boşluk,
- * yumuşak tire, yön işaretleri). Tablodan ya da web sayfasından kopyalanan metinde olur; koda karışırsa aynı görünen iki barkod ya da
- * stok kodu ayrı sayılırdı, veritabanı da NUL'u almaz
+ * Görünmeyen karakterler: denetim (Unicode Cc: NUL, sekme dışı denetimler), biçim karakterleri (Cf: sıfır genişlikli boşluk,
+ * yumuşak tire, yön işaretleri), göz ardı edilebilir karakterler (varyasyon seçici, Hangul dolgu harfi, CGJ), eşi olmayan
+ * vekil karakter (Cs) ve braille boşluğu. Tablodan ya da web sayfasından kopyalanan metinde olur; koda karışırsa aynı görünen iki
+ * barkod ya da stok kodu ayrı sayılırdı, veritabanı da NUL'u almaz
  */
-const GORUNMEZ = /[\p{Cc}\p{Cf}]/u;
-/** Denetim karakteri (Cc): serbest metinde (ad, nitelik, kategori) yalnız bunlar reddedilir (Cf emojinin birleştiricisidir) */
-const DENETIM = /\p{Cc}/u;
-/** Tam genişlikli ve yarım genişlikli biçimler (U+FF00–U+FFEF: "８６８", "ＭＣ") ve Latin olmayan rakamlar ("٨٦٨") */
-const LATIN_DISI = /[\uFF00-\uFFEF]|(?![0-9])\p{Nd}/u;
+const GORUNMEZ = /[\p{Cc}\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}\u2800]/u;
+/**
+ * Kodda birleştirici işaret (Mn, Mc, Me: "0" + U+0301): harfin üstüne biner, ayrı karakter görünmez. Klavyeyle yazılan Türkçe
+ * harf (Ç, Ş, İ) tek karakterdir, buna takılmaz; ayrık yazılmış hali (C + U+0327) yeniden yazılınca geçer
+ */
+const BIRLESTIRICI = /\p{M}/u;
+/**
+ * Serbest metinde (ad, nitelik, kategori) reddedilen: denetim karakteri (Cc, NUL gibi) ve eşi olmayan vekil karakter (Cs;
+ * jsonb sütunu almaz, metin sütunu sessizce bozar). Cf ve varyasyon seçici emojinin parçasıdır, serbesttir
+ */
+const DENETIM = /[\p{Cc}\p{Cs}]/u;
+/**
+ * Tam genişlikli ve yarım genişlikli biçimler (U+FF00–U+FFEF: "８６８", "ＭＣ"), Latin olmayan rakamlar ("٨٦٨") ve Latin
+ * olmayan harfler (Kiril "О", Yunan "Ο": Latin "O" ile aynı görünür)
+ */
+const LATIN_DISI = /[\uFF00-\uFFEF]|(?![0-9])\p{Nd}|(?!\p{Script=Latin})\p{L}/u;
+/** Barkodun karakterleri: yazdırılabilir ASCII (Code 128 ve EAN yalnız bunları taşır; okuyucu başka karakter göndermez) */
+const BARKOD_KARAKTERI = /^[\x21-\x7E]*$/;
 
 /**
- * Barkodun, stok kodunun ve grup kodunun karakter hatası ya da null: görünmeyen karakter ya da tam genişlikli harf ve rakam.
- * Saklanan hal kasanınkiyle aynı kalır (kasanın `barkodYaz`'ı ve `urunKoduYaz`'ı bunları ayıklamaz): panel bu değerleri
- * reddeder, kasaya hiç gitmez. `ad` cümlenin öznesidir: "Barkodda", "Stok kodunda (SKU)", "Grup kodunda"
+ * Barkodun, stok kodunun ve grup kodunun karakter hatası ya da null: görünmeyen karakter, birleştirici işaret, tam genişlikli
+ * ya da Latin olmayan harf ve rakam; barkodda (`yalnizAscii`) ayrıca ASCII dışı karakter (Türkçe harf, simge). Saklanan hal
+ * kasanınkiyle aynı kalır (kasanın `barkodYaz`'ı ve `urunKoduYaz`'ı bunları ayıklamaz): panel bu değerleri reddeder, kasaya hiç
+ * gitmez. `ad` cümlenin öznesidir: "Barkodda", "Stok kodunda (SKU)", "Grup kodunda"
  */
-export function kodKarakterHatasi(v: string | null | undefined, ad: string): string | null {
+export function kodKarakterHatasi(v: string | null | undefined, ad: string, yalnizAscii = false): string | null {
   if (!v) return null;
-  if (GORUNMEZ.test(v)) return `${ad} görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden yazın`;
+  if (GORUNMEZ.test(v) || BIRLESTIRICI.test(v)) return `${ad} görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden yazın`;
   if (LATIN_DISI.test(v)) return `${ad} tam genişlikli ya da Latin olmayan karakter var: kodu Latin harf ve rakamla yazın`;
+  if (yalnizAscii && !BARKOD_KARAKTERI.test(v)) return `${ad} okutulamayan bir karakter var: barkod Türkçe harf ve simge almaz`;
   return null;
 }
 
@@ -311,12 +327,12 @@ export function gecerliVergiKodu(kod: string | null, ulke: string | null): strin
 const kodAlani = (yaz: (s: string) => string | null) => z.union([z.string(), z.null()]).transform((v) => (v == null ? null : yaz(v)));
 
 /** Barkodun, stok kodunun ve grup kodunun sınırı (normalleştirilmiş halde): uzunluk ve karakter (`kodKarakterHatasi`) */
-const kodSiniri = (ad: string, bulunma: string) =>
+const kodSiniri = (ad: string, bulunma: string, yalnizAscii = false) =>
   z.union([z.string(), z.null()]).superRefine((v, ctx) => {
     if (v == null) return;
     if (v.length > URUN_KODU_EN_COK) ctx.addIssue({ code: "custom", message: `${ad} en çok ${URUN_KODU_EN_COK} karakter` });
     else {
-      const hata = kodKarakterHatasi(v, bulunma);
+      const hata = kodKarakterHatasi(v, bulunma, yalnizAscii);
       if (hata) ctx.addIssue({ code: "custom", message: hata });
     }
   });
@@ -344,7 +360,7 @@ export const URUN_ALANLARI = {
         .max(URUN_ADI_EN_COK, { message: `Ürün adı en çok ${URUN_ADI_EN_COK} karakter` })
         .refine((v) => !denetimKarakteriVar(v), { message: "Ürün adında yazdırılamayan karakter var" }),
     ),
-  barkod: kodAlani(barkodYaz).pipe(kodSiniri("Barkod", "Barkodda")),
+  barkod: kodAlani(barkodYaz).pipe(kodSiniri("Barkod", "Barkodda", true)),
   sku: kodAlani(urunKoduYaz).pipe(kodSiniri("Stok kodu (SKU)", "Stok kodunda (SKU)")),
   grupKodu: kodAlani(urunKoduYaz).pipe(kodSiniri("Grup kodu", "Grup kodunda")),
   nitelikler: z

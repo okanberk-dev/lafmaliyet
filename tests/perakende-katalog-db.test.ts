@@ -421,6 +421,8 @@ describe("perakende kataloğu, veritabanında", { skip: !SERVER_URL && "PERAKEND
     await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Towel", grupKodu: "MC\u0000X", fiyat: 100_00 }), /^Grup kodunda görünmeyen/);
     await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Towel", kategoriYolu: "Bath > T\u0000", fiyat: 100_00 }), "Kategori adında yazdırılamayan karakter var");
     await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Towel", nitelikler: [{ name: "Colour", value: "Wh\u0000ite" }], fiyat: 100_00 }), "Nitelikte yazdırılamayan karakter var");
+    // Eşi olmayan vekil karakter jsonb'ye ham hata olarak düşmez, doğal cümle alır
+    await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Towel", nitelikler: [{ name: "Colour", value: "Be\ud800" }], fiyat: 100_00 }), "Nitelikte yazdırılamayan karakter var");
     await red(k.urunGuncelle(kisi.ana, "nairobi", urun.havlu, { ad: "Bath\u0000" }), "Ürün adında yazdırılamayan karakter var");
     await red(k.katalogListele(kisi.ana, "nairobi", { kategori: "Bedroom\u0000" }), "Kategori adında yazdırılamayan karakter var");
     // Arama ve barkodla bulma NUL'u atar
