@@ -1,0 +1,389 @@
+// Mağaza stok belgesi (KP-46a; docs/MAGAZA-STOK.md, sözleşme docs/MAGAZA-STOK-SOZLESME.md), veritabanısız:
+// - saf durum makinesi (src/lib/perakende/stok-belgesi.ts): her eylem × tür × durum geçişi açık tabloyla, sürümün değiştiği
+//   geçişler, eylemin yetkisi, okutmanın kabulü (açık belgede normal, bitirilmiş onaysız sayımda geç gelen, onaydan sonra red);
+// - olay anı (cihazın saat farkı düzelir), satır özeti (t* geri alınmamış en eski olay), şemalar;
+// - yetki: `stok.say` yönetici, müdür, personel; `stok.onay` yönetici ve müdür;
+// - sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyalar okur; kafenin okuyucuları, stok sayımı ekranı, Zayi,
+//   dışa aktarım ve muhasebe paketi okumaz; yedek tabloları tam alır;
+// - göç yalnız ekleme; şube profili kilidi öbür kilitlerden sonra; tasarım notu asistanın bilgi tabanında yok.
+// Çalıştırma: npx tsx --test tests/stok-belgesi.test.ts
+
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, posix } from "node:path";
+import { test } from "node:test";
+
+import { EXCLUDED_DOCS } from "../src/lib/assistant/knowledge-build";
+import { KNOWLEDGE } from "../src/lib/assistant/knowledge-data";
+import { TABLE_RULES } from "../src/lib/backup/format";
+import {
+  adetleSayilir,
+  BELGE_DURUMLARI,
+  BELGE_KAPALI,
+  BELGE_TURLERI,
+  belgeAcmaSemasi,
+  belgeSemaHatasi,
+  CIKIS_NEDENLERI,
+  EYLEMLER,
+  eylemYetkisi,
+  gecis,
+  ilkDurum,
+  kasayaGider,
+  nedenSemasi,
+  OLAY_TOPLU_EN_COK,
+  okutmaBarkodu,
+  okutmaGonderimiSemasi,
+  okutmaKabulu,
+  olayAni,
+  satirOzeti,
+  turunDurumlari,
+  type BelgeDurumu,
+  type BelgeEylemi,
+  type BelgeTuru,
+} from "../src/lib/perakende/stok-belgesi";
+import { can } from "../src/lib/roles";
+
+const read = (f: string) => readFileSync(f, "utf8");
+
+function kaynaklar(dir: string): string[] {
+  const out: string[] = [];
+  for (const ad of readdirSync(dir)) {
+    const p = join(dir, ad);
+    if (statSync(p).isDirectory()) out.push(...kaynaklar(p));
+    else if (/\.(ts|tsx|mts|mjs)$/.test(ad)) out.push(p);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Durum makinesi
+
+/** Beklenen geçişler (sözleşme › Durumlar): `eylem tür kaynak → hedef (sürüm)` */
+const BEKLENEN: Record<string, { hedef: BelgeDurumu; surum: boolean }> = {
+  "bitir sayim sayiliyor": { hedef: "kasada", surum: true },
+  "tamamla mal_kabul taslak": { hedef: "onaylandi", surum: true },
+  "tamamla cikis taslak": { hedef: "onaylandi", surum: true },
+  "devam sayim kasada": { hedef: "sayiliyor", surum: true },
+  "devam sayim incelemede": { hedef: "sayiliyor", surum: true },
+  "onayla sayim incelemede": { hedef: "onaylandi", surum: true },
+  "iptal sayim sayiliyor": { hedef: "iptal", surum: true },
+  "iptal sayim kasada": { hedef: "iptal", surum: true },
+  "iptal sayim incelemede": { hedef: "iptal", surum: true },
+  "iptal mal_kabul taslak": { hedef: "iptal", surum: true },
+  "iptal cikis taslak": { hedef: "iptal", surum: true },
+  "geri_cek sayim onaylandi": { hedef: "geri_cekildi", surum: true },
+  "geri_cek mal_kabul onaylandi": { hedef: "geri_cekildi", surum: true },
+  "geri_cek cikis onaylandi": { hedef: "geri_cekildi", surum: true },
+  "kasa_sonucu sayim kasada": { hedef: "incelemede", surum: false },
+  "kasa_yeniden sayim onaylandi": { hedef: "kasada", surum: true },
+  "kasa_uyguladi sayim onaylandi": { hedef: "uygulandi", surum: false },
+  "kasa_uyguladi sayim geri_cekildi": { hedef: "uygulandi", surum: false },
+  "kasa_uyguladi mal_kabul onaylandi": { hedef: "uygulandi", surum: false },
+  "kasa_uyguladi mal_kabul geri_cekildi": { hedef: "uygulandi", surum: false },
+  "kasa_uyguladi cikis onaylandi": { hedef: "uygulandi", surum: false },
+  "kasa_uyguladi cikis geri_cekildi": { hedef: "uygulandi", surum: false },
+};
+
+test("durum makinesi: her eylem × tür × durum açık tabloyla; tabloda olmayan her geçiş doğal cümleyle reddedilir", () => {
+  let izinli = 0;
+  for (const eylem of EYLEMLER) {
+    for (const tur of BELGE_TURLERI) {
+      for (const durum of turunDurumlari(tur)) {
+        const g = gecis(eylem, tur, durum);
+        const b = BEKLENEN[`${eylem} ${tur} ${durum}`];
+        if (b) {
+          assert.deepEqual(g, { ok: true, ...b }, `${eylem} ${tur} ${durum}`);
+          assert.ok(turunDurumlari(tur).includes(b.hedef), `${tur} ${b.hedef} türün durumu`);
+          izinli++;
+        } else {
+          assert.equal(g.ok, false, `${eylem} ${tur} ${durum} izinli olmamalı`);
+          if (!g.ok) {
+            assert.ok(g.hata.length >= 10, `${eylem} ${tur} ${durum}: ${g.hata}`);
+            assert.doesNotMatch(g.hata, /undefined|null|\b(sayim|mal_kabul|cikis|geri_cek|kasa_\w+)\b/, `${eylem} ${tur} ${durum}: ${g.hata}`);
+            assert.doesNotMatch(g.hata, /\.$/, "cümle noktasız");
+          }
+        }
+      }
+    }
+  }
+  assert.equal(izinli, Object.keys(BEKLENEN).length, "tablonun her satırı geçerli bir (tür, durum) çiftinde");
+});
+
+test("durum makinesi: doğal cümleler (onaydan sonra iptal yok, uygulanmış belge geri çekilmez, sayım Tamamla ile kapanmaz)", () => {
+  const hata = (e: BelgeEylemi, t: BelgeTuru, d: BelgeDurumu) => {
+    const g = gecis(e, t, d);
+    assert.equal(g.ok, false);
+    return g.ok ? "" : g.hata;
+  };
+  assert.equal(hata("iptal", "sayim", "onaylandi"), "Sayım onaylandı: iptal edilmez, kasada uygulanmadıysa geri çekin");
+  assert.equal(hata("geri_cek", "mal_kabul", "uygulandi"), "Mal kabul kasada uygulandı: geri çekilmez, düzeltmeyi yeni sayımla ya da stok çıkışıyla yapın");
+  assert.equal(hata("geri_cek", "sayim", "incelemede"), "Sayım henüz onaylanmadı: geri çekmek yerine iptal edin");
+  assert.equal(hata("onayla", "sayim", "kasada"), "Fark henüz kasada hesaplanıyor: kasanın sonucu gelince onaylayın");
+  assert.equal(hata("onayla", "sayim", "sayiliyor"), "Sayım henüz bitirilmedi: önce Bitir'e basın");
+  assert.equal(hata("bitir", "sayim", "kasada"), "Sayım zaten bitirildi: fark kasada hesaplanıyor");
+  assert.equal(hata("tamamla", "sayim", "sayiliyor"), "Sayım Tamamla ile değil, Bitir ile kasaya gider");
+  assert.equal(hata("bitir", "cikis", "taslak"), "Stok çıkışı belgesi sayım gibi bitirilmez: Tamamla ile kapanır");
+  assert.equal(hata("devam", "sayim", "onaylandi"), "Sayım onaylandı: saymaya devam edilemez");
+  assert.equal(hata("iptal", "sayim", "iptal"), "Sayım iptal edilmiş");
+});
+
+test("sürüm: kasanın işini başlatan ve kaldıran geçişte değişir; incelemede ve uygulandı geçişinde değişmez", () => {
+  for (const [k, v] of Object.entries(BEKLENEN)) {
+    const hedef = v.hedef;
+    assert.equal(v.surum, hedef !== "incelemede" && hedef !== "uygulandi", k);
+  }
+  assert.deepEqual(BELGE_DURUMLARI.filter(kasayaGider), ["kasada", "onaylandi"]);
+  assert.equal(ilkDurum("sayim"), "sayiliyor");
+  assert.equal(ilkDurum("mal_kabul"), "taslak");
+  assert.equal(ilkDurum("cikis"), "taslak");
+});
+
+test("eylemin yetkisi: sayan bitirir ve mal kabulü tamamlar; onay, devam, iptal, geri çekme ve çıkışın tamamlanması yetkilide", () => {
+  assert.equal(eylemYetkisi("bitir", "sayim"), "stok.say");
+  assert.equal(eylemYetkisi("tamamla", "mal_kabul"), "stok.say");
+  assert.equal(eylemYetkisi("tamamla", "cikis"), "stok.onay");
+  for (const e of ["devam", "onayla", "iptal", "geri_cek"] as const) for (const t of BELGE_TURLERI) assert.equal(eylemYetkisi(e, t), "stok.onay", `${e} ${t}`);
+  for (const e of ["kasa_sonucu", "kasa_yeniden", "kasa_uyguladi"] as const) assert.equal(eylemYetkisi(e, "sayim"), null);
+});
+
+test("okutmanın kabulü: açık belgede normal; bitirilmiş onaysız sayımda geç gelen; onaydan sonra red", () => {
+  assert.deepEqual(okutmaKabulu("sayiliyor"), { kabul: "normal" });
+  assert.deepEqual(okutmaKabulu("taslak"), { kabul: "normal" });
+  assert.deepEqual(okutmaKabulu("kasada"), { kabul: "gec", hedef: "kasada" });
+  assert.deepEqual(okutmaKabulu("incelemede"), { kabul: "gec", hedef: "kasada" });
+  for (const d of ["onaylandi", "uygulandi", "iptal", "geri_cekildi"] as const) assert.deepEqual(okutmaKabulu(d), { kabul: "red", hata: BELGE_KAPALI }, d);
+});
+
+// ---------------------------------------------------------------- Saat ve satır özeti
+
+test("olayın anı: cihazın saat farkı düzelir, varıştan sonraya düşmez", () => {
+  const varis = new Date("2026-12-11T10:00:00Z");
+  // Cihaz 5 dakika geri: gönderim 09:55, olay 09:50 → panelde 09:55
+  assert.equal(olayAni(new Date("2026-12-11T09:50:00Z"), new Date("2026-12-11T09:55:00Z"), varis).toISOString(), "2026-12-11T09:55:00.000Z");
+  // Cihaz ileride ve olay gönderimden sonra (bozuk saat): varış
+  assert.equal(olayAni(new Date("2026-12-11T10:30:00Z"), new Date("2026-12-11T10:00:00Z"), varis).toISOString(), varis.toISOString());
+});
+
+test("satır özeti: ürün başına toplam; t* geri alınmamış en eski olay (geri alınan ve geri alan girmez); bilinmeyen barkod girmez", () => {
+  const z = (dk: number) => new Date(Date.UTC(2026, 11, 11, 9, dk));
+  const ozet = satirOzeti([
+    { id: "a", urunId: 7, adet: 1, zaman: z(1), geriAlinan: null },
+    { id: "b", urunId: 7, adet: 3, zaman: z(5), geriAlinan: null },
+    { id: "c", urunId: 7, adet: -1, zaman: z(9), geriAlinan: "a" },
+    { id: "d", urunId: 3, adet: 2, zaman: z(2), geriAlinan: null },
+    { id: "e", urunId: 3, adet: -2, zaman: z(3), geriAlinan: "d" },
+    { id: "f", urunId: null, adet: 4, zaman: z(4), geriAlinan: null },
+    { id: "g", urunId: 9, adet: 2, zaman: z(6), geriAlinan: null },
+  ]);
+  assert.deepEqual(ozet, [
+    { urunId: 7, sayilan: 3, ilkOkutma: z(5), sonOkutma: z(5) },
+    { urunId: 9, sayilan: 2, ilkOkutma: z(6), sonOkutma: z(6) },
+  ]);
+});
+
+// ---------------------------------------------------------------- Şemalar
+
+const hataOf = (r: { success: boolean; error?: unknown }) => (r.success ? null : belgeSemaHatasi(r.error as never));
+
+test("belge açma şeması: sayımın kapsamı, bölümün kategorisi, mal kabulün kaynağı, çıkışın nedeni", () => {
+  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "sayim", kapsam: "tam" }), { tur: "sayim", kapsam: "tam", not: null });
+  // Bölümün kategori yolları katalogdaki gibi yazılır, tekrar düşer
+  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "sayim", kapsam: "bolum", kategoriler: [" Bedroom >  Bed Linen ", "Bedroom > Bed Linen", "Kitchen"] }), { tur: "sayim", kapsam: "bolum", kategoriler: ["Bedroom > Bed Linen", "Kitchen"], not: null });
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "sayim", kapsam: "bolum" })), "Bölüm sayımı için en az bir kategori seçin");
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "sayim", kapsam: "tam", kategoriler: ["A"] })), "Tam sayımda kategori seçilmez");
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "sayim", kapsam: "bolum", kategoriler: ["A"], acilis: true })), "Açılış sayımı tam sayımdır");
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "sayim", kapsam: "tam", beklenen: 3 })), "Tanınmayan alan: beklenen");
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "mal_kabul", kaynakTur: "ithalat" })), "İthalat beyanının numarasını yazın");
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "mal_kabul", kaynakTur: "tedarikci" })), "Tedarikçi faturasının numarasını yazın");
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "mal_kabul", kaynakTur: "duzeltme" })), "Düzeltmenin nedenini nota yazın");
+  assert.deepEqual(belgeAcmaSemasi.parse({ tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: " INV-12 ", tedarikciAdi: "Acme" }), { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "INV-12", tedarikciAdi: "Acme", not: null });
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "cikis", neden: "numune" })), "Stok çıkışının nedenini seçin");
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "cikis", neden: "diger" })), "Çıkışın nedenini nota yazın");
+  assert.deepEqual([...CIKIS_NEDENLERI], ["hasar", "kayip", "tedarikciye_iade", "ic_kullanim", "diger"]);
+  assert.equal(hataOf(belgeAcmaSemasi.safeParse({ tur: "zayi" })), "Belge türünü seçin: sayım, mal kabul ya da stok çıkışı");
+  assert.equal(hataOf(nedenSemasi.safeParse("  a ")), "Nedenini yazın (en az 3 karakter)");
+  assert.equal(nedenSemasi.parse("  Yanlış şube  "), "Yanlış şube");
+});
+
+const UUID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+
+test("okutma şeması: kimlik uuid, barkod ya da ürün zorunlu, adet sıfır değil, eksi yalnız geri almada, en çok 200, aynı kimlik iki kez yok", () => {
+  const g = (olaylar: unknown[]) => okutmaGonderimiSemasi.safeParse({ cihaz: "telefon-abc123", gonderim: "2026-12-11T10:00:00Z", olaylar });
+  const o = (x: Record<string, unknown> = {}) => ({ id: UUID(1), barkod: " 0123 4567 ", adet: 1, zaman: "2026-12-11T09:59:00+03:00", ...x });
+  const ok = g([o()]);
+  assert.ok(ok.success);
+  if (ok.success) {
+    assert.equal(ok.data.olaylar[0].barkod, "0123 4567");
+    assert.equal(ok.data.olaylar[0].zaman.toISOString(), "2026-12-11T06:59:00.000Z");
+    assert.equal(ok.data.cihazAdi, null);
+  }
+  assert.equal(okutmaBarkodu(" 0123 4567 "), "01234567");
+  assert.equal(hataOf(g([o({ id: "x" })])), "Okutmanın kimliği geçersiz");
+  assert.equal(hataOf(g([o({ barkod: null })])), "Okutmada barkod ya da ürün yok");
+  assert.equal(hataOf(g([o({ adet: 0 })])), "Adet sıfır olamaz");
+  assert.equal(hataOf(g([o({ adet: 1.5 })])), "Adet tam sayı olmalı");
+  assert.equal(hataOf(g([o({ adet: -1 })])), "Eksi adet yalnız geri almada olur");
+  assert.equal(hataOf(g([o({ geriAlinan: UUID(1), adet: -1 })])), "Okutma kendisini geri alamaz");
+  assert.equal(hataOf(g([o({ beklenen: 3 })])), "Tanınmayan alan: beklenen");
+  assert.equal(hataOf(g([o(), o()])), "Aynı okutma gönderimde iki kez var");
+  assert.equal(hataOf(g([])), "Gönderilecek okutma yok");
+  assert.equal(hataOf(g(Array.from({ length: OLAY_TOPLU_EN_COK + 1 }, (_, i) => o({ id: UUID(i + 1) })))), `Bir gönderimde en çok ${OLAY_TOPLU_EN_COK} okutma`);
+  assert.equal(hataOf(okutmaGonderimiSemasi.safeParse({ cihaz: "kısa", gonderim: "2026-12-11T10:00:00Z", olaylar: [o()] })), "Cihazın kimliği geçersiz");
+  assert.ok(okutmaGonderimiSemasi.safeParse({ cihaz: "kasa:KASA-0001-abcd", gonderim: "2026-12-11T10:00:00Z", olaylar: [o()] }).success);
+});
+
+test("kesirli birim belgeye girmez: metre ve kilo adetle sayılmaz", () => {
+  for (const b of ["adet", "cift", "takim", "paket", null]) assert.equal(adetleSayilir(b), true, String(b));
+  for (const b of ["metre", "kg"]) assert.equal(adetleSayilir(b), false, b);
+});
+
+// ---------------------------------------------------------------- Yetki
+
+test("yetki: stok.say yönetici, müdür, personel; stok.onay yönetici ve müdür; muhasebeci hiçbiri; ROLLER.md'de yazılı", () => {
+  for (const r of ["admin", "manager", "staff"] as const) assert.equal(can(r, "stok.say"), true, r);
+  assert.equal(can("accountant", "stok.say"), false);
+  for (const r of ["admin", "manager"] as const) assert.equal(can(r, "stok.onay"), true, r);
+  for (const r of ["staff", "accountant"] as const) assert.equal(can(r, "stok.onay"), false, r);
+  const roller = read("docs/ROLLER.md");
+  assert.match(roller, /\| `stok\.say` \|/);
+  assert.match(roller, /\| `stok\.onay` \|/);
+  // Sunucu eylemleri yalnız bu iki yetenekle kapılanır; şubesiz personel ve kör sayım veri katmanında
+  const eylem = read("src/server/actions/stok-belgesi.ts");
+  const kapilar = [...eylem.matchAll(/requireCan\("([\w.]+)"\)/g)].map((m) => m[1]);
+  assert.ok(kapilar.length >= 11);
+  assert.deepEqual([...new Set(kapilar)].sort(), ["stok.onay", "stok.say"]);
+  assert.doesNotMatch(eylem, /\.partial\(/);
+  const veri = read("src/server/perakende/stok-belgesi.ts");
+  assert.match(veri, /if \(!isAdmin\(kisi\.role\) && !kisi\.branchId\) throw new UserError\(STOK_SUBESIZ\);/);
+  assert.match(veri, /if \(yetkili\) Object\.assign\(satir, \{ sayilmadi: x\.sayilmadi, beklenen: x\.beklenen, fark: x\.fark, hareketGordu: x\.hareketGordu \}\);/);
+});
+
+// ---------------------------------------------------------------- Sızıntı kapısı
+
+function iceAktarmalar(kaynak: string): string[] {
+  const out: string[] = [];
+  const kalip = /\b(?:import|export)\s[^;'"`]*?\bfrom\s*["'`]([^"'`]+)["'`]|\bimport\s*["'`]([^"'`]+)["'`]|\b(?:import|require)\s*\(\s*["'`]([^"'`]+)["'`]\s*\)/g;
+  for (const m of kaynak.matchAll(kalip)) out.push(m[1] ?? m[2] ?? m[3]);
+  return out;
+}
+
+function yolCoz(dosya: string, yol: string): string | null {
+  if (yol.startsWith("@/")) return posix.join("src", yol.slice(2));
+  if (yol.startsWith("./") || yol.startsWith("../")) return posix.join(dirname(dosya).split("\\").join("/"), yol);
+  return null;
+}
+
+/** Dosya stok belgesinin tablolarını adıyla anar ya da veri katmanını (ya da eylemlerini) içe aktarır */
+function belgeyeDokunur(dosya: string, kaynak: string): boolean {
+  if (/magazaStok(Belgeleri|Okutmalari|BelgeSatirlari)|magaza_stok_/.test(kaynak)) return true;
+  return iceAktarmalar(kaynak).some((y) => {
+    const c = yolCoz(dosya, y);
+    return c !== null && (c === "src/server/perakende/stok-belgesi" || c === "src/server/actions/stok-belgesi");
+  });
+}
+
+test("sızıntı kapısının bulucusu: takma adlı, göreli ve dinamik içe aktarmayı yakalar; saf kurallar serbest", () => {
+  const evet: [string, string][] = [
+    ["src/app/panel/sayim/page.tsx", 'import { belgeGetir } from "@/server/perakende/stok-belgesi";'],
+    ["src/server/stock/x.ts", 'import { belgeGetir } from "../perakende/stok-belgesi";'],
+    ["src/server/stock/x.ts", 'const m = await import("../perakende/stok-belgesi");'],
+    ["src/app/panel/x/page.tsx", 'import { stokBelgesiniGetir } from "@/server/actions/stok-belgesi";'],
+    ["src/server/data/x.ts", "db.select().from(s.magazaStokOkutmalari)"],
+    ["scripts/x.ts", "select * from magaza_stok_belgeleri"],
+  ];
+  for (const [f, k] of evet) assert.equal(belgeyeDokunur(f, k), true, `${f}: ${k}`);
+  const hayir: [string, string][] = [
+    ["src/app/panel/x/page.tsx", 'import { gecis } from "@/lib/perakende/stok-belgesi";'],
+    ["src/server/stock/x.ts", "// veri katmanı src/server/perakende/stok-belgesi.ts'te"],
+  ];
+  for (const [f, k] of hayir) assert.equal(belgeyeDokunur(f, k), false, `${f}: ${k}`);
+});
+
+test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyalar okur; kafenin okuyucuları, stok sayımı ve Zayi okumaz", () => {
+  const IZINLI = new Set([
+    // Şemanın tanımı
+    "src/server/db/schema.ts",
+    // Veri katmanı (tek yazan ve okuyan) ve onun sunucu eylemleri
+    "src/server/perakende/stok-belgesi.ts",
+    "src/server/actions/stok-belgesi.ts",
+    // Şube profili kilidi (yalnız "belge var mı")
+    "src/server/actions/branches.ts",
+    // Şube silme engeli (yalnız sayı)
+    "src/server/branches.ts",
+  ]);
+  const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
+  const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
+  assert.deepEqual(bulunan.filter((f) => !IZINLI.has(f)).sort(), [], "izinli olmayan dosya stok belgesini okuyor");
+  assert.deepEqual([...IZINLI].filter((f) => !bulunan.includes(f)), [], "izinli liste eskidi");
+  // Kafenin okuyucuları açıkça: menü, bağlantı, Ürünler, Satışlar, stok sayımı ekranı, Zayi, dışa aktarım, muhasebe paketi
+  const KAFE_OKUYUCULARI = [
+    "src/app/panel/urunler/page.tsx",
+    "src/app/panel/satislar/page.tsx",
+    "src/app/panel/sayim/page.tsx",
+    "src/app/panel/sayim/actions.ts",
+    "src/app/api/panel/pos/menu/route.ts",
+    "src/app/api/panel/pos/baglanti/route.ts",
+    "src/app/api/export/route.ts",
+    "src/server/asilpos/menu.ts",
+    "src/server/muhasebe/paket.ts",
+    "src/components/panel/nav.ts",
+  ];
+  for (const f of KAFE_OKUYUCULARI) assert.equal(dokunur(f), false, f);
+  for (const dir of ["src/server/mcp", "src/lib/mcp", "src/server/assistant-reads", "src/server/assistant-ops", "src/lib/assistant", "src/server/data", "src/server/menu", "src/server/prices", "src/server/waste", "src/lib/stok-defteri", "src/app/panel/sayim"]) {
+    for (const f of kaynaklar(dir)) assert.equal(dokunur(f), false, f);
+  }
+  // Panelin kafeye özgü stok sayımı ve hammadde stoğu (sayım, stok girişi, stok defteri) okumaz
+  for (const f of ["src/server/actions/stock.ts", "src/server/actions/stok-girisi.ts", "src/server/actions/stok-defteri.ts", "src/server/actions/ingredients.ts", "src/server/stok-girisi.ts", "src/server/stok-defteri-muhur.ts", "src/server/stok-defteri-muhurlu.ts", "src/app/api/export/workbook.ts"]) {
+    assert.equal(dokunur(f), false, f);
+  }
+  // Zayi ekranı ve eylemleri (kafenin stok sayımıyla birlikte) değişmez
+  for (const f of kaynaklar("src").filter((x) => /zayi|waste/i.test(x))) assert.equal(dokunur(f), false, f);
+  // Saf kurallar istemciye de gider: sunucuya, veritabanına ve tabloya bağlı değil
+  assert.doesNotMatch(read("src/lib/perakende/stok-belgesi.ts"), /server-only|@\/server\/|drizzle-orm/);
+});
+
+test("yedek: üç tablo tam yedeğe girer (kural yok); dışa aktarım ve muhasebe paketi tablo adı saymaz", () => {
+  for (const t of ["magaza_stok_belgeleri", "magaza_stok_okutmalari", "magaza_stok_belge_satirlari"]) assert.equal(TABLE_RULES[t], undefined, t);
+  for (const f of ["src/app/api/export/route.ts", "src/server/muhasebe/paket.ts"]) assert.doesNotMatch(read(f), /magaza_stok|magazaStok/, f);
+});
+
+// ---------------------------------------------------------------- Göç ve kilit
+
+test("göç 0130 yalnız ekleme: üç yeni tablo, kısıtlar ve dizinler; kafe tablolarına dokunmaz; şubede tek açık sayım", () => {
+  const dosya = readdirSync("drizzle").find((f) => /^0130_magaza_stok_belgesi\.sql$/.test(f));
+  assert.ok(dosya, "göç yok");
+  const sql = read(join("drizzle", dosya));
+  const ifadeler = sql
+    .split("--> statement-breakpoint")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  for (const x of ifadeler) {
+    assert.match(x, /^(CREATE TABLE "magaza_stok_\w+"|ALTER TABLE "magaza_stok_\w+" ADD CONSTRAINT|CREATE (UNIQUE )?INDEX "magaza_stok_\w+" ON "magaza_stok_\w+")/, x.slice(0, 80));
+    assert.doesNotMatch(x.replace(/ON (DELETE|UPDATE) (restrict|set null|no action|cascade)/g, ""), /\b(DROP|RENAME|UPDATE|DELETE|ALTER COLUMN)\b/, x.slice(0, 80));
+  }
+  const hedefler = [...new Set([...sql.matchAll(/REFERENCES "public"\."(\w+)"/g)].map((m) => m[1]))].sort();
+  assert.deepEqual(hedefler, ["branches", "magaza_stok_belgeleri", "perakende_urunler", "users"]);
+  // Şube ve ürün silinmez (restrict); kişi silinirse iz kalır (set null)
+  assert.match(sql, /FOREIGN KEY \("branch_id"\) REFERENCES "public"\."branches"\("id"\) ON DELETE restrict/);
+  assert.match(sql, /"magaza_stok_okutmalari_urun_id_perakende_urunler_id_fk" FOREIGN KEY \("urun_id"\) REFERENCES "public"\."perakende_urunler"\("id"\) ON DELETE restrict/);
+  assert.match(sql, /"magaza_stok_belge_satirlari_urun_id_perakende_urunler_id_fk" FOREIGN KEY \("urun_id"\) REFERENCES "public"\."perakende_urunler"\("id"\) ON DELETE restrict/);
+  assert.match(sql, /CREATE UNIQUE INDEX "magaza_stok_belgeleri_acik_sayim_uq" ON "magaza_stok_belgeleri" USING btree \("branch_id"\) WHERE tur = 'sayim' and durum in \('sayiliyor', 'kasada', 'incelemede', 'onaylandi'\);/);
+  // Olayın kimliği birincil anahtar (iki kez gelen olay bir kez yazılır)
+  assert.match(sql, /"id" uuid PRIMARY KEY NOT NULL/);
+});
+
+test("şube profili kilidi stok belgesini kataloğun kilidinden sonra sorar; işlemin içinde yeniden; silme engeli sayar", () => {
+  const src = read("src/server/actions/branches.ts");
+  const katalog = src.indexOf("if (katalogKilidi && (await katalogSatiriVar(mevcut.id, db))) throw new UserError(KATALOG_KILIDI);");
+  const stok = src.indexOf("if (katalogKilidi && (await stokBelgesiVar(mevcut.id, db))) throw new UserError(STOK_BELGESI_KILIDI);");
+  assert.ok(katalog > 0 && stok > katalog, "stok belgesi kilidi kataloğun kilidinden sonra");
+  assert.match(src, /if \(await stokBelgesiVar\(d\.id, tx\)\) throw new UserError\(STOK_BELGESI_KILIDI\);/);
+  assert.match(src, /const STOK_BELGESI_KILIDI = "Şubede mağaza stok belgesi var: ülke, para birimi ve iş türü değişmez";/);
+  const sayim = read("src/server/branches.ts");
+  assert.ok(sayim.slice(sayim.indexOf("export async function branchUsageCount")).includes("s.magazaStokBelgeleri,"));
+});
+
+test("tasarım notu asistanın bilgi tabanında yok (geliştirici belgesi)", () => {
+  assert.ok((EXCLUDED_DOCS as readonly string[]).includes("MAGAZA-STOK.md"));
+  assert.deepEqual(KNOWLEDGE.filter((x) => x.doc === "MAGAZA-STOK.md").map((x) => x.title), []);
+  assert.match(read("docs/MAGAZA-STOK.md"), /KP-46a/);
+});

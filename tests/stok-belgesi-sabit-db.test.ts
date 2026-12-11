@@ -9,7 +9,9 @@
 // Kenya perakende şubesi Nairobi; saat 25 Kasım 2026 09:30'da donuk; üç şubenin kasa anahtarı, Marina'nın menü kipi "panel",
 // Tuzla'nınki "karma"). Üstüne: Nairobi'nin stok özelliği açık (mağaza stoğu bu şubede çalışır).
 //
-// Dosyalar stok belgesi yokken (taban dalda) üretildi; sonraki PR'lar onları DEĞİŞTİRMEDEN geçer.
+// Dosyalar stok belgesi yokken (taban dalda) üretildi; sonraki PR'lar onları DEĞİŞTİRMEDEN geçer. İkinci aşama: Nairobi'ye
+// katalog, sayım (okutma, bilinmeyen barkod, geç okutma, kasanın sonucu, onay), mal kabul ve stok çıkışı yazıldıktan sonra
+// aynı okumalar AYNI dosyalarla karşılaştırılır.
 //
 // STOK_BELGESI_SABIT_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). İlk üretim ya da
 // bilinçli yenileme: STOK_BELGESI_SABIT_YAZ=1 (yalnız bu testin dosyaları; KP-20'ninkiler burada yazılmaz).
@@ -70,6 +72,7 @@ describe("stok belgesi: kafenin bugünkü çıktısı sabit", { skip: !SERVER_UR
   /** Yanıttan sonraya bırakılan işler (`after`): her istekten sonra koşulur */
   const afters: (() => unknown)[] = [];
   let ilk: Record<string, unknown>;
+  let dolu: Record<string, unknown>;
 
   /** İmzalı GET; yanıttan sonra `after` işleri koşulur */
   const iste = async (route: { GET: (r: NextRequest) => Promise<Response> }, yol: string, sube: string) => {
@@ -270,6 +273,33 @@ describe("stok belgesi: kafenin bugünkü çıktısı sabit", { skip: !SERVER_UR
     menuRoute = await import("../src/app/api/panel/pos/menu/route");
     baglantiRoute = await import("../src/app/api/panel/pos/baglanti/route");
     ilk = await hepsi();
+    // İkinci aşama: Nairobi'nin kataloğu, sayımı (okutma, bilinmeyen barkod, geç okutma, kasanın sonucu, onay), tamamlanmış
+    // mal kabulü ve açık stok çıkışı; veri katmanının kendisiyle (asıl yönetici Ali, Nairobi'nin müdürü yok: yönetici yazar)
+    const katalog = await import("../src/server/perakende/katalog");
+    const belge = await import("../src/server/perakende/stok-belgesi");
+    const [ali] = await o.db.select().from(s.users).where(eq(s.users.id, o.users.admin));
+    const kisi = { id: ali.id, name: ali.name, role: ali.role, branchId: ali.branchId };
+    const bej = (await katalog.urunOlustur(kisi, KENYA.id, { ad: "Duvet Cover Set", barkod: "8680000000013", kategoriYolu: "Bedroom > Bed Linen", fiyat: 1_990_00 })).urun.id;
+    const gri = (await katalog.urunOlustur(kisi, KENYA.id, { ad: "Duvet Cover Set Grey", barkod: "8680000000020", kategoriYolu: "Bedroom > Bed Linen", fiyat: 1_990_00 })).urun.id;
+    let n = 0;
+    const uuid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
+    const simdi = () => new Date().toISOString();
+    const gonder = (id: number, olaylar: { barkod: string; adet?: number }[]) =>
+      belge.okutmalariYaz(kisi, id, { cihaz: "telefon-sabit-01", cihazAdi: "Zebra", gonderim: simdi(), olaylar: olaylar.map((x) => ({ id: uuid(), barkod: x.barkod, adet: x.adet ?? 1, zaman: simdi() })) }, o.db);
+    const sayim = await belge.belgeAc(kisi, KENYA.id, { tur: "sayim", kapsam: "tam" }, o.db);
+    await gonder(sayim.id, [{ barkod: "8680000000013" }, { barkod: "8680000000013" }, { barkod: "8680000000020", adet: 4 }, { barkod: "0000000000017" }]);
+    const bit = await belge.sayimiBitir(kisi, sayim.id, o.db);
+    await gonder(sayim.id, [{ barkod: "8680000000020" }]);
+    const bel = (await o.db.select().from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, sayim.id)))[0];
+    assert.ok(bel.surum > bit.surum, "geç okutma sürümü artırdı");
+    await belge.kasaSonucuYaz(KENYA.id, { belge: sayim.id, surum: bel.surum, kasa: "KASA-SABIT-nairobi", egitim: false, satirlar: [[bej, 3, -1, 0], [gri, 5, 0, 0]], sayilmayanlar: [], kasadaYok: [], disarida: 0 }, o.db);
+    await belge.sayimiOnayla(kisi, sayim.id, { sayilmayanlar: "degistirme" }, o.db);
+    const mk = await belge.belgeAc(kisi, KENYA.id, { tur: "mal_kabul", kaynakTur: "ithalat", kaynakNo: "C-2026-118" }, o.db);
+    await gonder(mk.id, [{ barkod: "8680000000013", adet: 12 }]);
+    await belge.belgeyiTamamla(kisi, mk.id, o.db);
+    const ck = await belge.belgeAc(kisi, KENYA.id, { tur: "cikis", neden: "hasar" }, o.db);
+    await gonder(ck.id, [{ barkod: "8680000000020" }]);
+    dolu = await hepsi();
   });
 
   after(async () => {
@@ -291,6 +321,23 @@ describe("stok belgesi: kafenin bugünkü çıktısı sabit", { skip: !SERVER_UR
   });
   test("Tuzla, Marina ve Tümü'nün menü ağacı (kenar çubuğu, palet, alt menü, sekmeler; üç rol) bugünkü gibi", () => sabit("menu-agaci", ilk.menuAgaci));
   test("Tuzla ve Marina'nın kafe stok sayımı ekranının verisi ve şube şube sayım ilerlemesi bugünkü gibi", () => sabit("stok-sayimi", ilk.stokSayimi));
-  // İkinci aşama (Nairobi'ye stok belgesi ve okutma yazıldıktan sonra aynı okumalar) stok belgesinin kendisiyle gelir
-  void karsilastir;
+
+  test("Nairobi'de stok belgeleri ve okutmalar yazılıyken Tuzla, Marina ve Tümü'nün bütün okumaları aynı dosyalarla aynı", async () => {
+    assert.equal((await o.db.select().from(s.magazaStokBelgeleri)).length, 3);
+    assert.equal((await o.db.select().from(s.magazaStokOkutmalari)).length, 7);
+    assert.ok((await o.db.select().from(s.magazaStokBelgeSatirlari)).length >= 3);
+    karsilastir(dolu);
+  });
+
+  test("Nairobi'de stok belgesi varken profili kilitli (kataloğun kilidi önce); Tuzla ve Marina'nın kilit metinleri aynı", async () => {
+    const dal = await import("../src/server/auth/dal");
+    const { updateBranch } = await import("../src/server/actions/branches");
+    await girisYap(o, o.users.admin, ALL_BRANCHES);
+    const [ali] = await o.db.select().from(s.users).where(eq(s.users.id, o.users.admin));
+    await dal.startYonetimSession(ali);
+    const kilit = { ok: false, error: "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez" };
+    assert.deepEqual(await updateBranch({ id: KENYA.id, isTuru: "kafe" }), kilit);
+    const [n] = await o.db.select().from(s.branches).where(eq(s.branches.id, KENYA.id));
+    assert.deepEqual([n.businessType, n.country, n.currency], ["perakende", "KE", "KES"]);
+  });
 });
