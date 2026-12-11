@@ -263,11 +263,9 @@ kayıt), bakiyelerde yalnız şubenin ürünleri, 10 dakikadan ileri anlı özet
 `tekrar`; kasanın kendi anları (özet, uygulandı) 2000–2100, cihazın saatiyle gelenler 1–9999 (saati 1970'te kalmış
 telefonun okutması kabul edilir; dışı 400, 500 değil); sayılmayanların kimlikleri tek dizi parametresiyle; kafe şubesinin imzasıyla bildirimler mağaza tablolarını okumadan
 `perakende_degil`; hata günlüğü sorgu parametresiz; Bitir, tamamla ve onay belgenin kasaya giden biçimini ölçer (1 MB'a zarf
-payıyla sığmazsa eylem geri alınır). **Açık (sözleşme, iki depoda aynı PR serisinde):** sözleşmenin "en büyük belge de tek
-sayfaya sığar" cümlesi barkod ve stok kodunun uzunluğuna bağlı (40'ar karakterle 12.000 satır 1 MB'ı aşar); panel bunu
-eylemde denetliyor ama sözleşmede yazılı değil: ya satır sınırı ya da "belge kasaya giden biçimde en çok ~1 MB" kuralı
-sözleşmeye girmeli. Özetin ileri an kuralı (panel saatinden 10 dakikadan ileri 400 `an`) da sözleşmede yazılı değil; kasadaki
-§4l ile birlikte eklenmeli (bugünkü kasa saat farkını `simdi`'den ölçtüğü için etkilenmez).
+payıyla sığmazsa eylem geri alınır). Sözleşmenin iki kopyasına (panelde `stok-belgesi`, kasada §4l; aynı metin) yazıldı:
+satır sınırı sayfayı tek başına tutmaz, panel kasaya giden biçimi eylemde ölçer; özetin anı panel saatinden 10 dakikadan
+çok ileriyse 400 `invalid` (`an`). Bugünkü kasa saat farkını `simdi`'den ölçtüğü için ikincisinden etkilenmez.
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
