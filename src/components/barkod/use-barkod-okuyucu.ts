@@ -26,8 +26,9 @@ import { anligaDon, anlikOf, kutuyaYaz, odaktakiAnlik, type KutuAnligi } from ".
  * bu kuralın dışındadır (kutudaMetinOkutmasi, barkodDisiKutu): ekran klavyesinin pano önerisiyle ya da sesle gelen numara
  * kutuya yazılır.
  *
- * Sessizlik zamanlayıcısı işlenme saatiyle kurulur (son karakterin işlendiği an + SESSIZLIK_MS); kopma tuş damgalarıyla.
- * Android'de tuş damgasından 10-30 ms sonra işlenir: zamanlayıcı damgaya kurulsaydı 100 ms'den kısa takılmada kodu bölerdi.
+ * Sessizlik zamanlayıcısı işlenme saatiyle kurulur (son karakterin işlendiği an + SESSIZLIK_MS + SESSIZLIK_PAYI_MS); kopma
+ * tuş damgalarıyla. Android'de tuş damgasından 10-30 ms sonra işlenir: zamanlayıcı damgaya kurulsaydı 100 ms'den kısa
+ * takılmada kodu bölerdi; pay, takılmadan sonra gecikme birkaç ms büyüyünce de kodu bölmez.
  */
 
 export interface BarkodOkuyucuSecenekleri {
@@ -78,7 +79,7 @@ export function useBarkodOkuyucu(secenekler: BarkodOkuyucuSecenekleri): void {
       zamanlayici = undefined;
       const z = algilayici.sessizlikZamani;
       if (z === null) return;
-      // z işlenme saatindedir (son karakterin işlendiği an + SESSIZLIK_MS), performance.now() ile aynı saat
+      // z işlenme saatindedir (son karakterin işlendiği an + SESSIZLIK_MS + pay), performance.now() ile aynı saat
       zamanlayici = setTimeout(
         () => {
           zamanlayici = undefined;

@@ -4,7 +4,7 @@
  * rota eklenmez. Tuşlar Chrome DevTools Protokolü ile gönderilir: Input.dispatchKeyEvent (klavye gibi okuyucu, ZEBRA
  * TC21 DataWedge "Send characters as events"; hızlı, 0 ms, 50 ms ve insan hızında) ve Input.insertText (DataWedge'in
  * varsayılan dize biçimi, IME commitText). Planlı damgalı adımlar (zamanli) tuşu damgasından 20-30 ms sonra göndererek
- * Android'in giriş gecikmesini öykünür. İkinci tur Android Chrome öykünmesiyle (dokunmatik, mobil görüntü alanı,
+ * Android'in giriş gecikmesini öykünür; gecikme takılmadan sonra büyüyebilir (takılmaya kadar 20, sonra 28-30 ms). İkinci tur Android Chrome öykünmesiyle (dokunmatik, mobil görüntü alanı,
  * İngilizce metinler) koşar.
  *
  *   npx tsx scripts/barkod-tarayici.ts            # ya da: npm run barkod:tarayici
@@ -241,6 +241,14 @@ async function gecikmeOlc(p: Sayfa): Promise<number> {
   return p.evaluate(() => Math.min(...(window as unknown as { __tus: number[] }).__tus.splice(0)));
 }
 
+/** Son kurulumdan bu yana gelen tuşların en küçük ve en büyük giriş gecikmesi (ms; işlenme anı - damga) */
+async function gecikmeAraligi(p: Sayfa): Promise<{ en: number; enCok: number }> {
+  return p.evaluate(() => {
+    const g = (window as unknown as { __tus: number[] }).__tus.splice(0);
+    return { en: Math.min(...g), enCok: Math.max(...g) };
+  });
+}
+
 /** Düzenlenebilir alanı metinle doldurur, imleci `imlec`e koyar */
 async function kurCe(p: Sayfa, metin: string, imlec: number): Promise<void> {
   await p.focus("#ce");
@@ -304,19 +312,21 @@ async function takilmali(cdp: Cdp, kod: string, ilk: number, akis: number): Prom
 /**
  * Tuşları planlı damgalarla gönderir: her tuşun CDP `timestamp`ı planlanan an, gönderimi o andan `gecikme` ms sonra
  * (Android'in giriş gecikmesi: tuş damgasından 10-30 ms sonra işlenir). `tuslar`: [karakter, önceki tuştan ms]; aynı ana
- * düşenler (0 ms) art arda gönderilir. Damgalar kesin olduğundan bekleme 75 ms sınırına bağlı değildir (aralıkla())
+ * düşenler (0 ms) art arda gönderilir. Damgalar kesin olduğundan bekleme 75 ms sınırına bağlı değildir (aralıkla()).
+ * `gecikme` sayı ya da tuşun sırasına (0'dan) göre işlev: takılmadan sonra büyüyen giriş gecikmesi (aynı ana düşen
+ * tuşlar, öbeğin ilk tuşunun gecikmesiyle)
  */
-async function zamanli(cdp: Cdp, tuslar: [string, number][], gecikme = 0): Promise<void> {
+async function zamanli(cdp: Cdp, tuslar: [string, number][], gecikme: number | ((sira: number) => number) = 0): Promise<void> {
   const t0 = Date.now() + 20;
   let o = 0;
-  const obekler: { an: number; tuslar: string[] }[] = [];
-  for (const [c, dt] of tuslar) {
+  const obekler: { an: number; ilk: number; tuslar: string[] }[] = [];
+  tuslar.forEach(([c, dt], i) => {
     o += dt;
     if (dt === 0 && obekler.length) obekler[obekler.length - 1].tuslar.push(c);
-    else obekler.push({ an: t0 + o, tuslar: [c] });
-  }
+    else obekler.push({ an: t0 + o, ilk: i, tuslar: [c] });
+  });
   for (const ob of obekler) {
-    const hedef = ob.an + gecikme;
+    const hedef = ob.an + (typeof gecikme === "number" ? gecikme : gecikme(ob.ilk));
     const kalan = hedef - Date.now();
     if (kalan > 2) await uyu(kalan - 1);
     while (Date.now() < hedef) {
@@ -334,7 +344,7 @@ async function zamanli(cdp: Cdp, tuslar: [string, number][], gecikme = 0): Promi
 }
 
 /** Kodun planı: `akis` ms akış, `sonra`ıncı karakterden sonra `ms` takılma (sonra = uzunluk: Enter'dan önce), Enter */
-function planla(kod: string, akis: number, takilma: { sonra: number; ms: number } | null, son: "Enter" | null = "Enter"): [string, number][] {
+function planla(kod: string, akis: number, takilma: { sonra: number; ms: number } | null, son: "Enter" | "Tab" | null = "Enter"): [string, number][] {
   const k = [...kod, ...(son ? [son] : [])];
   return k.map((c, i) => [c, i === 0 ? 0 : takilma && takilma.sonra === i ? takilma.ms : akis] as [string, number]);
 }
@@ -849,6 +859,45 @@ async function masaustu(tarayici: Tarayici, js: string, css: string | null): Pro
           await uyu(400);
           const d = await durum(p);
           return bekle(okutmaTam(d, kod), ozet(d));
+        });
+      }
+    }
+  }
+  await p.evaluate(() => (window as unknown as { __sustur: (v: boolean) => void }).__sustur(true));
+
+  // ── Beşinci tur (KP-47a): takılmadan sonra giriş gecikmesi büyür (20 → 28-30 ms); sessizlik eşiğine pay ──
+  // Sayfa takılmada 100 ms'den uzun sessizlik görür (95 + 10 = 105 ms işlenme aralığı), damga aralığı KOPMA_MS'nin altında
+  await p.evaluate(() => (window as unknown as { __sustur: (v: boolean) => void }).__sustur(false));
+  for (const ek of [8, 10]) {
+    for (const ms of [75, 90, 95]) {
+      for (const kod of ["965432", "96385074", EAN13, "14006381333931"]) {
+        for (const yer of ["ilk", "orta", "sondan bir önceki"] as const) {
+          const n = [...kod].length;
+          const sonra = yer === "ilk" ? 1 : yer === "orta" ? Math.floor(n / 2) : n - 1;
+          await adim(T, `gecikme 20 → ${20 + ek} ms: adet '1' odaktayken ${kod} ${yer} karakterden sonra ${ms}/10 ms takılmayla + Enter: kod tam, adet '1' kalır, form gönderilmez`, async () => {
+            await kur(p, "adet", "1");
+            await zamanli(cdp, planla(kod, 10, { sonra, ms }), (i) => (i >= sonra ? 20 + ek : 20));
+            await uyu(400);
+            const g = await gecikmeAraligi(p);
+            const d = await durum(p);
+            return bekle(g.en >= 19 && g.enCok >= 20 + ek - 1 && okutmaTam(d, kod), `gecikme ${g.en.toFixed(1)}-${g.enCok.toFixed(1)} ms ${ozet(d)}`);
+          });
+        }
+      }
+    }
+  }
+  for (const son of ["Tab", null] as const) {
+    for (const kod of ["965432", "96385074", EAN13, "14006381333931"]) {
+      for (const yer of ["ilk", "sondan bir önceki"] as const) {
+        const n = [...kod].length;
+        const sonra = yer === "ilk" ? 1 : n - 1;
+        await adim(T, `gecikme 20 → 30 ms: adet '1' odaktayken ${kod} ${yer} karakterden sonra 95/20 ms takılmayla, ${son ?? "son eksiz"}: kod tam, adet '1' kalır${son ? ", odak kaymaz" : ""}`, async () => {
+          await kur(p, "adet", "1");
+          await zamanli(cdp, planla(kod, 20, { sonra, ms: 95 }, son), (i) => (i >= sonra ? 30 : 20));
+          await uyu(450);
+          const g = await gecikmeAraligi(p);
+          const d = await durum(p);
+          return bekle(g.enCok >= 29 && okutmaTam(d, kod) && d.odak === "adet", `gecikme ${g.en.toFixed(1)}-${g.enCok.toFixed(1)} ms ${ozet(d)}`);
         });
       }
     }

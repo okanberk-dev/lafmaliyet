@@ -21,6 +21,7 @@ import {
   okutmaOrtalamasi,
   sayiKutusu,
   SESSIZLIK_MS,
+  SESSIZLIK_PAYI_MS,
   tekSeferdeMetinMi,
   type AlgilayiciKarari,
   type TusGirdisi,
@@ -117,9 +118,9 @@ test("son eksiz patlama: son karakterden sonra sessizlikle okutma; okutma sessiz
   const olaylar = yaz(EAN13, { aralik: 4 });
   const a = new OkutmaAlgilayici();
   for (const g of olaylar) assert.equal(a.tus(g).okutma, undefined);
-  assert.equal(a.sessizlikZamani, sonZaman(olaylar) + SESSIZLIK_MS);
-  assert.equal(a.sessizlik(sonZaman(olaylar) + SESSIZLIK_MS - 1).okutma, undefined, "süre dolmadan bir şey olmaz");
-  assert.equal(a.sessizlik(sonZaman(olaylar) + SESSIZLIK_MS).okutma?.kod, EAN13);
+  assert.equal(a.sessizlikZamani, sonZaman(olaylar) + SESSIZLIK_MS + SESSIZLIK_PAYI_MS);
+  assert.equal(a.sessizlik(sonZaman(olaylar) + SESSIZLIK_MS + SESSIZLIK_PAYI_MS - 1).okutma, undefined, "süre dolmadan bir şey olmaz");
+  assert.equal(a.sessizlik(sonZaman(olaylar) + SESSIZLIK_MS + SESSIZLIK_PAYI_MS).okutma?.kod, EAN13);
   const k = sur(yaz(EAN13, { aralik: 4 }));
   assert.deepEqual(k.okutmalar, [EAN13]);
   assert.deepEqual(k.sonekler, ["yok"]);
@@ -487,9 +488,9 @@ const gecikmeli = (olaylar: TusGirdisi[], gecikme: number) => olaylar.map((g) =>
 
 test("sessizlik işlenme saatiyle ölçülür: giriş gecikmesi (damga ile işlenme arası) zamanlayıcıyı erkene çekmez", () => {
   const a = new OkutmaAlgilayici();
-  // Damgası 0, işlenmesi 30: zamanlayıcı işlenme + 100'e kurulur
+  // Damgası 0, işlenmesi 30: zamanlayıcı işlenme + 100 + pay'a kurulur
   a.tus({ key: "4", zaman: 0, islenme: 30 });
-  assert.equal(a.sessizlikZamani, 30 + SESSIZLIK_MS);
+  assert.equal(a.sessizlikZamani, 30 + SESSIZLIK_MS + SESSIZLIK_PAYI_MS);
   assert.deepEqual(a.sessizlik(115), { yut: false }, "damgadan 115 ms geçti ama işlenmeden 85 ms: dizi sürer");
   // 85 ms takılmadan sonra akış (damga aralığı 85, işlenme aralığı 85): aynı dizi
   const k = sur(gecikmeli(tekTakilmali(EAN13, 1, 85, 0, "Enter"), 30), Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
@@ -499,9 +500,9 @@ test("sessizlik işlenme saatiyle ölçülür: giriş gecikmesi (damga ile işle
   const b = new OkutmaAlgilayici();
   for (const g of gecikmeli(yaz("96385074", { bas: 0, aralik: 5 }), 30)) b.tus(g);
   const z = b.sessizlikZamani!;
-  assert.equal(z, 35 + 30 + SESSIZLIK_MS);
+  assert.equal(z, 35 + 30 + SESSIZLIK_MS + SESSIZLIK_PAYI_MS);
   assert.equal(b.sessizlik(z).okutma?.kod, "96385074");
-  assert.equal(b.tus({ key: "Enter", zaman: 35 + SESSIZLIK_MS + GEC_SONEK_MS, islenme: z + GEC_SONEK_MS }).yut, true, "geç son ek");
+  assert.equal(b.tus({ key: "Enter", zaman: 35 + SESSIZLIK_MS + SESSIZLIK_PAYI_MS + GEC_SONEK_MS, islenme: z + GEC_SONEK_MS }).yut, true, "geç son ek");
 });
 
 test("sabit giriş gecikmesi (20 ve 30 ms) ve ilk ya da orta karakterden sonra 75/10 ve 85/0 ms takılma: kod bütün, adet '1' kalır, Enter yutulur", () => {
@@ -528,15 +529,18 @@ test("sabit giriş gecikmesi (20 ve 30 ms) ve ilk ya da orta karakterden sonra 7
   }
 });
 
-test("kısıt: gecikme takılmayla birlikte büyür ve işlenme anları arası SESSIZLIK_MS'yi geçerse son eksiz kesinleşir", () => {
-  // Damga aralığı 90 (KOPMA_MS altında) ama takılmadan sonraki tuşlar 15 ms daha geç işlenir: sayfa 105 ms sessizlik gördü
-  const olaylar = tekTakilmali(EAN13, 7, 90, 0, "Enter").map((g, i) => ({ ...g, islenme: g.zaman + (i >= 7 ? 15 : 0) }));
-  const k = sur(olaylar);
+test("kısıt: işlenme aralığı SESSIZLIK_MS + SESSIZLIK_PAYI_MS'yi bulursa (takılmadan sonra gecikme 50 ms'den çok büyür) son eksiz kesinleşir", () => {
+  // Damga aralığı 95 (KOPMA_MS altında), takılmadan sonraki tuşlar 55 ms daha geç işlenir: sayfa 150 ms sessizlik gördü
+  const bol = (ek: number) => tekTakilmali(EAN13, 7, 95, 0, "Enter").map((g, i) => ({ ...g, islenme: g.zaman + (i >= 7 ? ek : 0) }));
+  const k = sur(bol(SESSIZLIK_MS + SESSIZLIK_PAYI_MS - 95));
   assert.deepEqual(k.okutmalar, [EAN13.slice(0, 7), EAN13.slice(7)], "iki parça, ikisi de bilinmeyen barkod (ürüne bağlanmaz)");
   assert.equal(barkodCoz(k.okutmalar[0]).bicim, "diger");
   assert.equal(barkodCoz(k.okutmalar[1]).bicim, "diger");
-  // Aynı takılma sabit gecikmeyle (bütün tuşlar 15 ms geç) kodu bölmez
-  assert.deepEqual(sur(gecikmeli(tekTakilmali(EAN13, 7, 90, 0, "Enter"), 15)).okutmalar, [EAN13]);
+  // 1 ms eksiği (işlenme aralığı 149) kodu bölmez; eski kısıt (90 ms takılma + 15 ms) da bölmez
+  assert.deepEqual(sur(bol(SESSIZLIK_MS + SESSIZLIK_PAYI_MS - 95 - 1)).okutmalar, [EAN13]);
+  assert.deepEqual(sur(tekTakilmali(EAN13, 7, 90, 0, "Enter").map((g, i) => ({ ...g, islenme: g.zaman + (i >= 7 ? 15 : 0) }))).okutmalar, [EAN13]);
+  // Aynı takılma sabit gecikmeyle (bütün tuşlar 55 ms geç) kodu bölmez
+  assert.deepEqual(sur(gecikmeli(tekTakilmali(EAN13, 7, 95, 0, "Enter"), 55)).okutmalar, [EAN13]);
 });
 
 test("okutmaOrtalamasi: en uzun tek aralık (KOPMA_MS'yi geçmeyen) dışarıda, en az iki aralık kalır", () => {
@@ -637,6 +641,111 @@ test("okutma kutusu odağı yalnız boşluktan ve dokunarak geçilen düğmeden 
 });
 
 // ── Biçim ve sağlama hanesi ───────────────────────────────────────────────────────────────────────────────────
+
+// ── Beşinci tur (KP-47a): işlenme saatindeki sessizliğe pay (SESSIZLIK_PAYI_MS) ──────────────────────────────────
+
+/**
+ * `sonra`ıncı karakterden sonra `ms` takılma, öbür aralıklar `akis`; takılmaya kadar tuşlar damgadan `gecikme` ms, takılmadan
+ * sonra `gecikme + ek` ms sonra işlenir (Android'de takılmadan sonra giriş gecikmesi büyür). `son`: Enter ya da Tab, son
+ * karakterden `akis` ms sonra
+ */
+const gecikmesiBuyuyen = (kod: string, sonra: number, ms: number, akis: number, gecikme: number, ek: number, son?: "Enter" | "Tab") =>
+  yaz(kod, { aralik: (i) => (i === sonra ? ms : akis), son, sonekAraligi: akis }).map((g, i) => ({ ...g, islenme: g.zaman + gecikme + (i >= sonra ? ek : 0) }));
+
+test("95 ms takılma + 10 ms ek giriş gecikmesi kodu bölmez: Enter'lı, Tab'lı ve son eksiz; 6, 8, 13, 14 karakter; ilk, orta, sondan bir önceki karakterden sonra", () => {
+  for (const kod of ["965432", "96385074", EAN13, "14006381333931"]) {
+    const n = [...kod].length;
+    for (const sonra of [1, Math.floor(n / 2), n - 1]) {
+      for (const [ms, akis] of [
+        [95, 10],
+        [95, 20],
+        [95, 0],
+        [90, 10],
+        [75, 20],
+      ] as const) {
+        for (const son of ["Enter", "Tab", undefined] as const) {
+          const ad = `${kod}, ${sonra}. karakterden sonra ${ms}/${akis} ms, gecikme 20 → 30 ms, ${son ?? "son eksiz"}`;
+          const olaylar = gecikmesiBuyuyen(kod, sonra, ms, akis, 20, 10, son);
+          // Sayfanın gördüğü sessizlik (işlenme aralığı) SESSIZLIK_MS'yi geçer, damga aralığı KOPMA_MS'nin altında kalır
+          assert.ok(olaylar[sonra].islenme! - olaylar[sonra - 1].islenme! > SESSIZLIK_MS || ms + 10 <= SESSIZLIK_MS, ad);
+          const k = sur(olaylar, Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
+          assert.deepEqual(k.okutmalar, [kod], ad);
+          assert.deepEqual(k.sonekler, [son === "Enter" ? "enter" : son === "Tab" ? "tab" : "yok"], ad);
+          assert.equal(k.kutu, "1", `${ad}: adet '1' kalır`);
+          if (son) assert.equal(k.kararlar[k.kararlar.length - 1].yut, true, `${ad}: form gönderilmez, odak kaymaz`);
+        }
+      }
+    }
+  }
+});
+
+test("pay sınırı: zamanlayıcı son karakterin işlenmesinden SESSIZLIK_MS + SESSIZLIK_PAYI_MS sonra çalışır; 1 ms önce dizi sürer", () => {
+  assert.equal(SESSIZLIK_PAYI_MS, 50);
+  const a = new OkutmaAlgilayici();
+  for (const g of gecikmeli(yaz("965432", { bas: 0, aralik: 10 }), 20)) a.tus(g);
+  const sonIslenme = 50 + 20;
+  assert.equal(a.sessizlikZamani, sonIslenme + SESSIZLIK_MS + SESSIZLIK_PAYI_MS);
+  assert.deepEqual(a.sessizlik(sonIslenme + SESSIZLIK_MS), { yut: false }, "eski eşikte (100 ms) dizi sürer");
+  assert.deepEqual(a.sessizlik(sonIslenme + SESSIZLIK_MS + SESSIZLIK_PAYI_MS - 1), { yut: false }, "1 ms önce dizi sürer");
+  assert.equal(a.sessizlik(sonIslenme + SESSIZLIK_MS + SESSIZLIK_PAYI_MS).okutma?.kod, "965432");
+  // Takılmadan sonraki ek gecikme: işlenme aralığı 95 + ek; 149'a kadar kod bütün, 150'de bölünür (6 karakter, ilk karakterden sonra)
+  const ad = (ek: number) => sur(gecikmesiBuyuyen("965432", 1, 95, 10, 20, ek, "Enter"), Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
+  for (const ek of [0, 10, 30, 54]) {
+    assert.deepEqual(ad(ek).okutmalar, ["965432"], `ek ${ek} ms`);
+    assert.equal(ad(ek).kutu, "1", `ek ${ek} ms`);
+  }
+  const bolunen = ad(SESSIZLIK_MS + SESSIZLIK_PAYI_MS - 95);
+  assert.deepEqual(bolunen.okutmalar, [], "kalan kısıt: ilk hane tek başına kesinleşir, kalan 5 karakter kısa");
+  assert.equal(bolunen.kutu, "1965432");
+  // Takılmanın kendisi KOPMA_MS'yi geçerse (damga aralığı 101) pay bir şey değiştirmez: kopma damgada
+  assert.deepEqual(sur(gecikmesiBuyuyen(EAN13, 7, KOPMA_MS + 1, 10, 20, 0, "Enter")).okutmalar, [EAN13.slice(0, 7), EAN13.slice(7)]);
+});
+
+test("pay insan yazımını okutma saydırmaz, yutma ve geç son ek kurallarıyla çakışmaz", () => {
+  // İnsan yazımı (40-60 ms, tek 90-100 ms ara) değişken giriş gecikmesiyle de kutuya düşer, Enter geçer
+  for (const aralik of [40, 50, 60]) {
+    for (const uzun of [90, 95, KOPMA_MS]) {
+      for (const n of [6, 8, 13]) {
+        const metin = "4006381333931".slice(0, n);
+        const ad = `${n} karakter ${aralik} ms, tek ${uzun} ms`;
+        const k = sur(gecikmesiBuyuyen(metin, Math.floor(n / 2), uzun, aralik, 20, 10, "Enter"));
+        assert.deepEqual(k.okutmalar, [], ad);
+        assert.equal(k.kutu, metin, ad);
+        assert.equal(k.yutulan, 0, `${ad}: hiçbir karakter yutulmaz`);
+        assert.equal(k.kararlar[k.kararlar.length - 1].yut, false, `${ad}: Enter geçer`);
+      }
+    }
+  }
+  // Hızlı yuvarlamada yutulan karakter pay kadar geç, ama geri yazılır
+  const y = new OkutmaAlgilayici();
+  y.tus({ key: "t", zaman: 0 });
+  y.tus({ key: "h", zaman: 15 });
+  assert.equal(y.tus({ key: "e", zaman: 30 }).yut, true);
+  assert.deepEqual(y.sessizlik(30 + SESSIZLIK_MS), { yut: false });
+  assert.equal(y.sessizlik(30 + SESSIZLIK_MS + SESSIZLIK_PAYI_MS).geriYaz, "e");
+  // Son eksiz okutmadan sonra 100-150 ms arasında işlenen Enter (zamanlayıcıdan önce): damgası KOPMA_MS'yi geçse de
+  // geçmese de okutmanın son ekidir, yutulur
+  for (const sonekAraligi of [KOPMA_MS - 10, KOPMA_MS + 20]) {
+    const olaylar = yaz(EAN13, { bas: 0, aralik: 5 });
+    const son = sonZaman(olaylar);
+    const k = sur([...olaylar, { key: "Enter", zaman: son + sonekAraligi, islenme: son + 130 }], Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
+    assert.deepEqual(k.okutmalar, [EAN13], `Enter ${sonekAraligi} ms sonra`);
+    assert.equal(k.kutu, "1");
+    assert.equal(k.kararlar[k.kararlar.length - 1].yut, true, `Enter ${sonekAraligi} ms sonra yutulur`);
+  }
+  // Geç son ek süresi kesinleşmeden sayılır: kesinleşme + GEC_SONEK_MS içindeki Enter yutulur, sonrası geçer
+  const olaylar = yaz(EAN13, { bas: 0, aralik: 5 });
+  const son = sonZaman(olaylar);
+  const kesin = son + SESSIZLIK_MS + SESSIZLIK_PAYI_MS;
+  const b = new OkutmaAlgilayici();
+  for (const g of olaylar) b.tus(g);
+  assert.equal(b.sessizlik(kesin).okutma?.kod, EAN13);
+  assert.equal(b.tus({ key: "Enter", zaman: kesin + GEC_SONEK_MS }).yut, true);
+  const c = new OkutmaAlgilayici();
+  for (const g of olaylar) c.tus(g);
+  c.sessizlik(kesin);
+  assert.equal(c.tus({ key: "Enter", zaman: kesin + GEC_SONEK_MS + 1 }).yut, false);
+});
 
 test("GS1 sağlama hanesi: bilinen örnekler", () => {
   assert.equal(gs1SaglamaHanesi("400638133393"), 1);

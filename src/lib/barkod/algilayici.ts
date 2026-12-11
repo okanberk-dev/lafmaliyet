@@ -7,7 +7,8 @@
  * Kurallar:
  * - Dizi: ardışık iki karakter arası en çok KOPMA_MS olan karakterler. Daha uzun ara yeni dizi başlatır.
  * - Okutma: dizi en az EN_AZ_UZUNLUK karakter, ardışık karakterler arası ortalama en çok ARALIK_UST_MS, sonunda Enter ya da
- *   Tab (son ek) ya da son karakterden sonra SESSIZLIK_MS sessizlik (son eksiz okuyucu). Kod, dizinin karakterleridir.
+ *   Tab (son ek) ya da son karakterden sonra SESSIZLIK_MS + SESSIZLIK_PAYI_MS sessizlik (son eksiz okuyucu). Kod, dizinin
+ *   karakterleridir.
  * - Ortalama tek takılmaya dayanıklıdır: en az üç aralık varsa en uzun TEK aralık (KOPMA_MS'yi geçmeyen) dışarıda bırakılır,
  *   kalanların ortalamasına bakılır (okutmaOrtalamasi). Okuyucunun bir takılması (DataWedge'de ana iş parçacığı takılması,
  *   Bluetooth paketi; ilk karakterden sonra, ortada ya da sonda) akış 20-30 ms olsa da kodu kutuya düşürmez: kod bütün kalır,
@@ -15,7 +16,12 @@
  *   altına inmez.
  * - Sessizlik tek saatle ölçülür: son karakterin İŞLENDİĞİ an (TusGirdisi.islenme, performance.now()) ile şimdiki an
  *   arasındaki fark. Kopma ise tuş damgalarıyla: Android'de tuş damgasından 10-30 ms sonra işlenir (giriş gecikmesi); damga
- *   ile işlenme karıştırılırsa sessizlik zamanlayıcısı 100 ms'den kısa aralıkta çalışıp kodu böler.
+ *   ile işlenme karıştırılırsa sessizlik zamanlayıcısı 100 ms'den kısa aralıkta çalışıp kodu böler. İşlenme sessizliğinin
+ *   eşiği KOPMA_MS'den SESSIZLIK_PAYI_MS uzundur: takılmadan sonra giriş gecikmesi birkaç ms büyüyünce (damga aralığı 95,
+ *   işlenme aralığı 105 ms) zamanlayıcı diziyi kesinleştirmez; sonraki tuşun damgası KOPMA_MS içindeyse dizi sürer, değilse
+ *   tus() içindeki kopma önceki diziyi değerlendirir. Kalan kısıt: damga aralığı KOPMA_MS'nin altında kalırken işlenme
+ *   aralığı SESSIZLIK_MS + SESSIZLIK_PAYI_MS'yi bulursa (100 ms'ye yakın takılmadan sonra giriş gecikmesi 50 ms'den çok
+ *   büyürse) kod bölünür.
  * - Kısıt: okutmadan KOPMA_MS'den kısa önce elle basılan tuş dizinin ilk karakteridir, koda karışır. Zaman onu okuyucunun
  *   takılmasından ayıramaz; ayırmaya çalışmak okuyucunun kendi kodunu bozar. Karışan kod sağlamayla reddedilir ya da
  *   bilinmeyen barkod olur; tuş kutuda kalmaz (okutma kutuyu dizinin başındaki hâline döndürür).
@@ -44,8 +50,14 @@ export const ARALIK_UST_MS = 35;
 export const EN_AZ_UZUNLUK = 6;
 /** Ardışık iki karakter arası bundan uzunsa yeni dizi başlar (ms) */
 export const KOPMA_MS = 100;
-/** Son eksiz okuyucu: son karakterden sonra bu kadar sessizlik okutmayı bitirir (ms) */
+/** Son eksiz okuyucu: son karakterden sonra bu kadar sessizlik (+ SESSIZLIK_PAYI_MS) okutmayı bitirir (ms) */
 export const SESSIZLIK_MS = 100;
+/**
+ * Sessizlik işlenme saatinde ölçülür, kopma damgada: işlenme aralığı damga aralığından giriş gecikmesinin değişimi kadar
+ * uzun olabilir. Zamanlayıcı son karakterin işlenmesinden SESSIZLIK_MS + bu kadar sonra çalışır (ms). Bedeli: son eksiz
+ * okutma bu kadar geç kesinleşir
+ */
+export const SESSIZLIK_PAYI_MS = 50;
 /** Yutma bu kadar karakterlik hızlı diziden sonra başlar */
 export const YUTMA_EN_AZ = 3;
 /** Yutarken iki karakter arası bundan uzunsa yutma bırakılır, yutulanlar geri yazılır (ms) */
@@ -58,6 +70,7 @@ export interface OkuyucuAyarlari {
   enAzUzunluk: number;
   kopmaMs: number;
   sessizlikMs: number;
+  sessizlikPayiMs: number;
   yutmaEnAz: number;
   yutmaAralikUstMs: number;
   gecSonekMs: number;
@@ -68,6 +81,7 @@ export const OKUYUCU_AYARLARI: Readonly<OkuyucuAyarlari> = {
   enAzUzunluk: EN_AZ_UZUNLUK,
   kopmaMs: KOPMA_MS,
   sessizlikMs: SESSIZLIK_MS,
+  sessizlikPayiMs: SESSIZLIK_PAYI_MS,
   yutmaEnAz: YUTMA_EN_AZ,
   yutmaAralikUstMs: YUTMA_ARALIK_UST_MS,
   gecSonekMs: GEC_SONEK_MS,
@@ -298,12 +312,17 @@ export class OkutmaAlgilayici {
   }
 
   /**
-   * Sessizlik denetiminin zamanı (ms, işlenme saati: son karakterin işlendiği an + SESSIZLIK_MS): bu anda `sessizlik`
-   * çağrılmalı; dizi yoksa null
+   * Sessizlik denetiminin zamanı (ms, işlenme saati: son karakterin işlendiği an + SESSIZLIK_MS + SESSIZLIK_PAYI_MS): bu
+   * anda `sessizlik` çağrılmalı; dizi yoksa null
    */
   get sessizlikZamani(): number | null {
     const son = this.dizi[this.dizi.length - 1];
-    return son ? son.islenme + this.ayar.sessizlikMs : null;
+    return son ? son.islenme + this.sessizlikEsigi : null;
+  }
+
+  /** İşlenme saatindeki sessizlik eşiği (ms): SESSIZLIK_MS + SESSIZLIK_PAYI_MS */
+  private get sessizlikEsigi(): number {
+    return this.ayar.sessizlikMs + this.ayar.sessizlikPayiMs;
   }
 
   /**
@@ -398,15 +417,15 @@ export class OkutmaAlgilayici {
 
   /**
    * Sessizlik denetimi: `sessizlikZamani`nda (ya da sonra) çağrılır; `islenme` şimdiki an, tuşların `islenme`siyle aynı
-   * saatten (performance.now()). Son karakterin işlenmesinden bu yana SESSIZLIK_MS geçmediyse bir şey yapmaz. Dizi okutma
-   * sayılırsa son eksiz okutma döner; sayılmazsa yutulanlar geri yazılmak üzere döner. Geç son ekin süresi damga saatinde
-   * sayılır: son karakterin damgası + geçen süre
+   * saatten (performance.now()). Son karakterin işlenmesinden bu yana SESSIZLIK_MS + SESSIZLIK_PAYI_MS geçmediyse bir şey
+   * yapmaz. Dizi okutma sayılırsa son eksiz okutma döner; sayılmazsa yutulanlar geri yazılmak üzere döner. Geç son ekin
+   * süresi damga saatinde sayılır: son karakterin damgası + geçen süre
    */
   sessizlik(islenme: number): AlgilayiciKarari {
     const son = this.dizi[this.dizi.length - 1];
     if (!son) return { yut: false };
     const gecen = islenme - son.islenme;
-    if (gecen < this.ayar.sessizlikMs) return { yut: false };
+    if (gecen < this.sessizlikEsigi) return { yut: false };
     if (this.uygun()) {
       this.sonSessizOkutma = son.t + gecen;
       return temiz(this.okutmaYap("yok"));

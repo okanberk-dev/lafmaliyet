@@ -20,19 +20,22 @@ Okuyucu karakterleri çok hızlı yazar; insan yazamaz. Kurallar:
 
 - Ardışık karakterler arası ortalama en çok 35 ms ve kod en az 6 karakter olmalı. Ortalamada en uzun tek ara sayılmaz (en
   az üç ara varsa; 6 karakterlik kodda 5 aradan 4'ü sayılır): okuyucunun bir takılması ortalamayı bozmaz.
-- Okutmanın sonunu Enter ya da Tab bildirir. Okuyucu son ek göndermiyorsa son karakterden sonra 100 ms sessizlik yeter
-  (yalnız patlama okuyucu hızındaysa). Sessizlik, sayfanın son karakteri işlediği andan ölçülür: Android'de tuş, zaman
-  damgasından 10-30 ms sonra işlenir (giriş gecikmesi); gecikme sabit kaldıkça kod bölünmez.
+- Okutmanın sonunu Enter ya da Tab bildirir. Okuyucu son ek göndermiyorsa son karakterden sonra 150 ms sessizlik yeter
+  (100 ms ve 50 ms pay; yalnız patlama okuyucu hızındaysa). Sessizlik, sayfanın son karakteri işlediği andan ölçülür:
+  Android'de tuş, zaman damgasından 10-30 ms sonra işlenir (giriş gecikmesi). Pay, takılmadan sonra gecikme birkaç ms
+  büyüyünce (95 ms takılma, ardından tuşlar 10 ms daha geç işlenir: sayfa 105 ms sessizlik görür) kodun bölünmemesi
+  içindir. Bedeli: son eksiz okutma son karakterden 150 ms sonra kesinleşir (Enter son ekiyle hemen).
 - İki karakter arası (tuşların zaman damgasıyla) 100 ms'yi geçerse okutma orada biter. Okuyucunun tek takılması (ilk
   karakterden sonra, ortada ya da sonda; el terminalinde 0 ms akışta 85 ms'ye, Bluetooth'ta 10-20 ms akışta 95 ms'ye
-  kadar) kodu bölmez, kutuya düşürmez; ikinci bir takılma ortalamaya girer (20 ms akışta 6 karakterlik kodda iki 60 ms
-  takılma eşiği geçer, kod kutuya düşer). 100 ms'den uzun takılma kodu ikiye böler (parçalar tanınmayan barkod olur,
-  ürüne bağlanmaz). Bu yüzden son eksiz kurulumda 100 ms'den yakın gelen iki okutma tek kod olur: okuyucuda Enter son eki
-  açık tutulur (kurulumda 4. adım).
-- Kısıt: giriş gecikmesi takılmayla birlikte büyür ve sayfa iki karakter arasında 100 ms'den uzun sessizlik görürse (ör.
-  90 ms takılma ve ardından tuşlar 15 ms daha geç işlenir) okutma orada biter. Ortadan bölünen kod iki tanınmayan barkod
-  olur; ilk karakterden sonra bölünürse o karakter kutuya düşer ve kalanı okutulur (14 haneli koli kodunun kuyruğu geçerli
-  bir EAN-13 olabilir). Okutmada sonuç ekranda görünür; yanlışsa kutu düzeltilir ve kod yeniden okutulur.
+  kadar; takılmadan sonra giriş gecikmesi 50 ms'ye yakın büyüse de) kodu bölmez, kutuya düşürmez; ikinci bir takılma
+  ortalamaya girer (20 ms akışta 6 karakterlik kodda iki 60 ms takılma eşiği geçer, kod kutuya düşer). 100 ms'den uzun
+  takılma kodu ikiye böler (parçalar tanınmayan barkod olur, ürüne bağlanmaz). Bu yüzden son eksiz kurulumda 100 ms'den
+  yakın gelen iki okutma tek kod olur: okuyucuda Enter son eki açık tutulur (kurulumda 4. adım).
+- Kısıt: giriş gecikmesi takılmayla birlikte 50 ms'den çok büyür ve sayfa iki karakter arasında 150 ms sessizlik görürse
+  (ör. 95 ms takılma ve ardından tuşlar 55 ms daha geç işlenir; tuş damgaları arası 100 ms'nin altında kalsa da) okutma
+  orada biter. Ortadan bölünen kod iki tanınmayan barkod olur; ilk karakterden sonra bölünürse o karakter kutuya düşer ve
+  kalanı okutulur (14 haneli koli kodunun kuyruğu geçerli bir EAN-13 olabilir). Okutmada sonuç ekranda görünür; yanlışsa
+  kutu düzeltilir ve kod yeniden okutulur.
 - İnsan yazımı (karakter başına 80 ms ve üstü; hızlı daktilo 40-60 ms) okutma sayılmaz, tek uzun ara (100 ms'ye kadar)
   çıkınca da; yazdığı kutuya olduğu gibi düşer.
 - Kısıt: okutmadan 100 ms'den (`KOPMA_MS`) kısa önce elle basılan tuş koda karışır. Zaman, insanın bastığı tuşu
@@ -107,7 +110,7 @@ Dize biçiminde okutma kutusu dışında bir kutu odaktaysa (ör. sayımda adet 
   işaretli kutular bu kuralın dışındadır: tek seferde gelen sayı kutuya yazılır. Android'de ekran klavyesinin pano önerisi
   ve sesle yazma da metni tek seferde yazar; bu kutulara yapıştırılan telefon, fatura ya da belge numarası okutma sayılmaz.
   Sayım ve mal kabul ekranları (KP-48, KP-49) fatura no, belge no ve telefon gibi alanlara `data-barkod-yok` koyar. Kısıt:
-  işaretsiz bir yazı kutusuna 8, 12 ya da 13 haneli bir sayı, işaretsiz bir sayı kutusuna 6 karakterden uzun bir metin pano
+  işaretsiz bir yazı kutusuna 8, 12 ya da 13 haneli bir sayı, işaretsiz bir sayı kutusuna en az 6 karakterlik bir metin pano
   önerisiyle ya da sesle yazılamaz (okutma ya da "okunamadı" olur); elle tuşlayarak yazılır. Klavye gibi okuyucunun tuşla
   gelen okutması işaretli kutularda da tanınır.
 - Kısıt (yalnız dize biçiminde): 8, 12, 13 hane dışındaki sayısal kod ve harfli kod düz yazı kutusunda (arama, not) dize
@@ -172,13 +175,16 @@ Saf çekirdek `src/lib/barkod/` altında, DOM'a ve Next'e bağlı değil; `tests
 - `algilayici.ts`: `OkutmaAlgilayici` durum makinesi. `tus(girdi)` her keydown için karar verir (`yut`, `sira`, `okutma`
   `{kod, ilkSira, sonek}`, `geriYaz`), `sessizlik(zaman)` son eksiz okutmayı bitirir, `sessizlikZamani` zamanlayıcının
   anıdır. Sabitler: `ARALIK_UST_MS = 35` (ortalama), `EN_AZ_UZUNLUK = 6`, `KOPMA_MS = 100` (dizi kopar),
-  `SESSIZLIK_MS = 100` (son eksiz bitiş), `YUTMA_EN_AZ = 3` (yutma bu kadar hızlı karakterden sonra başlar),
+  `SESSIZLIK_MS = 100` ve `SESSIZLIK_PAYI_MS = 50` (son eksiz bitiş, işlenme saatinde ikisinin toplamı),
+  `YUTMA_EN_AZ = 3` (yutma bu kadar hızlı karakterden sonra başlar),
   `YUTMA_ARALIK_UST_MS = 70` (yutarken daha uzun ara gelirse yutulanlar geri yazılır), `GEC_SONEK_MS = 300` (son eksiz okutmadan sonra gelen
   Enter/Tab yutulur). Uzunluk dizinin tamamına bakar; okutmanın ortalaması `okutmaOrtalamasi(zamanlar)`: `KOPMA_MS`'yi
   geçmeyen en uzun tek ara dışarıda, en az iki ara kalacak biçimde (yutma saf ortalamaya bakar). Kod dizinin bütün
   karakterleridir (dizinin başındaki yavaş karakter ayrılmaz). İki saat: tuşun `zaman`ı (`KeyboardEvent.timeStamp`) ara,
   ortalama ve kopma için; `islenme`si (`performance.now()`, verilmezse `zaman`) sessizlik için: `sessizlikZamani` son
-  karakterin işlenmesi + `SESSIZLIK_MS`, `sessizlik(islenme)` işlenme farkına bakar, geç son ekin süresi damga saatinde
+  karakterin işlenmesi + `SESSIZLIK_MS` + `SESSIZLIK_PAYI_MS`, `sessizlik(islenme)` işlenme farkına bakar (pay: işlenme
+  aralığı damga aralığından giriş gecikmesinin değişimi kadar uzun olabilir; kopma damgada `KOPMA_MS`), geç son ekin
+  süresi damga saatinde
   (son karakterin damgası + geçen süre). `geriYaz` ile birlikte `geriYazSira` (ilk yutulan karakterin sırası: çağıran o karakterin
   anlığındaki kutuya yazar). `isComposing`'li ama gerçek tuş kodlu (229 değil) tuş sayılır, yutulmaz.
   `tekSeferdeMetinMi(inputType, data, { siki })` dize biçimini tanır (`siki`: yalnız 8, 12, 13 haneli sayı);
@@ -244,7 +250,11 @@ planlanan an, gönderim o andan `gecikme` ms sonra; keydown'da ölçülen gecikm
 gecikmesiyle ilk ya da orta karakterden sonra 75/10 ve 85/0 ms takılma (6, 13 ve 14 karakter), 20 ms akışta ilk ya da orta
 karakterden sonra tek 60, 75, 95 ms takılma, hızlı daktilo (40 ms, tek 95 ms ara: okutma değil), dize biçiminde adet
 kutusuna (`type="number"`) 965432, 196385074, 14006381333931 ve AB-123 + Enter (masaüstü; Android'de AB-123) ve düz arama
-kutusunun kısıtı (965432 kutuya yazılır); toplam 112 adım (giriş gecikmeli 18 ve sayı kutusu 5 adımı eski kodda düşer).
+kutusunun kısıtı (965432 kutuya yazılır). Beşinci turun adımları takılmadan sonra büyüyen giriş gecikmesiyle (`zamanli`'nin
+gecikmesi tuşun sırasına göre işlev: takılmaya kadar 20 ms, sonra 28 ya da 30 ms): 75, 90, 95 ms takılma, 10 ms akış,
+6, 8, 13 ve 14 karakter, ilk, orta ya da sondan bir önceki karakterden sonra + Enter (72 adım); 95/20 ms takılma, Tab'lı
+ve son eksiz (16 adım); keydown'da ölçülen gecikmenin büyüdüğü de denetlenir. Toplam 200 adım (giriş gecikmeli 18 ve
+sayı kutusu 5 adımı dördüncü turdan önceki kodda, büyüyen gecikmenin 40 adımı paysız kodda düşer).
 `aralikla()` ile gerçek bekleme CDP'nin gidiş dönüşüyle uzar: 90 ms bekleme gerçekte 105 ms olabilir ve diziyi `KOPMA_MS`'de
 böler (bilinen kısıt); o yoldaki takılma adımları 75 ms bekler, planlı damgalı adımlar 95 ms'ye kadar gider. `npm test`'te değildir: Playwright panelin bağımlılığı değil (CI'da Chromium yok) ve deneme gerçek
 zamanlı tuş aralıklarıyla koşar. Okuyucuya dokunan PR'da yerelde koşulur ve sonucu PR'a yazılır.

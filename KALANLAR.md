@@ -274,6 +274,14 @@ kutusunda dize biçiminde kutuya yazılır**. Önceki turların "9/14 haneli kod
 kipi içindi; dize biçiminde bu turdan önce doğru değildi. Tarayıcı denemesi 112 adım (yeni 49: giriş gecikmeli 24,
 20 ms akış + tek takılma 18, hızlı daktilo 1, sayı kutusunda dize 4 + Android 1, düz kutu kısıtı 1; eski kodda 24'ü
 düşüyor). Doğrulayıcının matrisi (adet kutusu, 12 kod, 0/5/10/30 ms akış, 40-95 ms tek takılma) 1344/1344, önce 113 düşen.
+Beşinci tur (11 Ara, doğrulayıcının iki bulgusu): (1) Damga aralığı 90-95 ms olan takılmadan sonra giriş gecikmesi 6-10 ms
+büyüyünce sayfa işlenme saatinde 100 ms'yi aşan sessizlik görüyor, zamanlayıcı diziyi kesinleştiriyor ve kod bölünüyordu
+(adet '1965432' ve form gönderildi, adet '14', 14 hanenin kuyruğu EAN-13 okundu). İşlenme saatindeki sessizlik eşiğine pay:
+`SESSIZLIK_PAYI_MS = 50`, zamanlayıcı son karakterin işlenmesi + 150 ms'de çalışır; kopma damgada `KOPMA_MS` 100 kaldı.
+Bedeli: son eksiz okutma 50 ms geç kesinleşir. Kalan kısıt (belgede): takılmadan sonra gecikme 50 ms'den çok büyüyüp
+işlenme aralığı 150 ms'yi bulursa kod yine bölünür. Doğrulayıcının düzeneği önce/sonra: tekrar.mjs 14/42 → 42/42,
+gecikme.mjs 29/36 → 36/36, senaryo.mjs SENARYO_SONUC. (2) Belgede sayı kutusu kısıtı "en az 6 karakterlik" oldu. Tarayıcı
+denemesi 200 adım (yeni 88: büyüyen gecikmeyle 75/90/95 ms takılma, Enter'lı, Tab'lı, son eksiz; paysız kodda 40'ı düşer).
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
