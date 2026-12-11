@@ -226,7 +226,8 @@ bağlantıları (`download`) kapalıyken ekranda metin çizer (`KapaliDosya`); s
 ve para kuralında; stok araçlarının kapısı yalnız yöneticinin görünümünde.
 
 **Ad eşlemesinin şube ayrımı (P7, 11 Ara):** dal `ad-esleme-sube-ayrimi` (`tumu-eposta-asistan-mcp`'nin ucundan, sürüm
-0.70.2; göç yok; PR açılmadı). Değişmez kural: ana para biriminde (TRY) olmayan şubenin satış satırı perakende kataloğu
+0.70.2; göç yok; PR açılmadı). PR açılırken açıklamaya yazılacak: dalın "Sürüm 0.69.2 ve sürüm notu" commit'i taban dal
+birleşmeden önceydi, sürüm birleştirmede 0.70.2 oldu (geçmiş yeniden yazılmadı; squash ile birleşirse bu ileti ana dala girmez). Değişmez kural: ana para biriminde (TRY) olmayan şubenin satış satırı perakende kataloğu
 (KP-20b) gelene dek hiçbir yoldan `products` satırına bağlanmaz. Gün sonu gelişinde kalem, site ve ad adımı yabancı şubede
 atlanır (üçü de Türkiye ürününe ve reçetesine götürür; kasanın hizmet işareti korunur, satırın kalem ve menü kimliği yine
 saklanır). Türkiye satırından öğrenilen ad hafızası ve site bağı geriye dönük uygulanırken yabancı şubenin satırları hariç
@@ -236,11 +237,15 @@ geçen adı eşleme, ürün açarak bağlama, siteden ürün açma, Kasada var'd
 rakamsız. Okurken çözenler (kasa ikramı, stok defteri) yabancı şubede çözmez: Türkiye reçetesiyle stok düşmez. Kasada var
 "Tümü"de `kapsamKasalari` ile. `pos_mappings` işletme geneli kaldı. Kapılar `urunBaglanir` (`src/lib/ad-esleme.ts`) ve
 `yabanciSubeler` / `yabanciHaric` / `yabanciSatirReddi` (`src/server/asilpos/ad-esleme.ts`); yabancı şube yokken eklenen
-koşul `undefined` (SQL taban dalla aynı, tek fark yolda bir şube kütüğü okuması). Kaynakta `para-kapsamı: P7` kalmadı.
-Testler: `tests/ad-esleme-db.test.ts` (bugünkü Tuzla ve Marina davranışı; ayrı commit, taban dalın son ucunda da 11/11
+koşul `undefined` (SQL taban dalla aynı; eklenen yalnız şube kütüğü okumaları: bağlayan her işlemde bir, "Panelde ürün aç
+(siteden)" üç işlemde üç, Kasada var işlemden önceki kapıda bir daha, gün alımında para birimi bir, kütüksüz ikram okumasında
+tek kasada da bir; `tests/ad-esleme-sorgu-db.test.ts` sayar). "Eski ürün" istekteki adı satırın adından farklı olsa da Tuzla
+ve Marina'da önceki gibi kabul eder; yalnız yabancı şubede geçen ad Türkiye satırının kimliğiyle reddedilir (`yalnizYabancidaGecen`;
+ilk sürümde her ad farkı reddediliyordu, incelemede düzeltildi). Kaynakta `para-kapsamı: P7` kalmadı.
+Testler: `tests/ad-esleme-db.test.ts` (bugünkü Tuzla ve Marina davranışı; ayrı commit, taban dalın son ucunda da 12/12
 geçti), `tests/ad-esleme-yabanci-db.test.ts` (Nairobi, KES, "Espresso" örneği; 14 sınama, taban dalda 13'ü düşer),
-`tests/ad-esleme-sorgu-db.test.ts` (yabancı şube yokken kütük yazan işlemde bir kez okunur, toplu öneride satır başına değil;
-ikram okuması veri kümesinin kütüğünü kullanır), `tests/ad-esleme.test.ts` (saf kural ve kaynak taraması: ürüne bağ yazan her
+`tests/ad-esleme-sorgu-db.test.ts` (yabancı şube yokken kütük okuma sayıları; toplu öneride satır başına değil; ikram okuması
+veri kümesinin kütüğünü kullanır), `tests/ad-esleme.test.ts` (saf kural ve kaynak taraması: ürüne bağ yazan her
 dosya ve işlev kapıdan geçer, okurken çözen her dosya `urunBaglanir`'ı sorar). ModPOS'un hafızadan bağlayan içe aktarması
 artık yok (ModPOS geçmişi gün toplamı yazar, ürün bağlamaz); yapay zekâ ürün eşleştirmesi fatura kalemi içindir, satış
 satırına dokunmaz. docs/SUBE.md › Ad eşlemesi ve yabancı şube, docs/ASILPOS.md › Günlük satış. Bilerek bırakılan: Ayarlar › AsilPOS

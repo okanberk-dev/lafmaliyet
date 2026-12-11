@@ -9,7 +9,8 @@
 //   günleri; öbür ay ve öbür şubenin eski kasa satırı değişmez;
 // - önerileri uygula (applyLineMatches, applyAsilposMatches);
 // - eski kasa satırı ekleme ve ad düzeltme (saveLine): hafızadaki ad satırı bağlar;
-// - "Yeni ürün aç" (createProductForSalesLine), "Panelde ürün aç (siteden)" (openSiteProductForSalesLine; sitenin kalemiyle
+// - "Eski ürün" (setLegacyMatch; istekteki ad satırın adından farklı da olabilir, hafızaya istekteki ad yazılır) ve "Yeni
+//   ürün aç" (createProductForSalesLine; satırın kendi adı hatırlanır), "Panelde ürün aç (siteden)" (openSiteProductForSalesLine; sitenin kalemiyle
 //   ve adla, "Tümü"de iki şubenin eski kasa satırı);
 // - Ürünler › "Kasada var, panelde yok" (Bağla, Panele al): öbür şubenin ürünsüz satırı da bağlanır;
 // - okuma anında bağlananlar: AsilPOS ikramı (loadAsilposIkram) ve stok defterinin gün sonu satırı (loadLedgerOutflows;
@@ -186,6 +187,24 @@ describe("ad eşlemesi: Tuzla ve Marina'nın bugünkü davranışı", { skip: !U
       ["marina", bid],
       ["tuzla", bid],
     ]);
+  });
+
+  test("eski ürün ve Yeni ürün aç: istekteki ad eski kasa satırının adından farklıysa da (bayat sayfa) çalışır", async () => {
+    const [kek, gofret] = await listeYaz(o.db, "tuzla", "2026-10", [{ posName: "KEK" }, { posName: "GOFRET" }]);
+    assert.deepEqual(await o.sales.setLegacyMatch({ month: "2026-10", posName: "ESKI AD", lineId: kek.id }), { ok: true, data: null });
+    const eski = await hafiza(o.db, "ESKI AD");
+    assert.deepEqual([eski?.productId, eski?.isService, eski?.legacy], [null, false, true]);
+    assert.equal(await hafiza(o.db, "KEK"), undefined);
+    assert.equal((await listeSatiri(o.db, kek.id)).productId, null, "satıra dokunulmaz");
+    const a = await o.withBranchScope("tuzla", () =>
+      o.sales.createProductForSalesLine({ month: "2026-10", posName: "BASKA AD", lineId: gofret.id, name: "Gofret", size: "Tek", categoryId: t.cat, price: 60 }),
+    );
+    assert.equal(a.ok, true, JSON.stringify(a));
+    const pid = a.ok ? a.data.productId : 0;
+    assert.equal((await listeSatiri(o.db, gofret.id)).productId, pid);
+    // Yeni ürün aç satırın kendi adını hatırlar
+    assert.equal((await hafiza(o.db, "GOFRET"))?.productId, pid);
+    assert.equal(await hafiza(o.db, "BASKA AD"), undefined);
   });
 
   test("Panelde ürün aç (siteden), Tümü'de: kalemle gelen iki şubenin satırları, ad hafızası ve ayın iki şubedeki eski kasa satırları", async () => {

@@ -137,16 +137,30 @@ describe("ad eşlemesi ve yabancı para birimli şube (P7): Nairobi'nin satırı
     assert.equal((await o.sales.matchAsilposName({ month: null, posName: "DOGUM GUNU KEKI", productId: t.ihlamur, isService: false })).ok, true);
   });
 
-  test("eski ürün: istekteki ad satırın adı değilse reddedilir (yalnız Nairobi'de geçen ad Tuzla satırının kimliğiyle işaretlenmez)", async () => {
-    const [keks] = await listeYaz(o.db, "tuzla", "2026-12", [{ posName: "KEKS" }]);
-    await gunYaz(o.db, NAIROBI.id, "2026-12-01", [{ posName: "UGALI" }]);
-    const r = await o.sales.setLegacyMatch({ month: "2026-12", posName: "UGALI", lineId: keks.id });
-    assert.deepEqual(r, { ok: false, error: "Satır bu arada değişmiş; sayfayı yenileyin." });
+  test("eski ürün: Tuzla satırının kimliğiyle yalnız Nairobi'de geçen ad hafızaya yazılmaz; başka ad (Nairobi varken de) bugünkü gibi", async () => {
+    const [keks, gofret] = await listeYaz(o.db, "tuzla", "2026-12", [{ posName: "KEKS" }, { posName: "GOFRET" }]);
+    await gunYaz(o.db, NAIROBI.id, "2026-12-01", [{ posName: "UGALI" }, { posName: "MANDAZI" }]);
+    reddedildi(await o.sales.setLegacyMatch({ month: "2026-12", posName: "UGALI", lineId: keks.id }), "eski ürün");
     assert.equal(await hafiza(o.db, "UGALI"), undefined, "UGALI eski ürün yapılmadı");
     assert.equal(await hafiza(o.db, "KEKS"), undefined);
     // Satırın kendi adıyla (büyük / küçük harf farkı yok) bugünkü gibi
     assert.deepEqual(await o.sales.setLegacyMatch({ month: "2026-12", posName: "keks", lineId: keks.id }), { ok: true, data: null });
     assert.equal((await hafiza(o.db, "KEKS"))?.legacy, true);
+    // Satırın adından farklı, Nairobi'de geçmeyen ad (bayat sayfa) Nairobi varken de Tuzla'da bugünkü gibi kabul edilir
+    const [kurabiye] = await listeYaz(o.db, "tuzla", "2026-12", [{ posName: "KURABIYE" }]);
+    assert.deepEqual(await o.sales.setLegacyMatch({ month: "2026-12", posName: "ESKI AD", lineId: kurabiye.id }), { ok: true, data: null });
+    assert.equal((await hafiza(o.db, "ESKI AD"))?.legacy, true);
+    // Yeni ürün aç satırın kendi adını hatırlar (istekteki adı değil): Nairobi'de geçen adla gelse de Tuzla satırı bugünkü gibi
+    // bağlanır, Nairobi'nin adı hafızaya yazılmaz ve onun satırı ürünsüz kalır
+    const yeni = await o.withBranchScope("tuzla", () =>
+      o.sales.createProductForSalesLine({ month: "2026-12", posName: "MANDAZI", lineId: gofret.id, name: "Gofret", size: "Tek", categoryId: t.cat, price: 60 }),
+    );
+    assert.equal(yeni.ok, true, JSON.stringify(yeni));
+    const pid = yeni.ok ? yeni.data.productId : -1;
+    assert.equal((await listeSatiri(o.db, gofret.id)).productId, pid);
+    assert.equal((await hafiza(o.db, "GOFRET"))?.productId, pid);
+    assert.equal(await hafiza(o.db, "MANDAZI"), undefined);
+    assert.deepEqual((await satirlar(o.db, "MANDAZI")).map((x) => [x.branchId, x.productId]), [[NAIROBI.id, null]]);
   });
 
   test("ay vermeden: yalnız Nairobi'nin ikramında ya da iptalinde geçen ad reddedilir; Marina'nın ikramında da geçen ad bağlanır", async () => {

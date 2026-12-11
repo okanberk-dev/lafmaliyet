@@ -476,9 +476,7 @@ async function assertOpenRow(tx: Tx, o: { month: string; posName: string; lineId
     const [line] = await tx.select().from(s.salesLines).where(eq(s.salesLines.id, o.lineId));
     if (!line || line.month !== o.month) throw new UserError("Satır bulunamadı");
     yabanciSatirReddi(yabanci, [line.branchId]);
-    // İstekteki ad satırın adı olmalı: hafızaya istekteki ad yazılır (eski ürün), başka şubenin adı başka satırın kimliğiyle
-    // işaretlenmesin (P7: yalnız yabancı şubede geçen ad Türkiye satırının kimliğiyle "eski ürün" yapılamaz)
-    if (line.productId || line.isService || posMatchKey(line.posName) !== posMatchKey(o.posName)) throw new UserError(stale);
+    if (line.productId || line.isService) throw new UserError(stale);
     return line;
   }
   const d = s.posDailySales;
@@ -520,7 +518,15 @@ export async function setLegacyMatch(input: z.input<typeof legacySchema>) {
     const index = createPosMappingIndex(await db.select().from(s.posMappings));
     await db.transaction(async (tx) => {
       await assertMonthOpen(tx, data.month);
-      await assertOpenRow(tx, { month: data.month, posName, lineId: data.lineId });
+      const line = await assertOpenRow(tx, { month: data.month, posName, lineId: data.lineId });
+      // Hafızaya istekteki ad yazılır; eski kasa satırının adından farklı olabilir (bayat sayfa: Tuzla ve Marina'da bugünkü
+      // gibi kabul edilir). Yalnız yabancı para birimli şubede geçen ad Türkiye satırının kimliğiyle "eski ürün" yapılmaz
+      // (P7). Yabancı şube yokken burada hiçbir şey okunmaz
+      if (line && posMatchKey(line.posName) !== posMatchKey(posName)) {
+        const yabanci = await yabanciSubeler(tx);
+        const disarida = await yalnizYabancidaGecen(tx, yabanci, posName);
+        if (disarida) yabanciSatirReddi(yabanci, [disarida.id]);
+      }
       await writeMapping(tx, posName, null, false, index.storedNames(posName), true);
     });
     await logActivity(me, "POS eşleştirmesi", `${posName} → eski ürün (tahmini maliyetle bırakıldı) · ${monthLabel(data.month)}`);
