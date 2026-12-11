@@ -78,7 +78,11 @@ const shortText = (max: number) =>
 /** ISO an (AsilPOS'un `new Date().toISOString()`'i) */
 const isoInstant = z.string().max(40).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/).nullable();
 
-/** Günün KDV dökümünün bir oranı: oran (%), matrah ve KDV, TL (AsilPOS'un summary.kdv'si; Σ(matrah + KDV) = zTotal) */
+/**
+ * Günün KDV dökümünün bir oranı: oran (%), matrah ve KDV, TL (AsilPOS'un summary.kdv'si; Σ(matrah + KDV) = zTotal). Vergi
+ * kodlu şubede satır oran ve kod başınadır (hesap sözleşmesi §6; `code` bugün okunmaz, şema düşürür; aynı orandaki iki
+ * satır ayrı kalır: tests/asilpos-gun-vergi-kodu.test.ts)
+ */
 export const vatLineSchema = z.object({
   rate: z.number().finite().min(0).max(100),
   base: tl,
