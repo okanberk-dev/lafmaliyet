@@ -144,7 +144,7 @@ test("kasanın okutma gönderimi: cihaz kasa:<kimlik>, kişi olayın adı (yoksa
   assert.equal(kasaGonderimi({ ...g([o]), gonderim: "0001-01-01T00:00:00+01:00" }), null);
 });
 
-test("kasadan gelen anlar makul yıl aralığında (2000–2100): dışındaki 400 ve alanı, 500 değil", () => {
+test("kasanın kendi anları (özet, uygulandı) 2000–2100; cihaz saatiyle gelen olay anları 1–9999: dışındaki 400 ve alanı, 500 değil", () => {
   const { belge: _b, surum: _su, ...ozetOrtak } = ortak;
   void _b;
   void _su;
@@ -152,12 +152,19 @@ test("kasadan gelen anlar makul yıl aralığında (2000–2100): dışındaki 4
   for (const an of [sifirYili, "1999-12-31T23:59:59Z", "2101-01-01T00:00:00Z"]) {
     assert.deepEqual(govdeCoz("ozet", JSON.stringify({ ...ozetOrtak, an, neden: "gun_sonu", bakiyeler: [] }), "nairobi"), { ok: false, hata: "invalid", field: "an" }, an);
     assert.deepEqual(govdeCoz("uygulandi", JSON.stringify({ ...ortak, an, uygulanan: [] }), "nairobi"), { ok: false, hata: "invalid", field: "an" }, an);
-    const olay = { id: "00000000-0000-4000-8000-000000000001", barkod: "8680000000013", adet: 1, zaman: an };
-    const ol = { v: 1, sube: "nairobi", kasa: ortak.kasa, belge: 5, gonderim: "2026-12-11T09:00:00Z", olaylar: [olay] };
-    assert.deepEqual(govdeCoz("olaylar", JSON.stringify(ol), "nairobi"), { ok: false, hata: "invalid", field: "olaylar" }, an);
-    assert.deepEqual(govdeCoz("olaylar", JSON.stringify({ ...ol, gonderim: an, olaylar: [{ ...olay, zaman: "2026-12-11T08:59:00Z" }] }), "nairobi"), { ok: false, hata: "invalid", field: "gonderim" }, an);
   }
   assert.ok(govdeCoz("ozet", JSON.stringify({ ...ozetOrtak, an: "2000-01-01T00:00:00Z", neden: "gun_sonu", bakiyeler: [] }), "nairobi").ok);
+
+  // Olayın zamanı ve gönderimi cihazın saatidir: saati sıfırlanmış cihaz (1970, 1999) ya da ileri giden saat (2101)
+  // reddedilmez, panel saatine çevrilir; yalnız saklanamayan an (UTC'de 0000 yılı) 400
+  const olay = { id: "00000000-0000-4000-8000-000000000001", barkod: "8680000000013", adet: 1, zaman: "2026-12-11T08:59:00Z" };
+  const ol = { v: 1, sube: "nairobi", kasa: ortak.kasa, belge: 5, gonderim: "2026-12-11T09:00:00Z", olaylar: [olay] };
+  assert.deepEqual(govdeCoz("olaylar", JSON.stringify({ ...ol, olaylar: [{ ...olay, zaman: sifirYili }] }), "nairobi"), { ok: false, hata: "invalid", field: "olaylar" });
+  assert.deepEqual(govdeCoz("olaylar", JSON.stringify({ ...ol, gonderim: sifirYili }), "nairobi"), { ok: false, hata: "invalid", field: "gonderim" });
+  for (const an of ["1970-01-01T00:00:05Z", "1999-12-31T23:59:59Z", "2101-01-01T00:00:00Z"]) {
+    assert.ok(govdeCoz("olaylar", JSON.stringify({ ...ol, olaylar: [{ ...olay, zaman: an }] }), "nairobi").ok, `zaman ${an}`);
+    assert.ok(govdeCoz("olaylar", JSON.stringify({ ...ol, gonderim: an }), "nairobi").ok, `gonderim ${an}`);
+  }
 });
 
 test("sonuçta sayılmayanların sınırı yok (12.000 belgenin satırlar ve sıfırla toplamı); satırlar 12.000", () => {
