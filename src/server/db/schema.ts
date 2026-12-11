@@ -3970,7 +3970,7 @@ export const magazaStokBelgeleri = pgTable(
     kasaDurumSayi: integer("kasa_durum_sayi"),
     kasaDurumAt: timestamp("kasa_durum_at", { withTimezone: true }),
     /** Kasanın bildirimlerinin tekrar anahtarları (KP-46b; bildirim türü → { surum, anahtar, neden }) */
-    kasaBildirimleri: jsonb("kasa_bildirimleri").$type<Record<string, { surum: number; anahtar: string; neden?: string }>>().notNull().default(sql`'{}'::jsonb`),
+    kasaBildirimleri: jsonb("kasa_bildirimleri").$type<Record<string, { surum: number; anahtar: string; neden?: string; anahtarlar?: string[] }>>().notNull().default(sql`'{}'::jsonb`),
     /** Sonuçta kapsamda olup sonuca giremeyen stoklu kasa ürünü sayısı */
     disarida: integer("disarida"),
     acanId: integer("acan_id").references(() => users.id, { onDelete: "set null" }),

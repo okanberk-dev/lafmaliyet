@@ -20,6 +20,7 @@ import {
   baglantiStokAlani,
   GOVDE_EN_COK,
   govdeCoz,
+  gunlukHatasi,
   imlecCoz,
   imlecYaz,
   kasaGonderimi,
@@ -138,6 +139,44 @@ test("kasanın okutma gönderimi: cihaz kasa:<kimlik>, kişi olayın adı (yoksa
   assert.equal(kasaGonderimi(g([{ ...o, adet: 0 }])), null);
   assert.equal(kasaGonderimi(g([{ ...o, adet: -1 }])), null, "eksi yalnız geri almada");
   assert.equal(kasaGonderimi(g([{ ...o, zaman: "dün" }])), null);
+  // UTC'de 0000 yılına düşen an okutma şemasında da geçersiz (veritabanına gitmez)
+  assert.equal(kasaGonderimi(g([{ ...o, zaman: "0001-01-01T00:00:00+01:00" }])), null);
+  assert.equal(kasaGonderimi({ ...g([o]), gonderim: "0001-01-01T00:00:00+01:00" }), null);
+});
+
+test("kasadan gelen anlar makul yıl aralığında (2000–2100): dışındaki 400 ve alanı, 500 değil", () => {
+  const { belge: _b, surum: _su, ...ozetOrtak } = ortak;
+  void _b;
+  void _su;
+  const sifirYili = "0001-01-01T00:00:00+01:00";
+  for (const an of [sifirYili, "1999-12-31T23:59:59Z", "2101-01-01T00:00:00Z"]) {
+    assert.deepEqual(govdeCoz("ozet", JSON.stringify({ ...ozetOrtak, an, neden: "gun_sonu", bakiyeler: [] }), "nairobi"), { ok: false, hata: "invalid", field: "an" }, an);
+    assert.deepEqual(govdeCoz("uygulandi", JSON.stringify({ ...ortak, an, uygulanan: [] }), "nairobi"), { ok: false, hata: "invalid", field: "an" }, an);
+    const olay = { id: "00000000-0000-4000-8000-000000000001", barkod: "8680000000013", adet: 1, zaman: an };
+    const ol = { v: 1, sube: "nairobi", kasa: ortak.kasa, belge: 5, gonderim: "2026-12-11T09:00:00Z", olaylar: [olay] };
+    assert.deepEqual(govdeCoz("olaylar", JSON.stringify(ol), "nairobi"), { ok: false, hata: "invalid", field: "olaylar" }, an);
+    assert.deepEqual(govdeCoz("olaylar", JSON.stringify({ ...ol, gonderim: an, olaylar: [{ ...olay, zaman: "2026-12-11T08:59:00Z" }] }), "nairobi"), { ok: false, hata: "invalid", field: "gonderim" }, an);
+  }
+  assert.ok(govdeCoz("ozet", JSON.stringify({ ...ozetOrtak, an: "2000-01-01T00:00:00Z", neden: "gun_sonu", bakiyeler: [] }), "nairobi").ok);
+});
+
+test("sonuçta sayılmayanların sınırı yok (12.000 belgenin satırlar ve sıfırla toplamı); satırlar 12.000", () => {
+  const sayilmayanlar = Array.from({ length: 12_001 }, (_, i) => [i + 1, 1]);
+  const r = govdeCoz("sonuc", JSON.stringify({ ...ortak, satirlar: [[1, 3, -1, 0]], sayilmayanlar }), "nairobi");
+  assert.ok(r.ok && r.data.sayilmayanlar.length === 12_001, "12.001 sayılmayan kabul edilir");
+});
+
+test("günlüğe giden hata iletisi sorgu parametrelerini (kişi adı, barkod) taşımaz", () => {
+  const sorgu = Object.assign(new Error('Failed query: insert into "magaza_stok_okutmalari" values ($1, $2)\nparams: 4e9cfc5f,Wanjiru Kamau'), {
+    query: 'insert into "magaza_stok_okutmalari" values ($1, $2)',
+    params: ["4e9cfc5f", "Wanjiru Kamau"],
+    cause: Object.assign(new Error('new row for relation "magaza_stok_okutmalari" violates check constraint "x"'), { code: "23514" }),
+  });
+  const m = gunlukHatasi(sorgu);
+  assert.doesNotMatch(m, /Wanjiru|4e9cfc5f|params/);
+  assert.match(m, /violates check constraint/);
+  assert.match(m, /Failed query: insert into "magaza_stok_okutmalari"/);
+  assert.equal(gunlukHatasi("düz metin"), "düz metin");
 });
 
 // ---------------------------------------------------------------- Uçların kaynağı
@@ -159,6 +198,8 @@ test("altı imzalı uç sözleşmedeki yollarda: şube imzadan, önbelleksiz, ot
     assert.ok(sozlesme.includes(`${tur === "GET" ? "GET" : "POST"} ${yol}?`), `${f}: sözleşmede ${yol}`);
     const src = read(f);
     assert.match(src, /await connection\(\);/, f);
+    assert.match(src, /console\.error\("\[asilpos stok \w+\] (yazılamadı|okunamadı):", gunlukHatasi\(e\)\);/, `${f}: hata günlüğü parametresiz`);
+    assert.doesNotMatch(src, /e\.message/, f);
     assert.match(src, /headers: \{ \.\.\.NO_STORE, \.\.\.r\.headers \}/, f);
     assert.doesNotMatch(src, /requireCan|requireUser|getSession|cookies\(/, `${f}: oturumla açılmaz`);
     if (tur === "GET") {

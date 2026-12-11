@@ -1,6 +1,6 @@
 import { connection, type NextRequest } from "next/server";
 
-import { GOVDE_EN_COK } from "@/lib/perakende/stok-kasa";
+import { GOVDE_EN_COK, gunlukHatasi } from "@/lib/perakende/stok-kasa";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { posRequestCaller } from "@/server/asilpos/ingest";
 import { receivePosStokBildirimi } from "@/server/asilpos/stok-belgesi";
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     });
     return Response.json(r.body, { status: r.status, headers: { ...NO_STORE, ...r.headers } });
   } catch (e) {
-    console.error("[asilpos stok sonuc] yazılamadı:", e instanceof Error ? e.message : e);
+    console.error("[asilpos stok sonuc] yazılamadı:", gunlukHatasi(e));
     return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
   }
 }

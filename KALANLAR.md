@@ -257,6 +257,16 @@ günlüğüyle altın test `tests/stok-kasa-sabit-db.test.ts`, dosyalar taban da
 uçları perakende şubeye 409 `perakende_sube`. Kasanın bildirdiği stok seviyesi saklanır; düşükse Bitir, tamamla ve onay
 uyarı döndürür (engellemez). Yeni zamanlayıcı ve itme yok. Sıradaki: KP-48a (telefonun okutma ucu), kasada KP-16b (bu
 uçları çağıran yan), KP-48, KP-49 (ekranlar; uyarıyı gösterir), KP-24 (özet ekranı); docs/MAGAZA-STOK.md §9.
+İncelemenin düzeltmeleri (aynı dal): liste adayları kilitlenir (aynı anda çeken iki kasadan yalnız biri belgeyi alır);
+sonuçta sayılmayanlara 12.000 sınırı yok (onay Sıfırla'yı denetler); özet şube başına kilitle (eşzamanlı yeniden deneme tek
+kayıt), bakiyelerde yalnız şubenin ürünleri, 10 dakikadan ileri anlı özet 400; durumda eski anahtarın yeniden denemesi
+`tekrar`; kasadan gelen anlar 2000–2100 (dışı 400, 500 değil); kafe şubesinin imzasıyla bildirimler mağaza tablolarını okumadan
+`perakende_degil`; hata günlüğü sorgu parametresiz; Bitir, tamamla ve onay belgenin kasaya giden biçimini ölçer (1 MB'a zarf
+payıyla sığmazsa eylem geri alınır). **Açık (sözleşme, iki depoda aynı PR serisinde):** sözleşmenin "en büyük belge de tek
+sayfaya sığar" cümlesi barkod ve stok kodunun uzunluğuna bağlı (40'ar karakterle 12.000 satır 1 MB'ı aşar); panel bunu
+eylemde denetliyor ama sözleşmede yazılı değil: ya satır sınırı ya da "belge kasaya giden biçimde en çok ~1 MB" kuralı
+sözleşmeye girmeli. Özetin ileri an kuralı (panel saatinden 10 dakikadan ileri 400 `an`) da sözleşmede yazılı değil; kasadaki
+§4l ile birlikte eklenmeli (bugünkü kasa saat farkını `simdi`'den ölçtüğü için etkilenmez).
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi

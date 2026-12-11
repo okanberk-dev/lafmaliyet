@@ -5,6 +5,7 @@ import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { hasFeature } from "@/lib/branch-features";
 import {
   baglantiStokAlani,
+  gunlukHatasi,
   imlecYaz,
   kasaStokKey,
   LISTE_EN_COK_BAYT,
@@ -17,7 +18,8 @@ import { isTuruOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
 import { getDb, schema as s, type DB } from "@/server/db";
 
-import { KasaBelgeHatasi } from "./stok-belgesi";
+import { KasaBelgeHatasi, subeninUrunleri } from "./stok-belgesi";
+import { belgeCikti, siraAnahtari } from "./stok-kasa-cikti";
 
 /**
  * Mağaza stok belgesinin kasaya dönük okumaları ve özet (KP-46b; sözleşme docs/MAGAZA-STOK-SOZLESME.md, notu
@@ -29,9 +31,6 @@ import { KasaBelgeHatasi } from "./stok-belgesi";
  * tablolarına gidilmez: bağlantı alanı şubenin zaten okunan satırından karar verir (tests/stok-kasa-sabit-db.test.ts sorgu
  * günlüğüyle sınar).
  */
-
-type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-type Belge = typeof s.magazaStokBelgeleri.$inferSelect;
 
 /** Bağlantı ucunun okuduğu şube satırının gereken alanları */
 export interface StokSubeSatiri {
@@ -63,7 +62,7 @@ export async function baglantiStok(db: DB, branch: StokSubeSatiri | null): Promi
       .where(eq(s.magazaStokBelgeleri.branchId, branch.id));
     return baglantiStokAlani(r?.n == null ? 0 : Number(r.n));
   } catch (e) {
-    console.error("[asilpos baglanti] stok işareti okunamadı:", e instanceof Error ? e.message : e);
+    console.error("[asilpos baglanti] stok işareti okunamadı:", gunlukHatasi(e));
     return null;
   }
 }
@@ -84,74 +83,11 @@ export async function noteKasaStok(db: Pick<DB, "execute">, branchId: string, se
         where integration_state.value ->> 'seviye' is distinct from ${seviye === null ? null : String(seviye)}
           or (integration_state.value ->> 'at') < ${eski}`);
   } catch (e) {
-    console.error("[asilpos baglanti] kasanın stok seviyesi yazılamadı:", e instanceof Error ? e.message : e);
+    console.error("[asilpos baglanti] kasanın stok seviyesi yazılamadı:", gunlukHatasi(e));
   }
 }
 
 // ---------------------------------------------------------------- Belge listesi
-
-const ms = (d: Date | null | undefined) => (d ? d.getTime() : null);
-const iso = (d: Date | null | undefined) => (d ? d.toISOString() : null);
-
-/** Belgenin listedeki sıra anahtarı: mal kabul ve çıkış önce (onay anına göre), sonra sayım (eskisi önce) */
-function siraAnahtari(b: Pick<Belge, "id" | "tur" | "onaylandiAt">): SiraAnahtari {
-  return b.tur === "sayim" ? { grup: 1, an: 0, id: b.id } : { grup: 0, an: b.onaylandiAt?.getTime() ?? 0, id: b.id };
-}
-
-/** Belgenin satırları sözleşmenin dizi biçiminde (konumlar sabit; ürün kimliğine göre) */
-async function satirlari(tx: Tx, b: Belge): Promise<{ satirlar: unknown[][]; sifirla?: unknown[][] }> {
-  const sr = s.magazaStokBelgeSatirlari;
-  const u = s.perakendeUrunler;
-  const rows = await tx
-    .select({
-      urunId: sr.urunId,
-      barkod: u.barkod,
-      sku: u.sku,
-      sayilan: sr.sayilan,
-      ilk: sr.ilkOkutma,
-      son: sr.sonOkutma,
-      sayilmadi: sr.sayilmadi,
-      kasadaYok: sr.kasadaYok,
-      karar: sr.karar,
-      fark: sr.fark,
-      beklenen: sr.beklenen,
-    })
-    .from(sr)
-    .innerJoin(u, eq(u.id, sr.urunId))
-    .where(eq(sr.belgeId, b.id))
-    .orderBy(asc(sr.urunId));
-  if (b.tur !== "sayim") return { satirlar: rows.filter((r) => r.sayilan > 0).map((r) => [r.urunId, r.barkod, r.sku, r.sayilan]) };
-  if (b.durum === "kasada") {
-    return {
-      satirlar: rows.filter((r) => !r.sayilmadi && (r.ilk ?? r.son)).map((r) => [r.urunId, r.barkod, r.sku, r.sayilan, ms(r.ilk ?? r.son), ms(r.son ?? r.ilk)]),
-    };
-  }
-  // Onaylı sayım: yalnız onaylanan satırlar (sayılan, kasada karşılığı olan, reddedilmemiş, farkı gelmiş); sıfırlanacaklar ayrı
-  const satirlar = rows.filter((r) => !r.sayilmadi && !r.kasadaYok && r.karar !== "ret" && r.fark !== null).map((r) => [r.urunId, r.barkod, r.sku, r.sayilan, ms(r.ilk ?? r.son), r.fark]);
-  if (b.sayilmayanlar !== "sifirla") return { satirlar };
-  return { satirlar, sifirla: rows.filter((r) => r.sayilmadi && r.karar !== "ret" && r.beklenen !== null).map((r) => [r.urunId, r.barkod, r.sku, r.beklenen]) };
-}
-
-/** Belge sözleşmenin biçiminde (sözleşme › Belge listesi `belgeler[]`); yalnız sözleşmedeki alanlar */
-async function belgeCikti(tx: Tx, b: Belge): Promise<Record<string, unknown>> {
-  const out: Record<string, unknown> = { id: b.id, surum: b.surum, tur: b.tur, durum: b.durum };
-  if (b.durum === "onaylandi") {
-    out.onaylandi = iso(b.onaylandiAt);
-    if (b.onaylayanAdi) out.onaylayan = b.onaylayanAdi.slice(0, 60);
-  }
-  if (b.tur === "cikis") out.neden = b.neden ?? "diger";
-  if (b.tur === "sayim") {
-    out.kapsam = b.kapsam;
-    if (b.kapsam === "bolum") out.kapsamUrunler = b.kapsamUrunler ?? [];
-    out.acilis = b.acilis;
-    out.bitti = iso(b.bittiAt);
-    if (b.durum === "onaylandi") {
-      out.egitim = b.egitim === true;
-      out.sayilmayanlar = b.sayilmayanlar;
-    }
-  }
-  return { ...out, ...(await satirlari(tx, b)) };
-}
 
 export interface BelgeListesi {
   isaret: string;
@@ -167,8 +103,10 @@ const ZARF_PAYI = 2048;
  * Kasanın belge listesi (sözleşme › Belge listesi): `kasada` sayımlar ve `onaylandi` belgeler, önce mal kabul ve çıkış (onay
  * anına göre), sonra sayım; başka kasa kimliğinin çektiği belge görünmez. Yanıt 1 MB'ı aşacaksa kalan belgeler sonraki sayfaya
  * (`devam`: son verilen belgenin sıra anahtarı); her sayfada en az bir belge. Verilen belgeye kasa kimliği (ilk çeken) ve
- * çekildiği an yazılır; sürüm ve işaret değişmez. Açık sayım ve mal kabullerin yalnız başlığı (kör sayım: adet ve beklenen yok).
- * Tek işlem; şube perakende ve stok açık değilse `perakende_degil`
+ * çekildiği an yazılır; sürüm ve işaret değişmez. Adaylar `for update` ile kilitlenir (kilit sırası şube → belge): aynı anda
+ * çeken iki kasadan ikincisi birincinin işlemini bekler, satır yeniden denetlenir ve birincinin aldığı belge ikinciye
+ * verilmez ("ilk çeken alır"). Açık sayım ve mal kabullerin yalnız başlığı (kör sayım: adet ve beklenen yok). Tek işlem; şube
+ * perakende ve stok açık değilse `perakende_degil`
  */
 export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnahtari | null, db: DB = getDb()): Promise<BelgeListesi> {
   return db.transaction(async (tx) => {
@@ -185,7 +123,8 @@ export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnah
       .select()
       .from(t)
       .where(and(eq(t.branchId, subeId), or(and(eq(t.tur, "sayim"), eq(t.durum, "kasada")), eq(t.durum, "onaylandi")), or(isNull(t.kasaKimligi), eq(t.kasaKimligi, kasa))))
-      .orderBy(asc(t.id));
+      .orderBy(asc(t.id))
+      .for("update");
     const sirali = adaylar
       .map((b) => ({ b, k: siraAnahtari(b) }))
       .filter((x) => !devam || siraKarsilastir(x.k, devam) > 0)
@@ -228,8 +167,9 @@ export async function belgeListesi(subeId: string, kasa: string, devam: SiraAnah
 const KASA_ADI = "AsilPOS";
 
 /**
- * Kasanın stok özeti (sözleşme › Bildirimler `ozet`): şube başına son gerçek ve son deneme özeti. Aynı tekrar anahtarı her
- * denetimden önce `tekrar`. Anı saklanandan yeni değilse yok sayılır (`tekrar`); `egitim: true` özet gerçek özetin yerine
+ * Kasanın stok özeti (sözleşme › Bildirimler `ozet`): şube başına son gerçek ve son deneme özeti. Kafe şubesinde özet tablosu
+ * okunmadan `perakende_degil`; sonra aynı tekrar anahtarı her öbür denetimden önce `tekrar` (şube başına kilitle: eşzamanlı
+ * yeniden deneme de). Bakiyelere yalnız şubenin kataloğundaki ürünler girer. Anı saklanandan yeni değilse yok sayılır (`tekrar`); `egitim: true` özet gerçek özetin yerine
  * geçmez; `deneme_bitti` ve her `egitim: false` özet deneme özetinin bakiyelerini siler. Tek işlem, işlem geçmişine "AsilPOS"
  * adıyla (bakiyeler değil, sayısı)
  */
@@ -240,10 +180,15 @@ export async function kasaOzetiYaz(subeId: string, g: Pick<OzetGovdesi, "kasa" |
       .from(s.branches)
       .where(eq(s.branches.id, subeId))
       .for("share");
+    // Kafe şubesinde özet tablosuna hiç gidilmez (sözleşme › Yokken)
+    if (!sube || isTuruOf(sube.businessType) !== "perakende") throw new KasaBelgeHatasi("perakende_degil");
+    // Şube başına özet kilidi: ilk özette kilitlenecek satır yoktur; aynı anahtarla eşzamanlı yeniden deneme bunu bekler ve
+    // birincinin yazdığını görüp `tekrar` alır (ikinci kayıt, ikinci işlem geçmişi satırı yok)
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`magaza_stok_ozeti:${subeId}`}))`);
     const o = s.magazaStokOzetleri;
     const satirlar = await tx.select().from(o).where(eq(o.branchId, subeId)).for("update");
     if (satirlar.some((r) => r.anahtar === g.anahtar)) return { tekrar: true };
-    if (!sube || !stokSubesi(sube)) throw new KasaBelgeHatasi("perakende_degil");
+    if (!stokSubesi(sube)) throw new KasaBelgeHatasi("perakende_degil");
     const gercek = satirlar.find((r) => !r.egitim) ?? null;
     const deneme = satirlar.find((r) => r.egitim) ?? null;
     const simdi = new Date();
@@ -264,7 +209,9 @@ export async function kasaOzetiYaz(subeId: string, g: Pick<OzetGovdesi, "kasa" |
     }
     const hedef = g.egitim ? deneme : gercek;
     if (hedef && hedef.an.getTime() >= g.an.getTime()) return { tekrar: true };
-    const bakiyeler = [...new Map(g.bakiyeler.map(([id, q]) => [id, q] as const))].sort((a, b) => a[0] - b[0]);
+    // Yalnız şubenin kataloğundaki ürünler (başka şubenin ya da var olmayan kimlik atılır)
+    const subeninki = await subeninUrunleri(tx, subeId, g.bakiyeler.map(([id]) => id));
+    const bakiyeler = [...new Map(g.bakiyeler.filter(([id]) => subeninki.has(id)).map(([id, q]) => [id, q] as const))].sort((a, b) => a[0] - b[0]);
     await yaz(g.egitim, { an: g.an, neden: g.neden, gun: g.gun ?? null, bakiyeler, disarida: g.disarida ?? 0 });
     if (!g.egitim && deneme?.bakiyeler) {
       await tx.update(o).set({ bakiyeler: null, updatedAt: simdi }).where(and(eq(o.branchId, subeId), eq(o.egitim, true)));

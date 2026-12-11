@@ -194,7 +194,7 @@ Uçlar yalnız AsilPOS'un imzasıyla (şubenin kasa anahtarı, sorgu imzaya gire
 
 | Uç | Dosya | İş |
 | --- | --- | --- |
-| `GET /api/panel/pos/stok/belgeler?sube=&kasa=&v=1&devam=` | `src/app/api/panel/pos/stok/belgeler/route.ts` | Kasaya düşen belgeler: `kasada` sayımlar ve `onaylandi` belgeler (önce mal kabul ve çıkış, onay anına göre; sonra sayım), açık sayım ve mal kabullerin yalnız başlığı, şubenin işareti; 1 MB'ı aşacak sayfada `devam` imleci, her sayfada en az bir belge. Verilen belgeye ilk çeken kasanın kimliği ve çekildiği an yazılır; başka kasanın çektiği belge görünmez |
+| `GET /api/panel/pos/stok/belgeler?sube=&kasa=&v=1&devam=` | `src/app/api/panel/pos/stok/belgeler/route.ts` | Kasaya düşen belgeler: `kasada` sayımlar ve `onaylandi` belgeler (önce mal kabul ve çıkış, onay anına göre; sonra sayım), açık sayım ve mal kabullerin yalnız başlığı, şubenin işareti; 1 MB'ı aşacak sayfada `devam` imleci, her sayfada en az bir belge. Verilen belgeye ilk çeken kasanın kimliği ve çekildiği an yazılır; başka kasanın çektiği belge görünmez (adaylar kilitlenir: aynı anda çeken iki kasadan yalnız biri alır) |
 | `POST …/stok/belge/sonuc` | `…/stok/belge/sonuc/route.ts` | Sayımın kasada hesaplanan farkı (beklenen, fark, sayılmayan, kasada yok); belge incelemeye geçer |
 | `POST …/stok/belge/durum` | `…/stok/belge/durum/route.ts` | Kasa sayımı bekletiyor ya da yeniden hesaplatıyor (`yeniden_hesap`, `egitim_degisti`) |
 | `POST …/stok/belge/uygulandi` | `…/stok/belge/uygulandi/route.ts` | Kasa belgeyi stoğa uyguladı (uygulanmayan satırlar nedenleriyle); gelen bakiyeler aynı kipin özetine işlenir |
@@ -209,8 +209,9 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
 - **Denetim sırası:** anahtar yok 503, gövde sınırı 413 (liste 1 MB yanıt; sonuç, uygulandı, özet 1 MB; durum 4 KB; olaylar 64 KB
   ve 200 olay), imza 401, sorgudaki şube 409 `wrong_branch`, hız 429 ve `Retry-After` (liste ve bildirimler şube başına dakikada
   30; olaylar kasa kimliği başına dakikada 60), gövde 400 `invalid` ve `field`, gövdedeki şube 409 `wrong_branch`; sonra veri
-  katmanı: **tekrar anahtarı her denetimden önce** (aynı anahtar ikinci kayıt açmaz, `tekrar: true`), şube perakende ve stoğu açık
-  değil 409 `perakende_degil`, belge yok 404, sürüm ya da durum değişti 409 `belge_degisti` (`durum`, `surum` ile), başka kasa
+  katmanı: şubenin iş türü perakende değilse mağaza tablolarına hiç gidilmeden 409 `perakende_degil` (kafe şubesinde sorgu
+  yok), **tekrar anahtarı her öbür denetimden önce** (aynı anahtar ikinci kayıt açmaz, `tekrar: true`; durumda öncekilerin
+  anahtarları da saklanır: eski anahtarın yeniden denemesi son nedeni geri çevirmez), stoğu kapalı 409 `perakende_degil`, belge yok 404, sürüm ya da durum değişti 409 `belge_degisti` (`durum`, `surum` ile), başka kasa
   409 `baska_kasa`, okutmaya kapalı 409 `belge_kapali`. Her bildirim tek işlem; işlem geçmişine "AsilPOS" adıyla.
 - **Bağlantı sorusu:** yanıta `stok: { isaret, v }` yalnız şube perakende ve stoğu açıkken eklenir (belgelerin en büyük sürümü;
   belge yokken "0"). Karar şubenin zaten okunan satırından: kafede sorgu yok, alan yok, yanıt bayt bayt aynı. İşaret okunamazsa
@@ -222,6 +223,17 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   eylemin sonucuyla döner (`kasaUyarisi`); eylemi engellemez. Ekran KP-48 ve KP-49'da gösterir.
 - **Eğitim:** sonuç ve uygulandı belgenin eğitim kipini taşır; deneme özeti gerçek özetin yerine geçmez, her gerçek özet ve
   `deneme_bitti` deneme bakiyelerini siler. Özetin anı saklanandan yeni değilse yok sayılır (`tekrar`).
+- **Özet:** şube başına kilitle yazılır (ilk özette de: aynı anahtarla eşzamanlı yeniden deneme tek kayıt); bakiyelere ve
+  uygulandının bakiyelerine yalnız şubenin kataloğundaki ürünler girer. Özetin anı panelin saatinden 10 dakikadan çok ilerideyse
+  400 `invalid` (`an`): kasanın saati bozuktur, kabul edilse sonraki özetler "eski an" sayılıp özet donardı. Uygulandının ileri
+  anı reddedilmez (uygulama her zaman yazılır), şimdiye çekilir.
+- **Anlar ve sınırlar:** kasadan gelen anlar (olay, gönderim, özet, uygulandı) UTC'de 2000–2100 yılları arasında olmalı; dışı
+  400 `invalid` (veritabanına gitmez). Sonuçta `sayilmayanlar`'ın sınırı yok (büyük katalogda 12.000'i aşar; belgenin 12.000
+  satırı `satirlar` ve `sifirla` toplamıdır, onay denetler: aşarsa yalnız Değiştirme). Bitir, tamamla ve onay belgenin kasaya
+  giden biçimini de ölçer (`src/server/perakende/stok-kasa-cikti.ts`): 1 MB'dan zarf payı (32 KB) düşülünce sığmıyorsa
+  ("kasaya tek parça gidemeyecek kadar büyük") eylem geri alınır; uzun barkod ve stok koduyla 12.000 satır 1 MB'ı aşabilir.
+- **Günlük:** uçların ve veri katmanının hata satırı sorgunun parametrelerini (kişi adı, barkod, kimlikler) taşımaz
+  (`gunlukHatasi`: `describeError` ve `redactText`).
 - **Kasayı serbest bırak** (kasa açılışı, `releaseTill`): perakende şubede uygulanmamış belgelerin kasa kimliği silinir, yeni
   kasa listeyi baştan alır; işlem geçmişine "Stok belgelerinin kasası bırakıldı". Kafede hiçbir şey yapmaz.
 - **Hammadde uçları:** kafenin "Kasadan mal girişi" (`/api/panel/pos/stok/malzemeler`, `/api/panel/pos/stok/giris`) perakende

@@ -2,6 +2,7 @@ import "server-only";
 
 import { checkAsilposRequest, wrongBranchBody } from "@/lib/asilpos/request";
 import {
+  AN_ILERI_PAYI_MS,
   GOVDE_EN_COK,
   govdeCoz,
   imlecCoz,
@@ -185,6 +186,8 @@ async function bildirimiAl(tur: BildirimTuru, input: StokUcGirdisi, deps: Deps, 
       }
       case "ozet": {
         const d = g as OzetGovdesi;
+        // `an` panel saatine çevrilmiştir: panelin saatinden çok ilerideyse kasanın saati bozuk (kabul edilse özet donardı)
+        if (d.an.getTime() > now + AN_ILERI_PAYI_MS) return sonuc(400, { error: "invalid", field: "an" }, branchId);
         ek.not = `neden=${d.neden}${d.egitim ? " egitim=1" : ""} urun=${d.bakiyeler.length}`;
         ({ tekrar } = await kasaOzetiYaz(branchId, d, db));
         break;

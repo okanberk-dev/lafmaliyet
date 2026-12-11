@@ -288,11 +288,14 @@ describe("stok belgesinin kasa uçları: kafenin kasa uçları sabit", { skip: !
     sabit("islem-gecmisi", ilk.gecmis);
   });
 
-  test("kafe şubelerinin kasa sorularında mağaza stok tablosu okunmaz (sorgu günlüğü)", () => {
+  test("kafe şubelerinin kasa sorularında mağaza stok tabloları ve perakende kataloğu okunmaz (sorgu günlüğü)", () => {
     assert.ok(ilkSorgular.length > 0, "sorgu günlüğü boş: günlüklü bağlantı kullanılmadı");
     assert.ok(ilkSorgular.some((q) => /integration_state|branch_settings|"branches"/.test(q)), "günlükte bağlantı sorusunun sorguları yok");
-    assert.deepEqual(ilkSorgular.filter((q) => /magaza_stok_/i.test(q)), []);
-    assert.deepEqual(doluSorgular.filter((q) => /magaza_stok_/i.test(q)), []);
+    // Bağlantı ucu kataloğun sızıntı kapısında izinli (tests/perakende-katalog.test.ts): kafe dalının korumasıdır; mağaza stok
+    // tablolarıyla birlikte perakende_ tabloları (katalog dahil) da hiç okunmaz
+    const MAGAZA = /magaza_stok_|perakende_/i;
+    assert.deepEqual(ilkSorgular.filter((q) => MAGAZA.test(q)), []);
+    assert.deepEqual(doluSorgular.filter((q) => MAGAZA.test(q)), []);
   });
 
   test("Nairobi'de stok belgeleri yazılıyken ve Nairobi'nin kasası stoklu sorarken Tuzla ve Marina'nın kasa uçları aynı dosyalarla aynı", async () => {

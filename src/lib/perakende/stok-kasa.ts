@@ -10,7 +10,9 @@
 
 import { z } from "zod";
 
-import { BELGE_SATIR_EN_COK, KASA_DURUM_NEDENLERI, KISI_ADI_EN_COK, OLAY_TOPLU_EN_COK, okutmaGonderimiSemasi, UYGULANMAMA_NEDENLERI, type OkutmaGonderimiGirdisi } from "./stok-belgesi";
+import { describeError, redactText } from "../error-log";
+
+import { anMakul, BELGE_SATIR_EN_COK, KASA_DURUM_NEDENLERI, KISI_ADI_EN_COK, OLAY_TOPLU_EN_COK, okutmaGonderimiSemasi, UYGULANMAMA_NEDENLERI, type OkutmaGonderimiGirdisi } from "./stok-belgesi";
 
 // ---------------------------------------------------------------- Seviye ve sınırlar (sözleşme › Sınırlar, Sürüm uyumu)
 
@@ -29,6 +31,18 @@ export const STOK_OLAY_HIZI = { limit: 60, windowMs: 60_000 } as const;
 export const STOK_RETRY_AFTER_S = 60;
 /** Özetteki bakiye sayısı (10.000 ürünlük özet yaklaşık 150 KB; gövde sınırı ayrıca 1 MB) */
 export const OZET_BAKIYE_EN_COK = 100_000;
+/**
+ * Tek belgenin kasaya giden biçimindeki üst sınır: listenin 1 MB'ından zarf (v, sube, simdi, isaret, devam) ve açık belgelerin
+ * başlıkları için pay bırakılır. Bitir, tamamla ve onay belgeyi bu sınırla denetler: en büyük belge de tek sayfaya sığar
+ * (sözleşme › Sınırlar; 12.000 satır uzun barkod ve stok koduyla 1 MB'ı aşabilir)
+ */
+export const BELGE_EN_COK_BAYT = 1024 * 1024 - 32 * 1024;
+
+/**
+ * Özetin `an`'ı panel saatine çevrilmiştir (sözleşme › `ozet`): panelin saatinden bu paydan çok ilerideyse kasanın saati
+ * bozuktur, 400 `invalid` (`field: "an"`). Kabul edilseydi sonraki bütün özetler "eski an" sayılıp yok sayılır, özet donardı
+ */
+export const AN_ILERI_PAYI_MS = 10 * 60_000;
 
 /** Kasa kimliği: kasanın kurulumda ürettiği, sır olmayan kalıcı kimlik (8–64, `[A-Za-z0-9_-]`) */
 export const KASA_KIMLIGI = /^[A-Za-z0-9_-]{8,64}$/;
@@ -122,7 +136,10 @@ export function imlecCoz(raw: string): SiraAnahtari | null {
 
 const tamSayi32 = z.number().int().min(-2_147_483_648).max(2_147_483_647);
 const kimlik = z.number().int().min(1).max(2_147_483_647);
-const isoAn = z.iso.datetime({ offset: true }).transform((v) => new Date(v));
+const isoAn = z.iso
+  .datetime({ offset: true })
+  .transform((v) => new Date(v))
+  .refine(anMakul);
 const kasaKimligi = z.string().regex(KASA_KIMLIGI);
 const anahtar = z.string().regex(TEKRAR_ANAHTARI);
 const egitim = z.boolean();
@@ -136,7 +153,9 @@ export const sonucSemasi = z
     sube: z.string(),
     ...belgeBildirimi,
     satirlar: z.array(z.tuple([kimlik, tamSayi32, tamSayi32, z.union([z.literal(0), z.literal(1)])])).max(BELGE_SATIR_EN_COK),
-    sayilmayanlar: z.array(z.tuple([kimlik, tamSayi32])).max(BELGE_SATIR_EN_COK),
+    // Sınır yok: belgenin 12.000 satırı `satirlar` ve `sifirla` toplamıdır (onay denetler; aşarsa yalnız Değiştirme); büyük
+    // katalogda sayılmayanlar 12.000'i aşabilir. Gövdeyi 1 MB sınırı bağlar
+    sayilmayanlar: z.array(z.tuple([kimlik, tamSayi32])),
     kasadaYok: z.array(kimlik).max(BELGE_SATIR_EN_COK).optional().default([]),
     disarida: z.number().int().min(0).max(2_147_483_647).optional().default(0),
   })
@@ -200,7 +219,7 @@ const kasaOlayi = z
     geriAlinan: z.string().nullish().transform((v) => v ?? null),
     bolum: z.string().nullish().transform((v) => v ?? null),
     kisi: z.string().max(KISI_ADI_EN_COK).nullish().transform((v) => v ?? null),
-    zaman: z.string(),
+    zaman: z.string().refine((v) => Number.isNaN(Date.parse(v)) || anMakul(new Date(v))),
   })
   .strict()
   .refine((o) => o.perakendeId !== null || o.barkod !== null);
@@ -211,7 +230,7 @@ export const olaylarSemasi = z
     sube: z.string(),
     kasa: kasaKimligi,
     belge: kimlik,
-    gonderim: z.iso.datetime({ offset: true }),
+    gonderim: z.iso.datetime({ offset: true }).refine((v) => anMakul(new Date(v))),
     olaylar: z.array(kasaOlayi).min(1).max(OLAY_TOPLU_EN_COK),
   })
   .strict();
@@ -275,4 +294,12 @@ export function kasaGonderimi(g: OlaylarGovdesi): { gonderim: OkutmaGonderimiGir
   const kisiler = new Map<string, string>();
   for (const o of g.olaylar) kisiler.set(o.id.toLowerCase(), o.kisi?.trim() ? o.kisi.trim().slice(0, KISI_ADI_EN_COK) : "Kasa");
   return { gonderim, kisiler };
+}
+
+/**
+ * Sunucu günlüğüne yazılacak hata iletisi: sorgu hatasında parametreler (olayın kişi adı, barkod, kimlikler) hiç alınmaz,
+ * kalan metin de temizlenir (src/lib/error-log.ts). Kasa uçlarının ve stok belgesinin veri katmanının `catch`'leri kullanır
+ */
+export function gunlukHatasi(e: unknown): string {
+  return redactText(describeError(e).message).slice(0, 500);
 }

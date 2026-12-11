@@ -380,11 +380,18 @@ export const olayKimligi = z
   .transform((v) => v.toLowerCase());
 /** Cihazın kimliği: sır olmayan rastgele kimlik (telefon) ya da `kasa:<kasa kimliği>` */
 const CIHAZ = /^(kasa:)?[A-Za-z0-9_-]{8,64}$/;
+/**
+ * Cihazdan ve kasadan gelen anların makul aralığı (UTC yılı): dışındaki değer biçim hatasıdır, veritabanına gitmez (Postgres
+ * 0000 yılını reddeder; yazım 500 dönüp kasayı ve telefonun kuyruğunu sonsuz yeniden denemeye sokardı)
+ */
+export const AN_YIL_ARALIGI = { en: 2000, son: 2100 } as const;
+export const anMakul = (d: Date): boolean => !Number.isNaN(d.getTime()) && d.getUTCFullYear() >= AN_YIL_ARALIGI.en && d.getUTCFullYear() <= AN_YIL_ARALIGI.son;
 const isoAn = (ad: string) =>
   z
     .string({ message: `${ad} yok` })
     .datetime({ offset: true, message: `${ad} geçersiz` })
-    .transform((v) => new Date(v));
+    .transform((v) => new Date(v))
+    .refine(anMakul, { message: `${ad} geçersiz` });
 
 /** Tek okutma olayı: barkod ya da ürün kimliği (elle seçim) zorunlu; adet sıfır olamaz, eksi yalnız geri almada */
 export const okutmaSemasi = z

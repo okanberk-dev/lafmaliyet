@@ -1,5 +1,6 @@
 import { connection, type NextRequest } from "next/server";
 
+import { gunlukHatasi } from "@/lib/perakende/stok-kasa";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { posRequestCaller } from "@/server/asilpos/ingest";
 import { servePosStokBelgeleri } from "@/server/asilpos/stok-belgesi";
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
     });
     return Response.json(r.body, { status: r.status, headers: { ...NO_STORE, ...r.headers } });
   } catch (e) {
-    console.error("[asilpos stok belgeler] okunamadı:", e instanceof Error ? e.message : e);
+    console.error("[asilpos stok belgeler] okunamadı:", gunlukHatasi(e));
     return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
   }
 }

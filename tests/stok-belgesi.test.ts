@@ -328,6 +328,8 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/server/branches.ts",
     // Kasa uçları (KP-46b): veri katmanının kasaya dönük okumaları ve özet, uçların imza ve gövde denetimi, altı imzalı uç
     "src/server/perakende/stok-kasa.ts",
+    // Belgenin kasaya giden biçimi (liste yazar; bitir, tamamla ve onay boyunu denetler): yalnız mağaza belgesi için çağrılır
+    "src/server/perakende/stok-kasa-cikti.ts",
     "src/server/asilpos/stok-belgesi.ts",
     "src/app/api/panel/pos/stok/belgeler/route.ts",
     "src/app/api/panel/pos/stok/belge/sonuc/route.ts",

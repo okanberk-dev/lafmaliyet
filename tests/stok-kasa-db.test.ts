@@ -29,7 +29,7 @@ import postgres from "postgres";
 
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
-import { signedHeaders } from "../src/lib/karaoke/signature";
+import { SIGNATURE_HEADER, signedHeaders, TIMESTAMP_HEADER } from "../src/lib/karaoke/signature";
 import { KASA_STOK_METNI } from "../src/lib/perakende/stok-kasa";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
@@ -45,6 +45,8 @@ const ANAHTAR: Record<string, string> = {
   kisumu: "kisumu-uydurma-kasa-anahtari-0123456789-abcdefghi",
   nakuru: "nakuru-uydurma-kasa-anahtari-0123456789-abcdefghi",
   tuzla: "tuzla-uydurma-kasa-anahtari-0123456789-abcdefghij",
+  garissa: "garissa-uydurma-kasa-anahtari-0123456789-abcdefgh",
+  eldoret: "eldoret-uydurma-kasa-anahtari-0123456789-abcdefgh",
 };
 const YABANCI = "hicbir-subenin-olmayan-anahtar-0123456789-abcdefg";
 const KASA_A = "KASA-nairobi-A1";
@@ -64,7 +66,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
   let sk: typeof import("../src/server/perakende/stok-kasa");
   let uc: typeof import("../src/server/asilpos/stok-belgesi");
   const kisi = {} as Record<"ana" | "nairobiMuduru", Kisi>;
-  const urun = { bej: 0, gri: 0, tava: 0, mombasa: 0 };
+  const urun = { bej: 0, gri: 0, tava: 0, mombasa: 0, garissa: 0 };
   const yol = {} as Record<"belgeler" | "sonuc" | "durum" | "uygulandi" | "olaylar" | "ozet" | "baglanti" | "malzemeler" | "giris", Yol>;
   /** Yanıttan sonraya bırakılan işler (`after`): her istekten sonra koşulur */
   const afters: (() => unknown)[] = [];
@@ -83,8 +85,10 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     giris: "/api/panel/pos/stok/giris",
   };
 
-  /** İmzalı istek (anahtar `sube`'nün ya da verilen); yanıttan sonra `after` işleri koşulur */
-  const iste = async (ad: keyof typeof yol, sube: string, o: { sorgu?: Record<string, string>; govde?: unknown; ham?: string; imza?: false | string } = {}): Promise<Yanit> => {
+  type IstekSecenegi = { sorgu?: Record<string, string>; govde?: unknown; ham?: string; imza?: false | string };
+
+  /** İmzalı isteği yol işleyicisine verir (günlüğe dokunmaz; eşzamanlı istekler için) */
+  const cagir = async (ad: keyof typeof yol, sube: string, o: IstekSecenegi = {}): Promise<Yanit> => {
     const route = yol[ad];
     const yontem = route.GET ? "GET" : "POST";
     const u = new URL(`${BASE}${ADRES[ad]}`);
@@ -92,20 +96,29 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     const govde = o.ham ?? (o.govde === undefined ? "" : JSON.stringify(o.govde));
     const basliklar: Record<string, string> = o.imza === false ? {} : signedHeaders(o.imza ?? ANAHTAR[sube], yontem, u, govde, Date.now());
     if (yontem === "POST") basliklar["content-type"] = "application/json";
+    const istek = new Request(u.href, { method: yontem, headers: basliklar, ...(yontem === "POST" ? { body: govde } : {}) }) as unknown as NextRequest;
+    const res = await route[yontem]!(istek);
+    const metin = await res.text();
+    return { durum: res.status, govde: metin ? (JSON.parse(metin) as Record<string, unknown>) : {}, retryAfter: res.headers.get("retry-after"), onbellek: res.headers.get("cache-control") };
+  };
+
+  /** Günlük susturulur (ya da `yakala`'ya toplanır) */
+  const sessiz = async <T>(fn: () => Promise<T>, yakala?: string[]): Promise<T> => {
     const sakli = { info: console.info, warn: console.warn, error: console.error };
-    console.info = () => {};
-    console.warn = () => {};
-    console.error = () => {};
-    let res: Response;
+    const topla = yakala ? (...a: unknown[]) => void yakala.push(a.map((x) => (x instanceof Error ? `${x.message}\n${x.stack}` : String(x))).join(" ")) : () => {};
+    Object.assign(console, { info: topla, warn: topla, error: topla });
     try {
-      const istek = new Request(u.href, { method: yontem, headers: basliklar, ...(yontem === "POST" ? { body: govde } : {}) }) as unknown as NextRequest;
-      res = await route[yontem]!(istek);
+      return await fn();
     } finally {
       Object.assign(console, sakli);
     }
-    const metin = await res.text();
+  };
+
+  /** İmzalı istek (anahtar `sube`'nün ya da verilen); yanıttan sonra `after` işleri koşulur */
+  const iste = async (ad: keyof typeof yol, sube: string, o: IstekSecenegi = {}, yakala?: string[]): Promise<Yanit> => {
+    const r = await sessiz(() => cagir(ad, sube, o), yakala);
     for (const fn of afters.splice(0)) await fn();
-    return { durum: res.status, govde: metin ? (JSON.parse(metin) as Record<string, unknown>) : {}, retryAfter: res.headers.get("retry-after"), onbellek: res.headers.get("cache-control") };
+    return r;
   };
 
   const liste = (sube: string, kasa: string, ek: Record<string, string> = {}) => iste("belgeler", sube, { sorgu: { sube, kasa, v: "1", ...ek } });
@@ -152,6 +165,10 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
       { id: "kisumu", name: "Kisumu", sortOrder: 6, ...MAGAZA, features: ["barkod", "varyant"] },
       // Sayfalama: büyük belgeler
       { id: "nakuru", name: "Nakuru", sortOrder: 7, ...MAGAZA },
+      // Yarışlar, durumun tekrar anahtarları, özetin süzgeci ve ileri an
+      { id: "garissa", name: "Garissa", sortOrder: 8, ...MAGAZA },
+      // Büyük katalogda sayılmayanlar 12.000'i aşar
+      { id: "eldoret", name: "Eldoret", sortOrder: 9, ...MAGAZA },
     ]);
     const u = async (name: string, email: string, role: "admin" | "manager", branchId: string | null) =>
       (await db.insert(s.users).values({ name, email, role, branchId, passwordHash: "x" }).returning({ id: s.users.id }))[0].id;
@@ -166,6 +183,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     urun.gri = await yeni("nairobi", { ad: "Duvet Cover Grey", barkod: "8680000000020", kategoriYolu: "Bedroom > Bed Linen", fiyat: 1_990_00 });
     urun.tava = await yeni("nairobi", { ad: "Frying Pan", barkod: "8680000000051", kategoriYolu: "Kitchen", fiyat: 1_200_00 });
     urun.mombasa = await yeni("mombasa", { ad: "Duvet Cover Beige", barkod: "8680000000013", fiyat: 1_990_00 });
+    urun.garissa = await yeni("garissa", { ad: "Cushion", barkod: "8680000000099", fiyat: 500_00 });
     yol.belgeler = await import("../src/app/api/panel/pos/stok/belgeler/route");
     yol.sonuc = await import("../src/app/api/panel/pos/stok/belge/sonuc/route");
     yol.durum = await import("../src/app/api/panel/pos/stok/belge/durum/route");
@@ -569,6 +587,184 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     assert.equal((await iste("malzemeler", "tuzla")).durum, 200);
   });
 
+  test("liste yarışı: aynı anda çeken iki kasadan yalnız biri belgeyi alır (ilk çeken alır), öbürü görmez", async () => {
+    for (let i = 0; i < 6; i++) {
+      sinirlariSifirla();
+      const mk = await b.belgeAc(kisi.ana, "garissa", { tur: "mal_kabul", kaynakTur: "ithalat", kaynakNo: `C-YARIS-${i}` }, db);
+      await okut(mk.id, [{ barkod: "8680000000099", adet: 2 }]);
+      await b.belgeyiTamamla(kisi.ana, mk.id, db);
+      const A = `KASA-yarisA-${i}x`;
+      const B = `KASA-yarisB-${i}x`;
+      const [ra, rb] = await sessiz(() => Promise.all([cagir("belgeler", "garissa", { sorgu: { sube: "garissa", kasa: A, v: "1" } }), cagir("belgeler", "garissa", { sorgu: { sube: "garissa", kasa: B, v: "1" } })]));
+      assert.deepEqual([ra.durum, rb.durum], [200, 200], `deneme ${i}`);
+      const aldi = (r: Yanit) => (r.govde.belgeler as { id: number }[]).some((x) => x.id === mk.id);
+      assert.equal(Number(aldi(ra)) + Number(aldi(rb)), 1, `deneme ${i}: belge iki kasaya birden verildi`);
+      const sahibi = (await belgeOku(mk.id)).kasaKimligi;
+      assert.equal(sahibi, aldi(ra) ? A : B, `deneme ${i}: belgeyi alan kasa sahibi`);
+      // Kaybeden kasa sonradan da görmez; belge uygulanınca listeden çıkar
+      assert.equal(aldi(await liste("garissa", aldi(ra) ? B : A)), false);
+      const u = await iste("uygulandi", "garissa", { govde: { v: 1, sube: "garissa", kasa: sahibi, anahtar: anahtar(), belge: mk.id, surum: (await belgeOku(mk.id)).surum, egitim: false, an: simdi(), uygulanan: [[urun.garissa, 2]] } });
+      assert.equal(u.durum, 200, JSON.stringify(u.govde));
+    }
+  });
+
+  test("durum: k1, k2, sonra k1'in yeniden denemesi tekrar; son neden geri dönmez, işlem geçmişine üçüncü satır düşmez", async () => {
+    sinirlariSifirla();
+    const ck = await b.belgeAc(kisi.ana, "garissa", { tur: "cikis", neden: "hasar" }, db);
+    await okut(ck.id, [{ barkod: "8680000000099" }]);
+    await b.belgeyiTamamla(kisi.ana, ck.id, db);
+    const kasa = "KASA-garissa-1";
+    assert.equal((await liste("garissa", kasa)).durum, 200);
+    const surum = (await belgeOku(ck.id)).surum;
+    const ortak = { v: 1, sube: "garissa", kasa, belge: ck.id, surum, egitim: false, durum: "bekliyor" };
+    const k1 = { ...ortak, anahtar: anahtar(), neden: "urun_yok", sayi: 1 };
+    const k2 = { ...ortak, anahtar: anahtar(), neden: "seviye", sayi: null };
+    const once = await sonGecmis();
+    const sonuclar = [];
+    for (const g of [k1, k2, k1, k2]) {
+      const r = await iste("durum", "garissa", { govde: g });
+      sonuclar.push([r.durum, r.govde.tekrar]);
+    }
+    assert.deepEqual(sonuclar, [
+      [200, false],
+      [200, false],
+      [200, true],
+      [200, true],
+    ]);
+    assert.equal((await belgeOku(ck.id)).kasaDurumNeden, "seviye");
+    assert.deepEqual(
+      (await gecmisSonra(once)).map((g) => g.action),
+      ["Kasa stok belgesini bekletiyor", "Kasa stok belgesini bekletiyor"],
+    );
+    // Uygulandı: ileri an (bozuk saatli kasa) şimdiye çekilir, uygulama yine yazılır; bakiyelerde başka şubenin ürünü atılır
+    await iste("ozet", "garissa", { govde: { v: 1, sube: "garissa", kasa, anahtar: anahtar(), egitim: false, an: simdi(), neden: "gun_sonu", bakiyeler: [[urun.garissa, 9]] } });
+    const ileri = new Date(Date.now() + 10 * 365 * 86_400_000).toISOString();
+    const u = await iste("uygulandi", "garissa", { govde: { v: 1, sube: "garissa", kasa, anahtar: anahtar(), belge: ck.id, surum, egitim: false, an: ileri, uygulanan: [[urun.garissa, -1]], bakiyeler: [[urun.garissa, 8], [urun.mombasa, 7], [999_999, 3]] } });
+    assert.deepEqual([u.durum, u.govde.tekrar], [200, false], JSON.stringify(u.govde));
+    const sonra = await belgeOku(ck.id);
+    assert.equal(sonra.durum, "uygulandi");
+    assert.ok(sonra.uygulandiAt!.getTime() <= Date.now(), "uygulama anı panelin saatinden ileri değil");
+    assert.deepEqual((await sk.stokOzeti("garissa", db)).gercek?.bakiyeler, [[urun.garissa, 8]]);
+  });
+
+  test("özet: eşzamanlı aynı anahtar tek kayıt; ileri an 400; bakiyelerde yalnız şubenin ürünleri", async () => {
+    sinirlariSifirla();
+    await db.delete(s.magazaStokOzetleri).where(eq(s.magazaStokOzetleri.branchId, "garissa"));
+    for (const egitim of [false, true]) {
+      const govde = { v: 1, sube: "garissa", kasa: "KASA-garissa-1", anahtar: anahtar(), egitim, an: simdi(), neden: egitim ? "belge" : "gun_sonu", bakiyeler: [[urun.garissa, 4]] };
+      const once = await sonGecmis();
+      const r = await sessiz(() => Promise.all([0, 1, 2].map(() => cagir("ozet", "garissa", { govde }))));
+      assert.deepEqual(r.map((x) => x.durum), [200, 200, 200]);
+      assert.deepEqual(r.map((x) => x.govde.tekrar).sort(), [false, true, true], `eğitim=${egitim}`);
+      assert.equal((await gecmisSonra(once)).length, 1, `eğitim=${egitim}: işlem geçmişine tek satır`);
+    }
+    // Panelin saatinden çok ileri an: 400 `an`; ardından gelen gerçek özet yazılır (özet donmaz)
+    const ileri = await iste("ozet", "garissa", { govde: { v: 1, sube: "garissa", kasa: "KASA-garissa-1", anahtar: anahtar(), egitim: false, an: new Date(Date.now() + 86_400_000).toISOString(), neden: "gun_sonu", bakiyeler: [[urun.garissa, 1]] } });
+    assert.deepEqual([ileri.durum, ileri.govde], [400, { error: "invalid", field: "an" }]);
+    const bugun = await iste("ozet", "garissa", { govde: { v: 1, sube: "garissa", kasa: "KASA-garissa-1", anahtar: anahtar(), egitim: false, an: simdi(), neden: "gun_sonu", bakiyeler: [[urun.garissa, 2], [urun.mombasa, 10], [999_999, 3]] } });
+    assert.deepEqual([bugun.durum, bugun.govde.tekrar], [200, false]);
+    assert.deepEqual((await sk.stokOzeti("garissa", db)).gercek?.bakiyeler, [[urun.garissa, 2]], "başka şubenin ve olmayan ürün atılır");
+  });
+
+  test("olay anı UTC'de 0000 yılına düşerse 400 (500 değil); hata yolunda günlüğe kişi adı ve gövde değeri yazılmaz", async () => {
+    sinirlariSifirla();
+    const mk = await b.belgeAc(kisi.ana, "garissa", { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "F-0000" }, db);
+    const olay = { id: randomUUID(), barkod: "8680000000099", adet: 1, kisi: "Wanjiru Kamau", zaman: simdi() };
+    const govde = { v: 1, sube: "garissa", kasa: "KASA-garissa-1", belge: mk.id, gonderim: simdi(), olaylar: [olay] };
+    const sifir = await iste("olaylar", "garissa", { govde: { ...govde, olaylar: [{ ...olay, zaman: "0001-01-01T00:00:00+01:00" }] } });
+    assert.deepEqual([sifir.durum, sifir.govde], [400, { error: "invalid", field: "olaylar" }]);
+    const gonderim = await iste("olaylar", "garissa", { govde: { ...govde, gonderim: "0001-01-01T00:00:00+01:00" } });
+    assert.deepEqual([gonderim.durum, gonderim.govde], [400, { error: "invalid", field: "gonderim" }]);
+    // Veritabanı hatası (geçici kısıt): 500, günlükte sorgu var ama parametreler (kişi adı, olay kimliği, barkod) yok
+    await db.execute(sql.raw(`alter table magaza_stok_okutmalari add constraint gecici_kisi_ck check (kisi_adi is distinct from 'Wanjiru Kamau') not valid`));
+    const gunluk: string[] = [];
+    try {
+      const r = await iste("olaylar", "garissa", { govde }, gunluk);
+      assert.deepEqual([r.durum, r.govde], [500, { error: "server_error" }]);
+    } finally {
+      await db.execute(sql.raw(`alter table magaza_stok_okutmalari drop constraint gecici_kisi_ck`));
+    }
+    const hata = gunluk.filter((g) => g.includes("yazılamadı"));
+    assert.equal(hata.length, 1, gunluk.join("\n"));
+    assert.match(hata[0], /gecici_kisi_ck/);
+    for (const g of gunluk) {
+      assert.doesNotMatch(g, /Wanjiru|Kamau|8680000000099|params/i, g);
+      assert.ok(!g.includes(olay.id), g);
+      for (const v of Object.values(ANAHTAR)) assert.ok(!g.includes(v), "anahtar günlükte");
+    }
+    // Kısıt kalkınca aynı gönderim yazılır
+    assert.equal((await iste("olaylar", "garissa", { govde })).govde.yazilan, 1);
+  });
+
+  test("kafe şubesinin imzasıyla bütün kasa uçları mağaza tablolarını okumadan `perakende_degil` (sorgu günlüğü)", async () => {
+    const sorgular: string[] = [];
+    const istemci = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {}, debug: (_c, q) => void sorgular.push(q) });
+    try {
+      const { drizzle } = await import("drizzle-orm/postgres-js");
+      const gdb = drizzle(istemci, { schema: s }) as unknown as DB;
+      const serbest = { hit: () => true };
+      const ortak = { v: 1, sube: "tuzla", kasa: "KASA-tuzla-0001", anahtar: anahtar(), belge: belge.malKabul, surum: 1, egitim: false };
+      const govdeler = {
+        sonuc: { ...ortak, satirlar: [], sayilmayanlar: [] },
+        durum: { ...ortak, durum: "bekliyor", neden: "urun_yok" },
+        uygulandi: { ...ortak, an: simdi(), uygulanan: [] },
+        ozet: { v: 1, sube: "tuzla", kasa: "KASA-tuzla-0001", anahtar: anahtar(), egitim: false, an: simdi(), neden: "gun_sonu", bakiyeler: [] },
+        olaylar: { v: 1, sube: "tuzla", kasa: "KASA-tuzla-0001", belge: belge.malKabul, gonderim: simdi(), olaylar: [{ id: randomUUID(), barkod: "8680000000013", adet: 1, zaman: simdi() }] },
+      } as const;
+      for (const [tur, g] of Object.entries(govdeler) as [keyof typeof govdeler, unknown][]) {
+        const url = new URL(`${BASE}/api/panel/pos/stok/x?sube=tuzla`);
+        const body = JSON.stringify(g);
+        const h = signedHeaders(ANAHTAR.tuzla, "POST", url, body, Date.now());
+        const r = await sessiz(() => uc.receivePosStokBildirimi(tur, { secret: ANAHTAR.tuzla, branchId: "tuzla", url, body, timestamp: h[TIMESTAMP_HEADER], signature: h[SIGNATURE_HEADER] }, { db: gdb, limiter: serbest }));
+        assert.deepEqual([r.status, r.body], [409, { error: "perakende_degil" }], tur);
+      }
+      const lurl = new URL(`${BASE}/api/panel/pos/stok/belgeler?sube=tuzla&kasa=KASA-tuzla-0001&v=1`);
+      const lh = signedHeaders(ANAHTAR.tuzla, "GET", lurl, "", Date.now());
+      const l = await sessiz(() => uc.servePosStokBelgeleri({ secret: ANAHTAR.tuzla, branchId: "tuzla", url: lurl, timestamp: lh[TIMESTAMP_HEADER], signature: lh[SIGNATURE_HEADER] }, { db: gdb, limiter: serbest }));
+      assert.deepEqual([l.status, l.body], [409, { error: "perakende_degil" }]);
+    } finally {
+      await istemci.end();
+    }
+    assert.ok(sorgular.some((q) => /"branches"/.test(q)), "günlükte şubenin sorgusu yok");
+    assert.deepEqual(sorgular.filter((q) => /magaza_stok_|perakende_/i.test(q)), []);
+  });
+
+  test("büyük katalog: 12.001 sayılmayanla sonuç kabul edilir; onayda Sıfırla seçilemez, Değiştirme seçilir", async () => {
+    sinirlariSifirla();
+    const N = 12_002;
+    const idler: number[] = [];
+    const satirlar = Array.from({ length: N }, (_, i) => ({ branchId: "eldoret", ad: `Urun ${i}`, barkod: `E${String(i).padStart(7, "0")}`, fiyat: 100 }));
+    for (let i = 0; i < N; i += 1000) idler.push(...(await db.insert(s.perakendeUrunler).values(satirlar.slice(i, i + 1000)).returning({ id: s.perakendeUrunler.id })).map((r) => r.id));
+    const sayim = await b.belgeAc(kisi.ana, "eldoret", { tur: "sayim", kapsam: "tam" }, db);
+    await okut(sayim.id, [{ urunId: idler[0], adet: 2 }]);
+    const bit = await b.sayimiBitir(kisi.ana, sayim.id, db);
+    const kasa = "KASA-eldoret-1";
+    assert.equal((await liste("eldoret", kasa)).durum, 200);
+    const govde = { v: 1, sube: "eldoret", kasa, anahtar: anahtar(), belge: sayim.id, surum: bit.surum, egitim: false, satirlar: [[idler[0], 2, 0, 0]], sayilmayanlar: idler.slice(1).map((id) => [id, 1]) };
+    const r = await iste("sonuc", "eldoret", { govde });
+    assert.deepEqual([r.durum, r.govde.tekrar], [200, false], JSON.stringify(r.govde));
+    assert.equal((await belgeOku(sayim.id)).durum, "incelemede");
+    await assert.rejects(b.sayimiOnayla(kisi.ana, sayim.id, { sayilmayanlar: "sifirla" }, db), /Sıfırla seçilemez/);
+    assert.equal((await b.sayimiOnayla(kisi.ana, sayim.id, { sayilmayanlar: "degistirme" }, db)).durum, "onaylandi");
+  });
+
+  test("kasaya tek parça gidemeyecek büyüklükteki belge (12.000 satır, uzun barkod ve stok kodu) tamamlanmaz ve bitmez", async () => {
+    sinirlariSifirla();
+    // Nakuru'nun 12.000 ürünü 37'şer karakter barkod ve stok koduyla (sayfalama testinde açıldı)
+    const urunler = (await db.select({ id: s.perakendeUrunler.id }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.branchId, "nakuru")).orderBy(asc(s.perakendeUrunler.id))).map((r) => r.id);
+    assert.equal(urunler.length, 12_000);
+    const mk = await b.belgeAc(kisi.ana, "nakuru", { tur: "mal_kabul", kaynakTur: "ithalat", kaynakNo: "C-2026-BUYUK" }, db);
+    for (let i = 0; i < urunler.length; i += 200) await okut(mk.id, urunler.slice(i, i + 200).map((urunId) => ({ urunId })));
+    await assert.rejects(b.belgeyiTamamla(kisi.ana, mk.id, db), /kasaya tek parça gidemeyecek kadar büyük.*iki belgeye bölün/);
+    assert.equal((await belgeOku(mk.id)).durum, "taslak", "işlem geri alındı");
+    const sayim = await b.belgeAc(kisi.ana, "nakuru", { tur: "sayim", kapsam: "tam" }, db);
+    for (let i = 0; i < urunler.length; i += 200) await okut(sayim.id, urunler.slice(i, i + 200).map((urunId) => ({ urunId })));
+    await assert.rejects(b.sayimiBitir(kisi.ana, sayim.id, db), /kasaya tek parça gidemeyecek kadar büyük.*bölüm bölüm sayın/);
+    assert.equal((await belgeOku(sayim.id)).durum, "sayiliyor");
+    // Sığan en büyük belge: 6.000 satır (sayfalama testi) tek sayfada
+    for (const id of [mk.id, sayim.id]) await b.belgeyiIptalEt(kisi.ana, id, "Test: belge çok büyük", db);
+  });
+
   test("Kasayı serbest bırak: uygulanmamış belgelerin kasası bırakılır, yeni kasa listeyi alır; kafede belge tablosuna gidilmez", async () => {
     sinirlariSifirla();
     const { releaseTill } = await import("../src/server/asilpos/acilis");
@@ -621,9 +817,9 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     assert.equal(satirlar.length, 1);
     assert.match(satirlar[0], /^\[asilpos stok ozet\] anahtar=- durum=503 sonuc=not_configured/);
     for (const v of Object.values(ANAHTAR)) assert.ok(!satirlar[0].includes(v));
-    // Başka şubenin özeti yok: Mombasa ve Nakuru'nun özet tablosunda satırı yok
+    // Başka şubenin özeti yok: Mombasa ve Nakuru'nun özet tablosunda satırı yok (özeti yalnız kendi anahtarıyla gönderilenler)
     const subeler = (await db.select({ b: s.magazaStokOzetleri.branchId }).from(s.magazaStokOzetleri)).map((r) => r.b);
-    assert.deepEqual([...new Set(subeler)], ["nairobi"]);
+    assert.deepEqual([...new Set(subeler)].sort(), ["garissa", "nairobi"]);
     assert.ok((await db.select().from(s.magazaStokBelgeleri).where(and(eq(s.magazaStokBelgeleri.branchId, "tuzla")))).length === 0);
   });
 });

@@ -307,9 +307,12 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/perakende/stok-belgesi.ts",
     "src/server/actions/stok-belgesi.ts",
     // Mağaza stok belgesinin kasa uçları (KP-46b): listedeki satırın barkodu ve stok kodu katalogdan; uçların denetimi veri
-    // katmanını çağırır; bağlantı sorusu `stok` alanını yalnız perakende ve stoğu açık şubede okur (kafe dalında sorgu yok:
-    // tests/stok-kasa-sabit-db.test.ts sorgu günlüğüyle); "Kasayı serbest bırak" belgenin kasa sahipliğini bırakır (yalnız mağaza)
+    // katmanını çağırır; bağlantı sorusu `stok` alanını yalnız perakende ve stoğu açık şubede okur (kafe dalında magaza_stok_
+    // ve perakende_ tablolarına sorgu yok: tests/stok-kasa-sabit-db.test.ts sorgu günlüğüyle); "Kasayı serbest bırak" belgenin kasa sahipliğini bırakır (yalnız mağaza)
     "src/server/perakende/stok-kasa.ts",
+    // Belgenin kasaya giden biçimi: satırın barkodu ve stok kodu katalogdan (liste yazar; bitir, tamamla ve onay boyunu
+    // denetler; yalnız mağaza belgesi için çağrılır)
+    "src/server/perakende/stok-kasa-cikti.ts",
     "src/server/asilpos/stok-belgesi.ts",
     "src/app/api/panel/pos/baglanti/route.ts",
     "src/server/asilpos/acilis.ts",
