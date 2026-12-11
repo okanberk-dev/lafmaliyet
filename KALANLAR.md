@@ -221,11 +221,22 @@ Bluetooth): saf çekirdek `src/lib/barkod/` (algılayıcı: ortalama ≤ 35 ms, 
 sessizlik; EAN-13/8, UPC-A/E sağlaması, Code 128 / diğer, AIM kimliği; 1500 ms susturma; `okuyucuEtkin`: yalnız perakende ve
 barkod/sayım/mal kabul açık şube), React katmanı `src/components/barkod/` (`useBarkodOkuyucu`, `OkutmaKutusu`, sesler
 `sounds.ts`'in `okut` / `okut_hata` türleri). Bugün hiçbir sayfa içe aktarmaz (`tests/barkod-kapsam.test.ts` izin listesi
-boş; KP-48 ve KP-49 kendi sayfalarını ekler). Gerçek Chromium denemesi `npm run barkod:tarayici` (22 adım, masaüstü ve
+boş; KP-48 ve KP-49 kendi sayfalarını ekler). Gerçek Chromium denemesi `npm run barkod:tarayici` (ilk sürümde 22 adım, masaüstü ve
 Android öykünmesi). DataWedge kurulum ve elle deneme listesi docs/BARKOD.md. **Kamera (BarcodeDetector, çoklu doldurucu,
 CSP'ye WASM izni) KP-47b'ye kaldı**; CSP değişmedi. Plandaki "inter-character delay 20–50 ms" önerisi 35 ms eşiğiyle
 çelişiyordu: belge 20, en çok 30 ms der (50 ms'de kod insan yazımı gibi kutuya düşer, okutma kutusunda Enter'la elle okutma
 olur).
+İki bağımsız inceleme bulguları düzeltildi (11 Ara): okutma kutusunun klavye tuzağı (Tab ile çıkılır; odak yalnız boşluktan
+ve dokunulan düğmeden geri alınır, `src/lib/barkod/odak.ts`), kutuda yarım elle metin varken dize okutması (tek okutma,
+metin kalır), dize biçiminde adet gibi başka kutuya gelen EAN/UPC (kanca okutma sayar, Enter formu göndermez; harfli Code
+128 o kutuya düşer: KP-48/49 miktar alanını üst sınırla doğrular), açılır liste ve düzenlenebilir alanda geri dönüş, yutulan
+harfin geldiği kutuya geri yazılması, okutmadan hemen önce elle yazılan hanelerin koda karışması (hızlı kuyruk, `ON_EK_KAT`),
+IME bileşimi sürerken okutma, sağlama hanesi 0 testleri, DataWedge kurulumunda AIM ayarının yeri (Scan params › Code ID
+type) ve UPC-E0 ayarları, İngilizce hata metinleri. Tarayıcı denemesi 37 adım. Reddedilen: son eksiz iki okutmanın 100
+ms'den yakın gelmesi (Bluetooth takılmasıyla ayrılamaz; Enter son eki açık tutulur, belgede), `sounds.ts`'in kafe paketine
+iki desen eklemesi (davranış aynı; panelin bütün sesleri orada, `tests/ses-cikisi.test.ts`). **Ana oturuma:** commit
+e-postası görev metnindeki info@hizlakirala.com; KALANLAR §2 ve main geçmişi okanberk16@gmail.com diyor, squash birleşmede
+yazar kimliği seçilir. **TC21'de denenecek:** ekran klavyesi bileşimi sürerken okutma (yalnız masaüstü Chromium'da denendi).
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
