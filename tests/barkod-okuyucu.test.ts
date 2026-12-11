@@ -16,9 +16,7 @@ import {
   GEC_SONEK_MS,
   KOPMA_MS,
   metinSonekiMi,
-  ON_EK_KAT,
   OkutmaAlgilayici,
-  onekSec,
   SESSIZLIK_MS,
   tekSeferdeMetinMi,
   type AlgilayiciKarari,
@@ -47,8 +45,8 @@ interface Kayit {
  * kutu dizinin ilk karakterinden önceki hâline döner (kancanın yaptığı). Sessizlik zamanlayıcısı her olaydan önce ve
  * sonda çalıştırılır
  */
-function sur(olaylar: TusGirdisi[], bitis = Number.POSITIVE_INFINITY, a = new OkutmaAlgilayici()): Kayit {
-  const k: Kayit = { kararlar: [], okutmalar: [], kutu: "", yutulan: 0, sonekler: [] };
+function sur(olaylar: TusGirdisi[], bitis = Number.POSITIVE_INFINITY, a = new OkutmaAlgilayici(), kutu = ""): Kayit {
+  const k: Kayit = { kararlar: [], okutmalar: [], kutu, yutulan: 0, sonekler: [] };
   const anlik = new Map<number, string>();
   const uygula = (karar: AlgilayiciKarari) => {
     k.kararlar.push(karar);
@@ -183,26 +181,30 @@ test("karışık: kutuya elle yazılmışken okutma; elle yazılan kalır, okuna
   assert.equal(k.kutu, "halıx");
 });
 
-test("okutmadan hemen önce (KOPMA_MS'den yakın) elle yazılan karakterler koda karışmaz, kutuda kalır", () => {
-  // İnsan adet kutusuna 80 ms arayla "12" yazar, 68 ms sonra okuyucu 0 ms patlamayla okutur (tarayıcıda ölçülen aralıklar)
+test("kısıt: okutmadan KOPMA_MS'den kısa önce elle basılan tuş koda karışır; kutuya yazılmaz, sağlamayla reddedilir ya da 'diğer' olur", () => {
+  // İnsan adet kutusuna ("1") 80 ms arayla "2" ve "3" yazar, 68 ms sonra okuyucu 0 ms patlamayla okutur: tek dizidir.
+  // Zaman insanın tuşunu okuyucunun ilk karakterden sonraki takılmasından ayıramaz; kod bütün dizidir
   const olaylar: TusGirdisi[] = [
-    { key: "1", zaman: 1000 },
-    { key: "2", zaman: 1080 },
+    { key: "2", zaman: 1000 },
+    { key: "3", zaman: 1080 },
     ...yaz(EAN13, { bas: 1148.6, aralik: 0.1, son: "Enter" }),
   ];
-  const k = sur(olaylar);
-  assert.deepEqual(k.okutmalar, [EAN13]);
-  assert.equal(k.kutu, "12", "elle yazılan kalır, okutmanın kutuya düşen karakterleri geri alınır");
-  // Son eksiz, okuyucu 5 ms aralıkla ve 40 ms sonra
+  const k = sur(olaylar, Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
+  assert.deepEqual(k.okutmalar, ["23" + EAN13]);
+  assert.equal(barkodCoz(k.okutmalar[0]).bicim, "diger", "15 hane: bilinmeyen barkod, ürüne bağlanmaz");
+  assert.equal(k.kutu, "1", "elle basılan tuşlar adet kutusunda kalmaz, okuyucunun kodu da kalmaz");
+  assert.equal(k.kararlar[k.kararlar.length - 1].yut, true, "Enter yutulur, form gönderilmez");
+  // Tek tuş + UPC-A: 13 hane, sağlaması tutmaz (okunamadı uyarısı)
+  const upc = sur([{ key: "1", zaman: 0 }, ...yaz("036000291452", { bas: 60, aralik: 0, son: "Enter", sonekAraligi: 0 })], Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
+  assert.deepEqual(upc.okutmalar, ["1036000291452"]);
+  const c = barkodCoz(upc.okutmalar[0]);
+  assert.equal(c.tamam === false && c.neden, "saglama");
+  assert.equal(upc.kutu, "1");
+  // Son eksiz, okuyucu 5 ms aralıkla ve 40 ms sonra: 10 hane, "diğer"
   const son = sur([{ key: "7", zaman: 0 }, { key: "3", zaman: 90 }, ...yaz("96385074", { bas: 130, aralik: 5 })]);
-  assert.deepEqual(son.okutmalar, ["96385074"]);
-  assert.equal(son.kutu, "73");
-  // Bluetooth: ilk karakterden sonraki takılma, geri kalanın ortalamasının ON_EK_KAT katını geçmedikçe önek adayı bile olmaz
-  assert.equal(ON_EK_KAT, 5);
-  const bt = sur(yaz(EAN13, { aralik: (i) => (i === 1 ? 65 : 20), son: "Enter" }));
-  assert.deepEqual(bt.okutmalar, [EAN13]);
-  assert.equal(bt.kutu, "");
-  // İnsan yazımının kendisi (hepsi yavaş) önek ayıklamasıyla okutmaya dönmez
+  assert.deepEqual(son.okutmalar, ["7396385074"]);
+  assert.equal(son.kutu, "");
+  // İnsan yazımının kendisi (hepsi yavaş) okutmaya dönmez
   assert.deepEqual(sur(yaz(EAN13, { aralik: (i) => (i < 4 ? 90 : 80), son: "Enter" })).okutmalar, []);
 });
 
@@ -377,13 +379,13 @@ test("dize biçiminin son eki: Enter'ın donanım zamanı metnin beforeinput'und
 });
 
 test("ilk karakterden sonraki takılma (DataWedge 0 ms akışta 36 ms, Bluetooth 10 ms akışta 90 ms) okuyucunun ilk karakterini atmaz", () => {
-  // Takılma 1. karakterden sonra: zaman önek adayı der, sonuç (tamamı sağlaması tutan EAN-13) tamamını alır
+  // Takılma 1. karakterden sonra ortalamada erir: kod bütündür
   for (const [ilk, akis] of [[90, 10], [36, 0.01], [40, 1], [45, 8], [50, 5], [60, 10], [80, 15]] as const) {
     const k = sur(yaz(EAN13, { aralik: (i) => (i === 1 ? ilk : akis), son: "Enter" }));
     assert.deepEqual(k.okutmalar, [EAN13], `${ilk}/${akis} ms`);
     assert.equal(k.kutu, "", `${ilk}/${akis} ms: okuyucunun ilk karakteri kutuda kalmaz`);
   }
-  // İlk hanesi 0 olan EAN-13: kuyruğu (12 hane) da geçerli UPC-A'dır; tamamı önce denenir
+  // İlk hanesi 0 olan EAN-13 (kuyruğu da geçerli bir UPC-A'dır): tamamı
   const sifir = sur(yaz("0012345678905", { aralik: (i) => (i === 1 ? 36 : 0.01), son: "Enter" }));
   assert.deepEqual(sifir.okutmalar, ["0012345678905"]);
   assert.equal(sifir.kutu, "");
@@ -401,21 +403,56 @@ test("ilk karakterden sonraki takılma (DataWedge 0 ms akışta 36 ms, Bluetooth
   assert.equal(bozuk.kutu, "");
 });
 
-test("önek sonuçla ayrılır (onekSec): insanın öneki EAN/UPC'yi bozuyorsa atılır, harfli kodda atılmaz", () => {
-  const h = (s: string) => [...s];
-  assert.equal(onekSec(h(EAN13), 0), 0, "aday yok");
-  assert.equal(onekSec(h(EAN13), 1), 0, "tamamı geçerli EAN-13: takılmadır");
-  assert.equal(onekSec(h("12" + EAN13), 2), 2, "insanın '12'si: kuyruk geçerli, tamamı 15 hane");
-  assert.equal(onekSec(h("7" + EAN13), 2), 1, "sağlaması tutan en kısa önek");
-  assert.equal(onekSec(h("73" + "96385074"), 2), 2);
-  assert.equal(onekSec(h("12" + EAN13_BOZUK), 2), 2, "kuyruk sağlamasız EAN: önek kutuda kalır, okunamadı uyarısı");
-  assert.equal(onekSec(h(EAN13_BOZUK), 1), 0, "tamamı sağlamasız EAN (okuyucunun yanlış okuması): tamamı");
-  assert.equal(onekSec(h("ABC-12345-X"), 1), 0, "harfli kod: tamamı");
-  assert.equal(onekSec(h("12MC-TWL-0042"), 2), 0, "insanın öneki harfli kodda ayrılamaz (belgede kısıt)");
-  // Uçtan uca: insanın öneki EAN-13'te yine kutuda kalır (önceki testin kuralı bozulmadı)
-  const k = sur([{ key: "1", zaman: 1000 }, { key: "2", zaman: 1080 }, ...yaz(EAN13_BOZUK, { bas: 1148.6, aralik: 0.1, son: "Enter" })]);
-  assert.deepEqual(k.okutmalar, [EAN13_BOZUK]);
-  assert.equal(k.kutu, "12");
+/** İlk karakterden sonra `ilk` ms takılma, sonra `akis` ms aralıkla akış */
+const takilmali = (kod: string, ilk: number, akis: number, son?: "Enter") => yaz(kod, { aralik: (i) => (i === 1 ? ilk : akis), son, sonekAraligi: akis });
+const TAKILMALAR = [
+  [45, 0],
+  [75, 10],
+] as const;
+
+test("6 karakterlik kod (sayısal ve harfli), ilk karakterden sonra 45/0 ve 75/10 ms takılmayla okutmadır; adet '1' kalır, form gönderilmez", () => {
+  assert.equal(EN_AZ_UZUNLUK, 6);
+  for (const kod of ["965432", "AB-123"]) {
+    for (const [ilk, akis] of TAKILMALAR) {
+      const ad = `${kod} ${ilk}/${akis} ms`;
+      const k = sur(takilmali(kod, ilk, akis, "Enter"), Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
+      assert.deepEqual(k.okutmalar, [kod], ad);
+      assert.deepEqual(k.sonekler, ["enter"], ad);
+      assert.equal(k.kutu, "1", `${ad}: karakterler adet kutusuna yazılmaz`);
+      assert.equal(k.kararlar[k.kararlar.length - 1].yut, true, `${ad}: Enter yutulur`);
+      // Son eksiz de aynı
+      const s = sur(takilmali(kod, ilk, akis), Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
+      assert.deepEqual(s.okutmalar, [kod], `${ad} son eksiz`);
+      assert.equal(s.kutu, "1", `${ad} son eksiz`);
+    }
+  }
+});
+
+test("9 ve 14 haneli sayısal kod takılmalı akışta tamamıyla 'diğer' okutmadır: ilk hane kutuda kalmaz, kuyruk EAN sayılmaz", () => {
+  for (const kod of ["196385074", "18690000000041", "14006381333931"]) {
+    for (const [ilk, akis] of TAKILMALAR) {
+      const ad = `${kod} ${ilk}/${akis} ms`;
+      const k = sur(takilmali(kod, ilk, akis, "Enter"), Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
+      assert.deepEqual(k.okutmalar, [kod], ad);
+      const c = barkodCoz(k.okutmalar[0]);
+      assert.equal(c.tamam && c.bicim, "diger", ad);
+      assert.equal(k.kutu, "1", `${ad}: adet kutusu '1' kalır`);
+      assert.equal(k.kararlar[k.kararlar.length - 1].yut, true, `${ad}: form gönderilmez`);
+    }
+  }
+});
+
+test("ilk hanesi 0 olan EAN-13 ve harfli Code 128 takılmalı akışta tam koddur", () => {
+  for (const kod of ["0012345678905", "ABC-12345-X", "12MC-TWL-0042"]) {
+    for (const [ilk, akis] of TAKILMALAR) {
+      const ad = `${kod} ${ilk}/${akis} ms`;
+      const k = sur(takilmali(kod, ilk, akis, "Enter"), Number.POSITIVE_INFINITY, new OkutmaAlgilayici(), "1");
+      assert.deepEqual(k.okutmalar, [kod], ad);
+      assert.equal(k.kutu, "1", ad);
+      assert.equal(k.kararlar[k.kararlar.length - 1].yut, true, ad);
+    }
+  }
+  assert.equal(barkodCoz("0012345678905").bicim, "ean_13");
 });
 
 test("dize biçimi öbür kutularda: telefon, e-posta, tarih, parola ve işaretli kutu (fatura no) okutma saymaz", () => {

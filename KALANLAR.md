@@ -230,25 +230,32 @@ olur).
 ve dokunulan düğmeden geri alınır, `src/lib/barkod/odak.ts`), kutuda yarım elle metin varken dize okutması (tek okutma,
 metin kalır), dize biçiminde adet gibi başka kutuya gelen EAN/UPC (kanca okutma sayar, Enter formu göndermez; harfli Code
 128 o kutuya düşer: KP-48/49 miktar alanını üst sınırla doğrular), açılır liste ve düzenlenebilir alanda geri dönüş, yutulan
-harfin geldiği kutuya geri yazılması, okutmadan hemen önce elle yazılan hanelerin koda karışması (hızlı kuyruk, `ON_EK_KAT`),
-IME bileşimi sürerken okutma, sağlama hanesi 0 testleri, DataWedge kurulumunda AIM ayarının yeri (Scan params › Code ID
-type) ve UPC-E0 ayarları, İngilizce hata metinleri. Tarayıcı denemesi 37 adım. Reddedilen: son eksiz iki okutmanın 100
-ms'den yakın gelmesi (Bluetooth takılmasıyla ayrılamaz; Enter son eki açık tutulur, belgede), `sounds.ts`'in kafe paketine
-iki desen eklemesi (davranış aynı; panelin bütün sesleri orada, `tests/ses-cikisi.test.ts`). **Ana oturuma:** commit
-e-postası görev metnindeki info@hizlakirala.com; KALANLAR §2 ve main geçmişi okanberk16@gmail.com diyor, squash birleşmede
-yazar kimliği seçilir. **TC21'de denenecek:** ekran klavyesi bileşimi sürerken okutma (yalnız masaüstü Chromium'da denendi).
-Doğrulayıcının düzeltmelerde bulduğu üç açık kapandı (11 Ara): (1) hızlı kuyruk okuyucunun kendi ilk karakterini atıyordu
-(ilk karakterden sonra DataWedge 0 ms akışta 36 ms ya da Bluetooth'ta 90 ms takılma; adet "1" → "14", EAN-13 okunamadı,
-Code 128 sessizce kısalıyordu): önek artık sonuçla ayrılır (`onekSec`: tamamı sağlaması tutan EAN/UPC ise tamamı, değilse
-sağlaması tutan EAN/UPC veren en kısa önek, harfli kodda tamamı; kısıt belgede: harfli koddan 100 ms'den kısa önce yazılan
-karakter koda karışır). (2) Dize biçiminin son eki Enter'ın donanım zamanı metinden önce kalınca tanınmıyordu (form
-gönderiliyor ya da iki okutma çıkıyordu): `metinSonekiMi` damgalar arası mutlak farka ya da işlenme anlarının farkına bakar;
-okutma kutusu da metni arada gelen her tuşta unutur. (3) Kanca her kutuya tek seferde gelen 8/12/13 haneli sayıyı barkod
+harfin geldiği kutuya geri yazılması, IME bileşimi sürerken okutma, sağlama hanesi 0 testleri, DataWedge kurulumunda AIM
+ayarının yeri (Scan params › Code ID type) ve UPC-E0 ayarları, İngilizce hata metinleri. Tarayıcı denemesi 37 adım.
+Reddedilen: son eksiz iki okutmanın 100 ms'den yakın gelmesi (Bluetooth takılmasıyla ayrılamaz; Enter son eki açık tutulur,
+belgede), `sounds.ts`'in kafe paketine iki desen eklemesi (davranış aynı; panelin bütün sesleri orada,
+`tests/ses-cikisi.test.ts`). **Ana oturuma:** commit e-postası görev metnindeki info@hizlakirala.com; KALANLAR §2 ve main
+geçmişi okanberk16@gmail.com diyor, squash birleşmede yazar kimliği seçilir. **TC21'de denenecek:** ekran klavyesi bileşimi
+sürerken okutma (yalnız masaüstü Chromium'da denendi).
+Doğrulayıcının düzeltmelerde bulduğu üç açık kapandı (11 Ara): (1) okutmadan hemen önce elle basılan tuşu koddan ayırma
+kuralı okuyucunun kendi ilk karakterini atıyordu; **ana oturumun kararıyla kural tamamen kaldırıldı** (aşağıda). (2) Dize
+biçiminin son eki Enter'ın donanım zamanı metinden önce kalınca tanınmıyordu (form gönderiliyor ya da iki okutma çıkıyordu):
+`metinSonekiMi` damgalar arası mutlak farka ya da işlenme anlarının farkına bakar; okutma kutusu da metni arada gelen her
+tuşta unutur. (3) Kanca her kutuya tek seferde gelen 8/12/13 haneli sayıyı barkod
 sayıyordu (pano önerisiyle telefon, fatura no): tel, email, url, password, tarih/saat türleri, tel/email/url kipleri, tel*,
 email, one-time-code, cc-* belirteçleri ve `data-barkod-yok` işaretli kutular hariç (`barkodDisiKutu`); **KP-48/49 fatura no,
 belge no ve telefon alanlarına `data-barkod-yok` koyar**. Tarayıcı denemesi 48 adım (yeni 11 adımın 10'u eski kodda düşüyor).
 Doğrulayıcının tarayıcıdaki "90 ms" örneği gerçekte 105 ms ara üretiyor (CDP gidiş dönüşü) ve diziyi `KOPMA_MS`'de bölüyor:
 bilinen kısıt, deneme 75 ms bekler.
+Önek ayırma kaldırıldı (11 Ara, ana oturumun kararı): okutmadan 100 ms'den kısa önce insanın bastığı tuşu koddan ayıran
+kural (hızlı kuyruk, `ON_EK_KAT`, `onekSec`) iki turdur okuyucunun kendi kodunu bozuyordu (6 karakterlik kod ilk karakterden
+sonra 45/0 ve 75/10 ms takılmada okutma sayılmıyor, karakterleri adet kutusuna yazılıyor ve Enter formu gönderiyordu; 9 ve
+14 haneli sayısal kodda ilk hane kutuda kalıyor, kuyruk yanlış EAN okunuyordu). Algılayıcı ilk sürümün ortalama kuralına
+döndü: dizi en az 6 karakter ve ardışık aralıkların ortalaması en çok 35 ms ise okutma, tek takılma ortalamada erir; yutma
+ve geri yazma kuralları, dize biçiminin iki saatli son eki, öbür kutuların hariç tutulması ve ilk turun öteki düzeltmeleri
+yerinde. **Kısıt (belgede):** okutmadan 100 ms'den kısa önce elle basılan tuş koda karışır; kod sağlamayla reddedilir ya da
+bilinmeyen barkod olur, tuş adet kutusuna yazılmaz (TC21'de okutma fiziksel tetikle yapılır, tetik basılıyken 100 ms içinde
+ekrana yazmak pratikte olmaz). Tarayıcı denemesi 63 adım (yeni takılma adımları 14, önek adımı kısıta çevrildi).
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi

@@ -21,20 +21,18 @@ Okuyucu karakterleri çok hızlı yazar; insan yazamaz. Kurallar:
 - Ardışık karakterler arası ortalama en çok 35 ms ve kod en az 6 karakter olmalı.
 - Okutmanın sonunu Enter ya da Tab bildirir. Okuyucu son ek göndermiyorsa son karakterden sonra 100 ms sessizlik yeter
   (yalnız patlama okuyucu hızındaysa).
-- İki karakter arası 100 ms'yi geçerse okutma orada biter. Bluetooth'un tek tük takılmaları ortalamada erir; 100 ms'den
-  uzun takılma kodu ikiye böler (parçalar tanınmayan barkod olur, ürüne bağlanmaz). Bu yüzden son eksiz kurulumda 100
-  ms'den yakın gelen iki okutma tek kod olur: okuyucuda Enter son eki açık tutulur (kurulumda 4. adım).
+- İki karakter arası 100 ms'yi geçerse okutma orada biter. Bluetooth'un ya da el terminalinin tek tük takılmaları (ilk
+  karakterden sonraki takılma dahil: el terminalinde 0 ms akışta 45 ms, Bluetooth'ta 10 ms akışta 75 ms) ortalamada erir,
+  kod bütün kalır; 100 ms'den uzun takılma kodu ikiye böler (parçalar tanınmayan barkod olur, ürüne bağlanmaz). Bu yüzden
+  son eksiz kurulumda 100 ms'den yakın gelen iki okutma tek kod olur: okuyucuda Enter son eki açık tutulur (kurulumda 4.
+  adım).
 - İnsan yazımı (karakter başına 80 ms ve üstü) okutma sayılmaz; yazdığı kutuya olduğu gibi düşer.
-- Okutmadan hemen önce elle yazılan karakterler (ör. adet kutusuna "12", hemen ardından okutma) EAN ve UPC'ye karışmaz:
-  dizinin başındaki karakter, ardındaki ara 35 ms'den ve geri kalanın ortalamasının 5 katından uzunsa önek adayıdır.
-  Zaman tek başına insanın önekini okuyucunun ilk karakterden sonraki takılmasından ayıramaz (el terminalinde 0 ms akışta
-  36 ms'lik bir takılma ya da Bluetooth'ta 10 ms akışta 90 ms'lik bir paket takılması aynı görünür). Bu yüzden karar
-  okunan koda bakar: kodun tamamı sağlaması tutan bir EAN ya da UPC ise tamamı alınır (takılmadır, ilk karakter kutuda
-  kalmaz); değilse ve önek atılınca sağlaması tutan bir EAN ya da UPC kalıyorsa önek kutuda kalır, okutma kalan koddur.
-  Harfli kodda (Code 128) karar verilemez, tamamı alınır: okutmadan 100 ms'den kısa süre önce elle yazılan karakter böyle
-  bir koda karışır ve kutudan silinir (kod tanınmaz, yeniden okutulur; tetiğe basmadan hemen önce yazmak el terminalinde
-  pek olmaz). İnsanın öneki ile 12 haneli bir UPC-A'nın birleşimi tesadüfen (yaklaşık onda bir) geçerli bir EAN-13
-  olursa yine tamamı alınır.
+- Kısıt: okutmadan 100 ms'den (`KOPMA_MS`) kısa önce elle basılan tuş koda karışır. Zaman, insanın bastığı tuşu
+  okuyucunun ilk karakterden sonraki takılmasından ayıramaz; ayırmaya çalışmak okuyucunun kendi kodunu bozar (6
+  karakterlik kod okutma sayılmaz, 9 ya da 14 haneli kodun ilk hanesi kutuda kalır). Karışan kod sağlamayla reddedilir
+  (okunamadı uyarısı) ya da bilinmeyen barkod olur, ürüne bağlanmaz; tuş adet kutusuna yazılmaz, kutu okutmadan önceki
+  hâline döner. ZEBRA TC21'de okutma fiziksel tetikle yapılır; tetik basılıyken 100 ms içinde ekrana yazmak pratikte
+  olmaz. Olursa kod yeniden okutulur, tuş yeniden basılır.
 - Okutma anlaşılınca karakterler kutuya yazılmaz. İlk iki karakter okuyucu olduğu anlaşılmadan kutuya düşebilir; okutma
   kesinleşince kutu okutmadan önceki hâline (değeri ve imleci) döner. Arama kutusuna elle bir şey yazılmışsa o kalır.
   Açılır listede (birim seçimi gibi) ilk karakterlerin değiştirdiği seçim geri alınır; düzenlenebilir alanda kutuya düşen
@@ -160,19 +158,16 @@ Saf çekirdek `src/lib/barkod/` altında, DOM'a ve Next'e bağlı değil; `tests
   `{kod, ilkSira, sonek}`, `geriYaz`), `sessizlik(zaman)` son eksiz okutmayı bitirir, `sessizlikZamani` zamanlayıcının
   anıdır. Sabitler: `ARALIK_UST_MS = 35` (ortalama), `EN_AZ_UZUNLUK = 6`, `KOPMA_MS = 100` (dizi kopar),
   `SESSIZLIK_MS = 100` (son eksiz bitiş), `YUTMA_EN_AZ = 3` (yutma bu kadar hızlı karakterden sonra başlar),
-  `YUTMA_ARALIK_UST_MS = 70` (yutarken daha uzun ara gelirse yutulanlar geri yazılır), `GEC_SONEK_MS = 300` (son eksiz
-  okutmadan sonra gelen Enter/Tab yutulur), `ON_EK_KAT = 5` (hızlı kuyruk: dizinin başındaki karakterin ardındaki ara
-  `ARALIK_UST_MS`'den ve geri kalanın ortalamasının bu katından uzunsa önek adayıdır; uzunluk, ortalama ve yutma kuyruğa
-  bakar). Adayın atılıp atılmayacağına okutmada `onekSec(kod, aday)` karar verir: tamamı sağlaması tutan EAN/UPC ise 0;
-  değilse sağlaması tutan EAN/UPC veren en kısa önek; o da yoksa tamamı EAN/UPC biçiminde (sağlamasız) ise 0, kuyruk
-  EAN/UPC biçiminde ise aday; başka her durumda (harfli kod) 0. `geriYaz` ile birlikte `geriYazSira` (ilk yutulan karakterin sırası: çağıran o karakterin anlığındaki kutuya
-  yazar). `isComposing`'li ama gerçek tuş kodlu (229 değil) tuş sayılır, yutulmaz. `tekSeferdeMetinMi(inputType, data,
-  { siki })` dize biçimini tanır (`siki`: yalnız 8, 12, 13 haneli sayı); `metinSonekiMi(sonMetin, simdi)` dize
-  okutmasının son ekini: iki taraf da `OlayAni` `{zaman, islenme}` (olayın `timeStamp`'i ve işlendiği anın
-  `performance.now()`'ı); damgalar arası mutlak fark ya da işlenme farkı `GEC_SONEK_MS` içindeyse son ek. Çağıran metni
-  arada gelen her başka tuşta unutur. `barkodDisiKutu({tur, kip, tamamlama, isaretli})`: dize biçiminin öbür kutularda
-  okutma sayılmayacağı kutu (tel, email, url, password, tarih ve saat türleri; tel, email, url kipleri; tel*, email,
-  one-time-code, cc-* belirteçleri; `data-barkod-yok`).
+  `YUTMA_ARALIK_UST_MS = 70` (yutarken daha uzun ara gelirse yutulanlar geri yazılır), `GEC_SONEK_MS = 300` (son eksiz okutmadan sonra gelen
+  Enter/Tab yutulur). Ortalama ve uzunluk dizinin tamamına bakar; kod dizinin bütün karakterleridir (dizinin başındaki
+  yavaş karakter ayrılmaz). `geriYaz` ile birlikte `geriYazSira` (ilk yutulan karakterin sırası: çağıran o karakterin
+  anlığındaki kutuya yazar). `isComposing`'li ama gerçek tuş kodlu (229 değil) tuş sayılır, yutulmaz.
+  `tekSeferdeMetinMi(inputType, data, { siki })` dize biçimini tanır (`siki`: yalnız 8, 12, 13 haneli sayı);
+  `metinSonekiMi(sonMetin, simdi)` dize okutmasının son ekini: iki taraf da `OlayAni` `{zaman, islenme}` (olayın
+  `timeStamp`'i ve işlendiği anın `performance.now()`'ı); damgalar arası mutlak fark ya da işlenme farkı `GEC_SONEK_MS`
+  içindeyse son ek. Çağıran metni arada gelen her başka tuşta unutur. `barkodDisiKutu({tur, kip, tamamlama, isaretli})`:
+  dize biçiminin öbür kutularda okutma sayılmayacağı kutu (tel, email, url, password, tarih ve saat türleri; tel, email,
+  url kipleri; tel*, email, one-time-code, cc-* belirteçleri; `data-barkod-yok`).
 - `bicim.ts`: `barkodCoz(ham)` → `{tamam, kod, bicim, upcA?}` ya da `{tamam: false, neden: "saglama" | "gecersiz"}`;
   `gs1SaglamaHanesi`, `upcEGenislet`; AIM kimliği (`]C0`, `]E0`, `]E4`). `BARKOD_EN_UZUN = 80`.
 - `okutma.ts`: `OkutmaIsleyici.isle(ham, kaynak, zaman)` → okundu / okunamadi / susturuldu; `TEKRAR_SUSTURMA_MS = 1500`
@@ -186,8 +181,8 @@ React katmanı `src/components/barkod/` altında (istemci):
 
 - `use-barkod-okuyucu.ts`: `useBarkodOkuyucu({ etkin, onOkut, onHata?, tekrarSustur?, ses?, titresim? })`. Pencerede,
   yakalama aşamasında keydown dinler; `etkin` false iken dinleyici kurmaz. Yutulan olayda `preventDefault` ve
-  `stopImmediatePropagation`. Her karakterden önce odaktaki kutunun değeri ve seçimi saklanır; okutmada dizinin (hızlı
-  kuyruğun) ilk karakterinin anlığına dönülür. Pencerede yakalama aşamasında `beforeinput` da dinlenir: okutma kutusu
+  `stopImmediatePropagation`. Her karakterden önce odaktaki kutunun değeri ve seçimi saklanır; okutmada dizinin ilk
+  karakterinin anlığına dönülür. Pencerede yakalama aşamasında `beforeinput` da dinlenir: okutma kutusu
   (`data-barkod-kutusu`) dışındaki kutuya tek seferde gelen 8, 12, 13 haneli sayı iptal edilir (edilemezse `input`'ta
   anlığa dönülür), okutma sayılır (`kaynak: "metin"`), ardından `metinSonekiMi` ile tanınan Enter/Tab yutulur;
   `barkodDisiKutu` kutuları ve `data-barkod-yok` atası olan kutular hariç.
@@ -209,17 +204,20 @@ Okuyucuyu kullanacak sayfa `tests/barkod-kapsam.test.ts` › `IZIN_LISTESI`'ne e
 
 `npm run barkod:tarayici` (`scripts/barkod-tarayici.ts`): kanca ve kutu esbuild ile geçici bir HTML düzeneğine derlenir
 (uygulamaya rota eklenmez), Playwright'ın Chromium'unda CDP `Input.dispatchKeyEvent` (5 ms, 0 ms, 3 ms son eksiz, 50 ms,
-90–120 ms insan) ve `Input.insertText` (DataWedge dize biçimi, önünde keyCode 229) ile denenir; ikinci tur Android Chrome
-öykünmesi (dokunmatik, 360 px, İngilizce). React'in denetimli kutusu, denetimsiz kutu ve çok satırlı alanın ortasında
-geri dönüş, form gönderilmemesi, susturma, `etkin` false, kutunun ölçüleri (`.next` derlemesi varsa panelin CSS'iyle)
-denetlenir. İnceleme bulgularının adımları: Tab ile kutudan çıkış ve fareyle / dokunarak düğme, yarım metinli kutuda dize
-okutması (klavye kapalı ve açık), adet ve arama kutusunda dize okutması (`Input.insertText` + Enter / Tab), harfli tek
-seferlik metin, açılır liste ve düzenlenebilir alanda okutma, yuvarlamadan sonra kutu değiştirme, okutmadan 60 ms önce
-elle yazılan hane ve IME bileşimi (`Input.imeSetComposition`) sürerken okutma. Doğrulama bulgularının adımları: ilk
-karakterden sonra takılma (75 ms + 10 ms akış, 45 ms + 0 ms akış; EAN-13 ve harfli kod), Enter'ın donanım zamanı metinden
-10, 30 ve 400 ms önce (CDP `timestamp`), okutmanın işleyicisi sayfayı 400 ms tutarken Enter, okutma kutusunda yarım metin
-varken geride Enter, dize okutmasından sonra elle harf ve Enter, `type="tel"` ve `data-barkod-yok` kutusuna tek seferde
-sayı ve işaretli kutuda tuşla okutma; toplam 48 adım. Tarayıcıda bekleme CDP'nin gidiş dönüşüyle uzar: 90 ms bekleme
-gerçekte 105 ms olabilir ve diziyi `KOPMA_MS`'de böler (bilinen kısıt); takılma adımı bu yüzden 75 ms bekler, 90 ms birim
-testindedir. `npm test`'te değildir: Playwright panelin bağımlılığı değil (CI'da Chromium yok) ve deneme gerçek zamanlı
-tuş aralıklarıyla koşar. Okuyucuya dokunan PR'da yerelde koşulur ve sonucu PR'a yazılır.
+90–120 ms insan) ve `Input.insertText` (DataWedge dize biçimi, önünde keyCode 229) ile denenir; ikinci tur Android
+Chrome öykünmesi (dokunmatik, 360 px, İngilizce). React'in denetimli kutusu, denetimsiz kutu ve çok satırlı alanın
+ortasında geri dönüş, form gönderilmemesi, susturma, `etkin` false, kutunun ölçüleri (`.next` derlemesi varsa panelin
+CSS'iyle) denetlenir. İnceleme bulgularının adımları: Tab ile kutudan çıkış ve fareyle / dokunarak düğme, yarım metinli
+kutuda dize okutması (klavye kapalı ve açık), adet ve arama kutusunda dize okutması (`Input.insertText` + Enter / Tab),
+harfli tek seferlik metin, açılır liste ve düzenlenebilir alanda okutma, yuvarlamadan sonra kutu değiştirme, okutmadan
+60 ms önce adet kutusuna elle basılan hane (kısıt: koda karışır, 'diğer' ya da okunamadı; adet "1" kalır) ve IME
+bileşimi (`Input.imeSetComposition`) sürerken okutma. Doğrulama bulgularının adımları: ilk karakterden sonra takılma (75
+ms + 10 ms akış, 45 ms + 0 ms akış; EAN-13 ve harfli kod), Enter'ın donanım zamanı metinden 10, 30 ve 400 ms önce (CDP
+`timestamp`), okutmanın işleyicisi sayfayı 400 ms tutarken Enter, okutma kutusunda yarım metin varken geride Enter, dize
+okutmasından sonra elle harf ve Enter, `type="tel"` ve `data-barkod-yok` kutusuna tek seferde sayı ve işaretli kutuda
+tuşla okutma. Önek ayırmanın kaldırılmasının adımları: adet "1" odaktayken ilk karakterden sonra 45/0 ve 75/10 ms
+takılmayla 6 karakterlik kod (sayısal ve harfli), 9 ve 14 haneli sayısal kod, ilk hanesi 0 olan EAN-13 ve harfli Code
+128 (kod tam, adet "1" kalır, form gönderilmez); toplam 63 adım. Tarayıcıda bekleme CDP'nin gidiş dönüşüyle uzar: 90 ms
+bekleme gerçekte 105 ms olabilir ve diziyi `KOPMA_MS`'de böler (bilinen kısıt); takılma adımı bu yüzden 75 ms bekler, 90
+ms birim testindedir. `npm test`'te değildir: Playwright panelin bağımlılığı değil (CI'da Chromium yok) ve deneme gerçek
+zamanlı tuş aralıklarıyla koşar. Okuyucuya dokunan PR'da yerelde koşulur ve sonucu PR'a yazılır.

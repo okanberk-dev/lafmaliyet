@@ -277,6 +277,17 @@ async function aralikla(cdp: Cdp, tuslar: [string, number][]): Promise<void> {
   }
 }
 
+/**
+ * Okuyucunun ilk karakterden sonraki takılması: ilk karakter, `ilk` ms bekleme, sonra `akis` ms aralıkla (0: art arda)
+ * geri kalanı ve Enter. Bekleme 75 ms'yi geçmez: CDP'nin gidiş dönüşüyle gerçek ara 100 ms'yi (KOPMA_MS) aşmasın
+ */
+async function takilmali(cdp: Cdp, kod: string, ilk: number, akis: number): Promise<void> {
+  await tus(cdp, kod[0]);
+  await uyu(ilk);
+  if (akis === 0) await yaz(cdp, kod.slice(1), 0, "Enter");
+  else await aralikla(cdp, [...kod.slice(1)].map((c, i) => [c, i === 0 ? 0 : akis] as [string, number]).concat([["Enter", akis]]));
+}
+
 const sonuclar: { tur: string; ad: string; tamam: boolean; ayrinti: string }[] = [];
 
 async function adim(tur: string, ad: string, f: () => Promise<string | null>): Promise<void> {
@@ -575,15 +586,26 @@ async function masaustu(tarayici: Tarayici, js: string, css: string | null): Pro
     return bekle(d.duz === "xthe" && d.not === "", ozet(d));
   });
 
-  await adim(T, "okutmadan 60 ms önce elle yazılan '12' koda karışmaz, kutuda kalır", async () => {
-    await kur(p, "ara", "");
-    await aralikla(cdp, [["1", 0], ["2", 80]]);
+  await adim(T, "kısıt: okutmadan 60 ms önce adet kutusuna elle basılan '2' koda karışır ('diğer'), adet '1' kalır, form gönderilmez", async () => {
+    await kur(p, "adet", "1");
+    await tus(cdp, "2");
     await uyu(60);
     await yaz(cdp, EAN13, 0, "Enter");
     await uyu(250);
     const d = await durum(p);
     const o = tek(d.olay, "okut");
-    return bekle(o.length === 1 && o[0].kod === EAN13 && d.ara === "12" && !tek(d.olay, "gonder").length, ozet(d));
+    return bekle(o.length === 1 && o[0].kod === "2" + EAN13 && o[0].bicim === "diger" && d.adet === "1" && !tek(d.olay, "gonder").length, ozet(d));
+  });
+
+  await adim(T, "kısıt: okutmadan 60 ms önce elle basılan '1' + UPC-A: sağlama tutmaz (okunamadı), adet '1' kalır, form gönderilmez", async () => {
+    await kur(p, "adet", "1");
+    await tus(cdp, "1");
+    await uyu(60);
+    await yaz(cdp, "036000291452", 0, "Enter");
+    await uyu(250);
+    const d = await durum(p);
+    const h = tek(d.olay, "hata");
+    return bekle(h.length === 1 && h[0].neden === "saglama" && !tek(d.olay, "okut").length && d.adet === "1" && !tek(d.olay, "gonder").length, ozet(d));
   });
 
   await adim(T, "IME bileşimi sürerken okutma: okutma sayılır, kod kutuya kalmaz, form gönderilmez", async () => {
@@ -630,6 +652,35 @@ async function masaustu(tarayici: Tarayici, js: string, css: string | null): Pro
     const o = tek(d.olay, "okut");
     return bekle(d.ara === "" && o.length === 1 && o[0].kod === "ABC-12345-X" && !tek(d.olay, "gonder").length, ozet(d));
   });
+
+  // ── Önek ayırma kaldırıldı (KP-47a, üçüncü tur): ilk karakterden sonraki takılmada kod bütündür ──
+
+  // Aynı kod iki takılmayla art arda okutulur: susturma kapalı
+  await p.evaluate(() => (window as unknown as { __sustur: (v: boolean) => void }).__sustur(false));
+  for (const [ilk, akis] of [
+    [45, 0],
+    [75, 10],
+  ] as const) {
+    for (const [kod, bicim] of [
+      ["965432", "diger"],
+      ["AB-123", "diger"],
+      ["196385074", "diger"],
+      ["18690000000041", "diger"],
+      ["14006381333931", "diger"],
+      ["0012345678905", "ean_13"],
+      ["ABC-12345-X", "diger"],
+    ] as const) {
+      await adim(T, `adet '1' odaktayken ${kod} ilk karakterden sonra ${ilk}/${akis} ms takılmayla + Enter: kod tam (${bicim}), adet '1' kalır, form gönderilmez`, async () => {
+        await kur(p, "adet", "1");
+        await takilmali(cdp, kod, ilk, akis);
+        await uyu(250);
+        const d = await durum(p);
+        const o = tek(d.olay, "okut");
+        return bekle(d.adet === "1" && o.length === 1 && o[0].kod === kod && o[0].bicim === bicim && !tek(d.olay, "hata").length && !tek(d.olay, "gonder").length, ozet(d));
+      });
+    }
+  }
+  await p.evaluate(() => (window as unknown as { __sustur: (v: boolean) => void }).__sustur(true));
 
   await adim(T, "dize biçiminde arama kutusu, Enter'ın donanım zamanı metinden 10 ms ve 30 ms önce: form gönderilmez, tek okutma", async () => {
     const sonuc: Durum[] = [];

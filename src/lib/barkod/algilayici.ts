@@ -8,13 +8,11 @@
  * - Dizi: ardışık iki karakter arası en çok KOPMA_MS olan karakterler. Daha uzun ara yeni dizi başlatır.
  * - Okutma: dizi en az EN_AZ_UZUNLUK karakter, ardışık karakterler arası ortalama en çok ARALIK_UST_MS, sonunda Enter ya da
  *   Tab (son ek) ya da son karakterden sonra SESSIZLIK_MS sessizlik (son eksiz okuyucu). Kod, dizinin karakterleridir.
- * - Hızlı kuyruk: dizinin başındaki yavaş karakterler (insanın okutmadan hemen önce, KOPMA_MS'den yakın yazdıkları) koda
- *   girmeyebilir. İlk karakterle ikincisi arası ARALIK_UST_MS'den ve geri kalanın ortalamasının ON_EK_KAT katından uzunsa ilk
- *   karakter önek adayıdır; kural sırayla uygulanır. Ortalama, uzunluk ve yutma kararı kuyruğa bakar. Zaman, insanın
- *   önekini okuyucunun ilk karakterden sonraki takılmasından (DataWedge'de ana iş parçacığı takılması, Bluetooth paketi)
- *   ayıramaz; önek atılıp atılmayacağına okutma kesinleşince sonuç karar verir (onekSec): dizinin tamamı sağlaması tutan
- *   EAN/UPC ise tamamı alınır; değilse sağlaması tutan EAN/UPC veren en kısa önek atılır; harfli kodda (Code 128)
- *   tamamı alınır. Okutma seçilen ilk karakterin hâline döner; atılan önek kutuda kalır.
+ * - Okuyucunun ilk karakterden sonraki takılması (DataWedge'de ana iş parçacığı takılması, Bluetooth paketi) ortalamada
+ *   erir: kod bütün kalır, okutma dizinin ilk karakterinin hâline döner.
+ * - Kısıt: okutmadan KOPMA_MS'den kısa önce elle basılan tuş dizinin ilk karakteridir, koda karışır. Zaman onu okuyucunun
+ *   takılmasından ayıramaz; ayırmaya çalışmak okuyucunun kendi kodunu bozar. Karışan kod sağlamayla reddedilir ya da
+ *   bilinmeyen barkod olur; tuş kutuda kalmaz (okutma kutuyu dizinin başındaki hâline döndürür).
  * - İnsan yazımı (≥ 80 ms aralık) ortalamayı geçemez: olay olduğu gibi geçer, kutuya düşer.
  * - Yutma: dizi YUTMA_EN_AZ karaktere ulaşıp ortalaması okuyucu hızındaysa sonraki karakterler yutulur (kutuya yazılmaz).
  *   İlk karakterler okuyucu olduğu anlaşılmadan kutuya düşmüş olabilir: okutma kesinleşince çağıran kutuyu dizinin
@@ -47,11 +45,6 @@ export const YUTMA_EN_AZ = 3;
 export const YUTMA_ARALIK_UST_MS = 70;
 /** Son eksiz okutmadan sonra bu süre içinde gelen Enter ya da Tab geç kalmış son ek sayılır, yutulur (ms) */
 export const GEC_SONEK_MS = 300;
-/**
- * Dizinin başındaki karakter, ardındaki ara geri kalanın ortalamasının bu kadar katından (ve ARALIK_UST_MS'den) uzunsa
- * önek adayıdır (okutmadan hemen önce elle yazılan olabilir). Aday yalnız sonuç doğrularsa atılır (onekSec)
- */
-export const ON_EK_KAT = 5;
 
 export interface OkuyucuAyarlari {
   aralikUstMs: number;
@@ -61,7 +54,6 @@ export interface OkuyucuAyarlari {
   yutmaEnAz: number;
   yutmaAralikUstMs: number;
   gecSonekMs: number;
-  onEkKat: number;
 }
 
 export const OKUYUCU_AYARLARI: Readonly<OkuyucuAyarlari> = {
@@ -72,7 +64,6 @@ export const OKUYUCU_AYARLARI: Readonly<OkuyucuAyarlari> = {
   yutmaEnAz: YUTMA_EN_AZ,
   yutmaAralikUstMs: YUTMA_ARALIK_UST_MS,
   gecSonekMs: GEC_SONEK_MS,
-  onEkKat: ON_EK_KAT,
 };
 
 /** Tuş olayının algılayıcının gördüğü kadarı (KeyboardEvent'ten) */
@@ -119,8 +110,6 @@ export interface AlgilayiciKarari {
    */
   geriYazSira?: number;
 }
-
-import { barkodCoz, type BarkodBicimi } from "./bicim";
 
 const DEGISTIRICI = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "OS", "CapsLock", "NumLock", "ScrollLock", "Fn", "FnLock", "Hyper", "Super", "Symbol", "SymbolLock"]);
 
@@ -222,34 +211,6 @@ export function barkodDisiKutu(k: KutuNitelikleri): boolean {
     .some((b) => BARKOD_DISI_TAMAMLAMA.test(b));
 }
 
-/** Sağlama hanesiyle denetlenen biçimler */
-const EAN_UPC: ReadonlySet<BarkodBicimi> = new Set(["ean_13", "ean_8", "upc_a", "upc_e"]);
-
-/**
- * Okutmanın kaçıncı karakterden başlayacağı (0: tamamı), zamanın bulduğu önek adaylarından (`aday`: en çok bu kadar
- * karakter önek olabilir) sonuca bakarak: (1) tamamı sağlaması tutan EAN/UPC ise 0 (okuyucunun ilk karakterden sonraki
- * takılması); (2) değilse sağlaması tutan EAN/UPC veren en kısa önek; (3) o da yoksa ve tamamı EAN/UPC biçimindeyse
- * (okuyucunun kodu yanlış okunmuş) 0; (4) kuyruk EAN/UPC biçimindeyse (sağlaması tutmuyor) `aday`, önek kutuda kalır;
- * ikisinde de okunamadı uyarısı çıkar; (5) başka her durumda 0: harfli kodda (Code 128) ilk karakterden sonraki takılma
- * ile önek ayrılamaz, kodu bölmek yerine tamamı alınır
- */
-export function onekSec(kod: readonly string[], aday: number): number {
-  if (aday <= 0) return 0;
-  const coz = (i: number) => barkodCoz(kod.slice(i).join(""));
-  const tutar = (i: number) => {
-    const c = coz(i);
-    return c.tamam && EAN_UPC.has(c.bicim);
-  };
-  for (let i = 0; i <= aday; i++) if (tutar(i)) return i;
-  const saglamasiz = (i: number) => {
-    const c = coz(i);
-    return !c.tamam && c.neden === "saglama";
-  };
-  // Tamamı EAN/UPC biçiminde (okuyucunun kendi kodu yanlış okunmuş): tamamı, okunamadı uyarısıyla
-  if (saglamasiz(0)) return 0;
-  return saglamasiz(aday) ? aday : 0;
-}
-
 interface Karakter {
   c: string;
   t: number;
@@ -258,10 +219,10 @@ interface Karakter {
   yutuldu: boolean;
 }
 
-/** Ardışık karakterler arası ortalama (ms), `bas`tan sona; tek karakterde sonsuz */
-function ortalamaAralik(dizi: readonly Karakter[], bas = 0): number {
-  if (dizi.length - bas < 2) return Number.POSITIVE_INFINITY;
-  return (dizi[dizi.length - 1].t - dizi[bas].t) / (dizi.length - 1 - bas);
+/** Ardışık karakterler arası ortalama (ms); tek karakterde sonsuz */
+function ortalamaAralik(dizi: readonly Karakter[]): number {
+  if (dizi.length < 2) return Number.POSITIVE_INFINITY;
+  return (dizi[dizi.length - 1].t - dizi[0].t) / (dizi.length - 1);
 }
 
 export class OkutmaAlgilayici {
@@ -286,31 +247,16 @@ export class OkutmaAlgilayici {
     return son ? son.t + this.ayar.sessizlikMs : null;
   }
 
-  /**
-   * Hızlı kuyruğun başı: dizinin başındaki yavaş karakterler (ardındaki ara ARALIK_UST_MS'den ve geri kalanın ortalamasının
-   * ON_EK_KAT katından uzun) önektir, okutmaya girmez
-   */
-  private kuyrukBasi(): number {
-    let i = 0;
-    while (this.dizi.length - i >= 3) {
-      const ara = this.dizi[i + 1].t - this.dizi[i].t;
-      if (ara > this.ayar.aralikUstMs && ara > this.ayar.onEkKat * ortalamaAralik(this.dizi, i + 1)) i++;
-      else break;
-    }
-    return i;
-  }
-
-  /** Dizi şu an okutma sayılır mı (son ek ya da sessizlik gelse): hızlı kuyruğu en az EN_AZ_UZUNLUK ve okuyucu hızında */
+  /** Dizi şu an okutma sayılır mı (son ek ya da sessizlik gelse): en az EN_AZ_UZUNLUK karakter, ortalaması okuyucu hızında */
   private uygun(): boolean {
-    const bas = this.kuyrukBasi();
-    return this.dizi.length - bas >= this.ayar.enAzUzunluk && ortalamaAralik(this.dizi, bas) <= this.ayar.aralikUstMs;
+    return this.dizi.length >= this.ayar.enAzUzunluk && ortalamaAralik(this.dizi) <= this.ayar.aralikUstMs;
   }
 
-  /** Yutulmuş ve geri yazılmamış karakterleri (`bitis`e kadar) verir, işaretlerini kaldırır */
-  private birak(bitis = this.dizi.length): { metin: string; sira?: number } {
+  /** Yutulmuş ve geri yazılmamış karakterleri verir, işaretlerini kaldırır */
+  private birak(): { metin: string; sira?: number } {
     let metin = "";
     let sira: number | undefined;
-    for (const k of this.dizi.slice(0, bitis)) {
+    for (const k of this.dizi) {
       if (k.yutuldu) {
         metin += k.c;
         sira ??= k.sira;
@@ -320,20 +266,11 @@ export class OkutmaAlgilayici {
     return { metin, sira };
   }
 
-  /**
-   * Diziyi okutma sayar: önek adayları sonuca göre atılır ya da koda katılır (onekSec); atılan önekte yutulmuş karakter
-   * olduysa (olmaz: önek yutma eşiğine ulaşamaz) geri yazılır
-   */
+  /** Diziyi okutma sayar: kod dizinin bütün karakterleridir, okutma ilk karakterin hâline döner */
   private okutmaYap(sonek: Sonek): AlgilayiciKarari {
-    const bas = onekSec(
-      this.dizi.map((k) => k.c),
-      this.kuyrukBasi(),
-    );
-    const onek = this.birak(bas);
-    const kuyruk = this.dizi.slice(bas);
-    const okutma = { kod: kuyruk.map((k) => k.c).join(""), ilkSira: kuyruk[0].sira, sonek };
+    const okutma = { kod: this.dizi.map((k) => k.c).join(""), ilkSira: this.dizi[0].sira, sonek };
     this.dizi = [];
-    return { yut: false, okutma, ...(onek.metin ? { geriYaz: onek.metin, geriYazSira: onek.sira } : {}) };
+    return { yut: false, okutma };
   }
 
   /** Diziyi okutma saymadan bitirir; yutulanlar geri yazılmak üzere döner */
@@ -382,11 +319,10 @@ export class OkutmaAlgilayici {
     const k: Karakter = { c: g.key, t, sira: ++this.siraSayaci, yutuldu: false };
     const onceki2 = this.dizi[this.dizi.length - 1];
     this.dizi.push(k);
-    const bas = this.kuyrukBasi();
     const yutmali =
       !g.composing &&
-      this.dizi.length - bas >= this.ayar.yutmaEnAz &&
-      ortalamaAralik(this.dizi, bas) <= this.ayar.aralikUstMs &&
+      this.dizi.length >= this.ayar.yutmaEnAz &&
+      ortalamaAralik(this.dizi) <= this.ayar.aralikUstMs &&
       onceki2 !== undefined &&
       t - onceki2.t <= this.ayar.yutmaAralikUstMs;
     if (yutmali) {
