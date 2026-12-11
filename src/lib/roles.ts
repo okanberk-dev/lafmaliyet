@@ -63,6 +63,11 @@ export const CAPABILITIES = {
   yonetim: ["admin"],
   /** Bütün şubeleri görmek ve seçmek (müdür ve şubesi seçilmiş personel şubesine kilitli) */
   "sube.tumu": ["admin"],
+  /**
+   * Perakende kataloğu (KP-20; docs/PERAKENDE-KATALOG.md): mağaza şubesinin ürünlerini okumak ve yazmak. Müdür yalnız kendi
+   * şubesinin; alış maliyeti yalnız yöneticide. Geçici tablo: kesin rol × ekran × eylem tablosu KP-56'da (plan §9 soru 13)
+   */
+  "katalog.yonet": ["admin", "manager"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

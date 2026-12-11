@@ -68,6 +68,7 @@ import { branchUsageCount, getBranch, listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { applySettingChange, settingValueAt } from "@/server/setting-versions";
 import { forgetPosBranches, asilposInUse } from "@/server/asilpos/branch";
+import { katalogSatiriVar } from "@/server/perakende/katalog";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zDate, zSettingEffective, zText } from "./util";
@@ -601,6 +602,10 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
   // Para birimi kilidi (KP-8): şubede para kaydı varken ülke ve para birimi değişmez (tutarlar şubenin para biriminde saklanır)
   const paraDegisir = country !== eski.country || yeni.currency !== eski.currency;
   if (paraDegisir && (await paraKaydiVar(mevcut.id, db))) throw new UserError(PARA_KAYDI_KILIDI);
+  // Perakende kataloğu kilidi (KP-20): katalogda ürünü olan şubenin ülkesi, para birimi ve iş türü değişmez (fiyatlar şubenin
+  // para biriminde saklanır, katalog yalnız perakende şubede tutulur). Öbür kilitlerden sonra: kataloğu olmayan şubenin
+  // (Tuzla, Marina) yanıtı ve sorguları aynı
+  if (kilitli && (await katalogSatiriVar(mevcut.id, db))) throw new UserError(KATALOG_KILIDI);
   const sektorHata = sektorHatasi(businessType, sector);
   if (sektorHata) throw new UserError(sektorHata);
   if (ownership === "franchise" && !ownerName) throw new UserError("Franchise sahibinin adını yazın");
@@ -622,6 +627,7 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
 }
 
 const PARA_KAYDI_KILIDI = "Şubede para kaydı var: ülke ve para birimi değişmez";
+const KATALOG_KILIDI = "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez";
 
 /**
  * Şubede para kaydı var mı (KP-8): tutar taşıyan, şubeye bağlı her kayıt. Liste, silme engelinin tablolarından
