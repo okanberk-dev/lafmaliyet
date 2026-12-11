@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, CloudOff, Loader2, RotateCcw, Send, Undo2 } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
@@ -153,20 +153,22 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
       const r = await istek(`${SAYIM_BELGE_UCU}?${q}`);
       if (!r.ok) return;
       const d = (await r.json()) as BelgeYaniti;
-      setBelge(d.belge);
-      setKapsamUrun(d.kapsamUrun);
-      const t = new Map<string, number>();
-      for (const x of d.urunler) t.set(`u${x.urunId}`, x.sayilan);
-      for (const x of d.bilinmeyenler) t.set(`b${x.barkod}`, x.sayilan);
-      setToplamlar(t);
-      setSon((eski) => {
-        const sunucu = d.son
-          .filter((x) => !x.geriAlinan)
-          .map((x): Satir => ({ id: x.id, barkod: x.barkod, adet: x.adet, bolum: x.bolum, geriAlindi: x.geriAlindi, durum: x.urunId == null ? "bilinmeyen" : "yazildi" }));
-        const ids = new Set(sunucu.map((x) => x.id));
-        // Telefonda bekleyenler ve reddedilenler önde kalır (sunucu henüz bilmiyor)
-        const yerel = eski.filter((x) => !ids.has(x.id) && (x.durum === "bekliyor" || x.durum === "reddedildi"));
-        return [...yerel, ...sunucu].slice(0, SON_EN_COK);
+      startTransition(() => {
+        setBelge(d.belge);
+        setKapsamUrun(d.kapsamUrun);
+        const t = new Map<string, number>();
+        for (const x of d.urunler) t.set(`u${x.urunId}`, x.sayilan);
+        for (const x of d.bilinmeyenler) t.set(`b${x.barkod}`, x.sayilan);
+        setToplamlar(t);
+        setSon((eski) => {
+          const sunucu = d.son
+            .filter((x) => !x.geriAlinan)
+            .map((x): Satir => ({ id: x.id, barkod: x.barkod, adet: x.adet, bolum: x.bolum, geriAlindi: x.geriAlindi, durum: x.urunId == null ? "bilinmeyen" : "yazildi" }));
+          const ids = new Set(sunucu.map((x) => x.id));
+          // Telefonda bekleyenler ve reddedilenler önde kalır (sunucu henüz bilmiyor)
+          const yerel = eski.filter((x) => !ids.has(x.id) && (x.durum === "bekliyor" || x.durum === "reddedildi"));
+          return [...yerel, ...sunucu].slice(0, SON_EN_COK);
+        });
       });
     } catch {
       // çevrimdışı: ekran telefondakiyle sürer
@@ -179,7 +181,8 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
     async (fn: (k: KuyrukKaydi) => KuyrukKaydi) => {
       const depo = depoRef.current ?? (depoRef.current = await depoAc());
       const yeni = await depo.degistir(anahtar, (ham) => fn(kuyrukOku(ham, kisiId, ilkBelge.id)));
-      setKuyruk(yeni);
+      // Arka plan güncellemesi kesilebilir (geçiş): okuyucunun tuşları ve yeni satırın çizimi beklemez
+      startTransition(() => setKuyruk(yeni));
       return yeni;
     },
     [anahtar, kisiId, ilkBelge.id],
@@ -211,7 +214,7 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
         for (let tur = 0; tur < 1000; tur++) {
           const depo = depoRef.current ?? (depoRef.current = await depoAc());
           const k = kuyrukOku(await depo.oku(anahtar), kisiId, ilkBelge.id);
-          setKuyruk(k);
+          startTransition(() => setKuyruk(k));
           const parti: Parti | null = siradakiParti(k);
           if (!parti) {
             setGonderim({ calisiyor: false, hata: null, deneme: 0, sonraki: 0 });
@@ -243,17 +246,19 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
           if (r.ok) {
             const y = (await r.json()) as SayimOlayYaniti;
             await kuyrukDegistir((kk) => yanitiIsle(kk, y, Date.now()));
-            setToplamlar((eski) => {
-              const t = new Map(eski);
-              for (const x of y.urunler) t.set(`u${x.urunId}`, x.sayilan);
-              for (const x of y.bilinmeyenler) t.set(`b${x.barkod}`, x.sayilan);
-              return t;
+            startTransition(() => {
+              setToplamlar((eski) => {
+                const t = new Map(eski);
+                for (const x of y.urunler) t.set(`u${x.urunId}`, x.sayilan);
+                for (const x of y.bilinmeyenler) t.set(`b${x.barkod}`, x.sayilan);
+                return t;
+              });
+              setBelge((b) => ({ ...b, durum: y.belge.durum as BelgeDurumu, okutmayaAcik: y.belge.okutmayaAcik }));
+              satirlariIsle(
+                new Map(y.sonuclar.map((x) => [x.id, { durum: x.durum === "reddedildi" ? "reddedildi" : x.durum === "bilinmeyen" ? "bilinmeyen" : "yazildi", kod: x.kod }])),
+                geriAlinanlar,
+              );
             });
-            setBelge((b) => ({ ...b, durum: y.belge.durum as BelgeDurumu, okutmayaAcik: y.belge.okutmayaAcik }));
-            satirlariIsle(
-              new Map(y.sonuclar.map((x) => [x.id, { durum: x.durum === "reddedildi" ? "reddedildi" : x.durum === "bilinmeyen" ? "bilinmeyen" : "yazildi", kod: x.kod }])),
-              geriAlinanlar,
-            );
             if (parti.tur === "duzeltme") void yenile();
             setCevrimici(true);
             setGonderim((g) => ({ ...g, hata: null, deneme: 0, sonraki: 0 }));
@@ -450,12 +455,13 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
     [birlesik, sozluk, dil],
   );
 
+  const tumunuGoster = useCallback(() => setTumListe(true), []);
   const bekleyenSayi = kuyruk.bekleyen.length;
   const hataMetni = gonderim.hata ? redMetni(gonderim.hata, dil) : null;
   const sonGeriAlinabilir = son.find((x) => !x.geriAlindi && x.durum !== "reddedildi");
 
   return (
-    <div lang={dil} className="flex flex-col gap-4" data-sayim-ekrani="">
+    <div lang={dil} className="flex flex-col gap-4" data-sayim-ekrani="" data-sozluk={sozlukDurumu}>
       {!belge.okutmayaAcik ? (
         <p role="status" className="flex items-start gap-2 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-ink">
           <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -612,27 +618,7 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
         )}
       </section>
 
-      {sayilanlar.length ? (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-base font-semibold text-ink">{m.sayilanlar}</h2>
-          <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line" data-sayilanlar="">
-            {(tumListe ? sayilanlar : sayilanlar.slice(0, LISTE_ILK)).map((x) => (
-              <li key={x.k} className="flex items-center gap-3 px-4 py-2">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm text-ink">{x.bilinmeyen ? `${m.bilinmeyen} · ${x.ad}` : x.ad}</span>
-                  {x.nitelik ? <span className="block truncate text-xs text-ink-mute">{x.nitelik}</span> : null}
-                </span>
-                <span className="shrink-0 font-semibold text-ink tabular-nums">{x.n.toLocaleString(dil === "en" ? "en-GB" : "tr-TR")}</span>
-              </li>
-            ))}
-          </ul>
-          {!tumListe && sayilanlar.length > LISTE_ILK ? (
-            <Button variant="ghost" size="sm" className="self-start" onClick={() => setTumListe(true)}>
-              {m.dahaFazla(sayilanlar.length - LISTE_ILK)}
-            </Button>
-          ) : null}
-        </section>
-      ) : null}
+      <SayilanlarListesi sayilanlar={sayilanlar} tumListe={tumListe} dil={dil} m={m} onTumu={tumunuGoster} />
     </div>
   );
 }
@@ -683,3 +669,52 @@ function AdetFormu({ m, adet, ad, onKaydet, onVazgec }: { m: ReturnType<typeof s
     </form>
   );
 }
+
+interface SayilanSatir {
+  k: string;
+  n: number;
+  ad: string;
+  nitelik: string;
+  bilinmeyen: boolean;
+}
+
+/**
+ * Sayılan ürünler (ayrı ve hafızalı: okutmada değişmeyen liste yeniden çizilmez; okuyucunun tuşları arasında ana iş parçacığı
+ * uzun meşgul kalmasın, docs/MAGAZA-STOK.md › Ölçüm)
+ */
+const SayilanlarListesi = memo(function SayilanlarListesi({
+  sayilanlar,
+  tumListe,
+  dil,
+  m,
+  onTumu,
+}: {
+  sayilanlar: SayilanSatir[];
+  tumListe: boolean;
+  dil: SubeDili;
+  m: ReturnType<typeof sayimMetinleri>;
+  onTumu: () => void;
+}) {
+  if (!sayilanlar.length) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-base font-semibold text-ink">{m.sayilanlar}</h2>
+      <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line" data-sayilanlar="">
+        {(tumListe ? sayilanlar : sayilanlar.slice(0, LISTE_ILK)).map((x) => (
+          <li key={x.k} className="flex items-center gap-3 px-4 py-2">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm text-ink">{x.bilinmeyen ? `${m.bilinmeyen} · ${x.ad}` : x.ad}</span>
+              {x.nitelik ? <span className="block truncate text-xs text-ink-mute">{x.nitelik}</span> : null}
+            </span>
+            <span className="shrink-0 font-semibold text-ink tabular-nums">{x.n.toLocaleString(dil === "en" ? "en-GB" : "tr-TR")}</span>
+          </li>
+        ))}
+      </ul>
+      {!tumListe && sayilanlar.length > LISTE_ILK ? (
+        <Button variant="ghost" size="sm" className="self-start" onClick={onTumu}>
+          {m.dahaFazla(sayilanlar.length - LISTE_ILK)}
+        </Button>
+      ) : null}
+    </section>
+  );
+});

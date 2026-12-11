@@ -335,6 +335,24 @@ işlenme aralığı 150 ms'yi bulursa kod yine bölünür. Doğrulayıcının d�
 gecikme.mjs 29/36 → 36/36 (ana oturum yeniden koştu). (2) Belgede sayı kutusu kısıtı "en az 6 karakterlik" oldu. Tarayıcı
 denemesi 200 adım (yeni 88: büyüyen gecikmeyle 75/90/95 ms takılma, Enter'lı, Tab'lı, son eksiz; paysız kodda 40'ı düşer).
 
+**KP-48a mağaza sayımı, okutma (11 Ara):** dal `magaza-sayim`, `stok-kasa-uclari`'nın (KP-46b) üstünde, `origin/barkod-okuyucu`
+(KP-47a) birleştirilerek (itilmedi, PR yok; göç yok, sürüm 0.71.0). Mağaza şubesinde (perakende, stok açık) **Stok › Sayım**
+ve telefonun alt çubuğunda ilk sırada **Sayım**: Sayımlar (durum, tür, açan; KP-48b'nin düğmeleri yok), Sayım aç (tam ya da
+bölüm, kategori ağacı; açılış sayımı yalnız yönetici ve müdüre ve uygulanmış sayım yokken, veri katmanı da denetler), sayım
+ekranı (okutma kutusu ve klavye gibi okuyucu, son okutmalar, sayılan ürün ve adet, bölüm etiketi, son okutmayı geri al, satırda
+elle adet, bekleyen kuyruk ve gönderilemeyenler). Ekranlar şubenin dilinde (Kenya'da İngilizce), çerçeve Türkçe. Oturumlu üç uç
+`/api/magaza/sayim/olaylar` (200 okutma ya da tek düzeltme), `belge`, `sozluk` (ETag); kafe şubesinde mağaza tablolarına sorgu
+yok (sorgu günlüğüyle test). Çevrimdışı kuyruk IndexedDB'de (yoksa localStorage), kişi ve belge başına; sıra korunur, aynı
+kimlik bir kez, reddedilen ayrı listede, üstel geri çekilme. Kör sayım: sayfa, uçlar ve sözlükte beklenen, fark, stok, fiyat
+yok (yetkili için de). Tuzla, Marina ve Tümü'nün menüsü aynı (altın test ve yeni menü testi); palet ve asistan değişmedi
+(asistan KP-48b ve KP-49'dan sonra). Ölçüm ve sözleşme docs/MAGAZA-STOK.md §10. Kararlar: başka hesabın kuyruğu `baska_kullanici`
+(başkasının adına yazılmaz); metre ve kilo ürünü telefonda uyarılır, kuyruğa girmez; UPC-A/E ile EAN-13 eşlemesi yok; `cihazAdi`
+boş; CSP değişmedi; sözlükte arşivdeki ürün var; `MAGAZA_PATHS` personel ve müdürün açık yollarında, `STAFF_PATHS`'te değil
+(KP-56 rol tablosunu kesinleştirir); ROLLER.md'nin `stok.say`/`stok.onay` satırları asistan gelene dek yorumda
+(`knowledge-data.ts` değişmedi). **TC21'de denenecek:** gerçek DataWedge ile sayım ekranında art arda aynı ürün ve çevrimdışı
+kuyruk. Sıradaki: KP-48b (Bitir, fark listesi, onay, iptal, geri çekme; kasanın stok uyarısı), KP-48c (dosyadan açılış sayımı),
+KP-49 (mal kabul ve stok çıkışı ekranı), kasada KP-16b (uçları çağıran yan).
+
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
 kasadan çıkan olarak girme ("Teslim ekle", Kime: Başka, bahşiş), kart slibi o kadar fazla ve nakit o kadar eksikse (ya da
