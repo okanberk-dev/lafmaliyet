@@ -66,18 +66,30 @@ function Sayfa() {
   const [etkin, setEtkin] = useState(true);
   const [sustur, setSustur] = useState(true);
   const [ara, setAra] = useState("");
+  const [adet, setAdet] = useState("1");
+  const [sec, setSec] = useState("1 adet");
   w.__etkin = setEtkin;
   w.__sustur = setSustur;
   useBarkodOkuyucu({ etkin, tekrarSustur: sustur, ses: true, onOkut: kaydet("okut"), onHata: kaydet("hata") });
   return (
     <main style={{ padding: 16, display: "grid", gap: 12, maxWidth: 480 }}>
-      <form onSubmit={(e) => { e.preventDefault(); w.__olay.push({ tur: "gonder", ara }); }}>
+      <form onSubmit={(e) => { e.preventDefault(); w.__olay.push({ tur: "gonder", ara, adet }); }}>
         <input id="ara" value={ara} onChange={(e) => setAra(e.target.value)} aria-label="Ara" />
+        <input id="adet" type="number" value={adet} onChange={(e) => setAdet(e.target.value)} aria-label="Adet" />
+        {/* İki kutulu formda Enter'la gönderim için gönder düğmesi (görünmez) */}
+        <button type="submit" tabIndex={-1} style={{ position: "absolute", left: -9999 }}>Gönder</button>
       </form>
       <input id="duz" aria-label="Düz" />
       <textarea id="not" aria-label="Not" />
+      <select id="sec" value={sec} onChange={(e) => { setSec(e.target.value); w.__olay.push({ tur: "sec", deger: e.target.value }); }} aria-label="Birim">
+        <option value="1 adet">1 adet</option>
+        <option value="9 paket">9 paket</option>
+        <option value="4 koli">4 koli</option>
+      </select>
+      <div id="ce" contentEditable suppressContentEditableWarning aria-label="Düzenlenebilir" style={{ minHeight: 24, border: "1px solid #ccc" }} />
       <OkutmaKutusu dil={w.__dil ?? "tr"} id="kutu" autoFocus={false} tekrarSustur={sustur}
         onOkut={kaydet("kutu-okut")} onHata={kaydet("kutu-hata")} />
+      <button id="bitir" type="button" onClick={() => w.__olay.push({ tur: "bitir" })}>Bitir</button>
       <div id="bos" style={{ height: 200 }} />
     </main>
   );
@@ -153,8 +165,11 @@ async function yaz(cdp: Cdp, metin: string, aralik: number, son?: "Enter" | "Tab
 interface Durum {
   olay: Record<string, unknown>[];
   ara: string;
+  adet: string;
   duz: string;
   not: string;
+  sec: string;
+  ce: string;
   kutu: string;
   odak: string;
   secim: number | null;
@@ -171,7 +186,19 @@ async function durum(p: Sayfa): Promise<Durum> {
     } catch {
       secim = null;
     }
-    return { olay: w.__olay.splice(0), ara: v("ara"), duz: v("duz"), not: v("not"), kutu: v("kutu"), odak: a?.id || a?.tagName || "", secim };
+    if (a?.isContentEditable) secim = document.getSelection()?.anchorOffset ?? null;
+    return {
+      olay: w.__olay.splice(0),
+      ara: v("ara"),
+      adet: v("adet"),
+      duz: v("duz"),
+      not: v("not"),
+      sec: v("sec"),
+      ce: document.getElementById("ce")!.textContent ?? "",
+      kutu: v("kutu"),
+      odak: a?.id || a?.tagName || "",
+      secim,
+    };
   });
 }
 
@@ -188,6 +215,41 @@ async function kur(p: Sayfa, id: string, deger: string, secim?: number): Promise
     [id, deger, secim ?? null] as [string, string, number | null],
   );
   await p.evaluate(() => (window as unknown as { __olay: unknown[] }).__olay.splice(0));
+}
+
+/** Düzenlenebilir alanı metinle doldurur, imleci `imlec`e koyar */
+async function kurCe(p: Sayfa, metin: string, imlec: number): Promise<void> {
+  await p.focus("#ce");
+  await p.evaluate(
+    ([m, i]) => {
+      const ce = document.getElementById("ce")!;
+      ce.textContent = m;
+      const r = document.createRange();
+      r.setStart(ce.firstChild ?? ce, ce.firstChild ? i : 0);
+      r.collapse(true);
+      const s = document.getSelection()!;
+      s.removeAllRanges();
+      s.addRange(r);
+    },
+    [metin, imlec] as [string, number],
+  );
+  await p.evaluate(() => (window as unknown as { __olay: unknown[] }).__olay.splice(0));
+}
+
+/** DataWedge'in dize biçimi: 229 tuşu, metin tek seferde (IME commitText), ardından Enter */
+async function dize(cdp: Cdp, metin: string, son: "Enter" | "Tab" | null = "Enter"): Promise<void> {
+  await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Unidentified", windowsVirtualKeyCode: 229 });
+  await cdp.send("Input.insertText", { text: metin });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Unidentified", windowsVirtualKeyCode: 229 });
+  if (son) await tus(cdp, son);
+}
+
+/** Tuşları verilen aralıklarla (ms, her tuştan önce) gönderir */
+async function aralikla(cdp: Cdp, tuslar: [string, number][]): Promise<void> {
+  for (const [c, once] of tuslar) {
+    if (once > 0) await uyu(once);
+    await tus(cdp, c);
+  }
 }
 
 const sonuclar: { tur: string; ad: string; tamam: boolean; ayrinti: string }[] = [];
@@ -368,6 +430,148 @@ async function masaustu(tarayici: Tarayici, js: string, css: string | null): Pro
     return bekle(d.kutu === "" && tek(d.olay, "okut").length === 1 && !tek(d.olay, "kutu-okut").length, ozet(d));
   });
 
+  // ── İnceleme bulguları (KP-47a) ──
+
+  await adim(T, "klavye tuzağı yok: kutudan Tab kendi düğmesine, sonra Bitir'e geçer; Tab, Tab, Enter Bitir'i çalıştırır; Shift+Tab geri döner", async () => {
+    await kur(p, "kutu", "");
+    const sira: string[] = [];
+    for (let i = 0; i < 2; i++) {
+      await tus(cdp, "Tab");
+      await uyu(60);
+      sira.push((await durum(p)).odak);
+    }
+    await tus(cdp, "Enter");
+    await uyu(60);
+    const d = await durum(p);
+    await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: 8 });
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: 8 });
+    await uyu(60);
+    const geri = (await durum(p)).odak;
+    return bekle(sira[0] === "BUTTON" && sira[1] === "bitir" && tek(d.olay, "bitir").length === 1 && d.odak === "bitir" && geri === "BUTTON", JSON.stringify({ sira, d, geri }));
+  });
+
+  await adim(T, "fareyle Bitir'e tıklanınca Bitir çalışır, odak okutma kutusuna döner", async () => {
+    await kur(p, "kutu", "");
+    await p.evaluate(() => {
+      const b = document.getElementById("bitir")!.getBoundingClientRect();
+      (window as unknown as { __bitirXY: number[] }).__bitirXY = [b.x + b.width / 2, b.y + b.height / 2];
+    });
+    const [x, y] = await p.evaluate(() => (window as unknown as { __bitirXY: number[] }).__bitirXY);
+    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", clickCount: 1 });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button: "left", clickCount: 1 });
+    await uyu(100);
+    const d = await durum(p);
+    return bekle(tek(d.olay, "bitir").length === 1 && d.odak === "kutu", ozet(d));
+  });
+
+  await adim(T, "okutma kutusunda elle yarım metin ('40063') varken dize biçiminde okutma: tek okutma, elle yazılan kalır", async () => {
+    await kur(p, "kutu", "40063");
+    await dize(cdp, "5901234123457");
+    await uyu(250);
+    const d = await durum(p);
+    const o = tek(d.olay, "kutu-okut");
+    return bekle(o.length === 1 && o[0].kod === "5901234123457" && o[0].kaynak === "metin" && d.kutu === "40063", ozet(d));
+  });
+
+  await adim(T, "okutma kutusu klavye kipinde yarım metin ('12') varken dize biçiminde okutma: kod metne eklenmez, tek okutma", async () => {
+    await kur(p, "kutu", "");
+    await p.evaluate(() => (document.querySelector("#kutu + button") as HTMLButtonElement).click());
+    await uyu(150);
+    await kur(p, "kutu", "12", 2);
+    await dize(cdp, "4000000000020");
+    await uyu(250);
+    const d = await durum(p);
+    await p.evaluate(() => (document.querySelector("#kutu + button") as HTMLButtonElement).click());
+    await uyu(150);
+    await kur(p, "kutu", "");
+    const o = tek(d.olay, "kutu-okut");
+    return bekle(o.length === 1 && o[0].kod === "4000000000020" && o[0].bicim === "ean_13" && d.kutu === "12", ozet(d));
+  });
+
+  await adim(T, "dize biçiminde adet kutusu odaktayken okutma: kod adete yazılmaz, okutma sayılır, Enter formu göndermez", async () => {
+    await kur(p, "adet", "1");
+    await dize(cdp, "4006381555555");
+    await uyu(250);
+    const d = await durum(p);
+    const o = tek(d.olay, "okut");
+    return bekle(d.adet === "1" && o.length === 1 && o[0].kod === "4006381555555" && o[0].kaynak === "metin" && !tek(d.olay, "gonder").length, ozet(d));
+  });
+
+  await adim(T, "dize biçiminde arama kutusu odaktayken okutma (Tab son eki): kutu dokunulmadan, odak kaymaz", async () => {
+    await kur(p, "ara", "hali", 2);
+    await dize(cdp, "50123452", "Tab");
+    await uyu(250);
+    const d = await durum(p);
+    return bekle(d.ara === "hali" && d.odak === "ara" && tek(d.olay, "okut").length === 1, ozet(d));
+  });
+
+  await adim(T, "dize biçiminde harfli metin (sözcük önerisi gibi) öbür kutuya olduğu gibi yazılır, okutma sayılmaz", async () => {
+    await kur(p, "duz", "");
+    await dize(cdp, "towels", null);
+    await uyu(250);
+    const d = await durum(p);
+    return bekle(d.duz === "towels" && !tek(d.olay, "okut").length, ozet(d));
+  });
+
+  await adim(T, "açılır liste odaktayken okutma: seçili birim değişmez", async () => {
+    await p.focus("#sec");
+    await p.evaluate(() => (window as unknown as { __olay: unknown[] }).__olay.splice(0));
+    await uyu(1500);
+    await yaz(cdp, "96385074", 10, "Enter");
+    await uyu(250);
+    const d = await durum(p);
+    return bekle(d.sec === "1 adet" && tek(d.olay, "okut").length === 1, ozet(d));
+  });
+
+  await adim(T, "düzenlenebilir alanda okutma: metin ve imleç aynı kalır", async () => {
+    await kurCe(p, "metin", 2);
+    await yaz(cdp, "20123451", 10, "Enter");
+    await uyu(250);
+    const d = await durum(p);
+    return bekle(d.ce === "metin" && d.secim === 2 && tek(d.olay, "okut").length === 1, ozet(d));
+  });
+
+  await adim(T, "düzenlenebilir alanda hızlı yuvarlama ('the' 15 ms): yutulan harf geri yazılır, kaybolmaz", async () => {
+    await kurCe(p, "x", 1);
+    await yaz(cdp, "the", 15);
+    await uyu(250);
+    const d = await durum(p);
+    return bekle(d.ce === "xthe" && !tek(d.olay, "okut").length, ozet(d));
+  });
+
+  await adim(T, "hızlı yuvarlamadan hemen sonra başka kutuya geçilince yutulan harf ilk kutuya yazılır", async () => {
+    await kur(p, "not", "");
+    await kur(p, "duz", "x", 1);
+    await yaz(cdp, "the", 15);
+    await uyu(30);
+    await p.focus("#not");
+    await uyu(250);
+    const d = await durum(p);
+    return bekle(d.duz === "xthe" && d.not === "", ozet(d));
+  });
+
+  await adim(T, "okutmadan 60 ms önce elle yazılan '12' koda karışmaz, kutuda kalır", async () => {
+    await kur(p, "ara", "");
+    await aralikla(cdp, [["1", 0], ["2", 80]]);
+    await uyu(60);
+    await yaz(cdp, EAN13, 0, "Enter");
+    await uyu(250);
+    const d = await durum(p);
+    const o = tek(d.olay, "okut");
+    return bekle(o.length === 1 && o[0].kod === EAN13 && d.ara === "12" && !tek(d.olay, "gonder").length, ozet(d));
+  });
+
+  await adim(T, "IME bileşimi sürerken okutma: okutma sayılır, kod kutuya kalmaz, form gönderilmez", async () => {
+    await kur(p, "ara", "");
+    await cdp.send("Input.imeSetComposition", { text: "tow", selectionStart: 3, selectionEnd: 3 });
+    await uyu(50);
+    await yaz(cdp, "5901234123464", 5, "Enter");
+    await uyu(250);
+    const d = await durum(p);
+    const o = tek(d.olay, "okut");
+    return bekle(o.length === 1 && o[0].kod === "5901234123464" && !d.ara.includes("590") && !tek(d.olay, "gonder").length, ozet(d));
+  });
+
   if (hatalar.length) sonuclar.push({ tur: T, ad: "konsolda hata yok", tamam: false, ayrinti: hatalar.join(" | ") });
   else sonuclar.push({ tur: T, ad: "konsolda hata yok", tamam: true, ayrinti: "" });
   await ctx.close();
@@ -428,6 +632,25 @@ async function android(tarayici: Tarayici, js: string, css: string | null): Prom
     await uyu(250);
     const d = await durum(p);
     return bekle(d.kutu === "" && tek(d.olay, "okut").length === 1 && !tek(d.olay, "kutu-okut").length, ozet(d));
+  });
+
+  await adim(T, "adet kutusuna dokunduktan sonra dize biçiminde okutma: adet değişmez, form gönderilmez", async () => {
+    await p.tap("#adet");
+    await uyu(100);
+    await p.evaluate(() => (window as unknown as { __olay: unknown[] }).__olay.splice(0));
+    await dize(cdp, "6162000000016");
+    await uyu(250);
+    const d = await durum(p);
+    return bekle(d.adet === "1" && tek(d.olay, "okut").length === 1 && !tek(d.olay, "gonder").length, ozet(d));
+  });
+
+  await adim(T, "Bitir düğmesine dokununca Bitir çalışır, odak okutma kutusuna döner", async () => {
+    await p.tap("#kutu");
+    await p.evaluate(() => (window as unknown as { __olay: unknown[] }).__olay.splice(0));
+    await p.tap("#bitir");
+    await uyu(150);
+    const d = await durum(p);
+    return bekle(tek(d.olay, "bitir").length === 1 && d.odak === "kutu", ozet(d));
   });
 
   await adim(T, "boş yere dokununca odak okutma kutusuna döner", async () => {
