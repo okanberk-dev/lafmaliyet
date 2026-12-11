@@ -485,6 +485,12 @@ verir (türü `haric`).
 | resealStockLedger | Sürekli stok defterinin son mühürlü dönemini, mühürden sonra düzeltilen kapatan sayımla yeniden mühürler (ST1-6 dilim 6-3b): yalnız sayımı değişen kalemlere ek sayım farkı satırı yazar, sonraki açık dönemin açılışını aynı farkla düzeltir; eski hareketler değişmez, önceki özet ve açılış saklanır; asistandan geri alınamaz. Düğme Eldeki stok › Dönem mührü kartında, uyarıyla birlikte (yalnız yönetici); asistan yolu anlatır, kendisi yeniden mühürlemez. |
 | proposeNewProduct, addProposalIngredient | Personel akışı; yönetici için urun_ac ve hammadde_ac var (yinelenen yol). |
 
+
+**Mağaza stok belgesi (KP-46a; tablonun dışında):** stokBelgesiAc, stokOkutmalariGonder, stokAdetDuzelt, stokSayiminiBitir, stokBelgesiniTamamla, stokSaymayaDevam, stokSayiminiOnayla, stokBelgesiniIptalEt, stokBelgesiniGeriCek, stokBelgeleriniListele, stokBelgesiniGetir. Sayım rafta barkod okutularak yapılır, onay kasanın farkına
+bakar; asistan okutmaz, onaylamaz, kör sayımı bozacak beklenen miktarı okumaz. Asistan kafeye kurulu: mağaza belgesi onun
+bilgi tabanına ve araçlarına girmez. Bu yüzden `islem_rehberi`'nde `haric` girdisi de yok (girdi kafenin "sayım" sorusunun
+yanıtını değiştirirdi); ekranı gelince (KP-48, KP-49) girdisi yazılır ve satır tabloya taşınır.
+
 ---
 
 ## 5) AsilPOS ve diğer salt okuma araçları

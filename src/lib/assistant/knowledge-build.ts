@@ -36,6 +36,9 @@ export const EXCLUDED_DOCS = [
   "SENKRON.md",
   // Perakende kataloğunun tasarım notu (tablo, sütunlar, göç, testler); kullanıcıya dönük kısa paragrafı SUBE.md'de
   "PERAKENDE-KATALOG.md",
+  // Mağaza stok belgesinin tasarım notu (tablolar, durum makinesi, kör sayım, testler; KP-46a); ekranı gelince (KP-48, KP-49)
+  // kullanıcıya dönük kısa paragrafı ayrıca yazılır
+  "MAGAZA-STOK.md",
   // Panelden kaldırılan özelliğin belgesi (26 Ekim 2026): asistan kalkmış ekranı anlatmasın
   "MAL-SIPARISI.md",
   // Asistanın işlem kataloğu (geliştirici belgesi: eylem adları, uyarlayıcılar); kullanıcıya dönük özeti ASISTAN.md'de
