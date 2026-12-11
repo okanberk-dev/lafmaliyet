@@ -226,6 +226,16 @@ ve tam genişlikli karakter reddedilir; NUL, sonsuz sayfa ve geçersiz kimlik do
 tabanında yok; altın teste Kapalı Şube eklendi (dosya taban dalda yenilendi). Açık soru KP-56: müdür mağazanın fiyatını yazıyor
 (kafede fiyat yöneticinin). Sıradaki: KP-20b, KP-21, KP-22, KP-23; docs/PERAKENDE-KATALOG.md.
 
+**KP-46a mağaza stok belgesi (11 Ara):** panelde dal `stok-belgesi-model`, `perakende-katalog`'un (okanberk-dev/lafmaliyet#453)
+üstünde (sürüm artmadı, ekran yok; göç 0130 yalnız ekleme; itilmedi, PR yok). Üç tablo (belge, okutma olayı, belge satırı),
+saf durum makinesi `src/lib/perakende/stok-belgesi.ts`, veri katmanı `src/server/perakende/stok-belgesi.ts`, ince sunucu
+eylemleri, yetenekler `stok.say` (yönetici, müdür, personel) ve `stok.onay` (yönetici, müdür). Şubede tek açık sayım; olay
+tekrarsız; kör sayım (beklenen ve fark yalnız `stok.onay`'da); bitişten sonra gelen okutma geç gelen olarak yazılır ve belgeyi
+yeni sürümle kasaya döndürür, onaydan sonra reddedilir; sürüm şube başına danışma kilidiyle. Stok belgesi olan şubenin ülkesi,
+para birimi ve iş türü değişmez. Kafenin menü ağacı ve stok sayımı ekranı altın testle sabit (`tests/stok-belgesi-sabit-db.test.ts`;
+dosyalar taban dalda üretildi). Çıkış nedenleri sözleşmenin listesi (`hasar`, `kayip`, `tedarikciye_iade`, `ic_kullanim`,
+`diger`). Sıradaki: KP-46b (kasanın uçları), KP-48a (okutma ucu), KP-48, KP-49; docs/MAGAZA-STOK.md.
+
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
 kasadan çıkan olarak girme ("Teslim ekle", Kime: Başka, bahşiş), kart slibi o kadar fazla ve nakit o kadar eksikse (ya da
