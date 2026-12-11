@@ -2,8 +2,9 @@
 
 Geliştirici kılavuzu (P5, 9 Aralık 2026; plan: AsilPOS deposunun `docs/09-KENYA-PERAKENDE.md` §5.1). Panel bugün her
 tutarı Türk lirasıyla yazar (`src/lib/format.ts` `tl`, `money`, `tl2`, `tlUnit` ve elle yazılmış "₺"). Para birimi Türk
-lirası olmayan şube (Kenya, KES) için ekranlar ve çıktılar tek tek dönüşecek (P6: e-posta, asistan, MCP, dışa aktarım;
-P8: Bugün, Kasa raporu, zil; P10: raporlar). Bu belge dönüştürürken kullanılacak araçları ve adımları anlatır. Temel
+lirası olmayan şube (Kenya, KES) için ekranlar ve çıktılar tek tek dönüşecek (P8: Bugün, Kasa raporu, gün sonu e-postası,
+zil ve asistanın tutar metinleri; P10: raporlar). E-posta, asistan, Claude bağlantısı ve dosyalar o şubede şimdilik
+kapalıdır (P6, `src/lib/cikti-para.ts`): bir çıktıyı dönüştüren iş onun kaydını `hazir` yapar. Bu belge dönüştürürken kullanılacak araçları ve adımları anlatır. Temel
 hiçbir ekranı dönüştürmez; Tuzla, Marina ve "Tümü"nün hiçbir çıktısı değişmez.
 
 ## Araçlar

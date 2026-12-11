@@ -2,7 +2,8 @@ import type { z } from "zod";
 
 import { errorTag } from "@/lib/assistant/error-tag";
 import { VIEW_AREA_KEYS, type BranchViewPrefs } from "@/lib/branch-view";
-import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, branchScopeLabel } from "@/lib/branches";
+import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import type { Role } from "@/lib/constants";
 import { fitOutput, foldName, ToolInputError } from "@/lib/mcp/answers/common";
 import { can, managerWithoutBranch } from "@/lib/roles";
@@ -165,12 +166,40 @@ export function subeSecimi(
   const kucuk = ham.toLocaleLowerCase("tr-TR");
   const q = foldName(ham);
   if (!q || TUMU.has(kucuk) || TUMU.has(q)) return null;
-  const tutan = subeler.filter((b) => {
+  const tutan = subeAdaylari(ham, subeler);
+  if (tutan.length !== 1 || !izinli.includes(tutan[0].id)) return null;
+  return { kapsam: tutan[0].id, sube: tutan[0].id };
+}
+
+/**
+ * Gövdedeki şube adının ya da kimliğinin tutabileceği her şube: iki çözücünün (src/lib/branches.ts › mcpBranchScope:
+ * kimlik ya da ad küçük harfle birebir; read-tools.ts › readBranches: katlanmış ad birebir ya da başıyla) birleşimi,
+ * etkin olmayan şube dahil. Kapı hem daraltılmış kapsamın denetiminde hem "hepsi" kapsamında para kapısının hedefinde
+ * bunu kullanır: araç hangi çözücüyle çözerse çözsün, tutabileceği şube kapıdan kaçamaz. "Tümü" adları ve boş ad hiçbir şube
+ */
+export function subeAdaylari(sube: string, subeler: readonly BranchRow[]): BranchRow[] {
+  const ham = sube.trim();
+  const kucuk = ham.toLocaleLowerCase("tr-TR");
+  const q = foldName(ham);
+  if (!q || TUMU.has(kucuk) || TUMU.has(q)) return [];
+  return subeler.filter((b) => {
     const ad = foldName(b.name);
     return b.id === ham || b.id === kucuk || b.name.toLocaleLowerCase("tr-TR") === kucuk || ad === q || ad.startsWith(q);
   });
-  if (tutan.length !== 1 || !izinli.includes(tutan[0].id)) return null;
-  return { kapsam: tutan[0].id, sube: tutan[0].id };
+}
+
+/**
+ * Para kapısı (P6; src/lib/cikti-para.ts): okumanın kapsamında ya da "hepsi" kapsamında gövdedeki şubenin tutabileceği
+ * şubelerden biri para birimi Türk lirası olmayan şubeyse ve araç tutar taşıyorsa o şube ve kapalı metin, yoksa null.
+ * Birden çok aday varsa biri yabancıysa kapalı (araç onu seçebilirdi)
+ */
+export function paraKapisiHedefi(arac: SesAracAdi, kapsam: BranchScope, sube: unknown, subeler: readonly BranchRow[]): { hedef: string; metin: string } | null {
+  const hedefler = kapsam !== ALL_BRANCHES ? [kapsam] : typeof sube === "string" ? subeAdaylari(sube, subeler).map((b) => b.id) : [];
+  for (const hedef of hedefler) {
+    const metin = yabanciKapsamKapali(sesCiktisi(arac), hedef, subeler);
+    if (metin) return { hedef, metin };
+  }
+  return null;
 }
 
 /**
@@ -207,6 +236,9 @@ async function govdeOku(req: Request): Promise<{ ok: true; value: unknown } | { 
     return { ok: false };
   }
 }
+
+/** Asistanın aracının ekran dışı çıktı kaydı (src/lib/cikti-para.ts): her araç kayıtta (tip denetler) */
+export const sesCiktisi = (arac: SesAracAdi): CiktiAdi => `arac:${arac}` satisfies CiktiAdi;
 
 /** POST /api/asistan-ses/arac/<ad> */
 export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Promise<Response> {
@@ -252,8 +284,14 @@ export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Prom
 
   const kapsam = gecerliKapsam(yuk.kapsam, k);
   if (!kapsam) return reddet("kapsam", { uid: k.id });
-  const secim = subeSecimi(args.sube, kapsam, await deps.subeler());
+  const subeler = await deps.subeler();
+  const secim = subeSecimi(args.sube, kapsam, subeler);
   if (!secim) return reddet("sube", { uid: k.id });
+  // Para birimi Türk lirası olmayan şubenin kapsamında tutar taşıyan araç çalışmaz (P6; src/lib/cikti-para.ts): yanıt
+  // `{ kapsam, kapali }`, tutar yok. Kapsam "hepsi"yken araç şubeyi adıyla soruyorsa adın tutabileceği her şube (aracın
+  // çözücüsü ne olursa olsun; sesli asistanın kendi araçlarında ikinci kilit ek-okuyucular.ts › kapsamla)
+  const kapali = paraKapisiHedefi(arac, secim.kapsam, args.sube, subeler);
+  if (kapali) return Response.json({ tamam: true, arac, veri: kapaliYanit(branchScopeLabel(kapali.hedef, subeler), kapali.metin) }, { headers: BASLIK });
   if (secim.sube !== undefined) args.sube = secim.sube;
   // Tek şubelik okumada "firma" görünümü öteki şubeleri de okurdu: ret (bu kanalın araçlarında görünüm girdisi yok; testle
   // kilitli, ikinci kilit)

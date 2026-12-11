@@ -9,6 +9,7 @@
 import { z } from "zod";
 
 import { searchKnowledge } from "@/lib/assistant/knowledge";
+import { kapaliYanit } from "@/lib/cikti-para";
 import { cleanName, panelUrl, r2 } from "@/lib/mcp/answers/common";
 import { zLimit } from "@/lib/mcp/schemas";
 import type { ToolDef } from "@/server/mcp/tools";
@@ -58,6 +59,8 @@ export interface UnlinkedProduct {
 export interface AssistantToolDeps {
   /** Hammaddeye bağlanmayı bekleyen Paraşüt ürünleri (en çok geçen önce) ve kesilmeden önceki sayı */
   unlinked(limit: number): Promise<{ items: UnlinkedProduct[]; total: number }>;
+  /** Seçili kapsamda çıktı kapalı mı (P6; ReadToolDeps.kapali ile aynı işlev) */
+  kapali: ReadToolDeps["kapali"];
 }
 
 /** Panelin belgelerinde arama (docs/*.md'den derlenmiş bilgi tabanı; src/lib/assistant/knowledge.ts) */
@@ -90,6 +93,9 @@ export function parasutBekleyenler(deps: AssistantToolDeps): AssistantTool<typeo
       TOOL_TAIL,
     inputSchema: parasutBekleyenlerInput,
     run: async (args, ctx) => {
+      // Para birimi Türk lirası olmayan şube seçiliyken birim fiyatlar (Türk lirası) yazılmaz (P6)
+      const kapali = await deps.kapali("arac:parasut_bekleyenler");
+      if (kapali) return kapaliYanit(kapali.kapsam, kapali.metin);
       const { items, total } = await deps.unlinked(args.limit);
       return {
         toplam: total,

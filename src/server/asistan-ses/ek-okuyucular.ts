@@ -3,8 +3,9 @@ import "server-only";
 import { and, gte, lte } from "drizzle-orm";
 
 import { isAsilposDay } from "@/lib/asilpos/switch";
-import { ALL_BRANCHES, branchScopeLabel, mcpBranchScope, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, branchScopeLabel, kapsamKasalari, mcpBranchScope, tillBranches } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
+import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { sesAyOzeti } from "@/lib/kisisel-ucret";
 import { costIncomplete, pctNum, ToolInputError } from "@/lib/mcp/answers/common";
 import { monthSummary } from "@/lib/mcp/answers/month";
@@ -32,7 +33,8 @@ import { pendingByKindInScope } from "@/server/staff-requests/branch";
 
 import type { AsistanKanali } from "./belirtec";
 import type { EkOkuyucular } from "./ek-araclar";
-import { subeGorunumu, type SesKullanici } from "./kapi";
+import { sesCiktisi, subeGorunumu, type SesKullanici } from "./kapi";
+import { sesAraciMi } from "./matris";
 
 /*
  * PEL-4 araçlarının (src/server/asistan-ses/ek-araclar.ts) gerçek okuyucuları: panelin MEVCUT okuma işlevleri, ince
@@ -60,12 +62,16 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
     rol: () => k.role,
 
     // "Tümü" kapsamında verilen şube (Claude bağlantısının çözücüsüyle); daraltılmış kapsam genişlemez
-    kapsamla: async (sube, fn) => {
+    kapsamla: async (sube, fn, arac) => {
       if (sube === undefined) return fn();
       const [branches, current] = await Promise.all([listBranches(), currentBranchScope()]);
       const picked = mcpBranchScope(sube, branches);
       if ("error" in picked) throw new ToolInputError(picked.error);
       if (current !== ALL_BRANCHES && picked.scope !== current) throw new ToolInputError(`Bu konuşmada yalnız ${branchScopeLabel(current, branches)} okunabilir`);
+      // İkinci para kilidi (P6): kapı adın tutabileceği şubeleri zaten sordu; burada aracın kendi çözücüsünün bulduğu şube
+      // yeniden sorulur (çözücüler ayrışsa da tutar taşıyan araç yabancı para birimli şubeyi okumaz)
+      const kapali = arac && sesAraciMi(arac) ? yabanciKapsamKapali(sesCiktisi(arac), picked.scope, branches) : null;
+      if (kapali) throw new ToolInputError(kapali);
       if (picked.scope === ALL_BRANCHES) return withBranchScope(picked.scope, fn);
       // Tek şubelik okumada bütün alanlar şube kipinde (kapının kuralı: "firma" tercihi okumayı öteki şubelere açmaz)
       return withBranchView(subeGorunumu({} as Parameters<typeof subeGorunumu>[0], picked.scope), () => withBranchScope(picked.scope, fn));
@@ -135,6 +141,7 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
 
     eldekiStok: async (now) => {
       const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
+      // para-kapsamı: eldeki stok miktardır, tutar yok (hammadde_stok parasiz): "Tümü"de bütün fiziksel şubeler (vardiya gibi)
       const list = tillBranches(branches).filter((b) => scope === ALL_BRANCHES || b.id === scope);
       return Promise.all(
         list.map(async (b) => {
@@ -179,8 +186,8 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
     // (öncesindeki deneme satırları sayılmaz). Kapsama hangi günlerin girdiğini hesap (nedenDustuHesapla) kasa günleriyle denetler
     urunSatislari: async (from, to) => {
       const [scope, branches, switchDays] = await Promise.all([currentBranchScope(), listBranches(), loadSwitchDays()]);
-      const asilpos = tillBranches(branches)
-        .filter((b) => scope === ALL_BRANCHES || b.id === scope)
+      // Ürün cirosu: "Tümü"de yalnız ana para birimindeki kasalar (P4, kapsamKasalari), tek şubede o şube
+      const asilpos = kapsamKasalari(scope, branches)
         .map((b) => ({ b, sw: switchDayFor(switchDays, b.id) }))
         .filter((x): x is { b: (typeof x)["b"]; sw: string } => x.sw !== null);
       if (!asilpos.length) return null;

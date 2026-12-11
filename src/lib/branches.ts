@@ -256,10 +256,20 @@ export function yabanciParaKapsami(scope: BranchScope, rows: readonly Pick<Branc
  * Şube listesi üstünden toplayan her yerin şubeleri (P4): kasası olan şubeler (`tillBranches`) ∩ ana para birimi. "Tümü"
  * toplamı, şube karşılaştırması, kıyas, Bugün'ün kasaları, zilin şube satırları, işçilik, kayıp önleme ve sayım bunlarla
  * kurulur; yabancı para birimli şube (Nairobi) ayrı durur ve yalnız kendisi seçiliyken görünür (`kapsamKasalari`).
- * Yabancı şube yokken `tillBranches` ile aynı liste. E-posta, asistan, MCP ve dışa aktarım P6'da buna geçer
+ * Yabancı şube yokken `tillBranches` ile aynı liste. E-posta, asistan, MCP, dışa aktarım ve muhasebe paketi de bununla
+ * (P6; src/lib/cikti-para.ts)
  */
 export function toplamaSubeleri<T extends Pick<BranchRow, "kind" | "active" | "sortOrder" | "name" | "currency">>(rows: readonly T[]): T[] {
   return tillBranches(rows).filter(anaParaSubesi);
+}
+
+/**
+ * Kasası olan, para birimi ana para birimi olmayan açık şubeler (P6; `toplamaSubeleri`'nin tümleyeni): sabah özetinin
+ * alıcı gruplaması bunlara bağlı alıcıyı sessizce düşürmez, bildirim günlüğüne yazar (src/lib/notify-recipients.ts
+ * digestForeignSkips). Yabancı şube yokken (bugün) boş
+ */
+export function yabanciKasalar<T extends Pick<BranchRow, "kind" | "active" | "sortOrder" | "name" | "currency">>(rows: readonly T[]): T[] {
+  return tillBranches(rows).filter((b) => !anaParaSubesi(b));
 }
 
 /** Şube seçicisinin yabancı para birimi grubu: para birimi ve o para birimindeki açık şubeler (ekrandaki sırayla) */

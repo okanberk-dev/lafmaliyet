@@ -346,6 +346,11 @@ test("adımlar gerçekte olanı söyler: cihazı olmayan hatırlatıcı, alıcı
     code: "norecipient",
     error: "gönderilecek bir şey vardı ama etkin bildirim adreslerinin hepsi personel, müdür ya da pasif hesaba ait: ayse@laffogato.net (personel hesabı)",
   });
+  // Etkin adreslerin hepsi başka para birimli şubeye bağlı (P6): "adres yok" denmez, neden ve günlükteki adres sayısı
+  assert.deepEqual(digestStep({ status: "skipped", off: "norecipient", paraAtlandi: 2 }), {
+    code: "norecipient",
+    error: "gönderilecek bir şey vardı ama etkin bildirim adreslerinin şubeleri başka para biriminde; sabah özeti o şubeler için henüz verilmiyor (2 adres bildirim günlüğünde)",
+  });
   assert.deepEqual(stepTexts({ digest: "nokey" }), ["E-posta: Resend kurulmadı"]);
   // Gönderilecek bir şey varken alıcı yok: iş "kısmen", mesajda neden
   const ok = { code: "ok" };

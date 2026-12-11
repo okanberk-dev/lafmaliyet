@@ -144,7 +144,8 @@ const cagrilmaz = () => {
 };
 /** Panel asistanının okuma aracı (bugun_ozeti) verilen Bugün okumasıyla; ses kanalında yanıt biçimleyiciden geçer */
 async function bugunOzeti(f: DayFacts, ses: boolean) {
-  const deps = new Proxy({ today: async () => bugun(f, ses) }, { get: (t, k) => (k in t ? t[k as "today"] : cagrilmaz) }) as unknown as ReadToolDeps;
+  // Para kapısı (P6): bu sınamanın şubeleri Türk lirasıyla çalışır
+  const deps = new Proxy({ today: async () => bugun(f, ses), kapali: async () => null }, { get: (t, k) => (k in t ? t[k as "today"] : cagrilmaz) }) as unknown as ReadToolDeps;
   const tool = readTools(deps).find((t) => t.name === "bugun_ozeti")!;
   const out = await tool.run({} as never, { ...ctx, now: NOON, ...(ses ? { sesKanali: true as const } : {}) });
   return ses ? sesVerisi(JSON.parse(JSON.stringify(out)), "bugun_ozeti") : out;
@@ -309,7 +310,7 @@ test("ortak süzgeç: ölü alan adı yok; her ad panelin okuma araçlarının �
 });
 
 test("bekleyen_isler: hatırlatıcı başlığı sarmalayıcı olmadan da süzgeçte düşer (ikinci kilit)", async () => {
-  const deps = { pending: async () => ({ notifications: [], reminders: [{ title: "Mehmet'e 3.000 ₺ avans", dueDate: TODAY, dueTime: "10:30" }] }) } as unknown as ReadToolDeps;
+  const deps = { pending: async () => ({ notifications: [], reminders: [{ title: "Mehmet'e 3.000 ₺ avans", dueDate: TODAY, dueTime: "10:30" }] }), kapali: async () => null } as unknown as ReadToolDeps;
   const t = readTools(deps).find((x) => x.name === "bekleyen_isler")!;
   const ham = (await t.run({ limit: 20 } as never, { base: "", now: NOON, user: { id: 1, role: "admin" } } as never)) as Record<string, unknown>;
   assert.match(JSON.stringify(ham), /Mehmet'e 3\.000 ₺ avans/, "panel asistanında aynen");

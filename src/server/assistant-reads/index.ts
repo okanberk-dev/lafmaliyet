@@ -2,6 +2,8 @@ import "server-only";
 
 import { cafeLines, dayTasks, daySummary, splitTasks, type DayTask } from "@/app/panel/bugun/logic";
 import { soldOutLine } from "@/app/panel/bugun/rows-ops";
+import { ALL_BRANCHES, branchScopeLabel } from "@/lib/branches";
+import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
 import { sesGunOlgulari, sesOdemeSatiri } from "@/lib/kisisel-ucret";
 import { dueGroup } from "@/lib/user-reminders";
@@ -13,7 +15,7 @@ import type { DayIkramRead, ReadToolDeps, TaskRead } from "@/server/ai/assistant
 import type { StockToolDeps } from "@/server/ai/assistant/stok-tools";
 import { loadPanelNotifications } from "@/server/actions/notifications";
 import { getCurrentUser } from "@/server/auth/dal";
-import { currentBranchScope, staffBranchLock } from "@/server/branch-scope";
+import { currentBranches, currentBranchScope, staffBranchLock } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { dailyBranchSalesFrom, legacyPosKeys } from "@/server/data/daily-sales";
 import { loadDayAsilposIkram } from "@/server/data/asilpos-ikram";
@@ -99,6 +101,14 @@ export const assistantReads: ReadToolDeps & StockToolDeps = {
   branches: async () => {
     const [scope, rows] = await Promise.all([currentBranchScope(), listBranches()]);
     return { scope, rows };
+  },
+  // Seçili kapsamda çıktı kapalı mı (P6): "Tümü"de kütük okunmaz; tek şubede isteğin kütüğü (currentBranches: seçim zaten okudu)
+  kapali: async (cikti) => {
+    const scope = await currentBranchScope();
+    if (scope === ALL_BRANCHES) return null;
+    const rows = await currentBranches();
+    const metin = yabanciKapsamKapali(cikti, scope, rows);
+    return metin ? { kapsam: branchScopeLabel(scope, rows), metin } : null;
   },
   switchDays: () => loadSwitchDays(),
   dayEnd: async (date, branchId) => {

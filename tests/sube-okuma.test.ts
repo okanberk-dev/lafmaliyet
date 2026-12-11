@@ -103,7 +103,11 @@ test("kasadan faturalı alımlar: ekranlar seçili şubeyle süzer, e-posta öze
   for (const f of ["src/server/actions/notifications.ts", "src/server/data/today.ts", "src/app/panel/page.tsx", "src/app/panel/faturalar/page.tsx"]) {
     assert.match(read(f), /scopeCashOutInvoiceState\(/, `${f} süzmüyor`);
   }
-  for (const f of ["src/server/notify/digest.ts"]) assert.doesNotMatch(read(f), /scopeCashOutInvoiceState/, `${f} işletme geneli kalmalı`);
+  // E-posta özeti işletme genelidir: seçili şubeyle süzmez, yalnız "Tümü"nün para birimi kuralıyla (P6: yabancı para birimli
+  // şubenin alımı firmaya giden e-postaya girmez; yabancı şube yokken liste olduğu gibi)
+  const digest = read("src/server/notify/digest.ts");
+  assert.equal(digest.match(/scopeCashOutInvoiceState\(/g)?.length, 1, "src/server/notify/digest.ts işletme geneli kalmalı");
+  assert.match(digest, /scopeCashOutInvoiceState\(load\.cashOutState, ALL_BRANCHES, branches\)/);
   // Yükleyici süzmez: eşleştirme havuzu işletme geneli
   const loader = read("src/server/data/cash-out-invoices.ts");
   const body = loader.slice(loader.indexOf("export async function loadCashOutInvoiceState"));

@@ -100,11 +100,11 @@ test("formlar: varsayılan kuraldan, sorulurken boş seçimle kaydedilmez; İşl
 
 test("asistan: Tümü'de birden çok şube varken şubeyi sorar; işletme geneli yalnız açıkça söylenince", async () => {
   const { expenseBranch } = await import("../src/server/assistant-ops/resolve");
-  assert.throws(() => expenseBranch(undefined, ALL_BRANCHES, TWO), (e: unknown) => e instanceof ToolInputError && /hangi şubenin\? Kullanıcıya sor/.test(e.message));
-  assert.deepEqual(expenseBranch(undefined, "marina", TWO), { branchId: "marina", scope: "marina", label: "Marina" });
-  assert.deepEqual(expenseBranch(undefined, ALL_BRANCHES, ONE), { branchId: "tuzla", scope: "tuzla", label: "Tuzla" });
-  assert.deepEqual(expenseBranch("işletme geneli", ALL_BRANCHES, TWO), { branchId: null, scope: ALL_BRANCHES, label: "İşletme geneli" });
-  assert.deepEqual(expenseBranch("Marina", ALL_BRANCHES, TWO), { branchId: "marina", scope: "marina", label: "Marina" });
+  assert.throws(() => expenseBranch(undefined, ALL_BRANCHES, TWO, "islem:harcama_ekle"), (e: unknown) => e instanceof ToolInputError && /hangi şubenin\? Kullanıcıya sor/.test(e.message));
+  assert.deepEqual(expenseBranch(undefined, "marina", TWO, "islem:harcama_ekle"), { branchId: "marina", scope: "marina", label: "Marina" });
+  assert.deepEqual(expenseBranch(undefined, ALL_BRANCHES, ONE, "islem:harcama_ekle"), { branchId: "tuzla", scope: "tuzla", label: "Tuzla" });
+  assert.deepEqual(expenseBranch("işletme geneli", ALL_BRANCHES, TWO, "islem:harcama_ekle"), { branchId: null, scope: ALL_BRANCHES, label: "İşletme geneli" });
+  assert.deepEqual(expenseBranch("Marina", ALL_BRANCHES, TWO, "islem:harcama_ekle"), { branchId: "marina", scope: "marina", label: "Marina" });
   // Önizlemede çözülen şube uygulamaya gider: "Tümü" kapsamında açık işletme geneli de yazılabilsin
   assert.match(read("src/server/assistant-ops/preview.ts"), /branchId: eb\.branchId, receipt: receipt\?\.args \?\? null/);
   assert.match(read("src/server/assistant-ops/apply.ts"), /\.\.\.\(args\.branchId === undefined \? \{\} : \{ branchId: args\.branchId \?\? EXPENSE_SHARED \}\)/);

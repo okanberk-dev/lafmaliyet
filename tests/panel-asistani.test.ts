@@ -97,7 +97,7 @@ const UNLINKED: UnlinkedProduct[] = [
   { productName: "SÜT 1 LT", description: null, unit: "Adet", count: 4, lastDate: "2026-11-20", lastQuantity: 24, lastUnitPrice: 41.256, supplier: "Sütaş" },
   { productName: "YENİLEBİLİR BARDAK 150 AD", description: "12oz", unit: "Koli", count: 2, lastDate: "2026-11-18", lastQuantity: 2, lastUnitPrice: 950, supplier: "Ambalajcı" },
 ];
-const TOOLS = assistantTools(fakeMcp, { unlinked: async (limit) => ({ items: UNLINKED.slice(0, limit), total: UNLINKED.length }) });
+const TOOLS = assistantTools(fakeMcp, { unlinked: async (limit) => ({ items: UNLINKED.slice(0, limit), total: UNLINKED.length }), kapali: async () => null });
 
 const text = (t: string): Block => ({ type: "text", text: t, citations: null }) as Block;
 const toolUse = (id: string, name: string, input: unknown): Block => ({ type: "tool_use", id, name, input }) as Block;

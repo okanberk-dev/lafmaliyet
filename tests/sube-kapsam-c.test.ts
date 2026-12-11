@@ -108,7 +108,7 @@ test("kaynak: Satışlar'ın ay bilgisi 'Tümü'de birden çok kasa açıkken ş
 test("kaynak: Dışa aktar düğmesi ekranın şubesini gönderir; dosya kapsamı yazar, sekmeler alanlarının kipiyle", () => {
   assert.match(read("src/app/panel/page.tsx"), /href=\{`\/api\/export\?ay=\$\{month\}&\$\{BRANCH_PARAM\}=\$\{encodeURIComponent\(scope\)\}`\}/);
   const route = read("src/app/api/export/route.ts");
-  assert.match(route, /const scope = raw \? parseBranchScope\(raw, await listBranches\(\)\) : ALL_BRANCHES;/);
+  assert.match(route, /const branches = raw \? await listBranches\(\) : \[\];\n\s+const scope = raw \? parseBranchScope\(raw, branches\) : ALL_BRANCHES;/);
   // Şube ayrımı parça 6: Cari hareketleri Tedarikçi bakiyeleri alanının kipiyle; Vergi sekmesi 27 Kasım 2026'da kalktı
   assert.match(route, /const cariScope = await areaScope\("tedarikciler"\);/);
   assert.match(route, /loadCariExport\(cariScope\)/);
@@ -193,8 +193,9 @@ test("Claude araçlarının `sube` girdisi: ad ya da kimlik, 'hepsi'; kapalı ve
   const tools = read("src/server/mcp/tools.ts");
   // Satış, kasa, ödemeler ve (şube ayrımı parça 4'ten beri) tedarikçi şubeyle; arama firma geneli. Alanı olan iki araç
   // kapsamı alanın kipiyle yazar (areaKapsam)
-  assert.equal((tools.match(/scoped\((?:args\.)?sube, async \(\) => \{/g) ?? []).length, 4);
-  assert.equal((tools.match(/scoped\(sube, async \(scope, label\) =>/g) ?? []).length, 2);
+  // Her araç ekran dışı çıktı kaydının adıyla (P6, src/lib/cikti-para.ts): para birimi başka şubede kapalı
+  assert.equal((tools.match(/scoped\((?:args\.)?sube, "arac:[a-z_]+", async \(\) => \{/g) ?? []).length, 4);
+  assert.equal((tools.match(/scoped\(sube, "arac:[a-z_]+", async \(scope, label\) =>/g) ?? []).length, 2);
   assert.equal((tools.match(/kapsam: areaKapsam\(label, scope, /g) ?? []).length, 2);
   assert.equal((tools.match(/kapsam: COMPANY_WIDE/g) ?? []).length, 1);
   assert.match(tools, /if \(lock !== null && scope !== lock\) throw new ToolInputError/);

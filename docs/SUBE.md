@@ -235,7 +235,7 @@ açılabildiği gün hazırdır.
 | Şube listesi üstünden toplayanlar | `toplamaSubeleri()` (src/lib/branches.ts: kasalı şubeler ∩ ana para birimi) ve `kapsamKasalari(scope, …)` ("Tümü"de toplamaSubeleri, tek şubede o şube): Gelir-gider modeli, Genel bakış içgörüleri, Bugün, Şubelerde gün, şube karşılaştırma, kıyas, nakit planı, zil, İşçilik/ciro, kayıp önleme, sayım ilerlemesi, kritik stok kartı, Kasa raporunun "Tümü"sü, Gelir-gider'in şube kırılımı |
 | Yabancı şube yokken | Hiçbir sorguya koşul eklenmez: üretilen SQL bugünküyle aynı (yabancı şube kimlikleri istek başına okunan şube kütüğünden; alt sorgu yok). Taban dalla karşılaştırma: Gelir-gider modeli, şube karşılaştırma, kasa satırları, kıyas, kayıp önleme, avanslar; üç kapsamda 762 veri sorgusu aynı. Şube kütüğü çizim geçişi başına bir kez okunur (`currentBranches`: `cookies()`'in verdiği çerez kabına bağlı, React `cache`'in tekilleştirmediği zilde ve sunucu eylemlerinde de). Next bir istekte birden çok kap kurabilir: belge isteğinde bazı sayfaları (Genel bakış, Nakit planı) çalışma anı ön getirmesi için ikinci kez çizer, eylem ile ardından gelen yeniden çizim ve rota işleyicisi ile `after()` ayrı kaplardır; her kap kütüğü bir kez okur (fazladan okuma, bayat okuma yok). Şube yazan eylem `kutukDegisti` der: eylemin kendi içinde yazımdan sonraki okumalar için (yeniden çizimin kabını Next zaten yeniler). Tek şube seçiliyken para koşulu kütük okumaz (`paraKutugu`); taban dalla kütük okuması Bugün, İşçilik, şube karşılaştırma ve zilde aynı ya da bir fazla, Genel bakış ve Nakit planının belge isteğinde iki fazla |
 | Şube başına teslim | Ay sonu sayım bildirimi ve şubeye bağlı alıcının sayım satırı bütün kasalarla okunur (`countProgressByBranch(…, { yabanci: true })`): yabancı para birimli şubenin kendi bildirimi düşmez; zilin ve sabah e-postasının "Tümü" satırları ana para birimindekiler |
-| P6'ya kalanlar | Sabah ve haftalık özet e-postası, asistan, MCP, muhasebe paketi: kendi şube listeleri henüz `toplamaSubeleri`'ne geçmedi; kaynakta `// para-kapsamı: P6 (…)` işaretli. Ortak yükleyicilerden okudukları rakamlar (model, kasa satırları) zaten ana para birimini toplar |
+| Ekran dışı çıktılar (P6) | Aşağıdaki bölüm: e-postalar, Claude bağlantısı, panel ve sesli asistan, işlem kartları, dışa aktarım ve muhasebe paketi aynı kurala geçti; kaynakta `// para-kapsamı: P6` işareti kalmadı |
 
 Kaynak taraması `tests/para-kapsami.test.ts`: para tablosundan okuyan her sorgu para yardımcısından geçer, tek şubeyi ya da
 kaydı okur ya da gerekçeli `// para-kapsamı:` işareti taşır. Kolu boş tek şube koşulu (`scope === ALL_BRANCHES ? undefined
@@ -245,6 +245,32 @@ süzgeci ve para tablosunu `inArray(branchId)` ile okumak yasak; `branchWhere` (
 kullanılmaz. Kasadan çıkan isteğinin olası tekrar araması da isteğin para birimiyledir: Türk lirası isteğinde yabancı
 şubenin satırı, yabancı şubenin isteğinde işletme geneli gider tekrar sayılmaz. Veritabanında: `tests/para-kapsami-db.test.ts`, `tests/para-kapsami-yok-db.test.ts` ve Kenya altınları
 (`tests/para-altin-kenya-*-db.test.ts`).
+
+### Ekran dışı çıktılar (P6, 9 Aralık 2026)
+
+E-postalar, Claude bağlantısının (MCP) ve asistanın araçları, asistanın işlem kartları, indirilen dosyalar ve cihaz
+bildirimleri ekranların kuralına uyar. Ekranlarda P3'ün kaydı (`src/lib/ekran-para.ts`) neyse, burada `src/lib/cikti-para.ts`
+odur: her çıktı `parasiz` (tutar taşımaz), `para` (tutar taşır, henüz biçimleyiciye geçmedi) ya da `hazir` (geçti; bugün
+boş) sınıfındadır. Tek okuma noktası `yabanciKapsamKapali(çıktı, kapsam, şubeler)`: kapalıysa kullanıcıya dönük metin,
+değilse boş. P8 ve P10 bir çıktıyı açarken yalnız kaydını `hazir` yapar.
+
+| Ne | "Tümü" ve işletme geneli | Yabancı para birimli şubenin kapsamında |
+| --- | --- | --- |
+| Sabah özeti | Alıcı grupları ve "bütün şubeler" ölçüsü ana para birimindeki kasalarla (`toplamaSubeleri`): [Tuzla, Marina]'ya bağlı alıcı firmaya giden e-postada kalır. Kasadan faturalı alımlar da ana para birimindeki kasalarınki | Yabancı şubeye bağlı alıcıya e-posta gitmez; bildirim günlüğüne "Atlandı: …" yazılır (günde ve alıcı başına bir satır) ve Hatırlatıcılar'daki satırda görünür ([BILDIRIMLER.md](BILDIRIMLER.md#başka-para-birimli-şubenin-alıcısı)). Önizleme açılmaz |
+| Haftalık özet | İşletme geneli; şube listeleri ve kasa fiyatı maddesi ana para birimindeki kasalarla. Alıcıları yöneticiler, şubeye bağlı değil | Şube kapsamı yok |
+| Claude bağlantısı ve panel asistanı | Şube listeleri ve "hangi şube" soruları ana para birimindeki kasalarla ("Nairobi 0", "eksik gün · Nairobi" çıkmaz). Para dışı araç (vardiya) bütün şubeleri gösterir | Tutar taşıyan araç çalışmaz: yanıt `{ kapsam, kapali }`, tek metin, hiçbir tutar. Şube seçiliyken de, şube adıyla sorulduğunda da. Asistanın sistem metni `kapali`yı kullanıcıya aktarmasını söyler. Eldeki stok ve mal girişleri yalnız yöneticinin görünümünde tutar taşır: müdür ve personel tutarsız görünümü (biten ve azalan malzemenin adı ve durumu, tutarsız giriş listesi) o şubede de alır |
+| Sesli asistan | Claude bağlantısının ve panel asistanının araçlarıyla aynı | Uçtaki ortak kapı: belirtecin kapsamı yabancıysa ya da istenen şubenin adının tutabileceği şubelerden biri (kimlik ya da ad, büyük küçük harf fark etmez, başıyla da) yabancıysa tutar taşıyan araç çalışmaz, yanıt `{ kapsam, kapali }`. Sesli asistanın kendi araçlarında aracın çözdüğü şube ikinci kez sorulur: çözücüler ayrışsa da tutar okunmaz |
+| İşlem kartları | "Hangi şube" sorusu ana para birimindeki kasalarla; para dışı kart (vardiya) bütün şubeleri sorar. Ürün fiyatı kartının kasaları ve şube fiyatları ana para birimindeki şubelerin | Tutar taşıyan kart açılmaz (kapalı metin asistana döner, kart "₺" göstermez); yazımı P3 zaten reddeder. Vardiya ve Tükendi kartları açık |
+| Dışa aktarım ve muhasebe paketi | Ana para birimindeki şubelerin ve işletme geneli kayıtların (`paraBranchWhere`) | Ekranda bağlantı yerine kapalı metin: Genel bakış'ın "Dışa aktar"ı, Ayarlar › Yedek'in şube dosyası ve Muhasebe paketi'nin şube paketi kapıyı kendileri sorar (bağlantılar `download` taşır, tarayıcı ucun açıklamasını göstermez, başarısız bir indirme başlatır). Uç da reddeder: 409 ve düz metin açıklama, dosya yok (açıklamalı bir .xlsx başarılı indirme sanılırdı). "Bütün şubeler" bağlantısı açık. Muhasebe paketi perakende şubede ekranda zaten gizli (KP-10) |
+| Gün sonu ve kasa raporu e-postası (P8) | Değişmedi | Tetiklenmez: günü kabul edilmez (`GUN_KABUL_PARA_BIRIMLERI`), elle rapor, yeniden gönderim ve deneme e-postası P3'te kapalı |
+| Öteki gönderenler | Davet, cihaz, sistem uyarısı, kontrol listesi, vardiya, sayım, sipariş ve onay bildirimleri tutar taşımaz (`parasiz`); karaoke hatırlatması yalnız karaoke özelliği olan şubede | Kayıtta |
+
+Yabancı şube yokken bu dosyaların ürettiği SQL taban dalla aynıdır: Türkiye altınının bütün kataloğu (MCP, asistan, işlem
+kartları, muhasebe paketi, dışa aktarım, haftalık ve sabah özeti dahil) üç kapsamda 12.529 sorgu, küme olarak aynı.
+Kaynak taraması `tests/cikti-para.test.ts`: her araç, işlem kartı, belge döndüren uç ve gönderen dosya kayıtta; tutar
+taşıyan her aracın kapısı kendi kaydıyla çağrılır; kapalı metin rakam, "₺" ve "TL" yazmaz. Veritabanında
+`tests/para-cikti-db.test.ts` ve Kenya altınları (iki listede de değişen satır yok; vardiyanın "Tümü"de Nairobi'yi
+göstermesi para dışı ve doğrudur, ayrıca denetlenir).
 
 ### Telefonda üst çubuk
 

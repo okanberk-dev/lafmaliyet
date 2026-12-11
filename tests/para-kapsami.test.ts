@@ -5,8 +5,8 @@
 //     currentParaBranchWhere), ya tek bir şubeyi ya da tek kaydı okur (`eq(… .branchId, …)`, `eq(… .id, …)`), ya da
 //     üstünde gerekçesiyle `// para-kapsamı: <gerekçe>` işareti taşır. Koşulun bir kolu boşsa (`scope === ALL_BRANCHES ?
 //     undefined : eq(…)`) tek şube sayılmaz; şube kimliği listesi (`inArray(… .branchId, …)`) her dosyada işaret ister.
-//     P6'ya bırakılan dosyalarda (e-posta, asistan,
-//     MCP, dışa aktarım, muhasebe paketi) işaret işin adını taşır: `// para-kapsamı: P6 (…)`.
+//     P4'ün P6'ya bıraktığı dosyalar (e-posta, asistan, MCP, dışa aktarım, muhasebe paketi) P6'da düzeldi: hiçbir dosyada
+//     `// para-kapsamı: P6 (…)` işareti kalmaz, bu dosyalar da aynı kurallara tabidir (istisna yok).
 // (b) Şube listesi üstünden toplayan dosyalarda `tillBranches`, satır içi `kind === "fiziksel"` süzgeci ve para
 //     tablosunu `inArray(… .branchId, …)` ile okumak yasak (toplamaSubeleri / kapsamKasalari gerekir); bilinçli istisna
 //     işaretlidir.
@@ -44,19 +44,6 @@ function walk(dir: string): string[] {
 
 const isComment = (line: string) => /^\s*(\/\/|\/\*|\*|\{\/\*)/.test(line);
 const MARK = /para-kapsamı:\s*\S.{4,}/;
-/** P6'ya bırakılan dosyalar: işaretleri işin adını taşır ("para-kapsamı: P6 (…)") */
-const P6_DOSYALARI = [
-  "src/server/notify/digest.ts",
-  "src/server/weekly/collect.ts",
-  "src/server/mcp/",
-  "src/lib/mcp/",
-  "src/server/ai/assistant/",
-  "src/server/assistant-ops/",
-  "src/server/assistant-reads/",
-  "src/app/api/export/",
-  "src/server/muhasebe/",
-];
-const p6 = (file: string) => P6_DOSYALARI.some((d) => file === d || (d.endsWith("/") && file.startsWith(d)));
 
 // ---------------------------------------------------------------- Para tabloları
 
@@ -113,6 +100,7 @@ const READ_DIRS = [
   "src/server/assistant-ops",
   "src/server/muhasebe",
   "src/app/api/export",
+  "src/server/asistan-ses",
 ];
 const READ_FILES = ["src/server/staff-advances.ts", "src/server/closed-period.ts", "src/server/actions/costs.ts", "src/server/actions/notifications.ts"];
 const PARA_HELPER = /\b(paraBranchWhere|paraBranchWhereWithShared|currentParaBranchWhere)\(/;
@@ -224,16 +212,16 @@ test("(a) para tablosundan okuyan her ifade para yardımcısından geçer, tek �
   );
 });
 
-test("(a) P6'ya bırakılan dosyalarda işaret işin adını taşır", () => {
+test("(a) P6 bitti: kaynakta 'para-kapsamı: P6' işareti kalmadı (ekran dışı çıktılar P4'ün kurallarına tabi)", () => {
   const bad: string[] = [];
-  for (const file of [...READ_DIRS.flatMap(walk), ...READ_FILES].filter(p6)) {
+  for (const file of walk("src")) {
     read(file)
       .split("\n")
       .forEach((l, i) => {
-        if (/para-kapsamı:/.test(l) && !/para-kapsamı:\s*P6 \(/.test(l)) bad.push(`${file}:${i + 1}`);
+        if (/para-kapsamı:\s*P6\b/.test(l)) bad.push(`${file}:${i + 1}`);
       });
   }
-  assert.deepEqual(bad, []);
+  assert.deepEqual(bad, [], "P6'nın işi bitti; yeni bir istisna gerekçesiyle `// para-kapsamı: <gerekçe>` yazılır");
 });
 
 // ---------------------------------------------------------------- (b) toplayan dosyalar
@@ -260,7 +248,8 @@ export const TOPLAYAN_DOSYALAR = [
   "src/app/panel/kasa/page.tsx",
   "src/app/panel/gelir-gider/page.tsx",
   "src/app/panel/satislar/page.tsx",
-  // P6
+  // P6 (ekran dışı çıktılar)
+  "src/server/data/till-scope.ts",
   "src/server/notify/digest.ts",
   "src/server/weekly/collect.ts",
   "src/server/mcp/tools.ts",
@@ -270,6 +259,8 @@ export const TOPLAYAN_DOSYALAR = [
   "src/server/assistant-ops/resolve.ts",
   "src/app/api/export/route.ts",
   "src/server/muhasebe/paket.ts",
+  "src/server/asistan-ses/ek-okuyucular.ts",
+  "src/server/asistan-ses/belge.ts",
 ];
 
 const TOPLAMA_YASAK = [

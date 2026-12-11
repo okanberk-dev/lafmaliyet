@@ -335,6 +335,34 @@ test("şube: tek şubeli kurulumda (seçici çizilmez) Tümü o şube; iki şube
   assert.equal(iki.planlanan.length, 0);
 });
 
+test("şube (P6): Tümü'nün tek kasa kuralı ana para birimindeki kasalarla; başka para birimli şubede önizleme de kart da yok, tutar yok", async () => {
+  const ke = { ...sube("nairobi", "Nairobi"), country: "KE", currency: "KES" } as BranchRow;
+  // Türk lirası tek kasa (Marina kapalı) + Nairobi: Tümü → Tuzla (yabancı şube "tek şube"yi bozmaz)
+  const tek = [sube("tuzla", "Tuzla"), sube("marina", "Marina", "fiziksel", false), ke];
+  assert.equal(belgeSubesi("hepsi", "hepsi", tek).sube?.id, "tuzla");
+  const w = dunya({ ekran: "hepsi" });
+  w.deps.subeler = async () => tek;
+  assert.equal((await belgeIstegi(istek({ islem: "taslak", fotoId: 7, tur: "harcama" }), w.deps)).status, 200);
+  assert.equal(w.planlanan[0].scope, "tuzla");
+  // İki Türk lirası kasası + Nairobi: şube sorulur, soru Nairobi'yi saymaz
+  assert.equal(belgeSubesi("hepsi", "hepsi", [...SUBELER, ke]).not, BELGE_METINLERI.subeSec);
+  // Nairobi seçili: önizleme ve iki kart 409, kapalı metin; fiş okunsa da kart planlanmaz, yanıtta rakam yok
+  const n = dunya({ ekran: "nairobi" });
+  n.deps.subeler = async () => [...SUBELER, ke];
+  for (const [govde, ad] of [
+    [{ islem: "onizle", fotoId: 7 }, "harcama kartı"],
+    [{ islem: "taslak", fotoId: 7, tur: "harcama" }, "harcama kartı"],
+    [{ islem: "taslak", fotoId: 7, tur: "kasadan_cikan" }, "kasadan çıkan kartı"],
+  ] as const) {
+    const res = await belgeIstegi(istek(govde), n.deps);
+    assert.equal(res.status, 409);
+    const j = (await res.json()) as { hata: string };
+    assert.equal(j.hata, `Nairobi başka para birimiyle (KES) çalışıyor; ${ad} henüz bu para biriminde hazırlanamıyor.`);
+    assert.doesNotMatch(JSON.stringify(j), /\d|₺|\bTL\b/);
+  }
+  assert.equal(n.planlanan.length, 0);
+});
+
 test("şube: deneme modunda kayıt yalnız deneme şubesine; ekranda başka şube seçiliyse kart yok; deneme şubesi kasa değilse ayrı ileti", async () => {
   // Deneme Marina, ekran Marina ya da Tümü: kart Marina'ya, önizleme deneme notunu gösterir
   for (const ekran of ["marina", "hepsi"]) {

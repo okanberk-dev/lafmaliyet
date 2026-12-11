@@ -369,6 +369,24 @@ içeren bütün grupların e-postası gidince yazılır: sonraki gönderim düş
 aynı tekil anahtarla gider (Resend ikinci kez göndermez). Sonuç "gitti" olsa da düşen grup Günlük işler'de hata, "Şimdi
 gönder"de uyarı olarak görünür (`partialError`); hiçbiri gitmediyse sonuç hata.
 
+### Başka para birimli şubenin alıcısı
+
+(P6, 9 Aralık 2026; [SUBE.md](SUBE.md#ekran-dışı-çıktılar-p6-9-aralık-2026).) Sabah özeti Türk lirasıyla yazılır ve henüz
+başka para biriminde verilmiyor. Bu yüzden alıcı grupları yalnız Türk lirasıyla çalışan kasalarla kurulur; "bütün
+şubeler" de onlardır. Bugün böyle bir şube açılamadığı için hiçbir alıcının e-postası değişmedi.
+
+| Adresin şubeleri | Ne olur |
+| --- | --- |
+| Boş (bütün şubeler) | Firmaya giden e-posta; içinde yalnız Türk lirası şubelerinin ve işletme geneli kalemler |
+| Tuzla ve Marina (Türk lirası şubelerinin hepsi) | Firmaya giden e-postada kalır. Kenya şubesi açılınca da ayrı e-postaya düşmez |
+| Yalnız Kenya şubesi | E-posta gitmez. Bildirim günlüğüne (Ödemeler › Son gönderimler) "Sabah özeti gitmedi · adres" satırı yazılır, nedeni "Atlandı: Nairobi (KES) başka para biriminde; sabah özeti o şube için henüz verilmiyor". Günde ve adres başına bir satır, aynı gün yeniden gönderimde yinelenmez. İşlem geçmişine "N adres atlandı" yazılır. Adreslerin hepsi böyleyse sonuç "adres yok" değil, nedenidir: "Şimdi gönder" nedeni gösterir, Ayarlar › Günlük işler "gönderilecek bir şey vardı ama etkin bildirim adreslerinin şubeleri başka para biriminde" yazar. Türk lirası şubelerinin kalemleri o gün kimseye gitmediği için iş yine "Kısmen" sayılır (personel adresinin düzeniyle aynı) |
+| Tuzla ve Kenya şubesi | Tuzla'nın e-postasını alır; Kenya payı aynı satırla günlüğe düşer ("Öteki şubelerin e-postası gider") |
+
+Hatırlatıcılar › E-posta bildirimleri'nde böyle bir adresin altında aynı not durur. Kenya şubesi seçiliyken "Önizle"
+açılmaz, nedeni yazılır. Adresin şubelerini kaydederken "bütün kasalar seçildi, boş yaz" kuralı da Türk lirası
+kasalarıyla işler: Kenya şubesi de seçildiyse liste olduğu gibi kalır (boş liste onu sessizce düşürürdü). Kenya şubesinin
+özeti kendi para biriminde verilince (P8, P10) bu satırlar kalkar.
+
 ## Marina gün sonu e-postası (22 Kasım 2026)
 
 AsilPOS'un şubesinin (Marina) gün sonu geçiş gününden itibaren geldiğinde o şubenin kasa raporu alıcılarına (şube başına;
