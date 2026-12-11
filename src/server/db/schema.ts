@@ -52,6 +52,7 @@ import type { ModposSheetPrevious } from "../../lib/modpos/z";
 import type { OkcVatLine } from "../../lib/okc-z";
 import type { SealInputs } from "../../lib/stok-defteri/muhur";
 import type { LedgerMoveKind, LedgerOpening, LedgerPeriodStatus } from "../../lib/stok-defteri/turler";
+import type { UrunNiteligi } from "../../lib/perakende/katalog";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 /** İkili veri (belge dosyaları); postgres.js Buffer olarak okur ve yazar */
@@ -3840,5 +3841,79 @@ export const reconLines = pgTable(
     uniqueIndex("recon_lines_fingerprint_uq").on(t.scope, t.fingerprint),
     check("recon_lines_amount_ck", sql`${t.amount} <> 0`),
     check("recon_lines_match_ck", sql`(${t.decision} is not distinct from 'elle') = (${t.matchKind} is not null and ${t.matchId} is not null)`),
+  ],
+);
+
+// ---------------------------------------------------------------- Perakende kataloğu (KP-20)
+/**
+ * Perakende şubesinin (mağaza; ilk olarak Madame Coco, Nairobi) ürün kataloğu: docs/PERAKENDE-KATALOG.md. Kafenin ürün,
+ * kategori, hammadde ve satış tablolarından AYRIDIR: onlara sütun eklenmez, onlara yabancı anahtar verilmez, kafenin hiçbir
+ * okuyucusu (Ürünler, Fiyatlar, Satışlar, menü ucu, bağlantı ucu, MCP, asistan, dışa aktarım) bu tabloyu okumaz
+ * (tests/perakende-katalog.test.ts tarar). Satır şubeye bağlıdır; şubesi silinemez (kısıt), kataloğu olan şubenin ülkesi,
+ * para birimi ve iş türü değişmez (src/server/actions/branches.ts). Her varyant (renk, ebat) ayrı satırdır ve kendi barkodunu
+ * taşır; çeşitler grup koduyla bağlanır. Tutarlar şubenin para biriminin alt biriminde (yüzde biri) tam sayıdır, satırda
+ * para birimi yok (şubenin para birimi). Kurallar src/lib/perakende/katalog.ts'te; yazan tek yer src/server/perakende/katalog.ts
+ */
+export const perakendeUrunler = pgTable(
+  "perakende_urunler",
+  {
+    id: serial("id").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    ad: text("ad").notNull(),
+    /** Barkod: boşluksuz, büyük harf (kasada `barkodYaz`); şubede tekil (arşivlenmiş dahil) */
+    barkod: text("barkod"),
+    /** Stok kodu: tek boşluklu, büyük harf (kasada `urunKoduYaz`); şubede tekil (arşivlenmiş dahil) */
+    sku: text("sku"),
+    /** Aynı grup kodunu taşıyan ürünler birbirinin çeşididir (renk, ebat) */
+    grupKodu: text("grup_kodu"),
+    /** Ad ve değer çiftleri (renk "Colour", ebat "Size"); en çok 8, kasanın sınırlarıyla */
+    nitelikler: jsonb("nitelikler").$type<UrunNiteligi[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Kategori yolu, seviyeler " > " ile ("Bedroom > Bed Linen > Duvet Covers"); en çok 6 seviye */
+    kategoriYolu: text("kategori_yolu"),
+    /** Satış birimi kodu (kasanın `SATIS_BIRIMLERI`); liste kodda, yeni birim göç istemez */
+    satisBirimi: text("satis_birimi").notNull().default("adet"),
+    /** Satış fiyatı, KDV dahil, alt birimde */
+    fiyat: integer("fiyat").notNull(),
+    /** Liste fiyatı (üstü çizili eski fiyat); boşsa indirim yok, doluysa satış fiyatından küçük değil */
+    listeFiyati: integer("liste_fiyati"),
+    /** Vergi kodu (şubenin ülkesinin kodlarından biri); boş = şubenin varsayılanı */
+    vergiKodu: text("vergi_kodu"),
+    /** Alış maliyeti, alt birimde; yalnız maliyet gören rol okur */
+    alisMaliyeti: integer("alis_maliyeti"),
+    /** KRA alanları: menşe ülke (ISO 3166-1 alfa-2), ambalaj ve miktar birimi kodu, ürün sınıflandırma kodu */
+    menseUlke: text("mense_ulke"),
+    ambalajBirimi: text("ambalaj_birimi"),
+    miktarBirimi: text("miktar_birimi"),
+    siniflandirmaKodu: text("siniflandirma_kodu"),
+    /** Satışta mı (satış dışı ürün katalogda kalır, kasaya satılmaz) */
+    aktif: boolean("aktif").notNull().default(true),
+    /** Silme yerine arşiv: stok belgesi satırı ürüne bağlanacak (KP-46a); arşivden geri alınır */
+    arsivlendiAt: timestamp("arsivlendi_at", { withTimezone: true }),
+    /** Her yazımda bir artar (KP-22'de kasaya giden kalemin sürümü) */
+    rev: integer("rev").notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    olusturanId: integer("olusturan_id").references(() => users.id, { onDelete: "set null" }),
+    guncelleyenId: integer("guncelleyen_id").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    // Barkod ve stok kodu şubede tekil; arşivlenmiş satır da tekilliğe girer (geri alınınca çakışma çıkmasın)
+    uniqueIndex("perakende_urunler_barkod_uq").on(t.branchId, t.barkod).where(sql`barkod is not null`),
+    uniqueIndex("perakende_urunler_sku_uq").on(t.branchId, t.sku).where(sql`sku is not null`),
+    // Çeşitler ve kategori ağacı (önek araması LIKE 'yol > %' ile: text_pattern_ops)
+    index("perakende_urunler_grup_idx").on(t.branchId, t.grupKodu),
+    index("perakende_urunler_kategori_idx").on(t.branchId, t.kategoriYolu.op("text_pattern_ops")),
+    check("perakende_urunler_ad_ck", sql`length(${t.ad}) between 1 and 200`),
+    check("perakende_urunler_kod_ck", sql`coalesce(length(${t.barkod}), 0) <= 40 and coalesce(length(${t.sku}), 0) <= 40 and coalesce(length(${t.grupKodu}), 0) <= 40`),
+    check("perakende_urunler_nitelikler_ck", sql`jsonb_typeof(${t.nitelikler}) = 'array'`),
+    check("perakende_urunler_fiyat_ck", sql`${t.fiyat} >= 0 and (${t.listeFiyati} is null or ${t.listeFiyati} >= ${t.fiyat})`),
+    check("perakende_urunler_maliyet_ck", sql`${t.alisMaliyeti} is null or ${t.alisMaliyeti} >= 0`),
+    check("perakende_urunler_vergi_ck", sql`${t.vergiKodu} is null or ${t.vergiKodu} ~ '^[A-Z0-9]{1,4}$'`),
+    check(
+      "perakende_urunler_kra_ck",
+      sql`(${t.menseUlke} is null or ${t.menseUlke} ~ '^[A-Z]{2}$') and (${t.ambalajBirimi} is null or ${t.ambalajBirimi} ~ '^[A-Z0-9]{1,5}$') and (${t.miktarBirimi} is null or ${t.miktarBirimi} ~ '^[A-Z0-9]{1,5}$') and (${t.siniflandirmaKodu} is null or ${t.siniflandirmaKodu} ~ '^[0-9A-Z]{1,20}$')`,
+    ),
   ],
 );
