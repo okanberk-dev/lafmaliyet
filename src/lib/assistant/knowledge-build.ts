@@ -39,6 +39,8 @@ export const EXCLUDED_DOCS = [
   // Mağaza stok belgesinin tasarım notu (tablolar, durum makinesi, kör sayım, testler; KP-46a); ekranı gelince (KP-48, KP-49)
   // kullanıcıya dönük kısa paragrafı ayrıca yazılır
   "MAGAZA-STOK.md",
+  // Mağaza stok belgelerinin kasa sözleşmesi (uçlar, alanlar, hata kodları); kullanıcıya dönük tek cümlesi ASILPOS.md'de
+  "MAGAZA-STOK-SOZLESME.md",
   // Panelden kaldırılan özelliğin belgesi (26 Ekim 2026): asistan kalkmış ekranı anlatmasın
   "MAL-SIPARISI.md",
   // Asistanın işlem kataloğu (geliştirici belgesi: eylem adları, uyarlayıcılar); kullanıcıya dönük özeti ASISTAN.md'de
