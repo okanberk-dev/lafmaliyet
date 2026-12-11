@@ -237,6 +237,18 @@ ms'den yakın gelmesi (Bluetooth takılmasıyla ayrılamaz; Enter son eki açık
 iki desen eklemesi (davranış aynı; panelin bütün sesleri orada, `tests/ses-cikisi.test.ts`). **Ana oturuma:** commit
 e-postası görev metnindeki info@hizlakirala.com; KALANLAR §2 ve main geçmişi okanberk16@gmail.com diyor, squash birleşmede
 yazar kimliği seçilir. **TC21'de denenecek:** ekran klavyesi bileşimi sürerken okutma (yalnız masaüstü Chromium'da denendi).
+Doğrulayıcının düzeltmelerde bulduğu üç açık kapandı (11 Ara): (1) hızlı kuyruk okuyucunun kendi ilk karakterini atıyordu
+(ilk karakterden sonra DataWedge 0 ms akışta 36 ms ya da Bluetooth'ta 90 ms takılma; adet "1" → "14", EAN-13 okunamadı,
+Code 128 sessizce kısalıyordu): önek artık sonuçla ayrılır (`onekSec`: tamamı sağlaması tutan EAN/UPC ise tamamı, değilse
+sağlaması tutan EAN/UPC veren en kısa önek, harfli kodda tamamı; kısıt belgede: harfli koddan 100 ms'den kısa önce yazılan
+karakter koda karışır). (2) Dize biçiminin son eki Enter'ın donanım zamanı metinden önce kalınca tanınmıyordu (form
+gönderiliyor ya da iki okutma çıkıyordu): `metinSonekiMi` damgalar arası mutlak farka ya da işlenme anlarının farkına bakar;
+okutma kutusu da metni arada gelen her tuşta unutur. (3) Kanca her kutuya tek seferde gelen 8/12/13 haneli sayıyı barkod
+sayıyordu (pano önerisiyle telefon, fatura no): tel, email, url, password, tarih/saat türleri, tel/email/url kipleri, tel*,
+email, one-time-code, cc-* belirteçleri ve `data-barkod-yok` işaretli kutular hariç (`barkodDisiKutu`); **KP-48/49 fatura no,
+belge no ve telefon alanlarına `data-barkod-yok` koyar**. Tarayıcı denemesi 48 adım (yeni 11 adımın 10'u eski kodda düşüyor).
+Doğrulayıcının tarayıcıdaki "90 ms" örneği gerçekte 105 ms ara üretiyor (CDP gidiş dönüşü) ve diziyi `KOPMA_MS`'de bölüyor:
+bilinen kısıt, deneme 75 ms bekler.
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi

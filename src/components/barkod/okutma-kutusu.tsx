@@ -4,7 +4,7 @@ import { Keyboard, KeyboardOff, ScanBarcode } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { fieldControl } from "@/components/ui/form";
-import { metinSonekiMi, tekSeferdeMetinMi } from "@/lib/barkod/algilayici";
+import { metinSonekiMi, tekSeferdeMetinMi, type OlayAni } from "@/lib/barkod/algilayici";
 import { barkodMetinleri } from "@/lib/barkod/metin";
 import { odakGeriAlinsinMi, type OdakHedefi, type SonGiris } from "@/lib/barkod/odak";
 import { OkutmaIsleyici, type Okutma, type OkutmaHatasi } from "@/lib/barkod/okutma";
@@ -89,8 +89,8 @@ export function OkutmaKutusu({
     const el = kutu.current;
     if (!el) return;
     const isleyici = new OkutmaIsleyici();
-    /** Son tek seferlik metin okutmasının zamanı: ardından gelen Enter/Tab son ektir */
-    let sonMetin: number | null = null;
+    /** Son tek seferlik metin okutmasının anı: ardından işlenen ilk Enter/Tab son ektir (arada başka tuş gelirse unutulur) */
+    let sonMetin: OlayAni | null = null;
     /** İptal edilemeyen beforeinput: metin düştükten sonra input olayında geri alınır */
     let bekleyen: { onceki: string; bas: number | null; son: number | null; data: string } | null = null;
     /** Son kullanıcı girdisi: odak işaretçiyle mi klavyeyle mi kaçtı */
@@ -106,7 +106,7 @@ export function OkutmaKutusu({
       // Klavye kipinde (ekran klavyesi açık) yalnız barkoda benzeyen sayı: sözcük önerisi okutma değildir
       if (!tekSeferdeMetinMi(e.inputType, e.data, { siki: geriCagir.current.elle })) return;
       const data = e.data ?? "";
-      sonMetin = e.timeStamp;
+      sonMetin = { zaman: e.timeStamp, islenme: performance.now() };
       if (e.cancelable) {
         // Kutuda elle yarım yazılmış metin varsa yerinde kalır; okutma ona eklenmez
         e.preventDefault();
@@ -128,10 +128,12 @@ export function OkutmaKutusu({
       isle(b.data, "metin", e.timeStamp);
     };
     const tus = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
-      if (e.key !== "Enter" && e.key !== "Tab") return;
-      const gec = metinSonekiMi(sonMetin, e.timeStamp);
+      if (e.isComposing || e.keyCode === 229 || e.key === "Unidentified" || e.key === "Process") return;
+      const son = sonMetin;
       sonMetin = null;
+      if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+      if (e.key !== "Enter" && e.key !== "Tab") return;
+      const gec = metinSonekiMi(son, { zaman: e.timeStamp, islenme: performance.now() });
       if (gec) {
         // DataWedge'in son eki: okutma zaten sayıldı; kutuda elle yazılmış metin varsa o da kalır (ikinci okutma yok)
         e.preventDefault();

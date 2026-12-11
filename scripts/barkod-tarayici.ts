@@ -60,7 +60,12 @@ import { OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 
 const w = window as unknown as Record<string, unknown> & { __olay: Record<string, unknown>[]; __dil?: "tr" | "en" };
 w.__olay = [];
-const kaydet = (tur: string) => (o: object) => { w.__olay.push({ tur, ...o }); };
+// __agir: okutmanın işleyicisi bu kadar ms ana iş parçacığını tutar (yavaş el terminalinde yeniden çizim)
+const kaydet = (tur: string) => (o: object) => {
+  w.__olay.push({ tur, ...o });
+  const agir = w.__agir as number | undefined;
+  if (agir) { const t = performance.now(); while (performance.now() - t < agir) { /* takılma */ } }
+};
 
 function Sayfa() {
   const [etkin, setEtkin] = useState(true);
@@ -90,6 +95,8 @@ function Sayfa() {
       <OkutmaKutusu dil={w.__dil ?? "tr"} id="kutu" autoFocus={false} tekrarSustur={sustur}
         onOkut={kaydet("kutu-okut")} onHata={kaydet("kutu-hata")} />
       <button id="bitir" type="button" onClick={() => w.__olay.push({ tur: "bitir" })}>Bitir</button>
+      <input id="tel" type="tel" aria-label="Telefon" />
+      <input id="fatura" data-barkod-yok="" aria-label="Fatura no" />
       <div id="bos" style={{ height: 200 }} />
     </main>
   );
@@ -165,6 +172,8 @@ async function yaz(cdp: Cdp, metin: string, aralik: number, son?: "Enter" | "Tab
 interface Durum {
   olay: Record<string, unknown>[];
   ara: string;
+  tel: string;
+  fatura: string;
   adet: string;
   duz: string;
   not: string;
@@ -190,6 +199,8 @@ async function durum(p: Sayfa): Promise<Durum> {
     return {
       olay: w.__olay.splice(0),
       ara: v("ara"),
+      tel: v("tel"),
+      fatura: v("fatura"),
       adet: v("adet"),
       duz: v("duz"),
       not: v("not"),
@@ -242,6 +253,20 @@ async function dize(cdp: Cdp, metin: string, son: "Enter" | "Tab" | null = "Ente
   await cdp.send("Input.insertText", { text: metin });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Unidentified", windowsVirtualKeyCode: 229 });
   if (son) await tus(cdp, son);
+}
+
+/**
+ * DataWedge'in dize biçimi, son ekin donanım zamanı `geri` ms GERİDE: Enter, metin işlenmeden önce basılmış gibi
+ * (görüntüleyici commitText'i geç işledi). Zaman damgası CDP'nin `timestamp`ıyla (saniye, Unix zamanı) verilir
+ */
+async function dizeGeride(p: Sayfa, cdp: Cdp, metin: string, geri: number): Promise<void> {
+  const t = (await p.evaluate(() => Date.now())) / 1000 - geri / 1000;
+  await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Unidentified", windowsVirtualKeyCode: 229 });
+  await cdp.send("Input.insertText", { text: metin });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Unidentified", windowsVirtualKeyCode: 229 });
+  const d = tusTanimi("Enter");
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", ...d, timestamp: t });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...d, text: undefined, unmodifiedText: undefined, timestamp: t });
 }
 
 /** Tuşları verilen aralıklarla (ms, her tuştan önce) gönderir */
@@ -570,6 +595,117 @@ async function masaustu(tarayici: Tarayici, js: string, css: string | null): Pro
     const d = await durum(p);
     const o = tek(d.olay, "okut");
     return bekle(o.length === 1 && o[0].kod === "5901234123464" && !d.ara.includes("590") && !tek(d.olay, "gonder").length, ozet(d));
+  });
+
+  // ── Doğrulama bulguları (KP-47a, ikinci tur) ──
+
+  // Takılma 75 ms bekleyerek: CDP'nin gidiş dönüşüyle gerçek ara 100 ms'yi (KOPMA_MS) aşmasın; 90 ms birim testinde
+  await adim(T, "ilk karakterden sonra 75 ms takılma (Bluetooth, 10 ms akış) + Enter: adet değişmez, kod tam (EAN-13)", async () => {
+    const kod = "8690000000012";
+    await kur(p, "adet", "1");
+    await aralikla(cdp, [...kod].map((c, i) => [c, i === 0 ? 0 : i === 1 ? 75 : 10] as [string, number]).concat([["Enter", 10]]));
+    await uyu(250);
+    const d = await durum(p);
+    const o = tek(d.olay, "okut");
+    return bekle(d.adet === "1" && o.length === 1 && o[0].kod === kod && !tek(d.olay, "hata").length && !tek(d.olay, "gonder").length, ozet(d));
+  });
+
+  await adim(T, "ilk karakterden sonra 45 ms takılma, sonra 0 ms akış (DataWedge) + Enter: adet değişmez, kod tam", async () => {
+    const kod = "8690000000029";
+    await kur(p, "adet", "1");
+    await tus(cdp, kod[0]);
+    await uyu(45);
+    await yaz(cdp, kod.slice(1), 0, "Enter");
+    await uyu(250);
+    const d = await durum(p);
+    const o = tek(d.olay, "okut");
+    return bekle(d.adet === "1" && o.length === 1 && o[0].kod === kod && !tek(d.olay, "hata").length, ozet(d));
+  });
+
+  await adim(T, "harfli kod (ABC-12345-X) ilk karakterden sonra 75 ms takılmayla: kod bölünmez, 'A' arama kutusunda kalmaz", async () => {
+    await kur(p, "ara", "");
+    await aralikla(cdp, [..."ABC-12345-X"].map((c, i) => [c, i === 0 ? 0 : i === 1 ? 75 : 10] as [string, number]).concat([["Enter", 10]]));
+    await uyu(250);
+    const d = await durum(p);
+    const o = tek(d.olay, "okut");
+    return bekle(d.ara === "" && o.length === 1 && o[0].kod === "ABC-12345-X" && !tek(d.olay, "gonder").length, ozet(d));
+  });
+
+  await adim(T, "dize biçiminde arama kutusu, Enter'ın donanım zamanı metinden 10 ms ve 30 ms önce: form gönderilmez, tek okutma", async () => {
+    const sonuc: Durum[] = [];
+    for (const [geri, kod] of [[10, "5901234123457"], [30, "9780201379624"]] as const) {
+      await kur(p, "ara", "");
+      await dizeGeride(p, cdp, kod, geri);
+      await uyu(250);
+      sonuc.push(await durum(p));
+    }
+    return bekle(sonuc.every((d) => d.ara === "" && tek(d.olay, "okut").length === 1 && !tek(d.olay, "gonder").length), JSON.stringify(sonuc));
+  });
+
+  await adim(T, "dize biçiminde arama kutusu, Enter'ın damgası metinden 400 ms önce (metin geç işlendi): form gönderilmez", async () => {
+    await kur(p, "ara", "");
+    await dizeGeride(p, cdp, "6161000000019", 400);
+    await uyu(250);
+    const d = await durum(p);
+    return bekle(d.ara === "" && tek(d.olay, "okut").length === 1 && !tek(d.olay, "gonder").length, ozet(d));
+  });
+
+  await adim(T, "dize biçiminde okutmanın işleyicisi sayfayı 400 ms tutar, Enter metinle aynı anda basılmış: form gönderilmez", async () => {
+    await kur(p, "ara", "");
+    await p.evaluate(() => ((window as unknown as { __agir: number }).__agir = 400));
+    await dizeGeride(p, cdp, "8690000000036", 0);
+    await uyu(600);
+    await p.evaluate(() => ((window as unknown as { __agir: number }).__agir = 0));
+    const d = await durum(p);
+    return bekle(d.ara === "" && tek(d.olay, "okut").length === 1 && !tek(d.olay, "gonder").length, ozet(d));
+  });
+
+  await adim(T, "okutma kutusunda '40063' varken dize, Enter'ın donanım zamanı 30 ms önce: tek okutma, elle yazılan kalır", async () => {
+    await kur(p, "kutu", "40063");
+    await dizeGeride(p, cdp, "5000112637922", 30);
+    await uyu(250);
+    const d = await durum(p);
+    const o = tek(d.olay, "kutu-okut");
+    return bekle(o.length === 1 && o[0].kod === "5000112637922" && o[0].kaynak === "metin" && d.kutu === "40063" && !tek(d.olay, "kutu-hata").length, ozet(d));
+  });
+
+  await adim(T, "okutma kutusu klavye kipinde dize okutmasından sonra elle '7' ve Enter (300 ms içinde): Enter son ek değil, elle giriş", async () => {
+    await kur(p, "kutu", "");
+    await p.evaluate(() => (document.querySelector("#kutu + button") as HTMLButtonElement).click());
+    await uyu(150);
+    await kur(p, "kutu", "");
+    await dize(cdp, "96385074", null);
+    await aralikla(cdp, [["7", 80], ["Enter", 80]]);
+    await uyu(250);
+    const d = await durum(p);
+    await p.evaluate(() => (document.querySelector("#kutu + button") as HTMLButtonElement).click());
+    await uyu(150);
+    const o = tek(d.olay, "kutu-okut");
+    return bekle(o.length === 2 && o[0].kaynak === "metin" && o[1].kaynak === "elle" && o[1].kod === "7" && d.kutu === "", ozet(d));
+  });
+
+  await adim(T, "telefon kutusuna (type=tel) tek seferde 12 haneli numara (pano önerisi): kutuya yazılır, okutma ya da uyarı yok", async () => {
+    await kur(p, "tel", "");
+    await dize(cdp, "254712345678", null);
+    await uyu(250);
+    const d = await durum(p);
+    return bekle(d.tel === "254712345678" && !tek(d.olay, "okut").length && !tek(d.olay, "hata").length, ozet(d));
+  });
+
+  await adim(T, "data-barkod-yok işaretli kutuya (fatura no) tek seferde 8 haneli geçerli EAN-8 gibi sayı: kutuya yazılır, okutma yok", async () => {
+    await kur(p, "fatura", "");
+    await dize(cdp, "12345670", null);
+    await uyu(250);
+    const d = await durum(p);
+    return bekle(d.fatura === "12345670" && !tek(d.olay, "okut").length && !tek(d.olay, "hata").length, ozet(d));
+  });
+
+  await adim(T, "işaretli kutuda bile klavye gibi okuyucunun tuş okutması tanınır, kod kutuya düşmez", async () => {
+    await kur(p, "fatura", "F-1");
+    await yaz(cdp, "8690000000043", 5, "Enter");
+    await uyu(250);
+    const d = await durum(p);
+    return bekle(d.fatura === "F-1" && tek(d.olay, "okut").length === 1, ozet(d));
   });
 
   if (hatalar.length) sonuclar.push({ tur: T, ad: "konsolda hata yok", tamam: false, ayrinti: hatalar.join(" | ") });
