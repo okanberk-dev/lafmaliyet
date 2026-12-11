@@ -118,13 +118,13 @@ export async function acilisGiris(input: { body: unknown; ip: string; imzaSubesi
     return fail(g.error === WRONG ? hata(401, "hatali", WRONG) : hata(429, "kilitli", g.error));
   }
   // Bilinen cihaz yok (çerez yok): hesabın kilidi (5 hatada 15 dakika)
-  const r = await charge(user.id, null);
+  const r = await charge(user.id, null, isAnaAdmin(user));
   if (!r.ok) {
     loginIp.undo(input.ip);
     return fail(hata(429, "kilitli", lockedMessage(r.until)));
   }
   if (!(await verifyPassword(parola, user.passwordHash))) {
-    if (r.locked) await logLock(user, "kasa açılışının parolası", null);
+    if (r.locked) await logLock(user, "kasa açılışının parolası", null, r.seri);
     return fail(r.locked ? hata(429, "kilitli", lockedMessage(r.locked)) : hata(401, "hatali", WRONG));
   }
   loginIp.undo(input.ip);
@@ -139,10 +139,10 @@ export async function acilisGiris(input: { body: unknown; ip: string; imzaSubesi
     // Parola doğru, kod bekleniyor: deneme geri verilir, kod kendi denemesini aynı paydan sayar (panelin kod adımı gibi)
     await refund(user.id, null);
     if (!kod) return { status: 200, body: { ok: false, ikiAdim: true, error: "iki_adim", mesaj: IKI_ADIM_GEREKLI } };
-    const r2 = await charge(user.id, null);
+    const r2 = await charge(user.id, null, isAnaAdmin(user));
     if (!r2.ok) return fail(hata(429, "kilitli", lockedMessage(r2.until), { ikiAdim: true }));
     if (!(await secondFactorOk(user, kod, "kasa açılışı"))) {
-      if (r2.locked) await logLock(user, "kasa açılışının iki adımlı kodu", null);
+      if (r2.locked) await logLock(user, "kasa açılışının iki adımlı kodu", null, r2.seri);
       await slow();
       return r2.locked ? hata(429, "kilitli", lockedMessage(r2.locked), { ikiAdim: true }) : hata(401, "kod_hatali", wrongLoginCodeMessage(kod, false), { ikiAdim: true });
     }

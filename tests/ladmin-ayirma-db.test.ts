@@ -312,8 +312,8 @@ describe("ladmin'den ayırma: veritabanında", { skip: !SERVER_URL && "LADMIN_AY
     assert.equal((await settings.setUserActive(ids.veli, false, PW)).ok, true);
     assert.equal((await settings.setUserActive(ids.veli, true, PW)).ok, true);
     assert.equal((await settings.resetUserTwoFactor(ids.veli, PW)).ok, true);
-    assert.equal((await settings.unlockUser(ids.veli)).ok, true);
-    assert.equal((await settings.signOutUserEverywhere(ids.veli)).ok, true);
+    assert.equal((await settings.unlockUser(ids.veli, PW)).ok, true);
+    assert.equal((await settings.signOutUserEverywhere(ids.veli, PW)).ok, true);
     const link = await invites.createAccessLink(ids.veli, PW);
     assert.ok(link.ok && link.data.kind === "reset", JSON.stringify(link));
     assert.equal((await settings.deleteUser(yeniYonetici.ok ? yeniYonetici.data.userId : 0, PW)).ok, true);

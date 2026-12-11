@@ -55,6 +55,8 @@ export const USER_CREDENTIAL_COLUMNS = [
   "recovery_codes",
   "failed_logins",
   "locked_until",
+  "lock_streak",
+  "lock_mail_at",
   "session_version",
 ] as const;
 
@@ -372,7 +374,7 @@ export function mergeUserRows(
       : { password_hash: opts.inviteHash, totp_secret: null, totp_enabled: false, totp_last_step: null, recovery_codes: null };
     // Hedefte de davet bekliyorsa korunan bir parola yok
     const hasPassword = Boolean(c) && c!.password_hash !== opts.inviteHash;
-    return { row: { ...r, ...creds, failed_logins: 0, locked_until: null, session_version: sv } as Record<string, unknown>, email, hasPassword };
+    return { row: { ...r, ...creds, failed_logins: 0, locked_until: null, lock_streak: 0, lock_mail_at: null, session_version: sv } as Record<string, unknown>, email, hasPassword };
   });
 
   const adminEmail = opts.admin?.email.trim().toLowerCase() || null;

@@ -523,7 +523,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Canlı kasaya yeni sürüm ya da sabit sürüm gönderir. Yalnız asıl yönetici, Yönetim konsolunda.",
     path: "/panel/ayarlar",
     steps: [
-      "Yönetim konsolu › Lisans ve güncelleme › Kasaların güncellemesi › kasanın satırı.",
+      "Yönetim konsolu › Lisans ve güncelleme › Kasaların güncellemesi › kasanın satırı. Her düğme kendi parolanızı ister.",
       "Şimdi güncelle: kasa yeni sürümü yalnız gün kapalıyken kurar. Sürümü sabitle: kasa seçilen sürümde kalır; Sabitlemeyi kaldır ile olağan güncellemeye döner.",
       "Eşleşmemiş kasada ve şubenin eski kurulumunda düğme yoktur; sabitlemeyle kasadakinden eski sürüme inilmez (geri dönüş kasanın Sürüm kartında).",
     ],
@@ -615,11 +615,21 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Kurtarma kodu taşır; güvenlik düşürme sosyal mühendislikle istenebilir.",
     path: "/panel/hesap",
     steps: [
-      "Kendi hesabınız için Hesabım › İki adımlı doğrulama › İki adımlı doğrulamayı aç.",
+      "Kendi hesabınız için Hesabım › İki adımlı doğrulama › İki adımlı doğrulamayı aç (asıl yönetici Yönetim konsolu › Yöneticiler › İki adımlı doğrulama kartından da açar, kapatır).",
+      "Kapatmak parolanın yanında doğrulama uygulamasındaki kodu ya da bir kurtarma kodunu ister.",
       "Başka kullanıcı için Kullanıcılar › kişi › İki adımlıyı sıfırla; yöneticininkini yalnız asıl yönetici Yönetim konsolu › Yöneticiler'de, kendi parolasıyla sıfırlar.",
     ],
     password: true,
-    actions: ["confirmTotpSetup", "cancelTotpSetup", "resetUserTwoFactor"],
+    actions: [
+      "confirmTotpSetup",
+      "cancelTotpSetup",
+      "resetUserTwoFactor",
+      "konsolIkiAdimBaslat",
+      "konsolIkiAdimOnayla",
+      "konsolIkiAdimVazgec",
+      "konsolIkiAdimKapat",
+      "konsolKurtarmaKodlari",
+    ],
   },
   {
     id: "davet-baglantisi",

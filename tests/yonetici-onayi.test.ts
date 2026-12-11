@@ -211,8 +211,13 @@ test("parola denetimi server-only modülde; 'use server' dosyalarından dışa a
   assert.match(auth, /from "@\/server\/auth\/step-up"/);
   // Hesabım'ın her onayı kendi adıyla yazılır (işlem geçmişindeki satır değişmez)
   const calls = [...auth.matchAll(/(?:requirePassword|confirmPassword)\(([^)]*)\)/g)].map((m) => m[1]);
-  assert.ok(calls.length >= 6);
+  assert.ok(calls.length >= 3);
   for (const args of calls) assert.match(args, /, "Hesabım"$/, args);
+  // İki adımlının gövdesi panel ve konsol için ortak (src/server/auth/iki-adim.ts): yer varsayılanı Hesabım, panel vermez
+  const ikiAdim = read("src/server/auth/iki-adim.ts");
+  assert.equal(ikiAdim.match(/requirePassword\(me, password, where\)/g)?.length, 3);
+  assert.equal(ikiAdim.match(/where: StepUpWhere = "Hesabım"/g)?.length, 3);
+  assert.doesNotMatch(auth, /ikiAdim\w*\([^)]*"[^"]+"\)/, "panel yer adı vermez");
 
   // Hiçbir eylem dosyası parola denetimini dışa açmaz ya da yeniden dışa vermez
   const dir = join(process.cwd(), "src/server/actions");
@@ -232,6 +237,9 @@ test("her yönetici işlemi parolayı ilk yazımdan önce yeniden denetler", () 
     ["deleteUser", body(settings, "deleteUser")],
     ["resetUserTwoFactor", body(settings, "resetUserTwoFactor")],
     ["createAccessLink", body(invites, "createAccessLink")],
+    // Yöneticinin kilidini açmak ve oturumlarını kapatmak da (10 Aralık 2026; personelinki tek dokunuş kalır)
+    ["unlockUser", body(settings, "unlockUser")],
+    ["signOutUserEverywhere", body(settings, "signOutUserEverywhere")],
   ] as const;
   for (const [name, src] of bodies) {
     const guard = src.indexOf("requireStepUp(");
@@ -250,9 +258,8 @@ test("her yönetici işlemi parolayı ilk yazımdan önce yeniden denetler", () 
   // bağlantıyı alan kişi yönetici hesabına parola belirler); güncellemeden sonra
   const promoteExpire = saveUser.search(/if \(before\.role !== "admin" && data\.role === "admin"\) await expireUserTokens\(data\.id\);/);
   assert.ok(promoteExpire > saveUser.indexOf(".update(s.users)"), "saveUser: yönetici yapınca bağlantılar iptal olmuyor");
-  // Savunma araçları parola istemez: kilit açma ve oturumları kapatma hızlı kalır
-  assert.doesNotMatch(body(settings, "unlockUser"), /requireStepUp/);
-  assert.doesNotMatch(body(settings, "signOutUserEverywhere"), /requireStepUp/);
+  // Kilit açma ve oturumları kapatma yalnız yönetici hesabında parola ister (kural src/lib/step-up.ts › needsStepUp)
+  for (const fn of ["unlockUser", "signOutUserEverywhere"]) assert.match(body(settings, fn), /if \(needsStepUp\(change\)\) await requireStepUp\(me, confirm,/, fn);
 });
 
 test("parola penceresi tek yerde: Hesabım'daki eski dosya yok, kimse onu içe aktarmıyor", () => {

@@ -210,7 +210,7 @@ yardımcının `= ANA_PARA_BICIMI` varsayılanı; örnek ağaçla sınanır); or
 docs/PARA-BICIMI.md. Testler `tests/para-bicimi.test.ts`, `tests/para-bicimi-db.test.ts`.
 
 **Ekran dışı çıktılarda para birimi (P6, 9 Ara):** dal `tumu-eposta-asistan-mcp` (`para-bicimi-temel`'in ucundan, sürüm
-0.69.1; göç yok; okanberk-dev/lafmaliyet#445). Ekranların P3 kaydının karşılığı `src/lib/cikti-para.ts`: her e-posta, Claude bağlantısının,
+0.70.1; göç yok; okanberk-dev/lafmaliyet#445). Ekranların P3 kaydının karşılığı `src/lib/cikti-para.ts`: her e-posta, Claude bağlantısının,
 panel ve sesli asistanın aracı, işlem kartı, belge döndüren uç ve gönderen dosya `parasiz` / `para` / `hazir`; tek okuma
 noktası `yabanciKapsamKapali(çıktı, kapsam, şubeler)` (P8 ve P10 bir çıktıyı açarken kaydını `hazir` yapar). "Tümü" ve
 işletme geneli çıktılar `toplamaSubeleri` / `paraBranchWhere` ile; yabancı şubenin kapsamında tutar taşıyan çıktı kapalı
@@ -226,7 +226,7 @@ bağlantıları (`download`) kapalıyken ekranda metin çizer (`KapaliDosya`); s
 ve para kuralında; stok araçlarının kapısı yalnız yöneticinin görünümünde.
 
 **Ad eşlemesinin şube ayrımı (P7, 11 Ara):** dal `ad-esleme-sube-ayrimi` (`tumu-eposta-asistan-mcp`'nin ucundan, sürüm
-0.69.2; göç yok; itilmedi, PR yok). Değişmez kural: ana para biriminde (TRY) olmayan şubenin satış satırı perakende kataloğu
+0.70.2; göç yok; itilmedi, PR yok). Değişmez kural: ana para biriminde (TRY) olmayan şubenin satış satırı perakende kataloğu
 (KP-20b) gelene dek hiçbir yoldan `products` satırına bağlanmaz. Gün sonu gelişinde kalem, site ve ad adımı yabancı şubede
 atlanır (üçü de Türkiye ürününe ve reçetesine götürür; kasanın hizmet işareti korunur, satırın kalem ve menü kimliği yine
 saklanır). Türkiye satırından öğrenilen ad hafızası ve site bağı geriye dönük uygulanırken yabancı şubenin satırları hariç
@@ -308,7 +308,7 @@ kaldı" kaydıdır; ayrıntılar yukarıda §1'in Kenya kayıtlarında ve `docs/
 | #441 | P3: dönüşmemiş para ekranları yabancı para birimli şubede kapalı | 0.67.2 |
 | #442 | P4: "Tümü" yalnız ana para birimini toplar; seçicide ayrı grup | 0.68.0 |
 | #443 | P5: para biçimleyicisinin temeli (`paraBicimi`, `seciliPara`, `SayfaParasi`, `useParaBicimi`) | 0.68.1 |
-| #445 | P6: ekran dışı çıktılar (özet e-postaları, asistan, MCP, dışa aktarım, muhasebe paketi) farklı para birimlerini toplamaz | 0.69.1 |
+| #445 | P6: ekran dışı çıktılar (özet e-postaları, asistan, MCP, dışa aktarım, muhasebe paketi) farklı para birimlerini toplamaz | 0.70.1 |
 
 **Durum (11 Aralık 2026):** P7 dalda (P6'nın dalı `tumu-eposta-asistan-mcp`'nin üstünde), PR bekliyor; sıradaki P8.
 
@@ -318,7 +318,7 @@ açılamaz; sihirbazda Kenya "Yakında") ve `GUN_KABUL_PARA_BIRIMLERI` (o şuben
 
 **Kalanlar, sırayla (her biri ayrı dal ve PR):**
 
-1. **P7 ad eşlemesinin şube ayrımı:** dalda yazıldı (`ad-esleme-sube-ayrimi`, 0.69.2, göç yok; itilmedi, PR yok; §1'de
+1. **P7 ad eşlemesinin şube ayrımı:** dalda yazıldı (`ad-esleme-sube-ayrimi`, 0.70.2, göç yok; itilmedi, PR yok; §1'de
    kaydı): yabancı şubenin satırı hiçbir ad, kalem ya da site yolundan Türkiye ürününe bağlanmaz, elle bağlama reddedilir,
    ad hafızası işletme geneli kalır. PR açılıp ana dala girince yukarıdaki tabloya eklenir. P12'nin koşulu.
 2. **P8:** Bugün, Kasa raporu (mobil ödeme ayrı satır), gün sonu e-postası, zil ve asistanın tutar metinleri şubenin para

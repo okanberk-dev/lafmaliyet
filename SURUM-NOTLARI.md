@@ -4,13 +4,22 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.69.2 (11 Aralık 2026)
+## 0.70.2 (11 Aralık 2026)
 
 - Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde o şubenin kasa satışları Türkiye'nin ürünlerine, reçetelerine ve maliyetine bağlanmayacak: kasada aynı adla satılan bir ürün (ör. "Espresso") Tuzla'nın ürünü sayılmayacak, stoktan bir şey düşmeyecek, o şubenin satırını elle bir ürüne bağlamak istendiğinde neden yapılamadığı yazacak. Tuzla, Marina ve "Tümü"de hiçbir şey değişmedi.
 
-## 0.69.1 (11 Aralık 2026)
+## 0.70.1 (11 Aralık 2026)
 
 - Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde sabah ve haftalık özet, asistan, Claude bağlantısı, dışa aktarım ve muhasebe paketi farklı para birimlerini toplamayacak; "Tümü" yalnız Türk lirasıyla çalışan şubeleri gösterecek. O şubenin özetleri ve dosyaları kendi para biriminde verilene dek kapalı olacak: asistan ve Claude "bu şube başka para birimiyle çalışıyor" diyecek, hiçbir tutar yazmayacak. O şubeye bağlı bildirim adresine sabah özeti gitmeyecek, ama adres sessizce düşmeyecek: Son gönderimler'de ve adresin satırında nedeniyle görünecek. Tuzla, Marina ve "Tümü"de hiçbir şey değişmedi.
+
+## 0.70.0 (10 Aralık 2026)
+
+- Yönetim konsolu daha sıkı korunuyor: oturum 12 saat sonra kendiliğinden kapanır ve konsol sayfaları giriş yapmadan hiç açılmaz. Asıl yöneticinin hesabı art arda hatalı girişle kilitlenirse kilit her seferinde uzar (15 dakika, 1 saat, 6 saat) ve hesabın adresine saatte en çok bir e-posta gider. Kasa güncellemesi, sürüm sabitleme, bir yöneticinin kilidini açma ve oturumlarını kapatma artık kendi parolanızı ister.
+- İki adımlı doğrulama konsolun Yöneticiler sayfasından açılıp kapatılabilir, kurtarma kodları oradan yenilenir; Genel durum'daki "iki adımlı kapalı" uyarısı doğrudan bu karta götürür. İki adımlı yine isteğe bağlı. Kapatmak artık parolanın yanında uygulamadaki kodu ya da bir kurtarma kodunu da ister (Hesabım'da da).
+
+## 0.69.1 (10 Aralık 2026)
+
+- Genel bakış daha hızlı açılıyor: sunucunun sayfayı hazırlama süresi denemede yarıya indi (yaklaşık 1 saniyeden yarım saniyeye), Faturalar da biraz hızlandı. Ekranda görünen hiçbir sayı ve metin değişmedi; oturumu kapatılan ya da pasifleşen kişi yine hemen dışarıda kalır.
 
 ## 0.69.0 (10 Aralık 2026)
 

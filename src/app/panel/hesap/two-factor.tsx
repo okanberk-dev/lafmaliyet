@@ -17,24 +17,54 @@ import { Notice } from "@/components/ui/notice";
 import { ADMIN_2FA_DISABLE_NOTE, twoFactorCardNote } from "@/lib/admin-security";
 import { isSetupEnded } from "@/lib/two-factor-setup";
 import { beginTotpSetup, cancelTotpSetup, confirmTotpSetup, disableTotp, regenerateRecoveryCodes } from "@/server/actions/auth";
+import { konsolIkiAdimBaslat, konsolIkiAdimKapat, konsolIkiAdimOnayla, konsolIkiAdimVazgec, konsolKurtarmaKodlari } from "@/server/actions/yonetim-hesap";
 
 import { sessionsNote } from "./session-note";
 
 type Setup = { qr: string; secret: string; uri: string };
+
+/*
+ * Kartın eylemleri: panelde Hesabım'ınkiler (panel oturumu), Yönetim konsolunda (`konsol`) konsolunkiler
+ * (src/server/actions/yonetim-hesap.ts; aynı gövde, konsol oturumu). Her çağrı yakalayan yerin içinde doğrudan yazılır
+ * (eylem hatası bekçisi, tests/helpers/action-guard.ts, nesne özelliğini izlemez)
+ */
+
+/** Kapatmada kod alanının hatası mı (parola alanının değil) */
+const kodHatasi = (e: string) => /kod/i.test(e) && !/parola/i.test(e);
 
 /**
  * İki adımlı doğrulama (isteğe bağlı; ADMIN_2FA_REQUIRED=1 iken yönetici, müdürde zorunlu, `required`:
  * src/lib/admin-security.ts › twoFactorRequiredFor): açıkken girişte parolanın ardından telefondaki uygulamanın 6 haneli kodu
  * istenir. Kurulum: parola → QR'ı okut → kodu gir → kurtarma kodlarını sakla. Açmak, kapatmak ve yeni kurtarma kodu
  * parola ister: açık kalmış bir oturumla başkası kendi telefonunu bağlayamasın. Açmak ve kapatmak diğer cihazlardaki
- * oturumları (yöneticide Claude bağlantısını da) kapatır; pencereler bunu önceden söyler. `claude`: etkin bir Claude
- * bağlantısı var.
+ * oturumları (yöneticide Claude bağlantısını da) kapatır; pencereler bunu önceden söyler. Kapatmak parolanın yanında
+ * uygulamanın geçerli kodunu ya da bir kurtarma kodunu da ister. `claude`: etkin bir Claude bağlantısı var. `konsol`:
+ * Yönetim konsolunun kartı (konsolun eylemleri); `oturumNotu`: oturum uyarısının konsoldaki sözü (verilmezse panelinki)
  */
-export function TwoFactorCard({ enabled, recoveryLeft, claude = false, required = false }: { enabled: boolean; recoveryLeft: number; claude?: boolean; required?: boolean }) {
+export function TwoFactorCard({
+  enabled,
+  recoveryLeft,
+  claude = false,
+  required = false,
+  konsol = false,
+  oturumNotu,
+}: {
+  enabled: boolean;
+  recoveryLeft: number;
+  claude?: boolean;
+  required?: boolean;
+  konsol?: boolean;
+  oturumNotu?: string;
+}) {
   const router = useRouter();
   const [setup, setSetup] = useState<Setup | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
   const [askPassword, setAskPassword] = useState<"enable" | "disable" | "regenerate" | null>(null);
+  const [kapatmaKodu, setKapatmaKodu] = useState("");
+  const [kapatmaHatasi, setKapatmaHatasi] = useState<string | null>(null);
+  // Açmak ve kapatmak oturum sürümünü artırır: pencereler bunu önceden söyler (konsolda kendi sözü)
+  const acilmaNotu = oturumNotu ?? sessionsNote(claude, "Açılınca");
+  const kapanmaNotu = oturumNotu ?? sessionsNote(claude);
 
   return (
     <>
@@ -92,7 +122,8 @@ export function TwoFactorCard({ enabled, recoveryLeft, claude = false, required 
       {setup ? (
         <SetupDialog
           setup={setup}
-          claude={claude}
+          note={acilmaNotu}
+          konsol={konsol}
           onClose={() => setSetup(null)}
           onDone={(c) => {
             setSetup(null);
@@ -104,11 +135,11 @@ export function TwoFactorCard({ enabled, recoveryLeft, claude = false, required 
       {askPassword === "enable" ? (
         <ConfirmPasswordDialog
           title="İki adımlı doğrulamayı aç"
-          description={`Onaylamak için parolanızı girin; ardından QR kodu gösterilir. ${sessionsNote(claude, "Açılınca")}`}
+          description={`Onaylamak için parolanızı girin; ardından QR kodu gösterilir. ${acilmaNotu}`}
           confirmLabel="Devam"
           onClose={() => setAskPassword(null)}
           onConfirm={async (password) => {
-            const res = await beginTotpSetup(password);
+            const res = konsol ? await konsolIkiAdimBaslat(password) : await beginTotpSetup(password);
             if (!res.ok) return res.error;
             setAskPassword(null);
             setSetup(res.data);
@@ -118,15 +149,43 @@ export function TwoFactorCard({ enabled, recoveryLeft, claude = false, required 
       ) : askPassword === "disable" ? (
         <ConfirmPasswordDialog
           title="İki adımlı doğrulama kapatılsın mı?"
-          description={required ? `${ADMIN_2FA_DISABLE_NOTE} ${sessionsNote(claude)}` : `Girişte yalnızca parola istenir. ${sessionsNote(claude)}`}
+          description={required ? `${ADMIN_2FA_DISABLE_NOTE} ${kapanmaNotu}` : `Girişte yalnızca parola istenir. ${kapanmaNotu}`}
           confirmLabel="Kapat"
           danger
-          onClose={() => setAskPassword(null)}
+          after={
+            <Field label="Uygulamadaki kod ya da kurtarma kodu" htmlFor="totp-off-code" error={kapatmaHatasi}>
+              <Input
+                id="totp-off-code"
+                autoComplete="one-time-code"
+                maxLength={20}
+                placeholder="123 456"
+                value={kapatmaKodu}
+                onChange={(e) => setKapatmaKodu(e.target.value)}
+                aria-invalid={kapatmaHatasi ? true : undefined}
+                className="h-11 font-mono tracking-wider pointer-coarse:h-11"
+              />
+            </Field>
+          }
+          onClose={() => {
+            setAskPassword(null);
+            setKapatmaKodu("");
+            setKapatmaHatasi(null);
+          }}
           onConfirm={async (password) => {
-            const res = await disableTotp(password);
-            if (!res.ok) return res.error;
+            setKapatmaHatasi(null);
+            if (!kapatmaKodu.trim()) {
+              setKapatmaHatasi("Kodu girin");
+              return null;
+            }
+            const res = konsol ? await konsolIkiAdimKapat(password, kapatmaKodu) : await disableTotp(password, kapatmaKodu);
+            if (!res.ok) {
+              if (!kodHatasi(res.error)) return res.error;
+              setKapatmaHatasi(res.error);
+              return null;
+            }
             toast.success("İki adımlı doğrulama kapatıldı");
             setAskPassword(null);
+            setKapatmaKodu("");
             // Zorunluyken (yönetici) yenileme kurulum ekranına götürür
             router.refresh();
             return null;
@@ -139,7 +198,7 @@ export function TwoFactorCard({ enabled, recoveryLeft, claude = false, required 
           confirmLabel="Oluştur"
           onClose={() => setAskPassword(null)}
           onConfirm={async (password) => {
-            const res = await regenerateRecoveryCodes(password);
+            const res = konsol ? await konsolKurtarmaKodlari(password) : await regenerateRecoveryCodes(password);
             if (!res.ok) return res.error;
             toast.success("Yeni kurtarma kodları oluşturuldu");
             setAskPassword(null);
@@ -158,13 +217,14 @@ export function TwoFactorCard({ enabled, recoveryLeft, claude = false, required 
  * QR, anahtar ve onay kodu. Vazgeçilince onaylanmamış anahtar sunucuda silinir; süresi dolan ya da 5 hatalı kodla
  * durdurulan kurulumda pencere kapanır, kurulum parolayla yeniden başlar (src/lib/two-factor-setup.ts).
  */
-function SetupDialog({ setup, claude, onClose, onDone }: { setup: Setup; claude: boolean; onClose: () => void; onDone: (codes: string[]) => void }) {
+function SetupDialog({ setup, note, konsol, onClose, onDone }: { setup: Setup; note: string; konsol: boolean; onClose: () => void; onDone: (codes: string[]) => void }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useActionTransition();
   const cancel = () => {
     // Yanıt beklenmez: anahtar silinemezse de süresi dolunca onaylanamaz
-    void cancelTotpSetup().catch(() => {});
+    if (konsol) void konsolIkiAdimVazgec().catch(() => {});
+    else void cancelTotpSetup().catch(() => {});
     onClose();
   };
 
@@ -172,7 +232,7 @@ function SetupDialog({ setup, claude, onClose, onDone }: { setup: Setup; claude:
     e.preventDefault();
     setError(null);
     startTransition(async () => {
-      const res = await confirmTotpSetup(code);
+      const res = konsol ? await konsolIkiAdimOnayla(code) : await confirmTotpSetup(code);
       if (!res.ok) {
         if (!isSetupEnded(res.error)) return setError(res.error);
         toast.error(res.error);
@@ -188,7 +248,7 @@ function SetupDialog({ setup, claude, onClose, onDone }: { setup: Setup; claude:
       open
       onClose={cancel}
       title="İki adımlı doğrulamayı aç"
-      description={`QR kodu doğrulama uygulamasıyla okutun, ardından uygulamadaki 6 haneli kodu girin. ${sessionsNote(claude, "Açılınca")}`}
+      description={`QR kodu doğrulama uygulamasıyla okutun, ardından uygulamadaki 6 haneli kodu girin. ${note}`}
       footer={
         <>
           <Button variant="ghost" onClick={cancel}>

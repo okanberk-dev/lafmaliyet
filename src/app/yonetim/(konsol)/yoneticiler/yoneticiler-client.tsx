@@ -15,7 +15,6 @@ import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form";
 import { Avatar } from "@/components/ui/icon-tile";
@@ -25,7 +24,6 @@ import { Segmented } from "@/components/ui/segmented";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { twoFactorRequiredFor } from "@/lib/admin-security";
 import { ASIL_YONETICI } from "@/lib/asil-yonetici";
-import { KURTARMA_KODU_AZ } from "@/lib/konsol-durum";
 import { ROLES, type Role } from "@/lib/constants";
 import type { AssignableRole } from "@/lib/roles";
 import { passwordProblem } from "@/lib/password-rules";
@@ -66,6 +64,9 @@ type Soru =
   | { tur: "baglanti"; u: UserRow }
   | { tur: "ikiAdim"; u: UserRow }
   | { tur: "sil"; u: UserRow }
+  /** Kilidi açmak ve oturumları kapatmak da parola ister (kilit kaba kuvvete karşı korur) */
+  | { tur: "kilit"; u: UserRow }
+  | { tur: "cikis"; u: UserRow }
   | { tur: "al"; u: UserRow; role: YeniAltRol; branchId: string | null }
   | { tur: "ver"; a: AdayHesap }
   /** Giriş e-postası değişiyor (adı da değişebilir); yalnız ad değişikliği parola istemez, doğrudan kaydedilir */
@@ -73,45 +74,6 @@ type Soru =
   | { tur: "ekle"; name: string; email: string; mode: "password" | "invite"; password: string; active: boolean };
 
 const close = (...cumleler: string[]) => [...cumleler, STEP_UP_CLOSING].join(" ");
-
-/** Asıl yöneticinin kendi hesabı: iki adımlı açık mı, kalan kurtarma kodu (kendi hesabı ladmin › Hesabım'da) */
-export function HesapDurumu({ ikiAdim, kalanKod, hesabim }: { ikiAdim: boolean; kalanKod: number; hesabim: string }) {
-  const baglanti = (
-    <a href={hesabim} className={buttonClass("secondary", "sm")}>
-      Asil yönetim paneli › Hesabım <ExternalLink className="size-3.5" aria-hidden />
-    </a>
-  );
-  return (
-    <Card>
-      <CardHeader
-        icon={<ShieldCheck />}
-        title="Hesabınız"
-        description="Parola, iki adımlı doğrulama, kurtarma kodları ve oturumlarınız Asil yönetim paneli › Hesabım'da."
-        actions={baglanti}
-        actionsClassName="max-sm:w-full"
-      />
-      <div className="px-5 pb-5">
-        {!ikiAdim ? (
-          <Notice
-            tone="warn"
-            size="sm"
-            title="İki adımlı doğrulama kapalı"
-            text="Yönetici hesaplarını yalnız siz yönettiğiniz için hesabınızda açmanız önerilir: Asil yönetim paneli › Hesabım › İki adımlı doğrulama."
-          />
-        ) : kalanKod <= KURTARMA_KODU_AZ ? (
-          <Notice
-            tone="warn"
-            size="sm"
-            title={`İki adımlı doğrulama açık · ${kalanKod} kurtarma kodu kaldı`}
-            text="Telefonunuz kaybolursa girişte bu kodlar kullanılır. Asil yönetim paneli › Hesabım'dan yeni kodlar alın."
-          />
-        ) : (
-          <Notice tone="good" size="sm" title={`İki adımlı doğrulama açık · ${kalanKod} kurtarma kodu kaldı`} />
-        )}
-      </div>
-    </Card>
-  );
-}
 
 export function Yoneticiler({
   meId,
@@ -135,7 +97,6 @@ export function Yoneticiler({
   const [ver, setVer] = useState(false);
   const [giris, setGiris] = useState<AccessInfo | null>(null);
   const [soru, setSoru] = useState<Soru | null>(null);
-  const [cikis, setCikis] = useState<UserRow | null>(null);
   const [bekliyor, basla] = useActionTransition();
   // Sayfa yenilenince pencere kişinin güncel hâlini görsün
   const acik = secili === null ? null : (yoneticiler.find((u) => u.id === secili) ?? null);
@@ -151,6 +112,20 @@ export function Yoneticiler({
         return stepUpText({ kind: "2fa", required: twoFactorRequiredFor("admin", twoFactorRequired) });
       case "sil":
         return stepUpText({ kind: "delete", name: q.u.name });
+      case "kilit":
+        return {
+          title: `${q.u.name}: hesap kilidi açılsın mı?`,
+          description: close("Hatalı denemelerle başlayan kilit ve cihazlardaki kilitler kalkar."),
+          confirmLabel: "Kilidi aç",
+          danger: false,
+        };
+      case "cikis":
+        return {
+          title: `${q.u.name}: bütün oturumları kapatılsın mı?`,
+          description: close("Bütün cihazlarda çıkış yapar ve yeniden giriş yapması gerekir."),
+          confirmLabel: "Oturumları kapat",
+          danger: true,
+        };
       case "ekle":
         return stepUpText({ kind: "create", name: q.name, mode: q.mode });
       case "al":
@@ -200,6 +175,18 @@ export function Yoneticiler({
       case "sil": {
         const r = await deleteUser(q.u.id, confirm);
         if (r.ok) toast.success(`${q.u.name} silindi`);
+        else hata = r.error;
+        break;
+      }
+      case "kilit": {
+        const r = await unlockUser(q.u.id, confirm);
+        if (r.ok) toast.success("Hesap kilidi açıldı");
+        else hata = r.error;
+        break;
+      }
+      case "cikis": {
+        const r = await signOutUserEverywhere(q.u.id, confirm);
+        if (r.ok) toast.success("Oturumları kapatıldı");
         else hata = r.error;
         break;
       }
@@ -262,23 +249,6 @@ export function Yoneticiler({
       const r = await adEpostaKaydet(q);
       if (!r.ok) return void toast.error(r.error);
       setSecili(null);
-    });
-  }
-
-  /** Parola istemeyen savunma araçları: kilidi aç, oturumları kapat (ladmin'deki gibi) */
-  function kilidiAc(u: UserRow) {
-    basla(async () => {
-      const r = await unlockUser(u.id);
-      if (r.ok) toast.success("Hesap kilidi açıldı");
-      else toast.error(r.error);
-    });
-  }
-  function oturumlariKapat(u: UserRow) {
-    setCikis(null);
-    basla(async () => {
-      const r = await signOutUserEverywhere(u.id);
-      if (r.ok) toast.success("Oturumları kapatıldı");
-      else toast.error(r.error);
     });
   }
 
@@ -345,22 +315,13 @@ export function Yoneticiler({
           onClose={() => setSecili(null)}
           onSoru={setSoru}
           onDuzenle={duzenle}
-          onKilit={() => kilidiAc(acik)}
-          onCikis={() => setCikis(acik)}
+          onKilit={() => setSoru({ tur: "kilit", u: acik })}
+          onCikis={() => setSoru({ tur: "cikis", u: acik })}
         />
       ) : null}
       {ekle ? <YoneticiEkle onClose={() => setEkle(false)} onSoru={setSoru} /> : null}
       {ver ? <YoneticilikVer adaylar={adaylar} yoneticiler={yoneticiler} onClose={() => setVer(false)} onSoru={setSoru} /> : null}
       {giris ? <AccessSheet info={giris} emailConfigured={emailConfigured} onClose={() => setGiris(null)} /> : null}
-      <ConfirmDialog
-        open={cikis !== null}
-        onClose={() => setCikis(null)}
-        onConfirm={() => cikis && oturumlariKapat(cikis)}
-        title={cikis ? `${cikis.name}: bütün oturumları kapatılsın mı?` : ""}
-        description="Bütün cihazlarda çıkış yapar ve yeniden giriş yapması gerekir."
-        confirmLabel="Oturumları kapat"
-        pending={bekliyor}
-      />
       {soru && istek ? (
         <ConfirmPasswordDialog
           title={istek.title}
