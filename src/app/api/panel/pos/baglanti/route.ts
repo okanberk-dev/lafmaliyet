@@ -6,6 +6,7 @@ import { kasaProfili } from "@/lib/asilpos/profil";
 import { baglantiOzellikler } from "@/lib/asilpos/baglanti-ozellikler";
 import { kbuildCoz, ksurumCoz } from "@/lib/asilpos/kasa-surum";
 import { pdurumCoz, pdurumYaz, psurumCoz } from "@/lib/asilpos/paket-servis";
+import { stokSeviyesiCoz } from "@/lib/perakende/stok-kasa";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
 import { siteBagli } from "@/lib/branch-features";
 import { noteBaglantiRaporu } from "@/server/asilpos/anahtar-uyumu";
@@ -17,6 +18,7 @@ import { kasaKimligi } from "@/server/asilpos/kimlik";
 import { notePaketServisRaporu, paketServisDagitimi, paketServisRaporuVar } from "@/server/asilpos/paket-servis";
 import { getBranch } from "@/server/branches";
 import { getDb } from "@/server/db";
+import { baglantiStok, noteKasaStok, stokSubesi } from "@/server/perakende/stok-kasa";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -68,6 +70,12 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * değişip varsayılana döndüyse (açık varsayılan değerlerle) eklenir (src/lib/asilpos/profil.ts): Tuzla'nın ve Marina'nın
  * yanıtı bayt bayt aynı. Yukarıda okunan şubeden, yeni sorgu yok;
  * özete ve günlük satırına girmez
+ *
+ * Mağaza stoğu (KP-46b; sözleşme docs/MAGAZA-STOK-SOZLESME.md › Bağlantı sorusu): `stok: { isaret, v }` yalnız şube perakende ve
+ * `stok` özelliği açıkken eklenir (yukarıda okunan şubeden karar verilir; işaret şubenin belgelerindeki en büyük sürüm, tek
+ * sorgu). Kafe şubesinde (Tuzla, Marina) mağaza stok tablosu OKUNMAZ, yanıt bayt bayt aynı (tests/stok-kasa-sabit-db.test.ts);
+ * okunamazsa alan gitmez. Sorgudaki `stok` (kasanın seviyesi; eski kasa göndermez) yanıttan sonra (`after`) yalnız o şubede
+ * yazılır: panel "Kasanın sürümü stok belgesini desteklemiyor" der. Özete ve günlük satırına girmez
  */
 export async function GET(request: NextRequest) {
   await connection();
@@ -116,5 +124,8 @@ export async function GET(request: NextRequest) {
   const kimlik = branch === null ? null : await kasaKimligi(db, branchId);
   // Şube profili (KP-3; src/lib/asilpos/profil.ts): yukarıda okunan şubeden; varsayılan profilde ve damgasızsa (Tuzla, Marina) null, alan gitmez
   const profil = kasaProfili(branch);
-  return Response.json({ ok: true, ...out, ...(dagitim ? { platform: dagitim } : {}), ...(menu ? { menu } : {}), ...(modpos ? { modpos } : {}), ...(ozellikler ? { ozellikler } : {}), ...(kimlik ? { kimlik } : {}), ...(profil ? { profil } : {}) }, { headers: NO_STORE });
+  // Mağaza stoğu (KP-46b): yalnız perakende ve stoğu açık şubede (şubenin satırından karar; kafe şubesinde sorgu yok), okunamazsa null
+  const stok = await baglantiStok(db, branch);
+  if (stokSubesi(branch)) after(() => noteKasaStok(db, branchId, stokSeviyesiCoz(url.searchParams.get("stok"))));
+  return Response.json({ ok: true, ...out, ...(dagitim ? { platform: dagitim } : {}), ...(menu ? { menu } : {}), ...(modpos ? { modpos } : {}), ...(ozellikler ? { ozellikler } : {}), ...(kimlik ? { kimlik } : {}), ...(profil ? { profil } : {}), ...(stok ? { stok } : {}) }, { headers: NO_STORE });
 }

@@ -141,8 +141,9 @@ test("uç: kasanın raporu katı desenle çözülür, yanıttan sonra ve yalnız
   // Yazım yanıtı bekletmez (after) ve şube sorgudan değil imzadan (branchId = caller.branchId)
   assert.match(route, /if \(paketServisRaporuVar\(kasaRaporu\)\) after\(\(\) => notePaketServisRaporu\(db, branchId, kasaRaporu\)\);/);
   assert.doesNotMatch(route, /await notePaketServisRaporu/);
-  // Sorgudan okunan alanlar: var olanlar, paket servisin iki alanı ve kasanın sürümü (TUT-1 PR-6); başka alan okunmaz
-  assert.deepEqual([...route.matchAll(/searchParams\.get\("(\w+)"\)/g)].map((m) => m[1]).sort(), ["kbuild", "ksurum", "pdurum", "psurum", "sube", "uygulanan"]);
+  // Sorgudan okunan alanlar: var olanlar, paket servisin iki alanı, kasanın sürümü (TUT-1 PR-6) ve mağaza stok seviyesi
+  // (KP-46b; yalnız perakende ve stoğu açık şubede saklanır); başka alan okunmaz
+  assert.deepEqual([...route.matchAll(/searchParams\.get\("(\w+)"\)/g)].map((m) => m[1]).sort(), ["kbuild", "ksurum", "pdurum", "psurum", "stok", "sube", "uygulanan"]);
   // Yazan işlev hata fırlatmaz; günlüğe hatanın iletisi değil kodu düşer (sürücünün iletisi sorgunun değerlerini taşır)
   const server = read("src/server/asilpos/paket-servis.ts");
   const note = server.slice(server.indexOf("export async function notePaketServisRaporu"), server.indexOf("/** Kasaya giden bölüm"));
@@ -257,8 +258,9 @@ test("eski sürümler: imza sorgunun tamamını kapsar (eski panel yeni alanlı 
   // Yanıt: `platform` ve `otomatik` var olan alanların yanına eklenir; adları değişmedi (eski kasa yalnız ok, surum,
   // baglanti okur: AsilPOS deposu server/sync/baglanti-dagitim.ts › dagitimFarki)
   const route = read("src/app/api/panel/pos/baglanti/route.ts");
-  // (30 Kasım 2026: `menu` de aynı kuralla eklendi, tests/kasa-menu-ucu.test.ts; eski alanlar yerinde ve aynı sırada)
-  assert.match(route, /Response\.json\(\{ ok: true, \.\.\.out, \.\.\.\(dagitim \? \{ platform: dagitim \} : \{\}\), \.\.\.\(menu \? \{ menu \} : \{\}\), \.\.\.\(modpos \? \{ modpos \} : \{\}\), \.\.\.\(ozellikler \? \{ ozellikler \} : \{\}\), \.\.\.\(kimlik \? \{ kimlik \} : \{\}\), \.\.\.\(profil \? \{ profil \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
+  // (30 Kasım 2026: `menu` de aynı kuralla eklendi, tests/kasa-menu-ucu.test.ts; 11 Aralık 2026: mağaza stoğunun `stok`'u en
+  // sonda, KP-46b; eski alanlar yerinde ve aynı sırada)
+  assert.match(route, /Response\.json\(\{ ok: true, \.\.\.out, \.\.\.\(dagitim \? \{ platform: dagitim \} : \{\}\), \.\.\.\(menu \? \{ menu \} : \{\}\), \.\.\.\(modpos \? \{ modpos \} : \{\}\), \.\.\.\(ozellikler \? \{ ozellikler \} : \{\}\), \.\.\.\(kimlik \? \{ kimlik \} : \{\}\), \.\.\.\(profil \? \{ profil \} : \{\}\), \.\.\.\(stok \? \{ stok \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
   const server = read("src/server/asilpos/paket-servis.ts");
   assert.match(server, /return \{ sube: branchId, surum: giden\.surum, anahtarlar: giden\.anahtarlar, otomatik \};/);
   // `otomatik` özete girmez: özet yalnız değerlerden

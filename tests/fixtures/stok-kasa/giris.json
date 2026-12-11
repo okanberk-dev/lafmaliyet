@@ -1,0 +1,86 @@
+{
+ "tuzla": {
+  "durum": 200,
+  "onbellek": "no-store",
+  "retryAfter": null,
+  "metin": "{\"ok\":true,\"kayit\":1,\"tekrar\":false}"
+ },
+ "tuzla: yinelenen": {
+  "durum": 200,
+  "onbellek": "no-store",
+  "retryAfter": null,
+  "metin": "{\"ok\":true,\"kayit\":1,\"tekrar\":true}"
+ },
+ "tuzla: başka şube (sorgu)": {
+  "durum": 409,
+  "onbellek": "no-store",
+  "retryAfter": null,
+  "metin": "{\"error\":\"wrong_branch\",\"sube\":\"marina\",\"expected\":\"tuzla\"}"
+ },
+ "tuzla: başka şube (gövde)": {
+  "durum": 409,
+  "onbellek": "no-store",
+  "retryAfter": null,
+  "metin": "{\"error\":\"wrong_branch\",\"sube\":\"marina\",\"expected\":\"tuzla\"}"
+ },
+ "tuzla: eski gün": {
+  "durum": 400,
+  "onbellek": "no-store",
+  "retryAfter": null,
+  "metin": "{\"error\":\"invalid\",\"field\":\"gun\"}"
+ },
+ "tuzla: bozuk gövde": {
+  "durum": 400,
+  "onbellek": "no-store",
+  "retryAfter": null,
+  "metin": "{\"error\":\"invalid\",\"field\":\"govde\"}"
+ },
+ "tuzla: imzasız": {
+  "durum": 401,
+  "onbellek": "no-store",
+  "retryAfter": null,
+  "metin": "{\"error\":\"unauthorized\"}"
+ },
+ "marina": {
+  "durum": 200,
+  "onbellek": "no-store",
+  "retryAfter": null,
+  "metin": "{\"ok\":true,\"kayit\":1,\"tekrar\":false}"
+ },
+ "marina: yinelenen": {
+  "durum": 200,
+  "onbellek": "no-store",
+  "retryAfter": null,
+  "metin": "{\"ok\":true,\"kayit\":1,\"tekrar\":true}"
+ },
+ "marina: başka şube (sorgu)": {
+  "durum": 409,
+  "onbellek": "no-store",
+  "retryAfter": null,
+  "metin": "{\"error\":\"wrong_branch\",\"sube\":\"tuzla\",\"expected\":\"marina\"}"
+ },
+ "marina: başka şube (gövde)": {
+  "durum": 409,
+  "onbellek": "no-store",
+  "retryAfter": null,
+  "metin": "{\"error\":\"wrong_branch\",\"sube\":\"tuzla\",\"expected\":\"marina\"}"
+ },
+ "marina: eski gün": {
+  "durum": 400,
+  "onbellek": "no-store",
+  "retryAfter": null,
+  "metin": "{\"error\":\"invalid\",\"field\":\"gun\"}"
+ },
+ "marina: bozuk gövde": {
+  "durum": 400,
+  "onbellek": "no-store",
+  "retryAfter": null,
+  "metin": "{\"error\":\"invalid\",\"field\":\"govde\"}"
+ },
+ "marina: imzasız": {
+  "durum": 401,
+  "onbellek": "no-store",
+  "retryAfter": null,
+  "metin": "{\"error\":\"unauthorized\"}"
+ }
+}

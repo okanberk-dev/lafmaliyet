@@ -194,7 +194,7 @@ test("uçlar: kasanın son çekimi 200'den sonra (after); bağlantı yanıtına 
   const baglanti = read("src/app/api/panel/pos/baglanti/route.ts");
   assert.match(baglanti, /const modpos = await baglantiModpos\(db, branchId\);/);
   assert.ok(baglanti.indexOf("const branchId = caller.branchId;") < baglanti.indexOf("baglantiModpos(db, branchId)"), "imzadaki kasanın şubesi");
-  assert.match(baglanti, /\.\.\.\(modpos \? \{ modpos \} : \{\}\), \.\.\.\(ozellikler \? \{ ozellikler \} : \{\}\), \.\.\.\(kimlik \? \{ kimlik \} : \{\}\), \.\.\.\(profil \? \{ profil \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
+  assert.match(baglanti, /\.\.\.\(modpos \? \{ modpos \} : \{\}\), \.\.\.\(ozellikler \? \{ ozellikler \} : \{\}\), \.\.\.\(kimlik \? \{ kimlik \} : \{\}\), \.\.\.\(profil \? \{ profil \} : \{\}\), \.\.\.\(stok \? \{ stok \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
   // Özet dosyası işareti bilmez
   assert.doesNotMatch(read("src/lib/asilpos/baglanti-dagitim.ts"), /modpos|isaret/i);
   // Okunamazsa alan gitmez: hata yutulur

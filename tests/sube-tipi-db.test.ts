@@ -327,13 +327,14 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
       });
       assert.deepEqual(n.kimlik, { isletme: "Madame Coco Kenya", adres: "Westlands, Nairobi", fisUst: "Madame Coco\nNairobi" });
       assert.ok(!JSON.stringify(n).includes("Coco Ltd") && !JSON.stringify(n).includes("franchise"), "sahiplik kasaya gitmez");
-      // Bağlantı sorusu: aynı profil, en sonda
+      // Bağlantı sorusu: aynı profil, en sonda (mağaza stoğu açık şubede ardından yalnız `stok`, KP-46b)
       await db.transaction((tx) => settingsDb.putBranchSetting(tx, ASILPOS_GROUP, "nairobi", { secret: KEY_N }, "test"));
       keys.forgetPosKeys();
       const nb = await ask(KEY_N, "nairobi");
       assert.equal(nb.status, 200, nb.text);
       assert.deepEqual(nb.body.profil, n.profil);
-      assert.equal(Object.keys(nb.body).at(-1), "profil");
+      assert.deepEqual(Object.keys(nb.body).slice(-2), ["profil", "stok"]);
+      assert.deepEqual(nb.body.stok, { isaret: "0", v: 1 });
       assert.deepEqual(nb.body.ozellikler, { garson: false }, "bugünkü ozellikler nesnesi aynen");
     });
 

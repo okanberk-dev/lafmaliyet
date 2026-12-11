@@ -7,6 +7,7 @@ import { checkAsilposRequest, wrongBranchBody } from "@/lib/asilpos/request";
 import { parsePosStokGiris, posDayAccepted, POS_STOK_GIRIS_MAX_BYTES, POS_STOK_GIRIS_RATE, POS_STOK_GIRIS_RETRY_AFTER_S } from "@/lib/asilpos/stok-girisi";
 import { businessDate } from "@/lib/cash-report";
 import { addDays } from "@/lib/reminders";
+import { isTuruOf } from "@/lib/sube-tipi";
 import { entryUnits, STOCK_ENTRY_LABEL } from "@/lib/stok-defteri/mal-girisi";
 import { logActivity } from "@/server/actions/log";
 import { createLimiter } from "@/server/auth/rate-limit";
@@ -23,8 +24,20 @@ import type { EndpointResult } from "./ingest";
 export const stokGirisLimiter = createLimiter(POS_STOK_GIRIS_RATE);
 
 /**
+ * "Mağaza şubesinde hammadde mal girişi yok: stok belgesi kullanılır" (KP-46b; sözleşme docs/MAGAZA-STOK-SOZLESME.md › Uçlar).
+ * İki uç da perakende şubenin imzasıyla, şube denetiminden hemen sonra 409 `{ error: "perakende_sube" }` döner (kararlı kod;
+ * kasa kendi metnini gösterir). Kafe şubesinde yanıt ve davranış bugünkü gibi (tests/stok-kasa-sabit-db.test.ts). Karar
+ * şubenin iş türünden (`branches` satırı; mağaza stok tablosu okunmaz)
+ */
+async function perakendeSube(db: DB, branchId: string): Promise<boolean> {
+  const [b] = await db.select({ businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+  return isTuruOf(b?.businessType) === "perakende";
+}
+
+/**
  * GET /api/panel/pos/stok/malzemeler: şubenin seçebileceği etkin malzemeler `{ version, now, items: [{ id, name, category,
- * units: [{ unit, factor }] }], faturali }` (fiyat ve tutar yok; `faturali`: şubeye son 62 günde fatura geldi). Anahtar yok 503, imza 401, şube anahtarınki değilse 409
+ * units: [{ unit, factor }] }], faturali }` (fiyat ve tutar yok; `faturali`: şubeye son 62 günde fatura geldi). Anahtar yok 503, imza 401, şube anahtarınki değilse 409,
+ * mağaza (perakende) şubesinde 409 `perakende_sube`
  */
 export async function servePosStockIngredients(
   db: DB,
@@ -36,6 +49,7 @@ export async function servePosStockIngredients(
   if (input.branchId === null) return { status: 401, body: { error: "unauthorized" } };
   const wrong = wrongBranchBody(input.url, input.branchId);
   if (wrong) return { status: 409, body: wrong };
+  if (await perakendeSube(db, input.branchId)) return { status: 409, body: { error: "perakende_sube" } };
   const rows = await db
     .select({ id: s.ingredients.id, name: s.ingredients.name, category: s.ingredients.category, unit: s.ingredients.unit, countUnit: s.ingredients.countUnit })
     .from(s.ingredients)
@@ -55,7 +69,7 @@ export interface StokGirisResult extends EndpointResult {
 
 /**
  * POST /api/panel/pos/stok/giris: denetim sırası anahtar yok 503, gövde 16 KB'tan büyük 413, imza 401, sorgudaki şube
- * anahtarınki değilse 409, şube başına dakikada 12'den çok 429 + Retry-After, gövde sözleşmeye uymazsa 400 `{ error:
+ * anahtarınki değilse 409, mağaza (perakende) şubesinde 409 `perakende_sube`, şube başına dakikada 12'den çok 429 + Retry-After, gövde sözleşmeye uymazsa 400 `{ error:
  * "invalid", field }`, gövdedeki şube anahtarınki değilse 409, gün iş günü ya da dünkü değilse 400 `field: "gun"`, açık
  * dönemden önce / bilinmeyen malzeme / birim tutmuyorsa 400 (alanıyla). Kabul: 200 `{ ok: true, kayit, tekrar }`; aynı
  * `anahtar`ın tekrarı `tekrar: true` ve ikinci kayıt yok. İşlem geçmişine "Mal girişi" satırı (kasa · kişi)
@@ -79,6 +93,8 @@ export async function receivePosStockEntry(
   const branchId = input.branchId;
   const wrong = wrongBranchBody(input.url, branchId);
   if (wrong) return fail(409, wrong, branchId);
+  const db = deps.db ?? getDb();
+  if (await perakendeSube(db, branchId)) return fail(409, { error: "perakende_sube" }, branchId);
   if (!(deps.limiter ?? stokGirisLimiter).hit(branchId, now.getTime())) return fail(429, { error: "rate_limited" }, branchId, { "Retry-After": String(POS_STOK_GIRIS_RETRY_AFTER_S) });
   const parsed = parsePosStokGiris(input.body, branchId);
   if (!parsed.ok) {
@@ -86,7 +102,6 @@ export async function receivePosStockEntry(
     return fail(400, { error: "invalid", field: parsed.field }, branchId);
   }
   const d = parsed.data;
-  const db = deps.db ?? getDb();
   const clientKey = `kasa:${branchId}:${d.anahtar}`;
   // Tekrar her denetimden önce: dünkü isteğin bugünkü yeniden denemesi de "tekrar" alır, gün kuralına takılmaz
   if (await stockEntryRepeated(db, clientKey)) return { status: 200, body: { ok: true, kayit: d.kalemler.length, tekrar: true }, headers: {}, branchId };
