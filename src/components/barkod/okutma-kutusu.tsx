@@ -4,8 +4,9 @@ import { Keyboard, KeyboardOff, ScanBarcode } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { fieldControl } from "@/components/ui/form";
-import { GEC_SONEK_MS, tekSeferdeMetinMi } from "@/lib/barkod/algilayici";
+import { metinSonekiMi, tekSeferdeMetinMi } from "@/lib/barkod/algilayici";
 import { barkodMetinleri } from "@/lib/barkod/metin";
+import { odakGeriAlinsinMi, type OdakHedefi, type SonGiris } from "@/lib/barkod/odak";
 import { OkutmaIsleyici, type Okutma, type OkutmaHatasi } from "@/lib/barkod/okutma";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -17,12 +18,16 @@ import { kutuyuBosalt } from "./kutu-deger";
  * Okutma kutusu (KP-47a; docs/BARKOD.md › Okutma kutusu): DataWedge'in dize biçimi (metin odaktaki kutuya tek seferde,
  * IME ile girer; tuş olayı yoktur) ve elle yazma için. Tek seferde gelen en az 6 karakterlik metin kutuya yazılmadan
  * okutma sayılır; ardından gelen Enter ya da Tab (DataWedge'in son eki) yutulur. Elle yazılıp Enter'a basılan kod da
- * okutma sayılır (elle giriş yedeği; EAN/UPC'nin sağlaması yine denetlenir). Klavye gibi okuyucunun tuş patlamasını sayfa
- * kancası (useBarkodOkuyucu) yakalar; ikisi aynı ekranda birlikte kullanılır.
+ * okutma sayılır (elle giriş yedeği; EAN/UPC'nin sağlaması yine denetlenir). Kutuda elle yarım yazılmış metin varken gelen
+ * okutma o metne eklenmez: metin kalır, okutma ayrı sayılır, son eki ikinci okutma çıkarmaz. Klavye kipinde (ekran klavyesi
+ * açık) yalnız 8, 12 ya da 13 haneli sayı tek seferde gelirse okutma sayılır (ekran klavyesinin sözcük önerisi okutma
+ * değildir). Klavye gibi okuyucunun tuş patlamasını sayfa kancası (useBarkodOkuyucu) yakalar; ikisi aynı ekranda birlikte
+ * kullanılır.
  *
  * Varsayılan olarak ekran klavyesi açılmaz (inputmode="none"): el terminalinde okutma için klavye ekranı kapatmasın.
- * Yandaki düğme klavyeyi açar (elle yazmak için) ve kapatır. Kutu odakta tutulur: odak boşluğa ya da bir düğmeye geçerse
- * geri gelir (pencere içindeki düğme ve başka yazı kutusu hariç). Yükseklik 48 px, düğme 44 px; metinler şubenin dilinde.
+ * Yandaki düğme klavyeyi açar (elle yazmak için) ve kapatır. Kutu odakta tutulur: odak boşluğa düşerse ya da dokunarak
+ * bir düğmeye geçerse geri gelir (src/lib/barkod/odak.ts); klavyeyle (Tab) geçilen öğeden geri alınmaz, kutudan Tab ile
+ * çıkılır. Yükseklik 48 px, düğme 44 px; metinler şubenin dilinde. Kanca kutuyu `data-barkod-kutusu` işaretiyle tanır.
  */
 
 export interface OkutmaKutusuProps {
@@ -47,11 +52,14 @@ export interface OkutmaKutusuProps {
   className?: string;
 }
 
-/** Odak bu öğeye geçtiyse kutu odağı geri alır: boşluk ya da pencere dışındaki düğme ve bağlantı */
-function odakGeriAlinir(a: Element | null): boolean {
-  if (!a || a === document.body || a === document.documentElement) return true;
-  if (a instanceof HTMLButtonElement || a instanceof HTMLAnchorElement) return !a.closest("dialog,[role=dialog],[role=alertdialog]");
-  return false;
+/** Odağın geçtiği öğenin türü (odakGeriAlinsinMi için) */
+function odakHedefi(a: Element | null, kendi: Element | null): OdakHedefi {
+  if (!a || a === document.body || a === document.documentElement) return "bos";
+  if (a === kendi) return "kendi-dugmesi";
+  if (a instanceof HTMLButtonElement || a instanceof HTMLAnchorElement) {
+    return a.closest("dialog,[role=dialog],[role=alertdialog]") ? "pencerede" : "dugme";
+  }
+  return "diger";
 }
 
 export function OkutmaKutusu({
@@ -70,6 +78,7 @@ export function OkutmaKutusu({
 }: OkutmaKutusuProps) {
   const m = barkodMetinleri(dil);
   const kutu = useRef<HTMLInputElement>(null);
+  const dugme = useRef<HTMLButtonElement>(null);
   const [elle, setElle] = useState(false);
   const geriCagir = useRef({ onOkut, onHata, ses, titresim, tekrarSustur, elle, odakta, disabled });
   useEffect(() => {
@@ -83,7 +92,9 @@ export function OkutmaKutusu({
     /** Son tek seferlik metin okutmasının zamanı: ardından gelen Enter/Tab son ektir */
     let sonMetin: number | null = null;
     /** İptal edilemeyen beforeinput: metin düştükten sonra input olayında geri alınır */
-    let bekleyen: { onceki: string; data: string } | null = null;
+    let bekleyen: { onceki: string; bas: number | null; son: number | null; data: string } | null = null;
+    /** Son kullanıcı girdisi: odak işaretçiyle mi klavyeyle mi kaçtı */
+    let sonGiris: SonGiris = null;
 
     const isle = (ham: string, kaynak: "metin" | "elle", zaman: number) => {
       const s = geriCagir.current;
@@ -92,14 +103,16 @@ export function OkutmaKutusu({
     };
 
     const once = (e: InputEvent) => {
-      if (geriCagir.current.elle || !tekSeferdeMetinMi(e.inputType, e.data)) return;
+      // Klavye kipinde (ekran klavyesi açık) yalnız barkoda benzeyen sayı: sözcük önerisi okutma değildir
+      if (!tekSeferdeMetinMi(e.inputType, e.data, { siki: geriCagir.current.elle })) return;
       const data = e.data ?? "";
       sonMetin = e.timeStamp;
       if (e.cancelable) {
+        // Kutuda elle yarım yazılmış metin varsa yerinde kalır; okutma ona eklenmez
         e.preventDefault();
         isle(data, "metin", e.timeStamp);
       } else {
-        bekleyen = { onceki: el.value, data };
+        bekleyen = { onceki: el.value, bas: el.selectionStart, son: el.selectionEnd, data };
       }
     };
     const sonra = (e: Event) => {
@@ -110,16 +123,17 @@ export function OkutmaKutusu({
         const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
         if (proto) proto.call(el, b.onceki);
         el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+        if (b.bas !== null && b.son !== null) el.setSelectionRange(b.bas, b.son);
       }
       isle(b.data, "metin", e.timeStamp);
     };
     const tus = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
       if (e.key !== "Enter" && e.key !== "Tab") return;
-      const gec = sonMetin !== null && e.timeStamp - sonMetin <= GEC_SONEK_MS && !el.value.trim();
+      const gec = metinSonekiMi(sonMetin, e.timeStamp);
       sonMetin = null;
       if (gec) {
-        // DataWedge'in son eki: okutma zaten sayıldı
+        // DataWedge'in son eki: okutma zaten sayıldı; kutuda elle yazılmış metin varsa o da kalır (ikinci okutma yok)
         e.preventDefault();
         return;
       }
@@ -133,20 +147,32 @@ export function OkutmaKutusu({
     const odakKacti = () => {
       const s = geriCagir.current;
       if (!s.odakta || s.disabled) return;
+      const giris = sonGiris;
       setTimeout(() => {
-        if (el.isConnected && document.visibilityState === "visible" && odakGeriAlinir(document.activeElement)) el.focus({ preventScroll: true });
+        if (!el.isConnected || document.visibilityState !== "visible" || !document.hasFocus()) return;
+        if (odakGeriAlinsinMi(odakHedefi(document.activeElement, dugme.current), giris)) el.focus({ preventScroll: true });
       }, 0);
+    };
+    const isaretci = () => {
+      sonGiris = "isaretci";
+    };
+    const klavye = () => {
+      sonGiris = "klavye";
     };
 
     el.addEventListener("beforeinput", once);
     el.addEventListener("input", sonra);
     el.addEventListener("keydown", tus);
     el.addEventListener("blur", odakKacti);
+    window.addEventListener("pointerdown", isaretci, { capture: true });
+    window.addEventListener("keydown", klavye, { capture: true });
     return () => {
       el.removeEventListener("beforeinput", once);
       el.removeEventListener("input", sonra);
       el.removeEventListener("keydown", tus);
       el.removeEventListener("blur", odakKacti);
+      window.removeEventListener("pointerdown", isaretci, { capture: true });
+      window.removeEventListener("keydown", klavye, { capture: true });
     };
   }, []);
 
@@ -178,12 +204,14 @@ export function OkutmaKutusu({
         autoCapitalize="off"
         spellCheck={false}
         disabled={disabled}
+        data-barkod-kutusu=""
         aria-label={m.kutuAdi}
         placeholder={m.yerTutucu}
         className={cn(fieldControl, "h-12 pl-12 text-base", klavyesiz ? "pr-14" : "pr-4")}
       />
       {klavyesiz ? (
         <button
+          ref={dugme}
           type="button"
           onClick={klavyeDegistir}
           disabled={disabled}
