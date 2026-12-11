@@ -911,6 +911,13 @@
       "when": 1796969259600,
       "tag": "0129_perakende_katalogu",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1797003353405,
+      "tag": "0130_magaza_stok_belgesi",
+      "breakpoints": true
     }
   ]
 }
