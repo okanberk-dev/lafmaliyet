@@ -109,8 +109,8 @@ dönüşte geri gidebildiği için seçilmedi. Şubenin işareti en büyük sür
   toplamı yine de bigint okunur.
 - Geri alma: geri alınan olay bu belgede olmalı, bir kez geri alınır, adet onun eksisi olmalı; geri alma geri alınmaz. Elle
   düzeltme (`adetDuzelt`) geri alma ve yeni adetli olayı birlikte yazar ya da hiçbirini.
-- Olayın anı `zaman + (varış − gönderim)`, varıştan sonraya ve **belgenin açılışından önceye** düşmez (sözleşme › Saat yalnız üst
-  sınırı yazar; alt sınır KP-46a'nın kararı). Saati kuyruktayken düzelen cihazın eski olayı (yanlış saatle kuyruğa girdi, doğru
+- Olayın anı `zaman + (varış − gönderim)`, varıştan sonraya ve **belgenin açılışından önceye** düşmez (sözleşme › Saat ve
+  sıra; dosyadan yüklenen açılış sayımı, KP-48c, bu sınıra bağlı değil: yükleme yolu alt sınırı uygulamamalı). Saati kuyruktayken düzelen cihazın eski olayı (yanlış saatle kuyruğa girdi, doğru
   saatle gönderildi) yoksa yıllar geriye gider, t*'ı belgeden önceye çeker ve kasa beklenen(t*)'ı o anda hesaplardı (fark sayılanın
   tamamı çıkardı). Açılışa çekilen olay işlem geçmişine düşer ("Okutmanın anı belgeden önceydi"); cihazın saati
   `istemci_zamani`'nda saklanır.
