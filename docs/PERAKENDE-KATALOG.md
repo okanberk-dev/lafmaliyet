@@ -53,7 +53,8 @@ reddedilir ("Barkodda görünmeyen bir karakter var (kopyalanan metinde olur): k
 aynı görünen iki barkodu ayrı sayardı. Saklanan hâl kasanınkiyle aynı kalır (kasa bu değerleri hiç almaz); kasanın
 normalleştirmesi değişmedi. Ad, nitelik ve kategoride yalnız denetim karakteri reddedilir. Arama ve barkodla bulma metni
 görünmeyen karakterlerden ayıklanır; sayfa numarası ve ürün kimliği sınır dışıysa (sonsuz, kesirli, çok büyük) ham veritabanı
-hatası yerine varsayılan sayfa ya da "Ürün bu şubenin kataloğunda yok" döner.
+hatası yerine varsayılan sayfa ya da "Ürün bu şubenin kataloğunda yok" döner; denetim karakterli şube kimliği "Şube
+bulunamadı" alır.
 
 Dizinler: `(branch_id, barkod)` ve `(branch_id, sku)` tekil (boş olanlar hariç, arşivdekiler dahil); `(branch_id, grup_kodu)`
 ve kategori öneki araması için `(branch_id, kategori_yolu text_pattern_ops)`. Veritabanı kısıtları uygulamanın kurallarını

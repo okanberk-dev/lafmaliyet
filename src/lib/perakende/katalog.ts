@@ -93,7 +93,7 @@ export function metinYaz(s: string | null | undefined): string {
 
 /**
  * Görünmeyen karakterler: denetim (Unicode Cc: NUL, sekme dışı denetimler) ve biçim karakterleri (Cf: sıfır genişlikli boşluk,
- * yumuşak tire, yön işaretleri). Excel'den ya da web'den kopyalanan metinde olur; koda karışırsa aynı görünen iki barkod ya da
+ * yumuşak tire, yön işaretleri). Tablodan ya da web sayfasından kopyalanan metinde olur; koda karışırsa aynı görünen iki barkod ya da
  * stok kodu ayrı sayılırdı, veritabanı da NUL'u almaz
  */
 const GORUNMEZ = /[\p{Cc}\p{Cf}]/u;

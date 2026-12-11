@@ -11,6 +11,7 @@ import {
   aramaMetni,
   barkodUyarisi,
   barkodYaz,
+  denetimKarakteriVar,
   KATEGORI_AYRACI,
   kategoriYoluCoz,
   kategoriYoluHatasi,
@@ -189,6 +190,8 @@ async function subeKilitle(tx: Tx, subeId: string): Promise<KatalogSubesi> {
 async function kapi(db: Exec, kisi: KatalogKisisi, subeId: string, yazim: boolean): Promise<KatalogSubesi> {
   if (!can(kisi.role, "katalog.yonet")) throw new UserError(KATALOG_YETKI_YOK);
   if (!subeId || subeId === ALL_BRANCHES) throw new UserError(KATALOG_TUMU);
+  // İstemciden gelen kimlik: metin değilse ya da denetim karakteri (NUL) taşıyorsa şube yoktur (veritabanına gitmez)
+  if (typeof subeId !== "string" || denetimKarakteriVar(subeId)) throw new UserError("Şube bulunamadı");
   const sube = await subeOku(db, subeId);
   if (!sube) throw new UserError("Şube bulunamadı");
   if (!isAdmin(kisi.role) && kisi.branchId !== sube.id) {

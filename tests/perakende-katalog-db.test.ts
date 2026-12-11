@@ -432,6 +432,9 @@ describe("perakende kataloğu, veritabanında", { skip: !SERVER_URL && "PERAKEND
     assert.equal((await k.katalogListele(kisi.ana, "nairobi", { sayfaBoyu: Infinity })).sayfaBoyu, k.SAYFA_BOYU);
     const uzak = await k.katalogListele(kisi.ana, "nairobi", { sayfa: 1e300 });
     assert.deepEqual([uzak.sayfa, uzak.urunler.length], [k.SAYFA_EN_COK, 0]);
+    // Şube kimliğinde NUL: şube yoktur (ham veritabanı hatası değil)
+    await red(k.katalogListele(kisi.ana, "nairobi\u0000"), "Şube bulunamadı");
+    await red(k.urunOlustur(kisi.ana, "\u0000", { ad: "Towel", fiyat: 100_00 }), "Şube bulunamadı");
     // Kimlik: kesirli, sonsuz, NaN ya da integer sütuna sığmayan ürün yoktur
     for (const id of [NaN, Infinity, 1.5, 0, -3, 2 ** 40]) {
       assert.equal(await k.urunGetir(kisi.ana, "nairobi", id), null, String(id));
