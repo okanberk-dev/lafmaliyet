@@ -215,6 +215,13 @@ docs/PARA-BICIMI.md. Testler `tests/para-bicimi.test.ts`, `tests/para-bicimi-db.
 kullanılmıyor" düğmeleri, yabancı şubede banka POS kartı, WhatsApp numarası alanı, komut paletinin kayıt araması) kapandı.
 PR açılacak; #437 birleşince hedefi main olur. Göç yok. Ülkeye göre bordro sonraki iş (YAPILACAKLAR).
 
+**KP-20 perakende kataloğu (11 Ara):** panelde dal `perakende-katalog` (main'in ucundan; sürüm artmadı, ekran yok; göç 0129
+yalnız ekleme; itilmedi, PR yok). Şubeye bağlı ayrı tablo `perakende_urunler`, saf kurallar `src/lib/perakende/katalog.ts`,
+veri katmanı `src/server/perakende/katalog.ts`, yetenek `katalog.yonet` (yönetici, müdür; alış maliyeti yalnız yönetici);
+kataloğu olan şubenin ülkesi, para birimi ve iş türü değişmez. Kafenin ürün listesi, menü ucu, bağlantı yanıtı ve profil
+kilidi altın testle sabit (`tests/perakende-katalog-sabit-db.test.ts`; dosyalar taban dalda üretildi). Barkod sağlama
+yardımcısı KP-47a birleşince onunkiyle birleştirilecek. Sıradaki: KP-20b, KP-21, KP-22, KP-23; docs/PERAKENDE-KATALOG.md.
+
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
 kasadan çıkan olarak girme ("Teslim ekle", Kime: Başka, bahşiş), kart slibi o kadar fazla ve nakit o kadar eksikse (ya da

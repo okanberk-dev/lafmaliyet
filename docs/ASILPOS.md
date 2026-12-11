@@ -2078,6 +2078,10 @@ Nesne: `{ v: 1, ulke, isTuru, sektor?, paraBirimi, yerel, kesir, dil, vergi?, oz
 vergi kullanan ülkede (Kenya: B %16, C %0, A muaf; varsayılan B); `ozellikler` şubede açık kimliklerdir. Profil gün
 sonu özetine ve günlük satırına girmez. Kimlik (`kimlik`) profilli şubede kurulum ve bağlama yanıtında da gider.
 
+**Perakende ürünleri** (KP-20): mağaza şubesinin ürünleri panelde ayrı katalogdadır
+([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)); kasaya bugün hiçbir yanıtla gitmez, menü ucuna KP-22 ekler (alanların kasadaki
+karşılığı o belgenin §7'sinde). Kataloğunda ürün olan şubenin ülkesi, para birimi ve iş türü değişmez.
+
 ## Kasa açılışı (28 Kasım 2026)
 
 Sahibin isteği ([planlar/istek-28-kasim.md](planlar/istek-28-kasim.md) › C; tasarım
