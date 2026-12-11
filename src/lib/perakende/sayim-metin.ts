@@ -1,0 +1,337 @@
+/**
+ * Mağaza sayımı ekranlarının metinleri, şubenin diline göre (KP-48a; mağaza ekranları şubenin `dil`iyle konuşur, okuyucu
+ * katmanının deseni src/lib/barkod/metin.ts). Ekran okuyucusunun okuduğu ad dahil her metin iki dilde; tanınmayan dil
+ * Türkçe. Başlıklarda sonda nokta yok.
+ *
+ * Saf: DOM'a ve Next'e bağlı değil.
+ */
+
+import type { BelgeDurumu } from "./stok-belgesi";
+import type { SubeDili } from "../sube-tipi";
+
+export interface SayimMetinleri {
+  baslik: string;
+  listeAciklama: string;
+  belgeAdi: (id: number) => string;
+  sayimAc: string;
+  sayimaDevam: string;
+  bos: string;
+  bosAciklama: string;
+  tam: string;
+  bolum: string;
+  acilis: string;
+  acan: (ad: string) => string;
+  acildi: string;
+  sayilanUrun: (n: number) => string;
+  durum: Record<BelgeDurumu, string>;
+  sayimlar: string;
+  tumuSecili: string;
+  kafeSubesi: string;
+  stokKapali: string;
+  belgeYok: string;
+  // Sayım aç
+  kapsamSoru: string;
+  tamAciklama: string;
+  bolumAciklama: string;
+  kategoriler: string;
+  kategoriYok: string;
+  urunSayisi: (n: number) => string;
+  acilisAciklama: string;
+  ac: string;
+  aciliyor: string;
+  kategoriSecin: string;
+  acmaHatasi: Record<string, string>;
+  // Sayım ekranı
+  okutmayaKapali: string;
+  gecGelen: string;
+  bolumEtiket: string;
+  bolumYerTutucu: string;
+  farkliUrun: string;
+  adet: string;
+  kapsamUrun: (n: number) => string;
+  sonOkutmalar: string;
+  bosOkutma: string;
+  bilinmeyen: string;
+  bilinmeyenAciklama: string;
+  toplam: (n: number) => string;
+  geriAlindi: string;
+  geriAlma: string;
+  sonuGeriAl: string;
+  adetDuzelt: string;
+  adetDuzeltBaslik: (ad: string) => string;
+  yeniAdet: string;
+  adetSifirNotu: string;
+  kaydet: string;
+  vazgec: string;
+  adetGecersiz: string;
+  kesirli: (ad: string) => string;
+  sayildi: (ad: string) => string;
+  bekleyen: (n: number) => string;
+  hepsiGitti: string;
+  cevrimdisi: string;
+  gonderilemedi: (neden: string) => string;
+  yenidenDenenecek: string;
+  oturumKapandi: string;
+  simdiGonder: string;
+  gonderiliyor: string;
+  bekliyor: string;
+  reddedilenler: string;
+  listedenKaldir: string;
+  redNedeni: Record<string, string>;
+  redBilinmeyen: string;
+  sunucuHatasi: string;
+  sayilanlar: string;
+  dahaFazla: (n: number) => string;
+  sozlukYukleniyor: string;
+  sozlukYok: string;
+  yukleniyor: string;
+  okuyucuKapali: string;
+}
+
+export const SAYIM_METINLERI: Readonly<Record<SubeDili, SayimMetinleri>> = {
+  tr: {
+    baslik: "Sayım",
+    listeAciklama: "Barkod okutarak sayın; internet kesilse de okutmalar telefonda bekler, bağlantı gelince gönderilir.",
+    belgeAdi: (id) => `Sayım #${id}`,
+    sayimAc: "Sayım aç",
+    sayimaDevam: "Sayıma devam",
+    bos: "Henüz sayım yok",
+    bosAciklama: "Tam sayım bütün mağazayı, bölüm sayımı seçtiğiniz kategorileri sayar.",
+    tam: "Tam sayım",
+    bolum: "Bölüm sayımı",
+    acilis: "Açılış sayımı",
+    acan: (ad) => `Açan: ${ad}`,
+    acildi: "Açıldı",
+    sayilanUrun: (n) => `${n.toLocaleString("tr-TR")} ürün sayıldı`,
+    durum: {
+      sayiliyor: "Sayılıyor",
+      taslak: "Taslak",
+      kasada: "Kasada",
+      incelemede: "İncelemede",
+      onaylandi: "Onaylandı",
+      uygulandi: "Uygulandı",
+      iptal: "İptal edildi",
+      geri_cekildi: "Geri çekildi",
+    },
+    sayimlar: "Sayımlar",
+    tumuSecili: "Sayım tek mağazada yapılır: üstten mağazayı seçin.",
+    kafeSubesi: "Bu şube mağaza değil: sayım yalnız mağaza şubesinde barkodla yapılır.",
+    stokKapali: "Bu mağazada stok kapalı: şube ayarlarında Stok özelliğini açın.",
+    belgeYok: "Sayım bulunamadı",
+    kapsamSoru: "Neyi sayacaksınız?",
+    tamAciklama: "Mağazadaki bütün ürünler",
+    bolumAciklama: "Seçtiğiniz kategoriler ve altındakiler",
+    kategoriler: "Kategoriler",
+    kategoriYok: "Katalogda kategorisi olan ürün yok: tam sayım açın.",
+    urunSayisi: (n) => `${n.toLocaleString("tr-TR")} ürün`,
+    acilisAciklama: "Mağazanın ilk sayımı: kasanın stoğu bu sayımla kurulur.",
+    ac: "Sayımı aç",
+    aciliyor: "Açılıyor…",
+    kategoriSecin: "En az bir kategori seçin",
+    acmaHatasi: {
+      acik_sayim_var: "Bu mağazada açık bir sayım var: ona devam edin.",
+      acilis_yetki: "Açılış sayımını yalnız yönetici ve müdür açar.",
+      acilis_uygulanmis: "Bu mağazada uygulanmış bir sayım var: açılış sayımı yalnız ilk sayımdır.",
+      sube_kapali: "Kapalı şubede sayım açılmaz.",
+      genel: "Sayım açılamadı. Yeniden deneyin.",
+    },
+    okutmayaKapali: "Bu sayım okutmaya kapalı: yeni okutma yazılmaz.",
+    gecGelen: "Sayım bitirildi: yeni okutma geç gelen yazılır ve sayım yeniden kasaya gider.",
+    bolumEtiket: "Bölüm (raf, reyon)",
+    bolumYerTutucu: "Örn. Raf 3",
+    farkliUrun: "farklı ürün",
+    adet: "adet",
+    kapsamUrun: (n) => `Bölümde ${n.toLocaleString("tr-TR")} ürün`,
+    sonOkutmalar: "Son okutmalar",
+    bosOkutma: "Okutmaya başlayın: her okutma bir adet sayar.",
+    bilinmeyen: "Bilinmeyen barkod",
+    bilinmeyenAciklama: "Katalogda yok, yine de sayıldı",
+    toplam: (n) => `Toplam ${n.toLocaleString("tr-TR")}`,
+    geriAlindi: "Geri alındı",
+    geriAlma: "Geri alma",
+    sonuGeriAl: "Son okutmayı geri al",
+    adetDuzelt: "Adedi düzelt",
+    adetDuzeltBaslik: (ad) => `${ad}: adedi düzelt`,
+    yeniAdet: "Adet",
+    adetSifirNotu: "0 yazarsanız okutma geri alınır.",
+    kaydet: "Kaydet",
+    vazgec: "Vazgeç",
+    adetGecersiz: "Sıfır ya da artı tam sayı yazın",
+    kesirli: (ad) => `${ad} adetle sayılmıyor (metre ya da kilo): sayıma okutulmaz.`,
+    sayildi: (ad) => `${ad} sayıldı`,
+    bekleyen: (n) => `${n.toLocaleString("tr-TR")} okutma gönderilmeyi bekliyor`,
+    hepsiGitti: "Bütün okutmalar gönderildi",
+    cevrimdisi: "İnternet yok: okutmalar telefonda bekliyor",
+    gonderilemedi: (neden) => `Gönderilemedi: ${neden}`,
+    yenidenDenenecek: "Kendiliğinden yeniden denenecek.",
+    oturumKapandi: "Oturum kapandı: yeniden giriş yapın, okutmalar telefonda bekliyor",
+    simdiGonder: "Şimdi gönder",
+    gonderiliyor: "Gönderiliyor…",
+    bekliyor: "Bekliyor",
+    reddedilenler: "Yazılmayan okutmalar",
+    listedenKaldir: "Listeden kaldır",
+    redNedeni: {
+      adetle_sayilmiyor: "Bu ürün adetle sayılmıyor (metre ya da kilo)",
+      urun_yok: "Ürün bu mağazanın kataloğunda yok",
+      geri_alinan_yok: "Geri alınan okutma bu sayımda yok",
+      geri_alinan_tutmuyor: "Geri alma okutmanın adediyle tutmuyor",
+      zaten_geri_alindi: "Bu okutma zaten geri alındı",
+      geri_alma_geri_alinmaz: "Geri alma geri alınmaz: ürünü yeniden okutun",
+      barkod_uzun: "Barkod çok uzun",
+      toplam_cok: "Bu ürünün toplamı çok büyük",
+      belge_kapali: "Sayım kapandı (onaylandı ya da iptal edildi)",
+      kimlik_gecersiz: "Okutma okunamadı",
+      barkod_yok: "Barkod yok",
+      adet_gecersiz: "Adet geçersiz",
+      bolum_uzun: "Bölümün adı çok uzun",
+      zaman_gecersiz: "Okutmanın saati okunamadı",
+      gecersiz: "Okutma okunamadı",
+      belge_yok: "Sayım bulunamadı",
+      cok_buyuk: "Gönderim çok büyük",
+      baska_kullanici: "Okutmalar başka bir hesabın",
+      perakende_degil: "Şube mağaza değil",
+      stok_kapali: "Mağazada stok kapalı",
+      sube_kapali: "Şube kapalı",
+      yetki_yok: "Sayım yetkiniz yok",
+      oturum_yok: "Oturum kapandı",
+      sunucu: "sunucu yanıt vermedi",
+      ag: "bağlantı yok",
+    },
+    redBilinmeyen: "Yazılmadı",
+    sunucuHatasi: "sunucu yanıt vermedi",
+    sayilanlar: "Sayılan ürünler",
+    dahaFazla: (n) => `${n.toLocaleString("tr-TR")} ürün daha`,
+    sozlukYukleniyor: "Ürün listesi yükleniyor…",
+    sozlukYok: "Ürün listesi alınamadı: okutmalar yine sayılır, adlar sonra görünür.",
+    yukleniyor: "Yükleniyor…",
+    okuyucuKapali: "Bu şubede barkod okuyucu kapalı: barkodu kutuya yazıp Enter'a basın.",
+  },
+  en: {
+    baslik: "Stock count",
+    listeAciklama: "Count by scanning barcodes. If the connection drops, scans wait on the phone and send when it's back.",
+    belgeAdi: (id) => `Count #${id}`,
+    sayimAc: "Start a count",
+    sayimaDevam: "Continue counting",
+    bos: "No counts yet",
+    bosAciklama: "A full count covers the whole store; a section count covers the categories you choose.",
+    tam: "Full count",
+    bolum: "Section count",
+    acilis: "Opening count",
+    acan: (ad) => `Opened by ${ad}`,
+    acildi: "Opened",
+    sayilanUrun: (n) => `${n.toLocaleString("en-GB")} ${n === 1 ? "product" : "products"} counted`,
+    durum: {
+      sayiliyor: "Counting",
+      taslak: "Draft",
+      kasada: "At the till",
+      incelemede: "In review",
+      onaylandi: "Approved",
+      uygulandi: "Applied",
+      iptal: "Cancelled",
+      geri_cekildi: "Withdrawn",
+    },
+    sayimlar: "Stock counts",
+    tumuSecili: "Counts are done one store at a time: choose the store at the top.",
+    kafeSubesi: "This branch isn't a store: barcode counts are only for store branches.",
+    stokKapali: "Stock is turned off for this store: turn on Stock in the branch settings.",
+    belgeYok: "Count not found",
+    kapsamSoru: "What will you count?",
+    tamAciklama: "Every product in the store",
+    bolumAciklama: "The categories you choose and everything under them",
+    kategoriler: "Categories",
+    kategoriYok: "No products have a category yet: start a full count.",
+    urunSayisi: (n) => `${n.toLocaleString("en-GB")} ${n === 1 ? "product" : "products"}`,
+    acilisAciklama: "The store's first count: the till's stock is set from it.",
+    ac: "Start count",
+    aciliyor: "Starting…",
+    kategoriSecin: "Choose at least one category",
+    acmaHatasi: {
+      acik_sayim_var: "This store already has an open count: continue that one.",
+      acilis_yetki: "Only admins and managers can start an opening count.",
+      acilis_uygulanmis: "This store already has an applied count: an opening count can only be the first one.",
+      sube_kapali: "Counts can't be started in a closed branch.",
+      genel: "Couldn't start the count. Try again.",
+    },
+    okutmayaKapali: "This count is closed: new scans aren't recorded.",
+    gecGelen: "This count was finished: new scans are recorded as late and the count goes back to the till.",
+    bolumEtiket: "Section (shelf, aisle)",
+    bolumYerTutucu: "e.g. Shelf 3",
+    farkliUrun: "products",
+    adet: "units",
+    kapsamUrun: (n) => `${n.toLocaleString("en-GB")} ${n === 1 ? "product" : "products"} in this section`,
+    sonOkutmalar: "Recent scans",
+    bosOkutma: "Start scanning: each scan counts one unit.",
+    bilinmeyen: "Unknown barcode",
+    bilinmeyenAciklama: "Not in the catalogue, counted anyway",
+    toplam: (n) => `Total ${n.toLocaleString("en-GB")}`,
+    geriAlindi: "Undone",
+    geriAlma: "Undo",
+    sonuGeriAl: "Undo last scan",
+    adetDuzelt: "Change quantity",
+    adetDuzeltBaslik: (ad) => `${ad}: change quantity`,
+    yeniAdet: "Quantity",
+    adetSifirNotu: "Enter 0 to undo the scan.",
+    kaydet: "Save",
+    vazgec: "Cancel",
+    adetGecersiz: "Enter zero or a whole number",
+    kesirli: (ad) => `${ad} isn't counted in units (metres or kilos), so it can't be scanned into the count.`,
+    sayildi: (ad) => `${ad} counted`,
+    bekleyen: (n) => `${n.toLocaleString("en-GB")} ${n === 1 ? "scan" : "scans"} waiting to send`,
+    hepsiGitti: "All scans sent",
+    cevrimdisi: "Offline: scans are saved on this phone",
+    gonderilemedi: (neden) => `Couldn't send: ${neden}`,
+    yenidenDenenecek: "It will retry automatically.",
+    oturumKapandi: "You're signed out: sign in again. Your scans are saved on this phone",
+    simdiGonder: "Send now",
+    gonderiliyor: "Sending…",
+    bekliyor: "Waiting",
+    reddedilenler: "Scans that weren't recorded",
+    listedenKaldir: "Clear list",
+    redNedeni: {
+      adetle_sayilmiyor: "This product isn't counted in units (metres or kilos)",
+      urun_yok: "The product isn't in this store's catalogue",
+      geri_alinan_yok: "The scan being undone isn't in this count",
+      geri_alinan_tutmuyor: "The undo doesn't match the scan's quantity",
+      zaten_geri_alindi: "This scan was already undone",
+      geri_alma_geri_alinmaz: "An undo can't be undone: scan the product again",
+      barkod_uzun: "The barcode is too long",
+      toplam_cok: "This product's total is too large",
+      belge_kapali: "The count is closed (approved or cancelled)",
+      kimlik_gecersiz: "The scan couldn't be read",
+      barkod_yok: "No barcode",
+      adet_gecersiz: "Invalid quantity",
+      bolum_uzun: "The section name is too long",
+      zaman_gecersiz: "The scan's time couldn't be read",
+      gecersiz: "The scan couldn't be read",
+      belge_yok: "Count not found",
+      cok_buyuk: "Too many scans in one send",
+      baska_kullanici: "These scans belong to another account",
+      perakende_degil: "This branch isn't a store",
+      stok_kapali: "Stock is turned off for this store",
+      sube_kapali: "The branch is closed",
+      yetki_yok: "You don't have permission to count",
+      oturum_yok: "You're signed out",
+      sunucu: "the server didn't respond",
+      ag: "no connection",
+    },
+    redBilinmeyen: "Not recorded",
+    sunucuHatasi: "the server didn't respond",
+    sayilanlar: "Counted products",
+    dahaFazla: (n) => `${n.toLocaleString("en-GB")} more ${n === 1 ? "product" : "products"}`,
+    sozlukYukleniyor: "Loading the product list…",
+    sozlukYok: "Couldn't load the product list: scans still count and names appear later.",
+    yukleniyor: "Loading…",
+    okuyucuKapali: "The barcode scanner is off for this branch: type the barcode in the box and press Enter.",
+  },
+};
+
+/** Dilin metinleri; tanınmayan dil Türkçe */
+export function sayimMetinleri(dil: string | null | undefined): SayimMetinleri {
+  return dil === "en" ? SAYIM_METINLERI.en : SAYIM_METINLERI.tr;
+}
+
+/** Reddin şubenin dilindeki nedeni (tanınmayan kod: "Yazılmadı") */
+export function redMetni(kod: string | null | undefined, dil: string | null | undefined): string {
+  const m = sayimMetinleri(dil);
+  return (kod && m.redNedeni[kod]) || m.redBilinmeyen;
+}

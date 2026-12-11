@@ -1,0 +1,98 @@
+/**
+ * Telefonun sayım sözlüğü (KP-48a; docs/MAGAZA-STOK.md › Telefonun okutma ucu › Sözlük): sayım açılınca bir kez indirilen
+ * barkod → ürün eşlemesi. Okutma satırı sunucuyu beklemeden çizilir; eşleşmeyen barkod "bilinmeyen" görünür ve yine olay olarak
+ * gönderilir. Sözlükte stok, beklenen ve fiyat YOK (kör sayım).
+ *
+ * Bölüm sayımının kategori ağacı da burada (Sayım aç ekranı; yollar KP-20 kataloğunun kategori yollarıdır).
+ *
+ * Saf: veritabanına ve Next'e bağlı değil.
+ */
+
+import { KATEGORI_AYRACI } from "./katalog";
+import { adetleSayilir, okutmaBarkodu } from "./stok-belgesi";
+
+/** Sözlüğün satırı: [ürün kimliği, barkod (saklanan hal), ad, satış birimi, nitelik özeti, arşivde mi] */
+export type SozlukSatiri = [number, string, string, string, string, 0 | 1];
+
+export interface SozlukUrunu {
+  id: number;
+  barkod: string;
+  ad: string;
+  birim: string;
+  nitelik: string;
+  arsiv: boolean;
+  /** Adetle sayılır mı (metre, kilo değil): değilse okutma uyarı verir, sunucu da reddeder */
+  adetli: boolean;
+}
+
+/** Sözlük yanıtının gövdesi */
+export interface SozlukYaniti {
+  v: number;
+  urunler: SozlukSatiri[];
+}
+
+export class SayimSozlugu {
+  private readonly byBarkod = new Map<string, SozlukUrunu>();
+  private readonly byId = new Map<number, SozlukUrunu>();
+
+  constructor(satirlar: readonly SozlukSatiri[]) {
+    for (const [id, barkod, ad, birim, nitelik, arsiv] of satirlar) {
+      const u: SozlukUrunu = { id, barkod, ad, birim, nitelik, arsiv: arsiv === 1, adetli: adetleSayilir(birim) };
+      this.byId.set(id, u);
+      this.byBarkod.set(barkod, u);
+    }
+  }
+
+  get boyut(): number {
+    return this.byId.size;
+  }
+
+  /** Okutulan koddan ürün: sunucunun eşlemesiyle aynı normalleştirme (okutmaBarkodu) */
+  bul(kod: string | null | undefined): SozlukUrunu | null {
+    const k = okutmaBarkodu(kod);
+    return k ? (this.byBarkod.get(k) ?? null) : null;
+  }
+
+  urun(id: number | null | undefined): SozlukUrunu | null {
+    return id == null ? null : (this.byId.get(id) ?? null);
+  }
+}
+
+// ---------------------------------------------------------------- Kategori ağacı (bölüm sayımı)
+
+export interface KategoriDugumu {
+  /** Tam yol ("Bedroom > Bed Linen"): bölüm sayımının kapsamına bu gider */
+  yol: string;
+  /** Son seviyenin adı ("Bed Linen") */
+  ad: string;
+  /** 0: kök */
+  derinlik: number;
+  /** Kendisinde ve altındaki yollarda arşivlenmemiş ürün sayısı */
+  urun: number;
+}
+
+/**
+ * Katalogdaki yollardan ağaç (düz liste, ebeveyn çocuklarından önce, ada göre): ara seviyeler de seçilebilir ("Bedroom" seçilirse
+ * altındaki her yol kapsamdadır, sunucunun kategoriOnekiTutar kuralı)
+ */
+export function kategoriAgaci(yollar: readonly { yol: string; urun: number }[]): KategoriDugumu[] {
+  const dugumler = new Map<string, KategoriDugumu>();
+  for (const { yol, urun } of yollar) {
+    const seviyeler = yol.split(KATEGORI_AYRACI).map((x) => x.trim()).filter(Boolean);
+    for (let i = 0; i < seviyeler.length; i++) {
+      const y = seviyeler.slice(0, i + 1).join(KATEGORI_AYRACI);
+      const d = dugumler.get(y) ?? { yol: y, ad: seviyeler[i], derinlik: i, urun: 0 };
+      d.urun += urun;
+      dugumler.set(y, d);
+    }
+  }
+  return [...dugumler.values()].sort((a, b) => {
+    const as = a.yol.split(KATEGORI_AYRACI);
+    const bs = b.yol.split(KATEGORI_AYRACI);
+    for (let i = 0; i < Math.min(as.length, bs.length); i++) {
+      const c = as[i].localeCompare(bs[i], "tr");
+      if (c) return c;
+    }
+    return as.length - bs.length;
+  });
+}
