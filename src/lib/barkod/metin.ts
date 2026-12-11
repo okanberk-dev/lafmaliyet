@@ -36,8 +36,8 @@ export const BARKOD_METINLERI: Readonly<Record<SubeDili, BarkodMetinleri>> = {
     yerTutucu: "Scan, or type the code and press Enter",
     klavyeAc: "Type with keyboard",
     klavyeKapat: "Back to scanning",
-    saglamaHatasi: "Barcode could not be read, scan again",
-    gecersizHata: "This is not a barcode, scan again",
+    saglamaHatasi: "Couldn't read the barcode. Scan it again",
+    gecersizHata: "That isn't a barcode. Scan again",
   },
 };
 

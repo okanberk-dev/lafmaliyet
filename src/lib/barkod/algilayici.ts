@@ -8,14 +8,20 @@
  * - Dizi: ardışık iki karakter arası en çok KOPMA_MS olan karakterler. Daha uzun ara yeni dizi başlatır.
  * - Okutma: dizi en az EN_AZ_UZUNLUK karakter, ardışık karakterler arası ortalama en çok ARALIK_UST_MS, sonunda Enter ya da
  *   Tab (son ek) ya da son karakterden sonra SESSIZLIK_MS sessizlik (son eksiz okuyucu). Kod, dizinin karakterleridir.
+ * - Hızlı kuyruk: dizinin başındaki yavaş karakterler (insanın okutmadan hemen önce, KOPMA_MS'den yakın yazdıkları) koda
+ *   girmez. İlk karakterle ikincisi arası ARALIK_UST_MS'den ve geri kalanın ortalamasının ON_EK_KAT katından uzunsa ilk
+ *   karakter dizinin önekidir; kural sırayla uygulanır. Ortalama, uzunluk ve yutma kararı kuyruğa bakar; okutma kuyruğun
+ *   ilk karakterinin hâline döner, önek kutuda kalır.
  * - İnsan yazımı (≥ 80 ms aralık) ortalamayı geçemez: olay olduğu gibi geçer, kutuya düşer.
  * - Yutma: dizi YUTMA_EN_AZ karaktere ulaşıp ortalaması okuyucu hızındaysa sonraki karakterler yutulur (kutuya yazılmaz).
  *   İlk karakterler okuyucu olduğu anlaşılmadan kutuya düşmüş olabilir: okutma kesinleşince çağıran kutuyu dizinin
  *   başındaki hâline döndürür (`ilkSira`). Dizi okutma çıkmazsa (kısa kaldı, yavaşladı, başka tuş geldi) yutulan
  *   karakterler `geriYaz` ile geri verilir: insan yazımı kaybolmaz.
  * - Değiştirici tuşlar (Shift, Ctrl, Alt, Meta, AltGr, CapsLock) sayılmaz; büyük harf için Shift'le gelen karakter sayılır.
- * - IME olayları (key "Unidentified" / "Process", keyCode 229, isComposing) yok sayılır: karakter taşımazlar (Android'in
- *   ekran klavyesi ve DataWedge'in dize biçimi; dize biçimini okutma kutusu karşılar, tekSeferdeMetinMi).
+ * - IME olayları (key "Unidentified" / "Process" / "Dead", keyCode 229) yok sayılır: karakter taşımazlar (Android'in ekran
+ *   klavyesi ve DataWedge'in dize biçimi; dize biçimini okutma kutusu ve kanca karşılar, tekSeferdeMetinMi). Bileşim
+ *   sürerken (isComposing) gelen gerçek karakter tuşu (ekran klavyesiyle sözcük yazılırken okutma) zaman kuralıyla sayılır
+ *   ama yutulmaz: bileşimi bozmamak için kutuya düşer, okutma kesinleşince kutu dizinin başındaki hâline döner.
  * - Ctrl ya da Meta ile basılan tuş (kısayol), basılı tutulan tuşun tekrarı, Backspace, oklar ve öbür denetim tuşları diziyi
  *   bitirir (okutma sayılmaz).
  * - Son eksiz okutmadan sonra GEC_SONEK_MS içinde gelen tek Enter ya da Tab, geç kalmış son ektir: yutulur.
@@ -38,6 +44,12 @@ export const YUTMA_EN_AZ = 3;
 export const YUTMA_ARALIK_UST_MS = 70;
 /** Son eksiz okutmadan sonra bu süre içinde gelen Enter ya da Tab geç kalmış son ek sayılır, yutulur (ms) */
 export const GEC_SONEK_MS = 300;
+/**
+ * Dizinin başındaki karakter, ardındaki ara geri kalanın ortalamasının bu kadar katından (ve ARALIK_UST_MS'den) uzunsa
+ * önektir, koda girmez (okutmadan hemen önce elle yazılan). Bluetooth'un ilk karakterden sonraki takılmasını önek sanmamak
+ * için yüksek tutulur
+ */
+export const ON_EK_KAT = 5;
 
 export interface OkuyucuAyarlari {
   aralikUstMs: number;
@@ -47,6 +59,7 @@ export interface OkuyucuAyarlari {
   yutmaEnAz: number;
   yutmaAralikUstMs: number;
   gecSonekMs: number;
+  onEkKat: number;
 }
 
 export const OKUYUCU_AYARLARI: Readonly<OkuyucuAyarlari> = {
@@ -57,6 +70,7 @@ export const OKUYUCU_AYARLARI: Readonly<OkuyucuAyarlari> = {
   yutmaEnAz: YUTMA_EN_AZ,
   yutmaAralikUstMs: YUTMA_ARALIK_UST_MS,
   gecSonekMs: GEC_SONEK_MS,
+  onEkKat: ON_EK_KAT,
 };
 
 /** Tuş olayının algılayıcının gördüğü kadarı (KeyboardEvent'ten) */
@@ -97,13 +111,21 @@ export interface AlgilayiciKarari {
    * Okutma ile birlikte gelirse önce okutma uygulanır
    */
   geriYaz?: string;
+  /**
+   * `geriYaz`ın ilk karakterinin sıra numarası: yutulan karakterler o karakter geldiğinde odakta olan kutuya geri yazılır
+   * (o anki odağa değil; arada başka kutuya geçilmiş olabilir)
+   */
+  geriYazSira?: number;
 }
 
 const DEGISTIRICI = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "OS", "CapsLock", "NumLock", "ScrollLock", "Fn", "FnLock", "Hyper", "Super", "Symbol", "SymbolLock"]);
 
-/** Karakter taşımayan IME olayı mı (Android ekran klavyesi, DataWedge dize biçimi, bileşim) */
+/**
+ * Karakter taşımayan IME olayı mı (Android ekran klavyesi, DataWedge dize biçimi, bileşimdeki tuş: keyCode 229). Bileşim
+ * sürerken gelen ama gerçek karakter taşıyan tuş (keyCode 229 değil) IME olayı değildir: zaman kuralıyla değerlendirilir
+ */
 export function imeOlayi(g: Pick<TusGirdisi, "key" | "keyCode" | "composing">): boolean {
-  return Boolean(g.composing) || g.keyCode === 229 || g.key === "Unidentified" || g.key === "Process" || g.key === "Dead";
+  return g.keyCode === 229 || g.key === "Unidentified" || g.key === "Process" || g.key === "Dead";
 }
 
 /** Yazılabilir tek karakter mi: tek kod noktası, kısayol değil (Ctrl/Meta tek başına); AltGr (Ctrl + Alt) karakter yazar */
@@ -122,14 +144,28 @@ function sonekOf(g: TusGirdisi): Sonek | null {
   return null;
 }
 
+/** Okutmadan başka bir şey olamayacak kadar barkoda benzeyen metin: yalnız rakam, 8, 12 ya da 13 hane (EAN-8, UPC-E, UPC-A, EAN-13) */
+const BARKOD_BENZERI = /^(?:\d{8}|\d{12}|\d{13})$/;
+
 /**
- * Tek seferde gelen metin okutma mı (DataWedge dize biçimi: metin IME commitText ile tek `insertText` olarak gelir):
- * en az EN_AZ_UZUNLUK karakter, satır sonu ve denetim karakteri yok. Okutma kutusu kullanır
+ * Tek seferde gelen metin okutma mı (DataWedge dize biçimi: metin IME commitText ile tek `insertText` olarak gelir).
+ * Okutma kutusu (ekran klavyesi kapalıyken): en az EN_AZ_UZUNLUK karakter, satır sonu ve denetim karakteri yok. `siki`:
+ * elle yazmaya açık kutu (okutma kutusunun klavye kipi, sayfadaki öbür yazı kutuları; ekran klavyesi sözcük önerisini de
+ * tek seferde yazar): yalnız 8, 12 ya da 13 haneli sayı (EAN/UPC; sağlaması işleyicide denetlenir)
  */
-export function tekSeferdeMetinMi(inputType: string | null | undefined, data: string | null | undefined, enAz = EN_AZ_UZUNLUK): boolean {
+export function tekSeferdeMetinMi(inputType: string | null | undefined, data: string | null | undefined, o: { siki?: boolean } = {}): boolean {
   if (inputType !== "insertText" || !data) return false;
   const kod = data.trim();
-  return [...kod].length >= enAz && !/[\u0000-\u001f\u007f]/.test(kod);
+  if (o.siki) return BARKOD_BENZERI.test(kod);
+  return [...kod].length >= EN_AZ_UZUNLUK && !/[\u0000-\u001f\u007f]/.test(kod);
+}
+
+/**
+ * Tek seferlik metin okutmasından (dize biçimi) sonra gelen Enter ya da Tab DataWedge'in son ekidir: GEC_SONEK_MS içinde
+ * gelirse yutulur, kutuda elle yazılmış metin olsa da (o metin kalır, ikinci okutma çıkmaz, form gönderilmez)
+ */
+export function metinSonekiMi(sonMetin: number | null, zaman: number, gecSonekMs = GEC_SONEK_MS): boolean {
+  return sonMetin !== null && zaman >= sonMetin && zaman - sonMetin <= gecSonekMs;
 }
 
 interface Karakter {
@@ -140,10 +176,10 @@ interface Karakter {
   yutuldu: boolean;
 }
 
-/** Ardışık karakterler arası ortalama (ms); tek karakterde sonsuz */
-function ortalamaAralik(dizi: readonly Karakter[]): number {
-  if (dizi.length < 2) return Number.POSITIVE_INFINITY;
-  return (dizi[dizi.length - 1].t - dizi[0].t) / (dizi.length - 1);
+/** Ardışık karakterler arası ortalama (ms), `bas`tan sona; tek karakterde sonsuz */
+function ortalamaAralik(dizi: readonly Karakter[], bas = 0): number {
+  if (dizi.length - bas < 2) return Number.POSITIVE_INFINITY;
+  return (dizi[dizi.length - 1].t - dizi[bas].t) / (dizi.length - 1 - bas);
 }
 
 export class OkutmaAlgilayici {
@@ -168,34 +204,55 @@ export class OkutmaAlgilayici {
     return son ? son.t + this.ayar.sessizlikMs : null;
   }
 
-  /** Dizi şu an okutma sayılır mı (son ek ya da sessizlik gelse) */
-  private uygun(): boolean {
-    return this.dizi.length >= this.ayar.enAzUzunluk && ortalamaAralik(this.dizi) <= this.ayar.aralikUstMs;
+  /**
+   * Hızlı kuyruğun başı: dizinin başındaki yavaş karakterler (ardındaki ara ARALIK_UST_MS'den ve geri kalanın ortalamasının
+   * ON_EK_KAT katından uzun) önektir, okutmaya girmez
+   */
+  private kuyrukBasi(): number {
+    let i = 0;
+    while (this.dizi.length - i >= 3) {
+      const ara = this.dizi[i + 1].t - this.dizi[i].t;
+      if (ara > this.ayar.aralikUstMs && ara > this.ayar.onEkKat * ortalamaAralik(this.dizi, i + 1)) i++;
+      else break;
+    }
+    return i;
   }
 
-  /** Yutulmuş ve geri yazılmamış karakterleri verir, işaretlerini kaldırır */
-  private birak(): string {
-    let s = "";
-    for (const k of this.dizi) {
+  /** Dizi şu an okutma sayılır mı (son ek ya da sessizlik gelse): hızlı kuyruğu en az EN_AZ_UZUNLUK ve okuyucu hızında */
+  private uygun(): boolean {
+    const bas = this.kuyrukBasi();
+    return this.dizi.length - bas >= this.ayar.enAzUzunluk && ortalamaAralik(this.dizi, bas) <= this.ayar.aralikUstMs;
+  }
+
+  /** Yutulmuş ve geri yazılmamış karakterleri (`bitis`e kadar) verir, işaretlerini kaldırır */
+  private birak(bitis = this.dizi.length): { metin: string; sira?: number } {
+    let metin = "";
+    let sira: number | undefined;
+    for (const k of this.dizi.slice(0, bitis)) {
       if (k.yutuldu) {
-        s += k.c;
+        metin += k.c;
+        sira ??= k.sira;
         k.yutuldu = false;
       }
     }
-    return s;
+    return { metin, sira };
   }
 
-  private okutmaYap(sonek: Sonek): AlgilananOkutma {
-    const o = { kod: this.dizi.map((k) => k.c).join(""), ilkSira: this.dizi[0].sira, sonek };
+  /** Hızlı kuyruğu okutma sayar; önekte yutulmuş karakter olduysa (olmaz: önek yutma eşiğine ulaşamaz) geri yazılır */
+  private okutmaYap(sonek: Sonek): AlgilayiciKarari {
+    const bas = this.kuyrukBasi();
+    const onek = this.birak(bas);
+    const kuyruk = this.dizi.slice(bas);
+    const okutma = { kod: kuyruk.map((k) => k.c).join(""), ilkSira: kuyruk[0].sira, sonek };
     this.dizi = [];
-    return o;
+    return { yut: false, okutma, ...(onek.metin ? { geriYaz: onek.metin, geriYazSira: onek.sira } : {}) };
   }
 
   /** Diziyi okutma saymadan bitirir; yutulanlar geri yazılmak üzere döner */
-  private bitir(): string {
-    const s = this.birak();
+  private bitir(): AlgilayiciKarari {
+    const b = this.birak();
     this.dizi = [];
-    return s;
+    return b.metin ? { yut: false, geriYaz: b.metin, geriYazSira: b.sira } : { yut: false };
   }
 
   /** Bir tuş olayı (keydown) */
@@ -217,31 +274,31 @@ export class OkutmaAlgilayici {
     // Önceki dizi sessizlik denetimi gelmeden koptu (zamanlayıcı geç kaldı): önce o değerlendirilir
     let onceki: AlgilayiciKarari | null = null;
     if (son && t - son.t > this.ayar.kopmaMs) {
-      onceki = this.uygun() ? { yut: false, okutma: this.okutmaYap("yok") } : { yut: false, geriYaz: this.bitir() || undefined };
+      onceki = this.uygun() ? this.okutmaYap("yok") : this.bitir();
       if (onceki.okutma && sonek && !g.repeat) {
         // Okutmanın hemen ardından gelen son ek (sessizlikten uzun gecikmiş): yutulur
-        return { yut: true, okutma: onceki.okutma };
+        return { ...onceki, yut: true };
       }
     }
 
     if (sonek && !g.repeat) {
-      if (this.dizi.length && this.uygun()) return { ...(onceki ?? {}), yut: true, okutma: this.okutmaYap(sonek) };
-      const geri = this.bitir();
-      return birlestir(onceki, { yut: false, geriYaz: geri || undefined });
+      if (this.dizi.length && this.uygun()) return birlestir(onceki, { ...this.okutmaYap(sonek), yut: true });
+      return birlestir(onceki, this.bitir());
     }
 
     if (g.repeat || !karakterMi(g)) {
       // Kısayol, tuş tekrarı ya da denetim tuşu: dizi okutma sayılmadan biter
-      const geri = this.bitir();
-      return birlestir(onceki, { yut: false, geriYaz: geri || undefined });
+      return birlestir(onceki, this.bitir());
     }
 
     const k: Karakter = { c: g.key, t, sira: ++this.siraSayaci, yutuldu: false };
     const onceki2 = this.dizi[this.dizi.length - 1];
     this.dizi.push(k);
+    const bas = this.kuyrukBasi();
     const yutmali =
-      this.dizi.length >= this.ayar.yutmaEnAz &&
-      ortalamaAralik(this.dizi) <= this.ayar.aralikUstMs &&
+      !g.composing &&
+      this.dizi.length - bas >= this.ayar.yutmaEnAz &&
+      ortalamaAralik(this.dizi, bas) <= this.ayar.aralikUstMs &&
       onceki2 !== undefined &&
       t - onceki2.t <= this.ayar.yutmaAralikUstMs;
     if (yutmali) {
@@ -249,7 +306,7 @@ export class OkutmaAlgilayici {
       return birlestir(onceki, { yut: true, sira: k.sira });
     }
     const geri = this.birak();
-    return birlestir(onceki, { yut: false, sira: k.sira, geriYaz: geri || undefined });
+    return birlestir(onceki, { yut: false, sira: k.sira, ...(geri.metin ? { geriYaz: geri.metin, geriYazSira: geri.sira } : {}) });
   }
 
   /**
@@ -261,9 +318,9 @@ export class OkutmaAlgilayici {
     if (!son || zaman - son.t < this.ayar.sessizlikMs) return { yut: false };
     if (this.uygun()) {
       this.sonSessizOkutma = zaman;
-      return { yut: false, okutma: this.okutmaYap("yok") };
+      return temiz(this.okutmaYap("yok"));
     }
-    return temiz({ yut: false, geriYaz: this.bitir() });
+    return temiz(this.bitir());
   }
 
   /** Her şeyi unutur (dinleyici kapanırken) */
@@ -278,13 +335,20 @@ function temiz(k: AlgilayiciKarari): AlgilayiciKarari {
   const out: AlgilayiciKarari = { yut: k.yut };
   if (k.sira !== undefined) out.sira = k.sira;
   if (k.okutma) out.okutma = k.okutma;
-  if (k.geriYaz) out.geriYaz = k.geriYaz;
+  if (k.geriYaz) {
+    out.geriYaz = k.geriYaz;
+    if (k.geriYazSira !== undefined) out.geriYazSira = k.geriYazSira;
+  }
   return out;
 }
 
-/** Önceki dizinin kararı (okutma ya da geri yazma) ile bu tuşun kararını birleştirir */
+/**
+ * Önceki dizinin kararı (okutma ya da geri yazma) ile bu tuşun kararını birleştirir. İkisinden yalnız biri geri yazma
+ * taşır: önceki dizi koptuktan sonra yeni dizinin en çok bir karakteri vardır, o da yutulmamıştır
+ */
 function birlestir(onceki: AlgilayiciKarari | null, simdi: AlgilayiciKarari): AlgilayiciKarari {
   if (!onceki) return simdi;
   const geri = (onceki.geriYaz ?? "") + (simdi.geriYaz ?? "");
-  return { ...simdi, okutma: onceki.okutma ?? simdi.okutma, geriYaz: geri || undefined };
+  const geriYazSira = onceki.geriYaz ? onceki.geriYazSira : simdi.geriYazSira;
+  return { ...simdi, okutma: onceki.okutma ?? simdi.okutma, geriYaz: geri || undefined, geriYazSira: geri ? geriYazSira : undefined };
 }
