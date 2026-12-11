@@ -215,6 +215,18 @@ docs/PARA-BICIMI.md. Testler `tests/para-bicimi.test.ts`, `tests/para-bicimi-db.
 kullanılmıyor" düğmeleri, yabancı şubede banka POS kartı, WhatsApp numarası alanı, komut paletinin kayıt araması) kapandı.
 PR açılacak; #437 birleşince hedefi main olur. Göç yok. Ülkeye göre bordro sonraki iş (YAPILACAKLAR).
 
+**KP-47a barkod okuyucu katmanı (11 Ara):** dal `barkod-okuyucu` (origin/main 49f3fbb'den; itilmedi, PR yok; göç yok, sürüm
+artmadı: ekranda değişiklik yok, CI'ın sürüm uyarısı beklenir). Yalnız klavye gibi okuyucu (ZEBRA TC21 DataWedge, USB,
+Bluetooth): saf çekirdek `src/lib/barkod/` (algılayıcı: ortalama ≤ 35 ms, en az 6 karakter, Enter / Tab ya da 100 ms
+sessizlik; EAN-13/8, UPC-A/E sağlaması, Code 128 / diğer, AIM kimliği; 1500 ms susturma; `okuyucuEtkin`: yalnız perakende ve
+barkod/sayım/mal kabul açık şube), React katmanı `src/components/barkod/` (`useBarkodOkuyucu`, `OkutmaKutusu`, sesler
+`sounds.ts`'in `okut` / `okut_hata` türleri). Bugün hiçbir sayfa içe aktarmaz (`tests/barkod-kapsam.test.ts` izin listesi
+boş; KP-48 ve KP-49 kendi sayfalarını ekler). Gerçek Chromium denemesi `npm run barkod:tarayici` (22 adım, masaüstü ve
+Android öykünmesi). DataWedge kurulum ve elle deneme listesi docs/BARKOD.md. **Kamera (BarcodeDetector, çoklu doldurucu,
+CSP'ye WASM izni) KP-47b'ye kaldı**; CSP değişmedi. Plandaki "inter-character delay 20–50 ms" önerisi 35 ms eşiğiyle
+çelişiyordu: belge 20, en çok 30 ms der (50 ms'de kod insan yazımı gibi kutuya düşer, okutma kutusunda Enter'la elle okutma
+olur).
+
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
 kasadan çıkan olarak girme ("Teslim ekle", Kime: Başka, bahşiş), kart slibi o kadar fazla ve nakit o kadar eksikse (ya da
