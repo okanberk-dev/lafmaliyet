@@ -280,7 +280,7 @@ büyüyünce sayfa işlenme saatinde 100 ms'yi aşan sessizlik görüyor, zamanl
 `SESSIZLIK_PAYI_MS = 50`, zamanlayıcı son karakterin işlenmesi + 150 ms'de çalışır; kopma damgada `KOPMA_MS` 100 kaldı.
 Bedeli: son eksiz okutma 50 ms geç kesinleşir. Kalan kısıt (belgede): takılmadan sonra gecikme 50 ms'den çok büyüyüp
 işlenme aralığı 150 ms'yi bulursa kod yine bölünür. Doğrulayıcının düzeneği önce/sonra: tekrar.mjs 14/42 → 42/42,
-gecikme.mjs 29/36 → 36/36, senaryo.mjs SENARYO_SONUC. (2) Belgede sayı kutusu kısıtı "en az 6 karakterlik" oldu. Tarayıcı
+gecikme.mjs 29/36 → 36/36 (ana oturum yeniden koştu). (2) Belgede sayı kutusu kısıtı "en az 6 karakterlik" oldu. Tarayıcı
 denemesi 200 adım (yeni 88: büyüyen gecikmeyle 75/90/95 ms takılma, Enter'lı, Tab'lı, son eksiz; paysız kodda 40'ı düşer).
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
