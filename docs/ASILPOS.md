@@ -198,6 +198,9 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
   kalıcıdır, reddedilmez. Zaman kuralı: gün sonu satışının ürünü yazım anında sabitlenir; ikram ve iptal (zayi) satırı
   ise her okumada güncel kalem ve site bağıyla çözülür (`src/server/data/asilpos-ikram.ts`), satır sonradan başka kaleme
   geçerse geçmiş günün ikram ve zayi tüketimi de değişir.
+- **Başka para birimiyle çalışan şubenin satırı** (Kenya) bu adımların hiçbirinden geçmez ve ürüne bağlanmaz: kalem, site
+  ve ad yolu Türkiye'nin ürününe ve reçetesine götürür. Kasanın hizmet işareti korunur; ad hafızası o satıra uygulanmaz,
+  elle bağlama reddedilir, ikram ve stok defteri de okurken çözmez (P7; ayrıntı [SUBE.md](SUBE.md#ad-eşlemesi-ve-yabancı-şube-p7-11-aralık-2026)).
 - **Saklanan:** `pos_daily_sales` (gün, şube, POS adı, ürün, sitenin kalemi ve boyu, panelin satış kalemi, adet, ciro, Faz 2'den brüt ve ek
   işareti, hizmet; `(date, branch_id, pos_name)` benzersiz) ve `pos_day_reports` (gün ve şube başına bir satır: `z`,
   `payments`, `ikram`, `bank_pos`, Faz 2'den `off_device`, `refunds`, `iptal`, `correction`, `revision`, Faz 3'ten

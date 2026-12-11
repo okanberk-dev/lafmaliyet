@@ -15,7 +15,7 @@ import { Notice } from "@/components/ui/notice";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { kasaIc } from "@/lib/asilpos/kasa-adi";
 import { hasFeature, siteScopeVisible } from "@/lib/branch-features";
-import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, kapsamKasalari, tillBranches } from "@/lib/branches";
 import { canFilterUnassigned, defaultNewProductBranches, inBranchList, isUnassigned, menuBranchIds, productListScope, type ItemMembership } from "@/lib/menu/branches";
 import { soldWithOnline } from "@/lib/calc/insights";
 import { monthLabel, num, pct } from "@/lib/format";
@@ -105,7 +105,8 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
   const selling = tillBranches(branchList);
   // Kasada açılmış, panelde karşılığı olmayan ürünler (HER-ÜRÜN; kasa K7): düğmenin sayacı, seçimin kasaları. Ötekilerle
   // birlikte başlar, düğmeye gelince beklenir (okunamazsa 0; reddetmez)
-  const kasadaVarSayaci = kasadaVarSayisi(selling.filter((b) => scope === ALL_BRANCHES || b.id === scope).map((b) => b.id));
+  // "Tümü"de ana para birimindeki kasalar (P7: yabancı para birimli şubenin kasa ürünü panele alınmaz)
+  const kasadaVarSayaci = kasadaVarSayisi(kapsamKasalari(scope, branchList).map((b) => b.id));
   const panelPrices = scope === ALL_BRANCHES ? new Map<number, number>() : await loadPanelBranchProductPrices(scope).catch(() => new Map<number, number>());
   const month = resolveMonth(sp.ay, model);
   // Ş-E9 (DS-1): sitesiz şube seçiliyken site öğeleri yok (Site menüsü düğmesi, site işaretleri, Yeni ürün'ün "Müşteri

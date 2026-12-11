@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 
+import { urunBaglanir } from "@/lib/ad-esleme";
 import { createPosMappingIndex } from "@/lib/calc/pos-paste";
 import { GUN_KILIDI_ONEKI } from "@/lib/asilpos/eski-adlar";
 import {
@@ -14,6 +15,7 @@ import {
   POS_DAY_MAX_BYTES,
   resolvePosLine,
   siteSlotKey,
+  yabanciPosLine,
   type PosDayPush,
 } from "@/lib/asilpos/day";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
@@ -89,7 +91,8 @@ export type StorePosDayResult = { ok: true; lines: number; matched: number; unma
  * anda iki gönderim sırayla yazılır. O güne başka bir Z no ile yazılmış özet varsa hiçbir şey yazılmaz (`ok: false`):
  * önceki Z'yi ve günün satırlarını sessizce silmek yerine uç 409 döner. Ürün (resolvePosLine): AsilPOS'un hizmet işareti,
  * sonra panelin satış kalemi ve boyu (POS-KİMLİK; kimlik satırla `sale_item_id` olarak saklanır), sonra sitenin kalemi ve
- * boyu, yoksa POS eşleştirmesi. Gün AsilPOS günüyse ve satış varsa o günün kapalı işareti kalkar (onAsilposDaySaved).
+ * boyu, yoksa POS eşleştirmesi; para birimi ana para birimi olmayan şubede hiçbiri (P7: satır ürünsüz, yalnız kasanın hizmet
+ * işareti). Gün AsilPOS günüyse ve satış varsa o günün kapalı işareti kalkar (onAsilposDaySaved).
  * Sayılan AsilPOS gününde kasa hareketleri "Kasadan çıkanlar"a satır satır yazılır (Faz 3; cash-moves.ts), aynı işlemde;
  * sayılmayan günde o günün AsilPOS satırları AsilPOS'tan ayrılır (detachAsilposCashOuts "drop"). `branchId`: kasanın şubesi
  * (imzanın tuttuğu anahtarın şubesi; çok şube). Gün her şubeye saklanır, yalnız şubenin kasası AsilPOS ve gün şubenin
@@ -106,25 +109,31 @@ export async function storePosDay(db: DB, day: PosDayPush, now: Date, branchId: 
       .where(and(eq(s.posDayReports.date, day.date), eq(s.posDayReports.branchId, branchId)))
       .limit(1);
     if (stored && stored.z.zNo !== day.z.zNo) return { ok: false, zNo: stored.z.zNo };
-    const linked = await tx
-      .select({ id: s.products.id, siteMenuId: s.products.siteMenuId, slot: s.products.siteMenuSlot })
-      .from(s.products)
-      .where(isNotNull(s.products.siteMenuId));
-    const mappings = await tx.select().from(s.posMappings);
+    // P7 (src/lib/ad-esleme.ts): para birimi ana para birimi olmayan şubenin satırı Türkiye ürünlerine bağlanmaz (kalem,
+    // site ve ad adımı hiç çalışmaz; ürün tabloları ve ad hafızası okunmaz); kasanın hizmet işareti korunur
+    const [sube] = await tx.select({ currency: s.branches.currency }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+    const baglanir = urunBaglanir(sube);
+    const linked = baglanir
+      ? await tx
+          .select({ id: s.products.id, siteMenuId: s.products.siteMenuId, slot: s.products.siteMenuSlot })
+          .from(s.products)
+          .where(isNotNull(s.products.siteMenuId))
+      : [];
+    const mappings = baglanir ? await tx.select().from(s.posMappings) : [];
     const bySite = new Map<string, number>();
     for (const p of linked) if (p.siteMenuId && p.slot) bySite.set(siteSlotKey(p.siteMenuId, p.slot), p.id);
     const index = createPosMappingIndex(mappings);
     // POS-KİMLİK: satırın panel satış kalemi (kasa gönderirse) ilk adım; yalnız satış kalemi gelen gün okunur
-    const bySaleItem = day.lines.some((l) => lineSaleItemId(l)) ? buildSaleItemIndex(
+    const bySaleItem = baglanir && day.lines.some((l) => lineSaleItemId(l)) ? buildSaleItemIndex(
           await tx
             .select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId, siteMenuSlot: s.products.siteMenuSlot, saleItemId: s.products.saleItemId })
             .from(s.products)
             .where(isNotNull(s.products.saleItemId)),
         ) : undefined;
     // Sitenin kalemi ve boyu satırla saklanır: ürün sonradan siteye bağlanınca satır yeniden gönderim olmadan bulunur
-    // (src/server/asilpos/rematch.ts)
+    // (src/server/asilpos/rematch.ts; yabancı şubenin satırı orada da bağlanmaz)
     const rows = day.lines.map((l) => {
-      const m = resolvePosLine(l, bySite, (n) => index.get(n), bySaleItem);
+      const m = baglanir ? resolvePosLine(l, bySite, (n) => index.get(n), bySaleItem) : yabanciPosLine(l);
       return {
         date: day.date,
         posName: l.posName,

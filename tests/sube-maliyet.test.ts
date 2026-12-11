@@ -128,7 +128,8 @@ test("veri yükleyici: şube süzgeci her tabloda, giderde işletme geneli de; o
   assert.match(d, /opts\.scope === undefined \? readDataset\(\) : withBranchScope\(opts\.scope, readDataset\)/);
   // AsilPOS gün sonları da şubeye göre (kasa raporu, satış, ikram)
   assert.match(oku("src/server/data/asilpos-sales.ts"), /currentParaBranchWhere\(d\.branchId\)/);
-  assert.match(oku("src/server/data/asilpos-ikram.ts"), /currentParaBranchWhere\(s\.posDayReports\.branchId\)/);
+  // İkram okuması para koşulunu şubelerin para biriminin okunduğu kütükle kurar (P7: çağıranın verdiği ya da isteğinki)
+  assert.match(oku("src/server/data/asilpos-ikram.ts"), /paraBranchWhere\(s\.posDayReports\.branchId, scope, scope === ALL_BRANCHES \? subeler : \[\]\)/);
   assert.match(oku("src/server/data/cash-reports.ts"), /lte\(s\.posDayReports\.date, to\) : undefined, await currentParaBranchWhere\(s\.posDayReports\.branchId\)/);
 });
 

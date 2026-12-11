@@ -8,7 +8,7 @@ import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { siteScopeVisible } from "@/lib/branch-features";
-import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
+import { kapsamKasalari } from "@/lib/branches";
 import { requireAdmin } from "@/server/auth/dal";
 import { readMenuDurumu } from "@/server/asilpos/menu";
 import { readGecisRaporu } from "@/server/asilpos/menu-rapor";
@@ -60,8 +60,9 @@ async function KasadaVarContent() {
   await requireAdmin();
   const db = getDb();
   const [scope, subeler] = await Promise.all([currentBranchScope(), listBranches()]);
-  // Kasası olan şubeler (fiziksel, açık); şube seçiliyse yalnız o
-  const kasali = tillBranches(subeler).filter((b) => scope === ALL_BRANCHES || b.id === scope);
+  // Kasası olan şubeler (fiziksel, açık); şube seçiliyse yalnız o. "Tümü"de ana para birimindekiler: yabancı para birimli
+  // şubenin kasa ürünü panele alınmaz ve bağlanmaz (P7; eylem de reddeder), "Tümü"de listelenmez
+  const kasali = kapsamKasalari(scope, subeler);
   const ids = kasali.map((b) => b.id);
   const [listeler, categories, kipler, raporlar] = await Promise.all([
     loadKasadaVar(ids, db),

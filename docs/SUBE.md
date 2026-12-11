@@ -235,7 +235,7 @@ açılabildiği gün hazırdır.
 | Şube listesi üstünden toplayanlar | `toplamaSubeleri()` (src/lib/branches.ts: kasalı şubeler ∩ ana para birimi) ve `kapsamKasalari(scope, …)` ("Tümü"de toplamaSubeleri, tek şubede o şube): Gelir-gider modeli, Genel bakış içgörüleri, Bugün, Şubelerde gün, şube karşılaştırma, kıyas, nakit planı, zil, İşçilik/ciro, kayıp önleme, sayım ilerlemesi, kritik stok kartı, Kasa raporunun "Tümü"sü, Gelir-gider'in şube kırılımı |
 | Yabancı şube yokken | Hiçbir sorguya koşul eklenmez: üretilen SQL bugünküyle aynı (yabancı şube kimlikleri istek başına okunan şube kütüğünden; alt sorgu yok). Taban dalla karşılaştırma: Gelir-gider modeli, şube karşılaştırma, kasa satırları, kıyas, kayıp önleme, avanslar; üç kapsamda 762 veri sorgusu aynı. Şube kütüğü çizim geçişi başına bir kez okunur (`currentBranches`: `cookies()`'in verdiği çerez kabına bağlı, React `cache`'in tekilleştirmediği zilde ve sunucu eylemlerinde de). Next bir istekte birden çok kap kurabilir: belge isteğinde bazı sayfaları (Genel bakış, Nakit planı) çalışma anı ön getirmesi için ikinci kez çizer, eylem ile ardından gelen yeniden çizim ve rota işleyicisi ile `after()` ayrı kaplardır; her kap kütüğü bir kez okur (fazladan okuma, bayat okuma yok). Şube yazan eylem `kutukDegisti` der: eylemin kendi içinde yazımdan sonraki okumalar için (yeniden çizimin kabını Next zaten yeniler). Tek şube seçiliyken para koşulu kütük okumaz (`paraKutugu`); taban dalla kütük okuması Bugün, İşçilik, şube karşılaştırma ve zilde aynı ya da bir fazla, Genel bakış ve Nakit planının belge isteğinde iki fazla |
 | Şube başına teslim | Ay sonu sayım bildirimi ve şubeye bağlı alıcının sayım satırı bütün kasalarla okunur (`countProgressByBranch(…, { yabanci: true })`): yabancı para birimli şubenin kendi bildirimi düşmez; zilin ve sabah e-postasının "Tümü" satırları ana para birimindekiler |
-| Ekran dışı çıktılar (P6) | Aşağıdaki bölüm: e-postalar, Claude bağlantısı, panel ve sesli asistan, işlem kartları, dışa aktarım ve muhasebe paketi aynı kurala geçti; kaynakta `// para-kapsamı: P6` işareti kalmadı |
+| Ekran dışı çıktılar (P6) | Aşağıdaki bölüm: e-postalar, Claude bağlantısı, panel ve sesli asistan, işlem kartları, dışa aktarım ve muhasebe paketi aynı kurala geçti; kaynakta P6'yı bekleyen işaret kalmadı (`// para-kapsamı: P6`) |
 
 Kaynak taraması `tests/para-kapsami.test.ts`: para tablosundan okuyan her sorgu para yardımcısından geçer, tek şubeyi ya da
 kaydı okur ya da gerekçeli `// para-kapsamı:` işareti taşır. Kolu boş tek şube koşulu (`scope === ALL_BRANCHES ? undefined
@@ -243,8 +243,8 @@ kaydı okur ya da gerekçeli `// para-kapsamı:` işareti taşır. Kolu boş tek
 (`inArray(branchId, …)`) her dosyada işaret ister. Toplayan dosyalarda `tillBranches`, satır içi `kind === "fiziksel"`
 süzgeci ve para tablosunu `inArray(branchId)` ile okumak yasak; `branchWhere` (takma adla içe aktarılsa da) para tablosunda
 kullanılmaz. Kasadan çıkan isteğinin olası tekrar araması da isteğin para birimiyledir: Türk lirası isteğinde yabancı
-şubenin satırı, yabancı şubenin isteğinde işletme geneli gider tekrar sayılmaz. Veritabanında: `tests/para-kapsami-db.test.ts`, `tests/para-kapsami-yok-db.test.ts` ve Kenya altınları
-(`tests/para-altin-kenya-*-db.test.ts`).
+şubenin satırı, yabancı şubenin isteğinde işletme geneli gider tekrar sayılmaz. Veritabanında para kapsamı testleri ve Kenya
+altınları denetler (`tests/para-kapsami-db.test.ts`, `tests/para-kapsami-yok-db.test.ts`, `tests/para-altin-kenya-*-db.test.ts`).
 
 ### Ekran dışı çıktılar (P6, 9 Aralık 2026)
 
@@ -271,6 +271,51 @@ Kaynak taraması `tests/cikti-para.test.ts`: her araç, işlem kartı, belge dö
 taşıyan her aracın kapısı kendi kaydıyla çağrılır; kapalı metin rakam, "₺" ve "TL" yazmaz. Veritabanında
 `tests/para-cikti-db.test.ts` ve Kenya altınları (iki listede de değişen satır yok; vardiyanın "Tümü"de Nairobi'yi
 göstermesi para dışı ve doğrudur, ayrıca denetlenir).
+
+### Ad eşlemesi ve yabancı şube (P7, 11 Aralık 2026)
+
+Kasanın satış satırı ürüne dört adımla bağlanır: kasanın hizmet işareti, satış kalemi, site menüsü kimliği, ad hafızası
+(`pos_mappings`). Bağlanan ürünün reçetesi stoktan düşer, maliyeti ve kârı ondan okunur. Paneldeki ürünler ve reçeteleri
+Türkiye'nin kafe kataloğudur; perakende kataloğu (KP-20b) gelene dek **başka para birimiyle çalışan şubenin satış satırı
+hiçbir yoldan bir ürüne bağlanmaz**. Kenya'da kasada "Espresso" satılsa da Tuzla'nın Espresso'suna, reçetesine ve
+maliyetine bağlanmaz; satır ürünsüz kalır, stoktan bir şey düşmez.
+
+| Yol | Kural |
+| --- | --- |
+| Gün sonu gelişi (kalem, site, ad adımları) | Yabancı şubenin satırı hiçbir adımdan geçmez. Kasanın kendi hizmet işareti (karaoke gibi) korunur: ürün bağı değildir. Kalem ve site adımı da atlanır, çünkü ikisi de Türkiye ürününe (reçetesiyle) götürür; satırın kalem ve menü kimliği yine saklanır |
+| Ad hafızasının geriye dönük uygulanması | Türkiye satırından öğrenilen eşleme (Satışlar'da seçim, "Önerileri uygula", ürün kartı, Kasada var) yalnız ana para birimindeki şubelerin satırlarına yayılır; site bağının ve yeni ürün açmanın yayılması da öyle |
+| Elle bağlama | Yabancı şubenin satırına ürün, "hizmet" ya da "eşleşmeyi kaldır" yazılmaz; yalnız o şubede geçen bir adı eşlemek, onu ürün açarak bağlamak, siteden ürün açmak, Kasada var'dan panele almak ya da yerel ürüne bağlamak da reddedilir. Ret metni: "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere bağlanmaz, perakende kataloğu gelene dek ürünsüz kalır." (rakamsız, "₺" ve "TL" yok). Aynı istekte Türkiye satırı da varsa istek bütün olarak reddedilir |
+| Ad hem Türkiye'de hem yabancı şubede geçiyorsa | Eşleme yazılır (hafıza işletme genelidir) ama yalnız Türkiye satırlarına uygulanır |
+| Okurken çözümleme | Kasa ikramı ve stok defteri saklanan bağı olmayan satırı okurken çözer: yabancı şubede çözmez. "Tümü"de iki kasa birlikte okunsa da Nairobi'nin satırı Tuzla'nın ürününe düşmez |
+| Kasada var | "Tümü"de listede ve sayaçta yalnız ana para birimindeki kasaların ürünleri (`kapsamKasalari`) |
+| Ad hafızası | `pos_mappings` işletme geneli kalır (şube sütunu yok, göç yok) |
+
+Kural tek yerde, şubenin para birimindedir: para birimi Türk lirası olan (ya da boş bırakılan) şubenin satırı bağlanır,
+başka para birimiyle çalışanınki bağlanmaz. Satırı ürüne bağlayan her yol aynı kapıdan geçer. Bugün yabancı şube açılamadığı
+ve günü kabul edilmediği için Tuzla, Marina ve "Tümü"de hiçbir ekran, rakam ya da bağ değişmedi.
+
+"Eski ürün: tahmini maliyetle bırak" ad hafızasına istekteki adı yazar. Ad eski kasa satırının adından farklı olsa da (sayfa
+bayatken satır başka sekmede yeniden adlandırılmışsa) Tuzla ve Marina'da önceki gibi kabul edilir; yalnız yabancı şubede
+geçen bir ad Türkiye satırının üstünden "eski ürün" yapılamaz. "Yeni ürün aç" satırın kendi adını hatırlar.
+
+### Ad eşlemesi: kapılar, okuma sayısı ve testler (teknik)
+
+Kural `urunBaglanir(şube)` (src/lib/ad-esleme.ts, `anaParaSubesi` üstüne). Satır yazan yolların kapıları
+`yabanciSubeler`, `yabanciHaric`, `yabanciSatirReddi` ve `yalnizYabancidaGecen` (src/server/asilpos/ad-esleme.ts).
+Yabancı şube yokken `yabanciHaric` koşul eklemez: Tuzla, Marina ve "Tümü"nün sorguları ve sonuçları taban dalla aynıdır.
+Eklenen yalnız şube kütüğü okumalarıdır (`tests/ad-esleme-sorgu-db.test.ts` sayar):
+
+- satırı bağlayan her veritabanı işleminde bir kez (toplu öneride satır başına değil). "Panelde ürün aç (siteden)" üç işlem
+  açar (kapı, ürünün açılışı, ad hafızası): üç okuma, "Tümü"de para koşuluyla bir okuma daha;
+- Kasada var'ın Bağla ve Panele al'ı işlemden önceki kapıda bir kez daha (toplam iki);
+- gün alımında şubenin para birimi bir kez;
+- kasa ikramını kütük verilmeden okuyan çağrıda bir kez, tek kasa verilse de (stok defteri, stok tahmini, AsilPOS durumu,
+  günün ikramı; istekte kütük önbellektedir). Veri kümesi kendi kütüğünü verir, onun ikram okuması kütüğe gitmez.
+
+Testler: `tests/ad-esleme-db.test.ts` bugünkü Tuzla ve Marina davranışını sabitler (taban dalda da geçer),
+`tests/ad-esleme-yabanci-db.test.ts` Kenya şubesiyle bütün yolları dener, `tests/ad-esleme-sorgu-db.test.ts` yukarıdaki
+okuma sayılarını denetler, `tests/ad-esleme.test.ts` kaynağı tarar: ürüne bağ yazan her dosya ve işlev kapıdan geçer, okurken
+çözen her dosya `urunBaglanir`'ı sorar, kaynakta `para-kapsamı: P7` işareti kalmadı.
 
 ### Telefonda üst çubuk
 
@@ -1211,8 +1256,8 @@ olmayan şubede "Bu şube için tahmini stok yok"). Hesabım'daki liste `ALWAYS_
 
 ### Kayıt ve denetim
 
-Seçimi bilerek aşan her okuma kayıtlıdır: `COMPANY_WIDE_READS` (`src/lib/branch-view.ts`; kimlik, `dosya#işlev`, tür,
-gerekçe) ve okumanın üstünde `// şube-ayrımı: <kimlik>` işareti. Türler: `yalniz-firma`, `alan` (yalnız `areaScope`
+Seçimi bilerek aşan her okuma kayıtlıdır: kaydın listesinde kimliği, yeri, türü ve gerekçesiyle durur, okumanın üstünde de
+kimliğiyle işaretlidir (`COMPANY_WIDE_READS`, src/lib/branch-view.ts; işaret `// şube-ayrımı: <kimlik>`). Türler: `yalniz-firma`, `alan` (yalnız `areaScope`
 çağrısında, alanıyla), `butunluk`, `ortak-veri`, `sozlesme`, `hesap`, `gecici`, `yazim` (okuma değil, kaydın işletme geneli
 hedefi). Parça 1–5'in `bekliyor` türü (sonraki parçanın kapatacağı okuma) parça 6'da bitti; tür kalktı. Son hâl:
 
