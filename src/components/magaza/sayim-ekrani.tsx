@@ -1,0 +1,685 @@
+"use client";
+
+import { AlertTriangle, CloudOff, Loader2, RotateCcw, Send, Undo2 } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
+import { OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
+import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { fieldControl } from "@/components/ui/form";
+import type { Okutma } from "@/lib/barkod/okutma";
+import { redMetni, sayimMetinleri } from "@/lib/perakende/sayim-metin";
+import {
+  bekleyenEtkisi,
+  geriCekilme,
+  hataKarari,
+  kuyrugaEkle,
+  kuyrukAnahtari,
+  kuyrukOku,
+  partiKimlikleri,
+  partiyiReddet,
+  reddedilenleriTemizle,
+  siradakiParti,
+  yanitiIsle,
+  type KuyrukKaydi,
+  type KuyrukOgesi,
+  type Parti,
+} from "@/lib/perakende/sayim-kuyruk";
+import { SayimSozlugu, type SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
+import { SAYIM_BELGE_UCU, SAYIM_OLAY_UCU, SAYIM_SOZLESME_SURUMU, SAYIM_SOZLUK_UCU, type SayimOlayi, type SayimOlayYaniti, type SayimOzeti } from "@/lib/perakende/sayim-ucu";
+import { BOLUM_EN_COK, okutmaBarkodu, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
+import type { SubeDili } from "@/lib/sube-tipi";
+import { cn } from "@/lib/utils";
+
+import { cihazKimligi, depoAc, type Depo } from "./sayim-depo";
+
+/*
+ * Mağazanın sayım ekranı (KP-48a; docs/MAGAZA-STOK.md › Telefonun sayım ekranları), telefon önce. Okutma (Zebra DataWedge
+ * okutma kutusu ve klavye gibi okuyucu, KP-47a) sözlükten hemen satıra çizilir, önce telefonun deposuna (IndexedDB) yazılır,
+ * sonra sabit sözleşmeli uca gönderilir (src/lib/perakende/sayim-kuyruk.ts). Her okutma bir olaydır: aynı ürün art arda
+ * okutulunca adet artar. Elle adet "geri al + yeni olay" (tek gönderim), son okutma geri alınabilir. Kör sayım: ekran yalnız
+ * sayılanı bilir. Metinler şubenin dilinde.
+ */
+
+export interface SayimEkraniBelgesi {
+  id: number;
+  durum: BelgeDurumu;
+  kapsam: "tam" | "bolum";
+  kategoriler: string[];
+  acilis: boolean;
+  okutmayaAcik: boolean;
+}
+
+type SatirDurumu = "bekliyor" | "yazildi" | "bilinmeyen" | "reddedildi";
+
+interface Satir {
+  id: string;
+  barkod: string | null;
+  adet: number;
+  bolum: string | null;
+  geriAlindi: boolean;
+  durum: SatirDurumu;
+  kod?: string;
+}
+
+interface SunucuOkutmasi {
+  id: string;
+  urunId: number | null;
+  barkod: string | null;
+  adet: number;
+  geriAlinan: string | null;
+  geriAlindi: boolean;
+  bolum: string | null;
+}
+
+interface BelgeYaniti {
+  belge: SayimEkraniBelgesi;
+  ozet: SayimOzeti;
+  urunler: { urunId: number; sayilan: number }[];
+  bilinmeyenler: { barkod: string; sayilan: number }[];
+  kapsamUrun: number | null;
+  son: SunucuOkutmasi[];
+}
+
+const SON_EN_COK = 40;
+const ISTEK_SURESI_MS = 15_000;
+const LISTE_ILK = 50;
+const sozlukAnahtari = (sube: string) => `asilpos.sayim.sozluk:${sube}`;
+const bolumAnahtari = (belge: number) => `asilpos.sayim.bolum:${belge}`;
+
+declare global {
+  interface Window {
+    /** Ölçüm (scripts/magaza-sayim-e2e.mjs): okutmanın satıra çizildiği an */
+    __sayimCizim?: { kod: string; an: number }[];
+  }
+}
+
+async function istek(url: string, init?: RequestInit): Promise<Response> {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), ISTEK_SURESI_MS);
+  try {
+    return await fetch(url, { ...init, signal: c.signal, credentials: "same-origin", cache: "no-store" });
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsamUrun: ilkKapsam }: { sube: string; kisiId: number; belge: SayimEkraniBelgesi; dil: SubeDili; okuyucu: boolean; kapsamUrun?: number | null }) {
+  const m = sayimMetinleri(dil);
+  const [belge, setBelge] = useState(ilkBelge);
+  const [sozluk, setSozluk] = useState<SayimSozlugu | null>(null);
+  const [sozlukDurumu, setSozlukDurumu] = useState<"yukleniyor" | "hazir" | "yok">("yukleniyor");
+  const [toplamlar, setToplamlar] = useState<Map<string, number>>(new Map());
+  const [kapsamUrun, setKapsamUrun] = useState<number | null>(ilkKapsam ?? null);
+  const [son, setSon] = useState<Satir[]>([]);
+  const [kuyruk, setKuyruk] = useState<KuyrukKaydi>(() => kuyrukOku(null, kisiId, ilkBelge.id));
+  const [gonderim, setGonderim] = useState<{ calisiyor: boolean; hata: string | null; deneme: number; sonraki: number }>({ calisiyor: false, hata: null, deneme: 0, sonraki: 0 });
+  const [cevrimici, setCevrimici] = useState(true);
+  const [bolum, setBolum] = useState("");
+  const [uyari, setUyari] = useState<string | null>(null);
+  const [duyuru, setDuyuru] = useState("");
+  const [duzeltilen, setDuzeltilen] = useState<string | null>(null);
+  const [tumListe, setTumListe] = useState(false);
+
+  const depoRef = useRef<Depo | null>(null);
+  const cihaz = useRef<string>("");
+  const anahtar = kuyrukAnahtari(kisiId, ilkBelge.id);
+  const gonderiyor = useRef(false);
+  const sozlukRef = useRef<SayimSozlugu | null>(null);
+  const cizilecek = useRef<string | null>(null);
+  const bolumRef = useRef("");
+  useEffect(() => {
+    sozlukRef.current = sozluk;
+  }, [sozluk]);
+  useEffect(() => {
+    bolumRef.current = bolum;
+  }, [bolum]);
+
+  /** Ürün ya da barkod anahtarı (toplamlar ve bekleyen etkisi aynı anahtarla) */
+  const anahtarOf = useCallback(
+    (barkod: string | null) => {
+      const u = sozluk?.bul(barkod);
+      return u ? `u${u.id}` : `b${okutmaBarkodu(barkod) ?? barkod ?? ""}`;
+    },
+    [sozluk],
+  );
+
+  // ---------------------------------------------------------------- Sunucudan durum
+
+  const yenile = useCallback(async () => {
+    try {
+      const q = new URLSearchParams({ sube, belge: String(ilkBelge.id), cihaz: cihaz.current });
+      const r = await istek(`${SAYIM_BELGE_UCU}?${q}`);
+      if (!r.ok) return;
+      const d = (await r.json()) as BelgeYaniti;
+      setBelge(d.belge);
+      setKapsamUrun(d.kapsamUrun);
+      const t = new Map<string, number>();
+      for (const x of d.urunler) t.set(`u${x.urunId}`, x.sayilan);
+      for (const x of d.bilinmeyenler) t.set(`b${x.barkod}`, x.sayilan);
+      setToplamlar(t);
+      setSon((eski) => {
+        const sunucu = d.son
+          .filter((x) => !x.geriAlinan)
+          .map((x): Satir => ({ id: x.id, barkod: x.barkod, adet: x.adet, bolum: x.bolum, geriAlindi: x.geriAlindi, durum: x.urunId == null ? "bilinmeyen" : "yazildi" }));
+        const ids = new Set(sunucu.map((x) => x.id));
+        // Telefonda bekleyenler ve reddedilenler önde kalır (sunucu henüz bilmiyor)
+        const yerel = eski.filter((x) => !ids.has(x.id) && (x.durum === "bekliyor" || x.durum === "reddedildi"));
+        return [...yerel, ...sunucu].slice(0, SON_EN_COK);
+      });
+    } catch {
+      // çevrimdışı: ekran telefondakiyle sürer
+    }
+  }, [sube, ilkBelge.id]);
+
+  // ---------------------------------------------------------------- Kuyruk
+
+  const kuyrukDegistir = useCallback(
+    async (fn: (k: KuyrukKaydi) => KuyrukKaydi) => {
+      const depo = depoRef.current ?? (depoRef.current = await depoAc());
+      const yeni = await depo.degistir(anahtar, (ham) => fn(kuyrukOku(ham, kisiId, ilkBelge.id)));
+      setKuyruk(yeni);
+      return yeni;
+    },
+    [anahtar, kisiId, ilkBelge.id],
+  );
+
+  const satirlariIsle = useCallback((sonuclar: Map<string, { durum: SatirDurumu; kod?: string }>, geriAlinanlar: Map<string, string>) => {
+    setSon((eski) =>
+      eski.map((x) => {
+        const r = sonuclar.get(x.id);
+        let y = r ? { ...x, durum: r.durum, kod: r.kod } : x;
+        // Reddedilen geri almanın hedefi yeniden sayılır
+        const ret = [...geriAlinanlar.entries()].find(([, hedef]) => hedef === x.id);
+        if (ret && sonuclar.get(ret[0])?.durum === "reddedildi") y = { ...y, geriAlindi: false };
+        return y;
+      }),
+    );
+  }, []);
+
+  const bosalt = useCallback(
+    async (zorla = false) => {
+      if (gonderiyor.current) return;
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setCevrimici(false);
+        return;
+      }
+      gonderiyor.current = true;
+      setGonderim((g) => ({ ...g, calisiyor: true, ...(zorla ? { deneme: 0 } : {}) }));
+      try {
+        for (let tur = 0; tur < 1000; tur++) {
+          const depo = depoRef.current ?? (depoRef.current = await depoAc());
+          const k = kuyrukOku(await depo.oku(anahtar), kisiId, ilkBelge.id);
+          setKuyruk(k);
+          const parti: Parti | null = siradakiParti(k);
+          if (!parti) {
+            setGonderim({ calisiyor: false, hata: null, deneme: 0, sonraki: 0 });
+            return;
+          }
+          const geriAlinanlar = new Map<string, string>();
+          for (const o of k.bekleyen) {
+            if (o.tur === "okutma" && o.olay.geriAlinan) geriAlinanlar.set(o.olay.id, o.olay.geriAlinan);
+            if (o.tur === "duzeltme") geriAlinanlar.set(o.duzeltme.geriAlmaId, o.duzeltme.olayId);
+          }
+          const govde = {
+            v: SAYIM_SOZLESME_SURUMU,
+            sube,
+            belge: ilkBelge.id,
+            kisi: kisiId,
+            cihaz: cihaz.current,
+            cihazAdi: null,
+            gonderim: new Date().toISOString(),
+            ...(parti.tur === "okutma" ? { olaylar: parti.olaylar } : { duzeltme: parti.duzeltme }),
+          };
+          let r: Response;
+          try {
+            r = await istek(SAYIM_OLAY_UCU, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) });
+          } catch {
+            setCevrimici(typeof navigator === "undefined" ? true : navigator.onLine);
+            setGonderim((g) => ({ calisiyor: false, hata: "ag", deneme: g.deneme + 1, sonraki: Date.now() + geriCekilme(g.deneme + 1, Math.random()) }));
+            return;
+          }
+          if (r.ok) {
+            const y = (await r.json()) as SayimOlayYaniti;
+            await kuyrukDegistir((kk) => yanitiIsle(kk, y, Date.now()));
+            setToplamlar((eski) => {
+              const t = new Map(eski);
+              for (const x of y.urunler) t.set(`u${x.urunId}`, x.sayilan);
+              for (const x of y.bilinmeyenler) t.set(`b${x.barkod}`, x.sayilan);
+              return t;
+            });
+            setBelge((b) => ({ ...b, durum: y.belge.durum as BelgeDurumu, okutmayaAcik: y.belge.okutmayaAcik }));
+            satirlariIsle(
+              new Map(y.sonuclar.map((x) => [x.id, { durum: x.durum === "reddedildi" ? "reddedildi" : x.durum === "bilinmeyen" ? "bilinmeyen" : "yazildi", kod: x.kod }])),
+              geriAlinanlar,
+            );
+            if (parti.tur === "duzeltme") void yenile();
+            setCevrimici(true);
+            setGonderim((g) => ({ ...g, hata: null, deneme: 0, sonraki: 0 }));
+            continue;
+          }
+          const hata = ((await r.json().catch(() => null)) as { hata?: string; metin?: string } | null) ?? {};
+          const karar = hataKarari(r.status);
+          if (karar === "reddet") {
+            const kod = hata.hata ?? `http_${r.status}`;
+            await kuyrukDegistir((kk) => partiyiReddet(kk, parti, kod, hata.metin, Date.now()));
+            satirlariIsle(new Map(partiKimlikleri(parti).map((id) => [id, { durum: "reddedildi" as const, kod }])), geriAlinanlar);
+            continue;
+          }
+          const kod = r.status === 401 ? "oturum_yok" : r.status >= 500 ? "sunucu" : (hata.hata ?? "sunucu");
+          setGonderim((g) => ({ calisiyor: false, hata: kod, deneme: g.deneme + 1, sonraki: Date.now() + geriCekilme(g.deneme + 1, Math.random()) }));
+          return;
+        }
+      } finally {
+        gonderiyor.current = false;
+        setGonderim((g) => ({ ...g, calisiyor: false }));
+      }
+    },
+    [anahtar, kisiId, ilkBelge.id, sube, kuyrukDegistir, satirlariIsle, yenile],
+  );
+
+  const ekle = useCallback(
+    async (oge: KuyrukOgesi) => {
+      await kuyrukDegistir((k) => kuyrugaEkle(k, oge));
+      void bosalt();
+    },
+    [kuyrukDegistir, bosalt],
+  );
+
+  // ---------------------------------------------------------------- Açılış
+
+  useEffect(() => {
+    cihaz.current = cihazKimligi();
+    let iptal = false;
+    void (async () => {
+      const depo = (depoRef.current = await depoAc());
+      const k = kuyrukOku(await depo.oku(anahtar), kisiId, ilkBelge.id);
+      if (iptal) return;
+      setCevrimici(navigator.onLine);
+      try {
+        setBolum(localStorage.getItem(bolumAnahtari(ilkBelge.id)) ?? "");
+      } catch {
+        // depo yok
+      }
+      setKuyruk(k);
+      // Telefonda bekleyen ve reddedilen okutmalar listede (yeniden yükleme, yeni sürüm)
+      setSon(
+        [
+          ...k.bekleyen.filter((o): o is Extract<KuyrukOgesi, { tur: "okutma" }> => o.tur === "okutma" && !o.olay.geriAlinan).map((o) => satirOf(o.olay, "bekliyor")),
+          ...k.reddedilen.flatMap((r) => (r.oge.tur === "okutma" && !r.oge.olay.geriAlinan ? [{ ...satirOf(r.oge.olay, "reddedildi"), kod: r.kod }] : [])),
+        ]
+          .reverse()
+          .slice(0, SON_EN_COK),
+      );
+      // Sözlük: telefondaki kopya ve ETag; değişmediyse 304
+      const kopya = (await depo.oku(sozlukAnahtari(sube))) as { etag?: string; urunler?: SozlukSatiri[] } | undefined;
+      if (kopya?.urunler && !iptal) {
+        setSozluk(new SayimSozlugu(kopya.urunler));
+        setSozlukDurumu("hazir");
+      }
+      try {
+        const r = await istek(`${SAYIM_SOZLUK_UCU}?${new URLSearchParams({ sube })}`, { headers: kopya?.etag ? { "If-None-Match": kopya.etag } : {} });
+        if (r.status === 200) {
+          const d = (await r.json()) as { urunler: SozlukSatiri[] };
+          const etag = r.headers.get("ETag");
+          if (!iptal) {
+            setSozluk(new SayimSozlugu(d.urunler));
+            setSozlukDurumu("hazir");
+          }
+          await depo.yaz(sozlukAnahtari(sube), { etag, urunler: d.urunler });
+        } else if (r.status !== 304 && !kopya?.urunler && !iptal) setSozlukDurumu("yok");
+      } catch {
+        if (!kopya?.urunler && !iptal) setSozlukDurumu("yok");
+      }
+      await yenile();
+      if (!iptal) void bosalt(true);
+    })();
+    return () => {
+      iptal = true;
+    };
+    // Açılışta bir kez
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Ağ gelince, sayfa görünür olunca ve geri çekilme dolunca boşalt
+  useEffect(() => {
+    const ac = () => {
+      setCevrimici(true);
+      void bosalt(true);
+    };
+    const kapa = () => setCevrimici(false);
+    const gorunur = () => {
+      if (document.visibilityState === "visible") void bosalt(true);
+    };
+    window.addEventListener("online", ac);
+    window.addEventListener("offline", kapa);
+    document.addEventListener("visibilitychange", gorunur);
+    return () => {
+      window.removeEventListener("online", ac);
+      window.removeEventListener("offline", kapa);
+      document.removeEventListener("visibilitychange", gorunur);
+    };
+  }, [bosalt]);
+  useEffect(() => {
+    if (!gonderim.sonraki || gonderim.calisiyor) return;
+    const t = setTimeout(() => void bosalt(), Math.max(0, gonderim.sonraki - Date.now()));
+    return () => clearTimeout(t);
+  }, [gonderim.sonraki, gonderim.calisiyor, bosalt]);
+
+  // ---------------------------------------------------------------- Okutma
+
+  const acik = belge.okutmayaAcik || belge.durum === "kasada" || belge.durum === "incelemede";
+
+  const okut = useCallback(
+    (o: Okutma) => {
+      if (!acik) {
+        setUyari(m.okutmayaKapali);
+        return;
+      }
+      const u = sozlukRef.current?.bul(o.kod) ?? null;
+      if (u && !u.adetli) {
+        setUyari(m.kesirli(u.ad));
+        return;
+      }
+      const olay: SayimOlayi = { id: crypto.randomUUID(), barkod: o.kod, adet: 1, geriAlinan: null, bolum: bolumRef.current.trim().slice(0, BOLUM_EN_COK) || null, zaman: new Date().toISOString() };
+      cizilecek.current = o.kod;
+      setUyari(null);
+      setSon((s) => [satirOf(olay, "bekliyor"), ...s].slice(0, SON_EN_COK));
+      setDuyuru(m.sayildi(u?.ad ?? o.kod));
+      void ekle({ tur: "okutma", olay, eklendi: Date.now() });
+    },
+    [acik, ekle, m],
+  );
+
+  // Ölçüm: satırın DOM'a girdiği an (çizimden hemen önce)
+  useLayoutEffect(() => {
+    if (!cizilecek.current) return;
+    (window.__sayimCizim ??= []).push({ kod: cizilecek.current, an: performance.now() });
+    cizilecek.current = null;
+  }, [son]);
+
+  // Klavye gibi okuyucu (USB, Bluetooth, DataWedge tuş olayları): yalnız okuyucusu açık mağazada
+  useBarkodOkuyucu({ etkin: okuyucu && acik, onOkut: okut, onHata: () => setUyari(null), tekrarSustur: false });
+
+  const geriAl = (x: Satir) => {
+    if (x.geriAlindi || x.durum === "reddedildi") return;
+    const olay: SayimOlayi = { id: crypto.randomUUID(), barkod: x.barkod, adet: -x.adet, geriAlinan: x.id, bolum: x.bolum, zaman: new Date().toISOString() };
+    setSon((s) => s.map((y) => (y.id === x.id ? { ...y, geriAlindi: true } : y)));
+    void ekle({ tur: "okutma", olay, eklendi: Date.now() });
+  };
+
+  const duzelt = (x: Satir, yeniAdet: number) => {
+    const oge = duzeltmeOgesi(x, yeniAdet);
+    const yeniOlayId = oge.duzeltme.yeniOlayId;
+    setSon((s) =>
+      s.flatMap((y) => (y.id === x.id ? [...(yeniOlayId ? [{ ...y, id: yeniOlayId, adet: yeniAdet, durum: "bekliyor" as const, geriAlindi: false }] : []), { ...y, geriAlindi: true }] : [y])),
+    );
+    setDuzeltilen(null);
+    void ekle(oge);
+  };
+
+  // ---------------------------------------------------------------- Görünüm
+
+  const etki = useMemo(() => bekleyenEtkisi(kuyruk.bekleyen, anahtarOf), [kuyruk.bekleyen, anahtarOf]);
+  const birlesik = useMemo(() => {
+    const t = new Map(toplamlar);
+    for (const [k, n] of etki) t.set(k, (t.get(k) ?? 0) + n);
+    return t;
+  }, [toplamlar, etki]);
+  const toplamOf = (barkod: string | null) => Math.max(0, birlesik.get(anahtarOf(barkod)) ?? 0);
+  const ilerleme = useMemo(() => {
+    let urun = 0;
+    let adet = 0;
+    for (const [k, n] of birlesik) {
+      if (n <= 0) continue;
+      adet += n;
+      if (k.startsWith("u")) urun++;
+    }
+    return { urun, adet };
+  }, [birlesik]);
+  const sayilanlar = useMemo(
+    () =>
+      [...birlesik]
+        .filter(([, n]) => n > 0)
+        .map(([k, n]) => {
+          const u = k.startsWith("u") ? (sozluk?.urun(Number(k.slice(1))) ?? null) : null;
+          return { k, n, ad: u?.ad ?? (k.startsWith("u") ? `#${k.slice(1)}` : k.slice(1)), nitelik: u?.nitelik ?? "", bilinmeyen: k.startsWith("b") };
+        })
+        .sort((a, b) => a.ad.localeCompare(b.ad, dil)),
+    [birlesik, sozluk, dil],
+  );
+
+  const bekleyenSayi = kuyruk.bekleyen.length;
+  const hataMetni = gonderim.hata ? redMetni(gonderim.hata, dil) : null;
+  const sonGeriAlinabilir = son.find((x) => !x.geriAlindi && x.durum !== "reddedildi");
+
+  return (
+    <div lang={dil} className="flex flex-col gap-4" data-sayim-ekrani="">
+      {!belge.okutmayaAcik ? (
+        <p role="status" className="flex items-start gap-2 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-ink">
+          <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+          {acik ? m.gecGelen : m.okutmayaKapali}
+        </p>
+      ) : null}
+
+      <section className="flex flex-col gap-3 rounded-2xl bg-surface p-3 ring-1 ring-line sm:p-4">
+        <OkutmaKutusu dil={dil} onOkut={okut} tekrarSustur={false} disabled={!acik} />
+        {!okuyucu ? <p className="text-xs text-ink-mute">{m.okuyucuKapali}</p> : null}
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
+            <span className="text-[13px] font-medium text-ink-soft">{m.bolumEtiket}</span>
+            <input
+              type="text"
+              value={bolum}
+              maxLength={BOLUM_EN_COK}
+              placeholder={m.bolumYerTutucu}
+              data-barkod-yok=""
+              autoComplete="off"
+              onChange={(e) => {
+                setBolum(e.target.value);
+                try {
+                  localStorage.setItem(bolumAnahtari(ilkBelge.id), e.target.value);
+                } catch {
+                  // depo yok
+                }
+              }}
+              className={cn(fieldControl, "h-11")}
+            />
+          </label>
+          <Button variant="secondary" size="lg" disabled={!sonGeriAlinabilir || !acik} onClick={() => sonGeriAlinabilir && geriAl(sonGeriAlinabilir)}>
+            <Undo2 size={18} aria-hidden="true" />
+            {m.sonuGeriAl}
+          </Button>
+        </div>
+        {uyari ? (
+          <p role="alert" className="flex items-start gap-2 rounded-xl bg-bad-soft px-3 py-2 text-sm text-ink" data-sayim-uyari="">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0 text-bad" aria-hidden="true" />
+            {uyari}
+          </p>
+        ) : null}
+        <p className="sr-only" aria-live="polite">
+          {duyuru}
+        </p>
+      </section>
+
+      <section className="grid grid-cols-2 gap-3" aria-label={m.sayilanlar}>
+        <div className="rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+          <p className="text-2xl font-semibold text-ink tabular-nums" data-ilerleme-urun="">
+            {ilerleme.urun.toLocaleString(dil === "en" ? "en-GB" : "tr-TR")}
+          </p>
+          <p className="text-sm text-ink-mute">{m.farkliUrun}</p>
+        </div>
+        <div className="rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">
+          <p className="text-2xl font-semibold text-ink tabular-nums" data-ilerleme-adet="">
+            {ilerleme.adet.toLocaleString(dil === "en" ? "en-GB" : "tr-TR")}
+          </p>
+          <p className="text-sm text-ink-mute">{m.adet}</p>
+        </div>
+        {belge.kapsam === "bolum" && kapsamUrun != null ? <p className="col-span-2 text-sm text-ink-mute">{m.kapsamUrun(kapsamUrun)}</p> : null}
+      </section>
+
+      <section
+        className={cn("flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm", gonderim.hata || !cevrimici ? "bg-warn-soft" : "bg-sunken")}
+        data-kuyruk=""
+        data-bekleyen={bekleyenSayi}
+        aria-live="polite"
+      >
+        {!cevrimici ? <CloudOff size={18} className="shrink-0" aria-hidden="true" /> : gonderim.calisiyor ? <Loader2 size={18} className="shrink-0 animate-spin" aria-hidden="true" /> : null}
+        <span className="min-w-0 flex-1">
+          {bekleyenSayi ? m.bekleyen(bekleyenSayi) : m.hepsiGitti}
+          {!cevrimici ? ` · ${m.cevrimdisi}` : gonderim.hata === "oturum_yok" ? ` · ${m.oturumKapandi}` : hataMetni && bekleyenSayi ? ` · ${m.gonderilemedi(hataMetni)}. ${m.yenidenDenenecek}` : ""}
+        </span>
+        {bekleyenSayi ? (
+          <Button variant="secondary" size="sm" disabled={gonderim.calisiyor} onClick={() => void bosalt(true)}>
+            <Send size={16} aria-hidden="true" />
+            {gonderim.calisiyor ? m.gonderiliyor : m.simdiGonder}
+          </Button>
+        ) : null}
+      </section>
+
+      {kuyruk.reddedilen.length ? (
+        <section className="flex flex-col gap-2 rounded-2xl bg-bad-soft px-4 py-3" data-reddedilenler="">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-ink">{m.reddedilenler}</h2>
+            <Button variant="ghost" size="sm" onClick={() => void kuyrukDegistir(reddedilenleriTemizle)}>
+              {m.listedenKaldir}
+            </Button>
+          </div>
+          <ul className="flex flex-col gap-1 text-sm">
+            {kuyruk.reddedilen.slice(-20).map((r) => {
+              const barkod = r.oge.tur === "okutma" ? r.oge.olay.barkod : r.oge.yerel.barkod;
+              return (
+                <li key={r.id} className="flex flex-wrap gap-x-2 break-all">
+                  <span className="font-medium text-ink">{sozluk?.bul(barkod)?.ad ?? barkod}</span>
+                  <span className="text-ink-mute">{redMetni(r.kod, dil)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-base font-semibold text-ink">{m.sonOkutmalar}</h2>
+        {sozlukDurumu === "yukleniyor" ? <p className="text-xs text-ink-mute">{m.sozlukYukleniyor}</p> : sozlukDurumu === "yok" ? <p className="text-xs text-ink-mute">{m.sozlukYok}</p> : null}
+        {son.length === 0 ? (
+          <p className="text-sm text-ink-mute">{m.bosOkutma}</p>
+        ) : (
+          <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line" data-son-okutmalar="">
+            {son.map((x) => {
+              const u = sozluk?.bul(x.barkod) ?? null;
+              const bilinmeyen = !u && sozlukDurumu === "hazir";
+              return (
+                <li key={x.id} data-okutma-satiri={x.barkod ?? ""} data-durum={x.durum} className={cn("px-4 py-2.5", x.geriAlindi && "opacity-60")}>
+                  <div className="flex items-start gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className={cn("truncate font-medium text-ink", x.geriAlindi && "line-through")}>{u?.ad ?? (bilinmeyen ? m.bilinmeyen : x.barkod)}</p>
+                      <p className="truncate text-xs text-ink-mute">
+                        {[u?.nitelik, bilinmeyen ? `${x.barkod} · ${m.bilinmeyenAciklama}` : null, x.bolum].filter(Boolean).join(" · ")}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {x.durum === "bekliyor" ? <Badge tone="gray">{m.bekliyor}</Badge> : null}
+                        {bilinmeyen ? <Badge tone="amber">{m.bilinmeyen}</Badge> : null}
+                        {x.durum === "reddedildi" ? <Badge tone="red">{redMetni(x.kod, dil)}</Badge> : null}
+                        {x.geriAlindi ? <Badge tone="gray">{m.geriAlindi}</Badge> : null}
+                        {!x.geriAlindi && x.durum !== "reddedildi" ? <span className="text-xs text-ink-mute tabular-nums">{m.toplam(toplamOf(x.barkod))}</span> : null}
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-lg font-semibold text-ink tabular-nums" aria-label={`${m.adet}: ${x.adet}`}>
+                      ×{x.adet}
+                    </span>
+                  </div>
+                  {!x.geriAlindi && x.durum !== "reddedildi" && acik ? (
+                    duzeltilen === x.id ? (
+                      <AdetFormu m={m} adet={x.adet} onKaydet={(n) => duzelt(x, n)} onVazgec={() => setDuzeltilen(null)} ad={u?.ad ?? x.barkod ?? ""} />
+                    ) : (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => setDuzeltilen(x.id)}>
+                          {m.adetDuzelt}
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => geriAl(x)}>
+                          <RotateCcw size={14} aria-hidden="true" />
+                          {m.geriAlma}
+                        </Button>
+                      </div>
+                    )
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {sayilanlar.length ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-base font-semibold text-ink">{m.sayilanlar}</h2>
+          <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line" data-sayilanlar="">
+            {(tumListe ? sayilanlar : sayilanlar.slice(0, LISTE_ILK)).map((x) => (
+              <li key={x.k} className="flex items-center gap-3 px-4 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm text-ink">{x.bilinmeyen ? `${m.bilinmeyen} · ${x.ad}` : x.ad}</span>
+                  {x.nitelik ? <span className="block truncate text-xs text-ink-mute">{x.nitelik}</span> : null}
+                </span>
+                <span className="shrink-0 font-semibold text-ink tabular-nums">{x.n.toLocaleString(dil === "en" ? "en-GB" : "tr-TR")}</span>
+              </li>
+            ))}
+          </ul>
+          {!tumListe && sayilanlar.length > LISTE_ILK ? (
+            <Button variant="ghost" size="sm" className="self-start" onClick={() => setTumListe(true)}>
+              {m.dahaFazla(sayilanlar.length - LISTE_ILK)}
+            </Button>
+          ) : null}
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+/** Elle adet: eski okutmanın geri alınması ve yeni adet tek gönderimde (kimlikler telefonda üretilir, yinelenen güvenli) */
+function duzeltmeOgesi(x: Satir, yeniAdet: number): Extract<KuyrukOgesi, { tur: "duzeltme" }> {
+  return {
+    tur: "duzeltme",
+    duzeltme: { olayId: x.id, yeniAdet, geriAlmaId: crypto.randomUUID(), yeniOlayId: yeniAdet > 0 ? crypto.randomUUID() : null, zaman: new Date().toISOString() },
+    yerel: { barkod: x.barkod, eskiAdet: x.adet },
+    eklendi: Date.now(),
+  };
+}
+
+function satirOf(o: SayimOlayi, durum: SatirDurumu): Satir {
+  return { id: o.id, barkod: o.barkod, adet: o.adet, bolum: o.bolum, geriAlindi: false, durum };
+}
+
+/** Elle adet: geri al + yeni olay (0: yalnız geri alınır) */
+function AdetFormu({ m, adet, ad, onKaydet, onVazgec }: { m: ReturnType<typeof sayimMetinleri>; adet: number; ad: string; onKaydet: (n: number) => void; onVazgec: () => void }) {
+  const [deger, setDeger] = useState(String(adet));
+  const [hata, setHata] = useState<string | null>(null);
+  return (
+    <form
+      className="mt-2 flex flex-wrap items-end gap-2"
+      aria-label={m.adetDuzeltBaslik(ad)}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const n = Number(deger.trim());
+        if (!/^\d+$/.test(deger.trim()) || !Number.isInteger(n) || n < 0 || n > 100_000) {
+          setHata(m.adetGecersiz);
+          return;
+        }
+        onKaydet(n);
+      }}
+    >
+      <label className="flex w-28 flex-col gap-1">
+        <span className="text-[13px] font-medium text-ink-soft">{m.yeniAdet}</span>
+        <input type="text" inputMode="numeric" pattern="[0-9]*" autoFocus value={deger} onChange={(e) => setDeger(e.target.value)} data-barkod-yok="" className={cn(fieldControl, "h-11 tabular-nums")} />
+      </label>
+      <Button type="submit" size="lg">
+        {m.kaydet}
+      </Button>
+      <Button variant="ghost" size="lg" onClick={onVazgec}>
+        {m.vazgec}
+      </Button>
+      <p className={cn("basis-full text-xs", hata ? "text-bad" : "text-ink-mute")}>{hata ?? m.adetSifirNotu}</p>
+    </form>
+  );
+}

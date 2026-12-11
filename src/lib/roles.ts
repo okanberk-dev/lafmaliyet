@@ -266,6 +266,14 @@ export const ADMIN_ONLY_PATHS = ["/panel/karaoke/doluluk", "/panel/kontrol/duzen
  */
 export const MANAGER_EXTRA_PATHS = ["/panel/onaylar", "/panel/raporlar/iscilik"] as const;
 
+/**
+ * Mağaza ekranları (KP-48a: sayım; KP-49: mal kabul ve çıkış): personel ve müdür girer, yalnız kendi şubesinde (uçlar ve veri
+ * katmanı şubeyi denetler). Menüde yalnız perakende şubesinde görünür (src/lib/perakende/magaza-ekranlari.ts). Personelin
+ * ekran listesine (STAFF_PATHS, rol tablosu ve ipucu) girmez: kafenin personel ekranları ve Yardım'ı bugünkü gibi kalır;
+ * rol tablosundaki yeri KP-56'da
+ */
+export const MAGAZA_PATHS = ["/panel/magaza"] as const;
+
 /** Personel yolunun altında müdüre de kapalı olanlar (ADMIN_ONLY_PATHS'ten Teslim defteri müdüre açık) */
 export const MANAGER_CLOSED_PATHS = ["/panel/karaoke/doluluk", "/panel/kontrol/duzenle"] as const;
 
@@ -274,8 +282,8 @@ export const MANAGER_CLOSED_PATHS = ["/panel/karaoke/doluluk", "/panel/kontrol/d
  * (muhasebeci) hiçbir panel adresini açamaz
  */
 const ROLE_PATHS: Record<Exclude<Role, "admin">, { open: readonly string[]; closed: readonly string[] }> = {
-  staff: { open: STAFF_PATHS, closed: ADMIN_ONLY_PATHS },
-  manager: { open: [...STAFF_PATHS, ...MANAGER_EXTRA_PATHS], closed: MANAGER_CLOSED_PATHS },
+  staff: { open: [...STAFF_PATHS, ...MAGAZA_PATHS], closed: ADMIN_ONLY_PATHS },
+  manager: { open: [...STAFF_PATHS, ...MANAGER_EXTRA_PATHS, ...MAGAZA_PATHS], closed: MANAGER_CLOSED_PATHS },
   accountant: { open: [], closed: [] },
 };
 

@@ -1,0 +1,49 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+
+import { SayimAcFormu } from "@/components/magaza/sayim-ac-formu";
+import { PageHeader } from "@/components/panel/page-header";
+import { PageSkeleton } from "@/components/ui/misc";
+import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
+import { kategoriAgaci } from "@/lib/perakende/sayim-sozluk";
+import { acikSayim, acilisSecilebilir, sayimKategorileri } from "@/server/perakende/stok-belgesi";
+
+import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../kapi";
+
+export const metadata: Metadata = { title: "Sayım aç" };
+
+/**
+ * Sayım aç (KP-48a): tam ya da bölüm (KP-20 kataloğunun kategori yollarından ağaç). Açılış sayımı yalnız yetkiliye
+ * (`stok.onay`) ve şubede uygulanmış sayım yokken görünür; veri katmanı ayrıca denetler. Açık sayım varsa ona gider
+ */
+export default function SayimAcPage() {
+  return (
+    <Suspense fallback={<PageSkeleton rows={6} />}>
+      <Icerik />
+    </Suspense>
+  );
+}
+
+async function Icerik() {
+  const k = await magazaKapisi();
+  const m = sayimMetinleri(k.dil);
+  if (!k.acik)
+    return (
+      <>
+        <PageHeader title={m.sayimAc} path={MAGAZA_SAYIM_YOLU} role={k.me.role} />
+        <MagazaKapali dil={k.dil} neden={k.neden} />
+      </>
+    );
+  const kisi = stokKisisiOf(k.me);
+  const acik = await acikSayim(kisi, k.sube.id);
+  if (acik) redirect(`${MAGAZA_SAYIM_YOLU}/${acik}`);
+  const [yollar, acilis] = await Promise.all([sayimKategorileri(kisi, k.sube.id), acilisSecilebilir(kisi, k.sube.id)]);
+  return (
+    <div lang={k.dil}>
+      <PageHeader title={m.sayimAc} path={MAGAZA_SAYIM_YOLU} role={k.me.role} description={k.sube.name} />
+      <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} />
+    </div>
+  );
+}

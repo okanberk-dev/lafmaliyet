@@ -1,7 +1,7 @@
 // Barkod okuyucu katmanı kafeye dokunmaz (KP-47a; docs/BARKOD.md › Yalnız perakende şubede): okuyucu modüllerini
-// (src/lib/barkod, src/components/barkod) yalnız izin listesindeki dosyalar içe aktarabilir. Bugün liste boş: hiçbir
-// sayfa okuyucuyu yüklemez, Tuzla, Marina ve "Tümü"nün hiçbir ekranı onu taşımaz. Mağaza sayımı (KP-48) ve mal kabul
-// (KP-49) kendi sayfalarını listeye ekler; o sayfalar okuyucuyu yalnız okuyucuEtkin(şube) doğruyken açar.
+// (src/lib/barkod, src/components/barkod) yalnız izin listesindeki dosyalar içe aktarabilir. Listede yalnız mağaza sayımı
+// (KP-48a) var: Tuzla, Marina ve "Tümü"nün hiçbir ekranı okuyucuyu taşımaz (sayım ekranı yalnız perakende şubede açılır).
+// Mal kabul (KP-49) kendi sayfalarını ekler; o sayfalar okuyucuyu yalnız okuyucuEtkin(şube) doğruyken açar.
 // İçerik güvenliği politikası bu işte değişmez (kamera KP-47b'ye kaldı): script-src'de WASM izni yok.
 //
 // Çalıştırma: npx tsx --test tests/barkod-kapsam.test.ts
@@ -18,9 +18,10 @@ const src = join(root, "src");
 const OKUYUCU_KLASORLERI = ["src/lib/barkod", "src/components/barkod"];
 
 /**
- * Okuyucu modüllerini içe aktarabilecek dosyalar (kökten, eğik çizgiyle). Bugün boş; KP-48 ve KP-49 kendi sayfalarını ekler
+ * Okuyucu modüllerini içe aktarabilecek dosyalar (kökten, eğik çizgiyle). Mağaza sayımının kapısı (okuyucuEtkin) ve
+ * ekranı (KP-48a); KP-49 kendi sayfalarını ekler
  */
-const IZIN_LISTESI: readonly string[] = [];
+const IZIN_LISTESI: readonly string[] = ["src/app/panel/magaza/sayim/kapi.tsx", "src/components/magaza/sayim-ekrani.tsx"];
 
 function dosyalar(dir: string): string[] {
   return readdirSync(dir).flatMap((ad) => {
