@@ -1,0 +1,434 @@
+// Barkod okuyucu katmanının saf çekirdeği (KP-47a; docs/BARKOD.md): klavye gibi çalışan okuyucunun algılayıcısı
+// (src/lib/barkod/algilayici.ts: hız eşiği, en kısa kod, Enter / Tab son eki, son eksiz sessizlik, yutma ve geri yazma,
+// değiştirici tuşlar, IME olayları), biçim ve sağlama hanesi (bicim.ts: EAN-13, EAN-8, UPC-A, UPC-E genişletmesi, Code 128
+// / diğer, AIM kimliği), aynı kodun susturulması (okutma.ts) ve okuyucunun yalnız perakende şubede etkin olması (etkin.ts).
+// Tarayıcıdaki davranış (yutma, kutunun geri dönmesi, okutma kutusu) gerçek Chromium'da: npm run barkod:tarayici.
+//
+// Çalıştırma: npx tsx --test tests/barkod-okuyucu.test.ts
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  ARALIK_UST_MS,
+  EN_AZ_UZUNLUK,
+  GEC_SONEK_MS,
+  KOPMA_MS,
+  OkutmaAlgilayici,
+  SESSIZLIK_MS,
+  tekSeferdeMetinMi,
+  type AlgilayiciKarari,
+  type TusGirdisi,
+} from "../src/lib/barkod/algilayici";
+import { barkodCoz, gs1SaglamaHanesi, gs1Tutar, upcEGenislet, upcETutar } from "../src/lib/barkod/bicim";
+import { okuyucuEtkin, okuyucuKapsamdaEtkin } from "../src/lib/barkod/etkin";
+import { barkodMetinleri, BARKOD_METINLERI, okunamadiMetni } from "../src/lib/barkod/metin";
+import { OkutmaIsleyici, TEKRAR_SUSTURMA_MS } from "../src/lib/barkod/okutma";
+import { ALL_BRANCHES } from "../src/lib/branches";
+
+// ── Yardımcılar ────────────────────────────────────────────────────────────────────────────────────────────────
+
+interface Kayit {
+  kararlar: AlgilayiciKarari[];
+  okutmalar: string[];
+  /** Okuyucunun değil, kutunun gördüğü metin: geçen karakterler + geri yazılanlar; okutmada dizinin başına döner */
+  kutu: string;
+  yutulan: number;
+  sonekler: string[];
+}
+
+/**
+ * Algılayıcıyı bir tarayıcı gibi sürer: geçen karakter kutuya yazılır, yutulan yazılmaz, geri yazılan eklenir; okutmada
+ * kutu dizinin ilk karakterinden önceki hâline döner (kancanın yaptığı). Sessizlik zamanlayıcısı her olaydan önce ve
+ * sonda çalıştırılır
+ */
+function sur(olaylar: TusGirdisi[], bitis = Number.POSITIVE_INFINITY, a = new OkutmaAlgilayici()): Kayit {
+  const k: Kayit = { kararlar: [], okutmalar: [], kutu: "", yutulan: 0, sonekler: [] };
+  const anlik = new Map<number, string>();
+  const uygula = (karar: AlgilayiciKarari) => {
+    k.kararlar.push(karar);
+    if (karar.okutma) {
+      k.okutmalar.push(karar.okutma.kod);
+      k.sonekler.push(karar.okutma.sonek);
+      k.kutu = anlik.get(karar.okutma.ilkSira) ?? k.kutu;
+    }
+    if (karar.geriYaz) k.kutu += karar.geriYaz;
+  };
+  const sessizlik = (simdi: number) => {
+    const z = a.sessizlikZamani;
+    if (z !== null && z <= simdi) uygula(a.sessizlik(Math.max(z, Math.min(simdi, z + 5))));
+  };
+  for (const g of olaylar) {
+    sessizlik(g.zaman);
+    const karar = a.tus(g);
+    uygula(karar);
+    if (karar.sira !== undefined) anlik.set(karar.sira, k.kutu);
+    if (karar.yut) k.yutulan++;
+    else if (karar.sira !== undefined) k.kutu += g.key;
+  }
+  sessizlik(bitis);
+  return k;
+}
+
+/** Metni verilen aralıkla tuş olaylarına çevirir; `son`: Enter / Tab son eki (son karakterden `sonekAraligi` sonra) */
+function yaz(metin: string, o: { bas?: number; aralik?: number | ((i: number) => number); son?: "Enter" | "Tab"; sonekAraligi?: number } = {}): TusGirdisi[] {
+  const out: TusGirdisi[] = [];
+  let t = o.bas ?? 1000;
+  const chars = [...metin];
+  chars.forEach((c, i) => {
+    if (i > 0) t += typeof o.aralik === "function" ? o.aralik(i) : (o.aralik ?? 5);
+    out.push({ key: c, zaman: t, shift: /[A-Z]/.test(c) });
+  });
+  if (o.son) out.push({ key: o.son, zaman: t + (o.sonekAraligi ?? (typeof o.aralik === "number" ? o.aralik : 5)) });
+  return out;
+}
+
+const sonZaman = (olaylar: TusGirdisi[]) => olaylar[olaylar.length - 1].zaman;
+
+const EAN13 = "4006381333931";
+const EAN13_BOZUK = "4006381333932";
+
+// ── Algılayıcı: okuyucu hızı ──────────────────────────────────────────────────────────────────────────────────
+
+test("hızlı patlama + Enter: okutma, Enter ve karakterler yutulur, kutuya hiçbir şey kalmaz", () => {
+  const k = sur(yaz(EAN13, { aralik: 5, son: "Enter" }));
+  assert.deepEqual(k.okutmalar, [EAN13]);
+  assert.deepEqual(k.sonekler, ["enter"]);
+  assert.equal(k.kutu, "");
+  // İlk iki karakter okuyucu olduğu anlaşılmadan geçer, sonrası ve Enter yutulur
+  assert.equal(k.yutulan, EAN13.length - 2 + 1);
+  assert.equal(k.kararlar[k.kararlar.length - 1].yut, true, "Enter yutuldu (form gönderilmez)");
+});
+
+test("hızlı patlama + Tab: okutma, Tab yutulur (odak kaymaz)", () => {
+  const k = sur(yaz("ABC-12345", { aralik: 8, son: "Tab" }));
+  assert.deepEqual(k.okutmalar, ["ABC-12345"]);
+  assert.deepEqual(k.sonekler, ["tab"]);
+  assert.equal(k.kutu, "");
+});
+
+test("son eksiz patlama: son karakterden sonra sessizlikle okutma; okutma sessizlikten önce kesinleşmez", () => {
+  const olaylar = yaz(EAN13, { aralik: 4 });
+  const a = new OkutmaAlgilayici();
+  for (const g of olaylar) assert.equal(a.tus(g).okutma, undefined);
+  assert.equal(a.sessizlikZamani, sonZaman(olaylar) + SESSIZLIK_MS);
+  assert.equal(a.sessizlik(sonZaman(olaylar) + SESSIZLIK_MS - 1).okutma, undefined, "süre dolmadan bir şey olmaz");
+  assert.equal(a.sessizlik(sonZaman(olaylar) + SESSIZLIK_MS).okutma?.kod, EAN13);
+  const k = sur(yaz(EAN13, { aralik: 4 }));
+  assert.deepEqual(k.okutmalar, [EAN13]);
+  assert.deepEqual(k.sonekler, ["yok"]);
+  assert.equal(k.kutu, "");
+});
+
+test("0 ms patlama (DataWedge varsayılan gecikmesi): bütün karakterler aynı anda gelse de okutma", () => {
+  const k = sur(yaz(EAN13, { aralik: 0, son: "Enter", sonekAraligi: 0 }));
+  assert.deepEqual(k.okutmalar, [EAN13]);
+  assert.equal(k.kutu, "");
+});
+
+test("DataWedge 20 ms gecikme okutma; 50 ms gecikme okuyucu hızı değil, insan yazımı gibi kutuya düşer", () => {
+  assert.deepEqual(sur(yaz(EAN13, { aralik: 20, son: "Enter" })).okutmalar, [EAN13]);
+  assert.deepEqual(sur(yaz(EAN13, { aralik: 30, son: "Enter" })).okutmalar, [EAN13]);
+  const k = sur(yaz(EAN13, { aralik: 50, son: "Enter" }));
+  assert.deepEqual(k.okutmalar, []);
+  assert.equal(k.kutu, EAN13, "kod kutuda kalır (okutma kutusundaysa Enter'la elle okutma olarak sayılır)");
+  assert.equal(k.kararlar[k.kararlar.length - 1].yut, false, "Enter geçer");
+});
+
+test("yavaş Bluetooth sınırı: ortalama tam 35 ms okutma, 36 ms değil; tek tük takılma ortalamada erir", () => {
+  assert.equal(ARALIK_UST_MS, 35);
+  assert.deepEqual(sur(yaz(EAN13, { aralik: 35, son: "Enter" })).okutmalar, [EAN13]);
+  assert.deepEqual(sur(yaz(EAN13, { aralik: 36, son: "Enter" })).okutmalar, []);
+  // Bluetooth paketlemesi: 10 ms'lik akışta tek bir 90 ms takılma (KOPMA_MS altında): ortalama 16 ms
+  const takilmali = sur(yaz(EAN13, { aralik: (i) => (i === 7 ? 90 : 10), son: "Enter" }));
+  assert.deepEqual(takilmali.okutmalar, [EAN13]);
+  assert.equal(takilmali.kutu, "", "takılmada geri yazılan karakterler de okutmayla geri alınır");
+  // KOPMA_MS'den uzun takılma diziyi böler: iki parça ayrı okutmadır (eşik budur; EAN'ın parçası "diğer" biçimde
+  // bilinmeyen barkod olur, ekran onu ürüne bağlamaz). Kısa parça (< 6) okutma değildir, kutuya geri yazılır
+  const kopuk = sur(yaz(EAN13, { aralik: (i) => (i === 6 ? KOPMA_MS + 20 : 10), son: "Enter" }));
+  assert.deepEqual(kopuk.okutmalar, [EAN13.slice(0, 6), EAN13.slice(6)]);
+  const kisaParca = sur(yaz(EAN13, { aralik: (i) => (i === 3 ? KOPMA_MS + 20 : 10), son: "Enter" }));
+  assert.deepEqual(kisaParca.okutmalar, [EAN13.slice(3)]);
+  assert.equal(kisaParca.kutu, EAN13.slice(0, 3));
+});
+
+test("insan yazımı (≥ 80 ms): okutma yok, her karakter kutuya düşer, hiçbiri yutulmaz; Enter geçer", () => {
+  for (const aralik of [80, 120, 250]) {
+    const k = sur(yaz(EAN13, { aralik, son: "Enter" }));
+    assert.deepEqual(k.okutmalar, [], `${aralik} ms`);
+    assert.equal(k.yutulan, 0, `${aralik} ms`);
+    assert.equal(k.kutu, EAN13);
+  }
+  // Hızlı bir başlangıç ("the" 25 ms) yutmayı başlatır ama ardından gelen insan aralığı yutmayı bırakır: hiçbir şey kaybolmaz
+  const k = sur(yaz("theater", { aralik: (i) => (i <= 2 ? 25 : 90), son: "Enter" }));
+  assert.deepEqual(k.okutmalar, []);
+  assert.equal(k.kutu, "theater");
+  // Hızlı ama kısa yazım (5 karakter, 10 ms): yutulur, sessizlikte geri yazılır
+  const kisa = sur(yaz("abcde", { aralik: 10 }));
+  assert.deepEqual(kisa.okutmalar, []);
+  assert.equal(kisa.kutu, "abcde");
+});
+
+test("karışık: kutuya elle yazılmışken okutma; elle yazılan kalır, okunan kod kutuya karışmaz", () => {
+  const elle = yaz("halı", { aralik: 150 });
+  const okut = yaz(EAN13, { bas: sonZaman(elle) + 400, aralik: 6, son: "Enter" });
+  const sonra = yaz("x", { bas: sonZaman(okut) + 500 });
+  const k = sur([...elle, ...okut, ...sonra]);
+  assert.deepEqual(k.okutmalar, [EAN13]);
+  assert.equal(k.kutu, "halıx");
+});
+
+test("kısa kod (< 6 karakter) okutma değil: Enter geçer, yutulan karakterler geri yazılır", () => {
+  assert.equal(EN_AZ_UZUNLUK, 6);
+  const k = sur(yaz("12345", { aralik: 5, son: "Enter" }));
+  assert.deepEqual(k.okutmalar, []);
+  assert.equal(k.kutu, "12345");
+  const enter = k.kararlar[k.kararlar.length - 1];
+  assert.equal(enter.yut, false);
+  assert.equal(enter.geriYaz, "345", "Enter'dan önce geri yazılır (form doğru değerle gider)");
+  assert.deepEqual(sur(yaz("123456", { aralik: 5, son: "Enter" })).okutmalar, ["123456"]);
+});
+
+test("iki okutma art arda: Enter'lı ve son eksiz; zamanlayıcı geç kalsa da ikinci dizi önceki okutmayı bitirir", () => {
+  const ilk = yaz(EAN13, { aralik: 5, son: "Enter" });
+  const ikinci = yaz("96385074", { bas: sonZaman(ilk) + 300, aralik: 5, son: "Enter" });
+  assert.deepEqual(sur([...ilk, ...ikinci]).okutmalar, [EAN13, "96385074"]);
+  // Son eksiz iki okutma, aralarında sessizlik denetimi hiç çalışmadan (sekme meşgul)
+  const a = new OkutmaAlgilayici();
+  const okunan: string[] = [];
+  for (const g of [...yaz(EAN13, { aralik: 5 }), ...yaz("96385074", { bas: 2000, aralik: 5 })]) {
+    const kr = a.tus(g);
+    if (kr.okutma) okunan.push(kr.okutma.kod);
+  }
+  const z = a.sessizlikZamani!;
+  const kr = a.sessizlik(z);
+  if (kr.okutma) okunan.push(kr.okutma.kod);
+  assert.deepEqual(okunan, [EAN13, "96385074"]);
+});
+
+test("son eksiz okutmadan hemen sonra gelen Enter geç son ektir, yutulur; daha sonra gelen Enter geçer", () => {
+  const olaylar = yaz(EAN13, { aralik: 5 });
+  const a = new OkutmaAlgilayici();
+  for (const g of olaylar) a.tus(g);
+  const z = a.sessizlikZamani!;
+  assert.equal(a.sessizlik(z).okutma?.kod, EAN13);
+  assert.equal(a.tus({ key: "Enter", zaman: z + 20 }).yut, true);
+  // Bir sonraki Enter (ya da süre geçince gelen) geçer
+  assert.equal(a.tus({ key: "Enter", zaman: z + 40 }).yut, false);
+  const b = new OkutmaAlgilayici();
+  for (const g of olaylar) b.tus(g);
+  const zb = b.sessizlikZamani!;
+  b.sessizlik(zb);
+  assert.equal(b.tus({ key: "Enter", zaman: zb + GEC_SONEK_MS + 1 }).yut, false);
+});
+
+test("değiştirici tuşlar: Shift'le gelen büyük harf sayılır, Shift'in kendisi diziyi bozmaz", () => {
+  const olaylar: TusGirdisi[] = [];
+  let t = 1000;
+  for (const c of "AB12CD34") {
+    if (/[A-Z]/.test(c)) olaylar.push({ key: "Shift", zaman: t, shift: true });
+    olaylar.push({ key: c, zaman: (t += 2), shift: /[A-Z]/.test(c) });
+    t += 3;
+  }
+  olaylar.push({ key: "Enter", zaman: t });
+  const k = sur(olaylar);
+  assert.deepEqual(k.okutmalar, ["AB12CD34"]);
+});
+
+test("kısayol (Ctrl / Meta), tuş tekrarı ve denetim tuşları okutma değil; diziyi bitirir", () => {
+  // Ctrl+V gibi kısayol: karakter sayılmaz, yutulmaz
+  const a = new OkutmaAlgilayici();
+  assert.deepEqual(a.tus({ key: "v", zaman: 0, ctrl: true }), { yut: false });
+  assert.equal(a.tus({ key: "c", zaman: 1, meta: true }).sira, undefined);
+  // AltGr (Ctrl + Alt) karakter yazar: "@"
+  assert.notEqual(new OkutmaAlgilayici().tus({ key: "@", zaman: 0, ctrl: true, alt: true }).sira, undefined);
+  // Basılı tutulan tuş (30 ms'de bir tekrar) okuyucu hızında ama okutma değil
+  const tekrar: TusGirdisi[] = [{ key: "a", zaman: 0 }, ...Array.from({ length: 12 }, (_, i) => ({ key: "a", zaman: 500 + i * 30, repeat: true })), { key: "Enter", zaman: 900 }];
+  const k = sur(tekrar);
+  assert.deepEqual(k.okutmalar, []);
+  // Patlamanın ortasında Backspace: dizi biter, yutulanlar geri yazılır
+  const bs = sur([...yaz("123456", { aralik: 5 }), { key: "Backspace", zaman: 1030 }, { key: "Enter", zaman: 1035 }]);
+  assert.deepEqual(bs.okutmalar, []);
+  assert.equal(bs.kutu, "123456");
+  // Shift+Enter son ek değil, denetim tuşudur: dizi okutma sayılmadan biter, olay geçer
+  const se = sur([...yaz("123456", { aralik: 5 }), { key: "Enter", zaman: 1030, shift: true }]);
+  assert.deepEqual(se.okutmalar, []);
+  assert.equal(se.kutu, "123456");
+  assert.equal(se.kararlar[se.kararlar.length - 1].yut, false);
+});
+
+test("IME olayları (keyCode 229, key Unidentified / Process, bileşim) yok sayılır: diziyi ne başlatır ne bozar", () => {
+  const a = new OkutmaAlgilayici();
+  assert.deepEqual(a.tus({ key: "Unidentified", keyCode: 229, zaman: 0 }), { yut: false });
+  assert.deepEqual(a.tus({ key: "Process", zaman: 1 }), { yut: false });
+  assert.deepEqual(a.tus({ key: "a", zaman: 2, composing: true }), { yut: false });
+  assert.equal(a.sessizlikZamani, null, "dizi başlamadı");
+  // Patlamanın içine düşen 229 olayı diziyi bölmez
+  const olaylar = yaz(EAN13, { aralik: 5 });
+  olaylar.splice(5, 0, { key: "Unidentified", keyCode: 229, zaman: olaylar[4].zaman + 1 });
+  olaylar.push({ key: "Enter", zaman: sonZaman(olaylar) + 5 });
+  assert.deepEqual(sur(olaylar).okutmalar, [EAN13]);
+});
+
+test("DataWedge dize biçimi (tek seferde insertText): en az 6 karakter, tek parça metin", () => {
+  assert.equal(tekSeferdeMetinMi("insertText", EAN13), true);
+  assert.equal(tekSeferdeMetinMi("insertText", " 96385074 "), true);
+  assert.equal(tekSeferdeMetinMi("insertText", "a"), false, "tek karakterlik yazım");
+  assert.equal(tekSeferdeMetinMi("insertText", "12345"), false);
+  assert.equal(tekSeferdeMetinMi("insertFromPaste", EAN13), false, "yapıştırma okutma değil");
+  assert.equal(tekSeferdeMetinMi("insertCompositionText", EAN13), false, "bileşim okutma değil");
+  assert.equal(tekSeferdeMetinMi("insertText", "1234\n5678"), false);
+  assert.equal(tekSeferdeMetinMi("insertText", null), false);
+});
+
+// ── Biçim ve sağlama hanesi ───────────────────────────────────────────────────────────────────────────────────
+
+test("GS1 sağlama hanesi: bilinen örnekler", () => {
+  assert.equal(gs1SaglamaHanesi("400638133393"), 1);
+  assert.equal(gs1SaglamaHanesi("9638507"), 4);
+  assert.equal(gs1SaglamaHanesi("03600029145"), 2);
+  assert.equal(gs1SaglamaHanesi("616100000000"), 2);
+  assert.equal(gs1Tutar(EAN13), true);
+  assert.equal(gs1Tutar(EAN13_BOZUK), false);
+  assert.equal(gs1Tutar("12a4"), false);
+});
+
+test("EAN-13: doğru kabul, yanlış sağlama reddedilir (okunamadı)", () => {
+  assert.deepEqual(barkodCoz(EAN13), { tamam: true, kod: EAN13, bicim: "ean_13" });
+  assert.deepEqual(barkodCoz("6161000000002"), { tamam: true, kod: "6161000000002", bicim: "ean_13" });
+  assert.deepEqual(barkodCoz(EAN13_BOZUK), { tamam: false, kod: EAN13_BOZUK, neden: "saglama", bicim: "ean_13" });
+  // Komşu iki hanenin yer değiştirmesi (en sık okuma / yazma hatası) yakalanır
+  assert.equal(barkodCoz("4006381339331").tamam, false);
+});
+
+test("EAN-8: doğru kabul, yanlış reddedilir", () => {
+  assert.deepEqual(barkodCoz("96385074"), { tamam: true, kod: "96385074", bicim: "ean_8" });
+  assert.deepEqual(barkodCoz("96385075"), { tamam: false, kod: "96385075", neden: "saglama", bicim: "ean_8" });
+});
+
+test("UPC-A: doğru kabul, yanlış reddedilir", () => {
+  assert.deepEqual(barkodCoz("036000291452"), { tamam: true, kod: "036000291452", bicim: "upc_a" });
+  assert.deepEqual(barkodCoz("036000291453"), { tamam: false, kod: "036000291453", neden: "saglama", bicim: "upc_a" });
+});
+
+test("UPC-E: dört genişletme kuralı, sağlama genişletilmiş UPC-A'dan", () => {
+  // Son veri hanesi 0–2
+  assert.equal(upcEGenislet("04252614"), "042100005264");
+  // 3
+  assert.equal(upcEGenislet("01234531"), "012300000451");
+  // 4
+  assert.equal(upcEGenislet("01234543"), "012340000053");
+  // 5–9
+  assert.equal(upcEGenislet("01234565"), "012345000065");
+  assert.equal(upcEGenislet("21234565"), null, "sayı sistemi yalnız 0 ya da 1");
+  assert.equal(upcEGenislet("0123456"), null);
+  for (const kod of ["04252614", "01234531", "01234543", "01234565"]) assert.equal(gs1Tutar(upcEGenislet(kod)!), true, kod);
+  assert.equal(upcETutar("04252614"), true);
+  assert.equal(upcETutar("04252615"), false);
+  // EAN-8 sağlaması tutmayan ama UPC-E sağlaması tutan kod UPC-E'dir
+  assert.deepEqual(barkodCoz("04252614"), { tamam: true, kod: "04252614", bicim: "upc_e", upcA: "042100005264" });
+  // İkisi birden tutarsa EAN-8 (kod metni aynı)
+  assert.equal(gs1Tutar("01234565"), true);
+  assert.equal(barkodCoz("01234565").tamam && barkodCoz("01234565").bicim, "ean_8");
+  // Hiçbiri tutmazsa okunamadı (0/1 ile başlıyorsa UPC-E sayılır)
+  assert.deepEqual(barkodCoz("04252615"), { tamam: false, kod: "04252615", neden: "saglama", bicim: "upc_e" });
+});
+
+test("Code 128 / diğer: dış sağlama hanesi yok, olduğu gibi kabul; AIM kimliği biçimi söyler", () => {
+  assert.deepEqual(barkodCoz("MC-TWL-0042"), { tamam: true, kod: "MC-TWL-0042", bicim: "diger" });
+  assert.deepEqual(barkodCoz("123456"), { tamam: true, kod: "123456", bicim: "diger" }, "6 haneli sayı EAN/UPC değil");
+  assert.deepEqual(barkodCoz("12345678901234"), { tamam: true, kod: "12345678901234", bicim: "diger" });
+  // AIM kimliği: ]C0 Code 128 (8, 12, 13 haneli sayı da olsa sağlama aranmaz), ]E0 EAN/UPC
+  assert.deepEqual(barkodCoz("]C0" + EAN13_BOZUK), { tamam: true, kod: EAN13_BOZUK, bicim: "code_128" });
+  assert.deepEqual(barkodCoz("]E0" + EAN13), { tamam: true, kod: EAN13, bicim: "ean_13" });
+  assert.equal(barkodCoz("]E0" + EAN13_BOZUK).tamam, false);
+  assert.equal(barkodCoz("]E0ABC123").tamam, false, "EAN simgesinde harf olmaz");
+  assert.deepEqual(barkodCoz("]E4" + "96385074"), { tamam: true, kod: "96385074", bicim: "ean_8" });
+});
+
+test("geçersiz metin: boş, yalnız boşluk, çok uzun, denetim karakterli", () => {
+  assert.deepEqual(barkodCoz(""), { tamam: false, kod: "", neden: "gecersiz" });
+  assert.deepEqual(barkodCoz("   "), { tamam: false, kod: "", neden: "gecersiz" });
+  assert.equal(barkodCoz("x".repeat(81)).tamam, false);
+  assert.equal(barkodCoz("x".repeat(80)).tamam, true);
+  assert.equal(barkodCoz("12\u000734").tamam, false);
+  assert.deepEqual(barkodCoz(`  ${EAN13}\r`), { tamam: true, kod: EAN13, bicim: "ean_13" }, "baştaki ve sondaki boşluk atılır");
+});
+
+// ── İşleyici: sağlama ve susturma ────────────────────────────────────────────────────────────────────────────
+
+test("işleyici: okundu, okunamadı ve susturuldu; susturma 1500 ms son kabulden sayılır", () => {
+  assert.equal(TEKRAR_SUSTURMA_MS, 1500);
+  const i = new OkutmaIsleyici();
+  assert.deepEqual(i.isle(EAN13, "okuyucu", 1000), { tur: "okundu", okutma: { kod: EAN13, bicim: "ean_13", kaynak: "okuyucu", zaman: 1000 } });
+  assert.deepEqual(i.isle(EAN13, "okuyucu", 1800), { tur: "susturuldu", kod: EAN13 });
+  assert.deepEqual(i.isle(EAN13, "metin", 2499), { tur: "susturuldu", kod: EAN13 }, "susturulan tekrar süreyi uzatmaz ama kaynak fark etmez");
+  assert.equal(i.isle(EAN13, "okuyucu", 2500).tur, "okundu");
+  // Başka kod araya girince aynı kod yeniden sayılır
+  assert.equal(i.isle("96385074", "okuyucu", 2600).tur, "okundu");
+  assert.equal(i.isle(EAN13, "okuyucu", 2700).tur, "okundu");
+  // Okunamayan susturulmaz ve susturma hafızasını değiştirmez
+  assert.deepEqual(i.isle(EAN13_BOZUK, "elle", 2800), { tur: "okunamadi", hata: { kod: EAN13_BOZUK, neden: "saglama", bicim: "ean_13", kaynak: "elle", zaman: 2800 } });
+  assert.equal(i.isle(EAN13_BOZUK, "elle", 2801).tur, "okunamadi");
+  assert.equal(i.isle(EAN13, "okuyucu", 2900).tur, "susturuldu");
+  // UPC-E'nin UPC-A karşılığı sonuçta
+  const u = i.isle("04252614", "okuyucu", 3000);
+  assert.ok(u.tur === "okundu" && u.okutma.upcA === "042100005264");
+});
+
+test("işleyici: susturma kapatılabilir (sayımda aynı ürünü art arda saymak) ve hafızası silinebilir", () => {
+  const i = new OkutmaIsleyici({ tekrarSustur: false });
+  assert.equal(i.isle(EAN13, "okuyucu", 0).tur, "okundu");
+  assert.equal(i.isle(EAN13, "okuyucu", 10).tur, "okundu");
+  i.tekrarSustur = true;
+  assert.equal(i.isle(EAN13, "okuyucu", 20).tur, "susturuldu");
+  i.unut();
+  assert.equal(i.isle(EAN13, "okuyucu", 30).tur, "okundu");
+});
+
+// ── Etkinlik: yalnız perakende şubede ────────────────────────────────────────────────────────────────────────
+
+const tuzla = { id: "tuzla", kind: "fiziksel" as const, active: true, features: ["karaoke", "siparis", "garson", "yemek_karti", "site"], businessType: "kafe" };
+const marina = { id: "marina", kind: "fiziksel" as const, active: true, features: null, businessType: null };
+const magaza = { id: "nairobi", kind: "fiziksel" as const, active: true, features: ["barkod", "stok", "sayim"], businessType: "perakende", sector: "ev_yasam", country: "KE" };
+const online = { id: "online", kind: "online" as const, active: true, features: null };
+
+test("okuyucuEtkin: yalnız perakende ve barkod / sayım / mal kabul özelliklerinden biri açık şubede", () => {
+  assert.equal(okuyucuEtkin(magaza), true);
+  assert.equal(okuyucuEtkin({ ...magaza, features: ["malkabul"] }), true);
+  assert.equal(okuyucuEtkin({ ...magaza, features: ["sayim"] }), true);
+  assert.equal(okuyucuEtkin({ ...magaza, features: ["stok", "iade"] }), false, "okutan özellik kapalı");
+  assert.equal(okuyucuEtkin({ ...magaza, features: [] }), false);
+  assert.equal(okuyucuEtkin({ ...magaza, active: false }), false, "pasif şube");
+  assert.equal(okuyucuEtkin(tuzla), false, "kafe");
+  assert.equal(okuyucuEtkin(marina), false, "tipi okunmamış satır kafe sayılır");
+  // Kafede perakende kimliği yazılmış olsa da (olmamalı) kafe şubesinde etkin değil
+  assert.equal(okuyucuEtkin({ ...tuzla, features: ["barkod", "sayim"] }), false);
+  assert.equal(okuyucuEtkin(online), false);
+  assert.equal(okuyucuEtkin(null), false);
+  assert.equal(okuyucuEtkin(undefined), false);
+});
+
+test("okuyucuKapsamdaEtkin: Tümü'de, kafe şubesinde ve kütükte olmayan kapsamda false", () => {
+  const subeler = [tuzla, marina, magaza, online];
+  assert.equal(okuyucuKapsamdaEtkin(ALL_BRANCHES, subeler), false);
+  assert.equal(okuyucuKapsamdaEtkin("tuzla", subeler), false);
+  assert.equal(okuyucuKapsamdaEtkin("marina", subeler), false);
+  assert.equal(okuyucuKapsamdaEtkin("online", subeler), false);
+  assert.equal(okuyucuKapsamdaEtkin("yok", subeler), false);
+  assert.equal(okuyucuKapsamdaEtkin("nairobi", subeler), true);
+});
+
+// ── Metinler ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+test("metinler iki dilde, aynı anahtarlarla; tanınmayan dil Türkçe; başlıkta sonda nokta yok", () => {
+  assert.deepEqual(Object.keys(BARKOD_METINLERI.tr).sort(), Object.keys(BARKOD_METINLERI.en).sort());
+  for (const dil of ["tr", "en"] as const) for (const [ad, metin] of Object.entries(BARKOD_METINLERI[dil])) {
+    assert.ok(metin.trim().length > 0, `${dil}.${ad}`);
+    assert.doesNotMatch(metin, /\.$/, `${dil}.${ad}`);
+  }
+  assert.equal(barkodMetinleri("en").kutuAdi, "Scan barcode");
+  assert.equal(barkodMetinleri("sw").kutuAdi, "Barkod okut");
+  assert.equal(okunamadiMetni("saglama", "en"), "Barcode could not be read, scan again");
+  assert.equal(okunamadiMetni("gecersiz", "tr"), "Bu bir barkod değil, yeniden okutun");
+});
