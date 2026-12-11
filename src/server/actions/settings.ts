@@ -638,9 +638,10 @@ export async function resetUserTwoFactor(id: number, confirm?: StepUpConfirm) {
  * Hatalı denemeler yüzünden kilitlenen hesabı açar: hesabın kilidi ve bilinen cihazların kendi kilitleri (sayaçlarıyla
  * birlikte; src/server/auth/login-locks.ts). Kişi kendi tarayıcısında 10 kez yanlış parola girince kilit yalnız
  * cihazın satırına yazılır; önceden yönetici bunu ne görebiliyor ne açabiliyordu (denetim YO-03). Yöneticinin kilidini
- * yalnız asıl yönetici açar.
+ * yalnız asıl yönetici açar, kendi parolasıyla (kilit kaba kuvvete karşı koruyordur; açık kalmış bir konsol oturumu tek
+ * dokunuşla kaldıramasın). Personelin ve müdürün kilidi bugünkü gibi tek dokunuş.
  */
-export async function unlockUser(id: number) {
+export async function unlockUser(id: number, confirm?: StepUpConfirm) {
   return attempt(async () => {
     const me = (await getYonetimUser()) ?? (await requireAdmin());
     const userId = z.number().int().positive().parse(id);
@@ -650,6 +651,8 @@ export async function unlockUser(id: number) {
     const guarded = asilHesapRet(me, target, "hesapKilidi");
     if (guarded) throw new UserError(guarded);
     if (yoneticiHesabi(target.role)) await requireAnaAdmin("yoneticiKilidi");
+    const change: StepUpCase = { kind: "unlock", targetRole: target.role };
+    if (needsStepUp(change)) await requireStepUp(me, confirm, `${stepUpWhat(change)}: ${target.email}`);
     const [u] = await db.update(s.users).set({ failedLogins: 0, lockedUntil: null }).where(eq(s.users.id, userId)).returning({ email: s.users.email });
     if (!u) throw new UserError("Kullanıcı bulunamadı");
     await db.delete(s.loginDeviceLocks).where(eq(s.loginDeviceLocks.userId, userId));
@@ -659,8 +662,8 @@ export async function unlockUser(id: number) {
   });
 }
 
-/** Kullanıcının bütün cihazlardaki oturumlarını kapatır (yöneticininkini yalnız asıl yönetici) */
-export async function signOutUserEverywhere(id: number) {
+/** Kullanıcının bütün cihazlardaki oturumlarını kapatır (yöneticininkini yalnız asıl yönetici, kendi parolasıyla) */
+export async function signOutUserEverywhere(id: number, confirm?: StepUpConfirm) {
   return attempt(async () => {
     const me = (await getYonetimUser()) ?? (await requireAdmin());
     const userId = z.number().int().positive().parse(id);
@@ -670,6 +673,8 @@ export async function signOutUserEverywhere(id: number) {
     const guarded = asilHesapRet(me, target, "hesapOturumlari");
     if (guarded) throw new UserError(guarded);
     if (yoneticiHesabi(target.role)) await requireAnaAdmin("yoneticiOturumlari");
+    const change: StepUpCase = { kind: "signout", targetRole: target.role };
+    if (needsStepUp(change)) await requireStepUp(me, confirm, `${stepUpWhat(change)}: ${target.email}`);
     const [u] = await getDb()
       .update(s.users)
       .set({ sessionVersion: sql`${s.users.sessionVersion} + 1` })

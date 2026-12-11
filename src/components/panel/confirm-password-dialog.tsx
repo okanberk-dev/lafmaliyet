@@ -15,7 +15,8 @@ import { PasswordInput } from "@/components/ui/password-input";
  * sözünü döndürür, pencere açık kalır. Eylem atarsa (ağ kesildi, panel güncellendi; denetim E-51) sayfa hata ekranına
  * düşmez: pencere ve yazılan parola yerinde kalır, nedeni alanın altında ayrı bir durum satırında görünür (parola
  * alanı geçersiz işaretlenmez: istek sunucuya ulaşmadı, parola yanlış değil). `description` başlığın altında satır
- * içi durur (Dialog <p> içinde gösterir); özet gibi blok içerik `children` ile alanın üstüne gelir. Açık bir pencerenin
+ * içi durur (Dialog <p> içinde gösterir); özet gibi blok içerik `children` ile alanın üstüne, parolanın yanında istenen
+ * ikinci alan (ör. iki adımlıyı kapatırken kod) `after` ile altına gelir. Açık bir pencerenin
  * içinde değil yanında bağlanır.
  */
 export function ConfirmPasswordDialog({
@@ -24,6 +25,7 @@ export function ConfirmPasswordDialog({
   confirmLabel,
   danger = false,
   children,
+  after,
   onClose,
   onConfirm,
 }: {
@@ -32,6 +34,7 @@ export function ConfirmPasswordDialog({
   confirmLabel: string;
   danger?: boolean;
   children?: ReactNode;
+  after?: ReactNode;
   onClose: () => void;
   onConfirm: (password: string) => Promise<string | null>;
 }) {
@@ -79,6 +82,7 @@ export function ConfirmPasswordDialog({
         <Field label="Parolanız" htmlFor="confirm-pw" error={error}>
           <PasswordInput id="confirm-pw" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={error ? true : undefined} data-autofocus className="h-11 pointer-coarse:h-11" />
         </Field>
+        {after}
         {notice ? (
           <Notice tone="warn" size="sm" live="polite" title={notice} />
         ) : null}

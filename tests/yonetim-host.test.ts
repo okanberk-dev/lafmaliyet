@@ -75,7 +75,7 @@ test("izin matrisi: konsol adresinde yalnız konsol, derlenmiş dosyalar, simgel
   }
 });
 
-test("proxy konsol adresinde: /panel konsola, /giris konsol girişine, /api/pos/gun 404 yanlis_adres, kurucu 404, /yonetim geçer", async () => {
+test("proxy konsol adresinde: /panel konsola, /giris konsol girişine, /api/pos/gun 404 yanlis_adres, kurucu 404, oturumsuz /yonetim girişe", async () => {
   const istek = (path: string, host = "yonetim.laffogato.net") => proxy(new NextRequest(`https://${host}${path}`, { headers: { host } }));
   let r = await istek("/panel/sube-ekleme?x=1");
   assert.equal(r.status, 307);
@@ -90,7 +90,11 @@ test("proxy konsol adresinde: /panel konsola, /giris konsol girişine, /api/pos/
   assert.deepEqual(YANLIS_ADRES, { error: "yanlis_adres" });
   r = await istek("/asilpos/indir/kod");
   assert.equal(r.status, 404);
+  // Oturumsuz ziyaretçi boş kabuk yerine girişe (10 Aralık 2026; ayrıntı tests/konsol-guvenlik.test.ts); giriş geçer
   r = await istek("/yonetim");
+  assert.equal(r.status, 307);
+  assert.equal(r.headers.get("location"), "https://yonetim.laffogato.net/yonetim/giris");
+  r = await istek("/yonetim/giris");
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("x-middleware-next"), "1");
   // Yerel deneme adı da aynı

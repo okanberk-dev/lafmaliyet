@@ -13,11 +13,10 @@ import {
   genelDurum,
   type GenelDurumGirdisi,
 } from "../src/lib/konsol-durum";
-import { KONSOL_LISANS_YOLU, KONSOL_SUBELER_YOLU, KONSOL_YENI_SUBE_YOLU, KONSOL_YONETICILER_YOLU, konsolSubeYolu } from "../src/lib/yonetim-host";
+import { KONSOL_IKI_ADIM_YOLU, KONSOL_LISANS_YOLU, KONSOL_SUBELER_YOLU, KONSOL_YENI_SUBE_YOLU, KONSOL_YONETICILER_YOLU, konsolSubeYolu } from "../src/lib/yonetim-host";
 
 const NOW = Date.parse("2026-12-10T12:00:00Z");
 const SAAT = 3_600_000;
-const HESABIM = "https://ladmin.ornek.test/panel/hesap";
 
 const kurulum = (o: Partial<KasaKurulumu> & { id: string; sube: string }): KasaKurulumu => ({
   ad: null,
@@ -42,7 +41,6 @@ function girdi(o: Partial<GenelDurumGirdisi> = {}): GenelDurumGirdisi {
   return {
     now: NOW,
     meId: 1,
-    hesabim: HESABIM,
     subeler: [
       { id: "marina", name: "Marina", kind: "fiziksel", posSource: "asilpos", active: true },
       { id: "tuzla", name: "Tuzla", kind: "fiziksel", posSource: "modpos", active: true },
@@ -156,7 +154,7 @@ test("kurulumu bitmemiş şube: yalnız açık, fiziksel, kasa programı AsilPOS
   assert.equal(d.kapaliSube, 1);
 });
 
-test("iki adımlı doğrulama: kendi hesabı Hesabım'a, öbür yöneticiler tek maddede Yöneticiler'e; pasif hesap sayılmaz", () => {
+test("iki adımlı doğrulama: kendi hesabı Yöneticiler'deki karta, öbür yöneticiler tek maddede Yöneticiler'e; pasif hesap sayılmaz", () => {
   const d = genelDurum(
     girdi({
       benim: { ikiAdim: false, kalanKod: 0 },
@@ -172,20 +170,20 @@ test("iki adımlı doğrulama: kendi hesabı Hesabım'a, öbür yöneticiler tek
   assert.deepEqual(
     d.dikkat.map((m) => [m.tur, m.href, m.dis ?? false]),
     [
-      ["iki-adim-ben", HESABIM, true],
+      ["iki-adim-ben", KONSOL_IKI_ADIM_YOLU, false],
       ["iki-adim-yonetici", KONSOL_YONETICILER_YOLU, false],
     ],
   );
   assert.match(d.dikkat[1].baslik, /2 yönetici/);
 });
 
-test("az kurtarma kodu: eşik adlı sabit (Yöneticiler'deki uyarıyla aynı), bağlantı Hesabım", () => {
+test("az kurtarma kodu: eşik adlı sabit (Yöneticiler'deki uyarıyla aynı), bağlantı Yöneticiler'deki iki adımlı kartı", () => {
   assert.equal(KURTARMA_KODU_AZ, 2);
   assert.deepEqual(genelDurum(girdi({ benim: { ikiAdim: true, kalanKod: KURTARMA_KODU_AZ + 1 } })).dikkat, []);
   const d = genelDurum(girdi({ benim: { ikiAdim: true, kalanKod: KURTARMA_KODU_AZ } }));
   assert.deepEqual(
     d.dikkat.map((m) => [m.tur, m.href]),
-    [["kurtarma-kodu", HESABIM]],
+    [["kurtarma-kodu", KONSOL_IKI_ADIM_YOLU]],
   );
   assert.match(d.dikkat[0].baslik, /2 kurtarma kodu/);
 });

@@ -21,9 +21,12 @@ export interface ActionGates {
   gates: Gate[];
 }
 
-const GATE_NAMES = new Set(["requireAdmin", "requireAnaAdmin", "requireUser", "requireSignedIn", "requireCan", "requireRole"]);
-/** requireAnaAdmin önce requireAdmin'den geçer (src/server/auth/dal.ts; ana yönetici şube ekler): kapı olarak yönetici */
-const GATE_ALIAS: Record<string, Gate["kind"]> = { requireAnaAdmin: "requireAdmin" };
+const GATE_NAMES = new Set(["requireAdmin", "requireAnaAdmin", "requireYonetim", "requireUser", "requireSignedIn", "requireCan", "requireRole"]);
+/**
+ * requireAnaAdmin önce requireAdmin'den geçer (src/server/auth/dal.ts; ana yönetici şube ekler): kapı olarak yönetici.
+ * requireYonetim (konsol oturumu: yönetici ve asıl yönetici) da yönetici sayılır; ondan dar
+ */
+const GATE_ALIAS: Record<string, Gate["kind"]> = { requireAnaAdmin: "requireAdmin", requireYonetim: "requireAdmin" };
 
 function walk(root: string, dir: string): string[] {
   return readdirSync(join(root, dir)).flatMap((n) => {

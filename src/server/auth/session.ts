@@ -132,21 +132,34 @@ export const YONETIM_PENDING_COOKIE = `${PREFIX}laf_yonetim_2fa`;
 export const YONETIM_TYP = "yonetim";
 export const YONETIM_PENDING_TYP = "yonetim-2fa";
 
-export async function signYonetim(payload: { sub: string; name: string; role: Role; sv: number }) {
+/**
+ * Konsol oturumunun mutlak süresi (saat): girişten bu kadar sonra yeniden giriş istenir, kullanılsa da uzamaz. Panel
+ * oturumu (SESSION_DAYS) değişmez. Doğrulayıcı da belirtecin yaşına bakar (`maxTokenAge`): bu kuraldan önce verilen
+ * 30 günlük konsol belirteçleri de verildikten 12 saat sonra geçmez. Çerezin ömrü (dal.ts) belirteçten uzun kalabilir;
+ * süresi geçen çerezi proxy oturum-bitti yoluna gönderir, orada silinir
+ */
+export const YONETIM_SAAT = 12;
+
+/** `now`: testler geçmişte verilmiş belirteç üretebilsin */
+export async function signYonetim(payload: { sub: string; name: string; role: Role; sv: number }, now: Date = new Date()) {
+  const iat = Math.floor(now.getTime() / 1000);
   return new SignJWT({ name: payload.name, role: payload.role, sv: payload.sv, typ: YONETIM_TYP })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.sub)
     .setJti(crypto.randomUUID())
-    .setIssuedAt()
-    .setExpirationTime(`${SESSION_DAYS}d`)
+    .setIssuedAt(iat)
+    .setExpirationTime(iat + YONETIM_SAAT * 3600)
     .sign(secretKey());
 }
 
-/** Konsol belirteci: imza geçerli, tür tam "yonetim" (türsüz eski panel oturumu da geçmez), rol tanınır */
-export async function verifyYonetim(token: string | undefined): Promise<SessionPayload | null> {
+/**
+ * Konsol belirteci: imza geçerli, tür tam "yonetim" (türsüz eski panel oturumu da geçmez), rol tanınır, verileli en
+ * çok YONETIM_SAAT saat olmuş (verilme anı zorunlu)
+ */
+export async function verifyYonetim(token: string | undefined, now: Date = new Date()): Promise<SessionPayload | null> {
   if (!token) return null;
   try {
-    const { payload } = await jwtVerify(token, secretKey(), { algorithms: ["HS256"] });
+    const { payload } = await jwtVerify(token, secretKey(), { algorithms: ["HS256"], maxTokenAge: `${YONETIM_SAAT}h`, currentDate: now });
     if (payload.typ !== YONETIM_TYP || !payload.sub || !isRole(payload.role)) return null;
     return payload as SessionPayload;
   } catch {

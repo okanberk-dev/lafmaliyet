@@ -79,14 +79,14 @@ export async function yonetimGirisAction(_prev: YonetimGirisState, formData: For
   }
 
   const deviceId = knownDeviceId(user, await readDevice());
-  const r = await charge(user.id, deviceId);
+  const r = await charge(user.id, deviceId, isAnaAdmin(user));
   if (!r.ok) {
     // Kilitliyken deneme değerlendirilmez; IP'nin payından da düşmez
     loginIp.undo(ip);
     return fail(lockedMessage(r.until));
   }
   if (!(await verifyPassword(password, user.passwordHash))) {
-    if (r.locked) await logLock(user, "parola (yönetim konsolu)", deviceId);
+    if (r.locked) await logLock(user, "parola (yönetim konsolu)", deviceId, r.seri);
     return fail(r.locked ? lockedMessage(r.locked) : WRONG);
   }
   loginIp.undo(ip);
@@ -119,14 +119,14 @@ export async function yonetimKodAction(_prev: YonetimKodState, formData: FormDat
   }
   const deviceId = knownDeviceId(user, await readDevice());
   // Kod da doğrulanmadan önce sayılır (panelle ortak pay)
-  const r = await charge(user.id, deviceId);
+  const r = await charge(user.id, deviceId, isAnaAdmin(user));
   if (!r.ok) {
     await clearYonetimPending();
     return { error: lockedMessage(r.until), expired: true };
   }
   if (await secondFactorOk(user, code, "Yönetim konsolu")) return tamamla(user);
 
-  if (r.locked) await logLock(user, "iki adımlı kod (yönetim konsolu)", deviceId);
+  if (r.locked) await logLock(user, "iki adımlı kod (yönetim konsolu)", deviceId, r.seri);
   await slow();
   if (r.locked) {
     await clearYonetimPending();

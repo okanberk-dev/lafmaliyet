@@ -220,9 +220,12 @@ test("yedek dışı: kurallar şemada var olan tablo ve sütunları gösterir; i
     if (eskiTablo(t)) continue;
     assert.ok(byName.get(t)?.has(c), `NOT_SECRET › ${id}: şemada yok`);
   }
-  // Parola özeti, iki adımlı anahtar, kurtarma kodları, tek kullanımlık bağlantılar ve cihaz anahtarları
+  // Parola özeti, iki adımlı anahtar, kurtarma kodları, tek kullanımlık bağlantılar ve cihaz anahtarları; kilidin
+  // kademesi ve kilit e-postasının zamanı geçicidir
   assert.deepEqual([...TABLE_RULES.users.dropColumns!].sort(), [
     "failed_logins",
+    "lock_mail_at",
+    "lock_streak",
     "locked_until",
     "password_hash",
     "recovery_codes",
@@ -444,6 +447,7 @@ test("kullanıcılar: aynı e-posta (büyük/küçük harf farksız) parolasın�
   );
   assert.equal(m.rows[0].failed_logins, 0);
   assert.equal(m.rows[0].locked_until, null);
+  assert.deepEqual([m.rows[0].lock_streak, m.rows[0].lock_mail_at], [0, null], "kilidin serisi ve e-posta sınırı da geçicidir");
   // Eşleşmeyen: davet bekliyor, iki adımlı kapalı
   assert.equal(m.rows[1].password_hash, INVITE);
   assert.equal(m.rows[1].totp_enabled, false);

@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 
 import { eq, lt, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { redirect } from "next/navigation";
 
 import { needsTwoFactorSetup, TWO_FACTOR_SETUP_PATH } from "@/lib/admin-security";
@@ -12,6 +13,7 @@ import { isAnaAdmin, KONSOLDA_YAPILIR, yalnizAsilYonetici, type AsilYoneticiIsi 
 import { BRANCH_ROLES, can, homeFor, isAdmin, isRetiredRole, managerWithoutBranch, type Capability } from "@/lib/roles";
 import { YONETIM_GIRIS, YONETIM_OTURUM_BITTI } from "@/lib/yonetim-host";
 import { getDb, schema as s } from "@/server/db";
+import { istekAni } from "@/server/istek-ani";
 import { UserError } from "@/server/user-error";
 
 import {
@@ -64,8 +66,14 @@ export interface CurrentUser {
 /** Oturumun kullanıcısı ve iki adımlıyı kurmadan panele giremeyen kişi mi (zorunluluk açıkken yönetici, müdür; src/lib/admin-security.ts) */
 type SessionUser = CurrentUser & { needsTwoFactor: boolean; totpEnabled: boolean };
 
-/** Oturumu doğrular ve kullanıcı veritabanında hâlâ aktif mi diye bakar (iki adımlı zorunluluğunu söyler, uygulamaz) */
-async function readSessionUser(): Promise<SessionUser | null> {
+/**
+ * Oturumu doğrular ve kullanıcı veritabanında hâlâ aktif mi diye bakar (iki adımlı zorunluluğunu söyler, uygulamaz).
+ * Sunucu bileşeni çiziminde bir kez okunur (React cache: düzen, sayfa ve bölümler aynı okumayı paylaşır); eylemde, uçta
+ * ve betikte her çağrı yeniden okur. Next'in aynı istekteki ön getirme çiziminde baştan durur: sayfanın okumaları ikinci
+ * kez yapılmaz (src/server/istek-ani.ts)
+ */
+const readSessionUser = cache(async (): Promise<SessionUser | null> => {
+  await istekAni();
   const token = readCookie(await cookies(), SESSION_COOKIE, LEGACY_COOKIES.session.name);
   const session = await verifySession(token);
   if (!session) return null;
@@ -96,7 +104,7 @@ async function readSessionUser(): Promise<SessionUser | null> {
   if (isRetiredRole(u.role)) return null;
   const branchId = (BRANCH_ROLES as readonly string[]).includes(u.role) ? u.branchId : null;
   return { id: u.id, name: u.name, email: u.email, role: u.role, branchId, needsTwoFactor: needsTwoFactorSetup(u), totpEnabled: u.totpEnabled };
-}
+});
 
 // Şubesi kapalı müdürün kuralı saf dosyada (src/lib/roles.ts): oturum, giriş ve bildirim aynı kuralı okur
 export { managerWithoutBranch };

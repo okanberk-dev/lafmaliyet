@@ -4,10 +4,12 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { islemHedefi, KURULUM_ID, simdiGuncelleMetni, type EslenmisKurulum } from "@/lib/asilpos/kasa-guncelleme";
+import type { StepUpConfirm } from "@/lib/step-up";
 import { logActivity } from "@/server/actions/log";
 import { attempt } from "@/server/actions/util";
 import { kasaListesi, kasaUcunaGonder, type KasaUcuYaniti } from "@/server/asilpos/kasa-guncelleme";
 import { requireAnaAdmin } from "@/server/auth/dal";
+import { requireStepUp } from "@/server/auth/step-up";
 import { listBranches } from "@/server/branches";
 import { getDb } from "@/server/db";
 import { UserError } from "@/server/user-error";
@@ -16,7 +18,8 @@ import { UserError } from "@/server/user-error";
  * Yönetim konsolu › Lisans ve güncelleme › Kasaların güncellemesi (O1; docs/ASILPOS.md › Konsoldan kasa güncellemesi):
  * AsilPOS Merkez'in "Şimdi güncelle", "Sürümü sabitle" ve "Sabitlemeyi kaldır"ı, panelin imzalı isteğiyle
  * (src/server/asilpos/kasa-guncelleme.ts; kasa ucu api/_panel-kasa.ts). Yalnız asıl yönetici, yalnız konsol oturumuyla
- * (requireAnaAdmin). Hedef kurulum sunucuda Merkez'in güncel listesinden yeniden denetlenir (`hedefKasa`: panel şubesiyle
+ * (requireAnaAdmin) ve kendi parolasıyla (requireStepUp; hedef denetlendikten sonra, kasa ucuna gitmeden önce: açık
+ * kalmış bir konsol oturumu kasalara tek dokunuşla komut gönderemesin). Hedef kurulum sunucuda Merkez'in güncel listesinden yeniden denetlenir (`hedefKasa`: panel şubesiyle
  * eşleşen, o şubenin güncel kurulumu; Merkez başka işletmelerin kasalarını da listeler). Kasa ucu lisansı, kurulumu,
  * sürümün kanalda olduğunu ve menü kipi / göç uyumunu kendisi denetler; kasa yeni sürümü yalnız gün kapalıyken kurar. Her
  * işlem panelin işlem geçmişine ve Uzaktan › Geçmiş'e yazılır; günlükteki ad sunucunun listesinden (istemciden değil).
@@ -48,11 +51,12 @@ function ucHatasi(r: Extract<KasaUcuYaniti, { ok: false }>): never {
 }
 
 /** "Şimdi güncelle": kasa bir sonraki bağlantısında güncellemeyi alır, gün kapalıyken kurar */
-export async function kasaSimdiGuncelle(input: { kurulum: string }) {
+export async function kasaSimdiGuncelle(input: { kurulum: string }, confirm?: StepUpConfirm) {
   return attempt(async () => {
     const me = await requireAnaAdmin("kasaGuncelleme");
     const d = z.object({ kurulum }).parse(input);
     const { etiket } = await hedefKasa(d.kurulum);
+    await requireStepUp(me, confirm, `Kasayı şimdi güncelle: ${etiket}`, "AsilPOS");
     const r = await kasaUcunaGonder("simdi-guncelle", { kurulum: d.kurulum });
     if (!r.ok) ucHatasi(r);
     const m = simdiGuncelleMetni(r.body);
@@ -64,12 +68,13 @@ export async function kasaSimdiGuncelle(input: { kurulum: string }) {
 }
 
 /** "Sürümü sabitle": kasaya "Bu sürümde kalsın" komutu (kanalın son 10 sürümünden biri); kasa bağlanınca uygular */
-export async function kasaSurumuSabitle(input: { kurulum: string; build: number }) {
+export async function kasaSurumuSabitle(input: { kurulum: string; build: number }, confirm?: StepUpConfirm) {
   return attempt(async () => {
     const me = await requireAnaAdmin("kasaGuncelleme");
     const d = z.object({ kurulum, build: z.number().int().positive() }).parse(input);
     const { etiket, liste } = await hedefKasa(d.kurulum);
     const surum = liste.surumler.find((v) => v.build === d.build)?.surum ?? null;
+    await requireStepUp(me, confirm, `Kasanın sürümünü sabitle: ${etiket} · ${surum ?? `derleme ${d.build}`}`, "AsilPOS");
     const r = await kasaUcunaGonder("sabitle", { kurulum: d.kurulum, build: d.build });
     if (!r.ok) ucHatasi(r);
     const metin = `Sabitleme gönderildi${surum ? ` (${surum})` : ""}, kasa bekleniyor: kasa bir sonraki bağlantısında uygular; o sürümde değilse gün kapalıyken o sürümü kurar.`;
@@ -80,11 +85,12 @@ export async function kasaSurumuSabitle(input: { kurulum: string; build: number 
 }
 
 /** "Sabitlemeyi kaldır": kasa olağan güncellemeye döner. `at`: ekranın gördüğü sabitleme (arada yenisi konduysa reddedilir) */
-export async function kasaSabitlemeyiKaldir(input: { kurulum: string; at: number }) {
+export async function kasaSabitlemeyiKaldir(input: { kurulum: string; at: number }, confirm?: StepUpConfirm) {
   return attempt(async () => {
     const me = await requireAnaAdmin("kasaGuncelleme");
     const d = z.object({ kurulum, at: z.number().int().nonnegative() }).parse(input);
     const { etiket } = await hedefKasa(d.kurulum);
+    await requireStepUp(me, confirm, `Kasanın sabitlemesini kaldır: ${etiket}`, "AsilPOS");
     const r = await kasaUcunaGonder("sabit-kaldir", { kurulum: d.kurulum, at: d.at });
     if (!r.ok) ucHatasi(r);
     await logActivity(me, "Kasanın sürüm sabitlemesi kaldırıldı (konsol)", etiket, { branchId: null });

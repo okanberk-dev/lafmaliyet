@@ -355,8 +355,8 @@ describe("Asıl yönetici: veritabanında", { skip: !SERVER_URL && "ASIL_YONETIC
     assert.deepEqual(await settings.unlockUser(ids.ali), { ok: false, error: KONSOLDA_YAPILIR });
     assert.deepEqual(await settings.signOutUserEverywhere(ids.ali), { ok: false, error: KONSOLDA_YAPILIR });
     await konsol();
-    assert.equal((await settings.unlockUser(ids.ali)).ok, true);
-    assert.equal((await settings.signOutUserEverywhere(ids.ali)).ok, true);
+    assert.equal((await settings.unlockUser(ids.ali, { password: PASSWORD })).ok, true);
+    assert.equal((await settings.signOutUserEverywhere(ids.ali, { password: PASSWORD })).ok, true);
   });
 
   test("asıl yöneticinin adresi, o adresle hesap yokken de alınamaz (istisna kapandı); yönetici rolüyle de", async () => {

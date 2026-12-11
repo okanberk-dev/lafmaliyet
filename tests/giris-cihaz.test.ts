@@ -26,13 +26,13 @@ const fn = (name: string) => AUTH.slice(AUTH.indexOf(`export async function ${na
 
 test("bilinen cihaz: hata payı veritabanında (bellekte değil), IP sınırı ona da işler, kilidi işlem geçmişine yazılır", () => {
   assert.doesNotMatch(AUTH, /deviceLock/, "bellekteki cihaz payı kalktı");
-  assert.match(AUTH, /deviceId \? reserveDeviceAttempt\(getDb\(\), userId, deviceId\) : reserveAttempt\(userId\)/);
+  assert.match(AUTH, /deviceId \? reserveDeviceAttempt\(getDb\(\), userId, deviceId\) : reserveAttempt\(userId, kademeli\)/);
   assert.match(AUTH, /if \(deviceId\) await refundDeviceAttempt\(getDb\(\), userId, deviceId\);/);
   const login = fn("loginAction");
   assert.match(login, /if \(!loginIp\.hit\(ip\)\) return fail\(TOO_MANY\);/, "IP sınırında bilinen cihaz ayrıcalığı yok");
   assert.doesNotMatch(login, /!deviceKey|!deviceId &&/);
-  assert.match(login, /if \(r\.locked\) await logLock\(user, "parola", deviceId\);/);
-  assert.match(fn("verifyLoginCodeAction"), /if \(r\.locked\) await logLock\(user, "iki adımlı kod", deviceId\);/);
+  assert.match(login, /if \(r\.locked\) await logLock\(user, "parola", deviceId, r\.seri\);/);
+  assert.match(fn("verifyLoginCodeAction"), /if \(r\.locked\) await logLock\(user, "iki adımlı kod", deviceId, r\.seri\);/);
   // Başarılı girişte cihazın sayacı silinir
   assert.match(AUTH, /await clearDeviceAttempts\(getDb\(\), user\.id, did\);/);
   // Kilidin işlem geçmişi satırı bilinen cihazı söyler; hesabın kendisiyle yazılır
