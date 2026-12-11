@@ -45,6 +45,8 @@ değil, adresiyle tanımlı tek bir yönetici hesabıdır.
 | `yonetim` | Ayarlar, kullanıcılar, Paraşüt, yedek, anahtarlar, şube ayarları, Claude bağlantısı, tam dışa aktarım | yönetici |
 | `sube.tumu` | Bütün şubeleri görmek ve seçmek | yönetici |
 | `katalog.yonet` | Perakende kataloğu (mağaza şubesinin ürünleri; [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)): okumak ve yazmak; müdür yalnız kendi şubesinin, alış maliyeti yalnız yöneticide. Müdür kendi mağazasının satış ve liste fiyatını da yazar (kafede fiyat değiştirme yalnız yöneticide; mağazada bu fark bilinçli, KP-56'nın açık sorusu). Geçici: kesin tablo KP-56'da | yönetici, müdür |
+| `stok.say` | Mağaza stok belgesi (sayım, mal kabul, stok çıkışı; [MAGAZA-STOK.md](MAGAZA-STOK.md)): belge açmak, barkod okutmak, sayımı bitirmek, mal kabulü tamamlamak. Yalnız perakende şubede, stok açıkken; müdür ve personel yalnız kendi şubesinin belgesine, şubesiz personel hiçbirine. Sayan beklenen miktarı görmez (kör sayım). Geçici: kesin tablo KP-56'da | yönetici, müdür, personel |
+| `stok.onay` | Mağaza stok belgesinin yetkili işleri: sayımı onaylamak ve sayılmayanlar kararı (Değiştirme ya da Sıfırla), saymaya devam, iptal, onaylı belgeyi geri çekmek, stok çıkışını tamamlamak; beklenen miktarı ve farkı görmek. Geçici: kesin tablo KP-56'da | yönetici, müdür |
 
 - **Kapılar** (`src/server/auth/dal.ts`): `requireAdmin()` (yalnız yönetici), `requireCan(yetenek)`,
   `requireRole(...roller)`, `requireUser()` (yalnız kendi hesabı ve salt okuma), `requireSignedIn()` (iki adımlı
