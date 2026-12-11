@@ -1,0 +1,14 @@
+{
+ "tuzla": {
+  "durum": 200,
+  "etag": null,
+  "onbellek": "no-store",
+  "metin": "{\"ok\":true,\"surum\":\"\",\"baglanti\":{},\"menu\":{\"isaret\":\"1.0\",\"kaynak\":\"karma\"},\"ozellikler\":{\"garson\":true}}"
+ },
+ "marina": {
+  "durum": 200,
+  "etag": null,
+  "onbellek": "no-store",
+  "metin": "{\"ok\":true,\"surum\":\"\",\"baglanti\":{},\"menu\":{\"isaret\":\"1.0\",\"kaynak\":\"panel\"},\"modpos\":{\"isaret\":\"6e29f6721fd708e5\"},\"ozellikler\":{\"garson\":true}}"
+ }
+}

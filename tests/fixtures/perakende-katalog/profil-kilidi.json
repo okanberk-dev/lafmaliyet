@@ -1,0 +1,67 @@
+{
+ "tuzla: iş türü perakende": {
+  "ok": false,
+  "error": "Siteye bağlı şubenin ülkesi ve iş türü değişmez"
+ },
+ "tuzla: ülke Kenya": {
+  "ok": false,
+  "error": "Şubenin ülkesi henüz Kenya yapılamıyor: panel iki para birimini ayrı göstermeye hazır olunca yapılabilecek."
+ },
+ "tuzla: iş türü kafe (aynı)": {
+  "ok": true,
+  "data": {
+   "id": "tuzla"
+  }
+ },
+ "marina: iş türü perakende": {
+  "ok": false,
+  "error": "Siteye bağlı şubenin ülkesi ve iş türü değişmez"
+ },
+ "marina: ülke Kenya": {
+  "ok": false,
+  "error": "Şubenin ülkesi henüz Kenya yapılamıyor: panel iki para birimini ayrı göstermeye hazır olunca yapılabilecek."
+ },
+ "marina: iş türü kafe (aynı)": {
+  "ok": true,
+  "data": {
+   "id": "marina"
+  }
+ },
+ "subeler": [
+  [
+   "marina",
+   "TR",
+   "TRY",
+   "kafe",
+   null,
+   "tr",
+   "kendi",
+   [
+    "siparis",
+    "garson",
+    "yemek_karti",
+    "site"
+   ],
+   true,
+   "asilpos"
+  ],
+  [
+   "tuzla",
+   "TR",
+   "TRY",
+   "kafe",
+   null,
+   "tr",
+   "kendi",
+   [
+    "siparis",
+    "garson",
+    "yemek_karti",
+    "karaoke",
+    "site"
+   ],
+   true,
+   "modpos"
+  ]
+ ]
+}
