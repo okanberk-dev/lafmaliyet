@@ -9,6 +9,9 @@
 // - düzenleme yama: gönderilmeyen alan değişmez, değişiklik yoksa rev artmaz; arşiv ve geri alma;
 // - liste: arama (ad, barkod, stok kodu, grup), kategori öneki, durum, sayfa;
 // - şube: kataloğu olan şubenin ülkesi, para birimi ve iş türü değişmez, şube silinmez (kataloğu olmayan mağaza değişir);
+// - yarış: şube profilinin düzenlemesi ile kataloğun ilk ürünü aynı anda yazılınca biri öbürünü görür; kataloğu olan ama iş
+//   türü kafe kalmış şube perakendeye dönebilir;
+// - bozuk girdi: görünmeyen ve tam genişlikli karakterli kod, NUL, sonsuz sayfa, geçersiz kimlik doğal yanıt alır;
 // - yedek: tablo satırlarıyla yedeğe girer.
 // Kafenin çıktısının (Tuzla, Marina) katalog doluyken aynı kaldığı tests/perakende-katalog-sabit-db.test.ts'te.
 //
@@ -395,6 +398,103 @@ describe("perakende kataloğu, veritabanında", { skip: !SERVER_URL && "PERAKEND
     await db.update(s.branches).set({ active: false }).where(eq(s.branches.id, "eldoret"));
     assert.equal((await k.katalogListele(kisi.ana, "eldoret", { durum: "hepsi" })).toplam, 1);
     await red(k.urunOlustur(kisi.ana, "eldoret", { ad: "Cushion 2", fiyat: 300_00 }), k.KATALOG_SUBE_KAPALI);
+  });
+
+  test("tekillik: aynı barkodun görünmeyen karakterli ya da tam genişlikli yazımı yeni ürün açamaz", async () => {
+    const gorunmez = "Barkodda görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden yazın";
+    for (const c of ["\u200b", "\u200c", "\u2060", "\u00ad", "\u200f"]) {
+      await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Kopya", barkod: `8680000000013${c}`, fiyat: 100_00 }), gorunmez);
+      await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Kopya", barkod: `${c}8680000000013`, fiyat: 100_00 }), gorunmez);
+    }
+    await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Kopya", barkod: "８６８００００００００１３", fiyat: 100_00 }), /^Barkodda tam genişlikli/);
+    await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Kopya", sku: "MC-DCS-BEJ-200\u200b", fiyat: 100_00 }), /^Stok kodunda \(SKU\) görünmeyen/);
+    await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Kopya", sku: "ＭＣ-DCS-BEJ-200", fiyat: 100_00 }), /^Stok kodunda \(SKU\) tam genişlikli/);
+    await red(k.urunGuncelle(kisi.ana, "nairobi", urun.havlu, { barkod: "8680000000013\u00ad" }), gorunmez);
+    assert.equal((await db.select().from(s.perakendeUrunler).where(like(s.perakendeUrunler.ad, "Kopya%"))).length, 0);
+    // Okutulan ya da kopyalanan barkod görünmeyen karakteriyle de bulunur
+    assert.equal((await k.barkodlaBul(kisi.ana, "nairobi", "\u200b8680000000013\u00ad"))?.id, urun.nevresimBej);
+  });
+
+  test("bozuk girdi ham veritabanı hatasına düşmez: NUL, sonsuz sayfa, geçersiz kimlik", async () => {
+    await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Tow\u0000el", fiyat: 100_00 }), "Ürün adında yazdırılamayan karakter var");
+    await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Towel", sku: "MC\u0000X", fiyat: 100_00 }), /^Stok kodunda \(SKU\) görünmeyen/);
+    await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Towel", grupKodu: "MC\u0000X", fiyat: 100_00 }), /^Grup kodunda görünmeyen/);
+    await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Towel", kategoriYolu: "Bath > T\u0000", fiyat: 100_00 }), "Kategori adında yazdırılamayan karakter var");
+    await red(k.urunOlustur(kisi.ana, "nairobi", { ad: "Towel", nitelikler: [{ name: "Colour", value: "Wh\u0000ite" }], fiyat: 100_00 }), "Nitelikte yazdırılamayan karakter var");
+    await red(k.urunGuncelle(kisi.ana, "nairobi", urun.havlu, { ad: "Bath\u0000" }), "Ürün adında yazdırılamayan karakter var");
+    await red(k.katalogListele(kisi.ana, "nairobi", { kategori: "Bedroom\u0000" }), "Kategori adında yazdırılamayan karakter var");
+    // Arama ve barkodla bulma NUL'u atar
+    assert.deepEqual((await k.katalogListele(kisi.ana, "nairobi", { arama: "duv\u0000et" })).urunler.map((u) => u.id), [urun.nevresimBej, urun.nevresimGri]);
+    assert.equal((await k.barkodlaBul(kisi.ana, "nairobi", "8680000000013\u0000"))?.id, urun.nevresimBej);
+    assert.equal(await k.barkodlaBul(kisi.ana, "nairobi", "\u0000"), null);
+    // Sayfa: sonsuz ve sayı olmayan varsayılana, çok büyük sınıra iner
+    for (const sayfa of [Infinity, -Infinity, NaN]) assert.equal((await k.katalogListele(kisi.ana, "nairobi", { sayfa })).sayfa, 1, String(sayfa));
+    assert.equal((await k.katalogListele(kisi.ana, "nairobi", { sayfaBoyu: Infinity })).sayfaBoyu, k.SAYFA_BOYU);
+    const uzak = await k.katalogListele(kisi.ana, "nairobi", { sayfa: 1e300 });
+    assert.deepEqual([uzak.sayfa, uzak.urunler.length], [k.SAYFA_EN_COK, 0]);
+    // Kimlik: kesirli, sonsuz, NaN ya da integer sütuna sığmayan ürün yoktur
+    for (const id of [NaN, Infinity, 1.5, 0, -3, 2 ** 40]) {
+      assert.equal(await k.urunGetir(kisi.ana, "nairobi", id), null, String(id));
+      await red(k.urunGuncelle(kisi.ana, "nairobi", id, { fiyat: 100_00 }), "Ürün bu şubenin kataloğunda yok");
+      await red(k.urunArsivle(kisi.ana, "nairobi", id, true), "Ürün bu şubenin kataloğunda yok");
+    }
+  });
+
+  test("yarış: iş türü kafeye dönerken kataloğa ilk ürün yazılamaz; ilk ürün önce yazılırsa iş türü değişmez", async () => {
+    const branches = await import("../src/server/actions/branches");
+    await db.insert(s.branches).values([
+      { id: "garissa", name: "Garissa", sortOrder: 8, ...MAGAZA },
+      { id: "nakuru", name: "Nakuru", sortOrder: 9, ...MAGAZA },
+    ]);
+    const dis = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+    /** Test veritabanında satır kilidi bekleyen bir bağlantı olana dek bekler */
+    const bekleyen = async () => {
+      for (let i = 0; i < 200; i++) {
+        const [r] = await admin`select count(*)::int as n from pg_stat_activity where datname = ${DB_NAME} and wait_event_type = 'Lock'`;
+        if (r.n > 0) return;
+        await new Promise((ok) => setTimeout(ok, 25));
+      }
+      assert.fail("kilit bekleyen bağlantı yok");
+    };
+    try {
+      // 1) Şube düzenlemesi şube satırını tuttu (iş türü kafeye dönüyor); katalog yazımı kapıyı geçmişken bekler, sonra
+      // şubenin güncel hâlini görür ve reddedilir
+      let yazim: Promise<unknown> = Promise.resolve();
+      await dis.begin(async (tx) => {
+        await tx`select id from branches where id = 'garissa' for update`;
+        yazim = k.urunOlustur(kisi.ana, "garissa", { ad: "Yarış", barkod: "8680000000501", fiyat: 100_00 });
+        yazim.catch(() => {});
+        await bekleyen();
+        await tx`update branches set business_type = 'kafe', sector = null where id = 'garissa'`;
+      });
+      await red(yazim, k.KATALOG_PERAKENDE_DEGIL);
+      assert.equal((await db.select().from(s.perakendeUrunler).where(eq(s.perakendeUrunler.branchId, "garissa"))).length, 0);
+      // 2) Katalog yazımı şube satırını tuttu (ilk ürün yazılıyor); şube düzenlemesi denetimi geçmişken bekler, sonra ilk
+      // ürünü görür ve iş türü değişmez
+      let duzenleme: Promise<unknown> = Promise.resolve();
+      await dis.begin(async (tx) => {
+        await tx`select id from branches where id = 'nakuru' for share`;
+        duzenleme = branches.updateBranch({ id: "nakuru", isTuru: "kafe" });
+        await bekleyen();
+        await tx`insert into perakende_urunler (branch_id, ad, fiyat) values ('nakuru', 'Yarış', 10000)`;
+      });
+      assert.deepEqual(await duzenleme, { ok: false, error: "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez" });
+      const [n] = await db.select().from(s.branches).where(eq(s.branches.id, "nakuru"));
+      assert.deepEqual([n.businessType, n.country, n.currency], ["perakende", "KE", "KES"]);
+    } finally {
+      await dis.end();
+    }
+  });
+
+  test("şube: kataloğu olan ama iş türü kafe kalmış şube perakendeye döner (çıkış yolu); geri kafeye dönemez", async () => {
+    const branches = await import("../src/server/actions/branches");
+    await db.insert(s.branches).values({ id: "malindi", name: "Malindi", sortOrder: 10, ...MAGAZA, businessType: "kafe", sector: null });
+    await db.insert(s.perakendeUrunler).values({ branchId: "malindi", ad: "Eski", fiyat: 100_00 });
+    const kilit = { ok: false, error: "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez" };
+    assert.deepEqual(await branches.updateBranch({ id: "malindi", ulke: "TR" }), kilit);
+    assert.deepEqual(await branches.updateBranch({ id: "malindi", isTuru: "perakende", sektor: "ev_yasam" }), { ok: true, data: { id: "malindi" } });
+    assert.equal((await k.katalogListele(kisi.ana, "malindi")).toplam, 1, "katalog yeniden açılır");
+    assert.deepEqual(await branches.updateBranch({ id: "malindi", isTuru: "kafe" }), kilit);
   });
 
   test("yedek: tablo satırlarıyla tam yedeğe girer (alış maliyeti dahil)", async () => {

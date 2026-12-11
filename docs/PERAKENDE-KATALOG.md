@@ -47,6 +47,14 @@ Göç `drizzle/0129_perakende_katalogu.sql` (yalnız ekleme: yeni tablo, dizinle
 | sürüm | `rev` | 1 | Her yazımda 1 artar; değişiklik yoksa artmaz. KP-22'de kasaya değişikliği bildirir |
 | kim, ne zaman | `olusturan_id`, `guncelleyen_id`, `created_at`, `updated_at` | — | Kullanıcı silinirse boşalır |
 
+**Görünmeyen ve tam genişlikli karakter:** barkod, stok kodu ve grup kodunda görünmeyen karakter (sıfır genişlikli boşluk,
+yumuşak tire, yön işareti, NUL gibi denetim karakterleri) ve tam genişlikli ya da Latin olmayan harf ve rakam ("８６８…")
+reddedilir ("Barkodda görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden yazın"). Kopyalanan veride olur ve
+aynı görünen iki barkodu ayrı sayardı. Saklanan hâl kasanınkiyle aynı kalır (kasa bu değerleri hiç almaz); kasanın
+normalleştirmesi değişmedi. Ad, nitelik ve kategoride yalnız denetim karakteri reddedilir. Arama ve barkodla bulma metni
+görünmeyen karakterlerden ayıklanır; sayfa numarası ve ürün kimliği sınır dışıysa (sonsuz, kesirli, çok büyük) ham veritabanı
+hatası yerine varsayılan sayfa ya da "Ürün bu şubenin kataloğunda yok" döner.
+
 Dizinler: `(branch_id, barkod)` ve `(branch_id, sku)` tekil (boş olanlar hariç, arşivdekiler dahil); `(branch_id, grup_kodu)`
 ve kategori öneki araması için `(branch_id, kategori_yolu text_pattern_ops)`. Veritabanı kısıtları uygulamanın kurallarını
 ikinci kez denetler (ad, kod uzunlukları, nitelikler dizi, fiyat ≥ 0 ve liste ≥ satış, maliyet ≥ 0, vergi ve KRA biçimleri).
@@ -78,6 +86,9 @@ Mağaza şubesinde kimin ne gördüğünün tam tablosu KP-56'da gelir; o zamana
 - **Müdür** yalnız kendi şubesinin kataloğunu okur ve yazar. Başka şubenin kataloğunu hiçbir yoldan okuyamaz: liste, barkod,
   tek ürün ve yazım "Bu katalog Mombasa şubesinin; hesabınız Nairobi şubesinde" der; kendi şubesinin adresiyle başka şubenin
   ürün kimliği de bulunmaz.
+- **Fiyat:** müdür kendi mağazasının satış ve liste fiyatını yazar. Kafede fiyat değiştirmek yalnız yöneticinin işidir
+  (Kullanıcılar ve roller tablosu); mağazada bu fark bilinçli ve geçicidir, KP-56'nın açık sorusudur (müdür fiyatı yazsın mı,
+  yoksa yalnız önersin mi).
 - **Alış maliyeti** yalnız yöneticinin yanıtındadır (panelde ürün maliyeti ve kâr yöneticinin); müdürün yanıtında alan hiç
   yoktur ve müdür maliyet yazamaz ("Alış maliyetini yalnız yönetici yazar").
 - **"Tümü"** ve **kafe şubesi** reddedilir ("Perakende kataloğu tek mağazada açılır: önce şubeyi seçin", "Bu şube perakende
@@ -102,16 +113,24 @@ alanların adı), "Perakende ürünü arşivlendi", "Perakende ürünü arşivde
 ## 6. Kafeyi koruyanlar
 
 - **Tarama testi** (`tests/perakende-katalog.test.ts`): `src/` ve `scripts/` altında tabloyu ve veri katmanını yalnız izinli
-  dosyalar anar (şema, veri katmanı, şube düzenlemesi, şube silme sayacı, saf kurallar); kafenin okuyucuları (Ürünler, Fiyatlar,
+  dosyalar anar (şema, veri katmanı, şube düzenlemesi, şube silme sayacı). İçe aktarmalar çözülerek bakılır: takma adlı
+  (`@/server/perakende/…`), göreli (`../perakende/katalog`) ve dinamik içe aktarma aynı yakalanır; saf kurallar
+  (`src/lib/perakende/`) her yerden içe aktarılabilir; kafenin okuyucuları (Ürünler, Fiyatlar,
   Satışlar, menü ucu, bağlantı, ürün maliyetleri ucu, dışa aktarım, muhasebe paketi, asistan, MCP) dokunmaz.
 - **Altın test** (`tests/perakende-katalog-sabit-db.test.ts`): Tuzla'nın ve Marina'nın ürün listesi ("Tümü" dahil), kasaya
   giden menü ucu, bağlantı yanıtı ve profil düzenlemesinin kilit metinleri katalog yokken üretilen dosyalarla bayt bayt aynı;
-  Nairobi'nin kataloğu doldurulunca da aynı.
+  Nairobi'nin kataloğu doldurulunca da aynı. Siteye bağlı olmayan Türkiye şubesinin (Kapalı Şube) iş türü değişikliği de
+  dosyada: katalog kilidi yalnız kataloğu olan şubeye bakar.
 - **Şube profili kilidi:** kataloğunda ürünü olan (arşivdeki dahil) şubenin ülkesi, para birimi ve iş türü değişmez ("Şubenin
   perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez"; `src/server/actions/branches.ts`). Fiyatlar o para
-  biriminde ve vergi kodları o ülkenindir.
+  biriminde ve vergi kodları o ülkenindir. Ülkesi aynı kalıp perakendeye dönen şube kilitlenmez. Kilit yazım işleminde
+  yeniden sorulur: şube düzenlemesi şube satırını `for update` ile kilitleyip kataloğa bakar, katalog yazımı aynı satırı
+  `for share` ile okuyup iş türünü ve açıklığı yeniden denetler. Böylece iş türü kafeye dönerken kataloğa ilk ürün aynı anda
+  yazılamaz (yarışta biri bekler ve öbürünün sonucunu görür).
 - **Şube silme:** kataloğu olan şube silinmez, kapatılır (bağlı kayıt sayısına katalog da girer).
 - **Yedek:** tablo tam yedeğe kendiliğinden girer (alış maliyeti dahil); kafenin dışa aktarımına ve muhasebe paketine girmez.
+- **Asistan:** bu not geliştirici belgesidir, panel asistanının bilgi tabanına girmez (kafe sorularının yanıtı değişmesin);
+  kullanıcıya dönük kısa paragraf [SUBE.md](SUBE.md)'de.
 
 ## 7. Kasaya giden alanlar (KP-22 için)
 

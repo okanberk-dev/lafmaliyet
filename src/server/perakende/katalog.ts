@@ -8,6 +8,7 @@ import type { Role } from "@/lib/constants";
 import { paraBicimi } from "@/lib/format";
 import {
   ALT_BIRIM,
+  aramaMetni,
   barkodUyarisi,
   barkodYaz,
   KATEGORI_AYRACI,
@@ -15,7 +16,6 @@ import {
   kategoriYoluHatasi,
   kategoriYoluYaz,
   likeKacis,
-  metinYaz,
   semaHatasi,
   urunDuzenlemeSemasi,
   urunKoduYaz,
@@ -45,7 +45,8 @@ import { UserError } from "@/server/user-error";
  * anahtar hiç yoktur ve maliyeti yazamaz.
  *
  * Her yazım tek veritabanı işlemidir: satır, `rev` + 1 ve işlem geçmişi satırı (oluşturma, fiyat değişikliği eski → yeni,
- * öbür alanların değişikliği, arşiv, geri alma) birlikte yazılır. Barkod ve stok kodu şubede tekildir (arşivlenmiş dahil):
+ * öbür alanların değişikliği, arşiv, geri alma) birlikte yazılır. İşlem şubenin satırını kilitleyip iş türünü ve açıklığını
+ * yeniden denetler (`subeKilitle`; şube profilinin kilidiyle yarışmasın). Barkod ve stok kodu şubede tekildir (arşivlenmiş dahil):
  * yazım önce denetler, yarışta veritabanının tekil dizini (23505) aynı cümleye çevrilir. Sunucu eylemi ve ekran yok (KP-23);
  * içe aktarma KP-21'de.
  */
@@ -120,6 +121,19 @@ export interface KatalogListesi {
 
 export const SAYFA_BOYU = 50;
 export const SAYFA_BOYU_EN_COK = 200;
+/** Sayfa numarasının üst sınırı (sonsuz ya da çok büyük sayı veritabanına gitmez) */
+export const SAYFA_EN_COK = 1_000_000;
+
+/** Sayfa ve sayfa boyu: sayı değilse ya da sonsuzsa varsayılan, değilse tam sayıya inip sınırda kalır */
+function sayfaSayisi(v: number | undefined, varsayilan: number, enAz: number, enCok: number): number {
+  const n = typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) : varsayilan;
+  return Math.min(enCok, Math.max(enAz, n));
+}
+
+/** Ürün kimliği veritabanının sınırında mı (pozitif, tam, integer sütuna sığan); değilse ürün yoktur */
+function kimlikGecerli(id: unknown): id is number {
+  return typeof id === "number" && Number.isInteger(id) && id >= 1 && id <= 2_147_483_647;
+}
 
 /** Maliyeti gören rol (alış maliyeti okunur ve yazılır): ürün maliyeti ve kâr yöneticinin (docs/ROLLER.md) */
 export function maliyetGorur(role: Role | null | undefined): boolean {
@@ -140,6 +154,7 @@ export const KATALOG_YETKI_YOK = "Perakende kataloğunu yalnız yönetici ve mü
 export const KATALOG_TUMU = "Perakende kataloğu tek mağazada açılır: önce şubeyi seçin";
 export const KATALOG_PERAKENDE_DEGIL = "Bu şube perakende şubesi değil: perakende kataloğu yalnız mağazada tutulur";
 export const KATALOG_SUBE_KAPALI = "Kapalı şubenin kataloğu değiştirilemez";
+const URUN_YOK = "Ürün bu şubenin kataloğunda yok";
 
 async function subeOku(db: Exec, id: string): Promise<KatalogSubesi | null> {
   const [b] = await db
@@ -147,6 +162,24 @@ async function subeOku(db: Exec, id: string): Promise<KatalogSubesi | null> {
     .from(s.branches)
     .where(eq(s.branches.id, id));
   return b ?? null;
+}
+
+/**
+ * Yazım işleminin içinde şubenin yeniden okunması, satır kilidiyle (`for share`): şube profilinin düzenlemesi
+ * (src/server/actions/branches.ts updateBranch) aynı satırı `for update` ile kilitleyip kataloğa bakar. Böylece iş türü
+ * kafeye dönerken kataloğa ilk ürün aynı anda yazılamaz: ya ürün önce yazılır ve profil kilidi onu görür, ya da iş türü
+ * önce değişir ve burada yazım reddedilir. Kurallar (para birimi, vergi kodu) bu güncel satırla denetlenir
+ */
+async function subeKilitle(tx: Tx, subeId: string): Promise<KatalogSubesi> {
+  const [b] = await tx
+    .select({ id: s.branches.id, name: s.branches.name, active: s.branches.active, country: s.branches.country, currency: s.branches.currency, businessType: s.branches.businessType })
+    .from(s.branches)
+    .where(eq(s.branches.id, subeId))
+    .for("share");
+  if (!b) throw new UserError("Şube bulunamadı");
+  if (isTuruOf(b.businessType) !== "perakende") throw new UserError(KATALOG_PERAKENDE_DEGIL);
+  if (!b.active) throw new UserError(KATALOG_SUBE_KAPALI);
+  return b;
 }
 
 /**
@@ -212,7 +245,7 @@ export async function katalogListele(kisi: KatalogKisisi, subeId: string, secene
   const durum = secenek.durum ?? "acik";
   if (!Object.hasOwn(DURUM_KOSULU, durum)) throw new UserError("Bilinmeyen durum süzgeci");
   const kosullar: (SQL | undefined)[] = [eq(t.branchId, subeId), DURUM_KOSULU[durum]];
-  const q = metinYaz(secenek.arama);
+  const q = aramaMetni(secenek.arama);
   if (q) {
     const ara: (SQL | undefined)[] = [sql`${t.ad} ilike ${`%${likeKacis(q)}%`} escape '\\'`];
     const barkod = barkodYaz(q);
@@ -228,8 +261,8 @@ export async function katalogListele(kisi: KatalogKisisi, subeId: string, secene
     const onek = kategoriYoluYaz(seviyeler)!;
     kosullar.push(or(eq(t.kategoriYolu, onek), sql`${t.kategoriYolu} like ${`${likeKacis(onek)}${KATEGORI_AYRACI}%`} escape '\\'`));
   }
-  const sayfaBoyu = Math.min(SAYFA_BOYU_EN_COK, Math.max(1, Math.trunc(secenek.sayfaBoyu ?? SAYFA_BOYU)));
-  const sayfa = Math.max(1, Math.trunc(secenek.sayfa ?? 1));
+  const sayfaBoyu = sayfaSayisi(secenek.sayfaBoyu, SAYFA_BOYU, 1, SAYFA_BOYU_EN_COK);
+  const sayfa = sayfaSayisi(secenek.sayfa, 1, 1, SAYFA_EN_COK);
   const where = and(...kosullar);
   const [rows, [{ n }]] = await Promise.all([
     db
@@ -245,10 +278,13 @@ export async function katalogListele(kisi: KatalogKisisi, subeId: string, secene
   return { urunler: rows.map((r) => yanit(r, maliyet)), toplam: Number(n), sayfa, sayfaBoyu };
 }
 
-/** Barkodla ürün (okutulan metin kasanın kuralıyla çevrilir: boşluklar atılır, büyük harf); arşivlenmiş dahil; yoksa null */
+/**
+ * Barkodla ürün (okutulan metin kasanın kuralıyla çevrilir: boşluklar atılır, büyük harf; görünmeyen karakterler de atılır);
+ * arşivlenmiş dahil; yoksa null
+ */
 export async function barkodlaBul(kisi: KatalogKisisi, subeId: string, barkod: string, db: DB = getDb()): Promise<PerakendeUrunu | null> {
   await kapi(db, kisi, subeId, false);
-  const kod = barkodYaz(barkod);
+  const kod = barkodYaz(aramaMetni(typeof barkod === "string" ? barkod : ""));
   if (!kod) return null;
   const [r] = await db
     .select()
@@ -260,6 +296,7 @@ export async function barkodlaBul(kisi: KatalogKisisi, subeId: string, barkod: s
 /** Tek ürün (şubenin kataloğunda değilse null: başka şubenin ürünü kimliğiyle de okunmaz) */
 export async function urunGetir(kisi: KatalogKisisi, subeId: string, id: number, db: DB = getDb()): Promise<PerakendeUrunu | null> {
   await kapi(db, kisi, subeId, false);
+  if (!kimlikGecerli(id)) return null;
   const [r] = await db
     .select()
     .from(s.perakendeUrunler)
@@ -364,6 +401,9 @@ export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: Ur
   if (kural) throw new UserError(kural);
   try {
     const satir = await db.transaction(async (tx) => {
+      const guncel = await subeKilitle(tx, sube.id);
+      const kuralGuncel = urunKuraliHatasi(yeni, guncel);
+      if (kuralGuncel) throw new UserError(kuralGuncel);
       const cakisma = await tekillikHatasi(tx, sube.id, yeni, null);
       if (cakisma) throw new UserError(cakisma);
       const [r] = await tx.insert(s.perakendeUrunler).values(yeni).returning();
@@ -410,15 +450,17 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
   const d = girdiOku(urunDuzenlemeSemasi.safeParse(yama));
   const maliyet = maliyetGorur(kisi.role);
   if (d.alisMaliyeti !== undefined && !maliyet) throw new UserError("Alış maliyetini yalnız yönetici yazar");
+  if (!kimlikGecerli(id)) throw new UserError(URUN_YOK);
   let tekil = { barkod: null as string | null, sku: null as string | null };
   try {
     const sonuc = await db.transaction(async (tx) => {
+      const guncel = await subeKilitle(tx, sube.id);
       const [eski] = await tx
         .select()
         .from(s.perakendeUrunler)
         .where(and(eq(s.perakendeUrunler.branchId, sube.id), eq(s.perakendeUrunler.id, id)))
         .for("update");
-      if (!eski) throw new UserError("Ürün bu şubenin kataloğunda yok");
+      if (!eski) throw new UserError(URUN_YOK);
       if (eski.arsivlendiAt) throw new UserError("Ürün arşivde: önce arşivden geri alın");
       const degisen: Partial<Satir> = {};
       for (const [k, v] of Object.entries(d) as [keyof typeof d, unknown][]) {
@@ -428,7 +470,7 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
       }
       if (!Object.keys(degisen).length) return { satir: eski, yazildi: false };
       const sonra = { ...eski, ...degisen };
-      const kural = urunKuraliHatasi(sonra, sube);
+      const kural = urunKuraliHatasi(sonra, guncel);
       if (kural) throw new UserError(kural);
       tekil = { barkod: "barkod" in degisen ? sonra.barkod : null, sku: "sku" in degisen ? sonra.sku : null };
       const cakisma = await tekillikHatasi(tx, sube.id, tekil, eski.id);
@@ -463,13 +505,15 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
  */
 export async function urunArsivle(kisi: KatalogKisisi, subeId: string, id: number, arsiv: boolean, db: DB = getDb()): Promise<PerakendeUrunu> {
   const sube = await kapi(db, kisi, subeId, true);
+  if (!kimlikGecerli(id)) throw new UserError(URUN_YOK);
   const satir = await db.transaction(async (tx) => {
+    await subeKilitle(tx, sube.id);
     const [eski] = await tx
       .select()
       .from(s.perakendeUrunler)
       .where(and(eq(s.perakendeUrunler.branchId, sube.id), eq(s.perakendeUrunler.id, id)))
       .for("update");
-    if (!eski) throw new UserError("Ürün bu şubenin kataloğunda yok");
+    if (!eski) throw new UserError(URUN_YOK);
     if (!!eski.arsivlendiAt === arsiv) return eski;
     const [r] = await tx
       .update(s.perakendeUrunler)

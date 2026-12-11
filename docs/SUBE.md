@@ -712,8 +712,8 @@ birindedir:
 
 ### Perakende kataloğu (KP-20, 11 Aralık 2026)
 
-Perakende şubenin ürünleri kafenin ürün tablolarında değil, şubeye bağlı ayrı bir katalogdadır (barkod, stok kodu, çeşit,
-kategori, satış ve liste fiyatı, vergi kodu, alış maliyeti, KRA alanları): [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md).
+Perakende şubenin ürünleri kafenin ürün tablolarında değil, şubeye bağlı ayrı bir katalogdadır (alanları ve kuralları
+geliştirici notunda: [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)).
 Kafe ekranlarına tek perakende ürünü girmez. Katalog "Tümü"de ve kafe şubesinde açılmaz; müdür yalnız kendi şubesininkini
 görür. Kataloğunda ürün olan şubenin ülkesi, para birimi ve iş türü değişmez; şube silinmez, kapatılır.
 

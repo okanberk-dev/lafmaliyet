@@ -2,7 +2,8 @@
 // Postgres'te. Kabul ölçütü "kafe ekranlarında tek perakende kalemi görünmez": Tuzla'nın ve Marina'nın ürün listesi, kasaya
 // giden menü ucu (/api/panel/pos/menu) ve bağlantı yanıtı (/api/panel/pos/baglanti) ile şube profili düzenlemesinin kilit
 // yanıtları tests/fixtures/perakende-katalog/ altındaki dosyalarla BAYT BAYT aynı kalır. Dosyalar katalog yokken (taban dalda)
-// üretildi; sonraki PR'lar onları DEĞİŞTİRMEDEN geçer.
+// üretildi; sonraki PR'lar onları DEĞİŞTİRMEDEN geçer. Profil kilidinde siteye bağlı olmayan Türkiye şubesi (Kapalı Şube) de
+// var: Tuzla ve Marina öbür kilitlerde durur, o ise katalog kilidine dek gider (KP-20 incelemesi; dosya taban dalda yenilendi).
 //
 // Kurulum para altın testlerinin veritabanıdır (tests/helpers/para-altin-db.ts, "verisiz": Tuzla, Marina, pasif Kapalı Şube ve
 // verisiz Kenya perakende şubesi Nairobi; saat 25 Kasım 2026 09:30'da donuk). Üstüne: üç şubenin kasa anahtarı, Marina'nın menü
@@ -24,7 +25,7 @@ import { after, before, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 
-import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
+import { ASILPOS_GROUP, BRANCH_IDENTITY_GROUP } from "../src/lib/branch-settings/groups";
 import { ALL_BRANCHES } from "../src/lib/branches";
 import { signedHeaders } from "../src/lib/karaoke/signature";
 import * as s from "../src/server/db/schema";
@@ -149,9 +150,13 @@ describe("perakende kataloğu: kafenin bugünkü çıktısı sabit", { skip: !SE
       out[`${k}: ülke Kenya`] = await updateBranch({ id: k, ulke: "KE" });
       out[`${k}: iş türü kafe (aynı)`] = await updateBranch({ id: k, isTuru: "kafe" });
     }
+    // Siteye bağlı olmayan, kasası kullanımda olmayan Türkiye şubesi (Kapalı Şube): öbür kilitlere takılmadan profil
+    // kurallarının sonuna dek gider. Perakendeye geçer ve kafeye döner; kataloğu yoktur, başka şubenin kataloğu onu kilitlemez
+    out["kapali: iş türü perakende"] = await updateBranch({ id: "kapali", isTuru: "perakende", sektor: "ev_yasam" });
+    out["kapali: iş türü kafe"] = await updateBranch({ id: "kapali", isTuru: "kafe" });
     const satirlar = await o.db.select().from(s.branches).orderBy(s.branches.id);
     out.subeler = satirlar
-      .filter((b) => (KAFE as readonly string[]).includes(b.id))
+      .filter((b) => [...KAFE, "kapali"].includes(b.id))
       .map((b) => [b.id, b.country, b.currency, b.businessType, b.sector, b.locale, b.ownership, b.features, b.active, b.posSource]);
     return out;
   };
@@ -168,6 +173,8 @@ describe("perakende kataloğu: kafenin bugünkü çıktısı sabit", { skip: !SE
     require.cache[p] = { id: p, filename: p, loaded: true, exports: { ...nextServer, connection: async () => {}, after: (fn: () => unknown) => void afters.push(fn) } } as unknown as NodeJS.Module;
     const { putBranchSetting } = await import("../src/server/branch-settings");
     for (const [id, key] of Object.entries(ANAHTAR)) await o.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, id, { secret: key }, "test"));
+    // Kapalı Şube'nin kimliği (varsayılan profilden çıkan şube önce işletme adını ve fiş başlığını ister)
+    await o.db.transaction((tx) => putBranchSetting(tx, BRANCH_IDENTITY_GROUP, "kapali", { isletme: "Kapalı Şube Ltd", fisUst: "KAPALI ŞUBE" }, "test"));
     (await import("../src/server/asilpos/branch")).forgetPosKeys();
     // Tohumun ürünlerinin satış kalemi (ürün yazımının eşitlemesi; menü ucu kalemleri buradan okur)
     const { syncSaleItems } = await import("../src/server/menu/sale-items");

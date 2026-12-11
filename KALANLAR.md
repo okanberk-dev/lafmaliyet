@@ -220,7 +220,11 @@ yalnız ekleme; itilmedi, PR yok). Şubeye bağlı ayrı tablo `perakende_urunle
 veri katmanı `src/server/perakende/katalog.ts`, yetenek `katalog.yonet` (yönetici, müdür; alış maliyeti yalnız yönetici);
 kataloğu olan şubenin ülkesi, para birimi ve iş türü değişmez. Kafenin ürün listesi, menü ucu, bağlantı yanıtı ve profil
 kilidi altın testle sabit (`tests/perakende-katalog-sabit-db.test.ts`; dosyalar taban dalda üretildi). Barkod sağlama
-yardımcısı KP-47a birleşince onunkiyle birleştirilecek. Sıradaki: KP-20b, KP-21, KP-22, KP-23; docs/PERAKENDE-KATALOG.md.
+yardımcısı KP-47a birleşince onunkiyle birleştirilecek. İnceleme düzeltmeleri: tarama testi göreli içe aktarmayı da çözer;
+profil kilidi ile ilk ürün yazımı şube satırı kilidiyle yarışmaz (kataloğu olan şube perakendeye dönebilir); kodlarda görünmeyen
+ve tam genişlikli karakter reddedilir; NUL, sonsuz sayfa ve geçersiz kimlik doğal yanıt alır; tasarım notu asistanın bilgi
+tabanında yok; altın teste Kapalı Şube eklendi (dosya taban dalda yenilendi). Açık soru KP-56: müdür mağazanın fiyatını yazıyor
+(kafede fiyat yöneticinin). Sıradaki: KP-20b, KP-21, KP-22, KP-23; docs/PERAKENDE-KATALOG.md.
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi

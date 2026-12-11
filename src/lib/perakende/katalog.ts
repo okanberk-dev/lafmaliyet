@@ -91,6 +91,42 @@ export function metinYaz(s: string | null | undefined): string {
   return (s ?? "").normalize("NFC").trim().replace(/\s+/g, " ");
 }
 
+/**
+ * Görünmeyen karakterler: denetim (Unicode Cc: NUL, sekme dışı denetimler) ve biçim karakterleri (Cf: sıfır genişlikli boşluk,
+ * yumuşak tire, yön işaretleri). Excel'den ya da web'den kopyalanan metinde olur; koda karışırsa aynı görünen iki barkod ya da
+ * stok kodu ayrı sayılırdı, veritabanı da NUL'u almaz
+ */
+const GORUNMEZ = /[\p{Cc}\p{Cf}]/u;
+/** Denetim karakteri (Cc): serbest metinde (ad, nitelik, kategori) yalnız bunlar reddedilir (Cf emojinin birleştiricisidir) */
+const DENETIM = /\p{Cc}/u;
+/** Tam genişlikli ve yarım genişlikli biçimler (U+FF00–U+FFEF: "８６８", "ＭＣ") ve Latin olmayan rakamlar ("٨٦٨") */
+const LATIN_DISI = /[\uFF00-\uFFEF]|(?![0-9])\p{Nd}/u;
+
+/**
+ * Barkodun, stok kodunun ve grup kodunun karakter hatası ya da null: görünmeyen karakter ya da tam genişlikli harf ve rakam.
+ * Saklanan hal kasanınkiyle aynı kalır (kasanın `barkodYaz`'ı ve `urunKoduYaz`'ı bunları ayıklamaz): panel bu değerleri
+ * reddeder, kasaya hiç gitmez. `ad` cümlenin öznesidir: "Barkodda", "Stok kodunda (SKU)", "Grup kodunda"
+ */
+export function kodKarakterHatasi(v: string | null | undefined, ad: string): string | null {
+  if (!v) return null;
+  if (GORUNMEZ.test(v)) return `${ad} görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden yazın`;
+  if (LATIN_DISI.test(v)) return `${ad} tam genişlikli ya da Latin olmayan karakter var: kodu Latin harf ve rakamla yazın`;
+  return null;
+}
+
+/** Serbest metinde (ad, nitelik, kategori) denetim karakteri var mı (NUL gibi; veritabanı almaz) */
+export function denetimKarakteriVar(v: string | null | undefined): boolean {
+  return !!v && DENETIM.test(v);
+}
+
+/**
+ * Aranan ya da okutulan metin: görünmeyen karakterler (Cc, Cf) atılır, boşluklar düzelir. Kopyalanan barkod da bulunur,
+ * veritabanına NUL gitmez
+ */
+export function aramaMetni(s: string | null | undefined): string {
+  return metinYaz((s ?? "").replace(new RegExp(GORUNMEZ.source, "gu"), ""));
+}
+
 /** Büyük harfli kodun saklanan hali (vergi kodu, ülke, KRA kodları): boşluklar atılır, büyük harf; boş metin null */
 export function kodYaz(s: string | null | undefined): string | null {
   return (s ?? "").replace(/\s+/g, "").toUpperCase() || null;
@@ -115,6 +151,7 @@ export function niteliklerHatasi(liste: readonly UrunNiteligi[]): string | null 
   if (liste.length > NITELIK_EN_COK) return `Bir üründe en çok ${NITELIK_EN_COK} nitelik olur`;
   const adlar = new Set<string>();
   for (const n of liste) {
+    if (denetimKarakteriVar(n.name) || denetimKarakteriVar(n.value)) return "Nitelikte yazdırılamayan karakter var";
     if (!n.name) return "Niteliğin adını yazın (ör. Colour)";
     if (!n.value) return `"${n.name}" niteliğinin değerini yazın`;
     if (n.name.length > NITELIK_ADI_EN_COK) return `Nitelik adı en çok ${NITELIK_ADI_EN_COK} karakter`;
@@ -210,6 +247,7 @@ export function kategoriYoluHatasi(seviyeler: readonly string[]): string | null 
   if (seviyeler.length > KATEGORI_SEVIYE_EN_COK) return `Kategori yolu en çok ${KATEGORI_SEVIYE_EN_COK} seviye olur`;
   for (const s of seviyeler) {
     if (!s) return "Kategori yolunda boş seviye var";
+    if (denetimKarakteriVar(s)) return "Kategori adında yazdırılamayan karakter var";
     if (s.includes(">")) return "Kategori adında > işareti olamaz (seviyeleri ayırır)";
     if (s.length > KATEGORI_SEVIYE_UZUNLUGU) return `Kategori adı en çok ${KATEGORI_SEVIYE_UZUNLUGU} karakter`;
   }
@@ -272,6 +310,17 @@ export function gecerliVergiKodu(kod: string | null, ulke: string | null): strin
 /** Boş metni ve null'u null'a, metni `yaz` ile normalleştiren alan */
 const kodAlani = (yaz: (s: string) => string | null) => z.union([z.string(), z.null()]).transform((v) => (v == null ? null : yaz(v)));
 
+/** Barkodun, stok kodunun ve grup kodunun sınırı (normalleştirilmiş halde): uzunluk ve karakter (`kodKarakterHatasi`) */
+const kodSiniri = (ad: string, bulunma: string) =>
+  z.union([z.string(), z.null()]).superRefine((v, ctx) => {
+    if (v == null) return;
+    if (v.length > URUN_KODU_EN_COK) ctx.addIssue({ code: "custom", message: `${ad} en çok ${URUN_KODU_EN_COK} karakter` });
+    else {
+      const hata = kodKarakterHatasi(v, bulunma);
+      if (hata) ctx.addIssue({ code: "custom", message: hata });
+    }
+  });
+
 const tutar = (ad: string) =>
   z
     .number({ message: `${ad} sayı olmalı` })
@@ -288,12 +337,16 @@ export const URUN_ALANLARI = {
   ad: z
     .string({ message: "Ürünün adını yazın" })
     .transform(metinYaz)
-    .pipe(z.string().min(1, { message: "Ürünün adını yazın" }).max(URUN_ADI_EN_COK, { message: `Ürün adı en çok ${URUN_ADI_EN_COK} karakter` })),
-  barkod: kodAlani(barkodYaz)
-    .refine((v) => v == null || v.length <= URUN_KODU_EN_COK, { message: `Barkod en çok ${URUN_KODU_EN_COK} karakter` })
-    .refine((v) => v == null || !/[\u0000-\u001f\u007f-\u009f]/.test(v), { message: "Barkodda yazdırılamayan karakter var" }),
-  sku: kodAlani(urunKoduYaz).refine((v) => v == null || v.length <= URUN_KODU_EN_COK, { message: `Stok kodu (SKU) en çok ${URUN_KODU_EN_COK} karakter` }),
-  grupKodu: kodAlani(urunKoduYaz).refine((v) => v == null || v.length <= URUN_KODU_EN_COK, { message: `Grup kodu en çok ${URUN_KODU_EN_COK} karakter` }),
+    .pipe(
+      z
+        .string()
+        .min(1, { message: "Ürünün adını yazın" })
+        .max(URUN_ADI_EN_COK, { message: `Ürün adı en çok ${URUN_ADI_EN_COK} karakter` })
+        .refine((v) => !denetimKarakteriVar(v), { message: "Ürün adında yazdırılamayan karakter var" }),
+    ),
+  barkod: kodAlani(barkodYaz).pipe(kodSiniri("Barkod", "Barkodda")),
+  sku: kodAlani(urunKoduYaz).pipe(kodSiniri("Stok kodu (SKU)", "Stok kodunda (SKU)")),
+  grupKodu: kodAlani(urunKoduYaz).pipe(kodSiniri("Grup kodu", "Grup kodunda")),
   nitelikler: z
     .union([z.array(z.object({ name: z.string({ message: "Niteliğin adını yazın" }), value: z.string({ message: "Niteliğin değerini yazın" }) }).strict()), z.null()], {
       message: "Nitelikler ad ve değer çiftlerinin listesi olmalı",

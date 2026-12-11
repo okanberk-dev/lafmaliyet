@@ -27,7 +27,33 @@
    "id": "marina"
   }
  },
+ "kapali: iş türü perakende": {
+  "ok": true,
+  "data": {
+   "id": "kapali"
+  }
+ },
+ "kapali: iş türü kafe": {
+  "ok": true,
+  "data": {
+   "id": "kapali"
+  }
+ },
  "subeler": [
+  [
+   "kapali",
+   "TR",
+   "TRY",
+   "kafe",
+   null,
+   "tr",
+   "kendi",
+   [
+    "yemek_karti"
+   ],
+   false,
+   "asilpos"
+  ],
   [
    "marina",
    "TR",

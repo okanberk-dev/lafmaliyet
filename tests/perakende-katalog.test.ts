@@ -10,21 +10,26 @@
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, posix } from "node:path";
 import { test } from "node:test";
 
+import { EXCLUDED_DOCS } from "../src/lib/assistant/knowledge-build";
+import { KNOWLEDGE } from "../src/lib/assistant/knowledge-data";
 import { TABLE_RULES } from "../src/lib/backup/format";
 import { can } from "../src/lib/roles";
 import {
   ALT_BIRIM,
+  aramaMetni,
   barkodBicimi,
   barkodUyarisi,
   barkodYaz,
+  denetimKarakteriVar,
   gs1SaglamaHanesi,
   kategoriOnekiTutar,
   kategoriYoluCoz,
   kategoriYoluHatasi,
   kategoriYoluYaz,
+  kodKarakterHatasi,
   NITELIK_ADI_EN_COK,
   NITELIK_DEGERI_EN_COK,
   NITELIK_EN_COK,
@@ -157,6 +162,37 @@ test("düzenleme şeması: yalnız gönderilen alan çıktıda (varsayılan uygu
   assert.equal(urunDuzenlemeSemasi.safeParse({ fiyat: null }).success, false);
 });
 
+test("kodlarda görünmeyen karakter ve tam genişlikli harf ya da rakam reddedilir (aynı görünen iki barkod olmasın); saklanan hal kasanınki", () => {
+  const ilk = (x: unknown) => semaHatasi(urunOlusturmaSemasi.safeParse({ ad: "Towel", fiyat: 100_00, ...(x as object) }).error!);
+  const gorunmez = "Barkodda görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden yazın";
+  // Sıfır genişlikli boşluk (sonda ve başta), birleştirmeyen, kelime birleştirici, yumuşak tire, sağdan sola işaret, NUL
+  for (const c of ["\u200b", "\u200c", "\u2060", "\u00ad", "\u200f", "\u0000", "\u0007"]) {
+    assert.equal(ilk({ barkod: `8680000000013${c}` }), gorunmez, JSON.stringify(c));
+    assert.equal(ilk({ barkod: `${c}8680000000013` }), gorunmez, JSON.stringify(c));
+  }
+  assert.equal(ilk({ barkod: "８６８００００００００１３" }), "Barkodda tam genişlikli ya da Latin olmayan karakter var: kodu Latin harf ve rakamla yazın");
+  assert.equal(ilk({ barkod: "٨٦٨٠٠٠٠٠٠٠٠١٣" }), "Barkodda tam genişlikli ya da Latin olmayan karakter var: kodu Latin harf ve rakamla yazın");
+  assert.equal(ilk({ sku: "MC-A-01\u200b" }), "Stok kodunda (SKU) görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden yazın");
+  assert.equal(ilk({ sku: "ＭＣ-A-01" }), "Stok kodunda (SKU) tam genişlikli ya da Latin olmayan karakter var: kodu Latin harf ve rakamla yazın");
+  assert.equal(ilk({ grupKodu: "MC\u00adDCS" }), "Grup kodunda görünmeyen bir karakter var (kopyalanan metinde olur): kodu yeniden yazın");
+  // Boşluk türleri (sekme, bölünmez boşluk, BOM) bugünkü gibi atılır: kasanın barkodYaz'ı da atar
+  for (const c of ["\t", "\u00a0", "\ufeff", " "]) assert.equal(urunOlusturmaSemasi.parse({ ad: "Towel", fiyat: 100_00, barkod: `868000${c}0000013` }).barkod, "8680000000013");
+  // Kodda Türkçe harf ve işaret geçer (mağazanın kendi kodu)
+  assert.equal(urunOlusturmaSemasi.parse({ ad: "Towel", fiyat: 100_00, sku: "çarşaf-1/ş" }).sku, "ÇARŞAF-1/Ş");
+  // Serbest metinde denetim karakteri (NUL) reddedilir; birleştirici (emoji) serbest
+  assert.equal(ilk({ ad: "Tow\u0000el" }), "Ürün adında yazdırılamayan karakter var");
+  assert.equal(urunOlusturmaSemasi.parse({ ad: "Towel 👩\u200d👩", fiyat: 100_00 }).ad, "Towel 👩\u200d👩");
+  assert.equal(ilk({ nitelikler: [{ name: "Colour", value: "Be\u0000ige" }] }), "Nitelikte yazdırılamayan karakter var");
+  assert.equal(ilk({ nitelikler: [{ name: "Col\u0000our", value: "Beige" }] }), "Nitelikte yazdırılamayan karakter var");
+  assert.equal(ilk({ kategoriYolu: "Bedroom > Be\u0000d" }), "Kategori adında yazdırılamayan karakter var");
+  // Arama ve okutma metni görünmeyen karakterlerden ayıklanır (kopyalanan barkod da bulunur)
+  assert.equal(aramaMetni(" 8680000000013\u200b\u0000 "), "8680000000013");
+  assert.equal(aramaMetni("du\u00advet  cover"), "duvet cover");
+  assert.equal(kodKarakterHatasi("8680000000013", "Barkodda"), null);
+  assert.equal(denetimKarakteriVar("a\u0001"), true);
+  assert.equal(denetimKarakteriVar("a b"), false);
+});
+
 test("ürünün kuralları: liste fiyatı satış fiyatından küçük olamaz, KES'te tam şilin, vergi kodu şubenin ülkesinden", () => {
   const ke = { country: "KE", currency: "KES" };
   const tr = { country: "TR", currency: "TRY" };
@@ -179,6 +215,61 @@ test("yetki: katalog.yonet yönetici ve müdür; personel yok; alış maliyeti y
   assert.match(src, /export function maliyetGorur\(role: Role \| null \| undefined\): boolean \{\n {2}return isAdmin\(role\);\n\}/);
   assert.match(src, /if \(maliyet\) out\.alisMaliyeti = r\.alisMaliyeti;/);
   assert.match(read("docs/ROLLER.md"), /\| `katalog\.yonet` \|/);
+  // Müdür mağazanın satış ve liste fiyatını yazar (kafede fiyat yöneticinin): fark belgede ve KP-56'nın sorusunda yazılı
+  assert.match(read("docs/ROLLER.md"), /Müdür kendi mağazasının satış ve liste fiyatını da yazar \(kafede fiyat değiştirme yalnız yöneticide/);
+  assert.match(read("docs/PERAKENDE-KATALOG.md"), /müdür kendi mağazasının satış ve liste fiyatını yazar/i);
+});
+
+test("tasarım notu asistanın bilgi tabanında yok (geliştirici belgesi); kullanıcıya dönük paragraf SUBE.md'de", () => {
+  assert.ok((EXCLUDED_DOCS as readonly string[]).includes("PERAKENDE-KATALOG.md"));
+  assert.deepEqual(KNOWLEDGE.filter((x) => x.doc === "PERAKENDE-KATALOG.md").map((x) => x.title), []);
+  assert.ok(KNOWLEDGE.some((x) => x.doc === "SUBE.md" && x.title.includes("Perakende kataloğu")));
+});
+
+/** Dosyanın içe aktardığı modül yolları (import ... from, export ... from, yan etkili import, import(), require) */
+function iceAktarmalar(kaynak: string): string[] {
+  const out: string[] = [];
+  const kalip = /\b(?:import|export)\s[^;'"]*?\bfrom\s*["']([^"']+)["']|\bimport\s*["']([^"']+)["']|\b(?:import|require)\s*\(\s*["']([^"']+)["']\s*\)/g;
+  for (const m of kaynak.matchAll(kalip)) out.push(m[1] ?? m[2] ?? m[3]);
+  return out;
+}
+
+/** İçe aktarmanın depo içindeki yolu: "@/" src/'ye, göreli yol dosyanın dizinine göre çözülür; paket adı null */
+function yolCoz(dosya: string, yol: string): string | null {
+  if (yol.startsWith("@/")) return posix.join("src", yol.slice(2));
+  if (yol.startsWith("./") || yol.startsWith("../")) return posix.join(dirname(dosya).split("\\").join("/"), yol);
+  return null;
+}
+
+/** Tabloya ya da veri katmanına dokunuyor mu: tablonun adı geçer ya da src/server/perakende/ altından bir modül içe aktarılır */
+function katalogaDokunur(dosya: string, kaynak: string): boolean {
+  if (/perakendeUrunler|perakende_urunler/.test(kaynak)) return true;
+  return iceAktarmalar(kaynak).some((y) => {
+    const c = yolCoz(dosya, y);
+    return c !== null && (c === "src/server/perakende" || c.startsWith("src/server/perakende/"));
+  });
+}
+
+test("sızıntı kapısının bulucusu: takma adlı, göreli ve dinamik içe aktarmayı yakalar; saf kurallar serbest", () => {
+  const evet: [string, string][] = [
+    ["src/server/menu/sale-items.ts", 'import { katalogListele } from "../perakende/katalog";'],
+    ["src/server/branch-scope.ts", 'import { katalogListele } from "./perakende/katalog";'],
+    ["src/server/menu/sale-items.ts", 'export { katalogListele } from "../perakende/katalog";'],
+    ["src/app/api/panel/pos/menu/route.ts", 'const k = await import("../../../../../server/perakende/katalog");'],
+    ["src/app/api/panel/pos/menu/route.ts", 'import {\n  katalogListele,\n} from "@/server/perakende/katalog";'],
+    ["src/app/panel/urunler/page.tsx", 'import * as k from "@/server/perakende";'],
+    ["scripts/x.ts", 'const k = require("../src/server/perakende/katalog");'],
+    ["src/server/data/dataset.ts", "await db.select().from(s.perakendeUrunler);"],
+    ["src/server/data/dataset.ts", "sql`select * from perakende_urunler`"],
+  ];
+  for (const [f, k] of evet) assert.equal(katalogaDokunur(f, k), true, `${f}: ${k}`);
+  const hayir: [string, string][] = [
+    ["src/server/menu/sale-items.ts", 'import { barkodYaz } from "../../lib/perakende/katalog";'],
+    ["src/app/panel/urunler/page.tsx", 'import { barkodYaz } from "@/lib/perakende/katalog";'],
+    ["src/server/menu/sale-items.ts", 'import { x } from "../perakendeci";'],
+    ["src/server/menu/sale-items.ts", "// veri katmanı src/server/perakende/katalog.ts'te"],
+  ];
+  for (const [f, k] of hayir) assert.equal(katalogaDokunur(f, k), false, `${f}: ${k}`);
 });
 
 test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar içe aktarır", () => {
@@ -191,11 +282,9 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/actions/branches.ts",
     // Şube silme engeli (yalnız sayı)
     "src/server/branches.ts",
-    // Saf kurallar (tabloyu okumaz; yorumunda veri katmanını anar)
-    "src/lib/perakende/katalog.ts",
   ]);
-  const IZ = /perakendeUrunler|perakende_urunler|@\/server\/perakende\b|server\/perakende\//;
-  const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].filter((f) => IZ.test(read(f)));
+  const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
+  const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
   assert.deepEqual(bulunan.filter((f) => !IZINLI.has(f)).sort(), [], "izinli olmayan dosya perakende kataloğunu okuyor");
   assert.deepEqual([...IZINLI].filter((f) => !bulunan.includes(f)), [], "izinli liste eskidi");
   // Kafenin ürün okuyucuları açıkça: hiçbiri kataloğa ya da veri katmanına dokunmaz
@@ -212,9 +301,9 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/data/dataset.ts",
     "src/server/muhasebe/paket.ts",
   ];
-  for (const f of KAFE_OKUYUCULARI) assert.doesNotMatch(read(f), IZ, f);
+  for (const f of KAFE_OKUYUCULARI) assert.equal(dokunur(f), false, f);
   for (const dir of ["src/server/mcp", "src/lib/mcp", "src/server/assistant-reads", "src/server/assistant-ops", "src/lib/assistant", "src/server/data", "src/server/menu", "src/server/prices"]) {
-    for (const f of kaynaklar(dir)) assert.doesNotMatch(read(f), IZ, f);
+    for (const f of kaynaklar(dir)) assert.equal(dokunur(f), false, f);
   }
   // Saf kurallar istemciye de gider: sunucuya, veritabanına ve tabloya bağlı değil
   const lib = read("src/lib/perakende/katalog.ts");
@@ -246,7 +335,7 @@ test("yedek: tablo tam yedeğe girer (kural yok: satırlar ve sütunlar olduğu 
 test("şube profili kilidi kataloğu öbür kilitlerden sonra sorar (kataloğu olmayan şubenin yanıtı ve sorguları aynı)", () => {
   const src = read("src/server/actions/branches.ts");
   const para = src.indexOf("if (paraDegisir && (await paraKaydiVar(mevcut.id, db))) throw new UserError(PARA_KAYDI_KILIDI);");
-  const katalog = src.indexOf("if (kilitli && (await katalogSatiriVar(mevcut.id, db))) throw new UserError(KATALOG_KILIDI);");
+  const katalog = src.indexOf("if (katalogKilidi && (await katalogSatiriVar(mevcut.id, db))) throw new UserError(KATALOG_KILIDI);");
   assert.ok(para > 0 && katalog > para, "katalog kilidi para kaydı kilidinden sonra");
   assert.match(src, /const KATALOG_KILIDI = "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez";/);
 });
