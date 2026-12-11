@@ -297,7 +297,8 @@ taban dalla aynıdır; tek fark yollarda bir şube kütüğü okumasıdır. Bug�
 için hiçbir ekran değişmedi.
 
 Testler: `tests/ad-esleme-db.test.ts` bugünkü Tuzla ve Marina davranışını sabitler (taban dalda da geçer),
-`tests/ad-esleme-yabanci-db.test.ts` Kenya şubesiyle bütün yolları dener, `tests/ad-esleme.test.ts` kaynağı tarar: ürüne
+`tests/ad-esleme-yabanci-db.test.ts` Kenya şubesiyle bütün yolları dener, `tests/ad-esleme-sorgu-db.test.ts` yabancı şube
+yokken kütüğün yazan işlemde bir kez okunduğunu (toplu öneride satır başına değil) denetler, `tests/ad-esleme.test.ts` kaynağı tarar: ürüne
 bağ yazan her dosya ve işlev kapıdan geçer, okurken çözen her dosya `urunBaglanir`'ı sorar, kaynakta `para-kapsamı: P7`
 işareti kalmadı.
 
