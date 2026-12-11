@@ -161,6 +161,12 @@ kopyası ve sabiti eş PR'la (K4) aynı gün güncellenmeli (testler yalnız ken
 karşılaştıran test yok). Kasanın payı K1–K3 (alanı yalnız TRY dışı profilde göndermek, iki yeni kodu `wrong_branch` gibi
 bekletmek, `kind: mobil`) bundan sonra.
 
+**KP-6b panel eşi (11 Ara):** dal `hesap-vergi-kodu` (main'den; sürüm artmaz, davranış değişmez; göç yok). Hesap sözleşmesi §6'ya
+vergi kodlu şubenin oran ve kod başına KDV dökümü satırı eklendi, yeni SHA `7fb2a01b…` (kasanın `vergi-kodu` dalındaki kopyayla
+bayt bayt aynı). Ayrıştırıcı `z.vat[].code`'u reddetmeden düşürür, aynı orandaki iki satırı (Kenya %0 sıfır oranlı ve muaf)
+ayrı tutar, gün KDV'si satırların toplamından (`tests/asilpos-gun-vergi-kodu.test.ts`). Kod saklanmaz: KP-50 ve P11 ekler;
+gün ayrıntısında iki %0 satırı bugün aynı etiketle görünür. Kenya'nın günü P12'ye dek kabul kapısında 503.
+
 **Para birimine hazır olmayan ekranlar (P3, 9 Ara):** dal `para-hazir-ekranlar` (`kp8-gun-para-birimi`'nin ucundan, sürüm
 0.67.2; göç yok). Her panel ekranı tek kayıtta üç sınıftan birinde (`src/lib/ekran-para.ts` `EKRAN_PARA_SINIFI`): parasız
 (17 ekran, her şubede açık), para (42 ekran, para birimi Türk lirası olmayan şubede kapalı), hazır (bugün boş; P8, P10a,
