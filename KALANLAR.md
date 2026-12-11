@@ -234,7 +234,11 @@ tekrarsız; kör sayım (beklenen ve fark yalnız `stok.onay`'da); bitişten son
 yeni sürümle kasaya döndürür, onaydan sonra reddedilir; sürüm şube başına danışma kilidiyle. Stok belgesi olan şubenin ülkesi,
 para birimi ve iş türü değişmez. Kafenin menü ağacı ve stok sayımı ekranı altın testle sabit (`tests/stok-belgesi-sabit-db.test.ts`;
 dosyalar taban dalda üretildi). Çıkış nedenleri sözleşmenin listesi (`hasar`, `kayip`, `tedarikciye_iade`, `ic_kullanim`,
-`diger`). Sıradaki: KP-46b (kasanın uçları), KP-48a (okutma ucu), KP-48, KP-49; docs/MAGAZA-STOK.md.
+`diger`). Sıradaki: KP-46b (kasanın uçları), KP-48a (okutma ucu), KP-48, KP-49; docs/MAGAZA-STOK.md. İncelemenin
+düzeltmeleri: kasanın "bekliyor" durumu sürüm değişince silinir ve yalnız kasaya giden belgeye yazılır; ilk okutma anı
+belgenin açılışından önceye düşmez (sözleşme yalnız üst sınırı yazar: alt sınırı kasa belgesine, 03-ENTEGRASYON.md §4l'ye
+eklenmeli); sonradan metreye çevrilen ürün ve 12.000'i aşan geç okutma sayımı kasaya göndermez; ürün başına toplam 1.000.000;
+`stok.say`/`stok.onay` satırları ROLLER.md'de ekran gelene dek yorumda (asistanın bilgi tabanı taban daldakiyle aynı).
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi

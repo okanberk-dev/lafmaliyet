@@ -163,6 +163,18 @@ test("olayın anı: cihazın saat farkı düzelir, varıştan sonraya düşmez",
   assert.equal(olayAni(new Date("2026-12-11T10:30:00Z"), new Date("2026-12-11T10:00:00Z"), varis).toISOString(), varis.toISOString());
 });
 
+test("olayın anı belgenin açılışından önceye düşmez: saati kuyruktayken düzelen cihazın eski olayı t*'ı yıllar geriye çekmez", () => {
+  const varis = new Date("2026-12-11T16:30:00Z");
+  const acildi = new Date("2026-12-11T16:29:49Z");
+  // Olay yanlış saatle (2000) kuyruğa girdi, gönderim düzelmiş saatle: alt sınır yokken 2000'e düşerdi
+  assert.equal(olayAni(new Date("2000-01-01T00:00:00Z"), varis, varis).toISOString(), "2000-01-01T00:00:00.000Z");
+  assert.equal(olayAni(new Date("2000-01-01T00:00:00Z"), varis, varis, acildi).toISOString(), acildi.toISOString());
+  // Saati tutarlı biçimde geri cihaz (gönderim ve olay ikisi de 1999–2000): fark düzeltmesi yeter, açılıştan sonraki an değişmez
+  assert.equal(olayAni(new Date("1999-12-31T23:59:59Z"), new Date("2000-01-01T00:00:00Z"), varis, acildi).toISOString(), "2026-12-11T16:29:59.000Z");
+  // Açılış varıştan sonra olamaz ama olsa da an varışı aşmaz
+  assert.equal(olayAni(new Date("2000-01-01T00:00:00Z"), varis, varis, new Date("2026-12-12T00:00:00Z")).toISOString(), varis.toISOString());
+});
+
 test("satır özeti: ürün başına toplam; t* geri alınmamış en eski olay (geri alınan ve geri alan girmez); bilinmeyen barkod girmez", () => {
   const z = (dk: number) => new Date(Date.UTC(2026, 11, 11, 9, dk));
   const ozet = satirOzeti([
@@ -266,10 +278,10 @@ function iceAktarmalar(kaynak: string): string[] {
   return out;
 }
 
+/** İçe aktarmanın depo içindeki yolu, uzantısız ve sondaki `/index`'siz (`stok-belgesi.js` de `stok-belgesi` sayılır) */
 function yolCoz(dosya: string, yol: string): string | null {
-  if (yol.startsWith("@/")) return posix.join("src", yol.slice(2));
-  if (yol.startsWith("./") || yol.startsWith("../")) return posix.join(dirname(dosya).split("\\").join("/"), yol);
-  return null;
+  const ham = yol.startsWith("@/") ? posix.join("src", yol.slice(2)) : yol.startsWith("./") || yol.startsWith("../") ? posix.join(dirname(dosya).split("\\").join("/"), yol) : null;
+  return ham === null ? null : ham.replace(/\.(?:[cm]?[jt]sx?)$/, "").replace(/\/index$/, "");
 }
 
 /** Dosya stok belgesinin tablolarını adıyla anar ya da veri katmanını (ya da eylemlerini) içe aktarır */
@@ -286,6 +298,10 @@ test("sızıntı kapısının bulucusu: takma adlı, göreli ve dinamik içe akt
     ["src/app/panel/sayim/page.tsx", 'import { belgeGetir } from "@/server/perakende/stok-belgesi";'],
     ["src/server/stock/x.ts", 'import { belgeGetir } from "../perakende/stok-belgesi";'],
     ["src/server/stock/x.ts", 'const m = await import("../perakende/stok-belgesi");'],
+    // Uzantılı ve dizin içe aktarması (tip denetimi `.js`'i kabul eder)
+    ["src/server/data/count-progress.ts", 'import { stokBelgesiVar } from "../perakende/stok-belgesi.js";'],
+    ["src/server/data/x.ts", 'import { stokBelgesiVar } from "@/server/perakende/stok-belgesi.ts";'],
+    ["src/server/data/x.ts", 'export * from "../actions/stok-belgesi/index";'],
     ["src/app/panel/x/page.tsx", 'import { stokBelgesiniGetir } from "@/server/actions/stok-belgesi";'],
     ["src/server/data/x.ts", "db.select().from(s.magazaStokOkutmalari)"],
     ["scripts/x.ts", "select * from magaza_stok_belgeleri"],
@@ -386,4 +402,11 @@ test("tasarım notu asistanın bilgi tabanında yok (geliştirici belgesi)", () 
   assert.ok((EXCLUDED_DOCS as readonly string[]).includes("MAGAZA-STOK.md"));
   assert.deepEqual(KNOWLEDGE.filter((x) => x.doc === "MAGAZA-STOK.md").map((x) => x.title), []);
   assert.match(read("docs/MAGAZA-STOK.md"), /KP-46a/);
+  // Ekransız iş bilgi tabanını değiştirmez: ROLLER.md'nin iki yetenek satırı yorumda (kafenin "barkod", "sayım" sorusunun
+  // yanıtı aynı kalır; ekran gelince KP-48 ve KP-49 açar)
+  assert.deepEqual(KNOWLEDGE.filter((x) => /stok\.say|stok\.onay|Mağaza stok belgesi|mağaza stok/i.test(x.text)).map((x) => `${x.doc} › ${x.title}`), []);
+  const roller = read("docs/ROLLER.md");
+  const yorum = roller.slice(roller.indexOf("<!-- Mağaza stok belgesinin yetenekleri"), roller.indexOf("-->", roller.indexOf("<!-- Mağaza stok belgesinin yetenekleri")));
+  assert.match(yorum, /\| `stok\.say` \|/);
+  assert.match(yorum, /\| `stok\.onay` \|/);
 });

@@ -75,6 +75,13 @@ export const BELGE_SATIR_EN_COK = 12_000;
 export const OLAY_TOPLU_EN_COK = 200;
 /** Bir olayın adedi (eksi yalnız geri almada) */
 export const OLAY_ADET_EN_COK = 100_000;
+/**
+ * Belgede bir ürünün (bilinmeyen barkodda barkodun) okutmalarının toplamı: aşan olay reddedilir. Satırın `sayilan`'ı ve
+ * okumadaki toplamlar tam sayı sütununa sığsın diye (olay başına sınır tek başına toplamı tutmaz)
+ */
+export const SATIR_TOPLAM_EN_COK = 1_000_000;
+/** Okutmanın barkodu (ham ve normalleştirilmiş; veritabanının kısıtıyla aynı) */
+export const BARKOD_EN_COK = 80;
 /** Bölüm etiketinin uzunluğu ("Raf A3", "Depo") */
 export const BOLUM_EN_COK = 40;
 /** Bölüm sayımının en çok kategori yolu */
@@ -222,11 +229,13 @@ export function kasayaGider(durum: BelgeDurumu): boolean {
 
 /**
  * Olayın panel saatindeki anı (sözleşme › Saat ve sıra): cihaz saatiyle okutma anı + (sunucuya varış − cihazın gönderim anı).
- * Kuyrukta bekleyen olay da cihazın saat farkı kadar düzelir. Varıştan sonraya düşmez (ileri saatli cihaz)
+ * Kuyrukta bekleyen olay da cihazın saat farkı kadar düzelir. Varıştan sonraya düşmez (ileri saatli cihaz); `enErken`
+ * verilirse (belgenin açılış anı) ondan önceye de düşmez: saati kuyruktayken düzelen cihazın eski olayı yıllar öncesine
+ * gidip ilk okutma anını (t*) belgenin açılışından önceye çekmesin (kasa beklenen(t*)'ı o anda hesaplar)
  */
-export function olayAni(istemci: Date, gonderim: Date, varis: Date): Date {
-  const an = istemci.getTime() + (varis.getTime() - gonderim.getTime());
-  return new Date(Math.min(an, varis.getTime()));
+export function olayAni(istemci: Date, gonderim: Date, varis: Date, enErken?: Date): Date {
+  const an = Math.min(istemci.getTime() + (varis.getTime() - gonderim.getTime()), varis.getTime());
+  return new Date(enErken ? Math.max(an, Math.min(enErken.getTime(), varis.getTime())) : an);
 }
 
 export interface OzetOlayi {
@@ -382,7 +391,7 @@ export const okutmaSemasi = z
   .object({
     id: olayKimligi,
     barkod: z
-      .union([z.string({ message: "Barkod metin olmalı" }).max(80, { message: "Barkod en çok 80 karakter" }), z.null()])
+      .union([z.string({ message: "Barkod metin olmalı" }).max(BARKOD_EN_COK, { message: `Barkod en çok ${BARKOD_EN_COK} karakter` }), z.null()])
       .optional()
       .transform((v) => (v == null ? null : aramaMetni(v) || null)),
     urunId: z.union([z.number().int().min(1).max(2_147_483_647), z.null()], { message: "Ürün kimliği geçersiz" }).optional().transform((v) => v ?? null),
@@ -444,5 +453,7 @@ export const OKUTMA_RED_NEDENLERI = {
   geri_alinan_tutmuyor: "Geri alma, geri alınan okutmanın adedinin eksisi olmalı",
   zaten_geri_alindi: "Bu okutma zaten geri alındı",
   geri_alma_geri_alinmaz: "Geri alma geri alınmaz: ürünü yeniden okutun",
+  barkod_uzun: `Barkod çok uzun (en çok ${BARKOD_EN_COK} karakter): bu okutma yazılmadı`,
+  toplam_cok: `Bu ürünün belgedeki toplamı ${SATIR_TOPLAM_EN_COK.toLocaleString("tr-TR")} adedi aşıyor: bu okutma yazılmadı`,
 } as const;
 export type OkutmaRedNedeni = keyof typeof OKUTMA_RED_NEDENLERI;

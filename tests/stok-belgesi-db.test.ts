@@ -385,7 +385,7 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
     assert.equal((await db.select().from(s.magazaStokOkutmalari).where(eq(s.magazaStokOkutmalari.belgeId, sayim))).length, once.length);
     const [g] = await gecmis("Kapalı stok belgesine okutma geldi");
     assert.equal(g.branchId, "nairobi");
-    assert.match(g.detail!, new RegExp(`^Sayım #${sayim} \\(onaylandı\\): 1 okutma yazılmadı, cihaz Zebra 1$`));
+    assert.equal(g.detail, `Sayım #${sayim} (onaylandı), cihaz Zebra 1: 1 okutma yazılmadı`);
     await red(b.belgeyiIptalEt(kisi.nairobiMuduru, sayim, "Yanlış sayıldı", db), "Sayım onaylandı: iptal edilmez, kasada uygulanmadıysa geri çekin");
     await red(b.saymayaDevam(kisi.nairobiMuduru, sayim, db), "Sayım onaylandı: saymaya devam edilemez");
     await red(b.belgeyiGeriCek(kisi.nairobiMuduru, sayim, "a", db), "Nedenini yazın (en az 3 karakter)");
