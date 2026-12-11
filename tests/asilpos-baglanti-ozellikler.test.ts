@@ -52,7 +52,7 @@ test("uç: şube bir kez okunur, ozellikler o şubeden hesaplanır ve yanıta ya
   assert.match(route, /const ozellikler = baglantiOzellikler\(branch\);/);
   assert.doesNotMatch(route, /baglantiOzellikler\([^)]*(sube|searchParams)/);
   // Şube yoksa alan gitmez; yanıtın öbür alanları önce ve aynen
-  assert.match(route, /Response\.json\(\{ ok: true, \.\.\.out, \.\.\.\(dagitim \? \{ platform: dagitim \} : \{\}\), \.\.\.\(menu \? \{ menu \} : \{\}\), \.\.\.\(modpos \? \{ modpos \} : \{\}\), \.\.\.\(ozellikler \? \{ ozellikler \} : \{\}\), \.\.\.\(kimlik \? \{ kimlik \} : \{\}\), \.\.\.\(profil \? \{ profil \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
+  assert.match(route, /Response\.json\(\{ ok: true, \.\.\.out, \.\.\.\(dagitim \? \{ platform: dagitim \} : \{\}\), \.\.\.\(menu \? \{ menu \} : \{\}\), \.\.\.\(modpos \? \{ modpos \} : \{\}\), \.\.\.\(ozellikler \? \{ ozellikler \} : \{\}\), \.\.\.\(kimlik \? \{ kimlik \} : \{\}\), \.\.\.\(profil \? \{ profil \} : \{\}\), \.\.\.\(stok \? \{ stok \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
   // Şube profili (KP-3) en sonda ve aynı şubeden: varsayılan profilde null (alan gitmez; tests/kasa-profili.test.ts)
   assert.match(route, /const profil = kasaProfili\(branch\);/);
   // Özet yalnız `out` (bağlantı değerleri); günlük satırı ve rapor ozellikleri bilmez
@@ -60,6 +60,7 @@ test("uç: şube bir kez okunur, ozellikler o şubeden hesaplanır ve yanıta ya
   assert.doesNotMatch(govde.slice(0, govde.indexOf("const ozellikler")), /ozellikler|garson/);
   assert.doesNotMatch(read("src/lib/asilpos/baglanti-dagitim.ts"), /ozellik|garson/i);
   for (const l of govde.match(/console\.\w+\([^;]*\);/g) ?? []) assert.doesNotMatch(l, /ozellik|garson/, l);
-  // Sorgudan okunan alanlar: özellikler yeni alan istemez (`ksurum` kasanın sürümü, TUT-1 PR-6)
-  assert.deepEqual([...route.matchAll(/searchParams\.get\("(\w+)"\)/g)].map((m) => m[1]).sort(), ["kbuild", "ksurum", "pdurum", "psurum", "sube", "uygulanan"]);
+  // Sorgudan okunan alanlar: özellikler yeni alan istemez (`ksurum` kasanın sürümü, TUT-1 PR-6; `stok` kasanın mağaza stok
+  // seviyesi, KP-46b: yalnız perakende ve stoğu açık şubede, yanıttan sonra saklanır)
+  assert.deepEqual([...route.matchAll(/searchParams\.get\("(\w+)"\)/g)].map((m) => m[1]).sort(), ["kbuild", "ksurum", "pdurum", "psurum", "stok", "sube", "uygulanan"]);
 });

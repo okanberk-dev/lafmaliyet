@@ -289,7 +289,8 @@ function belgeyeDokunur(dosya: string, kaynak: string): boolean {
   if (/magazaStok(Belgeleri|Okutmalari|BelgeSatirlari)|magaza_stok_/.test(kaynak)) return true;
   return iceAktarmalar(kaynak).some((y) => {
     const c = yolCoz(dosya, y);
-    return c !== null && (c === "src/server/perakende/stok-belgesi" || c === "src/server/actions/stok-belgesi");
+    // Veri katmanı, eylemleri ve kasa uçlarının veri katmanı ile denetimi (KP-46b)
+    return c !== null && ["src/server/perakende/stok-belgesi", "src/server/actions/stok-belgesi", "src/server/perakende/stok-kasa", "src/server/asilpos/stok-belgesi"].includes(c);
   });
 }
 
@@ -325,6 +326,20 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/server/actions/branches.ts",
     // Şube silme engeli (yalnız sayı)
     "src/server/branches.ts",
+    // Kasa uçları (KP-46b): veri katmanının kasaya dönük okumaları ve özet, uçların imza ve gövde denetimi, altı imzalı uç
+    "src/server/perakende/stok-kasa.ts",
+    "src/server/asilpos/stok-belgesi.ts",
+    "src/app/api/panel/pos/stok/belgeler/route.ts",
+    "src/app/api/panel/pos/stok/belge/sonuc/route.ts",
+    "src/app/api/panel/pos/stok/belge/durum/route.ts",
+    "src/app/api/panel/pos/stok/belge/uygulandi/route.ts",
+    "src/app/api/panel/pos/stok/belge/olaylar/route.ts",
+    "src/app/api/panel/pos/stok/ozet/route.ts",
+    // Bağlantı sorusu (KP-46b): `stok` alanı yalnız perakende ve stoğu açık şubede, şubenin satırından karar verilerek; kafe
+    // dalında sorgu yok (aşağıdaki test kaynağı, tests/stok-kasa-sabit-db.test.ts sorgu günlüğünü denetler)
+    "src/app/api/panel/pos/baglanti/route.ts",
+    // "Kasayı serbest bırak": uygulanmamış belgelerin kasa sahipliği bırakılır (yalnız perakende şubede, şubenin satırından)
+    "src/server/asilpos/acilis.ts",
   ]);
   const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
@@ -337,7 +352,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/app/panel/sayim/page.tsx",
     "src/app/panel/sayim/actions.ts",
     "src/app/api/panel/pos/menu/route.ts",
-    "src/app/api/panel/pos/baglanti/route.ts",
+    "src/app/api/panel/pos/stok/giris/route.ts",
+    "src/app/api/panel/pos/stok/malzemeler/route.ts",
+    "src/server/asilpos/stok-girisi.ts",
     "src/app/api/export/route.ts",
     "src/server/asilpos/menu.ts",
     "src/server/muhasebe/paket.ts",

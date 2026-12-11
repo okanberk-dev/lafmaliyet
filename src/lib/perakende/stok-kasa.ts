@@ -1,0 +1,278 @@
+/**
+ * Mağaza stok belgesinin kasa uçlarının saf kuralları (KP-46b; sözleşme docs/MAGAZA-STOK-SOZLESME.md, kasadaki eşi AsilPOS
+ * deposunun docs/03-ENTEGRASYON.md §4l): sözleşme seviyesi, sınırlar, bağlantı sorusundaki `stok`'un çözümü, kasa kimliği ve
+ * tekrar anahtarı, bildirim gövdelerinin şemaları ve ilk sorunlu alanı, belge listesinin sayfa imleci, kasanın stok desteğinin
+ * metni.
+ *
+ * Saf: veritabanına, sunucuya ve Next'e bağlı değil. Veri katmanı src/server/perakende/stok-kasa.ts ve uçların denetimi
+ * src/server/asilpos/stok-belgesi.ts bu kurallarla çalışır; tests/stok-kasa.test.ts sınar.
+ */
+
+import { z } from "zod";
+
+import { BELGE_SATIR_EN_COK, KASA_DURUM_NEDENLERI, KISI_ADI_EN_COK, OLAY_TOPLU_EN_COK, okutmaGonderimiSemasi, UYGULANMAMA_NEDENLERI, type OkutmaGonderimiGirdisi } from "./stok-belgesi";
+
+// ---------------------------------------------------------------- Seviye ve sınırlar (sözleşme › Sınırlar, Sürüm uyumu)
+
+/** Panelin bildiği en yüksek sözleşme seviyesi (bağlantı yanıtındaki `stok.v`) */
+export const STOK_SOZLESME_SEVIYESI = 1;
+
+/** Liste yanıtının üst sınırı (sıkıştırmasız): aşan belge sonraki sayfaya kalır (`devam`) */
+export const LISTE_EN_COK_BAYT = 1024 * 1024;
+/** Gövde sınırları: sonuç, uygulandı ve özet 1 MB, durum 4 KB, olaylar 64 KB */
+export const GOVDE_EN_COK = { sonuc: 1024 * 1024, durum: 4 * 1024, uygulandi: 1024 * 1024, ozet: 1024 * 1024, olaylar: 64 * 1024 } as const;
+export type BildirimTuru = keyof typeof GOVDE_EN_COK;
+/** Belge listesi ve bildirimler: şube başına dakikada 30 istek */
+export const STOK_UC_HIZI = { limit: 30, windowMs: 60_000 } as const;
+/** Okutma olayları: kasa kimliği başına dakikada 60 istek (belge listesinin ve bildirimlerin payını yemez) */
+export const STOK_OLAY_HIZI = { limit: 60, windowMs: 60_000 } as const;
+export const STOK_RETRY_AFTER_S = 60;
+/** Özetteki bakiye sayısı (10.000 ürünlük özet yaklaşık 150 KB; gövde sınırı ayrıca 1 MB) */
+export const OZET_BAKIYE_EN_COK = 100_000;
+
+/** Kasa kimliği: kasanın kurulumda ürettiği, sır olmayan kalıcı kimlik (8–64, `[A-Za-z0-9_-]`) */
+export const KASA_KIMLIGI = /^[A-Za-z0-9_-]{8,64}$/;
+/** Tekrar anahtarı: kasa kaydı açarken üretir (8–80, `[A-Za-z0-9_-]`) */
+export const TEKRAR_ANAHTARI = /^[A-Za-z0-9_-]{8,80}$/;
+/** Listenin işareti (1–32, `[0-9A-Za-z_-]`) */
+export const ISARET = /^[0-9A-Za-z_-]{1,32}$/;
+
+// ---------------------------------------------------------------- Bağlantı sorusu (sözleşme › Bağlantı sorusu)
+
+/**
+ * Sorgudaki `stok`: `0` (sürüm belgeyi biliyor, defter kapalı) ya da kasanın sözleşme seviyesi (`1`…). Yoksa ya da bozuksa null
+ * (eski kasa ya da kafe kasası)
+ */
+export function stokSeviyesiCoz(raw: string | null | undefined): number | null {
+  if (raw == null || !/^(0|[1-9]\d{0,2})$/.test(raw)) return null;
+  return Number(raw);
+}
+
+/** Bağlantı yanıtına giden alan (yalnız şube perakende ve `stok` açıkken): `isaret` şubenin en büyük `surum`'u, belge yokken "0" */
+export interface BaglantiStok {
+  isaret: string;
+  v: number;
+}
+
+export function baglantiStokAlani(enBuyukSurum: number | null | undefined): BaglantiStok {
+  const n = Number(enBuyukSurum ?? 0);
+  return { isaret: Number.isInteger(n) && n > 0 ? String(n) : "0", v: STOK_SOZLESME_SEVIYESI };
+}
+
+// ---------------------------------------------------------------- Kasanın stok desteği (sözleşme › Sürüm uyumu)
+
+/**
+ * Perakende şubenin kasasının stok belgesi desteği, son bağlantı sorusundan: `destekliyor` (seviye ≥ 1), `kapali` (`stok=0`:
+ * sürüm belgeyi biliyor, defter kapalı), `desteklemiyor` (soruda `stok` yoktu: eski kasa), `bilinmiyor` (kasa bu panele
+ * henüz sormadı). Belge yine açılır, biter ve onaylanır; kasa destekleyince çeker
+ */
+export type KasaStokDurumu = "destekliyor" | "kapali" | "desteklemiyor" | "bilinmiyor";
+
+export const KASA_STOK_METNI: Readonly<Record<Exclude<KasaStokDurumu, "destekliyor">, string>> = {
+  desteklemiyor: "Kasanın sürümü stok belgesini desteklemiyor; kasa güncellenince kendiliğinden alır",
+  kapali: "Kasada stok kapalı (şube profili kasaya henüz ulaşmadı)",
+  bilinmiyor: "Kasa panele henüz bağlanmadı: belgeyi kasa bağlanınca alır",
+};
+
+export function kasaStokDurumu(kayit: { seviye: number | null } | null): KasaStokDurumu {
+  if (!kayit) return "bilinmiyor";
+  if (kayit.seviye === null) return "desteklemiyor";
+  return kayit.seviye >= 1 ? "destekliyor" : "kapali";
+}
+
+/** Kasanın son bildirdiği seviyenin kaydı: integration_state › `pos_kasa_stok:<şube>` = `{ seviye, at }` */
+export const kasaStokKey = (branchId: string) => `pos_kasa_stok:${branchId}`;
+
+/** Kasaya gidecek belgede gösterilecek uyarı (destekliyorsa null) */
+export function kasaStokUyarisi(durum: KasaStokDurumu): string | null {
+  return durum === "destekliyor" ? null : KASA_STOK_METNI[durum];
+}
+
+// ---------------------------------------------------------------- Belge listesinin imleci (sözleşme › Belge listesi `devam`)
+
+/**
+ * Listenin sırası: önce mal kabul ve çıkış (onay anına göre), sonra sayım; her grupta eskisi önce, eşitlikte kimlik. İmleç son
+ * verilen belgenin sıra anahtarıdır (`<grup>.<an ms>.<kimlik>`, en çok 64): sonraki sayfa ondan sonrakilerle başlar, sıra aynı
+ * kalır
+ */
+export interface SiraAnahtari {
+  grup: 0 | 1;
+  an: number;
+  id: number;
+}
+
+export function siraKarsilastir(a: SiraAnahtari, b: SiraAnahtari): number {
+  return a.grup - b.grup || a.an - b.an || a.id - b.id;
+}
+
+export function imlecYaz(k: SiraAnahtari): string {
+  return `${k.grup}.${k.an}.${k.id}`;
+}
+
+/** İmleç çözülemezse null (400 `invalid`, `field: "devam"`) */
+export function imlecCoz(raw: string): SiraAnahtari | null {
+  const m = /^([01])\.(\d{1,15})\.(\d{1,10})$/.exec(raw);
+  if (!m) return null;
+  const id = Number(m[3]);
+  if (id < 1 || id > 2_147_483_647) return null;
+  return { grup: Number(m[1]) as 0 | 1, an: Number(m[2]), id };
+}
+
+// ---------------------------------------------------------------- Gövdeler (sözleşme › Bildirimler)
+
+const tamSayi32 = z.number().int().min(-2_147_483_648).max(2_147_483_647);
+const kimlik = z.number().int().min(1).max(2_147_483_647);
+const isoAn = z.iso.datetime({ offset: true }).transform((v) => new Date(v));
+const kasaKimligi = z.string().regex(KASA_KIMLIGI);
+const anahtar = z.string().regex(TEKRAR_ANAHTARI);
+const egitim = z.boolean();
+
+/** Belgeye dönük bildirimlerin ortak alanları (v ve sube ayrıca denetlenir) */
+const belgeBildirimi = { kasa: kasaKimligi, anahtar, belge: kimlik, surum: kimlik, egitim };
+
+export const sonucSemasi = z
+  .object({
+    v: z.number(),
+    sube: z.string(),
+    ...belgeBildirimi,
+    satirlar: z.array(z.tuple([kimlik, tamSayi32, tamSayi32, z.union([z.literal(0), z.literal(1)])])).max(BELGE_SATIR_EN_COK),
+    sayilmayanlar: z.array(z.tuple([kimlik, tamSayi32])).max(BELGE_SATIR_EN_COK),
+    kasadaYok: z.array(kimlik).max(BELGE_SATIR_EN_COK).optional().default([]),
+    disarida: z.number().int().min(0).max(2_147_483_647).optional().default(0),
+  })
+  .strict();
+export type SonucGovdesi = z.output<typeof sonucSemasi>;
+
+export const durumSemasi = z
+  .object({
+    v: z.number(),
+    sube: z.string(),
+    ...belgeBildirimi,
+    durum: z.literal("bekliyor"),
+    neden: z.enum(KASA_DURUM_NEDENLERI),
+    sayi: z.number().int().min(0).max(2_147_483_647).nullish().transform((v) => v ?? null),
+  })
+  .strict();
+export type DurumGovdesi = z.output<typeof durumSemasi>;
+
+export const uygulandiSemasi = z
+  .object({
+    v: z.number(),
+    sube: z.string(),
+    ...belgeBildirimi,
+    an: isoAn,
+    uygulanan: z.array(z.tuple([kimlik, tamSayi32])).max(2 * BELGE_SATIR_EN_COK),
+    uygulanmayan: z.array(z.tuple([kimlik, z.enum(UYGULANMAMA_NEDENLERI)])).max(2 * BELGE_SATIR_EN_COK).optional().default([]),
+    bakiyeler: z.array(z.tuple([kimlik, z.number().finite()])).max(2 * BELGE_SATIR_EN_COK).optional().default([]),
+  })
+  .strict();
+export type UygulandiGovdesi = z.output<typeof uygulandiSemasi>;
+
+export const OZET_NEDENLERI = ["gun_sonu", "belge", "deneme_bitti"] as const;
+export type OzetNedeni = (typeof OZET_NEDENLERI)[number];
+
+export const ozetSemasi = z
+  .object({
+    v: z.number(),
+    sube: z.string(),
+    kasa: kasaKimligi,
+    anahtar,
+    egitim,
+    an: isoAn,
+    neden: z.enum(OZET_NEDENLERI),
+    gun: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish().transform((v) => v ?? null),
+    bakiyeler: z.array(z.tuple([kimlik, z.number().finite()])).max(OZET_BAKIYE_EN_COK),
+    disarida: z.number().int().min(0).max(2_147_483_647).optional().default(0),
+  })
+  .strict();
+export type OzetGovdesi = z.output<typeof ozetSemasi>;
+
+/**
+ * Kasadan okutma olayı (KP-55): `id` uuid, `adet` sıfırdan farklı, `zaman` kasanın saatiyle; `perakendeId` ve `barkod` ikisi
+ * birden boş olamaz. Olayın ayrıntılı kuralı (barkod, geri alma, bölüm) okutma şemasının kendisidir (veri katmanı uygular)
+ */
+const kasaOlayi = z
+  .object({
+    id: z.string(),
+    perakendeId: kimlik.nullish().transform((v) => v ?? null),
+    barkod: z.string().nullish().transform((v) => v ?? null),
+    adet: z.number().int(),
+    geriAlinan: z.string().nullish().transform((v) => v ?? null),
+    bolum: z.string().nullish().transform((v) => v ?? null),
+    kisi: z.string().max(KISI_ADI_EN_COK).nullish().transform((v) => v ?? null),
+    zaman: z.string(),
+  })
+  .strict()
+  .refine((o) => o.perakendeId !== null || o.barkod !== null);
+
+export const olaylarSemasi = z
+  .object({
+    v: z.number(),
+    sube: z.string(),
+    kasa: kasaKimligi,
+    belge: kimlik,
+    gonderim: z.iso.datetime({ offset: true }),
+    olaylar: z.array(kasaOlayi).min(1).max(OLAY_TOPLU_EN_COK),
+  })
+  .strict();
+export type OlaylarGovdesi = z.output<typeof olaylarSemasi>;
+
+export const BILDIRIM_SEMALARI = { sonuc: sonucSemasi, durum: durumSemasi, uygulandi: uygulandiSemasi, ozet: ozetSemasi, olaylar: olaylarSemasi } as const;
+
+/** Gövdenin çözümü: veri, ilk sorunlu alan (400), sınır aşımı (413) ya da başka şube (409) */
+export type GovdeSonucu<T> = { ok: true; data: T } | { ok: false; hata: "invalid"; field: string } | { ok: false; hata: "too_large" } | { ok: false; hata: "wrong_branch"; sube: string };
+
+/**
+ * Bildirimin gövdesi (sözleşme › Bildirimler): JSON değilse ya da nesne değilse `govde`; `v` panelin bilmediği seviyedeyse
+ * `v`; `sube` yoksa `sube`, anahtarın şubesi değilse başka şube; bilinmeyen alanda o alanın adı; dizinin sınırı aşılırsa
+ * 413; öbür sorunda ilk sorunlu üst alan
+ */
+export function govdeCoz<T extends BildirimTuru>(tur: T, metin: string, subeId: string): GovdeSonucu<z.output<(typeof BILDIRIM_SEMALARI)[T]>> {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(metin);
+  } catch {
+    return { ok: false, hata: "invalid", field: "govde" };
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, hata: "invalid", field: "govde" };
+  const g = raw as Record<string, unknown>;
+  if (!seviyeGecerli(g.v)) return { ok: false, hata: "invalid", field: "v" };
+  if (typeof g.sube !== "string" || !g.sube) return { ok: false, hata: "invalid", field: "sube" };
+  if (g.sube !== subeId) return { ok: false, hata: "wrong_branch", sube: g.sube.slice(0, 64) };
+  const p = BILDIRIM_SEMALARI[tur].safeParse(raw);
+  if (p.success) return { ok: true, data: p.data as z.output<(typeof BILDIRIM_SEMALARI)[T]> };
+  const i = p.error.issues[0];
+  if (i?.code === "unrecognized_keys" && i.path.length === 0) return { ok: false, hata: "invalid", field: String(i.keys[0]).slice(0, 40) };
+  if (i?.code === "too_big" && i.origin === "array" && i.path.length === 1) return { ok: false, hata: "too_large" };
+  return { ok: false, hata: "invalid", field: String(i?.path[0] ?? "govde").slice(0, 40) };
+}
+
+/** Konuşulan seviye panelin bildiği bir seviye mi (1 … panelin seviyesi) */
+export function seviyeGecerli(v: unknown): v is number {
+  return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= STOK_SOZLESME_SEVIYESI;
+}
+
+/** Sorgudaki seviye (`v`, liste ucu) */
+export function sorguSeviyesi(raw: string | null): number | null {
+  if (raw == null || !/^\d{1,3}$/.test(raw)) return null;
+  const v = Number(raw);
+  return seviyeGecerli(v) ? v : null;
+}
+
+/**
+ * Kasanın okutma gönderimi okutma şemasının girdisine çevrilir (KP-55): cihaz `kasa:<kasa kimliği>`, adı "Kasa"; olayın
+ * kişisi (kasadaki görünen ad; yoksa ekranda "Kasa") ayrı haritada. Olayların ayrıntılı kuralı (uuid, adet, geri alma, bölüm,
+ * an) okutma şemasınındır: tutmazsa `field: "olaylar"`
+ */
+export function kasaGonderimi(g: OlaylarGovdesi): { gonderim: OkutmaGonderimiGirdisi; kisiler: Map<string, string> } | null {
+  const gonderim: OkutmaGonderimiGirdisi = {
+    cihaz: `kasa:${g.kasa}`,
+    cihazAdi: "Kasa",
+    gonderim: g.gonderim,
+    olaylar: g.olaylar.map((o) => ({ id: o.id, barkod: o.barkod, urunId: o.perakendeId, adet: o.adet, geriAlinan: o.geriAlinan, bolum: o.bolum, zaman: o.zaman })),
+  };
+  if (!okutmaGonderimiSemasi.safeParse(gonderim).success) return null;
+  const kisiler = new Map<string, string>();
+  for (const o of g.olaylar) kisiler.set(o.id.toLowerCase(), o.kisi?.trim() ? o.kisi.trim().slice(0, KISI_ADI_EN_COK) : "Kasa");
+  return { gonderim, kisiler };
+}

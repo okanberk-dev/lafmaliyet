@@ -66,7 +66,7 @@ test("varsayılan dışı öbür şubeler: Türkiye'de perakende vergi ve sektö
 test("üç yanıt profili en sonda ve yalnız null değilken ekler; yeni sorgu yok, özete ve günlüğe girmez", () => {
   const route = read("src/app/api/panel/pos/baglanti/route.ts");
   assert.match(route, /const profil = kasaProfili\(branch\);/);
-  assert.match(route, /\.\.\.\(kimlik \? \{ kimlik \} : \{\}\), \.\.\.\(profil \? \{ profil \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
+  assert.match(route, /\.\.\.\(kimlik \? \{ kimlik \} : \{\}\), \.\.\.\(profil \? \{ profil \} : \{\}\), \.\.\.\(stok \? \{ stok \} : \{\}\) \}, \{ headers: NO_STORE \}\)/);
   const govde = route.slice(route.indexOf("export async function GET"));
   for (const l of govde.match(/console\.\w+\([^;]*\);/g) ?? []) assert.doesNotMatch(l, /profil/, l);
   const kurulum = read("src/server/asilpos/kurulum.ts");

@@ -45,6 +45,7 @@ import {
   type OkutmaRedNedeni,
   type SayilmayanlarKarari,
 } from "@/lib/perakende/stok-belgesi";
+import { kasaStokDurumu, kasaStokKey, kasaStokUyarisi, type KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import { can, isAdmin, type Capability } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
@@ -424,7 +425,17 @@ type Gonderim = ReturnType<typeof okutmaGonderimiSemasi.parse>;
  * Olayları yazar (tek işlem). `butun`: elle düzeltmenin iki olayı birlikte yazılır ya da hiçbiri (biri reddedilirse işlem geri
  * alınır, doğal cümle gider); toplu gönderimde reddedilen olay atlanır, kalanı yazılır
  */
-async function olaylariYaz(db: DB, belgeId: number, subeId: string, g: Gonderim, cihaz: { cihaz: string; cihazAdi: string | null }, yazar: OlayYazari, butun = false): Promise<OkutmaSonucu> {
+async function olaylariYaz(
+  db: DB,
+  belgeId: number,
+  subeId: string,
+  g: Gonderim,
+  cihaz: { cihaz: string; cihazAdi: string | null },
+  yazar: OlayYazari,
+  butun = false,
+  /** Olay başına görünen ad (kasadan gelen olayların `kisi`'si); yoksa yazarın adı */
+  kisiler?: Map<string, string>,
+): Promise<OkutmaSonucu> {
   const t = s.magazaStokOkutmalari;
   const sonuc = await db.transaction(async (tx) => {
     await subeKilitle(tx, subeId);
@@ -499,7 +510,7 @@ async function olaylariYaz(db: DB, belgeId: number, subeId: string, g: Gonderim,
     for (const o of yeni) {
       const zaman = olayAni(o.zaman, g.gonderim, varis, b.acildiAt);
       if (zaman.getTime() > olayAni(o.zaman, g.gonderim, varis).getTime()) kirpilan.add(o.id);
-      const ortak = { belgeId: b.id, bolum: o.bolum, not: o.not, kisiId: yazar.kisiId, kisiAdi: yazar.kisiAdi, cihaz: cihaz.cihaz, cihazAdi: cihaz.cihazAdi, zaman, istemciZamani: o.zaman, varisAt: varis, gec };
+      const ortak = { belgeId: b.id, bolum: o.bolum, not: o.not, kisiId: yazar.kisiId, kisiAdi: kisiler?.get(o.id) ?? yazar.kisiAdi, cihaz: cihaz.cihaz, cihazAdi: cihaz.cihazAdi, zaman, istemciZamani: o.zaman, varisAt: varis, gec };
       if (o.geriAlinan) {
         const asil = eskiler.get(o.geriAlinan);
         if (!asil || asil.belgeId !== b.id) {
@@ -646,6 +657,17 @@ export interface EylemSonucu {
   id: number;
   durum: BelgeDurumu;
   surum: number;
+  /**
+   * Belge kasaya gidecekken (bitir, tamamla, onay) kasanın stok belgesini desteklemediği ya da desteği bilinmediği durumun
+   * doğal cümlesi (sözleşme › Sürüm uyumu; KP-48b gösterir): belge yine yazılır, kasa destekleyince çeker. Destekliyorsa null
+   */
+  kasaUyarisi?: string | null;
+}
+
+/** Kasaya giden eylemin sonucuna kasanın stok desteğinin uyarısını ekler (okunamazsa "bilinmiyor"un cümlesi) */
+async function kasaUyarisiyla(db: DB, subeId: string, sonuc: EylemSonucu): Promise<EylemSonucu> {
+  const { uyari } = await kasaStokDestegi(subeId, db);
+  return { ...sonuc, kasaUyarisi: uyari };
 }
 
 /** Bilinmeyen barkodlu, geri alınmamış okutma sayısı (ürünsüz olaylar) */
@@ -666,7 +688,7 @@ async function bilinmeyenSayisi(tx: Exec, belgeId: number): Promise<number> {
 export async function sayimiBitir(kisi: StokKisisi, belgeId: number, db: DB = getDb()): Promise<EylemSonucu> {
   kisiKapisi(kisi, "stok.say");
   const { belge } = await belgeKapisi(db, kisi, belgeId, true);
-  return db.transaction(async (tx) => {
+  const sonuc = await db.transaction(async (tx) => {
     await subeKilitle(tx, belge.branchId);
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     const g = gecisDenetle(kisi, "bitir", b);
@@ -689,6 +711,7 @@ export async function sayimiBitir(kisi: StokKisisi, belgeId: number, db: DB = ge
     await gecmiseYaz(tx, kisi, b.branchId, "Stok sayımı bitirildi", `${belgeEtiketi(b)}: ${n} ürün, ${olay?.n ?? 0} okutma, ${bilinmeyen} bilinmeyen barkod; fark kasada hesaplanacak`);
     return { id: b.id, durum: g.hedef, surum };
   });
+  return kasaUyarisiyla(db, belge.branchId, sonuc);
 }
 
 /**
@@ -699,7 +722,7 @@ export async function sayimiBitir(kisi: StokKisisi, belgeId: number, db: DB = ge
 export async function belgeyiTamamla(kisi: StokKisisi, belgeId: number, db: DB = getDb()): Promise<EylemSonucu> {
   kisiKapisi(kisi, "stok.say");
   const { belge } = await belgeKapisi(db, kisi, belgeId, true);
-  return db.transaction(async (tx) => {
+  const sonuc = await db.transaction(async (tx) => {
     await subeKilitle(tx, belge.branchId);
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     const g = gecisDenetle(kisi, "tamamla", b);
@@ -731,6 +754,7 @@ export async function belgeyiTamamla(kisi: StokKisisi, belgeId: number, db: DB =
     await gecmiseYaz(tx, kisi, b.branchId, b.tur === "mal_kabul" ? "Mal kabul tamamlandı" : "Stok çıkışı tamamlandı", `${belgeEtiketi(b)}: ${kaynak}; ${satirlar.length} kalem, ${adet} adet`);
     return { id: b.id, durum: g.hedef, surum };
   });
+  return kasaUyarisiyla(db, belge.branchId, sonuc);
 }
 
 /** Saymaya devam: bitirilmiş ama onaylanmamış sayım yeniden okutmaya açılır; kasanın farkı silinir, belge yeni sürüm alır */
@@ -764,7 +788,7 @@ export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { s
     throw new UserError("Sayılmayan ürünler için seçim yapın: Değiştirme ya da Sıfırla");
   }
   const { belge } = await belgeKapisi(db, kisi, belgeId, true);
-  return db.transaction(async (tx) => {
+  const sonuc = await db.transaction(async (tx) => {
     await subeKilitle(tx, belge.branchId);
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     const g = gecisDenetle(kisi, "onayla", b);
@@ -799,6 +823,7 @@ export async function sayimiOnayla(kisi: StokKisisi, belgeId: number, girdi: { s
     );
     return { id: b.id, durum: g.hedef, surum };
   });
+  return kasaUyarisiyla(db, belge.branchId, sonuc);
 }
 
 /** İptal (nedeni zorunlu): onaydan önce; stoğa etkisi yok, belge kasanın listesinden çıkar */
@@ -1085,7 +1110,7 @@ export async function belgeGetir(kisi: StokKisisi, belgeId: number, db: DB = get
 /** Kasaya dönük hata: KP-46b'nin uçları kodu HTTP yanıtına çevirir (sözleşme › Hata kodları) */
 export class KasaBelgeHatasi extends Error {
   constructor(
-    readonly kod: "perakende_degil" | "belge_yok" | "belge_degisti" | "baska_kasa" | "invalid",
+    readonly kod: "perakende_degil" | "belge_yok" | "belge_degisti" | "baska_kasa" | "belge_kapali" | "invalid",
     readonly ek: Record<string, unknown> = {},
   ) {
     super(kod);
@@ -1095,20 +1120,37 @@ export class KasaBelgeHatasi extends Error {
 
 const KASA = { id: null, name: "AsilPOS" } as const;
 
-/** Kasanın işleminde şube ve belge: şube perakende ve stok açık olmalı, belge bu şubenin olmalı; satır kilitli */
-async function kasaBelgesi(tx: Tx, subeId: string, belgeId: number, kasa: string): Promise<Belge> {
+/** Kasanın bildirim türü: tekrar anahtarı belgenin `kasa_bildirimleri`'nde bu adla saklanır */
+type KasaBildirimTuru = "sonuc" | "durum" | "uygulandi";
+
+/**
+ * Kasanın işleminde şube ve belge: belge yalnız imzanın şubesinde aranır (başka şubenin belgesi "yok"), satır kilitli. Aynı
+ * tekrar anahtarıyla gelen bildirim her denetimden önce `tekrar` alır (sözleşme › Gövdenin ortak alanları); sonra şube
+ * perakende ve stok açık olmalı, belge bu şubenin ve başka kasa kimliğinin olmamalı
+ */
+async function kasaBelgesi(tx: Tx, subeId: string, belgeId: number, kasa: string, tur?: KasaBildirimTuru, anahtar?: string | null): Promise<Belge | { tekrar: true }> {
   const [sube] = await tx.select(SUBE_ALANLARI).from(s.branches).where(eq(s.branches.id, subeId)).for("share");
+  const [b] = kimlikGecerli(belgeId)
+    ? await tx
+        .select()
+        .from(s.magazaStokBelgeleri)
+        .where(and(eq(s.magazaStokBelgeleri.id, belgeId), eq(s.magazaStokBelgeleri.branchId, subeId)))
+        .for("update")
+    : [];
+  if (b && tur && anahtar && b.kasaBildirimleri?.[tur]?.anahtar === anahtar) return { tekrar: true };
   if (!sube || isTuruOf(sube.businessType) !== "perakende" || !hasFeature(sube, "stok")) throw new KasaBelgeHatasi("perakende_degil");
-  if (!kimlikGecerli(belgeId)) throw new KasaBelgeHatasi("belge_yok");
-  const [b] = await tx
-    .select()
-    .from(s.magazaStokBelgeleri)
-    .where(and(eq(s.magazaStokBelgeleri.id, belgeId), eq(s.magazaStokBelgeleri.branchId, subeId)))
-    .for("update");
   if (!b) throw new KasaBelgeHatasi("belge_yok");
   if (b.kasaKimligi && b.kasaKimligi !== kasa) throw new KasaBelgeHatasi("baska_kasa");
   return b;
 }
+
+/** Bildirimin tekrar kaydı (ilk yazılan geçer; aynı sürüm ve türe başka anahtarla gelen de `tekrar`) */
+function bildirimKaydi(b: Belge, tur: KasaBildirimTuru, g: { surum: number; anahtar?: string | null; neden?: string }): Belge["kasaBildirimleri"] {
+  if (!g.anahtar) return b.kasaBildirimleri ?? {};
+  return { ...(b.kasaBildirimleri ?? {}), [tur]: { surum: g.surum, anahtar: g.anahtar, ...(g.neden ? { neden: g.neden } : {}) } };
+}
+
+const tekrarMi = (x: Belge | { tekrar: true }): x is { tekrar: true } => "tekrar" in x;
 
 const tamSayi = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 
@@ -1116,6 +1158,8 @@ export interface KasaSonucu {
   belge: number;
   surum: number;
   kasa: string;
+  /** Kaydın tekrar anahtarı (KP-46b'nin ucu verir): aynı anahtar her denetimden önce `tekrar` */
+  anahtar?: string | null;
   egitim: boolean;
   /** `[perakendeId, beklenen, fark, hareketGordu]` */
   satirlar: [number, number, number, 0 | 1][];
@@ -1132,8 +1176,9 @@ export interface KasaSonucu {
  */
 export async function kasaSonucuYaz(subeId: string, g: KasaSonucu, db: DB = getDb()): Promise<{ tekrar: boolean }> {
   return db.transaction(async (tx) => {
-    const b = await kasaBelgesi(tx, subeId, g.belge, g.kasa);
-    if (b.durum === "incelemede" && b.surum === g.surum) return { tekrar: true };
+    const b = await kasaBelgesi(tx, subeId, g.belge, g.kasa, "sonuc", g.anahtar);
+    if (tekrarMi(b)) return b;
+    if ((b.durum === "incelemede" && b.surum === g.surum) || b.kasaBildirimleri?.sonuc?.surum === g.surum) return { tekrar: true };
     const gc = gecis("kasa_sonucu", b.tur as BelgeTuru, b.durum as BelgeDurumu);
     if (!gc.ok || b.surum !== g.surum) throw new KasaBelgeHatasi("belge_degisti", { durum: b.durum, surum: b.surum });
     const sr = s.magazaStokBelgeSatirlari;
@@ -1156,7 +1201,7 @@ export async function kasaSonucuYaz(subeId: string, g: KasaSonucu, db: DB = getD
     const an = new Date();
     await tx
       .update(s.magazaStokBelgeleri)
-      .set({ durum: gc.hedef, egitim: g.egitim, disarida: tamSayi(g.disarida) ? g.disarida : 0, sonucAt: an, kasaKimligi: b.kasaKimligi ?? g.kasa, kasaDurumNeden: null, kasaDurumSayi: null, kasaDurumAt: null, updatedAt: an })
+      .set({ durum: gc.hedef, egitim: g.egitim, disarida: tamSayi(g.disarida) ? g.disarida : 0, sonucAt: an, kasaKimligi: b.kasaKimligi ?? g.kasa, kasaDurumNeden: null, kasaDurumSayi: null, kasaDurumAt: null, kasaBildirimleri: bildirimKaydi(b, "sonuc", g), updatedAt: an })
       .where(eq(s.magazaStokBelgeleri.id, b.id));
     await gecmiseYaz(tx, KASA, subeId, "Kasa sayımın farkını gönderdi", `${belgeEtiketi(b)}, sürüm ${b.surum}: ${g.satirlar.length} satır, ${yeni.length} sayılmayan, ${yok.length} kasada yok${g.egitim ? "; deneme kipinde" : ""}`);
     return { tekrar: false };
@@ -1171,10 +1216,17 @@ export async function kasaSonucuYaz(subeId: string, g: KasaSonucu, db: DB = getD
  * geçer; başka neden öncekinin yerine geçer. Sürüm değişince bildirim silinir (`yeniSurumle`). Belgeyi kasaya bağlamaz: kasa
  * kimliğini liste yazar (KP-46b)
  */
-export async function kasaDurumuYaz(subeId: string, g: { belge: number; surum: number; kasa: string; neden: KasaDurumNedeni; sayi?: number | null }, db: DB = getDb()): Promise<{ tekrar: boolean }> {
+export async function kasaDurumuYaz(
+  subeId: string,
+  g: { belge: number; surum: number; kasa: string; neden: KasaDurumNedeni; sayi?: number | null; anahtar?: string | null },
+  db: DB = getDb(),
+): Promise<{ tekrar: boolean }> {
   if (!(KASA_DURUM_NEDENLERI as readonly string[]).includes(g.neden)) throw new KasaBelgeHatasi("invalid", { field: "neden" });
   return db.transaction(async (tx) => {
-    const b = await kasaBelgesi(tx, subeId, g.belge, g.kasa);
+    const b = await kasaBelgesi(tx, subeId, g.belge, g.kasa, "durum", g.anahtar);
+    if (tekrarMi(b)) return b;
+    const onceki = b.kasaBildirimleri?.durum;
+    if (onceki && onceki.surum === g.surum && onceki.neden === g.neden) return { tekrar: true };
     if (b.surum !== g.surum || !kasayaGider(b.durum as BelgeDurumu)) throw new KasaBelgeHatasi("belge_degisti", { durum: b.durum, surum: b.surum });
     const an = new Date();
     if ((YENIDEN_HESAP_NEDENLERI as readonly string[]).includes(g.neden) && b.tur === "sayim") {
@@ -1186,7 +1238,7 @@ export async function kasaDurumuYaz(subeId: string, g: { belge: number; surum: n
       const ys = await yeniSurumle(tx, subeId);
       await tx
         .update(s.magazaStokBelgeleri)
-        .set({ durum: gc.hedef, ...ys, sayilmayanlar: null, onaylayanId: null, onaylayanAdi: null, onaylandiAt: null, ...KASA_SONUCU_YOK, updatedAt: an })
+        .set({ durum: gc.hedef, ...ys, sayilmayanlar: null, onaylayanId: null, onaylayanAdi: null, onaylandiAt: null, ...KASA_SONUCU_YOK, kasaBildirimleri: bildirimKaydi(b, "durum", g), updatedAt: an })
         .where(eq(s.magazaStokBelgeleri.id, b.id));
       await gecmiseYaz(tx, KASA, subeId, "Kasa onaylı sayımı yeniden hesaplatıyor", `${belgeEtiketi(b)}, sürüm ${b.surum}: ${g.neden}${g.sayi != null ? ` (${g.sayi})` : ""}; yetkili yeniden onaylayacak`);
       return { tekrar: false };
@@ -1194,7 +1246,7 @@ export async function kasaDurumuYaz(subeId: string, g: { belge: number; surum: n
     if (b.kasaDurumNeden === g.neden) return { tekrar: true };
     await tx
       .update(s.magazaStokBelgeleri)
-      .set({ kasaDurumNeden: g.neden, kasaDurumSayi: tamSayi(g.sayi) ? g.sayi : null, kasaDurumAt: an, updatedAt: an })
+      .set({ kasaDurumNeden: g.neden, kasaDurumSayi: tamSayi(g.sayi) ? g.sayi : null, kasaDurumAt: an, kasaBildirimleri: bildirimKaydi(b, "durum", g), updatedAt: an })
       .where(eq(s.magazaStokBelgeleri.id, b.id));
     await gecmiseYaz(tx, KASA, subeId, "Kasa stok belgesini bekletiyor", `${belgeEtiketi(b)}, sürüm ${b.surum}: ${g.neden}${g.sayi != null ? ` (${g.sayi})` : ""}`);
     return { tekrar: false };
@@ -1208,11 +1260,23 @@ export async function kasaDurumuYaz(subeId: string, g: { belge: number; surum: n
  */
 export async function kasaUygulandiYaz(
   subeId: string,
-  g: { belge: number; surum: number; kasa: string; egitim: boolean; an: Date; uygulanan: [number, number][]; uygulanmayan: [number, string][] },
+  g: {
+    belge: number;
+    surum: number;
+    kasa: string;
+    egitim: boolean;
+    an: Date;
+    uygulanan: [number, number][];
+    uygulanmayan: [number, string][];
+    /** Etkilenen ürünlerin yeni bakiyesi: aynı kipin stok özetine işlenir (boşsa özet değişmez) */
+    bakiyeler?: [number, number][];
+    anahtar?: string | null;
+  },
   db: DB = getDb(),
 ): Promise<{ tekrar: boolean }> {
   return db.transaction(async (tx) => {
-    const b = await kasaBelgesi(tx, subeId, g.belge, g.kasa);
+    const b = await kasaBelgesi(tx, subeId, g.belge, g.kasa, "uygulandi", g.anahtar);
+    if (tekrarMi(b)) return b;
     if (b.durum === "uygulandi") return { tekrar: true };
     const gc = gecis("kasa_uyguladi", b.tur as BelgeTuru, b.durum as BelgeDurumu);
     if (!gc.ok || (b.durum === "onaylandi" && b.surum !== g.surum)) throw new KasaBelgeHatasi("belge_degisti", { durum: b.durum, surum: b.surum });
@@ -1224,12 +1288,107 @@ export async function kasaUygulandiYaz(
     const an = g.an instanceof Date && !Number.isNaN(g.an.getTime()) ? g.an : new Date();
     await tx
       .update(s.magazaStokBelgeleri)
-      .set({ durum: gc.hedef, egitim: g.egitim, uygulandiAt: an, kasaKimligi: b.kasaKimligi ?? g.kasa, kasaDurumNeden: null, kasaDurumSayi: null, kasaDurumAt: null, updatedAt: new Date() })
+      .set({ durum: gc.hedef, egitim: g.egitim, uygulandiAt: an, kasaKimligi: b.kasaKimligi ?? g.kasa, kasaDurumNeden: null, kasaDurumSayi: null, kasaDurumAt: null, kasaBildirimleri: bildirimKaydi(b, "uygulandi", g), updatedAt: new Date() })
       .where(eq(s.magazaStokBelgeleri.id, b.id));
+    if (g.bakiyeler?.length) await ozeteBakiyeIsle(tx, subeId, g.egitim, g.bakiyeler);
     await gecmiseYaz(tx, KASA, subeId, g.egitim ? "Kasa stok belgesini eğitimde uyguladı" : "Kasa stok belgesini uyguladı", `${belgeEtiketi(b)}, sürüm ${g.surum}: ${g.uygulanan.length} satır uygulandı, ${g.uygulanmayan.length} uygulanmadı`);
     if (b.durum === "geri_cekildi") await gecmiseYaz(tx, KASA, subeId, "Geri çekme geç kaldı", `${belgeEtiketi(b)}: kasa geri çekmeden önce uygulamıştı; düzeltme yeni sayımla ya da stok çıkışıyla yapılır`);
     return { tekrar: false };
   });
+}
+
+/**
+ * Kasanın "uygulandı" bildirimindeki bakiyeler aynı kipin stok özetine işlenir (sözleşme › `uygulandi` `bakiyeler`): özet yoksa
+ * ya da deneme özeti silinmişse dokunulmaz (bir sonraki özet getirir); özetin anı değişmez. Kilit sırası şube → belge → özet
+ */
+async function ozeteBakiyeIsle(tx: Tx, subeId: string, egitim: boolean, bakiyeler: [number, number][]): Promise<void> {
+  const o = s.magazaStokOzetleri;
+  const [oz] = await tx.select({ bakiyeler: o.bakiyeler }).from(o).where(and(eq(o.branchId, subeId), eq(o.egitim, egitim))).for("update");
+  if (!oz?.bakiyeler) return;
+  const m = new Map(oz.bakiyeler.map(([id, q]) => [id, q] as const));
+  for (const [id, q] of bakiyeler) if (tamSayi(id) && Number.isFinite(q)) m.set(id, q);
+  await tx
+    .update(o)
+    .set({ bakiyeler: [...m].sort((a, b) => a[0] - b[0]), updatedAt: new Date() })
+    .where(and(eq(o.branchId, subeId), eq(o.egitim, egitim)));
+}
+
+export interface KasaOkutmaSonucu {
+  yazilan: number;
+  yinelenen: number;
+  /** Olay başına yazılmayanlar (sözleşmenin yanıtında yok; uç günlüğe sayısını yazar) */
+  reddedilen: number;
+  simdi: string;
+}
+
+/**
+ * Kasanın okutma olayları (KP-55; sözleşme › Bildirimler `olaylar`): belge imzanın şubesinde aranır (başka şubenin belgesi
+ * `belge_yok`), şube perakende ve stok açık olmalı, belgeyi başka kasa kimliği çektiyse `baska_kasa`. Olaylar telefonunkiyle
+ * aynı kuralla yazılır (`olaylariYaz`: tekrarsız, geç gelen, kesirli birim, geri alma); cihaz `kasa:<kimlik>`, kişi hesabı
+ * bağlanmaz, görünen adı olayın `kisi`'sidir. Onaydan sonra `belge_kapali`
+ */
+export async function kasaOkutmalariYaz(
+  subeId: string,
+  g: { belge: number; kasa: string; gonderim: OkutmaGonderimiGirdisi; kisiler: Map<string, string> },
+  db: DB = getDb(),
+): Promise<KasaOkutmaSonucu> {
+  const sube = await subeOku(db, subeId);
+  if (!sube || isTuruOf(sube.businessType) !== "perakende" || !hasFeature(sube, "stok") || !sube.active) throw new KasaBelgeHatasi("perakende_degil");
+  if (!kimlikGecerli(g.belge)) throw new KasaBelgeHatasi("belge_yok");
+  const [b] = await db
+    .select({ id: s.magazaStokBelgeleri.id, kasaKimligi: s.magazaStokBelgeleri.kasaKimligi })
+    .from(s.magazaStokBelgeleri)
+    .where(and(eq(s.magazaStokBelgeleri.id, g.belge), eq(s.magazaStokBelgeleri.branchId, subeId)));
+  if (!b) throw new KasaBelgeHatasi("belge_yok");
+  if (b.kasaKimligi && b.kasaKimligi !== g.kasa) throw new KasaBelgeHatasi("baska_kasa");
+  const p = okutmaGonderimiSemasi.safeParse(g.gonderim);
+  if (!p.success) throw new KasaBelgeHatasi("invalid", { field: "olaylar" });
+  try {
+    const r = await olaylariYaz(db, b.id, subeId, p.data, { cihaz: p.data.cihaz, cihazAdi: p.data.cihazAdi }, { kisiId: null, kisiAdi: "Kasa" }, false, g.kisiler);
+    return { yazilan: r.yazilan, yinelenen: r.yinelenen, reddedilen: r.reddedilen.length, simdi: r.simdi };
+  } catch (e) {
+    if (e instanceof UserError && e.message === BELGE_KAPALI) throw new KasaBelgeHatasi("belge_kapali");
+    if (e instanceof UserError && [STOK_PERAKENDE_DEGIL, STOK_KAPALI, STOK_SUBE_KAPALI].includes(e.message)) throw new KasaBelgeHatasi("perakende_degil");
+    if (e instanceof UserError && e.message === BELGE_YOK) throw new KasaBelgeHatasi("belge_yok");
+    throw e;
+  }
+}
+
+/**
+ * "Kasayı serbest bırak" (src/server/asilpos/acilis.ts releaseTill; sözleşme › Kasa kimliği): uygulanmamış belgelerin kasa
+ * sahipliği bırakılır, yeni kasa onları listede görür. Yalnız perakende şubede belge tablosuna gidilir (kafe şubesinde şubenin
+ * satırından karar verilir, sorgu yok). Bırakılan belge sayısını döner
+ */
+export async function kasaSahipliginiBirak(tx: Tx, subeId: string): Promise<number> {
+  const [sube] = await tx.select({ businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, subeId));
+  if (!sube || isTuruOf(sube.businessType) !== "perakende") return 0;
+  const t = s.magazaStokBelgeleri;
+  const rows = await tx
+    .update(t)
+    .set({ kasaKimligi: null, updatedAt: new Date() })
+    .where(and(eq(t.branchId, subeId), sql`${t.kasaKimligi} is not null`, sql`${t.durum} not in ('uygulandi', 'iptal', 'geri_cekildi')`))
+    .returning({ id: t.id });
+  if (rows.length) await gecmiseYaz(tx, KASA, subeId, "Stok belgelerinin kasası bırakıldı", `${rows.length} belge yeni kasaya açıldı (kasa serbest bırakıldı)`);
+  return rows.length;
+}
+
+// ---------------------------------------------------------------- Kasanın stok desteği (sözleşme › Sürüm uyumu)
+
+/**
+ * Perakende şubenin kasasının stok belgesi desteği: son bağlantı sorusundaki `stok` (integration_state ›
+ * `pos_kasa_stok:<şube>` = `{ seviye, at }`; bağlantı ucu yalnız perakende ve stoğu açık şubede yazar). Belge yine açılır,
+ * biter ve onaylanır; uyarı ekrana gider (KP-48b). Okunamazsa "bilinmiyor"
+ */
+export async function kasaStokDestegi(subeId: string, db: Pick<DB, "execute"> = getDb()): Promise<{ durum: KasaStokDurumu; uyari: string | null }> {
+  let durum: KasaStokDurumu = "bilinmiyor";
+  try {
+    const rows = (await db.execute(sql`select value from integration_state where key = ${kasaStokKey(subeId)}`)) as unknown as { value: unknown }[];
+    const v = rows[0]?.value as { seviye?: unknown } | null | undefined;
+    durum = kasaStokDurumu(v ? { seviye: typeof v.seviye === "number" ? v.seviye : null } : null);
+  } catch (e) {
+    console.error("[stok belgesi] kasanın stok desteği okunamadı:", e instanceof Error ? e.message : e);
+  }
+  return { durum, uyari: kasaStokUyarisi(durum) };
 }
 
 // ---------------------------------------------------------------- Şube kilidi

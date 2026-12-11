@@ -306,6 +306,13 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // (tests/stok-belgesi.test.ts kendi sızıntı kapısıyla denetler)
     "src/server/perakende/stok-belgesi.ts",
     "src/server/actions/stok-belgesi.ts",
+    // Mağaza stok belgesinin kasa uçları (KP-46b): listedeki satırın barkodu ve stok kodu katalogdan; uçların denetimi veri
+    // katmanını çağırır; bağlantı sorusu `stok` alanını yalnız perakende ve stoğu açık şubede okur (kafe dalında sorgu yok:
+    // tests/stok-kasa-sabit-db.test.ts sorgu günlüğüyle); "Kasayı serbest bırak" belgenin kasa sahipliğini bırakır (yalnız mağaza)
+    "src/server/perakende/stok-kasa.ts",
+    "src/server/asilpos/stok-belgesi.ts",
+    "src/app/api/panel/pos/baglanti/route.ts",
+    "src/server/asilpos/acilis.ts",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
@@ -317,8 +324,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/app/panel/urunler/fiyatlar/page.tsx",
     "src/app/panel/satislar/page.tsx",
     "src/app/api/panel/pos/menu/route.ts",
-    "src/app/api/panel/pos/baglanti/route.ts",
     "src/app/api/panel/pos/urunler/route.ts",
+    "src/app/api/panel/pos/stok/giris/route.ts",
+    "src/app/api/panel/pos/stok/malzemeler/route.ts",
+    "src/server/asilpos/stok-girisi.ts",
     "src/app/api/export/route.ts",
     "src/server/asilpos/menu.ts",
     "src/server/menu/sale-items.ts",
