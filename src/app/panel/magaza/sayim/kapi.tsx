@@ -6,13 +6,14 @@ import { EmptyState } from "@/components/ui/misc";
 import { hasFeature } from "@/lib/branch-features";
 import type { BranchRow } from "@/lib/branches";
 import { okuyucuEtkin } from "@/lib/barkod/etkin";
+import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { isTuruOf, ulkeOf, type SubeDili } from "@/lib/sube-tipi";
 import { requireCan, type CurrentUser } from "@/server/auth/dal";
 import { selectedBranchRow } from "@/server/branch-scope";
 
 /**
- * Mağaza sayımı sayfalarının kapısı (KP-48a): `stok.say` (requireCan; proxy personeli ve müdürü yalnız kendi şubesine
+ * Mağaza sayımı, mal kabul ve stok çıkışı sayfalarının kapısı (KP-48a, KP-49): `stok.say` (requireCan; proxy personeli ve müdürü yalnız kendi şubesine
  * kilitler), tek perakende şubesi seçili ve stok açık. "Tümü"de, kafe şubesinde ve stoğu kapalı mağazada mağaza tablolarına
  * hiç gidilmez: tek cümlelik boş durum çizilir. Ekran şubenin dilinde konuşur (şubenin `locale`'i)
  */
@@ -30,10 +31,13 @@ export async function magazaKapisi(): Promise<MagazaKapisi> {
   return { acik: true, me, sube, dil, yerel: ulkeOf(sube.country).yerel, okuyucu: okuyucuEtkin(sube) };
 }
 
-/** Kapalı kapının tek cümlesi (şubenin dilinde) */
-export function MagazaKapali({ dil, neden }: { dil: SubeDili; neden: "tumu" | "kafe" | "stok_kapali" }) {
+/** Kapalı kapının tek cümlesi (şubenin dilinde); mal kabul ve stok çıkışı (KP-49) kendi adıyla */
+export function MagazaKapali({ dil, neden, tur }: { dil: SubeDili; neden: "tumu" | "kafe" | "stok_kapali"; tur?: "mal_kabul" | "cikis" }) {
   const m = sayimMetinleri(dil);
-  return <EmptyState icon={<Store size={22} aria-hidden="true" />} title={m.baslik} description={neden === "tumu" ? m.tumuSecili : neden === "kafe" ? m.kafeSubesi : m.stokKapali} />;
+  const f = tur ? fisMetinleri(dil).tur[tur] : null;
+  const baslik = f?.baslik ?? m.baslik;
+  const metin = neden === "tumu" ? (f?.tumuSecili ?? m.tumuSecili) : neden === "kafe" ? (f?.kafeSubesi ?? m.kafeSubesi) : m.stokKapali;
+  return <EmptyState icon={<Store size={22} aria-hidden="true" />} title={baslik} description={metin} />;
 }
 
 /** Veri katmanının kişisi */

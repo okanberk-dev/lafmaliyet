@@ -473,7 +473,7 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
   });
 
   test("yarış: şubenin iki belgesi aynı anda değişince sürümler farklı ve şubenin işareti artan", async () => {
-    const fisler = await Promise.all([1, 2, 3, 4].map(() => b.belgeAc(kisi.nairobiMuduru, "nairobi", { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "INV-1" }, db)));
+    const fisler = await Promise.all([1, 2, 3, 4].map(() => b.belgeAc(kisi.nairobiMuduru, "nairobi", { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "INV-1", tedarikciAdi: "Acme Textiles" }, db)));
     for (const f of fisler) await gonder(kisi.nairobiMuduru, f.id, [olay({ barkod: "8680000000020", adet: 3 })]);
     const once = await isaret("nairobi");
     const sonuclar = await Promise.all(fisler.map((f) => b.belgeyiTamamla(kisi.nairobiMuduru, f.id, db)));

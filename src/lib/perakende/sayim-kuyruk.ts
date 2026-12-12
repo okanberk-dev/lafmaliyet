@@ -52,6 +52,8 @@ export interface KuyrukKaydi {
    */
   sube?: string;
   dil?: "tr" | "en";
+  /** Belgenin türü (KP-49; eski kayıtta yok, yoksa sayım): başka ekranda adı ve bağlantısı türüne göre */
+  tur?: KuyrukBelgeTuru;
   bekleyen: KuyrukOgesi[];
   reddedilen: ReddedilenOge[];
 }
@@ -97,15 +99,26 @@ export function kuyrukOku(ham: unknown, kisi: number, belge: number): KuyrukKayd
     belge,
     ...(typeof k.sube === "string" && k.sube ? { sube: k.sube } : {}),
     ...(k.dil === "en" || k.dil === "tr" ? { dil: k.dil } : {}),
+    ...(k.tur === "mal_kabul" || k.tur === "cikis" || k.tur === "sayim" ? { tur: k.tur } : {}),
     bekleyen: k.bekleyen,
     reddedilen: k.reddedilen,
   };
 }
 
-/** Kuyruğa belgenin şubesini ve dilini yazar (her değişiklikte; eski kayıt da böylece tamamlanır) */
-export function kuyrukEtiketle(k: KuyrukKaydi, sube: string, dil: "tr" | "en"): KuyrukKaydi {
-  return k.sube === sube && k.dil === dil ? k : { ...k, sube, dil };
+/**
+ * Kuyruğa belgenin şubesini, dilini ve (verilirse) türünü yazar (her değişiklikte; eski kayıt da böylece tamamlanır). Sayımın
+ * kaydına tür yazılmaz: eski sürümün yazdığı kayıtla aynı kalır
+ */
+export function kuyrukEtiketle(k: KuyrukKaydi, sube: string, dil: "tr" | "en", tur?: KuyrukBelgeTuru): KuyrukKaydi {
+  const t = tur && tur !== "sayim" ? tur : undefined;
+  if (k.sube === sube && k.dil === dil && k.tur === t) return k;
+  const { tur: _eski, ...kalan } = k;
+  void _eski;
+  return { ...kalan, sube, dil, ...(t ? { tur: t } : {}) };
 }
+
+/** Kuyruğun belgesinin türü */
+export type KuyrukBelgeTuru = "sayim" | "mal_kabul" | "cikis";
 
 // ---------------------------------------------------------------- Telefondaki bütün kuyruklar
 
@@ -116,6 +129,8 @@ export interface TelefondakiKuyruk {
   belge: number;
   sube: string | null;
   dil: "tr" | "en" | null;
+  /** Belgenin türü (eski kayıtta yok: sayım) */
+  tur: KuyrukBelgeTuru;
   bekleyen: number;
   reddedilen: number;
 }
@@ -131,7 +146,7 @@ export function telefondakiKuyruklar(kayitlar: readonly { anahtar: string; deger
     if (!a) continue;
     const k = kuyrukOku(deger, a.kisi, a.belge);
     if (!k.bekleyen.length && !k.reddedilen.length) continue;
-    out.push({ anahtar, kisi: a.kisi, belge: a.belge, sube: k.sube ?? null, dil: k.dil ?? null, bekleyen: k.bekleyen.length, reddedilen: k.reddedilen.length });
+    out.push({ anahtar, kisi: a.kisi, belge: a.belge, sube: k.sube ?? null, dil: k.dil ?? null, tur: k.tur ?? "sayim", bekleyen: k.bekleyen.length, reddedilen: k.reddedilen.length });
   }
   return out.sort((x, y) => x.belge - y.belge);
 }
@@ -237,6 +252,21 @@ export function partiyiReddet(k: KuyrukKaydi, p: Parti, kod: string, metin: stri
 /** Gönderilemeyenler listesinden siler (kişi okudu, "Listeden kaldır") */
 export function reddedilenleriTemizle(k: KuyrukKaydi): KuyrukKaydi {
   return { ...k, reddedilen: [] };
+}
+
+/** Yazılmayan bir okutmanın ekrandaki satırı */
+export interface ReddedilenSatir {
+  id: string;
+  barkod: string | null;
+  kod: string;
+}
+
+/**
+ * Yazılmayan okutmaların satırları (kapanmış belgenin ekranı; KP-49): kimlik, barkod (düzeltmede düzeltilen okutmanınki) ve
+ * nedenin kodu; sıra kuyruktaki gibi
+ */
+export function reddedilenSatirlari(k: Pick<KuyrukKaydi, "reddedilen">): ReddedilenSatir[] {
+  return k.reddedilen.map((r) => ({ id: r.id, barkod: r.oge.tur === "okutma" ? r.oge.olay.barkod : r.oge.yerel.barkod, kod: r.kod }));
 }
 
 export type HataKarari = "bekle" | "yeniden" | "reddet";

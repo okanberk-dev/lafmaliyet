@@ -10,8 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import type { Okutma } from "@/lib/barkod/okutma";
+import { fisMetinleri, kuyrukRedMetni } from "@/lib/perakende/mal-kabul-metin";
 import { cihazAdiOf } from "@/lib/perakende/sayim-onay";
-import { redMetni, sayimMetinleri } from "@/lib/perakende/sayim-metin";
+import { redMetni, sayimMetinleri, type SayimMetinleri } from "@/lib/perakende/sayim-metin";
 import {
   baskaSekmeIsledi,
   bekleyenEtkisi,
@@ -39,7 +40,9 @@ import { BOLUM_EN_COK, okutmaBarkodu, type BelgeDurumu } from "@/lib/perakende/s
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
-import { SayimBitir } from "./sayim-bitir";
+import { FisEylemleri } from "./fis-eylemleri";
+import { FisTamamla } from "./fis-tamamla";
+import { SayimBitir, Uyari } from "./sayim-bitir";
 import { cihazKimligi, depoAc, type Depo } from "./sayim-depo";
 import { SayimEylemleri } from "./sayim-eylemleri";
 import { sayimIstegi as istek } from "./sayim-gonder";
@@ -51,6 +54,10 @@ import { TelefondakiKuyruklar } from "./telefondaki-kuyruklar";
  * sonra sabit sözleşmeli uca gönderilir (src/lib/perakende/sayim-kuyruk.ts). Her okutma bir olaydır: aynı ürün art arda
  * okutulunca adet artar. Elle adet "geri al + yeni olay" (tek gönderim), son okutma geri alınabilir. Kör sayım: ekran yalnız
  * sayılanı bilir. Metinler şubenin dilinde.
+ *
+ * Mal kabul ve stok çıkışı (KP-49) aynı ekranla okutulur (`tur`): bölüm etiketi yok; Bitir yerine Tamamla (mal kabulde
+ * sayan, çıkışta yalnız yetkili), yetkiliye İptal. Bilinmeyen barkod ve arşivdeki ürün ayrı işaretlenir ve Tamamla'yı neden
+ * durdurduğu yazılır (sunucu da aynı kuralla durdurur).
  */
 
 export interface SayimEkraniBelgesi {
@@ -119,6 +126,8 @@ export function SayimEkrani({
   okuyucu,
   yetkili = false,
   kapsamUrun: ilkKapsam,
+  tur = "sayim",
+  tamamlayabilir = false,
 }: {
   sube: string;
   kisiId: number;
@@ -128,8 +137,14 @@ export function SayimEkrani({
   /** `stok.onay`: sayılırken İptal de görünür (sunucu da denetler) */
   yetkili?: boolean;
   kapsamUrun?: number | null;
+  /** Belgenin türü (KP-49): mal kabul ve stok çıkışı aynı ekranla okutulur */
+  tur?: "sayim" | "mal_kabul" | "cikis";
+  /** Fişte Tamamla'yı görür mü (mal kabulde `stok.say`, çıkışta `stok.onay`; sunucu da denetler) */
+  tamamlayabilir?: boolean;
 }) {
-  const m = sayimMetinleri(dil);
+  const fis = tur !== "sayim" ? tur : null;
+  const m: SayimMetinleri = useMemo(() => (fis ? { ...sayimMetinleri(dil), ...fisMetinleri(dil).tur[fis].okutma } : sayimMetinleri(dil)), [dil, fis]);
+  const fm = fisMetinleri(dil);
   const router = useRouter();
   const [belge, setBelge] = useState(ilkBelge);
   const [sozluk, setSozluk] = useState<SayimSozlugu | null>(null);
@@ -216,13 +231,13 @@ export function SayimEkrani({
     async (fn: (k: KuyrukKaydi) => KuyrukKaydi) => {
       const depo = depoRef.current ?? (depoRef.current = await depoAc());
       // Kayıt belgenin şubesini ve dilini de taşır: başka ekranda gösterilir, arka planda gönderilir (telefondaki-kuyruklar.tsx)
-      const yeni = await depo.degistir(anahtar, (ham) => kuyrukEtiketle(fn(kuyrukOku(ham, kisiId, ilkBelge.id)), sube, dil));
+      const yeni = await depo.degistir(anahtar, (ham) => kuyrukEtiketle(fn(kuyrukOku(ham, kisiId, ilkBelge.id)), sube, dil, tur));
       kuyrukRef.current = yeni;
       // Arka plan güncellemesi kesilebilir (geçiş): okuyucunun tuşları ve yeni satırın çizimi beklemez
       startTransition(() => setKuyruk(yeni));
       return yeni;
     },
-    [anahtar, kisiId, ilkBelge.id, sube, dil],
+    [anahtar, kisiId, ilkBelge.id, sube, dil, tur],
   );
 
   /** Sözlük: telefondaki kopya ve ETag ile koşullu istek (değişmediyse 304) */
@@ -438,7 +453,7 @@ export function SayimEkrani({
   // (KP-48b). Telefonda kalan okutma durum ekranında arka planda gönderilir (geç gelen: TelefondakiKuyruklar)
   const acik = belge.okutmayaAcik;
   useEffect(() => {
-    if (belge.durum !== ilkBelge.durum && belge.durum !== "sayiliyor") router.refresh();
+    if (belge.durum !== ilkBelge.durum && belge.durum !== "sayiliyor" && belge.durum !== "taslak") router.refresh();
   }, [belge.durum, ilkBelge.durum, router]);
 
   const okut = useCallback(
@@ -506,11 +521,22 @@ export function SayimEkrani({
         .filter(([, n]) => n > 0)
         .map(([k, n]) => {
           const u = k.startsWith("u") ? (sozluk?.urun(Number(k.slice(1))) ?? null) : null;
-          return { k, n, ad: u?.ad ?? (k.startsWith("u") ? `#${k.slice(1)}` : k.slice(1)), nitelik: u?.nitelik ?? "", bilinmeyen: k.startsWith("b") };
+          return { k, n, ad: u?.ad ?? (k.startsWith("u") ? `#${k.slice(1)}` : k.slice(1)), nitelik: u?.nitelik ?? "", bilinmeyen: k.startsWith("b"), arsiv: !!u?.arsiv };
         })
         .sort((a, b) => a.ad.localeCompare(b.ad, dil)),
     [birlesik, sozluk, dil],
   );
+
+  // Fişte Tamamla'yı durduranlar (KP-49): bilinmeyen barkodlu okutma ve arşivdeki ürün (sunucunun kuralı: tamamlamaEngelleri)
+  const engel = useMemo(() => {
+    let bilinmeyen = 0;
+    const arsiv: string[] = [];
+    for (const x of sayilanlar) {
+      if (x.bilinmeyen) bilinmeyen++;
+      else if (x.arsiv) arsiv.push(x.ad);
+    }
+    return { bilinmeyen, arsiv };
+  }, [sayilanlar]);
 
   const tumunuGoster = useCallback(() => setTumListe(true), []);
   const bekleyenSayi = kuyruk.bekleyen.length;
@@ -530,7 +556,8 @@ export function SayimEkrani({
       <section className="flex flex-col gap-3 rounded-2xl bg-surface p-3 ring-1 ring-line sm:p-4">
         <OkutmaKutusu dil={dil} onOkut={okut} tekrarSustur={false} disabled={!acik} />
         {!okuyucu ? <p className="text-xs text-ink-mute">{m.okuyucuKapali}</p> : null}
-        <div className="flex flex-wrap items-end gap-3">
+        <div className={cn("flex flex-wrap items-end gap-3", fis && "justify-end")}>
+          {fis ? null : (
           <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
             <span className="text-[13px] font-medium text-ink-soft">{m.bolumEtiket}</span>
             <input
@@ -551,6 +578,7 @@ export function SayimEkrani({
               className={cn(fieldControl, "h-11")}
             />
           </label>
+          )}
           <Button variant="secondary" size="lg" disabled={!sonGeriAlinabilir || !acik} onClick={() => sonGeriAlinabilir && geriAl(sonGeriAlinabilir)}>
             <Undo2 size={18} aria-hidden="true" />
             {m.sonuGeriAl}
@@ -567,7 +595,38 @@ export function SayimEkrani({
         </p>
       </section>
 
-      {acik && ilkBelge.surum != null ? (
+      {fis && acik && engel.bilinmeyen + engel.arsiv.length > 0 ? (
+        <section className="flex flex-col gap-1" data-fis-engelleri="">
+          <Uyari ton="warn">
+            <span className="font-medium">{fm.engelBaslik}: </span>
+            {[engel.bilinmeyen ? fm.engel({ kod: "bilinmeyen", sayi: engel.bilinmeyen }) : null, engel.arsiv.length ? fm.engel({ kod: "arsiv", ad: engel.arsiv.join(", "), sayi: engel.arsiv.length }) : null].filter(Boolean).join(". ")}
+          </Uyari>
+        </section>
+      ) : null}
+
+      {fis && acik && ilkBelge.surum != null ? (
+        <section className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center" data-fis-eylemleri-ekran="">
+          {tamamlayabilir ? (
+            <FisTamamla
+              tur={fis}
+              belgeId={ilkBelge.id}
+              surum={ilkBelge.surum}
+              sube={sube}
+              kisiId={kisiId}
+              dil={dil}
+              onAcilis={() => bosalt(true)}
+              onBitti={() => setBelge((b) => ({ ...b, durum: "onaylandi", okutmayaAcik: false }))}
+            />
+          ) : (
+            <p className="text-sm text-ink-mute" data-yetkili-tamamlar="">
+              {fm.yetkiliTamamlar}
+            </p>
+          )}
+          {yetkili ? <FisEylemleri tur={fis} belgeId={ilkBelge.id} surum={ilkBelge.surum} durum={belge.durum} dil={dil} /> : null}
+        </section>
+      ) : null}
+
+      {!fis && acik && ilkBelge.surum != null ? (
         <section className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center" data-sayim-eylemleri-ekran="">
           <SayimBitir
             belgeId={ilkBelge.id}
@@ -631,7 +690,7 @@ export function SayimEkrani({
               return (
                 <li key={r.id} className="flex flex-wrap gap-x-2 break-all">
                   <span className="font-medium text-ink">{sozluk?.bul(barkod)?.ad ?? barkod}</span>
-                  <span className="text-ink-mute">{redMetni(r.kod, dil)}</span>
+                  <span className="text-ink-mute">{kuyrukRedMetni(r.kod, dil, tur)}</span>
                 </li>
               );
             })}
@@ -660,7 +719,8 @@ export function SayimEkrani({
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         {x.durum === "bekliyor" ? <Badge tone="gray">{m.bekliyor}</Badge> : null}
                         {bilinmeyen ? <Badge tone="amber">{m.bilinmeyen}</Badge> : null}
-                        {x.durum === "reddedildi" ? <Badge tone="red">{redMetni(x.kod, dil)}</Badge> : null}
+                        {fis && u?.arsiv ? <Badge tone="amber">{fm.arsivde}</Badge> : null}
+                        {x.durum === "reddedildi" ? <Badge tone="red">{kuyrukRedMetni(x.kod, dil, tur)}</Badge> : null}
                         {x.geriAlindi ? <Badge tone="gray">{m.geriAlindi}</Badge> : null}
                         {!x.geriAlindi && x.durum !== "reddedildi" ? <span className="text-xs text-ink-mute tabular-nums">{m.toplam(toplamOf(x.barkod))}</span> : null}
                       </div>
@@ -691,7 +751,7 @@ export function SayimEkrani({
         )}
       </section>
 
-      <SayilanlarListesi sayilanlar={sayilanlar} tumListe={tumListe} dil={dil} m={m} onTumu={tumunuGoster} />
+      <SayilanlarListesi sayilanlar={sayilanlar} tumListe={tumListe} dil={dil} m={m} onTumu={tumunuGoster} arsivde={fis ? fm.arsivde : null} />
     </div>
   );
 }
@@ -711,7 +771,7 @@ function satirOf(o: SayimOlayi, durum: SatirDurumu): Satir {
 }
 
 /** Elle adet: geri al + yeni olay (0: yalnız geri alınır) */
-function AdetFormu({ m, adet, ad, onKaydet, onVazgec }: { m: ReturnType<typeof sayimMetinleri>; adet: number; ad: string; onKaydet: (n: number) => void; onVazgec: () => void }) {
+function AdetFormu({ m, adet, ad, onKaydet, onVazgec }: { m: SayimMetinleri; adet: number; ad: string; onKaydet: (n: number) => void; onVazgec: () => void }) {
   const [deger, setDeger] = useState(String(adet));
   const [hata, setHata] = useState<string | null>(null);
   return (
@@ -749,6 +809,8 @@ interface SayilanSatir {
   ad: string;
   nitelik: string;
   bilinmeyen: boolean;
+  /** Ürün arşivde (fişte Tamamla'yı durdurur) */
+  arsiv: boolean;
 }
 
 /**
@@ -761,12 +823,15 @@ const SayilanlarListesi = memo(function SayilanlarListesi({
   dil,
   m,
   onTumu,
+  arsivde,
 }: {
   sayilanlar: SayilanSatir[];
   tumListe: boolean;
   dil: SubeDili;
-  m: ReturnType<typeof sayimMetinleri>;
+  m: SayimMetinleri;
   onTumu: () => void;
+  /** Fişte arşivdeki ürünün işareti (sayımda null: işaret yok) */
+  arsivde: string | null;
 }) {
   if (!sayilanlar.length) return null;
   return (
@@ -777,6 +842,7 @@ const SayilanlarListesi = memo(function SayilanlarListesi({
           <li key={x.k} className="flex items-center gap-3 px-4 py-2">
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm text-ink">{x.bilinmeyen ? `${m.bilinmeyen} · ${x.ad}` : x.ad}</span>
+              {arsivde && (x.bilinmeyen || x.arsiv) ? <span className="block truncate text-xs text-warn" data-tamamla-engeli="">{x.bilinmeyen ? m.bilinmeyenAciklama : arsivde}</span> : null}
               {x.nitelik ? <span className="block truncate text-xs text-ink-mute">{x.nitelik}</span> : null}
             </span>
             <span className="shrink-0 font-semibold text-ink tabular-nums">{x.n.toLocaleString(dil === "en" ? "en-GB" : "tr-TR")}</span>

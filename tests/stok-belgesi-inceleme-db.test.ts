@@ -114,7 +114,7 @@ describe("mağaza stok belgesi, incelemenin bulguları, veritabanında", { skip:
 
   test("kasanın durumu: tekrar ölçüsü sürüm ve neden; geri çekme, iptal ve onay silir; yalnız kasaya giden belgeye yazılır, kasaya bağlamaz", async () => {
     // Mal kabul tamamlanır, kasa "urun_yok" der; aynı nedenle başka sayı tekrar (ilk yazılan geçer); başka neden yerine geçer
-    const mk = await b.belgeAc(ana, "nairobi", { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "INV-1" }, db);
+    const mk = await b.belgeAc(ana, "nairobi", { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "INV-1", tedarikciAdi: "Acme Textiles" }, db);
     await kasaRed(durum("nairobi", mk.id, mk.surum, "yeniden_hesap"), "belge_degisti"); // taslak kasaya gitmez
     await gonder("nairobi", mk.id, [olay({ barkod: "8680000000013", adet: 3 })]);
     const tamam = await b.belgeyiTamamla(ana, mk.id, db);
@@ -282,7 +282,7 @@ describe("mağaza stok belgesi, incelemenin bulguları, veritabanında", { skip:
     assert.deepEqual(d.bilinmeyenler, [{ barkod: "9999999999999", adet: 1_000_000, okutma: 10 }]);
 
     // Okuma tam sayı sütununa sığmayan toplamda da çalışır (eski veri ya da elle yazılmış satırlar)
-    const t = await b.belgeAc(ana, sube, { tur: "cikis", neden: "kayip" }, db);
+    const t = await b.belgeAc(ana, sube, { tur: "cikis", neden: "kayip", not: "Depoda kayboldu" }, db);
     const an = new Date();
     await db.insert(s.magazaStokOkutmalari).values(Array.from({ length: 3 }, () => ({ id: randomUUID(), belgeId: t.id, barkod: "7777777777777", barkodNorm: "7777777777777", adet: 1_000_000_000, cihaz: "telefon-x-0001", zaman: an, istemciZamani: an, varisAt: an })));
     assert.deepEqual((await b.belgeGetir(ana, t.id, db)).bilinmeyenler, [{ barkod: "7777777777777", adet: 3_000_000_000, okutma: 3 }]);

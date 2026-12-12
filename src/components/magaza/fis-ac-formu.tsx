@@ -1,0 +1,233 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { useActionTransition } from "@/components/ui/action-error";
+import { Button } from "@/components/ui/button";
+import { fieldControl } from "@/components/ui/form";
+import { fisAcmaHatasi, fisFormEksigi, nedenNotuZorunlu, type FisAcmaHatasi, type FisTuru } from "@/lib/perakende/mal-kabul";
+import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
+import { belgeYolu } from "@/lib/perakende/magaza-ekranlari";
+import { CIKIS_NEDENLERI, KAYNAK_TURLERI, type CikisNedeni, type KaynakTuru } from "@/lib/perakende/stok-belgesi";
+import type { SubeDili } from "@/lib/sube-tipi";
+import { cn } from "@/lib/utils";
+import { stokAyniBelgeNo, stokBelgesiAc } from "@/server/actions/stok-belgesi";
+
+import { Uyari } from "./sayim-bitir";
+
+/*
+ * Mal kabul ya da stok çıkışı aç formu (KP-49). Mal kabul: kaynak (ithalat, tedarikçi, düzeltme), belge numarası (ithalat ve
+ * tedarikçide zorunlu), tedarikçinin adı (serbest metin: tedarikçide zorunlu, ithalatta isteğe bağlı; kafenin tedarikçi
+ * tablosuna bağlanmaz), not (düzeltmede zorunlu). Aynı numarayla açılmış mal kabul varsa uyarır, engellemez: "Yine de aç".
+ * Çıkış: neden (kayıp ve diğerde not zorunlu). Belge numarası ve tedarikçi kutuları `data-barkod-yok`: el terminalinin tek
+ * seferde yazdığı numara okutma sayılmaz. Kural istemcide de denetlenir (fisFormEksigi), son söz sunucunun
+ */
+type Eksik = FisAcmaHatasi | "kaynak_sec" | "neden_sec";
+
+export function FisAcFormu({ tur, sube, dil }: { tur: FisTuru; sube: string; dil: SubeDili }) {
+  const fm = fisMetinleri(dil);
+  const tm = fm.tur[tur];
+  const router = useRouter();
+  const [kaynak, setKaynak] = useState<KaynakTuru | null>(null);
+  const [neden, setNeden] = useState<CikisNedeni | null>(null);
+  const [no, setNo] = useState("");
+  const [tedarikci, setTedarikci] = useState("");
+  const [not, setNot] = useState("");
+  const [hata, setHata] = useState<Eksik | null>(null);
+  const [ayni, setAyni] = useState<{ no: string; belgeler: string } | null>(null);
+  const [bekliyor, basla] = useActionTransition();
+
+  const girdi = () =>
+    tur === "mal_kabul"
+      ? { tur, kaynakTur: kaynak, kaynakNo: kaynak === "duzeltme" ? null : no.trim() || null, tedarikciAdi: kaynak === "duzeltme" ? null : tedarikci.trim() || null, not: not.trim() || null }
+      : { tur, neden, not: not.trim() || null };
+
+  const ac = async (uyariGecildi: boolean) => {
+    const eksik = tur === "mal_kabul" ? fisFormEksigi({ tur, kaynakTur: kaynak, kaynakNo: no, tedarikciAdi: tedarikci, not }) : fisFormEksigi({ tur, neden, not });
+    if (eksik) {
+      setHata(eksik);
+      return;
+    }
+    try {
+      // Aynı belge numarası: uyarı, engel değil (bir faturanın kolileri ayrı günlerde gelebilir)
+      if (tur === "mal_kabul" && kaynak !== "duzeltme" && !uyariGecildi) {
+        const r = await stokAyniBelgeNo(sube, no.trim());
+        if (r.ok && r.data.length) {
+          setAyni({ no: no.trim(), belgeler: r.data.map((b) => `#${b.id}`).join(", ") });
+          return;
+        }
+      }
+      const r = await stokBelgesiAc(sube, girdi());
+      if (r.ok) router.push(belgeYolu(tur, r.data.id));
+      else setHata(fisAcmaHatasi(r.error));
+    } catch {
+      setHata("genel");
+    }
+  };
+
+  const gonder = (uyariGecildi = false) => {
+    setHata(null);
+    if (!uyariGecildi) setAyni(null);
+    basla(() => ac(uyariGecildi));
+  };
+
+  const secenek = <T extends string>(ad: string, deger: T, secili: T | null, sec: (d: T) => void, baslik: string, aciklama: string) => (
+    <label
+      key={deger}
+      className="flex min-h-14 cursor-pointer items-start gap-3 rounded-2xl px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2"
+    >
+      <input
+        type="radio"
+        name={ad}
+        value={deger}
+        checked={secili === deger}
+        onChange={() => {
+          sec(deger);
+          setHata(null);
+          setAyni(null);
+        }}
+        className="mt-1 size-5 shrink-0 accent-[var(--color-accent)]"
+      />
+      <span className="min-w-0">
+        <span className="block font-medium text-ink">{baslik}</span>
+        <span className="block text-sm text-ink-mute">{aciklama}</span>
+      </span>
+    </label>
+  );
+
+  const notZorunlu: "duzeltme" | "kayip" | "diger" | null =
+    tur === "mal_kabul" ? (kaynak === "duzeltme" ? "duzeltme" : null) : neden && nedenNotuZorunlu(neden) ? (neden === "kayip" ? "kayip" : "diger") : null;
+  const alanHatasi = (alan: Eksik[]) => (hata && alan.includes(hata) ? fm.formHatasi(hata) : null);
+  const noHatasi = alanHatasi(["ithalat_no", "fatura_no"]);
+  const tedarikciHatasi = alanHatasi(["tedarikci"]);
+  const notHatasi = alanHatasi(["duzeltme_notu", "kayip_notu", "diger_notu"]);
+  const genelHata = hata && !noHatasi && !tedarikciHatasi && !notHatasi ? fm.formHatasi(hata) : null;
+
+  return (
+    <form
+      className="flex max-w-xl flex-col gap-5"
+      data-fis-ac-formu={tur}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        gonder();
+      }}
+    >
+      {tur === "mal_kabul" ? (
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-2 text-sm font-medium text-ink">{fm.kaynakSoru}</legend>
+          {KAYNAK_TURLERI.map((k) => secenek("kaynak", k, kaynak, setKaynak, fm.kaynak[k], fm.kaynakAciklama[k]))}
+        </fieldset>
+      ) : (
+        <fieldset className="flex flex-col gap-3">
+          <legend className="mb-2 text-sm font-medium text-ink">{fm.nedenSoru}</legend>
+          {CIKIS_NEDENLERI.map((n) => secenek("neden", n, neden, setNeden, fm.neden[n], fm.nedenAciklama[n]))}
+        </fieldset>
+      )}
+
+      {tur === "mal_kabul" && (kaynak === "ithalat" || kaynak === "tedarikci") ? (
+        <div className="flex flex-col gap-4" data-barkod-yok="">
+          <Alan etiket={fm.belgeNo[kaynak]} hata={noHatasi} id="fis-belge-no">
+            <input
+              id="fis-belge-no"
+              value={no}
+              onChange={(e) => {
+                setNo(e.target.value);
+                setAyni(null);
+              }}
+              maxLength={60}
+              autoComplete="off"
+              enterKeyHint="next"
+              placeholder={fm.belgeNoYerTutucu[kaynak]}
+              aria-invalid={noHatasi ? true : undefined}
+              aria-describedby={noHatasi ? "fis-belge-no-hata" : undefined}
+              className={cn(fieldControl, "h-11")}
+              data-belge-no=""
+            />
+          </Alan>
+          <Alan etiket={kaynak === "tedarikci" ? fm.tedarikci : fm.tedarikciIstegeBagli} hata={tedarikciHatasi} id="fis-tedarikci">
+            <input
+              id="fis-tedarikci"
+              value={tedarikci}
+              onChange={(e) => setTedarikci(e.target.value)}
+              maxLength={120}
+              autoComplete="off"
+              enterKeyHint="next"
+              placeholder={fm.tedarikciYerTutucu}
+              aria-invalid={tedarikciHatasi ? true : undefined}
+              aria-describedby={tedarikciHatasi ? "fis-tedarikci-hata" : undefined}
+              className={cn(fieldControl, "h-11")}
+              data-tedarikci=""
+            />
+          </Alan>
+        </div>
+      ) : null}
+
+      {(tur === "mal_kabul" && kaynak) || (tur === "cikis" && neden) ? (
+        <div data-barkod-yok="">
+          <Alan etiket={notZorunlu ? fm.notZorunlu[notZorunlu] : fm.notIstegeBagli} hata={notHatasi} id="fis-not">
+            <textarea
+              id="fis-not"
+              value={not}
+              onChange={(e) => setNot(e.target.value)}
+              maxLength={500}
+              rows={3}
+              placeholder={fm.notYerTutucu[notZorunlu ?? "genel"]}
+              aria-invalid={notHatasi ? true : undefined}
+              aria-describedby={notHatasi ? "fis-not-hata" : undefined}
+              className={cn(fieldControl, "min-h-20 rounded-[18px] py-2.5")}
+              data-not=""
+            />
+          </Alan>
+        </div>
+      ) : null}
+
+      {ayni ? (
+        <div className="flex flex-col gap-3" data-ayni-belge-no="">
+          <Uyari ton="warn" alert>
+            <span className="block font-medium">{fm.ayniBelgeNo(ayni.no, ayni.belgeler)}</span>
+            <span className="block">{fm.ayniBelgeNoAciklama}</span>
+          </Uyari>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="lg" onClick={() => gonder(true)} disabled={bekliyor} data-yine-de-ac="">
+              {bekliyor ? tm.aciliyor : fm.yineDeAc}
+            </Button>
+            <Button type="button" variant="secondary" size="lg" onClick={() => setAyni(null)} disabled={bekliyor}>
+              {fm.vazgec}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {genelHata ? (
+        <p role="alert" className="text-sm text-bad" data-form-hatasi="">
+          {genelHata}
+        </p>
+      ) : null}
+      {ayni ? null : (
+        <div>
+          <Button type="submit" size="lg" disabled={bekliyor} data-fis-ac="">
+            {bekliyor ? tm.aciliyor : tm.ac}
+          </Button>
+        </div>
+      )}
+    </form>
+  );
+}
+
+function Alan({ etiket, hata, id, children }: { etiket: string; hata: string | null; id: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-[13px] font-medium text-ink-soft">
+        {etiket}
+      </label>
+      {children}
+      {hata ? (
+        <p id={`${id}-hata`} role="alert" className="text-sm text-bad">
+          {hata}
+        </p>
+      ) : null}
+    </div>
+  );
+}
