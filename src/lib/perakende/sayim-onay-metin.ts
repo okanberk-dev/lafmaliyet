@@ -1,0 +1,480 @@
+/**
+ * Mağaza sayımının bitiş ve onay ekranlarının metinleri, şubenin diline göre (KP-48b; KP-48a'nın kalıbı:
+ * src/lib/perakende/sayim-metin.ts). Ekran okuyucusunun okuduğu ad dahil her metin iki dilde; tanınmayan dil Türkçe. Başlıklarda
+ * sonda nokta yok.
+ *
+ * Saf: DOM'a ve Next'e bağlı değil.
+ */
+
+import type { SayimEylemHatasi, FarkSuzgeci, GeridekiNeden } from "./sayim-onay";
+import type { KasaStokDurumu } from "./stok-kasa";
+import type { SubeDili } from "../sube-tipi";
+
+type Sayi = (n: number) => string;
+
+export interface OnayMetinleri {
+  // Eylemler
+  bitir: string;
+  bitirBaslik: string;
+  bitirAciklama: string;
+  bitirOnay: string;
+  bitiriliyor: string;
+  cihazlarBaslik: string;
+  cihazYok: string;
+  okutmaSayisi: Sayi;
+  sonTemas: string;
+  kuyruktaBekleyen: Sayi;
+  kuyrukBildirilmedi: string;
+  hepsiGonderildi: string;
+  /** Başka cihazın son gönderiminde kuyruğu boştu: bilgi o anındır (çevrimdışı telefon sonra okutmuş olabilir) */
+  hepsiGonderildiAn: (saat: string) => string;
+  cevrimdisiNotu: string;
+  bu: string;
+  kasa: string;
+  telefon: string;
+  hala: (kisi: string, cihaz: string) => string;
+  /** Kişi adı bilinmeyen cihaz (kasada adı gönderilmemiş okutma) */
+  halaCihaz: (cihaz: string) => string;
+  halaNeden: Record<GeridekiNeden, string>;
+  geriKalanNotu: string;
+  yerelBekleyen: Sayi;
+  yukleniyor: string;
+  vazgec: string;
+  kapat: string;
+  yenidenYukle: string;
+  saymayaDevam: string;
+  saymayaDevamBaslik: string;
+  saymayaDevamAciklama: string;
+  iptal: string;
+  iptalBaslik: string;
+  iptalAciklama: string;
+  geriCek: string;
+  geriCekBaslik: string;
+  geriCekAciklama: string;
+  neden: string;
+  nedenYerTutucu: string;
+  hazirNedenler: { iptal: string[]; geriCek: string[] };
+  incele: string;
+  // Durum
+  durumBaslik: string;
+  durumMetni: { kasada: string; incelemede: string; incelemedeSayan: string; onaylandi: string; uygulandi: string; uygulandiEgitim: string; iptal: string; geri_cekildi: string; sayanBitti: string };
+  kasaBekliyor: Record<string, string>;
+  kasaStok: Record<Exclude<KasaStokDurumu, "destekliyor">, string>;
+  geriCekilemez: string;
+  uygulanmayan: Sayi;
+  uygulanmayaniGor: string;
+  acikSayimaGit: string;
+  egitimUyarisi: string;
+  nedenSatiri: (neden: string) => string;
+  bitirdi: string;
+  onaylayan: (ad: string) => string;
+  sayimBitti: string;
+  // Fark listesi
+  farkBaslik: string;
+  farkHazirDegil: string;
+  suzgec: Record<FarkSuzgeci, string>;
+  suzgecAciklama: Partial<Record<FarkSuzgeci, string>>;
+  ara: string;
+  araYerTutucu: string;
+  araDugme: string;
+  temizle: string;
+  urun: string;
+  sayilan: string;
+  beklenen: string;
+  fark: string;
+  barkod: string;
+  okutma: string;
+  isaret: { sayilmadi: string; ikiKez: string; kasadaYok: string; hareket: string; kapsamDisi: string; uygulanmadi: Record<string, string> };
+  bos: string;
+  bosArama: string;
+  sayfa: (n: number, toplam: number) => string;
+  onceki: string;
+  sonraki: string;
+  satirAraligi: (bas: number, son: number, toplam: number) => string;
+  ozet: { farkOlan: string; eksik: string; fazla: string; sayilmayan: string; kasadaYok: string; ikiKez: string; bilinmeyen: string };
+  // Onay
+  onayBaslik: string;
+  karar: string;
+  kararAciklama: Sayi;
+  degistirme: string;
+  degistirmeAciklama: string;
+  sifirla: string;
+  sifirlaAciklama: Sayi;
+  kararSecin: string;
+  onayla: string;
+  onaylaniyor: string;
+  onayPencereBaslik: string;
+  onayGeriAlinmaz: string;
+  degisecek: Sayi;
+  sifirlanacak: Sayi;
+  sayilmayanDegismez: Sayi;
+  eksikFazla: (eksik: number, fazla: number) => string;
+  // Hatalar
+  hata: (h: SayimEylemHatasi) => string;
+  tamam: Record<"bitir" | "devam" | "onayla" | "iptal" | "geri_cek", string>;
+}
+
+const tr = (n: number) => n.toLocaleString("tr-TR");
+const en = (n: number) => n.toLocaleString("en-GB");
+const cogul = (n: number, tek: string, cok: string) => `${en(n)} ${n === 1 ? tek : cok}`;
+
+export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
+  tr: {
+    bitir: "Bitir",
+    bitirBaslik: "Sayım bitsin mi?",
+    bitirAciklama: "Sayım kasaya gider, fark kasada hesaplanır ve yetkili onaylar. Bitirdikten sonra gelen okutma da yazılır; sayım yeniden kasaya gider.",
+    bitirOnay: "Sayımı bitir",
+    bitiriliyor: "Bitiriliyor…",
+    cihazlarBaslik: "Okutan cihazlar",
+    cihazYok: "Henüz okutma yok",
+    okutmaSayisi: (n) => `${tr(n)} okutma`,
+    sonTemas: "Son gönderim",
+    kuyruktaBekleyen: (n) => `Telefonda ${tr(n)} okutma bekliyor`,
+    kuyrukBildirilmedi: "Bekleyen bilinmiyor",
+    hepsiGonderildi: "Hepsi gönderildi",
+    hepsiGonderildiAn: (saat) => `Son gönderimde (${saat}) hepsi gönderilmişti`,
+    cevrimdisiNotu: "Çevrimdışı telefondaki okutmalar burada görünmez; bitirmeden önce okutanlara sorun.",
+    bu: "bu cihaz",
+    kasa: "Kasa",
+    telefon: "Telefon",
+    hala: (kisi, cihaz) => `${kisi} (${cihaz}) hâlâ okutuyor olabilir`,
+    halaCihaz: (cihaz) => `${cihaz} hâlâ okutuyor olabilir`,
+    halaNeden: { bekleyen: "telefonunda gönderilmemiş okutma var", yeni: "son birkaç dakikada okuttu" },
+    geriKalanNotu: "Yine de bitirebilirsiniz: geç gelen okutma yazılır ve sayım yeniden kasaya gider.",
+    yerelBekleyen: (n) => `Bu telefonda ${tr(n)} okutma henüz gönderilmedi`,
+    yukleniyor: "Yükleniyor…",
+    vazgec: "Vazgeç",
+    kapat: "Kapat",
+    yenidenYukle: "Yeniden yükle",
+    saymayaDevam: "Saymaya devam",
+    saymayaDevamBaslik: "Sayım yeniden açılsın mı?",
+    saymayaDevamAciklama: "Kasanın farkı silinir, telefonlar yeniden okutabilir. Sayım bitince fark yeniden hesaplanır.",
+    iptal: "İptal et",
+    iptalBaslik: "Sayım iptal edilsin mi?",
+    iptalAciklama: "Stok değişmez, okutmalar kayıtta kalır. İptal geri alınmaz: yeniden saymak için yeni sayım açılır.",
+    geriCek: "Geri çek",
+    geriCekBaslik: "Onaylı sayım geri çekilsin mi?",
+    geriCekAciklama: "Kasa henüz uygulamadıysa stok değişmez. Kasa geri çekmeden önce uyguladıysa uygulama geçerli kalır.",
+    neden: "Neden",
+    nedenYerTutucu: "Kısaca yazın",
+    hazirNedenler: { iptal: ["Yanlış açıldı", "Yeniden sayılacak", "Deneme sayımı"], geriCek: ["Fark hatalı", "Yeniden sayılacak", "Kasa bekletiyor"] },
+    incele: "İncele ve onayla",
+    durumBaslik: "Durum",
+    durumMetni: {
+      kasada: "Kasa farkı hesaplıyor",
+      incelemede: "Fark hazır: inceleyip onaylayın",
+      incelemedeSayan: "Fark hazır, yetkili onaylayacak",
+      onaylandi: "Onaylandı, kasaya gidiyor",
+      uygulandi: "Kasa uyguladı",
+      uygulandiEgitim: "Kasa eğitimde uyguladı (gerçek stok değişmedi)",
+      iptal: "İptal edildi",
+      geri_cekildi: "Geri çekildi",
+      sayanBitti: "Sayım bitti, yetkili onaylayacak",
+    },
+    kasaBekliyor: {
+      urun_yok: "Kasa bekliyor: bir ürünün kasada karşılığı yok",
+      onceki_belge: "Kasa bekliyor: önce bekleyen mal kabul ya da stok çıkışı uygulanmalı",
+      seviye: "Kasa bekliyor: kasanın sürümü bu belgeyi bilmiyor, güncellenince alır",
+      bicim: "Kasa bekliyor: belge okunamadı",
+      yeniden_hesap: "Kasa farkı yeniden hesaplıyor: yetkili yeniden onaylayacak",
+      egitim_degisti: "Kasanın eğitim kipi değişti: fark yeniden hesaplanıyor",
+    },
+    kasaStok: {
+      desteklemiyor: "Kasanın sürümü stok belgesini desteklemiyor; kasa güncellenince kendiliğinden alır",
+      kapali: "Kasada stok kapalı (şube profili kasaya henüz ulaşmadı)",
+      bilinmiyor: "Kasa panele henüz bağlanmadı: belgeyi kasa bağlanınca alır",
+    },
+    geriCekilemez: "Kasa uyguladı: geri çekilemez",
+    uygulanmayan: (n) => `Kasa ${tr(n)} satırı uygulamadı`,
+    uygulanmayaniGor: "Uygulanmayanları gör",
+    acikSayimaGit: "Açık sayıma git",
+    egitimUyarisi: "Kasa eğitim kipinde: bu sayım gerçek stoğa uygulanmaz, deneme bitince etkisi silinir",
+    nedenSatiri: (n) => `Neden: ${n}`,
+    bitirdi: "Bitirildi",
+    onaylayan: (ad) => `Onaylayan: ${ad}`,
+    sayimBitti: "Sayım bitti: okutma kapandı",
+    farkBaslik: "Fark listesi",
+    farkHazirDegil: "Fark kasada hesaplanınca burada görünür.",
+    suzgec: { hepsi: "Hepsi", fark: "Fark olan", sayilmayan: "Sayılmayan", iki_kez: "İki kez sayılmış olabilir", bilinmeyen: "Bilinmeyen barkod", kasada_yok: "Kasada yok", uygulanmadi: "Uygulanmayan" },
+    suzgecAciklama: {
+      sayilmayan: "Kapsamda olup hiç okutulmayan ürünler: onayda Değiştirme ya da Sıfırla seçilir.",
+      iki_kez: "Aynı bölümde aynı ürün iki ayrı cihazdan okutulmuş: iki kişi aynı rafı saymış olabilir.",
+      bilinmeyen: "Katalogda olmayan barkodlar: stoğa girmez. Ürünü kataloğa ekleyip saymaya devam edebilirsiniz.",
+      kasada_yok: "Kasada karşılığı olmayan ürünler: kasa bu satırları uygulamaz.",
+      uygulanmadi: "Kasanın uygulamadığı satırlar ve nedeni.",
+    },
+    ara: "Ara",
+    araYerTutucu: "Ürün adı ya da barkod",
+    araDugme: "Ara",
+    temizle: "Temizle",
+    urun: "Ürün",
+    sayilan: "Sayılan",
+    beklenen: "Beklenen",
+    fark: "Fark",
+    barkod: "Barkod",
+    okutma: "Okutma",
+    isaret: {
+      sayilmadi: "Sayılmadı",
+      ikiKez: "İki kez sayılmış olabilir",
+      kasadaYok: "Kasada yok",
+      hareket: "Sayım sırasında satış ya da hareket",
+      kapsamDisi: "Bölümün dışında",
+      uygulanmadi: { urun_yok: "Uygulanmadı: kasada karşılığı yok", hizmet: "Uygulanmadı: hizmet ürünü" },
+    },
+    bos: "Bu süzgeçte ürün yok",
+    bosArama: "Aramayla eşleşen ürün yok",
+    sayfa: (n, t) => `Sayfa ${tr(n)} / ${tr(t)}`,
+    onceki: "Önceki",
+    sonraki: "Sonraki",
+    satirAraligi: (b, s, t) => `${tr(b)}–${tr(s)} / ${tr(t)}`,
+    ozet: { farkOlan: "fark olan ürün", eksik: "eksik adet", fazla: "fazla adet", sayilmayan: "sayılmayan ürün", kasadaYok: "kasada yok", ikiKez: "iki kez sayılmış olabilir", bilinmeyen: "bilinmeyen barkod" },
+    onayBaslik: "Onay",
+    karar: "Sayılmayan ürünler",
+    kararAciklama: (n) => `Kasa ${tr(n)} ürünün sayılmadığını bildirdi. Ne olsun? Seçmeden onaylanmaz.`,
+    degistirme: "Değiştirme",
+    degistirmeAciklama: "Sayılmayanların stoğu olduğu gibi kalır (bölüm sayımı, yarım kalan raf).",
+    sifirla: "Sıfırla",
+    sifirlaAciklama: (n) => `Sayılmayanların stoğu sıfırlanır (${tr(n)} adet düşer): rafta yoklar.`,
+    kararSecin: "Sayılmayan ürünler için seçim yapın",
+    onayla: "Onayla",
+    onaylaniyor: "Onaylanıyor…",
+    onayPencereBaslik: "Sayım onaylansın mı?",
+    onayGeriAlinmaz: "Onay geri alınmaz; kasa uygulamadan önce geri çekebilirsiniz.",
+    degisecek: (n) => `${tr(n)} ürünün stoğu değişecek`,
+    sifirlanacak: (n) => `${tr(n)} sayılmayan ürün sıfırlanacak`,
+    sayilmayanDegismez: (n) => `${tr(n)} sayılmayan ürün değişmeyecek`,
+    eksikFazla: (e, f) => `${tr(e)} adet eksik, ${tr(f)} adet fazla`,
+    hata: (h) => {
+      switch (h.kod) {
+        case "belge_degisti":
+          return "Belge değişti, yeniden yükleyin";
+        case "okutma_yok":
+          return "Sayımda okutulmuş ürün yok: önce okutun ya da sayımı iptal edin";
+        case "cok_satir":
+          return "Sayım 12.000 ürünü aşıyor: bölüm bölüm sayın";
+        case "kesirli":
+          return `Sayımda adetle sayılmayan ürün var (${h.ad}): okutmasını geri alın`;
+        case "kasaya_sigmaz":
+          return "Sayım kasaya tek parça gidemeyecek kadar büyük: bölüm bölüm sayın";
+        case "karar_yok":
+          return "Sayılmayan ürünler için seçim yapın: Değiştirme ya da Sıfırla";
+        case "sifirla_olmaz":
+          return "Sıfırla seçilemez: belge çok büyük; bölüm bölüm sayın ya da Değiştirme'yi seçin";
+        case "zaten_bitti":
+          return "Sayım zaten bitirildi ya da sürüyor: sayfayı yeniden yükleyin";
+        case "zaten_onaylandi":
+          return "Sayım zaten onaylandı";
+        case "kasada_hesaplaniyor":
+          return "Fark henüz kasada hesaplanıyor: kasanın sonucu gelince onaylayın";
+        case "uygulandi":
+          return "Kasa uyguladı: geri çekilemez, düzeltmeyi yeni sayımla yapın";
+        case "iptal_edilmis":
+          return "Sayım iptal edilmiş";
+        case "geri_cekilmis":
+          return "Sayım geri çekilmiş";
+        case "neden_kisa":
+          return "Nedenini yazın (en az 3 karakter)";
+        case "neden_uzun":
+          return "Neden en çok 300 karakter";
+        case "yetki_yok":
+          return "Bu işlemi yalnız yönetici ve müdür yapar";
+        case "belge_yok":
+          return "Sayım bulunamadı";
+        case "sube_kapali":
+          return "Kapalı şubede sayım değişmez";
+        case "genel":
+          return h.metin || "İşlem tamamlanamadı. Yeniden deneyin.";
+      }
+    },
+    tamam: { bitir: "Sayım bitti, kasaya gitti", devam: "Sayım yeniden okutmaya açıldı", onayla: "Sayım onaylandı, kasaya gidiyor", iptal: "Sayım iptal edildi", geri_cek: "Sayım geri çekildi" },
+  },
+  en: {
+    bitir: "Finish",
+    bitirBaslik: "Finish this count?",
+    bitirAciklama: "The count goes to the till, the till works out the difference and a manager approves it. Scans that arrive after you finish are still recorded and the count goes back to the till.",
+    bitirOnay: "Finish count",
+    bitiriliyor: "Finishing…",
+    cihazlarBaslik: "Devices that scanned",
+    cihazYok: "No scans yet",
+    okutmaSayisi: (n) => cogul(n, "scan", "scans"),
+    sonTemas: "Last sent",
+    kuyruktaBekleyen: (n) => `${cogul(n, "scan", "scans")} waiting on the phone`,
+    kuyrukBildirilmedi: "Waiting scans unknown",
+    hepsiGonderildi: "All sent",
+    hepsiGonderildiAn: (saat) => `All sent as of ${saat}`,
+    cevrimdisiNotu: "Scans waiting on an offline phone don't show here; check with the people scanning before you finish.",
+    bu: "this device",
+    kasa: "Till",
+    telefon: "Phone",
+    hala: (kisi, cihaz) => `${kisi} (${cihaz}) may still be scanning`,
+    halaCihaz: (cihaz) => `${cihaz} may still be scanning`,
+    halaNeden: { bekleyen: "their phone has scans that haven't been sent", yeni: "they scanned in the last few minutes" },
+    geriKalanNotu: "You can still finish: late scans are recorded and the count goes back to the till.",
+    yerelBekleyen: (n) => `${cogul(n, "scan", "scans")} on this phone ${n === 1 ? "hasn't" : "haven't"} been sent yet`,
+    yukleniyor: "Loading…",
+    vazgec: "Not now",
+    kapat: "Close",
+    yenidenYukle: "Reload",
+    saymayaDevam: "Reopen count",
+    saymayaDevamBaslik: "Reopen this count?",
+    saymayaDevamAciklama: "The till's difference is cleared and phones can scan again. The difference is worked out again when the count is finished.",
+    iptal: "Cancel count",
+    iptalBaslik: "Cancel this count?",
+    iptalAciklama: "Stock doesn't change and the scans stay on record. This can't be undone: start a new count to count again.",
+    geriCek: "Withdraw",
+    geriCekBaslik: "Withdraw the approved count?",
+    geriCekAciklama: "If the till hasn't applied it yet, stock doesn't change. If the till applied it before the withdrawal, the change stays.",
+    neden: "Reason",
+    nedenYerTutucu: "A short note",
+    hazirNedenler: { iptal: ["Opened by mistake", "Will count again", "Practice count"], geriCek: ["Difference is wrong", "Will count again", "Till is holding it"] },
+    incele: "Review and approve",
+    durumBaslik: "Status",
+    durumMetni: {
+      kasada: "The till is working out the difference",
+      incelemede: "Difference ready: review and approve",
+      incelemedeSayan: "Difference ready, a manager will approve it",
+      onaylandi: "Approved, on its way to the till",
+      uygulandi: "Applied at the till",
+      uygulandiEgitim: "Applied at the till in training mode (real stock didn't change)",
+      iptal: "Cancelled",
+      geri_cekildi: "Withdrawn",
+      sayanBitti: "The count is finished, a manager will approve it",
+    },
+    kasaBekliyor: {
+      urun_yok: "The till is waiting: a product has no match at the till",
+      onceki_belge: "The till is waiting: an earlier goods receipt or stock removal must be applied first",
+      seviye: "The till is waiting: its version doesn't know this document yet and will pick it up after updating",
+      bicim: "The till is waiting: it couldn't read the document",
+      yeniden_hesap: "The till is working out the difference again: a manager will approve it again",
+      egitim_degisti: "The till's training mode changed: the difference is being worked out again",
+    },
+    kasaStok: {
+      desteklemiyor: "The till's version doesn't support stock documents yet; it will pick this up after it updates",
+      kapali: "Stock is off at the till (the branch profile hasn't reached the till yet)",
+      bilinmiyor: "The till hasn't connected to the panel yet: it will pick this up when it connects",
+    },
+    geriCekilemez: "Applied at the till: it can't be withdrawn",
+    uygulanmayan: (n) => `The till didn't apply ${cogul(n, "line", "lines")}`,
+    uygulanmayaniGor: "See lines not applied",
+    acikSayimaGit: "Go to open count",
+    egitimUyarisi: "The till is in training mode: this count won't be applied to real stock and its effect is cleared when training ends",
+    nedenSatiri: (n) => `Reason: ${n}`,
+    bitirdi: "Finished",
+    onaylayan: (ad) => `Approved by ${ad}`,
+    sayimBitti: "The count is finished: scanning is closed",
+    farkBaslik: "Differences",
+    farkHazirDegil: "The difference appears here once the till has worked it out.",
+    suzgec: { hepsi: "All", fark: "With a difference", sayilmayan: "Not counted", iki_kez: "May be counted twice", bilinmeyen: "Unknown barcodes", kasada_yok: "Not at the till", uygulanmadi: "Not applied" },
+    suzgecAciklama: {
+      sayilmayan: "Products in scope that were never scanned: choose Keep or Set to zero when approving.",
+      iki_kez: "The same product was scanned in the same section from two devices: two people may have counted the same shelf.",
+      bilinmeyen: "Barcodes that aren't in the catalogue: they don't go into stock. Add the product to the catalogue and reopen the count.",
+      kasada_yok: "Products with no match at the till: the till won't apply these lines.",
+      uygulanmadi: "Lines the till didn't apply, with the reason.",
+    },
+    ara: "Search",
+    araYerTutucu: "Product name or barcode",
+    araDugme: "Search",
+    temizle: "Clear",
+    urun: "Product",
+    sayilan: "Counted",
+    beklenen: "Expected",
+    fark: "Difference",
+    barkod: "Barcode",
+    okutma: "Scans",
+    isaret: {
+      sayilmadi: "Not counted",
+      ikiKez: "May be counted twice",
+      kasadaYok: "Not at the till",
+      hareket: "Sold or moved during the count",
+      kapsamDisi: "Outside the section",
+      uygulanmadi: { urun_yok: "Not applied: no match at the till", hizmet: "Not applied: service item" },
+    },
+    bos: "No products in this filter",
+    bosArama: "No products match your search",
+    sayfa: (n, t) => `Page ${en(n)} of ${en(t)}`,
+    onceki: "Previous",
+    sonraki: "Next",
+    satirAraligi: (b, s, t) => `${en(b)}–${en(s)} of ${en(t)}`,
+    ozet: { farkOlan: "with a difference", eksik: "units short", fazla: "units over", sayilmayan: "not counted", kasadaYok: "not at the till", ikiKez: "may be counted twice", bilinmeyen: "unknown barcodes" },
+    onayBaslik: "Approval",
+    karar: "Products not counted",
+    kararAciklama: (n) => `The till reports ${cogul(n, "product", "products")} that weren't counted. What should happen to them? You must choose before approving.`,
+    degistirme: "Keep",
+    degistirmeAciklama: "Their stock stays as it is (a section count, or a shelf left half done).",
+    sifirla: "Set to zero",
+    sifirlaAciklama: (n) => `Their stock is set to zero (${cogul(n, "unit", "units")} removed): they aren't on the shelf.`,
+    kararSecin: "Choose what happens to the products that weren't counted",
+    onayla: "Approve",
+    onaylaniyor: "Approving…",
+    onayPencereBaslik: "Approve this count?",
+    onayGeriAlinmaz: "Approval can't be undone; you can withdraw it until the till applies it.",
+    degisecek: (n) => `Stock will change for ${cogul(n, "product", "products")}`,
+    sifirlanacak: (n) => `${cogul(n, "product", "products")} not counted will be set to zero`,
+    sayilmayanDegismez: (n) => `${cogul(n, "product", "products")} not counted will stay as they are`,
+    eksikFazla: (e, f) => `${cogul(e, "unit", "units")} short, ${cogul(f, "unit", "units")} over`,
+    hata: (h) => {
+      switch (h.kod) {
+        case "belge_degisti":
+          return "This count has changed. Reload and try again.";
+        case "okutma_yok":
+          return "Nothing has been scanned yet: scan first, or cancel the count";
+        case "cok_satir":
+          return "The count has more than 12,000 products: count section by section";
+        case "kesirli":
+          return `The count has a product that isn't counted in units (${h.ad}): undo its scans`;
+        case "kasaya_sigmaz":
+          return "The count is too large to send to the till in one piece: count section by section";
+        case "karar_yok":
+          return "Choose what happens to the products that weren't counted: Keep or Set to zero";
+        case "sifirla_olmaz":
+          return "Set to zero isn't possible: the count is too large. Count section by section or choose Keep";
+        case "zaten_bitti":
+          return "The count was already finished or reopened: reload the page";
+        case "zaten_onaylandi":
+          return "The count was already approved";
+        case "kasada_hesaplaniyor":
+          return "The till is still working out the difference: approve once it arrives";
+        case "uygulandi":
+          return "Applied at the till: it can't be withdrawn. Correct it with a new count";
+        case "iptal_edilmis":
+          return "The count was cancelled";
+        case "geri_cekilmis":
+          return "The count was withdrawn";
+        case "neden_kisa":
+          return "Write a reason (at least 3 characters)";
+        case "neden_uzun":
+          return "The reason can be at most 300 characters";
+        case "yetki_yok":
+          return "Only admins and managers can do this";
+        case "belge_yok":
+          return "Count not found";
+        case "sube_kapali":
+          return "Counts can't be changed in a closed branch";
+        case "genel":
+          return "Couldn't complete this. Reload and try again.";
+      }
+    },
+    tamam: { bitir: "Count finished and sent to the till", devam: "Count reopened for scanning", onayla: "Count approved, on its way to the till", iptal: "Count cancelled", geri_cek: "Count withdrawn" },
+  },
+};
+
+/** Dilin metinleri; tanınmayan dil Türkçe */
+export function onayMetinleri(dil: string | null | undefined): OnayMetinleri {
+  return dil === "en" ? ONAY_METINLERI.en : ONAY_METINLERI.tr;
+}
+
+/** Sayının şubenin yerel biçimi */
+export function sayiYaz(n: number, dil: string | null | undefined): string {
+  return dil === "en" ? en(n) : tr(n);
+}
+
+/**
+ * Bitir'in cihaz satırındaki kuyruk bilgisi. Bu cihazın kuyruğu tarayıcıdan okunur (şimdiki hali); başka cihazınki son
+ * gönderiminde bildirdiğidir: boşsa o anla söylenir, çünkü çevrimdışı telefon sonra okutmuş ve gönderememiş olabilir
+ */
+export function kuyrukMetni(om: OnayMetinleri, c: { kuyruk: number | null; bu: boolean; saat: string | null }): string {
+  if (c.kuyruk == null) return om.kuyrukBildirilmedi;
+  if (c.kuyruk > 0) return om.kuyruktaBekleyen(c.kuyruk);
+  return c.bu || !c.saat ? om.hepsiGonderildi : om.hepsiGonderildiAn(c.saat);
+}

@@ -43,7 +43,6 @@ export interface SayimMetinleri {
   acmaHatasi: Record<string, string>;
   // Sayım ekranı
   okutmayaKapali: string;
-  gecGelen: string;
   bolumEtiket: string;
   bolumYerTutucu: string;
   farkliUrun: string;
@@ -144,7 +143,6 @@ export const SAYIM_METINLERI: Readonly<Record<SubeDili, SayimMetinleri>> = {
       genel: "Sayım açılamadı. Yeniden deneyin.",
     },
     okutmayaKapali: "Bu sayım okutmaya kapalı: yeni okutma yazılmaz.",
-    gecGelen: "Sayım bitirildi: yeni okutma geç gelen yazılır ve sayım yeniden kasaya gider.",
     bolumEtiket: "Bölüm (raf, reyon)",
     bolumYerTutucu: "Örn. Raf 3",
     farkliUrun: "farklı ürün",
@@ -270,7 +268,6 @@ export const SAYIM_METINLERI: Readonly<Record<SubeDili, SayimMetinleri>> = {
       genel: "Couldn't start the count. Try again.",
     },
     okutmayaKapali: "This count is closed: new scans aren't recorded.",
-    gecGelen: "This count was finished: new scans are recorded as late and the count goes back to the till.",
     bolumEtiket: "Section (shelf, aisle)",
     bolumYerTutucu: "e.g. Shelf 3",
     farkliUrun: "products",

@@ -360,6 +360,21 @@ dilinde. Adres kafe kapsamında boş durumla açılmaya devam eder (bilinçli; �
 sayım ekranında art arda aynı ürün, dize biçimi Bölüm kutusundayken ve çevrimdışı kuyruk. Sıradaki: KP-48b (Bitir, fark listesi, onay, iptal, geri çekme; kasanın stok uyarısı), KP-48c (dosyadan açılış sayımı),
 KP-49 (mal kabul ve stok çıkışı ekranı), kasada KP-16b (uçları çağıran yan).
 
+**KP-48b sayımın bitişi ve onayı (12 Ara):** dal `sayim-onay`, `magaza-sayim`'ın (KP-48a) üstünde (itilmedi, PR yok; göç 0132
+yalnız ekleme, sürüm 0.72.0). Bitir sayım ekranında ve Sayımlar satırında: pencere okutan cihazları kişi, cihaz adı, son gönderim
+ve telefonda bekleyenle listeler; hâlâ okutan ya da kuyruğu dolu telefonu adıyla uyarır, engellemez; kasanın stok uyarısı da
+orada. Telefon her gönderimde kuyruğunu bildirir (`kuyrukta`, isteğe bağlı; cihaz başına `magaza_stok_cihazlari`). Bitince okutma
+kutusu kapanır, sayan "Sayım bitti, yetkili onaylayacak" görür; kalan kuyruk geç gelen olarak gider. Yetkiliye fark listesi
+(süzgeçler, arama, sayfa; telefonda kart, bilgisayarda tablo; özet fark olan, eksik, fazla; para yok), onay (Değiştirme ya da
+Sıfırla, varsayılansız; "Onay geri alınmaz; kasa uygulamadan önce geri çekebilirsiniz"), saymaya devam, iptal ve geri çekme
+(neden zorunlu, hazır nedenler); uygulanmışta "Kasa uyguladı: geri çekilemez" ve uygulanmayan satırlar. Her eylem belgenin
+sürümünü taşır ("Belge değişti, yeniden yükleyin"). Kör sayım sayfa, RSC, eylem ve uçlarda değerle sınandı. 12.000 ürünlük
+fark listesi sunucuda süzülür: sayfa 49–90 ms ortanca, 12 KB (bütün belge 4 MB). Tarayıcı denemesi
+`scripts/magaza-sayim-onay-e2e.ts` 59 denetim geçti; docs/MAGAZA-STOK.md §11. Açık: iptal ve geri çekme nedeni zorunlu kaldı
+(kararda isteğe bağlıydı; sözleşme `neden` istiyor), "onay bekliyor" bildirimi yok, para değeri KP-56'da. Sıradaki: KP-48c
+(dosyadan açılış sayımı), KP-49 (mal kabul ve stok çıkışı ekranı; ROLLER.md satırları o zaman yorumdan çıkar), KP-56 (rol tablosu
+ve farkın para değeri), kasada KP-16b (belgeyi alan, uygulayan ve sonucu gönderen yan).
+
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
 kasadan çıkan olarak girme ("Teslim ekle", Kime: Başka, bahşiş), kart slibi o kadar fazla ve nakit o kadar eksikse (ya da

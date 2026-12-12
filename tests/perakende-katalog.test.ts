@@ -329,6 +329,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Mağaza sayımının tarayıcı denemesi (npm test'te değil; elle koşulur): kendi şubesinin deneme ürünlerini, belgelerini ve
     // stok özetini kendi yerel veritabanında yazar, okur ve siler (yalnız localhost; canlıya hiç bağlanmaz)
     "scripts/magaza-sayim-e2e.ts",
+    // Bitiş ve onay (KP-48b): fark listesi veri katmanının satır türünü okur (yalnız tür; satırın adı ve barkodu katalogdan,
+    // yalnız stok.onay'a ve yalnız mağaza sayım sayfasında); tarayıcı denemesi aynı kurallarla deneme ürünlerini yazar
+    "src/components/magaza/fark-listesi.tsx",
+    "scripts/magaza-sayim-onay-e2e.ts",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

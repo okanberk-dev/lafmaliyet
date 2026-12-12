@@ -3,8 +3,8 @@
 **Sahibe kısa özet.** Mağaza şubesinde (bugün Kenya'daki perakende şubesi) stok üç belgeyle değişir: **sayım** (raflar barkodla
 okutulur, fark kasada hesaplanır, müdür onaylar), **mal kabul** (gelen koli okutulur, tamamlanınca kasa stoğa ekler) ve **stok
 çıkışı** (hasarlı, kayıp, tedarikçiye iade ya da mağaza kullanımı). Bu adımda belgenin tabloları, kuralları ve panelin işlemleri
-yazıldı; kasanın imzalı uçları KP-46b'de eklendi (§9); telefonla okutma ekranı ve ucu KP-48a'da (§10); bitirme ve onay ekranı (KP-48b), mal
-kabul ekranı (KP-49) sonraki adımlar. Tuzla'nın ve
+yazıldı; kasanın imzalı uçları KP-46b'de eklendi (§9); telefonla okutma ekranı ve ucu KP-48a'da (§10); bitirme ve onay ekranı
+KP-48b'de (§11); mal kabul ekranı (KP-49) sonraki adım. Tuzla'nın ve
 Marina'nın stok sayımı, hammadde stoğu, Zayi, menüsü ve raporları hiç değişmez. Planın bütünü kasa deposunda
 `docs/09-KENYA-PERAKENDE.md` (KP-46a satırı); panel ile kasa arasındaki sözleşme `docs/MAGAZA-STOK-SOZLESME.md` (KP-45; o
 belge bu notun üstündedir, ayrıldığı yerde o geçerlidir).
@@ -181,12 +181,16 @@ uç, imza, şube, tekrar, sayfalama, sınırlar, eğitim, özet, bağlantı alan
 günlüğü). KP-48a: `tests/magaza-sayim.test.ts` (veritabanısız: kuyruk, olay ve zarf denetimi, sözlük, kategori ağacı,
 metinler, menü, kör sayım), `tests/magaza-sayim-db.test.ts` (`MAGAZA_SAYIM_TEST_DATABASE_URL`: uçların kapısı, kafe dalında sorgu
 günlüğü, okutma, iki telefon, elle adet, sözlük ve ETag, kapalı sayım, açılış sayımı) ve tarayıcı denemesi
-`scripts/magaza-sayim-e2e.ts` (§10 › Ölçüm).
+`scripts/magaza-sayim-e2e.ts` (§10 › Ölçüm). KP-48b: `tests/magaza-sayim-onay.test.ts` (veritabanısız: iki kez sayılmış olabilir,
+geride kalan cihaz, cihaz adı, `kuyrukta`, sürüm, fark özeti, onay düğmesi, süzgeç ve sayfa, eylemlerin geçişlerle eşliği, hata
+eşlemesi, metinlerin iki dilde eşliği, kör sayım kaynak taraması), `tests/magaza-sayim-onay-db.test.ts`
+(`MAGAZA_SAYIM_ONAY_TEST_DATABASE_URL`: Bitir'in cihaz listesi ve eski sürüm, fark listesinin süzgeçleri, araması, sayfası,
+başka şube ve kafe, kör sayım değerle, onay ve yarışı, kasanın uygulaması, saymaya devam, geri çekme, iptal, iptalden sonra
+gelen okutma) ve tarayıcı denemesi `scripts/magaza-sayim-onay-e2e.ts` (§11 › Tarayıcı denemesi).
 
 ## 8. Sıradakiler
 
-KP-48b (sayımı bitirme, fark listesi, onay, iptal ve geri çekme ekranı; Bitir ve onayda kasanın stok uyarısı gösterilir), KP-48c
-(dosyadan açılış sayımı), KP-49 (mal kabul ve stok çıkışı ekranı), kasada KP-16b (kasanın bu uçları çağıran yanı: liste,
+KP-48c (dosyadan açılış sayımı), KP-49 (mal kabul ve stok çıkışı ekranı), kasada KP-16b (kasanın bu uçları çağıran yanı: liste,
 uygulama, bildirimler), KP-24 (şubenin stok özeti ekranı: `stokOzeti`), KP-56 (rol tablosu: `stok.say` ve `stok.onay` orada
 kesinleşir).
 
@@ -259,7 +263,8 @@ Türkçe kalır ("Sayım", "Kontrol", "Vardiya" gibi). Komut paletine, Yardım'�
 `NAV_GROUPS`'tan kurulur; KP-48b ve KP-49'dan sonra, kafe paleti aynı kalacak biçimde `screenFeatureOn` kapısıyla).
 
 - **Sayımlar:** durum, tür (tam, bölüm, açılış), açan, açılış anı, sayılan ürün; "Start a count" ya da açık sayım varsa
-  "Continue counting". Bitirme, onay, iptal, geri çekme düğmesi yok (KP-48b).
+  "Continue counting" (sayılmıyorsa "Go to open count"). Satırın Bitir, İncele, saymaya devam, iptal ve geri çekme düğmeleri
+  KP-48b'de (§11).
 - **Sayım aç:** tam ya da bölüm (katalogdaki kategori yollarından ağaç; ara seviye seçilebilir, altındaki her yol kapsamdadır).
   **Açılış sayımı** yalnız `stok.onay` sahibine (yönetici, müdür) ve mağazada uygulanmış sayım yokken görünür; veri katmanı da
   denetler (`belgeAc`: "Açılış sayımını yalnız yönetici ve müdür açar", "Bu mağazada uygulanmış bir sayım var…"). Açık sayım
@@ -288,8 +293,10 @@ panelin sayfasından (Origin = Host). Sözleşme sürümü `v: 1` (`SAYIM_SOZLES
 | `GET /api/magaza/sayim/sozluk?sube=` | `src/app/api/magaza/sayim/sozluk/route.ts` | Sayım sözlüğü: `[kimlik, barkod, ad, satış birimi, nitelik özeti, arşivde mi]`; ETag ile 304, `private, no-cache` |
 
 **Gönderim (POST gövdesi):** `v`, `sube`, `belge`, `kisi` (telefonda kuyruğu yazan kişinin kimliği), `cihaz`
-(`^[A-Za-z0-9_-]{8,64}$`, telefonda bir kez üretilir), `cihazAdi` (bugün null), `gonderim` (telefonun saati, ISO), ve
-`olaylar` ya da `duzeltme`:
+(`^[A-Za-z0-9_-]{8,64}$`, telefonda bir kez üretilir), `cihazAdi` (KP-48b'den beri tarayıcının tanıtımından model ya da
+işletim sistemi, ör. "SM-A515F", "iPhone"; yoksa uç `User-Agent`'tan çıkarır), `gonderim` (telefonun saati, ISO), isteğe bağlı
+`kuyrukta` (KP-48b: bu gönderimden sonra telefonda kalan okutma ve düzeltme sayısı; eski ekran göndermez, tanınmayan değer
+atılır), ve `olaylar` ya da `duzeltme`:
 
 - Olay: `id` (uuid, telefonda üretilir), `barkod` (zorunlu; geri almada geri alınanınki), `adet` (sıfırdan farklı tam sayı,
   mutlak değeri en çok 100.000; eksi yalnız `geriAlinan` ile), `geriAlinan` (uuid ya da null), `bolum` (en çok 40 karakter ya da
@@ -414,3 +421,81 @@ ekranlar İngilizce, Türkçe harf yok; kör sayım).
 
 Yeniden koşmak için: `DATABASE_URL=postgres://…/<boş yerel veritabanı> npm run build` (göçler ve başlangıç verisi), sonra
 `NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=… npx tsx scripts/magaza-sayim-e2e.ts`.
+
+## 11. Bitiş ve onay ekranı (KP-48b)
+
+Sayımın bitişi ve onayı, KP-48a'nın sayfalarında (`/panel/magaza/sayim`, `/panel/magaza/sayim/[id]`); yeni adres yok. Ekranlar
+şubenin dilinde (`src/lib/perakende/sayim-onay-metin.ts`, Türkçe ve İngilizce), yeni ekran metni yalnız orada. Kafe sayfaları
+mağaza tablolarını okumaz (tarama: `tests/stok-belgesi.test.ts`); Tuzla, Marina ve "Tümü" değişmez.
+
+**Sürüm.** Her eylem belgenin sürümünü taşır (Bitir, saymaya devam, onay, iptal, geri çekme). Sayfa açıldıktan sonra belge
+değiştiyse (geç gelen okutma, kasanın sonucu, başka yetkilinin eylemi) eylem yapılmaz: "Belge değişti, yeniden yükleyin"
+(`BELGE_DEGISTI`; pencerede "Yeniden yükle" düğmesi). Veri katmanı `gecisDenetle` kilitli satırda karşılaştırır; sürüm verilmezse
+(eski sekme) denetim yok, geçiş kuralları yine geçerli.
+
+**Bitir** (`stok.say`; sayım ekranında ve Sayımlar satırında). Pencere okutan cihazları listeler: kişi, cihaz ("SM-A515F · 3F9A":
+model ya da işletim sistemi ve cihaz kimliğinin son dört karakteri; kasa "Till"), okutma sayısı, son gönderim ve telefonda
+bekleyen (telefonun son gönderimde bildirdiği `kuyrukta`; bu telefonunki yerel kuyruktan). Başka cihaz son 5 dakikada okuttuysa
+ya da telefonunda gönderilmemiş okutma varsa uyarır: "Kamau (SM-A515F · 3F9A) may still be scanning: their phone has scans that
+haven't been sent" (Türkçede "… hâlâ okutuyor olabilir"); **engellemez**. Kasanın stok desteği yoksa (`kasaStokDurumu`) o da
+yazılır. Bitirince okutma kutusu kapanır, sayan "Sayım bitti, yetkili onaylayacak" görür; aynı sayımı okutan öbür telefonların
+ekranı da sonraki gönderimde duruma döner. Telefonda kalan okutma durum ekranında arka planda gönderilir ve "geç gelen" yazılır
+(sürüm artar, sayım yeniden kasaya gider; §4).
+
+Kasadan okutulan sayımda (KP-55) kişi, kasanın son okutmasındaki addır (varışa göre en son; kasa adı göndermediyse kişi yok,
+ekran şubenin dilinde yalnız "Till"/"Kasa" yazar). Kasanın cihaz satırına ad yazılmaz; okutmaya yazılan "Kasa" yer tutucusu
+(işlem geçmişi için) ekranda kişi adı sayılmaz.
+
+**Sınır: çevrimdışı telefon.** Yeni zamanlayıcı yok: telefon kuyruğunu yalnız gönderebildiğinde bildirir. Son gönderimden sonra
+çevrimdışı okutulanlar pencerede görünmez; bu yüzden başka cihazın boş kuyruğu o anla yazılır ("All sent as of 08:19",
+"Son gönderimde (08:19) hepsi gönderilmişti") ve pencerede not durur: "Çevrimdışı telefondaki okutmalar burada görünmez;
+bitirmeden önce okutanlara sorun." O okutmalar bağlantı gelince geç okutma olarak yazılır (§4).
+
+**Cihazlar tablosu** (göç 0132, yalnız ekleme): `magaza_stok_cihazlari` (`belge_id`, `cihaz`, `kisi_id`: 0 kasa, `kisi_adi`,
+`cihaz_adi`, `son_temas`, `kuyrukta`); birincil anahtar (belge, cihaz, kişi): aynı telefonu iki hesap kullanırsa iki satır.
+Her gönderim satırı günceller (aynı işlemde); okutma sayısı okutmalardan sayılır.
+
+**Durum metinleri** (sayan sayı görmez): kasada ve incelemede sayana "Sayım bitti, yetkili onaylayacak"; yetkiliye "Kasa farkı
+hesaplıyor", "Fark hazır: inceleyip onaylayın"; herkese "Onaylandı, kasaya gidiyor", "Kasa uyguladı" (eğitimde "… gerçek stok
+değişmedi"), "İptal edildi", "Geri çekildi" (nedeniyle). Kasanın bekleme nedeni (`kasaBekliyor`), eğitim kipi ve uygulanmayan
+satır sayısı yalnız yetkiliye. Uygulanmış sayımda "Kasa uyguladı: geri çekilemez".
+
+**Fark listesi** (`stok.onay`; `farkListesi`, `src/components/magaza/fark-listesi.tsx`). Süzgeçler: hepsi, fark olan, sayılmayan,
+iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; bölümsüz okutma sayılmaz; bölüm adında boşluk, büyük-küçük
+harf ve Türkçe I'lar ayırmaz: "İç Raf" = "iç raf" = "IÇ RAF"), bilinmeyen barkod, kasada yok,
+uygulanmayan (kasa uyguladıktan sonra). Arama ad, barkod ve SKU'da (en çok 80 karakter). Süzgeç, arama ve sayfa adreste
+(`?suzgec=&ara=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır. Telefonda (sm altı) kart, bilgisayarda tablo. Özet: fark olan
+ürün, eksik adet, fazla adet. Para yok (maliyet ve değer KP-56'da).
+
+**Onay** (`stok.onay`). Kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçilir; **varsayılan yok**, seçmeden Onayla
+kapalı (sunucu da reddeder). Sayılmayan yoksa soru çıkmaz (Değiştirme gönderilir). Pencere: "Onay geri alınmaz; kasa
+uygulamadan önce geri çekebilirsiniz", değişecek ürün, sıfırlanacak ürün, eksik ve fazla adet; kasa eğitimdeyse uyarı. Hatalar
+koduyla eşlenir ve şubenin dilinde yazılır (`sayimEylemHatasi`).
+
+**Saymaya devam, iptal, geri çekme** (`stok.onay`; ekranda ve Sayımlar satırında, durumun izin verdiği kadar:
+`sayimEylemleriOf`, geçiş tablosundan). İptal ve geri çekmede neden zorunlu (en az 3 karakter; hazır nedenler tek dokunuşla).
+Kasa uyguladıysa geri çekme yok: "Kasa uyguladı: geri çekilemez".
+
+**Kör sayım.** Sayan için sayfanın HTML'i, RSC yükü, eylemlerin yanıtı ve uçlar beklenen, fark, kasanın durumu, eğitim ve
+sayılmayan bilgisi taşımaz (`sayimSonrasi` yetkili alanını yalnız `stok.onay`'a koyar; `farkListesi` `stok.onay` ister).
+
+**Geçmiş** işlem kaydından (bitir, onay, iptal, geri çekme; onay satırı fark özetini yazar). "Onay bekliyor" bildirimi yok.
+
+### Ölçüm
+
+12.000 sayılan ve 3.000 sayılmayan ürün, 24.300 okutma (yerel Postgres, `farkListesi`, 7 koşunun ortancası): hepsi 1. sayfa
+90 ms (en kötü 172 ms, yük 12,2 KB), son sayfa 73 ms, fark olan 76 ms, sayılmayan 67 ms, iki kez 62 ms (240 satır), bilinmeyen
+49 ms, adla arama 69 ms, barkodla arama 74 ms. Aynı belgenin bütün satırları (`belgeGetir`) 4,04 MB JSON: liste bu yüzden
+sunucuda süzülür ve sayfalanır.
+
+### Tarayıcı denemesi
+
+`scripts/magaza-sayim-onay-e2e.ts` (derlenmiş panel kendi portunda ve veritabanında; Chromium): personel 320 px telefonda sayar,
+ikinci telefon aynı rafta aynı ürünü okutur ve gönderimin ortasında bağlantısı kopar; Bitir onu adıyla uyarır, bitirince okutma
+kutusu kapanır; geç gelen okutmalar yazılır; kasa imzalı uçla sonucu gönderir (KP-46b); müdür fark listesini 1280 px tabloda ve
+320 px kartta görür, süzgeçler ve arama; seçimsiz onay kapalı, Sıfırla ile onay; kasa "uygulandı" bildirir, uygulanmayan satır
+görünür, geri çekme yok; ikinci sayımda geri çekme (hazır neden), üçüncüde listeden iptal; personelin sayfası, RSC yükü, listesi
+ve uçları kasanın ayırt edici sayılarını taşımaz; taşma, 44 px ve İngilizce. Son koşu (12 Ara): 59 denetimin hepsi geçti.
+
+Yeniden koşmak için: `DATABASE_URL=postgres://…/<boş yerel veritabanı> npm run build`, sonra
+`NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=… E2E_PORT=… npx tsx scripts/magaza-sayim-onay-e2e.ts`.

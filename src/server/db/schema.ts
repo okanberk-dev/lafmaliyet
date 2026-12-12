@@ -4078,6 +4078,37 @@ export const magazaStokOkutmalari = pgTable(
 );
 
 /**
+ * Sayıma okutma gönderen cihazın son teması (KP-48b; docs/MAGAZA-STOK.md › Bitiş ve onay ekranı): belge, cihaz ve kişi başına
+ * tek satır, her gönderimde güncellenir. Bitir geride kalan cihazı adıyla söyler: son gönderimin anı ve telefonun o gönderimden
+ * sonra kuyruğunda kalan okutma sayısı (`kuyrukta`; boş: bildirmedi, eski sayfa ya da kasa). Yeni istek ya da zamanlayıcı yok:
+ * telefon zaten gönderdiğinde bildirir, kuyruk boşalınca son gönderim 0 der. `kisi_id` 0 kasadan gelen olaylardır (kişi hesabı
+ * bağlanmaz); yabancı anahtar yok (kişi silinse de ad kalır). Yazan ve okuyan yalnız src/server/perakende/stok-belgesi.ts
+ */
+export const magazaStokCihazlari = pgTable(
+  "magaza_stok_cihazlari",
+  {
+    belgeId: integer("belge_id")
+      .notNull()
+      .references(() => magazaStokBelgeleri.id, { onDelete: "restrict" }),
+    /** Cihazın rastgele kimliği (`kasa:<kasa kimliği>` kasadan) */
+    cihaz: text("cihaz").notNull(),
+    /** Okutan hesap; kasadan gelen olaylarda 0 */
+    kisiId: integer("kisi_id").notNull(),
+    kisiAdi: text("kisi_adi"),
+    cihazAdi: text("cihaz_adi"),
+    /** Son gönderimin varış anı (panelin saati) */
+    sonTemas: timestamp("son_temas", { withTimezone: true }).notNull(),
+    /** Telefonun bu gönderimden sonra kuyruğunda kalan okutma; boş: bildirmedi */
+    kuyrukta: integer("kuyrukta"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.belgeId, t.cihaz, t.kisiId] }),
+    check("magaza_stok_cihazlari_kuyrukta_ck", sql`${t.kuyrukta} is null or ${t.kuyrukta} >= 0`),
+    check("magaza_stok_cihazlari_metin_ck", sql`length(${t.cihaz}) <= 80 and coalesce(length(${t.cihazAdi}), 0) <= 80 and coalesce(length(${t.kisiAdi}), 0) <= 80`),
+  ],
+);
+
+/**
  * Belge satırı (KP-46a): belge × ürün. Sayım bitince (ve geç gelen okutmayla yeniden) olaylardan toplanır: sayılan, ilk okutma
  * anı (t*) ve son okutma. Kasanın sonucu gelince beklenen, fark ve hareket gördü (KP-46b); sayılmayan ürün `sayilmadi` satırı
  * olarak (sayılan 0) gelir. Mal kabul ve çıkışta `sayilan` adettir (tamamlanınca toplanır). Ürün silinmez (`restrict`)

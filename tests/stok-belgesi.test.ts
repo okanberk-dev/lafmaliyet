@@ -284,9 +284,12 @@ function yolCoz(dosya: string, yol: string): string | null {
   return ham === null ? null : ham.replace(/\.(?:[cm]?[jt]sx?)$/, "").replace(/\/index$/, "");
 }
 
-/** Dosya stok belgesinin tablolarını adıyla anar ya da veri katmanını (ya da eylemlerini) içe aktarır */
+/**
+ * Dosya stok belgesinin tablolarını adıyla anar ya da veri katmanını (ya da eylemlerini) içe aktarır. Tablo adı tek tek sayılmaz:
+ * `magazaStok` ile başlayan her şema adı (belgeler, okutmalar, satırlar, cihazlar, özetler ve sonra eklenecek tablo) yakalanır
+ */
 function belgeyeDokunur(dosya: string, kaynak: string): boolean {
-  if (/magazaStok(Belgeleri|Okutmalari|BelgeSatirlari)|magaza_stok_/.test(kaynak)) return true;
+  if (/magazaStok[A-Z]\w*|magaza_stok_/.test(kaynak)) return true;
   return iceAktarmalar(kaynak).some((y) => {
     const c = yolCoz(dosya, y);
     // Veri katmanı, eylemleri ve kasa uçlarının veri katmanı ile denetimi (KP-46b)
@@ -305,6 +308,10 @@ test("sızıntı kapısının bulucusu: takma adlı, göreli ve dinamik içe akt
     ["src/server/data/x.ts", 'export * from "../actions/stok-belgesi/index";'],
     ["src/app/panel/x/page.tsx", 'import { stokBelgesiniGetir } from "@/server/actions/stok-belgesi";'],
     ["src/server/data/x.ts", "db.select().from(s.magazaStokOkutmalari)"],
+    // Bitir'in cihaz tablosu (KP-48b: kişi adı, cihaz adı, son temas, kuyruk) ve kasanın stok özeti
+    ["src/app/panel/sayim/x.ts", "getDb().select().from(s.magazaStokCihazlari)"],
+    ["src/server/data/x.ts", "db.select().from(schema.magazaStokOzetleri)"],
+    ["scripts/x.ts", "select * from magaza_stok_cihazlari"],
     ["scripts/x.ts", "select * from magaza_stok_belgeleri"],
   ];
   for (const [f, k] of evet) assert.equal(belgeyeDokunur(f, k), true, `${f}: ${k}`);
@@ -349,9 +356,17 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/app/panel/magaza/sayim/page.tsx",
     "src/app/panel/magaza/sayim/yeni/page.tsx",
     "src/app/panel/magaza/sayim/[id]/page.tsx",
+    // Bitiş ve onay (KP-48b): Bitir, onay paneli ve yetkilinin eylemleri sunucu eylemlerini çağırır; fark listesi veri
+    // katmanının türünü okur. Hepsi yalnız mağaza sayım sayfalarında (kapı kafe şubesinde belgeye inmez)
+    "src/components/magaza/fark-listesi.tsx",
+    "src/components/magaza/sayim-bitir.tsx",
+    "src/components/magaza/sayim-eylemleri.tsx",
+    "src/components/magaza/sayim-onay-paneli.tsx",
     // Mağaza sayımının tarayıcı denemesi (npm test'te değil; elle koşulur): kendi şubesinin deneme ürünlerini, belgelerini ve
     // stok özetini kendi yerel veritabanında yazar, okur ve siler (yalnız localhost; canlıya hiç bağlanmaz)
     "scripts/magaza-sayim-e2e.ts",
+    // Bitiş ve onayın tarayıcı denemesi (KP-48b; npm test'te değil): aynı kurallarla, kasanın imzalı uçlarını da çağırır
+    "scripts/magaza-sayim-onay-e2e.ts",
   ]);
   const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
@@ -387,7 +402,7 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
 });
 
 test("yedek: üç tablo tam yedeğe girer (kural yok); dışa aktarım ve muhasebe paketi tablo adı saymaz", () => {
-  for (const t of ["magaza_stok_belgeleri", "magaza_stok_okutmalari", "magaza_stok_belge_satirlari"]) assert.equal(TABLE_RULES[t], undefined, t);
+  for (const t of ["magaza_stok_belgeleri", "magaza_stok_okutmalari", "magaza_stok_belge_satirlari", "magaza_stok_cihazlari"]) assert.equal(TABLE_RULES[t], undefined, t);
   for (const f of ["src/app/api/export/route.ts", "src/server/muhasebe/paket.ts"]) assert.doesNotMatch(read(f), /magaza_stok|magazaStok/, f);
 });
 

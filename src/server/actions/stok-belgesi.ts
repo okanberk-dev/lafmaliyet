@@ -14,6 +14,7 @@ import {
   belgeyiIptalEt,
   belgeyiTamamla,
   okutmalariYaz,
+  sayimCihazlari,
   sayimiBitir,
   sayimiOnayla,
   saymayaDevam,
@@ -29,6 +30,8 @@ import { attempt } from "./util";
  */
 
 const zBelgeId = z.number({ message: "Belge seçin" }).int({ message: "Belge bulunamadı" }).min(1, { message: "Belge bulunamadı" }).max(2_147_483_647, { message: "Belge bulunamadı" });
+/** Ekranın bildiği belge sürümü (KP-48b): tutmazsa "Belge değişti, yeniden yükleyin". Verilmezse denetlenmez (eski çağıran) */
+const zSurum = z.number({ message: "Belge değişti, yeniden yükleyin" }).int({ message: "Belge değişti, yeniden yükleyin" }).min(0, { message: "Belge değişti, yeniden yükleyin" }).max(2_147_483_647, { message: "Belge değişti, yeniden yükleyin" }).nullish();
 const zSubeId = z.string({ message: "Şube seçin" }).min(1, { message: "Şube seçin" }).max(64, { message: "Şube bulunamadı" });
 
 /** Yeni sayım, mal kabul ya da stok çıkışı (şube istemciden; kişinin şubesiyle denetlenir) */
@@ -63,9 +66,9 @@ export async function stokAdetDuzelt(belgeId: number, girdi: unknown) {
 }
 
 /** Sayımı bitir: kasaya gider, fark kasada hesaplanır */
-export async function stokSayiminiBitir(belgeId: number) {
+export async function stokSayiminiBitir(belgeId: number, surum?: number | null) {
   const me = await requireCan("stok.say");
-  return attempt(() => sayimiBitir(me, zBelgeId.parse(belgeId), getDb()));
+  return attempt(() => sayimiBitir(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
 }
 
 /** Mal kabulü ya da stok çıkışını tamamla (çıkışı yalnız yetkili tamamlar; veri katmanı denetler) */
@@ -75,27 +78,27 @@ export async function stokBelgesiniTamamla(belgeId: number) {
 }
 
 /** Bitirilmiş sayımı yeniden okutmaya aç */
-export async function stokSaymayaDevam(belgeId: number) {
+export async function stokSaymayaDevam(belgeId: number, surum?: number | null) {
   const me = await requireCan("stok.onay");
-  return attempt(() => saymayaDevam(me, zBelgeId.parse(belgeId), getDb()));
+  return attempt(() => saymayaDevam(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
 }
 
 /** Sayımı onayla: sayılmayanlar kararı zorunlu ("degistirme" ya da "sifirla") */
-export async function stokSayiminiOnayla(belgeId: number, girdi: { sayilmayanlar?: unknown }) {
+export async function stokSayiminiOnayla(belgeId: number, girdi: { sayilmayanlar?: unknown; surum?: number | null }) {
   const me = await requireCan("stok.onay");
-  return attempt(() => sayimiOnayla(me, zBelgeId.parse(belgeId), { sayilmayanlar: girdi?.sayilmayanlar }, getDb()));
+  return attempt(() => sayimiOnayla(me, zBelgeId.parse(belgeId), { sayilmayanlar: girdi?.sayilmayanlar, surum: zSurum.parse(girdi?.surum) }, getDb()));
 }
 
 /** Onaydan önce iptal (nedeni zorunlu) */
-export async function stokBelgesiniIptalEt(belgeId: number, neden: string) {
+export async function stokBelgesiniIptalEt(belgeId: number, neden: string, surum?: number | null) {
   const me = await requireCan("stok.onay");
-  return attempt(() => belgeyiIptalEt(me, zBelgeId.parse(belgeId), neden, getDb()));
+  return attempt(() => belgeyiIptalEt(me, zBelgeId.parse(belgeId), neden, getDb(), zSurum.parse(surum)));
 }
 
 /** Onaylı ama kasada uygulanmamış belgeyi geri çek (nedeni zorunlu) */
-export async function stokBelgesiniGeriCek(belgeId: number, neden: string) {
+export async function stokBelgesiniGeriCek(belgeId: number, neden: string, surum?: number | null) {
   const me = await requireCan("stok.onay");
-  return attempt(() => belgeyiGeriCek(me, zBelgeId.parse(belgeId), neden, getDb()));
+  return attempt(() => belgeyiGeriCek(me, zBelgeId.parse(belgeId), neden, getDb(), zSurum.parse(surum)));
 }
 
 const zListe = z
@@ -117,4 +120,13 @@ export async function stokBelgeleriniListele(subeId: string, secenek: unknown = 
 export async function stokBelgesiniGetir(belgeId: number) {
   const me = await requireCan("stok.say");
   return attempt(() => belgeGetir(me, zBelgeId.parse(belgeId), getDb()));
+}
+
+/**
+ * Bitir'in onay penceresi (KP-48b): sayıma okutma gönderen cihazlar, kişi ve cihaz adı, son gönderim, telefonun bildirdiği
+ * bekleyen. Sayan da görür: beklenen ve fark yok (kör sayım)
+ */
+export async function stokSayimCihazlari(belgeId: number, subeId: string) {
+  const me = await requireCan("stok.say");
+  return attempt(() => sayimCihazlari(me, zBelgeId.parse(belgeId), zSubeId.parse(subeId), getDb()));
 }

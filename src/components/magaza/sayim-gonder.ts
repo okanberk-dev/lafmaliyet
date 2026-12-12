@@ -1,6 +1,7 @@
 "use client";
 
-import { hataKarari, kuyrukOku, partiyiReddet, siradakiParti, yanitiIsle } from "@/lib/perakende/sayim-kuyruk";
+import { cihazAdiOf } from "@/lib/perakende/sayim-onay";
+import { hataKarari, kuyrukOku, partidenSonraKalan, partiyiReddet, siradakiParti, yanitiIsle } from "@/lib/perakende/sayim-kuyruk";
 import { SAYIM_OLAY_UCU, SAYIM_SOZLESME_SURUMU, type SayimOlayYaniti } from "@/lib/perakende/sayim-ucu";
 
 import type { Depo } from "./sayim-depo";
@@ -32,7 +33,8 @@ export async function sayimIstegi(url: string, init?: RequestInit): Promise<Resp
 export async function kuyruguGonder(depo: Depo, k: { anahtar: string; kisi: number; belge: number; sube: string; cihaz: string }): Promise<boolean> {
   const oku = (ham: unknown) => kuyrukOku(ham, k.kisi, k.belge);
   for (let tur = 0; tur < 50; tur++) {
-    const parti = siradakiParti(oku(await depo.oku(k.anahtar)));
+    const kayit = oku(await depo.oku(k.anahtar));
+    const parti = siradakiParti(kayit);
     if (!parti) return true;
     const govde = {
       v: SAYIM_SOZLESME_SURUMU,
@@ -40,7 +42,8 @@ export async function kuyruguGonder(depo: Depo, k: { anahtar: string; kisi: numb
       belge: k.belge,
       kisi: k.kisi,
       cihaz: k.cihaz,
-      cihazAdi: null,
+      cihazAdi: cihazAdiOf(navigator.userAgent),
+      kuyrukta: partidenSonraKalan(kayit, parti),
       gonderim: new Date().toISOString(),
       ...(parti.tur === "okutma" ? { olaylar: parti.olaylar } : { duzeltme: parti.duzeltme }),
     };
