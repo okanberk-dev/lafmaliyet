@@ -1,0 +1,85 @@
+{
+ "day": {
+  "receivedAt": "2026-11-23T00:20:00.000Z",
+  "prefill": {
+   "source": "asilpos",
+   "values": {
+    "zNo": {
+     "value": "1",
+     "confidence": "high"
+    },
+    "receipts": {
+     "value": 10,
+     "confidence": "high"
+    },
+    "zTotal": {
+     "value": 3544,
+     "confidence": "high"
+    },
+    "cash": {
+     "value": 465,
+     "confidence": "high"
+    },
+    "card": {
+     "value": 1789,
+     "confidence": "high"
+    },
+    "mealCard": {
+     "value": 290,
+     "confidence": "high"
+    },
+    "online": {
+     "value": 0,
+     "confidence": "high"
+    },
+    "other": {
+     "value": 1000,
+     "confidence": "high"
+    },
+    "offRevenue": {
+     "value": 630,
+     "confidence": "high"
+    },
+    "discounts": {
+     "value": 36,
+     "confidence": "high"
+    },
+    "openingCash": {
+     "value": 1500,
+     "confidence": "high"
+    },
+    "cashIn": {
+     "value": 55,
+     "confidence": "high"
+    },
+    "cashOut": {
+     "value": 320,
+     "confidence": "high"
+    },
+    "countedCash": {
+     "value": 1690,
+     "confidence": "high"
+    },
+    "handedOver": {
+     "value": 0,
+     "confidence": "high"
+    }
+   },
+   "checks": [],
+   "missing": []
+  },
+  "till": {
+   "spent": 120,
+   "handed": 200
+  },
+  "cardExtra": 400,
+  "offDevice": {
+   "card": 1509,
+   "cash": 465,
+   "okcCard": 280
+  }
+ },
+ "beklenen": 1700,
+ "fark": -10,
+ "devir": 1690
+}
