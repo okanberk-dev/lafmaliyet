@@ -109,11 +109,12 @@ export function ayniBelgeNolar<T extends BelgeNoAdayi>(no: string | null | undef
 /**
  * Fişin listede ve belgede görünen durumu. Taslak mal kabul "okutuluyor"; taslak çıkış okutması varsa yetkiliye "onay
  * bekliyor" (personel hazırladı, Tamamla yetkilide), personele "hazırlanıyor" (yetkili tamamlayacak). Onaylandı "kasaya
- * gidiyor", uygulandı, iptal, geri çekildi
+ * gidiyor", uygulandı, iptal, geri çekildi. Kasa deneme kipinde uyguladıysa (`egitim`) "eğitimde uygulandı": gerçek stok
+ * değişmedi, deneme bitince kasanın defteri silinir (docs/MAGAZA-STOK-SOZLESME.md › Eğitim)
  */
-export type FisDurumu = "okutuluyor" | "onay_bekliyor" | "hazirlaniyor" | "kasaya_gidiyor" | "uygulandi" | "iptal" | "geri_cekildi";
+export type FisDurumu = "okutuluyor" | "onay_bekliyor" | "hazirlaniyor" | "kasaya_gidiyor" | "uygulandi" | "uygulandi_egitim" | "iptal" | "geri_cekildi";
 
-export function fisDurumu(tur: FisTuru, durum: BelgeDurumu, o: { yetkili: boolean; urun: number }): FisDurumu {
+export function fisDurumu(tur: FisTuru, durum: BelgeDurumu, o: { yetkili: boolean; urun: number; egitim?: boolean | null }): FisDurumu {
   switch (durum) {
     case "taslak":
       if (tur === "cikis" && o.urun > 0) return o.yetkili ? "onay_bekliyor" : "hazirlaniyor";
@@ -121,7 +122,7 @@ export function fisDurumu(tur: FisTuru, durum: BelgeDurumu, o: { yetkili: boolea
     case "onaylandi":
       return "kasaya_gidiyor";
     case "uygulandi":
-      return "uygulandi";
+      return o.egitim === true ? "uygulandi_egitim" : "uygulandi";
     case "iptal":
       return "iptal";
     case "geri_cekildi":
@@ -130,6 +131,20 @@ export function fisDurumu(tur: FisTuru, durum: BelgeDurumu, o: { yetkili: boolea
       // Fişin durumu değil (sayımınki): okutma durumuyla aynı görünür
       return "okutuluyor";
   }
+}
+
+/** Kasa uyguladı mı (gerçekte ya da eğitimde): geri çekilemez */
+export function fisUygulandi(d: FisDurumu): boolean {
+  return d === "uygulandi" || d === "uygulandi_egitim";
+}
+
+/**
+ * Tamamla penceresinde ek onay gerekir mi: başka telefon hâlâ okutuyor olabilir ya da bu telefonda gönderilmemiş okutma var.
+ * Mal kabul ve çıkış Tamamla ile kapanır; sonradan gelen okutma `belge_kapali` ile reddedilir, belgeye yazılmaz (sayımdan
+ * farklı: orada geç gelen okutma yazılır ve sayım yeniden kasaya gider)
+ */
+export function gecKalanOnayiGerekir(g: { geride: number; yerel: number }): boolean {
+  return g.geride > 0 || g.yerel > 0;
 }
 
 export type FisEylemi = "tamamla" | "iptal" | "geri_cek";

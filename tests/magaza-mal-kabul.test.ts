@@ -18,7 +18,7 @@ import { test } from "node:test";
 
 import { NAV_FOOTER, NAV_GROUPS, paletSayfalari, screenFeatureOn } from "../src/components/panel/nav";
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamSubeTipi } from "../src/lib/branch-features";
-import type { BranchRow } from "../src/lib/branches";
+import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
 import {
   ayniBelgeNolar,
   fisAcmaHatasi,
@@ -27,6 +27,8 @@ import {
   fisEylemleriOf,
   fisFormEksigi,
   fisTuruMu,
+  fisUygulandi,
+  gecKalanOnayiGerekir,
   tamamlamaEngeliMetni,
   tamamlamaEngelleri,
   tamamlamaOzeti,
@@ -34,9 +36,11 @@ import {
   type FisDurumu,
   type TamamlamaEngeli,
 } from "../src/lib/perakende/mal-kabul";
-import { fisMetinleri, fisSayfaBasligi } from "../src/lib/perakende/mal-kabul-metin";
+import { fisMetinleri, fisSayfaBasligi, kuyrukRedMetni } from "../src/lib/perakende/mal-kabul-metin";
 import { belgeYolu, fisYolu, MAGAZA_MAL_KABUL_YOLU, MAGAZA_STOK_CIKISI_YOLU, magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
-import { kuyrukEtiketle, kuyrukOku, telefondakiKuyruklar, kuyrukAnahtari } from "../src/lib/perakende/sayim-kuyruk";
+import { kuyrukEtiketle, kuyrukOku, reddedilenSatirlari, telefondakiKuyruklar, kuyrukAnahtari } from "../src/lib/perakende/sayim-kuyruk";
+import { onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
+import { redMetni } from "../src/lib/perakende/sayim-metin";
 import { BELGE_SATIR_EN_COK, belgeAcmaSemasi, belgeNoAnahtari, CIKIS_NEDENLERI, KAYNAK_TURLERI } from "../src/lib/perakende/stok-belgesi";
 import { ekranTipteAcik, OZELLIK_KATALOGU } from "../src/lib/sube-tipi";
 
@@ -128,7 +132,32 @@ test("durum: taslak mal kabul okutuluyor; personelin hazırladığı çıkış y
   ];
   for (const [d, beklenen] of tablo) for (const t of ["mal_kabul", "cikis"] as const) assert.equal(fisDurumu(t, d as never, { yetkili: true, urun: 1 }), beklenen, `${t} ${d}`);
   // Her durumun iki dilde adı ve cümlesi var
-  for (const dil of ["tr", "en"] as const) for (const [, d] of [...tablo, ["", "okutuluyor"], ["", "onay_bekliyor"], ["", "hazirlaniyor"]] as [string, FisDurumu][]) assert.ok(fisMetinleri(dil).durum[d] && fisMetinleri(dil).durumMetni[d], `${dil} ${d}`);
+  for (const dil of ["tr", "en"] as const)
+    for (const [, d] of [...tablo, ["", "okutuluyor"], ["", "onay_bekliyor"], ["", "hazirlaniyor"], ["", "uygulandi_egitim"]] as [string, FisDurumu][])
+      assert.ok(fisMetinleri(dil).durum[d] && fisMetinleri(dil).durumMetni[d], `${dil} ${d}`);
+});
+
+test("durum: kasa eğitimde uyguladıysa ayrı ('Eğitimde uygulandı'); gerçek stok güncellendi demez", () => {
+  for (const t of ["mal_kabul", "cikis"] as const) {
+    assert.equal(fisDurumu(t, "uygulandi", { yetkili: true, urun: 1, egitim: true }), "uygulandi_egitim", t);
+    assert.equal(fisDurumu(t, "uygulandi", { yetkili: false, urun: 1, egitim: false }), "uygulandi", t);
+    assert.equal(fisDurumu(t, "uygulandi", { yetkili: false, urun: 1, egitim: null }), "uygulandi", `${t}: eski kayıt (egitim yok) gerçek`);
+    // Eğitim yalnız uygulanmış belgede anlam taşır
+    assert.equal(fisDurumu(t, "onaylandi", { yetkili: true, urun: 1, egitim: true }), "kasaya_gidiyor", t);
+  }
+  assert.equal(fisUygulandi("uygulandi"), true);
+  assert.equal(fisUygulandi("uygulandi_egitim"), true, "eğitimde uygulanan da geri çekilemez");
+  assert.equal(fisUygulandi("kasaya_gidiyor"), false);
+  assert.equal(fisMetinleri("en").durum.uygulandi_egitim, "Applied in training");
+  assert.equal(fisMetinleri("tr").durum.uygulandi_egitim, "Eğitimde uygulandı");
+  for (const dil of ["tr", "en"] as const) {
+    const m = fisMetinleri(dil);
+    assert.notEqual(m.durumMetni.uygulandi_egitim, m.durumMetni.uygulandi, dil);
+    assert.doesNotMatch(m.durumMetni.uygulandi_egitim, /güncellendi|is updated/, dil);
+  }
+  // Belge ve liste eğitimi fisDurumu'na taşır; durum kartı eğitim notunu gösterir
+  for (const f of ["src/app/panel/magaza/_fis/belge.tsx", "src/app/panel/magaza/_fis/liste.tsx"]) assert.match(read(f), /fisDurumu\(tur, \w+\.durum, \{ yetkili, urun: \w+\.netUrun, egitim: \w+\.egitim \}\)/, f);
+  assert.match(read("src/app/panel/magaza/_fis/belge.tsx"), /d === "uygulandi_egitim" \? \([\s\S]*fm\.egitimNotu/);
 });
 
 test("eylem: mal kabulü sayan tamamlar, çıkışı yalnız yetkili; iptal ve geri çekme yetkilide; uygulanınca hiçbiri", () => {
@@ -219,6 +248,17 @@ test("metin: iki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; başlı
       const x = m.tur[t];
       for (const b of [x.baslik, x.yeni, x.ac, x.tamamlaBaslik, x.iptalBaslik, x.geriCekBaslik, x.belgeAdi(7), m.engelBaslik, m.urunler, m.bilinmeyenler, m.uygulanmayanlar, m.durumBaslik]) assert.doesNotMatch(b, /\.$/, b);
     }
+  // İptal düğmesi belgenin türüyle (sayımın "Cancel count"u değil)
+  assert.deepEqual([en.tur.mal_kabul.iptal, en.tur.cikis.iptal], ["Cancel receipt", "Cancel removal"]);
+  assert.deepEqual([tr.tur.mal_kabul.iptal, tr.tur.cikis.iptal], ["Mal kabulü iptal et", "Çıkışı iptal et"]);
+  for (const m of [tr, en]) for (const t of ["mal_kabul", "cikis"] as const) assert.doesNotMatch(m.tur[t].iptal, /count|sayım/i, t);
+  const eylemler = read("src/components/magaza/fis-eylemleri.tsx");
+  assert.doesNotMatch(eylemler, /om\.iptal\b/, "fişin iptal düğmesi sayımın metnini kullanmaz");
+  assert.equal((eylemler.match(/tm\.iptal\b/g) ?? []).length, 2, "satırdaki düğme ve penceredeki onay");
+  // Geç kalan okutma: fişte yazılmaz (sayımın "geç gelen yazılır" notu fişte yok)
+  assert.match(tr.gecKalanNotu, /yazılmaz/);
+  assert.match(en.gecKalanNotu, /won't be added/);
+  assert.match(onayMetinleri("en").geriKalanNotu, /late scans are recorded/, "sayımın notu aynı kalır");
   // Tamamla penceresi kasaya gittiğini ve geri çekilebildiğini söyler
   assert.match(tr.tur.mal_kabul.tamamlaAciklama, /Tamamlanan mal kabul kasaya gider; kasa uygulamadan önce yetkili geri çekebilir/);
   assert.equal(fisSayfaBasligi({ locale: "en" }, "mal_kabul", "liste"), "Goods receipt");
@@ -260,7 +300,8 @@ const tuzla: BranchRow = { id: "tuzla", name: "Tuzla", kind: "fiziksel", posSour
 const marina: BranchRow = { ...tuzla, id: "marina", name: "Marina", sortOrder: 1, features: ["siparis", "garson", "yemek_karti", "site"] };
 const nairobi: BranchRow = { ...tuzla, id: "nairobi", name: "Nairobi", sortOrder: 4, features: ["barkod", "varyant", "stok", "malkabul"], country: "KE", currency: "KES", businessType: "perakende", sector: "ev_yasam", locale: "en" };
 const stoksuz: BranchRow = { ...nairobi, id: "kisumu", name: "Kisumu", features: ["barkod"] };
-const SUBELER = [tuzla, marina, nairobi, stoksuz];
+const online: BranchRow = { ...tuzla, id: "online", name: "Online", kind: "online", sortOrder: 9, features: ["siparis"] };
+const SUBELER = [tuzla, marina, nairobi, stoksuz, online];
 
 function palet(scope: string, role: "admin" | "manager" | "staff") {
   const features = BRANCH_FEATURE_IDS.filter((f) => featureInScope(f, scope, SUBELER));
@@ -270,7 +311,7 @@ function palet(scope: string, role: "admin" | "manager" | "staff") {
 
 test("menü: mağaza ekranları paletin sonunda yalnız mağazada; kafe ve Tümü'nün paleti eskisi gibi", () => {
   for (const role of ["admin", "manager", "staff"] as const) {
-    for (const scope of ["tuzla", "marina", "all", "online", "kisumu"]) {
+    for (const scope of ["tuzla", "marina", ALL_BRANCHES, "online", "kisumu"]) {
       const features = BRANCH_FEATURE_IDS.filter((f) => featureInScope(f, scope, SUBELER));
       const tip = kapsamSubeTipi(scope, SUBELER);
       const eski = [...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER].filter((i) => i.roles.includes(role) && screenFeatureOn(i.href, features, tip)).map((i) => i.href);
@@ -279,6 +320,11 @@ test("menü: mağaza ekranları paletin sonunda yalnız mağazada; kafe ve Tüm�
     }
     assert.deepEqual(palet("nairobi", role).filter(magazaEkraniMi), ["/panel/magaza/sayim", MAGAZA_MAL_KABUL_YOLU, MAGAZA_STOK_CIKISI_YOLU], role);
   }
+  // Tümü gerçek değeriyle: stok ve mal kabul açık (Nairobi'den), tip yok; mağaza ekranı palete girmez
+  assert.equal(featureInScope("stok", ALL_BRANCHES, SUBELER), true);
+  assert.equal(featureInScope("malkabul", ALL_BRANCHES, SUBELER), true);
+  assert.equal(kapsamSubeTipi(ALL_BRANCHES, SUBELER), null);
+  assert.equal(featureInScope("siparis", "online", SUBELER), true, "online şube SUBELER'de");
   // Yardım'ın ve asistanın ekran listesi (NAV_GROUPS) mağaza ekranı taşımaz
   assert.deepEqual([...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER].map((i) => i.href).filter(magazaEkraniMi), []);
   assert.equal(fisYolu("mal_kabul"), "/panel/magaza/mal-kabul");
@@ -291,7 +337,7 @@ test("Zayi: perakendede kapalı, kafede ve Tümü'de açık; eylemleri aynı kap
   assert.equal(ekranTipteAcik("/panel/zayi", kapsamSubeTipi("nairobi", SUBELER)), false);
   assert.equal(ekranTipteAcik("/panel/zayi", { businessType: "perakende", country: "TR" }), false);
   assert.equal(ekranTipteAcik("/panel/zayi", kapsamSubeTipi("tuzla", SUBELER)), true);
-  assert.equal(ekranTipteAcik("/panel/zayi", kapsamSubeTipi("all", SUBELER)), true);
+  assert.equal(ekranTipteAcik("/panel/zayi", kapsamSubeTipi(ALL_BRANCHES, SUBELER)), true);
   assert.equal(ekranTipteAcik("/panel/zayi", null), true);
   for (const f of ["src/server/actions/waste.ts", "src/server/actions/waste-requests.ts"]) {
     const src = read(f);
@@ -308,6 +354,55 @@ test("katalog: Mal kabul özelliğinin açıklaması bugünkü ekranı söyler; 
 });
 
 // ---------------------------------------------------------------- Sayfalar
+
+test("kuyruk: kapanmış belgenin ekranı yazılmayan okutmaları nedeniyle gösterir; neden belgenin türüyle", () => {
+  const olay = (id: string, barkod: string) => ({ tur: "okutma" as const, olay: { id, barkod, adet: 1, geriAlinan: null, bolum: null, zaman: new Date().toISOString() }, eklendi: 1 });
+  const k = {
+    ...kuyrukOku(null, 5, 10),
+    reddedilen: [
+      { id: "a", kod: "belge_kapali", oge: olay("a", "6290000000017"), an: 1 },
+      {
+        id: "g",
+        kod: "belge_kapali",
+        oge: { tur: "duzeltme" as const, duzeltme: { olayId: "a", geriAlmaId: "g", yeniOlayId: null, yeniAdet: 0 } as never, eklendi: 2, yerel: { barkod: "6290000000024", eskiAdet: 1 } },
+        an: 2,
+      },
+    ],
+  };
+  assert.deepEqual(reddedilenSatirlari(k), [
+    { id: "a", barkod: "6290000000017", kod: "belge_kapali" },
+    { id: "g", barkod: "6290000000024", kod: "belge_kapali" },
+  ]);
+  assert.equal(kuyrukRedMetni("belge_kapali", "en", "mal_kabul"), fisMetinleri("en").tur.mal_kabul.belgeKapali);
+  assert.match(kuyrukRedMetni("belge_kapali", "en", "cikis"), /stock removal is closed/);
+  assert.equal(kuyrukRedMetni("belge_kapali", "en", "sayim"), redMetni("belge_kapali", "en"), "sayımın cümlesi aynı");
+  assert.equal(kuyrukRedMetni("gecersiz", "tr", "mal_kabul"), redMetni("gecersiz", "tr"));
+  // Kapanmış fişin ve sayımın ekranı kendi kuyruğunu `bu` ile verir (bağlantı aynı sayfaya dönmez, nedenler ve "Listeden kaldır")
+  assert.match(read("src/app/panel/magaza/_fis/belge.tsx"), /<TelefondakiKuyruklar [^>]*bu=\{belge\.id\}/);
+  assert.match(read("src/app/panel/magaza/sayim/[id]/page.tsx"), /<TelefondakiKuyruklar [^>]*bu=\{belge\.id\}/);
+  const kk = read("src/components/magaza/telefondaki-kuyruklar.tsx");
+  assert.match(kk, /buBelge \? null : buMagaza \?/, "bulunulan belgeye bağlantı yok");
+  assert.match(kk, /reddedilenleriTemizle/, "Listeden kaldır");
+});
+
+test("Tamamla: gönderilmemiş okutma varken fişte ek onay; sayımın 'yine de bitirebilirsiniz' notu fişte yok", () => {
+  assert.equal(gecKalanOnayiGerekir({ geride: 0, yerel: 0 }), false);
+  assert.equal(gecKalanOnayiGerekir({ geride: 1, yerel: 0 }), true);
+  assert.equal(gecKalanOnayiGerekir({ geride: 0, yerel: 2 }), true);
+  const src = read("src/components/magaza/fis-tamamla.tsx");
+  assert.match(src, /<OkutanCihazlar [^>]*geriKalanNotu=\{null\}/);
+  assert.match(src, /disabled=\{!veri \|\| engelli \|\| bekliyor \|\| \(gecKalan && !gecKalanBiliniyor\)\}/);
+  assert.match(src, /fm\.gecKalanNotu/);
+  // Sayımın Bitir'i eski notla (varsayılan)
+  assert.match(read("src/components/magaza/sayim-bitir.tsx"), /<OkutanCihazlar veri=\{veri\} kisiId=\{kisiId\} dil=\{dil\} \/>/);
+});
+
+test("sayfa: uzun belge numarası ve tedarikçi adı satır kırar (320 px'te taşmaz)", () => {
+  assert.match(read("src/app/panel/magaza/_fis/belge.tsx"), /description=\{<span className="\[overflow-wrap:anywhere\]">\{fisAltSatiri\(/);
+  assert.match(read("src/app/panel/magaza/_fis/liste.tsx"), /\[overflow-wrap:anywhere\]">\{fisAltSatiri\(/);
+  // Aynı numara uyarısı (belge ve form) Uyari'nın içinde: Uyari kırar
+  assert.match(read("src/components/magaza/sayim-bitir.tsx"), /<span className="min-w-0 \[overflow-wrap:anywhere\]">\{children\}<\/span>/);
+});
 
 test("sayfa: başlık şubenin dilinde; kutular okutma saymaz; ekranlar stok ve beklenen göstermez", () => {
   for (const [klasor, tur] of [

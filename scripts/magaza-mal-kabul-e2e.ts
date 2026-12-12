@@ -6,14 +6,17 @@
  * 1. Personel (320 px) mal kabul açar: tedarikçinin adı yazılmadan açılmaz; tedarikçi ve fatura numarasıyla açar.
  * 2. Klavye gibi okuyucu: aynı kod art arda okutulunca adet artar; bilinmeyen barkod ayrı işaretlenir ve Tamamla'yı neden
  *    durdurduğu yazılır (pencerede onay kapalı); "Undo last scan" ile geri alınır, engel kalkar.
- * 3. İkinci telefon (Kamau) aynı belgeyi okutur, gönderimin ortasında bağlantısı kopar: Tamamla penceresi onu adıyla uyarır
- *    (engellemez); personel tamamlar, belge "kasaya gidiyor".
+ * 3. İkinci telefon (Kamau) aynı belgeyi okutur, gönderimin ortasında bağlantısı kopar: Tamamla penceresi onu adıyla uyarır,
+ *    gönderilmemiş okutmanın yazılmayacağını söyler ve onay kutusu ister; personel tamamlar, belge "kasaya gidiyor". Kamau'nun
+ *    geç okutmaları reddedilir: kapanmış fişin ekranında nedeniyle görünür, "Clear list" ile telefondan kalkar.
  * 4. Kasa imzalı uçla listeyi çeker (mal kabul orada), "uygulandı" bildirir; belge "uygulandı", uygulanmayan satır nedeniyle,
  *    geri çekme yok.
  * 5. Aynı fatura numarasıyla ikinci mal kabul: uyarı, "Yine de aç".
  * 6. Stok çıkışı: personel hasarla açar ve okutur ama Tamamla'yı görmez ("yönetici ya da müdür tamamlar"); kayıpta not
- *    zorunlu. Müdür (1280 px) listede "Onay bekliyor" görür, tamamlar; kasa uygular.
- * 7. Geri çekme (onaylanmış mal kabul, hazır neden) ve listeden iptal (taslak çıkış).
+ *    zorunlu. Müdür (1280 px) listede "Onay bekliyor" görür, tamamlar; kasa deneme kipinde uygular: belge ve liste
+ *    "Applied in training".
+ * 7. Geri çekme (onaylanmış mal kabul, hazır neden) ve listeden iptal (taslak çıkış; düğme "Cancel removal"). Şemanın izin
+ *    verdiği en uzun boşluksuz belge numarası ve tedarikçi adı 320 px'te taşmaz, Tamamla tıklanır.
  * 8. Zayi perakende mağazada kapalı (kafenin "bu şubede kullanılmıyor" kartı, giriş formu yok), Tuzla'da açık.
  * 9. Düzen: 320 px ve 1280 px'te yatay taşma yok, dokunmatik hedefler en az 44 px; İngilizce şubede Türkçe harf yok.
  *
@@ -21,7 +24,8 @@
  *   DATABASE_URL=postgres://localhost/lm_malkabul_e2e npm run build        # göçler ve başlangıç verisi (yerel)
  *   E2E_DATABASE_URL=postgres://localhost/lm_malkabul_e2e npx tsx scripts/magaza-mal-kabul-e2e.ts
  *
- * Seçenekler (ortam): E2E_PORT (3919), E2E_EKRAN (ekran görüntülerinin klasörü; verilmezse alınmaz). Playwright panelin
+ * Seçenekler (ortam): E2E_PORT (3919), E2E_EKRAN (ekran görüntülerinin klasörü; verilmezse alınmaz; tam sayfa görüntü
+ * telefonun pointer: coarse öykünmesini düşürür, 44 px denetimi için görüntüsüz koşun). Playwright panelin
  * bağımlılığı değil: projede yoksa NODE_PATH'teki kurulum kullanılır. Saf kurallar tests/magaza-mal-kabul.test.ts, eylemler
  * ve uçlar tests/magaza-mal-kabul-db.test.ts.
  */
@@ -229,13 +233,14 @@ async function duzen(sayfa: Sayfa, ad: string, dokunmatik = true): Promise<void>
     );
   }
   const alan = pencere ? ["dialog[open]"] : ["[data-sayim-ekrani]", "[data-fis-belgesi]", "[data-fis-listesi]", "[data-fis-ac-formu]", "[data-fis-eylemleri-ekran]"];
-  const hedef = [...alan.flatMap((a) => [`${a} button`, `${a} a`, `${a} input:not([type=hidden]):not([type=radio])`, `${a} textarea`, `${a} label:has(input[type=radio])`]), ...(pencere ? [] : ["main [data-fis-yeni]"])].join(", ");
+  const hedef = [...alan.flatMap((a) => [`${a} button`, `${a} a`, `${a} input:not([type=hidden]):not([type=radio]):not([type=checkbox])`, `${a} textarea`, `${a} label:has(input[type=radio])`, `${a} label:has(input[type=checkbox])`]), ...(pencere ? [] : ["main [data-fis-yeni]"])].join(", ");
   for (const o of await sayfa.$$(hedef)) {
     if (!(await o.isVisible())) continue;
     const k = await o.boundingBox();
     if (k && k.width > 0 && (k.height < 43.5 || k.width < 43.5)) kucuk.push(`${await o.evaluate((e) => e.getAttribute("aria-label") ?? e.textContent?.trim().slice(0, 20) ?? e.tagName)} ${Math.round(k.width)}x${Math.round(k.height)}`);
   }
-  denetle(kucuk.length === 0, `${ad}: dokunmatik hedefler en az 44 px${kucuk.length ? ` (küçük: ${kucuk.join(", ")})` : ""}`);
+  const kaba = kucuk.length ? await sayfa.evaluate(() => `pointer:coarse=${matchMedia("(pointer: coarse)").matches}`) : "";
+  denetle(kucuk.length === 0, `${ad}: dokunmatik hedefler en az 44 px${kucuk.length ? ` (küçük: ${kucuk.join(", ")}; ${kaba})` : ""}`);
 }
 
 async function ingilizce(sayfa: Sayfa, ad: string): Promise<void> {
@@ -312,8 +317,8 @@ async function main() {
     const r = await kasa("/api/panel/pos/stok/belgeler", undefined, { sube: SUBE, kasa: KASA, v: "1" });
     return { durum: r.durum, belgeler: ((r.govde?.belgeler as { id: number; tur: string; surum: number }[] | undefined) ?? []).map((x) => ({ id: x.id, tur: x.tur, surum: x.surum })) };
   };
-  const uygula = (belge: number, surum: number, uygulanan: [number, number][], uygulanmayan: [number, string][] = []) =>
-    kasa("/api/panel/pos/stok/belge/uygulandi", { v: 1, sube: SUBE, kasa: KASA, anahtar: randomUUID(), belge, surum, egitim: false, an: new Date().toISOString(), uygulanan, uygulanmayan });
+  const uygula = (belge: number, surum: number, uygulanan: [number, number][], uygulanmayan: [number, string][] = [], egitim = false) =>
+    kasa("/api/panel/pos/stok/belge/uygulandi", { v: 1, sube: SUBE, kasa: KASA, anahtar: randomUUID(), belge, surum, egitim, an: new Date().toISOString(), uygulanan, uygulanmayan });
   const toplamlar = async (belge: number) =>
     new Map((await sql<{ urun_id: number; n: number }[]>`SELECT urun_id, sum(adet)::int AS n FROM magaza_stok_okutmalari WHERE belge_id = ${belge} AND urun_id IS NOT NULL GROUP BY urun_id`).map((x) => [x.urun_id, x.n]));
 
@@ -422,10 +427,17 @@ async function main() {
     denetle(/Kamau \(.+\) may still be scanning/.test(uyari), `Tamamla başka telefonun bekleyenini adıyla söyler ("${uyari.slice(0, 120)}")`);
     const aciklama = await metinOf(p.sayfa, "dialog[open]");
     denetle(/goes to the till\. A manager can withdraw it until the till applies it/.test(aciklama), "pencere kasaya gittiğini ve geri çekilebildiğini söyler");
-    denetle((await p.sayfa.evaluate(() => (document.querySelector("[data-tamamla-onay]") as HTMLButtonElement | null)?.disabled)) === false, "bekleyen uyarısı engellemez");
+    // Fişte geç gelen okutma yazılmaz: sayımın "yine de bitirebilirsiniz, geç gelen yazılır" notu yok; uyarı ve ek onay var
+    denetle(!/late scans are recorded/.test(aciklama), "pencere geç gelen okutmanın yazılacağını söylemez");
+    const gecKalan = await metinOf(p.sayfa, "[data-gec-kalan]");
+    denetle(/scans that haven't been sent yet won't be added to this document/.test(gecKalan), `gönderilmemiş okutmanın yazılmayacağı söylenir ("${gecKalan.slice(0, 120)}")`);
+    const onayDurumu = () => p.sayfa.evaluate(() => (document.querySelector("[data-tamamla-onay]") as HTMLButtonElement | null)?.disabled);
+    denetle((await onayDurumu()) === true, "geride okutan varken onay kutusu işaretlenmeden Tamamla kapalı");
     await duzen(p.sayfa, "Tamamla penceresi 320 px");
     await ingilizce(p.sayfa, "Tamamla penceresi");
     await ekran(p.sayfa, "mk-tamamla-320");
+    await p.sayfa.click("[data-gec-kalan-onay]");
+    denetle((await onayDurumu()) === false, "onay kutusundan sonra Tamamla açık (engellemez)");
     await p.sayfa.click("[data-tamamla-onay]");
     // Kasa bağlanmadığından pencere kasanın uyarısıyla kalabilir: kapatılır
     await bekle(async () => (await belgeOku(mk)).durum === "onaylandi", 20_000, "mal kabul tamamlandı");
@@ -439,6 +451,26 @@ async function main() {
     await duzen(p.sayfa, "Mal kabul (kasaya gidiyor) 320 px");
     await ingilizce(p.sayfa, "Mal kabul (kasaya gidiyor)");
     await k.sayfa.unroute(OLAY_UCU);
+
+    // Kamau'nun kuyruğu kapanmış belgeye gider: reddedilir; fişin ekranında nedeniyle, kaldırılabilir; bağlantı aynı sayfaya dönmez
+    console.log("3b. Kapanmış mal kabule geç gelen okutmalar");
+    await k.sayfa.evaluate(() => window.dispatchEvent(new Event("online")));
+    await bekle(async () => (await bekleyen(k.sayfa)) === 0, 20_000, "Kamau'nun kuyruğu gönderildi").catch(() => {});
+    await k.sayfa.goto(`${BASE}${MK_YOLU}/${mk}`, { waitUntil: "networkidle" });
+    await k.sayfa.waitForSelector("[data-fis-belgesi] [data-reddedilenler]", { timeout: 20_000 }).catch(() => {});
+    const red = await metinOf(k.sayfa, "[data-reddedilenler]");
+    denetle(/The goods receipt is closed/.test(red) && /Clear list/.test(red), `kapanmış fişte yazılmayan okutmalar nedeniyle ("${red.slice(0, 140)}")`);
+    const kendiBaglanti = await k.sayfa.evaluate((y) => [...document.querySelectorAll("[data-telefondaki-kuyruklar] a[href]")].some((a) => a.getAttribute("href") === y), `${MK_YOLU}/${mk}`);
+    denetle(!kendiBaglanti, "telefondaki kuyruk bulunulan belgeye bağlantı vermez");
+    await duzen(k.sayfa, "Kapanmış mal kabul, yazılmayan okutmalar 390 px");
+    await ingilizce(k.sayfa, "Kapanmış mal kabul, yazılmayan okutmalar");
+    await ekran(k.sayfa, "mk-reddedilen-390");
+    await k.sayfa.click("[data-listeden-kaldir]");
+    await bekle(async () => !(await varMi(k.sayfa, "[data-telefondaki-kuyruklar]")), 10_000, "liste temizlendi").catch(() => {});
+    denetle(!(await varMi(k.sayfa, "[data-telefondaki-kuyruklar]")), "Listeden kaldır: telefondaki uyarı kalktı");
+    await k.sayfa.goto(`${BASE}${MK_YOLU}`, { waitUntil: "networkidle" });
+    await new Promise((r) => setTimeout(r, 800));
+    denetle(!(await varMi(k.sayfa, "[data-telefondaki-kuyruklar]")), "listede de uyarı yok");
 
     // 4. Kasa listeyi çeker ve uygular
     console.log("4. Kasa (imzalı uç): liste ve uygulandı");
@@ -511,6 +543,9 @@ async function main() {
     await m.sayfa.click("[data-fis-eylemleri-ekran] [data-fis-tamamla]");
     await m.sayfa.waitForSelector("[data-tamamla-ozeti]", { timeout: 15_000 });
     await ingilizce(m.sayfa, "Stok çıkışı Tamamla penceresi");
+    // Personel son birkaç dakikada okuttu: "hâlâ okutuyor olabilir", ek onay kutusu
+    denetle(await varMi(m.sayfa, "[data-gec-kalan-onay]"), "müdürün penceresinde personelin yakın okutması için ek onay");
+    if (await varMi(m.sayfa, "[data-gec-kalan-onay]")) await m.sayfa.click("[data-gec-kalan-onay]");
     await m.sayfa.click("[data-tamamla-onay]");
     await bekle(async () => (await belgeOku(cikis)).durum === "onaylandi", 20_000, "çıkış tamamlandı");
     if (await varMi(m.sayfa, "[data-kasa-uyarisi-kapat]")) await m.sayfa.click("[data-kasa-uyarisi-kapat]");
@@ -518,10 +553,18 @@ async function main() {
     const l2 = await kasaListesi();
     const c2 = l2.belgeler.find((x) => x.id === cikis);
     denetle(c2?.tur === "cikis", "kasanın listesinde çıkış");
-    const u2 = await uygula(cikis, c2?.surum ?? 0, [[id(7), -2]]);
-    denetle(u2.durum === 200, `kasa çıkışı uyguladı (${u2.durum})`);
+    // Kasa deneme kipinde: panel "Applied in training" der, stoğun güncellendiğini söylemez
+    const u2 = await uygula(cikis, c2?.surum ?? 0, [[id(7), -2]], [], true);
+    denetle(u2.durum === 200, `kasa çıkışı eğitimde uyguladı (${u2.durum})`);
     await m.sayfa.reload({ waitUntil: "networkidle" });
     await m.sayfa.waitForSelector("[data-fis-belgesi][data-durum='uygulandi']");
+    const egitimKart = await metinOf(m.sayfa, "[data-durum-karti]");
+    denetle(/Applied in training/.test(egitimKart) && /real stock didn't change/.test(egitimKart) && !/stock is updated/.test(egitimKart), `eğitimde uygulandı ayrı ("${egitimKart.slice(0, 140)}")`);
+    denetle(/training mode/.test(await metinOf(m.sayfa, "[data-egitim-notu]")), "eğitim notu");
+    await m.sayfa.goto(`${BASE}${CIKIS_YOLU}`, { waitUntil: "networkidle" });
+    const egitimSatir = await metinOf(m.sayfa, `[data-fis-satiri="${cikis}"]`);
+    denetle(/Applied in training/.test(egitimSatir), `listede "Applied in training" ("${egitimSatir.slice(0, 80)}")`);
+    await m.sayfa.goto(`${BASE}${CIKIS_YOLU}/${cikis}`, { waitUntil: "networkidle" });
     await duzen(m.sayfa, "Stok çıkışı (uygulandı) 1280 px", false);
     await ingilizce(m.sayfa, "Stok çıkışı (uygulandı)");
     await ekran(m.sayfa, "cikis-uygulandi-1280");
@@ -566,8 +609,11 @@ async function main() {
     await duzen(mt.sayfa, "Stok çıkışı listesi 320 px");
     await ingilizce(mt.sayfa, "Stok çıkışı listesi (telefon)");
     await ekran(mt.sayfa, "cikis-liste-320");
+    const iptalDugmesi = await metinOf(mt.sayfa, `[data-fis-satiri="${cikis2}"] [data-eylem='iptal']`);
+    denetle(iptalDugmesi.trim() === "Cancel removal", `iptal düğmesi belgenin türüyle ("${iptalDugmesi.trim()}")`);
     await mt.sayfa.click(`[data-fis-satiri="${cikis2}"] [data-eylem='iptal']`);
     await mt.sayfa.waitForSelector("[data-neden]");
+    denetle((await metinOf(mt.sayfa, "[data-eylem-onay='iptal']")).trim() === "Cancel removal", "pencerenin onay düğmesi de \"Cancel removal\"");
     await mt.sayfa.getByRole("button", { name: "Opened by mistake" }).click();
     await mt.sayfa.click("[data-eylem-onay='iptal']");
     await mt.sayfa.waitForSelector(`[data-fis-satiri="${cikis2}"][data-durum="iptal"]`, { timeout: 20_000 });
@@ -582,6 +628,36 @@ async function main() {
     await m.sayfa.goto(`${BASE}${MK_YOLU}`, { waitUntil: "networkidle" });
     await duzen(m.sayfa, "Mal kabul listesi 1280 px", false);
     await ekran(m.sayfa, "mk-liste-1280");
+
+    // 7b. Şemanın izin verdiği en uzun boşluksuz belge numarası ve tedarikçi adı: 320 px'te taşmaz, Tamamla tıklanır
+    console.log("7b. Uzun belge numarası ve tedarikçi adı (320 px)");
+    const uzunNo = `INV${"9".repeat(57)}`;
+    const uzunAd = `Supplier${"X".repeat(112)}`;
+    for (const tekrar of [false, true]) {
+      await p.sayfa.goto(`${BASE}${MK_YOLU}/yeni`, { waitUntil: "networkidle" });
+      await p.sayfa.click("[data-fis-ac-formu] input[value='tedarikci']");
+      await p.sayfa.fill("[data-belge-no]", uzunNo);
+      await p.sayfa.fill("[data-tedarikci]", uzunAd);
+      await p.sayfa.click("[data-fis-ac]");
+      if (tekrar) {
+        await p.sayfa.waitForSelector("[data-ayni-belge-no]");
+        await duzen(p.sayfa, "Aynı uzun belge no uyarısı (form) 320 px");
+        await p.sayfa.click("[data-yine-de-ac]");
+      }
+      await p.sayfa.waitForURL(/\/panel\/magaza\/mal-kabul\/\d+$/, { timeout: 20_000 });
+    }
+    await p.sayfa.waitForSelector("[data-sayim-ekrani][data-sozluk='hazir']", { timeout: 30_000 });
+    await duzen(p.sayfa, "Uzun belge no ve tedarikçi, belge ve aynı numara uyarısı 320 px");
+    await ekran(p.sayfa, "mk-uzun-320");
+    await birak(p.sayfa);
+    await okut(p.sayfa, barkodOf(12));
+    await bekle(async () => (await bekleyen(p.sayfa)) === 0, 15_000, "uzun belgenin okutması").catch(() => {});
+    await p.sayfa.click("[data-fis-eylemleri-ekran] [data-fis-tamamla]", { timeout: 8_000 });
+    await p.sayfa.waitForSelector("[data-tamamla-ozeti]", { timeout: 15_000 });
+    await duzen(p.sayfa, "Uzun belgenin Tamamla penceresi 320 px");
+    await p.sayfa.keyboard.press("Escape");
+    await p.sayfa.goto(`${BASE}${MK_YOLU}`, { waitUntil: "networkidle" });
+    await duzen(p.sayfa, "Uzun değerli mal kabul listesi 320 px");
 
     // 8. Zayi: perakendede kapalı, Tuzla'da açık
     console.log("8. Zayi");

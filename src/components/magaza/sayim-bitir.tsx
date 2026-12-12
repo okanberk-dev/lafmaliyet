@@ -162,8 +162,11 @@ export function SayimBitir({
  * Okutan cihazlar (Bitir'in ve Tamamla'nın penceresi; KP-48b, KP-49): başka telefonda bekleyen ya da son birkaç dakikada okutma
  * varsa "<kişi> (<cihaz>) hâlâ okutuyor olabilir", bu telefonda gönderilmemiş okutma, kasanın stok desteği ve cihaz listesi
  * (kişi, cihaz adı, okutma sayısı, son gönderim, kuyruk). Beklenen ve fark yok (kör sayım)
+ *
+ * `geriKalanNotu`: geride kalanın altındaki not. Sayımda "yine de bitirebilirsiniz: geç gelen yazılır" (varsayılan); mal kabul
+ * ve çıkışta `null` (Tamamla ile kapanan belgeye geç okutma yazılmaz; pencere kendi uyarısını ve ek onayını gösterir)
  */
-export function OkutanCihazlar({ veri, kisiId, dil }: { veri: CihazVerisi; kisiId: number; dil: SubeDili }) {
+export function OkutanCihazlar({ veri, kisiId, dil, geriKalanNotu }: { veri: CihazVerisi; kisiId: number; dil: SubeDili; geriKalanNotu?: string | null }) {
   const om = onayMetinleri(dil);
   const yerel = dil === "en" ? "en-GB" : "tr-TR";
   const geride = geridekiCihazlar(veri.cihazlar, { cihaz: veri.buCihaz, kisiId, simdi: veri.simdi });
@@ -180,7 +183,7 @@ export function OkutanCihazlar({ veri, kisiId, dil }: { veri: CihazVerisi; kisiI
                 </span>
               </p>
             ))}
-            <p className="text-ink-mute">{om.geriKalanNotu}</p>
+            {geriKalanNotu === null ? null : <p className="text-ink-mute">{geriKalanNotu ?? om.geriKalanNotu}</p>}
           </div>
         ) : null}
         {veri.yerel > 0 ? <Uyari ton="warn">{om.yerelBekleyen(veri.yerel)}</Uyari> : null}
@@ -239,7 +242,7 @@ export function Uyari({ ton, alert, children }: { ton: "warn" | "bad"; alert?: b
   return (
     <p role={alert ? "alert" : "status"} className={cn("flex items-start gap-2 rounded-2xl px-4 py-3 text-sm text-ink", ton === "warn" ? "bg-warn-soft" : "bg-bad-soft")}>
       <AlertTriangle size={16} className={cn("mt-0.5 shrink-0", ton === "bad" && "text-bad")} aria-hidden="true" />
-      <span>{children}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
     </p>
   );
 }

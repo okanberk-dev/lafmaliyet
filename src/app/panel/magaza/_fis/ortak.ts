@@ -11,6 +11,7 @@ export const DURUM_TONU: Record<FisDurumu, Tone> = {
   hazirlaniyor: "gray",
   kasaya_gidiyor: "blue",
   uygulandi: "green",
+  uygulandi_egitim: "amber",
   iptal: "gray",
   geri_cekildi: "gray",
 };

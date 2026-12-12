@@ -81,7 +81,7 @@ export function FisEylemleri({ tur, belgeId, surum, durum, dil, yer = "ekran" }:
         {eylemler.includes("iptal") ? (
           <Button variant="ghost" size={boy} className="text-bad" onClick={() => ac("iptal")} data-eylem="iptal">
             <Ban size={16} aria-hidden="true" />
-            {om.iptal}
+            {tm.iptal}
           </Button>
         ) : null}
       </div>
@@ -104,7 +104,7 @@ export function FisEylemleri({ tur, belgeId, surum, durum, dil, yer = "ekran" }:
             ) : (
               <Button variant="danger" size="lg" onClick={yap} disabled={bekliyor} data-eylem-onay={acik ?? ""}>
                 {bekliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : null}
-                {acik === "iptal" ? om.iptal : om.geriCek}
+                {acik === "iptal" ? tm.iptal : om.geriCek}
               </Button>
             )}
           </>

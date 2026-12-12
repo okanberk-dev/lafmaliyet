@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import type { Okutma } from "@/lib/barkod/okutma";
-import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
+import { fisMetinleri, kuyrukRedMetni } from "@/lib/perakende/mal-kabul-metin";
 import { cihazAdiOf } from "@/lib/perakende/sayim-onay";
 import { redMetni, sayimMetinleri, type SayimMetinleri } from "@/lib/perakende/sayim-metin";
 import {
@@ -690,7 +690,7 @@ export function SayimEkrani({
               return (
                 <li key={r.id} className="flex flex-wrap gap-x-2 break-all">
                   <span className="font-medium text-ink">{sozluk?.bul(barkod)?.ad ?? barkod}</span>
-                  <span className="text-ink-mute">{redMetni(r.kod, dil)}</span>
+                  <span className="text-ink-mute">{kuyrukRedMetni(r.kod, dil, tur)}</span>
                 </li>
               );
             })}
@@ -720,7 +720,7 @@ export function SayimEkrani({
                         {x.durum === "bekliyor" ? <Badge tone="gray">{m.bekliyor}</Badge> : null}
                         {bilinmeyen ? <Badge tone="amber">{m.bilinmeyen}</Badge> : null}
                         {fis && u?.arsiv ? <Badge tone="amber">{fm.arsivde}</Badge> : null}
-                        {x.durum === "reddedildi" ? <Badge tone="red">{redMetni(x.kod, dil)}</Badge> : null}
+                        {x.durum === "reddedildi" ? <Badge tone="red">{kuyrukRedMetni(x.kod, dil, tur)}</Badge> : null}
                         {x.geriAlindi ? <Badge tone="gray">{m.geriAlindi}</Badge> : null}
                         {!x.geriAlindi && x.durum !== "reddedildi" ? <span className="text-xs text-ink-mute tabular-nums">{m.toplam(toplamOf(x.barkod))}</span> : null}
                       </div>
