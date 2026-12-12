@@ -21,7 +21,13 @@ const OKUYUCU_KLASORLERI = ["src/lib/barkod", "src/components/barkod"];
  * Okuyucu modüllerini içe aktarabilecek dosyalar (kökten, eğik çizgiyle). Mağaza sayımının kapısı (okuyucuEtkin) ve
  * ekranı (KP-48a); KP-49 kendi sayfalarını ekler
  */
-const IZIN_LISTESI: readonly string[] = ["src/app/panel/magaza/sayim/kapi.tsx", "src/components/magaza/sayim-ekrani.tsx"];
+const IZIN_LISTESI: readonly string[] = [
+  "src/app/panel/magaza/sayim/kapi.tsx",
+  "src/components/magaza/sayim-ekrani.tsx",
+  // Ürünler'in arama kutusu ve Ürün bul (KP-23): yalnız mağazanın ürün ekranları (kafede menüde yok, sayfa boş durum çizer)
+  "src/components/magaza/urun-arama.tsx",
+  "src/components/magaza/urun-bul-ekrani.tsx",
+];
 
 function dosyalar(dir: string): string[] {
   return readdirSync(dir).flatMap((ad) => {

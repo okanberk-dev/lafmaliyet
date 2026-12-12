@@ -274,6 +274,12 @@ export const MANAGER_EXTRA_PATHS = ["/panel/onaylar", "/panel/raporlar/iscilik"]
  */
 export const MAGAZA_PATHS = ["/panel/magaza"] as const;
 
+/**
+ * Mağazanın Ürünler ekranı (KP-23; katalog.yonet): yönetici ve müdür; personel Ürün bul'u açar, Ürünler'i açmaz (proxy kendi
+ * ana ekranına götürür, sayfa da `requireCan("katalog.yonet")` ister)
+ */
+export const MAGAZA_YONETIM_PATHS = ["/panel/magaza/urunler"] as const;
+
 /** Personel yolunun altında müdüre de kapalı olanlar (ADMIN_ONLY_PATHS'ten Teslim defteri müdüre açık) */
 export const MANAGER_CLOSED_PATHS = ["/panel/karaoke/doluluk", "/panel/kontrol/duzenle"] as const;
 
@@ -282,7 +288,7 @@ export const MANAGER_CLOSED_PATHS = ["/panel/karaoke/doluluk", "/panel/kontrol/d
  * (muhasebeci) hiçbir panel adresini açamaz
  */
 const ROLE_PATHS: Record<Exclude<Role, "admin">, { open: readonly string[]; closed: readonly string[] }> = {
-  staff: { open: [...STAFF_PATHS, ...MAGAZA_PATHS], closed: ADMIN_ONLY_PATHS },
+  staff: { open: [...STAFF_PATHS, ...MAGAZA_PATHS], closed: [...ADMIN_ONLY_PATHS, ...MAGAZA_YONETIM_PATHS] },
   manager: { open: [...STAFF_PATHS, ...MANAGER_EXTRA_PATHS, ...MAGAZA_PATHS], closed: MANAGER_CLOSED_PATHS },
   accountant: { open: [], closed: [] },
 };

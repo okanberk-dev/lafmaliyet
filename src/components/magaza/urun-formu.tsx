@@ -1,0 +1,334 @@
+"use client";
+
+import { Check, ChevronDown, Loader2, Plus, RotateCw, Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useId, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Field, Input, Select } from "@/components/ui/form";
+import { barkodBicimi, barkodYaz, NITELIK_EN_COK, SATIS_BIRIMLERI, type UrunNiteligi } from "@/lib/perakende/katalog";
+import { urunYolu } from "@/lib/perakende/magaza-ekranlari";
+import { birimAdi, fiyatAlani, fiyatOku, hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
+import type { SubeDili } from "@/lib/sube-tipi";
+import { magazaUrunuKaydet } from "@/server/actions/magaza-urun";
+import type { PerakendeUrunu } from "@/server/perakende/katalog";
+
+import { Uyari } from "./sayim-bitir";
+
+/*
+ * Ürünün formu (KP-23): yeni ürün ve düzenleme. Bütün katalog alanları; KRA alanları katlanır bölümde ("Vergi dairesi (KRA)
+ * alanları"), nitelikler satır satır eklenir ve çıkarılır, kategori yolu öneri listesiyle (şubenin kategorileri). Barkodun
+ * sağlama hanesi tutmazsa uyarı gösterilir, kayıt engellenmez. Alış maliyeti alanı YALNIZ yöneticinin formunda çizilir ve
+ * gönderilir (müdürün sayfasına, yanıtına ve HTML'ine maliyet hiç girmez). Düzenleme formu ürünün açıldığı sürümü (rev)
+ * taşır: arada başka biri yazdıysa "Ürün siz düzenlerken değişti: yeniden yükleyin". Kurallar sunucuda; ret şubenin dilinde
+ */
+
+export interface UrunFormuProps {
+  subeId: string;
+  dil: SubeDili;
+  currency: string;
+  kesir: number;
+  /** Yöneticinin formu: alış maliyeti alanı var */
+  maliyet: boolean;
+  /** Düzenlenen ürün (yöneticide alisMaliyeti ile); yoksa yeni ürün */
+  urun?: PerakendeUrunu | null;
+  /** Yeni ürünün ön değerleri (Ürün bul'un "Ürün ekle"si barkodu getirir) */
+  on?: { barkod?: string | null };
+  kategoriOnerileri: string[];
+  vergi: { kodlar: string[]; varsayilan: string } | null;
+}
+
+type Nitelik = UrunNiteligi & { k: number };
+
+let sayac = 0;
+const yeniSatir = (n: UrunNiteligi = { name: "", value: "" }): Nitelik => ({ ...n, k: ++sayac });
+
+export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kategoriOnerileri, vergi }: UrunFormuProps) {
+  const m = urunMetinleri(dil);
+  const router = useRouter();
+  const kimlik = useId();
+  const [ad, setAd] = useState(urun?.ad ?? "");
+  const [barkod, setBarkod] = useState(urun?.barkod ?? on?.barkod ?? "");
+  const [sku, setSku] = useState(urun?.sku ?? "");
+  const [grup, setGrup] = useState(urun?.grupKodu ?? "");
+  const [nitelikler, setNitelikler] = useState<Nitelik[]>(() => (urun?.nitelikler ?? []).map((n) => yeniSatir(n)));
+  const [kategori, setKategori] = useState(urun?.kategoriYolu ?? "");
+  const [birim, setBirim] = useState(urun?.satisBirimi ?? "adet");
+  const [fiyat, setFiyat] = useState(fiyatAlani(urun?.fiyat, kesir));
+  const [liste, setListe] = useState(fiyatAlani(urun?.listeFiyati, kesir));
+  const [alis, setAlis] = useState(maliyet ? fiyatAlani(urun?.alisMaliyeti, kesir) : "");
+  const [aktif, setAktif] = useState(urun?.aktif ?? true);
+  const [vergiKodu, setVergiKodu] = useState(urun?.vergiKodu ?? "");
+  const [mense, setMense] = useState(urun?.menseUlke ?? "");
+  const [ambalaj, setAmbalaj] = useState(urun?.ambalajBirimi ?? "");
+  const [miktar, setMiktar] = useState(urun?.miktarBirimi ?? "");
+  const [sinif, setSinif] = useState(urun?.siniflandirmaKodu ?? "");
+  const [rev, setRev] = useState(urun?.rev ?? null);
+  const [hata, setHata] = useState<{ metin: string; degisti?: boolean } | null>(null);
+  const [kaydedildi, setKaydedildi] = useState(false);
+  const [bekliyor, setBekliyor] = useState(false);
+
+  const kraDolu = !!(vergiKodu || mense || ambalaj || miktar || sinif);
+  const barkodNorm = barkodYaz(barkod);
+  const saglamaTutmuyor = !!barkodNorm && barkodBicimi(barkodNorm).saglama === false;
+  const id = (ad: string) => `${kimlik}-${ad}`;
+  const degisti = () => setKaydedildi(false);
+
+  const tutarAlani = (metin: string, alan: string): number | null | { hata: string } => {
+    const v = fiyatOku(metin, kesir);
+    if (v != null && Number.isNaN(v)) return { hata: m.tutarHatasi(alan, currency, kesir) };
+    return v;
+  };
+
+  const kaydet = async () => {
+    setHata(null);
+    setKaydedildi(false);
+    const f = tutarAlani(fiyat, m.fiyat);
+    const l = tutarAlani(liste, m.listeFiyati);
+    const a = maliyet ? tutarAlani(alis, m.alisMaliyeti) : null;
+    for (const x of [f, l, a]) if (x && typeof x === "object") return setHata({ metin: x.hata });
+    if (!ad.trim() || f == null) return setHata({ metin: m.zorunlu });
+    const alanlar: Record<string, unknown> = {
+      ad,
+      barkod: barkod.trim() || null,
+      sku: sku.trim() || null,
+      grupKodu: grup.trim() || null,
+      nitelikler: nitelikler.filter((n) => n.name.trim() || n.value.trim()).map((n) => ({ name: n.name, value: n.value })),
+      kategoriYolu: kategori.trim() || null,
+      satisBirimi: birim,
+      fiyat: f,
+      listeFiyati: l,
+      aktif,
+      vergiKodu: vergiKodu.trim() || null,
+      menseUlke: mense.trim() || null,
+      ambalajBirimi: ambalaj.trim() || null,
+      miktarBirimi: miktar.trim() || null,
+      siniflandirmaKodu: sinif.trim() || null,
+    };
+    // Alış maliyeti yalnız yöneticinin formundan gider (müdürün isteğinde anahtar yok)
+    if (maliyet) alanlar.alisMaliyeti = a;
+    setBekliyor(true);
+    try {
+      const r = await magazaUrunuKaydet(subeId, { id: urun?.id ?? null, rev, alanlar });
+      if (!r.ok) {
+        setHata({ metin: r.kod === "degisti" ? m.degisti : hataMetni(r.metin, dil), degisti: r.kod === "degisti" });
+        return;
+      }
+      if (!urun) {
+        router.push(urunYolu(r.id));
+        return;
+      }
+      setRev(r.rev);
+      setKaydedildi(true);
+      router.refresh();
+    } catch {
+      setHata({ metin: m.hataGenel });
+    } finally {
+      setBekliyor(false);
+    }
+  };
+
+  return (
+    <form
+      className="flex flex-col gap-5"
+      lang={dil}
+      data-urun-formu={urun ? "duzenle" : "yeni"}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void kaydet();
+      }}
+      onChange={degisti}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={m.ad} htmlFor={id("ad")} className="sm:col-span-2">
+          <Input id={id("ad")} name="ad" value={ad} maxLength={200} required autoComplete="off" onChange={(e) => setAd(e.target.value)} data-alan="ad" />
+        </Field>
+        <Field label={m.barkod} htmlFor={id("barkod")}>
+          <Input
+            id={id("barkod")}
+            name="barkod"
+            value={barkod}
+            inputMode="numeric"
+            autoComplete="off"
+            data-warn={saglamaTutmuyor ? "true" : undefined}
+            aria-describedby={saglamaTutmuyor ? id("barkod-uyari") : undefined}
+            onChange={(e) => setBarkod(e.target.value)}
+            data-alan="barkod"
+          />
+          {saglamaTutmuyor ? (
+            <p id={id("barkod-uyari")} className="text-xs text-warn" data-barkod-uyarisi="">
+              {m.barkodSaglama(barkodNorm!)}
+            </p>
+          ) : null}
+        </Field>
+        <Field label={m.sku} htmlFor={id("sku")}>
+          <Input id={id("sku")} name="sku" value={sku} autoComplete="off" onChange={(e) => setSku(e.target.value)} data-alan="sku" />
+        </Field>
+        <Field label={m.grupKodu} htmlFor={id("grup")} hint={m.grupIpucu}>
+          <Input id={id("grup")} name="grupKodu" value={grup} autoComplete="off" onChange={(e) => setGrup(e.target.value)} data-alan="grupKodu" />
+        </Field>
+        <Field label={m.kategoriYolu} htmlFor={id("kategori")} hint={m.kategoriIpucu}>
+          <Input id={id("kategori")} name="kategoriYolu" value={kategori} list={id("kategoriler")} autoComplete="off" onChange={(e) => setKategori(e.target.value)} data-alan="kategoriYolu" />
+          <datalist id={id("kategoriler")}>
+            {kategoriOnerileri.map((k) => (
+              <option key={k} value={k} />
+            ))}
+          </datalist>
+        </Field>
+      </div>
+
+      <fieldset className="flex flex-col gap-2" data-nitelikler-alani="">
+        <legend className="text-[13px] font-medium text-ink-soft">{m.nitelikler}</legend>
+        <p className="text-xs text-ink-mute">{m.nitelikIpucu}</p>
+        {nitelikler.map((n, i) => (
+          <div key={n.k} className="flex items-end gap-2" data-nitelik-satiri={i}>
+            <label className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="text-xs text-ink-mute">{m.nitelikAdi}</span>
+              <Input
+                value={n.name}
+                maxLength={30}
+                autoComplete="off"
+                placeholder={dil === "en" ? "Colour" : "Renk"}
+                onChange={(e) => setNitelikler((l) => l.map((x) => (x.k === n.k ? { ...x, name: e.target.value } : x)))}
+                data-nitelik-adi={i}
+              />
+            </label>
+            <label className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="text-xs text-ink-mute">{m.nitelikDegeri}</span>
+              <Input
+                value={n.value}
+                maxLength={60}
+                autoComplete="off"
+                onChange={(e) => setNitelikler((l) => l.map((x) => (x.k === n.k ? { ...x, value: e.target.value } : x)))}
+                data-nitelik-degeri={i}
+              />
+            </label>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="shrink-0"
+              aria-label={m.nitelikKaldir(i + 1)}
+              onClick={() => {
+                setNitelikler((l) => l.filter((x) => x.k !== n.k));
+                degisti();
+              }}
+              data-nitelik-kaldir={i}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+            </Button>
+          </div>
+        ))}
+        {nitelikler.length < NITELIK_EN_COK ? (
+          <div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              onClick={() => {
+                setNitelikler((l) => [...l, yeniSatir()]);
+                degisti();
+              }}
+              data-nitelik-ekle=""
+            >
+              <Plus size={16} aria-hidden="true" />
+              {m.nitelikEkle}
+            </Button>
+          </div>
+        ) : null}
+      </fieldset>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={`${m.fiyat} (${currency})`} htmlFor={id("fiyat")}>
+          <Input id={id("fiyat")} name="fiyat" value={fiyat} inputMode="decimal" required autoComplete="off" onChange={(e) => setFiyat(e.target.value)} className="tabular" data-alan="fiyat" />
+        </Field>
+        <Field label={`${m.listeFiyati} (${currency})`} htmlFor={id("liste")} hint={m.listeIpucu}>
+          <Input id={id("liste")} name="listeFiyati" value={liste} inputMode="decimal" autoComplete="off" onChange={(e) => setListe(e.target.value)} className="tabular" data-alan="listeFiyati" />
+        </Field>
+        {maliyet ? (
+          <Field label={`${m.alisMaliyeti} (${currency})`} htmlFor={id("alis")} hint={m.maliyetIpucu}>
+            <Input id={id("alis")} name="alisMaliyeti" value={alis} inputMode="decimal" autoComplete="off" onChange={(e) => setAlis(e.target.value)} className="tabular" data-alan="alisMaliyeti" />
+          </Field>
+        ) : null}
+        <Field label={m.satisBirimi} htmlFor={id("birim")}>
+          <Select id={id("birim")} name="satisBirimi" value={birim} onChange={(e) => setBirim(e.target.value)} data-alan="satisBirimi">
+            {SATIS_BIRIMLERI.map((b) => (
+              <option key={b} value={b}>
+                {birimAdi(b, dil)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 self-end sm:col-span-2">
+          <input type="checkbox" className="size-5 cursor-pointer accent-accent" checked={aktif} onChange={(e) => setAktif(e.target.checked)} data-alan="aktif" />
+          <span className="flex flex-col">
+            <span className="text-sm font-medium text-ink">{m.satista}</span>
+            <span className="text-xs text-ink-mute">{m.satistaIpucu}</span>
+          </span>
+        </label>
+      </div>
+
+      <details className="group rounded-2xl ring-1 ring-line" open={kraDolu || undefined} data-kra="">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-2 text-sm font-medium text-ink hover:bg-sunken">
+          <span className="flex flex-col">
+            <span>{m.kra}</span>
+            <span className="text-xs font-normal text-ink-mute">{m.kraIpucu}</span>
+          </span>
+          <ChevronDown size={18} className="shrink-0 text-ink-mute transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="grid gap-4 px-4 pt-2 pb-4 sm:grid-cols-2">
+          <Field label={m.vergiKodu} htmlFor={id("vergi")}>
+            {vergi ? (
+              <Select id={id("vergi")} name="vergiKodu" value={vergiKodu} onChange={(e) => setVergiKodu(e.target.value)} data-alan="vergiKodu">
+                <option value="">{m.vergiVarsayilan(vergi.varsayilan)}</option>
+                {vergi.kodlar.map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <Input id={id("vergi")} name="vergiKodu" value={vergiKodu} autoComplete="off" onChange={(e) => setVergiKodu(e.target.value)} data-alan="vergiKodu" />
+            )}
+          </Field>
+          <Field label={m.menseUlke} htmlFor={id("mense")}>
+            <Input id={id("mense")} name="menseUlke" value={mense} maxLength={2} autoComplete="off" placeholder="KE" onChange={(e) => setMense(e.target.value)} data-alan="menseUlke" />
+          </Field>
+          <Field label={m.ambalajBirimi} htmlFor={id("ambalaj")}>
+            <Input id={id("ambalaj")} name="ambalajBirimi" value={ambalaj} maxLength={5} autoComplete="off" onChange={(e) => setAmbalaj(e.target.value)} data-alan="ambalajBirimi" />
+          </Field>
+          <Field label={m.miktarBirimi} htmlFor={id("miktar")}>
+            <Input id={id("miktar")} name="miktarBirimi" value={miktar} maxLength={5} autoComplete="off" onChange={(e) => setMiktar(e.target.value)} data-alan="miktarBirimi" />
+          </Field>
+          <Field label={m.siniflandirmaKodu} htmlFor={id("sinif")} className="sm:col-span-2">
+            <Input id={id("sinif")} name="siniflandirmaKodu" value={sinif} maxLength={20} autoComplete="off" onChange={(e) => setSinif(e.target.value)} data-alan="siniflandirmaKodu" />
+          </Field>
+        </div>
+      </details>
+
+      {hata ? (
+        <Uyari ton="bad" alert>
+          {hata.metin}
+        </Uyari>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        {hata?.degisti ? (
+          <Button type="button" variant="primary" size="lg" onClick={() => window.location.reload()} data-yeniden-yukle="">
+            <RotateCw size={16} aria-hidden="true" />
+            {dil === "en" ? "Reload" : "Yeniden yükle"}
+          </Button>
+        ) : (
+          <Button type="submit" variant="primary" size="lg" disabled={bekliyor} data-urun-kaydet="">
+            {bekliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}
+            {bekliyor ? m.kaydediliyor : m.kaydet}
+          </Button>
+        )}
+        {kaydedildi ? (
+          <span className="text-sm text-good" role="status" data-kaydedildi="">
+            {m.kaydedildi}
+          </span>
+        ) : null}
+      </div>
+    </form>
+  );
+}

@@ -277,7 +277,9 @@ test("menü: mağaza ekranları paletin sonunda yalnız mağazada; kafe ve Tüm�
       assert.deepEqual(palet(scope, role), eski, `${scope} ${role}: palet değişmez`);
       assert.equal(palet(scope, role).some(magazaEkraniMi), false, `${scope} ${role}`);
     }
-    assert.deepEqual(palet("nairobi", role).filter(magazaEkraniMi), ["/panel/magaza/sayim", MAGAZA_MAL_KABUL_YOLU, MAGAZA_STOK_CIKISI_YOLU], role);
+    // Ürünler (KP-23) katalog.yonet: yönetici ve müdür; Ürün bul herkes
+    const urunler = role === "staff" ? [] : ["/panel/magaza/urunler"];
+    assert.deepEqual(palet("nairobi", role).filter(magazaEkraniMi), ["/panel/magaza/sayim", MAGAZA_MAL_KABUL_YOLU, MAGAZA_STOK_CIKISI_YOLU, ...urunler, "/panel/magaza/urun-bul"], role);
   }
   // Yardım'ın ve asistanın ekran listesi (NAV_GROUPS) mağaza ekranı taşımaz
   assert.deepEqual([...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER].map((i) => i.href).filter(magazaEkraniMi), []);

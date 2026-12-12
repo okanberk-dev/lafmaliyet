@@ -4,7 +4,7 @@
  * görünür. "Tümü"de, online kanalda, kafe şubesinde (Tuzla, Marina) ve tipi bilinmeyen kapsamda görünmez: kafenin menüsü,
  * Yardım ve asistanın ekran listesi bugünkü gibi kalır (tests/stok-belgesi-sabit-db.test.ts). Yardım'ın ve asistanın ekran
  * listesi NAV_GROUPS'tan kurulur ve mağaza ekranını hiç taşımaz (tests/magaza-sayim.test.ts › palet). Komut paleti mağaza
- * ekranlarını (Sayım, Mal kabul, Stok çıkışı; KP-49) ayrı listeden (nav.ts MAGAZA_PALETI) screenFeatureOn kapısıyla ekler:
+ * ekranlarını (Sayım, Mal kabul, Stok çıkışı; KP-49; Ürünler, Ürün bul; KP-23) ayrı listeden (nav.ts MAGAZA_PALETI) screenFeatureOn kapısıyla ekler:
  * kafede ve "Tümü"de kapı kapalıdır, kafe paleti aynı kalır (tests/is-turu-ekranlari.test.ts › sabit).
  *
  * Saf: veritabanına ve Next'e bağlı değil.
@@ -18,6 +18,14 @@ export const MAGAZA_SAYIM_YOLU = "/panel/magaza/sayim";
 /** Mal kabul ve stok çıkışı ekranları (KP-49) */
 export const MAGAZA_MAL_KABUL_YOLU = "/panel/magaza/mal-kabul";
 export const MAGAZA_STOK_CIKISI_YOLU = "/panel/magaza/stok-cikisi";
+/** Ürünler (katalog.yonet) ve Ürün bul (katalog.yonet ya da stok.say; KP-23) */
+export const MAGAZA_URUNLER_YOLU = "/panel/magaza/urunler";
+export const MAGAZA_URUN_BUL_YOLU = "/panel/magaza/urun-bul";
+
+/** Ürünün Ürünler'deki sayfası */
+export function urunYolu(id: number): string {
+  return `${MAGAZA_URUNLER_YOLU}/${id}`;
+}
 
 /** Fiş türünün ekran yolu */
 export function fisYolu(tur: "mal_kabul" | "cikis"): string {

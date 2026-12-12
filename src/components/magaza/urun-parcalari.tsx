@@ -1,0 +1,87 @@
+import { EyeOff } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
+import { anMetni, miktarMetni, type StokGorunumu } from "@/lib/perakende/urun-ekrani";
+import { birimAdi, fiyatMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
+import type { SubeDili } from "@/lib/sube-tipi";
+import { cn } from "@/lib/utils";
+
+/*
+ * Ürün ekranlarının ortak parçaları (KP-23): fiyat (liste fiyatı üstü çizili), durum rozetleri, nitelikler ve son bilinen
+ * stok. Sunucu ve istemci bileşeni ikisi de kullanır (saf, durum yok). Metinler şubenin dilinde, fiyat şubenin para biriminde
+ */
+
+export interface Bicim {
+  dil: SubeDili;
+  yerel: string;
+  currency: string;
+  /** Şubenin saat dilimi (stok anı) */
+  saatDilimi: string;
+}
+
+/** Satış fiyatı ve (varsa) liste fiyatı üstü çizili */
+export function Fiyat({ fiyat, liste, b, className, buyuk }: { fiyat: number; liste: number | null; b: Bicim; className?: string; buyuk?: boolean }) {
+  const m = urunMetinleri(b.dil);
+  return (
+    <span className={cn("inline-flex flex-wrap items-baseline gap-x-2 tabular", className)} data-fiyat={fiyat}>
+      <span className={cn("font-semibold text-ink", buyuk ? "text-2xl" : "text-sm")}>{fiyatMetni(fiyat, b.currency, b.yerel)}</span>
+      {liste != null && liste !== fiyat ? (
+        <s className={cn("text-ink-mute", buyuk ? "text-base" : "text-xs")} data-liste-fiyati={liste} aria-label={`${m.listeFiyati}: ${fiyatMetni(liste, b.currency, b.yerel)}`}>
+          {fiyatMetni(liste, b.currency, b.yerel)}
+        </s>
+      ) : null}
+    </span>
+  );
+}
+
+/** Satışta / satış dışı / arşivde rozeti */
+export function DurumRozeti({ aktif, arsivlendi, dil }: { aktif: boolean; arsivlendi: string | null; dil: SubeDili }) {
+  const m = urunMetinleri(dil);
+  const [tur, tone, metin] = arsivlendi ? (["arsiv", "gray", m.rozet.arsiv] as const) : aktif ? (["satista", "green", m.rozet.satista] as const) : (["satis_disi", "amber", m.rozet.satisDisi] as const);
+  return (
+    <span className="inline-flex" data-rozet={tur}>
+      <Badge tone={tone}>{metin}</Badge>
+    </span>
+  );
+}
+
+/** Nitelikler (renk, ebat): "Beige · 200x220" */
+export function Nitelikler({ n, className }: { n: readonly UrunNiteligi[]; className?: string }) {
+  const metin = niteliklerOzeti(n);
+  if (!metin) return null;
+  return (
+    <span className={cn("text-sm text-ink-soft", className)} data-nitelikler="">
+      {metin}
+    </span>
+  );
+}
+
+/**
+ * Son bilinen stok: adet ve kasanın bildirdiği an (şubenin saat diliminde); kör sayımda "Sayım sürüyor: stok gizli" (adet
+ * yanıta hiç girmedi); kasa bildirmediyse ya da ürün özette yoksa cümlesi
+ */
+export function StokBilgisi({ stok, birim, b, kisa, className }: { stok: StokGorunumu; birim: string; b: Bicim; kisa?: boolean; className?: string }) {
+  const m = urunMetinleri(b.dil);
+  if (stok.durum === "gizli")
+    return (
+      <span className={cn("inline-flex items-center gap-1.5 text-sm text-ink-mute", className)} data-stok="gizli">
+        <EyeOff size={14} aria-hidden="true" />
+        {m.stokGizli}
+      </span>
+    );
+  if (stok.durum === "adet")
+    return (
+      <span className={cn("flex flex-col", className)} data-stok="adet" data-miktar={stok.miktar}>
+        <span className={cn("font-semibold text-ink tabular", kisa ? "text-sm" : "text-xl")}>{m.stokAdet(miktarMetni(stok.miktar, b.yerel), birimAdi(birim, b.dil, true))}</span>
+        {kisa ? null : <span className="text-xs text-ink-mute">{m.kasaBildirdi(anMetni(stok.an, b.yerel, b.saatDilimi))}</span>}
+      </span>
+    );
+  const metin = stok.durum === "bildirilmedi" ? m.stokBildirilmedi : stok.durum === "ozette_yok" ? m.stokOzetteYok : m.stokKapaliKisa;
+  return (
+    <span className={cn("text-sm text-ink-mute", className)} data-stok={stok.durum}>
+      {metin}
+      {stok.durum === "ozette_yok" && !kisa ? <span className="block text-xs">{m.kasaBildirdi(anMetni(stok.an, b.yerel, b.saatDilimi))}</span> : null}
+    </span>
+  );
+}

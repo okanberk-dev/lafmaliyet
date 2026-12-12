@@ -493,6 +493,13 @@ yanıtını değiştirirdi). KP-48a'nın sayım ekranı geldi ama asistan yine k
 asistan yanıtı değişmesin). KP-49'un mal kabul ve stok çıkışı ekranları da geldi; asistan yine kafeye kurulu: girdi, asistan
 mağazaya açılınca yazılır ve satır tabloya taşınır.
 
+**Mağazanın ürün ekranları (KP-23; tablonun dışında):** Ürünler'in kayıt, arşiv, okutma ve toplu işlem eylemleri
+magazaUrunuKaydet, magazaUrunuArsivle, magazaUrununuAc, magazaTopluOnizle, magazaTopluUygula; Ürün bul'un magazaUrunBul ve
+magazaUrunKarti'sı. Mağazanın fiyatı, indirimi ve vergi kodu yalnız mağazanın ekranından değişir (müdür kendi şubesininkini,
+işlem geçmişine adıyla); asistan kafeye kurulu kaldığı için mağazanın ürünlerini görmez, önermez ve değiştirmez (Tuzla, Marina
+ve "Tümü"nün asistan yanıtı değişmez; `npm run asistan:bilgi` bilgi tabanını aynı üretir). Girdi asistan mağazaya açılınca
+yazılır.
+
 ---
 
 ## 5) AsilPOS ve diğer salt okuma araçları
