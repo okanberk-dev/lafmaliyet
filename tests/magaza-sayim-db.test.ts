@@ -10,6 +10,8 @@
 // - açılış sayımı: personel açamaz, müdür açar; açık sayım varken ikinci sayım açık olanın kimliğini verir; uygulanmış sayım
 //   varken açılış sayımı seçilmez;
 // - kör sayım: okutma yanıtı, ekranın verisi ve sözlük beklenen, fark, stok, fiyat taşımaz; yetkili (müdür) için de;
+//   değerle de: kasanın stok özeti ve sayımın kasa sonucu (beklenen, fark) veritabanındayken o ayırt edici sayılar personel,
+//   müdür ve yöneticinin hiçbir yanıtında yok (sayılırken ve kasanın sonucundan sonra geç gelen okutmada);
 // - sözlük: ETag ile 304; arşivdeki ürün de var; başka mağazanın ürünü yok.
 // Kafenin çıktısının (Tuzla, Marina, Tümü) aynı kaldığı tests/stok-belgesi-sabit-db.test.ts'te.
 //
@@ -396,6 +398,65 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
     const m = await sozlukAl("mombasa");
     assert.deepEqual((m.govde as { urunler: unknown[][] }).urunler.map((x) => x[0]), [urun.mombasa]);
     assert.notEqual(m.basliklar.get("etag"), etag);
+  });
+
+  test("kör sayım, değerle: kasanın stok özeti ve sayımın beklenen ve farkı veritabanındayken hiçbir yanıt o sayıları taşımaz", async () => {
+    const b = await import("../src/server/perakende/stok-belgesi");
+    // Ayırt edici sayılar: yanıtta görünürlerse kör sayım bozulmuştur (anahtar adı değişse de değer yakalanır)
+    const ozet = { bej: 987_101, gri: 987_102, arsiv: 987_103, kumas: 987_104 };
+    const beklenen = { bej: 987_201, gri: 987_202, arsiv: 987_203, kumas: 987_204 };
+    await db.insert(s.magazaStokOzetleri).values({
+      branchId: "nairobi",
+      egitim: false,
+      an: new Date(),
+      neden: "gun_sonu",
+      gun: "2026-12-11",
+      bakiyeler: [[urun.bej, ozet.bej], [urun.gri, ozet.gri], [urun.arsiv, ozet.arsiv], [urun.kumas, ozet.kumas]],
+      disarida: 0,
+      kasaKimligi: "KASA-kor-nairobi",
+      anahtar: "kor-ozet-1",
+    });
+    const yasakSayilar = (): number[] => [...Object.values(ozet), ...Object.values(beklenen)];
+    const sayilar = new Set<number>();
+    const degerlerKor = (y: Yanit, ad: string) => {
+      korMu(y, ad);
+      const metin = JSON.stringify(y.govde);
+      for (const n of [...yasakSayilar(), ...sayilar]) assert.doesNotMatch(metin, new RegExp(`(?<![0-9])-?${n}(?![0-9])`), `${ad}: ${n}`);
+    };
+    const hepsi = async (ad: string) => {
+      for (const k of [kisi.nairobiPersoneli, kisi.nairobiMuduru, kisi.ana]) {
+        await oturum(k);
+        const g = await gonder(zarf(k, sayim, [olay("8680000000013")]));
+        assert.equal(g.durum, 200, `${ad} ${k.name}: okutma`);
+        degerlerKor(g, `${ad} · okutma (${k.name})`);
+        const d = await belgeAl("nairobi", sayim);
+        assert.equal(d.durum, 200, `${ad} ${k.name}: ekranın verisi`);
+        degerlerKor(d, `${ad} · ekranın verisi (${k.name})`);
+        const sz = await sozlukAl("nairobi");
+        assert.equal(sz.durum, 200, `${ad} ${k.name}: sözlük`);
+        degerlerKor(sz, `${ad} · sözlük (${k.name})`);
+      }
+    };
+    // 1. Sayım sürerken (kasanın gün sonu özeti panelde)
+    await hepsi("sayılırken");
+    // 2. Sayım bitti, kasa beklenen ve farkı yazdı (incelemede); geç gelen okutma yine yazılır, yanıtlar yine kör
+    const bit = await b.sayimiBitir(kisi.nairobiMuduru, sayim, db);
+    const sayilan = new Map((await db.select().from(s.magazaStokBelgeSatirlari).where(eq(s.magazaStokBelgeSatirlari.belgeId, sayim))).map((x) => [x.urunId, x.sayilan]));
+    const satir = (id: number, bek: number): [number, number, number, 0 | 1] => {
+      const fark = (sayilan.get(id) ?? 0) - bek;
+      sayilar.add(Math.abs(fark));
+      return [id, bek, fark, 0];
+    };
+    await b.kasaSonucuYaz(
+      "nairobi",
+      { belge: sayim, surum: bit.surum, kasa: "KASA-kor-nairobi", egitim: false, satirlar: [satir(urun.bej, beklenen.bej), satir(urun.gri, beklenen.gri), satir(urun.arsiv, beklenen.arsiv)], sayilmayanlar: [[urun.kumas, beklenen.kumas]], kasadaYok: [], disarida: 0 },
+      db,
+    );
+    const [bel] = await db.select().from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, sayim));
+    assert.equal(bel.durum, "incelemede", "kasanın sonucu yazıldı");
+    const yazilan = await db.select().from(s.magazaStokBelgeSatirlari).where(eq(s.magazaStokBelgeSatirlari.belgeId, sayim));
+    assert.ok(yazilan.some((x) => x.beklenen === beklenen.bej), "beklenen veritabanında");
+    await hepsi("kasanın sonucundan sonra");
   });
 
   test("kapalı sayım: okutmalar 200 ile belge_kapali reddedilir, yazılmaz", async () => {
