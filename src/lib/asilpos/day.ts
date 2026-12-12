@@ -8,7 +8,7 @@ import { ANA_PARA_BIRIMI, PARA_BIRIMLERI, type ParaBirimi } from "@/lib/sube-tip
 
 import { TEL_KAYNAK, TEL_KART_ALANI } from "./eski-adlar";
 import { sortStaffRefs, STAFF_REF, STAFF_REFS_MAX } from "./personel";
-import { kurus } from "../money";
+import { kurus, toKurus } from "../money";
 
 /**
  * AsilPOS'un gün sonu (docs/ASILPOS.md; sözleşme AsilPOS deposunda docs/03-ENTEGRASYON.md §4). Kafedeki kasa internetten
@@ -483,6 +483,85 @@ export type BankPos = z.output<typeof bankPosSchema>;
 /** Gövdenin `workedStaffRefs`'i: en çok 500 kimlik; okunurken tekil ve sayı sırasıyla (src/lib/asilpos/personel.ts) */
 const workedStaffRefsSchema = z.array(z.string().regex(STAFF_REF)).max(STAFF_REFS_MAX).transform(sortStaffRefs);
 
+/** `iadeler.docs` en çok bu kadar belge (kasa fazlasını keser: AsilPOS deposu server/sync/lafmaliyet.ts LIST_MAX) */
+export const IADE_DOCS_MAX = 2000;
+/** Bir iade belgesinin en çok satırı */
+export const IADE_LINES_MAX = 500;
+
+const iadePaymentSchema = z.object({
+  name: z.string().trim().min(1).max(60),
+  zField: z.enum(["cash", "card", "meal_card", "online", "other"]),
+  /** Ödeme türünün cinsi (iade anında donar); tanınmayan cins yalnız bu alanı düşürür */
+  kind: soft(paymentKind),
+  channel: z
+    .string()
+    .trim()
+    .max(40)
+    .nullable()
+    .transform((v) => v || null),
+  count,
+  amount: tl,
+});
+
+const iadeDocSchema = z.object({
+  /** Belge no (R-000001) */
+  no: z.string().trim().min(1).max(30),
+  at: z.string().max(40).regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/),
+  /** Asıl fişin iş günü ve Z no'su */
+  originalDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  originalZNo: z.number().int().min(0).max(999_999_999).nullable(),
+  /** Neden kodu (kusurlu, beden, vazgecti, yanlis, diger) */
+  reason: z.string().trim().min(1).max(30),
+  /** Süre dışı (yetkili onayıyla) */
+  late: z.boolean(),
+  total: tl,
+  lines: z
+    .array(z.object({ name: z.string().trim().min(1).max(160), qty: count, amount: tl, restock: z.boolean() }))
+    .max(IADE_LINES_MAX),
+});
+
+/**
+ * Önceki gün iadeleri (KP-17a; AsilPOS deposu docs/kenya/iade-tasarim.md §4, docs/03-ENTEGRASYON.md "iadeler"): mağaza
+ * kasasında o gün önceki iş günlerinin fişinden yapılan iadeler. Yalnız iadesi olan günde gelir. Tutarlar pozitif ve
+ * "düşülecek"tir (gövdenin para biriminde); ciro alanlarına (z, lines, payments, vat) girmez: net ciro
+ * `z.zTotal − iadeler.total` (hesap sözleşmesi §5). Nakit iade çekmeceden çıkmıştır: beklenen nakit `iadeler.cash` kadar
+ * düşer (src/lib/asilpos/prefill.ts). Kişi ve alıcı gelmez.
+ *
+ * Kendi içinde tutarlı olmalı (iadeTutarsizligi): Σ yol = toplam, nakit = nakit yolların toplamı, Σ belge = toplam (belge
+ * listesi kesildiyse ≤). Bozuk ya da tutarsız blok yalnız kendisi düşer (soft; günlükte nedeniyle), gün reddedilmez
+ */
+const iadelerObject = z.object({
+  count: count,
+  total: tl,
+  cash: tl,
+  payments: z.array(iadePaymentSchema).max(50),
+  /** Oran ve vergi kodu başına matrah ve KDV (vergi kodsuz şubede kod yok) */
+  vat: z.array(z.object({ rate: z.number().finite().min(0).max(100), code: z.string().trim().min(1).max(8).optional(), base: tl, vat: tl })).max(20),
+  docs: z.array(iadeDocSchema).max(IADE_DOCS_MAX),
+});
+export type PosIadeler = z.output<typeof iadelerObject>;
+
+/**
+ * Bloğun tutarsızlığı (kuruşla): ilk tutmayan denklemin adı; tutuyorsa null. `docs` belge sayısına eşit olmalı; kasa
+ * listeyi IADE_DOCS_MAX'te kestiyse (sayı listeden büyük) belgelerin toplamı yalnız toplamı aşamaz
+ */
+export function iadeTutarsizligi(b: PosIadeler): string | null {
+  const k = (xs: readonly number[]) => xs.reduce((a, v) => a + toKurus(v), 0);
+  const total = toKurus(b.total);
+  if (k(b.payments.map((p) => p.amount)) !== total) return "payments";
+  if (k(b.payments.filter((p) => p.zField === "cash").map((p) => p.amount)) !== toKurus(b.cash)) return "cash";
+  const docs = k(b.docs.map((d) => d.total));
+  const cut = b.count > b.docs.length && b.docs.length === IADE_DOCS_MAX;
+  if (!cut && b.docs.length !== b.count) return "count";
+  if (cut ? docs > total : docs !== total) return "docs";
+  return null;
+}
+
+const iadelerSchema = iadelerObject.superRefine((b, ctx) => {
+  const why = iadeTutarsizligi(b);
+  if (why) ctx.addIssue({ code: "custom", path: [why], message: `iadeler.${why} tutmuyor` });
+});
+
 /**
  * Gün yükünün para birimi (KP-8; docs/ASILPOS.md › Para birimi): ISO 4217 biçimi (üç büyük harf). Biçim bozuksa gün 400
  * alır (`field: "currency"`); biçimi doğru ama panelin tanımadığı kod (ör. `USD`) şemadan geçer, alım 503
@@ -576,6 +655,11 @@ export const posDaySchema = z.object({
    * çok PAVO_WAIT_MS). Eski AsilPOS göndermez (önceki günün sonucuna bakılır). Bozuksa yok sayılır
    */
   bankPosPending: soft(z.boolean()),
+  /**
+   * Önceki gün iadeleri (KP-17a; mağaza kasası, AsilPOS 0.54.0): yalnız iadesi olan günde. Bozuk ya da kendi içinde
+   * tutarsızsa yok sayılır (günlükte nedeniyle), gün reddedilmez. Kafenin gövdesinde hiç yok
+   */
+  iadeler: soft(iadelerSchema),
 });
 
 export type PosDayPush = z.output<typeof posDaySchema>;
@@ -592,6 +676,7 @@ export type PosCompanyCardExpense = NonNullable<PosDayPush["companyCardExpenses"
 export type PosCollection = NonNullable<PosDayPush["collections"]>[number];
 export type PosShiftCount = NonNullable<PosDayPush["shiftCounts"]>[number];
 export type PosDiscountLine = NonNullable<PosDayPush["discountLines"]>[number];
+export type PosIadeDoc = PosIadeler["docs"][number];
 
 /** Takvimde olan gün (2026-02-30 değil), 2020'den sonra */
 function realDate(v: string): boolean {
@@ -637,7 +722,7 @@ export function parsePosDay(body: string, now: Date = new Date()): PosDayParse {
   return { ok: true, data: r.data };
 }
 
-const TOP_SOFT = ["revision", "correction", "offDevice", "refunds", "iptal", "cashMoves", "companyCardExpenses", "okc", "collections", "shiftCounts", "discountLines", "workedStaffRefs", "bankPosPending"] as const;
+const TOP_SOFT = ["revision", "correction", "offDevice", "refunds", "iptal", "cashMoves", "companyCardExpenses", "okc", "collections", "shiftCounts", "discountLines", "workedStaffRefs", "bankPosPending", "iadeler"] as const;
 const Z_SOFT = [
   "listValue",
   "ikramTotal",
@@ -658,9 +743,14 @@ const Z_SOFT = [
 
 /**
  * Düşen alanın günlük satırı: alan adı ve nedeni (zod hata yolu ve kodu); DEĞER yazılmaz (kişisel veri gelebilir). Nedeni
- * yalnız `okc` için çıkarılır (sağlayıcı ya da rakam şeması tutmadı: "okc (provider: invalid_type)"); öbür alanlar adıyla
+ * `okc` (sağlayıcı ya da rakam şeması tutmadı: "okc (provider: invalid_type)") ve `iadeler` (tutmayan denklem: "iadeler
+ * (cash: custom)") için çıkarılır; öbür alanlar adıyla
  */
 function softDropReason(json: unknown, field: string): string {
+  if (field === "iadeler") {
+    const issue = iadelerSchema.safeParse((json as { iadeler?: unknown }).iadeler).error?.issues[0];
+    return issue ? `iadeler (${issue.path.map(String).join(".") || "iadeler"}: ${issue.code})` : "iadeler";
+  }
   if (field !== "okc") return field;
   const issue = okcSchema.safeParse((json as { okc?: unknown }).okc).error?.issues[0];
   return issue ? `okc (${issue.path.map(String).join(".") || "okc"}: ${issue.code})` : "okc";

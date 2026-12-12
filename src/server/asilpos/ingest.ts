@@ -169,6 +169,8 @@ export async function storePosDay(db: DB, day: PosDayPush, now: Date, branchId: 
       shiftCounts: day.shiftCounts ?? null,
       discountLines: day.discountLines ?? null,
       revision: day.revision ?? null,
+      // Önceki gün iadeleri (KP-17a; mağaza kasası): günün kendisi, gelmediyse (kafe, iadesiz gün) boşalır
+      iadeler: day.iadeler ?? null,
       // Gönderen yeni adla saklanır, kasa hangi adı gönderirse göndersin (L12 aşama 1; eski satırlarda eski ad durur).
       // Bu sütunu okuyan yok: rakamlar gövdenin öbür alanlarından, tel adı sonucu değiştirmez
       source: "asilpos",
