@@ -7,6 +7,7 @@ import { requireCan } from "@/server/auth/dal";
 import { getDb } from "@/server/db";
 import {
   adetDuzelt,
+  ayniBelgeNoluMalKabuller,
   belgeAc,
   belgeGetir,
   belgeleriListele,
@@ -18,6 +19,7 @@ import {
   sayimiBitir,
   sayimiOnayla,
   saymayaDevam,
+  tamamlamaOnizlemesi,
 } from "@/server/perakende/stok-belgesi";
 
 import { attempt } from "./util";
@@ -71,10 +73,13 @@ export async function stokSayiminiBitir(belgeId: number, surum?: number | null) 
   return attempt(() => sayimiBitir(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
 }
 
-/** Mal kabulü ya da stok çıkışını tamamla (çıkışı yalnız yetkili tamamlar; veri katmanı denetler) */
-export async function stokBelgesiniTamamla(belgeId: number) {
+/**
+ * Mal kabulü ya da stok çıkışını tamamla (çıkışı yalnız yetkili tamamlar; veri katmanı denetler). Ekran gördüğü sürümü verir
+ * (KP-49): belge o arada değiştiyse "Belge değişti, yeniden yükleyin"
+ */
+export async function stokBelgesiniTamamla(belgeId: number, surum?: number | null) {
   const me = await requireCan("stok.say");
-  return attempt(() => belgeyiTamamla(me, zBelgeId.parse(belgeId), getDb()));
+  return attempt(() => belgeyiTamamla(me, zBelgeId.parse(belgeId), getDb(), zSurum.parse(surum)));
 }
 
 /** Bitirilmiş sayımı yeniden okutmaya aç */
@@ -129,4 +134,19 @@ export async function stokBelgesiniGetir(belgeId: number) {
 export async function stokSayimCihazlari(belgeId: number, subeId: string) {
   const me = await requireCan("stok.say");
   return attempt(() => sayimCihazlari(me, zBelgeId.parse(belgeId), zSubeId.parse(subeId), getDb()));
+}
+
+/**
+ * Tamamla'nın onay penceresi (KP-49): mal kabule ya da çıkışa okutma gönderen cihazlar, kasanın stok desteği, belgeye girecek
+ * ürün ve adet, Tamamla'yı durduranlar. Stok ve kasa bakiyesi yok
+ */
+export async function stokTamamlamaOnizlemesi(belgeId: number, subeId: string) {
+  const me = await requireCan("stok.say");
+  return attempt(() => tamamlamaOnizlemesi(me, zBelgeId.parse(belgeId), zSubeId.parse(subeId), getDb()));
+}
+
+/** Aynı belge numarasıyla açılmış öbür mal kabuller (uyarı; engellemez). `haric`: açık belgenin kendisi */
+export async function stokAyniBelgeNo(subeId: string, no: string, haric?: number | null) {
+  const me = await requireCan("stok.say");
+  return attempt(() => ayniBelgeNoluMalKabuller(me, zSubeId.parse(subeId), z.string().max(200).parse(no), getDb(), haric == null ? undefined : zBelgeId.parse(haric)));
 }

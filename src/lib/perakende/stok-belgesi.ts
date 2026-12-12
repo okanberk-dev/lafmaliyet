@@ -355,6 +355,8 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
       .superRefine((v, ctx) => {
         if (v.kaynakTur !== "duzeltme" && !v.kaynakNo) ctx.addIssue({ code: "custom", message: v.kaynakTur === "ithalat" ? "İthalat beyanının numarasını yazın" : "Tedarikçi faturasının numarasını yazın" });
         if (v.kaynakTur === "duzeltme" && !v.not) ctx.addIssue({ code: "custom", message: "Düzeltmenin nedenini nota yazın" });
+        // Tedarikçi faturasında tedarikçinin adı serbest metin (KP-49; kafenin tedarikçi tablosuna bağlanmaz), ithalatta isteğe bağlı
+        if (v.kaynakTur === "tedarikci" && v.kaynakNo && !v.tedarikciAdi) ctx.addIssue({ code: "custom", message: "Tedarikçinin adını yazın" });
       }),
     z
       .object({
@@ -364,13 +366,27 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
       })
       .strict()
       .superRefine((v, ctx) => {
-        if (v.neden === "diger" && !v.not) ctx.addIssue({ code: "custom", message: "Çıkışın nedenini nota yazın" });
+        // Diğer ve kayıpta ne olduğu notta yazılı olmalı (KP-49): "kayıp" tek başına neyin, nerede kaybolduğunu söylemez
+        if ((v.neden === "diger" || v.neden === "kayip") && !v.not) ctx.addIssue({ code: "custom", message: v.neden === "kayip" ? "Kaybın ne olduğunu nota yazın" : "Çıkışın nedenini nota yazın" });
       }),
   ],
   { message: "Belge türünü seçin: sayım, mal kabul ya da stok çıkışı" },
 );
 export type BelgeAcmaGirdisi = z.input<typeof belgeAcmaSemasi>;
 export type BelgeAcma = z.output<typeof belgeAcmaSemasi>;
+
+/** Not zorunlu çıkış nedenleri (KP-49): diğer ve kayıp */
+export const NOT_ZORUNLU_NEDENLER = ["kayip", "diger"] as const satisfies readonly CikisNedeni[];
+
+/**
+ * Mal kabulün belge numarasının karşılaştırılan hali (KP-49, aynı belge no uyarısı): harf ve rakam dışı karakterler (boşluk, tire,
+ * eğik çizgi, nokta) atılır, büyük-küçük harf ayrılmaz ("C-2026/118" = "c 2026 118"). Gümrük beyanı ve fatura numaraları ASCII'dir;
+ * ASCII olmayan harf de atılır (veritabanındaki karşılaştırma aynı kuralla). Boş kalırsa null (karşılaştırılmaz)
+ */
+export function belgeNoAnahtari(no: string | null | undefined): string | null {
+  const k = (no ?? "").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return k || null;
+}
 
 /** Olayın ve cihazın kimliği: istemcinin ürettiği uuid */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
