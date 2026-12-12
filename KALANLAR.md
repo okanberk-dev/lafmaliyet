@@ -345,8 +345,8 @@ elle adet, bekleyen kuyruk ve gönderilemeyenler). Ekranlar şubenin dilinde (Ke
 yok (sorgu günlüğüyle test). Çevrimdışı kuyruk IndexedDB'de (yoksa localStorage), kişi ve belge başına; sıra korunur, aynı
 kimlik bir kez, reddedilen ayrı listede, üstel geri çekilme. Kör sayım: sayfa, uçlar ve sözlükte beklenen, fark, stok, fiyat
 yok (yetkili için de). Tuzla, Marina ve Tümü'nün menüsü aynı (altın test ve yeni menü testi); palet ve asistan değişmedi
-(asistan KP-48b ve KP-49'dan sonra). Ölçüm ve sözleşme docs/MAGAZA-STOK.md §10: 3.500 ürünlük sözlükte 320 px telefonda okutmadan satıra p95 2,9–5,1 ms, 4x CPU
-yavaşlatmayla 13,2–18,7 ms (hedef 100 ms; üç koşu, 12 Ara). Kör sayım değerle de sınandı: kasanın stok özeti ve sayımın
+(asistan KP-48b ve KP-49'dan sonra). Ölçüm ve sözleşme docs/MAGAZA-STOK.md §10: 3.500 ürünlük sözlükte 320 px telefonda okutmadan satıra p95 2,9–5,4 ms, 4x CPU
+yavaşlatmayla 13,2–25,6 ms (hedef 100 ms; dört koşu, 12 Ara). Kör sayım değerle de sınandı: kasanın stok özeti ve sayımın
 beklenen/farkı veritabanındayken o sayılar uçlarda, sözlükte, sayfanın HTML'inde ve RSC yükünde yok. Kararlar: başka hesabın kuyruğu `baska_kullanici`
 (başkasının adına yazılmaz); metre ve kilo ürünü telefonda uyarılır, kuyruğa girmez; UPC-A/E ile EAN-13 eşlemesi yok; `cihazAdi`
 boş; CSP değişmedi; sözlükte arşivdeki ürün var; `MAGAZA_PATHS` personel ve müdürün açık yollarında, `STAFF_PATHS`'te değil

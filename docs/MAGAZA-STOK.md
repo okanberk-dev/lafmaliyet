@@ -353,16 +353,17 @@ sayfanın yenilenmesi (tek gönderim, her okutma bir kez); 320, 390 ve 1280 px't
 o sayıları ve `beklenen`/`fark` anahtarını taşımaz).
 
 **Sonuç (12 Ara 2026; 4 çekirdekli Linux, Chromium 158, `next build` + `next start`, 3.500 ürünlük sözlük, 320 px telefon,
-80 okutma, üç ardışık koşu; hedef p95 ≤ 100 ms):**
+80 okutma; 1–3 ardışık, 4 aynı gün ayrı derlemeyle tam denetimlerden sonra; hedef p95 ≤ 100 ms):**
 
 | Koşu | Yavaşlatmasız p50 / p95 / en çok | 4x CPU p50 / p95 / en çok | 4x CPU'da en uzun iş |
 | --- | --- | --- | --- |
 | 1 | 2,7 / 5,1 / 7,4 ms | 12,1 / 18,7 / 54,8 ms | 74 ms |
 | 2 | 2,1 / 3,3 / 4,9 ms | 10,7 / 17,3 / 33,0 ms | 59 ms |
 | 3 | 2,1 / 2,9 / 4,1 ms | 9,9 / 13,2 / 16,1 ms | yok (50 ms'yi aşan iş yok) |
+| 4 | 2,4 / 5,4 / 6,1 ms | 13,0 / 25,6 / 57,7 ms | 68 ms |
 
 Satır sözlükten yerelde çözülür, sunucuyu beklemez: süre ağdan bağımsızdır. Uzun işler (50 ms üstü) arka plan güncellemesidir
-(gönderimin yanıtı, kuyruğun yeniden okunması; `startTransition`), okuyucunun tuşlarını bölmez: 3 × 163 okutmada hiçbir kod
+(gönderimin yanıtı, kuyruğun yeniden okunması; `startTransition`), okuyucunun tuşlarını bölmez: 4 × 163 okutmada hiçbir kod
 bölünmedi. Her koşuda öbür denetimlerin hepsi geçti (iki telefon 3 + 2 = 5; çevrimdışı 5 okutma yenilemeden ve sunucunun
 yeniden açılmasından sonra tek gönderimle, her biri bir kez; 320, 390 ve 1280 px'te taşma yok, telefonda 44 px altı hedef yok;
 ekranlar İngilizce, Türkçe harf yok; kör sayım).
