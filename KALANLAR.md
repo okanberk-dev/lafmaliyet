@@ -351,8 +351,13 @@ beklenen/farkı veritabanındayken o sayılar uçlarda, sözlükte, sayfanın HT
 (başkasının adına yazılmaz); metre ve kilo ürünü telefonda uyarılır, kuyruğa girmez; UPC-A/E ile EAN-13 eşlemesi yok; `cihazAdi`
 boş; CSP değişmedi; sözlükte arşivdeki ürün var; `MAGAZA_PATHS` personel ve müdürün açık yollarında, `STAFF_PATHS`'te değil
 (KP-56 rol tablosunu kesinleştirir); ROLLER.md'nin `stok.say`/`stok.onay` satırları asistan gelene dek yorumda
-(`knowledge-data.ts` değişmedi). **TC21'de denenecek:** gerçek DataWedge ile sayım ekranında art arda aynı ürün ve çevrimdışı
-kuyruk. Sıradaki: KP-48b (Bitir, fark listesi, onay, iptal, geri çekme; kasanın stok uyarısı), KP-48c (dosyadan açılış sayımı),
+(`knowledge-data.ts` değişmedi). **İnceleme düzeltmeleri (12 Ara):** yinelenen olay da ürününü ve toplamını döner (yanıt
+kaybından sonra ekrandaki toplam ve ilerleme eksik kalmaz; başka sekmenin boşalttığı kuyruk ekranı yeniden okutur); telefonda
+kalan öbür kuyruklar Sayımlar'da ve sayım ekranında görünür (kişinin kendi kapanmış sayımınınki arka planda gönderilip
+"yazılamadı" olur, başka hesabınki yalnız sayıyla; çıkışta bekleyen varsa sorulur); Bölüm ve adet kutusu DataWedge'in dize
+biçimini okutma sayar; sayım sürerken katalogda karşılığı oluşan barkod için sözlük ETag ile yenilenir; sekme başlığı şubenin
+dilinde. Adres kafe kapsamında boş durumla açılmaya devam eder (bilinçli; §10). **TC21'de denenecek:** gerçek DataWedge ile
+sayım ekranında art arda aynı ürün, dize biçimi Bölüm kutusundayken ve çevrimdışı kuyruk. Sıradaki: KP-48b (Bitir, fark listesi, onay, iptal, geri çekme; kasanın stok uyarısı), KP-48c (dosyadan açılış sayımı),
 KP-49 (mal kabul ve stok çıkışı ekranı), kasada KP-16b (uçları çağıran yan).
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda

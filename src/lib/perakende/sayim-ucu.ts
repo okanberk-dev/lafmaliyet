@@ -194,6 +194,11 @@ export interface SayimOlaySonucu {
   kod?: SayimOlayRedKodu | string;
   /** Türkçe açıklama (telefon kodu şubenin dilinde gösterir) */
   metin?: string;
+  /**
+   * Olayın eşlendiği perakende ürünü (yazıldı ve yinelenende; bilinmeyende ve eşlenmemiş olayda null, reddedilende yok). Sonradan
+   * eklenen alan (geriye uyumlu): telefon sözlüğünde olmayan bir ürün görünce sözlüğü yeniden doğrular
+   */
+  urunId?: number | null;
 }
 
 /** Sayılan toplamlar: yalnız sayılan (kör sayım: beklenen, fark ve stok yok) */
@@ -209,7 +214,7 @@ export interface SayimOlayYaniti {
   v: number;
   sonuclar: SayimOlaySonucu[];
   ozet: SayimOzeti;
-  /** Gönderimin dokunduğu ürünlerin ve barkodların güncel sayılanı (bütün cihazlar) */
+  /** Gönderimin dokunduğu ürünlerin ve barkodların güncel sayılanı (bütün cihazlar; yinelenen olayların ürünleri dahil) */
   urunler: { urunId: number; sayilan: number }[];
   bilinmeyenler: { barkod: string; sayilan: number }[];
   belge: { id: number; durum: string; okutmayaAcik: boolean };

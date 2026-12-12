@@ -251,8 +251,12 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
 
 Mağaza şubesinde (perakende, stok açık) kenar çubuğunda **Stok › Sayım**, telefonun alt çubuğunda ilk sırada **Sayım**
 (`/panel/magaza/sayim`). Tuzla, Marina, "Tümü", yabancı kafe ve stoğu kapalı mağazada menüde yok, adres açılırsa tek cümlelik
-boş durum çizilir ve mağaza tablolarına gidilmez. Ekranlar şubenin dilinde (`locale`; Kenya'da İngilizce), panelin çerçevesi
-(kenar çubuğu, başlığın üstündeki grup adı) Türkçe kalır. Komut paletine ve asistana girmez (KP-48b ve KP-49'dan sonra).
+boş durum çizilir ve mağaza tablolarına gidilmez (bilinçli: yönetici mağaza sayımındayken şubeyi Tuzla'ya çevirince 404 yerine
+neden açılmadığını okur; kafe menülerinin hiçbiri bu adrese götürmez). Ekranlar ve sekme başlığı (`generateMetadata`,
+`sayimSayfaBasligi`: "Stock count", "Start a count", "Count #7") şubenin dilinde (`locale`; Kenya'da İngilizce); panelin
+çerçevesi (kenar çubuğu, telefonun üst çubuğu ve alt menüsü, başlığın üstündeki grup adı) panelin ortak menü adlarını kullanır ve
+Türkçe kalır ("Sayım", "Kontrol", "Vardiya" gibi). Komut paletine, Yardım'ın ekran listesine ve asistana girmez (palet
+`NAV_GROUPS`'tan kurulur; KP-48b ve KP-49'dan sonra, kafe paleti aynı kalacak biçimde `screenFeatureOn` kapısıyla).
 
 - **Sayımlar:** durum, tür (tam, bölüm, açılış), açan, açılış anı, sayılan ürün; "Start a count" ya da açık sayım varsa
   "Continue counting". Bitirme, onay, iptal, geri çekme düğmesi yok (KP-48b).
@@ -264,7 +268,9 @@ boş durum çizilir ve mağaza tablolarına gidilmez. Ekranlar şubenin dilinde 
   son okutmalar (ürün adı sözlükten, bilinmeyen barkod ayrı işaretli, gönderilemeyen kendi nedeniyle), sayılan ürün ve adet,
   bölüm etiketi (telefonda hatırlanır, okutmaya `bolum` olarak gider), "Undo last scan", satırda elle adet (geri alma + yeni
   olay tek gönderimde; 0 okutmayı siler), bekleyen kuyruğun durumu. Metre ve kilo gibi kesirli birimli ürün telefonda uyarılır,
-  kuyruğa girmez (sunucu da reddeder).
+  kuyruğa girmez (sunucu da reddeder). Bölüm ve adet kutusu odaktayken DataWedge'in dize biçimiyle gelen kod da okutmadır
+  (KP-47a kuralı: yazı kutusunda 8, 12 ya da 13 haneli sayı, adet kutusunda en az 6 karakter): kutuya yazılmaz, sayılır; bu
+  kutular `data-barkod-yok` taşımaz.
 - **Kör sayım:** sayfanın istemciye verdiği veri yalnız başlıktır; uçların yanıtında ve sözlükte beklenen, fark, stok, kasanın
   sonucu, maliyet ve fiyat **hiç yok** (yetkili için de: beklenen ve fark KP-48b'nin onay ekranında). Yasak anahtarlar
   `KOR_SAYIM_YASAK_ANAHTARLAR` (`src/lib/perakende/sayim-ucu.ts`); testler yanıtların bütün anahtarlarını tarar.
@@ -291,10 +297,13 @@ panelin sayfasından (Origin = Host). Sözleşme sürümü `v: 1` (`SAYIM_SOZLES
 - Düzeltme: `olayId` (düzeltilen okutma), `yeniAdet` (0 ya da artı tam sayı), `geriAlmaId`, `yeniOlayId` (yeniAdet 0 ise null),
   `zaman`.
 
-**Yanıt (200):** `v`, `sonuclar[]` (`id`, `durum`: `yazildi` | `yinelenen` | `bilinmeyen` | `reddedildi`, `kod`, `metin`),
-`ozet` (`urun`, `adet`, `okutma`, `bilinmeyen`), `urunler[]` (`urunId`, `sayilan`; yalnız bu gönderimin ürünleri), `bilinmeyenler[]`
-(`barkod`, `sayilan`), `belge` (`id`, `durum`, `okutmayaAcik`), `simdi`. Bozuk olay yalnız kendisini düşürür; gönderimin kalanı
-yazılır.
+**Yanıt (200):** `v`, `sonuclar[]` (`id`, `durum`: `yazildi` | `yinelenen` | `bilinmeyen` | `reddedildi`, `kod`, `metin`,
+`urunId`), `ozet` (`urun`, `adet`, `okutma`, `bilinmeyen`), `urunler[]` (`urunId`, `sayilan`; yalnız bu gönderimin ürünleri,
+**yinelenen olayınkiler dahil**), `bilinmeyenler[]` (`barkod`, `sayilan`), `belge` (`id`, `durum`, `okutmayaAcik`), `simdi`.
+Bozuk olay yalnız kendisini düşürür; gönderimin kalanı yazılır. `urunId` olayın eşlendiği ürün (yazıldı ve yinelenende; bilinmeyen
+barkodda null, reddedilende yok; sonradan eklendi, geriye uyumlu). Yinelenen olay da ürününü söyler ve o ürünün toplamı yanıta
+girer: yanıtı kaybolan gönderimi yeniden yollayan (ya da kuyruğu başka sekmesi boşaltan) telefon ekrandaki toplamı ve ilerlemeyi
+sunucuyla aynı tutar (`tests/magaza-sayim-db.test.ts`).
 
 **Olay başına red kodları** (`SAYIM_OLAY_REDLERI`): veri katmanınınkiler (`adetle_sayilmiyor`, `urun_yok`, `geri_alinan_yok`,
 `geri_alinan_tutmuyor`, `zaten_geri_alindi`, `geri_alma_geri_alinmaz`, `barkod_uzun`, `toplam_cok`) ve uçta denetlenenler
@@ -336,10 +345,31 @@ gitmez. Yanıt kimliğe göre işlenir (gönderim sürerken eklenen kaybolmaz; i
 kez yazar). Ağ hatası, zaman aşımı (15 sn), 5xx, 403, 409 ve 429 üstel geri çekilmeyle (2 sn'den en çok 5 dakikaya, rastgele
 payla) yeniden denenir; 401'de bekler; 400, 404 ve 413'te parti "gönderilemeyenler" listesine kodu ve nedeniyle taşınır, bir
 daha denenmez. Bağlantı gelince, sekme öne gelince ve her okutmada boşaltma yeniden başlar. Sayfa yenilense, sunucu yeni sürüme
-geçse de kuyruk telefonda kalır ve açılışta gönderilir.
+geçse de kuyruk telefonda kalır ve açılışta gönderilir. Aynı kuyruğu başka sekme boşalttıysa (bu sekmenin bildiği bekleyen
+depoda yok: `baskaSekmeIsledi`) ekran toplamları sunucudan yeniden okur.
+
+**Telefonda kalan öbür kuyruklar** (`TelefondakiKuyruklar`, `src/components/magaza/telefondaki-kuyruklar.tsx`): kayıt belgenin
+şubesini ve dilini de taşır (`sube`, `dil`; sonradan eklenen alanlar). Sayımlar listesi ve sayım ekranı telefondaki bütün
+`asilpos.sayim.kuyruk:*` kayıtlarını tarar:
+
+- Kişinin **kendi öbür sayımlarındaki** kuyruklar (sekme kapanmış, sayım iptal edilmiş ya da yenisi açılmış) açılışta, bağlantı
+  gelince ve sayfa öne gelince arka planda aynı kurallarla gönderilir (yalnız aynı mağazanınkiler; başka mağazanın sayımı "o
+  mağazayı seçin" der). Kapanmış sayıma giden okutma `belge_kapali` ile "yazılamadı" olur: kutuda "Count #13: 4 scans not
+  recorded" ve sayımın ekranına bağlantı (orada nedeniyle listelenir, "Listeden kaldır" ile silinir). Kapalı belgeye okutma
+  sessizce kaybolmaz, sessizce de yazılmaz.
+- **Başka hesabın** bekleyen okutmaları gönderilmez (o kişinin adına yazılmaz: uç da `baska_kullanici` der); yalnız sayısı
+  görünür: "N scans from another account are waiting on this phone: sign in with that account and open the count". O hesapla
+  girilince Sayımlar ya da sayım ekranı gönderir.
+- **Çıkış:** kişinin bu telefonda bekleyen sayım okutması varsa profil menüsünden çıkışta, kaydın dilinde sorulur (kuyruk
+  silinmez; o hesapla yeniden girilince gider). Bekleyen yoksa soru yok: kafe hesaplarının çıkışı bugünkü gibi. Sorgu sayımın
+  veritabanını açmaz (`varsaTara`: veritabanı hiç kurulmamışsa yalnız localStorage), 1,5 sn'de yanıt yoksa çıkış engellenmez;
+  modül tembel yüklenir (kafe paketine girmez).
 
 Sözlük sayım açılınca bir kez iner ve telefonda saklanır (ETag ile; değişmediyse 304): okutma satırı sunucuyu beklemeden çizilir,
 eşleşmeyen barkod "bilinmeyen" görünür ve yine olay olarak gönderilir. Sözlükte arşivdeki ürün de var (rafta kalmış olabilir).
+Sayım sürerken sözlük eskiyebilir (müdür bilinmeyen barkodu yeni ürüne bağlar): yanıt telefonun sözlüğünde olmayan bir `urunId`
+söylerse, "bilinmeyen" diye çizilen kod ürünle yazılırsa ya da tanınan kod sunucuda bilinmeyen kalırsa (`sozlukEskidiMi`) sözlük
+ETag ile yeniden istenir (en sık 30 sn'de bir); satır ve sayılanlar ürünün adıyla görünür.
 UPC-A / UPC-E ve EAN-13'ün birbirine çevrilmesi yapılmaz: barkod katalogdaki haliyle eşlenir (sunucunun kuralı, `okutmaBarkodu`).
 
 ### Ölçüm
@@ -350,7 +380,12 @@ Chromium ile iki telefonla sayar: okutmadan satıra süre (Enter'ın keydown an�
 okutma, 4x CPU yavaşlatmalı ve yavaşlatmasız; iki telefon aynı ürün; çevrimdışı okutma, sunucunun yeniden açılması ve
 sayfanın yenilenmesi (tek gönderim, her okutma bir kez); 320, 390 ve 1280 px'te taşma ve 44 px hedefler; kör sayım (kasanın stok
 özeti ayırt edici bakiyelerle veritabanındayken personelin ve müdürün sayım sayfası, HTML ve RSC yükü, ekranın verisi ve sözlük
-o sayıları ve `beklenen`/`fark` anahtarını taşımaz).
+o sayıları ve `beklenen`/`fark` anahtarını taşımaz). İncelemeden sonra eklenen adım (7): yazılan gönderimin yanıtı düşürülür,
+telefon yeniden gönderir ("yinelenen"): ekrandaki ürün toplamı ve ilerleme sunucuyla aynı; Bölüm ve adet kutusu odaktayken dize
+biçimiyle okutma sayılır, kutuya yazılmaz; sayım sürerken katalogda karşılığı oluşan barkod adıyla görünür; çevrimdışı okutulup
+sekmesi kapanan, sonra iptal edilen sayımın okutmaları Sayımlar'da "yazılamadı" görünür; aynı telefonda müdür girince personelin
+bekleyen okutmaları sayısıyla görünür, kimsenin adına yazılmaz, personel yeniden girince onun adıyla gider; sekme başlığı
+İngilizce.
 
 **Sonuç (12 Ara 2026; 4 çekirdekli Linux, Chromium 158, `next build` + `next start`, 3.500 ürünlük sözlük, 320 px telefon,
 80 okutma; 1–3 ardışık, 4 aynı gün ayrı derlemeyle tam denetimlerden sonra; hedef p95 ≤ 100 ms):**
@@ -361,6 +396,12 @@ o sayıları ve `beklenen`/`fark` anahtarını taşımaz).
 | 2 | 2,1 / 3,3 / 4,9 ms | 10,7 / 17,3 / 33,0 ms | 59 ms |
 | 3 | 2,1 / 2,9 / 4,1 ms | 9,9 / 13,2 / 16,1 ms | yok (50 ms'yi aşan iş yok) |
 | 4 | 2,4 / 5,4 / 6,1 ms | 13,0 / 25,6 / 57,7 ms | 68 ms |
+| 5 (inceleme düzeltmeleri) | 2,2 / 3,2 / 6,3 ms | 11,3 / 21,7 / 29,3 ms | 50 ms |
+| 6 (inceleme düzeltmeleri) | 2,4 / 4,0 / 10,2 ms | 10,6 / 20,6 / 31,3 ms | 57 ms |
+
+Koşu 5 ve 6 inceleme düzeltmelerinden sonra (12 Ara, 7. adım dahil bütün denetimler geçti). Aynı gün makine başka bir işin testleriyle
+yüklüyken (4 çekirdekte yük ortalaması ~5,8) bir koşuda 4x yavaşlatmada okuyucunun iki kodu bölündü (tuş aralığı gerçek zamanla
+ölçülür; yük düşünce yeniden koşulan üç denemede hiç bölünme yok): ölçüm boş makinede koşulmalı.
 
 Satır sözlükten yerelde çözülür, sunucuyu beklemez: süre ağdan bağımsızdır. Uzun işler (50 ms üstü) arka plan güncellemesidir
 (gönderimin yanıtı, kuyruğun yeniden okunması; `startTransition`), okuyucunun tuşlarını bölmez: 4 × 163 okutmada hiçbir kod

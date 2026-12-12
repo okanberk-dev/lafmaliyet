@@ -190,11 +190,10 @@ export async function olaylariAl(request: Request): Promise<Response> {
           const r = await okutmalariYaz(kisi, z.belge, { ...ortak, olaylar: gecerli });
           for (const x of r.sonuclar) {
             const id = asil.get(x.id) ?? x.id;
-            if (x.durum === "yinelenen") sonuclar.push({ id, durum: "yinelenen" });
-            else {
-              sonuclar.push({ id, durum: x.urunId == null ? "bilinmeyen" : "yazildi" });
-              if (x.urunId != null) urunIds.add(x.urunId);
-            }
+            // Yinelenen olayın ürünü de toplamlara girer: yanıtı kaybolan gönderimi yeniden yollayan (ya da kuyruğu başka
+            // sekmesi boşaltan) telefon ürünün güncel sayılanını da alır
+            sonuclar.push({ id, durum: x.durum === "yinelenen" ? "yinelenen" : x.urunId == null ? "bilinmeyen" : "yazildi", urunId: x.urunId });
+            if (x.urunId != null) urunIds.add(x.urunId);
           }
           for (const x of r.reddedilen) sonuclar.push({ id: asil.get(x.id) ?? x.id, durum: "reddedildi", kod: x.neden, metin: x.metin });
           for (const o of gecerli) {
@@ -212,7 +211,7 @@ export async function olaylariAl(request: Request): Promise<Response> {
       try {
         const r = await adetDuzelt(kisi, z.belge, { olayId: d.olayId, yeniAdet: d.yeniAdet, geriAlmaId: d.geriAlmaId, yeniOlayId: d.yeniOlayId, zaman: d.zaman, ...ortak });
         for (const x of r.sonuclar) {
-          sonuclar.push({ id: ids.find((i) => i.toLowerCase() === x.id) ?? x.id, durum: x.durum === "yinelenen" ? "yinelenen" : x.urunId == null ? "bilinmeyen" : "yazildi" });
+          sonuclar.push({ id: ids.find((i) => i.toLowerCase() === x.id) ?? x.id, durum: x.durum === "yinelenen" ? "yinelenen" : x.urunId == null ? "bilinmeyen" : "yazildi", urunId: x.urunId });
           if (x.urunId != null) urunIds.add(x.urunId);
         }
       } catch (e) {

@@ -8,13 +8,18 @@ import { Zaman } from "@/components/magaza/zaman";
 import { PageHeader } from "@/components/panel/page-header";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
+import { sayimMetinleri, sayimSayfaBasligi } from "@/lib/perakende/sayim-metin";
 import { sayimBasligi, type SayimBasligi } from "@/server/perakende/stok-belgesi";
 import { UserError } from "@/server/user-error";
+import { selectedBranchRow } from "@/server/branch-scope";
 
 import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../kapi";
 
-export const metadata: Metadata = { title: "Sayım" };
+/** Sekme başlığı şubenin dilinde ("Count #7" / "Sayım #7") */
+export async function generateMetadata({ params }: PageProps<"/panel/magaza/sayim/[id]">): Promise<Metadata> {
+  const [{ id }, sube] = await Promise.all([params, selectedBranchRow().catch(() => null)]);
+  return { title: sayimSayfaBasligi(sube, id) };
+}
 
 /**
  * Sayım ekranı (KP-48a): okutma kutusu, son okutmalar, ürün başına sayılan, elle adet, son okutmayı geri alma, bölüm etiketi,

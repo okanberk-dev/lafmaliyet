@@ -15,6 +15,8 @@ export interface Depo {
   /** Kaydı okur, `fn` ile değiştirir ve yazar (tek işlem); yeni değeri döner */
   degistir<T>(anahtar: string, fn: (eski: unknown) => T): Promise<T>;
   yaz(anahtar: string, deger: unknown): Promise<void>;
+  /** Anahtarı önekle başlayan bütün kayıtlar (telefondaki bütün kuyruklar) */
+  tara(onek: string): Promise<{ anahtar: string; deger: unknown }[]>;
 }
 
 function idbAc(): Promise<IDBDatabase> {
@@ -64,6 +66,20 @@ class IdbDepo implements Depo {
   async yaz(anahtar: string, deger: unknown): Promise<void> {
     await this.degistir(anahtar, () => deger);
   }
+
+  tara(onek: string): Promise<{ anahtar: string; deger: unknown }[]> {
+    return new Promise((ok, red) => {
+      const out: { anahtar: string; deger: unknown }[] = [];
+      const r = this.db.transaction(DEPO, "readonly").objectStore(DEPO).openCursor(IDBKeyRange.bound(onek, `${onek}\uffff`));
+      r.onsuccess = () => {
+        const c = r.result;
+        if (!c) return ok(out);
+        out.push({ anahtar: String(c.key), deger: c.value });
+        c.continue();
+      };
+      r.onerror = () => red(r.error);
+    });
+  }
 }
 
 class YerelDepo implements Depo {
@@ -85,6 +101,28 @@ class YerelDepo implements Depo {
   async yaz(anahtar: string, deger: unknown): Promise<void> {
     localStorage.setItem(anahtar, JSON.stringify(deger));
   }
+
+  async tara(onek: string): Promise<{ anahtar: string; deger: unknown }[]> {
+    return yerelTara(onek);
+  }
+}
+
+function yerelTara(onek: string): { anahtar: string; deger: unknown }[] {
+  const out: { anahtar: string; deger: unknown }[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const a = localStorage.key(i);
+      if (!a?.startsWith(onek)) continue;
+      try {
+        out.push({ anahtar: a, deger: JSON.parse(localStorage.getItem(a) ?? "null") });
+      } catch {
+        // okunamayan kayıt atlanır
+      }
+    }
+  } catch {
+    // depo yok
+  }
+  return out;
 }
 
 let depo: Promise<Depo> | null = null;
@@ -93,6 +131,23 @@ let depo: Promise<Depo> | null = null;
 export function depoAc(): Promise<Depo> {
   depo ??= (typeof indexedDB === "undefined" ? Promise.reject(new Error("IndexedDB yok")) : idbAc().then((db) => new IdbDepo(db) as Depo)).catch(() => new YerelDepo());
   return depo;
+}
+
+/**
+ * Telefondaki kayıtları depo AÇMADAN tarar (çıkış uyarısı; kafe dahil her hesabın çıkışında çalışır): sayımın IndexedDB
+ * veritabanı hiç kurulmamışsa yalnız localStorage'a bakılır, böylece sayım yapmamış telefonda yeni veritabanı açılmaz.
+ * Tarayıcı veritabanlarını listeleyemiyorsa (eski tarayıcı) yalnız localStorage. Hata olursa boş liste: çıkış engellenmez
+ */
+export async function varsaTara(onek: string): Promise<{ anahtar: string; deger: unknown }[]> {
+  const yerel = yerelTara(onek);
+  try {
+    if (typeof indexedDB === "undefined" || typeof indexedDB.databases !== "function") return yerel;
+    const dbler = await indexedDB.databases();
+    if (!dbler.some((d) => d.name === DB_ADI)) return yerel;
+    return [...yerel, ...(await (await depoAc()).tara(onek))].filter((x, i, a) => a.findIndex((y) => y.anahtar === x.anahtar) === i);
+  } catch {
+    return yerel;
+  }
 }
 
 const CIHAZ_ANAHTARI = "asilpos.sayim.cihaz";

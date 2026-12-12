@@ -1,8 +1,10 @@
 /**
  * Mağaza ekranlarının menü kuralı (KP-48a; docs/MAGAZA-STOK.md › Telefonun sayım ekranları). Mağaza sayımı (`/panel/magaza`
- * altı) yalnız tek perakende şubesi seçiliyken ve o şubede stok özelliği açıkken menüde (kenar çubuğu, çekmece, alt menü,
- * komut paleti) görünür. "Tümü"de, online kanalda, kafe şubesinde (Tuzla, Marina) ve tipi bilinmeyen kapsamda görünmez: kafenin
- * menüsü, Yardım ve asistanın ekran listesi bugünkü gibi kalır (tests/stok-belgesi-sabit-db.test.ts).
+ * altı) yalnız tek perakende şubesi seçiliyken ve o şubede stok özelliği açıkken menüde (kenar çubuğu, çekmece, alt menü)
+ * görünür. "Tümü"de, online kanalda, kafe şubesinde (Tuzla, Marina) ve tipi bilinmeyen kapsamda görünmez: kafenin menüsü,
+ * Yardım ve asistanın ekran listesi bugünkü gibi kalır (tests/stok-belgesi-sabit-db.test.ts). Komut paleti ve Yardım'ın ekran
+ * listesi NAV_GROUPS'tan kurulur ve mağaza ekranını hiç taşımaz (tests/magaza-sayim.test.ts › palet): paletin Sayım'ı
+ * göstermesi ayrı iştir ve kafe paletinin aynı kalması için screenFeatureOn kapısıyla eklenir.
  *
  * Saf: veritabanına ve Next'e bağlı değil.
  */

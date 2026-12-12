@@ -405,7 +405,8 @@ export interface OkutmaSonucu {
   reddedilen: { id: string; neden: OkutmaRedNedeni; metin: string }[];
   /**
    * Reddedilmeyen her olayın sonucu (KP-48a, telefonun okutma ucu): yeni yazıldı ya da önceden yazılmıştı; yazılan olayın
-   * eşlendiği ürün (null: bilinmeyen barkod). Kasanın ucu bunu göndermez (alanları tek tek seçer)
+   * eşlendiği ürün (null: bilinmeyen barkod; yinelenende önceden yazılmış olayın ürünü). Kasanın ucu bunu göndermez (alanları
+   * tek tek seçer)
    */
   sonuclar: { id: string; durum: "yazildi" | "yinelenen"; urunId: number | null }[];
   /** Panelin saati (istemci saat farkını ölçer) */
@@ -455,9 +456,12 @@ async function olaylariYaz(
     const b = await belgeKilitle(tx, belgeId, subeId);
     const varis = new Date();
     const ids = g.olaylar.map((o) => o.id);
-    const onceden = new Set((await tx.select({ id: t.id }).from(t).where(inArray(t.id, ids))).map((r) => r.id));
+    // Önceden yazılmış olayın eşlendiği ürün de döner (bu belgedeyse): yanıtı kaybolan gönderim yeniden gelince telefon o
+    // ürünün toplamını da alır (KP-48a; yoksa ekrandaki toplam ve ilerleme sayfa yenilenene kadar eksik kalırdı)
+    const oncedenSatirlar = await tx.select({ id: t.id, urunId: t.urunId, belgeId: t.belgeId }).from(t).where(inArray(t.id, ids));
+    const onceden = new Map(oncedenSatirlar.map((r) => [r.id, r.belgeId === b.id ? r.urunId : null]));
     const yeni = g.olaylar.filter((o) => !onceden.has(o.id));
-    const oncekiler: OkutmaSonucu["sonuclar"] = g.olaylar.filter((o) => onceden.has(o.id)).map((o) => ({ id: o.id, durum: "yinelenen", urunId: null }));
+    const oncekiler: OkutmaSonucu["sonuclar"] = g.olaylar.filter((o) => onceden.has(o.id)).map((o) => ({ id: o.id, durum: "yinelenen", urunId: onceden.get(o.id) ?? null }));
     const bos = { yazilan: 0, yinelenen: onceden.size, gec: 0, reddedilen: [] as OkutmaSonucu["reddedilen"], sonuclar: oncekiler, simdi: varis.toISOString(), kapali: false };
     if (!yeni.length) return bos;
     const kabul = okutmaKabulu(b.durum as BelgeDurumu);
@@ -637,7 +641,7 @@ async function olaylariYaz(
     const yazilanSet = new Set(yazilanIds);
     const sonuclar: OkutmaSonucu["sonuclar"] = [
       ...oncekiler,
-      ...satirlar.map((x) => (yazilanSet.has(x.id!) ? { id: x.id!, durum: "yazildi" as const, urunId: x.urunId ?? null } : { id: x.id!, durum: "yinelenen" as const, urunId: null })),
+      ...satirlar.map((x) => (yazilanSet.has(x.id!) ? { id: x.id!, durum: "yazildi" as const, urunId: x.urunId ?? null } : { id: x.id!, durum: "yinelenen" as const, urunId: x.urunId ?? null })),
     ];
     return { yazilan, yinelenen, gec: gec ? yazilan : 0, reddedilen, sonuclar, simdi: varis.toISOString(), kapali: false };
   });

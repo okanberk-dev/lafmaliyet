@@ -12,6 +12,11 @@
  * 5. Düzen: 320 px, 390 px ve 1280 px'te yatay taşma yok; sayım ekranının dokunmatik hedefleri en az 44 px.
  * 6. Kör sayım: kasanın stok özeti (ayırt edici bakiyeler) veritabanındayken personel ve müdürün sayım sayfası (HTML ve RSC
  *    yükü), uçları ve sözlüğü o sayıları ve beklenen/fark anahtarını taşımaz.
+ * 7. İnceleme düzeltmeleri: (a) yazılan gönderimin yanıtı kaybolur, telefon yeniden gönderir ("yinelenen"): ekrandaki ürün
+ *    toplamı ve ilerleme sunucuyla aynı; (b) DataWedge'in dize biçimi Bölüm ve adet kutusu odaktayken okutma sayılır, kutuya
+ *    yazılmaz; (c) sayım sürerken katalogda karşılığı oluşan barkod sözlük yenilenince adıyla görünür; (d) kapanan sayımın
+ *    telefonda kalan okutmaları Sayımlar'da "yazılamadı" diye görünür, (e) başka hesabın bekleyen okutmaları sayısıyla görünür,
+ *    o kişinin adına yazılmaz, sahibi girince gider; (f) sekme başlığı şubenin dilinde.
  *
  *   createdb lm_sayim_e2e
  *   DATABASE_URL=postgres://localhost/lm_sayim_e2e npm run build        # göçler ve başlangıç verisi (yerel)
@@ -69,12 +74,15 @@ interface Sayfa {
   waitForSelector(s: string, o?: Record<string, unknown>): Promise<unknown>;
   click(s: string): Promise<void>;
   getByRole(rol: string, o: Record<string, unknown>): { click(): Promise<void>; first(): { click(): Promise<void> } };
-  keyboard: { type(t: string, o?: { delay?: number }): Promise<void>; press(k: string): Promise<void> };
+  keyboard: { type(t: string, o?: { delay?: number }): Promise<void>; press(k: string): Promise<void>; insertText(t: string): Promise<void> };
+  title(): Promise<string>;
+  fill(s: string, v: string): Promise<void>;
+  focus(s: string): Promise<void>;
   screenshot(o: Record<string, unknown>): Promise<unknown>;
   setViewportSize(v: { width: number; height: number }): Promise<void>;
   addInitScript(f: () => void): Promise<void>;
   on(olay: "response", f: (r: { url(): string; status(): number; request(): { method(): string } }) => void): void;
-  route(desen: string, f: (r: { abort(): Promise<void> }) => void): Promise<void>;
+  route(desen: string, f: (r: { abort(): Promise<void>; fetch(): Promise<unknown>; continue(): Promise<void> }) => void): Promise<void>;
   unroute(desen: string): Promise<void>;
   on(olay: "pageerror", f: (e: Error) => void): void;
   $$(s: string): Promise<Oge[]>;
@@ -272,7 +280,7 @@ async function duzen(sayfa: Sayfa, ad: string, dokunmatik = true): Promise<void>
   const d = await sayfa.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
   denetle(d.sw <= d.cw, `${ad}: yatay taşma yok (${d.sw} / ${d.cw} px)`);
   const kucuk: string[] = [];
-  for (const o of await sayfa.$$("[data-sayim-ekrani] button, [data-sayim-ekrani] a, [data-sayim-ekrani] input:not([type=hidden]), [data-sayim-listesi] a")) {
+  for (const o of await sayfa.$$("[data-sayim-ekrani] button, [data-sayim-ekrani] a, [data-sayim-ekrani] input:not([type=hidden]), [data-sayim-listesi] a, [data-telefondaki-kuyruklar] a")) {
     const k = await o.boundingBox();
     if (k && k.width > 0 && (k.height < 44 || k.width < 44)) kucuk.push(`${Math.round(k.width)}x${Math.round(k.height)}`);
   }
@@ -489,6 +497,151 @@ async function main() {
         denetle(y.durum === 200 && y.metin.length > 0 && !sizan.length && !anahtar, `${ad} · ${y.u}: ${y.durum}, ${y.tur.split(";")[0]}, ${y.metin.length} bayt; stok özetinin sayısı ve beklenen yok${sizan.length ? ` (SIZAN: ${sizan.join(", ")})` : ""}`);
       }
     }
+
+    // 7. İnceleme düzeltmeleri
+    console.log("7. Yanıt kaybı, dize biçimi, sözlük yenilenmesi, telefonda kalan kuyruklar, sekme başlığı");
+    await p.sayfa.goto(`${BASE}${SAYIM_YOLU}/${belge}`, { waitUntil: "networkidle" });
+    await p.sayfa.waitForSelector("[data-sayim-ekrani][data-sozluk='hazir']", { timeout: 30_000 });
+    const baslik = await p.sayfa.title();
+    // Başlığın sonu panelin adı (kökün şablonu, "· Asil yönetim paneli"); sayfanın kendi parçası şubenin dilinde
+    const sayfaBasligi = baslik.split(" · ")[0];
+    denetle(sayfaBasligi === `Count #${belge}`, `sekme başlığı şubenin dilinde (${baslik})`);
+    const satirSayisi = async (b: number, kod: string) => Number((await sql<{ n: string }[]>`SELECT count(*) AS n FROM magaza_stok_okutmalari WHERE belge_id = ${b} AND barkod = ${kod}`)[0].n);
+    const ekrandaki = async (kod: string) =>
+      p.sayfa.evaluate(
+        async ({ kod, sube, belge }) => {
+          const satir = document.querySelector(`[data-okutma-satiri="${kod}"]`)?.textContent ?? "";
+          const r = await fetch(`/api/magaza/sayim/belge?sube=${sube}&belge=${belge}&cihaz=x`, { cache: "no-store" });
+          const d = (await r.json()) as { ozet: { urun: number; adet: number } };
+          return {
+            toplam: Number(/Total (\d+)/.exec(satir)?.[1] ?? -1),
+            urun: Number(document.querySelector("[data-ilerleme-urun]")?.textContent?.replace(/\D/g, "") ?? -1),
+            adet: Number(document.querySelector("[data-ilerleme-adet]")?.textContent?.replace(/\D/g, "") ?? -1),
+            sunucu: d.ozet,
+          };
+        },
+        { kod, sube: SUBE, belge },
+      );
+
+    // (a) Yanıt kaybı: üçüncü okutmanın gönderimi sunucuya yazılır ama yanıtı telefona ulaşmaz; telefon yeniden gönderir
+    const kayip = barkodOf(200);
+    await okut(p.sayfa, kayip);
+    await okut(p.sayfa, kayip);
+    await bekle(async () => (await bekleyen(p.sayfa)) === 0 && (await satirSayisi(belge, kayip)) === 2, 15_000, "ilk iki okutma gitmedi").catch(() => {});
+    let dusuruldu = false;
+    await p.sayfa.route(OLAY_UCU, (r) => {
+      if (dusuruldu) return void r.continue();
+      dusuruldu = true;
+      void r.fetch().then(() => r.abort());
+    });
+    await okut(p.sayfa, kayip);
+    await bekle(async () => dusuruldu && (await bekleyen(p.sayfa)) === 0 && (await satirSayisi(belge, kayip)) === 3, 20_000, "yeniden gönderim olmadı").catch(() => {});
+    await p.sayfa.unroute(OLAY_UCU);
+    await bekle(async () => (await ekrandaki(kayip)).toplam === 3, 5_000, "ekrandaki toplam").catch(() => {});
+    const e = await ekrandaki(kayip);
+    denetle(dusuruldu && (await satirSayisi(belge, kayip)) === 3, `yanıtı kaybolan okutma bir kez yazıldı (${await satirSayisi(belge, kayip)} / 3)`);
+    denetle(e.toplam === 3, `yeniden gönderimden ("yinelenen") sonra ekrandaki toplam 3 (${e.toplam})`);
+    denetle(e.urun === e.sunucu.urun && e.adet === e.sunucu.adet, `ilerleme sunucuyla aynı (ekran ${e.urun} / ${e.adet}, sunucu ${e.sunucu.urun} / ${e.sunucu.adet})`);
+
+    // (b) DataWedge'in dize biçimi: Bölüm kutusu ve adet kutusu odaktayken gelen kod okutmadır, kutuya yazılmaz
+    const bolumKutusu = "[data-sayim-ekrani] input[data-bolum]";
+    await p.sayfa.fill(bolumKutusu, "Shelf 3");
+    await p.sayfa.focus(bolumKutusu);
+    const dize = barkodOf(201);
+    const onceCizim = await p.sayfa.evaluate(() => window.__sayimCizim?.length ?? 0);
+    await p.sayfa.keyboard.insertText(dize);
+    await p.sayfa.keyboard.press("Enter");
+    await p.sayfa.waitForFunction((n) => (window.__sayimCizim?.length ?? 0) > n, onceCizim, { timeout: 10_000 }).catch(() => {});
+    await bekle(async () => (await satirSayisi(belge, dize)) === 1, 10_000, "dize biçimindeki okutma yazılmadı").catch(() => {});
+    const bolumDegeri = await p.sayfa.evaluate((s) => (document.querySelector(s) as HTMLInputElement).value, bolumKutusu);
+    const yazilanBolum = (await sql<{ bolum: string | null }[]>`SELECT bolum FROM magaza_stok_okutmalari WHERE belge_id = ${belge} AND barkod = ${dize}`)[0]?.bolum ?? null;
+    denetle((await satirSayisi(belge, dize)) === 1 && bolumDegeri === "Shelf 3" && yazilanBolum === "Shelf 3", `Bölüm odaktayken dize biçimi okutma sayıldı, bölüm bozulmadı ("${bolumDegeri}", yazılan "${yazilanBolum}")`);
+    await p.sayfa.getByRole("button", { name: "Change quantity" }).first().click();
+    await p.sayfa.waitForSelector("[data-sayim-ekrani] form input[inputmode='numeric']");
+    const adetOnce = await p.sayfa.evaluate(() => (document.querySelector("[data-sayim-ekrani] form input[inputmode='numeric']") as HTMLInputElement).value);
+    await p.sayfa.focus("[data-sayim-ekrani] form input[inputmode='numeric']");
+    const dize2 = barkodOf(202);
+    await p.sayfa.keyboard.insertText(dize2);
+    await p.sayfa.keyboard.press("Enter");
+    await bekle(async () => (await satirSayisi(belge, dize2)) === 1, 10_000, "adet kutusundaki okutma yazılmadı").catch(() => {});
+    const adetSonra = await p.sayfa.evaluate(() => (document.querySelector("[data-sayim-ekrani] form input[inputmode='numeric']") as HTMLInputElement | null)?.value ?? null);
+    denetle((await satirSayisi(belge, dize2)) === 1 && adetSonra === adetOnce, `adet kutusu odaktayken dize biçimi okutma sayıldı, adet değişmedi (${adetOnce} → ${adetSonra})`);
+    await p.sayfa.getByRole("button", { name: "Cancel" }).first().click();
+    await p.sayfa.fill(bolumKutusu, "");
+
+    // (c) Sayım sürerken katalogda karşılığı oluşan barkod: sözlük yenilenir, satır ve sayılanlar adıyla
+    const yeniKod = ean13("400000000777");
+    await okut(p.sayfa, yeniKod);
+    // Ekrandaki sayaç kuyruğa yazılmadan önce de 0 gösterebilir (geçiş): ölçü veritabanı. İlk okutma ürün eklenmeden yazılmalı
+    await bekle(async () => (await satirSayisi(belge, yeniKod)) === 1, 10_000, "bilinmeyen okutma gitmedi").catch(() => {});
+    await sql`INSERT INTO perakende_urunler (branch_id, ad, barkod, kategori_yolu, satis_birimi, fiyat) VALUES (${SUBE}, 'New Arrival Throw', ${yeniKod}, 'Living > Cushions', 'adet', 50000)`;
+    await okut(p.sayfa, yeniKod);
+    await okut(p.sayfa, yeniKod);
+    await bekle(
+      async () => p.sayfa.evaluate(() => [...document.querySelectorAll("[data-sayilanlar] li")].some((li) => /New Arrival Throw\s*2/.test(li.textContent ?? ""))),
+      15_000,
+      "yeni ürün sayılanlarda adıyla görünmedi",
+    ).catch(() => {});
+    const yeniSatir = await p.sayfa.evaluate((k) => document.querySelector(`[data-okutma-satiri="${k}"]`)?.textContent ?? "", yeniKod);
+    await bekle(async () => (await satirSayisi(belge, yeniKod)) === 3 && (await bekleyen(p.sayfa)) === 0, 10_000, "yeni ürünün okutmaları gitmedi").catch(() => {});
+    const sayilanAd = await p.sayfa.evaluate(() => [...document.querySelectorAll("[data-sayilanlar] li")].map((li) => li.textContent ?? "").filter((t) => /New Arrival|#\d/.test(t)));
+    denetle(/New Arrival Throw/.test(yeniSatir) && !/Unknown/.test(yeniSatir) && /Total 2/.test(yeniSatir), `katalogda karşılığı oluşan barkod adıyla görünür ("${yeniSatir.slice(0, 60)}")`);
+    denetle(sayilanAd.length === 1 && /New Arrival Throw\s*2/.test(sayilanAd[0]), `sayılanlarda adsız "#kimlik" satırı yok (${JSON.stringify(sayilanAd)})`);
+
+    // (d) Kapanan sayımın telefonda kalan okutmaları: çevrimdışı okutulur, sekme kapanır, sayım iptal edilir, yenisi açılır
+    await p.baglam.setOffline(true);
+    const kalan = [barkodOf(300), barkodOf(301), barkodOf(302), barkodOf(303)];
+    for (const kod of kalan) await okut(p.sayfa, kod);
+    await bekle(async () => (await bekleyen(p.sayfa)) === kalan.length, 10_000, "çevrimdışı okutmalar kuyrukta yok").catch(() => {});
+    await p.sayfa.close();
+    await sql`UPDATE magaza_stok_belgeleri SET durum = 'iptal' WHERE id = ${belge}`;
+    await m.sayfa.goto(`${BASE}${SAYIM_YOLU}`, { waitUntil: "networkidle" });
+    await m.sayfa.getByRole("link", { name: "Start a count" }).first().click();
+    await m.sayfa.waitForURL(/\/panel\/magaza\/sayim\/yeni$/);
+    await m.sayfa.getByRole("button", { name: "Start count" }).click();
+    await m.sayfa.waitForURL(/\/panel\/magaza\/sayim\/\d+$/, { timeout: 20_000 });
+    const belge2 = Number(/(\d+)$/.exec(m.sayfa.url())![1]);
+    await p.baglam.setOffline(false);
+    const p2 = await p.baglam.newPage();
+    p2.on("pageerror", (x) => hatalar.push(`sayfa hatası (personel): ${x.message}`));
+    await p2.goto(`${BASE}${SAYIM_YOLU}`, { waitUntil: "networkidle" });
+    await p2.waitForSelector(`[data-telefondaki-kuyruk="${belge}"][data-reddedilen="${kalan.length}"]`, { timeout: 20_000 }).catch(() => {});
+    const gosterge = await p2.evaluate((b) => {
+      const li = document.querySelector(`[data-telefondaki-kuyruk="${b}"]`);
+      return li ? { bekleyen: li.getAttribute("data-bekleyen"), reddedilen: li.getAttribute("data-reddedilen"), metin: li.textContent ?? "" } : null;
+    }, belge);
+    const kapaliSatir = Number((await sql<{ n: string }[]>`SELECT count(*) AS n FROM magaza_stok_okutmalari WHERE belge_id = ${belge} AND barkod IN ${sql(kalan)}`)[0].n);
+    denetle(
+      !!gosterge && gosterge.bekleyen === "0" && gosterge.reddedilen === String(kalan.length) && kapaliSatir === 0,
+      `kapanan sayımın ${kalan.length} okutması Sayımlar'da "yazılamadı" diye görünür, yazılmadı (${gosterge?.metin ?? "gösterge yok"}; veritabanında ${kapaliSatir})`,
+    );
+    await duzen(p2, "Sayımlar 320 px (telefonda bekleyen göstergesiyle)");
+    await ingilizce(p2, "Sayımlar (gösterge)");
+    await ekran(p2, "sayimlar-bekleyen-320");
+    denetle((await p2.title()).split(" · ")[0] === "Stock count", `Sayımlar'ın sekme başlığı İngilizce (${await p2.title()})`);
+
+    // (e) Başka hesabın okutmaları: personel çevrimdışı okutur, telefonda müdür girer
+    await p2.goto(`${BASE}${SAYIM_YOLU}/${belge2}`, { waitUntil: "networkidle" });
+    await p2.waitForSelector("[data-sayim-ekrani][data-sozluk='hazir']", { timeout: 30_000 });
+    await p.baglam.setOffline(true);
+    const baskasi = [barkodOf(400), barkodOf(401), barkodOf(402)];
+    for (const kod of baskasi) await okut(p2, kod);
+    await bekle(async () => (await bekleyen(p2)) === baskasi.length, 10_000, "personelin çevrimdışı okutmaları kuyrukta yok").catch(() => {});
+    const guvenli = session.SESSION_COOKIE.startsWith("__Host-");
+    const cerezUrl = guvenli ? BASE.replace(/^http:/, "https:") : BASE;
+    await p.baglam.addCookies([{ name: session.SESSION_COOKIE, value: await imzala(mudur), url: cerezUrl, httpOnly: true, secure: guvenli, sameSite: "Lax" }]);
+    await p.baglam.setOffline(false);
+    await p2.goto(`${BASE}${SAYIM_YOLU}/${belge2}`, { waitUntil: "networkidle" });
+    await p2.waitForSelector(`[data-baska-hesap="${baskasi.length}"]`, { timeout: 15_000 }).catch(() => {});
+    const baskaGorunur = await p2.evaluate(() => document.querySelector("[data-baska-hesap]")?.getAttribute("data-baska-hesap") ?? null);
+    const mudurAdina = Number((await sql<{ n: string }[]>`SELECT count(*) AS n FROM magaza_stok_okutmalari WHERE belge_id = ${belge2} AND barkod IN ${sql(baskasi)}`)[0].n);
+    denetle(baskaGorunur === String(baskasi.length) && mudurAdina === 0, `müdürün ekranında personelin ${baskasi.length} okutması bekliyor görünür, kimsenin adına yazılmadı (${baskaGorunur}; ${mudurAdina})`);
+    await p.baglam.addCookies([{ name: session.SESSION_COOKIE, value: await imzala(personel), url: cerezUrl, httpOnly: true, secure: guvenli, sameSite: "Lax" }]);
+    await p2.goto(`${BASE}${SAYIM_YOLU}/${belge2}`, { waitUntil: "networkidle" });
+    const personelAdina = async () => Number((await sql<{ n: string }[]>`SELECT count(*) AS n FROM magaza_stok_okutmalari WHERE belge_id = ${belge2} AND kisi_id = ${personel.id} AND barkod IN ${sql(baskasi)}`)[0].n);
+    await bekle(async () => (await personelAdina()) === baskasi.length, 20_000, "personel girince okutmaları gitmedi").catch(() => {});
+    denetle((await personelAdina()) === baskasi.length, `personel yeniden girince ${baskasi.length} okutma onun adıyla yazıldı (${await personelAdina()})`);
+    await p2.close();
 
     for (const x of [m, p, b]) await x.baglam.close();
     console.log(`\nÖlçüm: ${JSON.stringify(olcum)}`);

@@ -326,7 +326,22 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
     // Yeniden gönderim (bağlantı yanıttan önce koptu): hiçbiri ikinci kez yazılmaz
     const t = await gonder(zarf(kisi.nairobiPersoneli, sayim, [bej, bej2, bilinmez, arsiv]));
     assert.deepEqual(Object.values(sonucOf(t)), Array(4).fill(["yinelenen", null]));
-    assert.deepEqual((t.govde as unknown as SayimOlayYaniti).ozet, y.ozet);
+    const ty = t.govde as unknown as SayimOlayYaniti;
+    assert.deepEqual(ty.ozet, y.ozet);
+    // Yinelenen olayın ürünü ve barkodu da yanıtın toplamlarında: telefon ekrandaki toplamı ve ilerlemeyi yeniden kurar
+    // (yoksa yanıtı kaybolan gönderimden sonra sayfa yenilenene kadar eksik kalırdı)
+    assert.deepEqual(new Map(ty.urunler.map((x) => [x.urunId, x.sayilan])), new Map([[urun.bej, 2], [urun.arsiv, 2]]));
+    assert.deepEqual(ty.bilinmeyenler, [{ barkod: "123456789", sayilan: 1 }]);
+    assert.deepEqual(
+      Object.fromEntries(ty.sonuclar.map((x) => [x.id, x.urunId])),
+      { [bej.id]: urun.bej, [bej2.id]: urun.bej, [bilinmez.id]: null, [arsiv.id]: urun.arsiv },
+      "yinelenen olay eşlendiği ürünü söyler",
+    );
+    assert.deepEqual(
+      Object.fromEntries(y.sonuclar.filter((x) => x.durum !== "reddedildi" && x.durum !== "yinelenen").map((x) => [x.id, x.urunId])),
+      { [bej.id]: urun.bej, [bej2.id]: urun.bej, [bilinmez.id]: null, [arsiv.id]: urun.arsiv },
+      "yazılan olay eşlendiği ürünü söyler",
+    );
     assert.equal((await db.select().from(s.magazaStokOkutmalari)).length, 4);
   });
 
@@ -483,5 +498,28 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
     const r = await eylem.magazaSayimiAc("mombasa", { kapsam: "tam", acilis: true });
     assert.deepEqual([r.ok, !r.ok && r.kod], [false, "acilis_uygulanmis"]);
     assert.equal(await b.acilisSecilebilir(kisi.nairobiPersoneli, "nairobi"), false, "personel açılış sayımını seçemez");
+  });
+
+  test("sayım sürerken katalogda karşılığı oluşan barkod: sonraki okutma ürünüyle yazılır, yanıt ürünü söyler, sözlüğün ETag'i değişir", async () => {
+    await oturum(kisi.mombasaMuduru);
+    const ac = await eylem.magazaSayimiAc("mombasa", { kapsam: "tam" });
+    assert.ok(ac.ok);
+    const kod = "6290000077771";
+    const ilk = olay(kod);
+    const r1 = await gonder({ ...zarf(kisi.mombasaMuduru, ac.id, [ilk]), sube: "mombasa" });
+    const y1 = r1.govde as unknown as SayimOlayYaniti;
+    assert.deepEqual(y1.sonuclar.map((x) => [x.durum, x.urunId]), [["bilinmeyen", null]]);
+    const once = (await sozlukAl("mombasa")).basliklar.get("etag");
+    // Müdür bilinmeyen barkodu yeni ürüne bağlar (KP-20 kataloğu)
+    const k = await import("../src/server/perakende/katalog");
+    const yeniUrun = (await k.urunOlustur(kisi.ana, "mombasa", { ad: "New Arrival Throw", barkod: kod, fiyat: 500_00 })).urun.id;
+    const iki = [olay(kod), olay(kod)];
+    const r2 = await gonder({ ...zarf(kisi.mombasaMuduru, ac.id, iki), sube: "mombasa" });
+    const y2 = r2.govde as unknown as SayimOlayYaniti;
+    assert.deepEqual(y2.sonuclar.map((x) => [x.durum, x.urunId]), [["yazildi", yeniUrun], ["yazildi", yeniUrun]], "telefon sözlüğünde olmayan ürünü yanıttan görür");
+    assert.deepEqual(y2.urunler, [{ urunId: yeniUrun, sayilan: 2 }]);
+    const sonra = await sozlukAl("mombasa", { "if-none-match": once! });
+    assert.equal(sonra.durum, 200, "sözlük değişti: telefonun koşullu isteği yeni sözlüğü alır");
+    assert.ok((sonra.govde as { urunler: unknown[][] }).urunler.some((x) => x[0] === yeniUrun && x[2] === "New Arrival Throw"));
   });
 });

@@ -86,6 +86,14 @@ export interface SayimMetinleri {
   sozlukYok: string;
   yukleniyor: string;
   okuyucuKapali: string;
+  // Telefonda bekleyen başka kuyruklar (başka sayım, başka hesap) ve çıkış uyarısı
+  telefondaBaslik: string;
+  telefondaBekliyor: (belgeAdi: string, n: number) => string;
+  telefondaGonderilemedi: (belgeAdi: string, n: number) => string;
+  telefondaBaskaMagaza: string;
+  telefondaAc: string;
+  baskaHesabin: (n: number) => string;
+  cikisUyarisi: (n: number) => string;
 }
 
 export const SAYIM_METINLERI: Readonly<Record<SubeDili, SayimMetinleri>> = {
@@ -206,6 +214,14 @@ export const SAYIM_METINLERI: Readonly<Record<SubeDili, SayimMetinleri>> = {
     sozlukYok: "Ürün listesi alınamadı: okutmalar yine sayılır, adlar sonra görünür.",
     yukleniyor: "Yükleniyor…",
     okuyucuKapali: "Bu şubede barkod okuyucu kapalı: barkodu kutuya yazıp Enter'a basın.",
+    telefondaBaslik: "Bu telefonda bekleyen okutmalar",
+    telefondaBekliyor: (ad, n) => `${ad}: ${n.toLocaleString("tr-TR")} okutma gönderilmeyi bekliyor`,
+    telefondaGonderilemedi: (ad, n) => `${ad}: ${n.toLocaleString("tr-TR")} okutma yazılamadı`,
+    telefondaBaskaMagaza: "başka mağazanın sayımı: o mağazayı seçin",
+    telefondaAc: "Sayımı aç",
+    baskaHesabin: (n) => `Bu telefonda başka bir hesabın ${n.toLocaleString("tr-TR")} okutması gönderilmeyi bekliyor: o hesapla girip sayımı açın.`,
+    cikisUyarisi: (n) =>
+      `Bu telefonda ${n.toLocaleString("tr-TR")} sayım okutmanız gönderilmeyi bekliyor. Çıkarsanız telefonda kalır ve bu hesapla yeniden girip sayımı açınca gönderilir. Yine de çıkılsın mı?`,
   },
   en: {
     baslik: "Stock count",
@@ -324,6 +340,14 @@ export const SAYIM_METINLERI: Readonly<Record<SubeDili, SayimMetinleri>> = {
     sozlukYok: "Couldn't load the product list: scans still count and names appear later.",
     yukleniyor: "Loading…",
     okuyucuKapali: "The barcode scanner is off for this branch: type the barcode in the box and press Enter.",
+    telefondaBaslik: "Scans waiting on this phone",
+    telefondaBekliyor: (ad, n) => `${ad}: ${n.toLocaleString("en-GB")} ${n === 1 ? "scan" : "scans"} waiting to be sent`,
+    telefondaGonderilemedi: (ad, n) => `${ad}: ${n.toLocaleString("en-GB")} ${n === 1 ? "scan" : "scans"} not recorded`,
+    telefondaBaskaMagaza: "another store's count: select that store",
+    telefondaAc: "Open count",
+    baskaHesabin: (n) => `${n.toLocaleString("en-GB")} ${n === 1 ? "scan" : "scans"} from another account ${n === 1 ? "is" : "are"} waiting on this phone: sign in with that account and open the count.`,
+    cikisUyarisi: (n) =>
+      `${n.toLocaleString("en-GB")} of your count ${n === 1 ? "scan is" : "scans are"} still waiting on this phone. If you sign out they stay here and are sent when you sign in again with this account and open the count. Sign out anyway?`,
   },
 };
 
@@ -336,4 +360,16 @@ export function sayimMetinleri(dil: string | null | undefined): SayimMetinleri {
 export function redMetni(kod: string | null | undefined, dil: string | null | undefined): string {
   const m = sayimMetinleri(dil);
   return (kod && m.redNedeni[kod]) || m.redBilinmeyen;
+}
+
+/**
+ * Mağaza sayımı sayfalarının sekme başlığı (belge adı; ekran okuyucusu da okur), seçili şubenin dilinde: Sayımlar, Sayım aç ya
+ * da sayımın adı. Şube yoksa ("Tümü") ya da dili Türkçeyse Türkçe. Telefonun üst çubuğu ve alt menüsü panelin ortak menü
+ * adlarını kullanır (Türkçe; docs/MAGAZA-STOK.md › Telefonun sayım ekranları)
+ */
+export function sayimSayfaBasligi(sube: { locale?: string | null } | null | undefined, sayfa: "liste" | "yeni" | string): string {
+  const m = sayimMetinleri(sube?.locale === "en" ? "en" : "tr");
+  if (sayfa === "liste") return m.baslik;
+  if (sayfa === "yeni") return m.sayimAc;
+  return /^\d{1,10}$/.test(sayfa) ? m.belgeAdi(Number(sayfa)) : m.baslik;
 }

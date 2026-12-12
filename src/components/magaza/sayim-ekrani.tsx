@@ -11,11 +11,13 @@ import { fieldControl } from "@/components/ui/form";
 import type { Okutma } from "@/lib/barkod/okutma";
 import { redMetni, sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import {
+  baskaSekmeIsledi,
   bekleyenEtkisi,
   geriCekilme,
   hataKarari,
   kuyrugaEkle,
   kuyrukAnahtari,
+  kuyrukEtiketle,
   kuyrukOku,
   partiKimlikleri,
   partiyiReddet,
@@ -26,13 +28,15 @@ import {
   type KuyrukOgesi,
   type Parti,
 } from "@/lib/perakende/sayim-kuyruk";
-import { SayimSozlugu, type SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
+import { SayimSozlugu, sozlukEskidiMi, type SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
 import { SAYIM_BELGE_UCU, SAYIM_OLAY_UCU, SAYIM_SOZLESME_SURUMU, SAYIM_SOZLUK_UCU, type SayimOlayi, type SayimOlayYaniti, type SayimOzeti } from "@/lib/perakende/sayim-ucu";
 import { BOLUM_EN_COK, okutmaBarkodu, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
 import { cihazKimligi, depoAc, type Depo } from "./sayim-depo";
+import { sayimIstegi as istek } from "./sayim-gonder";
+import { TelefondakiKuyruklar } from "./telefondaki-kuyruklar";
 
 /*
  * Mağazanın sayım ekranı (KP-48a; docs/MAGAZA-STOK.md › Telefonun sayım ekranları), telefon önce. Okutma (Zebra DataWedge
@@ -83,8 +87,9 @@ interface BelgeYaniti {
 }
 
 const SON_EN_COK = 40;
-const ISTEK_SURESI_MS = 15_000;
 const LISTE_ILK = 50;
+/** Sözlüğün eskidiği için yeniden doğrulanması (sunucu sözlükte olmayan bir ürün söyleyince) en sık bu arayla */
+const SOZLUK_DOGRULAMA_MS = 30_000;
 const sozlukAnahtari = (sube: string) => `asilpos.sayim.sozluk:${sube}`;
 const bolumAnahtari = (belge: number) => `asilpos.sayim.bolum:${belge}`;
 
@@ -92,16 +97,6 @@ declare global {
   interface Window {
     /** Ölçüm (scripts/magaza-sayim-e2e.mjs): okutmanın satıra çizildiği an */
     __sayimCizim?: { kod: string; an: number }[];
-  }
-}
-
-async function istek(url: string, init?: RequestInit): Promise<Response> {
-  const c = new AbortController();
-  const t = setTimeout(() => c.abort(), ISTEK_SURESI_MS);
-  try {
-    return await fetch(url, { ...init, signal: c.signal, credentials: "same-origin", cache: "no-store" });
-  } finally {
-    clearTimeout(t);
   }
 }
 
@@ -129,6 +124,9 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
   const sozlukRef = useRef<SayimSozlugu | null>(null);
   const cizilecek = useRef<string | null>(null);
   const bolumRef = useRef("");
+  /** Bu sekmenin depoya en son yazdığı ya da depodan okuduğu kuyruk (başka sekmenin boşalttığını anlamak için) */
+  const kuyrukRef = useRef<KuyrukKaydi>(kuyruk);
+  const sozlukDogrulandi = useRef(0);
   useEffect(() => {
     sozlukRef.current = sozluk;
   }, [sozluk]);
@@ -180,12 +178,35 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
   const kuyrukDegistir = useCallback(
     async (fn: (k: KuyrukKaydi) => KuyrukKaydi) => {
       const depo = depoRef.current ?? (depoRef.current = await depoAc());
-      const yeni = await depo.degistir(anahtar, (ham) => fn(kuyrukOku(ham, kisiId, ilkBelge.id)));
+      // Kayıt belgenin şubesini ve dilini de taşır: başka ekranda gösterilir, arka planda gönderilir (telefondaki-kuyruklar.tsx)
+      const yeni = await depo.degistir(anahtar, (ham) => kuyrukEtiketle(fn(kuyrukOku(ham, kisiId, ilkBelge.id)), sube, dil));
+      kuyrukRef.current = yeni;
       // Arka plan güncellemesi kesilebilir (geçiş): okuyucunun tuşları ve yeni satırın çizimi beklemez
       startTransition(() => setKuyruk(yeni));
       return yeni;
     },
-    [anahtar, kisiId, ilkBelge.id],
+    [anahtar, kisiId, ilkBelge.id, sube, dil],
+  );
+
+  /** Sözlük: telefondaki kopya ve ETag ile koşullu istek (değişmediyse 304) */
+  const sozlukDogrula = useCallback(
+    async (kopya?: { etag?: string | null; urunler?: SozlukSatiri[] }) => {
+      const depo = depoRef.current ?? (depoRef.current = await depoAc());
+      kopya ??= (await depo.oku(sozlukAnahtari(sube))) as { etag?: string | null; urunler?: SozlukSatiri[] } | undefined;
+      try {
+        const r = await istek(`${SAYIM_SOZLUK_UCU}?${new URLSearchParams({ sube })}`, { headers: kopya?.etag ? { "If-None-Match": kopya.etag } : {} });
+        if (r.status === 200) {
+          const d = (await r.json()) as { urunler: SozlukSatiri[] };
+          const etag = r.headers.get("ETag");
+          setSozluk(new SayimSozlugu(d.urunler));
+          setSozlukDurumu("hazir");
+          await depo.yaz(sozlukAnahtari(sube), { etag, urunler: d.urunler });
+        } else if (r.status !== 304 && !kopya?.urunler) setSozlukDurumu("yok");
+      } catch {
+        if (!kopya?.urunler) setSozlukDurumu("yok");
+      }
+    },
+    [sube],
   );
 
   const satirlariIsle = useCallback((sonuclar: Map<string, { durum: SatirDurumu; kod?: string }>, geriAlinanlar: Map<string, string>) => {
@@ -214,6 +235,9 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
         for (let tur = 0; tur < 1000; tur++) {
           const depo = depoRef.current ?? (depoRef.current = await depoAc());
           const k = kuyrukOku(await depo.oku(anahtar), kisiId, ilkBelge.id);
+          // Aynı kuyruğu başka sekme boşalttıysa bu sekmenin toplamları eskidir: ekran sunucudan yeniden okunur
+          if (tur === 0 && baskaSekmeIsledi(kuyrukRef.current, k)) void yenile();
+          kuyrukRef.current = k;
           startTransition(() => setKuyruk(k));
           const parti: Parti | null = siradakiParti(k);
           if (!parti) {
@@ -246,6 +270,14 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
           if (r.ok) {
             const y = (await r.json()) as SayimOlayYaniti;
             await kuyrukDegistir((kk) => yanitiIsle(kk, y, Date.now()));
+            // Sunucu sözlükte olmayan bir ürün söyledi (sayım sürerken barkod ürüne bağlandı): sözlük koşullu yeniden istenir
+            const barkodlar = new Map(
+              parti.tur === "okutma" ? parti.olaylar.map((o) => [o.id, o.barkod] as const) : partiKimlikleri(parti).map((id) => [id, k.bekleyen[0]?.tur === "duzeltme" ? k.bekleyen[0].yerel.barkod : null] as const),
+            );
+            if (Date.now() - sozlukDogrulandi.current > SOZLUK_DOGRULAMA_MS && sozlukEskidiMi(sozlukRef.current, y.sonuclar, (id) => barkodlar.get(id))) {
+              sozlukDogrulandi.current = Date.now();
+              void sozlukDogrula();
+            }
             startTransition(() => {
               setToplamlar((eski) => {
                 const t = new Map(eski);
@@ -281,7 +313,7 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
         setGonderim((g) => ({ ...g, calisiyor: false }));
       }
     },
-    [anahtar, kisiId, ilkBelge.id, sube, kuyrukDegistir, satirlariIsle, yenile],
+    [anahtar, kisiId, ilkBelge.id, sube, kuyrukDegistir, satirlariIsle, yenile, sozlukDogrula],
   );
 
   const ekle = useCallback(
@@ -307,6 +339,7 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
       } catch {
         // depo yok
       }
+      kuyrukRef.current = k;
       setKuyruk(k);
       // Telefonda bekleyen ve reddedilen okutmalar listede (yeniden yükleme, yeni sürüm)
       setSon(
@@ -317,26 +350,14 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
           .reverse()
           .slice(0, SON_EN_COK),
       );
-      // Sözlük: telefondaki kopya ve ETag; değişmediyse 304
-      const kopya = (await depo.oku(sozlukAnahtari(sube))) as { etag?: string; urunler?: SozlukSatiri[] } | undefined;
+      // Sözlük: telefondaki kopya hemen, sonra ETag ile koşullu istek (değişmediyse 304)
+      const kopya = (await depo.oku(sozlukAnahtari(sube))) as { etag?: string | null; urunler?: SozlukSatiri[] } | undefined;
       if (kopya?.urunler && !iptal) {
         setSozluk(new SayimSozlugu(kopya.urunler));
         setSozlukDurumu("hazir");
       }
-      try {
-        const r = await istek(`${SAYIM_SOZLUK_UCU}?${new URLSearchParams({ sube })}`, { headers: kopya?.etag ? { "If-None-Match": kopya.etag } : {} });
-        if (r.status === 200) {
-          const d = (await r.json()) as { urunler: SozlukSatiri[] };
-          const etag = r.headers.get("ETag");
-          if (!iptal) {
-            setSozluk(new SayimSozlugu(d.urunler));
-            setSozlukDurumu("hazir");
-          }
-          await depo.yaz(sozlukAnahtari(sube), { etag, urunler: d.urunler });
-        } else if (r.status !== 304 && !kopya?.urunler && !iptal) setSozlukDurumu("yok");
-      } catch {
-        if (!kopya?.urunler && !iptal) setSozlukDurumu("yok");
-      }
+      if (iptal) return;
+      await sozlukDogrula(kopya ?? {});
       await yenile();
       if (!iptal) void bosalt(true);
     })();
@@ -462,6 +483,7 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
 
   return (
     <div lang={dil} className="flex flex-col gap-4" data-sayim-ekrani="" data-sozluk={sozlukDurumu}>
+      <TelefondakiKuyruklar kisiId={kisiId} sube={sube} dil={dil} haric={ilkBelge.id} />
       {!belge.okutmayaAcik ? (
         <p role="status" className="flex items-start gap-2 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-ink">
           <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -480,7 +502,7 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
               value={bolum}
               maxLength={BOLUM_EN_COK}
               placeholder={m.bolumYerTutucu}
-              data-barkod-yok=""
+              data-bolum=""
               autoComplete="off"
               onChange={(e) => {
                 setBolum(e.target.value);
@@ -657,7 +679,7 @@ function AdetFormu({ m, adet, ad, onKaydet, onVazgec }: { m: ReturnType<typeof s
     >
       <label className="flex w-28 flex-col gap-1">
         <span className="text-[13px] font-medium text-ink-soft">{m.yeniAdet}</span>
-        <input type="text" inputMode="numeric" pattern="[0-9]*" autoFocus value={deger} onChange={(e) => setDeger(e.target.value)} data-barkod-yok="" className={cn(fieldControl, "h-11 tabular-nums")} />
+        <input type="text" inputMode="numeric" pattern="[0-9]*" autoFocus value={deger} onChange={(e) => setDeger(e.target.value)} className={cn(fieldControl, "h-11 tabular-nums")} />
       </label>
       <Button type="submit" size="lg">
         {m.kaydet}

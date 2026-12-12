@@ -96,3 +96,28 @@ export function kategoriAgaci(yollar: readonly { yol: string; urun: number }[]):
     return as.length - bs.length;
   });
 }
+
+/**
+ * Sözlük eskidi mi (KP-48a): sunucu bir olayı telefonun sözlüğünde olmayan bir ürünle eşledi (sayım sürerken bilinmeyen barkod
+ * bir ürüne bağlandı ya da yeni ürün eklendi), telefonun "bilinmeyen" diye çizdiği kod ürünle yazıldı ya da telefonun tanıdığı
+ * kod sunucuda bilinmeyen kaldı (barkod üründen alındı). Öyleyse telefon sözlüğü koşullu (ETag) yeniden ister: değişmediyse 304.
+ * `barkodOf`: gönderilen olayın kimliğinden barkodu
+ */
+export function sozlukEskidiMi(
+  sozluk: SayimSozlugu | null,
+  sonuclar: readonly { id: string; durum: string; urunId?: number | null }[],
+  barkodOf: (id: string) => string | null | undefined,
+): boolean {
+  if (!sozluk) return false;
+  for (const x of sonuclar) {
+    if (x.durum === "reddedildi") continue;
+    if (x.urunId != null && !sozluk.urun(x.urunId)) return true;
+    if (x.durum === "yinelenen") continue;
+    const barkod = barkodOf(x.id);
+    if (barkod == null) continue;
+    const yerel = sozluk.bul(barkod);
+    if (x.durum === "yazildi" && !yerel) return true;
+    if (x.durum === "bilinmeyen" && yerel) return true;
+  }
+  return false;
+}

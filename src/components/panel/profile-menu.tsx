@@ -60,7 +60,10 @@ export function PanelProfileMenu({
       accountItems={accountItems}
       workspaceItems={cafeItems}
       appearance={<ThemeChoice inMenu className="dark:bg-panel" />}
-      onSignOut={() => {
+      onSignOut={async () => {
+        // Mağaza sayımının telefonda bekleyen okutmaları varsa önce sorulur (docs/MAGAZA-STOK.md › Kuyruk; yoksa soru yok)
+        const onay = await import("@/components/magaza/cikis-uyarisi").then((x) => x.sayimCikisOnayi(user.id)).catch(() => true);
+        if (!onay) return;
         // Asistanın cihazdaki sohbet geçmişi bu kullanıcıyla gider (docs/ASISTAN.md › Sohbet geçmişi)
         forgetAssistantData(user.id, [safeStore("localStorage"), safeStore("sessionStorage")]);
         void forgetDeviceOnSignOut().finally(() => logoutAction().catch(toastUnreachable));

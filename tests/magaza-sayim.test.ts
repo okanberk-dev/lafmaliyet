@@ -18,30 +18,37 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { bottomNavFor, navTreeFor, screenFeatureOn } from "../src/components/panel/nav";
+import { NAV_FOOTER, NAV_GROUPS, bottomNavFor, navTreeFor, screenFeatureOn } from "../src/components/panel/nav";
+import { kutudaMetinOkutmasi } from "../src/lib/barkod/algilayici";
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamSubeTipi } from "../src/lib/branch-features";
 import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { MAGAZA_SAYIM_YOLU, magazaEkraniAcik, magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
 import {
+  baskaSekmeIsledi,
   bekleyenEtkisi,
   bosKuyruk,
   geriCekilme,
   GERI_CEKILME_EN_COK_MS,
   GERI_CEKILME_ILK_MS,
   hataKarari,
+  kisininBekleyeni,
   kuyrugaEkle,
   kuyrukAnahtari,
+  kuyrukAnahtariOku,
+  kuyrukEtiketle,
+  kuyrukGostergesi,
   kuyrukOku,
   partiKimlikleri,
   partiyiReddet,
   reddedilenleriTemizle,
   siradakiParti,
+  telefondakiKuyruklar,
   yanitiIsle,
   type KuyrukKaydi,
   type KuyrukOgesi,
 } from "../src/lib/perakende/sayim-kuyruk";
-import { redMetni, sayimMetinleri } from "../src/lib/perakende/sayim-metin";
-import { kategoriAgaci, SayimSozlugu } from "../src/lib/perakende/sayim-sozluk";
+import { redMetni, sayimMetinleri, sayimSayfaBasligi } from "../src/lib/perakende/sayim-metin";
+import { kategoriAgaci, SayimSozlugu, sozlukEskidiMi } from "../src/lib/perakende/sayim-sozluk";
 import { KOR_SAYIM_YASAK_ANAHTARLAR, olayDenetle, SAYIM_ISTEK_HATALARI, SAYIM_OLAY_REDLERI, SAYIM_TOPLU_EN_COK, sayimZarfiSemasi, type SayimOlayi } from "../src/lib/perakende/sayim-ucu";
 
 const root = join(__dirname, "..");
@@ -328,4 +335,118 @@ test("kör sayım: yanıt türleri ve sözlük satırı beklenen, fark, stok, fi
   const ekrana = sayfa.slice(sayfa.indexOf("<SayimEkrani"), sayfa.indexOf("/>", sayfa.indexOf("<SayimEkrani")));
   for (const k of KOR_SAYIM_YASAK_ANAHTARLAR) assert.doesNotMatch(ekrana, new RegExp(`\\b${k}\\b`), `ekrana giden ${k}`);
   assert.match(ekrana, /belge=\{\{ id: belge\.id, durum: belge\.durum, kapsam: belge\.kapsam, kategoriler: belge\.kategoriler, acilis: belge\.acilis, okutmayaAcik: belge\.okutmayaAcik \}\}/);
+});
+
+// ---------------------------------------------------------------- İnceleme düzeltmeleri
+
+test("kuyruk: telefondaki bütün kuyruklar; kişinin öbür sayımları gösterilir, başka hesabın yalnız sayısı; kayıt şube ve dili taşır", () => {
+  assert.deepEqual(kuyrukAnahtariOku(kuyrukAnahtari(7, 13)), { kisi: 7, belge: 13 });
+  assert.equal(kuyrukAnahtariOku("asilpos.sayim.sozluk:nairobi"), null);
+  assert.equal(kuyrukAnahtariOku("asilpos.sayim.kuyruk:7:13:x"), null);
+  // Sayım 13'te çevrimdışı 4 okutma kaldı (sekme kapandı), sayım 13 iptal edildi, sayım 14 açıldı
+  const k13 = kuyrukEtiketle(kuyruk(okutma(), okutma(), okutma(), okutma()), "nairobi", "en");
+  const on3 = { ...k13, belge: 13 };
+  const on4 = kuyrukEtiketle({ ...kuyruk(okutma()), belge: 14 }, "nairobi", "en");
+  const baskasi = { ...kuyrukEtiketle(kuyruk(okutma(), okutma(), okutma()), "nairobi", "en"), kisi: 8, belge: 14 };
+  const tek = kuyruk(okutma());
+  const reddedilmis = { ...partiyiReddet(tek, siradakiParti(tek)!, "belge_kapali", undefined, 1), belge: 12 };
+  const kayitlar = [
+    { anahtar: kuyrukAnahtari(7, 13), deger: on3 },
+    { anahtar: kuyrukAnahtari(7, 14), deger: on4 },
+    { anahtar: kuyrukAnahtari(8, 14), deger: baskasi },
+    { anahtar: kuyrukAnahtari(7, 15), deger: { ...bosKuyruk(7, 15) } },
+    { anahtar: kuyrukAnahtari(7, 16), deger: { ...on3 } },
+    { anahtar: "asilpos.sayim.sozluk:nairobi", deger: { urunler: [] } },
+  ];
+  const tum = telefondakiKuyruklar(kayitlar);
+  assert.deepEqual(
+    tum.map((k) => [k.kisi, k.belge, k.bekleyen, k.reddedilen, k.sube, k.dil]),
+    [
+      [7, 13, 4, 0, "nairobi", "en"],
+      [7, 14, 1, 0, "nairobi", "en"],
+      [8, 14, 3, 0, "nairobi", "en"],
+    ],
+    "boş kuyruk ve anahtarıyla tutmayan kayıt atlanır",
+  );
+  // Sayım 14'ün ekranında: sayım 13'ün 4 okutması ve başka hesabın 3 okutması görünür
+  const g = kuyrukGostergesi(tum, 7, 14);
+  assert.deepEqual(g.kendi.map((k) => [k.belge, k.bekleyen]), [[13, 4]]);
+  assert.equal(g.baskaHesap, 3);
+  // Sayımlar listesinde (hariç yok) kişinin bütün kuyrukları; başka hesabın ekranında önceki kişinin okutmaları yalnız sayıyla
+  assert.deepEqual(kuyrukGostergesi(tum, 7).kendi.map((k) => k.belge), [13, 14]);
+  assert.deepEqual(kuyrukGostergesi(tum, 8, 14), { kendi: [], baskaHesap: 5 });
+  // Kapanmış sayımın reddedilen okutmaları da listelenir (sessizce kaybolmaz)
+  const r = telefondakiKuyruklar([{ anahtar: kuyrukAnahtari(7, 12), deger: reddedilmis }]);
+  assert.deepEqual(r.map((k) => [k.belge, k.bekleyen, k.reddedilen]), [[12, 0, 1]]);
+  // Çıkış uyarısı: yalnız kişinin bekleyenleri, kaydın dilinde
+  assert.deepEqual(kisininBekleyeni(tum, 7), { n: 5, dil: "en" });
+  assert.deepEqual(kisininBekleyeni(tum, 9), { n: 0, dil: null });
+  // Şube ve dil okunurken korunur (eski kayıtta yok)
+  assert.deepEqual([kuyrukOku(on3, 7, 13).sube, kuyrukOku(on3, 7, 13).dil], ["nairobi", "en"]);
+  assert.equal("sube" in kuyrukOku({ ...on3, sube: undefined, dil: undefined }, 7, 13), false);
+  assert.deepEqual(sayimMetinleri("en").cikisUyarisi(1).match(/[çğışöüÇĞİŞÖÜ]/g), null);
+});
+
+test("kuyruk: başka sekme aynı kuyruğu boşaltınca bu sekme anlar (toplamlar sunucudan yeniden okunur)", () => {
+  const a = okutma();
+  const b = okutma();
+  const bildigi = kuyruk(a, b);
+  assert.equal(baskaSekmeIsledi(bildigi, bildigi), false);
+  assert.equal(baskaSekmeIsledi(bildigi, kuyruk(a, b, okutma())), false, "yeni eklenen sorun değil");
+  assert.equal(baskaSekmeIsledi(bildigi, kuyruk(b)), true);
+  assert.equal(baskaSekmeIsledi(bildigi, bosKuyruk(7, 42)), true);
+  assert.equal(baskaSekmeIsledi(bosKuyruk(7, 42), bosKuyruk(7, 42)), false);
+});
+
+test("sözlük: sunucu sözlükte olmayan ürün söyleyince ya da bilinmeyen kod ürünle yazılınca sözlük eskidir", () => {
+  const sozluk = new SayimSozlugu([[1, "8680000000013", "Duvet Cover Beige", "adet", "", 0]]);
+  const barkod = new Map([
+    ["a", "8680000000013"],
+    ["b", "4000000007777"],
+  ]);
+  const of = (id: string) => barkod.get(id);
+  assert.equal(sozlukEskidiMi(sozluk, [{ id: "a", durum: "yazildi", urunId: 1 }, { id: "b", durum: "bilinmeyen", urunId: null }], of), false, "sözlükle aynı");
+  assert.equal(sozlukEskidiMi(sozluk, [{ id: "b", durum: "yazildi", urunId: 3506 }], of), true, "bilinmeyen kod ürüne bağlandı");
+  assert.equal(sozlukEskidiMi(sozluk, [{ id: "b", durum: "yinelenen", urunId: 3506 }], of), true, "yinelenende de ürün");
+  assert.equal(sozlukEskidiMi(sozluk, [{ id: "b", durum: "yazildi" }], of), true, "urunId'siz eski yanıtta da: bilinmeyen diye çizilen kod yazıldı");
+  assert.equal(sozlukEskidiMi(sozluk, [{ id: "a", durum: "bilinmeyen", urunId: null }], of), true, "barkod üründen alındı");
+  assert.equal(sozlukEskidiMi(sozluk, [{ id: "a", durum: "reddedildi", kod: "belge_kapali" } as never], of), false);
+  assert.equal(sozlukEskidiMi(null, [{ id: "b", durum: "yazildi", urunId: 3506 }], of), false, "sözlük yoksa zaten indirilir");
+});
+
+test("sayım ekranı: bölüm ve adet kutusu okuyucunun dize biçimini okutma sayar (data-barkod-yok yok)", () => {
+  const ekran = read("src/components/magaza/sayim-ekrani.tsx");
+  assert.doesNotMatch(ekran, /data-barkod-yok/, "sayım ekranında okutmanın dışında tutulan kutu yok");
+  // Bölüm kutusu (type=text, autocomplete=off): tek seferde gelen EAN-13 okutmadır, "Raf 3" gibi etiket değildir
+  const bolum = { tur: "text", kip: null, tamamlama: "off", isaretli: false };
+  assert.equal(kutudaMetinOkutmasi("insertText", "6290000009200", bolum), true);
+  assert.equal(kutudaMetinOkutmasi("insertText", "Raf 3", bolum), false);
+  // Adet kutusu (inputmode=numeric): en az 6 karakterlik her dize okutmadır; elle yazılan adet tek tek gelir
+  const adet = { tur: "text", kip: "numeric", tamamlama: null, isaretli: false };
+  assert.equal(kutudaMetinOkutmasi("insertText", "6290000009125", adet), true);
+  assert.equal(kutudaMetinOkutmasi("insertText", "4", adet), false);
+  assert.match(ekran, /type="text"\s+value=\{bolum\}/);
+  assert.match(ekran, /inputMode="numeric"/);
+});
+
+test("sekme başlığı şubenin dilinde; Tuzla, Marina ve Tümü'de Türkçe", () => {
+  assert.equal(sayimSayfaBasligi({ locale: "en" }, "liste"), "Stock count");
+  assert.equal(sayimSayfaBasligi({ locale: "en" }, "yeni"), "Start a count");
+  assert.equal(sayimSayfaBasligi({ locale: "en" }, "7"), "Count #7");
+  assert.equal(sayimSayfaBasligi({ locale: "en" }, "x"), "Stock count");
+  assert.equal(sayimSayfaBasligi({ locale: "tr" }, "liste"), "Sayım");
+  assert.equal(sayimSayfaBasligi(null, "yeni"), "Sayım aç");
+  assert.equal(sayimSayfaBasligi({ locale: "tr" }, "7"), "Sayım #7");
+  for (const yol of ["src/app/panel/magaza/sayim/page.tsx", "src/app/panel/magaza/sayim/yeni/page.tsx", "src/app/panel/magaza/sayim/[id]/page.tsx"]) {
+    const sayfa = read(yol);
+    assert.doesNotMatch(sayfa, /export const metadata/, `${yol}: sabit Türkçe başlık yok`);
+    assert.match(sayfa, /export async function generateMetadata[\s\S]*sayimSayfaBasligi\(/, `${yol}: başlık şubenin dilinde`);
+  }
+});
+
+test("palet: komut paleti ve Yardım'ın ekran listesi mağaza ekranını taşımaz (menü kuralının yorumu da öyle der)", () => {
+  const sayfalar = [...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER].map((i) => i.href);
+  assert.ok(sayfalar.length > 20);
+  assert.deepEqual(sayfalar.filter(magazaEkraniMi), []);
+  assert.doesNotMatch(read("src/lib/perakende/magaza-ekranlari.ts"), /alt menü,\s*\*?\s*komut paleti\)/);
 });

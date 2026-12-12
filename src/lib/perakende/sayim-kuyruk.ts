@@ -46,6 +46,12 @@ export interface KuyrukKaydi {
   v: number;
   kisi: number;
   belge: number;
+  /**
+   * Belgenin şubesi ve şubenin dili (sonradan eklenen alanlar; eski kayıtta yok): sayım ekranı dışında gösterilirken (Sayımlar,
+   * başka sayımın ekranı, çıkış uyarısı) ve arka planda gönderilirken kullanılır
+   */
+  sube?: string;
+  dil?: "tr" | "en";
   bekleyen: KuyrukOgesi[];
   reddedilen: ReddedilenOge[];
 }
@@ -63,9 +69,18 @@ export interface GonderimDurumu {
 export const GERI_CEKILME_ILK_MS = 2_000;
 export const GERI_CEKILME_EN_COK_MS = 5 * 60_000;
 
+/** Kuyruk kayıtlarının anahtar öneki (telefondaki bütün kuyruklar bununla taranır) */
+export const KUYRUK_ONEKI = "asilpos.sayim.kuyruk:";
+
 /** Kuyruğun saklama anahtarı: kişi ve belge başına */
 export function kuyrukAnahtari(kisi: number, belge: number): string {
-  return `asilpos.sayim.kuyruk:${kisi}:${belge}`;
+  return `${KUYRUK_ONEKI}${kisi}:${belge}`;
+}
+
+/** Anahtardan kişi ve belge (kuyruk anahtarı değilse null) */
+export function kuyrukAnahtariOku(anahtar: string): { kisi: number; belge: number } | null {
+  const m = /^asilpos\.sayim\.kuyruk:(\d{1,12}):(\d{1,12})$/.exec(anahtar);
+  return m ? { kisi: Number(m[1]), belge: Number(m[2]) } : null;
 }
 
 export function bosKuyruk(kisi: number, belge: number): KuyrukKaydi {
@@ -76,7 +91,76 @@ export function bosKuyruk(kisi: number, belge: number): KuyrukKaydi {
 export function kuyrukOku(ham: unknown, kisi: number, belge: number): KuyrukKaydi {
   const k = ham as Partial<KuyrukKaydi> | null;
   if (!k || typeof k !== "object" || k.kisi !== kisi || k.belge !== belge || !Array.isArray(k.bekleyen) || !Array.isArray(k.reddedilen)) return bosKuyruk(kisi, belge);
-  return { v: KUYRUK_SURUMU, kisi, belge, bekleyen: k.bekleyen, reddedilen: k.reddedilen };
+  return {
+    v: KUYRUK_SURUMU,
+    kisi,
+    belge,
+    ...(typeof k.sube === "string" && k.sube ? { sube: k.sube } : {}),
+    ...(k.dil === "en" || k.dil === "tr" ? { dil: k.dil } : {}),
+    bekleyen: k.bekleyen,
+    reddedilen: k.reddedilen,
+  };
+}
+
+/** Kuyruğa belgenin şubesini ve dilini yazar (her değişiklikte; eski kayıt da böylece tamamlanır) */
+export function kuyrukEtiketle(k: KuyrukKaydi, sube: string, dil: "tr" | "en"): KuyrukKaydi {
+  return k.sube === sube && k.dil === dil ? k : { ...k, sube, dil };
+}
+
+// ---------------------------------------------------------------- Telefondaki bütün kuyruklar
+
+/** Telefonda duran bir kuyruğun özeti (Sayımlar, sayım ekranı ve çıkış uyarısı) */
+export interface TelefondakiKuyruk {
+  anahtar: string;
+  kisi: number;
+  belge: number;
+  sube: string | null;
+  dil: "tr" | "en" | null;
+  bekleyen: number;
+  reddedilen: number;
+}
+
+/**
+ * Telefonun deposundaki kayıtlardan dolu kuyruklar (bekleyen ya da yazılamayan okutması olan). Anahtarı kuyruk anahtarı
+ * olmayan, bozuk ya da anahtarıyla içeriği tutmayan kayıt atlanır (silinmez)
+ */
+export function telefondakiKuyruklar(kayitlar: readonly { anahtar: string; deger: unknown }[]): TelefondakiKuyruk[] {
+  const out: TelefondakiKuyruk[] = [];
+  for (const { anahtar, deger } of kayitlar) {
+    const a = kuyrukAnahtariOku(anahtar);
+    if (!a) continue;
+    const k = kuyrukOku(deger, a.kisi, a.belge);
+    if (!k.bekleyen.length && !k.reddedilen.length) continue;
+    out.push({ anahtar, kisi: a.kisi, belge: a.belge, sube: k.sube ?? null, dil: k.dil ?? null, bekleyen: k.bekleyen.length, reddedilen: k.reddedilen.length });
+  }
+  return out.sort((x, y) => x.belge - y.belge);
+}
+
+/**
+ * Ekranda gösterilecekler: kişinin kendi öbür sayımlarındaki kuyruklar (o sayımın ekranı açılınca ya da arka planda gönderilir;
+ * kapanmış sayımınki "yazılamadı" olarak listelenir) ve başka hesapların bekleyen okutmalarının toplamı (o kişinin adına
+ * gönderilmez: o hesapla girilince gider; burada yalnız sayısı). `haric`: açık olan sayımın kendi kuyruğu (ekranda zaten var)
+ */
+export function kuyrukGostergesi(kuyruklar: readonly TelefondakiKuyruk[], kisi: number, haric?: number | null): { kendi: TelefondakiKuyruk[]; baskaHesap: number } {
+  return {
+    kendi: kuyruklar.filter((k) => k.kisi === kisi && k.belge !== haric),
+    baskaHesap: kuyruklar.filter((k) => k.kisi !== kisi).reduce((n, k) => n + k.bekleyen, 0),
+  };
+}
+
+/** Kişinin telefonda bekleyen okutmaları (bütün sayımları; çıkış uyarısı) */
+export function kisininBekleyeni(kuyruklar: readonly TelefondakiKuyruk[], kisi: number): { n: number; dil: "tr" | "en" | null } {
+  const kendi = kuyruklar.filter((k) => k.kisi === kisi && k.bekleyen > 0);
+  return { n: kendi.reduce((t, k) => t + k.bekleyen, 0), dil: kendi.find((k) => k.dil)?.dil ?? null };
+}
+
+/**
+ * Bu sekmenin bildiği bekleyenlerden biri depoda artık yok mu: aynı kuyruğu başka sekme boşalttı (ya da reddedilenlere taşıdı).
+ * Öyleyse bu sekmenin toplamları eskidir: ekran sunucudan yeniden okunur
+ */
+export function baskaSekmeIsledi(bildigi: Pick<KuyrukKaydi, "bekleyen">, depodaki: Pick<KuyrukKaydi, "bekleyen">): boolean {
+  const kalan = new Set(depodaki.bekleyen.map(ogeKimligi));
+  return bildigi.bekleyen.some((o) => !kalan.has(ogeKimligi(o)));
 }
 
 /** Öğenin kimliği: okutmada olayınki, düzeltmede geri alma olayınınki */

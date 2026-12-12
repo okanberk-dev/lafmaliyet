@@ -3,19 +3,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
 import { Zaman } from "@/components/magaza/zaman";
 import { PageHeader } from "@/components/panel/page-header";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
+import { sayimMetinleri, sayimSayfaBasligi } from "@/lib/perakende/sayim-metin";
 import { ACIK_SAYIM_DURUMLARI, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import { belgeleriListele } from "@/server/perakende/stok-belgesi";
+import { selectedBranchRow } from "@/server/branch-scope";
 
 import { MagazaKapali, magazaKapisi, stokKisisiOf } from "./kapi";
 
-export const metadata: Metadata = { title: "Sayım" };
+/** Sekme başlığı şubenin dilinde (İngilizce mağazada "Stock count") */
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: sayimSayfaBasligi(await selectedBranchRow().catch(() => null), "liste") };
+}
 
 const DURUM_TONU: Record<BelgeDurumu, Tone> = {
   sayiliyor: "orange",
@@ -66,6 +71,7 @@ async function Icerik() {
   return (
     <div lang={k.dil}>
       <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} description={`${k.sube.name} · ${m.listeAciklama}`} actions={eylem} />
+      <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} className="mb-4" />
       {belgeler.length === 0 ? (
         <EmptyState icon={<ScanBarcode size={22} aria-hidden="true" />} title={m.bos} description={m.bosAciklama} />
       ) : (
