@@ -18,7 +18,8 @@
  *
  *   createdb lm_urun_e2e
  *   DATABASE_URL=postgres://localhost/lm_urun_e2e npx tsx scripts/predeploy.ts   # göçler ve başlangıç verisi (yerel)
- *   npx next build --webpack
+ *   npx next build        # Turbopack: Tailwind yalnız Turbopack'in yükleyicisinde (next.config.ts); `--webpack` derlemesi
+ *                         # biçimsiz çizer ve 44 px denetimi anlamsız olur
  *   E2E_DATABASE_URL=postgres://localhost/lm_urun_e2e npx tsx scripts/magaza-urun-e2e.ts
  *
  * Seçenekler (ortam): E2E_PORT (3921), E2E_EKRAN (ekran görüntülerinin klasörü; verilmezse alınmaz). Playwright panelin
@@ -264,21 +265,12 @@ async function ekran(sayfa: Sayfa, ad: string): Promise<void> {
   await sayfa.screenshot({ path: join(EKRAN, `${ad}.png`), fullPage: true });
 }
 
-/** Üç genişlikte düzen ve dil (aynı sayfa, pencere boyu değişir) */
-async function ucGenislik(sayfa: Sayfa, ad: string, adres?: string): Promise<void> {
-  for (const [w, h, dokunmatik] of [
-    [320, 640, true],
-    [768, 1024, true],
-    [1280, 900, false],
-  ] as const) {
-    await sayfa.setViewportSize({ width: w, height: h });
-    if (adres) await sayfa.goto(adres, { waitUntil: "networkidle" });
-    else await new Promise((r) => setTimeout(r, 300));
-    await duzen(sayfa, `${ad} ${w} px`, dokunmatik);
-    await ekran(sayfa, `${ad.normalize("NFD").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}-${w}`);
-  }
-  await ingilizce(sayfa, ad);
-}
+/** Genişlikler: telefon ve tablet dokunmatik (kaba işaretçi: hedefler 44 px), bilgisayar fareyle */
+const GENISLIKLER = [
+  { w: 320, o: TELEFON(320, 640), dokunmatik: true },
+  { w: 768, o: { ...TELEFON(768, 1024) }, dokunmatik: true },
+  { w: 1280, o: BILGISAYAR, dokunmatik: false },
+] as const;
 
 /** Okuyucu gibi: karakterler hızlı ve Enter */
 async function okuyucu(sayfa: Sayfa, kod: string): Promise<void> {
@@ -324,6 +316,19 @@ async function main() {
   const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
   const { BRANCH_COOKIE } = await import("../src/lib/branches");
   const imzala = (k: Kisi) => session.signSession({ sub: String(k.id), name: k.name, role: k.role, sv: k.sv });
+
+  /** Üç genişlikte düzen ve dil: her genişlik kendi bağlamında (telefon ve tablet dokunmatik), aynı adres */
+  const ucGenislik = async (k: Kisi, adres: string, ad: string, hazir?: (s: Sayfa) => Promise<void>) => {
+    for (const g of GENISLIKLER) {
+      const x = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, k, g.o);
+      await x.sayfa.goto(`${BASE}${adres}`, { waitUntil: "networkidle" });
+      if (hazir) await hazir(x.sayfa);
+      await duzen(x.sayfa, `${ad} ${g.w} px`, g.dokunmatik);
+      await ekran(x.sayfa, `${ad.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}-${g.w}`);
+      if (g.w === 320) await ingilizce(x.sayfa, ad);
+      await x.baglam.close();
+    }
+  };
 
   const sql = postgres(DB_URL, { max: 2, onnotice: () => {} });
   const env = { DATABASE_URL: DB_URL, AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1" };
@@ -386,8 +391,13 @@ async function main() {
     await y.sayfa.fill("[data-alan='alisMaliyeti']", "1100");
     await y.sayfa.click("[data-kra] summary");
     await y.sayfa.selectOption("[data-alan='vergiKodu']", "B");
-    await ucGenislik(y.sayfa, "Yeni ürün formu");
-    await y.sayfa.setViewportSize(BILGISAYAR.viewport);
+    await ucGenislik(yonetici, `${LISTE}/yeni`, "Yeni ürün formu", async (s) => {
+      await s.click("[data-nitelik-ekle]");
+      await s.click("[data-nitelik-ekle]");
+      await s.fill("[data-alan='barkod']", "6290000009998");
+      await s.waitForSelector("[data-barkod-uyarisi]");
+      await s.click("[data-kra] summary");
+    });
     await y.sayfa.click("[data-urun-kaydet]");
     await y.sayfa.waitForURL(/\/urunler\/\d+$/, { timeout: 20_000 });
     const yeni = Number(/(\d+)$/.exec(y.sayfa.url())![1]);
@@ -408,8 +418,9 @@ async function main() {
     await m.sayfa.waitForSelector("[data-urun-formu='duzenle']");
     const sayfaHtml = await m.sayfa.content();
     denetle(!(await varMi(m.sayfa, "[data-alan='alisMaliyeti']")) && !/alisMaliyeti|110000|1,100/.test(sayfaHtml), "müdürün formunda, sayfasında ve HTML'inde alış maliyeti yok");
-    await ucGenislik(m.sayfa, "Ürün sayfası (müdür)");
-    await m.sayfa.setViewportSize(BILGISAYAR.viewport);
+    await ucGenislik(mudur, `${LISTE}/${yeni}`, "Ürün sayfası (müdür)", async (s) => {
+      await s.click("[data-kra] summary");
+    });
 
     // 3. Okuyucu: arama kutusuna okutulan barkod ürünü açar; kutu odakta değilken de
     console.log("3. Okuyucu ile arama");
@@ -431,11 +442,25 @@ async function main() {
     await m.sayfa.waitForURL(/\?q=towel/, { timeout: 15_000 });
     await m.sayfa.waitForSelector("[data-liste-toplam='15']", { timeout: 15_000 }).catch(() => {});
     denetle((await ozellik(m.sayfa, "[data-liste-toplam]", "data-liste-toplam")) === "15", "ad araması: 15 havlu");
-    await ucGenislik(m.sayfa, "Ürünler listesi (arama)");
-    await m.sayfa.setViewportSize(BILGISAYAR.viewport);
+    await ucGenislik(mudur, `${LISTE}?q=towel`, "Ürünler listesi (arama)", async (s) => {
+      await s.click("[data-sec]");
+    });
+    await ucGenislik(mudur, `${LISTE}?kategori=Bath`, "Ürünler listesi (kategori)");
 
     // 4. Toplu %10 indirim: önizleme, uygula; geçmişte eski → yeni
     console.log("4. Toplu indirim");
+    // Telefonda (320 px, dokunmatik) pencere ve önizleme; uygulama bilgisayardan
+    const tp = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, mudur, TELEFON(320, 640));
+    await tp.sayfa.goto(`${BASE}${LISTE}?q=DC-200`, { waitUntil: "networkidle" });
+    await tp.sayfa.click("[data-toplu-ac='suzgec']");
+    await tp.sayfa.waitForSelector("dialog[open] [data-toplu-islem]");
+    await tp.sayfa.fill("[data-toplu-deger]", "10");
+    await tp.sayfa.click("[data-toplu-onizle]");
+    await tp.sayfa.waitForSelector("[data-toplu-onizleme]", { timeout: 15_000 });
+    await duzen(tp.sayfa, "Toplu işlem penceresi (önizleme) 320 px");
+    await ingilizce(tp.sayfa, "Toplu işlem penceresi (telefon)");
+    await ekran(tp.sayfa, "toplu-onizleme-320");
+    await tp.baglam.close();
     await m.sayfa.goto(`${BASE}${LISTE}?q=DC-200`, { waitUntil: "networkidle" });
     denetle((await ozellik(m.sayfa, "[data-liste-toplam]", "data-liste-toplam")) === "3", "grup koduyla üç çeşit");
     await m.sayfa.click("[data-toplu-ac='suzgec']");
@@ -447,11 +472,9 @@ async function main() {
     denetle((await ozellik(m.sayfa, "[data-toplu-onizleme]", "data-toplu-onizleme")) === "3", "önizleme: üç ürün değişecek");
     const onizlemeMetni = await metinOf(m.sayfa, "[data-toplu-onizleme]");
     denetle(/4,990/.test(onizlemeMetni) && /4,491/.test(onizlemeMetni), `önizlemede eski → yeni ("${onizlemeMetni.replace(/\s+/g, " ").slice(0, 160)}")`);
-    await m.sayfa.setViewportSize({ width: 320, height: 640 });
-    await duzen(m.sayfa, "Toplu işlem penceresi 320 px", false);
+    await duzen(m.sayfa, "Toplu işlem penceresi 1280 px", false);
     await ingilizce(m.sayfa, "Toplu işlem penceresi");
-    await ekran(m.sayfa, "toplu-onizleme-320");
-    await m.sayfa.setViewportSize(BILGISAYAR.viewport);
+    await ekran(m.sayfa, "toplu-onizleme-1280");
     await m.sayfa.click("[data-toplu-uygula]");
     await m.sayfa.waitForSelector("[data-toplu-sonuc]", { timeout: 20_000 });
     denetle((await ozellik(m.sayfa, "[data-toplu-sonuc]", "data-toplu-sonuc")) === "3", "uygulandı: üç ürün");
@@ -466,14 +489,15 @@ async function main() {
     // 5. Arşiv: onay penceresi; açık listeden düşer, arşiv süzgecinde görünür
     console.log("5. Arşiv");
     const beyaz = urun.get(barkodOf(3))!;
-    await m.sayfa.goto(`${BASE}${LISTE}/${beyaz}`, { waitUntil: "networkidle" });
-    await m.sayfa.click("main [data-arsiv-dugmesi]");
-    await m.sayfa.waitForSelector("dialog[open] [data-arsiv-onay]");
-    await m.sayfa.setViewportSize({ width: 320, height: 640 });
-    await duzen(m.sayfa, "Arşiv penceresi 320 px");
-    await ingilizce(m.sayfa, "Arşiv penceresi");
-    await m.sayfa.setViewportSize(BILGISAYAR.viewport);
-    await m.sayfa.click("dialog[open] [data-arsiv-onay]");
+    // Müdürün telefonundan (320 px, dokunmatik): pencere de 44 px kuralıyla
+    const mt = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, mudur, TELEFON(320, 640));
+    await mt.sayfa.goto(`${BASE}${LISTE}/${beyaz}`, { waitUntil: "networkidle" });
+    await mt.sayfa.click("main [data-arsiv-dugmesi]");
+    await mt.sayfa.waitForSelector("dialog[open] [data-arsiv-onay]");
+    await duzen(mt.sayfa, "Arşiv penceresi 320 px");
+    await ingilizce(mt.sayfa, "Arşiv penceresi");
+    await ekran(mt.sayfa, "arsiv-penceresi-320");
+    await mt.sayfa.click("dialog[open] [data-arsiv-onay]");
     await bekle(async () => !!(await urunOku(beyaz)).arsivlendi_at, 15_000, "arşivlendi");
     await m.sayfa.goto(`${BASE}${LISTE}?q=DC-200`, { waitUntil: "networkidle" });
     denetle(!(await varMi(m.sayfa, `[data-urun-satiri="${beyaz}"]`)), "arşivlenen açık listeden düştü");
@@ -500,8 +524,12 @@ async function main() {
     denetle(cesitler.length === 2 && cesitler.includes(String(bej)), `çeşitler fiyat ve stokla (${JSON.stringify(cesitler)})`);
     denetle(!(await varMi(p.sayfa, "[data-duzenle]")), "personel düzenleyemez (düzenle yok)");
     denetle(!/alisMaliyeti|210000|2,100/.test(await p.sayfa.content()), "Ürün bul'da maliyet yok");
-    await ucGenislik(p.sayfa, "Ürün bul kartı (personel)");
-    await p.sayfa.setViewportSize({ width: 320, height: 640 });
+    await ucGenislik(personel, BUL, "Ürün bul kartı (personel)", async (s) => {
+      await s.waitForSelector("#urun-bul-kutu");
+      await s.click("#urun-bul-kutu");
+      await okuyucu(s, barkodOf(2));
+      await s.waitForSelector("[data-urun-karti]", { timeout: 15_000 });
+    });
     // Bilinmeyen barkod: personelde Ürün ekle yok
     await p.sayfa.click("#urun-bul-kutu");
     await okuyucu(p.sayfa, "6299999999994");
@@ -583,7 +611,7 @@ async function main() {
     await ty.sayfa.goto(`${BASE}${LISTE}`, { waitUntil: "networkidle" });
     denetle(!(await varMi(ty.sayfa, "[data-urun-listesi]")), "Tümü seçiliyken liste yok, tek cümle");
 
-    for (const x of [y, m, p, tz, ty]) await x.baglam.close();
+    for (const x of [y, m, mt, p, tz, ty]) await x.baglam.close();
   } finally {
     await tarayici.close();
     if (sunucu) await sunucuyuKapat(sunucu);

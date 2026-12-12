@@ -89,6 +89,7 @@ export function UrunListesi({ subeId, b, kesir, urunler, toplam, suzgec, kategor
             <Button
               variant="ghost"
               size="lg"
+              className="h-auto max-w-full min-h-11 py-2 text-left whitespace-normal"
               onClick={() => setPencere({ hedef: { tur: "suzgec", suzgec: { kategori: kategori.yol, durum: "acik" }, toplam: kategori.sayi, kategori: kategori.yol }, tur: "siniflandirma" })}
               data-kategori-siniflandirma=""
             >
