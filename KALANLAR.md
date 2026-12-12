@@ -150,6 +150,13 @@ bir KES şubesi yalnız var olarak Tuzla ve Marina'nın çıktısını değişti
 şubeler, özet e-postası gruplaması para birimine göre); o güne dek Kenya şubesi açılmaz (docs/SUBE.md › Yeni şube: sihirbaz). Sahipte: PR açıklamalarındaki araç satırını silmek (iz denetimi), göç provası,
 birleştirme.
 
+**KP-45 mağaza stok belgesi sözleşmesi (11 Ara; dal `stok-belgesi`, yalnız belge, sürüm artmaz):** [docs/MAGAZA-STOK-SOZLESME.md](docs/MAGAZA-STOK-SOZLESME.md)
+(geliştirici belgesi, asistanın bilgisine girmez; `knowledge-data.ts` değişmedi), `docs/ASILPOS.md`'de tek cümlelik
+bağlantı. Kasadaki eşi AsilPOS deposunda `docs/03-ENTEGRASYON.md` §4l (dal `stok-belgesi`); iki belgenin ortak bölümü
+birebir aynı. Defter kasada; sayım, mal kabul ve çıkış panelde belge; kasa bağlantı sorusundaki `stok` işaretiyle çeker,
+sonucu, durumu, uygulandığını ve stok özetini imzalı uçlarla yollar. Tuzla ve Marina'nın bağlantı yanıtı değişmez. Sırada:
+KP-46a (model ve eylemler, KP-20'den sonra), KP-46b (kasa uçları ve altın test).
+
 **KP-8 panel payı (P2, 9 Ara):** dal `kp8-gun-para-birimi` (`para-altin-testleri`'nin ucundan, sürüm 0.67.1; göç yok). Gün
 yükünde isteğe bağlı `currency` (yoksa TRY; biçim bozuksa 400), `PAYMENT_KINDS`'e `mobil`; kabul kapısı
 `GUN_KABUL_PARA_BIRIMLERI = ["TRY"]` (`src/lib/asilpos/day.ts`, kod sabiti; KES'i plan §5.1 P12 ekler). Şubenin para birimi
