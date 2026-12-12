@@ -277,8 +277,10 @@ test("AsilPOS'tan doldur: personelin okuyucusu yalnız Z, yazarkasadan geçmeyen
   assert.match(loader, /^import "server-only";/);
   // Faz 2: yazarkasadan geçmeyen kart ve nakit (iki tutar) da gider: personelin kart karşılaştırması yöneticininkiyle aynı
   // sonucu versin (kartla bahşiş gibi, G11; tutarı metinde yalnız yöneticininki yazar)
-  // Gün sonu tam: yazarkasanın belgeleri (okc) yalnız cihazda iptal edileni yazarkasadan geçmeyene eklemek için okunur
-  assert.match(loader, /\.select\(\{ z: s\.posDayReports\.z, offDevice: s\.posDayReports\.offDevice, okc: s\.posDayReports\.okc, receivedAt: s\.posDayReports\.receivedAt \}\)/);
+  // Gün sonu tam: yazarkasanın belgeleri (okc) yalnız cihazda iptal edileni yazarkasadan geçmeyene eklemek için okunur.
+  // Önceki gün iadeleri (KP-17a, mağaza kasası; iadeler): nakit iade gün içinde çıkandadır ve personel Kasa raporunda
+  // iade kartını görür; blokta kişi yok (kasa göndermez: belge no, neden, ürün ve tutar)
+  assert.match(loader, /\.select\(\{ z: s\.posDayReports\.z, offDevice: s\.posDayReports\.offDevice, okc: s\.posDayReports\.okc, iadeler: s\.posDayReports\.iadeler, receivedAt: s\.posDayReports\.receivedAt \}\)/);
   assert.doesNotMatch(loader, /\.select\(\)|payments|ikram|posDailySales/);
   // Forma giden yalnız formun alanları: kasa farkı (AsilPOS'un hesabı) da gitmez, form kendisi hesaplar
   const prefill = read("src/lib/asilpos/prefill.ts");

@@ -2,7 +2,8 @@ import { money } from "@/lib/format";
 
 import { cardLineStateText, type CardExpenseLine } from "./card-expenses";
 import { asilposRecipient } from "./cash-moves";
-import type { PosDayPush, PosRefund } from "./day";
+import type { PosDayPush, PosIadeler, PosRefund } from "./day";
+import { iadeSections } from "./iadeler";
 import { kurus } from "../money";
 
 /**
@@ -25,6 +26,8 @@ import { kurus } from "../money";
  * - Gün sonu tam (24 Kasım 2026): kasaya giren nakdin parçaları (giriş, nakit bahşiş, cari tahsilatı), yazarkasanın cihaz
  *   belgeleri (belge sayısı, tutar, cihazda iptal), AsilPOS'un kapanış notu, föyde sayılan, vardiya devri sayımları ve
  *   indirim satırları
+ * - Önceki gün iadeleri (KP-17a, mağaza kasası; AsilPOS 0.54.0): iade belgeleri özeti (sayı, toplam, yol başına, KDV, net
+ *   ciro) ve belge belge; Z bölümünden sonra (src/lib/asilpos/iadeler.ts iadeSections). Kafede blok yok: bölüm de yok
  */
 
 export interface AsilposDayDetail {
@@ -93,9 +96,11 @@ export function asilposDayDetail(
     Partial<Pick<PosDayPush, "okc" | "collections" | "shiftCounts" | "discountLines">> & {
       /** Şirket kartı satırları (sunucu kayıtlarla birleştirir: src/server/asilpos/card-expenses.ts loadCardExpenseLines) */
       companyCard?: readonly CardExpenseLine[];
+      /** Önceki gün iadeleri (gövdenin `iadeler`'i; saklı sütundan yeniden okunur). Yoksa bölüm yok */
+      iadeler?: PosIadeler;
     },
 ): AsilposDayDetail {
-  const sections: AsilposDayDetail["sections"] = [];
+  const sections: AsilposDayDetail["sections"] = [...iadeSections(d.iadeler, d.z.zTotal)];
   const pay: [string, string][] = [];
   if (d.offDevice) {
     pay.push(["Yazarkasadan geçmeyen kart", money(d.offDevice.card)], ["Yazarkasadan geçmeyen nakit", money(d.offDevice.cash)]);

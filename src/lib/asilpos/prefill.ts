@@ -3,7 +3,7 @@ import { computeCash } from "@/lib/cash-report";
 import { money } from "@/lib/format";
 import type { CashPrefill, PrefillField, PrefillPlan, ReadCheck, ReadValue } from "@/lib/photo-read/kasa";
 
-import type { PosDayZ, PosOffDevice, PosOkc } from "./day";
+import type { PosDayZ, PosIadeler, PosOffDevice, PosOkc } from "./day";
 import { kurus, toKurus } from "../money";
 
 /**
@@ -23,9 +23,11 @@ export interface AsilposDay {
   prefill: CashPrefill;
   /**
    * AsilPOS'un kasa hareketleri ayrı ayrı (denetim E-35): harcama ve gün içindeki teslim. Formda "Gün içinde çıkan"
-   * birleşiktir (harcama + teslim); bilgi satırı panelin Kasadan çıkanlar'ıyla bunları karşılaştırır
+   * birleşiktir (harcama + teslim); bilgi satırı panelin Kasadan çıkanlar'ıyla bunları karşılaştırır. `iade`: önceki gün
+   * nakit iadesi (KP-17a; mağaza kasası, yalnız varken): o da "Gün içinde çıkan"dadır ama Kasadan çıkanlar'a satır olmaz
+   * (Aylık harcamalar'a gitmez, fişsiz çıkış sayılmaz: unreceiptedCashOut)
    */
-  till: { spent: number; handed: number };
+  till: { spent: number; handed: number; iade?: number };
   /**
    * Kartla bahşiş + kartla cari tahsilatı (Z'nin kartında yok, banka POS'unda var); eski gövdede 0. Personelin formuna
    * da gider: kart karşılaştırması her okurda aynı kuralla düşer (form, kayıtlı görünüm, WhatsApp; G11). Rakam
@@ -38,6 +40,19 @@ export interface AsilposDay {
    * yazarkasanın nakit ve toplam satırları ikisini düşer (withCardExtra). Tutarı yalnız yöneticinin metni yazar
    */
   offDevice: (PosOffDevice & { okcCard?: number | null }) | null;
+  /**
+   * Önceki gün iadeleri (KP-17a; mağaza kasası, gövdenin `iadeler`'i): Kasa raporunun ve gün ekranının ayrı bölümü. Yalnız
+   * iadesi olan günde var (kafede alan yok)
+   */
+  iadeler?: PosIadeler;
+}
+
+/** "Gün içinde çıkan"ın önceki gün nakit iadesi satırının adı (kasanın Kasa raporu metniyle aynı) */
+export const IADE_NAKIT_ETIKETI = "Önceki gün nakit iadesi";
+
+/** Önceki gün nakit iadesi (gövdenin `iadeler.cash`'i); blok yoksa 0 */
+export function iadeNakdi(iadeler: Pick<PosIadeler, "cash"> | null | undefined): number {
+  return iadeler && iadeler.cash > 0 ? iadeler.cash : 0;
 }
 
 /**
@@ -57,14 +72,23 @@ export const ASILPOS_NO_COUNT_TEXT = "AsilPOS'ta gün sonu sayımı yok: çekmec
  *   gün içinde giren = giren
  *
  * Böylece panelin olması gerekeni (açılış + nakit + giren − çıkan, computeCash) AsilPOS'unkine eşit olur, devir sayılan
- * nakittir; giren çıkandan fazla da olsa (bahşiş, tahsilat günü) eksi tutar ya da kesinti gerekmez. AsilPOS kendi
+ * nakittir; giren çıkandan fazla da olsa (bahşiş, tahsilat günü) eksi tutar ya da kesinti gerekmez. Mağaza kasasının
+ * önceki gün nakit iadesi (KP-17a, `iade`) çekmeceden çıkmıştır ve gövdenin kasa alanlarının hiçbirinde yoktur: gün içinde
+ * çıkana katılır (gün içinde çıkan = harcama + teslim + nakit iade), olması gereken kasanınkiyle tutar. AsilPOS kendi
  * olması gerekenini (`expectedCash`) gönderdiyse ve panelin aynı rakamlarla hesabından 0,01 TL'den fazla ayrılıyorsa
  * bilgi satırı AsilPOS'un rakamını gösterir.
  */
-function asilposTill(z: PosDayZ): { cashOut: number; cashIn: number; checks: ReadCheck[] } {
-  const cashOut = kurus(z.cashOut + z.handedOver);
+function asilposTill(z: PosDayZ, iade = 0): { cashOut: number; cashIn: number; checks: ReadCheck[] } {
+  const cashOut = kurus(z.cashOut + z.handedOver + iade);
   const cashIn = z.cashIn ?? 0;
   const checks: ReadCheck[] = [];
+  if (iade > 0) {
+    checks.push({
+      fields: [],
+      level: "info",
+      text: `Gün içinde çıkan, AsilPOS'un önceki gün nakit iadesini (${money(iade)}) içerir: iade belgesiyle çekmeceden çıktı, Kasadan çıkanlar'a girmez.`,
+    });
+  }
   if (z.expectedCash !== null && z.expectedCash !== undefined) {
     const panel = computeCash({ ...z, cashIn, cashOut, countedCash: z.countedCash ?? 0, handedOver: 0, bankPos: null }).expectedCash;
     const gap = toKurus(panel) - toKurus(z.expectedCash);
@@ -79,13 +103,16 @@ function asilposTill(z: PosDayZ): { cashOut: number; cashIn: number; checks: Rea
   return { cashOut, cashIn, checks };
 }
 
-/** AsilPOS'un Z özeti → formun alanları (zNo metin: formdaki Z no metindir) */
-export function asilposPrefill(z: PosDayZ): CashPrefill {
+/**
+ * AsilPOS'un Z özeti → formun alanları (zNo metin: formdaki Z no metindir). `iade`: önceki gün nakit iadesi (iadeNakdi;
+ * kafede 0), gün içinde çıkana katılır
+ */
+export function asilposPrefill(z: PosDayZ, iade = 0): CashPrefill {
   const values: Partial<Record<PrefillField, ReadValue>> = {};
   const put = (field: PrefillField, value: number | string | null) => {
     if (value !== null) values[field] = { value, confidence: "high" };
   };
-  const till = asilposTill(z);
+  const till = asilposTill(z, iade);
   put("zNo", String(z.zNo));
   put("receipts", z.receipts);
   put("zTotal", z.zTotal);
@@ -118,18 +145,27 @@ export function asilposCardExtra(z: PosDayZ, offDevice?: Pick<PosOffDevice, "car
  * Saklanan Z özetinden günün AsilPOS özeti (Kasa raporunun okuyucusu: src/server/data/asilpos-day.ts). `offDevice`
  * gövdenin üst düzey alanıdır (Z'nin değil): ayrı sütundan gelir, yoksa (eski gövde) null
  */
-export function asilposDayOf(z: PosDayZ, receivedAt: Date | string, offDevice?: PosOffDevice | null, okc?: Pick<PosOkc, "voided"> & Partial<Pick<PosOkc, "card">> | null): AsilposDay {
+export function asilposDayOf(
+  z: PosDayZ,
+  receivedAt: Date | string,
+  offDevice?: PosOffDevice | null,
+  okc?: Pick<PosOkc, "voided"> & Partial<Pick<PosOkc, "card">> | null,
+  iadeler?: PosIadeler | null,
+): AsilposDay {
   // Gün sonu tam: cihazda iptal edilen belgenin ödemesi Z'de kalır, yazarkasanın ve Pavo'nun toplamında yoktur
   // (okc.cash = z.cash − offDevice.cash − voided.cash): karşılaştırmalar onu da düşer
   const card = kurus((offDevice?.card ?? 0) + (okc?.voided.card ?? 0));
   const cash = kurus((offDevice?.cash ?? 0) + (okc?.voided.cash ?? 0));
+  // Önceki gün iadeleri (KP-17a): yalnız varken (kafenin özeti bugünkü gibi, alan yok)
+  const iade = iadeNakdi(iadeler);
   return {
     receivedAt: typeof receivedAt === "string" ? receivedAt : receivedAt.toISOString(),
-    prefill: asilposPrefill(z),
-    till: { spent: z.cashOut, handed: z.handedOver },
+    prefill: asilposPrefill(z, iade),
+    till: { spent: z.cashOut, handed: z.handedOver, ...(iade > 0 ? { iade } : {}) },
     cardExtra: asilposCardExtra(z, offDevice),
     // Cihaz belgelerinin kartı da: raporun yazarkasa kartı ondan geldiyse kart karşılaştırması bahşişi düşmez (okcFromDevice)
     offDevice: card > 0 || cash > 0 || okc?.card != null ? { card, cash, ...(okc?.card != null ? { okcCard: okc.card } : {}) } : null,
+    ...(iadeler ? { iadeler } : {}),
   };
 }
 
@@ -179,7 +215,7 @@ export function asilposHandedGap(cashOut: number, outsTotal: number, till: Asilp
 export interface UnreceiptedOut {
   /** O günün kasadan çıkan satırlarının toplamı */
   total: number;
-  /** Raporda yazan − satırların toplamı (eksi: satırlar fazla) */
+  /** Raporda yazan (önceki gün nakit iadesi hariç: AsilposDay.till.iade) − satırların toplamı (eksi: satırlar fazla) */
   gap: number;
   /** Farkın AsilPOS'ta olup Kasadan çıkanlar'a girilmemiş teslim kısmı (fişsiz değil; E-35); yoksa null */
   asilposHanded: number | null;
@@ -198,6 +234,8 @@ export interface UnreceiptedOut {
  */
 export function unreceiptedCashOut(cashOut: number, outs: readonly { kind: CashOutKind; amount: number }[], till: AsilposDay["till"] | null, date?: string): UnreceiptedOut {
   const total = cashOutsTotal([...outs]);
+  // Önceki gün nakit iadesi (KP-17a; mağaza kasası) Kasadan çıkanlar'da satır değildir, fişi iade belgesidir: fişsiz değil
+  if (till?.iade) cashOut = kurus(cashOut - till.iade);
   const gap = kurus(cashOut - total);
   if (date !== undefined && date < UNRECEIPTED_SINCE) return { total, gap, asilposHanded: null, unreceipted: 0 };
   const split = gap >= 1 ? asilposHandedGap(cashOut, total, till, teslimTotalOf([...outs])) : null;

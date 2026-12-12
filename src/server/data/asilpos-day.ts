@@ -6,6 +6,7 @@ import { branchDayKey } from "@/lib/cash-report";
 
 import type { KasaEvidence } from "@/lib/cash-out-requests";
 import { bankPosSchema, posDaySchema, posZSchema, type BankPos, type PosOffDevice, type PosOkc } from "@/lib/asilpos/day";
+import { iadelerOf } from "@/lib/asilpos/iadeler";
 import { asilposDayDetail, type AsilposDayDetail } from "@/lib/asilpos/gun-ayrinti";
 import { asilposDayOf, type AsilposDay } from "@/lib/asilpos/prefill";
 import { isAsilposDay } from "@/lib/asilpos/switch";
@@ -118,12 +119,12 @@ export async function loadKasaAsilposDays(
   if (switchDay === null || to < switchDay) return of;
   const start = from > switchDay ? from : switchDay;
   const rows = await db
-    .select({ date: s.posDayReports.date, branchId: s.posDayReports.branchId, z: s.posDayReports.z, offDevice: s.posDayReports.offDevice, okc: s.posDayReports.okc, receivedAt: s.posDayReports.receivedAt })
+    .select({ date: s.posDayReports.date, branchId: s.posDayReports.branchId, z: s.posDayReports.z, offDevice: s.posDayReports.offDevice, okc: s.posDayReports.okc, iadeler: s.posDayReports.iadeler, receivedAt: s.posDayReports.receivedAt })
     .from(s.posDayReports)
     .where(and(gte(s.posDayReports.date, start), lte(s.posDayReports.date, to)));
   for (const r of rows) {
     const z = posZSchema.safeParse(r.z);
-    if (z.success) out.set(branchDayKey(r.branchId, r.date), asilposDayOf(z.data, r.receivedAt, offDeviceOf(r.offDevice), okcOf(r.okc)));
+    if (z.success) out.set(branchDayKey(r.branchId, r.date), asilposDayOf(z.data, r.receivedAt, offDeviceOf(r.offDevice), okcOf(r.okc), iadelerOf(r.iadeler)));
   }
   return of;
 }
@@ -137,13 +138,13 @@ export async function loadAsilposDay(date: string, db: DB = getDb(), branchId?: 
   // Tek kasanın günü: verilen şube, yoksa kasanın şubesi (seçili fiziksel şube, "Tümü"de Tuzla)
   const sube = branchId ?? (await currentTillBranch());
   const [row] = await db
-    .select({ z: s.posDayReports.z, offDevice: s.posDayReports.offDevice, okc: s.posDayReports.okc, receivedAt: s.posDayReports.receivedAt })
+    .select({ z: s.posDayReports.z, offDevice: s.posDayReports.offDevice, okc: s.posDayReports.okc, iadeler: s.posDayReports.iadeler, receivedAt: s.posDayReports.receivedAt })
     .from(s.posDayReports)
     .where(and(eq(s.posDayReports.date, date), eq(s.posDayReports.branchId, sube)))
     .limit(1);
   if (!row) return null;
   const z = posZSchema.safeParse(row.z);
-  return z.success ? asilposDayOf(z.data, row.receivedAt, offDeviceOf(row.offDevice), okcOf(row.okc)) : null;
+  return z.success ? asilposDayOf(z.data, row.receivedAt, offDeviceOf(row.offDevice), okcOf(row.okc), iadelerOf(row.iadeler)) : null;
 }
 
 /**
@@ -204,6 +205,7 @@ export async function loadAsilposDayDetail(date: string, db: DB = getDb(), branc
         collections: s.posDayReports.collections,
         shiftCounts: s.posDayReports.shiftCounts,
         discountLines: s.posDayReports.discountLines,
+        iadeler: s.posDayReports.iadeler,
       })
       .from(s.posDayReports)
       .where(where)
@@ -228,6 +230,7 @@ export async function loadAsilposDayDetail(date: string, db: DB = getDb(), branc
     collections: row.collections ? sh.collections.parse(row.collections) : undefined,
     shiftCounts: row.shiftCounts ? sh.shiftCounts.parse(row.shiftCounts) : undefined,
     discountLines: row.discountLines ? sh.discountLines.parse(row.discountLines) : undefined,
+    iadeler: iadelerOf(row.iadeler) ?? undefined,
   });
   return { ...detail, sends: Number(sends[0]?.n ?? 0) };
 }
