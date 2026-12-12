@@ -80,6 +80,7 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
       .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, to), branchWhere(s.cashReports.branchId, scope)))
       .orderBy(asc(s.cashReports.date), asc(s.cashReports.branchId)),
     // Önceki gün iadeleri (KP-17a, mağaza kasası): yalnız iadesi olan gün (kafede satır yok, paket bugünkü gibi)
+    // para-kapsamı: P6 (muhasebe paketi): "Tümü" iadeleri yabancı para birimli şubeyi henüz ayırmıyor, P6 paraBranchWhere'e geçirir
     db
       .select({ date: s.posDayReports.date, branchId: s.posDayReports.branchId, iadeler: s.posDayReports.iadeler })
       .from(s.posDayReports)
