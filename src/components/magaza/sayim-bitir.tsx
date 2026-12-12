@@ -24,7 +24,8 @@ import { cihazKimligi, depoAc } from "./sayim-depo";
  * söyler. Eylem belgenin sürümüyle gider: belge değiştiyse "Belge değişti, yeniden yükleyin". Beklenen ve fark yok (kör sayım)
  */
 
-interface Veri {
+/** Pencerenin cihaz verisi (Bitir ve Tamamla) */
+export interface CihazVerisi {
   surum: number;
   durum: string;
   cihazlar: SayimCihazi[];
@@ -57,11 +58,10 @@ export function SayimBitir({
   const om = onayMetinleri(dil);
   const router = useRouter();
   const [acik, setAcik] = useState(false);
-  const [veri, setVeri] = useState<Veri | null>(null);
+  const [veri, setVeri] = useState<CihazVerisi | null>(null);
   const [yukHatasi, setYukHatasi] = useState<SayimEylemHatasi | null>(null);
   const [hata, setHata] = useState<SayimEylemHatasi | null>(null);
   const [bekliyor, basla] = useActionTransition();
-  const yerel = dil === "en" ? "en-GB" : "tr-TR";
 
   const ac = async () => {
     setAcik(true);
@@ -106,8 +106,6 @@ export function SayimBitir({
     });
   };
 
-  const geride = veri ? geridekiCihazlar(veri.cihazlar, { cihaz: veri.buCihaz, kisiId, simdi: veri.simdi }) : [];
-  const etiket = (c: Pick<SayimCihazi, "cihaz" | "cihazAdi">) => cihazEtiketi(c, om.kasa, om.telefon);
   const hataMetni = (h: SayimEylemHatasi) => (h.kod === "genel" && !h.metin ? genelMetin(dil) : om.hata(h));
 
   return (
@@ -148,65 +146,7 @@ export function SayimBitir({
               {om.yukleniyor}
             </p>
           ) : null}
-          {veri ? (
-            <>
-              {geride.length ? (
-                <div className="flex flex-col gap-1.5 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-ink" role="status" data-geride-kalan="">
-                  {geride.map((g) => (
-                    <p key={`${g.kisiId ?? 0}:${g.cihaz}`} className="flex items-start gap-2">
-                      <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-                      <span>
-                        <span className="font-medium">{g.kisi ? om.hala(g.kisi, etiket(g)) : om.halaCihaz(etiket(g))}</span>: {om.halaNeden[g.neden]}
-                      </span>
-                    </p>
-                  ))}
-                  <p className="text-ink-mute">{om.geriKalanNotu}</p>
-                </div>
-              ) : null}
-              {veri.yerel > 0 ? <Uyari ton="warn">{om.yerelBekleyen(veri.yerel)}</Uyari> : null}
-              {veri.kasa !== "destekliyor" ? <Uyari ton="warn">{om.kasaStok[veri.kasa]}</Uyari> : null}
-              <section className="flex flex-col gap-2">
-                <h3 className="text-sm font-semibold text-ink">{om.cihazlarBaslik}</h3>
-                {veri.cihazlar.length === 0 ? (
-                  <p className="text-sm text-ink-mute">{om.cihazYok}</p>
-                ) : (
-                  <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl ring-1 ring-line" data-bitir-cihazlar="">
-                    {veri.cihazlar.map((c) => {
-                      const bu = c.cihaz === veri.buCihaz && c.kisiId === kisiId;
-                      const kuyruk = bu ? veri.yerel : c.kuyrukta;
-                      const saat = c.sonTemas ? new Date(c.sonTemas).toLocaleTimeString(yerel, { hour: "2-digit", minute: "2-digit" }) : null;
-                      return (
-                        <li key={`${c.kisiId ?? 0}:${c.cihaz}`} className="flex flex-col gap-0.5 px-4 py-2.5 text-sm" data-cihaz-satiri={c.cihaz}>
-                          <span className="font-medium break-words text-ink">
-                            {c.kisi ? `${c.kisi} · ` : ""}
-                            {etiket(c)}
-                            {bu ? <span className="font-normal text-ink-mute"> ({om.bu})</span> : null}
-                          </span>
-                          <span className="text-ink-mute">
-                            {om.okutmaSayisi(c.okutma)}
-                            {c.sonTemas ? (
-                              <>
-                                {" · "}
-                                {om.sonTemas}{" "}
-                                <time dateTime={c.sonTemas} suppressHydrationWarning>
-                                  {saat}
-                                </time>
-                              </>
-                            ) : null}
-                            {" · "}
-                            <span data-kuyruk-metni="">{kuyrukMetni(om, { kuyruk, bu, saat })}</span>
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-                <p className="text-sm text-ink-mute" data-cevrimdisi-notu="">
-                  {om.cevrimdisiNotu}
-                </p>
-              </section>
-            </>
-          ) : null}
+          {veri ? <OkutanCihazlar veri={veri} kisiId={kisiId} dil={dil} /> : null}
           {hata ? (
             <Uyari ton="bad" alert>
               {hataMetni(hata)}
@@ -214,6 +154,77 @@ export function SayimBitir({
           ) : null}
         </div>
       </Dialog>
+    </>
+  );
+}
+
+/**
+ * Okutan cihazlar (Bitir'in ve Tamamla'nın penceresi; KP-48b, KP-49): başka telefonda bekleyen ya da son birkaç dakikada okutma
+ * varsa "<kişi> (<cihaz>) hâlâ okutuyor olabilir", bu telefonda gönderilmemiş okutma, kasanın stok desteği ve cihaz listesi
+ * (kişi, cihaz adı, okutma sayısı, son gönderim, kuyruk). Beklenen ve fark yok (kör sayım)
+ */
+export function OkutanCihazlar({ veri, kisiId, dil }: { veri: CihazVerisi; kisiId: number; dil: SubeDili }) {
+  const om = onayMetinleri(dil);
+  const yerel = dil === "en" ? "en-GB" : "tr-TR";
+  const geride = geridekiCihazlar(veri.cihazlar, { cihaz: veri.buCihaz, kisiId, simdi: veri.simdi });
+  const etiket = (c: Pick<SayimCihazi, "cihaz" | "cihazAdi">) => cihazEtiketi(c, om.kasa, om.telefon);
+  return (
+    <>
+        {geride.length ? (
+          <div className="flex flex-col gap-1.5 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-ink" role="status" data-geride-kalan="">
+            {geride.map((g) => (
+              <p key={`${g.kisiId ?? 0}:${g.cihaz}`} className="flex items-start gap-2">
+                <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>
+                  <span className="font-medium">{g.kisi ? om.hala(g.kisi, etiket(g)) : om.halaCihaz(etiket(g))}</span>: {om.halaNeden[g.neden]}
+                </span>
+              </p>
+            ))}
+            <p className="text-ink-mute">{om.geriKalanNotu}</p>
+          </div>
+        ) : null}
+        {veri.yerel > 0 ? <Uyari ton="warn">{om.yerelBekleyen(veri.yerel)}</Uyari> : null}
+        {veri.kasa !== "destekliyor" ? <Uyari ton="warn">{om.kasaStok[veri.kasa]}</Uyari> : null}
+        <section className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold text-ink">{om.cihazlarBaslik}</h3>
+          {veri.cihazlar.length === 0 ? (
+            <p className="text-sm text-ink-mute">{om.cihazYok}</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl ring-1 ring-line" data-bitir-cihazlar="">
+              {veri.cihazlar.map((c) => {
+                const bu = c.cihaz === veri.buCihaz && c.kisiId === kisiId;
+                const kuyruk = bu ? veri.yerel : c.kuyrukta;
+                const saat = c.sonTemas ? new Date(c.sonTemas).toLocaleTimeString(yerel, { hour: "2-digit", minute: "2-digit" }) : null;
+                return (
+                  <li key={`${c.kisiId ?? 0}:${c.cihaz}`} className="flex flex-col gap-0.5 px-4 py-2.5 text-sm" data-cihaz-satiri={c.cihaz}>
+                    <span className="font-medium break-words text-ink">
+                      {c.kisi ? `${c.kisi} · ` : ""}
+                      {etiket(c)}
+                      {bu ? <span className="font-normal text-ink-mute"> ({om.bu})</span> : null}
+                    </span>
+                    <span className="text-ink-mute">
+                      {om.okutmaSayisi(c.okutma)}
+                      {c.sonTemas ? (
+                        <>
+                          {" · "}
+                          {om.sonTemas}{" "}
+                          <time dateTime={c.sonTemas} suppressHydrationWarning>
+                            {saat}
+                          </time>
+                        </>
+                      ) : null}
+                      {" · "}
+                      <span data-kuyruk-metni="">{kuyrukMetni(om, { kuyruk, bu, saat })}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="text-sm text-ink-mute" data-cevrimdisi-notu="">
+            {om.cevrimdisiNotu}
+          </p>
+        </section>
     </>
   );
 }

@@ -1,0 +1,587 @@
+/**
+ * Mağazada mal kabul ve stok çıkışı ekranlarının metinleri, şubenin diline göre (KP-49; KP-48a/48b'nin kalıbı:
+ * src/lib/perakende/sayim-metin.ts, sayim-onay-metin.ts). Okutma ekranı sayımınkiyle aynı bileşendir: burada yalnız fişe
+ * özgü metinler ve okutma ekranının değişen cümleleri. Ekran okuyucusunun okuduğu ad dahil her metin iki dilde; tanınmayan dil
+ * Türkçe. Başlıklarda sonda nokta yok.
+ *
+ * Saf: DOM'a ve Next'e bağlı değil.
+ */
+
+import type { FisAcmaHatasi, FisDurumu, FisEylemHatasi, FisTuru, TamamlamaEngeli } from "./mal-kabul";
+import type { SayimMetinleri } from "./sayim-metin";
+import type { CikisNedeni, KaynakTuru } from "./stok-belgesi";
+import type { SubeDili } from "../sube-tipi";
+
+type Sayi = (n: number) => string;
+
+/** Türe özgü metinler */
+export interface FisTuruMetinleri {
+  baslik: string;
+  listeAciklama: string;
+  belgeAdi: Sayi;
+  yeni: string;
+  ac: string;
+  aciliyor: string;
+  bos: string;
+  bosAciklama: string;
+  belgeYok: string;
+  tumuSecili: string;
+  kafeSubesi: string;
+  tamamlaBaslik: string;
+  tamamlaAciklama: string;
+  tamamlaOnay: string;
+  iptalBaslik: string;
+  iptalAciklama: string;
+  geriCekBaslik: string;
+  geriCekAciklama: string;
+  hazirNedenler: { iptal: string[]; geriCek: string[] };
+  telefondaAc: string;
+  /** Okutma ekranının bu türde değişen cümleleri (sayımın metinlerinin üstüne) */
+  okutma: Partial<SayimMetinleri>;
+}
+
+export interface FisMetinleri {
+  tur: Record<FisTuru, FisTuruMetinleri>;
+  durum: Record<FisDurumu, string>;
+  durumMetni: Record<FisDurumu, string>;
+  kaynak: Record<KaynakTuru, string>;
+  kaynakAciklama: Record<KaynakTuru, string>;
+  neden: Record<CikisNedeni, string>;
+  nedenAciklama: Record<CikisNedeni, string>;
+  // Form
+  kaynakSoru: string;
+  nedenSoru: string;
+  belgeNo: Record<"ithalat" | "tedarikci", string>;
+  belgeNoYerTutucu: Record<"ithalat" | "tedarikci", string>;
+  tedarikci: string;
+  tedarikciIstegeBagli: string;
+  tedarikciYerTutucu: string;
+  not: string;
+  notIstegeBagli: string;
+  notZorunlu: Record<"duzeltme" | "kayip" | "diger", string>;
+  notYerTutucu: Record<"duzeltme" | "kayip" | "diger" | "genel", string>;
+  formHatasi: (h: FisAcmaHatasi | "kaynak_sec" | "neden_sec") => string;
+  ayniBelgeNo: (no: string, belgeler: string) => string;
+  ayniBelgeNoAciklama: string;
+  yineDeAc: string;
+  vazgec: string;
+  // Liste ve belge
+  belgeNoSatiri: (no: string) => string;
+  tedarikciSatiri: (ad: string) => string;
+  notSatiri: (not: string) => string;
+  acan: (ad: string) => string;
+  acildi: string;
+  tamamlayan: (ad: string) => string;
+  tamamlandi: string;
+  uygulandi: string;
+  urunAdet: (urun: number, adet: number) => string;
+  okutmaYok: string;
+  bilinmeyenVar: Sayi;
+  urunler: string;
+  urun: string;
+  nitelik: string;
+  adet: string;
+  bilinmeyenler: string;
+  bilinmeyenAciklama: string;
+  okutma: Sayi;
+  uygulanmayanlar: string;
+  /** Uzun belgede listenin sonu: gösterilmeyen ürün sayısı */
+  dahaFazla: Sayi;
+  uygulanmadi: Record<string, string>;
+  durumBaslik: string;
+  // Tamamla
+  tamamla: string;
+  tamamlaniyor: string;
+  ozet: (urun: number, adet: number) => string;
+  engelBaslik: string;
+  engel: (e: TamamlamaEngeli) => string;
+  arsivde: string;
+  yetkiliTamamlar: string;
+  onayBekliyorNotu: string;
+  kasaUyarisi: string;
+  // Hatalar
+  hata: (h: FisEylemHatasi, tur: FisTuru) => string;
+}
+
+const tr = (n: number) => n.toLocaleString("tr-TR");
+const en = (n: number) => n.toLocaleString("en-GB");
+const cogul = (n: number, tek: string, cok: string) => `${en(n)} ${n === 1 ? tek : cok}`;
+
+export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
+  tr: {
+    tur: {
+      mal_kabul: {
+        baslik: "Mal kabul",
+        listeAciklama: "Gelen ürünü telefonla ya da el terminaliyle okutun; tamamlanınca kasaya gider ve stoğa girer.",
+        belgeAdi: (id) => `Mal kabul #${id}`,
+        yeni: "Mal kabul aç",
+        ac: "Mal kabulü aç",
+        aciliyor: "Açılıyor…",
+        bos: "Henüz mal kabul yok",
+        bosAciklama: "İthalat beyanıyla, tedarikçi faturasıyla ya da düzeltme olarak gelen ürünü okutarak kaydedin.",
+        belgeYok: "Mal kabul bulunamadı",
+        tumuSecili: "Mal kabul tek mağazada yapılır: üstten mağazayı seçin.",
+        kafeSubesi: "Bu şube mağaza değil: mal kabul yalnız mağaza şubesinde barkodla yapılır.",
+        tamamlaBaslik: "Mal kabul tamamlansın mı?",
+        tamamlaAciklama: "Tamamlanan mal kabul kasaya gider; kasa uygulamadan önce yetkili geri çekebilir.",
+        tamamlaOnay: "Mal kabulü tamamla",
+        iptalBaslik: "Mal kabul iptal edilsin mi?",
+        iptalAciklama: "Stok değişmez, okutmalar kayıtta kalır. İptal geri alınmaz.",
+        geriCekBaslik: "Mal kabul geri çekilsin mi?",
+        geriCekAciklama: "Kasa henüz uygulamadıysa stok değişmez. Kasa geri çekmeden önce uyguladıysa uygulama geçerli kalır.",
+        hazirNedenler: { iptal: ["Yanlış açıldı", "Ürün gelmedi", "Yeniden okutulacak"], geriCek: ["Adet hatalı", "Yanlış belge", "Yeniden okutulacak"] },
+        telefondaAc: "Mal kabulü aç",
+        okutma: {
+          okutmayaKapali: "Bu mal kabul okutmaya kapalı: yeni okutma yazılmaz.",
+          bosOkutma: "Gelen ürünü okutmaya başlayın: her okutma bir adet ekler.",
+          bilinmeyenAciklama: "Katalogda yok: Tamamla'yı durdurur",
+          sayildi: (ad) => `${ad} eklendi`,
+          sayilanlar: "Okutulan ürünler",
+          kesirli: (ad) => `${ad} adetle sayılmıyor (metre ya da kilo): mal kabule okutulmaz.`,
+          telefondaAc: "Mal kabulü aç",
+        },
+      },
+      cikis: {
+        baslik: "Stok çıkışı",
+        listeAciklama: "Hasarlı, kayıp, tedarikçiye dönen ya da mağazada kullanılan ürünü okutun; yetkili tamamlayınca kasaya gider.",
+        belgeAdi: (id) => `Stok çıkışı #${id}`,
+        yeni: "Stok çıkışı aç",
+        ac: "Stok çıkışını aç",
+        aciliyor: "Açılıyor…",
+        bos: "Henüz stok çıkışı yok",
+        bosAciklama: "Satış dışında mağazadan çıkan ürünü nedeniyle okutun.",
+        belgeYok: "Stok çıkışı bulunamadı",
+        tumuSecili: "Stok çıkışı tek mağazada yapılır: üstten mağazayı seçin.",
+        kafeSubesi: "Bu şube mağaza değil: stok çıkışı yalnız mağaza şubesinde barkodla yapılır.",
+        tamamlaBaslik: "Stok çıkışı tamamlansın mı?",
+        tamamlaAciklama: "Tamamlanan stok çıkışı kasaya gider; kasa uygulamadan önce yetkili geri çekebilir.",
+        tamamlaOnay: "Stok çıkışını tamamla",
+        iptalBaslik: "Stok çıkışı iptal edilsin mi?",
+        iptalAciklama: "Stok değişmez, okutmalar kayıtta kalır. İptal geri alınmaz.",
+        geriCekBaslik: "Stok çıkışı geri çekilsin mi?",
+        geriCekAciklama: "Kasa henüz uygulamadıysa stok değişmez. Kasa geri çekmeden önce uyguladıysa uygulama geçerli kalır.",
+        hazirNedenler: { iptal: ["Yanlış açıldı", "Ürün bulundu", "Yeniden okutulacak"], geriCek: ["Adet hatalı", "Ürün bulundu", "Yanlış neden"] },
+        telefondaAc: "Stok çıkışını aç",
+        okutma: {
+          okutmayaKapali: "Bu stok çıkışı okutmaya kapalı: yeni okutma yazılmaz.",
+          bosOkutma: "Çıkan ürünü okutmaya başlayın: her okutma bir adet ekler.",
+          bilinmeyenAciklama: "Katalogda yok: Tamamla'yı durdurur",
+          sayildi: (ad) => `${ad} eklendi`,
+          sayilanlar: "Okutulan ürünler",
+          kesirli: (ad) => `${ad} adetle sayılmıyor (metre ya da kilo): stok çıkışına okutulmaz.`,
+          telefondaAc: "Stok çıkışını aç",
+        },
+      },
+    },
+    durum: {
+      okutuluyor: "Okutuluyor",
+      onay_bekliyor: "Onay bekliyor",
+      hazirlaniyor: "Hazırlanıyor",
+      kasaya_gidiyor: "Kasaya gidiyor",
+      uygulandi: "Uygulandı",
+      iptal: "İptal edildi",
+      geri_cekildi: "Geri çekildi",
+    },
+    durumMetni: {
+      okutuluyor: "Okutuluyor: bitince Tamamla'ya basın",
+      onay_bekliyor: "Personel hazırladı: kontrol edip tamamlayın",
+      hazirlaniyor: "Okutmayı bitirince yetkiliye haber verin: stok çıkışını yetkili tamamlar",
+      kasaya_gidiyor: "Tamamlandı, kasaya gidiyor",
+      uygulandi: "Kasa uyguladı: stok güncellendi",
+      iptal: "İptal edildi: stok değişmedi",
+      geri_cekildi: "Geri çekildi: stok değişmedi",
+    },
+    kaynak: { ithalat: "İthalat", tedarikci: "Tedarikçi", duzeltme: "Düzeltme" },
+    kaynakAciklama: {
+      ithalat: "Gümrükten gelen ürün: beyan numarasıyla",
+      tedarikci: "Yerel tedarikçiden gelen ürün: fatura numarasıyla",
+      duzeltme: "Belgesiz giriş: nedeni nota yazılır",
+    },
+    neden: { hasar: "Hasar", kayip: "Kayıp", tedarikciye_iade: "Tedarikçiye iade", ic_kullanim: "Mağaza kullanımı ya da numune", diger: "Diğer" },
+    nedenAciklama: {
+      hasar: "Kırık, lekeli ya da satılamayacak ürün",
+      kayip: "Bulunamayan ürün: ne olduğu nota yazılır",
+      tedarikciye_iade: "Tedarikçiye geri gönderilen ürün",
+      ic_kullanim: "Vitrinde, mağazada kullanılan ya da numune verilen ürün",
+      diger: "Başka bir neden: nota yazılır",
+    },
+    kaynakSoru: "Ürün nereden geldi?",
+    nedenSoru: "Ürün neden çıkıyor?",
+    belgeNo: { ithalat: "Beyan numarası", tedarikci: "Fatura numarası" },
+    belgeNoYerTutucu: { ithalat: "Örn. 24KE0001234", tedarikci: "Örn. INV-0042" },
+    tedarikci: "Tedarikçi",
+    tedarikciIstegeBagli: "Tedarikçi (isteğe bağlı)",
+    tedarikciYerTutucu: "Tedarikçinin adı",
+    not: "Not",
+    notIstegeBagli: "Not (isteğe bağlı)",
+    notZorunlu: { duzeltme: "Düzeltmenin nedeni", kayip: "Ne kayboldu, nerede?", diger: "Çıkışın nedeni" },
+    notYerTutucu: { duzeltme: "Örn. açılış sayımında unutulan koli", kayip: "Örn. depoda 2 koli bulunamadı", diger: "Kısaca yazın", genel: "Kısaca yazın" },
+    formHatasi: (h) => {
+      switch (h) {
+        case "kaynak_sec":
+          return "Ürünün nereden geldiğini seçin";
+        case "neden_sec":
+          return "Çıkışın nedenini seçin";
+        case "ithalat_no":
+          return "İthalat beyanının numarasını yazın";
+        case "fatura_no":
+          return "Tedarikçi faturasının numarasını yazın";
+        case "tedarikci":
+          return "Tedarikçinin adını yazın";
+        case "duzeltme_notu":
+          return "Düzeltmenin nedenini nota yazın";
+        case "kayip_notu":
+          return "Kaybın ne olduğunu nota yazın";
+        case "diger_notu":
+          return "Çıkışın nedenini nota yazın";
+        case "sube_kapali":
+          return "Kapalı şubede belge açılmaz";
+        case "yetki_yok":
+          return "Bu belgeyi yalnız yönetici, müdür ve personel açar";
+        case "genel":
+          return "Belge açılamadı. Yeniden deneyin.";
+      }
+    },
+    ayniBelgeNo: (no, belgeler) => `${no} numarasıyla bu mağazada başka mal kabul var: ${belgeler}`,
+    ayniBelgeNoAciklama: "Aynı faturanın iki kez girilmediğinden emin olun. Kolileri ayrı gelen fatura için yine de açabilirsiniz.",
+    yineDeAc: "Yine de aç",
+    vazgec: "Vazgeç",
+    belgeNoSatiri: (no) => `Belge no: ${no}`,
+    tedarikciSatiri: (ad) => `Tedarikçi: ${ad}`,
+    notSatiri: (not) => `Not: ${not}`,
+    acan: (ad) => `Açan: ${ad}`,
+    acildi: "Açıldı",
+    tamamlayan: (ad) => `Tamamlayan: ${ad}`,
+    tamamlandi: "Tamamlandı",
+    uygulandi: "Kasa uyguladı",
+    urunAdet: (u, a) => `${tr(u)} ürün, ${tr(a)} adet`,
+    okutmaYok: "Henüz okutma yok",
+    bilinmeyenVar: (n) => `${tr(n)} bilinmeyen barkod`,
+    urunler: "Ürünler",
+    urun: "Ürün",
+    nitelik: "Nitelik",
+    adet: "Adet",
+    bilinmeyenler: "Bilinmeyen barkodlar",
+    bilinmeyenAciklama: "Katalogda olmayan barkodlar stoğa giremez: ürünü kataloğa ekleyip yeniden okutun ya da okutmayı geri alın.",
+    okutma: (n) => `${tr(n)} okutma`,
+    uygulanmayanlar: "Kasanın uygulamadığı satırlar",
+    dahaFazla: (n) => `ve ${tr(n)} ürün daha`,
+    uygulanmadi: { urun_yok: "Kasada karşılığı yok", hizmet: "Hizmet ürünü: stoğu tutulmaz" },
+    durumBaslik: "Durum",
+    tamamla: "Tamamla",
+    tamamlaniyor: "Tamamlanıyor…",
+    ozet: (u, a) => `${tr(u)} ürün, toplam ${tr(a)} adet`,
+    engelBaslik: "Tamamlanamaz",
+    arsivde: "Arşivde: Tamamla'yı durdurur",
+    engel: (e) => {
+      switch (e.kod) {
+        case "bilinmeyen":
+          return `${tr(e.sayi)} okutma katalogda olmayan barkodla: ürünü kataloğa ekleyip yeniden okutun ya da okutmayı geri alın`;
+        case "bos":
+          return "Henüz okutulmuş ürün yok: önce okutun ya da belgeyi iptal edin";
+        case "cok_satir":
+          return "Belge 12.000 ürünü aşıyor: iki belgeye bölün";
+        case "arsiv":
+          return `Arşivdeki ürün var (${e.ad}): ürünü arşivden geri alın ya da okutmayı geri alın`;
+        case "kesirli":
+          return `Adetle sayılmayan ürün var (${e.ad}): okutmasını geri alın`;
+      }
+    },
+    yetkiliTamamlar: "Stok çıkışını yönetici ya da müdür tamamlar",
+    onayBekliyorNotu: "Okutmalar yetkilinin onayını bekliyor",
+    kasaUyarisi: "Belge yine de kaydedildi.",
+    hata: (h, tur) => {
+      const ad = tur === "mal_kabul" ? "Mal kabul" : "Stok çıkışı";
+      switch (h.kod) {
+        case "belge_degisti":
+          return "Belge değişti, yeniden yükleyin";
+        case "bilinmeyen":
+          return `${tr(h.sayi)} okutma katalogda olmayan barkodla: ürünü kataloğa ekleyip yeniden okutun ya da okutmayı geri alın`;
+        case "arsiv":
+          return `Arşivdeki ürün var (${h.ad}): ürünü arşivden geri alın ya da okutmayı geri alın`;
+        case "bos":
+        case "okutma_yok":
+          return "Henüz okutulmuş ürün yok: önce okutun ya da belgeyi iptal edin";
+        case "cok_satir":
+          return "Belge 12.000 ürünü aşıyor: iki belgeye bölün";
+        case "kesirli":
+          return `Adetle sayılmayan ürün var (${h.ad}): okutmasını geri alın`;
+        case "kasaya_sigmaz":
+          return "Belge kasaya tek parça gidemeyecek kadar büyük: iki belgeye bölün";
+        case "zaten_tamamlandi":
+        case "zaten_onaylandi":
+        case "zaten_bitti":
+          return `${ad} zaten tamamlandı`;
+        case "tamamlanmadi":
+        case "kasada_hesaplaniyor":
+          return `${ad} henüz tamamlanmadı: geri çekmek yerine iptal edin`;
+        case "uygulandi":
+          return "Kasa uyguladı: geri çekilemez, düzeltmeyi yeni belgeyle yapın";
+        case "iptal_edilmis":
+          return `${ad} iptal edilmiş`;
+        case "geri_cekilmis":
+          return `${ad} geri çekilmiş`;
+        case "neden_kisa":
+          return "Nedenini yazın (en az 3 karakter)";
+        case "neden_uzun":
+          return "Neden en çok 300 karakter";
+        case "yetki_yok":
+          return "Bu işlemi yalnız yönetici ve müdür yapar";
+        case "belge_yok":
+          return tur === "mal_kabul" ? "Mal kabul bulunamadı" : "Stok çıkışı bulunamadı";
+        case "sube_kapali":
+          return "Kapalı şubede belge değişmez";
+        case "karar_yok":
+        case "sifirla_olmaz":
+        case "genel":
+          return ("metin" in h && h.metin) || "İşlem tamamlanamadı. Yeniden deneyin.";
+      }
+    },
+  },
+  en: {
+    tur: {
+      mal_kabul: {
+        baslik: "Goods receipt",
+        listeAciklama: "Scan incoming stock with a phone or a handheld scanner. Once completed it goes to the till and into stock.",
+        belgeAdi: (id) => `Receipt #${id}`,
+        yeni: "New goods receipt",
+        ac: "Start receipt",
+        aciliyor: "Starting…",
+        bos: "No goods receipts yet",
+        bosAciklama: "Record stock that arrives on an import declaration, a supplier invoice or as a correction by scanning it.",
+        belgeYok: "Goods receipt not found",
+        tumuSecili: "Goods receipts are done one store at a time: choose the store at the top.",
+        kafeSubesi: "This branch isn't a store: goods receipts are only for store branches.",
+        tamamlaBaslik: "Complete this goods receipt?",
+        tamamlaAciklama: "A completed goods receipt goes to the till. A manager can withdraw it until the till applies it.",
+        tamamlaOnay: "Complete receipt",
+        iptalBaslik: "Cancel this goods receipt?",
+        iptalAciklama: "Stock doesn't change and the scans stay on record. A cancellation can't be undone.",
+        geriCekBaslik: "Withdraw this goods receipt?",
+        geriCekAciklama: "If the till hasn't applied it yet, stock doesn't change. If the till applied it before the withdrawal, it stays applied.",
+        hazirNedenler: { iptal: ["Opened by mistake", "Goods didn't arrive", "Will rescan"], geriCek: ["Wrong quantity", "Wrong document", "Will rescan"] },
+        telefondaAc: "Open receipt",
+        okutma: {
+          okutmayaKapali: "This goods receipt is closed: new scans aren't recorded.",
+          bosOkutma: "Start scanning the delivery: each scan adds one unit.",
+          bilinmeyenAciklama: "Not in the catalogue: blocks Complete",
+          sayildi: (ad) => `${ad} added`,
+          sayilanlar: "Scanned products",
+          kesirli: (ad) => `${ad} isn't counted in units (metres or kilos), so it can't be scanned into a receipt.`,
+          telefondaAc: "Open receipt",
+        },
+      },
+      cikis: {
+        baslik: "Stock removal",
+        listeAciklama: "Scan stock that is damaged, lost, returned to the supplier or used in the store. It goes to the till once a manager completes it.",
+        belgeAdi: (id) => `Removal #${id}`,
+        yeni: "New stock removal",
+        ac: "Start removal",
+        aciliyor: "Starting…",
+        bos: "No stock removals yet",
+        bosAciklama: "Scan stock that leaves the store other than through a sale, with the reason.",
+        belgeYok: "Stock removal not found",
+        tumuSecili: "Stock removals are done one store at a time: choose the store at the top.",
+        kafeSubesi: "This branch isn't a store: stock removals are only for store branches.",
+        tamamlaBaslik: "Complete this stock removal?",
+        tamamlaAciklama: "A completed stock removal goes to the till. A manager can withdraw it until the till applies it.",
+        tamamlaOnay: "Complete removal",
+        iptalBaslik: "Cancel this stock removal?",
+        iptalAciklama: "Stock doesn't change and the scans stay on record. A cancellation can't be undone.",
+        geriCekBaslik: "Withdraw this stock removal?",
+        geriCekAciklama: "If the till hasn't applied it yet, stock doesn't change. If the till applied it before the withdrawal, it stays applied.",
+        hazirNedenler: { iptal: ["Opened by mistake", "Item was found", "Will rescan"], geriCek: ["Wrong quantity", "Item was found", "Wrong reason"] },
+        telefondaAc: "Open removal",
+        okutma: {
+          okutmayaKapali: "This stock removal is closed: new scans aren't recorded.",
+          bosOkutma: "Start scanning the items going out: each scan adds one unit.",
+          bilinmeyenAciklama: "Not in the catalogue: blocks Complete",
+          sayildi: (ad) => `${ad} added`,
+          sayilanlar: "Scanned products",
+          kesirli: (ad) => `${ad} isn't counted in units (metres or kilos), so it can't be scanned into a removal.`,
+          telefondaAc: "Open removal",
+        },
+      },
+    },
+    durum: {
+      okutuluyor: "Scanning",
+      onay_bekliyor: "Awaiting approval",
+      hazirlaniyor: "Being prepared",
+      kasaya_gidiyor: "Going to the till",
+      uygulandi: "Applied",
+      iptal: "Cancelled",
+      geri_cekildi: "Withdrawn",
+    },
+    durumMetni: {
+      okutuluyor: "Scanning: press Complete when you're done",
+      onay_bekliyor: "Prepared by staff: check it and complete it",
+      hazirlaniyor: "Tell a manager when you've finished scanning: a manager completes stock removals",
+      kasaya_gidiyor: "Completed and on its way to the till",
+      uygulandi: "The till applied it: stock is updated",
+      iptal: "Cancelled: stock didn't change",
+      geri_cekildi: "Withdrawn: stock didn't change",
+    },
+    kaynak: { ithalat: "Import", tedarikci: "Supplier", duzeltme: "Correction" },
+    kaynakAciklama: {
+      ithalat: "Stock cleared through customs, with the declaration number",
+      tedarikci: "Stock from a local supplier, with the invoice number",
+      duzeltme: "Stock without a document: write the reason in the note",
+    },
+    neden: { hasar: "Damaged", kayip: "Lost", tedarikciye_iade: "Returned to supplier", ic_kullanim: "Store use or sample", diger: "Other" },
+    nedenAciklama: {
+      hasar: "Broken, stained or otherwise unsellable",
+      kayip: "Can't be found: write what is missing in the note",
+      tedarikciye_iade: "Sent back to the supplier",
+      ic_kullanim: "Used in the store or on display, or given as a sample",
+      diger: "Another reason: write it in the note",
+    },
+    kaynakSoru: "Where did the stock come from?",
+    nedenSoru: "Why is the stock going out?",
+    belgeNo: { ithalat: "Declaration number", tedarikci: "Invoice number" },
+    belgeNoYerTutucu: { ithalat: "e.g. 24KE0001234", tedarikci: "e.g. INV-0042" },
+    tedarikci: "Supplier",
+    tedarikciIstegeBagli: "Supplier (optional)",
+    tedarikciYerTutucu: "Supplier name",
+    not: "Note",
+    notIstegeBagli: "Note (optional)",
+    notZorunlu: { duzeltme: "Reason for the correction", kayip: "What is missing, and where?", diger: "Reason for the removal" },
+    notYerTutucu: { duzeltme: "e.g. box missed in the opening count", kayip: "e.g. 2 boxes missing from the stockroom", diger: "Briefly describe", genel: "Briefly describe" },
+    formHatasi: (h) => {
+      switch (h) {
+        case "kaynak_sec":
+          return "Choose where the stock came from";
+        case "neden_sec":
+          return "Choose why the stock is going out";
+        case "ithalat_no":
+          return "Enter the import declaration number";
+        case "fatura_no":
+          return "Enter the supplier invoice number";
+        case "tedarikci":
+          return "Enter the supplier's name";
+        case "duzeltme_notu":
+          return "Write the reason for the correction in the note";
+        case "kayip_notu":
+          return "Write what is missing in the note";
+        case "diger_notu":
+          return "Write the reason for the removal in the note";
+        case "sube_kapali":
+          return "Documents can't be started in a closed branch";
+        case "yetki_yok":
+          return "Only admins, managers and staff can start this";
+        case "genel":
+          return "Couldn't start it. Try again.";
+      }
+    },
+    ayniBelgeNo: (no, belgeler) => `This store already has a goods receipt with number ${no}: ${belgeler}`,
+    ayniBelgeNoAciklama: "Make sure the same invoice isn't entered twice. If the boxes of one invoice arrived separately, you can still start it.",
+    yineDeAc: "Start anyway",
+    vazgec: "Cancel",
+    belgeNoSatiri: (no) => `Document no: ${no}`,
+    tedarikciSatiri: (ad) => `Supplier: ${ad}`,
+    notSatiri: (not) => `Note: ${not}`,
+    acan: (ad) => `Opened by ${ad}`,
+    acildi: "Opened",
+    tamamlayan: (ad) => `Completed by ${ad}`,
+    tamamlandi: "Completed",
+    uygulandi: "Applied by the till",
+    urunAdet: (u, a) => `${cogul(u, "product", "products")}, ${cogul(a, "unit", "units")}`,
+    okutmaYok: "No scans yet",
+    bilinmeyenVar: (n) => cogul(n, "unknown barcode", "unknown barcodes"),
+    urunler: "Products",
+    urun: "Product",
+    nitelik: "Details",
+    adet: "Qty",
+    bilinmeyenler: "Unknown barcodes",
+    bilinmeyenAciklama: "Barcodes that aren't in the catalogue can't go into stock: add the product to the catalogue and scan it again, or undo the scan.",
+    okutma: (n) => cogul(n, "scan", "scans"),
+    uygulanmayanlar: "Lines the till didn't apply",
+    dahaFazla: (n) => `and ${cogul(n, "more product", "more products")}`,
+    uygulanmadi: { urun_yok: "Not on the till", hizmet: "Service item: no stock kept" },
+    durumBaslik: "Status",
+    tamamla: "Complete",
+    tamamlaniyor: "Completing…",
+    ozet: (u, a) => `${cogul(u, "product", "products")}, ${cogul(a, "unit", "units")} in total`,
+    engelBaslik: "Can't be completed",
+    arsivde: "Archived: blocks Complete",
+    engel: (e) => {
+      switch (e.kod) {
+        case "bilinmeyen":
+          return `${cogul(e.sayi, "scan has", "scans have")} a barcode that isn't in the catalogue: add the product to the catalogue and scan again, or undo the scan`;
+        case "bos":
+          return "Nothing has been scanned yet: scan first, or cancel the document";
+        case "cok_satir":
+          return "The document has more than 12,000 products: split it in two";
+        case "arsiv":
+          return `An archived product is included (${e.ad}): restore it from the archive or undo the scan`;
+        case "kesirli":
+          return `A product isn't counted in units (${e.ad}): undo its scan`;
+      }
+    },
+    yetkiliTamamlar: "An admin or manager completes stock removals",
+    onayBekliyorNotu: "The scans are waiting for a manager's approval",
+    kasaUyarisi: "The document was saved anyway.",
+    hata: (h, tur) => {
+      const ad = tur === "mal_kabul" ? "The goods receipt" : "The stock removal";
+      switch (h.kod) {
+        case "belge_degisti":
+          return "The document has changed: reload the page";
+        case "bilinmeyen":
+          return `${cogul(h.sayi, "scan has", "scans have")} a barcode that isn't in the catalogue: add the product to the catalogue and scan again, or undo the scan`;
+        case "arsiv":
+          return `An archived product is included (${h.ad}): restore it from the archive or undo the scan`;
+        case "bos":
+        case "okutma_yok":
+          return "Nothing has been scanned yet: scan first, or cancel the document";
+        case "cok_satir":
+          return "The document has more than 12,000 products: split it in two";
+        case "kesirli":
+          return `A product isn't counted in units (${h.ad}): undo its scan`;
+        case "kasaya_sigmaz":
+          return "The document is too large to send to the till in one piece: split it in two";
+        case "zaten_tamamlandi":
+        case "zaten_onaylandi":
+        case "zaten_bitti":
+          return `${ad} is already completed`;
+        case "tamamlanmadi":
+        case "kasada_hesaplaniyor":
+          return `${ad} isn't completed yet: cancel it instead of withdrawing`;
+        case "uygulandi":
+          return "The till already applied it: it can't be withdrawn. Correct it with a new document";
+        case "iptal_edilmis":
+          return `${ad} was cancelled`;
+        case "geri_cekilmis":
+          return `${ad} was withdrawn`;
+        case "neden_kisa":
+          return "Write a reason (at least 3 characters)";
+        case "neden_uzun":
+          return "The reason can be at most 300 characters";
+        case "yetki_yok":
+          return "Only admins and managers can do this";
+        case "belge_yok":
+          return tur === "mal_kabul" ? "Goods receipt not found" : "Stock removal not found";
+        case "sube_kapali":
+          return "Documents can't be changed in a closed branch";
+        case "karar_yok":
+        case "sifirla_olmaz":
+        case "genel":
+          return "Couldn't complete this. Reload and try again.";
+      }
+    },
+  },
+};
+
+/** Dilin metinleri; tanınmayan dil Türkçe */
+export function fisMetinleri(dil: string | null | undefined): FisMetinleri {
+  return dil === "en" ? FIS_METINLERI.en : FIS_METINLERI.tr;
+}
+
+/**
+ * Fiş sayfalarının sekme başlığı, seçili şubenin dilinde: listenin adı, yeni belge ya da belgenin adı. Şube yoksa ("Tümü") ya
+ * da dili Türkçeyse Türkçe
+ */
+export function fisSayfaBasligi(sube: { locale?: string | null } | null | undefined, tur: FisTuru, sayfa: "liste" | "yeni" | string): string {
+  const m = fisMetinleri(sube?.locale === "en" ? "en" : "tr").tur[tur];
+  if (sayfa === "liste") return m.baslik;
+  if (sayfa === "yeni") return m.yeni;
+  return /^\d{1,10}$/.test(sayfa) ? m.belgeAdi(Number(sayfa)) : m.baslik;
+}

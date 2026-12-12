@@ -4,7 +4,8 @@ import { Smartphone } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
+import { belgeYolu } from "@/lib/perakende/magaza-ekranlari";
 import { KUYRUK_ONEKI, kuyrukGostergesi, telefondakiKuyruklar, type TelefondakiKuyruk } from "@/lib/perakende/sayim-kuyruk";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -19,10 +20,11 @@ import { kuyruguGonder } from "./sayim-gonder";
  * mağazadaki kuyrukları açılışta, bağlantı gelince ve sayfa görünür olunca arka planda gönderilir: kapanmış sayımın okutmaları
  * "yazılamadı" diye kalır ve o sayımın ekranında nedeniyle listelenir. Başka hesabın okutmaları gönderilmez (o kişinin adına
  * yazılmaz), yalnız sayısı görünür. Hiçbiri yoksa hiçbir şey çizilmez. Sayımlar listesinde ve sayım ekranında (o sayımın kendi
- * kuyruğu hariç)
+ * kuyruğu hariç); mal kabul ve stok çıkışı (KP-49) da aynı kuyruktadır, adı ve bağlantısı türüne göre
  */
 export function TelefondakiKuyruklar({ kisiId, sube, dil, haric, className }: { kisiId: number; sube: string; dil: SubeDili; haric?: number; className?: string }) {
   const m = sayimMetinleri(dil);
+  const fm = fisMetinleri(dil);
   const [g, setG] = useState<{ kendi: TelefondakiKuyruk[]; baskaHesap: number }>({ kendi: [], baskaHesap: 0 });
   const calisiyor = useRef(false);
 
@@ -71,7 +73,8 @@ export function TelefondakiKuyruklar({ kisiId, sube, dil, haric, className }: { 
       {g.kendi.length ? (
         <ul className="flex flex-col gap-1">
           {g.kendi.map((k) => {
-            const ad = m.belgeAdi(k.belge);
+            // Mal kabul ve stok çıkışının kuyruğu kendi adıyla ve ekranına (KP-49); eski kayıtta tür yok: sayım
+            const ad = k.tur === "sayim" ? m.belgeAdi(k.belge) : fm.tur[k.tur].belgeAdi(k.belge);
             const buMagaza = !k.sube || k.sube === sube;
             return (
               <li key={k.anahtar} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-telefondaki-kuyruk={k.belge} data-bekleyen={k.bekleyen} data-reddedilen={k.reddedilen}>
@@ -82,8 +85,8 @@ export function TelefondakiKuyruklar({ kisiId, sube, dil, haric, className }: { 
                   {buMagaza ? null : ` · ${m.telefondaBaskaMagaza}`}
                 </span>
                 {buMagaza ? (
-                  <Link href={`${MAGAZA_SAYIM_YOLU}/${k.belge}`} className="inline-flex min-h-11 items-center rounded-full px-2 font-medium text-ink underline underline-offset-4">
-                    {m.telefondaAc}
+                  <Link href={belgeYolu(k.tur, k.belge)} className="inline-flex min-h-11 items-center rounded-full px-2 font-medium text-ink underline underline-offset-4">
+                    {k.tur === "sayim" ? m.telefondaAc : fm.tur[k.tur].telefondaAc}
                   </Link>
                 ) : null}
               </li>
