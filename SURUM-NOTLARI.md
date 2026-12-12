@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.72.0 (12 Aralık 2026)
+
+- Mağaza sayımı bitirilir, fark listesi incelenir ve yetkili onayıyla kasaya gönderilir. Bitir'e basınca okutan telefonlar kişi ve cihaz adıyla görünür; hâlâ okutan ya da telefonunda gönderilmemiş okutma kalan biri varsa uyarılır (engellenmez). Sayan kişi bitirince "Sayım bitti, yetkili onaylayacak" görür, sayıları görmez. Müdür farkı süzerek ve arayarak inceler (fark olan, sayılmayan, iki kez sayılmış olabilir, bilinmeyen barkod, kasada yok), sayılmayan ürünler için Değiştirme ya da Sıfırla'yı seçmeden onaylayamaz. Onaylı sayım kasa uygulamadan önce geri çekilebilir; sayım iptal edilebilir ya da yeniden açılabilir. Tuzla ve Marina'da hiçbir şey değişmedi.
+
 ## 0.71.0 (12 Aralık 2026)
 
 - Mağaza şubesinde stok sayımı telefonla barkod okutarak yapılır: Stok › Sayım'dan tam ya da bölüm sayımı açılır, okutulan ürün hemen listede görünür, yanlış okutma geri alınır ya da adedi elle düzeltilir. İnternet kesilse de okutmalar telefonda bekler ve bağlantı gelince gönderilir, hiçbiri kaybolmaz. Sayan kişi beklenen miktarı görmez. Tuzla ve Marina'da hiçbir şey değişmedi.
