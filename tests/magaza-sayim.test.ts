@@ -370,7 +370,8 @@ test("kör sayım: yanıt türleri ve sözlük satırı beklenen, fark, stok, fi
   const sayfa = read("src/app/panel/magaza/sayim/[id]/page.tsx");
   const ekrana = sayfa.slice(sayfa.indexOf("<SayimEkrani"), sayfa.indexOf("/>", sayfa.indexOf("<SayimEkrani")));
   for (const k of KOR_SAYIM_YASAK_ANAHTARLAR) assert.doesNotMatch(ekrana, new RegExp(`\\b${k}\\b`), `ekrana giden ${k}`);
-  assert.match(ekrana, /belge=\{\{ id: belge\.id, durum: belge\.durum, kapsam: belge\.kapsam, kategoriler: belge\.kategoriler, acilis: belge\.acilis, okutmayaAcik: belge\.okutmayaAcik \}\}/);
+  // KP-48b: sürüm (Bitir onunla gider) ve yetkili bayrağı da gider; ikisi de rakam taşımaz
+  assert.match(ekrana, /belge=\{\{ id: belge\.id, durum: belge\.durum, surum: belge\.surum, kapsam: belge\.kapsam, kategoriler: belge\.kategoriler, acilis: belge\.acilis, okutmayaAcik: belge\.okutmayaAcik \}\}/);
 });
 
 // ---------------------------------------------------------------- İnceleme düzeltmeleri

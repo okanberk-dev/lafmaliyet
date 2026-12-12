@@ -349,9 +349,17 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/app/panel/magaza/sayim/page.tsx",
     "src/app/panel/magaza/sayim/yeni/page.tsx",
     "src/app/panel/magaza/sayim/[id]/page.tsx",
+    // Bitiş ve onay (KP-48b): Bitir, onay paneli ve yetkilinin eylemleri sunucu eylemlerini çağırır; fark listesi veri
+    // katmanının türünü okur. Hepsi yalnız mağaza sayım sayfalarında (kapı kafe şubesinde belgeye inmez)
+    "src/components/magaza/fark-listesi.tsx",
+    "src/components/magaza/sayim-bitir.tsx",
+    "src/components/magaza/sayim-eylemleri.tsx",
+    "src/components/magaza/sayim-onay-paneli.tsx",
     // Mağaza sayımının tarayıcı denemesi (npm test'te değil; elle koşulur): kendi şubesinin deneme ürünlerini, belgelerini ve
     // stok özetini kendi yerel veritabanında yazar, okur ve siler (yalnız localhost; canlıya hiç bağlanmaz)
     "scripts/magaza-sayim-e2e.ts",
+    // Bitiş ve onayın tarayıcı denemesi (KP-48b; npm test'te değil): aynı kurallarla, kasanın imzalı uçlarını da çağırır
+    "scripts/magaza-sayim-onay-e2e.ts",
   ]);
   const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
