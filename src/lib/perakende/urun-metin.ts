@@ -617,6 +617,12 @@ const CEVIRI: Readonly<Record<string, string>> = {
   "Niteliğin adını yazın (ör. Colour)": "Enter the attribute name (e.g. Colour)",
   "Ürün adında yazdırılamayan karakter var": "The product name has a non-printing character",
   "Kategori adında yazdırılamayan karakter var": "A category name has a non-printing character",
+  "Niteliğin adını yazın": "Enter the attribute name",
+  "Niteliğin değerini yazın": "Enter the attribute value",
+  "Nitelikler ad ve değer çiftlerinin listesi olmalı": "Attributes must be a list of name and value pairs",
+  "Kategori yolu metin olmalı": "The category path must be text",
+  "Satış durumu evet ya da hayır olmalı": "On sale must be yes or no",
+  "Ürün bilgisi geçersiz": "The product details are not valid",
 };
 
 /** Değişken parçalı cümleler: kalıp → İngilizcesi */

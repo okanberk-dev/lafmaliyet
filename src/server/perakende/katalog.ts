@@ -853,7 +853,7 @@ export async function topluUygula(kisi: KatalogKisisi, subeId: string, islem: un
       await tx.execute(sql`
         update perakende_urunler p
            set fiyat = v.fiyat, liste_fiyati = v.liste, vergi_kodu = v.vergi, siniflandirma_kodu = v.sinif,
-               rev = p.rev + 1, updated_at = ${simdi}, guncelleyen_id = ${kisi.id}
+               rev = p.rev + 1, updated_at = ${simdi.toISOString()}::timestamptz, guncelleyen_id = ${kisi.id}
           from jsonb_to_recordset(${JSON.stringify(parti)}::jsonb) as v(id int, fiyat int, liste int, vergi text, sinif text)
          where p.id = v.id and p.branch_id = ${sube.id}`);
     }
