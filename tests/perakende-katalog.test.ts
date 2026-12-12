@@ -338,6 +338,9 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/app/panel/magaza/_fis/liste.tsx",
     "src/app/panel/magaza/_fis/belge.tsx",
     "scripts/magaza-mal-kabul-e2e.ts",
+    // Ürünler ve Ürün bul (KP-23): mağazanın ürün ekranları, eylemleri ve ürün bulmanın veri katmanı (yalnız tek perakende
+    // şubesinde, stok açıkken; kafede ve "Tümü"de sayfa boş durum çizer, menüde yok). Alış maliyeti yalnız yöneticinin formunda ve yanıtında.
+    "src/server/perakende/urun-bul.ts",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

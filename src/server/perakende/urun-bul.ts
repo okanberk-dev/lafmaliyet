@@ -1,0 +1,90 @@
+import "server-only";
+
+import { eq } from "drizzle-orm";
+
+import { hasFeature } from "@/lib/branch-features";
+import { stokGizli, type StokGorunumu } from "@/lib/perakende/urun-ekrani";
+import { can, type Capability } from "@/lib/roles";
+import { getDb, schema as s, type DB } from "@/server/db";
+
+import { bulmaKapisi, grupCesitleri, koduylaBul, urunGetirMaliyetsiz, type KatalogKisisi, type PerakendeUrunu } from "./katalog";
+import { korSayimKapsamlari } from "./stok-belgesi";
+import { stokOzeti } from "./stok-kasa";
+
+/**
+ * Ürün bul ve Ürünler'in son bilinen stoğu (KP-23; docs/PERAKENDE-KATALOG.md §9). Rafta okutulan ürünün kartı: ürün (alış
+ * maliyeti hiçbir rolde yok), aynı gruptaki çeşitler ve her birinin son bilinen stoğu.
+ *
+ * Stok kasanın GERÇEK özetinden okunur (stokOzeti().gercek; deneme özeti hiçbir zaman), kasanın bildirdiği anla. Kör sayım
+ * sunucuda uygulanır: şubede açık bir sayım (sayılıyor, kasada, incelemede) ürünü kapsıyorsa `stok.onay`'ı olmayan kişinin
+ * yanıtında adet HİÇ yoktur ("gizli"); yetkili adedi görür. Kapı katalogdaki gibi (bulmaKapisi: katalog.yonet ya da stok.say,
+ * kişinin şubesi, "Tümü" ve kafe reddedilir).
+ */
+
+export interface UrunKarti {
+  urun: PerakendeUrunu;
+  stok: StokGorunumu;
+  cesitler: { urun: PerakendeUrunu; stok: StokGorunumu }[];
+}
+
+const BULMA: readonly Capability[] = ["katalog.yonet", "stok.say"];
+
+/**
+ * Ürünlerin son bilinen stoğu (aynı kişinin aynı şubedeki görünümü): şubenin stok özelliği kapalıysa "kapali" (stok tablosuna
+ * gidilmez); gerçek özet yoksa "bildirilmedi"; ürün özette yoksa "ozette_yok"; kör sayım kapsıyorsa ve kişi yetkili değilse
+ * "gizli" (adet yanıta girmez); değilse adet ve an
+ */
+export async function stokGorunumleri(
+  kisi: KatalogKisisi,
+  subeId: string,
+  urunler: readonly Pick<PerakendeUrunu, "id" | "kategoriYolu">[],
+  db: DB = getDb(),
+): Promise<Map<number, StokGorunumu>> {
+  const sube = await bulmaKapisi(kisi, subeId, db);
+  const out = new Map<number, StokGorunumu>();
+  if (!urunler.length) return out;
+  const [b] = await db.select({ id: s.branches.id, kind: s.branches.kind, active: s.branches.active, features: s.branches.features }).from(s.branches).where(eq(s.branches.id, sube.id));
+  if (!b || !hasFeature(b, "stok")) {
+    for (const u of urunler) out.set(u.id, { durum: "kapali" });
+    return out;
+  }
+  const stokOnay = can(kisi.role, "stok.onay");
+  const [ozet, sayimlar] = await Promise.all([stokOzeti(sube.id, db), stokOnay ? Promise.resolve([]) : korSayimKapsamlari(sube.id, db)]);
+  const gercek = ozet.gercek;
+  const bakiye = new Map<number, number>();
+  if (gercek && Array.isArray(gercek.bakiyeler)) {
+    for (const x of gercek.bakiyeler) if (Array.isArray(x) && typeof x[0] === "number" && typeof x[1] === "number") bakiye.set(x[0], x[1]);
+  }
+  for (const u of urunler) {
+    if (stokGizli(stokOnay, sayimlar, u)) out.set(u.id, { durum: "gizli" });
+    else if (!gercek) out.set(u.id, { durum: "bildirilmedi" });
+    else {
+      const miktar = bakiye.get(u.id);
+      const an = gercek.an.toISOString();
+      out.set(u.id, miktar === undefined ? { durum: "ozette_yok", an } : { durum: "adet", miktar, an });
+    }
+  }
+  return out;
+}
+
+async function kartKur(kisi: KatalogKisisi, subeId: string, urun: PerakendeUrunu, db: DB): Promise<UrunKarti> {
+  const cesitler = await grupCesitleri(kisi, subeId, urun.grupKodu, urun.id, db, BULMA);
+  const stok = await stokGorunumleri(kisi, subeId, [urun, ...cesitler], db);
+  return {
+    urun,
+    stok: stok.get(urun.id) ?? { durum: "bildirilmedi" },
+    cesitler: cesitler.map((c) => ({ urun: c, stok: stok.get(c.id) ?? { durum: "bildirilmedi" } })),
+  };
+}
+
+/** Okutulan ya da yazılan kodla ürün kartı (barkod tam, yoksa stok kodu tam; arşivdeki dahil); yoksa null */
+export async function urunBul(kisi: KatalogKisisi, subeId: string, kod: string, db: DB = getDb()): Promise<UrunKarti | null> {
+  const urun = await koduylaBul(kisi, subeId, kod, db, BULMA);
+  return urun ? kartKur(kisi, subeId, urun, db) : null;
+}
+
+/** Kimlikle ürün kartı (Ürün bul'da çeşide ya da son okutulana dokunmak); maliyetsiz */
+export async function urunKarti(kisi: KatalogKisisi, subeId: string, id: number, db: DB = getDb()): Promise<UrunKarti | null> {
+  const urun = await urunGetirMaliyetsiz(kisi, subeId, id, db, BULMA);
+  return urun ? kartKur(kisi, subeId, urun, db) : null;
+}

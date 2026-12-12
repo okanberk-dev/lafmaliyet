@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, eq, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { ZodError } from "zod";
 
 import { ALL_BRANCHES } from "@/lib/branches";
@@ -27,7 +27,26 @@ import {
   type UrunNiteligi,
   type UrunOlusturmaGirdisi,
 } from "@/lib/perakende/katalog";
-import { can, isAdmin } from "@/lib/roles";
+import {
+  ATLAMA_NEDENLERI,
+  CESIT_EN_COK,
+  fiyatIslemiMi,
+  GECMIS_SATIRI,
+  kategoriAgaciKur,
+  ONIZLEME_SATIRI,
+  TOPLU_EN_COK,
+  topluIslemHatasi,
+  topluIslemSemasi,
+  topluOzetMetni,
+  topluSonucu,
+  type AtlamaNedeni,
+  type GecmisTuru,
+  type KategoriAgaci,
+  type TopluDeger,
+  type TopluIslem,
+  type UrunGecmisDegisimi,
+} from "@/lib/perakende/urun-ekrani";
+import { can, isAdmin, type Capability } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
 import { getDb, schema as s, type DB } from "@/server/db";
@@ -156,6 +175,12 @@ export const KATALOG_TUMU = "Perakende kataloğu tek mağazada açılır: önce 
 export const KATALOG_PERAKENDE_DEGIL = "Bu şube perakende şubesi değil: perakende kataloğu yalnız mağazada tutulur";
 export const KATALOG_SUBE_KAPALI = "Kapalı şubenin kataloğu değiştirilemez";
 const URUN_YOK = "Ürün bu şubenin kataloğunda yok";
+/** Ürün bulma (KP-23): katalog.yonet ya da stok.say; ikisi de yoksa */
+export const URUN_BULMA_YETKI_YOK = "Ürün bulmayı yalnız mağazanın çalışanları açabilir";
+/** Düzenleme formu ürünün sürümünü (rev) taşır: arada başka sekme ya da kişi yazdıysa (KP-23) */
+export const URUN_DEGISTI = "Ürün siz düzenlerken değişti: yeniden yükleyin";
+/** Toplu işlemin üst sınırı (KP-23) */
+export const TOPLU_COK = `Toplu işlem en çok ${TOPLU_EN_COK.toLocaleString("tr-TR")} ürüne uygulanır: süzgeci daraltın`;
 
 async function subeOku(db: Exec, id: string): Promise<KatalogSubesi | null> {
   const [b] = await db
@@ -187,8 +212,8 @@ async function subeKilitle(tx: Tx, subeId: string): Promise<KatalogSubesi> {
  * Kapı: yetenek, "Tümü", şube, kişinin şubesi, iş türü; yazımda şube açık olmalı. Müdür başka şubenin kataloğunu hiçbir
  * yoldan okuyamaz (yalnız şubenin adını görür: hangi şubede olduğunu söyleyen cümle)
  */
-async function kapi(db: Exec, kisi: KatalogKisisi, subeId: string, yazim: boolean): Promise<KatalogSubesi> {
-  if (!can(kisi.role, "katalog.yonet")) throw new UserError(KATALOG_YETKI_YOK);
+async function kapi(db: Exec, kisi: KatalogKisisi, subeId: string, yazim: boolean, yetenekler: readonly Capability[] = ["katalog.yonet"]): Promise<KatalogSubesi> {
+  if (!yetenekler.some((y) => can(kisi.role, y))) throw new UserError(yetenekler.includes("stok.say") ? URUN_BULMA_YETKI_YOK : KATALOG_YETKI_YOK);
   if (!subeId || subeId === ALL_BRANCHES) throw new UserError(KATALOG_TUMU);
   // İstemciden gelen kimlik: metin değilse ya da denetim karakteri (NUL) taşıyorsa şube yoktur (veritabanına gitmez)
   if (typeof subeId !== "string" || denetimKarakteriVar(subeId)) throw new UserError("Şube bulunamadı");
@@ -241,9 +266,8 @@ const DURUM_KOSULU: Record<KatalogDurumu, SQL | undefined> = {
   hepsi: undefined,
 };
 
-/** Şubenin kataloğu: süzgeç, arama ve sayfa; ada göre sıralı (aynı adda kimliğe göre) */
-export async function katalogListele(kisi: KatalogKisisi, subeId: string, secenek: ListeSecenekleri = {}, db: DB = getDb()): Promise<KatalogListesi> {
-  await kapi(db, kisi, subeId, false);
+/** Listenin ve toplu işlemin süzgecinin koşulu (arama, kategori öneki, durum) */
+function listeKosulu(subeId: string, secenek: Pick<ListeSecenekleri, "arama" | "kategori" | "durum">): SQL | undefined {
   const t = s.perakendeUrunler;
   const durum = secenek.durum ?? "acik";
   if (!Object.hasOwn(DURUM_KOSULU, durum)) throw new UserError("Bilinmeyen durum süzgeci");
@@ -257,16 +281,23 @@ export async function katalogListele(kisi: KatalogKisisi, subeId: string, secene
     if (kod) ara.push(sql`${t.sku} like ${`${likeKacis(kod)}%`} escape '\\'`, eq(t.grupKodu, kod));
     kosullar.push(or(...ara));
   }
-  if (secenek.kategori != null && secenek.kategori.trim()) {
+  if (secenek.kategori != null && typeof secenek.kategori === "string" && secenek.kategori.trim()) {
     const seviyeler = kategoriYoluCoz(secenek.kategori);
     const hata = kategoriYoluHatasi(seviyeler);
     if (hata) throw new UserError(hata);
     const onek = kategoriYoluYaz(seviyeler)!;
     kosullar.push(or(eq(t.kategoriYolu, onek), sql`${t.kategoriYolu} like ${`${likeKacis(onek)}${KATEGORI_AYRACI}%`} escape '\\'`));
   }
+  return and(...kosullar);
+}
+
+/** Şubenin kataloğu: süzgeç, arama ve sayfa; ada göre sıralı (aynı adda kimliğe göre) */
+export async function katalogListele(kisi: KatalogKisisi, subeId: string, secenek: ListeSecenekleri = {}, db: DB = getDb()): Promise<KatalogListesi> {
+  await kapi(db, kisi, subeId, false);
+  const t = s.perakendeUrunler;
+  const where = listeKosulu(subeId, secenek);
   const sayfaBoyu = sayfaSayisi(secenek.sayfaBoyu, SAYFA_BOYU, 1, SAYFA_BOYU_EN_COK);
   const sayfa = sayfaSayisi(secenek.sayfa, 1, 1, SAYFA_EN_COK);
-  const where = and(...kosullar);
   const [rows, [{ n }]] = await Promise.all([
     db
       .select()
@@ -305,6 +336,18 @@ export async function urunGetir(kisi: KatalogKisisi, subeId: string, id: number,
     .from(s.perakendeUrunler)
     .where(and(eq(s.perakendeUrunler.branchId, subeId), eq(s.perakendeUrunler.id, id)));
   return r ? yanit(r, maliyetGorur(kisi.role)) : null;
+}
+
+/**
+ * Yazımın beklediği sürüm (KP-23): düzenleme formu ve arşiv düğmesi ürünü açtığı andaki `rev`'i taşır. Verilmezse denetim yok
+ * (var olan çağıranlar, içe aktarma)
+ */
+export interface RevSecenegi {
+  beklenenRev?: number | null;
+}
+
+function revDegisti(rev: number, beklenen: number | null | undefined): boolean {
+  return beklenen != null && rev !== beklenen;
 }
 
 /** Barkodun ve stok kodunun tekillik cümleleri */
@@ -369,6 +412,14 @@ async function gecmiseYaz(tx: Tx, kisi: KatalogKisisi, subeId: string, action: s
   await tx.insert(s.activityLog).values({ userName: kisi.name, userId: kisi.id, action, detail: detail.slice(0, 500), via: currentVia(), branchId: subeId });
 }
 
+/**
+ * Ürünün kendi geçmişi (KP-23; perakende_urun_gecmisi): ürün sayfası şubenin dilinde yazar. İşlem geçmişi (activity_log) aynı
+ * yazımda denetim kaydı olarak ayrıca yazılır
+ */
+async function urunGecmisineYaz(tx: Tx, kisi: KatalogKisisi, subeId: string, urunId: number, tur: GecmisTuru, degisim: UrunGecmisDegisimi = {}, toplu = false): Promise<void> {
+  await tx.insert(s.perakendeUrunGecmisi).values({ branchId: subeId, urunId, tur, degisim, toplu, kisiId: kisi.id, kisiAdi: kisi.name.slice(0, 80) });
+}
+
 function girdiOku<T>(sonuc: { success: true; data: T } | { success: false; error: ZodError }): T {
   if (!sonuc.success) throw new UserError(semaHatasi(sonuc.error));
   return sonuc.data;
@@ -412,6 +463,7 @@ export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: Ur
       const [r] = await tx.insert(s.perakendeUrunler).values(yeni).returning();
       const ek = [`fiyat ${tutarMetni(r.fiyat, sube.currency)}`, ...(r.listeFiyati != null ? [`liste fiyatı ${tutarMetni(r.listeFiyati, sube.currency)}`] : [])];
       await gecmiseYaz(tx, kisi, sube.id, "Perakende ürünü eklendi", `${urunEtiketi(r)}: ${ek.join(", ")}`);
+      await urunGecmisineYaz(tx, kisi, sube.id, r.id, "eklendi", { fiyat: [null, r.fiyat], ...(r.listeFiyati != null ? { liste: [null, r.listeFiyati] as [null, number] } : {}) });
       return r;
     });
     return { urun: yanit(satir, maliyetGorur(kisi.role)), uyarilar: uyarilar(satir.barkod) };
@@ -448,7 +500,7 @@ const ALAN_ADI: Record<string, string> = {
  * Düzenleme (yama): yalnız gönderilen alanlar değişir, gönderilmeyen alan yerinde kalır. Arşivlenmiş ürün önce geri alınır.
  * Kurallar birleşmiş hâle bakar (liste fiyatı yeni fiyattan küçük olamaz). Değişen alan yoksa yazım yok (rev artmaz)
  */
-export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: number, yama: UrunDuzenlemeGirdisi, db: DB = getDb()): Promise<YazimSonucu> {
+export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: number, yama: UrunDuzenlemeGirdisi, db: DB = getDb(), secenek: RevSecenegi = {}): Promise<YazimSonucu> {
   const sube = await kapi(db, kisi, subeId, true);
   const d = girdiOku(urunDuzenlemeSemasi.safeParse(yama));
   const maliyet = maliyetGorur(kisi.role);
@@ -464,6 +516,7 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
         .where(and(eq(s.perakendeUrunler.branchId, sube.id), eq(s.perakendeUrunler.id, id)))
         .for("update");
       if (!eski) throw new UserError(URUN_YOK);
+      if (revDegisti(eski.rev, secenek.beklenenRev)) throw new UserError(URUN_DEGISTI);
       if (eski.arsivlendiAt) throw new UserError("Ürün arşivde: önce arşivden geri alın");
       const degisen: Partial<Satir> = {};
       for (const [k, v] of Object.entries(d) as [keyof typeof d, unknown][]) {
@@ -490,9 +543,16 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
           ...("listeFiyati" in degisen ? [`liste fiyatı ${tutarMetni(eski.listeFiyati, sube.currency)} → ${tutarMetni(r.listeFiyati, sube.currency)}`] : []),
         ];
         await gecmiseYaz(tx, kisi, sube.id, "Perakende fiyatı değişti", `${etiket}: ${parca.join(", ")}`);
+        await urunGecmisineYaz(tx, kisi, sube.id, r.id, "fiyat", {
+          ...("fiyat" in degisen ? { fiyat: [eski.fiyat, r.fiyat] as [number, number] } : {}),
+          ...("listeFiyati" in degisen ? { liste: [eski.listeFiyati, r.listeFiyati] as [number | null, number | null] } : {}),
+        });
       }
       const obur = Object.keys(degisen).filter((k) => k !== "fiyat" && k !== "listeFiyati");
-      if (obur.length) await gecmiseYaz(tx, kisi, sube.id, "Perakende ürünü güncellendi", `${etiket}: ${obur.map((k) => ALAN_ADI[k] ?? k).join(", ")}`);
+      if (obur.length) {
+        await gecmiseYaz(tx, kisi, sube.id, "Perakende ürünü güncellendi", `${etiket}: ${obur.map((k) => ALAN_ADI[k] ?? k).join(", ")}`);
+        await urunGecmisineYaz(tx, kisi, sube.id, r.id, "guncellendi", { alanlar: obur });
+      }
       return { satir: r, yazildi: true };
     });
     return { urun: yanit(sonuc.satir, maliyet), uyarilar: sonuc.yazildi && d.barkod !== undefined ? uyarilar(sonuc.satir.barkod) : [] };
@@ -506,7 +566,7 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
  * Arşivle (`arsiv: true`) ya da arşivden geri al (`false`). Silme yok: stok belgesi satırı ürüne bağlanacak (KP-46a).
  * Arşivdeki ürün barkodunu ve stok kodunu tutar (tekillik arşivi de kapsar), geri alınınca çakışma çıkmaz
  */
-export async function urunArsivle(kisi: KatalogKisisi, subeId: string, id: number, arsiv: boolean, db: DB = getDb()): Promise<PerakendeUrunu> {
+export async function urunArsivle(kisi: KatalogKisisi, subeId: string, id: number, arsiv: boolean, db: DB = getDb(), secenek: RevSecenegi = {}): Promise<PerakendeUrunu> {
   const sube = await kapi(db, kisi, subeId, true);
   if (!kimlikGecerli(id)) throw new UserError(URUN_YOK);
   const satir = await db.transaction(async (tx) => {
@@ -518,12 +578,14 @@ export async function urunArsivle(kisi: KatalogKisisi, subeId: string, id: numbe
       .for("update");
     if (!eski) throw new UserError(URUN_YOK);
     if (!!eski.arsivlendiAt === arsiv) return eski;
+    if (revDegisti(eski.rev, secenek.beklenenRev)) throw new UserError(URUN_DEGISTI);
     const [r] = await tx
       .update(s.perakendeUrunler)
       .set({ arsivlendiAt: arsiv ? new Date() : null, rev: sql`${s.perakendeUrunler.rev} + 1`, updatedAt: new Date(), guncelleyenId: kisi.id })
       .where(eq(s.perakendeUrunler.id, eski.id))
       .returning();
     await gecmiseYaz(tx, kisi, sube.id, arsiv ? "Perakende ürünü arşivlendi" : "Perakende ürünü arşivden alındı", urunEtiketi(r));
+    await urunGecmisineYaz(tx, kisi, sube.id, r.id, arsiv ? "arsivlendi" : "arsivden_alindi");
     return r;
   });
   return yanit(satir, maliyetGorur(kisi.role));
@@ -536,4 +598,293 @@ export async function urunArsivle(kisi: KatalogKisisi, subeId: string, id: numbe
 export async function katalogSatiriVar(branchId: string, db: Exec = getDb()): Promise<boolean> {
   const [r] = await db.select({ id: s.perakendeUrunler.id }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.branchId, branchId)).limit(1);
   return !!r;
+}
+
+// ---------------------------------------------------------------- Ürün ekranları (KP-23)
+
+/**
+ * Ürün bulmanın kapısı (KP-23): `katalog.yonet` ya da `stok.say` (personel de rafta okutur), "Tümü" ve kafe şubesi reddedilir,
+ * müdür ve personel yalnız kendi şubesi. Okuma: kapalı şube de okunur
+ */
+export async function bulmaKapisi(kisi: KatalogKisisi, subeId: string, db: DB = getDb()): Promise<{ id: string; name: string; country: string; currency: string }> {
+  const b = await kapi(db, kisi, subeId, false, ["katalog.yonet", "stok.say"]);
+  return { id: b.id, name: b.name, country: b.country, currency: b.currency };
+}
+
+/**
+ * Okutulan ya da yazılan kodla ürün (ürün bulma ve Ürünler'in okutması): önce barkod tam (kasanın kuralıyla çevrilir), yoksa
+ * stok kodu tam. Arşivdeki dahil; yoksa null. Alış maliyeti hiçbir rolün yanıtında yok (ürün bulmada maliyet gösterilmez)
+ */
+export async function koduylaBul(kisi: KatalogKisisi, subeId: string, kod: string, db: DB = getDb(), yetenekler: readonly Capability[] = ["katalog.yonet", "stok.say"]): Promise<PerakendeUrunu | null> {
+  await kapi(db, kisi, subeId, false, yetenekler);
+  const metin = aramaMetni(typeof kod === "string" ? kod : "");
+  const barkod = barkodYaz(metin);
+  const sku = urunKoduYaz(metin);
+  if (!barkod && !sku) return null;
+  const t = s.perakendeUrunler;
+  if (barkod && barkod.length <= 80) {
+    const [r] = await db.select().from(t).where(and(eq(t.branchId, subeId), eq(t.barkod, barkod)));
+    if (r) return yanit(r, false);
+  }
+  if (sku && sku.length <= 80) {
+    const [r] = await db.select().from(t).where(and(eq(t.branchId, subeId), eq(t.sku, sku)));
+    if (r) return yanit(r, false);
+  }
+  return null;
+}
+
+/** Kimlikle ürün, ürün bulmanın kapısıyla (personel de; çeşide dokunmak): alış maliyeti hiçbir rolün yanıtında yok */
+export async function urunGetirMaliyetsiz(
+  kisi: KatalogKisisi,
+  subeId: string,
+  id: number,
+  db: DB = getDb(),
+  yetenekler: readonly Capability[] = ["katalog.yonet", "stok.say"],
+): Promise<PerakendeUrunu | null> {
+  await kapi(db, kisi, subeId, false, yetenekler);
+  if (!kimlikGecerli(id)) return null;
+  const [r] = await db
+    .select()
+    .from(s.perakendeUrunler)
+    .where(and(eq(s.perakendeUrunler.branchId, subeId), eq(s.perakendeUrunler.id, id)));
+  return r ? yanit(r, false) : null;
+}
+
+/**
+ * Aynı gruptaki çeşitler (grup kodu aynı; renk, ebat): ürünün kendisi hariç, arşivdekiler sonda, ada ve niteliğe göre. Grup
+ * kodu boşsa boş liste. Maliyet yok. `yetenekler`: Ürünler (katalog.yonet) ya da ürün bulma (stok.say da)
+ */
+export async function grupCesitleri(
+  kisi: KatalogKisisi,
+  subeId: string,
+  grupKodu: string | null,
+  haricId: number | null,
+  db: DB = getDb(),
+  yetenekler: readonly Capability[] = ["katalog.yonet"],
+): Promise<PerakendeUrunu[]> {
+  await kapi(db, kisi, subeId, false, yetenekler);
+  const kod = typeof grupKodu === "string" ? urunKoduYaz(grupKodu) : null;
+  if (!kod) return [];
+  const t = s.perakendeUrunler;
+  const rows = await db
+    .select()
+    .from(t)
+    .where(and(eq(t.branchId, subeId), eq(t.grupKodu, kod), haricId != null && kimlikGecerli(haricId) ? ne(t.id, haricId) : undefined))
+    .orderBy(sql`${t.arsivlendiAt} is not null`, asc(t.ad), asc(t.id))
+    .limit(CESIT_EN_COK);
+  return rows.map((r) => yanit(r, false));
+}
+
+/** Kategori ağacı (durum süzgeciyle): kategori yolu başına sayı, ağaç saf kuralla kurulur (src/lib/perakende/urun-ekrani.ts) */
+export async function katalogAgaci(kisi: KatalogKisisi, subeId: string, durum: KatalogDurumu = "acik", db: DB = getDb()): Promise<KategoriAgaci> {
+  await kapi(db, kisi, subeId, false);
+  if (!Object.hasOwn(DURUM_KOSULU, durum)) throw new UserError("Bilinmeyen durum süzgeci");
+  const t = s.perakendeUrunler;
+  const rows = await db
+    .select({ yol: t.kategoriYolu, n: count() })
+    .from(t)
+    .where(and(eq(t.branchId, subeId), DURUM_KOSULU[durum]))
+    .groupBy(t.kategoriYolu);
+  return kategoriAgaciKur(rows.map((r) => ({ yol: r.yol, n: Number(r.n) })));
+}
+
+/** Ürünün işlem geçmişinin satırı (ürün sayfası; şubenin dilinde yazılır) */
+export interface UrunGecmisSatiri {
+  id: number;
+  tur: GecmisTuru;
+  degisim: UrunGecmisDegisimi;
+  toplu: boolean;
+  kisi: string | null;
+  an: string;
+}
+
+/** Ürünün kendi geçmişi (en yeni önce, en çok 50); ürün bu şubenin değilse boş */
+export async function urunGecmisi(kisi: KatalogKisisi, subeId: string, id: number, db: DB = getDb()): Promise<UrunGecmisSatiri[]> {
+  await kapi(db, kisi, subeId, false);
+  if (!kimlikGecerli(id)) return [];
+  const g = s.perakendeUrunGecmisi;
+  const rows = await db
+    .select()
+    .from(g)
+    .where(and(eq(g.branchId, subeId), eq(g.urunId, id)))
+    .orderBy(desc(g.id))
+    .limit(GECMIS_SATIRI);
+  return rows.map((r) => ({ id: r.id, tur: r.tur as GecmisTuru, degisim: r.degisim ?? {}, toplu: r.toplu, kisi: r.kisiAdi, an: r.at.toISOString() }));
+}
+
+// ---------------------------------------------------------------- Toplu işlemler (KP-23)
+
+/** Toplu işlemin hedefi: listede seçilen ürünler ya da süzgecin tamamı (en çok 5.000) */
+export type TopluSecim = { ids: number[] } | { suzgec: Pick<ListeSecenekleri, "arama" | "kategori" | "durum"> };
+
+export interface OnizlemeSatiri {
+  id: number;
+  ad: string;
+  nitelikler: UrunNiteligi[];
+  eski: TopluDeger;
+  yeni: TopluDeger;
+}
+
+export interface TopluOnizleme {
+  /** Hedefteki ürün sayısı */
+  toplam: number;
+  /** Değişecek ürün sayısı */
+  degisecek: number;
+  /** Değişecek ilk 50 ürün, eski → yeni */
+  satirlar: OnizlemeSatiri[];
+  /** Atlanacaklar, nedenine göre sayı */
+  atlanan: Record<AtlamaNedeni, number>;
+  /** Kural hatasıyla atlananların ilk metni (varsa) */
+  kuralHatasi: string | null;
+  /** Uygulamanın beklediği sürümler: [kimlik, rev] (değişecek ürünler); arada değişen ürün uygulamada atlanır */
+  hedef: [number, number][];
+}
+
+export interface TopluUygulama {
+  uygulanan: number;
+  atlanan: Record<AtlamaNedeni, number>;
+  /** Önizlemeden sonra değiştiği için atlananların adı (ilk 20) */
+  degisenler: string[];
+}
+
+const bosAtlanan = (): Record<AtlamaNedeni, number> => Object.fromEntries(ATLAMA_NEDENLERI.map((n) => [n, 0])) as Record<AtlamaNedeni, number>;
+
+function topluIslemOku(islem: unknown, sube: KatalogSubesi): TopluIslem {
+  const p = topluIslemSemasi.safeParse(islem);
+  if (!p.success) throw new UserError(p.error.issues[0]?.message ?? "Toplu işlem geçersiz");
+  const hata = topluIslemHatasi(p.data, sube);
+  if (hata) throw new UserError(hata);
+  return p.data;
+}
+
+/** Seçimin satırları (şubenin; en çok 5.000) */
+async function secimSatirlari(db: Exec, subeId: string, secim: TopluSecim): Promise<Satir[]> {
+  const t = s.perakendeUrunler;
+  if (secim && typeof secim === "object" && "ids" in secim) {
+    const ids = Array.isArray(secim.ids) ? [...new Set(secim.ids.filter(kimlikGecerli))] : [];
+    if (!ids.length) throw new UserError("Toplu işlem için ürün seçin");
+    if (ids.length > TOPLU_EN_COK) throw new UserError(TOPLU_COK);
+    return db.select().from(t).where(and(eq(t.branchId, subeId), inArray(t.id, ids))).orderBy(asc(t.ad), asc(t.id));
+  }
+  if (!secim || typeof secim !== "object" || !("suzgec" in secim) || !secim.suzgec || typeof secim.suzgec !== "object") throw new UserError("Toplu işlem için ürün seçin");
+  const where = listeKosulu(subeId, { arama: typeof secim.suzgec.arama === "string" ? secim.suzgec.arama : undefined, kategori: secim.suzgec.kategori, durum: secim.suzgec.durum });
+  const rows = await db.select().from(t).where(where).orderBy(asc(t.ad), asc(t.id)).limit(TOPLU_EN_COK + 1);
+  if (rows.length > TOPLU_EN_COK) throw new UserError(TOPLU_COK);
+  return rows;
+}
+
+const topluGirdisi = (r: Satir) => ({ fiyat: r.fiyat, listeFiyati: r.listeFiyati, vergiKodu: r.vergiKodu, siniflandirmaKodu: r.siniflandirmaKodu, arsivde: !!r.arsivlendiAt });
+
+/**
+ * Toplu işlemin önizlemesi (yazım yok): kaç ürün, değişecek ilk 50 ürünün eski → yeni hâli, atlanacaklar ve nedenleri
+ * (arşivde, liste fiyatı satıştan küçük kalırdı, değişmeyen, kural). Ürün başına sonuç uygulamanın da kullandığı saf işlevle
+ * (topluSonucu): önizleme = uygulama. `hedef` değişecek ürünlerin sürümüdür; uygulama yalnız onlara ve aynı sürümdeyse yazar
+ */
+export async function topluOnizle(kisi: KatalogKisisi, subeId: string, secim: TopluSecim, islem: unknown, db: DB = getDb()): Promise<TopluOnizleme> {
+  const sube = await kapi(db, kisi, subeId, true);
+  const d = topluIslemOku(islem, sube);
+  const rows = await secimSatirlari(db, sube.id, secim);
+  const atlanan = bosAtlanan();
+  const satirlar: OnizlemeSatiri[] = [];
+  const hedef: [number, number][] = [];
+  let kuralHatasi: string | null = null;
+  for (const r of rows) {
+    const x = topluSonucu(topluGirdisi(r), d, sube);
+    if (!x.degisir) {
+      atlanan[x.neden]++;
+      if (x.neden === "kural" && !kuralHatasi) kuralHatasi = x.hata ?? null;
+      continue;
+    }
+    hedef.push([r.id, r.rev]);
+    if (satirlar.length < ONIZLEME_SATIRI) {
+      satirlar.push({ id: r.id, ad: r.ad, nitelikler: Array.isArray(r.nitelikler) ? r.nitelikler : [], eski: { fiyat: r.fiyat, listeFiyati: r.listeFiyati, vergiKodu: r.vergiKodu, siniflandirmaKodu: r.siniflandirmaKodu }, yeni: x.yeni });
+    }
+  }
+  return { toplam: rows.length, degisecek: hedef.length, satirlar, atlanan, kuralHatasi, hedef };
+}
+
+/** Toplu yazımda bir parti (Postgres'in parametre sınırının altında kalsın) */
+const PARTI = 1000;
+
+/**
+ * Toplu işlemi uygular (tek veritabanı işlemi): önizlemenin hedefi ([kimlik, rev]) satır kilidiyle okunur; sürümü değişmiş
+ * ürün atlanır ("degisti"), sonuç önizlemenin işleviyle yeniden hesaplanır (arada arşivlenen ya da kuralı bozulan da atlanır).
+ * Değişen her üründe rev + 1, işlem geçmişine ürün başına satır (fiyat: "Perakende fiyatı değişti" eski → yeni; kodlar:
+ * "Perakende ürünü güncellendi") ve bir özet satırı ("Toplu fiyat: 120 ürün, %10 artış"); ürünün kendi geçmişine de. Değişmeyen
+ * ürünün rev'i artmaz
+ */
+export async function topluUygula(kisi: KatalogKisisi, subeId: string, islem: unknown, hedef: unknown, db: DB = getDb()): Promise<TopluUygulama> {
+  const sube = await kapi(db, kisi, subeId, true);
+  const d = topluIslemOku(islem, sube);
+  const beklenen = new Map<number, number>();
+  if (Array.isArray(hedef)) {
+    for (const x of hedef) {
+      if (Array.isArray(x) && x.length === 2 && kimlikGecerli(x[0]) && Number.isInteger(x[1])) beklenen.set(x[0], x[1]);
+    }
+  }
+  if (!beklenen.size) throw new UserError("Uygulanacak ürün yok: önce önizleyin");
+  if (beklenen.size > TOPLU_EN_COK) throw new UserError(TOPLU_COK);
+  const t = s.perakendeUrunler;
+  return db.transaction(async (tx) => {
+    const guncel = await subeKilitle(tx, sube.id);
+    const ids = [...beklenen.keys()].sort((a, b) => a - b);
+    const rows: Satir[] = [];
+    for (let i = 0; i < ids.length; i += PARTI) {
+      rows.push(...(await tx.select().from(t).where(and(eq(t.branchId, sube.id), inArray(t.id, ids.slice(i, i + PARTI)))).orderBy(asc(t.id)).for("update")));
+    }
+    const atlanan = bosAtlanan();
+    atlanan.yok = ids.length - rows.length;
+    const degisenler: string[] = [];
+    const yazilacak: { r: Satir; yeni: TopluDeger }[] = [];
+    for (const r of rows) {
+      if (r.rev !== beklenen.get(r.id)) {
+        atlanan.degisti++;
+        if (degisenler.length < 20) degisenler.push(r.ad);
+        continue;
+      }
+      const x = topluSonucu(topluGirdisi(r), d, guncel);
+      if (!x.degisir) atlanan[x.neden]++;
+      else yazilacak.push({ r, yeni: x.yeni });
+    }
+    if (!yazilacak.length) return { uygulanan: 0, atlanan, degisenler };
+    const simdi = new Date();
+    for (let i = 0; i < yazilacak.length; i += PARTI) {
+      const parti = yazilacak.slice(i, i + PARTI).map(({ r, yeni }) => ({ id: r.id, fiyat: yeni.fiyat, liste: yeni.listeFiyati, vergi: yeni.vergiKodu, sinif: yeni.siniflandirmaKodu }));
+      await tx.execute(sql`
+        update perakende_urunler p
+           set fiyat = v.fiyat, liste_fiyati = v.liste, vergi_kodu = v.vergi, siniflandirma_kodu = v.sinif,
+               rev = p.rev + 1, updated_at = ${simdi}, guncelleyen_id = ${kisi.id}
+          from jsonb_to_recordset(${JSON.stringify(parti)}::jsonb) as v(id int, fiyat int, liste int, vergi text, sinif text)
+         where p.id = v.id and p.branch_id = ${sube.id}`);
+    }
+    const fiyatMi = fiyatIslemiMi(d.tur);
+    const via = currentVia();
+    const para = (v: number | null) => tutarMetni(v, sube.currency);
+    const gunluk = yazilacak.map(({ r, yeni }) => {
+      const etiket = urunEtiketi(r);
+      if (fiyatMi) {
+        const parca = [
+          ...(r.fiyat !== yeni.fiyat ? [`fiyat ${para(r.fiyat)} → ${para(yeni.fiyat)}`] : []),
+          ...(r.listeFiyati !== yeni.listeFiyati ? [`liste fiyatı ${para(r.listeFiyati)} → ${para(yeni.listeFiyati)}`] : []),
+        ];
+        return { action: "Perakende fiyatı değişti", detail: `${etiket}: ${parca.join(", ")} (toplu)` };
+      }
+      return { action: "Perakende ürünü güncellendi", detail: `${etiket}: ${d.tur === "vergi" ? "vergi kodu" : "sınıflandırma kodu"} (toplu)` };
+    });
+    for (let i = 0; i < gunluk.length; i += PARTI) {
+      await tx.insert(s.activityLog).values(gunluk.slice(i, i + PARTI).map((g) => ({ userName: kisi.name, userId: kisi.id, action: g.action, detail: g.detail.slice(0, 500), via, branchId: sube.id, at: simdi })));
+    }
+    await tx.insert(s.activityLog).values({ userName: kisi.name, userId: kisi.id, action: "Perakende toplu işlem", detail: topluOzetMetni(d, yazilacak.length, (v) => para(v)).slice(0, 500), via, branchId: sube.id, at: simdi });
+    const gecmis = yazilacak.map(({ r, yeni }) => {
+      const degisim: UrunGecmisDegisimi = fiyatMi
+        ? {
+            ...(r.fiyat !== yeni.fiyat ? { fiyat: [r.fiyat, yeni.fiyat] as [number, number] } : {}),
+            ...(r.listeFiyati !== yeni.listeFiyati ? { liste: [r.listeFiyati, yeni.listeFiyati] as [number | null, number | null] } : {}),
+          }
+        : { alanlar: [d.tur === "vergi" ? "vergiKodu" : "siniflandirmaKodu"] };
+      return { branchId: sube.id, urunId: r.id, tur: (fiyatMi ? "fiyat" : "guncellendi") as GecmisTuru, degisim, toplu: true, kisiId: kisi.id, kisiAdi: kisi.name.slice(0, 80), at: simdi };
+    });
+    for (let i = 0; i < gecmis.length; i += PARTI) await tx.insert(s.perakendeUrunGecmisi).values(gecmis.slice(i, i + PARTI));
+    return { uygulanan: yazilacak.length, atlanan, degisenler };
+  });
 }

@@ -53,6 +53,7 @@ import type { OkcVatLine } from "../../lib/okc-z";
 import type { SealInputs } from "../../lib/stok-defteri/muhur";
 import type { LedgerMoveKind, LedgerOpening, LedgerPeriodStatus } from "../../lib/stok-defteri/turler";
 import type { UrunNiteligi } from "../../lib/perakende/katalog";
+import type { UrunGecmisDegisimi } from "../../lib/perakende/urun-ekrani";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 /** İkili veri (belge dosyaları); postgres.js Buffer olarak okur ve yazar */
@@ -3915,6 +3916,40 @@ export const perakendeUrunler = pgTable(
       "perakende_urunler_kra_ck",
       sql`(${t.menseUlke} is null or ${t.menseUlke} ~ '^[A-Z]{2}$') and (${t.ambalajBirimi} is null or ${t.ambalajBirimi} ~ '^[A-Z0-9]{1,5}$') and (${t.miktarBirimi} is null or ${t.miktarBirimi} ~ '^[A-Z0-9]{1,5}$') and (${t.siniflandirmaKodu} is null or ${t.siniflandirmaKodu} ~ '^[0-9A-Z]{1,20}$')`,
     ),
+  ],
+);
+
+/**
+ * Perakende ürününün kendi işlem geçmişi (KP-23; docs/PERAKENDE-KATALOG.md §9): ürün sayfasında "eklendi", "fiyat değişti eski
+ * → yeni", "güncellendi", arşiv satırları şubenin dilinde. İşlem geçmişi (`activity_log`) denetim kaydı olarak aynı yazımda
+ * yazılmaya devam eder; orada ürün kimliği yok ve metin Türkçe serbest metin. Bu tablo yalnız yapıyı tutar: tür, fiyat ve liste
+ * fiyatı [eski, yeni], değişen alanların anahtarları, toplu işlemden mi, kim ve ne zaman. Ürün silinmez (arşiv); kişi silinirse
+ * adı kalır
+ */
+export const perakendeUrunGecmisi = pgTable(
+  "perakende_urun_gecmisi",
+  {
+    id: serial("id").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    urunId: integer("urun_id")
+      .notNull()
+      .references(() => perakendeUrunler.id, { onDelete: "restrict" }),
+    /** eklendi, fiyat, guncellendi, arsivlendi, arsivden_alindi */
+    tur: text("tur").notNull(),
+    /** { fiyat?: [eski, yeni], liste?: [eski, yeni], alanlar?: string[] } (tutarlar alt birimde) */
+    degisim: jsonb("degisim").$type<UrunGecmisDegisimi>().notNull().default(sql`'{}'::jsonb`),
+    /** Toplu işlemle mi yazıldı */
+    toplu: boolean("toplu").notNull().default(false),
+    kisiId: integer("kisi_id").references(() => users.id, { onDelete: "set null" }),
+    kisiAdi: text("kisi_adi"),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("perakende_urun_gecmisi_urun_idx").on(t.urunId, t.id),
+    check("perakende_urun_gecmisi_tur_ck", sql`${t.tur} in ('eklendi', 'fiyat', 'guncellendi', 'arsivlendi', 'arsivden_alindi')`),
+    check("perakende_urun_gecmisi_degisim_ck", sql`jsonb_typeof(${t.degisim}) = 'object'`),
   ],
 );
 

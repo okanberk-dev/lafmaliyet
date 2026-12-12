@@ -49,6 +49,7 @@ import {
 import { ayniBelgeNolar, tamamlamaEngelleri, tamamlamaEngeliMetni, tamamlamaOzeti, type TamamlamaEngeli, type TamamlamaSatiri } from "@/lib/perakende/mal-kabul";
 import { BELGE_DEGISTI, farkOzeti, ikiKezSayilmisOlabilir, onayaGirer, surumTutar, type FarkOzeti, type FarkSuzgeci, type SayimCihazi } from "@/lib/perakende/sayim-onay";
 import type { SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
+import { KOR_SAYIM_DURUMLARI, type AcikSayimKapsami } from "@/lib/perakende/urun-ekrani";
 import { gunlukHatasi, KASA_KISI_ADI, kasaStokDurumu, kasaStokKey, kasaStokUyarisi, type KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import { can, isAdmin, type Capability } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
@@ -1824,6 +1825,25 @@ export async function acikSayim(kisi: StokKisisi, subeId: string, db: DB = getDb
     .orderBy(desc(t.id))
     .limit(1);
   return r?.id ?? null;
+}
+
+/**
+ * Şubenin kör sayım kapsamları (KP-23, ürün ekranları): sayılıyor, kasada ya da incelemede olan sayımların kapsamı (tam;
+ * bölümde kategori yolları ve bitişte dondurulan ürünler). Adet, beklenen ve sayan yok: yalnız "bu ürünün stoğu gizlenir mi"
+ * kararına girer (src/lib/perakende/urun-ekrani.ts stokGizli). Kapısız: çağıran ekranın kapısından (katalog.yonet ya da
+ * stok.say, kişinin şubesi) geçmiş olmalı
+ */
+export async function korSayimKapsamlari(subeId: string, db: Exec = getDb()): Promise<AcikSayimKapsami[]> {
+  const t = s.magazaStokBelgeleri;
+  const rows = await db
+    .select({ kapsam: t.kapsam, kategoriler: t.kapsamKategoriler, urunler: t.kapsamUrunler })
+    .from(t)
+    .where(and(eq(t.branchId, subeId), eq(t.tur, "sayim"), inArray(t.durum, [...KOR_SAYIM_DURUMLARI])));
+  return rows.map((r) => ({
+    kapsam: r.kapsam === "bolum" ? "bolum" : "tam",
+    kategoriler: Array.isArray(r.kategoriler) ? r.kategoriler.filter((k): k is string => typeof k === "string") : [],
+    urunler: Array.isArray(r.urunler) ? r.urunler.filter((k): k is number => typeof k === "number") : null,
+  }));
 }
 
 // ---------------------------------------------------------------- Kasanın bildirimleri (KP-46b'nin uçları yazar)
