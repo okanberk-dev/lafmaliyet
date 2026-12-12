@@ -167,7 +167,9 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
   });
 
   test("şubede tek açık sayım; mal kabul ve çıkış sayımla birlikte açılır; işlem geçmişi şubenin", async () => {
-    const a = await b.belgeAc(kisi.nairobiPersoneli, "nairobi", { tur: "sayim", kapsam: "tam", acilis: true }, db);
+    // Açılış sayımını yalnız yönetici ve müdür açar (KP-48a): personelin isteği belge yazmaz
+    await red(b.belgeAc(kisi.nairobiPersoneli, "nairobi", { tur: "sayim", kapsam: "tam", acilis: true }, db), b.ACILIS_YETKI_YOK);
+    const a = await b.belgeAc(kisi.nairobiMuduru, "nairobi", { tur: "sayim", kapsam: "tam", acilis: true }, db);
     sayim = a.id;
     assert.deepEqual([a.subeId, a.tur, a.durum, a.surum], ["nairobi", "sayim", "sayiliyor", 1]);
     await red(b.belgeAc(kisi.nairobiMuduru, "nairobi", { tur: "sayim", kapsam: "bolum", kategoriler: ["Kitchen"] }, db), b.ACIK_SAYIM_VAR);
@@ -178,7 +180,7 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
     assert.equal(g.branchId, "mombasa");
     const [g2] = (await gecmis("Sayım açıldı")).filter((x) => x.branchId === "nairobi");
     assert.equal(g2.detail, `Sayım #${sayim}: tam sayım, açılış sayımı`);
-    assert.equal(g2.userName, "Otieno");
+    assert.equal(g2.userName, "Wanjiru");
   });
 
   test("eşzamanlı iki sayım açma: biri açılır, öbürü aynı doğal cümle", async () => {

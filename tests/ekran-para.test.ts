@@ -198,6 +198,10 @@ test("kayıt: sınıflar; hazır listesi bugün boş; işletme geneli ekranlar s
     "/panel/kontrol/duzenle/[id]",
     "/panel/kontrol/gecmis",
     "/panel/kullanicilar",
+    // Mağazanın sayımı (KP-48a): kör sayım, yalnız sayılan adet
+    "/panel/magaza/sayim",
+    "/panel/magaza/sayim/[id]",
+    "/panel/magaza/sayim/yeni",
     "/panel/ozel-gunler",
     "/panel/personel/belgeler",
     "/panel/sayim/tahmini",
@@ -366,9 +370,10 @@ test("menü: Tuzla, Marina ve Tümü'de ağaç, alt menü, palet ve sekmeler KP-
 
 test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş grup başlığıyla düşer", () => {
   const admin = menuOf("nairobi", BRANCHES, "admin");
-  assert.deepEqual(short(admin.tree), ["vardiya:Vardiya ayarlama", "kafe:Mağaza[kontrol-listeleri,hatirlaticilarim-yonetici]", "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
-  assert.deepEqual(short(menuOf("nairobi", BRANCHES, "manager").tree), ["vardiya:Vardiya ayarlama", "kontrol:Kontrol listeleri", "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
-  assert.deepEqual(short(menuOf("nairobi", BRANCHES, "staff").tree), ["vardiya:Vardiya", "kontrol:Kontrol listeleri", "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
+  // Mağazanın Sayım'ı (KP-48a) parasız: Stok grubunun tek ekranı, doğrudan bağlantı
+  assert.deepEqual(short(admin.tree), ["vardiya:Vardiya ayarlama", "kafe:Mağaza[kontrol-listeleri,hatirlaticilarim-yonetici]", "stok:Sayım", "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
+  assert.deepEqual(short(menuOf("nairobi", BRANCHES, "manager").tree), ["vardiya:Vardiya ayarlama", "kontrol:Kontrol listeleri", "stok:Sayım", "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
+  assert.deepEqual(short(menuOf("nairobi", BRANCHES, "staff").tree), ["vardiya:Vardiya", "kontrol:Kontrol listeleri", "stok:Sayım", "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
   // Hiçbir grupta boş alt liste yok; her bağlantı açık
   for (const role of ROLES) {
     for (const n of menuOf("nairobi", BRANCHES, role).tree) {
@@ -378,11 +383,11 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
   }
   // Palet: yalnız parasız ekranlar
   assert.deepEqual(admin.palette, ["/panel/kontrol", "/panel/vardiya", "/panel/hatirlaticilarim", "/panel/personel/belgeler", "/panel/kullanicilar", "/panel/subeler", "/panel/yardim", "/panel/hesap"]);
-  // Alt menü: kapalı öğelerin yerine Vardiya ve Kontrol
-  assert.deepEqual(admin.bottom[0], ["vardiya|/panel/vardiya", "kontrol|/panel/kontrol", "menu|"]);
-  assert.deepEqual(admin.bottom[1], ["vardiya|/panel/vardiya", "kontrol|/panel/kontrol", "asistan|", "menu|"]);
-  assert.deepEqual(menuOf("nairobi", BRANCHES, "staff").bottom[0], ["kontrol|/panel/kontrol", "vardiya|/panel/vardiya"]);
-  assert.deepEqual(menuOf("nairobi", BRANCHES, "manager").bottom[0], ["kontrol|/panel/kontrol", "vardiya|/panel/vardiya"]);
+  // Alt menü: kapalı öğelerin yerine Vardiya ve Kontrol; mağazada Sayım ilk hücrede (KP-48a)
+  assert.deepEqual(admin.bottom[0], ["magaza-sayim|/panel/magaza/sayim", "vardiya|/panel/vardiya", "kontrol|/panel/kontrol", "menu|"]);
+  assert.deepEqual(admin.bottom[1], ["magaza-sayim|/panel/magaza/sayim", "vardiya|/panel/vardiya", "asistan|", "kontrol|/panel/kontrol", "menu|"]);
+  assert.deepEqual(menuOf("nairobi", BRANCHES, "staff").bottom[0], ["magaza-sayim|/panel/magaza/sayim", "kontrol|/panel/kontrol", "vardiya|/panel/vardiya"]);
+  assert.deepEqual(menuOf("nairobi", BRANCHES, "manager").bottom[0], ["magaza-sayim|/panel/magaza/sayim", "kontrol|/panel/kontrol", "vardiya|/panel/vardiya"]);
   // Sekmeler: Giderler'de yalnız Belgeler kalır (tek sekme çizilmez)
   assert.deepEqual(admin.tabs, { giderler: [], stok: [], raporlar: [], odeme: [] });
   assert.deepEqual(sectionTabsFor("giderler", "admin", null, "KES"), []);

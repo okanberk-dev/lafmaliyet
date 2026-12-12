@@ -267,6 +267,99 @@ payıyla sığmazsa eylem geri alınır). Sözleşmenin iki kopyasına (panelde 
 satır sınırı sayfayı tek başına tutmaz, panel kasaya giden biçimi eylemde ölçer; özetin anı panel saatinden 10 dakikadan
 çok ileriyse 400 `invalid` (`an`). Bugünkü kasa saat farkını `simdi`'den ölçtüğü için ikincisinden etkilenmez.
 
+**KP-47a barkod okuyucu katmanı (11 Ara):** dal `barkod-okuyucu` (origin/main 49f3fbb'den; itilmedi, PR yok; göç yok, sürüm
+artmadı: ekranda değişiklik yok, CI'ın sürüm uyarısı beklenir). Yalnız klavye gibi okuyucu (ZEBRA TC21 DataWedge, USB,
+Bluetooth): saf çekirdek `src/lib/barkod/` (algılayıcı: ortalama ≤ 35 ms, en az 6 karakter, Enter / Tab ya da 100 ms
+sessizlik; EAN-13/8, UPC-A/E sağlaması, Code 128 / diğer, AIM kimliği; 1500 ms susturma; `okuyucuEtkin`: yalnız perakende ve
+barkod/sayım/mal kabul açık şube), React katmanı `src/components/barkod/` (`useBarkodOkuyucu`, `OkutmaKutusu`, sesler
+`sounds.ts`'in `okut` / `okut_hata` türleri). Bugün hiçbir sayfa içe aktarmaz (`tests/barkod-kapsam.test.ts` izin listesi
+boş; KP-48 ve KP-49 kendi sayfalarını ekler). Gerçek Chromium denemesi `npm run barkod:tarayici` (ilk sürümde 22 adım, masaüstü ve
+Android öykünmesi). DataWedge kurulum ve elle deneme listesi docs/BARKOD.md. **Kamera (BarcodeDetector, çoklu doldurucu,
+CSP'ye WASM izni) KP-47b'ye kaldı**; CSP değişmedi. Plandaki "inter-character delay 20–50 ms" önerisi 35 ms eşiğiyle
+çelişiyordu: belge 0 ms (varsayılan), karakter düşerse 10, en çok 20 ms der (dördüncü turdan beri; 50 ms'de kod insan
+yazımı gibi kutuya düşer, okutma kutusunda Enter'la elle okutma olur).
+İki bağımsız inceleme bulguları düzeltildi (11 Ara): okutma kutusunun klavye tuzağı (Tab ile çıkılır; odak yalnız boşluktan
+ve dokunulan düğmeden geri alınır, `src/lib/barkod/odak.ts`), kutuda yarım elle metin varken dize okutması (tek okutma,
+metin kalır), dize biçiminde adet gibi başka kutuya gelen EAN/UPC (kanca okutma sayar, Enter formu göndermez; dördüncü
+turdan beri sayı kutusunda harfli ve başka uzunlukta kod da, aşağıda), açılır liste ve düzenlenebilir alanda geri dönüş, yutulan
+harfin geldiği kutuya geri yazılması, IME bileşimi sürerken okutma, sağlama hanesi 0 testleri, DataWedge kurulumunda AIM
+ayarının yeri (Scan params › Code ID type) ve UPC-E0 ayarları, İngilizce hata metinleri. Tarayıcı denemesi 37 adım.
+Reddedilen: son eksiz iki okutmanın 100 ms'den yakın gelmesi (Bluetooth takılmasıyla ayrılamaz; Enter son eki açık tutulur,
+belgede), `sounds.ts`'in kafe paketine iki desen eklemesi (davranış aynı; panelin bütün sesleri orada,
+`tests/ses-cikisi.test.ts`). **Ana oturuma:** commit e-postası görev metnindeki info@hizlakirala.com; KALANLAR §2 ve main
+geçmişi okanberk16@gmail.com diyor, squash birleşmede yazar kimliği seçilir. **TC21'de denenecek:** ekran klavyesi bileşimi
+sürerken okutma (yalnız masaüstü Chromium'da denendi).
+Doğrulayıcının düzeltmelerde bulduğu üç açık kapandı (11 Ara): (1) okutmadan hemen önce elle basılan tuşu koddan ayırma
+kuralı okuyucunun kendi ilk karakterini atıyordu; **ana oturumun kararıyla kural tamamen kaldırıldı** (aşağıda). (2) Dize
+biçiminin son eki Enter'ın donanım zamanı metinden önce kalınca tanınmıyordu (form gönderiliyor ya da iki okutma çıkıyordu):
+`metinSonekiMi` damgalar arası mutlak farka ya da işlenme anlarının farkına bakar; okutma kutusu da metni arada gelen her
+tuşta unutur. (3) Kanca her kutuya tek seferde gelen 8/12/13 haneli sayıyı barkod
+sayıyordu (pano önerisiyle telefon, fatura no): tel, email, url, password, tarih/saat türleri, tel/email/url kipleri, tel*,
+email, one-time-code, cc-* belirteçleri ve `data-barkod-yok` işaretli kutular hariç (`barkodDisiKutu`); **KP-48/49 fatura no,
+belge no ve telefon alanlarına `data-barkod-yok` koyar**. Tarayıcı denemesi 48 adım (yeni 11 adımın 10'u eski kodda düşüyor).
+Doğrulayıcının tarayıcıdaki "90 ms" örneği gerçekte 105 ms ara üretiyor (CDP gidiş dönüşü) ve diziyi `KOPMA_MS`'de bölüyor:
+bilinen kısıt, deneme 75 ms bekler.
+Önek ayırma kaldırıldı (11 Ara, ana oturumun kararı): okutmadan 100 ms'den kısa önce insanın bastığı tuşu koddan ayıran
+kural (hızlı kuyruk, `ON_EK_KAT`, `onekSec`) iki turdur okuyucunun kendi kodunu bozuyordu (tuş olayı kipinde: 6 karakterlik
+kod ilk karakterden sonra 45/0 ve 75/10 ms takılmada okutma sayılmıyor, karakterleri adet kutusuna yazılıyor ve Enter formu
+gönderiyordu; 9 ve 14 haneli sayısal kodda ilk hane kutuda kalıyor, kuyruk yanlış EAN okunuyordu; dize biçimi ayrı, dördüncü
+turda). Algılayıcı ilk sürümün ortalama kuralına
+döndü: dizi en az 6 karakter ve ardışık aralıkların ortalaması en çok 35 ms ise okutma, tek takılma ortalamada erir; yutma
+ve geri yazma kuralları, dize biçiminin iki saatli son eki, öbür kutuların hariç tutulması ve ilk turun öteki düzeltmeleri
+yerinde. **Kısıt (belgede):** okutmadan 100 ms'den kısa önce elle basılan tuş koda karışır; kod sağlamayla reddedilir ya da
+bilinmeyen barkod olur, tuş adet kutusuna yazılmaz (TC21'de okutma fiziksel tetikle yapılır, tetik basılıyken 100 ms içinde
+ekrana yazmak pratikte olmaz). Tarayıcı denemesi 63 adım (yeni takılma adımları 14, önek adımı kısıta çevrildi).
+Dördüncü tur (11 Ara, doğrulayıcının üç bulgusu, ana oturumun kararlarıyla): (1) Sessizlik zamanlayıcısı tuş damgasına
+kuruluyordu, sayfa tuşu damgasından 10-30 ms sonra işleyince (Android'in giriş gecikmesi) 100 ms'den kısa takılmada kod
+bölünüyordu (adet '14' ve okunamadı, adet '1965432' ve form gönderildi, 14 hanenin kuyruğu geçerli EAN-13 okundu; Chromium'da
+sabit 20-40 ms gecikmeyle 80 durumun 25'i). Sessizlik artık tek saatle: son karakterin işlendiği an (`TusGirdisi.islenme`,
+`performance.now()`) + 100 ms; kopma tuş damgalarında kaldı. Aynı 80 durum düzeltmeden sonra 80/80. Kalan kısıt (belgede):
+gecikme takılmayla birlikte büyüyüp sayfa 100 ms'den uzun sessizlik görürse (90 ms takılma + 15 ms ek gecikme) kod yine bölünür.
+(2) Ortalama tek takılmaya dayanıklı: `KOPMA_MS`'yi geçmeyen en uzun tek ara dışarıda (`okutmaOrtalamasi`, en az iki ara
+kalır); 30 ms akışta 6-14 karakterlik kodun tek 60-95 ms takılması kodu adet kutusuna yazıyor, Enter formu gönderiyordu.
+İnsan yazımı (40/50/60/80 ms, 6-13 karakter, tek uzun arayla) eşiğin altına inmez (birim testi). DataWedge "Inter character
+delay" önerisi: 0 ms (varsayılan), karakter düşerse 10, en çok 20 ms; 30 ms önerisi kalktı. (3) Dize biçiminde sayı kutusu
+(`type=number`, `inputmode` numeric/decimal) en az 6 karakterlik her metni okutma sayar (`sayiKutusu`,
+`kutudaMetinOkutmasi`): 965432, 196385074, 14006381333931 ve AB-123 adet kutusuna yazılıyor, Enter formu gönderiyordu.
+Düz yazı kutusunda 8/12/13 hane kuralı kaldı; **kısıt (belgede): 8, 12, 13 hane dışındaki sayısal kod ve harfli kod düz yazı
+kutusunda dize biçiminde kutuya yazılır**. Önceki turların "9/14 haneli kod adet kutusuna yazılmaz" iddiaları tuş olayı
+kipi içindi; dize biçiminde bu turdan önce doğru değildi. Tarayıcı denemesi 112 adım (yeni 49: giriş gecikmeli 24,
+20 ms akış + tek takılma 18, hızlı daktilo 1, sayı kutusunda dize 4 + Android 1, düz kutu kısıtı 1; eski kodda 24'ü
+düşüyor). Doğrulayıcının matrisi (adet kutusu, 12 kod, 0/5/10/30 ms akış, 40-95 ms tek takılma) 1344/1344, önce 113 düşen.
+Beşinci tur (11 Ara, doğrulayıcının iki bulgusu): (1) Damga aralığı 90-95 ms olan takılmadan sonra giriş gecikmesi 6-10 ms
+büyüyünce sayfa işlenme saatinde 100 ms'yi aşan sessizlik görüyor, zamanlayıcı diziyi kesinleştiriyor ve kod bölünüyordu
+(adet '1965432' ve form gönderildi, adet '14', 14 hanenin kuyruğu EAN-13 okundu). İşlenme saatindeki sessizlik eşiğine pay:
+`SESSIZLIK_PAYI_MS = 50`, zamanlayıcı son karakterin işlenmesi + 150 ms'de çalışır; kopma damgada `KOPMA_MS` 100 kaldı.
+Bedeli: son eksiz okutma 50 ms geç kesinleşir. Kalan kısıt (belgede): takılmadan sonra gecikme 50 ms'den çok büyüyüp
+işlenme aralığı 150 ms'yi bulursa kod yine bölünür. Doğrulayıcının düzeneği önce/sonra: tekrar.mjs 14/42 → 42/42,
+gecikme.mjs 29/36 → 36/36 (ana oturum yeniden koştu). (2) Belgede sayı kutusu kısıtı "en az 6 karakterlik" oldu. Tarayıcı
+denemesi 200 adım (yeni 88: büyüyen gecikmeyle 75/90/95 ms takılma, Enter'lı, Tab'lı, son eksiz; paysız kodda 40'ı düşer).
+
+**KP-48a mağaza sayımı, okutma (11 Ara):** dal `magaza-sayim`, `stok-kasa-uclari`'nın (KP-46b) üstünde, `origin/barkod-okuyucu`
+(KP-47a) birleştirilerek (itilmedi, PR yok; göç yok, sürüm 0.71.0). Mağaza şubesinde (perakende, stok açık) **Stok › Sayım**
+ve telefonun alt çubuğunda ilk sırada **Sayım**: Sayımlar (durum, tür, açan; KP-48b'nin düğmeleri yok), Sayım aç (tam ya da
+bölüm, kategori ağacı; açılış sayımı yalnız yönetici ve müdüre ve uygulanmış sayım yokken, veri katmanı da denetler), sayım
+ekranı (okutma kutusu ve klavye gibi okuyucu, son okutmalar, sayılan ürün ve adet, bölüm etiketi, son okutmayı geri al, satırda
+elle adet, bekleyen kuyruk ve gönderilemeyenler). Ekranlar şubenin dilinde (Kenya'da İngilizce), çerçeve Türkçe. Oturumlu üç uç
+`/api/magaza/sayim/olaylar` (200 okutma ya da tek düzeltme), `belge`, `sozluk` (ETag); kafe şubesinde mağaza tablolarına sorgu
+yok (sorgu günlüğüyle test). Çevrimdışı kuyruk IndexedDB'de (yoksa localStorage), kişi ve belge başına; sıra korunur, aynı
+kimlik bir kez, reddedilen ayrı listede, üstel geri çekilme. Kör sayım: sayfa, uçlar ve sözlükte beklenen, fark, stok, fiyat
+yok (yetkili için de). Tuzla, Marina ve Tümü'nün menüsü aynı (altın test ve yeni menü testi); palet ve asistan değişmedi
+(asistan KP-48b ve KP-49'dan sonra). Ölçüm ve sözleşme docs/MAGAZA-STOK.md §10: 3.500 ürünlük sözlükte 320 px telefonda okutmadan satıra p95 2,9–5,4 ms, 4x CPU
+yavaşlatmayla 13,2–25,6 ms (hedef 100 ms; dört koşu, 12 Ara). Kör sayım değerle de sınandı: kasanın stok özeti ve sayımın
+beklenen/farkı veritabanındayken o sayılar uçlarda, sözlükte, sayfanın HTML'inde ve RSC yükünde yok. Kararlar: başka hesabın kuyruğu `baska_kullanici`
+(başkasının adına yazılmaz); metre ve kilo ürünü telefonda uyarılır, kuyruğa girmez; UPC-A/E ile EAN-13 eşlemesi yok; `cihazAdi`
+boş; CSP değişmedi; sözlükte arşivdeki ürün var; `MAGAZA_PATHS` personel ve müdürün açık yollarında, `STAFF_PATHS`'te değil
+(KP-56 rol tablosunu kesinleştirir); ROLLER.md'nin `stok.say`/`stok.onay` satırları asistan gelene dek yorumda
+(`knowledge-data.ts` değişmedi). **İnceleme düzeltmeleri (12 Ara):** yinelenen olay da ürününü ve toplamını döner (yanıt
+kaybından sonra ekrandaki toplam ve ilerleme eksik kalmaz; başka sekmenin boşalttığı kuyruk ekranı yeniden okutur); telefonda
+kalan öbür kuyruklar Sayımlar'da ve sayım ekranında görünür (kişinin kendi kapanmış sayımınınki arka planda gönderilip
+"yazılamadı" olur, başka hesabınki yalnız sayıyla; çıkışta bekleyen varsa sorulur); Bölüm ve adet kutusu DataWedge'in dize
+biçimini okutma sayar; sayım sürerken katalogda karşılığı oluşan barkod için sözlük ETag ile yenilenir; sekme başlığı şubenin
+dilinde. Adres kafe kapsamında boş durumla açılmaya devam eder (bilinçli; §10). **TC21'de denenecek:** gerçek DataWedge ile
+sayım ekranında art arda aynı ürün, dize biçimi Bölüm kutusundayken ve çevrimdışı kuyruk. Sıradaki: KP-48b (Bitir, fark listesi, onay, iptal, geri çekme; kasanın stok uyarısı), KP-48c (dosyadan açılış sayımı),
+KP-49 (mal kabul ve stok çıkışı ekranı), kasada KP-16b (uçları çağıran yan).
+
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
 kasadan çıkan olarak girme ("Teslim ekle", Kime: Başka, bahşiş), kart slibi o kadar fazla ve nakit o kadar eksikse (ya da
