@@ -260,3 +260,55 @@ export function bekleyenEtkisi(bekleyen: readonly KuyrukOgesi[], anahtar: (barko
   }
   return out;
 }
+
+/**
+ * Sayımın ilerlemesi (farklı ürün ve adet): sunucunun özeti bütün cihazlarınkini sayar, telefonda bekleyenler onun üstüne
+ * eklenir. Bekleyenin etkisi ürünün telefonun bildiği sunucu toplamına göre işlenir: toplamı 0 olan ürüne giden okutma ürün
+ * sayısını bir artırır, ürünü 0'a indiren geri alma bir azaltır. Özet henüz yoksa (sunucu okunamadı, çevrimdışı açılış)
+ * telefonun bildiği toplamlar sayılır. Anahtarlar `bekleyenEtkisi`ninkiler: `u<ürün>` ürün, `b<barkod>` bilinmeyen barkod.
+ */
+export function sayimIlerlemesi(
+  ozet: { urun: number; adet: number } | null,
+  toplamlar: ReadonlyMap<string, number>,
+  etki: ReadonlyMap<string, number>,
+): { urun: number; adet: number } {
+  if (!ozet) {
+    const t = new Map(toplamlar);
+    for (const [k, n] of etki) t.set(k, (t.get(k) ?? 0) + n);
+    let urun = 0;
+    let adet = 0;
+    for (const [k, n] of t) {
+      if (n <= 0) continue;
+      adet += n;
+      if (k.startsWith("u")) urun++;
+    }
+    return { urun, adet };
+  }
+  let { urun, adet } = ozet;
+  for (const [k, n] of etki) {
+    if (!n) continue;
+    const once = Math.max(0, toplamlar.get(k) ?? 0);
+    const sonra = Math.max(0, once + n);
+    adet += sonra - once;
+    if (k.startsWith("u")) {
+      if (once === 0 && sonra > 0) urun++;
+      else if (once > 0 && sonra === 0) urun--;
+    }
+  }
+  return { urun: Math.max(0, urun), adet: Math.max(0, adet) };
+}
+
+/**
+ * Telefonun bildiği toplamlar sunucunun özetinden eksik mi: başka cihaz bu telefonun hiç görmediği bir ürünü ya da bilinmeyen
+ * barkodu saymış (ya da sıfırlamış) demektir; sayılanlar listesi için ekran sunucudan yeniden okunur.
+ */
+export function toplamlarEskiMi(ozet: { urun: number; bilinmeyen: number }, toplamlar: ReadonlyMap<string, number>): boolean {
+  let urun = 0;
+  let bilinmeyen = 0;
+  for (const [k, n] of toplamlar) {
+    if (n <= 0) continue;
+    if (k.startsWith("u")) urun++;
+    else bilinmeyen++;
+  }
+  return urun !== ozet.urun || bilinmeyen !== ozet.bilinmeyen;
+}

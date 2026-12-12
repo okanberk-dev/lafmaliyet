@@ -22,7 +22,9 @@ import {
   partiKimlikleri,
   partiyiReddet,
   reddedilenleriTemizle,
+  sayimIlerlemesi,
   siradakiParti,
+  toplamlarEskiMi,
   yanitiIsle,
   type KuyrukKaydi,
   type KuyrukOgesi,
@@ -90,6 +92,8 @@ const SON_EN_COK = 40;
 const LISTE_ILK = 50;
 /** Sözlüğün eskidiği için yeniden doğrulanması (sunucu sözlükte olmayan bir ürün söyleyince) en sık bu arayla */
 const SOZLUK_DOGRULAMA_MS = 30_000;
+/** Başka cihazın saydığı ürün sayılanlar listesine gelsin diye ekranın yeniden okunması en sık bu arayla (ilerleme her yanıtta sunucunun özetinden) */
+const LISTE_YENILEME_MS = 30_000;
 const sozlukAnahtari = (sube: string) => `asilpos.sayim.sozluk:${sube}`;
 const bolumAnahtari = (belge: number) => `asilpos.sayim.bolum:${belge}`;
 
@@ -106,6 +110,8 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
   const [sozluk, setSozluk] = useState<SayimSozlugu | null>(null);
   const [sozlukDurumu, setSozlukDurumu] = useState<"yukleniyor" | "hazir" | "yok">("yukleniyor");
   const [toplamlar, setToplamlar] = useState<Map<string, number>>(new Map());
+  /** Sunucunun sayım özeti (bütün cihazlar): ilerleme bundan ve bu telefonda bekleyenlerden hesaplanır */
+  const [ozet, setOzet] = useState<SayimOzeti | null>(null);
   const [kapsamUrun, setKapsamUrun] = useState<number | null>(ilkKapsam ?? null);
   const [son, setSon] = useState<Satir[]>([]);
   const [kuyruk, setKuyruk] = useState<KuyrukKaydi>(() => kuyrukOku(null, kisiId, ilkBelge.id));
@@ -127,6 +133,9 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
   /** Bu sekmenin depoya en son yazdığı ya da depodan okuduğu kuyruk (başka sekmenin boşalttığını anlamak için) */
   const kuyrukRef = useRef<KuyrukKaydi>(kuyruk);
   const sozlukDogrulandi = useRef(0);
+  /** Toplamların eşzamanlı kopyası: art arda gelen yanıtlar birbirinin üstüne işlenir, geçişin çizimini beklemez */
+  const toplamlarRef = useRef<Map<string, number>>(new Map());
+  const sonYenile = useRef(0);
   useEffect(() => {
     sozlukRef.current = sozluk;
   }, [sozluk]);
@@ -146,6 +155,7 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
   // ---------------------------------------------------------------- Sunucudan durum
 
   const yenile = useCallback(async () => {
+    sonYenile.current = Date.now();
     try {
       const q = new URLSearchParams({ sube, belge: String(ilkBelge.id), cihaz: cihaz.current });
       const r = await istek(`${SAYIM_BELGE_UCU}?${q}`);
@@ -157,7 +167,9 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
         const t = new Map<string, number>();
         for (const x of d.urunler) t.set(`u${x.urunId}`, x.sayilan);
         for (const x of d.bilinmeyenler) t.set(`b${x.barkod}`, x.sayilan);
+        toplamlarRef.current = t;
         setToplamlar(t);
+        setOzet(d.ozet);
         setSon((eski) => {
           const sunucu = d.son
             .filter((x) => !x.geriAlinan)
@@ -278,20 +290,21 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
               sozlukDogrulandi.current = Date.now();
               void sozlukDogrula();
             }
+            const t = new Map(toplamlarRef.current);
+            for (const x of y.urunler) t.set(`u${x.urunId}`, x.sayilan);
+            for (const x of y.bilinmeyenler) t.set(`b${x.barkod}`, x.sayilan);
+            toplamlarRef.current = t;
             startTransition(() => {
-              setToplamlar((eski) => {
-                const t = new Map(eski);
-                for (const x of y.urunler) t.set(`u${x.urunId}`, x.sayilan);
-                for (const x of y.bilinmeyenler) t.set(`b${x.barkod}`, x.sayilan);
-                return t;
-              });
+              setToplamlar(t);
+              setOzet(y.ozet);
               setBelge((b) => ({ ...b, durum: y.belge.durum as BelgeDurumu, okutmayaAcik: y.belge.okutmayaAcik }));
               satirlariIsle(
                 new Map(y.sonuclar.map((x) => [x.id, { durum: x.durum === "reddedildi" ? "reddedildi" : x.durum === "bilinmeyen" ? "bilinmeyen" : "yazildi", kod: x.kod }])),
                 geriAlinanlar,
               );
             });
-            if (parti.tur === "duzeltme") void yenile();
+            // Başka cihaz bu telefonun görmediği ürünü saydıysa sayılanlar listesi sunucudan tamamlanır (ilerleme zaten özetten)
+            if (parti.tur === "duzeltme" || (toplamlarEskiMi(y.ozet, t) && Date.now() - sonYenile.current > LISTE_YENILEME_MS)) void yenile();
             setCevrimici(true);
             setGonderim((g) => ({ ...g, hata: null, deneme: 0, sonraki: 0 }));
             continue;
@@ -454,16 +467,8 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
     return t;
   }, [toplamlar, etki]);
   const toplamOf = (barkod: string | null) => Math.max(0, birlesik.get(anahtarOf(barkod)) ?? 0);
-  const ilerleme = useMemo(() => {
-    let urun = 0;
-    let adet = 0;
-    for (const [k, n] of birlesik) {
-      if (n <= 0) continue;
-      adet += n;
-      if (k.startsWith("u")) urun++;
-    }
-    return { urun, adet };
-  }, [birlesik]);
+  // İlerleme sunucunun özetinden (bütün cihazlar) ve bu telefonda bekleyenlerden; özet yoksa telefonun bildiğinden
+  const ilerleme = useMemo(() => sayimIlerlemesi(ozet, toplamlar, etki), [ozet, toplamlar, etki]);
   const sayilanlar = useMemo(
     () =>
       [...birlesik]

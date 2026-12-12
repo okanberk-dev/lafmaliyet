@@ -303,7 +303,10 @@ panelin sayfasından (Origin = Host). Sözleşme sürümü `v: 1` (`SAYIM_SOZLES
 Bozuk olay yalnız kendisini düşürür; gönderimin kalanı yazılır. `urunId` olayın eşlendiği ürün (yazıldı ve yinelenende; bilinmeyen
 barkodda null, reddedilende yok; sonradan eklendi, geriye uyumlu). Yinelenen olay da ürününü söyler ve o ürünün toplamı yanıta
 girer: yanıtı kaybolan gönderimi yeniden yollayan (ya da kuyruğu başka sekmesi boşaltan) telefon ekrandaki toplamı ve ilerlemeyi
-sunucuyla aynı tutar (`tests/magaza-sayim-db.test.ts`).
+sunucuyla aynı tutar (`tests/magaza-sayim-db.test.ts`). İlerleme (farklı ürün, adet) her yanıtta ve ekranın her okunuşunda sunucunun
+`ozet`'inden gelir, yani bütün cihazların saydığını gösterir; telefonda bekleyen okutmalar üstüne eklenir (`sayimIlerlemesi`).
+Başka cihazın saydığı ve bu telefonun hiç görmediği ürün, sayılanlar listesine ekranın yeniden okunmasıyla gelir: yanıtın özeti
+telefonun bildiği ürün ya da bilinmeyen barkod sayısını tutmuyorsa ekran en sık 30 saniyede bir yeniden okunur (`toplamlarEskiMi`).
 
 **Olay başına red kodları** (`SAYIM_OLAY_REDLERI`): veri katmanınınkiler (`adetle_sayilmiyor`, `urun_yok`, `geri_alinan_yok`,
 `geri_alinan_tutmuyor`, `zaten_geri_alindi`, `geri_alma_geri_alinmaz`, `barkod_uzun`, `toplam_cok`) ve uçta denetlenenler
@@ -385,7 +388,7 @@ telefon yeniden gönderir ("yinelenen"): ekrandaki ürün toplamı ve ilerleme s
 biçimiyle okutma sayılır, kutuya yazılmaz; sayım sürerken katalogda karşılığı oluşan barkod adıyla görünür; çevrimdışı okutulup
 sekmesi kapanan, sonra iptal edilen sayımın okutmaları Sayımlar'da "yazılamadı" görünür; aynı telefonda müdür girince personelin
 bekleyen okutmaları sayısıyla görünür, kimsenin adına yazılmaz, personel yeniden girince onun adıyla gider; sekme başlığı
-İngilizce.
+İngilizce; iki cihaz farklı ürün sayar ve sayfa yenilenmez: telefonun ilerlemesi sunucunun özetiyle (bütün cihazlar) aynı.
 
 **Sonuç (12 Ara 2026; 4 çekirdekli Linux, Chromium 158, `next build` + `next start`, 3.500 ürünlük sözlük, 320 px telefon,
 80 okutma; 1–3 ardışık, 4 aynı gün ayrı derlemeyle tam denetimlerden sonra; hedef p95 ≤ 100 ms):**

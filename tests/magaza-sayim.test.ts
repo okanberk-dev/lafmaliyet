@@ -41,8 +41,10 @@ import {
   partiKimlikleri,
   partiyiReddet,
   reddedilenleriTemizle,
+  sayimIlerlemesi,
   siradakiParti,
   telefondakiKuyruklar,
+  toplamlarEskiMi,
   yanitiIsle,
   type KuyrukKaydi,
   type KuyrukOgesi,
@@ -172,6 +174,40 @@ test("kuyruk: bekleyenin ekrandaki etkisi (okutma, geri alma ve elle adet)", () 
     ["b111111", 1 + 1 - 1 + 4],
     ["b222222", 2],
   ]);
+});
+
+test("ilerleme: sunucunun özeti bütün cihazlarınkini sayar, telefonda bekleyenler üstüne eklenir", () => {
+  // Bu telefon u1'i (2) ve u2'yi (1) biliyor; sunucuda başka cihazın saydığı u3 ve u4 ile 4 ürün, 6 adet
+  const toplamlar = new Map([
+    ["u1", 2],
+    ["u2", 1],
+  ]);
+  const ozet = { urun: 4, adet: 6 };
+  assert.deepEqual(sayimIlerlemesi(ozet, toplamlar, new Map()), { urun: 4, adet: 6 }, "telefonun görmediği ürünler de ilerlemede");
+  // Bekleyen: u1'e +1 (ürün sayısı değişmez), yeni u9'a +2 (bir ürün eklenir), u2'nin geri alınması (0'a iner, bir ürün düşer)
+  const etki = new Map([
+    ["u1", 1],
+    ["u9", 2],
+    ["u2", -1],
+  ]);
+  assert.deepEqual(sayimIlerlemesi(ozet, toplamlar, etki), { urun: 4, adet: 8 });
+  // Bilinmeyen barkod adete girer, ürün sayısına girmez
+  assert.deepEqual(sayimIlerlemesi(ozet, toplamlar, new Map([["b4000000007777", 3]])), { urun: 4, adet: 9 });
+  // Sıfırın altına inmez
+  assert.deepEqual(sayimIlerlemesi({ urun: 0, adet: 0 }, new Map(), new Map([["u1", -2]])), { urun: 0, adet: 0 });
+  // Özet yoksa (çevrimdışı açılış) telefonun bildiği toplamlar ve bekleyenler
+  assert.deepEqual(sayimIlerlemesi(null, toplamlar, new Map([["u9", 2], ["b5", 1]])), { urun: 3, adet: 6 });
+});
+
+test("ilerleme: telefonun toplamları özetten eksikse sayılanlar listesi sunucudan yeniden okunur", () => {
+  const toplamlar = new Map([
+    ["u1", 2],
+    ["u2", 0],
+    ["b55555555", 1],
+  ]);
+  assert.equal(toplamlarEskiMi({ urun: 1, bilinmeyen: 1 }, toplamlar), false);
+  assert.equal(toplamlarEskiMi({ urun: 2, bilinmeyen: 1 }, toplamlar), true, "başka cihaz yeni ürün saydı");
+  assert.equal(toplamlarEskiMi({ urun: 1, bilinmeyen: 2 }, toplamlar), true, "başka cihaz bilinmeyen barkod okuttu");
 });
 
 // ---------------------------------------------------------------- Olay ve zarf

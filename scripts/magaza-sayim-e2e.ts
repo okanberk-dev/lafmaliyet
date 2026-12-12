@@ -16,7 +16,8 @@
  *    toplamı ve ilerleme sunucuyla aynı; (b) DataWedge'in dize biçimi Bölüm ve adet kutusu odaktayken okutma sayılır, kutuya
  *    yazılmaz; (c) sayım sürerken katalogda karşılığı oluşan barkod sözlük yenilenince adıyla görünür; (d) kapanan sayımın
  *    telefonda kalan okutmaları Sayımlar'da "yazılamadı" diye görünür, (e) başka hesabın bekleyen okutmaları sayısıyla görünür,
- *    o kişinin adına yazılmaz, sahibi girince gider; (f) sekme başlığı şubenin dilinde.
+ *    o kişinin adına yazılmaz, sahibi girince gider; (f) sekme başlığı şubenin dilinde; (g) iki cihaz farklı ürün sayar, sayfa
+ *    yenilenmez: telefonun ilerlemesi sunucunun özetiyle (bütün cihazlar) aynı.
  *
  *   createdb lm_sayim_e2e
  *   DATABASE_URL=postgres://localhost/lm_sayim_e2e npm run build        # göçler ve başlangıç verisi (yerel)
@@ -641,6 +642,39 @@ async function main() {
     const personelAdina = async () => Number((await sql<{ n: string }[]>`SELECT count(*) AS n FROM magaza_stok_okutmalari WHERE belge_id = ${belge2} AND kisi_id = ${personel.id} AND barkod IN ${sql(baskasi)}`)[0].n);
     await bekle(async () => (await personelAdina()) === baskasi.length, 20_000, "personel girince okutmaları gitmedi").catch(() => {});
     denetle((await personelAdina()) === baskasi.length, `personel yeniden girince ${baskasi.length} okutma onun adıyla yazıldı (${await personelAdina()})`);
+
+    // (g) İki cihaz farklı ürün sayar, sayfa yenilenmez: personelin ilerlemesi müdürün saydıklarını da içerir (sunucunun özeti)
+    await bekle(async () => (await bekleyen(p2)) === 0, 10_000, "personelin kuyruğu boşalmadı").catch(() => {});
+    await m.sayfa.waitForSelector("[data-sayim-ekrani][data-sozluk='hazir']", { timeout: 30_000 });
+    const mudurunKodlari = [barkodOf(500), barkodOf(501), barkodOf(501)];
+    for (const kod of mudurunKodlari) await okut(m.sayfa, kod);
+    const belge2Satiri = async () => Number((await sql<{ n: string }[]>`SELECT count(*) AS n FROM magaza_stok_okutmalari WHERE belge_id = ${belge2}`)[0].n);
+    const mudurOnce = baskasi.length + mudurunKodlari.length;
+    await bekle(async () => (await belge2Satiri()) === mudurOnce && (await bekleyen(m.sayfa)) === 0, 15_000, "müdürün okutmaları gitmedi").catch(() => {});
+    for (const kod of [barkodOf(510), barkodOf(511)]) await okut(p2, kod);
+    await bekle(async () => (await belge2Satiri()) === mudurOnce + 2 && (await bekleyen(p2)) === 0, 15_000, "personelin okutmaları gitmedi").catch(() => {});
+    const ikiCihaz = async () =>
+      p2.evaluate(
+        async ({ sube, belge }) => {
+          const r = await fetch(`/api/magaza/sayim/belge?sube=${sube}&belge=${belge}&cihaz=x`, { cache: "no-store" });
+          const d = (await r.json()) as { ozet: { urun: number; adet: number } };
+          return {
+            urun: Number(document.querySelector("[data-ilerleme-urun]")?.textContent?.replace(/\D/g, "") ?? -1),
+            adet: Number(document.querySelector("[data-ilerleme-adet]")?.textContent?.replace(/\D/g, "") ?? -1),
+            sunucu: d.ozet,
+          };
+        },
+        { sube: SUBE, belge: belge2 },
+      );
+    await bekle(async () => {
+      const x = await ikiCihaz();
+      return x.urun === x.sunucu.urun && x.adet === x.sunucu.adet;
+    }, 5_000, "ilerleme").catch(() => {});
+    const ic = await ikiCihaz();
+    denetle(
+      ic.urun === ic.sunucu.urun && ic.adet === ic.sunucu.adet && ic.sunucu.urun === 7 && ic.sunucu.adet === 8,
+      `iki cihaz farklı ürün saydı, sayfa yenilenmedi: personelin ilerlemesi sunucuyla aynı (ekran ${ic.urun} / ${ic.adet}, sunucu ${ic.sunucu.urun} / ${ic.sunucu.adet}; beklenen 7 / 8)`,
+    );
     await p2.close();
 
     for (const x of [m, p, b]) await x.baglam.close();
