@@ -381,6 +381,7 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/server/perakende/urun-bul.ts",
     // Ürün ekranlarının ölçümü: stok özeti kendi geçici veritabanına kasanın yazımıyla
     "scripts/perakende-urun-olcum.ts",
+    "scripts/magaza-urun-e2e.ts",
   ]);
   const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

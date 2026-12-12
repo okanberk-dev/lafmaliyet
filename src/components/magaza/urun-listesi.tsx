@@ -67,7 +67,7 @@ export function UrunListesi({ subeId, b, kesir, urunler, toplam, suzgec, kategor
             <span className="text-sm font-medium text-ink" data-secili={secili.size}>
               {m.seciliSayisi(secili.size)}
             </span>
-            <Button variant="ghost" size="sm" onClick={() => setSecili(new Set())}>
+            <Button variant="ghost" size="lg" onClick={() => setSecili(new Set())}>
               <X size={16} aria-hidden="true" />
               {m.secimiTemizle}
             </Button>

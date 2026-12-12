@@ -1,0 +1,604 @@
+/**
+ * Mağazanın Ürünler ve Ürün bul ekranlarının gerçek tarayıcı denemesi (KP-23; docs/PERAKENDE-KATALOG.md §9). Panelin derlenmiş
+ * hali (`next build`) kendi portunda ve kendi veritabanında açılır; Chromium (Playwright) yönetici, müdür, personel ve Tuzla'nın
+ * müdürüyle, kasa KP-46b'nin imzalı ucuyla (testlerin imza yardımcısı):
+ *
+ * 1. Yönetici (1280 px) yeni ürün ekler: nitelikler satır satır (biri eklenip kaldırılır), kategori önerili, alış maliyeti;
+ *    barkodun sağlama hanesi tutmazsa uyarı çıkar ama kayıt engellenmez; KRA alanları kapalı bölümde.
+ * 2. Müdür (1280 px) ürünü bulur: formunda, sayfasının HTML'inde ve listede alış maliyeti yok.
+ * 3. Klavye gibi okuyucu: arama kutusuna okutulan barkod ürünü doğrudan açar (çeşitleri görünür); kutu odakta değilken de.
+ * 4. Toplu %10 indirim (süzgecin tamamı): önizleme (eski → yeni), uygula; ürün geçmişinde eski → yeni.
+ * 5. Arşiv: onay penceresiyle; ürün açık listeden düşer, arşiv süzgecinde görünür.
+ * 6. Personel (320 px) Ürün bul: kutu açılışta odakta; fiyat, çeşitler, stok (kasanın imzalı ucuyla gönderilen özet), son
+ *    okutulanlar; bilinmeyen barkod "kataloğda yok" (personelde Ürün ekle yok, müdürde barkodla); arşivdeki ürün "Arşivde".
+ * 7. Açık tam sayım: personel "stok gizli" görür, müdür adedi görür.
+ * 8. Personel Ürünler'i açamaz; menüsünde Ürün bul var, Ürünler yok.
+ * 9. Tuzla (kafe): mağaza yolları tek cümle, menüde mağaza ekranı yok.
+ * 10. Düzen: 320, 768 ve 1280 px'te yatay taşma yok, dokunmatik hedefler en az 44 px; İngilizce şubede Türkçe harf yok.
+ *
+ *   createdb lm_urun_e2e
+ *   DATABASE_URL=postgres://localhost/lm_urun_e2e npx tsx scripts/predeploy.ts   # göçler ve başlangıç verisi (yerel)
+ *   npx next build --webpack
+ *   E2E_DATABASE_URL=postgres://localhost/lm_urun_e2e npx tsx scripts/magaza-urun-e2e.ts
+ *
+ * Seçenekler (ortam): E2E_PORT (3921), E2E_EKRAN (ekran görüntülerinin klasörü; verilmezse alınmaz). Playwright panelin
+ * bağımlılığı değil: projede yoksa NODE_PATH'teki kurulum kullanılır. Saf kurallar tests/magaza-urun.test.ts, veri katmanı
+ * ve eylemler tests/magaza-urun-db.test.ts.
+ */
+
+import { spawn, type ChildProcess } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
+import postgres from "postgres";
+
+const root = process.cwd();
+const yukle = createRequire(join(root, "package.json"));
+
+const DB_URL = process.env.E2E_DATABASE_URL?.trim();
+const PORT = Number(process.env.E2E_PORT ?? 3921);
+const BASE = `http://localhost:${PORT}`;
+const EKRAN = process.env.E2E_EKRAN?.trim() || null;
+const SUBE = "e2e-urun";
+const KASA = "KASA-e2e-urunekrani";
+const LISTE = "/panel/magaza/urunler";
+const BUL = "/panel/magaza/urun-bul";
+const EPOSTALAR = ["e2e-urun-yonetici@ornek.test", "e2e-urun-mudur@ornek.test", "e2e-urun-personel@ornek.test", "e2e-urun-tuzla@ornek.test"];
+
+// ── Kullanılan kadarının tipi (Playwright panelin bağımlılığı değil) ─────────────────────────────────────────────
+
+interface Konum {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+interface Oge {
+  boundingBox(): Promise<Konum | null>;
+  isVisible(): Promise<boolean>;
+  evaluate<T>(f: (e: Element) => T): Promise<T>;
+}
+interface Sayfa {
+  goto(url: string, o?: Record<string, unknown>): Promise<unknown>;
+  reload(o?: Record<string, unknown>): Promise<unknown>;
+  url(): string;
+  content(): Promise<string>;
+  evaluate<T, A = undefined>(f: (a: A) => T | Promise<T>, a?: A): Promise<T>;
+  waitForFunction<A>(f: (a: A) => unknown, a?: A, o?: Record<string, unknown>): Promise<unknown>;
+  waitForURL(re: RegExp, o?: Record<string, unknown>): Promise<void>;
+  waitForSelector(s: string, o?: Record<string, unknown>): Promise<unknown>;
+  click(s: string, o?: Record<string, unknown>): Promise<void>;
+  keyboard: { type(t: string, o?: { delay?: number }): Promise<void>; press(k: string): Promise<void> };
+  fill(s: string, v: string): Promise<void>;
+  selectOption(s: string, v: string): Promise<unknown>;
+  setViewportSize(v: { width: number; height: number }): Promise<void>;
+  screenshot(o: Record<string, unknown>): Promise<unknown>;
+  on(olay: "pageerror", f: (e: Error) => void): void;
+  $$(s: string): Promise<Oge[]>;
+  close(): Promise<void>;
+}
+interface Baglam {
+  newPage(): Promise<Sayfa>;
+  addCookies(c: Record<string, unknown>[]): Promise<void>;
+  close(): Promise<void>;
+}
+interface Tarayici {
+  newContext(o?: Record<string, unknown>): Promise<Baglam>;
+  close(): Promise<void>;
+  version(): string;
+}
+
+// ── Yardımcılar ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const hatalar: string[] = [];
+function denetle(kosul: unknown, metin: string): void {
+  if (kosul) console.log(`  ✓ ${metin}`);
+  else {
+    console.log(`  ✗ ${metin}`);
+    hatalar.push(metin);
+  }
+}
+
+function ean13(govde12: string): string {
+  let t = 0;
+  for (let i = 0; i < 12; i++) t += Number(govde12[i]) * (i % 2 ? 3 : 1);
+  return govde12 + String((10 - (t % 10)) % 10);
+}
+const barkodOf = (i: number) => ean13(`629${String(i).padStart(9, "0")}`);
+
+async function bekle(kosul: () => Promise<boolean>, ms: number, ad: string): Promise<void> {
+  const son = Date.now() + ms;
+  while (Date.now() < son) {
+    if (await kosul().catch(() => false)) return;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`Beklenen olmadı: ${ad}`);
+}
+
+interface Kisi {
+  id: number;
+  name: string;
+  role: "admin" | "manager" | "staff";
+  sv: number;
+}
+
+async function hazirla(sql: postgres.Sql): Promise<{ yonetici: Kisi; mudur: Kisi; personel: Kisi; tuzla: Kisi; urun: Map<string, number> }> {
+  const belgeler = sql`SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE}`;
+  await sql`DELETE FROM magaza_stok_cihazlari WHERE belge_id IN (${belgeler})`;
+  await sql`DELETE FROM magaza_stok_belge_satirlari WHERE belge_id IN (${belgeler})`;
+  await sql`DELETE FROM magaza_stok_okutmalari WHERE belge_id IN (${belgeler})`;
+  await sql`DELETE FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE}`;
+  await sql`DELETE FROM magaza_stok_ozetleri WHERE branch_id = ${SUBE}`;
+  await sql`DELETE FROM perakende_urun_gecmisi WHERE branch_id = ${SUBE}`;
+  await sql`DELETE FROM perakende_urunler WHERE branch_id = ${SUBE}`;
+  await sql`DELETE FROM branch_settings WHERE branch_id = ${SUBE}`;
+  await sql`DELETE FROM users WHERE email IN ${sql(EPOSTALAR)}`;
+  await sql`DELETE FROM branches WHERE id = ${SUBE}`;
+  await sql`INSERT INTO branches (id, name, kind, pos_source, active, sort_order, country, currency, business_type, sector, locale, features)
+            VALUES (${SUBE}, 'Westlands E2E', 'fiziksel', 'asilpos', true, 43, 'KE', 'KES', 'perakende', 'ev_yasam', 'en', ${sql.array(["barkod", "varyant", "stok", "malkabul", "sayim"])})`;
+  // Tuzla (kafe): başlangıç verisinde yoksa eklenir (yalnız bu yerel veritabanı)
+  await sql`INSERT INTO branches (id, name, kind, pos_source, active, sort_order, country, currency, business_type, locale, features)
+            VALUES ('tuzla', 'Tuzla', 'fiziksel', 'asilpos', true, 0, 'TR', 'TRY', 'kafe', 'tr', ${sql.array(["siparis", "garson"])}) ON CONFLICT (id) DO NOTHING`;
+  const kisi = async (name: string, email: string, role: Kisi["role"], sube: string | null = SUBE): Promise<Kisi> => {
+    const [r] = await sql<{ id: number; session_version: number }[]>`
+      INSERT INTO users (name, email, role, branch_id, password_hash) VALUES (${name}, ${email}, ${role}, ${sube}, 'x') RETURNING id, session_version`;
+    return { id: r.id, name, role, sv: r.session_version };
+  };
+  const yonetici = await kisi("Amani", EPOSTALAR[0], "admin", null);
+  const mudur = await kisi("Wanjiru", EPOSTALAR[1], "manager");
+  const personel = await kisi("Otieno", EPOSTALAR[2], "staff");
+  const tuzla = await kisi("Ayşe", EPOSTALAR[3], "manager", "tuzla");
+  // Bir nevresim grubu (üç renk), havlular ve perdeler: 3 + 30 ürün, iki sayfa değil (sayfa 50)
+  const nevresim = ["Beige", "Grey", "White"].map((renk, i) => ({
+    branch_id: SUBE,
+    ad: "Duvet Cover",
+    barkod: barkodOf(i + 1),
+    sku: `DC-200-${renk.slice(0, 3).toUpperCase()}`,
+    grup_kodu: "DC-200",
+    nitelikler: sql.json([
+      { name: "Colour", value: renk },
+      { name: "Size", value: "200x220" },
+    ]),
+    kategori_yolu: "Bedroom > Bed Linen > Duvet Covers",
+    satis_birimi: "adet",
+    fiyat: 4_990_00,
+    alis_maliyeti: 2_100_00,
+  }));
+  const obur = Array.from({ length: 30 }, (_, i) => ({
+    branch_id: SUBE,
+    ad: i % 2 ? `Bath Towel ${i + 1}` : `Linen Curtain ${i + 1}`,
+    barkod: barkodOf(i + 10),
+    sku: `MC-${String(i + 10).padStart(3, "0")}`,
+    grup_kodu: null,
+    nitelikler: sql.json([{ name: "Colour", value: "Sand" }]),
+    kategori_yolu: i % 2 ? "Bath > Towels" : "Living > Curtains",
+    satis_birimi: "adet",
+    fiyat: 1_250_00 + i * 100_00,
+    alis_maliyeti: 500_00,
+  }));
+  const ids = await sql<{ id: number; barkod: string }[]>`INSERT INTO perakende_urunler ${sql([...nevresim, ...obur])} RETURNING id, barkod`;
+  return { yonetici, mudur, personel, tuzla, urun: new Map(ids.map((x) => [x.barkod, x.id])) };
+}
+
+function sunucuyuAc(env: Record<string, string>): ChildProcess {
+  const p = spawn(process.execPath, [join(root, "node_modules/next/dist/bin/next"), "start", "-p", String(PORT)], {
+    cwd: root,
+    env: { ...process.env, ...env, NODE_ENV: "production", PORT: String(PORT) },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  p.stderr?.on("data", (d: Buffer) => {
+    const m = d.toString();
+    if (/error/i.test(m)) process.stderr.write(`  [sunucu] ${m.slice(0, 300)}`);
+  });
+  return p;
+}
+
+async function sunucuyuKapat(p: ChildProcess): Promise<void> {
+  if (p.exitCode !== null) return;
+  await new Promise<void>((r) => {
+    p.once("exit", () => r());
+    p.kill("SIGTERM");
+    setTimeout(() => p.kill("SIGKILL"), 5_000);
+  });
+}
+
+const TELEFON = (w: number, h: number) => ({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "en-GB" });
+const BILGISAYAR = { viewport: { width: 1280, height: 900 }, locale: "en-GB" };
+
+async function oturumlu(tarayici: Tarayici, imzala: (k: Kisi) => Promise<string>, cerez: string, subeCerezi: string, k: Kisi, o: Record<string, unknown>, sube = SUBE): Promise<{ baglam: Baglam; sayfa: Sayfa }> {
+  const baglam = await tarayici.newContext(o);
+  const guvenli = cerez.startsWith("__Host-");
+  await baglam.addCookies([
+    { name: cerez, value: await imzala(k), url: guvenli ? BASE.replace(/^http:/, "https:") : BASE, httpOnly: true, secure: guvenli, sameSite: "Lax" },
+    // Yöneticinin seçili şubesi (müdür ve personel kendi şubesine bağlı: çerez yok sayılır)
+    { name: subeCerezi, value: sube, url: BASE, sameSite: "Lax" },
+  ]);
+  const sayfa = await baglam.newPage();
+  sayfa.on("pageerror", (e) => hatalar.push(`sayfa hatası (${k.name}): ${e.message}`));
+  return { baglam, sayfa };
+}
+
+/** Yatay taşma yok; ekranın ve açık pencerenin görünür hedefleri en az 44 px (dokunmatikte) */
+async function duzen(sayfa: Sayfa, ad: string, dokunmatik = true): Promise<void> {
+  const d = await sayfa.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+  denetle(d.sw <= d.cw, `${ad}: yatay taşma yok (${d.sw} / ${d.cw} px)`);
+  if (!dokunmatik) return;
+  const kucuk: string[] = [];
+  const pencere = await sayfa.evaluate(() => !!document.querySelector("dialog[open]"));
+  if (pencere) {
+    await bekle(
+      async () => {
+        const once = await sayfa.evaluate(() => document.querySelector("dialog[open]")!.getBoundingClientRect().top);
+        await new Promise((r) => setTimeout(r, 250));
+        return once === (await sayfa.evaluate(() => document.querySelector("dialog[open]")!.getBoundingClientRect().top));
+      },
+      5_000,
+      "pencere yerine oturmadı",
+    );
+  }
+  const alan = pencere
+    ? ["dialog[open]"]
+    : ["[data-urun-listesi]", "[data-toplu-cubugu]", "form[role=search]", "[data-durum-suzgeci]", "[data-sayfalama]", "[data-urun-formu]", "[data-cesitler]", "[data-urun-bul]", "[data-kategori-agaci]"];
+  const hedef = [
+    ...alan.flatMap((a) => [`${a} button`, `${a} a`, `${a} input:not([type=hidden]):not([type=checkbox])`, `${a} select`, `${a} textarea`, `${a} summary`, `${a} label:has(input[type=checkbox])`]),
+    ...(pencere ? [] : ["main [data-yeni-urun]", "main [data-arsiv-dugmesi]"]),
+  ].join(", ");
+  for (const o of await sayfa.$$(hedef)) {
+    if (!(await o.isVisible())) continue;
+    const k = await o.boundingBox();
+    if (k && k.width > 0 && (k.height < 43.5 || k.width < 43.5)) kucuk.push(`${await o.evaluate((e) => e.getAttribute("aria-label") ?? e.textContent?.trim().slice(0, 20) ?? e.tagName)} ${Math.round(k.width)}x${Math.round(k.height)}`);
+  }
+  denetle(kucuk.length === 0, `${ad}: dokunmatik hedefler en az 44 px${kucuk.length ? ` (küçük: ${kucuk.join(", ")})` : ""}`);
+}
+
+async function ingilizce(sayfa: Sayfa, ad: string): Promise<void> {
+  const metin = await sayfa.evaluate(() => [...document.querySelectorAll("main [lang='en'], dialog[open]")].map((x) => x.textContent ?? "").join(" "));
+  const tr = metin.match(/[çğışöüÇĞİŞÖÜ]/g);
+  denetle(metin.length > 20 && !tr, `${ad}: şubenin dilinde (İngilizce), Türkçe harf yok${tr ? ` (${tr.join("")})` : ""}`);
+}
+
+async function ekran(sayfa: Sayfa, ad: string): Promise<void> {
+  if (!EKRAN) return;
+  await sayfa.screenshot({ path: join(EKRAN, `${ad}.png`), fullPage: true });
+}
+
+/** Üç genişlikte düzen ve dil (aynı sayfa, pencere boyu değişir) */
+async function ucGenislik(sayfa: Sayfa, ad: string, adres?: string): Promise<void> {
+  for (const [w, h, dokunmatik] of [
+    [320, 640, true],
+    [768, 1024, true],
+    [1280, 900, false],
+  ] as const) {
+    await sayfa.setViewportSize({ width: w, height: h });
+    if (adres) await sayfa.goto(adres, { waitUntil: "networkidle" });
+    else await new Promise((r) => setTimeout(r, 300));
+    await duzen(sayfa, `${ad} ${w} px`, dokunmatik);
+    await ekran(sayfa, `${ad.normalize("NFD").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}-${w}`);
+  }
+  await ingilizce(sayfa, ad);
+}
+
+/** Okuyucu gibi: karakterler hızlı ve Enter */
+async function okuyucu(sayfa: Sayfa, kod: string): Promise<void> {
+  await sayfa.keyboard.type(kod, { delay: 5 });
+  await sayfa.keyboard.press("Enter");
+}
+
+const metinOf = (sayfa: Sayfa, s: string) => sayfa.evaluate((x) => document.querySelector(x)?.textContent ?? "", s);
+const varMi = (sayfa: Sayfa, s: string) => sayfa.evaluate((x) => !!document.querySelector(x), s);
+const ozellik = (sayfa: Sayfa, s: string, a: string) => sayfa.evaluate(([x, y]) => document.querySelector(x)?.getAttribute(y) ?? null, [s, a] as [string, string]);
+
+async function main() {
+  if (!DB_URL) {
+    console.error("E2E_DATABASE_URL tanımlı değil (bu bilgisayardaki, göçleri uygulanmış bir veritabanı).");
+    process.exit(2);
+  }
+  if (!/@(localhost|127\.0\.0\.1)[:/]/.test(DB_URL) && !/^postgres(ql)?:\/\/(localhost|127\.0\.0\.1)/.test(DB_URL)) {
+    console.error("E2E_DATABASE_URL bu bilgisayardaki bir Postgres olmalı: deneme şube, kişi ve ürün yazar.");
+    process.exit(2);
+  }
+  let pw: { chromium: { launch(): Promise<Tarayici> } };
+  try {
+    pw = yukle("playwright");
+  } catch {
+    try {
+      pw = createRequire(join(process.env.NODE_PATH ?? "/nonexistent", "x.js"))("playwright");
+    } catch {
+      console.error("Playwright bulunamadı: NODE_PATH'e Playwright'ın kurulu olduğu node_modules'ü verin.");
+      process.exit(2);
+    }
+  }
+  if (EKRAN) mkdirSync(EKRAN, { recursive: true });
+
+  // Oturum imzası ve şubenin kasa anahtarı: sunucuyla aynı (rastgele, yazdırılmaz) anahtarlar
+  const AUTH_SECRET = randomBytes(36).toString("base64url");
+  const KASA_ANAHTARI = randomBytes(32).toString("base64url");
+  Object.assign(process.env, { AUTH_SECRET, NODE_ENV: "production", DATABASE_URL: DB_URL });
+  const req = createRequire(join(root, "scripts/x.js"));
+  const sOnly = req.resolve("server-only");
+  req.cache[sOnly] = { id: sOnly, filename: sOnly, loaded: true, exports: {} } as unknown as NodeJS.Module;
+  const session = (await import("../src/server/auth/session")) as typeof import("../src/server/auth/session");
+  const { signedHeaders } = await import("../src/lib/karaoke/signature");
+  const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
+  const { BRANCH_COOKIE } = await import("../src/lib/branches");
+  const imzala = (k: Kisi) => session.signSession({ sub: String(k.id), name: k.name, role: k.role, sv: k.sv });
+
+  const sql = postgres(DB_URL, { max: 2, onnotice: () => {} });
+  const env = { DATABASE_URL: DB_URL, AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1" };
+  let sunucu: ChildProcess | null = null;
+  const tarayici = await pw.chromium.launch();
+
+  /** Kasanın imzalı isteği (KP-46b): testlerin imza yardımcısıyla */
+  const kasa = async (yol: string, govde: unknown) => {
+    const u = new URL(`${BASE}${yol}`);
+    const metin = JSON.stringify(govde);
+    const h = signedHeaders(KASA_ANAHTARI, "POST", u, metin, Date.now());
+    const r = await fetch(u, { method: "POST", headers: { ...h, "content-type": "application/json" }, body: metin });
+    return { durum: r.status, govde: (await r.json().catch(() => null)) as Record<string, unknown> | null };
+  };
+  const urunOku = async (id: number) =>
+    (await sql<{ fiyat: number; liste_fiyati: number | null; alis_maliyeti: number | null; arsivlendi_at: Date | null; nitelikler: { name: string; value: string }[]; kategori_yolu: string | null; rev: number }[]>`
+      SELECT fiyat, liste_fiyati, alis_maliyeti, arsivlendi_at, nitelikler, kategori_yolu, rev FROM perakende_urunler WHERE id = ${id}`)[0];
+
+  try {
+    console.log("Veri: şube, dört kişi, 33 ürün, kasanın anahtarı");
+    const { yonetici, mudur, personel, tuzla, urun } = await hazirla(sql);
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    const db = (await import("../src/server/db")).getDb();
+    await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, SUBE, { secret: KASA_ANAHTARI }, "e2e"));
+    sunucu = sunucuyuAc(env);
+    await bekle(async () => (await fetch(`${BASE}/giris`, { redirect: "manual" })).status < 500, 60_000, "sunucu açılmadı");
+    console.log(`Sunucu ${BASE}, Chromium ${tarayici.version()}`);
+    const bej = urun.get(barkodOf(1))!;
+    const gri = urun.get(barkodOf(2))!;
+
+    // 1. Yönetici yeni ürün ekler
+    console.log("1. Yeni ürün (yönetici, 1280 px)");
+    const y = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, yonetici, BILGISAYAR);
+    await y.sayfa.goto(`${BASE}${LISTE}`, { waitUntil: "networkidle" });
+    denetle((await ozellik(y.sayfa, "[data-liste-toplam]", "data-liste-toplam")) === "33", "listede 33 ürün");
+    const agac = await y.sayfa.evaluate(() => [...document.querySelectorAll("[data-kategori-agaci] [data-kategori]")].map((a) => a.textContent?.replace(/\s+/g, " ").trim()));
+    denetle(agac.some((x) => /Bedroom\s*3/.test(x ?? "")) && agac.some((x) => /Bath\s*15/.test(x ?? "")), `kategori ağacı sayılarıyla (${JSON.stringify(agac)})`);
+    await y.sayfa.click("main [data-yeni-urun]");
+    await y.sayfa.waitForURL(/\/urunler\/yeni$/);
+    await y.sayfa.waitForSelector("[data-urun-formu='yeni']");
+    denetle(await varMi(y.sayfa, "[data-alan='alisMaliyeti']"), "yöneticinin formunda alış maliyeti var");
+    denetle((await y.sayfa.evaluate(() => (document.querySelector("details[data-kra]") as HTMLDetailsElement | null)?.open)) === false, "KRA alanları kapalı bölümde");
+    await y.sayfa.fill("[data-alan='ad']", "Table Runner");
+    await y.sayfa.fill("[data-alan='barkod']", "6290000009998");
+    await y.sayfa.waitForSelector("[data-barkod-uyarisi]");
+    denetle(/check digit/i.test(await metinOf(y.sayfa, "[data-barkod-uyarisi]")), `sağlama hanesi tutmayan barkodda uyarı ("${await metinOf(y.sayfa, "[data-barkod-uyarisi]")}")`);
+    await y.sayfa.fill("[data-alan='sku']", "TR-40");
+    await y.sayfa.fill("[data-alan='kategoriYolu']", "Dining > Table Linen");
+    const oneriler = await y.sayfa.evaluate(() => [...document.querySelectorAll("[data-urun-formu] datalist option")].map((o) => (o as HTMLOptionElement).value));
+    denetle(oneriler.includes("Bedroom > Bed Linen > Duvet Covers"), "kategori önerileri ağaçtan");
+    for (let i = 0; i < 3; i++) await y.sayfa.click("[data-nitelik-ekle]");
+    await y.sayfa.fill("[data-nitelik-adi='0']", "Colour");
+    await y.sayfa.fill("[data-nitelik-degeri='0']", "Sand");
+    await y.sayfa.fill("[data-nitelik-adi='1']", "Pattern");
+    await y.sayfa.fill("[data-nitelik-degeri='1']", "Plain");
+    await y.sayfa.fill("[data-nitelik-adi='2']", "Size");
+    await y.sayfa.fill("[data-nitelik-degeri='2']", "40x180");
+    await y.sayfa.click("[data-nitelik-kaldir='1']");
+    await y.sayfa.fill("[data-alan='fiyat']", "2,500");
+    await y.sayfa.fill("[data-alan='alisMaliyeti']", "1100");
+    await y.sayfa.click("[data-kra] summary");
+    await y.sayfa.selectOption("[data-alan='vergiKodu']", "B");
+    await ucGenislik(y.sayfa, "Yeni ürün formu");
+    await y.sayfa.setViewportSize(BILGISAYAR.viewport);
+    await y.sayfa.click("[data-urun-kaydet]");
+    await y.sayfa.waitForURL(/\/urunler\/\d+$/, { timeout: 20_000 });
+    const yeni = Number(/(\d+)$/.exec(y.sayfa.url())![1]);
+    const yr = await urunOku(yeni);
+    denetle(yr.fiyat === 2_500_00 && yr.alis_maliyeti === 1_100_00 && yr.kategori_yolu === "Dining > Table Linen", `ürün kaydedildi, sağlama uyarısı engellemedi (fiyat ${yr.fiyat}, maliyet ${yr.alis_maliyeti})`);
+    denetle(JSON.stringify(yr.nitelikler) === JSON.stringify([{ name: "Colour", value: "Sand" }, { name: "Size", value: "40x180" }]), `nitelikler satır satır, kaldırılan yok (${JSON.stringify(yr.nitelikler)})`);
+    await y.sayfa.waitForSelector("[data-urun-sayfasi]");
+    denetle(/Added/.test(await metinOf(y.sayfa, "[data-gecmis]")), "geçmişte eklendi");
+
+    // 2. Müdür ürünü bulur: maliyet yok
+    console.log("2. Müdür (1280 px): maliyet yok");
+    const m = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, mudur, BILGISAYAR);
+    await m.sayfa.goto(`${BASE}${LISTE}?q=runner`, { waitUntil: "networkidle" });
+    denetle(await varMi(m.sayfa, `[data-urun-satiri="${yeni}"]`), "müdür ürünü adıyla bulur");
+    const listeHtml = await m.sayfa.content();
+    denetle(!/alisMaliyeti|110000/.test(listeHtml), "listenin HTML'inde maliyet yok");
+    await m.sayfa.goto(`${BASE}${LISTE}/${yeni}`, { waitUntil: "networkidle" });
+    await m.sayfa.waitForSelector("[data-urun-formu='duzenle']");
+    const sayfaHtml = await m.sayfa.content();
+    denetle(!(await varMi(m.sayfa, "[data-alan='alisMaliyeti']")) && !/alisMaliyeti|110000|1,100/.test(sayfaHtml), "müdürün formunda, sayfasında ve HTML'inde alış maliyeti yok");
+    await ucGenislik(m.sayfa, "Ürün sayfası (müdür)");
+    await m.sayfa.setViewportSize(BILGISAYAR.viewport);
+
+    // 3. Okuyucu: arama kutusuna okutulan barkod ürünü açar; kutu odakta değilken de
+    console.log("3. Okuyucu ile arama");
+    await m.sayfa.goto(`${BASE}${LISTE}`, { waitUntil: "networkidle" });
+    await m.sayfa.click("[data-urun-ara]");
+    await okuyucu(m.sayfa, barkodOf(1));
+    await m.sayfa.waitForURL(new RegExp(`/urunler/${bej}$`), { timeout: 15_000 });
+    await m.sayfa.waitForSelector("[data-cesitler]");
+    denetle((await ozellik(m.sayfa, "[data-cesitler]", "data-cesitler")) === "2", "okutulan barkod ürünü açtı; aynı gruptaki iki çeşit görünür");
+    await m.sayfa.goto(`${BASE}${LISTE}`, { waitUntil: "networkidle" });
+    await m.sayfa.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await okuyucu(m.sayfa, barkodOf(2));
+    await m.sayfa.waitForURL(new RegExp(`/urunler/${gri}$`), { timeout: 15_000 }).catch(() => {});
+    denetle(m.sayfa.url().endsWith(`/urunler/${gri}`), "kutu odakta değilken okutulan barkod da ürünü açar");
+    // Ad araması listeyi süzer
+    await m.sayfa.goto(`${BASE}${LISTE}`, { waitUntil: "networkidle" });
+    await m.sayfa.fill("[data-urun-ara]", "towel");
+    await m.sayfa.click("[data-urun-ara-dugme]");
+    await m.sayfa.waitForURL(/\?q=towel/, { timeout: 15_000 });
+    await m.sayfa.waitForSelector("[data-liste-toplam='15']", { timeout: 15_000 }).catch(() => {});
+    denetle((await ozellik(m.sayfa, "[data-liste-toplam]", "data-liste-toplam")) === "15", "ad araması: 15 havlu");
+    await ucGenislik(m.sayfa, "Ürünler listesi (arama)");
+    await m.sayfa.setViewportSize(BILGISAYAR.viewport);
+
+    // 4. Toplu %10 indirim: önizleme, uygula; geçmişte eski → yeni
+    console.log("4. Toplu indirim");
+    await m.sayfa.goto(`${BASE}${LISTE}?q=DC-200`, { waitUntil: "networkidle" });
+    denetle((await ozellik(m.sayfa, "[data-liste-toplam]", "data-liste-toplam")) === "3", "grup koduyla üç çeşit");
+    await m.sayfa.click("[data-toplu-ac='suzgec']");
+    await m.sayfa.waitForSelector("dialog[open] [data-toplu-islem]");
+    await m.sayfa.selectOption("[data-toplu-tur]", "indirim");
+    await m.sayfa.fill("[data-toplu-deger]", "10");
+    await m.sayfa.click("[data-toplu-onizle]");
+    await m.sayfa.waitForSelector("[data-toplu-onizleme]", { timeout: 15_000 });
+    denetle((await ozellik(m.sayfa, "[data-toplu-onizleme]", "data-toplu-onizleme")) === "3", "önizleme: üç ürün değişecek");
+    const onizlemeMetni = await metinOf(m.sayfa, "[data-toplu-onizleme]");
+    denetle(/4,990/.test(onizlemeMetni) && /4,491/.test(onizlemeMetni), `önizlemede eski → yeni ("${onizlemeMetni.replace(/\s+/g, " ").slice(0, 160)}")`);
+    await m.sayfa.setViewportSize({ width: 320, height: 640 });
+    await duzen(m.sayfa, "Toplu işlem penceresi 320 px", false);
+    await ingilizce(m.sayfa, "Toplu işlem penceresi");
+    await ekran(m.sayfa, "toplu-onizleme-320");
+    await m.sayfa.setViewportSize(BILGISAYAR.viewport);
+    await m.sayfa.click("[data-toplu-uygula]");
+    await m.sayfa.waitForSelector("[data-toplu-sonuc]", { timeout: 20_000 });
+    denetle((await ozellik(m.sayfa, "[data-toplu-sonuc]", "data-toplu-sonuc")) === "3", "uygulandı: üç ürün");
+    const b1 = await urunOku(bej);
+    denetle(b1.fiyat === 4_491_00 && b1.liste_fiyati === 4_990_00, `indirim: fiyat 4.491, liste 4.990 korundu (${b1.fiyat}, ${b1.liste_fiyati})`);
+    await m.sayfa.goto(`${BASE}${LISTE}/${bej}`, { waitUntil: "networkidle" });
+    const gecmis = await metinOf(m.sayfa, "[data-gecmis-satiri='fiyat'] [data-gecmis-ayrinti]");
+    denetle(/4,990\s*KES → 4,491\s*KES/.test(gecmis.replace(/ /g, " ")), `geçmişte fiyat eski → yeni ("${gecmis}")`);
+    const ustFiyat = await m.sayfa.evaluate(() => document.querySelector("[data-urun-ozeti] [data-liste-fiyati]")?.getAttribute("data-liste-fiyati"));
+    denetle(ustFiyat === "499000", "ürün özetinde liste fiyatı (üstü çizili) görünür");
+
+    // 5. Arşiv: onay penceresi; açık listeden düşer, arşiv süzgecinde görünür
+    console.log("5. Arşiv");
+    const beyaz = urun.get(barkodOf(3))!;
+    await m.sayfa.goto(`${BASE}${LISTE}/${beyaz}`, { waitUntil: "networkidle" });
+    await m.sayfa.click("main [data-arsiv-dugmesi]");
+    await m.sayfa.waitForSelector("dialog[open] [data-arsiv-onay]");
+    await m.sayfa.setViewportSize({ width: 320, height: 640 });
+    await duzen(m.sayfa, "Arşiv penceresi 320 px");
+    await ingilizce(m.sayfa, "Arşiv penceresi");
+    await m.sayfa.setViewportSize(BILGISAYAR.viewport);
+    await m.sayfa.click("dialog[open] [data-arsiv-onay]");
+    await bekle(async () => !!(await urunOku(beyaz)).arsivlendi_at, 15_000, "arşivlendi");
+    await m.sayfa.goto(`${BASE}${LISTE}?q=DC-200`, { waitUntil: "networkidle" });
+    denetle(!(await varMi(m.sayfa, `[data-urun-satiri="${beyaz}"]`)), "arşivlenen açık listeden düştü");
+    await m.sayfa.goto(`${BASE}${LISTE}?q=DC-200&durum=arsiv`, { waitUntil: "networkidle" });
+    denetle(await varMi(m.sayfa, `[data-urun-satiri="${beyaz}"][data-arsiv="1"]`), "arşiv süzgecinde görünür, rozetle");
+
+    // 6. Personel Ürün bul (320 px); stok kasanın imzalı ucuyla
+    console.log("6. Ürün bul (personel, 320 px)");
+    const an = new Date(Date.now() - 5 * 60_000);
+    const oz = await kasa("/api/panel/pos/stok/ozet", { v: 1, sube: SUBE, kasa: KASA, anahtar: `e2e-ozet-${randomUUID().slice(0, 8)}`, egitim: false, an: an.toISOString(), neden: "gun_sonu", gun: "2026-12-11", bakiyeler: [[bej, 7], [gri, 3]] });
+    denetle(oz.durum === 200, `kasanın stok özeti imzalı uçla (${oz.durum})`);
+    const p = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, personel, TELEFON(320, 640));
+    await p.sayfa.goto(`${BASE}${BUL}`, { waitUntil: "networkidle" });
+    await p.sayfa.waitForSelector("[data-urun-bul]");
+    await bekle(async () => (await p.sayfa.evaluate(() => document.activeElement?.id)) === "urun-bul-kutu", 5_000, "kutu odakta").catch(() => {});
+    denetle((await p.sayfa.evaluate(() => document.activeElement?.id)) === "urun-bul-kutu", "okutma kutusu açılışta odakta");
+    await okuyucu(p.sayfa, barkodOf(2));
+    await p.sayfa.waitForSelector(`[data-urun-karti="${gri}"]`, { timeout: 15_000 });
+    const kart = await metinOf(p.sayfa, `[data-urun-karti="${gri}"]`);
+    denetle(/Grey/.test(kart) && (await varMi(p.sayfa, `[data-urun-karti="${gri}"] [data-fiyat]`)), "kart: ad, nitelik, fiyat");
+    denetle((await ozellik(p.sayfa, `[data-urun-karti="${gri}"] [data-stok]`, "data-miktar")) === "3", `son bilinen stok 3 ("${(await metinOf(p.sayfa, `[data-urun-karti="${gri}"] [data-stok]`)).trim()}")`);
+    denetle(/Reported by the till/i.test(kart), "stoğun yanında kasanın bildirdiği an");
+    const cesitler = await p.sayfa.evaluate(() => [...document.querySelectorAll("[data-cesit]")].map((x) => x.getAttribute("data-cesit")));
+    denetle(cesitler.length === 2 && cesitler.includes(String(bej)), `çeşitler fiyat ve stokla (${JSON.stringify(cesitler)})`);
+    denetle(!(await varMi(p.sayfa, "[data-duzenle]")), "personel düzenleyemez (düzenle yok)");
+    denetle(!/alisMaliyeti|210000|2,100/.test(await p.sayfa.content()), "Ürün bul'da maliyet yok");
+    await ucGenislik(p.sayfa, "Ürün bul kartı (personel)");
+    await p.sayfa.setViewportSize({ width: 320, height: 640 });
+    // Bilinmeyen barkod: personelde Ürün ekle yok
+    await p.sayfa.click("#urun-bul-kutu");
+    await okuyucu(p.sayfa, "6299999999994");
+    await p.sayfa.waitForSelector("[data-bulunamadi]", { timeout: 15_000 });
+    denetle(/This barcode isn't in the catalogue|not in the catalogue/i.test(await metinOf(p.sayfa, "[data-bulunamadi]")) && !(await varMi(p.sayfa, "[data-urun-ekle]")), "bilinmeyen barkod: kataloğda yok; personelde Ürün ekle yok");
+    // Arşivdeki ürün
+    await p.sayfa.click("#urun-bul-kutu");
+    await okuyucu(p.sayfa, barkodOf(3));
+    await p.sayfa.waitForSelector(`[data-urun-karti="${beyaz}"]`, { timeout: 15_000 });
+    denetle(await varMi(p.sayfa, `[data-urun-karti="${beyaz}"] [data-arsivde]`), "arşivdeki ürün \"Arşivde\" der");
+    const son = await p.sayfa.evaluate(() => document.querySelectorAll("[data-son-okutulan]").length);
+    denetle(son === 2, `son okutulanlar oturumda (${son})`);
+    await p.sayfa.reload({ waitUntil: "networkidle" });
+    await bekle(async () => (await p.sayfa.evaluate(() => document.querySelectorAll("[data-son-okutulan]").length)) === 2, 5_000, "son okutulanlar yenilemede").catch(() => {});
+    denetle((await p.sayfa.evaluate(() => document.querySelectorAll("[data-son-okutulan]").length)) === 2, "son okutulanlar sayfa yenilenince kalır (oturum)");
+    // Müdürde bilinmeyen barkod: Ürün ekle barkodla
+    await m.sayfa.goto(`${BASE}${BUL}`, { waitUntil: "networkidle" });
+    await m.sayfa.click("#urun-bul-kutu");
+    await okuyucu(m.sayfa, "6299999999994");
+    await m.sayfa.waitForSelector("[data-urun-ekle]", { timeout: 15_000 });
+    denetle(/\/panel\/magaza\/urunler\/yeni\?barkod=6299999999994$/.test((await ozellik(m.sayfa, "[data-urun-ekle]", "href")) ?? ""), "müdürde Ürün ekle barkodu getirir");
+    await m.sayfa.click("[data-urun-ekle]");
+    await m.sayfa.waitForURL(/\/urunler\/yeni\?barkod=/, { timeout: 15_000 });
+    await m.sayfa.waitForSelector("[data-alan='barkod']");
+    denetle((await m.sayfa.evaluate(() => (document.querySelector("[data-alan='barkod']") as HTMLInputElement).value)) === "6299999999994", "yeni ürün formunda barkod dolu");
+
+    // 7. Açık tam sayım: personel "stok gizli", müdür adet
+    console.log("7. Kör sayım");
+    const sb = await import("../src/server/perakende/stok-belgesi");
+    const sayim = await sb.belgeAc({ id: mudur.id, name: mudur.name, role: "manager", branchId: SUBE }, SUBE, { tur: "sayim", kapsam: "tam" }, db);
+    try {
+      await p.sayfa.click("#urun-bul-kutu");
+      await okuyucu(p.sayfa, barkodOf(2));
+      await p.sayfa.waitForSelector(`[data-urun-karti="${gri}"] [data-stok='gizli']`, { timeout: 15_000 }).catch(() => {});
+      const gizli = await metinOf(p.sayfa, `[data-urun-karti="${gri}"] [data-stok]`);
+      denetle((await varMi(p.sayfa, `[data-urun-karti="${gri}"] [data-stok='gizli']`)) && /Count in progress: stock hidden/i.test(gizli), `personel: sayım sürüyor, stok gizli ("${gizli.trim()}")`);
+      denetle(!(await varMi(p.sayfa, "[data-miktar]")), "personelin ekranında hiçbir adet yok (çeşitler dahil)");
+      await m.sayfa.goto(`${BASE}${BUL}`, { waitUntil: "networkidle" });
+      await m.sayfa.click("#urun-bul-kutu");
+      await okuyucu(m.sayfa, barkodOf(2));
+      await m.sayfa.waitForSelector(`[data-urun-karti="${gri}"] [data-stok]`, { timeout: 15_000 });
+      denetle((await ozellik(m.sayfa, `[data-urun-karti="${gri}"] [data-stok]`, "data-miktar")) === "3", "müdür sayım sürerken adedi görür");
+      await m.sayfa.goto(`${BASE}${LISTE}?q=DC-200`, { waitUntil: "networkidle" });
+      denetle(await varMi(m.sayfa, `[data-urun-satiri="${gri}"] [data-miktar='3']`), "Ürünler listesinde de müdür adedi görür");
+    } finally {
+      await sb.belgeyiIptalEt({ id: mudur.id, name: mudur.name, role: "manager", branchId: SUBE }, sayim.id, "E2E deneme sayımı", db);
+    }
+
+    // 8. Personel Ürünler'i açamaz; menü
+    console.log("8. Personel ve menü");
+    await p.sayfa.goto(`${BASE}${LISTE}`, { waitUntil: "networkidle" });
+    denetle(!p.sayfa.url().includes(LISTE), `personel Ürünler'i açamaz (${p.sayfa.url().replace(BASE, "")})`);
+    await p.sayfa.goto(`${BASE}${LISTE}/${bej}`, { waitUntil: "networkidle" });
+    denetle(!p.sayfa.url().includes(LISTE), "personel ürün sayfasını da açamaz");
+    await p.sayfa.setViewportSize({ width: 1280, height: 900 });
+    await p.sayfa.goto(`${BASE}${BUL}`, { waitUntil: "networkidle" });
+    const pMenu = await p.sayfa.evaluate(() => [...document.querySelectorAll("nav a[href]")].map((a) => a.getAttribute("href")));
+    denetle(pMenu.includes(BUL) && !pMenu.includes(LISTE), "personelin menüsünde Ürün bul var, Ürünler yok");
+    const mMenu = await m.sayfa.evaluate(() => [...document.querySelectorAll("nav a[href]")].map((a) => a.getAttribute("href")));
+    denetle(mMenu.includes(BUL) && mMenu.includes(LISTE), "müdürün menüsünde Ürünler ve Ürün bul");
+    await p.sayfa.setViewportSize({ width: 320, height: 640 });
+    await p.sayfa.goto(`${BASE}${BUL}`, { waitUntil: "networkidle" });
+    const alt = await p.sayfa.evaluate(() => [...document.querySelectorAll("nav[aria-label] a[href]")].filter((a) => (a as HTMLElement).offsetParent !== null).map((a) => a.getAttribute("href")));
+    denetle(alt.includes("/panel/magaza/sayim") && alt.includes(BUL), `telefonun alt menüsünde Sayım ve Ürün bul (${JSON.stringify(alt)})`);
+
+    // 9. Tuzla (kafe)
+    console.log("9. Tuzla");
+    const tz = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, tuzla, BILGISAYAR, "tuzla");
+    for (const yol of [LISTE, BUL, `${LISTE}/yeni`]) {
+      await tz.sayfa.goto(`${BASE}${yol}`, { waitUntil: "networkidle" });
+      const t = await metinOf(tz.sayfa, "main");
+      denetle(!(await varMi(tz.sayfa, "[data-urun-listesi], [data-urun-bul], [data-urun-formu]")) && /mağaza|store/i.test(t), `kafede ${yol} tek cümle ("${t.replace(/\s+/g, " ").trim().slice(0, 100)}")`);
+    }
+    await tz.sayfa.goto(`${BASE}/panel`, { waitUntil: "networkidle" });
+    const tMenu = await tz.sayfa.evaluate(() => [...document.querySelectorAll("nav a[href]")].map((a) => a.getAttribute("href")));
+    denetle(!tMenu.some((h) => h?.startsWith("/panel/magaza")), "Tuzla'nın menüsünde mağaza ekranı yok");
+    // Yönetici "Tümü"de: tek cümle
+    const ty = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, yonetici, BILGISAYAR, "hepsi");
+    await ty.sayfa.goto(`${BASE}${LISTE}`, { waitUntil: "networkidle" });
+    denetle(!(await varMi(ty.sayfa, "[data-urun-listesi]")), "Tümü seçiliyken liste yok, tek cümle");
+
+    for (const x of [y, m, p, tz, ty]) await x.baglam.close();
+  } finally {
+    await tarayici.close();
+    if (sunucu) await sunucuyuKapat(sunucu);
+    await sql.end();
+    const { getDb } = await import("../src/server/db");
+    await getDb().$client.end().catch(() => {});
+  }
+  if (hatalar.length) {
+    console.log(`\n${hatalar.length} denetim düştü:\n- ${hatalar.join("\n- ")}`);
+    process.exit(1);
+  }
+  console.log("\nHepsi geçti.");
+}
+
+main().catch((e) => {
+  console.error(e instanceof Error ? e.message : e);
+  process.exit(1);
+});
