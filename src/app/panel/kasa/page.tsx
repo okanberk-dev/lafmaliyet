@@ -57,6 +57,7 @@ import {
 import { ASILPOS_STAFF_ENTRY_LINE, staffAsilposEntryClosed } from "@/lib/asilpos/cash-moves";
 import { countAttention, countLines, lockOf } from "@/lib/kor-sayim";
 import { BLIND_TEXT, blindAsilposDay, blindReport, staffBlindDay, staffBlindView } from "@/lib/asilpos/kor-kasa";
+import { formAsilposDay } from "@/lib/asilpos/prefill";
 import { LEGACY_POS_BRANCH_ID, posTillIds } from "@/lib/pos/tills";
 import { addDays, dayLocativeTR, isCalendarDate, longDateTR, monthTitleTR, shiftMonth, todayTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
@@ -567,7 +568,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       canDeletePhoto={isAdmin(user.role)}
       prevOkcZ={prevOkc.z}
       // Kartla bahşiş ve cari tahsilatı personelde de düşer: form, kayıtlı görünüm ve WhatsApp aynı kuralla (G11)
-      asilpos={blind && asilposState.day ? blindAsilposDay(asilposState.day) : asilposState.day}
+      // Önceki gün iadelerinin bloğu tarayıcıya gitmez (formAsilposDay): form yalnız till.iade'yi kullanır, kart sunucuda
+      asilpos={formAsilposDay(blind && asilposState.day ? blindAsilposDay(asilposState.day) : asilposState.day)}
       asilposMode={asilposState.asilpos}
       asilposAuto={admin ? (asilposPhoto?.auto ?? false) : staffAsilposAuto}
       // AsilPOS gününün gün sonu fotoğrafının adı ("Banka POS Z" yerine "Pavo gün sonu fişi")
@@ -1057,7 +1059,7 @@ async function StaffLateDay({ date, user, view }: { date: string; user: { id: nu
         counters={counters}
         photoUi={{ storage: storage.available, reading: ai.state, admin: false, me: user.name }}
         prevOkcZ={prevOkc.z}
-        asilpos={asilposState.day}
+        asilpos={formAsilposDay(asilposState.day)}
         asilposMode={asilposState.asilpos}
       />
       <Card>

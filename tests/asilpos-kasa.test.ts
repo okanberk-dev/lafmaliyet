@@ -320,9 +320,10 @@ test("G11: AsilPOS'un kartla bahşişi ve cari tahsilatı kart farkından her ok
   // ekranında sahte kart farkı, WhatsApp'ta "aynı" olmaz
   const page = read("src/app/panel/kasa/page.tsx");
   assert.doesNotMatch(page, /asilposForStaff/);
-  assert.equal(page.match(/asilpos=\{asilposState\.day\}/g)?.length, 1, "geç rapor");
+  // Geç rapor da aynı özetle; önceki gün iadelerinin bloğu tarayıcıya gitmez (formAsilposDay; tests/iade-inceleme.test.ts)
+  assert.equal(page.match(/asilpos=\{formAsilposDay\(asilposState\.day\)\}/g)?.length, 1, "geç rapor");
   // Kasa formu da aynı özetle; kör kasada (bulgu 0) yalnız açılış ve sayım alanları süzülür, kart ekleri aynı kalır
-  assert.match(page, /asilpos=\{blind && asilposState\.day \? blindAsilposDay\(asilposState\.day\) : asilposState\.day\}/, "kasa formu");
+  assert.match(page, /asilpos=\{formAsilposDay\(blind && asilposState\.day \? blindAsilposDay\(asilposState\.day\) : asilposState\.day\)\}/, "kasa formu");
   // WhatsApp aynı özetle (AsilPOS'un otomatik gününde personelden yalnız fotoğraf farkı süzülür: staffPhotoDiffs)
   // (satırlar okuyanın rolüyle: müdüre yöneticinin kategorisindeki satırın yalnız tutarı, cashOutsShownTo)
   assert.match(page, /const extras = extrasFrom\(photoInfo, shownOuts, report, asilposState\);[\s\S]*\.\.\.extras,/, "WhatsApp aynı özetle");

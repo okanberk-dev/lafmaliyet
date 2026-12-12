@@ -16,7 +16,9 @@ import {
   siteSlotKey,
   type PosDayPush,
 } from "@/lib/asilpos/day";
+import { ASILPOS_AUTO_BY } from "@/lib/asilpos/gun-sonu";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
+import { longDateTR } from "@/lib/reminders";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { VARSAYILAN_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { onAsilposDaySaved } from "@/server/closed-days";
@@ -95,7 +97,7 @@ export type StorePosDayResult = { ok: true; lines: number; matched: number; unma
  * (imzanın tuttuğu anahtarın şubesi; çok şube). Gün her şubeye saklanır, yalnız şubenin kasası AsilPOS ve gün şubenin
  * geçiş gününden önce değilse sayılır (src/lib/pos/tills.ts)
  */
-export async function storePosDay(db: DB, day: PosDayPush, now: Date, branchId: string): Promise<StorePosDayResult> {
+export async function storePosDay(db: DB, day: PosDayPush, now: Date, branchId: string, opts: { iadelerOkunamadi?: string } = {}): Promise<StorePosDayResult> {
   return db.transaction(async (tx) => {
     // Kilit ve Z denetimi (gün, şube) başına: başka şubenin aynı günkü kaydı (ör. Tuzla'daki eski deneme günü) bu şubenin
     // gün sonunu engellemez
@@ -169,8 +171,9 @@ export async function storePosDay(db: DB, day: PosDayPush, now: Date, branchId: 
       shiftCounts: day.shiftCounts ?? null,
       discountLines: day.discountLines ?? null,
       revision: day.revision ?? null,
-      // Önceki gün iadeleri (KP-17a; mağaza kasası): günün kendisi, gelmediyse (kafe, iadesiz gün) boşalır
-      iadeler: day.iadeler ?? null,
+      // Önceki gün iadeleri (KP-17a; mağaza kasası): günün kendisi, gelmediyse (kafe, iadesiz gün) boşalır. Gönderilip
+      // okunamadıysa (parsePosDay iadelerOkunamadi) bloğun yerine işaret: nakit iadenin düşülmediği sessiz kalmaz
+      iadeler: day.iadeler ?? (opts.iadelerOkunamadi !== undefined ? { okunamadi: opts.iadelerOkunamadi } : null),
       // Gönderen yeni adla saklanır, kasa hangi adı gönderirse göndersin (L12 aşama 1; eski satırlarda eski ad durur).
       // Bu sütunu okuyan yok: rakamlar gövdenin öbür alanlarından, tel adı sonucu değiştirmez
       source: "asilpos",
@@ -190,6 +193,16 @@ export async function storePosDay(db: DB, day: PosDayPush, now: Date, branchId: 
       .delete(s.posDailySales)
       .where(and(eq(s.posDailySales.date, day.date), eq(s.posDailySales.branchId, branchId)));
     if (rows.length) await tx.insert(s.posDailySales).values(rows);
+    // Okunamayan önceki gün iadeleri işlem geçmişine (neden; tutar yok): gün yazıldı, nakit iade düşülmedi
+    if (opts.iadelerOkunamadi !== undefined) {
+      await tx.insert(s.activityLog).values({
+        userName: ASILPOS_AUTO_BY,
+        userId: null,
+        action: "Önceki gün iadeleri okunamadı (AsilPOS)",
+        detail: `${longDateTR(day.date)}: blok tutmadı (neden: ${opts.iadelerOkunamadi}), gün yazıldı; nakit iade olması gerekenden düşülmedi`,
+        branchId,
+      });
+    }
     // Sürüm geçmişi: kabul edilen her gövde, okunmuş hâliyle (yalnız eklenir; docs/ASILPOS.md › Sürüm geçmişi)
     await tx.insert(s.posDayRevisions).values({ date: day.date, branchId, revision: day.revision ?? null, zNo: day.z.zNo, correction: day.correction ?? null, body: day, receivedAt: now });
     // Satışlı AsilPOS günü kafenin açık olduğunun kanıtı (E-36): yalnız geçiş gününden sonraki günde, kasa raporunun
@@ -247,7 +260,7 @@ export async function receivePosDay(
   // Para birimi (KP-8): şubeden sonra; kapı kapalıysa ya da birim tanınmıyorsa 503, uyuşmuyorsa 409. Hiçbir şey yazılmaz
   const para = await currencyRejection(db, expected, parsed.data);
   if (para) return para;
-  const r = await storePosDay(db, parsed.data, now, expected);
+  const r = await storePosDay(db, parsed.data, now, expected, parsed.iadelerOkunamadi !== undefined ? { iadelerOkunamadi: parsed.iadelerOkunamadi } : {});
   if (!r.ok) return { status: 409, body: { error: "z_conflict", date: parsed.data.date, zNo: r.zNo } };
   return { status: 200, body: { ok: true, date: parsed.data.date, lines: r.lines, matched: r.matched, unmatched: r.unmatched } };
 }

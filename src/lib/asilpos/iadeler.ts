@@ -19,6 +19,33 @@ export function iadelerOf(raw: unknown): PosIadeler | null {
   return posDaySchema.shape.iadeler.parse(raw) ?? null;
 }
 
+/**
+ * Saklı sütun "gönderildi ama okunamadı" işaretini mi taşıyor (IadelerOkunamadi; storePosDay): nedeni ("payments: custom"),
+ * değilse null. Blok (ya da boş sütun) null döner
+ */
+export function iadelerOkunamadiOf(raw: unknown): string | null {
+  if (!raw || typeof raw !== "object" || !("okunamadi" in raw)) return null;
+  const why = (raw as { okunamadi: unknown }).okunamadi;
+  return typeof why === "string" ? why || "iadeler" : null;
+}
+
+/** Okunamayan bloğun cümlesi (otomatik raporun notu: personele de gider, kör kasada rakam yok) */
+export const IADELER_OKUNAMADI_TEXT = "AsilPOS'un önceki gün iadeleri okunamadı: nakit iade olması gerekenden düşülmedi, kasa farkı iade kadar yanlış olabilir.";
+
+/**
+ * Gün sonu e-postasının (yalnız yönetici) satırları: cümle ve kasanın kendi olması gerekeni (biliniyorsa; fark ondan
+ * okunur)
+ */
+export function iadelerOkunamadiRows(expectedCash: number | null | undefined): [string, string][] {
+  return [
+    ["Durum", IADELER_OKUNAMADI_TEXT],
+    ...(expectedCash === null || expectedCash === undefined ? [] : ([["AsilPOS'ta olması gereken", money(expectedCash)]] as [string, string][])),
+  ];
+}
+
+/** E-postadaki bölümün başlığı */
+export const IADELER_OKUNAMADI_BASLIGI = "Önceki gün iadeleri okunamadı";
+
 /** Neden kodunun adı (kasanın sabit listesi; AsilPOS deposu shared/iade.ts IADE_NEDEN_ADLARI ile aynı) */
 export const IADE_NEDEN_ADLARI: Record<string, string> = {
   kusurlu: "Kusurlu",
@@ -35,7 +62,15 @@ export const iadeNedenAdi = (code: string): string => IADE_NEDEN_ADLARI[code] ??
 export const iadeNetCiro = (zTotal: number, b: Pick<PosIadeler, "total">): number => kurus(zTotal - b.total);
 
 /** Bloğun sayılır bir iadesi var mı (sayı ve toplam sıfırdan büyük; kasanın metniyle aynı koşul) */
-export const iadeVar = (b: PosIadeler | null | undefined): b is PosIadeler => Boolean(b?.count && b.total);
+export const iadeVar = <T extends Pick<PosIadeler, "count" | "total">>(b: T | null | undefined): b is T => Boolean(b?.count && b.total);
+
+/**
+ * Bloğun belgesiz özeti: Kasa raporu metninin "Önceki gün iadeleri" bölümüne yeten (sayı, toplam, nakit, yol başına, KDV).
+ * Raporun ekleri (CashReportExtras) tarayıcıya da gider (ay görünümü, WhatsApp metni): belgeler ve ürün adları gitmez
+ */
+export type IadeOzeti = Omit<PosIadeler, "docs">;
+
+export const iadeOzetiOf = (b: PosIadeler): IadeOzeti => ({ count: b.count, total: b.total, cash: b.cash, payments: b.payments, vat: b.vat });
 
 /** KDV satırının adı: "KDV %16", vergi kodluda "KDV A %16" */
 const vatLabel = (v: PosIadeler["vat"][number]) => `KDV ${v.code ? `${v.code} ` : ""}%${v.rate}`;
@@ -45,7 +80,7 @@ const vatLabel = (v: PosIadeler["vat"][number]) => `KDV ${v.code ? `${v.code} ` 
  * (AsilPOS deposu shared/kasa-raporu-metni.ts `iadeBlock`) bayt bayt aynı satırlar: belge sayısı ve toplam, ödeme yolu
  * başına, KDV oran (ve kod) başına matrah ve KDV, net ciro. İade yoksa boş
  */
-export function iadeTextLines(b: PosIadeler | null | undefined, zTotal: number): string[] {
+export function iadeTextLines(b: IadeOzeti | null | undefined, zTotal: number): string[] {
   if (!iadeVar(b)) return [];
   const out = ["*Önceki gün iadeleri*", `${b.count} iade belgesi: ${money(b.total)} (ciroya girmez)`];
   for (const p of b.payments) out.push(`• ${p.name}: ${money(p.amount)}`);

@@ -612,8 +612,11 @@ Doldurma:
   turuncu olanlara bakın." Kasa eşlemesinin bilgi satırları (aşağıda) bandın altında mavi çıkar.
 - **Hiçbir şey kendiliğinden kaydedilmez:** personel bakıp **Raporu gönder**'e basar. Kasa farkını form kendisi
   hesaplar (AsilPOS'un `cashDiff`'i kullanılmaz); Banka POS AsilPOS'tan gelmez.
-- Kasa bandına personele yalnız Z ve geliş anı gider (`src/server/data/asilpos-day.ts`, sabit sütunlar); ödeme
-  kanalları okunmaz. Günün zayi & ikram kartı AsilPOS'un ikramını yalnız adı ve adediyle yazar (aşağıda, "İkram"). Özet
+- Kasa bandına personele yalnız Z ve geliş anı gider (`src/server/data/asilpos-day.ts`, sabit sütunlar); günün ödeme
+  kanalları okunmaz. Bilinçli istisna: mağaza kasasının önceki gün iadeleri (`iadeler`, aşağıda): personel kendi yaptığı
+  iadelerin kartını görür (sunucu bileşeni: sayı, toplam, iade yolu başına tutar, KDV, belgeler; kasanın kendi Kasa raporu
+  metni de bunları kasiyere yazar). Blok tarayıcıya gitmez: forma yalnız nakit iade (`till.iade`) gider (`formAsilposDay`;
+  Kasa raporu formu, geç rapor, Onaylar kartı), raporun eklerine belgesiz özet (`iadeOzetiOf`). Günün zayi & ikram kartı AsilPOS'un ikramını yalnız adı ve adediyle yazar (aşağıda, "İkram"). Özet
   okunamazsa bant görünmez, form her zamanki gibi elle doldurulur.
 
 #### Gönderilmiş rapor ile AsilPOS (denetim E-09)
@@ -1429,7 +1432,16 @@ kafenin her çıktısı bugünkü gibidir (`tests/iade-kafe-sabit*.test.ts`).
 - **Okuma (yumuşak):** bozuk ya da kendi içinde tutmayan blok yalnız kendisi düşer, gün reddedilmez; günlüğe alan ve
   tutmayan denklem yazılır, değer yazılmaz ("iadeler (cash: custom)"). Denklemler kuruşla (`iadeTutarsizligi`):
   Σ `payments.amount` = `total`, `cash` = nakit yolların (`zField: cash`) toplamı, belge sayısı = `count` ve Σ `docs.total`
-  = `total` (kasa listeyi 2000'de kestiyse yalnız ≤).
+  = `total`. Belge listesi sayıdan uzun olamaz; kasa listeyi kestiyse (liste sayıdan kısa: bugün 2000'de, ileride bayt
+  bütçesiyle daha erken de) belgelerin toplamı yalnız toplamı aşamaz.
+- **Okunamayan blok:** düşen blok sessiz kalmaz. `parsePosDay` nedenini döner (`iadelerOkunamadi`, "payments: custom";
+  değer yok), `storePosDay` sütuna bloğun yerine işaret yazar (`{ okunamadi: neden }`; okuyucular onu blok saymaz) ve işlem
+  geçmişine "Önceki gün iadeleri okunamadı (AsilPOS)" düşer. Otomatik raporun notu "AsilPOS'un önceki gün iadeleri
+  okunamadı: nakit iade olması gerekenden düşülmedi, kasa farkı iade kadar yanlış olabilir." der (rakamsız: kör kasada
+  personele de gider), gün sonu e-postası başında "Önceki gün iadeleri okunamadı" bölümüyle AsilPOS'un kendi olması gerekenini
+  yazar, asistanın `gun_sonu`'su durumu söyler.
+- **Boyut:** gövde 256 KB'ı aşarsa (yaklaşık 1.200 iade belgesinden sonra) gün bütünüyle 413 alır; kasa tarafında bayt
+  bütçesi (belgeler sondan kısalır, `count` kalır) KALANLAR'da açık.
 - **Saklama:** `pos_day_reports.iadeler` (jsonb, göç 0129; yalnız ekleme) ve sürüm geçmişinin gövdesi. Okuyan yer sütunu
   gövdenin şemasıyla yeniden okur (`iadelerOf`). Günün özetine (`dayHash`) yalnız varken girer.
 - **Ciroya girmez:** satış alanları (`z`, `lines`, `payments`, `vat`), Satışlar'ın satırları, Gelir-gider ve Genel bakış
@@ -1438,7 +1450,8 @@ kafenin her çıktısı bugünkü gibidir (`tests/iade-kafe-sabit*.test.ts`).
   etkisi KP-17'nin sonraki adımında.
 - **Nakit:** nakit iade (`iadeler.cash`) çekmeceden çıkmıştır ve gövdenin kasa alanlarının hiçbirinde yoktur (`z.cashIn`
   içermez). Panel onu **Gün içinde çıkan**a katar: ön doldurma (`asilposDayOf` → `till.iade`), formun kendiliğinden
-  değeri (Kasadan çıkanlar'ın toplamı + iade, `formOutsTotal`; ipucu "Kasadan çıkanlar: 2 kalem · 320 ₺ + önceki gün nakit
+  değeri (Kasadan çıkanlar'da satır varken toplamı + iade, `formOutsAuto`; satır yoksa alan boş kalır ve ön doldurma
+  harcama + teslim + iadeyle doldurur; ipucu "Kasadan çıkanlar: 2 kalem · 320 ₺ + önceki gün nakit
   iadesi 112,30 ₺", "Neye çıktı" iade için açılmaz), otomatik rapor
   (`autoValuesOf`'un `iade`'si; "Neye çıktı" notunun sonunda "Önceki gün nakit iadesi") ve gün sonu e-postasının raporsuz
   hâli ("− Önceki gün nakit iadesi"; yedek hesap da düşer). Olması gereken kasanın `z.expectedCash`'iyle tutar. Kasadan
@@ -1447,7 +1460,10 @@ kafenin her çıktısı bugünkü gibidir (`tests/iade-kafe-sabit*.test.ts`).
   başına, KDV, net ciro, belge belge no, asıl fişin günü ve Z no'su, neden, süre dışı, satırlar); gün sonu e-postasında
   ayrıntı bölümü ("İade belgeleri (AsilPOS)"). Kasa raporu metninde (WhatsApp ve e-posta) Z'den sonra kasanın metniyle
   bayt bayt aynı blok ve "Gün içinde çıkan"ın altında "Önceki gün nakit iadesi" satırı (`iadeTextLines`;
-  `tests/iade-gunler-arasi.test.ts` kasanın yazdığı metinle karşılaştırır).
+  `tests/iade-gunler-arasi.test.ts` kasanın yazdığı metinle karşılaştırır). Asistanın `gun_sonu`'su yalnız iade varken
+  kasa sayımına `oncekiGunNakitIadesi`'ni (kalemler olması gerekene toplanır) ve ayrı `oncekiGunIadeleri` özetini (sayı,
+  toplam, nakit, yollar, KDV, net ciro, ilk 10 belge) ekler. Muhasebe paketinde ayrı "Önceki gün iadeleri" sekmesi
+  ([MUHASEBE-PAKETI.md](MUHASEBE-PAKETI.md)).
 
 ## Geçiş günü
 

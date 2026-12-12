@@ -38,7 +38,7 @@ import { asilposDiffs } from "@/lib/asilpos/diffs";
 import { staffAutoNote, staffPhotoDiffs } from "@/lib/asilpos/foto";
 import { BLIND_COUNT_TEXT, countNeedsReason, countReasonError, type BlindCountLock } from "@/lib/kor-sayim";
 import { BLIND_TEXT } from "@/lib/asilpos/kor-kasa";
-import { ASILPOS_NO_COUNT_TEXT, asilposOutsCheck, asilposSummary, formOutsTotal, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
+import { ASILPOS_NO_COUNT_TEXT, asilposOutsCheck, asilposSummary, formOutsAuto, formOutsTotal, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
 import { OKC_PREFILL_ENABLED } from "@/lib/okc-z";
 import { OKC_HALVES_TEXT, okcNeedsHalves } from "@/lib/photo-read/okc";
 import type { PhotoUploadResponse } from "@/lib/photo-read/reading";
@@ -182,8 +182,9 @@ function initialValues(report: CashReportFields | null, carry: { amount: number 
     };
   }
   // Yeni rapor: gün içinde kasadan çıkan satırların toplamı ve adları kendiliğinden gelir; AsilPOS'un önceki gün nakit
-  // iadesi (KP-17a) toplama eklenir (formOutsTotal), adlara değil
-  const outsAuto = formOutsTotal(cashOutsTotal(outs), till);
+  // iadesi (KP-17a) yalnız satır varken toplama eklenir (formOutsAuto), adlara değil; satır yoksa alan boş kalır, AsilPOS'un
+  // ön doldurması harcama + teslim + iadeyle doldurur
+  const outsAuto = formOutsAuto(outs.length, cashOutsTotal(outs), till);
   return {
     zNo: "",
     receipts: "",
@@ -195,7 +196,7 @@ function initialValues(report: CashReportFields | null, carry: { amount: number 
     other: "",
     openingCash: carry ? input(carry.amount) : "",
     cashIn: "",
-    cashOut: outs.length || outsAuto > 0 ? input(outsAuto) : "",
+    cashOut: outsAuto !== null ? input(outsAuto) : "",
     cashOutNote: cashOutNoteOf(outs) ?? "",
     countedCash: "",
     handedOver: "",
@@ -662,7 +663,8 @@ export function CashForm({
   // Önceki gün nakit iadesi (KP-17a) satır değil ama çekmeceden çıktı: kendiliğinden gelen toplama eklenir
   const iadeOut = asilpos?.till.iade ?? 0;
   const outsAuto = formOutsTotal(outsTotal, asilpos?.till);
-  const auto = { cashOut: cashOuts.length || outsAuto > 0 ? input(outsAuto) : "", note: cashOutNoteOf(cashOuts) ?? "" };
+  const autoOut = formOutsAuto(cashOuts.length, outsTotal, asilpos?.till);
+  const auto = { cashOut: autoOut !== null ? input(autoOut) : "", note: cashOutNoteOf(cashOuts) ?? "" };
   const [autoSeen, setAutoSeen] = useState(auto);
   if (!report && (autoSeen.cashOut !== auto.cashOut || autoSeen.note !== auto.note)) {
     setAutoSeen(auto);
@@ -1833,7 +1835,7 @@ export function CashForm({
                     ) : null}
                     {iadeOut > 0 ? `${cashOuts.length ? " + önceki" : "Önceki"} gün nakit iadesi ${money(iadeOut)}` : null}
                   </span>
-                  {cashOutValue === null || Math.abs(cashOutValue - outsAuto) >= 0.005 ? (
+                  {cashOuts.length > 0 && (cashOutValue === null || Math.abs(cashOutValue - outsAuto) >= 0.005) ? (
                     <button
                       type="button"
                       onClick={() => setValues((v) => ({ ...v, cashOut: input(outsAuto), cashOutNote: v.cashOutNote.trim() ? v.cashOutNote : outsNote }))}

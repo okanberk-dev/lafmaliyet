@@ -9,6 +9,7 @@ import { normalizeOkc, okcReadFigures, toStaffReading, type OkcReadFigures } fro
 import { KasaOkcRaw, KasaPosRaw, KasaZRaw } from "@/lib/photo-read/schemas";
 import { asilposDiffs } from "@/lib/asilpos/diffs";
 import { isPosFotoKey } from "@/lib/asilpos/gun-fotografi";
+import { iadeOzetiOf } from "@/lib/asilpos/iadeler";
 import { blindAsilposDay } from "@/lib/asilpos/kor-kasa";
 import { asilposMovesPending, IADE_NAKIT_ETIKETI, iadeNakdi, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
 import { cashOutsOn, cashOutsShownTo, type CashOutDTO } from "@/server/data/cash-outs";
@@ -181,7 +182,8 @@ export function extrasFrom(info: CashPhotoInfo | undefined, outs: CashOutDTO[], 
   const iadeler = asilpos?.asilpos ? (asilpos.day?.iadeler ?? null) : null;
   const iade = iadeNakdi(iadeler);
   return {
-    ...(iadeler ? { iadeler } : {}),
+    // Belgesiz özet: ekler tarayıcıya da gider (ay görünümü, WhatsApp metni); belgeler ve ürün adları gitmez
+    ...(iadeler ? { iadeler: iadeOzetiOf(iadeler) } : {}),
     ...(asilpos?.asilpos ? { kasa: "AsilPOS" as const, asilposDiffs: asilpos.day ? asilposDiffs(report, asilpos.day) : null, cardExtra: asilpos.day?.cardExtra || null, offDevice: asilpos.day?.offDevice ?? null } : {}),
     // ModPOS Z'si, banka POS Z'si (yazarkasa; geçişte eski sayfanın yüklemesi de kasa-okc olur) ve eski banka fişi ayrı
     // adlarla (photosLine; docs/planlar/okc-z.md §8)

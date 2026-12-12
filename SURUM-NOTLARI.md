@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.74.0 (12 Aralık 2026)
 
-- Mağaza kasasının önceki günlerin fişinden yaptığı iadeler Kasa raporunda ayrı görünür ve nakit iade beklenen nakitten düşülür: iade belgeleri, ödeme türü ve KDV dökümü, net ciro (satış − iade) ayrı satırda; satış rakamları değişmez, Satışlar'da ayın iadesi ayrı satırda yazar.
+- Mağaza kasasının önceki günlerin fişinden yaptığı iadeler Kasa raporunda ayrı görünür ve nakit iade beklenen nakitten düşülür: iade belgeleri, ödeme türü ve KDV dökümü, net ciro (satış − iade) ayrı satırda; satış rakamları değişmez, Satışlar'da ayın iadesi ayrı satırda yazar. Asistan gün sonunda iadeyi söyler, muhasebe paketinde iadeler ayrı sekmededir; kasanın iade bilgisi okunamazsa otomatik rapor ve gün sonu e-postası bunu açıkça yazar.
 
 ## 0.70.1 (11 Aralık 2026)
 

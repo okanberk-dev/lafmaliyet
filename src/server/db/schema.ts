@@ -37,6 +37,7 @@ import type {
   PosDayPush,
   PosDayZ,
   PosDiscountLine,
+  IadelerOkunamadi,
   PosIadeler,
   PosIkram,
   PosIptal,
@@ -3447,9 +3448,10 @@ export const posDayReports = pgTable(
     /**
      * Önceki gün iadeleri (KP-17a; mağaza kasası, AsilPOS 0.54.0; src/lib/asilpos/day.ts iadelerSchema): o gün önceki iş
      * günlerinin fişinden yapılan iadeler (belge sayısı, toplam, nakit, yol başına, KDV, belgeler). Günün kendisi: alanı
-     * taşımayan gönderimde boşalır. Kafede ve iadesiz günde null (göç 0129)
+     * taşımayan gönderimde boşalır. Kafede ve iadesiz günde null (göç 0129). Kasa bloğu gönderdi ama okunamadıysa blok
+     * yerine işaret (`{ okunamadi: neden }`): nakit iade düşülmez, otomatik rapor ve e-posta bunu söyler
      */
-    iadeler: jsonb("iadeler").$type<PosIadeler>(),
+    iadeler: jsonb("iadeler").$type<PosIadeler | IadelerOkunamadi>(),
     /** Gönderen sistem: "asilpos" (L12 aşama 1'den önce yazılan satırlarda eski adı, ESKI_KASA_KAYNAGI; okuyan yok) */
     source: text("source").notNull(),
     /** Son gönderimin geldiği an (düzeltme yeniden gönderince değişir) */

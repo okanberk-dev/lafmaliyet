@@ -272,16 +272,21 @@ test("yazarkasa Z'si: WhatsApp metni (personel de gönderir) yöneticinin satır
   assert.ok(a2.includes("Yazarkasa toplam 11.540 ₺ → 11.640,50 ₺") && a2.includes("Yazarkasa fiş sayısı (fotoğrafta 149)"), a2);
 });
 
-test("AsilPOS'tan doldur: personelin okuyucusu yalnız Z, yazarkasadan geçmeyen ödeme ve geliş anı (sabit sütunlar); ödeme kanalları ve ikram okunmaz", () => {
+test("AsilPOS'tan doldur: personelin okuyucusu yalnız Z, yazarkasadan geçmeyen ödeme, önceki gün iadeleri ve geliş anı (sabit sütunlar); günün ödeme kanalları ve ikram okunmaz, iade bloğu tarayıcıya gitmez", () => {
   const loader = stripComments(read("src/server/data/asilpos-day.ts"));
   assert.match(loader, /^import "server-only";/);
   // Faz 2: yazarkasadan geçmeyen kart ve nakit (iki tutar) da gider: personelin kart karşılaştırması yöneticininkiyle aynı
   // sonucu versin (kartla bahşiş gibi, G11; tutarı metinde yalnız yöneticininki yazar)
   // Gün sonu tam: yazarkasanın belgeleri (okc) yalnız cihazda iptal edileni yazarkasadan geçmeyene eklemek için okunur.
-  // Önceki gün iadeleri (KP-17a, mağaza kasası; iadeler): nakit iade gün içinde çıkandadır ve personel Kasa raporunda
-  // iade kartını görür; blokta kişi yok (kasa göndermez: belge no, neden, ürün ve tutar)
+  // Önceki gün iadeleri (KP-17a, mağaza kasası; iadeler) bilinçli istisna (docs/ASILPOS.md › AsilPOS'tan doldur): nakit
+  // iade gün içinde çıkandadır; personel kendi yaptığı iadelerin kartını görür (sunucu bileşeni: sayı, toplam, yol başına
+  // tutar, KDV, belgeler; kasanın kendi Kasa raporu metninde de böyle). Blokta kişi yok. Gün ödeme kanalları (sütun) yine
+  // okunmaz; iade bloğu tarayıcıya gitmez (formAsilposDay: forma yalnız till.iade)
   assert.match(loader, /\.select\(\{ z: s\.posDayReports\.z, offDevice: s\.posDayReports\.offDevice, okc: s\.posDayReports\.okc, iadeler: s\.posDayReports\.iadeler, receivedAt: s\.posDayReports\.receivedAt \}\)/);
   assert.doesNotMatch(loader, /\.select\(\)|payments|ikram|posDailySales/);
+  const kasaPage = read("src/app/panel/kasa/page.tsx");
+  assert.match(kasaPage, /asilpos=\{formAsilposDay\(blind && asilposState\.day/);
+  assert.match(read("docs/ASILPOS.md"), /kanalları okunmaz\. Bilinçli istisna: mağaza kasasının önceki gün iadeleri/);
   // Forma giden yalnız formun alanları: kasa farkı (AsilPOS'un hesabı) da gitmez, form kendisi hesaplar
   const prefill = read("src/lib/asilpos/prefill.ts");
   const map = prefill.slice(prefill.indexOf("export function asilposPrefill"), prefill.indexOf("export function asilposSummary"));
@@ -321,7 +326,7 @@ test("kör kasa: personele rapor götüren yollar sayımı süzer (kart, Son 7 g
   assert.match(page, /carry=\{blind \? null : carry\}/);
   assert.match(page, /next=\{blind \? null : next\}/);
   assert.match(page, /revisions=\{blind \? \[\] : revisions\}/);
-  assert.match(page, /asilpos=\{blind && asilposState\.day \? blindAsilposDay\(asilposState\.day\) : asilposState\.day\}/);
+  assert.match(page, /asilpos=\{formAsilposDay\(blind && asilposState\.day \? blindAsilposDay\(asilposState\.day\) : asilposState\.day\)\}/);
   // WhatsApp metni kör günde sayımsız raporla ve sayımsız metinle (davranışı tests/whatsapp-kor.test.ts sınar)
   assert.match(page, /if \(blind\) \{\s*const uncounted = blindReport\(report\);[\s\S]*?\{ blind: true \}/);
   assert.match(page, /cashReportsBetween\(addDays\(today, -6\), today\)\.then\(\(r\) => blindForStaff\(r, "staff"\)\)/);

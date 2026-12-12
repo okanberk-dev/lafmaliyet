@@ -17,7 +17,8 @@ import { ALL_BRANCHES, selectedChannel, sortBranches, type BranchRow } from "@/l
 import { businessDate } from "@/lib/cash-report";
 import { dateTimeTR } from "@/lib/format";
 import { pavoView } from "@/lib/asilpos/bank-pos";
-import type { BankPos, PosDayZ, PosOkc, PosPayment } from "@/lib/asilpos/day";
+import type { BankPos, PosDayZ, PosIadeler, PosOkc, PosPayment } from "@/lib/asilpos/day";
+import { IADELER_OKUNAMADI_TEXT, iadeNetCiro, iadeNedenAdi, iadeVar } from "@/lib/asilpos/iadeler";
 import { compareDays, missingLabelOf } from "@/lib/asilpos/gun-sonu";
 import { clearedText, isUnverifiedAfterOk, ASILPOS_RESEND_HINT, asilposCardSummary, rejectionText, unverifiedText, type AsilposCardInput } from "@/lib/asilpos/status";
 import { isAsilposDay } from "@/lib/asilpos/switch";
@@ -49,6 +50,8 @@ export interface DayEndRead {
   bankPos: BankPos | null;
   okc?: Pick<PosOkc, "provider"> | null;
   auto: { reportId: number | null; missing: string[] } | null;
+  /** Önceki gün iadeleri (KP-17a, mağaza kasası): blok ya da okunamadı işareti; yalnız varken (kafede yok) */
+  iadeler?: PosIadeler | "okunamadi";
 }
 
 /** Günün AsilPOS ikramı, gerekçesiz (loadDayAsilposIkram'dan; ad paneldeki ürün adı ya da AsilPOS adı) */
@@ -238,8 +241,31 @@ function ikramSummary(z: PosDayZ, ik: DayIkramRead | null) {
   };
 }
 
+/**
+ * Önceki gün iadeleri (KP-17a, mağaza kasası; hesap sözleşmesi §5): ciroya girmez, nakdi kasadan çıktı. Belge sayısı,
+ * toplam, nakit, yol başına, KDV, net ciro (Z − iade) ve ilk belgeler (no, asıl fişin günü, neden, tutar; kişi ve ürün
+ * adı yok). Okunamadıysa durum cümlesi. İade yoksa null (yanıtta alan yok)
+ */
+function iadeSummary(z: PosDayZ, b: DayEndRead["iadeler"]) {
+  if (b === "okunamadi") return { durum: "okunamadı", not: IADELER_OKUNAMADI_TEXT };
+  if (!iadeVar(b)) return null;
+  return {
+    belgeSayisi: b.count,
+    toplam: r2(b.total),
+    nakit: r2(b.cash),
+    yollar: b.payments.map((p) => ({ ad: cleanName(p.name, 40), tur: Z_FIELD[p.zField], kanal: p.channel ? cleanName(p.channel, 30) : null, adet: p.count, tutar: r2(p.amount) })),
+    kdv: b.vat.map((v) => ({ oran: v.rate, ...(v.code ? { kod: v.code } : {}), matrah: r2(v.base), kdv: r2(v.vat) })),
+    netCiro: r2(iadeNetCiro(z.zTotal, b)),
+    belgeler: b.docs.slice(0, 10).map((d) => ({ no: cleanName(d.no, 30), asilFisGunu: d.originalDate, neden: iadeNedenAdi(d.reason), sureDisi: d.late, tutar: r2(d.total) })),
+    ...(b.count > Math.min(b.docs.length, 10) ? { kalanBelge: b.count - Math.min(b.docs.length, 10) } : {}),
+    not: "Önceki günlerin fişinden yapılan iadeler: ciroya (Z toplamına) girmez; nakit iade kasadan çıktı, olması gereken nakitten düşüldü.",
+  };
+}
+
 function dayEndRow(date: string, branch: BranchRow, end: DayEndRead, ik: DayIkramRead | null, totals: Map<string, number>) {
   const z = end.z;
+  const iade = iadeSummary(z, end.iadeler);
+  const iadeNakit = iade && "nakit" in iade && iade.nakit > 0 ? iade.nakit : null;
   const { yesterday, lastWeek } = compareDays(date);
   const cmp = (d: string) => (totals.has(d) ? { gun: d, zToplam: r2(totals.get(d)!) } : null);
   const pavo = end.bankPos ? pavoView(end.bankPos) : null;
@@ -263,6 +289,8 @@ function dayEndRow(date: string, branch: BranchRow, end: DayEndRead, ik: DayIkra
       girenNakit: r2n(z.cashIn ?? null),
       harcama: r2(z.cashOut),
       teslim: r2(z.handedOver),
+      // Önceki gün nakit iadesi (KP-17a): yalnız varken; olması gereken onu düşer (kafenin yanıtı bugünkü gibi)
+      ...(iadeNakit !== null ? { oncekiGunNakitIadesi: iadeNakit } : {}),
       olmasiGerekenNakit: r2n(z.expectedCash ?? null),
       sayilanNakit: r2n(z.countedCash),
       kasaFarki: r2n(z.cashDiff),
@@ -272,6 +300,7 @@ function dayEndRow(date: string, branch: BranchRow, end: DayEndRead, ik: DayIkra
       .filter((p) => p.amount !== 0 || p.count !== 0)
       .map((p) => ({ ad: cleanName(p.name, 40), tur: Z_FIELD[p.zField], kanal: p.channel ? cleanName(p.channel, 30) : null, adet: p.count, tutar: r2(p.amount) })),
     ikram: ikramSummary(z, ik),
+    ...(iade ? { oncekiGunIadeleri: iade } : {}),
     pavo: pavo ? { durum: pavo.state, ozet: clip(pavo.headline, 300) } : { durum: "yok", ozet: "Pavo (banka POS) sonucu bu günle gelmedi." },
     otomatikRapor: end.auto
       ? { kasaRaporu: end.auto.reportId !== null ? "AsilPOS'tan kendiliğinden yazıldı" : "elle girildi ya da yazılmadı", eksikler: end.auto.missing.map((m) => missingLabelOf(m, end.okc)) }

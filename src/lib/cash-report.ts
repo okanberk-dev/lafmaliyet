@@ -4,9 +4,8 @@ import { CASH_OUT_LINES_SHOWN, cashOutShortLine, type CashOutLine } from "./cash
 import { dayRevenue } from "./cash-revenue";
 import { money } from "./format";
 import { okcFromDevice, okcHasFigures, okcReconcile, sameVat, type OkcReconcileLine, type OkcReportFields, type OkcVatLine } from "./okc-z";
-import type { PosIadeler } from "./asilpos/day";
 import { asilposDiffsLine, type AsilposDiff } from "./asilpos/diffs";
-import { iadeTextLines } from "./asilpos/iadeler";
+import { iadeTextLines, type IadeOzeti } from "./asilpos/iadeler";
 import { staffAutoNote } from "./asilpos/foto";
 import { BLIND_TEXT, blindNote } from "./asilpos/kor-kasa";
 import { photoDiffText, type PhotoDiff } from "./photo-read/kasa";
@@ -756,9 +755,10 @@ export interface CashReportExtras {
   unreceipted?: number | null;
   /**
    * Önceki gün iadeleri (KP-17a, mağaza kasası; gövdenin `iadeler`'i): Z bölümünden sonra ayrı bölüm (iadeTextLines).
-   * Nakdi `cashOuts`'ta "Önceki gün nakit iadesi" satırıdır. Kafede yok: metin bugünkü gibi
+   * Nakdi `cashOuts`'ta "Önceki gün nakit iadesi" satırıdır. Belgesiz özet (iadeOzetiOf): ekler tarayıcıya da gider.
+   * Kafede yok: metin bugünkü gibi
    */
-  iadeler?: PosIadeler | null;
+  iadeler?: IadeOzeti | null;
 }
 
 /**

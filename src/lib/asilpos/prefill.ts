@@ -204,6 +204,29 @@ export function formOutsTotal(outsTotal: number, till: AsilposDay["till"] | null
 }
 
 /**
+ * Yeni formun "Gün içinde çıkan"ının kendiliğinden yazılan değeri: Kasadan çıkanlar'da satır varsa toplamı (önceki gün nakit
+ * iadesi eklenmiş; formOutsTotal), yoksa null: alan boş kalır, AsilPOS'un ön doldurması harcama + teslim + nakit iadeyle
+ * doldurur (asilposPrefill). İade tek başına alanı doldurmaz: dolu alanı ön doldurma doldurmaz, harcama ve teslim kaybolur,
+ * fark iadesiz günden ayrılırdı
+ */
+export function formOutsAuto(outsCount: number, outsTotal: number, till: AsilposDay["till"] | null | undefined): number | null {
+  return outsCount > 0 ? formOutsTotal(outsTotal, till) : null;
+}
+
+/**
+ * İstemciye (Kasa raporu formu, geç rapor, Onaylar kartı) giden AsilPOS günü: önceki gün iadelerinin bloğu çıkar. Formun
+ * işi yalnız `till.iade`dir; ödeme yolları, belgeler ve ürün adları tarayıcıya gitmez (personele ödeme kanalları okunmaz,
+ * docs/ASILPOS.md) ve çok iadeli günde yük şişmez. İade kartı sunucu bileşenidir (src/app/panel/kasa/iade-card.tsx).
+ * İadesiz gün (kafe) aynen döner
+ */
+export function formAsilposDay<T extends AsilposDay | null | undefined>(d: T): T {
+  if (!d || !("iadeler" in d)) return d;
+  const { iadeler: _drop, ...rest } = d;
+  void _drop;
+  return rest as T;
+}
+
+/**
  * Raporun "Gün içinde çıkan"ı kayıtlı kasadan çıkanlardan fazlaysa farkın ne kadarı AsilPOS'ta olup Kasadan çıkanlar'a
  * girilmemiş teslim (E-35): o kısım fişsiz çıkış sayılmaz (geç rapor ve düzeltme kartı), kalanı (`rest`) yine
  * fişsizdir. Panelde "Teslim" satırı olarak girilmiş kısım (`teslimTotal`) AsilPOS'un tesliminden düşülür: teslimin

@@ -542,8 +542,18 @@ const iadelerObject = z.object({
 export type PosIadeler = z.output<typeof iadelerObject>;
 
 /**
- * Bloğun tutarsızlığı (kuruşla): ilk tutmayan denklemin adı; tutuyorsa null. `docs` belge sayısına eşit olmalı; kasa
- * listeyi IADE_DOCS_MAX'te kestiyse (sayı listeden büyük) belgelerin toplamı yalnız toplamı aşamaz
+ * Saklı `iadeler` sütununda bloğun yerine duran işaret: kasa bloğu gönderdi ama panel okuyamadı (bozuk ya da tutarsız;
+ * parsePosDay `iadelerOkunamadi`). `okunamadi` nedenidir ("payments: custom"; değer yok). Okuyucular onu blok saymaz
+ * (iadelerOf null döner): nakit iade düşülmez, otomatik rapor ve gün sonu e-postası bunu açıkça söyler
+ */
+export interface IadelerOkunamadi {
+  okunamadi: string;
+}
+
+/**
+ * Bloğun tutarsızlığı (kuruşla): ilk tutmayan denklemin adı; tutuyorsa null. Belge listesi belge sayısından uzun olamaz;
+ * listede belge sayısı kadar belge varsa belgelerin toplamı toplama eşit olmalı. Kasa listeyi kestiyse (liste sayıdan
+ * kısa: bugün IADE_DOCS_MAX'te, ileride bayt bütçesiyle daha erken de kesebilir) belgelerin toplamı yalnız toplamı aşamaz
  */
 export function iadeTutarsizligi(b: PosIadeler): string | null {
   const k = (xs: readonly number[]) => xs.reduce((a, v) => a + toKurus(v), 0);
@@ -551,8 +561,8 @@ export function iadeTutarsizligi(b: PosIadeler): string | null {
   if (k(b.payments.map((p) => p.amount)) !== total) return "payments";
   if (k(b.payments.filter((p) => p.zField === "cash").map((p) => p.amount)) !== toKurus(b.cash)) return "cash";
   const docs = k(b.docs.map((d) => d.total));
-  const cut = b.count > b.docs.length && b.docs.length === IADE_DOCS_MAX;
-  if (!cut && b.docs.length !== b.count) return "count";
+  if (b.docs.length > b.count) return "count";
+  const cut = b.docs.length < b.count;
   if (cut ? docs > total : docs !== total) return "docs";
   return null;
 }
@@ -683,7 +693,12 @@ function realDate(v: string): boolean {
   return isCalendarDate(v) && Number(v.slice(0, 4)) >= 2020;
 }
 
-export type PosDayParse = { ok: true; data: PosDayPush } | { ok: false; field: string };
+/**
+ * Okuma sonucu. `iadelerOkunamadi`: gövde `iadeler` taşıyordu ama blok bozuk ya da tutarsız olduğu için düştü (nedeni:
+ * "payments: custom"; değer yok). Gün yine yazılır; panel bunu saklar ki otomatik rapor, gün sonu e-postası ve işlem
+ * geçmişi nakit iadenin düşülmediğini söylesin (storePosDay). Kafede ve geçerli blokta yok
+ */
+export type PosDayParse = { ok: true; data: PosDayPush; iadelerOkunamadi?: string } | { ok: false; field: string };
 
 /**
  * Gövdeyi okur: katı JSON, şema, ileri tarih (bugünün iş gününden sonrası; AsilPOS'un saati kaymış) ve aynı POS adının
@@ -712,6 +727,8 @@ export function parsePosDay(body: string, now: Date = new Date()): PosDayParse {
   // Okunamayan Faz 2 ve Faz 3 alanları: gün yazılır, alan yazılmaz; günlükte görünür (AsilPOS'un sürümü ile panelin şeması ayrıştı)
   const dropped = droppedSoftFields(json, r.data);
   if (dropped.length) console.warn("[asilpos] okunamayan alanlar yazılmadı:", r.data.date, dropped.map((k) => softDropReason(json, k)).join(", "));
+  // Önceki gün iadeleri düştüyse nedeni (alan yolu ve kod; değer yok) sonuçla gider: saklanır, sessiz kalmaz
+  const iadelerOkunamadi = dropped.includes("iadeler") ? softDropReason(json, "iadeler").replace(/^iadeler \((.*)\)$/, "$1") : undefined;
   // Tanınmayan yazarkasa sağlayıcısı günü ve `okc`'yi düşürmez, `diger` sayılır; sessiz kalmaz (değer değil, alan adı ve neden)
   if (r.data.okc?.provider === "diger") console.warn("[asilpos] okc.provider tanınmıyor, diger sayıldı (ham ad providerRaw'da saklandı):", r.data.date);
   const seen = new Set<string>();
@@ -719,7 +736,7 @@ export function parsePosDay(body: string, now: Date = new Date()): PosDayParse {
     if (seen.has(l.posName)) return { ok: false, field: `lines.${i}.posName` };
     seen.add(l.posName);
   }
-  return { ok: true, data: r.data };
+  return iadelerOkunamadi === undefined ? { ok: true, data: r.data } : { ok: true, data: r.data, iadelerOkunamadi };
 }
 
 const TOP_SOFT = ["revision", "correction", "offDevice", "refunds", "iptal", "cashMoves", "companyCardExpenses", "okc", "collections", "shiftCounts", "discountLines", "workedStaffRefs", "bankPosPending", "iadeler"] as const;

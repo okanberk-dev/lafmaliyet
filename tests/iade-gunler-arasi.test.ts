@@ -178,7 +178,7 @@ test("iadeler: bozuk blok yalnız kendisi düşer, gün kabul edilir (nedeni gü
   }
 });
 
-test("iadeler: kendi içinde tutmayan blok (Σ yol ≠ toplam, nakit ≠ nakit yollar, Σ belge ≠ toplam, sayı ≠ belge) düşer", () => {
+test("iadeler: kendi içinde tutmayan blok (Σ yol ≠ toplam, nakit ≠ nakit yollar, Σ belge ≠ toplam, liste sayıdan uzun) düşer", () => {
   const tutarsizlar: [string, string, string][] = [
     ["payments", "Σ yol ≠ toplam", withIadeler((b) => ({ ...b, total: 251 }))],
     ["cash", "nakit ≠ nakit yolların toplamı", withIadeler((b) => ({ ...b, cash: 100 }))],
@@ -187,7 +187,7 @@ test("iadeler: kendi içinde tutmayan blok (Σ yol ≠ toplam, nakit ≠ nakit y
       "Σ belge ≠ toplam",
       withIadeler((b) => ({ ...b, docs: (b.docs as Record<string, unknown>[]).map((x, i) => (i === 0 ? { ...x, total: 79.99 } : x)) })),
     ],
-    ["count", "sayı ≠ belge sayısı", withIadeler((b) => ({ ...b, count: 4 }))],
+    ["count", "belge listesi sayıdan uzun", withIadeler((b) => ({ ...b, count: 2 }))],
   ];
   for (const [neden, ad, body] of tutarsizlar) {
     const { day, warns } = okuUyariyla(body);
@@ -210,14 +210,16 @@ test("iadeler: kendi içinde tutmayan blok (Σ yol ≠ toplam, nakit ≠ nakit y
   assert.equal(iadeTutarsizligi(kesirli), null);
 });
 
-test("iadeler: belge listesi kasada kesildiyse (2000) belgelerin toplamı yalnız toplamı aşamaz", () => {
+test("iadeler: belge listesi kasada kesildiyse (2000; liste sayıdan kısa) belgelerin toplamı yalnız toplamı aşamaz", () => {
   const b = oku(GOVDE).iadeler!;
   const doc = { ...b.docs[0], total: 0.1, lines: [] };
   const docs = Array.from({ length: IADE_DOCS_MAX }, (_, i) => ({ ...doc, no: `R-${String(i + 1).padStart(6, "0")}` }));
   const kesik: PosIadeler = { ...b, count: IADE_DOCS_MAX + 5, total: 250, cash: 112.3, docs };
   assert.equal(iadeTutarsizligi(kesik), null);
   assert.equal(iadeTutarsizligi({ ...kesik, total: 150, payments: [{ ...b.payments[0], amount: 150 }], cash: 150 }), "docs");
-  assert.equal(iadeTutarsizligi({ ...kesik, docs: docs.slice(1) }), "count");
+  // Kasa listeyi daha erken de kesebilir (bayt bütçesi): sayıdan kısa liste yine geçer; sayıdan uzun liste tutmaz
+  assert.equal(iadeTutarsizligi({ ...kesik, docs: docs.slice(1) }), null);
+  assert.equal(iadeTutarsizligi({ ...kesik, count: IADE_DOCS_MAX - 1 }), "count");
   // Şemadan geçer (belge sayısı sınırında)
   const body = withIadeler(() => kesik);
   assert.equal(oku(body).iadeler?.docs.length, IADE_DOCS_MAX);
@@ -259,9 +261,10 @@ test("beklenen nakit: formun Gün içinde çıkan'ı Kasadan çıkanlar + nakit 
   assert.equal(formOutsTotal(320, { spent: 120, handed: 200 }), 320);
   assert.equal(formOutsTotal(320, null), 320);
   assert.equal(formOutsTotal(0, undefined), 0);
-  // Form kendiliğinden değeri bu yardımcıyla yazar (ilk değer, sayfa yenilenince izleme ve "Yaz")
+  // Form kendiliğinden değeri bu yardımcıyla yazar (ilk değer ve sayfa yenilenince izleme satır varken formOutsAuto'dan,
+  // "Yaz" bundan; Kasadan çıkanlar boşken: tests/iade-inceleme.test.ts)
   const form = readFileSync(join(process.cwd(), "src/app/panel/kasa/cash-form.tsx"), "utf8");
-  assert.match(form, /const outsAuto = formOutsTotal\(cashOutsTotal\(outs\), till\);/);
+  assert.match(form, /const outsAuto = formOutsAuto\(outs\.length, cashOutsTotal\(outs\), till\);/);
   assert.match(form, /const outsAuto = formOutsTotal\(outsTotal, asilpos\?\.till\);/);
   assert.match(form, /cashOut: input\(outsAuto\)/);
   // "Neye çıktı" iade için açılmaz: görünürlük iadesiz tutarla

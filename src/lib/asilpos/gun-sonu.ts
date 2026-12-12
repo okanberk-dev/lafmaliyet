@@ -11,7 +11,7 @@ import { KASA_BANKA_GUN_SONU } from "./kasa-yollari";
 import { isBekoOkc, type BankPos, type OkcProvider, type PosDayZ, type PosIadeler, type PosIkram, type PosOffDevice, type PosOkc, type PosPayment } from "./day";
 import { asilposPhotoDone, asilposPhotoNeed, photoCheckText, photoSourceText, photoUnsureText, type AsilposPhotoCheck, type AsilposPhotoNeed, type AsilposPhotoReport } from "./foto";
 import type { AsilposDayDetail } from "./gun-ayrinti";
-import { IADE_OZET_BASLIGI } from "./iadeler";
+import { IADE_OZET_BASLIGI, IADELER_OKUNAMADI_BASLIGI, IADELER_OKUNAMADI_TEXT, iadelerOkunamadiRows } from "./iadeler";
 import { IADE_NAKIT_ETIKETI, iadeNakdi } from "./prefill";
 import { kurus } from "../money";
 
@@ -226,11 +226,13 @@ export function autoMissing(
  * cihaz boşluklarının tam metni. Personelden bir şey istemez ("panelden ekleyin" yok): cihazın rakamı AsilPOS'ta alınır,
  * fotoğraf ayrı (asilpos_day_ends.missing)
  */
-export function autoNote(o: { gaps: readonly string[]; carry: string | null; opening?: string | null; closeNote?: string | null }): string {
+export function autoNote(o: { gaps: readonly string[]; carry: string | null; opening?: string | null; closeNote?: string | null; iadeOkunamadi?: boolean }): string {
   const parts = ["AsilPOS gün sonundan otomatik yazıldı."];
   if (o.carry) parts.push(o.carry);
   if (o.opening) parts.push(o.opening);
   if (o.closeNote) parts.push(`Kapanış notu (AsilPOS): ${o.closeNote}.`);
+  // Mağaza kasasının önceki gün iadeleri gönderildi ama okunamadı (KP-17a): fark iade kadar yanlış olabilir, sessiz kalmaz
+  if (o.iadeOkunamadi) parts.push(IADELER_OKUNAMADI_TEXT);
   if (o.gaps.length) parts.push(`Eksik: ${o.gaps.join(" · ")}.`);
   return parts.join(" ");
 }
@@ -241,9 +243,18 @@ export function autoNote(o: { gaps: readonly string[]; carry: string | null; ope
  * teslim edilen 0. Sayım yoksa `countedCash` null (rapor yazılmaz). `prevCarry`: önceki raporun devri (açılış farkı
  * nota yazılır, AsilPOS'taki açılış kalır). `iade`: mağaza kasasının önceki gün nakit iadesi (KP-17a; iadeNakdi, kafede
  * 0): çekmeceden çıktı, gün içinde çıkana katılır (olması gereken kasanınkiyle tutar); "Neye çıktı" notunu sunucu o satırla
- * kurar (`outs.note`; kasanın metni gibi "…, Önceki gün nakit iadesi"). Kasadan çıkanlar'a satır olmaz
+ * kurar (`outs.note`; kasanın metni gibi "…, Önceki gün nakit iadesi"). Kasadan çıkanlar'a satır olmaz. `iadeOkunamadi`:
+ * kasa bloğu gönderdi ama okunamadı (saklı işaret, IadelerOkunamadi): nakit iade düşülemedi, not bunu söyler
  */
-export function autoValuesOf(date: string, z: PosDayZ, outs: DayOuts, prevCarry: { date: string; amount: number } | null, device: AutoDevice = {}, iade = 0): AutoValues {
+export function autoValuesOf(
+  date: string,
+  z: PosDayZ,
+  outs: DayOuts,
+  prevCarry: { date: string; amount: number } | null,
+  device: AutoDevice = {},
+  iade = 0,
+  iadeOkunamadi = false,
+): AutoValues {
   const check = carryCheck(date, z.openingCash, prevCarry);
   const carry =
     check && openingNeedsNote({ check, openingCash: z.openingCash, prevOpening: null, note: null })
@@ -269,7 +280,7 @@ export function autoValuesOf(date: string, z: PosDayZ, outs: DayOuts, prevCarry:
     countedCash: z.countedCash,
     handedOver: 0,
     // Sayım yoksa rapor yazılmaz (sayılan nakdin boşluğu e-postada): not yalnız cihazların boşluklarını söyler
-    note: autoNote({ gaps: autoGaps(z, device).filter((g) => g.key !== "countedCash").map((g) => g.text), carry, opening, closeNote: z.closeNote ?? null }),
+    note: autoNote({ gaps: autoGaps(z, device).filter((g) => g.key !== "countedCash").map((g) => g.text), carry, opening, closeNote: z.closeNote ?? null, ...(iadeOkunamadi ? { iadeOkunamadi } : {}) }),
     bankPos: bankPosAuto(device.bankPos).value,
     ...okcAuto(device.okc),
   };
@@ -496,6 +507,11 @@ export interface DayEndMail {
    * olması gereken nakit iadeyi düşer. Kafede yok
    */
   iadeler?: PosIadeler | null;
+  /**
+   * Kasa önceki gün iadelerini gönderdi ama panel okuyamadı (saklı işaret; IadelerOkunamadi): nakit iade düşülmedi.
+   * E-postanın başında ayrı bölüm, AsilPOS'un kendi olması gerekeniyle. Kafede yok
+   */
+  iadelerOkunamadi?: boolean;
   /**
    * Kayıtlı raporu gönderenin adı (submittedByName): bölümler okunamadığında yedek başlıkta. Verilmezse elle girilen
    * raporda "personel", otomatik raporda AsilPOS
@@ -748,6 +764,8 @@ export function dayEndSections(m: DayEndMail): { title: string; rows: [string, s
     ["İkram edilen", m.ikram.length ? `${ikramQty} adet · menü değeri ${money(ikramValue)}` : "yok"],
   ];
   return [
+    // Önceki gün iadeleri gönderildi ama okunamadı (KP-17a): fark iade kadar yanlış olabilir; AsilPOS'un olması gerekeni
+    ...(m.iadelerOkunamadi ? [{ title: IADELER_OKUNAMADI_BASLIGI, rows: iadelerOkunamadiRows(z.expectedCash) }] : []),
     // Rapor AsilPOS'tan farklı yazıldıysa AsilPOS'un kendi satış, Z no ve açılış rakamı (WhatsApp bölümünde aynısı yok)
     ...(own.length ? [{ title: OWN_TITLE, rows: own }] : []),
     // Raporun kasa rakamı WhatsApp satırında görünmüyorsa (1 ₺'nin altındaki fark "Kasa tutuyor" yazılır): kuruşuyla

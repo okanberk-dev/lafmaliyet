@@ -109,12 +109,19 @@ describe("önceki gün iadeleri: veritabanında kabul, saklama, kasa ve Satışl
     assert.equal(tuzla.data.iadeler, undefined);
     assert.ok(warns.some((w) => w.includes("iadeler (payments: custom)")), warns.join(" | "));
     const r1 = await storePosDay(db, marina.data, NOW, "marina");
-    const r2 = await storePosDay(db, tuzla.data, NOW, "tuzla");
+    assert.equal(tuzla.iadelerOkunamadi, "payments: custom");
+    // Uç gibi (receivePosDay): okunamayan bloğun nedeni saklanır
+    const r2 = await storePosDay(db, tuzla.data, NOW, "tuzla", { iadelerOkunamadi: tuzla.iadelerOkunamadi });
     for (const r of [r1, r2]) assert.equal((r as { ok?: boolean }).ok ?? true, true, JSON.stringify(r));
     const rows = await db.select({ branchId: s.posDayReports.branchId, iadeler: s.posDayReports.iadeler, z: s.posDayReports.z }).from(s.posDayReports).where(eq(s.posDayReports.date, DAY));
     const of = (id: string) => rows.find((x) => x.branchId === id)!;
     assert.deepEqual(of("marina").iadeler, marina.data.iadeler);
-    assert.equal(of("tuzla").iadeler, null);
+    // Okunamayan blok: bloğun yerine işaret (okuyucular blok saymaz), işlem geçmişinde kayıt (neden; tutar yok)
+    assert.deepEqual(of("tuzla").iadeler, { okunamadi: "payments: custom" });
+    const logs = await db.select({ action: s.activityLog.action, detail: s.activityLog.detail, branchId: s.activityLog.branchId }).from(s.activityLog).where(eq(s.activityLog.action, "Önceki gün iadeleri okunamadı (AsilPOS)"));
+    assert.equal(logs.length, 1);
+    assert.equal(logs[0].branchId, "tuzla");
+    assert.match(logs[0].detail ?? "", /blok tutmadı \(neden: payments: custom\), gün yazıldı; nakit iade olması gerekenden düşülmedi/);
     // Ciro alanları iadeden etkilenmez
     assert.equal((of("marina").z as { zTotal: number }).zTotal, 3544);
     const [rev] = await db.select({ body: s.posDayRevisions.body }).from(s.posDayRevisions).where(and(eq(s.posDayRevisions.date, DAY), eq(s.posDayRevisions.branchId, "marina")));
@@ -193,6 +200,42 @@ describe("önceki gün iadeleri: veritabanında kabul, saklama, kasa ve Satışl
     assert.ok(t.includes("= Olması gereken: 1.587,70 ₺"), t);
     assert.ok(t.includes("İade belgeleri (AsilPOS)"), t);
     assert.ok(mails[0].subject.includes("tutuyor"), mails[0].subject);
+  });
+
+  test("okunamayan blok: otomatik raporun notu ve gün sonu e-postası söyler (AsilPOS'un olması gerekeni)", async () => {
+    const gun = await import("../src/server/asilpos/gun-sonu");
+    const { IADELER_OKUNAMADI_BASLIGI, IADELER_OKUNAMADI_TEXT } = await import("../src/lib/asilpos/iadeler");
+    const bas = sent.length;
+    await gun.runAsilposDayEnd(db, DAY, "tuzla", NOW, { noPavoWait: true });
+    const [rep] = await db.select().from(s.cashReports).where(and(eq(s.cashReports.date, DAY), eq(s.cashReports.branchId, "tuzla")));
+    assert.ok(rep, "rapor yazıldı");
+    // Nakit iade düşülemedi (rakamlar iadesiz gün gibi); not bunu söyler
+    assert.equal(rep.cashOut, 320);
+    assert.ok(rep.note?.includes(IADELER_OKUNAMADI_TEXT), rep.note ?? "");
+    const mails = sent.slice(bas);
+    assert.equal(mails.length, 1);
+    const t = sp(mails[0].text);
+    assert.ok(t.includes(IADELER_OKUNAMADI_BASLIGI), t);
+    assert.ok(t.includes("AsilPOS'ta olması gereken") && t.includes("1.587,70 ₺"), t);
+    assert.ok(mails[0].html.includes(IADELER_OKUNAMADI_BASLIGI), "e-postanın HTML'i de");
+    // Asistanın okuyucusu: Marina'da blok, Tuzla'da okunamadı işareti
+    const { loadAsilposDayEnd } = await import("../src/server/data/asilpos-day-end");
+    const marina = await loadAsilposDayEnd(DAY, "marina", db);
+    assert.equal(typeof marina?.iadeler === "object" ? marina.iadeler.count : null, 3);
+    assert.equal((await loadAsilposDayEnd(DAY, "tuzla", db))?.iadeler, "okunamadi");
+  });
+
+  test("muhasebe paketi: ayın önceki gün iadeleri ayrı (yalnız okunan blok), kasa satırları aynı", async () => {
+    const { loadPackageData, packageFile } = await import("../src/server/muhasebe/paket");
+    const d = await loadPackageData("2026-10", NOW);
+    assert.deepEqual(d.iadeler?.map((r) => ({ ...r, vatText: sp(r.vatText) })), [
+      { date: DAY, branch: "Marina", count: 3, total: 250, cash: 112.3, vat: 33.16, vatText: "KDV %10: matrah 102,09 ₺ · KDV 10,21 ₺; KDV %20: matrah 114,75 ₺ · KDV 22,95 ₺" },
+    ]);
+    const { data } = await packageFile("2026-10", NOW);
+    assert.equal(data.iadeler?.length, 1);
+    // İadesiz ay: alan yok
+    const kasim = await loadPackageData("2026-11", NOW);
+    assert.equal("iadeler" in kasim, false);
   });
 
   test("Satışlar: ayın iadesi ayrı (yalnız Marina), satış satırları değişmez", async () => {

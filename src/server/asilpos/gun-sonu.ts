@@ -9,7 +9,7 @@ import { bankPosHash, renderPavoMail } from "@/lib/asilpos/bank-pos";
 import { bankPosSchema, posDaySchema, posZSchema, type BankPos, type PosIadeler, type PosIkram, type PosOffDevice, type PosOkc, type PosPayment } from "@/lib/asilpos/day";
 import { asilposPhotoNeed, type AsilposPhotoCheck } from "@/lib/asilpos/foto";
 import { asilposDayDetail, type AsilposDayDetail } from "@/lib/asilpos/gun-ayrinti";
-import { iadelerOf } from "@/lib/asilpos/iadeler";
+import { iadelerOf, iadelerOkunamadiOf } from "@/lib/asilpos/iadeler";
 import { IADE_NAKIT_ETIKETI, iadeNakdi } from "@/lib/asilpos/prefill";
 import {
   AUTO_FIELDS,
@@ -130,6 +130,8 @@ interface StoredDay {
   offDevice: PosOffDevice | null;
   /** Önceki gün iadeleri (KP-17a, mağaza kasası); kafede ve iadesiz günde null */
   iadeler: PosIadeler | null;
+  /** Kasa önceki gün iadelerini gönderdi ama okunamadı (saklı işaret; IadelerOkunamadi): nakit iade düşülemedi */
+  iadelerOkunamadi: boolean;
   hash: string;
   /** Son gönderimin geldiği an */
   receivedAt: Date;
@@ -193,6 +195,7 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
     okc,
     offDevice,
     iadeler,
+    iadelerOkunamadi: iadelerOkunamadiOf(row.iadeler) !== null,
     hash: dayHash({ z: row.z, payments: row.payments, ikram: row.ikram, iadeler: row.iadeler }),
     receivedAt: row.receivedAt,
   };
@@ -287,7 +290,7 @@ export async function writeAutoReport(db: DB, date: string, branchId: string, no
     // Önceki gün nakit iadesi (KP-17a): gün içinde çıkanın satırı, "Neye çıktı" notunun sonunda (kasanın metni gibi)
     const iade = iadeNakdi(day.iadeler);
     const noteLines = iade > 0 ? [...lines, { kind: "harcama" as const, amount: iade, store: null, description: IADE_NAKIT_ETIKETI }] : lines;
-    const next = autoValuesOf(date, day.z, { count: lines.length, total: cashOutsTotal(lines), note: cashOutNoteOf(noteLines) }, carry, device, iade);
+    const next = autoValuesOf(date, day.z, { count: lines.length, total: cashOutsTotal(lines), note: cashOutNoteOf(noteLines) }, carry, device, iade, day.iadelerOkunamadi);
     // Eksikler: cihaz boşlukları ve (otomatik rapor varken) gün sonu fotoğrafı; rapor yokken fotoğraf beklemede sayılır
     const missingFor = (attached: number | null, check: typeof state.photoCheck = null) =>
       attached === null ? autoMissing(day.z, device) : autoMissing(day.z, device, { attached, check });
@@ -705,6 +708,7 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
       photo,
       detail: day.detail,
       ...(day.iadeler ? { iadeler: day.iadeler } : {}),
+      ...(day.iadelerOkunamadi ? { iadelerOkunamadi: true } : {}),
       sections,
       by: rep[0]?.submittedByName ?? null,
     });
