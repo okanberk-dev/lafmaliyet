@@ -3,8 +3,8 @@
 // kayıt      src/app/panel altındaki her sayfa ve menüdeki, alt menüdeki, paletteki, sekmelerdeki her hedef sınıf kaydında.
 //            Yeni sayfa sınıfsız eklenirse bu test düşer.
 // tarama     "parasiz" ekranın sayfası ve KULLANDIĞI yerel kod (simge düzeyinde içe aktarma ağacı; tests/helpers/para-agaci.ts)
-//            tl ailesine ulaşmaz, "₺" / " TL" yazmaz. "hazir" listesi bugün boş; listedeki her ekranın ağacı tl ailesini
-//            içe aktarmaz (P5 biçimleyiciyi getirince kural kendiliğinden devreye girer).
+//            tl ailesine ulaşmaz, "₺" / " TL" yazmaz. "hazir" listesinde bugün yalnız mağazanın Ürünler ve Ürün bul
+//            ekranları var (KP-23); listedeki her ekranın ağacı tl ailesini içe aktarmaz.
 // kapı       Her "para" ekranının sayfası sunucuda kapılı (EkranKapisi ya da tipKapisi); tutar yazan eylemler
 //            paraAcikOlmali / ekranAcikOlmali ile reddeder.
 // menü       Para birimi Türk lirası olmayan şube seçiliyken ağaç, palet, alt menü ve sekmeler para ekranı göstermez; hiç
