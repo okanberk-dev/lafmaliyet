@@ -1,0 +1,17 @@
+{
+ "ayni": [],
+ "farkli": [
+  {
+   "field": "cashOut",
+   "label": "Gün içinde çıkan",
+   "saved": 850,
+   "asilpos": 800
+  },
+  {
+   "field": "countedCash",
+   "label": "Sayılan nakit",
+   "saved": 1269.5,
+   "asilpos": 1279.5
+  }
+ ]
+}

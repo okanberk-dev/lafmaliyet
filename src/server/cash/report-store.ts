@@ -23,7 +23,8 @@ import { CASH_REQUEST_TEXT, cashDaySubject } from "@/lib/cash-requests";
 import type { Role } from "@/lib/constants";
 import { money } from "@/lib/format";
 import { ASILPOS_STAFF_WRITE_TEXT } from "@/lib/asilpos/foto";
-import { unreceiptedCashOut } from "@/lib/asilpos/prefill";
+import { iadelerOf } from "@/lib/asilpos/iadeler";
+import { iadeNakdi, unreceiptedCashOut } from "@/lib/asilpos/prefill";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { normalizeVat, OKC_KNOWN_RATES, okcCumulativeToStore, okcFormError, type OkcVatInput, type OkcVatLine } from "@/lib/okc-z";
 import { DELETED_REPORT_DAYS, linkedUntil, MAX_OKC_PHOTOS, MAX_REPORT_PHOTOS, OKC_PHOTOS_TEXT } from "@/lib/photo-rules";
@@ -232,7 +233,14 @@ export async function assertStaffOutNote(
     .from(s.cashOuts)
     .where(and(eq(s.cashOuts.date, date), eq(s.cashOuts.branchId, branchId)));
   const lines = rows.map((o) => ({ ...o, kind: o.kind as CashOutKind }));
-  const { unreceipted } = unreceiptedCashOut(data.cashOut, lines, null);
+  // Mağaza kasasının önceki gün nakit iadesi (KP-17a) gün içinde çıkandadır, Kasadan çıkanlar'da değil: fişsiz sayılmaz
+  const [pos] = await tx
+    .select({ iadeler: s.posDayReports.iadeler })
+    .from(s.posDayReports)
+    .where(and(eq(s.posDayReports.date, date), eq(s.posDayReports.branchId, branchId)))
+    .limit(1);
+  const iade = iadeNakdi(iadelerOf(pos?.iadeler));
+  const { unreceipted } = unreceiptedCashOut(data.cashOut, lines, iade > 0 ? { spent: 0, handed: 0, iade } : null);
   if (cashOutNoteMissing({ unreceipted, note: data.cashOutNote, outsNote: cashOutNoteOf(lines) })) throw new UserError(CASH_OUT_NOTE_REQUIRED);
 }
 

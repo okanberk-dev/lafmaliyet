@@ -1,0 +1,80 @@
+{
+ "bos": {
+  "v": {
+   "zNo": "11",
+   "okcZNo": "11",
+   "receipts": 26,
+   "zTotal": 6285,
+   "cash": 1255,
+   "card": 5030,
+   "mealCard": 0,
+   "online": 0,
+   "other": 0,
+   "offRevenue": 1065,
+   "discounts": 90,
+   "openingCash": 1120,
+   "cashIn": 0,
+   "cashOut": 800,
+   "cashOutNote": null,
+   "countedCash": 1279.5,
+   "handedOver": 0,
+   "note": "AsilPOS gün sonundan otomatik yazıldı.",
+   "bankPos": 4160,
+   "okcReceipts": 22,
+   "okcTotal": 5215,
+   "okcCash": 1055,
+   "okcCard": 4160,
+   "okcMealCard": 0,
+   "okcOther": 0,
+   "okcVat": [
+    {
+     "rate": 10,
+     "total": 5215,
+     "vat": 474.09
+    }
+   ],
+   "okcVatTotal": 474.09
+  },
+  "beklenen": 1575,
+  "fark": -295.5
+ },
+ "satirli": {
+  "v": {
+   "zNo": "11",
+   "okcZNo": "11",
+   "receipts": 26,
+   "zTotal": 6285,
+   "cash": 1255,
+   "card": 5030,
+   "mealCard": 0,
+   "online": 0,
+   "other": 0,
+   "offRevenue": 1065,
+   "discounts": 90,
+   "openingCash": 1120,
+   "cashIn": 0,
+   "cashOut": 120,
+   "cashOutNote": "Bim, teslim (Ali)",
+   "countedCash": 1279.5,
+   "handedOver": 0,
+   "note": "AsilPOS gün sonundan otomatik yazıldı. Açılış önceki raporun devrinden 280 ₺ az; AsilPOS'taki açılış yazıldı.",
+   "bankPos": 4160,
+   "okcReceipts": 22,
+   "okcTotal": 5215,
+   "okcCash": 1055,
+   "okcCard": 4160,
+   "okcMealCard": 0,
+   "okcOther": 0,
+   "okcVat": [
+    {
+     "rate": 10,
+     "total": 5215,
+     "vat": 474.09
+    }
+   ],
+   "okcVatTotal": 474.09
+  },
+  "beklenen": 2255,
+  "fark": -975.5
+ }
+}

@@ -1,0 +1,45 @@
+*L'Affogato · Gün sonu kasa raporu KR-20261026 · Marina*
+26 Ekim Pazartesi · AsilPOS (otomatik)
+Z no: 1 · 10 fiş
+
+*AsilPOS gün sonu (Z)*
+Toplam satış: 3.544 ₺
+• Nakit: 465 ₺
+• Kredi / banka kartı: 1.789 ₺
+• Yemek kartı: 290 ₺
+• Diğer: 1.000 ₺
+• İndirim: 36 ₺
+• Ödenmez / ikram (ciro dışı): 630 ₺
+
+*Önceki gün iadeleri*
+3 iade belgesi: 250 ₺ (ciroya girmez)
+• Nakit: 112,30 ₺
+• Kredi kartı: 137,70 ₺
+• KDV %10: matrah 102,09 ₺ · KDV 10,21 ₺
+• KDV %20: matrah 114,75 ₺ · KDV 22,95 ₺
+Net ciro (satış − iade): 3.294 ₺
+
+*Kasa (nakit)*
+Açılış (devir): 1.500 ₺
++ Nakit satış: 465 ₺
++ Gün içinde giren: 55 ₺
+− Gün içinde çıkan: 432,30 ₺ (Buz, teslim (Patron), Önceki gün nakit iadesi)
+  · Buz 120 ₺
+  · Teslim (Patron) 200 ₺
+  · Önceki gün nakit iadesi 112,30 ₺
+= Olması gereken: 1.587,70 ₺
+Sayılan: 1.587,70 ₺
+✅ *Kasa tutuyor*
+Ertesi güne devir: 1.587,70 ₺
+
+*Yazarkasa Z raporu*
+Z no: 1
+• Nakit: 0 ₺
+• Kredi kartı: 280 ₺
+✅ Kart AsilPOS ile aynı (bahşiş / cari tahsilatı ve yazarkasadan geçmeyen kart düşüldü)
+
+*Zayi & ikram*
+İkram: 1× ESPRESSO MEDIUM, 1× EXTRA SHOT, 1× TÜRK KAHVESİ MEDIUM, 1× BROWNİE
+Zayi: 1× SU, 1× COOL LİME MEDIUM
+
+Not: Açılış AsilPOS'ta beklenenden 100 ₺ fazla (beklenen 1.400 ₺); neden: Sabah bozuk para eklendi. Kapanış notu (AsilPOS): Geç kapanış.

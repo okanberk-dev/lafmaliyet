@@ -6,9 +6,11 @@ import { businessDate, changesText, computeCash, revisionChanges, revisionDataOf
 import { cashDaySubject } from "@/lib/cash-requests";
 import { cashOutNoteOf, cashOutsTotal, type CashOutKind } from "@/lib/cash-outs";
 import { bankPosHash, renderPavoMail } from "@/lib/asilpos/bank-pos";
-import { bankPosSchema, posDaySchema, posZSchema, type BankPos, type PosIkram, type PosOffDevice, type PosOkc, type PosPayment } from "@/lib/asilpos/day";
+import { bankPosSchema, posDaySchema, posZSchema, type BankPos, type PosIadeler, type PosIkram, type PosOffDevice, type PosOkc, type PosPayment } from "@/lib/asilpos/day";
 import { asilposPhotoNeed, type AsilposPhotoCheck } from "@/lib/asilpos/foto";
 import { asilposDayDetail, type AsilposDayDetail } from "@/lib/asilpos/gun-ayrinti";
+import { iadelerOf, iadelerOkunamadiOf } from "@/lib/asilpos/iadeler";
+import { IADE_NAKIT_ETIKETI, iadeNakdi } from "@/lib/asilpos/prefill";
 import {
   AUTO_FIELDS,
   autoMissing,
@@ -126,6 +128,10 @@ interface StoredDay {
   /** Gün sonu tam: yazarkasanın cihaz belgeleri ve yazarkasadan geçmeyen (raporun yazarkasa alanları ve Banka POS) */
   okc: PosOkc | null;
   offDevice: PosOffDevice | null;
+  /** Önceki gün iadeleri (KP-17a, mağaza kasası); kafede ve iadesiz günde null */
+  iadeler: PosIadeler | null;
+  /** Kasa önceki gün iadelerini gönderdi ama okunamadı (saklı işaret; IadelerOkunamadi): nakit iade düşülemedi */
+  iadelerOkunamadi: boolean;
   hash: string;
   /** Son gönderimin geldiği an */
   receivedAt: Date;
@@ -149,6 +155,7 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
       collections: s.posDayReports.collections,
       shiftCounts: s.posDayReports.shiftCounts,
       discountLines: s.posDayReports.discountLines,
+      iadeler: s.posDayReports.iadeler,
       receivedAt: s.posDayReports.receivedAt,
     })
     .from(s.posDayReports)
@@ -162,6 +169,7 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
   const sh = posDaySchema.shape;
   const offDevice = row.offDevice ? (sh.offDevice.parse(row.offDevice) ?? null) : null;
   const okc = row.okc ? (sh.okc.parse(row.okc) ?? null) : null;
+  const iadeler = iadelerOf(row.iadeler);
   const detail = asilposDayDetail({
     z: z.data,
     offDevice: offDevice ?? undefined,
@@ -176,6 +184,7 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
     collections: row.collections ? sh.collections.parse(row.collections) : undefined,
     shiftCounts: row.shiftCounts ? sh.shiftCounts.parse(row.shiftCounts) : undefined,
     discountLines: row.discountLines ? sh.discountLines.parse(row.discountLines) : undefined,
+    iadeler: iadeler ?? undefined,
   });
   return {
     z: z.data,
@@ -185,7 +194,9 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
     detail,
     okc,
     offDevice,
-    hash: dayHash({ z: row.z, payments: row.payments, ikram: row.ikram }),
+    iadeler,
+    iadelerOkunamadi: iadelerOkunamadiOf(row.iadeler) !== null,
+    hash: dayHash({ z: row.z, payments: row.payments, ikram: row.ikram, iadeler: row.iadeler }),
     receivedAt: row.receivedAt,
   };
 }
@@ -276,7 +287,10 @@ export async function writeAutoReport(db: DB, date: string, branchId: string, no
       .orderBy(desc(s.cashReports.date))
       .limit(1);
     const carry = before ? { date: before.date, amount: kurus(before.counted - before.handed) } : null;
-    const next = autoValuesOf(date, day.z, { count: lines.length, total: cashOutsTotal(lines), note: cashOutNoteOf(lines) }, carry, device);
+    // Önceki gün nakit iadesi (KP-17a): gün içinde çıkanın satırı, "Neye çıktı" notunun sonunda (kasanın metni gibi)
+    const iade = iadeNakdi(day.iadeler);
+    const noteLines = iade > 0 ? [...lines, { kind: "harcama" as const, amount: iade, store: null, description: IADE_NAKIT_ETIKETI }] : lines;
+    const next = autoValuesOf(date, day.z, { count: lines.length, total: cashOutsTotal(lines), note: cashOutNoteOf(noteLines) }, carry, device, iade, day.iadelerOkunamadi);
     // Eksikler: cihaz boşlukları ve (otomatik rapor varken) gün sonu fotoğrafı; rapor yokken fotoğraf beklemede sayılır
     const missingFor = (attached: number | null, check: typeof state.photoCheck = null) =>
       attached === null ? autoMissing(day.z, device) : autoMissing(day.z, device, { attached, check });
@@ -693,6 +707,8 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
       okc: day.okc,
       photo,
       detail: day.detail,
+      ...(day.iadeler ? { iadeler: day.iadeler } : {}),
+      ...(day.iadelerOkunamadi ? { iadelerOkunamadi: true } : {}),
       sections,
       by: rep[0]?.submittedByName ?? null,
     });
@@ -1116,6 +1132,7 @@ export async function catchUpAsilposDayEnds(
       z: s.posDayReports.z,
       payments: s.posDayReports.payments,
       ikram: s.posDayReports.ikram,
+      iadeler: s.posDayReports.iadeler,
       doneHash: s.asilposDayEnds.dayHash,
       emailedHash: s.asilposDayEnds.emailedHash,
       seen: s.asilposDayEnds.date,
@@ -1126,7 +1143,7 @@ export async function catchUpAsilposDayEnds(
   const order = catchUpOrder(
     rows
       .filter((r) => r.date >= fromOf(r.branchId))
-      .map((r) => ({ date: r.date, branchId: r.branchId, pending: dayEndPending(r.seen ? r : null, dayHash({ z: r.z, payments: r.payments, ikram: r.ikram })) })),
+      .map((r) => ({ date: r.date, branchId: r.branchId, pending: dayEndPending(r.seen ? r : null, dayHash({ z: r.z, payments: r.payments, ikram: r.ikram, iadeler: r.iadeler })) })),
   );
   const deadlineAt = opts?.deadlineAt;
   const timeLeft = () => deadlineAt === undefined || deadlineAt - Date.now() >= CATCH_UP_MIN_MS;

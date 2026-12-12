@@ -19,6 +19,7 @@ import { earliestSwitchDay, tillDayKey, type PosFroms, type SwitchDays } from "@
 import { addDays, shiftMonth } from "@/lib/reminders";
 import { currentParaBranchWhere } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
+import { iadelerOf, iadeVar } from "@/lib/asilpos/iadeler";
 import { kurus } from "@/lib/money";
 
 /**
@@ -69,6 +70,11 @@ export async function loadAsilposMonthSales(
   linesVsZ: { date: string; branchId: string; lines: number; z: number }[];
   /** Kasa başına kasa raporunu bekleyen günler (yalnız bekleyen günü gelmiş kasa) */
   held: AsilposHeldDays[];
+  /**
+   * Önceki gün iadeleri (KP-17a, mağaza kasası) ay ay: sayılan günlerin iade belgesi sayısı, toplamı, nakdi ve aynı ayın
+   * sayılan günlerinin Z toplamı (net ciro = z − total). Yalnız iadesi olan ay; hiç iade yoksa (kafe) alan yok
+   */
+  iadeler?: { month: string; count: number; total: number; cash: number; z: number }[];
 }> {
   const d = s.posDailySales;
   const r = s.posDayReports;
@@ -109,7 +115,7 @@ export async function loadAsilposMonthSales(
       .where(and(range(d.branchId, d.date), subeSatir, notHeld))
       .groupBy(lineMonth, d.posName, d.productId, d.isService),
     // (Şube, gün) başına bir özet; Z toplamı satırlar ↔ Z denetimi için
-    db.select({ date: r.date, branchId: r.branchId, z: r.z }).from(r).where(and(range(r.branchId, r.date), subeGun)).orderBy(asc(r.date), asc(r.branchId)),
+    db.select({ date: r.date, branchId: r.branchId, z: r.z, iadeler: r.iadeler }).from(r).where(and(range(r.branchId, r.date), subeGun)).orderBy(asc(r.date), asc(r.branchId)),
     db
       .select({ date: d.date, branchId: d.branchId, revenue: sum(d.revenue).mapWith(Number) })
       .from(d)
@@ -127,6 +133,7 @@ export async function loadAsilposMonthSales(
     const last = reports.filter((x) => x.branchId === branchId && outside(h, x.date)).at(-1)?.date;
     if (last) held.push({ branchId, month: h.month, from: addDays(h.after, 1), to: last });
   }
+  const iadeler = monthIadeleri(reports.filter((x) => !isHeld(x.branchId, x.date)));
   return {
     lines: lines.map((l) => ({ ...l, qty: l.qty ?? 0, revenue: l.revenue ?? 0, gross: l.gross === null || l.gross === undefined ? null : kurus(Number(l.gross)), isAddon: Boolean(l.isAddon) })),
     days: daysByMonth(countedDates),
@@ -139,7 +146,27 @@ export async function loadAsilposMonthSales(
         return typeof z === "number" ? [{ date: x.date, branchId: x.branchId, lines: kurus(byDay.get(tillDayKey(x.branchId, x.date)) ?? 0), z }] : [];
       }),
     held,
+    ...(iadeler.length ? { iadeler } : {}),
   };
+}
+
+/**
+ * Sayılan günlerin önceki gün iadeleri ay ay (KP-17a): iadesi olan ayda belge sayısı, toplam, nakit ve ayın sayılan
+ * günlerinin Z toplamı. Saklı blok gövdenin şemasıyla yeniden okunur (iadelerOf); iadesiz ay listede yok
+ */
+function monthIadeleri(rows: readonly { date: string; z: unknown; iadeler: unknown }[]): { month: string; count: number; total: number; cash: number; z: number }[] {
+  const out = new Map<string, { month: string; count: number; total: number; cash: number; z: number }>();
+  const zOf = new Map<string, number>();
+  for (const x of rows) {
+    const month = x.date.slice(0, 7);
+    const z = (x.z as { zTotal?: unknown } | null)?.zTotal;
+    if (typeof z === "number") zOf.set(month, kurus((zOf.get(month) ?? 0) + z));
+    const b = iadelerOf(x.iadeler);
+    if (!iadeVar(b)) continue;
+    const m = out.get(month) ?? { month, count: 0, total: 0, cash: 0, z: 0 };
+    out.set(month, { month, count: m.count + b.count, total: kurus(m.total + b.total), cash: kurus(m.cash + b.cash), z: 0 });
+  }
+  return [...out.values()].map((m) => ({ ...m, z: zOf.get(m.month) ?? 0 })).sort((a, b) => a.month.localeCompare(b.month));
 }
 
 /**
@@ -252,6 +279,8 @@ export async function mergeWithAsilpos(
       kasaDays: input.reportDays?.filter((x) => x.slice(0, 7) === m),
       asilposDates: asilpos.dates.filter((x) => x.slice(0, 7) === m),
       linesVsZ: asilpos.linesVsZ.filter((x) => x.date.slice(0, 7) === m),
+      // Önceki gün iadeleri (KP-17a): yalnız iadesi olan ayda
+      iadeler: asilpos.iadeler?.find((x) => x.month === m),
       // Kasa raporunu bekleyen günler: kasanın gelen son günü kendi kasa raporlarının son gününden sonraysa ("Tümü"nün
       // ortak dönemi de günleri keser, sayılan son gün ölçü olamaz; bulgu 62). Birden çok kasa bekliyorsa kasa kasa
       held: heldOf(asilpos.held.filter((h) => h.month === m)),

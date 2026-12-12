@@ -25,6 +25,7 @@ tek gri satır: **"KDV beyanı firma geneli: beyan için bütün şubelerin pake
 | Faturalar | Belge tarihi, tedarikçi, vergi no, fatura no, kategori, KDV hariç, iskonto, KDV, ödenecek, ödendi mi, şube, kaynak (Paraşüt / elle), dönem notu |
 | Harcamalar | Aylık harcamalar (fatura dışı gider): tarih, kategori, açıklama, tutar, KDV, ödeme şekli, belge (fiş, e-Arşiv, fatura, belgesiz), şube, dönem notu |
 | Kasa raporları | Gün ve şube başına: kasa Z no ve toplamı, nakit, kart, yemek kartı, online, diğer, kasadan çıkan, kasa farkı, yazarkasa Z no, toplamı ve KDV'si |
+| Önceki gün iadeleri | Yalnız ayda mağaza kasasının önceki günlerin fişinden yaptığı iade varken (KP-17, AsilPOS'un gün yükündeki `iadeler`): gün ve şube başına iade belgesi sayısı, iade toplamı (KDV dahil), nakit iade, iade KDV'si ve oran (ve vergi kodu) başına döküm. Altında: iadeler ciroya ve Kasa Z toplamına girmez, nakit iade Kasa raporları'nın "Kasadan çıkan"ına dahildir. Kafenin paketinde sekme yok. İadenin ciroya ve KDV beyanına etkisi KP-17'nin sonraki adımında |
 | Z KDV dökümü | Yazarkasa (banka POS) Z'lerinin oran oran satışı ve KDV'si (kasa raporuna girilen ya da fotoğraftan okunan), sonunda oran oran toplam |
 | Sabit giderler | Ayın sabit gider kalemleri: tutar, dönem, ayın karşılığı, şube |
 

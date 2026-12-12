@@ -167,6 +167,22 @@ bayt bayt aynı). Ayrıştırıcı `z.vat[].code`'u reddetmeden düşürür, ayn
 ayrı tutar, gün KDV'si satırların toplamından (`tests/asilpos-gun-vergi-kodu.test.ts`). Kod saklanmaz: KP-50 ve P11 ekler;
 gün ayrıntısında iki %0 satırı bugün aynı etiketle görünür. Kenya'nın günü P12'ye dek kabul kapısında 503.
 
+**KP-17 c panel payı, önceki gün iadeleri (12 Ara):** dal `gun-iadeleri` (`hesap-vergi-kodu`'nun ucundan, sürüm 0.74.0, göç
+0129: `pos_day_reports.iadeler`, yalnız ekleme). Gün yükünün `iadeler` bloğu yumuşak okunur (bozuk ya da Σ'si tutmayan blok
+düşer, gün reddedilmez), kendi sütununda saklanır; nakit iade Gün içinde çıkan'a katılır (ön doldurma, otomatik rapor, gün
+sonu e-postası; olması gereken kasanın `z.expectedCash`'iyle tutar, Kasadan çıkanlar'a ve Aylık harcamalar'a yazılmaz).
+Kasa raporu ekranında "Önceki gün iadeleri" kartı, metinde kasanınkiyle bayt bayt aynı blok, Satışlar'ın bandında ayrı satır
+ve net ciro; Gelir-gider'in ciroya etkisi sonraki KP-17 adımında. Hesap sözleşmesi kasanın `gunler-arasi-iade` dalındaki
+kopyayla aynı (SHA `6c89637b…`). Kafenin çıktısı iade işinden önceki koddan sabitlendi (`tests/iade-kafe-sabit*.test.ts`).
+**Sıra:** bu PR önce, kasa 0.54.0 (KP-17a) ondan sonra birleşir; Kenya'nın gününü açan iş (P12, KES kabul kapısı) daha sonra.
+Göç numarası açık dallarla çakışabilir (0129–0132): birleşme sırasında main'in ardına yeniden üretilir.
+İnceleme düzeltmeleri (12 Ara): asistanın `gun_sonu`'su nakit iadeyi ve iade özetini verir; muhasebe paketinde iade ayrı
+sekmede (ciro ve KDV beyanına etkisi KP-17'nin ciro/KDV adımında); Kasadan çıkanlar boşken formun Gün içinde çıkan'ı AsilPOS'un
+ön doldurmasına kalır; okunamayan blok saklı işaretle otomatik raporun notunda, gün sonu e-postasında ve işlem geçmişinde
+söylenir; kesik belge listesi kuralı gevşedi (liste sayıdan kısaysa Σ ≤ toplam); iade bloğu tarayıcıya gitmez. **Kasa tarafına
+açık:** `iadeler.docs` için bayt bütçesi (yaklaşık 1.200 belgeden sonra gövde 256 KB'ı aşar ve gün 413 alır; belgeler sondan
+kısalsın, `count` kalsın; panel kısa listeyi kabul eder).
+
 **Para birimine hazır olmayan ekranlar (P3, 9 Ara):** dal `para-hazir-ekranlar` (`kp8-gun-para-birimi`'nin ucundan, sürüm
 0.67.2; göç yok). Her panel ekranı tek kayıtta üç sınıftan birinde (`src/lib/ekran-para.ts` `EKRAN_PARA_SINIFI`): parasız
 (17 ekran, her şubede açık), para (42 ekran, para birimi Türk lirası olmayan şubede kapalı), hazır (bugün boş; P8, P10a,

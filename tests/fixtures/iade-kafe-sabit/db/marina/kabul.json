@@ -1,0 +1,590 @@
+{
+ "sonuc": {
+  "ok": true,
+  "lines": 16,
+  "matched": 1,
+  "unmatched": [
+   "ALTERNATIF SÜT",
+   "LATTE MEDIUM",
+   "SYRUP",
+   "AMERİCANO LARGE",
+   "CAPPUCCİNO MEDIUM",
+   "ÇAY MEDIUM",
+   "ESPRESSO LARGE",
+   "EXTRA SHOT",
+   "FİLTRE KAHVE MEDIUM",
+   "LATTE LARGE",
+   "SAN SEBASTİAN",
+   "SU",
+   "TİRAMİSU",
+   "TÜRK KAHVESİ MEDIUM",
+   "YENİLEBİLİR BARDAK"
+  ]
+ },
+ "ozet": {
+  "date": "2026-10-26",
+  "branchId": "marina",
+  "z": {
+   "vat": [
+    {
+     "vat": 231.26,
+     "base": 2312.74,
+     "rate": 10
+    },
+    {
+     "vat": 166.67,
+     "base": 833.33,
+     "rate": 20
+    }
+   ],
+   "zNo": 1,
+   "card": 1789,
+   "cash": 465,
+   "other": 1000,
+   "cashIn": 55,
+   "okcZNo": "1",
+   "online": 0,
+   "zTotal": 3544,
+   "cashOut": 120,
+   "cardTips": 25,
+   "cashDiff": -10,
+   "cashTips": 5,
+   "closedAt": "2026-10-26T21:12:00.000Z",
+   "mealCard": 290,
+   "openedAt": "2026-10-26T04:58:00.000Z",
+   "receipts": 10,
+   "closeNote": "Geç kapanış",
+   "discounts": 36,
+   "listValue": 4150,
+   "zayiTotal": 60,
+   "handedOver": 200,
+   "ikramTotal": 160,
+   "offRevenue": 630,
+   "countedCash": 1690,
+   "openingCash": 1500,
+   "openingDiff": 100,
+   "expectedCash": 1700,
+   "methodCounts": [
+    {
+     "name": "Kredi kartı",
+     "zField": "card",
+     "channel": null,
+     "counted": 1285
+    }
+   ],
+   "odenmezTotal": 410,
+   "openingReason": "Sabah bozuk para eklendi",
+   "cardCollections": 400,
+   "expectedOpening": 1400
+  },
+  "payments": [
+   {
+    "kind": "kart",
+    "name": "Kredi kartı",
+    "count": 5,
+    "amount": 1789,
+    "zField": "card",
+    "channel": null
+   },
+   {
+    "kind": "cari",
+    "name": "Açık hesap",
+    "count": 1,
+    "amount": 1000,
+    "zField": "other",
+    "channel": null
+   },
+   {
+    "kind": "nakit",
+    "name": "Nakit",
+    "count": 3,
+    "amount": 465,
+    "zField": "cash",
+    "channel": null
+   },
+   {
+    "kind": "yemek",
+    "name": "Pluxee",
+    "count": 1,
+    "amount": 290,
+    "zField": "meal_card",
+    "channel": "pluxee"
+   }
+  ],
+  "ikram": [
+   {
+    "qty": 1,
+    "kind": "ikram",
+    "slot": "M",
+    "reason": "Müdavim",
+    "posName": "ESPRESSO MEDIUM",
+    "menuValue": 110,
+    "personKind": null,
+    "siteMenuId": "mnu-0005"
+   },
+   {
+    "qty": 1,
+    "kind": "ikram",
+    "slot": "M",
+    "reason": "Müdavim",
+    "posName": "EXTRA SHOT",
+    "menuValue": 50,
+    "personKind": null,
+    "siteMenuId": "mnu-0081"
+   },
+   {
+    "qty": 1,
+    "kind": "odenmez",
+    "slot": "M",
+    "reason": "Ödenmez: Personel yemeği",
+    "posName": "TÜRK KAHVESİ MEDIUM",
+    "menuValue": 130,
+    "personKind": "personel",
+    "siteMenuId": "mnu-0019"
+   },
+   {
+    "qty": 1,
+    "kind": "odenmez",
+    "slot": "M",
+    "reason": "Ödenmez: Deneme",
+    "posName": "BROWNİE",
+    "menuValue": 280,
+    "personKind": "patron",
+    "siteMenuId": "mnu-0070"
+   },
+   {
+    "qty": 1,
+    "kind": "zayi",
+    "slot": "M",
+    "reason": "Zayi: Döküldü",
+    "posName": "SU",
+    "menuValue": 60,
+    "personKind": null,
+    "siteMenuId": "mnu-0036"
+   }
+  ],
+  "bankPos": {
+   "at": "2026-10-26T21:14:00.000Z",
+   "diff": null,
+   "status": "failed",
+   "batchNo": null,
+   "batches": [
+    {
+     "at": "2026-10-26T12:10:00.000Z",
+     "total": 240,
+     "batchNo": "000278",
+     "trigger": "elle",
+     "dayClosed": false
+    }
+   ],
+   "dayCard": 680,
+   "message": "Gün sonu alınamadı",
+   "pavoCard": null,
+   "acquirers": [],
+   "errorCode": "5085",
+   "lafposCard": null
+  },
+  "offDevice": {
+   "card": 1509,
+   "cash": 465,
+   "cardTips": 25
+  },
+  "refunds": [
+   {
+    "name": "Kredi kartı",
+    "amount": 195,
+    "reason": "İade: Soğuk geldi",
+    "zField": "card",
+    "channel": null
+   },
+   {
+    "name": "Nakit",
+    "amount": 60,
+    "reason": "Kartla ödeyecek",
+    "zField": "cash",
+    "channel": null
+   }
+  ],
+  "iptal": [
+   {
+    "qty": 1,
+    "slot": "M",
+    "reason": "Vazgeçti",
+    "refund": false,
+    "posName": "MOCHA MEDIUM",
+    "prepared": false,
+    "listValue": 245,
+    "siteMenuId": "mnu-0009"
+   },
+   {
+    "qty": 1,
+    "slot": "M",
+    "reason": "Yanlış ürün",
+    "refund": false,
+    "posName": "COOL LİME MEDIUM",
+    "prepared": true,
+    "listValue": 200,
+    "siteMenuId": "mnu-0033"
+   },
+   {
+    "qty": 1,
+    "slot": "M",
+    "reason": "Fazla yazıldı",
+    "refund": false,
+    "posName": "SODA",
+    "prepared": false,
+    "listValue": 80,
+    "siteMenuId": "mnu-0035"
+   },
+   {
+    "qty": 1,
+    "slot": "M",
+    "reason": "İade: Soğuk geldi",
+    "refund": true,
+    "posName": "LATTE MEDIUM",
+    "prepared": false,
+    "listValue": 195,
+    "siteMenuId": "mnu-0007"
+   }
+  ],
+  "correction": {
+   "kind": "reopen",
+   "reason": "Geç gelen masa"
+  },
+  "cashMoves": [
+   {
+    "at": "2026-10-26T15:40:00.000Z",
+    "id": "01M5WDWP40S3V9J8M2N4P6Q8T0",
+    "kind": "harcama",
+    "amount": 120,
+    "categoryId": 1,
+    "description": "Buz"
+   },
+   {
+    "at": "2026-10-26T16:05:00.000Z",
+    "id": "01M5WFAEZ0X2Y4Z6A8B0C2D4E6",
+    "kind": "teslim",
+    "amount": 200,
+    "recipient": "Patron",
+    "categoryId": null,
+    "description": "Patrona teslim"
+   },
+   {
+    "at": "2026-10-26T16:20:00.000Z",
+    "id": "01M5WG5XW0F0G2H4J6K8M0N2P4",
+    "kind": "giris",
+    "amount": 50,
+    "categoryId": null,
+    "description": "Bozuk para"
+   }
+  ],
+  "companyCardExpenses": null,
+  "okc": {
+   "vat": [
+    {
+     "vat": 25.45,
+     "rate": 10,
+     "total": 280
+    }
+   ],
+   "card": 280,
+   "cash": 0,
+   "docs": 1,
+   "other": 0,
+   "total": 280,
+   "voided": {
+    "card": 0,
+    "cash": 0,
+    "count": 0
+   },
+   "zReport": false,
+   "mealCard": 0,
+   "provider": "pavo"
+  },
+  "collections": [
+   {
+    "kind": "kart",
+    "name": "Kredi kartı",
+    "count": 1,
+    "amount": 400,
+    "zField": "card",
+    "channel": null
+   }
+  ],
+  "shiftCounts": [
+   {
+    "at": "2026-10-26T16:30:00.000Z",
+    "diff": -5,
+    "counted": 1695,
+    "expected": 1700,
+    "confirmed": false
+   }
+  ],
+  "discountLines": [
+   {
+    "type": "amount",
+    "scope": "order",
+    "value": 36,
+    "amount": 36,
+    "reason": "Müdavim",
+    "posName": null
+   }
+  ],
+  "revision": 1,
+  "workedStaff": null,
+  "source": "asilpos",
+  "receivedAt": "2026-10-26T21:30:00.000Z"
+ },
+ "satirlar": [
+  {
+   "posName": "ALTERNATIF SÜT",
+   "productId": null,
+   "qty": 3,
+   "revenue": 50,
+   "gross": 50,
+   "isAddon": true,
+   "isService": false,
+   "listPrices": [
+    {
+     "qty": 1,
+     "price": 0
+    },
+    {
+     "qty": 2,
+     "price": 25
+    }
+   ]
+  },
+  {
+   "posName": "AMERİCANO LARGE",
+   "productId": null,
+   "qty": 1,
+   "revenue": 185,
+   "gross": 185,
+   "isAddon": false,
+   "isService": false,
+   "listPrices": [
+    {
+     "qty": 1,
+     "price": 185
+    }
+   ]
+  },
+  {
+   "posName": "CAPPUCCİNO MEDIUM",
+   "productId": null,
+   "qty": 1,
+   "revenue": 175.5,
+   "gross": 195,
+   "isAddon": false,
+   "isService": false,
+   "listPrices": [
+    {
+     "qty": 1,
+     "price": 195
+    }
+   ]
+  },
+  {
+   "posName": "ESPRESSO LARGE",
+   "productId": null,
+   "qty": 1,
+   "revenue": 140,
+   "gross": 140,
+   "isAddon": false,
+   "isService": false,
+   "listPrices": [
+    {
+     "qty": 1,
+     "price": 140
+    }
+   ]
+  },
+  {
+   "posName": "EXTRA SHOT",
+   "productId": null,
+   "qty": 1,
+   "revenue": 50,
+   "gross": 50,
+   "isAddon": true,
+   "isService": false,
+   "listPrices": [
+    {
+     "qty": 1,
+     "price": 50
+    }
+   ]
+  },
+  {
+   "posName": "FİLTRE KAHVE MEDIUM",
+   "productId": null,
+   "qty": 1,
+   "revenue": 148.5,
+   "gross": 165,
+   "isAddon": false,
+   "isService": false,
+   "listPrices": [
+    {
+     "qty": 1,
+     "price": 165
+    }
+   ]
+  },
+  {
+   "posName": "KARAOKE ODASI",
+   "productId": null,
+   "qty": 1,
+   "revenue": 1000,
+   "gross": 1000,
+   "isAddon": false,
+   "isService": true,
+   "listPrices": null
+  },
+  {
+   "posName": "LATTE LARGE",
+   "productId": null,
+   "qty": 1,
+   "revenue": 210,
+   "gross": 210,
+   "isAddon": false,
+   "isService": false,
+   "listPrices": [
+    {
+     "qty": 1,
+     "price": 210
+    }
+   ]
+  },
+  {
+   "posName": "LATTE MEDIUM",
+   "productId": null,
+   "qty": 3,
+   "revenue": 585,
+   "gross": 585,
+   "isAddon": false,
+   "isService": false,
+   "listPrices": [
+    {
+     "qty": 3,
+     "price": 195
+    }
+   ]
+  },
+  {
+   "posName": "SAN SEBASTİAN",
+   "productId": null,
+   "qty": 1,
+   "revenue": 290,
+   "gross": 290,
+   "isAddon": false,
+   "isService": false,
+   "listPrices": [
+    {
+     "qty": 1,
+     "price": 290
+    }
+   ]
+  },
+  {
+   "posName": "SU",
+   "productId": null,
+   "qty": 1,
+   "revenue": 60,
+   "gross": 60,
+   "isAddon": false,
+   "isService": false,
+   "listPrices": [
+    {
+     "qty": 1,
+     "price": 60
+    }
+   ]
+  },
+  {
+   "posName": "SYRUP",
+   "productId": null,
+   "qty": 2,
+   "revenue": 100,
+   "gross": 100,
+   "isAddon": true,
+   "isService": false,
+   "listPrices": [
+    {
+     "qty": 2,
+     "price": 50
+    }
+   ]
+  },
+  {
+   "posName": "TÜRK KAHVESİ MEDIUM",
+   "productId": null,
+   "qty": 1,
+   "revenue": 130,
+   "gross": 130,
+   "isAddon": false,
+   "isService": false,
+   "listPrices": [
+    {
+     "qty": 1,
+     "price": 130
+    }
+   ]
+  },
+  {
+   "posName": "TİRAMİSU",
+   "productId": null,
+   "qty": 1,
+   "revenue": 280,
+   "gross": 280,
+   "isAddon": false,
+   "isService": false,
+   "listPrices": [
+    {
+     "qty": 1,
+     "price": 280
+    }
+   ]
+  },
+  {
+   "posName": "YENİLEBİLİR BARDAK",
+   "productId": null,
+   "qty": 1,
+   "revenue": 80,
+   "gross": 80,
+   "isAddon": false,
+   "isService": false,
+   "listPrices": [
+    {
+     "qty": 1,
+     "price": 80
+    }
+   ]
+  },
+  {
+   "posName": "ÇAY MEDIUM",
+   "productId": null,
+   "qty": 1,
+   "revenue": 60,
+   "gross": 60,
+   "isAddon": false,
+   "isService": false,
+   "listPrices": [
+    {
+     "qty": 1,
+     "price": 60
+    }
+   ]
+  }
+ ],
+ "gecmis": [
+  {
+   "revision": 1,
+   "zNo": 1,
+   "correction": {
+    "kind": "reopen",
+    "reason": "Geç gelen masa"
+   },
+   "body": "{\"z\":{\"vat\":[{\"vat\":231.26,\"base\":2312.74,\"rate\":10},{\"vat\":166.67,\"base\":833.33,\"rate\":20}],\"zNo\":1,\"card\":1789,\"cash\":465,\"other\":1000,\"cashIn\":55,\"okcZNo\":\"1\",\"online\":0,\"zTotal\":3544,\"cashOut\":120,\"cardTips\":25,\"cashDiff\":-10,\"cashTips\":5,\"closedAt\":\"2026-10-26T21:12:00.000Z\",\"mealCard\":290,\"openedAt\":\"2026-10-26T04:58:00.000Z\",\"receipts\":10,\"closeNote\":\"Geç kapanış\",\"discounts\":36,\"listValue\":4150,\"zayiTotal\":60,\"handedOver\":200,\"ikramTotal\":160,\"offRevenue\":630,\"countedCash\":1690,\"openingCash\":1500,\"openingDiff\":100,\"expectedCash\":1700,\"methodCounts\":[{\"name\":\"Kredi kartı\",\"zField\":\"card\",\"channel\":null,\"counted\":1285}],\"odenmezTotal\":410,\"openingReason\":\"Sabah bozuk para eklendi\",\"cardCollections\":400,\"expectedOpening\":1400},\"okc\":{\"vat\":[{\"vat\":25.45,\"rate\":10,\"total\":280}],\"card\":280,\"cash\":0,\"docs\":1,\"other\":0,\"total\":280,\"voided\":{\"card\":0,\"cash\":0,\"count\":0},\"zReport\":false,\"mealCard\":0,\"provider\":\"pavo\"},\"date\":\"2026-10-26\",\"sube\":\"marina\",\"ikram\":[{\"qty\":1,\"kind\":\"ikram\",\"slot\":\"M\",\"reason\":\"Müdavim\",\"posName\":\"ESPRESSO MEDIUM\",\"menuValue\":110,\"personKind\":null,\"siteMenuId\":\"mnu-0005\"},{\"qty\":1,\"kind\":\"ikram\",\"slot\":\"M\",\"reason\":\"Müdavim\",\"posName\":\"EXTRA SHOT\",\"menuValue\":50,\"personKind\":null,\"siteMenuId\":\"mnu-0081\"},{\"qty\":1,\"kind\":\"odenmez\",\"slot\":\"M\",\"reason\":\"Ödenmez: Personel yemeği\",\"posName\":\"TÜRK KAHVESİ MEDIUM\",\"menuValue\":130,\"personKind\":\"personel\",\"siteMenuId\":\"mnu-0019\"},{\"qty\":1,\"kind\":\"odenmez\",\"slot\":\"M\",\"reason\":\"Ödenmez: Deneme\",\"posName\":\"BROWNİE\",\"menuValue\":280,\"personKind\":\"patron\",\"siteMenuId\":\"mnu-0070\"},{\"qty\":1,\"kind\":\"zayi\",\"slot\":\"M\",\"reason\":\"Zayi: Döküldü\",\"posName\":\"SU\",\"menuValue\":60,\"personKind\":null,\"siteMenuId\":\"mnu-0036\"}],\"iptal\":[{\"qty\":1,\"slot\":\"M\",\"reason\":\"Vazgeçti\",\"refund\":false,\"posName\":\"MOCHA MEDIUM\",\"prepared\":false,\"listValue\":245,\"siteMenuId\":\"mnu-0009\"},{\"qty\":1,\"slot\":\"M\",\"reason\":\"Yanlış ürün\",\"refund\":false,\"posName\":\"COOL LİME MEDIUM\",\"prepared\":true,\"listValue\":200,\"siteMenuId\":\"mnu-0033\"},{\"qty\":1,\"slot\":\"M\",\"reason\":\"Fazla yazıldı\",\"refund\":false,\"posName\":\"SODA\",\"prepared\":false,\"listValue\":80,\"siteMenuId\":\"mnu-0035\"},{\"qty\":1,\"slot\":\"M\",\"reason\":\"İade: Soğuk geldi\",\"refund\":true,\"posName\":\"LATTE MEDIUM\",\"prepared\":false,\"listValue\":195,\"siteMenuId\":\"mnu-0007\"}],\"lines\":[{\"qty\":1,\"slot\":null,\"gross\":1000,\"isAddon\":false,\"posName\":\"KARAOKE ODASI\",\"revenue\":1000,\"isService\":true,\"siteMenuId\":null},{\"qty\":3,\"slot\":\"M\",\"gross\":585,\"isAddon\":false,\"posName\":\"LATTE MEDIUM\",\"revenue\":585,\"isService\":false,\"listPrices\":[{\"qty\":3,\"price\":195}],\"siteMenuId\":\"mnu-0007\"},{\"qty\":1,\"slot\":\"M\",\"gross\":290,\"isAddon\":false,\"posName\":\"SAN SEBASTİAN\",\"revenue\":290,\"isService\":false,\"listPrices\":[{\"qty\":1,\"price\":290}],\"siteMenuId\":\"mnu-0058\"},{\"qty\":1,\"slot\":\"M\",\"gross\":280,\"isAddon\":false,\"posName\":\"TİRAMİSU\",\"revenue\":280,\"isService\":false,\"listPrices\":[{\"qty\":1,\"price\":280}],\"siteMenuId\":\"mnu-0072\"},{\"qty\":1,\"slot\":\"L\",\"gross\":210,\"isAddon\":false,\"posName\":\"LATTE LARGE\",\"revenue\":210,\"isService\":false,\"listPrices\":[{\"qty\":1,\"price\":210}],\"siteMenuId\":\"mnu-0007\"},{\"qty\":1,\"slot\":\"L\",\"gross\":185,\"isAddon\":false,\"posName\":\"AMERİCANO LARGE\",\"revenue\":185,\"isService\":false,\"listPrices\":[{\"qty\":1,\"price\":185}],\"siteMenuId\":\"mnu-0006\"},{\"qty\":1,\"slot\":\"M\",\"gross\":195,\"isAddon\":false,\"posName\":\"CAPPUCCİNO MEDIUM\",\"revenue\":175.5,\"isService\":false,\"listPrices\":[{\"qty\":1,\"price\":195}],\"siteMenuId\":\"mnu-0010\"},{\"qty\":1,\"slot\":\"M\",\"gross\":165,\"isAddon\":false,\"posName\":\"FİLTRE KAHVE MEDIUM\",\"revenue\":148.5,\"isService\":false,\"listPrices\":[{\"qty\":1,\"price\":165}],\"siteMenuId\":\"mnu-0020\"},{\"qty\":1,\"slot\":\"L\",\"gross\":140,\"isAddon\":false,\"posName\":\"ESPRESSO LARGE\",\"revenue\":140,\"isService\":false,\"listPrices\":[{\"qty\":1,\"price\":140}],\"siteMenuId\":\"mnu-0005\"},{\"qty\":1,\"slot\":\"M\",\"gross\":130,\"isAddon\":false,\"posName\":\"TÜRK KAHVESİ MEDIUM\",\"revenue\":130,\"isService\":false,\"listPrices\":[{\"qty\":1,\"price\":130}],\"siteMenuId\":\"mnu-0019\"},{\"qty\":2,\"slot\":\"M\",\"gross\":100,\"isAddon\":true,\"posName\":\"SYRUP\",\"revenue\":100,\"isService\":false,\"listPrices\":[{\"qty\":2,\"price\":50}],\"siteMenuId\":\"mnu-0080\"},{\"qty\":1,\"slot\":null,\"gross\":80,\"isAddon\":false,\"posName\":\"YENİLEBİLİR BARDAK\",\"revenue\":80,\"isService\":false,\"listPrices\":[{\"qty\":1,\"price\":80}],\"siteMenuId\":null},{\"qty\":1,\"slot\":\"M\",\"gross\":60,\"isAddon\":false,\"posName\":\"ÇAY MEDIUM\",\"revenue\":60,\"isService\":false,\"listPrices\":[{\"qty\":1,\"price\":60}],\"siteMenuId\":\"mnu-0042\"},{\"qty\":1,\"slot\":\"M\",\"gross\":60,\"isAddon\":false,\"posName\":\"SU\",\"revenue\":60,\"isService\":false,\"listPrices\":[{\"qty\":1,\"price\":60}],\"siteMenuId\":\"mnu-0036\"},{\"qty\":3,\"slot\":\"M\",\"gross\":50,\"isAddon\":true,\"posName\":\"ALTERNATIF SÜT\",\"revenue\":50,\"isService\":false,\"listPrices\":[{\"qty\":1,\"price\":0},{\"qty\":2,\"price\":25}],\"siteMenuId\":\"mnu-0082\"},{\"qty\":1,\"slot\":\"M\",\"gross\":50,\"isAddon\":true,\"posName\":\"EXTRA SHOT\",\"revenue\":50,\"isService\":false,\"listPrices\":[{\"qty\":1,\"price\":50}],\"siteMenuId\":\"mnu-0081\"}],\"source\":\"lafpos\",\"bankPos\":{\"at\":\"2026-10-26T21:14:00.000Z\",\"diff\":null,\"status\":\"failed\",\"batchNo\":null,\"batches\":[{\"at\":\"2026-10-26T12:10:00.000Z\",\"total\":240,\"batchNo\":\"000278\",\"trigger\":\"elle\",\"dayClosed\":false}],\"dayCard\":680,\"message\":\"Gün sonu alınamadı\",\"pavoCard\":null,\"acquirers\":[],\"errorCode\":\"5085\",\"lafposCard\":null},\"refunds\":[{\"name\":\"Kredi kartı\",\"amount\":195,\"reason\":\"İade: Soğuk geldi\",\"zField\":\"card\",\"channel\":null},{\"name\":\"Nakit\",\"amount\":60,\"reason\":\"Kartla ödeyecek\",\"zField\":\"cash\",\"channel\":null}],\"version\":1,\"payments\":[{\"kind\":\"kart\",\"name\":\"Kredi kartı\",\"count\":5,\"amount\":1789,\"zField\":\"card\",\"channel\":null},{\"kind\":\"cari\",\"name\":\"Açık hesap\",\"count\":1,\"amount\":1000,\"zField\":\"other\",\"channel\":null},{\"kind\":\"nakit\",\"name\":\"Nakit\",\"count\":3,\"amount\":465,\"zField\":\"cash\",\"channel\":null},{\"kind\":\"yemek\",\"name\":\"Pluxee\",\"count\":1,\"amount\":290,\"zField\":\"meal_card\",\"channel\":\"pluxee\"}],\"revision\":1,\"cashMoves\":[{\"at\":\"2026-10-26T15:40:00.000Z\",\"id\":\"01M5WDWP40S3V9J8M2N4P6Q8T0\",\"kind\":\"harcama\",\"amount\":120,\"categoryId\":1,\"description\":\"Buz\"},{\"at\":\"2026-10-26T16:05:00.000Z\",\"id\":\"01M5WFAEZ0X2Y4Z6A8B0C2D4E6\",\"kind\":\"teslim\",\"amount\":200,\"recipient\":\"Patron\",\"categoryId\":null,\"description\":\"Patrona teslim\"},{\"at\":\"2026-10-26T16:20:00.000Z\",\"id\":\"01M5WG5XW0F0G2H4J6K8M0N2P4\",\"kind\":\"giris\",\"amount\":50,\"categoryId\":null,\"description\":\"Bozuk para\"}],\"offDevice\":{\"card\":1509,\"cash\":465,\"cardTips\":25},\"correction\":{\"kind\":\"reopen\",\"reason\":\"Geç gelen masa\"},\"collections\":[{\"kind\":\"kart\",\"name\":\"Kredi kartı\",\"count\":1,\"amount\":400,\"zField\":\"card\",\"channel\":null}],\"shiftCounts\":[{\"at\":\"2026-10-26T16:30:00.000Z\",\"diff\":-5,\"counted\":1695,\"expected\":1700,\"confirmed\":false}],\"discountLines\":[{\"type\":\"amount\",\"scope\":\"order\",\"value\":36,\"amount\":36,\"reason\":\"Müdavim\",\"posName\":null}]}"
+  }
+ ]
+}

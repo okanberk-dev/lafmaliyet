@@ -835,4 +835,10 @@ export interface AsilposSalesMonth {
    * tutmayan günler (satırların toplamı, Z). Yükleyici vermediyse (test, eski çağıran) yok
    */
   zCheck?: { days: number; off: { date: string; lines: number; z: number }[] };
+  /**
+   * Önceki gün iadeleri (KP-17a, mağaza kasası; gövdenin `iadeler`'i): ayın sayılan günlerinde iade belgesi sayısı, toplamı
+   * ve nakdi, aynı günlerin Z toplamı (`z`; net ciro = z − total). Ciroya girmez: satış rakamları değişmez, bantta ayrı
+   * satır. İade yoksa (kafe) alan yok
+   */
+  iadeler?: { count: number; total: number; cash: number; z: number };
 }

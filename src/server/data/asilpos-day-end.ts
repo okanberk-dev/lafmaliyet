@@ -2,7 +2,8 @@ import "server-only";
 
 import { and, eq, inArray } from "drizzle-orm";
 
-import { bankPosSchema, okcSchema, posDaySchema, posZSchema, type BankPos, type PosDayZ, type PosOkc, type PosPayment } from "@/lib/asilpos/day";
+import { bankPosSchema, okcSchema, posDaySchema, posZSchema, type BankPos, type PosDayZ, type PosIadeler, type PosOkc, type PosPayment } from "@/lib/asilpos/day";
+import { iadelerOf, iadelerOkunamadiOf } from "@/lib/asilpos/iadeler";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 /*
@@ -32,13 +33,26 @@ export interface AsilposDayEndRead {
   okc: Pick<PosOkc, "provider"> | null;
   /** Otomatik kasa raporu: yazılan raporun kimliği (elle girilmişse ya da silindiyse null) ve eksikler; satır yoksa null */
   auto: { reportId: number | null; missing: string[] } | null;
+  /**
+   * Önceki gün iadeleri (KP-17a, mağaza kasası; pos_day_reports.iadeler): blok, okunamadıysa "okunamadi". Yalnız varken
+   * (kafede ve iadesiz günde alan yok: asistanın yanıtı bugünkü gibi)
+   */
+  iadeler?: PosIadeler | "okunamadi";
 }
 
 export async function loadAsilposDayEnd(date: string, branchId: string, db: Reader = getDb()): Promise<AsilposDayEndRead | null> {
   const where = and(eq(s.posDayReports.date, date), eq(s.posDayReports.branchId, branchId));
   const [[row], [auto]] = await Promise.all([
     db
-      .select({ z: s.posDayReports.z, payments: s.posDayReports.payments, bankPos: s.posDayReports.bankPos, okc: s.posDayReports.okc, revision: s.posDayReports.revision, receivedAt: s.posDayReports.receivedAt })
+      .select({
+        z: s.posDayReports.z,
+        payments: s.posDayReports.payments,
+        bankPos: s.posDayReports.bankPos,
+        okc: s.posDayReports.okc,
+        iadeler: s.posDayReports.iadeler,
+        revision: s.posDayReports.revision,
+        receivedAt: s.posDayReports.receivedAt,
+      })
       .from(s.posDayReports)
       .where(where)
       .limit(1),
@@ -54,6 +68,7 @@ export async function loadAsilposDayEnd(date: string, branchId: string, db: Read
   const payments = posDaySchema.shape.payments.safeParse(row.payments);
   const bank = row.bankPos ? bankPosSchema.safeParse(row.bankPos) : null;
   const okc = row.okc ? okcSchema.safeParse(row.okc) : null;
+  const iadeler = iadelerOkunamadiOf(row.iadeler) !== null ? ("okunamadi" as const) : iadelerOf(row.iadeler);
   return {
     receivedAt: row.receivedAt.toISOString(),
     revision: row.revision ?? null,
@@ -62,6 +77,7 @@ export async function loadAsilposDayEnd(date: string, branchId: string, db: Read
     bankPos: bank?.success ? bank.data : null,
     okc: okc?.success ? { provider: okc.data.provider } : null,
     auto: auto ? { reportId: auto.reportId ?? null, missing: Array.isArray(auto.missing) ? auto.missing.filter((m): m is string => typeof m === "string") : [] } : null,
+    ...(iadeler ? { iadeler } : {}),
   };
 }
 

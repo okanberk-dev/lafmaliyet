@@ -9,8 +9,9 @@ import { normalizeOkc, okcReadFigures, toStaffReading, type OkcReadFigures } fro
 import { KasaOkcRaw, KasaPosRaw, KasaZRaw } from "@/lib/photo-read/schemas";
 import { asilposDiffs } from "@/lib/asilpos/diffs";
 import { isPosFotoKey } from "@/lib/asilpos/gun-fotografi";
+import { iadeOzetiOf } from "@/lib/asilpos/iadeler";
 import { blindAsilposDay } from "@/lib/asilpos/kor-kasa";
-import { asilposMovesPending, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
+import { asilposMovesPending, IADE_NAKIT_ETIKETI, iadeNakdi, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
 import { cashOutsOn, cashOutsShownTo, type CashOutDTO } from "@/server/data/cash-outs";
 import { loadKasaAsilpos } from "@/server/data/asilpos-day";
 import { getDb, schema as s } from "@/server/db";
@@ -177,7 +178,12 @@ function readingOf(kind: CashPhotoKind, result: unknown, day: string): CashReadi
  * bölümünün adı ve AsilPOS'tan farklı yazılanlar (E-09). Verilmezse ModPOS: metin bugünkü gibi
  */
 export function extrasFrom(info: CashPhotoInfo | undefined, outs: CashOutDTO[], report: CashReportFields, asilpos?: { asilpos: boolean; day: AsilposDay | null } | null): CashReportExtras {
+  // Önceki gün iadeleri (KP-17a): yalnız AsilPOS gününde ve iade varken (kafenin ekleri bugünkü gibi)
+  const iadeler = asilpos?.asilpos ? (asilpos.day?.iadeler ?? null) : null;
+  const iade = iadeNakdi(iadeler);
   return {
+    // Belgesiz özet: ekler tarayıcıya da gider (ay görünümü, WhatsApp metni); belgeler ve ürün adları gitmez
+    ...(iadeler ? { iadeler: iadeOzetiOf(iadeler) } : {}),
     ...(asilpos?.asilpos ? { kasa: "AsilPOS" as const, asilposDiffs: asilpos.day ? asilposDiffs(report, asilpos.day) : null, cardExtra: asilpos.day?.cardExtra || null, offDevice: asilpos.day?.offDevice ?? null } : {}),
     // ModPOS Z'si, banka POS Z'si (yazarkasa; geçişte eski sayfanın yüklemesi de kasa-okc olur) ve eski banka fişi ayrı
     // adlarla (photosLine; docs/planlar/okc-z.md §8)
@@ -186,7 +192,12 @@ export function extrasFrom(info: CashPhotoInfo | undefined, outs: CashOutDTO[], 
       : null,
     photoDiffs: info ? suspiciousDiffs(info.readings, savedFields(report)) : null,
     photoRead: Boolean(info?.readings.length),
-    cashOuts: outs.map((o) => ({ kind: o.kind, amount: o.amount, store: o.store, description: o.description, photo: o.photoId !== null })),
+    cashOuts: [
+      ...outs.map((o) => ({ kind: o.kind, amount: o.amount, store: o.store, description: o.description, photo: o.photoId !== null })),
+      // Önceki gün nakit iadesi (KP-17a, mağaza kasası): "Gün içinde çıkan"ın satırı, kasanın metnindeki gibi; Kasadan
+      // çıkanlar'da (Aylık harcamalar) yok
+      ...(iade > 0 ? [{ kind: "harcama" as const, amount: iade, store: null, description: IADE_NAKIT_ETIKETI, photo: false }] : []),
+    ],
     // Fişsiz çıkış (bulgu 2): onay kartlarıyla aynı hesap; AsilPOS gününde girilmemiş teslim fişsiz sayılmaz, gün sonu
     // gelmemişse (hareketler bekleniyor) ve Kasadan çıkanlar'dan önceki günde hesaplanmaz
     unreceipted: asilposMovesPending(asilpos) ? null : unreceiptedCashOut(report.cashOut, outs, asilpos?.asilpos ? (asilpos.day?.till ?? null) : null, report.date).unreceipted || null,
