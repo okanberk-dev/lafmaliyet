@@ -442,6 +442,15 @@ yazılır. Bitirince okutma kutusu kapanır, sayan "Sayım bitti, yetkili onayla
 ekranı da sonraki gönderimde duruma döner. Telefonda kalan okutma durum ekranında arka planda gönderilir ve "geç gelen" yazılır
 (sürüm artar, sayım yeniden kasaya gider; §4).
 
+Kasadan okutulan sayımda (KP-55) kişi, kasanın son okutmasındaki addır (varışa göre en son; kasa adı göndermediyse kişi yok,
+ekran şubenin dilinde yalnız "Till"/"Kasa" yazar). Kasanın cihaz satırına ad yazılmaz; okutmaya yazılan "Kasa" yer tutucusu
+(işlem geçmişi için) ekranda kişi adı sayılmaz.
+
+**Sınır: çevrimdışı telefon.** Yeni zamanlayıcı yok: telefon kuyruğunu yalnız gönderebildiğinde bildirir. Son gönderimden sonra
+çevrimdışı okutulanlar pencerede görünmez; bu yüzden başka cihazın boş kuyruğu o anla yazılır ("All sent as of 08:19",
+"Son gönderimde (08:19) hepsi gönderilmişti") ve pencerede not durur: "Çevrimdışı telefondaki okutmalar burada görünmez;
+bitirmeden önce okutanlara sorun." O okutmalar bağlantı gelince geç okutma olarak yazılır (§4).
+
 **Cihazlar tablosu** (göç 0132, yalnız ekleme): `magaza_stok_cihazlari` (`belge_id`, `cihaz`, `kisi_id`: 0 kasa, `kisi_adi`,
 `cihaz_adi`, `son_temas`, `kuyrukta`); birincil anahtar (belge, cihaz, kişi): aynı telefonu iki hesap kullanırsa iki satır.
 Her gönderim satırı günceller (aynı işlemde); okutma sayısı okutmalardan sayılır.
@@ -452,7 +461,8 @@ değişmedi"), "İptal edildi", "Geri çekildi" (nedeniyle). Kasanın bekleme ne
 satır sayısı yalnız yetkiliye. Uygulanmış sayımda "Kasa uyguladı: geri çekilemez".
 
 **Fark listesi** (`stok.onay`; `farkListesi`, `src/components/magaza/fark-listesi.tsx`). Süzgeçler: hepsi, fark olan, sayılmayan,
-iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; bölümsüz okutma sayılmaz), bilinmeyen barkod, kasada yok,
+iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; bölümsüz okutma sayılmaz; bölüm adında boşluk, büyük-küçük
+harf ve Türkçe I'lar ayırmaz: "İç Raf" = "iç raf" = "IÇ RAF"), bilinmeyen barkod, kasada yok,
 uygulanmayan (kasa uyguladıktan sonra). Arama ad, barkod ve SKU'da (en çok 80 karakter). Süzgeç, arama ve sayfa adreste
 (`?suzgec=&ara=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır. Telefonda (sm altı) kart, bilgisayarda tablo. Özet: fark olan
 ürün, eksik adet, fazla adet. Para yok (maliyet ve değer KP-56'da).

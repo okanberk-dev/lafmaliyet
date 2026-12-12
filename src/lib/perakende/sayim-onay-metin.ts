@@ -26,10 +26,15 @@ export interface OnayMetinleri {
   kuyruktaBekleyen: Sayi;
   kuyrukBildirilmedi: string;
   hepsiGonderildi: string;
+  /** Başka cihazın son gönderiminde kuyruğu boştu: bilgi o anındır (çevrimdışı telefon sonra okutmuş olabilir) */
+  hepsiGonderildiAn: (saat: string) => string;
+  cevrimdisiNotu: string;
   bu: string;
   kasa: string;
   telefon: string;
   hala: (kisi: string, cihaz: string) => string;
+  /** Kişi adı bilinmeyen cihaz (kasada adı gönderilmemiş okutma) */
+  halaCihaz: (cihaz: string) => string;
   halaNeden: Record<GeridekiNeden, string>;
   geriKalanNotu: string;
   yerelBekleyen: Sayi;
@@ -127,10 +132,13 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
     kuyruktaBekleyen: (n) => `Telefonda ${tr(n)} okutma bekliyor`,
     kuyrukBildirilmedi: "Bekleyen bilinmiyor",
     hepsiGonderildi: "Hepsi gönderildi",
+    hepsiGonderildiAn: (saat) => `Son gönderimde (${saat}) hepsi gönderilmişti`,
+    cevrimdisiNotu: "Çevrimdışı telefondaki okutmalar burada görünmez; bitirmeden önce okutanlara sorun.",
     bu: "bu cihaz",
     kasa: "Kasa",
     telefon: "Telefon",
     hala: (kisi, cihaz) => `${kisi} (${cihaz}) hâlâ okutuyor olabilir`,
+    halaCihaz: (cihaz) => `${cihaz} hâlâ okutuyor olabilir`,
     halaNeden: { bekleyen: "telefonunda gönderilmemiş okutma var", yeni: "son birkaç dakikada okuttu" },
     geriKalanNotu: "Yine de bitirebilirsiniz: geç gelen okutma yazılır ve sayım yeniden kasaya gider.",
     yerelBekleyen: (n) => `Bu telefonda ${tr(n)} okutma henüz gönderilmedi`,
@@ -293,10 +301,13 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
     kuyruktaBekleyen: (n) => `${cogul(n, "scan", "scans")} waiting on the phone`,
     kuyrukBildirilmedi: "Waiting scans unknown",
     hepsiGonderildi: "All sent",
+    hepsiGonderildiAn: (saat) => `All sent as of ${saat}`,
+    cevrimdisiNotu: "Scans waiting on an offline phone don't show here; check with the people scanning before you finish.",
     bu: "this device",
     kasa: "Till",
     telefon: "Phone",
     hala: (kisi, cihaz) => `${kisi} (${cihaz}) may still be scanning`,
+    halaCihaz: (cihaz) => `${cihaz} may still be scanning`,
     halaNeden: { bekleyen: "their phone has scans that haven't been sent", yeni: "they scanned in the last few minutes" },
     geriKalanNotu: "You can still finish: late scans are recorded and the count goes back to the till.",
     yerelBekleyen: (n) => `${cogul(n, "scan", "scans")} on this phone ${n === 1 ? "hasn't" : "haven't"} been sent yet`,
@@ -456,4 +467,14 @@ export function onayMetinleri(dil: string | null | undefined): OnayMetinleri {
 /** Sayının şubenin yerel biçimi */
 export function sayiYaz(n: number, dil: string | null | undefined): string {
   return dil === "en" ? en(n) : tr(n);
+}
+
+/**
+ * Bitir'in cihaz satırındaki kuyruk bilgisi. Bu cihazın kuyruğu tarayıcıdan okunur (şimdiki hali); başka cihazınki son
+ * gönderiminde bildirdiğidir: boşsa o anla söylenir, çünkü çevrimdışı telefon sonra okutmuş ve gönderememiş olabilir
+ */
+export function kuyrukMetni(om: OnayMetinleri, c: { kuyruk: number | null; bu: boolean; saat: string | null }): string {
+  if (c.kuyruk == null) return om.kuyrukBildirilmedi;
+  if (c.kuyruk > 0) return om.kuyruktaBekleyen(c.kuyruk);
+  return c.bu || !c.saat ? om.hepsiGonderildi : om.hepsiGonderildiAn(c.saat);
 }

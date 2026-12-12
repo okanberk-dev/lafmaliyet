@@ -284,9 +284,12 @@ function yolCoz(dosya: string, yol: string): string | null {
   return ham === null ? null : ham.replace(/\.(?:[cm]?[jt]sx?)$/, "").replace(/\/index$/, "");
 }
 
-/** Dosya stok belgesinin tablolarını adıyla anar ya da veri katmanını (ya da eylemlerini) içe aktarır */
+/**
+ * Dosya stok belgesinin tablolarını adıyla anar ya da veri katmanını (ya da eylemlerini) içe aktarır. Tablo adı tek tek sayılmaz:
+ * `magazaStok` ile başlayan her şema adı (belgeler, okutmalar, satırlar, cihazlar, özetler ve sonra eklenecek tablo) yakalanır
+ */
 function belgeyeDokunur(dosya: string, kaynak: string): boolean {
-  if (/magazaStok(Belgeleri|Okutmalari|BelgeSatirlari)|magaza_stok_/.test(kaynak)) return true;
+  if (/magazaStok[A-Z]\w*|magaza_stok_/.test(kaynak)) return true;
   return iceAktarmalar(kaynak).some((y) => {
     const c = yolCoz(dosya, y);
     // Veri katmanı, eylemleri ve kasa uçlarının veri katmanı ile denetimi (KP-46b)
@@ -305,6 +308,10 @@ test("sızıntı kapısının bulucusu: takma adlı, göreli ve dinamik içe akt
     ["src/server/data/x.ts", 'export * from "../actions/stok-belgesi/index";'],
     ["src/app/panel/x/page.tsx", 'import { stokBelgesiniGetir } from "@/server/actions/stok-belgesi";'],
     ["src/server/data/x.ts", "db.select().from(s.magazaStokOkutmalari)"],
+    // Bitir'in cihaz tablosu (KP-48b: kişi adı, cihaz adı, son temas, kuyruk) ve kasanın stok özeti
+    ["src/app/panel/sayim/x.ts", "getDb().select().from(s.magazaStokCihazlari)"],
+    ["src/server/data/x.ts", "db.select().from(schema.magazaStokOzetleri)"],
+    ["scripts/x.ts", "select * from magaza_stok_cihazlari"],
     ["scripts/x.ts", "select * from magaza_stok_belgeleri"],
   ];
   for (const [f, k] of evet) assert.equal(belgeyeDokunur(f, k), true, `${f}: ${k}`);
@@ -395,7 +402,7 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
 });
 
 test("yedek: üç tablo tam yedeğe girer (kural yok); dışa aktarım ve muhasebe paketi tablo adı saymaz", () => {
-  for (const t of ["magaza_stok_belgeleri", "magaza_stok_okutmalari", "magaza_stok_belge_satirlari"]) assert.equal(TABLE_RULES[t], undefined, t);
+  for (const t of ["magaza_stok_belgeleri", "magaza_stok_okutmalari", "magaza_stok_belge_satirlari", "magaza_stok_cihazlari"]) assert.equal(TABLE_RULES[t], undefined, t);
   for (const f of ["src/app/api/export/route.ts", "src/server/muhasebe/paket.ts"]) assert.doesNotMatch(read(f), /magaza_stok|magazaStok/, f);
 });
 

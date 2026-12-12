@@ -24,7 +24,9 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
-import { BELGE_DEGISTI, geridekiCihazlar, sayimEylemHatasi } from "../src/lib/perakende/sayim-onay";
+import { BELGE_DEGISTI, cihazEtiketi, geridekiCihazlar, sayimEylemHatasi } from "../src/lib/perakende/sayim-onay";
+import { onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
+import { kasaGonderimi } from "../src/lib/perakende/stok-kasa";
 import { KOR_SAYIM_YASAK_ANAHTARLAR } from "../src/lib/perakende/sayim-ucu";
 import * as s from "../src/server/db/schema";
 
@@ -396,5 +398,58 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     const gec = await gonder(kisi.personel, ac3.id, TELEFON_A, [olay("8680000000013")], { kuyrukta: 0 });
     assert.equal(gec.durum, 200);
     assert.equal((gec.govde as { sonuclar: { kod?: string }[] }).sonuclar[0].kod, "belge_kapali");
+  });
+
+  test("Bitir: kasadan okutan kişi son okutmanın adıyla; cihaz satırına sabit \"Kasa\" yazılmaz, adsız okutmada ekran şubenin dilinde", async () => {
+    await oturum(kisi.personel);
+    const ac = await acma.magazaSayimiAc("nairobi", { kapsam: "tam" });
+    assert.ok(ac.ok);
+    const id = ac.id;
+    assert.equal((await gonder(kisi.personel, id, TELEFON_A, [olay("8680000000013")], { kuyrukta: 0 })).durum, 200);
+    const kasadan = async (kisiAdi: string | null) => {
+      const k = kasaGonderimi({
+        v: 1,
+        sube: "nairobi",
+        kasa: KASA,
+        belge: id,
+        gonderim: simdi(),
+        olaylar: [{ id: randomUUID(), perakendeId: null, barkod: "8680000000020", adet: 1, geriAlinan: null, bolum: null, kisi: kisiAdi, zaman: simdi() }],
+      });
+      assert.ok(k);
+      const r = await b.kasaOkutmalariYaz("nairobi", { belge: id, kasa: KASA, gonderim: k.gonderim, kisiler: k.kisiler }, db);
+      assert.equal(r.yazilan, 1);
+    };
+    // Önce Zawadi, sonra Mary okutur: görünen ad sonuncunun (alfabetik en büyük değil)
+    await kasadan("Zawadi");
+    await new Promise((r) => setTimeout(r, 5));
+    await kasadan("Mary Wambui");
+    const cihazSatiri = async () =>
+      (await db.select().from(s.magazaStokCihazlari).where(and(eq(s.magazaStokCihazlari.belgeId, id), eq(s.magazaStokCihazlari.cihaz, `kasa:${KASA}`))))[0];
+    assert.equal((await cihazSatiri()).kisiAdi, null, "kasanın satırında sabit ad yok");
+    const en = onayMetinleri("en");
+    const kasaOf = async () => {
+      const r = await eylem.stokSayimCihazlari(id, "nairobi");
+      assert.ok(r.ok, !r.ok ? r.error : "");
+      return r.data.cihazlar.find((c) => c.cihaz === `kasa:${KASA}`)!;
+    };
+    const k1 = await kasaOf();
+    assert.deepEqual([k1.kisi, k1.kisiId, k1.okutma], ["Mary Wambui", null, 2]);
+    const g1 = geridekiCihazlar([k1], { cihaz: TELEFON_A, kisiId: kisi.personel.id, simdi: new Date().toISOString() });
+    assert.deepEqual(g1.map((x) => [x.kisi, x.neden]), [["Mary Wambui", "yeni"]]);
+    assert.equal(en.hala(k1.kisi!, cihazEtiketi(k1, en.kasa, en.telefon)), "Mary Wambui (Till) may still be scanning");
+    // Kasa adı göndermedi: okutmada yer tutucu kalır (işlem geçmişi için), ekran kişi adı saymaz, şubenin dilinde "Till" der
+    await new Promise((r) => setTimeout(r, 5));
+    await kasadan(null);
+    const k2 = await kasaOf();
+    assert.deepEqual([k2.kisi, k2.okutma], [null, 3]);
+    const satir = en.halaCihaz(cihazEtiketi(k2, en.kasa, en.telefon));
+    assert.equal(satir, "Till may still be scanning");
+    assert.doesNotMatch(JSON.stringify(k2) + satir, /Kasa"|"Kasa/, "İngilizce ekranda Türkçe yer tutucu yok");
+    // Telefonun satırı kişinin adını taşımaya devam eder
+    const tel = (await db.select().from(s.magazaStokCihazlari).where(and(eq(s.magazaStokCihazlari.belgeId, id), eq(s.magazaStokCihazlari.cihaz, TELEFON_A))))[0];
+    assert.equal(tel.kisiAdi, "Otieno");
+    await oturum(kisi.mudur);
+    const ip = await eylem.stokBelgesiniIptalEt(id, "Deneme sayımı", (await belgeOku(id)).surum);
+    assert.ok(ip.ok);
   });
 });

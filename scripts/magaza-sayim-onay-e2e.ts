@@ -375,14 +375,35 @@ async function main() {
       await p.sayfa.waitForSelector("[data-sayim-ekrani][data-sozluk='hazir']", { timeout: 30_000 });
     }
 
+    // Kasada da okutulur (KP-55'in imzalı ucu): kişi kasiyerin adıyla görünür, Türkçe "Kasa" yer tutucusu değil
+    const kasaOlayi = await kasa("/api/panel/pos/stok/belge/olaylar", {
+      v: 1,
+      sube: SUBE,
+      kasa: KASA,
+      belge,
+      gonderim: new Date().toISOString(),
+      olaylar: [{ id: randomUUID(), perakendeId: null, barkod: barkodOf(30), adet: 1, geriAlinan: null, bolum: null, kisi: "Mary Wambui", zaman: new Date().toISOString() }],
+    });
+    denetle(kasaOlayi.durum === 200 && kasaOlayi.govde?.yazilan === 1, `kasanın okutması yazıldı (${kasaOlayi.durum} ${JSON.stringify(kasaOlayi.govde)})`);
+
     // 2. Bitir: uyarı adıyla, engellemez
     console.log("2. Bitir (personel, 320 px)");
     await p.sayfa.click("[data-sayim-eylemleri-ekran] [data-sayim-bitir]");
     await p.sayfa.waitForSelector("[data-bitir-cihazlar]", { timeout: 15_000 });
     const uyari = await metinOf(p.sayfa, "[data-geride-kalan]");
     denetle(/Kamau \(.+ · [0-9A-Z-]{4}\) may still be scanning/.test(uyari) && /haven't been sent/.test(uyari), `Bitir uyarısı kişi ve cihaz adıyla: "${uyari.slice(0, 120)}"`);
+    denetle(/Mary Wambui \(Till\) may still be scanning/.test(uyari) && !/Kasa/.test(uyari), `Bitir uyarısı kasada okutanı kasiyerin adıyla söyler: "${uyari.slice(0, 200)}"`);
     const cihazlar = await p.sayfa.evaluate(() => [...document.querySelectorAll("[data-cihaz-satiri]")].map((x) => x.textContent ?? ""));
-    denetle(cihazlar.length === 2 && cihazlar.some((x) => /Otieno/.test(x) && /this device/.test(x)) && cihazlar.some((x) => /Kamau/.test(x) && /waiting on the phone/.test(x)), `cihaz listesi: ${JSON.stringify(cihazlar)}`);
+    denetle(
+      cihazlar.length === 3 &&
+        cihazlar.some((x) => /Otieno/.test(x) && /this device/.test(x)) &&
+        cihazlar.some((x) => /Kamau/.test(x) && /waiting on the phone/.test(x)) &&
+        cihazlar.some((x) => /^Mary Wambui · Till/.test(x)) &&
+        !cihazlar.some((x) => /Kasa/.test(x)),
+      `cihaz listesi: ${JSON.stringify(cihazlar)}`,
+    );
+    const cevrimdisi = await metinOf(p.sayfa, "[data-cevrimdisi-notu]");
+    denetle(/offline phone/.test(cevrimdisi), `pencere çevrimdışı telefonun okutmalarının görünmediğini söyler ("${cevrimdisi}")`);
     await duzen(p.sayfa, "Bitir penceresi 320 px");
     await ingilizce(p.sayfa, "Bitir penceresi");
     await ekran(p.sayfa, "onay-bitir-320");

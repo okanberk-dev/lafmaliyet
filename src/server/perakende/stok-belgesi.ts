@@ -47,7 +47,7 @@ import {
 } from "@/lib/perakende/stok-belgesi";
 import { BELGE_DEGISTI, farkOzeti, ikiKezSayilmisOlabilir, onayaGirer, surumTutar, type FarkOzeti, type FarkSuzgeci, type SayimCihazi } from "@/lib/perakende/sayim-onay";
 import type { SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
-import { gunlukHatasi, kasaStokDurumu, kasaStokKey, kasaStokUyarisi, type KasaStokDurumu } from "@/lib/perakende/stok-kasa";
+import { gunlukHatasi, KASA_KISI_ADI, kasaStokDurumu, kasaStokKey, kasaStokUyarisi, type KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import { can, isAdmin, type Capability } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
@@ -672,11 +672,12 @@ async function olaylariYaz(
 
 /**
  * Cihazın son teması (KP-48b): belge, cihaz ve kişi başına son gönderimin anı ve telefonun bildirdiği kuyruk. Gönderim kapalı
- * belgeye de gelse yazılır (cihaz hâlâ gönderiyor); düzeltmenin reddi işlemi geri alırsa temas da yazılmamış olur
+ * belgeye de gelse yazılır (cihaz hâlâ gönderiyor); düzeltmenin reddi işlemi geri alırsa temas da yazılmamış olur. Kasanın
+ * satırına kişi adı yazılmaz: kasada okutan her olayda değişebilir, görünen ad son okutmanınkidir (sayimCihazlari)
  */
 async function temasYaz(tx: Tx, belgeId: number, cihaz: { cihaz: string; cihazAdi: string | null; kuyrukta?: number | null }, yazar: OlayYazari, an: Date): Promise<void> {
   const c = s.magazaStokCihazlari;
-  const deger = { kisiAdi: yazar.kisiAdi.slice(0, 80), sonTemas: an, kuyrukta: cihaz.kuyrukta ?? null };
+  const deger = { kisiAdi: yazar.kisiId == null ? null : yazar.kisiAdi.slice(0, 80), sonTemas: an, kuyrukta: cihaz.kuyrukta ?? null };
   await tx
     .insert(c)
     .values({ belgeId, cihaz: cihaz.cihaz, kisiId: yazar.kisiId ?? 0, cihazAdi: cihaz.cihazAdi?.slice(0, 80) ?? null, ...deger })
@@ -1391,7 +1392,8 @@ export async function sayimCihazlari(kisi: StokKisisi, belgeId: unknown, subeId:
       .select({
         cihaz: o.cihaz,
         kisiId: sql<number>`coalesce(${o.kisiId}, 0)`,
-        kisi: sql<string | null>`max(${o.kisiAdi})`,
+        // Son okutmanın kişisi (varışa, sonra cihazın anına göre); max() alfabetik seçerdi
+        kisi: sql<string | null>`(array_agg(${o.kisiAdi} order by ${o.varisAt} desc, ${o.zaman} desc) filter (where ${o.kisiAdi} is not null))[1]`,
         cihazAdi: sql<string | null>`max(${o.cihazAdi})`,
         okutma: sql<number>`count(*) filter (where ${o.geriAlinan} is null and not exists (select 1 from ${o} g where g.geri_alinan = ${o}.id))::int`,
         sonVaris: sql<Date>`max(${o.varisAt})`,
@@ -1403,6 +1405,10 @@ export async function sayimCihazlari(kisi: StokKisisi, belgeId: unknown, subeId:
     kasaStokDestegi(b.branchId, db),
   ]);
   const anahtar = (cihaz: string, kisiId: number) => `${kisiId}\u0000${cihaz}`;
+  // Kasanın kişisiz olayının ve cihazının yer tutucusu ("Kasa") ad değildir: ekran şubenin dilinde "Kasa"/"Till" yazar
+  const kasaMi = (cihaz: string) => cihaz.startsWith("kasa:");
+  const kisiOf = (cihaz: string, ad: string | null | undefined) => (ad && !(kasaMi(cihaz) && ad === KASA_KISI_ADI) ? ad : null);
+  const cihazAdiOf = (cihaz: string, ad: string | null | undefined) => (kasaMi(cihaz) ? null : (ad ?? null));
   const byTemas = new Map(temaslar.map((t) => [anahtar(t.cihaz, t.kisiId), t]));
   const cihazlar = new Map<string, SayimCihazi>();
   for (const x of olaylar) {
@@ -1411,9 +1417,9 @@ export async function sayimCihazlari(kisi: StokKisisi, belgeId: unknown, subeId:
     const sonTemas = t?.sonTemas && (!sonVaris || t.sonTemas > sonVaris) ? t.sonTemas : sonVaris;
     cihazlar.set(anahtar(x.cihaz, Number(x.kisiId)), {
       cihaz: x.cihaz,
-      cihazAdi: t?.cihazAdi ?? x.cihazAdi ?? null,
+      cihazAdi: cihazAdiOf(x.cihaz, t?.cihazAdi ?? x.cihazAdi),
       kisiId: Number(x.kisiId) || null,
-      kisi: t?.kisiAdi ?? x.kisi ?? null,
+      kisi: kisiOf(x.cihaz, t?.kisiAdi ?? x.kisi),
       okutma: x.okutma,
       sonTemas: sonTemas ? sonTemas.toISOString() : null,
       kuyrukta: t?.kuyrukta ?? null,
@@ -1422,7 +1428,7 @@ export async function sayimCihazlari(kisi: StokKisisi, belgeId: unknown, subeId:
   // Okutması yazılmamış ama gönderen cihaz (bütün gönderimi kapalı belgeye ya da hep yinelenen)
   for (const t of temaslar) {
     const k = anahtar(t.cihaz, t.kisiId);
-    if (!cihazlar.has(k)) cihazlar.set(k, { cihaz: t.cihaz, cihazAdi: t.cihazAdi, kisiId: t.kisiId || null, kisi: t.kisiAdi, okutma: 0, sonTemas: t.sonTemas.toISOString(), kuyrukta: t.kuyrukta });
+    if (!cihazlar.has(k)) cihazlar.set(k, { cihaz: t.cihaz, cihazAdi: cihazAdiOf(t.cihaz, t.cihazAdi), kisiId: t.kisiId || null, kisi: kisiOf(t.cihaz, t.kisiAdi), okutma: 0, sonTemas: t.sonTemas.toISOString(), kuyrukta: t.kuyrukta });
   }
   return {
     belge: { id: b.id, durum: b.durum as BelgeDurumu, surum: b.surum },
@@ -1960,7 +1966,7 @@ export async function kasaOkutmalariYaz(
   const p = okutmaGonderimiSemasi.safeParse(g.gonderim);
   if (!p.success) throw new KasaBelgeHatasi("invalid", { field: "olaylar" });
   try {
-    const r = await olaylariYaz(db, b.id, subeId, p.data, { cihaz: p.data.cihaz, cihazAdi: p.data.cihazAdi }, { kisiId: null, kisiAdi: "Kasa" }, false, g.kisiler);
+    const r = await olaylariYaz(db, b.id, subeId, p.data, { cihaz: p.data.cihaz, cihazAdi: p.data.cihazAdi }, { kisiId: null, kisiAdi: KASA_KISI_ADI }, false, g.kisiler);
     return { yazilan: r.yazilan, yinelenen: r.yinelenen, reddedilen: r.reddedilen.length, simdi: r.simdi };
   } catch (e) {
     if (e instanceof UserError && e.message === BELGE_KAPALI) throw new KasaBelgeHatasi("belge_kapali");

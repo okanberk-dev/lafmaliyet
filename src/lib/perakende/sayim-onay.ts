@@ -31,9 +31,19 @@ export interface BolumOkutmasi {
   cihaz: string;
 }
 
-/** Bölüm etiketinin karşılaştırılan hali: boşluklar sadeleşir, büyük-küçük harf ayrılmaz ("Raf 3" = " raf  3") */
+/**
+ * Bölüm etiketinin karşılaştırılan hali: boşluklar sadeleşir, büyük-küçük harf ayrılmaz ("Raf 3" = " raf  3"). Türkçe I'lar tek
+ * harfe düşer: telefon klavyesi ilk harfi büyütür ("İç Raf" = "iç raf" = "IÇ RAF"); küçültme büyük İ'yi i + birleşik nokta
+ * (U+0307) yapar, i'nin üstündeki o nokta silinir (başka harfin noktası kalır) ve noktasız ı da i sayılır
+ */
 export function bolumAnahtari(bolum: string | null | undefined): string | null {
-  const s = (bolum ?? "").normalize("NFKC").replace(/\s+/g, " ").trim().toLocaleLowerCase("en");
+  const s = (bolum ?? "")
+    .normalize("NFKC")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLocaleLowerCase("en")
+    .replace(/i\u0307/g, "i")
+    .replace(/ı/g, "i");
   return s || null;
 }
 

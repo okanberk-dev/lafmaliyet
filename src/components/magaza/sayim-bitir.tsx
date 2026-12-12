@@ -9,7 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { useActionTransition } from "@/components/ui/action-error";
 import { kuyrukAnahtari, kuyrukOku } from "@/lib/perakende/sayim-kuyruk";
 import { cihazEtiketi, geridekiCihazlar, sayimEylemHatasi, type SayimCihazi, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
-import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
+import { kuyrukMetni, onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -156,7 +156,7 @@ export function SayimBitir({
                     <p key={`${g.kisiId ?? 0}:${g.cihaz}`} className="flex items-start gap-2">
                       <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                       <span>
-                        <span className="font-medium">{om.hala(g.kisi ?? om.telefon, etiket(g))}</span>: {om.halaNeden[g.neden]}
+                        <span className="font-medium">{g.kisi ? om.hala(g.kisi, etiket(g)) : om.halaCihaz(etiket(g))}</span>: {om.halaNeden[g.neden]}
                       </span>
                     </p>
                   ))}
@@ -174,10 +174,12 @@ export function SayimBitir({
                     {veri.cihazlar.map((c) => {
                       const bu = c.cihaz === veri.buCihaz && c.kisiId === kisiId;
                       const kuyruk = bu ? veri.yerel : c.kuyrukta;
+                      const saat = c.sonTemas ? new Date(c.sonTemas).toLocaleTimeString(yerel, { hour: "2-digit", minute: "2-digit" }) : null;
                       return (
                         <li key={`${c.kisiId ?? 0}:${c.cihaz}`} className="flex flex-col gap-0.5 px-4 py-2.5 text-sm" data-cihaz-satiri={c.cihaz}>
                           <span className="font-medium break-words text-ink">
-                            {c.kisi ?? "—"} · {etiket(c)}
+                            {c.kisi ? `${c.kisi} · ` : ""}
+                            {etiket(c)}
                             {bu ? <span className="font-normal text-ink-mute"> ({om.bu})</span> : null}
                           </span>
                           <span className="text-ink-mute">
@@ -187,18 +189,21 @@ export function SayimBitir({
                                 {" · "}
                                 {om.sonTemas}{" "}
                                 <time dateTime={c.sonTemas} suppressHydrationWarning>
-                                  {new Date(c.sonTemas).toLocaleTimeString(yerel, { hour: "2-digit", minute: "2-digit" })}
+                                  {saat}
                                 </time>
                               </>
                             ) : null}
                             {" · "}
-                            {kuyruk == null ? om.kuyrukBildirilmedi : kuyruk > 0 ? om.kuyruktaBekleyen(kuyruk) : om.hepsiGonderildi}
+                            <span data-kuyruk-metni="">{kuyrukMetni(om, { kuyruk, bu, saat })}</span>
                           </span>
                         </li>
                       );
                     })}
                   </ul>
                 )}
+                <p className="text-sm text-ink-mute" data-cevrimdisi-notu="">
+                  {om.cevrimdisiNotu}
+                </p>
               </section>
             </>
           ) : null}

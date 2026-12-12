@@ -40,7 +40,7 @@ import {
   type SayimCihazi,
   type SayimEylemHatasi,
 } from "../src/lib/perakende/sayim-onay";
-import { ONAY_METINLERI, onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
+import { kuyrukMetni, ONAY_METINLERI, onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
 import { KOR_SAYIM_YASAK_ANAHTARLAR, sayimZarfiSemasi } from "../src/lib/perakende/sayim-ucu";
 import { BELGE_DURUMLARI, gecis } from "../src/lib/perakende/stok-belgesi";
 import { KASA_STOK_METNI } from "../src/lib/perakende/stok-kasa";
@@ -70,6 +70,25 @@ test("iki kez: aynı bölümde aynı ürün iki ayrı cihazdan; aynı cihazın i
   assert.equal(bolumAnahtari("  Raf  3 "), "raf 3");
   assert.equal(bolumAnahtari("   "), null);
   assert.equal(bolumAnahtari(null), null);
+});
+
+test("iki kez: Türkçe I'lar bölümü ayırmaz (telefon klavyesi ilk harfi büyütür: \"İç Raf\" = \"iç raf\" = \"IÇ RAF\")", () => {
+  const anahtar = bolumAnahtari("iç raf");
+  for (const b of ["İç Raf", "IÇ RAF", " iç  raf ", "İÇ RAF", "ıç raf"]) assert.equal(bolumAnahtari(b), anahtar, b);
+  assert.equal(anahtar, "iç raf");
+  assert.ok(!/\u0307/.test(bolumAnahtari("İç Raf")!), "birleşik nokta kalmaz");
+  assert.equal(bolumAnahtari("Shelf 7"), bolumAnahtari("SHELF 7"), "İngilizce etiket bozulmaz");
+  assert.equal(bolumAnahtari("Shelf 7"), "shelf 7");
+  assert.notEqual(bolumAnahtari("Żywność"), bolumAnahtari("zywnosc"), "başka harfin noktası silinmez");
+  assert.deepEqual(
+    ikiKezSayilmisOlabilir([
+      { urunId: 4, bolum: "İç Raf", cihaz: "tel-otieno" },
+      { urunId: 4, bolum: "iç raf", cihaz: "tel-kamau" },
+      { urunId: 6, bolum: "Işık", cihaz: "tel-otieno" },
+      { urunId: 6, bolum: "ışık", cihaz: "tel-kamau" },
+    ]),
+    [4, 6],
+  );
 });
 
 // ---------------------------------------------------------------- Bitir: geride kalan cihaz
@@ -327,4 +346,46 @@ test("kör sayım: Bitir ve durum kartı sayana rakam taşımaz; fark listesi ve
   assert.match(sayfa, /\{y && liste && sonra\.durum === "incelemede" \? \(\s*<SayimOnayPaneli/);
   // Sayana bitmiş sayımda tek cümle
   assert.equal(ONAY_METINLERI.tr.durumMetni.sayanBitti, "Sayım bitti, yetkili onaylayacak");
+});
+
+// ---------------------------------------------------------------- Tarayıcı denemeleri yeniden koşulabilir
+
+test("tarayıcı denemeleri belgeyi silmeden önce belgeye bağlı her tabloyu siler (yeni tablo eklenince de)", () => {
+  const sema = readFileSync(join(process.cwd(), "src/server/db/schema.ts"), "utf8");
+  // Belgeye yabancı anahtarla bağlı tablolar şemadan bulunur: liste elle tutulmaz
+  const bagli = sema
+    .split(/\nexport const /)
+    .filter((b) => /references\(\(\) => magazaStokBelgeleri\.id/.test(b))
+    .map((b) => /pgTable\(\s*"([a-z_]+)"/.exec(b)?.[1])
+    .filter((t): t is string => !!t)
+    .sort();
+  assert.deepEqual(bagli, ["magaza_stok_belge_satirlari", "magaza_stok_cihazlari", "magaza_stok_okutmalari"]);
+  for (const f of ["scripts/magaza-sayim-e2e.ts", "scripts/magaza-sayim-onay-e2e.ts"]) {
+    const k = readFileSync(join(process.cwd(), f), "utf8");
+    const belge = k.indexOf("DELETE FROM magaza_stok_belgeleri");
+    assert.ok(belge > 0, f);
+    for (const t of bagli) {
+      const i = k.indexOf(`DELETE FROM ${t} `);
+      assert.ok(i >= 0 && i < belge, `${f}: ${t} belgeden önce silinmeli`);
+    }
+  }
+});
+
+test("Bitir'in kuyruk bilgisi: başka cihazın boş kuyruğu son gönderimin anıyla söylenir (çevrimdışı telefon sonra okutmuş olabilir)", () => {
+  const tr = onayMetinleri("tr");
+  const en = onayMetinleri("en");
+  assert.equal(kuyrukMetni(en, { kuyruk: 0, bu: false, saat: "08:19" }), "All sent as of 08:19");
+  assert.equal(kuyrukMetni(tr, { kuyruk: 0, bu: false, saat: "08:19" }), "Son gönderimde (08:19) hepsi gönderilmişti");
+  // Bu cihazın kuyruğu tarayıcıdan okunur: şimdiki hal
+  assert.equal(kuyrukMetni(en, { kuyruk: 0, bu: true, saat: "08:19" }), "All sent");
+  assert.equal(kuyrukMetni(en, { kuyruk: 3, bu: false, saat: "08:19" }), "3 scans waiting on the phone");
+  assert.equal(kuyrukMetni(en, { kuyruk: null, bu: false, saat: "08:19" }), "Waiting scans unknown");
+  for (const om of [tr, en]) assert.ok(om.cevrimdisiNotu.length > 20);
+  assert.match(en.cevrimdisiNotu, /offline/);
+  assert.match(tr.cevrimdisiNotu, /Çevrimdışı/);
+  // Pencere notu ve zamanlı ifadeyi gösterir
+  const pencere = readFileSync(join(process.cwd(), "src/components/magaza/sayim-bitir.tsx"), "utf8");
+  assert.match(pencere, /om\.cevrimdisiNotu/);
+  assert.match(pencere, /kuyrukMetni\(om, \{ kuyruk, bu, saat \}\)/);
+  assert.doesNotMatch(pencere, /: om\.hepsiGonderildi\}/);
 });
