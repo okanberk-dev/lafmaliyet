@@ -18,6 +18,7 @@ import {
   type SayimOlaySonucu,
   type SayimOlayYaniti,
 } from "@/lib/perakende/sayim-ucu";
+import { cihazAdiOf } from "@/lib/perakende/sayim-onay";
 import { BELGE_KAPALI, OKUTMA_RED_NEDENLERI, okutmaBarkodu, type OkutmaGirdisi, type OkutmaRedNedeni } from "@/lib/perakende/stok-belgesi";
 import { can, isAdmin } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
@@ -166,7 +167,10 @@ export async function olaylariAl(request: Request): Promise<Response> {
     const sonuclar: SayimOlaySonucu[] = [];
     const urunIds = new Set<number>();
     const barkodlar = new Set<string>();
-    const ortak = { cihaz: z.cihaz, cihazAdi: z.cihazAdi, gonderim: z.gonderim };
+    // Cihaz adı telefondan (modeli bilen tarayıcı); yoksa tarayıcının tanıtımından ("Android telefon", "iPhone"). Kuyruk sayısı
+    // isteğe bağlı (KP-48b): Bitir'in "hâlâ okutuyor olabilir" uyarısı için
+    const ortak = { cihaz: z.cihaz, cihazAdi: z.cihazAdi ?? cihazAdiOf(request.headers.get("user-agent")), gonderim: z.gonderim };
+    const secenek = { kuyrukta: z.kuyrukta ?? null };
     if (z.olaylar) {
       const gecerli: OkutmaGirdisi[] = [];
       const gorulen = new Set<string>();
@@ -187,7 +191,7 @@ export async function olaylariAl(request: Request): Promise<Response> {
       if (gecerli.length) {
         const asil = new Map(gecerli.map((o) => [o.id.toLowerCase(), o.id]));
         try {
-          const r = await okutmalariYaz(kisi, z.belge, { ...ortak, olaylar: gecerli });
+          const r = await okutmalariYaz(kisi, z.belge, { ...ortak, olaylar: gecerli }, undefined, secenek);
           for (const x of r.sonuclar) {
             const id = asil.get(x.id) ?? x.id;
             // Yinelenen olayın ürünü de toplamlara girer: yanıtı kaybolan gönderimi yeniden yollayan (ya da kuyruğu başka
@@ -209,7 +213,7 @@ export async function olaylariAl(request: Request): Promise<Response> {
       const d = z.duzeltme;
       const ids = [d.geriAlmaId, ...(d.yeniOlayId ? [d.yeniOlayId] : [])];
       try {
-        const r = await adetDuzelt(kisi, z.belge, { olayId: d.olayId, yeniAdet: d.yeniAdet, geriAlmaId: d.geriAlmaId, yeniOlayId: d.yeniOlayId, zaman: d.zaman, ...ortak });
+        const r = await adetDuzelt(kisi, z.belge, { olayId: d.olayId, yeniAdet: d.yeniAdet, geriAlmaId: d.geriAlmaId, yeniOlayId: d.yeniOlayId, zaman: d.zaman, ...ortak, ...secenek });
         for (const x of r.sonuclar) {
           sonuclar.push({ id: ids.find((i) => i.toLowerCase() === x.id) ?? x.id, durum: x.durum === "yinelenen" ? "yinelenen" : x.urunId == null ? "bilinmeyen" : "yazildi", urunId: x.urunId });
           if (x.urunId != null) urunIds.add(x.urunId);

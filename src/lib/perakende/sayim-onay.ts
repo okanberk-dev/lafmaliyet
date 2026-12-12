@@ -1,0 +1,311 @@
+/**
+ * Mağaza sayımının bitişi ve onayının saf kuralları (KP-48b; docs/MAGAZA-STOK.md › Bitiş ve onay ekranı): belgenin sürümüyle
+ * eylem, "iki kez sayılmış olabilir" kuralı, geride kalan cihazın uyarısı, fark listesinin süzgeçleri ve özeti (onayın özeti
+ * aynı işlevden: veri katmanı da onu kullanır), onay düğmesinin etkinliği, cihazın görünen adı, veri katmanının doğal
+ * cümlesinin ekranın koduna çevrilmesi.
+ *
+ * Saf: veritabanına, sunucuya ve Next'e bağlı değil; istemci de içe aktarır.
+ */
+
+import type { KasaStokDurumu } from "./stok-kasa";
+import { gecis, type BelgeDurumu, type SayilmayanlarKarari } from "./stok-belgesi";
+
+// ---------------------------------------------------------------- Belgenin sürümü
+
+/**
+ * Ekranın gördüğü sürüm belgeninkinden farklı (başka sekme, başka yetkili ya da kasa belgeyi değiştirdi): eylem yapılmaz. Çift
+ * tıklama ve iki yetkilinin aynı anda onayı tek sonuç verir (ikincisi bunu alır)
+ */
+export const BELGE_DEGISTI = "Belge değişti, yeniden yükleyin";
+
+/** Eylemin taşıdığı sürüm belgeninkiyle aynı mı (sürüm verilmediyse denetlenmez: eski çağıranlar) */
+export function surumTutar(beklenen: number | null | undefined, gercek: number): boolean {
+  return beklenen == null || beklenen === gercek;
+}
+
+// ---------------------------------------------------------------- İki kez sayılmış olabilir
+
+export interface BolumOkutmasi {
+  urunId: number;
+  bolum: string | null;
+  cihaz: string;
+}
+
+/** Bölüm etiketinin karşılaştırılan hali: boşluklar sadeleşir, büyük-küçük harf ayrılmaz ("Raf 3" = " raf  3") */
+export function bolumAnahtari(bolum: string | null | undefined): string | null {
+  const s = (bolum ?? "").normalize("NFKC").replace(/\s+/g, " ").trim().toLocaleLowerCase("en");
+  return s || null;
+}
+
+/**
+ * "İki kez sayılmış olabilir": aynı bölümde aynı ürün iki ya da daha çok ayrı cihazdan okutulmuş (iki kişi aynı rafı saymış
+ * olabilir). Girdi geri alınmamış okutmalardır (geri alınan ve geri alan olay girmez). Bölümü yazılmamış okutma bu kurala girmez:
+ * hangi rafta okutulduğu bilinmez, aynı ürün mağazanın iki yerinde durabilir. Ürün kimlikleri artan sırada
+ */
+export function ikiKezSayilmisOlabilir(okutmalar: readonly BolumOkutmasi[]): number[] {
+  const cihazlar = new Map<string, Set<string>>();
+  const supheli = new Set<number>();
+  for (const o of okutmalar) {
+    const b = bolumAnahtari(o.bolum);
+    if (!b) continue;
+    const k = `${o.urunId}\u0000${b}`;
+    const s = cihazlar.get(k) ?? new Set<string>();
+    s.add(o.cihaz);
+    cihazlar.set(k, s);
+    if (s.size > 1) supheli.add(o.urunId);
+  }
+  return [...supheli].sort((a, b) => a - b);
+}
+
+// ---------------------------------------------------------------- Geride kalan cihaz (Bitir'in uyarısı)
+
+export interface SayimCihazi {
+  cihaz: string;
+  cihazAdi: string | null;
+  /** Okutan hesap (kasadan gelende boş) */
+  kisiId: number | null;
+  kisi: string | null;
+  /** Bu cihazdan bu kişinin yazılmış okutma sayısı */
+  okutma: number;
+  /** Son gönderimin (temas) anı, panelin saatiyle */
+  sonTemas: string | null;
+  /** Telefonun son gönderiminde bildirdiği, kuyruğunda kalan okutma (boş: bildirmedi) */
+  kuyrukta: number | null;
+}
+
+/** "Son birkaç dakika": bu süre içinde gönderen cihaz hâlâ okutuyor olabilir */
+export const GERIDE_KALAN_MS = 5 * 60_000;
+
+export type GeridekiNeden = "bekleyen" | "yeni";
+
+/**
+ * Bitir'den önce uyarılacak cihazlar: bu ekranın cihazı (ve bu kişi) dışında, kuyruğunda gönderilmemiş okutma bildiren ya da son
+ * birkaç dakikada gönderen cihaz. Uyarı Bitir'i engellemez (geç gelen okutma kuralı belgeyi kasaya geri döndürür); açıkça
+ * onaylatır. `simdi` panelin saati (telefonun saati yanlış olabilir)
+ */
+export function geridekiCihazlar(
+  cihazlar: readonly SayimCihazi[],
+  o: { cihaz: string | null; kisiId: number | null; simdi: string | number | Date; esikMs?: number },
+): (SayimCihazi & { neden: GeridekiNeden })[] {
+  const simdi = new Date(o.simdi).getTime();
+  const esik = o.esikMs ?? GERIDE_KALAN_MS;
+  const out: (SayimCihazi & { neden: GeridekiNeden })[] = [];
+  for (const c of cihazlar) {
+    if (c.cihaz === o.cihaz && c.kisiId === o.kisiId) continue;
+    if ((c.kuyrukta ?? 0) > 0) {
+      out.push({ ...c, neden: "bekleyen" });
+      continue;
+    }
+    const an = c.sonTemas ? new Date(c.sonTemas).getTime() : Number.NaN;
+    if (Number.isFinite(an) && Number.isFinite(simdi) && simdi - an <= esik) out.push({ ...c, neden: "yeni" });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Cihazın görünen adı
+
+/**
+ * Telefonun bildirdiği ya da tarayıcısından çıkan model adı ("TC21", "SM-A515F"); bulunamazsa sistemin adı (Android, iPhone,
+ * Windows). Chrome'un kısaltılmış tanıtımı modeli "K" yazar: o ad sayılmaz. En çok 40 karakter
+ */
+export function cihazAdiOf(tanitim: string | null | undefined, model?: string | null): string | null {
+  const temiz = (s: string | null | undefined) => (s ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40);
+  const m = temiz(model);
+  if (m && m !== "K") return m;
+  const ua = tanitim ?? "";
+  const android = /Android[^;)]*;\s*([^;)]+?)(?:\s+Build\/[^;)]*)?\s*[;)]/.exec(ua);
+  if (android) {
+    const ad = temiz(android[1]);
+    if (ad && ad !== "K" && !/^(wv|Linux|U|[a-z]{2}(-[A-Z]{2})?)$/.test(ad)) return ad;
+    return "Android";
+  }
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/iPad/.test(ua)) return "iPad";
+  if (/Windows/.test(ua)) return "Windows";
+  if (/Macintosh|Mac OS X/.test(ua)) return "Mac";
+  if (/Linux/.test(ua)) return "Linux";
+  return null;
+}
+
+/** Cihazın listedeki adı: kasa "Kasa", telefon model adı ve kimliğinin son dört karakteri (aynı model iki telefon ayrılır) */
+export function cihazEtiketi(c: Pick<SayimCihazi, "cihaz" | "cihazAdi">, kasaAdi: string, telefonAdi: string): string {
+  if (c.cihaz.startsWith("kasa:")) return kasaAdi;
+  return `${c.cihazAdi || telefonAdi} · ${c.cihaz.slice(-4).toUpperCase()}`;
+}
+
+// ---------------------------------------------------------------- Fark listesi
+
+/** Fark listesinin süzgeçleri: hepsi, fark olan, sayılmayan, iki kez sayılmış olabilir, bilinmeyen barkod, kasada yok, uygulanmayan */
+export const FARK_SUZGECLERI = ["hepsi", "fark", "sayilmayan", "iki_kez", "bilinmeyen", "kasada_yok", "uygulanmadi"] as const;
+export type FarkSuzgeci = (typeof FARK_SUZGECLERI)[number];
+
+export function farkSuzgeciOku(v: unknown): FarkSuzgeci {
+  return typeof v === "string" && (FARK_SUZGECLERI as readonly string[]).includes(v) ? (v as FarkSuzgeci) : "hepsi";
+}
+
+/** Sayfa boyu: 12.000 satırlık sayımda da telefonun çizdiği sunucuda süzülmüş en çok bu kadar satır */
+export const FARK_SAYFA_BOYU = 50;
+/** Aramanın en uzun metni */
+export const FARK_ARAMA_EN_COK = 80;
+
+export function sayfaOku(v: unknown): number {
+  const n = typeof v === "string" && /^\d{1,6}$/.test(v) ? Number(v) : typeof v === "number" ? Math.trunc(v) : 1;
+  return Math.min(100_000, Math.max(1, Number.isFinite(n) ? n : 1));
+}
+
+export function aramaOku(v: unknown): string {
+  return typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, FARK_ARAMA_EN_COK) : "";
+}
+
+/** Belgenin satırının onaya ilişkin alanları (kasanın sonucundan) */
+export interface OnaySatiri {
+  sayilmadi: boolean;
+  kasadaYok: boolean;
+  karar: string | null;
+  fark: number | null;
+  beklenen: number | null;
+}
+
+/** Satır onayla stoğa yazılır mı: sayılmış, kasada karşılığı olan, reddedilmemiş */
+export function onayaGirer(x: OnaySatiri): boolean {
+  return !x.sayilmadi && !x.kasadaYok && x.karar !== "ret";
+}
+
+export interface FarkOzeti {
+  /** Onaya giren ve farkı sıfır olmayan ürün */
+  farkOlan: number;
+  /** Eksik ve fazla adet toplamı (eksik artı sayı olarak) */
+  eksik: number;
+  fazla: number;
+  /** Sayılmayan ürün (kasanın sonucunda kapsamda olup sayılmamış) ve beklenenlerinin toplamı (artı olanlar) */
+  sayilmayan: number;
+  sayilmayanBeklenen: number;
+  kasadaYok: number;
+  /** Onaylanınca stoğu değişecek ürün: farkı olanlar ve (Sıfırla seçildiyse) sayılmayanlar */
+  degisecek: number;
+  /** Sıfırla seçildiyse sıfırlanacak ürün */
+  sifirlanacak: number;
+}
+
+/**
+ * Fark listesinin ve onay penceresinin özeti. Veri katmanının onayı (sayimiOnayla) işlem geçmişine aynı sayıları yazar: ekran ile
+ * kayıt aynı kuraldan
+ */
+export function farkOzeti(satirlar: readonly OnaySatiri[], karar?: SayilmayanlarKarari | null): FarkOzeti {
+  let farkOlan = 0;
+  let eksik = 0;
+  let fazla = 0;
+  let sayilmayan = 0;
+  let sayilmayanBeklenen = 0;
+  let kasadaYok = 0;
+  for (const x of satirlar) {
+    if (x.kasadaYok) kasadaYok++;
+    if (x.sayilmadi) {
+      sayilmayan++;
+      sayilmayanBeklenen += Math.max(0, x.beklenen ?? 0);
+      continue;
+    }
+    if (!onayaGirer(x)) continue;
+    const f = x.fark ?? 0;
+    if (f === 0) continue;
+    farkOlan++;
+    if (f < 0) eksik -= f;
+    else fazla += f;
+  }
+  return { farkOlan, eksik, fazla, sayilmayan, sayilmayanBeklenen, kasadaYok, ...kararlaDegisen({ farkOlan, sayilmayan }, karar) };
+}
+
+/** Onayın kararıyla değişecek ve sıfırlanacak ürün (onay penceresi özetten hesaplar; farkOzeti de bundan) */
+export function kararlaDegisen(oz: { farkOlan: number; sayilmayan: number }, karar?: SayilmayanlarKarari | null): { degisecek: number; sifirlanacak: number } {
+  const sifirlanacak = karar === "sifirla" ? oz.sayilmayan : 0;
+  return { degisecek: oz.farkOlan + sifirlanacak, sifirlanacak };
+}
+
+/**
+ * Sayılmayanlar kararı ekranda sorulur mu: kasanın sonucunda sayılmayan ürün varsa evet (varsayılan yok). Hiç yoksa seçim stoğu
+ * değiştirmez; ekran soru sormaz ve "Değiştirme" gönderir (sunucu kararı her onayda ister)
+ */
+export function kararGerekli(sayilmayan: number): boolean {
+  return sayilmayan > 0;
+}
+
+/** Onay düğmesi etkin mi: belge incelemede, iş sürmüyor ve sayılmayan varsa karar seçilmiş */
+export function onayDugmesiEtkin(o: { durum: string; sayilmayan: number; karar: SayilmayanlarKarari | null; bekliyor?: boolean }): boolean {
+  if (o.durum !== "incelemede" || o.bekliyor) return false;
+  return !kararGerekli(o.sayilmayan) || o.karar === "degistirme" || o.karar === "sifirla";
+}
+
+/** Onayda gönderilecek karar: seçim gerekmiyorsa "Değiştirme", gerekiyorsa seçilen (seçilmediyse null: gönderilmez) */
+export function gonderilecekKarar(sayilmayan: number, karar: SayilmayanlarKarari | null): SayilmayanlarKarari | null {
+  return kararGerekli(sayilmayan) ? karar : "degistirme";
+}
+
+// ---------------------------------------------------------------- Yetkilinin eylemleri
+
+export type YetkiliEylem = "devam" | "iptal" | "geri_cek";
+
+/** Yetkilinin (`stok.onay`) durumda yapabileceği eylemler (sıra: devam, iptal, geri çek); kural belgenin geçişlerinden (GECISLER) */
+export function sayimEylemleriOf(durum: BelgeDurumu): YetkiliEylem[] {
+  return (["devam", "iptal", "geri_cek"] as const).filter((e) => gecis(e, "sayim", durum).ok);
+}
+
+// ---------------------------------------------------------------- Veri katmanının cümlesi → ekranın kodu
+
+/**
+ * Ekranın gösterdiği hata kodları (metni şubenin dilinde: sayim-onay-metin.ts). Veri katmanı Türkçe doğal cümle döner; İngilizce
+ * mağazada aynı anlam kodla gösterilir. Tanınmayan cümle `genel` (Türkçe ekranda cümlenin kendisi gösterilir)
+ */
+export type SayimEylemHatasi =
+  | { kod: "belge_degisti" }
+  | { kod: "okutma_yok" }
+  | { kod: "cok_satir" }
+  | { kod: "kesirli"; ad: string }
+  | { kod: "kasaya_sigmaz" }
+  | { kod: "karar_yok" }
+  | { kod: "sifirla_olmaz" }
+  | { kod: "zaten_bitti" }
+  | { kod: "zaten_onaylandi" }
+  | { kod: "kasada_hesaplaniyor" }
+  | { kod: "uygulandi" }
+  | { kod: "iptal_edilmis" }
+  | { kod: "geri_cekilmis" }
+  | { kod: "neden_kisa" }
+  | { kod: "neden_uzun" }
+  | { kod: "yetki_yok" }
+  | { kod: "belge_yok" }
+  | { kod: "sube_kapali" }
+  | { kod: "genel"; metin: string };
+
+export function sayimEylemHatasi(metin: string): SayimEylemHatasi {
+  const m = metin ?? "";
+  if (m === BELGE_DEGISTI) return { kod: "belge_degisti" };
+  if (/okutulmuş ürün yok/.test(m)) return { kod: "okutma_yok" };
+  const kesirli = /adetle sayılmayan ürün var \((.*)\)/.exec(m);
+  if (kesirli) return { kod: "kesirli", ad: kesirli[1] };
+  if (/kasaya tek parça gidemeyecek/.test(m)) return m.startsWith("Sıfırla") ? { kod: "sifirla_olmaz" } : { kod: "kasaya_sigmaz" };
+  if (m.startsWith("Sıfırla seçilemez")) return { kod: "sifirla_olmaz" };
+  if (/(ürünü|satırı) aşıyor/.test(m)) return { kod: "cok_satir" };
+  if (/Sayılmayan ürünler için seçim yapın/.test(m)) return { kod: "karar_yok" };
+  if (/zaten bitirildi|zaten sürüyor|: bitirilemez/.test(m)) return { kod: "zaten_bitti" };
+  if (/zaten onaylandı|onaylandı: (saymaya devam|iptal)/.test(m)) return { kod: "zaten_onaylandi" };
+  if (/kasada hesaplanıyor|henüz bitirilmedi|henüz onaylanmadı/.test(m)) return { kod: "kasada_hesaplaniyor" };
+  if (/kasada uygulandı/.test(m)) return { kod: "uygulandi" };
+  if (/iptal edilmiş/.test(m)) return { kod: "iptal_edilmis" };
+  if (/geri çekilmiş/.test(m)) return { kod: "geri_cekilmis" };
+  if (/Nedenini yazın/.test(m)) return { kod: "neden_kisa" };
+  if (/^Neden en çok/.test(m)) return { kod: "neden_uzun" };
+  if (/yalnız yönetici ve müdür|yalnız yönetici, müdür ve personel|Hesabınızda şube yok/.test(m)) return { kod: "yetki_yok" };
+  if (m === "Belge bulunamadı" || m === "Belge seçin") return { kod: "belge_yok" };
+  if (/Kapalı şubede/.test(m)) return { kod: "sube_kapali" };
+  return { kod: "genel", metin: m };
+}
+
+/** Kasanın stok desteği uyarısının cümlesi → durumu (veri katmanı cümle döner; ekran şubenin dilinde gösterir) */
+export function kasaUyarisiDurumu(uyari: string | null | undefined, metinler: Readonly<Record<Exclude<KasaStokDurumu, "destekliyor">, string>>): KasaStokDurumu {
+  if (!uyari) return "destekliyor";
+  for (const [d, t] of Object.entries(metinler)) if (t === uyari) return d as KasaStokDurumu;
+  return "bilinmiyor";
+}
+
+/** Bekletmeyen durum: kasanın son "bekliyor" bildiriminin nedenleri (sözleşme › Bildirimler) */
+export const KASA_BEKLEME_NEDENLERI = ["urun_yok", "onceki_belge", "seviye", "bicim", "yeniden_hesap", "egitim_degisti"] as const;

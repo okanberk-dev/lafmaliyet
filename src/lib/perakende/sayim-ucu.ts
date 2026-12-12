@@ -122,6 +122,11 @@ export interface SayimGonderimi {
   cihazAdi: string | null;
   /** Gönderimin anı, telefonun saatiyle */
   gonderim: string;
+  /**
+   * İsteğe bağlı (KP-48b, geriye uyumlu): bu gönderimden sonra telefonun kuyruğunda kalan okutma. Bitir geride kalan cihazı
+   * adıyla söyler. Eski telefon göndermez; bozuk değer yok sayılır (gönderim reddedilmez)
+   */
+  kuyrukta?: number;
   /** Olaylar (en çok 200) ya da düzeltme: ikisinden biri */
   olaylar?: SayimOlayi[];
   duzeltme?: SayimDuzeltmesi;
@@ -138,6 +143,7 @@ export const sayimZarfiSemasi = z.object({
   cihaz: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
   cihazAdi: metinVeyaNull,
   gonderim: z.string().min(1).max(40),
+  kuyrukta: z.number().int().min(0).max(1_000_000).optional().catch(undefined),
   olaylar: z.array(z.unknown()).min(1).max(SAYIM_TOPLU_EN_COK).optional(),
   duzeltme: z
     .object({
