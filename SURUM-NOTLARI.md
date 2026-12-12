@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.74.0 (12 Aralık 2026)
+
+- Mağaza kasasının önceki günlerin fişinden yaptığı iadeler Kasa raporunda ayrı görünür ve nakit iade beklenen nakitten düşülür: iade belgeleri, ödeme türü ve KDV dökümü, net ciro (satış − iade) ayrı satırda; satış rakamları değişmez, Satışlar'da ayın iadesi ayrı satırda yazar.
+
 ## 0.70.1 (11 Aralık 2026)
 
 - Yönetim konsolunun sayfaları açılırken sunucu, oturumu boşuna ikinci kez okumuyor ve hata kaydına gereksiz satır düşmüyor.

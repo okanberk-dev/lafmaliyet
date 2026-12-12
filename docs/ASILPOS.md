@@ -1416,6 +1416,37 @@ yollamaz.
 Saklama: `okc`, `collections`, `shift_counts`, `discount_lines` `pos_day_reports`'ta ayrı sütun (son gövdeninkiler; eski
 AsilPOS'ta boş), ötekiler `z`, `payments`, `bank_pos` ve `off_device` jsonb'sinde.
 
+### Önceki gün iadeleri: `iadeler` (KP-17, 12 Aralık 2026)
+
+Mağaza kasası (AsilPOS 0.54.0) önceki iş günlerinin fişinden yaptığı iadeleri iadenin yapıldığı günün gövdesinde
+`iadeler` bloğuyla yollar (AsilPOS `docs/03-ENTEGRASYON.md` §4 "iadeler", tasarım `docs/kenya/iade-tasarim.md`; formüller
+[hesap sözleşmesi](hesap-sozlesmesi.md) §5 ve §9). Blok yalnız iadesi olan günde gelir; kafenin gövdesinde yoktur ve
+kafenin her çıktısı bugünkü gibidir (`tests/iade-kafe-sabit*.test.ts`).
+
+- **Biçim:** `{ count, total, cash, payments[{ name, zField, kind, channel, count, amount }], vat[{ rate, code?, base, vat }],
+  docs[{ no, at, originalDate, originalZNo, reason, late, total, lines[{ name, qty, amount, restock }] }] }`; tutarlar
+  pozitif, gövdenin para biriminde; `docs` en çok 2000. Kişi ve alıcı gelmez.
+- **Okuma (yumuşak):** bozuk ya da kendi içinde tutmayan blok yalnız kendisi düşer, gün reddedilmez; günlüğe alan ve
+  tutmayan denklem yazılır, değer yazılmaz ("iadeler (cash: custom)"). Denklemler kuruşla (`iadeTutarsizligi`):
+  Σ `payments.amount` = `total`, `cash` = nakit yolların (`zField: cash`) toplamı, belge sayısı = `count` ve Σ `docs.total`
+  = `total` (kasa listeyi 2000'de kestiyse yalnız ≤).
+- **Saklama:** `pos_day_reports.iadeler` (jsonb, göç 0129; yalnız ekleme) ve sürüm geçmişinin gövdesi. Okuyan yer sütunu
+  gövdenin şemasıyla yeniden okur (`iadelerOf`). Günün özetine (`dayHash`) yalnız varken girer.
+- **Ciroya girmez:** satış alanları (`z`, `lines`, `payments`, `vat`), Satışlar'ın satırları, Gelir-gider ve Genel bakış
+  değişmez. Net ciro (`z.zTotal − iadeler.total`) yalnız iade varken ayrı satırdır: Kasa raporu metni, gün ekranı, Satışlar'ın
+  bandı ("Önceki gün iadeleri: 3 iade belgesi, 250 ₺ (ciroya girmez; …). Net ciro (Z − iade): …"). Gelir-gider'in ciroya
+  etkisi KP-17'nin sonraki adımında.
+- **Nakit:** nakit iade (`iadeler.cash`) çekmeceden çıkmıştır ve gövdenin kasa alanlarının hiçbirinde yoktur (`z.cashIn`
+  içermez). Panel onu **Gün içinde çıkan**a katar: ön doldurma (`asilposDayOf` → `till.iade`), otomatik rapor
+  (`autoValuesOf`'un `iade`'si; "Neye çıktı" notunun sonunda "Önceki gün nakit iadesi") ve gün sonu e-postasının raporsuz
+  hâli ("− Önceki gün nakit iadesi"; yedek hesap da düşer). Olması gereken kasanın `z.expectedCash`'iyle tutar. Kasadan
+  çıkanlar'a (Aylık harcamalar) satır yazılmaz; fişsiz çıkış ve AsilPOS'tan farklı yazılan sayılmaz (fişi iade belgesidir).
+- **Gösterim:** Kasa raporu ekranında **Önceki gün iadeleri** kartı (`src/app/panel/kasa/iade-card.tsx`: sayı, toplam, yol
+  başına, KDV, net ciro, belge belge no, asıl fişin günü ve Z no'su, neden, süre dışı, satırlar); gün sonu e-postasında
+  ayrıntı bölümü ("İade belgeleri (AsilPOS)"). Kasa raporu metninde (WhatsApp ve e-posta) Z'den sonra kasanın metniyle
+  bayt bayt aynı blok ve "Gün içinde çıkan"ın altında "Önceki gün nakit iadesi" satırı (`iadeTextLines`;
+  `tests/iade-gunler-arasi.test.ts` kasanın yazdığı metinle karşılaştırır).
+
 ## Geçiş günü
 
 **Ayarlar › AsilPOS (kasa) › AsilPOS'a geçiş günü**, kasa başına (çok şube, 27 Kasım 2026; 28 Kasım 2026'dan beri aynı
