@@ -2,10 +2,12 @@
 
 import { Check, ChevronDown, Loader2, Plus, RotateCw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 
+import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/form";
+import { okunamadiMetni } from "@/lib/barkod/metin";
 import { barkodBicimi, barkodYaz, NITELIK_EN_COK, SATIS_BIRIMLERI, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import { birimAdi, fiyatAlani, fiyatOku, hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
@@ -20,7 +22,13 @@ import { Uyari } from "./sayim-bitir";
  * alanları"), nitelikler satır satır eklenir ve çıkarılır, kategori yolu öneri listesiyle (şubenin kategorileri). Barkodun
  * sağlama hanesi tutmazsa uyarı gösterilir, kayıt engellenmez. Alış maliyeti alanı YALNIZ yöneticinin formunda çizilir ve
  * gönderilir (müdürün sayfasına, yanıtına ve HTML'ine maliyet hiç girmez). Düzenleme formu ürünün açıldığı sürümü (rev)
- * taşır: arada başka biri yazdıysa "Ürün siz düzenlerken değişti: yeniden yükleyin". Kurallar sunucuda; ret şubenin dilinde
+ * taşır: arada başka biri yazdıysa "Ürün siz düzenlerken değişti: yeniden yükleyin". Kurallar sunucuda; ret şubenin dilinde.
+ *
+ * Okuyucu (KP-47a; yalnız mağaza şubesinde etkin): formdayken okutulan kod hangi kutu odakta olursa olsun o kutuya yazılmaz,
+ * Barkod alanına yazılır ve söylenir; okuyucunun Enter son eki yutulur, kayıt yapılmaz. Yazı kutularında Enter formu
+ * göndermez (dize biçiminde harfli kod kutuya düşebilir): yalnız Kaydet düğmesi kaydeder. Barkod ve tutar kutuları
+ * `data-barkod-yok`: oraya tek seferde gelen metin (yapıştırılan barkod, sağlaması tutmasa da; pano önerisiyle tutar "12,500")
+ * okutma sayılmaz, kutuya yazılır (tuşla gelen okutma yine tanınır ve Barkod alanına gider)
  */
 
 export interface UrunFormuProps {
@@ -36,6 +44,8 @@ export interface UrunFormuProps {
   on?: { barkod?: string | null };
   kategoriOnerileri: string[];
   vergi: { kodlar: string[]; varsayilan: string } | null;
+  /** Barkod okuyucu bu şubede etkin mi (okuyucuEtkin; kafede hiç) */
+  okuyucu: boolean;
 }
 
 type Nitelik = UrunNiteligi & { k: number };
@@ -43,7 +53,7 @@ type Nitelik = UrunNiteligi & { k: number };
 let sayac = 0;
 const yeniSatir = (n: UrunNiteligi = { name: "", value: "" }): Nitelik => ({ ...n, k: ++sayac });
 
-export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kategoriOnerileri, vergi }: UrunFormuProps) {
+export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kategoriOnerileri, vergi, okuyucu }: UrunFormuProps) {
   const m = urunMetinleri(dil);
   const router = useRouter();
   const kimlik = useId();
@@ -67,12 +77,33 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
   const [hata, setHata] = useState<{ metin: string; degisti?: boolean } | null>(null);
   const [kaydedildi, setKaydedildi] = useState(false);
   const [bekliyor, setBekliyor] = useState(false);
+  const [okutmaBilgisi, setOkutmaBilgisi] = useState<{ metin: string; hata: boolean } | null>(null);
+  const barkodKutusu = useRef<HTMLInputElement>(null);
+
+  // Formdayken okutma: kod odaktaki kutuya (ad, kategori…) yazılmaz, Barkod alanına gider; Enter son eki yutulur (kayıt yok)
+  useBarkodOkuyucu({
+    etkin: okuyucu,
+    onOkut: (o) => {
+      setBarkod(o.kod);
+      setKaydedildi(false);
+      setOkutmaBilgisi({ metin: m.okutmaBarkoda(o.kod), hata: false });
+      barkodKutusu.current?.focus();
+    },
+    onHata: (h) => setOkutmaBilgisi({ metin: okunamadiMetni(h.neden, dil), hata: true }),
+    tekrarSustur: false,
+  });
 
   const kraDolu = !!(vergiKodu || mense || ambalaj || miktar || sinif);
   const barkodNorm = barkodYaz(barkod);
   const saglamaTutmuyor = !!barkodNorm && barkodBicimi(barkodNorm).saglama === false;
   const id = (ad: string) => `${kimlik}-${ad}`;
   const degisti = () => setKaydedildi(false);
+  /** Yazı kutusunda Enter formu göndermez: yalnız Kaydet düğmesi kaydeder (okutmanın son eki ya da yanlış tuş kaydetmez) */
+  const enterleGonderme = (e: KeyboardEvent<HTMLFormElement>) => {
+    if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+    const el = e.target;
+    if (el instanceof HTMLInputElement && el.type !== "checkbox" && el.type !== "submit" && el.type !== "button") e.preventDefault();
+  };
 
   const tutarAlani = (metin: string, alan: string): number | null | { hata: string } => {
     const v = fiyatOku(metin, kesir);
@@ -138,6 +169,7 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
         void kaydet();
       }}
       onChange={degisti}
+      onKeyDown={enterleGonderme}
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={m.ad} htmlFor={id("ad")} className="sm:col-span-2">
@@ -145,6 +177,7 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
         </Field>
         <Field label={m.barkod} htmlFor={id("barkod")}>
           <Input
+            ref={barkodKutusu}
             id={id("barkod")}
             name="barkod"
             value={barkod}
@@ -152,9 +185,18 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
             autoComplete="off"
             data-warn={saglamaTutmuyor ? "true" : undefined}
             aria-describedby={saglamaTutmuyor ? id("barkod-uyari") : undefined}
-            onChange={(e) => setBarkod(e.target.value)}
+            onChange={(e) => {
+              setBarkod(e.target.value);
+              setOkutmaBilgisi(null);
+            }}
             data-alan="barkod"
+            data-barkod-yok=""
           />
+          {okutmaBilgisi ? (
+            <p className={okutmaBilgisi.hata ? "text-xs text-bad" : "text-xs text-ink-soft"} role="status" data-okutma-bilgisi={okutmaBilgisi.hata ? "hata" : "barkod"}>
+              {okutmaBilgisi.metin}
+            </p>
+          ) : null}
           {saglamaTutmuyor ? (
             <p id={id("barkod-uyari")} className="text-xs text-warn" data-barkod-uyarisi="">
               {m.barkodSaglama(barkodNorm!)}
@@ -240,14 +282,14 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={`${m.fiyat} (${currency})`} htmlFor={id("fiyat")}>
-          <Input id={id("fiyat")} name="fiyat" value={fiyat} inputMode="decimal" required autoComplete="off" onChange={(e) => setFiyat(e.target.value)} className="tabular" data-alan="fiyat" />
+          <Input id={id("fiyat")} name="fiyat" value={fiyat} inputMode="decimal" required autoComplete="off" onChange={(e) => setFiyat(e.target.value)} className="tabular" data-alan="fiyat" data-barkod-yok="" />
         </Field>
         <Field label={`${m.listeFiyati} (${currency})`} htmlFor={id("liste")} hint={m.listeIpucu}>
-          <Input id={id("liste")} name="listeFiyati" value={liste} inputMode="decimal" autoComplete="off" onChange={(e) => setListe(e.target.value)} className="tabular" data-alan="listeFiyati" />
+          <Input id={id("liste")} name="listeFiyati" value={liste} inputMode="decimal" autoComplete="off" onChange={(e) => setListe(e.target.value)} className="tabular" data-alan="listeFiyati" data-barkod-yok="" />
         </Field>
         {maliyet ? (
           <Field label={`${m.alisMaliyeti} (${currency})`} htmlFor={id("alis")} hint={m.maliyetIpucu}>
-            <Input id={id("alis")} name="alisMaliyeti" value={alis} inputMode="decimal" autoComplete="off" onChange={(e) => setAlis(e.target.value)} className="tabular" data-alan="alisMaliyeti" />
+            <Input id={id("alis")} name="alisMaliyeti" value={alis} inputMode="decimal" autoComplete="off" onChange={(e) => setAlis(e.target.value)} className="tabular" data-alan="alisMaliyeti" data-barkod-yok="" />
           </Field>
         ) : null}
         <Field label={m.satisBirimi} htmlFor={id("birim")}>

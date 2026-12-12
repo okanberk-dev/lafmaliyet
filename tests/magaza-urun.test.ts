@@ -3,10 +3,12 @@
 //
 // yuvarlama  Yüzde şubenin kesrine en yakın adıma, tam yarıda yukarı; tam sayıyla (kayan nokta yarıyı kaçırmaz).
 // toplu      Ürün başına sonuç (önizleme ve uygulama aynı işlev): arşiv, liste fiyatı satıştan küçük, değişmeyen, kural.
-// indirim    Liste fiyatı korunur (boşsa bugünkü fiyat liste olur); kaldırınca liste fiyatına döner ve liste boşalır.
+// indirim    Liste fiyatı korunur (boşsa bugünkü fiyat liste olur); kaldırınca liste fiyatına döner ve liste boşalır;
+//            yuvarlamada kaybolan indirim (1 KES'e %15) ürünü atlar.
 // şema       Yüzde sıfır değil, en çok iki ondalık; indirim 0–100 arası; fazla alan reddedilir; kod büyük harfe.
 // ağaç       Düğümün sayısı kendisi ve altı; kategorisiz ayrı; ada göre sıralı; düz liste ve zincir.
-// kör sayım  Açık sayım ürünü kapsıyorsa stok.onay'sız kişi adedi görmez; tam her ürünü, bölüm kategorisini ve dondurduğunu.
+// kör sayım  Açık sayım ürünü kapsıyorsa stok.onay'sız kişi adedi görmez; tam her ürünü, bölüm kategorisini, dondurduğunu ve
+//            kendisine okutulan (kapsam dışı) ürünü.
 // maliyet    Maliyetsiz kopyada anahtar hiç yok; ürün bul ekranı ve uçları maliyet taşımaz.
 // metin      İki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; başlıklarda sonda nokta yok; veri katmanının her cümlesi
 //            İngilizceye çevrilir (genel cümleye düşmez).
@@ -101,6 +103,16 @@ test("indirim: liste fiyatı korunur (boşsa bugünkü fiyat liste olur); kaldı
   // Kaldırma
   assert.deepEqual(topluSonucu(urun({ fiyat: 1_799_00, listeFiyati: 1_999_00 }), islem({ tur: "indirim_kaldir" }), KE), { degisir: true, yeni: { fiyat: 1_999_00, listeFiyati: null, vergiKodu: null, siniflandirmaKodu: null } });
   assert.deepEqual(topluSonucu(urun(), islem({ tur: "indirim_kaldir" }), KE), { degisir: false, neden: "degismeyen" });
+  // İndirim yuvarlamada kaybolursa ürün atlanır (liste fiyatı yazılmaz, rev artmaz): 1 KES × %85 = 0,85 → 1 KES
+  assert.deepEqual(topluSonucu(urun({ fiyat: 1_00 }), islem({ tur: "indirim", yuzde: 15 }), KE), { degisir: false, neden: "indirim_yok" });
+  // %10'da 5 KES (4,5 → 5), %5'te 10 KES (9,5 → 10) de; bir şilin fazlası indirimlenir
+  assert.deepEqual(topluSonucu(urun({ fiyat: 5_00 }), islem({ tur: "indirim", yuzde: 10 }), KE), { degisir: false, neden: "indirim_yok" });
+  assert.deepEqual(topluSonucu(urun({ fiyat: 10_00 }), islem({ tur: "indirim", yuzde: 5 }), KE), { degisir: false, neden: "indirim_yok" });
+  assert.deepEqual(topluSonucu(urun({ fiyat: 6_00 }), islem({ tur: "indirim", yuzde: 10 }), KE), { degisir: true, yeni: { fiyat: 5_00, listeFiyati: 6_00, vergiKodu: null, siniflandirmaKodu: null } });
+  // Zaten indirimli ürüne yuvarlamada kaybolan indirim: satış fiyatı liste fiyatına çıkmaz, ürün atlanır
+  assert.deepEqual(topluSonucu(urun({ fiyat: 8_00, listeFiyati: 10_00 }), islem({ tur: "indirim", yuzde: 3 }), KE), { degisir: false, neden: "indirim_yok" });
+  // Bedava ürün (0 KES): indirim yok
+  assert.deepEqual(topluSonucu(urun({ fiyat: 0 }), islem({ tur: "indirim", yuzde: 50 }), KE), { degisir: false, neden: "indirim_yok" });
 });
 
 test("toplu: vergi ve sınıflandırma kodu; şubenin ön denetimi; özet satırı", () => {
@@ -191,6 +203,12 @@ test("kör sayım: açık sayım ürünü kapsıyorsa stok.onay'sız kişi adedi
   assert.equal(stokGizli(true, [tam], havlu), false, "yetkili görür");
   assert.equal(stokGizli(false, [], havlu), false, "sayım yok");
   assert.equal(stokGizli(false, [bolum], havlu), false, "kapsam dışı");
+  // Bölüm sayımına okutulmuş kapsam dışı ürün (okutma reddedilmez, satırı onaya girebilir): adedi sayana gizli
+  const okutulmus: AcikSayimKapsami = { ...bolum, okutulanlar: [9] };
+  assert.equal(sayimKapsar(okutulmus, havlu), true, "okutulan kapsam dışı ürün");
+  assert.equal(sayimKapsar(okutulmus, kategorisiz), false, "okutulmayan kapsam dışı ürün");
+  assert.equal(stokGizli(false, [okutulmus], havlu), true);
+  assert.equal(stokGizli(true, [okutulmus], havlu), false, "yetkili görür");
 });
 
 // ---------------------------------------------------------------- Maliyet

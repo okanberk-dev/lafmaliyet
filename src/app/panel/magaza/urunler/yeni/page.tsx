@@ -64,6 +64,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
           on={{ barkod }}
           kategoriOnerileri={agacDuzlestir(agac.kokler).map((d) => d.yol)}
           vergi={k.vergi}
+          okuyucu={k.okuyucu}
         />
       </div>
     </div>

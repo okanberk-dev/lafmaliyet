@@ -191,8 +191,9 @@ denetlenir. Ret cümlesi Türkçe döner, ekran şubenin dilinde yazar (`hataMet
 ### 9.2 Liste, arama ve ağaç
 
 - **Arama** tek kutu: ad (içinde, büyük küçük harf duyarsız), barkod (tam), stok kodu (başı) ya da grup kodu (tam). Okutulan
-  ya da yazılıp Enter'a basılan kod bir ürünün barkoduyla (yoksa stok koduyla) tam tutarsa ürün doğrudan açılır; tutmazsa
-  liste aranır. Okuyucunun tuş patlaması kutu odakta değilken de yakalanır (`useBarkodOkuyucu`).
+  ya da yazılıp Enter'a basılan kod bir ürünün barkoduyla tam tutarsa ürün doğrudan açılır; tutmazsa liste aranır. Stok kodu
+  burada doğrudan açmaz, listede başıyla aranır: "MC-01" MC-010 ve MC-011'i de getirir (Ürün bul'da stok kodunun tam eşleşmesi
+  de açar). Okuyucunun tuş patlaması kutu odakta değilken de yakalanır (`useBarkodOkuyucu`).
 - **Durum süzgeci:** açık (arşiv dışı), satışta, satış dışı, arşiv, hepsi.
 - **Kategori ağacı** `kategori_yolu`'ndan: her düğümde kendisinin ve altının ürün sayısı; düğüme tıklamak önek süzgecidir
   (seviyeyle: "Bedroom > Bed" "Bedroom > Bed Linen"i kapsamaz). Telefonda ağacın yerine açılır liste.
@@ -205,6 +206,11 @@ Yeni ürün ve düzenleme bütün katalog alanlarıyla. KRA alanları (vergi kod
 kodu) kapanır bir bölümde ("Tax authority (KRA) fields"); dolu alan varsa açık gelir. Nitelikler satır satır eklenir ve
 kaldırılır; kategori yolu var olan yollardan önerilir; barkodun sağlama hanesi tutmazsa uyarı çıkar, kayıt engellenmez.
 Ürün bul'un "Ürün ekle"si barkodu forma getirir (`?barkod=`).
+
+Form okuyucu katmanına bağlıdır (mağaza şubesinde): formdayken okutulan kod hangi kutu odakta olursa olsun (ad, kategori,
+nitelik) o kutuya yazılmaz, Barkod alanına gider ve altında söylenir ("Scanned … was put in the Barcode field"); okuyucunun
+Enter son eki yutulur, kayıt yapılmaz. Yazı kutularında Enter formu göndermez (dize biçiminde harfli kod kutuya düşebilir):
+yalnız Kaydet düğmesi kaydeder.
 
 Düzenleme formu ürünün açıldığı sürümü (`rev`) taşır; arada değiştiyse kayıt "Ürün siz düzenlerken değişti: yeniden
 yükleyin" ile reddedilir (yalnız ekleme: `urunGuncelle` ve `urunArsivle`'ye isteğe bağlı `beklenenRev`; eski çağıranlar
@@ -219,7 +225,11 @@ Stok kasanın **gerçek** özetinden okunur (`stokOzeti(subeId).gercek`; deneme 
 <an>" (şubenin saat diliminde). Özet yoksa "Kasa henüz stok bildirmedi", ürün özette yoksa "Kasanın stok bildiriminde yok".
 
 **Kör sayım:** şubede açık bir sayım (sayılıyor, kasada, incelemede) ürünü kapsıyorsa (tam sayım her ürünü; bölüm sayımı
-kategorisini ve bitişte dondurduğu ürünü) `stok.onay`'ı olmayan kişi "Sayım sürüyor: stok gizli" görür. Karar sunucuda
+kategorisini, bitişte dondurduğu ürünü ve kendisine okutulmuş her ürünü) `stok.onay`'ı olmayan kişi "Sayım sürüyor: stok
+gizli" görür. Bölüm sayımı kapsam dışı okutmayı reddetmez (satırı "kapsam dışı" işaretiyle yazılır, yetkili onaylarsa kasada
+uygulanır); bu yüzden sayıma okutulan kapsam dışı ürünün adedi de sayana gizlenir. Kısıt: bölümün dışındaki bir ürünün adedi,
+sayıma okutulmadan önce Ürün bul'da görülebilir (plan §9 soru 16 yalnız kapsamdaki ürünü gizler; sayım sürerken bütün
+stoğu gizlemek öbür bölümlerin çalışanını da kör ederdi). Karar sunucuda
 verilir (`stokGorunumleri`); adet yanıta hiç girmez. Aynı kural Ürünler'de de geçerli. Sayımın kapsamı belge katmanından
 kapısız ve adetsiz okunur (`korSayimKapsamlari`).
 
@@ -231,7 +241,7 @@ kapısız ve adetsiz okunur (`korSayimKapsamlari`).
 | --- | --- |
 | Fiyat | Satış fiyatı verilen tutar; liste fiyatı yerinde |
 | Yüzde | Satış fiyatı ± yüzde (iki ondalığa kadar, -90 ile 500 arası) |
-| İndirim | Liste fiyatı korunur (boşsa bugünkü fiyat liste fiyatı olur); satış fiyatı liste fiyatının yüzde eksiği |
+| İndirim | Liste fiyatı korunur (boşsa bugünkü fiyat liste fiyatı olur); satış fiyatı liste fiyatının yüzde eksiği. Yuvarlanınca indirim kalmıyorsa (1 KES'e %15: 0,85 → 1) ürün atlanır |
 | İndirimi kaldır | Satış fiyatı liste fiyatına döner, liste fiyatı boşalır |
 | Vergi kodu | Ülkenin kodlarından biri ya da boş (şubenin varsayılanı) |
 | Sınıflandırma kodu | Kod ya da boş; ağaç düğümünden "Bu kategoriye sınıflandırma kodu ata" |
@@ -240,7 +250,7 @@ kapısız ve adetsiz okunur (`korSayimKapsamlari`).
 yuvarlanır (1.234,50 → 1.235; 1.234,49 → 1.234). Hesap tam sayıyla yapılır (yüzde baz puanla), kayan nokta yarıyı kaçırmaz.
 
 Önce **önizleme**: kaç ürün, değişecek ilk 50 ürünün eski → yeni hali, atlananlar nedeniyle (arşivde, liste fiyatı satış
-fiyatından küçük kalırdı, değişmeyen, başka kural). Ürün başına sonuç önizleme ve uygulamada aynı saf işlevle
+fiyatından küçük kalırdı, değişmeyen, indirim yuvarlamada kayboluyor, başka kural). Ürün başına sonuç önizleme ve uygulamada aynı saf işlevle
 (`topluSonucu`): önizleme = uygulama. **Uygulama** tek veritabanı işlemi: önizlemenin hedefi (`[kimlik, rev]`) satır
 kilidiyle okunur; önizlemeden sonra sürümü değişen ürün atlanır ve adıyla bildirilir; değişen üründe rev + 1, değişmeyende
 aynı. İşlem geçmişine ürün başına satır ("Perakende fiyatı değişti" eski → yeni, ya da "Perakende ürünü güncellendi") ve bir

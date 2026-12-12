@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { ZodError } from "zod";
 
 import { hasFeature } from "@/lib/branch-features";
@@ -1829,20 +1829,32 @@ export async function acikSayim(kisi: StokKisisi, subeId: string, db: DB = getDb
 
 /**
  * Şubenin kör sayım kapsamları (KP-23, ürün ekranları): sayılıyor, kasada ya da incelemede olan sayımların kapsamı (tam;
- * bölümde kategori yolları ve bitişte dondurulan ürünler). Adet, beklenen ve sayan yok: yalnız "bu ürünün stoğu gizlenir mi"
- * kararına girer (src/lib/perakende/urun-ekrani.ts stokGizli). Kapısız: çağıran ekranın kapısından (katalog.yonet ya da
- * stok.say, kişinin şubesi) geçmiş olmalı
+ * bölümde kategori yolları, bitişte dondurulan ürünler ve sayıma okutulmuş ürünler, kapsam dışı olanlar da). Adet, beklenen
+ * ve sayan yok: yalnız "bu ürünün stoğu gizlenir mi" kararına girer (src/lib/perakende/urun-ekrani.ts stokGizli). Kapısız:
+ * çağıran ekranın kapısından (katalog.yonet ya da stok.say, kişinin şubesi) geçmiş olmalı
  */
 export async function korSayimKapsamlari(subeId: string, db: Exec = getDb()): Promise<AcikSayimKapsami[]> {
   const t = s.magazaStokBelgeleri;
   const rows = await db
-    .select({ kapsam: t.kapsam, kategoriler: t.kapsamKategoriler, urunler: t.kapsamUrunler })
+    .select({ id: t.id, kapsam: t.kapsam, kategoriler: t.kapsamKategoriler, urunler: t.kapsamUrunler })
     .from(t)
     .where(and(eq(t.branchId, subeId), eq(t.tur, "sayim"), inArray(t.durum, [...KOR_SAYIM_DURUMLARI])));
+  // Bölüm sayımına okutulan ürünler (kapsam dışı okutma reddedilmez, satırı onaya girebilir): onların adedi de sayana gizli
+  const bolumler = rows.filter((r) => r.kapsam === "bolum").map((r) => r.id);
+  const okutulan = new Map<number, number[]>();
+  if (bolumler.length) {
+    const o = s.magazaStokOkutmalari;
+    const ok = await db
+      .selectDistinct({ belgeId: o.belgeId, urunId: o.urunId })
+      .from(o)
+      .where(and(inArray(o.belgeId, bolumler), isNotNull(o.urunId)));
+    for (const x of ok) if (x.urunId != null) okutulan.set(x.belgeId, [...(okutulan.get(x.belgeId) ?? []), x.urunId]);
+  }
   return rows.map((r) => ({
     kapsam: r.kapsam === "bolum" ? "bolum" : "tam",
     kategoriler: Array.isArray(r.kategoriler) ? r.kategoriler.filter((k): k is string => typeof k === "string") : [],
     urunler: Array.isArray(r.urunler) ? r.urunler.filter((k): k is number => typeof k === "number") : null,
+    okutulanlar: okutulan.get(r.id) ?? [],
   }));
 }
 

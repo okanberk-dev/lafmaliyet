@@ -92,9 +92,9 @@ export interface TopluUrun {
 
 export type TopluDeger = Pick<TopluUrun, "fiyat" | "listeFiyati" | "vergiKodu" | "siniflandirmaKodu">;
 
-/** Atlanan ürünün nedeni: arşivde, liste fiyatı satış fiyatından küçük kalırdı, değişen yok, başka kural; uygulamada ayrıca
- * önizlemeden sonra değişti ya da artık yok */
-export const ATLAMA_NEDENLERI = ["arsiv", "liste_kucuk", "degismeyen", "kural", "degisti", "yok"] as const;
+/** Atlanan ürünün nedeni: arşivde, liste fiyatı satış fiyatından küçük kalırdı, değişen yok, indirim yuvarlamada kayboluyor
+ * (fiyat çok küçük), başka kural; uygulamada ayrıca önizlemeden sonra değişti ya da artık yok */
+export const ATLAMA_NEDENLERI = ["arsiv", "liste_kucuk", "degismeyen", "indirim_yok", "kural", "degisti", "yok"] as const;
 export type AtlamaNedeni = (typeof ATLAMA_NEDENLERI)[number];
 
 export type TopluSonucu = { degisir: true; yeni: TopluDeger } | { degisir: false; neden: Exclude<AtlamaNedeni, "degisti" | "yok">; hata?: string };
@@ -122,8 +122,8 @@ export function topluIslemHatasi(islem: TopluIslem, sube: Sube): string | null {
  * Tek ürünün toplu işlemdeki sonucu (önizleme ve uygulama aynı işlevi çağırır: önizleme = uygulama). Arşivdeki ürün
  * değişmez; fiyat ve yüzde satış fiyatını değiştirir, liste fiyatı yerinde kalır (yeni satış fiyatı liste fiyatını aşarsa ürün
  * atlanır: "liste fiyatı satıştan küçük olurdu"); indirim liste fiyatını korur (boşsa bugünkü fiyat liste fiyatı olur) ve satış
- * fiyatını liste fiyatının yüzde eksiğine ayarlar; indirimi kaldırmak satış fiyatını liste fiyatına döndürür ve liste fiyatını
- * boşaltır. Sonuç ürünün bütün kurallarından (urunKuraliHatasi) geçer; değişmeyen ürün atlanır (rev artmaz)
+ * fiyatını liste fiyatının yüzde eksiğine ayarlar (yuvarlanınca indirim kalmıyorsa ürün atlanır: "indirim_yok"); indirimi
+ * kaldırmak satış fiyatını liste fiyatına döndürür ve liste fiyatını boşaltır. Sonuç ürünün bütün kurallarından (urunKuraliHatasi) geçer; değişmeyen ürün atlanır (rev artmaz)
  */
 export function topluSonucu(u: TopluUrun, islem: TopluIslem, sube: Sube): TopluSonucu {
   if (u.arsivde) return { degisir: false, neden: "arsiv" };
@@ -138,8 +138,12 @@ export function topluSonucu(u: TopluUrun, islem: TopluIslem, sube: Sube): TopluS
       break;
     case "indirim": {
       const liste = u.listeFiyati ?? u.fiyat;
+      const indirimli = yuzdeIleYuvarla(liste, 10_000 - bazPuan(islem.yuzde), kesir);
+      // İndirim şubenin adımına yuvarlanınca kayboluyorsa (1 KES'e %15: 0,85 → 1) satış fiyatı liste fiyatında kalırdı: ürün
+      // indirimli sayılmaz, liste fiyatı yazılmaz, rev artmaz
+      if (indirimli >= liste) return { degisir: false, neden: "indirim_yok" };
       yeni.listeFiyati = liste;
-      yeni.fiyat = yuzdeIleYuvarla(liste, 10_000 - bazPuan(islem.yuzde), kesir);
+      yeni.fiyat = indirimli;
       break;
     }
     case "indirim_kaldir":
@@ -270,12 +274,21 @@ export interface AcikSayimKapsami {
   kategoriler: readonly string[];
   /** Bölüm sayımının bitiş anındaki ürünleri (bitirildiyse) */
   urunler: readonly number[] | null;
+  /**
+   * Bölüm sayımına okutulmuş ürünler (kapsam dışı olanlar dahil): kapsam dışı okutma reddedilmez, satırı onaya girebilir; o
+   * ürünün adedi de sayan kişiye gösterilmez
+   */
+  okutulanlar?: readonly number[];
 }
 
-/** Sayım bu ürünü kapsıyor mu: tam sayım her ürünü; bölüm sayımı kategorisini (kendisi ve altı) ya da bitişte dondurduğu ürünü */
+/**
+ * Sayım bu ürünü kapsıyor mu: tam sayım her ürünü; bölüm sayımı kategorisini (kendisi ve altı), bitişte dondurduğu ürünü ve
+ * kendisine okutulmuş her ürünü (kategorisi bölümün dışında olsa da)
+ */
 export function sayimKapsar(s: AcikSayimKapsami, urun: { id: number; kategoriYolu: string | null }): boolean {
   if (s.kapsam === "tam") return true;
   if (s.urunler?.includes(urun.id)) return true;
+  if (s.okutulanlar?.includes(urun.id)) return true;
   return s.kategoriler.some((k) => kategoriOnekiTutar(urun.kategoriYolu, k));
 }
 

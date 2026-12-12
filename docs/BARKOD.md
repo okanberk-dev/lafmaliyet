@@ -109,7 +109,9 @@ Dize biçiminde okutma kutusu dışında bir kutu odaktaysa (ör. sayımda adet 
   klavyesi kipi `tel`, `email`, `url`; otomatik doldurma `tel`, `email`, `one-time-code`, `cc-…`) ve `data-barkod-yok`
   işaretli kutular bu kuralın dışındadır: tek seferde gelen sayı kutuya yazılır. Android'de ekran klavyesinin pano önerisi
   ve sesle yazma da metni tek seferde yazar; bu kutulara yapıştırılan telefon, fatura ya da belge numarası okutma sayılmaz.
-  Sayım ve mal kabul ekranları (KP-48, KP-49) fatura no, belge no ve telefon gibi alanlara `data-barkod-yok` koyar. Kısıt:
+  Sayım ve mal kabul ekranları (KP-48, KP-49) fatura no, belge no ve telefon gibi alanlara `data-barkod-yok` koyar. Ürün formu
+  (KP-23) Barkod ve tutar kutularına koyar: yapıştırılan barkod (sağlaması tutmasa da) kutuya yazılır; formdayken tuşla gelen
+  okutma odaktaki kutuya değil Barkod alanına gider. Kısıt:
   işaretsiz bir yazı kutusuna 8, 12 ya da 13 haneli bir sayı, işaretsiz bir sayı kutusuna en az 6 karakterlik bir metin pano
   önerisiyle ya da sesle yazılamaz (okutma ya da "okunamadı" olur); elle tuşlayarak yazılır. Klavye gibi okuyucunun tuşla
   gelen okutması işaretli kutularda da tanınır.

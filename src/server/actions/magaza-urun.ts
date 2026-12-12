@@ -86,10 +86,13 @@ export async function magazaUrunuArsivle(subeId: string, id: number, arsiv: bool
   return { ok: true, rev: r.deger.rev, arsivde: !!r.deger.arsivlendi };
 }
 
-/** Ürünler'in arama kutusuna okutulan kod: barkod (ya da stok kodu) tam tutarsa ürünün kimliği; yoksa null (liste aranır) */
+/**
+ * Ürünler'in arama kutusuna okutulan ya da yazılan kod: barkod tam tutarsa ürünün kimliği; yoksa null (liste aranır). Stok kodu
+ * burada doğrudan açmaz: listede başıyla aranır ("MC-01" MC-010 ve MC-011'i de getirir). Ürün bul'da stok kodu da açar
+ */
 export async function magazaUrununuAc(subeId: string, kod: string): Promise<{ ok: true; id: number | null } | EylemHatasi> {
   const me = await requireCan("katalog.yonet");
-  const r = await sarmala(() => koduylaBul(kisiOf(me), String(subeId), String(kod ?? ""), getDb(), ["katalog.yonet"]));
+  const r = await sarmala(() => koduylaBul(kisiOf(me), String(subeId), String(kod ?? ""), getDb(), ["katalog.yonet"], { yalnizBarkod: true }));
   return r.ok ? { ok: true, id: r.deger?.id ?? null } : r;
 }
 

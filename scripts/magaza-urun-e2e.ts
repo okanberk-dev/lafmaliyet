@@ -6,12 +6,16 @@
  * 1. Yönetici (1280 px) yeni ürün ekler: nitelikler satır satır (biri eklenip kaldırılır), kategori önerili, alış maliyeti;
  *    barkodun sağlama hanesi tutmazsa uyarı çıkar ama kayıt engellenmez; KRA alanları kapalı bölümde.
  * 2. Müdür (1280 px) ürünü bulur: formunda, sayfasının HTML'inde ve listede alış maliyeti yok.
+ * 2b. Formdayken okutma: Ad ya da Kategori kutusu odaktayken okutulan barkod o kutuya yazılmaz, formu kaydetmez (ürünün rev'i
+ *    aynı); kod Barkod alanına gider. Yeni ürün formunda da kayıt olmaz.
  * 3. Klavye gibi okuyucu: arama kutusuna okutulan barkod ürünü doğrudan açar (çeşitleri görünür); kutu odakta değilken de.
+ *    Elle yazılan stok kodu ürünü doğrudan açmaz, listeyi süzer (stok kodu başıyla aranır).
  * 4. Toplu %10 indirim (süzgecin tamamı): önizleme (eski → yeni), uygula; ürün geçmişinde eski → yeni.
  * 5. Arşiv: onay penceresiyle; ürün açık listeden düşer, arşiv süzgecinde görünür.
  * 6. Personel (320 px) Ürün bul: kutu açılışta odakta; fiyat, çeşitler, stok (kasanın imzalı ucuyla gönderilen özet), son
  *    okutulanlar; bilinmeyen barkod "kataloğda yok" (personelde Ürün ekle yok, müdürde barkodla); arşivdeki ürün "Arşivde".
- * 7. Açık tam sayım: personel "stok gizli" görür, müdür adedi görür.
+ * 7. Açık tam sayım: personel "stok gizli" görür, müdür adedi görür. Bölüm sayımında bölümün dışındaki ürün görünür; o
+ *    ürün sayıma okutulunca personele o da gizlenir.
  * 8. Personel Ürünler'i açamaz; menüsünde Ürün bul var, Ürünler yok.
  * 9. Tuzla (kafe): mağaza yolları tek cümle, menüde mağaza ekranı yok.
  * 10. Düzen: 320, 768 ve 1280 px'te yatay taşma yok, dokunmatik hedefler en az 44 px; İngilizce şubede Türkçe harf yok.
@@ -422,6 +426,38 @@ async function main() {
       await s.click("[data-kra] summary");
     });
 
+    // 2b. Formdayken okutma: odaktaki kutuya yazılmaz, form kaydedilmez; kod Barkod alanına gider
+    console.log("2b. Formdayken okutma (müdür)");
+    const once = await urunOku(yeni);
+    const adOnce = (await sql<{ ad: string }[]>`SELECT ad FROM perakende_urunler WHERE id = ${yeni}`)[0].ad;
+    await m.sayfa.click("[data-alan='ad']");
+    await okuyucu(m.sayfa, barkodOf(5));
+    await m.sayfa.waitForSelector("[data-okutma-bilgisi='barkod']", { timeout: 5_000 }).catch(() => {});
+    await new Promise((r) => setTimeout(r, 1_500));
+    const formDegeri = (alan: string) => m.sayfa.evaluate((a) => (document.querySelector(`[data-alan='${a}']`) as HTMLInputElement).value, alan);
+    denetle((await formDegeri("ad")) === adOnce && (await formDegeri("barkod")) === barkodOf(5), `Ad kutusundayken okutma: ad aynı, kod Barkod alanında ("${await formDegeri("ad")}", "${await formDegeri("barkod")}")`);
+    await m.sayfa.click("[data-alan='kategoriYolu']");
+    await okuyucu(m.sayfa, barkodOf(6));
+    await new Promise((r) => setTimeout(r, 1_500));
+    denetle((await formDegeri("kategoriYolu")) === "Dining > Table Linen" && (await formDegeri("barkod")) === barkodOf(6), `Kategori kutusundayken okutma: kategori aynı ("${await formDegeri("kategoriYolu")}")`);
+    // Elle yazıp Enter de kaydetmez (yalnız Kaydet düğmesi)
+    await m.sayfa.click("[data-alan='ad']");
+    await m.sayfa.keyboard.press("Enter");
+    await new Promise((r) => setTimeout(r, 1_000));
+    const sonra = await urunOku(yeni);
+    const adSonra = (await sql<{ ad: string }[]>`SELECT ad FROM perakende_urunler WHERE id = ${yeni}`)[0].ad;
+    denetle(sonra.rev === once.rev && adSonra === adOnce && sonra.kategori_yolu === once.kategori_yolu && !(await varMi(m.sayfa, "[data-kaydedildi]")), `form kaydedilmedi (rev ${once.rev} → ${sonra.rev}, ad "${adSonra}")`);
+    await ingilizce(m.sayfa, "Ürün formu (okutma bilgisi)");
+    // Yeni ürün formu: Ad kutusundayken okutma formu göndermez
+    const sayiOnce = (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM perakende_urunler WHERE branch_id = ${SUBE}`)[0].n;
+    await m.sayfa.goto(`${BASE}${LISTE}/yeni`, { waitUntil: "networkidle" });
+    await m.sayfa.fill("[data-alan='ad']", "Cushion");
+    await m.sayfa.click("[data-alan='ad']");
+    await okuyucu(m.sayfa, barkodOf(7));
+    await new Promise((r) => setTimeout(r, 1_500));
+    const sayiSonra = (await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM perakende_urunler WHERE branch_id = ${SUBE}`)[0].n;
+    denetle(m.sayfa.url().endsWith(`${LISTE}/yeni`) && sayiSonra === sayiOnce && (await formDegeri("ad")) === "Cushion" && (await formDegeri("barkod")) === barkodOf(7), "yeni ürün formunda okutma: kayıt yok, kod Barkod alanında");
+
     // 3. Okuyucu: arama kutusuna okutulan barkod ürünü açar; kutu odakta değilken de
     console.log("3. Okuyucu ile arama");
     await m.sayfa.goto(`${BASE}${LISTE}`, { waitUntil: "networkidle" });
@@ -446,6 +482,16 @@ async function main() {
       await s.click("[data-sec]");
     });
     await ucGenislik(mudur, `${LISTE}?kategori=Bath`, "Ürünler listesi (kategori)");
+    // Elle yazılan stok kodu (tam eşleşse de) ürünü doğrudan açmaz: liste stok kodunun başıyla süzülür
+    await m.sayfa.goto(`${BASE}${LISTE}`, { waitUntil: "networkidle" });
+    await m.sayfa.click("[data-urun-ara]");
+    await m.sayfa.keyboard.type("MC-010", { delay: 120 });
+    await m.sayfa.keyboard.press("Enter");
+    await m.sayfa.waitForURL(/\?q=MC-010/, { timeout: 15_000 }).catch(() => {});
+    await m.sayfa.waitForSelector("[data-liste-toplam]", { timeout: 15_000 }).catch(() => {});
+    denetle(/\?q=MC-010/.test(m.sayfa.url()) && (await ozellik(m.sayfa, "[data-liste-toplam]", "data-liste-toplam")) === "1", `elle yazılan stok kodu listeyi süzer, ürünü açmaz (${m.sayfa.url().replace(BASE, "")})`);
+    await m.sayfa.goto(`${BASE}${LISTE}?q=MC-01`, { waitUntil: "networkidle" });
+    denetle((await ozellik(m.sayfa, "[data-liste-toplam]", "data-liste-toplam")) === "10", "stok kodunun başı: MC-01 on ürün");
 
     // 4. Toplu %10 indirim: önizleme, uygula; geçmişte eski → yeni
     console.log("4. Toplu indirim");
@@ -576,6 +622,26 @@ async function main() {
       denetle(await varMi(m.sayfa, `[data-urun-satiri="${gri}"] [data-miktar='3']`), "Ürünler listesinde de müdür adedi görür");
     } finally {
       await sb.belgeyiIptalEt({ id: mudur.id, name: mudur.name, role: "manager", branchId: SUBE }, sayim.id, "E2E deneme sayımı", db);
+    }
+    // Bölüm sayımı (Bath): bölümün dışındaki nevresim görünür; sayıma okutulunca (kapsam dışı okutma) o da gizlenir
+    const bolum = await sb.belgeAc({ id: mudur.id, name: mudur.name, role: "manager", branchId: SUBE }, SUBE, { tur: "sayim", kapsam: "bolum", kategoriler: ["Bath"] }, db);
+    try {
+      const pKisi = { id: personel.id, name: personel.name, role: "staff" as const, branchId: SUBE };
+      await p.sayfa.goto(`${BASE}${BUL}`, { waitUntil: "networkidle" });
+      await p.sayfa.click("#urun-bul-kutu");
+      await okuyucu(p.sayfa, barkodOf(2));
+      await p.sayfa.waitForSelector(`[data-urun-karti="${gri}"] [data-stok]`, { timeout: 15_000 });
+      denetle((await ozellik(p.sayfa, `[data-urun-karti="${gri}"] [data-stok]`, "data-miktar")) === "3", "bölüm sayımında bölümün dışındaki ürünün adedi görünür");
+      const zaman = new Date().toISOString();
+      await sb.okutmalariYaz(pKisi, bolum.id, { cihaz: "telefon-e2e-otieno", cihazAdi: "Zebra", gonderim: zaman, olaylar: [{ id: randomUUID(), barkod: barkodOf(2), adet: 1, zaman }] }, db);
+      await p.sayfa.goto(`${BASE}${BUL}`, { waitUntil: "networkidle" });
+      await p.sayfa.click("#urun-bul-kutu");
+      await okuyucu(p.sayfa, barkodOf(2));
+      await p.sayfa.waitForSelector(`[data-urun-karti="${gri}"] [data-stok='gizli']`, { timeout: 15_000 }).catch(() => {});
+      denetle((await ozellik(p.sayfa, `[data-urun-karti="${gri}"] [data-stok]`, "data-stok")) === "gizli", "bölüm sayımına okutulan kapsam dışı ürünün adedi personele gizli");
+      denetle(await varMi(p.sayfa, `[data-cesit="${bej}"] [data-miktar='7']`), "okutulmayan çeşidin adedi görünür kalır");
+    } finally {
+      await sb.belgeyiIptalEt({ id: mudur.id, name: mudur.name, role: "manager", branchId: SUBE }, bolum.id, "E2E deneme sayımı", db);
     }
 
     // 8. Personel Ürünler'i açamaz; menü

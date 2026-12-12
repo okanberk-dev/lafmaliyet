@@ -613,9 +613,18 @@ export async function bulmaKapisi(kisi: KatalogKisisi, subeId: string, db: DB = 
 
 /**
  * Okutulan ya da yazılan kodla ürün (ürün bulma ve Ürünler'in okutması): önce barkod tam (kasanın kuralıyla çevrilir), yoksa
- * stok kodu tam. Arşivdeki dahil; yoksa null. Alış maliyeti hiçbir rolün yanıtında yok (ürün bulmada maliyet gösterilmez)
+ * stok kodu tam. Arşivdeki dahil; yoksa null. Alış maliyeti hiçbir rolün yanıtında yok (ürün bulmada maliyet gösterilmez).
+ * `yalnizBarkod`: stok koduna bakılmaz (Ürünler'in arama kutusu: stok kodu orada başıyla aranır, "MC-01" MC-010'u da listeler;
+ * yalnız barkodun tam eşleşmesi ürünü doğrudan açar)
  */
-export async function koduylaBul(kisi: KatalogKisisi, subeId: string, kod: string, db: DB = getDb(), yetenekler: readonly Capability[] = ["katalog.yonet", "stok.say"]): Promise<PerakendeUrunu | null> {
+export async function koduylaBul(
+  kisi: KatalogKisisi,
+  subeId: string,
+  kod: string,
+  db: DB = getDb(),
+  yetenekler: readonly Capability[] = ["katalog.yonet", "stok.say"],
+  secenek: { yalnizBarkod?: boolean } = {},
+): Promise<PerakendeUrunu | null> {
   await kapi(db, kisi, subeId, false, yetenekler);
   const metin = aramaMetni(typeof kod === "string" ? kod : "");
   const barkod = barkodYaz(metin);
@@ -626,7 +635,7 @@ export async function koduylaBul(kisi: KatalogKisisi, subeId: string, kod: strin
     const [r] = await db.select().from(t).where(and(eq(t.branchId, subeId), eq(t.barkod, barkod)));
     if (r) return yanit(r, false);
   }
-  if (sku && sku.length <= 80) {
+  if (sku && sku.length <= 80 && !secenek.yalnizBarkod) {
     const [r] = await db.select().from(t).where(and(eq(t.branchId, subeId), eq(t.sku, sku)));
     if (r) return yanit(r, false);
   }

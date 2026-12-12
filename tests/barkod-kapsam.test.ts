@@ -27,6 +27,8 @@ const IZIN_LISTESI: readonly string[] = [
   // Ürünler'in arama kutusu ve Ürün bul (KP-23): yalnız mağazanın ürün ekranları (kafede menüde yok, sayfa boş durum çizer)
   "src/components/magaza/urun-arama.tsx",
   "src/components/magaza/urun-bul-ekrani.tsx",
+  // Ürün formu (yeni ve düzenleme): formdayken okutulan kod Barkod alanına gider, odaktaki kutuya yazılıp formu kaydetmez
+  "src/components/magaza/urun-formu.tsx",
 ];
 
 function dosyalar(dir: string): string[] {

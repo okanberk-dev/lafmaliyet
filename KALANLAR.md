@@ -406,9 +406,13 @@ telefonun alt çubuğunda personele Sayım ve Ürün bul (boş hücre yok); pale
 `scripts/perakende-urun-olcum.ts`, 3.500 ürün (ortanca / p95 ms): liste ilk sayfa 4,3 / 12,5, arama 5,0 / 8,6, barkod 5,3 /
 8,1, ağaç 10,0 / 12,1, Ürün bul kartı 7,8 / 11,6, toplu önizleme 26,1 / 54,5, 3.464 ürüne toplu uygulama 631 / 688; dizin
 gerekmedi. Testler `tests/magaza-urun.test.ts`, `tests/magaza-urun-db.test.ts`; tarayıcı denemesi `scripts/magaza-urun-e2e.ts`
-90 denetim geçti (320 ve 768 px dokunmatik, 1280 px masaüstü; Turbopack derlemesiyle, çünkü Tailwind yalnız Turbopack'te
+100 denetim geçti (320 ve 768 px dokunmatik, 1280 px masaüstü; Turbopack derlemesiyle, çünkü Tailwind yalnız Turbopack'te
 işler), KP-48a, KP-48b ve KP-49 denemeleri yeniden geçti; docs/PERAKENDE-KATALOG.md §9. Asistanın bilgi tabanı değişmedi
-(ROLLER.md satırı yorumda). Sıradaki: KP-21 (CSV/XLSX ile toplu içe aktarma), KP-22 (menü ucunda perakende kalemi; kataloğun
+(ROLLER.md satırı yorumda). İnceleme düzeltmeleri: ürün formu okuyucuya bağlı (formdayken okutulan kod Barkod alanına
+gider, odaktaki kutuya yazılmaz; yazı kutusunda Enter kaydetmez); Ürünler'in kutusunda yalnız barkodun tam eşleşmesi ürünü
+doğrudan açar (stok kodu listede başıyla aranır); yuvarlamada kaybolan indirim (1 KES'e %15) ürünü atlar; bölüm sayımına
+okutulan kapsam dışı ürünün adedi de sayana gizli. Açık kalan (KP-56'nın tablosunda karar): bölümün dışındaki ürünün adedi,
+sayıma okutulmadan önce Ürün bul'da görülebilir (plan §9 s.16 yalnız kapsamdakini gizler). Sıradaki: KP-21 (CSV/XLSX ile toplu içe aktarma), KP-22 (menü ucunda perakende kalemi; kataloğun
 kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar ve maliyeti görenler, farkın para değeri), KP-53 (mağaza belgelerinin
 bildirimi), KP-48c (dosyadan açılış sayımı), KP-47b (kamerayla okutma).
 

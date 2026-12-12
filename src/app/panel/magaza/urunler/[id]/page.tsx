@@ -116,6 +116,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
                 urun={formUrunu}
                 kategoriOnerileri={agacDuzlestir(agac.kokler).map((d) => d.yol)}
                 vergi={k.vergi}
+                okuyucu={k.okuyucu}
               />
             </section>
           )}

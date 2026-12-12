@@ -5,7 +5,8 @@
 // - kapı: personel Ürünler'in eylemlerine giremez (yönlendirilir) ama Ürün bul'u açar; Ürün bul'un yanıtında maliyet yok;
 //   başka şube, kafe, "Tümü" ve kapalı şube (yazım) reddedilir;
 // - son bilinen stok kasanın gerçek özetinden (deneme özeti değil), anıyla; özet yoksa "bildirilmedi"; stok kapalı şubede
-//   "kapali"; kör sayım: açık tam sayımda personelin yanıtında adet yok, müdür görür; bölüm sayımı yalnız kapsadığını gizler;
+//   "kapali"; kör sayım: açık tam sayımda personelin yanıtında adet yok, müdür görür; bölüm sayımı kapsadığını ve kendisine
+//   okutulan kapsam dışı ürünü gizler; Ürünler'in kutusunda stok kodu doğrudan açmaz, Ürün bul'da açar;
 // - toplu işlem: önizleme = uygulama; değişen üründe rev + 1, değişmeyende aynı; ürün başına geçmiş ve bir özet satırı;
 // - yarış: aynı önizlemeyle iki uygulama (art arda ve aynı anda) tek kez yazar; önizlemeden sonra formla değişen ürün
 //   atlanır ve bildirilir; toplu işlemden sonra eski rev'le form kaydı "Ürün siz düzenlerken değişti";
@@ -323,6 +324,19 @@ describe("mağazanın ürün ekranları, veritabanında", { skip: !SERVER_URL &&
       assert.deepEqual((await bul.urunBul(kisi.personel, "nairobi", "8680000000044", db))?.stok, { durum: "gizli" });
       assert.equal((await bul.urunBul(kisi.personel, "nairobi", "8680000000013", db))?.stok.durum, "adet");
       assert.equal((await bul.urunBul(kisi.mudur, "nairobi", "8680000000044", db))?.stok.durum, "adet");
+      // Bölümün dışındaki ürün bu sayıma okutulunca (kapsam dışı okutma reddedilmez, satırı onaya girebilir) onun adedi de
+      // sayana gizlenir; yetkili görür. Okutulmayan kapsam dışı ürün görünür kalır
+      const zaman = new Date().toISOString();
+      const ok = await b.okutmalariYaz(kisi.personel, bolum.id, { cihaz: "telefon-otieno-1", cihazAdi: "Zebra 1", gonderim: zaman, olaylar: [{ id: randomUUID(), barkod: "8680000000013", adet: 1, zaman }] }, db);
+      assert.equal(ok.yazilan, 1, "kapsam dışı okutma yazılır");
+      assert.deepEqual((await bul.urunBul(kisi.personel, "nairobi", "8680000000013", db))?.stok, { durum: "gizli" });
+      await oturum(kisi.personel);
+      const eylemle = await eylem.magazaUrunBul("nairobi", "8680000000013");
+      assert.ok(eylemle.ok && eylemle.kart, "personel ürünü bulur");
+      assert.deepEqual(eylemle.kart.stok, { durum: "gizli" });
+      assert.equal(/"miktar"/.test(JSON.stringify(eylemle.kart.stok)), false, "yanıtta okutulan ürünün adedi yok");
+      assert.equal(eylemle.kart.cesitler.find((c) => c.urun.id === urun.gri)?.stok.durum, "adet", "okutulmayan çeşit görünür");
+      assert.equal((await bul.urunBul(kisi.mudur, "nairobi", "8680000000013", db))?.stok.durum, "adet");
     } finally {
       await b.belgeyiIptalEt(kisi.mudur, bolum.id, "Deneme sayımı", db);
     }
@@ -473,5 +487,12 @@ describe("mağazanın ürün ekranları, veritabanında", { skip: !SERVER_URL &&
     const ac = await eylem.magazaUrununuAc("nairobi", "8680000000082");
     assert.deepEqual(ac, { ok: true, id });
     assert.deepEqual(await eylem.magazaUrununuAc("nairobi", "bath"), { ok: true, id: null });
+    // Stok kodu Ürünler'in kutusunda doğrudan açmaz (listede başıyla aranır: "TW-7" de "TW-70"i getirir); Ürün bul'da açar
+    assert.deepEqual(await eylem.magazaUrununuAc("nairobi", "TW-70"), { ok: true, id: null });
+    assert.deepEqual(await eylem.magazaUrununuAc("nairobi", "tw-70"), { ok: true, id: null });
+    assert.deepEqual((await k.katalogListele(kisi.mudur, "nairobi", { arama: "TW-7" }, db)).urunler.map((x) => x.id), [urun.havlu]);
+    const raf = await eylem.magazaUrunBul("nairobi", "TW-70");
+    assert.ok(raf.ok && raf.kart, "Ürün bul stok koduyla bulur");
+    assert.equal(raf.kart.urun.id, urun.havlu);
   });
 });

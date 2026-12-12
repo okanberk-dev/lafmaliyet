@@ -123,6 +123,8 @@ export interface UrunMetinleri {
   kaydedildi: string;
   olusturuldu: string;
   barkodSaglama: (kod: string) => string;
+  /** Formdayken okutulan kod Barkod alanına yazıldı (kayıt yapılmadı) */
+  okutmaBarkoda: (kod: string) => string;
   zorunlu: string;
   tutarHatasi: (alan: string, para: string, kesir: number) => string;
   // Ürün sayfası
@@ -247,6 +249,7 @@ const TR: UrunMetinleri = {
     arsiv: "Arşivde",
     liste_kucuk: "Liste fiyatı satış fiyatından küçük kalırdı",
     degismeyen: "Değişmeyen",
+    indirim_yok: "Fiyat çok küçük: indirim yuvarlamada kayboluyor",
     kural: "Kurala uymuyor",
     degisti: "Önizlemeden sonra değişti",
     yok: "Artık katalogda yok",
@@ -289,6 +292,7 @@ const TR: UrunMetinleri = {
   kaydedildi: "Kaydedildi",
   olusturuldu: "Ürün eklendi",
   barkodSaglama: (kod) => `${kod} barkodunun sağlama hanesi tutmuyor: yanlış yazılmış olabilir, etiketiyle karşılaştırın. Kayıt yine de yapılır.`,
+  okutmaBarkoda: (kod) => `Okutulan ${kod} Barkod alanına yazıldı. Kaydetmeden önce denetleyin.`,
   zorunlu: "Ürünün adını ve fiyatını yazın",
   tutarHatasi: (alan, para, kesir) => (kesir === 0 ? `${alan} tam ${para} olmalı` : `${alan} en çok iki ondalıklı olmalı`),
   duzenle: "Düzenle",
@@ -424,6 +428,7 @@ const EN: UrunMetinleri = {
     arsiv: "Archived",
     liste_kucuk: "The list price would be below the sale price",
     degismeyen: "Unchanged",
+    indirim_yok: "Price too low: the discount is lost in rounding",
     kural: "Breaks a catalogue rule",
     degisti: "Changed after the preview",
     yok: "No longer in the catalogue",
@@ -466,6 +471,7 @@ const EN: UrunMetinleri = {
   kaydedildi: "Saved",
   olusturuldu: "Product added",
   barkodSaglama: (kod) => `The check digit of barcode ${kod} does not match: it may be mistyped, compare it with the label. You can still save.`,
+  okutmaBarkoda: (kod) => `Scanned ${kod} was put in the Barcode field. Check it before saving.`,
   zorunlu: "Enter the product name and price",
   tutarHatasi: (alan, para, kesir) => (kesir === 0 ? `${alan} must be a whole ${para} amount` : `${alan} takes at most two decimals`),
   duzenle: "Edit",
