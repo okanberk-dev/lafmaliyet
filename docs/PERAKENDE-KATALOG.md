@@ -162,5 +162,135 @@ KP-22 menü ucunda perakende kalemini bu tablodan kurar; alanlar kasanın mağaz
 ## 8. Sıradakiler
 
 KP-20b (gün alımında perakende satırını bu kataloğa bağlamak), KP-21 (toplu içe aktarma), KP-22 (menü ucunda perakende
-kalemi), KP-23 (ürün ekranı ve sunucu eylemleri), KP-46a (stok belgesi ürüne bağlanır; [MAGAZA-STOK.md](MAGAZA-STOK.md)), KP-56 (rol tablosu; alış maliyetini
+kalemi), KP-23 (ürün ekranı ve sunucu eylemleri; geldi, §9), KP-46a (stok belgesi ürüne bağlanır; [MAGAZA-STOK.md](MAGAZA-STOK.md)), KP-56 (rol tablosu; alış maliyetini
 kimin gördüğü orada kesinleşir).
+
+## 9. Ürün ekranı (KP-23)
+
+Madame Coco'nun (ev tekstili, Kenya, KES, İngilizce) yaklaşık 3.500 ürünü bu ekranla yönetilir; mağaza çalışanı raftaki ürünü
+okutup fiyatını, öbür renk ve ebatlarını ve son bilinen stoğunu görür. Okutma Zebra TC21'in DataWedge'iyle (klavye gibi
+okuyucu, KP-47a); kamerayla okutma KP-47b'de. Okutma kutusu elle yazmayı da alır.
+
+### 9.1 İki ekran
+
+| Ekran | Yol | Kim | Ne yapar |
+| --- | --- | --- | --- |
+| Ürünler | `/panel/magaza/urunler` (`/yeni`, `/[id]`) | `katalog.yonet`: yönetici, müdür | Liste, arama, kategori ağacı, yeni ürün, düzenleme, arşiv, toplu işlem, çeşitler, ürün geçmişi |
+| Ürün bul | `/panel/magaza/urun-bul` | `katalog.yonet` ya da `stok.say`: yönetici, müdür, personel | Okut, fiyat, çeşitler, son bilinen stok, son okutulanlar; düzenleme yok |
+
+İkisi de mağaza ekranlarının kapısının arkasında (tek perakende şubesi, stok özelliği açık; `magazaKapisi`): kafede ve
+"Tümü"de tek cümlelik boş durum, katalog tablosuna gidilmez. Personel Ürünler'e giremez (`canOpen`: `MAGAZA_YONETIM_PATHS`;
+sayfa `requireCan("katalog.yonet")` ile ana ekranına yönler). Ekran şubenin dilinde (`src/lib/perakende/urun-metin.ts`;
+İngilizcede Türkçe harf yok), fiyat şubenin para biriminde ve kesrinde (KES tam şilin), an şubenin saat diliminde
+(Nairobi).
+
+Kural veri katmanında (`src/server/perakende/katalog.ts`, `urun-bul.ts`) ve saf kuralda (`src/lib/perakende/urun-ekrani.ts`);
+eylemler (`src/server/actions/magaza-urun.ts`) incedir: `requireCan`, kişi oturumdan, şube kişinin şubesiyle veri katmanında
+denetlenir. Ret cümlesi Türkçe döner, ekran şubenin dilinde yazar (`hataMetni`).
+
+### 9.2 Liste, arama ve ağaç
+
+- **Arama** tek kutu: ad (içinde, büyük küçük harf duyarsız), barkod (tam), stok kodu (başı) ya da grup kodu (tam). Okutulan
+  ya da yazılıp Enter'a basılan kod bir ürünün barkoduyla (yoksa stok koduyla) tam tutarsa ürün doğrudan açılır; tutmazsa
+  liste aranır. Okuyucunun tuş patlaması kutu odakta değilken de yakalanır (`useBarkodOkuyucu`).
+- **Durum süzgeci:** açık (arşiv dışı), satışta, satış dışı, arşiv, hepsi.
+- **Kategori ağacı** `kategori_yolu`'ndan: her düğümde kendisinin ve altının ürün sayısı; düğüme tıklamak önek süzgecidir
+  (seviyeyle: "Bedroom > Bed" "Bedroom > Bed Linen"i kapsamaz). Telefonda ağacın yerine açılır liste.
+- **Sayfa** sunucuda, 50'lik. Satırda ad, nitelikler, stok kodu, barkod, fiyat (liste fiyatı üstü çizili), vergi kodu, satış dışı
+  ve arşiv rozeti, son bilinen stok.
+
+### 9.3 Form ve sürüm
+
+Yeni ürün ve düzenleme bütün katalog alanlarıyla. KRA alanları (vergi kodu, menşe, ambalaj ve miktar birimi, sınıflandırma
+kodu) kapanır bir bölümde ("Tax authority (KRA) fields"); dolu alan varsa açık gelir. Nitelikler satır satır eklenir ve
+kaldırılır; kategori yolu var olan yollardan önerilir; barkodun sağlama hanesi tutmazsa uyarı çıkar, kayıt engellenmez.
+Ürün bul'un "Ürün ekle"si barkodu forma getirir (`?barkod=`).
+
+Düzenleme formu ürünün açıldığı sürümü (`rev`) taşır; arada değiştiyse kayıt "Ürün siz düzenlerken değişti: yeniden
+yükleyin" ile reddedilir (yalnız ekleme: `urunGuncelle` ve `urunArsivle`'ye isteğe bağlı `beklenenRev`; eski çağıranlar
+aynı çalışır). Arşiv ve arşivden alma onay penceresiyle, aynı sürüm denetimiyle.
+
+**Alış maliyeti** yalnız yöneticinin formunda çizilir ve gönderilir. Müdürün sayfasına, yanıtına ve HTML'ine girmez (anahtar
+hiç yok: `maliyetsiz`); listede kimseye gösterilmez, Ürün bul'da hiçbir rolde yok.
+
+### 9.4 Son bilinen stok ve kör sayım
+
+Stok kasanın **gerçek** özetinden okunur (`stokOzeti(subeId).gercek`; deneme özeti hiçbir zaman): adet ve "Kasanın bildirdiği:
+<an>" (şubenin saat diliminde). Özet yoksa "Kasa henüz stok bildirmedi", ürün özette yoksa "Kasanın stok bildiriminde yok".
+
+**Kör sayım:** şubede açık bir sayım (sayılıyor, kasada, incelemede) ürünü kapsıyorsa (tam sayım her ürünü; bölüm sayımı
+kategorisini ve bitişte dondurduğu ürünü) `stok.onay`'ı olmayan kişi "Sayım sürüyor: stok gizli" görür. Karar sunucuda
+verilir (`stokGorunumleri`); adet yanıta hiç girmez. Aynı kural Ürünler'de de geçerli. Sayımın kapsamı belge katmanından
+kapısız ve adetsiz okunur (`korSayimKapsamlari`).
+
+### 9.5 Toplu işlemler
+
+Ürünler'de seçilen ürünlere ya da süzgecin tamamına (en çok 5.000), `katalog.yonet` ile:
+
+| Tür | Ne olur |
+| --- | --- |
+| Fiyat | Satış fiyatı verilen tutar; liste fiyatı yerinde |
+| Yüzde | Satış fiyatı ± yüzde (iki ondalığa kadar, -90 ile 500 arası) |
+| İndirim | Liste fiyatı korunur (boşsa bugünkü fiyat liste fiyatı olur); satış fiyatı liste fiyatının yüzde eksiği |
+| İndirimi kaldır | Satış fiyatı liste fiyatına döner, liste fiyatı boşalır |
+| Vergi kodu | Ülkenin kodlarından biri ya da boş (şubenin varsayılanı) |
+| Sınıflandırma kodu | Kod ya da boş; ağaç düğümünden "Bu kategoriye sınıflandırma kodu ata" |
+
+**Yuvarlama yönü:** yüzdeli fiyat şubenin en küçük adımına (KES 1 şilin, TRY 1 kuruş) en yakına, tam yarıda **yukarı**
+yuvarlanır (1.234,50 → 1.235; 1.234,49 → 1.234). Hesap tam sayıyla yapılır (yüzde baz puanla), kayan nokta yarıyı kaçırmaz.
+
+Önce **önizleme**: kaç ürün, değişecek ilk 50 ürünün eski → yeni hali, atlananlar nedeniyle (arşivde, liste fiyatı satış
+fiyatından küçük kalırdı, değişmeyen, başka kural). Ürün başına sonuç önizleme ve uygulamada aynı saf işlevle
+(`topluSonucu`): önizleme = uygulama. **Uygulama** tek veritabanı işlemi: önizlemenin hedefi (`[kimlik, rev]`) satır
+kilidiyle okunur; önizlemeden sonra sürümü değişen ürün atlanır ve adıyla bildirilir; değişen üründe rev + 1, değişmeyende
+aynı. İşlem geçmişine ürün başına satır ("Perakende fiyatı değişti" eski → yeni, ya da "Perakende ürünü güncellendi") ve bir
+özet satırı ("Toplu fiyat: 120 ürün, %10 artış"); ürünün kendi geçmişine de, "toplu" işaretiyle.
+
+Fiyatı bugün olduğu gibi yönetici ve müdür (yalnız kendi şubesinin) yazar; işlem geçmişine adıyla düşer. Fiyatı kimin
+yazacağı rol tablosunda (KP-56) kesinleşir.
+
+### 9.6 Ürün geçmişi
+
+`perakende_urun_gecmisi` (göç 0133, yalnız ekleme): şube, ürün, tür (eklendi, fiyat, güncellendi, arşivlendi, arşivden
+alındı), değişim (fiyat ve liste fiyatı eski → yeni, öbür alanların adları; maliyetin değeri yok), toplu mu, kişi ve an.
+Ürün sayfası en yeni 50 satırı şubenin dilinde yazar. Denetim kaydı (`activity_log`) aynı yazımda ayrıca yazılır.
+
+### 9.7 Ölçüm
+
+`OLCUM_SUNUCU_URL=postgres://…/postgres npx tsx scripts/perakende-urun-olcum.ts`: betik kendi geçici veritabanında 3.500
+ürünlük katalog kurar (600 grup × 2–8 çeşit, 4 seviyeli kategori, renk ve ebat, her ürünün stok özeti) ve veri katmanını
+ölçer (3 ısınma, 20 tekrar). 12 Aralık 2026, 4 çekirdekli geliştirme makinesi (başka derleme yanında), Postgres 16, Node 24:
+
+| Ölçüm | Ortanca (ms) | p95 (ms) | Hedef |
+| --- | ---: | ---: | --- |
+| Liste: ilk sayfa (50) | 4,3 | 12,5 | < 300 ms |
+| Liste: ad araması ("duvet") | 5,0 | 8,6 | < 300 ms |
+| Liste: barkod araması | 5,3 | 8,1 | < 300 ms |
+| Liste: stok kodu öneki | 5,7 | 8,5 | < 300 ms |
+| Liste: kategori süzgeci (2. seviye) | 3,4 | 4,3 | < 300 ms |
+| Liste: son sayfa (70.) | 5,4 | 9,4 | < 300 ms |
+| Kategori ağacı | 10,0 | 12,1 | < 300 ms |
+| Ürünler sayfasının verisi (liste + ağaç + 50 stok) | 16,2 | 30,7 | < 300 ms |
+| Barkodla ürün (Ürünler'in okutması) | 1,9 | 3,0 | < 100 ms |
+| Ürün bul kartı (ürün, çeşitler, stok) | 7,8 | 11,6 | < 100 ms |
+| Toplu önizleme: 3.500 ürün | 26,1 | 54,5 | – |
+| Toplu uygulama: 3.464 ürün (tek işlem) | 630,6 | 688,1 | – |
+
+Hedefler bugünkü dizinlerle (barkod ve stok kodu tekil dizinleri, grup ve kategori dizinleri) rahatça tutuyor: yeni dizin
+göçü gerekmedi.
+
+### 9.8 Menü
+
+Mağaza şubesinde yan menünün Katalog grubunda Ürünler (yönetici, müdür) ve Ürün bul (üçü de); personelin menüsünde yalnız
+Ürün bul. Komut paleti mağaza ekranlarını `screenFeatureOn` ile gösterir. Telefonun alt menüsünde personel ve müdürde Sayım,
+Ürün bul, Mal kabul ilk üç hücrede: rafta fiyat ve stok sorusu günün en sık işi. Hücre sayısı rolünkini aşmaz; aşarsa yedek
+öğe çıkar, boş hücre kalmaz (ızgara öğe sayısı kadar). Kafenin (Tuzla, Marina) ve "Tümü"nün menüsü, paleti ve alt menüsü
+her rolde aynı kaldı (`tests/is-turu-ekranlari.test.ts`, `tests/ekran-para.test.ts`).
+
+### 9.9 Kafeyi koruyanlar ve denemeler
+
+Kafenin sayfaları perakende tablolarını okumaz (sızıntı taraması: `tests/perakende-katalog.test.ts`,
+`tests/stok-belgesi.test.ts`; yeni dosyalar izin listesine bilerek eklendi). Saf kurallar `tests/magaza-urun.test.ts`,
+veritabanıyla akış `tests/magaza-urun-db.test.ts` (liste, kapı, maliyet, kör sayım, önizleme = uygulama, yarışlar, geçmiş),
+tarayıcıda `scripts/magaza-urun-e2e.ts` (320, 768 ve 1280 px; yatay taşma, 44 px hedef, İngilizcede Türkçe harf). Tarayıcı
+denemesi Turbopack derlemesiyle koşar: Tailwind yalnız Turbopack'in yükleyicisinde, `--webpack` derlemesi biçimsiz çizer.

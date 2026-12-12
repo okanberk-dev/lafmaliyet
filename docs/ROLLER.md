@@ -50,6 +50,9 @@ değil, adresiyle tanımlı tek bir yönetici hesabıdır.
 ve onay ekranı KP-48b'de geldi (Bitir `stok.say`; fark listesi, onay, saymaya devam, iptal ve geri çekme `stok.onay`; sayan
 beklenen ve farkı hiçbir yerde görmez). Mal kabul ve stok çıkışı ekranları KP-49'da geldi (mal kabulü açmak, okutmak ve
 tamamlamak `stok.say`; stok çıkışını açmak ve okutmak `stok.say`, tamamlamak `stok.onay`; iptal ve geri çekme `stok.onay`).
+Ürün ekranları KP-23'te geldi (yalnız mağaza şubesinde): Ürünler (liste, form, arşiv, toplu fiyat, indirim ve kod işlemleri,
+geçmiş) `katalog.yonet`; Ürün bul (okut, fiyat, çeşit ve son bilinen stok; maliyet yok, düzenleme yok) `katalog.yonet` ya da
+`stok.say`; son bilinen stok kör sayımda `stok.onay` olmayana sayısız gelir (sunucuda).
 Satırlar yorumda durur ki asistanın bilgi tabanına (knowledge-data.ts) girmesin ve kafenin "barkod", "sayım" sorusunun yanıtı
 değişmesin. KP-56 gelince tabloya girer.
 | `stok.say` | Mağaza stok belgesi (sayım, mal kabul, stok çıkışı; [MAGAZA-STOK.md](MAGAZA-STOK.md)): belge açmak, barkod okutmak, sayımı bitirmek, mal kabulü tamamlamak. Yalnız perakende şubede, stok açıkken; müdür ve personel yalnız kendi şubesinin belgesine, şubesiz personel hiçbirine. Sayan beklenen miktarı görmez (kör sayım). Geçici: kesin tablo KP-56'da | yönetici, müdür, personel |

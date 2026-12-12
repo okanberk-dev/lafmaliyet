@@ -390,6 +390,28 @@ bekliyor" bildirimi yok (KP-53), ROLLER.md satırları yorumda (KP-56 gelince ta
 sayımı), KP-56 (rol tablosu ve farkın para değeri), KP-53 (mağaza belgelerinin bildirimi), KP-24 (şubenin stok özeti), kasada
 KP-17 (iade).
 
+**KP-23 perakende ürün ekranı (12 Ara):** dal `perakende-urunler`, `mal-kabul`'ün (KP-49) üstünde (itilmedi, PR yok; göç 0133
+yalnız ekleme: ürün geçmişi tablosu; sürüm 0.74.0). Mağazada **Ürünler** (`/panel/magaza/urunler`, `katalog.yonet`): arama
+(ad, SKU, barkod; okuyucu), durum süzgeci, sayılı kategori ağacı (telefonda açılır liste), 50'lik sayfa, fiyat ve rozetli
+satırlar; yeni ve düzenleme formu (açılır KRA bölümü, nitelik satırları, kategori önerisi, barkod sağlama uyarısı kaydı
+engellemez; alış maliyeti yalnız yöneticide); onaylı arşiv, çeşitler ve geçmiş. Düzenleme sürümü taşır ("Ürün siz düzenlerken
+değişti: yeniden yükleyin"). Toplu işlem: fiyat, ±%, indirim, indirimi kaldır, vergi kodu, sınıflandırma kodu (seçime ya da bir
+kategori düğümüne), en çok 5.000; önce önizleme, sonra tek işlemde uygulama; arada değişen ürün atlanır ve sayılır; her ürüne
+geçmiş satırı ve bir özet satırı. **Ürün bul** (`/panel/magaza/urun-bul`, `katalog.yonet` ya da `stok.say`): açılınca okutma
+kutusunda odak; kart fiyat, çeşitler ve son bilinen stok (`stokOzeti().gercek`, saat şubenin saat diliminde); arşivdeki ürün
+"Arşivde", bilinmeyen kod "kataloğda yok" (`katalog.yonet`'e "Ürün ekle"); maliyet yok, düzenleme yok; oturumda son 10 okutma.
+Kör sayım açıkken son bilinen stok `stok.onay` olmayana sayısız gelir (sunucuda). Fiyat yazanlar bugünkü gibi (müdür kendi
+mağazasının fiyatını yazar; kimin fiyat yazacağı ve maliyeti göreceği KP-56'da kesinleşir). Menü: Ürünler katalog grubunda;
+telefonun alt çubuğunda personele Sayım ve Ürün bul (boş hücre yok); palette ikisi; kafenin menüleri bayt bayt aynı. Ölçüm
+`scripts/perakende-urun-olcum.ts`, 3.500 ürün (ortanca / p95 ms): liste ilk sayfa 4,3 / 12,5, arama 5,0 / 8,6, barkod 5,3 /
+8,1, ağaç 10,0 / 12,1, Ürün bul kartı 7,8 / 11,6, toplu önizleme 26,1 / 54,5, 3.464 ürüne toplu uygulama 631 / 688; dizin
+gerekmedi. Testler `tests/magaza-urun.test.ts`, `tests/magaza-urun-db.test.ts`; tarayıcı denemesi `scripts/magaza-urun-e2e.ts`
+90 denetim geçti (320 ve 768 px dokunmatik, 1280 px masaüstü; Turbopack derlemesiyle, çünkü Tailwind yalnız Turbopack'te
+işler), KP-48a, KP-48b ve KP-49 denemeleri yeniden geçti; docs/PERAKENDE-KATALOG.md §9. Asistanın bilgi tabanı değişmedi
+(ROLLER.md satırı yorumda). Sıradaki: KP-21 (CSV/XLSX ile toplu içe aktarma), KP-22 (menü ucunda perakende kalemi; kataloğun
+kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar ve maliyeti görenler, farkın para değeri), KP-53 (mağaza belgelerinin
+bildirimi), KP-48c (dosyadan açılış sayımı), KP-47b (kamerayla okutma).
+
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
 kasadan çıkan olarak girme ("Teslim ekle", Kime: Başka, bahşiş), kart slibi o kadar fazla ve nakit o kadar eksikse (ya da
