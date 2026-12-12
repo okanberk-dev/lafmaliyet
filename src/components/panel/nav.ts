@@ -27,6 +27,8 @@ import {
   ListTodo,
   MicVocal,
   Package,
+  PackageMinus,
+  PackagePlus,
   Percent,
   Plug,
   Receipt,
@@ -48,7 +50,7 @@ import {
 import type { BranchFeature } from "@/lib/branch-features";
 import type { Role } from "@/lib/constants";
 import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
-import { MAGAZA_SAYIM_YOLU, magazaEkraniAcik, magazaEkraniMi } from "@/lib/perakende/magaza-ekranlari";
+import { MAGAZA_MAL_KABUL_YOLU, MAGAZA_SAYIM_YOLU, MAGAZA_STOK_CIKISI_YOLU, magazaEkraniAcik, magazaEkraniMi } from "@/lib/perakende/magaza-ekranlari";
 import { ekranTipteAcik, isTuruOf, type IsTuru, type SubeTipi } from "@/lib/sube-tipi";
 
 export interface NavItem {
@@ -401,6 +403,9 @@ export const NAV_TREE: NavNode[] = [
       // Mağazanın sayımı (KP-48a): yalnız tek perakende şubesi seçiliyken ve stok açıkken (magazaEkraniAcik); kafede ve
       // "Tümü"de yok, Stok sekmelerine de girmez (treeTabs)
       { id: "magaza-sayim", label: "Sayım", href: MAGAZA_SAYIM_YOLU, roles: ["admin", "manager", "staff"] },
+      // Mal kabul ve stok çıkışı (KP-49): sayımla aynı kapı; perakende şubede Zayi yok (tipte kapalı), Stok grubu bu üçüdür
+      { id: "magaza-mal-kabul", label: "Mal kabul", href: MAGAZA_MAL_KABUL_YOLU, roles: ["admin", "manager", "staff"] },
+      { id: "magaza-stok-cikisi", label: "Stok çıkışı", href: MAGAZA_STOK_CIKISI_YOLU, roles: ["admin", "manager", "staff"] },
     ],
   },
   {
@@ -756,18 +761,46 @@ export function withSpares(items: readonly BottomNavItem[], spares: readonly Bot
 
 /** Mağazanın Sayım öğesi (KP-48a): perakende şubesinde alt menünün ilk hücresi */
 export const MAGAZA_SAYIM_TAB: BottomNavItem = { id: "magaza-sayim", label: "Sayım", icon: ScanBarcode, href: MAGAZA_SAYIM_YOLU };
+/** Mağazanın Mal kabul öğesi (KP-49): personelin ve müdürün alt menüsünde Sayım'ın yanında */
+export const MAGAZA_MAL_KABUL_TAB: BottomNavItem = { id: "magaza-mal-kabul", label: "Mal kabul", icon: PackagePlus, href: MAGAZA_MAL_KABUL_YOLU };
+
+/**
+ * Komut paletinin mağaza ekranları (KP-49; docs/MAGAZA-STOK.md › Mal kabul ve stok çıkışı ekranları). NAV_GROUPS'ta değil:
+ * Yardım'ın ve asistanın ekran listesi NAV_GROUPS'tan kurulur ve kafede bugünkü gibi kalmalı. Palet bunları screenFeatureOn
+ * kapısıyla ekler (`paletSayfalari`): kapı yalnız tek perakende şubesinde, stok açıkken açık; kafede ve "Tümü"de liste aynı
+ */
+export const MAGAZA_PALETI: readonly NavItem[] = [
+  { href: MAGAZA_SAYIM_YOLU, label: "Sayım", icon: ScanBarcode, roles: ["admin", "manager", "staff"], keywords: "mağaza stok sayımı barkod okut say" },
+  { href: MAGAZA_MAL_KABUL_YOLU, label: "Mal kabul", icon: PackagePlus, roles: ["admin", "manager", "staff"], keywords: "mağaza mal kabul gelen ürün ithalat tedarikçi fatura koli barkod okut" },
+  { href: MAGAZA_STOK_CIKISI_YOLU, label: "Stok çıkışı", icon: PackageMinus, roles: ["admin", "manager", "staff"], keywords: "mağaza stok çıkışı hasar kayıp iade numune barkod okut" },
+];
+
+/** Komut paletinin ekranları: menü grupları, alt satır ve (kapı açıksa) mağaza ekranları, bu sırayla */
+export function paletSayfalari(allowed: (i: NavItem) => boolean): NavItem[] {
+  return [...NAV_GROUPS.flatMap((g) => g.items.filter(allowed)), ...NAV_FOOTER.filter(allowed), ...MAGAZA_PALETI.filter(allowed)];
+}
 
 /**
  * Mağaza şubesinde (tek perakende şubesi, stok açık; magazaEkraniAcik) Sayım alt menünün başına girer: mağazada günün işi
- * sayımdır. Hücre sayısı rolün hücre sayısını aşmaz (aşarsa çekmeceyi açan "Tümü"den önceki son bağlantı çıkar; boş hücre
- * olmaz: ızgara öğe sayısı kadar). Kafede ve "Tümü"de liste olduğu gibi döner
+ * sayımdır. Personelde ve müdürde Mal kabul (KP-49) ikinci hücreye girer: gelen koli her gün okutulur; yöneticinin hücreleri
+ * (Genel bakış, Bugün, Kasa) daha sık iş olduğundan onda Mal kabul ve Stok çıkışı çekmecede (Stok grubu). Stok çıkışı seyrek
+ * iştir: hiçbir rolün alt menüsünde değil, çekmecede ve komut paletinde. Hücre sayısı rolün hücre sayısını aşmaz: aşarsa önce
+ * yedekten (BOTTOM_SPARES) gelen son öğe, kalmazsa çekmeceyi açan "Tümü"den önceki son bağlantı çıkar; boş hücre olmaz
+ * (ızgara öğe sayısı kadar). Kafede ve "Tümü"de liste olduğu gibi döner
  */
 function magazaninSayimi(role: Role, items: BottomNavItem[], opts: { features?: readonly BranchFeature[]; tip?: SubeTipi | null; para?: string | null }): BottomNavItem[] {
   if (!BOTTOM_NAV[role].length || !screenFeatureOn(MAGAZA_SAYIM_YOLU, opts.features, opts.tip, opts.para)) return items;
-  const out = [MAGAZA_SAYIM_TAB, ...items.filter((i) => i.href !== MAGAZA_SAYIM_YOLU)];
+  const malKabul = role !== "admin" && screenFeatureOn(MAGAZA_MAL_KABUL_YOLU, opts.features, opts.tip, opts.para);
+  const basa = malKabul ? [MAGAZA_SAYIM_TAB, MAGAZA_MAL_KABUL_TAB] : [MAGAZA_SAYIM_TAB];
+  const out = [...basa, ...items.filter((i) => !basa.some((b) => b.href === i.href))];
+  const yedek = new Set(BOTTOM_SPARES[role].map((s) => s.href));
   while (out.length > BOTTOM_NAV[role].length) {
     let i = out.length - 1;
-    while (i > 0 && !out[i].href) i--;
+    if (malKabul) while (i >= basa.length && !yedek.has(out[i].href)) i--;
+    if (!malKabul || i < basa.length) {
+      i = out.length - 1;
+      while (i > 0 && !out[i].href) i--;
+    }
     if (i <= 0) break;
     out.splice(i, 1);
   }
@@ -842,8 +875,10 @@ const SHORT_TITLES: Record<string, string> = {
   "/panel/hatirlaticilar": "Ödemeler",
   "/panel/hatirlaticilar/nakit": "Nakit planı",
   "/panel/sayim": "Stok sayımı",
-  // Mağazanın sayımı (KP-48a)
+  // Mağazanın sayımı (KP-48a), mal kabulü ve stok çıkışı (KP-49)
   [MAGAZA_SAYIM_YOLU]: "Sayım",
+  [MAGAZA_MAL_KABUL_YOLU]: "Mal kabul",
+  [MAGAZA_STOK_CIKISI_YOLU]: "Stok çıkışı",
   // Stok sayımı'nın alt ekranı (yalnız Marina; docs/STOK-TAHMINI.md)
   "/panel/sayim/tahmini": "Tahmini stok",
   "/panel/tutarlilik": "Tutarlılık",
