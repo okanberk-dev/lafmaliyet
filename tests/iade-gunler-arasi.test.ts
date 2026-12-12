@@ -17,10 +17,11 @@ import { asilposDiffs } from "../src/lib/asilpos/diffs";
 import { asilposDayDetail } from "../src/lib/asilpos/gun-ayrinti";
 import { autoValuesOf, dayHash, renderDayEnd, type AutoValues, type DayEndMail } from "../src/lib/asilpos/gun-sonu";
 import { IADE_BELGE_BASLIGI, IADE_OZET_BASLIGI, iadeDocView, iadelerOf, iadeSections, iadeTextLines } from "../src/lib/asilpos/iadeler";
-import { asilposDayOf, IADE_NAKIT_ETIKETI, iadeNakdi, unreceiptedCashOut } from "../src/lib/asilpos/prefill";
+import { asilposDayOf, formOutsTotal, IADE_NAKIT_ETIKETI, iadeNakdi, unreceiptedCashOut } from "../src/lib/asilpos/prefill";
 import { asilposMonthNotes, asilposMonthStatus } from "../src/lib/asilpos/sales";
-import { cashOutNoteOf } from "../src/lib/cash-outs";
+import { cashOutNoteOf, cashOutNoteVisible } from "../src/lib/cash-outs";
 import { cashReportSections, computeCash, type CashReportFields } from "../src/lib/cash-report";
+import { kurus } from "../src/lib/money";
 
 const fixture = (name: string) => readFileSync(join(process.cwd(), "tests/fixtures", name), "utf8");
 const GOVDE = fixture("asilpos-gun-iade.json");
@@ -244,6 +245,28 @@ test("beklenen nakit: Kasa raporunun ön doldurması kasanın expectedCash'i, sa
   assert.equal(unreceiptedCashOut(form.cashOut, outsOf(d), day.till, d.date).unreceipted, 0);
   // Kasadan çıkanlar girilmemişse yalnız harcama fişsizdir (teslim AsilPOS'ta), iade değil
   assert.equal(unreceiptedCashOut(form.cashOut, [], day.till, d.date).unreceipted, 120);
+});
+
+test("beklenen nakit: formun Gün içinde çıkan'ı Kasadan çıkanlar + nakit iade (AsilPOS'la aynı, turuncu değil)", () => {
+  const d = oku(GOVDE);
+  const day = asilposDayOf(d.z, RECEIVED, d.offDevice ?? null, d.okc ?? null, d.iadeler);
+  // AsilPOS'un kasa hareketleri Kasadan çıkanlar'a satır olarak düşer (harcama 120 + teslim 200); iade satır değildir
+  const outsTotal = outsOf(d).reduce((a, o) => a + o.amount, 0);
+  assert.equal(outsTotal, 320);
+  assert.equal(formOutsTotal(outsTotal, day.till), 432.3);
+  assert.equal(formOutsTotal(outsTotal, day.till), day.prefill.values.cashOut?.value);
+  // İadesiz gün ve kafe: toplam aynen
+  assert.equal(formOutsTotal(320, { spent: 120, handed: 200 }), 320);
+  assert.equal(formOutsTotal(320, null), 320);
+  assert.equal(formOutsTotal(0, undefined), 0);
+  // Form kendiliğinden değeri bu yardımcıyla yazar (ilk değer, sayfa yenilenince izleme ve "Yaz")
+  const form = readFileSync(join(process.cwd(), "src/app/panel/kasa/cash-form.tsx"), "utf8");
+  assert.match(form, /const outsAuto = formOutsTotal\(cashOutsTotal\(outs\), till\);/);
+  assert.match(form, /const outsAuto = formOutsTotal\(outsTotal, asilpos\?\.till\);/);
+  assert.match(form, /cashOut: input\(outsAuto\)/);
+  // "Neye çıktı" iade için açılmaz: görünürlük iadesiz tutarla
+  assert.match(form, /cashOutNoteVisible\(\{ cashOut: cashOutValue !== null && iadeOut > 0 \? kurus\(cashOutValue - iadeOut\) : cashOutValue,/);
+  assert.equal(cashOutNoteVisible({ cashOut: kurus(432.3 - 112.3), outs: [{ amount: 120 }, { amount: 200 }], note: "Buz", outsNote: "Buz" }), false);
 });
 
 test("beklenen nakit: örnek (açılış 28.630, nakit iade 11.230, sayılan 17.400) üç yolda fark 0", () => {

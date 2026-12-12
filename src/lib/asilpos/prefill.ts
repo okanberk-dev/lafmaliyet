@@ -195,6 +195,15 @@ export function asilposOutsCheck(till: AsilposDay["till"], outsTotal: number): R
 }
 
 /**
+ * Formun "Gün içinde çıkan"ının kendiliğinden değeri: Kasadan çıkanlar'ın toplamı, mağaza kasasının önceki gün nakit
+ * iadesi varsa (KP-17a, `till.iade`) ona eklenmiş. İade Kasadan çıkanlar'da satır değildir (fişi iade belgesi) ama
+ * çekmeceden çıkmıştır: olması gereken kasanın z.expectedCash'iyle ancak böyle tutar. İadesiz günde toplam aynen döner
+ */
+export function formOutsTotal(outsTotal: number, till: AsilposDay["till"] | null | undefined): number {
+  return till?.iade ? kurus(outsTotal + till.iade) : outsTotal;
+}
+
+/**
  * Raporun "Gün içinde çıkan"ı kayıtlı kasadan çıkanlardan fazlaysa farkın ne kadarı AsilPOS'ta olup Kasadan çıkanlar'a
  * girilmemiş teslim (E-35): o kısım fişsiz çıkış sayılmaz (geç rapor ve düzeltme kartı), kalanı (`rest`) yine
  * fişsizdir. Panelde "Teslim" satırı olarak girilmiş kısım (`teslimTotal`) AsilPOS'un tesliminden düşülür: teslimin

@@ -1437,7 +1437,9 @@ kafenin her çıktısı bugünkü gibidir (`tests/iade-kafe-sabit*.test.ts`).
   bandı ("Önceki gün iadeleri: 3 iade belgesi, 250 ₺ (ciroya girmez; …). Net ciro (Z − iade): …"). Gelir-gider'in ciroya
   etkisi KP-17'nin sonraki adımında.
 - **Nakit:** nakit iade (`iadeler.cash`) çekmeceden çıkmıştır ve gövdenin kasa alanlarının hiçbirinde yoktur (`z.cashIn`
-  içermez). Panel onu **Gün içinde çıkan**a katar: ön doldurma (`asilposDayOf` → `till.iade`), otomatik rapor
+  içermez). Panel onu **Gün içinde çıkan**a katar: ön doldurma (`asilposDayOf` → `till.iade`), formun kendiliğinden
+  değeri (Kasadan çıkanlar'ın toplamı + iade, `formOutsTotal`; ipucu "Kasadan çıkanlar: 2 kalem · 320 ₺ + önceki gün nakit
+  iadesi 112,30 ₺", "Neye çıktı" iade için açılmaz), otomatik rapor
   (`autoValuesOf`'un `iade`'si; "Neye çıktı" notunun sonunda "Önceki gün nakit iadesi") ve gün sonu e-postasının raporsuz
   hâli ("− Önceki gün nakit iadesi"; yedek hesap da düşer). Olması gereken kasanın `z.expectedCash`'iyle tutar. Kasadan
   çıkanlar'a (Aylık harcamalar) satır yazılmaz; fişsiz çıkış ve AsilPOS'tan farklı yazılan sayılmaz (fişi iade belgesidir).

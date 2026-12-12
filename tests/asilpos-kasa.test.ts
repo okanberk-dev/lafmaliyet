@@ -265,7 +265,8 @@ test("G7: AsilPOS gününde form açılışta AsilPOS'tan dolar (kaydetmez), Z b
   const form = read("src/app/panel/kasa/cash-form.tsx");
   assert.match(
     form,
-    /const \[opening\] = useState\(\(\) => \{\n\s+const o = withAsilpos\(initialValues\(report \?\? initial, carry, cashOuts\), report === null \? asilpos : null, initial === null \? "fill" : "compare"\);/,
+    // Yeni raporun ilk değerine AsilPOS'un önceki gün nakit iadesi (till; KP-17 c) "Gün içinde çıkan"a eklenir
+    /const \[opening\] = useState\(\(\) => \{\n\s+const o = withAsilpos\(initialValues\(report \?\? initial, carry, cashOuts, report === null \? \(asilpos\?\.till \?\? null\) : null\), report === null \? asilpos : null, initial === null \? "fill" : "compare"\);/,
   );
   const fn = form.slice(form.indexOf("function withAsilpos("), form.indexOf("interface PosPrompt"));
   assert.match(fn, /prefillPlan\(asilpos\.prefill, /);
