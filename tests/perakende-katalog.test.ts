@@ -350,6 +350,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/components/magaza/urun-bul-ekrani.tsx",
     "src/components/magaza/urun-formu.tsx",
     "src/components/magaza/urun-listesi.tsx",
+    // Ürün ekranlarının ölçümü (kendi geçici veritabanında 3.500 ürün) ve tarayıcı denemesi
+    "scripts/perakende-urun-olcum.ts",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

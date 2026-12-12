@@ -379,6 +379,8 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Ürün bul ve Ürünler'in son bilinen stoğu (KP-23): kasanın gerçek stok özeti ve açık sayımın KAPSAMI (kör sayım: adet
     // yetkisiz kişinin yanıtına girmez); belgeye yazmaz
     "src/server/perakende/urun-bul.ts",
+    // Ürün ekranlarının ölçümü: stok özeti kendi geçici veritabanına kasanın yazımıyla
+    "scripts/perakende-urun-olcum.ts",
   ]);
   const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
