@@ -26,9 +26,12 @@ import { Uyari } from "./sayim-bitir";
  *
  * Okuyucu (KP-47a; yalnız mağaza şubesinde etkin): formdayken okutulan kod hangi kutu odakta olursa olsun o kutuya yazılmaz,
  * Barkod alanına yazılır ve söylenir; okuyucunun Enter son eki yutulur, kayıt yapılmaz. Yazı kutularında Enter formu
- * göndermez (dize biçiminde harfli kod kutuya düşebilir): yalnız Kaydet düğmesi kaydeder. Barkod ve tutar kutuları
- * `data-barkod-yok`: oraya tek seferde gelen metin (yapıştırılan barkod, sağlaması tutmasa da; pano önerisiyle tutar "12,500")
- * okutma sayılmaz, kutuya yazılır (tuşla gelen okutma yine tanınır ve Barkod alanına gider)
+ * göndermez (dize biçiminde harfli kod kutuya düşebilir): yalnız Kaydet düğmesi kaydeder. Yalnız Barkod kutusu
+ * `data-barkod-yok`: oraya tek seferde gelen metin (yapıştırılan barkod, sağlaması tutmasa da) okutma sayılmaz, kutuya yazılır
+ * (tuşla gelen okutma yine tanınır). Tutar kutuları işaretsiz: DataWedge'in varsayılan dize biçiminde fiyat kutusundayken
+ * okutulan kod fiyatın sonuna eklenmesin, okutma sayılıp Barkod alanına gitsin (8 haneli bir kod 21 milyon KES'in altında
+ * kalır ve fiyat diye kaydedilebilirdi). Bedeli: tutar kutusuna 6 karakterden uzun tutar pano önerisiyle ya da sesle
+ * yazılamaz, elle tuşlanır
  */
 
 export interface UrunFormuProps {
@@ -282,14 +285,14 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={`${m.fiyat} (${currency})`} htmlFor={id("fiyat")}>
-          <Input id={id("fiyat")} name="fiyat" value={fiyat} inputMode="decimal" required autoComplete="off" onChange={(e) => setFiyat(e.target.value)} className="tabular" data-alan="fiyat" data-barkod-yok="" />
+          <Input id={id("fiyat")} name="fiyat" value={fiyat} inputMode="decimal" required autoComplete="off" onChange={(e) => setFiyat(e.target.value)} className="tabular" data-alan="fiyat" />
         </Field>
         <Field label={`${m.listeFiyati} (${currency})`} htmlFor={id("liste")} hint={m.listeIpucu}>
-          <Input id={id("liste")} name="listeFiyati" value={liste} inputMode="decimal" autoComplete="off" onChange={(e) => setListe(e.target.value)} className="tabular" data-alan="listeFiyati" data-barkod-yok="" />
+          <Input id={id("liste")} name="listeFiyati" value={liste} inputMode="decimal" autoComplete="off" onChange={(e) => setListe(e.target.value)} className="tabular" data-alan="listeFiyati" />
         </Field>
         {maliyet ? (
           <Field label={`${m.alisMaliyeti} (${currency})`} htmlFor={id("alis")} hint={m.maliyetIpucu}>
-            <Input id={id("alis")} name="alisMaliyeti" value={alis} inputMode="decimal" autoComplete="off" onChange={(e) => setAlis(e.target.value)} className="tabular" data-alan="alisMaliyeti" data-barkod-yok="" />
+            <Input id={id("alis")} name="alisMaliyeti" value={alis} inputMode="decimal" autoComplete="off" onChange={(e) => setAlis(e.target.value)} className="tabular" data-alan="alisMaliyeti" />
           </Field>
         ) : null}
         <Field label={m.satisBirimi} htmlFor={id("birim")}>

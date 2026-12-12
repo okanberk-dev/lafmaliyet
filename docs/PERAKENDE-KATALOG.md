@@ -210,7 +210,11 @@ kaldırılır; kategori yolu var olan yollardan önerilir; barkodun sağlama han
 Form okuyucu katmanına bağlıdır (mağaza şubesinde): formdayken okutulan kod hangi kutu odakta olursa olsun (ad, kategori,
 nitelik) o kutuya yazılmaz, Barkod alanına gider ve altında söylenir ("Scanned … was put in the Barcode field"); okuyucunun
 Enter son eki yutulur, kayıt yapılmaz. Yazı kutularında Enter formu göndermez (dize biçiminde harfli kod kutuya düşebilir):
-yalnız Kaydet düğmesi kaydeder.
+yalnız Kaydet düğmesi kaydeder. Okuyucunun dışında tutulan (`data-barkod-yok`) yalnız Barkod kutusudur: oraya yapıştırılan
+barkod, sağlaması tutmasa da kutuya yazılır. Tutar kutuları (satış, liste fiyatı, alış maliyeti) işaretsizdir: DataWedge'in
+varsayılan dize biçiminde fiyat kutusundayken okutulan kod fiyatın sonuna eklenmez, Barkod alanına gider (işaretli olsaydı
+boş fiyat kutusuna okutulan 8 haneli bir kod 21 milyon KES'in altında kaldığından fiyat diye kaydedilebilirdi). Bedeli: tutar
+kutusuna 6 karakterden uzun bir tutar pano önerisiyle ya da sesle yazılamaz, elle tuşlanır.
 
 Düzenleme formu ürünün açıldığı sürümü (`rev`) taşır; arada değiştiyse kayıt "Ürün siz düzenlerken değişti: yeniden
 yükleyin" ile reddedilir (yalnız ekleme: `urunGuncelle` ve `urunArsivle`'ye isteğe bağlı `beklenenRev`; eski çağıranlar
