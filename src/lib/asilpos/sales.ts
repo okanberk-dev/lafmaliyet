@@ -313,6 +313,8 @@ export function asilposMonthStatus(i: {
   asilposDates?: readonly string[];
   /** Ayın sayılan AsilPOS günlerinin ürün satırları toplamı ve Z'si (zCheck: Σ ciro = zTotal); verilmezse denetim yok */
   linesVsZ?: readonly { date: string; lines: number; z: number }[];
+  /** Ayın önceki gün iadeleri (KP-17a; loadAsilposMonthSales); iade yoksa verilmez */
+  iadeler?: AsilposSalesMonth["iadeler"];
 }): AsilposSalesMonth | null {
   const source = monthSource(i.month, i.switchDay);
   if (source === "modpos") return null;
@@ -348,6 +350,7 @@ export function asilposMonthStatus(i: {
     ...(i.held ? { held: i.held } : {}),
     ...(missing.length ? { missing } : {}),
     ...(i.linesVsZ ? { zCheck: { days: i.linesVsZ.length, off: i.linesVsZ.filter((d) => Math.abs(d.lines - d.z) >= 0.01) } } : {}),
+    ...(i.iadeler && i.iadeler.count > 0 ? { iadeler: { count: i.iadeler.count, total: i.iadeler.total, cash: i.iadeler.cash, z: i.iadeler.z } } : {}),
   };
 }
 
@@ -403,6 +406,19 @@ export interface AsilposMonthNotes {
    * AsilPOS günü uyarılarda
    */
   checks: { ok: boolean; text: string }[];
+  /**
+   * Önceki gün iadelerinin satırı (KP-17a, mağaza kasası; iadeText): ciroya girmez, net ciro ayrı. İade yoksa alan yok
+   */
+  iade?: string;
+}
+
+/**
+ * Ayın önceki gün iadelerinin bant satırı: "Önceki gün iadeleri: 3 iade belgesi, 1.200 ₺ (ciroya girmez; satışlar
+ * iadeden önce). Net ciro (Z − iade): 45.300 ₺". İade yoksa null
+ */
+export function iadeText(b: AsilposSalesMonth["iadeler"]): string | null {
+  if (!b || !b.count || !b.total) return null;
+  return `Önceki gün iadeleri: ${b.count} iade belgesi, ${money(b.total)} (ciroya girmez; satışlar iadeden önce). Net ciro (Z − iade): ${money(kurus(b.z - b.total))}`;
 }
 
 /** Ayın tutarlılık denetimleri (asilposMonthNotes checks) ve Z'yi tutmayan AsilPOS günlerinin uyarıları */
@@ -464,6 +480,7 @@ export function asilposMonthNotes(st: AsilposSalesMonth, switchDay: string, name
       info: `${name} AsilPOS'tan geliyor: satışlar her gün sonunda kendiliğinden gelir${days}. Eski kasa ürün listesi yüklenmez.`,
       warnings: [...warnings, ...z.warnings],
       checks: z.checks,
+      ...iadeOf(st),
     };
   }
   const first = `${st.month}-01`;
@@ -488,7 +505,13 @@ export function asilposMonthNotes(st: AsilposSalesMonth, switchDay: string, name
     const over = modposOverZText(st.modpos.revenue, st.modposZ, first, st.modpos.through, st.modposDiscounts ?? 0);
     if (over) warnings.push(over);
   }
-  return { info, warnings: [...warnings, ...z.warnings], checks: z.checks };
+  return { info, warnings: [...warnings, ...z.warnings], checks: z.checks, ...iadeOf(st) };
+}
+
+/** Notların iade alanı yalnız iade varken (kafenin notları bugünkü gibi) */
+function iadeOf(st: AsilposSalesMonth): { iade?: string } {
+  const text = iadeText(st.iadeler);
+  return text ? { iade: text } : {};
 }
 
 /**

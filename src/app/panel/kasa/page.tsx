@@ -126,6 +126,7 @@ import { CashSettingsCard } from "./cash-settings";
 import { CashBreakdown, DIFF_TONE, type OkcAdminView } from "./cash-summary";
 import { ModposSections } from "./modpos-sheet";
 import { AsilposDayCard } from "./asilpos-day-card";
+import { IadeCard } from "./iade-card";
 import { AsilposPhotoCard } from "./asilpos-photo";
 import { PavoCard } from "./pavo-card";
 
@@ -532,6 +533,9 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       </div>
     </Card>
   ) : null;
+  // Önceki gün iadeleri (KP-17a, mağaza kasası): AsilPOS gününde ve iade varken ayrı kart; kafede yok
+  const iadeCard =
+    asilposState.asilpos && asilposState.day?.iadeler ? <IadeCard iadeler={asilposState.day.iadeler} zTotal={Number(asilposState.day.prefill.values.zTotal?.value ?? 0)} /> : null;
   // laffogato.net'in o günkü online satışı: bilgi satırı, sayfayı bekletmez (site gelene kadar boş, gelmezse yok)
   const siteRow = showForm ? (
     <Suspense fallback={null}>
@@ -677,6 +681,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
             ) : (
               form
             )}
+            {iadeCard}
             {outsCard}
             {wasteCard}
           </>
@@ -872,6 +877,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           {modposDay?.modpos ? <ModposSections date={date} sheet={modposDay.sheet} z={modposDay.z} report={report} ladmin={ladmin} now={new Date()} /> : null}
           {wasteCard}
           {siteRow}
+          {iadeCard}
           {bankPos || asilposDetail ? (
             <DayDetails pavo={bankPos ? pavoView(bankPos).state : null} asilpos={asilposDetail !== null} notes={dayDetailNotes(asilposDetail)}>
               {bankPos ? <PavoCard bankPos={bankPos} /> : null}
