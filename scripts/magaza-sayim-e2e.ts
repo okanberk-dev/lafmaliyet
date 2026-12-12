@@ -10,6 +10,8 @@
  * 4. Çevrimdışı: personel bağlantıyı keser, okutur (kuyrukta bekler), sunucu durur, yeniden açılır (yeni sürüm), sayfa yenilenir:
  *    kuyruk IndexedDB'den döner ve tek gönderimle boşalır; her okutma veritabanında bir kez.
  * 5. Düzen: 320 px, 390 px ve 1280 px'te yatay taşma yok; sayım ekranının dokunmatik hedefleri en az 44 px.
+ * 6. Kör sayım: kasanın stok özeti (ayırt edici bakiyeler) veritabanındayken personel ve müdürün sayım sayfası (HTML ve RSC
+ *    yükü), uçları ve sözlüğü o sayıları ve beklenen/fark anahtarını taşımaz.
  *
  *   createdb lm_sayim_e2e
  *   DATABASE_URL=postgres://localhost/lm_sayim_e2e npm run build        # göçler ve başlangıç verisi (yerel)
@@ -40,6 +42,8 @@ const OKUTMA_SAYISI = Number(process.env.E2E_OKUTMA ?? 80);
 const URUN_SAYISI = 3_500;
 const SUBE = "e2e-nairobi";
 const SAYIM_YOLU = "/panel/magaza/sayim";
+/** Kasanın stok özetine yazılan ayırt edici bakiyeler (kör sayım denetimi) */
+const KOR_SAYILAR = [987_654, 987_655, 987_656];
 
 // ── Kullanılan kadarının tipi (Playwright panelin bağımlılığı değil) ─────────────────────────────────────────────
 
@@ -143,6 +147,7 @@ async function hazirla(sql: postgres.Sql): Promise<{ mudur: Kisi; personel: Kisi
   // Yeniden koşulabilir: önceki denemenin şubesi ve kişileri silinir
   await sql`DELETE FROM magaza_stok_okutmalari WHERE belge_id IN (SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE})`;
   await sql`DELETE FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE}`;
+  await sql`DELETE FROM magaza_stok_ozetleri WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM perakende_urunler WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM users WHERE email IN ('e2e-mudur@ornek.test', 'e2e-personel@ornek.test')`;
   await sql`DELETE FROM branches WHERE id = ${SUBE}`;
@@ -165,6 +170,12 @@ async function hazirla(sql: postgres.Sql): Promise<{ mudur: Kisi; personel: Kisi
     fiyat: 100_00 + i,
   }));
   for (let i = 0; i < satirlar.length; i += 500) await sql`INSERT INTO perakende_urunler ${sql(satirlar.slice(i, i + 500))}`;
+  // Kasanın stok özeti (gün sonu): ortak ürünün ve iki ürünün bakiyesi ayırt edici sayılarla. Kör sayım: bu sayılar sayım
+  // sayfasının HTML'inde, RSC yükünde, uçlarda ve sözlükte görünmemeli (6. adım)
+  const ozetli = await sql<{ id: number }[]>`SELECT id FROM perakende_urunler WHERE branch_id = ${SUBE} AND barkod IN (${barkodOf(42)}, ${barkodOf(100)}, ${barkodOf(3_000)}) ORDER BY id`;
+  const bakiyeler = ozetli.map((x, i) => [x.id, KOR_SAYILAR[i]]);
+  await sql`INSERT INTO magaza_stok_ozetleri (branch_id, egitim, an, neden, gun, bakiyeler, disarida, kasa_kimligi, anahtar)
+            VALUES (${SUBE}, false, now(), 'gun_sonu', '2026-12-11', ${sql.json(bakiyeler)}, 0, 'KASA-e2e-nairobi', 'e2e-ozet-1')`;
   return { mudur, personel, ortakBarkod: barkodOf(42) };
 }
 
@@ -447,6 +458,38 @@ async function main() {
     await ekran(b.sayfa, "sayimlar-1280");
     await p.sayfa.goto(`${BASE}${SAYIM_YOLU}`, { waitUntil: "networkidle" });
     await duzen(p.sayfa, "Sayımlar 320 px");
+
+    // 6. Kör sayım: kasanın stok özeti veritabanındayken sayfanın HTML'i, RSC yükü, uçlar ve sözlük o sayıları taşımaz
+    console.log("6. Kör sayım: sayfa, RSC yükü, uçlar ve sözlük (personel ve müdür)");
+    for (const [ad, x] of [
+      ["personel", p],
+      ["müdür", m],
+    ] as const) {
+      const yanitlar = await x.sayfa.evaluate(
+        async ({ sube, belge, yol }) => {
+          const istekler: [string, Record<string, string>][] = [
+            [`${yol}/${belge}`, {}],
+            [`${yol}/${belge}`, { RSC: "1" }],
+            [yol, { RSC: "1" }],
+            [`/api/magaza/sayim/belge?sube=${sube}&belge=${belge}&cihaz=x`, {}],
+            [`/api/magaza/sayim/sozluk?sube=${sube}`, {}],
+          ];
+          return Promise.all(
+            istekler.map(async ([u, h]) => {
+              const r = await fetch(u, { headers: h, cache: "no-store" });
+              return { u: `${u}${h.RSC ? " (RSC)" : ""}`, durum: r.status, tur: r.headers.get("content-type") ?? "", metin: await r.text() };
+            }),
+          );
+        },
+        { sube: SUBE, belge, yol: SAYIM_YOLU },
+      );
+      for (const y of yanitlar) {
+        const sizan = KOR_SAYILAR.filter((n) => new RegExp(`(?<![0-9])${n}(?![0-9])`).test(y.metin));
+        const anahtar = /"(beklenen|fark|bakiye|bakiyeler|stokOzeti)"\s*:/.test(y.metin);
+        denetle(y.durum === 200 && y.metin.length > 0 && !sizan.length && !anahtar, `${ad} · ${y.u}: ${y.durum}, ${y.tur.split(";")[0]}, ${y.metin.length} bayt; stok özetinin sayısı ve beklenen yok${sizan.length ? ` (SIZAN: ${sizan.join(", ")})` : ""}`);
+      }
+    }
+
     for (const x of [m, p, b]) await x.baglam.close();
     console.log(`\nÖlçüm: ${JSON.stringify(olcum)}`);
   } finally {
