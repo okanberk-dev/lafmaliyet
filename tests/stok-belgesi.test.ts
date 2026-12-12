@@ -349,6 +349,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/app/panel/magaza/sayim/page.tsx",
     "src/app/panel/magaza/sayim/yeni/page.tsx",
     "src/app/panel/magaza/sayim/[id]/page.tsx",
+    // Mağaza sayımının tarayıcı denemesi (npm test'te değil; elle koşulur): kendi şubesinin deneme ürünlerini, belgelerini ve
+    // stok özetini kendi yerel veritabanında yazar, okur ve siler (yalnız localhost; canlıya hiç bağlanmaz)
+    "scripts/magaza-sayim-e2e.ts",
   ]);
   const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
