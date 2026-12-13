@@ -67,6 +67,15 @@ test("kasa kaydı ve durum: açık kayıt ölçütün yerine geçer; kayıtsız 
   assert.equal(kasaDurumu({ ...base, sonGun: gun(60) }, NOW).durum, "yok", "Tuzla: tek eski deneme günü");
   assert.deepEqual(kasaDurumu({ ...base, anahtar: false, kayit: { durum: "kurulu" } }, NOW), { durum: "kurulu", sonGun: null, bekleyen: null });
   assert.deepEqual(kasaDurumu({ ...base, kodKullanildi: true, sonGun: gun(1), kayit: { durum: "bos" } }, NOW), { durum: "yok" }, "serbest bırakılmış");
+  // Kaydın anı (kurulum) ve son gün sonunun geliş anı taşınır: konsolun geçiş listesi deneme gününü yeni kasaya göre sayar
+  assert.deepEqual(kasaDurumu({ ...base, sonGun: gun(60), kayit: { durum: "kurulu", at: "2026-12-12T09:00:00.000Z" } }, NOW), {
+    durum: "kurulu",
+    sonGun: "2026-11-27",
+    bekleyen: null,
+    kuruldu: "2026-12-12T09:00:00.000Z",
+    sonGunAt: gun(60).receivedAt,
+  });
+  assert.deepEqual(kasaDurumu({ ...base, kayit: { durum: "kurulu", at: "" } }, NOW), { durum: "kurulu", sonGun: null, bekleyen: null }, "anı boş kayıt: alan yok");
   assert.deepEqual(kasaDurumu({ ...base, kayit: { durum: "bos" }, bekleyen: "2026-12-10T00:00:00.000Z" }, NOW), { durum: "bekliyor", sonGecerlilik: "2026-12-10T00:00:00.000Z" });
   assert.equal(kasaDurumu({ ...base, kodKullanildi: true, kayit: null }, NOW).durum, "kurulu", "kayıt yoksa eski ölçüt");
   assert.deepEqual(kasaKaydi({ durum: "kurulu", kimlik: "k", surum: null, at: "a", by: "b", yol: "acilis" }), { durum: "kurulu", kimlik: "k", surum: null, at: "a", by: "b", yol: "acilis" });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { useActionTransition } from "@/components/ui/action-error";
@@ -32,6 +32,7 @@ export function AsilposSwitchDayForm({
   min,
   max,
   linked,
+  onDirty,
 }: {
   branchId: string;
   effects: readonly string[];
@@ -40,6 +41,8 @@ export function AsilposSwitchDayForm({
   min: string;
   max: string;
   linked: boolean;
+  /** Kaydedilmemiş değişiklik var mı (gömüldüğü sihirbaz bu arada ilerlemesin: konsol › Şubeyi AsilPOS'a geçir) */
+  onDirty?: (dirty: boolean) => void;
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState(value ?? "");
@@ -54,6 +57,7 @@ export function AsilposSwitchDayForm({
   const next = draft || null;
   const dirty = next !== value;
   const problem = next ? switchDayProblem(next, today) : null;
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
 
   const save = (day: string | null) =>
     start(async () => {

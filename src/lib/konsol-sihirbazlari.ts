@@ -35,6 +35,26 @@ export function adOnayiTutar(yazilan: string, ad: string): boolean {
   return hedef.length > 0 && yazilan.trim().toLocaleLowerCase("tr-TR") === hedef;
 }
 
+// ---------------------------------------------------------------- Kasayı yeni bilgisayara taşı
+
+/** Bu oturumda serbest bırakılan kasa: bırakmadan önceki kaydın anı ve bırakmanın etkisi sunucunun verisinde görüldü mü */
+export interface Birakma {
+  kuruldu: string | null;
+  etkiGoruldu: boolean;
+}
+
+/**
+ * Taşıma sihirbazında kasanın görünen durumu. Serbest bırakılan kasa, yenilenen sunucu verisi gelene dek (aynı kayıt)
+ * boş görünür; veri kasanın boşaldığını gösterince maske kalkar (`etkiGoruldu`) ve bundan sonra kurulu görünen kasa yeni
+ * kasadır. Kaydın anı bırakmadan öncekinden farklıysa da yeni kasa (bırakmadan sonra yazılmış kayıt)
+ */
+export function tasimaKasaDurumu(d: KasaDurumu, b: Birakma | null): { gorunen: KasaDurumu; yeniKasa: boolean; etkiGoruldu: boolean } {
+  if (!b) return { gorunen: d, yeniKasa: false, etkiGoruldu: false };
+  if (d.durum !== "kurulu") return { gorunen: d, yeniKasa: false, etkiGoruldu: true };
+  if (b.etkiGoruldu || (!!d.kuruldu && d.kuruldu !== b.kuruldu)) return { gorunen: d, yeniKasa: true, etkiGoruldu: true };
+  return { gorunen: { durum: "yok" }, yeniKasa: false, etkiGoruldu: false };
+}
+
 // ---------------------------------------------------------------- Şubeyi kapat
 
 export type SonucTonu = "bad" | "warn" | "neutral";
@@ -193,6 +213,19 @@ export function guncellemeSatirlari(satirlar: readonly { kurulum: KasaKurulumu; 
 }
 
 /** Seçilen bütün kasalara uyan sabitleme sürümleri: hiçbir kasa kendi sürümünün gerisine inmez (sabitlenebilirSurumler) */
+/**
+ * Gönderimin sonuçları hangi işleme aitse ona bağlı: şimdi güncelle ya da seçilen sürüme sabitle. İşlem ya da sabitlenen
+ * sürüm değişince eski sonuçlar gösterilmez (başka sürüme gönderilmiş kasa "gönderildi" sayılmaz)
+ */
+export const guncellemeAnahtari = (islem: "guncelle" | "sabitle", build: number | null) => (islem === "sabitle" ? `sabitle:${build ?? ""}` : "guncelle");
+
+export interface GuncellemeSonuclari {
+  anahtar: string;
+  kasalar: Record<string, { ok: boolean; metin: string }>;
+}
+
+export const gecerliSonuclar = (s: GuncellemeSonuclari, anahtar: string): GuncellemeSonuclari["kasalar"] => (s.anahtar === anahtar ? s.kasalar : {});
+
 export function ortakSabitSurumler(kurulumlar: readonly Pick<KasaKurulumu, "build">[], surumler: readonly KanalSurumu[]): KanalSurumu[] {
   if (!kurulumlar.length) return [];
   return kurulumlar.reduce<KanalSurumu[]>((ortak, k) => {
@@ -239,7 +272,10 @@ export function gecisKontrolListesi(g: GecisGirdisi): { engel: string | null; ma
   const engel =
     g.sube.kind !== "fiziksel" ? "Online kanalın kasası olmaz; yalnız fiziksel şube AsilPOS'a geçer" : !g.sube.active ? "Şube kapalı: önce şubeyi yeniden açın" : null;
   const kasaTamam = g.kasa.durum === "kurulu";
-  const gunTamam = g.kasa.durum === "kurulu" && g.kasa.sonGun !== null;
+  // Deneme günü bu kasadan olmalı: kurulum anı biliniyorsa son gün sonu ondan sonra gelmiş olmalı (Tuzla'nın aylar önceki
+  // deneme günü yeni kurulan kasanın günü sayılmaz). Kurulum anı bilinmiyorsa (kayıtsız eski kasa) bugünkü ölçüt
+  const eskiGun = g.kasa.durum === "kurulu" && g.kasa.sonGun !== null && !!g.kasa.kuruldu && !(Date.parse(g.kasa.sonGunAt ?? "") > Date.parse(g.kasa.kuruldu));
+  const gunTamam = g.kasa.durum === "kurulu" && g.kasa.sonGun !== null && !eskiGun;
   const programTamam = g.sube.posSource === "asilpos";
   const gunuTamam = programTamam && g.gecisGunu !== null;
   const maddeler: GecisMaddesi[] = [];
@@ -260,8 +296,10 @@ export function gecisKontrolListesi(g: GecisGirdisi): { engel: string | null; ma
     durum: gunTamam ? "tamam" : kasaTamam ? "bekliyor" : "kapali",
     metin: gunTamam
       ? `Son gün sonu ${dayMonthYearTR((g.kasa as { sonGun: string }).sonGun)}: kasa panele yazabiliyor.`
-      : kasaTamam
-        ? "Kasada bir deneme günü açıp kapatın. Gün sonu gelince kasanın panele yazabildiği görülür."
+      : eskiGun
+        ? "Yeni kasadan gün sonu bekleniyor: son gelen gün kasa bağlanmadan önceydi. Kasada bir deneme günü açıp kapatın."
+        : kasaTamam
+          ? "Kasada bir deneme günü açıp kapatın. Gün sonu gelince kasanın panele yazabildiği görülür."
         : "Önce kasa kurulur.",
   });
   maddeler.push({
@@ -335,13 +373,15 @@ const EPOSTA = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Yönetici ekle sihirbazının adım denetimi (sunucu createUser / saveUser aynısını yeniden denetler). Var olan hesapta ad
  * ve parola sorulmaz; e-posta bir müdür ya da personel hesabına denk gelmeli (adayı çağıran bulur)
  */
-export function yoneticiTaslakHatalari(adim: YoneticiAdimi, t: YoneticiTaslagi, o: { adayVar?: boolean } = {}): YoneticiHatalari {
+export function yoneticiTaslakHatalari(adim: YoneticiAdimi, t: YoneticiTaslagi, o: { adayVar?: boolean; adayPasif?: boolean } = {}): YoneticiHatalari {
   const h: YoneticiHatalari = {};
   const eposta = t.eposta.trim().toLowerCase();
   if (adim === "kisi") {
     if (t.kaynak === "var") {
       if (!EPOSTA.test(eposta)) h.eposta = "Geçerli bir e-posta girin";
       else if (!o.adayVar) h.eposta = "Bu e-postayla müdür ya da personel hesabı yok";
+      // Pasif hesap yöneticiliği alır ama giremez; sihirbaz sessizce etkinleştirmez
+      else if (o.adayPasif) h.eposta = "Bu hesap pasif; önce Kullanıcılar'da etkinleştirin";
       return h;
     }
     if (!t.ad.trim()) h.ad = "Adı yazın";

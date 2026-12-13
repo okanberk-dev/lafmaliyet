@@ -14,11 +14,14 @@ import type { BranchRow } from "../src/lib/branches";
 import { KONSOL_SIHIRBAZLARI } from "../src/lib/konsol-durum";
 import {
   adOnayiTutar,
+  gecerliSonuclar,
   gecisKontrolListesi,
+  guncellemeAnahtari,
   guncellemeSatirlari,
   izinliAdim,
   kapatmaDurumu,
   ortakSabitSurumler,
+  tasimaKasaDurumu,
   yoneticiTaslakHatalari,
   type GecisGirdisi,
 } from "../src/lib/konsol-sihirbazlari";
@@ -327,6 +330,21 @@ test("gecisKontrolListesi: güvenli sıra; kasa kurulmadan ve deneme günü gelm
   assert.equal(gecisKontrolListesi(gecis()).siradaki, "kasa");
 });
 
+test("gecisKontrolListesi: eski kasanın (ya da eski deneme kurulumunun) gün sonu yeni kasanın deneme günü sayılmaz", () => {
+  const durum = (g: GecisGirdisi, id: string) => gecisKontrolListesi(g).maddeler.find((m) => m.id === id)!;
+  // Tuzla: aylar önceki deneme günü var, kasa bugün kuruldu: gün sonu yeni kasadan bekleniyor, kasa programı kapalı
+  const bayat = gecis({ kasa: { durum: "kurulu", sonGun: "2026-09-01", bekleyen: null, kuruldu: "2026-12-12T09:00:00.000Z", sonGunAt: "2026-09-02T00:10:00.000Z" } });
+  assert.equal(durum(bayat, "gunsonu").durum, "bekliyor");
+  assert.match(durum(bayat, "gunsonu").metin, /^Yeni kasadan gün sonu bekleniyor/);
+  assert.equal(durum(bayat, "program").durum, "kapali");
+  // Kurulumdan sonra gelen gün sonu: tamam
+  const taze = gecis({ kasa: { durum: "kurulu", sonGun: "2026-12-12", bekleyen: null, kuruldu: "2026-12-12T09:00:00.000Z", sonGunAt: "2026-12-12T23:50:00.000Z" } });
+  assert.equal(durum(taze, "gunsonu").durum, "tamam");
+  assert.equal(durum(taze, "program").durum, "sirada");
+  // Kurulum anı bilinmiyor (kayıtsız eski kasa, Marina): bugünkü ölçüt
+  assert.equal(durum(gecis({ kasa: { durum: "kurulu", sonGun: "2026-12-12", bekleyen: null } }), "gunsonu").durum, "tamam");
+});
+
 test("gecisKontrolListesi: kapalı ya da online şube geçirilemez; menü kaynağı elle, nerede yapıldığı yazılı", () => {
   assert.equal(gecisKontrolListesi(gecis({ sube: { active: false, kind: "fiziksel", posSource: "modpos" } })).engel, "Şube kapalı: önce şubeyi yeniden açın");
   assert.match(gecisKontrolListesi(gecis({ sube: { active: true, kind: "online", posSource: "yok" } })).engel ?? "", /Online kanal/);
@@ -346,4 +364,53 @@ test("yoneticiTaslakHatalari: adım adım; parola yalnız parolayla eklemede, ku
   // Var olan hesap: ad ve parola sorulmaz, e-posta bir adaya denk gelmeli (çağıran adayı bulur)
   assert.deepEqual(yoneticiTaslakHatalari("kisi", { ...bos, kaynak: "var", eposta: "x@y.co" }, { adayVar: false }), { eposta: "Bu e-postayla müdür ya da personel hesabı yok" });
   assert.deepEqual(yoneticiTaslakHatalari("kisi", { ...bos, kaynak: "var", eposta: "x@y.co" }, { adayVar: true }), {});
+});
+
+// ---------------------------------------------------------------- İnceleme düzeltmeleri
+
+test("tasimaKasaDurumu: serbest bırakınca eski kasa yalnız sunucu yenilenene dek gizlenir; sonra bağlanan kasa yeni kasa", () => {
+  const eski = { durum: "kurulu" as const, sonGun: "2026-12-11", bekleyen: null, kuruldu: "2026-10-01T08:00:00.000Z" };
+  // Serbest bırakılmadı: olduğu gibi
+  assert.deepEqual(tasimaKasaDurumu(eski, null), { gorunen: eski, yeniKasa: false, etkiGoruldu: false });
+  // Bırakıldı, yenilenmiş veri henüz gelmedi (aynı kayıt): boş görünür
+  const b = { kuruldu: eski.kuruldu, etkiGoruldu: false };
+  assert.deepEqual(tasimaKasaDurumu(eski, b), { gorunen: { durum: "yok" }, yeniKasa: false, etkiGoruldu: false });
+  // Yenilenmiş veri: kasa boş ya da kurulum bekliyor; bırakmanın etkisi görüldü
+  assert.deepEqual(tasimaKasaDurumu({ durum: "yok" }, b), { gorunen: { durum: "yok" }, yeniKasa: false, etkiGoruldu: true });
+  // Yeni kasa bağlandı: kaydın anı farklı ya da bırakmanın etkisi önceden görülmüş
+  const yeni = { ...eski, sonGun: null, kuruldu: "2026-12-13T10:00:00.000Z" };
+  assert.deepEqual(tasimaKasaDurumu(yeni, b), { gorunen: yeni, yeniKasa: true, etkiGoruldu: true });
+  const anisiz = { durum: "kurulu" as const, sonGun: null, bekleyen: null };
+  assert.equal(tasimaKasaDurumu(anisiz, { kuruldu: null, etkiGoruldu: true }).yeniKasa, true);
+  assert.equal(tasimaKasaDurumu(anisiz, { kuruldu: null, etkiGoruldu: false }).gorunen.durum, "yok", "anı bilinmeyen eski kayıt: hâlâ eski kasa sayılır");
+});
+
+test("kasaları güncelle: sonuçlar işleme ve sabitlenen sürüme bağlı; işlem ya da sürüm değişince eskisi gösterilmez", () => {
+  assert.equal(guncellemeAnahtari("guncelle", 480), "guncelle");
+  assert.equal(guncellemeAnahtari("sabitle", 480), "sabitle:480");
+  assert.notEqual(guncellemeAnahtari("sabitle", 470), guncellemeAnahtari("sabitle", 480));
+  const kayit = { anahtar: "sabitle:480", kasalar: { a: { ok: true, metin: "Sabitleme gönderildi" } } };
+  assert.deepEqual(gecerliSonuclar(kayit, "sabitle:480"), kayit.kasalar);
+  assert.deepEqual(gecerliSonuclar(kayit, "sabitle:470"), {});
+  assert.deepEqual(gecerliSonuclar(kayit, "guncelle"), {});
+  const src = read("src/components/konsol-sihirbaz/kasa-guncelle.tsx");
+  assert.match(src, /guncellemeAnahtari\(islem, hedefBuild\)/);
+  assert.doesNotMatch(src, /setSonuclar\(\{\}\)/, "kutucuk değişince bütün sonuçlar silinmez, yalnız o kasanınki");
+});
+
+test("yönetici ekle: pasif hesap yönetici yapılmaz (sessizce etkinleştirilmez), önce Kullanıcılar'da etkinleştirilir", () => {
+  const t = { kaynak: "var" as const, ad: "", eposta: "pasif@ornek.com", giris: "parola" as const, parola: "" };
+  assert.equal(yoneticiTaslakHatalari("kisi", t, { adayVar: true, adayPasif: true }).eposta, "Bu hesap pasif; önce Kullanıcılar'da etkinleştirin");
+  assert.deepEqual(yoneticiTaslakHatalari("kisi", t, { adayVar: true, adayPasif: false }), {});
+  const src = read("src/components/konsol-sihirbaz/yonetici-ekle.tsx");
+  assert.match(src, /adayPasif: aday\?\.active === false/);
+  assert.match(src, /pasif/);
+});
+
+test("AsilPOS'a geçiş: gömülü geçiş günü formunda Enter sihirbazı ilerletmez; renk sınıfları tanımlı", () => {
+  const src = read("src/components/konsol-sihirbaz/asilpos-gecis.tsx");
+  assert.match(src, /onKeyDown=\{enterIleriGitmesin\}/);
+  for (const f of ["src/components/konsol-sihirbaz/kasa-tasi.tsx", "src/components/sube-ekleme/sube-ekleme-client.tsx", "src/app/panel/subeler/branches-admin.tsx"]) {
+    assert.doesNotMatch(read(f), /bg-surface-soft/, f);
+  }
 });

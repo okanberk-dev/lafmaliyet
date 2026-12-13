@@ -2,7 +2,7 @@
 
 import { ArrowRightLeft, ExternalLink, RefreshCw, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import type { InstallAction } from "@/components/sube-ekleme/sube-ekleme-client";
@@ -61,6 +61,14 @@ const ADIMLAR: readonly WizardStep[] = [
   { id: "ozet", title: "Özet" },
 ];
 
+/**
+ * Gömülü geçiş günü formunun tarih alanında Enter sihirbazın formunu göndermesin (örtük gönderim İleri'ye basardı).
+ * Yalnız alanlarda: düğmelerde Enter kendi işini yapar (onay penceresi portalda, olay buraya da kabarır)
+ */
+function enterIleriGitmesin(e: KeyboardEvent<HTMLDivElement>) {
+  if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault();
+}
+
 export function AsilposGecisSihirbazi({
   subeler,
   panelSubeAdresi,
@@ -79,6 +87,8 @@ export function AsilposGecisSihirbazi({
   const [soru, setSoru] = useState(false);
   const [eposta, setEposta] = useState<string | null>(null);
   const [gonderildi, setGonderildi] = useState<string | null>(null);
+  /** Geçiş günü formunda kaydedilmemiş değişiklik: kaydedilene ya da vazgeçilene dek ilerlenmez */
+  const [gunTaslagi, setGunTaslagi] = useState(false);
   const [bekliyor, basla] = useActionTransition();
 
   const sube = subeler.find((b) => b.id === secili) ?? null;
@@ -89,7 +99,7 @@ export function AsilposGecisSihirbazi({
     sube !== null && !liste?.engel,
     durum("kasa") === "tamam" && durum("gunsonu") === "tamam",
     durum("program") === "tamam",
-    durum("gecisGunu") === "tamam" || !sube?.gecis,
+    (durum("gecisGunu") === "tamam" || !sube?.gecis) && !gunTaslagi,
     true,
   ]);
   const adim = wizard.step.id;
@@ -134,7 +144,9 @@ export function AsilposGecisSihirbazi({
         : adim === "program"
           ? "Önce kasa programını AsilPOS yapın"
           : adim === "gun"
-            ? "Önce geçiş gününü kaydedin"
+            ? gunTaslagi
+              ? "Önce geçiş gününü kaydedin ya da vazgeçin"
+              : "Önce geçiş gününü kaydedin"
             : null;
 
   return (
@@ -151,6 +163,7 @@ export function AsilposGecisSihirbazi({
                 setSecili(id);
                 setEposta(null);
                 setGonderildi(null);
+                setGunTaslagi(false);
               }}
               secenekler={subeler.map((b) => {
                 const l = gecisKontrolListesi({ ...b, sube: b, gecisGunu: b.gecis?.value ?? null, gecisFormu: b.gecis !== null });
@@ -219,8 +232,10 @@ export function AsilposGecisSihirbazi({
           <AdimBasi baslik="Geçiş gününü seçin" aciklama="O günden itibaren şubenin gün sonu AsilPOS'tan sayılır; önceki günler deneme kalır." />
           {satir("gecisGunu")}
           {sube?.gecis ? (
-            <div className="rounded-2xl bg-surface p-4 ring-1 ring-line">
+            <div className="rounded-2xl bg-surface p-4 ring-1 ring-line" onKeyDown={enterIleriGitmesin}>
               <AsilposSwitchDayForm
+                key={sube.id}
+                onDirty={setGunTaslagi}
                 branchId={sube.id}
                 effects={sube.gecis.effects}
                 value={sube.gecis.value}

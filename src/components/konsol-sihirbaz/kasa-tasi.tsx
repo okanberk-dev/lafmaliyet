@@ -20,7 +20,7 @@ import { gunMetni, kasaDurumMetni, YENI_KURULUM_ONEKI, type KasaDurumu } from "@
 import { dayMonthYearTR } from "@/lib/asilpos/switch";
 import { epostaGecerli } from "@/lib/branches";
 import { dateTimeTR } from "@/lib/format";
-import { adOnayiTutar, izinliAdim } from "@/lib/konsol-sihirbazlari";
+import { adOnayiTutar, izinliAdim, tasimaKasaDurumu, type Birakma } from "@/lib/konsol-sihirbazlari";
 import { isStepUpError } from "@/lib/step-up";
 import { KONSOL_LISANS_YOLU, konsolSubeYolu } from "@/lib/yonetim-host";
 import type { KurulumSonucu } from "@/server/actions/branches";
@@ -83,7 +83,8 @@ export function KasaTasiSihirbazi({
   const wizard = useWizard(ADIMLAR);
   const [secili, setSecili] = useState<string | null>(subeler.length === 1 ? subeler[0]!.id : null);
   const [anlasildi, setAnlasildi] = useState(false);
-  const [birakildi, setBirakildi] = useState<string | null>(null);
+  /** Bu oturumda serbest bırakılan kasa (şube, bırakmadan önceki kaydın anı, etkisi görüldü mü): src/lib/konsol-sihirbazlari.ts tasimaKasaDurumu */
+  const [birakma, setBirakma] = useState<(Birakma & { subeId: string }) | null>(null);
   const [ad, setAd] = useState("");
   const [parola, setParola] = useState("");
   const [parolaHatasi, setParolaHatasi] = useState<string | null>(null);
@@ -93,12 +94,17 @@ export function KasaTasiSihirbazi({
   const [bekliyor, basla] = useActionTransition();
 
   const sube = subeler.find((b) => b.id === secili) ?? null;
-  const d: KasaDurumu = (sube && durum[sube.id]) || { durum: "yok" };
-  const kurulu = d.durum === "kurulu" && birakildi !== sube?.id;
+  const sunucu: KasaDurumu = (sube && durum[sube.id]) || { durum: "yok" };
+  const bu = birakma && birakma.subeId === sube?.id ? birakma : null;
+  const { gorunen: d, yeniKasa, etkiGoruldu } = tasimaKasaDurumu(sunucu, bu);
+  // Yenilenen veri bırakmanın etkisini gösterdi: maske kalkar, bundan sonra kurulu görünen kasa yeni kasadır
+  if (bu && etkiGoruldu && !bu.etkiGoruldu) setBirakma({ ...bu, etkiGoruldu: true });
+  const birakildi = bu !== null;
+  const kurulu = d.durum === "kurulu" && !yeniKasa;
   const bilgi = (sube && serbest[sube.id]) || { canli: false, anahtarOrtamda: false };
   const adres = eposta ?? (sube ? (emails[sube.id] ?? "") : "");
   const adresHatasi = !adres.trim() ? "Şubenin e-postasını yazın" : !epostaGecerli(adres) ? "E-posta adresi geçersiz" : null;
-  const izinli = izinliAdim([sube !== null, anlasildi, !kurulu, sonuc !== null || d.durum === "bekliyor", true]);
+  const izinli = izinliAdim([sube !== null, anlasildi, !kurulu, sonuc !== null || d.durum === "bekliyor" || yeniKasa, true]);
 
   function subeSec(id: string) {
     if (id === secili) return;
@@ -122,7 +128,7 @@ export function KasaTasiSihirbazi({
         return void toast.error(r.error);
       }
       setParola("");
-      setBirakildi(sube.id);
+      setBirakma({ subeId: sube.id, kuruldu: sunucu.durum === "kurulu" ? (sunucu.kuruldu ?? null) : null, etkiGoruldu: false });
       toast.success(`${sube.name}: eski kasa durduruldu`, { description: "Şimdi yeni bilgisayara kurulum bağlantısı gönderin." });
       router.refresh();
     });
@@ -217,8 +223,14 @@ export function KasaTasiSihirbazi({
             <Notice
               tone="good"
               size="sm"
-              title={birakildi === sube?.id ? "Eski kasa durduruldu" : "Bu şubede kurulu kasa yok"}
-              text={birakildi === sube?.id ? "Eski bilgisayar artık panele yazamaz. İleri ile yeni bilgisayara geçin." : "Durdurulacak bir şey yok; doğrudan yeni bilgisayara geçin."}
+              title={yeniKasa ? "Yeni kasa bağlandı" : birakildi ? "Eski kasa durduruldu" : "Bu şubede kurulu kasa yok"}
+              text={
+                yeniKasa
+                  ? "Eski kasa durduruldu, yeni kasa şubeye bağlandı. Bağlantı adımında durumuna bakın."
+                  : birakildi
+                    ? "Eski bilgisayar artık panele yazamaz. İleri ile yeni bilgisayara geçin."
+                    : "Durdurulacak bir şey yok; doğrudan yeni bilgisayara geçin."
+              }
             />
           )}
         </WizardPanel>
@@ -255,7 +267,7 @@ export function KasaTasiSihirbazi({
             <BilgiListesi
               satirlar={[
                 ["Şube", sube.name],
-                ["Kasa", kasaDurumMetni(birakildi === sube.id && d.durum === "kurulu" ? { durum: "yok" } : d)],
+                ["Kasa", yeniKasa ? `Yeni kasa bağlandı · ${kasaDurumMetni(d)}` : kasaDurumMetni(d)],
                 [
                   "AsilPOS Uzaktan",
                   b ? (
@@ -323,7 +335,7 @@ function SonucKutusu({ sonuc }: { sonuc: KurulumSonucu }) {
       ) : (
         <Notice tone="good" size="sm" title={`Bağlantı ${sonuc.email} adresine gönderildi`} text={`Son geçerlilik ${gunMetni(sonuc.expiresAt)}.`} />
       )}
-      <code className="block rounded-lg bg-surface-soft p-3 text-[12px] break-all text-ink">{sonuc.link}</code>
+      <code className="block rounded-lg bg-sunken p-3 text-[12px] break-all text-ink">{sonuc.link}</code>
       <Button
         type="button"
         variant="secondary"

@@ -78,7 +78,7 @@ export function YoneticiEkleSihirbazi({
 
   const eposta = t.eposta.trim().toLowerCase();
   const aday = t.kaynak === "var" ? (adaylar.find((a) => a.email.toLowerCase() === eposta) ?? null) : null;
-  const hatalar = (adim: "kisi" | "giris") => yoneticiTaslakHatalari(adim, t, { adayVar: aday !== null });
+  const hatalar = (adim: "kisi" | "giris") => yoneticiTaslakHatalari(adim, t, { adayVar: aday !== null, adayPasif: aday?.active === false });
   const kisiH = hatalar("kisi");
   const girisH = hatalar("giris");
   const kisiTamam = Object.keys(kisiH).length === 0;
@@ -144,7 +144,11 @@ export function YoneticiEkleSihirbazi({
           <CircleCheck className="size-6 text-good" aria-hidden="true" />
           <h2 className="mt-3 text-lg font-semibold tracking-tight text-ink">{bitti} artık yönetici</h2>
           <p className="mt-1 max-w-[62ch] text-sm leading-6 text-ink-mute">
-            {t.kaynak === "var" ? "Bir sonraki girişinde yönetici olarak girer." : "Giriş bilgilerini kendisine iletin; pencereyi kapattıysanız Yöneticiler'den yeniden açabilirsiniz."}
+            {t.kaynak === "var"
+              ? "Açık oturumları kapandı; bir sonraki girişinde yönetici olarak girer."
+              : t.giris === "parola"
+                ? "Giriş bilgilerini kendisine iletin. Parola yeniden gösterilmez; gerekirse Yöneticiler'den giriş bağlantısı oluşturun."
+                : "Davet bağlantısını kendisine iletin; parolasını bağlantıyla kendisi belirler."}
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             <ButtonLink href={KONSOL_YONETICILER_YOLU} variant="primary" className="max-sm:w-full">
@@ -204,7 +208,7 @@ export function YoneticiEkleSihirbazi({
               <Input id="ye-ad" value={t.ad} autoComplete="off" maxLength={80} onChange={(e) => degis({ ad: e.target.value })} />
             </Field>
           ) : null}
-          <Field label="Giriş e-postası" htmlFor="ye-eposta" error={hata.eposta} hint={aday ? `${aday.name} · ${ROLES[aday.role]}${aday.branchId ? ` · ${subeAdi[aday.branchId] ?? aday.branchId}` : ""}` : undefined}>
+          <Field label="Giriş e-postası" htmlFor="ye-eposta" error={hata.eposta} hint={aday ? `${aday.name} · ${ROLES[aday.role]}${aday.active ? "" : " · pasif"}${aday.branchId ? ` · ${subeAdi[aday.branchId] ?? aday.branchId}` : ""}` : undefined}>
             <Input
               id="ye-eposta"
               type="email"
@@ -221,6 +225,7 @@ export function YoneticiEkleSihirbazi({
               {adaylar.map((a) => (
                 <option key={a.id} value={a.email}>
                   {a.name} · {ROLES[a.role]}
+                  {a.active ? "" : " · pasif"}
                 </option>
               ))}
             </datalist>
@@ -273,7 +278,7 @@ export function YoneticiEkleSihirbazi({
             satirlar={[
               ["Kişi", ad || "Yazılmadı"],
               ["Giriş e-postası", eposta || "Yazılmadı"],
-              ["Hesap", t.kaynak === "var" && aday ? `Var olan hesap (${ROLES[aday.role]})` : "Yeni hesap"],
+              ["Hesap", t.kaynak === "var" && aday ? `Var olan hesap (${ROLES[aday.role]}${aday.active ? "" : ", pasif"})` : "Yeni hesap"],
               ["Rol ve kapsam", "Yönetici · Bütün şubeler"],
               ["Giriş", t.kaynak === "var" ? "Bugünkü parolasıyla" : t.giris === "parola" ? "Sizin belirlediğiniz parolayla" : "Davet bağlantısıyla"],
             ]}

@@ -143,7 +143,7 @@ export function BranchesAdmin({
         {rows.length ? (
           <ul className="divide-y divide-line border-t border-line">
             {rows.map((b) => (
-              <li key={b.id} className="flex items-center gap-2 pr-3 hover:bg-surface-soft">
+              <li key={b.id} className="flex items-center gap-2 pr-3 hover:bg-sunken">
                 <button type="button" onClick={() => duzenle(b)} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-3 pl-5 text-left text-sm">
                   <span className="shrink-0 text-ink-mute">{b.kind === "online" ? <Globe className="size-4" /> : <Building2 className="size-4" />}</span>
                   <span className="min-w-0 flex-1 basis-40 font-medium text-ink">{b.name}</span>

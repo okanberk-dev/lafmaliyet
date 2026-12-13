@@ -15,7 +15,7 @@ import { Notice } from "@/components/ui/notice";
 import { useWizard, WizardPanel, type WizardStep } from "@/components/ui/wizard";
 import type { KanalSurumu, KasaListesi } from "@/lib/asilpos/kasa-guncelleme";
 import { isStepUpError, type StepUpConfirm } from "@/lib/step-up";
-import { izinliAdim, ortakSabitSurumler, type GuncellemeSatiri } from "@/lib/konsol-sihirbazlari";
+import { gecerliSonuclar, guncellemeAnahtari, izinliAdim, ortakSabitSurumler, type GuncellemeSatiri, type GuncellemeSonuclari } from "@/lib/konsol-sihirbazlari";
 import { KONSOL_LISANS_YOLU } from "@/lib/yonetim-host";
 import type { ActionResult } from "@/server/actions/util";
 
@@ -64,7 +64,8 @@ export function KasaGuncelleSihirbazi({
   const [islem, setIslem] = useState<Islem>("guncelle");
   const [build, setBuild] = useState<number | null>(null);
   const [soru, setSoru] = useState(false);
-  const [sonuclar, setSonuclar] = useState<Record<string, { ok: boolean; metin: string }>>({});
+  /** Gönderimin sonuçları, işleme ve sabitlenen sürüme bağlı (guncellemeAnahtari): işlem ya da sürüm değişince gösterilmez */
+  const [kayit, setKayit] = useState<GuncellemeSonuclari>({ anahtar: "", kasalar: {} });
   const [bekliyor, basla] = useActionTransition();
 
   const secili = satirlar.filter((s) => s.uygun && secim.includes(s.id));
@@ -74,6 +75,8 @@ export function KasaGuncelleSihirbazi({
   );
   const hedefBuild = ortak.some((v) => v.build === build) ? build : (ortak[0]?.build ?? null);
   const hedefSurum = ortak.find((v) => v.build === hedefBuild) ?? null;
+  const anahtar = guncellemeAnahtari(islem, hedefBuild);
+  const sonuclar = gecerliSonuclar(kayit, anahtar);
   /** İşlemin gideceği kasalar: güncellemede yalnız geride olanlar, daha önce başarıyla gönderilenler hariç */
   const hedefler = (islem === "guncelle" ? secili.filter((s) => s.geride) : secili).filter((s) => !sonuclar[s.id]?.ok);
   const islemHazir = islem === "guncelle" ? secili.some((s) => s.geride) : hedefBuild !== null;
@@ -82,24 +85,28 @@ export function KasaGuncelleSihirbazi({
 
   function sec(id: string, acik: boolean) {
     setSecim((x) => (acik ? [...x, id] : x.filter((y) => y !== id)));
-    setSonuclar({});
+    // Yalnız bu kasanın sonucu düşer; öteki kasaların gönderimi geçerli kalır
+    setKayit((k) => {
+      const { [id]: _dusen, ...kalan } = k.kasalar;
+      return { ...k, kasalar: kalan };
+    });
   }
 
   /** Parola bir kez: kasalara sırayla. Parola hatası pencerede kalır (dönen metin), sıra durur */
   async function gonder(password: string): Promise<string | null> {
-    const yeni: Record<string, { ok: boolean; metin: string }> = { ...sonuclar };
+    const yeni: GuncellemeSonuclari["kasalar"] = { ...sonuclar };
     for (const s of hedefler) {
       const r =
         islem === "guncelle" ? await guncelleAction({ kurulum: s.id }, { password }) : await sabitleAction({ kurulum: s.id, build: hedefBuild! }, { password });
       if (!r.ok && isStepUpError(r.error)) {
-        setSonuclar(yeni);
+        setKayit({ anahtar, kasalar: yeni });
         return r.error;
       }
       yeni[s.id] = r.ok ? { ok: true, metin: r.data.metin } : { ok: false, metin: r.error };
     }
-    setSonuclar(yeni);
+    setKayit({ anahtar, kasalar: yeni });
     setSoru(false);
-    const hatali = Object.values(yeni).filter((x) => !x.ok).length;
+    const hatali = hedefler.filter((s) => !yeni[s.id]?.ok).length;
     if (hatali) toast.error(`${hatali} kasaya gönderilemedi`, { description: "Nedeni kasanın satırında." });
     else toast.success(islem === "guncelle" ? "Güncelleme istendi" : "Sabitleme gönderildi");
     router.refresh();
