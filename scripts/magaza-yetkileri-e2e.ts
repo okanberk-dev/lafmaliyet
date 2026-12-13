@@ -45,6 +45,8 @@ const EKRAN = process.env.E2E_EKRAN?.trim() || null;
 const KES = "e2e-yetki-kes";
 const TRY = "e2e-yetki-try";
 const SUBELER = [KES, TRY];
+/** Vardiyası yazılan şubeler: iki mağaza ve Tuzla */
+const VARDIYALI = [KES, TRY, "tuzla"];
 const EPOSTALAR = ["e2e-yt-yonetici@ornek.test", "e2e-yt-kes-mudur@ornek.test", "e2e-yt-kes-personel@ornek.test", "e2e-yt-try-mudur@ornek.test", "e2e-yt-try-personel@ornek.test", "e2e-yt-subesiz@ornek.test", "e2e-yt-tuzla@ornek.test"];
 const STOKLU = ["barkod", "varyant", "stok", "malkabul", "sayim"];
 const KES_TIPI = { businessType: "perakende", sector: "ev_yasam", country: "KE" };
@@ -123,7 +125,7 @@ async function hazirla(sql: postgres.Sql, gun: string): Promise<Record<KisiAdi, 
   await sql`DELETE FROM magaza_stok_belge_satirlari WHERE belge_id IN (${belgeler})`;
   await sql`DELETE FROM magaza_stok_okutmalari WHERE belge_id IN (${belgeler})`;
   await sql`DELETE FROM magaza_stok_belgeleri WHERE branch_id IN ${sql(SUBELER)}`;
-  await sql`DELETE FROM shifts WHERE branch_id IN ${sql([...SUBELER, "tuzla"])} AND date = ${gun}`;
+  await sql`DELETE FROM shifts WHERE branch_id IN ${sql(VARDIYALI)} AND date = ${gun}`;
   await sql`DELETE FROM activity_log WHERE user_id IN (SELECT id FROM users WHERE email IN ${sql(EPOSTALAR)})`.catch(() => {});
   await sql`DELETE FROM users WHERE email IN ${sql(EPOSTALAR)}`;
   await sql`DELETE FROM branches WHERE id IN ${sql(SUBELER)}`;
