@@ -1,5 +1,5 @@
 // Önceki gün iadeleri (KP-17 c, panel): mağaza kasasının `iadeler` bloğu gerçek Postgres'te kabul edilir, kendi sütununda
-// (pos_day_reports.iadeler, göç 0129) saklanır ve okunur; beklenen nakit kasanınkiyle aynı (ön doldurma, otomatik rapor,
+// (pos_day_reports.iadeler, göç 0135) saklanır ve okunur; beklenen nakit kasanınkiyle aynı (ön doldurma, otomatik rapor,
 // gün sonu e-postası), nakit iade Kasadan çıkanlar'a (Aylık harcamalar) yazılmaz, Kasa raporu metninin iade ve kasa
 // bölümleri kasanın metniyle aynı, Satışlar ayın iadesini ayrı okur. Bozuk blok düşer, gün yazılır (sütun boş).
 // Saf eşi: tests/iade-gunler-arasi.test.ts. Kafenin bugünkü çıktısı: tests/iade-kafe-sabit-db.test.ts.

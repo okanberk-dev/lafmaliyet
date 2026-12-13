@@ -715,7 +715,7 @@ test("sabah e-postası seçiciden bağımsız: gönderim (sabah işi ve şimdi g
   assert.doesNotMatch(digest, /export async function sendReminderDigest/);
   const actions = read("src/server/actions/reminders.ts");
   const preview = actions.slice(actions.indexOf("export async function previewDigest"), actions.indexOf("export async function runDigestNow"));
-  assert.match(preview, /await requireAdmin\(\);[\s\S]*?(?:\/\/[^\n]*\n\s+)*return withBranchScope\(ALL_BRANCHES, \(\) => digestPreview\(group \? \{ id: group\.id, name: group\.name \} : null, hasFirmGroup\)\);/);
+  assert.match(preview, /await requireAdmin\(\);[\s\S]*?(?:\/\/[^\n]*\n\s+)*return withBranchScope\(ALL_BRANCHES, \(\) => digestPreview\(group \? \{ id: group\.id, name: group\.name \} : null, hasFirmGroup, branches\)\);/);
   // Şimdi gönder sabah işiyle aynı yoldan
   const now = actions.slice(actions.indexOf("export async function runDigestNow"));
   assert.match(now, /const r = await runReminderDigest\("manual"\);/);

@@ -186,6 +186,8 @@ function fakeDeps(state: FakeState = { scope: "marina", calls: [] }, over: Parti
   ]);
   return {
     branches: async () => ({ scope: state.scope, rows: BRANCHES }),
+    // Para kapısı (P6): bu sınamanın şubeleri Türk lirasıyla çalışır
+    kapali: async () => null,
     switchDays: async () => ({ marina: SWITCH }),
     dayEnd: async (date, branchId) => {
       state.calls.push(`dayEnd:${date}:${branchId}`);
@@ -331,14 +333,14 @@ test("gun_sonu: 'Tümü'de şube şube (Tuzla eski kasa → kasa_raporlari); gel
 });
 
 test("readBranches: ad ya da kimlik, seçili fiziksel şube, 'Tümü'de bütün fiziksel şubeler; online kanalda ad ister", () => {
-  assert.deepEqual(readBranches("marina", "tuzla", BRANCHES).map((b) => b.id), ["marina"]);
-  assert.deepEqual(readBranches("MARİNA", "tuzla", BRANCHES).map((b) => b.id), ["marina"]);
-  assert.deepEqual(readBranches(undefined, "tuzla", BRANCHES).map((b) => b.id), ["tuzla"]);
-  assert.deepEqual(readBranches(undefined, ALL_BRANCHES, BRANCHES).map((b) => b.id), ["tuzla", "marina"]);
+  assert.deepEqual(readBranches("marina", "tuzla", BRANCHES, "toplama").map((b) => b.id), ["marina"]);
+  assert.deepEqual(readBranches("MARİNA", "tuzla", BRANCHES, "toplama").map((b) => b.id), ["marina"]);
+  assert.deepEqual(readBranches(undefined, "tuzla", BRANCHES, "toplama").map((b) => b.id), ["tuzla"]);
+  assert.deepEqual(readBranches(undefined, ALL_BRANCHES, BRANCHES, "toplama").map((b) => b.id), ["tuzla", "marina"]);
   // Şube ayrımı (27 Kasım 2026): kanal seçiliyken bütün şubeler okunmaz; ad verilirse o şube
-  assert.throws(() => readBranches(undefined, "online", BRANCHES), (e: unknown) => e instanceof ToolInputError && /online kanal\) seçili: kanalın kasası ve vardiyası yok/.test(e.message));
-  assert.deepEqual(readBranches("tuzla", "online", BRANCHES).map((b) => b.id), ["tuzla"]);
-  assert.throws(() => readBranches("laffogato.net", "tuzla", BRANCHES), ToolInputError);
+  assert.throws(() => readBranches(undefined, "online", BRANCHES, "toplama"), (e: unknown) => e instanceof ToolInputError && /online kanal\) seçili: kanalın kasası ve vardiyası yok/.test(e.message));
+  assert.deepEqual(readBranches("tuzla", "online", BRANCHES, "toplama").map((b) => b.id), ["tuzla"]);
+  assert.throws(() => readBranches("laffogato.net", "tuzla", BRANCHES, "toplama"), ToolInputError);
 });
 
 // ---------------------------------------------------------------- gunluk_satislar
@@ -719,6 +721,9 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
   assert.deepEqual(imports, {
     "@/app/panel/bugun/logic": ["DayTask", "cafeLines", "dayTasks", "daySummary", "splitTasks"].sort(),
     "@/app/panel/bugun/rows-ops": ["soldOutLine"],
+    // Para kapısı (P6): seçili kapsamın adı ve ekran dışı çıktı kaydı (saf)
+    "@/lib/branches": ["ALL_BRANCHES", "branchScopeLabel"],
+    "@/lib/cikti-para": ["yabanciKapsamKapali"],
     "@/lib/vardiya": ["VARDIYA_PATH", "todayShiftText"],
     "@/lib/calc/pos-paste": ["posMatchKey"],
     "@/lib/prices/pos": ["combineTillPos"],
@@ -730,7 +735,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/lib/stok-defteri/gorunum": ["stockLedgerAudience"],
     "@/server/actions/notifications": ["loadPanelNotifications"],
     "@/server/auth/dal": ["getCurrentUser"],
-    "@/server/branch-scope": ["currentBranchScope", "staffBranchLock"],
+    "@/server/branch-scope": ["currentBranchScope", "currentBranches", "staffBranchLock"],
     "@/server/branches": ["listBranches"],
     "@/server/data/daily-sales": ["dailyBranchSalesFrom", "legacyPosKeys"],
     "@/server/data/asilpos-ikram": ["loadDayAsilposIkram"],

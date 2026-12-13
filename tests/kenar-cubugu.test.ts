@@ -31,6 +31,7 @@ import {
   type NavNode,
 } from "../src/components/panel/nav";
 import { ROLE_ORDER } from "../src/lib/constants";
+import { magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
 import { canOpen } from "../src/lib/roles";
 import { wordHit } from "../src/lib/word-hit";
 
@@ -311,7 +312,9 @@ test("src/app/panel altındaki her ekran menüden ya da bir menü öğesinin alt
   const ESKI_ADRESLER = new Set(["/panel/sube-ekleme", "/panel/ozel-gunler"]);
   for (const route of routes.filter((r) => !ESKI_ADRESLER.has(r))) {
     // Dört rolün ağacı (docs/ROLLER.md): muhasebecinin ana ekranı (/panel/muhasebe) yalnız onun ağacında
-    const ok = ROLE_ORDER.some((r) => reaches(navTreeFor(r), route)) || NAV_FOOTER.some((i) => pathMatches(route, i.href, i.match));
+    // Mağaza ekranları (KP-48a) yalnız perakende şubesinin ağacında (stok açık)
+    const magaza = magazaEkraniMi(route) && ROLE_ORDER.some((r) => reaches(navTreeFor(r, ["stok"], { businessType: "perakende" }), route));
+    const ok = magaza || ROLE_ORDER.some((r) => reaches(navTreeFor(r), route)) || NAV_FOOTER.some((i) => pathMatches(route, i.href, i.match));
     assert.ok(ok, `${route} menüde yok`);
   }
 });
@@ -361,8 +364,9 @@ test("Stok sekmeleri: role göre süzülmüş kenar çubuğu Stok grubunun sayfa
     sectionTabsFor("stok", "staff").map((t) => t.label),
     ["Sayım", "Zayi & ikram"],
   );
-  // Ağaçtaki her Stok sayfası sekmede (menüye eklenen sayfa sekmeye de girer)
-  const tree = NAV_TREE.find((n) => n.id === "stok")!.children!;
+  // Ağaçtaki her Stok sayfası sekmede (menüye eklenen sayfa sekmeye de girer); mağazanın Sayım'ı (KP-48a) kafenin Stok
+  // sekmelerine girmez (yalnız perakende şubesinde menüde, kendi ekranında sekme yok)
+  const tree = NAV_TREE.find((n) => n.id === "stok")!.children!.filter((c) => !magazaEkraniMi(c.href));
   assert.deepEqual(
     SECTION_TABS.stok.map((t) => [t.href, [...t.roles]]),
     tree.map((c) => [c.href, c.roles]),

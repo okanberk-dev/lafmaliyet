@@ -44,6 +44,21 @@ değil, adresiyle tanımlı tek bir yönetici hesabıdır.
 | `maas` | Maaşlar, kişisel ücretler, avanslar, personel belgeleri | yönetici |
 | `yonetim` | Ayarlar, kullanıcılar, Paraşüt, yedek, anahtarlar, şube ayarları, Claude bağlantısı, tam dışa aktarım | yönetici |
 | `sube.tumu` | Bütün şubeleri görmek ve seçmek | yönetici |
+| `katalog.yonet` | Perakende kataloğu (mağaza şubesinin ürünleri; [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)): okumak ve yazmak; müdür yalnız kendi şubesinin, alış maliyeti yalnız yöneticide. Müdür kendi mağazasının satış ve liste fiyatını da yazar (kafede fiyat değiştirme yalnız yöneticide; mağazada bu fark bilinçli, KP-56'nın açık sorusu). Geçici: kesin tablo KP-56'da | yönetici, müdür |
+<!-- Mağaza stok belgesinin yetenekleri (KP-46a). Sayım ekranı KP-48a'da geldi (yalnız mağaza şubesinde; yol
+`MAGAZA_PATHS`, src/lib/roles.ts: müdür ve personelin açık yollarında, personelin kafe listesi STAFF_PATHS'te değil); bitirme
+ve onay ekranı KP-48b'de geldi (Bitir `stok.say`; fark listesi, onay, saymaya devam, iptal ve geri çekme `stok.onay`; sayan
+beklenen ve farkı hiçbir yerde görmez). Mal kabul ve stok çıkışı ekranları KP-49'da geldi (mal kabulü açmak, okutmak ve
+tamamlamak `stok.say`; stok çıkışını açmak ve okutmak `stok.say`, tamamlamak `stok.onay`; iptal ve geri çekme `stok.onay`).
+Ürün ekranları KP-23'te geldi (yalnız mağaza şubesinde): Ürünler (liste, form, arşiv, toplu fiyat, indirim ve kod işlemleri,
+geçmiş) `katalog.yonet`; Ürün bul (okut, fiyat, çeşit ve son bilinen stok; maliyet yok, düzenleme yok) `katalog.yonet` ya da
+`stok.say`; son bilinen stok kör sayımda `stok.onay` olmayana sayısız gelir (sunucuda). Ürünleri içe aktarma (KP-21)
+`katalog.yonet`; alış maliyeti sütunu yalnız yöneticinin.
+Satırlar yorumda durur ki asistanın bilgi tabanına (knowledge-data.ts) girmesin ve kafenin "barkod", "sayım" sorusunun yanıtı
+değişmesin. KP-56 gelince tabloya girer.
+| `stok.say` | Mağaza stok belgesi (sayım, mal kabul, stok çıkışı; [MAGAZA-STOK.md](MAGAZA-STOK.md)): belge açmak, barkod okutmak, sayımı bitirmek, mal kabulü tamamlamak. Yalnız perakende şubede, stok açıkken; müdür ve personel yalnız kendi şubesinin belgesine, şubesiz personel hiçbirine. Sayan beklenen miktarı görmez (kör sayım). Geçici: kesin tablo KP-56'da | yönetici, müdür, personel |
+| `stok.onay` | Mağaza stok belgesinin yetkili işleri: sayımı onaylamak ve sayılmayanlar kararı (Değiştirme ya da Sıfırla), saymaya devam, iptal, onaylı belgeyi geri çekmek, stok çıkışını tamamlamak; beklenen miktarı ve farkı görmek. Geçici: kesin tablo KP-56'da | yönetici, müdür |
+-->
 
 - **Kapılar** (`src/server/auth/dal.ts`): `requireAdmin()` (yalnız yönetici), `requireCan(yetenek)`,
   `requireRole(...roller)`, `requireUser()` (yalnız kendi hesabı ve salt okuma), `requireSignedIn()` (iki adımlı

@@ -278,9 +278,17 @@ export type StepResult = { code: string; error?: string | null; note?: string | 
  * Sabah e-postasının adımı. `off` gitmeme nedeni (src/server/notify/digest.ts): kapalı ve Resend kurulmamış sorun
  * sayılmaz (ayar); gönderilecek bir şey varken etkin bildirim adresi yoksa e-posta gitmemiştir, adım sorunlu sayılır.
  * `blocked`: etkin adresler vardı ama hepsi personel ya da pasif hesabın (E-53); neden adresleriyle yazılır, ekranda
- * etkin bir adres görünürken "adres yok" denmesin.
+ * etkin bir adres görünürken "adres yok" denmesin. `paraAtlandi` (P6): adreslerin hepsi para birimi Türk lirası olmayan
+ * şubeye bağlıyken nedeni o yazılır, aynı gerekçeyle.
  */
-export function digestStep(r: { status: "sent" | "skipped" | "error"; off?: "disabled" | "nokey" | "norecipient"; error?: string; blocked?: string; partialError?: string }): StepResult {
+export function digestStep(r: {
+  status: "sent" | "skipped" | "error";
+  off?: "disabled" | "nokey" | "norecipient";
+  error?: string;
+  blocked?: string;
+  partialError?: string;
+  paraAtlandi?: number;
+}): StepResult {
   // Birden çok alıcı grubundan biri gidemedi (şubeye bağlı adresler; docs/BILDIRIMLER.md): gidenler gitti, iş hata söyler
   if (r.status === "sent" && r.partialError) return { code: "error", error: `bir alıcı grubuna gidemedi: ${r.partialError}` };
   if (r.status === "sent") return { code: "sent" };
@@ -290,7 +298,11 @@ export function digestStep(r: { status: "sent" | "skipped" | "error"; off?: "dis
       code: "norecipient",
       error: r.blocked
         ? `gönderilecek bir şey vardı ama etkin bildirim adreslerinin hepsi personel, müdür ya da pasif hesaba ait: ${r.blocked}`
-        : "gönderilecek bir şey vardı ama etkin bildirim adresi yok",
+        : r.paraAtlandi
+          ? // Etkin adreslerin hepsi para birimi Türk lirası olmayan şubeye bağlı (P6): ekranda etkin adres görünürken "adres
+            // yok" denmez; Türk lirası şubelerinin ve işletme genelinin kalemleri yine kimseye gitmedi, adım sorunlu kalır
+            `gönderilecek bir şey vardı ama etkin bildirim adreslerinin şubeleri başka para biriminde; sabah özeti o şubeler için henüz verilmiyor (${r.paraAtlandi} adres bildirim günlüğünde)`
+          : "gönderilecek bir şey vardı ama etkin bildirim adresi yok",
     };
   }
   return { code: r.off === "disabled" ? "off" : (r.off ?? "skipped") };

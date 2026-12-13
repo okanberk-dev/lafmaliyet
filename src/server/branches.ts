@@ -164,6 +164,15 @@ export async function branchUsageCount(db: DB, id: string): Promise<number> {
     s.stockCountZeroFills,
     // ST1-4: elle mal girişi ve düzeltme (silinmez, iptal edilir)
     s.stockEntries,
+    // Perakende kataloğu (KP-20; arşivlenmiş ürün dahil): kataloğu olan şube silinmez (yabancı anahtar da durdurur)
+    s.perakendeUrunler,
+    // Perakende içe aktarması (KP-21): taslağı olan mağaza şubesi silinmez (yabancı anahtar da durdurur). Ürün başına günlük
+    // satırı ürüne ve aktarmaya bağlı olduğu için ayrıca sayılmaz
+    s.perakendeIceAktarmalar,
+    // Mağaza stok belgesi (KP-46a; iptal ve geri çekilmiş dahil): belgesi olan şube silinmez (okutma ve satırlar belgeye bağlı)
+    s.magazaStokBelgeleri,
+    // Mağazanın stok özeti (KP-46b; kasanın bakiyelerinin kopyası): özeti olan şube silinmez (yabancı anahtar da durdurur)
+    s.magazaStokOzetleri,
   ];
   const counts = await Promise.all(
     tables.map(async (table) => {

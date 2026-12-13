@@ -1,0 +1,43 @@
+import "server-only";
+
+import { Suspense } from "react";
+
+import { FisAcFormu } from "@/components/magaza/fis-ac-formu";
+import { PageHeader } from "@/components/panel/page-header";
+import { PageSkeleton } from "@/components/ui/misc";
+import type { FisTuru } from "@/lib/perakende/mal-kabul";
+import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
+import { fisYolu } from "@/lib/perakende/magaza-ekranlari";
+
+import { MagazaKapali, magazaKapisi } from "../sayim/kapi";
+
+/**
+ * Mal kabul ya da stok çıkışı aç (KP-49): mal kabulde kaynak, belge numarası, tedarikçi ve not; çıkışta neden ve not. Açmak
+ * `stok.say` (personel de açar); çıkışı yalnız yetkili tamamlar. Aynı anda birden çok açık fiş olabilir (sayımdan farklı)
+ */
+export function FisAcSayfasi({ tur }: { tur: FisTuru }) {
+  return (
+    <Suspense fallback={<PageSkeleton rows={6} />}>
+      <Icerik tur={tur} />
+    </Suspense>
+  );
+}
+
+async function Icerik({ tur }: { tur: FisTuru }) {
+  const k = await magazaKapisi();
+  const tm = fisMetinleri(k.dil).tur[tur];
+  const yol = fisYolu(tur);
+  if (!k.acik)
+    return (
+      <>
+        <PageHeader title={tm.yeni} path={yol} role={k.me.role} />
+        <MagazaKapali dil={k.dil} neden={k.neden} tur={tur} />
+      </>
+    );
+  return (
+    <div lang={k.dil}>
+      <PageHeader title={tm.yeni} path={yol} role={k.me.role} description={k.sube.name} />
+      <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} />
+    </div>
+  );
+}

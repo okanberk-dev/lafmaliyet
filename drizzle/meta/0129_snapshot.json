@@ -1,5 +1,5 @@
 {
-  "id": "fd067895-81fa-4f87-8d9a-ec0e43b9d1d2",
+  "id": "c8fed653-cfb7-464d-88f9-0920a0e1eb21",
   "prevId": "7cc99bf0-500d-47d1-a722-54a43dcefca8",
   "version": "7",
   "dialect": "postgresql",
@@ -7489,6 +7489,326 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.perakende_urunler": {
+      "name": "perakende_urunler",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "branch_id": {
+          "name": "branch_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ad": {
+          "name": "ad",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "barkod": {
+          "name": "barkod",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sku": {
+          "name": "sku",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "grup_kodu": {
+          "name": "grup_kodu",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nitelikler": {
+          "name": "nitelikler",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "kategori_yolu": {
+          "name": "kategori_yolu",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "satis_birimi": {
+          "name": "satis_birimi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'adet'"
+        },
+        "fiyat": {
+          "name": "fiyat",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "liste_fiyati": {
+          "name": "liste_fiyati",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vergi_kodu": {
+          "name": "vergi_kodu",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "alis_maliyeti": {
+          "name": "alis_maliyeti",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mense_ulke": {
+          "name": "mense_ulke",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ambalaj_birimi": {
+          "name": "ambalaj_birimi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "miktar_birimi": {
+          "name": "miktar_birimi",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "siniflandirma_kodu": {
+          "name": "siniflandirma_kodu",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aktif": {
+          "name": "aktif",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "arsivlendi_at": {
+          "name": "arsivlendi_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rev": {
+          "name": "rev",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "olusturan_id": {
+          "name": "olusturan_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "guncelleyen_id": {
+          "name": "guncelleyen_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "perakende_urunler_barkod_uq": {
+          "name": "perakende_urunler_barkod_uq",
+          "columns": [
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "barkod",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "barkod is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "perakende_urunler_sku_uq": {
+          "name": "perakende_urunler_sku_uq",
+          "columns": [
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sku",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "sku is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "perakende_urunler_grup_idx": {
+          "name": "perakende_urunler_grup_idx",
+          "columns": [
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "grup_kodu",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "perakende_urunler_kategori_idx": {
+          "name": "perakende_urunler_kategori_idx",
+          "columns": [
+            {
+              "expression": "branch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kategori_yolu",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "text_pattern_ops"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "perakende_urunler_branch_id_branches_id_fk": {
+          "name": "perakende_urunler_branch_id_branches_id_fk",
+          "tableFrom": "perakende_urunler",
+          "tableTo": "branches",
+          "columnsFrom": [
+            "branch_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "perakende_urunler_olusturan_id_users_id_fk": {
+          "name": "perakende_urunler_olusturan_id_users_id_fk",
+          "tableFrom": "perakende_urunler",
+          "tableTo": "users",
+          "columnsFrom": [
+            "olusturan_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "perakende_urunler_guncelleyen_id_users_id_fk": {
+          "name": "perakende_urunler_guncelleyen_id_users_id_fk",
+          "tableFrom": "perakende_urunler",
+          "tableTo": "users",
+          "columnsFrom": [
+            "guncelleyen_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "perakende_urunler_ad_ck": {
+          "name": "perakende_urunler_ad_ck",
+          "value": "length(\"perakende_urunler\".\"ad\") between 1 and 200"
+        },
+        "perakende_urunler_kod_ck": {
+          "name": "perakende_urunler_kod_ck",
+          "value": "coalesce(length(\"perakende_urunler\".\"barkod\"), 0) <= 40 and coalesce(length(\"perakende_urunler\".\"sku\"), 0) <= 40 and coalesce(length(\"perakende_urunler\".\"grup_kodu\"), 0) <= 40"
+        },
+        "perakende_urunler_nitelikler_ck": {
+          "name": "perakende_urunler_nitelikler_ck",
+          "value": "jsonb_typeof(\"perakende_urunler\".\"nitelikler\") = 'array'"
+        },
+        "perakende_urunler_fiyat_ck": {
+          "name": "perakende_urunler_fiyat_ck",
+          "value": "\"perakende_urunler\".\"fiyat\" >= 0 and (\"perakende_urunler\".\"liste_fiyati\" is null or \"perakende_urunler\".\"liste_fiyati\" >= \"perakende_urunler\".\"fiyat\")"
+        },
+        "perakende_urunler_maliyet_ck": {
+          "name": "perakende_urunler_maliyet_ck",
+          "value": "\"perakende_urunler\".\"alis_maliyeti\" is null or \"perakende_urunler\".\"alis_maliyeti\" >= 0"
+        },
+        "perakende_urunler_vergi_ck": {
+          "name": "perakende_urunler_vergi_ck",
+          "value": "\"perakende_urunler\".\"vergi_kodu\" is null or \"perakende_urunler\".\"vergi_kodu\" ~ '^[A-Z0-9]{1,4}$'"
+        },
+        "perakende_urunler_kra_ck": {
+          "name": "perakende_urunler_kra_ck",
+          "value": "(\"perakende_urunler\".\"mense_ulke\" is null or \"perakende_urunler\".\"mense_ulke\" ~ '^[A-Z]{2}$') and (\"perakende_urunler\".\"ambalaj_birimi\" is null or \"perakende_urunler\".\"ambalaj_birimi\" ~ '^[A-Z0-9]{1,5}$') and (\"perakende_urunler\".\"miktar_birimi\" is null or \"perakende_urunler\".\"miktar_birimi\" ~ '^[A-Z0-9]{1,5}$') and (\"perakende_urunler\".\"siniflandirma_kodu\" is null or \"perakende_urunler\".\"siniflandirma_kodu\" ~ '^[0-9A-Z]{1,20}$')"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.photos": {
       "name": "photos",
       "schema": "",
@@ -8009,12 +8329,6 @@
         },
         "worked_staff": {
           "name": "worked_staff",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "iadeler": {
-          "name": "iadeler",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false

@@ -198,6 +198,9 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
   kalıcıdır, reddedilmez. Zaman kuralı: gün sonu satışının ürünü yazım anında sabitlenir; ikram ve iptal (zayi) satırı
   ise her okumada güncel kalem ve site bağıyla çözülür (`src/server/data/asilpos-ikram.ts`), satır sonradan başka kaleme
   geçerse geçmiş günün ikram ve zayi tüketimi de değişir.
+- **Başka para birimiyle çalışan şubenin satırı** (Kenya) bu adımların hiçbirinden geçmez ve ürüne bağlanmaz: kalem, site
+  ve ad yolu Türkiye'nin ürününe ve reçetesine götürür. Kasanın hizmet işareti korunur; ad hafızası o satıra uygulanmaz,
+  elle bağlama reddedilir, ikram ve stok defteri de okurken çözmez (P7; ayrıntı [SUBE.md](SUBE.md#ad-eşlemesi-ve-yabancı-şube-p7-11-aralık-2026)).
 - **Saklanan:** `pos_daily_sales` (gün, şube, POS adı, ürün, sitenin kalemi ve boyu, panelin satış kalemi, adet, ciro, Faz 2'den brüt ve ek
   işareti, hizmet; `(date, branch_id, pos_name)` benzersiz) ve `pos_day_reports` (gün ve şube başına bir satır: `z`,
   `payments`, `ikram`, `bank_pos`, Faz 2'den `off_device`, `refunds`, `iptal`, `correction`, `revision`, Faz 3'ten
@@ -1442,7 +1445,7 @@ kafenin her çıktısı bugünkü gibidir (`tests/iade-kafe-sabit*.test.ts`).
   yazar, asistanın `gun_sonu`'su durumu söyler.
 - **Boyut:** gövde 256 KB'ı aşarsa (yaklaşık 1.200 iade belgesinden sonra) gün bütünüyle 413 alır; kasa tarafında bayt
   bütçesi (belgeler sondan kısalır, `count` kalır) KALANLAR'da açık.
-- **Saklama:** `pos_day_reports.iadeler` (jsonb, göç 0129; yalnız ekleme) ve sürüm geçmişinin gövdesi. Okuyan yer sütunu
+- **Saklama:** `pos_day_reports.iadeler` (jsonb, göç 0135; yalnız ekleme) ve sürüm geçmişinin gövdesi. Okuyan yer sütunu
   gövdenin şemasıyla yeniden okur (`iadelerOf`). Günün özetine (`dayHash`) yalnız varken girer.
 - **Ciroya girmez:** satış alanları (`z`, `lines`, `payments`, `vat`), Satışlar'ın satırları, Gelir-gider ve Genel bakış
   değişmez. Net ciro (`z.zTotal − iadeler.total`) yalnız iade varken ayrı satırdır: Kasa raporu metni, gün ekranı, Satışlar'ın
@@ -2126,6 +2129,10 @@ değerle düzenleme damga yazmaz (`tests/sube-tipi-db.test.ts`).
 Nesne: `{ v: 1, ulke, isTuru, sektor?, paraBirimi, yerel, kesir, dil, vergi?, ozellikler }`. `vergi` yalnız kodlu
 vergi kullanan ülkede (Kenya: B %16, C %0, A muaf; varsayılan B); `ozellikler` şubede açık kimliklerdir. Profil gün
 sonu özetine ve günlük satırına girmez. Kimlik (`kimlik`) profilli şubede kurulum ve bağlama yanıtında da gider.
+
+**Perakende ürünleri** (KP-20): mağaza şubesinin ürünleri panelde ayrı katalogdadır
+([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)); kasaya bugün hiçbir yanıtla gitmez, menü ucuna KP-22 ekler (alanların kasadaki
+karşılığı o belgenin §7'sinde). Kataloğunda ürün olan şubenin ülkesi, para birimi ve iş türü değişmez.
 
 ## Kasa açılışı (28 Kasım 2026)
 
@@ -3220,6 +3227,13 @@ aynı adlı siteli ya da panelli kopyası). **Kasa hiçbir ürünü değiştirme
 - Dosyalar: `src/lib/asilpos/yerel-urunler.ts` (saf), `src/server/asilpos/yerel-urunler.ts` (çekirdek),
   `src/server/actions/kasada-var.ts` (eylemler), `src/app/panel/urunler/kasada/` (ekran). Testler: `tests/her-urun.test.ts`,
   `tests/kasada-var-db.test.ts`, `tests/asilpos-durum-db.test.ts` (gün sonu ucundan saklama).
+
+## Mağaza stok belgeleri: geliştirici sözleşmesi (KP-45, 11 Aralık 2026)
+
+Mağaza şubesinde stoğun defterini kasa tutar, sayım, mal kabul ve stok çıkışı panelde belge olarak yapılır ve kasa onaylı
+belgeyi alıp uygular; kasa ile sözleşme [MAGAZA-STOK-SOZLESME.md](MAGAZA-STOK-SOZLESME.md)'de. Panelin uçları (KP-46b): belge listesi, kasanın
+bildirimleri ve stok özeti `/api/panel/pos/stok/…` altında ([MAGAZA-STOK.md › Kasa uçları](MAGAZA-STOK.md#9-kasa-uçları-kp-46b));
+perakende şubede aşağıdaki "Kasadan mal girişi" uçları 409 `perakende_sube` döner.
 
 ## Kasadan mal girişi (ST1-4b)
 

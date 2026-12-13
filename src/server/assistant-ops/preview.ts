@@ -6,7 +6,7 @@ import { z } from "zod";
 import { EPS, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
 import { priceEconomics } from "@/lib/calc/engine";
 import { businessDate } from "@/lib/cash-report";
-import { tillBranches, type BranchRow } from "@/lib/branches";
+import { anaParaSubesi, toplamaSubeleri, type BranchRow } from "@/lib/branches";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { dateTR, locativeTR, monthLabel, num, pct, tl, tlUnit } from "@/lib/format";
 import { branchPriceTargets, branchSlotFacts, effectiveFromText, OPTION_MENU_ITEM_IDS, rowsOf, type BranchSlotFacts } from "@/lib/prices/branch";
@@ -51,7 +51,7 @@ import { loadShiftEntries, loadShiftWeek, shiftCandidate } from "@/server/vardiy
 import { entryInvoiceWarning, periodsIssue } from "@/server/stok-girisi-denetim";
 
 import { chatReceipt, chatReceiptStale } from "./receipt";
-import { expenseBranch, physicalBranch, pickByName } from "./resolve";
+import { expenseBranch, paraKartiKapisi, physicalBranch, pickByName } from "./resolve";
 import { batchPlan, changedDates, closedMonthRefusal, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
 import type { OpPreview, PreviewCtx } from "./types";
 
@@ -257,7 +257,7 @@ const reminderAdd: OpPreview<"hatirlatici_ekle", z.output<typeof reminderArgs>, 
   args: reminderArgs,
   before: reminderBefore,
   async preview(input, ctx) {
-    const b = expenseBranch(input.sube, ctx.scope, ctx.branches);
+    const b = expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:hatirlatici_ekle");
     const title = plainText(input.baslik);
     if (!title) throw new ToolInputError("Hatırlatıcının başlığı boş; kullanıcıya sor.");
     const [{ maxId }] = await db().select({ maxId: max(s.reminders.id) }).from(s.reminders);
@@ -434,7 +434,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
         allocated: s.invoices.allocated,
         outstanding: s.invoices.outstanding,
       })
-      // para-kapsamı: P6 (asistan): işlem önizlemesinin fatura okuması
+      // para-kapsamı: faturanın şubesi yabancı para birimli şube olamaz (P3, src/lib/invoice-branch.ts); ödenmemiş faturalar Türk lirasıdır
       .from(s.invoices)
       .where(eq(s.invoices.unpaid, true));
     const q = foldName(input.tedarikci);
@@ -650,7 +650,8 @@ export async function productPrice(id: number) {
  */
 async function branchPriceFacts(siteMenuId: string | null, slot: SiteMenuSlot | null, ctx: PreviewCtx): Promise<{ branch: BranchRow; facts: BranchSlotFacts }[]> {
   if (!siteMenuId || !slot || OPTION_MENU_ITEM_IDS.includes(siteMenuId)) return [];
-  const targets = branchPriceTargets(ctx.branches);
+  // Fiyat Türkiye'nin menüsünündür: yabancı para birimli şubenin fiyatı bu kartta yazılmaz (P6)
+  const targets = branchPriceTargets(ctx.branches.filter(anaParaSubesi));
   if (!targets.length) return [];
   const [snapshot, prices] = await Promise.all([readSiteSnapshot(), readBranchPrices()]);
   const item = snapshot.items.find((i) => i.id === siteMenuId);
@@ -689,8 +690,8 @@ const productPriceChange: OpPreview<"urun_fiyati_degistir", z.output<typeof prod
     // bugünkü türü (Fiyatlar › Kasaya işle ile aynı kural): AsilPOS gününde bağlı olmayan ürün de listeye düşer, AsilPOS'ta
     // yerel ürünse fiyat orada elle değişir
     const switchDays = await asilposSwitchDaysOf(db());
-    // para-kapsamı: P6 (asistan): işlem önizlemesinin kasaları toplamaSubeleri'ne geçecek
-    const tills = tillBranches(ctx.branches).map((b) => branchTill(switchDays, b.id, ctx.now, ctx.branches));
+    // Menü ve fiyat Türkiye'nindir: kasalar ana para birimindeki kasalar (P6; yabancı para birimli şubenin kataloğu ayrı)
+    const tills = toplamaSubeleri(ctx.branches).map((b) => branchTill(switchDays, b.id, ctx.now, ctx.branches));
     const asilposTill = tills.some((t) => t.asilpos);
     const modposTill = !tills.length || tills.some((t) => !t.asilpos);
     const lines: OpCardLine[] = [
@@ -821,7 +822,7 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
   args: cashOutArgs,
   before: emptyBefore,
   async preview(input, ctx) {
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches);
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:kasadan_cikan_ekle");
     const date = businessDate(ctx.now);
     if (await reportEntered(date, b.id)) {
       throw new ToolInputError(
@@ -918,7 +919,7 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
   before: emptyBefore,
   async preview(input, ctx) {
     if (input.tarih > latestDay(ctx)) throw new ToolInputError("Harcamanın günü ileri bir tarih olamaz.");
-    const eb = expenseBranch(input.sube, ctx.scope, ctx.branches);
+    const eb = expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:harcama_ekle");
     const cat = pickByName(await activeCategories(), input.kategori, (c) => c.name, "Gider kategorisi", "Kategoriler Aylık harcamalar › Kategoriler'de.");
     const lines: OpCardLine[] = [
       { label: "Kategori", to: cleanName(cat.name) },
@@ -978,7 +979,7 @@ const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.outpu
   args: wasteArgs,
   before: emptyBefore,
   async preview(input, ctx) {
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches);
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:zayi_ikram_ekle");
     const date = input.tarih ?? businessDate(ctx.now);
     if (date > businessDate(ctx.now)) throw new ToolInputError("İleri bir güne zayi ya da ikram girilemez.");
     let target: { productId: number | null; ingredientId: number | null; name: string; unit: string };
@@ -1051,7 +1052,7 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
   args: stockEntryArgs,
   before: emptyBefore,
   async preview(input, ctx) {
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches);
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:mal_girisi_ekle");
     const date = input.tarih ?? businessDate(ctx.now);
     // Gün kuralı eylemle aynı işlevden (ileri gün, 62 günden eski); kart yalnız yöneticiye açıldığı için yöneticinin kuralı
     const dayIssue = entryDayIssue(date, businessDate(ctx.now));
@@ -1123,7 +1124,7 @@ const shiftCells: OpPreview<"vardiya_hucre_yaz", z.output<typeof shiftArgs>, z.o
   args: shiftArgs,
   before: shiftBefore,
   async preview(input, ctx) {
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches);
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_hucre_yaz");
     const monday = weekStart(input.gunler[0].gun);
     if (input.gunler.some((g) => weekStart(g.gun) !== monday)) throw new ToolInputError("Günler aynı haftada olmalı (Pazartesi–Pazar); başka haftayı ayrı kartla iste.");
     if (new Set(input.gunler.map((g) => g.gun)).size !== input.gunler.length) throw new ToolInputError("Aynı gün iki kez verildi.");
@@ -1233,7 +1234,7 @@ const shiftWeekWrite: OpPreview<"vardiya_hafta_yaz", BatchArgs, BatchBefore> = {
   args: batchArgs,
   before: batchBefore,
   async preview(input, ctx) {
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches);
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_hafta_yaz");
     const all = input.kisiler.flatMap((k) => k.gunler.map((g) => g.gun));
     const monday = weekStart(all[0]);
     if (all.some((d) => weekStart(d) !== monday)) throw new ToolInputError("Bütün günler aynı haftada olmalı (Pazartesi–Pazar); başka haftayı ayrı kartla iste.");
@@ -1281,7 +1282,7 @@ const shiftWeekCopy: OpPreview<"vardiya_hafta_kopyala", BatchArgs, BatchBefore> 
   args: batchArgs,
   before: batchBefore,
   async preview(input, ctx) {
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches);
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_hafta_kopyala");
     const from = weekStart(input.kaynakHafta);
     const monday = weekStart(input.hedefHafta);
     if (from === monday) throw new ToolInputError("Kaynak ve hedef aynı hafta; kopyalanacak bir şey yok.");
@@ -1335,7 +1336,7 @@ const shiftDayClear: OpPreview<"vardiya_gun_bosalt", BatchArgs, BatchBefore> = {
   args: batchArgs,
   before: batchBefore,
   async preview(input, ctx) {
-    const b = physicalBranch(input.sube, ctx.scope, ctx.branches);
+    const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:vardiya_gun_bosalt");
     const monday = weekStart(input.gun);
     const i = weekDays(monday).indexOf(input.gun);
     const fresh = await weekCellsByRef(b.id, monday);
@@ -1366,8 +1367,22 @@ const shiftDayClear: OpPreview<"vardiya_gun_bosalt", BatchArgs, BatchBefore> = {
 
 // ---------------------------------------------------------------- Liste
 
-/** İşlem adı → önizleme (her işlem: kendi bağımsız değişken ve önceki değer şemasıyla) */
-export const PREVIEWS: { [N in OpName]: OpPreview<N, unknown, unknown> } = {
+/**
+ * Para kapısı (P6; src/lib/cikti-para.ts): para birimi Türk lirası olmayan şube seçiliyken tutar taşıyan kart açılmaz
+ * (kapalı metinle ToolInputError; asistan kullanıcıya aktarır, kart "₺" göstermez). Kart şubeyi adıyla soruyorsa kapı
+ * şubenin çözücüsündedir (physicalBranch, expenseBranch). Para dışı kartlar (Tükendi, vardiya) her şubede açık
+ */
+function paraKapili<N extends OpName>(name: N, op: OpPreview<N, unknown, unknown>): OpPreview<N, unknown, unknown> {
+  return {
+    ...op,
+    preview: async (input, ctx) => {
+      paraKartiKapisi(`islem:${name}`, ctx.scope, ctx.branches);
+      return op.preview(input, ctx);
+    },
+  };
+}
+
+const ONIZLEMELER: { [N in OpName]: OpPreview<N, unknown, unknown> } = {
   urun_tukendi_yap: soldOutPreview(true) as OpPreview<"urun_tukendi_yap", unknown, unknown>,
   urun_satisa_ac: soldOutPreview(false) as OpPreview<"urun_satisa_ac", unknown, unknown>,
   parasut_urun_bagla: parasutLink as OpPreview<"parasut_urun_bagla", unknown, unknown>,
@@ -1385,4 +1400,9 @@ export const PREVIEWS: { [N in OpName]: OpPreview<N, unknown, unknown> } = {
   vardiya_hafta_yaz: shiftWeekWrite as OpPreview<"vardiya_hafta_yaz", unknown, unknown>,
   vardiya_hafta_kopyala: shiftWeekCopy as OpPreview<"vardiya_hafta_kopyala", unknown, unknown>,
   vardiya_gun_bosalt: shiftDayClear as OpPreview<"vardiya_gun_bosalt", unknown, unknown>,
+};
+
+/** İşlem adı → önizleme (her işlem: kendi bağımsız değişken ve önceki değer şemasıyla), para kapısından geçerek */
+export const PREVIEWS = Object.fromEntries((Object.keys(ONIZLEMELER) as OpName[]).map((n) => [n, paraKapili(n, ONIZLEMELER[n] as OpPreview<typeof n, unknown, unknown>)])) as {
+  [N in OpName]: OpPreview<N, unknown, unknown>;
 };

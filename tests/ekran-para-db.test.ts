@@ -157,8 +157,9 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
         const yol = adres(kalip);
         const kart = await kapi.tipKapisi(yol, { admin: true });
         const tipteKapali = !!tipliEkran(yol) && !ekranTipteAcik(yol, tip);
-        if (k.sinif === "parasiz" && !tipteKapali) {
-          assert.equal(kart, null, `${sube} ${kalip}: parasız ekran açık`);
+        // Parasız ve biçimleyiciye geçmiş ("hazir": mağazanın Ürünler ve Ürün bul ekranları, KP-23) ekran KES şubesinde açık
+        if (k.sinif !== "para" && !tipteKapali) {
+          assert.equal(kart, null, `${sube} ${kalip}: ${k.sinif === "hazir" ? "hazır" : "parasız"} ekran açık`);
           assert.equal(await ekran.ekranKapaliHatasi(yol), null, `${sube} ${kalip}: eylem kapısı serbest`);
           continue;
         }
@@ -173,8 +174,9 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
           assert.equal(await ekran.paraKapaliHatasi(yol), paraKapaliHatasiMetni(yol));
         }
         // Düğmeler yalnız ekranın açık olduğu şubelere: para ekranının kartında KES şubesi yok (parasız ama tipte kapalı
-        // ekranın kartı onu açık olan KES şubesine götürebilir: perakende Nairobi'de Tahmini stok → Mombasa)
-        if (k.sinif !== "parasiz") assert.doesNotMatch(html, /sube=nairobi|sube=mombasa/, `${sube} ${kalip}: KES şubesine düğme yok`);
+        // ya da hazır ama tipte kapalı ekranın kartı onu açık olan KES şubesine götürebilir: perakende Nairobi'de Tahmini stok →
+        // Mombasa, kafe Mombasa'da Ürünler → Nairobi)
+        if (k.sinif === "para") assert.doesNotMatch(html, /sube=nairobi|sube=mombasa/, `${sube} ${kalip}: KES şubesine düğme yok`);
         for (const [, id] of html.matchAll(/sube=([a-z]+)/g)) {
           const b = kutuk.find((x) => x.id === id)!;
           assert.ok(ekranTipteAcik(yol, b) && ekranParadaAcik(yol, b.currency), `${sube} ${kalip}: ${id} düğmesi açık şubeye`);

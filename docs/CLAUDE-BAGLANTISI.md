@@ -74,6 +74,13 @@ bütün şubeler, panel asistanında yöneticinin seçimi. Her cevap `kapsam` ya
 `ara` "Firma geneli"dir. Nakit planı firmanındır (şube verilse de bütün şubelerle). Kapalı ya da bilinmeyen şube
 seçenekleriyle söylenir; şubesine kilitli hesap başka şubeyi isteyemez.
 
+**Başka para birimli şube** (P6, 9 Aralık 2026; [SUBE.md](SUBE.md#ekran-dışı-çıktılar-p6-9-aralık-2026)): "Tümü" yalnız
+Türk lirasıyla çalışan şubeleri toplar ve listeler; `kasa_raporlari`'nın şube listesinde ve eksik günlerinde başka para
+birimli şube yoktur. Böyle bir şube (Kenya) seçiliyken ya da `sube` ile sorulduğunda tutar taşıyan araç çalışmaz, cevap
+yalnız `kapsam` ve `kapali` olur: "Nairobi başka para birimiyle (KES) çalışıyor; ay özeti henüz bu para biriminde
+verilmiyor." Hiçbir tutar ve "₺" yazılmaz. `ara` (tutar yok) her şubede açık. Bugün böyle bir şube açılamadığı için hiçbir
+cevap değişmedi.
+
 Her cevap `hesap` (gerçek rakamlarla hesap satırları), `kaynak` (verinin dayanağı), gerekirse `uyarilar` (sayım
 girilmedi, POS cirosu girilmedi, satış listesi yok, kasa raporu eksik, fiyatı girilmemiş hammadde) ve `panelAdresi`
 taşır. Fiyatı girilmemiş hammadde yalnız cevaptaki ürünler için söylenir ve o ürünlerin satırında `maliyetEksik: true`

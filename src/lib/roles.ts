@@ -63,6 +63,22 @@ export const CAPABILITIES = {
   yonetim: ["admin"],
   /** Bütün şubeleri görmek ve seçmek (müdür ve şubesi seçilmiş personel şubesine kilitli) */
   "sube.tumu": ["admin"],
+  /**
+   * Perakende kataloğu (KP-20; docs/PERAKENDE-KATALOG.md): mağaza şubesinin ürünlerini okumak ve yazmak. Müdür yalnız kendi
+   * şubesinin; alış maliyeti yalnız yöneticide. Geçici tablo: kesin rol × ekran × eylem tablosu KP-56'da (plan §9 soru 13)
+   */
+  "katalog.yonet": ["admin", "manager"],
+  /**
+   * Mağaza stok belgesi (KP-46a; docs/MAGAZA-STOK.md): sayım, mal kabul ve stok çıkışı belgesi açmak, okutmak, sayımı bitirmek,
+   * mal kabulü tamamlamak. Yalnız perakende şubede ve stok açıkken; müdür ve personel yalnız kendi şubesinin belgesine
+   * (şubesiz personel hiçbir belgeye). Sayan beklenen miktarı görmez (kör sayım). Geçici tablo: kesin tablo KP-56'da
+   */
+  "stok.say": ["admin", "manager", "staff"],
+  /**
+   * Mağaza stok belgesinin yetkili işleri (KP-46a): sayımın onayı ve sayılmayanlar kararı ("Değiştirme" ya da "Sıfırla"),
+   * saymaya devam, iptal, onaylı belgeyi geri çekmek, stok çıkışını tamamlamak, beklenen miktarı ve farkı görmek
+   */
+  "stok.onay": ["admin", "manager"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -250,6 +266,20 @@ export const ADMIN_ONLY_PATHS = ["/panel/karaoke/doluluk", "/panel/kontrol/duzen
  */
 export const MANAGER_EXTRA_PATHS = ["/panel/onaylar", "/panel/raporlar/iscilik"] as const;
 
+/**
+ * Mağaza ekranları (KP-48a: sayım; KP-49: mal kabul ve çıkış): personel ve müdür girer, yalnız kendi şubesinde (uçlar ve veri
+ * katmanı şubeyi denetler). Menüde yalnız perakende şubesinde görünür (src/lib/perakende/magaza-ekranlari.ts). Personelin
+ * ekran listesine (STAFF_PATHS, rol tablosu ve ipucu) girmez: kafenin personel ekranları ve Yardım'ı bugünkü gibi kalır;
+ * rol tablosundaki yeri KP-56'da
+ */
+export const MAGAZA_PATHS = ["/panel/magaza"] as const;
+
+/**
+ * Mağazanın Ürünler ekranı (KP-23; katalog.yonet): yönetici ve müdür; personel Ürün bul'u açar, Ürünler'i açmaz (proxy kendi
+ * ana ekranına götürür, sayfa da `requireCan("katalog.yonet")` ister)
+ */
+export const MAGAZA_YONETIM_PATHS = ["/panel/magaza/urunler"] as const;
+
 /** Personel yolunun altında müdüre de kapalı olanlar (ADMIN_ONLY_PATHS'ten Teslim defteri müdüre açık) */
 export const MANAGER_CLOSED_PATHS = ["/panel/karaoke/doluluk", "/panel/kontrol/duzenle"] as const;
 
@@ -258,8 +288,8 @@ export const MANAGER_CLOSED_PATHS = ["/panel/karaoke/doluluk", "/panel/kontrol/d
  * (muhasebeci) hiçbir panel adresini açamaz
  */
 const ROLE_PATHS: Record<Exclude<Role, "admin">, { open: readonly string[]; closed: readonly string[] }> = {
-  staff: { open: STAFF_PATHS, closed: ADMIN_ONLY_PATHS },
-  manager: { open: [...STAFF_PATHS, ...MANAGER_EXTRA_PATHS], closed: MANAGER_CLOSED_PATHS },
+  staff: { open: [...STAFF_PATHS, ...MAGAZA_PATHS], closed: [...ADMIN_ONLY_PATHS, ...MAGAZA_YONETIM_PATHS] },
+  manager: { open: [...STAFF_PATHS, ...MANAGER_EXTRA_PATHS, ...MAGAZA_PATHS], closed: MANAGER_CLOSED_PATHS },
   accountant: { open: [], closed: [] },
 };
 

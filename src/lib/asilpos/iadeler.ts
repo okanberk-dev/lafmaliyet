@@ -11,7 +11,7 @@ import { kurus } from "../money";
  */
 
 /**
- * Saklı `iadeler` sütunu (pos_day_reports.iadeler, göç 0129): gövdenin şemasıyla yeniden okunur (tutarlılık dahil); yoksa
+ * Saklı `iadeler` sütunu (pos_day_reports.iadeler, göç 0135): gövdenin şemasıyla yeniden okunur (tutarlılık dahil); yoksa
  * (kafe, iadesiz gün) ya da okunamıyorsa null
  */
 export function iadelerOf(raw: unknown): PosIadeler | null {

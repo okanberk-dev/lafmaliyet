@@ -17,21 +17,10 @@
 import { kenyaDenetle } from "./helpers/para-altin-kenya";
 
 kenyaDenetle("verili", process.env.PARA_KENYA_VERILI_TEST_DATABASE_URL, `laffogato_para_kenya_verili_${process.pid}`, {
-  degisen: {
-    // BUGÜN YANLIŞ: P6 düzeltecek
-    "mcp-yanitlari": "P6: ay_ozeti ciro, gider ve kâr; kasa_raporlari Nairobi'nin raporlarını TL toplamına katıyor",
-    "asistan-araclari": "P6: asistanın özetleri, gün sonu ve kasa raporları Nairobi'yi katıyor",
-    "asistan-onizleme": "P6: işlem önizlemesinin şube sorusunda Nairobi",
-    "asistan-onizleme-para": "P6: işlem önizlemelerinin Tümü'deki şube sorusunda Nairobi",
-    "asistan-stok": "P6: stok araçlarının Tümü'deki şube sorusunda Nairobi",
-    "muhasebe-paketi": "P6: muhasebe paketinin Tümü'sü Nairobi'nin giderini ve Z'sini katıyor",
-    "sabah-ozeti-gruplar": "P6: Tümü önizlemesinde Nairobi'nin kasadan faturalı alımı",
-    "sabah-ozeti-gonderim": "P6: [tuzla, marina] alıcısı firma grubundan düşüp ayrı e-posta alıyor; işletme geneli e-postada Nairobi'nin alımı",
-  },
-  // Kenya'nın tutarının (777.777) metin olarak göründüğü yerler (toplamlara karışıp sayı olarak görünmeyenler yukarıda)
-  isaretli: {
-    "muhasebe-paketi": ["hepsi"],
-    "sabah-ozeti-gonderim": ["alici:isletme:isletme@ornek.com"],
-    "sabah-ozeti-gruplar": ["onizleme:hepsi"],
+  // P4 ve P6 kendi satırlarını sildi: "Tümü"ye karışan para çıktısı kalmadı
+  degisen: {},
+  // Para dışı bilgi "Tümü"de Kenya'yı da gösterir (DOĞRU, P4 kararı): asistanın vardiya aracı bütün şubelerin vardiyasını okur
+  parasiz: {
+    "asistan-araclari": [["hepsi", "vardiya {}", "subeler"]],
   },
 });

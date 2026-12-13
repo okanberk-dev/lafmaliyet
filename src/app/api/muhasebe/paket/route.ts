@@ -1,13 +1,14 @@
 import type { NextRequest } from "next/server";
 
 import { ALL_BRANCHES, BRANCH_PARAM, parseBranchScope } from "@/lib/branches";
+import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { businessDate } from "@/lib/cash-report";
 import { isMonthKey, prevMonth } from "@/lib/closed-period";
 import { can } from "@/lib/roles";
 import { getCurrentUser } from "@/server/auth/dal";
 import { withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
-import { packageFile } from "@/server/muhasebe/paket";
+import { PaketKapali, packageFile } from "@/server/muhasebe/paket";
 
 /**
  * Muhasebe paketi (docs/MUHASEBE-PAKETI.md): ayın faturaları, harcamaları, kasa raporları, yazarkasa Z KDV dökümü ve
@@ -23,7 +24,11 @@ export async function GET(request: NextRequest) {
   const month = raw && isMonthKey(raw) ? raw : prevMonth(businessDate().slice(0, 7));
   const rawBranch = request.nextUrl.searchParams.get(BRANCH_PARAM);
   // Tanınmayan ya da pasif şube "Tümü"ne düşer (parseBranchScope); müdür bu uca giremez (muhasebe.oku)
-  const scope = rawBranch ? parseBranchScope(rawBranch, await listBranches()) : ALL_BRANCHES;
+  const branches = rawBranch ? await listBranches() : [];
+  const scope = rawBranch ? parseBranchScope(rawBranch, branches) : ALL_BRANCHES;
+  // Para birimi Türk lirası olmayan şubenin paketi henüz yok (P6; src/lib/cikti-para.ts): 409 ve açıklama, dosya yok
+  const kapali = yabanciKapsamKapali("dosya:/api/muhasebe/paket", scope, branches);
+  if (kapali) return kapaliDosya(kapali);
   try {
     const file = await withBranchScope(scope, () => packageFile(month, new Date(), scope));
     return new Response(file.bytes as unknown as BodyInit, {
@@ -34,10 +39,21 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (e) {
+    if (e instanceof PaketKapali) return kapaliDosya(e.message);
     console.error("[muhasebe] paket hazırlanamadı", e);
     return new Response("Muhasebe paketi (.xlsx) hazırlanamadı. Sayfayı yenileyip tekrar deneyin; sorun sürerse hata kaydına bakın.", {
       status: 500,
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
     });
   }
+}
+
+/**
+ * Kapalı dosyanın yanıtı: 409 ve düz metin, dosya yok (açıklamalı bir .xlsx başarılı indirme sanılırdı; uçların öteki
+ * hataları da düz metindir, 500). Paneldeki bağlantılar `download` taşır ve tarayıcı bu metni göstermez: kullanıcı metni
+ * ekranda okur, bağlantıyı çizen ekran aynı kapıyı sorup bağlantı yerine metni çizer (src/components/panel/kapali-dosya.tsx).
+ * Uç yine reddeder: elle yazılan adres ve başka çağıran dosyayı Türk lirasıyla alamaz
+ */
+function kapaliDosya(metin: string): Response {
+  return new Response(metin, { status: 409, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 }
