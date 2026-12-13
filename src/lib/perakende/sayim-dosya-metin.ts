@@ -30,6 +30,8 @@ export interface SayimDosyaEkranMetinleri {
   kural: string;
   zamanKurali: (saatDilimi: string) => string;
   cokBuyuk: string;
+  /** Dosya seçimle okuma arasında değişti ya da okunamıyor: yeniden seçilir */
+  dosyaOkunamadi: string;
   okunuyor: string;
   yukleniyor: string;
   geriAliniyor: string;
@@ -62,9 +64,14 @@ export interface SayimDosyaEkranMetinleri {
   yenidenOnizle: string;
   /** Eylemin ret kodunun cümlesi ("genel": veri katmanının cümlesi şubenin dilinde, bilinmiyorsa bu) */
   hata: Record<SayimDosyaHataKodu, string>;
+  /** Geri alma isteği yolda düştü (bağlantı) */
+  geriAlinamadi: string;
   // Yüklenmiş dosyalar ve geri alma
   dosyalar: string;
   dosyalarBos: string;
+  /** Yazımdan sonra liste yenilenemedi (ikincil not; yazım olmuştur) ve yeniden deneme düğmesi */
+  listeYenilenemedi: string;
+  listeyiYenile: string;
   dosyaDurumu: { yuklendi: string; geri_alindi: string };
   /** `geriAlinan` null: geri alınmış satırı yok */
   dosyaSatiri: (satir: string, geriAlinan: string | null) => string;
@@ -153,6 +160,7 @@ const TR: SayimDosyaMetinleri = {
     kural: ".xlsx ya da .csv, en çok 4 MB ve 20.000 satır. Bilinmeyen barkod yazılmaz, nedeniyle listelenir.",
     zamanKurali: (saatDilimi) => `Sayım zamanı tarih ve saattir, gün önce: 13/12/2026 09:30 ya da 2026-12-13 09:30. Saat dilimi yazılmamışsa mağazanın saatiyle (${saatDilimi}) okunur.`,
     cokBuyuk: "Dosya 4 MB'tan büyük: bölün",
+    dosyaOkunamadi: "Dosya değişti ya da okunamıyor: yeniden seçin.",
     okunuyor: "Okunuyor…",
     yukleniyor: "Yükleniyor…",
     geriAliniyor: "Geri alınıyor…",
@@ -193,8 +201,11 @@ const TR: SayimDosyaMetinleri = {
       dosya_secin: "Yüklenecek dosyayı seçin",
       yazilacak_yok: "Yüklenecek satır yok",
     },
+    geriAlinamadi: "Geri alınamadı. Bağlantıyı denetleyip yeniden deneyin.",
     dosyalar: "Bu sayıma yüklenen dosyalar",
     dosyalarBos: "Henüz dosya yüklenmedi.",
+    listeYenilenemedi: "Bu liste yenilenemedi, eski olabilir. Bağlantıyı denetleyip yeniden deneyin.",
+    listeyiYenile: "Listeyi yenile",
     dosyaDurumu: { yuklendi: "Yüklendi", geri_alindi: "Geri alındı" },
     dosyaSatiri: (satir, geriAlinan) => (geriAlinan === null ? `${satir} satır sayımda` : `${satir} satır sayımda, ${geriAlinan} satır geri alındı`),
     geriAl: "Bu dosyayı geri al",
@@ -277,6 +288,7 @@ const EN: SayimDosyaMetinleri = {
     kural: ".xlsx or .csv, at most 4 MB and 20,000 rows. An unknown barcode is not written; it is listed with the reason.",
     zamanKurali: (saatDilimi) => `Counted at is a date and a time, day first: 13/12/2026 09:30 or 2026-12-13 09:30. Without a time zone it is read in the shop's time (${saatDilimi}).`,
     cokBuyuk: "The file is larger than 4 MB: split it",
+    dosyaOkunamadi: "The file changed or can't be read: choose it again.",
     okunuyor: "Reading…",
     yukleniyor: "Loading…",
     geriAliniyor: "Undoing…",
@@ -317,8 +329,11 @@ const EN: SayimDosyaMetinleri = {
       dosya_secin: "Choose a file to load",
       yazilacak_yok: "There are no rows to load",
     },
+    geriAlinamadi: "Couldn't undo. Check the connection and try again.",
     dosyalar: "Files loaded into this count",
     dosyalarBos: "No files loaded yet.",
+    listeYenilenemedi: "This list couldn't be refreshed and may be out of date. Check the connection and try again.",
+    listeyiYenile: "Refresh the list",
     dosyaDurumu: { yuklendi: "Loaded", geri_alindi: "Undone" },
     dosyaSatiri: (satir, geriAlinan) => (geriAlinan === null ? `${satir} rows in the count` : `${satir} rows in the count, ${geriAlinan} undone`),
     geriAl: "Undo this file",

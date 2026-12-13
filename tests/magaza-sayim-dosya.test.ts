@@ -959,3 +959,52 @@ test("ekran: önizlemede ilk 200 satır ve 'Show more'; atla kutusu işaretlenme
     for (const a of KOR_SAYIM_YASAK_ANAHTARLAR) assert.doesNotMatch(read(f), new RegExp(`\\b${a}\\??:`), `${f}: ${a} anahtarı`);
   }
 });
+
+test("ekran: geri alma pencereyi atılan hatada da kapatır, cümlesi geri almanın; yazımdan sonraki okuma düşerse başarı kalır, listede ikincil not", () => {
+  const k = read("src/components/magaza/sayim-dosyasi.tsx");
+  const en = sayimDosyaMetinleri("en").ekran;
+  const tr = sayimDosyaMetinleri("tr").ekran;
+  // Pencere (showModal) açıkken dışı tepkisizdir: hata kutusu arkada kalır. İstek atsa da pencere kapanır
+  assert.match(k, /try \{\s*r = await magazaSayimDosyasiniGeriAl\([^)]*\);\s*\} finally \{[^}]*setGeri\(null\);\s*\}/, "pencere finally ile kapanır");
+  assert.match(k, /tur === "geri" \? m\.geriAlinamadi : m\.hata\.genel/, "geri almanın atılan hatası kendi cümlesiyle");
+  assert.equal(en.geriAlinamadi, "Couldn't undo. Check the connection and try again.", "EN cümlesi");
+  assert.equal(tr.geriAlinamadi, "Geri alınamadı. Bağlantıyı denetleyip yeniden deneyin.", "TR cümlesi");
+  assert.doesNotMatch(en.geriAlinamadi, /load/i, "yükleme fiili yok");
+  // Liste yenilemesi kendi hatasını yutar: genel hata kurmaz, ikincil not kurar
+  const liste = k.slice(k.indexOf("const listeyiYenile = async () => {"), k.indexOf("/** Şablon:"));
+  assert.ok(liste.length > 50, "listeyiYenile bulundu");
+  assert.match(liste, /try \{[\s\S]*await magazaSayimDosyalari\([\s\S]*\} catch \(e\) \{\s*unstable_rethrow\(e\);\s*setListeBayat\(true\);\s*\}/, "liste düşerse ikincil not");
+  assert.doesNotMatch(liste, /setHata|setSonuc|setDuyuru/, "liste düşünce başarı ve odak yerinde kalır");
+  assert.match(k, /\{listeBayat \? \([\s\S]*?data-dosya-liste-bayat[\s\S]*?data-dosya-listeyi-yenile/, "not ve yeniden deneme düğmesi");
+  assert.equal(en.listeyiYenile, "Refresh the list", "düğmenin EN metni");
+  // Geri almadan sonraki önizleme de kendi hatasını yutar (eski önizleme kalkar)
+  assert.match(k, /if \(onizleme && secilen\) \{\s*try \{\s*await onizle\(secilen\);\s*\} catch \(e\) \{\s*unstable_rethrow\(e\);\s*setOnizleme\(null\);/, "geri almadan sonraki önizleme düşerse genel hata yok");
+  // Yükleme başarıdan sonra listeyi yeniler (düşmeyen işlev)
+  assert.match(k, /setSonuc\(r\.deger\);\s*await listeyiYenile\(\);/, "yüklemeden sonra liste");
+});
+
+test("ekran: dosyanın baytları seçilince belleğe alınır (diskte değişen dosya yüklemeyi düşürmez); okunamazsa 'yeniden seçin' ve seçme düğmesi", () => {
+  const k = read("src/components/magaza/sayim-dosyasi.tsx");
+  assert.match(k, /kopya = new File\(\[await f\.arrayBuffer\(\)\], f\.name, \{ type: f\.type, lastModified: f\.lastModified \}\);/, "bellekteki kopya");
+  assert.match(k, /setSecilen\(kopya\);\s*await onizle\(kopya\);/, "önizleme ve yükleme aynı kopyayla");
+  assert.doesNotMatch(k, /setSecilen\(f\)/, "diske bağlı dosya tutulmaz");
+  assert.match(k, /setHata\(\{ kod: "genel", metin: m\.dosyaOkunamadi, yenidenSec: true \}\)/, "okunamayan dosya: yeniden seçilir");
+  assert.match(k, /\{hata\.yenidenSec && acik \? \([\s\S]*?data-dosya-yeniden-sec/, "hatanın yanında dosya seçme düğmesi");
+  assert.match(k, /querySelector<HTMLButtonElement>\("\[data-dosya-yeniden-onizle\], \[data-dosya-yeniden-sec\]"\)/, "odak dosya seçme düğmesine");
+  assert.match(sayimDosyaMetinleri("en").ekran.dosyaOkunamadi, /^The file changed or can't be read: choose it again\.$/, "EN cümlesi");
+});
+
+test("ekran: dosya seçiciyi açan her düğme yalnız sayım sürerken çizilir (sayım kapanınca girdi kalkar); atla kutusu da", () => {
+  const k = read("src/components/magaza/sayim-dosyasi.tsx");
+  // Gizli dosya girdisi yalnız `acik` iken çizilir
+  const girdi = k.indexOf("data-dosya-input");
+  assert.ok(girdi > 0 && k.lastIndexOf("{acik ? (", girdi) > k.lastIndexOf(") : null}", girdi), "girdi acik bloğunda");
+  const dugmeler = [...k.matchAll(/data-dosya-(baska|yeniden-sec)=""/g)];
+  assert.ok(dugmeler.length >= 3, `seçiciyi açan düğmeler bulundu (${dugmeler.length})`);
+  for (const d of dugmeler) {
+    const once = k.slice(Math.max(0, d.index! - 400), d.index);
+    assert.match(once, /\{(hata\.yenidenSec && )?acik \? \(\s*<Button[^>]*$/, `${d[0]} (${d.index}) acik koşuluyla çizilir`);
+  }
+  assert.match(k, /\{s\.hata > 0 && s\.yazilacak > 0 && acik \? \(\s*<label/, "atla kutusu yalnız sayım sürerken");
+  assert.match(k, /if \(r\.kod === "kapali"\) setAcik\(false\);/, "kapali yanıtı ekranı kapatır");
+});

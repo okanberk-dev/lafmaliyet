@@ -34,8 +34,10 @@ import { Uyari } from "./sayim-bitir";
  * (src/components/magaza/ice-aktarma.tsx): şablonu indir → dosya seç → önizleme (sayaçlar, anların aralığı, önce sorunlu
  * satırlar; ilk 200 satır, "Show more" ile devamı) → gerekirse "sorunlu satırları atla" → yükle → sonuç; altta bu sayıma
  * yüklenmiş dosyalar ve "Undo this file" (onay penceresiyle). Kurallar ve yazım sunucuda: önizleme hiçbir şey yazmaz, yükleme
- * aynı dosyayı ve önizlemenin özetini yeniden gönderir (sayım ya da dosya arada değiştiyse "Preview again"). Kör sayım: ekran
- * yalnız dosyanın satırını, adedini ve anını bilir. Metinler şubenin dilinde, anlar şubenin saat diliminde.
+ * aynı dosyayı ve önizlemenin özetini yeniden gönderir (sayım ya da dosya arada değiştiyse "Preview again"). Dosyanın baytları
+ * seçilince belleğe alınır: yükleme önizlenen baytları gönderir (dosya diskte sonradan değişse de tarayıcı isteği düşürmez).
+ * Yazımdan sonraki okuma (liste, geri almadan sonraki önizleme) düşerse başarı yerinde kalır, listede ikincil bir not çıkar. Kör
+ * sayım: ekran yalnız dosyanın satırını, adedini ve anını bilir. Metinler şubenin dilinde, anlar şubenin saat diliminde.
  */
 
 /** Önizlemede bir kerede çizilen satır (3.500 satırlık dosya sayfayı kilitlemez) */
@@ -46,7 +48,7 @@ const UZUN = "h-auto max-w-full min-h-11 py-2 text-left whitespace-normal";
 const SATIR_ZEMINI: Record<SatirDurumu, string> = { hata: "bg-bad-soft", uyari: "bg-warn-soft", gecerli: "bg-sunken" };
 const DURUM_TONU: Record<SatirDurumu, Tone> = { hata: "red", uyari: "amber", gecerli: "green" };
 
-type Bekliyor = null | "oku" | "yukle" | "geri";
+type Bekliyor = null | "oku" | "yukle" | "geri" | "liste";
 type EylemHatasi = { ok: false; kod: SayimDosyaHataKodu; metin: string };
 
 export interface SayimDosyaEkraniProps {
@@ -74,12 +76,15 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
   const [secilen, setSecilen] = useState<File | null>(null);
   const [onizleme, setOnizleme] = useState<SayimDosyaOnizlemesi | null>(null);
   const [dosyaHatasi, setDosyaHatasi] = useState<{ dosyaAdi: string; hatalar: SayimDosyaSorunu[] } | null>(null);
-  const [hata, setHata] = useState<{ metin: string; kod: SayimDosyaHataKodu } | null>(null);
+  /** `yenidenSec`: dosya okunamadı (diskte değişti): hatanın yanında dosya seçme düğmesi */
+  const [hata, setHata] = useState<{ metin: string; kod: SayimDosyaHataKodu; yenidenSec?: boolean } | null>(null);
   const [bekliyor, setBekliyor] = useState<Bekliyor>(null);
   const [atla, setAtla] = useState(false);
   const [gosterilen, setGosterilen] = useState(SAYIM_DOSYA_SAYFA);
   const [sonuc, setSonuc] = useState<SayimDosyaSonucu | null>(null);
   const [dosyalar, setDosyalar] = useState(ilkDosyalar);
+  /** Liste yazımdan sonra yenilenemedi (ekrandaki liste eski olabilir) */
+  const [listeBayat, setListeBayat] = useState(false);
   const [geri, setGeri] = useState<SayimDosyasi | null>(null);
   const [duyuru, setDuyuru] = useState<string | null>(null);
   const [acik, setAcik] = useState(ilkAcik);
@@ -95,13 +100,13 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
     return () => window.removeEventListener("beforeunload", uyar);
   }, [bekliyor, m.cikisUyarisi]);
 
-  // Hata görünür alana gelir, odak "Preview again"e (yoksa hata kutusuna) geçer: yükleme sayfanın altından çağrılır, hata ise
-  // önizlemenin üstünde çizilir (telefonda binlerce piksel yukarıda)
+  // Hata görünür alana gelir, odak "Preview again"e ya da dosya seçme düğmesine (yoksa hata kutusuna) geçer: yükleme sayfanın
+  // altından çağrılır, hata ise önizlemenin üstünde çizilir (telefonda binlerce piksel yukarıda)
   useEffect(() => {
     const kutu = hataKutusu.current;
     if (!hata || !kutu) return;
     kutu.scrollIntoView({ block: "center" });
-    (kutu.querySelector<HTMLButtonElement>("[data-dosya-yeniden-onizle]") ?? kutu).focus({ preventScroll: true });
+    (kutu.querySelector<HTMLButtonElement>("[data-dosya-yeniden-onizle], [data-dosya-yeniden-sec]") ?? kutu).focus({ preventScroll: true });
   }, [hata]);
 
   // Sonuç görünür alana gelir ve odak onda (önizleme ve yükleme düğmesi kalkar)
@@ -118,10 +123,10 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
     setHata({ kod: r.kod, metin: r.kod === "genel" ? hataMetni(r.metin, dil) : m.hata[r.kod] });
   };
 
-  /** Eylemin atılan hatası (ağ kesildi, panel güncellendi): Next'in kendi hataları geri atılır */
-  const atilan = (e: unknown) => {
+  /** Eylemin atılan hatası (ağ kesildi, panel güncellendi): Next'in kendi hataları geri atılır; cümle işin fiiliyle */
+  const atilan = (e: unknown, tur: Exclude<Bekliyor, null>) => {
     unstable_rethrow(e);
-    setHata({ kod: "genel", metin: m.hata.genel });
+    setHata({ kod: "genel", metin: tur === "geri" ? m.geriAlinamadi : m.hata.genel });
   };
 
   /** Tek iş: ikinci tıklama ve başka iş sürerken gelen çağrı yok sayılır */
@@ -132,7 +137,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
     try {
       await f();
     } catch (e) {
-      atilan(e);
+      atilan(e, tur);
     } finally {
       mesgul.current = false;
       setBekliyor(null);
@@ -143,9 +148,19 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
     if (input.current) input.current.value = "";
   };
 
+  /**
+   * Yüklenmiş dosyalar listesi yeniden okunur. Yazımdan (yükleme, geri alma) sonra çağrılır: düşerse genel hata kurulmaz (yazım
+   * olmuştur, başarı ve odak yerinde kalır), listede ikincil bir not ve "Refresh the list" çıkar
+   */
   const listeyiYenile = async () => {
-    const r = await magazaSayimDosyalari(subeId, belgeId);
-    if (r.ok) setDosyalar(r.deger);
+    try {
+      const r = await magazaSayimDosyalari(subeId, belgeId);
+      if (r.ok) setDosyalar(r.deger);
+      setListeBayat(!r.ok);
+    } catch (e) {
+      unstable_rethrow(e);
+      setListeBayat(true);
+    }
   };
 
   /** Şablon: başlıklı boş CSV, şubenin dilinde (UTF-8 BOM'lu) */
@@ -192,14 +207,29 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
       setHata({ kod: "genel", metin: m.cokBuyuk });
       return;
     }
-    setSecilen(f);
+    setSecilen(null);
     void isle("oku", async () => {
+      // Baytlar belleğe alınır (en çok 4 MB): yükleme önizlenen baytları yeniden gönderir. Diske bağlı dosya önizlemeden sonra
+      // değişirse tarayıcı isteği düşürür (Chrome: ERR_UPLOAD_FILE_CHANGED) ve ekran yanlışlıkla bağlantıyı suçlardı
+      let kopya: File;
       try {
-        await onizle(f);
+        kopya = new File([await f.arrayBuffer()], f.name, { type: f.type, lastModified: f.lastModified });
+      } catch {
+        // Seçimle okuma arasında dosya değişti ya da okunamıyor (NotReadableError): yeniden seçilir
+        setHata({ kod: "genel", metin: m.dosyaOkunamadi, yenidenSec: true });
+        return;
       } finally {
         inputSifirla();
       }
+      setSecilen(kopya);
+      await onizle(kopya);
     });
+  };
+
+  /** Dosya seçiciyi açar (aynı dosya yeniden seçilince de değişiklik olayı gelsin diye girdi sıfırlanır) */
+  const dosyaSeciciyiAc = () => {
+    inputSifirla();
+    input.current?.click();
   };
 
   const yenidenOnizle = () => {
@@ -236,8 +266,13 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
     setHata(null);
     setDuyuru(null);
     void isle("geri", async () => {
-      const r = await magazaSayimDosyasiniGeriAl(subeId, belgeId, d.cihaz);
-      setGeri(null);
+      let r: Awaited<ReturnType<typeof magazaSayimDosyasiniGeriAl>>;
+      try {
+        r = await magazaSayimDosyasiniGeriAl(subeId, belgeId, d.cihaz);
+      } finally {
+        // Pencere istek atsa da kapanır: açık pencerenin dışı tepkisizdir, hata kutusu arkada kalır ve odak ona geçemez
+        setGeri(null);
+      }
       if (!r.ok) {
         reddet(r);
         return;
@@ -245,8 +280,16 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
       setSonuc(null);
       setDuyuru(m.geriAlindi(r.deger.dosyaAdi, sayi(r.deger.geriAlinan)));
       await listeyiYenile();
-      // Ekrandaki önizleme geri almadan önceki duruma göreydi (aynı dosyaysa "önceden yüklendi"): yeniden kurulur
-      if (onizleme && secilen) await onizle(secilen);
+      // Ekrandaki önizleme geri almadan önceki duruma göreydi (aynı dosyaysa "önceden yüklendi"): yeniden kurulur. Okuma düşerse
+      // eski önizleme kalkar (dosya yeniden seçilir); geri alma olmuştur, genel hata kurulmaz
+      if (onizleme && secilen) {
+        try {
+          await onizle(secilen);
+        } catch (e) {
+          unstable_rethrow(e);
+          setOnizleme(null);
+        }
+      }
     });
   };
 
@@ -310,6 +353,12 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
               {m.yenidenOnizle}
             </Button>
           ) : null}
+          {hata.yenidenSec && acik ? (
+            <Button variant="dark" size="lg" className={cn(UZUN, "self-start")} onClick={dosyaSeciciyiAc} disabled={!!bekliyor} data-dosya-yeniden-sec="">
+              <Upload size={18} aria-hidden="true" />
+              {m.dosyaSec}
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
@@ -346,7 +395,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
               {m.sayimaDon}
             </ButtonLink>
             {acik ? (
-              <Button variant="ghost" size="lg" className={UZUN} onClick={() => input.current?.click()} disabled={!!bekliyor} data-dosya-baska="">
+              <Button variant="ghost" size="lg" className={UZUN} onClick={dosyaSeciciyiAc} disabled={!!bekliyor} data-dosya-baska="">
                 {m.baskaDosya}
               </Button>
             ) : null}
@@ -415,7 +464,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
           </div>
 
           <div className="flex flex-col gap-3 border-t border-line pt-4">
-            {s.hata > 0 && s.yazilacak > 0 ? (
+            {s.hata > 0 && s.yazilacak > 0 && acik ? (
               <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl px-4 py-3 ring-1 ring-line" data-dosya-atla="">
                 <input type="checkbox" checked={atla} onChange={(e) => setAtla(e.target.checked)} disabled={!!bekliyor} className="mt-0.5 size-5 shrink-0 accent-[var(--color-accent)]" />
                 <span className="min-w-0">
@@ -433,7 +482,7 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
                   onClick={yukle}
                   disabled={!yuklenebilir || !!bekliyor}
                   aria-busy={bekliyor === "yukle"}
-                  aria-describedby={s.hata > 0 && !atla ? "dosya-atla-gerekli" : undefined}
+                  aria-describedby={s.hata > 0 && !atla && acik ? "dosya-atla-gerekli" : undefined}
                   data-dosya-yukle=""
                 >
                   {bekliyor === "yukle" ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : null}
@@ -444,22 +493,15 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
                   {s.onceden ? m.oncedenHepsi : m.yuklenecekYok}
                 </Button>
               )}
-              {/* Yalnız dosya seçici açılır: ekran dosya seçilince değişir, vazgeçilirse olduğu gibi kalır */}
-              <Button
-                variant="ghost"
-                size="lg"
-                className={UZUN}
-                onClick={() => {
-                  inputSifirla();
-                  input.current?.click();
-                }}
-                disabled={!!bekliyor}
-                data-dosya-baska=""
-              >
-                {m.baskaDosya}
-              </Button>
+              {/* Yalnız dosya seçici açılır: ekran dosya seçilince değişir, vazgeçilirse olduğu gibi kalır. Sayım kapanınca dosya
+                  girdisi kalkar: düğme de çizilmez */}
+              {acik ? (
+                <Button variant="ghost" size="lg" className={UZUN} onClick={dosyaSeciciyiAc} disabled={!!bekliyor} data-dosya-baska="">
+                  {m.baskaDosya}
+                </Button>
+              ) : null}
             </div>
-            {s.hata > 0 && !atla && s.yazilacak > 0 ? (
+            {s.hata > 0 && !atla && s.yazilacak > 0 && acik ? (
               <p id="dosya-atla-gerekli" className="text-sm text-ink-mute">
                 {m.atlaGerekli}
               </p>
@@ -496,6 +538,23 @@ export function SayimDosyaEkrani({ subeId, belgeId, dil, yerel, saatDilimi, acik
             ))}
           </ul>
         )}
+        {listeBayat ? (
+          <div className="flex flex-col gap-2 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-ink sm:flex-row sm:items-center sm:justify-between" data-dosya-liste-bayat="">
+            <p className="[overflow-wrap:anywhere]">{m.listeYenilenemedi}</p>
+            <Button
+              variant="outline"
+              size="lg"
+              className={cn(UZUN, "shrink-0")}
+              onClick={() => void isle("liste", listeyiYenile)}
+              disabled={!!bekliyor}
+              aria-busy={bekliyor === "liste"}
+              data-dosya-listeyi-yenile=""
+            >
+              {bekliyor === "liste" ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <RotateCcw size={18} aria-hidden="true" />}
+              {m.listeyiYenile}
+            </Button>
+          </div>
+        ) : null}
         <Link href={sayimYolu} className="inline-flex min-h-11 items-center self-start text-sm font-medium text-accent-ink underline underline-offset-2" data-dosya-sayim-baglantisi="">
           {m.sayimaDon}
         </Link>
