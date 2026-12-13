@@ -135,8 +135,8 @@ export const YONETIM_PENDING_TYP = "yonetim-2fa";
 /**
  * Konsol oturumunun mutlak süresi (saat): girişten bu kadar sonra yeniden giriş istenir, kullanılsa da uzamaz. Panel
  * oturumu (SESSION_DAYS) değişmez. Doğrulayıcı da belirtecin yaşına bakar (`maxTokenAge`): bu kuraldan önce verilen
- * 30 günlük konsol belirteçleri de verildikten 12 saat sonra geçmez. Çerezin ömrü (dal.ts) belirteçten uzun kalabilir;
- * süresi geçen çerezi proxy oturum-bitti yoluna gönderir, orada silinir
+ * 30 günlük konsol belirteçleri de verildikten 12 saat sonra geçmez. Çerezin ömrü de bu kadar (dal.ts ›
+ * startYonetimSession); o kuraldan önce yazılmış 30 günlük çerezi proxy oturum-bitti yoluna gönderir, orada silinir
  */
 export const YONETIM_SAAT = 12;
 

@@ -38,6 +38,7 @@ import {
   verifyYonetim,
   YONETIM_COOKIE,
   YONETIM_PENDING_COOKIE,
+  YONETIM_SAAT,
   type DeviceToken,
   type SessionPayload,
 } from "./session";
@@ -252,13 +253,16 @@ export async function requireYonetim(): Promise<CurrentUser> {
   redirect(token ? `${YONETIM_OTURUM_BITTI}?${await expiredLoginQuery(token)}` : YONETIM_GIRIS);
 }
 
-/** Konsola yeni oturum: bu tarayıcıdaki önceki konsol oturumu kapatılır; panelin çerezine dokunulmaz */
+/**
+ * Konsola yeni oturum: bu tarayıcıdaki önceki konsol oturumu kapatılır; panelin çerezine dokunulmaz. Çerez belirteçle
+ * aynı anda biter (YONETIM_SAAT): tarayıcıda 30 gün kalmaz
+ */
 export async function startYonetimSession(user: { id: number; name: string; role: Role; sessionVersion: number }) {
   const token = await signYonetim({ sub: String(user.id), name: user.name, role: user.role, sv: user.sessionVersion });
   const jar = await cookies();
   await revokeSession(await verifyYonetim(jar.get(YONETIM_COOKIE)?.value));
   jar.set(YONETIM_PENDING_COOKIE, "", { ...COOKIE_BASE, maxAge: 0 });
-  jar.set(YONETIM_COOKIE, token, { ...COOKIE_BASE, sameSite: "lax", maxAge: SESSION_DAYS * 24 * 60 * 60 });
+  jar.set(YONETIM_COOKIE, token, { ...COOKIE_BASE, sameSite: "lax", maxAge: YONETIM_SAAT * 3600 });
 }
 
 /** Konsoldan çıkış: konsol oturumu sunucuda kapatılır, yalnız konsol çerezleri silinir (panel oturumu açık kalır) */
