@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.76.0 (13 Aralık 2026)
+
+- Mağazanın açılış sayımı kâğıtta ya da el okuyucusuyla yapıldıysa sayım bir Excel ya da CSV dosyasından yüklenebilir: açılış sayımı sürerken yalnız yönetici ve müdür sayım ekranındaki "Dosyadan sayım yükle" bağlantısını görür. Yüklemeden önce hangi satırın yazılacağı ve hangisinin neden yazılamayacağı (örneğin katalogda olmayan barkod) gösterilir; sorunlu satırlar yalnız açıkça seçilirse atlanır. Satırlar dosyada yazan sayım zamanıyla kaydedilir, aynı dosya iki kez yüklense de bir kez sayılır, yüklenen dosya sayım sürerken geri alınabilir. Tuzla ve Marina'da hiçbir şey değişmedi.
+
 ## 0.75.0 (13 Aralık 2026)
 
 - Mağazanın ürünleri Excel ya da CSV dosyasıyla toplu eklenip güncellenebilir: Ürünler ekranındaki İçe aktar'dan bugünkü katalog Excel olarak indirilir, düzenlenip geri yüklenir. Yüklemeden önce hangi ürünün ekleneceği, neyin değişeceği ve hangi satırın neden uygulanamayacağı gösterilir; hatalı satırlar ayrı bir dosya olarak indirilip düzeltilebilir. Aynı dosya yeniden yüklenirse yalnız değişenler yazılır, boş hücre değeri değiştirmez. Son içe aktarma 7 gün içinde geri alınabilir. Alış maliyetini yalnız yönetici içe aktarır. Tuzla ve Marina'da hiçbir şey değişmedi.
