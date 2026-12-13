@@ -416,8 +416,8 @@ sayıma okutulmadan önce Ürün bul'da görülebilir (plan §9 s.16 yalnız kap
 kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar ve maliyeti görenler, farkın para değeri), KP-53 (mağaza belgelerinin
 bildirimi), KP-48c (dosyadan açılış sayımı), KP-47b (kamerayla okutma).
 
-**KP-21 toplu içe aktarma (13 Ara):** dal `perakende-ice-aktarma`, `perakende-urunler`'in (KP-23) üstünde (itildi, PR
-açılmadı; taban `perakende-urunler`; göç 0134 yalnız ekleme: `perakende_ice_aktarmalar` ve `perakende_ice_aktarma_urunleri`;
+**KP-21 toplu içe aktarma (13 Ara):** dal `perakende-ice-aktarma`, okanberk-dev/lafmaliyet#465 (taslak;
+taban `perakende-urunler`, #462; göç 0134 yalnız ekleme: `perakende_ice_aktarmalar` ve `perakende_ice_aktarma_urunleri`;
 sürüm 0.75.0). Mağazada Ürünler başlığında **Import** (`/panel/magaza/urunler/ice-aktar`, `katalog.yonet`; menüye ve palete
 girmez): bugünkü katalog .xlsx olarak indirilir (Panel ID sütunu, kod sütunları metin biçiminde, Instructions sayfası;
 müdürünkinde Cost yok), düzenlenip .xlsx ya da .csv olarak yüklenir (4 MB, 10.000 satır; dosya sunucuda okunur, .xlsx'in
