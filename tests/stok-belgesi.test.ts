@@ -398,6 +398,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // kapı kafe şubesinde, "Tümü"de ve şubesiz kişide belgeye inmez (tests/magaza-yetkileri-db.test.ts). Bugün'ün kendisi
     // (sayfa ve kafe kartları) okumaz: aşağıda kafenin okuyucuları arasında
     "src/app/panel/bugun/today-magaza.tsx",
+    // Mağaza yetkilerinin tarayıcı denemesi (KP-56; npm test'te değil, elle koşulur): kendi deneme şubelerinin belgelerini
+    // kendi yerel veritabanında veri katmanıyla açar ve siler (yalnız localhost)
+    "scripts/magaza-yetkileri-e2e.ts",
   ]);
   const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
