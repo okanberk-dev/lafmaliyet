@@ -43,6 +43,7 @@ import {
   SUTUNLAR,
   temizleMi,
   type HucreSonucu,
+  type IceRapor,
   type IceSorunKodu,
   type OkunanSatir,
 } from "../src/lib/perakende/ice-aktarma";
@@ -71,7 +72,7 @@ import {
   raporKitabi,
   vergiAciklamasi,
 } from "../src/lib/perakende/ice-aktarma-kitap";
-import { iceAktarmaMetinleri, iceSorunMetni } from "../src/lib/perakende/ice-aktarma-metin";
+import { alanDegeriMetni, alanEtiketi, alanKirilimiMetni, iceAktarmaMetinleri, iceSorunMetni } from "../src/lib/perakende/ice-aktarma-metin";
 import {
   ayniDeger,
   degisiklikSatirlari,
@@ -1375,6 +1376,39 @@ test("metin: her sorun kodunun iki dilde metni var; yerler aynı; İngilizcede T
   assert.equal(iceAktarmaMetinleri("de"), tr, "tanınmayan dil Türkçe");
 });
 
+test("metin: ekranın metinleri iki dilde aynı anahtarlarla; İngilizcede Türkçe harf yok; değişikliğin yazımı", () => {
+  const tr = iceAktarmaMetinleri("tr");
+  const en = iceAktarmaMetinleri("en");
+  const anahtarlar = (o: object): string[] =>
+    Object.entries(o)
+      .flatMap(([k, v]) => (v && typeof v === "object" ? anahtarlar(v).map((x) => `${k}.${x}`) : [k]))
+      .sort();
+  assert.deepEqual(anahtarlar(en), anahtarlar(tr), "aynı anahtarlar");
+  const duz = (v: unknown): string[] =>
+    typeof v === "string" ? [v] : typeof v === "function" ? [String((v as (...a: unknown[]) => unknown)("3", "4", "5"))] : v && typeof v === "object" ? Object.values(v).flatMap(duz) : [];
+  for (const x of duz({ ...en, sorun: {} })) assert.ok(!/[çğıöşüÇĞİÖŞÜ]/.test(x), `İngilizce ekran metninde Türkçe harf yok: ${x}`);
+  for (const x of duz(en.onay({ yeni: "1", guncel: "2", arsivden: "0", h: "3", sifir: "0", sicrama: "0", barkod: "0" }))) assert.ok(!/[çğıöşüÇĞİÖŞÜ]/.test(x), x);
+  // Şartnamenin örnekleri
+  assert.equal(en.baslik, "Import products");
+  assert.equal(tr.baslik, "Ürünleri içe aktar");
+  assert.equal(en.uygula("120", "3"), "Apply 120 rows (3 rows with errors are skipped)");
+  assert.equal(en.uygulanacakYok, "Nothing to change");
+  assert.equal(en.sonuc("1", "2", "3"), "1 products added, 2 updated, 3 restored");
+  assert.equal(en.dosyadaOlmayan("4"), "4 products that are not in the file stay as they are");
+  assert.equal(en.geriAlOnay("1", "2", "3"), "1 products go back to their previous values, 2 products are archived, 3 products changed since or are in use and stay as they are.");
+  assert.deepEqual(en.durum, { taslak: "Previewed", uygulandi: "Applied", geri_alindi: "Undone" });
+  // Değerin yazımı: boş, tutar şubenin para biriminde, Satışta, birim, nitelikler
+  const o = { dil: "en", currency: "KES" } as const;
+  assert.equal(alanDegeriMetni("kategoriYolu", null, o), "(empty)");
+  assert.equal(alanDegeriMetni("fiyat", 1_990_00, o).replace(/\s/g, " "), "1,990 KES");
+  assert.equal(alanDegeriMetni("aktif", false, o), "No");
+  assert.equal(alanDegeriMetni("satisBirimi", "cift", o), "Pair");
+  assert.equal(alanDegeriMetni("nitelikler", [{ name: "Colour", value: "Navy" }, { name: "Size", value: "L" }], o), "Colour: Navy, Size: L");
+  assert.equal(alanDegeriMetni("aktif", true, { dil: "tr", currency: "TRY" }), "Evet");
+  assert.equal(alanKirilimiMetni({ fiyat: 120, listeFiyati: 40, kategoriYolu: 12, ad: 0 }, "en"), "Price 120, List price 40, Category 12");
+  assert.equal(alanEtiketi("nitelikler", "tr"), "Nitelikler");
+});
+
 test("metin: sema ve kural hataMetni'nden geçer; yerler değişkenlerle ve sütun adıyla dolar", () => {
   const sema = iceSorun("sema", { satir: 2, sutun: "fiyat", metin: "Fiyat tam KES olmalı (bu para biriminde kuruş yok)" });
   assert.equal(iceSorunMetni(sema, "tr"), "Fiyat tam KES olmalı (bu para biriminde kuruş yok)");
@@ -1589,7 +1623,7 @@ test("kitap: TR şubesinde (kesirli TRY, Türkçe başlıklar) gidiş-dönüş 0
 
 test("kitap: hiçbir hücre formül değil; '=1+1' ve '=HYPERLINK' adı düz metin kalır", async () => {
   const katalog = buyukKatalog(40, 0);
-  const rapor = {
+  const rapor: IceRapor = {
     sayfa: "Products",
     sutunlar: ["sku", "ad", "fiyat"],
     basliklar: ["SKU", "Name", "Price"],
@@ -1700,7 +1734,7 @@ test("kitap: kod sütunları Metin biçiminde ve metin; tutar sayı, birim ve Sa
 test("kitap: müdürün dosyalarında alış maliyeti yok (şablon, hata dosyası, rapor)", async () => {
   const katalog = buyukKatalog(30, 0);
   const sablon = await kitapBaytlari(katalogKitabi(katalog, { ...KE_KITAP, maliyet: false }));
-  const rapor = {
+  const rapor: IceRapor = {
     sayfa: "Products",
     sutunlar: ["sku", "fiyat", "alisMaliyeti"],
     basliklar: ["SKU", "Price", "Cost"],
@@ -1756,7 +1790,7 @@ test("kitap: hata dosyası düzeltilip yüklenince yalnız düzeltilen satırlar
   assert.ok("girdi" in girdi, "girdi var");
   const hatali = new Set(p.sorunlar.filter((x) => x.seviye === "hata" && x.satir != null).map((x) => x.satir!));
   assert.deepEqual([...hatali], [3, 4]);
-  const rapor = {
+  const rapor: IceRapor = {
     sayfa: "Products",
     sutunlar: girdi.girdi.sutunlar,
     basliklar: girdi.girdi.basliklar,
@@ -1793,7 +1827,7 @@ test("kitap: hata dosyası düzeltilip yüklenince yalnız düzeltilen satırlar
 });
 
 test("kitap: rapor sayfaları (Summary, Changes, Not applied, Warnings) ve değişikliğin yazımı; XML'e girmeyen karakter atılır", async () => {
-  const rapor = {
+  const rapor: IceRapor = {
     sayfa: "Products",
     sutunlar: ["sku", "ad", "fiyat"],
     basliklar: ["SKU", "Name", "Price"],

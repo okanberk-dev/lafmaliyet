@@ -357,6 +357,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // sunucu eylemleri (yalnız katalog.yonet; kafe şubesinde kapı veri katmanında durur)
     "src/server/perakende/ice-aktarma.ts",
     "src/server/actions/magaza-ice-aktarma.ts",
+    // İçe aktarma sayfası (geçmiş ve `?aktarma=` sonucu veri katmanından; ekran bileşeni yalnız eylemleri çağırır)
+    "src/app/panel/magaza/urunler/ice-aktar/page.tsx",
     // Ürün ekranlarının ölçümü (kendi geçici veritabanında 3.500 ürün) ve tarayıcı denemesi
     "scripts/perakende-urun-olcum.ts",
     "scripts/magaza-urun-e2e.ts",

@@ -96,6 +96,8 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/magaza/urunler": { ad: "Ürünler", sinif: "hazir" },
   "/panel/magaza/urunler/yeni": { ad: "Yeni ürün", sinif: "hazir" },
   "/panel/magaza/urunler/[id]": { ad: "Ürün", sinif: "hazir" },
+  // Toplu içe aktarma (KP-21): fiyatlar şubenin para biriminde (fiyatMetni), dosyalar sunucuda yazılır
+  "/panel/magaza/urunler/ice-aktar": { ad: "İçe aktar", sinif: "hazir" },
   "/panel/magaza/urun-bul": { ad: "Ürün bul", sinif: "hazir" },
   "/panel/zayi": { ad: "Zayi & ikram", sinif: "para" },
   "/panel/tutarlilik": { ad: "Tutarlılık", sinif: "para" },

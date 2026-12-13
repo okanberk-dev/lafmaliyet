@@ -118,11 +118,7 @@ const DOSYA_TURLERI: ReadonlySet<unknown> = new Set<IceDosyaTuru>(["katalog", "h
  * İndirilen dosya: bugünkü katalog (şablon), aktarmanın hatalı satırları ya da tam raporu; .xlsx baytları base64 (yanıt
  * sınırının altında: 10.000 ürünün kataloğu ve raporu docs/PERAKENDE-KATALOG.md §10'da ölçülü). Yazım yok
  */
-export async function magazaIceAktarmaDosyasi(
-  subeId: string,
-  tur: IceDosyaTuru,
-  aktarmaId: number | null,
-): Promise<{ ok: true; deger: { ad: string; base64: string } } | IceEylemHatasi> {
+export async function magazaIceAktarmaDosyasi(subeId: string, tur: IceDosyaTuru, aktarmaId: number | null): Promise<{ ok: true; deger: { ad: string; base64: string } } | IceEylemHatasi> {
   const me = await requireCan("katalog.yonet");
   if (typeof subeId !== "string" || !DOSYA_TURLERI.has(tur)) return hata("genel", ICE_RAPOR_YOK);
   if (tur !== "katalog" && !kimlikMi(aktarmaId)) return hata("suresi_doldu", ICE_TASLAK_YOK);

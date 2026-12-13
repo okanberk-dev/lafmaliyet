@@ -190,7 +190,7 @@ test("kayıt: menüdeki, alt menüdeki, paletteki, sekmelerdeki ve kapılardaki 
 test("kayıt: sınıflar; hazır listesi yalnız mağazanın ürün ekranları; işletme geneli ekranlar sınıfından bağımsız kapalı", () => {
   // Kafenin hiçbir ekranı biçimleyiciye geçmedi (P5 temeli getirir, P8 ve P10 ekranları taşır). Mağazanın Ürünler ve Ürün bul
   // ekranları (KP-23) fiyatı baştan şubenin para biriminde yazar (paraBicimi; KES tam şilin)
-  assert.deepEqual(PARA_HAZIR, ["/panel/magaza/urunler", "/panel/magaza/urunler/yeni", "/panel/magaza/urunler/[id]", "/panel/magaza/urun-bul"]);
+  assert.deepEqual(PARA_HAZIR, ["/panel/magaza/urunler", "/panel/magaza/urunler/yeni", "/panel/magaza/urunler/[id]", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/urun-bul"]);
   const sinif = (s: string) => Object.entries(EKRAN_PARA_SINIFI).filter(([, k]) => k.sinif === s).map(([k]) => k).sort();
   assert.deepEqual(sinif("parasiz"), [
     "/panel/hatirlaticilarim",
