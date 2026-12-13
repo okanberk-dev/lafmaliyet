@@ -40,6 +40,23 @@ export const ICE_EKRAN_UYARI = 50;
 export const ICE_EKRAN_DEGISIKLIK = 50;
 export const ICE_GECMIS_SATIRI = 10;
 
+/** Dosya adının en uzun hali */
+export const ICE_DOSYA_ADI_EN_COK = 200;
+
+/**
+ * Yüklenen dosyanın saklanan adı: son "/" ya da "\\" sonrası, denetim karakterleri atılır, 200 karakterde kesilir; boşsa
+ * "dosya"
+ */
+export function iceDosyaAdi(ad: unknown): string {
+  const t = (typeof ad === "string" ? ad : "")
+    .split(/[\\/]/)
+    .pop()!
+    .replace(/[\p{Cc}\p{Cf}\p{Cs}]/gu, "")
+    .trim();
+  // Kod noktasıyla kesilir (vekil çifti ikiye bölünmez; veritabanı da karakter sayar)
+  return Array.from(t).slice(0, ICE_DOSYA_ADI_EN_COK).join("").trim() || "dosya";
+}
+
 // ---------------------------------------------------------------- Ham hücre
 
 /**

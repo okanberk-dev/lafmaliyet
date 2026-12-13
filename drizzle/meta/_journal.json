@@ -939,6 +939,13 @@
       "when": 1797093441070,
       "tag": "0133_perakende_urun_gecmisi",
       "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1797153814352,
+      "tag": "0134_perakende_ice_aktarma",
+      "breakpoints": true
     }
   ]
 }

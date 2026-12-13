@@ -367,6 +367,18 @@ export function basliklariTani(basliklar: readonly (string | null | undefined)[]
   return { sutunlar, notlar, hatalar };
 }
 
+/**
+ * Taslağın sütun adlarından ("sku", "nitelik:Colour") sütun tanımları: önizleme, yeniden önizleme ve uygulama aynı girdiyi
+ * aynı biçimde yorumlar (`basliklariTani`'nın verdiği tanımlarla aynı). Tanınmayan ad null
+ */
+export function girdiSutunlari(sutunlar: readonly string[]): (SutunTanimi | null)[] {
+  return sutunlar.map((s) => {
+    if (s.startsWith("nitelik:")) return { alan: "nitelik", sutun: s, nitelik: s.slice("nitelik:".length), tur: "metin", temizlenebilir: true };
+    const b = Object.hasOwn(SUTUN, s) ? SUTUN[s as IceAlan] : null;
+    return b ? { alan: b.anahtar, sutun: b.anahtar, tur: b.tur, temizlenebilir: b.temizlenebilir } : null;
+  });
+}
+
 /** Başlık satırının tanınan sütun sayısı (CSV ayıracını seçmek için puan) */
 export function baslikPuani(basliklar: readonly string[], currency: string | null | undefined): number {
   return basliklariTani(basliklar, { currency, maliyet: true }).sutunlar.filter(Boolean).length;
@@ -715,6 +727,21 @@ export interface DegisiklikSatiri {
   barkod: string | null;
   sku: string | null;
   alanlar: Record<string, [unknown, unknown]>;
+}
+
+/**
+ * Aktarmanın fark raporu (önizlemede kurulur, uygulamada değişmez; 30 gün saklanır): okunan sayfa, tanınan sütunlar ve dosyadaki
+ * başlıkları, dosya notları, bütün satır sorunları, hatalı satırların görünen hücreleri (yeniden yüklenebilir hata dosyası) ve
+ * bütün değişiklik satırları
+ */
+export interface IceRapor {
+  sayfa: string | null;
+  sutunlar: string[];
+  basliklar: string[];
+  dosyaNotlari: IceSorun[];
+  sorunlar: IceSorun[];
+  hataliSatirlar: [number, string[]][];
+  degisiklikler: DegisiklikSatiri[];
 }
 
 /** Önizleme: dosya hatası ya da taslağın özeti */
