@@ -2,13 +2,15 @@ import "server-only";
 
 import { and, asc, eq, gte, isNotNull, lte, or } from "drizzle-orm";
 
+import { urunBaglanir } from "@/lib/ad-esleme";
 import { createPosMappingIndex } from "@/lib/calc/pos-paste";
-import { buildSaleItemIndex, posDaySchema, posZSchema, resolvePosLine, siteSlotKey, type PosIptal } from "@/lib/asilpos/day";
+import { buildSaleItemIndex, posDaySchema, posZSchema, resolvePosLine, siteSlotKey, yabanciPosLine, type PosIptal } from "@/lib/asilpos/day";
 import { iptalWasteLines, asilposCompKind, asilposLineKind, asilposZKinds, type AsilposIkramData, type AsilposIkramLine, type AsilposZKinds } from "@/lib/asilpos/ikram";
 import { isAsilposDay } from "@/lib/asilpos/switch";
+import { ALL_BRANCHES, type BranchRow } from "@/lib/branches";
 import { countedTillIds, earliestSwitchDay, singleTill, switchDayFor, tillDayKey, type SwitchDays } from "@/lib/pos/tills";
 import { productLabel } from "@/lib/waste";
-import { currentParaBranchWhere, currentTillBranch } from "@/server/branch-scope";
+import { currentBranches, currentBranchScope, currentTillBranch, paraBranchWhere } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { loadSwitchDays } from "@/server/pos/tills";
 
@@ -16,7 +18,8 @@ import { loadSwitchDays } from "@/server/pos/tills";
  * AsilPOS'un ikramları (denetim E-38; kural src/lib/asilpos/ikram.ts, docs/ASILPOS.md › İkram). Yalnız geçiş günü
  * seçiliyken ve geçiş gününden itibaren okunur: pos_day_reports.ikram satırları panel ürününe gün sonu satırlarıyla
  * aynı sırayla bağlanır (resolvePosLine: panelin satış kalemi ve boyu, sitenin kalemi ve boyu, sonra POS adı
- * eşleştirmesi; okuma anındaki bağla: ürün sonradan bağlanınca geçmiş ikram da bulunur). Okuma anı kuralı: satır sonradan
+ * eşleştirmesi; okuma anındaki bağla: ürün sonradan bağlanınca geçmiş ikram da bulunur; para birimi ana para birimi
+ * olmayan şubenin satırı hiçbiriyle bağlanmaz, P7: src/lib/ad-esleme.ts). Okuma anı kuralı: satır sonradan
  * başka kaleme geçer ya da kalem arşivlenirse geçmiş günün ikram ve zayi tüketimi de güncel yapıyla çözülür (gün sonu
  * satışları ise yazım anında sabitlenir, pos_daily_sales). Geçiş günü boşken bu dosyadaki hiçbir okuma yapılmaz.
  */
@@ -44,14 +47,25 @@ export async function asilposSwitchDaysOf(db: Reader): Promise<SwitchDays> {
  * deneme günü okunmaz). Şube verilirse yalnız o kasanın günleri; yoksa seçili şube ("Tümü"de bütün kasalar). Satırlar ve
  * `tillDays` (şube, gün) anahtarlı: iki kasanın aynı günü ayrı sayılır
  */
-export async function loadAsilposIkram(db: Reader, switchDays: SwitchDays, range: { from?: string; to?: string } = {}, branchId?: string): Promise<AsilposIkramData> {
+export async function loadAsilposIkram(
+  db: Reader,
+  switchDays: SwitchDays,
+  range: { from?: string; to?: string } = {},
+  branchId?: string,
+  kutuk?: readonly BranchRow[],
+): Promise<AsilposIkramData> {
   const tills = countedTillIds(switchDays).filter((id) => branchId === undefined || id === branchId);
   const fromOf = (id: string) => {
     const sd = switchDayFor(switchDays, id)!;
     return range.from && range.from > sd ? range.from : sd;
   };
-  // Şube verilirse yalnız o şubenin gün sonları (tek kasanın günü); yoksa seçili şube ("Tümü"de hepsi)
-  const sube = branchId !== undefined ? undefined : await currentParaBranchWhere(s.posDayReports.branchId);
+  // Şubelerin para birimi (P7: yabancı para birimli şubenin satırı Türkiye ürünlerine bağlanmaz) ve "Tümü"nün para koşulu
+  // aynı kütükten: çağıranın verdiği (veri kümesi), yoksa isteğin kütüğü (currentBranches: istekte bir kez, şube seçiminin ve
+  // para koşulunun okumasıyla aynı; istek dışında, betikte ve testte her çağrıda bir okuma). Kasa yoksa okunmaz
+  const subeler = kutuk ?? (tills.length ? await currentBranches() : []);
+  // Şube verilirse yalnız o şubenin gün sonları (tek kasanın günü); yoksa seçili şube ("Tümü"de ana para birimindekiler)
+  const scope = branchId !== undefined ? null : await currentBranchScope();
+  const sube = scope === null ? undefined : paraBranchWhere(s.posDayReports.branchId, scope, scope === ALL_BRANCHES ? subeler : []);
   const perTill = or(...tills.map((id) => and(eq(s.posDayReports.branchId, id), gte(s.posDayReports.date, fromOf(id)))));
   const [rows, linked, mappings, saleRows] = await Promise.all([
     tills.length
@@ -74,9 +88,12 @@ export async function loadAsilposIkram(db: Reader, switchDays: SwitchDays, range
   for (const p of linked) if (p.siteMenuId && p.slot) bySite.set(siteSlotKey(p.siteMenuId, p.slot), p.id);
   const index = createPosMappingIndex(mappings);
   const lines: AsilposIkramLine[] = [];
-  const resolve = (l: { posName: string; siteMenuId: string | null; slot: "M" | "L" | null; saleItemId?: number | null }) =>
-    resolvePosLine({ ...l, isService: false }, bySite, (n) => index.get(n), bySaleItem);
+  const baglanmaz = new Set(subeler.filter((b) => !urunBaglanir(b)).map((b) => b.id));
+  type IkramSatiri = { posName: string; siteMenuId: string | null; slot: "M" | "L" | null; saleItemId?: number | null };
+  const turkiye = (l: IkramSatiri) => resolvePosLine({ ...l, isService: false }, bySite, (n) => index.get(n), bySaleItem);
+  const yabanci = () => yabanciPosLine({ isService: false });
   for (const r of rows) {
+    const resolve = baglanmaz.has(r.branchId) ? yabanci : turkiye;
     const parsed = ikramSchema.safeParse(r.ikram);
     if (parsed.success) {
       for (const l of parsed.data) {
