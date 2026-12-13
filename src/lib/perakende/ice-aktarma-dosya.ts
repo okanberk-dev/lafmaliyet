@@ -61,8 +61,9 @@ export function iceDosyaAdi(ad: unknown): string {
 
 /**
  * Dosyadan okunan hücre (JSON'a sığar; taslakta saklanır): boş; metin (kırpılmamış, yorumcu kırpar); sayı (`g`: "0000000000000"
- * gibi sıfır dolgulu biçimin genişliği); doğru/yanlış; tarih (ISO gün); hata değeri ("#N/A"); sonucu olmayan formül; çok
- * uzun metnin ilk `ICE_HUCRE_KESIK` karakteri (`u`; satır `hucre_cok_uzun` alır)
+ * gibi sıfır dolgulu biçimin genişliği); doğru/yanlış; tarih (ISO gün; dosyadan açılış sayımında `tarihSaatHam` ile saatli
+ * biçimde ISO gün ve duvar saati "2026-12-13T09:30:00"); hata değeri ("#N/A"); sonucu olmayan formül; çok uzun metnin ilk
+ * `ICE_HUCRE_KESIK` karakteri (`u`; satır `hucre_cok_uzun` alır)
  */
 export type HamHucre = null | string | { n: number; g?: number } | { b: boolean } | { d: string } | { e: string } | { fy: true } | { u: string };
 
@@ -111,6 +112,27 @@ export function hucreHam(value: CellValue | unknown, numFmt?: string | null): Ha
     if ("error" in v) return { e: jsonGuvenli(String(v.error)) };
   }
   return { e: "?" };
+}
+
+/** Hücre biçimi saati gösteriyor mu: tırnaklı metin ve köşeli ayraç atılınca saat (h) ya da saniye (s) kalıyor */
+function saatliBicim(numFmt: string): boolean {
+  return /[hs]/i.test(numFmt.replace(/\[[^\]]*]/g, "").replace(/"[^"]*"/g, ""));
+}
+
+/**
+ * Tarih hücresinin saatli ham hali (dosyadan açılış sayımı, KP-48c): exceljs tarih biçimli hücreyi (seri sayı da) duvar saati
+ * UTC alanlarında duran `Date` olarak verir. Biçim saati gösteriyorsa ya da biçim yokken saat sıfır değilse
+ * `{ d: "2026-12-13T09:30:00" }` (saniyeye yuvarlanır), yoksa yalnız gün `{ d: "2026-12-13" }`. Formülün saklı sonucu da
+ * okunur. Tarih değilse null (çağıran `hucreHam`'a düşer)
+ */
+export function tarihSaatHam(value: CellValue | unknown, numFmt?: string | null): HamHucre | null {
+  let v = value;
+  if (v && typeof v === "object" && !(v instanceof Date) && ("formula" in v || "sharedFormula" in v)) v = (v as { result?: unknown }).result;
+  if (!(v instanceof Date)) return null;
+  if (Number.isNaN(v.getTime())) return { d: "?" };
+  const t = new Date(Math.round(v.getTime() / 1000) * 1000).toISOString();
+  const saatli = numFmt ? saatliBicim(numFmt) : !t.endsWith("T00:00:00.000Z");
+  return { d: saatli ? t.slice(0, 19) : t.slice(0, 10) };
 }
 
 /** Değer exceljs'te formül mü (sayfa notu `formul_sonucu` için sayılır) */
@@ -251,9 +273,10 @@ export function sutunHarfi(i: number): string {
 /**
  * CSV metninin tablosu. Ayıraç ilk satırdaki `sep=X`'ten (satır atılır, numaraya sayılmaz), yoksa virgül, noktalı virgül ve
  * sekme arasından başlık satırını en çok tanıyan (`puan`: tanınan sütun sayısı; eşitlikte en çok hücre veren). Satır no kayıt
- * sırasıdır (başlık 1); tamamen boş kayıt atlanır, numarası sayılır. Başlıktan fazla hücre atılır, eksik hücre boştur
+ * sırasıdır (başlık 1); tamamen boş kayıt atlanır, numarası sayılır. Başlıktan fazla hücre atılır, eksik hücre boştur.
+ * `satirEnCok`: boş olmayan veri satırı sınırı (içe aktarmada 10.000; dosyadan açılış sayımı 20.000 verir)
  */
-export function csvCoz(metin: string, puan: (basliklar: string[]) => number): OkumaSonucu {
+export function csvCoz(metin: string, puan: (basliklar: string[]) => number, satirEnCok = ICE_AKTARMA_EN_COK): OkumaSonucu {
   if (!metin.trim()) return { hata: dosyaSorunu("dosya_bos", "hata") };
   let ayirac: string | null = null;
   const ilkSon = metin.search(/[\r\n]/);
@@ -283,7 +306,7 @@ export function csvCoz(metin: string, puan: (basliklar: string[]) => number): Ok
     const kayit = kayitlar[k];
     const hucreler: HamHucre[] = basliklar.map((_, c) => (c < kayit.length ? metinHucresi(kayit[c]) : null));
     if (hucreler.every((h) => h === null)) continue;
-    if (satirlar.length >= ICE_AKTARMA_EN_COK) return { hata: dosyaSorunu("cok_satir", "hata") };
+    if (satirlar.length >= satirEnCok) return { hata: dosyaSorunu("cok_satir", "hata") };
     satirlar.push([k + 1, hucreler]);
   }
   if (!satirlar.length) return { hata: dosyaSorunu("veri_yok", "hata") };

@@ -83,6 +83,17 @@ export interface SayimCihazi {
   kuyrukta: number | null;
 }
 
+/**
+ * Dosyadan açılış sayımının (KP-48c) "cihazı": `dosya:<dosyanın sha256'sının ilk 16 hanesi>`. Telefonun cihaz kimliği bu
+ * biçimi alamaz (okutma şeması); kişisi dosyayı yükleyen, adı dosyanın adı
+ */
+export const DOSYA_CIHAZ_ONEKI = "dosya:";
+
+/** Cihaz bir dosya mı: Bitir'in "geride kalan cihaz" uyarısına girmez, listede dosya adıyla görünür */
+export function dosyaCihaziMi(cihaz: string | null | undefined): boolean {
+  return typeof cihaz === "string" && cihaz.startsWith(DOSYA_CIHAZ_ONEKI) && /^[0-9a-f]{16}$/.test(cihaz.slice(DOSYA_CIHAZ_ONEKI.length));
+}
+
 /** "Son birkaç dakika": bu süre içinde gönderen cihaz hâlâ okutuyor olabilir */
 export const GERIDE_KALAN_MS = 5 * 60_000;
 
@@ -91,7 +102,8 @@ export type GeridekiNeden = "bekleyen" | "yeni";
 /**
  * Bitir'den önce uyarılacak cihazlar: bu ekranın cihazı (ve bu kişi) dışında, kuyruğunda gönderilmemiş okutma bildiren ya da son
  * birkaç dakikada gönderen cihaz. Uyarı Bitir'i engellemez (geç gelen okutma kuralı belgeyi kasaya geri döndürür); açıkça
- * onaylatır. `simdi` panelin saati (telefonun saati yanlış olabilir)
+ * onaylatır. `simdi` panelin saati (telefonun saati yanlış olabilir). Dosyadan yüklenen sayım (KP-48c) cihaz sayılmaz: dosya
+ * yüklenince biter, kuyruğu yoktur
  */
 export function geridekiCihazlar(
   cihazlar: readonly SayimCihazi[],
@@ -101,7 +113,7 @@ export function geridekiCihazlar(
   const esik = o.esikMs ?? GERIDE_KALAN_MS;
   const out: (SayimCihazi & { neden: GeridekiNeden })[] = [];
   for (const c of cihazlar) {
-    if (c.cihaz === o.cihaz && c.kisiId === o.kisiId) continue;
+    if ((c.cihaz === o.cihaz && c.kisiId === o.kisiId) || dosyaCihaziMi(c.cihaz)) continue;
     if ((c.kuyrukta ?? 0) > 0) {
       out.push({ ...c, neden: "bekleyen" });
       continue;
@@ -137,9 +149,13 @@ export function cihazAdiOf(tanitim: string | null | undefined, model?: string | 
   return null;
 }
 
-/** Cihazın listedeki adı: kasa "Kasa", telefon model adı ve kimliğinin son dört karakteri (aynı model iki telefon ayrılır) */
-export function cihazEtiketi(c: Pick<SayimCihazi, "cihaz" | "cihazAdi">, kasaAdi: string, telefonAdi: string): string {
+/**
+ * Cihazın listedeki adı: kasa "Kasa", telefon model adı ve kimliğinin son dört karakteri (aynı model iki telefon ayrılır),
+ * dosya (KP-48c) "Dosya: stok.xlsx" (`dosyaAdi` verilmezse yalnız dosyanın adı)
+ */
+export function cihazEtiketi(c: Pick<SayimCihazi, "cihaz" | "cihazAdi">, kasaAdi: string, telefonAdi: string, dosyaAdi?: (ad: string) => string): string {
   if (c.cihaz.startsWith("kasa:")) return kasaAdi;
+  if (dosyaCihaziMi(c.cihaz)) return dosyaAdi ? dosyaAdi(c.cihazAdi ?? "") : (c.cihazAdi ?? "");
   return `${c.cihazAdi || telefonAdi} · ${c.cihaz.slice(-4).toUpperCase()}`;
 }
 

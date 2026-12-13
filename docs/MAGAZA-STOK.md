@@ -114,7 +114,7 @@ dönüşte geri gidebildiği için seçilmedi. Şubenin işareti en büyük sür
 - Geri alma: geri alınan olay bu belgede olmalı, bir kez geri alınır, adet onun eksisi olmalı; geri alma geri alınmaz. Elle
   düzeltme (`adetDuzelt`) geri alma ve yeni adetli olayı birlikte yazar ya da hiçbirini.
 - Olayın anı `zaman + (varış − gönderim)`, varıştan sonraya ve **belgenin açılışından önceye** düşmez (sözleşme › Saat ve
-  sıra; dosyadan yüklenen açılış sayımı, KP-48c, bu sınıra bağlı değil: yükleme yolu alt sınırı uygulamamalı). Saati kuyruktayken düzelen cihazın eski olayı (yanlış saatle kuyruğa girdi, doğru
+  sıra; dosyadan yüklenen açılış sayımı, KP-48c, bu sınıra bağlı değil: dosya yolu alt sınır uygulamaz, olayın anı dosyadaki an, §13). Saati kuyruktayken düzelen cihazın eski olayı (yanlış saatle kuyruğa girdi, doğru
   saatle gönderildi) yoksa yıllar geriye gider, t*'ı belgeden önceye çeker ve kasa beklenen(t*)'ı o anda hesaplardı (fark sayılanın
   tamamı çıkardı). Açılışa çekilen olay işlem geçmişine düşer ("Okutmanın anı belgeden önceydi"); cihazın saati
   `istemci_zamani`'nda saklanır.
@@ -186,13 +186,17 @@ geride kalan cihaz, cihaz adı, `kuyrukta`, sürüm, fark özeti, onay düğmesi
 eşlemesi, metinlerin iki dilde eşliği, kör sayım kaynak taraması), `tests/magaza-sayim-onay-db.test.ts`
 (`MAGAZA_SAYIM_ONAY_TEST_DATABASE_URL`: Bitir'in cihaz listesi ve eski sürüm, fark listesinin süzgeçleri, araması, sayfası,
 başka şube ve kafe, kör sayım değerle, onay ve yarışı, kasanın uygulaması, saymaya devam, geri çekme, iptal, iptalden sonra
-gelen okutma) ve tarayıcı denemesi `scripts/magaza-sayim-onay-e2e.ts` (§11 › Tarayıcı denemesi).
+gelen okutma) ve tarayıcı denemesi `scripts/magaza-sayim-onay-e2e.ts` (§11 › Tarayıcı denemesi). KP-48c:
+`tests/magaza-sayim-dosya.test.ts` (veritabanısız: başlık eşleme, zaman, adet, plan, kimlik, özet, metinler, yol, sayfanın
+kapısı, sayım ekranındaki bağlantı, ekranın düzeni, kör sayım taraması), `tests/magaza-sayim-dosya-db.test.ts`
+(`MAGAZA_SAYIM_DOSYA_TEST_DATABASE_URL`: yetki ve kafe, yazma, özet, geri alma, Bitir'in cihaz listesi, ölçüm) ve tarayıcı
+denemesi `scripts/magaza-sayim-dosya-e2e.ts` (§13 › Testler).
 
 ## 8. Sıradakiler
 
-KP-48c (dosyadan açılış sayımı), KP-56 (rol tablosu: `stok.say` ve `stok.onay` orada kesinleşir; farkın para değeri), KP-53
-(mağaza belgelerinin bildirimi: "onay bekliyor"), KP-24 (şubenin stok özeti ekranı: `stokOzeti`), kasada KP-17 (iade). KP-49 (mal
-kabul ve stok çıkışı ekranları) geldi: §12.
+KP-56 (rol tablosu: `stok.say` ve `stok.onay` orada kesinleşir; farkın para değeri), KP-53 (mağaza belgelerinin bildirimi:
+"onay bekliyor"), KP-24 (şubenin stok özeti ekranı: `stokOzeti`), kasada KP-17 (iade). KP-49 (mal kabul ve stok çıkışı
+ekranları) geldi: §12. KP-48c (dosyadan açılış sayımı) geldi: §13.
 
 ## 9. Kasa uçları (KP-46b)
 
@@ -603,3 +607,130 @@ dal (KP-48b) aynı makinede, aynı yükte aynı üç denetimle düştü: bu ekra
 
 Yeniden koşmak için: `DATABASE_URL=postgres://…/<boş yerel veritabanı> npm run build`, sonra
 `NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=… E2E_PORT=… npx tsx scripts/magaza-mal-kabul-e2e.ts`.
+
+## 13. Dosyadan açılış sayımı (KP-48c)
+
+Kâğıtta ya da el okuyucusuyla yapılmış açılış sayımı bir dosyayla sayıma eklenir. Yalnız açılış sayımında (`acilis = true`),
+yalnız `stok.onay` sahibine (yönetici, müdür) ve yalnız sayım sürerken (`sayiliyor`). Göç yok: dosyanın satırları sıradan
+okutma olaylarıdır; Bitir, onay ve kasanın uygulaması değişmez (t* dosyadaki en erken an olabilir). Kafe (Tuzla, Marina) ve
+telefonun, kasanın okutma davranışı değişmez.
+
+### Adres ve ekran
+
+- Sayım ekranında yalnız bu üç koşulda "Load counts from a file" bağlantısı (Türkçede "Dosyadan sayım yükle"); sayfa istemciye
+  yalnız bir bayrak verir (`dosyadan`, kör sayım). Sayfa `/panel/magaza/sayim/[id]/dosya` (`sayimDosyaYolu`); menüye,
+  palete, Yardım'a ve asistana girmez. Kapı sayım sayfalarınınki (`magazaKapisi("stok.onay")`): personel kendi ana ekranına
+  döner, kafede ve "Tümü"de tek cümle (mağaza tablolarına inilmez). Olağan sayımda "Only an opening count can be loaded from a
+  file."; bitmiş sayımda yüklenmiş dosyalar okunur, yükleme ve geri alma yok.
+- Ekran `src/components/magaza/sayim-dosyasi.tsx` (KP-21'in düzeni), metinler `src/lib/perakende/sayim-dosya-metin.ts`
+  (Türkçe ve İngilizce eş). Sırasıyla: açıklama ve zaman kuralı; "Download template" (başlıklı, BOM'lu boş CSV, şubenin dilinde);
+  dosya seçimi (.xlsx ya da .csv, en çok 4 MB); önizleme: sayaçlar (geçerli, uyarılı, sorunlu satır, ürün, toplam adet), en
+  erken ve en geç an şubenin saatiyle, birden çok satırdaki ürünler, önceden yüklenmiş satırlar, dosyanın notları; satırlar önce
+  sorunlu, sonra uyarılı, sonra geçerli; ilk 200 satır çizilir, "Show more" 200 satır daha. Sorunlu satır varsa "Skip the M rows
+  with problems and load the rest" işaretlenmeden "Load N rows into the count" kapalı; yazılacak satır yoksa (hepsi önceden
+  yüklenmiş) düğme kapalı ve nedenini söyler. Sonuç (yazılan, önceden yüklenmiş, atlanan) görünür alana kayar, odak onda,
+  `aria-live` bölgede de okunur; "Back to the count". Hata ("The count or the file changed: preview again" gibi) görünür alana
+  kayar, odak "Preview again"e geçer. Bu sayıma yüklenmiş dosyalar listesi (ad, yükleyen, an, satır, durum: Loaded / Undone)
+  ve her yüklü dosyada onay pencereli "Undo this file". Çift tıklama tek istek gönderir; yükleme ve geri alma sürerken sayfadan
+  çıkış sorulur.
+- Hata durumları: dosyanın baytları seçilince belleğe alınır, yükleme önizlenen baytları gönderir (dosya tablo programında
+  düzeltilip diske kaydedilse de istek düşmez; düzeltilmiş dosya yeniden seçilip önizlenir); seçimle okuma arasında değişen ya
+  da okunamayan dosyada "The file changed or can't be read: choose it again." ve dosya seçme düğmesi. Geri alma isteği yolda
+  düşerse pencere kapanır, "Couldn't undo. Check the connection and try again." görünür alana kayar ve odak onda. Yazımdan
+  sonraki okuma (liste, geri almadan sonraki önizleme) düşerse başarı yerinde ve odakta kalır, genel hata kurulmaz: listede
+  "This list couldn't be refreshed…" notu ve "Refresh the list" (önizleme okunamazsa eski önizleme kalkar). Sayım başka yerden
+  kapanırsa (telefonda Bitir) yükleme "kapalı" yanıtı alır; dosya seçme düğmeleri ve atla kutusu kalkar.
+
+### Dosya biçimi
+
+Sütunlar başlıkla bulunur (büyük-küçük harf, boşluk ve noktalama ayırmaz; İngilizce ve Türkçe eş adlar): `Barcode` (`Barkod`,
+`EAN`, `GTIN`), `SKU` (`Stock code`, `Stok kodu`; barkod hücresi boşsa ya da yalnız görünmeyen karakter taşıyorsa ürün stok
+koduyla eşlenir; ikisinden biri zorunlu), `Quantity` (`Qty`, `Count`, `Adet`, `Miktar`; zorunlu), `Counted at` (`Count time`,
+`Date`, `Time`, `Sayım zamanı`, `Tarih`; zorunlu, tarih ve saat tek hücrede), `Section` (`Location`, `Bölüm`, `Raf`; isteğe
+bağlı, olayın bölümü). Tanınmayan sütun yok sayılır ve notta söylenir; zorunlu sütun eksikse dosya hatası (satır önizlemesi
+yok). .xlsx'te "Count" ya da "Sayım" adlı sayfa, yoksa görünen ilk sayfa okunur. En çok 20.000 veri satırı; boş satır atlanır.
+Okuyucu KP-21'inki (`ice-aktarma-dosya.ts`, `xlsx-oku.ts`: ayırıcı, BOM, kodlama, zip sınırları, bilimsel gösterim); KP-21'in
+davranışı değişmedi.
+
+### Zaman kuralı
+
+Ofsetli ya da `Z`'li ISO an olduğu gibi okunur. Ofsetsiz `YYYY-MM-DD HH:MM[:SS]`, `DD/MM/YYYY HH:MM[:SS]`, `DD.MM.YYYY
+HH:MM[:SS]` ve .xlsx'in tarih hücresi şubenin saat diliminde (`saatDilimiOf`; Kenya Africa/Nairobi). Gün önce yazılır (ay 12'den
+büyükse hata), saatsiz tarih hata. Gelecek an (sunucunun şimdisinden 5 dakika sonrası) hata; **alt sınır yok**: belgenin
+açılışından önceki an kırpılmaz (kâğıtta sayılıp sonra girilen sayım; sözleşme › Saat ve sıra, §4). Bir yıldan eski an uyarı
+(yazılır). Olayın `zaman`'ı ve `istemci_zamani`'ı dosyadaki an, `varis_at` yükleme anı.
+
+### Doğrulama
+
+Önizleme ve yükleme aynı saf planı kurar (`sayimDosyaPlani`, `src/lib/perakende/sayim-dosya.ts`). Satır geçerli, uyarılı ya da
+sorunlu; nedeni kodla, metni şubenin dilinde, satır başına en çok 5 neden.
+
+- Barkod sayım ekranıyla aynı normalleştirmeyle eşlenir (arşivdeki ürün de). Katalogda yoksa sorun: "Unknown barcode: not in
+  this shop's catalogue" (stok kodunda "Unknown SKU…"). Tablo programının sayıya çevirdiği kod (bilimsel gösterim) ve 80
+  karakterden uzun barkod sorun.
+- Adetle sayılmayan ürün (metre, kilo) sorun.
+- Adet tam sayı: kesirli ("2.5", "2,5"), eksi, binlik ayırıcılı ("1,200": belirsiz) ve metin sorun; `0` uyarı ve yazılmaz
+  (sayılmayan ürün onayda karara bağlanır).
+- Aynı ürün birden çok satırda olabilir (bölüm bölüm sayılmış): toplanır. Ürünün belgedeki toplamı 1.000.000'u aşarsa aşan satır
+  sorun. Başka kaynaktan (telefon, kasa, başka dosya) zaten sayılmış ürün uyarı: "Already counted in this count: N. The file
+  adds to it".
+- Yükleme belgenin ürün sayısını 12.000'in üstüne çıkarırsa dosya hatası.
+- Açılış sayımı hep tam sayım olduğundan "bölümün dışında" uyarısı (kural telefonla aynı: yazılır, onayda işaretlenir) bugün
+  çıkmaz.
+
+### Yazma
+
+Önizleme hiçbir şey yazmaz; yanıtı planın özetini taşır (sha256: belge, sürümü, dosyanın sha256'sı ve satır sonuçları).
+Yükleme aynı dosyayı yeniden gönderir; sunucu dosyayı yeniden okur, `subeKilitle` → `belgeKilitle` altında planı yeniden kurar,
+özet tutmazsa hiçbir şey yazmaz ("The count or the file changed: preview again"; telefonun araya giren okutması yalnız uyarıyı
+değiştirdiğinden özeti bozmaz, katalogdaki değişiklik bozar). Sorunlu satır varken atlama seçilmeden yazılmaz. Olaylar mevcut
+çekirdekle tek işlemde yazılır (`olaylariYazIslemde`, dosya seçeneği: alt sınır yok, 200'lük gönderim sınırı yok):
+
+- kimlik sha256(belge, dosyanın sha256'sı, satır no) → uuid: aynı dosya ikinci kez yüklenirse olaylar "yinelenen" olur, yazılan
+  0 ("This file was already loaded into this count");
+- `cihaz` `dosya:<dosyanın sha256'sının ilk 16 hanesi>`, `cihaz_adi` dosyanın adı (80 karakter), kişi yükleyen, `bolum`
+  Section sütunu;
+- cihaz satırının `kuyrukta`'sı 0: dosya Bitir'in "geride kalan cihaz" uyarısına girmez, cihaz listesinde "File: stock.xlsx"
+  ("Dosya: …") diye görünür;
+- işlem geçmişi: "Açılış sayımı dosyadan yüklendi" (belge, dosya adı, yazılan, atlanan, önceden yüklenmiş).
+
+### Geri alma
+
+"Undo this file": dosyanın (cihaz anahtarı) geri alınmamış her olayı için mevcut geri alma olayı (`adet = −asıl`,
+`geri_alinan = asıl`, belirleyici kimlik) tek işlemde; yalnız `stok.onay`, yalnız sayım sürerken. İkinci geri alma etkisiz;
+telefonların ve kasanın okutmaları değişmez; t* geri alınmamış en eski olaydan. İşlem geçmişi: "Dosyadan yüklenen açılış sayımı
+geri alındı". Geri alınan dosya yeniden yüklenebilir (olay kimliği bir sonraki kuşaktan).
+
+### Testler
+
+`tests/magaza-sayim-dosya.test.ts` (veritabanısız: başlık eşleme, zamanın her biçimi ve saat dilimi, gelecek, alt sınırın
+yokluğu, yıl uyarısı, adet, plan, kimlik ve özet, sorun ve ekran metinlerinin iki dilde eşliği, ret kodları, yol ve sayfanın
+kapısı, sayfanın bileşene verdiği alanlar, sayım ekranındaki bağlantının bayrağı, ekranın düzeni ve hata durumları, kör sayım
+taraması); `tests/magaza-sayim-dosya-db.test.ts` (`MAGAZA_SAYIM_DOSYA_TEST_DATABASE_URL`: yetki, başka şube, "Tümü" ve kafe
+şubesi (kafede mağaza sorgusu yok), önizleme yazmaz, atlama ve özet, dosyanın anıyla kırpmadan yazma, telefon yolunun hâlâ
+kırpması, gelecek an, aynı dosya ikinci kez, yalnız görünmeyen karakterli barkod hücresinin stok koduna düşmesi, geri alma ve
+yeniden yükleme, Bitir'in cihaz listesi ve t*, olağan sayımın reddi, 3.500 satırlık .xlsx ve .csv ölçümü).
+
+**Ölçüm** (yerel Postgres, 3.500 satır; ortanca / p95 ms): .xlsx önizleme 203 / 355, .csv önizleme 113 / 156, .xlsx yükleme
+809 / 1.092, .csv yükleme 828 / 862 (hedefler önizlemede 1,5 sn, yüklemede 3 sn; dizin gerekmedi). Tarayıcıda 320 px telefonda
+3.500 satırlık .xlsx dosyanın seçiminden önizlemenin çizimine 308 ms (50 ms'yi aşan iş yok), yükleme 865 ms.
+
+Tarayıcı denemesi `scripts/magaza-sayim-dosya-e2e.ts` (derlenmiş panel kendi portunda ve veritabanında; Chromium; İngilizce
+mağaza, 3.500 ürün): müdür 320 px telefonda açılış sayımını açar, bağlantıyı görür ve bir ürünü telefonla okutur; personel
+bağlantıyı görmez ve sayfayı açamaz, Tuzla tek cümle görür; şablon indirilir; 3.500 satırlık .xlsx önizlenir (sayaçlar,
+bilinmeyen barkod nedeniyle, metre ve kesirli adet, zaten sayılmış ve sıfır uyarısı, şubenin saatiyle an, 200 ve "Show more" ile
+400 satır), atla kutusu işaretlenmeden düğme kapalı, çift tıklamayla tek yükleme (3.496 olay, anı dosyadaki an ve belgenin
+açılışından önce), sonuç görünür alanda ve odakta, sayım ekranının ilerlemesi; aynı dosya yeniden "already loaded"; onay
+penceresiyle geri alma (dosyanın toplamı 0, telefonunki değişmez); 20 satırlık sorunlu dosya 320, 1280 ve 768 px'te; 768 px'te
+katalog önizlemeden sonra değişir, yükleme "preview again" der, hata görünür alanda, odak "Preview again"te, yeniden önizlenip
+yüklenir; ağ ve disk (320 px): önizlemeden sonra diskte değişen dosya önizlenen baytlarla yüklenir, yüklemeden sonra düşen liste
+isteğinde sonuç odakta kalır ve listede "Refresh the list" notu çıkar, düşen geri alma isteğinde pencere kapanır ve "Couldn't
+undo…" görünür alanda ve odakta (hiçbir şey geri alınmaz), sayım başka yerden kapanınca dosya seçme düğmeleri ve atla kutusu
+kalkar; taşma, 44 px ve İngilizce. İlk koşu (13 Ara): 64 denetimin hepsi geçti (ekran görüntüsüz ve `E2E_EKRAN` ile ayrı ayrı);
+aynı derlemeyle KP-48a (`scripts/magaza-sayim-e2e.ts`, 53 denetim) ve KP-48b (`scripts/magaza-sayim-onay-e2e.ts`, 62 denetim)
+denemeleri geçti. KP-48a'nın ilk koşusunda çevrimdışı adımın bir denetimi (kapanan sayımın dört okutmasından biri bağlantı
+kesilmeden gitti) düştü, yeniden koşuda geçti: o adım sayım ekranının kuyruğuna bağlı, bu işin değişikliği değil. İncelemenin
+düzeltmelerinden sonra (ağ ve disk adımı eklendi): 77 denetimin hepsi geçti (ekran görüntüsüz).
+
+Yeniden koşmak için: `createdb <boş yerel veritabanı>`, `DATABASE_URL=… npx tsx scripts/predeploy.ts`, `npx next build`, sonra
+`NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=… npx tsx scripts/magaza-sayim-dosya-e2e.ts` (port 3923).

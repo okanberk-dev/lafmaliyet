@@ -240,7 +240,7 @@ yardımcının `= ANA_PARA_BICIMI` varsayılanı; örnek ağaçla sınanır); or
 docs/PARA-BICIMI.md. Testler `tests/para-bicimi.test.ts`, `tests/para-bicimi-db.test.ts`.
 
 **Ekran dışı çıktılarda para birimi (P6, 9 Ara):** dal `tumu-eposta-asistan-mcp` (`para-bicimi-temel`'in ucundan, sürüm
-0.70.2 (ana dal 0.70.1'e çıktığı için 13 Ara'da artırıldı); göç yok; okanberk-dev/lafmaliyet#445). Ekranların P3 kaydının karşılığı `src/lib/cikti-para.ts`: her e-posta, Claude bağlantısının,
+0.70.3 (ana dal 0.70.1'e çıktığı için 13 Ara'da 0.70.2'ye, konsol çerezi düzeltmesi #466 0.70.2'yi aldığı için 0.70.3'e artırıldı); göç yok; okanberk-dev/lafmaliyet#445). Ekranların P3 kaydının karşılığı `src/lib/cikti-para.ts`: her e-posta, Claude bağlantısının,
 panel ve sesli asistanın aracı, işlem kartı, belge döndüren uç ve gönderen dosya `parasiz` / `para` / `hazir`; tek okuma
 noktası `yabanciKapsamKapali(çıktı, kapsam, şubeler)` (P8 ve P10 bir çıktıyı açarken kaydını `hazir` yapar). "Tümü" ve
 işletme geneli çıktılar `toplamaSubeleri` / `paraBranchWhere` ile; yabancı şubenin kapsamında tutar taşıyan çıktı kapalı
@@ -256,8 +256,8 @@ bağlantıları (`download`) kapalıyken ekranda metin çizer (`KapaliDosya`); s
 ve para kuralında; stok araçlarının kapısı yalnız yöneticinin görünümünde.
 
 **Ad eşlemesinin şube ayrımı (P7, 11 Ara):** dal `ad-esleme-sube` (okanberk-dev/lafmaliyet#451; `tumu-eposta-asistan-mcp`'nin ucundan, sürüm
-0.70.3: #445 13 Ara'da 0.70.2'ye çıktığı için artırıldı; göç yok). Dalın "Sürüm 0.69.2 ve sürüm notu" commit'i taban dal
-birleşmeden önceydi, sürüm sonraki birleştirmelerde 0.70.3 oldu (geçmiş yeniden yazılmadı). Değişmez kural: ana para biriminde (TRY) olmayan şubenin satış satırı perakende kataloğu
+0.70.4: #445 0.70.3'e çıktığı için artırıldı; göç yok). Dalın "Sürüm 0.69.2 ve sürüm notu" commit'i taban dal
+birleşmeden önceydi, sürüm sonraki birleştirmelerde 0.70.4 oldu (geçmiş yeniden yazılmadı). Değişmez kural: ana para biriminde (TRY) olmayan şubenin satış satırı perakende kataloğu
 (KP-20b) gelene dek hiçbir yoldan `products` satırına bağlanmaz. Gün sonu gelişinde kalem, site ve ad adımı yabancı şubede
 atlanır (üçü de Türkiye ürününe ve reçetesine götürür; kasanın hizmet işareti korunur, satırın kalem ve menü kimliği yine
 saklanır). Türkiye satırından öğrenilen ad hafızası ve site bağı geriye dönük uygulanırken yabancı şubenin satırları hariç
@@ -480,7 +480,7 @@ doğrudan açar (stok kodu listede başıyla aranır); yuvarlamada kaybolan indi
 okutulan kapsam dışı ürünün adedi de sayana gizli. Açık kalan (KP-56'nın tablosunda karar): bölümün dışındaki ürünün adedi,
 sayıma okutulmadan önce Ürün bul'da görülebilir (plan §9 s.16 yalnız kapsamdakini gizler). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun
 kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar ve maliyeti görenler, farkın para değeri), KP-53 (mağaza belgelerinin
-bildirimi), KP-48c (dosyadan açılış sayımı), KP-47b (kamerayla okutma).
+bildirimi), KP-47b (kamerayla okutma).
 
 **KP-21 toplu içe aktarma (13 Ara):** dal `perakende-ice-aktarma`, okanberk-dev/lafmaliyet#465 (taslak;
 taban `perakende-urunler`, #462; göç 0134 yalnız ekleme: `perakende_ice_aktarmalar` ve `perakende_ice_aktarma_urunleri`;
@@ -524,8 +524,44 @@ içe aktarma, eklenen ürün arşivlenir (evet); (5) müdür maliyetsiz içe akt
 yarıdan çok değişim uyarı mı ret mi (uyarı); (7) ilk içe aktarma işlem geçmişine yaklaşık 3.500 satır yazar (toplu işlemin
 emsaliyle evet; istenirse yalnız özet ve fiyat satırı). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun ve
 arşivin kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar,
-maliyeti görenler, içe aktaranlar), KP-53 (mağaza belgelerinin bildirimi), KP-48c (dosyadan açılış sayımı), KP-47b
-(kamerayla okutma).
+maliyeti görenler, içe aktaranlar), KP-53 (mağaza belgelerinin bildirimi), KP-47b (kamerayla okutma).
+
+**KP-48c dosyadan açılış sayımı (13 Ara):** dal `dosyadan-acilis-sayimi`, okanberk-dev/lafmaliyet#467 (taban `perakende-ice-aktarma`,
+#465; göç yok; sürüm 0.76.0). Kâğıtta ya da el okuyucusuyla yapılmış açılış sayımı .xlsx ya da .csv dosyasıyla sayıma eklenir:
+yalnız açılış sayımında, yalnız `stok.onay` (yönetici, müdür) ve yalnız sayım sürerken; sayım ekranında yalnız o zaman "Load
+counts from a file" bağlantısı (sayfa istemciye yalnız bir bayrak verir). Sayfa `/panel/magaza/sayim/[id]/dosya` (menüye,
+palete, Yardım'a ve asistana girmez; kapı sayım sayfalarınınki, personel ana ekranına döner, kafede ve "Tümü"de tek cümle):
+şablon indirme (başlıklı BOM'lu CSV, şubenin dilinde), önizleme (sayaçlar, en erken ve en geç an şubenin saatiyle, önce sorunlu
+satırlar nedenleriyle, 200'er satır ve "Show more"), sorunlu satır varsa "Skip the M rows with problems and load the rest"
+işaretlenmeden yükleme kapalı, çift tıklamada tek yükleme, sonuç görünür alanda ve `aria-live`, yüklenmiş dosyalar listesi ve
+onay pencereli "Undo this file". Kurallar: sütunlar başlıkla (Barcode/SKU, Quantity, Counted at, Section; Türkçe eş adlar), en
+çok 20.000 satır; an ofsetsizse şubenin saat diliminde, gün önce; gelecek an hata, **alt sınır yok** (belgenin açılışından
+önceki an kırpılmaz, sözleşme › Saat ve sıra), bir yıldan eski uyarı; bilinmeyen barkod yazılmaz, "Unknown barcode: not in this
+shop's catalogue" nedeniyle listelenir; metre ve kilo ürün, kesirli, eksi ve binlik ayırıcılı adet hata, sıfır uyarı ve
+yazılmaz; zaten sayılmış ürün uyarı (dosya üstüne ekler). Yükleme planı kilit altında yeniden kurar, önizlemenin özeti tutmazsa
+hiçbir şey yazmaz ("preview again"); olaylar mevcut çekirdekle tek işlemde, dosyadaki anla, belirleyici kimlikle (aynı dosya
+ikinci kez 0 yazar), cihaz `dosya:<özet>` (Bitir'in listesinde "File: …", geride kalan cihaz uyarısına girmez). Geri alma
+dosyanın olaylarını tek işlemde geri alır (telefonunkiler değişmez), dosya yeniden yüklenebilir. İşlem geçmişine "Açılış sayımı
+dosyadan yüklendi" ve "Dosyadan yüklenen açılış sayımı geri alındı". Ölçüm (3.500 satır, ortanca / p95 ms): .xlsx önizleme 203 /
+355, .csv önizleme 113 / 156, .xlsx yükleme 809 / 1.092, .csv yükleme 828 / 862 (hedefler 1,5 ve 3 sn); tarayıcıda 320 px'te
+seçimden önizlemeye 308 ms. Testler `tests/magaza-sayim-dosya.test.ts` (veritabanısız), `tests/magaza-sayim-dosya-db.test.ts`
+(10 senaryo); tarayıcı denemesi `scripts/magaza-sayim-dosya-e2e.ts` 77 denetim geçti (320, 768 ve 1280 px; ilk sürümde 64);
+KP-48a (53) ve KP-48b (62) denemeleri aynı derlemeyle geçti; docs/MAGAZA-STOK.md §13. İncelemenin beş bulgusu düzeltildi: yalnız
+görünmeyen karakter taşıyan barkod hücresi boş sayılır, ürün stok koduyla eşlenir (önceden satır "geçerli" görünüp
+yazılmıyordu); geri alma isteği yolda düşerse pencere kapanır ve "Couldn't undo…" görünür alanda; yazımdan sonraki liste ya da
+önizleme isteği düşerse başarı yerinde kalır, listede not ve "Refresh the list"; dosya seçilince belleğe alınır (önizlemeden
+sonra diskte düzeltilen dosyayı Chrome göndermiyordu); sayım başka yerden kapanınca dosya seçme düğmeleri ve atla kutusu kalkar.
+Asistanın bilgi tabanı değişmedi (eylemler ASISTAN-ISLEMLER'de tablonun dışında). Açık notlar: açılış sayımı hep tam sayım
+olduğundan "bölümün dışında" uyarısı bugün çıkmaz; kafe şubesinde eylemin reddi genel cümleyle ("genel" kodu) döner (kafe
+sayfası zaten tek cümle çizer, eyleme inilmez); 12.000 ürün sınırının dosya hatası yalnız saf testte sınanır; dosyanın tek
+satırındaki 100.000'den büyük adet telefondan elle düzeltilemez (telefonun adet kutusunun sınırı): dosya geri alınıp düzeltilmiş
+dosya yüklenir. Sahibe sorular (varsayımla ilerlendi): (1) dosyada sayım zamanı sütunu yoksa formdan tek an girilsin mi
+(varsayım: hayır, sütun zorunlu: plan "dosyadaki an"); (2) bilinmeyen barkod telefondaki gibi ürünsüz olay olarak mı yazılsın
+(varsayım: yazılmaz, nedeniyle listelenir); (3) sıfır adetli satır "sayıldı, sıfır" mı (varsayım: olay modeli sıfırı taşımaz,
+satır yazılmaz; sayılmayan ürün onaydaki "Sıfırla" kararıyla sıfırlanır); (4) yalnız açılış sayımı mı (varsayım: evet, plan
+böyle). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun ve arşivin kasaya gidişi), KP-20b (gün alımında perakende
+satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar, maliyeti görenler, içe aktaranlar, farkın para değeri),
+KP-53 (mağaza belgelerinin bildirimi), KP-47b (kamerayla okutma).
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
@@ -585,7 +621,7 @@ kaldı" kaydıdır; ayrıntılar yukarıda §1'in Kenya kayıtlarında ve `docs/
 | #441 | P3: dönüşmemiş para ekranları yabancı para birimli şubede kapalı | 0.67.2 |
 | #442 | P4: "Tümü" yalnız ana para birimini toplar; seçicide ayrı grup | 0.68.0 |
 | #443 | P5: para biçimleyicisinin temeli (`paraBicimi`, `seciliPara`, `SayfaParasi`, `useParaBicimi`) | 0.68.1 |
-| #445 | P6: ekran dışı çıktılar (özet e-postaları, asistan, MCP, dışa aktarım, muhasebe paketi) farklı para birimlerini toplamaz | 0.70.2 |
+| #445 | P6: ekran dışı çıktılar (özet e-postaları, asistan, MCP, dışa aktarım, muhasebe paketi) farklı para birimlerini toplamaz | 0.70.3 |
 
 **Durum (11 Aralık 2026):** P7 dalda (P6'nın dalı `tumu-eposta-asistan-mcp`'nin üstünde), PR bekliyor; sıradaki P8.
 
@@ -595,7 +631,7 @@ açılamaz; sihirbazda Kenya "Yakında") ve `GUN_KABUL_PARA_BIRIMLERI` (o şuben
 
 **Kalanlar, sırayla (her biri ayrı dal ve PR):**
 
-1. **P7 ad eşlemesinin şube ayrımı:** dalda yazıldı (`ad-esleme-sube`, okanberk-dev/lafmaliyet#451, 0.70.3, göç yok; §1'de
+1. **P7 ad eşlemesinin şube ayrımı:** dalda yazıldı (`ad-esleme-sube`, okanberk-dev/lafmaliyet#451, 0.70.4, göç yok; §1'de
    kaydı): yabancı şubenin satırı hiçbir ad, kalem ya da site yolundan Türkiye ürününe bağlanmaz, elle bağlama reddedilir,
    ad hafızası işletme geneli kalır. PR açılıp ana dala girince yukarıdaki tabloya eklenir. P12'nin koşulu.
 2. **P8:** Bugün, Kasa raporu (mobil ödeme ayrı satır), gün sonu e-postası, zil ve asistanın tutar metinleri şubenin para

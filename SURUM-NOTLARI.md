@@ -8,6 +8,10 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Mağaza kasasının önceki günlerin fişinden yaptığı iadeler Kasa raporunda ayrı görünür ve nakit iade beklenen nakitten düşülür: iade belgeleri, ödeme türü ve KDV dökümü, net ciro (satış − iade) ayrı satırda; satış rakamları değişmez, Satışlar'da ayın iadesi ayrı satırda yazar. Asistan gün sonunda iadeyi söyler, muhasebe paketinde iadeler ayrı sekmededir; kasanın iade bilgisi okunamazsa otomatik rapor ve gün sonu e-postası bunu açıkça yazar.
 
+## 0.76.0 (14 Aralık 2026)
+
+- Mağazanın açılış sayımı kâğıtta ya da el okuyucusuyla yapıldıysa sayım bir Excel ya da CSV dosyasından yüklenebilir: açılış sayımı sürerken yalnız yönetici ve müdür sayım ekranındaki "Dosyadan sayım yükle" bağlantısını görür. Yüklemeden önce hangi satırın yazılacağı ve hangisinin neden yazılamayacağı (örneğin katalogda olmayan barkod) gösterilir; sorunlu satırlar yalnız açıkça seçilirse atlanır. Satırlar dosyada yazan sayım zamanıyla kaydedilir, aynı dosya iki kez yüklense de bir kez sayılır, yüklenen dosya sayım sürerken geri alınabilir. Tuzla ve Marina'da hiçbir şey değişmedi.
+
 ## 0.75.0 (14 Aralık 2026)
 
 - Mağazanın ürünleri Excel ya da CSV dosyasıyla toplu eklenip güncellenebilir: Ürünler ekranındaki İçe aktar'dan bugünkü katalog Excel olarak indirilir, düzenlenip geri yüklenir. Yüklemeden önce hangi ürünün ekleneceği, neyin değişeceği ve hangi satırın neden uygulanamayacağı gösterilir; hatalı satırlar ayrı bir dosya olarak indirilip düzeltilebilir. Aynı dosya yeniden yüklenirse yalnız değişenler yazılır, boş hücre değeri değiştirmez. Son içe aktarma 7 gün içinde geri alınabilir. Alış maliyetini yalnız yönetici içe aktarır. Tuzla ve Marina'da hiçbir şey değişmedi.
@@ -28,13 +32,17 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Mağaza şubesinde stok sayımı telefonla barkod okutarak yapılır: Stok › Sayım'dan tam ya da bölüm sayımı açılır, okutulan ürün hemen listede görünür, yanlış okutma geri alınır ya da adedi elle düzeltilir. İnternet kesilse de okutmalar telefonda bekler ve bağlantı gelince gönderilir, hiçbiri kaybolmaz. Sayan kişi beklenen miktarı görmez. Tuzla ve Marina'da hiçbir şey değişmedi.
 
-## 0.70.3 (14 Aralık 2026)
+## 0.70.4 (14 Aralık 2026)
 
 - Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde o şubenin kasa satışları Türkiye'nin ürünlerine, reçetelerine ve maliyetine bağlanmayacak: kasada aynı adla satılan bir ürün (ör. "Espresso") Tuzla'nın ürünü sayılmayacak, stoktan bir şey düşmeyecek, o şubenin satırını elle bir ürüne bağlamak istendiğinde neden yapılamadığı yazacak. Tuzla, Marina ve "Tümü"de hiçbir şey değişmedi.
 
-## 0.70.2 (14 Aralık 2026)
+## 0.70.3 (14 Aralık 2026)
 
 - Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde sabah ve haftalık özet, asistan, Claude bağlantısı, dışa aktarım ve muhasebe paketi farklı para birimlerini toplamayacak; "Tümü" yalnız Türk lirasıyla çalışan şubeleri gösterecek. O şubenin özetleri ve dosyaları kendi para biriminde verilene dek kapalı olacak: asistan ve Claude "bu şube başka para birimiyle çalışıyor" diyecek, hiçbir tutar yazmayacak. O şubeye bağlı bildirim adresine sabah özeti gitmeyecek, ama adres sessizce düşmeyecek: Son gönderimler'de ve adresin satırında nedeniyle görünecek. Tuzla, Marina ve "Tümü"de hiçbir şey değişmedi.
+
+## 0.70.2 (14 Aralık 2026)
+
+- Yönetim konsolunun oturumu 12 saat sonra tarayıcıdan da silinir; konsol girişi tarayıcıda artık 30 gün durmaz. Asil yönetim panelinin kendi oturumu değişmedi.
 
 ## 0.70.1 (11 Aralık 2026)
 

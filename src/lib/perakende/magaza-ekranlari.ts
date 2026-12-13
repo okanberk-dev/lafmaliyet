@@ -24,6 +24,14 @@ export const MAGAZA_URUN_BUL_YOLU = "/panel/magaza/urun-bul";
 /** Ürünleri toplu içe aktarma (KP-21; katalog.yonet): menüye ve palete girmez, Ürünler'in başlığından açılır */
 export const MAGAZA_ICE_AKTAR_YOLU = "/panel/magaza/urunler/ice-aktar";
 
+/**
+ * Dosyadan açılış sayımı (KP-48c; stok.onay): menüye, palete, Yardım'a ve asistana girmez; açılış sayımının ekranından
+ * ("Load counts from a file") açılır
+ */
+export function sayimDosyaYolu(belgeId: number): string {
+  return `${MAGAZA_SAYIM_YOLU}/${belgeId}/dosya`;
+}
+
 /** Ürünün Ürünler'deki sayfası */
 export function urunYolu(id: number): string {
   return `${MAGAZA_URUNLER_YOLU}/${id}`;

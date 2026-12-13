@@ -362,6 +362,15 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/components/magaza/sayim-bitir.tsx",
     "src/components/magaza/sayim-eylemleri.tsx",
     "src/components/magaza/sayim-onay-paneli.tsx",
+    // Dosyadan açılış sayımı (KP-48c): olayları mevcut çekirdekle yazar ve dosyanın olaylarını geri alır (yalnız stok.onay,
+    // yalnız sayım sürerken; kafe şubesinde kapı belgeye inmez: tests/magaza-sayim-dosya-db.test.ts) ve eylemleri
+    "src/server/perakende/sayim-dosya.ts",
+    "src/server/actions/magaza-sayim-dosya.ts",
+    // Dosyadan sayım sayfası: belgenin başlığı (sayım sayfalarının kapısı; kafe şubesinde belgeye inmez) ve yüklenmiş dosyalar
+    "src/app/panel/magaza/sayim/[id]/dosya/page.tsx",
+    // Dosyadan sayımın tarayıcı denemesi (npm test'te değil): kendi şubesinin belgesini, okutmalarını ve dosyanın olaylarını
+    // kendi yerel veritabanında okur ve siler (yalnız localhost)
+    "scripts/magaza-sayim-dosya-e2e.ts",
     // Mağaza sayımının tarayıcı denemesi (npm test'te değil; elle koşulur): kendi şubesinin deneme ürünlerini, belgelerini ve
     // stok özetini kendi yerel veritabanında yazar, okur ve siler (yalnız localhost; canlıya hiç bağlanmaz)
     "scripts/magaza-sayim-e2e.ts",

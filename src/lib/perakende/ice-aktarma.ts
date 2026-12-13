@@ -587,7 +587,12 @@ export function evetHayirOku(s: string): boolean | null {
  */
 const BILIMSEL = /^\d+([.,]\d+)?E[+-]?\d+$/i;
 /** Sayı hücresindeki kodun üst sınırı (15 haneden sonra tablo programı sıfıra çevirir) */
-const SAYI_KOD_SINIRI = 1e15;
+export const SAYI_KOD_SINIRI = 1e15;
+
+/** Kod bilimsel gösterimle mi kısaltılmış (boşluklar yok sayılır); dosyadan açılış sayımı da kullanır (KP-48c) */
+export function bilimselGosterimMi(kod: string): boolean {
+  return BILIMSEL.test(kod.replace(/\s+/g, ""));
+}
 const PANEL_NO_EN_COK = 2_147_483_647;
 
 /**
@@ -631,7 +636,7 @@ export function hucreOku(alan: IceAlan | "nitelik", h: HamHucre, ctx: HucreBagla
       if ((alan === "barkod" || alan === "sku") && ctx.sayac) ctx.sayac.sayiKod++;
     } else {
       kod = metin!;
-      if (BILIMSEL.test(kod.replace(/\s+/g, ""))) return hata("bilimsel_gosterim", { deger: kod.trim() });
+      if (bilimselGosterimMi(kod)) return hata("bilimsel_gosterim", { deger: kod.trim() });
     }
     if (alan === "panelNo") {
       const t = kod.trim();
