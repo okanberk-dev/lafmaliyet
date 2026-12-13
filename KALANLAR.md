@@ -563,6 +563,39 @@ böyle). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun ve arşivin
 satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar, maliyeti görenler, içe aktaranlar, farkın para değeri),
 KP-53 (mağaza belgelerinin bildirimi), KP-47b (kamerayla okutma).
 
+**KP-56 mağaza yetkileri (13–14 Ara):** dal `magaza-yetkileri`, PR henüz açılmadı (taban `gun-iadeleri`, #460, bda3e6c1; göç
+yok; sürüm 0.79.0: 0.77.0 gün iadelerine, 0.78.0 sade Vergi bölümüne ayrıldı, birleştirmede onlardan sonra gelir). Mağazada kim
+ne görür, ne yapar: rol × ekran × eylem tablosu kodda tek kaynak (`src/lib/perakende/magaza-yetkileri.ts`; hücreler
+`can`/`canOpen`'dan türer, sahip S13'te "yalnız yönetici" derse `katalog.yonet`'ten müdür çıkar, tablo kendiliğinden değişir) ve
+belgede docs/MAGAZA-STOK.md §14 (tablo ve telefon alt menüsü kodun ürettiğiyle birebir, testle). ROLLER.md'den "geçici"
+ibaresi kalktı, katalog satırı ve yorum bloğu §14'e işaret eder; SUBE.md (şubesiz kuralı), BUGUN.md (Mağaza şubesinde),
+PERAKENDE-KATALOG.md §4 güncellendi; asistanın bilgi tabanı yeniden üretildi (ROLLER, SUBE, BUGUN). **Şubesiz kuralı**
+(mağaza ve yurt dışı şubesi): (a) personel ve müdürün şubesi böyle şubeden boşaltılamaz, açık şubelerin hepsi mağaza ya da yurt
+dışıysa yeni hesap şubesiz açılmaz; (b) şubesiz personelin seçicisi mağazayı göstermez, seçimi kabul etmez; (c) şubesi pasife
+alınan mağazanın personeli müdürün emsaliyle oturumsuz, girişte nedeni söylenir, bildirim almaz (kafe personeli bugünkü gibi
+"Tümü"ye düşer); (d) şube kurulumu şubesiz hesabı mağazaya bağlar; (e) mağaza ekranları şubesiz kişiye veri katmanına inmeden boş
+durum verir, menü, palet ve alt menü mağaza öğesi göstermez. **Bugün:** mağazada "Bugün kafede" ve Bar ekranı yok; "Bugün
+mağazada" kartı (şubenin dilinde): süren sayım, taslak mal kabul, yetkiliye onay bekleyen sayım ve tamamlanmayı bekleyen stok
+çıkışı, vardiya; yalnız sayı ve bağlantı (veri katmanının `magazaGunu`'su). Yabancı para birimli mağazada Bugün açılır, para
+kartları çizilmez, işlerde yalnız parasız ekrana gidenler kalır (ekran-para kaydında Bugün `perakende: "parasiz"`, tipi verilmeyen
+çağrıda kapalı). **Alt menü** mağazada Sayım'la başlar (TRY: müdür "…, Bugün, Onaylar", personel "…, Bugün, Kasa"; KES ikisi
+"Sayım, Ürün bul, Mal kabul, Bugün, Kontrol"; yönetici asistanla da beş hücre: son yedek düşer). Kafenin ekranları, menüsü,
+Bugün'ü ve Kullanıcılar & roller ekranı aynı. Testler: `tests/magaza-yetkileri.test.ts` (saf, her hücre ve belge tablosu),
+`tests/magaza-gunu.test.ts` (kart), `tests/ekran-para.test.ts` (Bugün'ün mağaza sınıfı), `tests/magaza-yetkileri-db.test.ts`
+(24 senaryo: beş kişi, her eylem satırı veri katmanında, sayfa kapıları ve Bugün kartı oturumla, kayıt kuralları); tarayıcı
+denemesi `scripts/magaza-yetkileri-e2e.ts` 68 denetimin hepsi geçti (320, 768 ve 1280 px; KES ve TRY mağaza, şubesiz personel,
+Tuzla aynı). Kararlar ve sapmalar: haritanın KES alt menü taslağı ("…, Kontrol, Vardiya") Bugün KES'te kapalıyken yazılmıştı;
+Bugün açılınca KES satırı "Sayım, Ürün bul, Mal kabul, Bugün, Kontrol" oldu. Vardiya satırı mağaza kartına taşındı (kafe kartı
+mağazada yok); stoğu kapalı mağazada kart da vardiya satırı da çizilmez. Onay bekleyen sayım yalnız `incelemede` olandır (kasada
+bekleyen sayılmaz). Açık notlar: şubesiz personel "Tümü"de kafenin verisini bugünkü gibi görür (kafe kuralı, KP-56'nın dışında);
+"onay bekliyor" bildirimi yok (KP-53, kart yalnız ekranda söyler). Sahibe sorular (varsayımla ilerlendi; MAGAZA-STOK.md §14):
+(1) S13: müdür kendi mağazasının ürününü, satış ve liste fiyatını yönetsin mi, yalnız önersin mi (varsayım: yönetir; maliyetsiz
+içe aktarır); (2) S16: kör sayımda kapsam dışındaki ürünün son bilinen adedi personele açık mı (varsayım: açık; kasiyerin satış
+ekranı kasanın işi); (3) pasif mağazanın personeli oturumsuz kalsın mı (varsayım: evet, müdürün emsali); (4) "böyle şubeye bağlı
+yeni hesap şubesiz açılamaz" kuralının okuması: açık şubelerin hepsi mağaza ya da yurt dışıyken ret, kafe açıkken şubesiz
+personel bugünkü gibi (varsayım: doğru); (5) farkın ve stoğun para değeri yalnız yöneticide, ekranı KP-24'te. Sıradaki: KP-22
+(menü ucunda perakende kalemi), KP-20b, KP-53 (mağaza belgelerinin bildirimi), KP-24 (stok özeti ve para değeri), KP-47b.
+
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
 kasadan çıkan olarak girme ("Teslim ekle", Kime: Başka, bahşiş), kart slibi o kadar fazla ve nakit o kadar eksikse (ya da
