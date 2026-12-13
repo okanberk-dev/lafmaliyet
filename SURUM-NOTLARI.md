@@ -28,13 +28,17 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Mağaza şubesinde stok sayımı telefonla barkod okutarak yapılır: Stok › Sayım'dan tam ya da bölüm sayımı açılır, okutulan ürün hemen listede görünür, yanlış okutma geri alınır ya da adedi elle düzeltilir. İnternet kesilse de okutmalar telefonda bekler ve bağlantı gelince gönderilir, hiçbiri kaybolmaz. Sayan kişi beklenen miktarı görmez. Tuzla ve Marina'da hiçbir şey değişmedi.
 
-## 0.70.3 (14 Aralık 2026)
+## 0.70.4 (14 Aralık 2026)
 
 - Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde o şubenin kasa satışları Türkiye'nin ürünlerine, reçetelerine ve maliyetine bağlanmayacak: kasada aynı adla satılan bir ürün (ör. "Espresso") Tuzla'nın ürünü sayılmayacak, stoktan bir şey düşmeyecek, o şubenin satırını elle bir ürüne bağlamak istendiğinde neden yapılamadığı yazacak. Tuzla, Marina ve "Tümü"de hiçbir şey değişmedi.
 
-## 0.70.2 (14 Aralık 2026)
+## 0.70.3 (14 Aralık 2026)
 
 - Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde sabah ve haftalık özet, asistan, Claude bağlantısı, dışa aktarım ve muhasebe paketi farklı para birimlerini toplamayacak; "Tümü" yalnız Türk lirasıyla çalışan şubeleri gösterecek. O şubenin özetleri ve dosyaları kendi para biriminde verilene dek kapalı olacak: asistan ve Claude "bu şube başka para birimiyle çalışıyor" diyecek, hiçbir tutar yazmayacak. O şubeye bağlı bildirim adresine sabah özeti gitmeyecek, ama adres sessizce düşmeyecek: Son gönderimler'de ve adresin satırında nedeniyle görünecek. Tuzla, Marina ve "Tümü"de hiçbir şey değişmedi.
+
+## 0.70.2 (14 Aralık 2026)
+
+- Yönetim konsolunun oturumu 12 saat sonra tarayıcıdan da silinir; konsol girişi tarayıcıda artık 30 gün durmaz. Asil yönetim panelinin kendi oturumu değişmedi.
 
 ## 0.70.1 (11 Aralık 2026)
 
