@@ -170,7 +170,7 @@ export function OkutanCihazlar({ veri, kisiId, dil, geriKalanNotu }: { veri: Cih
   const om = onayMetinleri(dil);
   const yerel = dil === "en" ? "en-GB" : "tr-TR";
   const geride = geridekiCihazlar(veri.cihazlar, { cihaz: veri.buCihaz, kisiId, simdi: veri.simdi });
-  const etiket = (c: Pick<SayimCihazi, "cihaz" | "cihazAdi">) => cihazEtiketi(c, om.kasa, om.telefon);
+  const etiket = (c: Pick<SayimCihazi, "cihaz" | "cihazAdi">) => cihazEtiketi(c, om.kasa, om.telefon, om.dosya);
   return (
     <>
         {geride.length ? (

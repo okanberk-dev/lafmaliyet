@@ -32,6 +32,8 @@ export interface OnayMetinleri {
   bu: string;
   kasa: string;
   telefon: string;
+  /** Dosyadan yüklenen sayımın cihaz satırı (KP-48c) */
+  dosya: (ad: string) => string;
   hala: (kisi: string, cihaz: string) => string;
   /** Kişi adı bilinmeyen cihaz (kasada adı gönderilmemiş okutma) */
   halaCihaz: (cihaz: string) => string;
@@ -137,6 +139,7 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
     bu: "bu cihaz",
     kasa: "Kasa",
     telefon: "Telefon",
+    dosya: (ad) => `Dosya: ${ad}`,
     hala: (kisi, cihaz) => `${kisi} (${cihaz}) hâlâ okutuyor olabilir`,
     halaCihaz: (cihaz) => `${cihaz} hâlâ okutuyor olabilir`,
     halaNeden: { bekleyen: "telefonunda gönderilmemiş okutma var", yeni: "son birkaç dakikada okuttu" },
@@ -306,6 +309,7 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
     bu: "this device",
     kasa: "Till",
     telefon: "Phone",
+    dosya: (ad) => `File: ${ad}`,
     hala: (kisi, cihaz) => `${kisi} (${cihaz}) may still be scanning`,
     halaCihaz: (cihaz) => `${cihaz} may still be scanning`,
     halaNeden: { bekleyen: "their phone has scans that haven't been sent", yeni: "they scanned in the last few minutes" },
