@@ -11,6 +11,9 @@
 // metin      sorun metinlerinin TR/EN eşliği; İngilizcede Türkçe harf yok; kabul ölçütünün cümlesi
 // bitir      dosya cihazı "geride kalan cihaz" uyarısına girmez, listede "File: stock.xlsx"
 // kör        yanıt türlerinde ve veri katmanının yanıtlarında beklenen, fark, stok, maliyet, fiyat yok
+// ekran      ekran metinlerinin TR/EN eşliği ve eylemin her ret kodunun cümlesi; sekme başlığı; yol (menüye, palete, Yardım'a
+//            girmez); sayfanın kapısı (stok.onay, yalnız açılış sayımı); sayım ekranının bağlantısı (tek bayrak, yalnız sayım
+//            sürerken); ekranın düzeni (ilk 200 satır, atla kutusu, çift tıklama, aria-live, hata görünür alana kayar)
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -52,7 +55,12 @@ import {
   type SayimDosyaSorunKodu,
   type SayimPlanBaglami,
 } from "../src/lib/perakende/sayim-dosya";
-import { sayimDosyaMetinleri, sayimDosyaSorunMetni, sayimSutunAdi } from "../src/lib/perakende/sayim-dosya-metin";
+import { MAGAZA_PALETI, NAV_FOOTER, NAV_GROUPS, NAV_TREE } from "../src/components/panel/nav";
+import { ekranParaKaydi } from "../src/lib/ekran-para";
+import { magazaEkraniMi, sayimDosyaYolu } from "../src/lib/perakende/magaza-ekranlari";
+import { SAYIM_DOSYA_HATA_KODLARI } from "../src/lib/perakende/sayim-dosya";
+import { sayimDosyaMetinleri, sayimDosyaSayfaBasligi, sayimDosyaSorunMetni, sayimSutunAdi } from "../src/lib/perakende/sayim-dosya-metin";
+import { canOpen } from "../src/lib/roles";
 import { cihazEtiketi, geridekiCihazlar, type SayimCihazi } from "../src/lib/perakende/sayim-onay";
 import { onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
 import { KOR_SAYIM_YASAK_ANAHTARLAR } from "../src/lib/perakende/sayim-ucu";
@@ -769,4 +777,132 @@ test("saf katman: sunucuya, veritabanına ve Next'e bağlı değil; eylemler req
   }
   assert.match(eylem, /ICE_DOSYA_EN_COK/, "4 MB sınırı eylemde");
   assert.match(eylem, /form\.get\("dosya"\)/, 'FormData "dosya" alanı');
+});
+
+// ---------------------------------------------------------------- Ekran
+
+/** Metin ağacının yaprakları: işlevler örnek değerlerle çağrılır ("7", "12:30" gibi) */
+function yapraklar(o: unknown, yol = ""): Map<string, string> {
+  const out = new Map<string, string>();
+  if (typeof o === "string") out.set(yol, o);
+  else if (typeof o === "function") out.set(`${yol}(${o.length})`, (o as (...a: string[]) => string)(...Array.from({ length: o.length }, (_, i) => `#${i}`)));
+  else if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) for (const [a, b] of yapraklar(v, yol ? `${yol}.${k}` : k)) out.set(a, b);
+  return out;
+}
+
+test("ekran metni: TR ve EN aynı anahtarlar ve aynı değişkenler; İngilizcede Türkçe harf yok; boş metin yok", () => {
+  const tr = yapraklar(sayimDosyaMetinleri("tr").ekran);
+  const en = yapraklar(sayimDosyaMetinleri("en").ekran);
+  assert.ok(tr.size > 60, `ekran metinleri bulundu (${tr.size})`);
+  assert.deepEqual([...en.keys()].sort(), [...tr.keys()].sort(), "anahtarlar ve işlevlerin değişken sayısı eş");
+  for (const [k, v] of en) {
+    assert.doesNotMatch(v, /[çğıöşüÇĞİÖŞÜâîû]/, `${k}: İngilizcede Türkçe harf`);
+    assert.ok(v.trim() && tr.get(k)!.trim(), `${k}: boş metin yok`);
+    // İşlevin her değişkeni metne girer (sayı ya da ad kaybolmaz)
+    for (const d of v.match(/#\d/g) ?? []) assert.ok(tr.get(k)!.includes(d), `${k}: TR'de ${d} yok`);
+    for (const d of tr.get(k)!.match(/#\d/g) ?? []) assert.ok(v.includes(d), `${k}: EN'de ${d} yok`);
+  }
+});
+
+test("ekran metni: eylemin her ret kodunun cümlesi iki dilde; kabul ölçütünün cümleleri; eylem yalnız bu kodları döner", () => {
+  for (const dil of ["tr", "en"] as const) {
+    assert.deepEqual(Object.keys(sayimDosyaMetinleri(dil).ekran.hata).sort(), [...SAYIM_DOSYA_HATA_KODLARI].sort(), `${dil}: her kodun cümlesi`);
+  }
+  const en = sayimDosyaMetinleri("en").ekran;
+  assert.equal(en.hata.degisti, "The count or the file changed: preview again", "özet tutmazsa");
+  assert.equal(en.baglanti, "Load counts from a file", "sayım ekranının bağlantısı");
+  assert.equal(en.sablonIndir, "Download template");
+  assert.equal(en.yukle("3,499"), "Load 3,499 rows into the count");
+  assert.equal(en.atla("12"), "Skip the 12 rows with problems and load the rest");
+  assert.equal(en.sayimaDon, "Back to the count");
+  assert.equal(en.geriAl, "Undo this file");
+  assert.equal(en.dahaFazla("3,300").startsWith("Show more"), true, "Show more");
+  // Eylemin eşlemesi yalnız bu kodlara düşer
+  const eylem = read("src/server/actions/magaza-sayim-dosya.ts");
+  const kodlar = [...eylem.matchAll(/\[[A-Z_]+, "(\w+)"\]/g)].map((x) => x[1]);
+  assert.ok(kodlar.length >= 10, `eşleme bulundu (${kodlar.length})`);
+  for (const k of kodlar) assert.ok((SAYIM_DOSYA_HATA_KODLARI as readonly string[]).includes(k), `${k}: ekranın cümlesi var`);
+  assert.match(eylem, /type SayimDosyaHataKodu,?\s/, "eylemin kod türü saf katmandan");
+  // Sekme başlığı şubenin dilinde
+  assert.equal(sayimDosyaSayfaBasligi({ locale: "en" }), "Load counts from a file");
+  assert.equal(sayimDosyaSayfaBasligi({ locale: "tr" }), "Dosyadan sayım yükle");
+  assert.equal(sayimDosyaSayfaBasligi(null), "Dosyadan sayım yükle", "şube yoksa Türkçe");
+  // Şablonun adı şubenin dilinde, CSV
+  assert.equal(en.sablonAdi, "count-template.csv");
+  assert.match(sayimDosyaMetinleri("tr").ekran.sablonAdi, /^[a-z-]+\.csv$/);
+});
+
+test("yol: sayımın altında; menüye, alt menüye, palete ve Yardım'a girmez; parasız ekran; personel sayfada döner", () => {
+  assert.equal(sayimDosyaYolu(7), "/panel/magaza/sayim/7/dosya");
+  assert.equal(magazaEkraniMi(sayimDosyaYolu(7)), true, "mağaza ekranı (kafede menüde değil)");
+  const hedefler = [
+    ...NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href)),
+    ...NAV_FOOTER.map((i) => i.href),
+    ...NAV_TREE.flatMap((n) => [n.href, ...(n.children ?? []).map((c) => c.href)]),
+    ...MAGAZA_PALETI.map((i) => i.href),
+  ].filter((h): h is string => !!h);
+  assert.deepEqual(hedefler.filter((h) => h.endsWith("/dosya")), [], "menüde, ağaçta ve palette yok");
+  assert.doesNotMatch(read("src/components/panel/nav.ts"), /sayimDosyaYolu|\/dosya"/, "nav.ts dosyadan sayımı anmaz");
+  assert.equal(ekranParaKaydi(sayimDosyaYolu(7))?.sinif, "parasiz", "kör sayım: tutar yok, KES şubesinde açık");
+  // Proxy mağaza yollarını personele açar (MAGAZA_PATHS); sayfa `stok.onay` ister (personel kendi ana ekranına döner)
+  assert.equal(canOpen("staff", sayimDosyaYolu(7)), true, "proxy personeli sokar");
+  const sayfa = read("src/app/panel/magaza/sayim/[id]/dosya/page.tsx");
+  assert.match(sayfa, /magazaKapisi\("stok\.onay"\)/, "sayfanın kapısı stok.onay");
+  assert.match(read("src/app/panel/magaza/sayim/kapi.tsx"), /requireCan\(yetenek\)/, "kapı requireCan ile");
+});
+
+test("sayfa: yalnız açılış sayımı, yükleme yalnız sayım sürerken; sekme başlığı şubenin dilinde; ekrana kör sayım verisi gitmez", () => {
+  const sayfa = read("src/app/panel/magaza/sayim/[id]/dosya/page.tsx");
+  assert.doesNotMatch(sayfa, /export const metadata/, "sabit Türkçe başlık yok");
+  assert.match(sayfa, /export async function generateMetadata[\s\S]*sayimDosyaSayfaBasligi\(/, "başlık şubenin dilinde");
+  assert.match(sayfa, /export const maxDuration = 60;/, "eylemlerin süre sınırı (KP-21)");
+  assert.match(sayfa, /if \(!belge\.acilis\)[\s\S]*m\.acilisDegil/, "açılış sayımı değilse ekran yok");
+  assert.match(sayfa, /acik=\{belge\.durum === "sayiliyor"\}/, "yükleme yalnız sayım sürerken");
+  assert.match(sayfa, /<Suspense/, "Suspense içinde (cacheComponents)");
+  const ekrana = sayfa.slice(sayfa.indexOf("<SayimDosyaEkrani"), sayfa.indexOf("/>", sayfa.indexOf("<SayimDosyaEkrani")));
+  assert.ok(ekrana.length > 50, "ekrana giden bulundu");
+  for (const k of KOR_SAYIM_YASAK_ANAHTARLAR) assert.doesNotMatch(ekrana, new RegExp(`\\b${k}\\b`), `ekrana giden ${k}`);
+  assert.deepEqual(
+    [...ekrana.matchAll(/(\w+)=\{/g)].map((x) => x[1]),
+    ["subeId", "belgeId", "dil", "yerel", "saatDilimi", "acik", "dosyalar"],
+    "ekrana yalnız şube, belge, dil, saat dilimi, durum ve dosya listesi",
+  );
+});
+
+test("sayım ekranı: bağlantı yalnız açılış sayımında, yetkiliye ve sayım sürerken; sayfa tek bayrak verir", () => {
+  const sayfa = read("src/app/panel/magaza/sayim/[id]/page.tsx");
+  const ekrana = sayfa.slice(sayfa.indexOf("<SayimEkrani"), sayfa.indexOf("/>", sayfa.indexOf("<SayimEkrani")));
+  assert.match(ekrana, /dosyadan=\{belge\.acilis && belge\.durum === "sayiliyor" && beklenenGorur\(k\.me\.role\)\}/, "tek bayrak: açılış, sürüyor, stok.onay");
+  const ekran = read("src/components/magaza/sayim-ekrani.tsx");
+  assert.match(ekran, /dosyadan = false,/, "varsayılan kapalı (mal kabul, stok çıkışı, personel)");
+  const baglanti = ekran.slice(ekran.indexOf("{dosyadan &&"), ekran.indexOf("data-sayim-dosya-baglantisi") + 40);
+  assert.match(baglanti, /^\{dosyadan && belge\.durum === "sayiliyor" \? \(/, "sayım bitince bağlantı kalkar");
+  assert.match(baglanti, /href=\{sayimDosyaYolu\(ilkBelge\.id\)\}/, "yol sabitten");
+  assert.match(baglanti, /min-h-11/, "dokunma hedefi 44 px");
+  // Bağlantı Bitir'in bölümünde: o bölüm yalnız sayımda (fişte değil) ve okutmaya açıkken çizilir
+  const bolum = ekran.slice(ekran.indexOf("{!fis && acik && ilkBelge.surum != null ? ("), ekran.indexOf("data-sayim-dosya-baglantisi"));
+  assert.ok(bolum.length > 0 && bolum.length < 1_500, "bağlantı Bitir'in bölümünde");
+});
+
+test("ekran: önizlemede ilk 200 satır ve 'Show more'; atla kutusu işaretlenmeden yükleme kapalı; çift tıklama; canlı bölge; hata görünür alana", () => {
+  // Bileşen sunucu eylemlerini içe aktarır (server-only): kaynaktan okunur
+  const k = read("src/components/magaza/sayim-dosyasi.tsx");
+  assert.match(k, /export const SAYIM_DOSYA_SAYFA = 200;/, "telefonda ilk 200 satır");
+  assert.ok(k.startsWith('"use client";'), "istemci bileşeni");
+  assert.match(k, /onizleme\.satirlar\.slice\(0, gosterilen\)/, "çizilen satırlar dilimli");
+  assert.match(k, /setGosterilen\(\(n\) => n \+ SAYIM_DOSYA_SAYFA\)/, "Show more 200'er");
+  assert.match(k, /const yuklenebilir = !!s && s\.yazilacak > 0 && \(s\.hata === 0 \|\| atla\) && acik;/, "hata varken atla seçilmeden kapalı");
+  assert.match(k, /if \(atla\) fd\.set\("atla", "1"\)/, "atla eyleme açıkça gider");
+  assert.match(k, /fd\.set\("ozet", o\.ozet\)/, "önizlemenin özeti yeniden gönderilir");
+  assert.match(k, /if \(mesgul\.current\) return;\s*mesgul\.current = true;/, "çift tıklamaya karşı");
+  assert.match(k, /aria-live="polite"/, "sonuç canlı bölgede");
+  assert.match(k, /scrollIntoView\(\{ block: "center" \}\)/, "hata ve sonuç görünür alana");
+  assert.match(k, /data-dosya-yeniden-onizle/, "özet tutmazsa Preview again");
+  assert.match(k, /<Dialog[\s\S]*data-dosya-geri-onay/, "geri alma onay penceresiyle");
+  assert.match(k, /ICE_DOSYA_EN_COK/, "4 MB sınırı istemcide de");
+  for (const ad of ["magazaSayimDosyasiOnizle", "magazaSayimDosyasiYukle", "magazaSayimDosyalari", "magazaSayimDosyasiniGeriAl"]) assert.match(k, new RegExp(`await ${ad}\\(`), `${ad} çağrılır`);
+  for (const f of ["src/components/magaza/sayim-dosyasi.tsx", "src/app/panel/magaza/sayim/[id]/dosya/page.tsx"]) {
+    assert.doesNotMatch(read(f), /excel/i, `${f}: yasak sözcük`);
+    for (const a of KOR_SAYIM_YASAK_ANAHTARLAR) assert.doesNotMatch(read(f), new RegExp(`\\b${a}\\??:`), `${f}: ${a} anahtarı`);
+  }
 });
