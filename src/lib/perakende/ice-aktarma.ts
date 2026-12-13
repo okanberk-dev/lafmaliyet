@@ -273,6 +273,7 @@ export function baslikAlani(anahtar: string): IceAlan | null {
 /** Şubenin para işaretleri (büyük harf, uzundan kısaya): tutardan atılır; para sütununun ayracında kabul edilir */
 export function paraIsaretleri(currency: string | null | undefined): readonly string[] {
   if (currency === "KES") return ["KSHS", "KSH", "KES", "SHS", "SH"];
+  // para-ağacı: Türk lirası şubesinin dosyasındaki tutardan atılan işaretler; okur, hiçbir tutarı biçimlemez
   if (currency === "TRY") return ["TRY", "TL", "₺"];
   return currency ? [currency.toUpperCase()] : [];
 }

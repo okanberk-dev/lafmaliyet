@@ -291,7 +291,8 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
   // Yeni istisna bilerek eklenir: listeyi güncelleyin ve gerekçesini yazın
   assert.deepEqual(
     istisnalar.map((x) => x.split(":")[0]),
-    ["src/app/panel/kasa/cash-settings.tsx", "src/app/panel/yardim/page.tsx", "src/server/actions/branches.ts"],
+    // İçe aktarma (KP-21): Türk lirası şubesinin dosyasındaki tutardan atılan "TL" ve "₺" işaretleri (okur, biçimlemez)
+    ["src/app/panel/kasa/cash-settings.tsx", "src/app/panel/yardim/page.tsx", "src/lib/perakende/ice-aktarma.ts", "src/server/actions/branches.ts"],
     istisnalar.join("\n"),
   );
   for (const x of istisnalar) assert.match(x, /para-ağacı:\s*.{12,}/);
