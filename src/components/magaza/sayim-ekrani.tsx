@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertTriangle, CloudOff, Loader2, RotateCcw, Send, Undo2 } from "lucide-react";
+import { AlertTriangle, CloudOff, FileSpreadsheet, Loader2, RotateCcw, Send, Undo2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
@@ -11,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import type { Okutma } from "@/lib/barkod/okutma";
 import { fisMetinleri, kuyrukRedMetni } from "@/lib/perakende/mal-kabul-metin";
+import { sayimDosyaYolu } from "@/lib/perakende/magaza-ekranlari";
+import { sayimDosyaMetinleri } from "@/lib/perakende/sayim-dosya-metin";
 import { cihazAdiOf } from "@/lib/perakende/sayim-onay";
 import { redMetni, sayimMetinleri, type SayimMetinleri } from "@/lib/perakende/sayim-metin";
 import {
@@ -128,6 +131,7 @@ export function SayimEkrani({
   kapsamUrun: ilkKapsam,
   tur = "sayim",
   tamamlayabilir = false,
+  dosyadan = false,
 }: {
   sube: string;
   kisiId: number;
@@ -141,6 +145,11 @@ export function SayimEkrani({
   tur?: "sayim" | "mal_kabul" | "cikis";
   /** Fişte Tamamla'yı görür mü (mal kabulde `stok.say`, çıkışta `stok.onay`; sunucu da denetler) */
   tamamlayabilir?: boolean;
+  /**
+   * "Load counts from a file" bağlantısı (KP-48c): yalnız açılış sayımında ve `stok.onay` sahibinde; sayfa tek bir bayrak
+   * verir (kör sayım), bağlantı yalnız sayım sürerken görünür. Sayfa ve eylemleri ayrıca denetler
+   */
+  dosyadan?: boolean;
 }) {
   const fis = tur !== "sayim" ? tur : null;
   const m: SayimMetinleri = useMemo(() => (fis ? { ...sayimMetinleri(dil), ...fisMetinleri(dil).tur[fis].okutma } : sayimMetinleri(dil)), [dil, fis]);
@@ -638,6 +647,16 @@ export function SayimEkrani({
             onBitti={() => setBelge((b) => ({ ...b, durum: "kasada", okutmayaAcik: false }))}
           />
           {yetkili ? <SayimEylemleri belgeId={ilkBelge.id} surum={ilkBelge.surum} durum={belge.durum} dil={dil} /> : null}
+          {dosyadan && belge.durum === "sayiliyor" ? (
+            <Link
+              href={sayimDosyaYolu(ilkBelge.id)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-ink ring-1 ring-inset ring-line-strong hover:bg-sunken"
+              data-sayim-dosya-baglantisi=""
+            >
+              <FileSpreadsheet size={18} aria-hidden="true" />
+              {sayimDosyaMetinleri(dil).ekran.baglanti}
+            </Link>
+          ) : null}
         </section>
       ) : null}
 

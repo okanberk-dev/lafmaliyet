@@ -360,7 +360,7 @@ test("tarayıcı denemeleri belgeyi silmeden önce belgeye bağlı her tabloyu s
     .filter((t): t is string => !!t)
     .sort();
   assert.deepEqual(bagli, ["magaza_stok_belge_satirlari", "magaza_stok_cihazlari", "magaza_stok_okutmalari"]);
-  for (const f of ["scripts/magaza-sayim-e2e.ts", "scripts/magaza-sayim-onay-e2e.ts"]) {
+  for (const f of ["scripts/magaza-sayim-e2e.ts", "scripts/magaza-sayim-onay-e2e.ts", "scripts/magaza-sayim-dosya-e2e.ts"]) {
     const k = readFileSync(join(process.cwd(), f), "utf8");
     const belge = k.indexOf("DELETE FROM magaza_stok_belgeleri");
     assert.ok(belge > 0, f);

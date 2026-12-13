@@ -208,6 +208,7 @@ test("kayıt: sınıflar; hazır listesi yalnız mağazanın ürün ekranları; 
     "/panel/magaza/mal-kabul/yeni",
     "/panel/magaza/sayim",
     "/panel/magaza/sayim/[id]",
+    "/panel/magaza/sayim/[id]/dosya",
     "/panel/magaza/sayim/yeni",
     "/panel/magaza/stok-cikisi",
     "/panel/magaza/stok-cikisi/[id]",

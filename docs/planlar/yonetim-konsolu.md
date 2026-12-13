@@ -236,7 +236,7 @@ En çok kazandıracak sihirbazlar ve çağıracakları bugünkü eylemler:
 ## Güvenlik (0.70.0)
 
 - **Oturum 12 saat:** konsol belirteci düzenlendiği andan 12 saat sonra geçmez (`YONETIM_SAAT`; eski 30 günlük belirteç
-  de). Panelin oturumu değişmedi.
+  de). Çerez de aynı anda biter (0.70.2; önce 30 gün kalıyordu). Panelin oturumu değişmedi.
 - **Proxy kapısı:** `/yonetim` altındaki sayfa isteği (GET, HEAD; eylem değil) çerezsizse girişe, çerez geçersizse
   çerezi silen `/yonetim/oturum-bitti`'ye gider (`konsolOturumYolu`); giriş ve oturum-bitti dışarıda. Konsolun her
   yanıtı `Cache-Control: private, no-store`. Sayfa ve eylemler yine `requireYonetim` ister (proxy yalnız ilk kapı).
