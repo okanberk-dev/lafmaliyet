@@ -14,7 +14,7 @@
 // saflık     Saf dosyalar sunucuya ve veritabanına bağlı değil, tablo adını anmaz.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { deflateRawSync } from "node:zlib";
@@ -31,6 +31,7 @@ import {
   dosyaTutariOku,
   evetHayirOku,
   girdiKur,
+  girdiSutunlari,
   hucreOku,
   ICE_ALANLARI,
   ICE_SORUNLARI,
@@ -49,6 +50,8 @@ import {
   hucreHam,
   hucreMetni,
   ICE_AKTARMA_EN_COK,
+  ICE_DOSYA_ADI_EN_COK,
+  iceDosyaAdi,
   ICE_GIRDI_EN_COK,
   metinCoz,
   sutunHarfi,
@@ -1402,4 +1405,65 @@ test("saflık: içe aktarmanın saf dosyaları sunucuya, veritabanına ve tablo 
   assert.ok(/^import type .* from "exceljs";$/m.test(read("src/lib/perakende/ice-aktarma-dosya.ts")), "dosya katmanı exceljs'i yalnız tip olarak alır");
   assert.equal(rakamAnahtari("000"), "0");
   assert.equal(rakamAnahtari("A01"), null);
+});
+
+// ---------------------------------------------------------------- Taslak yardımcıları
+
+test("dosya adı: yol, denetim karakteri ve uzunluk temizlenir; boşsa \"dosya\"", () => {
+  assert.equal(iceDosyaAdi("C:\\Users\\x\\urunler.xlsx"), "urunler.xlsx");
+  assert.equal(iceDosyaAdi("../../etc/urunler.csv"), "urunler.csv");
+  assert.equal(iceDosyaAdi("  ur\u0000un\u200bler.csv \n"), "urunler.csv");
+  assert.equal(iceDosyaAdi(""), "dosya");
+  assert.equal(iceDosyaAdi(null), "dosya");
+  assert.equal(iceDosyaAdi("klasor/"), "dosya");
+  const uzun = iceDosyaAdi("😀".repeat(250));
+  assert.equal(Array.from(uzun).length, ICE_DOSYA_ADI_EN_COK);
+  assert.ok(!/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(uzun), "vekil çifti bölünmez");
+});
+
+test("taslağın sütunları: saklanan adlardan sütun tanımı yeniden kurulur, bilinmeyen sütun boş kalır", () => {
+  const t = girdiSutunlari(["sku", "fiyat", "nitelik:Colour", "yok_boyle"]);
+  assert.deepEqual(t[0], { alan: "sku", sutun: "sku", tur: "kod", temizlenebilir: false });
+  assert.deepEqual(t[1], { alan: "fiyat", sutun: "fiyat", tur: "tutar", temizlenebilir: false });
+  assert.deepEqual(t[2], { alan: "nitelik", sutun: "nitelik:Colour", nitelik: "Colour", tur: "metin", temizlenebilir: true });
+  assert.equal(t[3], null);
+  // Başlık tanıyıcısının verdiği tanımlar adlarından geri kurulunca aynıdır (taslak yeniden önizlenince aynı plan)
+  const basliklar = SUTUNLAR.map((x) => x.en).concat("Attribute: Colour", "Nitelik: Renk");
+  const tanindi = basliklariTani(basliklar, { currency: "KES", maliyet: true }).sutunlar.filter((x) => x !== null);
+  assert.equal(tanindi.length, SUTUNLAR.length + 2, "her sütun tanınır");
+  assert.deepEqual(
+    girdiSutunlari(tanindi.map((x) => x.sutun)),
+    tanindi,
+  );
+});
+
+// ---------------------------------------------------------------- Göç ve şube silme
+
+test("göç: içe aktarmanın göçü yalnız iki tabloyu, kısıtlarını ve dizinlerini ekler", () => {
+  const dosyalar = readdirSync(join(ROOT, "drizzle")).filter((f) => /^\d{4}_perakende_ice_aktarma\.sql$/.test(f));
+  assert.equal(dosyalar.length, 1, "tek göç dosyası");
+  const metin = read(`drizzle/${dosyalar[0]}`);
+  const ifadeler = metin
+    .split("--> statement-breakpoint")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  assert.ok(ifadeler.length > 0, "göçte ifade var");
+  for (const st of ifadeler) {
+    assert.ok(
+      /^(CREATE TABLE "perakende_ice_aktarma(lar|_urunleri)"|ALTER TABLE "perakende_ice_aktarma(lar|_urunleri)" ADD CONSTRAINT|CREATE (UNIQUE )?INDEX "perakende_ice_aktarma)/.test(st),
+      `yalnız ekleme: ${st.slice(0, 80)}`,
+    );
+  }
+  // Kullanıcıya giden iki anahtar (oluşturan, geri alan); şartnamedeki üçüncü "users" karşılığı bir sütun yok
+  const hedefler = [...metin.matchAll(/REFERENCES "public"\."(\w+)"/g)].map((m) => m[1]).sort();
+  assert.deepEqual(hedefler, ["branches", "perakende_ice_aktarmalar", "perakende_urunler", "users", "users"]);
+  // Silme yok: ürüne, aktarmaya ve şubeye restrict; kişiye set null
+  for (const m of metin.matchAll(/REFERENCES "public"\."(\w+)"\("id"\) ON DELETE (set null|restrict|cascade|no action|set default) ON UPDATE/g)) {
+    assert.equal(m[2], m[1] === "users" ? "set null" : "restrict", `${m[1]} silme kuralı`);
+  }
+  assert.equal([...metin.matchAll(/ ON DELETE /g)].length, hedefler.length, "her anahtarın silme kuralı okundu");
+});
+
+test("şube silme: taslağı ya da aktarımı olan mağaza şubesi sayaca girer", () => {
+  assert.ok(read("src/server/branches.ts").includes("s.perakendeIceAktarmalar,"), "branchUsageCount içe aktarma tablosunu sayar");
 });

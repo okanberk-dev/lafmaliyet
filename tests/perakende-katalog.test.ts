@@ -262,7 +262,7 @@ function yolCoz(dosya: string, yol: string): string | null {
 
 /** Tabloya ya da veri katmanına dokunuyor mu: tablonun adı geçer ya da src/server/perakende/ altından bir modül içe aktarılır */
 function katalogaDokunur(dosya: string, kaynak: string): boolean {
-  if (/perakendeUrunler|perakende_urunler/.test(kaynak)) return true;
+  if (/perakendeUrunler|perakende_urunler|perakendeIceAktarma|perakende_ice_aktarma/.test(kaynak)) return true;
   return iceAktarmalar(kaynak).some((y) => {
     const c = yolCoz(dosya, y);
     return c !== null && (c === "src/server/perakende" || c.startsWith("src/server/perakende/"));
@@ -281,6 +281,9 @@ test("sızıntı kapısının bulucusu: takma adlı, göreli ve dinamik içe akt
     ["scripts/x.ts", 'const k = require("../src/server/perakende/katalog");'],
     ["src/server/data/dataset.ts", "await db.select().from(s.perakendeUrunler);"],
     ["src/server/data/dataset.ts", "sql`select * from perakende_urunler`"],
+    // İçe aktarmanın tabloları (KP-21) da kataloğun parçası
+    ["src/server/menu/x.ts", "sql`select * from perakende_ice_aktarmalar`"],
+    ["src/server/menu/x.ts", "await db.select().from(s.perakendeIceAktarmaUrunleri);"],
   ];
   for (const [f, k] of evet) assert.equal(katalogaDokunur(f, k), true, `${f}: ${k}`);
   const hayir: [string, string][] = [
@@ -350,6 +353,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/components/magaza/urun-bul-ekrani.tsx",
     "src/components/magaza/urun-formu.tsx",
     "src/components/magaza/urun-listesi.tsx",
+    // Toplu içe aktarma (KP-21): veri katmanı (taslak, uygulama, geri alma; kataloğu ve iki tablosunu tek yazan) ve onun
+    // sunucu eylemleri (yalnız katalog.yonet; kafe şubesinde kapı veri katmanında durur)
+    "src/server/perakende/ice-aktarma.ts",
+    "src/server/actions/magaza-ice-aktarma.ts",
     // Ürün ekranlarının ölçümü (kendi geçici veritabanında 3.500 ürün) ve tarayıcı denemesi
     "scripts/perakende-urun-olcum.ts",
     "scripts/magaza-urun-e2e.ts",

@@ -255,7 +255,16 @@ test("metin: iki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; başlı
 
 test("metin: veri katmanının ve şemanın her ret cümlesi İngilizceye çevrilir (genel cümleye düşmez)", () => {
   const genel = urunMetinleri("en").hataGenel;
-  const dosyalar = ["src/server/perakende/katalog.ts", "src/lib/perakende/katalog.ts", "src/lib/perakende/urun-ekrani.ts", "src/server/actions/magaza-urun.ts", "src/server/perakende/urun-bul.ts"];
+  const dosyalar = [
+    "src/server/perakende/katalog.ts",
+    "src/lib/perakende/katalog.ts",
+    "src/lib/perakende/urun-ekrani.ts",
+    "src/server/actions/magaza-urun.ts",
+    "src/server/perakende/urun-bul.ts",
+    // Toplu içe aktarma (KP-21)
+    "src/server/perakende/ice-aktarma.ts",
+    "src/server/actions/magaza-ice-aktarma.ts",
+  ];
   let sayi = 0;
   for (const f of dosyalar) {
     const src = read(f);
@@ -325,4 +334,13 @@ test("kapı: Ürünler eylemleri katalog.yonet, Ürün bul eylemleri stok.say il
   // Sayfalar: Ürünler katalog.yonet, Ürün bul stok.say ile kapılanır
   for (const f of ["src/app/panel/magaza/urunler/page.tsx", "src/app/panel/magaza/urunler/yeni/page.tsx", "src/app/panel/magaza/urunler/[id]/page.tsx"]) assert.match(read(f), /urunKapisi\("katalog\.yonet"\)/, f);
   assert.match(read("src/app/panel/magaza/urun-bul/page.tsx"), /urunKapisi\("stok\.say"\)/);
+  // Toplu içe aktarmanın eylemleri (KP-21): aynı kapı ve aynı kişi kalıbı
+  const ice = read("src/server/actions/magaza-ice-aktarma.ts");
+  const iceGovde = (ad: string) => ice.slice(ice.indexOf(`export async function ${ad}(`), ice.indexOf("\n}\n", ice.indexOf(`export async function ${ad}(`)));
+  for (const ad of ["magazaIceAktarmaOnizle", "magazaIceAktarmaYenidenOnizle", "magazaIceAktarmaUygula", "magazaIceAktarmaGeriAlOnizle", "magazaIceAktarmaGeriAl"]) {
+    assert.ok(ice.includes(`export async function ${ad}(`), `${ad} var`);
+    assert.match(iceGovde(ad), /^export async function \w+\([^\n]*\n  const me = await requireCan\("katalog\.yonet"\);/, ad);
+  }
+  assert.doesNotMatch(ice, /requireUser\(/);
+  assert.match(ice, /function kisiOf\(me: CurrentUser\): KatalogKisisi \{\n\s+return \{ id: me\.id, name: me\.name, role: me\.role, branchId: me\.branchId \?\? null \};/);
 });
