@@ -54,7 +54,10 @@ describe("kafe sabit: iadeler bloğu olmayan gün veritabanında bugünkü gibi"
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
     await admin.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
-    await admin.unsafe(`CREATE DATABASE ${DB_NAME}`);
+    // Metin sıralaması sunucunun varsayılanından bağımsız: sabit dosyalar bayt sırasıyla (C.UTF-8) yazıldı; en_US ya da ICU
+    // sunucuda "ÇAY" C'nin yanına düşer. Sağlayıcı açıkça libc: ICU varsayılanlı sunucuda yalnız LOCALE verilirse veritabanı
+    // ICU kalır ve "C.UTF-8"i tanımayıp dil duyarlı sıralar
+    await admin.unsafe(`CREATE DATABASE ${DB_NAME} TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER libc LOCALE 'C.UTF-8'`);
     const url = new URL(SERVER_URL!);
     url.pathname = `/${DB_NAME}`;
     Object.assign(process.env, {
