@@ -726,6 +726,13 @@ export interface SayimDosyasi {
   durum: "yuklendi" | "geri_alindi";
 }
 
+/**
+ * Eylemin ret kodları: ekran şubenin dilindeki metni ve tepkisini koddan seçer ("degisti" yeniden önizletir, "atla" atlama
+ * kutusunu gösterir, "kapali" sayıma döndürür). "genel" veri katmanının öbür cümlesidir
+ */
+export const SAYIM_DOSYA_HATA_KODLARI = ["genel", "degisti", "atla", "kapali", "acilis_degil", "yetki_yok", "belge_yok", "dosya_yok", "dosya_secin", "yazilacak_yok"] as const;
+export type SayimDosyaHataKodu = (typeof SAYIM_DOSYA_HATA_KODLARI)[number];
+
 /** Geri almanın sonucu (ikinci geri alma etkisiz: 0) */
 export interface SayimDosyaGeriAlma {
   dosyaAdi: string;

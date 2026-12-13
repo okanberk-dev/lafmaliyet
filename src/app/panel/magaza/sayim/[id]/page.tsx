@@ -34,7 +34,8 @@ export async function generateMetadata({ params }: PageProps<"/panel/magaza/sayi
  * alma, bölüm etiketi, ilerleme, bekleyen kuyruk ve Bitir. Bitince okutma kutusu kapanır, durum görünür: sayan "Sayım bitti,
  * yetkili onaylayacak" görür, sayılan dışında rakam görmez (kör sayım: sayfa ve RSC yükünde beklenen, fark ve stok yok).
  * Yetkili (`stok.onay`) kasanın bekleme nedenini, fark listesini (süzgeç, arama, sayfa: adreste), onayı ve eylemleri görür.
- * Başka şubenin belgesi "bulunamadı"
+ * Açılış sayımı sürerken yetkiliye "Load counts from a file" (KP-48c; ekrana yalnız bir bayrak gider). Başka şubenin belgesi
+ * "bulunamadı"
  */
 export default function SayimPage({ params, searchParams }: PageProps<"/panel/magaza/sayim/[id]">) {
   return (
@@ -97,6 +98,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
           okuyucu={k.okuyucu}
           yetkili={beklenenGorur(k.me.role)}
           belge={{ id: belge.id, durum: belge.durum, surum: belge.surum, kapsam: belge.kapsam, kategoriler: belge.kategoriler, acilis: belge.acilis, okutmayaAcik: belge.okutmayaAcik }}
+          dosyadan={belge.acilis && belge.durum === "sayiliyor" && beklenenGorur(k.me.role)}
         />
       </div>
     );

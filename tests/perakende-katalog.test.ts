@@ -361,6 +361,9 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // sayımı; kafe şubesinde kapı veri katmanında durur: tests/magaza-sayim-dosya-db.test.ts sorgu günlüğüyle) ve eylemleri
     "src/server/perakende/sayim-dosya.ts",
     "src/server/actions/magaza-sayim-dosya.ts",
+    // Dosyadan sayım sayfası: belgenin başlığı ve yüklenmiş dosyalar veri katmanından (yalnız stok.onay; kafe şubesinde ve
+    // "Tümü"de mağaza kapısı veri katmanına inmez); ekran bileşeni yalnız eylemleri çağırır
+    "src/app/panel/magaza/sayim/[id]/dosya/page.tsx",
     // İçe aktarma sayfası (geçmiş ve `?aktarma=` sonucu veri katmanından; ekran bileşeni yalnız eylemleri çağırır)
     "src/app/panel/magaza/urunler/ice-aktar/page.tsx",
     // Ürün ekranlarının ölçümü (kendi geçici veritabanında 3.500 ürün) ve tarayıcı denemesi

@@ -15,7 +15,7 @@ import { selectedBranchRow } from "@/server/branch-scope";
 
 /**
  * Mağaza sayımı, mal kabul, stok çıkışı, Ürünler ve Ürün bul sayfalarının kapısı (KP-48a, KP-49, KP-23): `stok.say` (Ürünler'de
- * `katalog.yonet`; requireCan; proxy personeli ve müdürü yalnız kendi şubesine
+ * `katalog.yonet`, dosyadan açılış sayımında `stok.onay`, KP-48c; requireCan; proxy personeli ve müdürü yalnız kendi şubesine
  * kilitler), tek perakende şubesi seçili ve stok açık. "Tümü"de, kafe şubesinde ve stoğu kapalı mağazada mağaza tablolarına
  * hiç gidilmez: tek cümlelik boş durum çizilir. Ekran şubenin dilinde konuşur (şubenin `locale`'i)
  */
@@ -23,7 +23,7 @@ export type MagazaKapisi =
   | { acik: true; me: CurrentUser; sube: BranchRow; dil: SubeDili; yerel: string; okuyucu: boolean }
   | { acik: false; me: CurrentUser; dil: SubeDili; neden: "tumu" | "kafe" | "stok_kapali" };
 
-export async function magazaKapisi(yetenek: Extract<Capability, "stok.say" | "katalog.yonet"> = "stok.say"): Promise<MagazaKapisi> {
+export async function magazaKapisi(yetenek: Extract<Capability, "stok.say" | "stok.onay" | "katalog.yonet"> = "stok.say"): Promise<MagazaKapisi> {
   const me = await requireCan(yetenek);
   const sube = await selectedBranchRow();
   if (!sube) return { acik: false, me, dil: "tr", neden: "tumu" };

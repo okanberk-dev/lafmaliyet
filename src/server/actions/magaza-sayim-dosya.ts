@@ -1,7 +1,15 @@
 "use server";
 
 import { ICE_DOSYA_EN_COK } from "@/lib/perakende/ice-aktarma-dosya";
-import { sayimDosyaAdi, sayimSorunu, type SayimDosyaGeriAlma, type SayimDosyaOnizlemeSonucu, type SayimDosyaSonucu, type SayimDosyasi } from "@/lib/perakende/sayim-dosya";
+import {
+  sayimDosyaAdi,
+  sayimSorunu,
+  type SayimDosyaGeriAlma,
+  type SayimDosyaHataKodu,
+  type SayimDosyaOnizlemeSonucu,
+  type SayimDosyaSonucu,
+  type SayimDosyasi,
+} from "@/lib/perakende/sayim-dosya";
 import { requireCan, type CurrentUser } from "@/server/auth/dal";
 import { getDb } from "@/server/db";
 import {
@@ -31,7 +39,7 @@ import { UserError } from "@/server/user-error";
  * (Next'in hata sınırı).
  */
 
-export type SayimDosyaHataKodu = "genel" | "degisti" | "atla" | "kapali" | "acilis_degil" | "yetki_yok" | "belge_yok" | "dosya_yok" | "dosya_secin" | "yazilacak_yok";
+export type { SayimDosyaHataKodu };
 export type SayimDosyaEylemHatasi = { ok: false; kod: SayimDosyaHataKodu; metin: string };
 type Sonuc<T> = { ok: true; deger: T } | SayimDosyaEylemHatasi;
 

@@ -366,6 +366,8 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // yalnız sayım sürerken; kafe şubesinde kapı belgeye inmez: tests/magaza-sayim-dosya-db.test.ts) ve eylemleri
     "src/server/perakende/sayim-dosya.ts",
     "src/server/actions/magaza-sayim-dosya.ts",
+    // Dosyadan sayım sayfası: belgenin başlığı (sayım sayfalarının kapısı; kafe şubesinde belgeye inmez) ve yüklenmiş dosyalar
+    "src/app/panel/magaza/sayim/[id]/dosya/page.tsx",
     // Mağaza sayımının tarayıcı denemesi (npm test'te değil; elle koşulur): kendi şubesinin deneme ürünlerini, belgelerini ve
     // stok özetini kendi yerel veritabanında yazar, okur ve siler (yalnız localhost; canlıya hiç bağlanmaz)
     "scripts/magaza-sayim-e2e.ts",
