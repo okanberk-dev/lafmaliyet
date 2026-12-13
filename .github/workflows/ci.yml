@@ -28,8 +28,10 @@ jobs:
     name: Tip · Lint · Test · Derleme
     if: github.event_name != 'push' || !contains(github.event.head_commit.message, '(#')
     runs-on: ubuntu-latest
-    # Son koşular 14-15 dakika sürüyordu (28 Kasım 2026); sınıra takılan koşu yarıda iptal olur. Pay bırakıldı
-    timeout-minutes: 25
+    # Son koşular 14-15 dakika sürüyordu (28 Kasım 2026); sınıra takılan koşu yarıda iptal olur. Pay bırakıldı. 13 Aralık
+    # 2026: ana dalda 21 dakika, mağaza dallarında 25'e dayandı (veritabanı testleri sırayla ~15 dk) ve sınırda iptal
+    # oldu; sınır 40 dakika
+    timeout-minutes: 40
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       DATABASE_URL: postgres://ci:ci@localhost:5432/ci
