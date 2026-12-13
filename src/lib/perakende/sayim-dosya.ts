@@ -412,7 +412,7 @@ function bolumOku(h: HamHucre): Okunan<string | null> {
 export interface OkunanSayimSatiri {
   /** Dosyadaki satır no (başlık 1) */
   satir: number;
-  /** Barkod hücresinin metni (bozuk hücrede de; önizlemede görünür) */
+  /** Barkod hücresinin metni (bozuk hücrede de; önizlemede görünür). Yalnız görünmeyen karakterli hücrede boş: stok koduna düşülür */
   barkodHam: string | null;
   /** Barkod (görünmeyen karakterleri atılmış; hücre bozuksa boş) ve katalogla eşlenen hali */
   barkod: string | null;
@@ -450,7 +450,8 @@ export function sayimSatirlariOku(
       }
       return r.deger;
     };
-    const barkod = al(kodOku(c.barkod, "barkod", sayac), null);
+    const barkodOkunan = kodOku(c.barkod, "barkod", sayac);
+    const barkod = al(barkodOkunan, null);
     const barkodNorm = barkod ? okutmaBarkodu(barkod) : null;
     if (barkod && (barkod.length > BARKOD_EN_COK || (barkodNorm?.length ?? 0) > BARKOD_EN_COK)) sorunlar.push(sayimSorunu("barkod_uzun", { param: { en: BARKOD_EN_COK } }));
     const skuHam = al(kodOku(c.sku, "sku", sayac), null);
@@ -459,7 +460,8 @@ export function sayimSatirlariOku(
     const adet = al(sayimAdediOku(c.adet), null);
     const an = al(sayimZamaniOku(c.zaman, saatDilimi), null);
     const bolum = al(bolumOku(c.bolum), null);
-    const barkodHam = c.barkod === null ? null : hucreMetni(c.barkod).trim() || null;
+    // Yalnız görünmeyen karakterli hücre (sıfır genişlikli boşluk, yumuşak tire) boş sayılır: ürün stok koduyla eşlenir
+    const barkodHam = barkod !== null || "hata" in barkodOkunan ? hucreMetni(c.barkod).trim() || null : null;
     satirlar.push({ satir: no, barkodHam, barkod, barkodNorm, sku, adet, an, bolum, sorunlar });
   }
   if (!satirlar.length) return { hata: sayimSorunu("veri_yok") };
@@ -569,14 +571,15 @@ export function sayimDosyaPlani(okunan: readonly OkunanSayimSatiri[], b: SayimPl
   const satirlar: PlanSatiri[] = [];
   for (const o of okunan) {
     const sorunlar = [...o.sorunlar];
-    // Barkod hücresi doluysa ürün barkodla bulunur (hücre bozuksa sorunu zaten yazıldı); boşsa stok koduyla
+    // Barkod hücresi doluysa ürün barkodla bulunur (hücre bozuksa sorunu zaten yazıldı); boşsa stok koduyla. Güvence: barkodsuz
+    // ve sorunsuz satır "geçerli ama yazılmaz" kalmaz, nedeni yazılır
     const kodTuru = o.barkodHam !== null ? "barkod" : o.sku ? "sku" : null;
     let urun: PlanUrunu | null = null;
     if (kodTuru === "barkod") {
       if (o.barkod && o.barkodNorm && !sorunlar.some((s) => s.kod === "barkod_uzun")) {
         urun = b.barkodla.get(o.barkodNorm) ?? null;
         if (!urun) sorunlar.push(sayimSorunu("bilinmeyen_barkod", { deger: o.barkod }));
-      }
+      } else if (!o.barkod && !sorunlar.some((s) => s.seviye === "hata")) sorunlar.push(sayimSorunu("kod_yok"));
     } else if (o.sku) {
       urun = b.skuyla.get(o.sku) ?? null;
       if (!urun) sorunlar.push(sayimSorunu("bilinmeyen_sku", { deger: o.sku }));

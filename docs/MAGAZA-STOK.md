@@ -637,12 +637,13 @@ telefonun, kasanın okutma davranışı değişmez.
 ### Dosya biçimi
 
 Sütunlar başlıkla bulunur (büyük-küçük harf, boşluk ve noktalama ayırmaz; İngilizce ve Türkçe eş adlar): `Barcode` (`Barkod`,
-`EAN`, `GTIN`), `SKU` (`Stock code`, `Stok kodu`; barkod hücresi boşsa ürün stok koduyla eşlenir; ikisinden biri zorunlu),
-`Quantity` (`Qty`, `Count`, `Adet`, `Miktar`; zorunlu), `Counted at` (`Count time`, `Date`, `Time`, `Sayım zamanı`, `Tarih`;
-zorunlu, tarih ve saat tek hücrede), `Section` (`Location`, `Bölüm`, `Raf`; isteğe bağlı, olayın bölümü). Tanınmayan sütun yok
-sayılır ve notta söylenir; zorunlu sütun eksikse dosya hatası (satır önizlemesi yok). .xlsx'te "Count" ya da "Sayım" adlı sayfa,
-yoksa görünen ilk sayfa okunur. En çok 20.000 veri satırı; boş satır atlanır. Okuyucu KP-21'inki (`ice-aktarma-dosya.ts`,
-`xlsx-oku.ts`: ayırıcı, BOM, kodlama, zip sınırları, bilimsel gösterim); KP-21'in davranışı değişmedi.
+`EAN`, `GTIN`), `SKU` (`Stock code`, `Stok kodu`; barkod hücresi boşsa ya da yalnız görünmeyen karakter taşıyorsa ürün stok
+koduyla eşlenir; ikisinden biri zorunlu), `Quantity` (`Qty`, `Count`, `Adet`, `Miktar`; zorunlu), `Counted at` (`Count time`,
+`Date`, `Time`, `Sayım zamanı`, `Tarih`; zorunlu, tarih ve saat tek hücrede), `Section` (`Location`, `Bölüm`, `Raf`; isteğe
+bağlı, olayın bölümü). Tanınmayan sütun yok sayılır ve notta söylenir; zorunlu sütun eksikse dosya hatası (satır önizlemesi
+yok). .xlsx'te "Count" ya da "Sayım" adlı sayfa, yoksa görünen ilk sayfa okunur. En çok 20.000 veri satırı; boş satır atlanır.
+Okuyucu KP-21'inki (`ice-aktarma-dosya.ts`, `xlsx-oku.ts`: ayırıcı, BOM, kodlama, zip sınırları, bilimsel gösterim); KP-21'in
+davranışı değişmedi.
 
 ### Zaman kuralı
 

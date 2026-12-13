@@ -4,9 +4,10 @@
 // zaman      ISO ofsetli ve Z'li; ofsetsiz an şubenin saat diliminde (yaz saatli dilim dahil); gün önce; yalnız tarih hata;
 //            12'den büyük ay; gelecek hata, alt sınır yok, bir yıldan eski uyarı; XLSX tarih hücresi saatiyle
 // adet       1…1.000.000 tam sayı; sıfır uyarı; eksi, kesirli, binlik ayırıcılı ve metin hata
-// plan       bilinmeyen barkodun nedeni; stok kodu yedeği; adetle sayılmayan birim; aynı ürün birden çok satırda (toplanır);
-//            belgedeki toplam sınırı; zaten sayılmış ve bölüm dışı uyarısı; aynı dosyanın önceden yazılmış satırı ve
-//            geri alındıktan sonra kuşak; belgenin ürün sınırı; önizlemenin sırası
+// plan       bilinmeyen barkodun nedeni; stok kodu yedeği (görünmeyen karakterli barkod hücresi boş sayılır); adetle
+//            sayılmayan birim; aynı ürün birden çok satırda (toplanır); belgedeki toplam sınırı; zaten sayılmış ve bölüm
+//            dışı uyarısı; aynı dosyanın önceden yazılmış satırı ve geri alındıktan sonra kuşak; belgenin ürün sınırı;
+//            önizlemenin sırası
 // kimlik     belirleyici olay kimliği (uuid biçimi), dosyanın cihaz anahtarı; planın özü (uyarı öze girmez)
 // metin      sorun metinlerinin TR/EN eşliği; İngilizcede Türkçe harf yok; kabul ölçütünün cümlesi
 // bitir      dosya cihazı "geride kalan cihaz" uyarısına girmez, listede "File: stock.xlsx"
@@ -445,6 +446,58 @@ test("plan: barkod boşsa stok koduyla eşlenir (büyük harf); barkod doluysa s
     "bozuk barkod hücresi stok koduna düşmez",
   );
   assert.equal(bozuk.kod, "8.69E+12", "bozuk hücrenin metni önizlemede");
+});
+
+test("plan: yalnız görünmeyen karakterli barkod hücresi boştur: stok koduyla eşlenir, o da yoksa hata; 'geçerli ama yazılmaz' satır kalmaz", () => {
+  // Web ya da PDF'ten kopyalanmış hücre: sıfır genişlikli boşluk, yumuşak tire, sıfır genişlikli ayırıcı (JS trim bunları silmez)
+  const csv = ["Barcode,SKU,Quantity,Counted at", "​,KUPA-1,4,2026-12-13 09:30", "­,KUPA-1,2,2026-12-13 09:30", ",KUPA-1,1,2026-12-13 09:30", "‌​,,3,2026-12-13 09:30", "​,YOK-9,3,2026-12-13 09:30"].join("\r\n");
+  const c = csvCoz(csv, sayimBaslikPuani, SAYIM_DOSYA_SATIR_EN_COK);
+  assert.ok(!("hata" in c), "CSV okunur");
+  if ("hata" in c) return;
+  const t = sayimBasliklariTani(c.basliklar);
+  const r = sayimSatirlariOku(c, t.sutunlar, NAIROBI);
+  assert.ok(!("hata" in r), "satırlar okunur");
+  if ("hata" in r) return;
+  assert.deepEqual(
+    r.satirlar.map((x) => x.barkodHam),
+    [null, null, null, null, null],
+    "görünmeyen karakterli hücre boş sayılır",
+  );
+  const p = sayimDosyaPlani(r.satirlar, baglam());
+  const [zwsp, tire, bos, kodsuz, bilinmeyen] = p.satirlar;
+  for (const [ad, x] of [
+    ["sıfır genişlikli boşluk", zwsp],
+    ["yumuşak tire", tire],
+    ["boş hücre", bos],
+  ] as const) {
+    assert.equal(x.kodTuru, "sku", `${ad}: stok koduna düşer`);
+    assert.equal(x.ad, "Kupa", `${ad}: ürün eşlendi`);
+    assert.equal(x.durum, "gecerli", `${ad}: geçerli`);
+    assert.equal(x.yazilir, true, `${ad}: yazılır`);
+  }
+  assert.deepEqual(
+    kodsuz.sorunlar.map((s) => s.kod),
+    ["kod_yok"],
+    "stok kodu da yoksa nedeniyle hata",
+  );
+  assert.deepEqual(
+    bilinmeyen.sorunlar.map((s) => s.kod),
+    ["bilinmeyen_sku"],
+    "stok kodu katalogda yoksa nedeniyle hata",
+  );
+  assert.deepEqual({ gecerli: p.sayilar.gecerli, hata: p.sayilar.hata, yazilacak: p.sayilar.yazilacak, atlanan: p.sayilar.atlanan }, { gecerli: 3, hata: 2, yazilacak: 3, atlanan: 2 }, "sayılar");
+  // Güvence: okuyucudan geçmemiş, barkodu boş ama hücresi dolu ve sorunsuz satır da nedensiz kalmaz
+  const elle: OkunanSayimSatiri = { satir: 9, barkodHam: "​", barkod: null, barkodNorm: null, sku: "KUPA-1", adet: 4, an: new Date("2026-12-13T06:30:00Z"), bolum: null, sorunlar: [] };
+  const g = sayimDosyaPlani([elle], baglam()).satirlar[0];
+  assert.equal(g.durum, "hata", "güvence: hata");
+  assert.deepEqual(
+    g.sorunlar.map((s) => s.kod),
+    ["kod_yok"],
+    "güvence: nedeni yazılır",
+  );
+  for (const x of [...p.satirlar, g]) {
+    assert.ok(x.yazilir || x.onceden || x.durum === "hata" || x.adet === 0, `satır ${x.satir}: geçerli ya da uyarılı satır yazılır (sıfır hariç)`);
+  }
 });
 
 test("plan: adetle sayılmayan birim hata; çift ve paket adetle sayılır", () => {

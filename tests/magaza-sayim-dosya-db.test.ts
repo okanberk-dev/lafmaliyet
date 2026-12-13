@@ -6,7 +6,7 @@
 // - önizleme yazmaz; hatalı satır varken "atla" seçilmeden yazılmaz; özet tutmazsa yazılmaz; yükleme olayları cihaz, cihaz
 //   adı, kişi, bölüm ve belirleyici kimlikle yazar; belgenin açılışından önceki an kırpılmadan yazılır (telefon hâlâ kırpar);
 //   gelecekteki an ve bilinmeyen barkod yazılmaz; aynı dosya ikinci kez 0 yazar; telefonun araya giren okutması (yalnız
-//   uyarı) özeti bayatlatmaz, katalogdaki değişiklik bayatlatır
+//   uyarı) özeti bayatlatmaz, katalogdaki değişiklik bayatlatır; yalnız görünmeyen karakterli barkod hücresi stok koduna düşer
 // - geri alma: geri alma olayları tek işlemde, ikinci geri alma etkisiz; geri alınan dosya yeniden yüklenir; t* geri
 //   alınmamış en eski olay (dosyanın erken anı da)
 // - Bitir'in cihaz listesinde dosya ("File: stock.csv"; geride kalan cihaz uyarısına girmez); işlem geçmişi satırları
@@ -386,6 +386,32 @@ describe("dosyadan açılış sayımı, veritabanında", { skip: !SERVER_URL && 
     assert.equal(await olaySayisi(acilis), once, "olay sayısı aynı");
     const satirlar = await gecmis("Açılış sayımı dosyadan yüklendi");
     assert.match(satirlar[satirlar.length - 1].detail ?? "", /0 satır yazıldı, 4 satır atlandı, 4 satır önceden yüklenmişti$/, "ikinci yüklemenin satırı");
+  });
+
+  test("yalnız görünmeyen karakterli barkod hücresi boştur: ürün stok koduyla eşlenir (sunucu stok kodunu da sorgular), yoksa nedeniyle hata", async () => {
+    await oturum(kisi.mudur);
+    const an = nairobiIso(new Date(Date.now() - 5 * 60_000));
+    const dosya = csv([
+      ["​", "KUPA-1", 2, an, null],
+      ["­", "kupa-1", 1, an, null],
+      ["​", null, 1, an, null],
+    ]);
+    const d = onizleme(await eylem.magazaSayimDosyasiOnizle("nairobi", acilis, form(dosya, "zwsp.csv")), "görünmeyen barkod");
+    const satir = (n: number) => d.satirlar.find((x) => x.satir === n)!;
+    for (const n of [2, 3]) {
+      // Kupa ilk dosyadan sayıldı: "zaten sayıldı" uyarısı alır, yine yazılır
+      const x = satir(n);
+      assert.deepEqual([x.kodTuru, x.ad, x.durum, x.yazilir], ["sku", "Mug", "uyari", true], `satır ${n}: stok koduyla eşlendi ve yazılır`);
+    }
+    assert.deepEqual(
+      satir(4).sorunlar.map((p) => p.kod),
+      ["kod_yok"],
+      "stok kodu da yoksa nedeniyle hata",
+    );
+    assert.ok(
+      d.satirlar.every((x) => x.yazilir || x.onceden || x.durum === "hata" || x.adet === 0),
+      "geçerli ama yazılmaz satır yok",
+    );
   });
 
   test("telefon yolu açılıştan önceki anı hâlâ kırpar; gelecekteki an reddedilir", async () => {
