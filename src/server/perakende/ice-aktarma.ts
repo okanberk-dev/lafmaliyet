@@ -53,7 +53,9 @@ import {
   type Plan,
   type UrunAlanlari,
 } from "@/lib/perakende/ice-aktarma-plan";
-import type { GecmisTuru, UrunGecmisDegisimi } from "@/lib/perakende/urun-ekrani";
+import { aktarmaDosyaAdi, hataliSatirKitabi, katalogDosyaAdi, katalogKitabi, kitapBaytlari, raporKitabi, vergiAciklamasi } from "@/lib/perakende/ice-aktarma-kitap";
+import { saatDilimiOf, type GecmisTuru, type UrunGecmisDegisimi } from "@/lib/perakende/urun-ekrani";
+import { ulkeOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { xlsxOku } from "@/server/tablo/xlsx-oku";
@@ -933,4 +935,44 @@ export async function iceAktarmaGetir(kisi: KatalogKisisi, subeId: string, aktar
     oncekiUygulama: onceki?.at ? { at: onceki.at.toISOString(), kisi: onceki.kisi } : null,
     geriAlan: t.geriAlindiAt ? { at: t.geriAlindiAt.toISOString(), kisi: t.geriAlanAdi ?? "" } : null,
   };
+}
+
+// ---------------------------------------------------------------- İndirilen dosyalar
+
+export type IceDosyaTuru = "katalog" | "hatalar" | "rapor";
+
+/**
+ * İndirilen dosya (okuma kapısı): bugünkü katalog (şablon), bir aktarmanın hatalı satırları ya da tam raporu, şubenin
+ * dilinde. Taslağın dosyasını yalnız açan kişi indirir; raporu 30 günden eski (silinmiş) aktarmada `ICE_RAPOR_YOK`. Maliyet
+ * görmeyen kişinin dosyasında alış maliyeti yoktur (sütunu, değeri, sorunu)
+ */
+export async function iceAktarmaDosyasi(
+  kisi: KatalogKisisi,
+  subeId: string,
+  tur: IceDosyaTuru,
+  aktarmaId: number | null,
+  db: DB = getDb(),
+): Promise<{ ad: string; bayt: Uint8Array }> {
+  const sube = await kapi(db, kisi, subeId, false);
+  const maliyet = maliyetGorur(kisi.role);
+  const [b] = await db.select({ locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, sube.id));
+  const dil = b?.locale === "en" ? "en" : "tr";
+  if (tur === "katalog") {
+    const katalog = await katalogOku(db, sube.id);
+    const wb = katalogKitabi(katalog, { dil, currency: sube.currency, kesir: ulkeOf(sube.country).kesir, maliyet, vergiAciklama: vergiAciklamasi(sube.country, dil) });
+    return { ad: katalogDosyaAdi(sube.name, dil, saatDilimiOf(sube.country)), bayt: await kitapBaytlari(wb) };
+  }
+  if (aktarmaId === null || !kimlikGecerli(aktarmaId)) throw new UserError(ICE_TASLAK_YOK);
+  const [t] = await db
+    .select({ id: A.id, durum: A.durum, olusturanId: A.olusturanId, dosyaAdi: A.dosyaAdi, rapor: A.rapor, sayilar: A.sayilar })
+    .from(A)
+    .where(and(eq(A.id, aktarmaId), eq(A.branchId, sube.id)));
+  if (!t) throw new UserError(ICE_TASLAK_YOK);
+  if (t.durum === "taslak" && t.olusturanId !== kisi.id) throw new UserError(ICE_BASKASININ);
+  if (!t.rapor) throw new UserError(ICE_RAPOR_YOK);
+  const wb =
+    tur === "hatalar"
+      ? hataliSatirKitabi(t.rapor, { dil, maliyet })
+      : raporKitabi(t.rapor, gorunen(maliyet).sayilar(t.sayilar), { dil, maliyet, currency: sube.currency, dosyaAdi: t.dosyaAdi });
+  return { ad: aktarmaDosyaAdi(sube.name, dil, t.id, tur), bayt: await kitapBaytlari(wb) };
 }

@@ -1,20 +1,95 @@
 /**
  * Toplu içe aktarmanın (KP-21) metinleri, şubenin diline göre (desen src/lib/perakende/urun-metin.ts). Her metin iki dilde,
- * aynı anahtarlarla; tanınmayan dil Türkçe; İngilizcede Türkçe harf yok. Sorunun metni koddan ve değişkenlerinden kurulur;
- * `sema` ve `kural` veri katmanının Türkçe cümlesini taşır, ekran onu `hataMetni` ile çevirir. Ekranın metinleri sonraki
- * parçada bu nesneye eklenir.
+ * aynı anahtarlarla; tanınmayan dil Türkçe; İngilizcede Türkçe harf yok; başlıklarda sonda nokta yok. Sorunun metni koddan ve
+ * değişkenlerinden kurulur; `sema` ve `kural` veri katmanının Türkçe cümlesini taşır, ekran onu `hataMetni` ile çevirir.
+ * Ekranın (src/components/magaza/ice-aktarma.tsx) metinleri ve değişikliklerin yazımı (ekran ve rapor dosyası aynı biçimde)
+ * da burada. Sayılar dilin biçimiyle, fiyat şubenin para biriminde.
  *
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
 import type { SubeDili } from "../sube-tipi";
 
-import { SUTUN, type IceAlan, type IceSorun, type IceSorunKodu } from "./ice-aktarma";
+import { SUTUN, type IceAlan, type IceSayilar, type IceSorun, type IceSorunKodu } from "./ice-aktarma";
+import { SATIS_BIRIMI_ADLARI, satisBirimiMi } from "./katalog";
 import { fiyatMetni, hataMetni } from "./urun-metin";
+
+/** Onay penceresinin sayıları */
+export interface OnaySayilari {
+  yeni: string;
+  guncel: string;
+  arsivden: string;
+  h: string;
+  sifir: string;
+  sicrama: string;
+  barkod: string;
+}
 
 export interface IceAktarmaMetinleri {
   /** Sorun kodunun cümlesi; `{ad}` gibi yerler sorunun değişkenleriyle dolar */
   sorun: Record<IceSorunKodu, string>;
+  // Sayfa ve ilk adım
+  baslik: string;
+  aciklama: (sube: string) => string;
+  katalogIndir: string;
+  katalogIpucu: string;
+  dosyaSec: string;
+  dosyaSecIpucu: string;
+  cokBuyuk: string;
+  kural: string;
+  okunuyor: string;
+  uygulaniyor: string;
+  geriAliniyor: string;
+  indiriliyor: string;
+  dosyaHatasi: string;
+  // Önizleme
+  onizlemeBaslik: (dosya: string) => string;
+  sayac: { yeni: string; guncel: string; arsivden: string; degismeyen: string; hatali: string; uyarili: string };
+  alanKirilimi: string;
+  temizlenen: (n: string) => string;
+  dosyadaOlmayan: (n: string) => string;
+  dosyaNotlari: string;
+  oncekiUygulama: (at: string, kisi: string) => string;
+  hatalarBaslik: string;
+  uyarilarBaslik: string;
+  degisikliklerBaslik: string;
+  ilkler: (gosterilen: string, toplam: string) => string;
+  satir: (n: string) => string;
+  yeniUrun: string;
+  arsivdenDonecek: string;
+  uygula: (n: string, h: string) => string;
+  uygulanacakYok: string;
+  hatalariIndir: string;
+  raporIndir: string;
+  baskaDosya: string;
+  yenidenOnizle: string;
+  // Onay ve sonuç
+  onayBaslik: string;
+  onay: (s: OnaySayilari) => string;
+  vazgec: string;
+  kapat: string;
+  sonuc: (yeni: string, guncel: string, arsivden: string) => string;
+  sonucBaslik: string;
+  geriAl: string;
+  geriAlBaslik: string;
+  geriAlOnay: (n: string, m: string, k: string) => string;
+  geriAlDugme: string;
+  atlananlar: string;
+  atlamaNedeni: { degisti: string; cakisma: string; stok: string };
+  geriAlindi: string;
+  geriAlinan: (at: string, kisi: string) => string;
+  // Son içe aktarmalar
+  gecmis: string;
+  gecmisBos: string;
+  durum: { taslak: string; uygulandi: string; geri_alindi: string };
+  ac: string;
+  gecmisSayilari: (yeni: string, guncel: string, hatali: string) => string;
+  // Değerler
+  bos: string;
+  evet: string;
+  hayir: string;
+  nitelikler: string;
+  cikisUyarisi: string;
 }
 
 const TR: IceAktarmaMetinleri = {
@@ -71,6 +146,64 @@ const TR: IceAktarmaMetinleri = {
     fiyat_sicrama: "Fiyat yarıdan fazla değişiyor: {eski} → {yeni}",
     barkod_degisti: "Barkod değişiyor: {eski} → {yeni}",
   },
+  baslik: "Ürünleri içe aktar",
+  aciklama: (sube) => `${sube} kataloğuna tablo dosyasıyla (.xlsx ya da .csv) toplu ürün ekleyin ve güncelleyin`,
+  katalogIndir: "Kataloğu indir (.xlsx)",
+  katalogIpucu: "Bugünkü ürünler: düzenleyip geri yükleyin",
+  dosyaSec: "Dosya seç (.xlsx, .csv)",
+  dosyaSecIpucu: "Önce neyin değişeceği gösterilir; onaylamadan hiçbir şey yazılmaz",
+  cokBuyuk: "Dosya 4 MB'tan büyük: bölün",
+  kural: "Boş hücre değeri değiştirmez. Silmek için - yazın.",
+  okunuyor: "Dosya okunuyor…",
+  uygulaniyor: "Uygulanıyor…",
+  geriAliniyor: "Geri alınıyor…",
+  indiriliyor: "İndiriliyor…",
+  dosyaHatasi: "Dosya içe aktarılamadı",
+  onizlemeBaslik: (dosya) => `Önizleme: ${dosya}`,
+  sayac: { yeni: "Yeni", guncel: "Değişecek", arsivden: "Arşivden dönecek", degismeyen: "Değişmeyen", hatali: "Uygulanmayacak", uyarili: "Uyarılı" },
+  alanKirilimi: "Değişen alanlar",
+  temizlenen: (n) => `${n} değer silinecek`,
+  dosyadaOlmayan: (n) => `Dosyada olmayan ${n} ürün olduğu gibi kalır`,
+  dosyaNotlari: "Dosya hakkında",
+  oncekiUygulama: (at, kisi) => `Bu dosya ${at} tarihinde ${kisi} tarafından uygulandı`,
+  hatalarBaslik: "Uygulanmayacak satırlar",
+  uyarilarBaslik: "Uyarılar",
+  degisikliklerBaslik: "Değişiklikler",
+  ilkler: (g, t) => `${t} satırın ilk ${g} tanesi; hepsi tam raporda`,
+  satir: (n) => `${n}. satır`,
+  yeniUrun: "Yeni ürün",
+  arsivdenDonecek: "Arşivden döner",
+  uygula: (n, h) => (h === "0" ? `${n} satırı uygula` : `${n} satırı uygula (${h} hatalı satır atlanır)`),
+  uygulanacakYok: "Değişecek bir şey yok",
+  hatalariIndir: "Hatalı satırları indir (.xlsx)",
+  raporIndir: "Tam raporu indir (.xlsx)",
+  baskaDosya: "Başka dosya seç",
+  yenidenOnizle: "Yeniden önizle",
+  onayBaslik: "İçe aktarma uygulansın mı",
+  onay: (s) =>
+    `${s.yeni} ürün eklenecek, ${s.guncel} ürün değişecek${s.arsivden === "0" ? "" : `, ${s.arsivden} ürün arşivden dönecek`}, ${s.h} satır atlanacak. ${s.sifir} ürünün fiyatı 0, ${s.sicrama} fiyat yarıdan fazla değişiyor, ${s.barkod} barkod değişiyor. Devam edilsin mi?`,
+  vazgec: "Vazgeç",
+  kapat: "Kapat",
+  sonuc: (yeni, guncel, arsivden) => `${yeni} ürün eklendi, ${guncel} ürün güncellendi, ${arsivden} ürün arşivden döndü`,
+  sonucBaslik: "İçe aktarma uygulandı",
+  geriAl: "Bu içe aktarmayı geri al",
+  geriAlBaslik: "İçe aktarma geri alınsın mı",
+  geriAlOnay: (n, m, k) => `${n} ürün önceki değerine döner, ${m} ürün arşive kalkar, ${k} ürün sonradan değiştiği ya da kullanıldığı için olduğu gibi kalır.`,
+  geriAlDugme: "Geri al",
+  atlananlar: "Olduğu gibi kalacaklar",
+  atlamaNedeni: { degisti: "sonradan değişti", cakisma: "eski kodu başka üründe", stok: "stok belgesinde" },
+  geriAlindi: "İçe aktarma geri alındı",
+  geriAlinan: (at, kisi) => `${at} tarihinde ${kisi} geri aldı`,
+  gecmis: "Son içe aktarmalar",
+  gecmisBos: "Henüz içe aktarma yok",
+  durum: { taslak: "Önizlendi", uygulandi: "Uygulandı", geri_alindi: "Geri alındı" },
+  ac: "Aç",
+  gecmisSayilari: (yeni, guncel, hatali) => `${yeni} yeni, ${guncel} değişen, ${hatali} uygulanmayan`,
+  bos: "(boş)",
+  evet: "Evet",
+  hayir: "Hayır",
+  nitelikler: "Nitelikler",
+  cikisUyarisi: "İşlem sürüyor: sayfadan çıkılsın mı?",
 };
 
 const EN: IceAktarmaMetinleri = {
@@ -127,6 +260,64 @@ const EN: IceAktarmaMetinleri = {
     fiyat_sicrama: "Price changes by more than half: {eski} → {yeni}",
     barkod_degisti: "Barcode changes: {eski} → {yeni}",
   },
+  baslik: "Import products",
+  aciklama: (sube) => `Add and update ${sube} products in bulk from a spreadsheet file (.xlsx or .csv)`,
+  katalogIndir: "Download catalogue (.xlsx)",
+  katalogIpucu: "Today's products: edit them and upload the file again",
+  dosyaSec: "Choose file (.xlsx, .csv)",
+  dosyaSecIpucu: "You see what changes first; nothing is written until you confirm",
+  cokBuyuk: "The file is larger than 4 MB: split it",
+  kural: "An empty cell keeps the value. Type - to remove it.",
+  okunuyor: "Reading the file…",
+  uygulaniyor: "Applying…",
+  geriAliniyor: "Undoing…",
+  indiriliyor: "Downloading…",
+  dosyaHatasi: "The file could not be imported",
+  onizlemeBaslik: (dosya) => `Preview: ${dosya}`,
+  sayac: { yeni: "New", guncel: "Updated", arsivden: "Restored", degismeyen: "Unchanged", hatali: "Not applied", uyarili: "Warnings" },
+  alanKirilimi: "Changed fields",
+  temizlenen: (n) => `${n} values removed`,
+  dosyadaOlmayan: (n) => `${n} products that are not in the file stay as they are`,
+  dosyaNotlari: "About the file",
+  oncekiUygulama: (at, kisi) => `This file was applied on ${at} by ${kisi}`,
+  hatalarBaslik: "Rows that will not be applied",
+  uyarilarBaslik: "Warnings",
+  degisikliklerBaslik: "Changes",
+  ilkler: (g, t) => `First ${g} of ${t}; the full report has all of them`,
+  satir: (n) => `Row ${n}`,
+  yeniUrun: "New product",
+  arsivdenDonecek: "Restored from the archive",
+  uygula: (n, h) => (h === "0" ? `Apply ${n} rows` : `Apply ${n} rows (${h} rows with errors are skipped)`),
+  uygulanacakYok: "Nothing to change",
+  hatalariIndir: "Download rows with errors (.xlsx)",
+  raporIndir: "Download full report (.xlsx)",
+  baskaDosya: "Choose another file",
+  yenidenOnizle: "Preview again",
+  onayBaslik: "Apply this import",
+  onay: (s) =>
+    `This adds ${s.yeni} products, changes ${s.guncel}${s.arsivden === "0" ? "" : `, restores ${s.arsivden}`} and skips ${s.h} rows. ${s.sifir} products cost 0, ${s.sicrama} prices change by more than half, ${s.barkod} barcodes change. Continue?`,
+  vazgec: "Cancel",
+  kapat: "Close",
+  sonuc: (yeni, guncel, arsivden) => `${yeni} products added, ${guncel} updated, ${arsivden} restored`,
+  sonucBaslik: "The import was applied",
+  geriAl: "Undo this import",
+  geriAlBaslik: "Undo this import",
+  geriAlOnay: (n, m, k) => `${n} products go back to their previous values, ${m} products are archived, ${k} products changed since or are in use and stay as they are.`,
+  geriAlDugme: "Undo",
+  atlananlar: "Staying as they are",
+  atlamaNedeni: { degisti: "changed since", cakisma: "old code is on another product", stok: "in a stock document" },
+  geriAlindi: "The import was undone",
+  geriAlinan: (at, kisi) => `Undone on ${at} by ${kisi}`,
+  gecmis: "Recent imports",
+  gecmisBos: "No imports yet",
+  durum: { taslak: "Previewed", uygulandi: "Applied", geri_alindi: "Undone" },
+  ac: "Open",
+  gecmisSayilari: (yeni, guncel, hatali) => `${yeni} new, ${guncel} updated, ${hatali} not applied`,
+  bos: "(empty)",
+  evet: "Yes",
+  hayir: "No",
+  nitelikler: "Attributes",
+  cikisUyarisi: "The import is still running: leave the page?",
 };
 
 /** Şubenin dilindeki metinler; tanınmayan dil Türkçe */
@@ -160,4 +351,39 @@ export function iceSorunMetni(s: IceSorun, dil: SubeDili | string | null | undef
     if (k === "sayi" && typeof v === "number") return v.toLocaleString(yerel);
     return String(v);
   });
+}
+
+/** Dilin sayı biçimi ("en-GB" / "tr-TR") */
+export function iceYerel(dil: SubeDili | string | null | undefined): string {
+  return dil === "en" ? "en-GB" : "tr-TR";
+}
+
+/** Değişikliğin alanının şubenin dilindeki adı: sütunun şablon başlığı; nitelikler "Attributes" */
+export function alanEtiketi(alan: string, dil: SubeDili | string | null | undefined): string {
+  return alan === "nitelikler" ? iceAktarmaMetinleri(dil).nitelikler : sutunAdi(alan, dil);
+}
+
+const TUTAR_ALANLARI = new Set(["fiyat", "listeFiyati", "alisMaliyeti"]);
+
+/**
+ * Değişikliğin bir değerinin yazımı (ekran ve rapor dosyası): boş "(empty)", tutar şubenin para biriminde, Satışta Yes/No,
+ * birim şubenin dilindeki adıyla, nitelikler "Colour: Navy, Size: L"
+ */
+export function alanDegeriMetni(alan: string, v: unknown, o: { dil: SubeDili | string | null | undefined; currency: string | null | undefined; yerel?: string }): string {
+  const m = iceAktarmaMetinleri(o.dil);
+  if (v == null || v === "" || (Array.isArray(v) && v.length === 0)) return m.bos;
+  if (TUTAR_ALANLARI.has(alan) && typeof v === "number") return fiyatMetni(v, o.currency ?? null, o.yerel ?? iceYerel(o.dil));
+  if (alan === "aktif" && typeof v === "boolean") return v ? m.evet : m.hayir;
+  if (alan === "satisBirimi" && typeof v === "string" && satisBirimiMi(v)) return SATIS_BIRIMI_ADLARI[v][o.dil === "en" ? "en" : "tr"];
+  if (alan === "nitelikler" && Array.isArray(v)) return v.map((n: { name?: unknown; value?: unknown }) => `${String(n?.name ?? "")}: ${String(n?.value ?? "")}`).join(", ");
+  return String(v);
+}
+
+/** Alan kırılımının satırı: "Price 120, List price 40, Category 12" (alan sırası sabit; sıfırlar yazılmaz) */
+export function alanKirilimiMetni(alanlar: IceSayilar["alanlar"], dil: SubeDili | string | null | undefined): string {
+  const yerel = iceYerel(dil);
+  return Object.entries(alanlar)
+    .filter(([, n]) => (n ?? 0) > 0)
+    .map(([a, n]) => `${alanEtiketi(a, dil)} ${(n ?? 0).toLocaleString(yerel)}`)
+    .join(", ");
 }

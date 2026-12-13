@@ -11,14 +11,17 @@ import { getDb } from "@/server/db";
 import {
   ICE_DEGISTI,
   ICE_DOSYA_SECIN,
+  ICE_RAPOR_YOK,
   ICE_SURE_DOLDU,
   ICE_TASLAK_YOK,
   ICE_YARIS,
+  iceAktarmaDosyasi,
   iceAktarmaGeriAl,
   iceAktarmaGeriAlOnizle,
   iceAktarmaOnizle,
   iceAktarmaUygula,
   iceAktarmaYenidenOnizle,
+  type IceDosyaTuru,
 } from "@/server/perakende/ice-aktarma";
 import type { KatalogKisisi } from "@/server/perakende/katalog";
 import { UserError } from "@/server/user-error";
@@ -107,4 +110,24 @@ export async function magazaIceAktarmaGeriAl(subeId: string, aktarmaId: number, 
   const r = await sarmala(() => iceAktarmaGeriAl(kisiOf(me), subeId, aktarmaId, planOzeti, getDb()));
   if (r.ok) yenile();
   return r;
+}
+
+const DOSYA_TURLERI: ReadonlySet<unknown> = new Set<IceDosyaTuru>(["katalog", "hatalar", "rapor"]);
+
+/**
+ * İndirilen dosya: bugünkü katalog (şablon), aktarmanın hatalı satırları ya da tam raporu; .xlsx baytları base64 (yanıt
+ * sınırının altında: 10.000 ürünün kataloğu ve raporu docs/PERAKENDE-KATALOG.md §10'da ölçülü). Yazım yok
+ */
+export async function magazaIceAktarmaDosyasi(
+  subeId: string,
+  tur: IceDosyaTuru,
+  aktarmaId: number | null,
+): Promise<{ ok: true; deger: { ad: string; base64: string } } | IceEylemHatasi> {
+  const me = await requireCan("katalog.yonet");
+  if (typeof subeId !== "string" || !DOSYA_TURLERI.has(tur)) return hata("genel", ICE_RAPOR_YOK);
+  if (tur !== "katalog" && !kimlikMi(aktarmaId)) return hata("suresi_doldu", ICE_TASLAK_YOK);
+  return sarmala(async () => {
+    const d = await iceAktarmaDosyasi(kisiOf(me), subeId, tur, tur === "katalog" ? null : aktarmaId, getDb());
+    return { ad: d.ad, base64: Buffer.from(d.bayt).toString("base64") };
+  });
 }
