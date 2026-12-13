@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.79.0 (14 Aralık 2026)
+
+- Mağazada kimin neyi görüp neyi yapabildiği netleşti: şubesi seçilmemiş personel mağaza ekranlarını açamaz ve mağaza ya da yurt dışı şubesinin hesabı şubesiz bırakılamaz; mağazanın Bugün ekranında kafe kartı yerine süren sayımı, taslak mal kabulü ve onay bekleyen işleri sayıyla gösteren "Bugün mağazada" kartı var (yabancı para birimli mağazada Bugün tutarsız açılır); telefonun alt menüsü mağazada Sayım'la başlar.
+
 ## 0.77.0 (14 Aralık 2026)
 
 - Mağaza kasasının önceki günlerin fişinden yaptığı iadeler Kasa raporunda ayrı görünür ve nakit iade beklenen nakitten düşülür: iade belgeleri, ödeme türü ve KDV dökümü, net ciro (satış − iade) ayrı satırda; satış rakamları değişmez, Satışlar'da ayın iadesi ayrı satırda yazar. Asistan gün sonunda iadeyi söyler, muhasebe paketinde iadeler ayrı sekmededir; kasanın iade bilgisi okunamazsa otomatik rapor ve gün sonu e-postası bunu açıkça yazar.
