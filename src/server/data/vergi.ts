@@ -54,6 +54,7 @@ export async function loadVergiEkrani(now = new Date()): Promise<VergiEkrani> {
   const gecenYil = Number(gecen.slice(0, 4));
   const [[state], model, branches, periods] = await Promise.all([
     db.select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, PAYROLL_SETTINGS_KEY)).limit(1),
+    // şube-ayrımı: vergi.firma
     loadModel({ scope: ALL_BRANCHES }),
     listBranches(),
     loadClosedPeriods(db),

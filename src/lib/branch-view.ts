@@ -420,6 +420,12 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
     kind: "yalniz-firma",
     reason: "Sabah ve haftalık e-postası işletmenin tamamı için kurulur; şubeye bağlı alıcı kendi şubesinin grubunu alır",
   },
+  {
+    id: "vergi.firma",
+    where: "src/server/data/vergi.ts#loadVergiEkrani",
+    kind: "yalniz-firma",
+    reason: "Vergi şubeye bölünmez (sahibin kararı 27 Kasım 2026): Vergi ekranının KDV'si, kârı, geçici vergisi ve maaş vergileri seçimden bağımsız Tümü'yle (Türk lirası şubeler ve işletme geneli) okunur",
+  },
   // Bütünlük ve ortak veri
   { id: "costs.dataMonths", where: "src/server/actions/costs.ts#dataMonths", kind: "butunluk", reason: "Personelin ve sabit giderin silme engeli bütün şubelerin aylarına bakar" },
   {
