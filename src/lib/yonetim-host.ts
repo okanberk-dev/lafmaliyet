@@ -159,11 +159,38 @@ export const konsolSubeYolu = (id: string) => `${KONSOL_SUBE_YOLU}/${encodeURICo
 export const KONSOL_YENI_SUBE_YOLU = `${YONETIM_YOLU}/yeni-sube`;
 
 /**
+ * Konsolun adım adım sihirbazları (Genel durum › Sihirbazlar; liste src/lib/konsol-durum.ts KONSOL_SIHIRBAZLARI):
+ * hepsi var olan sunucu eylemlerinin üstünde arayüz. Şube açma sihirbazı kendi adresinde kalır (KONSOL_YENI_SUBE_YOLU)
+ */
+export const KONSOL_SIHIRBAZ_YOLU = `${YONETIM_YOLU}/sihirbaz`;
+/** Kasayı yeni bilgisayara taşı: eski kasayı serbest bırak, yeni kurulum bağlantısı, bağlantı durumu */
+export const KONSOL_KASA_TASI_YOLU = `${KONSOL_SIHIRBAZ_YOLU}/kasa-tasi`;
+/** Yönetici ekle: yeni hesap ya da var olan hesaba yöneticilik */
+export const KONSOL_YONETICI_EKLE_YOLU = `${KONSOL_SIHIRBAZ_YOLU}/yonetici-ekle`;
+/** Şubeyi kapat: sonuçlar, adla onay */
+export const KONSOL_SUBE_KAPAT_YOLU = `${KONSOL_SIHIRBAZ_YOLU}/sube-kapat`;
+/** Kasaları güncelle: kasaları seç, sürüm, gönder */
+export const KONSOL_KASA_GUNCELLE_YOLU = `${KONSOL_SIHIRBAZ_YOLU}/kasa-guncelle`;
+/** Şubeyi AsilPOS'a geçir: kontrol listesi, güvenli sırayla */
+export const KONSOL_ASILPOS_GECIS_YOLU = `${KONSOL_SIHIRBAZ_YOLU}/asilpos-gecis`;
+
+/** Sihirbazın açıkken seçili kalan bölümü (ray ve alt sekme çubuğu) */
+const SIHIRBAZ_BOLUMU: Readonly<Record<string, string>> = {
+  [KONSOL_KASA_TASI_YOLU]: KONSOL_SUBELER_YOLU,
+  [KONSOL_SUBE_KAPAT_YOLU]: KONSOL_SUBELER_YOLU,
+  [KONSOL_ASILPOS_GECIS_YOLU]: KONSOL_SUBELER_YOLU,
+  [KONSOL_YONETICI_EKLE_YOLU]: KONSOL_YONETICILER_YOLU,
+  [KONSOL_KASA_GUNCELLE_YOLU]: KONSOL_LISANS_YOLU,
+};
+
+/**
  * Bölüm bu yolda seçili mi: Genel durum yalnız kendi adresinde; Şubeler ve kasalar şubenin işlem sayfasında ve şube
- * açma sihirbazında da seçili kalır
+ * açma sihirbazında da seçili kalır; öbür sihirbazlarda işin bölümü seçili (SIHIRBAZ_BOLUMU)
  */
 export function sekmeAcik(href: string, yol: string): boolean {
   if (yol === href) return true;
+  const sihirbaz = Object.entries(SIHIRBAZ_BOLUMU).find(([s]) => altinda(yol, s));
+  if (sihirbaz) return sihirbaz[1] === href;
   return href === KONSOL_SUBELER_YOLU && (altinda(yol, KONSOL_SUBE_YOLU) || altinda(yol, KONSOL_YENI_SUBE_YOLU));
 }
 

@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.71.0 (13 Aralık 2026)
+
+- Yönetim konsoluna beş yeni sihirbaz geldi: kasayı yeni bilgisayara taşıma, yönetici ekleme, şubeyi kapatma, kasaları güncelleme ve şubeyi AsilPOS'a geçirme; her biri adım adım ve güvenli sırayla ilerler.
+
 ## 0.70.1 (11 Aralık 2026)
 
 - Yönetim konsolunun sayfaları açılırken sunucu, oturumu boşuna ikinci kez okumuyor ve hata kaydına gereksiz satır düşmüyor.

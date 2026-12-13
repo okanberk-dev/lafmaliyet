@@ -248,9 +248,9 @@ test("şube kartları: açık fiziksel şubeler; durum metinle (renk tek başın
   assert.deepEqual([kapali(KASA_SESSIZ_SAAT + 1).durum, kapali(KASA_SESSIZ_SAAT + 1).ton], ["Çevrimdışı", "amber"]);
 });
 
-test("sihirbaz listesi: tek listeden; bugün Yeni şube ve Hızlı ekle, adresleri konsolun", () => {
+test("sihirbaz listesi: tek listeden; Yeni şube ve Hızlı ekle başta, adresleri konsolun (öbürleri tests/konsol-sihirbazlari.test.ts)", () => {
   assert.deepEqual(
-    KONSOL_SIHIRBAZLARI.map((s) => [s.id, s.href]),
+    KONSOL_SIHIRBAZLARI.slice(0, 2).map((s) => [s.id, s.href]),
     [
       ["yeni-sube", KONSOL_YENI_SUBE_YOLU],
       ["hizli-ekle", `${KONSOL_SUBELER_YOLU}#hizli-ekle`],

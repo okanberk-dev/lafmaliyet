@@ -11,7 +11,19 @@
 import { geride, kurulumlariEsle, lisansAktif, type KasaKurulumu, type KasaListesi } from "./asilpos/kasa-guncelleme";
 import type { IlkPersonelDurumu } from "./asilpos/kasa-acilis";
 import type { KasaDurumu } from "./asilpos/kasa-durumu";
-import { KONSOL_IKI_ADIM_YOLU, KONSOL_LISANS_YOLU, KONSOL_SUBELER_YOLU, KONSOL_YENI_SUBE_YOLU, KONSOL_YONETICILER_YOLU, konsolSubeYolu } from "./yonetim-host";
+import {
+  KONSOL_ASILPOS_GECIS_YOLU,
+  KONSOL_IKI_ADIM_YOLU,
+  KONSOL_KASA_GUNCELLE_YOLU,
+  KONSOL_KASA_TASI_YOLU,
+  KONSOL_LISANS_YOLU,
+  KONSOL_SUBE_KAPAT_YOLU,
+  KONSOL_SUBELER_YOLU,
+  KONSOL_YENI_SUBE_YOLU,
+  KONSOL_YONETICI_EKLE_YOLU,
+  KONSOL_YONETICILER_YOLU,
+  konsolSubeYolu,
+} from "./yonetim-host";
 
 /** Çevrimdışı kasa bu kadar saattir görülmüyorsa "Dikkat isteyenler"e girer (kısa kesinti, gece kapanışı sayılmaz) */
 export const KASA_SESSIZ_SAAT = 24;
@@ -279,6 +291,41 @@ export const KONSOL_SIHIRBAZLARI = [
     aciklama: "Tek formda şube açın; ayrıntıları sonra Şube işlemleri'nde düzenleyin.",
     href: `${KONSOL_SUBELER_YOLU}#hizli-ekle`,
     simge: "hizli",
+  },
+  {
+    id: "kasa-tasi",
+    baslik: "Kasayı yeni bilgisayara taşı",
+    aciklama: "Eski kasayı durdurun, yeni bilgisayara kurulum bağlantısı gönderin.",
+    href: KONSOL_KASA_TASI_YOLU,
+    simge: "tasi",
+  },
+  {
+    id: "yonetici-ekle",
+    baslik: "Yönetici ekle",
+    aciklama: "Yeni hesap açın ya da var olan bir hesaba yöneticilik verin.",
+    href: KONSOL_YONETICI_EKLE_YOLU,
+    simge: "yonetici",
+  },
+  {
+    id: "sube-kapat",
+    baslik: "Şubeyi kapat",
+    aciklama: "Kasaya, siteye ve hesaplara etkisini görün, adını yazıp kapatın.",
+    href: KONSOL_SUBE_KAPAT_YOLU,
+    simge: "kapat",
+  },
+  {
+    id: "kasa-guncelle",
+    baslik: "Kasaları güncelle",
+    aciklama: "Kasaları seçin, sürümlerini görün, güncellemeyi gönderin.",
+    href: KONSOL_KASA_GUNCELLE_YOLU,
+    simge: "guncelle",
+  },
+  {
+    id: "asilpos-gecis",
+    baslik: "Şubeyi AsilPOS'a geçir",
+    aciklama: "Kontrol listesiyle güvenli sırada: kasa, deneme günü, kasa programı, geçiş günü.",
+    href: KONSOL_ASILPOS_GECIS_YOLU,
+    simge: "gecis",
   },
 ] as const satisfies readonly { id: string; baslik: string; aciklama: string; href: string; simge: string }[];
 
