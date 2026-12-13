@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.75.0 (13 Aralık 2026)
+
+- Mağazanın ürünleri Excel ya da CSV dosyasıyla toplu eklenip güncellenebilir: Ürünler ekranındaki İçe aktar'dan bugünkü katalog Excel olarak indirilir, düzenlenip geri yüklenir. Yüklemeden önce hangi ürünün ekleneceği, neyin değişeceği ve hangi satırın neden uygulanamayacağı gösterilir; hatalı satırlar ayrı bir dosya olarak indirilip düzeltilebilir. Aynı dosya yeniden yüklenirse yalnız değişenler yazılır, boş hücre değeri değiştirmez. Son içe aktarma 7 gün içinde geri alınabilir. Alış maliyetini yalnız yönetici içe aktarır. Tuzla ve Marina'da hiçbir şey değişmedi.
+
 ## 0.74.0 (12 Aralık 2026)
 
 - Mağazanın ürünleri Ürünler ekranından yönetilir: ad, SKU ya da barkodla aranır (okuyucuyla da), durum ve kategoriye göre süzülür, yeni ürün eklenir, düzenlenir ve onayla arşive kaldırılır; ürünün çeşitleri ve değişiklik geçmişi görünür. Barkodun son hanesi tutmazsa uyarı çıkar, kayıt yine yapılır. Alış maliyetini yalnız yönetici görür. Birden çok ürünün ya da bir kategorinin fiyatı, indirimi, vergi kodu ve sınıflandırma kodu topluca değiştirilir: önce neyin değişeceği gösterilir, sonra tek seferde uygulanır; o arada başkasının değiştirdiği ürün atlanır. Ürün bul ekranında personel barkodu okutup fiyatı, çeşitleri ve kasanın bildirdiği son stoğu görür; maliyet görünmez, düzenleme yapılamaz, kör sayım sürerken stok sayısı yalnız yetkiliye görünür. Telefonda alt menüde personele Sayım ve Ürün bul var. Tuzla ve Marina'da hiçbir şey değişmedi.

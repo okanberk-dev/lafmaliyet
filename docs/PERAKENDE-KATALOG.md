@@ -81,6 +81,8 @@ durdurur ve aynı cümle döner (ham veritabanı hatası kullanıcıya gitmez).
 Ürün silinmez, arşivlenir: yakında stok belgeleri (KP-46a) ve günün satırları (KP-20b) ürüne bağlanacak. Arşivdeki ürün
 listede görünmez (süzgeçle görünür), barkodla bulunur, düzenlenemez ("Ürün arşivde: önce arşivden geri alın") ve barkodunu
 ve stok kodunu tutar: aynı barkodla yeni ürün açılmaz, geri alınca çakışma çıkmaz. Arşivlemek ve geri almak `rev`'i artırır.
+İçe aktarmanın geri alınması eklediği ürünü silmez, arşivler; sonraki içe aktarma geri almayla arşivlenmiş ve dokunulmamış
+ürünü arşivden alır (§10.7).
 
 ## 4. Kim ne yapar
 
@@ -112,7 +114,8 @@ varsayılan uygulamaz).
 
 Her yazım tek veritabanı işlemidir: satır, `rev` + 1 ve işlem geçmişi satırı birlikte. İşlem geçmişi (şubenin):
 "Perakende ürünü eklendi", "Perakende fiyatı değişti" (eski → yeni, liste fiyatı dahil), "Perakende ürünü güncellendi" (değişen
-alanların adı), "Perakende ürünü arşivlendi", "Perakende ürünü arşivden alındı".
+alanların adı), "Perakende ürünü arşivlendi", "Perakende ürünü arşivden alındı"; içe aktarmanın özet satırları "Perakende içe aktarma" ve
+"Perakende içe aktarma geri alındı" (§10.8).
 
 ## 6. Kafeyi koruyanlar
 
@@ -161,7 +164,7 @@ KP-22 menü ucunda perakende kalemini bu tablodan kurar; alanlar kasanın mağaz
 
 ## 8. Sıradakiler
 
-KP-20b (gün alımında perakende satırını bu kataloğa bağlamak), KP-21 (toplu içe aktarma), KP-22 (menü ucunda perakende
+KP-20b (gün alımında perakende satırını bu kataloğa bağlamak), KP-21 (toplu içe aktarma; geldi, §10), KP-22 (menü ucunda perakende
 kalemi), KP-23 (ürün ekranı ve sunucu eylemleri; geldi, §9), KP-46a (stok belgesi ürüne bağlanır; [MAGAZA-STOK.md](MAGAZA-STOK.md)), KP-56 (rol tablosu; alış maliyetini
 kimin gördüğü orada kesinleşir).
 
@@ -308,3 +311,222 @@ Kafenin sayfaları perakende tablolarını okumaz (sızıntı taraması: `tests/
 veritabanıyla akış `tests/magaza-urun-db.test.ts` (liste, kapı, maliyet, kör sayım, önizleme = uygulama, yarışlar, geçmiş),
 tarayıcıda `scripts/magaza-urun-e2e.ts` (320, 768 ve 1280 px; yatay taşma, 44 px hedef, İngilizcede Türkçe harf). Tarayıcı
 denemesi Turbopack derlemesiyle koşar: Tailwind yalnız Turbopack'in yükleyicisinde, `--webpack` derlemesi biçimsiz çizer.
+
+## 10. Toplu içe aktarma (KP-21)
+
+Madame Coco'nun yaklaşık 3.500 ürünü tek tek girilmez: bugünkü katalog bir tablo dosyası (.xlsx) olarak indirilir, Excel'de
+ya da başka bir tablo programında düzenlenir ve geri yüklenir; yeni satırlar ürün olarak eklenir, değişen hücreler ürünü
+günceller. Kafenin (Tuzla, Marina) hiçbir ekranı, tablosu ve dosyası değişmez.
+
+### 10.1 Akış
+
+Ürünler başlığındaki **Import / İçe aktar** düğmesi `/panel/magaza/urunler/ice-aktar` sayfasını açar (`katalog.yonet`;
+menüye ve palete girmez). Akış:
+
+1. **İndir.** "Download catalogue (.xlsx)": şubenin arşivde olmayan bütün ürünleri, Panel ID sütunuyla. Katalog boşsa yalnız
+   başlıklar ve varsayılan nitelik sütunları gelir. İkinci sayfa (Instructions / Açıklama) kuralları ve örnek bir satırı
+   anlatır; okurken yok sayılır.
+2. **Düzenle.** Satır eklenir, hücre değiştirilir; sütun silmek ya da sırasını değiştirmek serbesttir (sütun başlığından
+   tanınır). Site ya da tedarikçi dosyası da yüklenebilir: tanınan sütunlar okunur, öbürleri adıyla listelenip yok sayılır.
+3. **Yükle.** .xlsx ya da .csv (en çok 4 MB). Dosya sunucuda okunur; hiçbir şey yazılmadan **önizleme** gelir: sayaçlar (yeni,
+   değişen, değişmeyen, arşivden alınacak, uygulanmayacak, uyarılı, dosyada olmayan), dosya notları, ilk 100 hata, ilk 50 uyarı
+   ve ilk 50 değişiklik (alan alan eski → yeni). "Hatalı satırları indir" ve "Tam raporu indir" önizlemede de çalışır.
+4. **Uygula.** Onay penceresi kaç satırın yazılacağını, kaç hatalı satırın atlanacağını ve uyarıların sayısını söyler.
+   Uygulama tek veritabanı işlemidir; sonuç sayfası `?aktarma=<id>` adresinde yeniden açılır (bağlantı koparsa da sonuç
+   bulunur).
+5. **Geri al.** Son içe aktarma 7 gün içinde, önce neyin geri döneceği gösterilerek geri alınır (§10.7).
+
+Sayfanın altında son 10 içe aktarma (dosya, kişi, an, sayılar, durum) listelenir; her birinin sonucu açılır.
+
+### 10.2 Sütunlar
+
+Başlık 1. satırdadır. Şablonun başlıkları şubenin dilindedir (Madame Coco'da İngilizce); okurken Türkçe ve İngilizce adların
+ve yaygın eş adların (Shopify ve WooCommerce'in "Variant SKU", "EAN", "GTIN, UPC, EAN, or ISBN", "Compare-at price" gibi)
+hepsi tanınır. Büyük/küçük harf, Türkçe harf, boşluk ve noktalama fark etmez.
+
+| Alan | Şablon (EN / TR) | Kural |
+| --- | --- | --- |
+| Panel no | Panel ID / Panel no | Ürünün paneldeki numarası; ürün bu şubede olmalı. Yeni satırda boş bırakılır |
+| SKU | SKU / Stok kodu (SKU) | En çok 40; şubede tekil (arşiv dahil) |
+| Barkod | Barcode / Barkod | En çok 40; şubede tekil; son hane (GS1) tutmazsa uyarı |
+| Ad | Name / Ürün adı | 1–200; yeni üründe zorunlu |
+| Fiyat | Price (KES) / Fiyat (KES) | Tutar; KES tam şilin; yeni üründe zorunlu |
+| Liste fiyatı | List price (KES) / Liste fiyatı (KES) | Fiyattan küçük olamaz |
+| Vergi kodu | Tax code / Vergi kodu | Ülkenin kodu (KE: B %16, C %0, A muaf); boş = şubenin varsayılanı |
+| Satış birimi | Unit / Satış birimi | pcs, pair, set, pack, m, kg ve Türkçe adları; yeni üründe varsayılan adet |
+| Kategori | Category / Kategori | Seviyeler " > " ile |
+| Grup kodu | Group code / Grup kodu | Çeşitleri bir araya toplar |
+| Nitelik | Attribute: Colour / Nitelik: Renk | Her nitelik ayrı sütun; ürün başına en çok 8 |
+| Satışta | On sale / Satışta | Yes/No, Y/N, True/False, Evet/Hayır, 1/0; yeni üründe Yes |
+| KRA alanları | Country of origin, Packaging unit, Quantity unit, Classification code (KRA) | Kasanın KRA alanları (§7) |
+| Alış maliyeti | Cost (KES) / Alış maliyeti (KES) | Yalnız yönetici (§10.9) |
+
+Para sütununun ayracı şubenin para birimi olmalı ("Price (KES)", "Price (KSh)" ya da ayraçsız); "Price (USD)" dosyayı durdurur.
+Tanınmayan başlıklar (düz "ID", "Regular price", "Sale price", "Categories", "Stock", "Images", "Description" ve
+WooCommerce'in "Attribute 1 name/value" çiftleri) okunmaz ve önizlemenin notunda adıyla listelenir. Hata dosyasının "Error"
+ve "Row" sütunları sessizce yok sayılır. Aynı alana iki sütun, hiç tanınan sütun olmaması ya da Panel ID, SKU ve barkodun
+üçünün de olmaması dosya hatasıdır.
+
+### 10.3 Boş hücre ve "-"
+
+- Dosyada sütunu olmayan alan değişmez; **boş hücre de değişmez.** Site dışa aktarımındaki boş sütun kataloğu silmez.
+- **"-"** (ya da "–", "—") alanı temizler: liste fiyatı (indirim biter), vergi kodu (şubenin varsayılanı), kategori, grup
+  kodu, KRA alanları, maliyet; nitelik sütununda o niteliği kaldırır.
+- Panel no, SKU, barkod, ad, fiyat, satış birimi ve satışta alanında "-" hatadır (temizlenemez).
+
+### 10.4 Eşleme
+
+- Satırda **Panel no** varsa ürün odur. Yoksa **barkod ve SKU birlikte** aranır: biri bulunursa o ürün güncellenir, ikisi
+  farklı ürünleri gösterirse satır hatalıdır, hiçbiri bulunmazsa yeni ürün açılır. Üçü de boşsa satır hatalıdır (anahtarsız
+  ürün ikinci aktarımda çoğalırdı).
+- Rakamdan oluşan barkod ve SKU'da tam eşleşme yoksa baştaki sıfırları atılmış hâline bakılır: tek ürün bulunursa eşleşir,
+  saklı değer değişmez ve satıra "sıfır farkı" uyarısı yazılır (tablo programının düşürdüğü sıfır yeni ürün açtırmaz).
+  Sıfır onarılmaz.
+- Barkod ya da SKU değiştirilebilir; yeni değer başka bir üründeyse satır hatalıdır (**takas yok**). Barkodun değişmesi
+  uyarıdır.
+- Dosyada iki satır aynı ürünü ya da aynı anahtarı gösterirse ikisi de hatalıdır.
+- Arşivdeki ürün içe aktarmayla değişmez ("ürün arşivde"); tek ayrık: geri almanın arşivlediği ve o günden beri
+  dokunulmamış ürün arşivden alınır (§10.7). Dosyada olmayan ürün arşivlenmez, yalnız sayısı gösterilir.
+
+### 10.5 Biçim
+
+- **Dosya türü** içeriğinden anlaşılır: .xlsx ya da CSV (.csv, .txt, .tsv). Eski .xls, .ods ve Numbers "save as .xlsx or
+  CSV" der. XLSX'te "Products"/"Ürünler" adlı sayfa, yoksa görünen ilk sayfa okunur; başka dolu sayfa varsa not düşülür.
+  Gizli satır okunur ve sayısı notta yazar.
+- **Tarih hücresi** her sütunda hatadır (Excel'in tarihe çevirdiği "1-2" gibi kodlar geri getirilemez).
+- **Formül:** saklı sonucu okunur ve sayısı notta yazar; sonucu olmayan formül hatadır.
+- **Bilimsel gösterim** ("8.68E+12") kod sütununda hatadır; sayı hücresindeki kod yalnız tam sayı ve 15 haneden kısaysa
+  alınır ("000123" biçimli hücrenin sıfırları korunur). Barkodu sayı olarak saklanmış satırların sayısı notta yazar.
+- **Tutar** yerelden bağımsız okunur: "1,990", "1.990", "1 990", "KES 1,990", "Ksh 1,990/=" aynı; "1,990.50" ve "1.990,50"
+  ondalıklı. Eksi tutar ve iki anlamlı yazım hatadır. KES'te kuruş kabul edilmez.
+- **CSV kodlaması:** BOM'a bakılır (UTF-8, UTF-16); BOM'suz dosya UTF-8 değilse Windows-1252 sayılır ve not düşülür (Mac'in
+  eski CSV'sinde harf yanlış okunabilir). **Ayıraç** ilk satırın "sep=" satırından ya da virgül, noktalı virgül ve sekmeden
+  hangisiyle en çok başlık tanınıyorsa odur.
+
+### 10.6 Hatalı satır ve önizleme = uygulama
+
+- Satır başına en çok 5 sorun toplanır; son kapı ürün formunun kurallarıdır (aynı şema ve aynı fiyat kuralı).
+- **Hatasız satırlar yazılır, hatalılar nedenleriyle listelenir.** Tek hatalı satır öbür 3.499 satırı bekletmez. "Hatalı
+  satırları indir" dosyası (Error, Row ve özgün sütunlar) düzeltilip olduğu gibi yeniden yüklenir: yalnız düzeltilen satırlar
+  işlenir.
+- **Uyarılar** satırı durdurmaz: barkodun son hanesi tutmuyor, fiyat 0, fiyat yarıdan çok değişiyor, barkod değişti, sıfır
+  farkı. Sayıları onay penceresinde yazar.
+- **Önizleme = uygulama.** Önizleme veritabanına bir taslak yazar (okunan hücreler, hedef ürünler, planın karması). Uygulama
+  aynı planı kilit altında güncel katalogla yeniden kurar; karma önizlenenle aynı değilse hiçbir şey yazılmaz ("The catalogue
+  changed after the preview: preview again"; ekranda "Preview again" düğmesi dosyayı yeniden seçtirmeden önizler).
+  Kullanıcının onayladığı fark ile yazılan fark birebir aynıdır.
+- Taslağı yalnız açan kişi uygular, taslak 24 saat yaşar; aynı taslağın ikinci uygulaması aynı sonucu döner, ikinci kez
+  yazmaz. Aynı dosya daha önce uygulandıysa önizleme bunu söyler.
+- **Aynı dosya yeniden yüklenirse 0 işlem** (indir → yükle gidiş-dönüşü testle sabit; nitelik sırası ve "boş vergi kodu =
+  varsayılan" fark sayılmaz).
+- Kilit sırası: şubenin içe aktarma kilidi → şube satırı (`for share`) → taslak → ürünler (artan id). Ürün formu aynı sırayla
+  kilitler, döngü yoktur. Kilit 10 saniyede alınamazsa "Katalogda başka bir yazım sürüyor"; aynı anda başka ürüne aynı barkod
+  yazılırsa bütün işlem geri sarılır.
+
+### 10.7 Geri alma
+
+- Yalnız şubenin **en son uygulanmış** içe aktarması, **7 gün** içinde geri alınır. Kim geri alırsa alsın (`katalog.yonet`);
+  alış maliyeti yazmış içe aktarmayı yalnız yönetici geri alır. Önce önizleme gösterilir; uygulamadaki karma kuralı burada da
+  geçerlidir. Geri almanın geri alınması yoktur: düzeltilmiş dosya yeniden yüklenir.
+- Güncellenen ürünün **yalnız içe aktarmanın değiştirdiği alanları** eski değerine döner.
+- Eklenen ürün **silinmez, arşivlenir** (§3; ürün geçmişi ürüne bağlıdır, KP-22'de arşiv kasaya iner). Arşivden alınan ürün
+  yeniden arşivlenir.
+- **Atlananlar** (sayısı ve nedeni sonuçta): içe aktarmadan sonra elle ya da başka bir yazımla değişmiş ürün; eski barkodu ya
+  da SKU'su bu arada başka bir ürüne geçmiş ürün; eklenmiş ve bir stok belgesine ya da sayım okutmasına girmiş ürün
+  (arşivlenmez).
+- **Geri gelme:** geri almanın arşivlediği ürün, o günden beri hiç değişmediyse (sürümü geri almanın yazdığı sürümse) sonraki
+  içe aktarmada dosyadaki satırıyla **arşivden alınır**; elle değiştirilmiş ya da elle arşivlenmişse satır "ürün arşivde"
+  hatası alır.
+
+### 10.8 Kayıt
+
+- Göç 0134 (yalnız ekleme): `perakende_ice_aktarmalar` (dosya adı, biçim, dosya ve plan karması, durum: taslak, uygulandı,
+  geri alındı; sayılar; kim ve ne zaman; rapor 30 gün saklanır) ve `perakende_ice_aktarma_urunleri` (ürün başına işlem, eski
+  ve yeni değerler, sonraki sürüm; geri almanın tek kaynağı). Var olan tablolara sütun eklenmedi.
+- Ürün geçmişine (§9.6) var olan türler toplu olarak yazılır; satır "içe aktarma" ya da "içe aktarma geri alındı" rozetini
+  taşır.
+- İşlem geçmişi: ürün başına "Perakende ürünü eklendi", "Perakende fiyatı değişti", "Perakende ürünü güncellendi",
+  "Perakende ürünü arşivden alındı", "Perakende ürünü arşivlendi" (detayın sonunda "(içe aktarma)" ya da "(içe aktarma geri
+  alındı)") ve bir özet satırı: "Perakende içe aktarma" (`{dosya}: n eklendi, m güncellendi, k arşivden alındı; h satır
+  uygulanmadı`), "Perakende içe aktarma geri alındı" (`{dosya}: n ürün eski değerine döndü, m arşivlendi, k atlandı`).
+
+### 10.9 Yetki ve maliyet
+
+- Eylemler `requireCan("katalog.yonet")` (yönetici, müdür), veri katmanı §4'teki kapıyla: müdür yalnız kendi şubesinde;
+  "Tümü", kafe ve kapalı şube reddedilir. Personel sayfayı açamaz.
+- **Alış maliyetini yalnız yönetici içe aktarır.** Müdürün dosyasındaki Cost sütunu okunmaz ve önizlemede notla söylenir;
+  müdürün indirdiği katalogda, hata dosyasında ve raporda Cost sütunu, değişiklik listesinde maliyet satırı yoktur
+  (yöneticinin maliyetli içe aktarmasının raporunu müdür indirse de).
+- İndirmeler eylemden base64 olarak gelir (yeni dosya ucu yok); dosyanın dili şubenin dilidir.
+
+### 10.10 Sınırlar
+
+| Ne | Sınır |
+| --- | --- |
+| Dosya | 4 MB (gönderilmeden ve sunucuda denetlenir) |
+| Satır | 10.000 dolu veri satırı |
+| Sütun | 250 |
+| Hücre (tanınan sütunda) | 1.000 karakter |
+| .xlsx'in içi | 500 parça, açılınca 40 MB (sıkıştırma bombası açılmadan durur) |
+| Taslak | 24 saat |
+| Geri alma | 7 gün, yalnız son içe aktarma |
+| Rapor | 30 gün |
+| Ekranda | ilk 100 hata, ilk 50 uyarı, ilk 50 değişiklik, son 10 içe aktarma |
+
+Sayfa ve eylemleri 60 saniyelik süreyle çalışır (`maxDuration`).
+
+### 10.11 Ölçüm
+
+`OLCUM_SUNUCU_URL=postgres://…/postgres npx tsx scripts/perakende-urun-olcum.ts`, 13 Aralık 2026, 4 çekirdekli geliştirme
+makinesi, Postgres 16, Node 22. 3.500 satırlık ölçümler 5 tekrar (ilki ısınma), 10.000 satırlıklar bir kez:
+
+| Ölçüm | Ortanca (ms) | p95 (ms) | Hedef (p95) |
+| --- | ---: | ---: | --- |
+| 3.500 satır önizleme (okuma + plan + taslak) | 342,1 | 368,6 | < 2 sn |
+| 3.500 güncellemenin uygulanması | 978,5 | 1.016,0 | < 3 sn |
+| Aynı dosyanın ikinci önizlemesi (0 işlem) | 292,0 | 343,8 | < 2 sn |
+| 3.500 güncellemenin geri alınması | 646,3 | 664,0 | < 3 sn |
+| 3.500 yeni ürünün uygulanması | 1.231,2 | 1.344,1 | < 3 sn |
+| 3.500 yeni ürünün geri alınması (arşiv) | 694,1 | 743,1 | < 3 sn |
+| 10.000 satır önizleme | 724,4 | – | – |
+| 10.000 yeni ürünün uygulanması | 3.789,3 | – | (beklenen < 8 sn) |
+| 10.000 ürünün katalog dosyası | 1.385,6 | – | – |
+| 10.000 satırlık rapor dosyası | 564,7 | – | – |
+
+Boyutlar: 10.000 ürünün katalog dosyası 0,68 MB (base64 0,90 MB), raporu 0,42 MB (base64 0,56 MB); hedef < 3 MB. 10.000
+satırlık taslak girdisi 1,28 MB, fark raporu 1,31 MB JSON. Sürecin en yüksek belleği (rss) 499 MB. Aynı koşuda §9.7'nin
+ölçümleri değişmedi (toplu uygulama 3.464 ürün 615 / 636 ms). Yeni dizin gerekmedi.
+
+### 10.12 Kafeyi koruyanlar
+
+- Kafenin dizinleri (menü, veri, fiyatlar, MCP, asistan, dışa aktarım, muhasebe paketi) içe aktarmanın dosyalarını ve yeni
+  tabloları anmaz: sızıntı taraması (`tests/perakende-katalog.test.ts`) yeni tablo adlarını da yakalar; yeni sayfa izin
+  listesine bilerek eklendi.
+- Kapı kafe şubesini durdurur; sayfa kafede açılmaz. Menü, palet ve asistan değişmedi; bilgi tabanı yeniden üretilince fark
+  yok. Kafenin tablo yazıcıları (`workbook.ts`, `csv.ts`) değişmedi; yeni dosyalar exceljs'i doğrudan kullanır ve hiçbir
+  hücreye formül yazmaz (adı "=1+1" olan ürün metin kalır).
+- Göç yalnız iki yeni tablo; şube silme sayacı içe aktarma kaydını da sayar (kaydı olan şube silinmez, kapatılır).
+- Dosya kullanıcıdan gelir, dışarıya istek yoktur (site yokken de çalışır).
+- Veritabanı testi Tuzla ve Marina'nın verisini önce ve sonra karşılaştırır; `tests/perakende-katalog-sabit-db.test.ts`
+  değişmeden geçer.
+- Denemeler: saf kurallar `tests/perakende-ice-aktarma.test.ts` (ayrıştırma, eşleme, plan, kitaplar), veritabanıyla akış
+  `tests/perakende-ice-aktarma-db.test.ts` (18 senaryo: önizleme = uygulama, yarışlar, geri alma, maliyet, indirmeler, kafe),
+  tarayıcıda `scripts/magaza-urun-e2e.ts`'in 10. adımı (320, 768 ve 1280 px; 3.500 satırlık dosyayla uygula ve geri al).
+
+### 10.13 Açık sorular (sahibe)
+
+Uygulama varsayımla ilerledi; yanıtlar yalnız sabit ve metin değiştirir.
+
+1. madamecoco.co.ke'nin gerçek ürün dışa aktarımı ve platformu nedir; kasanın fiyatı "Sale" mi "Regular" mı? *Varsayım:*
+   ilk sürüm şablon ve tartışmasız eş adlarla çıktı; site profili örnek gelince KP-21b'de eklenir.
+2. Hatalı satırlar atlanıp geçerliler yazılsın mı? *Varsayım:* evet, sayı onay penceresinde.
+3. "Boş = değiştirme, - = kaldır" uygun mu? *Varsayım:* evet.
+4. Geri alma 7 gün ve yalnız son içe aktarma; eklenen ürün silinmez, arşivlenir. *Varsayım:* evet.
+5. Müdür içe aktarabilsin mi (maliyetsiz)? *Varsayım:* evet (KP-56'nın tablosunda kesinleşir).
+6. Fiyat 0 ve yarıdan çok değişim uyarı mı, ret mi? *Varsayım:* uyarı, sayı onay penceresinde.
+7. İlk içe aktarma işlem geçmişine yaklaşık 3.500 satır yazar. *Varsayım:* toplu işlemin emsaliyle evet; istenirse yalnız özet
+   ve fiyat satırına iner.
+
+Kapsam dışı: sütun eşleme ekranı, site dışa aktarımının platform profili, dosyada olmayanı arşivlemek, stok miktarı ("Stock"
+yok sayılır), görsel ve açıklama, çok şubeli dosya, URL'den çekme ve zamanlanmış eşitleme, KRA kod listesiyle doğrulama
+(eTIMS dalgası), .xls/.ods/Numbers, barkod takası, sıfır onarımı, CSV indirme, açılır listeler.
