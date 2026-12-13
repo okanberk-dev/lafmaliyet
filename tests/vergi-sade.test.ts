@@ -447,6 +447,7 @@ describe("kartlar", () => {
     assert.equal(g.tutar, 45_000);
     assert.equal(g.sonGunler[0].tarih, "2026-11-17");
     assert.match(g.nasil, /%15/);
+    assert.deepEqual(g.notlar, ["%15 oranı resmî metinden doğrulanmadı; muhasebecinize teyit ettirin."], "muhtemel oran kesin gibi yazıldı");
   });
 
   test("limited: %25, asgari notu (muaf / bilinmiyor / uygulanır), kâr payı stopajı; Nisan sonu", () => {
@@ -470,7 +471,9 @@ describe("kartlar", () => {
     // Eski kayıttan kalan yılsız "ilk": hesap döneminin başının yılı (2026) muafiyetin başı
     const eski = kart(vergiEkrani(girdi({ companyType: "limited", firstActivity: "ilk" })), "kar").satirlar.find((s) => s.etiket.startsWith("Asgari"));
     assert.equal(eski?.not, "Muaf: ilk 3 hesap dönemi (2026–2028)");
-    assert.equal(kart(vergiEkrani(girdi({ companyType: "limited" })), "gecici").tutar, 75_000, "300.000 × %25");
+    const kurumGecici = kart(vergiEkrani(girdi({ companyType: "limited" })), "gecici");
+    assert.equal(kurumGecici.tutar, 75_000, "300.000 × %25");
+    assert.deepEqual(kurumGecici.notlar, [], "doğrulanmış oranda not");
   });
 
   test("biten yıl (Ocak–Nisan): geçen yılın vergisi, geçicilerle ödenen ve beyanda kalan; şahısta iki taksit", () => {

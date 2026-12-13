@@ -274,6 +274,8 @@ function geciciKarti(g: VergiGirdisi, tip: SirketTipi | null): { kart: VergiKart
   const tutar = Y(d.odenecek);
   const notlar: string[] = [];
   if (tahmini) notlar.push(tahminiYilNotu(yil)!);
+  // Oran kaynakla doğrulanmadıysa kesin gibi yazılmaz (şahsın %15'i: harita §3 "muhtemel")
+  if ((tip === "sahis" ? k.geciciSahis : k.geciciKurum).dogrulama !== "doğrulandı") notlar.push(`${yuzde(oran)} oranı resmî metinden doğrulanmadı; muhasebecinize teyit ettirin.`);
   return {
     key,
     tutar,
