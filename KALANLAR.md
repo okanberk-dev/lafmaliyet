@@ -44,13 +44,13 @@ yazıldı. Sahip aynı saatlerde kasa deposunda başka oturumda çalıştığı 
 | #452 | `barkod-okuyucu` → main | — | 0.70.0 | Ana dalın altında: birleşmeden önce ana dal alınır, sürüm artırılır. |
 | #454 | `hesap-vergi-kodu` → main | — | 0.70.1 | |
 | #455 | `stok-belgesi` → main | — | — | Yalnız belge. |
-| #453 → #456 → #457 → #458 → #459 → #461 → #462 → KP-21 | `perakende-katalog` → `stok-belgesi-model` → `stok-kasa-uclari` → `magaza-sayim` → `sayim-onay` → `mal-kabul` → `perakende-urunler` → `perakende-ice-aktarma` | 0129, 0130, 0131, —, 0132, —, 0133, 0134 | 0.70.1 … 0.75.0 | Mağaza zinciri, sırayla birleşir. KP-21 (toplu içe aktarma) bu oturumda yazıldı; kaydı kendi dalının KALANLAR'ında. |
+| #453 → #456 → #457 → #458 → #459 → #461 → #462 → #465 | `perakende-katalog` → `stok-belgesi-model` → `stok-kasa-uclari` → `magaza-sayim` → `sayim-onay` → `mal-kabul` → `perakende-urunler` → `perakende-ice-aktarma` | 0129, 0130, 0131, —, 0132, —, 0133, 0134 | 0.70.1 … 0.75.0 | Mağaza zinciri, sırayla birleşir. #465 KP-21 (toplu içe aktarma) bu oturumda yazıldı; kaydı kendi dalının KALANLAR'ında. |
 | #460 | `gun-iadeleri` → #454 | **0129** | **0.74.0** | Göçü #453'ün 0129'uyla, sürümü #462'yle çakışır (aşağıda). |
 
 **Çakışmalar** (birleştirme anında çözülür; §2 kuralı: sonra birleşen düzeltir):
 - **Göç 0129** hem #453'te (`perakende_katalogu`) hem #460'ta (`onceki_gun_iadeleri`). Hangisi önce ana dala girerse öbür dal
   ana dalı alır, kendi göçünü silip `drizzle-kit generate` ile sonraki numarada yeniden üretir (elle yazılmaz), göç testini
-  ve DB testlerini yeniden koşar. Mağaza zinciri önce girerse #460'ın göçü 0135 olur.
+  ve DB testlerini yeniden koşar. Mağaza zinciri önce girerse #460'ın göçü 0135 olur (zincirin sonu #465'in 0134'ü).
 - **Sürüm:** #460 ile #462 ikisi 0.74.0; #452 0.70.0. Sonra birleşen sürümü yeniden artırır, `SURUM-NOTLARI.md` satırını yeni
   başlığa taşır.
 - **iz denetimi:** bu ortam PR gövdelerine araç satırı eklemeye devam ediyor (§1'deki not); birleştirmeden önce tarayıcıda
@@ -58,13 +58,15 @@ yazıldı. Sahip aynı saatlerde kasa deposunda başka oturumda çalıştığı 
 
 **Bu oturumda:** #445 ana dalla güncellendi, #451'e yayıldı; #460'ın CI düşüşü düzeltildi (iadelerin altın testi metin
 sıralamasına bağlıydı; test veritabanı artık sunucunun dil ayarından bağımsız `C.UTF-8` ile açılıyor); #458 ve #462'nin CI'ı
-25 dakika sınırında iptal oluyordu, #463 açıldı ve zincire yayıldı; KP-21 yazıldı.
+25 dakika sınırında iptal oluyordu, #463 açıldı ve zincire yayıldı; KP-21 yazıldı (#465: göç 0134, sürüm 0.75.0; bağımsız
+incelemenin 6 bulgusu düzeltildi).
 
 **Bulut kabı notları:** kabın Postgres'i ICU sıralamalı açılıyor; `tests/helpers/para-altin-db.ts:101` aynı sıralama tuzağını
-taşıyor (CI'ın Postgres'inde sorun yok). Sığ klonda `tests/belgeler.test.ts`'in KALAN-ISLER iki testi düşer (CI'da geçer).
+taşıyor (CI'ın Postgres'inde sorun yok); `tests/stok-kasa-sabit-db.test.ts` kapta aynı nedenle düşer (taban dalda da, CI'da
+geçer). Sığ klonda `tests/belgeler.test.ts`'in KALAN-ISLER iki testi düşer (CI'da geçer).
 
-**Sıradaki:** sahibin birleştirmesi: #463 → #445 → #451 → #452, #454, #455 → mağaza zinciri (#453 … KP-21) → #460; göçlü
-PR'lar 22:00–03:00 birleşmez. KP-21'in sahibe soruları kendi PR'ının açıklamasında. Sonra §4 ve `perakende-urunler`
+**Sıradaki:** sahibin birleştirmesi: #463 → #445 → #451 → #452, #454, #455 → mağaza zinciri (#453 … #465) → #460; göçlü
+PR'lar 22:00–03:00 birleşmez. #465'in sahibe 7 sorusu PR açıklamasında (varsayımla ilerlendi). Sonra §4 ve `perakende-urunler`
 dalındaki "Sıradaki" (KP-22, KP-20b, KP-56, KP-53, KP-48c, KP-47b).
 
 ## 1. Durum (10 Aralık 2026, sabah)
