@@ -24,7 +24,7 @@ const walk = (dir: string): string[] =>
 const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
 test("eski adresler 404 yerine Stok sayımı'na: alt sayfalar dahil, yol parçası sınırında", () => {
-  // Yönlendirme listesinin ilk iki satırı (Vergi 27 Kasım 2026'da eklendi: tests/vergi-kaldirildi.test.ts)
+  // Yönlendirme listesinin ilk iki satırı (eski Vergi alt sayfaları: tests/vergi-kaldirildi.test.ts)
   assert.deepEqual(
     RETIRED_PATHS.filter((r) => r.target === "/panel/sayim").map((r) => r.path),
     ["/panel/hizli-sayim", "/panel/mal-siparisi"],

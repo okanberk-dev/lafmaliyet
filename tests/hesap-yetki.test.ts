@@ -184,9 +184,9 @@ function fakePanel(o: { leak: boolean }) {
     const rsc = req.headers.rsc === "1";
     seen.push(`${rsc ? "RSC " : ""}${url.pathname}${url.search.replace(/[?&]_rsc=[^&]*/, "")}`);
     const redirect = (to: string) => res.writeHead(307, { location: to }).end();
-    // Kaldırılan ekranlar (proxy gibi oturumdan önce); sızıntılı panelde Vergi'nin yönlendirmesi unutulmuş
+    // Kaldırılan ekranlar (proxy gibi oturumdan önce); sızıntılı panelde Mutabakat'ın yönlendirmesi unutulmuş
     const retired = retiredRedirect(url.pathname);
-    if (retired && !(o.leak && url.pathname.startsWith("/panel/vergi"))) return redirect(retired);
+    if (retired && !(o.leak && url.pathname.startsWith("/panel/mutabakat"))) return redirect(retired);
     if (req.headers.cookie !== "laf_session=personel") return res.writeHead(401).end();
     if (url.pathname === "/api/canli") {
       const amount = o.leak ? 45000 : null;
@@ -231,9 +231,11 @@ test("sızıntı betiği, sahte panele karşı: Stok sayımı'nın yönlendirme 
   assert.ok(dirty.seen.includes("/panel/kontrol/7"), "kontrol listesinin bağlantısı");
   assert.ok(!dirty.seen.includes("/panel/tahmin"));
   assert.ok(dirty.seen.includes("/panel/karaoke/doluluk") && dirty.seen.includes("RSC /panel/karaoke/doluluk"));
-  // Kaldırılan Vergi'nin eski adresi Genel bakış'a notla yönlenmeli (27 Kasım 2026); Bugün'e düşmesi hatadır
-  assert.ok(dirty.seen.includes("/panel/vergi") && dirty.seen.includes("/panel/vergi/eski-alt-sayfa"));
-  assert.ok(dirty.failures.includes("/panel/vergi: kaldırılan ekran /panel?kaldirildi=vergi adresine yönlenmedi (307 /panel/bugun)"), dirty.failures.join("\n"));
+  // Kaldırılan Mutabakat'ın eski adresi Gelir-gider'e notla yönlenmeli (28 Kasım 2026); Bugün'e düşmesi hatadır
+  assert.ok(dirty.seen.includes("/panel/mutabakat") && dirty.seen.includes("/panel/mutabakat/eski-alt-sayfa"), "eski adres ve alt sayfası denendi");
+  assert.ok(dirty.failures.includes("/panel/mutabakat: kaldırılan ekran /panel/gelir-gider?kaldirildi=mutabakat adresine yönlenmedi (307 /panel/bugun)"), dirty.failures.join("\n"));
+  // Vergi'nin eski alt sayfaları sade Vergi'ye yönlenir (14 Aralık 2026)
+  assert.ok(dirty.seen.includes("/panel/vergi/demirbas") && !dirty.failures.some((f) => f.startsWith("/panel/vergi")), "eski Vergi alt sayfası yönlendi");
 
   const clean = await withPanel({ leak: false }, (base) => scanStaffLeaks({ base, cookie: "laf_session=personel", today: "2026-11-14", log: () => {} }));
   assert.deepEqual(clean.failures, []);

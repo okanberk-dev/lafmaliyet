@@ -346,7 +346,8 @@ Mutabakat, Stok değeri](#alanlar-tutarlılık-mutabakat-stok-değeri-parça-5))
 28 Kasım 2026'da kalktı ([arsiv/MUTABAKAT.md](arsiv/MUTABAKAT.md)).
 **Vergi** şubeye bölünmez (sahibin kararı 27 Kasım 2026, [Vergi şubeye
 bölünmez](#vergi-şubeye-bölünmez-sahibin-kararı-27-kasım-2026)); aynı gün Vergi bölümü tümden kaldırıldı (vergiyi
-muhasebeci yürütüyor; [arsiv/VERGI.md](arsiv/VERGI.md)), "bu ekran firma geneli" notu da onunla kalktı.
+muhasebeci yürütüyor; [arsiv/VERGI.md](arsiv/VERGI.md)), "bu ekran firma geneli" notu da onunla kalktı. 14 Aralık
+2026'da gelen sade Vergi ekranı da firma geneli: şube seçimi hesabı değiştirmez ([VERGI.md](VERGI.md)).
 Paraşüt ekranı ve Faturalar firma geneli değildir (25 Kasım 2026): seçili şubenin
 Paraşüt hesabını ve faturalarını gösterir ([Faturanın şubesi](#faturanın-şubesi-25-kasım-2026)). Genel bakış'ın ve (parça
 6'dan beri) Ayarlar'ın **Dışa aktar** düğmesi şube seçiliyken ekranın şubesini gönderir (`?sube=`; Ayarlar'da yanında
@@ -1249,9 +1250,9 @@ okunur **Her zaman firma geneli** listesi (gerekçeleriyle). Seçim hemen kayded
 
 ### Her zaman firma geneli (ayarı yok)
 
-Tam yedek (geri yüklenebilir yedek bütün veritabanını ister); **vergi ve SGK ödemeleri**: Ödemeler'deki vergi
-hatırlatıcıları ve SGK, nakit planında ("Vergi beyanı firmanın tek vergi numarasıyla; şubeye bölünmez (vergiyi muhasebeci
-yürütür)"; ürünün ve faturanın KDV'si bu listede değil: şubenin kayıtlarıyla şube ekranlarında); nakit açılış bakiyesi
+Tam yedek (geri yüklenebilir yedek bütün veritabanını ister); **vergi ve SGK**: Vergi ekranı (14 Aralık 2026,
+[VERGI.md](VERGI.md)), Ödemeler'deki vergi hatırlatıcıları ve SGK, nakit planında ("Vergi beyanı firmanın tek vergi
+numarasıyla; şubeye bölünmez (Vergi ekranı tahmindir, beyanı muhasebeci yürütür)"; ürünün ve faturanın KDV'si bu listede değil: şubenin kayıtlarıyla şube ekranlarında); nakit açılış bakiyesi
 (firmanın hesabı ve parası; banka ve cari ekstresi Mutabakat bölümüyle 28 Kasım 2026'da listeden çıktı); Paraşüt eşitlemesi (hesap başına, ortak hesap "hesap
 geneli"); hammadde fiyatı, menü, reçete, tedarikçi kütüğü (ortak veri); silme engelleri (bütünlük, veri olarak görünmez); Tükendi, uygulama siparişleri, masa çağrıları (site şubeyi
 göndermiyor: "Bütün şubeler"); firmaya giden sabah ve haftalık e-postası (alıcı firma);

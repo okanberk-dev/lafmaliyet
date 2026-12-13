@@ -35,6 +35,7 @@ import { listBranches } from "@/server/branches";
 import { loadAutoBackupInfo, type AutoBackupInfo } from "@/server/backup/auto";
 import { loadBackupInfo } from "@/server/backup/state";
 import { loadPayrollSettings } from "@/server/data/bordro";
+import { loadSirketAyari } from "@/server/data/vergi";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
 import { CALC_VERSION_KEY, versionsOf } from "@/lib/month-settings";
@@ -59,6 +60,7 @@ import { JobsCard } from "./jobs-card";
 import { AsilposCard } from "./asilpos-card";
 import { PackageCard } from "./package-card";
 import { PayrollSettingsCard } from "./payroll-settings-card";
+import { SirketTipiCard } from "./sirket-tipi-card";
 import { ClosedPeriodCard } from "./period-card";
 import { PhotoReadingCard } from "./photo-card";
 import { SectionCard } from "./section-card";
@@ -485,7 +487,7 @@ async function SettingsContent() {
   // İşlem geçmişi şube seçiliyken yalnız o şubenin kayıtları; şubesiz (işletme geneli, 0101'den önceki) kayıtlar şubenin
   // listesinde değil, Tümü'de ("N kayıt Tümü'de" notu; şube ayrımı 3, 2 Aralık 2026)
   const scope = await currentBranchScope();
-  const [model, log, accounts, branches, [noBranchLogs], payrollSettings] = await Promise.all([
+  const [model, log, accounts, branches, [noBranchLogs], payrollSettings, sirketAyari] = await Promise.all([
     loadModel(),
     db.select().from(s.activityLog).where(branchWhere(s.activityLog.branchId, scope)).orderBy(desc(s.activityLog.at), desc(s.activityLog.id)).limit(60),
     // Kaydın hesabı: ad tek başına yanıltabiliyorsa (sonradan değişti ya da başka hesap aynı adı taşıyor) e-postası da
@@ -497,6 +499,8 @@ async function SettingsContent() {
       .where(scope === ALL_BRANCHES ? sql`false` : branchWhereWithShared(s.activityLog.branchId, scope)),
     // Bordronun saklı ayarları (işletme geneli; Personel bordrosu kartı): asgari ücret desteği modelde yok, kayıttan okunur
     loadPayrollSettings(),
+    // Şirket tipi (aynı kayıt; Şirket tipi kartı)
+    loadSirketAyari(),
   ]);
   // Birden çok şube açıkken kaydın şubesi satırda ("Tümü"de şube adı; şube seçiliyken yalnız işletme geneli kayıtlarda)
   const branchNames = new Map(branches.map((b) => [b.id, b.name]));
@@ -557,6 +561,7 @@ async function SettingsContent() {
           nowLegal: model.yasalBordroAt(nowMonth),
         }}
       />
+      <SirketTipiCard saved={sirketAyari} today={todayTR()} />
       <PayrollSettingsCard
         saved={{ periodStart: payrollSettings.periodStart, minWageSupport: payrollSettings.minWageSupport, sgkEmployer: sgkEmployerOverride(payrollSettings) }}
         tableRate={typeof sgkRule?.value === "number" ? sgkRule.value : legalSgk.value}

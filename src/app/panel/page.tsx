@@ -557,7 +557,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
       />
 
       <div className="space-y-4 lg:space-y-6">
-        {/* Kaldırılan bölümün eski adresinden gelindi (/panel/vergi → ?kaldirildi=vergi; src/lib/roles.ts RETIRED_PATHS) */}
+        {/* Kaldırılan bölümün eski adresinden gelindi (`?kaldirildi=`, src/lib/roles.ts REMOVED_NOTICES; rolün ana ekranına taşınan not) */}
         {removed ? <Notice tone="neutral" size="sm" live="polite" title={removed.title} text={removed.text} /> : null}
         {/* Günlük işler çalışmadıysa ya da hata verdiyse kırmızı şerit (yalnız canlıda; kendi başına yüklenir) */}
         <Suspense fallback={null}>

@@ -459,7 +459,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     topic: "Şirket tipi (şahıs, limited, anonim)",
     keywords: ["şirket tipi", "şahıs şirketi", "limited şirket", "anonim şirket", "kuruluş yılı"],
     why: "Vergi ekranının kâr ve geçici vergi kartlarını değiştirir; asistan vergi rakamı üretmez.",
-    path: "/panel/ayarlar",
+    path: "/panel/ayarlar#sirket",
     steps: ["Ayarlar › Şirket tipi.", "Tipi seçin; limited ve anonimde ilk kez kuruluş sorusunu ve kuruluş yılını yanıtlayın › Kaydet."],
     actions: ["saveCompanyType"],
   },

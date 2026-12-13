@@ -96,7 +96,8 @@ test("menü: kenar çubuğu, sekmeler, komut paleti, alt menü ve başlıklar Mu
   }
   assert.deepEqual(
     NAV_TREE.find((n) => n.id === "finans")?.children?.map((c) => c.href),
-    ["/panel/gelir-gider", "/panel/hatirlaticilar", "/panel/hatirlaticilar/nakit"],
+    // Sade Vergi 14 Aralık 2026'da grubun son satırı (tests/vergi-kaldirildi.test.ts)
+    ["/panel/gelir-gider", "/panel/hatirlaticilar", "/panel/hatirlaticilar/nakit", "/panel/vergi"],
   );
   assert.deepEqual(
     SECTION_TABS.odeme.map((t) => t.href),

@@ -634,18 +634,24 @@ const FAQ_GROUPS: { title: string; items: FaqItem[] }[] = [
         links: [{ href: "/panel#ay-sonu-tahmini", label: "Ay sonu tahmini" }],
       },
       {
-        // Vergi bölümü 27 Kasım 2026'da kaldırıldı (sahibin kararı: vergiyi muhasebeci yürütüyor)
+        // Vergi bölümü 27 Kasım 2026'da kaldırıldı; 14 Aralık 2026'da sade, tek ekran olarak geri geldi (yalnız tahmin)
         id: "vergi",
         q: "Vergi ve KDV hesabı nerede?",
         a: (
           <>
-            Panelde vergi bölümü yok: KDV, muhtasar, geçici ve kurumlar vergisini muhasebeciniz yürütür, panel vergi tahmini yapmaz. Bir vergi ödemesinin gününü ve
-            tutarını <Path href="/panel/hatirlaticilar" /> ekranına hatırlatıcı olarak yazarsanız Nakit planına girer. Ürün ve fatura KDV&apos;si (oranlar, KDV dahil
-            fiyatlar, faturaların KDV&apos;si) yerinde; aylık muhasebe paketi (Ayarlar › Muhasebe paketi) faturaları KDV&apos;leriyle ve yazarkasa Z&apos;lerinin KDV dökümüyle indirilir.
+            <Path href="/panel/vergi" /> ekranı tahmin gösterir: geçen ayın KDV&apos;si ve maaş vergileri, yılın kâr vergisi, geçici vergi, önümüzdeki 60
+            günün vergi takvimi. Rakamlar paneldeki veriden çıkar (Gelir-gider&apos;in kârı, kasa cirosunun ve faturaların KDV&apos;si, bordro); kesin rakam ve beyan
+            muhasebecinizde. Kâr vergisi için önce şirket tipini (şahıs, limited, anonim) Ayarlar › Şirket tipi&apos;nden seçin. Takvimdeki &quot;Ödemeler&apos;e ekle&quot; düğmesi{" "}
+            <Path href="/panel/hatirlaticilar" /> ekranında hazır şablonu açar; tutarı siz yazarsınız. Ürün ve fatura KDV&apos;si (oranlar, KDV dahil
+            fiyatlar) yerinde; aylık muhasebe paketi (Ayarlar › Muhasebe paketi) faturaları KDV&apos;leriyle ve yazarkasa Z&apos;lerinin KDV dökümüyle indirilir.
           </>
         ),
         icon: Percent,
-        links: [{ href: "/panel/hatirlaticilar", label: "Ödemeler" }],
+        links: [
+          { href: "/panel/vergi", label: "Vergi" },
+          { href: "/panel/ayarlar#sirket", label: "Şirket tipi" },
+          { href: "/panel/hatirlaticilar", label: "Ödemeler" },
+        ],
       },
       {
         id: "zam-etkisi",

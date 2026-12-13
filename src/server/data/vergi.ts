@@ -16,7 +16,7 @@ import { sumKurus } from "@/lib/money";
 import { shiftMonth, todayTR } from "@/lib/reminders";
 import { siteVat } from "@/lib/site-sales/calc";
 import { type VergiEkrani, vergiEkrani, type VergiGirdisi } from "@/lib/vergi/kartlar";
-import { parseSirketAyari } from "@/lib/vergi/sirket";
+import { parseSirketAyari, type SirketAyari } from "@/lib/vergi/sirket";
 import { paraBranchWhereWithShared } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadClosedPeriods } from "@/server/closed-period";
@@ -128,4 +128,10 @@ export async function loadVergiEkrani(now = new Date()): Promise<VergiEkrani> {
     maasNotlari: notu ? [notu] : [],
     hatirlaticilar,
   });
+}
+
+/** Şirket tipinin kayıtlı hâli (Ayarlar › Şirket tipi); kayıt yoksa ya da bozuksa seçilmedi */
+export async function loadSirketAyari(): Promise<SirketAyari> {
+  const [row] = await getDb().select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, PAYROLL_SETTINGS_KEY)).limit(1);
+  return parseSirketAyari(row?.value);
 }

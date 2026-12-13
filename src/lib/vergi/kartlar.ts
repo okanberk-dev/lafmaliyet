@@ -86,7 +86,8 @@ export interface VergiEkrani {
   bugun: string;
   firmaNotu: string;
   tahminNotu: string;
-  sirket: { tip: SirketTipi | null; ad: string; kurum: boolean };
+  /** Şirket tipi; `ayar` kayıtlı hâli (ekrandaki seçim kutusunun başlangıcı) */
+  sirket: { tip: SirketTipi | null; ad: string; kurum: boolean; ayar: SirketAyari };
   kartlar: VergiKarti[];
   takvim: TakvimKarti;
   /** Yılın vergi değerleri girilmediyse uyarı; yoksa null */
@@ -353,7 +354,7 @@ export function vergiEkrani(g: VergiGirdisi): VergiEkrani {
     bugun: g.today,
     firmaNotu: FIRMA_NOTU,
     tahminNotu: TAHMIN_NOTU,
-    sirket: { tip, ad: tip ? SIRKET_TIPI_ADLARI[tip] : SECILMEDI, kurum: kurumMu(tip) },
+    sirket: { tip, ad: tip ? SIRKET_TIPI_ADLARI[tip] : SECILMEDI, kurum: kurumMu(tip), ayar: g.sirket },
     kartlar: [kdv.kart, kar.kart, gecici.kart, maas],
     takvim: {
       baslik: "Vergi takvimi",
