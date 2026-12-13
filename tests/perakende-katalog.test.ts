@@ -357,6 +357,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // sunucu eylemleri (yalnız katalog.yonet; kafe şubesinde kapı veri katmanında durur)
     "src/server/perakende/ice-aktarma.ts",
     "src/server/actions/magaza-ice-aktarma.ts",
+    // Dosyadan açılış sayımı (KP-48c): dosyanın barkodu ve stok kodu katalogdan eşlenir (yalnız stok.onay, yalnız açılış
+    // sayımı; kafe şubesinde kapı veri katmanında durur: tests/magaza-sayim-dosya-db.test.ts sorgu günlüğüyle) ve eylemleri
+    "src/server/perakende/sayim-dosya.ts",
+    "src/server/actions/magaza-sayim-dosya.ts",
     // İçe aktarma sayfası (geçmiş ve `?aktarma=` sonucu veri katmanından; ekran bileşeni yalnız eylemleri çağırır)
     "src/app/panel/magaza/urunler/ice-aktar/page.tsx",
     // Ürün ekranlarının ölçümü (kendi geçici veritabanında 3.500 ürün) ve tarayıcı denemesi
