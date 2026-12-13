@@ -28,6 +28,8 @@ export interface SayimMetinleri {
   tumuSecili: string;
   kafeSubesi: string;
   stokKapali: string;
+  /** Mağaza kapısının şubesiz kişiye boş durumu (KP-56): sayım, mal kabul, stok çıkışı ve dosyadan açılış sayımı */
+  subesiz: string;
   belgeYok: string;
   // Sayım aç
   kapsamSoru: string;
@@ -124,6 +126,7 @@ export const SAYIM_METINLERI: Readonly<Record<SubeDili, SayimMetinleri>> = {
     tumuSecili: "Sayım tek mağazada yapılır: üstten mağazayı seçin.",
     kafeSubesi: "Bu şube mağaza değil: sayım yalnız mağaza şubesinde barkodla yapılır.",
     stokKapali: "Bu mağazada stok kapalı: şube ayarlarında Stok özelliğini açın.",
+    subesiz: "Hesabınızda şube yok: mağaza ekranları yalnız şubesi seçilmiş hesapla açılır. Yöneticiden şubenizi seçmesini isteyin.",
     belgeYok: "Sayım bulunamadı",
     kapsamSoru: "Neyi sayacaksınız?",
     tamAciklama: "Mağazadaki bütün ürünler",
@@ -249,6 +252,7 @@ export const SAYIM_METINLERI: Readonly<Record<SubeDili, SayimMetinleri>> = {
     tumuSecili: "Counts are done one store at a time: choose the store at the top.",
     kafeSubesi: "This branch isn't a store: barcode counts are only for store branches.",
     stokKapali: "Stock is turned off for this store: turn on Stock in the branch settings.",
+    subesiz: "Your account has no branch: store screens open only for an account with a branch. Ask an administrator to set your branch.",
     belgeYok: "Count not found",
     kapsamSoru: "What will you count?",
     tamAciklama: "Every product in the store",

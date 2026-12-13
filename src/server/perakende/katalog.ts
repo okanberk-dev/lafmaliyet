@@ -27,6 +27,7 @@ import {
   type UrunNiteligi,
   type UrunOlusturmaGirdisi,
 } from "@/lib/perakende/katalog";
+import { magazadaSubesiz } from "@/lib/perakende/magaza-yetkileri";
 import {
   ATLAMA_NEDENLERI,
   CESIT_EN_COK,
@@ -174,6 +175,8 @@ export interface KatalogSubesi {
 /** Kapının metinleri (kullanıcıya gider) */
 export const KATALOG_YETKI_YOK = "Perakende kataloğunu yalnız yönetici ve müdür açabilir";
 export const KATALOG_TUMU = "Perakende kataloğu tek mağazada açılır: önce şubeyi seçin";
+/** Şubesiz kişi (yönetici değil, hesabında şube yok; KP-56): şube okunmadan */
+export const KATALOG_SUBESIZ = "Hesabınızda şube yok: mağazanın ürünleri yalnız şubesi seçilmiş hesapla açılır";
 export const KATALOG_PERAKENDE_DEGIL = "Bu şube perakende şubesi değil: perakende kataloğu yalnız mağazada tutulur";
 export const KATALOG_SUBE_KAPALI = "Kapalı şubenin kataloğu değiştirilemez";
 const URUN_YOK = "Ürün bu şubenin kataloğunda yok";
@@ -212,12 +215,14 @@ export async function subeKilitle(tx: Tx, subeId: string): Promise<KatalogSubesi
 }
 
 /**
- * Kapı: yetenek, "Tümü", şube, kişinin şubesi, iş türü; yazımda şube açık olmalı. Müdür başka şubenin kataloğunu hiçbir
- * yoldan okuyamaz (yalnız şubenin adını görür: hangi şubede olduğunu söyleyen cümle)
+ * Kapı: yetenek, şubesiz kişi (KP-56: şube okunmadan, kendi cümlesiyle), "Tümü", şube, kişinin şubesi, iş türü; yazımda şube
+ * açık olmalı. Müdür başka şubenin kataloğunu hiçbir yoldan okuyamaz (yalnız şubenin adını görür: hangi şubede olduğunu
+ * söyleyen cümle)
  */
 // dışa açık: yalnız src/server/perakende/* kullanır
 export async function kapi(db: Exec, kisi: KatalogKisisi, subeId: string, yazim: boolean, yetenekler: readonly Capability[] = ["katalog.yonet"]): Promise<KatalogSubesi> {
   if (!yetenekler.some((y) => can(kisi.role, y))) throw new UserError(yetenekler.includes("stok.say") ? URUN_BULMA_YETKI_YOK : KATALOG_YETKI_YOK);
+  if (magazadaSubesiz(kisi)) throw new UserError(KATALOG_SUBESIZ);
   if (!subeId || subeId === ALL_BRANCHES) throw new UserError(KATALOG_TUMU);
   // İstemciden gelen kimlik: metin değilse ya da denetim karakteri (NUL) taşıyorsa şube yoktur (veritabanına gitmez)
   if (typeof subeId !== "string" || denetimKarakteriVar(subeId)) throw new UserError("Şube bulunamadı");
@@ -225,7 +230,7 @@ export async function kapi(db: Exec, kisi: KatalogKisisi, subeId: string, yazim:
   if (!sube) throw new UserError("Şube bulunamadı");
   if (!isAdmin(kisi.role) && kisi.branchId !== sube.id) {
     const kendi = kisi.branchId ? await subeOku(db, kisi.branchId) : null;
-    throw new UserError(kendi ? `Bu katalog ${sube.name} şubesinin; hesabınız ${kendi.name} şubesinde` : KATALOG_YETKI_YOK);
+    throw new UserError(kendi ? `Bu katalog ${sube.name} şubesinin; hesabınız ${kendi.name} şubesinde` : KATALOG_SUBESIZ);
   }
   if (isTuruOf(sube.businessType) !== "perakende") throw new UserError(KATALOG_PERAKENDE_DEGIL);
   if (yazim && !sube.active) throw new UserError(KATALOG_SUBE_KAPALI);

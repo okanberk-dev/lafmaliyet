@@ -28,6 +28,7 @@ import {
 } from "@/lib/branches";
 
 import { type BranchViewPrefs, effectiveView, parseBranchView, sharedRecordsShown, type ViewArea, type ViewMode, viewScope } from "@/lib/branch-view";
+import { seciciSubeleri } from "@/lib/perakende/magaza-yetkileri";
 import { BRANCH_ROLES } from "@/lib/roles";
 
 import { getCurrentUser, type CurrentUser } from "./auth/dal";
@@ -118,6 +119,15 @@ export async function staffBranchLock(): Promise<string | null> {
 }
 
 /**
+ * Seçimin (çerez, `?sube=`, seçici) seçebildiği şubeler (KP-56 kural b; src/lib/perakende/magaza-yetkileri.ts ›
+ * seciciSubeleri): şubesine kilitli olmayan personel mağaza ve yurt dışı şubesini seçemez; çerezde öyle bir şube kalmışsa
+ * seçim "Tümü"ye düşer (tanınmayan şube gibi). Yönetici, müdür ve kilitli personelde kütüğün kendisi
+ */
+async function secilebilirSubeler(branches: readonly BranchRow[], locked: string | null): Promise<readonly BranchRow[]> {
+  return seciciSubeleri(branches, await requestUser(), locked);
+}
+
+/**
  * Kimliğiyle açılan kayıt şubesine kilitli personelin şubesinde mi (docs/SUBE.md › Personel hesabının şubesi; 21 Kasım
  * denetimi #14). Kilit yalnız seçimi ve yeni kaydın şubesini belirliyordu; kasadan çıkan satırı, zayi kaydı, kasa
  * raporu ve fotoğraf kimliğiyle açılınca kimse satırın şubesini kişinin şubesiyle karşılaştırmıyordu. Kaydı kimliğiyle
@@ -140,7 +150,7 @@ export async function branchScope(raw?: unknown, db?: DB): Promise<BranchScopeSt
   const locked = await lockedBranch(branches);
   const fromUrl = typeof raw === "string" && raw ? raw : null;
   const chosen = locked ?? fromUrl ?? (await cookies()).get(BRANCH_COOKIE)?.value ?? null;
-  const scope = parseBranchScope(chosen, branches);
+  const scope = parseBranchScope(chosen, await secilebilirSubeler(branches, locked));
   return {
     scope,
     branches,
@@ -177,7 +187,7 @@ const istekSecimiOkumasi = cache(async (): Promise<BranchScope> => {
   const jar = await cookies();
   const branches = await currentBranches();
   const locked = await lockedBranch(branches);
-  return parseBranchScope(locked ?? jar.get(BRANCH_COOKIE)?.value ?? null, branches);
+  return parseBranchScope(locked ?? jar.get(BRANCH_COOKIE)?.value ?? null, await secilebilirSubeler(branches, locked));
 });
 
 /** Seçimin kendisi ve gerçekten okunup okunmadığı (`currentBranchScopeDurumu`) */

@@ -9,6 +9,7 @@ import { adminTwoFactorRequired, TWO_FACTOR_RULE_TEXT } from "@/lib/admin-securi
 import { isAnaAdmin, isAnaAdminEmail } from "@/lib/asil-yonetici";
 import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
 import { dateTimeTR, num } from "@/lib/format";
+import { subesizKalamaz } from "@/lib/perakende/magaza-yetkileri";
 import { KONSOL_YONETICILER_YOLU, panelden } from "@/lib/yonetim-host";
 import { requireAdmin } from "@/server/auth/dal";
 import { appUrl, isPendingInvite, MAX_TOKEN_ATTEMPTS } from "@/server/auth/tokens";
@@ -70,7 +71,10 @@ async function UsersContent() {
   ]);
   // Personelin bağlanabileceği şubeler: etkin fiziksel şubeler (kişinin pasif şubesi rozette adıyla görünsün diye o da)
   const branchIds = new Set(rows.map((u) => u.branchId).filter(Boolean));
-  const branches = all.filter((b) => b.kind === "fiziksel" && (b.active || branchIds.has(b.id))).map((b) => ({ id: b.id, name: b.name }));
+  // Mağaza ve yurt dışı şubesi işaretli (KP-56 kural a): personeli şubesiz kalamaz, alanın ipucu bunu söyler
+  const branches = all
+    .filter((b) => b.kind === "fiziksel" && (b.active || branchIds.has(b.id)))
+    .map((b) => ({ id: b.id, name: b.name, ...(subesizKalamaz(b) ? { subesizKalamaz: true as const } : {}) }));
   const live = new Map(links.map((l) => [l.userId, { kind: l.kind, until: dateTimeTR(l.until) }]));
   const deviceLocked = new Set(deviceLocks.map((l) => l.userId));
   // Yönetici ve müdür hesaplarında iki adımlı zorunlu mu (docs/DEPLOY.md › 6a; varsayılan hayır, ADMIN_2FA_REQUIRED=1 açar)

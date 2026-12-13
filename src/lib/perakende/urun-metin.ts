@@ -26,6 +26,8 @@ export interface UrunMetinleri {
   tumuSecili: string;
   kafeSubesi: string;
   stokKapali: string;
+  /** Ürünler ve Ürün bul kapısının şubesiz kişiye boş durumu (KP-56) */
+  subesiz: string;
   urunYok: string;
   // Liste
   araEtiket: string;
@@ -188,6 +190,7 @@ const TR: UrunMetinleri = {
   tumuSecili: "Ürünler tek mağazada açılır: üstten mağazayı seçin.",
   kafeSubesi: "Bu şube kafe: ürün kataloğu yalnız mağazada tutulur.",
   stokKapali: "Bu mağazada stok kapalı: ürün ekranları stokla birlikte açılır.",
+  subesiz: "Hesabınızda şube yok: ürün ekranları yalnız şubesi seçilmiş hesapla açılır. Yöneticiden şubenizi seçmesini isteyin.",
   urunYok: "Ürün bu mağazanın kataloğunda yok",
   araEtiket: "Ara ya da okut",
   araYerTutucu: "Ad, barkod, stok kodu ya da grup kodu",
@@ -371,6 +374,7 @@ const EN: UrunMetinleri = {
   tumuSecili: "Products open in one store: choose the store at the top.",
   kafeSubesi: "This branch is a cafe: the product catalogue is kept only in a store.",
   stokKapali: "Stock is off in this store: the product screens open together with stock.",
+  subesiz: "Your account has no branch: the product screens open only for an account with a branch. Ask an administrator to set your branch.",
   urunYok: "This product is not in this store's catalogue",
   araEtiket: "Search or scan",
   araYerTutucu: "Name, barcode, SKU or group code",

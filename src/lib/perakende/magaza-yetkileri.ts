@@ -1,0 +1,328 @@
+/**
+ * Mağaza şubesinde kim ne görür, ne yapar (KP-56): rol × ekran × eylem tablosunun TEK KAYNAĞI. Saf: veritabanına ve Next'e
+ * bağlı değil.
+ *
+ * Tablo yetenek eşlemesini (src/lib/roles.ts › CAPABILITIES, `canOpen`) TEKRARLAMAZ: her satır yalnız hangi yeteneğe (ve
+ * ekransa hangi yola) bağlı olduğunu söyler, hücreler `can`/`canOpen`'dan türetilir. Yetenek eşlemesi değişince tablo da
+ * kendiliğinden değişir; örnek: sahip "ürün ve fiyatı yalnız yönetici yönetsin" derse (plan §9 soru 13) `katalog.yonet`
+ * satırından müdür çıkar, tablonun Ürünler, ürün yazımı, fiyat ve içe aktarma satırları müdürde ✗ olur. Sayfa kapısının
+ * argümanı, sunucu eyleminin `requireCan`'ı ve veri katmanının kapısı tabloyla testle bağlı (tests/magaza-yetkileri.test.ts,
+ * tests/magaza-yetkileri-db.test.ts).
+ *
+ * Dört kişi: yönetici, müdür (kendi şubesi), personel (kendi şubesi) ve şubesiz personel. Şubesiz personel hiçbir mağaza
+ * ekranını ve eylemini kullanamaz: mağaza kapısı onu veri katmanına inmeden boş durumla karşılar (`magazadaSubesiz`). Yurt
+ * dışı ya da perakende şubenin personeli şubesiz kalamaz (kural a–d: `subesizKalamaz`, `subesizHesapRet`, `seciciSubeleri`,
+ * `personelSubesiKapali`; docs/SUBE.md › Personel hesabının şubesi).
+ */
+
+import type { Role } from "../constants";
+import { can, canOpen, isAdmin, type Capability } from "../roles";
+import { kimlikZorunlu, type SubeTipi } from "../sube-tipi";
+
+import { MAGAZA_ICE_AKTAR_YOLU, MAGAZA_MAL_KABUL_YOLU, MAGAZA_SAYIM_YOLU, MAGAZA_STOK_CIKISI_YOLU, MAGAZA_URUN_BUL_YOLU, MAGAZA_URUNLER_YOLU } from "./magaza-ekranlari";
+
+// ---------------------------------------------------------------- Kişiler
+
+/** Tablonun sütunları */
+export const MAGAZA_KISILERI = ["yonetici", "mudur", "personel", "subesiz"] as const;
+export type MagazaKisisi = (typeof MAGAZA_KISILERI)[number];
+
+export const MAGAZA_KISI_ADI: Readonly<Record<MagazaKisisi, string>> = {
+  yonetici: "Yönetici",
+  mudur: "Müdür (kendi şubesi)",
+  personel: "Personel (kendi şubesi)",
+  subesiz: "Şubesiz personel",
+};
+
+/** Sütunun örnek kişisi: hücre bu rol ve şubeyle türetilir (müdür ve personel kendi mağazasında) */
+export const MAGAZA_KISI_ORNEGI: Readonly<Record<MagazaKisisi, { role: Role; branchId: string | null }>> = {
+  yonetici: { role: "admin", branchId: null },
+  mudur: { role: "manager", branchId: "magaza" },
+  personel: { role: "staff", branchId: "magaza" },
+  subesiz: { role: "staff", branchId: null },
+};
+
+/**
+ * Mağaza ekranı ve eylemi için şubesiz mi: yönetici değil ve hesabında şube yok. Mağaza kapıları (sayfa: magazaKapisi,
+ * urunKapisi; veri katmanı: stok belgesinin `kisiKapisi`, kataloğun `kapi`) bu kişiyi şubeyi okumadan reddeder; menü ve alt
+ * menü ona mağaza öğesi göstermez. Müdür hep şubelidir (şubesiz müdürün oturumu yok: src/lib/roles.ts › managerWithoutBranch)
+ */
+export function magazadaSubesiz(k: { role: Role; branchId?: string | null }): boolean {
+  return !isAdmin(k.role) && !k.branchId;
+}
+
+// ---------------------------------------------------------------- Tablo
+
+export type YetkiSatirTuru = "ekran" | "eylem" | "kayit" | "kasa";
+
+export interface YetkiSatiri {
+  /** Satırın kimliği (testler ve belge bununla anar) */
+  id: string;
+  tur: YetkiSatirTuru;
+  /** Satırın adı (belgede ve testte) */
+  ad: string;
+  /** Ekran satırının yolu: proxy'nin kuralı `canOpen` (alt sayfaları dahil) */
+  yol?: string;
+  /** Satırın yetenekleri: biri yeterli. Kasa satırında yok */
+  yetenek?: readonly Capability[];
+  /** Ek kural: yetenekten başka yalnız yönetici (alış maliyeti; para değeri) */
+  yalnizYonetici?: true;
+  /** Kimse yapamaz: eylem reddeder (şubesiz kayıt kuralı) */
+  kimse?: true;
+  /** Satırın sunucu eylemleri (src/server/actions/*): `requireCan`'ları satırla aynı ya da gevşek, asıl kural veri katmanında */
+  eylemler?: readonly string[];
+  /** Hücrenin açıklaması: izinli hücrede "kör sayım", izinsiz hücrede "eylem reddeder" gibi */
+  not?: Partial<Record<MagazaKisisi, string>>;
+  /** Sahibin kararı bekleyen ya da başka işe kalan (S13, S16, KP-24): belgede satırın sonunda */
+  soru?: string;
+}
+
+/**
+ * Tablonun satırları (KP-56; plan satırı ve kararlar: docs/MAGAZA-STOK.md). Ekranlar (E), eylemler (A), kayıt kuralı (K) ve
+ * kasanın satırı. Eylem adları sunucu eylemleridir; her mağaza eylemi en az bir satırda (testle).
+ */
+export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
+  // ---- Ekranlar
+  {
+    id: "sayim",
+    tur: "ekran",
+    ad: "Sayımlar, sayım aç, sayım ekranı",
+    yol: MAGAZA_SAYIM_YOLU,
+    yetenek: ["stok.say"],
+    eylemler: ["stokBelgeleriniListele", "stokBelgesiniGetir", "stokSayimCihazlari"],
+    not: { personel: "kör sayım" },
+  },
+  {
+    id: "sayim-dosya",
+    tur: "ekran",
+    ad: "Dosyadan açılış sayımı",
+    yol: `${MAGAZA_SAYIM_YOLU}/[id]/dosya`,
+    yetenek: ["stok.onay"],
+  },
+  { id: "mal-kabul", tur: "ekran", ad: "Mal kabul: liste, aç, belge", yol: MAGAZA_MAL_KABUL_YOLU, yetenek: ["stok.say"] },
+  { id: "stok-cikisi", tur: "ekran", ad: "Stok çıkışı: liste, aç, belge", yol: MAGAZA_STOK_CIKISI_YOLU, yetenek: ["stok.say"], not: { personel: "tamamlayamaz" } },
+  {
+    id: "urunler",
+    tur: "ekran",
+    ad: "Ürünler: liste, yeni ürün, ürün ve geçmişi",
+    yol: MAGAZA_URUNLER_YOLU,
+    yetenek: ["katalog.yonet"],
+    not: { yonetici: "alış maliyetiyle", mudur: "alış maliyetsiz" },
+    soru: "S13: müdür kendi mağazasının ürününü yönetsin mi (bugün evet)",
+  },
+  {
+    id: "ice-aktar",
+    tur: "ekran",
+    ad: "Ürünleri içe aktar",
+    yol: MAGAZA_ICE_AKTAR_YOLU,
+    yetenek: ["katalog.yonet"],
+    not: { mudur: "alış maliyeti sütunu yazılmaz" },
+    soru: "S13: müdür maliyetsiz içe aktarsın mı (bugün evet)",
+  },
+  {
+    id: "urun-bul",
+    tur: "ekran",
+    ad: "Ürün bul",
+    yol: MAGAZA_URUN_BUL_YOLU,
+    yetenek: ["stok.say"],
+    eylemler: ["magazaUrunBul", "magazaUrunKarti"],
+  },
+  // ---- Eylemler
+  {
+    id: "sayim-say",
+    tur: "eylem",
+    ad: "Sayım aç (tam, bölüm), okut, elle adet, sayımı bitir",
+    yetenek: ["stok.say"],
+    eylemler: ["magazaSayimiAc", "stokBelgesiAc", "stokOkutmalariGonder", "stokAdetDuzelt", "stokSayiminiBitir"],
+  },
+  { id: "acilis", tur: "eylem", ad: "Açılış sayımı aç", yetenek: ["stok.onay"], eylemler: ["magazaSayimiAc"] },
+  { id: "beklenen", tur: "eylem", ad: "Beklenen miktar, fark listesi, kasanın bekleme nedeni", yetenek: ["stok.onay"], eylemler: ["stokBelgesiniGetir"] },
+  {
+    id: "onay",
+    tur: "eylem",
+    ad: "Sayımı onayla (sayılmayanlar kararı), saymaya devam, iptal, geri çek",
+    yetenek: ["stok.onay"],
+    eylemler: ["stokSayiminiOnayla", "stokSaymayaDevam", "stokBelgesiniIptalEt", "stokBelgesiniGeriCek"],
+  },
+  {
+    id: "dosyadan-acilis",
+    tur: "eylem",
+    ad: "Açılış sayımını dosyadan yükle, geri al",
+    yetenek: ["stok.onay"],
+    eylemler: ["magazaSayimDosyasiOnizle", "magazaSayimDosyasiYukle", "magazaSayimDosyalari", "magazaSayimDosyasiniGeriAl"],
+  },
+  {
+    id: "mal-kabul-yaz",
+    tur: "eylem",
+    ad: "Mal kabul aç, okut, tamamla",
+    yetenek: ["stok.say"],
+    eylemler: ["stokBelgesiAc", "stokOkutmalariGonder", "stokBelgesiniTamamla", "stokTamamlamaOnizlemesi", "stokAyniBelgeNo"],
+  },
+  { id: "cikis-yaz", tur: "eylem", ad: "Stok çıkışı aç, okut", yetenek: ["stok.say"], eylemler: ["stokBelgesiAc", "stokOkutmalariGonder"] },
+  { id: "cikis-tamamla", tur: "eylem", ad: "Stok çıkışını tamamla", yetenek: ["stok.onay"], eylemler: ["stokBelgesiniTamamla"] },
+  {
+    id: "urun-yaz",
+    tur: "eylem",
+    ad: "Ürün ekle, düzenle, arşivle; kategori ve vergi kodu",
+    yetenek: ["katalog.yonet"],
+    eylemler: ["magazaUrunuKaydet", "magazaUrunuArsivle", "magazaUrununuAc"],
+    not: { mudur: "kendi mağazasının" },
+    soru: "S13: plan varsayımı \"bugün Asil'in yöneticisi\"; kod müdüre açık",
+  },
+  {
+    id: "fiyat",
+    tur: "eylem",
+    ad: "Satış ve liste fiyatı, indirim, toplu fiyat",
+    yetenek: ["katalog.yonet"],
+    eylemler: ["magazaUrunuKaydet", "magazaTopluOnizle", "magazaTopluUygula"],
+    not: { mudur: "kendi mağazasının (kafede fiyat yalnız yöneticinin)" },
+    soru: "S13: müdür fiyat yazsın mı, yalnız önersin mi",
+  },
+  {
+    id: "ice-aktarma",
+    tur: "eylem",
+    ad: "Ürünleri dosyadan içe aktar, aktarmayı geri al",
+    yetenek: ["katalog.yonet"],
+    eylemler: [
+      "magazaIceAktarmaOnizle",
+      "magazaIceAktarmaYenidenOnizle",
+      "magazaIceAktarmaUygula",
+      "magazaIceAktarmaGeriAlOnizle",
+      "magazaIceAktarmaGeriAl",
+      "magazaIceAktarmaDosyasi",
+    ],
+    not: { mudur: "alış maliyeti sütunu yazılmaz" },
+  },
+  { id: "maliyet", tur: "eylem", ad: "Alış maliyetini görmek ve yazmak", yetenek: ["katalog.yonet"], yalnizYonetici: true },
+  {
+    id: "stok-adedi",
+    tur: "eylem",
+    ad: "Son bilinen stok adedi (Ürün bul, Ürünler)",
+    yetenek: ["stok.say", "katalog.yonet"],
+    eylemler: ["magazaUrunBul", "magazaUrunKarti"],
+    not: { personel: "açık sayımın kapsamındaki üründe gizli" },
+    soru: "S16: kör sayımda kapsam dışındaki ürünün adedi personele açık (bugün açık)",
+  },
+  {
+    id: "deger",
+    tur: "eylem",
+    ad: "Farkın ve stoğun para değeri",
+    yetenek: ["stok.onay"],
+    yalnizYonetici: true,
+    not: { yonetici: "alış maliyetiyle; ekranı KP-24'te" },
+    soru: "KP-24: bu işte gösterilmez",
+  },
+  // ---- Kasa ve kayıt
+  { id: "kasiyer", tur: "kasa", ad: "Kasiyerin satış ekranında stok adedi (S16)" },
+  {
+    id: "subesiz-hesap",
+    tur: "kayit",
+    ad: "Mağaza ya da yurt dışı şubenin hesabını şubesiz kaydetmek, şubesini boşaltmak",
+    kimse: true,
+    not: { yonetici: "eylem reddeder" },
+  },
+];
+
+/** Kasanın satırının hücresi: panelde kod yok, kasiyerin rolleri AsilPOS'ta */
+export const KASA_HUCRESI = "kasa (AsilPOS rolleri)";
+
+/**
+ * Hücre izinli mi: satırın yeteneklerinden biri (`can`), ekransa yolu (`canOpen`), ek kural (yalnız yönetici). Şubesiz kişi
+ * hiçbir mağaza satırında izinli değil; kasa ve kayıt satırı panelde kimseye açık değil
+ */
+export function izinli(satir: YetkiSatiri, kisi: MagazaKisisi): boolean {
+  if (satir.tur === "kasa" || satir.kimse) return false;
+  const k = MAGAZA_KISI_ORNEGI[kisi];
+  if (magazadaSubesiz(k)) return false;
+  if (satir.yalnizYonetici && !isAdmin(k.role)) return false;
+  if (satir.yol && !canOpen(k.role, satir.yol)) return false;
+  return (satir.yetenek ?? []).some((y) => can(k.role, y));
+}
+
+/** Hücrenin metni: "✓", "✓ kör sayım", "✗", "✗ eylem reddeder" ya da kasanın satırı */
+export function hucreMetni(satir: YetkiSatiri, kisi: MagazaKisisi): string {
+  if (satir.tur === "kasa") return KASA_HUCRESI;
+  const n = satir.not?.[kisi];
+  const isaret = izinli(satir, kisi) ? "✓" : "✗";
+  return n ? `${isaret} ${n}` : isaret;
+}
+
+const TUR_HARFI: Readonly<Record<YetkiSatirTuru, string>> = { ekran: "E", eylem: "A", kayit: "K", kasa: "A" };
+
+/**
+ * Tablonun belgedeki hâli (markdown): docs/MAGAZA-STOK.md'deki tablo bununla aynı olmalı (test). Satır başı tür harfi (E ekran,
+ * A eylem, K kayıt), ad, dört hücre ve not
+ */
+export function yetkiTablosuMarkdown(): string {
+  const bas = ["Satır", ...MAGAZA_KISILERI.map((k) => MAGAZA_KISI_ADI[k]), "Not"];
+  const satirlar = MAGAZA_YETKI_TABLOSU.map((x) => [`${TUR_HARFI[x.tur]} ${x.ad}`, ...MAGAZA_KISILERI.map((k) => hucreMetni(x, k)), x.soru ?? ""]);
+  const satir = (h: string[]) => `| ${h.join(" | ")} |`;
+  return [satir(bas), satir(bas.map(() => "---")), ...satirlar.map(satir)].join("\n");
+}
+
+// ---------------------------------------------------------------- Şubesiz kuralı (a–d)
+
+/**
+ * Personeli şubesiz kalamayan şube: yurt dışı ya da perakende (`kimlikZorunlu`, src/lib/sube-tipi.ts). Böyle şubenin hesabı
+ * hep şubesine kilitlidir: şubesiz personel "Tümü"de ve seçicide kafeyi görür, mağazayı ve yurt dışı şubeyi görmez
+ */
+export function subesizKalamaz(sube: SubeTipi): boolean {
+  return kimlikZorunlu(sube);
+}
+
+/** Kural a: personelin ya da müdürün şubesi böyle bir şubeden boşaltılmak istendi */
+export function subesizKalamazMetni(ad: string): string {
+  return `${ad} mağaza ya da yurt dışı şubesi: hesabı şubesiz kalamaz. Başka bir şube seçin ya da hesabı pasif yapın`;
+}
+
+/** Kural a: açık şubelerin hepsi mağaza ya da yurt dışı şubesiyken şubesiz yeni hesap (hiçbir şubeyi göremezdi) */
+export const SUBESIZ_YENI_HESAP = "Personelin şubesini seçin: açık şubelerin hepsi mağaza ya da yurt dışı şubesi, şubesiz hesap hiçbirini göremez";
+
+/**
+ * Kural a (src/server/actions/settings.ts › userBranch): personel ya da müdür hesabı şubesiz kaydedilecekken ret metni, yoksa
+ * null. Düzenlemede kişinin şimdiki şubesi (`onceki`) mağaza ya da yurt dışı şubesiyse boşaltılamaz; yeni hesapta (`onceki`
+ * undefined) açık fiziksel şubelerin hiçbiri kafe Türkiye şubesi değilse şubesiz açılamaz. Kafe şubesinin personeli bugünkü
+ * gibi: "Bütün şubeler" serbest
+ */
+export function subesizHesapRet(o: {
+  role: Role;
+  branchId: string | null;
+  onceki?: (SubeTipi & { name: string }) | null;
+  subeler: readonly (SubeTipi & { kind: string; active: boolean })[];
+}): string | null {
+  if (o.branchId || isAdmin(o.role)) return null;
+  if (o.onceki !== undefined) return o.onceki && subesizKalamaz(o.onceki) ? subesizKalamazMetni(o.onceki.name) : null;
+  const acik = o.subeler.filter((b) => b.kind === "fiziksel" && b.active);
+  return acik.length > 0 && acik.every(subesizKalamaz) ? SUBESIZ_YENI_HESAP : null;
+}
+
+/**
+ * Kural b: şube seçicinin (ve seçimin) şubeleri. Şubesine kilitli olmayan personel (şubesiz ya da kafe şubesi pasif) mağaza ve
+ * yurt dışı şubesini görmez, seçemez: o şubelerin personeli hep kendi şubesine kilitlidir. Yönetici, müdür ve kilitli
+ * personelde liste olduğu gibi döner (aynı dizi)
+ */
+export function seciciSubeleri<T extends SubeTipi>(subeler: readonly T[], kisi: { role: Role } | null | undefined, kilit: string | null): readonly T[] {
+  if (!kisi || kisi.role !== "staff" || kilit) return subeler;
+  return subeler.filter((b) => !subesizKalamaz(b));
+}
+
+/**
+ * Kural c: şubesi pasife alınan mağaza ya da yurt dışı şubesinin personeli, müdürün emsaliyle (src/lib/roles.ts ›
+ * managerWithoutBranch) oturumsuz: oturumu yok sayılır, girişi reddedilir, bildirim almaz. Kilidi kalksaydı "Tümü"ye düşüp
+ * kafenin verisini görürdü. Kafe şubesinin personeli bugünkü gibi: şubesi pasife alınınca kilidi kalkar, hesabı kullanılır
+ */
+export function personelSubesiKapali(u: { role: string; branchId: string | null; branchActive: boolean | null; branchCountry?: string | null; branchBusinessType?: string | null }): boolean {
+  return u.role === "staff" && !!u.branchId && u.branchActive === false && subesizKalamaz({ country: u.branchCountry, businessType: u.branchBusinessType });
+}
+
+/** Kural c: girişte söylenen neden (parola doğru) */
+export const PERSONEL_SUBESI_KAPALI = "Hesabınızın şubesi kapalı: mağaza ve yurt dışı şubelerinin hesabı yalnız kendi şubesinde açılır. Yöneticiden Kullanıcılar & roller'de şubenizi değiştirmesini isteyin.";
+
+/**
+ * Kural d (src/server/actions/branches.ts › onboard): şube kurulumu şubesiz personel hesabını şubenin panel hesabı olarak yeniden
+ * kullanıyorsa ve şube mağaza ya da yurt dışı şubesiyse hesap şubeye bağlanır (şubesiz kalsaydı mağaza ekranlarını açamazdı ve
+ * kafeyi görürdü)
+ */
+export function kurulumHesabiBaglanir(hesap: { role: string; branchId: string | null } | null | undefined, sube: SubeTipi): boolean {
+  return !!hesap && hesap.role === "staff" && !hesap.branchId && subesizKalamaz(sube);
+}

@@ -50,6 +50,11 @@ interface BranchPick {
   branches: readonly BranchRow[];
   /** Şubesi belirlenmiş personel: seçici kilitli */
   locked?: boolean;
+  /**
+   * Mağaza ekranlarında şubesiz kişi (yönetici değil, hesabında şube yok; KP-56, src/lib/perakende/magaza-yetkileri.ts ›
+   * magazadaSubesiz): menüde, alt menüde ve palette mağaza öğesi yok. Kafenin öğeleri aynı
+   */
+  subesiz?: boolean;
   /** Şube seçiliyken firma kipindeki ekranların işareti ("3 ekran firma geneli · Hesabım"); yoksa null (src/lib/branch-view.ts) */
   companyWide?: string | null;
 }
@@ -166,17 +171,18 @@ export function Sidebar({
   // Tek şube seçiliyken o şubenin para birimi (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede biçimleyiciye
   // geçmemiş para ekranları yok. "Tümü"de ve Tuzla, Marina'da null ya da TRY: ağaç, palet ve alt menü bugünkü gibi
   const para = branch ? kapsamParaBirimi(branch.scope, branch.branches) : null;
-  const tree = navTreeFor(user.role, features, tip);
+  const subesiz = branch?.subesiz ?? false;
+  const tree = navTreeFor(user.role, features, tip, subesiz);
   const agac = paraAgaci(tree, para);
   const title = mobileTitleFor(pathname);
   // Telefonun üst çubuğunda görülen şube (tek şube açıkken yok)
   const barBranch = branch ? topBarBranchLabel(branch.scope, branch.branches) : null;
-  const allowed = (i: NavItem) => i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para);
+  const allowed = (i: NavItem) => i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip, undefined, subesiz) && ekranParadaAcik(i.href, para);
   // Mağaza ekranları (KP-49) ayrı listeden aynı kapıyla: kafede ve "Tümü"de palet bugünkü gibi
   const pages = paletSayfalari(allowed);
   // Paletin kayıt araması da (KP-10): tipte kapalı ekrana götüren kayıt (perakende şubede hammadde) yok. "Tümü"de ve kafe
   // Türkiye şubesinde süzmeyen tip: liste bugünkü gibi
-  const records = tip ? index.filter((e) => screenFeatureOn(e.href, features, tip)) : index;
+  const records = tip ? index.filter((e) => screenFeatureOn(e.href, features, tip, undefined, subesiz)) : index;
 
   const openDrawer = () => {
     openerRef.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
@@ -411,6 +417,7 @@ export function Sidebar({
         features={features}
         tip={tip}
         para={para}
+        subesiz={subesiz}
       />
 
       <AlertCenter role={user.role} userId={user.id} branchScope={branch?.scope ?? null} />
