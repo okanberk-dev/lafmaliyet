@@ -23,7 +23,9 @@
  *    harf yok; aynı dosya yeniden yüklenince "Nothing to change". 320, 768 ve 1280 px'te hatalı 20 satırlık XLSX önizlenir
  *    (hata nedenleri görünür; onay penceresi de denetlenir); 768 px'te BOM'lu ";" ayıraçlı CSV önizlenir. 1280 px'te 3.500
  *    satırlık XLSX: önizleme, onay penceresinin sayıları, uygula, sonuç, hatalı satırlar dosyası (Error sütunu), geri alma;
- *    ürün geçmişinde içe aktarma rozeti.
+ *    ürün geçmişinde içe aktarma rozeti. 320 px'te katalog önizlemeden sonra değişince hata ve "Preview again" görünür alanda,
+ *    odak düğmede. `?aktarma=` görünümünde "Choose another file" ile seçilen dosya önizlenir, adres yeni taslağı gösterir.
+ *    Türkçe şubede "Son içe aktarmalar"ın "Aç"ı da 44 px.
  * 11. Düzen: 320, 768 ve 1280 px'te yatay taşma yok, dokunmatik hedefler en az 44 px; İngilizce şubede Türkçe harf yok.
  *
  *   createdb lm_urun_e2e
@@ -92,7 +94,11 @@ interface Sayfa {
   $$(s: string): Promise<Oge[]>;
   setInputFiles(s: string, f: { name: string; mimeType: string; buffer: Buffer }): Promise<void>;
   waitForEvent(olay: "download", o?: Record<string, unknown>): Promise<Indirme>;
+  waitForEvent(olay: "filechooser", o?: Record<string, unknown>): Promise<DosyaSecici>;
   close(): Promise<void>;
+}
+interface DosyaSecici {
+  setFiles(f: { name: string; mimeType: string; buffer: Buffer }): Promise<void>;
 }
 interface Indirme {
   suggestedFilename(): string;
@@ -802,6 +808,26 @@ async function main() {
     await duzen(tel.sayfa, "İçe aktarma onayı 320 px");
     await ingilizce(tel.sayfa, "İçe aktarma onayı");
     await ekran(tel.sayfa, "ice-aktarma-onay-320");
+    // Pencere açıkken başkası ürünü değiştirir: onaylayınca hata ve "Preview again" sayfanın üstünde çizilir ama görünür alana
+    // gelir, odak düğmeye geçer (uygulama sayfanın altından çağrıldı)
+    await sql`UPDATE perakende_urunler SET fiyat = fiyat + 100, rev = rev + 1 WHERE branch_id = ${SUBE} AND sku = 'MC-014'`;
+    const asagida = await tel.sayfa.evaluate(() => window.scrollY);
+    await tel.sayfa.click("[data-ice-onay]");
+    await tel.sayfa.waitForSelector("[data-ice-yeniden-onizle]", { timeout: 30_000 });
+    await bekle(() => tel.sayfa.evaluate(() => !!document.activeElement?.hasAttribute("data-ice-yeniden-onizle")), 5_000, "odak Preview again'e geçmedi").catch(() => {});
+    const gorunur = await tel.sayfa.evaluate(() => {
+      const h = document.querySelector("[data-ice-hata]")!.getBoundingClientRect();
+      const d = document.querySelector("[data-ice-yeniden-onizle]")!.getBoundingClientRect();
+      return { ust: Math.round(h.top), alt: Math.round(d.bottom), yukseklik: window.innerHeight, odak: !!document.activeElement?.hasAttribute("data-ice-yeniden-onizle") };
+    });
+    denetle(
+      asagida > 640 && gorunur.ust >= 0 && gorunur.alt <= gorunur.yukseklik && gorunur.odak,
+      `320 px'te katalog değişince hata ve Preview again görünür alanda, odak düğmede (önce scrollY ${asagida}; hata üstü ${gorunur.ust}, düğme altı ${gorunur.alt} / ${gorunur.yukseklik}, odak ${gorunur.odak})`,
+    );
+    denetle(/catalogue changed after the preview/i.test(await metinOf(tel.sayfa, "[data-ice-hata]")), `hata metni ("${(await metinOf(tel.sayfa, "[data-ice-hata]")).slice(0, 90)}")`);
+    await tel.sayfa.click("[data-ice-yeniden-onizle]");
+    await bekle(async () => !(await varMi(tel.sayfa, "[data-ice-hata]")) && (await sayacOf(tel.sayfa, "guncel")) === 10, 30_000, "yeniden önizleme gelmedi");
+    denetle(await varMi(tel.sayfa, "[data-ice-uygula]:not([disabled])"), "Preview again sonrası önizleme yenilendi, Apply açık");
     await tel.baglam.close();
 
     // BOM'lu ";" ayıraçlı CSV (768 px)
@@ -865,7 +891,32 @@ async function main() {
     await ucGenislik(yonetici, `${ICE}?aktarma=${aktarmaId}`, "İçe aktarmanın sonucu (geri alındı)", async (s) => {
       await s.waitForSelector("[data-ice-geri-alindi]");
     });
+    // ?aktarma= görünümünde "Choose another file": seçici açılır, seçilen dosya önizlenir (bileşen yeniden kurulmaz); adres
+    // yeni taslağı gösterir, sayfa yenilenince de taslak görünür
+    const [secici] = await Promise.all([iy.sayfa.waitForEvent("filechooser", { timeout: 15_000 }), iy.sayfa.click("[data-ice-baska-dosya]")]);
+    await secici.setFiles({ name: "second.csv", mimeType: "text/csv", buffer: csv });
+    await iy.sayfa.waitForSelector("[data-ice-onizleme='taslak']", { timeout: 30_000 });
+    const [ikinci] = await sql<{ id: number }[]>`SELECT id FROM perakende_ice_aktarmalar WHERE branch_id = ${SUBE} AND dosya_adi = 'second.csv' AND durum = 'taslak'`;
+    denetle(
+      !!ikinci && /second\.csv/.test(await metinOf(iy.sayfa, "[data-ice-onizleme] h2")) && (await sayacOf(iy.sayfa, "yeni")) === 2,
+      `?aktarma= görünümünde Choose another file: seçilen dosya önizlenir ("${(await metinOf(iy.sayfa, "[data-ice-onizleme] h2")).slice(0, 60)}", taslak ${ikinci?.id ?? "yok"})`,
+    );
+    denetle(!!ikinci && iy.sayfa.url().endsWith(`${ICE}?aktarma=${ikinci.id}`), `adres yeni taslağı gösterir (${iy.sayfa.url().replace(BASE, "")})`);
+    await iy.sayfa.reload({ waitUntil: "networkidle" });
+    denetle(
+      (await ozellik(iy.sayfa, "[data-ice-onizleme]", "data-ice-aktarma-id")) === String(ikinci?.id) && (await varMi(iy.sayfa, "[data-ice-uygula]:not([disabled])")),
+      "sayfa yenilenince taslak ve Apply görünür",
+    );
     await iy.baglam.close();
+
+    // Türkçe şube: "Son içe aktarmalar"ın "Aç" bağlantısı da 44 px (kısa metin)
+    await sql`UPDATE branches SET locale = 'tr' WHERE id = ${SUBE}`;
+    const trTel = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, yonetici, TELEFON(320, 640));
+    await trTel.sayfa.goto(`${BASE}${ICE}`, { waitUntil: "networkidle" });
+    denetle((await metinOf(trTel.sayfa, "[data-ice-gecmis-ac]")).trim() === "Aç", `Türkçe şubede bağlantı "Aç" ("${(await metinOf(trTel.sayfa, "[data-ice-gecmis-ac]")).trim()}")`);
+    await duzen(trTel.sayfa, "İçe aktarma Türkçe 320 px");
+    await trTel.baglam.close();
+    await sql`UPDATE branches SET locale = 'en' WHERE id = ${SUBE}`;
 
     for (const x of [y, m, mt, p, tz, ty]) await x.baglam.close();
   } finally {

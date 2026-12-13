@@ -40,7 +40,8 @@ import { genelMetin, Uyari } from "./sayim-bitir";
  * uygulanmayacak satırlar, uyarılar, değişiklikler) → onay → uygula → sonuç ve geri alma; altta son içe aktarmalar. Kurallar ve
  * dosya yazımı sunucuda; dosyalar eylemden base64 gelir (bu bileşen dosya yazıcısını istemciye taşımaz). Metinler şubenin
  * dilinde, fiyatlar şubenin para biriminde. Uygulama ya da geri alma bitince sayfa `?aktarma=<id>` ile yenilenir ve ekran
- * sunucunun okuduğu durumla yeniden kurulur (sayfa `key` verir).
+ * sunucunun okuduğu durumla yeniden kurulur (sayfa `key` verir). Önizleme adresi sunucuya gitmeden yazar (`adresYaz`): bileşen
+ * yerinde kalır, seçilen dosya kaybolmaz.
  */
 
 const XLSX_TURU = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -103,6 +104,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
   const an = (iso: string) => anMetni(iso, yerel, saatDilimi);
 
   const input = useRef<HTMLInputElement>(null);
+  const hataKutusu = useRef<HTMLDivElement>(null);
   const [gorunum, setGorunum] = useState<Gorunum | null>(secili ? gorunumOf(secili) : null);
   const [dosyaHatalari, setDosyaHatalari] = useState<IceSorun[] | null>(null);
   const [hata, setHata] = useState<{ metin: string; degisti?: boolean } | null>(null);
@@ -122,10 +124,29 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
     return () => window.removeEventListener("beforeunload", uyar);
   }, [bekliyor, m.cikisUyarisi]);
 
+  // Hata görünür alana gelir, odak "Yeniden önizle"ye (yoksa hata kutusuna) geçer: uygulama ve geri alma sayfanın altından
+  // çağrılır, hata ise önizlemenin üstünde çizilir (telefonda binlerce piksel yukarıda)
+  useEffect(() => {
+    const kutu = hataKutusu.current;
+    if (!hata || !kutu) return;
+    kutu.scrollIntoView({ block: "center" });
+    (kutu.querySelector<HTMLButtonElement>("[data-ice-yeniden-onizle]") ?? kutu).focus({ preventScroll: true });
+  }, [hata]);
+
   /** Eylemin atılan hatası (ağ kesildi, panel güncellendi): Next'in kendi hataları geri atılır, ekran şubenin dilinde yazar */
   const atilan = (e: unknown) => {
     unstable_rethrow(e);
     setHata({ metin: genelMetin(dil) });
+  };
+
+  /**
+   * Adres ekrandaki aktarmayı gösterir (`?aktarma=<id>`; aktarma yoksa yalın yol). `history.replaceState`'i Next yönlendiricisi
+   * izler ama sunucu yeniden çizmez: `key` değişmez, bileşen ve seçilen dosya yerinde kalır. Uygulamanın yenilemesi de bu
+   * adresle çizer (sayfa sonucu hemen gösterir)
+   */
+  const adresYaz = (id: number | null) => {
+    const yol = id === null ? MAGAZA_ICE_AKTAR_YOLU : `${MAGAZA_ICE_AKTAR_YOLU}?aktarma=${id}`;
+    if (`${window.location.pathname}${window.location.search}` !== yol) window.history.replaceState(null, "", yol);
   };
 
   /** Sayfayı aktarmanın sonucuyla yeniler (sunucu durumu yeniden okunur) */
@@ -139,6 +160,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
     setDosyaHatalari(null);
     setDuyuru(null);
     if (input.current) input.current.value = "";
+    adresYaz(null);
   };
 
   const indir = async (tur: "katalog" | "hatalar" | "rapor", aktarmaId: number | null) => {
@@ -177,9 +199,11 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
     if (d.tur === "dosya_hatasi") {
       setGorunum(null);
       setDosyaHatalari(d.hatalar);
+      adresYaz(null);
       return;
     }
     setDosyaHatalari(null);
+    adresYaz(d.aktarmaId);
     setGorunum({
       aktarmaId: d.aktarmaId,
       durum: "taslak",
@@ -203,6 +227,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
     setDuyuru(null);
     setGorunum(null);
     setDosyaHatalari(null);
+    adresYaz(null);
     if (f.size > ICE_DOSYA_EN_COK) {
       setHata({ metin: m.cokBuyuk });
       if (input.current) input.current.value = "";
@@ -344,7 +369,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
       </section>
 
       {hata ? (
-        <div className="flex flex-col gap-2" data-ice-hata="">
+        <div ref={hataKutusu} tabIndex={-1} className="flex flex-col gap-2 outline-none" data-ice-hata="">
           <Uyari ton="bad" alert>
             {hata.metin}
           </Uyari>
@@ -478,13 +503,13 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
                 {bekliyor === "geri" ? m.geriAliniyor : m.geriAl}
               </Button>
             ) : null}
+            {/* Yalnız dosya seçici açılır: gezinme yok (bileşen yeniden kurulursa seçilen dosya kaybolur); ekran ve adres dosya
+                seçilince değişir, vazgeçilirse olduğu gibi kalır */}
             <Button
               variant="ghost"
               size="lg"
               onClick={() => {
-                sifirla();
-                setHata(null);
-                if (secili) router.replace(MAGAZA_ICE_AKTAR_YOLU, { scroll: false });
+                if (input.current) input.current.value = "";
                 input.current?.click();
               }}
               disabled={!!bekliyor}
@@ -690,7 +715,7 @@ function Gecmis({
                 <span className="text-xs text-ink-soft tabular">{m.gecmisSayilari(sayi(g.sayilar.yeni), sayi(g.sayilar.guncel + g.sayilar.arsivden), sayi(g.sayilar.hatali))}</span>
               </span>
               <span className="flex flex-wrap gap-2">
-                <Link href={`${MAGAZA_ICE_AKTAR_YOLU}?aktarma=${g.id}`} className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-ink ring-1 ring-line hover:bg-sunken" data-ice-gecmis-ac="">
+                <Link href={`${MAGAZA_ICE_AKTAR_YOLU}?aktarma=${g.id}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-sm font-medium text-ink ring-1 ring-line hover:bg-sunken" data-ice-gecmis-ac="">
                   {m.ac}
                 </Link>
                 {g.raporVar ? (
