@@ -1,0 +1,419 @@
+// Mağaza şubesinde kim ne görür, ne yapar (KP-56; src/lib/perakende/magaza-yetkileri.ts), veritabanısız:
+// - tablonun her hücresi: kararların beklenen tablosu, hücrenin `can`/`canOpen`'la bağı (yetenek eşlemesi tek kaynak);
+// - kaynak taraması: her mağaza sayfasının kapı argümanı, her mağaza sunucu eyleminin `requireCan`'ı ve tablodaki yeri, veri
+//   katmanının kapıları (şubesiz, eylemin yetkisi, beklenen, maliyet);
+// - menü, alt menü ve palet: TRY ve KES mağazasında öğenin rolü tablonun ekran satırıyla aynı; şubesiz kişide mağaza öğesi yok,
+//   kafede menü aynı;
+// - şubesiz kuralı a–d (kayıt, seçici, pasif şube, şube kurulumu) saf işlevleriyle ve çağrıldıkları yerle.
+// Veri katmanındaki karşılığı tests/magaza-yetkileri-db.test.ts'te.
+// Çalıştırma: npx tsx --test tests/magaza-yetkileri.test.ts
+
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { test } from "node:test";
+
+import { bottomNavFor, MAGAZA_PALETI, NAV_TREE, navTreeFor, paletSayfalari, screenFeatureOn, type NavItem } from "../src/components/panel/nav";
+import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
+import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
+import { magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
+import {
+  hucreMetni,
+  izinli,
+  kurulumHesabiBaglanir,
+  MAGAZA_KISI_ORNEGI,
+  MAGAZA_KISILERI,
+  MAGAZA_YETKI_TABLOSU,
+  magazadaSubesiz,
+  PERSONEL_SUBESI_KAPALI,
+  personelSubesiKapali,
+  seciciSubeleri,
+  SUBESIZ_YENI_HESAP,
+  subesizHesapRet,
+  subesizKalamaz,
+  subesizKalamazMetni,
+  yetkiTablosuMarkdown,
+  type MagazaKisisi,
+  type YetkiSatiri,
+} from "../src/lib/perakende/magaza-yetkileri";
+import { eylemYetkisi } from "../src/lib/perakende/stok-belgesi";
+import { sayimMetinleri } from "../src/lib/perakende/sayim-metin";
+import { urunMetinleri } from "../src/lib/perakende/urun-metin";
+import { can, canOpen, CAPABILITIES, isAdmin, managerWithoutBranch, type Capability } from "../src/lib/roles";
+
+const root = join(__dirname, "..");
+const read = (p: string) => readFileSync(join(root, p), "utf8");
+const ROLLER = ["admin", "manager", "staff"] as const;
+const satirOf = (id: string): YetkiSatiri => {
+  const x = MAGAZA_YETKI_TABLOSU.find((s) => s.id === id);
+  assert.ok(x, `tabloda satır yok: ${id}`);
+  return x;
+};
+
+// ---------------------------------------------------------------- Tablo
+
+/**
+ * Kararların tablosu (docs/MAGAZA-STOK.md; KP-56 şartnamesi): yönetici, müdür, personel, şubesiz personel. Yetenek eşlemesi
+ * değişirse (ör. S13'te `katalog.yonet` yalnız yönetici) burası bilerek güncellenir
+ */
+const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
+  sayim: ["✓", "✓", "✓ kör sayım", "✗"],
+  "sayim-dosya": ["✓", "✓", "✗", "✗"],
+  "mal-kabul": ["✓", "✓", "✓", "✗"],
+  "stok-cikisi": ["✓", "✓", "✓ tamamlayamaz", "✗"],
+  urunler: ["✓ alış maliyetiyle", "✓ alış maliyetsiz", "✗", "✗"],
+  "ice-aktar": ["✓", "✓ alış maliyeti sütunu yazılmaz", "✗", "✗"],
+  "urun-bul": ["✓", "✓", "✓", "✗"],
+  "sayim-say": ["✓", "✓", "✓", "✗"],
+  acilis: ["✓", "✓", "✗", "✗"],
+  beklenen: ["✓", "✓", "✗", "✗"],
+  onay: ["✓", "✓", "✗", "✗"],
+  "dosyadan-acilis": ["✓", "✓", "✗", "✗"],
+  "mal-kabul-yaz": ["✓", "✓", "✓", "✗"],
+  "cikis-yaz": ["✓", "✓", "✓", "✗"],
+  "cikis-tamamla": ["✓", "✓", "✗", "✗"],
+  "urun-yaz": ["✓", "✓ kendi mağazasının", "✗", "✗"],
+  fiyat: ["✓", "✓ kendi mağazasının (kafede fiyat yalnız yöneticinin)", "✗", "✗"],
+  "ice-aktarma": ["✓", "✓ alış maliyeti sütunu yazılmaz", "✗", "✗"],
+  maliyet: ["✓", "✗", "✗", "✗"],
+  "stok-adedi": ["✓", "✓", "✓ açık sayımın kapsamındaki üründe gizli", "✗"],
+  deger: ["✓ alış maliyetiyle; ekranı KP-24'te", "✗", "✗", "✗"],
+  kasiyer: ["kasa (AsilPOS rolleri)", "kasa (AsilPOS rolleri)", "kasa (AsilPOS rolleri)", "kasa (AsilPOS rolleri)"],
+  "subesiz-hesap": ["✗ eylem reddeder", "✗", "✗", "✗"],
+};
+
+test("tablo: kimlikler tekil, her satırın beklenen dört hücresi var; ekran satırı mağaza yolunda, kasa satırı dışında yetenek var", () => {
+  const ids = MAGAZA_YETKI_TABLOSU.map((x) => x.id);
+  assert.equal(new Set(ids).size, ids.length, "kimlikler tekil");
+  assert.deepEqual([...ids].sort(), Object.keys(BEKLENEN).sort(), "beklenen tablo ile kod tablosu aynı satırlar");
+  for (const x of MAGAZA_YETKI_TABLOSU) {
+    if (x.tur === "ekran") assert.ok(x.yol && magazaEkraniMi(x.yol), `${x.id}: ekran satırı mağaza yolunda`);
+    else assert.equal(x.yol, undefined, `${x.id}: yalnız ekran satırının yolu var`);
+    if (x.tur === "kasa") assert.equal(x.yetenek, undefined, `${x.id}: kasanın satırı panel yeteneği taşımaz`);
+    else if (!x.kimse) assert.ok(x.yetenek?.length, `${x.id}: yetenek var`);
+    for (const y of x.yetenek ?? []) assert.ok(Object.hasOwn(CAPABILITIES, y), `${x.id}: bilinen yetenek ${y}`);
+  }
+});
+
+test("tablo: her hücre kararların tablosuyla aynı", () => {
+  for (const x of MAGAZA_YETKI_TABLOSU) {
+    const hucreler = MAGAZA_KISILERI.map((k) => hucreMetni(x, k));
+    assert.deepEqual(hucreler, [...BEKLENEN[x.id]], x.id);
+  }
+});
+
+test("tablo: hücreler yetenek eşlemesinden (can, canOpen) türer; şubesiz kişide hiçbir mağaza hücresi açık değil", () => {
+  for (const x of MAGAZA_YETKI_TABLOSU) {
+    for (const k of MAGAZA_KISILERI) {
+      const { role, branchId } = MAGAZA_KISI_ORNEGI[k];
+      const sub = !isAdmin(role) && !branchId;
+      const bagimsiz =
+        x.tur !== "kasa" &&
+        !x.kimse &&
+        !sub &&
+        (!x.yalnizYonetici || role === "admin") &&
+        (!x.yol || canOpen(role, x.yol)) &&
+        (x.yetenek ?? []).some((y) => can(role, y));
+      assert.equal(izinli(x, k), bagimsiz, `${x.id} · ${k}`);
+      if (k === "subesiz") assert.equal(izinli(x, k), false, `${x.id}: şubesiz kapalı`);
+    }
+  }
+  // Müdür ve personel sütunu kendi rolünün yetenekleriyle aynı (yetenek eşlemesi değişince tablo da değişir)
+  const sutun = (k: MagazaKisisi) => MAGAZA_YETKI_TABLOSU.filter((x) => izinli(x, k)).map((x) => x.id);
+  assert.ok(sutun("yonetici").length > sutun("mudur").length && sutun("mudur").length > sutun("personel").length, "yönetici ⊃ müdür ⊃ personel");
+  for (const id of sutun("personel")) assert.ok(sutun("mudur").includes(id), `müdür personelin her satırını yapar: ${id}`);
+  for (const id of sutun("mudur")) assert.ok(sutun("yonetici").includes(id), `yönetici müdürün her satırını yapar: ${id}`);
+});
+
+test("tablo: S13 tek satırlık değişiklik: katalog.yonet yalnız yöneticide olsa müdürün ürün ve fiyat satırları kapanır", () => {
+  const eski = CAPABILITIES["katalog.yonet"];
+  try {
+    (CAPABILITIES as Record<string, readonly string[]>)["katalog.yonet"] = ["admin"];
+    for (const id of ["urunler", "ice-aktar", "urun-yaz", "fiyat", "ice-aktarma"]) assert.equal(izinli(satirOf(id), "mudur"), false, id);
+    // Stok satırları değişmez
+    for (const id of ["sayim", "urun-bul", "stok-adedi", "onay", "cikis-tamamla"]) assert.equal(izinli(satirOf(id), "mudur"), true, id);
+  } finally {
+    (CAPABILITIES as Record<string, readonly string[]>)["katalog.yonet"] = eski;
+  }
+  assert.equal(izinli(satirOf("fiyat"), "mudur"), true, "eşleme geri geldi");
+});
+
+test("tablo: belgedeki hâli (markdown) başlık, ayraç ve her satır için bir satır; hücreler kodla aynı", () => {
+  const md = yetkiTablosuMarkdown().split("\n");
+  assert.equal(md.length, MAGAZA_YETKI_TABLOSU.length + 2);
+  assert.equal(md[0], "| Satır | Yönetici | Müdür (kendi şubesi) | Personel (kendi şubesi) | Şubesiz personel | Not |");
+  assert.match(md[1], /^\| --- \| --- \| --- \| --- \| --- \| --- \|$/);
+  for (const [i, x] of MAGAZA_YETKI_TABLOSU.entries()) {
+    const hucre = md[i + 2].split(" | ");
+    assert.ok(hucre[0].endsWith(x.ad), `${x.id}: ad`);
+    assert.deepEqual(hucre.slice(1, 5), [...BEKLENEN[x.id]], `${x.id}: hücreler`);
+  }
+  assert.match(yetkiTablosuMarkdown(), /S13: müdür fiyat yazsın mı/, "sahibin sorusu notta");
+  assert.match(yetkiTablosuMarkdown(), /KP-24: bu işte gösterilmez/);
+});
+
+// ---------------------------------------------------------------- Kaynak taraması
+
+/** Dizin altındaki dosyalar (göreli yol, "/" ile) */
+function dosyalar(dizin: string): string[] {
+  const out: string[] = [];
+  for (const ad of readdirSync(join(root, dizin))) {
+    const yol = join(root, dizin, ad);
+    if (statSync(yol).isDirectory()) out.push(...dosyalar(relative(root, yol)));
+    else out.push(relative(root, yol).split("\\").join("/"));
+  }
+  return out;
+}
+
+/** Sayfanın (ya da içe aktardığı _fis dosyasının) mağaza kapısı ve yeteneği */
+function sayfaKapisi(dosya: string): Capability {
+  let kaynak = read(dosya);
+  const fis = /from "(?:\.\.\/)+_fis\/(\w+)"/.exec(kaynak);
+  if (fis) kaynak = read(`src/app/panel/magaza/_fis/${fis[1]}.tsx`);
+  const m = /\b(magazaKapisi|urunKapisi)\(("[\w.]+")?\)/.exec(kaynak);
+  assert.ok(m, `${dosya}: mağaza kapısı yok`);
+  return (m[2] ? JSON.parse(m[2]) : "stok.say") as Capability;
+}
+
+test("kaynak: her mağaza sayfası tablodaki ekran satırının yeteneğiyle kapılı; tablosuz mağaza sayfası yok", () => {
+  const sayfalar = dosyalar("src/app/panel/magaza").filter((f) => f.endsWith("/page.tsx"));
+  assert.ok(sayfalar.length >= 14, `mağaza sayfaları bulundu: ${sayfalar.length}`);
+  const ekranlar = MAGAZA_YETKI_TABLOSU.filter((x) => x.tur === "ekran");
+  for (const f of sayfalar) {
+    const yol = `/${f.replace(/^src\/app\//, "").replace(/\/page\.tsx$/, "")}`;
+    // En uzun yol öneki (Ürünler › İçe aktar, Sayım › dosya)
+    const satir = ekranlar.filter((x) => yol === x.yol || yol.startsWith(`${x.yol}/`)).sort((a, b) => b.yol!.length - a.yol!.length)[0];
+    assert.ok(satir, `${yol}: tabloda ekran satırı yok`);
+    const kapi = sayfaKapisi(f);
+    assert.ok(satir.yetenek?.includes(kapi), `${yol}: kapı ${kapi}, tablo ${satir.yetenek?.join(",")}`);
+    for (const r of ROLLER) assert.equal(can(r, kapi) && canOpen(r, yol), izinli(satir, MAGAZA_KISILERI[ROLLER.indexOf(r)]), `${yol} · ${r}`);
+  }
+});
+
+const EYLEM_DOSYALARI = ["stok-belgesi", "magaza-sayim", "magaza-sayim-dosya", "magaza-urun", "magaza-ice-aktarma"].map((d) => `src/server/actions/${d}.ts`);
+
+/** Sunucu eylemleri ve kapılarının yeteneği */
+function eylemKapilari(): Map<string, Capability> {
+  const out = new Map<string, Capability>();
+  for (const f of EYLEM_DOSYALARI) {
+    const kaynak = read(f);
+    assert.match(kaynak, /^"use server";/m, `${f}: sunucu eylemi dosyası`);
+    for (const m of kaynak.matchAll(/export async function (\w+)\([^]*?\{\n\s+const me = await requireCan\("([\w.]+)"\);/g)) out.set(m[1], m[2] as Capability);
+    const ihrac = [...kaynak.matchAll(/^export async function (\w+)/gm)].map((m) => m[1]);
+    for (const ad of ihrac) assert.ok(out.has(ad), `${f} › ${ad}: ilk satırı requireCan değil`);
+  }
+  return out;
+}
+
+test("kaynak: her mağaza sunucu eylemi tabloda; requireCan satırın yeteneğinden sıkı değil, gevşekse veri katmanı sıkılaştırır", () => {
+  const kapilar = eylemKapilari();
+  assert.ok(kapilar.size >= 30, `eylemler bulundu: ${kapilar.size}`);
+  const tabloda = new Set(MAGAZA_YETKI_TABLOSU.flatMap((x) => x.eylemler ?? []));
+  for (const ad of kapilar.keys()) assert.ok(tabloda.has(ad), `${ad}: tabloda satırı yok`);
+  for (const ad of tabloda) assert.ok(kapilar.has(ad), `${ad}: tablodaki eylem kaynakta yok`);
+  // Satırın izinli her kişisi eylemin kapısından geçer (kapı satırdan sıkı olamaz)
+  for (const x of MAGAZA_YETKI_TABLOSU)
+    for (const ad of x.eylemler ?? [])
+      for (const r of ROLLER) if (izinli(x, MAGAZA_KISILERI[ROLLER.indexOf(r)])) assert.ok(can(r, kapilar.get(ad)!), `${x.id} › ${ad} · ${r}`);
+  // Eylemin kapısı satırdan gevşek olan satırlar: kural veri katmanında (eylemYetkisi, beklenenGorur, alış maliyeti)
+  const gevsek = MAGAZA_YETKI_TABLOSU.filter((x) => (x.eylemler ?? []).some((ad) => !x.yetenek?.includes(kapilar.get(ad)!)) || x.yalnizYonetici).map((x) => x.id);
+  // "deger" (para değeri) yalnız yöneticinin ve eylemi yok: ekranı KP-24'te gelir
+  assert.deepEqual(gevsek.sort(), ["acilis", "beklenen", "cikis-tamamla", "deger", "maliyet"].sort());
+  assert.equal(satirOf("deger").eylemler, undefined, "para değerinin eylemi yok (KP-24)");
+  assert.equal(eylemYetkisi("tamamla", "cikis"), satirOf("cikis-tamamla").yetenek?.[0], "çıkışı tamamlamak veri katmanında stok.onay");
+  assert.equal(eylemYetkisi("tamamla", "mal_kabul"), satirOf("mal-kabul-yaz").yetenek?.[0], "mal kabulü tamamlamak stok.say");
+  for (const e of ["onayla", "devam", "iptal", "geri_cek"] as const) assert.equal(eylemYetkisi(e, "sayim"), satirOf("onay").yetenek?.[0], e);
+  assert.equal(eylemYetkisi("bitir", "sayim"), satirOf("sayim-say").yetenek?.[0]);
+  const veri = read("src/server/perakende/stok-belgesi.ts");
+  assert.match(veri, /export function beklenenGorur\(role: Role \| null \| undefined\): boolean \{\n\s+return can\(role, "stok\.onay"\);/, "beklenen ve fark stok.onay");
+  assert.equal(satirOf("beklenen").yetenek?.[0], "stok.onay");
+  assert.match(veri, /if \(d\.tur === "sayim" && d\.acilis && !beklenenGorur\(kisi\.role\)\) throw new UserError\(ACILIS_YETKI_YOK\);/, "açılış sayımı stok.onay");
+  assert.equal(satirOf("acilis").yetenek?.[0], "stok.onay");
+  assert.match(read("src/server/perakende/katalog.ts"), /export function maliyetGorur\(role: Role \| null \| undefined\): boolean \{\n\s+return isAdmin\(role\);/, "alış maliyeti yalnız yönetici");
+  assert.equal(satirOf("maliyet").yalnizYonetici, true);
+});
+
+test("kaynak: veri katmanı ve sayfa kapıları şubesiz kişiyi şubeyi okumadan reddeder", () => {
+  const veri = read("src/server/perakende/stok-belgesi.ts");
+  assert.match(veri, /if \(!isAdmin\(kisi\.role\) && !kisi\.branchId\) throw new UserError\(STOK_SUBESIZ\);/, "stok belgesi: magazadaSubesiz ile aynı kural");
+  const katalog = read("src/server/perakende/katalog.ts");
+  const kapi = katalog.slice(katalog.indexOf("export async function kapi("));
+  assert.ok(kapi.indexOf("if (magazadaSubesiz(kisi)) throw new UserError(KATALOG_SUBESIZ);") > 0, "katalog kapısı şubesizi reddeder");
+  assert.ok(kapi.indexOf("magazadaSubesiz(kisi)") < kapi.indexOf("subeOku(db, subeId)"), "katalog: şube okunmadan");
+  const sayfa = read("src/app/panel/magaza/sayim/kapi.tsx");
+  assert.match(sayfa, /if \(magazadaSubesiz\(me\)\) return \{ acik: false, me, dil, neden: "subesiz" \};/);
+  assert.ok(sayfa.indexOf("magazadaSubesiz(me)") < sayfa.indexOf("isTuruOf(sube.businessType)"), "sayfa kapısı: şubenin türüne bakılmadan");
+  assert.match(read("src/app/panel/magaza/urunler/ortak.tsx"), /const k = await magazaKapisi\(yetenek\);\n\s+if \(!k\.acik\) return k;/, "Ürünler ve Ürün bul aynı kapıdan");
+  // Boş durumun iki dilli metni
+  for (const dil of ["tr", "en"] as const) {
+    assert.ok(sayimMetinleri(dil).subesiz.length > 20 && urunMetinleri(dil).subesiz.length > 20, dil);
+    assert.notEqual(sayimMetinleri(dil).subesiz, sayimMetinleri(dil).tumuSecili);
+  }
+  assert.match(sayimMetinleri("en").subesiz, /^Your account has no branch/);
+  assert.match(sayimMetinleri("tr").subesiz, /^Hesabınızda şube yok/);
+  assert.match(read("src/app/panel/magaza/sayim/kapi.tsx"), /neden === "subesiz" \? m\.subesiz/);
+  assert.match(read("src/app/panel/magaza/urunler/ortak.tsx"), /neden === "subesiz" \? m\.subesiz/);
+});
+
+test("magazadaSubesiz: yönetici değil ve şubesi yok", () => {
+  assert.equal(magazadaSubesiz({ role: "staff", branchId: null }), true);
+  assert.equal(magazadaSubesiz({ role: "staff" }), true);
+  assert.equal(magazadaSubesiz({ role: "staff", branchId: "" }), true);
+  assert.equal(magazadaSubesiz({ role: "staff", branchId: "nairobi" }), false);
+  assert.equal(magazadaSubesiz({ role: "manager", branchId: "nairobi" }), false);
+  assert.equal(magazadaSubesiz({ role: "manager", branchId: null }), true, "şubesiz müdürün oturumu zaten yok");
+  assert.equal(magazadaSubesiz({ role: "admin", branchId: null }), false);
+});
+
+// ---------------------------------------------------------------- Menü
+
+const tuzla: BranchRow = { id: "tuzla", name: "Tuzla", kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 0, features: ["karaoke", "siparis", "garson", "yemek_karti", "site"], country: "TR", currency: "TRY", businessType: "kafe", locale: "tr" };
+const marina: BranchRow = { ...tuzla, id: "marina", name: "Marina", sortOrder: 1, features: ["siparis", "garson", "yemek_karti", "site"] };
+const nairobi: BranchRow = { ...tuzla, id: "nairobi", name: "Nairobi", sortOrder: 4, features: ["barkod", "varyant", "stok", "iade", "mobilpara"], country: "KE", currency: "KES", businessType: "perakende", sector: "ev_yasam", locale: "en" };
+const izmir: BranchRow = { ...tuzla, id: "izmir", name: "İzmir Mağaza", sortOrder: 5, features: ["barkod", "stok"], businessType: "perakende", sector: "ev_yasam" };
+const mombasaKafe: BranchRow = { ...tuzla, id: "mombasa", name: "Mombasa Kafe", sortOrder: 6, features: ["yemek_karti"], country: "KE", currency: "KES", locale: "en" };
+const KUTUK = [tuzla, marina, nairobi, izmir, mombasaKafe];
+
+/** Kenar çubuğunun yaptığı (sidebar.tsx): ağaç, alt menü, palet; `subesiz` layout'tan */
+function menuOf(scope: string, role: (typeof ROLLER)[number], subesiz = false) {
+  const features = BRANCH_FEATURE_IDS.filter((f) => featureInScope(f, scope, KUTUK));
+  const tip = kapsamSubeTipi(scope, KUTUK);
+  const para = kapsamParaBirimi(scope, KUTUK);
+  const agac = navTreeFor(role, features, tip, subesiz).flatMap((n) => [n.href, ...(n.children?.map((c) => c.href) ?? [])]).filter((h): h is string => !!h);
+  const alt = [false, true].flatMap((assistant) => bottomNavFor(role, { assistant, features, tip, para, subesiz }).map((i) => i.href ?? ""));
+  const allowed = (i: NavItem) => i.roles.includes(role) && screenFeatureOn(i.href, features, tip, undefined, subesiz);
+  const palet = paletSayfalari(allowed).map((i) => i.href);
+  return { agac, alt, palet };
+}
+
+test("menü: TRY ve KES mağazasında mağaza öğesinin rolü tablonun ekran satırıyla aynı (ağaç ve palet)", () => {
+  const magazaOgeleri = [...NAV_TREE.flatMap((n) => [...(n.href ? [n] : []), ...(n.children ?? [])]), ...MAGAZA_PALETI].filter((i) => i.href && magazaEkraniMi(i.href)) as { href: string; roles: readonly string[] }[];
+  assert.ok(magazaOgeleri.length >= 10, "ağaçta ve palette mağaza öğeleri");
+  for (const o of magazaOgeleri) {
+    const satir = MAGAZA_YETKI_TABLOSU.find((x) => x.tur === "ekran" && x.yol === o.href);
+    assert.ok(satir, `${o.href}: tabloda ekran satırı`);
+    for (const [i, r] of ROLLER.entries()) assert.equal(o.roles.includes(r), izinli(satir, MAGAZA_KISILERI[i]), `${o.href} · ${r}`);
+  }
+  for (const scope of ["nairobi", "izmir"]) {
+    for (const [i, r] of ROLLER.entries()) {
+      const m = menuOf(scope, r);
+      for (const satir of MAGAZA_YETKI_TABLOSU.filter((x) => x.tur === "ekran" && magazaOgeleri.some((o) => o.href === x.yol))) {
+        assert.equal(m.agac.includes(satir.yol!) || m.palet.includes(satir.yol!), izinli(satir, MAGAZA_KISILERI[i]), `${scope} · ${r} · ${satir.id}`);
+      }
+      assert.equal(m.alt[0], "/panel/magaza/sayim", `${scope} · ${r}: alt menünün ilk hücresi Sayım`);
+    }
+  }
+});
+
+test("menü: şubesiz kişide mağaza öğesi yok (ağaç, alt menü, palet); kafede ve Tümü'de menü aynı", () => {
+  for (const scope of ["nairobi", "izmir"]) {
+    for (const r of ["staff", "manager"] as const) {
+      const m = menuOf(scope, r, true);
+      for (const href of [...m.agac, ...m.alt, ...m.palet]) assert.equal(magazaEkraniMi(href), false, `${scope} · ${r}: ${href}`);
+      // Kafenin ve günün öğeleri yerinde (yalnız mağaza öğeleri düşer)
+      const tam = menuOf(scope, r);
+      assert.deepEqual(m.agac, tam.agac.filter((h) => !magazaEkraniMi(h)), `${scope} · ${r}: ağaç`);
+      assert.deepEqual(m.palet, tam.palet.filter((h) => !magazaEkraniMi(h)), `${scope} · ${r}: palet`);
+    }
+  }
+  for (const scope of ["tuzla", "marina", "mombasa", ALL_BRANCHES])
+    for (const r of ROLLER) assert.deepEqual(menuOf(scope, r, true), menuOf(scope, r), `${scope} · ${r}: kafede ve Tümü'de şubesizlik menüyü değiştirmez`);
+  // Varsayılan (bayraksız çağrı) şubeli kişinin menüsü
+  assert.deepEqual(navTreeFor("staff", ["stok"], nairobi), navTreeFor("staff", ["stok"], nairobi, false));
+  assert.equal(screenFeatureOn("/panel/magaza/sayim", ["stok"], nairobi), true);
+  assert.equal(screenFeatureOn("/panel/magaza/sayim", ["stok"], nairobi, null, true), false);
+  assert.equal(screenFeatureOn("/panel/bugun", ["stok"], nairobi, null, true), screenFeatureOn("/panel/bugun", ["stok"], nairobi, null));
+});
+
+test("menü: layout şubesizliği ve seçicinin şubelerini kenar çubuğuna verir", () => {
+  const layout = read("src/app/panel/layout.tsx");
+  assert.match(layout, /const subesiz = magazadaSubesiz\(user\);/);
+  assert.match(layout, /const branches = seciciSubeleri\(branch\.branches, user, branch\.locked \? branch\.scope : null\);/);
+  assert.match(layout, /branch=\{\{ scope: branch\.scope, branches, locked: branch\.locked, companyWide, subesiz \}\}/);
+  const sidebar = read("src/components/panel/sidebar.tsx");
+  assert.match(sidebar, /navTreeFor\(user\.role, features, tip, subesiz\)/);
+  assert.match(sidebar, /subesiz=\{subesiz\}/);
+  assert.match(read("src/components/panel/bottom-nav.tsx"), /bottomNavFor\(role, \{ assistant, features, tip, para, subesiz \}\)/);
+});
+
+// ---------------------------------------------------------------- Şubesiz kuralı (a–d)
+
+test("kural a: mağaza ya da yurt dışı şubesinin hesabı şubesiz kalamaz; kafe personeli bugünkü gibi", () => {
+  assert.equal(subesizKalamaz(nairobi), true);
+  assert.equal(subesizKalamaz(izmir), true, "TR perakende");
+  assert.equal(subesizKalamaz(mombasaKafe), true, "yurt dışı kafe");
+  assert.equal(subesizKalamaz(tuzla), false);
+  assert.equal(subesizKalamaz({}), false, "profilsiz: kafe, TR");
+  const subeler = KUTUK;
+  // Düzenleme
+  assert.equal(subesizHesapRet({ role: "staff", branchId: null, onceki: nairobi, subeler }), subesizKalamazMetni("Nairobi"));
+  assert.equal(subesizHesapRet({ role: "staff", branchId: null, onceki: izmir, subeler }), subesizKalamazMetni("İzmir Mağaza"));
+  assert.equal(subesizHesapRet({ role: "staff", branchId: null, onceki: { ...nairobi, active: false }, subeler }), subesizKalamazMetni("Nairobi"), "pasif şube de");
+  assert.equal(subesizHesapRet({ role: "staff", branchId: null, onceki: tuzla, subeler }), null, "kafe personeli şubesiz yapılır");
+  assert.equal(subesizHesapRet({ role: "staff", branchId: null, onceki: null, subeler }), null, "zaten şubesiz");
+  assert.equal(subesizHesapRet({ role: "staff", branchId: "tuzla", onceki: nairobi, subeler }), null, "başka şubeye taşınır");
+  assert.equal(subesizHesapRet({ role: "admin", branchId: null, onceki: nairobi, subeler }), null, "yönetici şubesiz");
+  // Yeni hesap
+  assert.equal(subesizHesapRet({ role: "staff", branchId: null, subeler }), null, "kafe şubesi varken şubesiz personel açılır");
+  assert.equal(subesizHesapRet({ role: "staff", branchId: null, subeler: [nairobi, izmir, { ...tuzla, active: false }] }), SUBESIZ_YENI_HESAP);
+  assert.equal(subesizHesapRet({ role: "staff", branchId: "nairobi", subeler: [nairobi] }), null);
+  assert.match(subesizKalamazMetni("Nairobi"), /^Nairobi mağaza ya da yurt dışı şubesi: hesabı şubesiz kalamaz/);
+  // Eylemde: userBranch kuralı çağırır (yeni hesapta önceki yok, düzenlemede kişinin şimdiki şubesi)
+  const ayar = read("src/server/actions/settings.ts");
+  assert.match(ayar, /const ret = subesizHesapRet\(\{ role, branchId: null, onceki, subeler: branches \}\);\n\s+if \(ret\) throw new UserError\(ret\);/);
+  assert.match(ayar, /const branch = await userBranch\(data\.role, data\.branchId, before\.branchId\);/);
+  assert.match(ayar, /const branch = await userBranch\(data\.role, data\.branchId \?\? null\);/);
+  // Ekranda ipucu yalnız mağaza ya da yurt dışı şubesi varken (kafede alan aynı)
+  const ekran = read("src/app/panel/kullanicilar/users-client.tsx");
+  assert.match(ekran, /magaza \? " Mağaza ve yurt dışı şubeleri Bütün şubeler'e girmez/);
+  assert.match(read("src/app/panel/kullanicilar/page.tsx"), /\.\.\.\(subesizKalamaz\(b\) \? \{ subesizKalamaz: true as const \} : \{\}\)/);
+});
+
+test("kural b: kilitsiz personelin seçicisi mağaza ve yurt dışı şubesini göstermez; yönetici, müdür, kilitli personel aynı", () => {
+  const kafe = seciciSubeleri(KUTUK, { role: "staff" }, null).map((b) => b.id);
+  assert.deepEqual(kafe, ["tuzla", "marina"]);
+  for (const [kisi, kilit] of [
+    [{ role: "admin" as const }, null],
+    [{ role: "manager" as const }, "nairobi"],
+    [{ role: "staff" as const }, "nairobi"],
+    [{ role: "staff" as const }, "tuzla"],
+    [null, null],
+  ] as const)
+    assert.equal(seciciSubeleri(KUTUK, kisi, kilit), KUTUK, `${kisi?.role ?? "oturumsuz"} · ${kilit}`);
+  const kapsam = read("src/server/branch-scope.ts");
+  assert.equal((kapsam.match(/parseBranchScope\([^;]*await secilebilirSubeler\(branches, locked\)\)/g) ?? []).length, 2, "çerez ve adres seçimi");
+  assert.match(read("src/server/actions/branches.ts"), /const secim = parseBranchScope\(scope, seciciSubeleri\(await listBranches\(\), me, kilit\)\);/);
+});
+
+test("kural c: pasif mağaza ya da yurt dışı şubesinin personeli oturumsuz (müdürün emsali); kafe personeli bugünkü gibi", () => {
+  const p = (branchActive: boolean | null, b: { country?: string; businessType?: string }, role = "staff", branchId: string | null = "x") => ({
+    role,
+    branchId,
+    branchActive,
+    branchCountry: b.country ?? null,
+    branchBusinessType: b.businessType ?? null,
+  });
+  assert.equal(personelSubesiKapali(p(false, { country: "KE", businessType: "perakende" })), true);
+  assert.equal(personelSubesiKapali(p(false, { country: "TR", businessType: "perakende" })), true);
+  assert.equal(personelSubesiKapali(p(false, { country: "KE", businessType: "kafe" })), true);
+  assert.equal(personelSubesiKapali(p(false, { country: "TR", businessType: "kafe" })), false, "kafe: kilit kalkar");
+  assert.equal(personelSubesiKapali(p(true, { country: "KE", businessType: "perakende" })), false, "açık şube");
+  assert.equal(personelSubesiKapali(p(null, {})), false, "şube satırı yok");
+  assert.equal(personelSubesiKapali(p(false, { country: "KE", businessType: "perakende" }, "staff", null)), false, "şubesiz");
+  assert.equal(personelSubesiKapali(p(false, { country: "KE", businessType: "perakende" }, "manager")), false, "müdür kendi kuralında");
+  assert.equal(managerWithoutBranch({ role: "manager", branchId: "x", branchActive: false }), true, "emsal");
+  assert.match(read("src/server/auth/dal.ts"), /if \(managerWithoutBranch\(u\)\) return null;\n(?:\s+\/\/.*\n)+\s+if \(personelSubesiKapali\(u\)\) return null;/);
+  assert.match(read("src/server/actions/auth.ts"), /if \(personelSubesiKapali\(hesap\)\) \{\n\s+await refund\(user\.id, deviceId\);\n\s+return fail\(PERSONEL_SUBESI_KAPALI\);/);
+  assert.match(PERSONEL_SUBESI_KAPALI, /^Hesabınızın şubesi kapalı/);
+  assert.match(read("src/server/notify/reachable.ts"), /'staff' and exists \(select 1 from \$\{s\.branches\} where \$\{s\.branches\.id\} = \$\{s\.users\.branchId\} and \$\{s\.branches\.active\} = false and \(\$\{s\.branches\.country\} <> \$\{VARSAYILAN_ULKE\} or \$\{s\.branches\.businessType\} <> 'kafe'\)\)/);
+});
+
+test("kural d: şube kurulumu şubesiz personel hesabını mağaza ve yurt dışı şubesine bağlar; kafede dokunmaz", () => {
+  assert.equal(kurulumHesabiBaglanir({ role: "staff", branchId: null }, nairobi), true);
+  assert.equal(kurulumHesabiBaglanir({ role: "staff", branchId: null }, izmir), true);
+  assert.equal(kurulumHesabiBaglanir({ role: "staff", branchId: null }, tuzla), false, "kafe: bugünkü gibi");
+  assert.equal(kurulumHesabiBaglanir({ role: "staff", branchId: "nairobi" }, nairobi), false, "zaten bağlı");
+  assert.equal(kurulumHesabiBaglanir({ role: "admin", branchId: null }, nairobi), false);
+  assert.equal(kurulumHesabiBaglanir(null, nairobi), false);
+  assert.match(read("src/server/actions/branches.ts"), /if \(tip && kurulumHesabiBaglanir\(existing, tip\)\) \{/);
+});
