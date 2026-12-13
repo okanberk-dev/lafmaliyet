@@ -597,7 +597,7 @@ böyle). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun ve arşivin
 satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar, maliyeti görenler, içe aktaranlar, farkın para değeri),
 KP-53 (mağaza belgelerinin bildirimi), KP-47b (kamerayla okutma).
 
-**KP-56 mağaza yetkileri (13–14 Ara):** dal `magaza-yetkileri`, PR henüz açılmadı (taban `gun-iadeleri`, #460, bda3e6c1; göç
+**KP-56 mağaza yetkileri (13–14 Ara):** dal `magaza-yetkileri`, okanberk-dev/lafmaliyet#469 (taslak; taban `vergi-sade`, #468; göç
 yok; sürüm 0.79.0: 0.77.0 gün iadelerine, 0.78.0 sade Vergi bölümüne ayrıldı, birleştirmede onlardan sonra gelir). Mağazada kim
 ne görür, ne yapar: rol × ekran × eylem tablosu kodda tek kaynak (`src/lib/perakende/magaza-yetkileri.ts`; hücreler
 `can`/`canOpen`'dan türer, sahip S13'te "yalnız yönetici" derse `katalog.yonet`'ten müdür çıkar, tablo kendiliğinden değişir) ve
@@ -616,12 +616,19 @@ kartları çizilmez, işlerde yalnız parasız ekrana gidenler kalır (ekran-par
 "Sayım, Ürün bul, Mal kabul, Bugün, Kontrol"; yönetici asistanla da beş hücre: son yedek düşer). Kafenin ekranları, menüsü,
 Bugün'ü ve Kullanıcılar & roller ekranı aynı. Testler: `tests/magaza-yetkileri.test.ts` (saf, her hücre ve belge tablosu),
 `tests/magaza-gunu.test.ts` (kart), `tests/ekran-para.test.ts` (Bugün'ün mağaza sınıfı), `tests/magaza-yetkileri-db.test.ts`
-(24 senaryo: beş kişi, her eylem satırı veri katmanında, sayfa kapıları ve Bugün kartı oturumla, kayıt kuralları); tarayıcı
-denemesi `scripts/magaza-yetkileri-e2e.ts` 68 denetimin hepsi geçti (320, 768 ve 1280 px; KES ve TRY mağaza, şubesiz personel,
+(25 senaryo: beş kişi, her eylem satırı veri katmanında, sayfa kapıları ve Bugün kartı oturumla, kayıt kuralları, şubesiz
+kişinin mağazaya yazamaması); tarayıcı denemesi `scripts/magaza-yetkileri-e2e.ts` 83 denetimin hepsi geçti (320, 768 ve 1280 px; KES ve TRY mağaza, şubesiz personel,
 Tuzla aynı). Kararlar ve sapmalar: haritanın KES alt menü taslağı ("…, Kontrol, Vardiya") Bugün KES'te kapalıyken yazılmıştı;
 Bugün açılınca KES satırı "Sayım, Ürün bul, Mal kabul, Bugün, Kontrol" oldu. Vardiya satırı mağaza kartına taşındı (kafe kartı
 mağazada yok); stoğu kapalı mağazada kart da vardiya satırı da çizilmez. Onay bekleyen sayım yalnız `incelemede` olandır (kasada
-bekleyen sayılmaz). Açık notlar: şubesiz personel "Tümü"de kafenin verisini bugünkü gibi görür (kafe kuralı, KP-56'nın dışında);
+bekleyen sayılmaz). **İnceleme düzeltmeleri:** kilitsiz personel (şubesiz ya da kafe şubesi pasif) "Tümü"de mağazanın ve yurt dışı şubesinin
+kontrol listesi satırlarını, zilini ve geçmişini görmez; ortak listenin şube sorusunda yalnız kafe şubeleri çıkar
+(`gorunurSubeler`, `gorunmeyenSubeRet`); formun şubesi, kasa raporu, kasa, sayım, kontrol listesi cevabı ve fotoğraf yolları
+böyle kişiden gelen mağaza ya da yurt dışı şube kimliğini reddeder (`formBranch`, `staffBranchRefusal`, `runBranchPick`);
+asistan bilgisindeki kesik cümleler, SUBE.md'nin para tablosundaki Bugün satırı ve İngilizce kartın ekran okuyucu etiketi
+düzeldi. **Açık:** kasa, vardiya ve sayım sayfalarındaki şube seçici (`BranchChooser`) kilitsiz personele Türk lirası mağazayı
+hâlâ listeler; tıklanınca yazım reddedilir, seçim "Tümü"ye düşer (sızıntı yok, çıkmaz var; seçiciler `gorunurSubeler`'le
+beslenebilir). Açık notlar: şubesiz personel "Tümü"de kafenin verisini bugünkü gibi görür (kafe kuralı, KP-56'nın dışında);
 "onay bekliyor" bildirimi yok (KP-53, kart yalnız ekranda söyler). Sahibe sorular (varsayımla ilerlendi; MAGAZA-STOK.md §14):
 (1) S13: müdür kendi mağazasının ürününü, satış ve liste fiyatını yönetsin mi, yalnız önersin mi (varsayım: yönetir; maliyetsiz
 içe aktarır); (2) S16: kör sayımda kapsam dışındaki ürünün son bilinen adedi personele açık mı (varsayım: açık; kasiyerin satış
