@@ -37,7 +37,8 @@ Kod: kurallar `src/lib/vergi/kurallar-2026.ts` (yıl etiketli; yıl değişince 
 tablosu olmayan yıl son yılın değerleriyle hesaplanır ve ekran uyarır), hesap `hesap.ts`, takvim `takvim.ts`, şirket tipi
 `sirket.ts`, kartlar `kartlar.ts`; veri `src/server/data/vergi.ts`; eylem `src/server/actions/sirket-tipi.ts`. Testler
 `tests/vergi-sade.test.ts` (rakam tablosu, geçici vergi, KDV zinciri, takvim), `tests/vergi-sade-db.test.ts`,
-`tests/vergi-kaldirildi.test.ts` (eski modülün geri gelmediği).
+`tests/vergi-kaldirildi.test.ts` (eski modülün geri gelmediği). Tarayıcı denemesi `scripts/vergi-e2e.ts` (320, 768 ve
+1280 px; seçilmemiş, şahıs ve limited; müdür açamaz; taşma ve 44 px).
 
 ## 2026 değerleri ve kaynakları
 
