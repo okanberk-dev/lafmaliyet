@@ -195,7 +195,8 @@ kısalsın, `count` kalsın; panel kısa listeyi kabul eder).
 göç yok; sürüm 0.78.0). Sahibin 13 Ara isteği ("şirket tipi ekleme yap ve o da geri gelsin … doğru bilgilerle ve basit
 bir şekilde"): 27 Kasım'da kaldırılan Vergi bölümü **tek ekran** olarak döndü, eski modül dönmedi. **Vergi**
 (`/panel/vergi`): sekmesiz, yalnız yönetici, Kâr & ödemeler'in son satırı; palette "Vergi", "KDV tahmini" (`#kdv`),
-"Geçici vergi" (`#gecici`). Beş kart: geçen ayın KDV'si (devreden zincirli, tevkifatta KDV-2 ayrı), yılın kâr vergisi
+"Geçici vergi" (`#gecici`). Beş kart: geçen ayın KDV'si (devreden zincirli; tevkifat
+ve yurt dışı hizmetin KDV'si KDV-2'de ayrı, yurt dışı hizmetinki aynı ay indirilir), yılın kâr vergisi
 (bugüne kadarki kâr ana rakam, altında "bu hızla yıl sonunda"), geçici vergi (son biten çeyrek), maaş vergileri ve SGK,
 önümüzdeki 60 günün vergi takvimi ("Ödemeler'e ekle" şablonla açılır, tutarı yönetici yazar). Her kart "Tahmin; kesin
 rakam muhasebecinizde." der; firma geneli (Türk lirası şubeleri birlikte), para ekranı: yabancı şubede kapalı, verisi
@@ -206,7 +207,14 @@ Asistan vergi rakamı üretmez, ekrana yönlendirir; Yardım ve asistanın bilgi
 kaynakları docs/VERGI.md'de; **kaynak bekliyor:** şahsın geçici vergi oranı %15 (muhtemel, ekranda notla), SGK prim ödeme
 günü (doğrulanamadı, ekranda yazılmaz). Kafenin (Tuzla, Marina) ekranları ve rakamları değişmedi. Testler
 `tests/vergi-sade.test.ts`, `tests/vergi-sade-db.test.ts`, `tests/vergi-kaldirildi.test.ts`; tarayıcı denemesi
-`scripts/vergi-e2e.ts` (320, 768, 1280 px; seçilmemiş, şahıs, limited; müdür açamaz; taşma ve 44 px) 49 denetim geçti.
+`scripts/vergi-e2e.ts` (320, 768, 1280 px; seçilmemiş, şahıs, limited; müdür açamaz; taşma ve 44 px; takvimden şablonla
+ekleme; kart satırlarının `dl` yapısı) 56 denetim geçti. **İnceleme düzeltmeleri:** yurt dışı reklam ve hizmet giderinin KDV'si
+KDV-2'ye ve aynı ayın indirimine girer (oran: kalemin KDV oranı, yoksa bölümün varsayılanı; haritada ayrı oran yok); takvimin
+her satırı kendi şablonuyla açılır (KDV-2 ve gelir vergisi taksitleri yalnız bağlantıyla açılan şablonlar, Ödemeler'in şablon
+seçiminde kart yok); doğrulanmamış oran, tip seçilmeden önceki metinde de "doğrulanmadı" çekincesiyle yazılır.
+**Açık:** yurt dışı internet reklamının stopajı maaş kartının muhtasarına girmiyor (eski modül sayıyordu; kural ve oran
+haritada doğrulanmadı, sahibe sorulacak); Ödemeler'in vergi şablonları şirket tipine göre süzülmüyor; KDV-2 takvim
+satırları pencerenin her ayında çıkar (yalnız bu ayki yurt dışı gider geçen ayın tutarsız satırını da gösterir).
 **Sahibe sorular (varsayımla ilerlendi; yanıtlar yalnız ayar, sabit ve metin değiştirir; docs/VERGI.md):** (1) şirket
 hangi tipte; şahıs ise tek sahip mi, ortaklık mı; limited ya da anonimse ilk kez mi kuruldu (varsayım: panel tipi uydurmaz,
 yönetici seçer; şahıs tek sahip sayılır, ortaklık ekranda bir cümleyle söylenir); (2) tahmin hangi ciroya dayansın:
