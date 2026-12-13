@@ -392,11 +392,13 @@ export function planKur(g: PlanGirdisi): Plan {
 
   function yeniKur(d: Durum) {
     const a = d.s.alanlar as Record<string, unknown>;
-    const eksik = (["ad", "fiyat"] as const).filter((k) => a[k] === undefined || a[k] === null);
+    // Hücresi zaten hatalı olan alan eksik diye ikinci kez yazılmaz
+    const eksik = (["ad", "fiyat"] as const).filter((k) => (a[k] === undefined || a[k] === null) && !d.hatalar.some((h) => h.sutun === k));
     if (eksik.length) {
       hataEkle(d, "yeni_urun_eksik", { param: { alanlar: eksik.join(", ") } });
       return;
     }
+    if (a.ad == null || a.fiyat == null) return;
     const girdi: Record<string, unknown> = {
       satisBirimi: "adet",
       aktif: true,

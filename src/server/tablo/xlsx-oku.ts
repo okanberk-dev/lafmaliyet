@@ -154,7 +154,7 @@ export async function xlsxOku(bayt: Uint8Array): Promise<XlsxOkuma> {
     row.eachCell({ includeEmpty: false }, (c, i) => {
       if (i > genislik) return;
       const h = hucreHam(c.value, c.numFmt);
-      if (formulMu(c.value)) satirFormulu++;
+      if (formulMu(c.value) && !(h && typeof h === "object" && "fy" in h)) satirFormulu++;
       hucreler[i - 1] = h;
       if (h !== null) dolu = true;
     });
