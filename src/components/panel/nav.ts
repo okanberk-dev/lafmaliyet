@@ -564,14 +564,12 @@ export const FEATURE_SCREENS: readonly { href: string; any: readonly BranchFeatu
 /**
  * Ekran seçili kapsamın özellikleriyle (`on`), seçili şubenin tipiyle (`tip`, KP-10; src/lib/sube-tipi.ts
  * TIPLI_EKRANLAR) ve para birimiyle (`para`, P3; src/lib/ekran-para.ts) görünür mü. `on` verilmezse özelliğe göre, `tip`
- * verilmezse (Tümü, online kanal) tipe göre, `para` verilmezse para birimine göre süzme yok (Yardım, asistanın ekran listesi).
- * `subesiz`: kişi mağaza ekranlarında şubesiz (yönetici değil, hesabında şube yok; KP-56,
- * src/lib/perakende/magaza-yetkileri.ts › magazadaSubesiz): mağaza ekranı hiçbir kapsamda görünmez, kafenin ekranları aynı
+ * verilmezse (Tümü, online kanal) tipe göre, `para` verilmezse para birimine göre süzme yok (Yardım, asistanın ekran listesi)
  */
-export function screenFeatureOn(href: string, on?: readonly BranchFeature[], tip?: SubeTipi | null, para?: string | null, subesiz = false): boolean {
+export function screenFeatureOn(href: string, on?: readonly BranchFeature[], tip?: SubeTipi | null, para?: string | null): boolean {
   // Mağaza ekranları (KP-48a) yalnız tek perakende şubesinde, stok açıkken; tip ya da özellik verilmezse (Tümü, Yardım,
-  // asistanın listesi) yok. Şubesiz kişide hiç yok (KP-56)
-  if (magazaEkraniMi(href)) return !subesiz && magazaEkraniAcik(on, tip) && ekranParadaAcik(href, para);
+  // asistanın listesi) yok
+  if (magazaEkraniMi(href)) return magazaEkraniAcik(on, tip) && ekranParadaAcik(href, para);
   if (!ekranTipteAcik(href, tip)) return false;
   if (!ekranParadaAcik(href, para)) return false;
   if (!on) return true;
@@ -583,15 +581,14 @@ export function screenFeatureOn(href: string, on?: readonly BranchFeature[], tip
 /**
  * Ağacı role (ve verilirse seçili kapsamın şube özelliklerine ve tek şube seçiliyse o şubenin tipine, `screenFeatureOn`)
  * göre süzer; tek alt sayfası kalan grup doğrudan o sayfaya bağlanır. Tip verilmezse (Tümü) ya da kafe Türkiye şubesinde
- * ağaç bugünküyle aynı (tests/is-turu-ekranlari.test.ts). `subesiz`: mağaza ekranlarında şubesiz kişi (KP-56), mağaza
- * öğeleri yok
+ * ağaç bugünküyle aynı (tests/is-turu-ekranlari.test.ts)
  */
-export function navTreeFor(role: Role, features?: readonly BranchFeature[], tip?: SubeTipi | null, subesiz = false): NavNode[] {
+export function navTreeFor(role: Role, features?: readonly BranchFeature[], tip?: SubeTipi | null): NavNode[] {
   const tur = tip ? isTuruOf(tip.businessType) : null;
-  return NAV_TREE.filter((n) => n.roles.includes(role) && (!n.href || screenFeatureOn(n.href, features, tip, undefined, subesiz)))
+  return NAV_TREE.filter((n) => n.roles.includes(role) && (!n.href || screenFeatureOn(n.href, features, tip)))
     .map((n) => (n.labelFor?.[role] ? { ...n, label: n.labelFor[role] } : n))
     .map((n) => (tur && n.labelForTur?.[tur] ? { ...n, label: n.labelForTur[tur] } : n))
-    .map((n) => (n.children ? { ...n, children: n.children.filter((c) => c.roles.includes(role) && screenFeatureOn(c.href, features, tip, undefined, subesiz)) } : n))
+    .map((n) => (n.children ? { ...n, children: n.children.filter((c) => c.roles.includes(role) && screenFeatureOn(c.href, features, tip)) } : n))
     .map((n) => (n.children && n.children.length === 1 ? { ...n, label: n.children[0].label, href: n.children[0].href, children: undefined } : n))
     .filter((n) => n.href || n.children?.length);
 }
@@ -813,8 +810,8 @@ export function paletSayfalari(allowed: (i: NavItem) => boolean): NavItem[] {
  * yedekten (BOTTOM_SPARES) gelen son öğe, kalmazsa çekmeceyi açan "Tümü"den önceki son bağlantı çıkar; boş hücre olmaz
  * (ızgara öğe sayısı kadar). Kafede ve "Tümü"de liste olduğu gibi döner
  */
-function magazaninSayimi(role: Role, items: BottomNavItem[], opts: { features?: readonly BranchFeature[]; tip?: SubeTipi | null; para?: string | null; subesiz?: boolean }): BottomNavItem[] {
-  if (!BOTTOM_NAV[role].length || !screenFeatureOn(MAGAZA_SAYIM_YOLU, opts.features, opts.tip, opts.para, opts.subesiz)) return items;
+function magazaninSayimi(role: Role, items: BottomNavItem[], opts: { features?: readonly BranchFeature[]; tip?: SubeTipi | null; para?: string | null }): BottomNavItem[] {
+  if (!BOTTOM_NAV[role].length || !screenFeatureOn(MAGAZA_SAYIM_YOLU, opts.features, opts.tip, opts.para)) return items;
   const malKabul = role !== "admin" && screenFeatureOn(MAGAZA_MAL_KABUL_YOLU, opts.features, opts.tip, opts.para);
   const urunBul = role !== "admin" && screenFeatureOn(MAGAZA_URUN_BUL_YOLU, opts.features, opts.tip, opts.para);
   const basa = [MAGAZA_SAYIM_TAB, ...(urunBul ? [MAGAZA_URUN_BUL_TAB] : []), ...(malKabul ? [MAGAZA_MAL_KABUL_TAB] : [])];
@@ -845,10 +842,9 @@ export const ASSISTANT_TAB: BottomNavItem = { id: "asistan", label: "Asistan", i
  * 360 px'te "Genel bakış"ı keser, 60 px hücre): Asistan ortaya girer, Genel bakış çubuktan çıkar. Neden Genel bakış:
  * öğelerden yalnız onun her ekranda tek dokunuşluk ikinci yolu var (üst çubuktaki L'Af karosu ana sayfaya, yani Genel
  * bakış'a gider; çekmecede de durur); Bugün, Kasa ve Ödemeler'in (gecikmiş rozeti) başka tek dokunuşluk yolu yok.
- * Giriş de zaten Genel bakış'ta açılır. Personelin alt menüsü değişmez. `subesiz`: mağaza ekranlarında şubesiz kişi (KP-56),
- * mağaza hücresi yok
+ * Giriş de zaten Genel bakış'ta açılır. Personelin alt menüsü değişmez.
  */
-export function bottomNavFor(role: Role, opts: { assistant?: boolean; features?: readonly BranchFeature[]; tip?: SubeTipi | null; para?: string | null; subesiz?: boolean } = {}): BottomNavItem[] {
+export function bottomNavFor(role: Role, opts: { assistant?: boolean; features?: readonly BranchFeature[]; tip?: SubeTipi | null; para?: string | null } = {}): BottomNavItem[] {
   const items = magazaninSayimi(role, withSpares(BOTTOM_NAV[role], BOTTOM_SPARES[role], opts.features, opts.tip, opts.para), opts);
   if (role !== "admin" || !opts.assistant) return items;
   const rest = items.filter((i) => i.id !== "genel");

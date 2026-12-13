@@ -51,6 +51,15 @@ export function magazadaSubesiz(k: { role: Role; branchId?: string | null }): bo
   return !isAdmin(k.role) && !k.branchId;
 }
 
+/**
+ * Menünün (kenar çubuğu, çekmece, komut paleti, telefon alt menüsü) gördüğü şube özellikleri: mağaza ekranlarında şubesiz
+ * kişide `stok` yok, yani mağaza öğeleri hiçbir kapsamda görünmez (src/lib/perakende/magaza-ekranlari.ts › magazaEkraniAcik
+ * stok ister). Başka hiçbir öğe stok özelliğine bağlı değil: kafenin menüsü aynı. Şubeli kişide liste olduğu gibi döner
+ */
+export function menuOzellikleri<T extends string>(features: readonly T[], subesiz: boolean): readonly T[] {
+  return subesiz ? features.filter((f) => f !== "stok") : features;
+}
+
 // ---------------------------------------------------------------- Tablo
 
 export type YetkiSatirTuru = "ekran" | "eylem" | "kayit" | "kasa";

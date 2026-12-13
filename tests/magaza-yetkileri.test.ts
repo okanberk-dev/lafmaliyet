@@ -16,6 +16,7 @@ import { test } from "node:test";
 import { bottomNavFor, MAGAZA_PALETI, NAV_TREE, navTreeFor, paletSayfalari, screenFeatureOn, type NavItem } from "../src/components/panel/nav";
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
 import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
+import { ekranParadaAcik } from "../src/lib/ekran-para";
 import { magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
 import {
   hucreMetni,
@@ -24,6 +25,7 @@ import {
   MAGAZA_KISI_ORNEGI,
   MAGAZA_KISILERI,
   MAGAZA_YETKI_TABLOSU,
+  menuOzellikleri,
   magazadaSubesiz,
   PERSONEL_SUBESI_KAPALI,
   personelSubesiKapali,
@@ -274,14 +276,14 @@ const izmir: BranchRow = { ...tuzla, id: "izmir", name: "İzmir Mağaza", sortOr
 const mombasaKafe: BranchRow = { ...tuzla, id: "mombasa", name: "Mombasa Kafe", sortOrder: 6, features: ["yemek_karti"], country: "KE", currency: "KES", locale: "en" };
 const KUTUK = [tuzla, marina, nairobi, izmir, mombasaKafe];
 
-/** Kenar çubuğunun yaptığı (sidebar.tsx): ağaç, alt menü, palet; `subesiz` layout'tan */
+/** Kenar çubuğunun yaptığı (sidebar.tsx): ağaç, alt menü, palet; `subesiz` layout'tan, menünün özellikleri ondan süzülür */
 function menuOf(scope: string, role: (typeof ROLLER)[number], subesiz = false) {
-  const features = BRANCH_FEATURE_IDS.filter((f) => featureInScope(f, scope, KUTUK));
+  const features = menuOzellikleri(BRANCH_FEATURE_IDS.filter((f) => featureInScope(f, scope, KUTUK)), subesiz);
   const tip = kapsamSubeTipi(scope, KUTUK);
   const para = kapsamParaBirimi(scope, KUTUK);
-  const agac = navTreeFor(role, features, tip, subesiz).flatMap((n) => [n.href, ...(n.children?.map((c) => c.href) ?? [])]).filter((h): h is string => !!h);
-  const alt = [false, true].flatMap((assistant) => bottomNavFor(role, { assistant, features, tip, para, subesiz }).map((i) => i.href ?? ""));
-  const allowed = (i: NavItem) => i.roles.includes(role) && screenFeatureOn(i.href, features, tip, undefined, subesiz);
+  const agac = navTreeFor(role, features, tip).flatMap((n) => [n.href, ...(n.children?.map((c) => c.href) ?? [])]).filter((h): h is string => !!h);
+  const alt = [false, true].flatMap((assistant) => bottomNavFor(role, { assistant, features, tip, para }).map((i) => i.href ?? ""));
+  const allowed = (i: NavItem) => i.roles.includes(role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para);
   const palet = paletSayfalari(allowed).map((i) => i.href);
   return { agac, alt, palet };
 }
@@ -318,11 +320,15 @@ test("menü: şubesiz kişide mağaza öğesi yok (ağaç, alt menü, palet); ka
   }
   for (const scope of ["tuzla", "marina", "mombasa", ALL_BRANCHES])
     for (const r of ROLLER) assert.deepEqual(menuOf(scope, r, true), menuOf(scope, r), `${scope} · ${r}: kafede ve Tümü'de şubesizlik menüyü değiştirmez`);
-  // Varsayılan (bayraksız çağrı) şubeli kişinin menüsü
-  assert.deepEqual(navTreeFor("staff", ["stok"], nairobi), navTreeFor("staff", ["stok"], nairobi, false));
-  assert.equal(screenFeatureOn("/panel/magaza/sayim", ["stok"], nairobi), true);
-  assert.equal(screenFeatureOn("/panel/magaza/sayim", ["stok"], nairobi, null, true), false);
-  assert.equal(screenFeatureOn("/panel/bugun", ["stok"], nairobi, null, true), screenFeatureOn("/panel/bugun", ["stok"], nairobi, null));
+  // Menünün özellikleri: şubesizde yalnız stok düşer (mağaza ekranlarının kapısı), şubelide liste aynı dizi
+  const ozellik = ["barkod", "stok", "iade"] as const;
+  assert.deepEqual(menuOzellikleri(ozellik, true), ["barkod", "iade"]);
+  assert.equal(menuOzellikleri(ozellik, false), ozellik);
+  assert.equal(screenFeatureOn("/panel/magaza/sayim", menuOzellikleri(["stok"], false), nairobi), true);
+  assert.equal(screenFeatureOn("/panel/magaza/sayim", menuOzellikleri(["stok"], true), nairobi), false);
+  // Stok özelliğine bağlı tek öğe mağaza ekranları: başka hiçbir ekran stoğu istemez
+  for (const n of [...NAV_TREE.flatMap((x) => [...(x.href ? [x] : []), ...(x.children ?? [])]), ...MAGAZA_PALETI].filter((i) => i.href && !magazaEkraniMi(i.href)) as { href: string }[])
+    assert.equal(screenFeatureOn(n.href, ["stok"], nairobi), screenFeatureOn(n.href, [], nairobi), `${n.href}: stok özelliğine bağlı değil`);
 });
 
 test("menü: layout şubesizliği ve seçicinin şubelerini kenar çubuğuna verir", () => {
@@ -331,9 +337,10 @@ test("menü: layout şubesizliği ve seçicinin şubelerini kenar çubuğuna ver
   assert.match(layout, /const branches = seciciSubeleri\(branch\.branches, user, branch\.locked \? branch\.scope : null\);/);
   assert.match(layout, /branch=\{\{ scope: branch\.scope, branches, locked: branch\.locked, companyWide, subesiz \}\}/);
   const sidebar = read("src/components/panel/sidebar.tsx");
-  assert.match(sidebar, /navTreeFor\(user\.role, features, tip, subesiz\)/);
-  assert.match(sidebar, /subesiz=\{subesiz\}/);
-  assert.match(read("src/components/panel/bottom-nav.tsx"), /bottomNavFor\(role, \{ assistant, features, tip, para, subesiz \}\)/);
+  assert.match(sidebar, /const features = branch \? menuOzellikleri\(BRANCH_FEATURE_IDS\.filter\(\(f\) => featureInScope\(f, branch\.scope, branch\.branches\)\), branch\.subesiz \?\? false\) : undefined;/);
+  // Ağaç, palet, kayıt araması ve alt menü aynı `features`'ı kullanır (başka özellik listesi yok)
+  assert.equal((sidebar.match(/BRANCH_FEATURE_IDS\.filter/g) ?? []).length, 1, "kenar çubuğunda tek özellik listesi");
+  assert.match(sidebar, /features=\{features\}/, "alt menü aynı listeyi alır");
 });
 
 // ---------------------------------------------------------------- Şubesiz kuralı (a–d)
@@ -348,7 +355,8 @@ test("kural a: mağaza ya da yurt dışı şubesinin hesabı şubesiz kalamaz; k
   // Düzenleme
   assert.equal(subesizHesapRet({ role: "staff", branchId: null, onceki: nairobi, subeler }), subesizKalamazMetni("Nairobi"));
   assert.equal(subesizHesapRet({ role: "staff", branchId: null, onceki: izmir, subeler }), subesizKalamazMetni("İzmir Mağaza"));
-  assert.equal(subesizHesapRet({ role: "staff", branchId: null, onceki: { ...nairobi, active: false }, subeler }), subesizKalamazMetni("Nairobi"), "pasif şube de");
+  const nairobiPasif: BranchRow = { ...nairobi, active: false };
+  assert.equal(subesizHesapRet({ role: "staff", branchId: null, onceki: nairobiPasif, subeler }), subesizKalamazMetni("Nairobi"), "pasif şube de");
   assert.equal(subesizHesapRet({ role: "staff", branchId: null, onceki: tuzla, subeler }), null, "kafe personeli şubesiz yapılır");
   assert.equal(subesizHesapRet({ role: "staff", branchId: null, onceki: null, subeler }), null, "zaten şubesiz");
   assert.equal(subesizHesapRet({ role: "staff", branchId: "tuzla", onceki: nairobi, subeler }), null, "başka şubeye taşınır");

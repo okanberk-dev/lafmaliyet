@@ -613,6 +613,7 @@ const CEVIRI: Readonly<Record<string, string>> = {
   "Perakende kataloğunu yalnız yönetici ve müdür açabilir": "Only the owner and the store manager can open the catalogue",
   "Ürün bulmayı yalnız mağazanın çalışanları açabilir": "Only the store's team can find products",
   "Perakende kataloğu tek mağazada açılır: önce şubeyi seçin": "The catalogue opens in one store: choose the store first",
+  "Hesabınızda şube yok: mağazanın ürünleri yalnız şubesi seçilmiş hesapla açılır": "Your account has no branch: the store's products open only for an account with a branch",
   "Bu şube perakende şubesi değil: perakende kataloğu yalnız mağazada tutulur": "This branch is not a store: the catalogue is kept only in a store",
   "Kapalı şubenin kataloğu değiştirilemez": "The catalogue of a closed branch cannot be changed",
   "Ürün bu şubenin kataloğunda yok": "This product is not in this store's catalogue",
