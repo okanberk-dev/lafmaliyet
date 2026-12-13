@@ -18,7 +18,11 @@
  * 7. Hatalı 20 satırlık XLSX 320, 1280 ve 768 px'te: nedenler görünür, düzen ve ekran görüntüsü. 768 px'te önizlemeden sonra
  *    katalog değişir: yükleme "The count or the file changed: preview again" der, hata görünür alanda, odak "Preview again"te;
  *    yeniden önizlenip atlanarak yüklenir.
- * 8. Düzen: 320, 768 ve 1280 px'te yatay taşma yok; dokunmatikte hedefler en az 44 px; İngilizce şubede Türkçe harf yok.
+ * 8. Ağ ve disk (320 px): önizlemeden sonra diskte değişen dosya yine yüklenir (baytlar seçilince belleğe alınır); yüklemeden
+ *    sonra liste isteği düşerse sonuç yerinde ve odakta kalır, listede ikincil not ve "Refresh the list"; geri alma isteği
+ *    düşerse pencere kapanır, "Couldn't undo…" görünür alanda ve odakta, hiçbir şey geri alınmaz; yeniden denenince geri alınır.
+ *    Sonra sayım başka yerden kapanır: "Load" kapalı yanıtı alır, önizlemede dosya seçme düğmesi ve atla kutusu kalkar.
+ * 9. Düzen: 320, 768 ve 1280 px'te yatay taşma yok; dokunmatikte hedefler en az 44 px; İngilizce şubede Türkçe harf yok.
  *
  *   createdb lm_kp48c_e2e
  *   DATABASE_URL=postgres://postgres@localhost:5432/lm_kp48c_e2e npx tsx scripts/predeploy.ts   # göçler ve başlangıç verisi (yerel)
@@ -32,8 +36,9 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import ExcelJS from "exceljs";
@@ -79,9 +84,19 @@ interface Sayfa {
   addInitScript(f: () => void): Promise<void>;
   on(olay: "pageerror", f: (e: Error) => void): void;
   $$(s: string): Promise<Oge[]>;
-  setInputFiles(s: string, f: { name: string; mimeType: string; buffer: Buffer }): Promise<void>;
+  /** Bellekteki dosya ya da diskteki dosyanın yolu (yol verilirse tarayıcının dosyası diske bağlıdır) */
+  setInputFiles(s: string, f: { name: string; mimeType: string; buffer: Buffer } | string): Promise<void>;
+  route(url: string, f: (rota: Rota, istek: Istek) => Promise<void>): Promise<void>;
   waitForEvent(olay: "download", o?: Record<string, unknown>): Promise<Indirme>;
   close(): Promise<void>;
+}
+interface Rota {
+  abort(kod?: string): Promise<void>;
+  continue(): Promise<void>;
+}
+interface Istek {
+  method(): string;
+  headers(): Record<string, string>;
 }
 interface Indirme {
   suggestedFilename(): string;
@@ -307,13 +322,13 @@ const sayacOf = (sayfa: Sayfa, ad: string) => sayfa.evaluate((x) => Number(docum
 const satirSayisi = (sayfa: Sayfa) => sayfa.evaluate(() => document.querySelectorAll("[data-dosya-satiri]").length);
 const kapaliMi = (sayfa: Sayfa, s: string) => sayfa.evaluate((x) => (document.querySelector(x) as HTMLButtonElement | null)?.disabled ?? null, s);
 
-/** Dosyayı seçer (gizli input) ve önizlemeyi ya da dosya hatasını bekler; süre (ms) */
-async function dosyaSec(sayfa: Sayfa, ad: string, buffer: Buffer, mimeType = XLSX_TURU): Promise<number> {
+/** Dosyayı seçer (gizli input; `buffer` yerine yol verilirse diskteki dosya) ve önizlemeyi ya da dosya hatasını bekler; süre (ms) */
+async function dosyaSec(sayfa: Sayfa, ad: string, buffer: Buffer | { yol: string }, mimeType = XLSX_TURU): Promise<number> {
   await sayfa.waitForSelector("[data-dosya-input]", { state: "attached" });
   // Önceki önizleme kalksın: yeni önizlemenin gelişi ayrı beklenir
   await sayfa.evaluate(() => document.querySelector("[data-dosya-onizleme]")?.setAttribute("data-eski", "1"));
   const t0 = Date.now();
-  await sayfa.setInputFiles("[data-dosya-input]", { name: ad, mimeType, buffer });
+  await sayfa.setInputFiles("[data-dosya-input]", Buffer.isBuffer(buffer) ? { name: ad, mimeType, buffer } : buffer.yol);
   await sayfa.waitForSelector("[data-dosya-onizleme]:not([data-eski]), [data-dosya-dosya-hatasi], [data-dosya-hata]", { timeout: 60_000 });
   return Date.now() - t0;
 }
@@ -354,6 +369,7 @@ async function main() {
   let sunucu: ChildProcess | null = null;
   const tarayici = await pw.chromium.launch();
   const olcum: Record<string, number> = {};
+  const geciciDizin = mkdtempSync(join(tmpdir(), "kp48c-e2e-"));
   try {
     console.log(`Veri: şube, üç kişi ve ${URUN_SAYISI.toLocaleString("tr-TR")} ürün`);
     const { mudur, personel, tuzla } = await hazirla(sql);
@@ -572,8 +588,106 @@ async function main() {
       await x.baglam.close();
     }
 
+    // 8. Ağ ve disk: diskte değişen dosya, düşen liste isteği, düşen geri alma; sonra sayım kapanır
+    console.log("8. Ağ ve disk (320 px)");
+    const y = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, mudur, TELEFON(320, 640));
+    // Sıradaki sunucu eylemi isteklerinden (POST, next-action) seçileni düşürür: bağlantı o anda kopmuş gibi
+    let kes: null | ((cokParcali: boolean) => boolean) = null;
+    await y.sayfa.route("**/*", async (rota, istek) => {
+      const h = istek.headers();
+      if (istek.method() === "POST" && h["next-action"] && kes?.(/multipart\/form-data/i.test(h["content-type"] ?? ""))) {
+        kes = null;
+        await rota.abort("internetdisconnected");
+      } else await rota.continue();
+    });
+    await y.sayfa.goto(`${BASE}${SAYIM_YOLU}/${belge}/dosya`, { waitUntil: "networkidle" });
+    // Ekran boşta: yüklemeden sonraki liste isteği de bitti (düğmeler iş sürerken kapalı; dosya ancak boştayken seçilir)
+    const bosta = () => y.sayfa.waitForFunction(() => (document.querySelector("[data-dosya-sec]") as HTMLButtonElement | null)?.disabled === false, undefined, { timeout: 30_000 });
+    const listeSayisi = () => y.sayfa.evaluate(() => Number(document.querySelector("[data-dosya-listesi]")?.getAttribute("data-dosya-listesi") ?? -1));
+    const dosyaOlaylari = async (ad: string) => Number((await sql<{ n: string }[]>`SELECT coalesce(sum(adet), 0) AS n FROM magaza_stok_okutmalari WHERE belge_id = ${belge} AND cihaz_adi = ${ad}`)[0].n);
+    // 8a. Önizlemeden sonra dosya diskte değişir (tablo programında düzeltilip kaydedildi): önizlenen baytlar yüklenir
+    const rafYolu = join(geciciDizin, "aisle-12.xlsx");
+    writeFileSync(rafYolu, await xlsx([300, 301, 302].map((i) => [barkodOf(i), null, 2, an, "Aisle 12"])));
+    await dosyaSec(y.sayfa, "aisle-12.xlsx", { yol: rafYolu });
+    denetle((await sayacOf(y.sayfa, "gecerli")) === 3, "diskteki dosya önizlendi: 3 geçerli satır");
+    await new Promise((r) => setTimeout(r, 1_100));
+    writeFileSync(rafYolu, await xlsx([300, 301, 302, 303].map((i) => [barkodOf(i), null, 5, an, "Aisle 12"])));
+    await y.sayfa.click("[data-dosya-yukle]");
+    await y.sayfa.waitForSelector("[data-dosya-sonuc], [data-dosya-hata]", { timeout: 30_000 });
+    denetle(
+      !(await varMi(y.sayfa, "[data-dosya-hata]")) && /3 rows written/.test(await metinOf(y.sayfa, "[data-dosya-sonuc]")) && (await dosyaOlaylari("aisle-12.xlsx")) === 6,
+      `diskte değişen dosya: önizlenen 3 satır yüklendi, hata yok (${(await metinOf(y.sayfa, "[data-dosya-hata], [data-dosya-sonuc]")).slice(0, 80)}; adet ${await dosyaOlaylari("aisle-12.xlsx")})`,
+    );
+    // 8b. Yükleme olur, ardından liste isteği düşer: sonuç yerinde ve odakta, listede ikincil not
+    await bosta();
+    const onceki = await listeSayisi();
+    await dosyaSec(y.sayfa, "aisle-13.xlsx", await xlsx([310, 311].map((i) => [barkodOf(i), null, 1, an, "Aisle 13"])));
+    kes = (cokParcali) => !cokParcali;
+    await y.sayfa.click("[data-dosya-yukle]");
+    await y.sayfa.waitForSelector("[data-dosya-sonuc], [data-dosya-hata]", { timeout: 30_000 });
+    await bosta();
+    const b8 = await y.sayfa.evaluate(() => {
+      const k = document.querySelector("[data-dosya-sonuc]");
+      const r = k?.getBoundingClientRect();
+      return { hata: document.querySelector("[data-dosya-hata]")?.textContent ?? null, sonuc: k?.textContent ?? "", odakta: !!k && document.activeElement === k, gorunur: !!r && r.top < window.innerHeight && r.bottom > 0, not: !!document.querySelector("[data-dosya-liste-bayat]") };
+    });
+    denetle(
+      b8.hata === null && /2 rows written/.test(b8.sonuc) && b8.odakta && b8.gorunur && b8.not && (await listeSayisi()) === onceki && (await dosyaOlaylari("aisle-13.xlsx")) === 2,
+      `liste isteği düştü: genel hata yok, sonuç görünür ve odakta, listede not (${JSON.stringify(b8)})`,
+    );
+    await duzen(y.sayfa, "Liste yenilenemedi 320 px");
+    await ekran(y.sayfa, "liste-yenilenemedi-320");
+    await y.sayfa.click("[data-dosya-listeyi-yenile]");
+    await bekle(async () => (await listeSayisi()) === onceki + 1 && !(await varMi(y.sayfa, "[data-dosya-liste-bayat]")), 15_000, "liste yenilenmedi").catch(() => {});
+    denetle((await listeSayisi()) === onceki + 1 && !(await varMi(y.sayfa, "[data-dosya-liste-bayat]")), `"Refresh the list": yeni dosya listede, not kalktı (${await listeSayisi()})`);
+    // 8c. Geri alma isteği düşer: pencere kapanır, "Couldn't undo" görünür alanda ve odakta, hiçbir şey geri alınmaz
+    const cihaz13 = (await sql<{ c: string }[]>`SELECT min(cihaz) AS c FROM magaza_stok_okutmalari WHERE belge_id = ${belge} AND cihaz_adi = 'aisle-13.xlsx'`)[0].c;
+    const geriDugmesi = `[data-dosya-geri-al='${cihaz13}']`;
+    await y.sayfa.click(geriDugmesi);
+    await y.sayfa.waitForSelector("dialog[open] [data-dosya-geri-onay]");
+    kes = (cokParcali) => !cokParcali;
+    await y.sayfa.click("dialog[open] [data-dosya-geri-onay]");
+    await y.sayfa.waitForSelector("[data-dosya-hata]", { timeout: 30_000 });
+    await new Promise((r) => setTimeout(r, 500));
+    const g8 = await y.sayfa.evaluate(() => {
+      const k = document.querySelector("[data-dosya-hata]")!;
+      const r = k.getBoundingClientRect();
+      const ust = document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 20));
+      return { metin: k.textContent ?? "", pencere: !!document.querySelector("dialog[open]"), gorunur: r.top >= 0 && r.bottom <= window.innerHeight, odak: k.contains(document.activeElement), ustte: !!ust && k.contains(ust) };
+    });
+    denetle(
+      /Couldn't undo\. Check the connection and try again\./.test(g8.metin) && !g8.pencere && g8.gorunur && g8.odak && g8.ustte,
+      `geri alma isteği düştü: pencere kapandı, hata görünür alanda, odakta ve üstte (${JSON.stringify(g8)})`,
+    );
+    denetle((await dosyaOlaylari("aisle-13.xlsx")) === 2, "düşen geri alma hiçbir şey geri almadı");
+    await ekran(y.sayfa, "geri-alinamadi-320");
+    await y.sayfa.click(geriDugmesi);
+    await y.sayfa.waitForSelector("dialog[open] [data-dosya-geri-onay]");
+    await y.sayfa.click("dialog[open] [data-dosya-geri-onay]");
+    await bekle(async () => !(await varMi(y.sayfa, geriDugmesi)), 30_000, "yeniden denenen geri alma").catch(() => {});
+    denetle(!(await varMi(y.sayfa, "[data-dosya-hata]")) && /2 rows undone/.test(await metinOf(y.sayfa, "[data-dosya-duyuru]")) && (await dosyaOlaylari("aisle-13.xlsx")) === 0, "yeniden denenince geri alındı");
+    // 8d. Önizlemedeyken sayım başka yerden kapanır (telefonda Bitir): "Load" kapalı yanıtı alır, dosya seçme düğmeleri kalkar
+    await bosta();
+    await dosyaSec(y.sayfa, "aisle-14.xlsx", await xlsx([[barkodOf(320), null, 1, an, null], [barkodOf(66_666), null, 1, an, null]]));
+    denetle((await varMi(y.sayfa, "[data-dosya-onizleme] [data-dosya-baska]")) && (await varMi(y.sayfa, "[data-dosya-atla]")), "sayım sürerken önizlemede dosya seçme düğmesi ve atla kutusu var");
+    await y.sayfa.click("[data-dosya-atla] input[type=checkbox]");
+    await sql`UPDATE magaza_stok_belgeleri SET durum = 'incelemede', surum = surum + 1 WHERE id = ${belge}`;
+    await y.sayfa.click("[data-dosya-yukle]");
+    await y.sayfa.waitForSelector("[data-dosya-hata='kapali']", { timeout: 30_000 });
+    const k8 = await y.sayfa.evaluate(() => ({
+      girdi: !!document.querySelector("[data-dosya-input]"),
+      baska: document.querySelectorAll("[data-dosya-baska]").length,
+      atla: !!document.querySelector("[data-dosya-atla]"),
+      yukle: (document.querySelector("[data-dosya-yukle]") as HTMLButtonElement | null)?.disabled ?? null,
+    }));
+    denetle(!k8.girdi && k8.baska === 0 && !k8.atla && k8.yukle === true, `sayım kapandı: girdi, dosya seçme düğmesi ve atla kutusu yok, Load kapalı (${JSON.stringify(k8)})`);
+    await duzen(y.sayfa, "Sayım kapandı 320 px");
+    await ekran(y.sayfa, "sayim-kapandi-320");
+    await y.baglam.close();
+
     console.log(`\nÖlçüm: ${JSON.stringify(olcum)}`);
   } finally {
+    rmSync(geciciDizin, { recursive: true, force: true });
     await tarayici.close();
     if (sunucu) await sunucuyuKapat(sunucu);
     await sql.end();

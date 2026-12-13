@@ -633,6 +633,13 @@ telefonun, kasanın okutma davranışı değişmez.
   kayar, odak "Preview again"e geçer. Bu sayıma yüklenmiş dosyalar listesi (ad, yükleyen, an, satır, durum: Loaded / Undone)
   ve her yüklü dosyada onay pencereli "Undo this file". Çift tıklama tek istek gönderir; yükleme ve geri alma sürerken sayfadan
   çıkış sorulur.
+- Hata durumları: dosyanın baytları seçilince belleğe alınır, yükleme önizlenen baytları gönderir (dosya tablo programında
+  düzeltilip diske kaydedilse de istek düşmez; düzeltilmiş dosya yeniden seçilip önizlenir); seçimle okuma arasında değişen ya
+  da okunamayan dosyada "The file changed or can't be read: choose it again." ve dosya seçme düğmesi. Geri alma isteği yolda
+  düşerse pencere kapanır, "Couldn't undo. Check the connection and try again." görünür alana kayar ve odak onda. Yazımdan
+  sonraki okuma (liste, geri almadan sonraki önizleme) düşerse başarı yerinde ve odakta kalır, genel hata kurulmaz: listede
+  "This list couldn't be refreshed…" notu ve "Refresh the list" (önizleme okunamazsa eski önizleme kalkar). Sayım başka yerden
+  kapanırsa (telefonda Bitir) yükleme "kapalı" yanıtı alır; dosya seçme düğmeleri ve atla kutusu kalkar.
 
 ### Dosya biçimi
 
@@ -698,11 +705,11 @@ geri alındı". Geri alınan dosya yeniden yüklenebilir (olay kimliği bir sonr
 
 `tests/magaza-sayim-dosya.test.ts` (veritabanısız: başlık eşleme, zamanın her biçimi ve saat dilimi, gelecek, alt sınırın
 yokluğu, yıl uyarısı, adet, plan, kimlik ve özet, sorun ve ekran metinlerinin iki dilde eşliği, ret kodları, yol ve sayfanın
-kapısı, sayfanın bileşene verdiği alanlar, sayım ekranındaki bağlantının bayrağı, ekranın düzeni, kör sayım taraması);
-`tests/magaza-sayim-dosya-db.test.ts` (`MAGAZA_SAYIM_DOSYA_TEST_DATABASE_URL`: yetki, başka şube, "Tümü" ve kafe şubesi (kafede
-mağaza sorgusu yok), önizleme yazmaz, atlama ve özet, dosyanın anıyla kırpmadan yazma, telefon yolunun hâlâ kırpması, gelecek
-an, aynı dosya ikinci kez, geri alma ve yeniden yükleme, Bitir'in cihaz listesi ve t*, olağan sayımın reddi, 3.500 satırlık
-.xlsx ve .csv ölçümü).
+kapısı, sayfanın bileşene verdiği alanlar, sayım ekranındaki bağlantının bayrağı, ekranın düzeni ve hata durumları, kör sayım
+taraması); `tests/magaza-sayim-dosya-db.test.ts` (`MAGAZA_SAYIM_DOSYA_TEST_DATABASE_URL`: yetki, başka şube, "Tümü" ve kafe
+şubesi (kafede mağaza sorgusu yok), önizleme yazmaz, atlama ve özet, dosyanın anıyla kırpmadan yazma, telefon yolunun hâlâ
+kırpması, gelecek an, aynı dosya ikinci kez, yalnız görünmeyen karakterli barkod hücresinin stok koduna düşmesi, geri alma ve
+yeniden yükleme, Bitir'in cihaz listesi ve t*, olağan sayımın reddi, 3.500 satırlık .xlsx ve .csv ölçümü).
 
 **Ölçüm** (yerel Postgres, 3.500 satır; ortanca / p95 ms): .xlsx önizleme 203 / 355, .csv önizleme 113 / 156, .xlsx yükleme
 809 / 1.092, .csv yükleme 828 / 862 (hedefler önizlemede 1,5 sn, yüklemede 3 sn; dizin gerekmedi). Tarayıcıda 320 px telefonda
@@ -711,15 +718,19 @@ an, aynı dosya ikinci kez, geri alma ve yeniden yükleme, Bitir'in cihaz listes
 Tarayıcı denemesi `scripts/magaza-sayim-dosya-e2e.ts` (derlenmiş panel kendi portunda ve veritabanında; Chromium; İngilizce
 mağaza, 3.500 ürün): müdür 320 px telefonda açılış sayımını açar, bağlantıyı görür ve bir ürünü telefonla okutur; personel
 bağlantıyı görmez ve sayfayı açamaz, Tuzla tek cümle görür; şablon indirilir; 3.500 satırlık .xlsx önizlenir (sayaçlar,
-bilinmeyen barkod nedeniyle, metre ve kesirli adet, zaten sayılmış ve sıfır uyarısı, şubenin saatiyle an, 200 ve "Show more"
-ile 400 satır), atla kutusu işaretlenmeden düğme kapalı, çift tıklamayla tek yükleme (3.496 olay, anı dosyadaki an ve belgenin
+bilinmeyen barkod nedeniyle, metre ve kesirli adet, zaten sayılmış ve sıfır uyarısı, şubenin saatiyle an, 200 ve "Show more" ile
+400 satır), atla kutusu işaretlenmeden düğme kapalı, çift tıklamayla tek yükleme (3.496 olay, anı dosyadaki an ve belgenin
 açılışından önce), sonuç görünür alanda ve odakta, sayım ekranının ilerlemesi; aynı dosya yeniden "already loaded"; onay
 penceresiyle geri alma (dosyanın toplamı 0, telefonunki değişmez); 20 satırlık sorunlu dosya 320, 1280 ve 768 px'te; 768 px'te
 katalog önizlemeden sonra değişir, yükleme "preview again" der, hata görünür alanda, odak "Preview again"te, yeniden önizlenip
-yüklenir; taşma, 44 px ve İngilizce. Son koşu (13 Ara): 64 denetimin hepsi geçti (ekran görüntüsüz ve `E2E_EKRAN` ile ayrı
-ayrı); aynı derlemeyle KP-48a (`scripts/magaza-sayim-e2e.ts`, 53 denetim) ve KP-48b (`scripts/magaza-sayim-onay-e2e.ts`, 62
-denetim) denemeleri geçti. KP-48a'nın ilk koşusunda çevrimdışı adımın bir denetimi (kapanan sayımın dört okutmasından biri
-bağlantı kesilmeden gitti) düştü, yeniden koşuda geçti: o adım sayım ekranının kuyruğuna bağlı, bu işin değişikliği değil.
+yüklenir; ağ ve disk (320 px): önizlemeden sonra diskte değişen dosya önizlenen baytlarla yüklenir, yüklemeden sonra düşen liste
+isteğinde sonuç odakta kalır ve listede "Refresh the list" notu çıkar, düşen geri alma isteğinde pencere kapanır ve "Couldn't
+undo…" görünür alanda ve odakta (hiçbir şey geri alınmaz), sayım başka yerden kapanınca dosya seçme düğmeleri ve atla kutusu
+kalkar; taşma, 44 px ve İngilizce. İlk koşu (13 Ara): 64 denetimin hepsi geçti (ekran görüntüsüz ve `E2E_EKRAN` ile ayrı ayrı);
+aynı derlemeyle KP-48a (`scripts/magaza-sayim-e2e.ts`, 53 denetim) ve KP-48b (`scripts/magaza-sayim-onay-e2e.ts`, 62 denetim)
+denemeleri geçti. KP-48a'nın ilk koşusunda çevrimdışı adımın bir denetimi (kapanan sayımın dört okutmasından biri bağlantı
+kesilmeden gitti) düştü, yeniden koşuda geçti: o adım sayım ekranının kuyruğuna bağlı, bu işin değişikliği değil. İncelemenin
+düzeltmelerinden sonra (ağ ve disk adımı eklendi): 77 denetimin hepsi geçti (ekran görüntüsüz).
 
 Yeniden koşmak için: `createdb <boş yerel veritabanı>`, `DATABASE_URL=… npx tsx scripts/predeploy.ts`, `npx next build`, sonra
 `NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=… npx tsx scripts/magaza-sayim-dosya-e2e.ts` (port 3923).
