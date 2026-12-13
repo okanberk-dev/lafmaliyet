@@ -346,7 +346,8 @@ Mutabakat, Stok değeri](#alanlar-tutarlılık-mutabakat-stok-değeri-parça-5))
 28 Kasım 2026'da kalktı ([arsiv/MUTABAKAT.md](arsiv/MUTABAKAT.md)).
 **Vergi** şubeye bölünmez (sahibin kararı 27 Kasım 2026, [Vergi şubeye
 bölünmez](#vergi-şubeye-bölünmez-sahibin-kararı-27-kasım-2026)); aynı gün Vergi bölümü tümden kaldırıldı (vergiyi
-muhasebeci yürütüyor; [arsiv/VERGI.md](arsiv/VERGI.md)), "bu ekran firma geneli" notu da onunla kalktı.
+muhasebeci yürütüyor; [arsiv/VERGI.md](arsiv/VERGI.md)), "bu ekran firma geneli" notu da onunla kalktı. 14 Aralık
+2026'da gelen sade Vergi ekranı da firma geneli: şube seçimi hesabı değiştirmez ([VERGI.md](VERGI.md)).
 Paraşüt ekranı ve Faturalar firma geneli değildir (25 Kasım 2026): seçili şubenin
 Paraşüt hesabını ve faturalarını gösterir ([Faturanın şubesi](#faturanın-şubesi-25-kasım-2026)). Genel bakış'ın ve (parça
 6'dan beri) Ayarlar'ın **Dışa aktar** düğmesi şube seçiliyken ekranın şubesini gönderir (`?sube=`; Ayarlar'da yanında
@@ -1278,9 +1279,9 @@ okunur **Her zaman firma geneli** listesi (gerekçeleriyle). Seçim hemen kayded
 
 ### Her zaman firma geneli (ayarı yok)
 
-Tam yedek (geri yüklenebilir yedek bütün veritabanını ister); **vergi ve SGK ödemeleri**: Ödemeler'deki vergi
-hatırlatıcıları ve SGK, nakit planında ("Vergi beyanı firmanın tek vergi numarasıyla; şubeye bölünmez (vergiyi muhasebeci
-yürütür)"; ürünün ve faturanın KDV'si bu listede değil: şubenin kayıtlarıyla şube ekranlarında); nakit açılış bakiyesi
+Tam yedek (geri yüklenebilir yedek bütün veritabanını ister); **vergi ve SGK**: Vergi ekranı (14 Aralık 2026,
+[VERGI.md](VERGI.md)), Ödemeler'deki vergi hatırlatıcıları ve SGK, nakit planında ("Vergi beyanı firmanın tek vergi
+numarasıyla; şubeye bölünmez (Vergi ekranı tahmindir, beyanı muhasebeci yürütür)"; ürünün ve faturanın KDV'si bu listede değil: şubenin kayıtlarıyla şube ekranlarında); nakit açılış bakiyesi
 (firmanın hesabı ve parası; banka ve cari ekstresi Mutabakat bölümüyle 28 Kasım 2026'da listeden çıktı); Paraşüt eşitlemesi (hesap başına, ortak hesap "hesap
 geneli"); hammadde fiyatı, menü, reçete, tedarikçi kütüğü (ortak veri); silme engelleri (bütünlük, veri olarak görünmez); Tükendi, uygulama siparişleri, masa çağrıları (site şubeyi
 göndermiyor: "Bütün şubeler"); firmaya giden sabah ve haftalık e-postası (alıcı firma);
@@ -1299,7 +1300,7 @@ hedefi). Parça 1–5'in `bekliyor` türü (sonraki parçanın kapatacağı okum
 
 | Tür | Kayıtlar |
 |---|---|
-| `yalniz-firma` | `eposta.firma` (sabah ve haftalık e-postası, önizlemenin okuması, komisyon kutusu), `muhasebe.paket-eposta` (aylık paket e-postası), `nakit.bakiye` (açılış bakiyesi); `vergi.beyan` Vergi bölümüyle 27 Kasım 2026'da kalktı |
+| `yalniz-firma` | `eposta.firma` (sabah ve haftalık e-postası, önizlemenin okuması, komisyon kutusu), `muhasebe.paket-eposta` (aylık paket e-postası), `nakit.bakiye` (açılış bakiyesi), `vergi.firma` (sade Vergi ekranının verisi: vergi şubeye bölünmez); eski Vergi bölümünün `vergi.beyan`'ı bölümle 27 Kasım 2026'da kalktı |
 | `alan` | `alan.odemeler`, `alan.nakit`, `alan.tutarlilik`, `alan.tedarikciler`, `alan.stok_degeri`, `alan.komisyon`, `alan.karsilastirma`: her `areaScope` çağrısı. İşletme geneli giderler okumayı değiştirmez (veri kümesinin bayrağı `sharedCostsHidden`), kaydı yok; `alan.mutabakat` Mutabakat bölümüyle 28 Kasım 2026'da kalktı |
 | `butunluk` | `costs.dataMonths` (silme engeli) |
 | `ortak-veri` | `dataset.companyMonths` (işletmenin günü), `komisyon.oran` (komisyon oranı ve hakediş) |
@@ -1903,7 +1904,8 @@ Testler: `tests/sube-ayrimi-db.test.ts` (doğrulamanın kendisi; bugün `todo` y
 > **Sonra (aynı gün):** sahip Vergi bölümünün tümden kaldırılmasına karar verdi (vergiyi muhasebeci yürütüyor;
 > [arsiv/VERGI.md](arsiv/VERGI.md)). Aşağıda Vergi'nin ekranları, KDV kartı, `#kdv` notu ve dışa aktarımın Vergi
 > sekmesiyle ilgili satırlar tarihçedir; geçerli olan: ürün ve fatura KDV'si şubede doğru kalır, Ödemeler'deki vergi ve
-> SGK hatırlatıcıları ve SGK tahmini şubenin nakit akışına girmez, panel vergi tahmini yapmaz.
+> SGK hatırlatıcıları ve SGK tahmini şubenin nakit akışına girmez, nakit planı vergi tahmini yapmaz (14 Aralık 2026'dan
+> beri vergi tahmini yalnız firma geneli Vergi ekranında, [VERGI.md](VERGI.md)).
 
 Sahibin kararı: "Vergi ile ilgili olan kısımları tamamen çıkar, o bölüm olmadan ilerleyelim; hem sistemi bölmez, yanlış
 hesaplama riskini de azaltmış oluruz." Aynı gün açıklaması: "KDV olayları site genelinde kalsın ama ben sana gelir vergisi

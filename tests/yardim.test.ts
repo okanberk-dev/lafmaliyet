@@ -92,15 +92,22 @@ test("yöneticinin yardımı: eski kasa Z ve banka POS Z (yazarkasa) karşılaş
 });
 
 
-test("yöneticinin yardımı: Vergi sorusu (Vergi bölümü 27 Kasım 2026'da kaldırıldı): muhasebeci yürütür, ödeme Ödemeler'e", () => {
+test("yöneticinin yardımı: Vergi sorusu: sade Vergi ekranını gösterir (14 Aralık 2026), rakam vermez; ödeme Ödemeler'e", () => {
   const start = PAGE.indexOf('id: "vergi"');
   assert.ok(start > PAGE.indexOf('id: "nakit-plani"'), "Nakit planı sorusundan sonra, Gider, ödeme ve ekip grubunda");
-  const item = PAGE.slice(start, PAGE.indexOf("links:", start));
+  const item = PAGE.slice(start, PAGE.indexOf("icon:", start));
   assert.match(item, /q: "Vergi ve KDV hesabı nerede\?"/);
-  for (const s of ["Panelde vergi bölümü yok", "muhasebeciniz yürütür", "panel vergi tahmini yapmaz", "Ürün ve fatura KDV"]) assert.ok(item.includes(s), s);
+  assert.match(item, /<Path href="\/panel\/vergi" \/>/);
   assert.match(item, /<Path href="\/panel\/hatirlaticilar" \/>/);
-  assert.doesNotMatch(PAGE, /id: "kdv-tahmini"|\/panel\/vergi|nakit#kdv/);
-  assert.deepEqual(pathOf("/panel/vergi"), []);
+  const metin = answer("vergi");
+  for (const s of ["tahmin gösterir", "kesin rakam ve beyan muhasebecinizde", "Ayarlar › Şirket tipi", "tutarı siz yazarsınız", "Ürün ve fatura KDV"]) assert.ok(metin.includes(s), s);
+  // Kaldırılan bölümün cümlesi ve eski alt sayfalar kalmadı
+  assert.doesNotMatch(metin, /vergi bölümü yok|vergi tahmini yapmaz/);
+  assert.doesNotMatch(PAGE, /id: "kdv-tahmini"|\/panel\/vergi\/|nakit#kdv/);
+  const linksAt = PAGE.indexOf("links:", start);
+  const links = PAGE.slice(linksAt, PAGE.indexOf("],", linksAt));
+  for (const href of ["/panel/vergi", "/panel/ayarlar#sirket", "/panel/hatirlaticilar"]) assert.ok(links.includes(`href: "${href}"`), href);
+  assert.deepEqual(pathOf("/panel/vergi"), ["Kâr & ödemeler", "Vergi"]);
 });
 
 // ---------------------------------------------------------------- Sade metinler (sahibin isteği 24.11.2026)

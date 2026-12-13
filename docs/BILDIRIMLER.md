@@ -13,7 +13,9 @@ Ekran: **Finans › Ödemeler & hatırlatıcılar** (`/panel/hatirlaticilar`).
   vade ekrandan girilebilir.
 - **Vergi takvimi şablonları:** KDV (takip eden ayın 28'i), muhtasar ve prim hizmet (26'sı), SGK primi (ay sonu),
   geçici vergi (çeyrekten sonraki ikinci ayın 17'si), maaş. Genel takvimdir; işletmenize göre muhasebecinizle
-  kontrol edin, tarihi düzenleyebilirsiniz.
+  kontrol edin, tarihi düzenleyebilirsiniz. Vergi ekranının takvimindeki "Ödemeler'e ekle" iki şablonu daha açar: KDV-2
+  (takip eden ayın 25'i) ve şahıs şirketinin yıllık gelir vergisi (beyan ve 1. taksit Mart sonu, 2. taksit Temmuz sonu);
+  bu ikisi şablon kartlarında yoktur ([VERGI.md](VERGI.md)).
 - **Sabit giderlerden:** Giderler & personel'deki aylık/haftalık/yıllık giderlerden, ilk ödeme tarihi seçilerek;
   gider döneminde tekrar eder.
 - **Faturasız borçlar** (kaynak sekmesi **Faturasız borç**, `?kaynak=cari`): Tedarikçiler › Borç ekle ile girilen,

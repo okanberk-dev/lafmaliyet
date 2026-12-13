@@ -224,9 +224,10 @@ test("kayıt: sınıflar; hazır listesi yalnız mağazanın ürün ekranları; 
     "/panel/yardim",
     "/panel/yardim/personel",
   ]);
-  // Şubesiz kayıtlar (cari, tedarikçi, ödemeler, alış faturası) Türk lirası sayılır: dördü işaretli
+  // Şubesiz kayıtlar (cari, tedarikçi, ödemeler, alış faturası) Türk lirası sayılır: dördü işaretli. Vergi (14 Aralık 2026)
+  // firma geneli: Türk lirasıyla çalışan şubelerin toplamı
   const ig = Object.entries(EKRAN_PARA_SINIFI).filter(([, k]) => k.isletmeGeneli).map(([k]) => k).sort();
-  assert.deepEqual(ig, ["/panel/faturalar", "/panel/hatirlaticilar", "/panel/tedarikciler", "/panel/tedarikciler/[cari]"]);
+  assert.deepEqual(ig, ["/panel/faturalar", "/panel/hatirlaticilar", "/panel/tedarikciler", "/panel/tedarikciler/[cari]", "/panel/vergi"]);
   for (const k of ig) assert.notEqual(EKRAN_PARA_SINIFI[k].sinif, "parasiz", `${k} tutar gösterir`);
 });
 

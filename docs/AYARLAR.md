@@ -260,3 +260,22 @@ uyumluluk için aynı kaldı). Vergi bölümü 27 Kasım 2026'da kalkınca bu ü
 - **Ekrandaki cümle:** kart, ayarın hangi aydan itibaren etkili olduğunu söyler: sürüm 3'teki ilk açık aydan itibaren
   personel gideri ve nakit planı ("Aralık 2026'dan itibaren …"); sürüm 3'te açık ay yoksa yalnız nakit planı; kapanmış
   sürüm 3 ayı varsa onu değiştirecek kaydın reddedileceği (`payrollEffectText`).
+
+## 9. Şirket tipi (14 Aralık 2026; kod `src/lib/vergi/sirket.ts`, `src/server/actions/sirket-tipi.ts`; testler `tests/vergi-sade.test.ts`, `tests/vergi-sade-db.test.ts`)
+
+Ayarlar › Şirket tipi (Personel bordrosu'nun üstünde, kendi Kaydet'iyle) Vergi ekranının kâr vergisi ve geçici vergi
+kartlarını belirler ([VERGI.md](VERGI.md)). Seçenekler: Şahıs şirketi (gelir vergisi), Limited şirket (kurumlar vergisi),
+Anonim şirket (kurumlar vergisi), Seçilmedi (varsayılan). Limited ve anonimde iki ek soru: şirket ilk kez mi kuruldu
+(devir, birleşme ya da tür değişikliği değil) ve "evet"se kuruluş yılı; asgari kurumlar vergisi muafiyeti (ilk 3 hesap
+dönemi) buna bakar. Tip seçilmemişken Vergi ekranında aynı seçim en üstte durur; kâr ve geçici vergi kartları rakam
+göstermez.
+
+- **Saklama:** bordronun kaydı (`integration_state` › `tax.settings`), alanlar `companyType` (`sahis`, `limited`,
+  `anonim` ya da yok), `firstActivity` (`ilk` ya da `devir`; eski Vergi bölümünün alanı), `foundedYear`. Göç yok.
+  Personel bordrosu'yla aynı yazım: danışma kilidi ve satır kilidi, bilinmeyen alanlar (bordro ayarları, eski Vergi
+  alanları) korunur, yalnız üç alan değişir (`mergeSirketAyari`). Bozuk değer okurken "Seçilmedi"ye düşer.
+- **Doğrulama:** kuruluş yılı 1900 ile bu yıl arasında; "ilk kez kuruldu" yanıtı yılsız kaydedilmez. Şahısta ya da
+  Seçilmedi'de soru ve yıl kayıtlı hâliyle kalır (şirket yeniden kuruma dönerse yanıt kaybolmaz).
+- **Yetki ve iz:** yalnız yönetici (`requireAdmin`); para birimi Türk lirası olmayan şube seçiliyken Ayarlar kapalı,
+  eylem de reddeder. Değişiklik işlem geçmişine "Ayarlar" olarak şubesiz "eski → yeni" düşer. Değişmeyen değer yazılmaz.
+- **Firma geneli:** tek değer, şube başına değil.

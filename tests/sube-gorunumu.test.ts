@@ -178,11 +178,11 @@ test("Hesabım: kartın başlığı, açıklaması, çapası ve hep firma geneli
   assert.ok(ALWAYS_COMPANY_WIDE.length >= 9, String(ALWAYS_COMPANY_WIDE.length));
   for (const a of ALWAYS_COMPANY_WIDE) assert.ok(a.title && a.reason.endsWith("."), a.title);
   assert.ok(ALWAYS_COMPANY_WIDE.some((a) => a.title === "Tam yedek"));
-  // Vergi şubeye bölünmez (sahibin kararı 27 Kasım 2026): listede gerekçesiyle; Vergi bölümü aynı gün kaldırıldı, satır
-  // Ödemeler'deki vergi hatırlatıcılarını ve SGK'yı söyler
+  // Vergi şubeye bölünmez (sahibin kararı 27 Kasım 2026): listede gerekçesiyle; satır sade Vergi ekranını (14 Aralık
+  // 2026), Ödemeler'deki vergi hatırlatıcılarını ve SGK'yı söyler
   const tax = ALWAYS_COMPANY_WIDE.find((a) => a.title.startsWith("Vergi ve SGK"));
-  assert.equal(tax?.reason, "Vergi beyanı firmanın tek vergi numarasıyla; şubeye bölünmez (vergiyi muhasebeci yürütür).");
-  assert.match(tax?.title ?? "", /Ödemeler'deki vergi hatırlatıcıları ve SGK/);
+  assert.equal(tax?.reason, "Vergi beyanı firmanın tek vergi numarasıyla; şubeye bölünmez (Vergi ekranı tahmindir, beyanı muhasebeci yürütür).");
+  assert.match(tax?.title ?? "", /Vergi ekranı, Ödemeler'deki vergi hatırlatıcıları ve SGK/);
   assert.doesNotMatch(tax?.title ?? "", /Vergi'nin bütün sekmeleri|Vergi sekmesi/);
 
   const page = read("src/app/panel/hesap/page.tsx");

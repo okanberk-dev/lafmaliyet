@@ -191,6 +191,40 @@ söylenir; kesik belge listesi kuralı gevşedi (liste sayıdan kısaysa Σ ≤ 
 açık:** `iadeler.docs` için bayt bütçesi (yaklaşık 1.200 belgeden sonra gövde 256 KB'ı aşar ve gün 413 alır; belgeler sondan
 kısalsın, `count` kalsın; panel kısa listeyi kabul eder).
 
+**Sade Vergi ve şirket tipi (14 Ara):** dal `vergi-sade` (taban `gun-iadeleri`, #460; okanberk-dev/lafmaliyet#468, taslak;
+göç yok; sürüm 0.78.0). Sahibin 13 Ara isteği ("şirket tipi ekleme yap ve o da geri gelsin … doğru bilgilerle ve basit
+bir şekilde"): 27 Kasım'da kaldırılan Vergi bölümü **tek ekran** olarak döndü, eski modül dönmedi. **Vergi**
+(`/panel/vergi`): sekmesiz, yalnız yönetici, Kâr & ödemeler'in son satırı; palette "Vergi", "KDV tahmini" (`#kdv`),
+"Geçici vergi" (`#gecici`). Beş kart: geçen ayın KDV'si (devreden zincirli; tevkifat
+ve yurt dışı hizmetin KDV'si KDV-2'de ayrı, yurt dışı hizmetinki aynı ay indirilir), yılın kâr vergisi
+(bugüne kadarki kâr ana rakam, altında "bu hızla yıl sonunda"), geçici vergi (son biten çeyrek), maaş vergileri ve SGK,
+önümüzdeki 60 günün vergi takvimi ("Ödemeler'e ekle" şablonla açılır, tutarı yönetici yazar). Her kart "Tahmin; kesin
+rakam muhasebecinizde." der; firma geneli (Türk lirası şubeleri birlikte), para ekranı: yabancı şubede kapalı, verisi
+girmez. **Şirket tipi** Ayarlar › Şirket tipi'nde (`#sirket`; şahıs, limited, anonim; kurumda "ilk kez kuruldu" ve kuruluş
+yılı); seçilmemişse aynı seçim Vergi ekranının başında, kâr ve geçici vergi kartı rakam göstermez. Eski alt adresler
+(`/panel/vergi/gelir-gider`, `/demirbas`, `/kurallar`) Vergi'ye yönlenir; eski `?kaldirildi=vergi` bağlantısı notsuz açılır.
+Asistan vergi rakamı üretmez, ekrana yönlendirir; Yardım ve asistanın bilgi tabanı güncellendi. 2026 değerleri ve
+kaynakları docs/VERGI.md'de; **kaynak bekliyor:** şahsın geçici vergi oranı %15 (muhtemel, ekranda notla), SGK prim ödeme
+günü (doğrulanamadı, ekranda yazılmaz). Kafenin (Tuzla, Marina) ekranları ve rakamları değişmedi. Testler
+`tests/vergi-sade.test.ts`, `tests/vergi-sade-db.test.ts`, `tests/vergi-kaldirildi.test.ts`; tarayıcı denemesi
+`scripts/vergi-e2e.ts` (320, 768, 1280 px; seçilmemiş, şahıs, limited; müdür açamaz; taşma ve 44 px; takvimden şablonla
+ekleme; kart satırlarının `dl` yapısı) 56 denetim geçti. **İnceleme düzeltmeleri:** yurt dışı reklam ve hizmet giderinin KDV'si
+KDV-2'ye ve aynı ayın indirimine girer (oran: kalemin KDV oranı, yoksa bölümün varsayılanı; haritada ayrı oran yok); takvimin
+her satırı kendi şablonuyla açılır (KDV-2 ve gelir vergisi taksitleri yalnız bağlantıyla açılan şablonlar, Ödemeler'in şablon
+seçiminde kart yok); doğrulanmamış oran, tip seçilmeden önceki metinde de "doğrulanmadı" çekincesiyle yazılır.
+**Açık:** yurt dışı internet reklamının stopajı maaş kartının muhtasarına girmiyor (eski modül sayıyordu; kural ve oran
+haritada doğrulanmadı, sahibe sorulacak); Ödemeler'in vergi şablonları şirket tipine göre süzülmüyor; KDV-2 takvim
+satırları pencerenin her ayında çıkar (yalnız bu ayki yurt dışı gider geçen ayın tutarsız satırını da gösterir).
+**Sahibe sorular (varsayımla ilerlendi; yanıtlar yalnız ayar, sabit ve metin değiştirir; docs/VERGI.md):** (1) şirket
+hangi tipte; şahıs ise tek sahip mi, ortaklık mı; limited ya da anonimse ilk kez mi kuruldu (varsayım: panel tipi uydurmaz,
+yönetici seçer; şahıs tek sahip sayılır, ortaklık ekranda bir cümleyle söylenir); (2) tahmin hangi ciroya dayansın:
+Gelir-gider'in kasa cirosu mu, yazarkasa Z'si ya da AsilPOS'un KDV dökümü mü (varsayım: Gelir-gider, farkı kartın notu
+söyler); (3) karaoke box ve ortak adına alınan faturalar aynı vergi numarasında mı, tahmine girsin mi (varsayım: girmez);
+(4) Ödemeler'deki vergi hatırlatıcılarına panel tutar yazsın mı (varsayım: yazmaz, yalnız gösterir); (5) kâr vergisi
+"bugüne kadarki kârla" mı "bu hızla yıl sonuna" mı (varsayım: ikisi, ana rakam bugüne kadarki). **Ocak'ta:** 2027 tarifesi
+ve oranları açıklanınca yeni yılın kural dosyası (bordronun L10 emsali); o güne dek ekran son yılın değerleriyle hesaplar ve
+uyarır.
+
 **Para birimine hazır olmayan ekranlar (P3, 9 Ara):** dal `para-hazir-ekranlar` (`kp8-gun-para-birimi`'nin ucundan, sürüm
 0.67.2; göç yok). Her panel ekranı tek kayıtta üç sınıftan birinde (`src/lib/ekran-para.ts` `EKRAN_PARA_SINIFI`): parasız
 (17 ekran, her şubede açık), para (42 ekran, para birimi Türk lirası olmayan şubede kapalı), hazır (bugün boş; P8, P10a,
@@ -967,7 +1001,7 @@ cirosu (Uzaktan › Raporlar).
 | Ne zaman | İş |
 | --- | --- |
 | 10 Aralık'tan sonra | Vercel `laffogato` projesinden `PARASUT_USERNAME` ve `PARASUT_PASSWORD` silinir: önce Paraşüt "bağlantıyı sına" yeşil mi; e-Arşiv durmaz; sahibe önce/sonra notu |
-| Aralık ortası (Ocak'tan önce) | L10: 2027 asgari ücret, gelir vergisi tarifesi, PEK sınırları, asgari ücret desteği açıklanınca `ACIKLANAN_2027`'ye |
+| Aralık ortası (Ocak'tan önce) | L10: 2027 asgari ücret, gelir vergisi tarifesi, PEK sınırları, asgari ücret desteği açıklanınca `ACIKLANAN_2027`'ye; Vergi ekranının 2027 kural dosyası (`src/lib/vergi/`, docs/VERGI.md; dal `vergi-sade` birleştiyse) |
 | 22–29 Aralık | SK-08 Vercel (Pro) ve Upstash kullanım kontrolü |
 | 11 Aralık 05:00 | ST1-6: ilk dönemin açılışı donar (2b yayında) |
 | 1 Ocak 2027'den önce | ST1-6 dilim 6-3b "Yeniden mühürle" canlıda ✓ (#398, 0.55.0, 5 Ara); ilk mühür en erken 1 Ocak sabahı |

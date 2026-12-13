@@ -7,7 +7,8 @@ tahmini) ve hafta sonunda elde kalacak para görünür. Hesap saf modüldedir: `
 `tests/nakit-plani.test.ts`).
 
 **Vergi tahmini yok** (27 Kasım 2026, sahibin kararı: Vergi bölümü kaldırıldı, vergiyi muhasebeci yürütüyor;
-[arsiv/VERGI.md](arsiv/VERGI.md)). KDV tahmini, KDV-2, muhtasar, geçici vergi ve beyanname damgası satırları, KDV kartı,
+[arsiv/VERGI.md](arsiv/VERGI.md); 14 Aralık 2026'da dönen sade Vergi ekranı tahmini yalnız gösterir, plana yazmaz:
+[VERGI.md](VERGI.md)). KDV tahmini, KDV-2, muhtasar, geçici vergi ve beyanname damgası satırları, KDV kartı,
 devreden KDV ve KDV'nin "Ödendi" kaydı kalktı. Vergi ödemeleri planda yalnız Ödemeler'e **tutarıyla** yazıldıysa, düz
 hatırlatıcı olarak girer; tutarsızı "Tutarı girilmemiş ödemeler"dedir. Ürün ve fatura KDV'si (satış fiyatları KDV dahil,
 faturanın ödenecek tutarı, sabit giderin faturadaki KDV'si) planda kalır: bankadan çıkan paranın parçasıdır. Maaş ve SGK
@@ -192,8 +193,9 @@ toplamını yazar ("· vergi ve SGK Tümü'de").
 **Vergi ve SGK şubeye bölünmez** (sahibin kararı 27 Kasım 2026; [SUBE.md › Vergi şubeye
 bölünmez](SUBE.md#vergi-şubeye-bölünmez-sahibin-kararı-27-kasım-2026)): Ödemeler'deki vergi ve SGK hatırlatıcıları
 (türü "Vergi / SGK" ya da başlığı KDV, muhtasar, stopaj, geçici vergi, damga, ÇTV, SGK, Bağkur; `isTaxPlanReminder`)
-şubenin de olsa şubesiz de olsa ne şubenin akışında ne İşletme geneli satırında; SGK tahmini de. Panel vergi tahmini
-yapmaz (aynı gün Vergi bölümü kaldırıldı; KDV kartı ve şube kipindeki `#kdv` notu da kalktı). "Tahmine katılanlar"da
+şubenin de olsa şubesiz de olsa ne şubenin akışında ne İşletme geneli satırında; SGK tahmini de. Nakit planı vergi
+tahmini yapmaz (aynı gün Vergi bölümü kaldırıldı; KDV kartı ve şube kipindeki `#kdv` notu da kalktı; 14 Aralık 2026'dan
+beri tahmin yalnız firma geneli Vergi ekranında, [VERGI.md](VERGI.md)). "Tahmine katılanlar"da
 SGK satırı yok; "Nasıl hesaplandı" SGK notunun yerine tek not yazar: **"Vergi ve SGK ödemeleri firma geneli: Tümü'de
 görünür."** (`branchPlanWithoutTax`, `FIRM_TAX_NOTE`). Bordronun neti saklı bordro ayarıyla (hesap dönemi, asgari ücret
 desteği), firmanın planındaki gibi; ayar okunamazsa varsayılanlar. Stopajlı sabit gider şubenin akışında da net ödenir.

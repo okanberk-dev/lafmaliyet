@@ -21,6 +21,7 @@ import {
   HardDriveDownload,
   HelpCircle,
   History,
+  Landmark,
   LayoutDashboard,
   LayoutGrid,
   ListChecks,
@@ -79,9 +80,10 @@ export interface NavItem {
  * Bir ekran bir ad (29 Eki 2026, docs/planlar/ux-sade.md §3.6): etiket kenar çubuğundaki ve başlıktaki adla aynı; eski
  * ad `keywords`'te kalır, alışkanlıkla yazılan da bulunur. Kare adresli kayıtlar (ör. "Fatura kalemini hammaddeye bağla"
  * → /panel/parasut#urun-baglantilari) bir ekranın bölümünü adıyla açar; kenar çubuğuna ve telefon başlığına girmez.
- * Adresler değişmedi. Vergi, KDV, SGK grubu 27 Kasım 2026'da kaldırıldı (sahibin kararı: vergiyi muhasebeci yürütüyor;
- * eski adresler Genel bakış'a yönlenir, src/lib/roles.ts RETIRED_PATHS). Kâr & ödemeler › Mutabakat 28 Kasım 2026'da
- * kaldırıldı (sahibin isteği; eski adresler Gelir-gider'e notla yönlenir, veriler silinmedi).
+ * Adresler değişmedi. Vergi, KDV, SGK grubu 27 Kasım 2026'da kaldırıldı (sahibin kararı: vergiyi muhasebeci yürütüyor);
+ * 14 Aralık 2026'da sade biçimde tek ekran olarak Kâr & ödemeler'e döndü (Vergi; docs/VERGI.md; eski alt sayfaları oraya
+ * yönlenir, src/lib/roles.ts RETIRED_PATHS). Kâr & ödemeler › Mutabakat 28 Kasım 2026'da kaldırıldı (sahibin isteği; eski
+ * adresler Gelir-gider'e notla yönlenir, veriler silinmedi).
  */
 export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
@@ -260,7 +262,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
-    // Kâr ettim mi (Gelir-gider), ne ödeyeceğim (Ödemeler), param yeter mi (Nakit planı)
+    // Kâr ettim mi (Gelir-gider), ne ödeyeceğim (Ödemeler), param yeter mi (Nakit planı), ne kadar vergi (Vergi)
     title: "Kâr & ödemeler",
     items: [
       { href: "/panel/gelir-gider", label: "Gelir-gider", icon: CalendarRange, roles: ["admin"], keywords: "aylık tablo kâr zarar online satış laffogato.net site uygulama ciro" },
@@ -279,6 +281,16 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
         roles: ["admin"],
         keywords: "nakit akış tahmin bakiye kalan para haftalık plan sıkışık param yeter mi",
       },
+      // Sade Vergi ekranı (14 Aralık 2026; docs/VERGI.md): yalnız yönetici; kartlar kare adresiyle de açılır
+      {
+        href: "/panel/vergi",
+        label: "Vergi",
+        icon: Landmark,
+        roles: ["admin"],
+        keywords: "vergi kdv kâr vergisi kurumlar vergisi gelir vergisi geçici vergi muhtasar sgk beyanname vergi takvimi şirket tipi tahmin",
+      },
+      { href: "/panel/vergi#kdv", label: "KDV tahmini", icon: Landmark, roles: ["admin"], keywords: "kdv ödenecek kdv devreden kdv beyannamesi kdv-2 tevkifat" },
+      { href: "/panel/vergi#gecici", label: "Geçici vergi", icon: Landmark, roles: ["admin"], keywords: "geçici vergi çeyrek dönem beyanı 17'si" },
     ],
   },
   {
@@ -343,7 +355,8 @@ export interface NavNode {
  * Kasa raporu) tek tıkla üst düzeyde, gerisi konu başlıkları altında: işletme (Kafe, Menü, Stok), para (Satış, Alış &
  * gider, Kâr & ödemeler), Ayarlar. 29 Eki 2026 (docs/planlar/ux-sade.md §3.1): "Finans" → "Kâr & ödemeler" (Gelir-gider,
  * Ödemeler, Nakit planı); Menü'ye Fiyatlar, Kâr & ödemeler'e Nakit planı girdi. 27 Kas 2026: Vergi, KDV, SGK grubu
- * kaldırıldı (sahibin kararı: vergiyi muhasebeci yürütüyor). Başlık satırı yalnız grubu
+ * kaldırıldı (sahibin kararı: vergiyi muhasebeci yürütüyor); 14 Ara 2026: sade Vergi ekranı Kâr & ödemeler'in son
+ * satırı (kendi grubu geri gelmedi). Başlık satırı yalnız grubu
  * açıp kapatır; etkin sayfanın grubu kendiliğinden açık (sidebar-nav.tsx). Personelin ağacı aynı kalır: üst düzey
  * öğeleri (Siparişler, Karaoke, Kontrol listeleri, Hatırlatıcılarım) yalnız personelde, yönetici aynı ekranları Kafe
  * altında görür. 6 Kas 2026: Siparişler (uygulama siparişleri ve masa çağrıları) personelde Bugün'ün altına, yönetici
@@ -450,7 +463,7 @@ export const NAV_TREE: NavNode[] = [
     ],
   },
   {
-    // Kâr ve ödemeler: aylık tablo (kâr ettim mi), ödemeler (ne ödeyeceğim), nakit planı (param yeter mi)
+    // Kâr ve ödemeler: aylık tablo (kâr ettim mi), ödemeler (ne ödeyeceğim), nakit planı (param yeter mi), vergi (ne kadar vergi)
     id: "finans",
     label: "Kâr & ödemeler",
     icon: Scale,
@@ -459,6 +472,7 @@ export const NAV_TREE: NavNode[] = [
       { id: "gelir-gider", label: "Gelir-gider", href: "/panel/gelir-gider", roles: ["admin"] },
       { id: "hatirlaticilar", label: "Ödemeler", href: "/panel/hatirlaticilar", roles: ["admin"] },
       { id: "nakit", label: "Nakit planı", href: "/panel/hatirlaticilar/nakit", roles: ["admin"] },
+      { id: "vergi", label: "Vergi", href: "/panel/vergi", roles: ["admin"] },
     ],
   },
   {

@@ -325,8 +325,9 @@ function under(pathname: string, base: string): boolean {
  * 404 yerine yaşayan bir ekrana gider. proxy.ts oturumdan önce yönlendirir (geçici, 307); eski sorgu ve çapa düşer.
  * - Hızlı sayım ve Mal siparişi (26 Eki 2026, sahibin isteği: "Hızlı sayım ile mal siparişi kısmını kaldır, normal sayım
  *   olsun"): aylık Stok sayımı.
- * - Vergi, KDV, SGK bölümü ve alt sayfaları (27 Kasım 2026, sahibin kararı: vergiyi muhasebeci yürütüyor; kayıtlı
- *   veriler silinmedi): Genel bakış, kısa notla (`?kaldirildi=vergi`; REMOVED_NOTICES).
+ * - Eski Vergi bölümünün alt sayfaları (Vergi kârı, Demirbaş, Muhasebeci; 27 Kasım 2026'da kaldırıldı): sade Vergi
+ *   ekranı (`/panel/vergi`, 14 Aralık 2026, sahibin isteği: "basit bir şekilde geri gelsin"). Vergi ekranının kendisi
+ *   artık sayfadır, yönlenmez; eski `?kaldirildi=vergi` notu kalktı (eski bağlantıda not çıkmaz).
  * - Kâr & ödemeler › Mutabakat (banka ve tedarikçi ekstresi, POS hakediş) ve sekmeleri (28 Kasım 2026, sahibin isteği;
  *   yüklenen ekstreler silinmedi): Kâr & ödemeler'in ana ekranı Gelir-gider, kısa notla (`?kaldirildi=mutabakat`).
  * - Kafe › Özel günler (4 Aralık 2026, L5; satırlar silinmedi): Kasa raporu'nun kapalı günler bölümü (`#kapali-gunler`:
@@ -338,7 +339,9 @@ function under(pathname: string, base: string): boolean {
 export const RETIRED_PATHS: readonly { path: string; target: string }[] = [
   { path: "/panel/hizli-sayim", target: "/panel/sayim" },
   { path: "/panel/mal-siparisi", target: "/panel/sayim" },
-  { path: "/panel/vergi", target: "/panel?kaldirildi=vergi" },
+  { path: "/panel/vergi/gelir-gider", target: "/panel/vergi" },
+  { path: "/panel/vergi/demirbas", target: "/panel/vergi" },
+  { path: "/panel/vergi/kurallar", target: "/panel/vergi" },
   { path: "/panel/mutabakat", target: "/panel/gelir-gider?kaldirildi=mutabakat" },
   { path: "/panel/ozel-gunler", target: "/panel/kasa#kapali-gunler" },
   { path: "/panel/muhasebe", target: "/panel/ayarlar#muhasebe" },
@@ -351,10 +354,6 @@ export function retiredRedirect(pathname: string): string | null {
 
 /** Kaldırılan bölümün notu (`?kaldirildi=`): yönlendirilen ekranın başındaki kısa açıklama */
 export const REMOVED_NOTICES: Readonly<Record<string, { title: string; text: string }>> = {
-  vergi: {
-    title: "Vergi bölümü kaldırıldı",
-    text: "Vergiyi ve beyannameleri muhasebeciniz yürütüyor; panel vergi tahmini yapmıyor. Kayıtlı veriler silinmedi. Vergi ödemelerini isterseniz Ödemeler'e tutarıyla yazın.",
-  },
   mutabakat: {
     title: "Mutabakat bölümü kaldırıldı",
     text: "Banka ve tedarikçi ekstresi eşleştirmesi ile POS hakediş karşılaştırması panelden çıktı. Yüklenen ekstreler silinmedi; 90 günlük saklama süresi eskisi gibi işler. Gelir-gider, Ödemeler ve Nakit planı aynı.",
@@ -460,6 +459,7 @@ export const ROLE_PERMISSIONS: readonly ({ label: string; paths?: readonly strin
   { label: "Satışlar, komisyon ve analiz", admin: true, manager: false, staff: false },
   { label: "Maaşlar, kişisel ücretler, avanslar ve personel belgeleri; sabit giderleri düzenleme", admin: true, manager: false, staff: false },
   { label: "Ödemeler, hatırlatıcılar, e-posta bildirimleri", admin: true, manager: false, staff: false },
+  { label: "Vergi (tahmin): KDV, kâr vergisi, geçici vergi, maaş vergileri ve vergi takvimi; şirket tipi", admin: true, manager: false, staff: false },
   { label: "Kontrol listelerini düzenleme, 7 günden eski geçmiş, karaoke doluluğu", admin: true, manager: false, staff: false },
   { label: "Paraşüt, ayarlar, yedek, tam dışa aktarım, kullanıcı yönetimi, Claude bağlantısı", admin: true, manager: false, staff: false },
 ];

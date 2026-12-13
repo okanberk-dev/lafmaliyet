@@ -421,6 +421,55 @@ export const REMINDER_PRESETS: {
   },
 ];
 
+export type ReminderPreset = (typeof REMINDER_PRESETS)[number];
+
+/**
+ * Yalnız Vergi ekranının takvimindeki "Ödemeler'e ekle" bağlantısıyla açılan şablonlar (`?yeni=<şablon>`;
+ * src/lib/vergi/takvim.ts): KDV-2 (tevkifat ve yurt dışı hizmet) ve şahıs şirketinin yıllık gelir vergisi. Şablon
+ * kartlarında yoktur (Ödemeler'in seçim ekranı değişmez); `label` formun başlığıdır. Başlıklar Vergi takviminin
+ * tanıyıcısına uyar (hatirlaticiTuru): eklenen hatırlatıcı satırı "Ödemeler'de var" yapar. Günler vergi haritasının §3'ü:
+ * KDV-2 izleyen ayın 25'i; gelir vergisi beyanı ve 1. taksit Mart sonu, 2. taksit Temmuz sonu
+ */
+export const TAX_LINK_PRESETS: readonly (ReminderPreset & { label: string })[] = [
+  {
+    key: "kdv2",
+    label: "KDV-2",
+    title: "KDV-2 beyannamesi ve ödemesi",
+    kind: "vergi",
+    repeat: "monthly",
+    dueDay: 25,
+    remindDaysBefore: 5,
+    note: "Önceki ayın KDV tevkifatı ve yurt dışından alınan hizmetin KDV'si; takip eden ayın 25'i.",
+  },
+  {
+    key: "gelir1",
+    label: "Gelir vergisi 1. taksit",
+    title: "Yıllık gelir vergisi beyanı ve 1. taksit",
+    kind: "vergi",
+    repeat: "yearly",
+    dueDay: "son",
+    months: [3],
+    remindDaysBefore: 14,
+    note: "Şahıs şirketinin önceki yıl gelir vergisi: beyan ve ilk taksit; Mart'ın son günü.",
+  },
+  {
+    key: "gelir2",
+    label: "Gelir vergisi 2. taksit",
+    title: "Yıllık gelir vergisi 2. taksit",
+    kind: "vergi",
+    repeat: "yearly",
+    dueDay: "son",
+    months: [7],
+    remindDaysBefore: 7,
+    note: "Önceki yılın gelir vergisinin ikinci taksidi; Temmuz'un son günü.",
+  },
+];
+
+/** Şablon anahtarından şablon: kartlı şablonlar ve Vergi'nin bağlantı şablonları; bilinmeyen anahtarda null */
+export function presetByKey(key: string): ReminderPreset | null {
+  return REMINDER_PRESETS.find((p) => p.key === key) ?? TAX_LINK_PRESETS.find((p) => p.key === key) ?? null;
+}
+
 /** Tekrar eden hatırlatıcıyı, tarihi verilen günü geçene kadar ilerletir (ödendi / yeniden etkinleştirme) */
 export function advancePast(dueDate: string, repeat: ReminderRepeat, anchorDate: string, through: string): string | null {
   let next = nextOccurrence(dueDate, repeat, anchorDate);

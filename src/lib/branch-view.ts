@@ -6,8 +6,9 @@
  *
  * **Vergi şubeye bölünmez** (sahibin kararı, 27 Kasım 2026: "Vergi ile ilgili olan kısımları tamamen çıkar, o bölüm
  * olmadan ilerleyelim; hem sistemi bölmez, yanlış hesaplama riskini de azaltmış oluruz"): Vergi'nin alanı yok; Vergi
- * bölümü aynı gün tümden kaldırıldı (vergiyi muhasebeci yürütüyor). Nakit planının şube kipinde vergi hatırlatıcıları ve
- * SGK yok (src/lib/cash-plan-branch.ts). Eski sürümün yazdığı `vergi` anahtarı okurken düşer (`parseBranchView`).
+ * bölümü aynı gün tümden kaldırıldı (vergiyi muhasebeci yürütüyor). 14 Aralık 2026'da sade Vergi ekranı geri geldi; o da
+ * firma geneli (`vergi.firma`, aşağıda). Nakit planının şube kipinde vergi hatırlatıcıları ve SGK yok
+ * (src/lib/cash-plan-branch.ts). Eski sürümün yazdığı `vergi` anahtarı okurken düşer (`parseBranchView`).
  *
  * **Mutabakat'ın alanı yok** (28 Kasım 2026, sahibin isteği: Mutabakat bölümü kaldırıldı): eski sürümün yazdığı
  * `mutabakat` anahtarı da okurken düşer; veritabanındaki tercih silinmez.
@@ -360,8 +361,8 @@ export function bulkViewPatch(kind: BulkView, role: Role): BranchViewPrefs | nul
 export const ALWAYS_COMPANY_WIDE: readonly { title: string; reason: string }[] = [
   { title: "Tam yedek", reason: "Geri yüklenebilir yedek bütün veritabanını ister (ortak tablolar ve aralarındaki bağlar)." },
   {
-    title: "Vergi ve SGK ödemeleri: Ödemeler'deki vergi hatırlatıcıları ve SGK, nakit planında",
-    reason: "Vergi beyanı firmanın tek vergi numarasıyla; şubeye bölünmez (vergiyi muhasebeci yürütür).",
+    title: "Vergi ve SGK: Vergi ekranı, Ödemeler'deki vergi hatırlatıcıları ve SGK, nakit planında",
+    reason: "Vergi beyanı firmanın tek vergi numarasıyla; şubeye bölünmez (Vergi ekranı tahmindir, beyanı muhasebeci yürütür).",
   },
   { title: "Nakit açılış bakiyesi", reason: "Firmanın hesabı ve parasıdır." },
   { title: "Paraşüt eşitlemesi", reason: "Hesap başınadır; ortak hesap “hesap geneli” yazar." },
@@ -419,6 +420,12 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
       "src/server/notify/digest.ts#runReminderDigest; src/server/actions/reminders.ts#previewDigest; src/server/weekly/collect.ts#collectWeekly; src/server/data/commission.ts#loadCommissionDigest",
     kind: "yalniz-firma",
     reason: "Sabah ve haftalık e-postası işletmenin tamamı için kurulur; şubeye bağlı alıcı kendi şubesinin grubunu alır",
+  },
+  {
+    id: "vergi.firma",
+    where: "src/server/data/vergi.ts#loadVergiEkrani",
+    kind: "yalniz-firma",
+    reason: "Vergi şubeye bölünmez (sahibin kararı 27 Kasım 2026): Vergi ekranının KDV'si, kârı, geçici vergisi ve maaş vergileri seçimden bağımsız Tümü'yle (Türk lirası şubeler ve işletme geneli) okunur",
   },
   // Bütünlük ve ortak veri
   { id: "costs.dataMonths", where: "src/server/actions/costs.ts#dataMonths", kind: "butunluk", reason: "Personelin ve sabit giderin silme engeli bütün şubelerin aylarına bakar" },

@@ -205,7 +205,7 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
 
 test("birleşim: kafe TR dışı yalnız Türkiye ekranlarını, perakende TR yalnız kafe ekranlarını kapatır", () => {
   const branches = [...[tuzla, marina].map(profilli), mombasa, izmir];
-  const turkiye = ["/panel/parasut", "/panel/personel", "/panel/hatirlaticilar/nakit", "/panel/komisyonlar"];
+  const turkiye = ["/panel/parasut", "/panel/personel", "/panel/hatirlaticilar/nakit", "/panel/komisyonlar", "/panel/vergi"];
   // Zayi & ikram (KP-49) kafenin ekranı: mağazada fire stok çıkışıyla (hasar, kayıp) yazılır
   const kafe = ["/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/tutarlilik", "/panel/raporlar/kacak", "/panel/urunler/site", "/panel/siparisler", "/panel/karaoke", "/panel/komisyonlar", "/panel/zayi"];
   const kapali = (id: string) => TIPLI_EKRANLAR.filter((e) => !ekranTipteAcik(e.href, kapsamSubeTipi(id, branches))).map((e) => e.href).sort();
@@ -264,6 +264,7 @@ test("kapı: gizli ekranın sayfası tipKapisi'yle, eylemleri ekranAcikOlmali il
     ["src/app/panel/parasut/page.tsx", "/panel/parasut"],
     ["src/app/panel/personel/page.tsx", "/panel/personel"],
     ["src/app/panel/hatirlaticilar/nakit/page.tsx", "/panel/hatirlaticilar/nakit"],
+    ["src/app/panel/vergi/page.tsx", "/panel/vergi"],
   ];
   for (const [file, href] of sayfalar) {
     assert.ok(read(file).includes(`tipKapisi("${href}"`), `${file} kapıyı çağırır`);
