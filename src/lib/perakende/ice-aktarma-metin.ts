@@ -66,6 +66,7 @@ export interface IceAktarmaMetinleri {
   // Onay ve sonuç
   onayBaslik: string;
   onay: (s: OnaySayilari) => string;
+  onayDugme: string;
   vazgec: string;
   kapat: string;
   sonuc: (yeni: string, guncel: string, arsivden: string) => string;
@@ -182,6 +183,7 @@ const TR: IceAktarmaMetinleri = {
   onayBaslik: "İçe aktarma uygulansın mı",
   onay: (s) =>
     `${s.yeni} ürün eklenecek, ${s.guncel} ürün değişecek${s.arsivden === "0" ? "" : `, ${s.arsivden} ürün arşivden dönecek`}, ${s.h} satır atlanacak. ${s.sifir} ürünün fiyatı 0, ${s.sicrama} fiyat yarıdan fazla değişiyor, ${s.barkod} barkod değişiyor. Devam edilsin mi?`,
+  onayDugme: "Uygula",
   vazgec: "Vazgeç",
   kapat: "Kapat",
   sonuc: (yeni, guncel, arsivden) => `${yeni} ürün eklendi, ${guncel} ürün güncellendi, ${arsivden} ürün arşivden döndü`,
@@ -296,6 +298,7 @@ const EN: IceAktarmaMetinleri = {
   onayBaslik: "Apply this import",
   onay: (s) =>
     `This adds ${s.yeni} products, changes ${s.guncel}${s.arsivden === "0" ? "" : `, restores ${s.arsivden}`} and skips ${s.h} rows. ${s.sifir} products cost 0, ${s.sicrama} prices change by more than half, ${s.barkod} barcodes change. Continue?`,
+  onayDugme: "Apply",
   vazgec: "Cancel",
   kapat: "Close",
   sonuc: (yeni, guncel, arsivden) => `${yeni} products added, ${guncel} updated, ${arsivden} restored`,

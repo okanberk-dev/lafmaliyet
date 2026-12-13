@@ -44,6 +44,8 @@ import { genelMetin, Uyari } from "./sayim-bitir";
  */
 
 const XLSX_TURU = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+/** Uzun metinli düğme dar ekranda satıra sığar: metin kırılır, yükseklik en az 44 px (src/components/magaza/urun-listesi.tsx kalıbı) */
+const UZUN = "h-auto max-w-full min-h-11 py-2 text-left whitespace-normal";
 
 /** Ekranın gösterdiği aktarma: taze önizleme ya da `?aktarma=` ile açılan kayıt */
 interface Gorunum {
@@ -302,7 +304,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
       {/* Adım 1: katalog ve dosya */}
       <section className="flex flex-col gap-4 rounded-2xl bg-surface p-4 ring-1 ring-line sm:p-6">
         <div className="flex flex-col gap-1">
-          <Button variant="outline" size="lg" className="self-start" onClick={() => indir("katalog", null)} disabled={!!bekliyor} data-ice-katalog-indir="">
+          <Button variant="outline" size="lg" className={cn(UZUN, "self-start")} onClick={() => indir("katalog", null)} disabled={!!bekliyor} data-ice-katalog-indir="">
             <Download size={18} aria-hidden="true" />
             {m.katalogIndir}
           </Button>
@@ -322,7 +324,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
           <Button
             variant="primary"
             size="lg"
-            className="w-full sm:w-auto sm:self-start"
+            className={cn(UZUN, "w-full justify-center sm:w-auto sm:self-start")}
             onClick={() => input.current?.click()}
             disabled={!!bekliyor}
             aria-busy={bekliyor === "oku"}
@@ -347,7 +349,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
             {hata.metin}
           </Uyari>
           {hata.degisti && gorunum?.durum === "taslak" ? (
-            <Button variant="dark" size="lg" className="self-start" onClick={yenidenOnizle} disabled={!!bekliyor} data-ice-yeniden-onizle="">
+            <Button variant="dark" size="lg" className={cn(UZUN, "self-start")} onClick={yenidenOnizle} disabled={!!bekliyor} data-ice-yeniden-onizle="">
               <RotateCcw size={18} aria-hidden="true" />
               {m.yenidenOnizle}
             </Button>
@@ -445,12 +447,12 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
           {gorunum.raporVar ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               {s.hatali ? (
-                <Button variant="outline" size="lg" onClick={() => indir("hatalar", gorunum.aktarmaId)} disabled={!!bekliyor} data-ice-hatalari-indir="">
+                <Button variant="outline" size="lg" className={UZUN} onClick={() => indir("hatalar", gorunum.aktarmaId)} disabled={!!bekliyor} data-ice-hatalari-indir="">
                   <Download size={18} aria-hidden="true" />
                   {m.hatalariIndir}
                 </Button>
               ) : null}
-              <Button variant="outline" size="lg" onClick={() => indir("rapor", gorunum.aktarmaId)} disabled={!!bekliyor} data-ice-rapor-indir="">
+              <Button variant="outline" size="lg" className={UZUN} onClick={() => indir("rapor", gorunum.aktarmaId)} disabled={!!bekliyor} data-ice-rapor-indir="">
                 <Download size={18} aria-hidden="true" />
                 {m.raporIndir}
               </Button>
@@ -460,18 +462,18 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
           <div className="flex flex-col gap-2 border-t border-line pt-4 sm:flex-row sm:flex-wrap sm:items-center">
             {gorunum.durum === "taslak" ? (
               uygulanacak > 0 ? (
-                <Button variant="primary" size="lg" onClick={() => setOnay(true)} disabled={!!bekliyor} aria-busy={bekliyor === "uygula"} data-ice-uygula="">
+                <Button variant="primary" size="lg" className={UZUN} onClick={() => setOnay(true)} disabled={!!bekliyor} aria-busy={bekliyor === "uygula"} data-ice-uygula="">
                   {bekliyor === "uygula" ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : null}
                   {bekliyor === "uygula" ? m.uygulaniyor : m.uygula(sayi(uygulanacak), sayi(s.hatali))}
                 </Button>
               ) : (
-                <Button variant="primary" size="lg" disabled data-ice-uygula="" data-ice-uygulanacak-yok="">
+                <Button variant="primary" size="lg" className={UZUN} disabled data-ice-uygula="" data-ice-uygulanacak-yok="">
                   {m.uygulanacakYok}
                 </Button>
               )
             ) : null}
             {gorunum.durum === "uygulandi" && gorunum.geriAlinabilir ? (
-              <Button variant="danger" size="lg" onClick={() => geriAlOnizle(gorunum.aktarmaId)} disabled={!!bekliyor} aria-busy={bekliyor === "geri"} data-ice-geri-al="">
+              <Button variant="danger" size="lg" className={UZUN} onClick={() => geriAlOnizle(gorunum.aktarmaId)} disabled={!!bekliyor} aria-busy={bekliyor === "geri"} data-ice-geri-al="">
                 {bekliyor === "geri" ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <RotateCcw size={18} aria-hidden="true" />}
                 {bekliyor === "geri" ? m.geriAliniyor : m.geriAl}
               </Button>
@@ -509,7 +511,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
                 {m.vazgec}
               </Button>
               <Button variant="primary" size="lg" onClick={uygula} disabled={!!bekliyor} data-ice-onay="">
-                {m.uygula(sayi(uygulanacak), sayi(s.hatali))}
+                {m.onayDugme}
               </Button>
             </>
           }
