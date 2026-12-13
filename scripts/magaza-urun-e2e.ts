@@ -826,8 +826,12 @@ async function main() {
     );
     denetle(/catalogue changed after the preview/i.test(await metinOf(tel.sayfa, "[data-ice-hata]")), `hata metni ("${(await metinOf(tel.sayfa, "[data-ice-hata]")).slice(0, 90)}")`);
     await tel.sayfa.click("[data-ice-yeniden-onizle]");
-    await bekle(async () => !(await varMi(tel.sayfa, "[data-ice-hata]")) && (await sayacOf(tel.sayfa, "guncel")) === 10, 30_000, "yeniden önizleme gelmedi");
-    denetle(await varMi(tel.sayfa, "[data-ice-uygula]:not([disabled])"), "Preview again sonrası önizleme yenilendi, Apply açık");
+    // Yeniden önizleme bitene kadar düğmeler kapalı (bekliyor); bitince hata yok, Apply açık
+    await bekle(async () => !(await varMi(tel.sayfa, "[data-ice-hata]")) && (await varMi(tel.sayfa, "[data-ice-uygula]:not([disabled])")), 30_000, "yeniden önizleme gelmedi").catch(() => {});
+    denetle(
+      !(await varMi(tel.sayfa, "[data-ice-hata]")) && (await varMi(tel.sayfa, "[data-ice-uygula]:not([disabled])")) && (await sayacOf(tel.sayfa, "guncel")) === 10,
+      "Preview again sonrası önizleme yenilendi, Apply açık",
+    );
     await tel.baglam.close();
 
     // BOM'lu ";" ayıraçlı CSV (768 px)
