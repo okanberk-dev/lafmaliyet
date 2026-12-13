@@ -13,7 +13,8 @@
 
 import { z } from "zod";
 
-import { ALL_BRANCHES, selectedChannel, sortBranches, type BranchRow } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, selectedChannel, sortBranches, tillBranches, toplamaSubeleri, type BranchRow } from "@/lib/branches";
+import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import { businessDate } from "@/lib/cash-report";
 import { dateTimeTR } from "@/lib/format";
 import { pavoView } from "@/lib/asilpos/bank-pos";
@@ -141,6 +142,12 @@ export interface StockRead {
 export interface ReadToolDeps {
   /** Seçili şube ve şubeler */
   branches(): Promise<{ scope: string; rows: BranchRow[] }>;
+  /**
+   * Seçili kapsamda çıktı kapalı mı (P6; src/lib/cikti-para.ts yabanciKapsamKapali): para birimi Türk lirası olmayan şube
+   * seçiliyken tutar taşıyan çıktının metni, yoksa null. Şube parametresi olmayan araçlar (Bugün, bekleyen işler) sorar;
+   * "Tümü"de kütük okunmaz
+   */
+  kapali(cikti: CiktiAdi): Promise<{ kapsam: string; metin: string } | null>;
   /** Kasa başına AsilPOS'a geçiş günü (çok şube; kasası AsilPOS olmayan şube yok) */
   switchDays(): Promise<SwitchDays>;
   dayEnd(date: string, branchId: string): Promise<{ end: DayEndRead | null; ikram: DayIkramRead | null }>;
@@ -167,30 +174,59 @@ const zSube = z.string().trim().min(2).max(40).optional().describe("Şube adı (
 const WEEKDAY = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"] as const;
 const weekdayOf = (d: string) => WEEKDAY[new Date(`${d}T12:00:00Z`).getUTCDay()];
 
-/** Panelin fiziksel şubeleri (kasası ve vardiyası olan), sıralı */
-// para-kapsamı: P6 (asistan): şube listeleri toplamaSubeleri'ne geçecek
-const physical = (rows: readonly BranchRow[]) => sortBranches(rows.filter((b) => b.active && b.kind === "fiziksel"));
+/**
+ * Panelin fiziksel şubeleri (kasası ve vardiyası olan), sıralı. Para okuyan aracın "Tümü"sü ana para birimindeki kasalardır
+ * (`tumu: "toplama"`; P4, P6: toplamaSubeleri); para dışı araç (vardiya) "Tümü"de bütün şubeleri okur (`"hepsi"`). Adla
+ * sorulan şube her zaman bütün fiziksel şubelerde aranır: yabancı para birimli şubeyi soran para aracı "bulunamadı"
+ * değil, kapalı metni alır (`paraKapisi`)
+ */
+// para-kapsamı: adla arama ve para dışı araçların "Tümü"sü bütün fiziksel şubelerle (P4 kararı: vardiya Tümü'de Kenya'yı da gösterir)
+const physical = (rows: readonly BranchRow[]) => tillBranches(rows);
+
+/** "Tümü"de okunan şubeler: para araçlarında ana para birimindeki kasalar, para dışı araçlarda bütün fiziksel şubeler */
+export type TumuSubeleri = "toplama" | "hepsi";
+const tumuListesi = (rows: readonly BranchRow[], tumu: TumuSubeleri) => (tumu === "toplama" ? toplamaSubeleri(rows) : physical(rows));
+
+/**
+ * Para birimi Türk lirası olmayan şubenin kapsamında (adla sorulan ya da seçili; P6) tutar taşıyan araç çalışmaz: yanıt
+ * `{ kapsam, kapali }` (tek metin, hiçbir tutar; model kullanıcıya aktarır). Kapı aracın kaydına bakar
+ * (src/lib/cikti-para.ts); "Tümü"de ve Türk lirası şubesinde null
+ */
+export function paraKapisi(cikti: CiktiAdi, raw: string | undefined, scope: string, rows: readonly BranchRow[]): { kapsam: string; kapali: string } | null {
+  const hedef = raw ? findPhysical(raw, rows) : rows.find((b) => b.id === scope);
+  if (!hedef) return null;
+  const metin = yabanciKapsamKapali(cikti, hedef.id, rows);
+  return metin ? kapaliYanit(hedef.name, metin) : null;
+}
+
+/** Adla ya da kimlikle fiziksel şube (birebir, sonra başıyla) */
+function findPhysical(raw: string, rows: readonly BranchRow[]): BranchRow | undefined {
+  const list = physical(rows);
+  const q = foldName(raw);
+  return list.find((b) => b.id === raw || foldName(b.name) === q) ?? list.find((b) => foldName(b.name).startsWith(q));
+}
 
 /** Online kanal seçiliyken şube adı verilmeyen okuma (şube ayrımı, 27 Kasım 2026): kanalın kasası ve vardiyası yok */
 export const CHANNEL_READ_ERROR = (name: string, list: readonly BranchRow[]) =>
   `Panelde ${name} (online kanal) seçili: kanalın kasası ve vardiyası yok. Şubenin adını verin (${list.map((b) => b.name).join(", ")}) ya da panelde Tümü'nü seçin.`;
 
 /**
- * Okunacak şubeler: verilen ad ya da kimlik (tek), yoksa seçili fiziksel şube, "Tümü"de bütün fiziksel şubeler. Online
- * kanal seçiliyken ad verilmezse ToolInputError (şube ayrımı, 27 Kasım 2026: önceden kanal seçiliyken bütün şubeler
- * okunuyordu). Bilinmeyen ad ToolInputError (şubelerin adlarıyla).
+ * Okunacak şubeler: verilen ad ya da kimlik (tek), yoksa seçili fiziksel şube, "Tümü"de `tumu`nun listesi (para aracında
+ * ana para birimindeki kasalar, para dışı araçta bütün fiziksel şubeler). Online kanal seçiliyken ad verilmezse
+ * ToolInputError (şube ayrımı, 27 Kasım 2026: önceden kanal seçiliyken bütün şubeler okunuyordu). Bilinmeyen ad
+ * ToolInputError (şubelerin adlarıyla). Para aracı bunu `paraKapisi`'ndan sonra çağırır
  */
-export function readBranches(raw: string | undefined, scope: string, rows: readonly BranchRow[]): BranchRow[] {
-  const list = physical(rows);
+export function readBranches(raw: string | undefined, scope: string, rows: readonly BranchRow[], tumu: TumuSubeleri): BranchRow[] {
+  const all = physical(rows);
+  const list = tumuListesi(rows, tumu);
   if (raw) {
-    const q = foldName(raw);
-    const hit = list.find((b) => b.id === raw || foldName(b.name) === q) ?? list.find((b) => foldName(b.name).startsWith(q));
-    if (!hit) throw new ToolInputError(`Şube bulunamadı: “${cleanName(raw, 40)}”. Şubeler: ${list.map((b) => b.name).join(", ")}.`);
+    const hit = findPhysical(raw, rows);
+    if (!hit) throw new ToolInputError(`Şube bulunamadı: “${cleanName(raw, 40)}”. Şubeler: ${all.map((b) => b.name).join(", ")}.`);
     return [hit];
   }
   const channel = selectedChannel(scope, rows);
   if (channel) throw new ToolInputError(CHANNEL_READ_ERROR(channel.name, list));
-  const chosen = scope !== ALL_BRANCHES ? list.find((b) => b.id === scope) : undefined;
+  const chosen = scope !== ALL_BRANCHES ? all.find((b) => b.id === scope) : undefined;
   return chosen ? [chosen] : list;
 }
 
@@ -303,7 +339,9 @@ export function gunSonu(deps: ReadToolDeps): AssistantTool<typeof gunSonuInput> 
       const to = args.bitis ?? from;
       checkRange(from, to, { maxDays: DAY_END_MAX_DAYS, today });
       const [{ scope, rows }, switchDays] = await Promise.all([deps.branches(), deps.switchDays()]);
-      const branches = readBranches(args.sube, scope, rows);
+      const kapali = paraKapisi("arac:gun_sonu", args.sube, scope, rows);
+      if (kapali) return kapali;
+      const branches = readBranches(args.sube, scope, rows, "toplama");
       const days: string[] = [];
       for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
       const out: Record<string, unknown>[] = [];
@@ -379,8 +417,10 @@ export function gunlukSatislar(deps: ReadToolDeps): AssistantTool<typeof gunlukS
       checkRange(from, to, { maxDays: DAILY_SALES_MAX_DAYS, today });
       if (to >= today) throw new ToolInputError("Bugünün satışları gün sonu gelince okunur; bitiş en geç dün olabilir.");
       const [{ scope, rows }, switchDays] = await Promise.all([deps.branches(), deps.switchDays()]);
+      const kapali = paraKapisi("arac:gunluk_satislar", args.sube, scope, rows);
+      if (kapali) return kapali;
       const uyarilar: string[] = [];
-      const lafBranches = readBranches(args.sube, scope, rows).filter((b) => switchDayFor(switchDays, b.id) !== null);
+      const lafBranches = readBranches(args.sube, scope, rows, "toplama").filter((b) => switchDayFor(switchDays, b.id) !== null);
       if (!lafBranches.length) {
         return {
           donem: `${from} – ${to}`,
@@ -469,13 +509,16 @@ export function asilposDurumu(deps: ReadToolDeps): AssistantTool<typeof asilposD
       // Seçili şubenin kasası AsilPOS değilse (ModPOS'taki şube, online kanal) başka şubenin AsilPOS'u okunmaz (şube
       // ayrımı, 27 Kasım 2026: önceden Tuzla seçiliyken Marina'nın AsilPOS'u anlatılıyordu)
       const { scope, rows } = await deps.branches();
+      const kapali = paraKapisi("arac:asilpos_durumu", undefined, scope, rows);
+      if (kapali) return kapali;
       const chosen = scope !== ALL_BRANCHES ? rows.find((b) => b.id === scope) : undefined;
       if (chosen && chosen.posSource !== "asilpos") {
         return { sube: chosen.name, durum: "AsilPOS yok", ozet: `Bu şubede AsilPOS yok: ${chosen.name} ${chosen.kind === "online" ? "bir online kanal, kasası yok" : "eski kasa kullanıyor"}.` };
       }
       const card = await deps.asilposCard();
       const s = asilposCardSummary(card);
-      const read = chosen ?? sortBranches(rows.filter((b) => b.active && b.posSource === "asilpos"))[0];
+      // "Tümü"nün AsilPOS'u ana para birimindeki kasanınki (P6): yabancı para birimli şubenin adı Türk lirası kartına yazılmaz
+      const read = chosen ?? sortBranches(rows.filter((b) => b.active && b.posSource === "asilpos" && anaParaSubesi(b)))[0];
       const unverified = card.state.unverified && isUnverifiedAfterOk(card.state) ? unverifiedText(card.state.unverified) : null;
       return {
         ...(read ? { sube: read.name } : {}),
@@ -581,7 +624,8 @@ export function vardiya(deps: ReadToolDeps): AssistantTool<typeof vardiyaInput> 
       requireAdmin(ctx);
       const day = args.gun ?? businessDate(ctx.now);
       const { scope, rows } = await deps.branches();
-      const branches = readBranches(args.sube, scope, rows);
+      // Para dışı (P4 kararı): "Tümü"de bütün fiziksel şubelerin vardiyası, yabancı para birimli şube dahil
+      const branches = readBranches(args.sube, scope, rows, "hepsi");
       if (args.hafta) {
         const monday = weekStart(day);
         const weeks = await Promise.all(branches.map((b) => deps.shiftWeek({ id: b.id, name: b.name }, monday)));
@@ -633,6 +677,8 @@ export function bugunOzeti(deps: ReadToolDeps): AssistantTool<typeof bugunOzetiI
     inputSchema: bugunOzetiInput,
     run: async (_args, ctx) => {
       requireAdmin(ctx);
+      const kapali = await deps.kapali("arac:bugun_ozeti");
+      if (kapali) return kapaliYanit(kapali.kapsam, kapali.metin);
       const t = await deps.today();
       return {
         baslik: clip(t.headline, 160),
@@ -675,6 +721,8 @@ export function bekleyenIsler(deps: ReadToolDeps): AssistantTool<typeof bekleyen
     inputSchema: bekleyenIslerInput,
     run: async (args, ctx) => {
       requireAdmin(ctx);
+      const kapali = await deps.kapali("arac:bekleyen_isler");
+      if (kapali) return kapaliYanit(kapali.kapsam, kapali.metin);
       const p = await deps.pending();
       const rows = p.notifications.slice(0, args.limit);
       const groups = new Map<string, Record<string, unknown>[]>();
@@ -745,8 +793,11 @@ export function stokTahmini(deps: ReadToolDeps): AssistantTool<typeof stokTahmin
       requireAdmin(ctx);
       const { scope, rows } = await deps.branches();
       const uyarilar: string[] = [];
-      // Şube: `sube`, yoksa seçili şube; "Tümü" ya da kanal seçiliyken birden çok kasa varsa şube belirtilir (tahmin şube başınadır)
-      const tills = readBranches(args.sube, scope, rows);
+      // Şube: `sube`, yoksa seçili şube; "Tümü" ya da kanal seçiliyken birden çok kasa varsa şube belirtilir (tahmin şube
+      // başınadır). "Tümü"nün sorusu ana para birimindeki kasalarla (Tahmini stok ekranının sorusu gibi: stock-estimate.ts)
+      const kapali = paraKapisi("arac:stok_tahmini", args.sube, scope, rows);
+      if (kapali) return kapali;
+      const tills = readBranches(args.sube, scope, rows, "toplama");
       if (tills.length !== 1) {
         return { tahmin: null, not: `Tahmini stok şube başına hesaplanır: sube parametresiyle ${tills.map((b) => b.name).join(" ya da ")} şubesini belirtin.` };
       }

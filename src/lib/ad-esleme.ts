@@ -1,0 +1,28 @@
+import type { BranchRow } from "./branches";
+import { anaParaSubesi } from "./branches";
+
+/**
+ * Ad eşlemesinin şube ayrımı (P7; AsilPOS deposunun docs/09-KENYA-PERAKENDE.md §5.1; docs/SUBE.md › Ad eşlemesi ve
+ * yabancı şube). Panelin ürünleri (`products`) Türkiye'nin menüsüdür: Türk lirası fiyatı, Türkiye reçetesi ve maliyeti.
+ * POS adı hafızası (`pos_mappings`) tektir ve şubesizdir. Para birimi ana para birimi olmayan şubenin (Kenya, KES) satış
+ * satırı hiçbir yoldan bu ürünlere bağlanmaz: ne ad hafızasıyla (gün alımı, "adı hatırla"nın yeniden bağlaması, öneriler,
+ * Kasada var, ikram ve stok defterinin okuma anı bağı), ne satış kalemi ya da sitenin kalemiyle (kalemler de Türkiye
+ * ürünlerine çıkar; KP-20b bu kafe adımlarını perakende şubede atlar), ne elle (sunucu eylemi reddeder). Satır perakende
+ * kataloğu gelene dek (KP-20b) ürünsüz kalır; kasanın kendi hizmet işareti (karaoke gibi) ürün bağı değildir, korunur.
+ *
+ * Türk lirası şubesinin (Tuzla, Marina; para birimi boş olan da) davranışı aynıdır. Yabancı para birimli şube yokken hiçbir
+ * sorguya koşul eklenmez (src/server/asilpos/ad-esleme.ts yabanciHaric).
+ */
+
+/** Şubenin satış satırı panelin (Türkiye) ürünlerine bağlanabilir mi: para birimi ana para birimi (boşsa da) ise evet */
+export function urunBaglanir(sube: { currency?: string | null } | null | undefined): boolean {
+  return !sube || anaParaSubesi({ currency: sube.currency ?? undefined });
+}
+
+/**
+ * Yabancı para birimli şubenin satırını elle bağlayan eylemin ret metni (ekranı P3'te kapalı; bu sunucu kapısı):
+ * "Nairobi başka para birimiyle (KES) çalışıyor; satışları paneldeki ürünlere bağlanmaz, perakende kataloğu gelene dek ürünsüz kalır."
+ */
+export function yabanciSatirMetni(sube: Pick<BranchRow, "name"> & { currency?: string | null }): string {
+  return `${sube.name} başka para birimiyle (${sube.currency ?? "bilinmeyen"}) çalışıyor; satışları paneldeki ürünlere bağlanmaz, perakende kataloğu gelene dek ürünsüz kalır.`;
+}

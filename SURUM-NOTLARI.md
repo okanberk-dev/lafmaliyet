@@ -4,25 +4,33 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.75.0 (13 Aralık 2026)
+## 0.75.0 (14 Aralık 2026)
 
 - Mağazanın ürünleri Excel ya da CSV dosyasıyla toplu eklenip güncellenebilir: Ürünler ekranındaki İçe aktar'dan bugünkü katalog Excel olarak indirilir, düzenlenip geri yüklenir. Yüklemeden önce hangi ürünün ekleneceği, neyin değişeceği ve hangi satırın neden uygulanamayacağı gösterilir; hatalı satırlar ayrı bir dosya olarak indirilip düzeltilebilir. Aynı dosya yeniden yüklenirse yalnız değişenler yazılır, boş hücre değeri değiştirmez. Son içe aktarma 7 gün içinde geri alınabilir. Alış maliyetini yalnız yönetici içe aktarır. Tuzla ve Marina'da hiçbir şey değişmedi.
 
-## 0.74.0 (12 Aralık 2026)
+## 0.74.0 (14 Aralık 2026)
 
 - Mağazanın ürünleri Ürünler ekranından yönetilir: ad, SKU ya da barkodla aranır (okuyucuyla da), durum ve kategoriye göre süzülür, yeni ürün eklenir, düzenlenir ve onayla arşive kaldırılır; ürünün çeşitleri ve değişiklik geçmişi görünür. Barkodun son hanesi tutmazsa uyarı çıkar, kayıt yine yapılır. Alış maliyetini yalnız yönetici görür. Birden çok ürünün ya da bir kategorinin fiyatı, indirimi, vergi kodu ve sınıflandırma kodu topluca değiştirilir: önce neyin değişeceği gösterilir, sonra tek seferde uygulanır; o arada başkasının değiştirdiği ürün atlanır. Ürün bul ekranında personel barkodu okutup fiyatı, çeşitleri ve kasanın bildirdiği son stoğu görür; maliyet görünmez, düzenleme yapılamaz, kör sayım sürerken stok sayısı yalnız yetkiliye görünür. Telefonda alt menüde personele Sayım ve Ürün bul var. Tuzla ve Marina'da hiçbir şey değişmedi.
 
-## 0.73.0 (12 Aralık 2026)
+## 0.73.0 (14 Aralık 2026)
 
 - Mağazada gelen ürün ve stok çıkışı telefonla ya da el terminaliyle okutularak kaydedilir. Mal kabulde kaynak (ithalat, tedarikçi ya da düzeltme), belge numarası ve tedarikçi yazılır; aynı belge numarasıyla açılmış başka bir mal kabul varsa uyarılır. Katalogda olmayan barkod ya da arşivdeki ürün okutulunca Tamamla neden durduğunu söyler. Stok çıkışında neden seçilir (kayıp ve diğer için not zorunlu); çıkışı personel açıp okutur, yetkili tamamlar ("Onay bekliyor"). Tamamlanan mal kabul ve çıkış kasaya gider; kasa uygulamadan önce yetkili geri çekebilir, iptal de edilebilir. Mağazanın menüsünde Stok grubunda Sayım, Mal kabul ve Stok çıkışı var; Zayi mağazada kapalı. Tuzla ve Marina'da hiçbir şey değişmedi.
 
-## 0.72.0 (12 Aralık 2026)
+## 0.72.0 (14 Aralık 2026)
 
 - Mağaza sayımı bitirilir, fark listesi incelenir ve yetkili onayıyla kasaya gönderilir. Bitir'e basınca okutan telefonlar kişi ve cihaz adıyla görünür; hâlâ okutan ya da telefonunda gönderilmemiş okutma kalan biri varsa uyarılır (engellenmez). Sayan kişi bitirince "Sayım bitti, yetkili onaylayacak" görür, sayıları görmez. Müdür farkı süzerek ve arayarak inceler (fark olan, sayılmayan, iki kez sayılmış olabilir, bilinmeyen barkod, kasada yok), sayılmayan ürünler için Değiştirme ya da Sıfırla'yı seçmeden onaylayamaz. Onaylı sayım kasa uygulamadan önce geri çekilebilir; sayım iptal edilebilir ya da yeniden açılabilir. Tuzla ve Marina'da hiçbir şey değişmedi.
 
-## 0.71.0 (12 Aralık 2026)
+## 0.71.0 (14 Aralık 2026)
 
 - Mağaza şubesinde stok sayımı telefonla barkod okutarak yapılır: Stok › Sayım'dan tam ya da bölüm sayımı açılır, okutulan ürün hemen listede görünür, yanlış okutma geri alınır ya da adedi elle düzeltilir. İnternet kesilse de okutmalar telefonda bekler ve bağlantı gelince gönderilir, hiçbiri kaybolmaz. Sayan kişi beklenen miktarı görmez. Tuzla ve Marina'da hiçbir şey değişmedi.
+
+## 0.70.3 (14 Aralık 2026)
+
+- Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde o şubenin kasa satışları Türkiye'nin ürünlerine, reçetelerine ve maliyetine bağlanmayacak: kasada aynı adla satılan bir ürün (ör. "Espresso") Tuzla'nın ürünü sayılmayacak, stoktan bir şey düşmeyecek, o şubenin satırını elle bir ürüne bağlamak istendiğinde neden yapılamadığı yazacak. Tuzla, Marina ve "Tümü"de hiçbir şey değişmedi.
+
+## 0.70.2 (14 Aralık 2026)
+
+- Bugün görünen bir değişiklik yok. Kenya şubesi açılabildiğinde sabah ve haftalık özet, asistan, Claude bağlantısı, dışa aktarım ve muhasebe paketi farklı para birimlerini toplamayacak; "Tümü" yalnız Türk lirasıyla çalışan şubeleri gösterecek. O şubenin özetleri ve dosyaları kendi para biriminde verilene dek kapalı olacak: asistan ve Claude "bu şube başka para birimiyle çalışıyor" diyecek, hiçbir tutar yazmayacak. O şubeye bağlı bildirim adresine sabah özeti gitmeyecek, ama adres sessizce düşmeyecek: Son gönderimler'de ve adresin satırında nedeniyle görünecek. Tuzla, Marina ve "Tümü"de hiçbir şey değişmedi.
 
 ## 0.70.1 (11 Aralık 2026)
 

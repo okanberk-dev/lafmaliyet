@@ -20,6 +20,7 @@ import { currentBranchScope } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { lockMenu } from "@/server/site-menu/sync";
 
+import { yabanciHaric, yabanciSatirReddi, yabanciSubeler } from "./ad-esleme";
 import { readMenuDurumu } from "./menu";
 import { readYerelUrunler } from "./yerel-urunler-kayit";
 import { writePosMapping } from "./pos-mapping";
@@ -29,7 +30,9 @@ import { rematchPosSalesByName } from "./rematch";
  * "Kasada var, panelde yok" (HER-ÜRÜN panel payı; saf kurallar src/lib/asilpos/yerel-urunler.ts; kasa K7). Kasanın gün
  * sonuyla gelen yerel ürün listesi şubenin satırına saklanır; Ürünler › "Kasada var, panelde yok" onu panelin ürünleri ve
  * POS adı hafızasıyla karşılaştırır. "Panele al" ürünü panelde açar ve kasanın satır adlarını ona bağlar (o adla gelmiş
- * ürünsüz satırlar da bağlanır); "Bağla" panelde aynı adla var olan ürüne bağlar. **Kasaya hiçbir şey yazılmaz.**
+ * ürünsüz satırlar da bağlanır); "Bağla" panelde aynı adla var olan ürüne bağlar. **Kasaya hiçbir şey yazılmaz.** Para
+ * birimi ana para birimi olmayan şubenin kasa ürünü panele alınmaz ve bağlanmaz; o şubenin satırları da bağlanmaz (P7;
+ * src/lib/ad-esleme.ts).
  */
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -91,7 +94,7 @@ async function bindPosName(tx: Tx, posName: string, productId: number, storedNam
   const open = await tx
     .select({ posName: d.posName, branchId: d.branchId })
     .from(d)
-    .where(and(isNull(d.productId), eq(d.isService, false), ne(d.branchId, branchId)));
+    .where(and(isNull(d.productId), eq(d.isService, false), ne(d.branchId, branchId), yabanciHaric(d.branchId, await yabanciSubeler(tx))));
   const diger = open.filter((r) => posMatchKey(r.posName) === key).length;
   const lines = await rematchPosSalesByName(tx, posName, { productId, isService: false });
   return { lines, diger: Math.min(diger, lines) };
@@ -133,6 +136,7 @@ export interface PaneleAlResult {
  * tektir: aynı adla gelmiş öbür şubenin ürünsüz satırları da bağlanır (sonuçta `digerSube`).
  */
 export async function paneleAl(user: { name: string; id?: number }, input: PaneleAlInput, db: DB = getDb()): Promise<PaneleAlResult> {
+  yabanciSatirReddi(await yabanciSubeler(db), [input.branchId]);
   const urun = await kasaUrunu(db, input.branchId, input.kasaId);
   if (urun.twin)
     throw new UserError(
@@ -197,6 +201,7 @@ export async function paneleAl(user: { name: string; id?: number }, input: Panel
 
 /** "Bağla": kasanın bağsız satır adları panelde aynı adla var olan ürünlere (baglaHedefleri); dönen: bağlanan ad ve satır sayısı */
 export async function yereliBagla(input: { branchId: string; kasaId: string }, db: DB = getDb()): Promise<{ names: { posName: string; product: string }[]; lines: number; digerSube: number }> {
+  yabanciSatirReddi(await yabanciSubeler(db), [input.branchId]);
   const urun = await kasaUrunu(db, input.branchId, input.kasaId);
   const mappingRows = await db.select().from(s.posMappings);
   const index = createPosMappingIndex(mappingRows);

@@ -391,3 +391,35 @@ test("satır sınırları: yöneticide en çok 60 malzeme ve 20 azalan, fazlası
   const over = await call(stockTools(deps(accessOf("admin", "tuzla"))), "stok_hareketleri", { limit: 41 });
   assert.equal(over.isError, true);
 });
+
+test("para birimi (P6): başka para birimli şubede yöneticinin görünümü (değer, tutar) kapalı; müdür ve personelin tutarsız görünümü açık", async () => {
+  const ke = { ...BRANCHES[0], id: "nairobi", name: "Nairobi", sortOrder: 9, country: "KE", currency: "KES" } as BranchRow;
+  LEDGER.nairobi = [{ name: "Maziwa", qty: 1, threshold: 4, value: 777.77 }];
+  try {
+    const erisim = (role: Role): StockAccess => ({ ...accessOf(role, "nairobi"), branches: [...BRANCHES, ke] });
+    // Yönetici: iki araç da kapalı metin, defter ve liste okunmaz
+    const calls: Calls = { ledger: [], entries: [] };
+    const tools = stockTools(deps(erisim("admin"), calls));
+    for (const [ad, ne] of [
+      ["stok_durumu", "stok durumu"],
+      ["stok_hareketleri", "stok hareketleri"],
+    ] as const) {
+      const r = await call(tools, ad);
+      assert.deepEqual(r.json, { kapsam: "Nairobi", kapali: `Nairobi başka para birimiyle (KES) çalışıyor; ${ne} henüz bu para biriminde verilmiyor.` });
+    }
+    assert.deepEqual(calls, { ledger: [], entries: [] });
+    // Müdür ve personel (Nairobi'ye kilitli): ad ve durum, tutarsız liste; hiçbir tutar yok
+    for (const role of ["manager", "staff"] as const) {
+      const t = stockTools(deps(erisim(role)));
+      const durum = await call(t, "stok_durumu");
+      assert.equal(durum.json?.kapali, undefined, role);
+      assert.deepEqual(durum.json?.azalanlar, [{ malzeme: "Maziwa", durum: "Azaldı" }], role);
+      for (const k of keysOf(durum.json)) assert.ok(STAFF_KEYS.has(k), `${role}: ${k}`);
+      const hareket = await call(t, "stok_hareketleri");
+      assert.equal(hareket.json?.kapali, undefined, role);
+      assert.doesNotMatch(hareket.raw, /1234|tutarKdvHaric|₺|\bTL\b/, role);
+    }
+  } finally {
+    delete LEDGER.nairobi;
+  }
+});
