@@ -11,8 +11,7 @@ import { KEEP_DAYS } from "@/lib/photo-rules";
 import { addDays, longDateTR } from "@/lib/reminders";
 import { logActivity } from "@/server/actions/log";
 import type { CurrentUser } from "@/server/auth/dal";
-import { currentBranchScope, staffBranchLock, withBranchScope } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { currentBranchScope, gorunmeyenSubeRet, gorunurSubeler, type GorunurSubeler, withBranchScope } from "@/server/branch-scope";
 import * as store from "@/server/checklists/store";
 import { closedMarksOn } from "@/server/closed-days";
 import { cashReportsBetween, firstCashReportDate } from "@/server/data/cash-reports";
@@ -37,34 +36,39 @@ function ctxOf(now: Date): store.DayCtx {
 /**
  * Listeleme için gün kuralları ve isteğin şube seçimi (docs/KONTROL-LISTELERI.md › Şubeler): tek şube seçiliyken o
  * şubenin ve bütün şubelerin listeleri, kayıtların yalnız o şubedeki görünür; "Tümü"de bütün şubelerin listesi her fiziksel
- * şubenin satırı (şube ayrımı). Şubesi olan personel kendi şubesinde kilitlidir (src/server/branch-scope.ts).
+ * şubenin satırı (şube ayrımı). Şubesi olan personel kendi şubesinde kilitlidir (src/server/branch-scope.ts). Kilitsiz
+ * personel (şubesiz ya da kafe şubesi pasif) mağaza ve yurt dışı şubesinin satırını ve listesini "Tümü"de de görmez
+ * (KP-56 kural b; `gorunurSubeler`)
  */
 async function listCtxOf(now: Date): Promise<store.DayCtx> {
-  const [branch, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-  return { ...ctxOf(now), branch, physical: tillBranches(branches).map((b) => ({ id: b.id, name: b.name })) };
+  const [branch, g] = await Promise.all([currentBranchScope(), gorunurSubeler()]);
+  return { ...ctxOf(now), branch, physical: tillBranches(g.subeler).map((b) => ({ id: b.id, name: b.name })), gizli: g.gizli };
 }
 
 /**
  * Bütün şubelerin listesinde kaydın şubesi (şube ayrımı, 27 Kasım 2026; docs/KONTROL-LISTELERI.md › Şubeler): formun
  * gönderdiği şube (`raw`, doldurma ekranının şubesi) `formBranch(…, "checklist")` kuralıyla: etkin fiziksel şube, şubesine
- * kilitli personelde kendi şubesi; göndermeyen eski sekme seçili fiziksel şubeye yazar, "Tümü"de birden çok şube açıkken
- * reddedilir (sessizce Tuzla'ya inmez). Şubeli listede kullanılmaz: kaydı listenin şubesinde
+ * kilitli personelde kendi şubesi, kilitsiz personelde görebildiği şube (mağaza ve yurt dışı şubesi değil: KP-56 kural b);
+ * göndermeyen eski sekme seçili fiziksel şubeye yazar, "Tümü"de birden çok şube açıkken reddedilir (sessizce Tuzla'ya
+ * inmez). Şubeli listede kullanılmaz: kaydı listenin şubesinde
  */
-async function runBranchPick(raw: string | null | undefined): Promise<{ id: string } | { error: string }> {
-  const [scope, known, lock] = await Promise.all([currentBranchScope(), listBranches(), staffBranchLock()]);
-  const picked = pickFormBranch({ raw, kind: "checklist", scope, known, lock, requireExplicit: true });
+async function runBranchPick(raw: string | null | undefined, g: GorunurSubeler): Promise<{ id: string } | { error: string }> {
+  const gizli = gorunmeyenSubeRet(g, raw, "yazim");
+  if (gizli) return { error: gizli };
+  const picked = pickFormBranch({ raw, kind: "checklist", scope: await currentBranchScope(), known: g.subeler, lock: g.kilit, requireExplicit: true });
   return "error" in picked ? picked : { id: picked.id! };
 }
 
 /**
  * Doldurma ekranının şubesi (bütün şubelerin listesi): şubesine kilitli personelde kendi şubesi; seçili fiziksel şube;
  * "Tümü"de adresin `?sube=`'si (Bugün'ün ve zilin şube satırı; seçici onu çereze de benimsetir), yoksa tek fiziksel şube
- * açıksa o. Birden çok şube açıkken null: ekran şubeyi sorar
+ * açıksa o. Birden çok şube açıkken null: ekran şubeyi sorar. Kilitsiz personelde yalnız görebildiği şubeler (mağaza ve
+ * yurt dışı şubesinin `?sube=`'si yok sayılır; KP-56 kural b)
  */
 export async function checklistRunBranch(raw: string | null | undefined): Promise<string | null> {
-  const [scope, known, lock] = await Promise.all([currentBranchScope(), listBranches(), staffBranchLock()]);
-  if (lock) return lock;
-  const physical = tillBranches(known);
+  const [scope, g] = await Promise.all([currentBranchScope(), gorunurSubeler()]);
+  if (g.kilit) return g.kilit;
+  const physical = tillBranches(g.subeler);
   if (physical.some((b) => b.id === scope)) return scope;
   if (raw && physical.some((b) => b.id === raw)) return raw;
   return physical.length === 1 ? physical[0].id : null;
@@ -110,13 +114,14 @@ export async function firstChecklistDay() {
 
 /**
  * Yanıtı yazar (eylem ve fotoğraf yolu); fotoğraf aynı işlemde 60 gün saklanmak üzere bağlanır. Şubesine kilitli
- * personel yalnız kendi şubesinin ve bütün şubelerin listelerine yazar (docs/KONTROL-LISTELERI.md › Şubeler): listeleme
- * süzer, adresle açılan başka şubenin listesini de burası reddeder.
+ * personel yalnız kendi şubesinin ve bütün şubelerin listelerine yazar (docs/KONTROL-LISTELERI.md › Şubeler), kilitsiz
+ * personel mağaza ve yurt dışı şubesine yazmaz (KP-56 kural b): listeleme süzer, adresle açılan başka şubenin listesini de
+ * burası reddeder.
  */
 export async function writeChecklistAnswer(me: CurrentUser, input: store.AnswerInput & { branch?: string | null }, now: Date) {
-  const lock = await staffBranchLock();
+  const g = await gorunurSubeler();
   const { branch, ...answer } = input;
-  return store.writeAnswer(getDb(), { ...adminActor(me), lock, runBranch: await runBranchPick(branch) }, answer as store.AnswerInput, now, {
+  return store.writeAnswer(getDb(), { ...adminActor(me), lock: g.kilit, gizli: g.gizli, runBranch: await runBranchPick(branch, g) }, answer as store.AnswerInput, now, {
     photos: photoStorage().available,
     linkPhoto: (id, until, tx) => keepPhoto(id, until, tx),
   });
@@ -124,9 +129,9 @@ export async function writeChecklistAnswer(me: CurrentUser, input: store.AnswerI
 
 /** Fotoğraf yüklemeden önce hedef madde fotoğraf alır mı (almazsa ChecklistError); şube kilidi yazımdaki gibi */
 export async function checkPhotoTarget(me: CurrentUser, target: { templateId: number; date: string; itemId: number; branch?: string | null }, now: Date) {
-  const lock = await staffBranchLock();
+  const g = await gorunurSubeler();
   const { branch, ...rest } = target;
-  return store.checkPhotoTarget(getDb(), { ...adminActor(me), lock, runBranch: await runBranchPick(branch) }, rest, now, photoStorage().available);
+  return store.checkPhotoTarget(getDb(), { ...adminActor(me), lock: g.kilit, gizli: g.gizli, runBranch: await runBranchPick(branch, g) }, rest, now, photoStorage().available);
 }
 
 /**
@@ -159,15 +164,16 @@ export async function logAnswerActivity(me: CurrentUser, r: store.WriteResult): 
  * Kontrol fotoğrafını personel görür mü (yönetici ve bağlanmamış fotoğrafın yükleyeni buraya gelmez,
  * src/lib/photo-rules.ts photoViewDecision): personelin doldurduğu listenin son 7 gündeki kaydındaki fotoğraf, liste
  * personele açıldıktan sonraki günlerden (Kontrol geçmişiyle aynı pencere, STAFF_HISTORY_DAYS); şubesine kilitli
- * personelde yalnız kendi şubesinin ve bütün şubelerin listelerinden.
+ * personelde yalnız kendi şubesinin ve bütün şubelerin listelerinden, kilitsiz personelde mağaza ve yurt dışı şubesinin
+ * kaydından değil (KP-56 kural b).
  */
 export const kontrolPhotoRules: PhotoKindRules = {
   keepDays: KEEP_DAYS.kontrol,
   async canView(me, photo) {
     // Yazamayan rol (`kayit.yaz` yok) kontrol listelerini görmez
     if (!can(me.role, "kayit.yaz")) return false;
-    const [run, lock] = await Promise.all([store.photoRun(getDb(), photo.id), staffBranchLock()]);
-    return photoAccess({ role: adminLevel(me.role), userId: me.id, createdBy: photo.createdBy, run, lock, now: new Date() });
+    const [run, g] = await Promise.all([store.photoRun(getDb(), photo.id), gorunurSubeler()]);
+    return photoAccess({ role: adminLevel(me.role), userId: me.id, createdBy: photo.createdBy, run, lock: g.kilit, gizli: g.gizli, now: new Date() });
   },
 };
 

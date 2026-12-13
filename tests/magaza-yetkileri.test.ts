@@ -21,6 +21,9 @@ import { magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
 import {
   altMenuTablosuMarkdown,
   BUGUN_YOLU,
+  gorunmeyenSubeler,
+  gorunmeyenSubeninKaydiMetni,
+  gorunmeyenSubeyeYazilmazMetni,
   hucreMetni,
   izinli,
   kurulumHesabiBaglanir,
@@ -171,11 +174,14 @@ test("belge: docs/MAGAZA-STOK.md'nin bölümü iki tabloyu kodun ürettiği gibi
   // Belgede başka yerde eski kopya yok (tablonun başlığı tek)
   assert.equal(belge.split("| Satır | Yönetici | Müdür (kendi şubesi) |").length - 1, 1, "yetki tablosu tek");
   assert.equal(belge.split("| Kişi | Türk lirası mağaza |").length - 1, 1, "alt menü tablosu tek");
-  // ROLLER.md: mağaza satırlarında "Geçici: kesin tablo KP-56'da" kalmadı, yorum bloğu ve katalog satırı bölüme işaret eder
+  // ROLLER.md: mağaza satırlarında "Geçici: kesin tablo KP-56'da" kalmadı, yorum bloğu bölüme işaret eder. Gönderme yalnız
+  // yorum bloğunda (asistanın bilgisine girmez; KP-56 incelemesi: tablo satırındaki bağlantı bilgide kesik cümle bırakıyordu)
   const roller = read("docs/ROLLER.md");
   assert.doesNotMatch(roller, /Geçici: kesin tablo KP-56/, "ROLLER.md'de geçici ibaresi");
   assert.doesNotMatch(roller, /KP-56 gelince/, "ROLLER.md'de eski söz");
-  assert.ok(roller.includes("MAGAZA-STOK.md › Kim ne görür, ne yapar"), "ROLLER.md bölüme işaret eder");
+  const yorum = roller.slice(roller.indexOf("<!-- Mağaza stok belgesinin yetenekleri"), roller.indexOf("-->", roller.indexOf("<!-- Mağaza stok belgesinin yetenekleri")));
+  assert.ok(yorum.includes("MAGAZA-STOK.md › Kim ne görür, ne yapar"), "ROLLER.md'nin yorum bloğu bölüme işaret eder");
+  assert.equal(roller.replace(yorum, "").includes("MAGAZA-STOK.md#14"), false, "yorum bloğu dışında bölüme bağlantı yok");
   assert.doesNotMatch(read("src/lib/roles.ts"), /Geçici tablo|kesin tablo KP-56/, "roles.ts yorumunda geçici ibaresi");
   // Mağaza belgesi asistanın bilgisinde değil (tasarım notu); tablonun kullanıcıya dönük kuralı SUBE.md ve BUGUN.md'de
   assert.match(read("src/lib/assistant/knowledge-build.ts"), /"MAGAZA-STOK\.md",/);
@@ -463,6 +469,28 @@ test("kural b: kilitsiz personelin seçicisi mağaza ve yurt dışı şubesini g
   const kapsam = read("src/server/branch-scope.ts");
   assert.equal((kapsam.match(/parseBranchScope\([^;]*await secilebilirSubeler\(branches, locked\)\)/g) ?? []).length, 2, "çerez ve adres seçimi");
   assert.match(read("src/server/actions/branches.ts"), /const secim = parseBranchScope\(scope, seciciSubeleri\(await listBranches\(\), me, kilit\)\);/);
+});
+
+test("kural b, \"Tümü\" ve yazım: kilitsiz personelin göremediği şubeler; yazım ve kayıt kapısı o şubeleri reddeder (KP-56 incelemesi)", () => {
+  // Göremediği şubeler seçicinin süzdükleri: kilitsiz personelde mağaza ve yurt dışı şubesi (yurt dışı kafe dahil)
+  assert.deepEqual(gorunmeyenSubeler(KUTUK, { role: "staff" }, null), ["nairobi", "izmir", "mombasa"]);
+  for (const [kisi, kilit] of [
+    [{ role: "admin" as const }, null],
+    [{ role: "manager" as const }, "nairobi"],
+    [{ role: "staff" as const }, "tuzla"],
+    [null, null],
+  ] as const)
+    assert.deepEqual(gorunmeyenSubeler(KUTUK, kisi, kilit), [], `${kisi?.role ?? "oturumsuz"} · ${kilit}`);
+  assert.equal(gorunmeyenSubeyeYazilmazMetni("İzmir Mağaza"), "İzmir Mağaza mağaza ya da yurt dışı şubesi; hesabınız bu şubeye bağlı değil, yazamazsınız");
+  assert.equal(gorunmeyenSubeninKaydiMetni("Nairobi"), "Bu kayıt Nairobi şubesinin; hesabınız bu şubeye bağlı değil");
+  // Sunucu: tek yardımcı (gorunurSubeler) kütüğü, görünür şubeleri, gizlileri ve kilidi aynı okumadan verir
+  const kapsam = read("src/server/branch-scope.ts");
+  assert.match(kapsam, /return \{ kutuk, subeler: seciciSubeleri\(kutuk, kisi, kilit\), gizli: gorunmeyenSubeler\(kutuk, kisi, kilit\), kilit \};/);
+  // Formun şubesi: göremediği şube önce reddedilir, formun kuralı görebildiği şubelerle çalışır
+  const form = kapsam.slice(kapsam.indexOf("export async function formBranch(raw: string | null | undefined, kind: FormBranchKind"));
+  assert.match(form, /const gizli = gorunmeyenSubeRet\(g, raw, "yazim"\);\n\s+if \(gizli\) throw new UserError\(gizli\);\n\s+const \{ subeler: known, kilit: lock \} = g;/);
+  // Kimlikle açılan kayıt: kilitli personelin kuralı, sonra göremediği şube
+  assert.match(kapsam, /return otherBranchError\(branchId, g\.kutuk, g\.kilit\) \?\? gorunmeyenSubeRet\(g, branchId, "kayit"\);/);
 });
 
 test("kural c: pasif mağaza ya da yurt dışı şubesinin personeli oturumsuz (müdürün emsali); kafe personeli bugünkü gibi", () => {

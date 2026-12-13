@@ -317,7 +317,8 @@ export function yetkiTablosuMarkdown(): string {
 
 /**
  * Personeli şubesiz kalamayan şube: yurt dışı ya da perakende (`kimlikZorunlu`, src/lib/sube-tipi.ts). Böyle şubenin hesabı
- * hep şubesine kilitlidir: şubesiz personel "Tümü"de ve seçicide kafeyi görür, mağazayı ve yurt dışı şubeyi görmez
+ * hep şubesine kilitlidir: şubesiz personel "Tümü"de ve seçicide kafeyi görür, mağazayı ve yurt dışı şubeyi görmez, o şubeye
+ * yazamaz (`seciciSubeleri`, `gorunmeyenSubeler`)
  */
 export function subesizKalamaz(sube: SubeTipi): boolean {
   return kimlikZorunlu(sube);
@@ -357,6 +358,27 @@ export function subesizHesapRet(o: {
 export function seciciSubeleri<T extends SubeTipi>(subeler: readonly T[], kisi: { role: Role } | null | undefined, kilit: string | null): readonly T[] {
   if (!kisi || kisi.role !== "staff" || kilit) return subeler;
   return subeler.filter((b) => !subesizKalamaz(b));
+}
+
+/**
+ * Kural b'nin görünüm ve yazım yolu (KP-56 incelemesi): kişinin göremediği şubelerin kimlikleri, yani `seciciSubeleri`'nin
+ * süzdükleri. Kilitsiz personelde mağaza ve yurt dışı şubeleri; yönetici, müdür ve kilitli personelde boş. Bu şubeler kişiye
+ * "Tümü"de de görünmez (kontrol listesinin satırı, şubenin kendi listesi, şube sorusunun düğmesi) ve bu şubelere yazamaz,
+ * kayıtlarını açamaz (src/server/branch-scope.ts › gorunurSubeler, formBranch, staffBranchRefusal)
+ */
+export function gorunmeyenSubeler<T extends SubeTipi & { id: string }>(subeler: readonly T[], kisi: { role: Role } | null | undefined, kilit: string | null): string[] {
+  const gorunur = seciciSubeleri(subeler, kisi, kilit);
+  return gorunur === subeler ? [] : subeler.filter((b) => !gorunur.includes(b)).map((b) => b.id);
+}
+
+/** Kural b, yazım: kilitsiz personel formla göremediği şubeye yazmak istedi (kasa, sayım, zayi, kontrol listesi…) */
+export function gorunmeyenSubeyeYazilmazMetni(ad: string): string {
+  return `${ad} mağaza ya da yurt dışı şubesi; hesabınız bu şubeye bağlı değil, yazamazsınız`;
+}
+
+/** Kural b, kayıt: kilitsiz personel kimliğiyle göremediği şubenin kaydını açmak istedi (kasa raporu, fotoğraf…) */
+export function gorunmeyenSubeninKaydiMetni(ad: string): string {
+  return `Bu kayıt ${ad} şubesinin; hesabınız bu şubeye bağlı değil`;
 }
 
 /**

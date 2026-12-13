@@ -645,6 +645,92 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     assert.equal((await kapsam.branchScope()).scope, "nairobi");
   });
 
+  test("kural b, \"Tümü\" ve yazım: şubesiz personel mağazanın kontrol listesini görmez, açmaz; mağazaya kasa raporu, sayım ve liste yazamaz", async () => {
+    const kapsam = await import("../src/server/branch-scope");
+    const kontrol = await import("../src/server/data/checklists");
+    const kontrolEylemi = await import("../src/server/actions/checklists");
+    const kasa = await import("../src/server/actions/cash-report");
+    const { checklistDay, OTHER_BRANCH_TEXT } = await import("../src/lib/checklists");
+    const { gorunmeyenSubeyeYazilmazMetni, gorunmeyenSubeninKaydiMetni } = await import("../src/lib/perakende/magaza-yetkileri");
+    // Türk lirası mağaza (para kapısı kasa raporunu durdurmaz: kural b'nin kendisi reddetmeli) ve iki liste: bütün şubelerin
+    // "Açılış listesi", Nairobi'nin kendi "Nairobi kapanış"ı
+    await db.insert(s.branches).values({ id: "izmir", name: "İzmir Mağaza", kind: "fiziksel", posSource: "asilpos", sortOrder: 8, active: true, country: "TR", currency: "TRY", businessType: "perakende", sector: "ev_yasam", locale: "tr", features: STOKLU });
+    const liste = async (name: string, branchId: string | null) => {
+      const [t] = await db.insert(s.checklistTemplates).values({ name, branchId, schedule: "daily", opensAt: "00:00", dueAt: "23:59", staffAllowed: true, activeFrom: new Date("2020-01-01") }).returning();
+      const [m] = await db.insert(s.checklistItems).values({ templateId: t.id, label: "Işıklar açık", type: "check" }).returning();
+      return { id: t.id, madde: m.id };
+    };
+    const ortak = await liste("Açılış listesi", null);
+    const nairobiListesi = await liste("Nairobi kapanış", "nairobi");
+    const gun = checklistDay(new Date());
+    const adlar = async () => (await kontrol.loadChecklistDay(gun, "staff")).map((l) => `${l.name}@${l.branchId}`).sort();
+    const yaz = (templateId: number, itemId: number, branch: string | null) => kontrolEylemi.answerChecklistItem({ templateId, date: gun, itemId, branch, op: "ok" });
+    const kayitlar = async () => (await db.select({ b: s.checklistRuns.branchId }).from(s.checklistRuns)).map((r) => r.b).sort();
+    try {
+      // Şubesiz personel, çerezde Nairobi kalmış: "Tümü"de yalnız kafe şubelerinin satırları, Nairobi'nin kendi listesi yok
+      await oturum(kisi.subesiz, "nairobi");
+      assert.equal((await kapsam.branchScope()).scope, ALL_BRANCHES);
+      assert.deepEqual(await adlar(), ["Marina · Açılış listesi@marina", "Tuzla · Açılış listesi@tuzla"], "Tümü'de mağazanın satırı ve listesi yok");
+      assert.deepEqual(
+        (await kontrol.loadChecklistDays([gun], "staff")).get(gun)?.map((l) => l.branchId).sort(),
+        ["marina", "tuzla"],
+        "zil ve Bugün aynı yükleyiciden",
+      );
+      const gecmis = (await kontrol.loadChecklistHistory(gun, gun, "staff")).flatMap((d) => d.lists.map((l) => l.lite.branchId)).sort();
+      assert.deepEqual(gecmis, ["marina", "tuzla"], "Geçmiş'te de yok");
+      // Şube sorusu: adresin ?sube=nairobi'si ve ?sube=izmir'i yok sayılır; kafe şubesi kabul edilir
+      assert.equal(await kontrol.checklistRunBranch("nairobi"), null, "Nairobi'nin satırı açılmaz, ekran şubeyi sorar");
+      assert.equal(await kontrol.checklistRunBranch("izmir"), null);
+      assert.equal(await kontrol.checklistRunBranch("marina"), "marina");
+      // Yazım: bütün şubelerin listesine Nairobi kaydı, Nairobi'nin kendi listesi reddedilir; Marina'ya yazılır
+      assert.deepEqual(await yaz(ortak.id, ortak.madde, "nairobi"), { ok: false, error: gorunmeyenSubeyeYazilmazMetni("Nairobi") });
+      assert.deepEqual(await yaz(nairobiListesi.id, nairobiListesi.madde, null), { ok: false, error: OTHER_BRANCH_TEXT });
+      assert.deepEqual(await kayitlar(), [], "mağazaya kayıt açılmadı");
+      const marina = await yaz(ortak.id, ortak.madde, "marina");
+      assert.equal(marina.ok, true, JSON.stringify(marina));
+      assert.deepEqual(await kayitlar(), ["marina"]);
+      // Formun şubesi: kasa ve sayım mağazaya yazılmaz, kafe şubesine yazılır; kimlikle açılan kayıt da reddedilir
+      for (const f of [kapsam.formTillBranch, kapsam.formCountBranch]) {
+        await reddeder(f("izmir"), gorunmeyenSubeyeYazilmazMetni("İzmir Mağaza"), `${f.name} izmir`);
+        await reddeder(f("nairobi"), gorunmeyenSubeyeYazilmazMetni("Nairobi"), `${f.name} nairobi`);
+        assert.equal(await f("marina"), "marina", `${f.name} marina`);
+      }
+      const ben = (await dal.getCurrentUser())!;
+      assert.ok(ben, "şubesiz personelin oturumu");
+      assert.equal(await kapsam.staffBranchRefusal(ben, "izmir"), gorunmeyenSubeninKaydiMetni("İzmir Mağaza"));
+      assert.equal(await kapsam.staffBranchRefusal(ben, "marina"), null, "kafe şubesinin kaydı bugünkü gibi serbest");
+      const rapor = { date: gun, zNo: null, receipts: null, zTotal: 10_000, cash: 3_000, card: 7_000, mealCard: 0, online: 0, other: 0, openingCash: 500, cashIn: 0, cashOut: 0, cashOutNote: null, countedCash: 3_500, handedOver: 2_400, bankPos: null, offRevenue: null, note: "kural b", discounts: null, countedBy: null, revision: 0, photos: [], handedTo: { kind: "banka" as const } };
+      assert.deepEqual(await kasa.submitCashReport({ ...rapor, branchId: "izmir" }), { ok: false, error: gorunmeyenSubeyeYazilmazMetni("İzmir Mağaza") });
+      assert.equal((await db.select().from(s.cashReports).where(eq(s.cashReports.branchId, "izmir"))).length, 0, "İzmir'e kasa raporu yazılmadı");
+      // Şubesi pasif kafe personeli (kilitsiz) aynı kuralda
+      await oturum(kisi.deniz, "nairobi");
+      assert.deepEqual(await adlar(), ["Marina · Açılış listesi@marina", "Tuzla · Açılış listesi@tuzla"], "pasif kafenin personeli");
+      await reddeder(kapsam.formTillBranch("izmir"), gorunmeyenSubeyeYazilmazMetni("İzmir Mağaza"), "pasif kafenin personeli kasa");
+      // Bugünkü gibi: yönetici "Tümü"de her şubenin satırını ve Nairobi'nin listesini görür; Nairobi personeli kendi şubesinde;
+      // Tuzla personeli yalnız Tuzla'nın satırını
+      await oturum(kisi.ana);
+      const yonetici = (await kontrol.loadChecklistDay(gun, "admin")).map((l) => l.branchId).sort();
+      assert.deepEqual(yonetici, ["izmir", "marina", "mombasa", "nairobi", "nairobi", "tuzla"], "yönetici hepsini");
+      assert.equal(await kontrol.checklistRunBranch("izmir"), "izmir");
+      assert.equal(await kapsam.formTillBranch("izmir"), "izmir");
+      await oturum(kisi.nairobiPersoneli);
+      assert.deepEqual(await adlar(), ["Açılış listesi@nairobi", "Nairobi kapanış@nairobi"], "Nairobi personeli kendi şubesinde");
+      const kendi = await yaz(nairobiListesi.id, nairobiListesi.madde, null);
+      assert.equal(kendi.ok, true, JSON.stringify(kendi));
+      await oturum(kisi.tuzlaPersoneli);
+      assert.deepEqual(await adlar(), ["Açılış listesi@tuzla"], "Tuzla personeli");
+      await reddeder(kapsam.formTillBranch("izmir"), "Hesabınız Tuzla şubesinde; İzmir Mağaza kasasına yazamazsınız", "kilitli personelin kuralı aynı");
+    } finally {
+      const ids = [ortak.id, nairobiListesi.id];
+      const kosular = (await db.select({ id: s.checklistRuns.id }).from(s.checklistRuns).where(inArray(s.checklistRuns.templateId, ids))).map((r) => r.id);
+      if (kosular.length) await db.delete(s.checklistAnswers).where(inArray(s.checklistAnswers.runId, kosular));
+      await db.delete(s.checklistRuns).where(inArray(s.checklistRuns.templateId, ids));
+      await db.delete(s.checklistItems).where(inArray(s.checklistItems.templateId, ids));
+      await db.delete(s.checklistTemplates).where(inArray(s.checklistTemplates.id, ids));
+      await db.delete(s.branches).where(eq(s.branches.id, "izmir"));
+    }
+  });
+
   test("kural c: pasif mağazanın personeli oturumsuz, girişi reddedilir, bildirim almaz; pasif kafenin personeli bugünkü gibi", async () => {
     const reachable = await import("../src/server/notify/reachable");
     const auth = await import("../src/server/actions/auth");
