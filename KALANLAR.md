@@ -503,7 +503,7 @@ emsaliyle evet; istenirse yalnız özet ve fiyat satırı). Sıradaki: KP-22 (me
 arşivin kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar,
 maliyeti görenler, içe aktaranlar), KP-53 (mağaza belgelerinin bildirimi), KP-47b (kamerayla okutma).
 
-**KP-48c dosyadan açılış sayımı (13 Ara):** dal `dosyadan-acilis-sayimi`, PR henüz açılmadı (taban `perakende-ice-aktarma`,
+**KP-48c dosyadan açılış sayımı (13 Ara):** dal `dosyadan-acilis-sayimi`, okanberk-dev/lafmaliyet#467 (taban `perakende-ice-aktarma`,
 #465; göç yok; sürüm 0.76.0). Kâğıtta ya da el okuyucusuyla yapılmış açılış sayımı .xlsx ya da .csv dosyasıyla sayıma eklenir:
 yalnız açılış sayımında, yalnız `stok.onay` (yönetici, müdür) ve yalnız sayım sürerken; sayım ekranında yalnız o zaman "Load
 counts from a file" bağlantısı (sayfa istemciye yalnız bir bayrak verir). Sayfa `/panel/magaza/sayim/[id]/dosya` (menüye,
