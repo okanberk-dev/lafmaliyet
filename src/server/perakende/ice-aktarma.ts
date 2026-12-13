@@ -646,9 +646,9 @@ async function planiYaz(tx: Tx, kisi: KatalogKisisi, sube: KatalogSubesi, aktarm
 /** İşlem geçmişine (activity_log) partili yazım: hepsi aynı an ve aracıyla */
 async function gunlugeYaz(tx: Tx, kisi: KatalogKisisi, subeId: string, at: Date, gunluk: readonly GunlukSatiri[]): Promise<void> {
   const via = currentVia();
-  await partiliEkle(gunluk, (parti) =>
-    tx.insert(s.activityLog).values(parti.map((x) => ({ userName: kisi.name, userId: kisi.id, action: x.action, detail: x.detail.slice(0, 500), via, branchId: subeId, at }))),
-  );
+  await partiliEkle(gunluk, async (parti) => {
+    await tx.insert(s.activityLog).values(parti.map((x) => ({ userName: kisi.name, userId: kisi.id, action: x.action, detail: x.detail.slice(0, 500), via, branchId: subeId, at })));
+  });
 }
 
 // ---------------------------------------------------------------- Geri alma
