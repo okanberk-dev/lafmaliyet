@@ -1,0 +1,624 @@
+/**
+ * Toplu içe aktarmanın planı (KP-21; docs/PERAKENDE-KATALOG.md §10.4, §10.6, §10.7): okunan satırları şubenin bütün
+ * kataloğuyla (arşiv dahil) eşler ve ürün başına işlemi kurar. Önizleme ve uygulama aynı `planKur`'u çalıştırır; uygulama
+ * kilit altında güncel katalogla yeniden kurar ve `planOzu`'nün karması önizlenenle aynı değilse hiçbir şey yazmaz. Geri
+ * almanın ürün başına kararı da buradadır (`geriAlmaPlani`).
+ *
+ * Eşleme: Panel no; yoksa barkod ve SKU birlikte (iki farklı ürünü gösterirse hata). Rakamdan oluşan barkod ve SKU'da tam
+ * eşleşme yoksa baştaki sıfırları atılmış eşdeğerine bakılır (Excel'in düşürdüğü sıfır yeni ürün açtırmaz); saklı değer
+ * değişmez, satır uyarı alır. Kodlar tek dosyada yer değiştiremez (takas yok). Satırlar birbirinden bağımsızdır: hatalı satır
+ * uygulanmaz, öbürleri uygulanır.
+ *
+ * Saf: DOM'a, sunucuya ve veritabanına bağlı değil.
+ */
+
+import {
+  BARKOD_BICIMI_ADI,
+  barkodBicimi,
+  gecerliVergiKodu,
+  niteliklerHatasi,
+  nitelikAnahtari,
+  semaHatasi,
+  urunDuzenlemeSemasi,
+  urunKuraliHatasi,
+  urunOlusturmaSemasi,
+  type UrunNiteligi,
+} from "./katalog";
+import { ICE_SATIR_SORUN_EN_COK } from "./ice-aktarma-dosya";
+import { iceSorun, rakamAnahtari, type DegisiklikSatiri, type IceSayilar, type IceSorun, type IceSorunKodu, type OkunanSatir } from "./ice-aktarma";
+
+// ---------------------------------------------------------------- Türler
+
+/** Ürünün içe aktarmanın yazdığı alanları (katalog satırının düzenlenebilir alanları) */
+export interface UrunAlanlari {
+  ad: string;
+  barkod: string | null;
+  sku: string | null;
+  grupKodu: string | null;
+  nitelikler: UrunNiteligi[];
+  kategoriYolu: string | null;
+  satisBirimi: string;
+  fiyat: number;
+  listeFiyati: number | null;
+  vergiKodu: string | null;
+  alisMaliyeti: number | null;
+  menseUlke: string | null;
+  ambalajBirimi: string | null;
+  miktarBirimi: string | null;
+  siniflandirmaKodu: string | null;
+  aktif: boolean;
+}
+
+/** Alanların sabit sırası (plan, rapor ve fark bu sırayla) */
+export const URUN_ALAN_ADLARI = [
+  "ad",
+  "barkod",
+  "sku",
+  "grupKodu",
+  "nitelikler",
+  "kategoriYolu",
+  "satisBirimi",
+  "fiyat",
+  "listeFiyati",
+  "vergiKodu",
+  "alisMaliyeti",
+  "menseUlke",
+  "ambalajBirimi",
+  "miktarBirimi",
+  "siniflandirmaKodu",
+  "aktif",
+] as const satisfies readonly (keyof UrunAlanlari)[];
+
+/** Şubenin katalog satırı: arşiv dahil, bütün düzenlenebilir alanlarıyla */
+export interface KatalogSatiri extends UrunAlanlari {
+  id: number;
+  rev: number;
+  arsivlendiAt: Date | string | null;
+}
+
+/** Yeni ürünün tam normalleştirilmiş alanları (maliyet görmeyen kişide `alisMaliyeti` anahtarı yok) */
+export type YeniUrunAlanlari = Omit<UrunAlanlari, "alisMaliyeti"> & { alisMaliyeti?: number | null };
+
+export type Islem =
+  | { tur: "ekle"; satir: number; sonra: YeniUrunAlanlari }
+  | { tur: "guncelle" | "arsivden_al"; satir: number; id: number; rev: number; once: Partial<UrunAlanlari>; sonra: Partial<UrunAlanlari> };
+
+export interface Plan {
+  /** Satır sırasıyla */
+  islemler: Islem[];
+  /** Satır sırasıyla; satırın hataları, ardından (uygulanan satırda) uyarıları */
+  sorunlar: IceSorun[];
+  sayilar: IceSayilar;
+  /** Güncellenecek ve arşivden alınacak ürünlerin kimlikleri, artan */
+  hedef: number[];
+}
+
+export interface PlanGirdisi {
+  satirlar: readonly OkunanSatir[];
+  /** Şubenin bütün ürünleri (arşiv dahil) */
+  katalog: readonly KatalogSatiri[];
+  /** Geri almayla arşivlenmiş ve o günden beri dokunulmamış ürünler: dosyada geçerse arşivden alınır */
+  geriArsivlenen: ReadonlySet<number>;
+  sube: { country: string | null; currency: string | null };
+  /** Kişi alış maliyetini görür ve yazar mı (yönetici); değilse maliyet plana hiç girmez */
+  maliyet: boolean;
+}
+
+// ---------------------------------------------------------------- Karşılaştırma ve birleştirme
+
+/**
+ * İki değer aynı mı: nitelikler `[nitelikAnahtari(ad), değer]` çiftlerinin kümesi (sıra farkı değişiklik değil); vergi kodu
+ * geçerli haliyle (boş ile şubenin varsayılanı eşit); öbürü katı eşitlik
+ */
+export function ayniDeger(alan: string, a: unknown, b: unknown, ulke: string | null = null): boolean {
+  if (alan === "nitelikler") {
+    const ka = nitelikKumesi(a);
+    const kb = nitelikKumesi(b);
+    return ka.size === kb.size && [...ka].every((x) => kb.has(x));
+  }
+  if (alan === "vergiKodu") return gecerliVergiKodu((a as string | null) ?? null, ulke) === gecerliVergiKodu((b as string | null) ?? null, ulke);
+  return a === b;
+}
+
+function nitelikKumesi(v: unknown): Set<string> {
+  const liste = Array.isArray(v) ? (v as UrunNiteligi[]) : [];
+  return new Set(liste.map((n) => JSON.stringify([nitelikAnahtari(n.name), n.value])));
+}
+
+/**
+ * Katalogdaki niteliklerle dosyanınkini birleştirir: aynı adlı (büyük/küçük harf duyarsız) nitelik yerinde değişir (katalogdaki
+ * ad korunur), yeni nitelik sona eklenir, `deger: null` ("-") niteliği kaldırır; sütunu olmayan nitelik kalır
+ */
+export function nitelikBirlestir(katalog: readonly UrunNiteligi[], dosya: readonly { ad: string; deger: string | null }[]): UrunNiteligi[] {
+  const sonuc = katalog.map((n) => ({ name: n.name, value: n.value }));
+  for (const d of dosya) {
+    const k = nitelikAnahtari(d.ad);
+    const i = sonuc.findIndex((n) => nitelikAnahtari(n.name) === k);
+    if (d.deger === null) {
+      if (i >= 0) sonuc.splice(i, 1);
+    } else if (i >= 0) sonuc[i] = { name: sonuc[i].name, value: d.deger };
+    else sonuc.push({ name: d.ad, value: d.deger });
+  }
+  return sonuc;
+}
+
+/** Ürünün sorunlarda geçen adı: "Ad (barkod)" ya da "Ad (SKU)" */
+function etiket(u: { ad: string; barkod: string | null; sku: string | null }): string {
+  const kod = u.barkod ?? u.sku;
+  return kod ? `${u.ad} (${kod})` : u.ad;
+}
+
+function alanlariAl(u: UrunAlanlari): UrunAlanlari {
+  const o = {} as Record<string, unknown>;
+  for (const k of URUN_ALAN_ADLARI) o[k] = k === "nitelikler" ? u.nitelikler.map((n) => ({ name: n.name, value: n.value })) : u[k];
+  return o as unknown as UrunAlanlari;
+}
+
+/** Nesnenin anahtarları sıralı kopyası (karma için; dizi sırası korunur) */
+function anahtarSirali(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(anahtarSirali);
+  if (v && typeof v === "object" && !(v instanceof Date)) {
+    const o = v as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.keys(o)
+        .filter((k) => o[k] !== undefined)
+        .sort()
+        .map((k) => [k, anahtarSirali(o[k])]),
+    );
+  }
+  return v;
+}
+
+// ---------------------------------------------------------------- Plan
+
+interface Durum {
+  s: OkunanSatir;
+  hatalar: IceSorun[];
+  uyarilar: IceSorun[];
+  hedef: KatalogSatiri | null;
+  /** Hedef belirlendi (yeni ürün ya da bulunan ürün); belirlenemeyen satır sonraki adımlara girmez */
+  belirli: boolean;
+  arsivdenAl: boolean;
+  islem: Islem | null;
+  degismez: boolean;
+  temizlenen: number;
+}
+
+const ANAHTARLAR = ["barkod", "sku"] as const;
+/** Satırın dosyadan gelen ve planın yazdığı alanları (Panel no, barkod, SKU ve nitelikler hariç) */
+const DUZ_ALANLAR = [
+  "ad",
+  "grupKodu",
+  "kategoriYolu",
+  "satisBirimi",
+  "fiyat",
+  "listeFiyati",
+  "vergiKodu",
+  "alisMaliyeti",
+  "menseUlke",
+  "ambalajBirimi",
+  "miktarBirimi",
+  "siniflandirmaKodu",
+  "aktif",
+] as const;
+
+/**
+ * Okunan satırlardan plan: ürün başına ekle, güncelle ya da arşivden al. Adımlar: dosya içi çift anahtar (iki satır da
+ * hata); hedef (Panel no ya da barkod ve SKU, sıfırsız eşdeğer yedekli); arşiv (yalnız geri almayla arşivlenen geri gelir);
+ * ürün başına tek satır; sonraki hal (boş hücre değişmez, "-" temizler, nitelik birleşir); anahtar değişimi (takas yok);
+ * yeni ürün (ad ve fiyat zorunlu); değişmeyen satır işlem değildir; son kapı katalog şemaları ve ürün kuralı; uyarılar.
+ * Hatası olan satır uygulanmaz
+ */
+export function planKur(g: PlanGirdisi): Plan {
+  const { katalog, geriArsivlenen, sube, maliyet } = g;
+  const ulke = sube.country;
+  const byId = new Map<number, KatalogSatiri>();
+  const tam = { barkod: new Map<string, KatalogSatiri>(), sku: new Map<string, KatalogSatiri>() };
+  const rakam = { barkod: new Map<string, KatalogSatiri[]>(), sku: new Map<string, KatalogSatiri[]>() };
+  for (const u of katalog) {
+    byId.set(u.id, u);
+    for (const a of ANAHTARLAR) {
+      const v = u[a];
+      if (!v) continue;
+      tam[a].set(v, u);
+      const r = rakamAnahtari(v);
+      if (r !== null) rakam[a].set(r, [...(rakam[a].get(r) ?? []), u]);
+    }
+  }
+  /** Tam eşleşme; yoksa sıfırsız eşdeğer tek ürünü gösteriyorsa o ürün */
+  const bul = (a: (typeof ANAHTARLAR)[number], v: string): KatalogSatiri | null => {
+    const t = tam[a].get(v);
+    if (t) return t;
+    const r = rakamAnahtari(v);
+    const liste = r === null ? undefined : rakam[a].get(r);
+    return liste && liste.length === 1 ? liste[0] : null;
+  };
+
+  const durumlar: Durum[] = g.satirlar.map((s) => ({
+    s,
+    hatalar: s.sorunlar.filter((x) => x.seviye === "hata"),
+    uyarilar: [],
+    hedef: null,
+    belirli: false,
+    arsivdenAl: false,
+    islem: null,
+    degismez: false,
+    temizlenen: 0,
+  }));
+  const hataEkle = (d: Durum, kod: IceSorunKodu, o: { sutun?: string | null; param?: Record<string, string | number>; deger?: string; metin?: string } = {}) => {
+    if (d.hatalar.some((x) => x.kod === kod && x.sutun === (o.sutun ?? null))) return;
+    if (d.hatalar.length >= ICE_SATIR_SORUN_EN_COK) return;
+    d.hatalar.push(iceSorun(kod, { satir: d.s.satir, ...o }));
+  };
+  const uyariEkle = (d: Durum, kod: IceSorunKodu, o: { sutun?: string | null; param?: Record<string, string | number>; deger?: string } = {}) => {
+    d.uyarilar.push(iceSorun(kod, { satir: d.s.satir, ...o }));
+  };
+
+  // 1. Dosya içi çiftler: Panel no, barkod ve SKU (rakamsa sıfırsız anahtarla)
+  const ciftler = (alan: "panelNo" | "barkod" | "sku", anahtar: (d: Durum) => string | null) => {
+    const gruplar = new Map<string, Durum[]>();
+    for (const d of durumlar) {
+      const k = anahtar(d);
+      if (k !== null) gruplar.set(k, [...(gruplar.get(k) ?? []), d]);
+    }
+    for (const grup of gruplar.values()) {
+      if (grup.length < 2) continue;
+      for (const d of grup) {
+        const digerleri = grup.filter((x) => x !== d).slice(0, 3).map((x) => x.s.satir);
+        hataEkle(d, "dosyada_cift", { sutun: alan, param: { alan, satirlar: digerleri.join(", ") }, deger: String(d.s.alanlar[alan]) });
+      }
+    }
+  };
+  ciftler("panelNo", (d) => (typeof d.s.alanlar.panelNo === "number" ? String(d.s.alanlar.panelNo) : null));
+  for (const a of ANAHTARLAR) {
+    ciftler(a, (d) => {
+      const v = d.s.alanlar[a];
+      return typeof v === "string" ? (rakamAnahtari(v) ?? v) : null;
+    });
+  }
+
+  // 2. Hedef; 3. arşiv
+  for (const d of durumlar) {
+    const a = d.s.alanlar;
+    if (d.s.sorunlar.some((x) => x.sutun === "panelNo" || x.sutun === "barkod" || x.sutun === "sku")) continue;
+    const pn = typeof a.panelNo === "number" ? a.panelNo : null;
+    const bk = typeof a.barkod === "string" ? a.barkod : null;
+    const sk = typeof a.sku === "string" ? a.sku : null;
+    if (pn === null && bk === null && sk === null) {
+      hataEkle(d, "anahtar_yok");
+      continue;
+    }
+    let P: KatalogSatiri | null;
+    if (pn !== null) {
+      P = byId.get(pn) ?? null;
+      if (!P) {
+        hataEkle(d, "panel_no_yok", { sutun: "panelNo", param: { panelNo: pn }, deger: String(pn) });
+        continue;
+      }
+      for (const [alan, v] of [["barkod", bk], ["sku", sk]] as const) {
+        if (v === null) continue;
+        const x = bul(alan, v);
+        if (x && x.id !== P.id) hataEkle(d, "anahtar_baska_urunde", { sutun: alan, param: { alan, urun: etiket(x) }, deger: v });
+      }
+    } else {
+      const pb = bk === null ? null : bul("barkod", bk);
+      const ps = sk === null ? null : bul("sku", sk);
+      if (pb && ps && pb.id !== ps.id) {
+        hataEkle(d, "iki_urun", { param: { barkodUrun: etiket(pb), skuUrun: etiket(ps) } });
+        continue;
+      }
+      P = pb ?? ps;
+    }
+    d.hedef = P;
+    d.belirli = true;
+    if (P && P.arsivlendiAt != null) {
+      if (geriArsivlenen.has(P.id)) d.arsivdenAl = true;
+      else hataEkle(d, "arsivde", { param: { urun: etiket(P) } });
+    }
+  }
+
+  // 4. Ürün başına tek satır
+  const urunSatirlari = new Map<number, Durum[]>();
+  for (const d of durumlar) if (d.hedef) urunSatirlari.set(d.hedef.id, [...(urunSatirlari.get(d.hedef.id) ?? []), d]);
+  for (const grup of urunSatirlari.values()) {
+    if (grup.length < 2) continue;
+    const satirlar = grup.slice(0, 5).map((x) => x.s.satir).join(", ");
+    for (const d of grup) if (!d.hatalar.some((x) => x.kod === "dosyada_cift")) hataEkle(d, "ayni_urun", { param: { satirlar } });
+  }
+
+  // 5–10. Sonraki hal, yeni ürün, değişiklik, son kapı, uyarılar
+  for (const d of durumlar) {
+    if (!d.belirli) continue;
+    if (d.hedef) guncellemeKur(d);
+    else yeniKur(d);
+  }
+
+  function guncellemeKur(d: Durum) {
+    const P = d.hedef!;
+    const a = d.s.alanlar as Record<string, unknown>;
+    const sonra = alanlariAl(P);
+    const s = sonra as unknown as Record<string, unknown>;
+    for (const k of DUZ_ALANLAR) {
+      if (k === "alisMaliyeti" && !maliyet) continue;
+      if (k in a) s[k] = a[k];
+    }
+    if (d.s.nitelikler.length) {
+      const n = nitelikBirlestir(P.nitelikler, d.s.nitelikler);
+      const e = niteliklerHatasi(n);
+      if (e) hataEkle(d, "sema", { metin: e });
+      sonra.nitelikler = n;
+    }
+    for (const k of ANAHTARLAR) {
+      const v = a[k];
+      if (typeof v !== "string" || v === P[k]) continue;
+      const eski = P[k];
+      if (eski && rakamAnahtari(v) !== null && rakamAnahtari(v) === rakamAnahtari(eski)) {
+        uyariEkle(d, "sifir_farki", { sutun: k, param: { alan: k, saklanan: eski }, deger: v });
+        continue;
+      }
+      const x = bul(k, v);
+      if (x && x.id !== P.id) {
+        hataEkle(d, "anahtar_baska_urunde", { sutun: k, param: { alan: k, urun: etiket(x) }, deger: v });
+        continue;
+      }
+      s[k] = v;
+      if (k === "barkod" && eski) uyariEkle(d, "barkod_degisti", { sutun: k, param: { eski, yeni: v }, deger: v });
+    }
+    const once: Record<string, unknown> = {};
+    const yeni: Record<string, unknown> = {};
+    for (const k of URUN_ALAN_ADLARI) {
+      if (k === "alisMaliyeti" && !maliyet) continue;
+      if (ayniDeger(k, s[k], P[k], ulke)) continue;
+      once[k] = P[k];
+      yeni[k] = s[k];
+      if (k === "nitelikler") d.temizlenen += P.nitelikler.filter((n) => !sonra.nitelikler.some((m) => nitelikAnahtari(m.name) === nitelikAnahtari(n.name))).length;
+      else if (s[k] === null && P[k] !== null) d.temizlenen++;
+    }
+    const degisen = Object.keys(yeni);
+    if (!degisen.length && !d.arsivdenAl) {
+      d.degismez = true;
+      return;
+    }
+    if (degisen.length) {
+      const r = urunDuzenlemeSemasi.safeParse(yeni);
+      if (!r.success) hataEkle(d, "sema", { metin: semaHatasi(r.error) });
+    }
+    const kural = urunKuraliHatasi({ fiyat: sonra.fiyat, listeFiyati: sonra.listeFiyati, vergiKodu: sonra.vergiKodu }, sube);
+    if (kural) hataEkle(d, "kural", { metin: kural });
+    if ("barkod" in yeni && typeof yeni.barkod === "string") barkodUyarisi(d, yeni.barkod);
+    if ("fiyat" in yeni) fiyatUyarisi(d, P.fiyat, sonra.fiyat);
+    d.islem = { tur: d.arsivdenAl ? "arsivden_al" : "guncelle", satir: d.s.satir, id: P.id, rev: P.rev, once: once as Partial<UrunAlanlari>, sonra: yeni as Partial<UrunAlanlari> };
+  }
+
+  function yeniKur(d: Durum) {
+    const a = d.s.alanlar as Record<string, unknown>;
+    const eksik = (["ad", "fiyat"] as const).filter((k) => a[k] === undefined || a[k] === null);
+    if (eksik.length) {
+      hataEkle(d, "yeni_urun_eksik", { param: { alanlar: eksik.join(", ") } });
+      return;
+    }
+    const girdi: Record<string, unknown> = {
+      satisBirimi: "adet",
+      aktif: true,
+      nitelikler: d.s.nitelikler.filter((n) => n.deger !== null).map((n) => ({ name: n.ad, value: n.deger! })),
+    };
+    for (const k of [...ANAHTARLAR, ...DUZ_ALANLAR]) {
+      if (k === "alisMaliyeti" && !maliyet) continue;
+      if (k in a) girdi[k] = a[k];
+    }
+    const r = urunOlusturmaSemasi.safeParse(girdi);
+    if (!r.success) {
+      hataEkle(d, "sema", { metin: semaHatasi(r.error) });
+      return;
+    }
+    const sonra: YeniUrunAlanlari = {
+      ad: r.data.ad,
+      barkod: r.data.barkod ?? null,
+      sku: r.data.sku ?? null,
+      grupKodu: r.data.grupKodu ?? null,
+      nitelikler: r.data.nitelikler ?? [],
+      kategoriYolu: r.data.kategoriYolu ?? null,
+      satisBirimi: r.data.satisBirimi ?? "adet",
+      fiyat: r.data.fiyat,
+      listeFiyati: r.data.listeFiyati ?? null,
+      vergiKodu: r.data.vergiKodu ?? null,
+      ...(maliyet ? { alisMaliyeti: r.data.alisMaliyeti ?? null } : {}),
+      menseUlke: r.data.menseUlke ?? null,
+      ambalajBirimi: r.data.ambalajBirimi ?? null,
+      miktarBirimi: r.data.miktarBirimi ?? null,
+      siniflandirmaKodu: r.data.siniflandirmaKodu ?? null,
+      aktif: r.data.aktif ?? true,
+    };
+    const kural = urunKuraliHatasi(sonra, sube);
+    if (kural) hataEkle(d, "kural", { metin: kural });
+    if (sonra.barkod) barkodUyarisi(d, sonra.barkod);
+    if (sonra.fiyat === 0) uyariEkle(d, "fiyat_sifir", { sutun: "fiyat" });
+    d.islem = { tur: "ekle", satir: d.s.satir, sonra };
+  }
+
+  function barkodUyarisi(d: Durum, b: string) {
+    const bb = barkodBicimi(b);
+    if (bb.saglama === false) uyariEkle(d, "barkod_saglama", { sutun: "barkod", param: { bicim: BARKOD_BICIMI_ADI[bb.bicim] }, deger: b });
+  }
+
+  function fiyatUyarisi(d: Durum, eski: number, yeni: number) {
+    if (yeni === 0) uyariEkle(d, "fiyat_sifir", { sutun: "fiyat" });
+    else if (eski > 0 && Math.abs(yeni - eski) > eski / 2) uyariEkle(d, "fiyat_sicrama", { sutun: "fiyat", param: { eski, yeni, para: sube.currency ?? "" } });
+  }
+
+  // 11. Sonuç: hatası olan satır uygulanmaz
+  const islemler: Islem[] = [];
+  const sorunlar: IceSorun[] = [];
+  const sayilar: IceSayilar = {
+    satir: durumlar.length,
+    yeni: 0,
+    guncel: 0,
+    arsivden: 0,
+    degismeyen: 0,
+    hatali: 0,
+    uyarili: 0,
+    dosyadaOlmayan: 0,
+    temizlenen: 0,
+    alanlar: {},
+    uyariKodlari: {},
+  };
+  for (const d of durumlar) {
+    sorunlar.push(...d.hatalar);
+    if (d.hatalar.length) {
+      sayilar.hatali++;
+      continue;
+    }
+    sorunlar.push(...d.uyarilar);
+    if (d.uyarilar.length) sayilar.uyarili++;
+    for (const u of new Set(d.uyarilar.map((x) => x.kod))) sayilar.uyariKodlari[u] = (sayilar.uyariKodlari[u] ?? 0) + 1;
+    if (d.degismez) {
+      sayilar.degismeyen++;
+      continue;
+    }
+    if (!d.islem) continue;
+    islemler.push(d.islem);
+    if (d.islem.tur === "ekle") sayilar.yeni++;
+    else {
+      if (d.islem.tur === "arsivden_al") sayilar.arsivden++;
+      else sayilar.guncel++;
+      for (const k of Object.keys(d.islem.sonra)) sayilar.alanlar[k] = (sayilar.alanlar[k] ?? 0) + 1;
+      sayilar.temizlenen += d.temizlenen;
+    }
+  }
+  const bagli = new Set(durumlar.flatMap((d) => (d.hedef ? [d.hedef.id] : [])));
+  sayilar.dosyadaOlmayan = katalog.filter((u) => u.arsivlendiAt == null && !bagli.has(u.id)).length;
+  const hedef = islemler.flatMap((i) => (i.tur === "ekle" ? [] : [i.id])).sort((x, y) => x - y);
+  return { islemler, sorunlar, sayilar, hedef };
+}
+
+/**
+ * Planın kararlı özü (sunucu sha256'sını alır): işlem türü, satır, ürün, rev ve sonraki alanlar; satır sırasından ve nesne
+ * anahtarlarının sırasından bağımsız. Önizleme ile uygulama arasında bu öz değişirse uygulama hiçbir şey yazmaz
+ */
+export function planOzu(plan: Pick<Plan, "islemler">): string {
+  const satirlar = plan.islemler.map((i) => [i.tur, i.satir, i.tur === "ekle" ? null : i.id, i.tur === "ekle" ? null : i.rev, anahtarSirali(i.sonra)] as const);
+  satirlar.sort((x, y) => x[1] - y[1] || String(x[0]).localeCompare(String(y[0])) || (x[2] ?? 0) - (y[2] ?? 0));
+  return JSON.stringify(satirlar);
+}
+
+/**
+ * Planın değişiklik satırları (ekranda ilk 50, raporda hepsi): yeni üründe alan farkı yok; güncellemede [eski, yeni].
+ * Maliyet görmeyen kişide alış maliyeti hiç geçmez
+ */
+export function degisiklikSatirlari(plan: Pick<Plan, "islemler">, katalog: readonly KatalogSatiri[], maliyet: boolean): DegisiklikSatiri[] {
+  const byId = new Map(katalog.map((u) => [u.id, u]));
+  return plan.islemler.map((i) => {
+    if (i.tur === "ekle") return { satir: i.satir, islem: "ekle", urunId: null, ad: i.sonra.ad, barkod: i.sonra.barkod, sku: i.sonra.sku, alanlar: {} };
+    const u = byId.get(i.id);
+    const alanlar: Record<string, [unknown, unknown]> = {};
+    for (const k of URUN_ALAN_ADLARI) {
+      if (!(k in i.sonra) || (k === "alisMaliyeti" && !maliyet)) continue;
+      alanlar[k] = [i.once[k] ?? null, i.sonra[k] ?? null];
+    }
+    return {
+      satir: i.satir,
+      islem: i.tur,
+      urunId: i.id,
+      ad: i.sonra.ad ?? u?.ad ?? "",
+      barkod: i.sonra.barkod !== undefined ? i.sonra.barkod : (u?.barkod ?? null),
+      sku: i.sonra.sku !== undefined ? i.sonra.sku : (u?.sku ?? null),
+      alanlar,
+    };
+  });
+}
+
+// ---------------------------------------------------------------- Geri alma
+
+/** Aktarmanın ürün başına günlük kaydı (geri almanın tek doğru kaynağı) */
+export interface AktarmaKaydi {
+  urunId: number;
+  satirNo: number;
+  islem: "eklendi" | "guncellendi" | "arsivden_alindi";
+  /** Yalnız değişen alanların eski değeri (eklendi'de null) */
+  once: Partial<UrunAlanlari> | null;
+  sonra: Partial<UrunAlanlari>;
+  revSonra: number;
+}
+
+export type GeriAlmaKarari = "geri_alindi" | "arsivlendi" | "atlandi_degisti" | "atlandi_cakisma" | "atlandi_stok";
+
+export interface GeriAlmaAdimi {
+  urunId: number;
+  satirNo: number;
+  karar: GeriAlmaKarari;
+  /** Ürünün güncel rev'i (yazımın koşulu); ürün yoksa null */
+  rev: number | null;
+  /** Geri yazılacak alanlar (geri_alindi ve arsivden_alindi'nin arşivlenmesi); yoksa null */
+  once: Partial<UrunAlanlari> | null;
+  /** Ürün arşive kalkar mı */
+  arsivle: boolean;
+  /** Ürünün güncel adı (atlananlar listesi) */
+  ad: string;
+}
+
+export interface GeriAlmaPlani {
+  adimlar: GeriAlmaAdimi[];
+  geriDonen: number;
+  arsivlenen: number;
+  atlanan: { degisti: number; cakisma: number; stok: number };
+}
+
+/**
+ * Geri almanın ürün başına kararı. Sonradan değişmiş ürün (rev farklı) atlanır; eski barkodu ya da SKU'su şimdi başka bir
+ * üründe olan ürün atlanır (çakışma); stok belgesine ya da okutmaya girmiş eklenen ürün atlanır. Güncellenen ürünün yalnız
+ * aktarımın değiştirdiği alanları eski değerine döner; eklenen ürün arşivlenir (silinmez); arşivden alınan ürün eski
+ * alanlarıyla yeniden arşivlenir
+ */
+export function geriAlmaPlani(
+  kayitlar: readonly AktarmaKaydi[],
+  guncel: readonly KatalogSatiri[],
+  anahtarSahipleri: readonly { id: number; barkod: string | null; sku: string | null }[],
+  stoktaKullanilan: ReadonlySet<number>,
+): GeriAlmaPlani {
+  const byId = new Map(guncel.map((u) => [u.id, u]));
+  const sahip = { barkod: new Map<string, number>(), sku: new Map<string, number>() };
+  for (const u of anahtarSahipleri) {
+    if (u.barkod) sahip.barkod.set(u.barkod, u.id);
+    if (u.sku) sahip.sku.set(u.sku, u.id);
+  }
+  const cakisir = (k: AktarmaKaydi) =>
+    ANAHTARLAR.some((a) => {
+      const v = k.once?.[a];
+      if (typeof v !== "string") return false;
+      const s = sahip[a].get(v);
+      return s !== undefined && s !== k.urunId;
+    });
+  const plan: GeriAlmaPlani = { adimlar: [], geriDonen: 0, arsivlenen: 0, atlanan: { degisti: 0, cakisma: 0, stok: 0 } };
+  for (const k of [...kayitlar].sort((x, y) => x.urunId - y.urunId)) {
+    const u = byId.get(k.urunId);
+    const adim = (karar: GeriAlmaKarari, once: Partial<UrunAlanlari> | null, arsivle: boolean): GeriAlmaAdimi => ({
+      urunId: k.urunId,
+      satirNo: k.satirNo,
+      karar,
+      rev: u?.rev ?? null,
+      once,
+      arsivle,
+      ad: u?.ad ?? k.sonra.ad ?? "",
+    });
+    let a: GeriAlmaAdimi;
+    if (!u || u.rev !== k.revSonra) a = adim("atlandi_degisti", null, false);
+    else if (k.islem === "eklendi") a = stoktaKullanilan.has(k.urunId) ? adim("atlandi_stok", null, false) : adim("arsivlendi", null, true);
+    else if (cakisir(k)) a = adim("atlandi_cakisma", null, false);
+    else if (k.islem === "guncellendi") a = adim("geri_alindi", k.once ?? {}, false);
+    else a = adim("arsivlendi", k.once ?? {}, true);
+    plan.adimlar.push(a);
+    if (a.karar === "geri_alindi") plan.geriDonen++;
+    else if (a.karar === "arsivlendi") plan.arsivlenen++;
+    else if (a.karar === "atlandi_degisti") plan.atlanan.degisti++;
+    else if (a.karar === "atlandi_cakisma") plan.atlanan.cakisma++;
+    else plan.atlanan.stok++;
+  }
+  return plan;
+}
+
+/** Geri alma planının kararlı özü (sunucu sha256'sını alır): ürün, karar, rev ve geri yazılacak alanlar */
+export function geriAlmaOzu(plan: Pick<GeriAlmaPlani, "adimlar">): string {
+  const satirlar = plan.adimlar.map((a) => [a.urunId, a.karar, a.rev, a.arsivle, anahtarSirali(a.once)] as const);
+  satirlar.sort((x, y) => x[0] - y[0]);
+  return JSON.stringify(satirlar);
+}
