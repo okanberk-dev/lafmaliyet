@@ -44,7 +44,7 @@ değil, adresiyle tanımlı tek bir yönetici hesabıdır.
 | `maas` | Maaşlar, kişisel ücretler, avanslar, personel belgeleri | yönetici |
 | `yonetim` | Ayarlar, kullanıcılar, Paraşüt, yedek, anahtarlar, şube ayarları, Claude bağlantısı, tam dışa aktarım | yönetici |
 | `sube.tumu` | Bütün şubeleri görmek ve seçmek | yönetici |
-| `katalog.yonet` | Perakende kataloğu (mağaza şubesinin ürünleri; [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)): okumak ve yazmak; müdür yalnız kendi şubesinin, alış maliyeti yalnız yöneticide. Müdür kendi mağazasının satış ve liste fiyatını da yazar (kafede fiyat değiştirme yalnız yöneticide; mağazada bu fark bilinçli; müdür fiyatı yazsın mı, yalnız önersin mi sahibe soruldu). Mağazada kimin ne gördüğü ve yaptığı: [MAGAZA-STOK.md › Kim ne görür, ne yapar](MAGAZA-STOK.md#14-kim-ne-görür-ne-yapar-kp-56) | yönetici, müdür |
+| `katalog.yonet` | Perakende kataloğu (mağaza şubesinin ürünleri; [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)): okumak ve yazmak; müdür yalnız kendi şubesinin, alış maliyeti yalnız yöneticide. Müdür kendi mağazasının satış ve liste fiyatını da yazar (kafede fiyat değiştirme yalnız yöneticide; mağazada bu fark bilinçli; müdür fiyatı yazsın mı, yalnız önersin mi sahibe soruldu) | yönetici, müdür |
 <!-- Mağaza stok belgesinin yetenekleri (KP-46a). Sayım ekranı KP-48a'da geldi (yalnız mağaza şubesinde; yol
 `MAGAZA_PATHS`, src/lib/roles.ts: müdür ve personelin açık yollarında, personelin kafe listesi STAFF_PATHS'te değil); bitirme
 ve onay ekranı KP-48b'de geldi (Bitir `stok.say`; fark listesi, onay, saymaya devam, iptal ve geri çekme `stok.onay`; sayan

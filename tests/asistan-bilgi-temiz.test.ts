@@ -60,6 +60,28 @@ test("üretilmiş bilgi tabanı: şube belgesinde kod adı düşünce yarım kal
   assert.deepEqual(bulgu, [], "belgede cümleyi kod adı olmadan da okunur yazın, sonra npm run asistan:bilgi");
 });
 
+// Asistandan hariç belgeye bağlantının metni (KP-56 incelemesi, 14 Aralık 2026): üretici belge adını ve "› bölüm adı"nı ilk
+// virgülde keserek düşürür; "[MAGAZA-STOK.md › Kim ne görür, ne yapar](…)" bilgide "…, ne yapar · yönetici" ve "(ne yapar'da)"
+// kalıntısı bırakıyordu. Bağlantı metni virgülsüz yazılır ("[MAGAZA-STOK.md §14](…)")
+test("docs/*.md: asistandan hariç belgeye bağlantının metninde \"›\"dan sonra virgül yok; bilgide kesik bölüm adı kalmadı", () => {
+  const dir = join(process.cwd(), "docs");
+  const haric = new Set<string>(EXCLUDED_DOCS);
+  const bulgu: string[] = [];
+  for (const ad of readdirSync(dir).filter((f) => f.endsWith(".md") && !haric.has(f))) {
+    const md = readFileSync(join(dir, ad), "utf8");
+    for (const m of md.matchAll(/\[([^\]]*?([\w.-]+\.md)\s*›[^\]]*)\]\(/g)) if (haric.has(m[2]) && /›[^\]]*[,;:]/.test(m[1])) bulgu.push(`${ad}: [${m[1]}]`);
+  }
+  assert.deepEqual(bulgu, [], "bağlantı metnini virgülsüz yazın (ör. [MAGAZA-STOK.md §14](…)), sonra npm run asistan:bilgi");
+  // Bilinen üç kalıntı bilgide yok (docs/ROLLER.md, docs/BUGUN.md, docs/SUBE.md)
+  const metin = KNOWLEDGE.map((s) => s.text).join("\n");
+  for (const k of [", ne yapar ·", "; ne yapar)", "(ne yapar'da)"]) assert.ok(!metin.includes(k), `bilgide kesik bölüm adı: ${k}`);
+  // Üretici bu biçimi temiz düşürür
+  assert.equal(
+    plainDoc("Stoğu açık mağazada alt menü Sayım'la başlar (rol başına hücreler: [MAGAZA-STOK.md §14](MAGAZA-STOK.md#14-kim-ne-görür-ne-yapar-kp-56)). Bugün'ün kapalı ekrana giden satırları da yok."),
+    "Stoğu açık mağazada alt menü Sayım'la başlar. Bugün'ün kapalı ekrana giden satırları da yok.",
+  );
+});
+
 test("üretilmiş bilgi tabanı: bölüm başlığı ve metni boş değil, satır başında yalnız ayırıcı yok", () => {
   for (const s of KNOWLEDGE) {
     assert.ok(s.title.trim().length > 0 && s.docTitle.trim().length > 0, s.doc);

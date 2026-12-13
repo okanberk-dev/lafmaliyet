@@ -820,6 +820,8 @@ Mağaza ve yurt dışı şubesinin (`kimlikZorunlu`) personeli hep kendi şubesi
 - **a.** Personel ve müdür hesabının şubesi mağaza ya da yurt dışı şubesinden boşaltılamaz ("Nairobi mağaza ya da yurt dışı
   şubesi: hesabı şubesiz kalamaz…"); açık fiziksel şubelerin hepsi mağaza ya da yurt dışıysa yeni hesap şubesiz açılmaz.
 - **b.** Şubesiz personelin şube seçicisi mağaza ve yurt dışı şubesini göstermez, seçimi kabul etmez ("Tümü"ye döner).
+  "Tümü"de de görmez (kontrol listesinin şube satırı, şubenin kendi listesi, şube sorusunun düğmesi) ve o şubeye yazamaz,
+  kaydını açamaz (formun şubesi, kimlikle açılan kayıt; `gorunurSubeler`, src/server/branch-scope.ts).
 - **c.** Şubesi pasife alınan mağazanın personeli oturumsuz (girişte nedeni söylenir), bildirim almaz; "Tümü"ye düşüp kafenin
   verisini görmez. Kafe şubesinin personeli bugünkü gibi.
 - **d.** Şube kurulumu şubesiz hesabı mağazanın hesabı olarak kullanırsa hesabı şubeye bağlar.

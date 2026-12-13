@@ -57,7 +57,8 @@ function look(s: MagazaGunuSatiri): { icon: React.ReactNode; tone: PastelTone } 
 /**
  * Bugün · mağaza kartı ("Bugün mağazada"): perakende şubede "Bugün kafede"nin yerinde. Süren sayım ve taslak mal kabul;
  * yetkiliye onay bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı; sonda bugünün vardiyası. Yalnız sayı ve bağlantı: para,
- * beklenen ve fark yok; yabancı para birimli mağazada da çizilir. Kart şubenin dilinde (`lang`); başlıktaki düğme Sayımlar'a
+ * beklenen ve fark yok; yabancı para birimli mağazada da çizilir. Kart şubenin dilinde (`lang`; noktanın ekran okuyucu
+ * etiketi de); başlıktaki düğme Sayımlar'a
  */
 export function TodayStore({ kart, vardiya }: { kart: MagazaKarti; vardiya: string | null }) {
   const m = magazaGunuMetinleri(kart.dil);
@@ -77,7 +78,7 @@ export function TodayStore({ kart, vardiya }: { kart: MagazaKarti; vardiya: stri
         <ActivityList>
           {satirlar.map((s) => {
             const { icon, tone } = look(s);
-            return <ActivityItem key={s.key} icon={icon} tone={tone} title={s.metin} href={s.href} dot={s.ton === "onay" ? "info" : undefined} wrap />;
+            return <ActivityItem key={s.key} icon={icon} tone={tone} title={s.metin} href={s.href} dot={s.ton === "onay" ? "info" : undefined} dotLabel={m.onemli} wrap />;
           })}
           {/* Bugünün vardiyası (docs/VARDIYA.md): kafede "Bugün kafede" kartındaydı */}
           {vardiya ? <ActivityItem key="vardiya" icon={<UsersRound />} tone={2} title={vardiya} href={VARDIYA_PATH} wrap /> : null}

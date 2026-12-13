@@ -42,6 +42,8 @@ export interface MagazaGunuMetinleri {
   malKabul: (n: number) => string;
   cikis: (n: number) => string;
   bos: string;
+  /** Yetkilinin bekleyen satırındaki noktanın ekran okuyucu etiketi (ActivityItem `dotLabel`) */
+  onemli: string;
 }
 
 const sayiTr = (n: number) => n.toLocaleString("tr-TR");
@@ -56,6 +58,7 @@ export const MAGAZA_GUNU_METINLERI: Readonly<Record<SubeDili, MagazaGunuMetinler
     malKabul: (n) => `${sayiTr(n)} mal kabul taslakta`,
     cikis: (n) => `${sayiTr(n)} stok çıkışı tamamlanmayı bekliyor`,
     bos: "Süren sayım ya da taslak belge yok",
+    onemli: "Önemli",
   },
   en: {
     baslik: "Today in the store",
@@ -65,6 +68,7 @@ export const MAGAZA_GUNU_METINLERI: Readonly<Record<SubeDili, MagazaGunuMetinler
     malKabul: (n) => (n === 1 ? "1 goods receipt in draft" : `${sayiEn(n)} goods receipts in draft`),
     cikis: (n) => (n === 1 ? "1 stock removal waiting to be completed" : `${sayiEn(n)} stock removals waiting to be completed`),
     bos: "No count in progress and no drafts",
+    onemli: "Important",
   },
 };
 

@@ -113,6 +113,7 @@ test("metinler: iki dilde aynı anahtarlar; İngilizcede Türkçe harf yok; hiç
       m.sayimDugmesi,
       m.onay,
       m.bos,
+      m.onemli,
       ...[true, false].flatMap((bolum) => [true, false].map((acilis) => m.sayim({ bolum, acilis }))),
       ...[1, 2, 1500].flatMap((n) => [m.malKabul(n), m.cikis(n)]),
     ];
@@ -137,12 +138,17 @@ test("kart: başlık, Sayım düğmesi, satırlar ve vardiya şubenin dilinde; p
   const gorunen = en.replace(/<[^>]+>/g, " ");
   assert.doesNotMatch(gorunen, TURKCE, "İngilizce kartta Türkçe harf yok");
   assert.doesNotMatch(gorunen, PARA_IZI, "kartta para ve beklenen yok");
+  // Öznitelikler de şubenin dilinde (KP-56 incelemesi): yetkilinin bekleyen satırının noktası ekran okuyucuya "Important" der
+  assert.match(en, /role="img" aria-label="Important"/, "onay bekleyen satırın noktası İngilizce");
+  assert.doesNotMatch(en, TURKCE, "İngilizce kartın ham HTML'inde (aria-label dahil) Türkçe harf yok");
+  assert.doesNotMatch(en, /aria-label="Önemli"/, "Türkçe etiket kalmadı");
   const tr = html(TodayStore, { kart: { gun: sayan, dil: "tr" }, vardiya: null });
   assert.match(tr, /lang="tr"/);
   assert.match(tr, /Bugün mağazada/);
   assert.match(tr, /href="\/panel\/magaza\/sayim\/12"/);
   assert.doesNotMatch(tr, /vardiya/, "vardiya yoksa satır yok");
   assert.doesNotMatch(tr.replace(/<[^>]+>/g, " "), PARA_IZI);
+  assert.match(html(TodayStore, { kart: { gun: yetkili, dil: "tr" }, vardiya: null }), /role="img" aria-label="Önemli"/, "Türkçe kartta etiket bugünkü gibi");
   // Vardiya satırı: Türkçe bugünkü gibi, İngilizce "On shift … and N more"
   const cok = ["Ayşe", "Can", "Ece", "Deniz", "Efe"].map((name, i) => ({ name, startMin: 600 + i * 60, endMin: 1200 }));
   assert.equal(todayShiftText(cok), "Vardiyada: Ayşe 10:00–20:00 · Can 11:00–20:00 · Ece 12:00–20:00 · ve 2 kişi");

@@ -21,7 +21,6 @@ sonra" ya da "Bugünün işleri tamam".
 | **Kıyas** | Yönetici | Şubelerde dün / bugün'ün altında, Genel bakış'taki kartın aynısı tek sütunda ([KIYAS.md](KIYAS.md)): son kapanmış iş gününün cirosu (bütün şubeler bugünü kapattıysa bugün, yoksa dün; 05:00 kuralı), önceki gün, geçen hafta aynı gün ve geçen ay aynı tarih ile tutar, ₺ fark ve yüzde hapı ("↑ +%12,4"); hafta başından, ay başından ve son 7 günün ciro toplamı ve kıyası; fiş ve ortalama fiş veri varsa. Seçili şubeye uyar. "Veri yok" ve "satış yok" sıfır gibi yazılmaz; Marina'nın geçiş günü öncesi AsilPOS deneme günleri sayılmaz. Okunamazsa ya da kasa hiç kullanılmadıysa kart çizilmez |
 | **İçgörüler** | Yönetici | Şubelerde dün / bugün'ün altında, en önemli 3 not (başlık ve rakam; kasa satırlarından çıkanlar: ciro, fiş, ödenmez / ikram, kasa farkı), altında Genel bakış'a bağlantı ([ICGORULER.md](ICGORULER.md)). Okunamazsa ya da online kanal seçiliyse kart çizilmez |
 | **Bugün kafede** | İkisi | Karaoke odası (süren oturum ya da "Süre doldu", iş gününün rezervasyonları ve rezervasyonsuz oturumları, sıradaki; ödenmemiş tutma ve iptal sayılmaz) ve uygulama siparişleri ("2 açık uygulama siparişi · 1 teslime hazır"; yalnız sayı, liste son 30 dakikada siteden doğrulanmadıysa yazılmaz: bağlantı kopmuş olabilir; Siparişler ekranına götürür). Satırın kendi adresi varsa ona götürür, yoksa bar ekranına; tatlı satırı bağlantısız. Sonda Siparişler ekranının Tükenenler kartıyla kapatılıp hâlâ satışta olmayan ürünler: "Tükendi: Tiramisu, Cheesecake" (en eskisi önce, en çok 3 ad), `/panel/siparisler#tukenenler`'e götürür; personelin kaydı 16 saatten eskiyse uyarı rengi ve "Tiramisu 2 gündür tükendi: geldiyse satışa açın" (dalga 10 §2.1, [SITE-MENU.md](SITE-MENU.md) › Personel: Tükendi / Satışa aç). "Bar ekranı" düğmesi. Tutar ve sipariş sahibinin adı yazmaz. laffogato.net bağlı değilse ve bugün oturum yoksa görünmez |
-
 | **Bugün mağazada** | İkisi | Yalnız mağaza (perakende) şubesinde, "Bugün kafede"nin yerinde ve sağ sütunun başında: süren sayım, taslak mal kabul; yönetici ve müdürde onay bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı; bugünün vardiyası. Yalnız sayı ve bağlantı (aşağıda **Mağaza şubesinde**) |
 
 Geniş ekranda (xl) solda Yapılacaklar, sağda öteki kartlar (yöneticide Şubelerde dün / bugün, İçgörüler, Kıyas, Hatırlatıcılarım, Yaklaşan ödemeler, Bugün
@@ -99,7 +98,7 @@ sabit sütunlu personel yükleyicilerini okur). Dünün kapalı gün durumu `clo
 
 ## Mağaza şubesinde
 
-Mağaza (perakende) şubesi seçiliyken (KP-56, 14 Aralık 2026; [MAGAZA-STOK.md › Kim ne görür, ne yapar](MAGAZA-STOK.md#14-kim-ne-görür-ne-yapar-kp-56)):
+Mağaza (perakende) şubesi seçiliyken (KP-56, 14 Aralık 2026; [MAGAZA-STOK.md §14](MAGAZA-STOK.md#14-kim-ne-görür-ne-yapar-kp-56)):
 
 - **"Bugün kafede" kartı ve "Bar ekranı" düğmesi yok** (karaoke, uygulama siparişi ve Tükendi satırları kafenin).
 - **Bugün mağazada** kartı sağ sütunun başında, şubenin dilinde (Nairobi'de İngilizce "Today in the store"); başlıkta

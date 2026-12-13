@@ -695,8 +695,8 @@ kapısı, [Yeni şube: sihirbaz](#yeni-şube-sihirbaz-8-aralık-2026)): ülke ku
 - **Menü**: kenar çubuğu, telefonun çekmecesi, alt menü, komut paleti ve bölüm sekmeleri (Maaşlar, Nakit planı, Sayım,
   Tutarlılık, Kaçak) kapalı ekranı göstermez; komut paletinin kayıt araması da kapalı ekrana götüren kaydı (perakende
   şubede hammadde) listelemez. Perakende şubede "Kafe" grubunun adı **Mağaza**; personelin alt menüsünde
-  Siparişler, Karaoke ve Reçeteler yerine Zayi, Kontrol ve Vardiya; stoğu açık mağazada alt menü Sayım'la başlar (hücreleri
-  rol başına [MAGAZA-STOK.md › Kim ne görür, ne yapar](MAGAZA-STOK.md#14-kim-ne-görür-ne-yapar-kp-56)'da). Bugün'ün kapalı
+  Siparişler, Karaoke ve Reçeteler yerine Zayi, Kontrol ve Vardiya; stoğu açık mağazada alt menü Sayım'la başlar (rol başına
+  hücreler: [MAGAZA-STOK.md §14](MAGAZA-STOK.md#14-kim-ne-görür-ne-yapar-kp-56)). Bugün'ün kapalı
   ekrana giden satırları (ay sonu sayımı, Paraşüt ürün bağlantıları, fiyatsız hammadde) da yok; "Bugün kafede" kartının
   yerinde "Bugün mağazada" kartı ([BUGUN.md › Mağaza şubesinde](BUGUN.md#mağaza-şubesinde)).
 - **Adresle açılırsa** ekran "Hammaddeler bu şubede kullanılmıyor" der ve açık olduğu şubelerin düğmelerini verir
@@ -739,9 +739,14 @@ birindedir:
 | Sınıf | Anlamı | Para birimi Türk lirası olmayan şubede |
 | --- | --- | --- |
 | Parasız | Tutar göstermez ve yazmaz: Vardiya, Kontrol listeleri (düzenleme ve geçmiş dahil), Hatırlatıcılarım, Personel belgeleri, Tahmini stok, Kullanıcılar, Şubeler, Şube ayarları, Yardım, Hesabım | Açık |
-| Para | Tutar gösterir ya da yazar ve henüz şubenin para birimine geçmedi: geri kalan 42 ekran (Genel bakış, Bugün, Kasa raporu, Satışlar, Giderler, Ürünler, Raporlar, Ayarlar…) | Kapalı |
+| Para | Tutar gösterir ya da yazar ve henüz şubenin para birimine geçmedi: geri kalan 42 ekran (Genel bakış, Bugün, Kasa raporu, Satışlar, Giderler, Ürünler, Raporlar, Ayarlar…) | Kapalı; Bugün mağaza şubesinde parasız açılır (aşağıda) |
 | Hazır | Şubenin para birimine geçti | Açık |
 
+- **Bugün mağaza (perakende) şubesinde parasız açılır** (KP-56, 14 Aralık 2026): Nairobi gibi para birimi Türk lirası
+  olmayan mağazada Bugün kapalı değildir; para biçimleyen kart (Şubelerde dün / bugün, İçgörüler, kritik stok, Yaklaşan
+  ödemeler) çizilmez, Yapılacaklar'da yalnız parasız ekrana götüren satırlar kalır, "Bugün mağazada" kartı ve
+  Hatırlatıcılarım durur. Kafe şubesinde Bugün yabancı para biriminde bugünkü gibi kapalıdır (kayıtta Bugün'ün sınıfı şube
+  tipine göre: kafede para, mağazada parasız). Ayrıntı [BUGUN.md › Mağaza şubesinde](BUGUN.md#mağaza-şubesinde).
 - **Bugün hazır ekran yok.** Biçimleyicinin temeli geldi (P5; `paraBicimi`, `seciliPara`, `useParaBicimi`; adımlar
   [PARA-BICIMI.md](PARA-BICIMI.md)); ekranları dolduracak işler: P8 (Bugün, Kasa raporu), P10a (Genel bakış, Satışlar,
   Gelir-gider), P10b (Giderler, Aylık harcamalar, Zayi & ikram, Raporlar). Ekranını dönüştüren iş onu "hazır"a taşır ve
@@ -1143,8 +1148,8 @@ Yönetici şubeye bağlanmaz; bütün şubeleri görür ve seçiciyle süzer.
   personel başka şubenin kasadan çıkan satırını düzeltemez, silemez, isteğe konu edemez, fiş ekleyemez; başka şubenin
   zayi kaydını silemez ve silinmesini isteyemez; başka şubenin kasa raporu fotoğrafının kaldırılmasını isteyemez, kasa
   raporu e-postasını yeniden gönderemez. Eylem "Bu kayıt Marina şubesinin; hesabınız Tuzla şubesinde" der; başka
-  şubenin kasa ve fiş fotoğrafı `/api/foto/{id}`'de 403 döner. Yönetici, şubesiz personel ve şubesi pasif personel
-  serbest. Yeni kayıt zaten formun kasasına (`formTillBranch`) ya da seçili şubeye yazılır, kilitli personelde ikisi de
+  şubenin kasa ve fiş fotoğrafı `/api/foto/{id}`'de 403 döner. Yönetici serbest; şubesiz personel ve şubesi pasif
+  personel kafe şubelerinde serbest, mağaza ve yurt dışı şubesinin kaydında değil (aşağıda, kural b). Yeni kayıt zaten formun kasasına (`formTillBranch`) ya da seçili şubeye yazılır, kilitli personelde ikisi de
   kendi şubesidir.
 - Kafe şubesi pasife alınırsa kilit kalkar (kişi "Tümü"ye düşer); yönetici yeni şubesini seçer. Mağaza ve yurt dışı
   şubesinde kalkmaz (aşağıda, kural c).
@@ -1155,7 +1160,12 @@ Yönetici şubeye bağlanmaz; bütün şubeleri görür ve seçiciyle süzer.
     Açık fiziksel şubelerin hepsi mağaza ya da yurt dışıysa yeni personel hesabı şubesiz açılmaz ("Personelin şubesini
     seçin…"); kafe şubesi açıkken şubesiz personel bugünkü gibi açılır, kafe personelinin şubesi bugünkü gibi boşaltılır.
   - **b.** Şubesiz personelin (ve şubesi pasif kafe personelinin) şube seçicisi mağaza ve yurt dışı şubesini göstermez;
-    seçim de kabul edilmez, kapsam "Tümü"ye döner (çerez elle yazılsa da).
+    seçim de kabul edilmez, kapsam "Tümü"ye döner (çerez elle yazılsa da). "Tümü"de de görmez: Kontrol listeleri, Bugün ve
+    zil o şubelerin listesini ve bütün şubelerin listesinin o şubedeki satırını göstermez, "Hangi şubenin listesi?"
+    sorusunda o şubelerin düğmesi yoktur, adresle (`?sube=`) açılmaz. O şubelere yazamaz: formun şubesi mağaza ya da yurt
+    dışı şubesiyse kasa raporu, sayım, zayi ve kontrol listesi yanıtı "İzmir Mağaza mağaza ya da yurt dışı şubesi; hesabınız
+    bu şubeye bağlı değil, yazamazsınız" der; o şubenin kaydı kimliğiyle açılmaz ("Bu kayıt İzmir Mağaza şubesinin; hesabınız
+    bu şubeye bağlı değil"), fotoğrafı görünmez.
   - **c.** Şubesi pasife alınan mağaza ya da yurt dışı şubesinin personeli müdürün emsaliyle oturumsuzdur: oturumu yok
     sayılır, girişte "Hesabınızın şubesi kapalı: …" der, bildirim almaz. "Tümü"ye düşüp kafenin verisini görmez. Şube
     yeniden açılınca girer.
