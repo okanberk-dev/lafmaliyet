@@ -498,7 +498,8 @@ magazaUrunuKaydet, magazaUrunuArsivle, magazaUrununuAc, magazaTopluOnizle, magaz
 magazaUrunKarti'sı. Mağazanın fiyatı, indirimi ve vergi kodu yalnız mağazanın ekranından değişir (müdür kendi şubesininkini,
 işlem geçmişine adıyla); asistan kafeye kurulu kaldığı için mağazanın ürünlerini görmez, önermez ve değiştirmez (Tuzla, Marina
 ve "Tümü"nün asistan yanıtı değişmez; `npm run asistan:bilgi` bilgi tabanını aynı üretir). Girdi asistan mağazaya açılınca
-yazılır.
+yazılır. İçe aktarmanın (KP-21) eylemleri magazaIceAktarmaOnizle, magazaIceAktarmaYenidenOnizle, magazaIceAktarmaUygula,
+magazaIceAktarmaGeriAlOnizle, magazaIceAktarmaGeriAl, magazaIceAktarmaDosyasi; asistan bunları da kullanmaz.
 
 ---
 
