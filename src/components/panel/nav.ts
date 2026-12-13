@@ -569,9 +569,10 @@ export const FEATURE_SCREENS: readonly { href: string; any: readonly BranchFeatu
 export function screenFeatureOn(href: string, on?: readonly BranchFeature[], tip?: SubeTipi | null, para?: string | null): boolean {
   // Mağaza ekranları (KP-48a) yalnız tek perakende şubesinde, stok açıkken; tip ya da özellik verilmezse (Tümü, Yardım,
   // asistanın listesi) yok
-  if (magazaEkraniMi(href)) return magazaEkraniAcik(on, tip) && ekranParadaAcik(href, para);
+  if (magazaEkraniMi(href)) return magazaEkraniAcik(on, tip) && ekranParadaAcik(href, para, tip);
   if (!ekranTipteAcik(href, tip)) return false;
-  if (!ekranParadaAcik(href, para)) return false;
+  // Tip para biriminin sınıfına da girer (KP-56): Bugün yabancı para birimli mağazada parasız, açık
+  if (!ekranParadaAcik(href, para, tip)) return false;
   if (!on) return true;
   const path = href.split(/[?#]/)[0];
   const rule = FEATURE_SCREENS.find((r) => path === r.href || path.startsWith(`${r.href}/`));
@@ -597,14 +598,15 @@ export function navTreeFor(role: Role, features?: readonly BranchFeature[], tip?
  * Ağacın para birimi süzgeci (P3; src/lib/ekran-para.ts): navTreeFor'un (rol, özellik ve tip süzülmüş) ağacından seçili
  * şubenin para biriminde kapalı ekranları atar; aynı kuralla tek alt sayfası kalan grup doğrudan o sayfaya bağlanır, hiç
  * ekranı kalmayan grup (başlığıyla) düşer. Süzgeçler değişmeli olduğundan sonuç, iki koşulu birlikte uygulayan tek
- * süzgeçle aynıdır. "Tümü"de ve ana para birimli şubede (Tuzla, Marina) ağaç olduğu gibi döner (aynı dizi)
+ * süzgeçle aynıdır. `tip` seçili şubenin tipi: mağazada Bugün parasız (KP-56; ekranParadaAcik). "Tümü"de ve ana para
+ * birimli şubede (Tuzla, Marina) ağaç olduğu gibi döner (aynı dizi)
  */
-export function paraAgaci(tree: NavNode[], para: string | null | undefined): NavNode[] {
+export function paraAgaci(tree: NavNode[], para: string | null | undefined, tip?: SubeTipi | null): NavNode[] {
   if (anaParaBiriminde(para)) return tree;
   return tree
-    .map((n) => (n.children ? { ...n, children: n.children.filter((c) => ekranParadaAcik(c.href, para)) } : n))
+    .map((n) => (n.children ? { ...n, children: n.children.filter((c) => ekranParadaAcik(c.href, para, tip)) } : n))
     .map((n) => (n.children && n.children.length === 1 ? { ...n, label: n.children[0].label, href: n.children[0].href, children: undefined } : n))
-    .filter((n) => (n.children ? n.children.length > 0 : !!n.href && ekranParadaAcik(n.href, para)));
+    .filter((n) => (n.children ? n.children.length > 0 : !!n.href && ekranParadaAcik(n.href, para, tip)));
 }
 
 export function pathMatches(pathname: string, href: string, match: string[] = []) {
@@ -848,7 +850,15 @@ export function bottomNavFor(role: Role, opts: { assistant?: boolean; features?:
   const items = magazaninSayimi(role, withSpares(BOTTOM_NAV[role], BOTTOM_SPARES[role], opts.features, opts.tip, opts.para), opts);
   if (role !== "admin" || !opts.assistant) return items;
   const rest = items.filter((i) => i.id !== "genel");
-  return [...rest.slice(0, 2), ASSISTANT_TAB, ...rest.slice(2)];
+  const out = [...rest.slice(0, 2), ASSISTANT_TAB, ...rest.slice(2)];
+  // Genel bakış zaten yoksa (yabancı para birimli mağaza: yerinde Vardiya, Bugün açık; KP-56) beşi aşan hücre yedekten
+  // gelen son öğedir (Kontrol): hücre sayısı yine beş, boş hücre yok. Kafede ve Türk lirası şubesinde Genel bakış çıkar, liste aynı
+  if (out.length > BOTTOM_NAV[role].length) {
+    const yedek = new Set(BOTTOM_SPARES[role].map((s) => s.href));
+    const i = out.findLastIndex((x) => !!x.href && yedek.has(x.href));
+    if (i >= 0) out.splice(i, 1);
+  }
+  return out;
 }
 
 /**

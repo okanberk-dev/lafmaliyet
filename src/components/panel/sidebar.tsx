@@ -171,14 +171,15 @@ export function Sidebar({
   // şubede Türkiye'ye özel ekranlar yok. "Tümü"de ve kafe Türkiye şubesinde null ya da süzmeyen tip: ağaç bugünkü gibi
   const tip = branch ? kapsamSubeTipi(branch.scope, branch.branches) : null;
   // Tek şube seçiliyken o şubenin para birimi (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede biçimleyiciye
-  // geçmemiş para ekranları yok. "Tümü"de ve Tuzla, Marina'da null ya da TRY: ağaç, palet ve alt menü bugünkü gibi
+  // geçmemiş para ekranları yok; tip de verilir: mağazada Bugün parasız, açık (KP-56). "Tümü"de ve Tuzla, Marina'da null ya
+  // da TRY: ağaç, palet ve alt menü bugünkü gibi
   const para = branch ? kapsamParaBirimi(branch.scope, branch.branches) : null;
   const tree = navTreeFor(user.role, features, tip);
-  const agac = paraAgaci(tree, para);
+  const agac = paraAgaci(tree, para, tip);
   const title = mobileTitleFor(pathname);
   // Telefonun üst çubuğunda görülen şube (tek şube açıkken yok)
   const barBranch = branch ? topBarBranchLabel(branch.scope, branch.branches) : null;
-  const allowed = (i: NavItem) => i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para);
+  const allowed = (i: NavItem) => i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para, tip);
   // Mağaza ekranları (KP-49) ayrı listeden aynı kapıyla: kafede ve "Tümü"de palet bugünkü gibi
   const pages = paletSayfalari(allowed);
   // Paletin kayıt araması da (KP-10): tipte kapalı ekrana götüren kayıt (perakende şubede hammadde) yok. "Tümü"de ve kafe

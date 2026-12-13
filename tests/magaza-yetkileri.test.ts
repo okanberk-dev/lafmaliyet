@@ -13,15 +13,19 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 
-import { bottomNavFor, MAGAZA_PALETI, NAV_TREE, navTreeFor, paletSayfalari, screenFeatureOn, type NavItem } from "../src/components/panel/nav";
+import { BOTTOM_NAV, bottomNavFor, MAGAZA_PALETI, NAV_TREE, navTreeFor, paletSayfalari, screenFeatureOn, type NavItem } from "../src/components/panel/nav";
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
 import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { ekranParadaAcik } from "../src/lib/ekran-para";
 import { magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
 import {
+  altMenuTablosuMarkdown,
+  BUGUN_YOLU,
   hucreMetni,
   izinli,
   kurulumHesabiBaglanir,
+  MAGAZA_ALT_MENUSU,
+  MAGAZA_KISI_ADI,
   MAGAZA_KISI_ORNEGI,
   MAGAZA_KISILERI,
   MAGAZA_YETKI_TABLOSU,
@@ -66,6 +70,7 @@ const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
   urunler: ["✓ alış maliyetiyle", "✓ alış maliyetsiz", "✗", "✗"],
   "ice-aktar": ["✓", "✓ alış maliyeti sütunu yazılmaz", "✗", "✗"],
   "urun-bul": ["✓", "✓", "✓", "✗"],
+  bugun: ["✓ onay bekleyenlerle", "✓ onay bekleyenlerle", "✓ yalnız kendi işleri (kör)", "✗ kart yok"],
   "sayim-say": ["✓", "✓", "✓", "✗"],
   acilis: ["✓", "✓", "✗", "✗"],
   beklenen: ["✓", "✓", "✗", "✗"],
@@ -84,12 +89,14 @@ const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
   "subesiz-hesap": ["✗ eylem reddeder", "✗", "✗", "✗"],
 };
 
-test("tablo: kimlikler tekil, her satırın beklenen dört hücresi var; ekran satırı mağaza yolunda, kasa satırı dışında yetenek var", () => {
+test("tablo: kimlikler tekil, her satırın beklenen dört hücresi var; ekran satırı mağaza yolunda (ya da Bugün), kasa satırı dışında yetenek var", () => {
   const ids = MAGAZA_YETKI_TABLOSU.map((x) => x.id);
   assert.equal(new Set(ids).size, ids.length, "kimlikler tekil");
   assert.deepEqual([...ids].sort(), Object.keys(BEKLENEN).sort(), "beklenen tablo ile kod tablosu aynı satırlar");
+  // Mağaza yolunda olmayan tek ekran satırı Bugün'ün mağaza kartı (Karar 5)
+  assert.deepEqual(MAGAZA_YETKI_TABLOSU.filter((x) => x.tur === "ekran" && !magazaEkraniMi(x.yol ?? "")).map((x) => [x.id, x.yol]), [["bugun", BUGUN_YOLU]]);
   for (const x of MAGAZA_YETKI_TABLOSU) {
-    if (x.tur === "ekran") assert.ok(x.yol && magazaEkraniMi(x.yol), `${x.id}: ekran satırı mağaza yolunda`);
+    if (x.tur === "ekran") assert.ok(x.yol && (magazaEkraniMi(x.yol) || x.yol === BUGUN_YOLU), `${x.id}: ekran satırı mağaza yolunda ya da Bugün`);
     else assert.equal(x.yol, undefined, `${x.id}: yalnız ekran satırının yolu var`);
     if (x.tur === "kasa") assert.equal(x.yetenek, undefined, `${x.id}: kasanın satırı panel yeteneği taşımaz`);
     else if (!x.kimse) assert.ok(x.yetenek?.length, `${x.id}: yetenek var`);
@@ -329,6 +336,49 @@ test("menü: şubesiz kişide mağaza öğesi yok (ağaç, alt menü, palet); ka
   // Stok özelliğine bağlı tek öğe mağaza ekranları: başka hiçbir ekran stoğu istemez
   for (const n of [...NAV_TREE.flatMap((x) => [...(x.href ? [x] : []), ...(x.children ?? [])]), ...MAGAZA_PALETI].filter((i) => i.href && !magazaEkraniMi(i.href)) as { href: string }[])
     assert.equal(screenFeatureOn(n.href, ["stok"], nairobi), screenFeatureOn(n.href, [], nairobi), `${n.href}: stok özelliğine bağlı değil`);
+});
+
+test("alt menü (Karar 7): tablonun hücreleri bottomNavFor'la aynı; mağazada boş hücre yok, şubesizde mağaza hücresi yok", () => {
+  /** Kenar çubuğunun alt menüsü (sidebar.tsx › BottomNav): etiketler */
+  const alt = (scope: string, role: Parameters<typeof bottomNavFor>[0], subesiz: boolean, assistant: boolean) => {
+    const features = menuOzellikleri(BRANCH_FEATURE_IDS.filter((f) => featureInScope(f, scope, KUTUK)), subesiz);
+    return bottomNavFor(role, { assistant, features, tip: kapsamSubeTipi(scope, KUTUK), para: kapsamParaBirimi(scope, KUTUK) });
+  };
+  for (const [scope, alan] of [
+    ["izmir", "try"],
+    ["nairobi", "kes"],
+  ] as const) {
+    for (const k of ["yonetici", "mudur", "personel"] as const) {
+      const { role } = MAGAZA_KISI_ORNEGI[k];
+      const ad = (assistant: boolean) =>
+        alt(scope, role, false, assistant)
+          .map((i) => i.label)
+          .join(", ");
+      assert.equal(MAGAZA_ALT_MENUSU[k][alan], role === "admin" ? `${ad(false)} (asistanla: ${ad(true)})` : ad(false), `${scope} · ${k}`);
+      for (const assistant of [false, true]) {
+        const items = alt(scope, role, false, assistant);
+        // Boş hücre yok: hücre sayısı rolün hücre sayısı (ızgara öğe sayısı kadar), her hücrenin adı ve işi var; Sayım ilk hücrede
+        assert.equal(items.length, BOTTOM_NAV[role].length, `${scope} · ${k} · asistan ${assistant}: hücre sayısı`);
+        for (const i of items) assert.ok(i.label && (i.href || i.action || i.id === "menu"), `${scope} · ${k}: ${i.id} boş`);
+        assert.equal(items[0].href, "/panel/magaza/sayim", `${scope} · ${k}: Sayım ilk hücrede`);
+        assert.equal(new Set(items.map((i) => i.id)).size, items.length, `${scope} · ${k}: aynı hücre iki kez yok`);
+      }
+    }
+    // Bugün iki para biriminde de mağazanın alt menüsünde (Karar 5: KES'te parasız)
+    for (const r of ROLLER) assert.ok(alt(scope, r, false, false).some((i) => i.href === "/panel/bugun"), `${scope} · ${r}: Bugün alt menüde`);
+    // Şubesiz kişi (seçicide mağaza yok; seçmiş olsa da): mağaza hücresi yok, kalan hücreler boş değil
+    for (const r of ["staff", "manager"] as const) {
+      const items = alt(scope, r, true, false);
+      assert.ok(items.length > 0, `${scope} · ${r}: şubesizde alt menü var`);
+      for (const i of items) assert.equal(!!i.href && magazaEkraniMi(i.href), false, `${scope} · ${r}: şubesizde mağaza hücresi ${i.href}`);
+    }
+    assert.match(MAGAZA_ALT_MENUSU.subesiz[alan], /^mağaza hücresi yok/);
+  }
+  // Belgedeki hâli: başlık, ayraç, dört kişi
+  const md = altMenuTablosuMarkdown().split("\n");
+  assert.equal(md.length, 2 + MAGAZA_KISILERI.length);
+  assert.equal(md[0], "| Kişi | Türk lirası mağaza | Yabancı para birimli mağaza (KES) |");
+  for (const [i, k] of MAGAZA_KISILERI.entries()) assert.equal(md[i + 2], `| ${MAGAZA_KISI_ADI[k]} | ${MAGAZA_ALT_MENUSU[k].try} | ${MAGAZA_ALT_MENUSU[k].kes} |`);
 });
 
 test("menü: layout şubesizliği ve seçicinin şubelerini kenar çubuğuna verir", () => {

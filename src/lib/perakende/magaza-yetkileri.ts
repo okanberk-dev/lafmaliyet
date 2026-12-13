@@ -9,6 +9,9 @@
  * argümanı, sunucu eyleminin `requireCan`'ı ve veri katmanının kapısı tabloyla testle bağlı (tests/magaza-yetkileri.test.ts,
  * tests/magaza-yetkileri-db.test.ts).
  *
+ * Belgedeki iki tablo (docs/MAGAZA-STOK.md › Kim ne görür, ne yapar) buradan üretilir ve testle kodla aynı tutulur:
+ * `yetkiTablosuMarkdown` (rol × ekran × eylem; Bugün'ün mağaza kartı dahil) ve `altMenuTablosuMarkdown` (telefon alt menüsü).
+ *
  * Dört kişi: yönetici, müdür (kendi şubesi), personel (kendi şubesi) ve şubesiz personel. Şubesiz personel hiçbir mağaza
  * ekranını ve eylemini kullanamaz: mağaza kapısı onu veri katmanına inmeden boş durumla karşılar (`magazadaSubesiz`). Yurt
  * dışı ya da perakende şubenin personeli şubesiz kalamaz (kural a–d: `subesizKalamaz`, `subesizHesapRet`, `seciciSubeleri`,
@@ -20,6 +23,9 @@ import { can, canOpen, isAdmin, type Capability } from "../roles";
 import { kimlikZorunlu, type SubeTipi } from "../sube-tipi";
 
 import { MAGAZA_ICE_AKTAR_YOLU, MAGAZA_MAL_KABUL_YOLU, MAGAZA_SAYIM_YOLU, MAGAZA_STOK_CIKISI_YOLU, MAGAZA_URUN_BUL_YOLU, MAGAZA_URUNLER_YOLU } from "./magaza-ekranlari";
+
+/** Bugün ekranı (mağaza kartı satırının yolu; ekran mağaza yolunda değil, kafeyle ortak) */
+export const BUGUN_YOLU = "/panel/bugun";
 
 // ---------------------------------------------------------------- Kişiler
 
@@ -70,7 +76,7 @@ export interface YetkiSatiri {
   tur: YetkiSatirTuru;
   /** Satırın adı (belgede ve testte) */
   ad: string;
-  /** Ekran satırının yolu: proxy'nin kuralı `canOpen` (alt sayfaları dahil) */
+  /** Ekran satırının yolu: proxy'nin kuralı `canOpen` (alt sayfaları dahil). Mağaza yolu ya da Bugün (mağaza kartı) */
   yol?: string;
   /** Satırın yetenekleri: biri yeterli. Kasa satırında yok */
   yetenek?: readonly Capability[];
@@ -135,6 +141,15 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     yol: MAGAZA_URUN_BUL_YOLU,
     yetenek: ["stok.say"],
     eylemler: ["magazaUrunBul", "magazaUrunKarti"],
+  },
+  {
+    // Karar 5: mağazanın Bugün'ü (src/app/panel/bugun/today-magaza.tsx; yabancı para birimli mağazada da açık, parasız)
+    id: "bugun",
+    tur: "ekran",
+    ad: "Bugün: mağaza kartı (süren sayım, taslak mal kabul; onay bekleyen sayım ve stok çıkışı)",
+    yol: BUGUN_YOLU,
+    yetenek: ["stok.say"],
+    not: { yonetici: "onay bekleyenlerle", mudur: "onay bekleyenlerle", personel: "yalnız kendi işleri (kör)", subesiz: "kart yok" },
   },
   // ---- Eylemler
   {
@@ -231,6 +246,35 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     not: { yonetici: "eylem reddeder" },
   },
 ];
+
+// ---------------------------------------------------------------- Telefon alt menüsü (Karar 7)
+
+/**
+ * Telefon alt menüsü mağaza şubesinde (src/components/panel/nav.ts › bottomNavFor; testle aynı): Türk lirası mağaza ve
+ * yabancı para birimli (KES) mağaza. Sayım ilk hücrede; personelde ve müdürde Ürün bul ve Mal kabul; Bugün mağazada parasız
+ * olduğu için KES'te de açık (Karar 5). Hücre sayısı rolün hücre sayısı: boş hücre yok (yerine çekmecedeki günlük ekranlar:
+ * Kontrol, Vardiya). Yöneticide asistan açıkken Genel bakış (KES'te yedekten gelen son öğe) çıkar, Asistan ortaya girer.
+ * Şubesiz personel mağaza şubesini seçemez (kural b); seçmiş olsa da menüsünde mağaza öğesi yok (menuOzellikleri)
+ */
+export const MAGAZA_ALT_MENUSU: Readonly<Record<MagazaKisisi, { try: string; kes: string }>> = {
+  yonetici: {
+    try: "Sayım, Genel bakış, Bugün, Kasa, Tümü (asistanla: Sayım, Bugün, Asistan, Kasa, Tümü)",
+    kes: "Sayım, Vardiya, Bugün, Kontrol, Tümü (asistanla: Sayım, Vardiya, Asistan, Bugün, Tümü)",
+  },
+  mudur: { try: "Sayım, Ürün bul, Mal kabul, Bugün, Onaylar", kes: "Sayım, Ürün bul, Mal kabul, Bugün, Kontrol" },
+  personel: { try: "Sayım, Ürün bul, Mal kabul, Bugün, Kasa", kes: "Sayım, Ürün bul, Mal kabul, Bugün, Kontrol" },
+  subesiz: { try: "mağaza hücresi yok (mağazayı seçemez)", kes: "mağaza hücresi yok (mağazayı seçemez)" },
+};
+
+/** Alt menünün belgedeki tablosu (markdown): docs/MAGAZA-STOK.md'deki tablo bununla aynı olmalı (test) */
+export function altMenuTablosuMarkdown(): string {
+  const satir = (h: readonly string[]) => `| ${h.join(" | ")} |`;
+  return [
+    satir(["Kişi", "Türk lirası mağaza", "Yabancı para birimli mağaza (KES)"]),
+    satir(["---", "---", "---"]),
+    ...MAGAZA_KISILERI.map((k) => satir([MAGAZA_KISI_ADI[k], MAGAZA_ALT_MENUSU[k].try, MAGAZA_ALT_MENUSU[k].kes])),
+  ].join("\n");
+}
 
 /** Kasanın satırının hücresi: panelde kod yok, kasiyerin rolleri AsilPOS'ta */
 export const KASA_HUCRESI = "kasa (AsilPOS rolleri)";

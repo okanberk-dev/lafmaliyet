@@ -34,7 +34,7 @@ export function FeatureOff({
   /** Hiçbir şubede açık değilken açıklama (şube tipine bağlı ekran, KP-10: "Kafe şubelerinde kullanılır."); yoksa özelliğin metni */
   emptyText?: string;
 }) {
-  const acik = on.filter((b) => ekranTipteAcik(path, b) && ekranParadaAcik(path, b.currency));
+  const acik = on.filter((b) => ekranTipteAcik(path, b) && ekranParadaAcik(path, b.currency, b));
   const names = acik.map((b) => b.name).join(", ");
   const description = acik.length
     ? `${names} ${acik.length > 1 ? "şubelerinde" : "şubesinde"} açık.${locked ? "" : " O şubeyi seçince burada görünür."}`

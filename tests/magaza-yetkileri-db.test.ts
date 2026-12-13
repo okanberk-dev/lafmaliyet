@@ -24,7 +24,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES } from "../src/lib/branches";
-import { izinli, MAGAZA_KISILERI, MAGAZA_YETKI_TABLOSU, PERSONEL_SUBESI_KAPALI, SUBESIZ_YENI_HESAP, subesizKalamazMetni, type MagazaKisisi } from "../src/lib/perakende/magaza-yetkileri";
+import { BUGUN_YOLU, izinli, MAGAZA_KISILERI, MAGAZA_YETKI_TABLOSU, PERSONEL_SUBESI_KAPALI, SUBESIZ_YENI_HESAP, subesizKalamazMetni, type MagazaKisisi } from "../src/lib/perakende/magaza-yetkileri";
 import { can, type Capability } from "../src/lib/roles";
 import * as s from "../src/server/db/schema";
 
@@ -410,7 +410,8 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
   test("ekran satırları: ✓ hücre Nairobi'yi açar, yeteneği olmayan yönlendirilir, şubesiz kişi `subesiz` alır ve mağaza tablolarına sorgu gitmez", async () => {
     const kapi = await import("../src/app/panel/magaza/sayim/kapi");
     const ortak = await import("../src/app/panel/magaza/urunler/ortak");
-    const ekranlar = MAGAZA_YETKI_TABLOSU.filter((x) => x.tur === "ekran");
+    // Mağaza ekranları (Bugün'ün mağaza kartı ayrı testte: sayfası herkese açık, kartı çizilir ya da çizilmez)
+    const ekranlar = MAGAZA_YETKI_TABLOSU.filter((x) => x.tur === "ekran" && x.yol !== BUGUN_YOLU);
     assert.equal(ekranlar.length, 7);
     for (const satir of ekranlar) {
       const yetenek = satir.yetenek![0] as Extract<Capability, "stok.say" | "stok.onay" | "katalog.yonet">;
@@ -458,6 +459,116 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     await oturum(kisi.ana, ALL_BRANCHES);
     const tumu = await kapi.magazaKapisi("stok.say");
     assert.equal(!tumu.acik && tumu.neden, "tumu");
+  });
+
+  // ---------------------------------------------------------------- Bugün'ün mağaza kartı (Karar 5)
+
+  test("ekran satırı bugun: veri katmanı sayana kendi işini, yetkiliye bekleyenleri verir; şubesiz ve başka mağaza giremez", async () => {
+    const satir = MAGAZA_YETKI_TABLOSU.find((x) => x.id === "bugun");
+    assert.ok(satir, "bugun satırı tabloda");
+    assert.deepEqual(MAGAZA_KISILERI.map((tk) => izinli(satir, tk)), [true, true, true, false], "yalnız şubesiz kişide kart yok");
+    const t = s.magazaStokBelgeleri;
+    /** Şubenin taslak fişleri: sayı ve tekse kimliği (beklenen değer veritabanından; önceki testlerin taslakları da sayılır) */
+    const taslak = async (sube: string, tur: "mal_kabul" | "cikis") => {
+      const ids = (await db.select({ id: t.id }).from(t).where(and(eq(t.branchId, sube), eq(t.tur, tur), eq(t.durum, "taslak")))).map((x) => x.id);
+      return { sayi: ids.length, id: ids.length === 1 ? ids[0] : null };
+    };
+    await kapat();
+    try {
+      // Mombasa boş: kart "boş" satırını verir; tek taslak doğrudan belgeye
+      assert.deepEqual(await b.magazaGunu(kisi.mombasaMuduru, "mombasa"), { sayim: null, malKabul: { sayi: 0, id: null }, onay: null, cikis: { sayi: 0, id: null } });
+      const mk = (await b.belgeAc(kisi.mombasaMuduru, "mombasa", MAL_KABUL)).id;
+      const ck = (await b.belgeAc(kisi.mombasaMuduru, "mombasa", CIKIS)).id;
+      assert.deepEqual(await b.magazaGunu(kisi.mombasaMuduru, "mombasa"), { sayim: null, malKabul: { sayi: 1, id: mk }, onay: null, cikis: { sayi: 1, id: ck } });
+      assert.deepEqual(await b.magazaGunu(kisi.ana, "mombasa"), { sayim: null, malKabul: { sayi: 1, id: mk }, onay: null, cikis: { sayi: 1, id: ck } }, "yönetici her mağazada");
+      await b.belgeyiIptalEt(kisi.mombasaMuduru, mk, IPTAL);
+      await b.belgeyiIptalEt(kisi.mombasaMuduru, ck, IPTAL);
+
+      // Nairobi: süren sayım, taslak mal kabul ve çıkış
+      const sayim = (await b.belgeAc(kisi.nairobiPersoneli, "nairobi", { tur: "sayim", kapsam: "tam" })).id;
+      await tazeFis(MAL_KABUL);
+      await tazeFis(CIKIS);
+      const malKabul = await taslak("nairobi", "mal_kabul");
+      const cikis = await taslak("nairobi", "cikis");
+      assert.ok(malKabul.sayi >= 1 && cikis.sayi >= 1, `taslaklar: ${malKabul.sayi} mal kabul, ${cikis.sayi} çıkış`);
+      const surer = { id: sayim, bolum: false, acilis: false };
+      for (const x of [kisi.ana, kisi.nairobiMuduru]) assert.deepEqual(await b.magazaGunu(x, "nairobi"), { sayim: surer, malKabul, onay: null, cikis }, x.name);
+      // Personel: kendi işi; yetkilinin alanları yok (sorgusu da yok: çıkış taslakları okunmaz)
+      gunluk.length = 0;
+      const personel = await b.magazaGunu(kisi.nairobiPersoneli, "nairobi", gunlukluDb);
+      assert.deepEqual(personel, { sayim: surer, malKabul, onay: null, cikis: null }, "personel");
+      const sorgular = gunluk.filter((q) => /magaza_stok_belgeleri/.test(q));
+      assert.equal(sorgular.length, 2, `iki sorgu (süren sayım, taslak sayısı): ${sorgular.join(" | ")}`);
+      assert.deepEqual(
+        gunluk.filter((q) => /magaza_stok_okutmalari|magaza_stok_belge_satirlari|perakende_urunler/.test(q)),
+        [],
+        "okutma, belge satırı ve ürün okunmaz",
+      );
+
+      // Sayım incelemede (kasanın sonucu yazıldı; burada doğrudan): yetkiliye onay satırı, personelde sayım satırı da yok
+      await b.okutmalariYaz(kisi.nairobiPersoneli, sayim, gonderim());
+      await b.sayimiBitir(kisi.nairobiPersoneli, sayim);
+      await db.update(t).set({ durum: "incelemede" }).where(eq(t.id, sayim));
+      for (const x of [kisi.ana, kisi.nairobiMuduru]) assert.deepEqual(await b.magazaGunu(x, "nairobi"), { sayim: null, malKabul, onay: { id: sayim }, cikis }, `${x.name}: onay`);
+      assert.deepEqual(await b.magazaGunu(kisi.nairobiPersoneli, "nairobi"), { sayim: null, malKabul, onay: null, cikis: null }, "personel: incelemedeki sayım yok");
+
+      // Kapılar: şubesiz, başka mağaza, Tümü, kafe şubesi
+      await reddeder(b.magazaGunu(kisi.subesiz, "nairobi"), b.STOK_SUBESIZ, "şubesiz");
+      await reddeder(b.magazaGunu(kisi.mombasaMuduru, "nairobi"), b.STOK_BASKA_SUBE, "başka mağazanın müdürü");
+      await reddeder(b.magazaGunu(kisi.ana, ALL_BRANCHES), b.STOK_TUMU, "Tümü");
+      await reddeder(b.magazaGunu(kisi.ana, "tuzla"), b.STOK_PERAKENDE_DEGIL, "kafe şubesi");
+      await reddeder(b.magazaGunu(kisi.tuzlaPersoneli, "tuzla"), b.STOK_PERAKENDE_DEGIL, "kafe personeli");
+    } finally {
+      await kapat();
+    }
+  });
+
+  test("ekran satırı bugun: kartın yükleyicisi oturumla; Nairobi İngilizce, kafede, Tümü'de ve şubesizde mağaza tablosuna sorgu yok", async () => {
+    const { loadMagazaKarti } = await import("../src/app/panel/bugun/today-magaza");
+    const yukle = async (k0: Kisi, sube?: string) => {
+      await oturum(k0, sube);
+      const user = await dal.getCurrentUser();
+      assert.ok(user, `${k0.name}: oturum`);
+      const asil = globalDb.__lafDb;
+      globalDb.__lafDb = gunlukluDb;
+      gunluk.length = 0;
+      try {
+        return { kart: await loadMagazaKarti(user), sorgu: gunluk.filter((q) => /magaza_stok_|perakende_/.test(q)) };
+      } finally {
+        globalDb.__lafDb = asil;
+      }
+    };
+    for (const [k0, sube] of [
+      [kisi.ana, "nairobi"],
+      [kisi.nairobiMuduru, undefined],
+      [kisi.nairobiPersoneli, undefined],
+    ] as const) {
+      const { kart, sorgu } = await yukle(k0, sube);
+      assert.ok(kart, `${k0.name}: kart çizilir`);
+      assert.equal(kart.dil, "en", `${k0.name}: şubenin dili`);
+      assert.equal(kart.gun.cikis === null, k0.role === "staff", `${k0.name}: yetkilinin alanları`);
+      assert.ok(sorgu.length > 0, `${k0.name}: günlüklü bağlantı kullanıldı`);
+    }
+    for (const [k0, sube, ad] of [
+      [kisi.subesiz, "nairobi", "şubesiz kişi (çerezle mağaza seçmiş olsa da)"],
+      [kisi.subesiz, undefined, "şubesiz kişi"],
+      [kisi.ana, ALL_BRANCHES, "Tümü"],
+      [kisi.ana, "tuzla", "kafe şubesi"],
+      [kisi.tuzlaPersoneli, undefined, "kafe personeli"],
+    ] as const) {
+      const { kart, sorgu } = await yukle(k0, sube);
+      assert.equal(kart, null, `${ad}: kart yok`);
+      assert.deepEqual(sorgu, [], `${ad}: mağaza tablosuna sorgu`);
+    }
+    // Stoğu kapalı mağaza: kart yok, sorgu yok
+    await db.update(s.branches).set({ features: STOKLU.filter((f) => f !== "stok") }).where(eq(s.branches.id, "nairobi"));
+    try {
+      const { kart, sorgu } = await yukle(kisi.nairobiMuduru);
+      assert.equal(kart, null, "stoğu kapalı mağaza: kart yok");
+      assert.deepEqual(sorgu, [], "stoğu kapalı mağaza: sorgu yok");
+    } finally {
+      await db.update(s.branches).set({ features: STOKLU }).where(eq(s.branches.id, "nairobi"));
+    }
   });
 
   // ---------------------------------------------------------------- Kayıt kuralları
