@@ -36,13 +36,19 @@ async function paraBirimiOf(branchId?: string | null): Promise<string | null> {
   return branchId ? kapsamParaBirimi(branchId, await listBranches()) : await seciliParaBirimi();
 }
 
+/** `branchId` verilirse o şubenin, verilmezse seçili kapsamın tipi */
+async function tipOf(branchId?: string | null): Promise<SubeTipi | null> {
+  return branchId ? kapsamSubeTipi(branchId, await listBranches()) : await seciliSubeTipi();
+}
+
 /**
  * Ekranın eylemi para birimince reddedilir mi (P3): reddedilirse metin ("Aylık harcamalar bu şubenin para biriminde
  * henüz kullanılamıyor"), yoksa null. `branchId` verilirse (formun şubesi) o şubenin, verilmezse seçili şubenin para
- * birimine bakılır. "Tümü", online kanal ve Türk lirasıyla çalışan şube serbest
+ * birimine bakılır. "Tümü", online kanal ve Türk lirasıyla çalışan şube serbest. Şubenin tipi de geçer: mağazada sınıfı
+ * başka olan ekran (KP-56: Bugün mağazada parasız) sayfanın kapısıyla aynı sonucu verir
  */
 export async function paraKapaliHatasi(href: string, branchId?: string | null): Promise<string | null> {
-  return ekranParadaAcik(href, await paraBirimiOf(branchId)) ? null : paraKapaliHatasiMetni(href);
+  return ekranParadaAcik(href, await paraBirimiOf(branchId), await tipOf(branchId)) ? null : paraKapaliHatasiMetni(href);
 }
 
 /**
@@ -64,7 +70,7 @@ export async function paraAcikOlmali(href: string, branchId?: string | null): Pr
 export async function ekranKapaliHatasi(href: string, branchId?: string | null): Promise<string | null> {
   const e = tipliEkran(href);
   if (e) {
-    const tip = branchId ? kapsamSubeTipi(branchId, await listBranches()) : await seciliSubeTipi();
+    const tip = await tipOf(branchId);
     if (!ekranTipteAcik(href, tip)) return `${e.ad} bu şubede kullanılmıyor`;
   }
   return paraKapaliHatasi(href, branchId);
