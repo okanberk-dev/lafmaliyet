@@ -412,9 +412,49 @@ işler), KP-48a, KP-48b ve KP-49 denemeleri yeniden geçti; docs/PERAKENDE-KATAL
 gider, odaktaki kutuya yazılmaz; yazı kutusunda Enter kaydetmez); Ürünler'in kutusunda yalnız barkodun tam eşleşmesi ürünü
 doğrudan açar (stok kodu listede başıyla aranır); yuvarlamada kaybolan indirim (1 KES'e %15) ürünü atlar; bölüm sayımına
 okutulan kapsam dışı ürünün adedi de sayana gizli. Açık kalan (KP-56'nın tablosunda karar): bölümün dışındaki ürünün adedi,
-sayıma okutulmadan önce Ürün bul'da görülebilir (plan §9 s.16 yalnız kapsamdakini gizler). Sıradaki: KP-21 (CSV/XLSX ile toplu içe aktarma), KP-22 (menü ucunda perakende kalemi; kataloğun
+sayıma okutulmadan önce Ürün bul'da görülebilir (plan §9 s.16 yalnız kapsamdakini gizler). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun
 kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar ve maliyeti görenler, farkın para değeri), KP-53 (mağaza belgelerinin
 bildirimi), KP-48c (dosyadan açılış sayımı), KP-47b (kamerayla okutma).
+
+**KP-21 toplu içe aktarma (13 Ara):** dal `perakende-ice-aktarma`, `perakende-urunler`'in (KP-23) üstünde (itildi, PR
+açılmadı; taban `perakende-urunler`; göç 0134 yalnız ekleme: `perakende_ice_aktarmalar` ve `perakende_ice_aktarma_urunleri`;
+sürüm 0.75.0). Mağazada Ürünler başlığında **Import** (`/panel/magaza/urunler/ice-aktar`, `katalog.yonet`; menüye ve palete
+girmez): bugünkü katalog .xlsx olarak indirilir (Panel ID sütunu, kod sütunları metin biçiminde, Instructions sayfası;
+müdürünkinde Cost yok), düzenlenip .xlsx ya da .csv olarak yüklenir (4 MB, 10.000 satır; dosya sunucuda okunur, .xlsx'in
+açılmış boyutu sınırlı); önizlemede sayaçlar, ilk 100 hata, 50 uyarı ve 50 değişiklik (eski → yeni); onay penceresiyle
+uygulama; hatalı satırlar dosyası (düzeltilip olduğu gibi yeniden yüklenir) ve tam rapor indirilir; son 10 içe aktarma;
+sonuç `?aktarma=<id>` ile yeniden açılır. Kurallar: Panel no, yoksa barkod ve SKU birlikte eşler; sıfırı düşmüş rakam kodu
+eşdeğeriyle eşleşir (uyarı, saklı değer değişmez); takas yok; boş hücre değiştirmez, "-" temizler; tarih hücresi, bilimsel
+gösterim ve sonuçsuz formül satırı durdurur; hatasız satırlar tek işlemde yazılır, hatalılar nedenleriyle listelenir;
+önizleme = uygulama (plan karması; katalog arada değiştiyse hiçbir şey yazılmaz, "yeniden önizle"); aynı dosya yeniden
+yüklenince 0 işlem. Geri alma yalnız son içe aktarmada, 7 gün içinde: eklenen ürün arşivlenir (silinmez), güncellenenin
+yalnız değişen alanları döner; sonradan değişen, eski kodu başkasına geçen ve stok belgesine ya da sayım okutmasına girmiş
+eklenen ürün atlanır; geri almayla arşivlenip dokunulmamış ürün sonraki içe aktarmada arşivden döner. Alış maliyetini yalnız
+yönetici içe aktarır (müdürün Cost sütunu notla yok sayılır, müdürün indirdiği hiçbir dosyada maliyet yok); maliyetli içe
+aktarmayı yalnız yönetici geri alır. Ürün geçmişine var olan türler toplu ("import" / "import undone" rozeti), işlem geçmişine
+ürün başına satır ve "Perakende içe aktarma" / "Perakende içe aktarma geri alındı" özeti. Ölçüm
+`scripts/perakende-urun-olcum.ts` (ortanca / p95 ms, 5 tekrar): 3.500 satır önizleme 342 / 369, 3.500 güncellemenin
+uygulanması 979 / 1.016, ikinci önizleme (0 işlem) 292 / 344, geri alma 646 / 664, 3.500 yeni ürün 1.231 / 1.344, onun geri
+alınması (arşiv) 694 / 743 (hedefler 2 ve 3 sn); 10.000 satır önizleme 724, uygulama 3.789; 10.000 ürünün katalog dosyası
+base64 0,90 MB, raporu 0,56 MB; en yüksek rss 499 MB; dizin gerekmedi. Testler `tests/perakende-ice-aktarma.test.ts` (69
+test: ayrıştırma, eşleme, plan, dosyalar; 3.500 ürünlük indir-yükle gidiş-dönüşü 0 işlem), `tests/perakende-ice-aktarma-db.test.ts`
+(18 senaryo; Tuzla ve Marina'nın verisi önce ve sonra aynı); tarayıcı denemesi `scripts/magaza-urun-e2e.ts` 154 denetim geçti
+(10. adım içe aktarma: 320, 768 ve 1280 px, BOM'lu ";" CSV, 3.500 satırla uygula ve geri al; KP-23'ün adımları yeniden
+geçti); docs/PERAKENDE-KATALOG.md §10. Asistanın bilgi tabanı değişmedi (ROLLER.md satırı yorumda, katalog notu bilgi
+tabanının dışında). İçe aktarma ekranı para birimine hazır sayıldı (`ekran-para`); Türk lirası şubesinin dosyasından atılan
+"TL" ve "₺" işaretleri gerekçeli istisna. KP-22 notu: geri almanın arşivlediği ürün kasaya arşiv olarak iner, sonraki içe
+aktarmayla arşivden dönen ürün yeniden iner; KP-22 bunu sınamalı. `cikti-para` notu: yeni belge ucu yok, indirmeler sunucu
+eyleminden base64 döner; `cikti-para` dalları (`ad-esleme-sube`, `tumu-eposta-asistan-mcp`) birleşince kayda girecek uç
+yok, yabancı şubede (KES) indirme bilerek açık. Sahibe sorular (varsayımla ilerlendi; yanıtlar yalnız sabit ve metin
+değiştirir; §10.13): (1) madamecoco.co.ke'nin gerçek ürün dışa aktarımı ve platformu, kasanın fiyatı "Sale" mi "Regular" mı
+(varsayım: şablon ve tartışmasız eş adlar; site profili örnek gelince KP-21b); (2) hatalı satırlar atlanıp geçerliler
+yazılsın mı (evet, sayı onay penceresinde); (3) "boş = değiştirme, - = kaldır" (evet); (4) geri alma 7 gün ve yalnız son
+içe aktarma, eklenen ürün arşivlenir (evet); (5) müdür maliyetsiz içe aktarsın mı (evet; KP-56'da kesinleşir); (6) fiyat 0 ve
+yarıdan çok değişim uyarı mı ret mi (uyarı); (7) ilk içe aktarma işlem geçmişine yaklaşık 3.500 satır yazar (toplu işlemin
+emsaliyle evet; istenirse yalnız özet ve fiyat satırı). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun ve
+arşivin kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar,
+maliyeti görenler, içe aktaranlar), KP-53 (mağaza belgelerinin bildirimi), KP-48c (dosyadan açılış sayımı), KP-47b
+(kamerayla okutma).
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
