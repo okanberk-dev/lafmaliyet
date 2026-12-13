@@ -842,7 +842,7 @@ const hataKodu = (r: HucreSonucu) => ("hata" in r ? r.hata.kod : null);
 test("hücre: bilimsel gösterim ve sayı kod kod sütununda hata; tarih her alanda; doğru/yanlış yalnız Satışta", () => {
   assert.equal(hataKodu(hucreOku("barkod", "8.68E+12", ctx)), "bilimsel_gosterim");
   assert.equal(hataKodu(hucreOku("sku", " 6.29e12 ", ctx)), "bilimsel_gosterim");
-  // Türkçe ve Avrupa yerel ayarlı Excel ";" CSV'ye virgülle yazar; eksi üs de kısaltmadır
+  // Türkçe ve Avrupa yerel ayarlı tablo programı ";" CSV'ye virgülle yazar; eksi üs de kısaltmadır
   for (const k of ["8,68E+12", "8,68E12", "8,68e+12", "8.68E-3", "8,68E-3"]) {
     for (const currency of ["KES", "TRY"]) {
       assert.deepEqual(hucreOku("barkod", k, { currency }), { hata: { kod: "bilimsel_gosterim", param: { deger: k } } }, `${k} ${currency}`);
