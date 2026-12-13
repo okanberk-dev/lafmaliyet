@@ -395,8 +395,9 @@ ve "Row" sütunları sessizce yok sayılır. Aynı alana iki sütun, hiç tanın
   Gizli satır okunur ve sayısı notta yazar.
 - **Tarih hücresi** her sütunda hatadır (Excel'in tarihe çevirdiği "1-2" gibi kodlar geri getirilemez).
 - **Formül:** saklı sonucu okunur ve sayısı notta yazar; sonucu olmayan formül hatadır.
-- **Bilimsel gösterim** ("8.68E+12") kod sütununda hatadır; sayı hücresindeki kod yalnız tam sayı ve 15 haneden kısaysa
-  alınır ("000123" biçimli hücrenin sıfırları korunur). Barkodu sayı olarak saklanmış satırların sayısı notta yazar.
+- **Bilimsel gösterim** ("8.68E+12", virgüllü "8,68E+12" de) kod sütununda hatadır; sayı hücresindeki kod yalnız tam sayı
+  ve 15 haneden kısaysa alınır ("000123" biçimli hücrenin sıfırları korunur). Barkodu sayı olarak saklanmış satırların
+  sayısı notta yazar.
 - **Tutar** yerelden bağımsız okunur: "1,990", "1.990", "1 990", "KES 1,990", "Ksh 1,990/=" aynı; "1,990.50" ve "1.990,50"
   ondalıklı. Eksi tutar ve iki anlamlı yazım hatadır. KES'te kuruş kabul edilmez.
 - **CSV kodlaması:** BOM'a bakılır (UTF-8, UTF-16); BOM'suz dosya UTF-8 değilse Windows-1252 sayılır ve not düşülür (Mac'in
@@ -467,7 +468,7 @@ ve "Row" sütunları sessizce yok sayılır. Aynı alana iki sütun, hiç tanın
 | Satır | 10.000 dolu veri satırı |
 | Sütun | 250 |
 | Hücre (tanınan sütunda) | 1.000 karakter |
-| .xlsx'in içi | 500 parça, açılınca 40 MB (sıkıştırma bombası açılmadan durur) |
+| .xlsx'in içi | 500 parça, açılınca 40 MB (sıkıştırma bombası açılmadan durur; parça listesi iki türlü okunabilen zip, ZIP64 ve çok diskli zip açılmaz) |
 | Taslak | 24 saat |
 | Geri alma | 7 gün, yalnız son içe aktarma |
 | Rapor | 30 gün |

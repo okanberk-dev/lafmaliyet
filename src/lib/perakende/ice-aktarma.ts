@@ -581,8 +581,11 @@ export function evetHayirOku(s: string): boolean | null {
   return EVET_HAYIR.get(sadelestir(s)) ?? null;
 }
 
-/** Bilimsel gösterim ("8.68E+12"): tablo programının kısalttığı kod */
-const BILIMSEL = /^\d+(\.\d+)?E\+?\d+$/i;
+/**
+ * Bilimsel gösterim: tablo programının kısalttığı kod. Ondalık ayıracı nokta ya da virgül ("8.68E+12"; Türkçe ve Avrupa
+ * yerel ayarlı Excel'in ";" CSV'sinde "8,68E+12"), üs işaretli ya da işaretsiz ("8.68E-3")
+ */
+const BILIMSEL = /^\d+([.,]\d+)?E[+-]?\d+$/i;
 /** Sayı hücresindeki kodun üst sınırı (15 haneden sonra tablo programı sıfıra çevirir) */
 const SAYI_KOD_SINIRI = 1e15;
 const PANEL_NO_EN_COK = 2_147_483_647;

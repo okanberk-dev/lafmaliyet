@@ -1,8 +1,9 @@
 /**
  * Güvenilmeyen XLSX dosyasının okunması (KP-21 içe aktarma; yalnız sunucu: node:zlib). exceljs bütün zip'i belleğe açar ve
  * açılmış boyuta, girdi sayısına sınır koymaz: önce `zipDenetle` merkezi dizini okur, her girdiyi açılmış boyut sınırıyla
- * açar (zip bombası ve çok girdili dosya burada durur), sonra exceljs okur. Sayfa, başlık ve satırlar ham hücre biçimine
- * çevrilir (src/lib/perakende/ice-aktarma-dosya.ts); yorum ve eşleme saf kurallardadır.
+ * açar (zip bombası ve çok girdili dosya burada durur), sonra exceljs okur. Sınırın işe yaraması için exceljs'in zip
+ * okuyucusu (JSZip) aynı girdileri görmelidir: iki okuyucunun ayrışabileceği her zip reddedilir (`zipDenetle`). Sayfa,
+ * başlık ve satırlar ham hücre biçimine çevrilir (src/lib/perakende/ice-aktarma-dosya.ts); yorum ve eşleme saf kurallardadır.
  *
  * Veri katmanına ve veritabanına dokunmaz; `server-only` yok: saf test doğrudan içe aktarır.
  */
@@ -32,9 +33,16 @@ const YEREL = 0x04034b50;
 const EOCD_ARAMA = 22 + 0xffff;
 
 /**
- * Zip sınırı (exceljs'ten önce): EOCD bulunmazsa, ZIP64, şifreli girdi, desteklenmeyen sıkıştırma ya da dosyanın dışına taşan
- * girdi `dosya_acilmadi`; girdi sayısı ya da açılmış toplam boyut sınırı aşarsa `acilmis_cok_buyuk`. Sıkıştırılmış girdi
- * kalan sınırla açılır (`maxOutputLength`): bomba bellekte büyümeden durur. Sorun yoksa null
+ * Zip sınırı (exceljs'ten önce): EOCD bulunmazsa, EOCD tek diskli ve ZIP64'süz bir zip'i anlatmıyorsa, merkezi dizin EOCD'de
+ * bitmiyorsa, şifreli girdi, desteklenmeyen sıkıştırma ya da dosyanın dışına taşan girdi `dosya_acilmadi`; girdi sayısı ya
+ * da açılmış toplam boyut sınırı aşarsa `acilmis_cok_buyuk`. Sıkıştırılmış girdi kalan sınırla açılır (`maxOutputLength`):
+ * bomba bellekte büyümeden durur. Sorun yoksa null.
+ *
+ * EOCD'nin bütün alanları denetlenir, çünkü JSZip (exceljs 4.4) üç yerde bu sayımdan ayrılır: disk, sayı, boyut ya da ofset
+ * alanı en büyük değerdeyse (0xFFFF, 0xFFFFFFFF) ZIP64 kaydının gösterdiği başka bir dizine geçer; ofset + boyut EOCD'ye
+ * varmıyorsa aradaki farkı öne eklenmiş veri sayıp bütün ofsetleri kaydırır; merkezi kayıtları EOCD'deki sayıya bakmadan
+ * imza sürdükçe okur. Bu yüzden yalnız disk alanları 0, iki sayı eşit, ofset + boyut tam EOCD ve sayılan kayıtlar tam
+ * EOCD'de biten zip geçer: iki okuyucu aynı girdileri görür, sınır exceljs'in açtığı her girdiyi kapsar
  */
 export function zipDenetle(bayt: Uint8Array, sinir: { girdi: number; acik: number } = { girdi: ICE_ZIP_GIRDI_EN_COK, acik: ICE_ZIP_ACIK_EN_COK }): IceSorun | null {
   const acilmadi = iceSorun("dosya_acilmadi");
@@ -51,15 +59,22 @@ export function zipDenetle(bayt: Uint8Array, sinir: { girdi: number; acik: numbe
     }
   }
   if (eocd < 0) return acilmadi;
+  const disk = u16(eocd + 4);
+  const dizinDiski = u16(eocd + 6);
+  const diskteGirdi = u16(eocd + 8);
   const girdiSayisi = u16(eocd + 10);
+  const dizinBoyutu = u32(eocd + 12);
   const dizinOfseti = u32(eocd + 16);
-  if (girdiSayisi === 0xffff || dizinOfseti === 0xffffffff) return acilmadi;
+  // Tek disk, ZIP64 yok (en büyük değerli alan yok), dizin tam EOCD'de biter (öne eklenmiş veri yok)
+  if (disk !== 0 || dizinDiski !== 0 || diskteGirdi !== girdiSayisi) return acilmadi;
+  if (girdiSayisi === 0xffff || dizinBoyutu === 0xffffffff || dizinOfseti === 0xffffffff) return acilmadi;
+  if (dizinOfseti + dizinBoyutu !== eocd) return acilmadi;
   if (girdiSayisi > sinir.girdi) return buyuk;
 
   let kalan = sinir.acik;
   let o = dizinOfseti;
   for (let k = 0; k < girdiSayisi; k++) {
-    if (u32(o) !== MERKEZ) return acilmadi;
+    if (o + 46 > eocd || u32(o) !== MERKEZ) return acilmadi;
     const bayrak = u16(o + 8);
     const yontem = u16(o + 10);
     const sikisik = u32(o + 20);
@@ -90,6 +105,8 @@ export function zipDenetle(bayt: Uint8Array, sinir: { girdi: number; acik: numbe
     if (kalan < 0) return buyuk;
     o += 46 + adUzunlugu + ekUzunlugu + yorumUzunlugu;
   }
+  // Sayılan kayıtlar tam EOCD'de biter: arada sayılmamış (JSZip'in yine okuyacağı) merkezi kayıt kalmaz
+  if (o !== eocd) return acilmadi;
   return null;
 }
 

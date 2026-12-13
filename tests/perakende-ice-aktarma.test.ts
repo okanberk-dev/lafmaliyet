@@ -3,7 +3,8 @@
 //
 // dosya      Tür içerikten (zip XLSX, eski .xls ret), yoksa uzantıdan; CSV'nin kodlaması (BOM, UTF-8, 1252 + not) ve
 //            ayrıştırması (ayıraç seçimi, sep=, tırnak, satır sonları, boş kayıt, sınırlar).
-// zip        Elle kurulmuş zip'lerle: açılınca büyüyen, çok girdili, şifreli ve kesik dosya durur; exceljs'in yazdığı geçer.
+// zip        Elle kurulmuş zip'lerle: açılınca büyüyen, çok girdili, şifreli ve kesik dosya durur; okuyucuların ayrıştığı
+//            zip (sayılmamış kayıt, önde yem, ZIP64'e geçiren EOCD alanı) durur; exceljs'in yazdığı geçer.
 // xlsx       Sayfa seçimi, gizli satır, sayı barkod, sıfır dolgulu biçim, tarih, formül, hata değeri, zengin metin.
 // başlık     EN, TR ve eş adlar; para sütununun ayracı; çift sütun; anahtar sütunu; yok sayılan ve sessiz sütunlar; maliyet.
 // hücre      Bilimsel gösterim, sayı kod, tarih, doğru/yanlış, "-" ile temizleme; tutar tablosu; birim ve evet/hayır.
@@ -190,6 +191,19 @@ test("csvCoz: virgül, noktalı virgül ve sekme başlığı en çok tanıyandan
   assert.deepEqual(s.satirlar, [[2, ["A1", "Duvet, King; Navy"]]]);
 });
 
+test("csvCoz: BOM'lu \";\" CSV'de virgüllü bilimsel barkod (\"8,68E+12\") satır hatası olur, barkod olarak okunmaz", () => {
+  const m = metinCoz(new Uint8Array([0xef, 0xbb, 0xbf, ...bayt("SKU;Barcode;Name;Price (TRY)\r\nA-1;8,68E+12;Elma;1.250\r\n")]));
+  const t = csvCoz(m.metin, (b) => baslikPuani(b, "TRY"));
+  assert.ok(!("hata" in t), "noktalı virgül CSV okunur");
+  assert.deepEqual(t.satirlar, [[2, ["A-1", "8,68E+12", "Elma", "1.250"]]]);
+  const [s] = oku(t.basliklar, [t.satirlar[0][1]], { currency: "TRY" });
+  assert.deepEqual(
+    s.sorunlar.map((h) => [h.kod, h.param]),
+    [["bilimsel_gosterim", { deger: "8,68E+12" }]],
+  );
+  assert.equal(s.alanlar.barkod, undefined, "bozuk barkod alana yazılmaz");
+});
+
 test("csvCoz: sep= satırı ayıracı verir, satır numarasına sayılmaz", () => {
   const r = csvCoz("sep=;\r\nSKU;Name\r\nA1;Duvet, King", puan);
   assert.ok(!("hata" in r), "okunur");
@@ -344,6 +358,157 @@ test("zip: exceljs'in yazdığı gerçek XLSX sınırdan geçer; küçük sını
   assert.equal(zipDenetle(gercek), null);
   assert.equal(zipDenetle(gercek, { girdi: 2, acik: 40 * 1024 * 1024 })?.kod, "acilmis_cok_buyuk", "girdi sınırı");
   assert.equal(zipDenetle(gercek, { girdi: 500, acik: 1_000 })?.kod, "acilmis_cok_buyuk", "açılmış boyut sınırı");
+});
+
+/** Zip'te EOCD alanı yazar (gerçek XLSX'in EOCD'si yorumsuz, son 22 bayt) */
+function eocdYaz(b: Buffer, alan: { disk?: number; dizinDiski?: number; diskte?: number; sayi?: number; boyut?: number; ofset?: number }): Buffer {
+  const k = Buffer.from(b);
+  const e = k.length - 22;
+  if (alan.disk !== undefined) k.writeUInt16LE(alan.disk, e + 4);
+  if (alan.dizinDiski !== undefined) k.writeUInt16LE(alan.dizinDiski, e + 6);
+  if (alan.diskte !== undefined) k.writeUInt16LE(alan.diskte, e + 8);
+  if (alan.sayi !== undefined) k.writeUInt16LE(alan.sayi, e + 10);
+  if (alan.boyut !== undefined) k.writeUInt32LE(alan.boyut, e + 12);
+  if (alan.ofset !== undefined) k.writeUInt32LE(alan.ofset, e + 16);
+  return k;
+}
+
+type Ayrisma = "duzgun" | "fazla_kayit" | "onde_yem" | "zip64" | "disk";
+
+/**
+ * Gerçek XLSX'e açılınca `acik` bayt olan deflate'li "xl/media/bomba.bin" eklenir. `duzgun`: EOCD bombayı sayar. Öbürleri
+ * zip okuyucularının ayrıştığı biçimler (KP21-ZIP-1, KP21-GUV-1): 32 bitlik EOCD'yi sayan okuyucu bombayı görmez, JSZip
+ * (exceljs) görür. `fazla_kayit`: EOCD'nin sayısı bombayı saymaz, boyutu sayar. `onde_yem`: önde tek girdili yem zip; EOCD'nin
+ * ofseti yemin merkezi kaydını gösterir, JSZip aradaki farkı öne eklenmiş veri sayıp gerçek dizine kayar. `zip64` (boyut
+ * 0xFFFFFFFF) ve `disk` (disk 0xFFFF): EOCD bombasız dizini, ZIP64 kaydı bombalı dizini gösterir
+ */
+function bombali(gercek: Buffer, tur: Ayrisma, veri: Buffer, acik: number): Buffer {
+  const e = gercek.length - 22;
+  const n = gercek.readUInt16LE(e + 10);
+  const dizinBoyutu = gercek.readUInt32LE(e + 12);
+  const dizinOfseti = gercek.readUInt32LE(e + 16);
+  const yereller = gercek.subarray(0, dizinOfseti);
+  const dizin = gercek.subarray(dizinOfseti, dizinOfseti + dizinBoyutu);
+  const ad = Buffer.from("xl/media/bomba.bin");
+  const y = Buffer.alloc(30);
+  y.writeUInt32LE(0x04034b50, 0);
+  y.writeUInt16LE(20, 4);
+  y.writeUInt16LE(8, 8);
+  y.writeUInt32LE(veri.length, 18);
+  y.writeUInt32LE(acik, 22);
+  y.writeUInt16LE(ad.length, 26);
+  const m = Buffer.alloc(46);
+  m.writeUInt32LE(0x02014b50, 0);
+  m.writeUInt16LE(20, 4);
+  m.writeUInt16LE(20, 6);
+  m.writeUInt16LE(8, 10);
+  m.writeUInt32LE(veri.length, 20);
+  m.writeUInt32LE(acik, 24);
+  m.writeUInt16LE(ad.length, 28);
+  m.writeUInt32LE(dizinOfseti, 42);
+  const bombaYerel = Buffer.concat([y, ad, veri]);
+  const bombaMerkez = Buffer.concat([m, ad]);
+  const yeniDizin = dizinOfseti + bombaYerel.length;
+  const S = dizinBoyutu + bombaMerkez.length;
+  const eocd = (disk: number, sayi: number, boyut: number, ofset: number) => {
+    const s = Buffer.alloc(22);
+    s.writeUInt32LE(0x06054b50, 0);
+    s.writeUInt16LE(disk, 4);
+    s.writeUInt16LE(sayi, 8);
+    s.writeUInt16LE(sayi, 10);
+    s.writeUInt32LE(boyut, 12);
+    s.writeUInt32LE(ofset, 16);
+    return s;
+  };
+  const govde = [yereller, bombaYerel, dizin, bombaMerkez];
+  if (tur === "duzgun") return Buffer.concat([...govde, eocd(0, n + 1, S, yeniDizin)]);
+  if (tur === "fazla_kayit") return Buffer.concat([...govde, eocd(0, n, S, yeniDizin)]);
+  if (tur === "onde_yem") {
+    const yemAd = Buffer.from("a.xml");
+    const yy = Buffer.alloc(30);
+    yy.writeUInt32LE(0x04034b50, 0);
+    yy.writeUInt32LE(1, 18);
+    yy.writeUInt32LE(1, 22);
+    yy.writeUInt16LE(yemAd.length, 26);
+    const ym = Buffer.alloc(46);
+    ym.writeUInt32LE(0x02014b50, 0);
+    ym.writeUInt32LE(1, 20);
+    ym.writeUInt32LE(1, 24);
+    ym.writeUInt16LE(yemAd.length, 28);
+    const yemYerel = Buffer.concat([yy, yemAd, Buffer.from("x")]);
+    // Yemin merkezi kaydı, gerçek zip'in kendi başına göre dizin ofsetinde (mutlak) durur
+    const on = Buffer.concat([yemYerel, Buffer.alloc(yeniDizin - yemYerel.length), ym, yemAd]);
+    return Buffer.concat([on, ...govde, eocd(0, 1, S, yeniDizin)]);
+  }
+  // zip64 / disk: bombasız dizin, ardından bombalı dizin, ZIP64 EOCD kaydı ve yer göstericisi
+  const bombaliDizin = yeniDizin + dizinBoyutu;
+  const z64 = Buffer.alloc(56);
+  z64.writeUInt32LE(0x06064b50, 0);
+  z64.writeBigUInt64LE(BigInt(44), 4);
+  z64.writeUInt16LE(45, 12);
+  z64.writeUInt16LE(45, 14);
+  z64.writeBigUInt64LE(BigInt(n + 1), 24);
+  z64.writeBigUInt64LE(BigInt(n + 1), 32);
+  z64.writeBigUInt64LE(BigInt(S), 40);
+  z64.writeBigUInt64LE(BigInt(bombaliDizin), 48);
+  const yer = Buffer.alloc(20);
+  yer.writeUInt32LE(0x07064b50, 0);
+  yer.writeBigUInt64LE(BigInt(bombaliDizin + S), 8);
+  yer.writeUInt32LE(1, 16);
+  const son = tur === "zip64" ? eocd(0, n, 0xffffffff, yeniDizin) : eocd(0xffff, n, dizinBoyutu, yeniDizin);
+  return Buffer.concat([yereller, bombaYerel, dizin, dizin, bombaMerkez, z64, yer, son]);
+}
+
+test("zip: okuyucuların ayrıştığı zip'ler (sayılmamış kayıt, önde yem, ZIP64'e geçiren alan) dosya_acilmadi; exceljs açmaz", async () => {
+  const gercek = Buffer.from(
+    await kitap((wb) => {
+      const ws = wb.addWorksheet("Products");
+      ws.addRow(["SKU", "Name"]);
+      ws.addRow(["A1", "Elma"]);
+    }),
+  );
+  const acik = 50 * 1024 * 1024;
+  const veri = deflateRawSync(Buffer.alloc(acik));
+  assert.equal(zipDenetle(bombali(gercek, "duzgun", veri, acik))?.kod, "acilmis_cok_buyuk", "aynı bomba EOCD'de sayılınca sınırda durur");
+  for (const tur of ["fazla_kayit", "onde_yem", "zip64", "disk"] as const) {
+    const b = bombali(gercek, tur, veri, acik);
+    assert.ok(b.length < 200_000, `${tur}: 50 MB'lık bomba küçük dosyaya sığar`);
+    assert.equal(zipDenetle(b)?.kod, "dosya_acilmadi", tur);
+    const r = await xlsxOku(b);
+    assert.ok("hata" in r && r.hata.kod === "dosya_acilmadi", `${tur}: xlsxOku exceljs'e vermeden durur`);
+  }
+});
+
+test("zip: EOCD'nin her alanı denetlenir; yorumlu EOCD geçer", async () => {
+  const gercek = Buffer.from(await kitap((wb) => wb.addWorksheet("Products").addRow(["SKU"])));
+  const e = gercek.length - 22;
+  const n = gercek.readUInt16LE(e + 10);
+  const boyut = gercek.readUInt32LE(e + 12);
+  const ofset = gercek.readUInt32LE(e + 16);
+  assert.equal(zipDenetle(gercek), null, "değişmemiş dosya geçer");
+  const bozuklar: [string, Parameters<typeof eocdYaz>[1]][] = [
+    ["disk 1", { disk: 1 }],
+    ["disk 0xFFFF", { disk: 0xffff }],
+    ["dizin diski 1", { dizinDiski: 1 }],
+    ["dizin diski 0xFFFF", { dizinDiski: 0xffff }],
+    ["bu diskteki sayı farklı", { diskte: n + 1 }],
+    ["bu diskteki sayı 0xFFFF", { diskte: 0xffff }],
+    ["toplam 0xFFFF", { diskte: 0xffff, sayi: 0xffff }],
+    ["boyut 0xFFFFFFFF", { boyut: 0xffffffff }],
+    ["boyut kısa", { boyut: boyut - 1 }],
+    ["boyut uzun", { boyut: boyut + 1 }],
+    ["ofset 0xFFFFFFFF", { ofset: 0xffffffff }],
+    ["sayı eksik (son kayıt sayılmamış)", { diskte: n - 1, sayi: n - 1 }],
+  ];
+  for (const [ad, alan] of bozuklar) assert.equal(zipDenetle(eocdYaz(gercek, alan))?.kod, "dosya_acilmadi", ad);
+  assert.equal(ofset + boyut, e, "exceljs'in dizini tam EOCD'de biter");
+  // EOCD 1 der, dizinde 600 kayıt: 500 girdi sınırı sayıyla atlatılamaz
+  const cok = zip(Array.from({ length: 600 }, (_, i) => ({ ad: `f${i}.xml`, veri: bayt("x") })));
+  assert.equal(zipDenetle(eocdYaz(cok, { diskte: 1, sayi: 1 }))?.kod, "dosya_acilmadi", "sayılmamış 599 kayıt");
+  const yorum = Buffer.from("yorum");
+  const yorumlu = Buffer.concat([gercek, yorum]);
+  yorumlu.writeUInt16LE(yorum.length, e + 20);
+  assert.equal(zipDenetle(yorumlu), null, "yorumlu EOCD geçer");
 });
 
 // ---------------------------------------------------------------- xlsxOku
@@ -677,6 +842,14 @@ const hataKodu = (r: HucreSonucu) => ("hata" in r ? r.hata.kod : null);
 test("hücre: bilimsel gösterim ve sayı kod kod sütununda hata; tarih her alanda; doğru/yanlış yalnız Satışta", () => {
   assert.equal(hataKodu(hucreOku("barkod", "8.68E+12", ctx)), "bilimsel_gosterim");
   assert.equal(hataKodu(hucreOku("sku", " 6.29e12 ", ctx)), "bilimsel_gosterim");
+  // Türkçe ve Avrupa yerel ayarlı Excel ";" CSV'ye virgülle yazar; eksi üs de kısaltmadır
+  for (const k of ["8,68E+12", "8,68E12", "8,68e+12", "8.68E-3", "8,68E-3"]) {
+    for (const currency of ["KES", "TRY"]) {
+      assert.deepEqual(hucreOku("barkod", k, { currency }), { hata: { kod: "bilimsel_gosterim", param: { deger: k } } }, `${k} ${currency}`);
+    }
+  }
+  assert.equal(hataKodu(hucreOku("sku", "6,29E+12", ctx)), "bilimsel_gosterim");
+  assert.deepEqual(hucreOku("sku", "A-8,68", ctx), { deger: "A-8,68" }, "virgüllü ama bilimsel olmayan kod geçer");
   assert.equal(hataKodu(hucreOku("barkod", { n: 1e15 }, ctx)), "sayi_kod");
   assert.equal(hataKodu(hucreOku("barkod", { n: 12.5 }, ctx)), "sayi_kod");
   assert.equal(hataKodu(hucreOku("sku", { n: -3 }, ctx)), "sayi_kod");
