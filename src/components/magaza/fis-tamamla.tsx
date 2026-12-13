@@ -6,11 +6,12 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/form";
 import { useActionTransition } from "@/components/ui/action-error";
-import { fisEylemHatasi, type FisEylemHatasi, type FisTuru, type TamamlamaEngeli } from "@/lib/perakende/mal-kabul";
+import { fisEylemHatasi, gecKalanOnayiGerekir, type FisEylemHatasi, type FisTuru, type TamamlamaEngeli } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { kuyrukAnahtari, kuyrukOku } from "@/lib/perakende/sayim-kuyruk";
-import { kasaUyarisiDurumu } from "@/lib/perakende/sayim-onay";
+import { geridekiCihazlar, kasaUyarisiDurumu } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { KASA_STOK_METNI } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -24,7 +25,8 @@ import { genelMetin, OkutanCihazlar, Uyari, type CihazVerisi } from "./sayim-bit
  * Tamamla (KP-49; docs/MAGAZA-STOK.md › Mal kabul ve stok çıkışı ekranları): mal kabulün ve stok çıkışının okutma ekranında ve
  * listesinde. Pencere belgeye girecek ürünü ve toplam adedi, Tamamla'yı durduranları (bilinmeyen barkod, arşivdeki ürün: varsa
  * onay düğmesi kapalı), okutan cihazları (Bitir'in kalıbı: başka telefonda bekleyen okutma varsa "hâlâ okutuyor olabilir"),
- * kasanın stok desteğini ve "kasaya gider; kasa uygulamadan önce yetkili geri çekebilir" notunu gösterir. Eylem belgenin
+ * gönderilmemiş okutma varsa "tamamlarsanız yazılmaz" uyarısı ve ek onay (sayımdan farklı: kapanan belgeye geç okutma
+ * yazılmaz, `belge_kapali` ile reddedilir; onay kutusu işaretlenmeden düğme kapalı), kasanın stok desteğini ve "kasaya gider; kasa uygulamadan önce yetkili geri çekebilir" notunu gösterir. Eylem belgenin
  * sürümüyle gider: belge değiştiyse "Belge değişti, yeniden yükleyin". Stok, beklenen ve kasa bakiyesi yok
  */
 
@@ -64,6 +66,7 @@ export function FisTamamla({
   const [yukHatasi, setYukHatasi] = useState<FisEylemHatasi | null>(null);
   const [hata, setHata] = useState<FisEylemHatasi | null>(null);
   const [kasaUyarisi, setKasaUyarisi] = useState<string | null>(null);
+  const [gecKalanBiliniyor, setGecKalanBiliniyor] = useState(false);
   const [bekliyor, basla] = useActionTransition();
 
   const ac = async () => {
@@ -72,6 +75,7 @@ export function FisTamamla({
     setHata(null);
     setYukHatasi(null);
     setKasaUyarisi(null);
+    setGecKalanBiliniyor(false);
     try {
       await onAcilis?.().catch(() => undefined);
       const [r, yerelBekleyen] = await Promise.all([
@@ -120,6 +124,7 @@ export function FisTamamla({
 
   const hataMetni = (h: FisEylemHatasi) => (h.kod === "genel" && !h.metin ? genelMetin(dil) : fm.hata(h, tur));
   const engelli = !!veri?.engeller.length;
+  const gecKalan = !!veri && gecKalanOnayiGerekir({ geride: geridekiCihazlar(veri.cihazlar, { cihaz: veri.buCihaz, kisiId, simdi: veri.simdi }).length, yerel: veri.yerel });
 
   return (
     <>
@@ -148,7 +153,7 @@ export function FisTamamla({
                   {om.yenidenYukle}
                 </Button>
               ) : (
-                <Button variant="primary" size="lg" onClick={tamamla} disabled={!veri || engelli || bekliyor} data-tamamla-onay="">
+                <Button variant="primary" size="lg" onClick={tamamla} disabled={!veri || engelli || bekliyor || (gecKalan && !gecKalanBiliniyor)} data-tamamla-onay="">
                   {bekliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : null}
                   {bekliyor ? fm.tamamlaniyor : tm.tamamlaOnay}
                 </Button>
@@ -187,7 +192,19 @@ export function FisTamamla({
                   </ul>
                 </div>
               ) : null}
-              <OkutanCihazlar veri={veri} kisiId={kisiId} dil={dil} />
+              <OkutanCihazlar veri={veri} kisiId={kisiId} dil={dil} geriKalanNotu={null} />
+              {gecKalan && !engelli ? (
+                <div className="flex flex-col gap-1 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-ink" role="alert" data-gec-kalan="">
+                  <p className="font-medium">{fm.gecKalanNotu}</p>
+                  <Checkbox
+                    label={fm.gecKalanOnay}
+                    checked={gecKalanBiliniyor}
+                    onChange={(e) => setGecKalanBiliniyor(e.target.checked)}
+                    className="min-h-11"
+                    data-gec-kalan-onay=""
+                  />
+                </div>
+              ) : null}
             </>
           ) : null}
           {hata ? (

@@ -254,6 +254,21 @@ export function reddedilenleriTemizle(k: KuyrukKaydi): KuyrukKaydi {
   return { ...k, reddedilen: [] };
 }
 
+/** Yazılmayan bir okutmanın ekrandaki satırı */
+export interface ReddedilenSatir {
+  id: string;
+  barkod: string | null;
+  kod: string;
+}
+
+/**
+ * Yazılmayan okutmaların satırları (kapanmış belgenin ekranı; KP-49): kimlik, barkod (düzeltmede düzeltilen okutmanınki) ve
+ * nedenin kodu; sıra kuyruktaki gibi
+ */
+export function reddedilenSatirlari(k: Pick<KuyrukKaydi, "reddedilen">): ReddedilenSatir[] {
+  return k.reddedilen.map((r) => ({ id: r.id, barkod: r.oge.tur === "okutma" ? r.oge.olay.barkod : r.oge.yerel.barkod, kod: r.kod }));
+}
+
 export type HataKarari = "bekle" | "yeniden" | "reddet";
 
 /**

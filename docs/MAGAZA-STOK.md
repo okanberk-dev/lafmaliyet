@@ -533,6 +533,13 @@ Sayfalar `src/app/panel/magaza/{mal-kabul,stok-cikisi}/` altında ince birer dos
   Bilinmeyen barkodlu okutma ya da arşivdeki ürün varsa Tamamla durur ve nedeni yazılır (`tamamlamaEngelleri`; ekran da aynı
   kuralla gösterir); hiç ürün yoksa, satır sınırı aşılırsa ya da adetle sayılmayan ürün varsa da tamamlanmaz. Pencere özeti (ürün, adet) ve "Tamamlanan mal kabul kasaya gider; kasa
   uygulamadan önce yetkili geri çekebilir" der; kasanın stok desteği yoksa uyarısı da orada.
+- **Geç gelen okutma:** Tamamla belgeyi kapatır; sonradan gelen okutma `belge_kapali` ile reddedilir, belgeye yazılmaz (sayımdan
+  farklı: orada geç gelen yazılır ve sayım yeniden kasaya gider). Bu yüzden başka telefon hâlâ okutuyor olabilirse ya da bu
+  telefonda gönderilmemiş okutma varsa pencere "Tamamlarsanız henüz gönderilmemiş okutmalar bu belgeye yazılmaz: önce okutanların
+  bitirmesini bekleyin" der ve onay kutusu işaretlenmeden Tamamla kapalıdır (`gecKalanOnayiGerekir`; sayımın "yine de
+  bitirebilirsiniz" notu fişte yok). Reddedilen okutmalar kapanmış belgenin ekranında nedeniyle ("Mal kabul kapandı") listelenir
+  ve "Listeden kaldır" ile telefondan silinir; telefondaki kuyruk uyarısı bulunulan belgeye bağlantı vermez (`TelefondakiKuyruklar`
+  `bu`; kapanmış sayımın ekranı da aynı).
 - **Sürüm:** Tamamla, iptal ve geri çekme belgenin sürümünü taşır; arada değişmişse "Belge değişti, yeniden yükleyin". İki
   Tamamla yarışında biri yazar, işlem geçmişinde tek satır.
 - **İptal ve geri çekme:** yalnız `stok.onay`; neden zorunlu (hazır nedenler ya da serbest). Geri çekme tamamlanmış ve kasanın
@@ -549,7 +556,11 @@ Sayfalar `src/app/panel/magaza/{mal-kabul,stok-cikisi}/` altında ince birer dos
 | taslak çıkış, okutması var | yetkiliye Onay bekliyor, personele Hazırlanıyor |
 | onaylandı | Kasaya gidiyor (kasa uygulayana dek yetkili geri çekebilir) |
 | uygulandı | Uygulandı (belgede "Kasa uyguladı: stok güncellendi"; uygulanmayan satırlar belgede) |
+| uygulandı, kasa deneme kipinde (`egitim`) | Eğitimde uygulandı (belgede "Kasa eğitimde uyguladı: gerçek stok değişmedi" ve deneme notu; sözleşme › Eğitim) |
 | iptal, geri çekildi | nedeniyle |
+
+İptal düğmesi belgenin türüyle: "Mal kabulü iptal et" / "Cancel receipt", "Çıkışı iptal et" / "Cancel removal". Uzun belge
+numarası ve tedarikçi adı (şemanın sınırı 60 ve 120 karakter, boşluksuz da) her yerde satır kırar: 320 px'te taşmaz.
 
 Belge ekranı en çok 300 ürün satırı gösterir ("ve N ürün daha"); tamamı kasaya gider.
 
@@ -578,7 +589,13 @@ eşzamanlı Tamamla; geri çekme ve iptal; başka şube, tür, kafe ve "Tümü")
 telefonda mal kabul açar (form denetimi), okutur, bilinmeyen barkod Tamamla'yı durdurur, geri alır; ikinci telefon gönderimin
 ortasında bağlantısını kaybeder; Tamamla penceresi uyarısıyla; kasa imzalı uçla listeyi alır ve "uygulandı" bildirir; aynı belge
 numarası uyarısı; çıkışı personel hazırlar, müdür "Onay bekliyor" görür ve tamamlar; geri çekme ("Wrong document") ve listeden
-iptal; Zayi mağazada kapalı, Tuzla'da açık; menüler; taşma, 44 px ve İngilizce. Son koşu (12 Ara): 83 denetimin hepsi geçti.
+iptal; Zayi mağazada kapalı, Tuzla'da açık; menüler; taşma, 44 px ve İngilizce. İnceleme düzeltmeleriyle eklenenler: Tamamla
+penceresinin geç okutma uyarısı ve onay kutusu, kapanmış fişte reddedilen okutmalar ve "Clear list", eğitimde uygulanan çıkış
+("Applied in training"), iptal düğmesinin adı, en uzun belge numarası ve tedarikçi adıyla 320 px. Son koşu (12 Ara): 107 denetimin hepsi geçti;
+aynı derlemeyle KP-48b denemesi (`scripts/magaza-sayim-onay-e2e.ts`, kapanmış sayımın ekranı da `bu` ile) 62 denetimin hepsi geçti.
+Ekran görüntüsüyle (`E2E_EKRAN`) koşulursa Playwright'ın tam sayfa görüntüsü telefonun dokunmatik öykünmesini (pointer: coarse)
+düşürür ve sonraki 44 px denetimleri fareli boyutu ölçer: 44 px için görüntüsüz koşun (denetim düşerse iletisi `pointer:coarse`
+durumunu yazar).
 Aynı derlemeyle KP-48b denemesi (`scripts/magaza-sayim-onay-e2e.ts`) hepsi geçti. KP-48a denemesinde (`scripts/magaza-sayim-e2e.ts`)
 4x CPU yavaşlatmalı ölçümde okuyucunun bir kodu ikiye bölündü (üç denetim: bir kez yazıldı, bölünmedi, bilinmeyen barkod); taban
 dal (KP-48b) aynı makinede, aynı yükte aynı üç denetimle düştü: bu ekranların değişikliği değil, makinenin yükü (yük ortalaması

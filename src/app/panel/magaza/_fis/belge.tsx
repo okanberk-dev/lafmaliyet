@@ -12,7 +12,7 @@ import { Zaman } from "@/components/magaza/zaman";
 import { PageHeader } from "@/components/panel/page-header";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
-import { fisDurumu, fisEylemleriOf, tamamlayamaz, type FisDurumu, type FisTuru } from "@/lib/perakende/mal-kabul";
+import { fisDurumu, fisEylemleriOf, fisUygulandi, tamamlayamaz, type FisDurumu, type FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { fisYolu } from "@/lib/perakende/magaza-ekranlari";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
@@ -67,7 +67,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
     );
   }
   const yetkili = beklenenGorur(k.me.role);
-  const d = fisDurumu(tur, belge.durum, { yetkili, urun: belge.netUrun });
+  const d = fisDurumu(tur, belge.durum, { yetkili, urun: belge.netUrun, egitim: belge.egitim });
   const ayni =
     tur === "mal_kabul" && belge.kaynakNo && belge.durum !== "iptal" && belge.durum !== "geri_cekildi" ? await ayniBelgeNoluMalKabuller(kisi, k.sube.id, belge.kaynakNo, undefined, belge.id) : [];
   const baslik = (
@@ -77,7 +77,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
         title={tm.belgeAdi(belge.id)}
         path={yol}
         role={k.me.role}
-        description={fisAltSatiri(belge, tur, k.dil)}
+        description={<span className="[overflow-wrap:anywhere]">{fisAltSatiri(belge, tur, k.dil)}</span>}
         meta={
           <span data-fis-durumu={d}>
             {fm.durum[d]} · {fm.acildi} <Zaman iso={belge.acildi} yerel={k.yerel} />
@@ -129,7 +129,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
   return (
     <div lang={k.dil} className="flex flex-col gap-4" data-fis-belgesi={tur} data-durum={belge.durum}>
       <div>{baslik}</div>
-      <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} />
+      <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
       <DurumKarti b={belge} d={d} dil={k.dil} yerel={k.yerel} kasa={kasa?.durum ?? "destekliyor"} />
       {ust}
       {eylemler.length ? <FisEylemleri tur={tur} belgeId={belge.id} surum={belge.surum} durum={belge.durum} dil={k.dil} /> : null}
@@ -141,7 +141,8 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
 function DurumKarti({ b, d, dil, yerel, kasa }: { b: BelgeBasligi; d: FisDurumu; dil: SubeDili; yerel: string; kasa: string }) {
   const fm = fisMetinleri(dil);
   const om = onayMetinleri(dil);
-  const an = d === "uygulandi" ? b.uygulandi : d === "kasaya_gidiyor" ? b.onaylandi : d === "iptal" ? b.iptal?.an : d === "geri_cekildi" ? b.geriCekme?.an : null;
+  const uygulandi = fisUygulandi(d);
+  const an = uygulandi ? b.uygulandi : d === "kasaya_gidiyor" ? b.onaylandi : d === "iptal" ? b.iptal?.an : d === "geri_cekildi" ? b.geriCekme?.an : null;
   const neden = d === "iptal" ? b.iptal?.neden : d === "geri_cekildi" ? b.geriCekme?.neden : null;
   const bekleme = b.durum === "onaylandi" && b.kasaDurumu ? (om.kasaBekliyor[b.kasaDurumu.neden] ?? null) : null;
   const kasaStok = b.durum === "onaylandi" && kasa !== "destekliyor" ? (om.kasaStok as Record<string, string>)[kasa] : null;
@@ -164,7 +165,12 @@ function DurumKarti({ b, d, dil, yerel, kasa }: { b: BelgeBasligi; d: FisDurumu;
         </Uyari>
       ) : null}
       {kasaStok ? <Uyari ton="warn">{kasaStok}</Uyari> : null}
-      {d === "uygulandi" ? <p className="text-sm text-ink-mute">{om.geriCekilemez}</p> : null}
+      {d === "uygulandi_egitim" ? (
+        <Uyari ton="warn">
+          <span data-egitim-notu="">{fm.egitimNotu}</span>
+        </Uyari>
+      ) : null}
+      {uygulandi ? <p className="text-sm text-ink-mute">{om.geriCekilemez}</p> : null}
     </section>
   );
 }

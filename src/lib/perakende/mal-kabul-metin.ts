@@ -8,7 +8,7 @@
  */
 
 import type { FisAcmaHatasi, FisDurumu, FisEylemHatasi, FisTuru, TamamlamaEngeli } from "./mal-kabul";
-import type { SayimMetinleri } from "./sayim-metin";
+import { redMetni, type SayimMetinleri } from "./sayim-metin";
 import type { CikisNedeni, KaynakTuru } from "./stok-belgesi";
 import type { SubeDili } from "../sube-tipi";
 
@@ -30,12 +30,16 @@ export interface FisTuruMetinleri {
   tamamlaBaslik: string;
   tamamlaAciklama: string;
   tamamlaOnay: string;
+  /** İptal düğmesi (listede, belgede ve pencerede) */
+  iptal: string;
   iptalBaslik: string;
   iptalAciklama: string;
   geriCekBaslik: string;
   geriCekAciklama: string;
   hazirNedenler: { iptal: string[]; geriCek: string[] };
   telefondaAc: string;
+  /** Kapanmış belgeye telefondan gelen okutmanın nedeni (`belge_kapali`; sayımın cümlesi "sayım kapandı" der) */
+  belgeKapali: string;
   /** Okutma ekranının bu türde değişen cümleleri (sayımın metinlerinin üstüne) */
   okutma: Partial<SayimMetinleri>;
 }
@@ -99,6 +103,11 @@ export interface FisMetinleri {
   yetkiliTamamlar: string;
   onayBekliyorNotu: string;
   kasaUyarisi: string;
+  /** Pencerede gönderilmemiş okutma varken: tamamlanınca yazılmaz (sayımın "geç gelen yazılır" notunun yerine) */
+  gecKalanNotu: string;
+  gecKalanOnay: string;
+  /** Eğitimde uygulanan belgenin notu (durum kartı) */
+  egitimNotu: string;
   // Hatalar
   hata: (h: FisEylemHatasi, tur: FisTuru) => string;
 }
@@ -125,12 +134,14 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
         tamamlaBaslik: "Mal kabul tamamlansın mı?",
         tamamlaAciklama: "Tamamlanan mal kabul kasaya gider; kasa uygulamadan önce yetkili geri çekebilir.",
         tamamlaOnay: "Mal kabulü tamamla",
+        iptal: "Mal kabulü iptal et",
         iptalBaslik: "Mal kabul iptal edilsin mi?",
         iptalAciklama: "Stok değişmez, okutmalar kayıtta kalır. İptal geri alınmaz.",
         geriCekBaslik: "Mal kabul geri çekilsin mi?",
         geriCekAciklama: "Kasa henüz uygulamadıysa stok değişmez. Kasa geri çekmeden önce uyguladıysa uygulama geçerli kalır.",
         hazirNedenler: { iptal: ["Yanlış açıldı", "Ürün gelmedi", "Yeniden okutulacak"], geriCek: ["Adet hatalı", "Yanlış belge", "Yeniden okutulacak"] },
         telefondaAc: "Mal kabulü aç",
+        belgeKapali: "Mal kabul kapandı (tamamlandı ya da iptal edildi): okutma belgeye yazılmadı",
         okutma: {
           okutmayaKapali: "Bu mal kabul okutmaya kapalı: yeni okutma yazılmaz.",
           bosOkutma: "Gelen ürünü okutmaya başlayın: her okutma bir adet ekler.",
@@ -156,12 +167,14 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
         tamamlaBaslik: "Stok çıkışı tamamlansın mı?",
         tamamlaAciklama: "Tamamlanan stok çıkışı kasaya gider; kasa uygulamadan önce yetkili geri çekebilir.",
         tamamlaOnay: "Stok çıkışını tamamla",
+        iptal: "Çıkışı iptal et",
         iptalBaslik: "Stok çıkışı iptal edilsin mi?",
         iptalAciklama: "Stok değişmez, okutmalar kayıtta kalır. İptal geri alınmaz.",
         geriCekBaslik: "Stok çıkışı geri çekilsin mi?",
         geriCekAciklama: "Kasa henüz uygulamadıysa stok değişmez. Kasa geri çekmeden önce uyguladıysa uygulama geçerli kalır.",
         hazirNedenler: { iptal: ["Yanlış açıldı", "Ürün bulundu", "Yeniden okutulacak"], geriCek: ["Adet hatalı", "Ürün bulundu", "Yanlış neden"] },
         telefondaAc: "Stok çıkışını aç",
+        belgeKapali: "Stok çıkışı kapandı (tamamlandı ya da iptal edildi): okutma belgeye yazılmadı",
         okutma: {
           okutmayaKapali: "Bu stok çıkışı okutmaya kapalı: yeni okutma yazılmaz.",
           bosOkutma: "Çıkan ürünü okutmaya başlayın: her okutma bir adet ekler.",
@@ -179,6 +192,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
       hazirlaniyor: "Hazırlanıyor",
       kasaya_gidiyor: "Kasaya gidiyor",
       uygulandi: "Uygulandı",
+      uygulandi_egitim: "Eğitimde uygulandı",
       iptal: "İptal edildi",
       geri_cekildi: "Geri çekildi",
     },
@@ -188,6 +202,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
       hazirlaniyor: "Okutmayı bitirince yetkiliye haber verin: stok çıkışını yetkili tamamlar",
       kasaya_gidiyor: "Tamamlandı, kasaya gidiyor",
       uygulandi: "Kasa uyguladı: stok güncellendi",
+      uygulandi_egitim: "Kasa eğitimde uyguladı: gerçek stok değişmedi",
       iptal: "İptal edildi: stok değişmedi",
       geri_cekildi: "Geri çekildi: stok değişmedi",
     },
@@ -290,6 +305,9 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
     yetkiliTamamlar: "Stok çıkışını yönetici ya da müdür tamamlar",
     onayBekliyorNotu: "Okutmalar yetkilinin onayını bekliyor",
     kasaUyarisi: "Belge yine de kaydedildi.",
+    gecKalanNotu: "Tamamlarsanız henüz gönderilmemiş okutmalar bu belgeye yazılmaz: önce okutanların bitirmesini bekleyin.",
+    gecKalanOnay: "Gönderilmemiş okutmaların yazılmayacağını biliyorum",
+    egitimNotu: "Kasa deneme kipindeydi: deneme bitince bu belgenin etkisi silinir. Gerçek stok için kasa gerçek kullanıma geçince yeni belgeyle kaydedin.",
     hata: (h, tur) => {
       const ad = tur === "mal_kabul" ? "Mal kabul" : "Stok çıkışı";
       switch (h.kod) {
@@ -355,12 +373,14 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
         tamamlaBaslik: "Complete this goods receipt?",
         tamamlaAciklama: "A completed goods receipt goes to the till. A manager can withdraw it until the till applies it.",
         tamamlaOnay: "Complete receipt",
+        iptal: "Cancel receipt",
         iptalBaslik: "Cancel this goods receipt?",
         iptalAciklama: "Stock doesn't change and the scans stay on record. A cancellation can't be undone.",
         geriCekBaslik: "Withdraw this goods receipt?",
         geriCekAciklama: "If the till hasn't applied it yet, stock doesn't change. If the till applied it before the withdrawal, it stays applied.",
         hazirNedenler: { iptal: ["Opened by mistake", "Goods didn't arrive", "Will rescan"], geriCek: ["Wrong quantity", "Wrong document", "Will rescan"] },
         telefondaAc: "Open receipt",
+        belgeKapali: "The goods receipt is closed (completed or cancelled): the scan wasn't added",
         okutma: {
           okutmayaKapali: "This goods receipt is closed: new scans aren't recorded.",
           bosOkutma: "Start scanning the delivery: each scan adds one unit.",
@@ -386,12 +406,14 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
         tamamlaBaslik: "Complete this stock removal?",
         tamamlaAciklama: "A completed stock removal goes to the till. A manager can withdraw it until the till applies it.",
         tamamlaOnay: "Complete removal",
+        iptal: "Cancel removal",
         iptalBaslik: "Cancel this stock removal?",
         iptalAciklama: "Stock doesn't change and the scans stay on record. A cancellation can't be undone.",
         geriCekBaslik: "Withdraw this stock removal?",
         geriCekAciklama: "If the till hasn't applied it yet, stock doesn't change. If the till applied it before the withdrawal, it stays applied.",
         hazirNedenler: { iptal: ["Opened by mistake", "Item was found", "Will rescan"], geriCek: ["Wrong quantity", "Item was found", "Wrong reason"] },
         telefondaAc: "Open removal",
+        belgeKapali: "The stock removal is closed (completed or cancelled): the scan wasn't added",
         okutma: {
           okutmayaKapali: "This stock removal is closed: new scans aren't recorded.",
           bosOkutma: "Start scanning the items going out: each scan adds one unit.",
@@ -409,6 +431,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
       hazirlaniyor: "Being prepared",
       kasaya_gidiyor: "Going to the till",
       uygulandi: "Applied",
+      uygulandi_egitim: "Applied in training",
       iptal: "Cancelled",
       geri_cekildi: "Withdrawn",
     },
@@ -418,6 +441,7 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
       hazirlaniyor: "Tell a manager when you've finished scanning: a manager completes stock removals",
       kasaya_gidiyor: "Completed and on its way to the till",
       uygulandi: "The till applied it: stock is updated",
+      uygulandi_egitim: "The till applied it in training mode: real stock didn't change",
       iptal: "Cancelled: stock didn't change",
       geri_cekildi: "Withdrawn: stock didn't change",
     },
@@ -520,6 +544,9 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
     yetkiliTamamlar: "An admin or manager completes stock removals",
     onayBekliyorNotu: "The scans are waiting for a manager's approval",
     kasaUyarisi: "The document was saved anyway.",
+    gecKalanNotu: "If you complete now, scans that haven't been sent yet won't be added to this document: wait for everyone to finish first.",
+    gecKalanOnay: "I understand unsent scans won't be added",
+    egitimNotu: "The till was in training mode: this document's effect is cleared when training ends. Record it again with a new document once the till is in real use.",
     hata: (h, tur) => {
       const ad = tur === "mal_kabul" ? "The goods receipt" : "The stock removal";
       switch (h.kod) {
@@ -584,4 +611,13 @@ export function fisSayfaBasligi(sube: { locale?: string | null } | null | undefi
   if (sayfa === "liste") return m.baslik;
   if (sayfa === "yeni") return m.yeni;
   return /^\d{1,10}$/.test(sayfa) ? m.belgeAdi(Number(sayfa)) : m.baslik;
+}
+
+/**
+ * Telefondan gönderilip yazılmayan okutmanın nedeni, belgenin türüne göre: kapanmış mal kabul ve çıkışta "mal kabul kapandı"
+ * (sayımın cümlesi "sayım kapandı" der); öbür kodlar sayımınkiyle aynı
+ */
+export function kuyrukRedMetni(kod: string | null | undefined, dil: string | null | undefined, tur: "sayim" | FisTuru | null | undefined): string {
+  if (kod === "belge_kapali" && (tur === "mal_kabul" || tur === "cikis")) return fisMetinleri(dil).tur[tur].belgeKapali;
+  return redMetni(kod, dil);
 }

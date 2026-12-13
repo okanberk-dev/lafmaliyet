@@ -77,7 +77,7 @@ function Satir({ b, tur, me, sube, dil, yerel }: { b: BelgeOzeti; tur: FisTuru; 
   const fm = fisMetinleri(dil);
   const om = onayMetinleri(dil);
   const yetkili = beklenenGorur(me.role);
-  const d = fisDurumu(tur, b.durum, { yetkili, urun: b.netUrun });
+  const d = fisDurumu(tur, b.durum, { yetkili, urun: b.netUrun, egitim: b.egitim });
   const bekleme = b.durum === "onaylandi" && b.kasaDurumu ? (om.kasaBekliyor[b.kasaDurumu.neden] ?? null) : null;
   return (
     <li data-fis-satiri={b.id} data-durum={b.durum} data-fis-durumu={d}>
@@ -90,7 +90,7 @@ function Satir({ b, tur, me, sube, dil, yerel }: { b: BelgeOzeti; tur: FisTuru; 
             <span className="font-medium text-ink">{fm.tur[tur].belgeAdi(b.id)}</span>
             <Badge tone={DURUM_TONU[d]}>{fm.durum[d]}</Badge>
           </div>
-          <p className="mt-1 text-sm break-words text-ink-mute">{fisAltSatiri(b, tur, dil)}</p>
+          <p className="mt-1 text-sm text-ink-mute [overflow-wrap:anywhere]">{fisAltSatiri(b, tur, dil)}</p>
           <p className="mt-0.5 text-xs text-ink-mute">
             <Zaman iso={b.acildi} yerel={yerel} /> · {b.netUrun > 0 ? fm.urunAdet(b.netUrun, b.adet) : fm.okutmaYok}
             {b.bilinmeyen > 0 ? ` · ${fm.bilinmeyenVar(b.bilinmeyen)}` : ""}
