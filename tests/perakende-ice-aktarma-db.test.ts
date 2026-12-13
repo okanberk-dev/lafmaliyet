@@ -21,7 +21,9 @@
 // 14. CSV: BOM'lu ve ";" ayıraçlı, 1252 kodlu dosya önizlenir ve uygulanır
 // 15. dosya hataları (.xls, açılınca büyüyen zip, başlıksız): taslak yazılmaz
 // 16. şube silme: yalnız taslağı olan şube sayaçta
-// 17. kafe: Tuzla ve Marina'nın ürün, fiyat ve işlem geçmişi sayıları ile Tuzla'nın kasaya giden menüsü aynı kalır
+// 17. indirme: bugünkü katalog yüklenince 0 işlem (yönetici ve müdür; müdürün dosyasında Cost yok); hatalı satırlar dosyası
+//     yalnız hatalı satırları taşır; başkasının taslağı, saklanmayan rapor, başka şube; eylem base64 döner, kapısı aynı
+// 18. kafe: Tuzla ve Marina'nın ürün, fiyat ve işlem geçmişi sayıları ile Tuzla'nın kasaya giden menüsü aynı kalır
 //
 // PERAKENDE_ICE_AKTARMA_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/perakende-ice-aktarma-db.test.ts
@@ -41,6 +43,7 @@ import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import type { IceOnizlemeSonucu, IceRapor } from "../src/lib/perakende/ice-aktarma";
 import { gs1SaglamaHanesi } from "../src/lib/perakende/katalog";
 import * as s from "../src/server/db/schema";
+import { xlsxOku } from "../src/server/tablo/xlsx-oku";
 
 const SERVER_URL = process.env.PERAKENDE_ICE_AKTARMA_TEST_DATABASE_URL;
 const DB_NAME = `lm_ice_aktarma_${process.pid}`;
@@ -809,7 +812,99 @@ describe("perakende içe aktarma, veritabanında", { skip: !SERVER_URL && "PERAK
     assert.ok((await subeler.branchUsageCount(db, "silinecek")) > 0, "taslak şube silmeyi durdurur");
   });
 
-  test("17. kafe: Tuzla ve Marina'nın ürün, fiyat ve işlem geçmişi sayıları ile kasaya giden menüleri aynı", async () => {
+  test("17. indirme: katalog gidiş-dönüşü 0 işlem; müdürün dosyasında maliyet yok; hatalı satırlar; taslak, rapor ve kapı kuralları", async () => {
+    const tablo = async (bayt: Uint8Array) => {
+      const t = await xlsxOku(bayt);
+      assert.ok(!("hata" in t), `dosya okunur: ${"hata" in t ? t.hata.kod : ""}`);
+      return t;
+    };
+    const acik = (await db.select({ id: U.id }).from(U).where(and(eq(U.branchId, "nairobi"), sql`${U.arsivlendiAt} is null`))).length;
+    assert.ok(acik > 3_000, `Nairobi'nin kataloğu büyük (${acik})`);
+    // Yönetici: Cost var; dosya geri yüklenince hiçbir şey değişmez
+    const ana = await ice.iceAktarmaDosyasi(kisi.ana, "nairobi", "katalog", null, db);
+    assert.match(ana.ad, /^Nairobi-products-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    const at = await tablo(ana.bayt);
+    assert.equal(at.sayfa, "Products");
+    assert.equal(at.basliklar.at(-1), "Cost (KES)", "yöneticide Cost sonda");
+    assert.equal(at.satirlar.length, acik, "arşivdekiler dosyada yok");
+    for (const b of at.basliklar) assert.ok(!/[çğıöşüÇĞİÖŞÜ]/.test(b), `İngilizce başlık: ${b}`);
+    const revOnce = await revler("nairobi");
+    const geri = await onizle(kisi.ana, "nairobi", ana.bayt, ana.ad);
+    assert.deepEqual([geri.sayilar.yeni, geri.sayilar.guncel, geri.sayilar.arsivden, geri.sayilar.hatali, geri.sayilar.degismeyen], [0, 0, 0, 0, acik], "yönetici: değişecek bir şey yok");
+    assert.equal(geri.dosyaNotlari.length, 0, "şablonda dosya notu yok");
+    // Müdür: Cost sütunu yok, geri yükleme yine 0 işlem ve maliyet notu yok
+    const mud = await ice.iceAktarmaDosyasi(kisi.mudur, "nairobi", "katalog", null, db);
+    const mt = await tablo(mud.bayt);
+    assert.ok(!mt.basliklar.some((b) => /cost|maliyet/i.test(b)), "müdürün şablonunda Cost yok");
+    const mgeri = await onizle(kisi.mudur, "nairobi", mud.bayt, mud.ad);
+    assert.deepEqual([mgeri.sayilar.yeni, mgeri.sayilar.guncel, mgeri.sayilar.hatali], [0, 0, 0], "müdür: değişecek bir şey yok");
+    assert.equal(mgeri.dosyaNotlari.length, 0, "maliyet notu yok");
+    assert.deepEqual(await revler("nairobi"), revOnce, "önizleme yazmaz");
+    // Hatalı satırlar: müdürün taslağı; dosya yalnız hatalı satırları ve nedenlerini taşır
+    const on = await onizle(kisi.mudur, "nairobi", await kitap(["SKU", "Name", "Price (KES)"], [[P(401), null, "12a"], [P(402), null, 1234], ["D-NEW", null, 50]]));
+    assert.equal(on.sayilar.hatali, 2);
+    const h = await ice.iceAktarmaDosyasi(kisi.mudur, "nairobi", "hatalar", on.aktarmaId, db);
+    assert.equal(h.ad, `Nairobi-import-${on.aktarmaId}-errors.xlsx`);
+    const ht = await tablo(h.bayt);
+    assert.deepEqual(ht.basliklar, ["Error", "Row", "SKU", "Name", "Price (KES)"]);
+    assert.deepEqual(
+      ht.satirlar.map(([, x]) => x[2]),
+      [P(401), "D-NEW"],
+      "yalnız hatalı satırlar",
+    );
+    // Başkasının taslağı indirilmez; uygulanınca herkes indirir
+    await red(ice.iceAktarmaDosyasi(kisi.ana, "nairobi", "hatalar", on.aktarmaId, db), ice.ICE_BASKASININ);
+    await uygula(kisi.mudur, "nairobi", on);
+    const r = await ice.iceAktarmaDosyasi(kisi.ana, "nairobi", "rapor", on.aktarmaId, db);
+    assert.equal(r.ad, `Nairobi-import-${on.aktarmaId}-report.xlsx`);
+    const rwb = new ExcelJS.Workbook();
+    await rwb.xlsx.load(Buffer.from(r.bayt) as unknown as ArrayBuffer);
+    assert.deepEqual(
+      rwb.worksheets.map((w) => w.name),
+      ["Summary", "Changes", "Not applied", "Warnings"],
+    );
+    assert.equal(rwb.getWorksheet("Changes")!.actualRowCount, 2, "bir değişiklik satırı");
+    assert.equal(rwb.getWorksheet("Not applied")!.actualRowCount, 3, "iki uygulanmayan satır");
+    // Yöneticinin maliyetli aktarımının raporu müdürde maliyetsiz
+    const [maliyetli] = await db.select({ id: A.id }).from(A).where(and(eq(A.branchId, "nairobi"), eq(A.maliyetVar, true)));
+    assert.ok(maliyetli, "maliyetli aktarma var (10. senaryo)");
+    const mr = await ice.iceAktarmaDosyasi(kisi.mudur, "nairobi", "rapor", maliyetli.id, db);
+    const mwb = new ExcelJS.Workbook();
+    await mwb.xlsx.load(Buffer.from(mr.bayt) as unknown as ArrayBuffer);
+    const metin: string[] = [];
+    mwb.eachSheet((ws) => ws.eachRow((row) => row.eachCell((c) => void metin.push(String(c.value)))));
+    assert.ok(!metin.some((x) => /Cost|750/.test(x)), `müdürün raporunda maliyet yok: ${metin.filter((x) => /Cost|750/.test(x)).join(" / ")}`);
+    const yr = await ice.iceAktarmaDosyasi(kisi.ana, "nairobi", "rapor", maliyetli.id, db);
+    const ywb = new ExcelJS.Workbook();
+    await ywb.xlsx.load(Buffer.from(yr.bayt) as unknown as ArrayBuffer);
+    assert.match(String(ywb.getWorksheet("Changes")!.getCell("G2").value), /^Cost: /, "yöneticinin raporunda maliyet farkı");
+    // Saklanmayan rapor, bilinmeyen ya da başka şubenin kimliği, kimliksiz istek
+    await db.update(A).set({ rapor: null }).where(eq(A.id, on.aktarmaId));
+    await red(ice.iceAktarmaDosyasi(kisi.mudur, "nairobi", "rapor", on.aktarmaId, db), ice.ICE_RAPOR_YOK);
+    await red(ice.iceAktarmaDosyasi(kisi.mudur, "nairobi", "hatalar", on.aktarmaId, db), ice.ICE_RAPOR_YOK);
+    await red(ice.iceAktarmaDosyasi(kisi.ana, "nakuru", "rapor", maliyetli.id, db), ice.ICE_TASLAK_YOK);
+    await red(ice.iceAktarmaDosyasi(kisi.ana, "nairobi", "rapor", null, db), ice.ICE_TASLAK_YOK);
+    await red(ice.iceAktarmaDosyasi(kisi.ana, "nairobi", "rapor", 2_147_483_647, db), ice.ICE_TASLAK_YOK);
+    // Kapı: başka şubenin müdürü ve kafe
+    await red(ice.iceAktarmaDosyasi(kisi.mombasaMuduru, "nairobi", "katalog", null, db), "Bu katalog Nairobi şubesinin; hesabınız Mombasa şubesinde");
+    await red(ice.iceAktarmaDosyasi(kisi.ana, "tuzla", "katalog", null, db), k.KATALOG_PERAKENDE_DEGIL);
+    // Eylem: base64 .xlsx; tür ve kimlik denetimi; personel yönlendirilir
+    await oturum(kisi.mudur);
+    const e = await eylem.magazaIceAktarmaDosyasi("nairobi", "katalog", null);
+    assert.ok(e.ok, JSON.stringify(e).slice(0, 200));
+    const eb = Buffer.from(e.deger.base64, "base64");
+    assert.deepEqual([eb[0], eb[1]], [0x50, 0x4b], "zip");
+    assert.equal(e.deger.ad, mud.ad);
+    assert.ok(e.deger.base64.length < 3 * 1024 * 1024, `base64 3 MB altında (${e.deger.base64.length})`);
+    assert.deepEqual(await eylem.magazaIceAktarmaDosyasi("nairobi", "baska" as "katalog", null), { ok: false, kod: "genel", metin: ice.ICE_RAPOR_YOK });
+    assert.deepEqual(await eylem.magazaIceAktarmaDosyasi("nairobi", "hatalar", null), { ok: false, kod: "suresi_doldu", metin: ice.ICE_TASLAK_YOK });
+    assert.deepEqual(await eylem.magazaIceAktarmaDosyasi("nairobi", "rapor", on.aktarmaId), { ok: false, kod: "genel", metin: ice.ICE_RAPOR_YOK });
+    await oturum(kisi.personel);
+    await yonlendirilir(eylem.magazaIceAktarmaDosyasi("nairobi", "katalog", null));
+    await oturum(null);
+  });
+
+  test("18. kafe: Tuzla ve Marina'nın ürün, fiyat ve işlem geçmişi sayıları ile kasaya giden menüleri aynı", async () => {
     const o = kafeOnce as Awaited<ReturnType<typeof kafe>>;
     assert.ok(o.tuzlaMenu.items.length > 0, "Tuzla'nın menüsünde kalem var (karşılaştırma boş değil)");
     assert.deepEqual(await kafe(), kafeOnce);
