@@ -191,7 +191,7 @@ söylenir; kesik belge listesi kuralı gevşedi (liste sayıdan kısaysa Σ ≤ 
 açık:** `iadeler.docs` için bayt bütçesi (yaklaşık 1.200 belgeden sonra gövde 256 KB'ı aşar ve gün 413 alır; belgeler sondan
 kısalsın, `count` kalsın; panel kısa listeyi kabul eder).
 
-**Sade Vergi ve şirket tipi (14 Ara):** dal `vergi-sade` (taban `gun-iadeleri`, #460, uç `8cc5f79f`; **PR henüz açılmadı**;
+**Sade Vergi ve şirket tipi (14 Ara):** dal `vergi-sade` (taban `gun-iadeleri`, #460; okanberk-dev/lafmaliyet#468, taslak;
 göç yok; sürüm 0.78.0). Sahibin 13 Ara isteği ("şirket tipi ekleme yap ve o da geri gelsin … doğru bilgilerle ve basit
 bir şekilde"): 27 Kasım'da kaldırılan Vergi bölümü **tek ekran** olarak döndü, eski modül dönmedi. **Vergi**
 (`/panel/vergi`): sekmesiz, yalnız yönetici, Kâr & ödemeler'in son satırı; palette "Vergi", "KDV tahmini" (`#kdv`),
