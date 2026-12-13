@@ -6,7 +6,8 @@
 // - Ekran satırları: sayfa kapısı (magazaKapisi, urunKapisi) oturumla; ✓ hücre Nairobi'yi açar, yeteneği olmayan yönlendirilir,
 //   şubesiz kişi `subesiz` boş durumunu alır ve mağaza tablolarına, kataloğa hiç sorgu gitmez. Kafe şubesi bugünkü gibi.
 // - Kayıt kuralları: mağaza ve yurt dışı şubesinin hesabı şubesiz kalamaz (createUser, saveUser), kafe personeli bugünkü gibi;
-//   şube kurulumu şubesiz hesabı mağazaya bağlar, kafede dokunmaz; şube seçicisi şubesiz personele mağazayı seçtirmez.
+//   şube kurulumu şubesiz hesabı mağazaya bağlar, kafede dokunmaz; şube seçicisi şubesiz personele mağazayı seçtirmez, "Tümü"de
+//   de göstermez (kontrol listesi, şube sorusu) ve mağazaya yazdırmaz (formun şubesi, kimlikle açılan kayıt).
 // - Pasif şube: pasif mağazanın personeli oturumsuz, girişi reddedilir, bildirim almaz; pasif kafe şubesinin personeli bugünkü
 //   gibi "Tümü"ye düşer.
 //

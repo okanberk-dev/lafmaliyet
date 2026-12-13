@@ -852,13 +852,15 @@ saf parçaları, belgedeki iki tablonun kodla aynılığı); `tests/magaza-gunu.
 kapıların tipi vermesi, kartların para taraması); `tests/magaza-yetkileri-db.test.ts` (`MAGAZA_YETKI_TEST_DATABASE_URL`:
 yönetici, Nairobi müdürü, Nairobi personeli, şubesiz personel ve başka mağazanın müdürü; her eylem satırı veri katmanında,
 sayfa kapıları oturumla, Bugün'ün mağaza kartı (veri katmanı ve yükleyici; şubesizde, kafede, "Tümü"de ve stoğu kapalı
-mağazada sorgu yok), kayıt kuralları, şube kurulumu, şube seçimi, pasif şube).
+mağazada sorgu yok), kayıt kuralları, şube kurulumu, şube seçimi, şubesiz personelin "Tümü"de kontrol listeleri ve mağazaya
+yazımı (kasa raporu, sayım, liste, kimlikle açılan kayıt), pasif şube).
 
 Tarayıcı denemesi `scripts/magaza-yetkileri-e2e.ts` (derlenmiş panel kendi portunda ve veritabanında; Chromium): yabancı para
 birimli (KES, İngilizce) ve Türk lirası mağaza, personel, müdür ve yönetici; Bugün'ün mağaza kartı satırları ve bağlantılarıyla
 (sayım satırı sayımı açar), "Bugün kafede" ve Bar ekranı yok, KES'te tutar yok ve sayfadaki her bağlantı KES'te açık ekrana,
 "Ayın işleri Genel bakış'ta" yalnız Türk lirasıyla; alt menü tablonun satırı (yöneticide asistanlı); şubesiz personel (çerezle
-mağaza seçmiş olsa da) Bugün'de kart, alt menüde ve menüde mağaza öğesi görmez, Sayım, Mal kabul ve Ürün bul boş durum verir;
+mağaza seçmiş olsa da) Bugün'de kart, alt menüde ve menüde mağaza öğesi görmez, Sayım, Mal kabul ve Ürün bul boş durum verir,
+Kontrol listelerinde mağazanın satırı ve listesi yok, şube sorusunda yalnız kafe şubeleri;
 Tuzla bugünkü gibi ("Bugün kafede" vardiya satırı ve Bar ekranıyla, kafenin alt menüsü); 320, 768 ve 1280 px'te taşma yok, kartın
 ve alt menünün dokunmatik hedefleri en az 44 px. İlk koşu (13 Ara): 68 denetimin hepsi geçti (ekran görüntüsüz ve `E2E_EKRAN`
 ile ayrı ayrı). Yeniden koşmak için: `createdb <boş yerel veritabanı>`, `DATABASE_URL=… npx tsx scripts/predeploy.ts`,
