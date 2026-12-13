@@ -377,7 +377,7 @@ test("xlsxOku: ürün sayfası yoksa görünen ilk sayfa okunur, gizli sayfa atl
   assert.ok("hata" in zipDegil && ["dosya_acilmadi", "sayfa_yok"].includes(zipDegil.hata.kod), "XLSX olmayan zip okunmaz");
 });
 
-test("xlsxOku: gizli satır notu; boş satır atlanır, satır no Excel'deki; çok sütun", async () => {
+test("xlsxOku: gizli satır notu; boş satır atlanır, satır no dosyadaki; çok sütun", async () => {
   const r = await xlsxOku(
     await kitap((wb) => {
       const ws = wb.addWorksheet("Products");
@@ -1368,7 +1368,7 @@ test("metin: sema ve kural hataMetni'nden geçer; yerler değişkenlerle ve süt
   assert.equal(iceSorunMetni(iceSorun("cift_sutun", { param: { sutunlar: "B, C", alan: "barkod" } }), "en"), "Columns B, C are both Barcode");
   assert.equal(iceSorunMetni(iceSorun("cift_sutun", { param: { sutunlar: "B, C", alan: "barkod" } }), "tr"), "B, C sütunlarının ikisi de Barkod");
   assert.equal(iceSorunMetni(iceSorun("temizlenemez", { param: { alan: "ad" } }), "en"), "Name cannot be removed here");
-  assert.equal(iceSorunMetni(iceSorun("bilimsel_gosterim", { param: { deger: "8.68E+12" } }), "en"), "Excel shortened this code to 8.68E+12: format the column as Text and type it again");
+  assert.equal(iceSorunMetni(iceSorun("bilimsel_gosterim", { param: { deger: "8.68E+12" } }), "en"), "The spreadsheet app shortened this code to 8.68E+12: format the column as Text and type it again");
   assert.equal(iceSorunMetni(iceSorun("hata_hucresi", { deger: "#N/A" }), "tr"), "Hücrede hata var (#N/A)", "değer değişkende yoksa hücrenin metni");
   assert.equal(iceSorunMetni(iceSorun("gizli_satir", { param: { sayi: 1_234 } }), "en"), "1,234 hidden rows were read too (a filter does not remove rows)");
   assert.equal(iceSorunMetni(iceSorun("dosyada_cift", { param: { alan: "nitelik:Colour", satirlar: "3" } }), "en"), "The same Colour is also on row(s) 3");

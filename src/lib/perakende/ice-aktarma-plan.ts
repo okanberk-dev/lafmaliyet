@@ -5,7 +5,7 @@
  * almanın ürün başına kararı da buradadır (`geriAlmaPlani`).
  *
  * Eşleme: Panel no; yoksa barkod ve SKU birlikte (iki farklı ürünü gösterirse hata). Rakamdan oluşan barkod ve SKU'da tam
- * eşleşme yoksa baştaki sıfırları atılmış eşdeğerine bakılır (Excel'in düşürdüğü sıfır yeni ürün açtırmaz); saklı değer
+ * eşleşme yoksa baştaki sıfırları atılmış eşdeğerine bakılır (tablo programının düşürdüğü sıfır yeni ürün açtırmaz); saklı değer
  * değişmez, satır uyarı alır. Kodlar tek dosyada yer değiştiremez (takas yok). Satırlar birbirinden bağımsızdır: hatalı satır
  * uygulanmaz, öbürleri uygulanır.
  *

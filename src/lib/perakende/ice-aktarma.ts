@@ -545,7 +545,7 @@ export function birimOku(s: string): SatisBirimi | null {
   return BIRIMLER.get(sadelestir(s)) ?? null;
 }
 
-/** Evet/hayır eşlemesi (sadeleşmiş): Yes/No, Y/N, True/False, Evet/Hayır, E/H, 1/0; Türkçe Excel'in DOĞRU/YANLIŞ metni */
+/** Evet/hayır eşlemesi (sadeleşmiş): Yes/No, Y/N, True/False, Evet/Hayır, E/H, 1/0; Türkçe tablo programının DOĞRU/YANLIŞ metni */
 const EVET_HAYIR: ReadonlyMap<string, boolean> = new Map([
   ["yes", true],
   ["y", true],
@@ -568,9 +568,9 @@ export function evetHayirOku(s: string): boolean | null {
   return EVET_HAYIR.get(sadelestir(s)) ?? null;
 }
 
-/** Bilimsel gösterim ("8.68E+12"): Excel'in kısalttığı kod */
+/** Bilimsel gösterim ("8.68E+12"): tablo programının kısalttığı kod */
 const BILIMSEL = /^\d+(\.\d+)?E\+?\d+$/i;
-/** Sayı hücresindeki kodun üst sınırı (15 haneden sonra Excel sıfıra çevirir) */
+/** Sayı hücresindeki kodun üst sınırı (15 haneden sonra tablo programı sıfıra çevirir) */
 const SAYI_KOD_SINIRI = 1e15;
 const PANEL_NO_EN_COK = 2_147_483_647;
 

@@ -116,7 +116,7 @@ export type XlsxOkuma = (OkunanTablo & { sayfa: string }) | { hata: IceSorun };
 
 /**
  * XLSX'in tablosu: zip sınırı, exceljs, sayfa seçimi ("Products" ya da "Ürünler", yoksa görünen ilk sayfa), başlıklar (1. satır)
- * ve boş olmayan veri satırları (Excel'deki satır numarasıyla). Notlar: başka dolu sayfa varsa okunan sayfa, gizli satır,
+ * ve boş olmayan veri satırları (dosyadaki satır numarasıyla). Notlar: başka dolu sayfa varsa okunan sayfa, gizli satır,
  * saklı sonucu kullanılan formül
  */
 export async function xlsxOku(bayt: Uint8Array): Promise<XlsxOkuma> {

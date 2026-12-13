@@ -68,7 +68,7 @@ export function metinHucresi(s: string): HamHucre {
 }
 
 /**
- * exceljs hücre değerinin ham hali. `numFmt` sıfır dolgulu ise ("0000000000000") sayının genişliği de saklanır: Excel'in
+ * exceljs hücre değerinin ham hali. `numFmt` sıfır dolgulu ise ("0000000000000") sayının genişliği de saklanır: tablo programının
  * kodu sayı olarak tuttuğu ama baştaki sıfırları biçimle gösterdiği barkod geri gelir. Formülün saklı sonucu okunur; sonucu
  * yoksa `fy`. Tanınmayan nesne hata değeri sayılır
  */
@@ -123,7 +123,7 @@ function dosyaSorunu(kod: IceSorunKodu, seviye: IceSorun["seviye"], param?: IceS
 }
 
 /**
- * Dosyanın türü içerikten (zip imzası XLSX; eski Excel'in OLE imzası ret), yoksa uzantıdan (.csv, .txt, .tsv). ODS ve Numbers
+ * Dosyanın türü içerikten (zip imzası XLSX; eski .xls'in OLE imzası ret), yoksa uzantıdan (.csv, .txt, .tsv). ODS ve Numbers
  * da zip'tir: exceljs açamayınca `dosya_acilmadi` alır
  */
 export function dosyaTuru(bayt: Uint8Array, ad: string): { tur: "xlsx" | "csv" } | { hata: IceSorun } {
@@ -135,7 +135,7 @@ export function dosyaTuru(bayt: Uint8Array, ad: string): { tur: "xlsx" | "csv" }
 }
 
 /**
- * CSV baytlarının metni: BOM'a göre UTF-8, UTF-16LE ya da UTF-16BE; BOM yoksa katı UTF-8, o da düşerse Windows-1252 (Excel'in
+ * CSV baytlarının metni: BOM'a göre UTF-8, UTF-16LE ya da UTF-16BE; BOM yoksa katı UTF-8, o da düşerse Windows-1252 (tablo programının
  * Windows'ta kaydettiği "CSV") ve not. Baştaki U+FEFF atılır
  */
 export function metinCoz(bayt: Uint8Array): { metin: string; notlar: IceSorun[] } {
