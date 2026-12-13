@@ -8,11 +8,12 @@
  */
 
 import { tl } from "../format";
+import { kurus } from "../money";
 import { monthEnd, monthTitleTR, type ReminderRow, shiftMonth } from "../reminders";
 
 import { asgariDurumu, beyandaKalan, geciciDonemler, gelirVergisi, ikiTaksit, karPayiStopaji, type KdvAyi, kdvZinciri, oranliVergi, yuzlukYuvarla } from "./hesap";
 import { tahminiYilNotu, vergiKurallari } from "./kurallar";
-import type { VergiKurallari } from "./kurallar-2026";
+import type { VergiDegeri, VergiKurallari } from "./kurallar-2026";
 import { kurulusYiliOf, kurumMu, SECILMEDI, SIRKET_TIPI_ADLARI, type SirketAyari, type SirketTipi } from "./sirket";
 import { aylikGun, ceyrekSonAyi, geciciGun, sonBitenCeyrek, type TakvimSatiri, vergiTakvimi, vukSonGun, yasalGunMetni, yillikGun } from "./takvim";
 
@@ -28,8 +29,14 @@ export interface VergiGirdisi {
   sirket: SirketAyari;
   /** Hesap döneminin başı (bordro ayarı; YYYY-MM-DD) */
   periodStart: string;
-  /** KDV zincirinin ayları, sıralı: zincirin başından (yıl başı ya da hesap döneminin başı) geçen aya; `tevkifat` KDV-2 */
-  kdvAylari: readonly (KdvAyi & { tevkifat: number })[];
+  /**
+   * KDV zincirinin ayları, sıralı: zincirin başından (yıl başı ya da hesap döneminin başı) geçen aya. `alis` faturaların ve
+   * harcamaların KDV'si; KDV-2'yle ödenenler: `tevkifat` (faturalarda tevkif edilen KDV) ve `yurtDisi` (doğrudan yurt
+   * dışına ödenen sabit giderin KDV'si, sorumlu sıfatıyla; aynı ay indirilir, zincirde alışa eklenir)
+   */
+  kdvAylari: readonly (KdvAyi & { tevkifat: number; yurtDisi?: number })[];
+  /** Bu ay yürürlükteki yurt dışı sabit giderin KDV'si (takvimin bu ayki KDV-2 satırı için); yoksa 0 */
+  yurtDisiBuAy?: number;
   /** Gelir-gider'in ay ay kârı: ciro girilmiş aylar (bu ay dahil), geçen yıldan bu yıla */
   karAylari: readonly { month: string; profit: number }[];
   /** Gideri olup cirosu girilmemiş aylar (kâra girmedi) */
@@ -96,6 +103,8 @@ export interface VergiEkrani {
 
 const Y = yuzlukYuvarla;
 const yuzde = (v: number) => `%${(v * 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`;
+/** Oranın metni; kaynakla doğrulanmamış oran kesin gibi yazılmaz: "%15 (doğrulanmadı; muhasebecinize teyit ettirin)" */
+export const oranMetni = (d: VergiDegeri<number>) => `${yuzde(d.deger)}${d.dogrulama === "doğrulandı" ? "" : " (doğrulanmadı; muhasebecinize teyit ettirin)"}`;
 const son = (etiket: string, nominal: string): SonGun => {
   const g = vukSonGun(nominal);
   return { etiket, tarih: g.tarih, metin: yasalGunMetni(g) };
@@ -137,25 +146,39 @@ function yilinGecicileri(g: VergiGirdisi, tip: SirketTipi, yil: number, ceyrekSa
 
 // ---------------------------------------------------------------- 1. KDV
 
-function kdvKarti(g: VergiGirdisi, k: VergiKurallari): { kart: VergiKarti; tevkifat: number } {
+/** KDV-2 satırının adı: neyin KDV'si olduğu ("KDV-2 (tevkifat)", "KDV-2 (yurt dışı hizmet)", ikisi birlikte) */
+export function kdv2Etiketi(tevkifat: number, yurtDisi: number): string {
+  const ne = [tevkifat > 0 ? "tevkifat" : null, yurtDisi > 0 ? "yurt dışı hizmet" : null].filter(Boolean);
+  return ne.length ? `KDV-2 (${ne.join(" ve ")})` : "KDV-2";
+}
+
+/** Yurt dışı hizmetin KDV'si aynı ay indirilir: zincirde alışa eklenir */
+const indirimli = (aylar: VergiGirdisi["kdvAylari"]) => aylar.map((a) => ({ ...a, alis: kurus(a.alis + (a.yurtDisi ?? 0)) }));
+
+function kdvKarti(g: VergiGirdisi, k: VergiKurallari): { kart: VergiKarti; kdv2: number } {
   const gecen = shiftMonth(g.today.slice(0, 7), -1);
-  const zincir = kdvZinciri(g.kdvAylari);
+  const zincir = kdvZinciri(indirimli(g.kdvAylari));
   const ay = zincir.find((z) => z.month === gecen) ?? null;
-  const tevkifat = g.kdvAylari.find((a) => a.month === gecen)?.tevkifat ?? 0;
+  const girdi = g.kdvAylari.find((a) => a.month === gecen);
+  const tevkifat = girdi?.tevkifat ?? 0;
+  const yurtDisi = girdi?.yurtDisi ?? 0;
+  const kdv2 = kurus(tevkifat + yurtDisi);
   const satirlar: KartSatiri[] = [];
   const sonGunler: SonGun[] = [son("KDV beyanı ve ödemesi", aylikGun(gecen, k.gunler.kdv1.deger))];
-  if (ay) {
-    satirlar.push({ etiket: "Satışların KDV'si", tutar: Y(ay.satis) }, { etiket: "Alışların KDV'si (fatura ve harcama)", tutar: Y(ay.alis) });
+  if (ay && girdi) {
+    satirlar.push({ etiket: "Satışların KDV'si", tutar: Y(ay.satis) }, { etiket: "Alışların KDV'si (fatura ve harcama)", tutar: Y(girdi.alis) });
+    if (yurtDisi > 0) satirlar.push({ etiket: "Yurt dışı hizmetin KDV'si", tutar: Y(yurtDisi), not: "KDV-2'yle ödenir, aynı ay burada indirilir" });
     if (ay.devredenOnceki > 0) satirlar.push({ etiket: "Önceki aydan devreden", tutar: Y(ay.devredenOnceki) });
     if (ay.devreden > 0) satirlar.push({ etiket: "Sonraki aya devreden", tutar: Y(ay.devreden) });
   }
-  if (tevkifat > 0) {
-    const kdv2 = son("KDV-2 (tevkifat)", aylikGun(gecen, k.gunler.kdv2.deger));
-    satirlar.push({ etiket: "KDV-2 (tevkifat)", tutar: Y(tevkifat), not: `Ayrı beyan; son gün ${kdv2.metin}` });
-    sonGunler.push(kdv2);
+  if (kdv2 > 0) {
+    const etiket = kdv2Etiketi(tevkifat, yurtDisi);
+    const gun = son(etiket, aylikGun(gecen, k.gunler.kdv2.deger));
+    satirlar.push({ etiket, tutar: Y(kdv2), not: `Ayrı beyan; son gün ${gun.metin}` });
+    sonGunler.push(gun);
   }
   return {
-    tevkifat,
+    kdv2,
     kart: {
       key: "kdv",
       baslik: "KDV",
@@ -167,7 +190,7 @@ function kdvKarti(g: VergiGirdisi, k: VergiKurallari): { kart: VergiKarti; tevki
       sonGunler,
       notlar: [],
       nasil:
-        "Geçen ayın satış KDV'si (kasa cirosu ve online satış) − faturaların ve harcamaların KDV'si − önceki aydan devreden; eksi çıkarsa sonraki aya devreder. Devreden yıl başından zincirlenir; karaoke box ve ortak adına alınan faturalar dahil değil.",
+        "Geçen ayın satış KDV'si (kasa cirosu ve online satış) − faturaların, harcamaların ve yurt dışı hizmetin KDV'si − önceki aydan devreden; eksi çıkarsa sonraki aya devreder. Devreden yıl başından zincirlenir; karaoke box ve ortak adına alınan faturalar dahil değil. KDV-2: faturalardaki tevkifat ve doğrudan yurt dışına ödenen sabit giderin KDV'si (kalemin KDV oranıyla).",
     },
   };
 }
@@ -183,7 +206,10 @@ function karKarti(g: VergiGirdisi, tip: SirketTipi | null): { kart: VergiKarti; 
   const { kurallar: k, tahmini } = vergiKurallari(yil);
   const donem = `${yil} yılı`;
   const baslik = "Yılın kâr vergisi";
-  if (!tip) return { kart: rakamsizKart("kar", baslik, donem, "Tahmini vergi", "Şahıs şirketinde gelir vergisi tarifesi, limited ve anonimde %25 kurumlar vergisi; tip seçilince hesaplanır."), tutarlar: {} };
+  if (!tip) {
+    const nasil = `Şahıs şirketinde gelir vergisi tarifesi, limited ve anonimde ${oranMetni(k.kurumlarOrani)} kurumlar vergisi; tip seçilince hesaplanır.`;
+    return { kart: rakamsizKart("kar", baslik, donem, "Tahmini vergi", nasil), tutarlar: {} };
+  }
   const buAy = g.today.slice(0, 7);
   const bitti = yil < Number(g.today.slice(0, 4));
   const kar = karToplam(g, yil);
@@ -269,7 +295,11 @@ function geciciKarti(g: VergiGirdisi, tip: SirketTipi | null): { kart: VergiKart
   const { kurallar: k, tahmini } = vergiKurallari(yil);
   const donem = `${yil}/${ceyrek}. dönem`;
   const key = `gecici:${yil}-${ceyrek}`;
-  if (!tip) return { key, tutar: null, kart: rakamsizKart("gecici", "Geçici vergi", donem, "Bu dönemin tahmini", "Şahısta %15, limited ve anonimde %25; tip seçilince hesaplanır.") };
+  if (!tip) {
+    // Rakamsız kartın metni de oranın doğrulama işaretine uyar (şahsın %15'i: harita §3 "muhtemel")
+    const nasil = `Şahısta ${oranMetni(k.geciciSahis)}, limited ve anonimde ${oranMetni(k.geciciKurum)}; tip seçilince hesaplanır.`;
+    return { key, tutar: null, kart: rakamsizKart("gecici", "Geçici vergi", donem, "Bu dönemin tahmini", nasil) };
+  }
   const oran = geciciOrani(tip, k);
   const d = yilinGecicileri(g, tip, yil, ceyrek, k)[ceyrek - 1];
   const tutar = Y(d.odenecek);
@@ -342,11 +372,11 @@ export function vergiEkrani(g: VergiGirdisi): VergiEkrani {
   const maas = maasKarti(g, k);
   const tutarlar: Record<string, number> = { ...kar.tutarlar };
   if (kdv.kart.tutar !== null) tutarlar[`kdv1:${gecen}`] = kdv.kart.tutar;
-  if (kdv.tevkifat > 0) tutarlar[`kdv2:${gecen}`] = Y(kdv.tevkifat);
+  if (kdv.kdv2 > 0) tutarlar[`kdv2:${gecen}`] = Y(kdv.kdv2);
   tutarlar[`muhtasar:${gecen}`] = maas.tutar!;
   if (gecici.tutar !== null) tutarlar[gecici.key] = gecici.tutar;
-  // KDV-2 satırları: son üç ayda tevkifatlı alış var
-  const kdv2 = g.kdvAylari.filter((a) => a.month >= shiftMonth(gecen, -2)).some((a) => a.tevkifat > 0);
+  // KDV-2 satırları: son üç ayda tevkifatlı alış ya da yurt dışı hizmet var, ya da bu ay yurt dışı sabit gider yürürlükte
+  const kdv2 = g.kdvAylari.filter((a) => a.month >= shiftMonth(gecen, -2)).some((a) => a.tevkifat > 0 || (a.yurtDisi ?? 0) > 0) || (g.yurtDisiBuAy ?? 0) > 0;
   const takvimNotlari = ["Hafta sonuna ya da resmî tatile düşen gün izleyen iş gününe kayar (VUK 18).", "SGK prim ödemesinin son günü burada yok: muhasebecinize sorun."];
   if (!tip) takvimNotlari.unshift("Şirket tipini seçince geçici vergi ve yıllık vergi günleri de burada görünür.");
   const bugunYil = Number(g.today.slice(0, 4));

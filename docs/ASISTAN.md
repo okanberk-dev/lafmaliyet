@@ -133,8 +133,9 @@ işleri yapmaz; ilgili ekranın bağlantısını ve kısa, numaralı adımları 
 - Dokunulan her şey (sekme, Gönder, Durdur, Kapat, Yeni sohbet, çipler, kartın Onayla / Vazgeç'i) en az 44 px; yazı
   kutusu 16 px (iPhone odakta yakınlaştırmaz).
 
-Yanıtlar panelin verisinden gelir ama yanlış olabilir: önemli bir rakamı (ödeme) ekranda kontrol edin. Panel vergi
-hesaplamaz (Vergi bölümü 27 Kasım 2026'da kaldırıldı): vergi tutarı ve beyan soruları için muhasebeciye.
+Yanıtlar panelin verisinden gelir ama yanlış olabilir: önemli bir rakamı (ödeme) ekranda kontrol edin. Asistan vergi
+rakamı üretmez: vergi tutarı sorulursa Vergi ekranına (tahmin, [VERGI.md](VERGI.md)) yönlendirir; kesin tutar ve beyan
+için muhasebeci.
 
 ## İşlemler (onay kartı)
 

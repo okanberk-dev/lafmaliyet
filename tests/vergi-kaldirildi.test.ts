@@ -44,6 +44,10 @@ test("adresler: /panel/vergi sayfadır; eski alt sayfaları (ve altları) Vergi'
 
 test("not: eski ?kaldirildi=vergi notu kalktı (eski bağlantı Genel bakış'ı notsuz açar); Mutabakat'ın notu yerinde", () => {
   assert.equal(removedNotice("vergi"), null);
+  // Kötü anahtar notsuz: nesnenin kendi alanı olmayan değer (Object.hasOwn) başlıksız not çizmez
+  for (const v of [undefined, null, "", "yok", "vergi", "Mutabakat", "toString", "__proto__", "constructor", "hasOwnProperty", "valueOf"]) {
+    assert.equal(removedNotice(v), null, `${String(v)}: not çıktı`);
+  }
   assert.deepEqual(Object.keys(REMOVED_NOTICES), ["mutabakat"]);
   assert.doesNotMatch(JSON.stringify(REMOVED_NOTICES), /Vergi bölümü kaldırıldı|vergi tahmini yapmıyor/);
   assert.match(read("src/app/panel/page.tsx"), /const removed = removedNotice\(sp\.kaldirildi\);/);

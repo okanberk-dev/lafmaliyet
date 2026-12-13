@@ -3,7 +3,9 @@
  * izleyen ilk iş gününe geçer; arife kaydırmaz; tatil listesi src/lib/takvim.ts, 2028 sonuna kadar, ötesinde yalnız her yıl
  * aynı gün olan resmî tatiller), önümüzdeki günlerin satırları ve her satırın Ödemeler'deki karşılığı. Eski Vergi
  * bölümünün takvim kuralı (legalDueDate) yeni adlarla ve sade biçimde. Panel Ödemeler'e kendiliğinden tutar yazmaz: satır
- * yalnız "Ödemeler'de var" ya da "Ödemeler'e ekle" (şablonlu bağlantı) der. Saf modül; tests/vergi-sade.test.ts.
+ * yalnız "Ödemeler'de var" ya da "Ödemeler'e ekle" (şablonlu bağlantı; her türün şablonu var, KDV-2 ve yıllık gelir
+ * vergisininki yalnız bu bağlantıyla açılır: src/lib/reminders.ts TAX_LINK_PRESETS) der. Saf modül;
+ * tests/vergi-sade.test.ts.
  */
 
 import {
@@ -17,7 +19,6 @@ import {
   longDateTR,
   monthEnd,
   monthTitleTR,
-  REMINDER_PRESETS,
   type ReminderRow,
   shiftMonth,
 } from "../reminders";
@@ -128,8 +129,11 @@ export interface TakvimSatiri {
   href: string;
 }
 
-/** Ödemeler'in şablonu (`?yeni=<şablon>`, src/lib/reminders.ts REMINDER_PRESETS); şablonu olmayan tür boş formla açılır */
-const SABLON: Record<TakvimTuru, string> = {
+/**
+ * Türün Ödemeler şablonu (`?yeni=<şablon>`; src/lib/reminders.ts presetByKey: kartlı şablonlar ve Vergi'nin bağlantı
+ * şablonları). Şablonun başlığı türün tanıyıcısına uyar: eklenen hatırlatıcı satırı "Ödemeler'de var" yapar
+ */
+export const SABLON: Readonly<Record<TakvimTuru, string>> = {
   kdv1: "kdv",
   kdv2: "kdv2",
   muhtasar: "muhtasar",
@@ -141,10 +145,9 @@ const SABLON: Record<TakvimTuru, string> = {
 
 export const ODEMELER_HREF = "/panel/hatirlaticilar";
 
-/** Satırın "Ödemeler'e ekle" bağlantısı: şablon varsa onunla, yoksa boş form ("ozel") */
+/** Satırın "Ödemeler'e ekle" bağlantısı: ekleme formu türün şablonuyla dolu açılır */
 export function odemelereEkleHref(tur: TakvimTuru): string {
-  const key = SABLON[tur];
-  return `${ODEMELER_HREF}?yeni=${REMINDER_PRESETS.some((p) => p.key === key) ? key : "ozel"}`;
+  return `${ODEMELER_HREF}?yeni=${SABLON[tur]}`;
 }
 
 /** Türkçe harfleri ASCII'ye indirip küçültür (başlık tanıma) */
@@ -211,7 +214,7 @@ export interface TakvimGirdisi {
   /** Kaç gün ileri (bugün dahil) */
   gun: number;
   sirketTipi: SirketTipi | null;
-  /** KDV-2 satırları gösterilsin (son aylarda tevkifatlı alış var) */
+  /** KDV-2 satırları gösterilsin (son aylarda tevkifatlı alış ya da yurt dışı hizmet var) */
   kdv2: boolean;
   kurallar: VergiKurallari;
   hatirlaticilar: readonly Pick<ReminderRow, "kind" | "title" | "dueDate" | "repeat" | "active">[];
@@ -220,9 +223,9 @@ export interface TakvimGirdisi {
 }
 
 /**
- * Önümüzdeki `gun` günün vergi satırları, yasal son güne göre sıralı: KDV-1, KDV-2 (tevkifat varsa), muhtasar ve prim
- * hizmet; şirket tipi seçiliyse geçici vergi ve yıllık vergi (şahısta gelir vergisi beyanı ve iki taksit, kurumda kurumlar
- * vergisi). SGK prim ödemesinin günü doğrulanamadığı için takvimde yer almaz (maaş kartı söyler)
+ * Önümüzdeki `gun` günün vergi satırları, yasal son güne göre sıralı: KDV-1, KDV-2 (tevkifat ya da yurt dışı hizmet
+ * varsa), muhtasar ve prim hizmet; şirket tipi seçiliyse geçici vergi ve yıllık vergi (şahısta gelir vergisi beyanı ve iki
+ * taksit, kurumda kurumlar vergisi). SGK prim ödemesinin günü doğrulanamadığı için takvimde yer almaz (maaş kartı söyler)
  */
 export function vergiTakvimi(g: TakvimGirdisi): TakvimSatiri[] {
   const son = addDays(g.today, g.gun - 1);
@@ -233,7 +236,7 @@ export function vergiTakvimi(g: TakvimGirdisi): TakvimSatiri[] {
   for (let m = shiftMonth(buAy, -2); m <= son.slice(0, 7); m = shiftMonth(m, 1)) {
     const donem = monthTitleTR(m);
     aday.push({ tur: "kdv1", key: `kdv1:${m}`, baslik: "KDV beyanı ve ödemesi", donem, nominal: aylikGun(m, gunler.kdv1.deger) });
-    if (g.kdv2) aday.push({ tur: "kdv2", key: `kdv2:${m}`, baslik: "KDV-2 (tevkifat) beyanı ve ödemesi", donem, nominal: aylikGun(m, gunler.kdv2.deger) });
+    if (g.kdv2) aday.push({ tur: "kdv2", key: `kdv2:${m}`, baslik: "KDV-2 beyanı ve ödemesi", donem, nominal: aylikGun(m, gunler.kdv2.deger) });
     aday.push({ tur: "muhtasar", key: `muhtasar:${m}`, baslik: "Muhtasar ve prim hizmet beyannamesi", donem, nominal: aylikGun(m, gunler.muhtasar.deger) });
   }
   if (g.sirketTipi) {

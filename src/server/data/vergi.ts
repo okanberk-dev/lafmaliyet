@@ -5,12 +5,13 @@ import { and, asc, eq, gte, lte, or } from "drizzle-orm";
 import { payrollFromModel } from "@/lib/bordro/payroll";
 import { pendingRulesNotice } from "@/lib/bordro/rules";
 import { parsePayrollSettings, PAYROLL_SETTINGS_KEY } from "@/lib/bordro/settings";
+import { isForeignWithholding } from "@/lib/bordro/stopaj";
 import { ALL_BRANCHES } from "@/lib/branches";
 import { fixedMonthly } from "@/lib/calc/engine";
 import { yearTrend } from "@/lib/calc/insights";
 import { paidFixedRatesOf } from "@/lib/cash-plan";
 import { countedRecords, monthLastDay } from "@/lib/closed-period";
-import { SEPARATE_CATEGORIES } from "@/lib/constants";
+import { fixedVatRate, SEPARATE_CATEGORIES } from "@/lib/constants";
 import { purchaseWithheld, roundedPurchaseVat } from "@/lib/kdv";
 import { sumKurus } from "@/lib/money";
 import { shiftMonth, todayTR } from "@/lib/reminders";
@@ -31,7 +32,7 @@ import { loadModel } from "./dataset";
  * loadModel ve paraBranchWhereWithShared). Kaynaklar:
  * - Gelir-gider'in modeli (loadModel): ay ay kâr (yearTrend; Gelir-gider kartlarıyla aynı rakam), satışın KDV'si (kasa
  *   cirosu posNet ve online satış siteVat), faturalar (hesap gününe göre, kapalı döneme düşüp bekleyen yok), bordro
- *   (payrollFromModel) ve sabit giderlerin stopajı;
+ *   (payrollFromModel), sabit giderlerin stopajı ve doğrudan yurt dışına ödenen sabit giderin KDV'si (KDV-2);
  * - harcamaların KDV'si (harcama satırındaki `vat`): muhasebe paketiyle aynı kapsam ve hesap günü kuralı;
  * - bordro ve şirket tipi ayarı (`integration_state` › `tax.settings`), Ödemeler hatırlatıcıları (etkin; yurt dışı
  *   şubeninkiler hariç).
@@ -94,6 +95,20 @@ export async function loadVergiEkrani(now = new Date()): Promise<VergiEkrani> {
     const m = e.date.slice(0, 7);
     harcamaKdv.set(m, [...(harcamaKdv.get(m) ?? []), e.vat]);
   }
+  // Yurt dışı hizmetin KDV'si (sorumlu sıfatıyla): KDV-2'yle ödenir, aynı ay KDV-1'de indirilir. Ayın yürürlükteki sabit
+  // giderlerinden doğrudan yurt dışına ödenenler (stopaj profili "İnternet reklamı, doğrudan yurt dışına" ya da "Yurt dışı
+  // hizmet"): aylık tutar × kalemin KDV oranı (boşsa bölümün varsayılanı). Yabancı firma Türk KDV'si kesmez; nakit planı bu
+  // oranı ödemeye eklemez (src/lib/bordro/stopaj.ts paidFixedRates)
+  const yurtDisiKdv = (m: string) => {
+    const st = model.settingsAt(m);
+    const yil = Number(m.slice(0, 4));
+    return sumKurus(
+      model
+        .fixedInMonth(m)
+        .filter((f) => isForeignWithholding(paidFixedRatesOf(f, yil).taxWithholding))
+        .map((f) => fixedMonthly(f, st) * fixedVatRate(f)),
+    );
+  };
   const kdvAylari: VergiGirdisi["kdvAylari"] = zincir.map((m) => {
     const st = model.settingsAt(m);
     const site = model.siteSales(m);
@@ -103,6 +118,7 @@ export async function loadVergiEkrani(now = new Date()): Promise<VergiEkrani> {
       satis: (model.posNet(m)?.vat ?? 0) + (site ? siteVat(site, st.kdv, st.kdvHizmet) : 0),
       alis: sumKurus([...faturalar.map(roundedPurchaseVat), ...(harcamaKdv.get(m) ?? [])]),
       tevkifat: sumKurus(faturalar.map(purchaseWithheld)),
+      yurtDisi: yurtDisiKdv(m),
     };
   });
 
@@ -122,6 +138,7 @@ export async function loadVergiEkrani(now = new Date()): Promise<VergiEkrani> {
     sirket,
     periodStart: payroll.periodStart,
     kdvAylari,
+    yurtDisiBuAy: yurtDisiKdv(today.slice(0, 7)),
     karAylari: satirlar.filter((r) => r.active).map((r) => ({ month: r.month, profit: r.profit })),
     eksikAylar: satirlar.filter((r) => r.missingRevenue).map((r) => r.month),
     maas: bordro || stopaj > 0 ? { gv: bordro?.gv ?? 0, dv: bordro?.dv ?? 0, sgk: bordro?.sgkTotal ?? 0, kisi: bordro?.people ?? 0, stopaj } : null,

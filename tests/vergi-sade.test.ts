@@ -1,13 +1,21 @@
 // Sade Vergi bölümünün saf kuralları (şartname: vergi-spec.md; değerler ve rakam tablosu vergi haritasının §3 ve §5(f)):
 // 2026 değerlerinin dosyası ve yıl etiketi, kâr vergisi (şahısta ücret dışı tarife, kurumda %25, asgari %10), geçici
 // vergi ve yıllık beyanda kalan, kâr payı stopajı, KDV devreden zinciri, VUK 18'e göre takvim ve Ödemeler'deki karşılığı,
-// şirket tipinin okunması (bozuk → null) ve birleştirerek yazılması, kartların rakamsız durumu ve 100 ₺ yuvarlaması.
-// Veritabanındaki sınama: tests/vergi-sade-db.test.ts. Çalıştırma: npx tsx --test tests/vergi-sade.test.ts
+// şirket tipinin okunması (bozuk → null) ve birleştirerek yazılması, kartların rakamsız durumu ve 100 ₺ yuvarlaması;
+// yurt dışı hizmetin KDV-2'si, takvim satırlarının Ödemeler şablonları, doğrulanmamış oranın çekincesi ve kart
+// satırlarının dl yapısı. Veritabanındaki sınama: tests/vergi-sade-db.test.ts. Çalıştırma: npx tsx --test tests/vergi-sade.test.ts
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, test } from "node:test";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { KartSatirlari } from "../src/app/panel/vergi/kart-satirlari";
 import { mergePayrollSettings, parsePayrollSettings } from "../src/lib/bordro/settings";
+import { presetByKey, presetDraft, REMINDER_PRESETS, TAX_LINK_PRESETS } from "../src/lib/reminders";
 import {
   asgariDurumu,
   beyandaKalan,
@@ -19,7 +27,7 @@ import {
   oranliVergi,
   yuzlukYuvarla,
 } from "../src/lib/vergi/hesap";
-import { donemAySayisi, karYiliOf, SIRKET_TIPINI_SECIN, TAHMIN_NOTU, vergiEkrani, type VergiGirdisi } from "../src/lib/vergi/kartlar";
+import { donemAySayisi, karYiliOf, kdv2Etiketi, oranMetni, SIRKET_TIPINI_SECIN, TAHMIN_NOTU, vergiEkrani, type VergiGirdisi } from "../src/lib/vergi/kartlar";
 import { kaynakBekleyenler, tahminiYilNotu, VERGI_KURALLARI, vergiKurallari } from "../src/lib/vergi/kurallar";
 import { KURALLAR_2026 } from "../src/lib/vergi/kurallar-2026";
 import {
@@ -31,7 +39,19 @@ import {
   sirketAyariSorunu,
   type SirketAyari,
 } from "../src/lib/vergi/sirket";
-import { ayiKarsilar, aylikGun, geciciGun, odemelereEkleHref, sonBitenCeyrek, vergiTakvimi, vukSonGun, yillikGun } from "../src/lib/vergi/takvim";
+import {
+  ayiKarsilar,
+  aylikGun,
+  geciciGun,
+  hatirlaticiTuru,
+  odemelereEkleHref,
+  SABLON,
+  sonBitenCeyrek,
+  type TakvimTuru,
+  vergiTakvimi,
+  vukSonGun,
+  yillikGun,
+} from "../src/lib/vergi/takvim";
 
 const K = KURALLAR_2026;
 const tarife = K.gelirTarifesi.deger;
@@ -252,7 +272,7 @@ describe("takvim (VUK 18)", () => {
     assert.equal(by["muhtasar:2026-12"].odemelerde, false, "etkin olmayan hatırlatıcı sayılmaz");
     assert.equal(by["muhtasar:2026-12"].href, "/panel/hatirlaticilar?yeni=muhtasar");
     assert.equal(by["kdv2:2026-12"].odemelerde, false, "KDV hatırlatıcısı KDV-2'yi karşılamaz");
-    assert.equal(by["kdv2:2026-12"].href, "/panel/hatirlaticilar?yeni=ozel", "KDV-2'nin şablonu yok");
+    assert.equal(by["kdv2:2026-12"].href, "/panel/hatirlaticilar?yeni=kdv2", "KDV-2 kendi şablonuyla açılır");
     assert.match(by["kdv1:2027-01"].gunMetni, /^1 Mart Pazartesi \(28 Şubat Pazar yerine\)$/);
   });
 
@@ -283,6 +303,50 @@ describe("takvim (VUK 18)", () => {
     assert.equal(ayiKarsilar({ dueDate: "2026-11-17", repeat: "quarterly" }, "2027-05-17"), true);
     assert.equal(ayiKarsilar({ dueDate: "2026-11-17", repeat: "quarterly" }, "2027-04-17"), false);
     assert.equal(odemelereEkleHref("gecici"), "/panel/hatirlaticilar?yeni=gecici");
+  });
+
+  test("Ödemeler'e ekle: her türün şablonu var (KDV-2 ve yıllık gelir vergisi yalnız bağlantıyla), başlığı türünü tutar", () => {
+    const turler = Object.keys(SABLON) as TakvimTuru[];
+    assert.deepEqual(turler, ["kdv1", "kdv2", "muhtasar", "gecici", "kurumlar", "gelir1", "gelir2"]);
+    for (const tur of turler) {
+      const p = presetByKey(SABLON[tur]);
+      assert.ok(p, `${tur}: şablon yok, ekleme formu açılmaz`);
+      assert.equal(odemelereEkleHref(tur), `/panel/hatirlaticilar?yeni=${SABLON[tur]}`, tur);
+      assert.ok(hatirlaticiTuru(p, tur), `${tur}: şablonun başlığı (${p.title}) türünü tutmuyor`);
+    }
+    // Bağlantı şablonları kartlarda yok (Ödemeler'in seçim ekranı değişmedi); anahtarlar çakışmaz
+    assert.deepEqual(
+      TAX_LINK_PRESETS.map((p) => p.key),
+      ["kdv2", "gelir1", "gelir2"],
+    );
+    for (const p of TAX_LINK_PRESETS) assert.ok(!REMINDER_PRESETS.some((x) => x.key === p.key), `${p.key} kartlı şablonlarda da var`);
+    assert.equal(presetByKey("ozel"), null);
+    assert.equal(presetByKey("yok"), null);
+    // Günler haritanın §3'ü: KDV-2 izleyen ayın 25'i; gelir vergisi Mart ve Temmuz sonu
+    const ilk = (key: string) => presetDraft(presetByKey(key)!, "2026-12-13").dueDate;
+    assert.deepEqual(
+      [ilk("kdv2"), ilk("gelir1"), ilk("gelir2")],
+      ["2026-12-25", "2027-03-31", "2027-07-31"],
+    );
+  });
+
+  test("şablondan eklenen hatırlatıcı satırı 'Ödemeler'de var' yapar; başka türün şablonu karşılamaz", () => {
+    const hatirlatici = (key: string, today: string) => {
+      const d = presetDraft(presetByKey(key)!, today);
+      return { kind: d.kind, title: d.title, dueDate: d.dueDate, repeat: d.repeat, active: true };
+    };
+    const satirlar = (today: string, keys: string[]) =>
+      Object.fromEntries(
+        vergiTakvimi({ today, gun: 60, sirketTipi: "sahis", kdv2: true, kurallar: K, hatirlaticilar: keys.map((k) => hatirlatici(k, today)) }).map((r) => [r.key, r]),
+      );
+    const kdv2 = satirlar("2026-12-13", ["kdv2"]);
+    assert.equal(kdv2["kdv2:2026-11"]?.odemelerde, true, "KDV-2 şablonu KDV-2 satırını karşılamadı");
+    assert.equal(kdv2["kdv2:2026-11"]?.href, "/panel/hatirlaticilar", "karşılanan satır Ödemeler'e gider");
+    assert.equal(kdv2["kdv1:2026-11"]?.odemelerde, false, "KDV-2 şablonu KDV satırını karşıladı");
+    assert.equal(satirlar("2026-12-13", ["kdv"])["kdv2:2026-11"]?.odemelerde, false, "KDV şablonu KDV-2 satırını karşıladı");
+    assert.equal(satirlar("2027-03-01", ["gelir1"])["gelir1:2026"]?.odemelerde, true, "1. taksit şablonu Mart satırını karşılamadı");
+    assert.equal(satirlar("2027-06-15", ["gelir1"])["gelir2:2026"]?.odemelerde, false, "1. taksit şablonu Temmuz satırını karşıladı");
+    assert.equal(satirlar("2027-06-15", ["gelir2"])["gelir2:2026"]?.odemelerde, true, "2. taksit şablonu Temmuz satırını karşılamadı");
   });
 });
 
@@ -423,6 +487,71 @@ describe("kartlar", () => {
     assert.equal(k.sonGunler[0].metin, "30 Kasım Pazartesi (28 Kasım Cumartesi yerine)");
   });
 
+  test("yurt dışı hizmetin KDV'si KDV-2'ye girer ve aynı ay indirilir; KDV-2 satırı, son günü ve takvim satırı", () => {
+    // Her ay 10.000 ₺ Meta reklamı (doğrudan yurt dışına; kalemin KDV oranı %20): ayda 2.000 ₺
+    const g: VergiGirdisi = {
+      ...girdi(),
+      kdvAylari: [
+        { month: "2026-09", satis: 50_000, alis: 70_000, tevkifat: 0, yurtDisi: 2_000 },
+        { month: "2026-10", satis: 60_049, alis: 10_000, tevkifat: 0, yurtDisi: 2_000 },
+      ],
+    };
+    const e = vergiEkrani(g);
+    const k = kart(e, "kdv");
+    // Eylül: 50.000 − 72.000 → devreden 22.000; Ekim: 60.049 − 12.000 − 22.000 = 26.049 → 26.000
+    assert.equal(k.tutar, 26_000);
+    assert.deepEqual(
+      k.satirlar.map((s) => [s.etiket, s.tutar]),
+      [
+        ["Satışların KDV'si", 60_000],
+        ["Alışların KDV'si (fatura ve harcama)", 10_000],
+        ["Yurt dışı hizmetin KDV'si", 2_000],
+        ["Önceki aydan devreden", 22_000],
+        ["KDV-2 (yurt dışı hizmet)", 2_000],
+      ],
+    );
+    assert.deepEqual(
+      k.sonGunler.map((s) => [s.etiket, s.tarih]),
+      [
+        ["KDV beyanı ve ödemesi", "2026-11-30"],
+        ["KDV-2 (yurt dışı hizmet)", "2026-11-25"],
+      ],
+    );
+    assert.match(k.nasil, /yurt dışına ödenen sabit giderin KDV'si/);
+    const t = e.takvim.satirlar.find((r) => r.key === "kdv2:2026-10");
+    assert.ok(t, "takvimde Ekim'in KDV-2 satırı yok");
+    assert.deepEqual([t.gun.tarih, t.tutar, t.href], ["2026-11-25", 2_000, "/panel/hatirlaticilar?yeni=kdv2"]);
+    // Tevkifat ve yurt dışı hizmet birlikte: tek KDV-2 satırı, toplamıyla
+    const ikisi = kart(vergiEkrani({ ...g, kdvAylari: g.kdvAylari.map((a) => (a.month === "2026-10" ? { ...a, tevkifat: 1_800 } : a)) }), "kdv");
+    const satir = ikisi.satirlar.find((s) => s.etiket.startsWith("KDV-2"));
+    assert.deepEqual([satir?.etiket, satir?.tutar], ["KDV-2 (tevkifat ve yurt dışı hizmet)", 3_800]);
+    assert.deepEqual([kdv2Etiketi(1_800, 0), kdv2Etiketi(0, 2_000)], ["KDV-2 (tevkifat)", "KDV-2 (yurt dışı hizmet)"]);
+  });
+
+  test("bu ay başlayan yurt dışı sabit gider: KDV kartında KDV-2 yok, takvimde bu ayın KDV-2 satırı var", () => {
+    const g: VergiGirdisi = { ...girdi({}, "2026-12-13"), kdvAylari: [{ month: "2026-11", satis: 10_000, alis: 0, tevkifat: 0 }], yurtDisiBuAy: 2_000 };
+    const e = vergiEkrani(g);
+    assert.ok(!kart(e, "kdv").satirlar.some((s) => s.etiket.startsWith("KDV-2")), "geçen ay KDV-2 yoktu");
+    assert.ok(
+      e.takvim.satirlar.some((r) => r.key === "kdv2:2026-12"),
+      e.takvim.satirlar.map((r) => r.key).join(", "),
+    );
+    assert.ok(!vergiEkrani({ ...g, yurtDisiBuAy: 0 }).takvim.satirlar.some((r) => r.tur === "kdv2"), "tevkifat ve yurt dışı hizmet yokken KDV-2 satırı");
+  });
+
+  test("şirket tipi seçilmemişken geçici vergi kartı doğrulanmamış %15'i kesin gibi yazmaz", () => {
+    const e = vergiEkrani(girdi());
+    assert.equal(kart(e, "gecici").nasil, "Şahısta %15 (doğrulanmadı; muhasebecinize teyit ettirin), limited ve anonimde %25; tip seçilince hesaplanır.");
+    assert.equal(kart(e, "kar").nasil, "Şahıs şirketinde gelir vergisi tarifesi, limited ve anonimde %25 kurumlar vergisi; tip seçilince hesaplanır.");
+    // Seçilmemişken de şahısta da: kartta şahsın oranı geçiyorsa çekincesi de geçer
+    for (const tip of [null, "sahis"] as const) {
+      const metin = JSON.stringify(kart(vergiEkrani(girdi({ companyType: tip })), "gecici"));
+      assert.ok(/%15/.test(metin) && /doğrulanmadı/.test(metin), `${tip ?? "seçilmedi"}: %15 çekincesiz`);
+    }
+    assert.equal(oranMetni(K.geciciSahis), "%15 (doğrulanmadı; muhasebecinize teyit ettirin)");
+    assert.equal(oranMetni({ ...K.geciciSahis, dogrulama: "doğrulandı" }), "%15", "doğrulanınca çekince kalkar");
+  });
+
   test("şahıs: bugüne kadarki kârın tarifeyle vergisi, yıl sonu tahmini, ortaklık notu; son günler Mart ve Temmuz sonu", () => {
     const e = vergiEkrani(girdi({ companyType: "sahis" }));
     const k = kart(e, "kar");
@@ -523,5 +652,24 @@ describe("kartlar", () => {
     assert.equal(donemAySayisi(2026, "2026-06-25"), 7);
     assert.equal(donemAySayisi(2027, "2026-06-25"), 12);
     assert.equal(donemAySayisi(2025, "2026-06-25"), 0);
+  });
+});
+
+describe("ekran: kart satırlarının yapısı", () => {
+  test("dl'nin her çocuğu tek div, div'de yalnız dt ve dd (not ikinci dd); sayfa listeyi kendisi kurmaz", () => {
+    const html = renderToStaticMarkup(
+      createElement(KartSatirlari, {
+        satirlar: [
+          { etiket: "Satışların KDV'si", tutar: 60_000 },
+          { etiket: "Asgari kurumlar vergisi (%10)", tutar: null, not: "Muaf: ilk 3 hesap dönemi (2026–2028)" },
+        ],
+      }),
+    );
+    assert.match(html, /^<dl[^>]*>(<div[^>]*><dt[^>]*>[^<]+<\/dt>(<dd[^>]*>[^<]+<\/dd>)+<\/div>)+<\/dl>$/, html);
+    assert.equal((html.match(/<dd/g) ?? []).length, 3, "satırın notu ikinci tanım değil");
+    assert.match(html, /<dt[^>]*>Asgari kurumlar vergisi \(%10\)<\/dt><dd[^>]*>–<\/dd><dd[^>]*>Muaf: ilk 3 hesap dönemi \(2026–2028\)<\/dd>/);
+    const sayfa = readFileSync(join(process.cwd(), "src/app/panel/vergi/page.tsx"), "utf8");
+    assert.doesNotMatch(sayfa, /<dl|<dt|<dd/, "kart satırları sayfada değil KartSatirlari'nda kurulur");
+    assert.match(sayfa, /<KartSatirlari satirlar=\{k\.satirlar\} \/>/);
   });
 });

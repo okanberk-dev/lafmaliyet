@@ -1875,7 +1875,8 @@ Testler: `tests/sube-ayrimi-db.test.ts` (doğrulamanın kendisi; bugün `todo` y
 > **Sonra (aynı gün):** sahip Vergi bölümünün tümden kaldırılmasına karar verdi (vergiyi muhasebeci yürütüyor;
 > [arsiv/VERGI.md](arsiv/VERGI.md)). Aşağıda Vergi'nin ekranları, KDV kartı, `#kdv` notu ve dışa aktarımın Vergi
 > sekmesiyle ilgili satırlar tarihçedir; geçerli olan: ürün ve fatura KDV'si şubede doğru kalır, Ödemeler'deki vergi ve
-> SGK hatırlatıcıları ve SGK tahmini şubenin nakit akışına girmez, panel vergi tahmini yapmaz.
+> SGK hatırlatıcıları ve SGK tahmini şubenin nakit akışına girmez, nakit planı vergi tahmini yapmaz (14 Aralık 2026'dan
+> beri vergi tahmini yalnız firma geneli Vergi ekranında, [VERGI.md](VERGI.md)).
 
 Sahibin kararı: "Vergi ile ilgili olan kısımları tamamen çıkar, o bölüm olmadan ilerleyelim; hem sistemi bölmez, yanlış
 hesaplama riskini de azaltmış oluruz." Aynı gün açıklaması: "KDV olayları site genelinde kalsın ama ben sana gelir vergisi

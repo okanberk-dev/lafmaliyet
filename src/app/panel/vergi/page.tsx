@@ -15,6 +15,7 @@ import type { KartKey, TakvimKarti, VergiKarti } from "@/lib/vergi/kartlar";
 import { requireAdmin } from "@/server/auth/dal";
 import { loadVergiEkrani } from "@/server/data/vergi";
 
+import { KartSatirlari } from "./kart-satirlari";
 import { SirketSecimi } from "./sirket-secimi";
 
 export const metadata: Metadata = { title: "Vergi" };
@@ -128,19 +129,7 @@ function Kart({ k, tahmin, tipYok }: { k: VergiKarti; tahmin: string; tipYok: bo
             <p className="mt-0.5 text-sm text-ink">{k.rakamsiz}</p>
           )}
         </div>
-        {k.satirlar.length ? (
-          <dl className="divide-y divide-line">
-            {k.satirlar.map((s) => (
-              <div key={s.etiket} className="py-2">
-                <div className="flex items-baseline justify-between gap-4 text-sm">
-                  <dt className="text-ink-mute">{s.etiket}</dt>
-                  <dd className="text-right text-ink tabular">{s.tutar === null ? "–" : tl(s.tutar)}</dd>
-                </div>
-                {s.not ? <p className="mt-0.5 text-xs leading-5 text-ink-mute">{s.not}</p> : null}
-              </div>
-            ))}
-          </dl>
-        ) : null}
+        {k.satirlar.length ? <KartSatirlari satirlar={k.satirlar} /> : null}
         {k.sonGunler.length ? (
           <div>
             <p className="text-[13px] font-medium text-ink-soft">Son gün</p>

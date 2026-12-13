@@ -16,6 +16,8 @@
 //    bordroyla aynı; Ekim'e eklenen Türk lirası kayıtları alışa kuruşu kuruşuna girer, tevkifat KDV-2'ye.
 // 4. Nairobi dışarıda: işaretli tutarı hiçbir yerde yok; para birimi Türk lirası olsaydı girerdi (koşul sorgudadır);
 //    şube seçimi (Tuzla, Marina, Tümü) rakamı değiştirmez.
+// 5. Doğrudan yurt dışına ödenen sabit gider (Meta reklamı): KDV'si KDV-2'ye girer ve aynı ay indirilir (alışın faturalı
+//    satırı değişmez); KDV-2'nin son günü ve takvim satırı çıkar; Nairobi'nin yurt dışı sabit gideri girmez.
 //
 // VERGI_SADE_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test o sunucuda kendi
 // geçici veritabanını (lm_vergi_<pid>) açar, sonunda siler.
@@ -74,6 +76,27 @@ describe("sade vergi: veritabanında", { skip }, () => {
     return k;
   };
   const satir = (k: VergiKarti, etiket: string) => k.satirlar.find((x) => x.etiket === etiket)?.tutar ?? null;
+  type Model = Awaited<ReturnType<typeof import("../src/server/data/dataset").loadModel>>;
+  /**
+   * KDV zinciri muhasebe paketinin faturaları ve harcamalarıyla: hesap döneminin ayından (Haziran) Ekim'e. `ekAlis` ayın
+   * alışına eklenen (yurt dışı hizmetin KDV'si)
+   */
+  const paketZinciri = async (model: Model, ekAlis: (m: string) => number = () => 0) => {
+    const { loadPackageData } = await import("../src/server/muhasebe/paket");
+    const zincir = [];
+    for (const m of ["2026-06", "2026-07", "2026-08", "2026-09", EKIM]) {
+      const p = await loadPackageData(m);
+      const say = <T extends { held?: boolean; accountDate: string }>(xs: T[]) => xs.filter((x) => !x.held && x.accountDate.slice(0, 7) === m);
+      const st = model.settingsAt(m);
+      const site = model.siteSales(m);
+      zincir.push({
+        month: m,
+        satis: (model.posNet(m)?.vat ?? 0) + (site ? siteVat(site, st.kdv, st.kdvHizmet) : 0),
+        alis: sumKurus([...say(p.invoices).filter((i) => !SEPARATE_CATEGORIES.includes(i.category)).map((i) => i.vat), ...say(p.expenses).map((x) => x.vat ?? 0), ekAlis(m)]),
+      });
+    }
+    return kdvZinciri(zincir);
+  };
 
   before(async () => {
     o = await kur(SERVER_URL!, `lm_vergi_${process.pid}`, "verili");
@@ -193,25 +216,11 @@ describe("sade vergi: veritabanında", { skip }, () => {
   test("kafe verisiyle tutarlar: alış muhasebe paketiyle, kâr Gelir-gider'in yıl toplamıyla, maaş bordroyla aynı", async () => {
     const e = await ekran();
     const { loadModel } = await import("../src/server/data/dataset");
-    const { loadPackageData } = await import("../src/server/muhasebe/paket");
     const model = await loadModel({ scope: ALL_BRANCHES });
     const ayar = parsePayrollSettings(await kayit());
 
     // KDV zinciri: hesap döneminin ayından (Haziran) Ekim'e; alış muhasebe paketinin faturaları ve harcamalarından
-    const aylar = ["2026-06", "2026-07", "2026-08", "2026-09", EKIM];
-    const zincir = [];
-    for (const m of aylar) {
-      const p = await loadPackageData(m);
-      const say = <T extends { held?: boolean; accountDate: string }>(xs: T[]) => xs.filter((x) => !x.held && x.accountDate.slice(0, 7) === m);
-      const st = model.settingsAt(m);
-      const site = model.siteSales(m);
-      zincir.push({
-        month: m,
-        satis: (model.posNet(m)?.vat ?? 0) + (site ? siteVat(site, st.kdv, st.kdvHizmet) : 0),
-        alis: sumKurus([...say(p.invoices).filter((i) => !SEPARATE_CATEGORIES.includes(i.category)).map((i) => i.vat), ...say(p.expenses).map((x) => x.vat ?? 0)]),
-      });
-    }
-    const ekim = kdvZinciri(zincir).at(-1)!;
+    const ekim = (await paketZinciri(model)).at(-1)!;
     const kdv = kart(e, "kdv");
     assert.equal(satir(kdv, "Alışların KDV'si (fatura ve harcama)"), Y(ekim.alis));
     assert.equal(satir(kdv, "Satışların KDV'si"), Y(ekim.satis));
@@ -274,5 +283,46 @@ describe("sade vergi: veritabanında", { skip }, () => {
       await o.db.update(s.branches).set({ currency: KENYA.currency, country: KENYA.country }).where(eq(s.branches.id, KENYA.id));
     }
     assert.deepEqual(await ekran(), e, "Nairobi geri KES olunca ekran aynı değil");
+  });
+
+  test("yurt dışı sabit gider (Meta reklamı): KDV'si KDV-2'ye girer ve aynı ay indirilir; takvimde KDV-2; Nairobi'ninki girmez", async () => {
+    const once = kart(await ekran(), "kdv");
+    const alis = "Alışların KDV'si (fatura ve harcama)";
+    const tevkifat = satir(once, "KDV-2 (tevkifat)");
+    assert.ok(tevkifat !== null && tevkifat > 0, "önceki testin tevkifatı yok");
+    // İşletme geneli, Eylül'den beri ayda 10.000 ₺; KDV oranı boş: genel bölümün varsayılanı %20 → 2.000 ₺. Nairobi'nin
+    // yurt dışı hizmeti (para birimi KES) girmez
+    const eklenen = await o.db
+      .insert(s.fixedExpenses)
+      .values([
+        { name: "Vergi testi Meta reklamı", section: "genel", period: "aylik", amount: 10_000, startMonth: "2026-09", taxWithholding: "internet_reklam_yurtdisi", branchId: null },
+        { name: "Nairobi yurt dışı hizmeti", section: "genel", period: "aylik", amount: 50_000, startMonth: "2026-09", taxWithholding: "yurt_disi_hizmet", branchId: KENYA.id },
+      ])
+      .returning({ id: s.fixedExpenses.id });
+    try {
+      const e = await ekran();
+      const kdv = kart(e, "kdv");
+      assert.equal(satir(kdv, "Yurt dışı hizmetin KDV'si"), 2_000, "10.000 × %20; Nairobi'ninki girmemeli");
+      assert.equal(satir(kdv, alis), satir(once, alis), "faturaların ve harcamaların satırı değişmemeli");
+      const etiket = "KDV-2 (tevkifat ve yurt dışı hizmet)";
+      assert.equal(satir(kdv, etiket), tevkifat + 2_000, `KDV-2: ${JSON.stringify(kdv.satirlar)}`);
+      assert.ok(
+        kdv.sonGunler.some((g) => g.etiket === etiket && g.tarih === "2026-11-25"),
+        `KDV-2'nin son günü yok: ${JSON.stringify(kdv.sonGunler)}`,
+      );
+      // Ödenecek KDV: Eylül ve Ekim'in alışına 2.000 eklenmiş zincir (aynı ay indirim)
+      const { loadModel } = await import("../src/server/data/dataset");
+      const model = await loadModel({ scope: ALL_BRANCHES });
+      const ekim = (await paketZinciri(model, (m) => (m >= "2026-09" ? 2_000 : 0))).at(-1)!;
+      assert.equal(kdv.tutar, Y(ekim.odenecek), "yurt dışı hizmetin KDV'si aynı ay indirilmedi");
+      const takvim = Object.fromEntries(e.takvim.satirlar.map((r) => [r.key, r]));
+      assert.equal(takvim[`kdv2:${EKIM}`]?.tutar, tevkifat + 2_000, "takvimin Ekim KDV-2 satırı");
+      assert.equal(takvim[`kdv2:${EKIM}`]?.gun.tarih, "2026-11-25");
+      assert.equal(takvim[`kdv2:${EKIM}`]?.href, "/panel/hatirlaticilar?yeni=kdv2", "KDV-2 kendi şablonuyla eklenir");
+      assert.ok(takvim["kdv2:2026-11"], "Kasım'ın KDV-2 satırı yok (Meta reklamı sürüyor)");
+      assert.ok(!KENYA_IZ.test(JSON.stringify(e)) && !/Nairobi/.test(JSON.stringify(e)), "Nairobi ekranda");
+    } finally {
+      for (const { id } of eklenen) await o.db.delete(s.fixedExpenses).where(eq(s.fixedExpenses.id, id));
+    }
   });
 });
