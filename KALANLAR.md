@@ -436,11 +436,16 @@ aktarmayı yalnız yönetici geri alır. Ürün geçmişine var olan türler top
 `scripts/perakende-urun-olcum.ts` (ortanca / p95 ms, 5 tekrar): 3.500 satır önizleme 342 / 369, 3.500 güncellemenin
 uygulanması 979 / 1.016, ikinci önizleme (0 işlem) 292 / 344, geri alma 646 / 664, 3.500 yeni ürün 1.231 / 1.344, onun geri
 alınması (arşiv) 694 / 743 (hedefler 2 ve 3 sn); 10.000 satır önizleme 724, uygulama 3.789; 10.000 ürünün katalog dosyası
-base64 0,90 MB, raporu 0,56 MB; en yüksek rss 499 MB; dizin gerekmedi. Testler `tests/perakende-ice-aktarma.test.ts` (69
+base64 0,90 MB, raporu 0,56 MB; en yüksek rss 499 MB; dizin gerekmedi. Testler `tests/perakende-ice-aktarma.test.ts` (72
 test: ayrıştırma, eşleme, plan, dosyalar; 3.500 ürünlük indir-yükle gidiş-dönüşü 0 işlem), `tests/perakende-ice-aktarma-db.test.ts`
-(18 senaryo; Tuzla ve Marina'nın verisi önce ve sonra aynı); tarayıcı denemesi `scripts/magaza-urun-e2e.ts` 154 denetim geçti
+(18 senaryo; Tuzla ve Marina'nın verisi önce ve sonra aynı); tarayıcı denemesi `scripts/magaza-urun-e2e.ts` 163 denetim geçti
 (10. adım içe aktarma: 320, 768 ve 1280 px, BOM'lu ";" CSV, 3.500 satırla uygula ve geri al; KP-23'ün adımları yeniden
-geçti); docs/PERAKENDE-KATALOG.md §10. Asistanın bilgi tabanı değişmedi (ROLLER.md satırı yorumda, katalog notu bilgi
+geçti); docs/PERAKENDE-KATALOG.md §10. İncelemenin doğrulanan bulguları düzeltildi (13 Ara): zip sınırı EOCD'nin bütün
+alanlarına bakar (tek disk, ZIP64 yok, dizin tam EOCD'de biter, sayılmamış merkezi kayıt yok), exceljs'in zip okuyucusunun
+(JSZip) sınırdan farklı okuyabileceği zip açılmaz (sayılmamış kayıt, önde yem, ZIP64'e geçiren alan; 50 MB'lık bombalarla
+testte); virgüllü ve eksi üslü bilimsel kod ("8,68E+12", "8.68E-3") hata; sonuç görünümünde "Choose another file" seçilen
+dosyayı önizler (gezinme yok, adres `history.replaceState` ile ekrandaki aktarmayı gösterir, sayfa yenilenince taslak kalır);
+uygulama ve geri alma hatası görünür alana gelir, odak "Preview again"e geçer; Türkçe şubede "Aç" bağlantısı 44 px. Asistanın bilgi tabanı değişmedi (ROLLER.md satırı yorumda, katalog notu bilgi
 tabanının dışında). İçe aktarma ekranı para birimine hazır sayıldı (`ekran-para`); Türk lirası şubesinin dosyasından atılan
 "TL" ve "₺" işaretleri gerekçeli istisna. KP-22 notu: geri almanın arşivlediği ürün kasaya arşiv olarak iner, sonraki içe
 aktarmayla arşivden dönen ürün yeniden iner; KP-22 bunu sınamalı. `cikti-para` notu: yeni belge ucu yok, indirmeler sunucu
