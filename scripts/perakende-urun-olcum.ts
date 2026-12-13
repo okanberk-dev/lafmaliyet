@@ -10,7 +10,8 @@
 //   içe aktarma (KP-21; §10.11) exceljs ile üretilmiş XLSX: 3.500 satırın önizlemesi (okuma + plan + taslak), 3.500
 //               güncellemenin uygulaması, aynı dosyanın ikinci önizlemesi ve geri alma (aynı katalogda 1 ısınma + 5 tur);
 //               3.500 yeni ürünün uygulaması ve geri alınması (5 boş şube); 10.000 satırın önizlemesi ve uygulaması, 10.000
-//               satırlık dosyanın ve raporun boyutu (yalnız raporlanır); sürecin en yüksek rss'i
+//               satırlık dosyanın ve raporun boyutu (yalnız raporlanır); 10.000 ürünün indirilen katalog dosyası ve
+//               raporu (yazma süresi ve base64 boyutu: yanıt hedefi < 3 MB); sürecin en yüksek rss'i
 // Hedefler: liste ve arama < 300 ms, barkod < 100 ms (ortanca); içe aktarmanın önizlemeleri < 2 sn, uygulama ve geri alma
 // < 3 sn (p95). Aşan satır "AŞTI" yazılır; çıkış kodu 1 olur.
 //
@@ -287,8 +288,24 @@ async function main() {
     if (onBinSayi !== 10_000) throw new Error(`10.000 ürün yazılmadı: ${onBinSayi}`);
     sonuc.push({ ne: "İçe aktarma: 10.000 satır önizleme (bir kez)", hedef: null, o: ozetle(bOnizleme) });
     sonuc.push({ ne: "İçe aktarma: 10.000 yeni ürünün uygulanması (bir kez)", hedef: null, o: ozetle(bUygulama) });
+    // İndirilen dosyalar (eylemin yanıtı base64): 10.000 ürünün kataloğu (yöneticinin, Cost ile) ve 10.000 satırlık raporu
+    const bKatalog: number[] = [];
+    const bRapor: number[] = [];
+    const katalog10 = await sure(bKatalog, () => ice.iceAktarmaDosyasi(ana, "onbin", "katalog", null, db));
+    const rapor10 = await sure(bRapor, () => ice.iceAktarmaDosyasi(ana, "onbin", "rapor", on10.aktarmaId, db));
+    sonuc.push({ ne: "İçe aktarma: 10.000 ürünün kataloğunu yazma (bir kez)", hedef: null, o: ozetle(bKatalog) });
+    sonuc.push({ ne: "İçe aktarma: 10.000 satırlık raporu yazma (bir kez)", hedef: null, o: ozetle(bRapor) });
     const mb = (v: number) => (v / 1024 / 1024).toFixed(2).replace(".", ",");
     const base64 = (v: number) => Math.ceil(v / 3) * 4;
+    const YANIT_HEDEFI = 3 * 1024 * 1024;
+    for (const [ad, d] of [
+      ["10.000 ürünün katalog dosyası", katalog10],
+      ["10.000 satırlık rapor dosyası", rapor10],
+    ] as const) {
+      const b64 = base64(d.bayt.length);
+      if (b64 >= YANIT_HEDEFI) kod = 1;
+      boyutlar.push(`${ad} (.xlsx): ${mb(d.bayt.length)} MB, base64 ${mb(b64)} MB${b64 >= YANIT_HEDEFI ? " AŞTI (< 3 MB)" : " (hedef < 3 MB)"}`);
+    }
     boyutlar.push(
       `10.000 satırlık XLSX (exceljs, 7 sütun): ${mb(onBin.length)} MB, base64 ${mb(base64(onBin.length))} MB`,
       `10.000 satırlık aktarmanın taslak girdisi (JSON): ${mb(girdiBayt)} MB; fark raporu (JSON): ${mb(raporBayt)} MB, base64 ${mb(base64(raporBayt))} MB`,
