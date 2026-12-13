@@ -3,23 +3,27 @@
  * derlenmiş hali (`next start`) kendi portunda ve kendi veritabanında açılır; Chromium (Playwright) yönetici ve müdürle:
  *
  * 1. Şirket tipi seçilmemiş (1280 px): beş kart çizilir; seçim kutusu en üstte; kâr ve geçici vergi kartı rakamsız
- *    ("Şirket tipini seçin"), KDV ve maaş kartı rakamlı; kenar çubuğunda Kâr & ödemeler › Vergi.
+ *    ("Şirket tipini seçin"), KDV ve maaş kartı rakamlı; kenar çubuğunda Kâr & ödemeler › Vergi. Denemenin yurt dışı
+ *    sabit gideri (ayda 10.000 ₺ reklam, iki ay önceden beri): KDV kartında "Yurt dışı hizmetin KDV'si" ve KDV-2 satırı,
+ *    takvimde KDV-2; satırın "Ödemeler'e ekle"si Ödemeler'de ekleme formunu KDV-2 şablonuyla açar. Vergi'nin öbür bağlantı
+ *    şablonları (yıllık gelir vergisi 1. ve 2. taksit) da adresle açılır.
  * 2. Telefonda (320 px) aynı ekran; Vergi'deki kutudan Şahıs seçilip kaydedilir: kutu kalkar, kâr ve geçici vergi kartları
  *    rakamla gelir, ortaklık notu görünür; kayıt veritabanında, bordronun alanları korunmuş.
  * 3. Ayarlar › Şirket tipi (768 px, #sirket çapasıyla açılır): Limited, "ilk kez kuruldu", gelecek yıl reddedilir (uyarı,
  *    Kaydet kapalı), bu yıl kaydedilir; kâr kartında asgari kurumlar vergisi "Muaf".
  * 4. Vergi limitedle (768 ve 1280 px); ⌘K çapası (#gecici) kartı işaretler; eski alt adres Vergi'ye yönlenir.
  * 5. Müdür Vergi'yi ve Ayarlar'ı açamaz (Bugün'e döner), menüsünde Vergi yok.
- * 6. Düzen: 320, 768 ve 1280 px'te yatay taşma yok; dokunmatikte (320, 768) hedefler en az 44 px.
+ * 6. Düzen: 320, 768 ve 1280 px'te yatay taşma yok; dokunmatikte (320, 768) hedefler en az 44 px; kart satırlarının dl
+ *    yapısı axe'in "definition-list" ve "dlitem" kurallarına uyar (axe-core bulunursa).
  *
  *   createdb lm_vergi_e2e
  *   DATABASE_URL=postgres://localhost/lm_vergi_e2e npm run build        # göçler ve başlangıç verisi (yerel)
  *   E2E_DATABASE_URL=postgres://localhost/lm_vergi_e2e npx tsx scripts/vergi-e2e.ts
  *   dropdb lm_vergi_e2e
  *
- * Seçenekler (ortam): E2E_PORT (3921), E2E_EKRAN (ekran görüntülerinin klasörü; verilmezse alınmaz). Playwright panelin
- * bağımlılığı değil: projede yoksa NODE_PATH'teki kurulum kullanılır. Saf kurallar tests/vergi-sade.test.ts, eylem ve veri
- * tests/vergi-sade-db.test.ts.
+ * Seçenekler (ortam): E2E_PORT (3921), E2E_EKRAN (ekran görüntülerinin klasörü; verilmezse alınmaz). Playwright ve
+ * axe-core panelin bağımlılığı değil: projede yoksa NODE_PATH'teki kurulum kullanılır (axe-core yoksa o denetim atlanır).
+ * Saf kurallar tests/vergi-sade.test.ts, eylem ve veri tests/vergi-sade-db.test.ts.
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
@@ -40,6 +44,8 @@ const EKRAN = process.env.E2E_EKRAN?.trim() || null;
 const VERGI = "/panel/vergi";
 const AYAR_ANAHTARI = "tax.settings";
 const EPOSTALAR = ["e2e-vergi-yonetici@ornek.test", "e2e-vergi-mudur@ornek.test"];
+/** Denemenin yurt dışı sabit gideri (doğrudan yurt dışına reklam; işletme geneli) */
+const YURT_DISI = "E2E vergi yurt dışı reklam";
 
 // ── Kullanılan kadarının tipi (Playwright panelin bağımlılığı değil) ─────────────────────────────────────────────
 
@@ -63,6 +69,7 @@ interface Sayfa {
   waitForURL(re: RegExp, o?: Record<string, unknown>): Promise<void>;
   waitForSelector(s: string, o?: Record<string, unknown>): Promise<unknown>;
   click(s: string, o?: Record<string, unknown>): Promise<void>;
+  addScriptTag(o: { path: string }): Promise<unknown>;
   /** Dokunmatik bağlamda dokunuş (telefondaki gibi) */
   tap(s: string, o?: Record<string, unknown>): Promise<void>;
   fill(s: string, v: string): Promise<void>;
@@ -109,9 +116,23 @@ interface Kisi {
   sv: number;
 }
 
-/** Deneme kişileri; şirket tipinin üç alanı silinir (bordronun alanları ve öbür anahtarlar kalır) */
+/** Bugünden `fark` ay önceki ya da sonraki ay ("YYYY-MM") */
+function ayOf(fark: number): string {
+  const d = new Date();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + fark);
+  return d.toISOString().slice(0, 7);
+}
+
+/**
+ * Deneme kişileri ve yurt dışı sabit gideri (iki ay önceden beri ayda 10.000 ₺; KDV oranı boş: genel bölümün %20'si);
+ * şirket tipinin üç alanı silinir (bordronun alanları ve öbür anahtarlar kalır)
+ */
 async function hazirla(sql: postgres.Sql): Promise<{ yonetici: Kisi; mudur: Kisi; ayarOnce: Record<string, unknown> }> {
   await sql`DELETE FROM users WHERE email IN ${sql(EPOSTALAR)}`;
+  await sql`DELETE FROM fixed_expenses WHERE name = ${YURT_DISI}`;
+  await sql`INSERT INTO fixed_expenses (name, section, period, amount, start_month, tax_withholding, branch_id)
+            VALUES (${YURT_DISI}, 'genel', 'aylik', 10000, ${ayOf(-2)}, 'internet_reklam_yurtdisi', NULL)`;
   // Bordronun bir alanı (korunduğu denensin): kayıt yoksa açılır, varsa yalnız bu alan eklenir
   await sql`INSERT INTO integration_state (key, value) VALUES (${AYAR_ANAHTARI}, ${sql.json({ periodStart: "2026-06-25" })})
             ON CONFLICT (key) DO UPDATE SET value = (integration_state.value - 'companyType' - 'firstActivity' - 'foundedYear') || jsonb_build_object('periodStart', '2026-06-25')`;
@@ -201,6 +222,37 @@ async function ekranAyri(baglam: Baglam, yol: string, ad: string): Promise<void>
 }
 
 const metinOf = (sayfa: Sayfa, s: string) => sayfa.evaluate((x) => document.querySelector(x)?.textContent ?? "", s);
+
+/** Ödemeler'in ekleme formu açıldı mı: açık pencerede başlık alanı şablonun başlığıyla, pencerenin adı şablonun adıyla */
+async function formuBekle(sayfa: Sayfa, baslik: string, ad: string, ne: string): Promise<void> {
+  const acildi = await sayfa
+    .waitForFunction((b) => (document.querySelector("dialog[open] input[id$='-title']") as HTMLInputElement | null)?.value === b, baslik, { timeout: 20_000 })
+    .then(() => true)
+    .catch(() => false);
+  const pencere = await metinOf(sayfa, "dialog[open]");
+  denetle(acildi && pencere.includes(ad), `${ne}: ekleme formu şablonla açılır ("${baslik}")`);
+}
+
+/** Kart satırlarının dl yapısı axe'in "definition-list" ve "dlitem" kurallarına uyar; axe-core yoksa atlanır */
+async function dlYapisi(sayfa: Sayfa, ad: string): Promise<void> {
+  let yol: string | null = null;
+  for (const kok of [root, process.env.NODE_PATH ?? ""]) {
+    try {
+      yol = createRequire(join(kok || "/nonexistent", "x.js")).resolve("axe-core/axe.min.js");
+      break;
+    } catch {
+      // sonraki yer
+    }
+  }
+  if (!yol) return void console.log(`  - ${ad}: axe-core bulunamadı, dl denetimi atlandı`);
+  await sayfa.addScriptTag({ path: yol });
+  const ihlal = await sayfa.evaluate(async () => {
+    const axe = (window as unknown as { axe: { run(c: Element, o: unknown): Promise<{ violations: { id: string; nodes: unknown[] }[] }> } }).axe;
+    const r = await axe.run(document.querySelector("[data-vergi-ekrani]")!, { runOnly: ["definition-list", "dlitem"] });
+    return r.violations.map((v) => `${v.id} (${v.nodes.length})`);
+  });
+  denetle(ihlal.length === 0, `${ad}: kart satırlarının dl yapısı geçerli (axe)${ihlal.length ? `: ${ihlal.join(", ")}` : ""}`);
+}
 const varMi = (sayfa: Sayfa, s: string) => sayfa.evaluate((x) => document.querySelector(x) !== null, s);
 /** Kartın rakamı (`data-tutar`) çizildi mi */
 const rakamli = (sayfa: Sayfa, kart: string) => varMi(sayfa, `[data-vergi-karti="${kart}"] [data-tutar]`);
@@ -249,7 +301,7 @@ async function main() {
   const EKRAN_ALANI = ["[data-vergi-ekrani]"];
 
   try {
-    console.log("Veri: yönetici, müdür; şirket tipi silindi");
+    console.log("Veri: yönetici, müdür, yurt dışı sabit gider; şirket tipi silindi");
     const { yonetici, mudur, ayarOnce } = await hazirla(sql);
     denetle(!("companyType" in ayarOnce), "başlangıçta şirket tipi yok");
     sunucu = sunucuyuAc(env);
@@ -275,8 +327,24 @@ async function main() {
     denetle(menu > 0, "kenar çubuğunda Vergi bağlantısı");
     const takvim = await b.sayfa.evaluate(() => [...document.querySelectorAll("#takvim a")].map((a) => a.getAttribute("href") ?? ""));
     denetle(takvim.length > 0 && takvim.every((h) => h.startsWith("/panel/hatirlaticilar")), `takvim satırları Ödemeler'e bağlı (${takvim.length})`);
+    denetle(!takvim.some((h) => /yeni=ozel/.test(h)), "hiçbir satır şablonsuz (boş) forma gitmez");
+    const kdvKarti = await metinOf(b.sayfa, '[data-vergi-karti="kdv"]');
+    denetle(/Yurt dışı hizmetin KDV'si/.test(kdvKarti) && /KDV-2 \((tevkifat ve )?yurt dışı hizmet\)/.test(kdvKarti), "yurt dışı sabit gider: KDV kartında indirim ve KDV-2 satırı");
+    denetle(/KDV-2 beyanı ve ödemesi/.test(await metinOf(b.sayfa, "#takvim")), "takvimde KDV-2 satırı");
     await duzen(b.sayfa, "Vergi (seçilmemiş) 1280 px", EKRAN_ALANI, false);
     await ekran(b.sayfa, "vergi-secilmedi-1280");
+    // KDV-2 satırının "Ödemeler'e ekle"si: Ödemeler'de ekleme formu KDV-2 şablonuyla dolu açılır
+    await b.sayfa.click("#takvim a[href='/panel/hatirlaticilar?yeni=kdv2']");
+    await b.sayfa.waitForURL(/\/panel\/hatirlaticilar\?yeni=kdv2/, { timeout: 30_000 });
+    await formuBekle(b.sayfa, "KDV-2 beyannamesi ve ödemesi", "Yeni hatırlatıcı · KDV-2", "Ödemeler'e ekle (KDV-2)");
+    await ekran(b.sayfa, "odemeler-kdv2-1280");
+    for (const [key, baslik, etiket] of [
+      ["gelir1", "Yıllık gelir vergisi beyanı ve 1. taksit", "Gelir vergisi 1. taksit"],
+      ["gelir2", "Yıllık gelir vergisi 2. taksit", "Gelir vergisi 2. taksit"],
+    ] as const) {
+      await b.sayfa.goto(`${BASE}/panel/hatirlaticilar?yeni=${key}`, { waitUntil: "networkidle" });
+      await formuBekle(b.sayfa, baslik, `Yeni hatırlatıcı · ${etiket}`, `?yeni=${key}`);
+    }
     // Bağlamlar sırayla açılıp kapanır (her genişlik kendi oturumunda)
     await b.baglam.close();
 
@@ -358,6 +426,7 @@ async function main() {
     await vergiyiAc(b2.sayfa);
     await b2.sayfa.waitForSelector('[data-vergi-karti="kar"] [data-tutar]', { timeout: 20_000 });
     await duzen(b2.sayfa, "Vergi (limited) 1280 px", EKRAN_ALANI, false);
+    await dlYapisi(b2.sayfa, "Vergi (limited) 1280 px");
     await ekran(b2.sayfa, "vergi-limited-1280");
     await vergiyiAc(b2.sayfa, "#gecici");
     await b2.sayfa.waitForSelector("#gecici[data-hash-hit]", { timeout: 10_000 }).catch(() => {});
@@ -389,6 +458,7 @@ async function main() {
     await tarayici.close();
     if (sunucu) await sunucuyuKapat(sunucu);
     await sql`DELETE FROM users WHERE email IN ${sql(EPOSTALAR)}`.catch(() => {});
+    await sql`DELETE FROM fixed_expenses WHERE name = ${YURT_DISI}`.catch(() => {});
     await sql.end();
     const { getDb } = await import("../src/server/db");
     await getDb().$client.end().catch(() => {});
