@@ -331,6 +331,8 @@ menüye ve palete girmez). Akış:
 3. **Yükle.** .xlsx ya da .csv (en çok 4 MB). Dosya sunucuda okunur; hiçbir şey yazılmadan **önizleme** gelir: sayaçlar (yeni,
    değişen, değişmeyen, arşivden alınacak, uygulanmayacak, uyarılı, dosyada olmayan), dosya notları, ilk 100 hata, ilk 50 uyarı
    ve ilk 50 değişiklik (alan alan eski → yeni). "Hatalı satırları indir" ve "Tam raporu indir" önizlemede de çalışır.
+   Adres önizlenen taslağı gösterir (`?aktarma=<id>`): sayfa yenilenince önizleme kalır; "Choose another file" her
+   görünümde yeni dosyayı önizler.
 4. **Uygula.** Onay penceresi kaç satırın yazılacağını, kaç hatalı satırın atlanacağını ve uyarıların sayısını söyler.
    Uygulama tek veritabanı işlemidir; sonuç sayfası `?aktarma=<id>` adresinde yeniden açılır (bağlantı koparsa da sonuç
    bulunur).
