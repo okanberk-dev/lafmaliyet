@@ -21,6 +21,7 @@ import {
   ICE_SUTUN_EN_COK,
   ICE_ZIP_ACIK_EN_COK,
   ICE_ZIP_GIRDI_EN_COK,
+  tarihSaatHam,
   type HamHucre,
   type OkunanTablo,
 } from "@/lib/perakende/ice-aktarma-dosya";
@@ -132,11 +133,24 @@ function sayfaAnahtari(ad: string): string {
 export type XlsxOkuma = (OkunanTablo & { sayfa: string }) | { hata: IceSorun };
 
 /**
+ * Okumanın seçenekleri (dosyadan açılış sayımı, KP-48c): boş olmayan veri satırı sınırı (varsayılan içe aktarmanınki), aranan
+ * sayfa adları (sadeleşmiş; varsayılan "Products" ve "Ürünler"), tarih hücresi saatiyle (`tarihSaatHam`)
+ */
+export interface XlsxSecenekleri {
+  satirEnCok?: number;
+  sayfaAdlari?: ReadonlySet<string>;
+  tarihSaat?: boolean;
+}
+
+/**
  * XLSX'in tablosu: zip sınırı, exceljs, sayfa seçimi ("Products" ya da "Ürünler", yoksa görünen ilk sayfa), başlıklar (1. satır)
  * ve boş olmayan veri satırları (dosyadaki satır numarasıyla). Notlar: başka dolu sayfa varsa okunan sayfa, gizli satır,
  * saklı sonucu kullanılan formül
  */
-export async function xlsxOku(bayt: Uint8Array): Promise<XlsxOkuma> {
+export async function xlsxOku(bayt: Uint8Array, secenek: XlsxSecenekleri = {}): Promise<XlsxOkuma> {
+  const satirEnCok = secenek.satirEnCok ?? ICE_AKTARMA_EN_COK;
+  const sayfaAdlari = secenek.sayfaAdlari ?? URUN_SAYFASI;
+  const ham = (v: unknown, numFmt: string | undefined): HamHucre => (secenek.tarihSaat ? (tarihSaatHam(v, numFmt) ?? hucreHam(v, numFmt)) : hucreHam(v, numFmt));
   const zip = zipDenetle(bayt);
   if (zip) return { hata: zip };
   const wb = new ExcelJS.Workbook();
@@ -146,7 +160,7 @@ export async function xlsxOku(bayt: Uint8Array): Promise<XlsxOkuma> {
     return { hata: iceSorun("dosya_acilmadi") };
   }
   const sayfalar = wb.worksheets;
-  const ws = sayfalar.find((s) => URUN_SAYFASI.has(sayfaAnahtari(s.name))) ?? sayfalar.find((s) => s.state === "visible");
+  const ws = sayfalar.find((s) => sayfaAdlari.has(sayfaAnahtari(s.name))) ?? sayfalar.find((s) => s.state === "visible");
   if (!ws) return { hata: iceSorun("sayfa_yok") };
   if (ws.columnCount > ICE_SUTUN_EN_COK) return { hata: iceSorun("cok_sutun") };
 
@@ -170,13 +184,13 @@ export async function xlsxOku(bayt: Uint8Array): Promise<XlsxOkuma> {
     let satirFormulu = 0;
     row.eachCell({ includeEmpty: false }, (c, i) => {
       if (i > genislik) return;
-      const h = hucreHam(c.value, c.numFmt);
+      const h = ham(c.value, c.numFmt);
       if (formulMu(c.value) && !(h && typeof h === "object" && "fy" in h)) satirFormulu++;
       hucreler[i - 1] = h;
       if (h !== null) dolu = true;
     });
     if (!dolu) return;
-    if (satirlar.length >= ICE_AKTARMA_EN_COK) {
+    if (satirlar.length >= satirEnCok) {
       cok = true;
       return;
     }

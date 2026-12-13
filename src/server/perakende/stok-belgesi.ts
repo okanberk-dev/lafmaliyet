@@ -82,9 +82,9 @@ import { kasayaSigmaz } from "./stok-kasa-cikti";
  * yazılır.
  */
 
-type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
-type Exec = DB | Tx;
-type Belge = typeof s.magazaStokBelgeleri.$inferSelect;
+export type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+export type Exec = DB | Tx;
+export type Belge = typeof s.magazaStokBelgeleri.$inferSelect;
 
 /** Belgeye erişen kişi: oturumun kullanıcısı (src/server/auth/dal.ts CurrentUser) */
 export interface StokKisisi {
@@ -138,7 +138,7 @@ function kimlikGecerli(id: unknown): id is number {
 }
 
 /** Kişinin yeteneği ve şubesi: yeteneği yoksa ya da yönetici olmayıp şubesi yoksa red */
-function kisiKapisi(kisi: StokKisisi, cap: Capability): void {
+export function kisiKapisi(kisi: StokKisisi, cap: Capability): void {
   if (!can(kisi.role, "stok.say")) throw new UserError(STOK_YETKI_YOK);
   if (!can(kisi.role, cap)) throw new UserError(STOK_ONAY_YOK);
   if (!isAdmin(kisi.role) && !kisi.branchId) throw new UserError(STOK_SUBESIZ);
@@ -157,7 +157,7 @@ async function subeOku(db: Exec, id: string): Promise<StokSubesi | null> {
 }
 
 /** Şube kapısı (açma ve liste): "Tümü" ve geçersiz kimlik red, müdür ve personel yalnız kendi şubesi */
-async function subeKapisi(db: Exec, kisi: StokKisisi, subeId: unknown, yazim: boolean): Promise<StokSubesi> {
+export async function subeKapisi(db: Exec, kisi: StokKisisi, subeId: unknown, yazim: boolean): Promise<StokSubesi> {
   if (!subeId || subeId === ALL_BRANCHES) throw new UserError(STOK_TUMU);
   if (typeof subeId !== "string" || denetimKarakteriVar(subeId) || subeId.length > 64) throw new UserError(SUBE_YOK);
   if (!isAdmin(kisi.role) && kisi.branchId !== subeId) throw new UserError(STOK_BASKA_SUBE);
@@ -171,7 +171,7 @@ async function subeKapisi(db: Exec, kisi: StokKisisi, subeId: unknown, yazim: bo
  * Belge kapısı: belgeyi okur, şubeyi BELGEDEN alır. Müdür ve personel başka şubenin belgesini kimliğiyle de alamaz: yanıt
  * belgesi hiç olmayanla aynı ("Belge bulunamadı")
  */
-async function belgeKapisi(db: Exec, kisi: StokKisisi, belgeId: unknown, yazim: boolean): Promise<{ belge: Belge; sube: StokSubesi }> {
+export async function belgeKapisi(db: Exec, kisi: StokKisisi, belgeId: unknown, yazim: boolean): Promise<{ belge: Belge; sube: StokSubesi }> {
   if (!kimlikGecerli(belgeId)) throw new UserError(BELGE_YOK);
   const [belge] = await db.select().from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, belgeId));
   if (!belge) throw new UserError(BELGE_YOK);
@@ -187,7 +187,7 @@ async function belgeKapisi(db: Exec, kisi: StokKisisi, belgeId: unknown, yazim: 
  * (src/server/actions/branches.ts updateBranch) aynı satırı `for update` ile kilitleyip stok belgesine bakar. İş türü kafeye
  * dönerken belge aynı anda açılamaz; kurallar güncel satırla yeniden denetlenir
  */
-async function subeKilitle(tx: Tx, subeId: string): Promise<StokSubesi> {
+export async function subeKilitle(tx: Tx, subeId: string): Promise<StokSubesi> {
   const [b] = await tx.select(SUBE_ALANLARI).from(s.branches).where(eq(s.branches.id, subeId)).for("share");
   if (!b) throw new UserError(SUBE_YOK);
   subeKurali(b, true);
@@ -195,7 +195,7 @@ async function subeKilitle(tx: Tx, subeId: string): Promise<StokSubesi> {
 }
 
 /** Belgenin satırı kilitli (aynı belgeye eşzamanlı iki yazım sırayla işler) */
-async function belgeKilitle(tx: Tx, belgeId: number, subeId: string): Promise<Belge> {
+export async function belgeKilitle(tx: Tx, belgeId: number, subeId: string): Promise<Belge> {
   const [b] = await tx
     .select()
     .from(s.magazaStokBelgeleri)
@@ -251,11 +251,11 @@ function girdiOku<T>(sonuc: { success: true; data: T } | { success: false; error
 }
 
 /** Belgenin işlem geçmişindeki adı: "Sayım #12" */
-function belgeEtiketi(b: Pick<Belge, "id" | "tur">): string {
+export function belgeEtiketi(b: Pick<Belge, "id" | "tur">): string {
   return `${TUR_ADI[b.tur as BelgeTuru]} #${b.id}`;
 }
 
-async function gecmiseYaz(tx: Exec, kim: { id: number | null; name: string }, subeId: string, action: string, detail: string): Promise<void> {
+export async function gecmiseYaz(tx: Exec, kim: { id: number | null; name: string }, subeId: string, action: string, detail: string): Promise<void> {
   await tx.insert(s.activityLog).values({ userName: kim.name, userId: kim.id, action, detail: detail.slice(0, 500), via: currentVia(), branchId: subeId });
 }
 
@@ -423,7 +423,7 @@ export interface OkutmaSonucu {
 }
 
 /** Olayı yazan: oturumun kişisi (telefon) ya da kasa (KP-55; kişi hesabı bağlanmaz, görünen adı yazılır) */
-interface OlayYazari {
+export interface OlayYazari {
   kisiId: number | null;
   kisiAdi: string;
 }
@@ -454,7 +454,7 @@ function kuyruktaOku(v: unknown): number | null {
   return typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 10_000_000 ? v : null;
 }
 
-type Gonderim = ReturnType<typeof okutmaGonderimiSemasi.parse>;
+export type Gonderim = ReturnType<typeof okutmaGonderimiSemasi.parse>;
 
 /**
  * Olayları yazar (tek işlem). `butun`: elle düzeltmenin iki olayı birlikte yazılır ya da hiçbiri (biri reddedilirse işlem geri
@@ -471,206 +471,241 @@ async function olaylariYaz(
   /** Olay başına görünen ad (kasadan gelen olayların `kisi`'si); yoksa yazarın adı */
   kisiler?: Map<string, string>,
 ): Promise<OkutmaSonucu> {
-  const t = s.magazaStokOkutmalari;
   const sonuc = await db.transaction(async (tx) => {
     await subeKilitle(tx, subeId);
     const b = await belgeKilitle(tx, belgeId, subeId);
-    const varis = new Date();
-    await temasYaz(tx, b.id, cihaz, yazar, varis);
-    const ids = g.olaylar.map((o) => o.id);
-    // Önceden yazılmış olayın eşlendiği ürün de döner (bu belgedeyse): yanıtı kaybolan gönderim yeniden gelince telefon o
-    // ürünün toplamını da alır (KP-48a; yoksa ekrandaki toplam ve ilerleme sayfa yenilenene kadar eksik kalırdı)
-    const oncedenSatirlar = await tx.select({ id: t.id, urunId: t.urunId, belgeId: t.belgeId }).from(t).where(inArray(t.id, ids));
-    const onceden = new Map(oncedenSatirlar.map((r) => [r.id, r.belgeId === b.id ? r.urunId : null]));
-    const yeni = g.olaylar.filter((o) => !onceden.has(o.id));
-    const oncekiler: OkutmaSonucu["sonuclar"] = g.olaylar.filter((o) => onceden.has(o.id)).map((o) => ({ id: o.id, durum: "yinelenen", urunId: onceden.get(o.id) ?? null }));
-    const bos = { yazilan: 0, yinelenen: onceden.size, gec: 0, reddedilen: [] as OkutmaSonucu["reddedilen"], sonuclar: oncekiler, simdi: varis.toISOString(), kapali: false };
-    if (!yeni.length) return bos;
-    const kabul = okutmaKabulu(b.durum as BelgeDurumu);
-    if (kabul.kabul === "red") {
-      // Kuyruğu boşalmayan cihaz aynı gönderimi yeniden dener: belge ve cihaz başına 24 saatte bir satır (gerçek kayıtları
-      // örtmesin). Kalıcı çözüm istemcide: `belge_kapali` alınca olaylar düşer (KP-48a)
-      const onek = `${belgeEtiketi(b)} (${DURUM_ADI[b.durum as BelgeDurumu]}), cihaz ${cihaz.cihazAdi ?? cihaz.cihaz}:`;
-      const al = s.activityLog;
-      const [onceki] = await tx
-        .select({ id: al.id })
-        .from(al)
-        .where(and(eq(al.branchId, subeId), eq(al.action, KAPALI_BELGEYE_OKUTMA), sql`starts_with(${al.detail}, ${onek})`, sql`${al.at} > now() - interval '24 hours'`))
-        .limit(1);
-      if (!onceki) await gecmiseYaz(tx, { id: yazar.kisiId, name: yazar.kisiAdi }, subeId, KAPALI_BELGEYE_OKUTMA, `${onek} ${yeni.length} okutma yazılmadı`);
-      return { ...bos, kapali: true };
-    }
-    // Katalogla eşleme (yalnız belgenin şubesi; başka şubenin ürün kimliği bilinmeyen sayılır)
-    const barkodlar = [...new Set(yeni.map((o) => okutmaBarkodu(o.barkod)).filter((x): x is string => !!x))];
-    const urunIdleri = [...new Set(yeni.map((o) => o.urunId).filter((x): x is number => x != null))];
-    const u = s.perakendeUrunler;
-    const urunler = barkodlar.length || urunIdleri.length
-      ? await tx
-          .select({ id: u.id, barkod: u.barkod, satisBirimi: u.satisBirimi })
-          .from(u)
-          .where(and(eq(u.branchId, subeId), or(barkodlar.length ? inArray(u.barkod, barkodlar) : undefined, urunIdleri.length ? inArray(u.id, urunIdleri) : undefined)))
-      : [];
-    const byId = new Map(urunler.map((r) => [r.id, r]));
-    const byBarkod = new Map(urunler.filter((r) => r.barkod).map((r) => [r.barkod!, r]));
-    // Belgedeki toplamlar: ürün başına, ürüne bağlanmamış olayda barkod başına (okumadaki bilinmeyen barkod gruplamasıyla aynı)
-    const anahtar = (urunId: number | null, barkod: string | null) => (urunId != null ? `u${urunId}` : `b${barkod ?? ""}`);
-    const bilinmeyenKodlar = [...new Set(yeni.map((o) => okutmaBarkodu(o.barkod) ?? o.barkod).filter((x): x is string => !!x))];
-    const toplamlar = new Map<string, number>();
-    if (urunler.length || bilinmeyenKodlar.length) {
-      const kod = sql`coalesce(${t.barkodNorm}, ${t.barkod})`;
-      const rows = await tx
-        .select({ urunId: t.urunId, kod: sql<string | null>`${kod}`, adet: sql<string>`sum(${t.adet})` })
-        .from(t)
-        .where(
-          and(
-            eq(t.belgeId, b.id),
-            or(urunler.length ? inArray(t.urunId, urunler.map((r) => r.id)) : undefined, bilinmeyenKodlar.length ? and(isNull(t.urunId), inArray(kod, bilinmeyenKodlar)) : undefined),
-          ),
-        )
-        .groupBy(t.urunId, kod);
-      for (const r of rows) {
-        const k = anahtar(r.urunId, r.kod);
-        toplamlar.set(k, (toplamlar.get(k) ?? 0) + Number(r.adet));
-      }
-    }
-    // Geri almalar: geri alınan olay bu belgede (önceki gönderimde ya da bu gönderimde) olmalı, bir kez geri alınır
-    const geriIds = [...new Set(yeni.map((o) => o.geriAlinan).filter((x): x is string => !!x))];
-    const eskiler = new Map(
-      (geriIds.length ? await tx.select({ id: t.id, belgeId: t.belgeId, urunId: t.urunId, barkod: t.barkod, barkodNorm: t.barkodNorm, adet: t.adet, geriAlinan: t.geriAlinan }).from(t).where(inArray(t.id, geriIds)) : []).map((r) => [r.id, r]),
-    );
-    const geriAlinmis = new Set(
-      geriIds.length ? (await tx.select({ g: t.geriAlinan }).from(t).where(and(eq(t.belgeId, b.id), inArray(t.geriAlinan, geriIds)))).map((r) => r.g!) : [],
-    );
-    const reddedilen: OkutmaSonucu["reddedilen"] = [];
-    const red = (id: string, neden: OkutmaRedNedeni) => reddedilen.push({ id, neden, metin: OKUTMA_RED_NEDENLERI[neden] });
-    const gec = kabul.kabul === "gec";
-    const satirlar: (typeof t.$inferInsert)[] = [];
-    // Anı belgenin açılışına çekilen olaylar (cihazın saati kuyruktayken düzelmiş): işlem geçmişine düşer
-    const kirpilan = new Set<string>();
-    for (const o of yeni) {
-      const zaman = olayAni(o.zaman, g.gonderim, varis, b.acildiAt);
-      if (zaman.getTime() > olayAni(o.zaman, g.gonderim, varis).getTime()) kirpilan.add(o.id);
-      const ortak = { belgeId: b.id, bolum: o.bolum, not: o.not, kisiId: yazar.kisiId, kisiAdi: kisiler?.get(o.id) ?? yazar.kisiAdi, cihaz: cihaz.cihaz, cihazAdi: cihaz.cihazAdi, zaman, istemciZamani: o.zaman, varisAt: varis, gec };
-      if (o.geriAlinan) {
-        const asil = eskiler.get(o.geriAlinan);
-        if (!asil || asil.belgeId !== b.id) {
-          red(o.id, "geri_alinan_yok");
-          continue;
-        }
-        if (asil.geriAlinan) {
-          red(o.id, "geri_alma_geri_alinmaz");
-          continue;
-        }
-        if (geriAlinmis.has(asil.id)) {
-          red(o.id, "zaten_geri_alindi");
-          continue;
-        }
-        if (o.adet !== -asil.adet) {
-          red(o.id, "geri_alinan_tutmuyor");
-          continue;
-        }
-        geriAlinmis.add(asil.id);
-        const k = anahtar(asil.urunId, asil.barkodNorm ?? asil.barkod);
-        toplamlar.set(k, (toplamlar.get(k) ?? 0) + o.adet);
-        satirlar.push({ ...ortak, id: o.id, urunId: asil.urunId, barkod: asil.barkod, barkodNorm: asil.barkodNorm, adet: o.adet, geriAlinan: asil.id });
-        continue;
-      }
-      const norm = okutmaBarkodu(o.barkod);
-      // Şema ham barkodu sınırlar; Unicode'a göre düzeltilen metin uzayabilir (veritabanının kısıtı gönderimi düşürmesin)
-      if ((o.barkod?.length ?? 0) > BARKOD_EN_COK || (norm?.length ?? 0) > BARKOD_EN_COK) {
-        red(o.id, "barkod_uzun");
-        continue;
-      }
-      const urun = (o.urunId != null ? byId.get(o.urunId) : undefined) ?? (norm ? byBarkod.get(norm) : undefined) ?? null;
-      if (urun && !adetleSayilir(urun.satisBirimi)) {
-        red(o.id, "adetle_sayilmiyor");
-        continue;
-      }
-      if (!urun && !o.barkod) {
-        // Elle seçilen ürün bu şubenin kataloğunda yok: ürünsüz ve barkodsuz olay yazılamaz
-        red(o.id, "urun_yok");
-        continue;
-      }
-      const k = anahtar(urun?.id ?? null, norm ?? o.barkod);
-      const toplam = (toplamlar.get(k) ?? 0) + o.adet;
-      if (toplam > SATIR_TOPLAM_EN_COK) {
-        red(o.id, "toplam_cok");
-        continue;
-      }
-      toplamlar.set(k, toplam);
-      const satir = { ...ortak, id: o.id, urunId: urun?.id ?? null, barkod: o.barkod, barkodNorm: norm, adet: o.adet, geriAlinan: null };
-      satirlar.push(satir);
-      // Aynı gönderimde sonradan gelen geri alma bu olayı bulsun
-      eskiler.set(o.id, { id: o.id, belgeId: b.id, urunId: satir.urunId, barkod: satir.barkod, barkodNorm: satir.barkodNorm, adet: o.adet, geriAlinan: null });
-    }
-    if (butun && reddedilen.length) throw new UserError(reddedilen[0].metin);
-    // Geri alma, aynı gönderimdeki olayı geri alıyorsa ondan sonra gelir: yukarıdaki sıra korunur
-    const yazilanIds = satirlar.length ? (await tx.insert(t).values(satirlar).onConflictDoNothing().returning({ id: t.id })).map((r) => r.id) : [];
-    const yazilan = yazilanIds.length;
-    const yinelenen = onceden.size + (satirlar.length - yazilan);
-    const cihazAdi = cihaz.cihazAdi ?? cihaz.cihaz;
-    const kirpik = yazilanIds.filter((id) => kirpilan.has(id)).length;
-    if (kirpik) {
-      await gecmiseYaz(
-        tx,
-        { id: yazar.kisiId, name: yazar.kisiAdi },
-        subeId,
-        "Okutmanın anı belgeden önceydi",
-        `${belgeEtiketi(b)}: ${kirpik} okutmanın anı cihazın saatine göre belgenin açılışından önceydi (cihaz ${cihazAdi}); anı açılış anı sayıldı`,
-      );
-    }
-    if (gec && yazilan > 0) {
-      // Satırlar yeniden kurulur; sınırı aşan ya da birimi adetten çıkmış ürünlü sayım kasaya gitmez, yeniden okutmaya açılır
-      // (Bitir'in denetimi yeniden işler: "bölüm bölüm sayın", "okutmasını geri alın")
-      const n = await satirlariKur(tx, { ...b, durum: kabul.hedef });
-      const kesirli = n > BELGE_SATIR_EN_COK ? null : await kesirliUrun(tx, b.id);
-      const engel =
-        n > BELGE_SATIR_EN_COK
-          ? `${BELGE_SATIR_EN_COK.toLocaleString("tr-TR")} ürünü aşıyor: bölüm bölüm sayın`
-          : kesirli
-            ? `adetle sayılmayan ürün var (${kesirli}): okutmasını geri alın`
-            : (await kasayaSigmaz(tx, { ...b, durum: kabul.hedef }))
-              ? `${KASAYA_SIGMAZ}: bölüm bölüm sayın`
-              : null;
-      const yeniS = await yeniSurumle(tx, subeId);
-      if (engel) {
-        await tx.delete(s.magazaStokBelgeSatirlari).where(eq(s.magazaStokBelgeSatirlari.belgeId, b.id));
-        await tx
-          .update(s.magazaStokBelgeleri)
-          .set({ durum: GECISLER.devam.hedef, ...yeniS, bitirenId: null, bittiAt: null, kapsamUrunler: null, ...KASA_SONUCU_YOK, updatedAt: varis })
-          .where(eq(s.magazaStokBelgeleri.id, b.id));
-        await gecmiseYaz(
-          tx,
-          { id: yazar.kisiId, name: yazar.kisiAdi },
-          subeId,
-          "Stok sayımı yeniden okutmaya açıldı",
-          `${belgeEtiketi(b)}: ${yazilan} okutma bitişten sonra geldi (cihaz ${cihazAdi}); sayım ${engel}`,
-        );
-      } else {
-        await tx
-          .update(s.magazaStokBelgeleri)
-          .set({ durum: kabul.hedef, ...yeniS, ...KASA_SONUCU_YOK, updatedAt: varis })
-          .where(eq(s.magazaStokBelgeleri.id, b.id));
-        await gecmiseYaz(
-          tx,
-          { id: yazar.kisiId, name: yazar.kisiAdi },
-          subeId,
-          "Stok sayımına geç okutma geldi",
-          `${belgeEtiketi(b)}: ${yazilan} okutma bitişten sonra geldi (cihaz ${cihazAdi}); sayım yeniden kasaya gitti, fark yeniden hesaplanacak`,
-        );
-      }
-    }
-    const yazilanSet = new Set(yazilanIds);
-    const sonuclar: OkutmaSonucu["sonuclar"] = [
-      ...oncekiler,
-      ...satirlar.map((x) => (yazilanSet.has(x.id!) ? { id: x.id!, durum: "yazildi" as const, urunId: x.urunId ?? null } : { id: x.id!, durum: "yinelenen" as const, urunId: x.urunId ?? null })),
-    ];
-    return { yazilan, yinelenen, gec: gec ? yazilan : 0, reddedilen, sonuclar, simdi: varis.toISOString(), kapali: false };
+    return olaylariYazIslemde(tx, b, subeId, g, cihaz, yazar, { butun, kisiler });
   });
   if (sonuc.kapali) throw new UserError(BELGE_KAPALI);
   const { kapali: _k, ...out } = sonuc;
   void _k;
   return out;
+}
+
+/** Olay yazımının seçenekleri (`olaylariYazIslemde`) */
+export interface OlayYazimSecenegi {
+  /** Biri reddedilirse hiçbiri yazılmaz (işlem geri alınır, ilk nedenin cümlesi gider) */
+  butun?: boolean;
+  /** Olay başına görünen ad (kasadan gelen olayların `kisi`'si); yoksa yazarın adı */
+  kisiler?: Map<string, string>;
+  /**
+   * Dosyadan açılış sayımı (KP-48c; sözleşme › Saat ve sıra): olayın anı dosyadaki andır, cihazın saat farkı yoktur. Alt sınır
+   * (belgenin açılışı) UYGULANMAZ; üst sınır varış: an varıştan sonraya düşmez. Telefon ve kasa bunu vermez
+   */
+  dosya?: boolean;
+}
+
+/**
+ * Olayların yazımının gövdesi: şube ve belge satırı bu işlemde kilitlenmiş olmalı (`subeKilitle` → `belgeKilitle`). Telefonun,
+ * kasanın ve elle düzeltmenin yolu `olaylariYaz`'dır; dosyadan açılış sayımı (src/server/perakende/sayim-dosya.ts) planını
+ * aynı kilit altında kurup bunu çağırır. Olaylar 1.000'erli partilerle eklenir (gönderim sınırı yalnız telefonun ve kasanın
+ * şemasında: en çok 200). `kapali`: belge okutmaya kapalı (çağıran BELGE_KAPALI fırlatır; işlem geçmişi satırı yazıldı)
+ */
+export async function olaylariYazIslemde(
+  tx: Tx,
+  b: Belge,
+  subeId: string,
+  g: Gonderim,
+  cihaz: { cihaz: string; cihazAdi: string | null; kuyrukta?: number | null },
+  yazar: OlayYazari,
+  secenek: OlayYazimSecenegi = {},
+): Promise<OkutmaSonucu & { kapali: boolean }> {
+  const t = s.magazaStokOkutmalari;
+  const { butun = false, kisiler } = secenek;
+  const varis = new Date();
+  await temasYaz(tx, b.id, cihaz, yazar, varis);
+  const ids = g.olaylar.map((o) => o.id);
+  // Önceden yazılmış olayın eşlendiği ürün de döner (bu belgedeyse): yanıtı kaybolan gönderim yeniden gelince telefon o
+  // ürünün toplamını da alır (KP-48a; yoksa ekrandaki toplam ve ilerleme sayfa yenilenene kadar eksik kalırdı)
+  const oncedenSatirlar = await tx.select({ id: t.id, urunId: t.urunId, belgeId: t.belgeId }).from(t).where(inArray(t.id, ids));
+  const onceden = new Map(oncedenSatirlar.map((r) => [r.id, r.belgeId === b.id ? r.urunId : null]));
+  const yeni = g.olaylar.filter((o) => !onceden.has(o.id));
+  const oncekiler: OkutmaSonucu["sonuclar"] = g.olaylar.filter((o) => onceden.has(o.id)).map((o) => ({ id: o.id, durum: "yinelenen", urunId: onceden.get(o.id) ?? null }));
+  const bos = { yazilan: 0, yinelenen: onceden.size, gec: 0, reddedilen: [] as OkutmaSonucu["reddedilen"], sonuclar: oncekiler, simdi: varis.toISOString(), kapali: false };
+  if (!yeni.length) return bos;
+  const kabul = okutmaKabulu(b.durum as BelgeDurumu);
+  if (kabul.kabul === "red") {
+    // Kuyruğu boşalmayan cihaz aynı gönderimi yeniden dener: belge ve cihaz başına 24 saatte bir satır (gerçek kayıtları
+    // örtmesin). Kalıcı çözüm istemcide: `belge_kapali` alınca olaylar düşer (KP-48a)
+    const onek = `${belgeEtiketi(b)} (${DURUM_ADI[b.durum as BelgeDurumu]}), cihaz ${cihaz.cihazAdi ?? cihaz.cihaz}:`;
+    const al = s.activityLog;
+    const [onceki] = await tx
+      .select({ id: al.id })
+      .from(al)
+      .where(and(eq(al.branchId, subeId), eq(al.action, KAPALI_BELGEYE_OKUTMA), sql`starts_with(${al.detail}, ${onek})`, sql`${al.at} > now() - interval '24 hours'`))
+      .limit(1);
+    if (!onceki) await gecmiseYaz(tx, { id: yazar.kisiId, name: yazar.kisiAdi }, subeId, KAPALI_BELGEYE_OKUTMA, `${onek} ${yeni.length} okutma yazılmadı`);
+    return { ...bos, kapali: true };
+  }
+  // Katalogla eşleme (yalnız belgenin şubesi; başka şubenin ürün kimliği bilinmeyen sayılır)
+  const barkodlar = [...new Set(yeni.map((o) => okutmaBarkodu(o.barkod)).filter((x): x is string => !!x))];
+  const urunIdleri = [...new Set(yeni.map((o) => o.urunId).filter((x): x is number => x != null))];
+  const u = s.perakendeUrunler;
+  const urunler = barkodlar.length || urunIdleri.length
+    ? await tx
+        .select({ id: u.id, barkod: u.barkod, satisBirimi: u.satisBirimi })
+        .from(u)
+        .where(and(eq(u.branchId, subeId), or(barkodlar.length ? inArray(u.barkod, barkodlar) : undefined, urunIdleri.length ? inArray(u.id, urunIdleri) : undefined)))
+    : [];
+  const byId = new Map(urunler.map((r) => [r.id, r]));
+  const byBarkod = new Map(urunler.filter((r) => r.barkod).map((r) => [r.barkod!, r]));
+  // Belgedeki toplamlar: ürün başına, ürüne bağlanmamış olayda barkod başına (okumadaki bilinmeyen barkod gruplamasıyla aynı)
+  const anahtar = (urunId: number | null, barkod: string | null) => (urunId != null ? `u${urunId}` : `b${barkod ?? ""}`);
+  const bilinmeyenKodlar = [...new Set(yeni.map((o) => okutmaBarkodu(o.barkod) ?? o.barkod).filter((x): x is string => !!x))];
+  const toplamlar = new Map<string, number>();
+  if (urunler.length || bilinmeyenKodlar.length) {
+    const kod = sql`coalesce(${t.barkodNorm}, ${t.barkod})`;
+    const rows = await tx
+      .select({ urunId: t.urunId, kod: sql<string | null>`${kod}`, adet: sql<string>`sum(${t.adet})` })
+      .from(t)
+      .where(
+        and(
+          eq(t.belgeId, b.id),
+          or(urunler.length ? inArray(t.urunId, urunler.map((r) => r.id)) : undefined, bilinmeyenKodlar.length ? and(isNull(t.urunId), inArray(kod, bilinmeyenKodlar)) : undefined),
+        ),
+      )
+      .groupBy(t.urunId, kod);
+    for (const r of rows) {
+      const k = anahtar(r.urunId, r.kod);
+      toplamlar.set(k, (toplamlar.get(k) ?? 0) + Number(r.adet));
+    }
+  }
+  // Geri almalar: geri alınan olay bu belgede (önceki gönderimde ya da bu gönderimde) olmalı, bir kez geri alınır
+  const geriIds = [...new Set(yeni.map((o) => o.geriAlinan).filter((x): x is string => !!x))];
+  const eskiler = new Map(
+    (geriIds.length ? await tx.select({ id: t.id, belgeId: t.belgeId, urunId: t.urunId, barkod: t.barkod, barkodNorm: t.barkodNorm, adet: t.adet, geriAlinan: t.geriAlinan }).from(t).where(inArray(t.id, geriIds)) : []).map((r) => [r.id, r]),
+  );
+  const geriAlinmis = new Set(
+    geriIds.length ? (await tx.select({ g: t.geriAlinan }).from(t).where(and(eq(t.belgeId, b.id), inArray(t.geriAlinan, geriIds)))).map((r) => r.g!) : [],
+  );
+  const reddedilen: OkutmaSonucu["reddedilen"] = [];
+  const red = (id: string, neden: OkutmaRedNedeni) => reddedilen.push({ id, neden, metin: OKUTMA_RED_NEDENLERI[neden] });
+  const gec = kabul.kabul === "gec";
+  const satirlar: (typeof t.$inferInsert)[] = [];
+  // Anı belgenin açılışına çekilen olaylar (cihazın saati kuyruktayken düzelmiş): işlem geçmişine düşer
+  const kirpilan = new Set<string>();
+  for (const o of yeni) {
+    const zaman = secenek.dosya ? olayAni(o.zaman, varis, varis) : olayAni(o.zaman, g.gonderim, varis, b.acildiAt);
+    if (!secenek.dosya && zaman.getTime() > olayAni(o.zaman, g.gonderim, varis).getTime()) kirpilan.add(o.id);
+    const ortak = { belgeId: b.id, bolum: o.bolum, not: o.not, kisiId: yazar.kisiId, kisiAdi: kisiler?.get(o.id) ?? yazar.kisiAdi, cihaz: cihaz.cihaz, cihazAdi: cihaz.cihazAdi, zaman, istemciZamani: o.zaman, varisAt: varis, gec };
+    if (o.geriAlinan) {
+      const asil = eskiler.get(o.geriAlinan);
+      if (!asil || asil.belgeId !== b.id) {
+        red(o.id, "geri_alinan_yok");
+        continue;
+      }
+      if (asil.geriAlinan) {
+        red(o.id, "geri_alma_geri_alinmaz");
+        continue;
+      }
+      if (geriAlinmis.has(asil.id)) {
+        red(o.id, "zaten_geri_alindi");
+        continue;
+      }
+      if (o.adet !== -asil.adet) {
+        red(o.id, "geri_alinan_tutmuyor");
+        continue;
+      }
+      geriAlinmis.add(asil.id);
+      const k = anahtar(asil.urunId, asil.barkodNorm ?? asil.barkod);
+      toplamlar.set(k, (toplamlar.get(k) ?? 0) + o.adet);
+      satirlar.push({ ...ortak, id: o.id, urunId: asil.urunId, barkod: asil.barkod, barkodNorm: asil.barkodNorm, adet: o.adet, geriAlinan: asil.id });
+      continue;
+    }
+    const norm = okutmaBarkodu(o.barkod);
+    // Şema ham barkodu sınırlar; Unicode'a göre düzeltilen metin uzayabilir (veritabanının kısıtı gönderimi düşürmesin)
+    if ((o.barkod?.length ?? 0) > BARKOD_EN_COK || (norm?.length ?? 0) > BARKOD_EN_COK) {
+      red(o.id, "barkod_uzun");
+      continue;
+    }
+    const urun = (o.urunId != null ? byId.get(o.urunId) : undefined) ?? (norm ? byBarkod.get(norm) : undefined) ?? null;
+    if (urun && !adetleSayilir(urun.satisBirimi)) {
+      red(o.id, "adetle_sayilmiyor");
+      continue;
+    }
+    if (!urun && !o.barkod) {
+      // Elle seçilen ürün bu şubenin kataloğunda yok: ürünsüz ve barkodsuz olay yazılamaz
+      red(o.id, "urun_yok");
+      continue;
+    }
+    const k = anahtar(urun?.id ?? null, norm ?? o.barkod);
+    const toplam = (toplamlar.get(k) ?? 0) + o.adet;
+    if (toplam > SATIR_TOPLAM_EN_COK) {
+      red(o.id, "toplam_cok");
+      continue;
+    }
+    toplamlar.set(k, toplam);
+    const satir = { ...ortak, id: o.id, urunId: urun?.id ?? null, barkod: o.barkod, barkodNorm: norm, adet: o.adet, geriAlinan: null };
+    satirlar.push(satir);
+    // Aynı gönderimde sonradan gelen geri alma bu olayı bulsun
+    eskiler.set(o.id, { id: o.id, belgeId: b.id, urunId: satir.urunId, barkod: satir.barkod, barkodNorm: satir.barkodNorm, adet: o.adet, geriAlinan: null });
+  }
+  if (butun && reddedilen.length) throw new UserError(reddedilen[0].metin);
+  // Geri alma, aynı gönderimdeki olayı geri alıyorsa ondan sonra gelir: yukarıdaki sıra korunur
+  const yazilanIds: string[] = [];
+  for (let i = 0; i < satirlar.length; i += 1000) {
+    for (const r of await tx.insert(t).values(satirlar.slice(i, i + 1000)).onConflictDoNothing().returning({ id: t.id })) yazilanIds.push(r.id);
+  }
+  const yazilan = yazilanIds.length;
+  const yinelenen = onceden.size + (satirlar.length - yazilan);
+  const cihazAdi = cihaz.cihazAdi ?? cihaz.cihaz;
+  const kirpik = yazilanIds.filter((id) => kirpilan.has(id)).length;
+  if (kirpik) {
+    await gecmiseYaz(
+      tx,
+      { id: yazar.kisiId, name: yazar.kisiAdi },
+      subeId,
+      "Okutmanın anı belgeden önceydi",
+      `${belgeEtiketi(b)}: ${kirpik} okutmanın anı cihazın saatine göre belgenin açılışından önceydi (cihaz ${cihazAdi}); anı açılış anı sayıldı`,
+    );
+  }
+  if (gec && yazilan > 0) {
+    // Satırlar yeniden kurulur; sınırı aşan ya da birimi adetten çıkmış ürünlü sayım kasaya gitmez, yeniden okutmaya açılır
+    // (Bitir'in denetimi yeniden işler: "bölüm bölüm sayın", "okutmasını geri alın")
+    const n = await satirlariKur(tx, { ...b, durum: kabul.hedef });
+    const kesirli = n > BELGE_SATIR_EN_COK ? null : await kesirliUrun(tx, b.id);
+    const engel =
+      n > BELGE_SATIR_EN_COK
+        ? `${BELGE_SATIR_EN_COK.toLocaleString("tr-TR")} ürünü aşıyor: bölüm bölüm sayın`
+        : kesirli
+          ? `adetle sayılmayan ürün var (${kesirli}): okutmasını geri alın`
+          : (await kasayaSigmaz(tx, { ...b, durum: kabul.hedef }))
+            ? `${KASAYA_SIGMAZ}: bölüm bölüm sayın`
+            : null;
+    const yeniS = await yeniSurumle(tx, subeId);
+    if (engel) {
+      await tx.delete(s.magazaStokBelgeSatirlari).where(eq(s.magazaStokBelgeSatirlari.belgeId, b.id));
+      await tx
+        .update(s.magazaStokBelgeleri)
+        .set({ durum: GECISLER.devam.hedef, ...yeniS, bitirenId: null, bittiAt: null, kapsamUrunler: null, ...KASA_SONUCU_YOK, updatedAt: varis })
+        .where(eq(s.magazaStokBelgeleri.id, b.id));
+      await gecmiseYaz(
+        tx,
+        { id: yazar.kisiId, name: yazar.kisiAdi },
+        subeId,
+        "Stok sayımı yeniden okutmaya açıldı",
+        `${belgeEtiketi(b)}: ${yazilan} okutma bitişten sonra geldi (cihaz ${cihazAdi}); sayım ${engel}`,
+      );
+    } else {
+      await tx
+        .update(s.magazaStokBelgeleri)
+        .set({ durum: kabul.hedef, ...yeniS, ...KASA_SONUCU_YOK, updatedAt: varis })
+        .where(eq(s.magazaStokBelgeleri.id, b.id));
+      await gecmiseYaz(
+        tx,
+        { id: yazar.kisiId, name: yazar.kisiAdi },
+        subeId,
+        "Stok sayımına geç okutma geldi",
+        `${belgeEtiketi(b)}: ${yazilan} okutma bitişten sonra geldi (cihaz ${cihazAdi}); sayım yeniden kasaya gitti, fark yeniden hesaplanacak`,
+      );
+    }
+  }
+  const yazilanSet = new Set(yazilanIds);
+  const sonuclar: OkutmaSonucu["sonuclar"] = [
+    ...oncekiler,
+    ...satirlar.map((x) => (yazilanSet.has(x.id!) ? { id: x.id!, durum: "yazildi" as const, urunId: x.urunId ?? null } : { id: x.id!, durum: "yinelenen" as const, urunId: x.urunId ?? null })),
+  ];
+  return { yazilan, yinelenen, gec: gec ? yazilan : 0, reddedilen, sonuclar, simdi: varis.toISOString(), kapali: false };
 }
 
 /**
