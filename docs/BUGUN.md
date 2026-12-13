@@ -22,6 +22,8 @@ sonra" ya da "Bugünün işleri tamam".
 | **İçgörüler** | Yönetici | Şubelerde dün / bugün'ün altında, en önemli 3 not (başlık ve rakam; kasa satırlarından çıkanlar: ciro, fiş, ödenmez / ikram, kasa farkı), altında Genel bakış'a bağlantı ([ICGORULER.md](ICGORULER.md)). Okunamazsa ya da online kanal seçiliyse kart çizilmez |
 | **Bugün kafede** | İkisi | Karaoke odası (süren oturum ya da "Süre doldu", iş gününün rezervasyonları ve rezervasyonsuz oturumları, sıradaki; ödenmemiş tutma ve iptal sayılmaz) ve uygulama siparişleri ("2 açık uygulama siparişi · 1 teslime hazır"; yalnız sayı, liste son 30 dakikada siteden doğrulanmadıysa yazılmaz: bağlantı kopmuş olabilir; Siparişler ekranına götürür). Satırın kendi adresi varsa ona götürür, yoksa bar ekranına; tatlı satırı bağlantısız. Sonda Siparişler ekranının Tükenenler kartıyla kapatılıp hâlâ satışta olmayan ürünler: "Tükendi: Tiramisu, Cheesecake" (en eskisi önce, en çok 3 ad), `/panel/siparisler#tukenenler`'e götürür; personelin kaydı 16 saatten eskiyse uyarı rengi ve "Tiramisu 2 gündür tükendi: geldiyse satışa açın" (dalga 10 §2.1, [SITE-MENU.md](SITE-MENU.md) › Personel: Tükendi / Satışa aç). "Bar ekranı" düğmesi. Tutar ve sipariş sahibinin adı yazmaz. laffogato.net bağlı değilse ve bugün oturum yoksa görünmez |
 
+| **Bugün mağazada** | İkisi | Yalnız mağaza (perakende) şubesinde, "Bugün kafede"nin yerinde ve sağ sütunun başında: süren sayım, taslak mal kabul; yönetici ve müdürde onay bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı; bugünün vardiyası. Yalnız sayı ve bağlantı (aşağıda **Mağaza şubesinde**) |
+
 Geniş ekranda (xl) solda Yapılacaklar, sağda öteki kartlar (yöneticide Şubelerde dün / bugün, İçgörüler, Kıyas, Hatırlatıcılarım, Yaklaşan ödemeler, Bugün
 kafede); telefonda tek sütun, bu sırayla.
 
@@ -94,6 +96,25 @@ kasa ve ortak satırlar `logic.ts`'te, operasyonun satırları (kasadaki fiyatla
 satırı) `rows-ops.ts`'te; olguları `src/server/data/today-ops.ts` iki rolde toplar (personelin dalı yalnız
 sabit sütunlu personel yükleyicilerini okur). Dünün kapalı gün durumu `closed` olgusundan
 (`src/server/closed-days.ts`). Bugünün ve dünün kontrol listeleri iki rolde tek okumada gelir.
+
+## Mağaza şubesinde
+
+Mağaza (perakende) şubesi seçiliyken (KP-56, 14 Aralık 2026; [MAGAZA-STOK.md › Kim ne görür, ne yapar](MAGAZA-STOK.md#14-kim-ne-görür-ne-yapar-kp-56)):
+
+- **"Bugün kafede" kartı ve "Bar ekranı" düğmesi yok** (karaoke, uygulama siparişi ve Tükendi satırları kafenin).
+- **Bugün mağazada** kartı sağ sütunun başında, şubenin dilinde (Nairobi'de İngilizce "Today in the store"); başlıkta
+  **Sayım** düğmesi Sayımlar'a götürür. Satırlar: süren sayım ("Sayım sürüyor", bölüm ya da açılış sayımıysa adıyla);
+  taslak mal kabul ("2 mal kabul taslakta"); yalnız yönetici ve müdürde onay bekleyen sayım ("Sayım onayınızı bekliyor") ve
+  tamamlanmayı bekleyen stok çıkışı ("1 stok çıkışı tamamlanmayı bekliyor"). Tek belge varsa satır o belgeyi, birden çoksa
+  listeyi açar; iş yoksa "Süren sayım ya da taslak belge yok". Sonda bugünün vardiyası (kafedeki "Vardiyada" satırının
+  aynısı, şubenin dilinde). Para, beklenen miktar ve fark yazmaz; personel yalnız kendi işini (sayım ve mal kabul) görür.
+- Kart yalnız mağazanın stoğu açıkken ve kişi sayabiliyorken çizilir; hesabında şube olmayan personelde, "Tümü"de ve kafede
+  çizilmez, mağazanın tablolarına sorgu da gitmez (`src/app/panel/bugun/today-magaza.tsx` › `loadMagazaKarti`).
+- **Para birimi Türk lirası olmayan mağazada** (Nairobi, KES) Bugün açılır ama parasızdır: Şubelerde dün / bugün,
+  İçgörüler, kritik stok ve Yaklaşan ödemeler kartları çizilmez, Yapılacaklar'da yalnız para birimine bağlı olmayan ekrana
+  götüren satırlar (kontrol listeleri) kalır, yöneticinin "Ayın işleri Genel bakış'ta" bağlantısı yok
+  (`bugunKartlari`, `acikIsler`; kayıt `src/lib/ekran-para.ts`'te Bugün mağazada `parasiz`). Hatırlatıcılarım aynı.
+- Kafede (Tuzla, Marina) ve "Tümü"de ekran bugünkü gibi.
 
 ## Saatler (Türkiye)
 

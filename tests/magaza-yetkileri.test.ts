@@ -161,6 +161,28 @@ test("tablo: belgedeki hâli (markdown) başlık, ayraç ve her satır için bir
   assert.match(yetkiTablosuMarkdown(), /KP-24: bu işte gösterilmez/);
 });
 
+test("belge: docs/MAGAZA-STOK.md'nin bölümü iki tabloyu kodun ürettiği gibi taşır; ROLLER.md'de geçici ibaresi yok, bölüme işaret var", () => {
+  const belge = read("docs/MAGAZA-STOK.md");
+  const bolum = belge.slice(belge.indexOf("## 14. Kim ne görür, ne yapar (KP-56)"));
+  assert.ok(bolum.length > 0 && belge.includes("## 14. Kim ne görür, ne yapar (KP-56)"), "bölüm başlığı");
+  // Tablolar birebir: kod değişince yetkiTablosuMarkdown() ve altMenuTablosuMarkdown() çıktısı belgeye kopyalanır
+  assert.ok(bolum.includes(`\n${yetkiTablosuMarkdown()}\n`), "yetki tablosu kodla aynı değil: yetkiTablosuMarkdown() çıktısını docs/MAGAZA-STOK.md §14'e kopyalayın");
+  assert.ok(bolum.includes(`\n${altMenuTablosuMarkdown()}\n`), "alt menü tablosu kodla aynı değil: altMenuTablosuMarkdown() çıktısını docs/MAGAZA-STOK.md §14'e kopyalayın");
+  // Belgede başka yerde eski kopya yok (tablonun başlığı tek)
+  assert.equal(belge.split("| Satır | Yönetici | Müdür (kendi şubesi) |").length - 1, 1, "yetki tablosu tek");
+  assert.equal(belge.split("| Kişi | Türk lirası mağaza |").length - 1, 1, "alt menü tablosu tek");
+  // ROLLER.md: mağaza satırlarında "Geçici: kesin tablo KP-56'da" kalmadı, yorum bloğu ve katalog satırı bölüme işaret eder
+  const roller = read("docs/ROLLER.md");
+  assert.doesNotMatch(roller, /Geçici: kesin tablo KP-56/, "ROLLER.md'de geçici ibaresi");
+  assert.doesNotMatch(roller, /KP-56 gelince/, "ROLLER.md'de eski söz");
+  assert.ok(roller.includes("MAGAZA-STOK.md › Kim ne görür, ne yapar"), "ROLLER.md bölüme işaret eder");
+  assert.doesNotMatch(read("src/lib/roles.ts"), /Geçici tablo|kesin tablo KP-56/, "roles.ts yorumunda geçici ibaresi");
+  // Mağaza belgesi asistanın bilgisinde değil (tasarım notu); tablonun kullanıcıya dönük kuralı SUBE.md ve BUGUN.md'de
+  assert.match(read("src/lib/assistant/knowledge-build.ts"), /"MAGAZA-STOK\.md",/);
+  assert.match(read("docs/SUBE.md"), /\*\*Mağaza ve yurt dışı şubesinin personeli şubesiz kalmaz\*\*/);
+  assert.match(read("docs/BUGUN.md"), /^## Mağaza şubesinde$/m);
+});
+
 // ---------------------------------------------------------------- Kaynak taraması
 
 /** Dizin altındaki dosyalar (göreli yol, "/" ile) */

@@ -695,8 +695,10 @@ kapısı, [Yeni şube: sihirbaz](#yeni-şube-sihirbaz-8-aralık-2026)): ülke ku
 - **Menü**: kenar çubuğu, telefonun çekmecesi, alt menü, komut paleti ve bölüm sekmeleri (Maaşlar, Nakit planı, Sayım,
   Tutarlılık, Kaçak) kapalı ekranı göstermez; komut paletinin kayıt araması da kapalı ekrana götüren kaydı (perakende
   şubede hammadde) listelemez. Perakende şubede "Kafe" grubunun adı **Mağaza**; personelin alt menüsünde
-  Siparişler, Karaoke ve Reçeteler yerine Zayi, Kontrol ve Vardiya. Bugün'ün kapalı ekrana giden satırları (ay sonu
-  sayımı, Paraşüt ürün bağlantıları, fiyatsız hammadde) da yok.
+  Siparişler, Karaoke ve Reçeteler yerine Zayi, Kontrol ve Vardiya; stoğu açık mağazada alt menü Sayım'la başlar (hücreleri
+  rol başına [MAGAZA-STOK.md › Kim ne görür, ne yapar](MAGAZA-STOK.md#14-kim-ne-görür-ne-yapar-kp-56)'da). Bugün'ün kapalı
+  ekrana giden satırları (ay sonu sayımı, Paraşüt ürün bağlantıları, fiyatsız hammadde) da yok; "Bugün kafede" kartının
+  yerinde "Bugün mağazada" kartı ([BUGUN.md › Mağaza şubesinde](BUGUN.md#mağaza-şubesinde)).
 - **Adresle açılırsa** ekran "Hammaddeler bu şubede kullanılmıyor" der ve açık olduğu şubelerin düğmelerini verir
   (`src/components/panel/tip-kapisi.tsx`, `FeatureOff`). Düğmeler yalnız ekranın o şubenin tipinde ve (özelliğe bağlı
   ekranda) özelliğinde açık olduğu şubeler (`ekranAcikSubeler`); özelliğin "bu şubede kullanılmıyor" kartı da (komisyon,
@@ -1144,7 +1146,24 @@ Yönetici şubeye bağlanmaz; bütün şubeleri görür ve seçiciyle süzer.
   şubenin kasa ve fiş fotoğrafı `/api/foto/{id}`'de 403 döner. Yönetici, şubesiz personel ve şubesi pasif personel
   serbest. Yeni kayıt zaten formun kasasına (`formTillBranch`) ya da seçili şubeye yazılır, kilitli personelde ikisi de
   kendi şubesidir.
-- Şube pasife alınırsa kilit kalkar (kişi "Tümü"ye düşer); yönetici yeni şubesini seçer.
+- Kafe şubesi pasife alınırsa kilit kalkar (kişi "Tümü"ye düşer); yönetici yeni şubesini seçer. Mağaza ve yurt dışı
+  şubesinde kalkmaz (aşağıda, kural c).
+- **Mağaza ve yurt dışı şubesinin personeli şubesiz kalmaz** (KP-56, 14 Aralık 2026; `src/lib/perakende/magaza-yetkileri.ts`).
+  Böyle şubenin hesabı hep şubesine kilitlidir; şubesiz personel "Tümü"de ve seçicide kafeyi görür, mağazayı görmez:
+  - **a.** Kullanıcılar & roller'de personelin ya da müdürün şubesi mağaza ya da yurt dışı şubesinden boşaltılamaz: kayıt
+    "Nairobi mağaza ya da yurt dışı şubesi: hesabı şubesiz kalamaz. Başka bir şube seçin ya da hesabı pasif yapın" der.
+    Açık fiziksel şubelerin hepsi mağaza ya da yurt dışıysa yeni personel hesabı şubesiz açılmaz ("Personelin şubesini
+    seçin…"); kafe şubesi açıkken şubesiz personel bugünkü gibi açılır, kafe personelinin şubesi bugünkü gibi boşaltılır.
+  - **b.** Şubesiz personelin (ve şubesi pasif kafe personelinin) şube seçicisi mağaza ve yurt dışı şubesini göstermez;
+    seçim de kabul edilmez, kapsam "Tümü"ye döner (çerez elle yazılsa da).
+  - **c.** Şubesi pasife alınan mağaza ya da yurt dışı şubesinin personeli müdürün emsaliyle oturumsuzdur: oturumu yok
+    sayılır, girişte "Hesabınızın şubesi kapalı: …" der, bildirim almaz. "Tümü"ye düşüp kafenin verisini görmez. Şube
+    yeniden açılınca girer.
+  - **d.** Şube kurulumu (Şube ekleme › hesap) şubesiz bir personel hesabını mağazanın ya da yurt dışı şubesinin hesabı
+    olarak kullanırsa hesap o şubeye bağlanır (işlem geçmişinde "Kullanıcı güncellendi"); kafede şubesiz kalır.
+  - **e.** Mağaza ekranları (Sayım, Mal kabul, Stok çıkışı, Ürünler, Ürün bul) şubesiz kişiye boş durum verir ("Hesabınızda
+    şube yok…", şubenin dilinde) ve mağazanın verisine hiç inmez; menü, komut paleti, alt menü ve Bugün'ün mağaza kartı
+    ona mağaza öğesi göstermez. Yönetici şubesizdir, her mağazayı açar.
 - **Müdür** ([ROLLER.md](ROLLER.md)) de şubesine kilitlidir, şube onda ZORUNLUDUR (veritabanı kısıtı
   `users_manager_branch_ck`). Personelin kilidine ek olarak `withBranchScope` ile açılan işletme geneli ya da başka
   şubenin okumaları da şubesine daralır; şubesi pasife alınırsa kilit kalkmaz, oturumu yok sayılır (giriş de
