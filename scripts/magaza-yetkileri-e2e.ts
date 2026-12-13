@@ -10,7 +10,9 @@
  * 2. Türk lirası mağaza (Türkçe): müdür 768 px'te "Sayım onayınızı bekliyor" ve tek taslak mal kabul (belgeye götürür); personel
  *    320 px'te onay satırını görmez; alt menüler tablonun satırları; yönetici 1280 px'te "Ayın işleri" bağlantısı yerinde.
  * 3. Şubesiz personel (320 px): Bugün'de mağaza kartı yok, alt menüde ve menüde mağaza öğesi yok; mağaza ekranları boş durum
- *    ("Hesabınızda şube yok…"); mağazayı çerezle seçmiş olsa da aynı.
+ *    ("Hesabınızda şube yok…"); mağazayı çerezle seçmiş olsa da aynı. Kontrol listelerinde "Tümü"de mağazanın satırı ve kendi
+ *    listesi yok; bütün şubelerin listesi `?sube=<mağaza>` ile açılınca şube sorusu yalnız kafe şubelerinin düğmesiyle gelir,
+ *    mağazanın kendi listesi adresle açılmaz (KP-56 incelemesi, kural b).
  * 4. Kafe (Tuzla) bugünkü gibi: personel 320 ve 1280 px'te "Bugün kafede" kartı (vardiya satırı, Bar ekranı düğmesi), mağaza kartı
  *    yok, alt menü kafenin (bottomNavFor ile aynı); yönetici Tuzla'da "Ayın işleri" bağlantısını görür.
  * 5. Düzen: 320 ve 768 px'te yatay taşma yok, mağaza kartının ve alt menünün dokunmatik hedefleri en az 44 px; 1280 px'te alt
@@ -49,6 +51,8 @@ const SUBELER = [KES, TRY];
 const VARDIYALI = [KES, TRY, "tuzla"];
 const EPOSTALAR = ["e2e-yt-yonetici@ornek.test", "e2e-yt-kes-mudur@ornek.test", "e2e-yt-kes-personel@ornek.test", "e2e-yt-try-mudur@ornek.test", "e2e-yt-try-personel@ornek.test", "e2e-yt-subesiz@ornek.test", "e2e-yt-tuzla@ornek.test"];
 const STOKLU = ["barkod", "varyant", "stok", "malkabul", "sayim"];
+/** Kontrol listeleri: bütün şubelerin listesi ve KES mağazasının kendi listesi */
+const LISTELER = ["E2E ortak liste", "E2E Kilimani listesi"];
 const KES_TIPI = { businessType: "perakende", sector: "ev_yasam", country: "KE" };
 
 // ── Kullanılan kadarının tipi (Playwright panelin bağımlılığı değil) ─────────────────────────────────────────────
@@ -126,6 +130,10 @@ async function hazirla(sql: postgres.Sql, gun: string): Promise<Record<KisiAdi, 
   await sql`DELETE FROM magaza_stok_okutmalari WHERE belge_id IN (${belgeler})`;
   await sql`DELETE FROM magaza_stok_belgeleri WHERE branch_id IN ${sql(SUBELER)}`;
   await sql`DELETE FROM shifts WHERE branch_id IN ${sql(VARDIYALI)} AND date = ${gun}`;
+  const listeler = sql`SELECT id FROM checklist_templates WHERE name IN ${sql(LISTELER)}`;
+  await sql`DELETE FROM checklist_answers WHERE run_id IN (SELECT id FROM checklist_runs WHERE template_id IN (${listeler}))`;
+  await sql`DELETE FROM checklist_runs WHERE template_id IN (${listeler})`;
+  await sql`DELETE FROM checklist_templates WHERE name IN ${sql(LISTELER)}`;
   await sql`DELETE FROM activity_log WHERE user_id IN (SELECT id FROM users WHERE email IN ${sql(EPOSTALAR)})`.catch(() => {});
   await sql`DELETE FROM users WHERE email IN ${sql(EPOSTALAR)}`;
   await sql`DELETE FROM branches WHERE id IN ${sql(SUBELER)}`;
@@ -156,6 +164,16 @@ async function hazirla(sql: postgres.Sql, gun: string): Promise<Record<KisiAdi, 
   await vardiya(KES, k.kesPersonel);
   await vardiya(TRY, k.tryPersonel);
   await vardiya("tuzla", k.tuzla);
+  // Personelin doldurduğu iki liste, gün boyu açık
+  for (const [ad, sube] of [
+    [LISTELER[0], null],
+    [LISTELER[1], KES],
+  ] as const) {
+    const [t] = await sql<{ id: number }[]>`
+      INSERT INTO checklist_templates (name, branch_id, schedule, opens_at, due_at, staff_allowed, active_from)
+      VALUES (${ad}, ${sube}, 'daily', '00:00', '23:59', true, '2020-01-01') RETURNING id`;
+    await sql`INSERT INTO checklist_items (template_id, label, type) VALUES (${t.id}, 'Işıklar açık', 'check')`;
+  }
   return k;
 }
 
@@ -449,7 +467,25 @@ async function main() {
       await sp.goto(`${BASE}/panel/magaza/sayim`, { waitUntil: "networkidle" });
       await duzen(sp, `Şubesiz boş durum 320 px (${ad})`, ["main", "[data-mobile-nav]"]);
       if (!cerez) await ekran(sp, "subesiz-sayim-320");
+      // Kontrol listeleri (kural b, "Tümü"): kafe şubelerinin satırı var, mağazanınki ve mağazanın kendi listesi yok
+      const [ortak, kilimani] = await Promise.all(LISTELER.map(async (x) => (await sql<{ id: number }[]>`SELECT id FROM checklist_templates WHERE name = ${x}`)[0].id));
+      await sp.goto(`${BASE}/panel/kontrol`, { waitUntil: "networkidle" });
+      const kl = await metinOf(sp, "main");
+      denetle(/Tuzla · E2E ortak liste/.test(kl), `${ad}: Kontrol listelerinde Tuzla'nın satırı ("${kl.slice(0, 120)}")`);
+      denetle(!/Kilimani E2E|Alsancak E2E|E2E Kilimani listesi/.test(kl), `${ad}: Kontrol listelerinde mağazanın satırı ve listesi yok`);
+      denetle(!(await panelBaglantilari(sp, true)).some((h) => h.includes(`sube=${KES}`) || h.includes(`sube=${TRY}`) || h.startsWith(`/panel/kontrol/${kilimani}`)), `${ad}: mağazanın listesine bağlantı yok`);
+      await sp.goto(`${BASE}/panel/kontrol/${ortak}?sube=${KES}`, { waitUntil: "networkidle" });
+      const soru = await metinOf(sp, "main");
+      denetle(/Hangi şubenin listesi\?/.test(soru) && /Tuzla/.test(soru) && !/Kilimani E2E|Alsancak E2E/.test(soru), `${ad}: ?sube=mağaza yok sayılır, şube sorusunda yalnız kafe şubeleri ("${soru.slice(0, 160)}")`);
+      await duzen(sp, `Şubesiz şube sorusu 320 px (${ad})`, ["main"]);
+      await sp.goto(`${BASE}/panel/kontrol/${kilimani}`, { waitUntil: "networkidle" });
+      denetle(new URL(sp.url()).pathname === "/panel/kontrol", `${ad}: mağazanın kendi listesi adresle açılmaz (${sp.url()})`);
     }
+    // Karşılaştırma: KES personeli kendi listesini ve bütün şubelerin listesinin kendi satırını görür
+    const kpk = await oturumlu(k.kesPersonel, TELEFON(320, 640));
+    await kpk.goto(`${BASE}/panel/kontrol`, { waitUntil: "networkidle" });
+    const kpkMetin = await metinOf(kpk, "main");
+    denetle(/E2E Kilimani listesi/.test(kpkMetin) && /E2E ortak liste/.test(kpkMetin), `KES personeli kendi listelerini görür ("${kpkMetin.slice(0, 120)}")`);
 
     // ── 4. Kafe (Tuzla) bugünkü gibi ────────────────────────────────────────────────────────────────────────────────
     console.log("4. Tuzla (kafe) · personel 320 ve 1280 px · yönetici 1280 px");
