@@ -1,12 +1,13 @@
 /**
  * Mağaza sayımının bitişi ve onayının saf kuralları (KP-48b; docs/MAGAZA-STOK.md › Bitiş ve onay ekranı): belgenin sürümüyle
  * eylem, "iki kez sayılmış olabilir" kuralı, geride kalan cihazın uyarısı, fark listesinin süzgeçleri ve özeti (onayın özeti
- * aynı işlevden: veri katmanı da onu kullanır), onay düğmesinin etkinliği, cihazın görünen adı, veri katmanının doğal
- * cümlesinin ekranın koduna çevrilmesi.
+ * aynı işlevden: veri katmanı da onu kullanır), farkın para değeri (KP-24b; yalnız yöneticide hesaplanır), onay düğmesinin
+ * etkinliği, cihazın görünen adı, veri katmanının doğal cümlesinin ekranın koduna çevrilmesi.
  *
  * Saf: veritabanına, sunucuya ve Next'e bağlı değil; istemci de içe aktarır.
  */
 
+import { maliyetGirilmis, maliyetTutari } from "./maliyet-tutari";
 import type { KasaStokDurumu } from "./stok-kasa";
 import { gecis, type BelgeDurumu, type SayilmayanlarKarari } from "./stok-belgesi";
 
@@ -245,6 +246,76 @@ export function farkOzeti(satirlar: readonly OnaySatiri[], karar?: Sayilmayanlar
 export function kararlaDegisen(oz: { farkOlan: number; sayilmayan: number }, karar?: SayilmayanlarKarari | null): { degisecek: number; sifirlanacak: number } {
   const sifirlanacak = karar === "sifirla" ? oz.sayilmayan : 0;
   return { degisecek: oz.farkOlan + sifirlanacak, sifirlanacak };
+}
+
+// ---------------------------------------------------------------- Farkın para değeri (KP-24b; yalnız yönetici)
+
+/**
+ * Satırın farkının para değeri: `tutar` alt birimde ve işaretli (eksik eksi, fazla artı); `maliyetsiz` değere girmesi gereken
+ * ama alış maliyeti girilmemiş; `yok` değere girmez (sayılmadı, kasada yok, reddedildi ya da fark bilinmiyor)
+ */
+export type FarkSatirDegeri = { tur: "tutar"; tutar: number } | { tur: "maliyetsiz" } | { tur: "yok" };
+
+/**
+ * Farkın para değeri (alt birimde; bugünkü alış maliyetiyle). Fark tarafı `farkOzeti`'nin satırlarından (onaya giren, farkı
+ * sıfır olmayan); sıfırlanacak tarafı sayılmayanlardan (Sıfırla seçilirse düşen Σ max(0, beklenen); ekran kararı bilmeden
+ * ikisini birden alır). Maliyetsiz sayıları AYRI: fark tarafında ve sıfırlanacaklarda (bir ürün ikisinde birden olmaz)
+ */
+export interface FarkDegeri {
+  /** Σ (−fark) × maliyet, fark < 0 (artı sayı) */
+  eksik: number;
+  /** Σ fark × maliyet, fark > 0 */
+  fazla: number;
+  /** fazla − eksik */
+  net: number;
+  /** Fark tarafında alış maliyeti girilmemiş ürün (değere katılmadı) */
+  maliyetsiz: number;
+  /** Sıfırla seçilirse sıfırlanacakların değeri: Σ max(0, beklenen) × maliyet (kayıp; artı sayı) */
+  sifirlanacak: number;
+  /** Sıfırlanacaklarda (beklenen > 0) alış maliyeti girilmemiş ürün */
+  sifirlanacakMaliyetsiz: number;
+}
+
+/**
+ * Satırın değeri (fark listesinin satırı). Kural Stok özeti'yle aynı (src/lib/perakende/maliyet-tutari.ts): farkı 0 olan satır 0
+ * (maliyet gerekmez), maliyeti boş satır `maliyetsiz`, yuvarlama satırda ve eksikte de artı miktarla (simetrik)
+ */
+export function farkSatirDegeri(x: OnaySatiri, maliyet: number | null | undefined): FarkSatirDegeri {
+  if (x.sayilmadi || !onayaGirer(x) || x.fark == null || !Number.isFinite(x.fark)) return { tur: "yok" };
+  if (x.fark === 0) return { tur: "tutar", tutar: 0 };
+  if (!maliyetGirilmis(maliyet)) return { tur: "maliyetsiz" };
+  const t = maliyetTutari(Math.abs(x.fark), maliyet);
+  return { tur: "tutar", tutar: x.fark < 0 ? 0 - t : t };
+}
+
+/** Belgenin bütün satırlarından farkın değeri (sayfadan değil). `maliyet` ürünün bugünkü alış maliyeti (alt birimde) */
+export function farkDegeri(satirlar: readonly (OnaySatiri & { maliyet?: number | null })[]): FarkDegeri {
+  let eksik = 0;
+  let fazla = 0;
+  let maliyetsiz = 0;
+  let sifirlanacak = 0;
+  let sifirlanacakMaliyetsiz = 0;
+  for (const x of satirlar) {
+    if (x.sayilmadi) {
+      const q = Math.max(0, x.beklenen ?? 0);
+      if (!(q > 0)) continue;
+      if (maliyetGirilmis(x.maliyet)) sifirlanacak += maliyetTutari(q, x.maliyet);
+      else sifirlanacakMaliyetsiz++;
+      continue;
+    }
+    const d = farkSatirDegeri(x, x.maliyet);
+    if (d.tur === "maliyetsiz") maliyetsiz++;
+    else if (d.tur === "tutar") {
+      if (d.tutar < 0) eksik -= d.tutar;
+      else fazla += d.tutar;
+    }
+  }
+  return { eksik, fazla, net: fazla - eksik, maliyetsiz, sifirlanacak, sifirlanacakMaliyetsiz };
+}
+
+/** Onay penceresinde maliyetsiz ürün: fark tarafındakiler ve (Sıfırla seçildiyse) sıfırlanacaklardakiler */
+export function penceredeMaliyetsiz(d: Pick<FarkDegeri, "maliyetsiz" | "sifirlanacakMaliyetsiz">, karar: SayilmayanlarKarari | null | undefined): number {
+  return d.maliyetsiz + (karar === "sifirla" ? d.sifirlanacakMaliyetsiz : 0);
 }
 
 /**

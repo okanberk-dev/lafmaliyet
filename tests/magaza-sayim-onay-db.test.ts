@@ -8,7 +8,10 @@
 // - onay: seçimsiz reddedilir; sürüm tutmazsa reddedilir; iki eşzamanlı onay tek sonuç; Sıfırla ile onay, kasa uyguladı,
 //   uygulanmayan satır ve neden, "Kasa uyguladı: geri çekilemez";
 // - saymaya devam, geri çekme ve iptal: nedeni zorunlu, nedeni durumda görünür; başka şubenin belgesi ve kafe şubesi yok;
-// - kör sayım değerle: kasanın beklenen ve fark sayıları veritabanındayken personelin Bitir, durum ve telefon yanıtlarında yok.
+// - kör sayım değerle: kasanın beklenen ve fark sayıları veritabanındayken personelin Bitir, durum ve telefon yanıtlarında yok;
+// - farkın para değeri (KP-24b): yalnız yöneticide ve doğru (eksik, fazla, net, sıfırlanacak, maliyetsiz; bütün belgeden);
+//   Nairobi müdürünün yanıtında değer ve maliyet anahtarı yok, sorgusu alis_maliyeti'ni okumaz; onay ve işlem geçmişi para
+//   yazmaz; uygulanmış sayımda da bugünkü maliyetle; Türk lirası mağaza ve KES mağaza.
 // Kafenin çıktısının (Tuzla, Marina, Tümü) aynı kaldığı tests/stok-belgesi-sabit-db.test.ts'te.
 //
 // MAGAZA_SAYIM_ONAY_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
@@ -20,6 +23,7 @@ import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
 import { and, desc, eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -86,6 +90,11 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
   const kisi = {} as Record<"ana" | "mudur" | "personel" | "personel2" | "mombasaMuduru", Kisi>;
   const urun = { bej: 0, gri: 0, perde: 0, yastik: 0 };
   let sayim = 0;
+  const gunluk: string[] = [];
+  let gunlukluDb: DB;
+  let gunlukluIstemci: postgres.Sql;
+  /** Alış maliyetleri (alt birimde): bej girilmiş, gri girilmemiş, yastık (kasada yok) girilmiş, sayılmayan girilmiş */
+  const MALIYET = { bej: 2_100_00, yastik: 9_999_00, sayilmayan: 500_00 };
 
   before(async () => {
     admin = postgres(SERVER_URL!, { max: 1, onnotice: () => {} });
@@ -122,6 +131,8 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     await db.insert(s.branches).values([
       { id: "nairobi", name: "Nairobi", sortOrder: 4, ...MAGAZA },
       { id: "mombasa", name: "Mombasa", sortOrder: 5, ...MAGAZA },
+      // Türk lirası mağaza (farkın değeri Türk lirasıyla)
+      { id: "kadikoy", name: "Kadıköy", sortOrder: 6, ...MAGAZA, country: "TR", currency: "TRY", locale: "tr" as const },
     ]);
     const u = async (name: string, email: string, role: Rol, branchId: string | null): Promise<Kisi> => {
       const id = (await db.insert(s.users).values({ name, email, role, branchId, passwordHash: "x" }).returning({ id: s.users.id }))[0].id;
@@ -144,9 +155,13 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     acma = await import("../src/server/actions/magaza-sayim");
     olaylarRoute = await import("../src/app/api/magaza/sayim/olaylar/route");
     belgeRoute = await import("../src/app/api/magaza/sayim/belge/route");
+    const url2 = new URL(process.env.DATABASE_URL!);
+    gunlukluIstemci = postgres(url2.href, { prepare: false, max: 2, onnotice: () => {}, debug: (_b, q) => void gunluk.push(q) });
+    gunlukluDb = Object.assign(drizzle(gunlukluIstemci, { schema: s }), { $client: gunlukluIstemci }) as unknown as DB;
   });
 
   after(async () => {
+    await gunlukluIstemci?.end();
     await db?.$client.end();
     await admin?.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
     await admin?.end();
@@ -295,6 +310,90 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     assert.equal(hataKodu(await eylem.stokSayimCihazlari(sayim, "nairobi")), "belge_yok");
   });
 
+  test("farkın değeri yalnız yöneticide: eksik, fazla, net, sıfırlanacak ve maliyetsiz doğru; müdürün yanıtında ve sorgusunda maliyet yok", async () => {
+    const pu = s.perakendeUrunler;
+    const sayilmayan = (await db.select({ id: pu.id }).from(pu).where(eq(pu.barkod, "8680000000051")))[0].id;
+    await db.update(pu).set({ alisMaliyeti: MALIYET.bej }).where(eq(pu.id, urun.bej));
+    await db.update(pu).set({ alisMaliyeti: MALIYET.yastik }).where(eq(pu.id, urun.yastik));
+    await db.update(pu).set({ alisMaliyeti: MALIYET.sayilmayan }).where(eq(pu.id, sayilmayan));
+    // Yönetici: bej 7.917 eksik × 2.100; gri 1 fazla, maliyeti yok (maliyetsiz); perde fark 0; yastık kasada yok (değere
+    // girmez); sayılmayan 6.007 × 500 (yalnız Sıfırla seçilirse)
+    gunluk.length = 0;
+    const yon = await b.farkListesi(kisi.ana, sayim, "nairobi", {}, gunlukluDb);
+    assert.ok(
+      gunluk.some((q) => /"alis_maliyeti"/.test(q)),
+      "yöneticinin sorgusu alış maliyetini okur",
+    );
+    const eksik = (BEKLENEN_BEJ - 2) * MALIYET.bej;
+    assert.deepEqual(yon.ozet.deger, { eksik, fazla: 0, net: -eksik, maliyetsiz: 1, sifirlanacak: BEKLENEN_PERDE * MALIYET.sayilmayan, sifirlanacakMaliyetsiz: 0 });
+    const d = new Map(yon.satirlar.map((x) => [x.ad, x.deger]));
+    assert.deepEqual(Object.fromEntries(d), {
+      "Curtain 50% Linen": { tur: "tutar", tutar: 0 },
+      "Duvet Cover Beige": { tur: "tutar", tutar: -eksik },
+      "Duvet Cover Grey": { tur: "maliyetsiz" },
+      Pillow: { tur: "yok" },
+      "Throw Blanket": { tur: "yok" },
+    });
+    assert.doesNotMatch(JSON.stringify(yon), /alisMaliyeti|"maliyet"/, "yöneticide de maliyetin kendisi yanıtta yok");
+    // Özetin değeri bütün belgeden: ikinci sayfada ve süzgeçte de aynı
+    const s2 = await b.farkListesi(kisi.ana, sayim, "nairobi", { boy: 2, sayfa: 3 }, db);
+    assert.deepEqual([s2.satirlar.map((x) => x.ad), s2.ozet.deger], [["Throw Blanket"], yon.ozet.deger]);
+    assert.deepEqual((await b.farkListesi(kisi.ana, sayim, "nairobi", { suzgec: "kasada_yok" }, db)).ozet.deger, yon.ozet.deger);
+    const bil = await b.farkListesi(kisi.ana, sayim, "nairobi", { suzgec: "bilinmeyen" }, db);
+    assert.deepEqual(bil.ozet.deger, yon.ozet.deger);
+    // Nairobi müdürü: aynı belge, değer ve maliyet anahtarı yok, sorgusu alış maliyetini okumaz
+    gunluk.length = 0;
+    const mudur = await b.farkListesi(kisi.mudur, sayim, "nairobi", {}, gunlukluDb);
+    assert.ok(
+      gunluk.some((q) => /"magaza_stok_belge_satirlari"/.test(q)),
+      "müdürün sorgusu belgenin satırlarını okur",
+    );
+    assert.deepEqual(
+      gunluk.filter((q) => /alis_maliyeti/.test(q)),
+      [],
+      "müdürün sorgusu alış maliyetini okumaz",
+    );
+    assert.equal("deger" in mudur.ozet, false);
+    for (const x of mudur.satirlar) assert.equal("deger" in x, false, x.ad);
+    assert.doesNotMatch(JSON.stringify(mudur), /deger|tutar|maliyet/i, "müdürün yanıtında değer ya da maliyet izi yok");
+    assert.equal(JSON.stringify(mudur).includes(String(eksik)), false, "müdürün yanıtında tutar yok");
+    // Müdürün yanıtı yöneticininkinin değersiz hali (başka hiçbir alan değişmez)
+    const { deger: _d, ...yonOzet } = yon.ozet;
+    assert.deepEqual(mudur.ozet, yonOzet);
+    assert.deepEqual(
+      mudur.satirlar,
+      yon.satirlar.map(({ deger: _x, ...x }) => x),
+    );
+    // Personel fark listesini hiç çağıramaz (kör sayım)
+    await assert.rejects(b.farkListesi(kisi.personel, sayim, "nairobi", {}, db), /yalnız yönetici ve müdür/);
+  });
+
+  test("farkın değeri Türk lirası mağazada: alt birimde aynı kural (kuruş)", async () => {
+    const k = await import("../src/server/perakende/katalog");
+    const yeni = async (ad: string, barkod: string, alisMaliyeti?: number) =>
+      (await k.urunOlustur(kisi.ana, "kadikoy", { ad, barkod, kategoriYolu: "Yatak Odası", fiyat: 100_00, ...(alisMaliyeti != null ? { alisMaliyeti } : {}) }, db)).urun.id;
+    const nevresim = await yeni("Nevresim", "8690000000012", 1_234_56);
+    const havlu = await yeni("Havlu", "8690000000029", 45_50);
+    const yastik = await yeni("Yastık", "8690000000036");
+    const b0 = s.magazaStokBelgeleri;
+    const an = new Date();
+    const [{ id }] = await db
+      .insert(b0)
+      .values({ branchId: "kadikoy", tur: "sayim", durum: "incelemede", surum: 900_001, kapsam: "tam", egitim: false, bittiAt: an, sonucAt: an, acildiAt: new Date(an.getTime() - 3_600_000) })
+      .returning({ id: b0.id });
+    await db.insert(s.magazaStokBelgeSatirlari).values([
+      { belgeId: id, urunId: nevresim, sayilan: 1, beklenen: 4, fark: -3 },
+      { belgeId: id, urunId: havlu, sayilan: 7, beklenen: 4, fark: 3 },
+      { belgeId: id, urunId: yastik, sayilan: 0, beklenen: 2, sayilmadi: true },
+    ]);
+    const yon = await b.farkListesi(kisi.ana, id, "kadikoy", {}, db);
+    assert.deepEqual(yon.ozet.deger, { eksik: 3 * 1_234_56, fazla: 3 * 45_50, net: 3 * 45_50 - 3 * 1_234_56, maliyetsiz: 0, sifirlanacak: 0, sifirlanacakMaliyetsiz: 1 });
+    // Başka mağazanın müdürü bu belgeyi göremez
+    await assert.rejects(b.farkListesi(kisi.mudur, id, "kadikoy", {}, db), /Belge bulunamadı|yalnız kendi şubenizde/);
+    await db.delete(s.magazaStokBelgeSatirlari).where(eq(s.magazaStokBelgeSatirlari.belgeId, id));
+    await db.delete(b0).where(eq(b0.id, id));
+  });
+
   test("kör sayım değerle: kasanın sayıları veritabanındayken personelin durum, Bitir ve telefon yanıtlarında yok", async () => {
     await oturum(kisi.personel);
     const sonra = await b.sayimSonrasi(kisi.personel, sayim, "nairobi", db);
@@ -333,6 +432,10 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     const kayit = (await db.select().from(s.activityLog).where(eq(s.activityLog.action, "Stok sayımı onaylandı")).orderBy(desc(s.activityLog.id)))[0];
     // Ekranın özeti ile kaydın yazdığı aynı: 2 satırda fark, sıfırlanacak 1 ürün
     assert.match(kayit.detail ?? "", /2 satırda fark \(net \+1, -\d+\); sayılmayanlar sıfırlanacak \(1 ürün\)/);
+    // Onay ve işlem geçmişi para yazmaz (geçmiş müdüre de açık): tutar, para birimi ve maliyet yok
+    assert.doesNotMatch(kayit.detail ?? "", /KES|₺|maliyet|değer|tutar/i);
+    for (const n of [(BEKLENEN_BEJ - 2) * MALIYET.bej, BEKLENEN_PERDE * MALIYET.sayilmayan]) assert.equal((kayit.detail ?? "").includes(String(n)), false, `kayıtta ${n}`);
+    assert.deepEqual(Object.keys(on).filter((x) => /maliyet|deger/i.test(x)), [], "belgeye para yazılmaz");
     // Kasa uyguladı (gri uygulanmadı: kasada karşılığı yok); geri çekilemez
     await b.kasaUygulandiYaz("nairobi", { belge: sayim, surum: on.surum, kasa: KASA, egitim: false, an: new Date(), uygulanan: [[urun.bej, 2]], uygulanmayan: [[urun.gri, "urun_yok"]] }, db);
     assert.equal((await belgeOku(sayim)).durum, "uygulandi");
@@ -340,6 +443,11 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
     assert.equal(hataKodu(await eylem.stokBelgesiniGeriCek(sayim, "Fark hatalı", on.surum)), "uygulandi");
     const y = await b.sayimSonrasi(kisi.mudur, sayim, "nairobi", db);
     assert.deepEqual([y.durum, y.yetkili?.uygulanmayan, !!y.uygulandi, y.onaylayan], ["uygulandi", 1, true, (await belgeOku(sayim)).onaylayanAdi]);
+    // Uygulanmış sayımda değer bugünkü maliyetle: maliyet değişince değer de değişir (göç yok, eski değer saklanmaz)
+    await db.update(s.perakendeUrunler).set({ alisMaliyeti: 1_000_00 }).where(eq(s.perakendeUrunler.id, urun.bej));
+    const bugun = await b.farkListesi(kisi.ana, sayim, "nairobi", {}, db);
+    assert.equal(bugun.ozet.deger?.eksik, (BEKLENEN_BEJ - 2) * 1_000_00);
+    assert.equal("deger" in (await b.farkListesi(kisi.mudur, sayim, "nairobi", {}, db)).ozet, false);
     const uyg = await b.farkListesi(kisi.mudur, sayim, "nairobi", { suzgec: "uygulanmadi" }, db);
     assert.deepEqual(
       uyg.satirlar.map((x) => [x.ad, x.uygulanmadi]),
