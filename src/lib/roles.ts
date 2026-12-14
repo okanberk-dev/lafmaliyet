@@ -65,13 +65,14 @@ export const CAPABILITIES = {
   "sube.tumu": ["admin"],
   /**
    * Perakende kataloğu (KP-20; docs/PERAKENDE-KATALOG.md): mağaza şubesinin ürünlerini okumak ve yazmak. Müdür yalnız kendi
-   * şubesinin; alış maliyeti yalnız yöneticide. Geçici tablo: kesin rol × ekran × eylem tablosu KP-56'da (plan §9 soru 13)
+   * şubesinin; alış maliyeti yalnız yöneticide. Mağazanın rol × ekran × eylem tablosu: src/lib/perakende/magaza-yetkileri.ts
+   * (KP-56; müdürün ürün ve fiyatı sahibe soruldu, S13: "yalnız yönetici" derse buradan müdür çıkar)
    */
   "katalog.yonet": ["admin", "manager"],
   /**
    * Mağaza stok belgesi (KP-46a; docs/MAGAZA-STOK.md): sayım, mal kabul ve stok çıkışı belgesi açmak, okutmak, sayımı bitirmek,
    * mal kabulü tamamlamak. Yalnız perakende şubede ve stok açıkken; müdür ve personel yalnız kendi şubesinin belgesine
-   * (şubesiz personel hiçbir belgeye). Sayan beklenen miktarı görmez (kör sayım). Geçici tablo: kesin tablo KP-56'da
+   * (şubesiz personel hiçbir belgeye). Sayan beklenen miktarı görmez (kör sayım). Tablo: src/lib/perakende/magaza-yetkileri.ts
    */
   "stok.say": ["admin", "manager", "staff"],
   /**
@@ -270,7 +271,7 @@ export const MANAGER_EXTRA_PATHS = ["/panel/onaylar", "/panel/raporlar/iscilik"]
  * Mağaza ekranları (KP-48a: sayım; KP-49: mal kabul ve çıkış): personel ve müdür girer, yalnız kendi şubesinde (uçlar ve veri
  * katmanı şubeyi denetler). Menüde yalnız perakende şubesinde görünür (src/lib/perakende/magaza-ekranlari.ts). Personelin
  * ekran listesine (STAFF_PATHS, rol tablosu ve ipucu) girmez: kafenin personel ekranları ve Yardım'ı bugünkü gibi kalır;
- * rol tablosundaki yeri KP-56'da
+ * mağazanın tablosu src/lib/perakende/magaza-yetkileri.ts'te (KP-56)
  */
 export const MAGAZA_PATHS = ["/panel/magaza"] as const;
 

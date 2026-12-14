@@ -320,8 +320,10 @@ test("kapı: gizli ekranın sayfası tipKapisi'yle, eylemleri ekranAcikOlmali il
     const body = costs.slice(costs.indexOf(`export async function ${fn}`)).split("\nexport ")[0];
     assert.equal(body.includes("ekranAcikOlmali"), false, fn);
   }
-  // Bugün'ün satırları tipe göre süzülür (sayım, Paraşüt bağlantısı, fiyatsız hammadde)
-  assert.match(read("src/app/panel/bugun/page.tsx"), /dayTasks\(data\.facts\)\.filter\(\(t\) => !t\.href \|\| ekranTipteAcik\(t\.href, tip\)\)/);
+  // Bugün'ün satırları tipe göre süzülür (sayım, Paraşüt bağlantısı, fiyatsız hammadde); KP-56'dan beri aynı süzgeç para
+  // birimine de bakar (yabancı para birimli mağazada Bugün parasız: tests/ekran-para.test.ts)
+  assert.match(read("src/app/panel/bugun/page.tsx"), /const tasks = acikIsler\(dayTasks\(data\.facts\), tip, para\);/);
+  assert.match(read("src/app/panel/bugun/logic.ts"), /return tasks\.filter\(\(t\) => !t\.href \|\| \(ekranTipteAcik\(t\.href, tip\) && ekranParadaAcik\(t\.href, para, tip\)\)\);/);
   // Kenar çubuğu tipi kapsamdan alır ve ağaca, palete ve alt menüye verir
   const sidebar = read("src/components/panel/sidebar.tsx");
   assert.match(sidebar, /const tip = branch \? kapsamSubeTipi\(branch\.scope, branch\.branches\) : null;/);

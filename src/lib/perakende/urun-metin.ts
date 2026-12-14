@@ -26,6 +26,8 @@ export interface UrunMetinleri {
   tumuSecili: string;
   kafeSubesi: string;
   stokKapali: string;
+  /** Ürünler ve Ürün bul kapısının şubesiz kişiye boş durumu (KP-56) */
+  subesiz: string;
   urunYok: string;
   // Liste
   araEtiket: string;
@@ -188,6 +190,7 @@ const TR: UrunMetinleri = {
   tumuSecili: "Ürünler tek mağazada açılır: üstten mağazayı seçin.",
   kafeSubesi: "Bu şube kafe: ürün kataloğu yalnız mağazada tutulur.",
   stokKapali: "Bu mağazada stok kapalı: ürün ekranları stokla birlikte açılır.",
+  subesiz: "Hesabınızda şube yok: ürün ekranları yalnız şubesi seçilmiş hesapla açılır. Yöneticiden şubenizi seçmesini isteyin.",
   urunYok: "Ürün bu mağazanın kataloğunda yok",
   araEtiket: "Ara ya da okut",
   araYerTutucu: "Ad, barkod, stok kodu ya da grup kodu",
@@ -371,6 +374,7 @@ const EN: UrunMetinleri = {
   tumuSecili: "Products open in one store: choose the store at the top.",
   kafeSubesi: "This branch is a cafe: the product catalogue is kept only in a store.",
   stokKapali: "Stock is off in this store: the product screens open together with stock.",
+  subesiz: "Your account has no branch: the product screens open only for an account with a branch. Ask an administrator to set your branch.",
   urunYok: "This product is not in this store's catalogue",
   araEtiket: "Search or scan",
   araYerTutucu: "Name, barcode, SKU or group code",
@@ -609,6 +613,7 @@ const CEVIRI: Readonly<Record<string, string>> = {
   "Perakende kataloğunu yalnız yönetici ve müdür açabilir": "Only the owner and the store manager can open the catalogue",
   "Ürün bulmayı yalnız mağazanın çalışanları açabilir": "Only the store's team can find products",
   "Perakende kataloğu tek mağazada açılır: önce şubeyi seçin": "The catalogue opens in one store: choose the store first",
+  "Hesabınızda şube yok: mağazanın ürünleri yalnız şubesi seçilmiş hesapla açılır": "Your account has no branch: the store's products open only for an account with a branch",
   "Bu şube perakende şubesi değil: perakende kataloğu yalnız mağazada tutulur": "This branch is not a store: the catalogue is kept only in a store",
   "Kapalı şubenin kataloğu değiştirilemez": "The catalogue of a closed branch cannot be changed",
   "Ürün bu şubenin kataloğunda yok": "This product is not in this store's catalogue",

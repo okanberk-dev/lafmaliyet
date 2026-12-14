@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 import { needsTwoFactorSetup, TWO_FACTOR_SETUP_PATH } from "@/lib/admin-security";
 import type { Role } from "@/lib/constants";
 import { isAnaAdmin, KONSOLDA_YAPILIR, yalnizAsilYonetici, type AsilYoneticiIsi } from "@/lib/asil-yonetici";
+import { personelSubesiKapali } from "@/lib/perakende/magaza-yetkileri";
 import { BRANCH_ROLES, can, homeFor, isAdmin, isRetiredRole, managerWithoutBranch, type Capability } from "@/lib/roles";
 import { YONETIM_GIRIS, YONETIM_OTURUM_BITTI } from "@/lib/yonetim-host";
 import { getDb, schema as s } from "@/server/db";
@@ -91,6 +92,8 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
       totpEnabled: s.users.totpEnabled,
       revoked: s.revokedSessions.id,
       branchActive: s.branches.active,
+      branchCountry: s.branches.country,
+      branchBusinessType: s.branches.businessType,
     })
     .from(s.users)
     .leftJoin(s.revokedSessions, jti ? eq(s.revokedSessions.id, jti) : sql`false`)
@@ -101,6 +104,9 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
   // oturumun çerezi de (kopyası alınmış olsa bile) geçmez. Rol değişince oturum sürümü artar (settings.ts › saveUser)
   if (!u || !u.active || (session.sv ?? 1) !== u.sessionVersion || u.revoked) return null;
   if (managerWithoutBranch(u)) return null;
+  // Şubesi pasife alınan mağaza ya da yurt dışı şubesinin personeli müdürün emsaliyle (KP-56 kural c;
+  // src/lib/perakende/magaza-yetkileri.ts › personelSubesiKapali): kilidi kalkıp "Tümü"ye düşmez, oturumu yok sayılır
+  if (personelSubesiKapali(u)) return null;
   // Kaldırılan rol (muhasebeci; src/lib/roles.ts › RETIRED_ROLES): çerezi zaten tanınmaz, veritabanındaki satır da geçmez
   if (isRetiredRole(u.role)) return null;
   const branchId = (BRANCH_ROLES as readonly string[]).includes(u.role) ? u.branchId : null;

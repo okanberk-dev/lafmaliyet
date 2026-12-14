@@ -86,15 +86,16 @@ ve stok kodunu tutar: aynı barkodla yeni ürün açılmaz, geri alınca çakı�
 
 ## 4. Kim ne yapar
 
-Yetenek `katalog.yonet` (`src/lib/roles.ts`, [ROLLER.md](ROLLER.md)): yönetici ve müdür. Personel kataloğu açamaz.
-Mağaza şubesinde kimin ne gördüğünün tam tablosu KP-56'da gelir; o zamana dek geçici kural:
+Yetenek `katalog.yonet` (`src/lib/roles.ts`, [ROLLER.md](ROLLER.md)): yönetici ve müdür. Personel kataloğu açamaz (Ürün bul'u
+açar). Mağaza şubesinde kimin ne gördüğünün tam tablosu [MAGAZA-STOK.md › Kim ne görür, ne yapar](MAGAZA-STOK.md#14-kim-ne-görür-ne-yapar-kp-56)'da
+(KP-56; tek kaynağı `src/lib/perakende/magaza-yetkileri.ts`). Katalogdaki kural:
 
 - **Müdür** yalnız kendi şubesinin kataloğunu okur ve yazar. Başka şubenin kataloğunu hiçbir yoldan okuyamaz: liste, barkod,
   tek ürün ve yazım "Bu katalog Mombasa şubesinin; hesabınız Nairobi şubesinde" der; kendi şubesinin adresiyle başka şubenin
   ürün kimliği de bulunmaz.
 - **Fiyat:** müdür kendi mağazasının satış ve liste fiyatını yazar. Kafede fiyat değiştirmek yalnız yöneticinin işidir
-  (Kullanıcılar ve roller tablosu); mağazada bu fark bilinçli ve geçicidir, KP-56'nın açık sorusudur (müdür fiyatı yazsın mı,
-  yoksa yalnız önersin mi).
+  (Kullanıcılar ve roller tablosu); mağazada bu fark bilinçlidir ve sahibin yanıtını bekler (S13: müdür fiyatı yazsın mı,
+  yoksa yalnız önersin mi; "yalnız yönetici" yanıtı `katalog.yonet`'ten müdürü çıkarır, tablo kendiliğinden değişir).
 - **Alış maliyeti** yalnız yöneticinin yanıtındadır (panelde ürün maliyeti ve kâr yöneticinin); müdürün yanıtında alan hiç
   yoktur ve müdür maliyet yazamaz ("Alış maliyetini yalnız yönetici yazar").
 - **"Tümü"** ve **kafe şubesi** reddedilir ("Perakende kataloğu tek mağazada açılır: önce şubeyi seçin", "Bu şube perakende
@@ -166,7 +167,7 @@ KP-22 menü ucunda perakende kalemini bu tablodan kurar; alanlar kasanın mağaz
 
 KP-20b (gün alımında perakende satırını bu kataloğa bağlamak), KP-21 (toplu içe aktarma; geldi, §10), KP-22 (menü ucunda perakende
 kalemi), KP-23 (ürün ekranı ve sunucu eylemleri; geldi, §9), KP-46a (stok belgesi ürüne bağlanır; [MAGAZA-STOK.md](MAGAZA-STOK.md)), KP-56 (rol tablosu; alış maliyetini
-kimin gördüğü orada kesinleşir).
+kimin gördüğü orada kesinleşti: yalnız yönetici; geldi, [MAGAZA-STOK.md](MAGAZA-STOK.md) §14).
 
 ## 9. Ürün ekranı (KP-23)
 
@@ -263,8 +264,8 @@ kilidiyle okunur; önizlemeden sonra sürümü değişen ürün atlanır ve adı
 aynı. İşlem geçmişine ürün başına satır ("Perakende fiyatı değişti" eski → yeni, ya da "Perakende ürünü güncellendi") ve bir
 özet satırı ("Toplu fiyat: 120 ürün, %10 artış"); ürünün kendi geçmişine de, "toplu" işaretiyle.
 
-Fiyatı bugün olduğu gibi yönetici ve müdür (yalnız kendi şubesinin) yazar; işlem geçmişine adıyla düşer. Fiyatı kimin
-yazacağı rol tablosunda (KP-56) kesinleşir.
+Fiyatı bugün olduğu gibi yönetici ve müdür (yalnız kendi şubesinin) yazar; işlem geçmişine adıyla düşer. Rol tablosu (KP-56)
+bunu varsayımla korur; sahibin yanıtı bekleniyor (S13, §4).
 
 ### 9.6 Ürün geçmişi
 
@@ -525,7 +526,7 @@ Uygulama varsayımla ilerledi; yanıtlar yalnız sabit ve metin değiştirir.
 2. Hatalı satırlar atlanıp geçerliler yazılsın mı? *Varsayım:* evet, sayı onay penceresinde.
 3. "Boş = değiştirme, - = kaldır" uygun mu? *Varsayım:* evet.
 4. Geri alma 7 gün ve yalnız son içe aktarma; eklenen ürün silinmez, arşivlenir. *Varsayım:* evet.
-5. Müdür içe aktarabilsin mi (maliyetsiz)? *Varsayım:* evet (KP-56'nın tablosunda kesinleşir).
+5. Müdür içe aktarabilsin mi (maliyetsiz)? *Varsayım:* evet (KP-56'nın tablosunda böyle; sahibin yanıtı S13'le birlikte).
 6. Fiyat 0 ve yarıdan çok değişim uyarı mı, ret mi? *Varsayım:* uyarı, sayı onay penceresinde.
 7. İlk içe aktarma işlem geçmişine yaklaşık 3.500 satır yazar. *Varsayım:* toplu işlemin emsaliyle evet; istenirse yalnız özet
    ve fiyat satırına iner.

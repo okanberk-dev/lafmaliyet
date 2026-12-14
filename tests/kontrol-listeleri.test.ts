@@ -819,7 +819,8 @@ test("kaynak: yönetici sayfaları ve eylemleri requireAdmin; işaretleme requir
   // Geçmiş SQL'de süzülür: personelde yönetici listelerinin kaydı ve personele açılmadan önceki kayıt okunmaz
   const store = read("src/server/checklists/store.ts");
   assert.match(store, /export async function loadHistory\(db: Db, from: string, to: string, role: "admin" \| "staff", ctx: DayCtx\)/);
-  assert.match(store, /const visible = templates\.filter\(\(t\) => role === "admin" \|\| t\.staffAllowed\);/);
+  // KP-56 kural b: kilitsiz personelin göremediği şubenin (mağaza, yurt dışı) listesi de süzülür (gorunurSablon)
+  assert.match(store, /const visible = templates\.filter\(\(t\) => \(role === "admin" \|\| t\.staffAllowed\) && gorunurSablon\(t, ctx\)\);/);
   assert.match(store, /inArray\(r\.templateId, visible\.map\(\(t\) => t\.id\)\)/);
   // Personel: yalnız "Personel doldurabilir" listeler, yönetici sayfaları geri gönderir
   assert.match(read("src/server/checklists/store.ts"), /if \(me\.role !== "admin" && !tpl\.staffAllowed\) throw new ChecklistError\("Bu listeyi yalnız yönetici doldurur\.", 403\);/);

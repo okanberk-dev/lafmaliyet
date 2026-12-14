@@ -31,7 +31,8 @@ export async function tipKapisi(path: string, opts: { admin: boolean }): Promise
       </Card>
     );
   }
-  if (ekranParadaAcik(path, kapsamParaBirimi(view.scope, view.branches))) return null;
+  // Tip para biriminin sınıfına da girer (KP-56): Bugün yabancı para birimli mağazada parasız içerikle açık
+  if (ekranParadaAcik(path, kapsamParaBirimi(view.scope, view.branches), kapsamSubeTipi(view.scope, view.branches))) return null;
   return (
     <Card>
       <FeatureOff title={PARA_KAPALI_BASLIK} path={path} on={ekranAcikSubeler(path, view.branches)} locked={view.locked} admin={opts.admin} emptyText={paraKapaliNedeni(path)} />

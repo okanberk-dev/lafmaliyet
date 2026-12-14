@@ -1,6 +1,6 @@
 "use server";
 
-import { eq, sql, type AnyColumn, type SQL, type Table } from "drizzle-orm";
+import { and, eq, isNull, sql, type AnyColumn, type SQL, type Table } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
@@ -25,6 +25,7 @@ import {
   type BranchPosSource,
 } from "@/lib/branches";
 import { anaAdminEmail } from "@/lib/asil-yonetici";
+import { kurulumHesabiBaglanir, seciciSubeleri } from "@/lib/perakende/magaza-yetkileri";
 import { profilDegisiyor } from "@/lib/asilpos/profil";
 import {
   IS_TURLERI,
@@ -380,11 +381,26 @@ export interface KurulumSonucu {
 /**
  * Şube kurulumu: şubenin panel hesabı (yoksa açılır: personel, şubede kilitli, davetle), yeni AsilPOS kurulum bağlantısı
  * ve e-posta. Dönen bağlantı ekranda da gösterilir (e-posta gitmezse elle iletilir). Adres bir hesaptaysa o hesap yeniden
- * kullanılır; çağıran önce `assertBranchEmailFree`'den geçirir, yani bu hep şubesiz ya da bu şubedeki personel hesabıdır
+ * kullanılır; çağıran önce `assertBranchEmailFree`'den geçirir, yani bu hep şubesiz ya da bu şubedeki personel hesabıdır.
+ * Şubesiz hesap mağaza ya da yurt dışı şubesinin hesabı olacaksa şubeye bağlanır (KP-56 kural d,
+ * src/lib/perakende/magaza-yetkileri.ts › kurulumHesabiBaglanir): şubesiz kalsaydı mağaza ekranlarını açamaz, kafeyi görürdü.
+ * Kafe şubesinde şubesiz hesap bugünkü gibi şubesiz kalır
  */
 async function onboard(me: { id: number; name: string }, b: { id: string; name: string; email: string }): Promise<KurulumSonucu> {
   const db = getDb();
-  const [existing] = await db.select({ id: s.users.id }).from(s.users).where(eq(s.users.email, b.email)).limit(1);
+  const [existing] = await db.select({ id: s.users.id, name: s.users.name, role: s.users.role, branchId: s.users.branchId }).from(s.users).where(eq(s.users.email, b.email)).limit(1);
+  if (existing) {
+    const [tip] = await db.select({ country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, b.id)).limit(1);
+    if (tip && kurulumHesabiBaglanir(existing, tip)) {
+      // Yalnız hâlâ şubesizse (arada başka sekmede şubesi seçildiyse dokunulmaz)
+      const [bagli] = await db
+        .update(s.users)
+        .set({ branchId: b.id })
+        .where(and(eq(s.users.id, existing.id), isNull(s.users.branchId)))
+        .returning({ id: s.users.id });
+      if (bagli) await logActivity(me, "Kullanıcı güncellendi", `${existing.name} (personel) · şube ${b.name} (şube kurulumu: mağaza ve yurt dışı şubesinin hesabı şubesiz kalmaz)`, { branchId: b.id });
+    }
+  }
   let inviteRaw: string | null = null;
   if (!existing) {
     const [u] = await db
@@ -861,11 +877,12 @@ export async function deleteBranch(input: z.input<typeof deleteInput>) {
  */
 export async function chooseBranchScope(input: unknown) {
   return attempt(async () => {
-    await requireUser();
+    const me = await requireUser();
     const { scope } = scopeInput.parse(input);
-    const secim = parseBranchScope(scope, await listBranches());
-    // Şubesi seçilmiş personel başka şubeye geçemez (seçim zaten kişinin şubesinde kilitli, src/server/branch-scope.ts)
+    // Şubesi seçilmiş personel başka şubeye geçemez (seçim zaten kişinin şubesinde kilitli, src/server/branch-scope.ts).
+    // Kilitsiz personel mağaza ve yurt dışı şubesini seçemez: seçim "Tümü"ye düşer (KP-56 kural b, seciciSubeleri)
     const kilit = await staffBranchLock();
+    const secim = parseBranchScope(scope, seciciSubeleri(await listBranches(), me, kilit));
     if (kilit && secim !== kilit) throw new UserError("Şubeniz yönetici tarafından belirlendi; başka şubeye geçemezsiniz");
     (await cookies()).set(BRANCH_COOKIE, secim, {
       httpOnly: true,

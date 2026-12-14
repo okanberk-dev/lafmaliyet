@@ -4,7 +4,8 @@
 okutulur, fark kasada hesaplanır, müdür onaylar), **mal kabul** (gelen koli okutulur, tamamlanınca kasa stoğa ekler) ve **stok
 çıkışı** (hasarlı, kayıp, tedarikçiye iade ya da mağaza kullanımı). Bu adımda belgenin tabloları, kuralları ve panelin işlemleri
 yazıldı; kasanın imzalı uçları KP-46b'de eklendi (§9); telefonla okutma ekranı ve ucu KP-48a'da (§10); bitirme ve onay ekranı
-KP-48b'de (§11); mal kabul ekranı (KP-49) sonraki adım. Tuzla'nın ve
+KP-48b'de (§11); mal kabul ve stok çıkışı ekranları KP-49'da (§12); dosyadan açılış sayımı KP-48c'de (§13); kimin ne gördüğü
+ve yaptığı KP-56'da (§14). Tuzla'nın ve
 Marina'nın stok sayımı, hammadde stoğu, Zayi, menüsü ve raporları hiç değişmez. Planın bütünü kasa deposunda
 `docs/09-KENYA-PERAKENDE.md` (KP-46a satırı); panel ile kasa arasındaki sözleşme `docs/MAGAZA-STOK-SOZLESME.md` (KP-45; o
 belge bu notun üstündedir, ayrıldığı yerde o geçerlidir).
@@ -79,6 +80,9 @@ saydıktan sonra gelen değişikliği kaçırırdı. Genel bir veritabanı dizis
 dönüşte geri gidebildiği için seçilmedi. Şubenin işareti en büyük sürümdür.
 
 ## 3. Kim ne yapar
+
+Ekran ve eylem başına kesin tablo, şubesiz kişi, Bugün'ün mağaza kartı ve telefon alt menüsü: §14 (KP-56). Burada
+yeteneklerin özeti:
 
 | Yetenek | Kim | Ne |
 | --- | --- | --- |
@@ -194,9 +198,10 @@ denemesi `scripts/magaza-sayim-dosya-e2e.ts` (§13 › Testler).
 
 ## 8. Sıradakiler
 
-KP-56 (rol tablosu: `stok.say` ve `stok.onay` orada kesinleşir; farkın para değeri), KP-53 (mağaza belgelerinin bildirimi:
-"onay bekliyor"), KP-24 (şubenin stok özeti ekranı: `stokOzeti`), kasada KP-17 (iade). KP-49 (mal kabul ve stok çıkışı
-ekranları) geldi: §12. KP-48c (dosyadan açılış sayımı) geldi: §13.
+KP-53 (mağaza belgelerinin bildirimi: "onay bekliyor"; Bugün'ün mağaza kartı bugün yalnız ekranda söyler), KP-24 (şubenin
+stok özeti ekranı: `stokOzeti`; farkın ve stoğun para değeri, yalnız yöneticide), kasada KP-17 (iade). KP-49 (mal kabul ve
+stok çıkışı ekranları) geldi: §12. KP-48c (dosyadan açılış sayımı) geldi: §13. KP-56 (rol tablosu) geldi: §14; sahibin
+yanıtını bekleyen sorular orada (müdür ürün ve fiyat yönetsin mi, kasiyer stok adedini görsün mü).
 
 ## 9. Kasa uçları (KP-46b)
 
@@ -469,7 +474,7 @@ iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; b
 harf ve Türkçe I'lar ayırmaz: "İç Raf" = "iç raf" = "IÇ RAF"), bilinmeyen barkod, kasada yok,
 uygulanmayan (kasa uyguladıktan sonra). Arama ad, barkod ve SKU'da (en çok 80 karakter). Süzgeç, arama ve sayfa adreste
 (`?suzgec=&ara=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır. Telefonda (sm altı) kart, bilgisayarda tablo. Özet: fark olan
-ürün, eksik adet, fazla adet. Para yok (maliyet ve değer KP-56'da).
+ürün, eksik adet, fazla adet. Para yok (farkın para değeri KP-24'te, yalnız yöneticide: §14).
 
 **Onay** (`stok.onay`). Kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçilir; **varsayılan yok**, seçmeden Onayla
 kapalı (sunucu da reddeder). Sayılmayan yoksa soru çıkmaz (Değiştirme gönderilir). Pencere: "Onay geri alınmaz; kasa
@@ -734,3 +739,130 @@ düzeltmelerinden sonra (ağ ve disk adımı eklendi): 77 denetimin hepsi geçti
 
 Yeniden koşmak için: `createdb <boş yerel veritabanı>`, `DATABASE_URL=… npx tsx scripts/predeploy.ts`, `npx next build`, sonra
 `NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=… npx tsx scripts/magaza-sayim-dosya-e2e.ts` (port 3923).
+
+## 14. Kim ne görür, ne yapar (KP-56)
+
+**Sahibe kısa özet.** Mağazada yönetici her şeyi yapar; müdür kendi mağazasında sayımı onaylar, farkı görür, ürün ve fiyatı
+yönetir (alış maliyeti hariç); personel sayar, mal kabul eder, stok çıkışı açar, ürün bulur ama beklenen miktarı ve farkı
+görmez. Hesabında şube olmayan personel mağaza ekranlarının hiçbirini açamaz. Mağazanın Bugün ekranında kafe kartı yerine
+"Bugün mağazada" kartı var (yalnız sayılar ve bağlantılar). Telefonun alt menüsü mağazada Sayım'la başlar. Kafenin ekranları,
+menüsü, Bugün'ü ve Kullanıcılar & roller ekranı değişmedi.
+
+Tablo kodda tek kaynaktır (`src/lib/perakende/magaza-yetkileri.ts` › `MAGAZA_YETKI_TABLOSU`): her satır yalnız hangi yeteneğe
+(ve ekransa hangi yola) bağlı olduğunu söyler, hücreler yetenek eşlemesinden (`src/lib/roles.ts` › `can`, `canOpen`) türetilir.
+Eşleme değişince tablo da değişir: sahip "ürün ve fiyatı yalnız yönetici yönetsin" derse `katalog.yonet`'ten müdür çıkar, ürün
+ve fiyat satırları müdürde ✗ olur. Aşağıdaki iki tablo kodun ürettiğiyle birebir aynıdır (`yetkiTablosuMarkdown`,
+`altMenuTablosuMarkdown`; `tests/magaza-yetkileri.test.ts` denetler): kod değişince çıktısı buraya kopyalanır.
+
+### Tablo
+
+Satırın ilk harfi: E ekran (sayfa kapısı; yol proxy'nin `canOpen`'ı), A eylem (sunucu eylemi ve veri katmanı), K kayıt
+kuralı. Müdür ve personel yalnız kendi şubesinde; başka mağazanın belgesi ve kataloğu hiçbir yoldan açılmaz. Not sütunu sahibin
+kararını bekleyen ya da başka işe kalan satırları söyler.
+
+| Satır | Yönetici | Müdür (kendi şubesi) | Personel (kendi şubesi) | Şubesiz personel | Not |
+| --- | --- | --- | --- | --- | --- |
+| E Sayımlar, sayım aç, sayım ekranı | ✓ | ✓ | ✓ kör sayım | ✗ |  |
+| E Dosyadan açılış sayımı | ✓ | ✓ | ✗ | ✗ |  |
+| E Mal kabul: liste, aç, belge | ✓ | ✓ | ✓ | ✗ |  |
+| E Stok çıkışı: liste, aç, belge | ✓ | ✓ | ✓ tamamlayamaz | ✗ |  |
+| E Ürünler: liste, yeni ürün, ürün ve geçmişi | ✓ alış maliyetiyle | ✓ alış maliyetsiz | ✗ | ✗ | S13: müdür kendi mağazasının ürününü yönetsin mi (bugün evet) |
+| E Ürünleri içe aktar | ✓ | ✓ alış maliyeti sütunu yazılmaz | ✗ | ✗ | S13: müdür maliyetsiz içe aktarsın mı (bugün evet) |
+| E Ürün bul | ✓ | ✓ | ✓ | ✗ |  |
+| E Bugün: mağaza kartı (süren sayım, taslak mal kabul; onay bekleyen sayım ve stok çıkışı) | ✓ onay bekleyenlerle | ✓ onay bekleyenlerle | ✓ yalnız kendi işleri (kör) | ✗ kart yok |  |
+| A Sayım aç (tam, bölüm), okut, elle adet, sayımı bitir | ✓ | ✓ | ✓ | ✗ |  |
+| A Açılış sayımı aç | ✓ | ✓ | ✗ | ✗ |  |
+| A Beklenen miktar, fark listesi, kasanın bekleme nedeni | ✓ | ✓ | ✗ | ✗ |  |
+| A Sayımı onayla (sayılmayanlar kararı), saymaya devam, iptal, geri çek | ✓ | ✓ | ✗ | ✗ |  |
+| A Açılış sayımını dosyadan yükle, geri al | ✓ | ✓ | ✗ | ✗ |  |
+| A Mal kabul aç, okut, tamamla | ✓ | ✓ | ✓ | ✗ |  |
+| A Stok çıkışı aç, okut | ✓ | ✓ | ✓ | ✗ |  |
+| A Stok çıkışını tamamla | ✓ | ✓ | ✗ | ✗ |  |
+| A Ürün ekle, düzenle, arşivle; kategori ve vergi kodu | ✓ | ✓ kendi mağazasının | ✗ | ✗ | S13: plan varsayımı "bugün Asil'in yöneticisi"; kod müdüre açık |
+| A Satış ve liste fiyatı, indirim, toplu fiyat | ✓ | ✓ kendi mağazasının (kafede fiyat yalnız yöneticinin) | ✗ | ✗ | S13: müdür fiyat yazsın mı, yalnız önersin mi |
+| A Ürünleri dosyadan içe aktar, aktarmayı geri al | ✓ | ✓ alış maliyeti sütunu yazılmaz | ✗ | ✗ |  |
+| A Alış maliyetini görmek ve yazmak | ✓ | ✗ | ✗ | ✗ |  |
+| A Son bilinen stok adedi (Ürün bul, Ürünler) | ✓ | ✓ | ✓ açık sayımın kapsamındaki üründe gizli | ✗ | S16: kör sayımda kapsam dışındaki ürünün adedi personele açık (bugün açık) |
+| A Farkın ve stoğun para değeri | ✓ alış maliyetiyle; ekranı KP-24'te | ✗ | ✗ | ✗ | KP-24: bu işte gösterilmez |
+| A Kasiyerin satış ekranında stok adedi (S16) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) |  |
+| K Mağaza ya da yurt dışı şubenin hesabını şubesiz kaydetmek, şubesini boşaltmak | ✗ eylem reddeder | ✗ | ✗ | ✗ |  |
+
+### Telefon alt menüsü
+
+Telefonda (lg altı) alt menünün hücreleri; mağaza seçiliyken ilk hücre Sayım. Hücre sayısı rolün kafedeki hücre sayısıyla aynı,
+boş hücre yok (KP-49 kuralı). Yabancı para birimli mağazada para ekranları (Genel bakış, Kasa, Onaylar) kapalı, yerlerine
+parasız yedekler (Vardiya, Kontrol) gelir; Bugün orada da açık (aşağıda). Yöneticide asistan açıkken Asistan sekmesi eklenir,
+hücre sayısı aynı kalır (son yedek düşer). Kafede ve "Tümü"de alt menü bugünkü gibi.
+
+| Kişi | Türk lirası mağaza | Yabancı para birimli mağaza (KES) |
+| --- | --- | --- |
+| Yönetici | Sayım, Genel bakış, Bugün, Kasa, Tümü (asistanla: Sayım, Bugün, Asistan, Kasa, Tümü) | Sayım, Vardiya, Bugün, Kontrol, Tümü (asistanla: Sayım, Vardiya, Asistan, Bugün, Tümü) |
+| Müdür (kendi şubesi) | Sayım, Ürün bul, Mal kabul, Bugün, Onaylar | Sayım, Ürün bul, Mal kabul, Bugün, Kontrol |
+| Personel (kendi şubesi) | Sayım, Ürün bul, Mal kabul, Bugün, Kasa | Sayım, Ürün bul, Mal kabul, Bugün, Kontrol |
+| Şubesiz personel | mağaza hücresi yok (mağazayı seçemez) | mağaza hücresi yok (mağazayı seçemez) |
+
+### Bugün'ün mağaza kartı
+
+Perakende şubede Bugün'de "Bugün kafede" kartı ve Bar ekranı düğmesi yok; sağ sütunun başında **Bugün mağazada** kartı
+(şubenin dilinde) ve Sayım düğmesi: süren sayım (personelin işi), taslak mal kabul sayısı; yalnız `stok.onay` sahibine onay
+bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı sayısı. Tek belge varsa satır doğrudan belgeye, birden çoksa listeye
+götürür; iş yoksa "Süren sayım ya da taslak belge yok". Sonda bugünün vardiyası. Para, beklenen ve fark yok. Veri katmanının
+`magazaGunu`'su yalnız sayı ve kimlik okur (okutma, satır, ürün, fiyat yok); sayanın yanıtında yetkilinin alanları ve sorgusu
+yok. Şubesiz kişide, "Tümü"de, kafede ve stoğu kapalı mağazada kart yok ve mağaza tablosuna sorgu gitmez. Yabancı para birimli
+mağazada Bugün açılır ama para biçimleyen kart çizilmez (şubelerin günü, içgörüler, kritik stok, ödemeler; kayıt
+`src/lib/ekran-para.ts` › Bugün `perakende: "parasiz"`) ve iş listesinde yalnız parasız ekrana götüren satırlar kalır.
+Ayrıntı [BUGUN.md › Mağaza şubesinde](BUGUN.md#mağaza-şubesinde).
+
+### Şubesiz personel
+
+Mağaza ve yurt dışı şubesinin (`kimlikZorunlu`) personeli hep kendi şubesine kilitlidir; şubesiz personel mağazayı göremez:
+
+- **a.** Personel ve müdür hesabının şubesi mağaza ya da yurt dışı şubesinden boşaltılamaz ("Nairobi mağaza ya da yurt dışı
+  şubesi: hesabı şubesiz kalamaz…"); açık fiziksel şubelerin hepsi mağaza ya da yurt dışıysa yeni hesap şubesiz açılmaz.
+- **b.** Şubesiz personelin şube seçicisi mağaza ve yurt dışı şubesini göstermez, seçimi kabul etmez ("Tümü"ye döner).
+  "Tümü"de de görmez (kontrol listesinin şube satırı, şubenin kendi listesi, şube sorusunun düğmesi) ve o şubeye yazamaz,
+  kaydını açamaz (formun şubesi, kimlikle açılan kayıt; `gorunurSubeler`, src/server/branch-scope.ts).
+- **c.** Şubesi pasife alınan mağazanın personeli oturumsuz (girişte nedeni söylenir), bildirim almaz; "Tümü"ye düşüp kafenin
+  verisini görmez. Kafe şubesinin personeli bugünkü gibi.
+- **d.** Şube kurulumu şubesiz hesabı mağazanın hesabı olarak kullanırsa hesabı şubeye bağlar.
+- **e.** Mağaza ekranlarının kapısı şubesiz kişiye veri katmanına inmeden boş durum verir (şubenin dilinde); menü, komut
+  paleti ve alt menü ona mağaza öğesi göstermez.
+
+Ayrıntı [SUBE.md › Personel hesabının şubesi](SUBE.md#personel-hesabının-şubesi-16-kasım-2026).
+
+### Sahibin kararını bekleyenler
+
+Uygulama varsayımla ilerledi; yanıt yetenek eşlemesini ya da tek satırı değiştirir.
+
+1. **S13:** müdür kendi mağazasının ürününü, satış ve liste fiyatını yönetsin mi, yalnız önersin mi? *Varsayım:* bugünkü gibi
+   yönetir (kafede fiyat yalnız yöneticinin; mağazada fark bilinçli). Müdür maliyetsiz içe aktarır.
+2. **S16:** kör sayım sürerken kapsam dışındaki ürünün son bilinen adedi personele açık kalsın mı? *Varsayım:* evet. Kasiyerin
+   satış ekranında stok adedi kasanın işi (AsilPOS rolleri).
+3. **Pasif şube:** şubesi pasife alınan mağazanın personeli oturumsuz kalsın mı (müdürün emsali)? *Varsayım:* evet.
+4. **Yeni hesap:** "böyle şubeye bağlı yeni hesap şubesiz açılamaz" kuralı, açık şubelerin hepsi mağaza ya da yurt dışıyken
+   şubesiz yeni hesabı reddeder; kafe şubesi açıkken şubesiz personel bugünkü gibi açılır. *Varsayım:* bu okuma doğru.
+5. **Farkın ve stoğun para değeri:** yalnız yönetici, alış maliyetiyle; ekranı KP-24'te. Bu işte gösterilmez.
+
+### Testler
+
+`tests/magaza-yetkileri.test.ts` (veritabanısız: tablonun her hücresi `can`/`canOpen`'la, sayfa kapılarının argümanı, sunucu
+eylemlerinin `requireCan`'ı, veri katmanının kapısı, menü, palet ve alt menü (Türk lirası, KES, şubesiz), şubesiz kuralının
+saf parçaları, belgedeki iki tablonun kodla aynılığı); `tests/magaza-gunu.test.ts` (Bugün'ün mağaza kartı: satırlar, iki dil,
+çizim, para izi yok, Bugün'ün kart kuralı, iş süzgeci, kapının sırası); `tests/ekran-para.test.ts` (Bugün'ün mağaza sınıfı,
+kapıların tipi vermesi, kartların para taraması); `tests/magaza-yetkileri-db.test.ts` (`MAGAZA_YETKI_TEST_DATABASE_URL`:
+yönetici, Nairobi müdürü, Nairobi personeli, şubesiz personel ve başka mağazanın müdürü; her eylem satırı veri katmanında,
+sayfa kapıları oturumla, Bugün'ün mağaza kartı (veri katmanı ve yükleyici; şubesizde, kafede, "Tümü"de ve stoğu kapalı
+mağazada sorgu yok), kayıt kuralları, şube kurulumu, şube seçimi, şubesiz personelin "Tümü"de kontrol listeleri ve mağazaya
+yazımı (kasa raporu, sayım, liste, kimlikle açılan kayıt), pasif şube).
+
+Tarayıcı denemesi `scripts/magaza-yetkileri-e2e.ts` (derlenmiş panel kendi portunda ve veritabanında; Chromium): yabancı para
+birimli (KES, İngilizce) ve Türk lirası mağaza, personel, müdür ve yönetici; Bugün'ün mağaza kartı satırları ve bağlantılarıyla
+(sayım satırı sayımı açar), "Bugün kafede" ve Bar ekranı yok, KES'te tutar yok ve sayfadaki her bağlantı KES'te açık ekrana,
+"Ayın işleri Genel bakış'ta" yalnız Türk lirasıyla; alt menü tablonun satırı (yöneticide asistanlı); şubesiz personel (çerezle
+mağaza seçmiş olsa da) Bugün'de kart, alt menüde ve menüde mağaza öğesi görmez, Sayım, Mal kabul ve Ürün bul boş durum verir,
+Kontrol listelerinde mağazanın satırı ve listesi yok, şube sorusunda yalnız kafe şubeleri;
+Tuzla bugünkü gibi ("Bugün kafede" vardiya satırı ve Bar ekranıyla, kafenin alt menüsü); 320, 768 ve 1280 px'te taşma yok, kartın
+ve alt menünün dokunmatik hedefleri en az 44 px. İlk koşu (13 Ara): 68 denetimin hepsi geçti (ekran görüntüsüz ve `E2E_EKRAN`
+ile ayrı ayrı). Yeniden koşmak için: `createdb <boş yerel veritabanı>`, `DATABASE_URL=… npx tsx scripts/predeploy.ts`,
+`npx next build`, sonra `NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=… npx tsx scripts/magaza-yetkileri-e2e.ts`
+(port 3925).

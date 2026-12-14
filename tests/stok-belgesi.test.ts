@@ -394,6 +394,13 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Ürün ekranlarının ölçümü: stok özeti kendi geçici veritabanına kasanın yazımıyla
     "scripts/perakende-urun-olcum.ts",
     "scripts/magaza-urun-e2e.ts",
+    // Mağazanın Bugün kartı (KP-56): süren sayım ve taslak belgelerin yalnız sayısı ve kimliği (veri katmanının magazaGunu'su);
+    // kapı kafe şubesinde, "Tümü"de ve şubesiz kişide belgeye inmez (tests/magaza-yetkileri-db.test.ts). Bugün'ün kendisi
+    // (sayfa ve kafe kartları) okumaz: aşağıda kafenin okuyucuları arasında
+    "src/app/panel/bugun/today-magaza.tsx",
+    // Mağaza yetkilerinin tarayıcı denemesi (KP-56; npm test'te değil, elle koşulur): kendi deneme şubelerinin belgelerini
+    // kendi yerel veritabanında veri katmanıyla açar ve siler (yalnız localhost)
+    "scripts/magaza-yetkileri-e2e.ts",
   ]);
   const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
@@ -413,6 +420,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/server/asilpos/menu.ts",
     "src/server/muhasebe/paket.ts",
     "src/components/panel/nav.ts",
+    "src/app/panel/bugun/page.tsx",
+    "src/app/panel/bugun/logic.ts",
+    "src/app/panel/bugun/today-cafe.tsx",
   ];
   for (const f of KAFE_OKUYUCULARI) assert.equal(dokunur(f), false, f);
   for (const dir of ["src/server/mcp", "src/lib/mcp", "src/server/assistant-reads", "src/server/assistant-ops", "src/lib/assistant", "src/server/data", "src/server/menu", "src/server/prices", "src/server/waste", "src/lib/stok-defteri", "src/app/panel/sayim"]) {

@@ -28,6 +28,7 @@ import {
 } from "@/lib/branches";
 
 import { type BranchViewPrefs, effectiveView, parseBranchView, sharedRecordsShown, type ViewArea, type ViewMode, viewScope } from "@/lib/branch-view";
+import { gorunmeyenSubeler, gorunmeyenSubeninKaydiMetni, gorunmeyenSubeyeYazilmazMetni, seciciSubeleri } from "@/lib/perakende/magaza-yetkileri";
 import { BRANCH_ROLES } from "@/lib/roles";
 
 import { getCurrentUser, type CurrentUser } from "./auth/dal";
@@ -118,17 +119,62 @@ export async function staffBranchLock(): Promise<string | null> {
 }
 
 /**
+ * Seçimin (çerez, `?sube=`, seçici) seçebildiği şubeler (KP-56 kural b; src/lib/perakende/magaza-yetkileri.ts ›
+ * seciciSubeleri): şubesine kilitli olmayan personel mağaza ve yurt dışı şubesini seçemez; çerezde öyle bir şube kalmışsa
+ * seçim "Tümü"ye düşer (tanınmayan şube gibi). Yönetici, müdür ve kilitli personelde kütüğün kendisi
+ */
+async function secilebilirSubeler(branches: readonly BranchRow[], locked: string | null): Promise<readonly BranchRow[]> {
+  return seciciSubeleri(branches, await requestUser(), locked);
+}
+
+/** Kişinin şube kütüğü (`gorunurSubeler`) */
+export interface GorunurSubeler {
+  /** Kütüğün tamamı (`listBranches`) */
+  kutuk: readonly BranchRow[];
+  /** Kişinin görebildiği ve yazabildiği şubeler: kilitsiz personelde mağaza ve yurt dışı şubesi çıkmış kütük */
+  subeler: readonly BranchRow[];
+  /** Kişinin göremediği şubelerin kimlikleri (yönetici, müdür ve kilitli personelde boş) */
+  gizli: readonly string[];
+  /** Şubesine kilitli personelin ve müdürün şubesi (`staffBranchLock`); yoksa null */
+  kilit: string | null;
+}
+
+/**
+ * Kişinin görebildiği şubeler (KP-56 kural b; seciciSubeleri, gorunmeyenSubeler): şubesine kilitli olmayan personel (şubesiz
+ * ya da kafe şubesi pasif) mağaza ve yurt dışı şubesini seçicide de "Tümü"de de görmez, o şubelere yazamaz, kayıtlarını
+ * açamaz. "Tümü"nün şube satırları ve şube soruları (kontrol listeleri), formun şubesi (`formBranch`) ve kimlikle açılan kayıt
+ * (`staffBranchRefusal`) bununla kurulur. Yönetici, müdür ve kilitli personelde kütüğün kendisi
+ */
+export async function gorunurSubeler(): Promise<GorunurSubeler> {
+  const kutuk = await listBranches();
+  const kilit = await lockedBranch(kutuk);
+  const kisi = await requestUser();
+  return { kutuk, subeler: seciciSubeleri(kutuk, kisi, kilit), gizli: gorunmeyenSubeler(kutuk, kisi, kilit), kilit };
+}
+
+/**
+ * Kural b'nin yazım ve kayıt kapısı: kimlik kişinin göremediği şubeninse kullanıcının göreceği metin (`tur` "yazim": formun
+ * şubesi; "kayit": kimliğiyle açılan kaydın şubesi), değilse null
+ */
+export function gorunmeyenSubeRet(g: Pick<GorunurSubeler, "kutuk" | "gizli">, branchId: string | null | undefined, tur: "yazim" | "kayit"): string | null {
+  if (!branchId || !g.gizli.includes(branchId)) return null;
+  const ad = g.kutuk.find((b) => b.id === branchId)?.name ?? branchId;
+  return tur === "yazim" ? gorunmeyenSubeyeYazilmazMetni(ad) : gorunmeyenSubeninKaydiMetni(ad);
+}
+
+/**
  * Kimliğiyle açılan kayıt şubesine kilitli personelin şubesinde mi (docs/SUBE.md › Personel hesabının şubesi; 21 Kasım
  * denetimi #14). Kilit yalnız seçimi ve yeni kaydın şubesini belirliyordu; kasadan çıkan satırı, zayi kaydı, kasa
  * raporu ve fotoğraf kimliğiyle açılınca kimse satırın şubesini kişinin şubesiyle karşılaştırmıyordu. Kaydı kimliğiyle
  * açan her personel yolu buna sorar: başka şubenin kaydında metin (eylem UserError atar, fotoğraf kuralı görmez der),
- * yoksa null. Yönetici, şubesiz personel ve şubesi pasif personel serbest (`otherBranchError`).
+ * yoksa null. Yönetici serbest; şubesiz personel ve şubesi pasif personel kafe şubelerinde serbest, mağaza ve yurt dışı
+ * şubesinin kaydını açamaz (KP-56 kural b, `gorunurSubeler`; `otherBranchError`).
  */
 export async function staffBranchRefusal(_me: { role: string }, branchId: string | null | undefined): Promise<string | null> {
   // Kilit eyleme gelen role değil OTURUMA bakar: müdür çekirdeğe "admin" düzeyinde girer (src/lib/roles.ts › opsLevel),
   // şubesi yine kilitlidir. Yöneticinin ve şubesiz personelin kilidi yok (null)
-  const branches = await listBranches();
-  return otherBranchError(branchId, branches, await lockedBranch(branches));
+  const g = await gorunurSubeler();
+  return otherBranchError(branchId, g.kutuk, g.kilit) ?? gorunmeyenSubeRet(g, branchId, "kayit");
 }
 
 /**
@@ -140,7 +186,7 @@ export async function branchScope(raw?: unknown, db?: DB): Promise<BranchScopeSt
   const locked = await lockedBranch(branches);
   const fromUrl = typeof raw === "string" && raw ? raw : null;
   const chosen = locked ?? fromUrl ?? (await cookies()).get(BRANCH_COOKIE)?.value ?? null;
-  const scope = parseBranchScope(chosen, branches);
+  const scope = parseBranchScope(chosen, await secilebilirSubeler(branches, locked));
   return {
     scope,
     branches,
@@ -177,7 +223,7 @@ const istekSecimiOkumasi = cache(async (): Promise<BranchScope> => {
   const jar = await cookies();
   const branches = await currentBranches();
   const locked = await lockedBranch(branches);
-  return parseBranchScope(locked ?? jar.get(BRANCH_COOKIE)?.value ?? null, branches);
+  return parseBranchScope(locked ?? jar.get(BRANCH_COOKIE)?.value ?? null, await secilebilirSubeler(branches, locked));
 });
 
 /** Seçimin kendisi ve gerçekten okunup okunmadığı (`currentBranchScopeDurumu`) */
@@ -398,7 +444,8 @@ export async function currentTillBranch(): Promise<string> {
  * ortaktır, başka sekmede seçici değişince eski sekmenin Tuzla formu Marina'ya yazıyordu (21 Kasım denetimi #12; 24 Kasım
  * şube kapsamı taraması). Kural saf dosyada (`pickFormBranch`, src/lib/branches.ts):
  * - kimlik türüne uymalı (kasa, sayım, zayi ve satışta etkin fiziksel şube; giderde etkin şube ya da "isletme"), şubesine
- *   kilitli personelde kendi şubesi; değilse UserError;
+ *   kilitli personelde kendi şubesi, kilitsiz personelde görebildiği şube (mağaza ve yurt dışı şubesi değil: KP-56 kural b,
+ *   `gorunurSubeler`); değilse UserError;
  * - kimliği göndermeyen eski sekme bugünkü gibi seçime göre yazar; online kanal seçiliyken satış reddedilir;
  * - `requireExplicit`: "Tümü"de birden çok kasa açıkken kimlik gelmediyse UserError ("Şubeyi seçin"), Tuzla'ya düşülmez.
  * Eylem yazımı `withBranchScope(şube, …)` içinde çalıştırır: kapı, kilit ve okumalar da aynı şubeye bakar. Giderde null
@@ -407,7 +454,10 @@ export async function currentTillBranch(): Promise<string> {
 export async function formBranch(raw: string | null | undefined, kind: "expense", opts?: { requireExplicit?: boolean }): Promise<string | null>;
 export async function formBranch(raw: string | null | undefined, kind: Exclude<FormBranchKind, "expense">, opts?: { requireExplicit?: boolean }): Promise<string>;
 export async function formBranch(raw: string | null | undefined, kind: FormBranchKind, opts?: { requireExplicit?: boolean }): Promise<string | null> {
-  const [scope, known, lock] = await Promise.all([currentBranchScope(), listBranches(), staffBranchLock()]);
+  const [scope, g] = await Promise.all([currentBranchScope(), gorunurSubeler()]);
+  const gizli = gorunmeyenSubeRet(g, raw, "yazim");
+  if (gizli) throw new UserError(gizli);
+  const { subeler: known, kilit: lock } = g;
   const picked = pickFormBranch({ raw, kind, scope, known, lock, requireExplicit: opts?.requireExplicit });
   if ("error" in picked) throw new UserError(picked.error);
   // Şube göndermeyen yazım (eski sekme) "Tümü"de birden çok kasa açıkken varsayılan şubeye iner: bugün izin verilir

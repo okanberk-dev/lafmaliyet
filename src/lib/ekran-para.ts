@@ -25,7 +25,7 @@
  * Saf: veritabanına ve Next'e bağlı değil.
  */
 
-import { ANA_PARA_BIRIMI } from "./sube-tipi";
+import { ANA_PARA_BIRIMI, isTuruOf, type SubeTipi } from "./sube-tipi";
 
 export type EkranParaSinifi = "parasiz" | "para" | "hazir";
 
@@ -39,6 +39,12 @@ export interface EkranParaKaydi {
    * kalır. "hazir"a geçmesi yetmez: açılması ayrı karar ister (işletme geneli kaydın yabancı şubedeki karşılığı)
    */
   isletmeGeneli?: true;
+  /**
+   * Mağaza şubesindeki (perakende) sınıfı, kafeninkinden başkaysa (KP-56): Bugün mağazada parasız içerikle çizilir (para
+   * biçimleyen kartı yok; src/app/panel/bugun/page.tsx › bugunKartlari), yabancı para birimli mağazada da açık. Yalnız
+   * şubenin tipi verilince (`ekranParadaAcik`'in üçüncü bağımsız değişkeni) geçerli; tip bilinmiyorsa `sinif`
+   */
+  perakende?: EkranParaSinifi;
 }
 
 /**
@@ -49,7 +55,10 @@ export interface EkranParaKaydi {
 export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   // Genel
   "/panel": { ad: "Genel bakış", sinif: "para" },
-  "/panel/bugun": { ad: "Bugün", sinif: "para" },
+  // Mağazada (perakende şube) parasız (KP-56; docs/BUGUN.md › Mağaza şubesinde): yabancı para birimli mağazada para
+  // biçimleyen kart (şubelerin günü, içgörüler, ödemeler) ve para ekranına götüren iş satırı çizilmez; mağaza kartı yalnız
+  // sayı ve bağlantı
+  "/panel/bugun": { ad: "Bugün", sinif: "para", perakende: "parasiz" },
   "/panel/onaylar": { ad: "Onaylar", sinif: "para" },
   "/panel/kasa": { ad: "Kasa raporu", sinif: "para" },
   "/panel/kasa/teslim": { ad: "Teslim defteri", sinif: "para" },
@@ -171,15 +180,25 @@ export function anaParaBiriminde(para: string | null | undefined): boolean {
 }
 
 /**
+ * Kaydın şubenin tipindeki sınıfı: mağaza şubesinde (perakende) `perakende` sınıfı varsa o (KP-56: Bugün), yoksa ve tip
+ * bilinmiyorsa `sinif`
+ */
+export function ekranParaSinifi(k: EkranParaKaydi, tip?: SubeTipi | null): EkranParaSinifi {
+  return k.perakende && tip && isTuruOf(tip.businessType) === "perakende" ? k.perakende : k.sinif;
+}
+
+/**
  * Ekran şubenin para biriminde açık mı. `para` seçili tek şubenin para birimi (src/lib/branch-features.ts
  * kapsamParaBirimi); "Tümü"de, online kanalda ve ana para birimli şubede (Tuzla, Marina) null ya da TRY: her ekran açık.
- * Yabancı para birimli şubede yalnız "parasiz" ve işletme geneli olmayan "hazir" ekran açık; kayıtta olmayan adres kapalı
+ * Yabancı para birimli şubede yalnız "parasiz" ve işletme geneli olmayan "hazir" ekran açık; kayıtta olmayan adres kapalı.
+ * `tip` verilirse (seçili şubenin tipi) mağaza şubesinin sınıfı geçerli (`ekranParaSinifi`; KP-56: Bugün yabancı para
+ * birimli mağazada açık, kafede kapalı); verilmezse kafenin sınıfı (sıkı olan)
  */
-export function ekranParadaAcik(href: string, para: string | null | undefined): boolean {
+export function ekranParadaAcik(href: string, para: string | null | undefined, tip?: SubeTipi | null): boolean {
   if (anaParaBiriminde(para)) return true;
   const k = ekranParaKaydi(href);
   if (!k || k.isletmeGeneli) return false;
-  return k.sinif !== "para";
+  return ekranParaSinifi(k, tip) !== "para";
 }
 
 /** Para birimince kapalı ekranın başlığı (sayfa; FeatureOff) */

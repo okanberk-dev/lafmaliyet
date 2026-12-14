@@ -12,8 +12,7 @@ import { ANSWER_GRACE_MIN, branchLockAllows, checklistDay, checklistHref, clockI
 import { addDays, longDateTR } from "@/lib/reminders";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
-import { staffBranchLock } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { gorunurSubeler } from "@/server/branch-scope";
 import { checklistRunBranch, loadRunView } from "@/server/data/checklists";
 import { photoStorage } from "@/server/storage/photos";
 
@@ -28,7 +27,8 @@ export const metadata: Metadata = { title: "Kontrol listesi" };
  * yalnız kendi şubesinin ve bütün şubelerin listesini (adresle başka şubenin listesi açılmaz). Gece 05:00–05:30
  * arasında dünün yarım kalan kaydı açılır: başlamış liste o yarım saatte bitirilebilir. Bütün şubelerin listesi şubenin
  * kendi kaydıdır (şube ayrımı): seçili fiziksel şube, kilitli personelin şubesi ya da Bugün'ün şube satırının `?sube=`'si;
- * "Tümü"de birden çok şube açıkken önce "Hangi şubenin listesi?" sorulur.
+ * "Tümü"de birden çok şube açıkken önce "Hangi şubenin listesi?" sorulur. Kilitsiz personel (şubesiz ya da kafe şubesi
+ * pasif) mağaza ve yurt dışı şubesinin listesini açmaz, şube sorusunda o şubelerin düğmesi yok (KP-56 kural b).
  */
 export default function ChecklistRunPage({ params, searchParams }: PageProps<"/panel/kontrol/[id]">) {
   return (
@@ -59,15 +59,18 @@ async function RunContent({ params, searchParams }: { params: PageProps<"/panel/
   const sube = (await searchParams)[BRANCH_PARAM];
   const now = new Date();
   const today = checklistDay(now);
-  // Bütün şubelerin listesinde kaydın şubesi (şubeli listede yok sayılır; kayıt listenin şubesinde)
-  const [runBranch, lock, branches] = await Promise.all([checklistRunBranch(typeof sube === "string" ? sube : null), admin ? null : staffBranchLock(), listBranches()]);
+  // Bütün şubelerin listesinde kaydın şubesi (şubeli listede yok sayılır; kayıt listenin şubesinde) ve kişinin görebildiği
+  // şubeler (kilidi; kilitsiz personelde mağaza ve yurt dışı şubesi çıkmış kütük)
+  const [runBranch, gorunur] = await Promise.all([checklistRunBranch(typeof sube === "string" ? sube : null), gorunurSubeler()]);
+  const lock = admin ? null : gorunur.kilit;
   const first = await loadRunView(tid, today, now, runBranch);
   let view = first;
   if (!view) notFound();
   if (!admin && !view.template.staffAllowed) redirect("/panel/kontrol");
-  // Şubesine kilitli personel başka şubenin listesini açmaz (docs/KONTROL-LISTELERI.md › Şubeler; yazım da reddeder)
-  if (!admin && !branchLockAllows(view.template.branchId, lock)) redirect("/panel/kontrol");
-  const physical = tillBranches(branches);
+  // Şubesine kilitli personel başka şubenin, kilitsiz personel mağaza ve yurt dışı şubesinin listesini açmaz
+  // (docs/KONTROL-LISTELERI.md › Şubeler; yazım da reddeder)
+  if (!admin && !branchLockAllows(view.template.branchId, lock, gorunur.gizli)) redirect("/panel/kontrol");
+  const physical = tillBranches(gorunur.subeler);
   const shared = view.template.branchId === null;
   // "Tümü"de birden çok fiziksel şube açıkken bütün şubelerin listesi: önce şube (kayıt şube başına; sessizce Tuzla'ya inmez)
   if (view.branchId === null) {

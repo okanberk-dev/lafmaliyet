@@ -47,6 +47,7 @@ import {
   type SayilmayanlarKarari,
 } from "@/lib/perakende/stok-belgesi";
 import { ayniBelgeNolar, tamamlamaEngelleri, tamamlamaEngeliMetni, tamamlamaOzeti, type TamamlamaEngeli, type TamamlamaSatiri } from "@/lib/perakende/mal-kabul";
+import type { MagazaGunu } from "@/lib/perakende/magaza-gunu";
 import { BELGE_DEGISTI, farkOzeti, ikiKezSayilmisOlabilir, onayaGirer, surumTutar, type FarkOzeti, type FarkSuzgeci, type SayimCihazi } from "@/lib/perakende/sayim-onay";
 import type { SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
 import { KOR_SAYIM_DURUMLARI, type AcikSayimKapsami } from "@/lib/perakende/urun-ekrani";
@@ -1860,6 +1861,43 @@ export async function acikSayim(kisi: StokKisisi, subeId: string, db: DB = getDb
     .orderBy(desc(t.id))
     .limit(1);
   return r?.id ?? null;
+}
+
+/**
+ * Bugün'ün mağaza kartı (KP-56; src/lib/perakende/magaza-gunu.ts): şubenin süren sayımı ve taslak mal kabulleri (sayanın
+ * işi), yetkiliye (`stok.onay`) onay bekleyen sayımı ve tamamlanmayı bekleyen stok çıkışları. Yalnız kimlik ve sayı: beklenen,
+ * fark, adet, kişi adı ve para yok. Sayanın yanıtında yetkilinin alanları null (sorgusu da yok). Kapı belge listesininki:
+ * şubesiz kişi, "Tümü", kafe, stoğu kapalı mağaza ve başka şube reddedilir
+ */
+export async function magazaGunu(kisi: StokKisisi, subeId: string, db: DB = getDb()): Promise<MagazaGunu> {
+  kisiKapisi(kisi, "stok.say");
+  const sube = await subeKapisi(db, kisi, subeId, false);
+  const yetkili = beklenenGorur(kisi.role);
+  const t = s.magazaStokBelgeleri;
+  const [[sayim], fisler] = await Promise.all([
+    db
+      .select({ id: t.id, durum: t.durum, kapsam: t.kapsam, acilis: t.acilis })
+      .from(t)
+      .where(and(eq(t.branchId, sube.id), eq(t.tur, "sayim"), inArray(t.durum, yetkili ? ["sayiliyor", "incelemede"] : ["sayiliyor"])))
+      .orderBy(desc(t.id))
+      .limit(1),
+    db
+      .select({ tur: t.tur, n: sql<number>`count(*)::int`, son: sql<number>`max(${t.id})::int` })
+      .from(t)
+      .where(and(eq(t.branchId, sube.id), eq(t.durum, "taslak"), inArray(t.tur, yetkili ? ["mal_kabul", "cikis"] : ["mal_kabul"])))
+      .groupBy(t.tur),
+  ]);
+  const fis = (tur: "mal_kabul" | "cikis") => {
+    const r = fisler.find((x) => x.tur === tur);
+    const sayi = Number(r?.n ?? 0);
+    return { sayi, id: sayi === 1 ? Number(r!.son) : null };
+  };
+  return {
+    sayim: sayim?.durum === "sayiliyor" ? { id: sayim.id, bolum: sayim.kapsam === "bolum", acilis: sayim.acilis } : null,
+    malKabul: fis("mal_kabul"),
+    onay: yetkili && sayim?.durum === "incelemede" ? { id: sayim.id } : null,
+    cikis: yetkili ? fis("cikis") : null,
+  };
 }
 
 /**

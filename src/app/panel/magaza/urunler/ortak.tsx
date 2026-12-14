@@ -11,17 +11,18 @@ import { ulkeOf, type SubeDili } from "@/lib/sube-tipi";
 import type { CurrentUser } from "@/server/auth/dal";
 import type { KatalogKisisi } from "@/server/perakende/katalog";
 
-import { magazaKapisi } from "../sayim/kapi";
+import { magazaKapisi, type MagazaKapaliNeden } from "../sayim/kapi";
 
 /**
  * Ürünler ve Ürün bul sayfalarının ortak kapısı (KP-23): mağaza ekranlarının kapısı (magazaKapisi: tek perakende şubesi, stok
- * açık; kafede, "Tümü"de ve stoğu kapalı mağazada mağaza tablolarına hiç gidilmez, tek cümlelik boş durum). Ürünler
+ * açık; kafede, "Tümü"de, stoğu kapalı mağazada ve şubesiz kişide (KP-56) mağaza tablolarına hiç gidilmez, tek cümlelik boş
+ * durum). Ürünler
  * `katalog.yonet` ister (personel kendi ana ekranına yönlenir), Ürün bul `stok.say` (yönetici, müdür, personel). Ekran
  * şubenin dilinde, fiyat şubenin para biriminde ve kesrinde, an şubenin saat diliminde
  */
 export type UrunKapisi =
   | { acik: true; me: CurrentUser; kisi: KatalogKisisi; sube: BranchRow; b: Bicim; kesir: number; okuyucu: boolean; vergi: VergiSecenekleri | null }
-  | { acik: false; me: CurrentUser; dil: SubeDili; neden: "tumu" | "kafe" | "stok_kapali" };
+  | { acik: false; me: CurrentUser; dil: SubeDili; neden: MagazaKapaliNeden };
 
 export interface VergiSecenekleri {
   kodlar: string[];
@@ -55,8 +56,8 @@ export async function urunKapisi(yetenek: "katalog.yonet" | "stok.say"): Promise
 }
 
 /** Kapalı kapının tek cümlesi (şubenin dilinde) */
-export function UrunKapali({ dil, neden, bul }: { dil: SubeDili; neden: "tumu" | "kafe" | "stok_kapali"; bul?: boolean }) {
+export function UrunKapali({ dil, neden, bul }: { dil: SubeDili; neden: MagazaKapaliNeden; bul?: boolean }) {
   const m = urunMetinleri(dil);
-  const metin = neden === "tumu" ? m.tumuSecili : neden === "kafe" ? m.kafeSubesi : m.stokKapali;
+  const metin = neden === "tumu" ? m.tumuSecili : neden === "kafe" ? m.kafeSubesi : neden === "subesiz" ? m.subesiz : m.stokKapali;
   return <EmptyState icon={bul ? <ScanSearch size={22} aria-hidden="true" /> : <Tags size={22} aria-hidden="true" />} title={bul ? m.urunBul : m.baslik} description={metin} />;
 }
