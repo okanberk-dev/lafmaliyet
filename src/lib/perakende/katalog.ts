@@ -12,6 +12,8 @@ import { z } from "zod";
 
 import { ulkeOf } from "@/lib/sube-tipi";
 
+import { gecerliKdvKodu, kdvKodlariMetni, kdvKoduGecerli, magazaVergisi } from "./vergi";
+
 // ---------------------------------------------------------------- Sınırlar (kasayla aynı)
 
 /** Barkod, stok kodu (SKU) ve grup kodunun en uzun hali (kasada `URUN_KODU_EN_COK`) */
@@ -295,30 +297,47 @@ export interface UrunKuralGirdisi {
   vergiKodu: string | null;
 }
 
+/** Ürün kurallarının şubeden okuduğu: ülke, para birimi ve mağazanın seçtiği varsayılan KDV kodu (şube ayarı `magaza.kdv`) */
+export interface UrunKuralSubesi {
+  country: string | null;
+  currency?: string | null;
+  /** Mağazanın varsayılan KDV kodu; seçilmemişse null ya da yok (yalnız hata metninde: "boşsa şubenin varsayılanı …") */
+  vergiVarsayilani?: string | null;
+}
+
 /**
  * Ürünün alanlar arası ve şubeye bağlı kurallarının ilk hatası ya da null: liste fiyatı satış fiyatından küçük olamaz
  * (eşitse ya da boşsa indirim yok); ondalıksız para biriminde (KES) fiyatlar tam ana birim; vergi kodu şubenin ülkesinin
- * kodlarından biri (kodlu vergi kullanmayan ülkede, bugün Türkiye, vergi kodu yazılmaz: kafenin KDV oranları geçerli)
+ * KDV tablosundan biri (src/lib/perakende/vergi.ts: Türkiye'de oranın kendisi "20", "10", "1", "0"; Kenya'da B, C, A)
  */
-export function urunKuraliHatasi(u: UrunKuralGirdisi, sube: { country: string | null; currency?: string | null }): string | null {
+export function urunKuraliHatasi(u: UrunKuralGirdisi, sube: UrunKuralSubesi): string | null {
   const ulke = ulkeOf(sube.country);
   if (u.listeFiyati != null && u.listeFiyati < u.fiyat) return "Liste fiyatı satış fiyatından küçük olamaz";
   if (ulke.kesir === 0) {
     if (u.fiyat % ALT_BIRIM !== 0) return `Fiyat tam ${ulke.paraBirimi} olmalı (bu para biriminde kuruş yok)`;
     if (u.listeFiyati != null && u.listeFiyati % ALT_BIRIM !== 0) return `Liste fiyatı tam ${ulke.paraBirimi} olmalı (bu para biriminde kuruş yok)`;
   }
-  if (u.vergiKodu != null) {
-    if (!ulke.vergi) return `${ulke.ad.tr} şubesinde vergi kodu kullanılmıyor: boş bırakın`;
-    if (!ulke.vergi.kodlar.some((k) => k.kod === u.vergiKodu)) {
-      return `Vergi kodu ${ulke.vergi.kodlar.map((k) => k.kod).join(", ")} kodlarından biri olmalı (boşsa şubenin varsayılanı ${ulke.vergi.varsayilan})`;
-    }
-  }
+  if (u.vergiKodu != null && !kdvKoduGecerli(u.vergiKodu, sube.country)) return vergiKoduHatasi(sube);
   return null;
 }
 
-/** Ürünün geçerli vergi kodu: kendi kodu, boşsa şubenin ülkesinin varsayılanı (kodlu vergi yoksa null) */
-export function gecerliVergiKodu(kod: string | null, ulke: string | null): string | null {
-  return kod ?? ulkeOf(ulke).vergi?.varsayilan ?? null;
+/**
+ * Tabloda olmayan vergi kodunun hatası. Kodlu vergili ülkede (Kenya) kodlar ve boş bırakılınca geçen kod ("Vergi kodu B,
+ * C, A kodlarından biri olmalı (boşsa şubenin varsayılanı B)"); Türkiye'de oranlar ("KDV oranı %20, %10, %1 ya da %0
+ * olmalı")
+ */
+export function vergiKoduHatasi(sube: UrunKuralSubesi): string {
+  const v = magazaVergisi(sube.country);
+  if (!v.kodGider) return `KDV oranı ${kdvKodlariMetni(sube.country)} olmalı`;
+  return `Vergi kodu ${v.oranlar.map((o) => o.kod).join(", ")} kodlarından biri olmalı (boşsa şubenin varsayılanı ${gecerliKdvKodu(null, sube.country, sube.vergiVarsayilani)})`;
+}
+
+/**
+ * Ürünün geçerli vergi kodu: kendi kodu; boşsa mağazanın geçerli varsayılanı (`subeVarsayilani`); o da yoksa ülkenin
+ * varsayılanı (Kenya B; Türkiye'de yok: null). Kural src/lib/perakende/vergi.ts › gecerliKdvKodu
+ */
+export function gecerliVergiKodu(kod: string | null, ulke: string | null, subeVarsayilani: string | null = null): string | null {
+  return gecerliKdvKodu(kod, ulke, subeVarsayilani);
 }
 
 // ---------------------------------------------------------------- Girdi şeması

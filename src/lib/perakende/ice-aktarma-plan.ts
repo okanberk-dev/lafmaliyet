@@ -99,7 +99,8 @@ export interface PlanGirdisi {
   katalog: readonly KatalogSatiri[];
   /** Geri almayla arşivlenmiş ve o günden beri dokunulmamış ürünler: dosyada geçerse arşivden alınır */
   geriArsivlenen: ReadonlySet<number>;
-  sube: { country: string | null; currency: string | null };
+  /** Şubenin ülkesi, para birimi ve mağazanın seçtiği varsayılan KDV kodu (şube ayarı `magaza.kdv`; seçilmemişse null) */
+  sube: { country: string | null; currency: string | null; vergiVarsayilani?: string | null };
   /** Kişi alış maliyetini görür ve yazar mı (yönetici); değilse maliyet plana hiç girmez */
   maliyet: boolean;
 }
@@ -108,15 +109,15 @@ export interface PlanGirdisi {
 
 /**
  * İki değer aynı mı: nitelikler `[nitelikAnahtari(ad), değer]` çiftlerinin kümesi (sıra farkı değişiklik değil); vergi kodu
- * geçerli haliyle (boş ile şubenin varsayılanı eşit); öbürü katı eşitlik
+ * geçerli haliyle (boş ile şubenin varsayılanı eşit: mağazanın seçtiği varsayılan, yoksa ülkeninki); öbürü katı eşitlik
  */
-export function ayniDeger(alan: string, a: unknown, b: unknown, ulke: string | null = null): boolean {
+export function ayniDeger(alan: string, a: unknown, b: unknown, ulke: string | null = null, subeVarsayilani: string | null = null): boolean {
   if (alan === "nitelikler") {
     const ka = nitelikKumesi(a);
     const kb = nitelikKumesi(b);
     return ka.size === kb.size && [...ka].every((x) => kb.has(x));
   }
-  if (alan === "vergiKodu") return gecerliVergiKodu((a as string | null) ?? null, ulke) === gecerliVergiKodu((b as string | null) ?? null, ulke);
+  if (alan === "vergiKodu") return gecerliVergiKodu((a as string | null) ?? null, ulke, subeVarsayilani) === gecerliVergiKodu((b as string | null) ?? null, ulke, subeVarsayilani);
   return a === b;
 }
 
@@ -368,7 +369,7 @@ export function planKur(g: PlanGirdisi): Plan {
     const yeni: Record<string, unknown> = {};
     for (const k of URUN_ALAN_ADLARI) {
       if (k === "alisMaliyeti" && !maliyet) continue;
-      if (ayniDeger(k, s[k], P[k], ulke)) continue;
+      if (ayniDeger(k, s[k], P[k], ulke, sube.vergiVarsayilani ?? null)) continue;
       once[k] = P[k];
       yeni[k] = s[k];
       if (k === "nitelikler") d.temizlenen += P.nitelikler.filter((n) => !sonra.nitelikler.some((m) => nitelikAnahtari(m.name) === nitelikAnahtari(n.name))).length;

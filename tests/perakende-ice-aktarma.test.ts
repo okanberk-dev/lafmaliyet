@@ -1790,8 +1790,21 @@ test("kitap: TR şubesinde (kesirli TRY, Türkçe başlıklar) gidiş-dönüş 0
   const { plan: p } = await kitaptanPlan(b, katalog, { sube: TR });
   assert.equal(p.islemler.length, 0, `gidiş-dönüş 0 işlem: ${JSON.stringify(p.islemler[0] ?? null)}`);
   assert.equal(p.sorunlar.filter((x) => x.seviye === "hata").length, 0, "hata yok");
-  assert.equal(vergiAciklamasi("TR", "tr"), null, "TR'de kodlu vergi yok");
+  // Türkiye'de vergi kodu KDV oranıdır (sahibin kararı, 14 Aralık 2026): boş hücre mağazanın oranı; seçilmemişse yok
+  assert.deepEqual(vergiAciklamasi("TR", "tr"), {
+    aciklama: "20 (%20 genel oran), 10 (%10 indirimli oran), 1 (%1 indirimli oran), 0 (%0 istisna)",
+    varsayilan: null,
+    kdvOrani: { oneri: "20" },
+  });
+  assert.deepEqual(vergiAciklamasi("TR", "en", "10"), {
+    aciklama: "20 (20% standard rate), 10 (10% reduced rate), 1 (1% reduced rate), 0 (0% exempt)",
+    varsayilan: "10",
+    kdvOrani: { oneri: "20" },
+  });
+  assert.equal(vergiAciklamasi("TR", "tr", "18").varsayilan, null, "tabloda olmayan kayıt yok sayılır");
+  // Kenya bugünkü gibi; mağaza başka kod seçtiyse boş hücre o kod
   assert.deepEqual(vergiAciklamasi("KE", "en"), { aciklama: "B 16%, C 0%, A exempt", varsayilan: "B" });
+  assert.deepEqual(vergiAciklamasi("KE", "en", "C"), { aciklama: "B 16%, C 0%, A exempt", varsayilan: "C" });
 });
 
 test("kitap: hiçbir hücre formül değil; '=1+1' ve '=HYPERLINK' adı düz metin kalır", async () => {

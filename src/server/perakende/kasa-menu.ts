@@ -1,7 +1,8 @@
 import "server-only";
 
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 
+import { STORE_VAT_GROUP } from "@/lib/branch-settings/groups";
 import type { PosMenuContent } from "@/lib/menu/pos-menu";
 import { perakendeMenuIcerigi } from "@/lib/perakende/kasa-menu";
 import { schema as s, type DB } from "@/server/db";
@@ -13,38 +14,50 @@ import { schema as s, type DB } from "@/server/db";
  * (tests/perakende-kasa-menu-db.test.ts sorgu günlüğüyle). Kapısızdır: kimlik kasa anahtarının imzasından gelir, kişi yok.
  *
  * Okunan sütunlar açıkça seçilir: alış maliyeti ve KRA alanları sorguya hiç girmez. Arşivdeki ürün de okunur (kasaya
- * `onMenu: false` ile iner). Kasaya gönderilmeyen ürün (fiyatı 0, tanınmayan vergi kodu, Türkiye'de KDV'nin
- * kaynağı yok: `kdv_yok`) günlüğe düşer.
+ * `onMenu: false` ile iner). Mağazanın varsayılan KDV'si (şube ayarı `magaza.kdv`, sahibin kararı 14 Aralık 2026) aynı
+ * yerde tek ek okumayla gelir; yalnız bu dalda, kafede hiç. Grubun adı sorguya düz yazılır: sorgu günlüğünde görünsün
+ * (tests/perakende-kasa-menu-db.test.ts kafe dalında bu okumanın olmadığını adıyla arar). Kasaya gönderilmeyen ürün (fiyatı
+ * 0, tanınmayan vergi kodu, Türkiye'de oran seçilmemiş: `kdv_yok`) günlüğe düşer.
  */
 
 type Exec = Pick<DB, "select">;
 
 export async function perakendeKasaMenusu(db: Exec, sube: { id: string; country: string | null; locale: string | null }): Promise<PosMenuContent> {
   const t = s.perakendeUrunler;
-  const rows = await db
-    .select({
-      id: t.id,
-      ad: t.ad,
-      barkod: t.barkod,
-      sku: t.sku,
-      grupKodu: t.grupKodu,
-      nitelikler: t.nitelikler,
-      kategoriYolu: t.kategoriYolu,
-      satisBirimi: t.satisBirimi,
-      fiyat: t.fiyat,
-      listeFiyati: t.listeFiyati,
-      vergiKodu: t.vergiKodu,
-      aktif: t.aktif,
-      arsivlendiAt: t.arsivlendiAt,
-      rev: t.rev,
-      updatedAt: t.updatedAt,
-    })
-    .from(t)
-    .where(eq(t.branchId, sube.id))
-    .orderBy(asc(t.id));
+  const bs = s.branchSettings;
+  const [rows, ayar] = await Promise.all([
+    db
+      .select({
+        id: t.id,
+        ad: t.ad,
+        barkod: t.barkod,
+        sku: t.sku,
+        grupKodu: t.grupKodu,
+        nitelikler: t.nitelikler,
+        kategoriYolu: t.kategoriYolu,
+        satisBirimi: t.satisBirimi,
+        fiyat: t.fiyat,
+        listeFiyati: t.listeFiyati,
+        vergiKodu: t.vergiKodu,
+        aktif: t.aktif,
+        arsivlendiAt: t.arsivlendiAt,
+        rev: t.rev,
+        updatedAt: t.updatedAt,
+      })
+      .from(t)
+      .where(eq(t.branchId, sube.id))
+      .orderBy(asc(t.id)),
+    // Grubun adı sabit (harf ve nokta; istemciden gelmez): düz yazılır
+    db
+      .select({ value: bs.value })
+      .from(bs)
+      .where(and(eq(bs.branchId, sube.id), sql`${bs.grp} = ${sql.raw(`'${STORE_VAT_GROUP.id}'`)}`, isNull(bs.sameAs))),
+  ]);
+  const deger = ayar[0]?.value;
+  const vergiVarsayilani = STORE_VAT_GROUP.read(deger && typeof deger === "object" && !Array.isArray(deger) ? (deger as Record<string, unknown>) : {}, {}).varsayilan;
   const { content, atlanan } = perakendeMenuIcerigi(
     rows.map(({ arsivlendiAt, updatedAt, ...r }) => ({ ...r, arsivde: arsivlendiAt !== null, updatedAt: updatedAt.toISOString() })),
-    sube,
+    { ...sube, vergiVarsayilani },
   );
   if (atlanan.length) {
     console.warn(`[asilpos menu] sube=${sube.id} kasaya gitmeyen mağaza ürünü (${atlanan.length}): ${atlanan.slice(0, 20).map((x) => `${x.id}:${x.neden}`).join(",")}`);

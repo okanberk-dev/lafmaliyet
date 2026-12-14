@@ -62,7 +62,7 @@ import { touchBranchMenu } from "@/server/menu/sale-items";
 import { xlsxOku } from "@/server/tablo/xlsx-oku";
 import { UserError } from "@/server/user-error";
 
-import { ALAN_ADI, kapi, kimlikGecerli, maliyetGorur, PARTI, subeKilitle, tekilIhlali, tutarMetni, urunEtiketi, type KatalogKisisi, type KatalogSubesi, type Satir } from "./katalog";
+import { ALAN_ADI, kapi, kdvVarsayilaniOku, kimlikGecerli, maliyetGorur, PARTI, subeKilitle, tekilIhlali, tutarMetni, urunEtiketi, type KatalogKisisi, type KatalogSubesi, type Satir } from "./katalog";
 
 /**
  * Perakende kataloğunun toplu içe aktarması (KP-21; docs/PERAKENDE-KATALOG.md §10): önizleme, yeniden önizleme, uygulama,
@@ -311,14 +311,19 @@ interface PlanSonucu {
   ozet: string;
 }
 
-/** Girdiden plan: satırlar yorumlanır, şubenin bütün kataloğu ve geri almayla arşivlenenler okunur, `planKur` ve karması */
+/**
+ * Girdiden plan: satırlar yorumlanır, şubenin bütün kataloğu, geri almayla arşivlenenler ve mağazanın varsayılan KDV'si
+ * (boş vergi kodu ile varsayılan aynı sayılır) okunur, `planKur` ve karması. Uygulamada şube satırı kilitliyken çağrılır:
+ * varsayılanın yazımı (magazaKdvYaz) aynı satırı kilitler, arada değişen varsayılan karmayı değiştirir ("değişti")
+ */
 async function planHesapla(db: Exec, sube: Pick<KatalogSubesi, "id" | "country" | "currency">, maliyet: boolean, girdi: IceGirdi): Promise<PlanSonucu> {
   const sutunlar = girdiSutunlari(girdi.sutunlar);
   const sayac = { sayiKod: 0 };
   const satirlar = girdi.satirlar.map((r) => satirOku(r, sutunlar, { currency: sube.currency, sayac }));
   const katalog = await katalogOku(db, sube.id);
   const geriArsivlenen = await geriArsivlenenOku(db, sube.id);
-  const plan = planKur({ satirlar, katalog, geriArsivlenen, sube: { country: sube.country, currency: sube.currency }, maliyet });
+  const vergiVarsayilani = await kdvVarsayilaniOku(db, sube.id);
+  const plan = planKur({ satirlar, katalog, geriArsivlenen, sube: { country: sube.country, currency: sube.currency, vergiVarsayilani }, maliyet });
   const dosyaNotlari = [...girdi.notlar, ...(sayac.sayiKod ? [iceSorun("sayi_hucresi_kod", { param: { sayi: sayac.sayiKod } })] : [])];
   return { plan, katalog, dosyaNotlari, ozet: sha256(planOzu(plan)) };
 }
@@ -963,8 +968,8 @@ export async function iceAktarmaDosyasi(
   const [b] = await db.select({ locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, sube.id));
   const dil = b?.locale === "en" ? "en" : "tr";
   if (tur === "katalog") {
-    const katalog = await katalogOku(db, sube.id);
-    const wb = katalogKitabi(katalog, { dil, currency: sube.currency, kesir: ulkeOf(sube.country).kesir, maliyet, vergiAciklama: vergiAciklamasi(sube.country, dil) });
+    const [katalog, vergiVarsayilani] = await Promise.all([katalogOku(db, sube.id), kdvVarsayilaniOku(db, sube.id)]);
+    const wb = katalogKitabi(katalog, { dil, currency: sube.currency, kesir: ulkeOf(sube.country).kesir, maliyet, vergiAciklama: vergiAciklamasi(sube.country, dil, vergiVarsayilani) });
     return { ad: katalogDosyaAdi(sube.name, dil, saatDilimiOf(sube.country)), bayt: await kitapBaytlari(wb) };
   }
   if (aktarmaId === null || !kimlikGecerli(aktarmaId)) throw new UserError(ICE_TASLAK_YOK);

@@ -16,13 +16,13 @@ import ExcelJS from "exceljs";
 
 import { fileSlug } from "../documents";
 import type { SubeDili } from "../sube-tipi";
-import { ulkeOf } from "../sube-tipi";
 
 import { SUTUN, type IceAlan, type IceRapor, type IceSayilar, type IceSorun } from "./ice-aktarma";
 import { ICE_AKTARMA_EN_COK, ICE_DOSYA_EN_COK, ICE_SUTUN_EN_COK } from "./ice-aktarma-dosya";
 import { alanDegeriMetni, alanEtiketi, iceSorunMetni, iceYerel, sutunAdi } from "./ice-aktarma-metin";
 import type { KatalogSatiri } from "./ice-aktarma-plan";
 import { ALT_BIRIM, gs1SaglamaHanesi, NITELIK_EN_COK, nitelikAnahtari, SATIS_BIRIMI_ADLARI, satisBirimiMi } from "./katalog";
+import { gecerliKdvKodu, kdvGorunumu } from "./vergi";
 
 // ---------------------------------------------------------------- Ortak
 
@@ -134,7 +134,7 @@ interface KitapMetinleri {
   uyariAdi: Record<string, string>;
   dosyaNotlari: string;
   ornek: string;
-  talimat: (o: { currency: string; kesir: number; vergi: { aciklama: string; varsayilan: string } | null; maliyet: boolean; birimler: string }) => string[];
+  talimat: (o: { currency: string; kesir: number; vergi: VergiAciklamasi | null; maliyet: boolean; birimler: string }) => string[];
 }
 
 const TR_KITAP: KitapMetinleri = {
@@ -182,7 +182,11 @@ const TR_KITAP: KitapMetinleri = {
     "Yeni ürünün adı ve fiyatı olmalı.",
     "Boş hücre değeri değiştirmez. Bir değeri silmek için - yazın (liste fiyatı, vergi kodu, kategori, grup kodu, nitelikler, KRA kodları, alış maliyeti).",
     o.kesir === 0 ? `Fiyatlar ${o.currency}, tam tutar (kuruşsuz): 1990 ya da 1.990.` : `Fiyatlar ${o.currency}: 1990 ya da 1.990,50.`,
-    o.vergi ? `Vergi kodu: ${o.vergi.aciklama}. Boş hücre ${o.vergi.varsayilan} demektir.` : "Vergi kodu: bu ülkede kullanılmaz, boş bırakın.",
+    !o.vergi
+      ? "Vergi kodu: bu ülkede kullanılmaz, boş bırakın."
+      : o.vergi.kdvOrani
+        ? `Vergi kodu, KDV oranıdır (% işaretsiz): ${o.vergi.aciklama}. Boş hücre mağazanın oranı demektir${o.vergi.varsayilan ? ` (bugün %${o.vergi.varsayilan})` : "; mağaza oran seçmediyse kendi oranı olmayan ürün kasaya gönderilmez"}.`
+        : `Vergi kodu: ${o.vergi.aciklama}. Boş hücre ${o.vergi.varsayilan} demektir.`,
     `Satış birimi: ${o.birimler}.`,
     "Kategorinin seviyeleri > ile ayrılır: Yatak odası > Nevresim.",
     `Nitelik sütununun adı "Nitelik: <ad>" biçimindedir, ör. "Nitelik: Renk". Ürün başına en çok ${NITELIK_EN_COK} nitelik.`,
@@ -239,7 +243,11 @@ const EN_KITAP: KitapMetinleri = {
     "A new product needs Name and Price.",
     "An empty cell keeps the value. Type - to remove a value (list price, tax code, category, group code, attributes, KRA codes, cost).",
     o.kesir === 0 ? `Prices are in ${o.currency}, whole amounts only (no cents): 1990 or 1,990.` : `Prices are in ${o.currency}: 1990 or 1,990.50.`,
-    o.vergi ? `Tax code: ${o.vergi.aciklama}. An empty cell means ${o.vergi.varsayilan}.` : "Tax code: not used in this country, leave it empty.",
+    !o.vergi
+      ? "Tax code: not used in this country, leave it empty."
+      : o.vergi.kdvOrani
+        ? `Tax code is the VAT rate (without the % sign): ${o.vergi.aciklama}. An empty cell means the store's rate${o.vergi.varsayilan ? ` (today ${o.vergi.varsayilan}%)` : "; if the store has not chosen one, a product without its own rate is not sent to the till"}.`
+        : `Tax code: ${o.vergi.aciklama}. An empty cell means ${o.vergi.varsayilan}.`,
     `Unit: ${o.birimler}.`,
     "Category levels are separated by >: Bedroom > Bed Linen.",
     `An attribute column is named "Attribute: <name>", e.g. "Attribute: Colour". At most ${NITELIK_EN_COK} attributes per product.`,
@@ -263,15 +271,32 @@ export function sablonBasligi(alan: IceAlan, dil: SubeDili | string | null | und
   return s.ek === "para" ? `${ad} (${currency})` : s.ek === "kra" ? `${ad} (KRA)` : ad;
 }
 
-/** Şubenin vergi kodlarının açıklaması ("B 16%, C 0%, A exempt") ve varsayılanı; kodlu vergi yoksa null (ortak.tsx'in kalıbı) */
-export function vergiAciklamasi(country: string | null | undefined, dil: SubeDili | string | null | undefined): { aciklama: string; varsayilan: string } | null {
-  const v = ulkeOf(country).vergi;
-  if (!v) return null;
-  const en = dil === "en";
-  return {
-    aciklama: v.kodlar.map((x) => (x.muaf ? `${x.kod} ${en ? "exempt" : "muaf"}` : en ? `${x.kod} ${x.oran}%` : `${x.kod} %${x.oran}`)).join(", "),
-    varsayilan: v.varsayilan,
-  };
+/**
+ * Şablonun vergi kodu satırı: Kenya'da kodlar ve boş hücrenin kodu ("B 16%, C 0%, A exempt", boşsa B ya da mağazanın
+ * seçtiği); Türkiye'de oranlar (kod oranın kendisidir: 20, 10, 1, 0) ve mağazanın oranı (`kdvOrani`; seçilmemişse
+ * `varsayilan` null ve örnek satır önerilen oranı yazar)
+ */
+export interface VergiAciklamasi {
+  aciklama: string;
+  varsayilan: string | null;
+  /** Türkiye: kod oranın kendisi; yalnız Türkiye'nin satırında var */
+  kdvOrani?: { oneri: string };
+}
+
+/**
+ * Şubenin vergi kodlarının açıklaması ve boş hücrenin kodu (kural src/lib/perakende/vergi.ts; `subeVarsayilani` mağazanın
+ * seçtiği, şube ayarı `magaza.kdv`). Kenya'nın satırı bugünkü gibi: { aciklama: "B 16%, C 0%, A exempt", varsayilan: "B" }
+ */
+export function vergiAciklamasi(country: string | null | undefined, dil: SubeDili | string | null | undefined, subeVarsayilani: string | null = null): VergiAciklamasi {
+  const g = kdvGorunumu(country, dil, subeVarsayilani);
+  const varsayilan = gecerliKdvKodu(null, country, subeVarsayilani);
+  if (g.kodlu) return { aciklama: g.aciklama, varsayilan };
+  return { aciklama: g.oranlar.map((o) => `${o.kod} (${o.ad})`).join(", "), varsayilan, kdvOrani: { oneri: g.oneri } };
+}
+
+/** Örnek satırın vergi kodu: boş hücrenin kodu, yoksa (Türkiye, oran seçilmemiş) önerilen oran */
+function ornekVergiKodu(v: VergiAciklamasi): string | null {
+  return v.varsayilan ?? v.kdvOrani?.oneri ?? null;
 }
 
 // ---------------------------------------------------------------- Dosya adları
@@ -303,8 +328,8 @@ export interface KatalogKitabiSecenekleri {
   kesir: number;
   /** Alış maliyeti sütunu (yalnız yönetici) */
   maliyet: boolean;
-  /** Şubenin vergi kodları ve varsayılanı (`vergiAciklamasi`); kodlu vergi yoksa null */
-  vergiAciklama: { aciklama: string; varsayilan: string } | null;
+  /** Şubenin vergi kodları ve boş hücrenin kodu (`vergiAciklamasi`); verilmezse vergi satırı "kullanılmaz" der */
+  vergiAciklama: VergiAciklamasi | null;
 }
 
 /**
@@ -431,7 +456,7 @@ function aciklamaSayfasi(wb: ExcelJS.Workbook, o: KatalogKitabiSecenekleri, sutu
     satisBirimi: SATIS_BIRIMI_ADLARI.adet[dil],
     kategoriYolu: dil === "en" ? "Bath > Towels" : "Banyo > Havlular",
     aktif: dil === "en" ? "Yes" : "Evet",
-    ...(o.vergiAciklama ? { vergiKodu: o.vergiAciklama.varsayilan } : {}),
+    ...(o.vergiAciklama && ornekVergiKodu(o.vergiAciklama) ? { vergiKodu: ornekVergiKodu(o.vergiAciklama)! } : {}),
   };
   basliklar.forEach((b, i) => {
     const h = ws.getCell(bas + 1, i + 1);
