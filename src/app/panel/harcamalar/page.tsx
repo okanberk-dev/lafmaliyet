@@ -16,15 +16,17 @@ import { openableHref } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { loadUnwrittenCardExpenses } from "@/server/asilpos/card-expenses";
 import { availableMonths, loadModel } from "@/server/data/dataset";
 import { expenseExtras } from "@/server/data/expense-extras";
 import { supplierSlugOf } from "@/server/data/suppliers";
+import { getDb } from "@/server/db";
 import type { SubeTipi } from "@/lib/sube-tipi";
 import { seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { expenseSplit } from "./summary";
 
-import { MonthlyExpenses, type CategoryRow, type EntryRow, type FixedCandidate, type InvoiceItem } from "./monthly-expenses";
+import { MonthlyExpenses, type CardMissingRow, type CategoryRow, type EntryRow, type FixedCandidate, type InvoiceItem } from "./monthly-expenses";
 
 export const metadata: Metadata = { title: "Aylık harcamalar" };
 
@@ -179,6 +181,18 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
   // Tek şube açıkken seçim çizilmez
   const [scope, branchRows] = await Promise.all([currentBranchScope(), listBranches()]);
   const open = sortBranches(branchRows.filter((b) => b.active));
+  // Aylık harcamalar'a yazılamamış şirket kartı harcamaları (kategorisiz ya da kategorisi panelde yok): yalnız uyarı,
+  // hiçbir toplama girmez. Şube seçiliyken yalnız o şubenin; her satır o günün kasa görünümüne götürür
+  const branchNames = new Map(branchRows.map((b) => [b.id, b.name]));
+  const cardMissing: CardMissingRow[] = (await loadUnwrittenCardExpenses(getDb(), month, branchView ? [branchView] : null)).map((x) => ({
+    id: x.id,
+    date: x.date,
+    branchName: branchView ? null : (branchNames.get(x.branchId) ?? x.branchId),
+    amount: x.amount,
+    description: x.description,
+    reason: x.reason,
+    href: openableHref(viewer.role, `/panel/kasa?gun=${x.date}&sube=${encodeURIComponent(x.branchId)}`),
+  }));
   const branches = {
     options: open.map((b) => ({ id: b.id, name: b.name })),
     defaultId: costBranchFormDefault(scope, branchRows),
@@ -203,6 +217,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
         branches={branches}
         branchName={model.ds.branchView?.name ?? null}
         sharedHidden={sharedHidden}
+        cardMissing={cardMissing}
       />
     </>
   );

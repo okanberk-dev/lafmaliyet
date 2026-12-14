@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lte, ne, or } from "drizzle-orm";
 
 import { ASILPOS_CASH_OUT_BY } from "@/lib/asilpos/cash-moves";
 import {
@@ -10,12 +10,17 @@ import {
   cardExpenseLines,
   cardTwinIds,
   planAsilposCardExpenses,
+  unwrittenCardExpenses,
   type CardExpenseLine,
+  type UnwrittenCardExpense,
 } from "@/lib/asilpos/card-expenses";
-import type { PosCompanyCardExpense } from "@/lib/asilpos/day";
+import { posDaySchema, type PosCompanyCardExpense } from "@/lib/asilpos/day";
+import { isAsilposDay } from "@/lib/asilpos/switch";
+import { switchDayFor } from "@/lib/pos/tills";
 import { longDateTR } from "@/lib/reminders";
 import type { CashOutTx } from "@/server/cash-outs/write";
 import { schema as s, type DB } from "@/server/db";
+import { loadSwitchDays } from "@/server/pos/tills";
 
 /**
  * AsilPOS'ta şirket kartıyla girilen harcamalar → Aylık harcamalar (AsilPOS 0.35.0, 6 Aralık 2026). Plan saf:
@@ -227,4 +232,41 @@ export async function loadCardExpenseLines(db: Reader, date: string, branchId: s
     cardTwinIds(candidates),
     foreign,
   );
+}
+
+/**
+ * Ayın Aylık harcamalar'a yazılmamış şirket kartı harcamaları (Aylık harcamalar'ın uyarısı; saf kısım
+ * unwrittenCardExpenses). Saklı listeler (`pos_day_reports.company_card_expenses`) yalnız sayılan AsilPOS gününden okunur
+ * (gün sonunun yazımıyla aynı koşul: isAsilposDay, şubenin kendi geçiş günü); deneme günü sayılmaz. `branchIds`: şube
+ * seçiliyken yalnız o şube(ler); null "Tümü". Yalnız okur, hiçbir toplamı değiştirmez
+ */
+export async function loadUnwrittenCardExpenses(db: Reader, month: string, branchIds: readonly string[] | null): Promise<UnwrittenCardExpense[]> {
+  if (branchIds && !branchIds.length) return [];
+  const rows = await db
+    .select({ date: s.posDayReports.date, branchId: s.posDayReports.branchId, moves: s.posDayReports.companyCardExpenses })
+    .from(s.posDayReports)
+    .where(
+      and(
+        gte(s.posDayReports.date, `${month}-01`),
+        lte(s.posDayReports.date, `${month}-31`),
+        isNotNull(s.posDayReports.companyCardExpenses),
+        branchIds ? inArray(s.posDayReports.branchId, [...branchIds]) : undefined,
+      ),
+    );
+  if (!rows.length) return [];
+  const switchDays = await loadSwitchDays(db);
+  const days: { date: string; branchId: string; moves: PosCompanyCardExpense[] }[] = [];
+  for (const r of rows) {
+    if (!isAsilposDay(r.date, switchDayFor(switchDays, r.branchId))) continue;
+    // Saklanırken okunmuş liste; yine de bozuksa (elle değişmiş satır) o gün atlanır, sayfa düşmez
+    const parsed = posDaySchema.shape.companyCardExpenses.safeParse(r.moves);
+    if (parsed.success && parsed.data?.length) days.push({ date: r.date, branchId: r.branchId, moves: parsed.data });
+  }
+  const ids = days.flatMap((d) => d.moves.map((m) => m.id));
+  if (!ids.length) return [];
+  const [written, categories] = await Promise.all([
+    db.select({ asilposId: s.expenseEntries.asilposId }).from(s.expenseEntries).where(inArray(s.expenseEntries.asilposId, ids)),
+    db.select({ id: s.expenseCategories.id, active: s.expenseCategories.active }).from(s.expenseCategories),
+  ]);
+  return unwrittenCardExpenses(days, new Set(written.map((w) => w.asilposId!)), new Map(categories.map((c) => [c.id, c])));
 }

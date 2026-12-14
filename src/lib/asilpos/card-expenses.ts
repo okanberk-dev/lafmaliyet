@@ -209,3 +209,58 @@ export function cardLineStateText(l: CardExpenseLine): string {
       return "Aylık harcamalar'a yazılmadı";
   }
 }
+
+/** Aylık harcamalar'a yazılmamış şirket kartı harcamasının nedeni */
+export type UnwrittenCardReason = "kategorisiz" | "kategori-yok" | "yazilmadi";
+
+/** Aylık harcamalar'ın uyarısındaki satır */
+export interface UnwrittenCardExpense {
+  date: string;
+  branchId: string;
+  /** Hareketin kimliği */
+  id: string;
+  amount: number;
+  description: string;
+  reason: UnwrittenCardReason;
+}
+
+/**
+ * Ayın Aylık harcamalar'a yazılmamış şirket kartı harcamaları (kategorisiz kart harcaması uyarısı, 14 Aralık 2026).
+ * Kategorisiz ya da panelde olmayan kategorideki harcama yazılamaz (cardCategoryDecision) ve yalnız gün görünümünde, gün
+ * sonu e-postasında ve işlem geçmişinde görünüyordu: ayın harcamaları tam görünürken kartla ödenen para Gelir-gider'de
+ * eksikti. Bu liste Aylık harcamalar'da uyarı olur; hiçbir toplamı değiştirmez.
+ *
+ * `days`: sayılan AsilPOS günlerinin saklı listeleri (`pos_day_reports.company_card_expenses`; süzgeç yükleyicide).
+ * `writtenIds`: herhangi bir şubede kaydı olan kimlikler (başka şubeye yazılmış harcama işletmenin giderinde sayılır,
+ * eksik değildir). Kategorisi bugün panelde olan ama yazılmamış harcama "yazilmadi" (kategori gönderimden sonra eklendi):
+ * gün yeniden gönderilince yazılır. Sıra: gün, şube, listedeki sıra
+ */
+export function unwrittenCardExpenses(
+  days: readonly { date: string; branchId: string; moves: readonly PosCompanyCardExpense[] }[],
+  writtenIds: ReadonlySet<string>,
+  categories: ReadonlyMap<number, { active: boolean }>,
+): UnwrittenCardExpense[] {
+  const out: UnwrittenCardExpense[] = [];
+  const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date) || a.branchId.localeCompare(b.branchId));
+  for (const d of sorted) {
+    for (const m of d.moves) {
+      if (writtenIds.has(m.id)) continue;
+      const decision = cardCategoryDecision(m.categoryId, categories);
+      const reason: UnwrittenCardReason = decision === "kategorisiz" || decision === "kategori-yok" ? decision : "yazilmadi";
+      out.push({ date: d.date, branchId: d.branchId, id: m.id, amount: m.amount, description: m.description, reason });
+    }
+  }
+  return out;
+}
+
+/** Uyarı satırının neden metni */
+export function unwrittenCardReasonText(reason: UnwrittenCardReason): string {
+  switch (reason) {
+    case "kategorisiz":
+      return "kategorisiz";
+    case "kategori-yok":
+      return "kategorisi panelde yok";
+    case "yazilmadi":
+      return "gün yeniden gönderilince yazılır";
+  }
+}

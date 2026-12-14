@@ -7,7 +7,9 @@
 // - pasif kategorideki harcama yazılır ve işaretlenir;
 // - aynı gün, aynı tutar ve kategoride elle girilmiş kayıt varsa olası çift kayıt işaretlenir; elle kayıt silinmez;
 // - gün görünümünün ve e-postanın "Şirket kartı (AsilPOS)" bölümü kasa hareketlerinden ayrı, iki şubede aynı satırlarla;
-//   bir şubenin kart harcaması öbürünün gününe karışmaz.
+//   bir şubenin kart harcaması öbürünün gününe karışmaz;
+// - Aylık harcamalar'ın uyarısı (loadUnwrittenCardExpenses) şube seçiliyken yalnız o şubenin yazılamamış harcamasını,
+//   "Tümü"de ikisini gösterir.
 //
 // Test kendi geçici veritabanını açar (KART_SUBELER_TEST_DATABASE_URL'in sunucusunda), migration'ları uygular, sonunda
 // siler. Değişken verilmezse atlanır.
@@ -265,5 +267,21 @@ describe("şirket kartı harcamaları: Tuzla ve Marina'da aynı akış", { skip:
     // İşletme geneli (şubesiz) kart kaydı yok
     const shared = await db.select().from(s.expenseEntries).where(and(isNull(s.expenseEntries.branchId), isNotNull(s.expenseEntries.asilposId)));
     assert.equal(shared.length, 0);
+  });
+
+  test("Aylık harcamalar uyarısı: şube seçiliyken öbür şubenin yazılamamış harcaması görünmez; Tümü'de ikisi", async () => {
+    const { loadUnwrittenCardExpenses } = await import("../src/server/asilpos/card-expenses");
+    const all = await loadUnwrittenCardExpenses(db, "2026-11", null);
+    assert.deepEqual(
+      all.map((x) => [x.branchId, x.id, x.amount, x.reason]),
+      [
+        ["marina", ulid("MK2"), 40.5, "kategorisiz"],
+        ["tuzla", ulid("TK2"), 40.5, "kategorisiz"],
+      ],
+    );
+    for (const b of BRANCHES) {
+      const own = await loadUnwrittenCardExpenses(db, "2026-11", [b.id]);
+      assert.deepEqual(own.map((x) => [x.branchId, x.id]), [[b.id, ulid(`${b.tag}K2`)]], `${b.id}: yalnız kendi`);
+    }
   });
 });
