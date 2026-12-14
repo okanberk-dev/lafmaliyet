@@ -530,6 +530,37 @@ export const BRANCH_IDENTITY_GROUP: BranchSettingGroup<BranchIdentitySetting> = 
   },
 };
 
+/** Mağazanın varsayılan KDV'si */
+export interface StoreVatSetting extends Record<string, unknown> {
+  /**
+   * Kendi oranı seçilmemiş ürünlerin KDV kodu: ülkenin tablosundan (src/lib/perakende/vergi.ts; Türkiye "20", "10", "1",
+   * "0"; Kenya "B", "C", "A"). null: seçilmedi (Türkiye'de ürün kasaya gitmez, Kenya'da B). Tabloda olmayan kayıt
+   * kullanılmaz (subeKdvVarsayilani)
+   */
+  varsayilan: string | null;
+}
+
+/** Saklanan kodun biçimi (src/lib/perakende/katalog.ts VERGI_KODU_BICIMI ile aynı; ülkenin tablosu okunurken denetlenir) */
+const STORE_VAT_CODE = /^[A-Z0-9]{1,4}$/;
+
+/**
+ * Mağazanın KDV'si (sahibin kararı, 14 Aralık 2026; docs/PERAKENDE-KATALOG.md §7.1): mağaza şubesi (iş türü perakende)
+ * varsayılan oranını ülkesinin tablosundan seçer; ürün kendi oranını seçebilir. Yalnız mağaza yazar ve okur (yazım
+ * src/server/perakende/katalog.ts magazaKdvYaz: mağaza kapısı, şube kilidi, işlem geçmişi ve menü işareti tek işlemde);
+ * kafeye kart da okuma da yok. Şubenin kendisinin, "aynı" sunulmaz. Eski kayıt yok
+ */
+export const STORE_VAT_GROUP: BranchSettingGroup<StoreVatSetting> = {
+  id: "magaza.kdv",
+  label: "Mağazanın KDV'si",
+  description: "Kendi oranı seçilmemiş ürünlerin kasaya giden KDV oranı; yalnız mağaza şubesinde.",
+  linkable: false,
+  legacy: "default",
+  legacyKey: null,
+  secretFields: [],
+  read: (raw) => ({ varsayilan: typeof raw.varsayilan === "string" && STORE_VAT_CODE.test(raw.varsayilan) ? raw.varsayilan : null }),
+  summary: (v) => (v.varsayilan ? `varsayılan ${v.varsayilan}` : "seçilmedi"),
+};
+
 /** Şube başına tutulan gruplar (sıra Şube ayarları ekranının sırası) */
 export const BRANCH_SETTING_GROUPS = [
   CASH_REPORT_GROUP,
@@ -545,6 +576,7 @@ export const BRANCH_SETTING_GROUPS = [
   POS_MENU_GROUP,
   STOCK_LEDGER_GROUP,
   BRANCH_IDENTITY_GROUP,
+  STORE_VAT_GROUP,
 ] as const;
 
 export type BranchSettingGroupId = (typeof BRANCH_SETTING_GROUPS)[number]["id"];

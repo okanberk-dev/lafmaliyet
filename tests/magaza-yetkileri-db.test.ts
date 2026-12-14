@@ -327,6 +327,15 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       { ad: "urunOlustur", yap: (x) => k.urunOlustur(x, "nairobi", { ad: "Tea Towel", barkod: yeniBarkod(), kategoriYolu: "Kitchen > Towels", fiyat: 250_00 }), ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG } },
       { ad: "urunArsivle", yap: (x) => k.urunArsivle(x, "nairobi", urun.arsivlik, true), ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG } },
       { ad: "urunGetir", yap: (x) => k.urunGetir(x, "nairobi", urun.bej), ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG } },
+      // Mağazanın KDV'si (sahibin kararı, 14 Aralık 2026): seçilir ve geri alınır (Nairobi'nin varsayılanı testten sonra yine B)
+      {
+        ad: "magazaKdvYaz",
+        yap: async (x) => {
+          await k.magazaKdvYaz(x, "nairobi", "C");
+          return k.magazaKdvYaz(x, "nairobi", null);
+        },
+        ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG },
+      },
     ],
     fiyat: [
       { ad: "urunGuncelle (fiyat)", yap: (x) => k.urunGuncelle(x, "nairobi", urun.gri, { fiyat: 2_100_00 }), ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG } },
@@ -849,7 +858,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       "mal-kabul-yaz": ["belgeAc (mal kabul)", "okutmalariYaz (mal kabul)", "belgeyiTamamla (mal kabul)", "tamamlamaOnizlemesi", "ayniBelgeNoluMalKabuller"],
       "cikis-yaz": ["belgeAc (çıkış)", "okutmalariYaz (çıkış)"],
       "cikis-tamamla": ["belgeyiTamamla (çıkış)"],
-      "urun-yaz": ["urunOlustur", "urunArsivle", "urunGetir"],
+      "urun-yaz": ["urunOlustur", "urunArsivle", "urunGetir", "magazaKdvYaz"],
       fiyat: ["urunGuncelle (fiyat)", "topluOnizle", "topluUygula"],
       "ice-aktarma": ["iceAktarmaOnizle", "iceAktarmaGecmisi"],
       "stok-adedi": ["urunBul (stok adedi)"],

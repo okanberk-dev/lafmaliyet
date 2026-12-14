@@ -2538,7 +2538,7 @@ menüyü buradan alır.
 | `rev`, `updatedAt` | Ürünün sürümü (her yazımda 1 artar) ve son yazım anı |
 | `name` | Ürünün adı (kasanın sınırı 120 harf) |
 | `category` | Kategori yolunun kararlı özeti `rk-<16 hane>`; kategorinin `name`'i yolun kendisi ("Bedroom > Bed Linen"; 60 harfi aşanın baştaki seviyeleri "…" olur). Kategorisiz ürün tek bir kategoride: `rk-0`, "Other" (İngilizce şubede) ya da "Diğer" |
-| `kdv`, `taxCode` | Vergi kodlu ülkede ürünün vergi kodunun oranı, kod boşsa şubenin varsayılanı (Kenya: B %16, C %0, A muaf %0; `taxCode` kodun kendisi). Kodu ülkenin listesinde olmayan ürün gönderilmez (günlükte `vergi_kodu`). **Türkiye'de** katalogda KDV'nin kaynağı yok (ürün başına oran da şube varsayılanı da yok): oran tahmin edilmez, ürün gönderilmez (günlükte `kdv_yok`). Oranın nereden geleceği sahibin kararını bekler ([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §7) |
+| `kdv`, `taxCode` | Ürünün oranı; boşsa mağazanın KDV'si (şube ayarı `magaza.kdv`), o da seçilmemişse ülkenin varsayılanı ([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §7.1; sahibin kararı, 14 Aralık 2026). **Kenya:** B %16, C %0, A muaf %0, seçilmemişse B; `taxCode` kodun kendisi. **Türkiye:** `kdv` 20, 10, 1 ya da 0, `taxCode` **gitmez**; mağaza oran seçmemişken kendi oranı olmayan ürün gönderilmez (günlükte `kdv_yok`), oran tahmin edilmez. Kodu ülkenin listesinde olmayan ürün gönderilmez (günlükte `vergi_kodu`) |
 | `priceMinor` | Satış fiyatı, alt birimde, KDV dahil. **Fiyatı 0 olan ürün gönderilmez** (kasa sıfır fiyatlı kalemi atlar); günlüğe `[asilpos menu] sube=… kasaya gitmeyen mağaza ürünü` düşer |
 | `priceMinorL` | Hep 0 (mağazada boy yok) |
 | `onMenu` | Satışta ve arşivde değil. Arşivlenen ya da satış dışına alınan ürün `false` ile iner (kasa ürünü silmez, satıştan kaldırır); arşivden dönen yeniden `true` |
@@ -2553,14 +2553,17 @@ menüyü buradan alır.
   şubenin hız hakkını tüketmez ve içeriği okumaz (yalnız şubenin iş türü okunur).
 - **İşaret:** kataloğa yazan her yol aynı işlemde şubenin sayacını artırır (`touchBranchMenu`): ürün ekleme, düzenleme,
   arşivleme ve arşivden alma, toplu işlem (fiyat, indirim, vergi ve sınıflandırma kodu), içe aktarmanın uygulanması ve geri
-  alınması. Yazım olmayan yol (değişiklik yok, ürün zaten arşivde, toplu işlemde hepsi atlandı) işareti oynatmaz.
+  alınması, mağazanın KDV seçimi. Yazım olmayan yol (değişiklik yok, ürün zaten arşivde, toplu işlemde hepsi atlandı, aynı
+  KDV seçimi) işareti oynatmaz. Kafe şubelerinin sayacı bunların hiçbirinde oynamaz.
+- **Türkiye mağazasının yazarkasası:** ÖKC'de kullanılan her KDV oranı için bir departman tanımlı olmalı (özellikle %1);
+  bu kasa tarafında kurulur, panel yalnız `kdv`'yi gönderir.
 - **Eski kasa:** yeni alanları okumaz (kimlik, ad, fiyat, KDV, kategori ve `onMenu` ile ürünü yine yazar). Alanların kasada
   ürüne yazılması (barkod, stok kodu, grup, nitelikler, satış birimi, liste fiyatı; KRA ürün koduna dokunmadan) kasa
   deposunun KP-22 payıdır.
 - Dosyalar: `src/lib/perakende/kasa-menu.ts` (saf eşleme), `src/server/perakende/kasa-menu.ts` (okuma; menü çekirdeği
   yalnız mağaza şubesinde çağırır). Testler: `tests/perakende-kasa-menu.test.ts` ve `tests/perakende-kasa-menu-db.test.ts`
   (kafe dalının sorgu günlüğü, `r` biçimli `after`'ın 409 ve 429'dan önce reddi, yazım yolları, 3.500 ürünün iki sayfası,
-  Türkiye mağazasında `kdv_yok`).
+  Türkiye mağazasında `kdv_yok`, mağazanın KDV seçimi ve yetkisi), `tests/perakende-vergi.test.ts` (oran tablosu).
 
 ### Koşullu istek, işaret ve kendini onarma
 

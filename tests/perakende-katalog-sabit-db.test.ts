@@ -10,7 +10,9 @@
 // kipi "panel" ve Tuzla'nınki "karma" (kalemler menü ucunda gitsin), asıl yönetici Ali.
 //
 // Sonra (KP-20 ile) Nairobi'nin kataloğu veri katmanıyla doldurulur (üç ürün, biri arşivde) ve aynı okumalar yeniden yapılır:
-// çıktı yine aynı dosyalarla bayt bayt aynıdır, Nairobi'nin profili ise kataloğu yüzünden kilitlenir.
+// çıktı yine aynı dosyalarla bayt bayt aynıdır, Nairobi'nin profili ise kataloğu yüzünden kilitlenir. Mağazanın KDV'si
+// (sahibin kararı, 14 Aralık 2026) seçildikten sonra da aynı: mağazanın seçimi kafenin menüsüne, bağlantısına, ETag'ine ve
+// profiline dokunmaz.
 //
 // PERAKENDE_SABIT_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). İlk üretim ya da
 // bilinçli yenileme: PERAKENDE_SABIT_YAZ=1.
@@ -70,6 +72,8 @@ describe("perakende kataloğu: kafenin bugünkü çıktısı sabit", { skip: !SE
   let ilk: Record<string, unknown>;
   /** Nairobi'nin kataloğu doluyken aynı okumalar */
   let dolu: Record<string, unknown>;
+  /** Nairobi varsayılan KDV'sini (C) seçtikten sonra aynı okumalar */
+  let kdvli: Record<string, unknown>;
 
   /** İmzalı GET; yanıttan sonra `after` işleri koşulur */
   const iste = async (route: { GET: (r: NextRequest) => Promise<Response> }, yol: string, sube: string) => {
@@ -202,6 +206,9 @@ describe("perakende kataloğu: kafenin bugünkü çıktısı sabit", { skip: !SE
     const havlu = await katalog.urunOlustur(kisi, KENYA.id, { ad: "Bath Towel", sku: "MC-BT-01", fiyat: 890_00, satisBirimi: "adet" });
     await katalog.urunArsivle(kisi, KENYA.id, havlu.urun.id, true);
     dolu = await hepsi();
+    // Mağazanın KDV'si: Nairobi varsayılanını C seçer (yalnız onun menü işareti oynar)
+    await katalog.magazaKdvYaz(kisi, KENYA.id, "C");
+    kdvli = await hepsi();
   });
 
   after(async () => {
@@ -229,6 +236,13 @@ describe("perakende kataloğu: kafenin bugünkü çıktısı sabit", { skip: !SE
     sabit("menu-ucu", dolu.menu);
     sabit("baglanti", dolu.baglanti);
     sabit("profil-kilidi", dolu.kilit);
+  });
+
+  test("Nairobi varsayılan KDV'sini seçtikten sonra Tuzla ve Marina'nın ürün listesi, menü ucu (ETag dahil), bağlantı yanıtı ve profil kilidi aynı", () => {
+    sabit("urun-listesi", kdvli.urunler);
+    sabit("menu-ucu", kdvli.menu);
+    sabit("baglanti", kdvli.baglanti);
+    sabit("profil-kilidi", kdvli.kilit);
   });
 
   test("Nairobi'nin kataloğu doluyken profili kilitli: iş türü, ülke ve para birimi değişmez", async () => {

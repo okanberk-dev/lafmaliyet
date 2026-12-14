@@ -54,7 +54,7 @@ ana dal **0.81.0**, son göç yine 0135.
 Birleştirmeden önce ana dal (#463, #455, #466) zincirin beş dalına baştan sona sırayla alındı, hepsinin CI'ı yeniden yeşil
 geçti. Her PR'ın ayrıntısı kendi kaydında (§1).
 
-**Mağaza paketi (14 Ara; #471 birleşti, 5ded7934):** dal `magaza-paketi` (taban ana dal 0.80.0, #470),
+**Mağaza paketi (14 Ara 18:36'da birleşti, ana dal 5ded7934):** dal `magaza-paketi` (taban ana dal 0.80.0, #470),
 okanberk-dev/lafmaliyet#471, sürüm **0.81.0**, göç yok. Altı dal ayrı ağaçlarda yazıldı, her biri bağımsız incelendi ve
 bulguları düzeltildi; sonra bu sırayla merge commit ile tek dala alındı. Çakışma yalnız son dalda (MAGAZA-STOK.md §8, `tests/perakende-katalog.test.ts`'in sızıntı
 kapısı); iki taraf birlikte tutuldu. Asistanın bilgi tabanı yeniden üretildi. Tuzla ve Marina: kasanın menü yanıtı, zil,
@@ -67,8 +67,15 @@ harcaması varsa uyarı çıkar, şirket tipi "şahıs" seçilirse Ödemeler'in 
 | `kategorisiz-kart-harcamasi` | Aylık harcamalar'da yazılamamış şirket kartı harcaması uyarısı (neden, tutar, "Kasada aç"); yalnız okur, hiçbir toplam bu listeyi okumaz | ✓ 14 Ara tarayıcıda bakıldı (ana dal, Marina seçili ve "Tümü", 320/768/1280 px): başlık sayıyı ve toplamı (1.325,75 ₺) doğru yazar, kategorisiz ve "panelde yok" nedenleri ayrı, iki "Kasada aç", taşma yok, sayfa hatası yok |
 | `magaza-secici-kapsami` | KP-56'nın şube seçicisi: kasa, vardiya ve stok sayfalarının şube sorusu `gorunurSubeler`'den (şubesiz personele mağaza çıkmaz); stok sayfalarında yalnız ekranın açık olduğu şubeler (mağaza kimseye çıkmaz), tek kafede soru yok | ✓ 14 Ara ana dalda (5ded7934) elle koştu: `scripts/magaza-yetkileri-e2e.ts` 119 denetimin hepsi geçti (şubesiz personelin kasa, vardiya ve dört stok sayfasındaki sorusu çerezli ve çerezsiz, 320 px'te taşma ve 44 px) |
 | `magaza-belge-bildirimi` | KP-53: onay bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı zilde ("Onaylar") ve telefonda (Onay bildirimleri); alıcı yönetici ve o mağazanın müdürü; kafe zili aynı | — |
-| `magaza-menu-ucu` | KP-22'nin panel payı: perakende şubede kasanın menü ucu kataloğu `r<id>` kalemleriyle verir, katalog yazımları menü işaretini aynı işlemde oynatır; kafe yanıtı ve sabit testleri aynı. Türkiye'deki mağazanın ürünleri gönderilmez (`kdv_yok`, aşağıdaki soru) | KP-22'nin kasa payı (`lafpos`: mağaza alanlarının kasanın ürün tablosuna yazılması, `docs/03-ENTEGRASYON.md` §4e/§4i) |
+| `magaza-menu-ucu` | KP-22'nin panel payı: perakende şubede kasanın menü ucu kataloğu `r<id>` kalemleriyle verir, katalog yazımları menü işaretini aynı işlemde oynatır; kafe yanıtı ve sabit testleri aynı. Türkiye'deki mağazanın ürünleri gönderilmez (`kdv_yok`; soru 14 Aralık'ta yanıtlandı, `magaza-kdv` dalı) | KP-22'nin kasa payı (`lafpos`: mağaza alanlarının kasanın ürün tablosuna yazılması, `docs/03-ENTEGRASYON.md` §4e/§4i) |
 | `magaza-stok-ekrani` | KP-24a: Stok özeti ekranı (`/panel/magaza/stok`; yönetici değerle, müdür değersiz, personel açamaz) | KP-24b (sayım onayında farkın para değeri). ✓ 14 Ara tarayıcıda bakıldı (KES mağazası, yönetici ve müdür, 320/768/1280 px): taşma yok, dokunmatik hedefler 44 px, değer yalnız yöneticide, "₺" yok; İngilizce metinlerde "1 products" gibi çoğul hatası bulundu, 0.81.1 ile düzeltildi |
+
+**Mağaza KDV'si (14 Ara; okanberk-dev/lafmaliyet#473, sahibin izniyle 15 Ara gece turunda birleşti):** dal `magaza-kdv`,
+taban ana dal 5ded7934 (0.81.0, #471 birleşti), sürüm **0.82.0**, göç yok.
+
+| Dal | Ne (bu PR'da yapıldı) | Bilerek kalan |
+| --- | --- | --- |
+| `magaza-kdv` | Sahibin 14 Aralık kararı: mağazanın KDV'si. Şube ayarı `magaza.kdv` (yalnız mağaza; Ürünler ekranının başında yönetici ve o mağazanın müdürü, Şube ayarları'nda yalnız yönetici), seçim aynı işlemde yalnız o mağazanın menü işaretini oynatır. Ürünün `vergi_kodu`'su Türkiye'de oranın kendisi (20, 10, 1, 0), ürün formunda "KDV oranı" alanı, toplu işlemde "KDV oranı ata", içe aktarmada boş hücre değiştirmez ve vergi kodu olduğu gibi karşılaştırılır (mağazanın oranına eşit kod da yazılır, "-" temizler; ürün formu ve toplu işlem gibi; Türkiye'de "%20" ve "20%" 20 okunur). Türkiye kalemi yalnız `kdv` taşır, `taxCode` gitmez; Kenya'nın kalemi değişmedi (seçilmemişse B). Seçim kasanın kendi varsayılanından (Türkiye %10, Kenya B) farklıysa ekran kasada açılan ürünün onunla başladığını, Türkiye'de %1 seçilince kasanın formunda %1 olmadığını söyler. Oran tablosu yalnız panelin (`src/lib/perakende/vergi.ts`, 14 Aralık 2026 tarihli kaynak notu; kasanın profiline giden `ULKELER` değişmedi). Tuzla ve Marina: menü yanıtı, ETag, bağlantı yanıtı ve profil kilidi bayt bayt aynı (sabit test seçim sonrası da koşar) | Tarayıcı denemesi elle koşulur (CI'da yok): `scripts/magaza-kdv-e2e.ts`, 175/175 (predeploy, `next build`, port 3931). Oran yokken ürün formunun boş seçeneği ("Mağazanın oranı (seçilmedi)") 320 px'te kutudan 3 px taşar (bilgi altındaki uyarıda). Türkiye mağazasının ÖKC'sinde her oranın (özellikle %1) departmanı kasa tarafında kurulur (kasa payı). Oran tablosu elle güncellenir |
 
 **Sahibe sorular (hepsi varsayımla ilerledi; yanıtlar yalnız ayar, kural ve metin değiştirir):**
 - KP-21 toplu içe aktarma: 7 soru (§1'deki kayıt).
@@ -82,12 +89,6 @@ harcaması varsa uyarı çıkar, şirket tipi "şahıs" seçilirse Ödemeler'in 
 - KP-56 mağaza yetkileri: (1) müdür ürün ve fiyat yönetsin mi (varsayım: yönetir); (2) kör sayımda kapsam dışı ürünün adedi
   personele açık mı (varsayım: açık); (3) pasif mağazanın personeli oturumsuz mu (varsayım: evet); (4) şubesiz yeni hesap
   kuralının okuması; (5) farkın ve stoğun para değeri (varsayım: yalnız yönetici, KP-24).
-- **Türkiye'deki mağazanın KDV'si (KP-22, mağaza paketi):** Türkiye mağaza kataloğunda ürün başına KDV yok (vergi kodu yalnız
-  Kenya gibi kodlu vergili ülkede anlamlı). Önceki taslak her ürünü %20 tahminiyle kasaya gönderiyordu (kasanın Türkiye
-  varsayılanı %10); inceleme üzerine tahmin kaldırıldı: Türkiye'deki mağazanın ürünleri kasaya hiç gönderilmez, nedeni günlükte
-  `kdv_yok` (Kenya değişmedi: B %16, C %0, A muaf). **Soru:** Türkiye mağaza kataloğu hangi KDV'yi kullansın: ürün başına KDV
-  sütunu (göç ister) mı, şube düzeyinde tek bir mağaza KDV ayarı mı; oran kaç (kasanın kabul ettikleri %0, 1, 10, 20)?
-  Yanıta dek Türkiye'de açılacak bir mağazanın kasa menüsü boş kalır (docs/PERAKENDE-KATALOG.md §7).
 
 **Açık kalanlar:** Vergi: Ocak'ta 2027 kural dosyası (§6 Takvim). Ödemeler'in vergi şablonları, KP-56'nın şube seçicisi ve
 mağazanın "onay bekliyor" bildirimi (KP-53) #471 ile birleşti. Mağaza paketinden bilerek kalanlar: KP-24b ve KP-22'nin kasa payı
@@ -103,8 +104,9 @@ taşıyor (CI'ın Postgres'inde sorun yok); `tests/stok-kasa-sabit-db.test.ts` k
 klonda `tests/belgeler.test.ts`'in KALAN-ISLER iki testi düşebilir (CI'da geçer). Turbopack derlemesi sembolik bağlı
 `node_modules` ile çalışmaz; `cp -al` kopyasıyla derlenir.
 
-**Sıradaki:** KP-24b (sayım onayında farkın para değeri; 14 Ara akşamı ayrı dalda başladı), KP-20b, KP-47b; kasada
-KP-22'nin kasa payı (kasa oturumu); Türkiye mağazasının KDV'si sahibin yanıtıyla; Ocak'ta Vergi'nin 2027 kural dosyası.
+**Sıradaki:** KP-24b (sayım onayında farkın para değeri; okanberk-dev/lafmaliyet#474), KP-47b (kamerayla okutma;
+okanberk-dev/lafmaliyet#475), KP-20b; kasada KP-22'nin kasa payı (kasa oturumu); Türkiye mağazasının ÖKC'sinde KDV
+departmanları (kasa tarafı); Ocak'ta Vergi'nin 2027 kural dosyası.
 
 ## 1. Durum (10 Aralık 2026, sabah)
 
@@ -1112,4 +1114,5 @@ cirosu (Uzaktan › Raporlar).
 | Mühürleme işleyişi (5 Ara, sahip adına; itirazın varsa söyle) | Günlük iş bir sabahta şube başına en çok bir dönem mühürler (birikmiş dönem sonraki sabahlara). Mühür üç nedenle bekler: sayım kesinleşmedi (olağan, sessiz); geçici (yarış ya da kilit; not, ertesi sabah yeniden); engel (maliyeti okunamayan gelen transfer; kendiliğinden çözülmez). Engel günlük işi "kısmen" yapar, yöneticiye zilde ve sabah e-postasında ne yapılacağını söyleyen kısa satır gider; engel varken kart ve pencere "kendiliğinden mühürlenir" demez, düğme kapalıdır. Kendiliğinden açılış dondurma ve mühür yöneticilere telefon bildirimi ve Son gönderimler kaydı düşer (zilde görünmez; elle mühür bildirim göndermez). Düğme ekrandaki dönemi ve ayı gönderir, uyuşmazsa yazılmaz. Onay penceresi dönemde bekleyen giriş, satış ve gelmeyen gün sonu sayılarını söyler; "Ayı kapat" penceresi ertesi sabah stok açılışının/döneminin kesinleşeceğini söyler |
 | Asistan (EL1) | Ses kanalına yalnız izin listesi gider (tedarikçi faturaları ve kira/fatura/abonelik/sigorta hatırlatıcıları ad ve tutarla, gerisi sayı); fiyat yalnız öneri (Onaylar'a); yazı dökümü 90 gün, ses saklanmaz, görüşme 10 dk, 100 USD uyarısı. İçgörüler (AI1) ElevenLabs kullanmaz |
 | Panelde girilen şube fiyatı ezilmez | Site aynası elle girilmiş yürürlükteki şube fiyatını hiçbir yolda ezmez |
+| Mağazanın KDV'si (14 Aralık 2026, sahip) | "KDV'yi şubeler kendi belirleyebilsinler. ve ülkeye göre de sen en güncel olanını çekebilirsin". Mağaza şubesi varsayılan KDV'sini ülkesinin güncel oranlarından seçer (Türkiye %20 genel, %10 ve %1 indirimli, %0 istisna; Kenya B %16, C %0, A muaf; E ve D sunulmaz); yönetici ve o mağazanın müdürü değiştirir; ürün kendi oranını seçebilir. Türkiye'de seçim yoksa kendi oranı olmayan ürün kasaya gitmez (oran tahmin edilmez). Kafelere hiçbir şey eklenmez. Oran tablosu panelde elle güncellenir (kaynak ve tarih docs/PERAKENDE-KATALOG.md §7.1) |
 | Diğer | GERİ1 önceki sürüme dönüş kasadan ve Uzaktan'dan; sitenin e-Arşiv OAuth geçişi (O2) iptal (PT1); mobil paket tavanı yükseltilmez; Marina'nın ModPOS geçmişi aktarılmadı (MP4); şube başına elle Açık/Kapalı (site #324) |

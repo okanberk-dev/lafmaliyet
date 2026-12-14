@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
+import { MagazaKdv } from "@/components/magaza/magaza-kdv";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { KategoriSecici, UrunArama } from "@/components/magaza/urun-arama";
 import { UrunListesi, type ListeUrunu } from "@/components/magaza/urun-listesi";
@@ -31,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * tam barkodla okutma ürünü açar), durum süzgeci, kategori ağacı (her düğümde sayı; tıklamak önek süzgeci; telefonda açılır
  * liste), sunucuda 50'şerlik sayfa, satırda ad, nitelikler, kodlar, fiyat (liste fiyatı üstü çizili), vergi kodu, rozet ve son
  * bilinen stok (kör sayımda gizli). Toplu işlem ve Yeni ürün. Kapı `katalog.yonet` (yönetici, müdür); alış maliyeti listeye
- * hiç gelmez
+ * hiç gelmez. Başlığın altında mağazanın KDV'si (sahibin kararı, 14 Aralık 2026): varsayılan oranın seçimi ve uyarıları
  */
 export default function MagazaUrunlerPage({ searchParams }: PageProps<"/panel/magaza/urunler">) {
   return (
@@ -96,6 +97,9 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   return (
     <div lang={b.dil}>
       <PageHeader title={m.baslik} path={MAGAZA_URUNLER_YOLU} role={k.me.role} description={m.listeAciklama(k.sube.name, agac.toplam)} actions={eylem} />
+      <div className="mb-4">
+        <MagazaKdv subeId={k.sube.id} dil={b.dil} vergi={k.vergi} />
+      </div>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <aside className="hidden w-64 shrink-0 lg:block" aria-label={m.kategoriler} data-kategori-agaci="">
           <h2 className="mb-2 text-sm font-semibold text-ink">{m.kategoriler}</h2>

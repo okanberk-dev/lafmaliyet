@@ -1,10 +1,12 @@
 // Menü ucunda mağaza kalemi (KP-22; docs/ASILPOS.md › Kasanın menü ucu › Mağaza kalemi), veritabanısız:
-// - saf eşleme (src/lib/perakende/kasa-menu.ts): kimlik `r<n>`, KDV ve vergi kodu (Kenya B 16, C 0, A muaf; boşsa varsayılan;
-//   Türkiye'de oranın kaynağı yok: tahmin edilmez, ürün `kdv_yok` ile gönderilmez), kategori anahtarı ve adı, kategorisiz
+// - saf eşleme (src/lib/perakende/kasa-menu.ts): kimlik `r<n>`, KDV ve vergi kodu (Kenya B 16, C 0, A muaf; boşsa mağazanın
+//   varsayılanı, o da yoksa B; Türkiye'de ürünün oranı ya da mağazanın seçtiği oran (sahibin kararı, 14 Aralık 2026), ikisi
+//   de yoksa tahmin edilmez, ürün `kdv_yok` ile gönderilmez; Türkiye kalemi `taxCode` taşımaz), kategori anahtarı ve adı, kategorisiz
 //   ürün, `onMenu` (satışta ve arşivde değil), fiyatı 0 olan ürün gitmez, mağaza alanları yalnız doluyken, maliyet ve KRA
 //   alanları hiç;
 // - sorgu: `after` rakam ve `r<n>`; bozuk biçimler 400; sayfalama `r` kimlikleriyle ve `nextAfter` rakamla;
-// - kaynak: katalog ve içe aktarmanın her yazım yolu aynı işlemde menü işaretini oynatır; okuma maliyet sütununu seçmez;
+// - kaynak: katalog ve içe aktarmanın her yazım yolu ve mağazanın KDV seçimi aynı işlemde menü işaretini oynatır; okuma
+//   maliyet sütununu seçmez;
 //   çekirdek mağaza dalını yalnız iş türü perakende olan şubede açar.
 // Veritabanında uçtan uca: tests/perakende-kasa-menu-db.test.ts.
 
@@ -59,17 +61,44 @@ const satir = (o: Partial<PerakendeKasaSatiri> & { id: number }): PerakendeKasaS
 const KENYA = { country: "KE", locale: "en" };
 const TURKIYE = { country: "TR", locale: "tr" };
 
-test("KDV: Kenya'da ürünün vergi kodunun oranı (boşsa varsayılan B); tanınmayan kod gitmez; Türkiye'de oran tahmin edilmez", () => {
+test("KDV: Kenya'da ürünün vergi kodunun oranı (boşsa mağazanın varsayılanı, o da yoksa B); tanınmayan kod gitmez", () => {
   assert.deepEqual(perakendeKdv("B", "KE"), { ok: true, kdv: 16, taxCode: "B" });
   assert.deepEqual(perakendeKdv("C", "KE"), { ok: true, kdv: 0, taxCode: "C" });
   assert.deepEqual(perakendeKdv("A", "KE"), { ok: true, kdv: 0, taxCode: "A" }, "muaf: oran 0, kod ayrı");
-  assert.deepEqual(perakendeKdv(null, "KE"), { ok: true, kdv: 16, taxCode: "B" }, "boşsa şubenin varsayılanı");
+  assert.deepEqual(perakendeKdv(null, "KE"), { ok: true, kdv: 16, taxCode: "B" }, "boşsa ülkenin varsayılanı");
   assert.deepEqual(perakendeKdv("Z", "KE"), { ok: false, neden: "vergi_kodu" });
-  // Kodlu vergi kullanmayan ülkede katalogda oranın kaynağı yok (ürün başına KDV de şube varsayılanı da yok): oran
-  // uydurulmaz, ürün gönderilmez; vergi kodu yazılmış olsa da
+  // Mağaza başka varsayılan seçti (sahibin kararı, 14 Aralık 2026): kodsuz ürün onunla, kodlu ürün kendi koduyla
+  assert.deepEqual(perakendeKdv(null, "KE", "C"), { ok: true, kdv: 0, taxCode: "C" }, "mağazanın varsayılanı");
+  assert.deepEqual(perakendeKdv("B", "KE", "C"), { ok: true, kdv: 16, taxCode: "B" }, "ürünün kodu önce");
+  assert.deepEqual(perakendeKdv(null, "KE", "A"), { ok: true, kdv: 0, taxCode: "A" });
+  // Kayıtlı varsayılan ülkenin tablosunda değilse (eski ya da bozuk kayıt) yok sayılır: ülkenin varsayılanı
+  assert.deepEqual(perakendeKdv(null, "KE", "E"), { ok: true, kdv: 16, taxCode: "B" }, "E sunulmaz: B");
+  assert.deepEqual(perakendeKdv(null, "KE", "20"), { ok: true, kdv: 16, taxCode: "B" });
+});
+
+test("KDV: Türkiye'de ürünün oranı ya da mağazanın oranı; ikisi de yoksa tahmin edilmez (kdv_yok); taxCode hiç gitmez", () => {
+  // Mağaza oran seçmemiş: kendi oranı olmayan ürün gönderilmez; ürünün kendi oranı varsa gider
   assert.deepEqual(perakendeKdv(null, "TR"), { ok: false, neden: "kdv_yok" });
-  assert.deepEqual(perakendeKdv("B", "TR"), { ok: false, neden: "kdv_yok" });
   assert.deepEqual(perakendeKdv(null, null), { ok: false, neden: "kdv_yok" }, "ülkesi boş şube Türkiye sayılır");
+  assert.deepEqual(perakendeKdv("20", "TR"), { ok: true, kdv: 20 });
+  assert.deepEqual(perakendeKdv("10", "TR"), { ok: true, kdv: 10 });
+  assert.deepEqual(perakendeKdv("1", "TR"), { ok: true, kdv: 1 });
+  assert.deepEqual(perakendeKdv("0", "TR"), { ok: true, kdv: 0 }, "istisna: oran 0");
+  // Mağazanın oranı: kodsuz ürün onunla; ürünün oranı önce
+  assert.deepEqual(perakendeKdv(null, "TR", "20"), { ok: true, kdv: 20 });
+  assert.deepEqual(perakendeKdv("10", "TR", "20"), { ok: true, kdv: 10 }, "ürünün oranı önce");
+  assert.deepEqual(perakendeKdv("1", "TR", "20"), { ok: true, kdv: 1 });
+  assert.deepEqual(perakendeKdv(null, null, "0"), { ok: true, kdv: 0 });
+  // Türkiye'de tabloda olmayan kod (Kenya'nın harfi, eski oranlar %18 ve %8) gitmez; mağazanın oranı onu örtmez
+  for (const kod of ["B", "C", "A", "18", "8", "20%", "%20"]) {
+    assert.deepEqual(perakendeKdv(kod, "TR"), { ok: false, neden: "vergi_kodu" }, kod);
+    assert.deepEqual(perakendeKdv(kod, "TR", "20"), { ok: false, neden: "vergi_kodu" }, `${kod} (mağaza %20)`);
+  }
+  // Kayıtlı varsayılan tabloda yoksa yok sayılır: kendi oranı olmayan ürün yine gönderilmez
+  assert.deepEqual(perakendeKdv(null, "TR", "B"), { ok: false, neden: "kdv_yok" });
+  assert.deepEqual(perakendeKdv(null, "TR", "18"), { ok: false, neden: "kdv_yok" });
+  // Hiçbir Türkiye sonucunda taxCode anahtarı yok
+  for (const k of ["20", "10", "1", "0"]) assert.ok(!("taxCode" in perakendeKdv(k, "TR")), k);
 });
 
 test("kategori: yolun kararlı özeti kasanın anahtar kuralına uyar; ad yol, 60 harfi aşanın başı kısalır; kategorisiz Diğer / Other", () => {
@@ -174,7 +203,7 @@ test("eşleme: kimlik sırası ve r öneki; fiyat, onMenu, mağaza alanları yal
   for (const i of content.items) assert.ok(content.categories.some((c) => c.key === i.category), i.id);
 });
 
-test("eşleme: Türkiye mağazasında KDV tahmin edilmez, hiçbir ürün gitmez (kdv_yok); fiyatsız ürünün nedeni önce; kalem adı 120 harfte kesilir", () => {
+test("eşleme: Türkiye mağazası oran seçmemişken KDV tahmin edilmez (kdv_yok); fiyatsız ürünün nedeni önce; kalem adı 120 harfte kesilir", () => {
   const { content, atlanan } = perakendeMenuIcerigi(
     [satir({ id: 1, ad: "Nevresim", kategoriYolu: "Ev" }), satir({ id: 2, ad: "Havlu", vergiKodu: "B" }), satir({ id: 3, fiyat: 0 })],
     TURKIYE,
@@ -182,7 +211,7 @@ test("eşleme: Türkiye mağazasında KDV tahmin edilmez, hiçbir ürün gitmez 
   assert.deepEqual(content, { categories: [], items: [] }, "oran uydurulmaz: kasaya ürün de kategori de gitmez");
   assert.deepEqual(atlanan, [
     { id: 1, neden: "kdv_yok" },
-    { id: 2, neden: "kdv_yok" },
+    { id: 2, neden: "vergi_kodu" },
     { id: 3, neden: "fiyat_sifir" },
   ]);
   // Kalem adı kasanın sınırında kesilir (Kenya'da)
@@ -190,6 +219,63 @@ test("eşleme: Türkiye mağazasında KDV tahmin edilmez, hiçbir ürün gitmez 
   assert.deepEqual([i.kdv, i.taxCode, i.name.length], [16, "B", 120]);
   // Boş katalog: boş içerik
   assert.deepEqual(perakendeMenuIcerigi([], TURKIYE).content, { categories: [], items: [] });
+});
+
+test("eşleme: Türkiye mağazası %20 seçince kodsuz ürün %20, ürünün oranı önce; kalemde taxCode yok, Kenya kalemi değişmedi", () => {
+  const satirlar = [
+    satir({ id: 1, ad: "Nevresim", kategoriYolu: "Ev" }),
+    satir({ id: 2, ad: "Ekmek tabağı", vergiKodu: "10", kategoriYolu: "Ev" }),
+    satir({ id: 3, ad: "Kitap ayracı", vergiKodu: "0" }),
+    satir({ id: 4, ad: "Havlu", vergiKodu: "B" }),
+    satir({ id: 5, ad: "Peçete", vergiKodu: "1" }),
+  ];
+  const { content, atlanan } = perakendeMenuIcerigi(satirlar, { ...TURKIYE, vergiVarsayilani: "20" });
+  assert.deepEqual(
+    content.items.map((i) => [i.id, i.kdv]),
+    [
+      ["r1", 20],
+      ["r2", 10],
+      ["r3", 0],
+      ["r5", 1],
+    ],
+  );
+  for (const i of content.items) assert.ok(!("taxCode" in i), `${i.id}: Türkiye kaleminde taxCode yok`);
+  assert.deepEqual(atlanan, [{ id: 4, neden: "vergi_kodu" }], "Kenya'nın harfi Türkiye'de gitmez");
+  // Seçim yokken aynı katalog: yalnız kendi oranı olanlar
+  const secimsiz = perakendeMenuIcerigi(satirlar, TURKIYE);
+  assert.deepEqual(
+    secimsiz.content.items.map((i) => [i.id, i.kdv]),
+    [
+      ["r2", 10],
+      ["r3", 0],
+      ["r5", 1],
+    ],
+  );
+  assert.deepEqual(secimsiz.atlanan, [
+    { id: 1, neden: "kdv_yok" },
+    { id: 4, neden: "vergi_kodu" },
+  ]);
+  // Bozuk kayıtlı varsayılan yok sayılır
+  assert.deepEqual(perakendeMenuIcerigi(satirlar, { ...TURKIYE, vergiVarsayilani: "18" }), secimsiz);
+  // Kenya: varsayılan verilmeyince ve B verilince bayt bayt aynı; C seçilince kodsuz ürün C
+  const ke = [satir({ id: 1, kategoriYolu: "Home" }), satir({ id: 2, vergiKodu: "A" })];
+  const keBugun = JSON.stringify(perakendeMenuIcerigi(ke, KENYA));
+  assert.equal(JSON.stringify(perakendeMenuIcerigi(ke, { ...KENYA, vergiVarsayilani: "B" })), keBugun);
+  assert.equal(JSON.stringify(perakendeMenuIcerigi(ke, { ...KENYA, vergiVarsayilani: null })), keBugun);
+  const keC = perakendeMenuIcerigi(ke, { ...KENYA, vergiVarsayilani: "C" }).content.items;
+  assert.deepEqual(
+    keC.map((i) => [i.id, i.kdv, i.taxCode]),
+    [
+      ["r1", 0, "C"],
+      ["r2", 0, "A"],
+    ],
+  );
+  // Kalemin anahtar sırası bugünkü gibi (taxCode birimden sonra, liste fiyatından önce); Türkiye kaleminde yalnız taxCode eksik
+  const ortak = ["id", "rev", "name", "category", "kdv", "priceMinor", "priceMinorL", "onMenu", "sort", "image", "siteMenuId", "updatedAt", "birim"];
+  const [k1] = perakendeMenuIcerigi([satir({ id: 1, listeFiyati: 1_200_00 })], KENYA).content.items;
+  assert.deepEqual(Object.keys(k1), [...ortak, "taxCode", "listPriceMinor"]);
+  const [t1] = perakendeMenuIcerigi([satir({ id: 1, listeFiyati: 1_200_00 })], { ...TURKIYE, vergiVarsayilani: "20" }).content.items;
+  assert.deepEqual(Object.keys(t1), [...ortak, "listPriceMinor"]);
 });
 
 test("sorgu: after rakam ya da r<n>; kafe biçimi aynı; bozuk biçimler 400", () => {
@@ -237,7 +323,12 @@ test("kaynak: katalog ve içe aktarmanın her yazım yolu menü işaretini aynı
   assert.ok(arsiv.indexOf("if (!!eski.arsivlendiAt === arsiv) return eski;") < arsiv.indexOf("await touchBranchMenu(tx, [sube.id]);"), "arşiv: zaten öyleyse işaret yok");
   const toplu = katalog.slice(katalog.indexOf("export async function topluUygula"));
   assert.ok(toplu.indexOf("if (!yazilacak.length) return") < toplu.indexOf("await touchBranchMenu(tx, [sube.id], simdi);"), "toplu: yazım yoksa işaret yok");
-  assert.equal([...katalog.matchAll(/await touchBranchMenu\(/g)].length, 4);
+  // Mağazanın KDV seçimi (sahibin kararı, 14 Aralık 2026): yalnız değer değişince, ayarla aynı işlemde
+  const kdv = parca("export async function magazaKdvYaz", "export function magazaKdvGorunumu");
+  assert.ok(kdv.indexOf("if (once === yeni) return { degisti: false, varsayilan: yeni };") < kdv.indexOf("await putBranchSetting(tx, STORE_VAT_GROUP, b.id"), "KDV: aynı seçim yazılmaz");
+  assert.ok(kdv.indexOf("await putBranchSetting(tx, STORE_VAT_GROUP, b.id") < kdv.indexOf("await touchBranchMenu(tx, [b.id]);"), "KDV: ayarla aynı işlemde");
+  assert.match(kdv, /return db\.transaction\(async \(tx\) => \{/);
+  assert.equal([...katalog.matchAll(/await touchBranchMenu\(/g)].length, 5);
   const ice = read("src/server/perakende/ice-aktarma.ts");
   const uygula = ice.slice(ice.indexOf("export async function iceAktarmaUygula"), ice.indexOf("async function planiYaz"));
   assert.ok(uygula.indexOf("await planiYaz(") < uygula.indexOf("await touchBranchMenu(tx, [guncel.id], at);"), "içe aktarma uygulaması");

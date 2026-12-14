@@ -406,6 +406,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Mağaza yetkilerinin tarayıcı denemesi (KP-56; npm test'te değil, elle koşulur): kendi deneme şubelerinin belgelerini
     // kendi yerel veritabanında veri katmanıyla açar ve siler (yalnız localhost)
     "scripts/magaza-yetkileri-e2e.ts",
+    // Mağazanın KDV'sinin tarayıcı denemesi (14 Aralık 2026; npm test'te değil, elle koşulur): önceki koşunun kendi deneme
+    // şubelerindeki belgelerini kendi yerel veritabanında siler (belge açmaz; yalnız localhost)
+    "scripts/magaza-kdv-e2e.ts",
     // Stok özeti (KP-24a): kasanın gerçek ya da deneme özeti (stokOzeti), son onaylı ya da uygulanmış sayımın anı ve açılış
     // sayımı yapıldı mı (yalnız okur; belgeye yazmaz; yalnız stok.onay, kafede ve "Tümü"de mağaza kapısı inmez)
     "src/server/perakende/stok-ozeti.ts",
