@@ -26,8 +26,10 @@ tahmin yalnız Marina'nındı; Marina'nın rakamları değişmedi.
 
 - **Ekran:** `/panel/sayim/tahmini` ("Tahmini stok"). Stok sayımı'nda şube seçiliyken başlıktaki **Tahmini stok**
   düğmesiyle açılır (şubenin geçiş günü seçiliyse); kritik kalem varsa Genel bakış ve Bugün'deki karttan da. Ekran seçili
-  şubenin tahminidir; "Tümü" ya da online kanal seçiliyken iki kasa açıksa önce şube sorulur (Stok sayımı gibi). Menüye
-  ayrı satır eklenmedi.
+  şubenin tahminidir; "Tümü" ya da online kanal seçiliyken iki kasa açıksa önce şube sorulur (Stok sayımı gibi). Soruda
+  yalnız bu ekranın açık olduğu şubelerin düğmesi vardır (14 Aralık 2026): mağaza şubesinin düğmesi yönetici dahil
+  kimseye çıkmaz; tek kafe şubesi açıksa soru sorulmaz, ekran o şubeyle açılır. Kaçak raporunun şube sorusu bugünkü gibi.
+  Menüye ayrı satır eklenmedi.
 - **Yönetici:** liste, kritik eşik alanı ve eşik önerisi, tedarik süresi seçimi, online siparişlerin uyarısı ve
   **Siteden al** düğmesi, "Bu şubeye gelen faturalar" kartı (faturanın şubesini seçer). Eşik ve Siteden al ekranın şubesine
   yazılır (form şubeyi gönderir, sunucu sayım şubesiyle aynı kuralla doğrular).

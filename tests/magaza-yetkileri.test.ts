@@ -14,8 +14,8 @@ import { join, relative } from "node:path";
 import { test } from "node:test";
 
 import { BOTTOM_NAV, bottomNavFor, MAGAZA_PALETI, NAV_TREE, navTreeFor, paletSayfalari, screenFeatureOn, type NavItem } from "../src/components/panel/nav";
-import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
-import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
+import { BRANCH_FEATURE_IDS, branchFeatures, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
+import { ALL_BRANCHES, type BranchRow, defaultTill, tillBranches, toplamaSubeleri } from "../src/lib/branches";
 import { ekranParadaAcik } from "../src/lib/ekran-para";
 import { magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
 import {
@@ -491,6 +491,61 @@ test("kural b, \"Tümü\" ve yazım: kilitsiz personelin göremediği şubeler; 
   assert.match(form, /const gizli = gorunmeyenSubeRet\(g, raw, "yazim"\);\n\s+if \(gizli\) throw new UserError\(gizli\);\n\s+const \{ subeler: known, kilit: lock \} = g;/);
   // Kimlikle açılan kayıt: kilitli personelin kuralı, sonra göremediği şube
   assert.match(kapsam, /return otherBranchError\(branchId, g\.kutuk, g\.kilit\) \?\? gorunmeyenSubeRet\(g, branchId, "kayit"\);/);
+});
+
+test("kural b, şube sorusu: kasa, vardiya ve stok sayfalarının \"Hangi şubenin …?\" sorusu kişinin görebildiği şubelerle (KP-56 artığı)", () => {
+  // Sayfaların kurduğu liste: görünen kütük (seciciSubeleri) → kasalar (kasa: toplamaSubeleri; vardiya ve sayım: tillBranches)
+  const sorulan = (rows: readonly BranchRow[], kisi: { role: "admin" | "manager" | "staff" } | null, kilit: string | null, liste = tillBranches) => liste(seciciSubeleri(rows, kisi, kilit)).map((b) => b.id);
+  const sorulur = (ids: readonly string[], scope: string) => ids.length > 1 && !ids.includes(scope);
+  // Şubesiz personel: iki kafe ve mağazalar varken yalnız kafelerin düğmesi; tek kafe ve Türk lirası mağaza varken soru yok
+  assert.deepEqual(sorulan(KUTUK, { role: "staff" }, null), ["tuzla", "marina"]);
+  assert.deepEqual(sorulan(KUTUK, { role: "staff" }, null, toplamaSubeleri), ["tuzla", "marina"]);
+  const tekKafe = [tuzla, izmir];
+  assert.deepEqual(sorulan(tekKafe, { role: "staff" }, null), ["tuzla"]);
+  assert.equal(sorulur(sorulan(tekKafe, { role: "staff" }, null), ALL_BRANCHES), false, "tek kafe + TRY mağaza: soru yok, sayfa kafeyle açılır");
+  assert.equal(sorulur(sorulan(tekKafe, { role: "staff" }, null, toplamaSubeleri), ALL_BRANCHES), false, "kasa da");
+  assert.equal(defaultTill(ALL_BRANCHES, [...seciciSubeleri(tekKafe, { role: "staff" }, null)]), "tuzla", "Tahmini stok: tek görünen kasa açılır");
+  // Yönetici, müdür ve kilitli personel bugünkü gibi (liste kütüğün kendisi)
+  assert.deepEqual(sorulan(tekKafe, { role: "admin" }, null), ["tuzla", "izmir"]);
+  assert.equal(sorulur(sorulan(tekKafe, { role: "admin" }, null), ALL_BRANCHES), true, "yönetici: mağazanın düğmesi bugünkü gibi");
+  assert.equal(defaultTill(ALL_BRANCHES, [...seciciSubeleri(tekKafe, { role: "admin" }, null)]), null, "yönetici: Tahmini stok bugünkü gibi sorar");
+  assert.deepEqual(sorulan(KUTUK, { role: "manager" }, "izmir"), sorulan(KUTUK, { role: "admin" }, null));
+  assert.deepEqual(sorulan(KUTUK, { role: "staff" }, "tuzla"), sorulan(KUTUK, { role: "admin" }, null));
+  // Kafe (Tuzla ve Marina) bugünkü gibi: mağaza yokken herkesin listesi aynı
+  for (const kisi of [{ role: "admin" as const }, { role: "staff" as const }, null]) assert.deepEqual(sorulan([tuzla, marina], kisi, null), ["tuzla", "marina"]);
+  // Kaynak: sayfalar listeyi gorunurSubeler'in görünen kütüğünden kurar, şube sorusu ve "birden çok kasa" o listeyle
+  const kasa = read("src/app/panel/kasa/page.tsx");
+  const icerik = kasa.slice(kasa.indexOf("async function CashContent("));
+  assert.match(icerik, /const \[scope, g\] = await Promise\.all\(\[currentBranchScope\(\), gorunurSubeler\(\)\]\);\n\s+const branches = g\.kutuk;\n(?:\s+\/\/.*\n)+\s+const tills = toplamaSubeleri\(g\.subeler\);\n\s+const many = tills\.length > 1;/);
+  const vardiya = read("src/app/panel/vardiya/page.tsx");
+  assert.match(vardiya, /const \[scope, g\] = await Promise\.all\(\[currentBranchScope\(\), gorunurSubeler\(\)\]\);\n\s+const lock = g\.kilit;\n\s+const physical = shiftBranches\(g\.subeler\);/);
+  for (const [yol, ekran] of [
+    ["src/app/panel/sayim/page.tsx", '"/panel/sayim"'],
+    ["src/app/panel/sayim/eldeki/page.tsx", "STOCK_LEDGER_PATH"],
+    ["src/app/panel/sayim/gecmis-donem/page.tsx", "STOCK_PERIOD_PATH"],
+    ["src/app/panel/sayim/mal-girisi/page.tsx", "STOCK_ENTRY_PATH"],
+  ]) {
+    const sayfa = read(yol);
+    assert.match(sayfa, /gorunurSubeler\(\)/, yol);
+    // Sorulan şubeler: görünen kütükte ekranın açık olduğu şubeler (sayfanın kapısıyla aynı kural)
+    assert.ok(sayfa.includes(`const tills = ekranAcikSubeler(${ekran}, g.subeler);`), `${yol}: soru ekranın açık olduğu şubelerle`);
+    assert.doesNotMatch(sayfa, /tillBranches\(branches\)/, `${yol}: kütüğün tamamıyla soru yok`);
+  }
+  // Stok sayımı'nın şube adı ve stok değerinin kipi görünen kasaların sayısıyla (bugünkü gibi; yalnız soru süzülür)
+  assert.match(read("src/app/panel/sayim/page.tsx"), /const gorunen = tillBranches\(g\.subeler\);\n\s+const branchLabel = gorunen\.length > 1 \? branch\.name : null;/);
+  assert.match(read("src/app/panel/sayim/mal-girisi/page.tsx"), /const transferTargets = admin \? tillBranches\(g\.subeler\)\.filter\(/);
+  assert.match(read("src/app/panel/sayim/tahmini/page.tsx"), /const pick = await pickStockBranch\(undefined, \{ ekran: STOCK_ESTIMATE_PATH \}\);/);
+  assert.match(read("src/server/data/stock-estimate.ts"), /const sorulan = opts\.ekran && !tillBranches\(branches\)\.some\(\(b\) => b\.id === scope\) \? ekranAcikSubeler\(opts\.ekran, branches\) : branches;\n\s+const id = defaultTill\(scope, sorulan\);/);
+  // Kafe ekranı olan stok sayfalarında mağaza kimsenin sorusunda yok (yönetici dahil), kafeler hep var (kapının kuralı)
+  const sayimAcik = (rows: readonly BranchRow[]) => tillBranches(rows).filter((b) => screenFeatureOn("/panel/sayim", branchFeatures(b), b, b.currency)).map((b) => b.id);
+  assert.deepEqual(sayimAcik([tuzla, marina, nairobi, izmir]), ["tuzla", "marina"]);
+  assert.deepEqual(sayimAcik([tuzla, izmir]), ["tuzla"], "tek kafe + TRY mağaza: yöneticide de soru yok");
+  for (const yol of ["/panel/sayim/eldeki", "/panel/sayim/gecmis-donem", "/panel/sayim/mal-girisi", "/panel/sayim/tahmini"])
+    assert.equal(screenFeatureOn(yol, branchFeatures(izmir), izmir, izmir.currency), false, `${yol} mağazada kapalı`);
+  assert.match(read("src/server/data/stock-estimate.ts"), /const \[scope, kutuk\] = await Promise\.all\(\[currentBranchScope\(\), listBranches\(db\)\]\);\n\s+const branches = await gorunurKutuk\(kutuk\);\n/);
+  assert.match(read("src/server/branch-scope.ts"), /export async function gorunurKutuk\(branches: readonly BranchRow\[\]\): Promise<readonly BranchRow\[\]> \{\n\s+return seciciSubeleri\(branches, await requestUser\(\), await lockedBranch\(branches\)\);/);
+  // Seçici bileşenine dokunulmaz: listeyi sayfa verir
+  assert.doesNotMatch(read("src/components/panel/branch-chooser.tsx"), /seciciSubeleri|gorunurSubeler/);
 });
 
 test("kural c: pasif mağaza ya da yurt dışı şubesinin personeli oturumsuz (müdürün emsali); kafe personeli bugünkü gibi", () => {
