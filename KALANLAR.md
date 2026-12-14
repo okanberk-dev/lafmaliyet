@@ -51,9 +51,9 @@ yazıldı. Sahip aynı saatlerde kasa deposunda başka oturumda çalıştığı 
 Birleştirmeden önce ana dal (#463, #455, #466) zincirin beş dalına baştan sona sırayla alındı, hepsinin CI'ı yeniden yeşil
 geçti. Her PR'ın ayrıntısı kendi kaydında (§1).
 
-**Açık PR: mağaza paketi (14 Ara; birleşmedi, ajan birleştirmez):** dal `magaza-paketi` (taban ana dal 0.80.0, #470), tek PR,
-sürüm **0.81.0**, göç yok. Altı dal ayrı ağaçlarda yazıldı, her biri bağımsız incelendi ve bulguları düzeltildi; sonra bu sırayla
-merge commit ile tek dala alındı. Çakışma yalnız son dalda (MAGAZA-STOK.md §8, `tests/perakende-katalog.test.ts`'in sızıntı
+**Açık PR: mağaza paketi (14 Ara; birleşmedi, ajan birleştirmez):** dal `magaza-paketi` (taban ana dal 0.80.0, #470),
+okanberk-dev/lafmaliyet#471, sürüm **0.81.0**, göç yok. Altı dal ayrı ağaçlarda yazıldı, her biri bağımsız incelendi ve
+bulguları düzeltildi; sonra bu sırayla merge commit ile tek dala alındı. Çakışma yalnız son dalda (MAGAZA-STOK.md §8, `tests/perakende-katalog.test.ts`'in sızıntı
 kapısı); iki taraf birlikte tutuldu. Asistanın bilgi tabanı yeniden üretildi. Tuzla ve Marina: kasanın menü yanıtı, zil,
 kasa, vardiya ve stok sayfalarının şube sorusu bugünkü gibi; bilerek değişenler: Aylık harcamalar'da yazılamamış şirket kartı
 harcaması varsa uyarı çıkar, şirket tipi "şahıs" seçilirse Ödemeler'in vergi kartları değişir (firma geneli).
