@@ -380,11 +380,25 @@ export const olayKimligi = z
   .transform((v) => v.toLowerCase());
 /** Cihazın kimliği: sır olmayan rastgele kimlik (telefon) ya da `kasa:<kasa kimliği>` */
 const CIHAZ = /^(kasa:)?[A-Za-z0-9_-]{8,64}$/;
+/**
+ * Cihazdan ve kasadan gelen anların makul aralığı (UTC yılı): dışındaki değer biçim hatasıdır, veritabanına gitmez (Postgres
+ * 0000 yılını reddeder; yazım 500 dönüp kasayı ve telefonun kuyruğunu sonsuz yeniden denemeye sokardı)
+ */
+export const AN_YIL_ARALIGI = { en: 2000, son: 2100 } as const;
+export const anMakul = (d: Date): boolean => !Number.isNaN(d.getTime()) && d.getUTCFullYear() >= AN_YIL_ARALIGI.en && d.getUTCFullYear() <= AN_YIL_ARALIGI.son;
+/**
+ * Cihazın saatiyle gelen an (okutmanın `zaman`'ı, `gonderim`): yalnız veritabanının saklayabildiği aralık (UTC yılı 1–9999).
+ * Saati sıfırlanmış telefonun (1970) okutması reddedilmez: an `zaman + (varış − gonderim)` ile panel saatine çevrilir, cihazın
+ * saati ayrıca saklanır (sözleşme › İlk okutma anı). 2000–2100 aralığı (`anMakul`) yalnız kasanın kendi saatiyle yazdığı
+ * anlarda (özet, uygulandı): imzası ±300 sn tutan kasanın saati doğrudur
+ */
+export const anSaklanabilir = (d: Date): boolean => !Number.isNaN(d.getTime()) && d.getUTCFullYear() >= 1 && d.getUTCFullYear() <= 9999;
 const isoAn = (ad: string) =>
   z
     .string({ message: `${ad} yok` })
     .datetime({ offset: true, message: `${ad} geçersiz` })
-    .transform((v) => new Date(v));
+    .transform((v) => new Date(v))
+    .refine(anSaklanabilir, { message: `${ad} geçersiz` });
 
 /** Tek okutma olayı: barkod ya da ürün kimliği (elle seçim) zorunlu; adet sıfır olamaz, eksi yalnız geri almada */
 export const okutmaSemasi = z

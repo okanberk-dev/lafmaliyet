@@ -918,6 +918,13 @@
       "when": 1797003353405,
       "tag": "0130_magaza_stok_belgesi",
       "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1797013710304,
+      "tag": "0131_magaza_stok_ozeti",
+      "breakpoints": true
     }
   ]
 }

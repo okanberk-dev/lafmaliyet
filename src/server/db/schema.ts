@@ -3970,7 +3970,7 @@ export const magazaStokBelgeleri = pgTable(
     kasaDurumSayi: integer("kasa_durum_sayi"),
     kasaDurumAt: timestamp("kasa_durum_at", { withTimezone: true }),
     /** Kasanın bildirimlerinin tekrar anahtarları (KP-46b; bildirim türü → { surum, anahtar, neden }) */
-    kasaBildirimleri: jsonb("kasa_bildirimleri").$type<Record<string, { surum: number; anahtar: string; neden?: string }>>().notNull().default(sql`'{}'::jsonb`),
+    kasaBildirimleri: jsonb("kasa_bildirimleri").$type<Record<string, { surum: number; anahtar: string; neden?: string; anahtarlar?: string[] }>>().notNull().default(sql`'{}'::jsonb`),
     /** Sonuçta kapsamda olup sonuca giremeyen stoklu kasa ürünü sayısı */
     disarida: integer("disarida"),
     acanId: integer("acan_id").references(() => users.id, { onDelete: "set null" }),
@@ -4116,5 +4116,44 @@ export const magazaStokBelgeSatirlari = pgTable(
     check("magaza_stok_belge_satirlari_sayilan_ck", sql`${t.sayilan} >= 0`),
     check("magaza_stok_belge_satirlari_karar_ck", sql`${t.karar} is null or ${t.karar} in ('onay', 'ret')`),
     check("magaza_stok_belge_satirlari_uygulanmadi_ck", sql`${t.uygulanmadi} is null or ${t.uygulanmadi} in ('urun_yok', 'hizmet')`),
+  ],
+);
+
+/**
+ * Mağazanın stok özeti (KP-46b; sözleşme docs/MAGAZA-STOK-SOZLESME.md › Bildirimler `ozet`): kasanın defterindeki bakiyelerin
+ * kopyası, şube başına son gerçek (`egitim` false) ve son deneme (`egitim` true) özeti. Panel defter tutmaz; Stok ekranı (KP-24)
+ * kalan, tükenen ve eksiye düşeni buradan gösterir. Anı saklanandan yeni olmayan özet yazılmaz; gerçek özet ve `deneme_bitti`
+ * deneme özetinin bakiyelerini siler (satır, tekrar anahtarı için kalır: `bakiyeler` boş). Kasanın "uygulandı" bildirimindeki
+ * bakiyeler aynı kipin özetine işlenir. Yazan ve okuyan yalnız src/server/perakende/stok-kasa.ts ve stok-belgesi.ts
+ */
+export const magazaStokOzetleri = pgTable(
+  "magaza_stok_ozetleri",
+  {
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    /** Kasanın deneme kipindeki özeti mi (gerçek özetin yerine geçmez) */
+    egitim: boolean("egitim").notNull(),
+    /** Bakiyenin okunduğu an (panel saatine çevrilmiş) */
+    an: timestamp("an", { withTimezone: true }).notNull(),
+    /** `gun_sonu`, `belge`, `deneme_bitti` */
+    neden: text("neden").notNull(),
+    /** Gün sonunda kapanan iş günü (YYYY-AA-GG) */
+    gun: text("gun"),
+    /** `[perakendeId, miktar]`; boş: deneme özeti silindi */
+    bakiyeler: jsonb("bakiyeler").$type<[number, number][]>(),
+    /** Perakende kimliği olmayan stoklu kasa ürünü sayısı */
+    disarida: integer("disarida").notNull().default(0),
+    /** Özeti gönderen kasanın kimliği ve kaydın tekrar anahtarı */
+    kasaKimligi: text("kasa_kimligi").notNull(),
+    anahtar: text("anahtar").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.branchId, t.egitim] }),
+    check("magaza_stok_ozetleri_neden_ck", sql`${t.neden} in ('gun_sonu', 'belge', 'deneme_bitti')`),
+    check("magaza_stok_ozetleri_bakiyeler_ck", sql`${t.bakiyeler} is null or jsonb_typeof(${t.bakiyeler}) = 'array'`),
+    check("magaza_stok_ozetleri_kasa_kimligi_ck", sql`${t.kasaKimligi} ~ '^[A-Za-z0-9_-]{8,64}$'`),
   ],
 );

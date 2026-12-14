@@ -150,6 +150,13 @@ bir KES şubesi yalnız var olarak Tuzla ve Marina'nın çıktısını değişti
 şubeler, özet e-postası gruplaması para birimine göre); o güne dek Kenya şubesi açılmaz (docs/SUBE.md › Yeni şube: sihirbaz). Sahipte: PR açıklamalarındaki araç satırını silmek (iz denetimi), göç provası,
 birleştirme.
 
+**KP-45 mağaza stok belgesi sözleşmesi (11 Ara; dal `stok-belgesi`, yalnız belge, sürüm artmaz):** [docs/MAGAZA-STOK-SOZLESME.md](docs/MAGAZA-STOK-SOZLESME.md)
+(geliştirici belgesi, asistanın bilgisine girmez; `knowledge-data.ts` değişmedi), `docs/ASILPOS.md`'de tek cümlelik
+bağlantı. Kasadaki eşi AsilPOS deposunda `docs/03-ENTEGRASYON.md` §4l (dal `stok-belgesi`); iki belgenin ortak bölümü
+birebir aynı. Defter kasada; sayım, mal kabul ve çıkış panelde belge; kasa bağlantı sorusundaki `stok` işaretiyle çeker,
+sonucu, durumu, uygulandığını ve stok özetini imzalı uçlarla yollar. Tuzla ve Marina'nın bağlantı yanıtı değişmez. Sırada:
+KP-46a (model ve eylemler, KP-20'den sonra), KP-46b (kasa uçları ve altın test).
+
 **KP-8 panel payı (P2, 9 Ara):** dal `kp8-gun-para-birimi` (`para-altin-testleri`'nin ucundan, sürüm 0.67.1; göç yok). Gün
 yükünde isteğe bağlı `currency` (yoksa TRY; biçim bozuksa 400), `PAYMENT_KINDS`'e `mobil`; kabul kapısı
 `GUN_KABUL_PARA_BIRIMLERI = ["TRY"]` (`src/lib/asilpos/day.ts`, kod sabiti; KES'i plan §5.1 P12 ekler). Şubenin para birimi
@@ -239,6 +246,26 @@ düzeltmeleri: kasanın "bekliyor" durumu sürüm değişince silinir ve yalnız
 belgenin açılışından önceye düşmez (sözleşmenin iki kopyasına yazıldı; dosyadan yüklenen açılış sayımı, KP-48c, bu sınıra
 bağlı değil: yükleme yolu alt sınırı uygulamamalı); sonradan metreye çevrilen ürün ve 12.000'i aşan geç okutma sayımı kasaya göndermez; ürün başına toplam 1.000.000;
 `stok.say`/`stok.onay` satırları ROLLER.md'de ekran gelene dek yorumda (asistanın bilgi tabanı taban daldakiyle aynı).
+
+**KP-46b mağaza stok belgesinin kasa uçları (11 Ara):** panelde dal `stok-kasa-uclari`, `stok-belgesi-model`'in üstünde,
+`stok-belgesi` (KP-45 sözleşmesi) birleştirilerek (sürüm artmadı, ekran yok; göç 0131 yalnız ekleme: şubenin stok özeti
+tablosu; itilmedi, PR yok). Altı imzalı uç (`/api/panel/pos/stok/belgeler`, `belge/sonuc`, `belge/durum`, `belge/uygulandi`,
+`belge/olaylar`, `ozet`): şube imzanın şubesi, tekrar anahtarı her denetimden önce, tek işlem, işlem geçmişine "AsilPOS";
+liste sayfalı (1 MB, `devam`), başka kasanın çektiği belge görünmez, "Kasayı serbest bırak" uygulanmamış belgeleri bırakır.
+Bağlantı yanıtına `stok: { isaret, v }` yalnız perakende ve stoğu açık şubede; kafede sorgu yok, yanıt bayt bayt aynı (sorgu
+günlüğüyle altın test `tests/stok-kasa-sabit-db.test.ts`, dosyalar taban dalda üretildi). Kafenin "Kasadan mal girişi"
+uçları perakende şubeye 409 `perakende_sube`. Kasanın bildirdiği stok seviyesi saklanır; düşükse Bitir, tamamla ve onay
+uyarı döndürür (engellemez). Yeni zamanlayıcı ve itme yok. Sıradaki: KP-48a (telefonun okutma ucu), kasada KP-16b (bu
+uçları çağıran yan), KP-48, KP-49 (ekranlar; uyarıyı gösterir), KP-24 (özet ekranı); docs/MAGAZA-STOK.md §9.
+İncelemenin düzeltmeleri (aynı dal): liste adayları kilitlenir (aynı anda çeken iki kasadan yalnız biri belgeyi alır);
+sonuçta sayılmayanlara 12.000 sınırı yok (onay Sıfırla'yı denetler); özet şube başına kilitle (eşzamanlı yeniden deneme tek
+kayıt), bakiyelerde yalnız şubenin ürünleri, 10 dakikadan ileri anlı özet 400; durumda eski anahtarın yeniden denemesi
+`tekrar`; kasanın kendi anları (özet, uygulandı) 2000–2100, cihazın saatiyle gelenler 1–9999 (saati 1970'te kalmış
+telefonun okutması kabul edilir; dışı 400, 500 değil); sayılmayanların kimlikleri tek dizi parametresiyle; kafe şubesinin imzasıyla bildirimler mağaza tablolarını okumadan
+`perakende_degil`; hata günlüğü sorgu parametresiz; Bitir, tamamla ve onay belgenin kasaya giden biçimini ölçer (1 MB'a zarf
+payıyla sığmazsa eylem geri alınır). Sözleşmenin iki kopyasına (panelde `stok-belgesi`, kasada §4l; aynı metin) yazıldı:
+satır sınırı sayfayı tek başına tutmaz, panel kasaya giden biçimi eylemde ölçer; özetin anı panel saatinden 10 dakikadan
+çok ileriyse 400 `invalid` (`an`). Bugünkü kasa saat farkını `simdi`'den ölçtüğü için ikincisinden etkilenmez.
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
