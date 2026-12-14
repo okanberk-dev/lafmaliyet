@@ -19,7 +19,7 @@ import {
   type SayimOlayYaniti,
 } from "@/lib/perakende/sayim-ucu";
 import { cihazAdiOf } from "@/lib/perakende/sayim-onay";
-import { BELGE_KAPALI, OKUTMA_RED_NEDENLERI, okutmaBarkodu, type OkutmaGirdisi, type OkutmaRedNedeni } from "@/lib/perakende/stok-belgesi";
+import { BELGE_KAPALI, BELGE_TURLERI, OKUTMA_RED_NEDENLERI, okutmaBarkodu, type OkutmaGirdisi, type OkutmaRedNedeni } from "@/lib/perakende/stok-belgesi";
 import { can, isAdmin } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { getCurrentUser } from "@/server/auth/dal";
@@ -52,8 +52,9 @@ import {
  * yanıtın biçimi.
  *
  * Kapı sırası: oturum → yetki → şube (yalnız şubeler tablosu: kafe şubesinde `perakende_degil`, mağaza tablolarına hiç
- * gidilmez) → belge (sayım ve bu şubenin olmalı; başka şubenin belgesi `belge_yok`). Kör sayım: yanıtlarda beklenen, fark,
- * stok ve kasanın sonucu yok; yalnız sayılan.
+ * gidilmez) → belge (bu şubenin olmalı; başka şubenin belgesi `belge_yok`). Mal kabul ve stok çıkışı da aynı uçlarla okutulur
+ * (KP-49; sözleşme aynı, GET belge yanıtının başlığına yalnız `tur` eklendi). Kör sayım: yanıtlarda beklenen, fark, stok ve
+ * kasanın sonucu yok; yalnız sayılan.
  */
 
 export const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -162,7 +163,7 @@ export async function olaylariAl(request: Request): Promise<Response> {
     const z = p.data;
     const { kisi, subeId } = await kapi(z.sube, true);
     if (z.kisi !== kisi.id) throw new KapiHatasi("baska_kullanici");
-    await sayimBasligi(kisi, z.belge, subeId);
+    await sayimBasligi(kisi, z.belge, subeId, undefined, BELGE_TURLERI);
 
     const sonuclar: SayimOlaySonucu[] = [];
     const urunIds = new Set<number>();
@@ -226,7 +227,7 @@ export async function olaylariAl(request: Request): Promise<Response> {
       }
     }
 
-    const [toplam, belge] = await Promise.all([gonderiminToplamlari(z.belge, { urunIds: [...urunIds], barkodlar: [...barkodlar] }), sayimBasligi(kisi, z.belge, subeId)]);
+    const [toplam, belge] = await Promise.all([gonderiminToplamlari(z.belge, { urunIds: [...urunIds], barkodlar: [...barkodlar] }), sayimBasligi(kisi, z.belge, subeId, undefined, BELGE_TURLERI)]);
     const govde: SayimOlayYaniti = {
       v: SAYIM_SOZLESME_SURUMU,
       sonuclar,
@@ -247,7 +248,7 @@ export async function belgeyiVer(request: Request): Promise<Response> {
   return kapiyla(async () => {
     const q = new URL(request.url).searchParams;
     const { kisi, subeId } = await kapi(q.get("sube"), false);
-    const d = await sayimDurumu(kisi, Number(q.get("belge")), subeId, { cihaz: q.get("cihaz"), son: SAYIM_SON_OKUTMA });
+    const d = await sayimDurumu(kisi, Number(q.get("belge")), subeId, { cihaz: q.get("cihaz"), son: SAYIM_SON_OKUTMA, turler: BELGE_TURLERI });
     return Response.json({ v: SAYIM_SOZLESME_SURUMU, ...d, simdi: new Date().toISOString() }, { headers: NO_STORE });
   });
 }

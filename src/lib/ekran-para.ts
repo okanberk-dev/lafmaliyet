@@ -85,6 +85,13 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/magaza/sayim": { ad: "Sayım", sinif: "parasiz" },
   "/panel/magaza/sayim/yeni": { ad: "Sayım aç", sinif: "parasiz" },
   "/panel/magaza/sayim/[id]": { ad: "Sayım", sinif: "parasiz" },
+  // Mal kabul ve stok çıkışı (KP-49): yalnız okutulan adet; fiyat, maliyet ve stok bakiyesi yok
+  "/panel/magaza/mal-kabul": { ad: "Mal kabul", sinif: "parasiz" },
+  "/panel/magaza/mal-kabul/yeni": { ad: "Mal kabul aç", sinif: "parasiz" },
+  "/panel/magaza/mal-kabul/[id]": { ad: "Mal kabul", sinif: "parasiz" },
+  "/panel/magaza/stok-cikisi": { ad: "Stok çıkışı", sinif: "parasiz" },
+  "/panel/magaza/stok-cikisi/yeni": { ad: "Stok çıkışı aç", sinif: "parasiz" },
+  "/panel/magaza/stok-cikisi/[id]": { ad: "Stok çıkışı", sinif: "parasiz" },
   "/panel/zayi": { ad: "Zayi & ikram", sinif: "para" },
   "/panel/tutarlilik": { ad: "Tutarlılık", sinif: "para" },
   // Satış

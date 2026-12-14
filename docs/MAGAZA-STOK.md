@@ -190,9 +190,9 @@ gelen okutma) ve tarayıcı denemesi `scripts/magaza-sayim-onay-e2e.ts` (§11 �
 
 ## 8. Sıradakiler
 
-KP-48c (dosyadan açılış sayımı), KP-49 (mal kabul ve stok çıkışı ekranı), kasada KP-16b (kasanın bu uçları çağıran yanı: liste,
-uygulama, bildirimler), KP-24 (şubenin stok özeti ekranı: `stokOzeti`), KP-56 (rol tablosu: `stok.say` ve `stok.onay` orada
-kesinleşir).
+KP-48c (dosyadan açılış sayımı), KP-56 (rol tablosu: `stok.say` ve `stok.onay` orada kesinleşir; farkın para değeri), KP-53
+(mağaza belgelerinin bildirimi: "onay bekliyor"), KP-24 (şubenin stok özeti ekranı: `stokOzeti`), kasada KP-17 (iade). KP-49 (mal
+kabul ve stok çıkışı ekranları) geldi: §12.
 
 ## 9. Kasa uçları (KP-46b)
 
@@ -499,3 +499,107 @@ ve uçları kasanın ayırt edici sayılarını taşımaz; taşma, 44 px ve İng
 
 Yeniden koşmak için: `DATABASE_URL=postgres://…/<boş yerel veritabanı> npm run build`, sonra
 `NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=… E2E_PORT=… npx tsx scripts/magaza-sayim-onay-e2e.ts`.
+
+## 12. Mal kabul ve stok çıkışı ekranları (KP-49)
+
+Mağazada gelen ürün (mal kabul) ve stoktan düşen ürün (stok çıkışı) sayımın okutma ekranıyla okutulur (§10, §11): aynı telefon
+ucu, aynı çevrimdışı kuyruk, aynı sözleşme (`v: 1`). Ekranlar perakende şubede açık; kafede (Tuzla, Marina) ve "Tümü"de kafenin
+"bu şubede kullanılmıyor" kartı. Göç yok.
+
+### Adresler
+
+| Adres | Ne |
+|---|---|
+| `/panel/magaza/mal-kabul` | Mal kabul listesi (durum rozeti, kaynak, belge no, tedarikçi, açan, ürün ve adet; telefonda bekleyen okutmalar) |
+| `/panel/magaza/mal-kabul/yeni` | Açma formu: kaynak (ithalat, tedarikçi, düzeltme), belge no, tedarikçi adı (serbest), not |
+| `/panel/magaza/mal-kabul/[id]` | Taslakta okutma ekranı (Tamamla); sonra durum kartı, eylemler ve ürünler |
+| `/panel/magaza/stok-cikisi` | Stok çıkışı listesi (neden, açan, ürün ve adet; "Onay bekliyor") |
+| `/panel/magaza/stok-cikisi/yeni` | Açma formu: neden (hasar, kayıp, tedarikçiye iade, iç kullanım, diğer), not |
+| `/panel/magaza/stok-cikisi/[id]` | Taslakta okutma ekranı; yetkiliye Tamamla, personele "Yetkili tamamlar" |
+
+Sayfalar `src/app/panel/magaza/{mal-kabul,stok-cikisi}/` altında ince birer dosya; ortak gövde `src/app/panel/magaza/_fis/`
+(liste, yeni, belge). Bileşenler `src/components/magaza/fis-ac-formu.tsx`, `fis-tamamla.tsx`, `fis-eylemleri.tsx`; metinler
+`src/lib/perakende/mal-kabul-metin.ts` (şubenin dilinde, tr ve en); kurallar `src/lib/perakende/mal-kabul.ts` (saf).
+
+### Kurallar (veri katmanında)
+
+- **Açma:** ithalat ve tedarikçi belge numarası ister; tedarikçi ayrıca tedarikçinin adını; düzeltme not ister. Stok çıkışında
+  neden zorunlu; kayıp ve diğer için not zorunlu (`NOT_ZORUNLU_NEDENLER`). Numune ayrı neden değil: "iç kullanım" (göç yok).
+  Form aynı şemayla denetler (`fisFormEksigi`), sunucu yeniden denetler.
+- **Aynı belge numarası:** bu şubede aynı numarayla açılmış (iptal ve geri çekilmiş hariç) mal kabul varsa form ve belge uyarır,
+  engellemez ("Yine de aç"; `ayniBelgeNoluMalKabuller`; numara yalnız harf ve rakamlarıyla karşılaştırılır, büyük küçük harf
+  duyarsız).
+- **Tamamla:** mal kabulde `stok.say` (sayan tamamlar), stok çıkışında `stok.onay` (personel açar ve okutur, yetkili tamamlar).
+  Bilinmeyen barkodlu okutma ya da arşivdeki ürün varsa Tamamla durur ve nedeni yazılır (`tamamlamaEngelleri`; ekran da aynı
+  kuralla gösterir); hiç ürün yoksa, satır sınırı aşılırsa ya da adetle sayılmayan ürün varsa da tamamlanmaz. Pencere özeti (ürün, adet) ve "Tamamlanan mal kabul kasaya gider; kasa
+  uygulamadan önce yetkili geri çekebilir" der; kasanın stok desteği yoksa uyarısı da orada.
+- **Geç gelen okutma:** Tamamla belgeyi kapatır; sonradan gelen okutma `belge_kapali` ile reddedilir, belgeye yazılmaz (sayımdan
+  farklı: orada geç gelen yazılır ve sayım yeniden kasaya gider). Bu yüzden başka telefon hâlâ okutuyor olabilirse ya da bu
+  telefonda gönderilmemiş okutma varsa pencere "Tamamlarsanız henüz gönderilmemiş okutmalar bu belgeye yazılmaz: önce okutanların
+  bitirmesini bekleyin" der ve onay kutusu işaretlenmeden Tamamla kapalıdır (`gecKalanOnayiGerekir`; sayımın "yine de
+  bitirebilirsiniz" notu fişte yok). Reddedilen okutmalar kapanmış belgenin ekranında nedeniyle ("Mal kabul kapandı") listelenir
+  ve "Listeden kaldır" ile telefondan silinir; telefondaki kuyruk uyarısı bulunulan belgeye bağlantı vermez (`TelefondakiKuyruklar`
+  `bu`; kapanmış sayımın ekranı da aynı).
+- **Sürüm:** Tamamla, iptal ve geri çekme belgenin sürümünü taşır; arada değişmişse "Belge değişti, yeniden yükleyin". İki
+  Tamamla yarışında biri yazar, işlem geçmişinde tek satır.
+- **İptal ve geri çekme:** yalnız `stok.onay`; neden zorunlu (hazır nedenler ya da serbest). Geri çekme tamamlanmış ve kasanın
+  henüz uygulamadığı belgede; uygulanmışta "Kasa uyguladı: geri çekilemez". Geri çekilen ve iptal edilen kasanın listesine
+  girmez.
+- **Kapı:** belge bu şubenin ve bu türün olmalı; başka şube, başka tür, kafe ve "Tümü" reddedilir. Telefon ucu üç türü de
+  kabul eder; GET belge yanıtının başlığına yalnız `tur` eklendi (ek alan, sözleşme aynı).
+
+### Durumlar
+
+| Belge | Listede |
+|---|---|
+| taslak mal kabul | Okutuluyor |
+| taslak çıkış, okutması var | yetkiliye Onay bekliyor, personele Hazırlanıyor |
+| onaylandı | Kasaya gidiyor (kasa uygulayana dek yetkili geri çekebilir) |
+| uygulandı | Uygulandı (belgede "Kasa uyguladı: stok güncellendi"; uygulanmayan satırlar belgede) |
+| uygulandı, kasa deneme kipinde (`egitim`) | Eğitimde uygulandı (belgede "Kasa eğitimde uyguladı: gerçek stok değişmedi" ve deneme notu; sözleşme › Eğitim) |
+| iptal, geri çekildi | nedeniyle |
+
+İptal düğmesi belgenin türüyle: "Mal kabulü iptal et" / "Cancel receipt", "Çıkışı iptal et" / "Cancel removal". Uzun belge
+numarası ve tedarikçi adı (şemanın sınırı 60 ve 120 karakter, boşluksuz da) her yerde satır kırar: 320 px'te taşmaz.
+
+Belge ekranı en çok 300 ürün satırı gösterir ("ve N ürün daha"); tamamı kasaya gider.
+
+### Menü
+
+Mağazanın Stok grubu: Sayım, Mal kabul, Stok çıkışı (`NAV_TREE`; komut paleti `MAGAZA_PALETI`, `screenFeatureOn` ile şubenin
+tipine göre). Telefonun alt çubuğu: personel ve müdürde Sayım, Mal kabul ve ardından eski hücreler (boş hücre yok); yönetici
+yalnız Sayım; Stok çıkışı çekmecede ve palette. Zayi perakende şubede kapalı (`TIPLI_EKRANLAR`, kafede açık; eylemleri de
+`ekranAcikOlmali` ile reddeder). Kafenin menüsü, paleti ve alt çubuğu aynı (`tests/ekran-para.test.ts`,
+`tests/is-turu-ekranlari.test.ts`).
+
+### Testler
+
+`tests/magaza-mal-kabul.test.ts` (veritabanısız: engeller ve metni, belge no, durum, eylem ve hata, form ile şema, iki dilde
+metinler, kuyruğun türü, palet, Zayi, katalog, sayfalarda kör sayım), `tests/magaza-mal-kabul-db.test.ts`
+(`MAL_KABUL_TEST_DATABASE_URL`: telefon ucuyla mal kabul, bilinmeyen barkod, geri alma, sürüm, kasanın listesi ve uygulaması,
+uygulanandan sonra geri çekme, aynı belge no, arşivdeki ürün; çıkışta personel tamamlayamaz ve iptal edemez, müdür tamamlar;
+eşzamanlı Tamamla; geri çekme ve iptal; başka şube, tür, kafe ve "Tümü"). Değişen eski testler: tedarikçi mal kabulüne ad
+(`tests/stok-belgesi-db.test.ts`, `tests/stok-belgesi-inceleme-db.test.ts`, `tests/stok-kasa-db.test.ts`), menü beklentileri
+(`tests/ekran-para.test.ts`, `tests/is-turu-ekranlari.test.ts`), tarama izinleri (`tests/stok-belgesi.test.ts`,
+`tests/perakende-katalog.test.ts`).
+
+### Tarayıcı denemesi
+
+`scripts/magaza-mal-kabul-e2e.ts` (derlenmiş panel kendi portunda ve veritabanında; Chromium; İngilizce mağaza): personel 320 px
+telefonda mal kabul açar (form denetimi), okutur, bilinmeyen barkod Tamamla'yı durdurur, geri alır; ikinci telefon gönderimin
+ortasında bağlantısını kaybeder; Tamamla penceresi uyarısıyla; kasa imzalı uçla listeyi alır ve "uygulandı" bildirir; aynı belge
+numarası uyarısı; çıkışı personel hazırlar, müdür "Onay bekliyor" görür ve tamamlar; geri çekme ("Wrong document") ve listeden
+iptal; Zayi mağazada kapalı, Tuzla'da açık; menüler; taşma, 44 px ve İngilizce. İnceleme düzeltmeleriyle eklenenler: Tamamla
+penceresinin geç okutma uyarısı ve onay kutusu, kapanmış fişte reddedilen okutmalar ve "Clear list", eğitimde uygulanan çıkış
+("Applied in training"), iptal düğmesinin adı, en uzun belge numarası ve tedarikçi adıyla 320 px. Son koşu (12 Ara): 107 denetimin hepsi geçti;
+aynı derlemeyle KP-48b denemesi (`scripts/magaza-sayim-onay-e2e.ts`, kapanmış sayımın ekranı da `bu` ile) 62 denetimin hepsi geçti.
+Ekran görüntüsüyle (`E2E_EKRAN`) koşulursa Playwright'ın tam sayfa görüntüsü telefonun dokunmatik öykünmesini (pointer: coarse)
+düşürür ve sonraki 44 px denetimleri fareli boyutu ölçer: 44 px için görüntüsüz koşun (denetim düşerse iletisi `pointer:coarse`
+durumunu yazar).
+Aynı derlemeyle KP-48b denemesi (`scripts/magaza-sayim-onay-e2e.ts`) hepsi geçti. KP-48a denemesinde (`scripts/magaza-sayim-e2e.ts`)
+4x CPU yavaşlatmalı ölçümde okuyucunun bir kodu ikiye bölündü (üç denetim: bir kez yazıldı, bölünmedi, bilinmeyen barkod); taban
+dal (KP-48b) aynı makinede, aynı yükte aynı üç denetimle düştü: bu ekranların değişikliği değil, makinenin yükü (yük ortalaması
+3–9, başka testler koşarken).
+
+Yeniden koşmak için: `DATABASE_URL=postgres://…/<boş yerel veritabanı> npm run build`, sonra
+`NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=… E2E_PORT=… npx tsx scripts/magaza-mal-kabul-e2e.ts`.

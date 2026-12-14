@@ -111,7 +111,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   return (
     <div lang={k.dil} className="flex flex-col gap-4" data-sayim-durumu={sonra.durum}>
       <div>{baslik}</div>
-      <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} />
+      <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
       <SayimDurumKarti sonra={sonra} dil={k.dil} yerel={k.yerel} yol={yol} />
       {y ? <SayimEylemleri belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} /> : null}
       {y && liste && sonra.durum === "incelemede" ? (

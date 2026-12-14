@@ -375,6 +375,21 @@ fark listesi sunucuda süzülür: sayfa 49–90 ms ortanca, 12 KB (bütün belge
 (dosyadan açılış sayımı), KP-49 (mal kabul ve stok çıkışı ekranı; ROLLER.md satırları o zaman yorumdan çıkar), KP-56 (rol tablosu
 ve farkın para değeri), kasada KP-16b (belgeyi alan, uygulayan ve sonucu gönderen yan).
 
+**KP-49 mal kabul ve stok çıkışı ekranları (12 Ara):** dal `mal-kabul`, `sayim-onay`'ın (KP-48b) üstünde (itilmedi, PR yok; göç
+yok, sürüm 0.73.0). Mağazada Mal kabul ve Stok çıkışı listesi, açma formu ve belge ekranı (`/panel/magaza/mal-kabul`,
+`/panel/magaza/stok-cikisi`); okutma sayımın ekranı, kuyruğu ve telefon ucuyla (sözleşme `v: 1` aynı, GET belge yanıtına yalnız
+`tur`). Kurallar veri katmanında: ithalat ve tedarikçi belge no ister, tedarikçi ayrıca adı, düzeltme not; çıkışta kayıp ve
+diğer not ister; aynı belge numarası uyarır, engellemez; bilinmeyen barkod ve arşivdeki ürün Tamamla'yı durdurur ve nedeni yazılır;
+mal kabulü sayan tamamlar, çıkışı personel hazırlar, yetkili tamamlar ("Onay bekliyor"); Tamamla, iptal ve geri çekme sürümü
+taşır. Menü: Stok grubunda Sayım, Mal kabul, Stok çıkışı; telefonda personel ve müdüre Mal kabul ikinci hücre; Zayi perakendede
+kapalı; kafenin menüsü ve paleti aynı. Testler `tests/magaza-mal-kabul.test.ts`, `tests/magaza-mal-kabul-db.test.ts`; tarayıcı
+denemesi `scripts/magaza-mal-kabul-e2e.ts` 83 denetim geçti, KP-48b denemesi geçti; KP-48a denemesinin 4x CPU ölçümünde okuyucu
+kodu bölündü (üç denetim), taban dalda da aynı makinede aynısı düştü; docs/MAGAZA-STOK.md §12. Açık: numune ayrı neden değil ("iç
+kullanım"), Zayi'nin mağazadaki kapalı kartı kafenin Türkçe kartı, sube-tipi kataloğunda "malkabul" hâlâ "sırada", "onay
+bekliyor" bildirimi yok (KP-53), ROLLER.md satırları yorumda (KP-56 gelince tabloya girer). Sıradaki: KP-48c (dosyadan açılış
+sayımı), KP-56 (rol tablosu ve farkın para değeri), KP-53 (mağaza belgelerinin bildirimi), KP-24 (şubenin stok özeti), kasada
+KP-17 (iade).
+
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
 kasadan çıkan olarak girme ("Teslim ekle", Kime: Başka, bahşiş), kart slibi o kadar fazla ve nakit o kadar eksikse (ya da

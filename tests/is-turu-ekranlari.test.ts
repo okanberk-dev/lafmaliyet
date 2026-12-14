@@ -19,7 +19,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { bottomNavFor, NAV_FOOTER, NAV_GROUPS, navTreeFor, screenFeatureOn, SECTION_TABS, sectionTabsFor, withSpares } from "../src/components/panel/nav";
+import { bottomNavFor, navTreeFor, paletSayfalari, screenFeatureOn, SECTION_TABS, sectionTabsFor, withSpares } from "../src/components/panel/nav";
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamSubeTipi } from "../src/lib/branch-features";
 import { CALENDAR_GROUP, COMMISSION_GROUP, MODPOS_GROUP, PARASUT_GROUP, tillDeviceFor, tillDeviceGenitive } from "../src/lib/branch-settings/groups";
 import { settingDependents, settingLinkError, settingLinkTargets, settingMode, settingSource } from "../src/lib/branch-settings/rules";
@@ -83,7 +83,8 @@ function menuOf(scope: string, branches: readonly BranchRow[], role: (typeof ROL
     features,
     tree: tree(navTreeFor(role, features, tip)),
     bottom: [false, true].map((assistant) => bottomNavFor(role, { assistant, features, tip }).map((i) => i.id + "|" + (i.href ?? ""))),
-    palette: [...NAV_GROUPS.flatMap((g) => g.items.filter(allowed)), ...NAV_FOOTER.filter(allowed)].map((i) => i.href),
+    // Kenar çubuğunun paleti (paletSayfalari): menü grupları, alt satır ve kapısı açıksa mağaza ekranları (KP-49)
+    palette: paletSayfalari(allowed).map((i) => i.href),
     tabs: Object.fromEntries(Object.keys(SECTION_TABS).map((s) => [s, sectionTabsFor(s as keyof typeof SECTION_TABS, role, tip).map((t) => t.href)])),
   };
 }
@@ -139,8 +140,8 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
     "vardiya:Vardiya ayarlama",
     "kafe:Mağaza[kontrol-listeleri,hatirlaticilarim-yonetici]",
     "menu:Menü[urunler,fiyatlar]",
-    // Mağazanın Sayım'ı (KP-48a) Stok grubunda; Zayi ile birlikte grup başlığıyla
-    "stok:Stok[zayi,magaza-sayim]",
+    // Mağazanın Sayım'ı (KP-48a), Mal kabul'ü ve Stok çıkışı (KP-49) Stok grubunda; kafenin Zayi'si perakendede kapalı (KP-49)
+    "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi]",
     "satis:Satış[satislar,analiz]",
     "alis:Alış & gider[faturalar,tedarikciler,giderler]",
     "finans:Kâr & ödemeler[gelir-gider,hatirlaticilar]",
@@ -156,7 +157,7 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
     "kasa:Kasa raporu",
     "vardiya:Vardiya ayarlama",
     "kontrol:Kontrol listeleri",
-    "stok:Stok[zayi,magaza-sayim]",
+    "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi]",
     "raporlar:İşçilik / ciro",
     "hatirlaticilarim:Hatırlatıcılarım",
     "yardim-personel:Yardım",
@@ -166,22 +167,26 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
     "kasa:Kasa raporu",
     "vardiya:Vardiya",
     "kontrol:Kontrol listeleri",
-    "stok:Stok[zayi,magaza-sayim]",
+    "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi]",
     "hatirlaticilarim:Hatırlatıcılarım",
     "yardim-personel:Yardım",
   ]);
-  // Alt menü beş hücre kalır: Siparişler, Karaoke ve Reçeteler yerine Zayi, Kontrol ve Vardiya; mağazada Sayım (KP-48a)
-  // ilk hücreye girer, son bağlantı (personelde Vardiya, müdürde Zayi, yöneticide Ödemeler) çekmecede kalır
-  assert.deepEqual(menuOf("nairobi", branches, "staff").bottom[0], ["magaza-sayim|/panel/magaza/sayim", "bugun|/panel/bugun", "zayi|/panel/zayi", "kontrol|/panel/kontrol", "kasa|/panel/kasa"]);
-  assert.deepEqual(menuOf("nairobi", branches, "manager").bottom[0], ["magaza-sayim|/panel/magaza/sayim", "bugun|/panel/bugun", "kontrol|/panel/kontrol", "onaylar|/panel/onaylar", "kasa|/panel/kasa"]);
+  // Alt menü beş hücre kalır: Siparişler, Karaoke ve Reçeteler yerine yedekler (Zayi perakendede kapalı: KP-49); mağazada
+  // Sayım (KP-48a) ilk, personelde ve müdürde Mal kabul (KP-49) ikinci hücreye girer, önce yedekten gelen son öğe çekmecede
+  // kalır. Stok çıkışı seyrek iş: çekmecede ve komut paletinde
+  assert.deepEqual(menuOf("nairobi", branches, "staff").bottom[0], ["magaza-sayim|/panel/magaza/sayim", "magaza-mal-kabul|/panel/magaza/mal-kabul", "bugun|/panel/bugun", "kontrol|/panel/kontrol", "kasa|/panel/kasa"]);
+  assert.deepEqual(menuOf("nairobi", branches, "manager").bottom[0], ["magaza-sayim|/panel/magaza/sayim", "magaza-mal-kabul|/panel/magaza/mal-kabul", "bugun|/panel/bugun", "onaylar|/panel/onaylar", "kasa|/panel/kasa"]);
+  for (const role of ["staff", "manager", "admin"] as const) for (const alt of menuOf("nairobi", branches, role).bottom) assert.equal(alt.some((x) => x.startsWith("magaza-stok-cikisi|") || x.startsWith("zayi|")), false, `${role}: alt menüde Stok çıkışı ve Zayi yok`);
   assert.deepEqual(menuOf("nairobi", branches, "admin").bottom[0], ["magaza-sayim|/panel/magaza/sayim", "genel|/panel", "bugun|/panel/bugun", "kasa|/panel/kasa", "menu|"]);
   assert.deepEqual(menuOf("nairobi", branches, "admin").bottom[1], ["magaza-sayim|/panel/magaza/sayim", "bugun|/panel/bugun", "asistan|", "kasa|/panel/kasa", "menu|"]);
   // Komut paleti: kafeye ve Türkiye'ye özel kayıtlar yok
   const palette = menuOf("nairobi", branches, "admin").palette;
-  for (const href of ["/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/tutarlilik", "/panel/komisyonlar", "/panel/urunler/site", "/panel/parasut", "/panel/parasut#urun-baglantilari", "/panel/personel", "/panel/personel#sgk-oranlari", "/panel/hatirlaticilar/nakit", "/panel/raporlar/kacak", "/panel/siparisler", "/panel/karaoke", "/panel/karaoke/doluluk"]) {
+  for (const href of ["/panel/zayi", "/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/tutarlilik", "/panel/komisyonlar", "/panel/urunler/site", "/panel/parasut", "/panel/parasut#urun-baglantilari", "/panel/personel", "/panel/personel#sgk-oranlari", "/panel/hatirlaticilar/nakit", "/panel/raporlar/kacak", "/panel/siparisler", "/panel/karaoke", "/panel/karaoke/doluluk"]) {
     assert.equal(palette.includes(href), false, `palette yok: ${href}`);
   }
-  for (const href of ["/panel", "/panel/bugun", "/panel/kasa", "/panel/satislar", "/panel/giderler", "/panel/faturalar", "/panel/vardiya", "/panel/kontrol", "/panel/kullanicilar", "/panel/subeler", "/panel/zayi", "/panel/personel/belgeler", "/panel/personel/avans", "/panel/urunler"]) {
+  // Mağaza ekranları (KP-48a, KP-49) paletin sonunda: Sayım, Mal kabul, Stok çıkışı
+  assert.deepEqual(palette.slice(-3), ["/panel/magaza/sayim", "/panel/magaza/mal-kabul", "/panel/magaza/stok-cikisi"]);
+  for (const href of ["/panel", "/panel/bugun", "/panel/kasa", "/panel/satislar", "/panel/giderler", "/panel/faturalar", "/panel/vardiya", "/panel/kontrol", "/panel/kullanicilar", "/panel/subeler", "/panel/personel/belgeler", "/panel/personel/avans", "/panel/urunler"]) {
     assert.equal(palette.includes(href), true, `palette var: ${href}`);
   }
   // Sekmeler: Maaşlar, Nakit planı, Sayım, Tutarlılık ve Kaçak yok; tek kalan sekme çizilmez
@@ -196,7 +201,8 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
 test("birleşim: kafe TR dışı yalnız Türkiye ekranlarını, perakende TR yalnız kafe ekranlarını kapatır", () => {
   const branches = [...[tuzla, marina].map(profilli), mombasa, izmir];
   const turkiye = ["/panel/parasut", "/panel/personel", "/panel/hatirlaticilar/nakit", "/panel/komisyonlar"];
-  const kafe = ["/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/tutarlilik", "/panel/raporlar/kacak", "/panel/urunler/site", "/panel/siparisler", "/panel/karaoke", "/panel/komisyonlar"];
+  // Zayi & ikram (KP-49) kafenin ekranı: mağazada fire stok çıkışıyla (hasar, kayıp) yazılır
+  const kafe = ["/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/tutarlilik", "/panel/raporlar/kacak", "/panel/urunler/site", "/panel/siparisler", "/panel/karaoke", "/panel/komisyonlar", "/panel/zayi"];
   const kapali = (id: string) => TIPLI_EKRANLAR.filter((e) => !ekranTipteAcik(e.href, kapsamSubeTipi(id, branches))).map((e) => e.href).sort();
   assert.deepEqual(kapali("mombasa"), [...turkiye].sort(), "kafe KE");
   assert.deepEqual(kapali("izmir"), [...kafe].sort(), "perakende TR");
@@ -230,9 +236,12 @@ test("alt menü yedekleri: kafe şubesinde bugünkü gibi, kapalı yedek sıraya
   const spares = [
     { id: "s", label: "S", icon: (() => null) as never, href: "/panel/sayim" },
     { id: "z", label: "Z", icon: (() => null) as never, href: "/panel/zayi" },
+    { id: "k", label: "K", icon: (() => null) as never, href: "/panel/kontrol" },
   ];
   assert.deepEqual(withSpares(items, spares, [], null).map((i) => i.id), ["a", "b"], "tip yok: süzme yok");
-  assert.deepEqual(withSpares(items, spares, [], { businessType: "perakende", country: "KE" }).map((i) => i.id), ["z", "b"], "Sayım kapalı yedek atlandı");
+  // Perakendede Stok sayımı da Zayi de (KP-49) kapalı: ikisi de atlanır
+  assert.deepEqual(withSpares(items, spares, [], { businessType: "perakende", country: "KE" }).map((i) => i.id), ["k", "b"], "Sayım ve Zayi kapalı yedek atlandı");
+  assert.deepEqual(withSpares(items, spares, [], { businessType: "kafe", country: "TR" }).map((i) => i.id), ["a", "b"], "kafede süzme yok");
 });
 
 test("kapı: gizli ekranın sayfası tipKapisi'yle, eylemleri ekranAcikOlmali ile korunur", () => {
@@ -255,9 +264,15 @@ test("kapı: gizli ekranın sayfası tipKapisi'yle, eylemleri ekranAcikOlmali il
     assert.ok(read(file).includes(`tipKapisi("${href}"`), `${file} kapıyı çağırır`);
     assert.ok(tipliEkran(href), `${href} kayıtta`);
   }
+  // Sarmalayıcı kapı (EkranKapisi): Zayi perakende şubede kapalı (KP-49); kapalıyken sayfanın içeriği hiç çizilmez
+  const sarili: [string, string][] = [["src/app/panel/zayi/page.tsx", "/panel/zayi"]];
+  for (const [file, href] of sarili) {
+    assert.ok(read(file).includes(`<EkranKapisi path="${href}"`), `${file} kapıyla sarılı`);
+    assert.ok(tipliEkran(href), `${href} kayıtta`);
+  }
   // Kayıttaki her ekranın ya kendi kapısı var ya da özelliğe / site bağına bağlı (zaten "Bu şubede kullanılmıyor" der)
   const ozellikli = ["/panel/siparisler", "/panel/karaoke", "/panel/urunler/site"];
-  for (const e of TIPLI_EKRANLAR) assert.ok(ozellikli.includes(e.href) || sayfalar.some(([, h]) => h === e.href), `${e.href} kapılı`);
+  for (const e of TIPLI_EKRANLAR) assert.ok(ozellikli.includes(e.href) || [...sayfalar, ...sarili].some(([, h]) => h === e.href), `${e.href} kapılı`);
   assert.ok(read("src/app/panel/urunler/site/page.tsx").includes("siteScopeVisible"), "site menüsü sitesiz şubede yönlenir");
 
   const eylemler: [string, string, number][] = [
@@ -274,6 +289,9 @@ test("kapı: gizli ekranın sayfası tipKapisi'yle, eylemleri ekranAcikOlmali il
     ["src/server/actions/cash-plan.ts", "/panel/hatirlaticilar/nakit", 2],
     ["src/server/actions/commission.ts", "/panel/komisyonlar", 2],
     ["src/server/actions/costs.ts", "/panel/personel", 4],
+    // Zayi (KP-49): perakende şubede tipte kapalı; ekranAcikOlmali para birimine de bakar (eski paraAcikOlmali'nin yerine)
+    ["src/server/actions/waste.ts", "/panel/zayi", 1],
+    ["src/server/actions/waste-requests.ts", "/panel/zayi", 1],
   ];
   for (const [file, href, n] of eylemler) {
     const src = read(file);

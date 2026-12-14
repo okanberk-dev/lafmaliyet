@@ -295,7 +295,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     const ck = await b.belgeAc(kisi.ana, "nairobi", { tur: "cikis", neden: "hasar" }, db);
     await okut(ck.id, [{ barkod: "8680000000020" }]);
     await b.belgeyiTamamla(kisi.ana, ck.id, db);
-    const taslak = await b.belgeAc(kisi.ana, "nairobi", { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "F-77" }, db);
+    const taslak = await b.belgeAc(kisi.ana, "nairobi", { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "F-77", tedarikciAdi: "Acme Textiles" }, db);
     Object.assign(belge, { sayim: sayim.id, malKabul: mk.id, cikis: ck.id, taslak: taslak.id });
 
     const r = await liste("nairobi", KASA_A);
@@ -668,7 +668,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
 
   test("olay anı UTC'de 0000 yılına düşerse 400 (500 değil); hata yolunda günlüğe kişi adı ve gövde değeri yazılmaz", async () => {
     sinirlariSifirla();
-    const mk = await b.belgeAc(kisi.ana, "garissa", { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "F-0000" }, db);
+    const mk = await b.belgeAc(kisi.ana, "garissa", { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "F-0000", tedarikciAdi: "Acme Textiles" }, db);
     const olay = { id: randomUUID(), barkod: "8680000000099", adet: 1, kisi: "Wanjiru Kamau", zaman: simdi() };
     const govde = { v: 1, sube: "garissa", kasa: "KASA-garissa-1", belge: mk.id, gonderim: simdi(), olaylar: [olay] };
     const sifir = await iste("olaylar", "garissa", { govde: { ...govde, olaylar: [{ ...olay, zaman: "0001-01-01T00:00:00+01:00" }] } });
