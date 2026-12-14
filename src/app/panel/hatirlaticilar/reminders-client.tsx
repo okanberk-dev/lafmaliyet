@@ -40,6 +40,7 @@ import { applySupplierCredit, dismissLinkCandidate } from "@/server/actions/cari
 import { deleteReminder, setReminderActive } from "@/server/actions/reminders";
 import type { NotifySettings } from "@/server/notify/settings";
 import type { SubeTipi } from "@/lib/sube-tipi";
+import type { SirketTipi } from "@/lib/vergi/sirket";
 
 import { AllReminders, oneOf } from "./all-reminders";
 import { calendarEntries } from "./calendar-entries";
@@ -129,9 +130,12 @@ function RemindersView({
   drifts = NO_DRIFTS,
   scopeBanner = null,
   tip = null,
+  sirketTipi = null,
 }: {
   /** Seçili şubenin tipi (KP-10): yabancı şubede Nakit planı sekmesi yok */
   tip?: SubeTipi | null;
+  /** Şirket tipi (Ayarlar › Şirket tipi): Yeni hatırlatıcı'nın şablon kartlarını süzer; null: seçilmedi */
+  sirketTipi?: SirketTipi | null;
   /** Şube kipinin çipi, şubesi seçilmemiş faturalar ve İşletme geneli bölümü (sunucu bileşeni; branch-area.tsx) */
   scopeBanner?: ReactNode;
   today: string;
@@ -682,6 +686,7 @@ function RemindersView({
           initialPreset={"preset" in sheet ? sheet.preset : null}
           existing={existingTitles}
           fixedExpenses={fixedExpenses}
+          sirketTipi={sirketTipi}
           onClose={closeSheet}
           onDelete={(r) => {
             closeSheet();

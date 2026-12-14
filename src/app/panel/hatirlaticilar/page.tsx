@@ -13,9 +13,11 @@ import { fixedReminderDrifts, reminderDriftText } from "@/lib/cash-plan";
 import { branchesClosed, emailKey, foreignBranchNote } from "@/lib/notify-recipients";
 import { liveRecentPaid } from "@/lib/recent-paid";
 import { fixedReminderAt } from "@/lib/reminders";
+import { BOS_SIRKET_AYARI } from "@/lib/vergi/sirket";
 import { requireAdmin } from "@/server/auth/dal";
 import { loadFixedForReminders } from "@/server/data/fixed-reminders";
 import { loadRecentPaid } from "@/server/data/recent-paid";
+import { loadSirketAyari } from "@/server/data/vergi";
 import { areaScope, branchScope, sharedShownFor } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
@@ -59,7 +61,7 @@ async function RemindersContent() {
   // şube seçili; ekranın çipi alanı değiştirir
   // şube-ayrımı: alan.odemeler
   const [scope, allBranches, area] = await Promise.all([branchScope(), listBranches(db), areaScope("odemeler")]);
-  const [{ today, settings, reminders, items, laterInvoices, covered, shared, sharedHidden, unassigned }, recipients, log, fixedData, unpaid, recentPaid, weekly] = await Promise.all([
+  const [{ today, settings, reminders, items, laterInvoices, covered, shared, sharedHidden, unassigned }, recipients, log, fixedData, unpaid, recentPaid, weekly, sirket] = await Promise.all([
     loadUpcoming(undefined, { branch: area }),
     // Bildirim adresleri: şube kipinde o şubeye bağlı ve bütün şubelerin adresleri (`branchIds` boş); öbür şubeninki yok
     loadRecipientsInScope(db, area),
@@ -82,6 +84,12 @@ async function RemindersContent() {
     loadWeeklyPanel(now).catch((e) => {
       console.error("[haftalik] Ödemeler satırı", e);
       return null;
+    }),
+    // Şirket tipi (firma geneli): Yeni hatırlatıcı'nın vergi şablon kartlarını süzer; okunamazsa seçilmemiş sayılır
+    // (kartlar bugünkü gibi), sayfa açılır
+    loadSirketAyari().catch((e) => {
+      console.error("[odemeler] şirket tipi", e);
+      return BOS_SIRKET_AYARI;
     }),
   ]);
   // Son ödenenler: geri alınamayanlar (silinmiş ya da ödendikten sonra değişmiş hatırlatıcı, yeniden ödenmemiş fatura,
@@ -142,6 +150,7 @@ async function RemindersContent() {
       }}
       settings={settings}
       weekly={weekly}
+      sirketTipi={sirket.companyType}
     />
   );
 }
