@@ -265,7 +265,10 @@ describe("Asıl yönetici: veritabanında", { skip: !SERVER_URL && "ASIL_YONETIC
     assert.equal((await kurulum.redeemInstallCode(raw, db)).status, 410);
 
     // Kurulu kasa: yeni kurulum önce onay ister, bağlantı üretmez; onaylanınca gider
-    assert.deepEqual(await kasa.loadKasaDurumu("bodrum", db), { durum: "kurulu", sonGun: null, bekleyen: null });
+    const bodrumKasa = await kasa.loadKasaDurumu("bodrum", db);
+    // Kodla kurulan kasa açık kayıt yazar: kurulum anı da durumda (konsolun AsilPOS'a geçiş listesi deneme gününü buna göre sayar)
+    assert.ok(bodrumKasa.durum === "kurulu" && typeof bodrumKasa.kuruldu === "string" && !Number.isNaN(Date.parse(bodrumKasa.kuruldu)), JSON.stringify(bodrumKasa));
+    assert.deepEqual({ ...bodrumKasa, kuruldu: undefined }, { durum: "kurulu", sonGun: null, bekleyen: null, kuruldu: undefined });
     const count = (await installsOf("bodrum")).length;
     const ask = await send()();
     assert.ok(!ask.ok && ask.error.startsWith(YENI_KURULUM_ONEKI) && ask.error.includes("Yeni kurulum eski kasanın yerine geçer."), JSON.stringify(ask));

@@ -653,7 +653,7 @@ export function KurulumSonucDialog({ sonuc, girisHesabi, onClose }: { sonuc: Kur
           ))}
         </dl>
         <div className="space-y-2">
-          <code className="block rounded-lg bg-surface-soft p-3 text-[12px] break-all text-ink">{sonuc.link}</code>
+          <code className="block rounded-lg bg-sunken p-3 text-[12px] break-all text-ink">{sonuc.link}</code>
           <Button
             variant="secondary"
             size="sm"

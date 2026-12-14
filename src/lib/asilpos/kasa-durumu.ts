@@ -21,16 +21,28 @@ export interface KasaKaniti {
   /** Son kabul edilen gün sonu: en yeni gün (YYYY-MM-DD) ve en son geldiği an (ISO); hiç yoksa null */
   sonGun: { date: string; receivedAt: string } | null;
   /** Açık kayıt (`asilpos.kasa:<şube>`): varsa ölçütün yerine geçer; yoksa ya da bozuksa null */
-  kayit?: { durum: "kurulu" | "bos" } | null;
+  kayit?: { durum: "kurulu" | "bos"; at?: string } | null;
 }
 
 export type KasaDurumu =
-  | { durum: "kurulu"; sonGun: string | null; bekleyen: string | null }
+  | {
+      durum: "kurulu";
+      sonGun: string | null;
+      bekleyen: string | null;
+      /** Açık kaydın anı (kasanın bu şubeye bağlandığı an, ISO); kayıtsız ya da anı boş kasada yok */
+      kuruldu?: string;
+      /** Son gün sonunun geldiği an (ISO); yalnız kurulum anı biliniyorsa (deneme günü yeni kasadan mı: konsol sihirbazı) */
+      sonGunAt?: string;
+    }
   | { durum: "bekliyor"; sonGecerlilik: string }
   | { durum: "yok" };
 
 export function kasaDurumu(k: KasaKaniti, now: Date = new Date()): KasaDurumu {
-  if (k.kayit?.durum === "kurulu") return { durum: "kurulu", sonGun: k.sonGun?.date ?? null, bekleyen: k.bekleyen };
+  if (k.kayit?.durum === "kurulu") {
+    const kuruldu = k.kayit.at || null;
+    const anlar = kuruldu ? { kuruldu, ...(k.sonGun ? { sonGunAt: k.sonGun.receivedAt } : {}) } : {};
+    return { durum: "kurulu", sonGun: k.sonGun?.date ?? null, bekleyen: k.bekleyen, ...anlar };
+  }
   if (k.kayit?.durum === "bos") return k.bekleyen ? { durum: "bekliyor", sonGecerlilik: k.bekleyen } : { durum: "yok" };
   const yakin = !!k.sonGun && now.getTime() - Date.parse(k.sonGun.receivedAt) <= KASA_KURULU_GUN * 86_400_000;
   if (k.anahtar && (k.kodKullanildi || yakin)) return { durum: "kurulu", sonGun: k.sonGun?.date ?? null, bekleyen: k.bekleyen };

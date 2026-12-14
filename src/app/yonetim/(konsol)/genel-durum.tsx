@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  ArrowRightLeft,
   ChevronRight,
   CircleAlert,
   CircleCheck,
@@ -8,8 +9,12 @@ import {
   Info,
   KeyRound,
   ListChecks,
+  MonitorUp,
+  Power,
+  RefreshCw,
   Store,
   TriangleAlert,
+  UserPlus,
   Wand2,
   Wifi,
   WifiOff,
@@ -177,7 +182,15 @@ function MaddeBaglantisi({ m }: { m: DikkatMaddesi }) {
   );
 }
 
-const SIHIRBAZ_SIMGESI: Record<KonsolSihirbazi["simge"], LucideIcon> = { sube: Store, hizli: Zap };
+const SIHIRBAZ_SIMGESI: Record<KonsolSihirbazi["simge"], LucideIcon> = {
+  sube: Store,
+  hizli: Zap,
+  tasi: MonitorUp,
+  yonetici: UserPlus,
+  kapat: Power,
+  guncelle: RefreshCw,
+  gecis: ArrowRightLeft,
+};
 
 /** Sihirbazlar: konsolun adım adım akışları (liste src/lib/konsol-durum.ts KONSOL_SIHIRBAZLARI) */
 export function Sihirbazlar() {
