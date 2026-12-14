@@ -81,6 +81,10 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/sayim/gecmis-donem": { ad: "Geçmiş dönem sayımı", sinif: "para" },
   "/panel/sayim/mal-girisi": { ad: "Mal girişi", sinif: "para" },
   "/panel/sayim/tahmini": { ad: "Tahmini stok", sinif: "parasiz" },
+  // Mağazanın sayımı (KP-48a): tutar göstermez (kör sayım; yalnız sayılan adet)
+  "/panel/magaza/sayim": { ad: "Sayım", sinif: "parasiz" },
+  "/panel/magaza/sayim/yeni": { ad: "Sayım aç", sinif: "parasiz" },
+  "/panel/magaza/sayim/[id]": { ad: "Sayım", sinif: "parasiz" },
   "/panel/zayi": { ad: "Zayi & ikram", sinif: "para" },
   "/panel/tutarlilik": { ad: "Tutarlılık", sinif: "para" },
   // Satış

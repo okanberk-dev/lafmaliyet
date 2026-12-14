@@ -27,7 +27,13 @@ export type { OutputStatus };
  * ses saati kısılmaz, alarm tam zamanında başlar.
  */
 
-export type SoundKind = "ring" | "table" | "call" | "start" | "warn" | "reminder" | "alarm" | "test";
+export type SoundKind = "ring" | "table" | "call" | "start" | "warn" | "reminder" | "alarm" | "test" | "okut" | "okut_hata";
+
+/**
+ * Kullanıcının kendi eyleminin anında geri bildirimi olan sesler: saat kapısı (09:00–01:00) bunlara uygulanmaz. Deneme sesi
+ * ve barkod okuyucunun bipleri (KP-47a, src/components/barkod; yalnız perakende şubede çalar, kafede hiç çağrılmaz)
+ */
+const ANINDA: readonly SoundKind[] = ["test", "okut", "okut_hata"];
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -259,14 +265,21 @@ const PATTERNS: Record<SoundKind, Note[]> = {
   // Süre doldu: dikkat çeken iki tonlu alarm (döngüde tekrar eder)
   alarm: [0, 0.2, 0.4, 0.6, 0.8, 1.0].map((t, i): Note => [i % 2 ? 1175 : 1568, t, i === 5 ? 0.3 : 0.18, "square", 0.34]),
   test: [...bell(1047, 0, 0.22), ...bell(1568, 0.18, 0.4)],
+  // Barkod okundu: okuyucunun kısa, tiz bip'i
+  okut: [[2349, 0, 0.09, "square", 0.28]],
+  // Barkod okunamadı (sağlama hanesi tutmadı): pes, inen iki ton; başarı bip'inden kolayca ayrılır
+  okut_hata: [
+    [330, 0, 0.16, "sawtooth", 0.4],
+    [247, 0.2, 0.26, "sawtooth", 0.4],
+  ],
 };
 
 function schedule(kind: SoundKind, at: number, wallMs: number = Date.now()): OscillatorNode[] {
   const c = context();
   // Çalınamıyorsa ("yalnız bu bilgisayar" açık, hoparlör yok) hiç kurulmaz: genel hoparlöre ses gitmez
   if (!c || !master || c.state !== "running" || !alertsAudible()) return [];
-  // 09:00–01:00 dışında ses yok (deneme sesi hariç)
-  if (kind !== "test" && !alertHoursOpen(wallMs)) return [];
+  // 09:00–01:00 dışında ses yok (deneme sesi ve okutmanın bip'i hariç: kullanıcının kendi eyleminin geri bildirimi)
+  if (!ANINDA.includes(kind) && !alertHoursOpen(wallMs)) return [];
   return PATTERNS[kind].map(([f, t, d, type, peak]) => tone(c, master!, f, at + t, d, type, peak));
 }
 

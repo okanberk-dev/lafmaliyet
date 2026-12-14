@@ -45,9 +45,10 @@ değil, adresiyle tanımlı tek bir yönetici hesabıdır.
 | `yonetim` | Ayarlar, kullanıcılar, Paraşüt, yedek, anahtarlar, şube ayarları, Claude bağlantısı, tam dışa aktarım | yönetici |
 | `sube.tumu` | Bütün şubeleri görmek ve seçmek | yönetici |
 | `katalog.yonet` | Perakende kataloğu (mağaza şubesinin ürünleri; [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)): okumak ve yazmak; müdür yalnız kendi şubesinin, alış maliyeti yalnız yöneticide. Müdür kendi mağazasının satış ve liste fiyatını da yazar (kafede fiyat değiştirme yalnız yöneticide; mağazada bu fark bilinçli, KP-56'nın açık sorusu). Geçici: kesin tablo KP-56'da | yönetici, müdür |
-<!-- Mağaza stok belgesinin yetenekleri (KP-46a). Ekranı yok (KP-48, KP-49): satırlar yorumda durur ki asistanın bilgi tabanına
-(knowledge-data.ts) girmesin ve kafenin "barkod", "sayım" sorusunun yanıtı değişmesin. Ekran gelince yorumdan çıkıp tabloya
-girer.
+<!-- Mağaza stok belgesinin yetenekleri (KP-46a). Sayım ekranı KP-48a'da geldi (yalnız mağaza şubesinde; yol
+`MAGAZA_PATHS`, src/lib/roles.ts: müdür ve personelin açık yollarında, personelin kafe listesi STAFF_PATHS'te değil); bitirme,
+onay ve mal kabul ekranı (KP-48b, KP-49) gelene dek satırlar yorumda durur ki asistanın bilgi tabanına (knowledge-data.ts)
+girmesin ve kafenin "barkod", "sayım" sorusunun yanıtı değişmesin. O ekranlar gelince yorumdan çıkıp tabloya girer.
 | `stok.say` | Mağaza stok belgesi (sayım, mal kabul, stok çıkışı; [MAGAZA-STOK.md](MAGAZA-STOK.md)): belge açmak, barkod okutmak, sayımı bitirmek, mal kabulü tamamlamak. Yalnız perakende şubede, stok açıkken; müdür ve personel yalnız kendi şubesinin belgesine, şubesiz personel hiçbirine. Sayan beklenen miktarı görmez (kör sayım). Geçici: kesin tablo KP-56'da | yönetici, müdür, personel |
 | `stok.onay` | Mağaza stok belgesinin yetkili işleri: sayımı onaylamak ve sayılmayanlar kararı (Değiştirme ya da Sıfırla), saymaya devam, iptal, onaylı belgeyi geri çekmek, stok çıkışını tamamlamak; beklenen miktarı ve farkı görmek. Geçici: kesin tablo KP-56'da | yönetici, müdür |
 -->

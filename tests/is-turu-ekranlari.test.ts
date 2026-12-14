@@ -139,7 +139,8 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
     "vardiya:Vardiya ayarlama",
     "kafe:Mağaza[kontrol-listeleri,hatirlaticilarim-yonetici]",
     "menu:Menü[urunler,fiyatlar]",
-    "stok:Zayi & ikram",
+    // Mağazanın Sayım'ı (KP-48a) Stok grubunda; Zayi ile birlikte grup başlığıyla
+    "stok:Stok[zayi,magaza-sayim]",
     "satis:Satış[satislar,analiz]",
     "alis:Alış & gider[faturalar,tedarikciler,giderler]",
     "finans:Kâr & ödemeler[gelir-gider,hatirlaticilar]",
@@ -155,7 +156,7 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
     "kasa:Kasa raporu",
     "vardiya:Vardiya ayarlama",
     "kontrol:Kontrol listeleri",
-    "stok:Zayi & ikram",
+    "stok:Stok[zayi,magaza-sayim]",
     "raporlar:İşçilik / ciro",
     "hatirlaticilarim:Hatırlatıcılarım",
     "yardim-personel:Yardım",
@@ -165,14 +166,16 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
     "kasa:Kasa raporu",
     "vardiya:Vardiya",
     "kontrol:Kontrol listeleri",
-    "stok:Zayi & ikram",
+    "stok:Stok[zayi,magaza-sayim]",
     "hatirlaticilarim:Hatırlatıcılarım",
     "yardim-personel:Yardım",
   ]);
-  // Alt menü beş hücre kalır: Siparişler, Karaoke ve Reçeteler yerine Zayi, Kontrol ve Vardiya
-  assert.deepEqual(menuOf("nairobi", branches, "staff").bottom[0], ["bugun|/panel/bugun", "zayi|/panel/zayi", "kontrol|/panel/kontrol", "kasa|/panel/kasa", "vardiya|/panel/vardiya"]);
-  assert.deepEqual(menuOf("nairobi", branches, "manager").bottom[0], ["bugun|/panel/bugun", "kontrol|/panel/kontrol", "onaylar|/panel/onaylar", "kasa|/panel/kasa", "zayi|/panel/zayi"]);
-  assert.deepEqual(menuOf("nairobi", branches, "admin").bottom[0], ["genel|/panel", "bugun|/panel/bugun", "kasa|/panel/kasa", "odemeler|/panel/hatirlaticilar", "menu|"]);
+  // Alt menü beş hücre kalır: Siparişler, Karaoke ve Reçeteler yerine Zayi, Kontrol ve Vardiya; mağazada Sayım (KP-48a)
+  // ilk hücreye girer, son bağlantı (personelde Vardiya, müdürde Zayi, yöneticide Ödemeler) çekmecede kalır
+  assert.deepEqual(menuOf("nairobi", branches, "staff").bottom[0], ["magaza-sayim|/panel/magaza/sayim", "bugun|/panel/bugun", "zayi|/panel/zayi", "kontrol|/panel/kontrol", "kasa|/panel/kasa"]);
+  assert.deepEqual(menuOf("nairobi", branches, "manager").bottom[0], ["magaza-sayim|/panel/magaza/sayim", "bugun|/panel/bugun", "kontrol|/panel/kontrol", "onaylar|/panel/onaylar", "kasa|/panel/kasa"]);
+  assert.deepEqual(menuOf("nairobi", branches, "admin").bottom[0], ["magaza-sayim|/panel/magaza/sayim", "genel|/panel", "bugun|/panel/bugun", "kasa|/panel/kasa", "menu|"]);
+  assert.deepEqual(menuOf("nairobi", branches, "admin").bottom[1], ["magaza-sayim|/panel/magaza/sayim", "bugun|/panel/bugun", "asistan|", "kasa|/panel/kasa", "menu|"]);
   // Komut paleti: kafeye ve Türkiye'ye özel kayıtlar yok
   const palette = menuOf("nairobi", branches, "admin").palette;
   for (const href of ["/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/tutarlilik", "/panel/komisyonlar", "/panel/urunler/site", "/panel/parasut", "/panel/parasut#urun-baglantilari", "/panel/personel", "/panel/personel#sgk-oranlari", "/panel/hatirlaticilar/nakit", "/panel/raporlar/kacak", "/panel/siparisler", "/panel/karaoke", "/panel/karaoke/doluluk"]) {

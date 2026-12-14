@@ -42,11 +42,13 @@ import {
   UserRound,
   Users,
   Wallet,
+  ScanBarcode,
 } from "lucide-react";
 
 import type { BranchFeature } from "@/lib/branch-features";
 import type { Role } from "@/lib/constants";
 import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
+import { MAGAZA_SAYIM_YOLU, magazaEkraniAcik, magazaEkraniMi } from "@/lib/perakende/magaza-ekranlari";
 import { ekranTipteAcik, isTuruOf, type IsTuru, type SubeTipi } from "@/lib/sube-tipi";
 
 export interface NavItem {
@@ -396,6 +398,9 @@ export const NAV_TREE: NavNode[] = [
       { id: "sayim", label: "Stok sayımı", href: "/panel/sayim", roles: ["admin", "manager", "staff"] },
       { id: "zayi", label: "Zayi & ikram", href: "/panel/zayi", roles: ["admin", "manager", "staff"] },
       { id: "tutarlilik", label: "Tutarlılık", href: "/panel/tutarlilik", roles: ["admin"] },
+      // Mağazanın sayımı (KP-48a): yalnız tek perakende şubesi seçiliyken ve stok açıkken (magazaEkraniAcik); kafede ve
+      // "Tümü"de yok, Stok sekmelerine de girmez (treeTabs)
+      { id: "magaza-sayim", label: "Sayım", href: MAGAZA_SAYIM_YOLU, roles: ["admin", "manager", "staff"] },
     ],
   },
   {
@@ -487,7 +492,7 @@ const TAB_LABELS: Record<string, string> = {
 
 /** Kenar çubuğundaki bir grubun alt sayfaları, aynı sırada ve aynı rollerle */
 function treeTabs(id: string): SectionTab[] {
-  return (NAV_TREE.find((n) => n.id === id)?.children ?? []).map((c) => ({ href: c.href, label: TAB_LABELS[c.href] ?? c.label, roles: c.roles }));
+  return (NAV_TREE.find((n) => n.id === id)?.children ?? []).filter((c) => !magazaEkraniMi(c.href)).map((c) => ({ href: c.href, label: TAB_LABELS[c.href] ?? c.label, roles: c.roles }));
 }
 
 /**
@@ -541,6 +546,9 @@ export const FEATURE_SCREENS: readonly { href: string; any: readonly BranchFeatu
  * verilmezse (Tümü, online kanal) tipe göre, `para` verilmezse para birimine göre süzme yok (Yardım, asistanın ekran listesi)
  */
 export function screenFeatureOn(href: string, on?: readonly BranchFeature[], tip?: SubeTipi | null, para?: string | null): boolean {
+  // Mağaza ekranları (KP-48a) yalnız tek perakende şubesinde, stok açıkken; tip ya da özellik verilmezse (Tümü, Yardım,
+  // asistanın listesi) yok
+  if (magazaEkraniMi(href)) return magazaEkraniAcik(on, tip) && ekranParadaAcik(href, para);
   if (!ekranTipteAcik(href, tip)) return false;
   if (!ekranParadaAcik(href, para)) return false;
   if (!on) return true;
@@ -746,6 +754,26 @@ export function withSpares(items: readonly BottomNavItem[], spares: readonly Bot
   return items.flatMap((i) => (on(i) ? [i] : queue.length ? [queue.shift()!] : []));
 }
 
+/** Mağazanın Sayım öğesi (KP-48a): perakende şubesinde alt menünün ilk hücresi */
+export const MAGAZA_SAYIM_TAB: BottomNavItem = { id: "magaza-sayim", label: "Sayım", icon: ScanBarcode, href: MAGAZA_SAYIM_YOLU };
+
+/**
+ * Mağaza şubesinde (tek perakende şubesi, stok açık; magazaEkraniAcik) Sayım alt menünün başına girer: mağazada günün işi
+ * sayımdır. Hücre sayısı rolün hücre sayısını aşmaz (aşarsa çekmeceyi açan "Tümü"den önceki son bağlantı çıkar; boş hücre
+ * olmaz: ızgara öğe sayısı kadar). Kafede ve "Tümü"de liste olduğu gibi döner
+ */
+function magazaninSayimi(role: Role, items: BottomNavItem[], opts: { features?: readonly BranchFeature[]; tip?: SubeTipi | null; para?: string | null }): BottomNavItem[] {
+  if (!BOTTOM_NAV[role].length || !screenFeatureOn(MAGAZA_SAYIM_YOLU, opts.features, opts.tip, opts.para)) return items;
+  const out = [MAGAZA_SAYIM_TAB, ...items.filter((i) => i.href !== MAGAZA_SAYIM_YOLU)];
+  while (out.length > BOTTOM_NAV[role].length) {
+    let i = out.length - 1;
+    while (i > 0 && !out[i].href) i--;
+    if (i <= 0) break;
+    out.splice(i, 1);
+  }
+  return out;
+}
+
 /**
  * Panel asistanının alt menü sekmesi (docs/ASISTAN.md › Telefonda). Telefonda sağ alttaki yüzen düğme yoktur; asistan
  * alt menünün ortasındaki bu sekmeden açılır. Yalnız yöneticide ve asistan bu kurulumda açıkken (ASISTAN_KAPALI değil):
@@ -761,7 +789,7 @@ export const ASSISTANT_TAB: BottomNavItem = { id: "asistan", label: "Asistan", i
  * Giriş de zaten Genel bakış'ta açılır. Personelin alt menüsü değişmez.
  */
 export function bottomNavFor(role: Role, opts: { assistant?: boolean; features?: readonly BranchFeature[]; tip?: SubeTipi | null; para?: string | null } = {}): BottomNavItem[] {
-  const items = withSpares(BOTTOM_NAV[role], BOTTOM_SPARES[role], opts.features, opts.tip, opts.para);
+  const items = magazaninSayimi(role, withSpares(BOTTOM_NAV[role], BOTTOM_SPARES[role], opts.features, opts.tip, opts.para), opts);
   if (role !== "admin" || !opts.assistant) return items;
   const rest = items.filter((i) => i.id !== "genel");
   return [...rest.slice(0, 2), ASSISTANT_TAB, ...rest.slice(2)];
@@ -814,6 +842,8 @@ const SHORT_TITLES: Record<string, string> = {
   "/panel/hatirlaticilar": "Ödemeler",
   "/panel/hatirlaticilar/nakit": "Nakit planı",
   "/panel/sayim": "Stok sayımı",
+  // Mağazanın sayımı (KP-48a)
+  [MAGAZA_SAYIM_YOLU]: "Sayım",
   // Stok sayımı'nın alt ekranı (yalnız Marina; docs/STOK-TAHMINI.md)
   "/panel/sayim/tahmini": "Tahmini stok",
   "/panel/tutarlilik": "Tutarlılık",
