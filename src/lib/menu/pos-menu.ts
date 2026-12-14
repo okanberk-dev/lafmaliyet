@@ -173,25 +173,36 @@ export function etagTutuyor(header: string | null | undefined, isaret: string): 
     .includes(isaret);
 }
 
+/**
+ * Mağaza (perakende şubesi) kaleminin kimlik öneki (KP-22): kalem kimliği `r<ürün kimliği>` ("r184"). Kafenin kalem
+ * kimlikleri yalnız rakamdır: iki ad alanı kasada çakışmaz (kasanın kimlik kuralı `[A-Za-z0-9_-]{1,40}`)
+ */
+export const PERAKENDE_KALEM_ONEKI = "r";
+
+/** Sorgunun `after`'ı: kafede kalem kimliği (sayı); mağazada `r<n>` biçimi de (`"r184"`) */
+export type PosMenuAfter = number | `r${number}`;
+
 export type PosMenuQuery =
-  | { ok: true; after: number | null; uygulanan: string | null; kip: MenuKaynagi | null }
+  | { ok: true; after: PosMenuAfter | null; uygulanan: string | null; kip: MenuKaynagi | null }
   | { ok: false; field: string };
 
 /**
  * Sorgunun okunuşu (tasarım §3.1): `sube` (şube denetimi ayrı, wrongBranchBody), `after` (yalnız `complete: false`
  * yanıtının `nextAfter`'ı: kalem kimliği), `uygulanan` ve `kip` (kasanın raporu). Bilinmeyen alan ve bozuk `after` 400
- * (`field`: alanın adı). Kasanın raporu katı desenle okunur; bozuksa yok sayılır, istek yine yanıtlanır (bağlantı
- * sorusunun `psurum` kuralı)
+ * (`field`: alanın adı). `after` rakamdır; mağaza kaleminin kimliği biçiminde (`r184`, KP-22) de okunur: o biçim yalnız
+ * mağaza şubesinde geçer, kafe şubesinde uç yine 400 döner (src/server/asilpos/menu.ts). Kasanın raporu katı desenle
+ * okunur; bozuksa yok sayılır, istek yine yanıtlanır (bağlantı sorusunun `psurum` kuralı)
  */
 export function parsePosMenuQuery(url: URL): PosMenuQuery {
   for (const key of url.searchParams.keys()) {
     if (!(POS_MENU_QUERY as readonly string[]).includes(key)) return { ok: false, field: key.slice(0, 40) };
   }
   const rawAfter = url.searchParams.get("after");
-  let after: number | null = null;
+  let after: PosMenuAfter | null = null;
   if (rawAfter !== null) {
-    if (!/^[1-9]\d{0,9}$/.test(rawAfter) || Number(rawAfter) > 2_147_483_647) return { ok: false, field: "after" };
-    after = Number(rawAfter);
+    const m = /^(r?)([1-9]\d{0,9})$/.exec(rawAfter);
+    if (!m || Number(m[2]) > 2_147_483_647) return { ok: false, field: "after" };
+    after = m[1] ? (`${PERAKENDE_KALEM_ONEKI}${Number(m[2])}` as const) : Number(m[2]);
   }
   const rawMark = url.searchParams.get("uygulanan");
   const rawKip = url.searchParams.get("kip");
@@ -235,11 +246,32 @@ export interface PosMenuItem {
   /** Hizmet ürünü; yalnız doğruysa gider */
   service?: true;
   updatedAt: string | null;
+  // Mağaza kaleminin alanları (KP-22; AsilPOS deposu docs/03-ENTEGRASYON.md §4i, §4j). Yalnız mağaza şubesinin kaleminde ve
+  // yalnız doluyken gider (boşsa anahtar hiç yok): kafe kalemi bayt bayt aynı, eski kasa bilmediği alanı okumaz
+  /** Barkod (boşluksuz, büyük harf) */
+  barcode?: string;
+  /** Stok kodu */
+  sku?: string;
+  /** Grup kodu: aynı grubu taşıyanlar birbirinin çeşididir (renk, ebat) */
+  grup?: string;
+  /** Ad ve değer çiftleri ("Colour" / "Beige") */
+  nitelikler?: { name: string; value: string }[];
+  /** Satış birimi kodu (`adet`, `cift`, `takim`, `paket`, `metre`, `kg`) */
+  birim?: string;
+  /** Vergi kodu (kodlu vergili ülkede: ürünün kodu, boşsa şubenin varsayılanı) */
+  taxCode?: string;
+  /** Liste fiyatı (üstü çizili eski fiyat), alt birimde, KDV dahil */
+  listPriceMinor?: number;
 }
 
 export interface PosMenuContent {
   categories: PosMenuCategory[];
   items: PosMenuItem[];
+  /**
+   * Mağaza şubesinin içeriği mi (KP-22; kalem kimlikleri `r<n>`): yanıta ve içerik özetine girmez, yalnız `after`'ın
+   * biçimini denetlemek için
+   */
+  perakende?: true;
 }
 
 /** KDV'si boş kalemin oranı (tasarım §2.2: bağlı kalemde sitenin oranı panele gelene dek de bu) */
@@ -302,13 +334,26 @@ export function posMenuContent(input: {
   return { categories, items };
 }
 
+/** Kalem kimliğinin sayı kısmı: kafede kimliğin kendisi ("184"), mağazada önekten sonrası ("r184" → 184) */
+export function kalemNumarasi(id: string): number {
+  return Number(id.startsWith(PERAKENDE_KALEM_ONEKI) ? id.slice(PERAKENDE_KALEM_ONEKI.length) : id);
+}
+
+/** `after`'ın sayı kısmı (`r184` → 184) */
+export function afterNumarasi(after: PosMenuAfter | null): number | null {
+  return after === null ? null : typeof after === "number" ? after : kalemNumarasi(after);
+}
+
 /**
- * Yanıtın sayfası: `after`'dan (kalem kimliği) sonraki en çok `max` kalem. Liste tamamlanmadıysa `complete: false` ve
- * `nextAfter` (son kalemin kimliği); kasa liste tamamlanmadan hiçbir ürünü kaldırmaz
+ * Yanıtın sayfası: `after`'dan (kalem kimliğinin sayı kısmı; `r184` de 184) sonraki en çok `max` kalem. Liste tamamlanmadıysa
+ * `complete: false` ve `nextAfter` (son kalemin kimliğinin sayı kısmı: kafede kimliğin kendisi; mağazada `r184` → "184",
+ * çünkü kurulu kasa yalnız rakamlı `nextAfter`'ı izler); kasa liste tamamlanmadan hiçbir ürünü kaldırmaz
  */
-export function posMenuPage(items: readonly PosMenuItem[], after: number | null, max: number = POS_MENU_MAX_ITEMS): { items: PosMenuItem[]; complete: boolean; nextAfter: string | null } {
-  const rest = after === null ? [...items] : items.filter((i) => Number(i.id) > after);
+export function posMenuPage(items: readonly PosMenuItem[], after: PosMenuAfter | null, max: number = POS_MENU_MAX_ITEMS): { items: PosMenuItem[]; complete: boolean; nextAfter: string | null } {
+  const sonra = afterNumarasi(after);
+  const rest = sonra === null ? [...items] : items.filter((i) => kalemNumarasi(i.id) > sonra);
   const page = rest.slice(0, max);
   const complete = rest.length <= max;
-  return { items: page, complete, nextAfter: complete ? null : (page[page.length - 1]?.id ?? null) };
+  const last = page[page.length - 1];
+  return { items: page, complete, nextAfter: complete || !last ? null : String(kalemNumarasi(last.id)) };
 }

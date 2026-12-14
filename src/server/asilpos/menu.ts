@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import { ASILPOS_VERSION } from "@/lib/asilpos/day";
 import { checkAsilposRequest, wrongBranchBody } from "@/lib/asilpos/request";
@@ -27,10 +27,12 @@ import {
   yeniSubeMenuKaynagi,
 } from "@/lib/menu/pos-menu";
 import { posMenuImageBase, siteGorselAdresi } from "@/lib/menu/urun-gorseli";
+import { isTuruOf } from "@/lib/sube-tipi";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { lockGroup, putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { loadBranchMenu, touchBranchMenu } from "@/server/menu/sale-items";
+import { perakendeKasaMenusu } from "@/server/perakende/kasa-menu";
 import { siteUrl } from "@/server/site-link";
 
 /**
@@ -130,9 +132,15 @@ export async function yeniSubeKipiniYaz(tx: Tx, branch: { id: string; kind: stri
 /**
  * Şubenin içeriği: kalemler ve kategoriler (saf kural src/lib/menu/pos-menu.ts › posMenuContent). Sitenin kategorisi ve
  * sırası sitenin son listesinin kopyasından (integration_state › `menu_site_items` ve `menu_sync.siteCategories`;
- * src/server/site-menu/sync.ts yazar). Listeye giremeyen kalem (satırsız) günlüğe düşer
+ * src/server/site-menu/sync.ts yazar). Listeye giremeyen kalem (satırsız) günlüğe düşer.
+ *
+ * **Mağaza şubesi** (iş türü perakende; KP-22): içerik yalnız şubenin perakende kataloğundan gelir
+ * (src/server/perakende/kasa-menu.ts), kafenin satış kalemi karışmaz. Kafe şubesinde o dosyaya inilmez ve perakende tablosu
+ * okunmaz: iş türü şubenin satırından okunur, kafe dalı bugünkü okumanın aynısıdır
  */
 export async function loadPosMenuContent(db: DB, branchId: string, now: Date): Promise<PosMenuContent> {
+  const [sube] = await db.select({ businessType: s.branches.businessType, country: s.branches.country, locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, branchId));
+  if (sube && isTuruOf(sube.businessType) === "perakende") return perakendeKasaMenusu(db, { id: branchId, country: sube.country, locale: sube.locale });
   const menu = await loadBranchMenu(branchId, now, db);
   if (menu.skipped.length) console.warn(`[asilpos menu] sube=${branchId} listeye giremeyen kalem: ${menu.skipped.map((x) => `${x.id}:${x.reason}`).slice(0, 20).join(",")}`);
   if (!menu.items.length) return { categories: [], items: [] };
@@ -248,6 +256,8 @@ export async function servePosMenu(
   // Önce sayaç, sonra içerik (yanıtın içeriği işaretinden eski olmasın)
   const durum = await readMenuDurumu(db, branchId, now);
   const content: PosMenuContent = durum.kaynak === "site" ? { categories: [], items: [] } : await (deps.load ?? loadPosMenuContent)(db, branchId, now);
+  // Mağaza kaleminin kimliği biçimindeki `after` (`r184`) yalnız mağaza şubesinde geçer: kafe şubesinde bugünkü gibi 400
+  if (typeof q.after === "string" && !content.perakende) return fail(400, { error: "invalid", field: "after" });
   const n = await reconcileMenuMark(db, branchId, durum, posMenuDigest(durum.kaynak, content), now);
   const isaret = menuIsaret(n, durum.p);
   const headers = { ETag: menuEtag(isaret) };

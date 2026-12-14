@@ -413,6 +413,10 @@ test("kilit sırası: işareti oynatan panel yazımı ürün satırına dokunmad
     "src/server/actions/products.ts",
     "src/server/asilpos/menu.ts",
     "src/server/data/product-create.ts",
+    // Mağaza kataloğunun yazımları (KP-22): yalnız mağaza şubesinin sayacı, işlemin sonunda; satış kalemine ve kafenin ürün
+    // satırına dokunmaz (kilit sırası: şube satırı, ürün satırları, sonra sayaç)
+    "src/server/perakende/ice-aktarma.ts",
+    "src/server/perakende/katalog.ts",
     "src/server/prices/batch.ts",
     "src/server/prices/record.ts",
     "src/server/prices/write.ts",
