@@ -185,7 +185,7 @@ const TR_KITAP: KitapMetinleri = {
     !o.vergi
       ? "Vergi kodu: bu ülkede kullanılmaz, boş bırakın."
       : o.vergi.kdvOrani
-        ? `Vergi kodu, KDV oranıdır (% işaretsiz): ${o.vergi.aciklama}. Boş hücre mağazanın oranı demektir${o.vergi.varsayilan ? ` (bugün %${o.vergi.varsayilan})` : "; mağaza oran seçmediyse kendi oranı olmayan ürün kasaya gönderilmez"}.`
+        ? `Vergi kodu, KDV oranıdır (% işaretsiz): ${o.vergi.aciklama}. Boş hücre değiştirmez; yeni üründe boş hücre mağazanın oranıdır${o.vergi.varsayilan ? ` (bugün %${o.vergi.varsayilan})` : "; mağaza oran seçmediyse kendi oranı olmayan ürün kasaya gönderilmez"}. Ürünü mağazanın oranına bırakmak için - yazın.`
         : `Vergi kodu: ${o.vergi.aciklama}. Boş hücre ${o.vergi.varsayilan} demektir.`,
     `Satış birimi: ${o.birimler}.`,
     "Kategorinin seviyeleri > ile ayrılır: Yatak odası > Nevresim.",
@@ -246,7 +246,7 @@ const EN_KITAP: KitapMetinleri = {
     !o.vergi
       ? "Tax code: not used in this country, leave it empty."
       : o.vergi.kdvOrani
-        ? `Tax code is the VAT rate (without the % sign): ${o.vergi.aciklama}. An empty cell means the store's rate${o.vergi.varsayilan ? ` (today ${o.vergi.varsayilan}%)` : "; if the store has not chosen one, a product without its own rate is not sent to the till"}.`
+        ? `Tax code is the VAT rate (without the % sign): ${o.vergi.aciklama}. An empty cell keeps the value; for a new product an empty cell means the store's rate${o.vergi.varsayilan ? ` (today ${o.vergi.varsayilan}%)` : "; if the store has not chosen one, a product without its own rate is not sent to the till"}. Type - to put a product back on the store's rate.`
         : `Tax code: ${o.vergi.aciklama}. An empty cell means ${o.vergi.varsayilan}.`,
     `Unit: ${o.birimler}.`,
     "Category levels are separated by >: Bedroom > Bed Linen.",

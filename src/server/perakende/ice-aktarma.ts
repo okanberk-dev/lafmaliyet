@@ -319,7 +319,7 @@ interface PlanSonucu {
 async function planHesapla(db: Exec, sube: Pick<KatalogSubesi, "id" | "country" | "currency">, maliyet: boolean, girdi: IceGirdi): Promise<PlanSonucu> {
   const sutunlar = girdiSutunlari(girdi.sutunlar);
   const sayac = { sayiKod: 0 };
-  const satirlar = girdi.satirlar.map((r) => satirOku(r, sutunlar, { currency: sube.currency, sayac }));
+  const satirlar = girdi.satirlar.map((r) => satirOku(r, sutunlar, { currency: sube.currency, country: sube.country, sayac }));
   const katalog = await katalogOku(db, sube.id);
   const geriArsivlenen = await geriArsivlenenOku(db, sube.id);
   const vergiVarsayilani = await kdvVarsayilaniOku(db, sube.id);
