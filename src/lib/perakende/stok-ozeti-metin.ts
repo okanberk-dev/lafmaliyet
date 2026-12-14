@@ -1,0 +1,201 @@
+/**
+ * Mağazanın Stok özeti ekranının metinleri, şubenin diline göre (KP-24a; desen src/lib/perakende/urun-metin.ts). Her metin
+ * iki dilde; tanınmayan dil Türkçe; İngilizcede Türkçe harf yok (tests/magaza-stok-ozeti.test.ts tarar). Başlıklarda sonda
+ * nokta yok. Tutar şubenin para biriminde (fiyatMetni › paraBicimi), an şubenin saat diliminde, sayı şubenin yerel biçimiyle.
+ *
+ * Saf: DOM'a ve Next'e bağlı değil.
+ */
+
+import type { SubeDili } from "../sube-tipi";
+
+import type { StokDurumu, StokSuzgeci } from "./stok-ozeti";
+
+export interface StokOzetiMetinleri {
+  baslik: string;
+  aciklama: (sube: string) => string;
+  tumuSecili: string;
+  kafeSubesi: string;
+  stokKapali: string;
+  subesiz: string;
+  /** Veri katmanı reddederse (İngilizce mağazada; Türkçede veri katmanının cümlesi) */
+  acilamadi: string;
+  // Özet
+  ozetYok: string;
+  ozetYokAciklama: string;
+  gercekYok: string;
+  gercekYokAciklama: string;
+  denemeYok: string;
+  denemeYokAciklama: string;
+  sekmeEtiket: string;
+  sekme: { gercek: string; deneme: string };
+  denemeNotu: string;
+  kasaOzeti: (an: string, neden: string) => string;
+  neden: Record<string, string>;
+  disarida: (n: number) => string;
+  ozetteOlmayan: (n: number) => string;
+  sonSayim: (an: string, bolum: boolean) => string;
+  sonSayimYok: string;
+  sonSayimiAc: string;
+  acilisYapildi: string;
+  acilisYok: string;
+  // Sayaçlar
+  sayac: { urun: string; kalan: string; tukenen: string; eksi: string };
+  bilinmeyenSayisi: (n: number) => string;
+  arsivSayisi: (n: number) => string;
+  // Değer (yalnız yönetici)
+  degerBaslik: string;
+  degerAciklama: string;
+  maliyetsiz: (n: number) => string;
+  eksiDegerde: (n: number) => string;
+  degerSutun: string;
+  satirMaliyetsiz: string;
+  satirEksi: string;
+  // Liste
+  suzgecEtiket: string;
+  suzgec: Record<StokSuzgeci, string>;
+  durum: Record<StokDurumu, string>;
+  araEtiket: string;
+  araYerTutucu: string;
+  ara: string;
+  temizle: string;
+  urunSayisi: (n: number) => string;
+  sayfa: (s: number, t: number) => string;
+  onceki: string;
+  sonraki: string;
+  bos: string;
+  bosAciklama: string;
+  bilinmeyen: (id: number) => string;
+  bilinmeyenAciklama: string;
+  arsiv: string;
+  skuKisa: string;
+  miktarSutun: string;
+}
+
+const NEDEN_TR: Record<string, string> = { gun_sonu: "gün sonu", belge: "belge uygulaması", deneme_bitti: "deneme bitti" };
+const NEDEN_EN: Record<string, string> = { gun_sonu: "end of day", belge: "document applied", deneme_bitti: "training ended" };
+
+const sayi = (n: number, yerel: string) => n.toLocaleString(yerel);
+
+const TR: StokOzetiMetinleri = {
+  baslik: "Stok özeti",
+  aciklama: (sube) => `${sube} mağazasında kasanın son bildirdiği stok: kalan, tükenen ve eksiye düşen ürünler.`,
+  tumuSecili: "Stok özeti tek mağazada açılır: üstten mağazayı seçin.",
+  kafeSubesi: "Bu şube mağaza değil: stok özeti yalnız mağaza şubesinde tutulur.",
+  stokKapali: "Bu mağazada stok kapalı: şube ayarlarında Stok özelliğini açın.",
+  subesiz: "Hesabınızda şube yok: mağaza ekranları yalnız şubesi seçilmiş hesapla açılır. Yöneticiden şubenizi seçmesini isteyin.",
+  acilamadi: "Stok özeti açılamadı: sayfayı yenileyin.",
+  ozetYok: "Kasa henüz stok özeti göndermedi",
+  ozetYokAciklama: "Kasa stok özetini gün sonunda ve bir sayımı ya da mal kabulü uyguladığında gönderir; ilk özet gelince burada görünür.",
+  gercekYok: "Kasa henüz gerçek stok özeti göndermedi",
+  gercekYokAciklama: "Yalnız kasanın deneme kipindeki özeti var: Deneme kipi sekmesinde görünür, gerçek stoğa karışmaz.",
+  denemeYok: "Kasanın deneme kipinde özeti yok",
+  denemeYokAciklama: "Kasa gerçek stok özeti gönderince deneme kipinin özeti silinir. Gerçek stok sekmesinde kasanın son özeti görünür.",
+  sekmeEtiket: "Hangi özet",
+  sekme: { gercek: "Gerçek stok", deneme: "Deneme kipi" },
+  denemeNotu: "Kasanın deneme kipindeki özeti: gerçek stok değildir, gerçek özete karışmaz.",
+  kasaOzeti: (an, neden) => `Kasanın stok özeti en son: ${an} (${neden})`,
+  neden: NEDEN_TR,
+  disarida: (n) => `Kasada ${sayi(n, "tr-TR")} stoklu ürün bu mağazanın ürünleriyle eşleşmedi: özete girmedi.`,
+  ozetteOlmayan: (n) => `${sayi(n, "tr-TR")} ürün kasanın son özetinde yok (özetten sonra eklenmiş olabilir).`,
+  sonSayim: (an, bolum) => `Son sayım: ${an}${bolum ? " (bölüm sayımı)" : ""}`,
+  sonSayimYok: "Henüz onaylanmış sayım yok",
+  sonSayimiAc: "Sayımı aç",
+  acilisYapildi: "Açılış sayımı yapıldı",
+  acilisYok: "Açılış sayımı henüz yapılmadı",
+  sayac: { urun: "Ürün", kalan: "Stokta", tukenen: "Tükenen", eksi: "Eksiye düşen" },
+  bilinmeyenSayisi: (n) => `${sayi(n, "tr-TR")} bilinmeyen ürün`,
+  arsivSayisi: (n) => `${sayi(n, "tr-TR")} arşivdeki ürün`,
+  degerBaslik: "Stoğun değeri",
+  degerAciklama: "Alış maliyetiyle, stokta olan ürünler. Yalnız yönetici görür.",
+  maliyetsiz: (n) => `Maliyeti girilmemiş ${sayi(n, "tr-TR")} ürün değere girmedi.`,
+  eksiDegerde: (n) => `Eksiye düşen ${sayi(n, "tr-TR")} ürün değere katılmadı.`,
+  degerSutun: "Değer",
+  satirMaliyetsiz: "Maliyet yok",
+  satirEksi: "Değere katılmaz",
+  suzgecEtiket: "Stok durumu",
+  suzgec: { tumu: "Tümü", tukenen: "Tükenen", eksi: "Eksiye düşen" },
+  durum: { kalan: "Stokta", tukenen: "Tükendi", eksi: "Eksiye düştü" },
+  araEtiket: "Ürün ara",
+  araYerTutucu: "Ad, barkod ya da stok kodu",
+  ara: "Ara",
+  temizle: "Aramayı temizle",
+  urunSayisi: (n) => `${sayi(n, "tr-TR")} ürün`,
+  sayfa: (s, t) => `Sayfa ${s} / ${t}`,
+  onceki: "Önceki",
+  sonraki: "Sonraki",
+  bos: "Bu süzgeçte ürün yok",
+  bosAciklama: "Aramayı ya da süzgeci değiştirin.",
+  bilinmeyen: (id) => `Bilinmeyen ürün (#${id})`,
+  bilinmeyenAciklama: "Kasanın özetinde var, bu mağazanın ürünlerinde yok",
+  arsiv: "Arşivde",
+  skuKisa: "Stok kodu",
+  miktarSutun: "Miktar",
+};
+
+const EN: StokOzetiMetinleri = {
+  baslik: "Stock summary",
+  aciklama: (sube) => `Stock last reported by the till at ${sube}: in stock, sold out and below zero.`,
+  tumuSecili: "The stock summary is for one store at a time: choose the store at the top.",
+  kafeSubesi: "This branch isn't a store: the stock summary is only kept for store branches.",
+  stokKapali: "Stock is turned off for this store: turn on Stock in the branch settings.",
+  subesiz: "Your account has no branch: store screens open only for an account with a branch. Ask an administrator to set your branch.",
+  acilamadi: "The stock summary could not be opened: reload the page.",
+  ozetYok: "The till has not sent a stock summary yet",
+  ozetYokAciklama: "The till sends its stock summary at the end of the day and when it applies a count or a receipt; the first one will show here.",
+  gercekYok: "The till has not sent a live stock summary yet",
+  gercekYokAciklama: "There is only a summary from the till's training mode: see the Training mode tab. It is kept apart from live stock.",
+  denemeYok: "No training-mode summary from the till",
+  denemeYokAciklama: "The training-mode summary is cleared when the till sends a live stock summary. See the Live stock tab for the till's latest summary.",
+  sekmeEtiket: "Which summary",
+  sekme: { gercek: "Live stock", deneme: "Training mode" },
+  denemeNotu: "Summary from the till's training mode: this is not live stock and it is kept apart from it.",
+  kasaOzeti: (an, neden) => `Till's latest stock summary: ${an} (${neden})`,
+  neden: NEDEN_EN,
+  disarida: (n) => `${sayi(n, "en-GB")} stocked items on the till did not match this store's products and are not in the summary.`,
+  ozetteOlmayan: (n) => `${sayi(n, "en-GB")} products are not in the till's latest summary (they may have been added after it).`,
+  sonSayim: (an, bolum) => `Last count: ${an}${bolum ? " (section count)" : ""}`,
+  sonSayimYok: "No approved count yet",
+  sonSayimiAc: "Open the count",
+  acilisYapildi: "Opening count done",
+  acilisYok: "Opening count not done yet",
+  sayac: { urun: "Products", kalan: "In stock", tukenen: "Sold out", eksi: "Below zero" },
+  bilinmeyenSayisi: (n) => `${sayi(n, "en-GB")} unknown products`,
+  arsivSayisi: (n) => `${sayi(n, "en-GB")} archived products`,
+  degerBaslik: "Stock value",
+  degerAciklama: "At purchase cost, items in stock. Only administrators see this.",
+  maliyetsiz: (n) => `${sayi(n, "en-GB")} products without a purchase cost are not in the value.`,
+  eksiDegerde: (n) => `${sayi(n, "en-GB")} products below zero are left out of the value.`,
+  degerSutun: "Value",
+  satirMaliyetsiz: "No cost",
+  satirEksi: "Not in value",
+  suzgecEtiket: "Stock status",
+  suzgec: { tumu: "All", tukenen: "Sold out", eksi: "Below zero" },
+  durum: { kalan: "In stock", tukenen: "Sold out", eksi: "Below zero" },
+  araEtiket: "Search products",
+  araYerTutucu: "Name, barcode or SKU",
+  ara: "Search",
+  temizle: "Clear search",
+  urunSayisi: (n) => `${sayi(n, "en-GB")} products`,
+  sayfa: (s, t) => `Page ${s} of ${t}`,
+  onceki: "Previous",
+  sonraki: "Next",
+  bos: "No products in this filter",
+  bosAciklama: "Change the search or the filter.",
+  bilinmeyen: (id) => `Unknown product (#${id})`,
+  bilinmeyenAciklama: "In the till's summary but not in this store's products",
+  arsiv: "Archived",
+  skuKisa: "SKU",
+  miktarSutun: "Quantity",
+};
+
+const METINLER: Readonly<Record<SubeDili, StokOzetiMetinleri>> = { tr: TR, en: EN };
+
+/** Dilin metinleri; tanınmayan dil Türkçe */
+export function stokOzetiMetinleri(dil: string | null | undefined): StokOzetiMetinleri {
+  return dil === "en" ? METINLER.en : METINLER.tr;
+}
+
+/** Sekme başlığı (seçili şubenin dilinde) */
+export function stokOzetiSayfaBasligi(sube: { locale?: string | null } | null | undefined): string {
+  return stokOzetiMetinleri(sube?.locale === "en" ? "en" : "tr").baslik;
+}

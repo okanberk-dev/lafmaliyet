@@ -142,8 +142,9 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
     // Mağazada (KP-23) grubun adı Katalog: kafenin Ürünler'i ve Fiyatlar'ı tipte açık (para biriminde kapalı, ekran-para.test.ts)
     // ve mağazanın Ürünler ile Ürün bul ekranları
     "menu:Katalog[urunler,fiyatlar,magaza-urunler,magaza-urun-bul]",
-    // Mağazanın Sayım'ı (KP-48a), Mal kabul'ü ve Stok çıkışı (KP-49) Stok grubunda; kafenin Zayi'si perakendede kapalı (KP-49)
-    "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi]",
+    // Mağazanın Sayım'ı (KP-48a), Mal kabul'ü ve Stok çıkışı (KP-49) Stok grubunda; kafenin Zayi'si perakendede kapalı (KP-49).
+    // Stok özeti (KP-24a) yönetici ve müdürde (stok.onay)
+    "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-stok]",
     "satis:Satış[satislar,analiz]",
     "alis:Alış & gider[faturalar,tedarikciler,giderler]",
     "finans:Kâr & ödemeler[gelir-gider,hatirlaticilar]",
@@ -160,7 +161,7 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
     "vardiya:Vardiya ayarlama",
     "kontrol:Kontrol listeleri",
     "menu:Katalog[magaza-urunler,magaza-urun-bul]",
-    "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi]",
+    "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-stok]",
     "raporlar:İşçilik / ciro",
     "hatirlaticilarim:Hatırlatıcılarım",
     "yardim-personel:Yardım",
@@ -189,8 +190,8 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
   for (const href of ["/panel/zayi", "/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/tutarlilik", "/panel/komisyonlar", "/panel/urunler/site", "/panel/parasut", "/panel/parasut#urun-baglantilari", "/panel/personel", "/panel/personel#sgk-oranlari", "/panel/hatirlaticilar/nakit", "/panel/raporlar/kacak", "/panel/siparisler", "/panel/karaoke", "/panel/karaoke/doluluk"]) {
     assert.equal(palette.includes(href), false, `palette yok: ${href}`);
   }
-  // Mağaza ekranları (KP-48a, KP-49, KP-23) paletin sonunda: Sayım, Mal kabul, Stok çıkışı, Ürünler, Ürün bul
-  assert.deepEqual(palette.slice(-5), ["/panel/magaza/sayim", "/panel/magaza/mal-kabul", "/panel/magaza/stok-cikisi", "/panel/magaza/urunler", "/panel/magaza/urun-bul"]);
+  // Mağaza ekranları (KP-48a, KP-49, KP-24a, KP-23) paletin sonunda: Sayım, Mal kabul, Stok çıkışı, Stok özeti, Ürünler, Ürün bul
+  assert.deepEqual(palette.slice(-6), ["/panel/magaza/sayim", "/panel/magaza/mal-kabul", "/panel/magaza/stok-cikisi", "/panel/magaza/stok", "/panel/magaza/urunler", "/panel/magaza/urun-bul"]);
   for (const href of ["/panel", "/panel/bugun", "/panel/kasa", "/panel/satislar", "/panel/giderler", "/panel/faturalar", "/panel/vardiya", "/panel/kontrol", "/panel/kullanicilar", "/panel/subeler", "/panel/personel/belgeler", "/panel/personel/avans", "/panel/urunler"]) {
     assert.equal(palette.includes(href), true, `palette var: ${href}`);
   }

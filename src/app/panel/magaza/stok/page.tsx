@@ -1,0 +1,79 @@
+import { Boxes } from "lucide-react";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+
+import { StokOzetiEkrani } from "@/components/magaza/stok-ozeti-ekrani";
+import { PageHeader } from "@/components/panel/page-header";
+import { EmptyState, PageSkeleton } from "@/components/ui/misc";
+import { MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { stokOzetiMetinleri, stokOzetiSayfaBasligi } from "@/lib/perakende/stok-ozeti-metin";
+import { STOK_ARAMA_EN_COK, stokSuzgeciOf } from "@/lib/perakende/stok-ozeti";
+import { saatDilimiOf, sayfaOf } from "@/lib/perakende/urun-ekrani";
+import { ulkeOf } from "@/lib/sube-tipi";
+import { selectedBranchRow } from "@/server/branch-scope";
+import { stokOzetiEkrani } from "@/server/perakende/stok-ozeti";
+import { UserError } from "@/server/user-error";
+
+import { magazaKapisi, stokKisisiOf } from "../sayim/kapi";
+
+/** Sekme başlığı şubenin dilinde ("Stock summary" / "Stok özeti") */
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: stokOzetiSayfaBasligi(await selectedBranchRow().catch(() => null)) };
+}
+
+/**
+ * Mağazanın Stok özeti ekranı (KP-24a; docs/MAGAZA-STOK.md › Stok özeti ekranı): kasanın son stok özetinden kalan, tükenen ve
+ * eksiye düşen ürünler; kasanın özeti en son ne zaman gönderdiği, son sayım ve açılış sayımı. Süzgeç (tümü, tükenen, eksi),
+ * arama ve 50'lik sayfa sunucuda. Kapı `stok.onay` (yönetici, müdür; personel kendi ana ekranına döner: kör sayım). Stoğun
+ * para değeri yalnız yöneticide (veri katmanı müdüre hiç döndürmez). Deneme kipinin özeti ayrı sekmede (`?ozet=deneme`).
+ * Kafede, "Tümü"de, stoğu kapalı mağazada ve şubesiz kişide veri katmanına inmeden tek cümlelik boş durum
+ */
+export default function MagazaStokPage({ searchParams }: PageProps<"/panel/magaza/stok">) {
+  return (
+    <Suspense fallback={<PageSkeleton rows={8} />}>
+      <Icerik searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+const ilk = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+async function Icerik({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [k, sp] = await Promise.all([magazaKapisi("stok.onay"), searchParams]);
+  const m = stokOzetiMetinleri(k.dil);
+  if (!k.acik) {
+    const metin = k.neden === "tumu" ? m.tumuSecili : k.neden === "kafe" ? m.kafeSubesi : k.neden === "subesiz" ? m.subesiz : m.stokKapali;
+    return (
+      <>
+        <PageHeader title={m.baslik} path={MAGAZA_STOK_YOLU} role={k.me.role} />
+        <EmptyState icon={<Boxes size={22} aria-hidden="true" />} title={m.baslik} description={metin} />
+      </>
+    );
+  }
+  const q = (ilk(sp.q) ?? "").slice(0, STOK_ARAMA_EN_COK);
+  const suzgec = stokSuzgeciOf(ilk(sp.durum));
+  const deneme = ilk(sp.ozet) === "deneme";
+  let veri: Awaited<ReturnType<typeof stokOzetiEkrani>> | null = null;
+  let hata: string | null = null;
+  try {
+    veri = await stokOzetiEkrani(stokKisisiOf(k.me), k.sube.id, { suzgec, arama: q, sayfa: sayfaOf(ilk(sp.sayfa)), deneme });
+  } catch (e) {
+    // Veri katmanının kapısı (başka şube, kapalı stok): sayfanın kapısı bunları zaten süzer; yine de hata sayfası yerine cümle
+    if (!(e instanceof UserError)) throw e;
+    hata = k.dil === "en" ? m.acilamadi : e.message;
+  }
+  if (!veri)
+    return (
+      <>
+        <PageHeader title={m.baslik} path={MAGAZA_STOK_YOLU} role={k.me.role} />
+        <EmptyState icon={<Boxes size={22} aria-hidden="true" />} title={m.baslik} description={hata ?? m.acilamadi} />
+      </>
+    );
+  const b = { dil: k.dil, yerel: k.yerel, currency: k.sube.currency ?? ulkeOf(k.sube.country).paraBirimi, saatDilimi: saatDilimiOf(k.sube.country) };
+  return (
+    <div lang={k.dil}>
+      <PageHeader title={m.baslik} path={MAGAZA_STOK_YOLU} role={k.me.role} description={m.aciklama(k.sube.name)} />
+      <StokOzetiEkrani veri={veri} b={b} q={q} suzgec={suzgec} deneme={deneme} />
+    </div>
+  );
+}

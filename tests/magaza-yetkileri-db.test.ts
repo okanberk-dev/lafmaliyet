@@ -414,7 +414,8 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     const ortak = await import("../src/app/panel/magaza/urunler/ortak");
     // Mağaza ekranları (Bugün'ün mağaza kartı ayrı testte: sayfası herkese açık, kartı çizilir ya da çizilmez)
     const ekranlar = MAGAZA_YETKI_TABLOSU.filter((x) => x.tur === "ekran" && x.yol !== BUGUN_YOLU);
-    assert.equal(ekranlar.length, 7);
+    // Stok özeti (KP-24a) sekizinci ekran: stok.onay
+    assert.equal(ekranlar.length, 8);
     for (const satir of ekranlar) {
       const yetenek = satir.yetenek![0] as Extract<Capability, "stok.say" | "stok.onay" | "katalog.yonet">;
       const urunSayfasi = /\/urunler|\/urun-bul/.test(satir.yol!);

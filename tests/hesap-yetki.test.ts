@@ -159,6 +159,10 @@ test("sızıntı betiği: ekranlar sayfa dosyalarından ve roles.ts'ten; kaldır
   assert.equal(canOpen("staff", "/panel/magaza/urunler/ice-aktar"), false, "personel içe aktarmayı açamaz");
   assert.equal(canOpen("manager", "/panel/magaza/urunler/ice-aktar"), true, "müdür açar");
   assert.equal(canOpen("admin", "/panel/magaza/urunler/ice-aktar"), true, "yönetici açar");
+  // Stok özeti (KP-24a): yönetici ve müdür; personel kör sayar, kalan stoğu görmez
+  assert.ok(admin.includes("/panel/magaza/stok") && !staff.includes("/panel/magaza/stok"), "Stok özeti yönetici ekranı");
+  assert.deepEqual((["admin", "manager", "staff"] as const).map((r) => canOpen(r, "/panel/magaza/stok")), [true, true, false]);
+  assert.equal(canOpen("staff", "/panel/magaza/stok-cikisi"), true, "Stok çıkışı personelde kalır (adın başı aynı)");
   // ₺: kasa, Bugün, reçete defteri ve hatırlatıcılarım gösterebilir; Stok sayımı ve karaoke gösteremez
   const lira = Object.fromEntries(staffPages(routes, "2026-11-14").map((p) => [p.path, p.lira]));
   assert.equal(lira["/panel/sayim"], false);

@@ -22,7 +22,7 @@ import type { Role } from "../constants";
 import { can, canOpen, isAdmin, type Capability } from "../roles";
 import { kimlikZorunlu, type SubeTipi } from "../sube-tipi";
 
-import { MAGAZA_ICE_AKTAR_YOLU, MAGAZA_MAL_KABUL_YOLU, MAGAZA_SAYIM_YOLU, MAGAZA_STOK_CIKISI_YOLU, MAGAZA_URUN_BUL_YOLU, MAGAZA_URUNLER_YOLU } from "./magaza-ekranlari";
+import { MAGAZA_ICE_AKTAR_YOLU, MAGAZA_MAL_KABUL_YOLU, MAGAZA_SAYIM_YOLU, MAGAZA_STOK_CIKISI_YOLU, MAGAZA_STOK_YOLU, MAGAZA_URUN_BUL_YOLU, MAGAZA_URUNLER_YOLU } from "./magaza-ekranlari";
 
 /** Bugün ekranı (mağaza kartı satırının yolu; ekran mağaza yolunda değil, kafeyle ortak) */
 export const BUGUN_YOLU = "/panel/bugun";
@@ -88,7 +88,7 @@ export interface YetkiSatiri {
   eylemler?: readonly string[];
   /** Hücrenin açıklaması: izinli hücrede "kör sayım", izinsiz hücrede "eylem reddeder" gibi */
   not?: Partial<Record<MagazaKisisi, string>>;
-  /** Sahibin kararı bekleyen ya da başka işe kalan (S13, S16, KP-24): belgede satırın sonunda */
+  /** Sahibin kararı bekleyen ya da başka işe kalan (S13, S16, KP-24b): belgede satırın sonunda */
   soru?: string;
 }
 
@@ -141,6 +141,15 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     yol: MAGAZA_URUN_BUL_YOLU,
     yetenek: ["stok.say"],
     eylemler: ["magazaUrunBul", "magazaUrunKarti"],
+  },
+  {
+    // KP-24a: kasanın son stok özeti (kalan, tükenen, eksiye düşen, son sayım); para değeri yalnız yöneticide ("deger" satırı)
+    id: "stok",
+    tur: "ekran",
+    ad: "Stok özeti: kalan, tükenen, eksiye düşen, son sayım",
+    yol: MAGAZA_STOK_YOLU,
+    yetenek: ["stok.onay"],
+    not: { yonetici: "değerle", mudur: "değersiz" },
   },
   {
     // Karar 5: mağazanın Bugün'ü (src/app/panel/bugun/today-magaza.tsx; yabancı para birimli mağazada da açık, parasız)
@@ -233,8 +242,8 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     ad: "Farkın ve stoğun para değeri",
     yetenek: ["stok.onay"],
     yalnizYonetici: true,
-    not: { yonetici: "alış maliyetiyle; ekranı KP-24'te" },
-    soru: "KP-24: bu işte gösterilmez",
+    not: { yonetici: "alış maliyetiyle; stoğunki Stok özeti'nde" },
+    soru: "KP-24b: farkın para değeri sayım onayında henüz yok",
   },
   // ---- Kasa ve kayıt
   { id: "kasiyer", tur: "kasa", ad: "Kasiyerin satış ekranında stok adedi (S16)" },

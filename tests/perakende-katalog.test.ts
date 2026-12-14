@@ -384,6 +384,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // aynı (tests/perakende-katalog-sabit-db.test.ts)
     "src/server/perakende/kasa-menu.ts",
     "src/server/asilpos/menu.ts",
+    // Stok özeti (KP-24a): kasanın özetindeki ürünlerin adı, kodları ve (yalnız yöneticide) alış maliyeti katalogdan; sayfa
+    // veri katmanını çağırır (yalnız stok.onay; kafede, "Tümü"de ve şubesiz kişide mağaza kapısı veri katmanına inmez)
+    "src/server/perakende/stok-ozeti.ts",
+    "src/app/panel/magaza/stok/page.tsx",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

@@ -73,6 +73,8 @@ const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
   urunler: ["✓ alış maliyetiyle", "✓ alış maliyetsiz", "✗", "✗"],
   "ice-aktar": ["✓", "✓ alış maliyeti sütunu yazılmaz", "✗", "✗"],
   "urun-bul": ["✓", "✓", "✓", "✗"],
+  // KP-24a: Stok özeti stok.onay; para değeri yalnız yöneticide (KP-56 S5)
+  stok: ["✓ değerle", "✓ değersiz", "✗", "✗"],
   bugun: ["✓ onay bekleyenlerle", "✓ onay bekleyenlerle", "✓ yalnız kendi işleri (kör)", "✗ kart yok"],
   "sayim-say": ["✓", "✓", "✓", "✗"],
   acilis: ["✓", "✓", "✗", "✗"],
@@ -87,7 +89,7 @@ const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
   "ice-aktarma": ["✓", "✓ alış maliyeti sütunu yazılmaz", "✗", "✗"],
   maliyet: ["✓", "✗", "✗", "✗"],
   "stok-adedi": ["✓", "✓", "✓ açık sayımın kapsamındaki üründe gizli", "✗"],
-  deger: ["✓ alış maliyetiyle; ekranı KP-24'te", "✗", "✗", "✗"],
+  deger: ["✓ alış maliyetiyle; stoğunki Stok özeti'nde", "✗", "✗", "✗"],
   kasiyer: ["kasa (AsilPOS rolleri)", "kasa (AsilPOS rolleri)", "kasa (AsilPOS rolleri)", "kasa (AsilPOS rolleri)"],
   "subesiz-hesap": ["✗ eylem reddeder", "✗", "✗", "✗"],
 };
@@ -161,7 +163,7 @@ test("tablo: belgedeki hâli (markdown) başlık, ayraç ve her satır için bir
     assert.deepEqual(hucre.slice(1, 5), [...BEKLENEN[x.id]], `${x.id}: hücreler`);
   }
   assert.match(yetkiTablosuMarkdown(), /S13: müdür fiyat yazsın mı/, "sahibin sorusu notta");
-  assert.match(yetkiTablosuMarkdown(), /KP-24: bu işte gösterilmez/);
+  assert.match(yetkiTablosuMarkdown(), /KP-24b: farkın para değeri sayım onayında henüz yok/);
 });
 
 test("belge: docs/MAGAZA-STOK.md'nin bölümü iki tabloyu kodun ürettiği gibi taşır; ROLLER.md'de geçici ibaresi yok, bölüme işaret var", () => {
@@ -254,9 +256,12 @@ test("kaynak: her mağaza sunucu eylemi tabloda; requireCan satırın yeteneğin
       for (const r of ROLLER) if (izinli(x, MAGAZA_KISILERI[ROLLER.indexOf(r)])) assert.ok(can(r, kapilar.get(ad)!), `${x.id} › ${ad} · ${r}`);
   // Eylemin kapısı satırdan gevşek olan satırlar: kural veri katmanında (eylemYetkisi, beklenenGorur, alış maliyeti)
   const gevsek = MAGAZA_YETKI_TABLOSU.filter((x) => (x.eylemler ?? []).some((ad) => !x.yetenek?.includes(kapilar.get(ad)!)) || x.yalnizYonetici).map((x) => x.id);
-  // "deger" (para değeri) yalnız yöneticinin ve eylemi yok: ekranı KP-24'te gelir
+  // "deger" (para değeri) yalnız yöneticinin ve sunucu eylemi yok: Stok özeti (KP-24a) sayfası veri katmanını doğrudan okur,
+  // değeri yalnız yöneticide hesaplar (src/server/perakende/stok-ozeti.ts › maliyetGorur; tests/magaza-stok-ozeti-db.test.ts)
   assert.deepEqual(gevsek.sort(), ["acilis", "beklenen", "cikis-tamamla", "deger", "maliyet"].sort());
-  assert.equal(satirOf("deger").eylemler, undefined, "para değerinin eylemi yok (KP-24)");
+  assert.equal(satirOf("deger").eylemler, undefined, "para değerinin sunucu eylemi yok (KP-24a: sayfa okur)");
+  assert.match(read("src/server/perakende/stok-ozeti.ts"), /const deger = maliyetGorur\(kisi\.role\);/, "stoğun değeri maliyeti görenle (yönetici)");
+  assert.equal(satirOf("stok").yetenek?.[0], "stok.onay");
   assert.equal(eylemYetkisi("tamamla", "cikis"), satirOf("cikis-tamamla").yetenek?.[0], "çıkışı tamamlamak veri katmanında stok.onay");
   assert.equal(eylemYetkisi("tamamla", "mal_kabul"), satirOf("mal-kabul-yaz").yetenek?.[0], "mal kabulü tamamlamak stok.say");
   for (const e of ["onayla", "devam", "iptal", "geri_cek"] as const) assert.equal(eylemYetkisi(e, "sayim"), satirOf("onay").yetenek?.[0], e);
