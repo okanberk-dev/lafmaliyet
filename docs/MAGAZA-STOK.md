@@ -886,8 +886,9 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
 
 ### Ne gösterir
 
-- **Kasanın özeti** (`magaza_stok_ozetleri`, §9): ne zaman ve neden gönderildiği (gün sonu, belge, deneme bitti), dışarıda
-  kalan bekleyen satış sayısı. Özet yoksa "Kasa henüz stok özeti göndermedi"; son sayım ve açılış bilgisi yine görünür.
+- **Kasanın özeti** (`magaza_stok_ozetleri`, §9): ne zaman ve neden gönderildiği (gün sonu, belge, deneme bitti);
+  perakende kimliği olmayan, özete girmeyen stoklu kasa ürünü sayısı (`disarida`). Özet yoksa "Kasa henüz stok özeti
+  göndermedi"; son sayım ve açılış bilgisi yine görünür.
 - **Sayaçlar:** ürün, kalan (> 0), tükenen (= 0), eksi (< 0). Özette olup katalogda olmayan ürün "Bilinmeyen ürün #kimlik"
   olarak listelenir; arşivdeki ürün "Arşivde" işaretiyle. Katalogda olup özette olmayan (arşivde olmayan) ürün sayısı ayrıca
   yazılır.
@@ -898,7 +899,9 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
   değere katılmaz (ayrıca sayılır). Satırda da yalnız yöneticide tutar. Müdürün sorgusu `alis_maliyeti`'ni okumaz, yanıtında
   değer anahtarı yoktur (`maliyetGorur`).
 - **Deneme özeti:** kasa eğitim kipindeyken gönderdiği özet ayrı sekmede (`?ozet=deneme`), gerçeğe karışmaz; sekme yalnız
-  deneme özeti varken görünür, sarı uyarıyla.
+  deneme özeti varken görünür, sarı uyarıyla. Gerçek özet gelince kasa deneme bakiyelerini siler; deneme sekmesinde kalan
+  sayfa yenilenince genel "özet yok" yerine "Kasanın deneme kipinde özeti yok" der ve Gerçek stok sekmesini gösterir
+  (`ozetYokDurumu`). Gerçek özet yok ama deneme özeti varsa Gerçek stok sekmesi "Kasa henüz gerçek stok özeti göndermedi" der.
 
 ### Süzgeç, arama, sayfa
 
