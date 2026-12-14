@@ -1,9 +1,10 @@
 // Mağaza belgelerinin "onay bekliyor" bildirimi (KP-53) gerçek Postgres'te: zilin mağaza satırları (src/server/bell/magaza.ts,
 // loadPanelNotifications oturumla) ve telefon bildirimi (src/server/notify/magaza-belge-push.ts; sendPush sahtesiyle).
-// Kişiler: yönetici, Nairobi müdürü, Nairobi personeli, şubesiz personel, Mombasa müdürü ve Tuzla (kafe) personeli.
+// Kişiler: yönetici, Nairobi müdürü, Nairobi personeli, şubesiz personel, Mombasa müdürü, Tuzla (kafe) müdürü ve personeli.
 // - Zil: yönetici seçili kapsamın mağazalarını görür ("Tümü"de hepsi, tek mağazada o, kafede hiçbiri); müdür yalnız kendi
 //   mağazasını; personel ve şubesiz personel hiçbirini. Kafe şubesinde ve personelde mağaza tablolarına sorgu gitmez; Tuzla'nın
-//   zili mağazada belge bekleyince de bayt bayt aynı.
+//   zili mağazada belge bekleyince de bayt bayt aynı. Şube kütüğü okunamazsa kafe kullanıcısının ziline mağaza satırı
+//   ("yüklenemedi" dahil) düşmez; kapsamda mağaza varken mağaza tablosunun okuması düşerse hata yükselir.
 // - Telefon: kasa sayımın farkını yazınca (imzalı uç) bir kez; aynı sonucun yeniden gönderimi göndermez; "saymaya devam"dan sonra
 //   yeniden onaya düşen sayım yeni sürümle bir kez daha. Personelin taslak çıkışa ilk okutması bir kez; sonraki ve yinelenen
 //   gönderim, yetkilinin okutması göndermez. Alıcılar yöneticiler ve o mağazanın müdürü.
@@ -64,7 +65,7 @@ interface Kisi {
   role: Rol;
   branchId: string | null;
 }
-type KisiAdi = "ana" | "nairobiMuduru" | "nairobiPersoneli" | "subesiz" | "mombasaMuduru" | "tuzlaPersoneli";
+type KisiAdi = "ana" | "nairobiMuduru" | "nairobiPersoneli" | "subesiz" | "mombasaMuduru" | "tuzlaMuduru" | "tuzlaPersoneli";
 interface Itme {
   topic: string;
   message: { kind: string; title: string; body: string; url: string; tag: string };
@@ -149,6 +150,7 @@ describe("mağaza belgelerinin bildirimi, veritabanında", { skip: !SERVER_URL &
     await u("nairobiPersoneli", "Otieno", "staff", "nairobi");
     await u("subesiz", "Şubesiz", "staff", null);
     await u("mombasaMuduru", "Achieng", "manager", "mombasa");
+    await u("tuzlaMuduru", "Mehmet", "manager", "tuzla");
     await u("tuzlaPersoneli", "Ayşe", "staff", "tuzla");
     session = await import("../src/server/auth/session");
     b = await import("../src/server/perakende/stok-belgesi");
@@ -313,6 +315,7 @@ describe("mağaza belgelerinin bildirimi, veritabanında", { skip: !SERVER_URL &
       [kisi.nairobiPersoneli, undefined],
       [kisi.subesiz, undefined],
       [kisi.tuzlaPersoneli, undefined],
+      [kisi.tuzlaMuduru, undefined],
       [kisi.ana, "tuzla"],
     ] as const) {
       await oturum(x, sube);
@@ -328,6 +331,45 @@ describe("mağaza belgelerinin bildirimi, veritabanında", { skip: !SERVER_URL &
     assert.equal(JSON.stringify(await zil.loadPanelNotifications()), tuzlaOnce.yonetici, "yönetici, Tuzla seçili");
     await oturum(kisi.tuzlaPersoneli);
     assert.equal(JSON.stringify(await zil.loadPanelNotifications()), tuzlaOnce.personel, "Tuzla personeli");
+  });
+
+  test("şube kütüğü okunamazsa kafe kullanıcısının ziline mağaza satırı düşmez; mağaza tablosu düşerse hata yükselir", async () => {
+    const zamanAsimi = async (): Promise<never> => {
+      throw new Error("zaman aşımı");
+    };
+    const gercekHata = console.error;
+    const hatalar: unknown[][] = [];
+    console.error = (...a: unknown[]) => void hatalar.push(a);
+    try {
+      // Tuzla müdürü ve Tuzla seçili yönetici: kütük düşse de satır yok, hata yükselmez (zil "yüklenemedi" koymaz)
+      for (const [x, sube] of [
+        [kisi.tuzlaMuduru, undefined],
+        [kisi.ana, "tuzla"],
+        [kisi.nairobiMuduru, undefined],
+      ] as const) {
+        await oturum(x, sube);
+        assert.deepEqual(await mb.magazaBell(x, db, zamanAsimi), [], x.name);
+      }
+    } finally {
+      console.error = gercekHata;
+    }
+    assert.equal(hatalar.length, 3, "her düşüş günlüğe yazılır");
+    assert.match(String(hatalar[0][0]), /şube kütüğü okunamadı/);
+    // Kapsamda mağaza yokken mağaza tablosuna gidilmez (bozuk bağlantıya dokunulmaz); varken düşüş yükselir
+    const bozuk = {
+      select: () => {
+        throw new Error("zaman aşımı");
+      },
+    } as unknown as DB;
+    for (const [x, sube] of [
+      [kisi.tuzlaMuduru, undefined],
+      [kisi.ana, "tuzla"],
+    ] as const) {
+      await oturum(x, sube);
+      assert.deepEqual(await mb.magazaBell(x, bozuk), [], x.name);
+    }
+    await oturum(kisi.nairobiMuduru);
+    await assert.rejects(mb.magazaBell(kisi.nairobiMuduru, bozuk), /zaman aşımı/);
   });
 
   test("yeni çıkış satırı yeniden okunmamış yapar (kimlik değişir); tamamlanınca ve onaylanınca satır kalkar", async () => {

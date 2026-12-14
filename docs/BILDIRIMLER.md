@@ -599,7 +599,9 @@ mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
   hiçbirini); müdür yalnız kendi mağazasını; personel hiçbirini (sayımı onaylayamaz, çıkışı tamamlayamaz). Şubesiz personel ve
   göremediği mağaza hiç çıkmaz. Kapsamda mağaza yoksa (Tuzla, Marina) mağaza tablolarına sorgu gitmez, zil bugünkü gibi.
   Okunamazsa aynı grupta tek satır: yöneticide "Onaylar yüklenemedi", müdürde (satır gelmediği için başlık İsteklerim kalır)
-  "İstekleriniz yüklenemedi"; gövdede "onay bekleyen mağaza belgeleri".
+  "İstekleriniz yüklenemedi"; gövdede "onay bekleyen mağaza belgeleri". Bu satır yalnız kapsamda mağaza varken ve mağaza
+  belgelerinin okuması düşünce konur. Şube listesi okunamazsa kapsamda mağaza olup olmadığı bilinemez: mağaza satırları o
+  açılışta atlanır, hata günlüğe yazılır; Tuzla ve Marina kullanıcılarının ziline mağazadan söz eden satır düşmez.
 - **Telefon** (Onay bildirimleri konusu, `approvals`; `src/server/notify/magaza-belge-push.ts`): yöneticilere ve o mağazanın
   müdürüne, mağazanın adı ve dilinde; dokununca belge açılır. Sayımda kasa farkı yazıp sayım onaya düşünce (Bitir'de değil:
   o an fark henüz kasada hesaplanıyor); aynı sonucun yeniden gönderimi bildirmez. "Saymaya devam"dan sonra yeniden bitirilen

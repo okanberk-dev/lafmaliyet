@@ -9,8 +9,7 @@ import { magazaZilSatirlari, type MagazaBekleyenleri } from "@/lib/perakende/mag
 import { can, isAdmin } from "@/lib/roles";
 import type { PanelNotification } from "@/server/actions/notifications";
 import type { CurrentUser } from "@/server/auth/dal";
-import { currentBranchScope } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { currentBranchScope, currentBranches } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 
 /**
@@ -22,14 +21,30 @@ import { getDb, schema as s, type DB } from "@/server/db";
  * - personel: hiçbiri (sayımı onaylayamaz, çıkışı tamamlayamaz; kör sayım). Şubesiz personel ve `gorunurSubeler`'in gizlediği
  *   mağaza da böylece hiç çıkmaz.
  * Mağaza: açık, perakende ve stoğu açık şube (menünün kuralı, `magazaEkraniAcik`). Kapsamda mağaza yoksa (Tuzla, Marina, kafe
- * şubesi, personel) mağaza tablolarına sorgu gitmez: kafenin zili bayt bayt aynı kalır. Tek sorgu: şube ve tür başına sayı, en
- * büyük kimlik ve en yeni sürüm. Para, beklenen, fark ve adet okunmaz.
+ * şubesi, personel) mağaza tablolarına sorgu gitmez: kafenin zili bayt bayt aynı kalır; şube kütüğü okunamazsa da mağaza
+ * satırı (yüklenemedi dahil) çıkmaz. Tek sorgu: şube ve tür başına sayı, en büyük kimlik ve en yeni sürüm. Para, beklenen,
+ * fark ve adet okunmaz.
  */
-export async function magazaBell(user: Pick<CurrentUser, "role" | "branchId">, db: DB = getDb()): Promise<PanelNotification[]> {
+export async function magazaBell(
+  user: Pick<CurrentUser, "role" | "branchId">,
+  db: DB = getDb(),
+  kutukOku: () => Promise<BranchRow[]> = currentBranches,
+): Promise<PanelNotification[]> {
   if (!can(user.role, "stok.onay")) return [];
   const admin = isAdmin(user.role);
   if (!admin && !user.branchId) return [];
-  const magazalar = (await listBranches(db)).filter((b) => b.active && magazaEkraniAcik(branchFeatures(b), b));
+  // Kütük isteğin belleğinden (`currentBranches`; kapsam seçimi ve para biçimi aynı okumayı paylaşır, ayrı sorgu yok).
+  // Okunamazsa (Neon uyanırken zaman aşımı) mağaza satırları atlanır ve günlüğe yazılır, "yüklenemedi" satırı konmaz:
+  // kapsamda mağaza olup olmadığı bilinemez, kafe kullanıcısının ziline (Tuzla, Marina) mağaza satırı düşmemeli. Kapsamda
+  // mağaza varken mağaza tablosunun okuması düşerse hata yükselir, zil "yüklenemedi" satırını koyar (bulgu 88)
+  let kutuk: BranchRow[];
+  try {
+    kutuk = await kutukOku();
+  } catch (e) {
+    console.error("Zil: şube kütüğü okunamadı, mağaza satırları atlandı", e);
+    return [];
+  }
+  const magazalar = kutuk.filter((b) => b.active && magazaEkraniAcik(branchFeatures(b), b));
   if (!magazalar.length) return [];
   const scope = admin ? await currentBranchScope() : user.branchId;
   const gorunen = scope === ALL_BRANCHES ? magazalar : magazalar.filter((b) => b.id === scope);
