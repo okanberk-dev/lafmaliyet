@@ -191,7 +191,8 @@ test("kayıt: menüdeki, alt menüdeki, paletteki, sekmelerdeki ve kapılardaki 
 test("kayıt: sınıflar; hazır listesi yalnız mağazanın ürün ekranları; işletme geneli ekranlar sınıfından bağımsız kapalı", () => {
   // Kafenin hiçbir ekranı biçimleyiciye geçmedi (P5 temeli getirir, P8 ve P10 ekranları taşır). Mağazanın Ürünler ve Ürün bul
   // ekranları (KP-23) fiyatı baştan şubenin para biriminde yazar (paraBicimi; KES tam şilin)
-  assert.deepEqual(PARA_HAZIR, ["/panel/magaza/urunler", "/panel/magaza/urunler/yeni", "/panel/magaza/urunler/[id]", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/urun-bul"]);
+  // Stok özeti (KP-24a): miktar ve yöneticinin stok değeri şubenin para biriminde
+  assert.deepEqual(PARA_HAZIR, ["/panel/magaza/urunler", "/panel/magaza/urunler/yeni", "/panel/magaza/urunler/[id]", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/urun-bul", "/panel/magaza/stok"]);
   const sinif = (s: string) => Object.entries(EKRAN_PARA_SINIFI).filter(([, k]) => k.sinif === s).map(([k]) => k).sort();
   assert.deepEqual(sinif("parasiz"), [
     "/panel/hatirlaticilarim",
@@ -418,10 +419,12 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
   // Mağazanın Sayım'ı (KP-48a), Mal kabul'ü ve Stok çıkışı (KP-49) parasız: Stok grubu üç ekranıyla. Ürünler ve Ürün bul
   // (KP-23) hazır (şubenin para biriminde): Katalog grubu; personelde tek öğe (Ürün bul) doğrudan bağlantı. Bugün mağazada
   // parasız (KP-56: para biçimleyen kartı çizilmez): ağacın başında
+  // Stok özeti (KP-24a) hazır: yönetici ve müdürün Stok grubunda (stok.onay), personelde yok
   const stok = "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi]";
+  const stokYetkili = "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-stok]";
   const katalog = "menu:Katalog[magaza-urunler,magaza-urun-bul]";
-  assert.deepEqual(short(admin.tree), ["bugun:Bugün", "vardiya:Vardiya ayarlama", "kafe:Mağaza[kontrol-listeleri,hatirlaticilarim-yonetici]", katalog, stok, "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
-  assert.deepEqual(short(menuOf("nairobi", BRANCHES, "manager").tree), ["bugun:Bugün", "vardiya:Vardiya ayarlama", "kontrol:Kontrol listeleri", katalog, stok, "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
+  assert.deepEqual(short(admin.tree), ["bugun:Bugün", "vardiya:Vardiya ayarlama", "kafe:Mağaza[kontrol-listeleri,hatirlaticilarim-yonetici]", katalog, stokYetkili, "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
+  assert.deepEqual(short(menuOf("nairobi", BRANCHES, "manager").tree), ["bugun:Bugün", "vardiya:Vardiya ayarlama", "kontrol:Kontrol listeleri", katalog, stokYetkili, "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
   assert.deepEqual(short(menuOf("nairobi", BRANCHES, "staff").tree), ["bugun:Bugün", "vardiya:Vardiya", "kontrol:Kontrol listeleri", "menu:Ürün bul", stok, "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
   // Hiçbir grupta boş alt liste yok; her bağlantı mağazanın tipinde ve para biriminde açık
   for (const role of ROLES) {
@@ -444,6 +447,7 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
     "/panel/magaza/sayim",
     "/panel/magaza/mal-kabul",
     "/panel/magaza/stok-cikisi",
+    "/panel/magaza/stok",
     "/panel/magaza/urunler",
     "/panel/magaza/urun-bul",
   ]);

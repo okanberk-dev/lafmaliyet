@@ -198,8 +198,8 @@ denemesi `scripts/magaza-sayim-dosya-e2e.ts` (§13 › Testler).
 
 ## 8. Sıradakiler
 
-KP-53 (mağaza belgelerinin bildirimi: "onay bekliyor"; Bugün'ün mağaza kartı bugün yalnız ekranda söyler), KP-24 (şubenin
-stok özeti ekranı: `stokOzeti`; farkın ve stoğun para değeri, yalnız yöneticide), kasada KP-17 (iade). KP-49 (mal kabul ve
+KP-53 (mağaza belgelerinin bildirimi: "onay bekliyor"; Bugün'ün mağaza kartı bugün yalnız ekranda söyler), KP-24b (farkın
+para değeri sayım onayında, yalnız yöneticide), kasada KP-17 (iade). KP-24a (Stok özeti ekranı) geldi: §15. KP-49 (mal kabul ve
 stok çıkışı ekranları) geldi: §12. KP-48c (dosyadan açılış sayımı) geldi: §13. KP-56 (rol tablosu) geldi: §14; sahibin
 yanıtını bekleyen sorular orada (müdür ürün ve fiyat yönetsin mi, kasiyer stok adedini görsün mü).
 
@@ -474,7 +474,7 @@ iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; b
 harf ve Türkçe I'lar ayırmaz: "İç Raf" = "iç raf" = "IÇ RAF"), bilinmeyen barkod, kasada yok,
 uygulanmayan (kasa uyguladıktan sonra). Arama ad, barkod ve SKU'da (en çok 80 karakter). Süzgeç, arama ve sayfa adreste
 (`?suzgec=&ara=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır. Telefonda (sm altı) kart, bilgisayarda tablo. Özet: fark olan
-ürün, eksik adet, fazla adet. Para yok (farkın para değeri KP-24'te, yalnız yöneticide: §14).
+ürün, eksik adet, fazla adet. Para yok (farkın para değeri KP-24b'de, yalnız yöneticide: §14).
 
 **Onay** (`stok.onay`). Kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçilir; **varsayılan yok**, seçmeden Onayla
 kapalı (sunucu da reddeder). Sayılmayan yoksa soru çıkmaz (Değiştirme gönderilir). Pencere: "Onay geri alınmaz; kasa
@@ -769,6 +769,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | E Ürünler: liste, yeni ürün, ürün ve geçmişi | ✓ alış maliyetiyle | ✓ alış maliyetsiz | ✗ | ✗ | S13: müdür kendi mağazasının ürününü yönetsin mi (bugün evet) |
 | E Ürünleri içe aktar | ✓ | ✓ alış maliyeti sütunu yazılmaz | ✗ | ✗ | S13: müdür maliyetsiz içe aktarsın mı (bugün evet) |
 | E Ürün bul | ✓ | ✓ | ✓ | ✗ |  |
+| E Stok özeti: kalan, tükenen, eksiye düşen, son sayım | ✓ değerle | ✓ değersiz | ✗ | ✗ |  |
 | E Bugün: mağaza kartı (süren sayım, taslak mal kabul; onay bekleyen sayım ve stok çıkışı) | ✓ onay bekleyenlerle | ✓ onay bekleyenlerle | ✓ yalnız kendi işleri (kör) | ✗ kart yok |  |
 | A Sayım aç (tam, bölüm), okut, elle adet, sayımı bitir | ✓ | ✓ | ✓ | ✗ |  |
 | A Açılış sayımı aç | ✓ | ✓ | ✗ | ✗ |  |
@@ -783,7 +784,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | A Ürünleri dosyadan içe aktar, aktarmayı geri al | ✓ | ✓ alış maliyeti sütunu yazılmaz | ✗ | ✗ |  |
 | A Alış maliyetini görmek ve yazmak | ✓ | ✗ | ✗ | ✗ |  |
 | A Son bilinen stok adedi (Ürün bul, Ürünler) | ✓ | ✓ | ✓ açık sayımın kapsamındaki üründe gizli | ✗ | S16: kör sayımda kapsam dışındaki ürünün adedi personele açık (bugün açık) |
-| A Farkın ve stoğun para değeri | ✓ alış maliyetiyle; ekranı KP-24'te | ✗ | ✗ | ✗ | KP-24: bu işte gösterilmez |
+| A Farkın ve stoğun para değeri | ✓ alış maliyetiyle; stoğunki Stok özeti'nde | ✗ | ✗ | ✗ | KP-24b: farkın para değeri sayım onayında henüz yok |
 | A Kasiyerin satış ekranında stok adedi (S16) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) |  |
 | K Mağaza ya da yurt dışı şubenin hesabını şubesiz kaydetmek, şubesini boşaltmak | ✗ eylem reddeder | ✗ | ✗ | ✗ |  |
 
@@ -841,7 +842,8 @@ Uygulama varsayımla ilerledi; yanıt yetenek eşlemesini ya da tek satırı de�
 3. **Pasif şube:** şubesi pasife alınan mağazanın personeli oturumsuz kalsın mı (müdürün emsali)? *Varsayım:* evet.
 4. **Yeni hesap:** "böyle şubeye bağlı yeni hesap şubesiz açılamaz" kuralı, açık şubelerin hepsi mağaza ya da yurt dışıyken
    şubesiz yeni hesabı reddeder; kafe şubesi açıkken şubesiz personel bugünkü gibi açılır. *Varsayım:* bu okuma doğru.
-5. **Farkın ve stoğun para değeri:** yalnız yönetici, alış maliyetiyle; ekranı KP-24'te. Bu işte gösterilmez.
+5. **Farkın ve stoğun para değeri:** yalnız yönetici, alış maliyetiyle. Stoğun değeri Stok özeti'nde (§15); farkın değeri
+   sayım onayında KP-24b'de. Müdür ekranı açar ama tutarı görmez.
 
 ### Testler
 
@@ -866,3 +868,70 @@ ve alt menünün dokunmatik hedefleri en az 44 px. İlk koşu (13 Ara): 68 denet
 ile ayrı ayrı). Yeniden koşmak için: `createdb <boş yerel veritabanı>`, `DATABASE_URL=… npx tsx scripts/predeploy.ts`,
 `npx next build`, sonra `NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=… npx tsx scripts/magaza-yetkileri-e2e.ts`
 (port 3925).
+
+## 15. Stok özeti ekranı (KP-24a)
+
+**Sahibe kısa özet.** Mağazada yönetici ve müdür, menüde Stok'un altındaki **Stok özeti**'nden kasanın en son bildirdiği stoğu
+görür: kaç ürün kaldı, hangileri tükendi, hangileri eksiye düştü, son sayım ne zaman yapıldı, açılış sayımı yapıldı mı. Stoğun
+alış maliyetiyle değeri yalnız yöneticiye görünür. Personel ekranı açamaz (sayım kör kalır). Kafede ve "Tümü"de ekran yok;
+Tuzla ve Marina değişmedi.
+
+### Adres ve kapı
+
+`/panel/magaza/stok` (`MAGAZA_STOK_YOLU`; `src/app/panel/magaza/stok/page.tsx`). Sayfa kapısı `magazaKapisi("stok.onay")`:
+yönetici ve müdür; personel proxy'de kendi ana ekranına döner (`MAGAZA_YONETIM_PATHS`'te; sayfa da `requireCan` ister).
+"Tümü", kafe şubesi, stoğu kapalı mağaza ve şubesiz hesap tek cümlelik boş durum alır; bu durumlarda mağaza tablolarına sorgu
+gitmez. Veri katmanı `stokOzetiEkrani` (`src/server/perakende/stok-ozeti.ts`) aynı kapıyı yeniden kurar: `stok.onay`, katalog
+kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran yalnız okur; sunucu eylemi yok.
+
+### Ne gösterir
+
+- **Kasanın özeti** (`magaza_stok_ozetleri`, §9): ne zaman ve neden gönderildiği (gün sonu, belge, deneme bitti), dışarıda
+  kalan bekleyen satış sayısı. Özet yoksa "Kasa henüz stok özeti göndermedi"; son sayım ve açılış bilgisi yine görünür.
+- **Sayaçlar:** ürün, kalan (> 0), tükenen (= 0), eksi (< 0). Özette olup katalogda olmayan ürün "Bilinmeyen ürün #kimlik"
+  olarak listelenir; arşivdeki ürün "Arşivde" işaretiyle. Katalogda olup özette olmayan (arşivde olmayan) ürün sayısı ayrıca
+  yazılır.
+- **Son sayım:** onaylanmış ya da kasanın uyguladığı son sayım (bölüm ya da tam), anı bitiş anı (yoksa onay anı); deneme
+  kipinde uygulanan sayım sayılmaz. Bağlantı sayımın kendi ekranını açar. **Açılış sayımı** yapıldı mı (aynı kural).
+- **Stoğun değeri (yalnız yönetici):** Σ miktar × alış maliyeti, şubenin para birimiyle (`paraBicimi`; ekran sınıfı
+  `hazir`, `src/lib/ekran-para.ts`). Tükenen ürün 0, eksi bakiye değere katılmaz (ayrıca sayılır), alış maliyeti girilmemiş ürün
+  değere katılmaz (ayrıca sayılır). Satırda da yalnız yöneticide tutar. Müdürün sorgusu `alis_maliyeti`'ni okumaz, yanıtında
+  değer anahtarı yoktur (`maliyetGorur`).
+- **Deneme özeti:** kasa eğitim kipindeyken gönderdiği özet ayrı sekmede (`?ozet=deneme`), gerçeğe karışmaz; sekme yalnız
+  deneme özeti varken görünür, sarı uyarıyla.
+
+### Süzgeç, arama, sayfa
+
+Süzgeç (tümü, tükenen, eksi), arama ve sayfa adreste (`?durum=&q=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır, yanıtta
+yalnız sayfanın satırları. Arama adda geçen (büyük küçük harf ve ı/İ ayırmaz), barkodda tam, stok kodunda baştan eşleşir;
+bilinmeyen ürün kimliğiyle (`#123`) bulunur. Sıra: ada göre (şubenin dili), bilinmeyen ürünler sonda. Telefonda (320 px) satırlar
+kart, sayaçlar iki sütun; 768 px ve üstünde dört sütun. Metinler iki dilde (`src/lib/perakende/stok-ozeti-metin.ts`).
+
+### Menü
+
+Mağazada Stok grubunun sonunda "Stok özeti" (yönetici ve müdür), komut paletinde Stok çıkışı'ndan sonra. Kafenin ve "Tümü"nün
+menüsünde yok, alt menüde yok. Yetki tablosunun (§14) "E Stok özeti" satırı: yönetici ✓ değerle, müdür ✓ değersiz, personel ✗,
+şubesiz ✗.
+
+### Ölçüm
+
+10.000 ürünlü mağaza, 10.000 satırlı özet, yerel Postgres (14 Ara): tümü sayfa 1 (yönetici, değerle) ~40 ms, eksi süzgeci
+sayfa 3 ~43 ms, ada göre arama ~53 ms; yanıt (sayfanın 50 satırı) ~9,5 KB. Katalog ve özet bellekte birleştirilir; süzgeç ve
+sayfa saf hesapta (`src/lib/perakende/stok-ozeti.ts`; saf hesabın kendisi 10.000 üründe ~25 ms).
+
+### Testler
+
+`tests/magaza-stok-ozeti.test.ts` (veritabanısız: durum, sayaçlar, bilinmeyen ve arşiv, değer yalnız istenince ve yuvarlama,
+süzgeç ve arama, bozuk bakiyeler, sayfa ve adres, 10.000 ürünlük ölçüm, iki dilin metinleri, sayfa kapısı, bileşenin veri
+katmanını içe aktarmaması, menü ve para sınıfı); `tests/magaza-stok-ozeti-db.test.ts` (`MAGAZA_STOK_OZETI_TEST_DATABASE_URL`:
+özet yokken, kapı (personel, şubesiz, başka mağazanın müdürü, "Tümü", kafe şubelerinde mağaza tablosuna sorgu yok, stoğu
+kapalı mağaza), gerçek özet, bilinmeyen ürün, değer yalnız yöneticide ve müdürün sorgusunda alış maliyeti yok, deneme özeti,
+son sayım ve açılış, 10.000 ürünlük ölçüm). Yetki tablosu, menü ve para sınıfı testleri (`magaza-yetkileri`, `ekran-para`,
+`is-turu-ekranlari`, `hesap-yetki`) yeni satırı içerir. Tarayıcı denemesi bu işte yazılmadı.
+
+### Varsayımlar
+
+- Eksi bakiye değere katılmaz, ayrıca sayılır; tükenen ürünün değeri 0.
+- Son sayım ve açılış: onaylanmış ya da uygulanmış, deneme kipinde uygulanmamış sayım.
+- Kasanın stok yarısı (özet gönderimi) henüz canlıda değilse ekran boş durumu gösterir.
+- Ekran yalnız okur; barkod okuyucuyla arama ayrıca bağlanmadı (okuyucu klavye gibi yazar, barkod tam eşleşir).

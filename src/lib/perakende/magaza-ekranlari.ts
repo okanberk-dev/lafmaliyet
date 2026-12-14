@@ -4,7 +4,7 @@
  * görünür. "Tümü"de, online kanalda, kafe şubesinde (Tuzla, Marina) ve tipi bilinmeyen kapsamda görünmez: kafenin menüsü,
  * Yardım ve asistanın ekran listesi bugünkü gibi kalır (tests/stok-belgesi-sabit-db.test.ts). Yardım'ın ve asistanın ekran
  * listesi NAV_GROUPS'tan kurulur ve mağaza ekranını hiç taşımaz (tests/magaza-sayim.test.ts › palet). Komut paleti mağaza
- * ekranlarını (Sayım, Mal kabul, Stok çıkışı; KP-49; Ürünler, Ürün bul; KP-23) ayrı listeden (nav.ts MAGAZA_PALETI) screenFeatureOn kapısıyla ekler:
+ * ekranlarını (Sayım, Mal kabul, Stok çıkışı; KP-49; Ürünler, Ürün bul; KP-23; Stok özeti; KP-24a) ayrı listeden (nav.ts MAGAZA_PALETI) screenFeatureOn kapısıyla ekler:
  * kafede ve "Tümü"de kapı kapalıdır, kafe paleti aynı kalır (tests/is-turu-ekranlari.test.ts › sabit).
  *
  * Saf: veritabanına ve Next'e bağlı değil.
@@ -23,6 +23,8 @@ export const MAGAZA_URUNLER_YOLU = "/panel/magaza/urunler";
 export const MAGAZA_URUN_BUL_YOLU = "/panel/magaza/urun-bul";
 /** Ürünleri toplu içe aktarma (KP-21; katalog.yonet): menüye ve palete girmez, Ürünler'in başlığından açılır */
 export const MAGAZA_ICE_AKTAR_YOLU = "/panel/magaza/urunler/ice-aktar";
+/** Stok özeti (KP-24a; stok.onay): kasanın son bildirdiği kalan, tükenen ve eksiye düşen; para değeri yalnız yöneticide */
+export const MAGAZA_STOK_YOLU = "/panel/magaza/stok";
 
 /**
  * Dosyadan açılış sayımı (KP-48c; stok.onay): menüye, palete, Yardım'a ve asistana girmez; açılış sayımının ekranından

@@ -401,6 +401,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Mağaza yetkilerinin tarayıcı denemesi (KP-56; npm test'te değil, elle koşulur): kendi deneme şubelerinin belgelerini
     // kendi yerel veritabanında veri katmanıyla açar ve siler (yalnız localhost)
     "scripts/magaza-yetkileri-e2e.ts",
+    // Stok özeti (KP-24a): kasanın gerçek ya da deneme özeti (stokOzeti), son onaylı ya da uygulanmış sayımın anı ve açılış
+    // sayımı yapıldı mı (yalnız okur; belgeye yazmaz; yalnız stok.onay, kafede ve "Tümü"de mağaza kapısı inmez)
+    "src/server/perakende/stok-ozeti.ts",
   ]);
   const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
