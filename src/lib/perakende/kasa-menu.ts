@@ -153,5 +153,5 @@ export function perakendeMenuIcerigi(
   const adli = [...yollar].filter((x): x is [string, string] => x[1] !== null).sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
   const categories: PosMenuCategory[] = adli.map(([key, yol], i) => ({ key, name: perakendeKategoriAdi(yol), sort: i + 1 }));
   if (yollar.has(KATEGORISIZ_ANAHTAR)) categories.push({ key: KATEGORISIZ_ANAHTAR, name: kategorisizAdi(sube.locale), sort: 9999 });
-  return { content: { categories, items, perakende: true }, atlanan };
+  return { content: { categories, items }, atlanan };
 }

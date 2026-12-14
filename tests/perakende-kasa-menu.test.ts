@@ -117,7 +117,6 @@ test("eşleme: kimlik sırası ve r öneki; fiyat, onMenu, mağaza alanları yal
     ],
     KENYA,
   );
-  assert.equal(content.perakende, true);
   assert.deepEqual(
     content.items.map((i) => i.id),
     ["r3", "r5", "r8", "r12"],
@@ -177,8 +176,8 @@ test("eşleme: Türkiye mağazasında KDV %20, vergi kodu gitmez; kalem adı 120
   const [i] = content.items;
   assert.deepEqual([i.kdv, "taxCode" in i, i.name.length], [20, false, 120]);
   assert.deepEqual(content.categories, [{ key: perakendeKategoriAnahtari("Ev"), name: "Ev", sort: 1 }]);
-  // Boş katalog: boş içerik, yine mağaza içeriği
-  assert.deepEqual(perakendeMenuIcerigi([], TURKIYE).content, { categories: [], items: [], perakende: true });
+  // Boş katalog: boş içerik
+  assert.deepEqual(perakendeMenuIcerigi([], TURKIYE).content, { categories: [], items: [] });
 });
 
 test("sorgu: after rakam ya da r<n>; kafe biçimi aynı; bozuk biçimler 400", () => {
@@ -248,6 +247,12 @@ test("kaynak: katalog ve içe aktarmanın her yazım yolu menü işaretini aynı
   const load = core.slice(core.indexOf("export async function loadPosMenuContent"), core.indexOf("export function posMenuDigest"));
   assert.match(load, /if \(sube && isTuruOf\(sube\.businessType\) === "perakende"\) return perakendeKasaMenusu\(db, /);
   assert.ok(load.indexOf("perakendeKasaMenusu(") < load.indexOf("loadBranchMenu("), "mağaza dalı kafe okumasından önce döner");
-  // r biçimli after kafe şubesinde 400
-  assert.match(core, /if \(typeof q\.after === "string" && !content\.perakende\) return fail\(400, \{ error: "invalid", field: "after" \}\);/);
+  // r biçimli after mağaza olmayan şubede 400; şube ve hız denetiminden önce (hız hakkı tüketilmez, içerik okunmaz)
+  const serve = core.slice(core.indexOf("export async function servePosMenu"), core.indexOf("export async function noteMenuRaporu"));
+  const rDenetimi = 'if (typeof q.after === "string" && !(await magazaSubesiMi(deps.db ?? getDb(), branchId))) return fail(400, { error: "invalid", field: "after" });';
+  assert.ok(serve.includes(rDenetimi), "r biçimli after denetimi");
+  for (const sonra of ["wrongBranchBody(", ".hit(branchId", "readMenuDurumu(", "loadPosMenuContent)("]) {
+    assert.ok(serve.indexOf(rDenetimi) < serve.indexOf(sonra), `r biçimli after denetimi ${sonra}'dan önce`);
+  }
+  assert.ok(serve.indexOf("parsePosMenuQuery(") < serve.indexOf(rDenetimi));
 });

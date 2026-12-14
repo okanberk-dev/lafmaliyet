@@ -2544,7 +2544,8 @@ menüyü buradan alır.
   sınıflandırma kodu; eTIMS dalgası), kişi adları.
 - **Sayfa:** emniyet sınırı aynı (2.000 kalem): 3.500 ürünlük mağaza iki yanıtta iner (kasa en çok 5 sayfa çeker).
   Mağazada `nextAfter` kalem kimliğinin sayı kısmıdır (`r2000` → `"2000"`): kurulu kasa yalnız rakamlı `nextAfter`'ı
-  izler. Uç `?after=2000`'i de `?after=r2000`'i de kabul eder. `r` biçimli `after` kafe şubesinde bugünkü gibi 400.
+  izler. Uç `?after=2000`'i de `?after=r2000`'i de kabul eder. `r` biçimli `after` kafe şubesinde bugünkü gibi 400; bu denetim yanlış şube (409) ve hız sınırından (429) önce yapılır,
+  şubenin hız hakkını tüketmez ve içeriği okumaz (yalnız şubenin iş türü okunur).
 - **İşaret:** kataloğa yazan her yol aynı işlemde şubenin sayacını artırır (`touchBranchMenu`): ürün ekleme, düzenleme,
   arşivleme ve arşivden alma, toplu işlem (fiyat, indirim, vergi ve sınıflandırma kodu), içe aktarmanın uygulanması ve geri
   alınması. Yazım olmayan yol (değişiklik yok, ürün zaten arşivde, toplu işlemde hepsi atlandı) işareti oynatmaz.
@@ -2553,7 +2554,7 @@ menüyü buradan alır.
   deposunun KP-22 payıdır.
 - Dosyalar: `src/lib/perakende/kasa-menu.ts` (saf eşleme), `src/server/perakende/kasa-menu.ts` (okuma; menü çekirdeği
   yalnız mağaza şubesinde çağırır). Testler: `tests/perakende-kasa-menu.test.ts` ve `tests/perakende-kasa-menu-db.test.ts`
-  (kafe dalının sorgu günlüğü, yazım yolları, 3.500 ürünün iki sayfası).
+  (kafe dalının sorgu günlüğü, `r` biçimli `after`'ın 409 ve 429'dan önce reddi, yazım yolları, 3.500 ürünün iki sayfası).
 
 ### Koşullu istek, işaret ve kendini onarma
 
@@ -2634,7 +2635,7 @@ işareti oynatan yazımdan sonra iki yere haber verir (tasarım §3.5 A ve B, §
 | Durum | Gövde | Ne zaman | Kasa ne yapar |
 | --- | --- | --- | --- |
 | 304 | — | İşaret aynı | Hiçbir şey |
-| 400 | `{"error":"invalid","field"}` | Bozuk `after` (kafe şubesinde `r` biçimli `after` da), bilinmeyen sorgu | Yeniden denemez |
+| 400 | `{"error":"invalid","field"}` | Bozuk `after` (mağaza olmayan şubede `r` biçimli `after` da; 409 ve 429'dan önce), bilinmeyen sorgu | Yeniden denemez |
 | 401 | `{"error":"unauthorized"}` | İmza yok, yanlış, 5 dakikadan eski | Var olan anahtar uyarısı |
 | 409 | `{"error":"wrong_branch","sube","expected"}` | Sorgudaki şube anahtarın şubesi değil | Uygulamaz |
 | 429 | `{"error":"rate_limited"}` + `Retry-After: 60` | Şube başına dakikada 12'den çok istek | Süre kadar bekler |

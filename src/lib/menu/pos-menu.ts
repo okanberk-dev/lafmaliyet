@@ -267,11 +267,6 @@ export interface PosMenuItem {
 export interface PosMenuContent {
   categories: PosMenuCategory[];
   items: PosMenuItem[];
-  /**
-   * Mağaza şubesinin içeriği mi (KP-22; kalem kimlikleri `r<n>`): yanıta ve içerik özetine girmez, yalnız `after`'ın
-   * biçimini denetlemek için
-   */
-  perakende?: true;
 }
 
 /** KDV'si boş kalemin oranı (tasarım §2.2: bağlı kalemde sitenin oranı panele gelene dek de bu) */

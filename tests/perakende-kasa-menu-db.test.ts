@@ -1,7 +1,8 @@
 // Menü ucunda mağaza kalemi (KP-22; docs/ASILPOS.md › Kasanın menü ucu › Mağaza kalemi), gerçek Postgres'te, uçların
 // kendisiyle (imzalı route.GET → servePosMenu):
-// - kafe şubesi (Tuzla): yanıt bugünkü gibi, `r` biçimli `after` 400, rakamlı `after` geçer; menü sorusu süresince
-//   perakende_ tablolarına hiç sorgu gitmez (sorgu günlüğü);
+// - kafe şubesi (Tuzla): yanıt bugünkü gibi, `r` biçimli `after` 400 (yanlış şube 409'undan ve hız sınırından önce: hız
+//   hakkı tüketilmez, içerik okunmaz), rakamlı `after` geçer; menü sorusu süresince perakende_ tablolarına hiç sorgu gitmez
+//   (sorgu günlüğü);
 // - Kenya mağazası (Nairobi, kip panel): katalogdaki ürün `r<id>` kalemi olarak iner (KDV ve vergi kodu, kategori, mağaza
 //   alanları); veri katmanının her yazım yolu (oluşturma, düzenleme, arşiv ve geri alma, toplu fiyat, içe aktarma ve geri
 //   alması) aynı işlemde şubenin işaretini oynatır, değişmeyen yazım oynatmaz; arşivlenen ürün `onMenu: false`, arşivden
@@ -25,7 +26,7 @@ import postgres from "postgres";
 
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
-import { signedHeaders } from "../src/lib/karaoke/signature";
+import { SIGNATURE_HEADER, signedHeaders, TIMESTAMP_HEADER } from "../src/lib/karaoke/signature";
 import type { PosMenuContent, PosMenuItem } from "../src/lib/menu/pos-menu";
 import { perakendeKategoriAnahtari } from "../src/lib/perakende/kasa-menu";
 import type { DB } from "../src/server/db";
@@ -158,6 +159,32 @@ describe("menü ucunda mağaza kalemi: veritabanında", { skip: !SERVER_URL && "
     assert.equal("nextAfter" in r.body!, false);
     const bozuk = await sor("tuzla", { after: "r5" }, { gunlukle: true });
     assert.deepEqual([bozuk.status, bozuk.body], [400, { error: "invalid", field: "after" }]);
+    // r biçimli after kafe şubesinde 409 ve 429'dan önce 400: hız hakkı tüketilmez, içerik okunmaz
+    const imzali = (sorgu: Record<string, string>) => {
+      const u = new URL(MENU);
+      for (const [kk, v] of Object.entries(sorgu)) u.searchParams.set(kk, v);
+      const h = signedHeaders(ANAHTAR.tuzla, "GET", u, "", Date.now());
+      return { secret: ANAHTAR.tuzla, branchId: "tuzla", url: u, timestamp: h[TIMESTAMP_HEADER], signature: h[SIGNATURE_HEADER] };
+    };
+    let hiz = 0;
+    let okuma = 0;
+    const deps = {
+      db,
+      limiter: { hit: () => (hiz++, true) },
+      load: async () => {
+        okuma++;
+        return { categories: [], items: [] };
+      },
+    };
+    const yanlisSube = await menu.servePosMenu(imzali({ sube: "marina", after: "r5" }), deps);
+    assert.deepEqual([yanlisSube.status, yanlisSube.body], [400, { error: "invalid", field: "after" }], "yanlış şube 409'undan önce 400");
+    const dogruSube = await menu.servePosMenu(imzali({ sube: "tuzla", after: "r5" }), deps);
+    assert.deepEqual([dogruSube.status, dogruSube.body], [400, { error: "invalid", field: "after" }]);
+    assert.deepEqual([hiz, okuma], [0, 0], "r biçimli after kafe şubesinin hız hakkını tüketmez, içeriği okumaz");
+    // Aynı istek rakamlı after ile bugünkü sırayı izler: yanlış şube 409, doğru şube hız sayılır ve içerik okunur
+    assert.equal((await menu.servePosMenu(imzali({ sube: "marina", after: "5" }), deps)).status, 409);
+    assert.equal((await menu.servePosMenu(imzali({ sube: "tuzla", after: "5" }), deps)).status, 200);
+    assert.deepEqual([hiz, okuma], [1, 1]);
     assert.equal((await sor("tuzla", { after: "5" }, { gunlukle: true })).status, 200);
     assert.ok(gunluk.length > 0, "sorgu günlüğü boş: günlüklü bağlantı kullanılmadı");
     assert.ok(gunluk.some((q) => /"branches"/.test(q)), "günlükte şubenin iş türü okuması yok");
