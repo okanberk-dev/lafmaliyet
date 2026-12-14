@@ -133,7 +133,7 @@ function plan(
   basliklar: string[],
   satirlar: HamHucre[][],
   katalog: KatalogSatiri[],
-  o: { geri?: number[]; sube?: { country: string; currency: string }; maliyet?: boolean } = {},
+  o: { geri?: number[]; sube?: { country: string; currency: string; vergiVarsayilani?: string | null }; maliyet?: boolean } = {},
 ): Plan {
   const sube = o.sube ?? KE;
   return planKur({
@@ -1300,23 +1300,67 @@ test("nitelik: sıra farkı değişiklik değil; 9. nitelik sema", () => {
 
 // ---------------------------------------------------------------- Vergi kodu, uyarılar, maliyet
 
-test("vergi kodu: boş ile B değişiklik sayılmaz; D kural", () => {
-  const katalog = [urun({ id: 1, sku: "A-1", vergiKodu: null }), urun({ id: 2, sku: "B-2", vergiKodu: "B" })];
+// Mağaza oranını değiştirebildiğinden (sahibin kararı, 14 Aralık 2026; §7.1) boş kod ile mağazanın bugünkü oranına eşit kod
+// ayrıdır: boş kod mağazanın oranını izler, yazılmış kod ürünün kendi oranıdır. İçe aktarma da ürün formu ve toplu işlem
+// gibi kodu olduğu gibi karşılaştırır (docs/PERAKENDE-KATALOG.md §10.3, §10.6)
+test("vergi kodu: olduğu gibi karşılaştırılır (Kenya: boş koda B yazılır, '-' B'yi temizler); D kural", () => {
+  const katalog = [urun({ id: 1, sku: "A-1", vergiKodu: null }), urun({ id: 2, sku: "B-2", vergiKodu: "B" }), urun({ id: 3, sku: "C-3", vergiKodu: "B" }), urun({ id: 4, sku: "D-4", vergiKodu: null })];
   const p = plan(
     ["SKU", "Tax code"],
     [
       ["A-1", "b"],
       ["B-2", "-"],
+      ["C-3", "B"],
+      ["D-4", null],
     ],
     katalog,
   );
-  assert.equal(p.islemler.length, 0);
-  assert.equal(p.sayilar.degismeyen, 2);
+  assert.deepEqual(
+    p.islemler.map((i) => [i.satir, i.tur === "ekle" ? null : i.once.vergiKodu, i.sonra.vergiKodu]),
+    [
+      [2, null, "B"],
+      [3, "B", null],
+    ],
+    "boş koda yazılan B ve '-' değişikliktir",
+  );
+  assert.equal(p.sayilar.degismeyen, 2, "aynı kod ve boş hücre değişmez");
+  assert.equal(p.sayilar.temizlenen, 1);
   const d = plan(["SKU", "Tax code"], [["A-1", "D"]], katalog);
   assert.deepEqual(kodlar(d), ["kural"]);
   assert.match(d.sorunlar[0].metin ?? "", /^Vergi kodu B, C, A/);
-  assert.ok(ayniDeger("vergiKodu", null, "B", "KE"), "boş = varsayılan");
-  assert.ok(!ayniDeger("vergiKodu", null, "C", "KE"), "C ayrı");
+  assert.ok(!ayniDeger("vergiKodu", null, "B"), "boş, ülkenin varsayılanına eşit koddan ayrı");
+  assert.ok(!ayniDeger("vergiKodu", null, "C"), "C ayrı");
+  assert.ok(ayniDeger("vergiKodu", "B", "B"));
+  assert.ok(ayniDeger("vergiKodu", null, null));
+});
+
+test("vergi kodu: Türkiye mağazası %20 seçmişken dosyadaki 20 boş koda yazılır, '-' kendi 20'sini temizler; plan mağazanın oranından bağımsız", () => {
+  const katalog = [
+    urun({ id: 1, sku: "NEV-1", ad: "Nevresim", vergiKodu: null }),
+    urun({ id: 2, sku: "TAB-2", ad: "Tabak", vergiKodu: "20" }),
+    urun({ id: 3, sku: "HAV-3", ad: "Havlu", vergiKodu: null }),
+    urun({ id: 4, sku: "KIT-4", ad: "Kitap", vergiKodu: "0" }),
+  ];
+  const satirlar: HamHucre[][] = [
+    ["NEV-1", "20"],
+    ["TAB-2", "-"],
+    ["HAV-3", null],
+    ["KIT-4", "0"],
+  ];
+  const kur = (vergiVarsayilani: string | null) => plan(["Stok kodu (SKU)", "Vergi kodu"], satirlar, katalog, { sube: { ...TR, vergiVarsayilani } });
+  const p = kur("20");
+  assert.deepEqual(
+    p.islemler.map((i) => [i.satir, i.tur === "ekle" ? null : i.id, i.tur === "ekle" ? null : i.once.vergiKodu, i.sonra.vergiKodu]),
+    [
+      [2, 1, null, "20"],
+      [3, 2, "20", null],
+    ],
+    "dosyadaki 20 yazılır (mağaza sonra %10'a geçse de ürün %20 kalır); '-' ürünü mağazanın oranına bırakır",
+  );
+  assert.deepEqual(p.sorunlar, []);
+  assert.equal(p.sayilar.degismeyen, 2, "boş hücre ve aynı oran değişmez");
+  assert.equal(p.sayilar.temizlenen, 1);
+  for (const v of [null, "10", "1", "18"]) assert.equal(planOzu(kur(v)), planOzu(p), `mağazanın oranı ${v}: aynı plan`);
 });
 
 test("uyarılar: barkod sağlaması, sıfır fiyat, fiyat sıçraması ve barkod değişimi satırı durdurmaz", () => {

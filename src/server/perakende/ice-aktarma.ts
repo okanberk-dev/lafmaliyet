@@ -313,8 +313,8 @@ interface PlanSonucu {
 
 /**
  * Girdiden plan: satırlar yorumlanır, şubenin bütün kataloğu, geri almayla arşivlenenler ve mağazanın varsayılan KDV'si
- * (boş vergi kodu ile varsayılan aynı sayılır) okunur, `planKur` ve karması. Uygulamada şube satırı kilitliyken çağrılır:
- * varsayılanın yazımı (magazaKdvYaz) aynı satırı kilitler, arada değişen varsayılan karmayı değiştirir ("değişti")
+ * (yalnız vergi kodu hatasının metni için; vergi kodu olduğu gibi karşılaştırılır, boş kod mağazanın oranına eşit koddan
+ * ayrıdır) okunur, `planKur` ve karması. Uygulamada şube satırı kilitliyken çağrılır
  */
 async function planHesapla(db: Exec, sube: Pick<KatalogSubesi, "id" | "country" | "currency">, maliyet: boolean, girdi: IceGirdi): Promise<PlanSonucu> {
   const sutunlar = girdiSutunlari(girdi.sutunlar);

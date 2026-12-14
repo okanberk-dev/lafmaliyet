@@ -4,7 +4,8 @@
 //   yalnız panelin, kasanın profilini besleyen ULKELER değişmedi; tarihli kaynak notu;
 // - kural: ürünün kodu, boşsa mağazanın geçerli varsayılanı, o da yoksa ülkenin (Kenya B; Türkiye'de yok); bozuk kayıt yok sayılır;
 // - ekran görünümü (kdvGorunumu), şube ayarı grubunun okuması, vergi kodu hatasının metni ve İngilizcesi;
-// - ekran metinleri iki dilde; İngilizcede Türkçe harf yok.
+// - ekran metinleri iki dilde; İngilizcede Türkçe harf yok;
+// - kasanın notu: seçim kasanın kendi varsayılanından (Türkiye %10, Kenya B) farklıysa iki ekranda da (kasaNotu).
 // Veritabanında: tests/perakende-kasa-menu-db.test.ts (işaret, kafe baytları, yetki).
 
 import assert from "node:assert/strict";
@@ -23,6 +24,7 @@ import {
   kdvKoduGecerli,
   kdvKoduGosterimi,
   kdvOrani,
+  kasaNotu,
   kdvSecenekAdi,
   magazaVergisi,
   subeKdvVarsayilani,
@@ -43,6 +45,8 @@ test("tablo: Türkiye 20, 10, 1, 0 (önerilen %20 ilk, varsayılan yok, kod gitm
     ],
   );
   assert.deepEqual([tr.ulkeVarsayilani, tr.oneri, tr.kodGider], [null, "20", false]);
+  // Kasanın kendi ürün formu (AsilPOS deposu shared/vergi.ts): Türkiye'de yeni ürün %10 ile başlar, liste 0, 10, 20 (%1 yok)
+  assert.deepEqual([tr.kasaVarsayilani, tr.kasaFormundaYok], ["10", ["1"]]);
   assert.equal(tr.oranlar[0].kod, tr.oneri, "önerilen oran ilk sırada");
   const ke = magazaVergisi("KE");
   assert.deepEqual(
@@ -54,6 +58,7 @@ test("tablo: Türkiye 20, 10, 1, 0 (önerilen %20 ilk, varsayılan yok, kod gitm
     ],
   );
   assert.deepEqual([ke.ulkeVarsayilani, ke.oneri, ke.kodGider], ["B", "B", true]);
+  assert.deepEqual([ke.kasaVarsayilani, ke.kasaFormundaYok], ["B", []]);
   for (const kod of ["E", "D"]) assert.equal(kdvKoduGecerli(kod, "KE"), false, `${kod} sunulmaz`);
   // Ülkesi boş ya da tanınmayan şube Türkiye sayılır (ulkeOf)
   assert.equal(magazaVergisi(null), tr);
@@ -136,6 +141,8 @@ test("görünüm: Türkiye seçilmemiş, seçili ve bozuk kayıt; Kenya seçilme
     varsayilan: null,
     ulkeVarsayilani: null,
     oneri: "20",
+    kasaVarsayilani: "10",
+    kasaFormundaYok: ["1"],
   });
   assert.deepEqual([kdvGorunumu("TR", "tr", "10").secili, kdvGorunumu("TR", "tr", "10").varsayilan], ["10", "10"]);
   const bozuk = kdvGorunumu("TR", "tr", "18");
@@ -145,7 +152,7 @@ test("görünüm: Türkiye seçilmemiş, seçili ve bozuk kayıt; Kenya seçilme
   assert.equal(kdvAdi(en, "20"), "20% standard rate");
   assert.equal(kdvAdi(en, "18"), "%18", "tabloda olmayan kod olduğu gibi (yüzdeyle)");
   const ke = kdvGorunumu("KE", "en", null);
-  assert.deepEqual([ke.kodlu, ke.aciklama, ke.secili, ke.varsayilan, ke.ulkeVarsayilani], [true, "B 16%, C 0%, A exempt", null, "B", "B"]);
+  assert.deepEqual([ke.kodlu, ke.aciklama, ke.secili, ke.varsayilan, ke.ulkeVarsayilani, ke.kasaVarsayilani, ke.kasaFormundaYok], [true, "B 16%, C 0%, A exempt", null, "B", "B", "B", []]);
   assert.deepEqual(
     ke.oranlar.map((o) => o.ad),
     ["B · 16% standard rate", "C · 0% zero-rated", "A · exempt"],
@@ -196,10 +203,49 @@ test("ekran metinleri: iki dilde aynı anahtarlar; İngilizcede Türkçe harf yo
   for (const x of metinler(en)) assert.doesNotMatch(String(x), /[çğıöşüÇĞİÖŞÜ]/, String(x));
   assert.equal(tr.secilmediUyari(12, "%20 genel oran"), "KDV oranı seçilmedi: kendi oranı olmayan 12 ürün kasaya gönderilmiyor. Ev ve yaşam ürünlerinde genellikle %20 genel oran kullanılır.");
   assert.equal(tr.secilmediUyari(0, "%20 genel oran"), "KDV oranı seçilmedi: kendi oranı olmayan ürünler kasaya gönderilmiyor. Ev ve yaşam ürünlerinde genellikle %20 genel oran kullanılır.");
-  assert.equal(en.secilmediUyari(1, "20% standard rate"), "No VAT rate chosen: 1 product without its own rate is not sent to the till. Home and living products usually use 20% standard rate.");
+  assert.equal(en.secilmediUyari(1, "20% standard rate"), "No VAT rate chosen: 1 product without its own rate is not sent to the till. Home and living products usually use the 20% standard rate.");
   assert.match(tr.okc, /ÖKC/);
   assert.match(tr.okc, /%1/);
   assert.equal(tr.urunVarsayilan(null), "Mağazanın oranı (seçilmedi: ürün kasaya gitmez)");
   assert.equal(tr.urunVarsayilan("%20 genel oran"), "Mağazanın oranı (%20 genel oran)");
-  assert.equal(tr.kasadaAcilan("B"), "Kasada doğrudan açılan ürünler yine kasanın varsayılanıyla (B) başlar; onların oranını kasada seçin.");
+  assert.equal(tr.kasadaAcilan("B", null), "Kasada doğrudan açılan ürünler yine kasanın varsayılanıyla (B) başlar; onların oranını kasada seçin.");
+  assert.equal(tr.kasadaAcilan("%10", null), "Kasada doğrudan açılan ürünler yine kasanın varsayılanıyla (%10) başlar; onların oranını kasada seçin.");
+  assert.equal(
+    tr.kasadaAcilan("%10", "%1"),
+    "Kasada doğrudan açılan ürünler yine kasanın varsayılanıyla (%10) başlar; onların oranını kasada seçin. Kasanın ürün formunda %1 seçeneği yok: bu orandaki ürünleri panelde açın.",
+  );
+  assert.equal(en.kasadaAcilan("10%", "1%"), "Products created directly on the till still start with the till default (10%); set their rate on the till. The till's product form has no 1% option: add products at this rate here in the panel.");
+  // Seçimi kaldırmak KDV'yi kaldırmaz: Kenya'da kasanın varsayılanı (B) geçer
+  assert.equal(tr.kaldirildi("B"), "Mağazanın KDV seçimi kaldırıldı; kasanın varsayılanı (B) geçer");
+  assert.equal(tr.kaldirildi(null), "Mağazanın KDV seçimi kaldırıldı");
+  assert.equal(en.kaldirildi("B"), "Store VAT choice cleared; the till default (B) applies");
+  assert.equal(en.kaldirildi(null), "Store VAT choice cleared");
+  for (const x of [tr.kaldirildi("B"), tr.kaldirildi(null), en.kaldirildi("B"), en.kaldirildi(null)]) assert.doesNotMatch(x, /KDV'si kaldırıldı|VAT removed/, "KDV kaldırılmış gibi söylemez");
+  // Şube ayarları kartının alanı: kısaltma küçülmez
+  assert.equal(tr.subeAlani("Nairobi"), "Nairobi: varsayılan KDV oranı");
+  assert.equal(en.subeAlani("Nairobi"), "Nairobi: default VAT rate");
+});
+
+test("kasanın notu: seçim kasanın kendi varsayılanından (Türkiye %10, Kenya B) farklıysa; Türkiye'de %1 kasanın formunda yok", () => {
+  const not = (ulke: string, kayitli: string | null) => kasaNotu(kdvGorunumu(ulke, "tr", kayitli));
+  assert.equal(not("TR", null), null, "seçilmemiş: not yok (ürün kasaya gitmiyor uyarısı var)");
+  assert.equal(not("TR", "10"), null, "kasanınkiyle aynı");
+  assert.deepEqual(not("TR", "20"), { kasaVarsayilani: "10", formdaYok: null }, "ekranın önerdiği %20: kasada açılan ürün %10 ile başlar");
+  assert.deepEqual(not("TR", "0"), { kasaVarsayilani: "10", formdaYok: null });
+  assert.deepEqual(not("TR", "1"), { kasaVarsayilani: "10", formdaYok: "1" });
+  assert.equal(not("TR", "18"), null, "tabloda olmayan kayıt seçim sayılmaz");
+  assert.equal(not("KE", null), null);
+  assert.equal(not("KE", "B"), null);
+  assert.deepEqual(not("KE", "C"), { kasaVarsayilani: "B", formdaYok: null });
+  assert.deepEqual(not("KE", "A"), { kasaVarsayilani: "B", formdaYok: null });
+  // İki ekran da notu aynı kuraldan çizer (Kenya'ya bağlı değil); kart alanı kısaltmayı küçültmez
+  for (const f of ["src/components/magaza/magaza-kdv.tsx", "src/app/panel/subeler/[id]/magaza-kdv-card.tsx"]) {
+    const src = read(f);
+    assert.match(src, /kasaNotu\(vergi\)/, f);
+    assert.doesNotMatch(src, /vergi\.kodlu && vergi\.ulkeVarsayilani && vergi\.secili/, `${f}: not yalnız Kenya'da değil`);
+    assert.match(src, /m\.kaldirildi\(vergi\.ulkeVarsayilani\)/, f);
+  }
+  const kart = read("src/app/panel/subeler/[id]/magaza-kdv-card.tsx");
+  assert.match(kart, /m\.subeAlani\(branchName\)/);
+  assert.doesNotMatch(kart, /toLocaleLowerCase/);
 });

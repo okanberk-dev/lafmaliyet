@@ -798,9 +798,9 @@ görür. Kataloğunda ürün olan şubenin ülkesi, para birimi ve iş türü de
 Kataloğun ürünleri mağazanın kasasına menüyle iner: yeni ürün, ad, fiyat ve kategori değişikliği kasaya kendiliğinden
 gider; arşivlenen ya da satış dışına alınan ürün kasada satıştan kalkar, fiyatı girilmemiş ürün kasaya gitmez. Barkod, stok
 kodu, çeşit ve liste fiyatı da gönderilir; kasada görünmeleri kasanın bunları okuyan güncellemesiyle olur. Alış maliyeti
-kasaya hiç gitmez. Mağaza varsayılan KDV oranını ülkesinin oranlarından kendisi seçer (Ürünler ekranında ya da Şube
-ayarları'nda "Mağazanın KDV'si"; yönetici ve o mağazanın müdürü); ürün kendi oranını seçebilir. Türkiye'deki mağaza oran
-seçmemişken kendi oranı olmayan ürünler kasaya gitmez: oran tahminle yazılmaz ([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)
+kasaya hiç gitmez. Mağaza varsayılan KDV oranını ülkesinin oranlarından kendisi seçer ("Mağazanın KDV'si": Ürünler
+ekranında yönetici ve o mağazanın müdürü, Şube ayarları'nda yalnız yönetici); ürün kendi oranını seçebilir. Türkiye'deki
+mağaza oran seçmemişken kendi oranı olmayan ürünler kasaya gitmez: oran tahminle yazılmaz ([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)
 §7.1).
 
 ## Açılış saatleri (4 Aralık 2026)
@@ -841,7 +841,7 @@ yazma `src/server/branch-settings.ts`.
 | `pos.menu` Menünün kaynağı | kip: kasa ürünü ve fiyatı nereden alır (`site`, `karma`, `panel`; [ASILPOS.md](ASILPOS.md#kasanın-menü-ucu-30-kasım-2026)). Şube ayarları › AsilPOS › "Menünün kaynağı" kartında yalnız yönetici değiştirir: `site` ↔ `karma` serbest, `panel` kasanın engelsiz ve taze geçiş raporuyla ([ASILPOS.md › Kasanın geçiş raporu](ASILPOS.md#kasanın-geçiş-raporu-30-kasım-2026)) | hayır: bir şubenin kipi öbürünü izlemez | yok; satırı olmayan şube `site` (bugünkü davranış) |
 | `stok.defter` Faturayla stok girişi | faturanın hammaddeye bağlı kalemleri stoğa kendiliğinden girsin mi: **tarihli** değişiklik listesi ("şu günden itibaren aç / kapa"; [STOK-DEFTERI.md](STOK-DEFTERI.md#9-faturayla-stok-girişi-şube-ayarı)). Şube ayarları kartı yalnız şubeye fatura geliyorsa görünür; yalnız yönetici | hayır: ayar şubenin kendisinin | yok; seçilmemişken varsayılan AÇIK (bugünkü davranış: eşlenmiş kalem faturanın gününde girer) |
 | `sube.kimlik` İşletme adı ve fiş | işletme adı, adres, telefon, fiş üstü, fiş altı: AsilPOS kasasının fişinde ve başlığında görünür, bağlantı sorusunun yanıtında `kimlik` olarak kasaya gider ([ASILPOS.md](ASILPOS.md) › Kimlik); yalnız yönetici | hayır: adres ve telefon şubenin | yok; boşken hiçbir alan kasaya gitmez, kasa kendi ayarını kullanır |
-| `magaza.kdv` Mağazanın KDV'si | **yalnız mağaza şubesinde** (iş türü perakende): kendi oranı seçilmemiş ürünlerin kasaya giden KDV kodu, ülkenin tablosundan (Türkiye 20, 10, 1, 0; Kenya B, C, A; [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §7.1). Ürünler ekranında ve Şube ayarları'nda; yönetici ve o mağazanın müdürü. Seçim aynı işlemde mağazanın menü işaretini oynatır. Kafe şubesinde kart da okuma da yok | hayır: oran mağazanın kendisinin | yok; seçilmemişken Türkiye'de kendi oranı olmayan ürün kasaya gitmez, Kenya'da B |
+| `magaza.kdv` Mağazanın KDV'si | **yalnız mağaza şubesinde** (iş türü perakende): kendi oranı seçilmemiş ürünlerin kasaya giden KDV kodu, ülkenin tablosundan (Türkiye 20, 10, 1, 0; Kenya B, C, A; [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §7.1). Ürünler ekranında (yönetici ve o mağazanın müdürü) ve Şube ayarları'nda (yalnız yönetici). Seçim aynı işlemde mağazanın menü işaretini oynatır. Kafe şubesinde kart da okuma da yok | hayır: oran mağazanın kendisinin | yok; seçilmemişken Türkiye'de kendi oranı olmayan ürün kasaya gitmez, Kenya'da B |
 
 ### Şube ayarları: "Diğer şubeyle aynı", geçiş ve okuyanlar
 

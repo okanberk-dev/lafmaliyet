@@ -15,7 +15,6 @@
 import {
   BARKOD_BICIMI_ADI,
   barkodBicimi,
-  gecerliVergiKodu,
   niteliklerHatasi,
   nitelikAnahtari,
   semaHatasi,
@@ -108,16 +107,18 @@ export interface PlanGirdisi {
 // ---------------------------------------------------------------- Karşılaştırma ve birleştirme
 
 /**
- * İki değer aynı mı: nitelikler `[nitelikAnahtari(ad), değer]` çiftlerinin kümesi (sıra farkı değişiklik değil); vergi kodu
- * geçerli haliyle (boş ile şubenin varsayılanı eşit: mağazanın seçtiği varsayılan, yoksa ülkeninki); öbürü katı eşitlik
+ * İki değer aynı mı: nitelikler `[nitelikAnahtari(ad), değer]` çiftlerinin kümesi (sıra farkı değişiklik değil); öbürü,
+ * vergi kodu da, katı eşitlik. Vergi kodunda boş ile mağazanın bugünkü oranına eşit kod AYRIDIR (sahibin kararı, 14 Aralık
+ * 2026; docs/PERAKENDE-KATALOG.md §7.1, §10.6): boş kod mağazanın oranını izler, yazılmış kod ürünün kendi oranıdır ve
+ * mağaza oranını değiştirince ayrışırlar. Dosyadaki "20" boş koda yazılır, "-" kodu temizler (ürün formu ve toplu işlem
+ * gibi). İndirilen dosyada kendi oranı olmayan ürünün hücresi boştur (boş hücre değiştirmez): gidiş-dönüş yine 0 işlem
  */
-export function ayniDeger(alan: string, a: unknown, b: unknown, ulke: string | null = null, subeVarsayilani: string | null = null): boolean {
+export function ayniDeger(alan: string, a: unknown, b: unknown): boolean {
   if (alan === "nitelikler") {
     const ka = nitelikKumesi(a);
     const kb = nitelikKumesi(b);
     return ka.size === kb.size && [...ka].every((x) => kb.has(x));
   }
-  if (alan === "vergiKodu") return gecerliVergiKodu((a as string | null) ?? null, ulke, subeVarsayilani) === gecerliVergiKodu((b as string | null) ?? null, ulke, subeVarsayilani);
   return a === b;
 }
 
@@ -212,7 +213,6 @@ const DUZ_ALANLAR = [
  */
 export function planKur(g: PlanGirdisi): Plan {
   const { katalog, geriArsivlenen, sube, maliyet } = g;
-  const ulke = sube.country;
   const byId = new Map<number, KatalogSatiri>();
   const tam = { barkod: new Map<string, KatalogSatiri>(), sku: new Map<string, KatalogSatiri>() };
   const rakam = { barkod: new Map<string, KatalogSatiri[]>(), sku: new Map<string, KatalogSatiri[]>() };
@@ -369,7 +369,7 @@ export function planKur(g: PlanGirdisi): Plan {
     const yeni: Record<string, unknown> = {};
     for (const k of URUN_ALAN_ADLARI) {
       if (k === "alisMaliyeti" && !maliyet) continue;
-      if (ayniDeger(k, s[k], P[k], ulke, sube.vergiVarsayilani ?? null)) continue;
+      if (ayniDeger(k, s[k], P[k])) continue;
       once[k] = P[k];
       yeni[k] = s[k];
       if (k === "nitelikler") d.temizlenen += P.nitelikler.filter((n) => !sonra.nitelikler.some((m) => nitelikAnahtari(m.name) === nitelikAnahtari(n.name))).length;

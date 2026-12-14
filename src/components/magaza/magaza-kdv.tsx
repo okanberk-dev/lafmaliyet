@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Field, Select } from "@/components/ui/form";
 import { hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
-import { kdvAdi, kdvSecenekAdi, type KdvGorunumu } from "@/lib/perakende/vergi";
+import { kasaNotu, kdvAdi, kdvKoduGosterimi, kdvSecenekAdi, type KdvGorunumu } from "@/lib/perakende/vergi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { magazaKdvKaydet } from "@/server/actions/magaza-urun";
 
@@ -17,9 +17,10 @@ import { Uyari } from "./sayim-bitir";
  * Mağazanın KDV'si (sahibin kararı, 14 Aralık 2026; docs/PERAKENDE-KATALOG.md §7.1): Ürünler ekranında yönetici ve o
  * mağazanın müdürü varsayılan oranı ülkenin tablosundan seçer (seçim hemen kaydedilir; kasa ürünleri yeni oranla yeniden
  * çeker). Türkiye'de seçilmemişken kendi oranı olmayan ürünler kasaya gitmez: kutu bunu sayıyla söyler, önerilen oran (%20
- * genel oran) ilk sırada. Kenya'da seçilmemişse kasanın varsayılanı (B) geçer; başka oran seçilince kasada doğrudan açılan
- * ürünün yine B ile başladığı söylenir. Türkiye'de yazarkasanın departman notu. Metinler şubenin dilinde; Şube ayarları'nda
- * aynı seçim (src/app/panel/subeler/[id]/magaza-kdv-card.tsx)
+ * genel oran) ilk sırada. Kenya'da seçilmemişse kasanın varsayılanı (B) geçer. Seçim kasanın kendi varsayılanından (Türkiye
+ * %10, Kenya B) farklıysa kasada doğrudan açılan ürünün yine onunla başladığı, Türkiye'de %1 seçilince kasanın formunda %1
+ * olmadığı söylenir (vergi.ts `kasaNotu`). Türkiye'de yazarkasanın departman notu. Metinler şubenin dilinde; Şube
+ * ayarları'nda aynı seçim (src/app/panel/subeler/[id]/magaza-kdv-card.tsx)
  */
 
 export type MagazaKdvGorunumu = KdvGorunumu & { gitmeyen: number };
@@ -31,6 +32,8 @@ export function MagazaKdv({ subeId, dil, vergi }: { subeId: string; dil: SubeDil
   const [hata, setHata] = useState<string | null>(null);
   const [durum, setDurum] = useState<string | null>(null);
   const secimsiz = vergi.ulkeVarsayilani ? m.ulkeninki(vergi.ulkeVarsayilani) : m.secilmedi;
+  const kasa = kasaNotu(vergi);
+  const goster = (k: string) => kdvKoduGosterimi(k, vergi.kodlu, dil);
 
   function degistir(deger: string) {
     const kod = deger || null;
@@ -39,7 +42,7 @@ export function MagazaKdv({ subeId, dil, vergi }: { subeId: string; dil: SubeDil
     basla(async () => {
       const r = await magazaKdvKaydet(subeId, kod);
       if (!r.ok) return void setHata(hataMetni(r.metin, dil));
-      setDurum(kod ? m.kaydedildi(kdvAdi(vergi, kod)) : m.kaldirildi);
+      setDurum(kod ? m.kaydedildi(kdvAdi(vergi, kod)) : m.kaldirildi(vergi.ulkeVarsayilani));
       router.refresh();
     });
   }
@@ -85,7 +88,7 @@ export function MagazaKdv({ subeId, dil, vergi }: { subeId: string; dil: SubeDil
           <span data-kdv-secilmedi={vergi.gitmeyen}>{m.secilmediUyari(vergi.gitmeyen, kdvAdi(vergi, vergi.oneri))}</span>
         </Uyari>
       ) : null}
-      {vergi.kodlu && vergi.ulkeVarsayilani && vergi.secili && vergi.secili !== vergi.ulkeVarsayilani ? <p className="text-xs text-ink-mute">{m.kasadaAcilan(vergi.ulkeVarsayilani)}</p> : null}
+      {kasa ? <p className="text-xs text-ink-mute">{m.kasadaAcilan(goster(kasa.kasaVarsayilani), kasa.formdaYok && goster(kasa.formdaYok))}</p> : null}
       {!vergi.kodlu ? <p className="text-xs text-ink-mute">{m.okc}</p> : null}
     </section>
   );

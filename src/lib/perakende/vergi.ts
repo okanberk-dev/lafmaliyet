@@ -58,6 +58,13 @@ export interface MagazaVergisi {
   oneri: string;
   /** Kasaya vergi kodu (`taxCode`) gider mi: Kenya'da evet (eTIMS kodu), Türkiye'de hayır (yalnız `kdv`) */
   kodGider: boolean;
+  /**
+   * Kasada doğrudan açılan ürünün başladığı oran (kasanın kendi ürün formu; mağazanın seçimini bilmez): Türkiye'de "10"
+   * (AsilPOS deposu shared/vergi.ts `TR_VARSAYILAN_KDV` = 10), Kenya'da profilin varsayılan kodu (B)
+   */
+  kasaVarsayilani: string;
+  /** Kasanın kendi ürün formunda olmayan kodlar: Türkiye'de "1" (formun listesi 0, 10, 20; AsilPOS `TR_KDV_ORANLARI.urun`) */
+  kasaFormundaYok: readonly string[];
 }
 
 /** Türkiye: yürürlükteki KDV oranları (14 Aralık 2026 itibarıyla; kaynaklar yukarıda) */
@@ -72,6 +79,8 @@ const TURKIYE: MagazaVergisi = {
   ulkeVarsayilani: null,
   oneri: "20",
   kodGider: false,
+  kasaVarsayilani: "10",
+  kasaFormundaYok: ["1"],
 };
 
 /** Kenya'nın satır adları (kodlar ve oranlar kasanın ülke tablosundan) */
@@ -89,6 +98,9 @@ function kenya(): MagazaVergisi {
     ulkeVarsayilani: v.varsayilan,
     oneri: v.varsayilan,
     kodGider: true,
+    // Kasanın Kenya formu profilin oranlarını sunar (B %16, C ve A %0): her kod seçilebilir
+    kasaVarsayilani: v.varsayilan,
+    kasaFormundaYok: [],
   };
 }
 
@@ -163,6 +175,10 @@ export interface KdvGorunumu {
   ulkeVarsayilani: string | null;
   /** Ev ve yaşam mağazasında genellikle kullanılan (Türkiye %20) */
   oneri: string;
+  /** Kasada doğrudan açılan ürünün başladığı kod (Türkiye "10", Kenya "B"; `MagazaVergisi.kasaVarsayilani`) */
+  kasaVarsayilani: string;
+  /** Kasanın kendi ürün formunda olmayan kodlar (Türkiye "1") */
+  kasaFormundaYok: string[];
 }
 
 /** Ülkenin tablosundan, mağazanın kayıtlı seçimiyle ekranın görünümü (şubenin dilinde) */
@@ -182,7 +198,19 @@ export function kdvGorunumu(country: string | null | undefined, dil: string | nu
     varsayilan: sv.kod ?? v.ulkeVarsayilani,
     ulkeVarsayilani: v.ulkeVarsayilani,
     oneri: v.oneri,
+    kasaVarsayilani: v.kasaVarsayilani,
+    kasaFormundaYok: [...v.kasaFormundaYok],
   };
+}
+
+/**
+ * Kasada doğrudan açılan ürünün notu (Ürünler ekranının kutusu ve Şube ayarları kartı): mağazanın seçtiği oran kasanın
+ * kendi varsayılanından farklıysa kasanın varsayılanı ve seçilen oran kasanın formunda yoksa o kod; seçim yoksa ya da
+ * kasanınkiyle aynıysa null. Türkiye %20 → { kasaVarsayilani: "10", formdaYok: null }; %1 → formdaYok "1"; Kenya C → B
+ */
+export function kasaNotu(g: Pick<KdvGorunumu, "secili" | "kasaVarsayilani" | "kasaFormundaYok">): { kasaVarsayilani: string; formdaYok: string | null } | null {
+  if (!g.secili || g.secili === g.kasaVarsayilani) return null;
+  return { kasaVarsayilani: g.kasaVarsayilani, formdaYok: g.kasaFormundaYok.includes(g.secili) ? g.secili : null };
 }
 
 /** Kodun seçenek adı ("%20 genel oran", "B · 16% standard rate"); tabloda yoksa kısa hali */

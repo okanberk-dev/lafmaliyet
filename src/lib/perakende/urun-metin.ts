@@ -121,6 +121,8 @@ export interface UrunMetinleri {
     baslik: string;
     aciklama: string;
     secim: string;
+    /** Şube ayarları kartındaki alan: "<şube>: varsayılan KDV oranı" (kısaltma büyük harfle kalır) */
+    subeAlani: (sube: string) => string;
     /** Türkiye'de seçimsiz seçenek */
     secilmedi: string;
     /** Kenya'da seçimsiz seçenek: kasanın varsayılanı geçer */
@@ -130,12 +132,16 @@ export interface UrunMetinleri {
     /** Türkiye'de oran seçilmemiş: kaç ürün kasaya gitmiyor ve önerilen oran */
     secilmediUyari: (n: number, oneri: string) => string;
     gecersizUyari: (kod: string) => string;
-    /** Kenya'da varsayılan kasanınkinden farklıyken: kasada açılan ürün kasanın varsayılanıyla başlar */
-    kasadaAcilan: (kod: string) => string;
+    /**
+     * Mağazanın seçimi kasanın kendi varsayılanından farklıyken (Türkiye %10, Kenya B; vergi.ts `kasaNotu`): kasada açılan
+     * ürün kasanın varsayılanıyla başlar; seçilen oran kasanın formunda yoksa (Türkiye %1) o ürünler panelde açılır
+     */
+    kasadaAcilan: (kasaKodu: string, formdaYok: string | null) => string;
     /** Türkiye: yazarkasada her oranın departmanı */
     okc: string;
     kaydedildi: (ad: string) => string;
-    kaldirildi: string;
+    /** Seçim kaldırıldı; Kenya'da kasanın varsayılanı (B) geçer (`ulkeninki` kodu), Türkiye'de null */
+    kaldirildi: (ulkeninki: string | null) => string;
     kaydediliyor: string;
     /** Ürün formundaki alan (Türkiye) */
     alan: string;
@@ -326,16 +332,18 @@ const TR: UrunMetinleri = {
     baslik: "Mağazanın KDV'si",
     aciklama: "Kendi oranı seçilmemiş ürünler kasaya bu oranla gider. Ürünün formunda ürüne ayrı oran seçebilirsiniz.",
     secim: "Varsayılan KDV oranı",
+    subeAlani: (sube) => `${sube}: varsayılan KDV oranı`,
     secilmedi: "Seçilmedi",
     ulkeninki: (kod) => `Seçilmedi: kasanın varsayılanı (${kod})`,
     oneri: "ev ve yaşam ürünlerinde genellikle bu",
     secilmediUyari: (n, oneri) =>
       `KDV oranı seçilmedi: kendi oranı olmayan ${n > 0 ? `${n.toLocaleString("tr-TR")} ürün` : "ürünler"} kasaya gönderilmiyor. Ev ve yaşam ürünlerinde genellikle ${oneri} kullanılır.`,
     gecersizUyari: (kod) => `Kayıtlı oran (${kod}) bu ülkenin oranlarından biri değil ve kullanılmıyor: yeniden seçin.`,
-    kasadaAcilan: (kod) => `Kasada doğrudan açılan ürünler yine kasanın varsayılanıyla (${kod}) başlar; onların oranını kasada seçin.`,
+    kasadaAcilan: (kod, yok) =>
+      `Kasada doğrudan açılan ürünler yine kasanın varsayılanıyla (${kod}) başlar; onların oranını kasada seçin.${yok ? ` Kasanın ürün formunda ${yok} seçeneği yok: bu orandaki ürünleri panelde açın.` : ""}`,
     okc: "Yazarkasada (ÖKC) kullandığınız her KDV oranı için bir departman tanımlı olmalı (özellikle %1); bu, kasa tarafında kurulur.",
     kaydedildi: (ad) => `Mağazanın KDV'si: ${ad}`,
-    kaldirildi: "Mağazanın KDV'si kaldırıldı",
+    kaldirildi: (kod) => (kod ? `Mağazanın KDV seçimi kaldırıldı; kasanın varsayılanı (${kod}) geçer` : "Mağazanın KDV seçimi kaldırıldı"),
     kaydediliyor: "Kaydediliyor…",
     alan: "KDV oranı",
     urunVarsayilan: (ad) => (ad ? `Mağazanın oranı (${ad})` : "Mağazanın oranı (seçilmedi: ürün kasaya gitmez)"),
@@ -532,16 +540,18 @@ const EN: UrunMetinleri = {
     baslik: "Store VAT",
     aciklama: "Products without their own rate go to the till with this rate. You can choose a separate rate on a product's form.",
     secim: "Default VAT rate",
+    subeAlani: (sube) => `${sube}: default VAT rate`,
     secilmedi: "Not chosen",
     ulkeninki: (kod) => `Not chosen: the till default (${kod})`,
     oneri: "usual for home and living products",
     secilmediUyari: (n, oneri) =>
-      `No VAT rate chosen: ${n === 1 ? "1 product without its own rate is" : n > 1 ? `${n.toLocaleString("en-GB")} products without their own rate are` : "products without their own rate are"} not sent to the till. Home and living products usually use ${oneri}.`,
+      `No VAT rate chosen: ${n === 1 ? "1 product without its own rate is" : n > 1 ? `${n.toLocaleString("en-GB")} products without their own rate are` : "products without their own rate are"} not sent to the till. Home and living products usually use the ${oneri}.`,
     gecersizUyari: (kod) => `The saved rate (${kod}) is not one of this country's rates and is not used: choose again.`,
-    kasadaAcilan: (kod) => `Products created directly on the till still start with the till default (${kod}); set their rate on the till.`,
+    kasadaAcilan: (kod, yok) =>
+      `Products created directly on the till still start with the till default (${kod}); set their rate on the till.${yok ? ` The till's product form has no ${yok} option: add products at this rate here in the panel.` : ""}`,
     okc: "The fiscal till needs a department for each VAT rate you use (especially 1%); this is set up on the till.",
     kaydedildi: (ad) => `Store VAT: ${ad}`,
-    kaldirildi: "Store VAT removed",
+    kaldirildi: (kod) => (kod ? `Store VAT choice cleared; the till default (${kod}) applies` : "Store VAT choice cleared"),
     kaydediliyor: "Saving…",
     alan: "VAT rate",
     urunVarsayilan: (ad) => (ad ? `Store rate (${ad})` : "Store rate (not chosen: the product is not sent to the till)"),

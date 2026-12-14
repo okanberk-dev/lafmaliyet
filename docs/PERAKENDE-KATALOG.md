@@ -179,17 +179,20 @@ Sahibin kararı (14 Aralık 2026): "KDV'yi şubeler kendi belirleyebilsinler. ve
 1. **Ürünün kendi oranı** (`vergi_kodu`; ürün formu, toplu işlem, içe aktarma). Göç yok: sütun zaten vardı.
 2. Boşsa **mağazanın KDV'si**: mağaza şubesi (iş türü perakende) varsayılan oranını ülkesinin tablosundan seçer (şube ayarı
    `magaza.kdv`; Ürünler ekranının başındaki "Mağazanın KDV'si" kutusu ve Şube ayarları'nda aynı adlı kart). Yazan:
-   yönetici ve o mağazanın müdürü (`katalog.yonet`; başka şubenin müdürü, personel ve kafe şubesi reddedilir). Seçim
-   işlem geçmişine "Şube ayarı" olarak yazılır ve aynı işlemde mağazanın menü işaretini oynatır (kasa ürünleri yeni oranla
-   yeniden çeker); aynı seçim yazılmaz. Kafe şubelerine kart da ayar da yok, işaretleri oynamaz.
+   Ürünler ekranında yönetici ve o mağazanın müdürü (`katalog.yonet`; başka şubenin müdürü, personel ve kafe şubesi
+   reddedilir), Şube ayarları'nda yalnız yönetici (sayfa yalnız yöneticinin). Seçim işlem geçmişine "Şube ayarı" olarak
+   yazılır ve aynı işlemde mağazanın menü işaretini oynatır (kasa ürünleri yeni oranla yeniden çeker); aynı seçim
+   yazılmaz. Kafe şubelerine kart da ayar da yok, işaretleri oynamaz.
 3. O da yoksa **ülkenin varsayılanı**: Kenya'da B (%16; kasanın da varsayılanı). Türkiye'de ülkenin varsayılanı yok: oran
    tahmin edilmez, kendi oranı olmayan ürün kasaya **gitmez** (günlükte `kdv_yok`). Ürünler ekranı bunu sayıyla söyler
    ("KDV oranı seçilmedi: kendi oranı olmayan N ürün kasaya gönderilmiyor") ve seçimi orada sunar; ev ve yaşam ürünlerinde
    genellikle kullanılan %20 genel oran listede ilk sıradadır.
 
-Kayıtlı oran ülkenin tablosunda değilse (eski ya da elle yazılmış kayıt) kullanılmaz ve ekran yeniden seçtirir. Kenya'da
-mağaza B dışında bir varsayılan seçerse ekran şunu da söyler: kasada doğrudan açılan ürünler yine kasanın varsayılanıyla (B)
-başlar, onların oranı kasada seçilir.
+Kayıtlı oran ülkenin tablosunda değilse (eski ya da elle yazılmış kayıt) kullanılmaz ve ekran yeniden seçtirir. Mağaza
+kasanın kendi varsayılanından (Kenya B, Türkiye %10; AsilPOS deposu `shared/vergi.ts` `TR_VARSAYILAN_KDV`) başka bir oran
+seçerse ekran şunu da söyler: kasada doğrudan açılan ürünler yine kasanın varsayılanıyla başlar, onların oranı kasada
+seçilir. Türkiye'de kasanın kendi ürün formunda %1 yoktur (yalnız 0, 10, 20): mağaza %1 seçtiyse ekran %1'li ürünlerin
+panelde açılmasını söyler. Kural `kdvGorunumu`nün `kasaVarsayilani` ve `kasaFormundaYok` alanları (`kasaNotu`).
 
 **Kasaya giden:** Türkiye kalemi yalnız `kdv` taşır (0, 1, 10 ya da 20; kasanın Türkiye listesi), `taxCode` gitmez. Kenya
 kalemi bugünkü gibi `kdv` ve `taxCode` taşır. Kural `src/lib/perakende/vergi.ts` (`gecerliKdvKodu`) ve
@@ -441,6 +444,9 @@ ve "Row" sütunları sessizce yok sayılır. Aynı alana iki sütun, hiç tanın
 - Dosyada sütunu olmayan alan değişmez; **boş hücre de değişmez.** Site dışa aktarımındaki boş sütun kataloğu silmez.
 - **"-"** (ya da "–", "—") alanı temizler: liste fiyatı (indirim biter), vergi kodu (mağazanın KDV'si), kategori, grup
   kodu, KRA alanları, maliyet; nitelik sütununda o niteliği kaldırır.
+- **Vergi kodu olduğu gibi yazılır** (ürün formu ve toplu işlem gibi): hücredeki oran mağazanın bugünkü oranıyla aynı olsa
+  da ürünün kendi oranı olur ve mağaza oranını sonra değiştirirse o ürün değişmez; "-" ürünün kendi oranını siler, ürün
+  mağazanın oranını izler. Mağaza oranını değiştirebildiğinden (§7.1) boş kod ile o orana eşit kod aynı şey değildir.
 - Panel no, SKU, barkod, ad, fiyat, satış birimi ve satışta alanında "-" hatadır (temizlenemez).
 
 ### 10.4 Eşleme
@@ -487,8 +493,8 @@ ve "Row" sütunları sessizce yok sayılır. Aynı alana iki sütun, hiç tanın
   Kullanıcının onayladığı fark ile yazılan fark birebir aynıdır.
 - Taslağı yalnız açan kişi uygular, taslak 24 saat yaşar; aynı taslağın ikinci uygulaması aynı sonucu döner, ikinci kez
   yazmaz. Aynı dosya daha önce uygulandıysa önizleme bunu söyler.
-- **Aynı dosya yeniden yüklenirse 0 işlem** (indir → yükle gidiş-dönüşü testle sabit; nitelik sırası ve "boş vergi kodu =
-  varsayılan" fark sayılmaz).
+- **Aynı dosya yeniden yüklenirse 0 işlem** (indir → yükle gidiş-dönüşü testle sabit; nitelik sırası fark sayılmaz; kendi
+  oranı olmayan ürünün vergi kodu hücresi indirilen dosyada boştur ve boş hücre değiştirmez).
 - Kilit sırası: şubenin içe aktarma kilidi → şube satırı (`for share`) → taslak → ürünler (artan id). Ürün formu aynı sırayla
   kilitler, döngü yoktur. Kilit 10 saniyede alınamazsa "Katalogda başka bir yazım sürüyor"; aynı anda başka ürüne aynı barkod
   yazılırsa bütün işlem geri sarılır.
