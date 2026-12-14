@@ -128,6 +128,8 @@ export interface OnayMetinleri {
     pencereEksikFazla: (eksik: string, fazla: string) => string;
     pencereNet: (net: string) => string;
     pencereSifirlanacak: (tutar: string) => string;
+    /** Sıfırla seçiliyken: fazla − eksik − sıfırlanacakların değeri (işlem geçmişinin "net"iyle aynı anlam) */
+    pencereSifirlamaDahilNet: (net: string) => string;
   };
   // Hatalar
   hata: (h: SayimEylemHatasi) => string;
@@ -277,6 +279,7 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
       pencereEksikFazla: (e, f) => `Değeri: ${e} eksik, ${f} fazla`,
       pencereNet: (n) => `Net değer: ${n} (bugünkü alış maliyetiyle)`,
       pencereSifirlanacak: (t) => `Sıfırlanacakların değeri: ${t} düşer`,
+      pencereSifirlamaDahilNet: (n) => `Sıfırlama dahil net değer: ${n}`,
     },
     hata: (h) => {
       switch (h.kod) {
@@ -460,6 +463,7 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
       pencereEksikFazla: (e, f) => `Value: ${e} short, ${f} over`,
       pencereNet: (n) => `Net value: ${n} (at today's purchase cost)`,
       pencereSifirlanacak: (t) => `Value of products set to zero: ${t} removed`,
+      pencereSifirlamaDahilNet: (n) => `Net value including products set to zero: ${n}`,
     },
     hata: (h) => {
       switch (h.kod) {

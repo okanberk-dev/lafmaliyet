@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useActionTransition } from "@/components/ui/action-error";
-import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, sayimEylemHatasi, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
+import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, sayimEylemHatasi, sifirlamaDahilNet, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { degerYaz, onayMetinleri, type DegerParasi } from "@/lib/perakende/sayim-onay-metin";
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
@@ -21,8 +21,9 @@ import { genelMetin, Uyari } from "./sayim-bitir";
  * (varsayılan YOK; seçilmeden düğme kapalı, sunucu da reddeder). Pencere "Onay geri alınmaz; kasa uygulamadan önce geri
  * çekebilirsiniz" der ve özeti gösterir: stoğu değişecek ürün, sıfırlanacak ürün, eksik ve fazla adet. Kasa eğitim kipindeyse
  * uyarır. Farkın para değeri (KP-24b) yalnız yöneticide: özet `deger` taşıyorsa (veri katmanı yalnız yöneticiye koyar) ve
- * `para` verildiyse pencere eksiğin, fazlanın ve net değeri, Sıfırla seçiliyse sıfırlanacakların değerini ve maliyeti
- * girilmemiş ürün sayısını gösterir (ikisi de önceden hesaplı; seçim istemcide). Müdürün penceresi değersiz haliyle aynı
+ * `para` verildiyse pencere eksiğin, fazlanın ve net değeri (yalnız fark), Sıfırla seçiliyse sıfırlanacakların değerini ve
+ * sıfırlama dahil net değeri (işlem geçmişinin "net"iyle aynı anlam), maliyeti girilmemiş ürün sayısını gösterir (ikisi de
+ * önceden hesaplı; seçim istemcide). Müdürün penceresi değersiz haliyle aynı
  */
 
 export interface OnayOzeti {
@@ -155,7 +156,14 @@ export function SayimOnayPaneli({
               <li className="font-medium" data-net-deger={deger.net}>
                 {om.deger.pencereNet(degerYaz(deger.net, para, true))}
               </li>
-              {gidecek === "sifirla" ? <li data-sifirlanacak-deger={deger.sifirlanacak}>{om.deger.pencereSifirlanacak(degerYaz(deger.sifirlanacak, para))}</li> : null}
+              {gidecek === "sifirla" ? (
+                <>
+                  <li data-sifirlanacak-deger={deger.sifirlanacak}>{om.deger.pencereSifirlanacak(degerYaz(deger.sifirlanacak, para))}</li>
+                  <li className="font-medium" data-sifirlama-dahil-net={sifirlamaDahilNet(deger)}>
+                    {om.deger.pencereSifirlamaDahilNet(degerYaz(sifirlamaDahilNet(deger), para, true))}
+                  </li>
+                </>
+              ) : null}
               {maliyetsiz > 0 ? (
                 <li className="text-ink-soft" data-pencere-maliyetsiz={maliyetsiz}>
                   {om.deger.maliyetsiz(maliyetsiz)}

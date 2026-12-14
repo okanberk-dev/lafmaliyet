@@ -159,7 +159,8 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
         const tipteKapali = !!tipliEkran(yol) && !ekranTipteAcik(yol, tip);
         // Şubenin tipindeki sınıf (KP-56: Bugün mağaza şubesinde parasız; perakende Nairobi'de açık, kafe Mombasa'da kapalı)
         const sinif = ekranParaSinifi(k, tip);
-        // Parasız ve biçimleyiciye geçmiş ("hazir": mağazanın Ürünler ve Ürün bul ekranları, KP-23) ekran KES şubesinde açık
+        // Parasız ve biçimleyiciye geçmiş ("hazir": mağazanın Ürünler ve Ürün bul ekranları KP-23, Stok özeti KP-24a, sayım ekranı
+        // KP-24b) ekran KES şubesinde açık
         if (sinif !== "para" && !tipteKapali) {
           assert.equal(kart, null, `${sube} ${kalip}: ${sinif === "hazir" ? "hazır" : "parasız"} ekran açık`);
           assert.equal(await ekran.ekranKapaliHatasi(yol), null, `${sube} ${kalip}: eylem kapısı serbest`);

@@ -485,7 +485,10 @@ sayılmayan, kasada olmayan ve reddedilen satır girmez). Tabloda "Değer" sütu
 maliyeti girilmemiş üründe "Maliyet yok", değere girmeyen satırda "—"). Alış maliyeti girilmemiş ürün değere katılmaz ve
 sayılır: "N ürünün alış maliyeti yok, değere katılmadı". Kural ve yuvarlama Stok özeti'yle ortak
 (`src/lib/perakende/maliyet-tutari.ts`): alt birimde, satırda `Math.round`, eksikte de artı miktarla; maliyeti 0 olan ürün
-girilmiş sayılır (tutarı 0); kesirli adet satırda yuvarlanır. Maliyet ürün kartındaki **bugünkü** alış maliyetidir:
+girilmiş sayılır (tutarı 0). Kesirli adetin satırda yuvarlanması ortak kuraldandır ve Stok özeti içindir: sayım belgesine
+yalnız adetli birim girer (MAGAZA-STOK-SOZLESME.md › Birim; okutmada "adetle sayılmıyor"), fark tam sayıdır. Kasa uyguladıktan
+sonra kasanın uygulamadığı satırlar ("uygulanmadı" rozetli) adet özetinde olduğu gibi değerde de kalır: değer onaylanan farkın
+değeridir, stokta gerçekleşen değişimin değil. Maliyet ürün kartındaki **bugünkü** alış maliyetidir:
 onaylanmış ve kasanın uyguladığı eski sayımda da bugünkü maliyetle hesaplanır ("Bugünkü alış maliyetiyle"); belgeye ve
 işlem geçmişine para yazılmaz (geçmiş müdüre de açık). Tutar şubenin para birimiyle (`degerYaz` › `fiyatMetni` ›
 `paraBicimi`; KES tam şilin), metinler iki dilde. Veri katmanı (`farkListesi`) değeri yalnız `maliyetGorur` (yönetici) ise
@@ -497,8 +500,10 @@ müdürün ve personelin ekranı değişmedi. Sayım ekranı (`/panel/magaza/say
 **Onay** (`stok.onay`). Kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçilir; **varsayılan yok**, seçmeden Onayla
 kapalı (sunucu da reddeder). Sayılmayan yoksa soru çıkmaz (Değiştirme gönderilir). Pencere: "Onay geri alınmaz; kasa
 uygulamadan önce geri çekebilirsiniz", değişecek ürün, sıfırlanacak ürün, eksik ve fazla adet; kasa eğitimdeyse uyarı.
-Yöneticinin penceresinde ayrıca eksiğin ve fazlanın değeri, net değer, Sıfırla seçiliyse sıfırlanacakların değeri
-(Σ max(0, beklenen) × alış maliyeti; kayıp) ve maliyeti girilmemiş ürün sayısı (fark tarafındakiler, Sıfırla seçiliyse
+Yöneticinin penceresinde ayrıca eksiğin ve fazlanın değeri, net değer (yalnız fark: fazla − eksik; sıfırlanacakları
+içermez), Sıfırla seçiliyse sıfırlanacakların değeri (Σ max(0, beklenen) × alış maliyeti; kayıp) ve "sıfırlama dahil net
+değer" (fazla − eksik − sıfırlanacaklar; işlem geçmişinin Sıfırla'da sayılmayanları eksiye katan "net"iyle aynı anlam) ve
+maliyeti girilmemiş ürün sayısı (fark tarafındakiler, Sıfırla seçiliyse
 sıfırlanacaklardakiler de); ikisi de önceden hesaplı, seçim istemcide. Hatalar
 koduyla eşlenir ve şubenin dilinde yazılır (`sayimEylemHatasi`).
 

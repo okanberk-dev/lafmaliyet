@@ -313,6 +313,15 @@ export function farkDegeri(satirlar: readonly (OnaySatiri & { maliyet?: number |
   return { eksik, fazla, net: fazla - eksik, maliyetsiz, sifirlanacak, sifirlanacakMaliyetsiz };
 }
 
+/**
+ * Sıfırla seçiliyken onay penceresinin "sıfırlama dahil net" değeri: fazla − eksik − sıfırlanacakların değeri. "Net değer"
+ * (`FarkDegeri.net`) yalnız farktır; işlem geçmişinin "net"i ise Sıfırla'da sayılmayanların beklenenini de eksiye katar. Pencere
+ * ikisini ayrı satırda gösterir ki Sıfırla'daki gerçek kayıp net'in artısında gizlenmesin
+ */
+export function sifirlamaDahilNet(d: Pick<FarkDegeri, "net" | "sifirlanacak">): number {
+  return d.net - d.sifirlanacak;
+}
+
 /** Onay penceresinde maliyetsiz ürün: fark tarafındakiler ve (Sıfırla seçildiyse) sıfırlanacaklardakiler */
 export function penceredeMaliyetsiz(d: Pick<FarkDegeri, "maliyetsiz" | "sifirlanacakMaliyetsiz">, karar: SayilmayanlarKarari | null | undefined): number {
   return d.maliyetsiz + (karar === "sifirla" ? d.sifirlanacakMaliyetsiz : 0);

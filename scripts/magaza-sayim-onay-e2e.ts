@@ -534,6 +534,7 @@ async function main() {
       const r = await y.sayfa.evaluate(() => ({
         metin: document.querySelector("[data-onay-degeri]")?.textContent ?? "",
         sifir: document.querySelector("[data-sifirlanacak-deger]")?.textContent ?? null,
+        dahil: document.querySelector("[data-sifirlama-dahil-net]")?.textContent ?? null,
         maliyetsiz: document.querySelector("[data-pencere-maliyetsiz]")?.getAttribute("data-pencere-maliyetsiz") ?? null,
       }));
       await duzen(y.sayfa, `Onay penceresi (yönetici, ${karar}) 1280 px`, false);
@@ -543,9 +544,12 @@ async function main() {
       return r;
     };
     const pd = await pencereDegeri("degistirme");
-    denetle(pd.metin.includes(degerYaz(-eksikDeger, KES, true)) && pd.sifir === null && pd.maliyetsiz === "1", `pencere (Keep): ${JSON.stringify(pd)}`);
+    denetle(pd.metin.includes(degerYaz(-eksikDeger, KES, true)) && pd.sifir === null && pd.dahil === null && pd.maliyetsiz === "1", `pencere (Keep): ${JSON.stringify(pd)}`);
     const ps = await pencereDegeri("sifirla");
-    denetle(ps.sifir?.includes(degerYaz(sifirDeger, KES)) === true && ps.maliyetsiz === "2", `pencere (Set to zero): ${JSON.stringify(ps)}`);
+    denetle(
+      ps.sifir?.includes(degerYaz(sifirDeger, KES)) === true && ps.dahil?.includes(degerYaz(-eksikDeger - sifirDeger, KES, true)) === true && ps.maliyetsiz === "2",
+      `pencere (Set to zero; sıfırlama dahil net): ${JSON.stringify(ps)}`,
+    );
     await ekran(y.sayfa, "onay-deger-pencere-1280");
     for (const [w, h, ad] of [
       [768, 1024, "768"],

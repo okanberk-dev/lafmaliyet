@@ -1832,10 +1832,11 @@ export async function farkListesi(
       .offset((sayfa - 1) * boy),
     db.select({ n: count() }).from(sr).innerJoin(u, eq(u.id, sr.urunId)).where(where),
   ]);
-  // Satırın değeri hafif satırdan (onaya girip girmediği ve maliyet: karar ve maliyet sayfanın sorgusunda yok)
+  // Satırın değeri hafif satırdan (onaya girip girmediği ve maliyet: karar ve maliyet sayfanın sorgusunda yok). Hafif ile
+  // sayfanın satırları ayrı okunur: arada kasa satırları yeniden yazdıysa sayfadaki ürün hafifte olmayabilir; o zaman maliyet
+  // bilinmez, "Maliyet yok" demek yanlış iddia olur: satır değersiz ("—") çizilir, özet de o satırı saymamıştır
   const hafifOf = deger ? new Map(hafif.map((x) => [x.urunId, x] as const)) : null;
-  const hafifDegeri = (h: (typeof hafif)[number] | undefined, x: { sayilmadi: boolean; kasadaYok: boolean; fark: number | null; beklenen: number | null }) =>
-    h ? farkSatirDegeri(h, h.maliyet) : farkSatirDegeri({ ...x, karar: null }, null);
+  const hafifDegeri = (h: (typeof hafif)[number] | undefined): FarkSatirDegeri => (h ? farkSatirDegeri(h, h.maliyet) : { tur: "yok" });
   return {
     ...ortak,
     toplam: Number(n),
@@ -1843,7 +1844,7 @@ export async function farkListesi(
       ...x,
       nitelik: niteliklerOzeti(nitelikler),
       ikiKez: ikiKezSet.has(x.urunId),
-      ...(hafifOf ? { deger: hafifDegeri(hafifOf.get(x.urunId), x) } : {}),
+      ...(hafifOf ? { deger: hafifDegeri(hafifOf.get(x.urunId)) } : {}),
     })),
     bilinmeyenler: [],
   };

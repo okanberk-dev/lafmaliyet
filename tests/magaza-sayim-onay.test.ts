@@ -44,6 +44,7 @@ import {
   onayaGirer,
   onayDugmesiEtkin,
   penceredeMaliyetsiz,
+  sifirlamaDahilNet,
   sayfaOku,
   sayimEylemHatasi,
   sayimEylemleriOf,
@@ -229,6 +230,12 @@ test("farkın değeri: eksik, fazla ve net; sayılmayan, kasada yok ve reddedile
   assert.equal(penceredeMaliyetsiz(d, "degistirme"), 2);
   assert.equal(penceredeMaliyetsiz(d, null), 2);
   assert.equal(penceredeMaliyetsiz(d, "sifirla"), 3);
+  // Net yalnız farktır; Sıfırla'da pencere ayrıca sıfırlama dahil net'i yazar (işlem geçmişinin "net"iyle aynı anlam):
+  // +1 fazla × 1.000 ve sayılmayan 10 × 500 → net +1.000, sıfırlama dahil −4.000
+  const s = farkDegeri([dsatir(1, 1_000_00), dsatir(null, 500_00, { sayilmadi: true, beklenen: 10 })]);
+  assert.equal(s.net, 1_000_00);
+  assert.equal(sifirlamaDahilNet(s), -4_000_00);
+  assert.equal(sifirlamaDahilNet(d), d.net - d.sifirlanacak);
 });
 
 test("farkın değeri: kesirli adet ve yuvarlama satırda (Stok özeti'yle aynı kural); maliyet 0 girilmiş sayılır", () => {
@@ -292,6 +299,8 @@ test("farkın değeri: tutar şubenin para birimiyle (Türk lirası ve KES), iş
   assert.match(tr.not, /bugünkü alış maliyetiyle/i);
   assert.match(en.not, /today's purchase cost/);
   assert.equal(en.pencereNet("+5 KES"), "Net value: +5 KES (at today's purchase cost)");
+  assert.equal(tr.pencereSifirlamaDahilNet("\u22124.000 ₺"), "Sıfırlama dahil net değer: \u22124.000 ₺");
+  assert.equal(en.pencereSifirlamaDahilNet("\u22124,000 KES"), "Net value including products set to zero: \u22124,000 KES");
 });
 
 /** Fark listesinin verisi (müdürünki: değer anahtarı yok) */

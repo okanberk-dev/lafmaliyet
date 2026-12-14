@@ -5,8 +5,9 @@
  *
  * - Maliyet alt birimdedir (kuruş, sent; ALT_BIRIM). Boş (null) ya da sonlu olmayan maliyet "girilmemiş"tir: değere katılmaz,
  *   ayrıca sayılır. 0 girilmiş maliyettir: tutarı 0.
- * - Satırın tutarı `Math.round(miktar × maliyet)`: satırda yuvarlanır, toplam yuvarlanmış satırların toplamıdır. Miktar kesirli
- *   olabilir (kg gibi birimler). Çağıran miktarı artı verir (eksik de artı tutarla sayılır): yuvarlama iki yönde simetrik.
+ * - Satırın tutarı `Math.round(miktar × maliyet)`: satırda yuvarlanır, toplam yuvarlanmış satırların toplamıdır. Miktar Stok
+ *   özeti'nde kesirli olabilir (kg gibi birimler); sayım belgesine yalnız adetli birim girer, farkı tam sayıdır. Çağıran
+ *   miktarı artı verir (eksik de artı tutarla sayılır): yuvarlama iki yönde simetrik.
  *
  * Saf: veritabanına ve Next'e bağlı değil; istemci de içe aktarır.
  */
