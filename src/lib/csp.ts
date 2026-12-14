@@ -45,10 +45,12 @@ export const ELEVENLABS_CONNECT = ["https://api.elevenlabs.io", "wss://api.eleve
  * Kamerayla barkod okutmanın (KP-47b; docs/BARKOD.md › Kamerayla okutma) WebAssembly izni: tarayıcının kendi barkod
  * algılayıcısı yoksa (iPhone Safari, masaüstü Linux ve Windows Chrome) okuyucu WebAssembly'dir (panelin kendi kökeninden,
  * public/barkod/) ve derlenmesi `script-src`'de `'wasm-unsafe-eval'` ister. İzin YALNIZ kamerayı açabilen mağaza
- * sayfalarında (sayım, mal kabul ve stok çıkışı belgesi, Ürün bul): öbür bütün sayfaların (kafeler, "Tümü", giriş)
- * başlığı bayt bayt aynı kalır. `'unsafe-eval'`, başka köken, `blob:` eklenmez. Liste kamerayı yükleyebilen sayfalarla
- * aynıdır (tests/barkod-kapsam.test.ts sayfaların içe aktarmalarından çıkarıp karşılaştırır). `source` next.config'in
- * yol kalıbı, `desen` aynı yolun tarayıcıdaki denetimi (wasmYoluMu)
+ * sayfalarının yollarında (sayım, mal kabul ve stok çıkışı belgesi, Ürün bul): öbür bütün yolların başlığı bayt bayt
+ * aynı kalır. `'unsafe-eval'`, başka köken, `blob:` eklenmez. İzin yola bağlıdır, şubeye değil (derlemede kurulur): bu
+ * yollar kafe ya da "Tümü" seçiliyken de izinli başlığı alır, orada yalnız kapıyı gösterir. Belgeye de bağlıdır: mağaza
+ * sayfasında açılan belgede yumuşak geçişle gidilen öbür ekranlarda da sürer (docs/BARKOD.md › Kameranın güvenlik
+ * başlığı). Liste kamerayı yükleyebilen sayfalarla aynıdır (tests/barkod-kapsam.test.ts sayfaların içe aktarmalarından
+ * çıkarıp karşılaştırır). `source` next.config'in yol kalıbı, `desen` aynı yolun tarayıcıdaki denetimi (wasmYoluMu)
  */
 export const WASM_YOLLARI: readonly { source: string; desen: RegExp }[] = [
   { source: "/panel/magaza/sayim/:id(\\d+)", desen: /^\/panel\/magaza\/sayim\/\d+\/?$/ },

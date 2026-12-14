@@ -179,7 +179,8 @@ test("kamera penceresi ve çoklu doldurucu yalnız düğmeye basılınca yüklen
   for (const f of dosyalar(src)) {
     const ad = kok(f);
     const metin = readFileSync(f, "utf8");
-    for (const m of metin.matchAll(/^\s*(?:import|export)\s[^;]*?from\s*["']([^"']+)["']/gm)) {
+    // `import type` derlemede silinir (okutma kutusu pencerenin prop tipini alır): yüke girmez
+    for (const m of metin.matchAll(/^\s*(?:import|export)\s(?!type\s)[^;]*?from\s*["']([^"']+)["']/gm)) {
       if (m[1] === "barcode-detector" || m[1].startsWith("barcode-detector/")) bulgu.push(`${ad}: durağan ${m[1]}`);
       if (/kamera-okutma$/.test(m[1])) bulgu.push(`${ad}: durağan ${m[1]}`);
     }

@@ -35,6 +35,10 @@ export interface BarkodMetinleri {
   kameraDuraklatildi: string;
   /** Belgenin güvenlik başlığı okuyucuya izin vermiyor: sayfa yeniden yükleniyor */
   kameraYenileniyor: string;
+  /** Sayfa kamera için yenilendi: ses ve kamera bir dokunuşla açılır */
+  kameraDokunun: string;
+  /** Yenilenen sayfada kamerayı (ve sesi) başlatan düğme */
+  kameraBaslat: string;
   kameraYeniden: string;
   kameraFenerAc: string;
   kameraFenerKapat: string;
@@ -71,11 +75,13 @@ export const BARKOD_METINLERI: Readonly<Record<SubeDili, BarkodMetinleri>> = {
     kameraOkundu: "Okundu",
     kameraDuraklatildi: "Kamera duraklatıldı",
     kameraYenileniyor: "Sayfa yenileniyor, kamera birazdan açılır…",
+    kameraDokunun: "Sayfa yenilendi. Kamerayı ve okutma sesini açmak için dokunun",
+    kameraBaslat: "Kamerayı başlat",
     kameraYeniden: "Yeniden dene",
     kameraFenerAc: "Feneri aç",
     kameraFenerKapat: "Feneri kapat",
     kameraGoruntu: "Kameranın görüntüsü",
-    kameraHataIzin: "Kameraya izin verilmedi. Adres çubuğundaki kilitten kameraya izin verin ya da okuyucuyla okutun",
+    kameraHataIzin: "Kameraya izin verilmedi. Tarayıcının site ayarlarından kameraya izin verin ya da okuyucuyla okutun",
     kameraHataYok: "Bu cihazda kamera bulunamadı. Okuyucuyla okutun ya da kodu yazın",
     kameraHataGuvensiz: "Kamera yalnız güvenli (https) adreste açılır",
     kameraHataMesgul: "Kamera başka bir uygulamada açık. O uygulamayı kapatıp yeniden deneyin",
@@ -97,11 +103,13 @@ export const BARKOD_METINLERI: Readonly<Record<SubeDili, BarkodMetinleri>> = {
     kameraOkundu: "Scanned",
     kameraDuraklatildi: "Camera paused",
     kameraYenileniyor: "Reloading the page, the camera opens in a moment…",
+    kameraDokunun: "The page was reloaded. Tap to start the camera and the scan sound",
+    kameraBaslat: "Start camera",
     kameraYeniden: "Try again",
     kameraFenerAc: "Turn on the torch",
     kameraFenerKapat: "Turn off the torch",
     kameraGoruntu: "Camera view",
-    kameraHataIzin: "Camera access was not allowed. Allow the camera from the lock in the address bar, or use the scanner",
+    kameraHataIzin: "Camera access was not allowed. Allow the camera in the browser's site settings, or use the scanner",
     kameraHataYok: "No camera was found on this device. Use the scanner or type the code",
     kameraHataGuvensiz: "The camera only opens on a secure (https) address",
     kameraHataMesgul: "The camera is open in another app. Close that app and try again",

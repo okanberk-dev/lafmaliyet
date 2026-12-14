@@ -1,13 +1,12 @@
 "use client";
 
-import { Check, Flashlight, FlashlightOff, LoaderCircle, RotateCcw, TriangleAlert, X } from "lucide-react";
+import { Camera, Check, Flashlight, FlashlightOff, LoaderCircle, RotateCcw, TriangleAlert, X } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import {
   algilayiciSec,
   KAMERA_ACILIS_MS,
   KAMERA_BICIMLERI,
-  KAMERA_YENILE_ANAHTARI,
   kameraHami,
   kameraHatasi,
   kameraOnKosulu,
@@ -18,9 +17,10 @@ import {
   yerelBicimleri,
   type KameraAlgilayici,
   type KameraHatasi,
+  type KameraSonucu,
 } from "@/lib/barkod/kamera";
+import { KAMERA_YENILE_ANAHTARI } from "@/lib/barkod/kamera-anahtar";
 import { barkodMetinleri, kameraHataMetni, okunamadiMetni } from "@/lib/barkod/metin";
-import type { IslemSonucu } from "@/lib/barkod/okutma";
 import { wasmYoluMu } from "@/lib/csp";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -32,14 +32,16 @@ import { sesiHazirla } from "./geri-bildirim";
  * açar; bu modül yalnız o an yüklenir (React.lazy), çoklu doldurucu ve WebAssembly'si de yalnız gerekirse (dinamik
  * import). Arka kamera (`facingMode: environment`) açılır, görüntüde EAN-13, EAN-8, UPC-A, UPC-E ve Code 128 aranır.
  * Bulunan kod okutma kutusunun işleyicisine verilir (`onKod`): klavye gibi okuyucunun ve elle girişin okutmasıyla aynı
- * sağlama, susturma, ses, titreşim ve ekran geri çağrısı. Kod görüş alanında kaldıkça bir kez sayılır (kamera.ts ›
- * KameraSusturma). Pencere okutmadan sonra açık kalır (sayımda art arda okutma); Kapat ve Esc kapatır.
+ * sağlama, susturma, ses, titreşim ve ekran geri çağrısı. Ekranın reti (sayımda metreyle satılan ürün, okutmaya kapanmış
+ * belge) pencerede uyarı olarak görünür. Kod görüş alanında kaldıkça bir kez sayılır (kamera.ts › KameraSusturma).
+ * Pencere okutmadan sonra açık kalır (sayımda art arda okutma); Kapat, Esc ve Android'in geri hareketi kapatır.
  *
  * Algılayıcı: tarayıcının kendi BarcodeDetector'ı (Android Chrome, macOS) varsa o; yoksa `barcode-detector` paketi
  * (zxing-wasm). WebAssembly panelin kendi kökeninden (public/barkod/, sürümlü ad; CDN yok) iner ve yalnız mağazanın kamera
  * sayfalarının güvenlik başlığı derlemesine izin verir (src/lib/csp.ts › WASM_YOLLARI). Sayfaya panelin başka bir
- * yerinden geçildiyse belgenin başlığı ilk yüklenen sayfanınkidir: sayfa yeniden yüklenir, kamera kendiliğinden açılır
- * (okutma-kutusu.tsx, KAMERA_YENILE_ANAHTARI).
+ * yerinden geçildiyse belgenin başlığı ilk yüklenen sayfanınkidir: sayfa yeniden yüklenir, pencere kendiliğinden açılır
+ * (okutma-kutusu.tsx, KAMERA_YENILE_ANAHTARI). Yeniden yüklenen sayfada ses kilitlidir (tarayıcı sesi ancak dokunuşla
+ * açar; iPhone'da titreşim de yok): pencere "Kamerayı başlat" dokunuşunu bekler, dokunuş sesi ve kamerayı birlikte açar.
  *
  * Pil ve ısı: aynı anda tek algılama, saniyede en çok ~10 kare (yavaş cihazda daha seyrek); doldurucuya kare küçültülerek
  * (uzun kenar 960 px) tek bir tuvalden verilir. Kamera akışı kapanınca, sekme gizlenince (dönünce yeniden açılır) ve
@@ -87,14 +89,17 @@ function ilkBelgeYolu(): string {
   return "";
 }
 
-type Durum = "hazirlaniyor" | "aciliyor" | "canli" | "duraklatildi" | "yenileniyor" | "hata";
+type Durum = "dokunus" | "hazirlaniyor" | "aciliyor" | "canli" | "duraklatildi" | "yenileniyor" | "hata";
 type Son = { tur: "okundu" | "okunamadi"; metin: string; kod: string } | null;
 
 export interface KameraOkutmaProps {
   /** Metinlerin dili (şubenin dili) */
   dil: SubeDili;
-  /** Bulunan kodun ham metni (AIM simge kimlikli; kamera.ts › kameraHami): okutma kutusunun işleyicisi sonucu döndürür */
-  onKod: (ham: string) => IslemSonucu;
+  /**
+   * Bulunan kodun ham metni (AIM simge kimlikli; kamera.ts › kameraHami): okutma kutusunun işleyicisi sonucu döndürür
+   * (ekran reddettiyse `reddedildi` ve cümlesi)
+   */
+  onKod: (ham: string) => KameraSonucu;
   onKapat: () => void;
   /** Pencere sayfa yeniden yüklendikten sonra açıldı: bir daha yeniden yüklenmez */
   yenilendi: boolean;
@@ -112,7 +117,9 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi }: KameraO
     geriCagir.current = { onKod, onKapat };
   });
 
-  const [durum, setDurum] = useState<Durum>("hazirlaniyor");
+  /** Sayfa kamera için yeniden yüklendi: ses kilitli, kamera bir dokunuşla başlar (dokunuş sesi de açar) */
+  const [dokunusBekleniyor, setDokunusBekleniyor] = useState(yenilendi);
+  const [durum, setDurum] = useState<Durum>(yenilendi ? "dokunus" : "hazirlaniyor");
   const [hata, setHata] = useState<KameraHatasi | null>(null);
   const [algilayici, setAlgilayici] = useState<KameraAlgilayici | null>(null);
   const [son, setSon] = useState<Son>(null);
@@ -151,6 +158,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi }: KameraO
   }, []);
 
   useEffect(() => {
+    if (dokunusBekleniyor) return;
     let canli = true;
     let zamanlayici: ReturnType<typeof setTimeout> | null = null;
     let tespit: Algilayici | null = null;
@@ -208,6 +216,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi }: KameraO
       for (const ham of susturma.gor(hamlar, simdi)) {
         const r = geriCagir.current.onKod(ham);
         if (r.tur === "okundu") setSon({ tur: "okundu", metin: m.kameraOkundu, kod: r.okutma.kod });
+        else if (r.tur === "reddedildi") setSon({ tur: "okunamadi", metin: r.metin, kod: r.kod });
         else if (r.tur === "okunamadi") setSon({ tur: "okunamadi", metin: okunamadiMetni(r.hata.neden, dil), kod: r.hata.kod });
       }
       kur(sonrakiBekleme(simdi - bas));
@@ -228,10 +237,11 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi }: KameraO
         return hataVer(kameraHatasi(e instanceof Error ? e.name : null));
       }
       aciliyor = false;
-      // Kapandı ya da sekme gizlendi: akış hemen bırakılır (gizlendiyse dönünce yeniden açılır)
-      if (!canli || document.hidden || akis.current) {
+      // Kapandı, izin istemi açıkken hata çıktı (ör. okuyucu yüklenemedi) ya da sekme gizlendi: akış hemen bırakılır
+      // (gizlendiyse dönünce yeniden açılır; hatada hata ve "Yeniden dene" ekranda kalır, kamera ışığı söner)
+      if (!canli || hataVar || document.hidden || akis.current) {
         for (const t of s.getTracks()) t.stop();
-        if (canli && document.hidden) {
+        if (canli && !hataVar && document.hidden) {
           duraklatildi = true;
           setDurum("duraklatildi");
         }
@@ -249,7 +259,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi }: KameraO
       v.play().catch(() => {});
       const basladi = performance.now();
       const hazir = () => {
-        if (!canli || akis.current !== s) return;
+        if (!canli || hataVar || akis.current !== s) return;
         if (v.videoWidth && v.readyState >= 2) {
           setDurum("canli");
           kur(0);
@@ -322,9 +332,9 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi }: KameraO
       tuval.width = 0;
       tuval.height = 0;
     };
-    // Açılışta ve "Yeniden dene"de; geri çağrılar ref'le
+    // Açılışta (yeniden yüklenen sayfada dokunuştan sonra) ve "Yeniden dene"de; geri çağrılar ref'le
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deneme]);
+  }, [deneme, dokunusBekleniyor]);
 
   async function fenerDegistir() {
     const iz = akis.current?.getVideoTracks()[0];
@@ -340,7 +350,9 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi }: KameraO
   }
 
   const durumMetni =
-    durum === "hata" && hata
+    durum === "dokunus"
+      ? m.kameraDokunun
+      : durum === "hata" && hata
       ? kameraHataMetni(hata, dil)
       : durum === "yenileniyor"
         ? m.kameraYenileniyor
@@ -416,6 +428,24 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi }: KameraO
                   {m.kameraYeniden}
                 </button>
               ) : null}
+            </div>
+          ) : durum === "dokunus" ? (
+            <div className="flex max-w-sm flex-col items-center gap-4 text-center">
+              <p className="text-[15px] leading-6">{durumMetni}</p>
+              <button
+                type="button"
+                data-kamera-baslat=""
+                onClick={() => {
+                  // Tıklama kullanıcı hareketi: ses burada açılır (pencerenin onPointerDown'u da açar; klavyeyle Enter için)
+                  sesiHazirla();
+                  setDurum("hazirlaniyor");
+                  setDokunusBekleniyor(false);
+                }}
+                className="flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-[#c0f21e] px-6 text-[15px] font-semibold text-black hover:bg-[#c0f21e]/90 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+              >
+                <Camera size={18} aria-hidden="true" />
+                {m.kameraBaslat}
+              </button>
             </div>
           ) : durum !== "canli" ? (
             <p className="flex items-center gap-2 text-sm text-white/80">

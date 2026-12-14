@@ -9,14 +9,19 @@
  *    okuyucunun kodu ve WebAssembly yok. "Kamerayla okut" → arka kamera istenir, WebAssembly panelin kökeninden iner
  *    (application/wasm), politika engellemez (ihlal yok); kod okunur, okutma sayıma düşer (satır ve veritabanı), titreşim;
  *    kod karede kaldıkça bir kez; çekilip yeniden gösterilince yeniden sayılır; başka kod da sayılır. Pencere açık kalır.
+ *    Sayımın reddettiği ürün (metreyle satılan) pencerede uyarı olarak görünür, hata titreşimi, satır düşmez.
  * 2. Esc ve Kapat pencereyi kapatır, kamera akışı durur (izler "ended"); sekme gizlenince durur, dönünce yeniden açılır;
  *    sayfadan çıkınca (yumuşak geçiş, bileşen kalkar) durur.
  * 3. Sayfaya panelin başka bir yerinden (WebAssembly izni olmayan belge) yumuşak geçişle gelinir: kamera düğmesi sayfayı
- *    bir kez yeniler, pencere kendiliğinden açılır, okutma sayılır; izinsiz belgede WebAssembly istenmez, ihlal yok.
+ *    bir kez yeniler, pencere kendiliğinden açılır ve "Kamerayı başlat" dokunuşunu bekler (ses dokunuşla açılır), dokunuşla
+ *    kamera açılır, okutma sayılır; izinsiz belgede WebAssembly istenmez, ihlal yok.
+ * 3b. Ağ kesik: kamera penceresinin parçası inmezse sayım ekranı yerinde kalır, pencerede "yüklenemedi"; WebAssembly
+ *    inmezse izin istemi açıkken gelen kamera akışı bırakılır, pencere hatada ve "Yeniden dene"de kalır.
  * 4. Ürün bul (768 px dokunmatik): okutulan kodun ürün kartı ekranda.
  * 5. Masaüstü (1280 px): düğme yazılı, okutma çalışır.
  * 6. Kafe (Tuzla, 320 px): Genel bakış ve mağaza ekranı adresinde kamera düğmesi yok, WebAssembly ve okuyucu kodu
- *    istenmez; başlıkta WebAssembly izni yok.
+ *    istenmez. Genel bakışın başlığında WebAssembly izni yok; Ürün bul'unkinde var (izin yola bağlı, şubeye değil), ama
+ *    o adres kafede yalnız kapıyı gösterir, kod yüklenmez.
  * Her ekranda: yatay taşma yok, kamera düğmesi ve penceredeki düğmeler en az 44 px.
  *
  *   createdb lm_kamera_e2e
@@ -75,6 +80,7 @@ interface Sayfa {
   waitForURL(re: RegExp, o?: Record<string, unknown>): Promise<void>;
   waitForSelector(s: string, o?: Record<string, unknown>): Promise<unknown>;
   waitForEvent(olay: "load", o?: Record<string, unknown>): Promise<unknown>;
+  route(desen: string | RegExp, f: (r: { abort(): Promise<void>; continue(): Promise<void> }) => unknown): Promise<void>;
   click(s: string): Promise<void>;
   keyboard: { press(k: string): Promise<void> };
   screenshot(o: Record<string, unknown>): Promise<unknown>;
@@ -103,6 +109,8 @@ interface KameraDurumu {
   titresim: (number | number[])[];
   ihlaller: string[];
   gizli: boolean;
+  /** getUserMedia'nın yanıtı bu kadar bekletilir (izin istemi açık; ms) */
+  gecikme: number;
 }
 declare global {
   interface Window {
@@ -156,7 +164,7 @@ function sahteKamera(): void {
     for (let i = 7; i <= 12; i++) s += R[Number(kod[i])];
     return `${s}101`;
   };
-  const k: KameraDurumu = { kod: null, akislar: [], istekler: [], titresim: [], ihlaller: [], gizli: false };
+  const k: KameraDurumu = { kod: null, akislar: [], istekler: [], titresim: [], ihlaller: [], gizli: false, gecikme: 0 };
   window.__kamera = k;
   const tuval = document.createElement("canvas");
   tuval.width = 640;
@@ -184,6 +192,7 @@ function sahteKamera(): void {
     value: {
       getUserMedia: async (istek: MediaStreamConstraints) => {
         k.istekler.push(JSON.parse(JSON.stringify(istek)));
+        if (k.gecikme) await new Promise((r) => setTimeout(r, k.gecikme));
         const akis = tuval.captureStream(20);
         k.akislar.push(akis);
         return akis;
@@ -233,6 +242,8 @@ interface Kisi {
 }
 
 const URUNLER = [ean13("629100000001"), ean13("629100000002"), ean13("629100000003")];
+/** Metreyle satılan ürün: sayım reddeder (adetle sayılmaz) */
+const KESIRLI = ean13("629100000004");
 
 async function hazirla(sql: postgres.Sql): Promise<{ personel: Kisi; tuzla: Kisi }> {
   const belgeler = sql`SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE}`;
@@ -257,6 +268,7 @@ async function hazirla(sql: postgres.Sql): Promise<{ personel: Kisi; tuzla: Kisi
   const personel = await kisi("Akinyi", EPOSTALAR[0], "staff", SUBE);
   const tuzla = await kisi("Ayşe", EPOSTALAR[1], "staff", "tuzla");
   const satirlar = URUNLER.map((barkod, i) => ({ branch_id: SUBE, ad: ["Bath towel Grey", "Cushion cover Beige", "Table runner Blue"][i], barkod, kategori_yolu: "Living > Textiles", satis_birimi: "adet", fiyat: 1_500_00 + i }));
+  satirlar.push({ branch_id: SUBE, ad: "Curtain fabric", barkod: KESIRLI, kategori_yolu: "Living > Textiles", satis_birimi: "metre", fiyat: 900_00 });
   await sql`INSERT INTO perakende_urunler ${sql(satirlar)}`;
   return { personel, tuzla };
 }
@@ -311,12 +323,24 @@ async function goster(sayfa: Sayfa, kod: string | null): Promise<void> {
   if (kod) await sayfa.waitForFunction((k) => document.querySelector("[data-kamera-kod]")?.getAttribute("data-kamera-kod") === k, kod, { timeout: 15_000 });
 }
 
+/** Adres bu bilgisayardaki bir Postgres mi: ana makine adı ayrıştırılıp tam eşitlikle (kullanıcı adında ya da alt alan
+ * adında geçen "localhost" yetmez; ör. postgres://localhost@uzak.ornek.com/x, postgres://127.0.0.1.ornek.com/x) */
+function yerelVeritabani(adres: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(adres);
+  } catch {
+    return false;
+  }
+  return /^postgres(ql)?:$/.test(u.protocol) && ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
+}
+
 async function main() {
   if (!DB_URL) {
     console.error("E2E_DATABASE_URL tanımlı değil (bu bilgisayardaki, göçleri uygulanmış bir veritabanı).");
     process.exit(2);
   }
-  if (!/@(localhost|127\.0\.0\.1)[:/]/.test(DB_URL) && !/^postgres(ql)?:\/\/(localhost|127\.0\.0\.1)/.test(DB_URL)) {
+  if (!yerelVeritabani(DB_URL)) {
     console.error("E2E_DATABASE_URL bu bilgisayardaki bir Postgres olmalı: deneme şube, kişi ve ürün yazar.");
     process.exit(2);
   }
@@ -434,6 +458,17 @@ async function main() {
     await p.sayfa.waitForFunction((k) => document.querySelectorAll(`[data-okutma-satiri="${k}"]`).length === 1, URUNLER[1], { timeout: 10_000 }).catch(() => {});
     denetle((await satirSayisi(p.sayfa, URUNLER[1])) === 1, "başka kod da sayıldı; pencere açık kaldı");
     denetle((await pencereDurumu(p.sayfa)) === "canli", "pencere okutmadan sonra açık");
+    // Sayımın reddettiği ürün (metreyle satılır): ret pencerede görünür (ekranın uyarısı pencerenin arkasında kalırdı)
+    const titresimOnce = (await p.sayfa.evaluate(() => window.__kamera!.titresim)).length;
+    await goster(p.sayfa, KESIRLI);
+    const ret = await p.sayfa.evaluate(() => {
+      const e = document.querySelector("[data-kamera-son]");
+      return { tur: e?.getAttribute("data-kamera-son"), metin: e?.textContent ?? "" };
+    });
+    denetle(ret.tur === "okunamadi" && /Curtain fabric isn't counted in units/.test(ret.metin), `sayımın reti pencerede uyarı olarak (${ret.tur}: ${ret.metin})`);
+    const yeniTitresim = (await p.sayfa.evaluate(() => window.__kamera!.titresim)).slice(titresimOnce);
+    denetle(yeniTitresim.length === 1 && JSON.stringify(yeniTitresim[0]) === JSON.stringify([120, 80, 120]), `retle hata titreşimi, başarı değil (${JSON.stringify(yeniTitresim)})`);
+    denetle((await satirSayisi(p.sayfa, KESIRLI)) === 0, "reddedilen ürün sayıma düşmedi");
     await bekle(async () => Number((await sql<{ n: string }[]>`SELECT count(*) AS n FROM magaza_stok_okutmalari WHERE belge_id = ${sayim}`)[0].n) >= 3, 30_000, "okutmalar yazılmadı").catch(() => {});
     const yazilan = await sql<{ barkod: string; n: string }[]>`SELECT barkod, count(*) AS n FROM magaza_stok_okutmalari WHERE belge_id = ${sayim} GROUP BY barkod ORDER BY barkod`;
     denetle(JSON.stringify(yazilan.map((x) => [x.barkod, Number(x.n)])) === JSON.stringify([[URUNLER[0], 2], [URUNLER[1], 1]]), `veritabanında okutmalar (${yazilan.map((x) => `${x.barkod}×${x.n}`).join(", ")})`);
@@ -474,6 +509,8 @@ async function main() {
     await bekle(async () => !(await p.sayfa.evaluate(() => !!document.querySelector("dialog:modal"))), 5_000, "modal pencere kaldı").catch(() => {});
     denetle(await akislarDurdu(p.sayfa), "sayfadan çıkınca (sayfa gizlendi ya da kalktı) kamera akışı durdu");
     denetle(!(await p.sayfa.evaluate(() => !!document.querySelector("dialog:modal"))), "yeni sayfada açık kamera penceresi kalmadı (sayfa tıklanabilir)");
+    // Sayımlar listesi akışla gelir: bağlantı çizilmeden tıklanmasın
+    await p.sayfa.waitForSelector(`main a[href="${SAYIM_YOLU}/${sayim}"]`, { timeout: 15_000 });
     await p.sayfa.evaluate((yol) => (document.querySelector(`main a[href="${yol}"]`) as HTMLAnchorElement | null)?.click(), `${SAYIM_YOLU}/${sayim}`);
     await p.sayfa.waitForURL(/\/panel\/magaza\/sayim\/\d+$/, { timeout: 15_000 });
     await p.sayfa.waitForSelector("[data-kamera-dugmesi]", { timeout: 15_000 });
@@ -495,14 +532,53 @@ async function main() {
     await y.sayfa.click("[data-kamera-dugmesi]");
     const yenilendi = await yeniden;
     denetle(yenilendi || yerel, `belge yeniden yüklendi${yerel ? " (yerel algılayıcı: gerekmez)" : ""}`);
+    if (yenilendi) {
+      // Yeniden yüklenen sayfada ses kilitli: pencere kendiliğinden açılır, kamera dokunuşla başlar (dokunuş sesi açar)
+      await y.sayfa.waitForSelector("[data-kamera-penceresi][data-durum='dokunus']", { timeout: 30_000 }).catch(() => {});
+      denetle((await pencereDurumu(y.sayfa)) === "dokunus" && (await y.sayfa.evaluate(() => window.__kamera!.istekler.length)) === 0, "pencere kendiliğinden açıldı, kamera dokunuşu bekliyor");
+      await duzen(y.sayfa, "Kamerayı başlat 320 px");
+      await y.sayfa.click("[data-kamera-baslat]");
+    }
     await y.sayfa.waitForSelector("[data-kamera-penceresi][data-durum='canli']", { timeout: 30_000 }).catch(() => {});
-    denetle((await pencereDurumu(y.sayfa)) === "canli", "pencere kendiliğinden açıldı");
+    denetle((await pencereDurumu(y.sayfa)) === "canli", "kamera açıldı");
     const once = await satirSayisi(y.sayfa, URUNLER[1]);
     await goster(y.sayfa, URUNLER[1]);
     await y.sayfa.waitForFunction(([k, n]) => document.querySelectorAll(`[data-okutma-satiri="${k}"]`).length > Number(n), [URUNLER[1], once], { timeout: 10_000 }).catch(() => {});
     denetle((await satirSayisi(y.sayfa, URUNLER[1])) > once, "yenilenen sayfada okutma sayıldı");
     denetle((await y.sayfa.evaluate(() => window.__kamera!.ihlaller)).length === 0, "içerik güvenliği ihlali yok (izinsiz belgede WebAssembly istenmedi)");
     denetle(y.istekler.wasm.every((w) => w.status === 200 || w.status === 304), "WebAssembly isteği yalnız yenilenen belgeden");
+
+    // 3b. Ağ kesik: pencerenin parçası ve WebAssembly inmezse
+    console.log("3b. Ağ kesik: pencerenin parçası ya da WebAssembly inmezse sayfa yaşar, kamera bırakılır");
+    const n = await oturumlu(personel, DOKUNMATIK(320, 640));
+    await n.sayfa.goto(`${BASE}${SAYIM_YOLU}/${sayim}`, { waitUntil: "networkidle" });
+    await n.sayfa.waitForSelector("[data-sayim-ekrani][data-sozluk='hazir']", { timeout: 30_000 });
+    await n.sayfa.route(/\/_next\/static\/chunks\//, (r) => r.abort());
+    await n.sayfa.click("[data-kamera-dugmesi]");
+    await n.sayfa.waitForSelector("[data-kamera-penceresi][data-hata='yuklenemedi']", { timeout: 15_000 }).catch(() => {});
+    denetle(await n.sayfa.evaluate(() => !!document.querySelector("[data-kamera-penceresi][data-hata='yuklenemedi']") && !!document.querySelector("[data-sayim-ekrani]")), "pencerenin parçası inmedi: sayım ekranı yerinde, pencerede 'yüklenemedi'");
+    await duzen(n.sayfa, "Yüklenemedi 320 px");
+    await n.sayfa.keyboard.press("Escape");
+    await n.sayfa.waitForFunction(() => !document.querySelector("[data-kamera-penceresi]"), undefined, { timeout: 5_000 }).catch(() => {});
+    denetle((await pencereDurumu(n.sayfa)) === null && (await n.sayfa.evaluate(() => !!document.querySelector("[data-sayim-ekrani]"))), "uyarı kapandı, sayım ekranı kullanılabilir");
+    if (!yerel) {
+      // Parça iner ama WebAssembly inmez; izin istemi 2,5 sn açık (getUserMedia geç döner)
+      const w = await oturumlu(personel, DOKUNMATIK(320, 640));
+      await w.sayfa.goto(`${BASE}${SAYIM_YOLU}/${sayim}`, { waitUntil: "networkidle" });
+      await w.sayfa.waitForSelector("[data-sayim-ekrani][data-sozluk='hazir']", { timeout: 30_000 });
+      await w.sayfa.route(/\.wasm(\?|$)/, (r) => r.abort());
+      await w.sayfa.evaluate(() => void (window.__kamera!.gecikme = 2_500));
+      await w.sayfa.click("[data-kamera-dugmesi]");
+      await w.sayfa.waitForSelector("[data-kamera-penceresi][data-hata='yuklenemedi']", { timeout: 15_000 }).catch(() => {});
+      await bekle(async () => (await w.sayfa.evaluate(() => window.__kamera!.akislar.length)) > 0, 10_000, "kamera akışı gelmedi").catch(() => {});
+      await uyu(1_000);
+      const d = await w.sayfa.evaluate(() => {
+        const e = document.querySelector("[data-kamera-penceresi]");
+        return { durum: e?.getAttribute("data-durum"), hata: e?.getAttribute("data-hata"), yeniden: !!e?.querySelector("[role=alert] button") };
+      });
+      denetle(d.durum === "hata" && d.hata === "yuklenemedi" && d.yeniden, `WebAssembly inmedi: pencere hatada ve "Yeniden dene"de kaldı (${JSON.stringify(d)})`);
+      denetle((await w.sayfa.evaluate(() => window.__kamera!.akislar.length)) === 1 && (await akislarDurdu(w.sayfa)), "izin istemi açıkken gelen kamera akışı bırakıldı (ışık söner)");
+    }
 
     // 4. Ürün bul, 768 px dokunmatik
     console.log("4. Ürün bul (768 px): okutulan ürünün kartı");
@@ -545,6 +621,12 @@ async function main() {
       const r = await t.sayfa.goto(`${BASE}${yol}`, { waitUntil: "networkidle" });
       const h = r?.headers()["content-security-policy"] ?? "";
       if (yol === "/panel") denetle(h.length > 0 && !/wasm/.test(h), "Tuzla'nın Genel bakış başlığında WebAssembly izni yok");
+      else {
+        // İzin yola bağlı (derlemede kurulur, şubeye bakmaz): kafede de bu adresin başlığında var; sayfa yalnız kapıyı gösterir
+        denetle(/script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';/.test(h), "Tuzla'nın Ürün bul adresinin başlığında WebAssembly izni var (yola bağlı; beklenen)");
+        const kapi = await t.sayfa.evaluate(() => document.querySelector("main")?.textContent ?? "");
+        denetle(kapi.includes("Bu şube kafe"), "Tuzla'da Ürün bul yalnız kapıyı gösterir (kod yüklenmez; aşağıda)");
+      }
       denetle((await t.sayfa.evaluate(() => document.querySelectorAll("[data-kamera-dugmesi], [data-barkod-kutusu]").length)) === 0, `Tuzla ${yol}: kamera düğmesi ve okutma kutusu yok`);
     }
     denetle(t.istekler.wasm.length === 0, "Tuzla: WebAssembly istenmedi");

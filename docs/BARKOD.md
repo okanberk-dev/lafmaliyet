@@ -12,8 +12,10 @@ Okuyucu yalnız iş türü perakende olan ve Barkodla satış, Sayım ya da Mal 
 etkindir. Kafe şubelerinde (Tuzla, Marina), "Tümü" görünümünde, online kanalda ve pasif şubede etkin değildir: kafenin
 hiçbir ekranı okuyucuyu yüklemez, tuşlar bugünkü gibi davranır. Bunu bir test denetler: okuyucuyu yalnız izin verilen
 mağaza ekranları yükleyebilir. İçerik güvenliği politikası (güvenlik başlıkları) okuyucu katmanıyla (KP-47a)
-değişmedi; kamerayla okutma (KP-47b) yalnız kamerayı açabilen mağaza sayfalarının başlığına WebAssembly izni ekler
-(aşağıda Kamerayla okutma › Güvenlik başlığı). Kafelerin ve "Tümü"nün hiçbir sayfasının başlığı değişmedi.
+değişmedi; kamerayla okutma (KP-47b) yalnız kamerayı açabilen dört mağaza adresinin başlığına WebAssembly izni ekler
+(aşağıda Kamerayla okutma › Kameranın güvenlik başlığı). İzin şubeye değil adrese bağlıdır: bu dört adres kafe ya da "Tümü"
+seçiliyken de izinli başlığı alır, ama orada yalnız kapıyı gösterir (okuyucu ve kamera kodu yüklenmez). Kafelerin ve
+"Tümü"nün öbür bütün adreslerinin başlığı değişmedi.
 
 ## Okutma nasıl tanınır
 
@@ -182,37 +184,62 @@ barkod telefonun kamerasıyla okutulur (plan KP-47b). Okuyucu ve elle giriş bug
   EAN-8, UPC-A, UPC-E ve Code 128 okunur. Bulunan kod okuyucunun okutmasıyla **aynı yoldan** ekrana verilir: aynı sağlama
   denetimi (bozuk EAN "Barkod okunamadı"), aynı susturma süresi, aynı bip ve titreşim; sayımda satır düşer, Ürün bul'da
   ürünün kartı açılır. Kamera simgeyi de söyler: Code 128 ile basılmış 13 haneli bir mağaza etiketi EAN sanılıp
-  reddedilmez.
+  reddedilmez. Ekranın reddettiği okutma (sayımda metreyle ya da kiloyla satılan ürün, okutmaya kapanmış belge) pencerede
+  uyarı olarak görünür ve okunamadının sesiyle titreşimi çalar: ekranın kendi uyarısı pencerenin arkasında kalırdı. Belge
+  pencere açıkken kapanırsa (başka telefonda Bitir ya da Tamamla) pencere de kapanır.
 - **Pencere açık kalır:** sayımda ürünler art arda okutulur; son okunan kod pencerenin altında yazılır ("Okundu: …").
-  Kapat düğmesi ve Esc kapatır; kapanınca odak okutma kutusuna döner.
+  Kapat düğmesi, Esc ve Android'in geri hareketi kapatır; kapanınca odak okutma kutusuna döner.
 - **Aynı kod:** kamera aynı etiketi her karede görür. Etiket görüş alanında kaldıkça **bir kez** sayılır; çekilip 1,5
   saniye (okuyucunun susturma süresi) görünmedikten sonra yeniden gösterilirse yeniden sayılır (sayımda aynı ürünü art
-  arda saymak). Yan yana iki etiket karede kaldıkça ikisi de birer kez sayılır. Ürün bul gibi susturması açık ekranda
+  arda saymak). Ayrıca kamera onu art arda en az üç taranan karede görmemiş olmalı: yavaş telefonda kareler seyrek gelir
+  (bir algılama 400 ms sürerse 800 ms'de bir), tek bulanık kare 1,5 saniyelik boşluk açar ve karedeki ürünü ikinci kez
+  saydırırdı. Yan yana iki etiket karede kaldıkça ikisi de birer kez sayılır. Ürün bul gibi susturması açık ekranda
   okuyucunun susturması da üstüne uygulanır.
 - **Pil ve ısı:** aynı anda tek algılama, saniyede en çok ~10 kare; telefon yavaşsa daha seyrek. Pencere kapanınca, sekme
   ya da uygulama arka plana geçince ve sayfadan çıkınca kamera durur (kameranın göstergesi söner); sekmeye dönünce
   yeniden açılır. Görüntü telefonda işlenir, hiçbir kare sunucuya gitmez.
-- **Açılamazsa** pencerede şubenin dilinde sade cümle: kameraya izin verilmedi (adres çubuğundaki kilitten izin verilir
-  ya da okuyucuyla okutulur), cihazda kamera yok, adres güvenli değil (kamera yalnız `https`'te açılır; panel https),
-  kamera başka uygulamada açık, tarayıcı desteklemiyor, okuyucu yüklenemedi; çoğunda "Yeniden dene".
+### Kamera açılamazsa ve algılayıcı
+
+- **Açılamazsa** pencerede şubenin dilinde sade cümle: kameraya izin verilmedi (tarayıcının site ayarlarından izin
+  verilir ya da okuyucuyla okutulur; iPhone'da adres çubuğunda kilit yoktur, Android Chrome'da kilidin yerinde ayar
+  simgesi vardır, cümle ikisine de uyar), cihazda kamera yok, adres güvenli değil (kamera yalnız `https`'te açılır;
+  panel https), kamera başka uygulamada açık, tarayıcı desteklemiyor, okuyucu yüklenemedi; çoğunda "Yeniden dene".
+  Okuyucu izin istemi açıkken yüklenemezse sonradan gelen kamera açılmaz (ışık söner), hata ekranda kalır. Bağlantı
+  yokken (ya da yeni sürüm yayımlandıktan sonra eski sekmede) kamera penceresinin kendisi inemezse ekran yerinde kalır,
+  "Kamera okuyucusu yüklenemedi" uyarısı çıkar; sonraki basışta yeniden denenir.
 - **Algılayıcı:** tarayıcının kendi barkod algılayıcısı (Android Chrome, macOS Chrome) varsa o kullanılır. Yoksa (iPhone
   Safari, masaüstü Linux ve Windows Chrome) çoklu doldurucu: `barcode-detector` 3.2.6 paketi (MIT lisanslı; ZXing-C++'ın
-  WebAssembly derlemesi `zxing-wasm` 3.1.9 üstünde). Doldurucu ve WebAssembly dosyası (~0,9 MB) yalnız kamera ilk
-  açılınca iner, sonra tarayıcının önbelleğinden gelir: mağaza ekranlarının ilk yükü büyümez. WebAssembly **panelin
+  WebAssembly derlemesi `zxing-wasm` 3.1.9 üstünde). Kamera penceresi, kameranın kuralları, doldurucu ve WebAssembly
+  dosyası (~0,9 MB) yalnız kamera ilk açılınca iner, sonra tarayıcının önbelleğinden gelir: mağaza ekranlarının ilk
+  yüküne yalnız düğme, sayfa yenilendiyse pencereyi açan anahtar ve "yüklenemedi" uyarısı girer. WebAssembly **panelin
   kendi kökeninden** gelir (`public/barkod/zxing_reader-<sürüm>.wasm`; CDN yok). Paket güncellenince
   `node_modules/zxing-wasm/dist/reader/zxing_reader.wasm` yeni sürüm adıyla oraya kopyalanır, eskisi silinir
   (`tests/barkod-kamera.test.ts` dosyanın paketin özetiyle aynı olduğunu denetler).
+### Kameranın güvenlik başlığı
+
 - **Güvenlik başlığı:** WebAssembly'nin derlenmesi içerik güvenliği politikasında `script-src 'wasm-unsafe-eval'` ister.
   Bu ek yalnız kamerayı açabilen mağaza sayfalarının başlığındadır (`src/lib/csp.ts` › `WASM_YOLLARI`; sayım, mal kabul,
-  stok çıkışı belgesi ve Ürün bul); başka hiçbir yönerge değişmez ([DEPLOY.md](DEPLOY.md) › Güvenlik başlıkları). Başlık
-  belgeyle gelir: mağaza sayfasına panelin başka bir yerinden geçildiyse (ör. Sayımlar listesinden sayıma) belgenin
-  başlığı ilk açılan sayfanınkidir ve izin taşımaz. Kamera düğmesi o zaman sayfayı **bir kez yeniler** ("Sayfa
-  yenileniyor, kamera birazdan açılır…"), pencere yeniden yüklenen sayfada kendiliğinden açılır. Tarayıcının kendi
-  algılayıcısı olan telefonda (Android Chrome) yenileme olmaz.
-- **Kısıtlar:** iPhone'da titreşim yoktur. Sayfa kamera için yenilendiyse iPhone'da ilk bip, pencereye bir kez
-  dokunulana dek çalmayabilir (tarayıcı sesi dokunuşla açar). Android'in geri hareketi pencereyi değil sayfayı kapatır
-  (kamera durur, pencere kapanır; sayıma dönünce kamera kendiliğinden açılmaz). Ürünler'in arama kutusunda ve ürün
-  formunda kamera düğmesi yok (okutma kutusu yok; Ürün bul kullanılır).
+  stok çıkışı belgesi ve Ürün bul); başka hiçbir yönerge değişmez ([DEPLOY.md](DEPLOY.md) › Güvenlik başlıkları).
+  - **İzin adrese bağlıdır, şubeye değil:** başlık derlemede kurulur ve seçili şubeye bakmaz. Bu dört adres kafe ya da
+    "Tümü" seçiliyken de izinli başlığı alır; orada yalnız kapı ("Bu şube kafe…") görünür, okuyucu ve WebAssembly
+    yüklenmez. Şubeye göre başlık, politikanın her istekte şube çerezine göre kurulmasını isterdi (bugünkü derleme anı
+    kurgusunu değiştirir; gerekmiyor).
+  - **İzin belgeye bağlıdır:** başlık belgeyle gelir ve Next'in yumuşak geçişleri belgeyi değiştirmez. Mağaza sayfasında
+    açılan belgede izin, oradan yumuşak geçişle gidilen öbür ekranlarda da (başka şube seçilip kafenin ekranlarına
+    geçilse de) sekme yenilenene dek sürer. Ek yalnız WebAssembly derlemesine izin verir (`script-src`'de
+    `'unsafe-inline'` zaten var); kafenin hiçbir ekranı WebAssembly yüklemez. Tersi yönde, mağaza sayfasına panelin başka
+    bir yerinden geçildiyse (ör. Sayımlar listesinden sayıma) belgenin başlığı ilk açılan sayfanınkidir ve izin taşımaz.
+    Kamera düğmesi o zaman sayfayı **bir kez yeniler** ("Sayfa yenileniyor, kamera birazdan açılır…"), pencere yeniden
+    yüklenen sayfada kendiliğinden açılır ve **"Kamerayı başlat"** dokunuşunu bekler: tarayıcı yenilenen sayfada sesi
+    ancak bir dokunuşla açar, dokunuş sesi ve kamerayı birlikte açar. Tarayıcının kendi algılayıcısı olan telefonda
+    (Android Chrome) yenileme olmaz.
+### Kameranın kısıtları
+
+- **Kısıtlar:** iPhone'da titreşim yoktur; geri bildirim bip ve penceredeki yazıdır. Sayfa kamera için yenilendiyse
+  "Kamerayı başlat"a dokunulmadan kamera açılmaz (dokunuş olmadan iPhone'da hiçbir okutmada bip çalmazdı). Android
+  Chrome'da (120 ve sonrası) geri hareketi önce pencereyi kapatır: kamera durur, sayım ekranı yerinde kalır; daha eski
+  sürümde sayfayı kapatır (kamera yine durur; sayıma dönünce kamera kendiliğinden açılmaz). Ürünler'in arama kutusunda
+  ve ürün formunda kamera düğmesi yok (okutma kutusu yok; Ürün bul kullanılır).
 
 ### Kamerayla okutmanın elle deneme listesi
 
@@ -231,7 +258,10 @@ PR'a yazılır.
 7. Site ayarlarından kamerayı engelleyip düğmeye basın. Beklenen: "Kameraya izin verilmedi…" cümlesi, ekran bozulmaz.
 8. Ürün bul'da bir etiket okutup pencereyi kapatın. Beklenen: ürünün kartı ekranda. Mal kabul ve stok çıkışında da düğme
    var ve okutma sayılır.
-9. Pencere açıkken geri hareketi. Beklenen: önceki sayfa açılır, kamera durur, yeni sayfa dokunmaya açık.
+9. Pencere açıkken geri hareketi. Beklenen: pencere kapanır, kamera göstergesi söner, sayım ekranı yerinde kalır (Chrome
+   120'den eski sürümde önceki sayfa açılabilir; sürümü ve sonucu not edin).
+10. Sayımda metreyle satılan bir ürünün etiketini okutun. Beklenen: pencerede "… adetle sayılmıyor" uyarısı, pes iki ton
+    ve uzun titreşim; satır düşmez.
 
 **iPhone Safari:**
 
@@ -239,9 +269,12 @@ PR'a yazılır.
    sonra açılır.
 2. EAN-13 etiketi. Beklenen: bip (titreşim yok), satır sayıma düşer.
 3. Sayımlar listesinden sayıma girip kamera düğmesine basın. Beklenen: sayfa bir kez yenilenir, pencere kendiliğinden
-   açılır, okutma sayılır. Düğmeye ikinci basışta yenileme olmaz.
-4. Uygulamadan çıkıp dönün. Beklenen: kamera durur ve yeniden açılır.
-5. Code 128 ve UPC-E etiketi. Beklenen: okunur.
+   açılır ve "Kamerayı başlat" der; dokununca kamera açılır, okutma sayılır ve bip çalar. Düğmeye ikinci basışta yenileme
+   olmaz.
+4. Kamera izni bir kez reddedilmişken düğmeye basın. Beklenen: "Kameraya izin verilmedi. Tarayıcının site ayarlarından…";
+   izin aA › Web Sitesi Ayarları › Kamera'dan verilir.
+5. Uygulamadan çıkıp dönün. Beklenen: kamera durur ve yeniden açılır.
+6. Code 128 ve UPC-E etiketi. Beklenen: okunur.
 
 **Masaüstü Chrome (Windows ya da Linux, web kamerası):**
 
@@ -251,7 +284,8 @@ PR'a yazılır.
 4. Panel yerel ağda `http://` ile açılmışsa (geliştirme). Beklenen: "Kamera yalnız güvenli (https) adreste açılır".
 5. Okuyucu (USB) bugünkü gibi çalışır; kamera penceresi açıkken okutulan kod da sayılır.
 
-**Kafe:** Tuzla, Marina ya da "Tümü" seçiliyken hiçbir ekranda kamera düğmesi yok, ekranlar bugünkü gibi.
+**Kafe:** Tuzla, Marina ya da "Tümü" seçiliyken hiçbir ekranda kamera düğmesi yok, ekranlar bugünkü gibi. Ürün bul'un
+adresi açılırsa yalnız kapı görünür (başlığında WebAssembly izni vardır; yukarıda Kameranın güvenlik başlığı).
 
 ## Okuyucu katmanı (teknik)
 
@@ -379,8 +413,12 @@ portunda (3927) açılır; Playwright'ın Chromium'unda `getUserMedia` sayfanın
 `captureStream`; EAN-13 çizimi betikte) döndürür. Linux Chromium'da yerel algılayıcı yok: doldurucu ve panelden sunulan
 WebAssembly gerçekten çalışır. Adımlar: sayım sayfasının başlığı (yalnız `'wasm-unsafe-eval'` eki), ilk yükte
 WebAssembly ve okuyucu kodu yok; arka kamera isteği; WebAssembly panelin kökeninden (`application/wasm`); okutma sayıma
-düşer (satır ve veritabanı) ve titreşir; kod karede 3 sn: bir kez; çekip yeniden: ikinci; başka kod; ihlal yok; Esc ve
-Kapat kapatır, izler durur, odak kutuya döner; sekme gizlenince durur, dönünce açılır; pencere açıkken sayfadan çıkınca
-akış durur, açık modal kalmaz, geri dönünce kamera açılmaz; Sayımlar'dan yumuşak geçişte bir kez yenileme ve pencerenin
-kendiliğinden açılması; Ürün bul'da ürün kartı; 320 ve 768 px dokunmatik, 1280 px masaüstünde taşma yok ve düğmeler
-44 px; Tuzla'da düğme, okutma kutusu, WebAssembly ve okuyucu kodu yok. 14 Aralık 2026: 57 denetim geçti (Chromium 158).
+düşer (satır ve veritabanı) ve titreşir; kod karede 3 sn: bir kez; çekip yeniden: ikinci; başka kod; sayımın reddettiği
+(metreyle satılan) ürün pencerede uyarı, hata titreşimi, satır yok; ihlal yok; Esc ve Kapat kapatır, izler durur, odak
+kutuya döner; sekme gizlenince durur, dönünce açılır; pencere açıkken sayfadan çıkınca akış durur, açık modal kalmaz,
+geri dönünce kamera açılmaz; Sayımlar'dan yumuşak geçişte bir kez yenileme, pencerenin kendiliğinden açılıp "Kamerayı
+başlat" dokunuşunu beklemesi; ağ kesikken pencerenin parçası inmezse sayım ekranı yerinde kalır ("yüklenemedi"),
+WebAssembly inmezse izin istemi açıkken gelen kamera akışı bırakılır ve hata ekranda kalır; Ürün bul'da ürün kartı; 320
+ve 768 px dokunmatik, 1280 px masaüstünde taşma yok ve düğmeler 44 px; Tuzla'da düğme, okutma kutusu, WebAssembly ve
+okuyucu kodu yok, Ürün bul adresinin başlığında WebAssembly izni var (adrese bağlı) ama yalnız kapı görünür. 14 Aralık
+2026: 71 denetim geçti (Chromium 158).

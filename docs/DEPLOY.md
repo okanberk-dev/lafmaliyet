@@ -256,10 +256,14 @@ yanıtları kendi başlığını taşır: fotoğrafın `default-src 'none'; sand
   WebAssembly'dir; panelin kendi kökeninden iner (`public/barkod/`, CDN yok) ve derlenmesi `script-src`'de
   `'wasm-unsafe-eval'` ister. Bu ek **yalnız** kamerayı açabilen mağaza sayfalarının başlığındadır (sayım, mal kabul ve
   stok çıkışı belgesi, Ürün bul; `src/lib/csp.ts` › `WASM_YOLLARI`); başka hiçbir yönerge değişmez (`'unsafe-eval'`,
-  `blob:`, başka köken yok). Kafelerin (Tuzla, Marina), "Tümü"nün ve öbür bütün sayfaların başlığı önceki gibidir; iki kipte
-  de `tests/csp.test.ts` bütün sayfa yollarını Next'in eşleyicisiyle dener. Başlık belgeyle gelir: mağaza sayfasına panelin
-  başka bir yerinden geçilmişse (Next'in yumuşak geçişi) belgenin başlığı ilk açılan sayfanınkidir; kamera düğmesi o zaman
-  sayfayı bir kez yeniler, izinsiz belgede WebAssembly derlenmez (ihlal raporu da çıkmaz).
+  `blob:`, başka köken yok). Öbür bütün adreslerin başlığı önceki gibidir; iki kipte de `tests/csp.test.ts` bütün sayfa
+  yollarını Next'in eşleyicisiyle dener. İzin **adrese** bağlıdır, şubeye değil (başlık derlemede kurulur): bu dört adres
+  kafe (Tuzla, Marina) ya da "Tümü" seçiliyken de izinli başlığı alır, orada yalnız kapıyı gösterir ve kod yüklemez.
+  İzin **belgeye** de bağlıdır (başlık belgeyle gelir, Next'in yumuşak geçişi belgeyi değiştirmez): mağaza sayfasında
+  açılan belgede, oradan yumuşak geçişle gidilen öbür ekranlarda da (kafelerinkiler dahil) sekme yenilenene dek sürer;
+  ek yalnız WebAssembly derlemesine izin verir (`'unsafe-inline'` zaten var), kafenin ekranları WebAssembly yüklemez.
+  Tersi yönde mağaza sayfasına panelin başka bir yerinden geçilmişse belgenin başlığı ilk açılan sayfanınkidir; kamera
+  düğmesi o zaman sayfayı bir kez yeniler, izinsiz belgede WebAssembly derlenmez (ihlal raporu da çıkmaz).
 - **Paketlere dair iki kural** (CSP'de `'unsafe-eval'` yok): tarayıcıya giden kod `eval` / `new Function` kullanmaz.
   zod 4 nesne şemalarını hızlandırmak için ilk ayrıştırmada `Function("")` dener; `src/instrumentation-client.ts`
   React canlanmadan önce zod'u `jitless` yapar, deneme hiç yapılmaz. Tarayıcı bileşeni (`"use client"`) `node:crypto`'ya

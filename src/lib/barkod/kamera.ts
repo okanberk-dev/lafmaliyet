@@ -11,15 +11,17 @@
  * - Ham metin: algılayıcı simgeyi söyler; kod AIM simge kimliğiyle işleyiciye verilir (`]E0` EAN/UPC: sağlama denetlenir,
  *   `]C0` Code 128: 13 haneli sayı da olsa EAN sanılmaz).
  * - Aynı kod: kamera aynı kodu her karede görür. Kod görüş alanında kaldıkça bir kez sayılır; çıkıp TEKRAR_SUSTURMA_MS
- *   (okuyucunun susturma süresi) boyunca görünmezse yeniden sayılır (sayımda art arda okutma: ürünü çek, yenisini göster).
- *   Okuyucunun kendi susturması (`tekrarSustur`) bunun üstüne yine uygulanır.
+ *   (okuyucunun susturma süresi) boyunca ve art arda en az KAMERA_KACIS_KARE taranan karede görünmezse yeniden sayılır
+ *   (sayımda art arda okutma: ürünü çek, yenisini göster). Kare koşulu yavaş cihaz için: orada kareler seyrek gelir
+ *   (algılama 400 ms sürerse 800 ms'de bir), tek bulanık kare 1,5 saniyelik boşluk açmaya yeter. Okuyucunun kendi
+ *   susturması (`tekrarSustur`) bunun üstüne yine uygulanır.
  * - Döngü ölçülü: aynı anda tek algılama, iki algılama arası en az KAMERA_ARALIK_MS (saniyede en çok ~10 kare); algılama
  *   uzun sürerse (yavaş telefon) ara uzar, telefon ısınmaz.
  *
  * Saf: DOM'a ve Next'e bağlı değil; tests/barkod-kamera.test.ts doğrudan çalıştırır.
  */
 
-import { TEKRAR_SUSTURMA_MS } from "./okutma";
+import { TEKRAR_SUSTURMA_MS, type IslemSonucu } from "./okutma";
 
 /** Kameranın aradığı biçimler (BarcodeDetector adlarıyla): KP-47a'nın bildikleri */
 export const KAMERA_BICIMLERI = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128"] as const;
@@ -33,13 +35,22 @@ export const KAMERA_EN_UZUN_ARALIK_MS = 500;
 export const KAMERA_KARE_UZUN_KENAR = 960;
 /** Aynı kod görüş alanından bu kadar süre çıkmadıkça yeniden sayılmaz (ms) */
 export const KAMERA_SUSTURMA_MS = TEKRAR_SUSTURMA_MS;
+/** Aynı kod art arda en az bu kadar taranan karede görünmedikçe de yeniden sayılmaz (yavaş cihazda bulanık kare) */
+export const KAMERA_KACIS_KARE = 3;
 /** Kamera bu sürede görüntü vermezse açılamadı sayılır (ms) */
 export const KAMERA_ACILIS_MS = 10_000;
 
-/** Yeniden yüklemeden sonra kameranın kendiliğinden açılması için oturum deposundaki anahtar (değeri: sayfanın yolu) */
-export const KAMERA_YENILE_ANAHTARI = "laf:barkod-kamera:ac";
+/** Yeniden yüklemeden sonra kameranın kendiliğinden açılması için oturum deposundaki anahtar (kamera-anahtar.ts) */
+export { KAMERA_YENILE_ANAHTARI } from "./kamera-anahtar";
 
 export type KameraAlgilayici = "yerel" | "dolgu";
+
+/**
+ * Kameranın bulduğu kodun pencereye dönen sonucu: işleyicinin sonucu (okundu, okunamadı, susturuldu) ya da ekranın reti.
+ * `reddedildi`: kod okundu ama ekran kabul etmedi (ör. sayımda metreyle satılan ürün, okutmaya kapanmış belge); pencere
+ * ekranın cümlesini uyarı olarak gösterir, başarı sesi yerine hata sesi çalar (ret ekranda pencerenin arkasında kalırdı)
+ */
+export type KameraSonucu = IslemSonucu | { tur: "reddedildi"; kod: string; metin: string };
 
 /**
  * Hangi algılayıcı: `yerelBicimler` tarayıcının kendi BarcodeDetector'ının desteklediği biçimler (yoksa null). Yerel
@@ -78,27 +89,39 @@ export function kameraHami(bicim: string, metin: string): string {
 }
 
 /**
- * Aynı kodun görüş alanındaki susturması. `gor(kodlar, zaman)` bir karede görülen kodları alır, yeni sayılacakları
- * döndürür: görüş alanına ilk kez giren ya da son görülüşünden bu yana `susturmaMs` geçmiş kod. Görülen her kodun son
- * görülüşü yenilenir (kod karede kaldıkça sayılmaz; birkaç karede görülmese de, ör. bulanık kare, yeniden sayılmaz)
+ * Aynı kodun görüş alanındaki susturması. `gor(kodlar, zaman)` taranan bir karede görülen kodları alır (kod yoksa boş
+ * liste: o kare de sayılır), yeni sayılacakları döndürür: görüş alanına ilk kez giren ya da son görülüşünden bu yana hem
+ * `susturmaMs` geçmiş hem art arda en az `kacisKare` taranan karede görünmemiş kod. Görülen her kodun son görülüşü
+ * yenilenir (kod karede kaldıkça sayılmaz; birkaç karede görülmese de, ör. bulanık kare, yeniden sayılmaz; kareler
+ * seyrek gelen yavaş cihazda da)
  */
 export class KameraSusturma {
   readonly susturmaMs: number;
-  private sonGorulus = new Map<string, number>();
+  readonly kacisKare: number;
+  /** Taranan karelerin sırası */
+  private kare = 0;
+  private sonGorulus = new Map<string, { zaman: number; kare: number }>();
 
-  constructor(susturmaMs: number = KAMERA_SUSTURMA_MS) {
+  constructor(susturmaMs: number = KAMERA_SUSTURMA_MS, kacisKare: number = KAMERA_KACIS_KARE) {
     this.susturmaMs = susturmaMs;
+    this.kacisKare = kacisKare;
+  }
+
+  /** Kod ayrıldı sayılır mı: son görülüşünden bu yana süre doldu ve arada en az `kacisKare` taranan karede görünmedi */
+  private ayrildi(son: { zaman: number; kare: number }, zaman: number): boolean {
+    return zaman - son.zaman >= this.susturmaMs && this.kare - son.kare - 1 >= this.kacisKare;
   }
 
   gor(kodlar: readonly string[], zaman: number): string[] {
+    this.kare += 1;
     const yeni: string[] = [];
     for (const kod of new Set(kodlar)) {
       const son = this.sonGorulus.get(kod);
-      if (son === undefined || zaman - son >= this.susturmaMs) yeni.push(kod);
-      this.sonGorulus.set(kod, zaman);
+      if (son === undefined || this.ayrildi(son, zaman)) yeni.push(kod);
+      this.sonGorulus.set(kod, { zaman, kare: this.kare });
     }
-    // Uzun süredir görünmeyenler unutulur (bellek büyümesin)
-    for (const [kod, son] of this.sonGorulus) if (zaman - son >= this.susturmaMs) this.sonGorulus.delete(kod);
+    // Ayrılanlar unutulur (bellek büyümesin)
+    for (const [kod, son] of this.sonGorulus) if (this.ayrildi(son, zaman)) this.sonGorulus.delete(kod);
     return yeni;
   }
 

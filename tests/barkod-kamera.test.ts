@@ -15,6 +15,7 @@ import {
   KAMERA_ARALIK_MS,
   KAMERA_BICIMLERI,
   KAMERA_EN_UZUN_ARALIK_MS,
+  KAMERA_KACIS_KARE,
   KAMERA_SUSTURMA_MS,
   kameraHami,
   kameraHatasi,
@@ -26,6 +27,8 @@ import {
   yerelBicimleri,
   type KameraHatasi,
 } from "../src/lib/barkod/kamera";
+import { kameraSonucunuBildir, TITRESIM } from "../src/components/barkod/geri-bildirim";
+import { KAMERA_YENILE_ANAHTARI } from "../src/lib/barkod/kamera-anahtar";
 import { BARKOD_METINLERI, barkodMetinleri, kameraHataMetni } from "../src/lib/barkod/metin";
 import { OkutmaIsleyici, TEKRAR_SUSTURMA_MS } from "../src/lib/barkod/okutma";
 
@@ -84,7 +87,7 @@ test("aynı kod: görüş alanında kaldıkça bir kez; TEKRAR_SUSTURMA_MS gör�
   assert.deepEqual(s.gor([], 5_800), []);
   assert.deepEqual(s.gor([EAN13], 6_000), [], "1 sn görünmedi: aynı ürün hâlâ elde");
   // Ürün çekildi, 1,5 sn sonra yeniden gösterildi: yeniden sayılır
-  assert.deepEqual(s.gor([], 6_100), []);
+  for (let t = 6_100; t < 6_000 + KAMERA_SUSTURMA_MS; t += 100) assert.deepEqual(s.gor([], t), []);
   assert.deepEqual(s.gor([EAN13], 6_000 + KAMERA_SUSTURMA_MS), [EAN13]);
   // Aynı karede iki kod: ikisi de bir kez; aynı karede aynı kod iki kez: bir kez
   const iki = new KameraSusturma();
@@ -98,6 +101,61 @@ test("aynı kod: görüş alanında kaldıkça bir kez; TEKRAR_SUSTURMA_MS gör�
   const isleyici = new OkutmaIsleyici();
   assert.equal(isleyici.isle(EAN13, "kamera", 0).tur, "okundu");
   assert.equal(isleyici.isle(EAN13, "kamera", 1_000).tur, "susturuldu");
+});
+
+test("aynı kod, yavaş cihaz: kareler seyrek gelince tek bulanık kare yeniden saydırmaz (süre ve art arda kaçan kare birlikte)", () => {
+  assert.equal(KAMERA_KACIS_KARE, 3);
+  // Algılama 400 ms sürüyor: sonrakiBekleme(400) = 400, kareler 800 ms'de bir
+  const aralik = 400 + sonrakiBekleme(400);
+  assert.equal(aralik, 800);
+  const s = new KameraSusturma();
+  assert.deepEqual(s.gor([EAN13], 0), [EAN13]);
+  assert.deepEqual(s.gor([], aralik), [], "bulanık kare");
+  assert.deepEqual(s.gor([EAN13], 2 * aralik), [], "1,6 sn'lik boşluk ama tek kare kaçtı: aynı ürün hâlâ karede");
+  // Algılama 300 ms: kareler 600 ms'de bir; art arda iki bulanık kare de yetmez
+  const s3 = new KameraSusturma();
+  assert.deepEqual(s3.gor([EAN13], 0), [EAN13]);
+  assert.deepEqual(s3.gor([], 600), []);
+  assert.deepEqual(s3.gor([], 1_200), []);
+  assert.deepEqual(s3.gor([EAN13], 1_800), [], "iki kare kaçtı");
+  // Ürün gerçekten çekildi: art arda üç kare görünmedi ve süre doldu → yeniden sayılır
+  for (let k = 1; k <= KAMERA_KACIS_KARE; k++) assert.deepEqual(s.gor([], 2 * aralik + k * aralik), []);
+  assert.deepEqual(s.gor([EAN13], 2 * aralik + (KAMERA_KACIS_KARE + 1) * aralik), [EAN13], "çekilip yeniden gösterildi");
+  // Hızlı cihazda süre belirler: 1,5 sn'den önce yeterince kare kaçsa da sayılmaz
+  const h = new KameraSusturma();
+  assert.deepEqual(h.gor([EAN13], 0), [EAN13]);
+  for (let t = 100; t < 1_000; t += 100) h.gor([], t);
+  assert.deepEqual(h.gor([EAN13], 1_000), [], "1 sn: süre dolmadı");
+});
+
+test("ekranın reti kamera penceresine döner: okundu ama ekran kabul etmedi → hata sesi ve titreşimi, pencerede ekranın cümlesi", () => {
+  const titresim: unknown[] = [];
+  const onceki = Object.getOwnPropertyDescriptor(globalThis.navigator, "vibrate");
+  Object.defineProperty(globalThis.navigator, "vibrate", { value: (d: unknown) => titresim.push(d), configurable: true });
+  try {
+    const isleyici = new OkutmaIsleyici({ tekrarSustur: false });
+    const alinan: string[] = [];
+    // Sayımda metreyle satılan ürün: ekran ret cümlesini döndürür
+    const ret = kameraSonucunuBildir(isleyici.isle(`]E0${EAN13}`, "kamera", 0), { onOkut: (o) => (alinan.push(o.kod), "Curtain fabric isn't counted in units"), ses: false });
+    assert.deepEqual(ret, { tur: "reddedildi", kod: EAN13, metin: "Curtain fabric isn't counted in units" });
+    assert.deepEqual(titresim, [TITRESIM.hata], "başarı titreşimi değil");
+    // Kabul: başarı titreşimi, ekran okutmayı aldıktan sonra
+    titresim.length = 0;
+    const kabul = kameraSonucunuBildir(isleyici.isle(`]E0${EAN13}`, "kamera", 10), { onOkut: (o) => void alinan.push(o.kod), ses: false });
+    assert.equal(kabul.tur, "okundu");
+    assert.deepEqual(titresim, [TITRESIM.basari]);
+    assert.equal(kameraSonucunuBildir(isleyici.isle(`]E0${EAN13}`, "kamera", 20), { onOkut: () => null, ses: false }).tur, "okundu", "null ret değil");
+    // Okunamayan: ekran çağrılmaz, onHata
+    titresim.length = 0;
+    const hatalar: string[] = [];
+    const bozuk = kameraSonucunuBildir(isleyici.isle(`]E0${EAN13_BOZUK}`, "kamera", 30), { onOkut: () => assert.fail("çağrılmaz"), onHata: (h) => void hatalar.push(h.neden), ses: false });
+    assert.equal(bozuk.tur, "okunamadi");
+    assert.deepEqual([hatalar, titresim], [["saglama"], [TITRESIM.hata]]);
+    assert.deepEqual(alinan, [EAN13, EAN13]);
+  } finally {
+    if (onceki) Object.defineProperty(globalThis.navigator, "vibrate", onceki);
+    else delete (globalThis.navigator as { vibrate?: unknown }).vibrate;
+  }
 });
 
 test("döngü ölçülü: başlangıçlar arası en az 100 ms, yavaş algılamada ara uzar (en çok 500 ms)", () => {
@@ -132,12 +190,16 @@ test("hata nedenleri: izin, kamera yok, http, meşgul; şubenin dilinde sade cü
   assert.equal(tr.size, nedenler.length, "her nedenin kendi cümlesi");
   assert.equal(en.size, nedenler.length);
   for (const t of en) assert.doesNotMatch(t, /[çğışöüÇĞİŞÖÜ]/, t);
-  assert.equal(kameraHataMetni("izin", "en"), "Camera access was not allowed. Allow the camera from the lock in the address bar, or use the scanner");
+  assert.equal(kameraHataMetni("izin", "en"), "Camera access was not allowed. Allow the camera in the browser's site settings, or use the scanner");
   assert.equal(kameraHataMetni("guvensiz", "tr"), "Kamera yalnız güvenli (https) adreste açılır");
   assert.equal(kameraHataMetni("yok", "sw"), kameraHataMetni("yok", "tr"), "tanınmayan dil Türkçe");
   assert.equal(barkodMetinleri("en").kameraAc, "Scan with camera");
   assert.equal(barkodMetinleri("tr").kameraAc, "Kamerayla okut");
   for (const [ad, metin] of Object.entries(BARKOD_METINLERI.en)) assert.doesNotMatch(metin, /[çğışöüÇĞİŞÖÜ]/, `en.${ad}`);
+  // İzin metni platformdan bağımsız: iPhone Safari'de adres çubuğunda kilit yok, Android Chrome'da yerinde ayar simgesi var
+  for (const dil of ["tr", "en"] as const) assert.doesNotMatch(kameraHataMetni("izin", dil), /kilit|lock|adres çubu|address bar/i, dil);
+  assert.equal(barkodMetinleri("tr").kameraBaslat, "Kamerayı başlat");
+  assert.equal(barkodMetinleri("en").kameraBaslat, "Start camera");
 });
 
 test("WebAssembly panelin kendi kökeninden: public/barkod'daki dosya paketin sürümü ve özetiyle aynı; CDN'e gidilmez", async () => {
@@ -167,6 +229,16 @@ test("kamera penceresi: kapanınca, sekme gizlenince ve bileşen kalkınca izler
   // Aynı anda tek algılama
   assert.match(kamera, /if \(!canli \|\| !tespit \|\| mesgul \|\| document\.hidden \|\| !akis\.current\) return;/);
   const kutu = read("src/components/barkod/okutma-kutusu.tsx");
-  assert.match(kutu, /const KameraOkutma = lazy\(\(\) => import\("\.\/kamera-okutma"\)\);/, "pencere yalnız düğmeye basılınca yüklenir");
-  assert.match(kutu, /const kameradan = useCallback\(\(ham: string\) => isle\(ham, "kamera", performance\.now\(\)\), \[isle\]\);/, "okutmayla aynı işleyici");
+  assert.match(kutu, /lazy\(\(\) =>\s*import\("\.\/kamera-okutma"\)\.catch\(\(\) => \{[\s\S]*?return \{ default: KameraYuklenemedi \};/, "pencere yalnız düğmeye basılınca yüklenir; parça inmezse sayfa yaşar (hata sınırına çıkmaz)");
+  assert.match(kutu, /const isleyici = \(isleyiciRef\.current \?\?= new OkutmaIsleyici\(\)\);\s*isleyici\.tekrarSustur = s\.tekrarSustur;\s*return kameraSonucunuBildir\(isleyici\.isle\(ham, "kamera", performance\.now\(\)\), s\);/, "okutmayla aynı işleyici");
+  assert.match(kutu, /\{kameraAcik && !disabled \? \(/, "kutu kapanınca (belge bitti) pencere de kapanır");
+  // Okutma kutusu bütün mağaza ekranlarının ilk yükünde: kameranın kurallarını (kamera.ts) durağan içe aktarmaz
+  assert.doesNotMatch(kutu, /^import \{[^}]*\} from "@\/lib\/barkod\/kamera";/m, "kamera.ts yalnız tip olarak");
+  assert.equal(KAMERA_YENILE_ANAHTARI, "laf:barkod-kamera:ac");
+  // İzin istemi açıkken hata çıktıysa (okuyucu yüklenemedi) sonradan gelen akış bırakılır, pencere hatada kalır
+  assert.match(kamera, /if \(!canli \|\| hataVar \|\| document\.hidden \|\| akis\.current\) \{\s*for \(const t of s\.getTracks\(\)\) t\.stop\(\);/);
+  assert.match(kamera, /const hazir = \(\) => \{\s*if \(!canli \|\| hataVar \|\| akis\.current !== s\) return;/);
+  // Yeniden yüklenen sayfada ses kilitli: kamera dokunuşla başlar
+  assert.match(kamera, /useState<Durum>\(yenilendi \? "dokunus" : "hazirlaniyor"\)/);
+  assert.match(kamera, /useEffect\(\(\) => \{\s*if \(dokunusBekleniyor\) return;/);
 });
