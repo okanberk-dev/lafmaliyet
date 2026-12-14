@@ -798,7 +798,8 @@ görür. Kataloğunda ürün olan şubenin ülkesi, para birimi ve iş türü de
 Kataloğun ürünleri mağazanın kasasına menüyle iner: yeni ürün, ad, fiyat ve kategori değişikliği kasaya kendiliğinden
 gider; arşivlenen ya da satış dışına alınan ürün kasada satıştan kalkar, fiyatı girilmemiş ürün kasaya gitmez. Barkod, stok
 kodu, çeşit ve liste fiyatı da gönderilir; kasada görünmeleri kasanın bunları okuyan güncellemesiyle olur. Alış maliyeti
-kasaya hiç gitmez.
+kasaya hiç gitmez. Türkiye'deki mağazanın ürünleri şimdilik kasaya gitmez: katalogda ürünün KDV oranı yok ve oran tahminle
+yazılmaz; KDV'nin nereden geleceği kararlaştırılınca iner.
 
 ## Açılış saatleri (4 Aralık 2026)
 

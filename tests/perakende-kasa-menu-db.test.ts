@@ -7,8 +7,10 @@
 //   alanları); veri katmanının her yazım yolu (oluşturma, düzenleme, arşiv ve geri alma, toplu fiyat, içe aktarma ve geri
 //   alması) aynı işlemde şubenin işaretini oynatır, değişmeyen yazım oynatmaz; arşivlenen ürün `onMenu: false`, arşivden
 //   dönen `true`; kendini onarma uyarısı hiç düşmez (hiçbir yol işareti unutmadı);
-// - Türkiye mağazası (TRY, kip panel): 3.500 ürün iki sayfada eksiksiz (2.000 + 1.500), `nextAfter` rakam, `after=r<n>` de
-//   aynı sayfayı verir; KDV %20, vergi kodu yok; alış maliyeti hiçbir yanıtta yok.
+// - Kenya mağazası (Mombasa): 3.500 ürün iki sayfada eksiksiz (2.000 + 1.500), `nextAfter` rakam, `after=r<n>` de aynı
+//   sayfayı verir; alış maliyeti hiçbir yanıtta yok;
+// - Türkiye mağazası (TRY, kip panel): katalogda KDV'nin kaynağı yok, oran tahmin edilmez: hiçbir ürün kasaya gitmez,
+//   günlüğe `kdv_yok` düşer; `r` biçimli `after` mağazada geçer.
 // Tuzla ve Marina'nın menü ve bağlantı yanıtının bayt bayt aynılığı tests/perakende-katalog-sabit-db.test.ts'te.
 //
 // PERAKENDE_KASA_MENU_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
@@ -40,6 +42,7 @@ const ANAHTAR: Record<string, string> = {
   tuzla: "tuzla-kasasi-uydurma-anahtar-0123456789-abcdefgh",
   nairobi: "nairobi-kasasi-uydurma-anahtar-0123456789-abcde",
   magaza: "magaza-kasasi-uydurma-anahtar-0123456789-abcdefg",
+  mombasa: "mombasa-kasasi-uydurma-anahtar-0123456789-abcde",
 };
 /** 3.500 ürünün alış maliyeti (yanıtta aranır) */
 const MALIYET = 987_651;
@@ -126,6 +129,7 @@ describe("menü ucunda mağaza kalemi: veritabanında", { skip: !SERVER_URL && "
     await db.insert(s.branches).values([
       { id: "nairobi", name: "Nairobi", sortOrder: 4, country: "KE", currency: "KES", locale: "en" as const, ...magaza },
       { id: "magaza", name: "Mağaza", sortOrder: 5, country: "TR", currency: "TRY", locale: "tr" as const, ...magaza },
+      { id: "mombasa", name: "Mombasa", sortOrder: 6, country: "KE", currency: "KES", locale: "en" as const, ...magaza },
     ]);
     const [u] = await db.insert(s.users).values({ name: "Ali", email: "ali@ornek.com", role: "admin", branchId: null, passwordHash: "x" }).returning({ id: s.users.id });
     kisi = { id: u.id, name: "Ali", role: "admin", branchId: null };
@@ -328,43 +332,60 @@ describe("menü ucunda mağaza kalemi: veritabanında", { skip: !SERVER_URL && "
     assert.equal(await sayac("marina"), 0);
   });
 
-  test("Türkiye mağazası: 3.500 ürün iki sayfada eksiksiz; nextAfter rakam, after=r<n> aynı; KDV %20; maliyet yok", async () => {
+  test("Kenya mağazası: 3.500 ürün iki sayfada eksiksiz; nextAfter rakam, after=r<n> aynı; maliyet yok", async () => {
     const satirlar = Array.from({ length: 3500 }, (_, i) => ({
-      branchId: "magaza",
-      ad: `Nevresim ${i + 1}`,
+      branchId: "mombasa",
+      ad: `Duvet ${i + 1}`,
       barkod: `869${String(i + 1).padStart(10, "0")}`,
-      sku: `NV-${i + 1}`,
-      kategoriYolu: i % 2 ? "Yatak Odası > Nevresim" : "Banyo > Havlu",
+      sku: `DV-${i + 1}`,
+      kategoriYolu: i % 2 ? "Bedroom > Duvet" : "Bathroom > Towel",
       fiyat: 1_000_00 + i,
       alisMaliyeti: MALIYET,
     }));
     for (let i = 0; i < satirlar.length; i += 500) await db.insert(s.perakendeUrunler).values(satirlar.slice(i, i + 500));
     // Fiyatı 0 olan ürün gönderilmez (kasa sıfır fiyatlı kalemi atlar), günlüğe düşer
-    const [sifir] = await db.insert(s.perakendeUrunler).values({ branchId: "magaza", ad: "Fiyatsız", fiyat: 0 }).returning({ id: s.perakendeUrunler.id });
+    const [sifir] = await db.insert(s.perakendeUrunler).values({ branchId: "mombasa", ad: "Unpriced", fiyat: 0 }).returning({ id: s.perakendeUrunler.id });
     uyarilar.length = 0;
-    const s1 = await sor("magaza");
+    const s1 = await sor("mombasa");
     assert.equal(s1.status, 200);
     assert.deepEqual([s1.body!.items.length, s1.body!.complete, typeof s1.body!.nextAfter], [2000, false, "string"]);
     assert.match(s1.body!.nextAfter!, /^[1-9]\d{0,9}$/, "nextAfter rakam (kurulu kasa yalnız rakamı izler)");
     assert.equal(`r${s1.body!.nextAfter}`, s1.body!.items.at(-1)!.id, "nextAfter son kalemin kimliğinin sayı kısmı");
-    const s2 = await sor("magaza", { after: s1.body!.nextAfter! });
+    const s2 = await sor("mombasa", { after: s1.body!.nextAfter! });
     assert.deepEqual([s2.status, s2.body!.items.length, s2.body!.complete, "nextAfter" in s2.body!], [200, 1500, true, false]);
-    const s2r = await sor("magaza", { after: `r${s1.body!.nextAfter}` });
+    const s2r = await sor("mombasa", { after: `r${s1.body!.nextAfter}` });
     assert.deepEqual(s2r.body!.items, s2.body!.items, "after=r<n> aynı sayfayı verir");
     const hepsi = [...s1.body!.items, ...s2.body!.items];
     assert.equal(new Set(hepsi.map((i) => i.id)).size, 3500, "her ürün bir kez");
     assert.ok(!hepsi.some((i) => i.id === `r${sifir.id}`), "fiyatı 0 olan ürün gönderilmez");
     assert.ok(uyarilar.some((w) => w.includes(`${sifir.id}:fiyat_sifir`)), "fiyatı 0 olan ürün günlüğe düşer");
-    assert.deepEqual([...new Set(hepsi.map((i) => i.kdv))], [20]);
-    assert.ok(hepsi.every((i) => !("taxCode" in i)), "kodlu vergi yok: vergi kodu gitmez");
+    assert.deepEqual([...new Set(hepsi.map((i) => `${i.kdv}/${i.taxCode}`))], ["16/B"], "vergi kodu boş: şubenin varsayılanı");
     // İki sayfanın kategorileri aynı (her sayfada bütün kategoriler)
     assert.deepEqual(s1.body!.categories, s2.body!.categories);
     assert.deepEqual(
       s1.body!.categories.map((c) => c.name),
-      ["Banyo > Havlu", "Yatak Odası > Nevresim"],
+      ["Bathroom > Towel", "Bedroom > Duvet"],
     );
-    for (const t of [s1.text, s2.text]) assert.doesNotMatch(t, new RegExp(`alis|maliyet|cost|${MALIYET}`, "i"), "alış maliyeti yanıtta yok");
+    for (const tx of [s1.text, s2.text]) assert.doesNotMatch(tx, new RegExp(`alis|maliyet|cost|${MALIYET}`, "i"), "alış maliyeti yanıtta yok");
     // Rakamsız ya da bozuk after yine 400
-    assert.deepEqual((await sor("magaza", { after: "r0" })).body, { error: "invalid", field: "after" });
+    assert.deepEqual((await sor("mombasa", { after: "r0" })).body, { error: "invalid", field: "after" });
+  });
+
+  test("Türkiye mağazası: KDV'nin kaynağı yok, oran tahmin edilmez; hiçbir ürün kasaya gitmez, günlüğe kdv_yok düşer", async () => {
+    const urunler = await db
+      .insert(s.perakendeUrunler)
+      .values([
+        { branchId: "magaza", ad: "Nevresim Takımı", kategoriYolu: "Yatak Odası > Nevresim", fiyat: 1_500_00, alisMaliyeti: MALIYET },
+        { branchId: "magaza", ad: "Banyo Havlusu", kategoriYolu: "Banyo > Havlu", fiyat: 350_00, vergiKodu: "B" },
+      ])
+      .returning({ id: s.perakendeUrunler.id });
+    uyarilar.length = 0;
+    const r = await sor("magaza");
+    assert.equal(r.status, 200);
+    assert.deepEqual([r.body!.kaynak, r.body!.complete, r.body!.items, r.body!.categories], ["panel", true, [], []]);
+    for (const u of urunler) assert.ok(uyarilar.some((w) => w.includes(`${u.id}:kdv_yok`)), `${u.id} günlüğe kdv_yok ile düşer`);
+    assert.doesNotMatch(r.text, new RegExp(`alis|maliyet|cost|${MALIYET}`, "i"), "alış maliyeti yanıtta yok");
+    // r biçimli after mağaza şubesinde geçer (400 değil)
+    assert.equal((await sor("magaza", { after: `r${urunler[0].id}` })).status, 200);
   });
 });

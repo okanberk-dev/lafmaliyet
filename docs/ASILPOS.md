@@ -2533,7 +2533,7 @@ menüyü buradan alır.
 | `rev`, `updatedAt` | Ürünün sürümü (her yazımda 1 artar) ve son yazım anı |
 | `name` | Ürünün adı (kasanın sınırı 120 harf) |
 | `category` | Kategori yolunun kararlı özeti `rk-<16 hane>`; kategorinin `name`'i yolun kendisi ("Bedroom > Bed Linen"; 60 harfi aşanın baştaki seviyeleri "…" olur). Kategorisiz ürün tek bir kategoride: `rk-0`, "Other" (İngilizce şubede) ya da "Diğer" |
-| `kdv`, `taxCode` | Vergi kodlu ülkede ürünün vergi kodunun oranı, kod boşsa şubenin varsayılanı (Kenya: B %16, C %0, A muaf %0; `taxCode` kodun kendisi). Türkiye'de vergi kodu yok: KDV %20, `taxCode` gitmez |
+| `kdv`, `taxCode` | Vergi kodlu ülkede ürünün vergi kodunun oranı, kod boşsa şubenin varsayılanı (Kenya: B %16, C %0, A muaf %0; `taxCode` kodun kendisi). Kodu ülkenin listesinde olmayan ürün gönderilmez (günlükte `vergi_kodu`). **Türkiye'de** katalogda KDV'nin kaynağı yok (ürün başına oran da şube varsayılanı da yok): oran tahmin edilmez, ürün gönderilmez (günlükte `kdv_yok`). Oranın nereden geleceği sahibin kararını bekler ([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §7) |
 | `priceMinor` | Satış fiyatı, alt birimde, KDV dahil. **Fiyatı 0 olan ürün gönderilmez** (kasa sıfır fiyatlı kalemi atlar); günlüğe `[asilpos menu] sube=… kasaya gitmeyen mağaza ürünü` düşer |
 | `priceMinorL` | Hep 0 (mağazada boy yok) |
 | `onMenu` | Satışta ve arşivde değil. Arşivlenen ya da satış dışına alınan ürün `false` ile iner (kasa ürünü silmez, satıştan kaldırır); arşivden dönen yeniden `true` |
@@ -2554,7 +2554,8 @@ menüyü buradan alır.
   deposunun KP-22 payıdır.
 - Dosyalar: `src/lib/perakende/kasa-menu.ts` (saf eşleme), `src/server/perakende/kasa-menu.ts` (okuma; menü çekirdeği
   yalnız mağaza şubesinde çağırır). Testler: `tests/perakende-kasa-menu.test.ts` ve `tests/perakende-kasa-menu-db.test.ts`
-  (kafe dalının sorgu günlüğü, `r` biçimli `after`'ın 409 ve 429'dan önce reddi, yazım yolları, 3.500 ürünün iki sayfası).
+  (kafe dalının sorgu günlüğü, `r` biçimli `after`'ın 409 ve 429'dan önce reddi, yazım yolları, 3.500 ürünün iki sayfası,
+  Türkiye mağazasında `kdv_yok`).
 
 ### Koşullu istek, işaret ve kendini onarma
 

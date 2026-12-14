@@ -13,7 +13,8 @@ import { schema as s, type DB } from "@/server/db";
  * (tests/perakende-kasa-menu-db.test.ts sorgu günlüğüyle). Kapısızdır: kimlik kasa anahtarının imzasından gelir, kişi yok.
  *
  * Okunan sütunlar açıkça seçilir: alış maliyeti ve KRA alanları sorguya hiç girmez. Arşivdeki ürün de okunur (kasaya
- * `onMenu: false` ile iner). Kasaya gönderilmeyen ürün (fiyatı 0, tanınmayan vergi kodu) günlüğe düşer.
+ * `onMenu: false` ile iner). Kasaya gönderilmeyen ürün (fiyatı 0, tanınmayan vergi kodu, Türkiye'de KDV'nin
+ * kaynağı yok: `kdv_yok`) günlüğe düşer.
  */
 
 type Exec = Pick<DB, "select">;

@@ -160,7 +160,7 @@ deposu `shared/urun-alanlari.ts`, KP-13; vergi kodu KP-6) aynı anlamda ve aynı
 | `satis_birimi` | `birim` | satış birimi |
 | `fiyat` | `priceMinor` (0 ise ürün gitmez) | fiyat |
 | `liste_fiyati` | `listPriceMinor` (boşsa yok) | liste fiyatı |
-| `vergi_kodu` | `taxCode` ve `kdv` (boşsa şubenin varsayılanı; Türkiye'de kod yok, KDV %20) | vergi kodu ve KDV |
+| `vergi_kodu` | `taxCode` ve `kdv` (boşsa şubenin varsayılanı; Türkiye'de ürün gitmez, aşağıda) | vergi kodu ve KDV |
 | `kategori_yolu` | `category` (`rk-<yolun özeti>`; adı yolun kendisi, kategorisiz "Diğer" / "Other") | kategori |
 | `aktif`, `arsivlendi_at` | `onMenu` (satışta ve arşivde değil) | satışta mı (arşivdeki ve satış dışı `false` ile iner) |
 | `rev`, `updated_at` | `rev`, `updatedAt` | değişiklik işareti |
@@ -170,6 +170,15 @@ deposu `shared/urun-alanlari.ts`, KP-13; vergi kodu KP-6) aynı anlamda ve aynı
 Kataloğa yazan her yol (ekle, düzenle, arşivle, arşivden al, toplu işlem, içe aktarmanın uygulanması ve geri alınması) aynı
 işlemde şubenin menü işaretini oynatır; yazım yoksa oynatmaz. Kasa değişikliği bağlantı sorusundan ve işaretin
 taşıyıcılarından öğrenir.
+
+**Türkiye'deki mağazada KDV (açık soru, sahibin kararı).** Kasa her kalemde bir KDV oranı ister; katalogda bu oranın
+Türkiye için kaynağı yok: vergi kodu yalnız kodlu vergi kullanan ülkede (Kenya) anlamlı, ürün başına KDV sütunu ve şubenin
+varsayılan mağaza KDV'si yok. Oran tahmin edilmez (kafenin %10'u da genel %20 de ev tekstili gibi indirimli orana giren
+mallarda fişi ve KDV dökümünü yanlış yapar), bu yüzden kodlu vergi kullanmayan ülkedeki mağazanın ürünü kasaya gitmez ve
+günlüğe `kdv_yok` nedeniyle düşer. Mağazanın kasası bu arada boş liste alır (kafe kalemi de karışmaz). Seçenekler: ürüne
+KDV sütunu (göç; ürün ekranı, içe aktarma ve toplu işlemde alan, kasanın 0, 1, 10, 20 listesiyle doğrulanır) ya da şubeye
+"mağaza KDV'si" ayarı (göçsüz, tek oran). Karar verilince yalnız `perakendeKdv` (`src/lib/perakende/kasa-menu.ts`) ve
+okuması değişir.
 
 ## 8. Sıradakiler
 
