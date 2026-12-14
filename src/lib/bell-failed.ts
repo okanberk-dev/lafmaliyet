@@ -19,6 +19,8 @@ const PARTS = {
   bekletme: { group: "onay", what: "bekleyen fiyat onayları", href: "/panel/onaylar" },
   zayi: { group: "onay", what: { admin: "zayi istekleri", staff: "zayi isteklerinizin sonucu" }, href: { admin: "/panel/onaylar", staff: "/panel/zayi" } },
   karaoke: { group: "onay", what: { admin: "karaoke istekleri", staff: "karaoke isteklerinizin sonucu" }, href: { admin: "/panel/onaylar", staff: "/panel/karaoke" } },
+  // Mağaza belgeleri (KP-53; src/server/bell/magaza.ts): yalnız yönetici ve mağazanın müdürü görür
+  magaza: { group: "onay", what: "onay bekleyen mağaza belgeleri", href: "/panel/magaza/sayim" },
   kasa: { group: "kasa", what: "kasa raporları", href: "/panel/kasa" },
   kontrol: { group: "kontrol", what: "kontrol listeleri", href: "/panel/kontrol" },
   fatura: { group: "fatura", what: "faturalar", href: "/panel/faturalar" },

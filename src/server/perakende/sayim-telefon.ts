@@ -24,6 +24,7 @@ import { can, isAdmin } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { getCurrentUser } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
+import { okutmaSonrasiBildir } from "@/server/notify/magaza-belge-push";
 import { sameOrigin } from "@/server/same-origin";
 import { UserError } from "@/server/user-error";
 
@@ -193,6 +194,8 @@ export async function olaylariAl(request: Request): Promise<Response> {
         const asil = new Map(gecerli.map((o) => [o.id.toLowerCase(), o.id]));
         try {
           const r = await okutmalariYaz(kisi, z.belge, { ...ortak, olaylar: gecerli }, undefined, secenek);
+          // Personelin taslak stok çıkışına ilk okutması yetkiliye telefon bildirimi (KP-53; yanıttan sonra, hata fırlatmaz)
+          okutmaSonrasiBildir(kisi, z.belge, r);
           for (const x of r.sonuclar) {
             const id = asil.get(x.id) ?? x.id;
             // Yinelenen olayın ürünü de toplamlara girer: yanıtı kaybolan gönderimi yeniden yollayan (ya da kuyruğu başka

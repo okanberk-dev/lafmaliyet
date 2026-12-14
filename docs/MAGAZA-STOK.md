@@ -198,7 +198,8 @@ denemesi `scripts/magaza-sayim-dosya-e2e.ts` (§13 › Testler).
 
 ## 8. Sıradakiler
 
-KP-53 (mağaza belgelerinin bildirimi: "onay bekliyor"; Bugün'ün mağaza kartı bugün yalnız ekranda söyler), KP-24 (şubenin
+KP-53 (mağaza belgelerinin bildirimi: "onay bekliyor") geldi: zil ve telefon bildirimi [BILDIRIMLER.md › Mağaza
+belgeleri](BILDIRIMLER.md#mağaza-belgeleri-onay-bekliyor-kp-53-14-aralık-2026). KP-24 (şubenin
 stok özeti ekranı: `stokOzeti`; farkın ve stoğun para değeri, yalnız yöneticide), kasada KP-17 (iade). KP-49 (mal kabul ve
 stok çıkışı ekranları) geldi: §12. KP-48c (dosyadan açılış sayımı) geldi: §13. KP-56 (rol tablosu) geldi: §14; sahibin
 yanıtını bekleyen sorular orada (müdür ürün ve fiyat yönetsin mi, kasiyer stok adedini görsün mü).
@@ -488,7 +489,8 @@ Kasa uyguladıysa geri çekme yok: "Kasa uyguladı: geri çekilemez".
 **Kör sayım.** Sayan için sayfanın HTML'i, RSC yükü, eylemlerin yanıtı ve uçlar beklenen, fark, kasanın durumu, eğitim ve
 sayılmayan bilgisi taşımaz (`sayimSonrasi` yetkili alanını yalnız `stok.onay`'a koyar; `farkListesi` `stok.onay` ister).
 
-**Geçmiş** işlem kaydından (bitir, onay, iptal, geri çekme; onay satırı fark özetini yazar). "Onay bekliyor" bildirimi yok.
+**Geçmiş** işlem kaydından (bitir, onay, iptal, geri çekme; onay satırı fark özetini yazar). "Onay bekliyor" bildirimi
+(KP-53): kasa farkı yazınca zilde ve yetkilinin telefonunda ([BILDIRIMLER.md › Mağaza belgeleri](BILDIRIMLER.md#mağaza-belgeleri-onay-bekliyor-kp-53-14-aralık-2026)).
 
 ### Ölçüm
 

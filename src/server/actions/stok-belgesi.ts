@@ -5,6 +5,7 @@ import { z } from "zod";
 import { BELGE_TURLERI } from "@/lib/perakende/stok-belgesi";
 import { requireCan } from "@/server/auth/dal";
 import { getDb } from "@/server/db";
+import { okutmaSonrasiBildir } from "@/server/notify/magaza-belge-push";
 import {
   adetDuzelt,
   ayniBelgeNoluMalKabuller,
@@ -42,10 +43,18 @@ export async function stokBelgesiAc(subeId: string, girdi: unknown) {
   return attempt(() => belgeAc(me, zSubeId.parse(subeId), girdi as Parameters<typeof belgeAc>[2], getDb()));
 }
 
-/** Okutma olaylarını toplu gönder (en çok 200; aynı kimlikli olay bir kez yazılır) */
+/**
+ * Okutma olaylarını toplu gönder (en çok 200; aynı kimlikli olay bir kez yazılır). Personelin taslak stok çıkışına ilk
+ * okutması yetkiliye telefon bildirimi olur (KP-53; işlemden sonra, src/server/notify/magaza-belge-push.ts)
+ */
 export async function stokOkutmalariGonder(belgeId: number, gonderim: unknown) {
   const me = await requireCan("stok.say");
-  return attempt(() => okutmalariYaz(me, zBelgeId.parse(belgeId), gonderim as Parameters<typeof okutmalariYaz>[2], getDb()));
+  return attempt(async () => {
+    const id = zBelgeId.parse(belgeId);
+    const r = await okutmalariYaz(me, id, gonderim as Parameters<typeof okutmalariYaz>[2], getDb());
+    okutmaSonrasiBildir(me, id, r);
+    return r;
+  });
 }
 
 const zDuzeltme = z
