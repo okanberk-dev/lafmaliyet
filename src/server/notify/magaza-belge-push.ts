@@ -67,7 +67,12 @@ export function okutmaSonrasiBildir(kisi: { role: Role }, belgeId: number, sonuc
  * perakende ve stoğu açıksa gider. Alıcılar bildirim alabilen (`reachableUsers`) yöneticiler ve o mağazanın müdürü
  * (`stok.onay`); personel, başka mağazanın müdürü ve kafe şubelerinin hesapları alıcı değil. Gönderilecek yoksa null
  */
-export async function magazaBelgePush(db: DB, o: MagazaBelgeOlayi, gonder: PushGonderici = sendPush): Promise<PushResult | null> {
+export async function magazaBelgePush(
+  db: DB,
+  o: MagazaBelgeOlayi,
+  // Çağrı açık yazılır: çıktı kaydının taraması (tests/cikti-para.test.ts) gönderen dosyayı `sendPush(` ile bulur
+  gonder: PushGonderici = (topic, message, opts) => sendPush(topic, message, opts),
+): Promise<PushResult | null> {
   const t = s.magazaStokBelgeleri;
   const [belge] = await db
     .select({ id: t.id, subeId: t.branchId, tur: t.tur, durum: t.durum })
