@@ -7,8 +7,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useActionTransition } from "@/components/ui/action-error";
-import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, sayimEylemHatasi, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
-import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
+import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, sayimEylemHatasi, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
+import { degerYaz, onayMetinleri, type DegerParasi } from "@/lib/perakende/sayim-onay-metin";
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -20,7 +20,9 @@ import { genelMetin, Uyari } from "./sayim-bitir";
  * Onay (KP-48b; yalnız `stok.onay`, incelemede): kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçimi zorunlu
  * (varsayılan YOK; seçilmeden düğme kapalı, sunucu da reddeder). Pencere "Onay geri alınmaz; kasa uygulamadan önce geri
  * çekebilirsiniz" der ve özeti gösterir: stoğu değişecek ürün, sıfırlanacak ürün, eksik ve fazla adet. Kasa eğitim kipindeyse
- * uyarır. Para değeri yok (KP-56)
+ * uyarır. Farkın para değeri (KP-24b) yalnız yöneticide: özet `deger` taşıyorsa (veri katmanı yalnız yöneticiye koyar) ve
+ * `para` verildiyse pencere eksiğin, fazlanın ve net değeri, Sıfırla seçiliyse sıfırlanacakların değerini ve maliyeti
+ * girilmemiş ürün sayısını gösterir (ikisi de önceden hesaplı; seçim istemcide). Müdürün penceresi değersiz haliyle aynı
  */
 
 export interface OnayOzeti {
@@ -29,9 +31,27 @@ export interface OnayOzeti {
   fazla: number;
   sayilmayan: number;
   sayilmayanBeklenen: number;
+  /** Yalnız yöneticinin özetinde */
+  deger?: FarkDegeri;
 }
 
-export function SayimOnayPaneli({ belgeId, surum, dil, ozet, egitim, kasa }: { belgeId: number; surum: number; dil: SubeDili; ozet: OnayOzeti; egitim: boolean; kasa: KasaStokDurumu }) {
+export function SayimOnayPaneli({
+  belgeId,
+  surum,
+  dil,
+  ozet,
+  egitim,
+  kasa,
+  para,
+}: {
+  belgeId: number;
+  surum: number;
+  dil: SubeDili;
+  ozet: OnayOzeti;
+  egitim: boolean;
+  kasa: KasaStokDurumu;
+  para?: DegerParasi;
+}) {
   const om = onayMetinleri(dil);
   const router = useRouter();
   const [karar, setKarar] = useState<SayilmayanlarKarari | null>(null);
@@ -42,6 +62,8 @@ export function SayimOnayPaneli({ belgeId, surum, dil, ozet, egitim, kasa }: { b
   const etkin = onayDugmesiEtkin({ durum: "incelemede", sayilmayan: ozet.sayilmayan, karar, bekliyor });
   const gidecek = gonderilecekKarar(ozet.sayilmayan, karar);
   const { degisecek, sifirlanacak } = kararlaDegisen(ozet, gidecek);
+  const deger = ozet.deger && para ? ozet.deger : null;
+  const maliyetsiz = deger ? penceredeMaliyetsiz(deger, gidecek) : 0;
 
   const onayla = () => {
     if (!gidecek) {
@@ -127,6 +149,20 @@ export function SayimOnayPaneli({ belgeId, surum, dil, ozet, egitim, kasa }: { b
             {sor ? <li data-sifirlanacak={sifirlanacak}>{gidecek === "sifirla" ? om.sifirlanacak(sifirlanacak) : om.sayilmayanDegismez(ozet.sayilmayan)}</li> : null}
             <li className="text-ink-mute">{om.eksikFazla(ozet.eksik, ozet.fazla)}</li>
           </ul>
+          {deger && para ? (
+            <ul className="flex flex-col gap-1.5 rounded-xl bg-sunken px-3 py-2.5 text-sm text-ink [overflow-wrap:anywhere]" data-onay-degeri={deger.net}>
+              <li>{om.deger.pencereEksikFazla(degerYaz(deger.eksik, para), degerYaz(deger.fazla, para))}</li>
+              <li className="font-medium" data-net-deger={deger.net}>
+                {om.deger.pencereNet(degerYaz(deger.net, para, true))}
+              </li>
+              {gidecek === "sifirla" ? <li data-sifirlanacak-deger={deger.sifirlanacak}>{om.deger.pencereSifirlanacak(degerYaz(deger.sifirlanacak, para))}</li> : null}
+              {maliyetsiz > 0 ? (
+                <li className="text-ink-soft" data-pencere-maliyetsiz={maliyetsiz}>
+                  {om.deger.maliyetsiz(maliyetsiz)}
+                </li>
+              ) : null}
+            </ul>
+          ) : null}
           {egitim ? <Uyari ton="warn">{om.egitimUyarisi}</Uyari> : null}
           {hata ? (
             <Uyari ton="bad" alert>

@@ -346,7 +346,8 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     const c = cagrilar();
     for (const satir of MAGAZA_YETKI_TABLOSU.filter((x) => x.eylemler?.length)) assert.ok(c[satir.id]?.length, `${satir.id}: veri katmanında çağrı yok`);
     for (const id of Object.keys(c)) assert.ok(MAGAZA_YETKI_TABLOSU.some((x) => x.id === id), `${id}: tabloda satır yok`);
-    // Maliyet ayrı testte; değer (KP-24) bu işte gösterilmez: veri katmanında çağrısı yok
+    // Maliyet ayrı testte; değerin (KP-24a, KP-24b) sunucu eylemi yok: sayfa veri katmanını okur (tests/magaza-stok-ozeti-db,
+    // tests/magaza-sayim-onay-db)
     const cagrisiz = MAGAZA_YETKI_TABLOSU.filter((x) => (x.tur === "eylem" || x.tur === "kayit") && !c[x.id]).map((x) => x.id);
     assert.deepEqual(cagrisiz, ["maliyet", "deger", "subesiz-hesap"]);
   });

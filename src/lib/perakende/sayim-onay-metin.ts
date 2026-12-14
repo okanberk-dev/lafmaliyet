@@ -8,6 +8,7 @@
 
 import type { SayimEylemHatasi, FarkSuzgeci, GeridekiNeden } from "./sayim-onay";
 import type { KasaStokDurumu } from "./stok-kasa";
+import { fiyatMetni } from "./urun-metin";
 import type { SubeDili } from "../sube-tipi";
 
 type Sayi = (n: number) => string;
@@ -111,6 +112,23 @@ export interface OnayMetinleri {
   sifirlanacak: Sayi;
   sayilmayanDegismez: Sayi;
   eksikFazla: (eksik: number, fazla: number) => string;
+  /**
+   * Farkın para değeri (KP-24b; yalnız yöneticide çizilir). Tutarlar biçimlenmiş gelir (şubenin para birimiyle: fiyatMetni ›
+   * paraBicimi); metin yalnız cümleyi kurar
+   */
+  deger: {
+    baslik: string;
+    not: string;
+    eksik: string;
+    fazla: string;
+    net: string;
+    sutun: string;
+    satirMaliyetsiz: string;
+    maliyetsiz: Sayi;
+    pencereEksikFazla: (eksik: string, fazla: string) => string;
+    pencereNet: (net: string) => string;
+    pencereSifirlanacak: (tutar: string) => string;
+  };
   // Hatalar
   hata: (h: SayimEylemHatasi) => string;
   tamam: Record<"bitir" | "devam" | "onayla" | "iptal" | "geri_cek", string>;
@@ -247,6 +265,19 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
     sifirlanacak: (n) => `${tr(n)} sayılmayan ürün sıfırlanacak`,
     sayilmayanDegismez: (n) => `${tr(n)} sayılmayan ürün değişmeyecek`,
     eksikFazla: (e, f) => `${tr(e)} adet eksik, ${tr(f)} adet fazla`,
+    deger: {
+      baslik: "Farkın değeri",
+      not: "Bugünkü alış maliyetiyle. Yalnız yönetici görür.",
+      eksik: "eksiğin değeri",
+      fazla: "fazlanın değeri",
+      net: "net değer",
+      sutun: "Değer",
+      satirMaliyetsiz: "Maliyet yok",
+      maliyetsiz: (n) => `${tr(n)} ürünün alış maliyeti yok, değere katılmadı.`,
+      pencereEksikFazla: (e, f) => `Değeri: ${e} eksik, ${f} fazla`,
+      pencereNet: (n) => `Net değer: ${n} (bugünkü alış maliyetiyle)`,
+      pencereSifirlanacak: (t) => `Sıfırlanacakların değeri: ${t} düşer`,
+    },
     hata: (h) => {
       switch (h.kod) {
         case "belge_degisti":
@@ -417,6 +448,19 @@ export const ONAY_METINLERI: Readonly<Record<SubeDili, OnayMetinleri>> = {
     sifirlanacak: (n) => `${cogul(n, "product", "products")} not counted will be set to zero`,
     sayilmayanDegismez: (n) => `${cogul(n, "product", "products")} not counted will stay as they are`,
     eksikFazla: (e, f) => `${cogul(e, "unit", "units")} short, ${cogul(f, "unit", "units")} over`,
+    deger: {
+      baslik: "Value of the difference",
+      not: "At today's purchase cost. Only administrators see this.",
+      eksik: "value short",
+      fazla: "value over",
+      net: "net value",
+      sutun: "Value",
+      satirMaliyetsiz: "No cost",
+      maliyetsiz: (n) => `${cogul(n, "product has", "products have")} no purchase cost and ${n === 1 ? "isn't" : "aren't"} in the value.`,
+      pencereEksikFazla: (e, f) => `Value: ${e} short, ${f} over`,
+      pencereNet: (n) => `Net value: ${n} (at today's purchase cost)`,
+      pencereSifirlanacak: (t) => `Value of products set to zero: ${t} removed`,
+    },
     hata: (h) => {
       switch (h.kod) {
         case "belge_degisti":
@@ -481,4 +525,20 @@ export function kuyrukMetni(om: OnayMetinleri, c: { kuyruk: number | null; bu: b
   if (c.kuyruk == null) return om.kuyrukBildirilmedi;
   if (c.kuyruk > 0) return om.kuyruktaBekleyen(c.kuyruk);
   return c.bu || !c.saat ? om.hepsiGonderildi : om.hepsiGonderildiAn(c.saat);
+}
+
+/** Şubenin para birimi ve yerel biçimi (farkın değerinin metni; yalnız yöneticinin ekranına verilir) */
+export interface DegerParasi {
+  currency: string;
+  yerel: string;
+}
+
+/**
+ * Farkın değerinin metni (alt birimde): şubenin para birimiyle (fiyatMetni › paraBicimi; Türk lirası "1.234,50 ₺", KES
+ * "1,235 KES"). `isaretli` verilirse artıda "+", eksikte "−" (fark sütunuyla aynı işaret); verilmezse mutlak değer
+ */
+export function degerYaz(altBirim: number, para: DegerParasi, isaretli = false): string {
+  const metin = fiyatMetni(Math.abs(altBirim), para.currency, para.yerel);
+  if (!isaretli || altBirim === 0 || metin === "–") return metin;
+  return `${altBirim < 0 ? "\u2212" : "+"}${metin}`;
 }
