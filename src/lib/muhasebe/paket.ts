@@ -82,6 +82,22 @@ export interface PackageVatLine {
   vat: number;
 }
 
+/**
+ * Önceki gün iadeleri (KP-17a, mağaza kasası; gövdenin `iadeler`'i): gün ve şube başına iade belgesi sayısı, toplamı (KDV
+ * dahil), nakdi ve oran (ve vergi kodu) başına KDV'si. Ciroya ve Kasa Z toplamına girmez; nakdi Kasa raporları'nın
+ * "Kasadan çıkan"ına dahildir
+ */
+export interface PackageIadeDay {
+  date: string;
+  branch: string;
+  count: number;
+  total: number;
+  cash: number;
+  /** Oran (ve kod) başına KDV'nin toplamı ve döküm metni ("KDV %20: matrah 93,58 ₺ · KDV 18,72 ₺") */
+  vat: number;
+  vatText: string;
+}
+
 export interface PackageFixed {
   name: string;
   section: string;
@@ -112,6 +128,11 @@ export interface PackageData {
   cash: PackageCashDay[];
   vat: PackageVatLine[];
   fixed: PackageFixed[];
+  /**
+   * Önceki gün iadeleri (mağaza kasası): yalnız ayda iade varken; o zaman ayrı "Önceki gün iadeleri" sekmesi. Kafede alan
+   * yok: paket bugünkü gibi
+   */
+  iadeler?: PackageIadeDay[];
   /**
    * Ay tek kuruş politikasında mı (hesap kuralı sürümü ≥ 2; motorun `tekKurusAt(ay)`, src/server/muhasebe/paket.ts). Paket
    * kendi yuvarlamasını yapmaz: tutarları geldiği gibi yazar, toplamları `money.ts`'in `ayToplam`'ıyla alır: tek kuruş
@@ -240,6 +261,9 @@ function finish(ws: ExcelJS.Worksheet, cols: Col[], rows: number, total: Record<
  * Şubenin paketinde KDV toplamlarının altındaki gri satır: rakamlar paketin kendi faturaları (şubenin, kipine göre işletme
  * geneli de) ve şubenin Z'leridir, doğru kalır; beyan rakamı değildir (KDV beyanı firmanın tek vergi numarasıyla)
  */
+/** "Önceki gün iadeleri" sekmesinin altındaki gri satır */
+export const IADE_PACKAGE_NOTE = "İadeler ciroya ve Kasa Z toplamına girmez; nakit iade Kasa raporları'nın Kasadan çıkan sütununa dahildir.";
+
 export const BRANCH_PACKAGE_VAT_NOTE = "KDV beyanı firma geneli: beyan için bütün şubelerin paketi";
 
 /**
@@ -391,6 +415,25 @@ export function buildPackageWorkbook(d: PackageData): ExcelJS.Workbook {
     Object.fromEntries((["zTotal", "cash", "card", "mealCard", "online", "other", "cashOut", "cashDiff", "okcTotal", "okcVat"] as const).map((k) => [k, cashSum(k)])),
     "Bu ay kasa raporu yok",
   );
+
+  // ---------------------------------------------------------------- Önceki gün iadeleri (yalnız iade varken)
+  if (d.iadeler?.length) {
+    const iadeCols: Col[] = [
+      { key: "date", header: "Gün", width: 12, fmt: DATE },
+      { key: "branch", header: "Şube", width: 14 },
+      { key: "count", header: "İade belgesi", width: 10 },
+      { key: "total", header: "İade toplamı (KDV dahil)", fmt: MONEY },
+      { key: "cash", header: "Nakit iade", fmt: MONEY },
+      { key: "vat", header: "İade KDV'si", fmt: MONEY },
+      { key: "vatText", header: "KDV dökümü", width: 40 },
+    ];
+    const iade = sheet(wb, "Önceki gün iadeleri", iadeCols, `${title} önceki günlerin fişinden yapılan iadeler (mağaza kasası)`);
+    for (const r of d.iadeler) iade.addRow({ ...r, date: excelDate(r.date) });
+    finish(iade, iadeCols, d.iadeler.length, { total: sum(d.iadeler.map((r) => r.total)), cash: sum(d.iadeler.map((r) => r.cash)), vat: sum(d.iadeler.map((r) => r.vat)) }, "");
+    iade.addRow([]);
+    const note = iade.addRow({ date: IADE_PACKAGE_NOTE });
+    note.font = MUTED;
+  }
 
   // ---------------------------------------------------------------- Z KDV dökümü
   const vatCols: Col[] = [

@@ -451,10 +451,12 @@ function AsilposBand({ notes, source }: { notes: AsilposMonthNotes; source: "gec
   // aynı fark iki kez uyarı tonunda görünmez. Tutanlar tek satır (sakin)
   const off = notes.checks.filter((c) => !c.ok);
   const ok = notes.checks.filter((c) => c.ok);
-  if (source === "asilpos" && !notes.warnings.length && !off.length && !ok.length) return null;
+  if (source === "asilpos" && !notes.warnings.length && !off.length && !ok.length && !notes.iade) return null;
   return (
     <div className="mb-4 space-y-2">
       {source === "gecis" ? <Notice tone="neutral" title={notes.info} /> : null}
+      {/* Önceki gün iadeleri (KP-17a, mağaza kasası): ciroya girmez, satışlar değişmez; net ciro ayrı satırda */}
+      {notes.iade ? <Notice tone="neutral" title={notes.iade} /> : null}
       {/* Her ay uyarısı ayrı kutu; ayın rakamını bozar, katlanmaz (veri) */}
       {notes.warnings.map((w) => (
         <Notice key={w} tone="warn" risk="veri" title={w} />

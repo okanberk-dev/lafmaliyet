@@ -1,0 +1,48 @@
+import { Undo2 } from "lucide-react";
+
+import { Card, CardHeader } from "@/components/ui/card";
+import type { PosIadeler } from "@/lib/asilpos/day";
+import { IADE_DOCS_SHOWN, iadeDocsMore, iadeDocView, iadeSummaryRows, iadeVar } from "@/lib/asilpos/iadeler";
+
+/**
+ * Kasa raporu ekranında AsilPOS gününün önceki gün iadeleri (KP-17a, mağaza kasası; src/lib/asilpos/iadeler.ts): belge
+ * sayısı ve toplamı, ödeme yolu başına, KDV, net ciro (satış − iade) ve belge belge (no, asıl fişin günü ve Z no'su, tutar,
+ * neden, süre dışı, satırlar). Ciroya girmez; nakdi "Gün içinde çıkan"dadır. İade yoksa (kafe) kart yok. Sunucu bileşeni.
+ */
+export function IadeCard({ iadeler, zTotal }: { iadeler: PosIadeler | null | undefined; zTotal: number }) {
+  if (!iadeVar(iadeler)) return null;
+  const docs = iadeler.docs.slice(0, IADE_DOCS_SHOWN).map((d, i) => iadeDocView(d, i));
+  const more = iadeDocsMore(iadeler);
+  return (
+    <Card>
+      <CardHeader icon={<Undo2 />} title="Önceki gün iadeleri" description="Önceki günlerin fişinden yapılan iadeler; ciroya girmez, nakdi Gün içinde çıkan'da" />
+      <div className="space-y-3 px-5 pb-5 text-sm">
+        <ul className="divide-y divide-line" aria-label="İadelerin özeti">
+          {iadeSummaryRows(iadeler, zTotal).map(([label, value]) => (
+            <li key={label} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1.5">
+              <span className="min-w-0 break-words text-ink">{label}</span>
+              <span className="min-w-0 break-words text-right text-ink tabular">{value}</span>
+            </li>
+          ))}
+        </ul>
+        {docs.length ? (
+          <section aria-label="İade belgeleri">
+            <h3 className="text-xs font-medium text-ink-mute">İade belgeleri</h3>
+            <ul className="divide-y divide-line">
+              {docs.map((d) => (
+                <li key={d.key} className="py-1.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                    <span className="min-w-0 break-words font-medium text-ink">{d.title}</span>
+                    <span className="shrink-0 text-right text-ink tabular">{d.amount}</span>
+                  </div>
+                  {d.detail ? <p className="break-words text-[13px] leading-5 text-ink-soft">{d.detail}</p> : null}
+                </li>
+              ))}
+              {more > 0 ? <li className="py-1.5 text-ink-mute">{more} iade belgesi daha</li> : null}
+            </ul>
+          </section>
+        ) : null}
+      </div>
+    </Card>
+  );
+}

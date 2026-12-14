@@ -1,13 +1,15 @@
 import "server-only";
 
-import { and, asc, eq, gte, lte, or } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, lte, or } from "drizzle-orm";
 
 import { ALL_BRANCHES, branchScopeLabel, type BranchScope } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { fixedMonthly } from "@/lib/calc/engine";
 import { accountDate, monthLastDay, monthTitle, periodStateOf } from "@/lib/closed-period";
 import { FIXED_PERIODS, FIXED_SECTIONS } from "@/lib/constants";
-import { dateTR } from "@/lib/format";
+import { iadelerOf, iadeVar } from "@/lib/asilpos/iadeler";
+import { dateTR, money } from "@/lib/format";
+import { sumKurus } from "@/lib/money";
 import { invoiceSourceLabel } from "@/lib/import-labels";
 import { roundedPurchaseVat } from "@/lib/kdv";
 import { SHARED_LABEL, UNASSIGNED_LABEL } from "@/lib/invoice-branch";
@@ -58,7 +60,7 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
     await periodsP.catch(() => null);
     throw new PaketKapali(kapali);
   }
-  const [periods, invoices, expenses, reports] = await Promise.all([
+  const [periods, invoices, expenses, reports, iadeRows] = await Promise.all([
     periodsP,
     db
       .select()
@@ -87,6 +89,13 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
       .from(s.cashReports)
       .where(and(gte(s.cashReports.date, from), lte(s.cashReports.date, to), paraBranchWhere(s.cashReports.branchId, scope, branches)))
       .orderBy(asc(s.cashReports.date), asc(s.cashReports.branchId)),
+    // Önceki gün iadeleri (KP-17a, mağaza kasası): yalnız iadesi olan gün (kafede satır yok, paket bugünkü gibi); "Tümü"
+    // kasa raporları gibi ana para birimindeki şubelerin (paraBranchWhere)
+    db
+      .select({ date: s.posDayReports.date, branchId: s.posDayReports.branchId, iadeler: s.posDayReports.iadeler })
+      .from(s.posDayReports)
+      .where(and(gte(s.posDayReports.date, from), lte(s.posDayReports.date, to), isNotNull(s.posDayReports.iadeler), paraBranchWhere(s.posDayReports.branchId, scope, branches)))
+      .orderBy(asc(s.posDayReports.date), asc(s.posDayReports.branchId)),
   ]);
   const branchName = (id: string | null | undefined) => (id ? (branches.find((b) => b.id === id)?.name ?? id) : null);
   const closed = periods.months[month] ?? null;
@@ -103,6 +112,12 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
     return { accountDate: acct ?? r.date, held: false, status: st.kind === "accepted" ? "Kapalı aya sonradan işlendi" : null };
   };
   const fixedInMonth = model.fixedInMonth(month);
+  const iadeler = iadeRows.flatMap((r) => {
+    const b = iadelerOf(r.iadeler);
+    if (!iadeVar(b)) return [];
+    const vatText = b.vat.map((v) => `KDV ${v.code ? `${v.code} ` : ""}%${v.rate}: matrah ${money(v.base)} · KDV ${money(v.vat)}`).join("; ");
+    return [{ date: r.date, branch: branchName(r.branchId) ?? "", count: b.count, total: b.total, cash: b.cash, vat: sumKurus(b.vat.map((v) => v.vat)), vatText }];
+  });
   return {
     month,
     scope: scope === ALL_BRANCHES ? "Bütün şubeler" : branchScopeLabel(scope, branches),
@@ -177,6 +192,7 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
       branch: branchName(f.branchId) ?? SHARED_LABEL,
       note: f.note ?? null,
     })),
+    ...(iadeler.length ? { iadeler } : {}),
   };
 }
 

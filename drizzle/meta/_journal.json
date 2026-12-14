@@ -946,6 +946,13 @@
       "when": 1797153814352,
       "tag": "0134_perakende_ice_aktarma",
       "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1797188005850,
+      "tag": "0135_onceki_gun_iadeleri",
+      "breakpoints": true
     }
   ]
 }

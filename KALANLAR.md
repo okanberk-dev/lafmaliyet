@@ -168,6 +168,29 @@ kopyası ve sabiti eş PR'la (K4) aynı gün güncellenmeli (testler yalnız ken
 karşılaştıran test yok). Kasanın payı K1–K3 (alanı yalnız TRY dışı profilde göndermek, iki yeni kodu `wrong_branch` gibi
 bekletmek, `kind: mobil`) bundan sonra.
 
+**KP-6b panel eşi (11 Ara):** dal `hesap-vergi-kodu` (main'den; sürüm artmaz, davranış değişmez; göç yok). Hesap sözleşmesi §6'ya
+vergi kodlu şubenin oran ve kod başına KDV dökümü satırı eklendi, yeni SHA `7fb2a01b…` (kasanın `vergi-kodu` dalındaki kopyayla
+bayt bayt aynı). Ayrıştırıcı `z.vat[].code`'u reddetmeden düşürür, aynı orandaki iki satırı (Kenya %0 sıfır oranlı ve muaf)
+ayrı tutar, gün KDV'si satırların toplamından (`tests/asilpos-gun-vergi-kodu.test.ts`). Kod saklanmaz: KP-50 ve P11 ekler;
+gün ayrıntısında iki %0 satırı bugün aynı etiketle görünür. Kenya'nın günü P12'ye dek kabul kapısında 503.
+
+**KP-17 c panel payı, önceki gün iadeleri (12 Ara):** dal `gun-iadeleri` (`hesap-vergi-kodu`'nun ucundan, sürüm 0.77.0, göç
+0135: `pos_day_reports.iadeler`, yalnız ekleme). Gün yükünün `iadeler` bloğu yumuşak okunur (bozuk ya da Σ'si tutmayan blok
+düşer, gün reddedilmez), kendi sütununda saklanır; nakit iade Gün içinde çıkan'a katılır (ön doldurma, otomatik rapor, gün
+sonu e-postası; olması gereken kasanın `z.expectedCash`'iyle tutar, Kasadan çıkanlar'a ve Aylık harcamalar'a yazılmaz).
+Kasa raporu ekranında "Önceki gün iadeleri" kartı, metinde kasanınkiyle bayt bayt aynı blok, Satışlar'ın bandında ayrı satır
+ve net ciro; Gelir-gider'in ciroya etkisi sonraki KP-17 adımında. Hesap sözleşmesi kasanın `gunler-arasi-iade` dalındaki
+kopyayla aynı (SHA `6c89637b…`). Kafenin çıktısı iade işinden önceki koddan sabitlendi (`tests/iade-kafe-sabit*.test.ts`).
+**Sıra:** bu PR önce, kasa 0.54.0 (KP-17a) ondan sonra birleşir; Kenya'nın gününü açan iş (P12, KES kabul kapısı) daha sonra.
+Göç ve sürüm 14 Aralık'ta mağaza zincirinin (göç 0129–0134, sürüm 0.75.0) ve KP-48c'nin (0.76.0) ardına alındı: göç 0135
+(aynı SQL, snapshot zincirin 0134'ünün üstüne yeniden üretildi), sürüm 0.77.0.
+İnceleme düzeltmeleri (12 Ara): asistanın `gun_sonu`'su nakit iadeyi ve iade özetini verir; muhasebe paketinde iade ayrı
+sekmede (ciro ve KDV beyanına etkisi KP-17'nin ciro/KDV adımında); Kasadan çıkanlar boşken formun Gün içinde çıkan'ı AsilPOS'un
+ön doldurmasına kalır; okunamayan blok saklı işaretle otomatik raporun notunda, gün sonu e-postasında ve işlem geçmişinde
+söylenir; kesik belge listesi kuralı gevşedi (liste sayıdan kısaysa Σ ≤ toplam); iade bloğu tarayıcıya gitmez. **Kasa tarafına
+açık:** `iadeler.docs` için bayt bütçesi (yaklaşık 1.200 belgeden sonra gövde 256 KB'ı aşar ve gün 413 alır; belgeler sondan
+kısalsın, `count` kalsın; panel kısa listeyi kabul eder).
+
 **Para birimine hazır olmayan ekranlar (P3, 9 Ara):** dal `para-hazir-ekranlar` (`kp8-gun-para-birimi`'nin ucundan, sürüm
 0.67.2; göç yok). Her panel ekranı tek kayıtta üç sınıftan birinde (`src/lib/ekran-para.ts` `EKRAN_PARA_SINIFI`): parasız
 (17 ekran, her şubede açık), para (42 ekran, para birimi Türk lirası olmayan şubede kapalı), hazır (bugün boş; P8, P10a,

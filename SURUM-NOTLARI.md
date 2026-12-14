@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.77.0 (14 Aralık 2026)
+
+- Mağaza kasasının önceki günlerin fişinden yaptığı iadeler Kasa raporunda ayrı görünür ve nakit iade beklenen nakitten düşülür: iade belgeleri, ödeme türü ve KDV dökümü, net ciro (satış − iade) ayrı satırda; satış rakamları değişmez, Satışlar'da ayın iadesi ayrı satırda yazar. Asistan gün sonunda iadeyi söyler, muhasebe paketinde iadeler ayrı sekmededir; kasanın iade bilgisi okunamazsa otomatik rapor ve gün sonu e-postası bunu açıkça yazar.
+
 ## 0.76.0 (14 Aralık 2026)
 
 - Mağazanın açılış sayımı kâğıtta ya da el okuyucusuyla yapıldıysa sayım bir Excel ya da CSV dosyasından yüklenebilir: açılış sayımı sürerken yalnız yönetici ve müdür sayım ekranındaki "Dosyadan sayım yükle" bağlantısını görür. Yüklemeden önce hangi satırın yazılacağı ve hangisinin neden yazılamayacağı (örneğin katalogda olmayan barkod) gösterilir; sorunlu satırlar yalnız açıkça seçilirse atlanır. Satırlar dosyada yazan sayım zamanıyla kaydedilir, aynı dosya iki kez yüklense de bir kez sayılır, yüklenen dosya sayım sürerken geri alınabilir. Tuzla ve Marina'da hiçbir şey değişmedi.

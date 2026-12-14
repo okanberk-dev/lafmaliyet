@@ -7,7 +7,7 @@ import { partialStart, tillOpenedOn, type TillOpening } from "@/lib/cash-month";
 import { cashDaySubject, cashSubjectBranch, handedToText, lateBell, lateBranchOf, lateByText, LatePayload, lateFields, type LatePayloadT } from "@/lib/cash-requests";
 import { money } from "@/lib/format";
 import { asilposDiffs, type AsilposDiff } from "@/lib/asilpos/diffs";
-import { unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
+import { formAsilposDay, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { switchDayFor } from "@/lib/pos/tills";
 import { okcLateChain, zNoNumber, type OkcLateChain } from "@/lib/okc-z";
@@ -395,7 +395,9 @@ export async function lateCards(now = new Date()): Promise<(LateCard & { branchI
       olderPending: older?.day ?? null,
       // Z no sırası yalnız aynı kasanın günleriyle karşılaştırılır: AsilPOS'a geçişte Z numarası 1'den başlar
       asilpos: {
+        // Onaylar kartı istemci bileşeni: önceki gün iadelerinin bloğu gitmez (formAsilposDay; form yalnız till.iade'yi kullanır)
         ...asilpos,
+        day: formAsilposDay(asilpos.day),
         diffs: asilpos.day ? asilposDiffs(fields, asilpos.day) : [],
         sameTill: {
           prev: !chain.prev || isAsilposDay(chain.prev.date, switchDayFor(switchDays, branchId)) === asilpos.asilpos,

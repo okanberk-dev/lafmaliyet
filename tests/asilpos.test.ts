@@ -594,7 +594,8 @@ test("Kasa formu: AsilPOS düğmesi aynı uygulama kuralından (prefillPlan) ge�
   assert.match(page, /const asilposState = asilposRead \?\? NO_ASILPOS;/);
   assert.match(page, /const NO_ASILPOS = \{ asilpos: false, day: null \} as const;/);
   assert.doesNotMatch(page, /\bloadAsilposDay\(/);
-  assert.match(page, /asilpos=\{asilposState\.day\}/);
+  // Geç rapor: önceki gün iadelerinin bloğu tarayıcıya gitmez (formAsilposDay; tests/iade-inceleme.test.ts)
+  assert.match(page, /asilpos=\{formAsilposDay\(asilposState\.day\)\}/);
   assert.match(page, /asilposMode=\{asilposState\.asilpos\}/);
 });
 
@@ -775,7 +776,7 @@ test("geçiş günü şubenin kendi kasasınındır (çok şube, 27 Kasım karar
   assert.match(ingest, /\$\{GUN_KILIDI_ONEKI\}\$\{branchId\}:\$\{day\.date\}/);
   assert.match(ingest, /const expected = input\.branchId;/);
   assert.match(ingest, /if \(parsed\.data\.sube && parsed\.data\.sube !== expected\) return \{ status: 409, body: \{ error: "wrong_branch"/);
-  assert.match(ingest, /storePosDay\(db, parsed\.data, now, expected\)/, "kabul eden ve yazan aynı şube");
+  assert.match(ingest, /storePosDay\(db, parsed\.data, now, expected, parsed\.iadelerOkunamadi !== undefined \? \{ iadelerOkunamadi: parsed\.iadelerOkunamadi \} : \{\}\)/, "kabul eden ve yazan aynı şube");
   assert.doesNotMatch(ingest, /LEGACY_POS_BRANCH_ID/, "eski kurulumun şubesi yalnız anahtar ve eski kayıt için");
 });
 
