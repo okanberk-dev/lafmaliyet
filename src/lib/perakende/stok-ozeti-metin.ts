@@ -24,6 +24,8 @@ export interface StokOzetiMetinleri {
   ozetYokAciklama: string;
   gercekYok: string;
   gercekYokAciklama: string;
+  denemeYok: string;
+  denemeYokAciklama: string;
   sekmeEtiket: string;
   sekme: { gercek: string; deneme: string };
   denemeNotu: string;
@@ -86,6 +88,8 @@ const TR: StokOzetiMetinleri = {
   ozetYokAciklama: "Kasa stok özetini gün sonunda ve bir sayımı ya da mal kabulü uyguladığında gönderir; ilk özet gelince burada görünür.",
   gercekYok: "Kasa henüz gerçek stok özeti göndermedi",
   gercekYokAciklama: "Yalnız kasanın deneme kipindeki özeti var: Deneme kipi sekmesinde görünür, gerçek stoğa karışmaz.",
+  denemeYok: "Kasanın deneme kipinde özeti yok",
+  denemeYokAciklama: "Kasa gerçek stok özeti gönderince deneme kipinin özeti silinir. Gerçek stok sekmesinde kasanın son özeti görünür.",
   sekmeEtiket: "Hangi özet",
   sekme: { gercek: "Gerçek stok", deneme: "Deneme kipi" },
   denemeNotu: "Kasanın deneme kipindeki özeti: gerçek stok değildir, gerçek özete karışmaz.",
@@ -140,6 +144,8 @@ const EN: StokOzetiMetinleri = {
   ozetYokAciklama: "The till sends its stock summary at the end of the day and when it applies a count or a receipt; the first one will show here.",
   gercekYok: "The till has not sent a live stock summary yet",
   gercekYokAciklama: "There is only a summary from the till's training mode: see the Training mode tab. It is kept apart from live stock.",
+  denemeYok: "No training-mode summary from the till",
+  denemeYokAciklama: "The training-mode summary is cleared when the till sends a live stock summary. See the Live stock tab for the till's latest summary.",
   sekmeEtiket: "Which summary",
   sekme: { gercek: "Live stock", deneme: "Training mode" },
   denemeNotu: "Summary from the till's training mode: this is not live stock and it is kept apart from it.",

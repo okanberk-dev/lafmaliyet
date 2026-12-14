@@ -20,6 +20,7 @@ import { ekranParaKaydi, ekranParadaAcik } from "../src/lib/ekran-para";
 import { MAGAZA_STOK_YOLU, magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
 import {
   bakiyeleriOku,
+  ozetYokDurumu,
   STOK_SAYFA_BOYU,
   stokDurumu,
   stokOzetiAdresi,
@@ -177,12 +178,26 @@ test("metin: iki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; başlı
   assert.equal(stokOzetiMetinleri("sw"), tr, "tanınmayan dil Türkçe");
   const duz = (v: unknown): string[] => (typeof v === "string" ? [v] : typeof v === "function" ? [String((v as (...a: unknown[]) => unknown)(3, "Ada"))] : v && typeof v === "object" ? Object.values(v).flatMap(duz) : []);
   for (const metin of duz(en)) assert.doesNotMatch(metin, /[çğışöüÇĞİŞÖÜ]/, metin);
-  for (const m of [tr, en]) for (const b of [m.baslik, m.ozetYok, m.gercekYok, m.degerBaslik, m.bos, m.sekme.gercek, m.sekme.deneme]) assert.doesNotMatch(b, /\.$/, b);
+  for (const m of [tr, en]) for (const b of [m.baslik, m.ozetYok, m.gercekYok, m.denemeYok, m.degerBaslik, m.bos, m.sekme.gercek, m.sekme.deneme]) assert.doesNotMatch(b, /\.$/, b);
   assert.equal(stokOzetiSayfaBasligi({ locale: "en" }), "Stock summary");
   assert.equal(stokOzetiSayfaBasligi(null), "Stok özeti");
   assert.equal(tr.ozetYok, "Kasa henüz stok özeti göndermedi");
   // Kasanın gönderme nedenleri iki dilde
   for (const m of [tr, en]) assert.deepEqual(Object.keys(m.neden).sort(), ["belge", "deneme_bitti", "gun_sonu"]);
+});
+
+test("özet yok: deneme sekmesinde gerçek özet varken genel 'özet yok' değil, deneme kipinin boş durumu", () => {
+  const v = (gercekVar: boolean, denemeVar: boolean) => ({ gercekVar, denemeVar });
+  assert.equal(ozetYokDurumu(v(false, false), false), "ozetYok");
+  assert.equal(ozetYokDurumu(v(false, false), true), "ozetYok");
+  assert.equal(ozetYokDurumu(v(false, true), false), "gercekYok");
+  assert.equal(ozetYokDurumu(v(true, false), true), "denemeYok", "gerçek özet deneme bakiyelerini sildikten sonra");
+  const tr = stokOzetiMetinleri("tr");
+  const en = stokOzetiMetinleri("en");
+  assert.equal(tr.denemeYok, "Kasanın deneme kipinde özeti yok");
+  assert.equal(en.denemeYok, "No training-mode summary from the till");
+  const bilesen = read("src/components/magaza/stok-ozeti-ekrani.tsx");
+  assert.match(bilesen, /ozetYokDurumu\(veri, deneme\)/, "boş durumu ekran yardımcıdan alır");
 });
 
 test("kaynak: sayfa stok.onay kapısıyla; bileşen veri katmanını içe aktarmaz, değeri yalnız veri.deger varken çizer", () => {

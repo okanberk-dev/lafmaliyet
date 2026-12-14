@@ -219,6 +219,17 @@ export function stokSayfasi<T>(satirlar: readonly T[], sayfa: number, boy = STOK
 }
 
 /** Ekranın adresi (sorgu: q, durum, sayfa, ozet=deneme; varsayılanlar yazılmaz) */
+/**
+ * Gösterilecek özet yokken hangi boş durum: deneme sekmesinde deneme özeti yok (gerçek özet gelince kasa deneme bakiyelerini
+ * siler), gerçek sekmede yalnız deneme özeti var, ya da kasa hiç özet göndermedi
+ */
+export type OzetYokDurumu = "ozetYok" | "gercekYok" | "denemeYok";
+
+export function ozetYokDurumu(veri: Pick<StokOzetiEkranVerisi, "gercekVar" | "denemeVar">, deneme: boolean): OzetYokDurumu {
+  if (deneme) return veri.gercekVar ? "denemeYok" : "ozetYok";
+  return veri.denemeVar ? "gercekYok" : "ozetYok";
+}
+
 export function stokOzetiAdresi(taban: string, p: { q?: string | null; suzgec?: StokSuzgeci; sayfa?: number; deneme?: boolean }): string {
   const u = new URLSearchParams();
   if (p.deneme) u.set("ozet", "deneme");

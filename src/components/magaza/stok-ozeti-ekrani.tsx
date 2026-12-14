@@ -9,7 +9,7 @@ import { fieldControl } from "@/components/ui/form";
 import { EmptyState } from "@/components/ui/misc";
 import { belgeYolu, MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
-import { STOK_SUZGECLERI, stokOzetiAdresi, type StokDurumu, type StokOzetiEkranVerisi as Veri, type StokOzetiSatiri, type StokSuzgeci } from "@/lib/perakende/stok-ozeti";
+import { ozetYokDurumu, STOK_SUZGECLERI, stokOzetiAdresi, type StokDurumu, type StokOzetiEkranVerisi as Veri, type StokOzetiSatiri, type StokSuzgeci } from "@/lib/perakende/stok-ozeti";
 import { stokOzetiMetinleri } from "@/lib/perakende/stok-ozeti-metin";
 import { anMetni, miktarMetni } from "@/lib/perakende/urun-ekrani";
 import { birimAdi, fiyatMetni } from "@/lib/perakende/urun-metin";
@@ -73,11 +73,11 @@ export function StokOzetiEkrani({ veri, b, q, suzgec, deneme }: { veri: Veri; b:
   );
 
   if (!veri.ozet) {
-    const gercekYok = !deneme && veri.denemeVar;
+    const yok = ozetYokDurumu(veri, deneme);
     return (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4" data-ozet-yok={yok}>
         {sekmeler}
-        <EmptyState icon={<Info size={22} aria-hidden="true" />} title={gercekYok ? m.gercekYok : m.ozetYok} description={gercekYok ? m.gercekYokAciklama : m.ozetYokAciklama} />
+        <EmptyState icon={<Info size={22} aria-hidden="true" />} title={m[yok]} description={m[`${yok}Aciklama`]} />
         {sayimBilgisi}
       </div>
     );

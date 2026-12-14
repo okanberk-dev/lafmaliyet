@@ -21,6 +21,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
+import { ozetYokDurumu } from "../src/lib/perakende/stok-ozeti";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.MAGAZA_STOK_OZETI_TEST_DATABASE_URL;
@@ -141,6 +142,7 @@ describe("mağazanın stok özeti, veritabanında", { skip: !SERVER_URL && "MAGA
     const r = await so.stokOzetiEkrani(kisi.ana, "nairobi", {}, db);
     assert.equal(r.ozet, null);
     assert.deepEqual([r.gercekVar, r.denemeVar, r.toplam, r.satirlar.length, r.ozetteOlmayan], [false, false, 0, 0, 0]);
+    assert.equal(ozetYokDurumu(r, false), "ozetYok");
     assert.deepEqual([r.sonSayim, r.acilisYapildi], [null, false]);
     assert.deepEqual(r.sube, { id: "nairobi", name: "Nairobi", country: "KE", currency: "KES" });
     const m = await so.stokOzetiEkrani(kisi.mudur, "nairobi", {}, db);
@@ -276,6 +278,7 @@ describe("mağazanın stok özeti, veritabanında", { skip: !SERVER_URL && "MAGA
     await ozetGonder([[urun.bej, 3]]);
     const sonra = await so.stokOzetiEkrani(kisi.mudur, "nairobi", { deneme: true }, db);
     assert.deepEqual([sonra.ozet, sonra.denemeVar, sonra.gercekVar, sonra.satirlar.length], [null, false, true, 0]);
+    assert.equal(ozetYokDurumu(sonra, true), "denemeYok", "deneme sekmesi genel 'özet yok' demez: gerçek özet var");
   });
 
   test("son sayım ve açılış: onaylı ya da uygulanmış, deneme kipinde değil; süren sayım sayılmaz", async () => {
