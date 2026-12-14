@@ -16,6 +16,9 @@
  *   tarayıcı hiçbir şeyi engellemez, yalnız ihlali `/api/csp-rapor`'a bildirir (Vercel günlüklerinde `[csp]`, panelde
  *   Ayarlar › Hata kaydı). Kayıt 7 gün temiz kalınca `CSP_ENFORCE=1` ile uygulanır (kart karar verir: src/lib/error-log.ts
  *   cspVerdict); geri almak değişkeni silmektir (ikisi de yeniden deploy).
+ *
+ * Tek ek (KP-47b): kamerayla barkod okutan mağaza sayfaları (WASM_YOLLARI) aynı politikayı `script-src`'de
+ * `'wasm-unsafe-eval'` ekiyle alır (okuyucu WebAssembly); öbür bütün sayfaların başlığı değişmez.
  */
 
 /** İhlal raporlarının gittiği uç (src/app/api/csp-rapor/route.ts) */
@@ -37,6 +40,27 @@ const PARASUT_ID_ORIGIN = "https://id.parasut.com";
  * `workletPaths`): script-src'ye `blob:` / `data:` eklenmez. Başka yönerge gevşemez
  */
 export const ELEVENLABS_CONNECT = ["https://api.elevenlabs.io", "wss://api.elevenlabs.io"] as const;
+
+/**
+ * Kamerayla barkod okutmanın (KP-47b; docs/BARKOD.md › Kamerayla okutma) WebAssembly izni: tarayıcının kendi barkod
+ * algılayıcısı yoksa (iPhone Safari, masaüstü Linux ve Windows Chrome) okuyucu WebAssembly'dir (panelin kendi kökeninden,
+ * public/barkod/) ve derlenmesi `script-src`'de `'wasm-unsafe-eval'` ister. İzin YALNIZ kamerayı açabilen mağaza
+ * sayfalarında (sayım, mal kabul ve stok çıkışı belgesi, Ürün bul): öbür bütün sayfaların (kafeler, "Tümü", giriş)
+ * başlığı bayt bayt aynı kalır. `'unsafe-eval'`, başka köken, `blob:` eklenmez. Liste kamerayı yükleyebilen sayfalarla
+ * aynıdır (tests/barkod-kapsam.test.ts sayfaların içe aktarmalarından çıkarıp karşılaştırır). `source` next.config'in
+ * yol kalıbı, `desen` aynı yolun tarayıcıdaki denetimi (wasmYoluMu)
+ */
+export const WASM_YOLLARI: readonly { source: string; desen: RegExp }[] = [
+  { source: "/panel/magaza/sayim/:id(\\d+)", desen: /^\/panel\/magaza\/sayim\/\d+\/?$/ },
+  { source: "/panel/magaza/mal-kabul/:id(\\d+)", desen: /^\/panel\/magaza\/mal-kabul\/\d+\/?$/ },
+  { source: "/panel/magaza/stok-cikisi/:id(\\d+)", desen: /^\/panel\/magaza\/stok-cikisi\/\d+\/?$/ },
+  { source: "/panel/magaza/urun-bul", desen: /^\/panel\/magaza\/urun-bul\/?$/ },
+];
+
+/** Yolun (sorgusuz) sayfa başlığında WebAssembly izni var mı */
+export function wasmYoluMu(yol: string): boolean {
+  return WASM_YOLLARI.some((y) => y.desen.test(yol));
+}
 
 /** Ortamdaki adresin https kökeni (yoksa, bozuksa ya da https değilse null) */
 function httpsOrigin(raw: string | undefined): string | null {
@@ -92,11 +116,12 @@ export function siteImageOrigin(env: Record<string, string | undefined>): string
  * `eval` ve sıcak yenileme websocket'i ister. `frame-ancestors` yalnız uygulanan başlıkta geçerlidir (Report-Only'de
  * tarayıcı yok sayıp uyarı yazar): çekirdekte
  */
-export function fullDirectives(opts: { dev: boolean; env: Record<string, string | undefined> }): Record<string, string[]> {
+export function fullDirectives(opts: { dev: boolean; env: Record<string, string | undefined>; wasm?: boolean }): Record<string, string[]> {
   const core = coreDirectives(opts.env);
   return {
     "default-src": ["'self'"],
-    "script-src": ["'self'", "'unsafe-inline'", ...(opts.dev ? ["'unsafe-eval'"] : [])],
+    // `wasm`: yalnız WASM_YOLLARI'nın sayfaları (kamerayla okutma); başka hiçbir yönerge değişmez
+    "script-src": ["'self'", "'unsafe-inline'", ...(opts.wasm ? ["'wasm-unsafe-eval'"] : []), ...(opts.dev ? ["'unsafe-eval'"] : [])],
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "blob:", "data:", ...siteImageOrigin(opts.env)],
     "font-src": ["'self'", "data:"],
@@ -115,7 +140,7 @@ export function fullDirectives(opts: { dev: boolean; env: Record<string, string 
  * Sayfalara giden başlıklar. `enforce`: tam politika uygulanır (çekirdekle birleşik tek başlık); değilse çekirdek
  * uygulanır, tam politika Report-Only. Raporlar `report-uri` (Firefox, Safari) ve `report-to` (Chromium) ile aynı uca
  */
-export function cspHeaders(opts: { enforce: boolean; dev: boolean; env: Record<string, string | undefined> }): { key: string; value: string }[] {
+export function cspHeaders(opts: { enforce: boolean; dev: boolean; env: Record<string, string | undefined>; wasm?: boolean }): { key: string; value: string }[] {
   const report = { "report-uri": [CSP_REPORT_PATH], "report-to": [CSP_REPORT_GROUP] };
   const full = fullDirectives(opts);
   const reporting = { key: "Reporting-Endpoints", value: `${CSP_REPORT_GROUP}="${CSP_REPORT_PATH}"` };
@@ -127,6 +152,19 @@ export function cspHeaders(opts: { enforce: boolean; dev: boolean; env: Record<s
     { key: "Content-Security-Policy-Report-Only", value: join({ ...full, ...report }) },
     reporting,
   ];
+}
+
+/** Sayfaların bütün kaynak yolu: API ve Next'in derlenmiş dosyaları hariç (fotoğrafın sandbox CSP'si ezilmesin, PDF açılsın) */
+export const SAYFA_YOLU = "/((?!api/|_next/).*)";
+
+/**
+ * next.config'in `headers()` kuralları: bütün sayfalara politika, ardından WASM_YOLLARI'na WebAssembly izinli aynı
+ * politika. Aynı başlık iki kurala uyarsa sonraki geçerlidir (Next › headers › Header Overriding Behavior); iki
+ * politikanın başlık adları aynıdır (kipte ne varsa), mağaza sayfasında hiçbiri iki kez gitmez
+ */
+export function sayfaCspKurallari(opts: { enforce: boolean; dev: boolean; env: Record<string, string | undefined> }): { source: string; headers: { key: string; value: string }[] }[] {
+  const wasmli = cspHeaders({ ...opts, wasm: true });
+  return [{ source: SAYFA_YOLU, headers: cspHeaders(opts) }, ...WASM_YOLLARI.map((y) => ({ source: y.source, headers: wasmli }))];
 }
 
 /** `CSP_ENFORCE` açık mı ("1", "true", "evet") */
