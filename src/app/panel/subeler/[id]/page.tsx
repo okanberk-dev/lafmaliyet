@@ -12,7 +12,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { BRANCH_FEATURES, type BranchFeature, branchFeatures, featureBranches, featureListFor, hasFeature } from "@/lib/branch-features";
-import { BLIND_COUNT_GROUP, BRANCH_IDENTITY_GROUP, CALENDAR_GROUP, COMMISSION_GROUP, ASILPOS_GROUP, SHARED_FOR_NOW, SHIFT_PRESET_GROUP, STOCK_LEDGER_GROUP, TILL_DEVICE_GROUP } from "@/lib/branch-settings/groups";
+import { BLIND_COUNT_GROUP, BRANCH_IDENTITY_GROUP, CALENDAR_GROUP, COMMISSION_GROUP, ASILPOS_GROUP, SHARED_FOR_NOW, SHIFT_PRESET_GROUP, STOCK_LEDGER_GROUP, STORE_VAT_GROUP, TILL_DEVICE_GROUP } from "@/lib/branch-settings/groups";
 import { businessDate } from "@/lib/cash-report";
 import { BRANCH_ID_PATTERN, tillBranches } from "@/lib/branches";
 import { effectiveSettings } from "@/lib/commission/report";
@@ -20,9 +20,11 @@ import { blindCountSettingOn } from "@/lib/kor-sayim";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { LEGACY_POS_BRANCH_ID } from "@/lib/pos/tills";
 import { konsolSubeYolu, panelden } from "@/lib/yonetim-host";
-import { ayarKartiTipteAcik, type TipliAyarKarti } from "@/lib/sube-tipi";
+import { kdvGorunumu } from "@/lib/perakende/vergi";
+import { ayarKartiTipteAcik, isTuruOf, type TipliAyarKarti } from "@/lib/sube-tipi";
 import { shiftPresetsOf } from "@/lib/vardiya";
 import { requireAdmin } from "@/server/auth/dal";
+import { resolveBranchSetting } from "@/server/branch-settings";
 import { branchSettingView } from "@/server/branch-settings-view";
 import { listBranches } from "@/server/branches";
 import { cashSettingsCardData } from "@/server/cash/settings-card";
@@ -42,6 +44,7 @@ import { BlindCountCard } from "./blind-count-card";
 import { StockKipCard } from "./stock-kip-card";
 import { StockInvoiceCard } from "./stock-invoice-card";
 import { CalendarCard } from "./calendar-card";
+import { MagazaKdvCard } from "./magaza-kdv-card";
 import { BranchHoursSection } from "./hours-section";
 import { BranchIdentityCard } from "./kimlik-card";
 import { BranchFeaturesCard } from "./features-card";
@@ -120,7 +123,9 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
   // Paket servis bağlantıları (Trendyol, Yemeksepeti, Getir) yalnız kasası AsilPOS olan şubede: değerler o kasaya gider. ModPOS'lu
   // şubede ve deneme kurulumunda kart yok (sunucu da reddeder)
   const paketServisHere = tillHere && branch.posSource === "asilpos" && kartAcik("paketServis");
-  const [cash, parasut, commission, calendar, device, asilpos, secret, blindCount, shiftPresets, paketServis, stockLedger, invoiceSource, identity, kasaSurum] = await Promise.all([
+  // Mağazanın KDV'si (sahibin kararı, 14 Aralık 2026): yalnız mağaza şubesinde okunur ve çizilir; kafede okuma da kart da yok
+  const magazaHere = isTuruOf(branch.businessType) === "perakende";
+  const [cash, parasut, commission, calendar, device, asilpos, secret, blindCount, shiftPresets, paketServis, stockLedger, invoiceSource, identity, kasaSurum, storeVat] = await Promise.all([
     cashSettingsCardData(branch.id),
     parasutLinkCardData(branch.id),
     branchSettingView(COMMISSION_GROUP, branch.id),
@@ -139,6 +144,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
     branchSettingView(BRANCH_IDENTITY_GROUP, branch.id),
     // Kasanın bildirdiği sürüm: 0.14.0'dan eski kasa kimliği almaz, kart bunu söyler
     asilposHere ? readKasaSurumu(branch.id) : Promise.resolve(null),
+    magazaHere ? resolveBranchSetting(STORE_VAT_GROUP, branch.id) : Promise.resolve(null),
   ]);
   // Menünün kaynağı (kip; docs/ASILPOS.md › Kasanın menü ucu, Kasanın geçiş raporu): AsilPOS kartının altında ayrı kart;
   // panelin istediği ve kasanın uyguladığı kip, kasanın son geçiş raporu, yöneticinin eylemleri (P3 karma, P6 panel)
@@ -206,6 +212,7 @@ async function BranchSettingsContent({ params }: { params: PageProps<"/panel/sub
         />
         {invoiceSource.linked && kartAcik("faturaStok") ? <StockInvoiceCard branchId={branch.id} branchName={branch.name} changes={stockLedger.value.invoiceToStock} today={businessDate(new Date())} /> : null}
         {kartAcik("stokKipi") ? <StockKipCard branchId={branch.id} branchName={branch.name} kip={stockLedger.value.kip} invoicesLinked={invoiceSource.linked} /> : null}
+        {storeVat ? <MagazaKdvCard branchId={branch.id} branchName={branch.name} vergi={kdvGorunumu(branch.country, "tr", storeVat.value.varsayilan)} /> : null}
         {/* Yemek kartı ve platformlar bu şubede kullanılıyorsa (şube özelliği yemek_karti) ya da başka şube bu şubenin
             sürelerini kullanıyorsa (oradaki "X şubesinde düzenle" buraya gelir) */}
         {kartAcik("komisyon") && (hasFeature(branch, "yemek_karti") || commission.link?.sharedWith.length) ? (

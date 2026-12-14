@@ -15,6 +15,10 @@
  * 7. Kör sayım: kasanın ayırt edici sayıları veritabanındayken personelin sayfası (HTML ve RSC yükü), listesi ve uçları o
  *    sayıları ve beklenen/fark anahtarını taşımaz; müdürün sayfası taşır.
  * 8. Düzen: 320 px ve 1280 px'te yatay taşma yok, dokunmatik hedefler en az 44 px; İngilizce şubede Türkçe harf yok.
+ * 9. Farkın para değeri (KP-24b): yönetici (şube çereziyle) fark özetinde eksiğin, fazlanın ve net değeri, tabloda ve kartta
+ *    satırın değerini, onay penceresinde değeri ve (Sıfırla seçiliyse) sıfırlanacakların değerini KES ile görür; maliyeti
+ *    girilmemiş ürün notu; uygulanmış sayımda da. Müdürün sayfası, RSC yükü ve penceresi değer ve maliyet taşımaz. Yöneticinin
+ *    ekranı 320, 768 ve 1280 px'te taşmaz.
  *
  *   createdb lm_onay_e2e
  *   DATABASE_URL=postgres://localhost/lm_onay_e2e npm run build        # göçler ve başlangıç verisi (yerel)
@@ -120,11 +124,14 @@ async function bekle(kosul: () => Promise<boolean>, ms: number, ad: string): Pro
 interface Kisi {
   id: number;
   name: string;
-  role: "manager" | "staff";
+  role: "admin" | "manager" | "staff";
   sv: number;
 }
 
-async function hazirla(sql: postgres.Sql): Promise<{ mudur: Kisi; personel: Kisi; personel2: Kisi; urun: Map<string, number> }> {
+/** Alış maliyetleri (alt birimde; KP-24b): 1. ürün (eksik) ve 20. ürün (sayılmayan) girilmiş, ötekiler boş */
+const MALIYET: Readonly<Record<number, number>> = { 1: 1_234_00, 20: 500_00 };
+
+async function hazirla(sql: postgres.Sql): Promise<{ yonetici: Kisi; mudur: Kisi; personel: Kisi; personel2: Kisi; urun: Map<string, number> }> {
   await sql`DELETE FROM magaza_stok_cihazlari WHERE belge_id IN (SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE})`;
   await sql`DELETE FROM magaza_stok_belge_satirlari WHERE belge_id IN (SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE})`;
   await sql`DELETE FROM magaza_stok_okutmalari WHERE belge_id IN (SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE})`;
@@ -132,15 +139,16 @@ async function hazirla(sql: postgres.Sql): Promise<{ mudur: Kisi; personel: Kisi
   await sql`DELETE FROM magaza_stok_ozetleri WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM perakende_urunler WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM branch_settings WHERE branch_id = ${SUBE}`;
-  await sql`DELETE FROM users WHERE email IN ('e2e-onay-mudur@ornek.test', 'e2e-onay-personel@ornek.test', 'e2e-onay-personel2@ornek.test')`;
+  await sql`DELETE FROM users WHERE email IN ('e2e-onay-yonetici@ornek.test', 'e2e-onay-mudur@ornek.test', 'e2e-onay-personel@ornek.test', 'e2e-onay-personel2@ornek.test')`;
   await sql`DELETE FROM branches WHERE id = ${SUBE}`;
   await sql`INSERT INTO branches (id, name, kind, pos_source, active, sort_order, country, currency, business_type, sector, locale, features)
             VALUES (${SUBE}, 'Westlands E2E', 'fiziksel', 'asilpos', true, 41, 'KE', 'KES', 'perakende', 'ev_yasam', 'en', ${sql.array(["barkod", "varyant", "stok", "malkabul", "sayim"])})`;
   const kisi = async (name: string, email: string, role: Kisi["role"]): Promise<Kisi> => {
     const [r] = await sql<{ id: number; session_version: number }[]>`
-      INSERT INTO users (name, email, role, branch_id, password_hash) VALUES (${name}, ${email}, ${role}, ${SUBE}, 'x') RETURNING id, session_version`;
+      INSERT INTO users (name, email, role, branch_id, password_hash) VALUES (${name}, ${email}, ${role}, ${role === "admin" ? null : SUBE}, 'x') RETURNING id, session_version`;
     return { id: r.id, name, role, sv: r.session_version };
   };
+  const yonetici = await kisi("Asil E2E", "e2e-onay-yonetici@ornek.test", "admin");
   const mudur = await kisi("Wanjiru", "e2e-onay-mudur@ornek.test", "manager");
   const personel = await kisi("Otieno", "e2e-onay-personel@ornek.test", "staff");
   const personel2 = await kisi("Kamau", "e2e-onay-personel2@ornek.test", "staff");
@@ -152,9 +160,10 @@ async function hazirla(sql: postgres.Sql): Promise<{ mudur: Kisi; personel: Kisi
     kategori_yolu: "Bedroom > Bed Linen",
     satis_birimi: "adet",
     fiyat: 1_990_00 + i,
+    alis_maliyeti: MALIYET[i + 1] ?? null,
   }));
   const ids = await sql<{ id: number; barkod: string }[]>`INSERT INTO perakende_urunler ${sql(satirlar)} RETURNING id, barkod`;
-  return { mudur, personel, personel2, urun: new Map(ids.map((x) => [x.barkod, x.id])) };
+  return { yonetici, mudur, personel, personel2, urun: new Map(ids.map((x) => [x.barkod, x.id])) };
 }
 
 function sunucuyuAc(env: Record<string, string>): ChildProcess {
@@ -182,10 +191,21 @@ async function sunucuyuKapat(p: ChildProcess): Promise<void> {
 const TELEFON = (w: number, h: number) => ({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "en-GB" });
 const BILGISAYAR = { viewport: { width: 1280, height: 900 }, locale: "en-GB" };
 
-async function oturumlu(tarayici: Tarayici, imzala: (k: Kisi) => Promise<string>, cerez: string, k: Kisi, o: Record<string, unknown>): Promise<{ baglam: Baglam; sayfa: Sayfa }> {
+async function oturumlu(
+  tarayici: Tarayici,
+  imzala: (k: Kisi) => Promise<string>,
+  cerez: string,
+  k: Kisi,
+  o: Record<string, unknown>,
+  /** Şubesiz yöneticinin şube seçimi (çerezin adı ve şube) */
+  sube?: { cerez: string; id: string },
+): Promise<{ baglam: Baglam; sayfa: Sayfa }> {
   const baglam = await tarayici.newContext(o);
   const guvenli = cerez.startsWith("__Host-");
-  await baglam.addCookies([{ name: cerez, value: await imzala(k), url: guvenli ? BASE.replace(/^http:/, "https:") : BASE, httpOnly: true, secure: guvenli, sameSite: "Lax" }]);
+  await baglam.addCookies([
+    { name: cerez, value: await imzala(k), url: guvenli ? BASE.replace(/^http:/, "https:") : BASE, httpOnly: true, secure: guvenli, sameSite: "Lax" },
+    ...(sube ? [{ name: sube.cerez, value: sube.id, url: BASE, sameSite: "Lax" }] : []),
+  ]);
   const sayfa = await baglam.newPage();
   sayfa.on("pageerror", (e) => hatalar.push(`sayfa hatası (${k.name}): ${e.message}`));
   return { baglam, sayfa };
@@ -283,6 +303,9 @@ async function main() {
   const session = (await import("../src/server/auth/session")) as typeof import("../src/server/auth/session");
   const { signedHeaders } = await import("../src/lib/karaoke/signature");
   const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
+  const { BRANCH_COOKIE } = await import("../src/lib/branches");
+  const { degerYaz } = await import("../src/lib/perakende/sayim-onay-metin");
+  const KES = { currency: "KES", yerel: "en-KE" };
   const imzala = (k: Kisi) => session.signSession({ sub: String(k.id), name: k.name, role: k.role, sv: k.sv });
 
   const sql = postgres(DB_URL, { max: 2, onnotice: () => {} });
@@ -313,7 +336,7 @@ async function main() {
 
   try {
     console.log("Veri: şube, üç kişi, 40 ürün, kasanın anahtarı");
-    const { mudur, personel, personel2, urun } = await hazirla(sql);
+    const { yonetici, mudur, personel, personel2, urun } = await hazirla(sql);
     const { putBranchSetting } = await import("../src/server/branch-settings");
     const db = (await import("../src/server/db")).getDb();
     await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, SUBE, { secret: KASA_ANAHTARI }, "e2e"));
@@ -473,6 +496,97 @@ async function main() {
     await ingilizce(mt.sayfa, "Fark listesi (telefon)");
     await ekran(mt.sayfa, "onay-fark-320");
 
+    // 9. Farkın para değeri (KP-24b): yönetici görür, müdür görmez
+    console.log("9. Farkın değeri: yönetici görür (KES), müdür görmez");
+    const farkOf = async (i: number) => (await sql<{ fark: number | null }[]>`SELECT fark FROM magaza_stok_belge_satirlari WHERE belge_id = ${belge} AND urun_id = ${id(i)}`)[0]?.fark ?? null;
+    const fark1 = (await farkOf(1)) ?? 0;
+    const eksikDeger = -fark1 * MALIYET[1];
+    const sifirDeger = KOR.sayilmayan * MALIYET[20];
+    const tutarlar = [degerYaz(eksikDeger, KES), degerYaz(-eksikDeger, KES, true), degerYaz(sifirDeger, KES)];
+    denetle(fark1 < 0 && (await farkOf(2))! < 0, `1. ürün (maliyetli) ve 2. ürün (maliyetsiz) eksik (${fark1}, ${await farkOf(2)})`);
+    const y = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, yonetici, BILGISAYAR, { cerez: BRANCH_COOKIE, id: SUBE });
+    await y.sayfa.goto(`${BASE}${SAYIM_YOLU}/${belge}`, { waitUntil: "networkidle" });
+    await y.sayfa.waitForSelector("[data-fark-degeri]", { timeout: 20_000 });
+    const yOzet = await y.sayfa.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-fark-degeri] [data-ozet]")].map((x) => [x.getAttribute("data-ozet"), x.querySelector("dd")?.textContent ?? ""])));
+    denetle(
+      yOzet["eksik-deger"] === degerYaz(eksikDeger, KES) && yOzet["fazla-deger"] === degerYaz(0, KES) && yOzet["net-deger"] === degerYaz(-eksikDeger, KES, true),
+      `yöneticinin özeti: ${JSON.stringify(yOzet)}`,
+    );
+    const yNot = await metinOf(y.sayfa, "[data-fark-degeri]");
+    denetle(/today's purchase cost/.test(yNot) && /1 product has no purchase cost/.test(yNot), `not ve maliyetsiz ürün ("${yNot.slice(-140)}")`);
+    const yTablo = await y.sayfa.evaluate(
+      (ids) => ({
+        sutun: [...document.querySelectorAll("[data-fark-tablosu] th")].map((x) => x.textContent ?? ""),
+        bir: document.querySelector(`[data-fark-tablosu] [data-fark-satiri="${ids[0]}"] [data-satir-degeri]`)?.textContent ?? "",
+        iki: document.querySelector(`[data-fark-tablosu] [data-fark-satiri="${ids[1]}"] [data-satir-degeri]`)?.textContent ?? "",
+      }),
+      [id(1), id(2)],
+    );
+    denetle(yTablo.sutun.includes("Value") && yTablo.bir === degerYaz(-eksikDeger, KES, true) && yTablo.iki === "No cost", `tablonun değer sütunu: ${JSON.stringify(yTablo)}`);
+    await duzen(y.sayfa, "Farkın değeri (yönetici) 1280 px", false);
+    await ingilizce(y.sayfa, "Farkın değeri (yönetici)");
+    await ekran(y.sayfa, "onay-deger-1280");
+    // Onay penceresi: Değiştirme'de sıfırlanacak değeri yok, maliyetsiz 1; Sıfırla'da sıfırlanacakların değeri, maliyetsiz 2
+    const pencereDegeri = async (karar: "degistirme" | "sifirla") => {
+      await y.sayfa.click(`[data-karar='${karar}']`);
+      await y.sayfa.click("[data-onayla]");
+      await y.sayfa.waitForSelector("[data-onay-degeri]");
+      const r = await y.sayfa.evaluate(() => ({
+        metin: document.querySelector("[data-onay-degeri]")?.textContent ?? "",
+        sifir: document.querySelector("[data-sifirlanacak-deger]")?.textContent ?? null,
+        dahil: document.querySelector("[data-sifirlama-dahil-net]")?.textContent ?? null,
+        maliyetsiz: document.querySelector("[data-pencere-maliyetsiz]")?.getAttribute("data-pencere-maliyetsiz") ?? null,
+      }));
+      await duzen(y.sayfa, `Onay penceresi (yönetici, ${karar}) 1280 px`, false);
+      await ingilizce(y.sayfa, `Onay penceresi (yönetici, ${karar})`);
+      await y.sayfa.getByRole("button", { name: "Not now" }).click();
+      await y.sayfa.waitForFunction(() => !document.querySelector("dialog[open]"));
+      return r;
+    };
+    const pd = await pencereDegeri("degistirme");
+    denetle(pd.metin.includes(degerYaz(-eksikDeger, KES, true)) && pd.sifir === null && pd.dahil === null && pd.maliyetsiz === "1", `pencere (Keep): ${JSON.stringify(pd)}`);
+    const ps = await pencereDegeri("sifirla");
+    denetle(
+      ps.sifir?.includes(degerYaz(sifirDeger, KES)) === true && ps.dahil?.includes(degerYaz(-eksikDeger - sifirDeger, KES, true)) === true && ps.maliyetsiz === "2",
+      `pencere (Set to zero; sıfırlama dahil net): ${JSON.stringify(ps)}`,
+    );
+    await ekran(y.sayfa, "onay-deger-pencere-1280");
+    for (const [w, h, ad] of [
+      [768, 1024, "768"],
+      [320, 640, "320"],
+    ] as const) {
+      const yt = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, yonetici, w === 320 ? TELEFON(w, h) : { viewport: { width: w, height: h }, locale: "en-GB" }, { cerez: BRANCH_COOKIE, id: SUBE });
+      await yt.sayfa.goto(`${BASE}${SAYIM_YOLU}/${belge}`, { waitUntil: "networkidle" });
+      await yt.sayfa.waitForSelector("[data-fark-degeri]", { timeout: 20_000 });
+      if (w === 320) {
+        const kart = await metinOf(yt.sayfa, `[data-fark-kartlari] [data-fark-satiri="${id(1)}"] [data-satir-degeri]`);
+        denetle(kart.includes(degerYaz(-eksikDeger, KES, true)), `kartta satırın değeri ("${kart}")`);
+      }
+      await duzen(yt.sayfa, `Farkın değeri (yönetici) ${ad} px`, w === 320);
+      await ekran(yt.sayfa, `onay-deger-${ad}`);
+      await yt.baglam.close();
+    }
+    // Müdür: sayfa, RSC yükü ve pencere değer ve maliyet taşımaz
+    const mudurYanitlari = await m.sayfa.evaluate(
+      async ({ yol }) =>
+        Promise.all(
+          ([{}, { RSC: "1" }] as Record<string, string>[]).map(async (h) => {
+            const r = await fetch(yol, { headers: h, cache: "no-store" });
+            return { u: `${yol}${h.RSC ? " (RSC)" : ""}`, durum: r.status, metin: await r.text() };
+          }),
+        ),
+      { yol: `${SAYIM_YOLU}/${belge}` },
+    );
+    for (const x of mudurYanitlari) {
+      const iz = [...tutarlar.filter((t) => x.metin.includes(t)), ...["data-fark-degeri", "data-satir-degeri", "alisMaliyeti", "alis_maliyeti", '"deger"', "purchase cost"].filter((t) => x.metin.includes(t))];
+      denetle(x.durum === 200 && iz.length === 0, `müdür · ${x.u}: ${x.metin.length} bayt; değer ve maliyet yok${iz.length ? ` (SIZAN: ${iz.join(", ")})` : ""}`);
+    }
+    const yRsc = await y.sayfa.evaluate(async (yol) => (await fetch(yol, { headers: { RSC: "1" }, cache: "no-store" })).text(), `${SAYIM_YOLU}/${belge}`);
+    denetle(yRsc.includes('"deger"') && tutarlar.slice(0, 2).every((t) => yRsc.includes(t)), "yöneticinin RSC yükü değeri taşır (denetim boş değil)");
+    await m.sayfa.reload({ waitUntil: "networkidle" });
+    await m.sayfa.waitForSelector("[data-fark-tablosu]");
+    denetle(await m.sayfa.evaluate(() => !document.querySelector("[data-fark-degeri]") && ![...document.querySelectorAll("[data-fark-tablosu] th")].some((x) => x.textContent === "Value")), "müdürün ekranında değer özeti ve sütunu yok");
+
     // 5. Onay: seçimsiz kapalı; Sıfırla ile onay; kasa uyguladı
     console.log("5. Onay (Sıfırla) ve kasanın uygulaması");
     const kapali = await m.sayfa.evaluate(() => (document.querySelector("[data-onayla]") as HTMLButtonElement | null)?.disabled ?? null);
@@ -484,6 +598,7 @@ async function main() {
     await m.sayfa.waitForSelector("[data-onay-penceresi]");
     const pencere = await metinOf(m.sayfa, "dialog[open]");
     denetle(/can't be undone/i.test(pencere) && /set to zero/i.test(pencere), `onay penceresi geri alınmaz der ve özeti gösterir ("${pencere.slice(0, 160)}")`);
+    denetle(!/purchase cost|KES/.test(pencere) && (await m.sayfa.evaluate(() => !document.querySelector("[data-onay-degeri]"))), "müdürün onay penceresinde değer yok");
     await ingilizce(m.sayfa, "Onay penceresi");
     await ekran(m.sayfa, "onay-pencere-1280");
     await m.sayfa.click("[data-onay-onay]");
@@ -498,6 +613,10 @@ async function main() {
     const geriCek = await m.sayfa.evaluate(() => !!document.querySelector("[data-eylem='geri_cek']"));
     denetle(/Applied at the till/.test(kart) && /didn't apply 1 line/.test(kart) && /can't be withdrawn/.test(kart) && !geriCek, `uygulandı: uygulanmayan satır ve "geri çekilemez", Geri çek yok ("${kart.slice(0, 140)}")`);
     await ekran(m.sayfa, "onay-uygulandi-1280");
+    // Uygulanmış sayımda yönetici değeri bugünkü alış maliyetiyle görür
+    await y.sayfa.reload({ waitUntil: "networkidle" });
+    await y.sayfa.waitForSelector("[data-sayim-durumu='uygulandi']");
+    denetle((await metinOf(y.sayfa, "[data-ozet='net-deger'] dd")) === degerYaz(-eksikDeger, KES, true), "uygulanmış sayımda yönetici değeri görür");
 
     // 7. Kör sayım (uygulanmış sayım, kasanın sayıları veritabanında)
     console.log("7. Kör sayım: personelin sayfaları ve uçları kasanın sayılarını taşımaz");
@@ -524,7 +643,7 @@ async function main() {
       );
     for (const y of await yanitlar(p.sayfa, belge)) {
       const sizan = yasak.filter((n) => new RegExp(`(?<![0-9])${n}(?![0-9])`).test(y.metin) || y.metin.includes(n.toLocaleString("en-GB")));
-      const anahtar = /"(beklenen|fark|bakiye|sayilmadi|egitim|kasaDurumu)"\s*:/.test(y.metin);
+      const anahtar = /"(beklenen|fark|bakiye|sayilmadi|egitim|kasaDurumu|deger|alisMaliyeti)"\s*:/.test(y.metin);
       denetle(y.durum === 200 && !sizan.length && !anahtar, `personel · ${y.u}: ${y.durum}, ${y.metin.length} bayt; kasanın sayıları ve beklenen yok${sizan.length ? ` (SIZAN: ${sizan.join(", ")})` : ""}`);
     }
     const mudurSayfasi = (await yanitlar(m.sayfa, belge))[0].metin;
@@ -592,7 +711,7 @@ async function main() {
     await duzen(b.sayfa, "Sayımlar 1280 px", false);
     await ekran(b.sayfa, "onay-sayimlar-1280");
 
-    for (const x of [p, k, m, mt, b]) await x.baglam.close();
+    for (const x of [p, k, m, mt, b, y]) await x.baglam.close();
   } finally {
     await tarayici.close();
     if (sunucu) await sunucuyuKapat(sunucu);

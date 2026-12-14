@@ -10,6 +10,7 @@ import { MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari"
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import { SON_OKUTULANLAR_EN_COK } from "@/lib/perakende/urun-ekrani";
 import { hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
+import { kdvKoduGosterimi } from "@/lib/perakende/vergi";
 import { magazaUrunBul, magazaUrunKarti } from "@/server/actions/magaza-urun";
 import type { UrunKarti } from "@/server/perakende/urun-bul";
 
@@ -34,7 +35,7 @@ interface SonOkutulan {
 
 type Durum = { tur: "bos" } | { tur: "kart"; kart: UrunKarti } | { tur: "yok"; kod: string } | { tur: "hata"; metin: string };
 
-export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu }: { subeId: string; kisiId: number; b: Bicim; katalogYonet: boolean; okuyucu: boolean }) {
+export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu, kdvKodlu }: { subeId: string; kisiId: number; b: Bicim; katalogYonet: boolean; okuyucu: boolean; kdvKodlu: boolean }) {
   const m = urunMetinleri(b.dil);
   const anahtar = `asilpos.urunbul.son:${subeId}:${kisiId}`;
   const [durum, setDurum] = useState<Durum>({ tur: "bos" });
@@ -125,7 +126,7 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu }: { su
             ) : null}
           </div>
         ) : null}
-        {durum.tur === "kart" ? <Kart kart={durum.kart} b={b} katalogYonet={katalogYonet} onCesit={ac} /> : null}
+        {durum.tur === "kart" ? <Kart kart={durum.kart} b={b} katalogYonet={katalogYonet} kdvKodlu={kdvKodlu} onCesit={ac} /> : null}
       </div>
       <section className="flex flex-col gap-2" data-son-okutulanlar="">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
@@ -151,7 +152,7 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu }: { su
   );
 }
 
-function Kart({ kart, b, katalogYonet, onCesit }: { kart: UrunKarti; b: Bicim; katalogYonet: boolean; onCesit: (id: number) => void }) {
+function Kart({ kart, b, katalogYonet, kdvKodlu, onCesit }: { kart: UrunKarti; b: Bicim; katalogYonet: boolean; kdvKodlu: boolean; onCesit: (id: number) => void }) {
   const m = urunMetinleri(b.dil);
   const u = kart.urun;
   return (
@@ -165,7 +166,7 @@ function Kart({ kart, b, katalogYonet, onCesit }: { kart: UrunKarti; b: Bicim; k
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="text-lg font-semibold break-words text-ink">{u.ad}</h2>
           <Nitelikler n={u.nitelikler} />
-          <span className="text-xs break-all text-ink-mute">{[u.barkod, u.sku ? `${m.skuKisa} ${u.sku}` : null, u.vergiKodu ? `${m.sutun.vergi} ${u.vergiKodu}` : null].filter(Boolean).join(" · ")}</span>
+          <span className="text-xs break-all text-ink-mute">{[u.barkod, u.sku ? `${m.skuKisa} ${u.sku}` : null, u.vergiKodu ? `${kdvKodlu ? m.sutun.vergi : m.kdv.kisa} ${kdvKoduGosterimi(u.vergiKodu, kdvKodlu, b.dil)}` : null].filter(Boolean).join(" · ")}</span>
         </div>
         <DurumRozeti aktif={u.aktif} arsivlendi={u.arsivlendi} dil={b.dil} />
       </div>

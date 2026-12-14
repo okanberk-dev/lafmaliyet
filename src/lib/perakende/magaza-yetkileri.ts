@@ -88,7 +88,7 @@ export interface YetkiSatiri {
   eylemler?: readonly string[];
   /** Hücrenin açıklaması: izinli hücrede "kör sayım", izinsiz hücrede "eylem reddeder" gibi */
   not?: Partial<Record<MagazaKisisi, string>>;
-  /** Sahibin kararı bekleyen ya da başka işe kalan (S13, S16, KP-24b): belgede satırın sonunda */
+  /** Sahibin kararı bekleyen ya da başka işe kalan (S13, S16): belgede satırın sonunda */
   soru?: string;
 }
 
@@ -196,9 +196,9 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
   {
     id: "urun-yaz",
     tur: "eylem",
-    ad: "Ürün ekle, düzenle, arşivle; kategori ve vergi kodu",
+    ad: "Ürün ekle, düzenle, arşivle; kategori, vergi kodu ve mağazanın KDV'si",
     yetenek: ["katalog.yonet"],
-    eylemler: ["magazaUrunuKaydet", "magazaUrunuArsivle", "magazaUrununuAc"],
+    eylemler: ["magazaUrunuKaydet", "magazaUrunuArsivle", "magazaUrununuAc", "magazaKdvKaydet"],
     not: { mudur: "kendi mağazasının" },
     soru: "S13: plan varsayımı \"bugün Asil'in yöneticisi\"; kod müdüre açık",
   },
@@ -242,8 +242,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     ad: "Farkın ve stoğun para değeri",
     yetenek: ["stok.onay"],
     yalnizYonetici: true,
-    not: { yonetici: "alış maliyetiyle; stoğunki Stok özeti'nde" },
-    soru: "KP-24b: farkın para değeri sayım onayında henüz yok",
+    not: { yonetici: "alış maliyetiyle; stoğunki Stok özeti'nde, farkınki sayım onayında" },
   },
   // ---- Kasa ve kayıt
   { id: "kasiyer", tur: "kasa", ad: "Kasiyerin satış ekranında stok adedi (S16)" },

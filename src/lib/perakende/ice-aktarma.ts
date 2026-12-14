@@ -13,6 +13,7 @@
 
 import {
   denetimKarakteriVar,
+  kodYaz,
   metinYaz,
   NITELIK_ADI_EN_COK,
   niteliklerHatasi,
@@ -21,8 +22,10 @@ import {
   SATIS_BIRIMLERI,
   semaHatasi,
   URUN_ALANLARI,
+  vergiKoduHatasi,
   type SatisBirimi,
 } from "./katalog";
+import { magazaVergisi } from "./vergi";
 import {
   hucreMetni,
   ICE_GIRDI_EN_COK,
@@ -453,9 +456,14 @@ export interface HucreHatasi {
 /** Hücrenin yorumu: değer, boş (değişmez), temizle ("-") ya da hata */
 export type HucreSonucu<T = unknown> = { deger: T } | { bos: true } | { temizle: true } | { hata: HucreHatasi };
 
-/** Okuma bağlamı: şubenin para birimi ve sayaçlar (sayı hücresinden gelen barkod ya da SKU notu) */
+/** Okuma bağlamı: şubenin para birimi, ülkesi ve sayaçlar (sayı hücresinden gelen barkod ya da SKU notu) */
 export interface HucreBaglami {
   currency: string | null | undefined;
+  /**
+   * Şubenin ülkesi (null: tanınmayan, Türkiye sayılır; vergi.ts `magazaVergisi`). Türkiye'de vergi kodu hücresi KDV oranı
+   * olarak okunur (`kdvOraniOku`); verilmezse vergi kodu yalnız katalog şemasıyla okunur
+   */
+  country?: string | null;
   sayac?: { sayiKod: number };
 }
 
@@ -643,6 +651,7 @@ export function hucreOku(alan: IceAlan | "nitelik", h: HamHucre, ctx: HucreBagla
       if (!/^\d{1,10}$/.test(t) || Number(t) < 1 || Number(t) > PANEL_NO_EN_COK) return hata("panel_no_gecersiz");
       return { deger: Number(t) };
     }
+    if (alan === "vergiKodu" && ctx.country !== undefined && !magazaVergisi(ctx.country).kodGider) return kdvOraniOku(kod, ctx.country);
     deger = kod;
   } else if (tur === "tutar") {
     const r = dosyaTutariOku(sayi ?? metin, ctx.currency);
@@ -658,6 +667,17 @@ export function hucreOku(alan: IceAlan | "nitelik", h: HamHucre, ctx: HucreBagla
     deger = e;
   }
   return alanSemasi(alan as Exclude<IceAlan, "panelNo">, deger);
+}
+
+/**
+ * Türkiye mağazasının vergi kodu hücresi: kod KDV oranının kendisidir (src/lib/perakende/vergi.ts). Ekranlardaki gibi
+ * yazılan "%20" ya da "20%" 20 okunur; biçimi tutmayan değer Kenya'nın kod örneğini değil ülkenin oranlarını söyler ("KDV
+ * oranı %20, %10, %1 ya da %0 olmalı"). Tabloda olmayan oran (ör. 18) planın kuralında aynı cümleyle reddedilir
+ */
+function kdvOraniOku(kod: string, country: string | null): HucreSonucu {
+  const oran = (kodYaz(kod) ?? "").replace(/^%|%$/g, "");
+  const r = oran ? alanSemasi("vergiKodu", oran) : null;
+  return r && !("hata" in r) ? r : hata("sema", undefined, vergiKoduHatasi({ country }));
 }
 
 /** Değerin alan şemasıyla normalleşmiş hali ya da `sema` */

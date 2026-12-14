@@ -116,6 +116,46 @@ export interface UrunMetinleri {
   kraIpucu: string;
   vergiKodu: string;
   vergiVarsayilan: (kod: string) => string;
+  /** Mağazanın KDV'si (sahibin kararı, 14 Aralık 2026; docs/PERAKENDE-KATALOG.md §7.1) */
+  kdv: {
+    baslik: string;
+    aciklama: string;
+    secim: string;
+    /** Şube ayarları kartındaki alan: "<şube>: varsayılan KDV oranı" (kısaltma büyük harfle kalır) */
+    subeAlani: (sube: string) => string;
+    /** Türkiye'de seçimsiz seçenek */
+    secilmedi: string;
+    /** Kenya'da seçimsiz seçenek: kasanın varsayılanı geçer */
+    ulkeninki: (kod: string) => string;
+    /** Önerilen seçeneğin yanında */
+    oneri: string;
+    /** Türkiye'de oran seçilmemiş: kaç ürün kasaya gitmiyor ve önerilen oran */
+    secilmediUyari: (n: number, oneri: string) => string;
+    gecersizUyari: (kod: string) => string;
+    /**
+     * Mağazanın seçimi kasanın kendi varsayılanından farklıyken (Türkiye %10, Kenya B; vergi.ts `kasaNotu`): kasada açılan
+     * ürün kasanın varsayılanıyla başlar; seçilen oran kasanın formunda yoksa (Türkiye %1) o ürünler panelde açılır
+     */
+    kasadaAcilan: (kasaKodu: string, formdaYok: string | null) => string;
+    /** Türkiye: yazarkasada her oranın departmanı */
+    okc: string;
+    kaydedildi: (ad: string) => string;
+    /** Seçim kaldırıldı; Kenya'da kasanın varsayılanı (B) geçer (`ulkeninki` kodu), Türkiye'de null */
+    kaldirildi: (ulkeninki: string | null) => string;
+    kaydediliyor: string;
+    /** Ürün formundaki alan (Türkiye) */
+    alan: string;
+    /** Ürün formunda ve toplu işlemde boş seçenek: mağazanın oranı ya da "seçilmedi" (seçenek yazısı dar kutuda kısalır) */
+    urunVarsayilan: (ad: string | null) => string;
+    /** Ürün formundaki alanın ipucu, mağaza oran seçmişken */
+    alanIpucu: string;
+    /** Mağaza oran seçmemişken ürün formunda ve toplu işlemde alanın altındaki uyarı: boş kalan ürün kasaya gitmez */
+    secilmediAlan: string;
+    topluTur: string;
+    topluIpucu: (oranlar: string) => string;
+    /** Listede kısa etiket ("KDV %20") */
+    kisa: string;
+  };
   menseUlke: string;
   ambalajBirimi: string;
   miktarBirimi: string;
@@ -291,6 +331,31 @@ const TR: UrunMetinleri = {
   kraIpucu: "Kasanın vergi bildirimi için; bilinmiyorsa boş kalabilir",
   vergiKodu: "Vergi kodu",
   vergiVarsayilan: (kod) => `Boşsa şubenin varsayılanı (${kod})`,
+  kdv: {
+    baslik: "Mağazanın KDV'si",
+    aciklama: "Kendi oranı seçilmemiş ürünler kasaya bu oranla gider. Ürünün formunda ürüne ayrı oran seçebilirsiniz.",
+    secim: "Varsayılan KDV oranı",
+    subeAlani: (sube) => `${sube}: varsayılan KDV oranı`,
+    secilmedi: "Seçilmedi",
+    ulkeninki: (kod) => `Seçilmedi: kasanın varsayılanı (${kod})`,
+    oneri: "ev ve yaşam ürünlerinde genellikle bu",
+    secilmediUyari: (n, oneri) =>
+      `KDV oranı seçilmedi: kendi oranı olmayan ${n > 0 ? `${n.toLocaleString("tr-TR")} ürün` : "ürünler"} kasaya gönderilmiyor. Ev ve yaşam ürünlerinde genellikle ${oneri} kullanılır.`,
+    gecersizUyari: (kod) => `Kayıtlı oran (${kod}) bu ülkenin oranlarından biri değil ve kullanılmıyor: yeniden seçin.`,
+    kasadaAcilan: (kod, yok) =>
+      `Kasada doğrudan açılan ürünler yine kasanın varsayılanıyla (${kod}) başlar; onların oranını kasada seçin.${yok ? ` Kasanın ürün formunda ${yok} seçeneği yok: bu orandaki ürünleri panelde açın.` : ""}`,
+    okc: "Yazarkasada (ÖKC) kullandığınız her KDV oranı için bir departman tanımlı olmalı (özellikle %1); bu, kasa tarafında kurulur.",
+    kaydedildi: (ad) => `Mağazanın KDV'si: ${ad}`,
+    kaldirildi: (kod) => (kod ? `Mağazanın KDV seçimi kaldırıldı; kasanın varsayılanı (${kod}) geçer` : "Mağazanın KDV seçimi kaldırıldı"),
+    kaydediliyor: "Kaydediliyor…",
+    alan: "KDV oranı",
+    urunVarsayilan: (ad) => (ad ? `Mağazanın oranı (${ad})` : "Mağazanın oranı (seçilmedi)"),
+    alanIpucu: "Boş bırakırsanız mağazanın oranı geçer",
+    secilmediAlan: "Mağazanın KDV oranı seçilmedi: KDV oranı boş kalan ürün kasaya gitmez.",
+    topluTur: "KDV oranı ata",
+    topluIpucu: (oranlar) => `${oranlar}; boş bırakılırsa mağazanın oranı`,
+    kisa: "KDV",
+  },
   menseUlke: "Menşe ülke",
   ambalajBirimi: "Ambalaj birimi",
   miktarBirimi: "Miktar birimi",
@@ -475,6 +540,31 @@ const EN: UrunMetinleri = {
   kraIpucu: "For the till's tax reporting; may stay empty if not known",
   vergiKodu: "Tax code",
   vergiVarsayilan: (kod) => `Empty means the branch default (${kod})`,
+  kdv: {
+    baslik: "Store VAT",
+    aciklama: "Products without their own rate go to the till with this rate. You can choose a separate rate on a product's form.",
+    secim: "Default VAT rate",
+    subeAlani: (sube) => `${sube}: default VAT rate`,
+    secilmedi: "Not chosen",
+    ulkeninki: (kod) => `Not chosen: the till default (${kod})`,
+    oneri: "usual for home and living products",
+    secilmediUyari: (n, oneri) =>
+      `No VAT rate chosen: ${n === 1 ? "1 product without its own rate is" : n > 1 ? `${n.toLocaleString("en-GB")} products without their own rate are` : "products without their own rate are"} not sent to the till. Home and living products usually use the ${oneri}.`,
+    gecersizUyari: (kod) => `The saved rate (${kod}) is not one of this country's rates and is not used: choose again.`,
+    kasadaAcilan: (kod, yok) =>
+      `Products created directly on the till still start with the till default (${kod}); set their rate on the till.${yok ? ` The till's product form has no ${yok} option: add products at this rate here in the panel.` : ""}`,
+    okc: "The fiscal till needs a department for each VAT rate you use (especially 1%); this is set up on the till.",
+    kaydedildi: (ad) => `Store VAT: ${ad}`,
+    kaldirildi: (kod) => (kod ? `Store VAT choice cleared; the till default (${kod}) applies` : "Store VAT choice cleared"),
+    kaydediliyor: "Saving…",
+    alan: "VAT rate",
+    urunVarsayilan: (ad) => (ad ? `Store rate (${ad})` : "Store rate (not chosen)"),
+    alanIpucu: "Left empty, the store rate applies",
+    secilmediAlan: "The store has no VAT rate chosen: a product with no VAT rate is not sent to the till.",
+    topluTur: "Set the VAT rate",
+    topluIpucu: (oranlar) => `${oranlar}; left empty, the store rate`,
+    kisa: "VAT",
+  },
   menseUlke: "Country of origin",
   ambalajBirimi: "Packaging unit",
   miktarBirimi: "Quantity unit",
@@ -618,6 +708,7 @@ const CEVIRI: Readonly<Record<string, string>> = {
   "Kapalı şubenin kataloğu değiştirilemez": "The catalogue of a closed branch cannot be changed",
   "Ürün bu şubenin kataloğunda yok": "This product is not in this store's catalogue",
   "Ürün siz düzenlerken değişti: yeniden yükleyin": "The product changed while you were editing: reload",
+  "Bu oran mağazanın ülkesinin KDV oranlarından biri değil: listeden seçin": "This rate is not one of the store country's VAT rates: choose from the list",
   "Şube bulunamadı": "Branch not found",
   "Ürün arşivde: önce arşivden geri alın": "The product is archived: unarchive it first",
   "Alış maliyetini yalnız yönetici yazar": "Only the owner writes the purchase cost",
@@ -674,7 +765,7 @@ const KALIPLAR: readonly [RegExp, (m: RegExpExecArray) => string][] = [
   [/^Fiyat tam (\w+) olmalı/, (m) => `The price must be a whole ${m[1]} amount (no cents in this currency)`],
   [/^Liste fiyatı tam (\w+) olmalı/, (m) => `The list price must be a whole ${m[1]} amount (no cents in this currency)`],
   [/^Vergi kodu (.+) kodlarından biri olmalı \(boşsa şubenin varsayılanı (\w+)\)$/, (m) => `The tax code must be one of ${m[1]} (empty means the branch default ${m[2]})`],
-  [/şubesinde vergi kodu kullanılmıyor/, () => "This branch does not use tax codes: leave it empty"],
+  [/^KDV oranı (.+) olmalı$/, (m) => `The VAT rate must be ${m[1].replace(/%(\d+)/g, "$1%").replace(" ya da ", " or ")}`],
   [/^Bir üründe en çok (\d+) nitelik olur$/, (m) => `A product has at most ${m[1]} attributes`],
   [/^"(.+)" niteliğinin değerini yazın$/, (m) => `Enter a value for "${m[1]}"`],
   [/^"(.+)" niteliği iki kez yazılmış$/, (m) => `"${m[1]}" is written twice`],

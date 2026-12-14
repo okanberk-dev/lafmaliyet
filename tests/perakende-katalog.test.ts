@@ -212,7 +212,7 @@ test("kodlarda görünmeyen karakter ve tam genişlikli harf ya da rakam reddedi
   assert.equal(denetimKarakteriVar("a b"), false);
 });
 
-test("ürünün kuralları: liste fiyatı satış fiyatından küçük olamaz, KES'te tam şilin, vergi kodu şubenin ülkesinden", () => {
+test("ürünün kuralları: liste fiyatı satış fiyatından küçük olamaz, KES'te tam şilin, vergi kodu (Türkiye'de KDV oranı) şubenin ülkesinden", () => {
   const ke = { country: "KE", currency: "KES" };
   const tr = { country: "TR", currency: "TRY" };
   assert.equal(urunKuraliHatasi({ fiyat: 199_000, listeFiyati: 284_350, vergiKodu: null }, ke), "Liste fiyatı tam KES olmalı (bu para biriminde kuruş yok)");
@@ -222,7 +222,15 @@ test("ürünün kuralları: liste fiyatı satış fiyatından küçük olamaz, K
   assert.equal(urunKuraliHatasi({ fiyat: 199_050, listeFiyati: null, vergiKodu: null }, ke), "Fiyat tam KES olmalı (bu para biriminde kuruş yok)");
   assert.equal(urunKuraliHatasi({ fiyat: 199_000, listeFiyati: null, vergiKodu: "D" }, ke), "Vergi kodu B, C, A kodlarından biri olmalı (boşsa şubenin varsayılanı B)");
   assert.equal(urunKuraliHatasi({ fiyat: 199_050, listeFiyati: null, vergiKodu: null }, tr), null, "Türk lirasında kuruş olur");
-  assert.equal(urunKuraliHatasi({ fiyat: 100, listeFiyati: null, vergiKodu: "B" }, tr), "Türkiye şubesinde vergi kodu kullanılmıyor: boş bırakın");
+  // Türkiye'de vergi kodu KDV oranıdır (sahibin kararı, 14 Aralık 2026; src/lib/perakende/vergi.ts): "20", "10", "1", "0"
+  const trKdv = "KDV oranı %20, %10, %1 ya da %0 olmalı";
+  for (const kod of ["20", "10", "1", "0"]) assert.equal(urunKuraliHatasi({ fiyat: 100, listeFiyati: null, vergiKodu: kod }, tr), null, kod);
+  for (const kod of ["B", "18", "8", "%20", "20%", "5"]) assert.equal(urunKuraliHatasi({ fiyat: 100, listeFiyati: null, vergiKodu: kod }, tr), trKdv, kod);
+  assert.equal(urunKuraliHatasi({ fiyat: 100, listeFiyati: null, vergiKodu: "B" }, { ...tr, vergiVarsayilani: "20" }), trKdv, "mağazanın oranı metni değiştirmez");
+  // Kenya'da metin mağazanın geçerli varsayılanını söyler; seçilmemiş ya da bozuksa B
+  assert.equal(urunKuraliHatasi({ fiyat: 199_000, listeFiyati: null, vergiKodu: "D" }, { ...ke, vergiVarsayilani: "C" }), "Vergi kodu B, C, A kodlarından biri olmalı (boşsa şubenin varsayılanı C)");
+  assert.equal(urunKuraliHatasi({ fiyat: 199_000, listeFiyati: null, vergiKodu: "D" }, { ...ke, vergiVarsayilani: "20" }), "Vergi kodu B, C, A kodlarından biri olmalı (boşsa şubenin varsayılanı B)");
+  assert.equal(urunKuraliHatasi({ fiyat: 199_000, listeFiyati: null, vergiKodu: "20" }, ke), "Vergi kodu B, C, A kodlarından biri olmalı (boşsa şubenin varsayılanı B)", "Türkiye oranı Kenya'da geçmez");
 });
 
 test("yetki: katalog.yonet yönetici ve müdür; personel yok; alış maliyeti yalnız yöneticide", async () => {
@@ -378,6 +386,9 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Mağaza yetkilerinin tarayıcı denemesi (KP-56; npm test'te değil): deneme belgelerini stok belgesinin veri katmanıyla açar
     // (ürün yazmaz; yalnız localhost)
     "scripts/magaza-yetkileri-e2e.ts",
+    // Mağazanın KDV'sinin tarayıcı denemesi (14 Aralık 2026; npm test'te değil): kendi deneme şubelerinin ürünlerini kendi
+    // yerel veritabanında yazar, okur ve siler (yalnız localhost; canlıya hiç bağlanmaz)
+    "scripts/magaza-kdv-e2e.ts",
     // Kamerayla okutmanın tarayıcı denemesi (KP-47b; npm test'te değil): kendi deneme şubesinin üç ürününü ve sayımını
     // yazar ve siler, sayımı stok belgesinin veri katmanıyla açar (yalnız localhost)
     "scripts/barkod-kamera-e2e.ts",

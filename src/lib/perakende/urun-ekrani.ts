@@ -102,11 +102,14 @@ export type TopluSonucu = { degisir: true; yeni: TopluDeger } | { degisir: false
 interface Sube {
   country: string | null;
   currency?: string | null;
+  /** Mağazanın varsayılan KDV kodu (yalnız vergi kodu hatasının cümlesinde) */
+  vergiVarsayilani?: string | null;
 }
 
 /**
  * Toplu işlemin şubeye bağlı ön denetimi (bütün ürünler için aynı): fiyat şubenin kesrinde (KES tam şilin), vergi kodu
- * şubenin ülkesinin kodlarından, sınıflandırma kodu biçiminde. Hata metni ya da null
+ * şubenin ülkesinin KDV tablosundan (src/lib/perakende/vergi.ts; boş: mağazanın oranı), sınıflandırma kodu biçiminde. Hata
+ * metni ya da null
  */
 export function topluIslemHatasi(islem: TopluIslem, sube: Sube): string | null {
   if (islem.tur === "fiyat") return urunKuraliHatasi({ fiyat: islem.fiyat, listeFiyati: null, vergiKodu: null }, sube);

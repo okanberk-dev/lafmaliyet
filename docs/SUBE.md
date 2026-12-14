@@ -741,17 +741,20 @@ birindedir:
 | --- | --- | --- |
 | Parasız | Tutar göstermez ve yazmaz: Vardiya, Kontrol listeleri (düzenleme ve geçmiş dahil), Hatırlatıcılarım, Personel belgeleri, Tahmini stok, Kullanıcılar, Şubeler, Şube ayarları, Yardım, Hesabım | Açık |
 | Para | Tutar gösterir ya da yazar ve henüz şubenin para birimine geçmedi: geri kalan 42 ekran (Genel bakış, Bugün, Kasa raporu, Satışlar, Giderler, Ürünler, Raporlar, Ayarlar…) | Kapalı; Bugün mağaza şubesinde parasız açılır (aşağıda) |
-| Hazır | Şubenin para birimine geçti | Açık |
+| Hazır | Şubenin para birimine geçti: mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım ekranı (KP-24b: yöneticinin farkın değeri) | Açık |
 
 - **Bugün mağaza (perakende) şubesinde parasız açılır** (KP-56, 14 Aralık 2026): Nairobi gibi para birimi Türk lirası
   olmayan mağazada Bugün kapalı değildir; para biçimleyen kart (Şubelerde dün / bugün, İçgörüler, kritik stok, Yaklaşan
   ödemeler) çizilmez, Yapılacaklar'da yalnız parasız ekrana götüren satırlar kalır, "Bugün mağazada" kartı ve
   Hatırlatıcılarım durur. Kafe şubesinde Bugün yabancı para biriminde bugünkü gibi kapalıdır (kayıtta Bugün'ün sınıfı şube
   tipine göre: kafede para, mağazada parasız). Ayrıntı [BUGUN.md › Mağaza şubesinde](BUGUN.md#mağaza-şubesinde).
-- **Bugün hazır ekran yok.** Biçimleyicinin temeli geldi (P5; `paraBicimi`, `seciliPara`, `useParaBicimi`; adımlar
+- **Kafenin hazır ekranı yok** (hazır olanlar yalnız mağazanın yukarıdaki ekranları). Biçimleyicinin temeli geldi (P5; `paraBicimi`, `seciliPara`, `useParaBicimi`; adımlar
   [PARA-BICIMI.md](PARA-BICIMI.md)); ekranları dolduracak işler: P8 (Bugün, Kasa raporu), P10a (Genel bakış, Satışlar,
   Gelir-gider), P10b (Giderler, Aylık harcamalar, Zayi & ikram, Raporlar). Ekranını dönüştüren iş onu "hazır"a taşır ve
   sekme çubuğuna seçili şubenin para birimini verir; hazır ekranın ağacı tl ailesini doğrudan almaz, "₺" / " TL" yazmaz.
+
+### Para birimi: kapalı ekranlar ve eylemler
+
 - **İşletme geneli ekranlar ayrıca kapalı**: Faturalar, Tedarikçiler, cari hesap ve Ödemeler şubesiz (işletme geneli)
   kayıtları gösterir; bu kayıtlar Türk lirası sayılır. Sınıfları ne olursa olsun yabancı para birimli şubede kapalı
   kalırlar ("hazır"a geçmeleri yetmez, ayrı karar ister; kayıtta `isletmeGeneli`).
@@ -798,8 +801,10 @@ görür. Kataloğunda ürün olan şubenin ülkesi, para birimi ve iş türü de
 Kataloğun ürünleri mağazanın kasasına menüyle iner: yeni ürün, ad, fiyat ve kategori değişikliği kasaya kendiliğinden
 gider; arşivlenen ya da satış dışına alınan ürün kasada satıştan kalkar, fiyatı girilmemiş ürün kasaya gitmez. Barkod, stok
 kodu, çeşit ve liste fiyatı da gönderilir; kasada görünmeleri kasanın bunları okuyan güncellemesiyle olur. Alış maliyeti
-kasaya hiç gitmez. Türkiye'deki mağazanın ürünleri şimdilik kasaya gitmez: katalogda ürünün KDV oranı yok ve oran tahminle
-yazılmaz; KDV'nin nereden geleceği kararlaştırılınca iner.
+kasaya hiç gitmez. Mağaza varsayılan KDV oranını ülkesinin oranlarından kendisi seçer ("Mağazanın KDV'si": Ürünler
+ekranında yönetici ve o mağazanın müdürü, Şube ayarları'nda yalnız yönetici); ürün kendi oranını seçebilir. Türkiye'deki
+mağaza oran seçmemişken kendi oranı olmayan ürünler kasaya gitmez: oran tahminle yazılmaz ([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)
+§7.1).
 
 ## Açılış saatleri (4 Aralık 2026)
 
@@ -839,6 +844,7 @@ yazma `src/server/branch-settings.ts`.
 | `pos.menu` Menünün kaynağı | kip: kasa ürünü ve fiyatı nereden alır (`site`, `karma`, `panel`; [ASILPOS.md](ASILPOS.md#kasanın-menü-ucu-30-kasım-2026)). Şube ayarları › AsilPOS › "Menünün kaynağı" kartında yalnız yönetici değiştirir: `site` ↔ `karma` serbest, `panel` kasanın engelsiz ve taze geçiş raporuyla ([ASILPOS.md › Kasanın geçiş raporu](ASILPOS.md#kasanın-geçiş-raporu-30-kasım-2026)) | hayır: bir şubenin kipi öbürünü izlemez | yok; satırı olmayan şube `site` (bugünkü davranış) |
 | `stok.defter` Faturayla stok girişi | faturanın hammaddeye bağlı kalemleri stoğa kendiliğinden girsin mi: **tarihli** değişiklik listesi ("şu günden itibaren aç / kapa"; [STOK-DEFTERI.md](STOK-DEFTERI.md#9-faturayla-stok-girişi-şube-ayarı)). Şube ayarları kartı yalnız şubeye fatura geliyorsa görünür; yalnız yönetici | hayır: ayar şubenin kendisinin | yok; seçilmemişken varsayılan AÇIK (bugünkü davranış: eşlenmiş kalem faturanın gününde girer) |
 | `sube.kimlik` İşletme adı ve fiş | işletme adı, adres, telefon, fiş üstü, fiş altı: AsilPOS kasasının fişinde ve başlığında görünür, bağlantı sorusunun yanıtında `kimlik` olarak kasaya gider ([ASILPOS.md](ASILPOS.md) › Kimlik); yalnız yönetici | hayır: adres ve telefon şubenin | yok; boşken hiçbir alan kasaya gitmez, kasa kendi ayarını kullanır |
+| `magaza.kdv` Mağazanın KDV'si | **yalnız mağaza şubesinde** (iş türü perakende): kendi oranı seçilmemiş ürünlerin kasaya giden KDV kodu, ülkenin tablosundan (Türkiye 20, 10, 1, 0; Kenya B, C, A; [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §7.1). Ürünler ekranında (yönetici ve o mağazanın müdürü) ve Şube ayarları'nda (yalnız yönetici). Seçim aynı işlemde mağazanın menü işaretini oynatır. Kafe şubesinde kart da okuma da yok | hayır: oran mağazanın kendisinin | yok; seçilmemişken Türkiye'de kendi oranı olmayan ürün kasaya gitmez, Kenya'da B |
 
 ### Şube ayarları: "Diğer şubeyle aynı", geçiş ve okuyanlar
 

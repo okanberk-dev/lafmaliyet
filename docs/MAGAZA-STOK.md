@@ -187,10 +187,12 @@ metinler, menü, kör sayım), `tests/magaza-sayim-db.test.ts` (`MAGAZA_SAYIM_TE
 günlüğü, okutma, iki telefon, elle adet, sözlük ve ETag, kapalı sayım, açılış sayımı) ve tarayıcı denemesi
 `scripts/magaza-sayim-e2e.ts` (§10 › Ölçüm). KP-48b: `tests/magaza-sayim-onay.test.ts` (veritabanısız: iki kez sayılmış olabilir,
 geride kalan cihaz, cihaz adı, `kuyrukta`, sürüm, fark özeti, onay düğmesi, süzgeç ve sayfa, eylemlerin geçişlerle eşliği, hata
-eşlemesi, metinlerin iki dilde eşliği, kör sayım kaynak taraması), `tests/magaza-sayim-onay-db.test.ts`
-(`MAGAZA_SAYIM_ONAY_TEST_DATABASE_URL`: Bitir'in cihaz listesi ve eski sürüm, fark listesinin süzgeçleri, araması, sayfası,
-başka şube ve kafe, kör sayım değerle, onay ve yarışı, kasanın uygulaması, saymaya devam, geri çekme, iptal, iptalden sonra
-gelen okutma) ve tarayıcı denemesi `scripts/magaza-sayim-onay-e2e.ts` (§11 › Tarayıcı denemesi). KP-48c:
+eşlemesi, metinlerin iki dilde eşliği, kör sayım kaynak taraması; KP-24b: farkın değeri, kesirli adet ve yuvarlama, Stok
+özeti'yle aynı kural, para biçimi, fark listesinin değerli ve değersiz çizimi, ekranın para sınıfı),
+`tests/magaza-sayim-onay-db.test.ts` (`MAGAZA_SAYIM_ONAY_TEST_DATABASE_URL`: Bitir'in cihaz listesi ve eski sürüm, fark
+listesinin süzgeçleri, araması, sayfası, başka şube ve kafe, kör sayım değerle, onay ve yarışı, kasanın uygulaması, saymaya
+devam, geri çekme, iptal, iptalden sonra gelen okutma; KP-24b: yöneticinin değeri, müdürün yanıtında ve sorgusunda maliyet
+yok, onayın kaydında para yok, uygulanmış sayımda bugünkü maliyet, Türk lirası mağaza) ve tarayıcı denemesi `scripts/magaza-sayim-onay-e2e.ts` (§11 › Tarayıcı denemesi). KP-48c:
 `tests/magaza-sayim-dosya.test.ts` (veritabanısız: başlık eşleme, zaman, adet, plan, kimlik, özet, metinler, yol, sayfanın
 kapısı, sayım ekranındaki bağlantı, ekranın düzeni, kör sayım taraması), `tests/magaza-sayim-dosya-db.test.ts`
 (`MAGAZA_SAYIM_DOSYA_TEST_DATABASE_URL`: yetki ve kafe, yazma, özet, geri alma, Bitir'in cihaz listesi, ölçüm) ve tarayıcı
@@ -200,7 +202,7 @@ denemesi `scripts/magaza-sayim-dosya-e2e.ts` (§13 › Testler).
 
 KP-53 (mağaza belgelerinin bildirimi: "onay bekliyor") geldi: zil ve telefon bildirimi [BILDIRIMLER.md › Mağaza
 belgeleri](BILDIRIMLER.md#mağaza-belgeleri-onay-bekliyor-kp-53-14-aralık-2026). KP-24b (farkın para değeri sayım onayında,
-yalnız yöneticide), kasada KP-17 (iade). KP-24a (Stok özeti ekranı) geldi: §15. KP-49 (mal kabul ve
+yalnız yöneticide) geldi: §11 › Fark listesi. Kasada KP-17 (iade). KP-24a (Stok özeti ekranı) geldi: §15. KP-49 (mal kabul ve
 stok çıkışı ekranları) geldi: §12. KP-48c (dosyadan açılış sayımı) geldi: §13. KP-56 (rol tablosu) geldi: §14; sahibin
 yanıtını bekleyen sorular orada (müdür ürün ve fiyat yönetsin mi, kasiyer stok adedini görsün mü).
 
@@ -477,11 +479,34 @@ iki kez sayılmış olabilir (aynı bölümde aynı ürün iki ayrı cihazdan; b
 harf ve Türkçe I'lar ayırmaz: "İç Raf" = "iç raf" = "IÇ RAF"), bilinmeyen barkod, kasada yok,
 uygulanmayan (kasa uyguladıktan sonra). Arama ad, barkod ve SKU'da (en çok 80 karakter). Süzgeç, arama ve sayfa adreste
 (`?suzgec=&ara=&sayfa=`); sunucuda süzülür, sayfa başına 50 satır. Telefonda (sm altı) kart, bilgisayarda tablo. Özet: fark olan
-ürün, eksik adet, fazla adet. Para yok (farkın para değeri KP-24b'de, yalnız yöneticide: §14).
+ürün, eksik adet, fazla adet.
+
+**Farkın değeri** (KP-24b; yalnız yönetici, §14). Özette eksiğin değeri Σ (−fark) × alış maliyeti, fazlanın değeri
+Σ fark × alış maliyeti ve net değer (fazla − eksik); satırlar `farkOzeti`'ninkiler (onaya giren, farkı sıfır olmayan:
+sayılmayan, kasada olmayan ve reddedilen satır girmez). Tabloda "Değer" sütunu, telefonda kartta bir satır (işaretli tutar,
+maliyeti girilmemiş üründe "Maliyet yok", değere girmeyen satırda "—"). Alış maliyeti girilmemiş ürün değere katılmaz ve
+sayılır: "N ürünün alış maliyeti yok, değere katılmadı". Kural ve yuvarlama Stok özeti'yle ortak
+(`src/lib/perakende/maliyet-tutari.ts`): alt birimde, satırda `Math.round`, eksikte de artı miktarla; maliyeti 0 olan ürün
+girilmiş sayılır (tutarı 0). Kesirli adetin satırda yuvarlanması ortak kuraldandır ve Stok özeti içindir: sayım belgesine
+yalnız adetli birim girer (MAGAZA-STOK-SOZLESME.md › Birim; okutmada "adetle sayılmıyor"), fark tam sayıdır. Kasa uyguladıktan
+sonra kasanın uygulamadığı satırlar ("uygulanmadı" rozetli) adet özetinde olduğu gibi değerde de kalır: değer onaylanan farkın
+değeridir, stokta gerçekleşen değişimin değil. Maliyet ürün kartındaki **bugünkü** alış maliyetidir:
+onaylanmış ve kasanın uyguladığı eski sayımda da bugünkü maliyetle hesaplanır ("Bugünkü alış maliyetiyle"); belgeye ve
+işlem geçmişine para yazılmaz (geçmiş müdüre de açık). Tutar şubenin para birimiyle (`degerYaz` › `fiyatMetni` ›
+`paraBicimi`; KES tam şilin), metinler iki dilde. Veri katmanı (`farkListesi`) değeri yalnız `maliyetGorur` (yönetici) ise
+hesaplar: hafif sorgu bugünkü maliyeti tek seferde seçer, özetin değeri bütün belgenin satırlarından (`farkDegeri`), sayfanın
+satırlarına satırın değeri (`farkSatirDegeri`). Müdürün sorgusu `alis_maliyeti`'ni seçmez, yanıtında `deger` anahtarı yoktur;
+müdürün ve personelin ekranı değişmedi. Sayım ekranı (`/panel/magaza/sayim/[id]`) bu yüzden para sınıfında `hazir`dır
+(`src/lib/ekran-para.ts`): yabancı para birimli mağazada da açık.
 
 **Onay** (`stok.onay`). Kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçilir; **varsayılan yok**, seçmeden Onayla
 kapalı (sunucu da reddeder). Sayılmayan yoksa soru çıkmaz (Değiştirme gönderilir). Pencere: "Onay geri alınmaz; kasa
-uygulamadan önce geri çekebilirsiniz", değişecek ürün, sıfırlanacak ürün, eksik ve fazla adet; kasa eğitimdeyse uyarı. Hatalar
+uygulamadan önce geri çekebilirsiniz", değişecek ürün, sıfırlanacak ürün, eksik ve fazla adet; kasa eğitimdeyse uyarı.
+Yöneticinin penceresinde ayrıca eksiğin ve fazlanın değeri, net değer (yalnız fark: fazla − eksik; sıfırlanacakları
+içermez), Sıfırla seçiliyse sıfırlanacakların değeri (Σ max(0, beklenen) × alış maliyeti; kayıp) ve "sıfırlama dahil net
+değer" (fazla − eksik − sıfırlanacaklar; işlem geçmişinin Sıfırla'da sayılmayanları eksiye katan "net"iyle aynı anlam) ve
+maliyeti girilmemiş ürün sayısı (fark tarafındakiler, Sıfırla seçiliyse
+sıfırlanacaklardakiler de); ikisi de önceden hesaplı, seçim istemcide. Hatalar
 koduyla eşlenir ve şubenin dilinde yazılır (`sayimEylemHatasi`).
 
 **Saymaya devam, iptal, geri çekme** (`stok.onay`; ekranda ve Sayımlar satırında, durumun izin verdiği kadar:
@@ -501,6 +526,10 @@ sayılmayan bilgisi taşımaz (`sayimSonrasi` yetkili alanını yalnız `stok.on
 49 ms, adla arama 69 ms, barkodla arama 74 ms. Aynı belgenin bütün satırları (`belgeGetir`) 4,04 MB JSON: liste bu yüzden
 sunucuda süzülür ve sayfalanır.
 
+Farkın değeri (KP-24b; 12.000 sayılan ve 3.000 sayılmayan satır, okutmasız, 14 Ara, 7 koşunun ortancası): hepsi 1. sayfa
+yönetici (değerle) 59 ms, müdür (değersiz) 44 ms; fark olan 58 / 40 ms; yanıt 13,5 / 11,6 KB. Maliyet hafif sorguyla aynı
+seferde okunur (ayrı sorguyla ilk denemede yönetici 105 / müdür 78 ms idi).
+
 ### Tarayıcı denemesi
 
 `scripts/magaza-sayim-onay-e2e.ts` (derlenmiş panel kendi portunda ve veritabanında; Chromium): personel 320 px telefonda sayar,
@@ -508,10 +537,14 @@ ikinci telefon aynı rafta aynı ürünü okutur ve gönderimin ortasında bağl
 kutusu kapanır; geç gelen okutmalar yazılır; kasa imzalı uçla sonucu gönderir (KP-46b); müdür fark listesini 1280 px tabloda ve
 320 px kartta görür, süzgeçler ve arama; seçimsiz onay kapalı, Sıfırla ile onay; kasa "uygulandı" bildirir, uygulanmayan satır
 görünür, geri çekme yok; ikinci sayımda geri çekme (hazır neden), üçüncüde listeden iptal; personelin sayfası, RSC yükü, listesi
-ve uçları kasanın ayırt edici sayılarını taşımaz; taşma, 44 px ve İngilizce. Son koşu (12 Ara): 59 denetimin hepsi geçti.
+ve uçları kasanın ayırt edici sayılarını taşımaz; taşma, 44 px ve İngilizce. KP-24b: yönetici (şube çereziyle) fark özetinde,
+tabloda, kartta ve onay penceresinde (Değiştirme ve Sıfırla) değeri KES ile görür, uygulanmış sayımda da; müdürün sayfası,
+RSC yükü ve penceresi değer ve maliyet taşımaz; yöneticinin ekranı 320, 768 ve 1280 px'te taşmaz. Son koşu (14 Ara): 84
+denetimin hepsi geçti.
 
-Yeniden koşmak için: `DATABASE_URL=postgres://…/<boş yerel veritabanı> npm run build`, sonra
-`NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=… E2E_PORT=… npx tsx scripts/magaza-sayim-onay-e2e.ts`.
+Yeniden koşmak için: boş yerel veritabanı, `DATABASE_URL=… npx tsx scripts/predeploy.ts`, `npx next build` (Turbopack;
+Tailwind yalnız onunla işler), sonra `NODE_PATH=<playwright'ın node_modules'ü> E2E_DATABASE_URL=… E2E_PORT=… npx tsx
+scripts/magaza-sayim-onay-e2e.ts`.
 
 ## 12. Mal kabul ve stok çıkışı ekranları (KP-49)
 
@@ -783,12 +816,12 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | A Mal kabul aç, okut, tamamla | ✓ | ✓ | ✓ | ✗ |  |
 | A Stok çıkışı aç, okut | ✓ | ✓ | ✓ | ✗ |  |
 | A Stok çıkışını tamamla | ✓ | ✓ | ✗ | ✗ |  |
-| A Ürün ekle, düzenle, arşivle; kategori ve vergi kodu | ✓ | ✓ kendi mağazasının | ✗ | ✗ | S13: plan varsayımı "bugün Asil'in yöneticisi"; kod müdüre açık |
+| A Ürün ekle, düzenle, arşivle; kategori, vergi kodu ve mağazanın KDV'si | ✓ | ✓ kendi mağazasının | ✗ | ✗ | S13: plan varsayımı "bugün Asil'in yöneticisi"; kod müdüre açık |
 | A Satış ve liste fiyatı, indirim, toplu fiyat | ✓ | ✓ kendi mağazasının (kafede fiyat yalnız yöneticinin) | ✗ | ✗ | S13: müdür fiyat yazsın mı, yalnız önersin mi |
 | A Ürünleri dosyadan içe aktar, aktarmayı geri al | ✓ | ✓ alış maliyeti sütunu yazılmaz | ✗ | ✗ |  |
 | A Alış maliyetini görmek ve yazmak | ✓ | ✗ | ✗ | ✗ |  |
 | A Son bilinen stok adedi (Ürün bul, Ürünler) | ✓ | ✓ | ✓ açık sayımın kapsamındaki üründe gizli | ✗ | S16: kör sayımda kapsam dışındaki ürünün adedi personele açık (bugün açık) |
-| A Farkın ve stoğun para değeri | ✓ alış maliyetiyle; stoğunki Stok özeti'nde | ✗ | ✗ | ✗ | KP-24b: farkın para değeri sayım onayında henüz yok |
+| A Farkın ve stoğun para değeri | ✓ alış maliyetiyle; stoğunki Stok özeti'nde, farkınki sayım onayında | ✗ | ✗ | ✗ |  |
 | A Kasiyerin satış ekranında stok adedi (S16) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) | kasa (AsilPOS rolleri) |  |
 | K Mağaza ya da yurt dışı şubenin hesabını şubesiz kaydetmek, şubesini boşaltmak | ✗ eylem reddeder | ✗ | ✗ | ✗ |  |
 
@@ -847,7 +880,8 @@ Uygulama varsayımla ilerledi; yanıt yetenek eşlemesini ya da tek satırı de�
 4. **Yeni hesap:** "böyle şubeye bağlı yeni hesap şubesiz açılamaz" kuralı, açık şubelerin hepsi mağaza ya da yurt dışıyken
    şubesiz yeni hesabı reddeder; kafe şubesi açıkken şubesiz personel bugünkü gibi açılır. *Varsayım:* bu okuma doğru.
 5. **Farkın ve stoğun para değeri:** yalnız yönetici, alış maliyetiyle. Stoğun değeri Stok özeti'nde (§15); farkın değeri
-   sayım onayında KP-24b'de. Müdür ekranı açar ama tutarı görmez.
+   sayım ekranında ve onay penceresinde (KP-24b geldi; §11 › Farkın değeri). Müdür ekranı açar ama tutarı görmez. Sahibin
+   kararı (KP-56 S5) uygulandı; açık soru kalmadı.
 
 ### Testler
 

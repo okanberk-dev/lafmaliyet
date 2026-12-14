@@ -186,6 +186,26 @@ test("metin: iki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; başlı
   for (const m of [tr, en]) assert.deepEqual(Object.keys(m.neden).sort(), ["belge", "deneme_bitti", "gun_sonu"]);
 });
 
+test("metin: İngilizcede sayı 1 iken söz tekil (\"1 product\"), 1'den farklıyken çoğul; binlik ayırıcı yerinde", () => {
+  const en = stokOzetiMetinleri("en");
+  assert.equal(en.urunSayisi(1), "1 product");
+  assert.equal(en.urunSayisi(0), "0 products");
+  assert.equal(en.urunSayisi(1_250), "1,250 products");
+  assert.equal(en.bilinmeyenSayisi(1), "1 unknown product");
+  assert.equal(en.arsivSayisi(2), "2 archived products");
+  assert.equal(en.maliyetsiz(1), "1 product without a purchase cost is not in the value.");
+  assert.equal(en.maliyetsiz(2), "2 products without a purchase cost are not in the value.");
+  assert.equal(en.eksiDegerde(1), "1 product below zero is left out of the value.");
+  assert.equal(en.ozetteOlmayan(1), "1 product is not in the till's latest summary (it may have been added after it).");
+  assert.equal(en.ozetteOlmayan(3), "3 products are not in the till's latest summary (they may have been added after it).");
+  assert.equal(en.disarida(1), "1 stocked item on the till did not match this store's products and is not in the summary.");
+  assert.equal(en.disarida(2), "2 stocked items on the till did not match this store's products and are not in the summary.");
+  // Türkçe değişmedi (sayıdan sonra tekil)
+  const tr = stokOzetiMetinleri("tr");
+  assert.equal(tr.urunSayisi(1), "1 ürün");
+  assert.equal(tr.maliyetsiz(2), "Maliyeti girilmemiş 2 ürün değere girmedi.");
+});
+
 test("özet yok: deneme sekmesinde gerçek özet varken genel 'özet yok' değil, deneme kipinin boş durumu", () => {
   const v = (gercekVar: boolean, denemeVar: boolean) => ({ gercekVar, denemeVar });
   assert.equal(ozetYokDurumu(v(false, false), false), "ozetYok");

@@ -4,9 +4,21 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.82.0 (14 Aralık 2026)
+## 0.84.0 (15 Aralık 2026)
 
 - Mağazada sayım, mal kabul, stok çıkışı ve Ürün bul ekranlarında okutma kutusunun yanına kamera düğmesi geldi: okuyucusu olmayan telefonda barkod telefonun kamerasıyla okutuluyor. Okunan kod okuyucuyla okutulmuş gibi sayılıyor, pencere açık kalıyor; aynı ürün kamerada durdukça bir kez sayılıyor, çekip yeniden gösterince yeniden sayılıyor. Kafelerde hiçbir şey değişmedi.
+
+## 0.83.0 (15 Aralık 2026)
+
+- Mağazada sayım onayında yönetici artık eksiğin, fazlanın ve net farkın bugünkü alış maliyetiyle değerini, her satırda farkın tutarını ve sıfırlanacak ürünlerin değerini mağazanın para birimiyle görüyor; alış maliyeti girilmemiş ürünler sayıyla belirtiliyor. Mağaza müdürü ve personel tutar görmüyor.
+
+## 0.82.1 (15 Aralık 2026)
+
+- İngilizce kullanılan mağazanın Stok özeti sayfasında sayı bir olduğunda yazılar artık doğru tekil biçimde çıkıyor ("1 products" yerine "1 product").
+
+## 0.82.0 (15 Aralık 2026)
+
+- Mağaza şubesi artık KDV oranını kendisi seçebiliyor: Ürünler ekranının başında (ve Şube ayarları'nda) ülkenin güncel oranlarından biri seçiliyor, kendi oranı seçilmemiş ürünler kasaya bu oranla gidiyor; bir ürüne ayrı oran ürünün formundan verilebiliyor. Türkiye'deki mağaza oran seçmeden kendi oranı olmayan ürünler kasaya gönderilmiyor ve ekran bunu kaç ürün olduğuyla söylüyor; kafelerde hiçbir şey değişmedi.
 
 ## 0.81.0 (14 Aralık 2026)
 

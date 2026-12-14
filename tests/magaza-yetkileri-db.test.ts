@@ -327,6 +327,15 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       { ad: "urunOlustur", yap: (x) => k.urunOlustur(x, "nairobi", { ad: "Tea Towel", barkod: yeniBarkod(), kategoriYolu: "Kitchen > Towels", fiyat: 250_00 }), ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG } },
       { ad: "urunArsivle", yap: (x) => k.urunArsivle(x, "nairobi", urun.arsivlik, true), ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG } },
       { ad: "urunGetir", yap: (x) => k.urunGetir(x, "nairobi", urun.bej), ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG } },
+      // Mağazanın KDV'si (sahibin kararı, 14 Aralık 2026): seçilir ve geri alınır (Nairobi'nin varsayılanı testten sonra yine B)
+      {
+        ad: "magazaKdvYaz",
+        yap: async (x) => {
+          await k.magazaKdvYaz(x, "nairobi", "C");
+          return k.magazaKdvYaz(x, "nairobi", null);
+        },
+        ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG },
+      },
     ],
     fiyat: [
       { ad: "urunGuncelle (fiyat)", yap: (x) => k.urunGuncelle(x, "nairobi", urun.gri, { fiyat: 2_100_00 }), ret: { personel: k.KATALOG_YETKI_YOK, subesiz: k.KATALOG_YETKI_YOK, baska: BASKA_KATALOG } },
@@ -346,7 +355,8 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     const c = cagrilar();
     for (const satir of MAGAZA_YETKI_TABLOSU.filter((x) => x.eylemler?.length)) assert.ok(c[satir.id]?.length, `${satir.id}: veri katmanında çağrı yok`);
     for (const id of Object.keys(c)) assert.ok(MAGAZA_YETKI_TABLOSU.some((x) => x.id === id), `${id}: tabloda satır yok`);
-    // Maliyet ayrı testte; değer (KP-24) bu işte gösterilmez: veri katmanında çağrısı yok
+    // Maliyet ayrı testte; değerin (KP-24a, KP-24b) sunucu eylemi yok: sayfa veri katmanını okur (tests/magaza-stok-ozeti-db,
+    // tests/magaza-sayim-onay-db)
     const cagrisiz = MAGAZA_YETKI_TABLOSU.filter((x) => (x.tur === "eylem" || x.tur === "kayit") && !c[x.id]).map((x) => x.id);
     assert.deepEqual(cagrisiz, ["maliyet", "deger", "subesiz-hesap"]);
   });
@@ -849,7 +859,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       "mal-kabul-yaz": ["belgeAc (mal kabul)", "okutmalariYaz (mal kabul)", "belgeyiTamamla (mal kabul)", "tamamlamaOnizlemesi", "ayniBelgeNoluMalKabuller"],
       "cikis-yaz": ["belgeAc (çıkış)", "okutmalariYaz (çıkış)"],
       "cikis-tamamla": ["belgeyiTamamla (çıkış)"],
-      "urun-yaz": ["urunOlustur", "urunArsivle", "urunGetir"],
+      "urun-yaz": ["urunOlustur", "urunArsivle", "urunGetir", "magazaKdvYaz"],
       fiyat: ["urunGuncelle (fiyat)", "topluOnizle", "topluUygula"],
       "ice-aktarma": ["iceAktarmaOnizle", "iceAktarmaGecmisi"],
       "stok-adedi": ["urunBul (stok adedi)"],
