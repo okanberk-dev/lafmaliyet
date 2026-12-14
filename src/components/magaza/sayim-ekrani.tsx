@@ -563,7 +563,7 @@ export function SayimEkrani({
       ) : null}
 
       <section className="flex flex-col gap-3 rounded-2xl bg-surface p-3 ring-1 ring-line sm:p-4">
-        <OkutmaKutusu dil={dil} onOkut={okut} tekrarSustur={false} disabled={!acik} />
+        <OkutmaKutusu dil={dil} onOkut={okut} tekrarSustur={false} disabled={!acik} kamera={okuyucu} />
         {!okuyucu ? <p className="text-xs text-ink-mute">{m.okuyucuKapali}</p> : null}
         <div className={cn("flex flex-wrap items-end gap-3", fis && "justify-end")}>
           {fis ? null : (

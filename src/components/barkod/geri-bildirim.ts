@@ -34,6 +34,18 @@ export function okutmaGeriBildirimi(tur: GeriBildirimTuru, o: { ses?: boolean; t
   }
 }
 
+/**
+ * Sesi kullanıcının dokunuşunda açar (kamerayla okutma, KP-47b): kameranın okuması kullanıcı hareketi değildir, iPhone
+ * Safari sesi ancak bir dokunuşta açar. Kamera düğmesine ve pencereye dokununca çağrılır
+ */
+export function sesiHazirla(): void {
+  try {
+    if (audioState() !== "ready") void unlockAudio().catch(() => false);
+  } catch {
+    // ses yoksa sessiz
+  }
+}
+
 /** İşleyicinin sonucunu bildirir: okunduysa bip ve onOkut, okunamadıysa pes ton ve onHata; susturulduysa hiçbir şey */
 export function sonucuBildir(
   sonuc: IslemSonucu,

@@ -7,6 +7,8 @@
 
 import type { SubeDili } from "../sube-tipi";
 
+import type { KameraHatasi } from "./kamera";
+
 export interface BarkodMetinleri {
   /** Okutma kutusunun erişilebilir adı */
   kutuAdi: string;
@@ -20,6 +22,38 @@ export interface BarkodMetinleri {
   saglamaHatasi: string;
   /** Okunan metin barkod olamaz */
   gecersizHata: string;
+  /** Kamerayla okutma (KP-47b): okutma kutusunun yanındaki düğme ve pencerenin başlığı */
+  kameraAc: string;
+  /** Kamera penceresini kapatan düğme */
+  kameraKapat: string;
+  kameraAciliyor: string;
+  /** Kamera açık, barkod aranıyor */
+  kameraAriyor: string;
+  /** Okunan kodun önündeki söz ("Okundu: 869…") */
+  kameraOkundu: string;
+  /** Sekme gizlenince kamera kapanır */
+  kameraDuraklatildi: string;
+  /** Belgenin güvenlik başlığı okuyucuya izin vermiyor: sayfa yeniden yükleniyor */
+  kameraYenileniyor: string;
+  kameraYeniden: string;
+  kameraFenerAc: string;
+  kameraFenerKapat: string;
+  /** Kameranın görüntüsünün erişilebilir adı */
+  kameraGoruntu: string;
+  /** Kamera açılamadı: izin verilmedi */
+  kameraHataIzin: string;
+  /** Cihazda kamera yok */
+  kameraHataYok: string;
+  /** Güvenli olmayan (http) adres */
+  kameraHataGuvensiz: string;
+  /** Kamera başka uygulamada açık */
+  kameraHataMesgul: string;
+  /** Tarayıcı kamerayı ya da okumayı desteklemiyor */
+  kameraHataDesteklenmiyor: string;
+  /** Okuyucu (doldurucu) yüklenemedi */
+  kameraHataYuklenemedi: string;
+  /** Başka bir nedenle açılamadı */
+  kameraHataAcilmadi: string;
 }
 
 export const BARKOD_METINLERI: Readonly<Record<SubeDili, BarkodMetinleri>> = {
@@ -30,6 +64,24 @@ export const BARKOD_METINLERI: Readonly<Record<SubeDili, BarkodMetinleri>> = {
     klavyeKapat: "Okutmaya dön",
     saglamaHatasi: "Barkod okunamadı, yeniden okutun",
     gecersizHata: "Bu bir barkod değil, yeniden okutun",
+    kameraAc: "Kamerayla okut",
+    kameraKapat: "Kapat",
+    kameraAciliyor: "Kamera açılıyor…",
+    kameraAriyor: "Barkodu çerçevenin içine tutun",
+    kameraOkundu: "Okundu",
+    kameraDuraklatildi: "Kamera duraklatıldı",
+    kameraYenileniyor: "Sayfa yenileniyor, kamera birazdan açılır…",
+    kameraYeniden: "Yeniden dene",
+    kameraFenerAc: "Feneri aç",
+    kameraFenerKapat: "Feneri kapat",
+    kameraGoruntu: "Kameranın görüntüsü",
+    kameraHataIzin: "Kameraya izin verilmedi. Adres çubuğundaki kilitten kameraya izin verin ya da okuyucuyla okutun",
+    kameraHataYok: "Bu cihazda kamera bulunamadı. Okuyucuyla okutun ya da kodu yazın",
+    kameraHataGuvensiz: "Kamera yalnız güvenli (https) adreste açılır",
+    kameraHataMesgul: "Kamera başka bir uygulamada açık. O uygulamayı kapatıp yeniden deneyin",
+    kameraHataDesteklenmiyor: "Bu tarayıcı kamerayla okutmayı desteklemiyor. Okuyucuyla okutun ya da kodu yazın",
+    kameraHataYuklenemedi: "Kamera okuyucusu yüklenemedi. Bağlantıyı denetleyip yeniden deneyin",
+    kameraHataAcilmadi: "Kamera açılamadı, yeniden deneyin",
   },
   en: {
     kutuAdi: "Scan barcode",
@@ -38,12 +90,45 @@ export const BARKOD_METINLERI: Readonly<Record<SubeDili, BarkodMetinleri>> = {
     klavyeKapat: "Back to scanning",
     saglamaHatasi: "Couldn't read the barcode. Scan it again",
     gecersizHata: "That isn't a barcode. Scan again",
+    kameraAc: "Scan with camera",
+    kameraKapat: "Close",
+    kameraAciliyor: "Starting the camera…",
+    kameraAriyor: "Hold the barcode inside the frame",
+    kameraOkundu: "Scanned",
+    kameraDuraklatildi: "Camera paused",
+    kameraYenileniyor: "Reloading the page, the camera opens in a moment…",
+    kameraYeniden: "Try again",
+    kameraFenerAc: "Turn on the torch",
+    kameraFenerKapat: "Turn off the torch",
+    kameraGoruntu: "Camera view",
+    kameraHataIzin: "Camera access was not allowed. Allow the camera from the lock in the address bar, or use the scanner",
+    kameraHataYok: "No camera was found on this device. Use the scanner or type the code",
+    kameraHataGuvensiz: "The camera only opens on a secure (https) address",
+    kameraHataMesgul: "The camera is open in another app. Close that app and try again",
+    kameraHataDesteklenmiyor: "This browser can't scan with the camera. Use the scanner or type the code",
+    kameraHataYuklenemedi: "The camera scanner couldn't load. Check the connection and try again",
+    kameraHataAcilmadi: "The camera couldn't start. Try again",
   },
 };
 
 /** Dilin metinleri; tanınmayan dil Türkçe */
 export function barkodMetinleri(dil: string | null | undefined): BarkodMetinleri {
   return dil === "en" ? BARKOD_METINLERI.en : BARKOD_METINLERI.tr;
+}
+
+/** Kameranın açılamama nedeninin metni (kamera.ts › KameraHatasi) */
+export function kameraHataMetni(neden: KameraHatasi, dil: string | null | undefined): string {
+  const m = barkodMetinleri(dil);
+  const tablo: Record<KameraHatasi, string> = {
+    izin: m.kameraHataIzin,
+    yok: m.kameraHataYok,
+    guvensiz: m.kameraHataGuvensiz,
+    mesgul: m.kameraHataMesgul,
+    desteklenmiyor: m.kameraHataDesteklenmiyor,
+    yuklenemedi: m.kameraHataYuklenemedi,
+    acilmadi: m.kameraHataAcilmadi,
+  };
+  return tablo[neden];
 }
 
 /** Okunamayan okutmanın metni */

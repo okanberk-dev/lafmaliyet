@@ -15,8 +15,11 @@ import { barkodCoz, type BarkodBicimi } from "./bicim";
 /** Aynı kodun tekrarının susturulduğu süre (ms) */
 export const TEKRAR_SUSTURMA_MS = 1500;
 
-/** Okutmanın geldiği yol: klavye gibi okuyucu (tuş patlaması), tek seferde gelen metin (DataWedge dize biçimi), elle yazılıp Enter */
-export type OkutmaKaynagi = "okuyucu" | "metin" | "elle";
+/**
+ * Okutmanın geldiği yol: klavye gibi okuyucu (tuş patlaması), tek seferde gelen metin (DataWedge dize biçimi), elle yazılıp
+ * Enter, telefonun kamerası (KP-47b; kamera.ts)
+ */
+export type OkutmaKaynagi = "okuyucu" | "metin" | "elle" | "kamera";
 
 export interface Okutma {
   kod: string;

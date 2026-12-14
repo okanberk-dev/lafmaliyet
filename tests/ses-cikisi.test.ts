@@ -213,13 +213,17 @@ test("paneldeki bütün sesler tek yardımcıdan (sounds.ts) geçer", () => {
   walk(join(process.cwd(), "src"));
   files.push(join(process.cwd(), "public/sw.js"));
   // sounds.ts çalar; audio-output.ts yalnız saf kurallar (açıklamada setSinkId geçer); canlı vizör kameranın sessiz
-  // videosunu oynatır (ses istenmez, video susturulmuş; aşağıda denetlenir)
+  // videosunu oynatır (ses istenmez, video susturulmuş; aşağıda denetlenir); kamerayla barkod okutma da (KP-47b; okutmanın
+  // bip sesi sounds.ts'ten, src/components/barkod/geri-bildirim.ts)
   const camera = join("src", "components", "panel", "live-camera.tsx");
-  const allowed = [join("src", "components", "panel", "live", "sounds.ts"), join("src", "lib", "audio-output.ts"), camera];
-  const cam = readFileSync(join(process.cwd(), camera), "utf8");
-  assert.match(cam, /audio: false,/);
-  assert.match(cam, /<video [^>]*\bmuted\b/);
-  assert.doesNotMatch(cam, /new Audio\(|\bAudioContext\b|speechSynthesis|<audio\b|setSinkId/);
+  const barkodKamera = join("src", "components", "barkod", "kamera-okutma.tsx");
+  const allowed = [join("src", "components", "panel", "live", "sounds.ts"), join("src", "lib", "audio-output.ts"), camera, barkodKamera];
+  for (const f of [camera, barkodKamera]) {
+    const cam = readFileSync(join(process.cwd(), f), "utf8");
+    assert.match(cam, /audio: false,/, f);
+    assert.match(cam, /<video [^>]*\bmuted\b/, f);
+    assert.doesNotMatch(cam, /new Audio\(|\bAudioContext\b|speechSynthesis|<audio\b|setSinkId/, f);
+  }
   const offenders = files
     .filter((f) => !allowed.some((a) => f.endsWith(a)))
     .filter((f) => /new Audio\(|\bAudioContext\b|webkitAudioContext|speechSynthesis|SpeechSynthesisUtterance|\.play\(|<audio\b|setSinkId/.test(readFileSync(f, "utf8")))

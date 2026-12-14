@@ -1,18 +1,22 @@
 "use client";
 
-import { Keyboard, KeyboardOff, ScanBarcode } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Camera, Keyboard, KeyboardOff, LoaderCircle, ScanBarcode } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 
 import { fieldControl } from "@/components/ui/form";
 import { metinSonekiMi, tekSeferdeMetinMi, type OlayAni } from "@/lib/barkod/algilayici";
+import { KAMERA_YENILE_ANAHTARI } from "@/lib/barkod/kamera";
 import { barkodMetinleri } from "@/lib/barkod/metin";
 import { odakGeriAlinsinMi, type OdakHedefi, type SonGiris } from "@/lib/barkod/odak";
-import { OkutmaIsleyici, type Okutma, type OkutmaHatasi } from "@/lib/barkod/okutma";
+import { OkutmaIsleyici, type IslemSonucu, type Okutma, type OkutmaHatasi, type OkutmaKaynagi } from "@/lib/barkod/okutma";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
-import { sonucuBildir } from "./geri-bildirim";
+import { sesiHazirla, sonucuBildir } from "./geri-bildirim";
 import { kutuyuBosalt } from "./kutu-deger";
+
+/** Kamera penceresi yalnız düğmeye basılınca yüklenir: mağaza ekranlarının ilk yükü büyümez (KP-47b) */
+const KameraOkutma = lazy(() => import("./kamera-okutma"));
 
 /*
  * Okutma kutusu (KP-47a; docs/BARKOD.md › Okutma kutusu): DataWedge'in dize biçimi (metin odaktaki kutuya tek seferde,
@@ -28,6 +32,12 @@ import { kutuyuBosalt } from "./kutu-deger";
  * Yandaki düğme klavyeyi açar (elle yazmak için) ve kapatır. Kutu odakta tutulur: odak boşluğa düşerse ya da dokunarak
  * bir düğmeye geçerse geri gelir (src/lib/barkod/odak.ts); klavyeyle (Tab) geçilen öğeden geri alınmaz, kutudan Tab ile
  * çıkılır. Yükseklik 48 px, düğme 44 px; metinler şubenin dilinde. Kanca kutuyu `data-barkod-kutusu` işaretiyle tanır.
+ *
+ * Kamera (KP-47b; `kamera`, yalnız okuyucunun etkin olduğu mağaza ekranlarında): kutunun yanındaki "Kamerayla okut"
+ * düğmesi kamera penceresini açar (kamera-okutma.tsx, yalnız o an yüklenir). Kameranın bulduğu kod bu kutunun
+ * işleyicisinden geçer: elle ve dize biçimindeki okutmayla aynı sağlama, susturma, ses, titreşim ve `onOkut` / `onHata`.
+ * Pencere WebAssembly'ye izin vermeyen bir belgede sayfayı yeniden yüklediyse (kamera-okutma.tsx) yüklenince
+ * kendiliğinden yeniden açılır.
  */
 
 export interface OkutmaKutusuProps {
@@ -47,6 +57,8 @@ export interface OkutmaKutusuProps {
   odakta?: boolean;
   /** Açılışta odaklan (varsayılan true) */
   autoFocus?: boolean;
+  /** "Kamerayla okut" düğmesi (KP-47b; varsayılan false): yalnız okuyucunun etkin olduğu mağaza ekranlarında */
+  kamera?: boolean;
   disabled?: boolean;
   id?: string;
   className?: string;
@@ -72,6 +84,7 @@ export function OkutmaKutusu({
   klavyesiz = true,
   odakta = true,
   autoFocus = true,
+  kamera = false,
   disabled = false,
   id,
   className,
@@ -80,27 +93,33 @@ export function OkutmaKutusu({
   const kutu = useRef<HTMLInputElement>(null);
   const dugme = useRef<HTMLButtonElement>(null);
   const [elle, setElle] = useState(false);
+  /** Kamera penceresi açık mı; `yenilendi`: sayfa kamera için yeniden yüklendikten sonra açıldı */
+  const [kameraAcik, setKameraAcik] = useState<{ yenilendi: boolean } | null>(null);
   const geriCagir = useRef({ onOkut, onHata, ses, titresim, tekrarSustur, elle, odakta, disabled });
   useEffect(() => {
     geriCagir.current = { onOkut, onHata, ses, titresim, tekrarSustur, elle, odakta, disabled };
   });
+  /** Kutunun işleyicisi: elle, dize biçimi ve kamera aynı susturma hafızasını paylaşır */
+  const isleyiciRef = useRef<OkutmaIsleyici | null>(null);
+  const isle = useCallback((ham: string, kaynak: OkutmaKaynagi, zaman: number): IslemSonucu => {
+    const s = geriCagir.current;
+    const isleyici = (isleyiciRef.current ??= new OkutmaIsleyici());
+    isleyici.tekrarSustur = s.tekrarSustur;
+    const sonuc = isleyici.isle(ham, kaynak, zaman);
+    sonucuBildir(sonuc, s);
+    return sonuc;
+  }, []);
+  const kameradan = useCallback((ham: string) => isle(ham, "kamera", performance.now()), [isle]);
 
   useEffect(() => {
     const el = kutu.current;
     if (!el) return;
-    const isleyici = new OkutmaIsleyici();
     /** Son tek seferlik metin okutmasının anı: ardından işlenen ilk Enter/Tab son ektir (arada başka tuş gelirse unutulur) */
     let sonMetin: OlayAni | null = null;
     /** İptal edilemeyen beforeinput: metin düştükten sonra input olayında geri alınır */
     let bekleyen: { onceki: string; bas: number | null; son: number | null; data: string } | null = null;
     /** Son kullanıcı girdisi: odak işaretçiyle mi klavyeyle mi kaçtı */
     let sonGiris: SonGiris = null;
-
-    const isle = (ham: string, kaynak: "metin" | "elle", zaman: number) => {
-      const s = geriCagir.current;
-      isleyici.tekrarSustur = s.tekrarSustur;
-      sonucuBildir(isleyici.isle(ham, kaynak, zaman), s);
-    };
 
     const once = (e: InputEvent) => {
       // Klavye kipinde (ekran klavyesi açık) yalnız barkoda benzeyen sayı: sözcük önerisi okutma değildir
@@ -176,6 +195,27 @@ export function OkutmaKutusu({
       window.removeEventListener("pointerdown", isaretci, { capture: true });
       window.removeEventListener("keydown", klavye, { capture: true });
     };
+  }, [isle]);
+
+  // Sayfa kamera için yeniden yüklendiyse (belgenin güvenlik başlığı; kamera-okutma.tsx) pencere kendiliğinden açılır
+  useEffect(() => {
+    if (!kamera || disabled) return;
+    const t = setTimeout(() => {
+      try {
+        if (sessionStorage.getItem(KAMERA_YENILE_ANAHTARI) !== location.pathname) return;
+        sessionStorage.removeItem(KAMERA_YENILE_ANAHTARI);
+      } catch {
+        return;
+      }
+      setKameraAcik({ yenilendi: true });
+    }, 0);
+    return () => clearTimeout(t);
+  }, [kamera, disabled]);
+
+  const kameraKapat = useCallback(() => {
+    setKameraAcik(null);
+    // Odak okutma kutusuna döner (DataWedge'in dize biçimi kutuya gelsin)
+    setTimeout(() => kutu.current?.focus({ preventScroll: true }), 0);
   }, []);
 
   useEffect(() => {
@@ -192,8 +232,8 @@ export function OkutmaKutusu({
     });
   };
 
-  return (
-    <div className={cn("relative", className)}>
+  const kutuOgesi = (
+    <div className={cn("relative", kamera ? "min-w-0 flex-1" : className)}>
       <ScanBarcode size={20} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-mute" aria-hidden="true" />
       <input
         ref={kutu}
@@ -224,6 +264,42 @@ export function OkutmaKutusu({
         >
           {elle ? <KeyboardOff size={20} aria-hidden="true" /> : <Keyboard size={20} aria-hidden="true" />}
         </button>
+      ) : null}
+    </div>
+  );
+  if (!kamera) return kutuOgesi;
+
+  return (
+    <div className={cn("flex items-center gap-2", className)}>
+      {kutuOgesi}
+      <button
+        type="button"
+        onClick={() => {
+          sesiHazirla();
+          setKameraAcik({ yenilendi: false });
+        }}
+        disabled={disabled}
+        aria-label={m.kameraAc}
+        title={m.kameraAc}
+        data-kamera-dugmesi=""
+        className="flex h-12 min-w-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-sunken px-3 text-sm font-medium text-ink ring-1 ring-line hover:bg-line/60 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <Camera size={20} aria-hidden="true" />
+        <span className="hidden sm:inline">{m.kameraAc}</span>
+      </button>
+      {kameraAcik ? (
+        <Suspense
+          fallback={
+            <div role="status" className="fixed inset-0 z-50 grid place-items-center bg-black/85 text-sm text-white">
+              <span className="flex items-center gap-2">
+                <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+                {m.kameraAciliyor}
+              </span>
+            </div>
+          }
+        >
+          <KameraOkutma dil={dil} onKod={kameradan} onKapat={kameraKapat} yenilendi={kameraAcik.yenilendi} />
+        </Suspense>
       ) : null}
     </div>
   );

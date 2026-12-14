@@ -94,7 +94,7 @@ export function UrunBulEkrani({ subeId, kisiId, b, katalogYonet, okuyucu }: { su
     <div className="flex flex-col gap-4" lang={b.dil} data-urun-bul="">
       <div className="flex flex-col gap-1">
         <span className="text-[13px] font-medium text-ink-soft">{m.okutEtiket}</span>
-        <OkutmaKutusu dil={b.dil} onOkut={(o) => okut(o.kod)} onHata={(h) => (h.kod.trim() ? okut(h.kod) : undefined)} tekrarSustur={false} id="urun-bul-kutu" />
+        <OkutmaKutusu dil={b.dil} onOkut={(o) => okut(o.kod)} onHata={(h) => (h.kod.trim() ? okut(h.kod) : undefined)} tekrarSustur={false} id="urun-bul-kutu" kamera={okuyucu} />
       </div>
       <div aria-live="polite" className="flex flex-col gap-4">
         {bekliyor ? (
