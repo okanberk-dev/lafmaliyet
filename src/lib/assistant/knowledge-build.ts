@@ -34,6 +34,11 @@ export const EXCLUDED_DOCS = [
   "hesap-sozlesmesi.md",
   "YAZARKASA-Z.md",
   "SENKRON.md",
+  // Perakende kataloğunun tasarım notu (tablo, sütunlar, göç, testler); kullanıcıya dönük kısa paragrafı SUBE.md'de
+  "PERAKENDE-KATALOG.md",
+  // Mağaza stok belgesinin tasarım notu (tablolar, durum makinesi, kör sayım, testler; KP-46a); ekranı gelince (KP-48, KP-49)
+  // kullanıcıya dönük kısa paragrafı ayrıca yazılır
+  "MAGAZA-STOK.md",
   // Mağaza stok belgelerinin kasa sözleşmesi (uçlar, alanlar, hata kodları); kullanıcıya dönük tek cümlesi ASILPOS.md'de
   "MAGAZA-STOK-SOZLESME.md",
   // Panelden kaldırılan özelliğin belgesi (26 Ekim 2026): asistan kalkmış ekranı anlatmasın

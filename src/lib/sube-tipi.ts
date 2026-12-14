@@ -306,7 +306,7 @@ export const OZELLIK_KATALOGU: readonly OzellikBilgisi[] = [
   { id: "barkod", ad: { tr: "Barkodla satış", en: "Barcode sales" }, aciklama: "Ürün barkod okutularak satılır.", tipler: EV("acik"), durum: "sirada", gorev: "KP-15" },
   { id: "varyant", ad: { tr: "Renk ve ebat", en: "Variants" }, aciklama: "Aynı ürünün renk, ebat gibi seçenekleri ayrı stokla izlenir.", tipler: EV("acik"), durum: "sirada", gorev: "KP-13" },
   { id: "stok", ad: { tr: "Stok", en: "Stock" }, aciklama: "Satış ve iadeyle düşen, artan ürün stoğu.", tipler: EV("acik"), durum: "sirada", gorev: "KP-16" },
-  { id: "malkabul", ad: { tr: "Mal kabul", en: "Goods receipt" }, aciklama: "Gelen ürün kasada sayılarak stoğa girer.", tipler: EV("acik"), durum: "sirada", gorev: "KP-16" },
+  { id: "malkabul", ad: { tr: "Mal kabul", en: "Goods receipt" }, aciklama: "Gelen ürün telefonla ya da okuyucuyla okutularak stoğa girer.", tipler: EV("acik"), durum: "sirada", gorev: "KP-49" },
   { id: "sayim", ad: { tr: "Sayım", en: "Stock count" }, aciklama: "Raftaki ürün sayılır, fark stoğa düzeltme olarak yazılır.", tipler: EV("acik"), durum: "sirada", gorev: "KP-16" },
   { id: "iade", ad: { tr: "İade ve değişim", en: "Returns and exchange" }, aciklama: "Satılan ürün fişle iade alınır ya da başka ürünle değiştirilir.", tipler: EV("acik"), durum: "sirada", gorev: "KP-17" },
   { id: "magazakredisi", ad: { tr: "Mağaza kredisi", en: "Store credit" }, aciklama: "İadenin karşılığı müşteriye sonraki alışverişte kullanacağı kredi olarak verilir.", tipler: EV("acik"), durum: "sirada", gorev: "KP-17" },
@@ -504,6 +504,8 @@ export const TIPLI_EKRANLAR: readonly TipliEkran[] = [
   { href: "/panel/hammaddeler", ad: "Hammaddeler", kosul: KAFEDE },
   { href: "/panel/receteler", ad: "Reçete defteri", kosul: KAFEDE },
   { href: "/panel/sayim", ad: "Stok sayımı", kosul: KAFEDE },
+  // Zayi & ikram kafenin hammadde ve reçete tüketimidir (KP-49): mağazada satış dışı çıkış Stok çıkışı'yla okutulur
+  { href: "/panel/zayi", ad: "Zayi & ikram", kosul: KAFEDE },
   { href: "/panel/tutarlilik", ad: "Tutarlılık", kosul: KAFEDE },
   { href: "/panel/raporlar/kacak", ad: "Kaçak raporu", kosul: KAFEDE },
   { href: "/panel/komisyonlar", ad: "Komisyon & hakediş", kosul: KAFEDE_TURKIYEDE },

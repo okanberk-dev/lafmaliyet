@@ -1,0 +1,48 @@
+import "server-only";
+
+import { Store } from "lucide-react";
+
+import { EmptyState } from "@/components/ui/misc";
+import { hasFeature } from "@/lib/branch-features";
+import type { BranchRow } from "@/lib/branches";
+import { okuyucuEtkin } from "@/lib/barkod/etkin";
+import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
+import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
+import { isTuruOf, ulkeOf, type SubeDili } from "@/lib/sube-tipi";
+import type { Capability } from "@/lib/roles";
+import { requireCan, type CurrentUser } from "@/server/auth/dal";
+import { selectedBranchRow } from "@/server/branch-scope";
+
+/**
+ * Mağaza sayımı, mal kabul, stok çıkışı, Ürünler ve Ürün bul sayfalarının kapısı (KP-48a, KP-49, KP-23): `stok.say` (Ürünler'de
+ * `katalog.yonet`, dosyadan açılış sayımında `stok.onay`, KP-48c; requireCan; proxy personeli ve müdürü yalnız kendi şubesine
+ * kilitler), tek perakende şubesi seçili ve stok açık. "Tümü"de, kafe şubesinde ve stoğu kapalı mağazada mağaza tablolarına
+ * hiç gidilmez: tek cümlelik boş durum çizilir. Ekran şubenin dilinde konuşur (şubenin `locale`'i)
+ */
+export type MagazaKapisi =
+  | { acik: true; me: CurrentUser; sube: BranchRow; dil: SubeDili; yerel: string; okuyucu: boolean }
+  | { acik: false; me: CurrentUser; dil: SubeDili; neden: "tumu" | "kafe" | "stok_kapali" };
+
+export async function magazaKapisi(yetenek: Extract<Capability, "stok.say" | "stok.onay" | "katalog.yonet"> = "stok.say"): Promise<MagazaKapisi> {
+  const me = await requireCan(yetenek);
+  const sube = await selectedBranchRow();
+  if (!sube) return { acik: false, me, dil: "tr", neden: "tumu" };
+  const dil: SubeDili = sube.locale === "en" ? "en" : "tr";
+  if (isTuruOf(sube.businessType) !== "perakende") return { acik: false, me, dil, neden: "kafe" };
+  if (!hasFeature(sube, "stok")) return { acik: false, me, dil, neden: "stok_kapali" };
+  return { acik: true, me, sube, dil, yerel: ulkeOf(sube.country).yerel, okuyucu: okuyucuEtkin(sube) };
+}
+
+/** Kapalı kapının tek cümlesi (şubenin dilinde); mal kabul ve stok çıkışı (KP-49) kendi adıyla */
+export function MagazaKapali({ dil, neden, tur }: { dil: SubeDili; neden: "tumu" | "kafe" | "stok_kapali"; tur?: "mal_kabul" | "cikis" }) {
+  const m = sayimMetinleri(dil);
+  const f = tur ? fisMetinleri(dil).tur[tur] : null;
+  const baslik = f?.baslik ?? m.baslik;
+  const metin = neden === "tumu" ? (f?.tumuSecili ?? m.tumuSecili) : neden === "kafe" ? (f?.kafeSubesi ?? m.kafeSubesi) : m.stokKapali;
+  return <EmptyState icon={<Store size={22} aria-hidden="true" />} title={baslik} description={metin} />;
+}
+
+/** Veri katmanının kişisi */
+export function stokKisisiOf(me: CurrentUser) {
+  return { id: me.id, name: me.name, role: me.role, branchId: me.branchId ?? null };
+}

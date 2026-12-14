@@ -75,11 +75,14 @@ test("alarm sürekli çalmaz: 3 çalıştan sonra kendiliğinden susar", () => {
   }
 });
 
-test("kaynak: 30 dakikalık döngü, altı çalışlık patlama ve beş çanlı masa zili kalktı; deneme sesi saat kuralına bakmaz", () => {
+test("kaynak: 30 dakikalık döngü, altı çalışlık patlama ve beş çanlı masa zili kalktı; deneme sesi ve okutma bipi saat kuralına bakmaz", () => {
   const src = read("src/components/panel/live/sounds.ts");
   assert.doesNotMatch(src, /30 \* 60_000/);
   assert.doesNotMatch(src, /i < 6/);
   assert.match(src, /table: \[0, 0\.75, 1\.5\]\.flatMap/);
   assert.match(src, /for \(let i = 0; i < ALARM_RINGS; i\+\+\) nodes\.push\(\.\.\.schedule\("alarm"/);
-  assert.match(src, /if \(kind !== "test" && !alertHoursOpen\(wallMs\)\) return \[\];/);
+  // Saat kapısına bakmayanlar yalnız kullanıcının kendi eyleminin anında geri bildirimi: deneme sesi ve barkod okuyucunun
+  // bipleri (KP-47a; yalnız perakende şubede çağrılır). Uyarılar (zil, alarm, hatırlatma) listeye girmez
+  assert.match(src, /const ANINDA: readonly SoundKind\[\] = \["test", "okut", "okut_hata"\];/);
+  assert.match(src, /if \(!ANINDA\.includes\(kind\) && !alertHoursOpen\(wallMs\)\) return \[\];/);
 });

@@ -1,0 +1,182 @@
+import { ChevronLeft } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+
+import { FarkListesi } from "@/components/magaza/fark-listesi";
+import { Uyari } from "@/components/magaza/sayim-bitir";
+import { SayimEkrani } from "@/components/magaza/sayim-ekrani";
+import { SayimEylemleri } from "@/components/magaza/sayim-eylemleri";
+import { SayimOnayPaneli } from "@/components/magaza/sayim-onay-paneli";
+import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
+import { Zaman } from "@/components/magaza/zaman";
+import { PageHeader } from "@/components/panel/page-header";
+import { EmptyState, PageSkeleton } from "@/components/ui/misc";
+import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { sayimMetinleri, sayimSayfaBasligi } from "@/lib/perakende/sayim-metin";
+import { aramaOku, FARK_SAYFA_BOYU, farkSuzgeciOku, sayfaOku } from "@/lib/perakende/sayim-onay";
+import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
+import type { SubeDili } from "@/lib/sube-tipi";
+import { beklenenGorur, farkListesi, sayimBasligi, sayimSonrasi, type SayimBasligi, type SayimSonrasi } from "@/server/perakende/stok-belgesi";
+import { UserError } from "@/server/user-error";
+import { selectedBranchRow } from "@/server/branch-scope";
+
+import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../kapi";
+
+/** Sekme başlığı şubenin dilinde ("Count #7" / "Sayım #7") */
+export async function generateMetadata({ params }: PageProps<"/panel/magaza/sayim/[id]">): Promise<Metadata> {
+  const [{ id }, sube] = await Promise.all([params, selectedBranchRow().catch(() => null)]);
+  return { title: sayimSayfaBasligi(sube, id) };
+}
+
+/**
+ * Sayım ekranı (KP-48a, KP-48b). Sayılırken: okutma kutusu, son okutmalar, ürün başına sayılan, elle adet, son okutmayı geri
+ * alma, bölüm etiketi, ilerleme, bekleyen kuyruk ve Bitir. Bitince okutma kutusu kapanır, durum görünür: sayan "Sayım bitti,
+ * yetkili onaylayacak" görür, sayılan dışında rakam görmez (kör sayım: sayfa ve RSC yükünde beklenen, fark ve stok yok).
+ * Yetkili (`stok.onay`) kasanın bekleme nedenini, fark listesini (süzgeç, arama, sayfa: adreste), onayı ve eylemleri görür.
+ * Açılış sayımı sürerken yetkiliye "Load counts from a file" (KP-48c; ekrana yalnız bir bayrak gider). Başka şubenin belgesi
+ * "bulunamadı"
+ */
+export default function SayimPage({ params, searchParams }: PageProps<"/panel/magaza/sayim/[id]">) {
+  return (
+    <Suspense fallback={<PageSkeleton rows={8} />}>
+      <Icerik params={params} searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+const ilk = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+async function Icerik({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [k, { id }, q] = await Promise.all([magazaKapisi(), params, searchParams]);
+  const m = sayimMetinleri(k.dil);
+  if (!k.acik)
+    return (
+      <>
+        <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} />
+        <MagazaKapali dil={k.dil} neden={k.neden} />
+      </>
+    );
+  const kisi = stokKisisiOf(k.me);
+  let belge: SayimBasligi;
+  try {
+    belge = await sayimBasligi(kisi, /^\d{1,10}$/.test(id) ? Number(id) : 0, k.sube.id);
+  } catch (e) {
+    if (!(e instanceof UserError)) throw e;
+    return (
+      <div lang={k.dil}>
+        <Geri href={MAGAZA_SAYIM_YOLU} metin={m.sayimlar} />
+        <EmptyState title={m.belgeYok} />
+      </div>
+    );
+  }
+  const alt = [belge.kapsam === "bolum" ? `${m.bolum}: ${belge.kategoriler.join(", ")}` : m.tam, belge.acilis ? m.acilis : null, belge.acan ? m.acan(belge.acan) : null].filter(Boolean).join(" · ");
+  const baslik = (
+    <>
+      <Geri href={MAGAZA_SAYIM_YOLU} metin={m.sayimlar} />
+      <PageHeader
+        title={m.belgeAdi(belge.id)}
+        path={MAGAZA_SAYIM_YOLU}
+        role={k.me.role}
+        description={alt}
+        meta={
+          <>
+            {m.durum[belge.durum]} · {m.acildi} <Zaman iso={belge.acildi} yerel={k.yerel} />
+          </>
+        }
+      />
+    </>
+  );
+  if (belge.durum === "sayiliyor" || belge.durum === "taslak")
+    return (
+      <div lang={k.dil}>
+        {baslik}
+        <SayimEkrani
+          sube={k.sube.id}
+          kisiId={k.me.id}
+          dil={k.dil}
+          okuyucu={k.okuyucu}
+          yetkili={beklenenGorur(k.me.role)}
+          belge={{ id: belge.id, durum: belge.durum, surum: belge.surum, kapsam: belge.kapsam, kategoriler: belge.kategoriler, acilis: belge.acilis, okutmayaAcik: belge.okutmayaAcik }}
+          dosyadan={belge.acilis && belge.durum === "sayiliyor" && beklenenGorur(k.me.role)}
+        />
+      </div>
+    );
+
+  // Bitmiş sayım: durum; yetkiliye fark listesi, onay ve eylemler
+  const sonra = await sayimSonrasi(kisi, belge.id, k.sube.id);
+  const om = onayMetinleri(k.dil);
+  const yol = `${MAGAZA_SAYIM_YOLU}/${belge.id}`;
+  const y = sonra.yetkili;
+  const liste =
+    y && sonra.durum !== "kasada" ? await farkListesi(kisi, belge.id, k.sube.id, { suzgec: farkSuzgeciOku(ilk(q.suzgec)), ara: aramaOku(ilk(q.ara)), sayfa: sayfaOku(ilk(q.sayfa)), boy: FARK_SAYFA_BOYU }) : null;
+  return (
+    <div lang={k.dil} className="flex flex-col gap-4" data-sayim-durumu={sonra.durum}>
+      <div>{baslik}</div>
+      <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
+      <SayimDurumKarti sonra={sonra} dil={k.dil} yerel={k.yerel} yol={yol} />
+      {y ? <SayimEylemleri belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} /> : null}
+      {y && liste && sonra.durum === "incelemede" ? (
+        <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true} kasa={y.kasa} />
+      ) : null}
+      {y && sonra.durum === "kasada" ? <p className="text-sm text-ink-mute">{om.farkHazirDegil}</p> : null}
+      {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} /> : null}
+    </div>
+  );
+}
+
+/** Bitmiş sayımın durumu (sayan ve yetkili; kasanın bekleme nedeni ve eğitim yalnız yetkilide) */
+function SayimDurumKarti({ sonra, dil, yerel, yol }: { sonra: SayimSonrasi; dil: SubeDili; yerel: string; yol: string }) {
+  const om = onayMetinleri(dil);
+  const y = sonra.yetkili;
+  const d = sonra.durum;
+  const metin =
+    d === "kasada" || d === "incelemede"
+      ? y
+        ? om.durumMetni[d]
+        : om.durumMetni.sayanBitti
+      : d === "uygulandi"
+        ? y?.egitim
+          ? om.durumMetni.uygulandiEgitim
+          : om.durumMetni.uygulandi
+        : d === "onaylandi" || d === "iptal" || d === "geri_cekildi"
+          ? om.durumMetni[d]
+          : om.sayimBitti;
+  const an = d === "uygulandi" ? sonra.uygulandi : d === "onaylandi" ? sonra.onaylandi : d === "iptal" ? sonra.iptal?.an : d === "geri_cekildi" ? sonra.geriCekme?.an : sonra.bitti;
+  const neden = d === "iptal" ? sonra.iptal?.neden : d === "geri_cekildi" ? sonra.geriCekme?.neden : null;
+  const bekleme = y?.kasaBekliyor && (d === "kasada" || d === "onaylandi") ? (om.kasaBekliyor[y.kasaBekliyor.neden] ?? null) : null;
+  return (
+    <section className="flex flex-col gap-2 rounded-2xl bg-surface p-4 ring-1 ring-line" aria-label={om.durumBaslik} data-durum-karti="" role="status">
+      <p className="text-base font-semibold text-ink" data-durum-metni="">
+        {metin}
+      </p>
+      <p className="text-sm text-ink-mute">
+        {an ? <Zaman iso={an} yerel={yerel} /> : null}
+        {d !== "iptal" && d !== "geri_cekildi" && sonra.onaylayan ? ` · ${om.onaylayan(sonra.onaylayan)}` : null}
+      </p>
+      {neden ? <p className="text-sm text-ink">{om.nedenSatiri(neden)}</p> : null}
+      {d === "kasada" || d === "incelemede" ? <p className="text-sm text-ink-mute">{om.sayimBitti}</p> : null}
+      {bekleme ? <Uyari ton="warn">{bekleme}</Uyari> : null}
+      {y && y.kasa !== "destekliyor" && (d === "kasada" || d === "onaylandi") ? <Uyari ton="warn">{om.kasaStok[y.kasa]}</Uyari> : null}
+      {y?.egitim && d !== "uygulandi" ? <Uyari ton="warn">{om.egitimUyarisi}</Uyari> : null}
+      {d === "uygulandi" ? <p className="text-sm text-ink-mute">{om.geriCekilemez}</p> : null}
+      {y && d === "uygulandi" && y.uygulanmayan > 0 ? (
+        <p className="text-sm text-ink">
+          {om.uygulanmayan(y.uygulanmayan)} ·{" "}
+          <Link href={`${yol}?suzgec=uygulanmadi#fark`} className="inline-flex min-h-11 items-center font-medium text-accent-ink underline underline-offset-2">
+            {om.uygulanmayaniGor}
+          </Link>
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function Geri({ href, metin }: { href: string; metin: string }) {
+  return (
+    <Link href={href} className="-ml-2 mb-2 inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-sm text-ink-mute hover:text-ink">
+      <ChevronLeft size={16} aria-hidden="true" />
+      {metin}
+    </Link>
+  );
+}

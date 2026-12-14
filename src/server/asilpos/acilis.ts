@@ -42,6 +42,7 @@ import { loadKasaDurumlari, loadKasaDurumu, readHazirlik, readKasaKayitlari, rea
 import { KASA_PROFILI_SUTUNLARI } from "@/server/branches";
 import { kurulumKimligi, kurulumKipi, kurulumProfili, revokePendingInstalls } from "@/server/asilpos/kurulum";
 import { ilkPersonelTeslim, personelForKasa, type KasaPersoneli } from "@/server/asilpos/ilk-personel";
+import { kasaSahipliginiBirak } from "@/server/perakende/stok-belgesi";
 
 /*
  * Kasa açılışı (docs/ASILPOS.md › Kasa açılışı; tasarım docs/planlar/kasa-acilis-ve-asil-yonetici.md › P-B2). Üç uç:
@@ -257,7 +258,8 @@ export async function acilisTeslim(subeId: string, db: DB = getDb(), now: Date =
 /**
  * "Kasayı serbest bırak" (Yönetim konsolu › Şubeler ve kasalar; asıl yönetici, yalnız konsol oturumuyla, eylem
  * src/server/actions/branches.ts): şubenin kasa anahtarı yeniden üretilir (eski kasa panelle bağlantısını kaybeder:
- * imzası 401), bekleyen kurulum kodları iptal olur, kasa kaydı "boş" yazılır. Tek işlemde. Anahtar ortam değişkenindeyse (eski tek kasalı kurulum, Marina) yeni anahtar
+ * imzası 401), bekleyen kurulum kodları iptal olur, kasa kaydı "boş" yazılır; mağaza şubesinde uygulanmamış stok belgelerinin kasa
+ * sahipliği bırakılır (docs/MAGAZA-STOK-SOZLESME.md › Kasa kimliği). Tek işlemde. Anahtar ortam değişkenindeyse (eski tek kasalı kurulum, Marina) yeni anahtar
  * panelde saklanır ve ortamdakinin önüne geçer. Döner: iptal edilen kod sayısı
  */
 export async function releaseTill(db: DB, o: { branchId: string; by: string }, now: Date = new Date()): Promise<{ iptal: number }> {
@@ -265,6 +267,8 @@ export async function releaseTill(db: DB, o: { branchId: string; by: string }, n
     await putBranchSetting(tx, ASILPOS_GROUP, o.branchId, { secret: randomBytes(32).toString("base64url") }, o.by);
     const n = await revokePendingInstalls(tx, o.branchId, now);
     await writeKasaKaydi(tx, o.branchId, { durum: "bos", kimlik: null, surum: null, at: now.toISOString(), by: o.by, yol: "serbest" });
+    // Mağaza şubesinde uygulanmamış stok belgelerinin kasa sahipliği de bırakılır (KP-46b; kafe şubesinde sorgu yok)
+    await kasaSahipliginiBirak(tx, o.branchId);
     return n;
   });
   forgetPosKeys();

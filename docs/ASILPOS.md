@@ -2081,6 +2081,10 @@ Nesne: `{ v: 1, ulke, isTuru, sektor?, paraBirimi, yerel, kesir, dil, vergi?, oz
 vergi kullanan ülkede (Kenya: B %16, C %0, A muaf; varsayılan B); `ozellikler` şubede açık kimliklerdir. Profil gün
 sonu özetine ve günlük satırına girmez. Kimlik (`kimlik`) profilli şubede kurulum ve bağlama yanıtında da gider.
 
+**Perakende ürünleri** (KP-20): mağaza şubesinin ürünleri panelde ayrı katalogdadır
+([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)); kasaya bugün hiçbir yanıtla gitmez, menü ucuna KP-22 ekler (alanların kasadaki
+karşılığı o belgenin §7'sinde). Kataloğunda ürün olan şubenin ülkesi, para birimi ve iş türü değişmez.
+
 ## Kasa açılışı (28 Kasım 2026)
 
 Sahibin isteği ([planlar/istek-28-kasim.md](planlar/istek-28-kasim.md) › C; tasarım
@@ -3178,7 +3182,9 @@ aynı adlı siteli ya da panelli kopyası). **Kasa hiçbir ürünü değiştirme
 ## Mağaza stok belgeleri: geliştirici sözleşmesi (KP-45, 11 Aralık 2026)
 
 Mağaza şubesinde stoğun defterini kasa tutar, sayım, mal kabul ve stok çıkışı panelde belge olarak yapılır ve kasa onaylı
-belgeyi alıp uygular; kasa ile sözleşme [MAGAZA-STOK-SOZLESME.md](MAGAZA-STOK-SOZLESME.md)'de.
+belgeyi alıp uygular; kasa ile sözleşme [MAGAZA-STOK-SOZLESME.md](MAGAZA-STOK-SOZLESME.md)'de. Panelin uçları (KP-46b): belge listesi, kasanın
+bildirimleri ve stok özeti `/api/panel/pos/stok/…` altında ([MAGAZA-STOK.md › Kasa uçları](MAGAZA-STOK.md#9-kasa-uçları-kp-46b));
+perakende şubede aşağıdaki "Kasadan mal girişi" uçları 409 `perakende_sube` döner.
 
 ## Kasadan mal girişi (ST1-4b)
 

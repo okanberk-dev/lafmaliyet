@@ -23,7 +23,7 @@ import { BottomNav, BottomNavSkeleton } from "./bottom-nav";
 import { BranchPicker } from "./branch-picker";
 import { AlertCenter } from "./live/alert-center";
 import { PanelSearch, SearchTrigger } from "./command-palette";
-import { isSamePage, mobileTitleFor, NAV_FOOTER, NAV_GROUPS, navTreeFor, overdueCount, paraAgaci, screenFeatureOn, type NavItem } from "./nav";
+import { isSamePage, mobileTitleFor, navTreeFor, overdueCount, paletSayfalari, paraAgaci, screenFeatureOn, type NavItem } from "./nav";
 import { NotificationMenu } from "./notifications";
 import { PanelProfileMenu, type PanelUser } from "./profile-menu";
 import { SidebarNav } from "./sidebar-nav";
@@ -172,7 +172,8 @@ export function Sidebar({
   // Telefonun üst çubuğunda görülen şube (tek şube açıkken yok)
   const barBranch = branch ? topBarBranchLabel(branch.scope, branch.branches) : null;
   const allowed = (i: NavItem) => i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para);
-  const pages = [...NAV_GROUPS.flatMap((g) => g.items.filter(allowed)), ...NAV_FOOTER.filter(allowed)];
+  // Mağaza ekranları (KP-49) ayrı listeden aynı kapıyla: kafede ve "Tümü"de palet bugünkü gibi
+  const pages = paletSayfalari(allowed);
   // Paletin kayıt araması da (KP-10): tipte kapalı ekrana götüren kayıt (perakende şubede hammadde) yok. "Tümü"de ve kafe
   // Türkiye şubesinde süzmeyen tip: liste bugünkü gibi
   const records = tip ? index.filter((e) => screenFeatureOn(e.href, features, tip)) : index;

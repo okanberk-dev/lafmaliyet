@@ -1,0 +1,263 @@
+import "server-only";
+
+import { ChevronLeft } from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
+
+import { FisEylemleri } from "@/components/magaza/fis-eylemleri";
+import { Uyari } from "@/components/magaza/sayim-bitir";
+import { SayimEkrani } from "@/components/magaza/sayim-ekrani";
+import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
+import { Zaman } from "@/components/magaza/zaman";
+import { PageHeader } from "@/components/panel/page-header";
+import { Badge } from "@/components/ui/badge";
+import { EmptyState, PageSkeleton } from "@/components/ui/misc";
+import { fisDurumu, fisEylemleriOf, fisUygulandi, tamamlayamaz, type FisDurumu, type FisTuru } from "@/lib/perakende/mal-kabul";
+import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
+import { fisYolu } from "@/lib/perakende/magaza-ekranlari";
+import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
+import type { SubeDili } from "@/lib/sube-tipi";
+import { ayniBelgeNoluMalKabuller, beklenenGorur, belgeGetir, fisBasligi, kasaStokDestegi, type BelgeBasligi, type BelgeDetayi } from "@/server/perakende/stok-belgesi";
+import { UserError } from "@/server/user-error";
+
+import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/kapi";
+import { DURUM_TONU, fisAltSatiri } from "./ortak";
+
+/** Belgenin ekranında en çok bu kadar ürün satırı çizilir (kalanın sayısı yazılır; uygulanmayanlar ayrıca hepsi) */
+const SATIR_EN_COK = 300;
+
+/**
+ * Mal kabul ya da stok çıkışı belgesi (KP-49). Taslakken sayımın okutma ekranı (okutma kutusu, son okutmalar, satırlar, elle
+ * adet, son okutmayı geri alma, bekleyen kuyruk) ve Tamamla (mal kabulde sayan, çıkışta yalnız yetkili); bilinmeyen barkod ve
+ * arşivdeki ürün Tamamla'yı neden durdurduğuyla işaretli. Sonra durum kartı (kasaya gidiyor ve kasanın bekleme nedeni,
+ * uygulandı ve uygulanmayan satırlar, iptal, geri çekildi), okutulan ürünler (ürün, nitelik, adet) ve yetkiliye eylemler.
+ * Stok, beklenen ve kasa bakiyesi yok. Başka şubenin ya da başka türün belgesi "bulunamadı"
+ */
+export function FisBelgeSayfasi({ tur, params }: { tur: FisTuru; params: Promise<{ id: string }> }) {
+  return (
+    <Suspense fallback={<PageSkeleton rows={8} />}>
+      <Icerik tur={tur} params={params} />
+    </Suspense>
+  );
+}
+
+async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: string }> }) {
+  const [k, { id }] = await Promise.all([magazaKapisi(), params]);
+  const fm = fisMetinleri(k.dil);
+  const tm = fm.tur[tur];
+  const yol = fisYolu(tur);
+  if (!k.acik)
+    return (
+      <>
+        <PageHeader title={tm.baslik} path={yol} role={k.me.role} />
+        <MagazaKapali dil={k.dil} neden={k.neden} tur={tur} />
+      </>
+    );
+  const kisi = stokKisisiOf(k.me);
+  let belge: BelgeBasligi & { okutmayaAcik: boolean; netUrun: number };
+  try {
+    belge = await fisBasligi(kisi, /^\d{1,10}$/.test(id) ? Number(id) : 0, k.sube.id, tur);
+  } catch (e) {
+    if (!(e instanceof UserError)) throw e;
+    return (
+      <div lang={k.dil}>
+        <Geri href={yol} metin={tm.baslik} />
+        <EmptyState title={tm.belgeYok} />
+      </div>
+    );
+  }
+  const yetkili = beklenenGorur(k.me.role);
+  const d = fisDurumu(tur, belge.durum, { yetkili, urun: belge.netUrun, egitim: belge.egitim });
+  const ayni =
+    tur === "mal_kabul" && belge.kaynakNo && belge.durum !== "iptal" && belge.durum !== "geri_cekildi" ? await ayniBelgeNoluMalKabuller(kisi, k.sube.id, belge.kaynakNo, undefined, belge.id) : [];
+  const baslik = (
+    <>
+      <Geri href={yol} metin={tm.baslik} />
+      <PageHeader
+        title={tm.belgeAdi(belge.id)}
+        path={yol}
+        role={k.me.role}
+        description={<span className="[overflow-wrap:anywhere]">{fisAltSatiri(belge, tur, k.dil)}</span>}
+        meta={
+          <span data-fis-durumu={d}>
+            {fm.durum[d]} · {fm.acildi} <Zaman iso={belge.acildi} yerel={k.yerel} />
+          </span>
+        }
+      />
+    </>
+  );
+  const ust = (
+    <>
+      {belge.not ? (
+        <p className="text-sm break-words text-ink" data-fis-notu="">
+          {fm.notSatiri(belge.not)}
+        </p>
+      ) : null}
+      {ayni.length ? (
+        <Uyari ton="warn">
+          <span className="block font-medium" data-ayni-belge-no="">
+            {fm.ayniBelgeNo(belge.kaynakNo ?? "", ayni.map((a) => `#${a.id}`).join(", "))}
+          </span>
+          <span className="block">{fm.ayniBelgeNoAciklama}</span>
+        </Uyari>
+      ) : null}
+    </>
+  );
+
+  if (belge.durum === "taslak")
+    return (
+      <div lang={k.dil} className="flex flex-col gap-3">
+        <div>{baslik}</div>
+        {ust}
+        {d === "onay_bekliyor" ? <p className="text-sm text-ink-mute">{fm.onayBekliyorNotu}</p> : null}
+        <SayimEkrani
+          sube={k.sube.id}
+          kisiId={k.me.id}
+          dil={k.dil}
+          okuyucu={k.okuyucu}
+          yetkili={yetkili}
+          tur={tur}
+          tamamlayabilir={!tamamlayamaz(tur, k.me.role)}
+          belge={{ id: belge.id, durum: belge.durum, surum: belge.surum, kapsam: "tam", kategoriler: [], acilis: false, okutmayaAcik: belge.okutmayaAcik }}
+        />
+      </div>
+    );
+
+  // Tamamlanmış, iptal ya da geri çekilmiş fiş: durum, okutulan ürünler, yetkiliye eylemler
+  const [detay, kasa] = await Promise.all([belgeGetir(kisi, belge.id), belge.durum === "onaylandi" ? kasaStokDestegi(k.sube.id) : null]);
+  const eylemler = fisEylemleriOf(tur, belge.durum, k.me.role).filter((e) => e !== "tamamla");
+  return (
+    <div lang={k.dil} className="flex flex-col gap-4" data-fis-belgesi={tur} data-durum={belge.durum}>
+      <div>{baslik}</div>
+      <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
+      <DurumKarti b={belge} d={d} dil={k.dil} yerel={k.yerel} kasa={kasa?.durum ?? "destekliyor"} />
+      {ust}
+      {eylemler.length ? <FisEylemleri tur={tur} belgeId={belge.id} surum={belge.surum} durum={belge.durum} dil={k.dil} /> : null}
+      <Urunler detay={detay} dil={k.dil} uygulandi={belge.durum === "uygulandi"} />
+    </div>
+  );
+}
+
+function DurumKarti({ b, d, dil, yerel, kasa }: { b: BelgeBasligi; d: FisDurumu; dil: SubeDili; yerel: string; kasa: string }) {
+  const fm = fisMetinleri(dil);
+  const om = onayMetinleri(dil);
+  const uygulandi = fisUygulandi(d);
+  const an = uygulandi ? b.uygulandi : d === "kasaya_gidiyor" ? b.onaylandi : d === "iptal" ? b.iptal?.an : d === "geri_cekildi" ? b.geriCekme?.an : null;
+  const neden = d === "iptal" ? b.iptal?.neden : d === "geri_cekildi" ? b.geriCekme?.neden : null;
+  const bekleme = b.durum === "onaylandi" && b.kasaDurumu ? (om.kasaBekliyor[b.kasaDurumu.neden] ?? null) : null;
+  const kasaStok = b.durum === "onaylandi" && kasa !== "destekliyor" ? (om.kasaStok as Record<string, string>)[kasa] : null;
+  return (
+    <section className="flex flex-col gap-2 rounded-2xl bg-surface p-4 ring-1 ring-line" aria-label={fm.durumBaslik} data-durum-karti="" role="status">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone={DURUM_TONU[d]}>{fm.durum[d]}</Badge>
+        <p className="text-base font-semibold text-ink" data-durum-metni="">
+          {fm.durumMetni[d]}
+        </p>
+      </div>
+      <p className="text-sm text-ink-mute">
+        {an ? <Zaman iso={an} yerel={yerel} /> : null}
+        {d !== "iptal" && d !== "geri_cekildi" && b.onaylayan ? ` · ${fm.tamamlayan(b.onaylayan)}` : null}
+      </p>
+      {neden ? <p className="text-sm break-words text-ink">{om.nedenSatiri(neden)}</p> : null}
+      {bekleme ? (
+        <Uyari ton="warn">
+          <span data-kasa-bekliyor="">{bekleme}</span>
+        </Uyari>
+      ) : null}
+      {kasaStok ? <Uyari ton="warn">{kasaStok}</Uyari> : null}
+      {d === "uygulandi_egitim" ? (
+        <Uyari ton="warn">
+          <span data-egitim-notu="">{fm.egitimNotu}</span>
+        </Uyari>
+      ) : null}
+      {uygulandi ? <p className="text-sm text-ink-mute">{om.geriCekilemez}</p> : null}
+    </section>
+  );
+}
+
+/** Okutulan ürünler (ürün, nitelik, adet); uygulandıysa kasanın uygulamadığı satırlar nedeniyle üstte */
+function Urunler({ detay, dil, uygulandi }: { detay: BelgeDetayi; dil: SubeDili; uygulandi: boolean }) {
+  const fm = fisMetinleri(dil);
+  const sayi = (n: number) => n.toLocaleString(dil === "en" ? "en-GB" : "tr-TR");
+  const satirlar = detay.satirlar.filter((x) => x.sayilan !== 0).sort((a, b) => a.ad.localeCompare(b.ad, dil));
+  const uygulanmayan = uygulandi ? satirlar.filter((x) => x.uygulanmadi) : [];
+  const gorunen = satirlar.slice(0, SATIR_EN_COK);
+  const neden = (x: string) => fm.uygulanmadi[x] ?? x;
+  return (
+    <>
+      {uygulanmayan.length ? (
+        <section className="flex flex-col gap-2" data-uygulanmayanlar="">
+          <h2 className="text-base font-semibold text-ink">{fm.uygulanmayanlar}</h2>
+          <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+            {uygulanmayan.map((x) => (
+              <li key={x.urunId} className="flex items-center gap-3 px-4 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm text-ink">{x.ad}</span>
+                  <span className="block text-xs text-warn">{neden(x.uygulanmadi!)}</span>
+                </span>
+                <span className="shrink-0 font-semibold text-ink tabular-nums">{sayi(x.sayilan)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      <section className="flex flex-col gap-2" data-fis-urunleri="">
+        <h2 className="text-base font-semibold text-ink">
+          {fm.urunler} <span className="text-sm font-normal text-ink-mute">· {satirlar.length ? fm.urunAdet(satirlar.length, satirlar.reduce((t, x) => t + x.sayilan, 0)) : fm.okutmaYok}</span>
+        </h2>
+        {gorunen.length ? (
+          <div className="overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+            <table className="w-full table-fixed text-sm">
+              <thead className="text-left text-xs text-ink-mute">
+                <tr>
+                  <th scope="col" className="px-4 py-2 font-medium">
+                    {fm.urun}
+                  </th>
+                  <th scope="col" className="w-20 px-4 py-2 text-right font-medium">
+                    {fm.adet}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {gorunen.map((x) => (
+                  <tr key={x.urunId} data-urun-satiri={x.urunId}>
+                    <td className="px-4 py-2">
+                      <span className="block truncate text-ink">{x.ad}</span>
+                      {x.nitelik ? <span className="block truncate text-xs text-ink-mute">{x.nitelik}</span> : null}
+                      {uygulandi && x.uygulanmadi ? <span className="block text-xs text-warn">{neden(x.uygulanmadi)}</span> : null}
+                    </td>
+                    <td className="px-4 py-2 text-right align-top font-semibold text-ink tabular-nums">{sayi(x.sayilan)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {satirlar.length > gorunen.length ? <p className="border-t border-line px-4 py-2 text-xs text-ink-mute">{fm.dahaFazla(satirlar.length - gorunen.length)}</p> : null}
+          </div>
+        ) : null}
+      </section>
+      {detay.bilinmeyenler.length ? (
+        <section className="flex flex-col gap-2" data-bilinmeyenler="">
+          <h2 className="text-base font-semibold text-ink">{fm.bilinmeyenler}</h2>
+          <p className="text-sm text-ink-mute">{fm.bilinmeyenAciklama}</p>
+          <ul className="divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
+            {detay.bilinmeyenler.map((x) => (
+              <li key={x.barkod} className="flex items-center gap-3 px-4 py-2">
+                <span className="min-w-0 flex-1 truncate font-mono text-sm text-ink">{x.barkod}</span>
+                <span className="shrink-0 font-semibold text-ink tabular-nums">{sayi(x.adet)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+function Geri({ href, metin }: { href: string; metin: string }) {
+  return (
+    <Link href={href} className="-ml-2 mb-2 inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-sm text-ink-mute hover:text-ink">
+      <ChevronLeft size={16} aria-hidden="true" />
+      {metin}
+    </Link>
+  );
+}

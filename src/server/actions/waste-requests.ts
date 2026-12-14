@@ -9,7 +9,7 @@ import { wasteRequestLog } from "@/lib/waste-requests";
 import { zFormBranch } from "@/lib/branches";
 import { asActor, opsLevel } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
-import { paraAcikOlmali } from "@/server/ekran-tipi";
+import { ekranAcikOlmali } from "@/server/ekran-tipi";
 import { reviewBranchRefusal } from "@/server/staff-requests/branch";
 import { formBranch, withBranchScope } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
@@ -62,8 +62,8 @@ export async function requestLateWaste(input: z.input<typeof lateSchema>) {
     const { branchId, ...data } = lateSchema.parse(input);
     // Kaydın ineceği şube formun gösterdiği (addWasteEntry ile aynı kapı); kilit de o şubenin kasasından
     const sube = await formBranch(branchId, "waste", { requireExplicit: true });
-    // Zayinin değeri şubenin para biriminde gösterilemiyorsa istek açılmaz (P3; src/lib/ekran-para.ts)
-    await paraAcikOlmali("/panel/zayi", sube);
+    // Zayi perakende şubede yok (KP-49; tipte kapalı) ve değeri şubenin para biriminde gösterilemiyorsa istek açılmaz (P3)
+    await ekranAcikOlmali("/panel/zayi", sube);
     const out = await withBranchScope(sube, () => proposeLateWaste(getDb(), asActor(me, "staff"), data, undefined, sube));
     pushNewRequest(out);
     if (out.created) {

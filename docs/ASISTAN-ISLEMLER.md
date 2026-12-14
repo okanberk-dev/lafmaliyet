@@ -485,6 +485,22 @@ verir (türü `haric`).
 | resealStockLedger | Sürekli stok defterinin son mühürlü dönemini, mühürden sonra düzeltilen kapatan sayımla yeniden mühürler (ST1-6 dilim 6-3b): yalnız sayımı değişen kalemlere ek sayım farkı satırı yazar, sonraki açık dönemin açılışını aynı farkla düzeltir; eski hareketler değişmez, önceki özet ve açılış saklanır; asistandan geri alınamaz. Düğme Eldeki stok › Dönem mührü kartında, uyarıyla birlikte (yalnız yönetici); asistan yolu anlatır, kendisi yeniden mühürlemez. |
 | proposeNewProduct, addProposalIngredient | Personel akışı; yönetici için urun_ac ve hammadde_ac var (yinelenen yol). |
 
+
+**Mağaza stok belgesi (KP-46a; tablonun dışında):** stokBelgesiAc, stokOkutmalariGonder, stokAdetDuzelt, stokSayiminiBitir, stokBelgesiniTamamla, stokSaymayaDevam, stokSayiminiOnayla, stokBelgesiniIptalEt, stokBelgesiniGeriCek, stokBelgeleriniListele, stokBelgesiniGetir; mağazanın Sayım aç ekranının magazaSayimiAc'i (KP-48a); Bitir penceresinin okutan cihazlar listesi stokSayimCihazlari (KP-48b); mal kabul ve stok çıkışının Tamamla penceresi stokTamamlamaOnizlemesi ve aynı belge numarası uyarısı stokAyniBelgeNo (KP-49); açılış sayımının dosyadan yüklenmesi magazaSayimDosyasiOnizle, magazaSayimDosyasiYukle, magazaSayimDosyalari, magazaSayimDosyasiniGeriAl (KP-48c). Sayım, mal kabul ve çıkış rafta barkod okutularak yapılır, onay kasanın farkına
+bakar; asistan okutmaz, onaylamaz, kör sayımı bozacak beklenen miktarı okumaz. Asistan kafeye kurulu: mağaza belgesi onun
+bilgi tabanına ve araçlarına girmez. Bu yüzden `islem_rehberi`'nde `haric` girdisi de yok (girdi kafenin "sayım" sorusunun
+yanıtını değiştirirdi). KP-48a'nın sayım ekranı geldi ama asistan yine kafeye kurulu kaldı (Tuzla, Marina ve "Tümü"nün
+asistan yanıtı değişmesin). KP-49'un mal kabul ve stok çıkışı ekranları da geldi; asistan yine kafeye kurulu: girdi, asistan
+mağazaya açılınca yazılır ve satır tabloya taşınır.
+
+**Mağazanın ürün ekranları (KP-23; tablonun dışında):** Ürünler'in kayıt, arşiv, okutma ve toplu işlem eylemleri
+magazaUrunuKaydet, magazaUrunuArsivle, magazaUrununuAc, magazaTopluOnizle, magazaTopluUygula; Ürün bul'un magazaUrunBul ve
+magazaUrunKarti'sı. Mağazanın fiyatı, indirimi ve vergi kodu yalnız mağazanın ekranından değişir (müdür kendi şubesininkini,
+işlem geçmişine adıyla); asistan kafeye kurulu kaldığı için mağazanın ürünlerini görmez, önermez ve değiştirmez (Tuzla, Marina
+ve "Tümü"nün asistan yanıtı değişmez; `npm run asistan:bilgi` bilgi tabanını aynı üretir). Girdi asistan mağazaya açılınca
+yazılır. İçe aktarmanın (KP-21) eylemleri magazaIceAktarmaOnizle, magazaIceAktarmaYenidenOnizle, magazaIceAktarmaUygula,
+magazaIceAktarmaGeriAlOnizle, magazaIceAktarmaGeriAl, magazaIceAktarmaDosyasi; asistan bunları da kullanmaz.
+
 ---
 
 ## 5) AsilPOS ve diğer salt okuma araçları

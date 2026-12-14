@@ -265,6 +265,281 @@ yazan yol yok); yeni satır yazımındaki kural (`saveLine`) bugün P3'ün kapı
 kullanılmıyor" düğmeleri, yabancı şubede banka POS kartı, WhatsApp numarası alanı, komut paletinin kayıt araması) kapandı.
 PR açılacak; #437 birleşince hedefi main olur. Göç yok. Ülkeye göre bordro sonraki iş (YAPILACAKLAR).
 
+**KP-20 perakende kataloğu (11 Ara):** panelde dal `perakende-katalog` (main'in ucundan; sürüm artmadı, ekran yok; göç 0129
+yalnız ekleme; itilmedi, PR yok). Şubeye bağlı ayrı tablo `perakende_urunler`, saf kurallar `src/lib/perakende/katalog.ts`,
+veri katmanı `src/server/perakende/katalog.ts`, yetenek `katalog.yonet` (yönetici, müdür; alış maliyeti yalnız yönetici);
+kataloğu olan şubenin ülkesi, para birimi ve iş türü değişmez. Kafenin ürün listesi, menü ucu, bağlantı yanıtı ve profil
+kilidi altın testle sabit (`tests/perakende-katalog-sabit-db.test.ts`; dosyalar taban dalda üretildi). Barkod sağlama
+yardımcısı KP-47a birleşince onunkiyle birleştirilecek. İnceleme düzeltmeleri: tarama testi göreli içe aktarmayı da çözer;
+profil kilidi ile ilk ürün yazımı şube satırı kilidiyle yarışmaz (kataloğu olan şube perakendeye dönebilir); kodlarda görünmeyen
+ve tam genişlikli karakter reddedilir; NUL, sonsuz sayfa ve geçersiz kimlik doğal yanıt alır; tasarım notu asistanın bilgi
+tabanında yok; altın teste Kapalı Şube eklendi (dosya taban dalda yenilendi). Açık soru KP-56: müdür mağazanın fiyatını yazıyor
+(kafede fiyat yöneticinin). Sıradaki: KP-20b, KP-21, KP-22, KP-23; docs/PERAKENDE-KATALOG.md.
+
+**KP-46a mağaza stok belgesi (11 Ara):** panelde dal `stok-belgesi-model`, `perakende-katalog`'un (okanberk-dev/lafmaliyet#453)
+üstünde (sürüm artmadı, ekran yok; göç 0130 yalnız ekleme; itilmedi, PR yok). Üç tablo (belge, okutma olayı, belge satırı),
+saf durum makinesi `src/lib/perakende/stok-belgesi.ts`, veri katmanı `src/server/perakende/stok-belgesi.ts`, ince sunucu
+eylemleri, yetenekler `stok.say` (yönetici, müdür, personel) ve `stok.onay` (yönetici, müdür). Şubede tek açık sayım; olay
+tekrarsız; kör sayım (beklenen ve fark yalnız `stok.onay`'da); bitişten sonra gelen okutma geç gelen olarak yazılır ve belgeyi
+yeni sürümle kasaya döndürür, onaydan sonra reddedilir; sürüm şube başına danışma kilidiyle. Stok belgesi olan şubenin ülkesi,
+para birimi ve iş türü değişmez. Kafenin menü ağacı ve stok sayımı ekranı altın testle sabit (`tests/stok-belgesi-sabit-db.test.ts`;
+dosyalar taban dalda üretildi). Çıkış nedenleri sözleşmenin listesi (`hasar`, `kayip`, `tedarikciye_iade`, `ic_kullanim`,
+`diger`). Sıradaki: KP-46b (kasanın uçları), KP-48a (okutma ucu), KP-48, KP-49; docs/MAGAZA-STOK.md. İncelemenin
+düzeltmeleri: kasanın "bekliyor" durumu sürüm değişince silinir ve yalnız kasaya giden belgeye yazılır; ilk okutma anı
+belgenin açılışından önceye düşmez (sözleşmenin iki kopyasına yazıldı; dosyadan yüklenen açılış sayımı, KP-48c, bu sınıra
+bağlı değil: yükleme yolu alt sınırı uygulamamalı); sonradan metreye çevrilen ürün ve 12.000'i aşan geç okutma sayımı kasaya göndermez; ürün başına toplam 1.000.000;
+`stok.say`/`stok.onay` satırları ROLLER.md'de ekran gelene dek yorumda (asistanın bilgi tabanı taban daldakiyle aynı).
+
+**KP-46b mağaza stok belgesinin kasa uçları (11 Ara):** panelde dal `stok-kasa-uclari`, `stok-belgesi-model`'in üstünde,
+`stok-belgesi` (KP-45 sözleşmesi) birleştirilerek (sürüm artmadı, ekran yok; göç 0131 yalnız ekleme: şubenin stok özeti
+tablosu; itilmedi, PR yok). Altı imzalı uç (`/api/panel/pos/stok/belgeler`, `belge/sonuc`, `belge/durum`, `belge/uygulandi`,
+`belge/olaylar`, `ozet`): şube imzanın şubesi, tekrar anahtarı her denetimden önce, tek işlem, işlem geçmişine "AsilPOS";
+liste sayfalı (1 MB, `devam`), başka kasanın çektiği belge görünmez, "Kasayı serbest bırak" uygulanmamış belgeleri bırakır.
+Bağlantı yanıtına `stok: { isaret, v }` yalnız perakende ve stoğu açık şubede; kafede sorgu yok, yanıt bayt bayt aynı (sorgu
+günlüğüyle altın test `tests/stok-kasa-sabit-db.test.ts`, dosyalar taban dalda üretildi). Kafenin "Kasadan mal girişi"
+uçları perakende şubeye 409 `perakende_sube`. Kasanın bildirdiği stok seviyesi saklanır; düşükse Bitir, tamamla ve onay
+uyarı döndürür (engellemez). Yeni zamanlayıcı ve itme yok. Sıradaki: KP-48a (telefonun okutma ucu), kasada KP-16b (bu
+uçları çağıran yan), KP-48, KP-49 (ekranlar; uyarıyı gösterir), KP-24 (özet ekranı); docs/MAGAZA-STOK.md §9.
+İncelemenin düzeltmeleri (aynı dal): liste adayları kilitlenir (aynı anda çeken iki kasadan yalnız biri belgeyi alır);
+sonuçta sayılmayanlara 12.000 sınırı yok (onay Sıfırla'yı denetler); özet şube başına kilitle (eşzamanlı yeniden deneme tek
+kayıt), bakiyelerde yalnız şubenin ürünleri, 10 dakikadan ileri anlı özet 400; durumda eski anahtarın yeniden denemesi
+`tekrar`; kasanın kendi anları (özet, uygulandı) 2000–2100, cihazın saatiyle gelenler 1–9999 (saati 1970'te kalmış
+telefonun okutması kabul edilir; dışı 400, 500 değil); sayılmayanların kimlikleri tek dizi parametresiyle; kafe şubesinin imzasıyla bildirimler mağaza tablolarını okumadan
+`perakende_degil`; hata günlüğü sorgu parametresiz; Bitir, tamamla ve onay belgenin kasaya giden biçimini ölçer (1 MB'a zarf
+payıyla sığmazsa eylem geri alınır). Sözleşmenin iki kopyasına (panelde `stok-belgesi`, kasada §4l; aynı metin) yazıldı:
+satır sınırı sayfayı tek başına tutmaz, panel kasaya giden biçimi eylemde ölçer; özetin anı panel saatinden 10 dakikadan
+çok ileriyse 400 `invalid` (`an`). Bugünkü kasa saat farkını `simdi`'den ölçtüğü için ikincisinden etkilenmez.
+
+**KP-47a barkod okuyucu katmanı (11 Ara):** dal `barkod-okuyucu` (origin/main 49f3fbb'den; itilmedi, PR yok; göç yok, sürüm
+artmadı: ekranda değişiklik yok, CI'ın sürüm uyarısı beklenir). Yalnız klavye gibi okuyucu (ZEBRA TC21 DataWedge, USB,
+Bluetooth): saf çekirdek `src/lib/barkod/` (algılayıcı: ortalama ≤ 35 ms, en az 6 karakter, Enter / Tab ya da 100 ms
+sessizlik; EAN-13/8, UPC-A/E sağlaması, Code 128 / diğer, AIM kimliği; 1500 ms susturma; `okuyucuEtkin`: yalnız perakende ve
+barkod/sayım/mal kabul açık şube), React katmanı `src/components/barkod/` (`useBarkodOkuyucu`, `OkutmaKutusu`, sesler
+`sounds.ts`'in `okut` / `okut_hata` türleri). Bugün hiçbir sayfa içe aktarmaz (`tests/barkod-kapsam.test.ts` izin listesi
+boş; KP-48 ve KP-49 kendi sayfalarını ekler). Gerçek Chromium denemesi `npm run barkod:tarayici` (ilk sürümde 22 adım, masaüstü ve
+Android öykünmesi). DataWedge kurulum ve elle deneme listesi docs/BARKOD.md. **Kamera (BarcodeDetector, çoklu doldurucu,
+CSP'ye WASM izni) KP-47b'ye kaldı**; CSP değişmedi. Plandaki "inter-character delay 20–50 ms" önerisi 35 ms eşiğiyle
+çelişiyordu: belge 0 ms (varsayılan), karakter düşerse 10, en çok 20 ms der (dördüncü turdan beri; 50 ms'de kod insan
+yazımı gibi kutuya düşer, okutma kutusunda Enter'la elle okutma olur).
+İki bağımsız inceleme bulguları düzeltildi (11 Ara): okutma kutusunun klavye tuzağı (Tab ile çıkılır; odak yalnız boşluktan
+ve dokunulan düğmeden geri alınır, `src/lib/barkod/odak.ts`), kutuda yarım elle metin varken dize okutması (tek okutma,
+metin kalır), dize biçiminde adet gibi başka kutuya gelen EAN/UPC (kanca okutma sayar, Enter formu göndermez; dördüncü
+turdan beri sayı kutusunda harfli ve başka uzunlukta kod da, aşağıda), açılır liste ve düzenlenebilir alanda geri dönüş, yutulan
+harfin geldiği kutuya geri yazılması, IME bileşimi sürerken okutma, sağlama hanesi 0 testleri, DataWedge kurulumunda AIM
+ayarının yeri (Scan params › Code ID type) ve UPC-E0 ayarları, İngilizce hata metinleri. Tarayıcı denemesi 37 adım.
+Reddedilen: son eksiz iki okutmanın 100 ms'den yakın gelmesi (Bluetooth takılmasıyla ayrılamaz; Enter son eki açık tutulur,
+belgede), `sounds.ts`'in kafe paketine iki desen eklemesi (davranış aynı; panelin bütün sesleri orada,
+`tests/ses-cikisi.test.ts`). **Ana oturuma:** commit e-postası görev metnindeki info@hizlakirala.com; KALANLAR §2 ve main
+geçmişi okanberk16@gmail.com diyor, squash birleşmede yazar kimliği seçilir. **TC21'de denenecek:** ekran klavyesi bileşimi
+sürerken okutma (yalnız masaüstü Chromium'da denendi).
+Doğrulayıcının düzeltmelerde bulduğu üç açık kapandı (11 Ara): (1) okutmadan hemen önce elle basılan tuşu koddan ayırma
+kuralı okuyucunun kendi ilk karakterini atıyordu; **ana oturumun kararıyla kural tamamen kaldırıldı** (aşağıda). (2) Dize
+biçiminin son eki Enter'ın donanım zamanı metinden önce kalınca tanınmıyordu (form gönderiliyor ya da iki okutma çıkıyordu):
+`metinSonekiMi` damgalar arası mutlak farka ya da işlenme anlarının farkına bakar; okutma kutusu da metni arada gelen her
+tuşta unutur. (3) Kanca her kutuya tek seferde gelen 8/12/13 haneli sayıyı barkod
+sayıyordu (pano önerisiyle telefon, fatura no): tel, email, url, password, tarih/saat türleri, tel/email/url kipleri, tel*,
+email, one-time-code, cc-* belirteçleri ve `data-barkod-yok` işaretli kutular hariç (`barkodDisiKutu`); **KP-48/49 fatura no,
+belge no ve telefon alanlarına `data-barkod-yok` koyar**. Tarayıcı denemesi 48 adım (yeni 11 adımın 10'u eski kodda düşüyor).
+Doğrulayıcının tarayıcıdaki "90 ms" örneği gerçekte 105 ms ara üretiyor (CDP gidiş dönüşü) ve diziyi `KOPMA_MS`'de bölüyor:
+bilinen kısıt, deneme 75 ms bekler.
+Önek ayırma kaldırıldı (11 Ara, ana oturumun kararı): okutmadan 100 ms'den kısa önce insanın bastığı tuşu koddan ayıran
+kural (hızlı kuyruk, `ON_EK_KAT`, `onekSec`) iki turdur okuyucunun kendi kodunu bozuyordu (tuş olayı kipinde: 6 karakterlik
+kod ilk karakterden sonra 45/0 ve 75/10 ms takılmada okutma sayılmıyor, karakterleri adet kutusuna yazılıyor ve Enter formu
+gönderiyordu; 9 ve 14 haneli sayısal kodda ilk hane kutuda kalıyor, kuyruk yanlış EAN okunuyordu; dize biçimi ayrı, dördüncü
+turda). Algılayıcı ilk sürümün ortalama kuralına
+döndü: dizi en az 6 karakter ve ardışık aralıkların ortalaması en çok 35 ms ise okutma, tek takılma ortalamada erir; yutma
+ve geri yazma kuralları, dize biçiminin iki saatli son eki, öbür kutuların hariç tutulması ve ilk turun öteki düzeltmeleri
+yerinde. **Kısıt (belgede):** okutmadan 100 ms'den kısa önce elle basılan tuş koda karışır; kod sağlamayla reddedilir ya da
+bilinmeyen barkod olur, tuş adet kutusuna yazılmaz (TC21'de okutma fiziksel tetikle yapılır, tetik basılıyken 100 ms içinde
+ekrana yazmak pratikte olmaz). Tarayıcı denemesi 63 adım (yeni takılma adımları 14, önek adımı kısıta çevrildi).
+Dördüncü tur (11 Ara, doğrulayıcının üç bulgusu, ana oturumun kararlarıyla): (1) Sessizlik zamanlayıcısı tuş damgasına
+kuruluyordu, sayfa tuşu damgasından 10-30 ms sonra işleyince (Android'in giriş gecikmesi) 100 ms'den kısa takılmada kod
+bölünüyordu (adet '14' ve okunamadı, adet '1965432' ve form gönderildi, 14 hanenin kuyruğu geçerli EAN-13 okundu; Chromium'da
+sabit 20-40 ms gecikmeyle 80 durumun 25'i). Sessizlik artık tek saatle: son karakterin işlendiği an (`TusGirdisi.islenme`,
+`performance.now()`) + 100 ms; kopma tuş damgalarında kaldı. Aynı 80 durum düzeltmeden sonra 80/80. Kalan kısıt (belgede):
+gecikme takılmayla birlikte büyüyüp sayfa 100 ms'den uzun sessizlik görürse (90 ms takılma + 15 ms ek gecikme) kod yine bölünür.
+(2) Ortalama tek takılmaya dayanıklı: `KOPMA_MS`'yi geçmeyen en uzun tek ara dışarıda (`okutmaOrtalamasi`, en az iki ara
+kalır); 30 ms akışta 6-14 karakterlik kodun tek 60-95 ms takılması kodu adet kutusuna yazıyor, Enter formu gönderiyordu.
+İnsan yazımı (40/50/60/80 ms, 6-13 karakter, tek uzun arayla) eşiğin altına inmez (birim testi). DataWedge "Inter character
+delay" önerisi: 0 ms (varsayılan), karakter düşerse 10, en çok 20 ms; 30 ms önerisi kalktı. (3) Dize biçiminde sayı kutusu
+(`type=number`, `inputmode` numeric/decimal) en az 6 karakterlik her metni okutma sayar (`sayiKutusu`,
+`kutudaMetinOkutmasi`): 965432, 196385074, 14006381333931 ve AB-123 adet kutusuna yazılıyor, Enter formu gönderiyordu.
+Düz yazı kutusunda 8/12/13 hane kuralı kaldı; **kısıt (belgede): 8, 12, 13 hane dışındaki sayısal kod ve harfli kod düz yazı
+kutusunda dize biçiminde kutuya yazılır**. Önceki turların "9/14 haneli kod adet kutusuna yazılmaz" iddiaları tuş olayı
+kipi içindi; dize biçiminde bu turdan önce doğru değildi. Tarayıcı denemesi 112 adım (yeni 49: giriş gecikmeli 24,
+20 ms akış + tek takılma 18, hızlı daktilo 1, sayı kutusunda dize 4 + Android 1, düz kutu kısıtı 1; eski kodda 24'ü
+düşüyor). Doğrulayıcının matrisi (adet kutusu, 12 kod, 0/5/10/30 ms akış, 40-95 ms tek takılma) 1344/1344, önce 113 düşen.
+Beşinci tur (11 Ara, doğrulayıcının iki bulgusu): (1) Damga aralığı 90-95 ms olan takılmadan sonra giriş gecikmesi 6-10 ms
+büyüyünce sayfa işlenme saatinde 100 ms'yi aşan sessizlik görüyor, zamanlayıcı diziyi kesinleştiriyor ve kod bölünüyordu
+(adet '1965432' ve form gönderildi, adet '14', 14 hanenin kuyruğu EAN-13 okundu). İşlenme saatindeki sessizlik eşiğine pay:
+`SESSIZLIK_PAYI_MS = 50`, zamanlayıcı son karakterin işlenmesi + 150 ms'de çalışır; kopma damgada `KOPMA_MS` 100 kaldı.
+Bedeli: son eksiz okutma 50 ms geç kesinleşir. Kalan kısıt (belgede): takılmadan sonra gecikme 50 ms'den çok büyüyüp
+işlenme aralığı 150 ms'yi bulursa kod yine bölünür. Doğrulayıcının düzeneği önce/sonra: tekrar.mjs 14/42 → 42/42,
+gecikme.mjs 29/36 → 36/36 (ana oturum yeniden koştu). (2) Belgede sayı kutusu kısıtı "en az 6 karakterlik" oldu. Tarayıcı
+denemesi 200 adım (yeni 88: büyüyen gecikmeyle 75/90/95 ms takılma, Enter'lı, Tab'lı, son eksiz; paysız kodda 40'ı düşer).
+
+**KP-48a mağaza sayımı, okutma (11 Ara):** dal `magaza-sayim`, `stok-kasa-uclari`'nın (KP-46b) üstünde, `origin/barkod-okuyucu`
+(KP-47a) birleştirilerek (itilmedi, PR yok; göç yok, sürüm 0.71.0). Mağaza şubesinde (perakende, stok açık) **Stok › Sayım**
+ve telefonun alt çubuğunda ilk sırada **Sayım**: Sayımlar (durum, tür, açan; KP-48b'nin düğmeleri yok), Sayım aç (tam ya da
+bölüm, kategori ağacı; açılış sayımı yalnız yönetici ve müdüre ve uygulanmış sayım yokken, veri katmanı da denetler), sayım
+ekranı (okutma kutusu ve klavye gibi okuyucu, son okutmalar, sayılan ürün ve adet, bölüm etiketi, son okutmayı geri al, satırda
+elle adet, bekleyen kuyruk ve gönderilemeyenler). Ekranlar şubenin dilinde (Kenya'da İngilizce), çerçeve Türkçe. Oturumlu üç uç
+`/api/magaza/sayim/olaylar` (200 okutma ya da tek düzeltme), `belge`, `sozluk` (ETag); kafe şubesinde mağaza tablolarına sorgu
+yok (sorgu günlüğüyle test). Çevrimdışı kuyruk IndexedDB'de (yoksa localStorage), kişi ve belge başına; sıra korunur, aynı
+kimlik bir kez, reddedilen ayrı listede, üstel geri çekilme. Kör sayım: sayfa, uçlar ve sözlükte beklenen, fark, stok, fiyat
+yok (yetkili için de). Tuzla, Marina ve Tümü'nün menüsü aynı (altın test ve yeni menü testi); palet ve asistan değişmedi
+(asistan KP-48b ve KP-49'dan sonra). Ölçüm ve sözleşme docs/MAGAZA-STOK.md §10: 3.500 ürünlük sözlükte 320 px telefonda okutmadan satıra p95 2,9–5,4 ms, 4x CPU
+yavaşlatmayla 13,2–25,6 ms (hedef 100 ms; dört koşu, 12 Ara). Kör sayım değerle de sınandı: kasanın stok özeti ve sayımın
+beklenen/farkı veritabanındayken o sayılar uçlarda, sözlükte, sayfanın HTML'inde ve RSC yükünde yok. Kararlar: başka hesabın kuyruğu `baska_kullanici`
+(başkasının adına yazılmaz); metre ve kilo ürünü telefonda uyarılır, kuyruğa girmez; UPC-A/E ile EAN-13 eşlemesi yok; `cihazAdi`
+boş; CSP değişmedi; sözlükte arşivdeki ürün var; `MAGAZA_PATHS` personel ve müdürün açık yollarında, `STAFF_PATHS`'te değil
+(KP-56 rol tablosunu kesinleştirir); ROLLER.md'nin `stok.say`/`stok.onay` satırları asistan gelene dek yorumda
+(`knowledge-data.ts` değişmedi). **İnceleme düzeltmeleri (12 Ara):** yinelenen olay da ürününü ve toplamını döner (yanıt
+kaybından sonra ekrandaki toplam ve ilerleme eksik kalmaz; başka sekmenin boşalttığı kuyruk ekranı yeniden okutur); telefonda
+kalan öbür kuyruklar Sayımlar'da ve sayım ekranında görünür (kişinin kendi kapanmış sayımınınki arka planda gönderilip
+"yazılamadı" olur, başka hesabınki yalnız sayıyla; çıkışta bekleyen varsa sorulur); Bölüm ve adet kutusu DataWedge'in dize
+biçimini okutma sayar; sayım sürerken katalogda karşılığı oluşan barkod için sözlük ETag ile yenilenir; sekme başlığı şubenin
+dilinde. Adres kafe kapsamında boş durumla açılmaya devam eder (bilinçli; §10). **TC21'de denenecek:** gerçek DataWedge ile
+sayım ekranında art arda aynı ürün, dize biçimi Bölüm kutusundayken ve çevrimdışı kuyruk. Sıradaki: KP-48b (Bitir, fark listesi, onay, iptal, geri çekme; kasanın stok uyarısı), KP-48c (dosyadan açılış sayımı),
+KP-49 (mal kabul ve stok çıkışı ekranı), kasada KP-16b (uçları çağıran yan).
+
+**KP-48b sayımın bitişi ve onayı (12 Ara):** dal `sayim-onay`, `magaza-sayim`'ın (KP-48a) üstünde (itilmedi, PR yok; göç 0132
+yalnız ekleme, sürüm 0.72.0). Bitir sayım ekranında ve Sayımlar satırında: pencere okutan cihazları kişi, cihaz adı, son gönderim
+ve telefonda bekleyenle listeler; hâlâ okutan ya da kuyruğu dolu telefonu adıyla uyarır, engellemez; kasanın stok uyarısı da
+orada. Telefon her gönderimde kuyruğunu bildirir (`kuyrukta`, isteğe bağlı; cihaz başına `magaza_stok_cihazlari`). Bitince okutma
+kutusu kapanır, sayan "Sayım bitti, yetkili onaylayacak" görür; kalan kuyruk geç gelen olarak gider. Yetkiliye fark listesi
+(süzgeçler, arama, sayfa; telefonda kart, bilgisayarda tablo; özet fark olan, eksik, fazla; para yok), onay (Değiştirme ya da
+Sıfırla, varsayılansız; "Onay geri alınmaz; kasa uygulamadan önce geri çekebilirsiniz"), saymaya devam, iptal ve geri çekme
+(neden zorunlu, hazır nedenler); uygulanmışta "Kasa uyguladı: geri çekilemez" ve uygulanmayan satırlar. Her eylem belgenin
+sürümünü taşır ("Belge değişti, yeniden yükleyin"). Kör sayım sayfa, RSC, eylem ve uçlarda değerle sınandı. 12.000 ürünlük
+fark listesi sunucuda süzülür: sayfa 49–90 ms ortanca, 12 KB (bütün belge 4 MB). Tarayıcı denemesi
+`scripts/magaza-sayim-onay-e2e.ts` 59 denetim geçti; docs/MAGAZA-STOK.md §11. Açık: iptal ve geri çekme nedeni zorunlu kaldı
+(kararda isteğe bağlıydı; sözleşme `neden` istiyor), "onay bekliyor" bildirimi yok, para değeri KP-56'da. Sıradaki: KP-48c
+(dosyadan açılış sayımı), KP-49 (mal kabul ve stok çıkışı ekranı; ROLLER.md satırları o zaman yorumdan çıkar), KP-56 (rol tablosu
+ve farkın para değeri), kasada KP-16b (belgeyi alan, uygulayan ve sonucu gönderen yan).
+
+**KP-49 mal kabul ve stok çıkışı ekranları (12 Ara):** dal `mal-kabul`, `sayim-onay`'ın (KP-48b) üstünde (itilmedi, PR yok; göç
+yok, sürüm 0.73.0). Mağazada Mal kabul ve Stok çıkışı listesi, açma formu ve belge ekranı (`/panel/magaza/mal-kabul`,
+`/panel/magaza/stok-cikisi`); okutma sayımın ekranı, kuyruğu ve telefon ucuyla (sözleşme `v: 1` aynı, GET belge yanıtına yalnız
+`tur`). Kurallar veri katmanında: ithalat ve tedarikçi belge no ister, tedarikçi ayrıca adı, düzeltme not; çıkışta kayıp ve
+diğer not ister; aynı belge numarası uyarır, engellemez; bilinmeyen barkod ve arşivdeki ürün Tamamla'yı durdurur ve nedeni yazılır;
+mal kabulü sayan tamamlar, çıkışı personel hazırlar, yetkili tamamlar ("Onay bekliyor"); Tamamla, iptal ve geri çekme sürümü
+taşır. Menü: Stok grubunda Sayım, Mal kabul, Stok çıkışı; telefonda personel ve müdüre Mal kabul ikinci hücre; Zayi perakendede
+kapalı; kafenin menüsü ve paleti aynı. Testler `tests/magaza-mal-kabul.test.ts`, `tests/magaza-mal-kabul-db.test.ts`; tarayıcı
+denemesi `scripts/magaza-mal-kabul-e2e.ts` 83 denetim geçti, KP-48b denemesi geçti; KP-48a denemesinin 4x CPU ölçümünde okuyucu
+kodu bölündü (üç denetim), taban dalda da aynı makinede aynısı düştü; docs/MAGAZA-STOK.md §12. Açık: numune ayrı neden değil ("iç
+kullanım"), Zayi'nin mağazadaki kapalı kartı kafenin Türkçe kartı, sube-tipi kataloğunda "malkabul" hâlâ "sırada", "onay
+bekliyor" bildirimi yok (KP-53), ROLLER.md satırları yorumda (KP-56 gelince tabloya girer). Sıradaki: KP-48c (dosyadan açılış
+sayımı), KP-56 (rol tablosu ve farkın para değeri), KP-53 (mağaza belgelerinin bildirimi), KP-24 (şubenin stok özeti), kasada
+KP-17 (iade).
+
+**KP-23 perakende ürün ekranı (12 Ara):** dal `perakende-urunler`, `mal-kabul`'ün (KP-49) üstünde (itilmedi, PR yok; göç 0133
+yalnız ekleme: ürün geçmişi tablosu; sürüm 0.74.0). Mağazada **Ürünler** (`/panel/magaza/urunler`, `katalog.yonet`): arama
+(ad, SKU, barkod; okuyucu), durum süzgeci, sayılı kategori ağacı (telefonda açılır liste), 50'lik sayfa, fiyat ve rozetli
+satırlar; yeni ve düzenleme formu (açılır KRA bölümü, nitelik satırları, kategori önerisi, barkod sağlama uyarısı kaydı
+engellemez; alış maliyeti yalnız yöneticide); onaylı arşiv, çeşitler ve geçmiş. Düzenleme sürümü taşır ("Ürün siz düzenlerken
+değişti: yeniden yükleyin"). Toplu işlem: fiyat, ±%, indirim, indirimi kaldır, vergi kodu, sınıflandırma kodu (seçime ya da bir
+kategori düğümüne), en çok 5.000; önce önizleme, sonra tek işlemde uygulama; arada değişen ürün atlanır ve sayılır; her ürüne
+geçmiş satırı ve bir özet satırı. **Ürün bul** (`/panel/magaza/urun-bul`, `katalog.yonet` ya da `stok.say`): açılınca okutma
+kutusunda odak; kart fiyat, çeşitler ve son bilinen stok (`stokOzeti().gercek`, saat şubenin saat diliminde); arşivdeki ürün
+"Arşivde", bilinmeyen kod "kataloğda yok" (`katalog.yonet`'e "Ürün ekle"); maliyet yok, düzenleme yok; oturumda son 10 okutma.
+Kör sayım açıkken son bilinen stok `stok.onay` olmayana sayısız gelir (sunucuda). Fiyat yazanlar bugünkü gibi (müdür kendi
+mağazasının fiyatını yazar; kimin fiyat yazacağı ve maliyeti göreceği KP-56'da kesinleşir). Menü: Ürünler katalog grubunda;
+telefonun alt çubuğunda personele Sayım ve Ürün bul (boş hücre yok); palette ikisi; kafenin menüleri bayt bayt aynı. Ölçüm
+`scripts/perakende-urun-olcum.ts`, 3.500 ürün (ortanca / p95 ms): liste ilk sayfa 4,3 / 12,5, arama 5,0 / 8,6, barkod 5,3 /
+8,1, ağaç 10,0 / 12,1, Ürün bul kartı 7,8 / 11,6, toplu önizleme 26,1 / 54,5, 3.464 ürüne toplu uygulama 631 / 688; dizin
+gerekmedi. Testler `tests/magaza-urun.test.ts`, `tests/magaza-urun-db.test.ts`; tarayıcı denemesi `scripts/magaza-urun-e2e.ts`
+100 denetim geçti (320 ve 768 px dokunmatik, 1280 px masaüstü; Turbopack derlemesiyle, çünkü Tailwind yalnız Turbopack'te
+işler), KP-48a, KP-48b ve KP-49 denemeleri yeniden geçti; docs/PERAKENDE-KATALOG.md §9. Asistanın bilgi tabanı değişmedi
+(ROLLER.md satırı yorumda). İnceleme düzeltmeleri: ürün formu okuyucuya bağlı (formdayken okutulan kod Barkod alanına
+gider, odaktaki kutuya yazılmaz; yazı kutusunda Enter kaydetmez); Ürünler'in kutusunda yalnız barkodun tam eşleşmesi ürünü
+doğrudan açar (stok kodu listede başıyla aranır); yuvarlamada kaybolan indirim (1 KES'e %15) ürünü atlar; bölüm sayımına
+okutulan kapsam dışı ürünün adedi de sayana gizli. Açık kalan (KP-56'nın tablosunda karar): bölümün dışındaki ürünün adedi,
+sayıma okutulmadan önce Ürün bul'da görülebilir (plan §9 s.16 yalnız kapsamdakini gizler). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun
+kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar ve maliyeti görenler, farkın para değeri), KP-53 (mağaza belgelerinin
+bildirimi), KP-47b (kamerayla okutma).
+
+**KP-21 toplu içe aktarma (13 Ara):** dal `perakende-ice-aktarma`, okanberk-dev/lafmaliyet#465 (taslak;
+taban `perakende-urunler`, #462; göç 0134 yalnız ekleme: `perakende_ice_aktarmalar` ve `perakende_ice_aktarma_urunleri`;
+sürüm 0.75.0). Mağazada Ürünler başlığında **Import** (`/panel/magaza/urunler/ice-aktar`, `katalog.yonet`; menüye ve palete
+girmez): bugünkü katalog .xlsx olarak indirilir (Panel ID sütunu, kod sütunları metin biçiminde, Instructions sayfası;
+müdürünkinde Cost yok), düzenlenip .xlsx ya da .csv olarak yüklenir (4 MB, 10.000 satır; dosya sunucuda okunur, .xlsx'in
+açılmış boyutu sınırlı); önizlemede sayaçlar, ilk 100 hata, 50 uyarı ve 50 değişiklik (eski → yeni); onay penceresiyle
+uygulama; hatalı satırlar dosyası (düzeltilip olduğu gibi yeniden yüklenir) ve tam rapor indirilir; son 10 içe aktarma;
+sonuç `?aktarma=<id>` ile yeniden açılır. Kurallar: Panel no, yoksa barkod ve SKU birlikte eşler; sıfırı düşmüş rakam kodu
+eşdeğeriyle eşleşir (uyarı, saklı değer değişmez); takas yok; boş hücre değiştirmez, "-" temizler; tarih hücresi, bilimsel
+gösterim ve sonuçsuz formül satırı durdurur; hatasız satırlar tek işlemde yazılır, hatalılar nedenleriyle listelenir;
+önizleme = uygulama (plan karması; katalog arada değiştiyse hiçbir şey yazılmaz, "yeniden önizle"); aynı dosya yeniden
+yüklenince 0 işlem. Geri alma yalnız son içe aktarmada, 7 gün içinde: eklenen ürün arşivlenir (silinmez), güncellenenin
+yalnız değişen alanları döner; sonradan değişen, eski kodu başkasına geçen ve stok belgesine ya da sayım okutmasına girmiş
+eklenen ürün atlanır; geri almayla arşivlenip dokunulmamış ürün sonraki içe aktarmada arşivden döner. Alış maliyetini yalnız
+yönetici içe aktarır (müdürün Cost sütunu notla yok sayılır, müdürün indirdiği hiçbir dosyada maliyet yok); maliyetli içe
+aktarmayı yalnız yönetici geri alır. Ürün geçmişine var olan türler toplu ("import" / "import undone" rozeti), işlem geçmişine
+ürün başına satır ve "Perakende içe aktarma" / "Perakende içe aktarma geri alındı" özeti. Ölçüm
+`scripts/perakende-urun-olcum.ts` (ortanca / p95 ms, 5 tekrar): 3.500 satır önizleme 342 / 369, 3.500 güncellemenin
+uygulanması 979 / 1.016, ikinci önizleme (0 işlem) 292 / 344, geri alma 646 / 664, 3.500 yeni ürün 1.231 / 1.344, onun geri
+alınması (arşiv) 694 / 743 (hedefler 2 ve 3 sn); 10.000 satır önizleme 724, uygulama 3.789; 10.000 ürünün katalog dosyası
+base64 0,90 MB, raporu 0,56 MB; en yüksek rss 499 MB; dizin gerekmedi. Testler `tests/perakende-ice-aktarma.test.ts` (72
+test: ayrıştırma, eşleme, plan, dosyalar; 3.500 ürünlük indir-yükle gidiş-dönüşü 0 işlem), `tests/perakende-ice-aktarma-db.test.ts`
+(18 senaryo; Tuzla ve Marina'nın verisi önce ve sonra aynı); tarayıcı denemesi `scripts/magaza-urun-e2e.ts` 163 denetim geçti
+(10. adım içe aktarma: 320, 768 ve 1280 px, BOM'lu ";" CSV, 3.500 satırla uygula ve geri al; KP-23'ün adımları yeniden
+geçti); docs/PERAKENDE-KATALOG.md §10. İncelemenin doğrulanan bulguları düzeltildi (13 Ara): zip sınırı EOCD'nin bütün
+alanlarına bakar (tek disk, ZIP64 yok, dizin tam EOCD'de biter, sayılmamış merkezi kayıt yok), exceljs'in zip okuyucusunun
+(JSZip) sınırdan farklı okuyabileceği zip açılmaz (sayılmamış kayıt, önde yem, ZIP64'e geçiren alan; 50 MB'lık bombalarla
+testte); virgüllü ve eksi üslü bilimsel kod ("8,68E+12", "8.68E-3") hata; sonuç görünümünde "Choose another file" seçilen
+dosyayı önizler (gezinme yok, adres `history.replaceState` ile ekrandaki aktarmayı gösterir, sayfa yenilenince taslak kalır);
+uygulama ve geri alma hatası görünür alana gelir, odak "Preview again"e geçer; Türkçe şubede "Aç" bağlantısı 44 px. Asistanın bilgi tabanı değişmedi (ROLLER.md satırı yorumda, katalog notu bilgi
+tabanının dışında). İçe aktarma ekranı para birimine hazır sayıldı (`ekran-para`); Türk lirası şubesinin dosyasından atılan
+"TL" ve "₺" işaretleri gerekçeli istisna. KP-22 notu: geri almanın arşivlediği ürün kasaya arşiv olarak iner, sonraki içe
+aktarmayla arşivden dönen ürün yeniden iner; KP-22 bunu sınamalı. `cikti-para` notu: yeni belge ucu yok, indirmeler sunucu
+eyleminden base64 döner; `cikti-para` dalları (`ad-esleme-sube`, `tumu-eposta-asistan-mcp`) birleşince kayda girecek uç
+yok, yabancı şubede (KES) indirme bilerek açık. Sahibe sorular (varsayımla ilerlendi; yanıtlar yalnız sabit ve metin
+değiştirir; §10.13): (1) madamecoco.co.ke'nin gerçek ürün dışa aktarımı ve platformu, kasanın fiyatı "Sale" mi "Regular" mı
+(varsayım: şablon ve tartışmasız eş adlar; site profili örnek gelince KP-21b); (2) hatalı satırlar atlanıp geçerliler
+yazılsın mı (evet, sayı onay penceresinde); (3) "boş = değiştirme, - = kaldır" (evet); (4) geri alma 7 gün ve yalnız son
+içe aktarma, eklenen ürün arşivlenir (evet); (5) müdür maliyetsiz içe aktarsın mı (evet; KP-56'da kesinleşir); (6) fiyat 0 ve
+yarıdan çok değişim uyarı mı ret mi (uyarı); (7) ilk içe aktarma işlem geçmişine yaklaşık 3.500 satır yazar (toplu işlemin
+emsaliyle evet; istenirse yalnız özet ve fiyat satırı). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun ve
+arşivin kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar,
+maliyeti görenler, içe aktaranlar), KP-53 (mağaza belgelerinin bildirimi), KP-47b (kamerayla okutma).
+
+**KP-48c dosyadan açılış sayımı (13 Ara):** dal `dosyadan-acilis-sayimi`, okanberk-dev/lafmaliyet#467 (taban `perakende-ice-aktarma`,
+#465; göç yok; sürüm 0.76.0). Kâğıtta ya da el okuyucusuyla yapılmış açılış sayımı .xlsx ya da .csv dosyasıyla sayıma eklenir:
+yalnız açılış sayımında, yalnız `stok.onay` (yönetici, müdür) ve yalnız sayım sürerken; sayım ekranında yalnız o zaman "Load
+counts from a file" bağlantısı (sayfa istemciye yalnız bir bayrak verir). Sayfa `/panel/magaza/sayim/[id]/dosya` (menüye,
+palete, Yardım'a ve asistana girmez; kapı sayım sayfalarınınki, personel ana ekranına döner, kafede ve "Tümü"de tek cümle):
+şablon indirme (başlıklı BOM'lu CSV, şubenin dilinde), önizleme (sayaçlar, en erken ve en geç an şubenin saatiyle, önce sorunlu
+satırlar nedenleriyle, 200'er satır ve "Show more"), sorunlu satır varsa "Skip the M rows with problems and load the rest"
+işaretlenmeden yükleme kapalı, çift tıklamada tek yükleme, sonuç görünür alanda ve `aria-live`, yüklenmiş dosyalar listesi ve
+onay pencereli "Undo this file". Kurallar: sütunlar başlıkla (Barcode/SKU, Quantity, Counted at, Section; Türkçe eş adlar), en
+çok 20.000 satır; an ofsetsizse şubenin saat diliminde, gün önce; gelecek an hata, **alt sınır yok** (belgenin açılışından
+önceki an kırpılmaz, sözleşme › Saat ve sıra), bir yıldan eski uyarı; bilinmeyen barkod yazılmaz, "Unknown barcode: not in this
+shop's catalogue" nedeniyle listelenir; metre ve kilo ürün, kesirli, eksi ve binlik ayırıcılı adet hata, sıfır uyarı ve
+yazılmaz; zaten sayılmış ürün uyarı (dosya üstüne ekler). Yükleme planı kilit altında yeniden kurar, önizlemenin özeti tutmazsa
+hiçbir şey yazmaz ("preview again"); olaylar mevcut çekirdekle tek işlemde, dosyadaki anla, belirleyici kimlikle (aynı dosya
+ikinci kez 0 yazar), cihaz `dosya:<özet>` (Bitir'in listesinde "File: …", geride kalan cihaz uyarısına girmez). Geri alma
+dosyanın olaylarını tek işlemde geri alır (telefonunkiler değişmez), dosya yeniden yüklenebilir. İşlem geçmişine "Açılış sayımı
+dosyadan yüklendi" ve "Dosyadan yüklenen açılış sayımı geri alındı". Ölçüm (3.500 satır, ortanca / p95 ms): .xlsx önizleme 203 /
+355, .csv önizleme 113 / 156, .xlsx yükleme 809 / 1.092, .csv yükleme 828 / 862 (hedefler 1,5 ve 3 sn); tarayıcıda 320 px'te
+seçimden önizlemeye 308 ms. Testler `tests/magaza-sayim-dosya.test.ts` (veritabanısız), `tests/magaza-sayim-dosya-db.test.ts`
+(10 senaryo); tarayıcı denemesi `scripts/magaza-sayim-dosya-e2e.ts` 77 denetim geçti (320, 768 ve 1280 px; ilk sürümde 64);
+KP-48a (53) ve KP-48b (62) denemeleri aynı derlemeyle geçti; docs/MAGAZA-STOK.md §13. İncelemenin beş bulgusu düzeltildi: yalnız
+görünmeyen karakter taşıyan barkod hücresi boş sayılır, ürün stok koduyla eşlenir (önceden satır "geçerli" görünüp
+yazılmıyordu); geri alma isteği yolda düşerse pencere kapanır ve "Couldn't undo…" görünür alanda; yazımdan sonraki liste ya da
+önizleme isteği düşerse başarı yerinde kalır, listede not ve "Refresh the list"; dosya seçilince belleğe alınır (önizlemeden
+sonra diskte düzeltilen dosyayı Chrome göndermiyordu); sayım başka yerden kapanınca dosya seçme düğmeleri ve atla kutusu kalkar.
+Asistanın bilgi tabanı değişmedi (eylemler ASISTAN-ISLEMLER'de tablonun dışında). Açık notlar: açılış sayımı hep tam sayım
+olduğundan "bölümün dışında" uyarısı bugün çıkmaz; kafe şubesinde eylemin reddi genel cümleyle ("genel" kodu) döner (kafe
+sayfası zaten tek cümle çizer, eyleme inilmez); 12.000 ürün sınırının dosya hatası yalnız saf testte sınanır; dosyanın tek
+satırındaki 100.000'den büyük adet telefondan elle düzeltilemez (telefonun adet kutusunun sınırı): dosya geri alınıp düzeltilmiş
+dosya yüklenir. Sahibe sorular (varsayımla ilerlendi): (1) dosyada sayım zamanı sütunu yoksa formdan tek an girilsin mi
+(varsayım: hayır, sütun zorunlu: plan "dosyadaki an"); (2) bilinmeyen barkod telefondaki gibi ürünsüz olay olarak mı yazılsın
+(varsayım: yazılmaz, nedeniyle listelenir); (3) sıfır adetli satır "sayıldı, sıfır" mı (varsayım: olay modeli sıfırı taşımaz,
+satır yazılmaz; sayılmayan ürün onaydaki "Sıfırla" kararıyla sıfırlanır); (4) yalnız açılış sayımı mı (varsayım: evet, plan
+böyle). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun ve arşivin kasaya gidişi), KP-20b (gün alımında perakende
+satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar, maliyeti görenler, içe aktaranlar, farkın para değeri),
+KP-53 (mağaza belgelerinin bildirimi), KP-47b (kamerayla okutma).
+
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
 kasadan çıkan olarak girme ("Teslim ekle", Kime: Başka, bahşiş), kart slibi o kadar fazla ve nakit o kadar eksikse (ya da
