@@ -738,13 +738,19 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     const est = await import("../src/server/data/stock-estimate");
     const { shiftBranches } = await import("../src/server/vardiya/store");
     const { tillBranches, toplamaSubeleri } = await import("../src/lib/branches");
-    // Sayfaların kurduğu listeler (kasa: toplamaSubeleri; vardiya: shiftBranches; sayım sayfaları: tillBranches) görünen kütükten
+    const { ekranAcikSubeler } = await import("../src/server/ekran-tipi");
+    // Sayfaların kurduğu listeler görünen kütükten: kasa toplamaSubeleri, vardiya shiftBranches, Stok sayımı başlığındaki şube
+    // adı tillBranches (`sayim`); stok sayfalarının sorusu ekranAcikSubeler(sayfanın yolu) (`stok`: dört sayfa aynı listeyi
+    // vermeli, sayfaların kendi çağrısıyla aynı yollar)
+    const STOK_SAYFALARI = ["/panel/sayim", "/panel/sayim/eldeki", "/panel/sayim/gecmis-donem", "/panel/sayim/mal-girisi"];
     const listeler = async () => {
       const g = await kapsam.gorunurSubeler();
       const ids = (rows: readonly { id: string }[]) => rows.map((b) => b.id);
-      return { kasa: ids(toplamaSubeleri(g.subeler)), vardiya: ids(shiftBranches(g.subeler)), sayim: ids(tillBranches(g.subeler)) };
+      const [stok, ...digerleri] = STOK_SAYFALARI.map((yol) => ids(ekranAcikSubeler(yol, g.subeler)));
+      digerleri.forEach((d, i) => assert.deepEqual(d, stok, `${STOK_SAYFALARI[i + 1]} sorusu Stok sayımı'nınkiyle aynı`));
+      return { kasa: ids(toplamaSubeleri(g.subeler)), vardiya: ids(shiftBranches(g.subeler)), sayim: ids(tillBranches(g.subeler)), stok };
     };
-    const ayni = (ids: string[]) => ({ kasa: ids, vardiya: ids, sayim: ids });
+    const ayni = (ids: string[]) => ({ kasa: ids, vardiya: ids, sayim: ids, stok: ids });
     await db.insert(s.branches).values({ id: "izmir", name: "İzmir Mağaza", kind: "fiziksel", posSource: "asilpos", sortOrder: 8, active: true, country: "TR", currency: "TRY", businessType: "perakende", sector: "ev_yasam", locale: "tr", features: STOKLU });
     try {
       // İki kafe: şubesiz personel "Tümü"de (çerezde mağaza kalmış olsa da) yalnız kafelerin düğmesini görür
@@ -756,7 +762,8 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       }
       // Yönetici bugünkü gibi: vardiya ve sayımda bütün açık fiziksel şubeler, kasada Türk lirası olanlar
       await oturum(kisi.ana);
-      assert.deepEqual(await listeler(), { kasa: ["tuzla", "marina", "izmir"], vardiya: ["tuzla", "marina", "nairobi", "mombasa", "izmir"], sayim: ["tuzla", "marina", "nairobi", "mombasa", "izmir"] });
+      // Stok sayfaları kafe ekranı: sorularında mağazanın düğmesi yöneticide de yok
+      assert.deepEqual(await listeler(), { kasa: ["tuzla", "marina", "izmir"], vardiya: ["tuzla", "marina", "nairobi", "mombasa", "izmir"], sayim: ["tuzla", "marina", "nairobi", "mombasa", "izmir"], stok: ["tuzla", "marina"] });
       const yonetici = await est.pickStockBranch();
       assert.ok("ask" in yonetici, "yönetici Tümü'de sorulur");
       assert.deepEqual("ask" in yonetici && yonetici.tills.map((t) => t.id), ["tuzla", "marina", "izmir"], "ekransız (Kaçak raporu) bugünkü gibi");
@@ -773,7 +780,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       assert.deepEqual(await est.pickStockBranch(), { id: "tuzla", name: "Tuzla" }, "Tahmini stok kafeyle açılır");
       // Yönetici, müdür ve mağazanın personeli bugünkü gibi
       await oturum(kisi.ana);
-      assert.deepEqual(await listeler(), { kasa: ["tuzla", "izmir"], vardiya: ["tuzla", "nairobi", "mombasa", "izmir"], sayim: ["tuzla", "nairobi", "mombasa", "izmir"] });
+      assert.deepEqual(await listeler(), { kasa: ["tuzla", "izmir"], vardiya: ["tuzla", "nairobi", "mombasa", "izmir"], sayim: ["tuzla", "nairobi", "mombasa", "izmir"], stok: ["tuzla"] }, "yönetici: stok sayfalarında tek kafe, soru yok");
       const tek = await est.pickStockBranch();
       assert.ok("ask" in tek, "yönetici: ekransız (Kaçak raporu) tek kafe + mağaza bugünkü gibi sorulur");
       assert.deepEqual("ask" in tek && tek.tills.map((t) => t.id), ["tuzla", "izmir"]);

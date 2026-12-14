@@ -482,10 +482,12 @@ async function main() {
       await sp.goto(`${BASE}/panel/kontrol/${kilimani}`, { waitUntil: "networkidle" });
       denetle(new URL(sp.url()).pathname === "/panel/kontrol", `${ad}: mağazanın kendi listesi adresle açılmaz (${sp.url()})`);
       // Kasa, vardiya ve stok sayfalarının "Hangi şubenin …?" sorusu (KP-56 artığı): mağazanın düğmesi yok; soru geliyorsa
-      // yalnız kafe şubeleriyle, gelmiyorsa sayfa kafeyle açılır
+      // yalnız kafe şubeleriyle, gelmiyorsa sayfa kafeyle açılır. Sayfa başka yere gitmemeli ve boş olmamalı: yönlendirme ya da
+      // boş içerik aşağıdaki "mağaza yok" denetimini boşuna geçirirdi
       for (const yol of ["/panel/kasa", "/panel/vardiya", "/panel/sayim", "/panel/sayim/eldeki", "/panel/sayim/mal-girisi", "/panel/sayim/tahmini"]) {
         await sp.goto(`${BASE}${yol}`, { waitUntil: "networkidle" });
         const m = await metinOf(sp, "main");
+        denetle(new URL(sp.url()).pathname === yol && m.length > 0, `${ad}: ${yol} açılır (${sp.url()}, "${m.slice(0, 80)}")`);
         const linkler = await panelBaglantilari(sp);
         denetle(!/Kilimani E2E|Alsancak E2E/.test(m) && !linkler.some((h) => h.includes(`sube=${KES}`) || h.includes(`sube=${TRY}`)), `${ad}: ${yol} şube sorusunda mağaza yok ("${m.slice(0, 120)}")`);
         denetle(!/Hangi şube/.test(m) || /Tuzla/.test(m), `${ad}: ${yol} soru varsa kafe şubeleriyle ("${m.slice(0, 120)}")`);
