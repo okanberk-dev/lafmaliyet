@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Plus, Tags } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Tags, Upload } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -9,7 +9,7 @@ import { UrunListesi, type ListeUrunu } from "@/components/magaza/urun-listesi";
 import { PageHeader } from "@/components/panel/page-header";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
-import { MAGAZA_URUNLER_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { MAGAZA_ICE_AKTAR_YOLU, MAGAZA_URUNLER_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { agacDuzlestir, LISTE_DURUMLARI, maliyetsiz, listeAdresi, listeDurumuOf, sayfaOf, yolZinciri, type KategoriDugumu, type ListeDurumu } from "@/lib/perakende/urun-ekrani";
 import { urunMetinleri, urunSayfaBasligi } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -81,10 +81,16 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
     listeAdresi(MAGAZA_URUNLER_YOLU, { q: p.q ?? q, durum: p.durum ?? durum, kategori: p.kategori === undefined ? kategori : p.kategori, sayfa: p.sayfa });
 
   const eylem = (
-    <ButtonLink href={`${MAGAZA_URUNLER_YOLU}/yeni`} variant="primary" size="lg" data-yeni-urun="">
-      <Plus size={18} aria-hidden="true" />
-      {m.yeniUrun}
-    </ButtonLink>
+    <>
+      <ButtonLink href={MAGAZA_ICE_AKTAR_YOLU} variant="outline" size="lg" data-ice-aktar="">
+        <Upload size={18} aria-hidden="true" />
+        {m.iceAktar}
+      </ButtonLink>
+      <ButtonLink href={`${MAGAZA_URUNLER_YOLU}/yeni`} variant="primary" size="lg" data-yeni-urun="">
+        <Plus size={18} aria-hidden="true" />
+        {m.yeniUrun}
+      </ButtonLink>
+    </>
   );
 
   return (

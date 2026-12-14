@@ -194,9 +194,8 @@ okur (`src/server/branch-scope.ts`): "Tümü"de şubesiz kayıtlar ve Türk lira
 günler "Tümü"de Kenya'yı gösterir. Şube listesi üstünden toplayanlar `toplamaSubeleri()` / `kapsamKasalari()`'ndan
 (`src/lib/branches.ts`). Şube seçicide yabancı şube ayrı grupta ("Kenya şilini › Nairobi · KES"); yokken çizim aynı.
 Yabancı şube yokken SQL aynı: taban dalla 762 veri sorgusu karşılaştırıldı, fark yalnız şube kütüğü okuması. Kenya
-altınlarından P4'ün satırları silindi; ortak yükleyicilerle haftalık özet ve dışa aktarım da düzeldi. Kalan satırlar (P6):
-MCP, asistan (araçlar, işlem önizlemeleri, stok), muhasebe paketi, sabah özetinin önizlemesi ve gönderimi; kaynakta
-`// para-kapsamı: P6 (…)` işaretli. Ad eşlemesindeki satır bağlama P7'nin (`actions/sales.ts` işaretli). "Tümü"nün sayım
+altınlarından P4'ün satırları silindi; ortak yükleyicilerle haftalık özet ve dışa aktarım da düzeldi. Kalan satırları P6
+kapattı (aşağıda). Ad eşlemesindeki satır bağlamayı P7 kapattı (aşağıda; işaret kalktı). "Tümü"nün sayım
 listesi ana para biriminin; ay sonu sayım bildirimi ve şubeye bağlı alıcının satırı bütün kasalarla (yabancı şube kendi
 bildirimini alır, alıcı eşlemesi bozulmaz).
 Testler: `tests/para-kapsami.test.ts` (kaynak taraması ve saf kurallar), `tests/para-kapsami-db.test.ts`,
@@ -216,6 +215,50 @@ gerçek sunucuda kütük okuması hiçbir sayfada artmadı, hepsinde azaldı; ey
 eklemez. Hazır ekran kuralı taramada (`hazirEkranBulgulari`: tl ailesi, "₺" / " TL" ve Türk lirasına sabit biçim, ör.
 yardımcının `= ANA_PARA_BICIMI` varsayılanı; örnek ağaçla sınanır); ortak yardımcının biçim parametresi zorunlu. Adımlar
 docs/PARA-BICIMI.md. Testler `tests/para-bicimi.test.ts`, `tests/para-bicimi-db.test.ts`.
+
+**Ekran dışı çıktılarda para birimi (P6, 9 Ara):** dal `tumu-eposta-asistan-mcp` (`para-bicimi-temel`'in ucundan, sürüm
+0.70.2 (ana dal 0.70.1'e çıktığı için 13 Ara'da artırıldı); göç yok; okanberk-dev/lafmaliyet#445). Ekranların P3 kaydının karşılığı `src/lib/cikti-para.ts`: her e-posta, Claude bağlantısının,
+panel ve sesli asistanın aracı, işlem kartı, belge döndüren uç ve gönderen dosya `parasiz` / `para` / `hazir`; tek okuma
+noktası `yabanciKapsamKapali(çıktı, kapsam, şubeler)` (P8 ve P10 bir çıktıyı açarken kaydını `hazir` yapar). "Tümü" ve
+işletme geneli çıktılar `toplamaSubeleri` / `paraBranchWhere` ile; yabancı şubenin kapsamında tutar taşıyan çıktı kapalı
+metni verir (MCP ve asistan `{ kapsam, kapali }`, işlem kartı ToolInputError, dışa aktarım ve muhasebe paketi 409 düz
+metin). Sabah özetinin alıcı grupları ana para birimindeki kasalarla; yabancı şubeye bağlı alıcı bildirim günlüğüne
+"Atlandı" satırıyla yazılır (günde bir, `para-atlandi:<gün>:<adres>`), Hatırlatıcılar'daki satırda not. Kenya altınlarının
+iki listesi boş (vardiyanın "Tümü"de Nairobi'yi göstermesi para dışı ve doğru: `parasiz` yoluyla denetlenir); kaynakta
+`para-kapsamı: P6` kalmadı. Yabancı şube yokken SQL taban dalla aynı (katalog, 12.529 sorgu küme olarak). Testler
+`tests/cikti-para.test.ts`, `tests/para-cikti-db.test.ts`; docs/SUBE.md › Ekran dışı çıktılar, docs/BILDIRIMLER.md ›
+Başka para birimli şubenin alıcısı. Bağımsız incelemenin beş bulgusu kapandı: sesli asistanın kapısı adın tutabileceği her
+şubeyi sorar ve kendi araçları çözdükleri şubeyi ikinci kez sorar; Günlük işler "adres yok" yerine nedeni yazar; indirme
+bağlantıları (`download`) kapalıyken ekranda metin çizer (`KapaliDosya`); sesli asistanın okuyucuları ve fiş kartı taramada
+ve para kuralında; stok araçlarının kapısı yalnız yöneticinin görünümünde.
+
+**Ad eşlemesinin şube ayrımı (P7, 11 Ara):** dal `ad-esleme-sube` (okanberk-dev/lafmaliyet#451; `tumu-eposta-asistan-mcp`'nin ucundan, sürüm
+0.70.3: #445 13 Ara'da 0.70.2'ye çıktığı için artırıldı; göç yok). Dalın "Sürüm 0.69.2 ve sürüm notu" commit'i taban dal
+birleşmeden önceydi, sürüm sonraki birleştirmelerde 0.70.3 oldu (geçmiş yeniden yazılmadı). Değişmez kural: ana para biriminde (TRY) olmayan şubenin satış satırı perakende kataloğu
+(KP-20b) gelene dek hiçbir yoldan `products` satırına bağlanmaz. Gün sonu gelişinde kalem, site ve ad adımı yabancı şubede
+atlanır (üçü de Türkiye ürününe ve reçetesine götürür; kasanın hizmet işareti korunur, satırın kalem ve menü kimliği yine
+saklanır). Türkiye satırından öğrenilen ad hafızası ve site bağı geriye dönük uygulanırken yabancı şubenin satırları hariç
+(`rematchPosSalesByName`, `rematchPosSalesBySite`, `applyAsilposMatches`, Kasada var'ın "öbür şube" yayılması). Elle
+bağlama doğal Türkçe UserError ile reddedilir (satıra ürün, HİZMET, eşleşmeyi kaldırma, eski ürün, yalnız yabancı şubede
+geçen adı eşleme, ürün açarak bağlama, siteden ürün açma, Kasada var'dan panele alma ve yerel ürüne bağlama); ret metni
+rakamsız. Okurken çözenler (kasa ikramı, stok defteri) yabancı şubede çözmez: Türkiye reçetesiyle stok düşmez. Kasada var
+"Tümü"de `kapsamKasalari` ile. `pos_mappings` işletme geneli kaldı. Kapılar `urunBaglanir` (`src/lib/ad-esleme.ts`) ve
+`yabanciSubeler` / `yabanciHaric` / `yabanciSatirReddi` (`src/server/asilpos/ad-esleme.ts`); yabancı şube yokken eklenen
+koşul `undefined` (SQL taban dalla aynı; eklenen yalnız şube kütüğü okumaları: bağlayan her işlemde bir, "Panelde ürün aç
+(siteden)" üç işlemde üç, Kasada var işlemden önceki kapıda bir daha, gün alımında para birimi bir, kütüksüz ikram okumasında
+tek kasada da bir; `tests/ad-esleme-sorgu-db.test.ts` sayar). "Eski ürün" istekteki adı satırın adından farklı olsa da Tuzla
+ve Marina'da önceki gibi kabul eder; yalnız yabancı şubede geçen ad Türkiye satırının kimliğiyle reddedilir (`yalnizYabancidaGecen`;
+ilk sürümde her ad farkı reddediliyordu, incelemede düzeltildi). Kaynakta `para-kapsamı: P7` kalmadı.
+Testler: `tests/ad-esleme-db.test.ts` (bugünkü Tuzla ve Marina davranışı; ayrı commit, taban dalın son ucunda da 12/12
+geçti), `tests/ad-esleme-yabanci-db.test.ts` (Nairobi, KES, "Espresso" örneği; 14 sınama, taban dalda 13'ü düşer),
+`tests/ad-esleme-sorgu-db.test.ts` (yabancı şube yokken kütük okuma sayıları; toplu öneride satır başına değil; ikram okuması
+veri kümesinin kütüğünü kullanır), `tests/ad-esleme.test.ts` (saf kural ve kaynak taraması: ürüne bağ yazan her
+dosya ve işlev kapıdan geçer, okurken çözen her dosya `urunBaglanir`'ı sorar). ModPOS'un hafızadan bağlayan içe aktarması
+artık yok (ModPOS geçmişi gün toplamı yazar, ürün bağlamaz); yapay zekâ ürün eşleştirmesi fatura kalemi içindir, satış
+satırına dokunmaz. docs/SUBE.md › Ad eşlemesi ve yabancı şube, docs/ASILPOS.md › Günlük satış. Bilerek bırakılan: Ayarlar › AsilPOS
+kartı "Tümü"de yabancı şubenin eşleşmemiş adlarını yine listeler (bağla düğmesi yalnız o şubede geçen adda reddeder); eski
+ürün (`legacy`) işaretinin okuyucuları şubeye ayrılmadı; yabancı satırın saklı `productId`'si okurken sıfırlanmaz (bugün
+yazan yol yok); yeni satır yazımındaki kural (`saveLine`) bugün P3'ün kapısının arkasında, P10a açınca işler.
 
 **KP-10 (9 Ara):** panelde dal `is-turu-ekranlari` (sürüm 0.67.0), `sube-tipi-sihirbazi`'nın (okanberk-dev/lafmaliyet#437)
 üstüne kurulu; yazıldı, incelendi, inceleme düzeltmeleri ve kalan küçük açıklar (yabancı kafede yemek kartı yok, "bu şubede
@@ -412,9 +455,54 @@ işler), KP-48a, KP-48b ve KP-49 denemeleri yeniden geçti; docs/PERAKENDE-KATAL
 gider, odaktaki kutuya yazılmaz; yazı kutusunda Enter kaydetmez); Ürünler'in kutusunda yalnız barkodun tam eşleşmesi ürünü
 doğrudan açar (stok kodu listede başıyla aranır); yuvarlamada kaybolan indirim (1 KES'e %15) ürünü atlar; bölüm sayımına
 okutulan kapsam dışı ürünün adedi de sayana gizli. Açık kalan (KP-56'nın tablosunda karar): bölümün dışındaki ürünün adedi,
-sayıma okutulmadan önce Ürün bul'da görülebilir (plan §9 s.16 yalnız kapsamdakini gizler). Sıradaki: KP-21 (CSV/XLSX ile toplu içe aktarma), KP-22 (menü ucunda perakende kalemi; kataloğun
+sayıma okutulmadan önce Ürün bul'da görülebilir (plan §9 s.16 yalnız kapsamdakini gizler). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun
 kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar ve maliyeti görenler, farkın para değeri), KP-53 (mağaza belgelerinin
 bildirimi), KP-48c (dosyadan açılış sayımı), KP-47b (kamerayla okutma).
+
+**KP-21 toplu içe aktarma (13 Ara):** dal `perakende-ice-aktarma`, okanberk-dev/lafmaliyet#465 (taslak;
+taban `perakende-urunler`, #462; göç 0134 yalnız ekleme: `perakende_ice_aktarmalar` ve `perakende_ice_aktarma_urunleri`;
+sürüm 0.75.0). Mağazada Ürünler başlığında **Import** (`/panel/magaza/urunler/ice-aktar`, `katalog.yonet`; menüye ve palete
+girmez): bugünkü katalog .xlsx olarak indirilir (Panel ID sütunu, kod sütunları metin biçiminde, Instructions sayfası;
+müdürünkinde Cost yok), düzenlenip .xlsx ya da .csv olarak yüklenir (4 MB, 10.000 satır; dosya sunucuda okunur, .xlsx'in
+açılmış boyutu sınırlı); önizlemede sayaçlar, ilk 100 hata, 50 uyarı ve 50 değişiklik (eski → yeni); onay penceresiyle
+uygulama; hatalı satırlar dosyası (düzeltilip olduğu gibi yeniden yüklenir) ve tam rapor indirilir; son 10 içe aktarma;
+sonuç `?aktarma=<id>` ile yeniden açılır. Kurallar: Panel no, yoksa barkod ve SKU birlikte eşler; sıfırı düşmüş rakam kodu
+eşdeğeriyle eşleşir (uyarı, saklı değer değişmez); takas yok; boş hücre değiştirmez, "-" temizler; tarih hücresi, bilimsel
+gösterim ve sonuçsuz formül satırı durdurur; hatasız satırlar tek işlemde yazılır, hatalılar nedenleriyle listelenir;
+önizleme = uygulama (plan karması; katalog arada değiştiyse hiçbir şey yazılmaz, "yeniden önizle"); aynı dosya yeniden
+yüklenince 0 işlem. Geri alma yalnız son içe aktarmada, 7 gün içinde: eklenen ürün arşivlenir (silinmez), güncellenenin
+yalnız değişen alanları döner; sonradan değişen, eski kodu başkasına geçen ve stok belgesine ya da sayım okutmasına girmiş
+eklenen ürün atlanır; geri almayla arşivlenip dokunulmamış ürün sonraki içe aktarmada arşivden döner. Alış maliyetini yalnız
+yönetici içe aktarır (müdürün Cost sütunu notla yok sayılır, müdürün indirdiği hiçbir dosyada maliyet yok); maliyetli içe
+aktarmayı yalnız yönetici geri alır. Ürün geçmişine var olan türler toplu ("import" / "import undone" rozeti), işlem geçmişine
+ürün başına satır ve "Perakende içe aktarma" / "Perakende içe aktarma geri alındı" özeti. Ölçüm
+`scripts/perakende-urun-olcum.ts` (ortanca / p95 ms, 5 tekrar): 3.500 satır önizleme 342 / 369, 3.500 güncellemenin
+uygulanması 979 / 1.016, ikinci önizleme (0 işlem) 292 / 344, geri alma 646 / 664, 3.500 yeni ürün 1.231 / 1.344, onun geri
+alınması (arşiv) 694 / 743 (hedefler 2 ve 3 sn); 10.000 satır önizleme 724, uygulama 3.789; 10.000 ürünün katalog dosyası
+base64 0,90 MB, raporu 0,56 MB; en yüksek rss 499 MB; dizin gerekmedi. Testler `tests/perakende-ice-aktarma.test.ts` (72
+test: ayrıştırma, eşleme, plan, dosyalar; 3.500 ürünlük indir-yükle gidiş-dönüşü 0 işlem), `tests/perakende-ice-aktarma-db.test.ts`
+(18 senaryo; Tuzla ve Marina'nın verisi önce ve sonra aynı); tarayıcı denemesi `scripts/magaza-urun-e2e.ts` 163 denetim geçti
+(10. adım içe aktarma: 320, 768 ve 1280 px, BOM'lu ";" CSV, 3.500 satırla uygula ve geri al; KP-23'ün adımları yeniden
+geçti); docs/PERAKENDE-KATALOG.md §10. İncelemenin doğrulanan bulguları düzeltildi (13 Ara): zip sınırı EOCD'nin bütün
+alanlarına bakar (tek disk, ZIP64 yok, dizin tam EOCD'de biter, sayılmamış merkezi kayıt yok), exceljs'in zip okuyucusunun
+(JSZip) sınırdan farklı okuyabileceği zip açılmaz (sayılmamış kayıt, önde yem, ZIP64'e geçiren alan; 50 MB'lık bombalarla
+testte); virgüllü ve eksi üslü bilimsel kod ("8,68E+12", "8.68E-3") hata; sonuç görünümünde "Choose another file" seçilen
+dosyayı önizler (gezinme yok, adres `history.replaceState` ile ekrandaki aktarmayı gösterir, sayfa yenilenince taslak kalır);
+uygulama ve geri alma hatası görünür alana gelir, odak "Preview again"e geçer; Türkçe şubede "Aç" bağlantısı 44 px. Asistanın bilgi tabanı değişmedi (ROLLER.md satırı yorumda, katalog notu bilgi
+tabanının dışında). İçe aktarma ekranı para birimine hazır sayıldı (`ekran-para`); Türk lirası şubesinin dosyasından atılan
+"TL" ve "₺" işaretleri gerekçeli istisna. KP-22 notu: geri almanın arşivlediği ürün kasaya arşiv olarak iner, sonraki içe
+aktarmayla arşivden dönen ürün yeniden iner; KP-22 bunu sınamalı. `cikti-para` notu: yeni belge ucu yok, indirmeler sunucu
+eyleminden base64 döner; `cikti-para` dalları (`ad-esleme-sube`, `tumu-eposta-asistan-mcp`) birleşince kayda girecek uç
+yok, yabancı şubede (KES) indirme bilerek açık. Sahibe sorular (varsayımla ilerlendi; yanıtlar yalnız sabit ve metin
+değiştirir; §10.13): (1) madamecoco.co.ke'nin gerçek ürün dışa aktarımı ve platformu, kasanın fiyatı "Sale" mi "Regular" mı
+(varsayım: şablon ve tartışmasız eş adlar; site profili örnek gelince KP-21b); (2) hatalı satırlar atlanıp geçerliler
+yazılsın mı (evet, sayı onay penceresinde); (3) "boş = değiştirme, - = kaldır" (evet); (4) geri alma 7 gün ve yalnız son
+içe aktarma, eklenen ürün arşivlenir (evet); (5) müdür maliyetsiz içe aktarsın mı (evet; KP-56'da kesinleşir); (6) fiyat 0 ve
+yarıdan çok değişim uyarı mı ret mi (uyarı); (7) ilk içe aktarma işlem geçmişine yaklaşık 3.500 satır yazar (toplu işlemin
+emsaliyle evet; istenirse yalnız özet ve fiyat satırı). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun ve
+arşivin kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar,
+maliyeti görenler, içe aktaranlar), KP-53 (mağaza belgelerinin bildirimi), KP-48c (dosyadan açılış sayımı), KP-47b
+(kamerayla okutma).
 
 **Kasa #307 (birleşti, 8 Ara 02:28, 0.41.0):** sahibin 7 Ara "kasayı kapatırken açık az çıksın" isteği; gün sonunda
 sayılan nakit beklenenden ≥ 100 ₺ farklıysa "Farkın olası nedeni" notu: fark kart/nakit bahşiş toplamına yakınsa bahşişi
@@ -456,6 +544,49 @@ ekranda aynı simgeyle durur (adları farklı); sahip ayırt etmek isterse panel
 **Oturumlar:** sahip yerleşik tarayıcıda Yönetim konsoluna, Asil yönetim paneline ve AsilPOS Uzaktan'a girdi (parola sahipte;
 ajan girmez). Durum e-postası Gmail bağlantısı olmadan gönderilemiyor. Oturuma bağlı kurulu görevler oturum kapanınca ölür,
 halef yeniden kurar.
+
+## Kenya perakende (Madame Coco): ana dalda olanlar ve kalanlar (10 Aralık 2026)
+
+Plan ve görev tanımları kasa deposunda: `docs/09-KENYA-PERAKENDE.md` (§4 görevler, §5.1 panelde para birimi sırası,
+Durum tablosu); kasanın kalanları orada `docs/KALANLAR.md` › "Kenya perakende". Bu bölüm yalnız panelin "ne ana dalda, ne
+kaldı" kaydıdır; ayrıntılar yukarıda §1'in Kenya kayıtlarında ve `docs/SUBE.md`, `docs/PARA-BICIMI.md`, `docs/ASILPOS.md`'de.
+
+**Ana dalda (merge commit ile; Tuzla, Marina ve "Tümü" çıktıları sabitleyen testlerle aynı):**
+
+| PR | İş | Sürüm |
+| --- | --- | --- |
+| #437 | Şubeye ülke, para birimi, iş türü; profil yanıtları; Yeni şube sihirbazı; sahiplik (KP-2, KP-3, KP-42 … KP-44; göç 0127); P0 açılış kapısı | 0.66.0 |
+| #438 | İş türüne göre ekranlar, örtük Tuzla bağı (KP-10) | 0.67.0 |
+| #439 | P1: Tuzla ve Marina çıktılarını sabitleyen testler; "Kenya şubesi var" ölçümü | test |
+| #440 | P2: gün yükünde para birimi ve mobil para, kabul kapısı, para birimi kilidi, hesap sözleşmesi | 0.67.1 |
+| #441 | P3: dönüşmemiş para ekranları yabancı para birimli şubede kapalı | 0.67.2 |
+| #442 | P4: "Tümü" yalnız ana para birimini toplar; seçicide ayrı grup | 0.68.0 |
+| #443 | P5: para biçimleyicisinin temeli (`paraBicimi`, `seciliPara`, `SayfaParasi`, `useParaBicimi`) | 0.68.1 |
+| #445 | P6: ekran dışı çıktılar (özet e-postaları, asistan, MCP, dışa aktarım, muhasebe paketi) farklı para birimlerini toplamaz | 0.70.2 |
+
+**Durum (11 Aralık 2026):** P7 dalda (P6'nın dalı `tumu-eposta-asistan-mcp`'nin üstünde), PR bekliyor; sıradaki P8.
+
+**İki kapı hâlâ kapalı (kod sabiti, ikisi de `["TRY"]`):** `SUBE_ACILABILIR_PARA_BIRIMLERI` (yabancı para birimli şube
+açılamaz; sihirbazda Kenya "Yakında") ve `GUN_KABUL_PARA_BIRIMLERI` (o şubenin günü kabul edilmez; kasa günü bekletir).
+İlki P9'da, ikincisi P12'de açılır.
+
+**Kalanlar, sırayla (her biri ayrı dal ve PR):**
+
+1. **P7 ad eşlemesinin şube ayrımı:** dalda yazıldı (`ad-esleme-sube`, okanberk-dev/lafmaliyet#451, 0.70.3, göç yok; §1'de
+   kaydı): yabancı şubenin satırı hiçbir ad, kalem ya da site yolundan Türkiye ürününe bağlanmaz, elle bağlama reddedilir,
+   ad hafızası işletme geneli kalır. PR açılıp ana dala girince yukarıdaki tabloya eklenir. P12'nin koşulu.
+2. **P8:** Bugün, Kasa raporu (mobil ödeme ayrı satır), gün sonu e-postası, zil ve asistanın tutar metinleri şubenin para
+   biriminde (`src/lib/ekran-para.ts` ve `src/lib/cikti-para.ts` kayıtları "hazir" yapılarak; kılavuz `docs/PARA-BICIMI.md`).
+3. **P9:** açılış kapısına KES (koşul: P3, P4, P6 yayında; kasada K1, K2 yayında: ikisi de yayında).
+4. **P10a, P10b:** Genel bakış, Satışlar, Gelir-gider; Giderler, Harcamalar, Zayi, Raporlar. **P11:** yabancı şubede KDV
+   hariç ciro ve kâr. **P12:** para sızıntısı taraması CI'da, sonra kabul kapısına KES.
+5. **KP-51** (yurt dışı şubede fatura ve muhasebe bağlantısı isteğe bağlı; P9'dan önce) ve **KP-47** (barkod okuyucu
+   bileşeni) araya alınabilir. **Perakende kataloğu** KP-20'den başlar (KP-20b, KP-21, KP-23); **mağaza stoğu** (Dalga 2b:
+   KP-45 … KP-56) KP-20'den sonra.
+
+**Bilinen küçük açıklar:** şube seçici başka sekmede değişince gezinmede eski değerini gösterir (para biçimini
+etkilemez); adreslerin hepsi öbür şubeye bağlıyken sabah işi "kısmen" sayılır; zil eyleminde şube seçimi kütüğü her
+çağrıda okur (eski davranış); yurt dışı şubenin çalışanı Türkiye'nin SGK oranlarıyla hesaplanır (ülkeye göre bordro ayrı iş).
 
 ## 2. Kurallar (sahibin)
 

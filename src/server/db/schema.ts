@@ -54,6 +54,7 @@ import type { SealInputs } from "../../lib/stok-defteri/muhur";
 import type { LedgerMoveKind, LedgerOpening, LedgerPeriodStatus } from "../../lib/stok-defteri/turler";
 import type { UrunNiteligi } from "../../lib/perakende/katalog";
 import type { UrunGecmisDegisimi } from "../../lib/perakende/urun-ekrani";
+import type { IceGirdi, IceRapor, IceSayilar } from "../../lib/perakende/ice-aktarma";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 /** İkili veri (belge dosyaları); postgres.js Buffer olarak okur ve yazar */
@@ -3950,6 +3951,105 @@ export const perakendeUrunGecmisi = pgTable(
     index("perakende_urun_gecmisi_urun_idx").on(t.urunId, t.id),
     check("perakende_urun_gecmisi_tur_ck", sql`${t.tur} in ('eklendi', 'fiyat', 'guncellendi', 'arsivlendi', 'arsivden_alindi')`),
     check("perakende_urun_gecmisi_degisim_ck", sql`jsonb_typeof(${t.degisim}) = 'object'`),
+  ],
+);
+
+/**
+ * Perakende kataloğunun toplu içe aktarması (KP-21; docs/PERAKENDE-KATALOG.md §10): önizleme taslak yazar (ham hücreler, hedef
+ * ürünler ve plan karması), uygulama aynı planı kilit altında güncel katalogla yeniden kurar ve karma aynıysa yazar. Taslak 24
+ * saat yaşar (yalnız temizlik); uygulanınca girdi ve hedef boşalır, rapor 30 gün kalır. Silme yok: geri alma durumu değiştirir.
+ * Şubesi silinemez (kısıt; branchUsageCount da sayar); kişi silinirse adı kalır
+ */
+export const perakendeIceAktarmalar = pgTable(
+  "perakende_ice_aktarmalar",
+  {
+    id: serial("id").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    /** taslak, uygulandi, geri_alindi */
+    durum: text("durum").notNull(),
+    dosyaAdi: text("dosya_adi").notNull(),
+    /** xlsx ya da csv */
+    bicim: text("bicim").notNull(),
+    /** Dosya baytlarının sha256'sı (aynı dosyanın önceki uygulaması) */
+    dosyaOzeti: text("dosya_ozeti").notNull(),
+    /** Planın kararlı özünün sha256'sı (önizleme = uygulama) */
+    planOzeti: text("plan_ozeti").notNull(),
+    satirSayisi: integer("satir_sayisi").notNull(),
+    /** Taslağın ham hücreleri {basliklar, sutunlar, satirlar, notlar}; uygulanınca null */
+    girdi: jsonb("girdi").$type<IceGirdi>(),
+    /** Güncellenecek ve arşivden alınacak ürünlerin kimlikleri (artan); uygulanınca null */
+    hedef: jsonb("hedef").$type<number[]>(),
+    /** Fark raporu (önizlemede kurulur, uygulamada değişmez); 30 gün sonra null */
+    rapor: jsonb("rapor").$type<IceRapor>(),
+    sayilar: jsonb("sayilar").$type<IceSayilar>().notNull().default(sql`'{}'::jsonb`),
+    /** Plan alış maliyetini değiştiriyor mu (geri almayı yalnız yönetici yapar) */
+    maliyetVar: boolean("maliyet_var").notNull().default(false),
+    olusturanId: integer("olusturan_id").references(() => users.id, { onDelete: "set null" }),
+    olusturanAdi: text("olusturan_adi").notNull(),
+    createdAt: createdAt(),
+    /** Taslağın ömrü buradan (yeniden önizleme yeniler) */
+    onizlendiAt: timestamp("onizlendi_at", { withTimezone: true }).notNull().defaultNow(),
+    uygulandiAt: timestamp("uygulandi_at", { withTimezone: true }),
+    geriAlindiAt: timestamp("geri_alindi_at", { withTimezone: true }),
+    geriAlanId: integer("geri_alan_id").references(() => users.id, { onDelete: "set null" }),
+    geriAlanAdi: text("geri_alan_adi"),
+  },
+  (t) => [
+    index("perakende_ice_aktarmalar_sube_idx").on(t.branchId, t.id),
+    check("perakende_ice_aktarmalar_durum_ck", sql`${t.durum} in ('taslak', 'uygulandi', 'geri_alindi')`),
+    check("perakende_ice_aktarmalar_dosya_adi_ck", sql`char_length(${t.dosyaAdi}) between 1 and 200`),
+    check("perakende_ice_aktarmalar_bicim_ck", sql`${t.bicim} in ('xlsx', 'csv')`),
+    check("perakende_ice_aktarmalar_ozet_ck", sql`${t.dosyaOzeti} ~ '^[0-9a-f]{64}$' and ${t.planOzeti} ~ '^[0-9a-f]{64}$'`),
+    check("perakende_ice_aktarmalar_satir_ck", sql`${t.satirSayisi} >= 0`),
+    check("perakende_ice_aktarmalar_hedef_ck", sql`${t.hedef} is null or jsonb_typeof(${t.hedef}) = 'array'`),
+    check("perakende_ice_aktarmalar_sayilar_ck", sql`jsonb_typeof(${t.sayilar}) = 'object'`),
+    check(
+      "perakende_ice_aktarmalar_durum_an_ck",
+      sql`(${t.durum} = 'taslak') = (${t.uygulandiAt} is null) and (${t.durum} = 'geri_alindi') = (${t.geriAlindiAt} is not null) and (${t.durum} = 'taslak') = (${t.girdi} is not null)`,
+    ),
+  ],
+);
+
+/**
+ * İçe aktarmanın ürün başına günlüğü (KP-21; geri almanın tek doğru kaynağı): eklenen, güncellenen ya da arşivden alınan ürün,
+ * dosyadaki satırı, değişen alanların eski ve yeni değeri, yazımdan sonraki rev; geri almanın kararı ve geri almadan sonraki
+ * rev. Geri almayla arşivlenip o günden beri dokunulmamış ürün (`geri_rev` = ürünün rev'i) sonraki aktarımda arşivden alınır
+ */
+export const perakendeIceAktarmaUrunleri = pgTable(
+  "perakende_ice_aktarma_urunleri",
+  {
+    id: serial("id").primaryKey(),
+    aktarmaId: integer("aktarma_id")
+      .notNull()
+      .references(() => perakendeIceAktarmalar.id, { onDelete: "restrict" }),
+    urunId: integer("urun_id")
+      .notNull()
+      .references(() => perakendeUrunler.id, { onDelete: "restrict" }),
+    satirNo: integer("satir_no").notNull(),
+    /** eklendi, guncellendi, arsivden_alindi */
+    islem: text("islem").notNull(),
+    /** Yalnız değişen alanların eski değeri (eklendi'de null) */
+    once: jsonb("once").$type<Record<string, unknown>>(),
+    /** Değişen alanların yeni değeri (eklendi'de bütün alanlar) */
+    sonra: jsonb("sonra").$type<Record<string, unknown>>().notNull(),
+    revSonra: integer("rev_sonra").notNull(),
+    /** geri_alindi, arsivlendi, atlandi_degisti, atlandi_cakisma, atlandi_stok */
+    geriAlma: text("geri_alma"),
+    geriRev: integer("geri_rev"),
+  },
+  (t) => [
+    uniqueIndex("perakende_ice_aktarma_urunleri_uq").on(t.aktarmaId, t.urunId),
+    index("perakende_ice_aktarma_urunleri_urun_idx").on(t.urunId),
+    check("perakende_ice_aktarma_urunleri_satir_ck", sql`${t.satirNo} >= 2`),
+    check("perakende_ice_aktarma_urunleri_islem_ck", sql`${t.islem} in ('eklendi', 'guncellendi', 'arsivden_alindi')`),
+    check("perakende_ice_aktarma_urunleri_once_ck", sql`(${t.islem} = 'eklendi') = (${t.once} is null) and (${t.once} is null or jsonb_typeof(${t.once}) = 'object')`),
+    check("perakende_ice_aktarma_urunleri_sonra_ck", sql`jsonb_typeof(${t.sonra}) = 'object'`),
+    check(
+      "perakende_ice_aktarma_urunleri_geri_ck",
+      sql`(${t.geriAlma} is null or ${t.geriAlma} in ('geri_alindi', 'arsivlendi', 'atlandi_degisti', 'atlandi_cakisma', 'atlandi_stok')) and coalesce(${t.geriAlma} in ('geri_alindi', 'arsivlendi'), false) = (${t.geriRev} is not null)`,
+    ),
   ],
 );
 

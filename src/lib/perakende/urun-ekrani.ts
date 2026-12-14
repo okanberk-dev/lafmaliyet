@@ -319,6 +319,10 @@ export interface UrunGecmisDegisimi {
   fiyat?: [number | null, number | null];
   liste?: [number | null, number | null];
   alanlar?: string[];
+  /** Toplu içe aktarmanın kimliği (KP-21): satır o aktarmayla yazıldı */
+  aktarim?: number;
+  /** Geri alınan içe aktarmanın kimliği (KP-21): satır o aktarmanın geri alınmasıyla yazıldı */
+  geriAlma?: number;
 }
 
 // ---------------------------------------------------------------- Maliyet

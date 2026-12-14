@@ -38,6 +38,28 @@ test("üretilmiş bilgi tabanı (KNOWLEDGE): kod kalıntısı noktalama kalıbı
   assert.deepEqual(bulgu.slice(0, 10), [], `${bulgu.length} kalıntı: npm run asistan:bilgi ile yeniden üretin, üretici düzeltilmeli`);
 });
 
+// Kod adı düşünce başı ya da nesnesi giden cümle (11 Aralık 2026, P7 incelemesi): "Tek noktalar: ve yazan yollarda.",
+// "kaynakta işareti kalmadı.". Şube belgesinde (SUBE.md) hiç kalmamalı; teknik ayrıntı "(teknik)" başlıklı bölüme gider ya da
+// cümle kod adı olmadan da okunur yazılır. Öteki belgelerde bu kalıbın eski örnekleri var, onlar bu sınamanın dışında
+const YARIM_CUMLE: readonly [string, RegExp][] = [
+  ['iki noktadan sonra bağlaçla başlayan liste ("Tek noktalar: ve …")', /:\s+(?:ve|ya da|veya|ile)\s/u],
+  ['nesnesi düşen işaret ("kaynakta işareti kalmadı")', /\bkaynakta işareti\b/u],
+];
+
+test("üretilmiş bilgi tabanı: şube belgesinde kod adı düşünce yarım kalan cümle yok (ad eşlemesi bölümü dahil)", () => {
+  const sube = KNOWLEDGE.filter((s) => s.doc === "SUBE.md");
+  assert.ok(sube.some((s) => s.title.includes("Ad eşlemesi ve yabancı şube")), "P7 bölümü bilgide");
+  assert.ok(!sube.some((s) => /\(teknik\)/.test(s.title)), "teknik bölüm bilgiye girmez");
+  const bulgu: string[] = [];
+  for (const s of sube) {
+    for (const [ad, re] of YARIM_CUMLE) {
+      const m = re.exec(s.text);
+      if (m) bulgu.push(`${s.title}: ${ad}: …${s.text.slice(Math.max(0, m.index - 40), m.index + 40)}…`);
+    }
+  }
+  assert.deepEqual(bulgu, [], "belgede cümleyi kod adı olmadan da okunur yazın, sonra npm run asistan:bilgi");
+});
+
 test("üretilmiş bilgi tabanı: bölüm başlığı ve metni boş değil, satır başında yalnız ayırıcı yok", () => {
   for (const s of KNOWLEDGE) {
     assert.ok(s.title.trim().length > 0 && s.docTitle.trim().length > 0, s.doc);

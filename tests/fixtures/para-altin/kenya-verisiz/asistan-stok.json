@@ -1,7 +1,0 @@
-{
- "sha256": "9c5b944f4c088fa43c8409f83cf733d9d70bc14265c74fd03a8af60d8d6a751b",
- "farklar": [
-  ".hepsi.stok_donemi {}.hata: …. Kullanıcıya hangi şubeyi sorduğunu sor (Tuzla ya da Marina); şubeleri birleştirme.… → …. Kullanıcıya hangi şubeyi sorduğunu sor (Tuzla ya da Marina ya da Nairobi); şubeleri birleştirme.…",
-  ".hepsi.stok_hareketleri {}.hata: …. Kullanıcıya hangi şubeyi sorduğunu sor (Tuzla ya da Marina); şubeleri birleştirme.… → …. Kullanıcıya hangi şubeyi sorduğunu sor (Tuzla ya da Marina ya da Nairobi); şubeleri birleştirme.…"
- ]
-}

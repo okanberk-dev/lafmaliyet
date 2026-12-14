@@ -18,7 +18,15 @@
  *    ürün sayıma okutulunca personele o da gizlenir.
  * 8. Personel Ürünler'i açamaz; menüsünde Ürün bul var, Ürünler yok.
  * 9. Tuzla (kafe): mağaza yolları tek cümle, menüde mağaza ekranı yok.
- * 10. Düzen: 320, 768 ve 1280 px'te yatay taşma yok, dokunmatik hedefler en az 44 px; İngilizce şubede Türkçe harf yok.
+ * 10. Toplu içe aktarma (KP-21; §10): Ürünler başlığında "Import" yönetici ve müdürde; personel içe aktarma sayfasından
+ *    yönlendirilir, Tuzla tek cümle görür. Katalog indirme: müdürünkinde Cost yok, yöneticininkinde var, başlıklarda Türkçe
+ *    harf yok; aynı dosya yeniden yüklenince "Nothing to change". 320, 768 ve 1280 px'te hatalı 20 satırlık XLSX önizlenir
+ *    (hata nedenleri görünür; onay penceresi de denetlenir); 768 px'te BOM'lu ";" ayıraçlı CSV önizlenir. 1280 px'te 3.500
+ *    satırlık XLSX: önizleme, onay penceresinin sayıları, uygula, sonuç, hatalı satırlar dosyası (Error sütunu), geri alma;
+ *    ürün geçmişinde içe aktarma rozeti. 320 px'te katalog önizlemeden sonra değişince hata ve "Preview again" görünür alanda,
+ *    odak düğmede. `?aktarma=` görünümünde "Choose another file" ile seçilen dosya önizlenir, adres yeni taslağı gösterir.
+ *    Türkçe şubede "Son içe aktarmalar"ın "Aç"ı da 44 px.
+ * 11. Düzen: 320, 768 ve 1280 px'te yatay taşma yok, dokunmatik hedefler en az 44 px; İngilizce şubede Türkçe harf yok.
  *
  *   createdb lm_urun_e2e
  *   DATABASE_URL=postgres://localhost/lm_urun_e2e npx tsx scripts/predeploy.ts   # göçler ve başlangıç verisi (yerel)
@@ -33,10 +41,11 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
+import ExcelJS from "exceljs";
 import postgres from "postgres";
 
 const root = process.cwd();
@@ -50,6 +59,7 @@ const SUBE = "e2e-urun";
 const KASA = "KASA-e2e-urunekrani";
 const LISTE = "/panel/magaza/urunler";
 const BUL = "/panel/magaza/urun-bul";
+const ICE = "/panel/magaza/urunler/ice-aktar";
 const EPOSTALAR = ["e2e-urun-yonetici@ornek.test", "e2e-urun-mudur@ornek.test", "e2e-urun-personel@ornek.test", "e2e-urun-tuzla@ornek.test"];
 
 // ── Kullanılan kadarının tipi (Playwright panelin bağımlılığı değil) ─────────────────────────────────────────────
@@ -82,7 +92,17 @@ interface Sayfa {
   screenshot(o: Record<string, unknown>): Promise<unknown>;
   on(olay: "pageerror", f: (e: Error) => void): void;
   $$(s: string): Promise<Oge[]>;
+  setInputFiles(s: string, f: { name: string; mimeType: string; buffer: Buffer }): Promise<void>;
+  waitForEvent(olay: "download", o?: Record<string, unknown>): Promise<Indirme>;
+  waitForEvent(olay: "filechooser", o?: Record<string, unknown>): Promise<DosyaSecici>;
   close(): Promise<void>;
+}
+interface DosyaSecici {
+  setFiles(f: { name: string; mimeType: string; buffer: Buffer }): Promise<void>;
+}
+interface Indirme {
+  suggestedFilename(): string;
+  path(): Promise<string | null>;
 }
 interface Baglam {
   newPage(): Promise<Sayfa>;
@@ -136,6 +156,8 @@ async function hazirla(sql: postgres.Sql): Promise<{ yonetici: Kisi; mudur: Kisi
   await sql`DELETE FROM magaza_stok_okutmalari WHERE belge_id IN (${belgeler})`;
   await sql`DELETE FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM magaza_stok_ozetleri WHERE branch_id = ${SUBE}`;
+  await sql`DELETE FROM perakende_ice_aktarma_urunleri WHERE aktarma_id IN (SELECT id FROM perakende_ice_aktarmalar WHERE branch_id = ${SUBE})`;
+  await sql`DELETE FROM perakende_ice_aktarmalar WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM perakende_urun_gecmisi WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM perakende_urunler WHERE branch_id = ${SUBE}`;
   await sql`DELETE FROM branch_settings WHERE branch_id = ${SUBE}`;
@@ -245,10 +267,25 @@ async function duzen(sayfa: Sayfa, ad: string, dokunmatik = true): Promise<void>
   }
   const alan = pencere
     ? ["dialog[open]"]
-    : ["[data-urun-listesi]", "[data-toplu-cubugu]", "form[role=search]", "[data-durum-suzgeci]", "[data-sayfalama]", "[data-urun-formu]", "[data-cesitler]", "[data-urun-bul]", "[data-kategori-agaci]"];
+    : [
+        "[data-urun-listesi]",
+        "[data-toplu-cubugu]",
+        "form[role=search]",
+        "[data-durum-suzgeci]",
+        "[data-sayfalama]",
+        "[data-urun-formu]",
+        "[data-cesitler]",
+        "[data-urun-bul]",
+        "[data-kategori-agaci]",
+        "[data-ice-onizleme]",
+        "[data-ice-sayac]",
+        "[data-ice-hata-satiri]",
+        "[data-ice-degisiklik]",
+        "[data-ice-gecmis]",
+      ];
   const hedef = [
     ...alan.flatMap((a) => [`${a} button`, `${a} a`, `${a} input:not([type=hidden]):not([type=checkbox])`, `${a} select`, `${a} textarea`, `${a} summary`, `${a} label:has(input[type=checkbox])`]),
-    ...(pencere ? [] : ["main [data-yeni-urun]", "main [data-arsiv-dugmesi]"]),
+    ...(pencere ? [] : ["main [data-yeni-urun]", "main [data-arsiv-dugmesi]", "main [data-ice-aktar]", "main [data-ice-uygula]", "main [data-ice-dosya-sec]", "main [data-ice-katalog-indir]"]),
   ].join(", ");
   for (const o of await sayfa.$$(hedef)) {
     if (!(await o.isVisible())) continue;
@@ -281,6 +318,40 @@ async function okuyucu(sayfa: Sayfa, kod: string): Promise<void> {
   await sayfa.keyboard.type(kod, { delay: 5 });
   await sayfa.keyboard.press("Enter");
 }
+
+const XLSX_TURU = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+/** İçe aktarmanın deneme dosyası: "Products" sayfası, başlık ve satırlar */
+async function xlsx(basliklar: string[], satirlar: unknown[][]): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("Products");
+  ws.addRow(basliklar);
+  for (const r of satirlar) ws.addRow(r);
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+/** Düğmeyle indirilen .xlsx: tarayıcının indirmesi beklenir, exceljs ile okunur */
+async function indir(sayfa: Sayfa, secici: string): Promise<{ ad: string; bayt: Buffer; wb: ExcelJS.Workbook }> {
+  const [d] = await Promise.all([sayfa.waitForEvent("download", { timeout: 30_000 }), sayfa.click(secici)]);
+  const yol = await d.path();
+  if (!yol) throw new Error(`İndirme yok: ${secici}`);
+  const bayt = readFileSync(yol);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(bayt as unknown as ArrayBuffer);
+  return { ad: d.suggestedFilename(), bayt, wb };
+}
+
+/** Kitabın ilk satırı (başlıklar) */
+const basliklarOf = (wb: ExcelJS.Workbook, sayfa = "Products") => ((wb.getWorksheet(sayfa)?.getRow(1).values ?? []) as unknown[]).slice(1).map(String);
+
+/** Dosyayı seçer (gizli input) ve önizlemeyi bekler */
+async function dosyaYukle(sayfa: Sayfa, ad: string, mimeType: string, buffer: Buffer): Promise<void> {
+  await sayfa.waitForSelector("[data-ice-dosya-input]", { state: "attached" });
+  await sayfa.setInputFiles("[data-ice-dosya-input]", { name: ad, mimeType, buffer });
+  await sayfa.waitForSelector("[data-ice-onizleme]", { timeout: 60_000 });
+}
+
+const sayacOf = (sayfa: Sayfa, ad: string) => sayfa.evaluate((x) => Number(document.querySelector(`[data-ice-sayac='${x}']`)?.getAttribute("data-n") ?? -1), ad);
 
 const metinOf = (sayfa: Sayfa, s: string) => sayfa.evaluate((x) => document.querySelector(x)?.textContent ?? "", s);
 const varMi = (sayfa: Sayfa, s: string) => sayfa.evaluate((x) => !!document.querySelector(x), s);
@@ -676,6 +747,180 @@ async function main() {
     const ty = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, yonetici, BILGISAYAR, "hepsi");
     await ty.sayfa.goto(`${BASE}${LISTE}`, { waitUntil: "networkidle" });
     denetle(!(await varMi(ty.sayfa, "[data-urun-listesi]")), "Tümü seçiliyken liste yok, tek cümle");
+
+    // 10. Toplu içe aktarma
+    console.log("10. Toplu içe aktarma");
+    // Ürünler başlığı: yönetici ve müdürde Import; personel yönlendirilir; Tuzla tek cümle
+    await y.sayfa.goto(`${BASE}${LISTE}`, { waitUntil: "networkidle" });
+    denetle(/Import/.test(await metinOf(y.sayfa, "main [data-ice-aktar]")) && (await ozellik(y.sayfa, "main [data-ice-aktar]", "href")) === ICE, "yöneticinin Ürünler başlığında Import");
+    await m.sayfa.goto(`${BASE}${LISTE}`, { waitUntil: "networkidle" });
+    denetle(await varMi(m.sayfa, "main [data-ice-aktar]"), "müdürün Ürünler başlığında Import");
+    await p.sayfa.goto(`${BASE}${ICE}`, { waitUntil: "networkidle" });
+    denetle(!p.sayfa.url().includes(ICE) && !(await varMi(p.sayfa, "[data-ice-aktarma]")), `personel içe aktarmayı açamaz (${p.sayfa.url().replace(BASE, "")})`);
+    await tz.sayfa.goto(`${BASE}${ICE}`, { waitUntil: "networkidle" });
+    const tzMetin = await metinOf(tz.sayfa, "main");
+    denetle(!(await varMi(tz.sayfa, "[data-ice-aktarma]")) && /mağaza|store/i.test(tzMetin), `kafede içe aktarma tek cümle ("${tzMetin.replace(/\s+/g, " ").trim().slice(0, 100)}")`);
+
+    // Katalog indirme: müdürde Cost yok, yöneticide var; başlıklarda Türkçe harf yok; aynı dosya "Nothing to change"
+    await m.sayfa.goto(`${BASE}${ICE}`, { waitUntil: "networkidle" });
+    const mKatalog = await indir(m.sayfa, "[data-ice-katalog-indir]");
+    const mBaslik = basliklarOf(mKatalog.wb);
+    denetle(/^Westlands-E2E-products-\d{4}-\d{2}-\d{2}\.xlsx$/.test(mKatalog.ad), `katalog dosyasının adı (${mKatalog.ad})`);
+    denetle(mBaslik[0] === "Panel ID" && !mBaslik.some((b) => /cost/i.test(b)), `müdürün kataloğunda Cost yok (${mBaslik.join(", ")})`);
+    denetle(!mBaslik.some((b) => /[çğışöüÇĞİŞÖÜ]/.test(b)), "katalog başlıklarında Türkçe harf yok");
+    denetle(!/2,100|2100/.test(JSON.stringify(mKatalog.wb.getWorksheet("Products")!.getSheetValues())), "müdürün kataloğunda maliyet değeri yok");
+    await dosyaYukle(m.sayfa, mKatalog.ad, XLSX_TURU, mKatalog.bayt);
+    denetle((await varMi(m.sayfa, "[data-ice-uygulanacak-yok]")) && /Nothing to change/.test(await metinOf(m.sayfa, "[data-ice-uygula]")), "aynı katalog yeniden yüklenince Nothing to change");
+    denetle((await sayacOf(m.sayfa, "yeni")) === 0 && (await sayacOf(m.sayfa, "guncel")) === 0 && (await sayacOf(m.sayfa, "hatali")) === 0, "katalog gidiş-dönüşü: yeni, değişen ve hatalı 0");
+    const iy = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, yonetici, BILGISAYAR);
+    await iy.sayfa.goto(`${BASE}${ICE}`, { waitUntil: "networkidle" });
+    const yKatalog = await indir(iy.sayfa, "[data-ice-katalog-indir]");
+    denetle(basliklarOf(yKatalog.wb).at(-1) === "Cost (KES)", `yöneticinin kataloğunda Cost (${basliklarOf(yKatalog.wb).slice(-2).join(", ")})`);
+    denetle(basliklarOf(yKatalog.wb, "Instructions").length > 0, "katalogda Instructions sayfası");
+
+    // Hatalı 20 satırlık XLSX: üç genişlikte önizleme, hata nedenleri görünür
+    const hatali20 = await xlsx(
+      ["SKU", "Name", "Price (KES)", "Category", "Attribute: Colour"],
+      [
+        ...Array.from({ length: 10 }, (_, i) => [`MC-0${10 + i}`, null, 3_000 + i, null, null]),
+        ...Array.from({ length: 5 }, (_, i) => [`IMP20-${i + 1}`, `Cushion ${i + 1}`, 900, "Living > Cushions", "Sand"]),
+        ["MC-020", null, "12a", null, null],
+        ["IMP20-E1", null, 500, null, null],
+        ["IMP20-E2", "No price", null, null, null],
+        [null, "No key", 100, null, null],
+        ["MC-021", null, -5, null, null],
+      ],
+    );
+    await ucGenislik(yonetici, ICE, "İçe aktarma önizlemesi", async (s) => {
+      await dosyaYukle(s, "products.xlsx", XLSX_TURU, hatali20);
+      const satirlar = await s.evaluate(() => [...document.querySelectorAll("[data-ice-hata-satiri]")].map((x) => x.textContent ?? ""));
+      denetle(satirlar.length === 5 && satirlar.some((x) => /Row 17/.test(x) && /12a/.test(x)), `hata nedenleri görünür (${satirlar.length}: ${satirlar[0]?.slice(0, 80)})`);
+      denetle((await sayacOf(s, "guncel")) === 10 && (await sayacOf(s, "yeni")) === 5 && (await sayacOf(s, "hatali")) === 5, "sayaçlar: 10 değişecek, 5 yeni, 5 uygulanmayacak");
+      denetle((await s.evaluate(() => document.querySelectorAll("[data-ice-degisiklik]").length)) === 15, "değişiklik satırları");
+    });
+    // Onay penceresi telefonda: düzen ve dil
+    const tel = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, yonetici, TELEFON(320, 640));
+    await tel.sayfa.goto(`${BASE}${ICE}`, { waitUntil: "networkidle" });
+    await dosyaYukle(tel.sayfa, "products.xlsx", XLSX_TURU, hatali20);
+    await tel.sayfa.click("[data-ice-uygula]");
+    await tel.sayfa.waitForSelector("dialog[open] [data-ice-onay]");
+    denetle(/This adds 5 products, changes 10 and skips 5 rows/.test(await metinOf(tel.sayfa, "[data-ice-onay-metni]")), `onay penceresinin sayıları ("${(await metinOf(tel.sayfa, "[data-ice-onay-metni]")).slice(0, 90)}")`);
+    await duzen(tel.sayfa, "İçe aktarma onayı 320 px");
+    await ingilizce(tel.sayfa, "İçe aktarma onayı");
+    await ekran(tel.sayfa, "ice-aktarma-onay-320");
+    // Pencere açıkken başkası ürünü değiştirir: onaylayınca hata ve "Preview again" sayfanın üstünde çizilir ama görünür alana
+    // gelir, odak düğmeye geçer (uygulama sayfanın altından çağrıldı)
+    await sql`UPDATE perakende_urunler SET fiyat = fiyat + 100, rev = rev + 1 WHERE branch_id = ${SUBE} AND sku = 'MC-014'`;
+    const asagida = await tel.sayfa.evaluate(() => window.scrollY);
+    await tel.sayfa.click("[data-ice-onay]");
+    await tel.sayfa.waitForSelector("[data-ice-yeniden-onizle]", { timeout: 30_000 });
+    await bekle(() => tel.sayfa.evaluate(() => !!document.activeElement?.hasAttribute("data-ice-yeniden-onizle")), 5_000, "odak Preview again'e geçmedi").catch(() => {});
+    const gorunur = await tel.sayfa.evaluate(() => {
+      const h = document.querySelector("[data-ice-hata]")!.getBoundingClientRect();
+      const d = document.querySelector("[data-ice-yeniden-onizle]")!.getBoundingClientRect();
+      return { ust: Math.round(h.top), alt: Math.round(d.bottom), yukseklik: window.innerHeight, odak: !!document.activeElement?.hasAttribute("data-ice-yeniden-onizle") };
+    });
+    denetle(
+      asagida > 640 && gorunur.ust >= 0 && gorunur.alt <= gorunur.yukseklik && gorunur.odak,
+      `320 px'te katalog değişince hata ve Preview again görünür alanda, odak düğmede (önce scrollY ${asagida}; hata üstü ${gorunur.ust}, düğme altı ${gorunur.alt} / ${gorunur.yukseklik}, odak ${gorunur.odak})`,
+    );
+    denetle(/catalogue changed after the preview/i.test(await metinOf(tel.sayfa, "[data-ice-hata]")), `hata metni ("${(await metinOf(tel.sayfa, "[data-ice-hata]")).slice(0, 90)}")`);
+    await tel.sayfa.click("[data-ice-yeniden-onizle]");
+    // Yeniden önizleme bitene kadar düğmeler kapalı (bekliyor); bitince hata yok, Apply açık
+    await bekle(async () => !(await varMi(tel.sayfa, "[data-ice-hata]")) && (await varMi(tel.sayfa, "[data-ice-uygula]:not([disabled])")), 30_000, "yeniden önizleme gelmedi").catch(() => {});
+    denetle(
+      !(await varMi(tel.sayfa, "[data-ice-hata]")) && (await varMi(tel.sayfa, "[data-ice-uygula]:not([disabled])")) && (await sayacOf(tel.sayfa, "guncel")) === 10,
+      "Preview again sonrası önizleme yenilendi, Apply açık",
+    );
+    await tel.baglam.close();
+
+    // BOM'lu ";" ayıraçlı CSV (768 px)
+    const tablet = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, mudur, TELEFON(768, 1024));
+    await tablet.sayfa.goto(`${BASE}${ICE}`, { waitUntil: "networkidle" });
+    const csv = Buffer.from("﻿SKU;Name;Price (KES);Category\r\nCSV-1;Cotton Throw;2400;Living > Throws\r\nCSV-2;Wool Throw;3100;Living > Throws\r\n", "utf8");
+    await dosyaYukle(tablet.sayfa, "products.csv", "text/csv", csv);
+    denetle((await sayacOf(tablet.sayfa, "yeni")) === 2 && (await sayacOf(tablet.sayfa, "hatali")) === 0, "BOM'lu ';' ayıraçlı CSV önizlenir: 2 yeni");
+    denetle(/Cotton Throw/.test(await metinOf(tablet.sayfa, "[data-ice-onizleme]")), "CSV'deki ad doğru okunur");
+    await duzen(tablet.sayfa, "CSV önizlemesi 768 px");
+    await tablet.baglam.close();
+
+    // 3.500 satırlık XLSX (1280 px): önizleme → onay → uygula → sonuç → hatalı satırlar dosyası → geri al
+    const yeniSayisi = 3_483;
+    const buyuk = await xlsx(
+      ["SKU", "Barcode", "Name", "Price (KES)", "Category", "Attribute: Colour", "Attribute: Size"],
+      [
+        ...Array.from({ length: 10 }, (_, i) => [`MC-0${22 + i}`, null, null, 5_000, null, null, null]),
+        ...Array.from({ length: yeniSayisi }, (_, i) => [`IMP-${i + 1}`, ean13(`628${String(i + 1).padStart(9, "0")}`), `Imported Towel ${i + 1}`, 1_500 + (i % 100), "Bath > Imported", ["Sand", "Navy"][i % 2], "70x140"]),
+        ...Array.from({ length: 7 }, (_, i) => [`IMP-E${i + 1}`, null, `Broken ${i + 1}`, "abc", null, null, null]),
+      ],
+    );
+    const mc22 = (await sql<{ id: number; fiyat: number }[]>`SELECT id, fiyat FROM perakende_urunler WHERE branch_id = ${SUBE} AND sku = 'MC-022'`)[0];
+    await iy.sayfa.goto(`${BASE}${ICE}`, { waitUntil: "networkidle" });
+    await dosyaYukle(iy.sayfa, "products-3500.xlsx", XLSX_TURU, buyuk);
+    denetle((await sayacOf(iy.sayfa, "yeni")) === yeniSayisi && (await sayacOf(iy.sayfa, "guncel")) === 10 && (await sayacOf(iy.sayfa, "hatali")) === 7, "3.500 satır önizlendi: 3.483 yeni, 10 değişecek, 7 uygulanmayacak");
+    await iy.sayfa.click("[data-ice-uygula]");
+    await iy.sayfa.waitForSelector("dialog[open] [data-ice-onay]");
+    const onayMetni = await metinOf(iy.sayfa, "[data-ice-onay-metni]");
+    denetle(/This adds 3,483 products, changes 10 and skips 7 rows/.test(onayMetni), `onay penceresinin sayıları ("${onayMetni.slice(0, 90)}")`);
+    await ingilizce(iy.sayfa, "Büyük içe aktarmanın onayı");
+    await iy.sayfa.click("[data-ice-onay]");
+    await iy.sayfa.waitForURL(/\?aktarma=\d+$/, { timeout: 60_000 });
+    await iy.sayfa.waitForSelector("[data-ice-sonuc]", { timeout: 60_000 });
+    await iy.sayfa.waitForSelector("[data-ice-geri-al]", { timeout: 60_000 });
+    const aktarmaId = Number(/aktarma=(\d+)/.exec(iy.sayfa.url())![1]);
+    denetle(/3,483 products added, 10 updated, 0 restored/.test(await metinOf(iy.sayfa, "[data-ice-sonuc]")), `sonuç ("${(await metinOf(iy.sayfa, "[data-ice-sonuc]")).slice(0, 90)}")`);
+    const [yazilan] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM perakende_urunler WHERE branch_id = ${SUBE} AND sku LIKE 'IMP-%' AND arsivlendi_at IS NULL`;
+    denetle(yazilan.n === yeniSayisi, `3.483 ürün yazıldı (${yazilan.n})`);
+    denetle((await urunOku(mc22.id)).fiyat === 5_000_00, "MC-022'nin fiyatı güncellendi");
+    const hataDosyasi = await indir(iy.sayfa, "[data-ice-hatalari-indir]");
+    const hataSayfasi = hataDosyasi.wb.getWorksheet("Products");
+    denetle(
+      basliklarOf(hataDosyasi.wb)[0] === "Error" && hataSayfasi?.actualRowCount === 8 && hataDosyasi.ad === `Westlands-E2E-import-${aktarmaId}-errors.xlsx`,
+      `hatalı satırlar dosyası: Error sütunu, 7 satır (${hataDosyasi.ad}, ${hataSayfasi?.actualRowCount})`,
+    );
+    await y.sayfa.goto(`${BASE}${LISTE}/${mc22.id}`, { waitUntil: "networkidle" });
+    denetle(/import/.test(await metinOf(y.sayfa, "[data-gecmis-ice='aktarma']")), "ürün geçmişinde içe aktarma rozeti");
+    await iy.sayfa.click("[data-ice-geri-al]");
+    await iy.sayfa.waitForSelector("dialog[open] [data-ice-geri-onay]", { timeout: 30_000 });
+    const geriMetni = await metinOf(iy.sayfa, "[data-ice-geri-metni]");
+    denetle(/10 products go back to their previous values, 3,483 products are archived, 0 products/.test(geriMetni), `geri almanın önizlemesi ("${geriMetni.slice(0, 100)}")`);
+    await ingilizce(iy.sayfa, "Geri alma penceresi");
+    await iy.sayfa.click("[data-ice-geri-onay]");
+    await iy.sayfa.waitForSelector("[data-ice-geri-alindi]", { timeout: 60_000 });
+    const [kalan] = await sql<{ n: number }[]>`SELECT count(*)::int AS n FROM perakende_urunler WHERE branch_id = ${SUBE} AND sku LIKE 'IMP-%' AND arsivlendi_at IS NULL`;
+    denetle(kalan.n === 0 && (await urunOku(mc22.id)).fiyat === mc22.fiyat, `geri alındı: eklenenler arşivde, fiyat eski haline döndü (${kalan.n})`);
+    denetle((await ozellik(iy.sayfa, "[data-ice-gecmis-satiri='geri_alindi']", "data-ice-gecmis-satiri")) === "geri_alindi", "son içe aktarmalarda Undone");
+    await y.sayfa.goto(`${BASE}${LISTE}/${mc22.id}`, { waitUntil: "networkidle" });
+    denetle(await varMi(y.sayfa, "[data-gecmis-ice='geri']"), "ürün geçmişinde geri alma rozeti");
+    await ucGenislik(yonetici, `${ICE}?aktarma=${aktarmaId}`, "İçe aktarmanın sonucu (geri alındı)", async (s) => {
+      await s.waitForSelector("[data-ice-geri-alindi]");
+    });
+    // ?aktarma= görünümünde "Choose another file": seçici açılır, seçilen dosya önizlenir (bileşen yeniden kurulmaz); adres
+    // yeni taslağı gösterir, sayfa yenilenince de taslak görünür
+    const [secici] = await Promise.all([iy.sayfa.waitForEvent("filechooser", { timeout: 15_000 }), iy.sayfa.click("[data-ice-baska-dosya]")]);
+    await secici.setFiles({ name: "second.csv", mimeType: "text/csv", buffer: csv });
+    await iy.sayfa.waitForSelector("[data-ice-onizleme='taslak']", { timeout: 30_000 });
+    const [ikinci] = await sql<{ id: number }[]>`SELECT id FROM perakende_ice_aktarmalar WHERE branch_id = ${SUBE} AND dosya_adi = 'second.csv' AND durum = 'taslak'`;
+    denetle(
+      !!ikinci && /second\.csv/.test(await metinOf(iy.sayfa, "[data-ice-onizleme] h2")) && (await sayacOf(iy.sayfa, "yeni")) === 2,
+      `?aktarma= görünümünde Choose another file: seçilen dosya önizlenir ("${(await metinOf(iy.sayfa, "[data-ice-onizleme] h2")).slice(0, 60)}", taslak ${ikinci?.id ?? "yok"})`,
+    );
+    denetle(!!ikinci && iy.sayfa.url().endsWith(`${ICE}?aktarma=${ikinci.id}`), `adres yeni taslağı gösterir (${iy.sayfa.url().replace(BASE, "")})`);
+    await iy.sayfa.reload({ waitUntil: "networkidle" });
+    denetle(
+      (await ozellik(iy.sayfa, "[data-ice-onizleme]", "data-ice-aktarma-id")) === String(ikinci?.id) && (await varMi(iy.sayfa, "[data-ice-uygula]:not([disabled])")),
+      "sayfa yenilenince taslak ve Apply görünür",
+    );
+    await iy.baglam.close();
+
+    // Türkçe şube: "Son içe aktarmalar"ın "Aç" bağlantısı da 44 px (kısa metin)
+    await sql`UPDATE branches SET locale = 'tr' WHERE id = ${SUBE}`;
+    const trTel = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, BRANCH_COOKIE, yonetici, TELEFON(320, 640));
+    await trTel.sayfa.goto(`${BASE}${ICE}`, { waitUntil: "networkidle" });
+    denetle((await metinOf(trTel.sayfa, "[data-ice-gecmis-ac]")).trim() === "Aç", `Türkçe şubede bağlantı "Aç" ("${(await metinOf(trTel.sayfa, "[data-ice-gecmis-ac]")).trim()}")`);
+    await duzen(trTel.sayfa, "İçe aktarma Türkçe 320 px");
+    await trTel.baglam.close();
+    await sql`UPDATE branches SET locale = 'en' WHERE id = ${SUBE}`;
 
     for (const x of [y, m, mt, p, tz, ty]) await x.baglam.close();
   } finally {

@@ -15,7 +15,7 @@ import { test } from "node:test";
 
 import { CLAUDE_NOTE, sessionsNote } from "../src/app/panel/hesap/session-note";
 import { passwordProblem } from "../src/lib/password-rules";
-import { ADMIN_ONLY_PATHS, MAGAZA_PATHS, MAGAZA_YONETIM_PATHS, retiredRedirect, STAFF_PATHS } from "../src/lib/roles";
+import { ADMIN_ONLY_PATHS, canOpen, MAGAZA_PATHS, MAGAZA_YONETIM_PATHS, retiredRedirect, STAFF_PATHS } from "../src/lib/roles";
 import { isSetupEnded, openPendingSecret, pendingSecret, SETUP_EXPIRED, SETUP_MAX, SETUP_MINUTES, SETUP_STOPPED } from "../src/lib/two-factor-setup";
 import { WRONG_APP_CODE, WRONG_RECOVERY_CODE, wrongLoginCodeMessage } from "../src/server/auth/totp";
 import { adminPages, linkFor, liveLeaks, panelRoutes, scanStaffLeaks, staffPages, streamRedirect } from "../scripts/personel-sizinti";
@@ -154,6 +154,11 @@ test("sızıntı betiği: ekranlar sayfa dosyalarından ve roles.ts'ten; kaldır
   // Özel günler (L5): yönlendirme sayfası durur ama Bugün'e değil Kasa raporu'na gider (kaldırılan ekranlar döngüsü)
   assert.ok(!admin.includes("/panel/ozel-gunler") && !staff.includes("/panel/ozel-gunler"));
   assert.ok(!staff.some((p) => admin.includes(p)));
+  // Ürünleri içe aktar (KP-21): Ürünler'in altında, personele kapalı (sızıntı taraması yönetici ekranı olarak dener)
+  assert.ok(admin.includes("/panel/magaza/urunler/ice-aktar") && !staff.includes("/panel/magaza/urunler/ice-aktar"), "içe aktarma yönetici ekranı");
+  assert.equal(canOpen("staff", "/panel/magaza/urunler/ice-aktar"), false, "personel içe aktarmayı açamaz");
+  assert.equal(canOpen("manager", "/panel/magaza/urunler/ice-aktar"), true, "müdür açar");
+  assert.equal(canOpen("admin", "/panel/magaza/urunler/ice-aktar"), true, "yönetici açar");
   // ₺: kasa, Bugün, reçete defteri ve hatırlatıcılarım gösterebilir; Stok sayımı ve karaoke gösteremez
   const lira = Object.fromEntries(staffPages(routes, "2026-11-14").map((p) => [p.path, p.lira]));
   assert.equal(lira["/panel/sayim"], false);

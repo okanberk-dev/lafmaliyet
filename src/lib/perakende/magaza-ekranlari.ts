@@ -21,6 +21,8 @@ export const MAGAZA_STOK_CIKISI_YOLU = "/panel/magaza/stok-cikisi";
 /** Ürünler (katalog.yonet) ve Ürün bul (katalog.yonet ya da stok.say; KP-23) */
 export const MAGAZA_URUNLER_YOLU = "/panel/magaza/urunler";
 export const MAGAZA_URUN_BUL_YOLU = "/panel/magaza/urun-bul";
+/** Ürünleri toplu içe aktarma (KP-21; katalog.yonet): menüye ve palete girmez, Ürünler'in başlığından açılır */
+export const MAGAZA_ICE_AKTAR_YOLU = "/panel/magaza/urunler/ice-aktar";
 
 /** Ürünün Ürünler'deki sayfası */
 export function urunYolu(id: number): string {

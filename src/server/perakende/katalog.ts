@@ -151,7 +151,8 @@ function sayfaSayisi(v: number | undefined, varsayilan: number, enAz: number, en
 }
 
 /** Ürün kimliği veritabanının sınırında mı (pozitif, tam, integer sütuna sığan); değilse ürün yoktur */
-function kimlikGecerli(id: unknown): id is number {
+// dışa açık: yalnız src/server/perakende/* kullanır
+export function kimlikGecerli(id: unknown): id is number {
   return typeof id === "number" && Number.isInteger(id) && id >= 1 && id <= 2_147_483_647;
 }
 
@@ -160,7 +161,8 @@ export function maliyetGorur(role: Role | null | undefined): boolean {
   return isAdmin(role);
 }
 
-interface KatalogSubesi {
+// dışa açık: yalnız src/server/perakende/* kullanır
+export interface KatalogSubesi {
   id: string;
   name: string;
   active: boolean;
@@ -196,7 +198,8 @@ async function subeOku(db: Exec, id: string): Promise<KatalogSubesi | null> {
  * kafeye dönerken kataloğa ilk ürün aynı anda yazılamaz: ya ürün önce yazılır ve profil kilidi onu görür, ya da iş türü
  * önce değişir ve burada yazım reddedilir. Kurallar (para birimi, vergi kodu) bu güncel satırla denetlenir
  */
-async function subeKilitle(tx: Tx, subeId: string): Promise<KatalogSubesi> {
+// dışa açık: yalnız src/server/perakende/* kullanır
+export async function subeKilitle(tx: Tx, subeId: string): Promise<KatalogSubesi> {
   const [b] = await tx
     .select({ id: s.branches.id, name: s.branches.name, active: s.branches.active, country: s.branches.country, currency: s.branches.currency, businessType: s.branches.businessType })
     .from(s.branches)
@@ -212,7 +215,8 @@ async function subeKilitle(tx: Tx, subeId: string): Promise<KatalogSubesi> {
  * Kapı: yetenek, "Tümü", şube, kişinin şubesi, iş türü; yazımda şube açık olmalı. Müdür başka şubenin kataloğunu hiçbir
  * yoldan okuyamaz (yalnız şubenin adını görür: hangi şubede olduğunu söyleyen cümle)
  */
-async function kapi(db: Exec, kisi: KatalogKisisi, subeId: string, yazim: boolean, yetenekler: readonly Capability[] = ["katalog.yonet"]): Promise<KatalogSubesi> {
+// dışa açık: yalnız src/server/perakende/* kullanır
+export async function kapi(db: Exec, kisi: KatalogKisisi, subeId: string, yazim: boolean, yetenekler: readonly Capability[] = ["katalog.yonet"]): Promise<KatalogSubesi> {
   if (!yetenekler.some((y) => can(kisi.role, y))) throw new UserError(yetenekler.includes("stok.say") ? URUN_BULMA_YETKI_YOK : KATALOG_YETKI_YOK);
   if (!subeId || subeId === ALL_BRANCHES) throw new UserError(KATALOG_TUMU);
   // İstemciden gelen kimlik: metin değilse ya da denetim karakteri (NUL) taşıyorsa şube yoktur (veritabanına gitmez)
@@ -228,7 +232,8 @@ async function kapi(db: Exec, kisi: KatalogKisisi, subeId: string, yazim: boolea
   return sube;
 }
 
-type Satir = typeof s.perakendeUrunler.$inferSelect;
+// dışa açık: yalnız src/server/perakende/* kullanır
+export type Satir = typeof s.perakendeUrunler.$inferSelect;
 
 function yanit(r: Satir, maliyet: boolean): PerakendeUrunu {
   const out: PerakendeUrunu = {
@@ -378,7 +383,8 @@ async function tekillikHatasi(db: Exec, subeId: string, u: { barkod: string | nu
 }
 
 /** Postgres'in tekil dizin ihlali (23505) ve dizinin adı */
-function tekilIhlali(e: unknown): string | null {
+// dışa açık: yalnız src/server/perakende/* kullanır
+export function tekilIhlali(e: unknown): string | null {
   const err = e as { code?: string; constraint_name?: string; cause?: { code?: string; constraint_name?: string } };
   const code = err?.code ?? err?.cause?.code;
   if (code !== "23505") return null;
@@ -398,12 +404,14 @@ async function yarisHatasi(db: DB, e: unknown, subeId: string, u: { barkod: stri
 }
 
 /** Para tutarının işlem geçmişindeki hali (şubenin para biriminde; alt birim → ana birim) */
-function tutarMetni(v: number | null, currency: string): string {
+// dışa açık: yalnız src/server/perakende/* kullanır
+export function tutarMetni(v: number | null, currency: string): string {
   return v == null ? "yok" : paraBicimi(currency).money(v / ALT_BIRIM);
 }
 
 /** Ürünün işlem geçmişindeki adı: "Duvet Cover Beige 200x220 (8680000000017)" */
-function urunEtiketi(u: { ad: string; barkod: string | null; sku: string | null }): string {
+// dışa açık: yalnız src/server/perakende/* kullanır
+export function urunEtiketi(u: { ad: string; barkod: string | null; sku: string | null }): string {
   const kod = u.barkod ?? u.sku;
   return kod ? `${u.ad} (${kod})` : u.ad;
 }
@@ -479,7 +487,8 @@ function uyarilar(barkod: string | null): string[] {
 }
 
 /** İşlem geçmişinde alanların adı (fiyat ve liste fiyatı ayrı satırda, eski → yeni) */
-const ALAN_ADI: Record<string, string> = {
+// dışa açık: yalnız src/server/perakende/* kullanır
+export const ALAN_ADI: Record<string, string> = {
   ad: "ad",
   barkod: "barkod",
   sku: "stok kodu",
@@ -813,7 +822,8 @@ export async function topluOnizle(kisi: KatalogKisisi, subeId: string, secim: To
 }
 
 /** Toplu yazımda bir parti (Postgres'in parametre sınırının altında kalsın) */
-const PARTI = 1000;
+// dışa açık: yalnız src/server/perakende/* kullanır
+export const PARTI = 1000;
 
 /**
  * Toplu işlemi uygular (tek veritabanı işlemi): önizlemenin hedefi ([kimlik, rev]) satır kilidiyle okunur; sürümü değişmiş

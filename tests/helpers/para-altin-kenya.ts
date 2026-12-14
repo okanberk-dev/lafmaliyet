@@ -11,6 +11,10 @@
 //    ve bütün çıktının bayt izi). İlgili PR (P4 "Tümü" ana para, P6 e-posta, asistan, MCP) düzeltince o satır `degisen`'den
 //    silinir ve çıktı Türkiye altınıyla aynı olmak zorunda kalır; sabitlenen dosya da silinir.
 // 3. (verili) Kenya'nın işaretli tutarı Tuzla ve Marina kapsamındaki hiçbir çıktıda yok; "Tümü"de görünen yerler tam liste.
+//
+// `parasiz`: para DIŞI bilginin "Tümü"de Kenya'yı göstermeye devam ettiği yerler (P4 kararı: vardiya, personel, kontrol
+// listesi, denetim kaydı). Bunlar yanlış değil, doğrudur: o yolun Kenya değeri Nairobi'yi anar ve hiçbir tutar taşımaz
+// (denetlenir); çıktının geri kalanı Türkiye altınıyla bayt bayt aynı olmak zorundadır.
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -50,9 +54,27 @@ export function farkYollari(a: unknown, b: unknown, path = "", out: string[] = [
 
 const ust = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
+/** Anahtar dizisinin değeri (yoksa undefined) */
+function yolDegeri(v: unknown, yol: readonly string[]): unknown {
+  let cur: unknown = v;
+  for (const k of yol) cur = cur && typeof cur === "object" ? (cur as Record<string, unknown>)[k] : undefined;
+  return cur;
+}
+
+/** Anahtar dizisinin son anahtarını siler */
+function yolSil(v: unknown, yol: readonly string[]): void {
+  const ust = yolDegeri(v, yol.slice(0, -1));
+  if (ust && typeof ust === "object") delete (ust as Record<string, unknown>)[yol[yol.length - 1]];
+}
+
 export interface KenyaBeklentisi {
   /** Bugün Türkiye altınından farklı çıkan çıktılar: ad → neden ve düzeltecek PR (BUGÜN YANLIŞ) */
   degisen: Record<string, string>;
+  /**
+   * Para dışı bilgi "Tümü"de Kenya'yı da gösterir (DOĞRU; P4 kararı): ad → yollar (üst düzey anahtardan başlayan anahtar
+   * dizisi). Yolun değeri Nairobi'yi anmalı ve tutar taşımamalı; yollar dışındaki çıktı Türkiye altınıyla aynı
+   */
+  parasiz?: Record<string, string[][]>;
   /** (verili) Kenya'nın işaretli tutarının göründüğü çıktılar ve üst düzey anahtarları (BUGÜN YANLIŞ) */
   isaretli?: Record<string, string[]>;
 }
@@ -73,7 +95,8 @@ export function kenyaDenetle(durum: Exclude<KenyaDurumu, "yok">, serverUrl: stri
 
     test("beklenti listesindeki adlar katalogda", () => {
       const adlar = new Set(KATALOG.map((c) => c.ad));
-      for (const ad of [...Object.keys(beklenti.degisen), ...Object.keys(beklenti.isaretli ?? {})]) assert.ok(adlar.has(ad), `katalogda yok: ${ad}`);
+      for (const ad of [...Object.keys(beklenti.degisen), ...Object.keys(beklenti.isaretli ?? {}), ...Object.keys(beklenti.parasiz ?? {})]) assert.ok(adlar.has(ad), `katalogda yok: ${ad}`);
+      for (const ad of Object.keys(beklenti.parasiz ?? {})) assert.ok(!beklenti.degisen[ad], `${ad}: hem değişen hem para dışı listesinde`);
     });
 
     for (const c of KATALOG) {
@@ -90,7 +113,26 @@ export function kenyaDenetle(durum: Exclude<KenyaDurumu, "yok">, serverUrl: stri
       }
 
       const neden = beklenti.degisen[c.ad];
-      if (!neden) {
+      const parasizYollar = beklenti.parasiz?.[c.ad];
+      if (!neden && parasizYollar) {
+        test(`${c.ad}: para dışı yollar Kenya'yı gösterir (P4 kararı), geri kalanı Türkiye altınıyla aynı`, () => {
+          const tr = JSON.parse(altinOku(`db/${c.ad}`) ?? "null") as unknown;
+          const ke = JSON.parse(kararli(cikti.get(c.ad))) as unknown;
+          for (const yol of parasizYollar) {
+            const a = yolDegeri(tr, yol);
+            const b = yolDegeri(ke, yol);
+            assert.ok(b !== undefined, `${c.ad} › ${yol.join(" › ")}: yol yok`);
+            assert.notEqual(kararli(b), kararli(a), `${c.ad} › ${yol.join(" › ")}: Kenya'yı göstermiyor (para dışı bilgi "Tümü"de bütün şubeleri gösterir)`);
+            assert.match(kararli(b), /Nairobi/, `${c.ad} › ${yol.join(" › ")}: Nairobi yok`);
+            assert.doesNotMatch(kararli(b), KENYA_IZ, `${c.ad} › ${yol.join(" › ")}: para dışı yolda Kenya'nın tutarı`);
+            yolSil(tr, yol);
+            yolSil(ke, yol);
+          }
+          const a = kararli(tr);
+          const b = kararli(ke);
+          assert.ok(a === b, `${c.ad}: para dışı yollar dışında Kenya şubesi çıktıyı değiştirdi. ${ilkFark(a, b)}`);
+        });
+      } else if (!neden) {
         test(`${c.ad}: çıktının tamamı Türkiye altınıyla aynı`, () => {
           const a = altinOku(`db/${c.ad}`);
           const b = kararli(cikti.get(c.ad));

@@ -251,11 +251,25 @@ test("metin: iki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; başlı
   assert.equal(urunSayfaBasligi({ locale: "en" }, "liste"), "Products");
   assert.equal(urunSayfaBasligi({ locale: "tr" }, "bul"), "Ürün bul");
   assert.equal(urunSayfaBasligi(null, "yeni"), "Yeni ürün");
+  // Toplu içe aktarma (KP-21): Ürünler başlığının düğmesi ve sayfanın sekme başlığı
+  assert.deepEqual([en.iceAktar, tr.iceAktar], ["Import", "İçe aktar"]);
+  assert.equal(urunSayfaBasligi({ locale: "en" }, "ice_aktar"), "Import products");
+  assert.equal(urunSayfaBasligi({ locale: "tr" }, "ice_aktar"), "Ürünleri içe aktar");
+  assert.deepEqual([en.iceAktarma, en.iceAktarmaGeriAlindi], ["import", "import undone"], "ürün geçmişinin rozetleri");
 });
 
 test("metin: veri katmanının ve şemanın her ret cümlesi İngilizceye çevrilir (genel cümleye düşmez)", () => {
   const genel = urunMetinleri("en").hataGenel;
-  const dosyalar = ["src/server/perakende/katalog.ts", "src/lib/perakende/katalog.ts", "src/lib/perakende/urun-ekrani.ts", "src/server/actions/magaza-urun.ts", "src/server/perakende/urun-bul.ts"];
+  const dosyalar = [
+    "src/server/perakende/katalog.ts",
+    "src/lib/perakende/katalog.ts",
+    "src/lib/perakende/urun-ekrani.ts",
+    "src/server/actions/magaza-urun.ts",
+    "src/server/perakende/urun-bul.ts",
+    // Toplu içe aktarma (KP-21)
+    "src/server/perakende/ice-aktarma.ts",
+    "src/server/actions/magaza-ice-aktarma.ts",
+  ];
   let sayi = 0;
   for (const f of dosyalar) {
     const src = read(f);
@@ -323,6 +337,27 @@ test("kapı: Ürünler eylemleri katalog.yonet, Ürün bul eylemleri stok.say il
   assert.doesNotMatch(src, /requireUser\(/);
   assert.match(src, /function kisiOf\(me: CurrentUser\): KatalogKisisi \{\n\s+return \{ id: me\.id, name: me\.name, role: me\.role, branchId: me\.branchId \?\? null \};/);
   // Sayfalar: Ürünler katalog.yonet, Ürün bul stok.say ile kapılanır
-  for (const f of ["src/app/panel/magaza/urunler/page.tsx", "src/app/panel/magaza/urunler/yeni/page.tsx", "src/app/panel/magaza/urunler/[id]/page.tsx"]) assert.match(read(f), /urunKapisi\("katalog\.yonet"\)/, f);
+  for (const f of ["src/app/panel/magaza/urunler/page.tsx", "src/app/panel/magaza/urunler/yeni/page.tsx", "src/app/panel/magaza/urunler/[id]/page.tsx", "src/app/panel/magaza/urunler/ice-aktar/page.tsx"]) {
+    assert.match(read(f), /urunKapisi\("katalog\.yonet"\)/, f);
+  }
   assert.match(read("src/app/panel/magaza/urun-bul/page.tsx"), /urunKapisi\("stok\.say"\)/);
+  // Toplu içe aktarmanın eylemleri (KP-21): aynı kapı ve aynı kişi kalıbı
+  const ice = read("src/server/actions/magaza-ice-aktarma.ts");
+  const iceGovde = (ad: string) => ice.slice(ice.indexOf(`export async function ${ad}(`), ice.indexOf("\n}\n", ice.indexOf(`export async function ${ad}(`)));
+  for (const ad of ["magazaIceAktarmaOnizle", "magazaIceAktarmaYenidenOnizle", "magazaIceAktarmaUygula", "magazaIceAktarmaGeriAlOnizle", "magazaIceAktarmaGeriAl", "magazaIceAktarmaDosyasi"]) {
+    assert.ok(ice.includes(`export async function ${ad}(`), `${ad} var`);
+    assert.match(iceGovde(ad), /^export async function \w+\([^\n]*\n  const me = await requireCan\("katalog\.yonet"\);/, ad);
+  }
+  assert.doesNotMatch(ice, /requireUser\(/);
+  // İndirme yazmaz (sayfayı yenilemez) ve dosyayı base64 döndürür; içe aktarma sayfası eylemlere 60 saniye verir
+  assert.doesNotMatch(iceGovde("magazaIceAktarmaDosyasi"), /yenile\(\)/, "indirme sayfayı yenilemez");
+  assert.match(iceGovde("magazaIceAktarmaDosyasi"), /toString\("base64"\)/, "dosya base64 döner");
+  const sayfa = read("src/app/panel/magaza/urunler/ice-aktar/page.tsx");
+  assert.match(sayfa, /^export const maxDuration = 60;$/m, "sayfanın eylemleri 60 saniye");
+  assert.match(sayfa, /urunSayfaBasligi\(await selectedBranchRow\(\)\.catch\(\(\) => null\), "ice_aktar"\)/, "sekme başlığı şubenin dilinde");
+  assert.match(sayfa, /iceAktarmaGecmisi\(k\.kisi, k\.sube\.id\)/, "geçmiş kapının kişisiyle");
+  assert.match(sayfa, /\/\^\\d\{1,10\}\$\/\.test\(ham\)/, "?aktarma= yalnız rakam");
+  // Ürünler başlığında "İçe aktar" düğmesi
+  assert.match(read("src/app/panel/magaza/urunler/page.tsx"), /href=\{MAGAZA_ICE_AKTAR_YOLU\}[^>]*data-ice-aktar=""/, "Ürünler başlığında İçe aktar");
+  assert.match(ice, /function kisiOf\(me: CurrentUser\): KatalogKisisi \{\n\s+return \{ id: me\.id, name: me\.name, role: me\.role, branchId: me\.branchId \?\? null \};/);
 });

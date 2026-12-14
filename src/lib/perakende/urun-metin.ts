@@ -147,6 +147,11 @@ export interface UrunMetinleri {
   gecmisYok: string;
   gecmisTur: Record<GecmisTuru, string>;
   toplu: string;
+  /** Geçmiş satırının rozeti ve Ürünler başlığının düğmesi (KP-21 içe aktarma) */
+  iceAktar: string;
+  iceAktarBaslik: string;
+  iceAktarma: string;
+  iceAktarmaGeriAlindi: string;
   alanAdi: Record<string, string>;
   liste: string;
   bos_: string;
@@ -314,6 +319,10 @@ const TR: UrunMetinleri = {
   gecmisYok: "Henüz kayıt yok",
   gecmisTur: { eklendi: "Eklendi", fiyat: "Fiyat değişti", guncellendi: "Güncellendi", arsivlendi: "Arşivlendi", arsivden_alindi: "Arşivden alındı" },
   toplu: "toplu işlem",
+  iceAktar: "İçe aktar",
+  iceAktarBaslik: "Ürünleri içe aktar",
+  iceAktarma: "içe aktarma",
+  iceAktarmaGeriAlindi: "içe aktarma geri alındı",
   alanAdi: {
     ad: "ad",
     barkod: "barkod",
@@ -493,6 +502,10 @@ const EN: UrunMetinleri = {
   gecmisYok: "Nothing recorded yet",
   gecmisTur: { eklendi: "Added", fiyat: "Price changed", guncellendi: "Updated", arsivlendi: "Archived", arsivden_alindi: "Unarchived" },
   toplu: "bulk change",
+  iceAktar: "Import",
+  iceAktarBaslik: "Import products",
+  iceAktarma: "import",
+  iceAktarmaGeriAlindi: "import undone",
   alanAdi: {
     ad: "name",
     barkod: "barcode",
@@ -538,12 +551,13 @@ export function urunMetinleri(dil: string | null | undefined): UrunMetinleri {
   return dil === "en" ? METINLER.en : METINLER.tr;
 }
 
-/** Sekme başlığı (seçili şubenin dilinde): Ürünler, Yeni ürün, Ürün bul ya da ürünün kendisi ("Ürün") */
-export function urunSayfaBasligi(sube: { locale?: string | null } | null | undefined, sayfa: "liste" | "yeni" | "bul" | string): string {
+/** Sekme başlığı (seçili şubenin dilinde): Ürünler, Yeni ürün, Ürün bul, içe aktarma ya da ürünün kendisi ("Ürün") */
+export function urunSayfaBasligi(sube: { locale?: string | null } | null | undefined, sayfa: "liste" | "yeni" | "bul" | "ice_aktar" | string): string {
   const m = urunMetinleri(sube?.locale === "en" ? "en" : "tr");
   if (sayfa === "liste") return m.baslik;
   if (sayfa === "yeni") return m.yeniUrun;
   if (sayfa === "bul") return m.urunBul;
+  if (sayfa === "ice_aktar") return m.iceAktarBaslik;
   return m.urunAdi;
 }
 
@@ -629,6 +643,21 @@ const CEVIRI: Readonly<Record<string, string>> = {
   "Kategori yolu metin olmalı": "The category path must be text",
   "Satış durumu evet ya da hayır olmalı": "On sale must be yes or no",
   "Ürün bilgisi geçersiz": "The product details are not valid",
+  // Toplu içe aktarma (KP-21; src/server/perakende/ice-aktarma.ts)
+  "İçe aktarma bulunamadı: dosyayı yeniden seçin": "Import not found: choose the file again",
+  "Önizlemenin süresi doldu: dosyayı yeniden seçin": "This preview has expired: choose the file again",
+  "Bu önizlemeyi başka biri açtı: dosyayı kendiniz yükleyin": "Someone else opened this preview: upload the file yourself",
+  "Katalog önizlemeden sonra değişti: yeniden önizleyin": "The catalogue changed after the preview: preview again",
+  "Bir barkod ya da stok kodu bu sırada başka bir üründe kullanıldı: yeniden önizleyin": "A barcode or SKU was just used on another product: preview again",
+  "Katalogda başka bir yazım sürüyor: biraz sonra yeniden deneyin": "Another change to the catalogue is running: try again in a moment",
+  "Uygulanacak satır yok": "There is nothing to apply",
+  "Bu içe aktarma uygulanmadı": "This import was not applied",
+  "Bu içe aktarma zaten geri alındı": "This import was already undone",
+  "Yalnız son içe aktarma geri alınır": "Only the latest import can be undone",
+  "İçe aktarma 7 günden eski: geri alınamaz": "This import is more than 7 days old: it cannot be undone",
+  "Alış maliyeti yazan içe aktarmayı yalnız yönetici geri alır": "Only the owner can undo an import that wrote purchase costs",
+  "İçe aktarılacak dosyayı seçin": "Choose the file to import",
+  "Bu içe aktarmanın raporu artık saklanmıyor": "The report of this import is no longer kept",
 };
 
 /** Değişken parçalı cümleler: kalıp → İngilizcesi */

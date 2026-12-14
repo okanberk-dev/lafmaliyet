@@ -179,7 +179,19 @@ function GecmisSatiri({ g, b }: { g: UrunGecmisSatiri; b: Bicim }) {
     <li className="flex flex-col border-l-2 border-line pl-3" data-gecmis-satiri={g.tur}>
       <span className="text-sm font-medium text-ink">
         {m.gecmisTur[g.tur] ?? g.tur}
-        {g.toplu ? <span className="font-normal text-ink-mute"> · {m.toplu}</span> : null}
+        {g.degisim.geriAlma ? (
+          <span className="font-normal text-ink-mute" data-gecmis-ice="geri">
+            {" "}
+            · {m.iceAktarmaGeriAlindi}
+          </span>
+        ) : g.degisim.aktarim ? (
+          <span className="font-normal text-ink-mute" data-gecmis-ice="aktarma">
+            {" "}
+            · {m.iceAktarma}
+          </span>
+        ) : g.toplu ? (
+          <span className="font-normal text-ink-mute"> · {m.toplu}</span>
+        ) : null}
       </span>
       {ayrinti.length ? (
         <span className="text-sm text-ink-soft tabular" data-gecmis-ayrinti="">
