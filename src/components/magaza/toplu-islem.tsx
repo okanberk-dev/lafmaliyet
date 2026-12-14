@@ -19,7 +19,8 @@ import { genelMetin, Uyari } from "./sayim-bitir";
 
 /*
  * Toplu işlem penceresi (KP-23; docs/PERAKENDE-KATALOG.md §9): fiyat ata, yüzdeyle artır ya da azalt, indirim, indirimi
- * kaldır, vergi kodu (Türkiye'de KDV oranı; boş: mağazanın oranı), sınıflandırma kodu. Önce ÖNİZLEME (kaç ürün, ilk 50 ürün eski → yeni, atlanacaklar ve nedenleri), sonra
+ * kaldır, vergi kodu (Türkiye'de "KDV oranı ata", değer alanı "KDV oranı"; boş: mağazanın oranı, mağaza oran seçmediyse
+ * boş kalan ürünün kasaya gitmediği uyarısıyla), sınıflandırma kodu. Önce ÖNİZLEME (kaç ürün, ilk 50 ürün eski → yeni, atlanacaklar ve nedenleri), sonra
  * Uygula (tek işlem; önizlemeden sonra değişen ürün atlanır ve bildirilir). Hesap sunucuda, önizleme ile uygulama aynı saf
  * işlevle (src/lib/perakende/urun-ekrani.ts topluSonucu). Metinler şubenin dilinde, fiyat şubenin para biriminde
  */
@@ -183,7 +184,7 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
           <p className="text-sm text-ink-soft">{m.indirimKaldirIpucu}</p>
         ) : (
           <Field
-            label={tur === "fiyat" ? `${m.yeniFiyat} (${currency})` : tur === "yuzde" ? m.yuzde : tur === "indirim" ? m.indirimYuzdesi : m.kod}
+            label={tur === "fiyat" ? `${m.yeniFiyat} (${currency})` : tur === "yuzde" ? m.yuzde : tur === "indirim" ? m.indirimYuzdesi : tur === "vergi" && !vergi.kodlu ? m.kdv.alan : m.kod}
             htmlFor="toplu-deger"
             hint={
               tur === "yuzde"
@@ -193,7 +194,16 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
                   : tur === "vergi"
                     ? vergi.kodlu
                       ? m.vergiIpucu(vergi.aciklama)
-                      : m.kdv.topluIpucu(vergi.aciklama)
+                      : vergi.varsayilan === null
+                        ? (
+                            <div className="flex flex-col gap-2">
+                              <span>{m.kdv.topluIpucu(vergi.aciklama)}</span>
+                              <Uyari ton="warn">
+                                <span data-kdv-alan-secilmedi="">{m.kdv.secilmediAlan}</span>
+                              </Uyari>
+                            </div>
+                          )
+                        : m.kdv.topluIpucu(vergi.aciklama)
                     : tur === "siniflandirma"
                       ? m.siniflandirmaIpucu
                       : undefined

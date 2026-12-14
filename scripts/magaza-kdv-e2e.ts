@@ -10,9 +10,11 @@
  *    getirir. Her seçim veritabanında (`magaza.kdv`), işlem geçmişinde "Şube ayarı" satırı (eski → yeni) ve mağazanın menü
  *    işareti bir artar. Kayıt sürerken (telefon ağı gibi 800 ms gecikmeli istekle) kutu seçilen oranı gösterir, eskisine
  *    dönmez.
- * 2. Ürün formu (Türkiye): "KDV oranı" fiyatlarla aynı ızgarada (KRA bölümünde değil); boş seçenek oran yokken "Mağazanın
- *    oranı (seçilmedi: ürün kasaya gitmez)" (320 ve 768 px'te kutuya sığar), %20 seçiliyken "Mağazanın oranı (%20 genel
- *    oran)". Ürüne kendi %10'u verilip kaydedilir; veritabanında `vergi_kodu` 10, listede ve Ürün bul'da "KDV %10".
+ * 2. Ürün formu (Türkiye): "KDV oranı" fiyatlarla aynı ızgarada (KRA bölümünde değil); oran yokken boş seçenek "Mağazanın
+ *    oranı (seçilmedi)" ve alanın altında "KDV oranı boş kalan ürün kasaya gitmez" uyarısı (ipucu "mağazanın oranı geçer"
+ *    demez; 320 ve 768 px'te uyarı ekranın içinde ve kesilmeden okunur), %20 seçiliyken "Mağazanın oranı (%20 genel oran)"
+ *    ve ipucu "Boş bırakırsanız mağazanın oranı geçer" (uyarı yok). Ürüne kendi %10'u verilip kaydedilir; veritabanında
+ *    `vergi_kodu` 10, listede ve Ürün bul'da "KDV %10".
  * 3. Toplu işlem (Türkiye): seçili iki ürüne "KDV oranı ata" (%1; değer alanının etiketi "KDV oranı"): önizleme
  *    "(%20) → %1", uygula, veritabanı ve listede "KDV %1"; sonra boş değerle temizleme: önizleme "%1 → (%20)", veritabanında
  *    `vergi_kodu` boş.
@@ -342,6 +344,11 @@ async function yavaslat(sayfa: Sayfa): Promise<() => Promise<void>> {
   });
   return () => sayfa.unroute("**/*");
 }
+/** Örneklerde yeni değer bir kez göründükten sonra eski değere (kayıt sürerken ya da sonra) dönülmüş mü */
+const eskiyeDondu = (o: string[], yeni: string, eski: string) => {
+  const i = o.findIndex((x) => x.replace("*", "") === yeni);
+  return i >= 0 && o.slice(i).some((x) => x.replace("*", "") === eski);
+};
 /** Ardışık aynı örnekler tek, kayıt sürerken eski değerde kalınan süreyle: "20 → 20* → 10; eski değer ~600 ms" */
 const ozet = (o: string[], eski: string) => `${o.filter((x, i) => i === 0 || x !== o[i - 1]).join(" → ")}; eski değer ~${o.filter((x) => x === `${eski}*`).length * 15} ms`;
 /** Seçim kutusunun seçili yazısı kutuya sığıyor mu: yazının genişliği (kutunun yazı tipiyle) ve kutunun iç genişliği */
@@ -374,6 +381,7 @@ const TR_SECENEKLERI = [
 const OKC = "Yazarkasada (ÖKC) kullandığınız her KDV oranı için bir departman tanımlı olmalı (özellikle %1); bu, kasa tarafında kurulur.";
 const KASA_NOTU_TR = "Kasada doğrudan açılan ürünler yine kasanın varsayılanıyla (%10) başlar; onların oranını kasada seçin.";
 const KASA_FORMU_TR = "Kasanın ürün formunda %1 seçeneği yok: bu orandaki ürünleri panelde açın.";
+const ALAN_UYARISI_TR = "Mağazanın KDV oranı seçilmedi: KDV oranı boş kalan ürün kasaya gitmez.";
 const UYARI_TR = (n: number) => `KDV oranı seçilmedi: kendi oranı olmayan ${n} ürün kasaya gönderilmiyor. Ev ve yaşam ürünlerinde genellikle %20 genel oran kullanılır.`;
 
 async function main() {
@@ -517,6 +525,7 @@ async function main() {
         var: !!s,
         etiket: s ? (document.querySelector(`label[for='${s.id}']`)?.textContent?.trim() ?? "") : "",
         ipucu: s?.closest("div.flex-col")?.textContent ?? "",
+        uyari: document.querySelector("[data-urun-formu] [data-kdv-alan-secilmedi]")?.textContent?.trim() ?? "",
         fiyatYaninda: !!izgara?.querySelector("[data-alan='fiyat']"),
         kraIcinde: !!s?.closest("details[data-kra]"),
         ilk: s?.options[0]?.textContent?.trim() ?? "",
@@ -525,8 +534,9 @@ async function main() {
     });
     denetle(form.var && form.etiket === "KDV oranı", `formda "KDV oranı" alanı ("${form.etiket}")`);
     denetle(form.fiyatYaninda && !form.kraIcinde, "KDV oranı fiyatlarla aynı ızgarada, KRA bölümünde değil");
-    denetle(/Boş bırakırsanız mağazanın oranı geçer/.test(form.ipucu), "alanın ipucu \"Boş bırakırsanız mağazanın oranı geçer\"");
-    denetle(form.ilk === "Mağazanın oranı (seçilmedi: ürün kasaya gitmez)", `oran yokken boş seçenek "ürün kasaya gitmez" der ("${form.ilk}")`);
+    denetle(form.uyari === ALAN_UYARISI_TR, `oran yokken alanın altında uyarı "${ALAN_UYARISI_TR}" ("${form.uyari}")`);
+    denetle(!/mağazanın oranı geçer/.test(form.ipucu), `oran yokken ipucu "mağazanın oranı geçer" demez ("${form.ipucu}")`);
+    denetle(form.ilk === "Mağazanın oranı (seçilmedi)", `oran yokken boş seçenek "Mağazanın oranı (seçilmedi)" ("${form.ilk}")`);
     denetle(JSON.stringify(form.degerler) === JSON.stringify(["", "20", "10", "1", "0"]), `formun seçenekleri ülkenin tablosu (${JSON.stringify(form.degerler)})`);
 
     console.log("1c. Düzen · oran seçilmemiş · 320 ve 768 px (yönetici, dokunmatik)");
@@ -538,10 +548,26 @@ async function main() {
       await t.sayfa.goto(`${BASE}${LISTE}/yeni`, { waitUntil: "networkidle" });
       await t.sayfa.waitForSelector("[data-urun-formu='yeni']", { timeout: 30_000 });
       await duzen(t.sayfa, `Yeni ürün formu (Türkiye) ${w} px`, ["[data-urun-formu] [data-alan='vergiKodu']"]);
-      // Oran yokken "ürün kasaya gitmez" yalnız seçeneğin yazısında: telefonda ve tablette de okunmalı (altındaki ipucu
-      // "Boş bırakırsanız mağazanın oranı geçer" der)
+      // Oran yokken "ürün kasaya gitmez" telefonda ve tablette de okunmalı: alanın altındaki uyarı ekranın içinde ve
+      // kesilmeden (seçeneğin kısa yazısı dar kutuda kesilse de bilgi uyarıdadır)
+      const uy = await t.sayfa.evaluate(() => {
+        const e = document.querySelector("[data-urun-formu] [data-kdv-alan-secilmedi]") as HTMLElement | null;
+        const p = e?.closest("p");
+        const k = p?.getBoundingClientRect();
+        return {
+          metin: e?.textContent?.trim() ?? "",
+          gorunur: !!k && k.width > 0 && k.height > 0,
+          icinde: !!k && k.left >= -0.5 && k.right <= document.documentElement.clientWidth + 0.5,
+          // Uyarının yazı kutusu (satırları saran esnek öğe) ve kutunun kendisi yatayda taşmaz
+          kesilmedi: !!e?.parentElement && !!p && e.parentElement.scrollWidth <= e.parentElement.clientWidth + 0.5 && p.scrollWidth <= p.clientWidth + 0.5,
+        };
+      });
+      denetle(
+        uy.metin === ALAN_UYARISI_TR && uy.gorunur && uy.icinde && uy.kesilmedi,
+        `Yeni ürün formu ${w} px: oran yokken "ürün kasaya gitmez" uyarısı ekranın içinde ve kesilmeden okunur (${JSON.stringify(uy)})`,
+      );
       const sig = await secimSigar(t.sayfa, "[data-urun-formu] [data-alan='vergiKodu']");
-      denetle(sig.gen <= sig.ic, `Yeni ürün formu ${w} px: oran yokken KDV alanının yazısı ("${sig.metin}") kutuya sığar, "ürün kasaya gitmez" okunur (yazı ${sig.gen} px, kutu ${sig.ic} px)`);
+      console.log(`    (bilgi) ${w} px: boş seçeneğin yazısı "${sig.metin}" ${sig.gen} px, kutu ${sig.ic} px`);
       await ekran(t.sayfa, `tr-urun-formu-${w}`);
       await kapat(t);
     }
@@ -559,7 +585,7 @@ async function main() {
     denetle(await kutudanSec(y.sayfa, "10", "Mağazanın KDV'si: %10 indirimli oran"), "%10 seçildi");
     await hizlandir1();
     const o1 = await ornekler(y.sayfa);
-    denetle(o1.includes("10*") || !o1.includes("20*"), `Ürünler: kayıt sürerken kutu seçilen %10'u gösterir, eski %20'ye dönmez (kutunun gösterdiği: ${ozet(o1, "20")})`);
+    denetle(o1.includes("10*") && !eskiyeDondu(o1, "10", "20"), `Ürünler: kayıt sürerken kutu seçilen %10'u gösterir, eski %20'ye dönmez (kutunun gösterdiği: ${ozet(o1, "20")})`);
     kutu = await kutuMetni(y.sayfa);
     denetle(!kutu.includes("Kasada doğrudan açılan"), "%10'da (kasanın varsayılanı) kasa notu yok");
     denetle(kutu.includes(OKC), "ÖKC notu yerinde");
@@ -605,6 +631,11 @@ async function main() {
     await y.sayfa.waitForSelector("[data-urun-formu='yeni']", { timeout: 30_000 });
     const ilk20 = await y.sayfa.evaluate(() => (document.querySelector("[data-urun-formu] [data-alan='vergiKodu']") as HTMLSelectElement | null)?.options[0]?.textContent?.trim() ?? "");
     denetle(ilk20 === "Mağazanın oranı (%20 genel oran)", `%20 seçiliyken boş seçenek "Mağazanın oranı (%20 genel oran)" ("${ilk20}")`);
+    const ipucu20 = await y.sayfa.evaluate(() => (document.querySelector("[data-urun-formu] [data-alan='vergiKodu']") as HTMLElement | null)?.closest("div.flex-col")?.textContent ?? "");
+    denetle(
+      ipucu20.includes("Boş bırakırsanız mağazanın oranı geçer") && !(await varMi(y.sayfa, "[data-urun-formu] [data-kdv-alan-secilmedi]")),
+      `%20 seçiliyken ipucu "Boş bırakırsanız mağazanın oranı geçer", uyarı yok ("${ipucu20}")`,
+    );
     const ortuBarkod = barkodOf("869", 77);
     await y.sayfa.fill("[data-alan='ad']", "Masa Örtüsü");
     await y.sayfa.fill("[data-alan='barkod']", ortuBarkod);
@@ -663,6 +694,7 @@ async function main() {
     // Türkiye'de vergi kodu KDV oranıdır (formdaki alanın adı "KDV oranı"): değer alanının etiketi de öyle
     const topluEtiket = await metinOf(y.sayfa, "dialog[open] label[for='toplu-deger']");
     denetle(topluEtiket === "KDV oranı", `toplu işlemde değer alanının etiketi "KDV oranı" (formdaki gibi; ekrandaki: "${topluEtiket}")`);
+    denetle(!(await varMi(y.sayfa, "dialog[open] [data-kdv-alan-secilmedi]")), "mağaza %20 seçmişken toplu işlemde \"kasaya gitmez\" uyarısı yok");
     await y.sayfa.selectOption("[data-toplu-deger]", "1");
     await y.sayfa.click("[data-toplu-onizle]");
     await y.sayfa.waitForSelector("[data-toplu-onizleme]", { timeout: 15_000 }).catch(() => {});
@@ -738,7 +770,7 @@ async function main() {
     await new Promise((r) => setTimeout(r, 1_500));
     await hizlandir4();
     const o4 = await ornekler(y.sayfa);
-    denetle(o4.includes("10*") || !o4.includes("20*"), `Şube ayarları: kayıt sürerken seçim %10'u gösterir, eski %20'ye dönmez (seçimin gösterdiği: ${ozet(o4, "20")})`);
+    denetle(o4.includes("10*") && !eskiyeDondu(o4, "10", "20"), `Şube ayarları: kayıt sürerken seçim %10'u gösterir, eski %20'ye dönmez (seçimin gösterdiği: ${ozet(o4, "20")})`);
     const kalan = await olduMu(y.sayfa, () => (document.querySelector("#magaza-kdv-ayar") as HTMLSelectElement | null)?.value === "10" && !(document.querySelector("#magaza-kdv-ayar") as HTMLSelectElement).disabled, null, 10_000);
     denetle(kalan, `kaydedince seçim %10'da kalır (ekrandaki: ${await degerOf(y.sayfa, "#magaza-kdv-ayar")})`);
     kart4 = await metinOf(y.sayfa, "#magaza-kdv");

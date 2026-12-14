@@ -2,7 +2,7 @@
 
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useOptimistic, useState } from "react";
 
 import { useActionTransition } from "@/components/ui/action-error";
 import { Field, Select } from "@/components/ui/form";
@@ -31,6 +31,9 @@ export function MagazaKdv({ subeId, dil, vergi }: { subeId: string; dil: SubeDil
   const [bekliyor, basla] = useActionTransition();
   const [hata, setHata] = useState<string | null>(null);
   const [durum, setDurum] = useState<string | null>(null);
+  // Kayıt sürerken kutu seçilen oranı gösterir (telefon ağında eskisine dönüp sonra yeniye atlamaz); hata olursa geçiş
+  // bitince kayıtlı değere döner
+  const [secili, setSecili] = useOptimistic(vergi.secili ?? "");
   const secimsiz = vergi.ulkeVarsayilani ? m.ulkeninki(vergi.ulkeVarsayilani) : m.secilmedi;
   const kasa = kasaNotu(vergi);
   const goster = (k: string) => kdvKoduGosterimi(k, vergi.kodlu, dil);
@@ -40,6 +43,7 @@ export function MagazaKdv({ subeId, dil, vergi }: { subeId: string; dil: SubeDil
     setHata(null);
     setDurum(null);
     basla(async () => {
+      setSecili(deger);
       const r = await magazaKdvKaydet(subeId, kod);
       if (!r.ok) return void setHata(hataMetni(r.metin, dil));
       setDurum(kod ? m.kaydedildi(kdvAdi(vergi, kod)) : m.kaldirildi(vergi.ulkeVarsayilani));
@@ -57,7 +61,7 @@ export function MagazaKdv({ subeId, dil, vergi }: { subeId: string; dil: SubeDil
           <p className="text-xs text-ink-mute">{m.aciklama}</p>
         </div>
         <Field label={m.secim} htmlFor="magaza-kdv-secim" className="sm:w-72 sm:shrink-0">
-          <Select id="magaza-kdv-secim" value={vergi.secili ?? ""} disabled={bekliyor} onChange={(e) => degistir(e.target.value)} data-magaza-kdv-secim="">
+          <Select id="magaza-kdv-secim" value={secili} disabled={bekliyor} onChange={(e) => degistir(e.target.value)} data-magaza-kdv-secim="">
             <option value="">{secimsiz}</option>
             {vergi.oranlar.map((o) => (
               <option key={o.kod} value={o.kod}>

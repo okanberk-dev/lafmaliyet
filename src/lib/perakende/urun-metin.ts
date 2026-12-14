@@ -145,9 +145,12 @@ export interface UrunMetinleri {
     kaydediliyor: string;
     /** Ürün formundaki alan (Türkiye) */
     alan: string;
-    /** Ürün formunda boş seçenek: mağazanın oranı (seçilmemişse ürün kasaya gitmez) */
+    /** Ürün formunda ve toplu işlemde boş seçenek: mağazanın oranı ya da "seçilmedi" (seçenek yazısı dar kutuda kısalır) */
     urunVarsayilan: (ad: string | null) => string;
+    /** Ürün formundaki alanın ipucu, mağaza oran seçmişken */
     alanIpucu: string;
+    /** Mağaza oran seçmemişken ürün formunda ve toplu işlemde alanın altındaki uyarı: boş kalan ürün kasaya gitmez */
+    secilmediAlan: string;
     topluTur: string;
     topluIpucu: (oranlar: string) => string;
     /** Listede kısa etiket ("KDV %20") */
@@ -346,8 +349,9 @@ const TR: UrunMetinleri = {
     kaldirildi: (kod) => (kod ? `Mağazanın KDV seçimi kaldırıldı; kasanın varsayılanı (${kod}) geçer` : "Mağazanın KDV seçimi kaldırıldı"),
     kaydediliyor: "Kaydediliyor…",
     alan: "KDV oranı",
-    urunVarsayilan: (ad) => (ad ? `Mağazanın oranı (${ad})` : "Mağazanın oranı (seçilmedi: ürün kasaya gitmez)"),
+    urunVarsayilan: (ad) => (ad ? `Mağazanın oranı (${ad})` : "Mağazanın oranı (seçilmedi)"),
     alanIpucu: "Boş bırakırsanız mağazanın oranı geçer",
+    secilmediAlan: "Mağazanın KDV oranı seçilmedi: KDV oranı boş kalan ürün kasaya gitmez.",
     topluTur: "KDV oranı ata",
     topluIpucu: (oranlar) => `${oranlar}; boş bırakılırsa mağazanın oranı`,
     kisa: "KDV",
@@ -554,8 +558,9 @@ const EN: UrunMetinleri = {
     kaldirildi: (kod) => (kod ? `Store VAT choice cleared; the till default (${kod}) applies` : "Store VAT choice cleared"),
     kaydediliyor: "Saving…",
     alan: "VAT rate",
-    urunVarsayilan: (ad) => (ad ? `Store rate (${ad})` : "Store rate (not chosen: the product is not sent to the till)"),
+    urunVarsayilan: (ad) => (ad ? `Store rate (${ad})` : "Store rate (not chosen)"),
     alanIpucu: "Left empty, the store rate applies",
+    secilmediAlan: "The store has no VAT rate chosen: a product with no VAT rate is not sent to the till.",
     topluTur: "Set the VAT rate",
     topluIpucu: (oranlar) => `${oranlar}; left empty, the store rate`,
     kisa: "VAT",

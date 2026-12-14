@@ -206,8 +206,13 @@ test("ekran metinleri: iki dilde aynı anahtarlar; İngilizcede Türkçe harf yo
   assert.equal(en.secilmediUyari(1, "20% standard rate"), "No VAT rate chosen: 1 product without its own rate is not sent to the till. Home and living products usually use the 20% standard rate.");
   assert.match(tr.okc, /ÖKC/);
   assert.match(tr.okc, /%1/);
-  assert.equal(tr.urunVarsayilan(null), "Mağazanın oranı (seçilmedi: ürün kasaya gitmez)");
+  // Oran seçilmemişken seçeneğin yazısı kısa (telefonda kutuda kesilir); "kasaya gitmez" alanın altındaki uyarıdadır
+  assert.equal(tr.urunVarsayilan(null), "Mağazanın oranı (seçilmedi)");
   assert.equal(tr.urunVarsayilan("%20 genel oran"), "Mağazanın oranı (%20 genel oran)");
+  assert.equal(en.urunVarsayilan(null), "Store rate (not chosen)");
+  assert.equal(tr.alanIpucu, "Boş bırakırsanız mağazanın oranı geçer");
+  assert.equal(tr.secilmediAlan, "Mağazanın KDV oranı seçilmedi: KDV oranı boş kalan ürün kasaya gitmez.");
+  assert.equal(en.secilmediAlan, "The store has no VAT rate chosen: a product with no VAT rate is not sent to the till.");
   assert.equal(tr.kasadaAcilan("B", null), "Kasada doğrudan açılan ürünler yine kasanın varsayılanıyla (B) başlar; onların oranını kasada seçin.");
   assert.equal(tr.kasadaAcilan("%10", null), "Kasada doğrudan açılan ürünler yine kasanın varsayılanıyla (%10) başlar; onların oranını kasada seçin.");
   assert.equal(
@@ -248,4 +253,26 @@ test("kasanın notu: seçim kasanın kendi varsayılanından (Türkiye %10, Keny
   const kart = read("src/app/panel/subeler/[id]/magaza-kdv-card.tsx");
   assert.match(kart, /m\.subeAlani\(branchName\)/);
   assert.doesNotMatch(kart, /toLocaleLowerCase/);
+});
+
+test("ekranlar: kayıt sürerken seçim seçilen oranı gösterir; mağaza oran seçmediyse form ve toplu işlem uyarır; toplu işlemin değer alanı Türkiye'de \"KDV oranı\"", () => {
+  // İki seçim de kayıtlı değere doğrudan bağlı değil: geçiş içinde iyimser değer (hata olursa geçiş bitince kayıtlıya döner)
+  for (const [f, setter, deger] of [
+    ["src/components/magaza/magaza-kdv.tsx", "setSecili(deger)", 'id="magaza-kdv-secim" value={secili}'],
+    ["src/app/panel/subeler/[id]/magaza-kdv-card.tsx", "setSecili(value)", 'id="magaza-kdv-ayar" value={secili}'],
+  ] as const) {
+    const src = read(f);
+    assert.match(src, /const \[secili, setSecili\] = useOptimistic\(vergi\.secili \?\? ""\)/, f);
+    assert.ok(src.includes(deger), `${f}: seçim iyimser değeri gösterir`);
+    assert.doesNotMatch(src, /value=\{vergi\.secili/, `${f}: seçim kayıtlı değere doğrudan bağlı değil`);
+    const govde = src.slice(src.indexOf("async () => {"), src.indexOf("magazaKdvKaydet(", src.indexOf("async () => {")));
+    assert.ok(govde.includes(setter), `${f}: iyimser değer kayıttan önce, geçişin içinde yazılır`);
+  }
+  // Ürün formu: oran yokken ipucu "mağazanın oranı geçer" demez, uyarı çıkar
+  const form = read("src/components/magaza/urun-formu.tsx");
+  assert.match(form, /vergi\.varsayilan === null \? \(\s*<Uyari ton="warn">\s*<span data-kdv-alan-secilmedi="">\{m\.kdv\.secilmediAlan\}<\/span>\s*<\/Uyari>\s*\) : \(\s*m\.kdv\.alanIpucu\s*\)/);
+  // Toplu işlem: Türkiye'de değer alanı "KDV oranı" (Kenya "Kod"), oran yokken aynı uyarı
+  const toplu = read("src/components/magaza/toplu-islem.tsx");
+  assert.ok(toplu.includes('tur === "vergi" && !vergi.kodlu ? m.kdv.alan : m.kod'), "toplu işlemin değer alanının etiketi");
+  assert.ok(toplu.includes("{m.kdv.secilmediAlan}"), "toplu işlemde oran yokken uyarı");
 });

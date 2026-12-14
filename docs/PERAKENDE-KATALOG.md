@@ -275,8 +275,9 @@ denetlenir. Ret cümlesi Türkçe döner, ekran şubenin dilinde yazar (`hataMet
 
 Yeni ürün ve düzenleme bütün katalog alanlarıyla. KRA alanları (Kenya'da vergi kodu, menşe, ambalaj ve miktar birimi,
 sınıflandırma kodu) kapanır bir bölümde ("Tax authority (KRA) fields"); dolu alan varsa açık gelir. Türkiye'de vergi kodu
-"KDV oranı" adıyla fiyatların yanında ayrı alandır (§7.1): boş seçenek "Mağazanın oranı (…)", mağaza oran seçmediyse "ürün
-kasaya gitmez" der. Nitelikler satır satır eklenir ve
+"KDV oranı" adıyla fiyatların yanında ayrı alandır (§7.1): boş seçenek "Mağazanın oranı (…)"; mağaza oran seçmediyse
+seçenek "Mağazanın oranı (seçilmedi)" der ve alanın altında "KDV oranı boş kalan ürün kasaya gitmez" uyarısı durur
+(seçeneğin yazısı telefonda kutuda kesilebilir, uyarı sarılır). Nitelikler satır satır eklenir ve
 kaldırılır; kategori yolu var olan yollardan önerilir; barkodun sağlama hanesi tutmazsa uyarı çıkar, kayıt engellenmez.
 Ürün bul'un "Ürün ekle"si barkodu forma getirir (`?barkod=`).
 
@@ -320,7 +321,7 @@ kapısız ve adetsiz okunur (`korSayimKapsamlari`).
 | Yüzde | Satış fiyatı ± yüzde (iki ondalığa kadar, -90 ile 500 arası) |
 | İndirim | Liste fiyatı korunur (boşsa bugünkü fiyat liste fiyatı olur); satış fiyatı liste fiyatının yüzde eksiği. Yuvarlanınca indirim kalmıyorsa (1 KES'e %15: 0,85 → 1) ürün atlanır |
 | İndirimi kaldır | Satış fiyatı liste fiyatına döner, liste fiyatı boşalır |
-| Vergi kodu (Türkiye'de "KDV oranı ata") | Ülkenin oranlarından biri ya da boş (mağazanın KDV'si; §7.1) |
+| Vergi kodu (Türkiye'de "KDV oranı ata", değer alanı "KDV oranı") | Ülkenin oranlarından biri ya da boş (mağazanın KDV'si; §7.1). Mağaza oran seçmediyse ürün formundaki uyarı burada da çıkar |
 | Sınıflandırma kodu | Kod ya da boş; ağaç düğümünden "Bu kategoriye sınıflandırma kodu ata" |
 
 **Yuvarlama yönü:** yüzdeli fiyat şubenin en küçük adımına (KES 1 şilin, TRY 1 kuruş) en yakına, tam yarıda **yukarı**
@@ -447,6 +448,10 @@ ve "Row" sütunları sessizce yok sayılır. Aynı alana iki sütun, hiç tanın
 - **Vergi kodu olduğu gibi yazılır** (ürün formu ve toplu işlem gibi): hücredeki oran mağazanın bugünkü oranıyla aynı olsa
   da ürünün kendi oranı olur ve mağaza oranını sonra değiştirirse o ürün değişmez; "-" ürünün kendi oranını siler, ürün
   mağazanın oranını izler. Mağaza oranını değiştirebildiğinden (§7.1) boş kod ile o orana eşit kod aynı şey değildir.
+- Türkiye'de vergi kodu hücresi KDV oranıdır (% işaretsiz yazılır; ekrandaki gibi "%20" ya da "20%" yazılırsa 20 okunur).
+  Oranlardan biri olmayan değer "KDV oranı %20, %10, %1 ya da %0 olmalı" ile reddedilir. Şablonun açıklama sayfası da boş
+  hücrenin var olan ürünü değiştirmediğini, yeni üründe mağazanın oranı olduğunu ve "-"nin ürünü mağazanın oranına
+  bıraktığını söyler. Kenya'nın vergi kodu hücresi bugünkü gibi okunur.
 - Panel no, SKU, barkod, ad, fiyat, satış birimi ve satışta alanında "-" hatadır (temizlenemez).
 
 ### 10.4 Eşleme

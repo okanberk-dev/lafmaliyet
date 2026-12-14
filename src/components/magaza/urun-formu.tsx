@@ -21,7 +21,8 @@ import { Uyari } from "./sayim-bitir";
 /*
  * Ürünün formu (KP-23): yeni ürün ve düzenleme. Bütün katalog alanları; KRA alanları katlanır bölümde ("Vergi dairesi (KRA)
  * alanları"; Kenya'nın vergi kodu da orada). Türkiye'de KDV oranı fiyatların yanında ayrı alandır (sahibin kararı, 14 Aralık
- * 2026): boş seçenek mağazanın oranı (seçilmemişse "ürün kasaya gitmez" der), sonra ülkenin oranları. Nitelikler satır satır
+ * 2026): boş seçenek mağazanın oranı, sonra ülkenin oranları; mağaza oran seçmediyse seçenek "seçilmedi" der ve alanın altında
+ * boş kalan ürünün kasaya gitmediği uyarısı durur (seçeneğin yazısı telefonda kısalır, uyarı sarılır). Nitelikler satır satır
  * eklenir ve çıkarılır, kategori yolu öneri listesiyle (şubenin kategorileri). Barkodun
  * sağlama hanesi tutmazsa uyarı gösterilir, kayıt engellenmez. Alış maliyeti alanı YALNIZ yöneticinin formunda çizilir ve
  * gönderilir (müdürün sayfasına, yanıtına ve HTML'ine maliyet hiç girmez). Düzenleme formu ürünün açıldığı sürümü (rev)
@@ -312,7 +313,19 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
           </Field>
         ) : null}
         {vergi.kodlu ? null : (
-          <Field label={m.kdv.alan} htmlFor={id("vergi")} hint={m.kdv.alanIpucu}>
+          <Field
+            label={m.kdv.alan}
+            htmlFor={id("vergi")}
+            hint={
+              vergi.varsayilan === null ? (
+                <Uyari ton="warn">
+                  <span data-kdv-alan-secilmedi="">{m.kdv.secilmediAlan}</span>
+                </Uyari>
+              ) : (
+                m.kdv.alanIpucu
+              )
+            }
+          >
             {kdvSecimi}
           </Field>
         )}

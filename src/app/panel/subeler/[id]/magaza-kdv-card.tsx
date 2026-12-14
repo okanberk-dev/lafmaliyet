@@ -1,6 +1,7 @@
 "use client";
 
 import { Percent } from "lucide-react";
+import { useOptimistic } from "react";
 import { toast } from "sonner";
 
 import { useActionTransition } from "@/components/ui/action-error";
@@ -22,6 +23,8 @@ import { magazaKdvKaydet } from "@/server/actions/magaza-urun";
 export function MagazaKdvCard({ branchId, branchName, vergi }: { branchId: string; branchName: string; vergi: KdvGorunumu }) {
   const m = urunMetinleri("tr").kdv;
   const [pending, start] = useActionTransition();
+  // Kayıt sürerken seçim seçilen oranı gösterir (eskisine dönüp sonra yeniye atlamaz); hata olursa kayıtlı değere döner
+  const [secili, setSecili] = useOptimistic(vergi.secili ?? "");
   const secimsiz = vergi.ulkeVarsayilani ? m.ulkeninki(vergi.ulkeVarsayilani) : m.secilmedi;
   const kasa = kasaNotu(vergi);
   const goster = (k: string) => kdvKoduGosterimi(k, vergi.kodlu);
@@ -29,6 +32,7 @@ export function MagazaKdvCard({ branchId, branchName, vergi }: { branchId: strin
   function change(value: string) {
     const kod = value || null;
     start(async () => {
+      setSecili(value);
       const res = await magazaKdvKaydet(branchId, kod);
       if (!res.ok) return void toast.error(res.metin);
       toast.success(`${branchName}: ${kod ? m.kaydedildi(kdvAdi(vergi, kod)) : m.kaldirildi(vergi.ulkeVarsayilani)}`);
@@ -40,7 +44,7 @@ export function MagazaKdvCard({ branchId, branchName, vergi }: { branchId: strin
       <CardHeader icon={<Percent />} title={m.baslik} description={m.aciklama} />
       <div className="flex flex-col gap-3 px-5 pb-5">
         <Field label={m.subeAlani(branchName)} htmlFor="magaza-kdv-ayar">
-          <Select id="magaza-kdv-ayar" value={vergi.secili ?? ""} disabled={pending} onChange={(e) => change(e.target.value)} className="max-w-xs">
+          <Select id="magaza-kdv-ayar" value={secili} disabled={pending} onChange={(e) => change(e.target.value)} className="max-w-xs">
             <option value="">{secimsiz}</option>
             {vergi.oranlar.map((o) => (
               <option key={o.kod} value={o.kod}>
