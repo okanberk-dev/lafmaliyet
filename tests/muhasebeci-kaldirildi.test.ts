@@ -52,6 +52,9 @@ test("öteki rollerin yetkisi değişmedi (yönetici, müdür, personel aynen); 
     "sube.tumu": ["admin"],
     // Perakende kataloğu (KP-20): yönetici ve müdür; muhasebeci yine yok
     "katalog.yonet": ["admin", "manager"],
+    // Mağaza stok belgesi (KP-46a): sayan personel dahil, yetkili yönetici ve müdür; muhasebeci yine yok
+    "stok.say": ["admin", "manager", "staff"],
+    "stok.onay": ["admin", "manager"],
   });
   for (const p of ["/panel", "/panel/hesap", "/panel/kasa", "/panel/faturalar", "/panel/gelir-gider", "/panel/harcamalar", "/panel/muhasebe"]) {
     assert.equal(canOpen("accountant", p), false, p);

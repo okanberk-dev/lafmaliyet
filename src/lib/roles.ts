@@ -68,6 +68,17 @@ export const CAPABILITIES = {
    * şubesinin; alış maliyeti yalnız yöneticide. Geçici tablo: kesin rol × ekran × eylem tablosu KP-56'da (plan §9 soru 13)
    */
   "katalog.yonet": ["admin", "manager"],
+  /**
+   * Mağaza stok belgesi (KP-46a; docs/MAGAZA-STOK.md): sayım, mal kabul ve stok çıkışı belgesi açmak, okutmak, sayımı bitirmek,
+   * mal kabulü tamamlamak. Yalnız perakende şubede ve stok açıkken; müdür ve personel yalnız kendi şubesinin belgesine
+   * (şubesiz personel hiçbir belgeye). Sayan beklenen miktarı görmez (kör sayım). Geçici tablo: kesin tablo KP-56'da
+   */
+  "stok.say": ["admin", "manager", "staff"],
+  /**
+   * Mağaza stok belgesinin yetkili işleri (KP-46a): sayımın onayı ve sayılmayanlar kararı ("Değiştirme" ya da "Sıfırla"),
+   * saymaya devam, iptal, onaylı belgeyi geri çekmek, stok çıkışını tamamlamak, beklenen miktarı ve farkı görmek
+   */
+  "stok.onay": ["admin", "manager"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

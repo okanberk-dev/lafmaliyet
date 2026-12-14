@@ -302,6 +302,10 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/actions/branches.ts",
     // Şube silme engeli (yalnız sayı)
     "src/server/branches.ts",
+    // Mağaza stok belgesi (KP-46a): okutmayı ürünle eşleyen veri katmanı ve onun sunucu eylemleri
+    // (tests/stok-belgesi.test.ts kendi sızıntı kapısıyla denetler)
+    "src/server/perakende/stok-belgesi.ts",
+    "src/server/actions/stok-belgesi.ts",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

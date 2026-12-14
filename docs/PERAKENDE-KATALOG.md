@@ -162,5 +162,5 @@ KP-22 menü ucunda perakende kalemini bu tablodan kurar; alanlar kasanın mağaz
 ## 8. Sıradakiler
 
 KP-20b (gün alımında perakende satırını bu kataloğa bağlamak), KP-21 (toplu içe aktarma), KP-22 (menü ucunda perakende
-kalemi), KP-23 (ürün ekranı ve sunucu eylemleri), KP-46a (stok belgesi ürüne bağlanır), KP-56 (rol tablosu; alış maliyetini
+kalemi), KP-23 (ürün ekranı ve sunucu eylemleri), KP-46a (stok belgesi ürüne bağlanır; [MAGAZA-STOK.md](MAGAZA-STOK.md)), KP-56 (rol tablosu; alış maliyetini
 kimin gördüğü orada kesinleşir).
