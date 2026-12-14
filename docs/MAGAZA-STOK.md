@@ -285,7 +285,9 @@ Türkçe kalır ("Sayım", "Kontrol", "Vardiya" gibi). Komut paletine, Yardım'�
   olay tek gönderimde; 0 okutmayı siler), bekleyen kuyruğun durumu. Metre ve kilo gibi kesirli birimli ürün telefonda uyarılır,
   kuyruğa girmez (sunucu da reddeder). Bölüm ve adet kutusu odaktayken DataWedge'in dize biçimiyle gelen kod da okutmadır
   (KP-47a kuralı: yazı kutusunda 8, 12 ya da 13 haneli sayı, adet kutusunda en az 6 karakter): kutuya yazılmaz, sayılır; bu
-  kutular `data-barkod-yok` taşımaz.
+  kutular `data-barkod-yok` taşımaz. Okutma kutusunun yanındaki "Scan with camera" ("Kamerayla okut") düğmesi telefonun
+  kamerasıyla okutur (KP-47b; [BARKOD.md](BARKOD.md) › Kamerayla okutma): okutma aynı yoldan sayılır, pencere açık kalır;
+  aynı ürün karede kaldıkça bir kez, çekilip yeniden gösterilince yeniden sayılır. Mal kabul ve stok çıkışı ekranında da var.
 - **Kör sayım:** sayfanın istemciye verdiği veri yalnız başlıktır; uçların yanıtında ve sözlükte beklenen, fark, stok, kasanın
   sonucu, maliyet ve fiyat **hiç yok** (yetkili için de: beklenen ve fark KP-48b'nin onay ekranında). Yasak anahtarlar
   `KOR_SAYIM_YASAK_ANAHTARLAR` (`src/lib/perakende/sayim-ucu.ts`); testler yanıtların bütün anahtarlarını tarar.
