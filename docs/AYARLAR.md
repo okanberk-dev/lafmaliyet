@@ -268,7 +268,8 @@ kartlarını belirler ([VERGI.md](VERGI.md)). Seçenekler: Şahıs şirketi (gel
 Anonim şirket (kurumlar vergisi), Seçilmedi (varsayılan). Limited ve anonimde iki ek soru: şirket ilk kez mi kuruldu
 (devir, birleşme ya da tür değişikliği değil) ve "evet"se kuruluş yılı; asgari kurumlar vergisi muafiyeti (ilk 3 hesap
 dönemi) buna bakar. Tip seçilmemişken Vergi ekranında aynı seçim en üstte durur; kâr ve geçici vergi kartları rakam
-göstermez.
+göstermez. Seçim Ödemeler › Yeni hatırlatıcı'nın yıllık vergi kartlarını da belirler: şahısta gelir vergisinin iki
+taksidi, limited ve anonimde kurumlar vergisi; seçilmemişse kartlar eskisi gibi ([BILDIRIMLER.md](BILDIRIMLER.md)).
 
 - **Saklama:** bordronun kaydı (`integration_state` › `tax.settings`), alanlar `companyType` (`sahis`, `limited`,
   `anonim` ya da yok), `firstActivity` (`ilk` ya da `devir`; eski Vergi bölümünün alanı), `foundedYear`. Göç yok.

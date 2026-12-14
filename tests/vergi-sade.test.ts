@@ -15,7 +15,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { KartSatirlari } from "../src/app/panel/vergi/kart-satirlari";
 import { mergePayrollSettings, parsePayrollSettings } from "../src/lib/bordro/settings";
-import { presetByKey, presetDraft, REMINDER_PRESETS, TAX_LINK_PRESETS } from "../src/lib/reminders";
+import { PRESET_CARD_META, presetByKey, presetCardKeys, presetDraft, presetFirstDate, REMINDER_PRESETS, TAX_LINK_PRESETS } from "../src/lib/reminders";
 import {
   asgariDurumu,
   beyandaKalan,
@@ -37,6 +37,7 @@ import {
   sirketAyariDegisiklikleri,
   sirketAyariOf,
   sirketAyariSorunu,
+  SIRKET_TIPLERI,
   type SirketAyari,
 } from "../src/lib/vergi/sirket";
 import {
@@ -314,7 +315,8 @@ describe("takvim (VUK 18)", () => {
       assert.equal(odemelereEkleHref(tur), `/panel/hatirlaticilar?yeni=${SABLON[tur]}`, tur);
       assert.ok(hatirlaticiTuru(p, tur), `${tur}: şablonun başlığı (${p.title}) türünü tutmuyor`);
     }
-    // Bağlantı şablonları kartlarda yok (Ödemeler'in seçim ekranı değişmedi); anahtarlar çakışmaz
+    // Bağlantı şablonları kartlı şablonlara karışmaz (gelir vergisi kartı şirket tipine göre çıkar, presetCardKeys);
+    // anahtarlar çakışmaz
     assert.deepEqual(
       TAX_LINK_PRESETS.map((p) => p.key),
       ["kdv2", "gelir1", "gelir2"],
@@ -328,6 +330,34 @@ describe("takvim (VUK 18)", () => {
       [ilk("kdv2"), ilk("gelir1"), ilk("gelir2")],
       ["2026-12-25", "2027-03-31", "2027-07-31"],
     );
+  });
+
+  test("Ödemeler'in şablon kartları şirket tipine göre: şahısta gelir vergisi, kurumda kurumlar vergisi, tip yoksa bugünkü liste", () => {
+    const bugunku = ["kdv", "muhtasar", "sgk", "gecici", "maas", "kira", "abonelik", "kv", "ctv1", "ctv2", "ilan"];
+    // Tip seçilmemiş: panel tipi tahmin etmez, kartlar bugünkü gibi
+    assert.deepEqual(presetCardKeys(null), bugunku);
+    // Limited ve anonim: kurumlar vergisi var, gelir vergisi yok (liste bugünkü)
+    assert.deepEqual(presetCardKeys("limited"), bugunku);
+    assert.deepEqual(presetCardKeys("anonim"), bugunku);
+    // Şahıs: kurumlar vergisi yok; gelir vergisinin iki taksidi geçici verginin hemen ardında
+    assert.deepEqual(presetCardKeys("sahis"), ["kdv", "muhtasar", "sgk", "gecici", "gelir1", "gelir2", "maas", "kira", "abonelik", "ctv1", "ctv2", "ilan"]);
+    // Her kartın şablonu ve adı var; gelir vergisi kartının adı bağlantı şablonunun adı, ilk günleri Mart ve Temmuz sonu
+    for (const tip of [null, ...SIRKET_TIPLERI]) {
+      for (const key of presetCardKeys(tip)) {
+        assert.ok(presetByKey(key), `${tip}/${key}: şablon yok`);
+        assert.ok(PRESET_CARD_META[key]?.label, `${tip}/${key}: kart adı yok`);
+      }
+    }
+    assert.deepEqual(PRESET_CARD_META.gelir1, { label: "Gelir vergisi 1. taksit", category: "vergi" });
+    assert.deepEqual(PRESET_CARD_META.gelir2, { label: "Gelir vergisi 2. taksit", category: "vergi" });
+    assert.equal(PRESET_CARD_META.kv.label, "Kurumlar vergisi");
+    assert.equal(presetFirstDate(presetByKey("gelir1")!, "2026-12-14"), "2027-03-31");
+    assert.equal(presetFirstDate(presetByKey("gelir2")!, "2026-12-14"), "2027-07-31");
+    // Liste her çağrıda yeni: süzgeç ortak sırayı bozmaz
+    presetCardKeys("sahis").push("x");
+    assert.deepEqual(presetCardKeys(null), bugunku);
+    // `?yeni=gelir1` bağlantısı tipten bağımsız açılır (şablon anahtarı presetByKey ile çözülür, kart listesine bakmaz)
+    for (const key of ["gelir1", "gelir2", "kdv2", "kv"]) assert.ok(presetByKey(key), key);
   });
 
   test("şablondan eklenen hatırlatıcı satırı 'Ödemeler'de var' yapar; başka türün şablonu karşılamaz", () => {
