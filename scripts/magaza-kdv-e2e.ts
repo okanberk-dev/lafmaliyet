@@ -346,8 +346,8 @@ async function yavaslat(sayfa: Sayfa): Promise<() => Promise<void>> {
 }
 /** Örneklerde yeni değer bir kez göründükten sonra eski değere (kayıt sürerken ya da sonra) dönülmüş mü */
 const eskiyeDondu = (o: string[], yeni: string, eski: string) => {
-  const i = o.findIndex((x) => x.replace("*", "") === yeni);
-  return i >= 0 && o.slice(i).some((x) => x.replace("*", "") === eski);
+  const i = o.findIndex((x) => x.replaceAll("*", "") === yeni);
+  return i >= 0 && o.slice(i).some((x) => x.replaceAll("*", "") === eski);
 };
 /** Ardışık aynı örnekler tek, kayıt sürerken eski değerde kalınan süreyle: "20 → 20* → 10; eski değer ~600 ms" */
 const ozet = (o: string[], eski: string) => `${o.filter((x, i) => i === 0 || x !== o[i - 1]).join(" → ")}; eski değer ~${o.filter((x) => x === `${eski}*`).length * 15} ms`;
