@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.82.0 (14 Aralık 2026)
+
+- Mağaza şubesi artık KDV oranını kendisi seçebiliyor: Ürünler ekranının başında (ve Şube ayarları'nda) ülkenin güncel oranlarından biri seçiliyor, kendi oranı seçilmemiş ürünler kasaya bu oranla gidiyor; bir ürüne ayrı oran ürünün formundan verilebiliyor. Türkiye'deki mağaza oran seçmeden kendi oranı olmayan ürünler kasaya gönderilmiyor ve ekran bunu kaç ürün olduğuyla söylüyor; kafelerde hiçbir şey değişmedi.
+
 ## 0.81.0 (14 Aralık 2026)
 
 - Ödemeler'de yeni hatırlatıcı eklerken çıkan yıllık vergi kartları artık Ayarlar'da seçtiğiniz şirket tipine göre geliyor: şahıs şirketinde kurumlar vergisi yerine gelir vergisinin iki taksidi görünüyor; limited ve anonim şirkette ya da tip seçilmemişse kartlar eskisi gibi.

@@ -36,7 +36,7 @@ Göç `drizzle/0129_perakende_katalogu.sql` (yalnız ekleme: yeni tablo, dizinle
 | satış birimi | `satis_birimi` | `adet` | `adet`, `cift`, `takim`, `paket`, `metre`, `kg` (kasayla aynı kodlar; kod kalıcıdır, yeni birim sona eklenir) |
 | satış fiyatı | `fiyat` | evet | KDV dahil, alt birimde, ≥ 0 |
 | liste fiyatı | `liste_fiyati` | hayır | Üstü çizili fiyat: satış fiyatından küçük olamaz (eşit ya da boşsa indirim yok) |
-| vergi kodu | `vergi_kodu` | hayır | Şubenin ülkesinin kodlarından biri (Kenya: B %16, C %0, A muaf); boşsa şubenin varsayılanı (B). Türkiye şubesinde boş |
+| vergi kodu | `vergi_kodu` | hayır | Şubenin ülkesinin oranlarından biri (§7.1; Kenya: B %16, C %0, A muaf; Türkiye: oranın kendisi, 20, 10, 1 ya da 0); boşsa mağazanın KDV'si, o da seçilmemişse Kenya'da B, Türkiye'de ürün kasaya gitmez |
 | alış maliyeti | `alis_maliyeti` | hayır | Alt birimde; yalnız yönetici okur ve yazar (§4) |
 | menşe ülke | `mense_ulke` | hayır | KRA alanı; ISO 3166-1 alfa-2 biçimi (`TR`, `CN`) |
 | ambalaj birimi | `ambalaj_birimi` | hayır | KRA alanı; bugün yalnız biçim (1–5 harf ya da rakam), KRA listesi eTIMS dalgasında |
@@ -160,25 +160,72 @@ deposu `shared/urun-alanlari.ts`, KP-13; vergi kodu KP-6) aynı anlamda ve aynı
 | `satis_birimi` | `birim` | satış birimi |
 | `fiyat` | `priceMinor` (0 ise ürün gitmez) | fiyat |
 | `liste_fiyati` | `listPriceMinor` (boşsa yok) | liste fiyatı |
-| `vergi_kodu` | `taxCode` ve `kdv` (boşsa şubenin varsayılanı; Türkiye'de ürün gitmez, aşağıda) | vergi kodu ve KDV |
+| `vergi_kodu` | Kenya `taxCode` ve `kdv`; Türkiye yalnız `kdv` (boşsa mağazanın KDV'si; §7.1) | vergi kodu ve KDV |
 | `kategori_yolu` | `category` (`rk-<yolun özeti>`; adı yolun kendisi, kategorisiz "Diğer" / "Other") | kategori |
 | `aktif`, `arsivlendi_at` | `onMenu` (satışta ve arşivde değil) | satışta mı (arşivdeki ve satış dışı `false` ile iner) |
 | `rev`, `updated_at` | `rev`, `updatedAt` | değişiklik işareti |
 | `mense_ulke`, `ambalaj_birimi`, `miktar_birimi`, `siniflandirma_kodu` | gitmez | KRA alanları (eTIMS dalgası) |
 | `alis_maliyeti` | gitmez (okunmaz bile) | — |
 
-Kataloğa yazan her yol (ekle, düzenle, arşivle, arşivden al, toplu işlem, içe aktarmanın uygulanması ve geri alınması) aynı
-işlemde şubenin menü işaretini oynatır; yazım yoksa oynatmaz. Kasa değişikliği bağlantı sorusundan ve işaretin
-taşıyıcılarından öğrenir.
+Kataloğa yazan her yol (ekle, düzenle, arşivle, arşivden al, toplu işlem, içe aktarmanın uygulanması ve geri alınması) ve
+mağazanın KDV seçimi aynı işlemde şubenin menü işaretini oynatır; yazım yoksa oynatmaz. Kasa değişikliği bağlantı sorusundan
+ve işaretin taşıyıcılarından öğrenir.
 
-**Türkiye'deki mağazada KDV (açık soru, sahibin kararı).** Kasa her kalemde bir KDV oranı ister; katalogda bu oranın
-Türkiye için kaynağı yok: vergi kodu yalnız kodlu vergi kullanan ülkede (Kenya) anlamlı, ürün başına KDV sütunu ve şubenin
-varsayılan mağaza KDV'si yok. Oran tahmin edilmez (kafenin %10'u da genel %20 de ev tekstili gibi indirimli orana giren
-mallarda fişi ve KDV dökümünü yanlış yapar), bu yüzden kodlu vergi kullanmayan ülkedeki mağazanın ürünü kasaya gitmez ve
-günlüğe `kdv_yok` nedeniyle düşer. Mağazanın kasası bu arada boş liste alır (kafe kalemi de karışmaz). Seçenekler: ürüne
-KDV sütunu (göç; ürün ekranı, içe aktarma ve toplu işlemde alan, kasanın 0, 1, 10, 20 listesiyle doğrulanır) ya da şubeye
-"mağaza KDV'si" ayarı (göçsüz, tek oran). Karar verilince yalnız `perakendeKdv` (`src/lib/perakende/kasa-menu.ts`) ve
-okuması değişir.
+### 7.1 Mağazanın KDV'si (sahibin kararı, 14 Aralık 2026)
+
+Sahibin kararı (14 Aralık 2026): "KDV'yi şubeler kendi belirleyebilsinler. ve ülkeye göre de sen en güncel olanını
+çekebilirsin". Kasa her kalemde bir KDV oranı ister; oran bundan sonra şöyle bulunur:
+
+1. **Ürünün kendi oranı** (`vergi_kodu`; ürün formu, toplu işlem, içe aktarma). Göç yok: sütun zaten vardı.
+2. Boşsa **mağazanın KDV'si**: mağaza şubesi (iş türü perakende) varsayılan oranını ülkesinin tablosundan seçer (şube ayarı
+   `magaza.kdv`; Ürünler ekranının başındaki "Mağazanın KDV'si" kutusu ve Şube ayarları'nda aynı adlı kart). Yazan:
+   yönetici ve o mağazanın müdürü (`katalog.yonet`; başka şubenin müdürü, personel ve kafe şubesi reddedilir). Seçim
+   işlem geçmişine "Şube ayarı" olarak yazılır ve aynı işlemde mağazanın menü işaretini oynatır (kasa ürünleri yeni oranla
+   yeniden çeker); aynı seçim yazılmaz. Kafe şubelerine kart da ayar da yok, işaretleri oynamaz.
+3. O da yoksa **ülkenin varsayılanı**: Kenya'da B (%16; kasanın da varsayılanı). Türkiye'de ülkenin varsayılanı yok: oran
+   tahmin edilmez, kendi oranı olmayan ürün kasaya **gitmez** (günlükte `kdv_yok`). Ürünler ekranı bunu sayıyla söyler
+   ("KDV oranı seçilmedi: kendi oranı olmayan N ürün kasaya gönderilmiyor") ve seçimi orada sunar; ev ve yaşam ürünlerinde
+   genellikle kullanılan %20 genel oran listede ilk sıradadır.
+
+Kayıtlı oran ülkenin tablosunda değilse (eski ya da elle yazılmış kayıt) kullanılmaz ve ekran yeniden seçtirir. Kenya'da
+mağaza B dışında bir varsayılan seçerse ekran şunu da söyler: kasada doğrudan açılan ürünler yine kasanın varsayılanıyla (B)
+başlar, onların oranı kasada seçilir.
+
+**Kasaya giden:** Türkiye kalemi yalnız `kdv` taşır (0, 1, 10 ya da 20; kasanın Türkiye listesi), `taxCode` gitmez. Kenya
+kalemi bugünkü gibi `kdv` ve `taxCode` taşır. Kural `src/lib/perakende/vergi.ts` (`gecerliKdvKodu`) ve
+`src/lib/perakende/kasa-menu.ts` (`perakendeKdv`).
+
+**Yazarkasa (Türkiye):** mağazanın ÖKC'sinde kullanılan her KDV oranı için bir departman tanımlı olmalı (özellikle %1;
+çoğu kurulumda yalnız %10 ve %20 departmanı vardır). Bu, kasa tarafında kurulur; panel yalnız oranı gönderir.
+
+**Oran tablosu** (yalnız panelin; kasanın profiline giden ülke tablosu `src/lib/sube-tipi.ts` › `ULKELER` değişmedi).
+Oranlar **14 Aralık 2026** itibarıyla resmî kaynaktan denetlendi. Tablo kendiliğinden güncellenmez: oran değişirse
+`src/lib/perakende/vergi.ts` elle güncellenir, bu bölümün tarihi de.
+
+| Ülke | Kod | Oran | Ekrandaki adı | Dayanak |
+| --- | --- | --- | --- | --- |
+| Türkiye | `20` | %20 | %20 genel oran | KDV Kanunu md. 28; Cumhurbaşkanı Kararı 7346, Resmî Gazete 07.07.2023 sayı 32241, yürürlük 10.07.2023 |
+| Türkiye | `10` | %10 | %10 indirimli oran | (II) sayılı liste; aynı Karar 7346; listenin kapsamı en son Karar 9126 ile değişti (Resmî Gazete 14.11.2024 sayı 32722) |
+| Türkiye | `1` | %1 | %1 indirimli oran | (I) sayılı liste; 2007/13033 sayılı Karar (Resmî Gazete 30.12.2007 sayı 26742, yürürlük 31.12.2007) |
+| Türkiye | `0` | %0 | %0 istisna | KDV Kanunu md. 13 ve 17 istisnaları (ör. 13/1-n basılı kitap, Kanun 7166, Resmî Gazete 22.02.2019) |
+| Kenya | `B` | %16 | B · %16 genel oran | VAT Act 2013 s.5; 01.01.2021'den beri %16 (KRA duyurusu 1042) |
+| Kenya | `C` | %0 | C · %0 sıfır oranlı | VAT Act Second Schedule; eTIMS vergi türü C (KRA OSCU/VSCU Specification v2.0) |
+| Kenya | `A` | %0 | A · muaf | VAT Act First Schedule; eTIMS vergi türü A |
+
+Kenya'nın E (%8, akaryakıt) ve D (KDV dışı) kodları bilerek sunulmaz: ev ve yaşam mağazasının satışında yeri yok.
+Kaynak adresleri:
+
+- https://www.resmigazete.gov.tr/eskiler/2023/07/20230707-11.pdf (Karar 7346)
+- https://www.resmigazete.gov.tr/eskiler/2024/11/20241114-4.pdf (Karar 9126)
+- https://www.resmigazete.gov.tr/eskiler/2007/12/20071230-4.htm (2007/13033 sayılı Karar)
+- https://www.resmigazete.gov.tr/eskiler/2019/02/20190222-1.htm (Kanun 7166) ve https://gib.gov.tr/mevzuat/kanun/436 (KDV
+  Kanunu'nun güncel metni)
+- https://www.kra.go.ke/news-center/public-notices/1042-change-of-tax-rates (KRA duyurusu 1042)
+- https://www.kra.go.ke/images/publications/OSCU_Specification_Document_v2.0.pdf (eTIMS vergi türü kodları)
+
+14 Aralık 2026'ya dek Türkiye'de bu oranları değiştiren yeni bir karar yok (Resmî Gazete dizinleri 10.11.2024–14.12.2026
+tarandı). Bir ürünün hangi orana girdiği (ör. ev tekstilinin bir kısmı) ürünün kendisine bağlıdır: mağazanın oranı
+yalnız kendi oranı seçilmemiş ürünlere geçer; ayrık ürün formdan, toplu işlemle ya da içe aktarmayla kendi oranını alır.
 
 ## 8. Sıradakiler
 
@@ -218,13 +265,15 @@ denetlenir. Ret cümlesi Türkçe döner, ekran şubenin dilinde yazar (`hataMet
 - **Durum süzgeci:** açık (arşiv dışı), satışta, satış dışı, arşiv, hepsi.
 - **Kategori ağacı** `kategori_yolu`'ndan: her düğümde kendisinin ve altının ürün sayısı; düğüme tıklamak önek süzgecidir
   (seviyeyle: "Bedroom > Bed" "Bedroom > Bed Linen"i kapsamaz). Telefonda ağacın yerine açılır liste.
-- **Sayfa** sunucuda, 50'lik. Satırda ad, nitelikler, stok kodu, barkod, fiyat (liste fiyatı üstü çizili), vergi kodu, satış dışı
-  ve arşiv rozeti, son bilinen stok.
+- **Sayfa** sunucuda, 50'lik. Satırda ad, nitelikler, stok kodu, barkod, fiyat (liste fiyatı üstü çizili), vergi kodu
+  (Türkiye'de "KDV %20"), satış dışı ve arşiv rozeti, son bilinen stok. Listenin üstünde mağazanın KDV'si (§7.1).
 
 ### 9.3 Form ve sürüm
 
-Yeni ürün ve düzenleme bütün katalog alanlarıyla. KRA alanları (vergi kodu, menşe, ambalaj ve miktar birimi, sınıflandırma
-kodu) kapanır bir bölümde ("Tax authority (KRA) fields"); dolu alan varsa açık gelir. Nitelikler satır satır eklenir ve
+Yeni ürün ve düzenleme bütün katalog alanlarıyla. KRA alanları (Kenya'da vergi kodu, menşe, ambalaj ve miktar birimi,
+sınıflandırma kodu) kapanır bir bölümde ("Tax authority (KRA) fields"); dolu alan varsa açık gelir. Türkiye'de vergi kodu
+"KDV oranı" adıyla fiyatların yanında ayrı alandır (§7.1): boş seçenek "Mağazanın oranı (…)", mağaza oran seçmediyse "ürün
+kasaya gitmez" der. Nitelikler satır satır eklenir ve
 kaldırılır; kategori yolu var olan yollardan önerilir; barkodun sağlama hanesi tutmazsa uyarı çıkar, kayıt engellenmez.
 Ürün bul'un "Ürün ekle"si barkodu forma getirir (`?barkod=`).
 
@@ -268,7 +317,7 @@ kapısız ve adetsiz okunur (`korSayimKapsamlari`).
 | Yüzde | Satış fiyatı ± yüzde (iki ondalığa kadar, -90 ile 500 arası) |
 | İndirim | Liste fiyatı korunur (boşsa bugünkü fiyat liste fiyatı olur); satış fiyatı liste fiyatının yüzde eksiği. Yuvarlanınca indirim kalmıyorsa (1 KES'e %15: 0,85 → 1) ürün atlanır |
 | İndirimi kaldır | Satış fiyatı liste fiyatına döner, liste fiyatı boşalır |
-| Vergi kodu | Ülkenin kodlarından biri ya da boş (şubenin varsayılanı) |
+| Vergi kodu (Türkiye'de "KDV oranı ata") | Ülkenin oranlarından biri ya da boş (mağazanın KDV'si; §7.1) |
 | Sınıflandırma kodu | Kod ya da boş; ağaç düğümünden "Bu kategoriye sınıflandırma kodu ata" |
 
 **Yuvarlama yönü:** yüzdeli fiyat şubenin en küçük adımına (KES 1 şilin, TRY 1 kuruş) en yakına, tam yarıda **yukarı**
@@ -372,7 +421,7 @@ hepsi tanınır. Büyük/küçük harf, Türkçe harf, boşluk ve noktalama fark
 | Ad | Name / Ürün adı | 1–200; yeni üründe zorunlu |
 | Fiyat | Price (KES) / Fiyat (KES) | Tutar; KES tam şilin; yeni üründe zorunlu |
 | Liste fiyatı | List price (KES) / Liste fiyatı (KES) | Fiyattan küçük olamaz |
-| Vergi kodu | Tax code / Vergi kodu | Ülkenin kodu (KE: B %16, C %0, A muaf); boş = şubenin varsayılanı |
+| Vergi kodu | Tax code / Vergi kodu | Ülkenin kodu (KE: B %16, C %0, A muaf; TR: oranın kendisi, 20, 10, 1, 0); boş = mağazanın KDV'si (§7.1) |
 | Satış birimi | Unit / Satış birimi | pcs, pair, set, pack, m, kg ve Türkçe adları; yeni üründe varsayılan adet |
 | Kategori | Category / Kategori | Seviyeler " > " ile |
 | Grup kodu | Group code / Grup kodu | Çeşitleri bir araya toplar |
@@ -390,7 +439,7 @@ ve "Row" sütunları sessizce yok sayılır. Aynı alana iki sütun, hiç tanın
 ### 10.3 Boş hücre ve "-"
 
 - Dosyada sütunu olmayan alan değişmez; **boş hücre de değişmez.** Site dışa aktarımındaki boş sütun kataloğu silmez.
-- **"-"** (ya da "–", "—") alanı temizler: liste fiyatı (indirim biter), vergi kodu (şubenin varsayılanı), kategori, grup
+- **"-"** (ya da "–", "—") alanı temizler: liste fiyatı (indirim biter), vergi kodu (mağazanın KDV'si), kategori, grup
   kodu, KRA alanları, maliyet; nitelik sütununda o niteliği kaldırır.
 - Panel no, SKU, barkod, ad, fiyat, satış birimi ve satışta alanında "-" hatadır (temizlenemez).
 
