@@ -7,10 +7,10 @@ import { PageHeader } from "@/components/panel/page-header";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
-import { ALL_BRANCHES, costBranchFormDefault, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, costBranchFormDefault, tillBranches, toplamaSubeleri, yabanciKasalar } from "@/lib/branches";
 import { currentMonthTR, shiftMonth } from "@/lib/calc/engine";
 import { fixedReminderDrifts, reminderDriftText } from "@/lib/cash-plan";
-import { branchesClosed, emailKey } from "@/lib/notify-recipients";
+import { branchesClosed, emailKey, foreignBranchNote } from "@/lib/notify-recipients";
 import { liveRecentPaid } from "@/lib/recent-paid";
 import { fixedReminderAt } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
@@ -124,7 +124,10 @@ async function RemindersContent() {
       laterInvoices={laterInvoices}
       covered={covered}
       reminders={reminders.map((r) => ({ ...r, lastDoneAt: r.lastDoneAt?.toISOString() ?? null, createdAt: r.createdAt.toISOString() }))}
-      recipients={recipients.map((r) => ({ id: r.id, email: r.email, name: r.name, active: r.active, blocked: blocked.get(emailKey(r.email)) ?? null, branchIds: r.branchIds, branchClosed: branchesClosed(r.branchIds, tillBranches(allBranches)) }))}
+      recipients={recipients.map((r) => ({ id: r.id, email: r.email, name: r.name, active: r.active, blocked: blocked.get(emailKey(r.email)) ?? null, branchIds: r.branchIds, branchClosed: branchesClosed(r.branchIds, tillBranches(allBranches)),
+        // Başka para birimli şubeye bağlı adres (P6): o şubenin payı henüz gitmez, bildirim günlüğüne yazılır
+        foreignNote: foreignBranchNote(r.branchIds, toplamaSubeleri(allBranches), yabanciKasalar(allBranches)),
+      }))}
       log={log.map((l) => ({ id: l.id, key: l.key, subject: l.subject, recipients: l.recipients, ok: l.ok, error: l.error, sentAt: l.sentAt.toISOString() }))}
       fixedExpenses={fixed}
       // Sabit gidere bağlı tutarlı hatırlatıcının tutarı Giderler'deki sürümden farklı (E-46): nakit planı eski tutarı öderdi

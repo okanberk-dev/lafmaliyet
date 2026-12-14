@@ -2,6 +2,7 @@ import { FileArchive } from "lucide-react";
 
 import { CardContent } from "@/components/ui/card";
 import { businessDate } from "@/lib/cash-report";
+import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { monthTitle, prevMonth } from "@/lib/closed-period";
 import { selectedBranchRow } from "@/server/branch-scope";
 
@@ -31,7 +32,8 @@ export async function PackageCard() {
       description={`Ayın faturaları, harcamaları, kasa raporları, yazarkasa Z'lerinin KDV dökümü ve sabit giderleri tek çalışma kitabında (.xlsx)${branch ? `: ${branch.name} seçiliyken ${branch.name} şubesinin paketi (KDV beyanı için bütün şubeler), yanında bütün şubeler.` : ", bütün şubeler."} E-postayla kimseye gönderilmez.`}
     >
       <CardContent>
-        <PackageDownload months={months} branch={branch ? { id: branch.id, name: branch.name } : null} />
+        {/* Başka para birimli şubede o şubenin paketi kapalı (P6): bağlantı yerine metin, bütün şubelerin paketi açık */}
+        <PackageDownload months={months} branch={branch ? { id: branch.id, name: branch.name } : null} kapali={branch ? yabanciKapsamKapali("dosya:/api/muhasebe/paket", branch.id, [branch]) : null} />
       </CardContent>
     </SectionCard>
   );

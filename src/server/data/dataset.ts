@@ -312,7 +312,8 @@ async function readDataset(): Promise<Dataset> {
       : [];
   const [sales, asilposIkram, asilposWorked, legacyNames] = await Promise.all([
     mergeSales(db, { switchDays: viewSwitchDays, salesLines: salesLines.map(salesLineOf), coverage, coverageOf: tillCoverage, today, till, others }),
-    settings.asilposGecisGunu ? loadAsilposIkram(db, viewSwitchDays) : Promise.resolve(null),
+    // Kütük bu okumanınki (para koşulu ve P7'nin yabancı şubesi; ikram okuması kütüğü yeniden okumaz)
+    settings.asilposGecisGunu ? loadAsilposIkram(db, viewSwitchDays, {}, undefined, branches) : Promise.resolve(null),
     // Personel bağlantısı (LM-4b): görünümün kasalarının sayılan günlerinin çalışan kimlikleri (yemek kartının günü);
     // görünümde kasa yoksa okunmaz
     settings.asilposGecisGunu ? loadAsilposWorked(db, viewSwitchDays) : Promise.resolve(null),

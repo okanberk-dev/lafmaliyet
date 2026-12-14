@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, gt, gte, isNull, lt, lte, ne } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
+import { urunBaglanir } from "@/lib/ad-esleme";
 import { resolvePosLine, siteSlotKey } from "@/lib/asilpos/day";
 import { siteBagli } from "@/lib/branch-features";
 import { STOCK_LEDGER_GROUP } from "@/lib/branch-settings/groups";
@@ -533,7 +534,7 @@ async function loadLastPull(account: string): Promise<Date | null> {
  * malzemeler ve ay bazlı ayarlar şubenin modelinden.
  */
 export async function loadLedgerOutflows(a: {
-  branch: Pick<BranchRow, "id" | "kind" | "active" | "features"> | null;
+  branch: (Pick<BranchRow, "id" | "kind" | "active" | "features"> & { currency?: string | null }) | null;
   branchId: string;
   startsOn: string;
   to: string;
@@ -568,7 +569,9 @@ export async function loadLedgerOutflows(a: {
     const p = id !== null ? byId.get(id) : undefined;
     return p ? productLabel(p) : null;
   };
-  // Okuma anındaki bağ (§7.1): sonradan yapılan eşleştirme açık dönemde geçmiş günleri de düşürür
+  // Okuma anındaki bağ (§7.1): sonradan yapılan eşleştirme açık dönemde geçmiş günleri de düşürür. Para birimi ana para
+  // birimi olmayan şubenin satırı Türkiye ürününe bağlanmaz, Türkiye reçetesiyle stok düşmez (P7: src/lib/ad-esleme.ts)
+  const baglanir = urunBaglanir(a.branch);
   const bySite = new Map<string, number>();
   for (const p of ds.products) if (p.siteMenuId && p.siteMenuSlot) bySite.set(siteSlotKey(p.siteMenuId, p.siteMenuSlot), p.id);
   const index = createPosMappingIndex(mappings);
@@ -592,7 +595,7 @@ export async function loadLedgerOutflows(a: {
     receivedDays: days.map((d) => d.date),
     closedDays: closed,
     sales: sales.map((x) => {
-      const m = x.productId !== null || x.isService ? null : resolvePosLine({ posName: x.posName, siteMenuId: x.siteMenuId, slot: x.slot, isService: false }, bySite, (n) => index.get(n));
+      const m = x.productId !== null || x.isService || !baglanir ? null : resolvePosLine({ posName: x.posName, siteMenuId: x.siteMenuId, slot: x.slot, isService: false }, bySite, (n) => index.get(n));
       const productId = x.productId ?? m?.productId ?? null;
       const isService = x.isService || (m?.isService ?? false);
       return { date: x.date, posName: x.posName, productId, productName: nameOf(productId), isService, legacy: productId === null && !isService && isLegacy(x.posName), qty: x.qty };

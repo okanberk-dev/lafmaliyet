@@ -107,7 +107,8 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/raporlar/kayip": { ad: "Kayıp önleme", sinif: "para" },
   // Ayarlar ve hesap
   "/panel/ayarlar": { ad: "Ayarlar", sinif: "para" },
-  // Asistanın kayıtlı yanıtları: tutarlar asistanın yazdığı gibi "₺" ile (asistan P6'da para birimini öğrenir)
+  // Asistanın kayıtlı yanıtları: tutarlar asistanın yazdığı gibi "₺" ile (asistan yabancı şubede tutar yazmaz: P6 kapısı,
+  // src/lib/cikti-para.ts; tutar metinlerinin biçimleyiciye geçişi P8)
   "/panel/ayarlar/asistan-gorusmeleri": { ad: "Asistan görüşmeleri", sinif: "para" },
   "/panel/kullanicilar": { ad: "Kullanıcılar & roller", sinif: "parasiz" },
   "/panel/subeler": { ad: "Şubeler", sinif: "parasiz" },
