@@ -541,7 +541,7 @@ faturalar ve sistem satırları yine gelir, modelin satırları yerine Uyarılar
 yüklenemedi"** satırı durur (okunmamış sayılmaz, rozeti şişirmez; kimliği günden). **Zamanı gelen ödemeler** de kendi
 paralel sorgularıyla okunur; düşerse Ödemeler grubu sessizce boşalmaz, yerinde tek bir **"Ödemeler yüklenemedi"**
 satırı durur (okunmamış sayılmaz; gecikmiş ödeme rozeti bu okumada sayılamaz). Öbür bölümler de öyle (bulgu 88):
-hatırlatıcılar, reçete önerileri, onay istekleri (kasa, zayi, karaoke), bekleyen fiyat onayları, kasa, kontrol
+hatırlatıcılar, reçete önerileri, onay istekleri (kasa, zayi, karaoke), bekleyen fiyat onayları, mağaza belgelerinin onayı, kasa, kontrol
 listeleri, faturalar, komisyon, günlük işlerin durumu, yeni cihazdan girişler, bildirim alıcıları, eski kasa anahtarı, fiyatı girilmemiş
 hammaddeler, kasada değişecek fiyatlar, tükenenler ve sayım okunamazsa sessizce boş görünmez: hata günlüğe yazılır
 ve grubunda tek bir **"{Grup} yüklenemedi"** satırı durur ("Kasa yüklenemedi", "Kontrol listeleri yüklenemedi",
@@ -584,6 +584,33 @@ yöneticide): personel onaya yeni bir istek gönderince yöneticinin telefonuna 
 **Vardiya bildirimleri** (konu `shifts`, cihaz anahtarı yok, kişiye özel): vardiyası değişen kişiye "Vardiyanız değişti"
 (bildirim açık cihazı yoksa e-posta), gelecek haftanın planı yazılmadıysa Cuma–Pazar sabahı yöneticilere
 ([VARDIYA.md](VARDIYA.md) › Bildirimler).
+
+## Mağaza belgeleri: "onay bekliyor" (KP-53, 14 Aralık 2026)
+
+Mağazada (perakende şube, stok açık) yetkilinin işi olan iki belge zilde ve telefonda söylenir. Bugüne kadar yalnız Bugün'ün
+mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
+
+- **Zil** (Onaylar başlığı, mağaza başına; `src/server/bell/magaza.ts`. Müdürde bu grubun adı normalde **İsteklerim**dir;
+  mağaza satırı varken **Onaylar** olur, çünkü satır onun yapacağı iş. Kafe şubesinin müdüründe ve personelde başlık
+  değişmez): "Sayım onayınızı bekliyor · Nairobi" (kasa farkı
+  hesapladı, sayım incelemede) ve "2 stok çıkışı tamamlanmayı bekliyor · Nairobi" (taslak çıkışlar). Tek belge varsa satır
+  belgeyi, birden çoksa listeyi açar; bağlantı mağazayı da seçer. Metin şubenin dilinde (İngilizce mağazada İngilizce), Bugün'ün
+  mağaza kartıyla aynı cümleler. Yalnız sayı: tutar, beklenen, fark ve adet yok. Satırın kimliği sayıdan ve en yeni belgenin
+  sürümünden: yeni çıkış açılınca ya da sayım yeniden onaya düşünce satır yeniden okunmamış olur.
+- **Kim görür:** yönetici seçili kapsamın mağazalarını ("Tümü"de hepsi, tek mağaza seçiliyken yalnız onu, kafe şubesi seçiliyken
+  hiçbirini); müdür yalnız kendi mağazasını; personel hiçbirini (sayımı onaylayamaz, çıkışı tamamlayamaz). Şubesiz personel ve
+  göremediği mağaza hiç çıkmaz. Kapsamda mağaza yoksa (Tuzla, Marina) mağaza tablolarına sorgu gitmez, zil bugünkü gibi.
+  Okunamazsa aynı grupta tek satır: yöneticide "Onaylar yüklenemedi", müdürde (satır gelmediği için başlık İsteklerim kalır)
+  "İstekleriniz yüklenemedi"; gövdede "onay bekleyen mağaza belgeleri". Bu satır yalnız kapsamda mağaza varken ve mağaza
+  belgelerinin okuması düşünce konur. Şube listesi okunamazsa kapsamda mağaza olup olmadığı bilinemez: mağaza satırları o
+  açılışta atlanır, hata günlüğe yazılır; Tuzla ve Marina kullanıcılarının ziline mağazadan söz eden satır düşmez.
+- **Telefon** (Onay bildirimleri konusu, `approvals`; `src/server/notify/magaza-belge-push.ts`): yöneticilere ve o mağazanın
+  müdürüne, mağazanın adı ve dilinde; dokununca belge açılır. Sayımda kasa farkı yazıp sayım onaya düşünce (Bitir'de değil:
+  o an fark henüz kasada hesaplanıyor); aynı sonucun yeniden gönderimi bildirmez. "Saymaya devam"dan sonra yeniden bitirilen
+  sayım onaya yeniden düşünce bir kez daha bildirir (telefonda aynı belgenin bildirimi öncekinin yerine geçer). Stok çıkışında
+  personel taslak çıkışa ilk okutmayı gönderince (belge listede "Onay bekliyor" olur), belge başına bir kez; sonraki okutmalar,
+  yeniden denenen gönderim ve yetkilinin kendi okuttuğu çıkış bildirmez. Bildirim işlem bittikten ve yanıt gittikten sonra
+  gönderilir; gönderilemezse belge etkilenmez. Müdürün cihazında "Onay bildirimleri" anahtarı görünmez, konu varsayılan açık.
 
 ## Uyarı sesleri yalnız bu bilgisayardan (22 Kasım 2026)
 

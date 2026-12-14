@@ -1,0 +1,74 @@
+import "server-only";
+
+import { and, eq, inArray, or, sql } from "drizzle-orm";
+
+import { branchFeatures } from "@/lib/branch-features";
+import { ALL_BRANCHES, type BranchRow } from "@/lib/branches";
+import { magazaEkraniAcik } from "@/lib/perakende/magaza-ekranlari";
+import { magazaZilSatirlari, type MagazaBekleyenleri } from "@/lib/perakende/magaza-bildirim";
+import { can, isAdmin } from "@/lib/roles";
+import type { PanelNotification } from "@/server/actions/notifications";
+import type { CurrentUser } from "@/server/auth/dal";
+import { currentBranchScope, currentBranches } from "@/server/branch-scope";
+import { getDb, schema as s, type DB } from "@/server/db";
+
+/**
+ * Zilin mağaza satırları (KP-53; docs/BILDIRIMLER.md › Mağaza belgeleri): onay bekleyen sayım ve tamamlanmayı bekleyen stok
+ * çıkışı, Onaylar başlığında, mağaza başına (metin src/lib/perakende/magaza-bildirim.ts, şubenin dilinde). Kimin zilinde:
+ * - yönetici: seçili kapsamın mağazaları ("Tümü"de bütün açık mağazalar, tek mağaza seçiliyken yalnız o; kafe şubesi ya da
+ *   online kanal seçiliyken hiçbiri);
+ * - müdür: yalnız kilitli olduğu kendi mağazası;
+ * - personel: hiçbiri (sayımı onaylayamaz, çıkışı tamamlayamaz; kör sayım). Şubesiz personel ve `gorunurSubeler`'in gizlediği
+ *   mağaza da böylece hiç çıkmaz.
+ * Mağaza: açık, perakende ve stoğu açık şube (menünün kuralı, `magazaEkraniAcik`). Kapsamda mağaza yoksa (Tuzla, Marina, kafe
+ * şubesi, personel) mağaza tablolarına sorgu gitmez: kafenin zili bayt bayt aynı kalır; şube kütüğü okunamazsa da mağaza
+ * satırı (yüklenemedi dahil) çıkmaz. Tek sorgu: şube ve tür başına sayı, en büyük kimlik ve en yeni sürüm. Para, beklenen,
+ * fark ve adet okunmaz.
+ */
+export async function magazaBell(
+  user: Pick<CurrentUser, "role" | "branchId">,
+  db: DB = getDb(),
+  kutukOku: () => Promise<BranchRow[]> = currentBranches,
+): Promise<PanelNotification[]> {
+  if (!can(user.role, "stok.onay")) return [];
+  const admin = isAdmin(user.role);
+  if (!admin && !user.branchId) return [];
+  // Kütük isteğin belleğinden (`currentBranches`; kapsam seçimi ve para biçimi aynı okumayı paylaşır, ayrı sorgu yok).
+  // Okunamazsa (Neon uyanırken zaman aşımı) mağaza satırları atlanır ve günlüğe yazılır, "yüklenemedi" satırı konmaz:
+  // kapsamda mağaza olup olmadığı bilinemez, kafe kullanıcısının ziline (Tuzla, Marina) mağaza satırı düşmemeli. Kapsamda
+  // mağaza varken mağaza tablosunun okuması düşerse hata yükselir, zil "yüklenemedi" satırını koyar (bulgu 88)
+  let kutuk: BranchRow[];
+  try {
+    kutuk = await kutukOku();
+  } catch (e) {
+    console.error("Zil: şube kütüğü okunamadı, mağaza satırları atlandı", e);
+    return [];
+  }
+  const magazalar = kutuk.filter((b) => b.active && magazaEkraniAcik(branchFeatures(b), b));
+  if (!magazalar.length) return [];
+  const scope = admin ? await currentBranchScope() : user.branchId;
+  const gorunen = scope === ALL_BRANCHES ? magazalar : magazalar.filter((b) => b.id === scope);
+  if (!gorunen.length) return [];
+  return magazaZilSatirlari(await bekleyenler(db, gorunen));
+}
+
+/** Mağazaların bekleyen belgeleri (kütüğün sırasıyla) */
+async function bekleyenler(db: DB, magazalar: readonly BranchRow[]): Promise<MagazaBekleyenleri[]> {
+  const t = s.magazaStokBelgeleri;
+  const rows = await db
+    .select({ subeId: t.branchId, tur: t.tur, n: sql<number>`count(*)::int`, son: sql<number>`max(${t.id})::int`, surum: sql<number>`max(${t.surum})::int` })
+    .from(s.magazaStokBelgeleri)
+    .where(
+      and(
+        inArray(s.magazaStokBelgeleri.branchId, magazalar.map((b) => b.id)),
+        or(and(eq(t.tur, "sayim"), eq(t.durum, "incelemede")), and(eq(t.tur, "cikis"), eq(t.durum, "taslak"))),
+      ),
+    )
+    .groupBy(t.branchId, t.tur);
+  const bul = (subeId: string, tur: "sayim" | "cikis") => {
+    const r = rows.find((x) => x.subeId === subeId && x.tur === tur);
+    const sayi = Number(r?.n ?? 0);
+    return { sayi, id: sayi === 1 ? Number(r!.son) : null, surum: Number(r?.surum ?? 0) };
+  };
+  return magazalar.map((b) => ({ subeId: b.id, subeAdi: b.name, dil: b.locale === "en" ? "en" : "tr", sayim: bul(b.id, "sayim"), cikis: bul(b.id, "cikis") }));
+}

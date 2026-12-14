@@ -144,6 +144,7 @@ export const CIKTI_PARA_SINIFI = {
   "bildirim:src/server/mcp/notify.ts": parasiz("Claude bağlantısı bildirimi", "bildirim"),
   "bildirim:src/server/notify/checklist-alerts.ts": parasiz("kontrol listesi uyarısı", "bildirim"),
   "bildirim:src/server/notify/count-push.ts": parasiz("sayım hatırlatması", "bildirim"),
+  "bildirim:src/server/notify/magaza-belge-push.ts": parasiz("mağaza belgesi onay bildirimi", "bildirim", "Mağazanın adı ve belge; tutar, beklenen, fark ve adet yok"),
   "bildirim:src/server/notify/reminder-push.ts": parasiz("kişisel hatırlatıcı özeti", "bildirim"),
   "bildirim:src/server/site-orders/sync.ts": parasiz("sipariş bildirimi", "bildirim", "Masa ve adet; tutar yok"),
   "bildirim:src/server/staff-requests/push.ts": parasiz("onay isteği bildirimi", "bildirim", "İsteğin başlığı; tutar yazılmaz"),

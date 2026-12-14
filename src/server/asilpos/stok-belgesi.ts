@@ -21,6 +21,7 @@ import {
 } from "@/lib/perakende/stok-kasa";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { getDb, type DB } from "@/server/db";
+import { magazaBelgesiniBildir } from "@/server/notify/magaza-belge-push";
 import { KasaBelgeHatasi, kasaDurumuYaz, kasaOkutmalariYaz, kasaSonucuYaz, kasaUygulandiYaz } from "@/server/perakende/stok-belgesi";
 import { belgeListesi, kasaOzetiYaz } from "@/server/perakende/stok-kasa";
 
@@ -167,6 +168,9 @@ async function bildirimiAl(tur: BildirimTuru, input: StokUcGirdisi, deps: Deps, 
       case "sonuc": {
         const d = g as SonucGovdesi;
         ({ tekrar } = await kasaSonucuYaz(branchId, { belge: d.belge, surum: d.surum, kasa: d.kasa, anahtar: d.anahtar, egitim: d.egitim, satirlar: d.satirlar, sayilmayanlar: d.sayilmayanlar, kasadaYok: d.kasadaYok, disarida: d.disarida }, db));
+        // Sayım onaya geldi (incelemede): yöneticilere ve mağazanın müdürüne telefon bildirimi (KP-53; yanıttan sonra, hata
+        // fırlatmaz). Aynı sonucun yeniden gönderimi (`tekrar`) bildirmez
+        if (!tekrar) magazaBelgesiniBildir({ tur: "sayim", belgeId: d.belge, subeId: branchId });
         break;
       }
       case "durum": {
