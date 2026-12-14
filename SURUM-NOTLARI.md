@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.74.0 (12 Aralık 2026)
+
+- Mağazanın ürünleri Ürünler ekranından yönetilir: ad, SKU ya da barkodla aranır (okuyucuyla da), durum ve kategoriye göre süzülür, yeni ürün eklenir, düzenlenir ve onayla arşive kaldırılır; ürünün çeşitleri ve değişiklik geçmişi görünür. Barkodun son hanesi tutmazsa uyarı çıkar, kayıt yine yapılır. Alış maliyetini yalnız yönetici görür. Birden çok ürünün ya da bir kategorinin fiyatı, indirimi, vergi kodu ve sınıflandırma kodu topluca değiştirilir: önce neyin değişeceği gösterilir, sonra tek seferde uygulanır; o arada başkasının değiştirdiği ürün atlanır. Ürün bul ekranında personel barkodu okutup fiyatı, çeşitleri ve kasanın bildirdiği son stoğu görür; maliyet görünmez, düzenleme yapılamaz, kör sayım sürerken stok sayısı yalnız yetkiliye görünür. Telefonda alt menüde personele Sayım ve Ürün bul var. Tuzla ve Marina'da hiçbir şey değişmedi.
+
 ## 0.73.0 (12 Aralık 2026)
 
 - Mağazada gelen ürün ve stok çıkışı telefonla ya da el terminaliyle okutularak kaydedilir. Mal kabulde kaynak (ithalat, tedarikçi ya da düzeltme), belge numarası ve tedarikçi yazılır; aynı belge numarasıyla açılmış başka bir mal kabul varsa uyarılır. Katalogda olmayan barkod ya da arşivdeki ürün okutulunca Tamamla neden durduğunu söyler. Stok çıkışında neden seçilir (kayıp ve diğer için not zorunlu); çıkışı personel açıp okutur, yetkili tamamlar ("Onay bekliyor"). Tamamlanan mal kabul ve çıkış kasaya gider; kasa uygulamadan önce yetkili geri çekebilir, iptal de edilebilir. Mağazanın menüsünde Stok grubunda Sayım, Mal kabul ve Stok çıkışı var; Zayi mağazada kapalı. Tuzla ve Marina'da hiçbir şey değişmedi.

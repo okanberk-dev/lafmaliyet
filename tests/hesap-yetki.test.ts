@@ -15,7 +15,7 @@ import { test } from "node:test";
 
 import { CLAUDE_NOTE, sessionsNote } from "../src/app/panel/hesap/session-note";
 import { passwordProblem } from "../src/lib/password-rules";
-import { ADMIN_ONLY_PATHS, MAGAZA_PATHS, retiredRedirect, STAFF_PATHS } from "../src/lib/roles";
+import { ADMIN_ONLY_PATHS, MAGAZA_PATHS, MAGAZA_YONETIM_PATHS, retiredRedirect, STAFF_PATHS } from "../src/lib/roles";
 import { isSetupEnded, openPendingSecret, pendingSecret, SETUP_EXPIRED, SETUP_MAX, SETUP_MINUTES, SETUP_STOPPED } from "../src/lib/two-factor-setup";
 import { WRONG_APP_CODE, WRONG_RECOVERY_CODE, wrongLoginCodeMessage } from "../src/server/auth/totp";
 import { adminPages, linkFor, liveLeaks, panelRoutes, scanStaffLeaks, staffPages, streamRedirect } from "../scripts/personel-sizinti";
@@ -188,8 +188,10 @@ function fakePanel(o: { leak: boolean }) {
       return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ me: { id: 2, role: "staff" }, karaoke: { sessions: [{ totalMinor: amount, refundMinor: null }] } }));
     }
     const path = url.pathname;
-    // Proxy'nin kuralı (roles.ts canOpen): personel yolları ve mağaza ekranları (KP-48a)
-    const staffPath = ([...STAFF_PATHS, ...MAGAZA_PATHS] as readonly string[]).some((p) => path === p || path.startsWith(`${p}/`)) && !ADMIN_ONLY_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
+    // Proxy'nin kuralı (roles.ts canOpen): personel yolları ve mağaza ekranları (KP-48a); mağazanın Ürünler'i (KP-23) personele kapalı
+    const staffPath =
+      ([...STAFF_PATHS, ...MAGAZA_PATHS] as readonly string[]).some((p) => path === p || path.startsWith(`${p}/`)) &&
+      !([...ADMIN_ONLY_PATHS, ...MAGAZA_YONETIM_PATHS] as readonly string[]).some((p) => path === p || path.startsWith(`${p}/`));
     if (!staffPath) return redirect("/panel/bugun");
     if (rsc && !url.searchParams.has("_rsc")) return redirect(`${path}${url.search ? `${url.search}&` : "?"}_rsc=abc`);
     let body = `<html><body>${path}</body></html>`;

@@ -1,0 +1,82 @@
+"use client";
+
+import { Archive, ArchiveRestore, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
+import type { SubeDili } from "@/lib/sube-tipi";
+import { magazaUrunuArsivle } from "@/server/actions/magaza-urun";
+
+import { Uyari } from "./sayim-bitir";
+
+/** Arşivle ya da arşivden al, onay penceresiyle (KP-23): ürünün açıldığı sürümle; arada değiştiyse yeniden yüklenir */
+export function UrunArsivDugmesi({ subeId, id, rev, arsivde, dil }: { subeId: string; id: number; rev: number; arsivde: boolean; dil: SubeDili }) {
+  const m = urunMetinleri(dil);
+  const router = useRouter();
+  const [acik, setAcik] = useState(false);
+  const [bekliyor, setBekliyor] = useState(false);
+  const [hata, setHata] = useState<{ metin: string; degisti: boolean } | null>(null);
+
+  const yap = async () => {
+    setBekliyor(true);
+    setHata(null);
+    try {
+      const r = await magazaUrunuArsivle(subeId, id, !arsivde, rev);
+      if (!r.ok) {
+        setHata({ metin: r.kod === "degisti" ? m.degisti : hataMetni(r.metin, dil), degisti: r.kod === "degisti" });
+        return;
+      }
+      setAcik(false);
+      router.refresh();
+    } catch {
+      setHata({ metin: m.hataGenel, degisti: false });
+    } finally {
+      setBekliyor(false);
+    }
+  };
+
+  return (
+    <>
+      <Button variant={arsivde ? "secondary" : "ghost"} size="lg" onClick={() => (setHata(null), setAcik(true))} data-arsiv-dugmesi={arsivde ? "geri" : "arsivle"}>
+        {arsivde ? <ArchiveRestore size={18} aria-hidden="true" /> : <Archive size={18} aria-hidden="true" />}
+        {arsivde ? m.arsivdenAl : m.arsivle}
+      </Button>
+      <Dialog
+        open={acik}
+        onClose={() => !bekliyor && setAcik(false)}
+        title={arsivde ? m.arsivdenSoru : m.arsivSoru}
+        description={arsivde ? m.arsivdenAciklama : m.arsivAciklama}
+        closeLabel={m.kapat}
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" size="lg" onClick={() => setAcik(false)} disabled={bekliyor} data-autofocus="">
+              {m.vazgec}
+            </Button>
+            {hata?.degisti ? (
+              <Button variant="primary" size="lg" onClick={() => window.location.reload()}>
+                {dil === "en" ? "Reload" : "Yeniden yükle"}
+              </Button>
+            ) : (
+              <Button variant={arsivde ? "primary" : "danger"} size="lg" onClick={yap} disabled={bekliyor} data-arsiv-onay="">
+                {bekliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : null}
+                {arsivde ? m.arsivdenAl : m.arsivle}
+              </Button>
+            )}
+          </>
+        }
+      >
+        <div lang={dil}>
+          {hata ? (
+            <Uyari ton="bad" alert>
+              {hata.metin}
+            </Uyari>
+          ) : null}
+        </div>
+      </Dialog>
+    </>
+  );
+}

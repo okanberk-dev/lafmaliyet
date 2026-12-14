@@ -318,7 +318,9 @@ test("menü: mağaza ekranları paletin sonunda yalnız mağazada; kafe ve Tüm�
       assert.deepEqual(palet(scope, role), eski, `${scope} ${role}: palet değişmez`);
       assert.equal(palet(scope, role).some(magazaEkraniMi), false, `${scope} ${role}`);
     }
-    assert.deepEqual(palet("nairobi", role).filter(magazaEkraniMi), ["/panel/magaza/sayim", MAGAZA_MAL_KABUL_YOLU, MAGAZA_STOK_CIKISI_YOLU], role);
+    // Ürünler (KP-23) katalog.yonet: yönetici ve müdür; Ürün bul herkes
+    const urunler = role === "staff" ? [] : ["/panel/magaza/urunler"];
+    assert.deepEqual(palet("nairobi", role).filter(magazaEkraniMi), ["/panel/magaza/sayim", MAGAZA_MAL_KABUL_YOLU, MAGAZA_STOK_CIKISI_YOLU, ...urunler, "/panel/magaza/urun-bul"], role);
   }
   // Tümü gerçek değeriyle: stok ve mal kabul açık (Nairobi'den), tip yok; mağaza ekranı palete girmez
   assert.equal(featureInScope("stok", ALL_BRANCHES, SUBELER), true);

@@ -338,6 +338,21 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/app/panel/magaza/_fis/liste.tsx",
     "src/app/panel/magaza/_fis/belge.tsx",
     "scripts/magaza-mal-kabul-e2e.ts",
+    // Ürünler ve Ürün bul (KP-23): mağazanın ürün ekranları, eylemleri ve ürün bulmanın veri katmanı (yalnız tek perakende
+    // şubesinde, stok açıkken; kafede ve "Tümü"de sayfa boş durum çizer, menüde yok). Alış maliyeti yalnız yöneticinin formunda ve yanıtında.
+    "src/server/perakende/urun-bul.ts",
+    "src/server/actions/magaza-urun.ts",
+    "src/app/panel/magaza/urunler/ortak.tsx",
+    "src/app/panel/magaza/urunler/page.tsx",
+    "src/app/panel/magaza/urunler/yeni/page.tsx",
+    "src/app/panel/magaza/urunler/[id]/page.tsx",
+    "src/components/magaza/toplu-islem.tsx",
+    "src/components/magaza/urun-bul-ekrani.tsx",
+    "src/components/magaza/urun-formu.tsx",
+    "src/components/magaza/urun-listesi.tsx",
+    // Ürün ekranlarının ölçümü (kendi geçici veritabanında 3.500 ürün) ve tarayıcı denemesi
+    "scripts/perakende-urun-olcum.ts",
+    "scripts/magaza-urun-e2e.ts",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

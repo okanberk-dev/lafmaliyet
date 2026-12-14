@@ -932,6 +932,13 @@
       "when": 1797057113073,
       "tag": "0132_magaza_stok_cihazlari",
       "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1797093441070,
+      "tag": "0133_perakende_urun_gecmisi",
+      "breakpoints": true
     }
   ]
 }
