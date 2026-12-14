@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
 
 import { PERAKENDE_KALEM_ONEKI, type PosMenuCategory, type PosMenuContent, type PosMenuItem } from "@/lib/menu/pos-menu";
-import { ulkeOf } from "@/lib/sube-tipi";
-
 import { KATEGORI_AYRACI, type UrunNiteligi } from "./katalog";
+import { gecerliKdvKodu, kdvOrani, magazaVergisi } from "./vergi";
 
 /**
  * Menü ucunda mağaza kalemi (KP-22), saf kural: perakende kataloğunun satırından kasaya giden kalem ve
@@ -13,15 +12,18 @@ import { KATEGORI_AYRACI, type UrunNiteligi } from "./katalog";
  *
  * Kararlar:
  * - Kimlik `r<ürün kimliği>`: kafenin kalem kimliklerinden ayrı ad alanı. Kalemler kimlik sırasıyla (sayfalama için).
- * - KDV, ürünün vergi kodunun oranı (boşsa şubenin ülkesinin varsayılan kodu): Kenya'da B %16, C %0, A muaf (%0). Kodlu
- *   vergi kullanmayan ülkede (Türkiye) katalogda KDV'nin kaynağı yok (ürün başına oran da şube varsayılanı da yok): oran
- *   tahmin edilmez, ürün `kdv_yok` nedeniyle gönderilmez. Oranın kaynağı sahibin kararını bekler (docs/PERAKENDE-KATALOG.md §7).
+ * - KDV (sahibin kararı, 14 Aralık 2026; docs/PERAKENDE-KATALOG.md §7.1): ürünün kendi kodu; boşsa mağazanın seçtiği
+ *   varsayılan (şube ayarı `magaza.kdv`); o da yoksa ülkenin varsayılanı. Tablo src/lib/perakende/vergi.ts'te (yalnız panelin).
+ *   Kenya: B %16, C %0, A muaf (%0); seçilmemişse B; kalemde `kdv` ve `taxCode`. Türkiye: "20", "10", "1", "0" (oranın
+ *   kendisi); kalemde yalnız `kdv`, `taxCode` gitmez. Türkiye'de ülkenin varsayılanı yok: mağaza oran seçmeden ve ürünün
+ *   kendi oranı yokken oran tahmin edilmez, ürün `kdv_yok` nedeniyle gönderilmez.
  * - Kategori, kategori yolunun kararlı özetinden bir anahtar (`rk-<16 hane>`); adı yolun kendisi (kasanın sınırı 60 harf:
  *   uzun yolun baştaki seviyeleri "…" olur). Kategorisiz ürün tek bir "Diğer" / "Other" kategorisine düşer.
  * - Menüde mi: satışta ve arşivde değil. Arşivlenen ya da satış dışına alınan ürün `onMenu: false` ile iner (kasa ürünü
  *   silmez, satıştan kaldırır); arşivden dönen yeniden `true`.
  * - Fiyatı 0 olan, vergi kodu tanınmayan ve KDV'si belirsiz ürün gönderilmez; nedeniyle döner, okuma günlüğe yazar.
- * - Mağaza alanları (barkod, stok kodu, grup, nitelikler, birim, vergi kodu, liste fiyatı) yalnız doluyken yazılır. KRA
+ * - Mağaza alanları (barkod, stok kodu, grup, nitelikler, birim, vergi kodu, liste fiyatı) yalnız doluyken yazılır; vergi
+ *   kodu yalnız kodlu vergili ülkede (Kenya). KRA
  *   alanları gitmez (eTIMS dalgası). Alış maliyeti bu dosyaya hiç girmez: girdi türünde yok.
  */
 
@@ -54,7 +56,10 @@ export interface PerakendeKasaSatiri {
 /** Kasaya gönderilmeyen ürün ve nedeni (günlük için) */
 export interface AtlananPerakendeKalemi {
   id: number;
-  /** `fiyat_sifir`: fiyatı 0; `vergi_kodu`: kod ülkenin listesinde yok; `kdv_yok`: ülkede kodlu vergi yok, oranın kaynağı yok */
+  /**
+   * `fiyat_sifir`: fiyatı 0; `vergi_kodu`: kod ülkenin listesinde yok; `kdv_yok`: oranın kaynağı yok (Türkiye'de mağaza
+   * oran seçmemiş, ürünün de kendi oranı yok)
+   */
   neden: "fiyat_sifir" | "vergi_kodu" | "kdv_yok";
 }
 
@@ -64,19 +69,21 @@ export function perakendeKalemKimligi(id: number): string {
 }
 
 /**
- * Ürünün KDV'si ve vergi kodu: kodlu vergili ülkede ürünün kodu (boşsa varsayılan) ve onun oranı. Gönderilmeyecekse neden:
- * kod ülkenin listesinde yoksa `vergi_kodu`; ülkede kodlu vergi yoksa (Türkiye) `kdv_yok`: oranın katalogda kaynağı yok,
- * tahmin edilmez
+ * Ürünün KDV'si ve vergi kodu: ürünün kodu, boşsa mağazanın geçerli varsayılanı (`subeVarsayilani`; tabloda olmayan kayıt
+ * yok sayılır), o da yoksa ülkenin varsayılanı (Kenya B). Gönderilmeyecekse neden: kod ülkenin tablosunda yoksa
+ * `vergi_kodu`; kullanılacak kod yoksa (Türkiye'de oran seçilmemiş) `kdv_yok`: oran tahmin edilmez. `taxCode` yalnız kodlu
+ * vergili ülkede (Kenya) döner
  */
 export function perakendeKdv(
   vergiKodu: string | null,
   ulke: string | null,
-): { ok: true; kdv: number; taxCode: string } | { ok: false; neden: "vergi_kodu" | "kdv_yok" } {
-  const vergi = ulkeOf(ulke).vergi;
-  if (!vergi) return { ok: false, neden: "kdv_yok" };
-  const kod = vergiKodu ?? vergi.varsayilan;
-  const k = vergi.kodlar.find((x) => x.kod === kod);
-  return k ? { ok: true, kdv: k.oran, taxCode: k.kod } : { ok: false, neden: "vergi_kodu" };
+  subeVarsayilani: string | null = null,
+): { ok: true; kdv: number; taxCode?: string } | { ok: false; neden: "vergi_kodu" | "kdv_yok" } {
+  const kod = gecerliKdvKodu(vergiKodu, ulke, subeVarsayilani);
+  if (kod == null) return { ok: false, neden: "kdv_yok" };
+  const k = kdvOrani(kod, ulke);
+  if (!k) return { ok: false, neden: "vergi_kodu" };
+  return magazaVergisi(ulke).kodGider ? { ok: true, kdv: k.oran, taxCode: k.kod } : { ok: true, kdv: k.oran };
 }
 
 /** Kategori yolunun kararlı anahtarı: yolun özetinden `rk-<16 onaltılık hane>` (kasanın anahtar kuralına uyar) */
@@ -110,11 +117,12 @@ export function kategorisizAdi(dil: string | null): string {
 
 /**
  * Şubenin kataloğundan menü ucunun içeriği. Kalemler kimlik sırasıyla; kategoriler yollarının sırasıyla (kategorisiz en
- * sonda). Yalnız gönderilen kalemlerin kategorileri listede
+ * sonda). Yalnız gönderilen kalemlerin kategorileri listede. `vergiVarsayilani`: mağazanın seçtiği varsayılan KDV kodu
+ * (şube ayarı `magaza.kdv`; seçilmemişse null)
  */
 export function perakendeMenuIcerigi(
   satirlar: readonly PerakendeKasaSatiri[],
-  sube: { country: string | null; locale: string | null },
+  sube: { country: string | null; locale: string | null; vergiVarsayilani?: string | null },
 ): { content: PosMenuContent; atlanan: AtlananPerakendeKalemi[] } {
   const items: PosMenuItem[] = [];
   const atlanan: AtlananPerakendeKalemi[] = [];
@@ -124,7 +132,7 @@ export function perakendeMenuIcerigi(
       atlanan.push({ id: r.id, neden: "fiyat_sifir" });
       continue;
     }
-    const vergi = perakendeKdv(r.vergiKodu, sube.country);
+    const vergi = perakendeKdv(r.vergiKodu, sube.country, sube.vergiVarsayilani ?? null);
     if (!vergi.ok) {
       atlanan.push({ id: r.id, neden: vergi.neden });
       continue;
@@ -150,7 +158,7 @@ export function perakendeMenuIcerigi(
       ...(r.grupKodu ? { grup: r.grupKodu } : {}),
       ...(nitelikler.length ? { nitelikler } : {}),
       ...(r.satisBirimi ? { birim: r.satisBirimi } : {}),
-      taxCode: vergi.taxCode,
+      ...(vergi.taxCode ? { taxCode: vergi.taxCode } : {}),
       ...(r.listeFiyati != null ? { listPriceMinor: r.listeFiyati } : {}),
     });
   }

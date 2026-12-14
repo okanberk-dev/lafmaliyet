@@ -123,21 +123,21 @@ function urun(o: Partial<KatalogSatiri> & { id: number }): KatalogSatiri {
 }
 
 /** Başlık ve hücrelerden okunan satırlar (ilk veri satırı 2) */
-function oku(basliklar: string[], satirlar: HamHucre[][], o: { currency?: string; maliyet?: boolean } = {}): OkunanSatir[] {
+function oku(basliklar: string[], satirlar: HamHucre[][], o: { currency?: string; country?: string; maliyet?: boolean } = {}): OkunanSatir[] {
   const t = basliklariTani(basliklar, { currency: o.currency ?? "KES", maliyet: o.maliyet ?? true });
   assert.deepEqual(t.hatalar, [], "başlıkta dosya hatası yok");
-  return satirlar.map((r, i) => satirOku([i + 2, r], t.sutunlar, { currency: o.currency ?? "KES" }));
+  return satirlar.map((r, i) => satirOku([i + 2, r], t.sutunlar, { currency: o.currency ?? "KES", country: o.country ?? "KE" }));
 }
 
 function plan(
   basliklar: string[],
   satirlar: HamHucre[][],
   katalog: KatalogSatiri[],
-  o: { geri?: number[]; sube?: { country: string; currency: string }; maliyet?: boolean } = {},
+  o: { geri?: number[]; sube?: { country: string; currency: string; vergiVarsayilani?: string | null }; maliyet?: boolean } = {},
 ): Plan {
   const sube = o.sube ?? KE;
   return planKur({
-    satirlar: oku(basliklar, satirlar, { currency: sube.currency, maliyet: o.maliyet ?? true }),
+    satirlar: oku(basliklar, satirlar, { currency: sube.currency, country: sube.country, maliyet: o.maliyet ?? true }),
     katalog,
     geriArsivlenen: new Set(o.geri ?? []),
     sube,
@@ -1300,23 +1300,112 @@ test("nitelik: sıra farkı değişiklik değil; 9. nitelik sema", () => {
 
 // ---------------------------------------------------------------- Vergi kodu, uyarılar, maliyet
 
-test("vergi kodu: boş ile B değişiklik sayılmaz; D kural", () => {
-  const katalog = [urun({ id: 1, sku: "A-1", vergiKodu: null }), urun({ id: 2, sku: "B-2", vergiKodu: "B" })];
+// Mağaza oranını değiştirebildiğinden (sahibin kararı, 14 Aralık 2026; §7.1) boş kod ile mağazanın bugünkü oranına eşit kod
+// ayrıdır: boş kod mağazanın oranını izler, yazılmış kod ürünün kendi oranıdır. İçe aktarma da ürün formu ve toplu işlem
+// gibi kodu olduğu gibi karşılaştırır (docs/PERAKENDE-KATALOG.md §10.3, §10.6)
+test("vergi kodu: olduğu gibi karşılaştırılır (Kenya: boş koda B yazılır, '-' B'yi temizler); D kural", () => {
+  const katalog = [urun({ id: 1, sku: "A-1", vergiKodu: null }), urun({ id: 2, sku: "B-2", vergiKodu: "B" }), urun({ id: 3, sku: "C-3", vergiKodu: "B" }), urun({ id: 4, sku: "D-4", vergiKodu: null })];
   const p = plan(
     ["SKU", "Tax code"],
     [
       ["A-1", "b"],
       ["B-2", "-"],
+      ["C-3", "B"],
+      ["D-4", null],
     ],
     katalog,
   );
-  assert.equal(p.islemler.length, 0);
-  assert.equal(p.sayilar.degismeyen, 2);
+  assert.deepEqual(
+    p.islemler.map((i) => [i.satir, i.tur === "ekle" ? null : i.once.vergiKodu, i.sonra.vergiKodu]),
+    [
+      [2, null, "B"],
+      [3, "B", null],
+    ],
+    "boş koda yazılan B ve '-' değişikliktir",
+  );
+  assert.equal(p.sayilar.degismeyen, 2, "aynı kod ve boş hücre değişmez");
+  assert.equal(p.sayilar.temizlenen, 1);
   const d = plan(["SKU", "Tax code"], [["A-1", "D"]], katalog);
   assert.deepEqual(kodlar(d), ["kural"]);
   assert.match(d.sorunlar[0].metin ?? "", /^Vergi kodu B, C, A/);
-  assert.ok(ayniDeger("vergiKodu", null, "B", "KE"), "boş = varsayılan");
-  assert.ok(!ayniDeger("vergiKodu", null, "C", "KE"), "C ayrı");
+  assert.ok(!ayniDeger("vergiKodu", null, "B"), "boş, ülkenin varsayılanına eşit koddan ayrı");
+  assert.ok(!ayniDeger("vergiKodu", null, "C"), "C ayrı");
+  assert.ok(ayniDeger("vergiKodu", "B", "B"));
+  assert.ok(ayniDeger("vergiKodu", null, null));
+});
+
+test("vergi kodu: Türkiye mağazası %20 seçmişken dosyadaki 20 boş koda yazılır, '-' kendi 20'sini temizler; plan mağazanın oranından bağımsız", () => {
+  const katalog = [
+    urun({ id: 1, sku: "NEV-1", ad: "Nevresim", vergiKodu: null }),
+    urun({ id: 2, sku: "TAB-2", ad: "Tabak", vergiKodu: "20" }),
+    urun({ id: 3, sku: "HAV-3", ad: "Havlu", vergiKodu: null }),
+    urun({ id: 4, sku: "KIT-4", ad: "Kitap", vergiKodu: "0" }),
+  ];
+  const satirlar: HamHucre[][] = [
+    ["NEV-1", "20"],
+    ["TAB-2", "-"],
+    ["HAV-3", null],
+    ["KIT-4", "0"],
+  ];
+  const kur = (vergiVarsayilani: string | null) => plan(["Stok kodu (SKU)", "Vergi kodu"], satirlar, katalog, { sube: { ...TR, vergiVarsayilani } });
+  const p = kur("20");
+  assert.deepEqual(
+    p.islemler.map((i) => [i.satir, i.tur === "ekle" ? null : i.id, i.tur === "ekle" ? null : i.once.vergiKodu, i.sonra.vergiKodu]),
+    [
+      [2, 1, null, "20"],
+      [3, 2, "20", null],
+    ],
+    "dosyadaki 20 yazılır (mağaza sonra %10'a geçse de ürün %20 kalır); '-' ürünü mağazanın oranına bırakır",
+  );
+  assert.deepEqual(p.sorunlar, []);
+  assert.equal(p.sayilar.degismeyen, 2, "boş hücre ve aynı oran değişmez");
+  assert.equal(p.sayilar.temizlenen, 1);
+  for (const v of [null, "10", "1", "18"]) assert.equal(planOzu(kur(v)), planOzu(p), `mağazanın oranı ${v}: aynı plan`);
+});
+
+test("vergi kodu: Türkiye'de ekrandaki gibi yazılan %20 ve 20% oran olarak okunur; biçimi tutmayan hücre oranları söyler, Kenya'nın kod örneğini değil", () => {
+  const tr = { currency: "TRY", country: "TR" };
+  for (const [h, kod] of [
+    ["%20", "20"],
+    ["20%", "20"],
+    [" % 10 ", "10"],
+    ["%1", "1"],
+    ["%0", "0"],
+    ["20", "20"],
+  ] as const)
+    assert.deepEqual(hucreOku("vergiKodu", h, tr), { deger: kod }, h);
+  assert.deepEqual(hucreOku("vergiKodu", { n: 10 }, tr), { deger: "10" }, "sayı hücresi");
+  assert.deepEqual(hucreOku("vergiKodu", "-", tr), { temizle: true }, "'-' yine temizler");
+  const oranlar = { hata: { kod: "sema", metin: "KDV oranı %20, %10, %1 ya da %0 olmalı" } };
+  for (const h of ["%", "%%20", "KDV20", "%20,5"]) assert.deepEqual(hucreOku("vergiKodu", h, tr), oranlar, h);
+  assert.equal(iceSorunMetni(iceSorun("sema", { satir: 2, sutun: "vergiKodu", metin: oranlar.hata.metin }), "en"), "The VAT rate must be 20%, 10%, 1% or 0%");
+  // Kenya bugünkü gibi: % işareti atılmaz, biçim hatası kod örneğiyle
+  const ke = { currency: "KES", country: "KE" };
+  assert.deepEqual(hucreOku("vergiKodu", "%16", ke), { hata: { kod: "sema", metin: "Vergi kodu en çok 4 harf ya da rakam olur (ör. B)" } });
+  assert.deepEqual(hucreOku("vergiKodu", "b", ke), { deger: "B" });
+  // Satırdan plana: yeni ürüne ve var olan ürüne %20 yazılır; tabloda olmayan %18 kuralda oranlarla reddedilir
+  const katalog = [urun({ id: 1, sku: "NEV-1", vergiKodu: null })];
+  const p = plan(
+    ["Stok kodu (SKU)", "Ürün adı", "Fiyat (TRY)", "Vergi kodu"],
+    [
+      ["NEV-1", null, null, "%20"],
+      ["YENI-2", "Havlu", "199,90", "10%"],
+      ["YENI-3", "Perde", "450", "%18"],
+    ],
+    katalog,
+    { sube: { ...TR, vergiVarsayilani: "20" } },
+  );
+  assert.deepEqual(
+    p.islemler.map((i) => [i.satir, i.tur, i.sonra.vergiKodu]),
+    [
+      [2, "guncelle", "20"],
+      [3, "ekle", "10"],
+    ],
+  );
+  assert.deepEqual(
+    p.sorunlar.map((s) => [s.satir, s.kod, s.metin]),
+    [[4, "kural", "KDV oranı %20, %10, %1 ya da %0 olmalı"]],
+  );
 });
 
 test("uyarılar: barkod sağlaması, sıfır fiyat, fiyat sıçraması ve barkod değişimi satırı durdurmaz", () => {
@@ -1710,7 +1799,7 @@ async function kitaptanPlan(
   const g = girdiKur(t, tanima);
   assert.ok("girdi" in g, "girdi kurulur");
   const sutunlar = girdiSutunlari(g.girdi.sutunlar);
-  const satirlar = g.girdi.satirlar.map((r) => satirOku(r, sutunlar, { currency: sube.currency }));
+  const satirlar = g.girdi.satirlar.map((r) => satirOku(r, sutunlar, { currency: sube.currency, country: sube.country }));
   return {
     plan: planKur({ satirlar, katalog, geriArsivlenen: new Set(), sube, maliyet }),
     notlar: g.girdi.notlar.map((n) => n.kod),
@@ -1790,8 +1879,40 @@ test("kitap: TR şubesinde (kesirli TRY, Türkçe başlıklar) gidiş-dönüş 0
   const { plan: p } = await kitaptanPlan(b, katalog, { sube: TR });
   assert.equal(p.islemler.length, 0, `gidiş-dönüş 0 işlem: ${JSON.stringify(p.islemler[0] ?? null)}`);
   assert.equal(p.sorunlar.filter((x) => x.seviye === "hata").length, 0, "hata yok");
-  assert.equal(vergiAciklamasi("TR", "tr"), null, "TR'de kodlu vergi yok");
+  // Türkiye'de vergi kodu KDV oranıdır (sahibin kararı, 14 Aralık 2026): boş hücre mağazanın oranı; seçilmemişse yok
+  assert.deepEqual(vergiAciklamasi("TR", "tr"), {
+    aciklama: "20 (%20 genel oran), 10 (%10 indirimli oran), 1 (%1 indirimli oran), 0 (%0 istisna)",
+    varsayilan: null,
+    kdvOrani: { oneri: "20" },
+  });
+  assert.deepEqual(vergiAciklamasi("TR", "en", "10"), {
+    aciklama: "20 (20% standard rate), 10 (10% reduced rate), 1 (1% reduced rate), 0 (0% exempt)",
+    varsayilan: "10",
+    kdvOrani: { oneri: "20" },
+  });
+  assert.equal(vergiAciklamasi("TR", "tr", "18").varsayilan, null, "tabloda olmayan kayıt yok sayılır");
+  // Açıklama sayfasının vergi satırı içe aktarmanın kuralını söyler (§10.3): boş hücre var olan ürünü değiştirmez, yeni
+  // üründe mağazanın oranıdır; ürünü mağazanın oranına "-" bırakır. "Boş hücre ... demektir" denmez (ürünün kendi oranı kalır)
+  const vergiSatiri = async (dil: "tr" | "en", kayitli: string | null) => {
+    const wb = new ExcelJS.Workbook();
+    const kb = await kitapBaytlari(katalogKitabi([urun({ id: 1 })], { dil, currency: "TRY", kesir: 2, maliyet: false, vergiAciklama: vergiAciklamasi("TR", dil, kayitli) }));
+    await wb.xlsx.load(Buffer.from(kb) as unknown as ArrayBuffer);
+    const metinler: string[] = [];
+    wb.getWorksheet(dil === "en" ? "Instructions" : "Açıklama")!.eachRow((row) => row.eachCell((c) => void metinler.push(String(c.value))));
+    return metinler.filter((x) => x.startsWith(dil === "en" ? "Tax code is" : "Vergi kodu, "));
+  };
+  assert.deepEqual(await vergiSatiri("tr", "20"), [
+    "Vergi kodu, KDV oranıdır (% işaretsiz): 20 (%20 genel oran), 10 (%10 indirimli oran), 1 (%1 indirimli oran), 0 (%0 istisna). Boş hücre değiştirmez; yeni üründe boş hücre mağazanın oranıdır (bugün %20). Ürünü mağazanın oranına bırakmak için - yazın.",
+  ]);
+  assert.deepEqual(await vergiSatiri("tr", null), [
+    "Vergi kodu, KDV oranıdır (% işaretsiz): 20 (%20 genel oran), 10 (%10 indirimli oran), 1 (%1 indirimli oran), 0 (%0 istisna). Boş hücre değiştirmez; yeni üründe boş hücre mağazanın oranıdır; mağaza oran seçmediyse kendi oranı olmayan ürün kasaya gönderilmez. Ürünü mağazanın oranına bırakmak için - yazın.",
+  ]);
+  assert.deepEqual(await vergiSatiri("en", "10"), [
+    "Tax code is the VAT rate (without the % sign): 20 (20% standard rate), 10 (10% reduced rate), 1 (1% reduced rate), 0 (0% exempt). An empty cell keeps the value; for a new product an empty cell means the store's rate (today 10%). Type - to put a product back on the store's rate.",
+  ]);
+  // Kenya bugünkü gibi; mağaza başka kod seçtiyse boş hücre o kod
   assert.deepEqual(vergiAciklamasi("KE", "en"), { aciklama: "B 16%, C 0%, A exempt", varsayilan: "B" });
+  assert.deepEqual(vergiAciklamasi("KE", "en", "C"), { aciklama: "B 16%, C 0%, A exempt", varsayilan: "C" });
 });
 
 test("kitap: hiçbir hücre formül değil; '=1+1' ve '=HYPERLINK' adı düz metin kalır", async () => {

@@ -9,8 +9,11 @@
 //   dönen `true`; kendini onarma uyarısı hiç düşmez (hiçbir yol işareti unutmadı);
 // - Kenya mağazası (Mombasa): 3.500 ürün iki sayfada eksiksiz (2.000 + 1.500), `nextAfter` rakam, `after=r<n>` de aynı
 //   sayfayı verir; alış maliyeti hiçbir yanıtta yok;
-// - Türkiye mağazası (TRY, kip panel): katalogda KDV'nin kaynağı yok, oran tahmin edilmez: hiçbir ürün kasaya gitmez,
-//   günlüğe `kdv_yok` düşer; `r` biçimli `after` mağazada geçer.
+// - Türkiye mağazası (TRY, kip panel): oran seçilmemişken tahmin edilmez: kendi oranı olmayan ürün kasaya gitmez, günlüğe
+//   `kdv_yok` düşer; `r` biçimli `after` mağazada geçer. Mağaza %20 seçince (sahibin kararı, 14 Aralık 2026) yalnız onun
+//   işareti oynar, kodsuz ürün `kdv: 20` ile, kendi oranı olan kendi oranıyla iner, `taxCode` hiç gitmez; aynı seçim
+//   yazılmaz; Tuzla ve Marina'nın yanıtı ve ETag'i bayt bayt aynı, onların sorusu ayarı okumaz. Yazımın yetkisi: yönetici ve
+//   mağazanın müdürü; başka şubenin müdürü, personel ve kafe şubesi reddedilir.
 // Tuzla ve Marina'nın menü ve bağlantı yanıtının bayt bayt aynılığı tests/perakende-katalog-sabit-db.test.ts'te.
 //
 // PERAKENDE_KASA_MENU_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
@@ -20,14 +23,14 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import type { NextRequest } from "next/server";
 import postgres from "postgres";
 
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
-import { DEFAULT_BRANCHES } from "../src/lib/branches";
+import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { SIGNATURE_HEADER, signedHeaders, TIMESTAMP_HEADER } from "../src/lib/karaoke/signature";
 import type { PosMenuContent, PosMenuItem } from "../src/lib/menu/pos-menu";
 import { perakendeKategoriAnahtari } from "../src/lib/perakende/kasa-menu";
@@ -44,6 +47,8 @@ const ANAHTAR: Record<string, string> = {
   magaza: "magaza-kasasi-uydurma-anahtar-0123456789-abcdefg",
   mombasa: "mombasa-kasasi-uydurma-anahtar-0123456789-abcde",
 };
+/** Marina'nın kasası: yalnız mağazanın KDV testinde bağlanır (öbür testler Marina'yı kasasız bilir); uydurma */
+const MARINA_ANAHTARI = "marina-kasasi-uydurma-anahtar-0123456789-abcdef";
 /** 3.500 ürünün alış maliyeti (yanıtta aranır) */
 const MALIYET = 987_651;
 
@@ -71,7 +76,7 @@ describe("menü ucunda mağaza kalemi: veritabanında", { skip: !SERVER_URL && "
   const sor = async (sube: string, sorgu: Record<string, string> = {}, o: { etag?: string; gunlukle?: boolean } = {}) => {
     const u = new URL(MENU);
     for (const [kk, v] of Object.entries({ sube, ...sorgu })) u.searchParams.set(kk, v);
-    const headers: Record<string, string> = signedHeaders(ANAHTAR[sube], "GET", u, "", Date.now());
+    const headers: Record<string, string> = signedHeaders(sube === "marina" ? MARINA_ANAHTARI : ANAHTAR[sube], "GET", u, "", Date.now());
     if (o.etag) headers["if-none-match"] = o.etag;
     menu.posMenuLimiter.reset();
     const sakli = { info: console.info, warn: console.warn, asil: globalDb.__lafDb };
@@ -371,7 +376,7 @@ describe("menü ucunda mağaza kalemi: veritabanında", { skip: !SERVER_URL && "
     assert.deepEqual((await sor("mombasa", { after: "r0" })).body, { error: "invalid", field: "after" });
   });
 
-  test("Türkiye mağazası: KDV'nin kaynağı yok, oran tahmin edilmez; hiçbir ürün kasaya gitmez, günlüğe kdv_yok düşer", async () => {
+  test("Türkiye mağazası oran seçmemişken: oran tahmin edilmez; kendi oranı olmayan ürün gitmez (kdv_yok), Kenya harfi gitmez (vergi_kodu)", async () => {
     const urunler = await db
       .insert(s.perakendeUrunler)
       .values([
@@ -383,9 +388,132 @@ describe("menü ucunda mağaza kalemi: veritabanında", { skip: !SERVER_URL && "
     const r = await sor("magaza");
     assert.equal(r.status, 200);
     assert.deepEqual([r.body!.kaynak, r.body!.complete, r.body!.items, r.body!.categories], ["panel", true, [], []]);
-    for (const u of urunler) assert.ok(uyarilar.some((w) => w.includes(`${u.id}:kdv_yok`)), `${u.id} günlüğe kdv_yok ile düşer`);
+    assert.ok(uyarilar.some((w) => w.includes(`${urunler[0].id}:kdv_yok`)), "oransız ürün günlüğe kdv_yok ile düşer");
+    assert.ok(uyarilar.some((w) => w.includes(`${urunler[1].id}:vergi_kodu`)), "Kenya harfi Türkiye'de vergi_kodu ile düşer");
     assert.doesNotMatch(r.text, new RegExp(`alis|maliyet|cost|${MALIYET}`, "i"), "alış maliyeti yanıtta yok");
     // r biçimli after mağaza şubesinde geçer (400 değil)
     assert.equal((await sor("magaza", { after: `r${urunler[0].id}` })).status, 200);
+  });
+
+  test("Türkiye mağazası %20 seçince: yalnız onun işareti oynar; kodsuz ürün kdv 20, ürünün oranı önce, taxCode yok; Tuzla ve Marina'nın yanıtı ve ETag'i aynı", async () => {
+    const [nevresim, havlu] = await db.select({ id: s.perakendeUrunler.id }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.branchId, "magaza")).orderBy(s.perakendeUrunler.id);
+    const [tabak] = await db.insert(s.perakendeUrunler).values({ branchId: "magaza", ad: "Ekmek Tabağı", kategoriYolu: "Mutfak", fiyat: 120_00, vergiKodu: "10" }).returning({ id: s.perakendeUrunler.id });
+    // Marina'nın kasası da sorsun (anahtar yalnız burada; menü kipi bugünkü gibi)
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    await db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, "marina", { secret: MARINA_ANAHTARI }, "test"));
+    (await import("../src/server/asilpos/branch")).forgetPosKeys();
+    // Kafe şubelerinin bugünkü yanıtı ve sayacı
+    const kafeOnce = { tuzla: await sor("tuzla"), marina: await sor("marina") };
+    const sayaclar = async () => ({ tuzla: await sayac("tuzla"), marina: await sayac("marina"), nairobi: await sayac("nairobi"), mombasa: await sayac("mombasa"), magaza: await sayac("magaza") });
+    // Tabak doğrudan tabloya yazıldı (işaretsiz): mağazanın ilk sorusu işareti kendisi onarır; sayaçlar ondan sonra alınır
+    const ilk = await sor("magaza");
+    const once = await sayaclar();
+    uyarilar.length = 0;
+
+    // Seçim: ayar, işlem geçmişi ve işaret tek işlemde; yalnız mağazanın işareti
+    assert.deepEqual(await sessiz(() => k.magazaKdvYaz(kisi, "magaza", "20", db)), { degisti: true, varsayilan: "20" });
+    assert.deepEqual(await sayaclar(), { ...once, magaza: once.magaza + 1 }, "yalnız mağazanın sayacı bir arttı");
+    const [ayar] = await db.select().from(s.branchSettings).where(and(eq(s.branchSettings.branchId, "magaza"), eq(s.branchSettings.grp, "magaza.kdv")));
+    assert.deepEqual([ayar.value, ayar.sameAs, ayar.updatedBy], [{ varsayilan: "20" }, null, "Ali"]);
+    const [gecmis] = await db.select().from(s.activityLog).where(eq(s.activityLog.action, "Şube ayarı")).orderBy(desc(s.activityLog.id)).limit(1);
+    assert.equal(gecmis.detail, "Mağaza · Mağazanın KDV'si: seçilmedi → %20 genel oran");
+
+    let r = await sor("magaza", {}, { etag: ilk.etag! });
+    assert.equal(r.status, 200, "işaret oynadı: eski ETag'le 304 değil");
+    assert.notEqual(r.etag, ilk.etag);
+    assert.deepEqual(
+      r.body!.items.map((i) => [i.id, i.kdv]),
+      [
+        [`r${nevresim.id}`, 20],
+        [`r${tabak.id}`, 10],
+      ],
+    );
+    for (const i of r.body!.items) assert.ok(!("taxCode" in i), `${i.id}: Türkiye kaleminde taxCode yok`);
+    assert.ok(!r.body!.items.some((i) => i.id === `r${havlu.id}`), "Kenya harfi yine gitmez");
+    assert.doesNotMatch(r.text, /"taxCode"/);
+
+    // Aynı seçim: hiçbir şey yazılmaz, işaret oynamaz
+    assert.deepEqual(await sessiz(() => k.magazaKdvYaz(kisi, "magaza", "20", db)), { degisti: false, varsayilan: "20" });
+    assert.equal(await sayac("magaza"), once.magaza + 1);
+    // Ürün kendi oranını seçince (düzenleme yolu) kodsuz ürün mağazanınkini, kendi oranı olan kendisininkini taşır
+    await sessiz(() => k.urunGuncelle(kisi, "magaza", nevresim.id, { vergiKodu: "1" }, db));
+    r = await sor("magaza");
+    assert.deepEqual(r.body!.items.find((i) => i.id === `r${nevresim.id}`)?.kdv, 1);
+    await sessiz(() => k.urunGuncelle(kisi, "magaza", nevresim.id, { vergiKodu: null }, db));
+    assert.deepEqual((await sor("magaza")).body!.items.find((i) => i.id === `r${nevresim.id}`)?.kdv, 20);
+    // Tabloda olmayan oran reddedilir (Kenya harfi, eski %18); ayar ve işaret yerinde
+    const n = await sayac("magaza");
+    for (const kod of ["B", "18", "%20", 20 as unknown as string]) await assert.rejects(sessiz(() => k.magazaKdvYaz(kisi, "magaza", kod, db)), (e: Error) => e.message === k.KDV_GECERSIZ, String(kod));
+    assert.equal(await sayac("magaza"), n);
+
+    // Kafe şubelerinin yanıtı bayt bayt ve ETag'i aynı; mağazanın sorusu ayarı okur, kafeninki okumaz (sorgu günlüğü)
+    gunluk.length = 0;
+    const kafeSonra = { tuzla: await sor("tuzla", {}, { gunlukle: true }), marina: await sor("marina", {}, { gunlukle: true }) };
+    for (const kk of ["tuzla", "marina"] as const) {
+      assert.equal(kafeOnce[kk].status, 200, `${kk}: kasa yanıt aldı`);
+      assert.ok(kafeOnce[kk].etag, `${kk}: ETag var`);
+      // Yanıtın anı (`now`) dışındaki her bayt aynı (donuk saatle bayt bayt aynılık tests/perakende-katalog-sabit-db.test.ts'te)
+      const ansiz = (t: string) => t.replace(/"now":"[^"]*"/, '"now":""');
+      assert.deepEqual([kafeSonra[kk].status, kafeSonra[kk].etag, ansiz(kafeSonra[kk].text)], [kafeOnce[kk].status, kafeOnce[kk].etag, ansiz(kafeOnce[kk].text)], `${kk}: yanıt ve ETag aynı`);
+    }
+    assert.ok(gunluk.length > 0, "sorgu günlüğü boş");
+    assert.deepEqual(gunluk.filter((q) => /magaza\.kdv|perakende_/.test(q)), [], "kafe dalı mağazanın KDV'sini okumaz");
+    gunluk.length = 0;
+    await sor("magaza", {}, { gunlukle: true });
+    assert.ok(gunluk.some((q) => /'magaza\.kdv'/.test(q)), "mağazanın sorusu KDV ayarını okur");
+
+    // Seçim kaldırılınca kodsuz ürün yine gitmez; işaret oynar
+    assert.deepEqual(await sessiz(() => k.magazaKdvYaz(kisi, "magaza", null, db)), { degisti: true, varsayilan: null });
+    assert.equal(await sayac("magaza"), n + 1);
+    r = await sor("magaza");
+    assert.deepEqual(
+      r.body!.items.map((i) => [i.id, i.kdv]),
+      [[`r${tabak.id}`, 10]],
+    );
+    // Hiçbir yol işareti unutmadı: kendini onarma uyarısı yok
+    assert.deepEqual(
+      uyarilar.filter((w) => /işaret oynamadan/.test(w)),
+      [],
+    );
+    assert.deepEqual([await sayac("tuzla"), await sayac("marina")], [once.tuzla, once.marina], "kafe sayaçları hiç oynamadı");
+  });
+
+  test("Mağazanın KDV'si yetkisi: yönetici ve mağazanın kendi müdürü yazar; başka şubenin müdürü, personel ve kafe şubesi reddedilir", async () => {
+    const kullanici = async (ad: string, role: "manager" | "staff", branchId: string) => {
+      const [u] = await db.insert(s.users).values({ name: ad, email: `${ad.toLowerCase()}@ornek.com`, role, branchId, passwordHash: "x" }).returning({ id: s.users.id });
+      return { id: u.id, name: ad, role, branchId };
+    };
+    const mudur = await kullanici("Ayse", "manager", "magaza");
+    const baskaMudur = await kullanici("Wanjiru", "manager", "nairobi");
+    const personel = await kullanici("Can", "staff", "magaza");
+    const kafeMuduru = await kullanici("Deniz", "manager", "tuzla");
+    const n = await sayac("magaza");
+    assert.deepEqual(await sessiz(() => k.magazaKdvYaz(mudur, "magaza", "10", db)), { degisti: true, varsayilan: "10" }, "mağazanın müdürü");
+    assert.deepEqual(await sessiz(() => k.magazaKdvYaz(kisi, "magaza", "20", db)), { degisti: true, varsayilan: "20" }, "yönetici");
+    assert.equal(await sayac("magaza"), n + 2);
+    const ret = async (x: typeof kisi, sube: string, cumle: string | RegExp, ad: string) =>
+      assert.rejects(
+        sessiz(() => k.magazaKdvYaz(x, sube, "0", db)),
+        (e: Error) => (typeof cumle === "string" ? e.message === cumle : cumle.test(e.message)),
+        ad,
+      );
+    await ret(baskaMudur, "magaza", /^Bu katalog Mağaza şubesinin; hesabınız Nairobi şubesinde$/, "başka şubenin müdürü");
+    await ret(personel, "magaza", k.KATALOG_YETKI_YOK, "personel");
+    await ret(kisi, "tuzla", k.KATALOG_PERAKENDE_DEGIL, "kafe şubesi (yönetici)");
+    await ret(kafeMuduru, "tuzla", k.KATALOG_PERAKENDE_DEGIL, "kafe şubesinin müdürü");
+    await ret(kisi, ALL_BRANCHES, k.KATALOG_TUMU, "Tümü");
+    // Okuma da aynı kapıdan: personel ürün ekranının kapısıyla okuyamaz, kafe şubesinde ayar okunmaz
+    await assert.rejects(k.magazaKdvOku(personel, "magaza", db), (e: Error) => e.message === k.KATALOG_YETKI_YOK);
+    await assert.rejects(k.magazaKdvOku(kisi, "tuzla", db), (e: Error) => e.message === k.KATALOG_PERAKENDE_DEGIL);
+    assert.deepEqual(await k.magazaKdvOku(mudur, "magaza", db), { country: "TR", kayitli: "20", gitmeyen: 0 });
+    assert.equal(await sayac("magaza"), n + 2, "reddedilen yazım işareti oynatmaz");
+    // Kafe şubelerinde ayar satırı hiç yok
+    assert.deepEqual(await db.select({ b: s.branchSettings.branchId }).from(s.branchSettings).where(eq(s.branchSettings.grp, "magaza.kdv")), [{ b: "magaza" }]);
+    // Seçilmemişken oransız ürün sayısı (arşivdekiler sayılmaz)
+    await sessiz(() => k.magazaKdvYaz(kisi, "magaza", null, db));
+    const durum = await k.magazaKdvOku(kisi, "magaza", db);
+    const oransiz = await db.select({ id: s.perakendeUrunler.id }).from(s.perakendeUrunler).where(and(eq(s.perakendeUrunler.branchId, "magaza"), isNull(s.perakendeUrunler.vergiKodu), isNull(s.perakendeUrunler.arsivlendiAt)));
+    assert.deepEqual(durum, { country: "TR", kayitli: null, gitmeyen: oransiz.length });
+    assert.ok(oransiz.length > 0);
   });
 });

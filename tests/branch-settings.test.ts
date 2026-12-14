@@ -130,6 +130,9 @@ test("gruplar: alıcılar 'aynı' sunulur ve Tuzla'nın, çalışan listesi şub
       ["stok.defter", false, "tuzla", null],
       // İşletme adı ve fiş (TUT-1 PR-4): kasaya giden kimlik; adres şubenin, "aynı" yok; boşken kasa kendi ayarını kullanır
       ["sube.kimlik", false, "tuzla", null],
+      // Mağazanın KDV'si (sahibin kararı, 14 Aralık 2026): yalnız mağaza şubesinin, "aynı" yok; seçilmemişken Türkiye'de
+      // kendi oranı olmayan ürün kasaya gitmez, Kenya'da B
+      ["magaza.kdv", false, "tuzla", null],
     ],
   );
   assert.equal(branchSettingGroup("kasa.rapor"), CASH_REPORT_GROUP);

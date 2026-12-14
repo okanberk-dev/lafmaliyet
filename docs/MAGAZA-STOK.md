@@ -814,7 +814,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | A Mal kabul aç, okut, tamamla | ✓ | ✓ | ✓ | ✗ |  |
 | A Stok çıkışı aç, okut | ✓ | ✓ | ✓ | ✗ |  |
 | A Stok çıkışını tamamla | ✓ | ✓ | ✗ | ✗ |  |
-| A Ürün ekle, düzenle, arşivle; kategori ve vergi kodu | ✓ | ✓ kendi mağazasının | ✗ | ✗ | S13: plan varsayımı "bugün Asil'in yöneticisi"; kod müdüre açık |
+| A Ürün ekle, düzenle, arşivle; kategori, vergi kodu ve mağazanın KDV'si | ✓ | ✓ kendi mağazasının | ✗ | ✗ | S13: plan varsayımı "bugün Asil'in yöneticisi"; kod müdüre açık |
 | A Satış ve liste fiyatı, indirim, toplu fiyat | ✓ | ✓ kendi mağazasının (kafede fiyat yalnız yöneticinin) | ✗ | ✗ | S13: müdür fiyat yazsın mı, yalnız önersin mi |
 | A Ürünleri dosyadan içe aktar, aktarmayı geri al | ✓ | ✓ alış maliyeti sütunu yazılmaz | ✗ | ✗ |  |
 | A Alış maliyetini görmek ve yazmak | ✓ | ✗ | ✗ | ✗ |  |

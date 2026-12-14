@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { ZodError } from "zod";
 
+import { STORE_VAT_GROUP } from "@/lib/branch-settings/groups";
 import { ALL_BRANCHES } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
 import { paraBicimi } from "@/lib/format";
@@ -24,6 +25,7 @@ import {
   urunOlusturmaSemasi,
   VARSAYILAN_SATIS_BIRIMI,
   type UrunDuzenlemeGirdisi,
+  type UrunKuralGirdisi,
   type UrunNiteligi,
   type UrunOlusturmaGirdisi,
 } from "@/lib/perakende/katalog";
@@ -47,9 +49,11 @@ import {
   type TopluIslem,
   type UrunGecmisDegisimi,
 } from "@/lib/perakende/urun-ekrani";
+import { kdvAdi, kdvGorunumu, kdvKoduGecerli, type KdvGorunumu } from "@/lib/perakende/vergi";
 import { can, isAdmin, type Capability } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
+import { logSetting, putBranchSetting } from "@/server/branch-settings";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { touchBranchMenu } from "@/server/menu/sale-items";
 import { UserError } from "@/server/user-error";
@@ -441,6 +445,15 @@ function girdiOku<T>(sonuc: { success: true; data: T } | { success: false; error
   return sonuc.data;
 }
 
+/**
+ * Ürün kuralının ilk hatası (urunKuraliHatasi). Kurallar mağazanın varsayılan KDV'sine bağlı değil, yalnız vergi kodunun
+ * cümlesi onu söyler ("boşsa şubenin varsayılanı C"): varsayılan yalnız hata varken okunur
+ */
+async function kuralHatasi(db: Exec, u: UrunKuralGirdisi, sube: KatalogSubesi): Promise<string | null> {
+  if (!urunKuraliHatasi(u, sube)) return null;
+  return urunKuraliHatasi(u, { ...sube, vergiVarsayilani: await kdvVarsayilaniOku(db, sube.id) });
+}
+
 /** Yeni ürün: ad ve fiyat zorunlu; tek işlemde satır ve işlem geçmişi */
 export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: UrunOlusturmaGirdisi, db: DB = getDb()): Promise<YazimSonucu> {
   const sube = await kapi(db, kisi, subeId, true);
@@ -467,12 +480,12 @@ export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: Ur
     olusturanId: kisi.id,
     guncelleyenId: kisi.id,
   };
-  const kural = urunKuraliHatasi(yeni, sube);
+  const kural = await kuralHatasi(db, yeni, sube);
   if (kural) throw new UserError(kural);
   try {
     const satir = await db.transaction(async (tx) => {
       const guncel = await subeKilitle(tx, sube.id);
-      const kuralGuncel = urunKuraliHatasi(yeni, guncel);
+      const kuralGuncel = await kuralHatasi(tx, yeni, guncel);
       if (kuralGuncel) throw new UserError(kuralGuncel);
       const cakisma = await tekillikHatasi(tx, sube.id, yeni, null);
       if (cakisma) throw new UserError(cakisma);
@@ -544,7 +557,7 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
       }
       if (!Object.keys(degisen).length) return { satir: eski, yazildi: false };
       const sonra = { ...eski, ...degisen };
-      const kural = urunKuraliHatasi(sonra, guncel);
+      const kural = await kuralHatasi(tx, sonra, guncel);
       if (kural) throw new UserError(kural);
       tekil = { barkod: "barkod" in degisen ? sonra.barkod : null, sku: "sku" in degisen ? sonra.sku : null };
       const cakisma = await tekillikHatasi(tx, sube.id, tekil, eski.id);
@@ -618,6 +631,102 @@ export async function urunArsivle(kisi: KatalogKisisi, subeId: string, id: numbe
 export async function katalogSatiriVar(branchId: string, db: Exec = getDb()): Promise<boolean> {
   const [r] = await db.select({ id: s.perakendeUrunler.id }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.branchId, branchId)).limit(1);
   return !!r;
+}
+
+// ---------------------------------------------------------------- Mağazanın KDV'si (sahibin kararı, 14 Aralık 2026)
+
+/** Ülkenin tablosunda olmayan oran seçilirse (eski sekme, elle gönderilen değer) */
+export const KDV_GECERSIZ = "Bu oran mağazanın ülkesinin KDV oranlarından biri değil: listeden seçin";
+
+/**
+ * Mağazanın kayıtlı varsayılan KDV kodu (şube ayarı `magaza.kdv`; biçimi denetlenmiş ham değer: ülkenin tablosunda olup
+ * olmadığına okuyan bakar, src/lib/perakende/vergi.ts subeKdvVarsayilani). Kapısız: yalnız bu dizin, kapıdan sonra çağırır
+ */
+// dışa açık: yalnız src/server/perakende/* kullanır
+export async function kdvVarsayilaniOku(db: Exec, subeId: string): Promise<string | null> {
+  const bs = s.branchSettings;
+  const [r] = await db
+    .select({ value: bs.value })
+    .from(bs)
+    .where(and(eq(bs.branchId, subeId), eq(bs.grp, STORE_VAT_GROUP.id), isNull(bs.sameAs)));
+  const v = r?.value;
+  return STORE_VAT_GROUP.read(v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {}, {}).varsayilan;
+}
+
+/** Mağazanın KDV durumu (Ürünler ve ürün ekranları): ülke, kayıtlı seçim ve oranı olmadığı için kasaya gitmeyen ürünler */
+export interface MagazaKdvDurumu {
+  country: string;
+  /** Kayıtlı seçim (ülkenin tablosunda olmayabilir: ekran kdvGorunumu ile `gecersiz` der) */
+  kayitli: string | null;
+  /**
+   * Kendi oranı olmayan ve mağazanın oranı da olmadığı için kasaya gönderilmeyen ürün sayısı (arşivdekiler sayılmaz):
+   * yalnız Türkiye'de oran seçilmemişken; başka durumda 0
+   */
+  gitmeyen: number;
+}
+
+/**
+ * Mağazanın KDV durumunu okur. Kapı ürün ekranlarınınki (`katalog.yonet`; Ürün bul `stok.say` ile de okur: oran maliyet ya
+ * da kâr değildir). Kafe şubesinde kapı durur, ayar okunmaz
+ */
+export async function magazaKdvOku(kisi: KatalogKisisi, subeId: string, db: DB = getDb(), yetenekler: readonly Capability[] = ["katalog.yonet"]): Promise<MagazaKdvDurumu> {
+  const sube = await kapi(db, kisi, subeId, false, yetenekler);
+  const kayitli = await kdvVarsayilaniOku(db, sube.id);
+  if (kdvGorunumu(sube.country, "tr", kayitli).varsayilan !== null) return { country: sube.country, kayitli, gitmeyen: 0 };
+  const t = s.perakendeUrunler;
+  const [r] = await db
+    .select({ n: count() })
+    .from(t)
+    .where(and(eq(t.branchId, sube.id), isNull(t.vergiKodu), isNull(t.arsivlendiAt)));
+  return { country: sube.country, kayitli, gitmeyen: Number(r?.n ?? 0) };
+}
+
+/** Mağazanın KDV seçiminin sonucu */
+export interface MagazaKdvKaydi {
+  /** Değer değişti mi (aynı seçim yazılmaz, menü işareti oynamaz) */
+  degisti: boolean;
+  /** Yazılan seçim (null: seçim kaldırıldı) */
+  varsayilan: string | null;
+}
+
+/**
+ * Mağazanın varsayılan KDV'sini yazar (Ürünler ekranı ve Şube ayarları; yönetici ve o mağazanın müdürü: kapı `katalog.yonet`,
+ * müdür yalnız kendi şubesi, kafe ve kapalı şube reddedilir). Kod ülkenin tablosundan (Türkiye "20", "10", "1", "0"; Kenya
+ * "B", "C", "A"); null ya da boş seçimi kaldırır. Tek işlem: şubenin satırı kilitlenir (`for no key update`: profil
+ * düzenlemesinin `for update`'iyle ve kataloğun yazımlarının `for share`'iyle sıralanır; içe aktarma, toplu işlem ve ürün
+ * formu varsayılanı o kilidin altında okur), iş türü, açıklık ve ülke yeniden denetlenir, ayar yazılır (grubun kilidiyle),
+ * işlem geçmişine "Şube ayarı" satırı ve şubenin menü işareti (`touchBranchMenu`: kasa ürünleri yeni oranla yeniden çeker).
+ * Seçim aynıysa hiçbir şey yazılmaz. Kafe şubelerinin işareti hiç oynamaz
+ */
+export async function magazaKdvYaz(kisi: KatalogKisisi, subeId: string, kod: unknown, db: DB = getDb()): Promise<MagazaKdvKaydi> {
+  const sube = await kapi(db, kisi, subeId, true);
+  if (kod != null && typeof kod !== "string") throw new UserError(KDV_GECERSIZ);
+  const yeni = typeof kod === "string" && kod.trim() ? kod.trim() : null;
+  return db.transaction(async (tx) => {
+    const [b] = await tx
+      .select({ id: s.branches.id, name: s.branches.name, active: s.branches.active, country: s.branches.country, businessType: s.branches.businessType })
+      .from(s.branches)
+      .where(eq(s.branches.id, sube.id))
+      .for("no key update");
+    if (!b) throw new UserError("Şube bulunamadı");
+    if (isTuruOf(b.businessType) !== "perakende") throw new UserError(KATALOG_PERAKENDE_DEGIL);
+    if (!b.active) throw new UserError(KATALOG_SUBE_KAPALI);
+    if (yeni !== null && !kdvKoduGecerli(yeni, b.country)) throw new UserError(KDV_GECERSIZ);
+    const once = await kdvVarsayilaniOku(tx, b.id);
+    if (once === yeni) return { degisti: false, varsayilan: yeni };
+    await putBranchSetting(tx, STORE_VAT_GROUP, b.id, { varsayilan: yeni }, kisi.name);
+    const g = kdvGorunumu(b.country, "tr", null);
+    const ad = (k: string | null) => (k ? kdvAdi(g, k) : "seçilmedi");
+    await logSetting(tx, { id: kisi.id, name: kisi.name }, "Şube ayarı", `${b.name} · ${STORE_VAT_GROUP.label}: ${ad(once)} → ${ad(yeni)}`, b.id);
+    // Kasaya giden kalemlerin KDV'si değişti: şubenin menü işareti aynı işlemde
+    await touchBranchMenu(tx, [b.id]);
+    return { degisti: true, varsayilan: yeni };
+  });
+}
+
+/** Ekranın KDV görünümü (şubenin dilinde): ülkenin tablosu ve mağazanın seçimi */
+export function magazaKdvGorunumu(d: MagazaKdvDurumu, dil: string | null | undefined): KdvGorunumu & { gitmeyen: number } {
+  return { ...kdvGorunumu(d.country, dil, d.kayitli), gitmeyen: d.gitmeyen };
 }
 
 // ---------------------------------------------------------------- Ürün ekranları (KP-23)
@@ -778,11 +887,11 @@ export interface TopluUygulama {
 
 const bosAtlanan = (): Record<AtlamaNedeni, number> => Object.fromEntries(ATLAMA_NEDENLERI.map((n) => [n, 0])) as Record<AtlamaNedeni, number>;
 
-function topluIslemOku(islem: unknown, sube: KatalogSubesi): TopluIslem {
+/** Toplu işlemin şeması ve şubeye bağlı ön denetimi; vergi kodunun cümlesi mağazanın varsayılanını söyler (kuralHatasi gibi) */
+async function topluIslemOku(db: Exec, islem: unknown, sube: KatalogSubesi): Promise<TopluIslem> {
   const p = topluIslemSemasi.safeParse(islem);
   if (!p.success) throw new UserError(p.error.issues[0]?.message ?? "Toplu işlem geçersiz");
-  const hata = topluIslemHatasi(p.data, sube);
-  if (hata) throw new UserError(hata);
+  if (topluIslemHatasi(p.data, sube)) throw new UserError(topluIslemHatasi(p.data, { ...sube, vergiVarsayilani: await kdvVarsayilaniOku(db, sube.id) })!);
   return p.data;
 }
 
@@ -811,7 +920,7 @@ const topluGirdisi = (r: Satir) => ({ fiyat: r.fiyat, listeFiyati: r.listeFiyati
  */
 export async function topluOnizle(kisi: KatalogKisisi, subeId: string, secim: TopluSecim, islem: unknown, db: DB = getDb()): Promise<TopluOnizleme> {
   const sube = await kapi(db, kisi, subeId, true);
-  const d = topluIslemOku(islem, sube);
+  const d = await topluIslemOku(db, islem, sube);
   const rows = await secimSatirlari(db, sube.id, secim);
   const atlanan = bosAtlanan();
   const satirlar: OnizlemeSatiri[] = [];
@@ -845,7 +954,7 @@ export const PARTI = 1000;
  */
 export async function topluUygula(kisi: KatalogKisisi, subeId: string, islem: unknown, hedef: unknown, db: DB = getDb()): Promise<TopluUygulama> {
   const sube = await kapi(db, kisi, subeId, true);
-  const d = topluIslemOku(islem, sube);
+  const d = await topluIslemOku(db, islem, sube);
   const beklenen = new Map<number, number>();
   if (Array.isArray(hedef)) {
     for (const x of hedef) {
