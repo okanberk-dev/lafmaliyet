@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { failedBellRows } from "../src/lib/bell-failed";
-import { MAGAZA_BILDIRIM_METINLERI, magazaPushMetni, magazaZilSatirlari, subeliYol, type MagazaBekleyenleri } from "../src/lib/perakende/magaza-bildirim";
+import { MAGAZA_BILDIRIM_METINLERI, magazaPushMetni, magazaZilSatirlari, onayGrubuBasligi, subeliYol, type MagazaBekleyenleri } from "../src/lib/perakende/magaza-bildirim";
 import { MAGAZA_GUNU_METINLERI } from "../src/lib/perakende/magaza-gunu";
 
 const read = (f: string) => readFileSync(f, "utf8");
@@ -98,6 +98,28 @@ test("metinlerde para, beklenen, fark ve adet yok; iki dil aynı anahtarlarla", 
     ...(["tr", "en"] as const).flatMap((dil) => (["sayim", "cikis"] as const).flatMap((tur) => Object.values(magazaPushMetni({ tur, belgeId: 1, subeId: "s", subeAdi: "S", dil })))),
   ];
   for (const m of metinler) assert.doesNotMatch(m, /₺|TL\b|KES|tutar|amount|beklenen|expected|fiyat|price|maliyet|cost|\badet\b|units?\b/i, m);
+});
+
+test("zilin Onaylar başlığı: yöneticide hep Onaylar; müdürde mağaza satırı varken Onaylar, yokken (kafe) İsteklerim", () => {
+  const magaza = magazaZilSatirlari([nairobi({ sayim: { sayi: 1, id: 12, surum: 40 } })]);
+  const istek = { id: "istek-sonuc-7", group: "onay" as const };
+  const recete = { id: "recete-sonuc-3", group: "onay" as const };
+  const kasa = { id: "kasa-eksik-2026-12-14", group: "kasa" as const };
+  assert.equal(onayGrubuBasligi("admin", []), "Onaylar");
+  assert.equal(onayGrubuBasligi("admin", [istek]), "Onaylar");
+  // Kafe şubesinin müdürü ve personel: bugünkü gibi
+  for (const rol of ["manager", "staff", "accountant"]) {
+    assert.equal(onayGrubuBasligi(rol, []), "İsteklerim", rol);
+    assert.equal(onayGrubuBasligi(rol, [istek, recete, kasa]), "İsteklerim", rol);
+  }
+  // Mağaza müdürü: onay bekleyen belge onun işi
+  assert.equal(onayGrubuBasligi("manager", [...magaza, istek]), "Onaylar");
+  // Mağaza okunamadıysa satır yok: başlık İsteklerim, yüklenemedi satırı da "İstekleriniz yüklenemedi" (ikisi uyumlu)
+  const [dusen] = failedBellRows(["magaza"], "manager", "2026-12-14");
+  assert.equal(onayGrubuBasligi("manager", [dusen, istek]), "İsteklerim");
+  assert.equal(dusen.title, "İstekleriniz yüklenemedi");
+  // Zil bileşeni başlığı bu işlevle koyar
+  assert.match(read("src/components/panel/notifications.tsx"), /\{ id: "onay", label: onayGrubuBasligi\(role, list\), items: visible\.filter\(\(n\) => n\.group === "onay"\) \}/);
 });
 
 test("zilin 'yüklenemedi' satırı: Onaylar grubunda, mağaza sayımlarına götürür", () => {

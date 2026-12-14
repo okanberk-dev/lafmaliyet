@@ -61,6 +61,20 @@ export function magazaBildirimMetinleri(dil: string | null | undefined): MagazaB
   return MAGAZA_BILDIRIM_METINLERI[dil === "en" ? "en" : "tr"];
 }
 
+/** Zilin mağaza satırlarının kimlik öneki (`magazaZilSatirlari`) */
+export const MAGAZA_ZIL_ONEKI = "magaza-";
+
+/**
+ * Zilin `onay` grubunun başlığı (src/components/panel/notifications.tsx). Yöneticide hep "Onaylar". Öteki rollerde
+ * "İsteklerim" (önerilerinin ve isteklerinin sonucu; docs/ONAYLAR.md); ama grupta mağazanın onay bekleyen belgesi varsa
+ * (mağaza müdürü) "Onaylar": satır onun yapacağı iş. Mağaza satırı yalnız yöneticiye ve mağazanın müdürüne gider, kafe
+ * şubesinin müdüründe ve personelde başlık bugünkü gibi "İsteklerim" kalır
+ */
+export function onayGrubuBasligi(role: string, satirlar: readonly { id: string; group?: string | null }[]): "Onaylar" | "İsteklerim" {
+  if (role === "admin") return "Onaylar";
+  return satirlar.some((n) => n.group === "onay" && n.id.startsWith(MAGAZA_ZIL_ONEKI)) ? "Onaylar" : "İsteklerim";
+}
+
 /** Bağlantıya mağazanın seçimi: seçici `?sube=`'yi çereze benimsetir (yönetici "Tümü"deyken de belge açılır) */
 export function subeliYol(yol: string, subeId: string): string {
   return `${yol}?${BRANCH_PARAM}=${encodeURIComponent(subeId)}`;
@@ -79,7 +93,7 @@ export function magazaZilSatirlari(magazalar: readonly MagazaBekleyenleri[]): Ma
     const b = magazaBildirimMetinleri(m.dil);
     if (m.sayim.sayi > 0)
       out.push({
-        id: `magaza-sayim-${m.subeId}-${m.sayim.sayi}-${m.sayim.surum}`,
+        id: `${MAGAZA_ZIL_ONEKI}sayim-${m.subeId}-${m.sayim.sayi}-${m.sayim.surum}`,
         kind: "warning",
         title: `${g.onay} · ${m.subeAdi}`,
         body: b.sayimGovde,
@@ -90,7 +104,7 @@ export function magazaZilSatirlari(magazalar: readonly MagazaBekleyenleri[]): Ma
       });
     if (m.cikis.sayi > 0)
       out.push({
-        id: `magaza-cikis-${m.subeId}-${m.cikis.sayi}-${m.cikis.surum}`,
+        id: `${MAGAZA_ZIL_ONEKI}cikis-${m.subeId}-${m.cikis.sayi}-${m.cikis.surum}`,
         kind: "warning",
         title: `${g.cikis(m.cikis.sayi)} · ${m.subeAdi}`,
         body: b.cikisGovde(m.cikis.sayi),

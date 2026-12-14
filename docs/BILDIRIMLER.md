@@ -588,7 +588,9 @@ yöneticide): personel onaya yeni bir istek gönderince yöneticinin telefonuna 
 Mağazada (perakende şube, stok açık) yetkilinin işi olan iki belge zilde ve telefonda söylenir. Bugüne kadar yalnız Bugün'ün
 mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
 
-- **Zil** (Onaylar başlığı, mağaza başına; `src/server/bell/magaza.ts`): "Sayım onayınızı bekliyor · Nairobi" (kasa farkı
+- **Zil** (Onaylar başlığı, mağaza başına; `src/server/bell/magaza.ts`. Müdürde bu grubun adı normalde **İsteklerim**dir;
+  mağaza satırı varken **Onaylar** olur, çünkü satır onun yapacağı iş. Kafe şubesinin müdüründe ve personelde başlık
+  değişmez): "Sayım onayınızı bekliyor · Nairobi" (kasa farkı
   hesapladı, sayım incelemede) ve "2 stok çıkışı tamamlanmayı bekliyor · Nairobi" (taslak çıkışlar). Tek belge varsa satır
   belgeyi, birden çoksa listeyi açar; bağlantı mağazayı da seçer. Metin şubenin dilinde (İngilizce mağazada İngilizce), Bugün'ün
   mağaza kartıyla aynı cümleler. Yalnız sayı: tutar, beklenen, fark ve adet yok. Satırın kimliği sayıdan ve en yeni belgenin
@@ -596,7 +598,8 @@ mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
 - **Kim görür:** yönetici seçili kapsamın mağazalarını ("Tümü"de hepsi, tek mağaza seçiliyken yalnız onu, kafe şubesi seçiliyken
   hiçbirini); müdür yalnız kendi mağazasını; personel hiçbirini (sayımı onaylayamaz, çıkışı tamamlayamaz). Şubesiz personel ve
   göremediği mağaza hiç çıkmaz. Kapsamda mağaza yoksa (Tuzla, Marina) mağaza tablolarına sorgu gitmez, zil bugünkü gibi.
-  Okunamazsa Onaylar'da "Onaylar yüklenemedi" satırı (gövdede "onay bekleyen mağaza belgeleri").
+  Okunamazsa aynı grupta tek satır: yöneticide "Onaylar yüklenemedi", müdürde (satır gelmediği için başlık İsteklerim kalır)
+  "İstekleriniz yüklenemedi"; gövdede "onay bekleyen mağaza belgeleri".
 - **Telefon** (Onay bildirimleri konusu, `approvals`; `src/server/notify/magaza-belge-push.ts`): yöneticilere ve o mağazanın
   müdürüne, mağazanın adı ve dilinde; dokununca belge açılır. Sayımda kasa farkı yazıp sayım onaya düşünce (Bitir'de değil:
   o an fark henüz kasada hesaplanıyor); aynı sonucun yeniden gönderimi bildirmez. "Saymaya devam"dan sonra yeniden bitirilen
