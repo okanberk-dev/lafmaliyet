@@ -1,4 +1,4 @@
-# Kalanlar (13 Aralık 2026; §1 10 Aralık sabahı)
+# Kalanlar (14 Aralık 2026; §1 10 Aralık sabahı)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §4'teki sıradan devam et.
 Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır (§2). Tarihçe burada tutulmaz:
@@ -51,6 +51,22 @@ yazıldı. Sahip aynı saatlerde kasa deposunda başka oturumda çalıştığı 
 Birleştirmeden önce ana dal (#463, #455, #466) zincirin beş dalına baştan sona sırayla alındı, hepsinin CI'ı yeniden yeşil
 geçti. Her PR'ın ayrıntısı kendi kaydında (§1).
 
+**Açık PR: mağaza paketi (14 Ara; birleşmedi, ajan birleştirmez):** dal `magaza-paketi` (taban ana dal 0.80.0, #470), tek PR,
+sürüm **0.81.0**, göç yok. Altı dal ayrı ağaçlarda yazıldı, her biri bağımsız incelendi ve bulguları düzeltildi; sonra bu sırayla
+merge commit ile tek dala alındı. Çakışma yalnız son dalda (MAGAZA-STOK.md §8, `tests/perakende-katalog.test.ts`'in sızıntı
+kapısı); iki taraf birlikte tutuldu. Asistanın bilgi tabanı yeniden üretildi. Tuzla ve Marina: kasanın menü yanıtı, zil,
+kasa, vardiya ve stok sayfalarının şube sorusu bugünkü gibi; bilerek değişenler: Aylık harcamalar'da yazılamamış şirket kartı
+harcaması varsa uyarı çıkar, şirket tipi "şahıs" seçilirse Ödemeler'in vergi kartları değişir (firma geneli).
+
+| Dal | Ne (bu PR'da yapıldı) | Bilerek kalan |
+| --- | --- | --- |
+| `vergi-sablon-sirket-tipi` | Ödemeler › Yeni hatırlatıcı'nın yıllık vergi kartları şirket tipine göre: şahısta kurumlar vergisi yok, gelir vergisinin iki taksidi var; limited, anonim ve seçilmemişte bugünkü liste | — |
+| `kategorisiz-kart-harcamasi` | Aylık harcamalar'da yazılamamış şirket kartı harcaması uyarısı (neden, tutar, "Kasada aç"); yalnız okur, hiçbir toplam bu listeyi okumaz | Uyarının görünümü tarayıcıda bakılmadı |
+| `magaza-secici-kapsami` | KP-56'nın şube seçicisi: kasa, vardiya ve stok sayfalarının şube sorusu `gorunurSubeler`'den (şubesiz personele mağaza çıkmaz); stok sayfalarında yalnız ekranın açık olduğu şubeler (mağaza kimseye çıkmaz), tek kafede soru yok | `scripts/magaza-yetkileri-e2e.ts`'e eklenen tarayıcı adımı hiç koşmadı (CI'da e2e işi yok; elle: predeploy, `next build`, port 3925) |
+| `magaza-belge-bildirimi` | KP-53: onay bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı zilde ("Onaylar") ve telefonda (Onay bildirimleri); alıcı yönetici ve o mağazanın müdürü; kafe zili aynı | — |
+| `magaza-menu-ucu` | KP-22'nin panel payı: perakende şubede kasanın menü ucu kataloğu `r<id>` kalemleriyle verir, katalog yazımları menü işaretini aynı işlemde oynatır; kafe yanıtı ve sabit testleri aynı. Türkiye'deki mağazanın ürünleri gönderilmez (`kdv_yok`, aşağıdaki soru) | KP-22'nin kasa payı (lafpos: mağaza alanlarının kasanın ürün tablosuna yazılması, `docs/03-ENTEGRASYON.md` §4e/§4i) |
+| `magaza-stok-ekrani` | KP-24a: Stok özeti ekranı (`/panel/magaza/stok`; yönetici değerle, müdür değersiz, personel açamaz) | KP-24b (sayım onayında farkın para değeri); ekranın telefon ve tablet görünümü (320 ve 768 px) tarayıcıda hiç bakılmadı |
+
 **Sahibe sorular (hepsi varsayımla ilerledi; yanıtlar yalnız ayar, kural ve metin değiştirir):**
 - KP-21 toplu içe aktarma: 7 soru (§1'deki kayıt).
 - KP-48c dosyadan açılış sayımı: (1) sayım zamanı sütunu zorunlu mu (varsayım: evet); (2) katalogda olmayan barkod yazılmasın
@@ -63,10 +79,17 @@ geçti. Her PR'ın ayrıntısı kendi kaydında (§1).
 - KP-56 mağaza yetkileri: (1) müdür ürün ve fiyat yönetsin mi (varsayım: yönetir); (2) kör sayımda kapsam dışı ürünün adedi
   personele açık mı (varsayım: açık); (3) pasif mağazanın personeli oturumsuz mu (varsayım: evet); (4) şubesiz yeni hesap
   kuralının okuması; (5) farkın ve stoğun para değeri (varsayım: yalnız yönetici, KP-24).
+- **Türkiye'deki mağazanın KDV'si (KP-22, mağaza paketi):** Türkiye mağaza kataloğunda ürün başına KDV yok (vergi kodu yalnız
+  Kenya gibi kodlu vergili ülkede anlamlı). Önceki taslak her ürünü %20 tahminiyle kasaya gönderiyordu (kasanın Türkiye
+  varsayılanı %10); inceleme üzerine tahmin kaldırıldı: Türkiye'deki mağazanın ürünleri kasaya hiç gönderilmez, nedeni günlükte
+  `kdv_yok` (Kenya değişmedi: B %16, C %0, A muaf). **Soru:** Türkiye mağaza kataloğu hangi KDV'yi kullansın: ürün başına KDV
+  sütunu (göç ister) mı, şube düzeyinde tek bir mağaza KDV ayarı mı; oran kaç (kasanın kabul ettikleri %0, 1, 10, 20)?
+  Yanıta dek Türkiye'de açılacak bir mağazanın kasa menüsü boş kalır (docs/PERAKENDE-KATALOG.md §7).
 
-**Açık kalanlar:** Vergi: Ödemeler'in vergi şablonları şirket tipine göre süzülmüyor; Ocak'ta 2027 kural dosyası (§6 Takvim).
-KP-56: kasa, vardiya ve sayım sayfalarındaki şube seçici şubesiz personele Türk lirası mağazayı hâlâ listeliyor (yazım
-reddedilir, seçim "Tümü"ye düşer). Mağaza: "onay bekliyor" bildirimi yok (KP-53).
+**Açık kalanlar:** Vergi: Ocak'ta 2027 kural dosyası (§6 Takvim). Ödemeler'in vergi şablonları, KP-56'nın şube seçicisi ve
+mağazanın "onay bekliyor" bildirimi (KP-53) mağaza paketinde (yukarıda; PR birleşince kapanır). Mağaza paketinden bilerek
+kalanlar: KP-24b, KP-22'nin kasa payı (lafpos), şube seçicisinin hiç koşmamış tarayıcı adımı, Stok özeti'nin telefon ve tablet
+görünümü (tablonun son sütunu).
 
 **iz denetimi:** bu ortam PR gövdelerinin sonuna kendi araç satırını eklemeye devam ediyor; bu oturumun bütün PR'larında
 "iz denetimi" yalnız bu satır yüzünden kırmızıydı, commit'lerin hepsi RiosenBeq ve temiz. Ajan PR'a yorum yazmadı (yorum da
@@ -77,8 +100,10 @@ taşıyor (CI'ın Postgres'inde sorun yok); `tests/stok-kasa-sabit-db.test.ts` k
 klonda `tests/belgeler.test.ts`'in KALAN-ISLER iki testi düşebilir (CI'da geçer). Turbopack derlemesi sembolik bağlı
 `node_modules` ile çalışmaz; `cp -al` kopyasıyla derlenir.
 
-**Sıradaki:** §4 ve mağaza kaydındaki "Sıradaki": KP-22 (menü ucunda perakende kalemi), KP-20b, KP-53 (mağaza belgelerinin
-bildirimi), KP-24 (stok özeti ve para değeri), KP-47b; KP-56'nın şube seçicisi; Ocak'ta Vergi'nin 2027 kural dosyası.
+**Sıradaki:** mağaza paketinin (0.81.0) ana oturumca okunması, CI'ı ve birleşmesi; birleşmeden önce şube seçicisinin
+tarayıcı adımı elle koşulup sonucu PR'a yazılır. Sonra §4 ve mağaza kaydındaki "Sıradaki": KP-20b, KP-24b (sayım onayında
+farkın para değeri), KP-47b; kasada KP-22'nin kasa payı; Türkiye mağazasının KDV'si sahibin yanıtıyla; Ocak'ta Vergi'nin 2027
+kural dosyası.
 
 ## 1. Durum (10 Aralık 2026, sabah)
 
@@ -264,7 +289,8 @@ KDV-2'ye ve aynı ayın indirimine girer (oran: kalemin KDV oranı, yoksa bölü
 her satırı kendi şablonuyla açılır (KDV-2 ve gelir vergisi taksitleri yalnız bağlantıyla açılan şablonlar, Ödemeler'in şablon
 seçiminde kart yok); doğrulanmamış oran, tip seçilmeden önceki metinde de "doğrulanmadı" çekincesiyle yazılır.
 **Açık:** yurt dışı internet reklamının stopajı maaş kartının muhtasarına girmiyor (eski modül sayıyordu; kural ve oran
-haritada doğrulanmadı, sahibe sorulacak); Ödemeler'in vergi şablonları şirket tipine göre süzülmüyor; KDV-2 takvim
+haritada doğrulanmadı, sahibe sorulacak); Ödemeler'in vergi şablonları şirket tipine göre süzülmüyor (mağaza paketinde
+yapıldı, 0.81.0; §0a); KDV-2 takvim
 satırları pencerenin her ayında çıkar (yalnız bu ayki yurt dışı gider geçen ayın tutarsız satırını da gösterir).
 **Sahibe sorular (varsayımla ilerlendi; yanıtlar yalnız ayar, sabit ve metin değiştirir; docs/VERGI.md):** (1) şirket
 hangi tipte; şahıs ise tek sahip mi, ortaklık mı; limited ya da anonimse ilk kez mi kuruldu (varsayım: panel tipi uydurmaz,
@@ -679,8 +705,9 @@ böyle kişiden gelen mağaza ya da yurt dışı şube kimliğini reddeder (`for
 asistan bilgisindeki kesik cümleler, SUBE.md'nin para tablosundaki Bugün satırı ve İngilizce kartın ekran okuyucu etiketi
 düzeldi. **Açık:** kasa, vardiya ve sayım sayfalarındaki şube seçici (`BranchChooser`) kilitsiz personele Türk lirası mağazayı
 hâlâ listeler; tıklanınca yazım reddedilir, seçim "Tümü"ye düşer (sızıntı yok, çıkmaz var; seçiciler `gorunurSubeler`'le
-beslenebilir). Açık notlar: şubesiz personel "Tümü"de kafenin verisini bugünkü gibi görür (kafe kuralı, KP-56'nın dışında);
-"onay bekliyor" bildirimi yok (KP-53, kart yalnız ekranda söyler). Sahibe sorular (varsayımla ilerlendi; MAGAZA-STOK.md §14):
+beslenebilir; mağaza paketinde yapıldı, 0.81.0; §0a). Açık notlar: şubesiz personel "Tümü"de kafenin verisini bugünkü
+gibi görür (kafe kuralı, KP-56'nın dışında); "onay bekliyor" bildirimi yok (KP-53, kart yalnız ekranda söyler; mağaza
+paketinde yapıldı). Sahibe sorular (varsayımla ilerlendi; MAGAZA-STOK.md §14):
 (1) S13: müdür kendi mağazasının ürününü, satış ve liste fiyatını yönetsin mi, yalnız önersin mi (varsayım: yönetir; maliyetsiz
 içe aktarır); (2) S16: kör sayımda kapsam dışındaki ürünün son bilinen adedi personele açık mı (varsayım: açık; kasiyerin satış
 ekranı kasanın işi); (3) pasif mağazanın personeli oturumsuz kalsın mı (varsayım: evet, müdürün emsali); (4) "böyle şubeye bağlı
@@ -954,7 +981,7 @@ cirosu (Uzaktan › Raporlar).
   yeni söz arkasına eklenir (yalnız metin).
 - **Şirket kartı kalanları #425 ile kapandı** ✓. Kalan: kasa kart harcaması yokken alanı hiç göndermiyor; kasada günün tek
   kart harcaması silinirse panel o kaydı kaldırmaz (kasada alan bir kez gönderildiyse sonra `[]` gönderilmeli; kasa işi,
-  küçük). Kategorisiz harcama Aylık harcamalar'da ayrıca uyarılmıyor (gün görünümü, e-posta, işlem geçmişinde var).
+  küçük). Kategorisiz harcamanın Aylık harcamalar'daki uyarısı mağaza paketinde yapıldı (0.81.0; §0a).
 - **Ürün görseli (#424, kasa #302):** kalan: fotoğraf yükleme için Cloudflare R2 kovası ve anahtarı sahipte (gelince panele
   `URUN_GORSEL_S3_*` değişkenleri ve yükleme ekranı); sitede R2'ye (`pub-….r2.dev`) taşınmış fotoğraflar laffogato.net
   kökünde olmadığı için kasaya gitmez (bugün de gitmiyordu); kasa 0.37.0'ı kurmadan önce panelin gönderdiği görsel,
