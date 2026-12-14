@@ -29,45 +29,56 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 `df -h`). `gh` ve `vercel` bu Mac'te açık (kapsam `okans-projects-fcf7250e`); yerel Postgres `postgres://localhost/postgres`
 (canlı kopya `lm_yedek_prova`). Kasada ayrıca `AGENTS.md`, `docs/KALANLAR.md`; sitede CLAUDE.md › Çalışma Kuralları.
 
-## 0a. 13 Aralık 2026 (bulut oturumu)
+## 0a. 13–14 Aralık 2026 (bulut oturumu)
 
 Bu oturum bulut kabında çalıştı: `~/Downloads`, `DURUM.md` ve `panel-birlestir.sh` burada yok; günlük yerine bu bölüm
 yazıldı. Sahip aynı saatlerde kasa deposunda başka oturumda çalıştığı için bu oturum kasaya yazmadı, yalnız panel.
 
-**Açık PR'lar** (hepsi taslak, RiosenBeq; 13 Ara 09:00'da hepsinin CI'ı yeşil; ana dal 0.70.1, son göç 0128):
+**Birleşenler (14 Ara, 03:02'den sonra; sahibin 13 Ara izniyle, sırayla):** ana dal 0.70.1'den **0.79.0**'a, son göç
+0128'den **0135**'e çıktı. Her birleşmeden sonra canlı yayın ve `/api/health` denetlendi.
 
-| PR | Dal → taban | Göç | Sürüm | Not |
+| Sıra | PR | Ne | Sürüm | Göç |
 | --- | --- | --- | --- | --- |
-| #463 | `ci-sure-siniri` → main | — | — | CI'ın ana işinin süre sınırı 25 → 40 dk. **Önce bu birleşir**: mağaza dallarında koşu 25 dakikaya dayanıp iptal oluyordu (değişiklik zincirin dallarına da alındı). |
-| #445 | `tumu-eposta-asistan-mcp` → main | — | 0.70.2 | 13 Ara ana dal alındı (iki dal 0.70.1'deydi). |
-| #451 | `ad-esleme-sube` → #445 | — | 0.70.3 | #445 0.70.2'ye çıktığı için artırıldı. |
-| #452 | `barkod-okuyucu` → main | — | 0.70.0 | Ana dalın altında: birleşmeden önce ana dal alınır, sürüm artırılır. |
-| #454 | `hesap-vergi-kodu` → main | — | 0.70.1 | |
-| #455 | `stok-belgesi` → main | — | — | Yalnız belge. |
-| #453 → #456 → #457 → #458 → #459 → #461 → #462 → #465 | `perakende-katalog` → `stok-belgesi-model` → `stok-kasa-uclari` → `magaza-sayim` → `sayim-onay` → `mal-kabul` → `perakende-urunler` → `perakende-ice-aktarma` | 0129, 0130, 0131, —, 0132, —, 0133, 0134 | 0.70.1 … 0.75.0 | Mağaza zinciri, sırayla birleşir. #465 KP-21 (toplu içe aktarma) bu oturumda yazıldı; kaydı kendi dalının KALANLAR'ında. |
-| #460 | `gun-iadeleri` → #454 | **0129** | **0.74.0** | Göçü #453'ün 0129'uyla, sürümü #462'yle çakışır (aşağıda). |
+| 1 | #463 | CI'ın ana işinin süre sınırı 25 → 40 dk | — | — |
+| 2 | #455 | Mağaza stok belgelerinin kasa ile sözleşmesi (yalnız belge) | — | — |
+| 3 | #466 | Konsol çerezi 12 saatte tarayıcıdan da silinir (öbür oturumun PR'ı; zincir onun commit'ini içeriyordu) | 0.70.2 | — |
+| 4 | #451 (#445'i de kapattı) | Kenya şubesi için hazırlık: sabah ve haftalık özet, asistan, dışa aktarım ve muhasebe paketi farklı para birimlerini toplamaz; kasa satışlarının şube ad eşlemesi (bugün görünen değişiklik yok) | 0.70.3, 0.70.4 | — |
+| 5 | #467 (#452, #453, #456–#459, #461, #462, #465'i de kapattı) | Barkod okuyucu, perakende kataloğu, stok belgesi, mağaza sayımı ve onayı, mal kabul, ürünler, toplu içe aktarma (KP-21), dosyadan açılış sayımı (KP-48c) | 0.71.0 … 0.76.0 | 0129–0134 |
+| 6 | #460 (#454'ü de kapattı) | Hesap sözleşmesi kasanın vergi kodlu KDV dökümüyle eşit; mağaza kasasının önceki gün fişinden iadeleri | 0.77.0 | 0135 |
+| 7 | #468 | Sade Vergi bölümü ve şirket tipi | 0.78.0 | — |
+| 8 | #469 | Mağaza yetkileri (KP-56) | 0.79.0 | — |
 
-**Çakışmalar** (birleştirme anında çözülür; §2 kuralı: sonra birleşen düzeltir):
-- **Göç 0129** hem #453'te (`perakende_katalogu`) hem #460'ta (`onceki_gun_iadeleri`). Hangisi önce ana dala girerse öbür dal
-  ana dalı alır, kendi göçünü silip `drizzle-kit generate` ile sonraki numarada yeniden üretir (elle yazılmaz), göç testini
-  ve DB testlerini yeniden koşar. Mağaza zinciri önce girerse #460'ın göçü 0135 olur (zincirin sonu #465'in 0134'ü).
-- **Sürüm:** #460 ile #462 ikisi 0.74.0; #452 0.70.0. Sonra birleşen sürümü yeniden artırır, `SURUM-NOTLARI.md` satırını yeni
-  başlığa taşır.
-- **iz denetimi:** bu ortam PR gövdelerine araç satırı eklemeye devam ediyor (§1'deki not); birleştirmeden önce tarayıcıda
-  açıklamanın son satırı silinir ve iş yeniden koşar.
+Birleştirmeden önce ana dal (#463, #455, #466) zincirin beş dalına baştan sona sırayla alındı, hepsinin CI'ı yeniden yeşil
+geçti. Her PR'ın ayrıntısı kendi kaydında (§1).
 
-**Bu oturumda:** #445 ana dalla güncellendi, #451'e yayıldı; #460'ın CI düşüşü düzeltildi (iadelerin altın testi metin
-sıralamasına bağlıydı; test veritabanı artık sunucunun dil ayarından bağımsız `C.UTF-8` ile açılıyor); #458 ve #462'nin CI'ı
-25 dakika sınırında iptal oluyordu, #463 açıldı ve zincire yayıldı; KP-21 yazıldı (#465: göç 0134, sürüm 0.75.0; bağımsız
-incelemenin 6 bulgusu düzeltildi).
+**Sahibe sorular (hepsi varsayımla ilerledi; yanıtlar yalnız ayar, kural ve metin değiştirir):**
+- KP-21 toplu içe aktarma: 7 soru (§1'deki kayıt).
+- KP-48c dosyadan açılış sayımı: (1) sayım zamanı sütunu zorunlu mu (varsayım: evet); (2) katalogda olmayan barkod yazılmasın
+  mı (varsayım: yazılmaz, nedeniyle listelenir); (3) sıfır adetli satır yazılmasın mı (varsayım: yazılmaz); (4) yalnız açılış
+  sayımı mı (varsayım: evet).
+- Sade Vergi: şirket tipi ve ortaklık; tahminin dayandığı ciro; karaoke box ve ortak adına alınan faturalar; Ödemeler'e tutar
+  yazılsın mı; kâr vergisinin gösterimi; yurt dışı internet reklamının stopajı; Ocak'ta devreden KDV (ayrıntı §1, docs/VERGI.md).
+  **Kaynak bekliyor:** şahsın geçici vergi oranı %15 (muhtemel, ekranda notla); SGK prim ödeme günü (doğrulanamadı, ekranda
+  yazılmaz); yurt dışı hizmetin KDV oranı (kalemin kendi oranı kullanılıyor).
+- KP-56 mağaza yetkileri: (1) müdür ürün ve fiyat yönetsin mi (varsayım: yönetir); (2) kör sayımda kapsam dışı ürünün adedi
+  personele açık mı (varsayım: açık); (3) pasif mağazanın personeli oturumsuz mu (varsayım: evet); (4) şubesiz yeni hesap
+  kuralının okuması; (5) farkın ve stoğun para değeri (varsayım: yalnız yönetici, KP-24).
+
+**Açık kalanlar:** Vergi: Ödemeler'in vergi şablonları şirket tipine göre süzülmüyor; Ocak'ta 2027 kural dosyası (§6 Takvim).
+KP-56: kasa, vardiya ve sayım sayfalarındaki şube seçici şubesiz personele Türk lirası mağazayı hâlâ listeliyor (yazım
+reddedilir, seçim "Tümü"ye düşer). Mağaza: "onay bekliyor" bildirimi yok (KP-53).
+
+**iz denetimi:** bu ortam PR gövdelerinin sonuna kendi araç satırını eklemeye devam ediyor; bu oturumun bütün PR'larında
+"iz denetimi" yalnız bu satır yüzünden kırmızıydı, commit'lerin hepsi RiosenBeq ve temiz. Ajan PR'a yorum yazmadı (yorum da
+aynı satırı taşırdı).
 
 **Bulut kabı notları:** kabın Postgres'i ICU sıralamalı açılıyor; `tests/helpers/para-altin-db.ts:101` aynı sıralama tuzağını
-taşıyor (CI'ın Postgres'inde sorun yok); `tests/stok-kasa-sabit-db.test.ts` kapta aynı nedenle düşer (taban dalda da, CI'da
-geçer). Sığ klonda `tests/belgeler.test.ts`'in KALAN-ISLER iki testi düşer (CI'da geçer).
+taşıyor (CI'ın Postgres'inde sorun yok); `tests/stok-kasa-sabit-db.test.ts` kapta aynı nedenle düşebilir (CI'da geçer). Sığ
+klonda `tests/belgeler.test.ts`'in KALAN-ISLER iki testi düşebilir (CI'da geçer). Turbopack derlemesi sembolik bağlı
+`node_modules` ile çalışmaz; `cp -al` kopyasıyla derlenir.
 
-**Sıradaki:** sahibin birleştirmesi: #463 → #445 → #451 → #452, #454, #455 → mağaza zinciri (#453 … #465) → #460; göçlü
-PR'lar 22:00–03:00 birleşmez. #465'in sahibe 7 sorusu PR açıklamasında (varsayımla ilerlendi). Sonra §4 ve `perakende-urunler`
-dalındaki "Sıradaki" (KP-22, KP-20b, KP-56, KP-53, KP-48c, KP-47b).
+**Sıradaki:** §4 ve mağaza kaydındaki "Sıradaki": KP-22 (menü ucunda perakende kalemi), KP-20b, KP-53 (mağaza belgelerinin
+bildirimi), KP-24 (stok özeti ve para değeri), KP-47b; KP-56'nın şube seçicisi; Ocak'ta Vergi'nin 2027 kural dosyası.
 
 ## 1. Durum (10 Aralık 2026, sabah)
 
@@ -231,7 +242,7 @@ söylenir; kesik belge listesi kuralı gevşedi (liste sayıdan kısaysa Σ ≤ 
 açık:** `iadeler.docs` için bayt bütçesi (yaklaşık 1.200 belgeden sonra gövde 256 KB'ı aşar ve gün 413 alır; belgeler sondan
 kısalsın, `count` kalsın; panel kısa listeyi kabul eder).
 
-**Sade Vergi ve şirket tipi (14 Ara):** dal `vergi-sade` (taban `gun-iadeleri`, #460; okanberk-dev/lafmaliyet#468, taslak;
+**Sade Vergi ve şirket tipi (14 Ara):** dal `vergi-sade` (taban `gun-iadeleri`, #460; okanberk-dev/lafmaliyet#468, 14 Ara'da birleşti;
 göç yok; sürüm 0.78.0). Sahibin 13 Ara isteği ("şirket tipi ekleme yap ve o da geri gelsin … doğru bilgilerle ve basit
 bir şekilde"): 27 Kasım'da kaldırılan Vergi bölümü **tek ekran** olarak döndü, eski modül dönmedi. **Vergi**
 (`/panel/vergi`): sekmesiz, yalnız yönetici, Kâr & ödemeler'in son satırı; palette "Vergi", "KDV tahmini" (`#kdv`),
@@ -556,7 +567,7 @@ sayıma okutulmadan önce Ürün bul'da görülebilir (plan §9 s.16 yalnız kap
 kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar ve maliyeti görenler, farkın para değeri), KP-53 (mağaza belgelerinin
 bildirimi), KP-47b (kamerayla okutma).
 
-**KP-21 toplu içe aktarma (13 Ara):** dal `perakende-ice-aktarma`, okanberk-dev/lafmaliyet#465 (taslak;
+**KP-21 toplu içe aktarma (13 Ara):** dal `perakende-ice-aktarma`, okanberk-dev/lafmaliyet#465 (14 Ara'da #467 ile ana dala girdi;
 taban `perakende-urunler`, #462; göç 0134 yalnız ekleme: `perakende_ice_aktarmalar` ve `perakende_ice_aktarma_urunleri`;
 sürüm 0.75.0). Mağazada Ürünler başlığında **Import** (`/panel/magaza/urunler/ice-aktar`, `katalog.yonet`; menüye ve palete
 girmez): bugünkü katalog .xlsx olarak indirilir (Panel ID sütunu, kod sütunları metin biçiminde, Instructions sayfası;
@@ -600,7 +611,7 @@ emsaliyle evet; istenirse yalnız özet ve fiyat satırı). Sıradaki: KP-22 (me
 arşivin kasaya gidişi), KP-20b (gün alımında perakende satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar,
 maliyeti görenler, içe aktaranlar), KP-53 (mağaza belgelerinin bildirimi), KP-47b (kamerayla okutma).
 
-**KP-48c dosyadan açılış sayımı (13 Ara):** dal `dosyadan-acilis-sayimi`, okanberk-dev/lafmaliyet#467 (taban `perakende-ice-aktarma`,
+**KP-48c dosyadan açılış sayımı (13 Ara):** dal `dosyadan-acilis-sayimi`, okanberk-dev/lafmaliyet#467 (14 Ara'da birleşti; taban `perakende-ice-aktarma`,
 #465; göç yok; sürüm 0.76.0). Kâğıtta ya da el okuyucusuyla yapılmış açılış sayımı .xlsx ya da .csv dosyasıyla sayıma eklenir:
 yalnız açılış sayımında, yalnız `stok.onay` (yönetici, müdür) ve yalnız sayım sürerken; sayım ekranında yalnız o zaman "Load
 counts from a file" bağlantısı (sayfa istemciye yalnız bir bayrak verir). Sayfa `/panel/magaza/sayim/[id]/dosya` (menüye,
@@ -637,7 +648,7 @@ böyle). Sıradaki: KP-22 (menü ucunda perakende kalemi; kataloğun ve arşivin
 satırının kataloğa bağlanması), KP-56 (rol tablosu: fiyat yazanlar, maliyeti görenler, içe aktaranlar, farkın para değeri),
 KP-53 (mağaza belgelerinin bildirimi), KP-47b (kamerayla okutma).
 
-**KP-56 mağaza yetkileri (13–14 Ara):** dal `magaza-yetkileri`, okanberk-dev/lafmaliyet#469 (taslak; taban `vergi-sade`, #468; göç
+**KP-56 mağaza yetkileri (13–14 Ara):** dal `magaza-yetkileri`, okanberk-dev/lafmaliyet#469 (14 Ara'da birleşti; göç
 yok; sürüm 0.79.0: 0.77.0 gün iadelerine, 0.78.0 sade Vergi bölümüne ayrıldı, birleştirmede onlardan sonra gelir). Mağazada kim
 ne görür, ne yapar: rol × ekran × eylem tablosu kodda tek kaynak (`src/lib/perakende/magaza-yetkileri.ts`; hücreler
 `can`/`canOpen`'dan türer, sahip S13'te "yalnız yönetici" derse `katalog.yonet`'ten müdür çıkar, tablo kendiliğinden değişir) ve
