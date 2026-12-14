@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, CloudOff, Loader2, RotateCcw, Send, Undo2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
@@ -9,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import type { Okutma } from "@/lib/barkod/okutma";
+import { cihazAdiOf } from "@/lib/perakende/sayim-onay";
 import { redMetni, sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import {
   baskaSekmeIsledi,
@@ -20,6 +22,7 @@ import {
   kuyrukEtiketle,
   kuyrukOku,
   partiKimlikleri,
+  partidenSonraKalan,
   partiyiReddet,
   reddedilenleriTemizle,
   sayimIlerlemesi,
@@ -36,7 +39,9 @@ import { BOLUM_EN_COK, okutmaBarkodu, type BelgeDurumu } from "@/lib/perakende/s
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
+import { SayimBitir } from "./sayim-bitir";
 import { cihazKimligi, depoAc, type Depo } from "./sayim-depo";
+import { SayimEylemleri } from "./sayim-eylemleri";
 import { sayimIstegi as istek } from "./sayim-gonder";
 import { TelefondakiKuyruklar } from "./telefondaki-kuyruklar";
 
@@ -51,6 +56,8 @@ import { TelefondakiKuyruklar } from "./telefondaki-kuyruklar";
 export interface SayimEkraniBelgesi {
   id: number;
   durum: BelgeDurumu;
+  /** Belgenin sürümü (Bitir bununla gider; uçtan gelen yanıtta yok, sayılırken değişmez) */
+  surum?: number;
   kapsam: "tam" | "bolum";
   kategoriler: string[];
   acilis: boolean;
@@ -104,8 +111,26 @@ declare global {
   }
 }
 
-export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsamUrun: ilkKapsam }: { sube: string; kisiId: number; belge: SayimEkraniBelgesi; dil: SubeDili; okuyucu: boolean; kapsamUrun?: number | null }) {
+export function SayimEkrani({
+  sube,
+  kisiId,
+  belge: ilkBelge,
+  dil,
+  okuyucu,
+  yetkili = false,
+  kapsamUrun: ilkKapsam,
+}: {
+  sube: string;
+  kisiId: number;
+  belge: SayimEkraniBelgesi;
+  dil: SubeDili;
+  okuyucu: boolean;
+  /** `stok.onay`: sayılırken İptal de görünür (sunucu da denetler) */
+  yetkili?: boolean;
+  kapsamUrun?: number | null;
+}) {
   const m = sayimMetinleri(dil);
+  const router = useRouter();
   const [belge, setBelge] = useState(ilkBelge);
   const [sozluk, setSozluk] = useState<SayimSozlugu | null>(null);
   const [sozlukDurumu, setSozlukDurumu] = useState<"yukleniyor" | "hazir" | "yok">("yukleniyor");
@@ -267,7 +292,8 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
             belge: ilkBelge.id,
             kisi: kisiId,
             cihaz: cihaz.current,
-            cihazAdi: null,
+            cihazAdi: cihazAdiOf(navigator.userAgent),
+            kuyrukta: partidenSonraKalan(k, parti),
             gonderim: new Date().toISOString(),
             ...(parti.tur === "okutma" ? { olaylar: parti.olaylar } : { duzeltme: parti.duzeltme }),
           };
@@ -408,7 +434,12 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
 
   // ---------------------------------------------------------------- Okutma
 
-  const acik = belge.okutmayaAcik || belge.durum === "kasada" || belge.durum === "incelemede";
+  // Bitince (bu telefonda Bitir, başka telefonda Bitir ya da yetkilinin iptali) okutma kutusu kapanır ve sayfa durumu gösterir
+  // (KP-48b). Telefonda kalan okutma durum ekranında arka planda gönderilir (geç gelen: TelefondakiKuyruklar)
+  const acik = belge.okutmayaAcik;
+  useEffect(() => {
+    if (belge.durum !== ilkBelge.durum && belge.durum !== "sayiliyor") router.refresh();
+  }, [belge.durum, ilkBelge.durum, router]);
 
   const okut = useCallback(
     (o: Okutma) => {
@@ -492,7 +523,7 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
       {!belge.okutmayaAcik ? (
         <p role="status" className="flex items-start gap-2 rounded-2xl bg-warn-soft px-4 py-3 text-sm text-ink">
           <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
-          {acik ? m.gecGelen : m.okutmayaKapali}
+          {m.okutmayaKapali}
         </p>
       ) : null}
 
@@ -535,6 +566,21 @@ export function SayimEkrani({ sube, kisiId, belge: ilkBelge, dil, okuyucu, kapsa
           {duyuru}
         </p>
       </section>
+
+      {acik && ilkBelge.surum != null ? (
+        <section className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center" data-sayim-eylemleri-ekran="">
+          <SayimBitir
+            belgeId={ilkBelge.id}
+            surum={ilkBelge.surum}
+            sube={sube}
+            kisiId={kisiId}
+            dil={dil}
+            onAcilis={() => bosalt(true)}
+            onBitti={() => setBelge((b) => ({ ...b, durum: "kasada", okutmayaAcik: false }))}
+          />
+          {yetkili ? <SayimEylemleri belgeId={ilkBelge.id} surum={ilkBelge.surum} durum={belge.durum} dil={dil} /> : null}
+        </section>
+      ) : null}
 
       <section className="grid grid-cols-2 gap-3" aria-label={m.sayilanlar}>
         <div className="rounded-2xl bg-surface px-4 py-3 ring-1 ring-line">

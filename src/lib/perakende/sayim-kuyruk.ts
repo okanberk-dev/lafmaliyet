@@ -190,6 +190,14 @@ export function siradakiParti(k: KuyrukKaydi, enCok = SAYIM_TOPLU_EN_COK): Parti
   return { tur: "okutma", olaylar };
 }
 
+/**
+ * Bu partiden sonra kuyrukta kalacak öğe (KP-48b): gönderimin isteğe bağlı `kuyrukta` alanı. Bitir, başka telefonda
+ * gönderilmemiş okutma kaldığını kişi ve cihaz adıyla söyler
+ */
+export function partidenSonraKalan(k: KuyrukKaydi, p: Parti): number {
+  return Math.max(0, k.bekleyen.length - (p.tur === "okutma" ? p.olaylar.length : 1));
+}
+
 /** Partinin kimlikleri (düzeltmede geri alma ve yeni olay) */
 export function partiKimlikleri(p: Parti): string[] {
   return p.tur === "okutma" ? p.olaylar.map((o) => o.id) : [p.duzeltme.geriAlmaId, ...(p.duzeltme.yeniOlayId ? [p.duzeltme.yeniOlayId] : [])];

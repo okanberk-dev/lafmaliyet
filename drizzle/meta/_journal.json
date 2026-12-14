@@ -925,6 +925,13 @@
       "when": 1797013710304,
       "tag": "0131_magaza_stok_ozeti",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1797057113073,
+      "tag": "0132_magaza_stok_cihazlari",
+      "breakpoints": true
     }
   ]
 }

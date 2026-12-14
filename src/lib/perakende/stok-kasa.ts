@@ -279,6 +279,12 @@ export function sorguSeviyesi(raw: string | null): number | null {
 }
 
 /**
+ * Kasadan gelen olayın kişisi yokken okutmaya yazılan yer tutucu (işlem geçmişinde de bu ad). Ekranlar bunu kişi adı saymaz:
+ * şubenin dilindeki "Kasa"/"Till" metnini gösterir (Bitir'in cihaz listesi: sayimCihazlari)
+ */
+export const KASA_KISI_ADI = "Kasa";
+
+/**
  * Kasanın okutma gönderimi okutma şemasının girdisine çevrilir (KP-55): cihaz `kasa:<kasa kimliği>`, adı "Kasa"; olayın
  * kişisi (kasadaki görünen ad; yoksa ekranda "Kasa") ayrı haritada. Olayların ayrıntılı kuralı (uuid, adet, geri alma, bölüm,
  * an) okutma şemasınındır: tutmazsa `field: "olaylar"`
@@ -292,7 +298,7 @@ export function kasaGonderimi(g: OlaylarGovdesi): { gonderim: OkutmaGonderimiGir
   };
   if (!okutmaGonderimiSemasi.safeParse(gonderim).success) return null;
   const kisiler = new Map<string, string>();
-  for (const o of g.olaylar) kisiler.set(o.id.toLowerCase(), o.kisi?.trim() ? o.kisi.trim().slice(0, KISI_ADI_EN_COK) : "Kasa");
+  for (const o of g.olaylar) kisiler.set(o.id.toLowerCase(), o.kisi?.trim() ? o.kisi.trim().slice(0, KISI_ADI_EN_COK) : KASA_KISI_ADI);
   return { gonderim, kisiler };
 }
 

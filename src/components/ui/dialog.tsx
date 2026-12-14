@@ -57,6 +57,7 @@ export function Dialog({
   footerStart,
   footerStartOnPhone = "footer",
   size = "md",
+  closeLabel = "Kapat",
 }: {
   open: boolean;
   onClose: () => void;
@@ -73,6 +74,8 @@ export function Dialog({
    */
   footerStartOnPhone?: "footer" | "body";
   size?: "sm" | "md" | "lg" | "xl";
+  /** Kapat düğmesinin erişilebilir adı (şubenin dilinde konuşan ekranlar: mağaza sayımı "Close") */
+  closeLabel?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   // Arka plana tıklama yalnızca basış da arka planda başladıysa kapatır (alandan dışarı sürüklenen seçim kapatmasın)
@@ -246,8 +249,8 @@ export function Dialog({
                 type="button"
                 onClick={onClose}
                 className="-mt-1 -mr-1.5 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-mute hover:bg-sunken hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none pointer-coarse:size-11 max-sm:-mr-2.5"
-                aria-label="Kapat"
-                title="Kapat (Esc)"
+                aria-label={closeLabel}
+                title={`${closeLabel} (Esc)`}
               >
                 <X size={18} />
               </button>
