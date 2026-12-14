@@ -78,7 +78,8 @@ export function asilposDiffs(saved: AsilposSavedFields, day: Pick<AsilposDay, "p
   };
   for (const f of ["zNo", "receipts", "zTotal", "cash", "card", "mealCard", "online", "other", "offRevenue", "discounts", "openingCash"] as const) cmp(f, saved[f]);
   cmp("cashIn", saved.cashIn ?? 0);
-  const asilposOut = kurus(day.till.spent + day.till.handed);
+  // Önceki gün nakit iadesi (KP-17a; mağaza kasası) de gün içinde çıkandadır (asilposPrefill); kafede yok
+  const asilposOut = kurus(day.till.spent + day.till.handed + (day.till.iade ?? 0));
   const counted = v.countedCash?.value;
   const same = (a: number, b: number) => Math.abs(toKurus(a) - toKurus(b)) <= 1;
   if (saved.handedOver > 0) {

@@ -135,12 +135,14 @@ eylem `bg-primary text-on-primary` (açıkta mürekkep zemin, beyaz yazı; koyud
   · Bugün · Onaylar · Kasa raporu**; gerisi konu başlıkları altında: **Kafe** (Karaoke, Kontrol listeleri, Satış
   tahmini, Hatırlatıcılarım) · **Menü** (Ürünler & kârlılık, Fiyatlar, Hammaddeler, Reçete defteri) · **Stok** (Stok
   sayımı, Zayi & ikram, Tutarlılık) · **Satış** (Satışlar, Komisyon & hakediş, Analiz & senaryo) · **Alış & gider**
-  (Faturalar, Tedarikçiler, Giderler & maaşlar) · **Kâr & ödemeler** (Gelir-gider, Ödemeler, Nakit planı; Mutabakat
-  28 Kas 2026'da kaldırıldı, [arsiv/MUTABAKAT.md](arsiv/MUTABAKAT.md)) ·
+  (Faturalar, Tedarikçiler, Giderler & maaşlar) · **Kâr & ödemeler** (Gelir-gider, Ödemeler, Nakit planı, Vergi;
+  Mutabakat 28 Kas 2026'da kaldırıldı, [arsiv/MUTABAKAT.md](arsiv/MUTABAKAT.md); Vergi 14 Ara 2026, yalnız yönetici,
+  [VERGI.md](VERGI.md)) ·
   **Raporlar** (Şube karşılaştırma, İşçilik / ciro, Kaçak raporu, Kayıp önleme; 26 Kas 2026, [RAPORLAR.md](RAPORLAR.md)) ·
   **Ayarlar** (Genel ayarlar, Kullanıcılar & roller, Paraşüt entegrasyonu) · Yardım. "Kâr & ödemeler" kapalıyken de
   kesilmeden sığar. Önce işletme (Kafe, Menü, Stok), sonra para (gelen, giden, kâr). **Vergi, KDV, SGK** grubu 27 Kas
-  2026'da kaldırıldı (sahibin kararı: vergiyi muhasebeci yürütüyor; eski adresler Genel bakış'a notla yönlenir). Başlık satırı yalnız grubu açıp kapatır,
+  2026'da kaldırıldı (sahibin kararı: vergiyi muhasebeci yürütüyor); 14 Ara 2026'da yerine sekmesiz tek Vergi ekranı
+  Kâr & ödemeler'in son satırı oldu (kendi grubu geri gelmedi). Başlık satırı yalnız grubu açıp kapatır,
   kendisi bir ekran açmaz; etkin sayfanın grubu kendiliğinden açık (`activeGroupOf`; alt ekran ve sekme de: Aylık
   harcamalar ve Maaşlar Alış & gider'i açar), başka bölüme gidince önceki grup açık kalır (`keepGroupOpen`). Grup
   içinde aynı anda **tek alt öğe** yanar: adresle eşleşenlerden en uzun `href` (`activeChildOf`; Nakit planı'nda
@@ -150,7 +152,7 @@ eylem `bg-primary text-on-primary` (açıkta mürekkep zemin, beyaz yazı; koyud
   (Stok sayımı, Zayi & ikram) · Hatırlatıcılarım · Yardım; tek alt sayfası kalan grup o sayfanın bağlantısına döner
   (`navTreeFor`: personelde Menü → Reçete defteri), alt sayfası kalmayan başlık hiç çizilmez. Komut paleti
   (`NAV_GROUPS` + `NAV_FOOTER`) aynı başlıklarla aynı sırada; kare adresli kayıtlar ("Kâr / zarar", "SGK oranı", "KDV ve
-  komisyon oranları", "İşlem geçmişi", "Yedek" …) var olan bir çapaya iner, eski adlar `keywords`'te
+  komisyon oranları", "KDV tahmini", "Geçici vergi", "İşlem geçmişi", "Yedek" …) var olan bir çapaya iner, eski adlar `keywords`'te
   (kas hafızası aramayla bulur); aksanlı sorgu ("kâr") aksanlı başlığı öne alır.
 - **Bir ekran bir ad:** kenar çubuğu = H1 = ⌘K; sekme ve telefon üst çubuğu yalnız kısaltabilir ("Ürünler & kârlılık" →
   "Ürünler"). Grubun giriş ekranı ağaçta ve sekmede "Özet" olabilir, H1'i grubun adıdır.
@@ -167,8 +169,8 @@ eylem `bg-primary text-on-primary` (açıkta mürekkep zemin, beyaz yazı; koyud
   tek sekme kalırsa çubuk çizilmez; sayfa yüklenirken iki rolün ortak sekmeleri, yükleme başlığı yüklenen başlıkla aynı
   boyda: açıklama ve ay seçicinin yeri iskeletle tutulur, sekme satırı içerik gelince kaymaz). Kaldırılan ekranların eski adresleri
   (`/panel/hizli-sayim/**`, `/panel/mal-siparisi/**`) Stok sayımı'na yönlenir (`src/lib/roles.ts` › `retiredRedirect`,
-  proxy); Vergi bölümünün adresleri (`/panel/vergi/**`, bölüm 27 Kasım 2026'da kalktı) kısa bir notla
-  `/panel?kaldirildi=vergi`'ye gider, 404 vermez. Kontrol listeleri bölüm
+  proxy); eski Vergi bölümünün alt sayfaları (`/panel/vergi/gelir-gider`, `/demirbas`, `/kurallar` ve altları; bölüm
+  27 Kasım 2026'da kalktı) sade Vergi ekranına (`/panel/vergi`) gider, 404 vermez. Kontrol listeleri bölüm
   sekmesi yerine kendi sekmelerini taşır (`SegmentedLinks`: Bugün · Geçmiş · Listeler, yalnız yönetici). Personel
   yalnız kendi ekranlarını görür
   (`src/lib/roles.ts` STAFF_PATHS); ağacının ilk öğesi Bugün, girişte o açılır.

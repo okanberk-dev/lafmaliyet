@@ -1,0 +1,411 @@
+{
+ "tek": {
+  "receivedAt": "2026-10-26T21:30:00.000Z",
+  "prefill": {
+   "source": "asilpos",
+   "values": {
+    "zNo": {
+     "value": "1",
+     "confidence": "high"
+    },
+    "receipts": {
+     "value": 10,
+     "confidence": "high"
+    },
+    "zTotal": {
+     "value": 3544,
+     "confidence": "high"
+    },
+    "cash": {
+     "value": 465,
+     "confidence": "high"
+    },
+    "card": {
+     "value": 1789,
+     "confidence": "high"
+    },
+    "mealCard": {
+     "value": 290,
+     "confidence": "high"
+    },
+    "online": {
+     "value": 0,
+     "confidence": "high"
+    },
+    "other": {
+     "value": 1000,
+     "confidence": "high"
+    },
+    "offRevenue": {
+     "value": 630,
+     "confidence": "high"
+    },
+    "discounts": {
+     "value": 36,
+     "confidence": "high"
+    },
+    "openingCash": {
+     "value": 1500,
+     "confidence": "high"
+    },
+    "cashIn": {
+     "value": 55,
+     "confidence": "high"
+    },
+    "cashOut": {
+     "value": 320,
+     "confidence": "high"
+    },
+    "countedCash": {
+     "value": 1690,
+     "confidence": "high"
+    },
+    "handedOver": {
+     "value": 0,
+     "confidence": "high"
+    }
+   },
+   "checks": [],
+   "missing": []
+  },
+  "till": {
+   "spent": 120,
+   "handed": 200
+  },
+  "cardExtra": 400,
+  "offDevice": {
+   "card": 1509,
+   "cash": 465,
+   "okcCard": 280
+  }
+ },
+ "kasa": {
+  "asilpos": true,
+  "day": {
+   "receivedAt": "2026-10-26T21:30:00.000Z",
+   "prefill": {
+    "source": "asilpos",
+    "values": {
+     "zNo": {
+      "value": "1",
+      "confidence": "high"
+     },
+     "receipts": {
+      "value": 10,
+      "confidence": "high"
+     },
+     "zTotal": {
+      "value": 3544,
+      "confidence": "high"
+     },
+     "cash": {
+      "value": 465,
+      "confidence": "high"
+     },
+     "card": {
+      "value": 1789,
+      "confidence": "high"
+     },
+     "mealCard": {
+      "value": 290,
+      "confidence": "high"
+     },
+     "online": {
+      "value": 0,
+      "confidence": "high"
+     },
+     "other": {
+      "value": 1000,
+      "confidence": "high"
+     },
+     "offRevenue": {
+      "value": 630,
+      "confidence": "high"
+     },
+     "discounts": {
+      "value": 36,
+      "confidence": "high"
+     },
+     "openingCash": {
+      "value": 1500,
+      "confidence": "high"
+     },
+     "cashIn": {
+      "value": 55,
+      "confidence": "high"
+     },
+     "cashOut": {
+      "value": 320,
+      "confidence": "high"
+     },
+     "countedCash": {
+      "value": 1690,
+      "confidence": "high"
+     },
+     "handedOver": {
+      "value": 0,
+      "confidence": "high"
+     }
+    },
+    "checks": [],
+    "missing": []
+   },
+   "till": {
+    "spent": 120,
+    "handed": 200
+   },
+   "cardExtra": 400,
+   "offDevice": {
+    "card": 1509,
+    "cash": 465,
+    "okcCard": 280
+   }
+  }
+ },
+ "ay": {
+  "asilpos": true,
+  "day": {
+   "receivedAt": "2026-10-26T21:30:00.000Z",
+   "prefill": {
+    "source": "asilpos",
+    "values": {
+     "zNo": {
+      "value": "1",
+      "confidence": "high"
+     },
+     "receipts": {
+      "value": 10,
+      "confidence": "high"
+     },
+     "zTotal": {
+      "value": 3544,
+      "confidence": "high"
+     },
+     "cash": {
+      "value": 465,
+      "confidence": "high"
+     },
+     "card": {
+      "value": 1789,
+      "confidence": "high"
+     },
+     "mealCard": {
+      "value": 290,
+      "confidence": "high"
+     },
+     "online": {
+      "value": 0,
+      "confidence": "high"
+     },
+     "other": {
+      "value": 1000,
+      "confidence": "high"
+     },
+     "offRevenue": {
+      "value": 630,
+      "confidence": "high"
+     },
+     "discounts": {
+      "value": 36,
+      "confidence": "high"
+     },
+     "openingCash": {
+      "value": 1500,
+      "confidence": "high"
+     },
+     "cashIn": {
+      "value": 55,
+      "confidence": "high"
+     },
+     "cashOut": {
+      "value": 320,
+      "confidence": "high"
+     },
+     "countedCash": {
+      "value": 1690,
+      "confidence": "high"
+     },
+     "handedOver": {
+      "value": 0,
+      "confidence": "high"
+     }
+    },
+    "checks": [],
+    "missing": []
+   },
+   "till": {
+    "spent": 120,
+    "handed": 200
+   },
+   "cardExtra": 400,
+   "offDevice": {
+    "card": 1509,
+    "cash": 465,
+    "okcCard": 280
+   }
+  }
+ },
+ "detay": {
+  "sections": [
+   {
+    "title": "Ödemeler (AsilPOS)",
+    "rows": [
+     [
+      "Yazarkasadan geçmeyen kart",
+      "1.509 ₺"
+     ],
+     [
+      "Yazarkasadan geçmeyen nakit",
+      "465 ₺"
+     ],
+     [
+      "Ödeme iptalleri",
+      "2 · 255 ₺"
+     ]
+    ]
+   },
+   {
+    "title": "İptal edilen kalemler",
+    "rows": [
+     [
+      "İptal, hazırlanmıştı (zayi)",
+      "1 kalem · 200 ₺"
+     ],
+     [
+      "İptal, hazırlanmamıştı",
+      "2 kalem · 325 ₺ · tüketim değil"
+     ],
+     [
+      "İade (kapanmış adisyondan)",
+      "1 kalem · 195 ₺"
+     ]
+    ]
+   },
+   {
+    "title": "Yazarkasa ve KDV",
+    "rows": [
+     [
+      "Yazarkasa Z no",
+      "1"
+     ],
+     [
+      "Cihaz belgesi",
+      "1 belge · 280 ₺"
+     ],
+     [
+      "KDV %10",
+      "matrah 2.312,74 ₺ · KDV 231,26 ₺"
+     ],
+     [
+      "KDV %20",
+      "matrah 833,33 ₺ · KDV 166,67 ₺"
+     ]
+    ]
+   },
+   {
+    "title": "Kasa açılışı (AsilPOS)",
+    "rows": [
+     [
+      "Beklenen açılış",
+      "1.400 ₺"
+     ],
+     [
+      "Açılış farkı",
+      "+100 ₺"
+     ],
+     [
+      "Farkın nedeni",
+      "Sabah bozuk para eklendi"
+     ]
+    ]
+   },
+   {
+    "title": "Kasa hareketleri (AsilPOS)",
+    "rows": [
+     [
+      "Harcama",
+      "1 · 120 ₺"
+     ],
+     [
+      "Teslim",
+      "1 · 200 ₺"
+     ],
+     [
+      "Teslim · Patron",
+      "1 · 200 ₺"
+     ],
+     [
+      "Kasaya giren (giriş)",
+      "1 · 50 ₺"
+     ]
+    ]
+   },
+   {
+    "title": "Kasaya giren ve tahsilat (AsilPOS)",
+    "rows": [
+     [
+      "Nakit bahşiş",
+      "5 ₺"
+     ],
+     [
+      "Kartla tahsilat (cari)",
+      "1 · 400 ₺"
+     ]
+    ]
+   },
+   {
+    "title": "Kapanış (AsilPOS)",
+    "rows": [
+     [
+      "Kapanış notu",
+      "Geç kapanış"
+     ],
+     [
+      "Föyde sayılan · Kredi kartı",
+      "1.285 ₺"
+     ],
+     [
+      "Vardiya devri 1",
+      "sayılan 1.695 ₺ · fark −5 ₺ · onaylanmadı"
+     ]
+    ]
+   },
+   {
+    "title": "İndirimler (AsilPOS)",
+    "rows": [
+     [
+      "İndirim satırı",
+      "1 · 36 ₺"
+     ],
+     [
+      "1. Müdavim",
+      "36 ₺"
+     ]
+    ]
+   },
+   {
+    "title": "Gönderim",
+    "rows": [
+     [
+      "Gönderim",
+      "1. gönderim"
+     ]
+    ]
+   }
+  ],
+  "refunds": [
+   {
+    "name": "Kredi kartı",
+    "amount": "195 ₺",
+    "reason": "İade: Soğuk geldi"
+   },
+   {
+    "name": "Nakit",
+    "amount": "60 ₺",
+    "reason": "Kartla ödeyecek"
+   }
+  ],
+  "correction": "Düzeltme: gün yeniden açıldı (Geç gelen masa)",
+  "sends": 1
+ }
+}

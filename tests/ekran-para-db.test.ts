@@ -25,7 +25,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
 import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
-import { EKRAN_PARA_SINIFI, ekranParadaAcik, PARA_KAPALI_BASLIK, paraKapaliHatasiMetni } from "../src/lib/ekran-para";
+import { EKRAN_PARA_SINIFI, ekranParadaAcik, ekranParaSinifi, PARA_KAPALI_BASLIK, paraKapaliHatasiMetni } from "../src/lib/ekran-para";
 import { ekranTipteAcik, tipliEkran } from "../src/lib/sube-tipi";
 import * as s from "../src/server/db/schema";
 
@@ -157,8 +157,11 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
         const yol = adres(kalip);
         const kart = await kapi.tipKapisi(yol, { admin: true });
         const tipteKapali = !!tipliEkran(yol) && !ekranTipteAcik(yol, tip);
-        if (k.sinif === "parasiz" && !tipteKapali) {
-          assert.equal(kart, null, `${sube} ${kalip}: parasız ekran açık`);
+        // Şubenin tipindeki sınıf (KP-56: Bugün mağaza şubesinde parasız; perakende Nairobi'de açık, kafe Mombasa'da kapalı)
+        const sinif = ekranParaSinifi(k, tip);
+        // Parasız ve biçimleyiciye geçmiş ("hazir": mağazanın Ürünler ve Ürün bul ekranları, KP-23) ekran KES şubesinde açık
+        if (sinif !== "para" && !tipteKapali) {
+          assert.equal(kart, null, `${sube} ${kalip}: ${sinif === "hazir" ? "hazır" : "parasız"} ekran açık`);
           assert.equal(await ekran.ekranKapaliHatasi(yol), null, `${sube} ${kalip}: eylem kapısı serbest`);
           continue;
         }
@@ -172,15 +175,20 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
           assert.equal(await ekran.ekranKapaliHatasi(yol), paraKapaliHatasiMetni(yol), `${sube} ${kalip}: eylem metni`);
           assert.equal(await ekran.paraKapaliHatasi(yol), paraKapaliHatasiMetni(yol));
         }
-        // Düğmeler yalnız ekranın açık olduğu şubelere: para ekranının kartında KES şubesi yok (parasız ama tipte kapalı
-        // ekranın kartı onu açık olan KES şubesine götürebilir: perakende Nairobi'de Tahmini stok → Mombasa)
-        if (k.sinif !== "parasiz") assert.doesNotMatch(html, /sube=nairobi|sube=mombasa/, `${sube} ${kalip}: KES şubesine düğme yok`);
+        // Düğmeler yalnız ekranın açık olduğu şubelere: her tipte para olan ekranın kartında KES şubesi yok (parasız ama tipte
+        // kapalı ya da hazır ama tipte kapalı ekranın kartı onu açık olan KES şubesine götürebilir: perakende Nairobi'de
+        // Tahmini stok → Mombasa, kafe Mombasa'da Ürünler → Nairobi; mağazada parasız Bugün de kafe Mombasa'da → Nairobi)
+        if (sinif === "para" && !k.perakende) assert.doesNotMatch(html, /sube=nairobi|sube=mombasa/, `${sube} ${kalip}: KES şubesine düğme yok`);
         for (const [, id] of html.matchAll(/sube=([a-z]+)/g)) {
           const b = kutuk.find((x) => x.id === id)!;
-          assert.ok(ekranTipteAcik(yol, b) && ekranParadaAcik(yol, b.currency), `${sube} ${kalip}: ${id} düğmesi açık şubeye`);
+          assert.ok(ekranTipteAcik(yol, b) && ekranParadaAcik(yol, b.currency, b), `${sube} ${kalip}: ${id} düğmesi açık şubeye`);
         }
         if (!tipteKapali && !kalip.includes("komisyonlar")) assert.match(html, /sube=tuzla/, `${sube} ${kalip}: Tuzla'ya düğme`);
       }
+      // Bugün (KP-56): perakende Nairobi'de parasız içerikle açık, kafe Mombasa'da para ekranı olarak kapalı; eylem kapısı aynı
+      const bugunAcik = sube === "nairobi";
+      assert.equal((await kapi.tipKapisi("/panel/bugun", { admin: true })) === null, bugunAcik, `${sube}: Bugün ${bugunAcik ? "açık" : "kapalı"}`);
+      assert.equal((await ekran.paraKapaliHatasi("/panel/bugun")) === null, bugunAcik, `${sube}: Bugün'ün eylem kapısı sayfayla aynı`);
     }
   });
 

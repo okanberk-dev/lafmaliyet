@@ -22,6 +22,7 @@ import {
   isLastDayOfMonth,
   longDateTR,
   presetAnchor,
+  presetByKey,
   presetDraft,
   presetFirstDate,
   REMINDER_KINDS,
@@ -29,6 +30,7 @@ import {
   REMINDER_REPEATS,
   reminderCategory,
   repeatLabel,
+  TAX_LINK_PRESETS,
   type ReminderCategory,
   type ReminderKind,
   type ReminderRepeat,
@@ -143,17 +145,21 @@ function draftOf(r: Reminder): Draft {
   };
 }
 
-/** Şablonun taslağı (kart ya da `?yeni=<şablon>`); "ozel" boş başlıkla */
+/**
+ * Şablonun taslağı (kart ya da `?yeni=<şablon>`; Vergi ekranının bağlantı şablonları da, src/lib/reminders.ts
+ * TAX_LINK_PRESETS); "ozel" boş başlıkla
+ */
 function presetDraftOf(key: string, today: string, initialDate?: string): Draft {
   if (key === "ozel") return { title: "", kind: "odeme", amount: "", dueDate: initialDate ?? today, repeat: "monthly", before: "3", note: "", endOfMonth: false, preset: "Özel" };
-  const p = REMINDER_PRESETS.find((x) => x.key === key)!;
+  const p = presetByKey(key)!;
   const d = presetDraft(p, initialDate && initialDate > today ? initialDate : today);
-  return { ...d, amount: "", before: String(d.remindDaysBefore), preset: PRESET_CARDS.find((c) => c.key === key)?.label };
+  const label = PRESET_CARDS.find((c) => c.key === key)?.label ?? TAX_LINK_PRESETS.find((x) => x.key === key)?.label;
+  return { ...d, amount: "", before: String(d.remindDaysBefore), preset: label };
 }
 
-/** Şablon anahtarı mı (`?yeni=` adresten gelir; bilinmeyen değer yok sayılır) */
+/** Şablon anahtarı mı (`?yeni=` adresten gelir; kartlı ya da Vergi'nin bağlantı şablonu; bilinmeyen değer yok sayılır) */
 export function isPresetKey(key: string | null | undefined): key is string {
-  return Boolean(key) && REMINDER_PRESETS.some((p) => p.key === key);
+  return Boolean(key) && presetByKey(key!) !== null;
 }
 
 /**
@@ -175,7 +181,7 @@ export function ReminderSheet({
   today: string;
   /** Takvimde bir güne dokunup "Bu güne ekle" denince: Özel şablonun tarihi */
   initialDate?: string;
-  /** Şablonla dolu açılış (`REMINDER_PRESETS` anahtarı); geri düğmesi şablon kartlarına döner */
+  /** Şablonla dolu açılış (şablon anahtarı, presetByKey); geri düğmesi şablon kartlarına döner */
   initialPreset?: string | null;
   existing: Set<string>;
   fixedExpenses: FixedRow[];

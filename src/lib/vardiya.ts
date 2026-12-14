@@ -507,13 +507,15 @@ export const TODAY_SHIFT_NAMES = 3;
 
 /**
  * Bugün ekranının vardiya satırı: "Vardiyada: Ayşe 10:00–18:00 · Çağrı 16:00–00:00 · ve 2 kişi" (yalnız ilk ad,
- * başlangıç saatine göre). O gün için çalışan yazılmadıysa null (satır çizilmez).
+ * başlangıç saatine göre). O gün için çalışan yazılmadıysa null (satır çizilmez). İngilizce şubenin mağaza kartında (KP-56;
+ * src/app/panel/bugun/today-magaza.tsx) "On shift: … · and 2 more"
  */
-export function todayShiftText(list: readonly { name: string; startMin: number; endMin: number }[]): string | null {
+export function todayShiftText(list: readonly { name: string; startMin: number; endMin: number }[], dil: "tr" | "en" = "tr"): string | null {
   if (!list.length) return null;
   const shown = list.slice(0, TODAY_SHIFT_NAMES).map((s) => `${cleanName(s.name).split(" ")[0]} ${clockOf(s.startMin)}–${clockOf(s.endMin)}`);
   const more = list.length - shown.length;
-  return `Vardiyada: ${[...shown, more > 0 ? `ve ${more} kişi` : null].filter(Boolean).join(" · ")}`;
+  const kalan = more > 0 ? (dil === "en" ? `and ${more} more` : `ve ${more} kişi`) : null;
+  return `${dil === "en" ? "On shift" : "Vardiyada"}: ${[...shown, kalan].filter(Boolean).join(" · ")}`;
 }
 
 /** Bu rol planı değiştirebilir mi (yönetici ve müdür şubesinin; personel yalnız görür ve PDF'ini alır) */

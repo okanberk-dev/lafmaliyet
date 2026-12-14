@@ -14,7 +14,7 @@ import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { dateTimeTR } from "@/lib/format";
-import { BLOCK_ROW_TEXT, type BlockReason, previewGroupText } from "@/lib/notify-recipients";
+import { BLOCK_ROW_TEXT, type BlockReason, PARA_ATLANDI_ONEKI, previewGroupText } from "@/lib/notify-recipients";
 import { digestSummary } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
 import { weeklyLogText } from "@/lib/weekly/text";
@@ -45,6 +45,8 @@ export interface Recipient {
   branchIds?: string[];
   /** Seçili şubelerinin hiçbiri açık değil: sabah e-postası bu adrese gitmez (bütün şubelere de genişlemez) */
   branchClosed?: boolean;
+  /** Şubelerinden biri başka para biriminde (P6): o şubenin payı henüz gitmez, bildirim günlüğüne yazılır (foreignBranchNote) */
+  foreignNote?: string | null;
 }
 
 /** Şubesi kapanmış adresin seçimdeki yer tutucusu (sunucuya gitmez) */
@@ -69,7 +71,8 @@ const BIG = "max-sm:h-12";
 function dedupeLog(log: LogRow[]): LogRow[] {
   const seen = new Set<string>();
   return log.filter((l) => {
-    const k = `${l.subject}|${l.sentAt.slice(0, 16)}|${l.ok}`;
+    // Atlanan yabancı para birimli şube alıcısı (P6) alıcı başına bir satırdır, birleşmez
+    const k = l.key.startsWith(PARA_ATLANDI_ONEKI) ? l.key : `${l.subject}|${l.sentAt.slice(0, 16)}|${l.ok}`;
     if (seen.has(k)) return false;
     seen.add(k);
     return true;
@@ -244,6 +247,7 @@ export function NotificationsSection({
                         <p className="text-xs break-all text-ink-mute">{r.name ? r.email : r.blocked ? null : r.active ? "Hatırlatma alır" : "Duraklatıldı"}</p>
                         {r.blocked ? <p className="text-xs font-medium text-bad">{BLOCK_ROW_TEXT[r.blocked]}</p> : null}
                         {r.branchClosed ? <p className="text-xs font-medium text-warn">Seçili şubesi kapalı: e-posta gitmez. Başka bir şube ya da Bütün şubeler seçin</p> : null}
+                        {r.foreignNote ? <p className="text-xs font-medium text-warn">{r.foreignNote}</p> : null}
                       </div>
                       <Switch
                         checked={r.active}
@@ -447,11 +451,13 @@ export function NotificationsSection({
                   // Haftalık özetin gidemeyen kaydı adıyla, iç işaretleri ("Yeniden denenecek:") olmadan
                   const weekly = weeklyLogText(l);
                   const error = weekly ? weekly.error : l.error;
+                  // Başka para birimli şubeye bağlı alıcı (P6): gönderilmedi, nedeni ve adresiyle
+                  const atlandi = l.key.startsWith(PARA_ATLANDI_ONEKI);
                   return (
                     <li key={l.id} className="flex items-start gap-2 text-[13px]">
-                      <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", l.ok ? "bg-good" : "bg-bad")} aria-hidden="true" />
+                      <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", l.ok ? "bg-good" : atlandi ? "bg-warn" : "bg-bad")} aria-hidden="true" />
                       <span className="min-w-0 flex-1">
-                        <span className="break-words text-ink">{l.ok ? l.subject : (weekly?.title ?? "Gönderilemedi")}</span>
+                        <span className="break-words text-ink">{l.ok ? l.subject : atlandi ? `Sabah özeti gitmedi · ${l.recipients ?? ""}` : (weekly?.title ?? "Gönderilemedi")}</span>
                         <span className="block text-xs break-words text-ink-mute">
                           {dateTimeTR(l.sentAt)}
                           {l.ok && l.recipients ? ` · ${l.recipients}` : ""}

@@ -29,8 +29,10 @@ const baslangic: Dataset = datasetFromSeed(data);
 
 // ---------------------------------------------------------------- Vergi: şubeye bölünmez
 
-test("Vergi şubeye bölünmez (sahibin kararı 27 Kasım 2026); aynı gün Vergi bölümü tümden kaldırıldı: şube payı da ekran da yok", () => {
-  for (const p of ["src/lib/tax", "src/app/panel/vergi", "src/server/data/tax.ts"]) assert.equal(existsSync(join(root, p)), false, `${p} kalktı`);
+test("Vergi şubeye bölünmez (sahibin kararı 27 Kasım 2026); eski vergi modülü kalktı, sade Vergi (14 Aralık 2026) firma geneli", () => {
+  for (const p of ["src/lib/tax", "src/server/data/tax.ts"]) assert.equal(existsSync(join(root, p)), false, `${p} kalktı`);
+  // Sade Vergi şube payı hesaplamaz: Türk lirasıyla çalışan şubelerin toplamı (src/lib/branch-view.ts "vergi.firma")
+  assert.ok(COMPANY_WIDE_READS.some((r) => r.id === "vergi.firma"), "vergi.firma firma geneli okuma listesinde");
 });
 
 // ---------------------------------------------------------------- Mutabakat: bölüm kaldırıldı

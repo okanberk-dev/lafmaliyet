@@ -38,7 +38,7 @@ import { asilposDiffs } from "@/lib/asilpos/diffs";
 import { staffAutoNote, staffPhotoDiffs } from "@/lib/asilpos/foto";
 import { BLIND_COUNT_TEXT, countNeedsReason, countReasonError, type BlindCountLock } from "@/lib/kor-sayim";
 import { BLIND_TEXT } from "@/lib/asilpos/kor-kasa";
-import { ASILPOS_NO_COUNT_TEXT, asilposOutsCheck, asilposSummary, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
+import { ASILPOS_NO_COUNT_TEXT, asilposOutsCheck, asilposSummary, formOutsAuto, formOutsTotal, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
 import { OKC_PREFILL_ENABLED } from "@/lib/okc-z";
 import { OKC_HALVES_TEXT, okcNeedsHalves } from "@/lib/photo-read/okc";
 import type { PhotoUploadResponse } from "@/lib/photo-read/reading";
@@ -157,7 +157,7 @@ function readDraft(key: string): string | null {
   }
 }
 
-function initialValues(report: CashReportFields | null, carry: { amount: number } | null, outs: CashOutView[]): Values {
+function initialValues(report: CashReportFields | null, carry: { amount: number } | null, outs: CashOutView[], till: AsilposDay["till"] | null = null): Values {
   if (report) {
     return {
       zNo: report.zNo ?? "",
@@ -181,7 +181,10 @@ function initialValues(report: CashReportFields | null, carry: { amount: number 
       ...okcValuesOf(report),
     };
   }
-  // Yeni rapor: gün içinde kasadan çıkan satırların toplamı ve adları kendiliğinden gelir
+  // Yeni rapor: gün içinde kasadan çıkan satırların toplamı ve adları kendiliğinden gelir; AsilPOS'un önceki gün nakit
+  // iadesi (KP-17a) yalnız satır varken toplama eklenir (formOutsAuto), adlara değil; satır yoksa alan boş kalır, AsilPOS'un
+  // ön doldurması harcama + teslim + iadeyle doldurur
+  const outsAuto = formOutsAuto(outs.length, cashOutsTotal(outs), till);
   return {
     zNo: "",
     receipts: "",
@@ -193,7 +196,7 @@ function initialValues(report: CashReportFields | null, carry: { amount: number 
     other: "",
     openingCash: carry ? input(carry.amount) : "",
     cashIn: "",
-    cashOut: outs.length ? input(cashOutsTotal(outs)) : "",
+    cashOut: outsAuto !== null ? input(outsAuto) : "",
     cashOutNote: cashOutNoteOf(outs) ?? "",
     countedCash: "",
     handedOver: "",
@@ -566,7 +569,7 @@ export function CashForm({
   // AsilPOS gününde yeni formun ilk hâli AsilPOS'un gün sonuyla; yazılmış değerlerle açılan form yalnız karşılaştırır
   // (withAsilpos). Kayıtlı rapor görünümde açılır, Düzenle'de karşılaştırılır
   const [opening] = useState(() => {
-    const o = withAsilpos(initialValues(report ?? initial, carry, cashOuts), report === null ? asilpos : null, initial === null ? "fill" : "compare");
+    const o = withAsilpos(initialValues(report ?? initial, carry, cashOuts, report === null ? (asilpos?.till ?? null) : null), report === null ? asilpos : null, initial === null ? "fill" : "compare");
     // Kör sayım: kilitlenmiş sayım yeni raporun sayılanıdır (sayfa yenilense de)
     return blindCount?.lock && !report && !initial ? { ...o, values: { ...o.values, countedCash: input(blindCount.lock.amount) } } : o;
   });
@@ -657,7 +660,11 @@ export function CashForm({
   // Gün içinde kasadan çıkan eklenince (sayfa yenilenir, form kalır) toplam ve adlar değişir: alanlar hâlâ
   // kendiliğinden gelen değerdeyse onlar da güncellenir, elle yazılan kalır
   const outsTotal = cashOutsTotal(cashOuts);
-  const auto = { cashOut: cashOuts.length ? input(outsTotal) : "", note: cashOutNoteOf(cashOuts) ?? "" };
+  // Önceki gün nakit iadesi (KP-17a) satır değil ama çekmeceden çıktı: kendiliğinden gelen toplama eklenir
+  const iadeOut = asilpos?.till.iade ?? 0;
+  const outsAuto = formOutsTotal(outsTotal, asilpos?.till);
+  const autoOut = formOutsAuto(cashOuts.length, outsTotal, asilpos?.till);
+  const auto = { cashOut: autoOut !== null ? input(autoOut) : "", note: cashOutNoteOf(cashOuts) ?? "" };
   const [autoSeen, setAutoSeen] = useState(auto);
   if (!report && (autoSeen.cashOut !== auto.cashOut || autoSeen.note !== auto.note)) {
     setAutoSeen(auto);
@@ -1220,7 +1227,7 @@ export function CashForm({
     const asilposOuts = asilpos ? asilposOutsCheck(asilpos.till, outsTotal) : null;
     // Rapordan sonra eklenen kasadan çıkanlar: rapordaki tutar kendiliğinden değişmez (sayılan kasaya bağlı)
     const later = cashOuts.filter((o) => o.createdAt > report.updatedAt);
-    const laterNote = later.length && Math.abs(outsTotal - report.cashOut) >= CASH_TOLERANCE ? `Rapordan sonra ${later.length} kasadan çıkan eklendi; fişlerin toplamı ${money(outsTotal)}, raporda ${money(report.cashOut)}.` : null;
+    const laterNote = later.length && Math.abs(outsAuto - report.cashOut) >= CASH_TOLERANCE ? `Rapordan sonra ${later.length} kasadan çıkan eklendi; fişlerin toplamı ${money(outsTotal)}, raporda ${money(report.cashOut)}.` : null;
     // Yöneticinin dikkat etmesi gerekenler (ay listesinin rozetleri; gün açıkken liste yok): döküm açık gelir, özet söyler
     const attention = photoUi.admin
       ? reportAttention(reportFlags(report, { cardExtra: asilpos?.cardExtra ?? null, offDevice: asilpos?.offDevice ?? null, kasa: asilposMode ? "AsilPOS" : "Eski kasa" }), {
@@ -1424,7 +1431,7 @@ export function CashForm({
   // Fark yalnız AsilPOS'taki teslimin Kasadan çıkanlar'a girilmemesinden mi (alan fişlerin toplamında): Sonuç'ta
   // girilince farkın ne olacağı söylenir (sahte "5.000 ₺ eksik" tek başına durmasın)
   const teslimMissing =
-    asilpos && asilposOuts && asilpos.till.handed > 0 && Math.abs(outsTotal - asilpos.till.spent) < 0.01 && cashOutValue !== null && Math.abs(cashOutValue - outsTotal) < 0.01
+    asilpos && asilposOuts && asilpos.till.handed > 0 && Math.abs(outsTotal - asilpos.till.spent) < 0.01 && cashOutValue !== null && Math.abs(cashOutValue - outsAuto) < 0.01
       ? asilpos.till.handed
       : null;
   // Gönderince ne olur: e-posta kapalıyken (ya da gönderim kurulmamışken) "e-posta gider" denmez, rapor WhatsApp'la
@@ -1669,7 +1676,8 @@ export function CashForm({
   // "Neye çıktı": fişlerden gelen kalemlerin adları kendiliğinden yazılır; elle yazılan çıkışta, adlar değiştirildiyse ya
   // da fişlerin toplamının üstüne elle tutar eklendiyse alan görünür
   const outsNote = cashOutNoteOf(cashOuts) ?? "";
-  const showOutNote = cashOutNoteVisible({ cashOut: cashOutValue, outs: cashOuts, note: values.cashOutNote, outsNote });
+  // Önceki gün nakit iadesi (KP-17a) satır değil, fişi iade belgesi: "Neye çıktı" onun için açılmaz
+  const showOutNote = cashOutNoteVisible({ cashOut: cashOutValue !== null && iadeOut > 0 ? kurus(cashOutValue - iadeOut) : cashOutValue, outs: cashOuts, note: values.cashOutNote, outsNote });
   const submitLabel =
     pending || reviewPending
       ? "Gönderiliyor…"
@@ -1817,15 +1825,20 @@ export function CashForm({
             })}
             {blindOn ? countField : field("countedCash", "Akşam sayılan nakit")}
             {field("cashOut", "Gün içinde kasadan çıkan", {
-              hint: cashOuts.length ? (
+              hint: cashOuts.length || iadeOut > 0 ? (
                 <span className="flex flex-wrap items-center gap-x-2">
                   <span>
-                    Kasadan çıkanlar: {cashOuts.length} kalem · {money(outsTotal)}
+                    {cashOuts.length ? (
+                      <>
+                        Kasadan çıkanlar: {cashOuts.length} kalem · {money(outsTotal)}
+                      </>
+                    ) : null}
+                    {iadeOut > 0 ? `${cashOuts.length ? " + önceki" : "Önceki"} gün nakit iadesi ${money(iadeOut)}` : null}
                   </span>
-                  {cashOutValue === null || Math.abs(cashOutValue - outsTotal) >= 0.005 ? (
+                  {cashOuts.length > 0 && (cashOutValue === null || Math.abs(cashOutValue - outsAuto) >= 0.005) ? (
                     <button
                       type="button"
-                      onClick={() => setValues((v) => ({ ...v, cashOut: input(outsTotal), cashOutNote: v.cashOutNote.trim() ? v.cashOutNote : outsNote }))}
+                      onClick={() => setValues((v) => ({ ...v, cashOut: input(outsAuto), cashOutNote: v.cashOutNote.trim() ? v.cashOutNote : outsNote }))}
                       className="cursor-pointer font-medium text-ink underline underline-offset-2 pointer-coarse:min-h-11"
                     >
                       Yaz

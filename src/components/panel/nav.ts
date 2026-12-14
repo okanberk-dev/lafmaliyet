@@ -21,12 +21,15 @@ import {
   HardDriveDownload,
   HelpCircle,
   History,
+  Landmark,
   LayoutDashboard,
   LayoutGrid,
   ListChecks,
   ListTodo,
   MicVocal,
   Package,
+  PackageMinus,
+  PackagePlus,
   Percent,
   Plug,
   Receipt,
@@ -42,11 +45,22 @@ import {
   UserRound,
   Users,
   Wallet,
+  ScanBarcode,
+  ScanSearch,
 } from "lucide-react";
 
 import type { BranchFeature } from "@/lib/branch-features";
 import type { Role } from "@/lib/constants";
 import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
+import {
+  MAGAZA_MAL_KABUL_YOLU,
+  MAGAZA_SAYIM_YOLU,
+  MAGAZA_STOK_CIKISI_YOLU,
+  MAGAZA_URUN_BUL_YOLU,
+  MAGAZA_URUNLER_YOLU,
+  magazaEkraniAcik,
+  magazaEkraniMi,
+} from "@/lib/perakende/magaza-ekranlari";
 import { ekranTipteAcik, isTuruOf, type IsTuru, type SubeTipi } from "@/lib/sube-tipi";
 
 export interface NavItem {
@@ -66,9 +80,10 @@ export interface NavItem {
  * Bir ekran bir ad (29 Eki 2026, docs/planlar/ux-sade.md §3.6): etiket kenar çubuğundaki ve başlıktaki adla aynı; eski
  * ad `keywords`'te kalır, alışkanlıkla yazılan da bulunur. Kare adresli kayıtlar (ör. "Fatura kalemini hammaddeye bağla"
  * → /panel/parasut#urun-baglantilari) bir ekranın bölümünü adıyla açar; kenar çubuğuna ve telefon başlığına girmez.
- * Adresler değişmedi. Vergi, KDV, SGK grubu 27 Kasım 2026'da kaldırıldı (sahibin kararı: vergiyi muhasebeci yürütüyor;
- * eski adresler Genel bakış'a yönlenir, src/lib/roles.ts RETIRED_PATHS). Kâr & ödemeler › Mutabakat 28 Kasım 2026'da
- * kaldırıldı (sahibin isteği; eski adresler Gelir-gider'e notla yönlenir, veriler silinmedi).
+ * Adresler değişmedi. Vergi, KDV, SGK grubu 27 Kasım 2026'da kaldırıldı (sahibin kararı: vergiyi muhasebeci yürütüyor);
+ * 14 Aralık 2026'da sade biçimde tek ekran olarak Kâr & ödemeler'e döndü (Vergi; docs/VERGI.md; eski alt sayfaları oraya
+ * yönlenir, src/lib/roles.ts RETIRED_PATHS). Kâr & ödemeler › Mutabakat 28 Kasım 2026'da kaldırıldı (sahibin isteği; eski
+ * adresler Gelir-gider'e notla yönlenir, veriler silinmedi).
  */
 export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
@@ -247,7 +262,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
-    // Kâr ettim mi (Gelir-gider), ne ödeyeceğim (Ödemeler), param yeter mi (Nakit planı)
+    // Kâr ettim mi (Gelir-gider), ne ödeyeceğim (Ödemeler), param yeter mi (Nakit planı), ne kadar vergi (Vergi)
     title: "Kâr & ödemeler",
     items: [
       { href: "/panel/gelir-gider", label: "Gelir-gider", icon: CalendarRange, roles: ["admin"], keywords: "aylık tablo kâr zarar online satış laffogato.net site uygulama ciro" },
@@ -266,6 +281,16 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
         roles: ["admin"],
         keywords: "nakit akış tahmin bakiye kalan para haftalık plan sıkışık param yeter mi",
       },
+      // Sade Vergi ekranı (14 Aralık 2026; docs/VERGI.md): yalnız yönetici; kartlar kare adresiyle de açılır
+      {
+        href: "/panel/vergi",
+        label: "Vergi",
+        icon: Landmark,
+        roles: ["admin"],
+        keywords: "vergi kdv kâr vergisi kurumlar vergisi gelir vergisi geçici vergi muhtasar sgk beyanname vergi takvimi şirket tipi tahmin",
+      },
+      { href: "/panel/vergi#kdv", label: "KDV tahmini", icon: Landmark, roles: ["admin"], keywords: "kdv ödenecek kdv devreden kdv beyannamesi kdv-2 tevkifat" },
+      { href: "/panel/vergi#gecici", label: "Geçici vergi", icon: Landmark, roles: ["admin"], keywords: "geçici vergi çeyrek dönem beyanı 17'si" },
     ],
   },
   {
@@ -330,7 +355,8 @@ export interface NavNode {
  * Kasa raporu) tek tıkla üst düzeyde, gerisi konu başlıkları altında: işletme (Kafe, Menü, Stok), para (Satış, Alış &
  * gider, Kâr & ödemeler), Ayarlar. 29 Eki 2026 (docs/planlar/ux-sade.md §3.1): "Finans" → "Kâr & ödemeler" (Gelir-gider,
  * Ödemeler, Nakit planı); Menü'ye Fiyatlar, Kâr & ödemeler'e Nakit planı girdi. 27 Kas 2026: Vergi, KDV, SGK grubu
- * kaldırıldı (sahibin kararı: vergiyi muhasebeci yürütüyor). Başlık satırı yalnız grubu
+ * kaldırıldı (sahibin kararı: vergiyi muhasebeci yürütüyor); 14 Ara 2026: sade Vergi ekranı Kâr & ödemeler'in son
+ * satırı (kendi grubu geri gelmedi). Başlık satırı yalnız grubu
  * açıp kapatır; etkin sayfanın grubu kendiliğinden açık (sidebar-nav.tsx). Personelin ağacı aynı kalır: üst düzey
  * öğeleri (Siparişler, Karaoke, Kontrol listeleri, Hatırlatıcılarım) yalnız personelde, yönetici aynı ekranları Kafe
  * altında görür. 6 Kas 2026: Siparişler (uygulama siparişleri ve masa çağrıları) personelde Bugün'ün altına, yönetici
@@ -377,6 +403,9 @@ export const NAV_TREE: NavNode[] = [
   {
     id: "menu",
     label: "Menü",
+    // Mağazada (KP-23) grupta kafenin ekranları kapalı (tipte ve para biriminde); kalan Ürünler ve Ürün bul "Katalog" altında.
+    // Personelde tek öğe kalır (Ürün bul) ve grup doğrudan ona bağlanır
+    labelForTur: { perakende: "Katalog" },
     icon: Coffee,
     roles: ["admin", "manager", "staff"],
     children: [
@@ -385,6 +414,10 @@ export const NAV_TREE: NavNode[] = [
       { id: "fiyatlar", label: "Fiyatlar", href: "/panel/urunler/fiyatlar", roles: ["admin"] },
       { id: "hammaddeler", label: "Hammaddeler", href: "/panel/hammaddeler", roles: ["admin"] },
       { id: "receteler", label: "Reçete defteri", href: "/panel/receteler", roles: ["admin", "manager", "staff"] },
+      // Mağazanın kataloğu (KP-23): yalnız tek perakende şubesi seçiliyken ve stok açıkken (magazaEkraniAcik); kafede ve
+      // "Tümü"de yok. Ürünler katalog.yonet (yönetici, müdür), Ürün bul katalog.yonet ya da stok.say (personel de)
+      { id: "magaza-urunler", label: "Ürünler", href: MAGAZA_URUNLER_YOLU, roles: ["admin", "manager"] },
+      { id: "magaza-urun-bul", label: "Ürün bul", href: MAGAZA_URUN_BUL_YOLU, roles: ["admin", "manager", "staff"] },
     ],
   },
   {
@@ -396,6 +429,12 @@ export const NAV_TREE: NavNode[] = [
       { id: "sayim", label: "Stok sayımı", href: "/panel/sayim", roles: ["admin", "manager", "staff"] },
       { id: "zayi", label: "Zayi & ikram", href: "/panel/zayi", roles: ["admin", "manager", "staff"] },
       { id: "tutarlilik", label: "Tutarlılık", href: "/panel/tutarlilik", roles: ["admin"] },
+      // Mağazanın sayımı (KP-48a): yalnız tek perakende şubesi seçiliyken ve stok açıkken (magazaEkraniAcik); kafede ve
+      // "Tümü"de yok, Stok sekmelerine de girmez (treeTabs)
+      { id: "magaza-sayim", label: "Sayım", href: MAGAZA_SAYIM_YOLU, roles: ["admin", "manager", "staff"] },
+      // Mal kabul ve stok çıkışı (KP-49): sayımla aynı kapı; perakende şubede Zayi yok (tipte kapalı), Stok grubu bu üçüdür
+      { id: "magaza-mal-kabul", label: "Mal kabul", href: MAGAZA_MAL_KABUL_YOLU, roles: ["admin", "manager", "staff"] },
+      { id: "magaza-stok-cikisi", label: "Stok çıkışı", href: MAGAZA_STOK_CIKISI_YOLU, roles: ["admin", "manager", "staff"] },
     ],
   },
   {
@@ -424,7 +463,7 @@ export const NAV_TREE: NavNode[] = [
     ],
   },
   {
-    // Kâr ve ödemeler: aylık tablo (kâr ettim mi), ödemeler (ne ödeyeceğim), nakit planı (param yeter mi)
+    // Kâr ve ödemeler: aylık tablo (kâr ettim mi), ödemeler (ne ödeyeceğim), nakit planı (param yeter mi), vergi (ne kadar vergi)
     id: "finans",
     label: "Kâr & ödemeler",
     icon: Scale,
@@ -433,6 +472,7 @@ export const NAV_TREE: NavNode[] = [
       { id: "gelir-gider", label: "Gelir-gider", href: "/panel/gelir-gider", roles: ["admin"] },
       { id: "hatirlaticilar", label: "Ödemeler", href: "/panel/hatirlaticilar", roles: ["admin"] },
       { id: "nakit", label: "Nakit planı", href: "/panel/hatirlaticilar/nakit", roles: ["admin"] },
+      { id: "vergi", label: "Vergi", href: "/panel/vergi", roles: ["admin"] },
     ],
   },
   {
@@ -487,7 +527,7 @@ const TAB_LABELS: Record<string, string> = {
 
 /** Kenar çubuğundaki bir grubun alt sayfaları, aynı sırada ve aynı rollerle */
 function treeTabs(id: string): SectionTab[] {
-  return (NAV_TREE.find((n) => n.id === id)?.children ?? []).map((c) => ({ href: c.href, label: TAB_LABELS[c.href] ?? c.label, roles: c.roles }));
+  return (NAV_TREE.find((n) => n.id === id)?.children ?? []).filter((c) => !magazaEkraniMi(c.href)).map((c) => ({ href: c.href, label: TAB_LABELS[c.href] ?? c.label, roles: c.roles }));
 }
 
 /**
@@ -541,8 +581,12 @@ export const FEATURE_SCREENS: readonly { href: string; any: readonly BranchFeatu
  * verilmezse (Tümü, online kanal) tipe göre, `para` verilmezse para birimine göre süzme yok (Yardım, asistanın ekran listesi)
  */
 export function screenFeatureOn(href: string, on?: readonly BranchFeature[], tip?: SubeTipi | null, para?: string | null): boolean {
+  // Mağaza ekranları (KP-48a) yalnız tek perakende şubesinde, stok açıkken; tip ya da özellik verilmezse (Tümü, Yardım,
+  // asistanın listesi) yok
+  if (magazaEkraniMi(href)) return magazaEkraniAcik(on, tip) && ekranParadaAcik(href, para, tip);
   if (!ekranTipteAcik(href, tip)) return false;
-  if (!ekranParadaAcik(href, para)) return false;
+  // Tip para biriminin sınıfına da girer (KP-56): Bugün yabancı para birimli mağazada parasız, açık
+  if (!ekranParadaAcik(href, para, tip)) return false;
   if (!on) return true;
   const path = href.split(/[?#]/)[0];
   const rule = FEATURE_SCREENS.find((r) => path === r.href || path.startsWith(`${r.href}/`));
@@ -568,14 +612,15 @@ export function navTreeFor(role: Role, features?: readonly BranchFeature[], tip?
  * Ağacın para birimi süzgeci (P3; src/lib/ekran-para.ts): navTreeFor'un (rol, özellik ve tip süzülmüş) ağacından seçili
  * şubenin para biriminde kapalı ekranları atar; aynı kuralla tek alt sayfası kalan grup doğrudan o sayfaya bağlanır, hiç
  * ekranı kalmayan grup (başlığıyla) düşer. Süzgeçler değişmeli olduğundan sonuç, iki koşulu birlikte uygulayan tek
- * süzgeçle aynıdır. "Tümü"de ve ana para birimli şubede (Tuzla, Marina) ağaç olduğu gibi döner (aynı dizi)
+ * süzgeçle aynıdır. `tip` seçili şubenin tipi: mağazada Bugün parasız (KP-56; ekranParadaAcik). "Tümü"de ve ana para
+ * birimli şubede (Tuzla, Marina) ağaç olduğu gibi döner (aynı dizi)
  */
-export function paraAgaci(tree: NavNode[], para: string | null | undefined): NavNode[] {
+export function paraAgaci(tree: NavNode[], para: string | null | undefined, tip?: SubeTipi | null): NavNode[] {
   if (anaParaBiriminde(para)) return tree;
   return tree
-    .map((n) => (n.children ? { ...n, children: n.children.filter((c) => ekranParadaAcik(c.href, para)) } : n))
+    .map((n) => (n.children ? { ...n, children: n.children.filter((c) => ekranParadaAcik(c.href, para, tip)) } : n))
     .map((n) => (n.children && n.children.length === 1 ? { ...n, label: n.children[0].label, href: n.children[0].href, children: undefined } : n))
-    .filter((n) => (n.children ? n.children.length > 0 : !!n.href && ekranParadaAcik(n.href, para)));
+    .filter((n) => (n.children ? n.children.length > 0 : !!n.href && ekranParadaAcik(n.href, para, tip)));
 }
 
 export function pathMatches(pathname: string, href: string, match: string[] = []) {
@@ -746,6 +791,61 @@ export function withSpares(items: readonly BottomNavItem[], spares: readonly Bot
   return items.flatMap((i) => (on(i) ? [i] : queue.length ? [queue.shift()!] : []));
 }
 
+/** Mağazanın Sayım öğesi (KP-48a): perakende şubesinde alt menünün ilk hücresi */
+export const MAGAZA_SAYIM_TAB: BottomNavItem = { id: "magaza-sayim", label: "Sayım", icon: ScanBarcode, href: MAGAZA_SAYIM_YOLU };
+/** Mağazanın Mal kabul öğesi (KP-49): personelin ve müdürün alt menüsünde Sayım'ın yanında */
+export const MAGAZA_MAL_KABUL_TAB: BottomNavItem = { id: "magaza-mal-kabul", label: "Mal kabul", icon: PackagePlus, href: MAGAZA_MAL_KABUL_YOLU };
+/** Mağazanın Ürün bul öğesi (KP-23): personelin ve müdürün alt menüsünde Sayım'dan sonra (rafta fiyat ve stok sorusu) */
+export const MAGAZA_URUN_BUL_TAB: BottomNavItem = { id: "magaza-urun-bul", label: "Ürün bul", icon: ScanSearch, href: MAGAZA_URUN_BUL_YOLU };
+
+/**
+ * Komut paletinin mağaza ekranları (KP-49; docs/MAGAZA-STOK.md › Mal kabul ve stok çıkışı ekranları). NAV_GROUPS'ta değil:
+ * Yardım'ın ve asistanın ekran listesi NAV_GROUPS'tan kurulur ve kafede bugünkü gibi kalmalı. Palet bunları screenFeatureOn
+ * kapısıyla ekler (`paletSayfalari`): kapı yalnız tek perakende şubesinde, stok açıkken açık; kafede ve "Tümü"de liste aynı
+ */
+export const MAGAZA_PALETI: readonly NavItem[] = [
+  { href: MAGAZA_SAYIM_YOLU, label: "Sayım", icon: ScanBarcode, roles: ["admin", "manager", "staff"], keywords: "mağaza stok sayımı barkod okut say" },
+  { href: MAGAZA_MAL_KABUL_YOLU, label: "Mal kabul", icon: PackagePlus, roles: ["admin", "manager", "staff"], keywords: "mağaza mal kabul gelen ürün ithalat tedarikçi fatura koli barkod okut" },
+  { href: MAGAZA_STOK_CIKISI_YOLU, label: "Stok çıkışı", icon: PackageMinus, roles: ["admin", "manager", "staff"], keywords: "mağaza stok çıkışı hasar kayıp iade numune barkod okut" },
+  // Ürünler ve Ürün bul (KP-23)
+  { href: MAGAZA_URUNLER_YOLU, label: "Ürünler", icon: Tags, roles: ["admin", "manager"], keywords: "mağaza katalog ürün fiyat indirim barkod kategori vergi kodu toplu" },
+  { href: MAGAZA_URUN_BUL_YOLU, label: "Ürün bul", icon: ScanSearch, roles: ["admin", "manager", "staff"], keywords: "mağaza ürün bul fiyat stok renk ebat çeşit barkod okut raf" },
+];
+
+/** Komut paletinin ekranları: menü grupları, alt satır ve (kapı açıksa) mağaza ekranları, bu sırayla */
+export function paletSayfalari(allowed: (i: NavItem) => boolean): NavItem[] {
+  return [...NAV_GROUPS.flatMap((g) => g.items.filter(allowed)), ...NAV_FOOTER.filter(allowed), ...MAGAZA_PALETI.filter(allowed)];
+}
+
+/**
+ * Mağaza şubesinde (tek perakende şubesi, stok açık; magazaEkraniAcik) Sayım alt menünün başına girer: mağazada günün işi
+ * sayımdır. Personelde ve müdürde Ürün bul (KP-23) ikinci, Mal kabul (KP-49) üçüncü hücreye girer: rafta fiyat ve stok sorusu
+ * günün en sık işi, gelen koli her gün okutulur; yöneticinin hücreleri
+ * (Genel bakış, Bugün, Kasa) daha sık iş olduğundan onda Mal kabul ve Stok çıkışı çekmecede (Stok grubu). Stok çıkışı seyrek
+ * iştir: hiçbir rolün alt menüsünde değil, çekmecede ve komut paletinde. Hücre sayısı rolün hücre sayısını aşmaz: aşarsa önce
+ * yedekten (BOTTOM_SPARES) gelen son öğe, kalmazsa çekmeceyi açan "Tümü"den önceki son bağlantı çıkar; boş hücre olmaz
+ * (ızgara öğe sayısı kadar). Kafede ve "Tümü"de liste olduğu gibi döner
+ */
+function magazaninSayimi(role: Role, items: BottomNavItem[], opts: { features?: readonly BranchFeature[]; tip?: SubeTipi | null; para?: string | null }): BottomNavItem[] {
+  if (!BOTTOM_NAV[role].length || !screenFeatureOn(MAGAZA_SAYIM_YOLU, opts.features, opts.tip, opts.para)) return items;
+  const malKabul = role !== "admin" && screenFeatureOn(MAGAZA_MAL_KABUL_YOLU, opts.features, opts.tip, opts.para);
+  const urunBul = role !== "admin" && screenFeatureOn(MAGAZA_URUN_BUL_YOLU, opts.features, opts.tip, opts.para);
+  const basa = [MAGAZA_SAYIM_TAB, ...(urunBul ? [MAGAZA_URUN_BUL_TAB] : []), ...(malKabul ? [MAGAZA_MAL_KABUL_TAB] : [])];
+  const out = [...basa, ...items.filter((i) => !basa.some((b) => b.href === i.href))];
+  const yedek = new Set(BOTTOM_SPARES[role].map((s) => s.href));
+  while (out.length > BOTTOM_NAV[role].length) {
+    let i = out.length - 1;
+    if (basa.length > 1) while (i >= basa.length && !yedek.has(out[i].href)) i--;
+    if (basa.length === 1 || i < basa.length) {
+      i = out.length - 1;
+      while (i > 0 && !out[i].href) i--;
+    }
+    if (i <= 0) break;
+    out.splice(i, 1);
+  }
+  return out;
+}
+
 /**
  * Panel asistanının alt menü sekmesi (docs/ASISTAN.md › Telefonda). Telefonda sağ alttaki yüzen düğme yoktur; asistan
  * alt menünün ortasındaki bu sekmeden açılır. Yalnız yöneticide ve asistan bu kurulumda açıkken (ASISTAN_KAPALI değil):
@@ -761,10 +861,18 @@ export const ASSISTANT_TAB: BottomNavItem = { id: "asistan", label: "Asistan", i
  * Giriş de zaten Genel bakış'ta açılır. Personelin alt menüsü değişmez.
  */
 export function bottomNavFor(role: Role, opts: { assistant?: boolean; features?: readonly BranchFeature[]; tip?: SubeTipi | null; para?: string | null } = {}): BottomNavItem[] {
-  const items = withSpares(BOTTOM_NAV[role], BOTTOM_SPARES[role], opts.features, opts.tip, opts.para);
+  const items = magazaninSayimi(role, withSpares(BOTTOM_NAV[role], BOTTOM_SPARES[role], opts.features, opts.tip, opts.para), opts);
   if (role !== "admin" || !opts.assistant) return items;
   const rest = items.filter((i) => i.id !== "genel");
-  return [...rest.slice(0, 2), ASSISTANT_TAB, ...rest.slice(2)];
+  const out = [...rest.slice(0, 2), ASSISTANT_TAB, ...rest.slice(2)];
+  // Genel bakış zaten yoksa (yabancı para birimli mağaza: yerinde Vardiya, Bugün açık; KP-56) beşi aşan hücre yedekten
+  // gelen son öğedir (Kontrol): hücre sayısı yine beş, boş hücre yok. Kafede ve Türk lirası şubesinde Genel bakış çıkar, liste aynı
+  if (out.length > BOTTOM_NAV[role].length) {
+    const yedek = new Set(BOTTOM_SPARES[role].map((s) => s.href));
+    const i = out.findLastIndex((x) => !!x.href && yedek.has(x.href));
+    if (i >= 0) out.splice(i, 1);
+  }
+  return out;
 }
 
 /**
@@ -814,6 +922,13 @@ const SHORT_TITLES: Record<string, string> = {
   "/panel/hatirlaticilar": "Ödemeler",
   "/panel/hatirlaticilar/nakit": "Nakit planı",
   "/panel/sayim": "Stok sayımı",
+  // Mağazanın sayımı (KP-48a), mal kabulü ve stok çıkışı (KP-49)
+  [MAGAZA_SAYIM_YOLU]: "Sayım",
+  [MAGAZA_MAL_KABUL_YOLU]: "Mal kabul",
+  [MAGAZA_STOK_CIKISI_YOLU]: "Stok çıkışı",
+  // Mağazanın Ürünler ve Ürün bul ekranları (KP-23)
+  [MAGAZA_URUNLER_YOLU]: "Ürünler",
+  [MAGAZA_URUN_BUL_YOLU]: "Ürün bul",
   // Stok sayımı'nın alt ekranı (yalnız Marina; docs/STOK-TAHMINI.md)
   "/panel/sayim/tahmini": "Tahmini stok",
   "/panel/tutarlilik": "Tutarlılık",

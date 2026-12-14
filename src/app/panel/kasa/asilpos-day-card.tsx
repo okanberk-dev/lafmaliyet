@@ -3,6 +3,7 @@ import { Store } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import type { AsilposDayDetail } from "@/lib/asilpos/gun-ayrinti";
+import { IADE_BELGE_BASLIGI, IADE_OZET_BASLIGI } from "@/lib/asilpos/iadeler";
 
 /**
  * Yöneticinin Kasa gün görünümünde AsilPOS gününün ayrıntısı (Faz 2, 23 Kasım 2026; src/lib/asilpos/gun-ayrinti.ts):
@@ -11,14 +12,16 @@ import type { AsilposDayDetail } from "@/lib/asilpos/gun-ayrinti";
  * kodu Pavo kartında. Sunucu bileşeni.
  */
 export function AsilposDayCard({ detail }: { detail: AsilposDayDetail & { sends: number } }) {
-  if (!detail.sections.length && !detail.correction) return null;
+  // Önceki gün iadeleri (KP-17a) aynı ekranda kendi kartında (iade-card.tsx): burada yinelenmez
+  const sections = detail.sections.filter((x) => x.title !== IADE_OZET_BASLIGI && x.title !== IADE_BELGE_BASLIGI);
+  if (!sections.length && !detail.correction) return null;
   const sends = detail.sends > 1 ? `${detail.sends} kez gönderildi; panelde son gönderim` : null;
   return (
     <Card>
       <CardHeader icon={<Store />} title="AsilPOS gün sonu ayrıntısı" description="Yazarkasadan geçmeyen ödemeler, iptaller, yazarkasa Z no ve KDV" />
       <div className="space-y-3 px-5 pb-5 text-sm">
         {detail.correction ? <Notice tone="warn" title={detail.correction} text={sends ?? undefined} /> : sends ? <p className="text-ink-mute">{sends}</p> : null}
-        {detail.sections.map((sec) => (
+        {sections.map((sec) => (
           <section key={sec.title} aria-label={sec.title}>
             <h3 className="text-xs font-medium text-ink-mute">{sec.title}</h3>
             <ul className="divide-y divide-line">

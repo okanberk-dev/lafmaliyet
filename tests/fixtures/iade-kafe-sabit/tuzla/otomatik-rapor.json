@@ -1,0 +1,80 @@
+{
+ "bos": {
+  "v": {
+   "zNo": "1",
+   "okcZNo": "1",
+   "receipts": 10,
+   "zTotal": 3544,
+   "cash": 465,
+   "card": 1789,
+   "mealCard": 290,
+   "online": 0,
+   "other": 1000,
+   "offRevenue": 630,
+   "discounts": 36,
+   "openingCash": 1500,
+   "cashIn": 55,
+   "cashOut": 320,
+   "cashOutNote": null,
+   "countedCash": 1690,
+   "handedOver": 0,
+   "note": "AsilPOS gün sonundan otomatik yazıldı. Açılış AsilPOS'ta beklenenden 100 ₺ fazla (beklenen 1.400 ₺); neden: Sabah bozuk para eklendi. Kapanış notu (AsilPOS): Geç kapanış. Eksik: Banka POS: Pavo gün sonu alınamadı (hata 5085: Gün sonu alınamadı); AsilPOS'ta Yönetim › Yazarkasa POS › Gün sonu (banka) › Cihazda gün sonu al.",
+   "bankPos": null,
+   "okcReceipts": 1,
+   "okcTotal": 280,
+   "okcCash": 0,
+   "okcCard": 280,
+   "okcMealCard": 0,
+   "okcOther": 0,
+   "okcVat": [
+    {
+     "rate": 10,
+     "total": 280,
+     "vat": 25.45
+    }
+   ],
+   "okcVatTotal": 25.45
+  },
+  "beklenen": 1700,
+  "fark": -10
+ },
+ "satirli": {
+  "v": {
+   "zNo": "1",
+   "okcZNo": "1",
+   "receipts": 10,
+   "zTotal": 3544,
+   "cash": 465,
+   "card": 1789,
+   "mealCard": 290,
+   "online": 0,
+   "other": 1000,
+   "offRevenue": 630,
+   "discounts": 36,
+   "openingCash": 1500,
+   "cashIn": 55,
+   "cashOut": 120,
+   "cashOutNote": "Bim, teslim (Ali)",
+   "countedCash": 1690,
+   "handedOver": 0,
+   "note": "AsilPOS gün sonundan otomatik yazıldı. Açılış önceki raporun devrinden 100 ₺ fazla; AsilPOS'taki açılış yazıldı. Neden (AsilPOS): Sabah bozuk para eklendi. Kapanış notu (AsilPOS): Geç kapanış. Eksik: Banka POS: Pavo gün sonu alınamadı (hata 5085: Gün sonu alınamadı); AsilPOS'ta Yönetim › Yazarkasa POS › Gün sonu (banka) › Cihazda gün sonu al.",
+   "bankPos": null,
+   "okcReceipts": 1,
+   "okcTotal": 280,
+   "okcCash": 0,
+   "okcCard": 280,
+   "okcMealCard": 0,
+   "okcOther": 0,
+   "okcVat": [
+    {
+     "rate": 10,
+     "total": 280,
+     "vat": 25.45
+    }
+   ],
+   "okcVatTotal": 25.45
+  },
+  "beklenen": 1900,
+  "fark": -210
+ }
+}

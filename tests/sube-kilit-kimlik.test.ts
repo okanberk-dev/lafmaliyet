@@ -42,7 +42,10 @@ test("#14 staffBranchRefusal: yönetici sorgusuz serbest; kilit isteğin kullan�
   const fn = body(read("src/server/branch-scope.ts"), "export async function staffBranchRefusal(");
   // Rol kısayolu yok: müdür çekirdeğe "admin" düzeyinde gelir, kilit oturumdan (yöneticide lockedBranch null, sorgu yok sayılır)
   assert.doesNotMatch(fn, /if \(me\.role === "admin"\) return null;/);
-  assert.match(fn, /return otherBranchError\(branchId, branches, await lockedBranch\(branches\)\);/);
+  // Kilit gorunurSubeler'den (lockedBranch); kilitsiz personelde mağaza ve yurt dışı şubesinin kaydı da reddedilir (KP-56 kural b)
+  assert.match(fn, /const g = await gorunurSubeler\(\);/);
+  assert.match(fn, /return otherBranchError\(branchId, g\.kutuk, g\.kilit\) \?\? gorunmeyenSubeRet\(g, branchId, "kayit"\);/);
+  assert.match(body(read("src/server/branch-scope.ts"), "export async function gorunurSubeler("), /const kilit = await lockedBranch\(kutuk\);/);
 });
 
 test("#14 kasadan çıkan: kapı var olan satırın her işleminde (düzeltme, silme, istek, fiş) şubeye sorar, günden önce", () => {

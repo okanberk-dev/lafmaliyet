@@ -1,0 +1,162 @@
+{
+ "sections": [
+  {
+   "title": "Ödemeler (AsilPOS)",
+   "rows": [
+    [
+     "Yazarkasadan geçmeyen kart",
+     "1.509 ₺"
+    ],
+    [
+     "Yazarkasadan geçmeyen nakit",
+     "465 ₺"
+    ],
+    [
+     "Ödeme iptalleri",
+     "2 · 255 ₺"
+    ]
+   ]
+  },
+  {
+   "title": "İptal edilen kalemler",
+   "rows": [
+    [
+     "İptal, hazırlanmıştı (zayi)",
+     "1 kalem · 200 ₺"
+    ],
+    [
+     "İptal, hazırlanmamıştı",
+     "2 kalem · 325 ₺ · tüketim değil"
+    ],
+    [
+     "İade (kapanmış adisyondan)",
+     "1 kalem · 195 ₺"
+    ]
+   ]
+  },
+  {
+   "title": "Yazarkasa ve KDV",
+   "rows": [
+    [
+     "Yazarkasa Z no",
+     "1"
+    ],
+    [
+     "Cihaz belgesi",
+     "1 belge · 280 ₺"
+    ],
+    [
+     "KDV %10",
+     "matrah 2.312,74 ₺ · KDV 231,26 ₺"
+    ],
+    [
+     "KDV %20",
+     "matrah 833,33 ₺ · KDV 166,67 ₺"
+    ]
+   ]
+  },
+  {
+   "title": "Kasa açılışı (AsilPOS)",
+   "rows": [
+    [
+     "Beklenen açılış",
+     "1.400 ₺"
+    ],
+    [
+     "Açılış farkı",
+     "+100 ₺"
+    ],
+    [
+     "Farkın nedeni",
+     "Sabah bozuk para eklendi"
+    ]
+   ]
+  },
+  {
+   "title": "Kasa hareketleri (AsilPOS)",
+   "rows": [
+    [
+     "Harcama",
+     "1 · 120 ₺"
+    ],
+    [
+     "Teslim",
+     "1 · 200 ₺"
+    ],
+    [
+     "Teslim · Patron",
+     "1 · 200 ₺"
+    ],
+    [
+     "Kasaya giren (giriş)",
+     "1 · 50 ₺"
+    ]
+   ]
+  },
+  {
+   "title": "Kasaya giren ve tahsilat (AsilPOS)",
+   "rows": [
+    [
+     "Nakit bahşiş",
+     "5 ₺"
+    ],
+    [
+     "Kartla tahsilat (cari)",
+     "1 · 400 ₺"
+    ]
+   ]
+  },
+  {
+   "title": "Kapanış (AsilPOS)",
+   "rows": [
+    [
+     "Kapanış notu",
+     "Geç kapanış"
+    ],
+    [
+     "Föyde sayılan · Kredi kartı",
+     "1.285 ₺"
+    ],
+    [
+     "Vardiya devri 1",
+     "sayılan 1.695 ₺ · fark −5 ₺ · onaylanmadı"
+    ]
+   ]
+  },
+  {
+   "title": "İndirimler (AsilPOS)",
+   "rows": [
+    [
+     "İndirim satırı",
+     "1 · 36 ₺"
+    ],
+    [
+     "1. Müdavim",
+     "36 ₺"
+    ]
+   ]
+  },
+  {
+   "title": "Gönderim",
+   "rows": [
+    [
+     "Gönderim",
+     "1. gönderim"
+    ]
+   ]
+  }
+ ],
+ "refunds": [
+  {
+   "name": "Kredi kartı",
+   "amount": "195 ₺",
+   "reason": "İade: Soğuk geldi"
+  },
+  {
+   "name": "Nakit",
+   "amount": "60 ₺",
+   "reason": "Kartla ödeyecek"
+  }
+ ],
+ "correction": "Düzeltme: gün yeniden açıldı (Geç gelen masa)"
+}

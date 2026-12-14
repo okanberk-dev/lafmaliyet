@@ -1,0 +1,140 @@
+"use client";
+
+import { CheckCircle2, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
+import { useActionTransition } from "@/components/ui/action-error";
+import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, sayimEylemHatasi, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
+import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
+import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
+import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
+import type { SubeDili } from "@/lib/sube-tipi";
+import { stokSayiminiOnayla } from "@/server/actions/stok-belgesi";
+
+import { genelMetin, Uyari } from "./sayim-bitir";
+
+/*
+ * Onay (KP-48b; yalnız `stok.onay`, incelemede): kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçimi zorunlu
+ * (varsayılan YOK; seçilmeden düğme kapalı, sunucu da reddeder). Pencere "Onay geri alınmaz; kasa uygulamadan önce geri
+ * çekebilirsiniz" der ve özeti gösterir: stoğu değişecek ürün, sıfırlanacak ürün, eksik ve fazla adet. Kasa eğitim kipindeyse
+ * uyarır. Para değeri yok (KP-56)
+ */
+
+export interface OnayOzeti {
+  farkOlan: number;
+  eksik: number;
+  fazla: number;
+  sayilmayan: number;
+  sayilmayanBeklenen: number;
+}
+
+export function SayimOnayPaneli({ belgeId, surum, dil, ozet, egitim, kasa }: { belgeId: number; surum: number; dil: SubeDili; ozet: OnayOzeti; egitim: boolean; kasa: KasaStokDurumu }) {
+  const om = onayMetinleri(dil);
+  const router = useRouter();
+  const [karar, setKarar] = useState<SayilmayanlarKarari | null>(null);
+  const [acik, setAcik] = useState(false);
+  const [hata, setHata] = useState<SayimEylemHatasi | null>(null);
+  const [bekliyor, basla] = useActionTransition();
+  const sor = kararGerekli(ozet.sayilmayan);
+  const etkin = onayDugmesiEtkin({ durum: "incelemede", sayilmayan: ozet.sayilmayan, karar, bekliyor });
+  const gidecek = gonderilecekKarar(ozet.sayilmayan, karar);
+  const { degisecek, sifirlanacak } = kararlaDegisen(ozet, gidecek);
+
+  const onayla = () => {
+    if (!gidecek) {
+      setHata({ kod: "karar_yok" });
+      return;
+    }
+    setHata(null);
+    basla(async () => {
+      try {
+        const r = await stokSayiminiOnayla(belgeId, { sayilmayanlar: gidecek, surum });
+        if (!r.ok) {
+          setHata(sayimEylemHatasi(r.error));
+          return;
+        }
+        setAcik(false);
+        router.refresh();
+      } catch {
+        setHata({ kod: "genel", metin: "" });
+      }
+    });
+  };
+
+  const secenek = (deger: SayilmayanlarKarari, ad: string, aciklama: string) => (
+    <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-2xl px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2">
+      <input type="radio" name={`sayilmayanlar-${belgeId}`} value={deger} checked={karar === deger} onChange={() => setKarar(deger)} className="mt-1 size-5 accent-[var(--color-accent)]" data-karar={deger} />
+      <span className="min-w-0">
+        <span className="block font-medium text-ink">{ad}</span>
+        <span className="block text-sm text-ink-mute">{aciklama}</span>
+      </span>
+    </label>
+  );
+
+  return (
+    <section className="flex flex-col gap-3 rounded-2xl bg-surface p-4 ring-1 ring-line" aria-labelledby={`onay-${belgeId}`} data-onay-paneli="">
+      <h2 id={`onay-${belgeId}`} className="text-base font-semibold text-ink">
+        {om.onayBaslik}
+      </h2>
+      {egitim ? <Uyari ton="warn">{om.egitimUyarisi}</Uyari> : null}
+      {kasa !== "destekliyor" ? <Uyari ton="warn">{om.kasaStok[kasa]}</Uyari> : null}
+      {sor ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium text-ink">{om.karar}</legend>
+          <p className="mb-1 text-sm text-ink-mute">{om.kararAciklama(ozet.sayilmayan)}</p>
+          {secenek("degistirme", om.degistirme, om.degistirmeAciklama)}
+          {secenek("sifirla", om.sifirla, om.sifirlaAciklama(ozet.sayilmayanBeklenen))}
+        </fieldset>
+      ) : null}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <Button variant="primary" size="lg" disabled={!etkin} onClick={() => setAcik(true)} data-onayla="">
+          <CheckCircle2 size={18} aria-hidden="true" />
+          {om.onayla}
+        </Button>
+        {sor && !karar ? <p className="text-sm text-ink-mute">{om.kararSecin}</p> : null}
+      </div>
+      <Dialog
+        open={acik}
+        onClose={() => !bekliyor && setAcik(false)}
+        title={om.onayPencereBaslik}
+        description={om.onayGeriAlinmaz}
+        closeLabel={om.kapat}
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" size="lg" onClick={() => setAcik(false)} disabled={bekliyor}>
+              {om.vazgec}
+            </Button>
+            {hata?.kod === "belge_degisti" ? (
+              <Button variant="primary" size="lg" onClick={() => window.location.reload()}>
+                {om.yenidenYukle}
+              </Button>
+            ) : (
+              <Button variant="primary" size="lg" onClick={onayla} disabled={!etkin} data-onay-onay="">
+                {bekliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : null}
+                {bekliyor ? om.onaylaniyor : om.onayla}
+              </Button>
+            )}
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3" lang={dil} data-onay-penceresi="">
+          <ul className="flex flex-col gap-1.5 text-sm text-ink">
+            <li data-degisecek={degisecek}>{om.degisecek(degisecek)}</li>
+            {sor ? <li data-sifirlanacak={sifirlanacak}>{gidecek === "sifirla" ? om.sifirlanacak(sifirlanacak) : om.sayilmayanDegismez(ozet.sayilmayan)}</li> : null}
+            <li className="text-ink-mute">{om.eksikFazla(ozet.eksik, ozet.fazla)}</li>
+          </ul>
+          {egitim ? <Uyari ton="warn">{om.egitimUyarisi}</Uyari> : null}
+          {hata ? (
+            <Uyari ton="bad" alert>
+              {hata.kod === "genel" && !hata.metin ? genelMetin(dil) : om.hata(hata)}
+            </Uyari>
+          ) : null}
+        </div>
+      </Dialog>
+    </section>
+  );
+}

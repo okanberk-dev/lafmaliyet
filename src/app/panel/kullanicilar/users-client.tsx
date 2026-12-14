@@ -45,6 +45,11 @@ const count = (v: number) => num(Math.round(v), 0);
 export interface UserBranchOption {
   id: string;
   name: string;
+  /**
+   * Mağaza ya da yurt dışı şubesi (KP-56 kural a; src/lib/perakende/magaza-yetkileri.ts › subesizKalamaz): personeli
+   * şubesiz kalamaz, "Bütün şubeler"e girmez. Yalnız öyleyse gelir; kafede alan bugünkü gibi
+   */
+  subesizKalamaz?: true;
 }
 
 /** Şube seçenekleri pencerelere bağlamla iner (UsersEditor sağlar) */
@@ -63,8 +68,10 @@ function useBranchName(id: string | null): string | null {
  */
 function UserBranchField({ id, value, onChange, required = false }: { id: string; value: string; onChange: (v: string) => void; required?: boolean }) {
   const branches = useContext(BranchesContext);
+  // Mağaza ya da yurt dışı şubesi varsa (KP-56): tek şubede de gösterilir, ipucu şubesiz kuralını söyler
+  const magaza = branches.some((b) => b.subesizKalamaz);
   // Müdürde şube zorunlu (docs/ROLLER.md): tek şube açıkken de gösterilir, "Bütün şubeler" yok
-  if (branches.length < 2 && !value && !required) return null;
+  if (branches.length < 2 && !value && !required && !magaza) return null;
   return (
     <Field
       label="Şube"
@@ -72,7 +79,9 @@ function UserBranchField({ id, value, onChange, required = false }: { id: string
       hint={
         required
           ? "Müdür yalnız bu şubeyi görür ve yönetir; öteki şubeler ona kapalıdır. Zorunlu."
-          : "Personel paneli bu şubede açar; kasa raporu ve kontrol listeleri bu şubenin olur. Bütün şubeler: kişi şubeyi kendisi seçer."
+          : `Personel paneli bu şubede açar; kasa raporu ve kontrol listeleri bu şubenin olur. Bütün şubeler: kişi şubeyi kendisi seçer.${
+              magaza ? " Mağaza ve yurt dışı şubeleri Bütün şubeler'e girmez: o şubelerin personeline şubesini seçin, sonra şubesiz yapılamaz." : ""
+            }`
       }
     >
       <Select id={id} value={value} onChange={(e) => onChange(e.target.value)} required={required}>

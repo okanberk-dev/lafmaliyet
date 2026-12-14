@@ -390,7 +390,8 @@ test("kasa raporunun kart karşılaştırması yazarkasadan geçmeyen kartı yaz
   // Her okur aynı özeti alır: formun kartı, kayıtlı görünüm, yöneticinin penceresi, Onaylar, günden güne, metinler
   assert.match(read("src/server/data/cash-photos.ts"), /offDevice: asilpos\.day\?\.offDevice \?\? null/);
   // Gün sonu tam: cihazda iptal edilen belge de (okc.voided) yazarkasadan geçmeyene eklenir
-  assert.equal(read("src/server/data/asilpos-day.ts").match(/asilposDayOf\(z\.data, r(ow)?\.receivedAt, offDeviceOf\(r(ow)?\.offDevice\), okcOf\(r(ow)?\.okc\)\)/g)?.length, 2);
+  // Önceki gün iadeleri (KP-17a, mağaza kasası) da aynı okuyuculardan: nakit iade gün içinde çıkana katılır
+  assert.equal(read("src/server/data/asilpos-day.ts").match(/asilposDayOf\(z\.data, r(ow)?\.receivedAt, offDeviceOf\(r(ow)?\.offDevice\), okcOf\(r(ow)?\.okc\), iadelerOf\(r(ow)?\.iadeler\)\)/g)?.length, 2);
   const form = read("src/app/panel/kasa/cash-form.tsx");
   assert.match(form, /offDevice=\{asilpos\?\.offDevice \?\? null\}/);
   assert.match(form, /cardExtra: asilpos\?\.cardExtra \?\? null, offDevice: asilpos\?\.offDevice \?\? null/);

@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, gte, inArray } from "drizzle-orm";
 
-import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, toplamaSubeleri } from "@/lib/branches";
 import { aySonuOf } from "@/lib/calc/ay-sonu";
 import { aySonuWeekly } from "@/lib/calc/ay-sonu-text";
 import type { Model } from "@/lib/calc/engine";
@@ -161,10 +161,10 @@ const kasa: Collector = {
         "fotoğraf",
       ),
     ]);
-    // Birden çok kasa açıkken eksik maddesi şubeyi yazar ve o şubenin kasasına bağlanır (tek kasada şube yazılmaz)
+    // Birden çok kasa açıkken eksik maddesi şubeyi yazar ve o şubenin kasasına bağlanır (tek kasada şube yazılmaz). Özet
+    // işletme genelidir ve yalnız ana para birimindeki kasaları toplar (P4, P6: toplamaSubeleri; raporlar da öyle okunur)
     const all = await listBranches().catch(() => []);
-    // para-kapsamı: P6 (e-posta): haftalık özet toplamaSubeleri'ne geçecek
-    const tills = tillBranches(all);
+    const tills = toplamaSubeleri(all);
     const branchOf = (id: string) => (tills.length > 1 ? tills.find((b) => b.id === id) : undefined);
     // Ciro ay bilgisinin kuralıyla: Z toplamının içindeki ödenmez / ikram düşer (dayRevenue; denetim 13 Kasım HM-08)
     const rows = reports.map((r) => ({

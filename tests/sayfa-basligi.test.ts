@@ -105,6 +105,9 @@ test("paletin kare adresli her kaydı var olan bir çapaya iner", () => {
     "/panel/ayarlar#gecmis": ["src/app/panel/ayarlar/sections.ts", /id: "gecmis"/],
     "/panel/ayarlar#yedek": ["src/app/panel/ayarlar/sections.ts", /id: "yedek"/],
     "/panel/parasut#urun-baglantilari": ["src/app/panel/parasut/breakdowns.ts", /export const LINKS_ID = "urun-baglantilari";/],
+    // Sade Vergi'nin kartları (docs/VERGI.md): kart kimliği kartın anahtarı
+    "/panel/vergi#kdv": ["src/app/panel/vergi/page.tsx", /<Card id=\{k\.key\}/],
+    "/panel/vergi#gecici": ["src/lib/vergi/kartlar.ts", /key: "gecici",/],
   };
   const hashed = [...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER].filter((i) => i.href.includes("#")).map((i) => i.href);
   assert.deepEqual([...hashed].sort(), Object.keys(ANCHORS).sort());
@@ -136,6 +139,7 @@ test("paletin kare adresli her kaydı var olan bir çapaya iner", () => {
     // Bölümün eski adlı çapası da (HASH_ALIASES) aynı bölüme iner
     "/panel/ayarlar": ["src/app/panel/ayarlar/section-card.tsx", /\[id, \.\.\.\(HASH_ALIASES\[id\] \?\? \[\]\)\]\.some\(\(h\) => window\.location\.hash === `#\$\{h\}`\)/],
     "/panel/parasut": ["src/app/panel/parasut/page.tsx", /<HashScroll \/>/],
+    "/panel/vergi": ["src/app/panel/vergi/page.tsx", /<HashScroll \/>/],
   };
   assert.deepEqual([...new Set(hashed.map((h) => h.split("#")[0]))].sort(), Object.keys(LANDS).sort());
   for (const [path, [file, re]] of Object.entries(LANDS)) assert.match(read(file), re, path);

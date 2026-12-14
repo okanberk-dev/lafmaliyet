@@ -5,6 +5,7 @@ import { dayRevenue } from "./cash-revenue";
 import { money } from "./format";
 import { okcFromDevice, okcHasFigures, okcReconcile, sameVat, type OkcReconcileLine, type OkcReportFields, type OkcVatLine } from "./okc-z";
 import { asilposDiffsLine, type AsilposDiff } from "./asilpos/diffs";
+import { iadeTextLines, type IadeOzeti } from "./asilpos/iadeler";
 import { staffAutoNote } from "./asilpos/foto";
 import { BLIND_TEXT, blindNote } from "./asilpos/kor-kasa";
 import { photoDiffText, type PhotoDiff } from "./photo-read/kasa";
@@ -752,6 +753,12 @@ export interface CashReportExtras {
    * fazlası; yoksa null. Yöneticinin metninde (e-posta) satır, Kontrol listesinde ve ay listesinde "Fişsiz çıkış: X ₺"
    */
   unreceipted?: number | null;
+  /**
+   * Önceki gün iadeleri (KP-17a, mağaza kasası; gövdenin `iadeler`'i): Z bölümünden sonra ayrı bölüm (iadeTextLines).
+   * Nakdi `cashOuts`'ta "Önceki gün nakit iadesi" satırıdır. Belgesiz özet (iadeOzetiOf): ekler tarayıcıya da gider.
+   * Kafede yok: metin bugünkü gibi
+   */
+  iadeler?: IadeOzeti | null;
 }
 
 /**
@@ -1016,10 +1023,10 @@ export const unreceiptedLabel = (amount: number) => `Fişsiz çıkış: ${money(
 
 /**
  * Rapor metninin bölümünün anahtarı, WhatsApp metnindeki sırayla: başlık (rapor numarası, tarih ve kişi, Z no, fotoğraf,
- * farklı yazılanlar, değişen), Z, kasa (nakit; kasadan çıkan satırlar "Gün içinde çıkan"ın altında), kart ya da yazarkasa
- * Z, zayi ve ikram, not
+ * farklı yazılanlar, değişen), Z, önceki gün iadeleri (mağaza kasası; yalnız iade varken), kasa (nakit; kasadan çıkan
+ * satırlar "Gün içinde çıkan"ın altında), kart ya da yazarkasa Z, zayi ve ikram, not
  */
-export type CashTextSectionKey = "head" | "z" | "kasa" | "kart" | "waste" | "note";
+export type CashTextSectionKey = "head" | "z" | "iade" | "kasa" | "kart" | "waste" | "note";
 
 /**
  * Rapor metninin bir bölümü: satırları WhatsApp'ın biçimiyle (`*kalın*`; başlıklı bölümün ilk satırı `*Başlık*`). Boş
@@ -1112,6 +1119,8 @@ export function cashReportSections(
   const blocks: CashTextSection[] = [
     { key: "head", lines: head },
     { key: "z", lines: z },
+    // Önceki gün iadeleri (KP-17a; kasanın metniyle aynı yerde ve satırlarla): iade yoksa bölüm yok
+    { key: "iade", lines: iadeTextLines(meta.iadeler, f.zTotal) },
     { key: "kasa", lines: kasa },
     { key: "kart", lines: kart },
     { key: "waste", lines: waste },

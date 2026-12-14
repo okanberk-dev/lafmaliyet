@@ -15,7 +15,7 @@ import { test } from "node:test";
 
 import { CLAUDE_NOTE, sessionsNote } from "../src/app/panel/hesap/session-note";
 import { passwordProblem } from "../src/lib/password-rules";
-import { ADMIN_ONLY_PATHS, retiredRedirect, STAFF_PATHS } from "../src/lib/roles";
+import { ADMIN_ONLY_PATHS, canOpen, MAGAZA_PATHS, MAGAZA_YONETIM_PATHS, retiredRedirect, STAFF_PATHS } from "../src/lib/roles";
 import { isSetupEnded, openPendingSecret, pendingSecret, SETUP_EXPIRED, SETUP_MAX, SETUP_MINUTES, SETUP_STOPPED } from "../src/lib/two-factor-setup";
 import { WRONG_APP_CODE, WRONG_RECOVERY_CODE, wrongLoginCodeMessage } from "../src/server/auth/totp";
 import { adminPages, linkFor, liveLeaks, panelRoutes, scanStaffLeaks, staffPages, streamRedirect } from "../scripts/personel-sizinti";
@@ -154,6 +154,11 @@ test("sızıntı betiği: ekranlar sayfa dosyalarından ve roles.ts'ten; kaldır
   // Özel günler (L5): yönlendirme sayfası durur ama Bugün'e değil Kasa raporu'na gider (kaldırılan ekranlar döngüsü)
   assert.ok(!admin.includes("/panel/ozel-gunler") && !staff.includes("/panel/ozel-gunler"));
   assert.ok(!staff.some((p) => admin.includes(p)));
+  // Ürünleri içe aktar (KP-21): Ürünler'in altında, personele kapalı (sızıntı taraması yönetici ekranı olarak dener)
+  assert.ok(admin.includes("/panel/magaza/urunler/ice-aktar") && !staff.includes("/panel/magaza/urunler/ice-aktar"), "içe aktarma yönetici ekranı");
+  assert.equal(canOpen("staff", "/panel/magaza/urunler/ice-aktar"), false, "personel içe aktarmayı açamaz");
+  assert.equal(canOpen("manager", "/panel/magaza/urunler/ice-aktar"), true, "müdür açar");
+  assert.equal(canOpen("admin", "/panel/magaza/urunler/ice-aktar"), true, "yönetici açar");
   // ₺: kasa, Bugün, reçete defteri ve hatırlatıcılarım gösterebilir; Stok sayımı ve karaoke gösteremez
   const lira = Object.fromEntries(staffPages(routes, "2026-11-14").map((p) => [p.path, p.lira]));
   assert.equal(lira["/panel/sayim"], false);
@@ -179,16 +184,19 @@ function fakePanel(o: { leak: boolean }) {
     const rsc = req.headers.rsc === "1";
     seen.push(`${rsc ? "RSC " : ""}${url.pathname}${url.search.replace(/[?&]_rsc=[^&]*/, "")}`);
     const redirect = (to: string) => res.writeHead(307, { location: to }).end();
-    // Kaldırılan ekranlar (proxy gibi oturumdan önce); sızıntılı panelde Vergi'nin yönlendirmesi unutulmuş
+    // Kaldırılan ekranlar (proxy gibi oturumdan önce); sızıntılı panelde Mutabakat'ın yönlendirmesi unutulmuş
     const retired = retiredRedirect(url.pathname);
-    if (retired && !(o.leak && url.pathname.startsWith("/panel/vergi"))) return redirect(retired);
+    if (retired && !(o.leak && url.pathname.startsWith("/panel/mutabakat"))) return redirect(retired);
     if (req.headers.cookie !== "laf_session=personel") return res.writeHead(401).end();
     if (url.pathname === "/api/canli") {
       const amount = o.leak ? 45000 : null;
       return res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ me: { id: 2, role: "staff" }, karaoke: { sessions: [{ totalMinor: amount, refundMinor: null }] } }));
     }
     const path = url.pathname;
-    const staffPath = (STAFF_PATHS as readonly string[]).some((p) => path === p || path.startsWith(`${p}/`)) && !ADMIN_ONLY_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
+    // Proxy'nin kuralı (roles.ts canOpen): personel yolları ve mağaza ekranları (KP-48a); mağazanın Ürünler'i (KP-23) personele kapalı
+    const staffPath =
+      ([...STAFF_PATHS, ...MAGAZA_PATHS] as readonly string[]).some((p) => path === p || path.startsWith(`${p}/`)) &&
+      !([...ADMIN_ONLY_PATHS, ...MAGAZA_YONETIM_PATHS] as readonly string[]).some((p) => path === p || path.startsWith(`${p}/`));
     if (!staffPath) return redirect("/panel/bugun");
     if (rsc && !url.searchParams.has("_rsc")) return redirect(`${path}${url.search ? `${url.search}&` : "?"}_rsc=abc`);
     let body = `<html><body>${path}</body></html>`;
@@ -223,9 +231,11 @@ test("sızıntı betiği, sahte panele karşı: Stok sayımı'nın yönlendirme 
   assert.ok(dirty.seen.includes("/panel/kontrol/7"), "kontrol listesinin bağlantısı");
   assert.ok(!dirty.seen.includes("/panel/tahmin"));
   assert.ok(dirty.seen.includes("/panel/karaoke/doluluk") && dirty.seen.includes("RSC /panel/karaoke/doluluk"));
-  // Kaldırılan Vergi'nin eski adresi Genel bakış'a notla yönlenmeli (27 Kasım 2026); Bugün'e düşmesi hatadır
-  assert.ok(dirty.seen.includes("/panel/vergi") && dirty.seen.includes("/panel/vergi/eski-alt-sayfa"));
-  assert.ok(dirty.failures.includes("/panel/vergi: kaldırılan ekran /panel?kaldirildi=vergi adresine yönlenmedi (307 /panel/bugun)"), dirty.failures.join("\n"));
+  // Kaldırılan Mutabakat'ın eski adresi Gelir-gider'e notla yönlenmeli (28 Kasım 2026); Bugün'e düşmesi hatadır
+  assert.ok(dirty.seen.includes("/panel/mutabakat") && dirty.seen.includes("/panel/mutabakat/eski-alt-sayfa"), "eski adres ve alt sayfası denendi");
+  assert.ok(dirty.failures.includes("/panel/mutabakat: kaldırılan ekran /panel/gelir-gider?kaldirildi=mutabakat adresine yönlenmedi (307 /panel/bugun)"), dirty.failures.join("\n"));
+  // Vergi'nin eski alt sayfaları sade Vergi'ye yönlenir (14 Aralık 2026)
+  assert.ok(dirty.seen.includes("/panel/vergi/demirbas") && !dirty.failures.some((f) => f.startsWith("/panel/vergi")), "eski Vergi alt sayfası yönlendi");
 
   const clean = await withPanel({ leak: false }, (base) => scanStaffLeaks({ base, cookie: "laf_session=personel", today: "2026-11-14", log: () => {} }));
   assert.deepEqual(clean.failures, []);
