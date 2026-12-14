@@ -64,7 +64,7 @@ harcaması varsa uyarı çıkar, şirket tipi "şahıs" seçilirse Ödemeler'in 
 | `kategorisiz-kart-harcamasi` | Aylık harcamalar'da yazılamamış şirket kartı harcaması uyarısı (neden, tutar, "Kasada aç"); yalnız okur, hiçbir toplam bu listeyi okumaz | Uyarının görünümü tarayıcıda bakılmadı |
 | `magaza-secici-kapsami` | KP-56'nın şube seçicisi: kasa, vardiya ve stok sayfalarının şube sorusu `gorunurSubeler`'den (şubesiz personele mağaza çıkmaz); stok sayfalarında yalnız ekranın açık olduğu şubeler (mağaza kimseye çıkmaz), tek kafede soru yok | `scripts/magaza-yetkileri-e2e.ts`'e eklenen tarayıcı adımı hiç koşmadı (CI'da e2e işi yok; elle: predeploy, `next build`, port 3925) |
 | `magaza-belge-bildirimi` | KP-53: onay bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı zilde ("Onaylar") ve telefonda (Onay bildirimleri); alıcı yönetici ve o mağazanın müdürü; kafe zili aynı | — |
-| `magaza-menu-ucu` | KP-22'nin panel payı: perakende şubede kasanın menü ucu kataloğu `r<id>` kalemleriyle verir, katalog yazımları menü işaretini aynı işlemde oynatır; kafe yanıtı ve sabit testleri aynı. Türkiye'deki mağazanın ürünleri gönderilmez (`kdv_yok`, aşağıdaki soru) | KP-22'nin kasa payı (lafpos: mağaza alanlarının kasanın ürün tablosuna yazılması, `docs/03-ENTEGRASYON.md` §4e/§4i) |
+| `magaza-menu-ucu` | KP-22'nin panel payı: perakende şubede kasanın menü ucu kataloğu `r<id>` kalemleriyle verir, katalog yazımları menü işaretini aynı işlemde oynatır; kafe yanıtı ve sabit testleri aynı. Türkiye'deki mağazanın ürünleri gönderilmez (`kdv_yok`, aşağıdaki soru) | KP-22'nin kasa payı (`lafpos`: mağaza alanlarının kasanın ürün tablosuna yazılması, `docs/03-ENTEGRASYON.md` §4e/§4i) |
 | `magaza-stok-ekrani` | KP-24a: Stok özeti ekranı (`/panel/magaza/stok`; yönetici değerle, müdür değersiz, personel açamaz) | KP-24b (sayım onayında farkın para değeri); ekranın telefon ve tablet görünümü (320 ve 768 px) tarayıcıda hiç bakılmadı |
 
 **Sahibe sorular (hepsi varsayımla ilerledi; yanıtlar yalnız ayar, kural ve metin değiştirir):**
@@ -88,7 +88,7 @@ harcaması varsa uyarı çıkar, şirket tipi "şahıs" seçilirse Ödemeler'in 
 
 **Açık kalanlar:** Vergi: Ocak'ta 2027 kural dosyası (§6 Takvim). Ödemeler'in vergi şablonları, KP-56'nın şube seçicisi ve
 mağazanın "onay bekliyor" bildirimi (KP-53) mağaza paketinde (yukarıda; PR birleşince kapanır). Mağaza paketinden bilerek
-kalanlar: KP-24b, KP-22'nin kasa payı (lafpos), şube seçicisinin hiç koşmamış tarayıcı adımı, Stok özeti'nin telefon ve tablet
+kalanlar: KP-24b, KP-22'nin kasa payı (`lafpos`), şube seçicisinin hiç koşmamış tarayıcı adımı, Stok özeti'nin telefon ve tablet
 görünümü (tablonun son sütunu).
 
 **iz denetimi:** bu ortam PR gövdelerinin sonuna kendi araç satırını eklemeye devam ediyor; bu oturumun bütün PR'larında
