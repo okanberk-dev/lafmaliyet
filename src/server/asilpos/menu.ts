@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import { ASILPOS_VERSION } from "@/lib/asilpos/day";
 import { checkAsilposRequest, wrongBranchBody } from "@/lib/asilpos/request";
@@ -27,10 +27,12 @@ import {
   yeniSubeMenuKaynagi,
 } from "@/lib/menu/pos-menu";
 import { posMenuImageBase, siteGorselAdresi } from "@/lib/menu/urun-gorseli";
+import { isTuruOf } from "@/lib/sube-tipi";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { lockGroup, putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { loadBranchMenu, touchBranchMenu } from "@/server/menu/sale-items";
+import { perakendeKasaMenusu } from "@/server/perakende/kasa-menu";
 import { siteUrl } from "@/server/site-link";
 
 /**
@@ -127,12 +129,24 @@ export async function yeniSubeKipiniYaz(tx: Tx, branch: { id: string; kind: stri
   return kip;
 }
 
+/** Anahtarın şubesi mağaza mı (iş türü perakende); yalnız `r` biçimli `after`'ın denetimi okur */
+async function magazaSubesiMi(db: DB, branchId: string): Promise<boolean> {
+  const [sube] = await db.select({ businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, branchId));
+  return !!sube && isTuruOf(sube.businessType) === "perakende";
+}
+
 /**
  * Şubenin içeriği: kalemler ve kategoriler (saf kural src/lib/menu/pos-menu.ts › posMenuContent). Sitenin kategorisi ve
  * sırası sitenin son listesinin kopyasından (integration_state › `menu_site_items` ve `menu_sync.siteCategories`;
- * src/server/site-menu/sync.ts yazar). Listeye giremeyen kalem (satırsız) günlüğe düşer
+ * src/server/site-menu/sync.ts yazar). Listeye giremeyen kalem (satırsız) günlüğe düşer.
+ *
+ * **Mağaza şubesi** (iş türü perakende; KP-22): içerik yalnız şubenin perakende kataloğundan gelir
+ * (src/server/perakende/kasa-menu.ts), kafenin satış kalemi karışmaz. Kafe şubesinde o dosyaya inilmez ve perakende tablosu
+ * okunmaz: iş türü şubenin satırından okunur, kafe dalı bugünkü okumanın aynısıdır
  */
 export async function loadPosMenuContent(db: DB, branchId: string, now: Date): Promise<PosMenuContent> {
+  const [sube] = await db.select({ businessType: s.branches.businessType, country: s.branches.country, locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, branchId));
+  if (sube && isTuruOf(sube.businessType) === "perakende") return perakendeKasaMenusu(db, { id: branchId, country: sube.country, locale: sube.locale });
   const menu = await loadBranchMenu(branchId, now, db);
   if (menu.skipped.length) console.warn(`[asilpos menu] sube=${branchId} listeye giremeyen kalem: ${menu.skipped.map((x) => `${x.id}:${x.reason}`).slice(0, 20).join(",")}`);
   if (!menu.items.length) return { categories: [], items: [] };
@@ -225,10 +239,11 @@ const fail = (status: number, body: Record<string, unknown>, headers: Record<str
 
 /**
  * İmza, sorgu, şube ve hız denetimi; sonra yanıt (tasarım §3.4). Sıra: anahtar yok 503, imza 401, bilinmeyen sorgu ya da
- * bozuk `after` 400 `{ error: "invalid", field }`, sorgudaki şube anahtarın şubesi değilse 409 `{ error: "wrong_branch",
- * sube, expected }`, şube başına dakikada 12'den çok istek 429 `{ error: "rate_limited" }` + `Retry-After`. Hız sınırı
- * imzadan sonra sayılır: imzasız istek şubenin hakkını tüketemez. 200: `{ version, now, sube, kaynak, isaret, nextPriceAt,
- * complete, imageBase, categories, items }` (+ `nextAfter`, liste tamamlanmadıysa); 304: gövdesiz. İkisi de `ETag` taşır
+ * bozuk `after` 400 `{ error: "invalid", field }` (mağaza olmayan şubede `r` biçimli `after` da; KP-22), sorgudaki şube
+ * anahtarın şubesi değilse 409 `{ error: "wrong_branch", sube, expected }`, şube başına dakikada 12'den çok istek 429
+ * `{ error: "rate_limited" }` + `Retry-After`. Hız sınırı imzadan sonra sayılır: imzasız istek şubenin hakkını tüketemez.
+ * 200: `{ version, now, sube, kaynak, isaret, nextPriceAt, complete, imageBase, categories, items }` (+ `nextAfter`, liste
+ * tamamlanmadıysa); 304: gövdesiz. İkisi de `ETag` taşır
  */
 export async function servePosMenu(
   input: { secret: string | null; branchId: string | null; url: URL; timestamp: string | null; signature: string | null; ifNoneMatch?: string | null; now?: Date },
@@ -241,6 +256,9 @@ export async function servePosMenu(
   const branchId = input.branchId;
   const q = parsePosMenuQuery(input.url);
   if (!q.ok) return fail(400, { error: "invalid", field: q.field });
+  // Mağaza kaleminin kimliği biçimindeki `after` (`r184`) yalnız mağaza şubesinde geçer: kafe şubesinde bugünkü gibi 400,
+  // 409 ve 429'dan önce (hız hakkı tüketilmez, içerik okunmaz). Yalnız `r` biçiminde şubenin iş türü okunur
+  if (typeof q.after === "string" && !(await magazaSubesiMi(deps.db ?? getDb(), branchId))) return fail(400, { error: "invalid", field: "after" });
   const wrong = wrongBranchBody(input.url, branchId);
   if (wrong) return fail(409, wrong);
   if (!(deps.limiter ?? posMenuLimiter).hit(branchId, now.getTime())) return fail(429, { error: "rate_limited" }, { "Retry-After": String(POS_MENU_RETRY_AFTER_S) });

@@ -51,6 +51,7 @@ import { can, isAdmin, type Capability } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { touchBranchMenu } from "@/server/menu/sale-items";
 import { UserError } from "@/server/user-error";
 
 /**
@@ -66,7 +67,9 @@ import { UserError } from "@/server/user-error";
  * anahtar hiç yoktur ve maliyeti yazamaz.
  *
  * Her yazım tek veritabanı işlemidir: satır, `rev` + 1 ve işlem geçmişi satırı (oluşturma, fiyat değişikliği eski → yeni,
- * öbür alanların değişikliği, arşiv, geri alma) birlikte yazılır. İşlem şubenin satırını kilitleyip iş türünü ve açıklığını
+ * öbür alanların değişikliği, arşiv, geri alma) birlikte yazılır. Satır yazan her yol aynı işlemde şubenin menü işaretini
+ * oynatır (`touchBranchMenu`, KP-22: kasa değişikliği menü ucundan öğrenir); yazım yoksa (değişiklik yok, zaten arşivde)
+ * işaret oynamaz. İşlem şubenin satırını kilitleyip iş türünü ve açıklığını
  * yeniden denetler (`subeKilitle`; şube profilinin kilidiyle yarışmasın). Barkod ve stok kodu şubede tekildir (arşivlenmiş dahil):
  * yazım önce denetler, yarışta veritabanının tekil dizini (23505) aynı cümleye çevrilir. Sunucu eylemi ve ekran yok (KP-23);
  * içe aktarma KP-21'de.
@@ -477,6 +480,7 @@ export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: Ur
       const ek = [`fiyat ${tutarMetni(r.fiyat, sube.currency)}`, ...(r.listeFiyati != null ? [`liste fiyatı ${tutarMetni(r.listeFiyati, sube.currency)}`] : [])];
       await gecmiseYaz(tx, kisi, sube.id, "Perakende ürünü eklendi", `${urunEtiketi(r)}: ${ek.join(", ")}`);
       await urunGecmisineYaz(tx, kisi, sube.id, r.id, "eklendi", { fiyat: [null, r.fiyat], ...(r.listeFiyati != null ? { liste: [null, r.listeFiyati] as [null, number] } : {}) });
+      await touchBranchMenu(tx, [sube.id]);
       return r;
     });
     return { urun: yanit(satir, maliyetGorur(kisi.role)), uyarilar: uyarilar(satir.barkod) };
@@ -567,6 +571,7 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
         await gecmiseYaz(tx, kisi, sube.id, "Perakende ürünü güncellendi", `${etiket}: ${obur.map((k) => ALAN_ADI[k] ?? k).join(", ")}`);
         await urunGecmisineYaz(tx, kisi, sube.id, r.id, "guncellendi", { alanlar: obur });
       }
+      await touchBranchMenu(tx, [sube.id]);
       return { satir: r, yazildi: true };
     });
     return { urun: yanit(sonuc.satir, maliyet), uyarilar: sonuc.yazildi && d.barkod !== undefined ? uyarilar(sonuc.satir.barkod) : [] };
@@ -600,6 +605,7 @@ export async function urunArsivle(kisi: KatalogKisisi, subeId: string, id: numbe
       .returning();
     await gecmiseYaz(tx, kisi, sube.id, arsiv ? "Perakende ürünü arşivlendi" : "Perakende ürünü arşivden alındı", urunEtiketi(r));
     await urunGecmisineYaz(tx, kisi, sube.id, r.id, arsiv ? "arsivlendi" : "arsivden_alindi");
+    await touchBranchMenu(tx, [sube.id]);
     return r;
   });
   return yanit(satir, maliyetGorur(kisi.role));
@@ -909,6 +915,7 @@ export async function topluUygula(kisi: KatalogKisisi, subeId: string, islem: un
       return { branchId: sube.id, urunId: r.id, tur: (fiyatMi ? "fiyat" : "guncellendi") as GecmisTuru, degisim, toplu: true, kisiId: kisi.id, kisiAdi: kisi.name.slice(0, 80), at: simdi };
     });
     for (let i = 0; i < gecmis.length; i += PARTI) await tx.insert(s.perakendeUrunGecmisi).values(gecmis.slice(i, i + PARTI));
+    await touchBranchMenu(tx, [sube.id], simdi);
     return { uygulanan: yazilacak.length, atlanan, degisenler };
   });
 }

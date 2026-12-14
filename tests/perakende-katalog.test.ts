@@ -378,6 +378,12 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Mağaza yetkilerinin tarayıcı denemesi (KP-56; npm test'te değil): deneme belgelerini stok belgesinin veri katmanıyla açar
     // (ürün yazmaz; yalnız localhost)
     "scripts/magaza-yetkileri-e2e.ts",
+    // Menü ucunda mağaza kalemi (KP-22): kataloğun kasaya giden okuması (alış maliyeti ve KRA alanları seçilmez) ve menü
+    // ucunun çekirdeği. Çekirdek okumayı yalnız iş türü perakende olan şubede çağırır; kafe dalında perakende_ tablolarına
+    // sorgu yok (tests/perakende-kasa-menu-db.test.ts sorgu günlüğüyle) ve Tuzla ile Marina'nın menü yanıtı aynı dosyalarla
+    // aynı (tests/perakende-katalog-sabit-db.test.ts)
+    "src/server/perakende/kasa-menu.ts",
+    "src/server/asilpos/menu.ts",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
@@ -394,7 +400,7 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/app/api/panel/pos/stok/malzemeler/route.ts",
     "src/server/asilpos/stok-girisi.ts",
     "src/app/api/export/route.ts",
-    "src/server/asilpos/menu.ts",
+    // Menü ucunun çekirdeği (src/server/asilpos/menu.ts) KP-22'den beri izinli listede: kafe dalının koruması sorgu günlüğüdür
     "src/server/menu/sale-items.ts",
     "src/server/data/dataset.ts",
     "src/server/muhasebe/paket.ts",

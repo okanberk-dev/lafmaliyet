@@ -58,6 +58,7 @@ import { saatDilimiOf, type GecmisTuru, type UrunGecmisDegisimi } from "@/lib/pe
 import { ulkeOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { touchBranchMenu } from "@/server/menu/sale-items";
 import { xlsxOku } from "@/server/tablo/xlsx-oku";
 import { UserError } from "@/server/user-error";
 
@@ -553,6 +554,8 @@ export async function iceAktarmaUygula(kisi: KatalogKisisi, subeId: string, akta
       if (!p.plan.islemler.length) throw new UserError(ICE_UYGULANACAK_YOK);
       const at = new Date();
       await planiYaz(tx, kisi, guncel, t.id, t.dosyaAdi, p, at);
+      // Kasaya giden kalemler değişti (KP-22): şubenin menü işareti aynı işlemde
+      await touchBranchMenu(tx, [guncel.id], at);
       const [r] = await tx
         .update(A)
         .set({ durum: "uygulandi", girdi: null, hedef: null, uygulandiAt: at, sayilar: p.plan.sayilar, maliyetVar: maliyetYazar(p.plan.islemler) })
@@ -753,6 +756,8 @@ export async function iceAktarmaGeriAl(kisi: KatalogKisisi, subeId: string, akta
         at,
         yazilan.map((a) => ({ id: a.urunId, rev: a.rev!, alanlar: { ...alanlariOf(byId.get(a.urunId)!), ...(a.once ?? {}) }, arsiv: a.arsivle ? "koy" : "koru" })),
       );
+      // Ürün yazıldıysa (hepsi atlanmadıysa) şubenin menü işareti aynı işlemde (KP-22)
+      if (yazilan.length) await touchBranchMenu(tx, [guncel.id], at);
 
       const gunluk: GunlukSatiri[] = [];
       const gecmis: GecmisSatiri[] = [];
