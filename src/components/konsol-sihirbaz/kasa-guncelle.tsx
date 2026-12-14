@@ -86,10 +86,7 @@ export function KasaGuncelleSihirbazi({
   function sec(id: string, acik: boolean) {
     setSecim((x) => (acik ? [...x, id] : x.filter((y) => y !== id)));
     // Yalnız bu kasanın sonucu düşer; öteki kasaların gönderimi geçerli kalır
-    setKayit((k) => {
-      const { [id]: _dusen, ...kalan } = k.kasalar;
-      return { ...k, kasalar: kalan };
-    });
+    setKayit((k) => ({ ...k, kasalar: Object.fromEntries(Object.entries(k.kasalar).filter(([y]) => y !== id)) }));
   }
 
   /** Parola bir kez: kasalara sırayla. Parola hatası pencerede kalır (dönen metin), sıra durur */
