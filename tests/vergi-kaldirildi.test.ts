@@ -1,7 +1,10 @@
-// Vergi bölümü kaldırıldı (sahibin kararı 27 Kasım 2026: vergiyi muhasebeci yürütüyor; "veriler silinmesin"). Menüde
-// (kenar çubuğu, sekmeler, komut paleti, alt menü, başlıklar) Vergi yok; eski adresler (/panel/vergi ve alt sayfaları)
-// 404 yerine Genel bakış'a kısa notla yönlenir; ekranlar ve vergi modülü silindi;
-// tablolar ve sütunlar şemada kalır (DROP yok). Bordro ve stopaj src/lib/bordro'da (tests/bordro.test.ts).
+// Vergi bölümü 27 Kasım 2026'da kaldırıldı (sahibin kararı: vergiyi muhasebeci yürütüyor; "veriler silinmesin"); 14 Aralık
+// 2026'da sade biçimde tek ekran olarak geri geldi (sahibin isteği: "şirket tipi ekleme yap ve o da geri gelsin … basit bir
+// şekilde"; docs/VERGI.md). Bu dosya ikisinin sınırını sabitler: /panel/vergi sayfadır (yalnız yönetici, Kâr & ödemeler'in
+// satırı); eski alt sayfaları (Vergi kârı, Demirbaş, Muhasebeci) 404 yerine oraya yönlenir; eski `?kaldirildi=vergi` notu
+// kalktı; eski modülün ekranları, eylemleri ve adları geri gelmedi (yeni kod src/lib/vergi altında, yeni adlarla); eski
+// vergi tabloları ve sütunları şemada kalır (DROP yok) ve okunmaz. Bordro ve stopaj src/lib/bordro'da (tests/bordro.test.ts);
+// sade Vergi'nin kuralları tests/vergi-sade.test.ts.
 // Çalıştırma: npx tsx --test tests/vergi-kaldirildi.test.ts
 
 import assert from "node:assert/strict";
@@ -9,17 +12,11 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { BOTTOM_NAV, bottomNavFor, mobileTitleFor, NAV_FOOTER, NAV_GROUPS, NAV_TREE, navTreeFor, SECTION_TABS } from "../src/components/panel/nav";
+import { BOTTOM_NAV, bottomNavFor, groupLabelOf, mobileTitleFor, NAV_FOOTER, NAV_GROUPS, NAV_TREE, navTreeFor, SECTION_TABS } from "../src/components/panel/nav";
 import { ROLES as ROLE_NAMES, type Role } from "../src/lib/constants";
-import {
-  canOpen,
-  homeFor,
-  REMOVED_NOTICES,
-  REMOVED_PARAM,
-  removedNotice,
-  retiredRedirect,
-  ROLE_PERMISSIONS,
-} from "../src/lib/roles";
+import { EKRAN_PARA_SINIFI, ekranParadaAcik } from "../src/lib/ekran-para";
+import { canOpen, REMOVED_NOTICES, removedNotice, retiredRedirect, ROLE_PERMISSIONS } from "../src/lib/roles";
+import { ekranTipteAcik, tipliEkran } from "../src/lib/sube-tipi";
 import * as schema from "../src/server/db/schema";
 
 const ROLES = Object.keys(ROLE_NAMES) as Role[];
@@ -30,40 +27,55 @@ const walk = (dir: string): string[] =>
 /** Yorumları atar: kaldırılış notları kalabilir, kod ve metin kalamaz */
 const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
-test("eski adresler: /panel/vergi ve alt sayfaları Genel bakış'a notla; yol parçası sınırında", () => {
-  for (const p of ["/panel/vergi", "/panel/vergi/", "/panel/vergi/gelir-gider", "/panel/vergi/demirbas", "/panel/vergi/kurallar", "/panel/vergi/kurallar/eski"]) {
-    assert.equal(retiredRedirect(p), "/panel?kaldirildi=vergi", p);
-  }
-  for (const p of ["/panel/vergiler", "/panel", "/panel/gelir-gider", "/vergi"]) assert.equal(retiredRedirect(p), null, p);
-  assert.equal(REMOVED_PARAM, "kaldirildi");
-  // Yönetici Genel bakış'ta görür; Genel bakış'ı açamayan rolde proxy notu ana ekranına taşır (muhasebeci 4 Aralık
-  // 2026'da kaldırıldı)
-  assert.equal(canOpen("admin", "/panel"), true);
-  assert.equal(canOpen("staff", "/panel"), false);
-  assert.equal(homeFor("staff"), "/panel/bugun");
+const ESKI_ALT = ["/panel/vergi/gelir-gider", "/panel/vergi/demirbas", "/panel/vergi/kurallar"];
+
+test("adresler: /panel/vergi sayfadır; eski alt sayfaları (ve altları) Vergi'ye, oturumdan önce; yol parçası sınırında", () => {
+  for (const p of ["/panel/vergi", "/panel/vergiler", "/panel", "/panel/gelir-gider", "/vergi"]) assert.equal(retiredRedirect(p), null, p);
+  for (const p of [...ESKI_ALT, "/panel/vergi/kurallar/eski", "/panel/vergi/gelir-gider/"]) assert.equal(retiredRedirect(p), "/panel/vergi", p);
+  assert.equal(retiredRedirect("/panel/vergi/kurallarx"), null, "yol parçası sınırı");
+  assert.ok(existsSync(join(root, "src/app/panel/vergi/page.tsx")), "Vergi ekranının sayfası");
+  for (const p of ESKI_ALT) assert.equal(existsSync(join(root, `src/app${p}`)), false, `${p}: eski alt sayfa geri gelmedi`);
   const proxy = read("src/proxy.ts");
   const body = proxy.slice(proxy.indexOf("export async function proxy"));
   assert.ok(body.indexOf("retiredRedirect(pathname)") < body.indexOf("verifySession("), "oturum okunmadan önce");
   assert.match(body, /if \(retired\) return NextResponse\.redirect\(new URL\(retired, request\.url\)\);/);
-  assert.match(body, /const removed = request\.nextUrl\.searchParams\.get\(REMOVED_PARAM\);\s*if \(removed\) home\.searchParams\.set\(REMOVED_PARAM, removed\);\s*return NextResponse\.redirect\(home\);/);
   assert.doesNotMatch(proxy, /\b308\b|permanent/);
 });
 
-test("not: Genel bakış kısa notu çizer; bilinmeyen değerde not yok", () => {
-  const note = removedNotice("vergi")!;
-  assert.equal(note.title, "Vergi bölümü kaldırıldı");
-  assert.match(note.text, /muhasebeciniz yürütüyor/);
-  assert.match(note.text, /Kayıtlı veriler silinmedi/);
-  assert.deepEqual(removedNotice(["vergi", "x"]), note);
-  for (const v of [undefined, null, "", "yok", "toString", "__proto__"]) assert.equal(removedNotice(v), null, String(v));
-  // Mutabakat'ın notu 28 Kasım 2026'da eklendi (tests/mutabakat-kaldirildi.test.ts)
-  assert.deepEqual(Object.keys(REMOVED_NOTICES), ["vergi", "mutabakat"]);
-  const dash = read("src/app/panel/page.tsx");
-  assert.match(dash, /const removed = removedNotice\(sp\.kaldirildi\);/);
-  assert.match(dash, /\{removed \? <Notice tone="neutral" size="sm" live="polite" title=\{removed\.title\} text=\{removed\.text\} \/> : null\}/);
+test("not: eski ?kaldirildi=vergi notu kalktı (eski bağlantı Genel bakış'ı notsuz açar); Mutabakat'ın notu yerinde", () => {
+  assert.equal(removedNotice("vergi"), null);
+  // Kötü anahtar notsuz: nesnenin kendi alanı olmayan değer (Object.hasOwn) başlıksız not çizmez
+  for (const v of [undefined, null, "", "yok", "vergi", "Mutabakat", "toString", "__proto__", "constructor", "hasOwnProperty", "valueOf"]) {
+    assert.equal(removedNotice(v), null, `${String(v)}: not çıktı`);
+  }
+  assert.deepEqual(Object.keys(REMOVED_NOTICES), ["mutabakat"]);
+  assert.doesNotMatch(JSON.stringify(REMOVED_NOTICES), /Vergi bölümü kaldırıldı|vergi tahmini yapmıyor/);
+  assert.match(read("src/app/panel/page.tsx"), /const removed = removedNotice\(sp\.kaldirildi\);/);
 });
 
-test("menü: kenar çubuğu, sekmeler, komut paleti, alt menü ve başlıklar Vergi'yi göstermez (her rolde)", () => {
+test("menü: Vergi Kâr & ödemeler'in son satırı, yalnız yönetici; kendi grubu ve sekmeleri geri gelmedi", () => {
+  const finans = NAV_TREE.find((n) => n.id === "finans");
+  assert.deepEqual(
+    finans?.children?.map((c) => [c.id, c.href, c.roles.join(",")]),
+    [
+      ["gelir-gider", "/panel/gelir-gider", "admin"],
+      ["hatirlaticilar", "/panel/hatirlaticilar", "admin"],
+      ["nakit", "/panel/hatirlaticilar/nakit", "admin"],
+      ["vergi", "/panel/vergi", "admin"],
+    ],
+  );
+  assert.ok(!NAV_TREE.some((n) => n.id === "vergi" || /vergi/i.test(n.label)), "kendi grubu yok");
+  assert.ok(!NAV_GROUPS.some((g) => /vergi/i.test(g.title)), "paletin kendi başlığı yok");
+  const palet = NAV_GROUPS.find((g) => g.title === "Kâr & ödemeler")!.items.filter((i) => i.href.startsWith("/panel/vergi"));
+  assert.deepEqual(
+    palet.map((i) => [i.href, i.label, i.roles.join(",")]),
+    [
+      ["/panel/vergi", "Vergi", "admin"],
+      ["/panel/vergi#kdv", "KDV tahmini", "admin"],
+      ["/panel/vergi#gecici", "Geçici vergi", "admin"],
+    ],
+  );
+  // Menüdeki hiçbir hedef eski alt sayfaya ya da yönlenen adrese gitmez
   const hrefs = [
     ...NAV_TREE.flatMap((n) => [n.href, ...(n.children ?? []).map((c) => c.href)]),
     ...NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href)),
@@ -71,32 +83,44 @@ test("menü: kenar çubuğu, sekmeler, komut paleti, alt menü ve başlıklar Ve
     ...Object.values(SECTION_TABS).flatMap((tabs) => tabs.map((t) => t.href)),
     ...ROLES.flatMap((r) => BOTTOM_NAV[r].map((i) => i.href)),
   ].filter((h): h is string => Boolean(h));
-  for (const h of hrefs) {
-    assert.doesNotMatch(h, /^\/panel\/vergi/, h);
-    assert.equal(retiredRedirect(h.split(/[?#]/)[0]), null, h);
-  }
+  for (const h of hrefs) assert.equal(retiredRedirect(h.split(/[?#]/)[0]), null, h);
+  assert.ok(!("vergi" in SECTION_TABS), "sekmesiz");
   for (const role of ROLES) {
-    const tree = navTreeFor(role);
-    assert.ok(!tree.some((n) => n.id === "vergi" || /vergi/i.test(n.label)), `${role}: ağaçta Vergi grubu`);
-    assert.ok(!bottomNavFor(role, { assistant: true }).some((i) => i.id === "vergi"), `${role}: alt menüde Vergi`);
+    assert.ok(!bottomNavFor(role, { assistant: true }).some((i) => i.href?.startsWith("/panel/vergi")), `${role}: alt menüde Vergi yok`);
+    const agacta = navTreeFor(role).some((n) => n.href === "/panel/vergi" || n.children?.some((c) => c.href === "/panel/vergi"));
+    assert.equal(agacta, role === "admin", `${role}: ağaçta Vergi`);
   }
-  assert.ok(!("vergi" in SECTION_TABS));
-  assert.ok(!NAV_GROUPS.some((g) => /vergi/i.test(g.title)));
-  assert.equal(mobileTitleFor("/panel/vergi"), "L'Affogato");
-  assert.equal(mobileTitleFor("/panel/vergi/kurallar"), "L'Affogato");
-  // Muhasebecinin alt menüsü rolle birlikte kalktı (4 Aralık 2026)
+  assert.equal(groupLabelOf("/panel/vergi", "admin"), "Kâr & ödemeler");
+  assert.equal(mobileTitleFor("/panel/vergi"), "Vergi");
+  // Muhasebecinin alt menüsü rolle birlikte kalktı (4 Aralık 2026); geri gelmedi
   assert.deepEqual(BOTTOM_NAV.accountant, []);
 });
 
-test("roller: hiçbir rolün ekranlarında Vergi yok; yetki tablosu vergiyi anmaz", () => {
-  for (const role of ROLES) if (role !== "admin") assert.equal(canOpen(role, "/panel/vergi"), false, role);
-  assert.ok(!ROLE_PERMISSIONS.some((p) => /^Vergi, KDV, SGK/.test(p.label)));
-  assert.doesNotMatch(read("docs/ROLLER.md"), /\*\*Vergi\*\* \(alt sayfaları/);
+test("roller: yalnız yönetici açar; müdür ve personel açamaz; yetki tablosunda tek satır (yalnız yönetici)", () => {
+  for (const role of ROLES) assert.equal(canOpen(role, "/panel/vergi"), role === "admin", role);
+  const page = read("src/app/panel/vergi/page.tsx");
+  assert.match(page, /await requireAdmin\(\);/);
+  const satir = ROLE_PERMISSIONS.filter((p) => /^Vergi/.test(p.label));
+  assert.equal(satir.length, 1, "tek satır");
+  assert.deepEqual([satir[0].admin, satir[0].manager, satir[0].staff], [true, false, false]);
+  assert.ok(!ROLE_PERMISSIONS.some((p) => /^Vergi, KDV, SGK/.test(p.label)), "eski satır geri gelmedi");
+  assert.match(read("docs/ROLLER.md"), /Vergi \(tahmin;/, "müdürün göremediği ekranlarda");
 });
 
-test("ekranlar ve vergi modülü silindi; kodda Vergi'ye bağlantı, eylem ya da modül kalmadı", () => {
+test("kapsam: Türkiye'ye özel ve para ekranı; yurt dışı ya da Türk lirası olmayan şubede kapalı (sayfa kapılı)", () => {
+  assert.deepEqual(EKRAN_PARA_SINIFI["/panel/vergi"], { ad: "Vergi", sinif: "para", isletmeGeneli: true });
+  assert.equal(ekranParadaAcik("/panel/vergi", "KES"), false);
+  assert.equal(ekranParadaAcik("/panel/vergi", "TRY"), true);
+  assert.equal(tipliEkran("/panel/vergi")?.ad, "Vergi");
+  assert.equal(ekranTipteAcik("/panel/vergi", { businessType: "kafe", country: "KE" }), false);
+  assert.equal(ekranTipteAcik("/panel/vergi", { businessType: "kafe", country: "TR" }), true);
+  const page = read("src/app/panel/vergi/page.tsx");
+  assert.ok(page.includes(`tipKapisi("/panel/vergi", { admin: true })`), "sayfa tip ve para kapısından geçer");
+  assert.match(page, /const PATH = "\/panel\/vergi";/);
+});
+
+test("eski modül geri gelmedi: ekranları, eylemleri, okuyucuları ve adları kodda yok", () => {
   for (const p of [
-    "src/app/panel/vergi",
     "src/lib/tax",
     "src/lib/vat-paid.ts",
     "src/server/actions/tax.ts",
@@ -107,35 +131,37 @@ test("ekranlar ve vergi modülü silindi; kodda Vergi'ye bağlantı, eylem ya da
     "src/app/panel/gelir-gider/sgk-rate-notice.tsx",
     "src/components/panel/company-wide-notice.tsx",
   ]) {
-    assert.equal(existsSync(join(root, p)), false, `${p} hâlâ var`);
+    assert.equal(existsSync(join(root, p)), false, `${p} geri geldi`);
   }
   const bad: string[] = [];
   for (const f of [...walk("src"), ...walk("scripts")]) {
-    if (f === "src/lib/roles.ts" || f === "src/lib/assistant/knowledge-data.ts") continue;
+    if (f === "src/lib/assistant/knowledge-data.ts") continue;
     const src = code(read(f));
-    for (const re of [
-      /\/panel\/vergi\b/,
+    const kurallar = [
       /lib\/tax\/|server\/(data|actions)\/tax\b|vat-paid/,
       /\b(saveTaxSettings|saveTaxOverride|saveTaxCheck|saveTaxClassifications|saveTaxFiling|deleteTaxFiling|saveTaxAdjustment|deleteTaxAdjustment|saveTaxAsset|deleteTaxAsset|setEmployerSgkRate|saveVatCarry|forgetVatPayment)\b/,
-      /\b(buildTaxView|loadTaxView|loadTaxInputs|loadTaxPlanFeed|vatEstimates|vatMonthInputs)\b/,
-    ]) {
-      if (re.test(src)) bad.push(`${f}: ${re.source}`);
-    }
+      /\b(buildTaxView|loadTaxView|loadTaxInputs|loadTaxPlanFeed|vatEstimates|vatMonthInputs|legalDueDate)\b/,
+    ];
+    // Eski alt sayfaların adresi yalnız yönlendirme listesinde
+    if (f !== "src/lib/roles.ts") kurallar.push(/\/panel\/vergi\/(gelir-gider|demirbas|kurallar)\b/);
+    for (const re of kurallar) if (re.test(src)) bad.push(`${f}: ${re.source}`);
   }
   assert.deepEqual(bad, []);
 });
 
-test("veriler silinmedi: vergi tabloları ve sütunları şemada (drizzle-kit DROP üretmez); DROP'lu migration yok", () => {
+test("veriler silinmedi ve okunmuyor: eski vergi tabloları ve sütunları şemada; DROP'lu migration yok; sade Vergi onlara dokunmaz", () => {
   assert.ok(schema.taxAssets && schema.taxFilings && schema.taxAdjustments, "tablolar şemada");
-  assert.ok("taxNotAsset" in schema.invoices);
-  assert.ok("taxDoc" in schema.fixedExpenses && "taxWithholding" in schema.fixedExpenses);
-  assert.ok("taxDoc" in schema.expenseCategories);
+  assert.ok("taxNotAsset" in schema.invoices, "invoices.taxNotAsset");
+  assert.ok("taxDoc" in schema.fixedExpenses && "taxWithholding" in schema.fixedExpenses, "fixedExpenses.taxDoc ve taxWithholding");
+  assert.ok("taxDoc" in schema.expenseCategories, "expenseCategories.taxDoc");
   for (const f of readdirSync(join(root, "drizzle")).filter((x) => x.endsWith(".sql"))) {
     const sql = read(`drizzle/${f}`);
     assert.doesNotMatch(sql, /DROP TABLE[^;]*"tax_(assets|filings|adjustments)"/i, f);
     assert.doesNotMatch(sql, /DROP COLUMN[^;]*"(tax_not_asset|tax_doc|tax_withholding)"/i, f);
   }
-  // Saklı ayarlar (integration_state) yerinde: bordro eski Vergi ayarını okur; Ayarlar › Personel bordrosu aynı anahtara yazar
+  // Saklı ayarlar (integration_state) yerinde: bordro ve şirket tipi aynı kayda yazar (bilinmeyen alanları koruyarak)
   assert.match(read("src/lib/bordro/settings.ts"), /export const PAYROLL_SETTINGS_KEY = "tax\.settings";/);
   assert.doesNotMatch(code(read("src/server/actions/cash-plan.ts")), /vatCarry: /);
+  const yeni = [...walk("src/lib/vergi"), "src/server/data/vergi.ts", "src/server/actions/sirket-tipi.ts", ...walk("src/app/panel/vergi")];
+  for (const f of yeni) assert.doesNotMatch(code(read(f)), /\b(taxAssets|taxFilings|taxAdjustments|taxDoc|taxNotAsset)\b/, `${f}: eski tabloyu okumaz`);
 });

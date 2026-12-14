@@ -494,7 +494,8 @@ export interface TipliEkran {
  * okuma ve fiyat onayı dahil), reçete defteri, stok sayımı (sayım, eldeki stok, mal girişi, tahmini stok; hepsi hammadde
  * üstünde), tutarlılık ve kaçak raporu (reçete ve hammadde stoğu üstünde), komisyon ve yemek kartı.
  * Türkiye'ye özel (ülkesi TR olmayan şubede kapalı): Paraşüt (fatura okuma ve ürün bağlantıları dahil), Maaşlar (bordro
- * ve SGK oranları), Nakit planı (KDV ve SGK ödemeleri üstünde), komisyon ve yemek kartı.
+ * ve SGK oranları), Nakit planı (KDV ve SGK ödemeleri üstünde), Vergi (Türkiye'nin vergisi; 14 Aralık 2026), komisyon ve
+ * yemek kartı.
  * Siparişler ve Karaoke ayrıca şube özelliğine de bağlıdır (src/components/panel/nav.ts FEATURE_SCREENS)
  */
 export const TIPLI_EKRANLAR: readonly TipliEkran[] = [
@@ -512,6 +513,7 @@ export const TIPLI_EKRANLAR: readonly TipliEkran[] = [
   { href: "/panel/parasut", ad: "Paraşüt", kosul: TURKIYEDE },
   { href: "/panel/personel", ad: "Maaşlar", tam: true, kosul: TURKIYEDE },
   { href: "/panel/hatirlaticilar/nakit", ad: "Nakit planı", kosul: TURKIYEDE },
+  { href: "/panel/vergi", ad: "Vergi", kosul: TURKIYEDE },
 ];
 
 /** Koşul şubenin tipinde tutuyor mu; tip yoksa (Tümü, online kanal, kütükte olmayan kapsam) her zaman */

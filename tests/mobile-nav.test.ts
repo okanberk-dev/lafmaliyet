@@ -174,9 +174,9 @@ test("üst çubuk başlığı: kısa adlar, alt sayfalar, bilinmeyen ekran", () 
   assert.equal(mobileTitleFor("/panel/karaoke"), "Karaoke");
   assert.equal(mobileTitleFor("/panel/giderler"), "Sabit giderler");
   assert.equal(mobileTitleFor("/panel/gelir-gider"), "Gelir-gider");
-  // Vergi bölümü 27 Kasım 2026'da kaldırıldı: eski adresin özel başlığı yok (yönlendirme Genel bakış'ı açar)
-  assert.equal(mobileTitleFor("/panel/vergi"), "L'Affogato");
-  assert.equal(mobileTitleFor("/panel/vergi/kurallar"), "L'Affogato");
+  // Sade Vergi (14 Aralık 2026) tek ekran: eski alt sayfaları ona yönlenir, başlığı da Vergi
+  assert.equal(mobileTitleFor("/panel/vergi"), "Vergi");
+  assert.equal(mobileTitleFor("/panel/vergi/kurallar"), "Vergi");
   assert.equal(mobileTitleFor("/panel/personel"), "Maaşlar");
   assert.equal(mobileTitleFor("/panel/harcamalar"), "Harcamalar");
   assert.equal(mobileTitleFor("/panel/hatirlaticilar/nakit"), "Nakit planı");

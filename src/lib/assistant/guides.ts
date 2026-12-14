@@ -454,6 +454,16 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["saveSettings", "saveStockValuationStart", "savePayrollSettings"],
   },
   {
+    id: "sirket-tipi",
+    kind: "rehber",
+    topic: "Şirket tipi (şahıs, limited, anonim)",
+    keywords: ["şirket tipi", "şahıs şirketi", "limited şirket", "anonim şirket", "kuruluş yılı"],
+    why: "Vergi ekranının kâr ve geçici vergi kartlarını değiştirir; asistan vergi rakamı üretmez.",
+    path: "/panel/ayarlar#sirket",
+    steps: ["Ayarlar › Şirket tipi.", "Tipi seçin; limited ve anonimde ilk kez kuruluş sorusunu ve kuruluş yılını yanıtlayın › Kaydet."],
+    actions: ["saveCompanyType"],
+  },
+  {
     id: "asilpos-gunu-sil",
     kind: "rehber",
     topic: "AsilPOS gününü silmek (409 / z_conflict onarımı)",

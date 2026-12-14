@@ -177,6 +177,11 @@
       "id": "nakit",
       "label": "Nakit planı",
       "href": "/panel/hatirlaticilar/nakit"
+     },
+     {
+      "id": "vergi",
+      "label": "Vergi",
+      "href": "/panel/vergi"
      }
     ]
    },
@@ -277,6 +282,9 @@
    "/panel/gelir-gider#kar-zarar",
    "/panel/hatirlaticilar",
    "/panel/hatirlaticilar/nakit",
+   "/panel/vergi",
+   "/panel/vergi#kdv",
+   "/panel/vergi#gecici",
    "/panel/raporlar",
    "/panel/raporlar/iscilik",
    "/panel/raporlar/kacak",
@@ -761,6 +769,11 @@
       "id": "nakit",
       "label": "Nakit planı",
       "href": "/panel/hatirlaticilar/nakit"
+     },
+     {
+      "id": "vergi",
+      "label": "Vergi",
+      "href": "/panel/vergi"
      }
     ]
    },
@@ -859,6 +872,9 @@
    "/panel/gelir-gider#kar-zarar",
    "/panel/hatirlaticilar",
    "/panel/hatirlaticilar/nakit",
+   "/panel/vergi",
+   "/panel/vergi#kdv",
+   "/panel/vergi#gecici",
    "/panel/raporlar",
    "/panel/raporlar/iscilik",
    "/panel/raporlar/kacak",
@@ -1338,6 +1354,11 @@
       "id": "nakit",
       "label": "Nakit planı",
       "href": "/panel/hatirlaticilar/nakit"
+     },
+     {
+      "id": "vergi",
+      "label": "Vergi",
+      "href": "/panel/vergi"
      }
     ]
    },
@@ -1438,6 +1459,9 @@
    "/panel/gelir-gider#kar-zarar",
    "/panel/hatirlaticilar",
    "/panel/hatirlaticilar/nakit",
+   "/panel/vergi",
+   "/panel/vergi#kdv",
+   "/panel/vergi#gecici",
    "/panel/raporlar",
    "/panel/raporlar/iscilik",
    "/panel/raporlar/kacak",

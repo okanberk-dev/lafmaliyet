@@ -120,6 +120,8 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/gelir-gider": { ad: "Gelir-gider", sinif: "para" },
   "/panel/hatirlaticilar": { ad: "Ödemeler", sinif: "para", isletmeGeneli: true },
   "/panel/hatirlaticilar/nakit": { ad: "Nakit planı", sinif: "para" },
+  // Sade Vergi (14 Aralık 2026): firma geneli Türk lirası vergisi; yurt dışı şubenin vergisi değil (docs/VERGI.md)
+  "/panel/vergi": { ad: "Vergi", sinif: "para", isletmeGeneli: true },
   // Raporlar
   "/panel/raporlar": { ad: "Şube karşılaştırma", sinif: "para" },
   "/panel/raporlar/iscilik": { ad: "İşçilik / ciro", sinif: "para" },

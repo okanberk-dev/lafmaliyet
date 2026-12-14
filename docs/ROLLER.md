@@ -127,7 +127,8 @@ kasa farkı, geçen hafta); İşçilik / ciro (haftalık ve aylık oran, yalnız
 görünümü, işçilik tutarı ve part-time'ın günlük ücreti, kasadan çıkanın maaş / kira kategorileri: seçmek, adını ve o
 kategorideki satırın yerini, açıklamasını, fişini görmek, o satırı düzeltmek, silmek ve isteğine karar vermek),
 Paraşüt, ayarlar, kullanıcı yönetimi, yedek, anahtarlar, şube ayarları, Genel bakış, Şube karşılaştırma, Kaçak ve Kayıp
-önleme raporları, maliyet / kâr / hammadde fiyatı ekranları, reçeteyi doğrudan düzenleme ve reçete önerisine karar,
+önleme raporları, Vergi (tahmin; KDV, kâr vergisi, geçici vergi, maaş vergileri, vergi takvimi ve Ayarlar › Şirket tipi;
+14 Aralık 2026, [VERGI.md](VERGI.md)), maliyet / kâr / hammadde fiyatı ekranları, reçeteyi doğrudan düzenleme ve reçete önerisine karar,
 karaoke doluluğu (tutar) ve Kasa raporunun site satırındaki karaoke ön ödemesi (online toplamı görür; `karaoke.tutar`),
 kontrol listelerini düzenleme, panel asistanı (yalnız yönetici), öteki şubeler.
 

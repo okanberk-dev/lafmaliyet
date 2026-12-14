@@ -104,8 +104,8 @@ test("personel yalnız kendi ekranlarını açar; yol parçası sınırında eş
   assert.equal(canOpen("staff", "/panel/yardim/personelx"), false);
   assert.equal(canOpen("staff", "/panel/onaylar"), false);
   assert.ok(canOpen("admin", "/panel/yardim/personel"));
-  // Vergi bölümü 27 Kasım 2026'da kaldırıldı: eski adresleri proxy oturumdan önce Genel bakış'a yönlendirir
-  // (tests/vergi-kaldirildi.test.ts); personele zaten kapalıydı
+  // Sade Vergi (14 Aralık 2026) yalnız yöneticinin; eski alt sayfaları proxy oturumdan önce Vergi'ye yönlendirir
+  // (tests/vergi-kaldirildi.test.ts); personele hiç açık olmadı
   for (const p of ["/panel/vergi", "/panel/vergi/kurallar"]) assert.equal(canOpen("staff", p), false, p);
   // Raporlar (docs/RAPORLAR.md) personele kapalı; İşçilik / ciro müdüre de açık, öbürleri yalnız yöneticinin
   for (const p of ["/panel/raporlar", "/panel/raporlar/kacak", "/panel/raporlar/kayip"]) {
@@ -361,7 +361,8 @@ describe("muhasebeci: rol kaldırıldı (4 Aralık 2026)", () => {
   });
 
   test("fatura belgesi ve paket yalnız yöneticinin (muhasebe.oku); yükleme kapalı", () => {
-    assert.equal(existsSync(join(process.cwd(), "src/app/panel/vergi")), false);
+    // Muhasebecinin açtığı eski Vergi alt sayfaları kalktı (sade Vergi 14 Aralık 2026'da yalnız yöneticiye geldi)
+    assert.equal(existsSync(join(process.cwd(), "src/app/panel/vergi/demirbas")), false);
     assert.equal(existsSync(join(process.cwd(), "src/app/panel/muhasebe")), false, "muhasebecinin ana ekranı kalktı");
     assert.deepEqual([...CAPABILITIES["muhasebe.oku"]], ["admin"]);
     const belge = read("src/app/api/faturalar/[id]/belge/route.ts");
@@ -545,12 +546,13 @@ describe("proxy yönlendirmesi: her rol izinsiz adresten kendi ana ekranına", (
       else assert.equal(new URL(where(res)!).pathname, to, `${role} ${path}`);
     });
   }
-  test("kaldırılan Vergi'nin eski adresi: oturumdan önce Genel bakış'a notla; personelde not Bugün'e taşınır", async () => {
-    for (const r of ROLE_ORDER) assert.equal(where(await req(r, "/panel/vergi/demirbas")), "http://localhost:3000/panel?kaldirildi=vergi", r);
-    assert.equal(where(await proxy(new NextRequest("http://localhost:3000/panel/vergi/kurallar"))), "http://localhost:3000/panel?kaldirildi=vergi", "oturumsuz da");
-    assert.equal(where(await req("admin", "/panel?kaldirildi=vergi")), null, "yönetici Genel bakış'ta notu görür");
-    assert.equal(where(await req("staff", "/panel?kaldirildi=vergi")), "http://localhost:3000/panel/bugun?kaldirildi=vergi");
-    // Not yalnız kaldırılan ekranın parametresiyle taşınır; öteki sorgular düşer
+  test("Vergi'nin eski alt sayfaları oturumdan önce sade Vergi'ye; Vergi yalnız yöneticide açılır", async () => {
+    for (const r of ROLE_ORDER) assert.equal(where(await req(r, "/panel/vergi/demirbas")), "http://localhost:3000/panel/vergi", r);
+    assert.equal(where(await proxy(new NextRequest("http://localhost:3000/panel/vergi/kurallar"))), "http://localhost:3000/panel/vergi", "oturumsuz da");
+    assert.equal(where(await req("admin", "/panel/vergi")), null, "yönetici açar");
+    for (const r of ["manager", "staff"] as const) assert.equal(new URL(where(await req(r, "/panel/vergi"))!).pathname, "/panel/bugun", r);
+    // Kaldırılan ekranın notu (Mutabakat) Genel bakış'ı açamayan rolde ana ekranına taşınır; öteki sorgular düşer
+    assert.equal(where(await req("staff", "/panel?kaldirildi=mutabakat")), "http://localhost:3000/panel/bugun?kaldirildi=mutabakat");
     assert.equal(where(await req("staff", "/panel?ay=2026-10")), "http://localhost:3000/panel/bugun");
   });
   test("giriş sayfası oturumlu rolü ana ekranına gönderir", async () => {

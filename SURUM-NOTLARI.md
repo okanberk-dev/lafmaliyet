@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.78.0 (14 Aralık 2026)
+
+- Vergi sade bir ekranla geri geldi (yalnız yönetici, Kâr & ödemeler altında): geçen ayın KDV'si, yılın kâr vergisi, geçici vergi, maaş vergileri ve SGK, önümüzdeki 60 günün vergi takvimi tahmin olarak görünür; kâr vergisi için Ayarlar'da şirket tipini (şahıs, limited, anonim) seçersiniz. Rakamlar tahmindir, kesin tutar ve beyan muhasebecinizdedir; takvimdeki ödemeyi Ödemeler'e hatırlatıcı olarak ekleyebilirsiniz.
+
 ## 0.77.0 (14 Aralık 2026)
 
 - Mağaza kasasının önceki günlerin fişinden yaptığı iadeler Kasa raporunda ayrı görünür ve nakit iade beklenen nakitten düşülür: iade belgeleri, ödeme türü ve KDV dökümü, net ciro (satış − iade) ayrı satırda; satış rakamları değişmez, Satışlar'da ayın iadesi ayrı satırda yazar. Asistan gün sonunda iadeyi söyler, muhasebe paketinde iadeler ayrı sekmededir; kasanın iade bilgisi okunamazsa otomatik rapor ve gün sonu e-postası bunu açıkça yazar.
