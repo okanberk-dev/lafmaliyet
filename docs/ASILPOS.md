@@ -395,7 +395,12 @@ saf: `src/lib/asilpos/cash-moves.ts` › `planAsilposCashOuts`):
   harcaması yok) dokunmaz. Kategorisiz ya da panelde olmayan kategorideki harcama yazılamaz (kategori zorunlu sütun;
   kasa hareketinde de kategorisiz harcama gider yazılmaz; panelde sabit bir "varsayılan" kategori yok, tahminle yanlış
   kategoriye yazılmaz): işlem geçmişine "kategorisiz" düşer, gün görünümünde ve gün sonu e-postasında "yazılamadı" diye
-  görünür (AsilPOS panel bağlıyken kart harcamasında kategori ister). Pasif kategorideki harcama **yazılır ve
+  görünür (AsilPOS panel bağlıyken kart harcamasında kategori ister). **Aylık harcamalar da uyarır** (14 Aralık 2026):
+  ayın yazılamamış kart harcamaları sayfanın üstünde sarı uyarıda, toplamlarıyla ve satır satır (gün, şube, açıklama,
+  tutar, neden; satırdan o günün kasa görünümüne gidilir). Uyarı hiçbir toplamı değiştirmez; yalnız sayılan AsilPOS
+  günlerinin saklı listesine bakar (deneme günü sayılmaz), şube seçiliyken yalnız o şubeninkini gösterir; başka şubeye
+  yazılmış harcama eksik sayılmaz. Kategori sonradan panele eklendiyse satır "gün yeniden gönderilince yazılır" der
+  (`src/server/asilpos/card-expenses.ts` loadUnwrittenCardExpenses). Pasif kategorideki harcama **yazılır ve
   işaretlenir** (kartla ödenen para gider sayılmalı; kategorilerin üstü yok; kasa yalnız etkin kategorileri önerir, pasif
   gelmesi listeyi aldıktan sonra pasif yapıldığı demektir): Aylık harcamalar'da "Pasif kategori" rozeti, gün görünümünde
   ve e-postada satırın notu, işlem geçmişinde sayısı. **Olası çift kayıt:** aynı gün, aynı tutar (kuruşta) ve kategoride

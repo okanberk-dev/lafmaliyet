@@ -17,10 +17,11 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/form";
 import { EmptyState, InfoTip, Stat } from "@/components/ui/misc";
-import { Notice } from "@/components/ui/notice";
+import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { Switch } from "@/components/ui/switch";
+import { unwrittenCardReasonText, type UnwrittenCardReason } from "@/lib/asilpos/card-expenses";
 import { SHARED_COSTS_NOTE } from "@/lib/branch-view";
 import { BRANCH_REQUIRED, EXPENSE_SHARED } from "@/lib/branches";
 import { parseNumberTR } from "@/lib/calc/expr";
@@ -97,6 +98,23 @@ export interface EntryRow {
   twin?: boolean;
 }
 
+/**
+ * Aylık harcamalar'a yazılamamış şirket kartı harcaması (AsilPOS; kategorisiz ya da kategorisi panelde yok): yalnız
+ * uyarıda, hiçbir toplama girmez (src/lib/asilpos/card-expenses.ts unwrittenCardExpenses)
+ */
+export interface CardMissingRow {
+  /** Hareketin kimliği */
+  id: string;
+  date: string;
+  /** "Tümü"de harcamanın şubesi; şube seçiliyken null */
+  branchName: string | null;
+  amount: number;
+  description: string;
+  reason: UnwrittenCardReason;
+  /** O günün kasa görünümü (açamayan rolde null) */
+  href: string | null;
+}
+
 export interface InvoiceItem {
   id: number;
   date: string;
@@ -169,6 +187,7 @@ export function MonthlyExpenses({
   branches,
   branchName: viewBranch = null,
   sharedHidden = false,
+  cardMissing = [],
 }: {
   month: string;
   isCurrent: boolean;
@@ -176,6 +195,8 @@ export function MonthlyExpenses({
   branchName?: string | null;
   /** İşletme geneli giderler "Yalnız not" kipinde (şube ayrımı parça 6): işletme geneli kayıt listede ve tutarda yok */
   sharedHidden?: boolean;
+  /** Ayın Aylık harcamalar'a yazılamamış şirket kartı harcamaları (uyarı; toplama girmez) */
+  cardMissing?: CardMissingRow[];
   categories: CategoryRow[];
   entries: EntryRow[];
   invoices: InvoiceItem[];
@@ -337,6 +358,39 @@ export function MonthlyExpenses({
           title={`${viewBranch} seçili: toplam yalnız ${genitive(viewBranch)} harcamaları`}
           text={`Şubesi seçilmemiş harcamalar ve kategoriye bağlı faturalar işletme genelidir (${tl(shared)}): satırlarda “İşletme geneli” rozetiyle görünür, Gelir-gider'de “İşletme geneli payı (bilgi)” satırındadır. Hepsi için soldan Tümü'nü seçin.`}
         />
+      ) : null}
+      {cardMissing.length ? (
+        <Notice
+          tone="warn"
+          risk="para"
+          className="mb-4"
+          defaultOpen={cardMissing.length <= 5}
+          detailsLabel="Harcamalar"
+          title={`Şirket kartıyla ödenen ${cardMissing.length} harcama (${tl(cardMissing.reduce((a, x) => a + x.amount, 0), 2)}) Aylık harcamalar'a yazılmadı`}
+          text={
+            cardMissing.every((x) => x.reason === "yazilmadi")
+              ? "Bu tutar Gelir-gider'de eksik. Gün kasadan yeniden gönderilince yazılır."
+              : "Kategorisi olmadığı için Gelir-gider'de eksik. Kasada kategori seçilip gün yeniden gönderilince yazılır."
+          }
+        >
+          <ul className="divide-y divide-ink/[0.06]">
+            {cardMissing.map((x) => (
+              <li key={x.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5">
+                <span className="min-w-0">
+                  <span className="text-ink">{x.description || "Açıklamasız"}</span>
+                  <span className="ml-1.5 text-xs text-ink-mute">
+                    {dateTR(x.date)}
+                    {x.branchName ? ` · ${x.branchName}` : ""} · {unwrittenCardReasonText(x.reason)}
+                  </span>
+                </span>
+                <span className="flex items-baseline gap-3">
+                  <span className="font-medium text-ink tabular">{tl(x.amount, 2)}</span>
+                  {x.href ? <NoticeLink href={x.href}>Kasada aç</NoticeLink> : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Notice>
       ) : null}
       {missing.length ? (
         <Notice
