@@ -10,6 +10,7 @@ import { Field, Input, Select } from "@/components/ui/form";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import { ATLAMA_NEDENLERI, TOPLU_TURLERI, type TopluDeger, type TopluTuru } from "@/lib/perakende/urun-ekrani";
 import { fiyatMetni, fiyatOku, hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
+import { kdvAdi, kdvKoduGosterimi, type KdvGorunumu } from "@/lib/perakende/vergi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { magazaTopluOnizle, magazaTopluUygula } from "@/server/actions/magaza-urun";
 import type { TopluOnizleme, TopluUygulama } from "@/server/perakende/katalog";
@@ -18,7 +19,7 @@ import { genelMetin, Uyari } from "./sayim-bitir";
 
 /*
  * Toplu işlem penceresi (KP-23; docs/PERAKENDE-KATALOG.md §9): fiyat ata, yüzdeyle artır ya da azalt, indirim, indirimi
- * kaldır, vergi kodu, sınıflandırma kodu. Önce ÖNİZLEME (kaç ürün, ilk 50 ürün eski → yeni, atlanacaklar ve nedenleri), sonra
+ * kaldır, vergi kodu (Türkiye'de KDV oranı; boş: mağazanın oranı), sınıflandırma kodu. Önce ÖNİZLEME (kaç ürün, ilk 50 ürün eski → yeni, atlanacaklar ve nedenleri), sonra
  * Uygula (tek işlem; önizlemeden sonra değişen ürün atlanır ve bildirilir). Hesap sunucuda, önizleme ile uygulama aynı saf
  * işlevle (src/lib/perakende/urun-ekrani.ts topluSonucu). Metinler şubenin dilinde, fiyat şubenin para biriminde
  */
@@ -35,8 +36,8 @@ export interface TopluIslemProps {
   currency: string;
   kesir: number;
   hedef: TopluHedef;
-  /** Şubenin vergi kodları ("B %16, C %0, A muaf") ve varsayılanı; ülkede vergi kodu yoksa null */
-  vergi: { kodlar: string[]; aciklama: string; varsayilan: string } | null;
+  /** Ülkenin KDV tablosu ve mağazanın oranı (src/lib/perakende/vergi.ts kdvGorunumu) */
+  vergi: KdvGorunumu;
   /** Açılışta seçili tür (kategori düğmesi: sınıflandırma) */
   ilkTur?: TopluTuru;
   /** Uygulandıktan sonra (seçimi temizlemek için) */
@@ -53,7 +54,10 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
   const [hata, setHata] = useState<string | null>(null);
   const [bekliyor, setBekliyor] = useState<"onizle" | "uygula" | null>(null);
 
-  const turler = TOPLU_TURLERI.filter((t) => t !== "vergi" || vergi);
+  const turler = TOPLU_TURLERI;
+  /** Türün adı: Türkiye'de vergi kodu KDV oranıdır */
+  const turAdi = (t: TopluTuru) => (t === "vergi" && !vergi.kodlu ? m.kdv.topluTur : m.topluTur[t]);
+  const kodMetni = (kod: string) => kdvKoduGosterimi(kod, vergi.kodlu, dil);
   const fiyatTuru = tur === "fiyat" || tur === "yuzde" || tur === "indirim" || tur === "indirim_kaldir";
 
   /** Formdaki değerden işlem (istemcide yalnız biçim; kurallar sunucuda) */
@@ -125,7 +129,7 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
   const hedefMetni =
     hedef.tur === "secim" ? m.hedefSecilen(hedef.ids.length) : hedef.kategori ? `${m.hedefKategori(hedef.kategori)} (${m.urunSayisi(hedef.toplam)})` : m.hedefSuzgec(hedef.toplam);
   const para = (v: number | null) => (v == null ? "–" : fiyatMetni(v, currency, yerel));
-  const degerMetni = (d: TopluDeger) => (fiyatTuru ? para(d.fiyat) : tur === "vergi" ? (d.vergiKodu ?? (vergi ? `(${vergi.varsayilan})` : "–")) : (d.siniflandirmaKodu ?? "–"));
+  const degerMetni = (d: TopluDeger) => (fiyatTuru ? para(d.fiyat) : tur === "vergi" ? (d.vergiKodu ? kodMetni(d.vergiKodu) : vergi.varsayilan ? `(${kodMetni(vergi.varsayilan)})` : "–") : (d.siniflandirmaKodu ?? "–"));
 
   return (
     <Dialog
@@ -170,7 +174,7 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
           >
             {turler.map((t) => (
               <option key={t} value={t}>
-                {m.topluTur[t]}
+                {turAdi(t)}
               </option>
             ))}
           </Select>
@@ -186,14 +190,16 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
                 ? `${m.yuzdeIpucu}. ${m.yuvarlama(kesir, currency)}`
                 : tur === "indirim"
                   ? `${m.indirimIpucu}. ${m.yuvarlama(kesir, currency)}`
-                  : tur === "vergi" && vergi
-                    ? m.vergiIpucu(vergi.aciklama)
+                  : tur === "vergi"
+                    ? vergi.kodlu
+                      ? m.vergiIpucu(vergi.aciklama)
+                      : m.kdv.topluIpucu(vergi.aciklama)
                     : tur === "siniflandirma"
                       ? m.siniflandirmaIpucu
                       : undefined
             }
           >
-            {tur === "vergi" && vergi ? (
+            {tur === "vergi" ? (
               <Select
                 id="toplu-deger"
                 value={deger}
@@ -203,10 +209,10 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
                 }}
                 data-toplu-deger=""
               >
-                <option value="">{m.vergiVarsayilan(vergi.varsayilan)}</option>
-                {vergi.kodlar.map((k) => (
-                  <option key={k} value={k}>
-                    {k}
+                <option value="">{vergi.kodlu ? m.vergiVarsayilan(vergi.varsayilan ?? "") : m.kdv.urunVarsayilan(vergi.varsayilan ? kdvAdi(vergi, vergi.varsayilan) : null)}</option>
+                {vergi.oranlar.map((o) => (
+                  <option key={o.kod} value={o.kod}>
+                    {o.ad}
                   </option>
                 ))}
               </Select>

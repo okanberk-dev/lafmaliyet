@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import type { StokGorunumu } from "@/lib/perakende/urun-ekrani";
 import { urunMetinleri } from "@/lib/perakende/urun-metin";
+import { kdvKoduGosterimi, type KdvGorunumu } from "@/lib/perakende/vergi";
 import type { PerakendeUrunu } from "@/server/perakende/katalog";
 
 import { TopluIslem, type TopluHedef } from "./toplu-islem";
@@ -31,7 +32,8 @@ export interface UrunListesiProps {
   suzgec: { arama?: string; kategori?: string; durum?: string };
   /** Seçili kategori ve kategorinin (q'suz) ürün sayısı: sınıflandırma kodu düğmesi */
   kategori: { yol: string; sayi: number } | null;
-  vergi: { kodlar: string[]; aciklama: string; varsayilan: string } | null;
+  /** Ülkenin KDV tablosu ve mağazanın oranı (toplu işlem ve satırdaki kod; Türkiye'de "KDV %20") */
+  vergi: KdvGorunumu;
 }
 
 export function UrunListesi({ subeId, b, kesir, urunler, toplam, suzgec, kategori, vergi }: UrunListesiProps) {
@@ -124,7 +126,7 @@ export function UrunListesi({ subeId, b, kesir, urunler, toplam, suzgec, kategor
                   {u.barkod ? <span>{u.barkod}</span> : null}
                   {u.vergiKodu ? (
                     <span>
-                      {m.sutun.vergi} {u.vergiKodu}
+                      {vergi.kodlu ? m.sutun.vergi : m.kdv.kisa} {kdvKoduGosterimi(u.vergiKodu, vergi.kodlu, b.dil)}
                     </span>
                   ) : null}
                 </span>

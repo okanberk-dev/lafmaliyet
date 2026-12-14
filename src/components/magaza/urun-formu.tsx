@@ -11,6 +11,7 @@ import { okunamadiMetni } from "@/lib/barkod/metin";
 import { barkodBicimi, barkodYaz, NITELIK_EN_COK, SATIS_BIRIMLERI, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import { birimAdi, fiyatAlani, fiyatOku, hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
+import { kdvAdi, type KdvGorunumu } from "@/lib/perakende/vergi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { magazaUrunuKaydet } from "@/server/actions/magaza-urun";
 import type { PerakendeUrunu } from "@/server/perakende/katalog";
@@ -19,7 +20,9 @@ import { Uyari } from "./sayim-bitir";
 
 /*
  * Ürünün formu (KP-23): yeni ürün ve düzenleme. Bütün katalog alanları; KRA alanları katlanır bölümde ("Vergi dairesi (KRA)
- * alanları"), nitelikler satır satır eklenir ve çıkarılır, kategori yolu öneri listesiyle (şubenin kategorileri). Barkodun
+ * alanları"; Kenya'nın vergi kodu da orada). Türkiye'de KDV oranı fiyatların yanında ayrı alandır (sahibin kararı, 14 Aralık
+ * 2026): boş seçenek mağazanın oranı (seçilmemişse "ürün kasaya gitmez" der), sonra ülkenin oranları. Nitelikler satır satır
+ * eklenir ve çıkarılır, kategori yolu öneri listesiyle (şubenin kategorileri). Barkodun
  * sağlama hanesi tutmazsa uyarı gösterilir, kayıt engellenmez. Alış maliyeti alanı YALNIZ yöneticinin formunda çizilir ve
  * gönderilir (müdürün sayfasına, yanıtına ve HTML'ine maliyet hiç girmez). Düzenleme formu ürünün açıldığı sürümü (rev)
  * taşır: arada başka biri yazdıysa "Ürün siz düzenlerken değişti: yeniden yükleyin". Kurallar sunucuda; ret şubenin dilinde.
@@ -46,7 +49,8 @@ export interface UrunFormuProps {
   /** Yeni ürünün ön değerleri (Ürün bul'un "Ürün ekle"si barkodu getirir) */
   on?: { barkod?: string | null };
   kategoriOnerileri: string[];
-  vergi: { kodlar: string[]; varsayilan: string } | null;
+  /** Ülkenin KDV tablosu ve mağazanın oranı (src/lib/perakende/vergi.ts kdvGorunumu) */
+  vergi: KdvGorunumu;
   /** Barkod okuyucu bu şubede etkin mi (okuyucuEtkin; kafede hiç) */
   okuyucu: boolean;
 }
@@ -96,10 +100,22 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
     tekrarSustur: false,
   });
 
-  const kraDolu = !!(vergiKodu || mense || ambalaj || miktar || sinif);
+  const kraDolu = !!((vergi.kodlu && vergiKodu) || mense || ambalaj || miktar || sinif);
   const barkodNorm = barkodYaz(barkod);
   const saglamaTutmuyor = !!barkodNorm && barkodBicimi(barkodNorm).saglama === false;
   const id = (ad: string) => `${kimlik}-${ad}`;
+  // Kayıtlı kod tabloda yoksa (eski kayıt) seçenek olarak görünür: seçim kutusu değeri sessizce boşaltmasın
+  const kdvSecenekleri = vergiKodu && !vergi.oranlar.some((o) => o.kod === vergiKodu) ? [...vergi.oranlar, { kod: vergiKodu, ad: vergiKodu }] : vergi.oranlar;
+  const kdvSecimi = (
+    <Select id={id("vergi")} name="vergiKodu" value={vergiKodu} onChange={(e) => setVergiKodu(e.target.value)} data-alan="vergiKodu">
+      <option value="">{vergi.kodlu ? m.vergiVarsayilan(vergi.varsayilan ?? "") : m.kdv.urunVarsayilan(vergi.varsayilan ? kdvAdi(vergi, vergi.varsayilan) : null)}</option>
+      {kdvSecenekleri.map((o) => (
+        <option key={o.kod} value={o.kod}>
+          {o.ad}
+        </option>
+      ))}
+    </Select>
+  );
   const degisti = () => setKaydedildi(false);
   /** Yazı kutusunda Enter formu göndermez: yalnız Kaydet düğmesi kaydeder (okutmanın son eki ya da yanlış tuş kaydetmez) */
   const enterleGonderme = (e: KeyboardEvent<HTMLFormElement>) => {
@@ -295,6 +311,11 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
             <Input id={id("alis")} name="alisMaliyeti" value={alis} inputMode="decimal" autoComplete="off" onChange={(e) => setAlis(e.target.value)} className="tabular" data-alan="alisMaliyeti" />
           </Field>
         ) : null}
+        {vergi.kodlu ? null : (
+          <Field label={m.kdv.alan} htmlFor={id("vergi")} hint={m.kdv.alanIpucu}>
+            {kdvSecimi}
+          </Field>
+        )}
         <Field label={m.satisBirimi} htmlFor={id("birim")}>
           <Select id={id("birim")} name="satisBirimi" value={birim} onChange={(e) => setBirim(e.target.value)} data-alan="satisBirimi">
             {SATIS_BIRIMLERI.map((b) => (
@@ -322,20 +343,11 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
           <ChevronDown size={18} className="shrink-0 text-ink-mute transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>
         <div className="grid gap-4 px-4 pt-2 pb-4 sm:grid-cols-2">
-          <Field label={m.vergiKodu} htmlFor={id("vergi")}>
-            {vergi ? (
-              <Select id={id("vergi")} name="vergiKodu" value={vergiKodu} onChange={(e) => setVergiKodu(e.target.value)} data-alan="vergiKodu">
-                <option value="">{m.vergiVarsayilan(vergi.varsayilan)}</option>
-                {vergi.kodlar.map((k) => (
-                  <option key={k} value={k}>
-                    {k}
-                  </option>
-                ))}
-              </Select>
-            ) : (
-              <Input id={id("vergi")} name="vergiKodu" value={vergiKodu} autoComplete="off" onChange={(e) => setVergiKodu(e.target.value)} data-alan="vergiKodu" />
-            )}
-          </Field>
+          {vergi.kodlu ? (
+            <Field label={m.vergiKodu} htmlFor={id("vergi")}>
+              {kdvSecimi}
+            </Field>
+          ) : null}
           <Field label={m.menseUlke} htmlFor={id("mense")}>
             <Input id={id("mense")} name="menseUlke" value={mense} maxLength={2} autoComplete="off" placeholder="KE" onChange={(e) => setMense(e.target.value)} data-alan="menseUlke" />
           </Field>
