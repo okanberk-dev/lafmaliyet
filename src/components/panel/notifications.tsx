@@ -11,6 +11,7 @@ import { TONE_ICON, TONE_TILE, type NoticeTone } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
 import { alertTone } from "@/app/panel/alert-tone";
 import type { Role } from "@/lib/constants";
+import { onayGrubuBasligi } from "@/lib/perakende/magaza-bildirim";
 import { cn } from "@/lib/utils";
 import type { PanelNotification } from "@/server/actions/notifications";
 
@@ -95,8 +96,9 @@ export function NotificationMenu({
   const groups = [
     { id: "sistem", label: "Sistem", items: visible.filter((n) => n.group === "sistem") },
     { id: "hatirlatici", label: "Hatırlatıcılarım", items: visible.filter((n) => n.group === "hatirlatici") },
-    // Yöneticide onay bekleyen öneri ve istekler; personelde önerilerinin ve isteklerinin sonucu (docs/ONAYLAR.md)
-    { id: "onay", label: role === "admin" ? "Onaylar" : "İsteklerim", items: visible.filter((n) => n.group === "onay") },
+    // Yöneticide onay bekleyen öneri ve istekler; personelde önerilerinin ve isteklerinin sonucu (docs/ONAYLAR.md). Mağaza
+    // müdüründe onay bekleyen mağaza belgesi varken "Onaylar" (src/lib/perakende/magaza-bildirim.ts onayGrubuBasligi)
+    { id: "onay", label: onayGrubuBasligi(role, list), items: visible.filter((n) => n.group === "onay") },
     { id: "kasa", label: "Kasa", items: visible.filter((n) => n.group === "kasa") },
     { id: "kontrol", label: "Kontrol listeleri", items: visible.filter((n) => n.group === "kontrol") },
     { id: "odeme", label: "Ödemeler", items: visible.filter((n) => n.group === "odeme") },

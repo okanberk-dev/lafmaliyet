@@ -4,6 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.81.0 (14 Aralık 2026)
+
+- Ödemeler'de yeni hatırlatıcı eklerken çıkan yıllık vergi kartları artık Ayarlar'da seçtiğiniz şirket tipine göre geliyor: şahıs şirketinde kurumlar vergisi yerine gelir vergisinin iki taksidi görünüyor; limited ve anonim şirkette ya da tip seçilmemişse kartlar eskisi gibi.
+- Şirket kartıyla ödenip kategorisi seçilmediği için aylık harcamalara yazılamayan harcamalar artık Aylık harcamalar sayfasında tutarıyla uyarı olarak görünüyor; her satırdan o günün kasa sayfası açılabiliyor.
+- Kasa, vardiya ve stok sayfalarındaki şube sorusunda şubesi seçilmemiş personel artık mağazayı görmüyor; stok sayfalarında mağaza kimseye listelenmiyor (bu sayfalar mağazada kullanılmıyor) ve sayfanın açılabildiği tek bir kafe varsa soru sorulmadan o kafeyle açılıyor.
+- Mağazada onay bekleyen sayımlar ve tamamlanmayı bekleyen stok çıkışları artık yöneticinin ve mağaza müdürünün bildirim zilinde görünüyor, telefonlarına da bildirim olarak geliyor.
+- Mağaza şubesinin ürün kataloğu artık kasaya menüyle iniyor: yeni ürünler, fiyat ve kategori değişiklikleri kasaya kendiliğinden gidiyor, arşivlenen ürün kasada satıştan kalkıyor. Bu şimdilik Kenya'daki mağazada geçerli; Türkiye'deki mağazanın ürünleri, katalogda KDV oranı olmadığı için kasaya gönderilmiyor.
+- Mağazada yönetici ve müdür, Stok altındaki yeni Stok özeti ekranında kasanın bildirdiği stoğu görebiliyor: kalan, tükenen ve eksiye düşen ürünler, son sayım ve açılış sayımı yapıldı mı; stoğun alış maliyetiyle değeri yalnız yöneticiye görünüyor.
+
 ## 0.80.0 (14 Aralık 2026)
 
 - Yönetim konsoluna beş yeni sihirbaz geldi: kasayı yeni bilgisayara taşıma, yönetici ekleme, şubeyi kapatma, kasaları güncelleme ve şubeyi AsilPOS'a geçirme; her biri adım adım ve güvenli sırayla ilerler.

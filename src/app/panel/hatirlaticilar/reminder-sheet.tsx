@@ -23,19 +23,20 @@ import {
   longDateTR,
   presetAnchor,
   presetByKey,
+  presetCardKeys,
+  PRESET_CARD_META,
   presetDraft,
   presetFirstDate,
   REMINDER_KINDS,
-  REMINDER_PRESETS,
   REMINDER_REPEATS,
   reminderCategory,
   repeatLabel,
   TAX_LINK_PRESETS,
-  type ReminderCategory,
   type ReminderKind,
   type ReminderRepeat,
 } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
+import type { SirketTipi } from "@/lib/vergi/sirket";
 import { addFixedExpenseReminder, saveReminder, setInvoiceDueDate } from "@/server/actions/reminders";
 
 import { CategoryWell, money } from "./payment-ui";
@@ -95,20 +96,6 @@ export interface FixedRow {
  */
 const BIG = "max-sm:h-12";
 
-const PRESET_CARDS: { key: string; label: string; category: ReminderCategory }[] = [
-  { key: "kdv", label: "KDV", category: "vergi" },
-  { key: "muhtasar", label: "Muhtasar", category: "vergi" },
-  { key: "sgk", label: "SGK", category: "sgk" },
-  { key: "gecici", label: "Geçici vergi", category: "vergi" },
-  { key: "maas", label: "Maaş", category: "maas" },
-  { key: "kira", label: "Kira", category: "kira" },
-  { key: "abonelik", label: "Abonelik", category: "abonelik" },
-  { key: "kv", label: "Kurumlar vergisi", category: "vergi" },
-  { key: "ctv1", label: "ÇTV 1. taksit", category: "vergi" },
-  { key: "ctv2", label: "ÇTV 2. taksit", category: "vergi" },
-  { key: "ilan", label: "İlan-reklam", category: "vergi" },
-];
-
 /** Başlıktan tür tahmini (yeni hatırlatıcıda tür elle seçilmediyse) */
 function guessKind(title: string): ReminderKind | null {
   const t = fold(title);
@@ -153,7 +140,7 @@ function presetDraftOf(key: string, today: string, initialDate?: string): Draft 
   if (key === "ozel") return { title: "", kind: "odeme", amount: "", dueDate: initialDate ?? today, repeat: "monthly", before: "3", note: "", endOfMonth: false, preset: "Özel" };
   const p = presetByKey(key)!;
   const d = presetDraft(p, initialDate && initialDate > today ? initialDate : today);
-  const label = PRESET_CARDS.find((c) => c.key === key)?.label ?? TAX_LINK_PRESETS.find((x) => x.key === key)?.label;
+  const label = PRESET_CARD_META[key]?.label ?? TAX_LINK_PRESETS.find((x) => x.key === key)?.label;
   return { ...d, amount: "", before: String(d.remindDaysBefore), preset: label };
 }
 
@@ -165,7 +152,9 @@ export function isPresetKey(key: string | null | undefined): key is string {
 /**
  * Yeni hatırlatıcı ve düzenleme. Yenide önce şablon kartları (KDV, Muhtasar, SGK, Geçici vergi, Maaş, Kira,
  * Abonelik, kurumlar vergisi, ÇTV, ilan-reklam, Özel) ve "Sabit giderlerden ekle"; şablon başlık, gün, tekrar ve haber
- * gününü doldurur. `initialPreset` (şablonlu bağlantı, `?yeni=<şablon>`) formu o şablonla açar.
+ * gününü doldurur. Kartlar şirket tipine göre süzülür (presetCardKeys): şahısta kurumlar vergisi yerine yıllık gelir
+ * vergisinin iki taksidi; tip seçilmemişse bugünkü liste. `initialPreset` (şablonlu bağlantı, `?yeni=<şablon>`) formu
+ * o şablonla açar; her tipte.
  */
 export function ReminderSheet({
   reminder,
@@ -174,6 +163,7 @@ export function ReminderSheet({
   initialPreset,
   existing,
   fixedExpenses,
+  sirketTipi = null,
   onClose,
   onDelete,
 }: {
@@ -185,6 +175,8 @@ export function ReminderSheet({
   initialPreset?: string | null;
   existing: Set<string>;
   fixedExpenses: FixedRow[];
+  /** Şirket tipi (Ayarlar › Şirket tipi); şablon kartlarını süzer, null: seçilmedi (bugünkü kartlar) */
+  sirketTipi?: SirketTipi | null;
   onClose: () => void;
   onDelete: (r: Reminder) => void;
 }) {
@@ -222,8 +214,9 @@ export function ReminderSheet({
       size="lg"
     >
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {PRESET_CARDS.map((c) => {
-          const p = REMINDER_PRESETS.find((x) => x.key === c.key)!;
+        {presetCardKeys(sirketTipi).map((key) => {
+          const c = { key, ...PRESET_CARD_META[key] };
+          const p = presetByKey(key)!;
           const first = presetFirstDate(p, today);
           const exists = existing.has(fold(p.title));
           return (

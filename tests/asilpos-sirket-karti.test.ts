@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { cardCategoryDecision, cardExpenseLines, cardTwinIds, planAsilposCardExpenses, type CardTwinEntry } from "../src/lib/asilpos/card-expenses";
+import { cardCategoryDecision, cardExpenseLines, cardTwinIds, planAsilposCardExpenses, unwrittenCardExpenses, unwrittenCardReasonText, type CardTwinEntry } from "../src/lib/asilpos/card-expenses";
 import { planAsilposCashOuts } from "../src/lib/asilpos/cash-moves";
 import { parsePosDay, type PosCompanyCardExpense } from "../src/lib/asilpos/day";
 import { asilposDayDetail, CARD_LINES_MAX, companyCardSection } from "../src/lib/asilpos/gun-ayrinti";
@@ -202,4 +202,42 @@ test("gün görünümü ve e-posta bölümü: kasa hareketlerinden ayrı, toplam
     "kasa hareketleri kart harcamasından etkilenmez",
   );
   assert.ok(!without.sections.some((x) => x.title === "Şirket kartı (AsilPOS)"));
+});
+
+test("Aylık harcamalar uyarısı: yazılmamış kart harcamaları neden neden; yazılmış ya da başka şubeye yazılmış olan sayılmaz", () => {
+  const cats = new Map([
+    [3, { active: true }],
+    [4, { active: false }],
+  ]);
+  const days = [
+    { date: "2026-12-05", branchId: "tuzla", moves: [card("A1", 100, 3), card("A2", 40.5, null), card("A3", 12, 99)] },
+    { date: "2026-12-02", branchId: "marina", moves: [card("B1", 30, 3), card("B2", 7, 4)] },
+  ];
+  // A1 Tuzla'ya, B2 başka bir şubeye yazılmış: ikisi de eksik değil
+  const out = unwrittenCardExpenses(days, new Set([ulid("A1"), ulid("B2")]), cats);
+  assert.deepEqual(
+    out.map((x) => [x.date, x.branchId, x.id, x.amount, x.reason]),
+    [
+      ["2026-12-02", "marina", ulid("B1"), 30, "yazilmadi"],
+      ["2026-12-05", "tuzla", ulid("A2"), 40.5, "kategorisiz"],
+      ["2026-12-05", "tuzla", ulid("A3"), 12, "kategori-yok"],
+    ],
+  );
+  assert.equal(out[1].description, "Makine servisi");
+  assert.deepEqual(unwrittenCardExpenses([], new Set(), cats), []);
+  assert.deepEqual(unwrittenCardExpenses(days, new Set(days.flatMap((d) => d.moves.map((m) => m.id))), cats), [], "hepsi yazılmış: uyarı yok");
+  assert.deepEqual(out.map((x) => unwrittenCardReasonText(x.reason)), ["gün yeniden gönderilince yazılır", "kategorisiz", "kategorisi panelde yok"]);
+});
+
+test("Aylık harcamalar uyarısı: sayfada yükleyiciyle, uyarı metni ve toplamlara dokunmaz", () => {
+  const page = read("src/app/panel/harcamalar/page.tsx");
+  assert.match(page, /loadUnwrittenCardExpenses\(getDb\(\), month, branchView \? \[branchView\] : null\)/, "şube seçiliyken yalnız o şube");
+  const ui = read("src/app/panel/harcamalar/monthly-expenses.tsx");
+  assert.match(ui, /Aylık harcamalar'a yazılmadı/);
+  assert.match(ui, /Kasada kategori seçilip gün yeniden gönderilince yazılır/);
+  // Uyarının tutarı ayın toplamlarına girmez: toplamlar yalnız kategorilerden
+  assert.match(ui, /const total = categories\.reduce\(\(a, c\) => a \+ c\.monthTotal, 0\);/);
+  assert.doesNotMatch(ui, /cardMissing[^\n]*monthTotal|monthTotal[^\n]*cardMissing/);
+  const server = read("src/server/asilpos/card-expenses.ts");
+  assert.match(server, /isAsilposDay\(r\.date, switchDayFor\(switchDays, r\.branchId\)\)/, "yalnız sayılan AsilPOS günü");
 });

@@ -10,8 +10,7 @@ import { SegmentedLinks } from "@/components/ui/segmented";
 import { addDays, todayTR } from "@/lib/reminders";
 import { buildRows, canEditShifts, formatShiftCell, shiftGridLinks, userRef, VARDIYA_PATH, weekLabel, weekParam, type ShiftRow } from "@/lib/vardiya";
 import { requireCan } from "@/server/auth/dal";
-import { currentBranchScope, currentPhysicalBranch, staffBranchLock } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { currentBranchScope, currentPhysicalBranch, gorunurSubeler } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
 import { shiftDraftState } from "@/server/vardiya/draft";
 import { loadShiftPresets } from "@/server/vardiya/presets";
@@ -71,8 +70,11 @@ async function VardiyaContent({ searchParams }: { searchParams: PageProps<"/pane
   const canEdit = canEditShifts(user.role);
   // Başlık ve açıklama planı yazabilenin (yönetici, müdür) ya da yalnız görenin
   const view = canEdit ? "admin" : "staff";
-  const [scope, branches, lock] = await Promise.all([currentBranchScope(), listBranches(), staffBranchLock()]);
-  const physical = shiftBranches(branches);
+  // Şube sorusu kişinin görebildiği şubelerle (KP-56 kural b, `gorunurSubeler`): şubesiz personele mağaza ve yurt dışı
+  // şubesinin düğmesi çıkmaz; görebildiği tek şube kalınca soru hiç sorulmaz. Yönetici, müdür ve kilitli personelde bugünkü gibi
+  const [scope, g] = await Promise.all([currentBranchScope(), gorunurSubeler()]);
+  const lock = g.kilit;
+  const physical = shiftBranches(g.subeler);
   // "Tümü" ya da online kanal seçiliyken birden çok şube açıksa plan çizilmeden önce şube sorulur (kasa ve sayımla aynı
   // kural; docs/VARDIYA.md › Ekran): plan şube başına yazılır, önceden sessizce Tuzla'nın planı açılıyor ve Kaydet
   // Tuzla'ya yazıyordu. Şubesine kilitli personelin seçimi zaten kendi şubesidir

@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
-import { ALL_BRANCHES, defaultTill, kapsamKasalari, toplamaSubeleri, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, defaultTill, kapsamKasalari, tillBranches, toplamaSubeleri, type BranchScope } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { SEPARATE_CATEGORIES, settingsFromRows } from "@/lib/constants";
 import { settingsAt } from "@/lib/month-settings";
@@ -28,7 +28,8 @@ import {
   type StockEstimate,
 } from "@/lib/stock-estimate";
 import { productLabel } from "@/lib/waste";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, gorunurKutuk } from "@/server/branch-scope";
+import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { closedDaysBetween } from "@/server/closed-days";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { listBranches } from "@/server/branches";
@@ -230,15 +231,22 @@ async function receiptLots(db: DB, from: string, to: string, branchId: string) {
 /**
  * Tahmini stok ekranının, Kaçak raporunun ve asistanın şubesi (şube başına, docs/STOK-TAHMINI.md): seçili şube; tek kasa
  * açıksa o; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa şube sorulur (`ask`; Stok sayımı'yla aynı kural,
- * `defaultTill`). Şubesine kilitli personelin seçimi zaten kendi şubesidir.
+ * `defaultTill`). Şubesine kilitli personelin seçimi zaten kendi şubesidir. Soru ve "tek kasa" kişinin görebildiği şubelerle
+ * (KP-56 kural b, `gorunurKutuk`): şubesiz personele mağaza ve yurt dışı şubesi sorulmaz; görebildiği tek kasa kalınca o açılır.
  */
 export type StockBranchPick = { id: string; name: string } | { ask: true; tills: { id: string; name: string }[] };
 
-export async function pickStockBranch(db: DB = getDb()): Promise<StockBranchPick> {
-  const [scope, branches] = await Promise.all([currentBranchScope(), listBranches(db)]);
-  const id = defaultTill(scope, branches);
+export async function pickStockBranch(db: DB = getDb(), opts: { ekran?: string } = {}): Promise<StockBranchPick> {
+  const [scope, kutuk] = await Promise.all([currentBranchScope(), listBranches(db)]);
+  const branches = await gorunurKutuk(kutuk);
+  // `ekran` verilirse (Tahmini stok) yalnız ekranın açık olduğu şubeler sorulur ve sayılır (`ekranAcikSubeler`, sayfanın
+  // kapısıyla aynı kural): kafe ekranında mağazanın düğmesi yok, tek kafe + mağazada soru yok. Seçili şube bugünkü gibi
+  // kendisidir (ekranı kapalıysa sayfanın kapısı zaten durdurur)
+  // para-kapsamı: tillBranches yalnız seçimin bir kasa olup olmadığına bakar, toplama yok; sorulan liste toplamaSubeleri'yle
+  const sorulan = opts.ekran && !tillBranches(branches).some((b) => b.id === scope) ? ekranAcikSubeler(opts.ekran, branches) : branches;
+  const id = defaultTill(scope, sorulan);
   // "Tümü"de sorulan şubeler ana para grubunun kasaları (P4; seçicinin "Tümü" grubu): yabancı para birimli şube seçiciden seçilir
-  if (id === null) return { ask: true, tills: toplamaSubeleri(branches).map((b) => ({ id: b.id, name: b.name })) };
+  if (id === null) return { ask: true, tills: toplamaSubeleri(sorulan).map((b) => ({ id: b.id, name: b.name })) };
   return { id, name: branches.find((b) => b.id === id)?.name ?? id };
 }
 

@@ -9,7 +9,7 @@
  *   para     Tutar gösterir ya da yazar ve henüz biçimleyiciye geçmedi. Yabancı para birimli şubede KAPALI: menüde
  *            yok, adresle açılırsa "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" der, yazan eylemleri
  *            reddedilir (src/server/ekran-tipi.ts paraAcikOlmali, ekranAcikOlmali).
- *   hazir    Biçimleyiciye geçti; yabancı şubede açık. Bugün yalnız mağazanın Ürünler ve Ürün bul ekranları (KP-23; PARA_HAZIR). Ekranı biçimleyiciye geçiren iş (P8: Bugün,
+ *   hazir    Biçimleyiciye geçti; yabancı şubede açık. Bugün yalnız mağazanın Ürünler, Ürün bul (KP-23) ve Stok özeti (KP-24a) ekranları (PARA_HAZIR). Ekranı biçimleyiciye geçiren iş (P8: Bugün,
  *            Kasa raporu; P10a: Genel bakış, Satışlar, Gelir-gider; P10b: Giderler, Harcamalar, Zayi, Raporlar) onu buraya
  *            taşır ve sekme çubuğuna seçili şubenin para birimini verir.
  *
@@ -110,6 +110,9 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   // Toplu içe aktarma (KP-21): fiyatlar şubenin para biriminde (fiyatMetni), dosyalar sunucuda yazılır
   "/panel/magaza/urunler/ice-aktar": { ad: "İçe aktar", sinif: "hazir" },
   "/panel/magaza/urun-bul": { ad: "Ürün bul", sinif: "hazir" },
+  // Stok özeti (KP-24a): miktarlar ve (yalnız yöneticide) stoğun değeri şubenin para biriminde (fiyatMetni › paraBicimi; KES
+  // tam şilin), tl ailesi yok. Yabancı para birimli mağazada da açık: değer kartı biçimleyiciyle çizilir (Ürünler'in kuralı)
+  "/panel/magaza/stok": { ad: "Stok özeti", sinif: "hazir" },
   "/panel/zayi": { ad: "Zayi & ikram", sinif: "para" },
   "/panel/tutarlilik": { ad: "Tutarlılık", sinif: "para" },
   // Satış
@@ -152,7 +155,7 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/hesap": { ad: "Hesabım", sinif: "parasiz" },
 };
 
-/** Biçimleyiciye geçmiş ekranların kalıpları. Bugün yalnız mağazanın Ürünler ve Ürün bul ekranları (KP-23): kafenin hiçbir ekranı yok */
+/** Biçimleyiciye geçmiş ekranların kalıpları. Bugün yalnız mağazanın Ürünler, Ürün bul (KP-23) ve Stok özeti (KP-24a) ekranları: kafenin hiçbir ekranı yok */
 export const PARA_HAZIR: readonly string[] = Object.entries(EKRAN_PARA_SINIFI)
   .filter(([, k]) => k.sinif === "hazir")
   .map(([kalip]) => kalip);

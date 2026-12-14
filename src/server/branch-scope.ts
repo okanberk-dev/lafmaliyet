@@ -153,6 +153,15 @@ export async function gorunurSubeler(): Promise<GorunurSubeler> {
 }
 
 /**
+ * `gorunurSubeler`'in süzgeci, çağıranın okuduğu kütükte (yükleyici kütüğü kendi veritabanından okuyorsa: Tahmini stok'un
+ * şubesi, `pickStockBranch`): kişinin görebildiği şubeler. Yönetici, müdür, kilitli personel ve istek dışı (betik, asistan
+ * işi) kütüğün kendisini alır
+ */
+export async function gorunurKutuk(branches: readonly BranchRow[]): Promise<readonly BranchRow[]> {
+  return seciciSubeleri(branches, await requestUser(), await lockedBranch(branches));
+}
+
+/**
  * Kural b'nin yazım ve kayıt kapısı: kimlik kişinin göremediği şubeninse kullanıcının göreceği metin (`tur` "yazim": formun
  * şubesi; "kayit": kimliğiyle açılan kaydın şubesi), değilse null
  */

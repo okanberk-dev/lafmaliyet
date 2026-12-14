@@ -56,6 +56,7 @@ import {
   MAGAZA_MAL_KABUL_YOLU,
   MAGAZA_SAYIM_YOLU,
   MAGAZA_STOK_CIKISI_YOLU,
+  MAGAZA_STOK_YOLU,
   MAGAZA_URUN_BUL_YOLU,
   MAGAZA_URUNLER_YOLU,
   magazaEkraniAcik,
@@ -432,9 +433,11 @@ export const NAV_TREE: NavNode[] = [
       // Mağazanın sayımı (KP-48a): yalnız tek perakende şubesi seçiliyken ve stok açıkken (magazaEkraniAcik); kafede ve
       // "Tümü"de yok, Stok sekmelerine de girmez (treeTabs)
       { id: "magaza-sayim", label: "Sayım", href: MAGAZA_SAYIM_YOLU, roles: ["admin", "manager", "staff"] },
-      // Mal kabul ve stok çıkışı (KP-49): sayımla aynı kapı; perakende şubede Zayi yok (tipte kapalı), Stok grubu bu üçüdür
+      // Mal kabul ve stok çıkışı (KP-49): sayımla aynı kapı; perakende şubede Zayi yok (tipte kapalı), Stok grubu bunlar ve Stok özeti
       { id: "magaza-mal-kabul", label: "Mal kabul", href: MAGAZA_MAL_KABUL_YOLU, roles: ["admin", "manager", "staff"] },
       { id: "magaza-stok-cikisi", label: "Stok çıkışı", href: MAGAZA_STOK_CIKISI_YOLU, roles: ["admin", "manager", "staff"] },
+      // Stok özeti (KP-24a): kasanın son bildirdiği stok; stok.onay (yönetici, müdür), personel açmaz (kör sayım)
+      { id: "magaza-stok", label: "Stok özeti", href: MAGAZA_STOK_YOLU, roles: ["admin", "manager"] },
     ],
   },
   {
@@ -807,6 +810,8 @@ export const MAGAZA_PALETI: readonly NavItem[] = [
   { href: MAGAZA_SAYIM_YOLU, label: "Sayım", icon: ScanBarcode, roles: ["admin", "manager", "staff"], keywords: "mağaza stok sayımı barkod okut say" },
   { href: MAGAZA_MAL_KABUL_YOLU, label: "Mal kabul", icon: PackagePlus, roles: ["admin", "manager", "staff"], keywords: "mağaza mal kabul gelen ürün ithalat tedarikçi fatura koli barkod okut" },
   { href: MAGAZA_STOK_CIKISI_YOLU, label: "Stok çıkışı", icon: PackageMinus, roles: ["admin", "manager", "staff"], keywords: "mağaza stok çıkışı hasar kayıp iade numune barkod okut" },
+  // Stok özeti (KP-24a): yalnız stok.onay
+  { href: MAGAZA_STOK_YOLU, label: "Stok özeti", icon: Boxes, roles: ["admin", "manager"], keywords: "mağaza stok özeti kalan tükenen eksi bakiye son sayım değer" },
   // Ürünler ve Ürün bul (KP-23)
   { href: MAGAZA_URUNLER_YOLU, label: "Ürünler", icon: Tags, roles: ["admin", "manager"], keywords: "mağaza katalog ürün fiyat indirim barkod kategori vergi kodu toplu" },
   { href: MAGAZA_URUN_BUL_YOLU, label: "Ürün bul", icon: ScanSearch, roles: ["admin", "manager", "staff"], keywords: "mağaza ürün bul fiyat stok renk ebat çeşit barkod okut raf" },
@@ -926,6 +931,7 @@ const SHORT_TITLES: Record<string, string> = {
   [MAGAZA_SAYIM_YOLU]: "Sayım",
   [MAGAZA_MAL_KABUL_YOLU]: "Mal kabul",
   [MAGAZA_STOK_CIKISI_YOLU]: "Stok çıkışı",
+  [MAGAZA_STOK_YOLU]: "Stok özeti",
   // Mağazanın Ürünler ve Ürün bul ekranları (KP-23)
   [MAGAZA_URUNLER_YOLU]: "Ürünler",
   [MAGAZA_URUN_BUL_YOLU]: "Ürün bul",

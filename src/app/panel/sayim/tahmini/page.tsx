@@ -108,7 +108,7 @@ async function StockEstimateContent({ searchParams }: { searchParams: PageProps<
   const admin = user.role === "admin";
   // Şube: seçili şube; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa sorulur. Şubesine kilitli personelin
   // seçimi zaten kendi şubesidir (docs/SUBE.md › Personel hesabının şubesi): başka şubenin stoğunu görmez
-  const pick = await pickStockBranch();
+  const pick = await pickStockBranch(undefined, { ekran: STOCK_ESTIMATE_PATH });
   if ("ask" in pick) {
     return (
       <>

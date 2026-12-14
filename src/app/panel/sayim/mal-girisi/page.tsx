@@ -16,11 +16,11 @@ import { adminActor } from "@/lib/roles";
 import { entryUnits, STOCK_ENTRY_LABEL, STOCK_ENTRY_PATH } from "@/lib/stok-defteri/mal-girisi";
 import { stockLedgerAudience } from "@/lib/stok-defteri/gorunum";
 import { requireCan } from "@/server/auth/dal";
-import { currentBranchScope, currentPhysicalBranch } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { currentBranchScope, currentPhysicalBranch, gorunurSubeler } from "@/server/branch-scope";
 import { getDb, schema as s } from "@/server/db";
 import { addDays } from "@/lib/reminders";
 import { loadLinkableInvoices, loadRecentEntries } from "@/server/data/stok-girisleri";
+import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { entryInvoiceWarning } from "@/server/stok-girisi";
 
 import { StockEntryForm, VoidEntryButton, type EntryIngredient } from "./entry-form";
@@ -71,8 +71,13 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
   }
   // Tutar yalnız yöneticiye (src/lib/stok-defteri/gorunum.ts; asistanın stok_hareketleri aracıyla aynı kural)
   const admin = stockLedgerAudience(user.realRole) === "admin";
-  const [branch, branches, scope] = await Promise.all([currentPhysicalBranch(), listBranches(), currentBranchScope()]);
-  const tills = tillBranches(branches);
+  // Şube sorusu kişinin görebildiği şubelerle (KP-56 kural b, `gorunurSubeler`): şubesiz personele mağaza ve yurt dışı
+  // şubesinin düğmesi çıkmaz; görebildiği tek şube kalınca soru hiç sorulmaz. Yönetici, müdür ve kilitli personelde bugünkü gibi
+  const [branch, g, scope] = await Promise.all([currentPhysicalBranch(), gorunurSubeler(), currentBranchScope()]);
+  const branches = g.kutuk;
+  // Sorulan şubeler ekranın açık olduğu şubeler (`ekranAcikSubeler`, sayfanın kapısıyla aynı kural): kafe ekranı olan stok
+  // sayfası mağazanın düğmesini kimseye (yönetici dahil) göstermez; düğme "bu şubede kullanılmıyor" kartına götürüyordu
+  const tills = ekranAcikSubeler(STOCK_ENTRY_PATH, g.subeler);
   if (tills.length > 1 && !tills.some((b) => b.id === scope)) {
     return (
       <>
@@ -95,7 +100,7 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
   ]);
   const presetInvoice = rawInvoice && /^\d+$/.test(rawInvoice) && linkable.some((i) => i.id === Number(rawInvoice)) ? Number(rawInvoice) : null;
   const branchName = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
-  const transferTargets = admin ? tills.filter((b) => b.id !== branch.id).map((b) => ({ id: b.id, name: b.name })) : [];
+  const transferTargets = admin ? tillBranches(g.subeler).filter((b) => b.id !== branch.id).map((b) => ({ id: b.id, name: b.name })) : [];
   const ingredients: EntryIngredient[] = rows
     .filter((r) => r.active)
     .sort((a, b) => a.name.localeCompare(b.name, "tr"))

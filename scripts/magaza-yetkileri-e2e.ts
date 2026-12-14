@@ -12,7 +12,8 @@
  * 3. Şubesiz personel (320 px): Bugün'de mağaza kartı yok, alt menüde ve menüde mağaza öğesi yok; mağaza ekranları boş durum
  *    ("Hesabınızda şube yok…"); mağazayı çerezle seçmiş olsa da aynı. Kontrol listelerinde "Tümü"de mağazanın satırı ve kendi
  *    listesi yok; bütün şubelerin listesi `?sube=<mağaza>` ile açılınca şube sorusu yalnız kafe şubelerinin düğmesiyle gelir,
- *    mağazanın kendi listesi adresle açılmaz (KP-56 incelemesi, kural b).
+ *    mağazanın kendi listesi adresle açılmaz (KP-56 incelemesi, kural b). Kasa raporu, Vardiya ve stok sayfalarının "Hangi
+ *    şubenin …?" sorusunda mağazanın düğmesi yok (KP-56 artığı).
  * 4. Kafe (Tuzla) bugünkü gibi: personel 320 ve 1280 px'te "Bugün kafede" kartı (vardiya satırı, Bar ekranı düğmesi), mağaza kartı
  *    yok, alt menü kafenin (bottomNavFor ile aynı); yönetici Tuzla'da "Ayın işleri" bağlantısını görür.
  * 5. Düzen: 320 ve 768 px'te yatay taşma yok, mağaza kartının ve alt menünün dokunmatik hedefleri en az 44 px; 1280 px'te alt
@@ -480,6 +481,17 @@ async function main() {
       await duzen(sp, `Şubesiz şube sorusu 320 px (${ad})`, ["main"]);
       await sp.goto(`${BASE}/panel/kontrol/${kilimani}`, { waitUntil: "networkidle" });
       denetle(new URL(sp.url()).pathname === "/panel/kontrol", `${ad}: mağazanın kendi listesi adresle açılmaz (${sp.url()})`);
+      // Kasa, vardiya ve stok sayfalarının "Hangi şubenin …?" sorusu (KP-56 artığı): mağazanın düğmesi yok; soru geliyorsa
+      // yalnız kafe şubeleriyle, gelmiyorsa sayfa kafeyle açılır. Sayfa başka yere gitmemeli ve boş olmamalı: yönlendirme ya da
+      // boş içerik aşağıdaki "mağaza yok" denetimini boşuna geçirirdi
+      for (const yol of ["/panel/kasa", "/panel/vardiya", "/panel/sayim", "/panel/sayim/eldeki", "/panel/sayim/mal-girisi", "/panel/sayim/tahmini"]) {
+        await sp.goto(`${BASE}${yol}`, { waitUntil: "networkidle" });
+        const m = await metinOf(sp, "main");
+        denetle(new URL(sp.url()).pathname === yol && m.length > 0, `${ad}: ${yol} açılır (${sp.url()}, "${m.slice(0, 80)}")`);
+        const linkler = await panelBaglantilari(sp);
+        denetle(!/Kilimani E2E|Alsancak E2E/.test(m) && !linkler.some((h) => h.includes(`sube=${KES}`) || h.includes(`sube=${TRY}`)), `${ad}: ${yol} şube sorusunda mağaza yok ("${m.slice(0, 120)}")`);
+        denetle(!/Hangi şube/.test(m) || /Tuzla/.test(m), `${ad}: ${yol} soru varsa kafe şubeleriyle ("${m.slice(0, 120)}")`);
+      }
     }
     // Karşılaştırma: KES personeli kendi listesini ve bütün şubelerin listesinin kendi satırını görür
     const kpk = await oturumlu(k.kesPersonel, TELEFON(320, 640));

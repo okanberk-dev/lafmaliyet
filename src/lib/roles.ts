@@ -276,10 +276,10 @@ export const MANAGER_EXTRA_PATHS = ["/panel/onaylar", "/panel/raporlar/iscilik"]
 export const MAGAZA_PATHS = ["/panel/magaza"] as const;
 
 /**
- * Mağazanın Ürünler ekranı (KP-23; katalog.yonet): yönetici ve müdür; personel Ürün bul'u açar, Ürünler'i açmaz (proxy kendi
- * ana ekranına götürür, sayfa da `requireCan("katalog.yonet")` ister)
+ * Mağazanın Ürünler ekranı (KP-23; katalog.yonet) ve Stok özeti (KP-24a; stok.onay): yönetici ve müdür; personel Ürün bul'u
+ * açar, Ürünler'i ve Stok özeti'ni açmaz (kör sayım; proxy kendi ana ekranına götürür, sayfa da `requireCan` ister)
  */
-export const MAGAZA_YONETIM_PATHS = ["/panel/magaza/urunler"] as const;
+export const MAGAZA_YONETIM_PATHS = ["/panel/magaza/urunler", "/panel/magaza/stok"] as const;
 
 /** Personel yolunun altında müdüre de kapalı olanlar (ADMIN_ONLY_PATHS'ten Teslim defteri müdüre açık) */
 export const MANAGER_CLOSED_PATHS = ["/panel/karaoke/doluluk", "/panel/kontrol/duzenle"] as const;

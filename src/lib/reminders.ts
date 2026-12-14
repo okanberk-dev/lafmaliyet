@@ -8,6 +8,7 @@ import type { CostMode } from "./cari/account";
 import { openBalance } from "./cari/balance";
 import { fixedVatRate } from "./constants";
 import { money, monthLabel } from "./format";
+import type { SirketTipi } from "./vergi/sirket";
 
 export type ReminderKind = "odeme" | "vergi" | "kira" | "maas" | "fatura" | "diger";
 export type ReminderRepeat = "none" | "weekly" | "monthly" | "quarterly" | "yearly";
@@ -425,8 +426,9 @@ export type ReminderPreset = (typeof REMINDER_PRESETS)[number];
 
 /**
  * Yalnız Vergi ekranının takvimindeki "Ödemeler'e ekle" bağlantısıyla açılan şablonlar (`?yeni=<şablon>`;
- * src/lib/vergi/takvim.ts): KDV-2 (tevkifat ve yurt dışı hizmet) ve şahıs şirketinin yıllık gelir vergisi. Şablon
- * kartlarında yoktur (Ödemeler'in seçim ekranı değişmez); `label` formun başlığıdır. Başlıklar Vergi takviminin
+ * src/lib/vergi/takvim.ts): KDV-2 (tevkifat ve yurt dışı hizmet) ve şahıs şirketinin yıllık gelir vergisi. KDV-2
+ * kartlarda yoktur; gelir vergisinin iki taksidi şirket tipi şahıs seçiliyken kart olarak da çıkar (presetCardKeys).
+ * Kartlı şablonlarla (REMINDER_PRESETS) birleştirilmez; `label` formun ve kartın başlığıdır. Başlıklar Vergi takviminin
  * tanıyıcısına uyar (hatirlaticiTuru): eklenen hatırlatıcı satırı "Ödemeler'de var" yapar. Günler vergi haritasının §3'ü:
  * KDV-2 izleyen ayın 25'i; gelir vergisi beyanı ve 1. taksit Mart sonu, 2. taksit Temmuz sonu
  */
@@ -469,6 +471,42 @@ export const TAX_LINK_PRESETS: readonly (ReminderPreset & { label: string })[] =
 export function presetByKey(key: string): ReminderPreset | null {
   return REMINDER_PRESETS.find((p) => p.key === key) ?? TAX_LINK_PRESETS.find((p) => p.key === key) ?? null;
 }
+
+/** Ödemeler'in "Yeni hatırlatıcı" kartlarının sırası; şirket tipi seçilmemişken gösterilen liste */
+const PRESET_CARD_ORDER = ["kdv", "muhtasar", "sgk", "gecici", "maas", "kira", "abonelik", "kv", "ctv1", "ctv2", "ilan"] as const;
+
+/**
+ * Şirket tipine göre şablon kartları (Vergi takviminin süzgeciyle aynı kural, src/lib/vergi/takvim.ts): şahısta kurumlar
+ * vergisi kartı yok, yerine yıllık gelir vergisinin iki taksidi geçici verginin hemen ardında; limited ve anonimde
+ * kurumlar vergisi var, gelir vergisi yok. Tip seçilmemişse panel tipi tahmin etmez: kartlar bugünkü gibi (kurumlar
+ * vergisi dahil, gelir vergisi yok). `?yeni=<şablon>` bağlantısı her tipte bütün şablonları açar (presetByKey).
+ */
+export function presetCardKeys(tip: SirketTipi | null): string[] {
+  const keys: string[] = [...PRESET_CARD_ORDER];
+  if (tip !== "sahis") return keys;
+  const out = keys.filter((k) => k !== "kv");
+  out.splice(out.indexOf("gecici") + 1, 0, "gelir1", "gelir2");
+  return out;
+}
+
+const linkLabel = (key: string) => TAX_LINK_PRESETS.find((p) => p.key === key)?.label ?? key;
+
+/** Şablon kartının adı ve rengi (anahtar: presetCardKeys); gelir vergisi kartları bağlantı şablonunun adını kullanır */
+export const PRESET_CARD_META: Readonly<Record<string, { label: string; category: ReminderCategory }>> = {
+  kdv: { label: "KDV", category: "vergi" },
+  muhtasar: { label: "Muhtasar", category: "vergi" },
+  sgk: { label: "SGK", category: "sgk" },
+  gecici: { label: "Geçici vergi", category: "vergi" },
+  gelir1: { label: linkLabel("gelir1"), category: "vergi" },
+  gelir2: { label: linkLabel("gelir2"), category: "vergi" },
+  maas: { label: "Maaş", category: "maas" },
+  kira: { label: "Kira", category: "kira" },
+  abonelik: { label: "Abonelik", category: "abonelik" },
+  kv: { label: "Kurumlar vergisi", category: "vergi" },
+  ctv1: { label: "ÇTV 1. taksit", category: "vergi" },
+  ctv2: { label: "ÇTV 2. taksit", category: "vergi" },
+  ilan: { label: "İlan-reklam", category: "vergi" },
+};
 
 /** Tekrar eden hatırlatıcıyı, tarihi verilen günü geçene kadar ilerletir (ödendi / yeniden etkinleştirme) */
 export function advancePast(dueDate: string, repeat: ReminderRepeat, anchorDate: string, through: string): string | null {

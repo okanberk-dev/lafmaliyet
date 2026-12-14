@@ -6,7 +6,9 @@
 //   günün kaydı kalkar; alanı taşımayan gövde (eski AsilPOS ya da kart harcaması yok) kayıtlara dokunmaz;
 // - kategorisiz ya da panelde olmayan kategorideki harcama yazılmaz (işlem geçmişine yazılır);
 // - sayılmayan günde (geçiş gününden önce) yazılmaz, yazılmış olanlar kalkar;
-// - kaydın tutarı, günü ve şubesi panelde değişmez, kayıt silinmez ve borca bağlanmaz.
+// - kaydın tutarı, günü ve şubesi panelde değişmez, kayıt silinmez ve borca bağlanmaz;
+// - Aylık harcamalar'ın uyarısı (loadUnwrittenCardExpenses): ayın yazılamamış kart harcamaları, yalnız sayılan günden;
+//   yazılmış olan ve deneme günü sayılmaz, toplamlar değişmez.
 //
 // Test kendi geçici veritabanını açar (SIRKET_KARTI_TEST_DATABASE_URL'in sunucusunda), migration'ları uygular, sonunda
 // siler. Değişken verilmezse atlanır.
@@ -43,6 +45,7 @@ describe("şirket kartı harcamaları: veritabanında", { skip: !SERVER_URL && "
   let status: typeof import("../src/server/asilpos/status");
   let gunSonu: typeof import("../src/server/asilpos/gun-sonu");
   let expenses: typeof import("../src/server/actions/expenses");
+  let cardExp: typeof import("../src/server/asilpos/card-expenses");
   let cats = { diger: 0, bakim: 0 };
 
   before(async () => {
@@ -74,6 +77,7 @@ describe("şirket kartı harcamaları: veritabanında", { skip: !SERVER_URL && "
     status = await import("../src/server/asilpos/status");
     gunSonu = await import("../src/server/asilpos/gun-sonu");
     expenses = await import("../src/server/actions/expenses");
+    cardExp = await import("../src/server/asilpos/card-expenses");
   });
 
   after(async () => {
@@ -206,5 +210,38 @@ describe("şirket kartı harcamaları: veritabanında", { skip: !SERVER_URL && "
     await send(day(d2, { cards: [card("T2", 60, cats.diger)], revision: 2 }), later(6));
     assert.equal((await cardRows(d2)).length, 0);
     await db.update(s.settings).set({ value: SWITCH }).where(eq(s.settings.key, "asilposGecisGunu"));
+  });
+
+  test("Aylık harcamalar uyarısı: ayın yazılamamış kart harcamaları; yazılmış olan ve deneme günü sayılmaz, toplamlar değişmez", async () => {
+    const month = "2026-11";
+    const monthSum = async () =>
+      (await db.select({ amount: s.expenseEntries.amount, date: s.expenseEntries.date }).from(s.expenseEntries)).filter((e) => e.date.startsWith(month)).reduce((a, e) => a + e.amount, 0);
+    const D3 = "2026-11-26";
+    await send(day(D3, { cards: [card("K5", 300, cats.diger, "Yazılan alım"), card("K6", 45.25, null, "Kategorisiz alım")] }));
+    assert.deepEqual((await cardRows(D3)).map((e) => e.asilposId), [ulid("K5")]);
+    // 21 Kasım: kategorili harcama, gün sayılmazken kalkmıştı; geçiş günü geri alındı, gün yeniden gönderilmedi
+    let list = await cardExp.loadUnwrittenCardExpenses(db, month, null);
+    assert.deepEqual(
+      list.map((x) => [x.date, x.branchId, x.id, x.amount, x.reason]),
+      [
+        ["2026-11-21", ASILPOS_SUBE, ulid("T2"), 60, "yazilmadi"],
+        [D3, ASILPOS_SUBE, ulid("K6"), 45.25, "kategorisiz"],
+      ],
+    );
+    // Gün yeniden gönderilince yazılır, uyarıdan düşer
+    await send(day("2026-11-21", { cards: [card("T2", 60, cats.diger)], revision: 3 }), later(7));
+    const before = await monthSum();
+    list = await cardExp.loadUnwrittenCardExpenses(db, month, null);
+    assert.equal(list.length, 1, JSON.stringify(list));
+    assert.deepEqual([list[0].id, list[0].amount, list[0].description, list[0].reason], [ulid("K6"), 45.25, "Kategorisiz alım", "kategorisiz"]);
+    // Deneme günü (19 Kasım, T1 kategorili ama yazılmadı) uyarıda yok
+    assert.ok(!list.some((x) => x.date === "2026-11-19"), "deneme günü sayılmaz");
+    // Okuma toplamları değiştirmez
+    assert.equal(await monthSum(), before);
+    // Şube seçiliyken yalnız o şube: Tuzla'da (ModPOS) yok, Marina'da aynı satır
+    assert.deepEqual(await cardExp.loadUnwrittenCardExpenses(db, month, ["tuzla"]), []);
+    assert.deepEqual((await cardExp.loadUnwrittenCardExpenses(db, month, [ASILPOS_SUBE])).map((x) => x.id), [ulid("K6")]);
+    // Başka ay boş
+    assert.deepEqual(await cardExp.loadUnwrittenCardExpenses(db, "2026-10", null), []);
   });
 });

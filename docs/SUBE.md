@@ -795,6 +795,11 @@ Perakende şubenin ürünleri kafenin ürün tablolarında değil, şubeye bağl
 geliştirici notunda: [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)).
 Kafe ekranlarına tek perakende ürünü girmez. Katalog "Tümü"de ve kafe şubesinde açılmaz; müdür yalnız kendi şubesininkini
 görür. Kataloğunda ürün olan şubenin ülkesi, para birimi ve iş türü değişmez; şube silinmez, kapatılır.
+Kataloğun ürünleri mağazanın kasasına menüyle iner: yeni ürün, ad, fiyat ve kategori değişikliği kasaya kendiliğinden
+gider; arşivlenen ya da satış dışına alınan ürün kasada satıştan kalkar, fiyatı girilmemiş ürün kasaya gitmez. Barkod, stok
+kodu, çeşit ve liste fiyatı da gönderilir; kasada görünmeleri kasanın bunları okuyan güncellemesiyle olur. Alış maliyeti
+kasaya hiç gitmez. Türkiye'deki mağazanın ürünleri şimdilik kasaya gitmez: katalogda ürünün KDV oranı yok ve oran tahminle
+yazılmaz; KDV'nin nereden geleceği kararlaştırılınca iner.
 
 ## Açılış saatleri (4 Aralık 2026)
 
@@ -1163,7 +1168,9 @@ Yönetici şubeye bağlanmaz; bütün şubeleri görür ve seçiciyle süzer.
   - **b.** Şubesiz personelin (ve şubesi pasif kafe personelinin) şube seçicisi mağaza ve yurt dışı şubesini göstermez;
     seçim de kabul edilmez, kapsam "Tümü"ye döner (çerez elle yazılsa da). "Tümü"de de görmez: Kontrol listeleri, Bugün ve
     zil o şubelerin listesini ve bütün şubelerin listesinin o şubedeki satırını göstermez, "Hangi şubenin listesi?"
-    sorusunda o şubelerin düğmesi yoktur, adresle (`?sube=`) açılmaz. O şubelere yazamaz: formun şubesi mağaza ya da yurt
+    sorusunda o şubelerin düğmesi yoktur, adresle (`?sube=`) açılmaz. Kasa raporu, Vardiya ve stok sayfalarının (Stok
+    sayımı, Eldeki stok, Mal girişi, Geçmiş dönem, Tahmini stok) "Hangi şubenin …?" sorusunda da yalnız görebildiği şubelerin
+    düğmesi vardır; görebildiği tek kafe şubesi kalınca soru hiç sorulmaz, sayfa o şubeyle açılır. O şubelere yazamaz: formun şubesi mağaza ya da yurt
     dışı şubesiyse kasa raporu, sayım, zayi ve kontrol listesi yanıtı "İzmir Mağaza mağaza ya da yurt dışı şubesi; hesabınız
     bu şubeye bağlı değil, yazamazsınız" der; o şubenin kaydı kimliğiyle açılmaz ("Bu kayıt İzmir Mağaza şubesinin; hesabınız
     bu şubeye bağlı değil"), fotoğrafı görünmez.

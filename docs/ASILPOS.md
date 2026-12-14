@@ -395,7 +395,12 @@ saf: `src/lib/asilpos/cash-moves.ts` › `planAsilposCashOuts`):
   harcaması yok) dokunmaz. Kategorisiz ya da panelde olmayan kategorideki harcama yazılamaz (kategori zorunlu sütun;
   kasa hareketinde de kategorisiz harcama gider yazılmaz; panelde sabit bir "varsayılan" kategori yok, tahminle yanlış
   kategoriye yazılmaz): işlem geçmişine "kategorisiz" düşer, gün görünümünde ve gün sonu e-postasında "yazılamadı" diye
-  görünür (AsilPOS panel bağlıyken kart harcamasında kategori ister). Pasif kategorideki harcama **yazılır ve
+  görünür (AsilPOS panel bağlıyken kart harcamasında kategori ister). **Aylık harcamalar da uyarır** (14 Aralık 2026):
+  ayın yazılamamış kart harcamaları sayfanın üstünde sarı uyarıda, toplamlarıyla ve satır satır (gün, şube, açıklama,
+  tutar, neden; satırdan o günün kasa görünümüne gidilir). Uyarı hiçbir toplamı değiştirmez; yalnız sayılan AsilPOS
+  günlerinin saklı listesine bakar (deneme günü sayılmaz), şube seçiliyken yalnız o şubeninkini gösterir; başka şubeye
+  yazılmış harcama eksik sayılmaz. Kategori sonradan panele eklendiyse satır "gün yeniden gönderilince yazılır" der
+  (`src/server/asilpos/card-expenses.ts` loadUnwrittenCardExpenses). Pasif kategorideki harcama **yazılır ve
   işaretlenir** (kartla ödenen para gider sayılmalı; kategorilerin üstü yok; kasa yalnız etkin kategorileri önerir, pasif
   gelmesi listeyi aldıktan sonra pasif yapıldığı demektir): Aylık harcamalar'da "Pasif kategori" rozeti, gün görünümünde
   ve e-postada satırın notu, işlem geçmişinde sayısı. **Olası çift kayıt:** aynı gün, aynı tutar (kuruşta) ve kategoride
@@ -2131,8 +2136,8 @@ vergi kullanan ülkede (Kenya: B %16, C %0, A muaf; varsayılan B); `ozellikler`
 sonu özetine ve günlük satırına girmez. Kimlik (`kimlik`) profilli şubede kurulum ve bağlama yanıtında da gider.
 
 **Perakende ürünleri** (KP-20): mağaza şubesinin ürünleri panelde ayrı katalogdadır
-([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)); kasaya bugün hiçbir yanıtla gitmez, menü ucuna KP-22 ekler (alanların kasadaki
-karşılığı o belgenin §7'sinde). Kataloğunda ürün olan şubenin ülkesi, para birimi ve iş türü değişmez.
+([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)); kasaya menü ucundan gider (KP-22: [Mağaza kalemi](#mağaza-kalemi-kp-22-14-aralık-2026);
+alanların kasadaki karşılığı o belgenin §7'sinde). Kataloğunda ürün olan şubenin ülkesi, para birimi ve iş türü değişmez.
 
 ## Kasa açılışı (28 Kasım 2026)
 
@@ -2511,6 +2516,52 @@ Listeye yalnız şubeye üye kalemler girer (`sale_item_branches`); bağlı olma
 değildir. **Bilerek gitmeyenler:** maliyet, reçete, kâr (maliyet ayrı uçta), Tükendi, kasanın kendi alanları (istasyon,
 kısa ad, renk, gizli), kişi adları.
 
+### Mağaza kalemi (KP-22, 14 Aralık 2026)
+
+İş türü **perakende** olan şubede (mağaza) menünün içeriği yalnız şubenin perakende kataloğundan gelir
+([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)); kafenin satış kalemi karışmaz. Kafe şubesinde (Tuzla, Marina) hiçbir şey
+değişmez: yanıt bayt bayt aynı, menü sorusu perakende tablolarını okumaz. Zarf, işaret, kip, 304, hız sınırı ve kendini
+onarma kafedekiyle aynıdır; menü kipi seviyesi artmaz. Yeni sitesiz şube `panel` kipiyle açıldığı için mağazanın kasası
+menüyü buradan alır.
+
+```json
+{ "id": "r184", "rev": 3, "name": "Duvet Cover Set", "category": "rk-3a40b74602bc96f1", "kdv": 16, "priceMinor": 199000,
+  "priceMinorL": 0, "onMenu": true, "sort": 0, "image": null, "siteMenuId": null, "updatedAt": "2026-12-14T09:00:00.000Z",
+  "barcode": "8680000000013", "sku": "MC-DCS-BEJ-200", "grup": "MC-DCS",
+  "nitelikler": [{ "name": "Colour", "value": "Beige" }, { "name": "Size", "value": "200x220" }],
+  "birim": "takim", "taxCode": "B", "listPriceMinor": 284000 }
+```
+
+| Alan | Katalogdan |
+| --- | --- |
+| `id` | `r<ürün kimliği>`: kafenin rakamlı kimliklerinden ayrı ad alanı (kasanın kimlik kuralına uyar, çakışmaz) |
+| `rev`, `updatedAt` | Ürünün sürümü (her yazımda 1 artar) ve son yazım anı |
+| `name` | Ürünün adı (kasanın sınırı 120 harf) |
+| `category` | Kategori yolunun kararlı özeti `rk-<16 hane>`; kategorinin `name`'i yolun kendisi ("Bedroom > Bed Linen"; 60 harfi aşanın baştaki seviyeleri "…" olur). Kategorisiz ürün tek bir kategoride: `rk-0`, "Other" (İngilizce şubede) ya da "Diğer" |
+| `kdv`, `taxCode` | Vergi kodlu ülkede ürünün vergi kodunun oranı, kod boşsa şubenin varsayılanı (Kenya: B %16, C %0, A muaf %0; `taxCode` kodun kendisi). Kodu ülkenin listesinde olmayan ürün gönderilmez (günlükte `vergi_kodu`). **Türkiye'de** katalogda KDV'nin kaynağı yok (ürün başına oran da şube varsayılanı da yok): oran tahmin edilmez, ürün gönderilmez (günlükte `kdv_yok`). Oranın nereden geleceği sahibin kararını bekler ([PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md) §7) |
+| `priceMinor` | Satış fiyatı, alt birimde, KDV dahil. **Fiyatı 0 olan ürün gönderilmez** (kasa sıfır fiyatlı kalemi atlar); günlüğe `[asilpos menu] sube=… kasaya gitmeyen mağaza ürünü` düşer |
+| `priceMinorL` | Hep 0 (mağazada boy yok) |
+| `onMenu` | Satışta ve arşivde değil. Arşivlenen ya da satış dışına alınan ürün `false` ile iner (kasa ürünü silmez, satıştan kaldırır); arşivden dönen yeniden `true` |
+| `sort`, `image`, `siteMenuId` | 0, `null`, `null` |
+| `barcode`, `sku`, `grup`, `nitelikler`, `birim`, `listPriceMinor` | Barkod, stok kodu, grup kodu, ad ve değer çiftleri, satış birimi kodu, liste fiyatı. **Yalnız doluyken yazılır** (boşsa anahtar yok) |
+
+- **Gitmeyenler:** alış maliyeti (okuma onu seçmez bile), KRA alanları (menşe ülke, ambalaj ve miktar birimi,
+  sınıflandırma kodu; eTIMS dalgası), kişi adları.
+- **Sayfa:** emniyet sınırı aynı (2.000 kalem): 3.500 ürünlük mağaza iki yanıtta iner (kasa en çok 5 sayfa çeker).
+  Mağazada `nextAfter` kalem kimliğinin sayı kısmıdır (`r2000` → `"2000"`): kurulu kasa yalnız rakamlı `nextAfter`'ı
+  izler. Uç `?after=2000`'i de `?after=r2000`'i de kabul eder. `r` biçimli `after` kafe şubesinde bugünkü gibi 400; bu denetim yanlış şube (409) ve hız sınırından (429) önce yapılır,
+  şubenin hız hakkını tüketmez ve içeriği okumaz (yalnız şubenin iş türü okunur).
+- **İşaret:** kataloğa yazan her yol aynı işlemde şubenin sayacını artırır (`touchBranchMenu`): ürün ekleme, düzenleme,
+  arşivleme ve arşivden alma, toplu işlem (fiyat, indirim, vergi ve sınıflandırma kodu), içe aktarmanın uygulanması ve geri
+  alınması. Yazım olmayan yol (değişiklik yok, ürün zaten arşivde, toplu işlemde hepsi atlandı) işareti oynatmaz.
+- **Eski kasa:** yeni alanları okumaz (kimlik, ad, fiyat, KDV, kategori ve `onMenu` ile ürünü yine yazar). Alanların kasada
+  ürüne yazılması (barkod, stok kodu, grup, nitelikler, satış birimi, liste fiyatı; KRA ürün koduna dokunmadan) kasa
+  deposunun KP-22 payıdır.
+- Dosyalar: `src/lib/perakende/kasa-menu.ts` (saf eşleme), `src/server/perakende/kasa-menu.ts` (okuma; menü çekirdeği
+  yalnız mağaza şubesinde çağırır). Testler: `tests/perakende-kasa-menu.test.ts` ve `tests/perakende-kasa-menu-db.test.ts`
+  (kafe dalının sorgu günlüğü, `r` biçimli `after`'ın 409 ve 429'dan önce reddi, yazım yolları, 3.500 ürünün iki sayfası,
+  Türkiye mağazasında `kdv_yok`).
+
 ### Koşullu istek, işaret ve kendini onarma
 
 - **İşaret** `"<n>.<p>"`: `n` şubenin yazım sayacı (`integration_state` › `pos_menu:<şube>`), `p` şubenin geçmiş son
@@ -2519,7 +2570,8 @@ kısa ad, renk, gizli), kişi adları.
 - **Sayacı kim artırır** (`src/server/menu/sale-items.ts` › `touchBranchMenu`; hep yazımla **aynı işlemde**): satış fiyatı
   yazımı (`recordPriceChange`: her fiyat yazımı buradan geçer), satış kalemini değiştiren eşitleme (`syncSaleItems`: ad,
   kategori, site bağı, boylar, şube üyeliği, arşiv; **yalnız gerçekten değişen kalemde**), ürün silme, panelin
-  kategorisinin adı, sırası ve silinmesi (`touchCategoryMenus`: o kategorideki kalemlerin şubeleri) ve kip yazımı.
+  kategorisinin adı, sırası ve silinmesi (`touchCategoryMenus`: o kategorideki kalemlerin şubeleri), kip yazımı ve mağaza
+  şubesinde perakende kataloğunun her yazımı ([Mağaza kalemi](#mağaza-kalemi-kp-22-14-aralık-2026)).
   Kalemin `rev`'i kalemin kendi alanı değişince aynı yerde artar (`touchSaleItems`): var olan kaleme boy eklenmesi (M'nin
   yanına L, ikinci yuvanın bağlanması) da böyledir; yalnız yeni açılan kalem `rev` 1 ile doğar, kategori adı `rev`'i
   artırmaz. Kalemi değiştirmeyen eşitleme (her reçete kaydı eşitler) kalemin hiçbir sütununu yazmaz: `updatedAt` da aynı
@@ -2589,7 +2641,7 @@ işareti oynatan yazımdan sonra iki yere haber verir (tasarım §3.5 A ve B, §
 | Durum | Gövde | Ne zaman | Kasa ne yapar |
 | --- | --- | --- | --- |
 | 304 | — | İşaret aynı | Hiçbir şey |
-| 400 | `{"error":"invalid","field"}` | Bozuk `after`, bilinmeyen sorgu | Yeniden denemez |
+| 400 | `{"error":"invalid","field"}` | Bozuk `after` (mağaza olmayan şubede `r` biçimli `after` da; 409 ve 429'dan önce), bilinmeyen sorgu | Yeniden denemez |
 | 401 | `{"error":"unauthorized"}` | İmza yok, yanlış, 5 dakikadan eski | Var olan anahtar uyarısı |
 | 409 | `{"error":"wrong_branch","sube","expected"}` | Sorgudaki şube anahtarın şubesi değil | Uygulamaz |
 | 429 | `{"error":"rate_limited"}` + `Retry-After: 60` | Şube başına dakikada 12'den çok istek | Süre kadar bekler |
@@ -2707,11 +2759,12 @@ işlemde):
 
 `src/lib/menu/pos-menu.ts` (saf: kip, işaret, sorgu, içerik, sayfa), `src/server/asilpos/menu.ts` (çekirdek),
 `src/app/api/panel/pos/menu/route.ts` (uç), `src/server/menu/sale-items.ts` (işaret ve okuyucu),
-`src/lib/menu/isaret-tasiyici.ts` ve `src/server/asilpos/menu-isareti-tasiyici.ts` (işaretin taşıyıcıları, P4). Testler:
+`src/lib/menu/isaret-tasiyici.ts` ve `src/server/asilpos/menu-isareti-tasiyici.ts` (işaretin taşıyıcıları, P4),
+`src/lib/perakende/kasa-menu.ts` ve `src/server/perakende/kasa-menu.ts` (mağaza kalemi, KP-22). Testler:
 `tests/kasa-menu-ucu.test.ts` (saf ve kaynaktan) ve `tests/kasa-menu-ucu-db.test.ts` (gerçek Postgres'te uçların
 kendisiyle: imza, 304, 409, 400, 429, kip değişince işaret, içerik, fiyat anı, kendini onarma, yazım yolları, kalemi
 değiştirmeyen eşitlemenin 304'ü, var olan kaleme boy eklenince `rev`, kategori, sayfalama, bağlantı yanıtı, kasanın
-raporu, maliyet ucunda `id`).
+raporu, maliyet ucunda `id`); mağaza kalemi `tests/perakende-kasa-menu.test.ts` ve `tests/perakende-kasa-menu-db.test.ts`.
 
 ## Uzaktan'ın fiyat ucu (P7-a)
 

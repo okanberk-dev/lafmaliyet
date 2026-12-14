@@ -68,7 +68,7 @@ import { aiStatus } from "@/server/ai/claude";
 import { can, cashAudience, isAdmin } from "@/lib/roles";
 import { siteDayTitle } from "@/lib/site-sales/calc";
 import { requireUser, type CurrentUser } from "@/server/auth/dal";
-import { currentBranchScope, currentTillBranch, withBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, currentTillBranch, gorunurSubeler, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { chainNeighbours } from "@/server/cash/late-chain";
 import { blindCountState } from "@/server/cash/blind-count";
@@ -256,9 +256,13 @@ interface KasaView {
 async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/kasa">["searchParams"] }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
+  // Şube sorusu ve "birden çok kasa" kişinin görebildiği şubelerle (KP-56 kural b, `gorunurSubeler`): şubesiz personele mağaza
+  // ve yurt dışı şubesinin düğmesi çıkmaz; görebildiği tek kasa kalınca soru hiç sorulmaz. Yönetici, müdür ve kilitli
+  // personelde liste kütüğün kendisi (bugünkü gibi)
+  const [scope, g] = await Promise.all([currentBranchScope(), gorunurSubeler()]);
+  const branches = g.kutuk;
   // "Tümü"nün şube şube görünümü ana para birimindeki kasalarla (P4: yabancı para birimli şubenin kasası Tümü'de çizilmez)
-  const tills = toplamaSubeleri(branches);
+  const tills = toplamaSubeleri(g.subeler);
   const many = tills.length > 1;
   // "Tümü"de şube şube görünüm: bütün şubeleri gören ve rakam gören rol (yönetici); müdür şubesine kilitli
   if (can(user.role, "sube.tumu") && can(user.role, "kasa.rakam") && scope === ALL_BRANCHES && many && !isDay(pick(sp.gun))) {

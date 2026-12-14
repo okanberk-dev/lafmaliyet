@@ -32,6 +32,8 @@ import {
   presetAnchor,
   presetFirstDate,
   REMINDER_PRESETS,
+  PRESET_CARD_META,
+  presetCardKeys,
   todayTR,
   upcomingItems,
   vatAmountTravels,
@@ -496,10 +498,17 @@ test("Vergi şablonları: kurumlar vergisi, ÇTV ve ilan-reklam yıllık, ayın 
   assert.equal(isLocalTaxReminder(p("ctv1")), "ctv");
   assert.equal(isLocalTaxReminder(p("ilan")), "ilan");
   assert.equal(isMuhtasarReminder(p("kv")) || isProvisionalTaxReminder(p("kv")), false);
+  // Her kartlı şablonun kartı var (şirket tipi seçilmemişken bütün kartlar; tipe göre süzgeç tests/vergi-sade.test.ts)
+  const cards = presetCardKeys(null);
+  for (const { key } of REMINDER_PRESETS) assert.ok(cards.includes(key), `${key} şablonunun kartı yok`);
+  for (const key of [...cards, ...presetCardKeys("sahis")]) assert.ok(PRESET_CARD_META[key], `${key} kartının adı yok`);
+  for (const [key, label] of [["kv", "Kurumlar vergisi"], ["ctv1", "ÇTV 1. taksit"], ["ctv2", "ÇTV 2. taksit"], ["ilan", "İlan-reklam"]] as const) {
+    assert.deepEqual(PRESET_CARD_META[key], { label, category: "vergi" }, key);
+  }
+  // Ekran kartları bu listeden çizer, kendi sabit listesini tutmaz
   const sheet = readFileSync(join(process.cwd(), "src/app/panel/hatirlaticilar/reminder-sheet.tsx"), "utf8");
-  const cards = sheet.slice(sheet.indexOf("const PRESET_CARDS"), sheet.indexOf("];", sheet.indexOf("const PRESET_CARDS")));
-  for (const { key } of REMINDER_PRESETS) assert.match(cards, new RegExp(`key: "${key}"`), `${key} şablonunun kartı yok`);
-  for (const label of ["Kurumlar vergisi", "ÇTV 1. taksit", "ÇTV 2. taksit", "İlan-reklam"]) assert.match(cards, new RegExp(`label: "${label}", category: "vergi"`));
+  assert.match(sheet, /presetCardKeys\(sirketTipi\)\.map/);
+  assert.doesNotMatch(sheet, /const PRESET_CARDS/);
 });
 
 test("Sabit giderlerden ekle: stopajlı kalemde bankadan çıkan net (şahsa kira 160.000 → 128.000; SMM 10.000 + KDV − stopaj)", () => {
