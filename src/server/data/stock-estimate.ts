@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, lte, notInArray, sql } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 
-import { ALL_BRANCHES, defaultTill, kapsamKasalari, toplamaSubeleri, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, defaultTill, kapsamKasalari, tillBranches, toplamaSubeleri, type BranchScope } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { SEPARATE_CATEGORIES, settingsFromRows } from "@/lib/constants";
 import { settingsAt } from "@/lib/month-settings";
@@ -29,6 +29,7 @@ import {
 } from "@/lib/stock-estimate";
 import { productLabel } from "@/lib/waste";
 import { currentBranchScope, gorunurKutuk } from "@/server/branch-scope";
+import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { closedDaysBetween } from "@/server/closed-days";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { listBranches } from "@/server/branches";
@@ -235,12 +236,17 @@ async function receiptLots(db: DB, from: string, to: string, branchId: string) {
  */
 export type StockBranchPick = { id: string; name: string } | { ask: true; tills: { id: string; name: string }[] };
 
-export async function pickStockBranch(db: DB = getDb()): Promise<StockBranchPick> {
+export async function pickStockBranch(db: DB = getDb(), opts: { ekran?: string } = {}): Promise<StockBranchPick> {
   const [scope, kutuk] = await Promise.all([currentBranchScope(), listBranches(db)]);
   const branches = await gorunurKutuk(kutuk);
-  const id = defaultTill(scope, branches);
+  // `ekran` verilirse (Tahmini stok) yalnız ekranın açık olduğu şubeler sorulur ve sayılır (`ekranAcikSubeler`, sayfanın
+  // kapısıyla aynı kural): kafe ekranında mağazanın düğmesi yok, tek kafe + mağazada soru yok. Seçili şube bugünkü gibi
+  // kendisidir (ekranı kapalıysa sayfanın kapısı zaten durdurur)
+  // para-kapsamı: tillBranches yalnız seçimin bir kasa olup olmadığına bakar, toplama yok; sorulan liste toplamaSubeleri'yle
+  const sorulan = opts.ekran && !tillBranches(branches).some((b) => b.id === scope) ? ekranAcikSubeler(opts.ekran, branches) : branches;
+  const id = defaultTill(scope, sorulan);
   // "Tümü"de sorulan şubeler ana para grubunun kasaları (P4; seçicinin "Tümü" grubu): yabancı para birimli şube seçiciden seçilir
-  if (id === null) return { ask: true, tills: toplamaSubeleri(branches).map((b) => ({ id: b.id, name: b.name })) };
+  if (id === null) return { ask: true, tills: toplamaSubeleri(sorulan).map((b) => ({ id: b.id, name: b.name })) };
   return { id, name: branches.find((b) => b.id === id)?.name ?? id };
 }
 

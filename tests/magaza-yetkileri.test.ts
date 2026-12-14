@@ -14,7 +14,7 @@ import { join, relative } from "node:path";
 import { test } from "node:test";
 
 import { BOTTOM_NAV, bottomNavFor, MAGAZA_PALETI, NAV_TREE, navTreeFor, paletSayfalari, screenFeatureOn, type NavItem } from "../src/components/panel/nav";
-import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
+import { BRANCH_FEATURE_IDS, branchFeatures, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
 import { ALL_BRANCHES, type BranchRow, defaultTill, tillBranches, toplamaSubeleri } from "../src/lib/branches";
 import { ekranParadaAcik } from "../src/lib/ekran-para";
 import { magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
@@ -519,13 +519,30 @@ test("kural b, şube sorusu: kasa, vardiya ve stok sayfalarının \"Hangi şuben
   assert.match(icerik, /const \[scope, g\] = await Promise\.all\(\[currentBranchScope\(\), gorunurSubeler\(\)\]\);\n\s+const branches = g\.kutuk;\n(?:\s+\/\/.*\n)+\s+const tills = toplamaSubeleri\(g\.subeler\);\n\s+const many = tills\.length > 1;/);
   const vardiya = read("src/app/panel/vardiya/page.tsx");
   assert.match(vardiya, /const \[scope, g\] = await Promise\.all\(\[currentBranchScope\(\), gorunurSubeler\(\)\]\);\n\s+const lock = g\.kilit;\n\s+const physical = shiftBranches\(g\.subeler\);/);
-  for (const yol of ["src/app/panel/sayim/page.tsx", "src/app/panel/sayim/eldeki/page.tsx", "src/app/panel/sayim/gecmis-donem/page.tsx", "src/app/panel/sayim/mal-girisi/page.tsx"]) {
+  for (const [yol, ekran] of [
+    ["src/app/panel/sayim/page.tsx", '"/panel/sayim"'],
+    ["src/app/panel/sayim/eldeki/page.tsx", "STOCK_LEDGER_PATH"],
+    ["src/app/panel/sayim/gecmis-donem/page.tsx", "STOCK_PERIOD_PATH"],
+    ["src/app/panel/sayim/mal-girisi/page.tsx", "STOCK_ENTRY_PATH"],
+  ]) {
     const sayfa = read(yol);
     assert.match(sayfa, /gorunurSubeler\(\)/, yol);
-    assert.match(sayfa, /const tills = tillBranches\(g\.subeler\);/, yol);
+    // Sorulan şubeler: görünen kütükte ekranın açık olduğu şubeler (sayfanın kapısıyla aynı kural)
+    assert.ok(sayfa.includes(`const tills = ekranAcikSubeler(${ekran}, g.subeler);`), `${yol}: soru ekranın açık olduğu şubelerle`);
     assert.doesNotMatch(sayfa, /tillBranches\(branches\)/, `${yol}: kütüğün tamamıyla soru yok`);
   }
-  assert.match(read("src/server/data/stock-estimate.ts"), /const \[scope, kutuk\] = await Promise\.all\(\[currentBranchScope\(\), listBranches\(db\)\]\);\n\s+const branches = await gorunurKutuk\(kutuk\);\n\s+const id = defaultTill\(scope, branches\);/);
+  // Stok sayımı'nın şube adı ve stok değerinin kipi görünen kasaların sayısıyla (bugünkü gibi; yalnız soru süzülür)
+  assert.match(read("src/app/panel/sayim/page.tsx"), /const gorunen = tillBranches\(g\.subeler\);\n\s+const branchLabel = gorunen\.length > 1 \? branch\.name : null;/);
+  assert.match(read("src/app/panel/sayim/mal-girisi/page.tsx"), /const transferTargets = admin \? tillBranches\(g\.subeler\)\.filter\(/);
+  assert.match(read("src/app/panel/sayim/tahmini/page.tsx"), /const pick = await pickStockBranch\(undefined, \{ ekran: STOCK_ESTIMATE_PATH \}\);/);
+  assert.match(read("src/server/data/stock-estimate.ts"), /const sorulan = opts\.ekran && !tillBranches\(branches\)\.some\(\(b\) => b\.id === scope\) \? ekranAcikSubeler\(opts\.ekran, branches\) : branches;\n\s+const id = defaultTill\(scope, sorulan\);/);
+  // Kafe ekranı olan stok sayfalarında mağaza kimsenin sorusunda yok (yönetici dahil), kafeler hep var (kapının kuralı)
+  const sayimAcik = (rows: readonly BranchRow[]) => tillBranches(rows).filter((b) => screenFeatureOn("/panel/sayim", branchFeatures(b), b, b.currency)).map((b) => b.id);
+  assert.deepEqual(sayimAcik([tuzla, marina, nairobi, izmir]), ["tuzla", "marina"]);
+  assert.deepEqual(sayimAcik([tuzla, izmir]), ["tuzla"], "tek kafe + TRY mağaza: yöneticide de soru yok");
+  for (const yol of ["/panel/sayim/eldeki", "/panel/sayim/gecmis-donem", "/panel/sayim/mal-girisi", "/panel/sayim/tahmini"])
+    assert.equal(screenFeatureOn(yol, branchFeatures(izmir), izmir, izmir.currency), false, `${yol} mağazada kapalı`);
+  assert.match(read("src/server/data/stock-estimate.ts"), /const \[scope, kutuk\] = await Promise\.all\(\[currentBranchScope\(\), listBranches\(db\)\]\);\n\s+const branches = await gorunurKutuk\(kutuk\);\n/);
   assert.match(read("src/server/branch-scope.ts"), /export async function gorunurKutuk\(branches: readonly BranchRow\[\]\): Promise<readonly BranchRow\[\]> \{\n\s+return seciciSubeleri\(branches, await requestUser\(\), await lockedBranch\(branches\)\);/);
   // Seçici bileşenine dokunulmaz: listeyi sayfa verir
   assert.doesNotMatch(read("src/components/panel/branch-chooser.tsx"), /seciciSubeleri|gorunurSubeler/);

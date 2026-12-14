@@ -27,7 +27,10 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
 ## 1. Nerede, kim görür
 
 - **Ekran:** `/panel/sayim/eldeki` ("Eldeki stok"). Stok sayımı başlığındaki **Eldeki stok** düğmesiyle açılır. Menüye
-  ayrı satır eklenmedi. "Tümü" seçiliyken ve birden çok şube açıkken önce şube sorulur.
+  ayrı satır eklenmedi. "Tümü" seçiliyken ve birden çok şube açıkken önce şube sorulur. Soruda yalnız bu ekranın açık
+  olduğu şubelerin düğmesi vardır (Stok sayımı, Mal girişi ve Geçmiş dönem de öyle; 14 Aralık 2026): mağaza şubesinin
+  düğmesi yönetici dahil kimseye çıkmaz (önceden "bu şubede kullanılmıyor" kartına götürüyordu); tek kafe şubesi açıksa
+  soru hiç sorulmaz, ekran o şubeyle açılır. Şubesiz personel ayrıca yalnız görebildiği şubeleri görür ([SUBE.md](SUBE.md)).
 - **Yönetici:** başlatır, durdurur, eldeki stoğu (malzeme, başlangıç, giren, düşen, eldeki miktar, ortalama maliyet, son giriş, birim,
   değer), bekleyen girişleri ve satışları ve malzemenin hareket geçmişini görür; **Geçmiş dönem** düğmesiyle iki tam sayım arası raporu
   (`/panel/sayim/gecmis-donem`, §10) açar.

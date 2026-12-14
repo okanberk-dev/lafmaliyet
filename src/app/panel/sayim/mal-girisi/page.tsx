@@ -20,6 +20,7 @@ import { currentBranchScope, currentPhysicalBranch, gorunurSubeler } from "@/ser
 import { getDb, schema as s } from "@/server/db";
 import { addDays } from "@/lib/reminders";
 import { loadLinkableInvoices, loadRecentEntries } from "@/server/data/stok-girisleri";
+import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { entryInvoiceWarning } from "@/server/stok-girisi";
 
 import { StockEntryForm, VoidEntryButton, type EntryIngredient } from "./entry-form";
@@ -74,7 +75,9 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
   // şubesinin düğmesi çıkmaz; görebildiği tek şube kalınca soru hiç sorulmaz. Yönetici, müdür ve kilitli personelde bugünkü gibi
   const [branch, g, scope] = await Promise.all([currentPhysicalBranch(), gorunurSubeler(), currentBranchScope()]);
   const branches = g.kutuk;
-  const tills = tillBranches(g.subeler);
+  // Sorulan şubeler ekranın açık olduğu şubeler (`ekranAcikSubeler`, sayfanın kapısıyla aynı kural): kafe ekranı olan stok
+  // sayfası mağazanın düğmesini kimseye (yönetici dahil) göstermez; düğme "bu şubede kullanılmıyor" kartına götürüyordu
+  const tills = ekranAcikSubeler(STOCK_ENTRY_PATH, g.subeler);
   if (tills.length > 1 && !tills.some((b) => b.id === scope)) {
     return (
       <>
@@ -97,7 +100,7 @@ async function StockEntryContent({ searchParams }: { searchParams: PageProps<"/p
   ]);
   const presetInvoice = rawInvoice && /^\d+$/.test(rawInvoice) && linkable.some((i) => i.id === Number(rawInvoice)) ? Number(rawInvoice) : null;
   const branchName = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
-  const transferTargets = admin ? tills.filter((b) => b.id !== branch.id).map((b) => ({ id: b.id, name: b.name })) : [];
+  const transferTargets = admin ? tillBranches(g.subeler).filter((b) => b.id !== branch.id).map((b) => ({ id: b.id, name: b.name })) : [];
   const ingredients: EntryIngredient[] = rows
     .filter((r) => r.active)
     .sort((a, b) => a.name.localeCompare(b.name, "tr"))

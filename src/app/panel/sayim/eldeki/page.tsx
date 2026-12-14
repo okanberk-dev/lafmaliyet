@@ -15,7 +15,6 @@ import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Table, TableWrap, TD, TFootRow, TH, THead, TR } from "@/components/ui/table";
 import { Terim } from "@/components/ui/terim";
-import { tillBranches } from "@/lib/branches";
 import { dateTimeTR, monthLabel, num, tl } from "@/lib/format";
 import { dayAblativeTR, dayMonthTR } from "@/lib/reminders";
 import { isLineAiKind } from "@/lib/invoice-line-ai";
@@ -55,6 +54,7 @@ import {
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope, currentBranchView, currentPhysicalBranch, gorunurSubeler } from "@/server/branch-scope";
 import { loadLedgerView, type LedgerView } from "@/server/data/stok-defteri";
+import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { lineAiPage, type LineAiPage } from "@/server/invoice-line-ai";
 
 import { AcceptInvoiceButton, PullInvoicesButton, ResealLedgerButton, SealLedgerButton, StartLedgerButton, StopLedgerButton, UndoZeroFillButton, ZeroRemainingButton } from "./ledger-actions";
@@ -145,7 +145,9 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
   // şubesinin düğmesi çıkmaz; görebildiği tek şube kalınca soru hiç sorulmaz. Yönetici, müdür ve kilitli personelde bugünkü gibi
   const [branch, g, scope, stockView] = await Promise.all([currentPhysicalBranch(), gorunurSubeler(), currentBranchScope(), currentBranchView("stok_degeri")]);
   const branches = g.kutuk;
-  const tills = tillBranches(g.subeler);
+  // Sorulan şubeler ekranın açık olduğu şubeler (`ekranAcikSubeler`, sayfanın kapısıyla aynı kural): kafe ekranı olan stok
+  // sayfası mağazanın düğmesini kimseye (yönetici dahil) göstermez; düğme "bu şubede kullanılmıyor" kartına götürüyordu
+  const tills = ekranAcikSubeler(STOCK_LEDGER_PATH, g.subeler);
   if (tills.length > 1 && !tills.some((b) => b.id === scope)) {
     return (
       <>

@@ -759,7 +759,11 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       assert.deepEqual(await listeler(), { kasa: ["tuzla", "marina", "izmir"], vardiya: ["tuzla", "marina", "nairobi", "mombasa", "izmir"], sayim: ["tuzla", "marina", "nairobi", "mombasa", "izmir"] });
       const yonetici = await est.pickStockBranch();
       assert.ok("ask" in yonetici, "yönetici Tümü'de sorulur");
-      assert.deepEqual("ask" in yonetici && yonetici.tills.map((t) => t.id), ["tuzla", "marina", "izmir"]);
+      assert.deepEqual("ask" in yonetici && yonetici.tills.map((t) => t.id), ["tuzla", "marina", "izmir"], "ekransız (Kaçak raporu) bugünkü gibi");
+      // Tahmini stok kafe ekranı: mağazanın düğmesi yöneticide de yok
+      const tahmini = await est.pickStockBranch(undefined, { ekran: "/panel/sayim/tahmini" });
+      assert.ok("ask" in tahmini, "yönetici Tümü'de iki kafe arasında sorulur");
+      assert.deepEqual("ask" in tahmini && tahmini.tills.map((t) => t.id), ["tuzla", "marina"]);
       // Tek kafe (Marina geçici pasif) + Türk lirası mağaza: şubesiz personelde soru yok, sayfa kafeyle açılır
       await db.update(s.branches).set({ active: false }).where(eq(s.branches.id, "marina"));
       await oturum(kisi.subesiz);
@@ -771,10 +775,13 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       await oturum(kisi.ana);
       assert.deepEqual(await listeler(), { kasa: ["tuzla", "izmir"], vardiya: ["tuzla", "nairobi", "mombasa", "izmir"], sayim: ["tuzla", "nairobi", "mombasa", "izmir"] });
       const tek = await est.pickStockBranch();
-      assert.ok("ask" in tek, "yönetici: tek kafe + mağaza bugünkü gibi sorulur");
+      assert.ok("ask" in tek, "yönetici: ekransız (Kaçak raporu) tek kafe + mağaza bugünkü gibi sorulur");
       assert.deepEqual("ask" in tek && tek.tills.map((t) => t.id), ["tuzla", "izmir"]);
+      assert.deepEqual(await est.pickStockBranch(undefined, { ekran: "/panel/sayim/tahmini" }), { id: "tuzla", name: "Tuzla" }, "Tahmini stok: yöneticide de kafeyle açılır");
       await oturum(kisi.nairobiMuduru);
       assert.deepEqual(await est.pickStockBranch(), { id: "nairobi", name: "Nairobi" }, "müdür kendi şubesinde");
+      // Kendi şubesi (mağaza) seçiliyken ekran kapalıdır; kapı sayfayı daha önce durdurur, seçim değişmez
+      assert.deepEqual(await est.pickStockBranch(undefined, { ekran: "/panel/sayim/tahmini" }), { id: "nairobi", name: "Nairobi" });
       await oturum(kisi.tuzlaPersoneli);
       assert.deepEqual(await est.pickStockBranch(), { id: "tuzla", name: "Tuzla" }, "Tuzla personeli kendi şubesinde");
       assert.equal((await kapsam.gorunurSubeler()).subeler.length, (await kapsam.gorunurSubeler()).kutuk.length, "kilitli personelde kütüğün kendisi");

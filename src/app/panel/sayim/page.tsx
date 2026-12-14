@@ -27,6 +27,7 @@ import { requireCan } from "@/server/auth/dal";
 import { areaScope, currentBranchScope, currentPhysicalBranch, gorunurSubeler, withBranchScope } from "@/server/branch-scope";
 import { availableMonths, loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
+import { ekranAcikSubeler } from "@/server/ekran-tipi";
 import { sealedClosingsOf, sealedCountMonths } from "@/server/stok-defteri-muhurlu";
 
 import { counterLine, countComplete, countOpeningNote, countOpeningOf, countStatus, defaultCountMonth, staffCountMonths, stockOverrides } from "./logic";
@@ -98,8 +99,11 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
   // Şube sorusu kişinin görebildiği şubelerle (KP-56 kural b, `gorunurSubeler`): şubesiz personele mağaza ve yurt dışı
   // şubesinin düğmesi çıkmaz; görebildiği tek şube kalınca soru hiç sorulmaz. Yönetici, müdür ve kilitli personelde bugünkü gibi
   const [branch, g, scope] = await Promise.all([currentPhysicalBranch(), gorunurSubeler(), currentBranchScope()]);
-  const tills = tillBranches(g.subeler);
-  const branchLabel = tills.length > 1 ? branch.name : null;
+  const gorunen = tillBranches(g.subeler);
+  const branchLabel = gorunen.length > 1 ? branch.name : null;
+  // Sorulan şubeler ekranın açık olduğu şubeler (`ekranAcikSubeler`, sayfanın kapısıyla aynı kural): kafe ekranı olan stok
+  // sayfası mağazanın düğmesini kimseye (yönetici dahil) göstermez; düğme "bu şubede kullanılmıyor" kartına götürüyordu
+  const tills = ekranAcikSubeler("/panel/sayim", g.subeler);
   // "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa sayım formu çizilmeden önce şube sorulur (şube kapsamı C
   // P1-6): önceden sessizce Tuzla'nın sayımı açılıyordu. Kilitli personelin seçimi zaten kendi şubesidir
   if (tills.length > 1 && !tills.some((b) => b.id === scope)) {
