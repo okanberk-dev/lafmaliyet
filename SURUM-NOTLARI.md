@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.82.0 (14 Aralık 2026)
+
+- Mağazada sayım, mal kabul, stok çıkışı ve Ürün bul ekranlarında okutma kutusunun yanına kamera düğmesi geldi: okuyucusu olmayan telefonda barkod telefonun kamerasıyla okutuluyor. Okunan kod okuyucuyla okutulmuş gibi sayılıyor, pencere açık kalıyor; aynı ürün kamerada durdukça bir kez sayılıyor, çekip yeniden gösterince yeniden sayılıyor. Kafelerde hiçbir şey değişmedi.
+
 ## 0.81.0 (14 Aralık 2026)
 
 - Ödemeler'de yeni hatırlatıcı eklerken çıkan yıllık vergi kartları artık Ayarlar'da seçtiğiniz şirket tipine göre geliyor: şahıs şirketinde kurumlar vergisi yerine gelir vergisinin iki taksidi görünüyor; limited ve anonim şirkette ya da tip seçilmemişse kartlar eskisi gibi.
