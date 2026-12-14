@@ -11,8 +11,8 @@
 // seçilmeden açılınca böyle) hedef izlenir, asıl sayfa taranır: önceden yalnız yönlendirme kabuğu taranıp "✓" basılıyordu
 // (denetim KA-03). Dinamik personel ekranı (kontrol/[id]) taranan sayfalardaki ilk bağlantısıyla denenir. Personelin
 // açamadığı her adres (yönetici ekranları, personel yolunun altındaki ADMIN_ONLY_PATHS dahil) personel çereziyle Bugün'e
-// dönmelidir. Kaldırılan ekranların eski adresleri (src/lib/roles.ts › RETIRED_PATHS; Vergi bölümü 27 Kasım 2026'da
-// kaldırıldı) oturumdan önce yeni hedefine yönlenmelidir. Canlı uç (/api/canli) da taranır: COST_KEYS hiç, karaoke tutarı (totalMinor, refundMinor) yalnız null
+// dönmelidir. Kaldırılan ekranların eski adresleri (src/lib/roles.ts › RETIRED_PATHS; ör. Mutabakat, eski Vergi alt
+// sayfaları) oturumdan önce yeni hedefine yönlenmelidir. Canlı uç (/api/canli) da taranır: COST_KEYS hiç, karaoke tutarı (totalMinor, refundMinor) yalnız null
 // olarak. Bir şey tutmazsa çıkış kodu 1.
 //
 // Çalıştırma:
@@ -234,7 +234,7 @@ export async function scanStaffLeaks({ base: rawBase, cookie, today = businessDa
     }
   }
 
-  // Kaldırılan ekranların eski adresleri (Hızlı sayım, Mal siparişi, Vergi ve alt sayfaları): sayfa dosyası yok, proxy
+  // Kaldırılan ekranların eski adresleri (Hızlı sayım, Mal siparişi, Mutabakat, eski Vergi alt sayfaları): sayfa dosyası yok, proxy
   // oturumdan önce RETIRED_PATHS'in hedefine yönlendirir (gövdesiz); 404 ya da sayfa dönmemeli
   for (const r of RETIRED_PATHS) {
     for (const path of [r.path, `${r.path}/eski-alt-sayfa`]) {

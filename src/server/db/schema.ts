@@ -37,6 +37,8 @@ import type {
   PosDayPush,
   PosDayZ,
   PosDiscountLine,
+  IadelerOkunamadi,
+  PosIadeler,
   PosIkram,
   PosIptal,
   PosOffDevice,
@@ -52,6 +54,9 @@ import type { ModposSheetPrevious } from "../../lib/modpos/z";
 import type { OkcVatLine } from "../../lib/okc-z";
 import type { SealInputs } from "../../lib/stok-defteri/muhur";
 import type { LedgerMoveKind, LedgerOpening, LedgerPeriodStatus } from "../../lib/stok-defteri/turler";
+import type { UrunNiteligi } from "../../lib/perakende/katalog";
+import type { UrunGecmisDegisimi } from "../../lib/perakende/urun-ekrani";
+import type { IceGirdi, IceRapor, IceSayilar } from "../../lib/perakende/ice-aktarma";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 /** İkili veri (belge dosyaları); postgres.js Buffer olarak okur ve yazar */
@@ -3443,6 +3448,13 @@ export const posDayReports = pgTable(
      * günle; src/lib/asilpos/personel.ts asilposWorkedDays)
      */
     workedStaff: jsonb("worked_staff").$type<string[]>(),
+    /**
+     * Önceki gün iadeleri (KP-17a; mağaza kasası, AsilPOS 0.54.0; src/lib/asilpos/day.ts iadelerSchema): o gün önceki iş
+     * günlerinin fişinden yapılan iadeler (belge sayısı, toplam, nakit, yol başına, KDV, belgeler). Günün kendisi: alanı
+     * taşımayan gönderimde boşalır. Kafede ve iadesiz günde null (göç 0135). Kasa bloğu gönderdi ama okunamadıysa blok
+     * yerine işaret (`{ okunamadi: neden }`): nakit iade düşülmez, otomatik rapor ve e-posta bunu söyler
+     */
+    iadeler: jsonb("iadeler").$type<PosIadeler | IadelerOkunamadi>(),
     /** Gönderen sistem: "asilpos" (L12 aşama 1'den önce yazılan satırlarda eski adı, ESKI_KASA_KAYNAGI; okuyan yok) */
     source: text("source").notNull(),
     /** Son gönderimin geldiği an (düzeltme yeniden gönderince değişir) */
@@ -3840,5 +3852,483 @@ export const reconLines = pgTable(
     uniqueIndex("recon_lines_fingerprint_uq").on(t.scope, t.fingerprint),
     check("recon_lines_amount_ck", sql`${t.amount} <> 0`),
     check("recon_lines_match_ck", sql`(${t.decision} is not distinct from 'elle') = (${t.matchKind} is not null and ${t.matchId} is not null)`),
+  ],
+);
+
+// ---------------------------------------------------------------- Perakende kataloğu (KP-20)
+/**
+ * Perakende şubesinin (mağaza; ilk olarak Madame Coco, Nairobi) ürün kataloğu: docs/PERAKENDE-KATALOG.md. Kafenin ürün,
+ * kategori, hammadde ve satış tablolarından AYRIDIR: onlara sütun eklenmez, onlara yabancı anahtar verilmez, kafenin hiçbir
+ * okuyucusu (Ürünler, Fiyatlar, Satışlar, menü ucu, bağlantı ucu, MCP, asistan, dışa aktarım) bu tabloyu okumaz
+ * (tests/perakende-katalog.test.ts tarar). Satır şubeye bağlıdır; şubesi silinemez (kısıt), kataloğu olan şubenin ülkesi,
+ * para birimi ve iş türü değişmez (src/server/actions/branches.ts). Her varyant (renk, ebat) ayrı satırdır ve kendi barkodunu
+ * taşır; çeşitler grup koduyla bağlanır. Tutarlar şubenin para biriminin alt biriminde (yüzde biri) tam sayıdır, satırda
+ * para birimi yok (şubenin para birimi). Kurallar src/lib/perakende/katalog.ts'te; yazan tek yer src/server/perakende/katalog.ts
+ */
+export const perakendeUrunler = pgTable(
+  "perakende_urunler",
+  {
+    id: serial("id").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    ad: text("ad").notNull(),
+    /** Barkod: boşluksuz, büyük harf (kasada `barkodYaz`); şubede tekil (arşivlenmiş dahil) */
+    barkod: text("barkod"),
+    /** Stok kodu: tek boşluklu, büyük harf (kasada `urunKoduYaz`); şubede tekil (arşivlenmiş dahil) */
+    sku: text("sku"),
+    /** Aynı grup kodunu taşıyan ürünler birbirinin çeşididir (renk, ebat) */
+    grupKodu: text("grup_kodu"),
+    /** Ad ve değer çiftleri (renk "Colour", ebat "Size"); en çok 8, kasanın sınırlarıyla */
+    nitelikler: jsonb("nitelikler").$type<UrunNiteligi[]>().notNull().default(sql`'[]'::jsonb`),
+    /** Kategori yolu, seviyeler " > " ile ("Bedroom > Bed Linen > Duvet Covers"); en çok 6 seviye */
+    kategoriYolu: text("kategori_yolu"),
+    /** Satış birimi kodu (kasanın `SATIS_BIRIMLERI`); liste kodda, yeni birim göç istemez */
+    satisBirimi: text("satis_birimi").notNull().default("adet"),
+    /** Satış fiyatı, KDV dahil, alt birimde */
+    fiyat: integer("fiyat").notNull(),
+    /** Liste fiyatı (üstü çizili eski fiyat); boşsa indirim yok, doluysa satış fiyatından küçük değil */
+    listeFiyati: integer("liste_fiyati"),
+    /** Vergi kodu (şubenin ülkesinin kodlarından biri); boş = şubenin varsayılanı */
+    vergiKodu: text("vergi_kodu"),
+    /** Alış maliyeti, alt birimde; yalnız maliyet gören rol okur */
+    alisMaliyeti: integer("alis_maliyeti"),
+    /** KRA alanları: menşe ülke (ISO 3166-1 alfa-2), ambalaj ve miktar birimi kodu, ürün sınıflandırma kodu */
+    menseUlke: text("mense_ulke"),
+    ambalajBirimi: text("ambalaj_birimi"),
+    miktarBirimi: text("miktar_birimi"),
+    siniflandirmaKodu: text("siniflandirma_kodu"),
+    /** Satışta mı (satış dışı ürün katalogda kalır, kasaya satılmaz) */
+    aktif: boolean("aktif").notNull().default(true),
+    /** Silme yerine arşiv: stok belgesi satırı ürüne bağlanacak (KP-46a); arşivden geri alınır */
+    arsivlendiAt: timestamp("arsivlendi_at", { withTimezone: true }),
+    /** Her yazımda bir artar (KP-22'de kasaya giden kalemin sürümü) */
+    rev: integer("rev").notNull().default(1),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    olusturanId: integer("olusturan_id").references(() => users.id, { onDelete: "set null" }),
+    guncelleyenId: integer("guncelleyen_id").references(() => users.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    // Barkod ve stok kodu şubede tekil; arşivlenmiş satır da tekilliğe girer (geri alınınca çakışma çıkmasın)
+    uniqueIndex("perakende_urunler_barkod_uq").on(t.branchId, t.barkod).where(sql`barkod is not null`),
+    uniqueIndex("perakende_urunler_sku_uq").on(t.branchId, t.sku).where(sql`sku is not null`),
+    // Çeşitler ve kategori ağacı (önek araması LIKE 'yol > %' ile: text_pattern_ops)
+    index("perakende_urunler_grup_idx").on(t.branchId, t.grupKodu),
+    index("perakende_urunler_kategori_idx").on(t.branchId, t.kategoriYolu.op("text_pattern_ops")),
+    check("perakende_urunler_ad_ck", sql`length(${t.ad}) between 1 and 200`),
+    check("perakende_urunler_kod_ck", sql`coalesce(length(${t.barkod}), 0) <= 40 and coalesce(length(${t.sku}), 0) <= 40 and coalesce(length(${t.grupKodu}), 0) <= 40`),
+    check("perakende_urunler_nitelikler_ck", sql`jsonb_typeof(${t.nitelikler}) = 'array'`),
+    check("perakende_urunler_fiyat_ck", sql`${t.fiyat} >= 0 and (${t.listeFiyati} is null or ${t.listeFiyati} >= ${t.fiyat})`),
+    check("perakende_urunler_maliyet_ck", sql`${t.alisMaliyeti} is null or ${t.alisMaliyeti} >= 0`),
+    check("perakende_urunler_vergi_ck", sql`${t.vergiKodu} is null or ${t.vergiKodu} ~ '^[A-Z0-9]{1,4}$'`),
+    check(
+      "perakende_urunler_kra_ck",
+      sql`(${t.menseUlke} is null or ${t.menseUlke} ~ '^[A-Z]{2}$') and (${t.ambalajBirimi} is null or ${t.ambalajBirimi} ~ '^[A-Z0-9]{1,5}$') and (${t.miktarBirimi} is null or ${t.miktarBirimi} ~ '^[A-Z0-9]{1,5}$') and (${t.siniflandirmaKodu} is null or ${t.siniflandirmaKodu} ~ '^[0-9A-Z]{1,20}$')`,
+    ),
+  ],
+);
+
+/**
+ * Perakende ürününün kendi işlem geçmişi (KP-23; docs/PERAKENDE-KATALOG.md §9): ürün sayfasında "eklendi", "fiyat değişti eski
+ * → yeni", "güncellendi", arşiv satırları şubenin dilinde. İşlem geçmişi (`activity_log`) denetim kaydı olarak aynı yazımda
+ * yazılmaya devam eder; orada ürün kimliği yok ve metin Türkçe serbest metin. Bu tablo yalnız yapıyı tutar: tür, fiyat ve liste
+ * fiyatı [eski, yeni], değişen alanların anahtarları, toplu işlemden mi, kim ve ne zaman. Ürün silinmez (arşiv); kişi silinirse
+ * adı kalır
+ */
+export const perakendeUrunGecmisi = pgTable(
+  "perakende_urun_gecmisi",
+  {
+    id: serial("id").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    urunId: integer("urun_id")
+      .notNull()
+      .references(() => perakendeUrunler.id, { onDelete: "restrict" }),
+    /** eklendi, fiyat, guncellendi, arsivlendi, arsivden_alindi */
+    tur: text("tur").notNull(),
+    /** { fiyat?: [eski, yeni], liste?: [eski, yeni], alanlar?: string[] } (tutarlar alt birimde) */
+    degisim: jsonb("degisim").$type<UrunGecmisDegisimi>().notNull().default(sql`'{}'::jsonb`),
+    /** Toplu işlemle mi yazıldı */
+    toplu: boolean("toplu").notNull().default(false),
+    kisiId: integer("kisi_id").references(() => users.id, { onDelete: "set null" }),
+    kisiAdi: text("kisi_adi"),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("perakende_urun_gecmisi_urun_idx").on(t.urunId, t.id),
+    check("perakende_urun_gecmisi_tur_ck", sql`${t.tur} in ('eklendi', 'fiyat', 'guncellendi', 'arsivlendi', 'arsivden_alindi')`),
+    check("perakende_urun_gecmisi_degisim_ck", sql`jsonb_typeof(${t.degisim}) = 'object'`),
+  ],
+);
+
+/**
+ * Perakende kataloğunun toplu içe aktarması (KP-21; docs/PERAKENDE-KATALOG.md §10): önizleme taslak yazar (ham hücreler, hedef
+ * ürünler ve plan karması), uygulama aynı planı kilit altında güncel katalogla yeniden kurar ve karma aynıysa yazar. Taslak 24
+ * saat yaşar (yalnız temizlik); uygulanınca girdi ve hedef boşalır, rapor 30 gün kalır. Silme yok: geri alma durumu değiştirir.
+ * Şubesi silinemez (kısıt; branchUsageCount da sayar); kişi silinirse adı kalır
+ */
+export const perakendeIceAktarmalar = pgTable(
+  "perakende_ice_aktarmalar",
+  {
+    id: serial("id").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    /** taslak, uygulandi, geri_alindi */
+    durum: text("durum").notNull(),
+    dosyaAdi: text("dosya_adi").notNull(),
+    /** xlsx ya da csv */
+    bicim: text("bicim").notNull(),
+    /** Dosya baytlarının sha256'sı (aynı dosyanın önceki uygulaması) */
+    dosyaOzeti: text("dosya_ozeti").notNull(),
+    /** Planın kararlı özünün sha256'sı (önizleme = uygulama) */
+    planOzeti: text("plan_ozeti").notNull(),
+    satirSayisi: integer("satir_sayisi").notNull(),
+    /** Taslağın ham hücreleri {basliklar, sutunlar, satirlar, notlar}; uygulanınca null */
+    girdi: jsonb("girdi").$type<IceGirdi>(),
+    /** Güncellenecek ve arşivden alınacak ürünlerin kimlikleri (artan); uygulanınca null */
+    hedef: jsonb("hedef").$type<number[]>(),
+    /** Fark raporu (önizlemede kurulur, uygulamada değişmez); 30 gün sonra null */
+    rapor: jsonb("rapor").$type<IceRapor>(),
+    sayilar: jsonb("sayilar").$type<IceSayilar>().notNull().default(sql`'{}'::jsonb`),
+    /** Plan alış maliyetini değiştiriyor mu (geri almayı yalnız yönetici yapar) */
+    maliyetVar: boolean("maliyet_var").notNull().default(false),
+    olusturanId: integer("olusturan_id").references(() => users.id, { onDelete: "set null" }),
+    olusturanAdi: text("olusturan_adi").notNull(),
+    createdAt: createdAt(),
+    /** Taslağın ömrü buradan (yeniden önizleme yeniler) */
+    onizlendiAt: timestamp("onizlendi_at", { withTimezone: true }).notNull().defaultNow(),
+    uygulandiAt: timestamp("uygulandi_at", { withTimezone: true }),
+    geriAlindiAt: timestamp("geri_alindi_at", { withTimezone: true }),
+    geriAlanId: integer("geri_alan_id").references(() => users.id, { onDelete: "set null" }),
+    geriAlanAdi: text("geri_alan_adi"),
+  },
+  (t) => [
+    index("perakende_ice_aktarmalar_sube_idx").on(t.branchId, t.id),
+    check("perakende_ice_aktarmalar_durum_ck", sql`${t.durum} in ('taslak', 'uygulandi', 'geri_alindi')`),
+    check("perakende_ice_aktarmalar_dosya_adi_ck", sql`char_length(${t.dosyaAdi}) between 1 and 200`),
+    check("perakende_ice_aktarmalar_bicim_ck", sql`${t.bicim} in ('xlsx', 'csv')`),
+    check("perakende_ice_aktarmalar_ozet_ck", sql`${t.dosyaOzeti} ~ '^[0-9a-f]{64}$' and ${t.planOzeti} ~ '^[0-9a-f]{64}$'`),
+    check("perakende_ice_aktarmalar_satir_ck", sql`${t.satirSayisi} >= 0`),
+    check("perakende_ice_aktarmalar_hedef_ck", sql`${t.hedef} is null or jsonb_typeof(${t.hedef}) = 'array'`),
+    check("perakende_ice_aktarmalar_sayilar_ck", sql`jsonb_typeof(${t.sayilar}) = 'object'`),
+    check(
+      "perakende_ice_aktarmalar_durum_an_ck",
+      sql`(${t.durum} = 'taslak') = (${t.uygulandiAt} is null) and (${t.durum} = 'geri_alindi') = (${t.geriAlindiAt} is not null) and (${t.durum} = 'taslak') = (${t.girdi} is not null)`,
+    ),
+  ],
+);
+
+/**
+ * İçe aktarmanın ürün başına günlüğü (KP-21; geri almanın tek doğru kaynağı): eklenen, güncellenen ya da arşivden alınan ürün,
+ * dosyadaki satırı, değişen alanların eski ve yeni değeri, yazımdan sonraki rev; geri almanın kararı ve geri almadan sonraki
+ * rev. Geri almayla arşivlenip o günden beri dokunulmamış ürün (`geri_rev` = ürünün rev'i) sonraki aktarımda arşivden alınır
+ */
+export const perakendeIceAktarmaUrunleri = pgTable(
+  "perakende_ice_aktarma_urunleri",
+  {
+    id: serial("id").primaryKey(),
+    aktarmaId: integer("aktarma_id")
+      .notNull()
+      .references(() => perakendeIceAktarmalar.id, { onDelete: "restrict" }),
+    urunId: integer("urun_id")
+      .notNull()
+      .references(() => perakendeUrunler.id, { onDelete: "restrict" }),
+    satirNo: integer("satir_no").notNull(),
+    /** eklendi, guncellendi, arsivden_alindi */
+    islem: text("islem").notNull(),
+    /** Yalnız değişen alanların eski değeri (eklendi'de null) */
+    once: jsonb("once").$type<Record<string, unknown>>(),
+    /** Değişen alanların yeni değeri (eklendi'de bütün alanlar) */
+    sonra: jsonb("sonra").$type<Record<string, unknown>>().notNull(),
+    revSonra: integer("rev_sonra").notNull(),
+    /** geri_alindi, arsivlendi, atlandi_degisti, atlandi_cakisma, atlandi_stok */
+    geriAlma: text("geri_alma"),
+    geriRev: integer("geri_rev"),
+  },
+  (t) => [
+    uniqueIndex("perakende_ice_aktarma_urunleri_uq").on(t.aktarmaId, t.urunId),
+    index("perakende_ice_aktarma_urunleri_urun_idx").on(t.urunId),
+    check("perakende_ice_aktarma_urunleri_satir_ck", sql`${t.satirNo} >= 2`),
+    check("perakende_ice_aktarma_urunleri_islem_ck", sql`${t.islem} in ('eklendi', 'guncellendi', 'arsivden_alindi')`),
+    check("perakende_ice_aktarma_urunleri_once_ck", sql`(${t.islem} = 'eklendi') = (${t.once} is null) and (${t.once} is null or jsonb_typeof(${t.once}) = 'object')`),
+    check("perakende_ice_aktarma_urunleri_sonra_ck", sql`jsonb_typeof(${t.sonra}) = 'object'`),
+    check(
+      "perakende_ice_aktarma_urunleri_geri_ck",
+      sql`(${t.geriAlma} is null or ${t.geriAlma} in ('geri_alindi', 'arsivlendi', 'atlandi_degisti', 'atlandi_cakisma', 'atlandi_stok')) and coalesce(${t.geriAlma} in ('geri_alindi', 'arsivlendi'), false) = (${t.geriRev} is not null)`,
+    ),
+  ],
+);
+
+// ---------------------------------------------------------------- Mağaza stok belgesi (KP-46a)
+/**
+ * Mağaza stok belgesi (KP-46a; docs/MAGAZA-STOK.md, sözleşme docs/MAGAZA-STOK-SOZLESME.md): perakende şubede sayım, mal kabul ve
+ * stok çıkışı panelde barkod okutularak belge olarak durur; stoğun defteri kasadadır (kasa belgeyi çeker, sayımda farkı
+ * hesaplar, onaylı belgeyi uygular). Durum makinesi src/lib/perakende/stok-belgesi.ts, veri katmanı
+ * src/server/perakende/stok-belgesi.ts (tek yazan ve okuyan; kafenin okuyucuları bu tabloları bilmez). Silme yok: iptal ve
+ * geri çekme var. Şube silinmez (`restrict`); kişi silinirse kim alanları boşalır.
+ *
+ * `surum` şubenin artan dizisinden (şubenin belgelerindeki en büyük + 1, şube başına danışma kilidiyle sırayla): belge kasanın
+ * işini gerektiren duruma geçince ve kasanın işi kalkınca yeni değer alır; şubenin işareti en büyük `surum`'dur. Kasaya dönük
+ * sütunlar (kasa kimliği, kasanın çektiği an, eğitim, kasanın son durum bildirimi, sonuç ve uygulama anı) KP-46b'nin uçlarınındır
+ */
+export const magazaStokBelgeleri = pgTable(
+  "magaza_stok_belgeleri",
+  {
+    id: serial("id").primaryKey(),
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    /** `sayim`, `mal_kabul`, `cikis` */
+    tur: text("tur").notNull(),
+    /** Sayım: sayiliyor, kasada, incelemede, onaylandi, uygulandi, iptal, geri_cekildi; mal kabul ve çıkış: taslak, onaylandi, uygulandi, iptal, geri_cekildi */
+    durum: text("durum").notNull(),
+    /** Şubenin artan dizisinden; kasaya dönük her değişiklikte yeni değer (sözleşme › Panelde) */
+    surum: integer("surum").notNull(),
+    /** Sayımın kapsamı: `tam` ya da `bolum`; mal kabul ve çıkışta boş */
+    kapsam: text("kapsam"),
+    /** Bölüm sayımının kategori yolları ("Bedroom > Bed Linen"); kendisi ve altı kapsamdadır */
+    kapsamKategoriler: jsonb("kapsam_kategoriler").$type<string[]>(),
+    /** Bölüm sayımının bitiş anındaki ürünleri (perakende ürün kimlikleri; kasaya `kapsamUrunler`) */
+    kapsamUrunler: jsonb("kapsam_urunler").$type<number[]>(),
+    /** Açılış sayımı (kasada hareket türü `acilis`) */
+    acilis: boolean("acilis").notNull().default(false),
+    /** Mal kabulün kaynağı: `ithalat`, `tedarikci`, `duzeltme`; numarası ve serbest tedarikçi adı */
+    kaynakTur: text("kaynak_tur"),
+    kaynakNo: text("kaynak_no"),
+    tedarikciAdi: text("tedarikci_adi"),
+    /** Stok çıkışının nedeni: `hasar`, `kayip`, `tedarikciye_iade`, `ic_kullanim`, `diger` */
+    neden: text("neden"),
+    not: text("not"),
+    /** Onayda sayılmayanlar kararı (zorunlu, varsayılan yok): `degistirme` ya da `sifirla` */
+    sayilmayanlar: text("sayilmayanlar"),
+    /** Kasanın bildirdiği deneme kipi (sonuç ve uygulama; boş: henüz bildirmedi) */
+    egitim: boolean("egitim"),
+    /** Belgeyi ilk çeken kasanın kimliği (sır değil; anahtar bu tabloya girmez) ve listenin belgeyi son verdiği an */
+    kasaKimligi: text("kasa_kimligi"),
+    cekildiAt: timestamp("cekildi_at", { withTimezone: true }),
+    /** Kasanın son `durum` bildirimi (neden, sayı, an); sürüm değişince silinir */
+    kasaDurumNeden: text("kasa_durum_neden"),
+    kasaDurumSayi: integer("kasa_durum_sayi"),
+    kasaDurumAt: timestamp("kasa_durum_at", { withTimezone: true }),
+    /** Kasanın bildirimlerinin tekrar anahtarları (KP-46b; bildirim türü → { surum, anahtar, neden }) */
+    kasaBildirimleri: jsonb("kasa_bildirimleri").$type<Record<string, { surum: number; anahtar: string; neden?: string; anahtarlar?: string[] }>>().notNull().default(sql`'{}'::jsonb`),
+    /** Sonuçta kapsamda olup sonuca giremeyen stoklu kasa ürünü sayısı */
+    disarida: integer("disarida"),
+    acanId: integer("acan_id").references(() => users.id, { onDelete: "set null" }),
+    acildiAt: timestamp("acildi_at", { withTimezone: true }).notNull().defaultNow(),
+    bitirenId: integer("bitiren_id").references(() => users.id, { onDelete: "set null" }),
+    /** "Bitir" anı: sayılmayanların beklenen anı (geç gelen okutma bu anı değiştirmez) */
+    bittiAt: timestamp("bitti_at", { withTimezone: true }),
+    /** Kasanın sonucunun geldiği an (incelemede) */
+    sonucAt: timestamp("sonuc_at", { withTimezone: true }),
+    onaylayanId: integer("onaylayan_id").references(() => users.id, { onDelete: "set null" }),
+    /** Onaylayanın görünen adı (kasanın denetim kaydı; kişi silinse de kalır) */
+    onaylayanAdi: text("onaylayan_adi"),
+    /** Onay (mal kabul ve çıkışta tamamlama) anı */
+    onaylandiAt: timestamp("onaylandi_at", { withTimezone: true }),
+    uygulandiAt: timestamp("uygulandi_at", { withTimezone: true }),
+    iptalEdenId: integer("iptal_eden_id").references(() => users.id, { onDelete: "set null" }),
+    iptalAt: timestamp("iptal_at", { withTimezone: true }),
+    iptalNedeni: text("iptal_nedeni"),
+    geriCekenId: integer("geri_ceken_id").references(() => users.id, { onDelete: "set null" }),
+    geriCekildiAt: timestamp("geri_cekildi_at", { withTimezone: true }),
+    geriCekmeNedeni: text("geri_cekme_nedeni"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("magaza_stok_belgeleri_sube_idx").on(t.branchId, t.durum),
+    index("magaza_stok_belgeleri_surum_idx").on(t.branchId, t.surum),
+    // Şubede aynı anda tek açık sayım (onaylı ama kasada uygulanmamış sayım da açıktır: geri çekilince kapanır)
+    uniqueIndex("magaza_stok_belgeleri_acik_sayim_uq")
+      .on(t.branchId)
+      .where(sql`tur = 'sayim' and durum in ('sayiliyor', 'kasada', 'incelemede', 'onaylandi')`),
+    check("magaza_stok_belgeleri_tur_ck", sql`${t.tur} in ('sayim', 'mal_kabul', 'cikis')`),
+    check(
+      "magaza_stok_belgeleri_durum_ck",
+      sql`(${t.tur} = 'sayim' and ${t.durum} in ('sayiliyor', 'kasada', 'incelemede', 'onaylandi', 'uygulandi', 'iptal', 'geri_cekildi')) or (${t.tur} <> 'sayim' and ${t.durum} in ('taslak', 'onaylandi', 'uygulandi', 'iptal', 'geri_cekildi'))`,
+    ),
+    check("magaza_stok_belgeleri_surum_ck", sql`${t.surum} > 0`),
+    check(
+      "magaza_stok_belgeleri_kapsam_ck",
+      sql`(${t.tur} = 'sayim' and ${t.kapsam} in ('tam', 'bolum')) or (${t.tur} <> 'sayim' and ${t.kapsam} is null)`,
+    ),
+    check("magaza_stok_belgeleri_kategoriler_ck", sql`${t.kapsamKategoriler} is null or jsonb_typeof(${t.kapsamKategoriler}) = 'array'`),
+    check("magaza_stok_belgeleri_kapsam_urunler_ck", sql`${t.kapsamUrunler} is null or jsonb_typeof(${t.kapsamUrunler}) = 'array'`),
+    check("magaza_stok_belgeleri_kaynak_ck", sql`${t.kaynakTur} is null or (${t.tur} = 'mal_kabul' and ${t.kaynakTur} in ('ithalat', 'tedarikci', 'duzeltme'))`),
+    check("magaza_stok_belgeleri_neden_ck", sql`${t.neden} is null or (${t.tur} = 'cikis' and ${t.neden} in ('hasar', 'kayip', 'tedarikciye_iade', 'ic_kullanim', 'diger'))`),
+    check("magaza_stok_belgeleri_sayilmayanlar_ck", sql`${t.sayilmayanlar} is null or (${t.tur} = 'sayim' and ${t.sayilmayanlar} in ('degistirme', 'sifirla'))`),
+    check("magaza_stok_belgeleri_kasa_kimligi_ck", sql`${t.kasaKimligi} is null or ${t.kasaKimligi} ~ '^[A-Za-z0-9_-]{8,64}$'`),
+    check(
+      "magaza_stok_belgeleri_kasa_durum_ck",
+      sql`${t.kasaDurumNeden} is null or ${t.kasaDurumNeden} in ('yeniden_hesap', 'egitim_degisti', 'urun_yok', 'onceki_belge', 'seviye', 'bicim')`,
+    ),
+    check("magaza_stok_belgeleri_bildirimler_ck", sql`jsonb_typeof(${t.kasaBildirimleri}) = 'object'`),
+  ],
+);
+
+/**
+ * Okutma olayı (KP-46a): her okutma bir satır; toplam olayların toplamıdır, ezilmez. Kimlik istemcinin ürettiği uuid'dir: aynı
+ * olay iki kez gelirse bir kez yazılır. Elle düzeltme ve geri alma silmez: geri alınan olayın eksi eşi yazılır (`geri_alinan`).
+ * `zaman` panel saatine çevrilmiş okutma anıdır (cihaz saati + varış − gönderim), `istemci_zamani` cihazın saati, `varis_at`
+ * sunucuya varış. Bitirilmiş ama onaylanmamış sayıma gelen olay `gec` işaretiyle yazılır. Bilinmeyen barkodda ürün boştur
+ */
+export const magazaStokOkutmalari = pgTable(
+  "magaza_stok_okutmalari",
+  {
+    id: uuid("id").primaryKey(),
+    belgeId: integer("belge_id")
+      .notNull()
+      .references(() => magazaStokBelgeleri.id, { onDelete: "restrict" }),
+    /** Eşleşen perakende ürünü; bilinmeyen barkodda boş (ürün silinmez, arşivlenir) */
+    urunId: integer("urun_id").references(() => perakendeUrunler.id, { onDelete: "restrict" }),
+    /** Okunan ham kod (görünmeyen karakterlerden ayıklanmış) ve katalogla eşleşen hali (boşluksuz, büyük harf) */
+    barkod: text("barkod"),
+    barkodNorm: text("barkod_norm"),
+    /** Sıfır olamaz; eksi yalnız geri almada */
+    adet: integer("adet").notNull(),
+    /** Geri alınan olayın kimliği (elle düzeltme = geri al + yeni olay) */
+    geriAlinan: uuid("geri_alinan"),
+    /** Cihazın bölüm etiketi ("Raf A3", "Depo") */
+    bolum: text("bolum"),
+    /** Bilinmeyen barkodun notu */
+    not: text("not"),
+    /** Okutan hesap (telefon); kasadan gelende boş, görünen adı `kisi_adi`'nda */
+    kisiId: integer("kisi_id").references(() => users.id, { onDelete: "set null" }),
+    kisiAdi: text("kisi_adi"),
+    /** Cihazın rastgele kimliği (`kasa:<kasa kimliği>` kasadan) ve adı */
+    cihaz: text("cihaz").notNull(),
+    cihazAdi: text("cihaz_adi"),
+    /** Panel saatindeki okutma anı (t* bunlardan) */
+    zaman: timestamp("zaman", { withTimezone: true }).notNull(),
+    /** Cihazın saatiyle okutma anı */
+    istemciZamani: timestamp("istemci_zamani", { withTimezone: true }).notNull(),
+    /** Sunucuya varış */
+    varisAt: timestamp("varis_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Bitirilmiş sayıma geç geldi (belge yeniden kasaya gitti) */
+    gec: boolean("gec").notNull().default(false),
+  },
+  (t) => [
+    index("magaza_stok_okutmalari_belge_urun_idx").on(t.belgeId, t.urunId),
+    index("magaza_stok_okutmalari_bilinmeyen_idx").on(t.belgeId).where(sql`urun_id is null`),
+    index("magaza_stok_okutmalari_cihaz_idx").on(t.belgeId, t.cihaz),
+    check("magaza_stok_okutmalari_adet_ck", sql`${t.adet} <> 0 and (${t.adet} > 0 or ${t.geriAlinan} is not null)`),
+    check("magaza_stok_okutmalari_kod_ck", sql`${t.urunId} is not null or ${t.barkod} is not null`),
+    check("magaza_stok_okutmalari_metin_ck", sql`coalesce(length(${t.barkod}), 0) <= 80 and coalesce(length(${t.bolum}), 0) <= 40 and coalesce(length(${t.cihaz}), 0) <= 80`),
+  ],
+);
+
+/**
+ * Sayıma okutma gönderen cihazın son teması (KP-48b; docs/MAGAZA-STOK.md › Bitiş ve onay ekranı): belge, cihaz ve kişi başına
+ * tek satır, her gönderimde güncellenir. Bitir geride kalan cihazı adıyla söyler: son gönderimin anı ve telefonun o gönderimden
+ * sonra kuyruğunda kalan okutma sayısı (`kuyrukta`; boş: bildirmedi, eski sayfa ya da kasa). Yeni istek ya da zamanlayıcı yok:
+ * telefon zaten gönderdiğinde bildirir, kuyruk boşalınca son gönderim 0 der. `kisi_id` 0 kasadan gelen olaylardır (kişi hesabı
+ * bağlanmaz); yabancı anahtar yok (kişi silinse de ad kalır). Yazan ve okuyan yalnız src/server/perakende/stok-belgesi.ts
+ */
+export const magazaStokCihazlari = pgTable(
+  "magaza_stok_cihazlari",
+  {
+    belgeId: integer("belge_id")
+      .notNull()
+      .references(() => magazaStokBelgeleri.id, { onDelete: "restrict" }),
+    /** Cihazın rastgele kimliği (`kasa:<kasa kimliği>` kasadan) */
+    cihaz: text("cihaz").notNull(),
+    /** Okutan hesap; kasadan gelen olaylarda 0 */
+    kisiId: integer("kisi_id").notNull(),
+    kisiAdi: text("kisi_adi"),
+    cihazAdi: text("cihaz_adi"),
+    /** Son gönderimin varış anı (panelin saati) */
+    sonTemas: timestamp("son_temas", { withTimezone: true }).notNull(),
+    /** Telefonun bu gönderimden sonra kuyruğunda kalan okutma; boş: bildirmedi */
+    kuyrukta: integer("kuyrukta"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.belgeId, t.cihaz, t.kisiId] }),
+    check("magaza_stok_cihazlari_kuyrukta_ck", sql`${t.kuyrukta} is null or ${t.kuyrukta} >= 0`),
+    check("magaza_stok_cihazlari_metin_ck", sql`length(${t.cihaz}) <= 80 and coalesce(length(${t.cihazAdi}), 0) <= 80 and coalesce(length(${t.kisiAdi}), 0) <= 80`),
+  ],
+);
+
+/**
+ * Belge satırı (KP-46a): belge × ürün. Sayım bitince (ve geç gelen okutmayla yeniden) olaylardan toplanır: sayılan, ilk okutma
+ * anı (t*) ve son okutma. Kasanın sonucu gelince beklenen, fark ve hareket gördü (KP-46b); sayılmayan ürün `sayilmadi` satırı
+ * olarak (sayılan 0) gelir. Mal kabul ve çıkışta `sayilan` adettir (tamamlanınca toplanır). Ürün silinmez (`restrict`)
+ */
+export const magazaStokBelgeSatirlari = pgTable(
+  "magaza_stok_belge_satirlari",
+  {
+    belgeId: integer("belge_id")
+      .notNull()
+      .references(() => magazaStokBelgeleri.id, { onDelete: "restrict" }),
+    urunId: integer("urun_id")
+      .notNull()
+      .references(() => perakendeUrunler.id, { onDelete: "restrict" }),
+    /** Sayımda sayılan, mal kabul ve çıkışta adet (olayların toplamı); sayılmayan satırda 0 */
+    sayilan: integer("sayilan").notNull(),
+    ilkOkutma: timestamp("ilk_okutma", { withTimezone: true }),
+    sonOkutma: timestamp("son_okutma", { withTimezone: true }),
+    /** Bölüm sayımında kapsam dışı ürün (yine yazılır, incelemede ayrı) */
+    kapsamDisi: boolean("kapsam_disi").notNull().default(false),
+    /** Kasanın sonucundaki sayılmayan ürün (kapsamda, sayılmamış, beklenen sıfır değil) */
+    sayilmadi: boolean("sayilmadi").notNull().default(false),
+    /** Kasada karşılığı yok (sonuçtaki `kasadaYok`) */
+    kasadaYok: boolean("kasada_yok").notNull().default(false),
+    /** Kasadan: beklenen (t*'da), fark, sayım sırasında hareket gördü */
+    beklenen: integer("beklenen"),
+    fark: integer("fark"),
+    hareketGordu: boolean("hareket_gordu"),
+    /** Yetkilinin satır kararı (KP-48b): boş = onay; `ret` satırı onaya girmez */
+    karar: text("karar"),
+    /** Kasanın uygulamadığı satır: `urun_yok` ya da `hizmet` */
+    uygulanmadi: text("uygulanmadi"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.belgeId, t.urunId] }),
+    index("magaza_stok_belge_satirlari_urun_idx").on(t.urunId),
+    check("magaza_stok_belge_satirlari_sayilan_ck", sql`${t.sayilan} >= 0`),
+    check("magaza_stok_belge_satirlari_karar_ck", sql`${t.karar} is null or ${t.karar} in ('onay', 'ret')`),
+    check("magaza_stok_belge_satirlari_uygulanmadi_ck", sql`${t.uygulanmadi} is null or ${t.uygulanmadi} in ('urun_yok', 'hizmet')`),
+  ],
+);
+
+/**
+ * Mağazanın stok özeti (KP-46b; sözleşme docs/MAGAZA-STOK-SOZLESME.md › Bildirimler `ozet`): kasanın defterindeki bakiyelerin
+ * kopyası, şube başına son gerçek (`egitim` false) ve son deneme (`egitim` true) özeti. Panel defter tutmaz; Stok ekranı (KP-24)
+ * kalan, tükenen ve eksiye düşeni buradan gösterir. Anı saklanandan yeni olmayan özet yazılmaz; gerçek özet ve `deneme_bitti`
+ * deneme özetinin bakiyelerini siler (satır, tekrar anahtarı için kalır: `bakiyeler` boş). Kasanın "uygulandı" bildirimindeki
+ * bakiyeler aynı kipin özetine işlenir. Yazan ve okuyan yalnız src/server/perakende/stok-kasa.ts ve stok-belgesi.ts
+ */
+export const magazaStokOzetleri = pgTable(
+  "magaza_stok_ozetleri",
+  {
+    branchId: text("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    /** Kasanın deneme kipindeki özeti mi (gerçek özetin yerine geçmez) */
+    egitim: boolean("egitim").notNull(),
+    /** Bakiyenin okunduğu an (panel saatine çevrilmiş) */
+    an: timestamp("an", { withTimezone: true }).notNull(),
+    /** `gun_sonu`, `belge`, `deneme_bitti` */
+    neden: text("neden").notNull(),
+    /** Gün sonunda kapanan iş günü (YYYY-AA-GG) */
+    gun: text("gun"),
+    /** `[perakendeId, miktar]`; boş: deneme özeti silindi */
+    bakiyeler: jsonb("bakiyeler").$type<[number, number][]>(),
+    /** Perakende kimliği olmayan stoklu kasa ürünü sayısı */
+    disarida: integer("disarida").notNull().default(0),
+    /** Özeti gönderen kasanın kimliği ve kaydın tekrar anahtarı */
+    kasaKimligi: text("kasa_kimligi").notNull(),
+    anahtar: text("anahtar").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.branchId, t.egitim] }),
+    check("magaza_stok_ozetleri_neden_ck", sql`${t.neden} in ('gun_sonu', 'belge', 'deneme_bitti')`),
+    check("magaza_stok_ozetleri_bakiyeler_ck", sql`${t.bakiyeler} is null or jsonb_typeof(${t.bakiyeler}) = 'array'`),
+    check("magaza_stok_ozetleri_kasa_kimligi_ck", sql`${t.kasaKimligi} ~ '^[A-Za-z0-9_-]{8,64}$'`),
   ],
 );

@@ -449,6 +449,7 @@ olduğunu ve bu iki tablodaki her eylemin bir girdide (§ 4'tekilerin `haric` gi
 | Sabah e-postasını şimdi gönder (runDigestNow) | Birden çok alıcıya, geri alınamaz. | /panel/hatirlaticilar › E-posta bildirimleri | Şimdi gönder. |
 | Bu cihazın bildirim konuları (setPushTopics) | Cihaza özgü, endpoint tarayıcıda. | /panel/hatirlaticilarim › cihaz bildirim kartı | Anahtarları açın ya da kapatın. |
 | Genel ayarlar, FIFO başlangıcı, bordro ayarları (saveSettings, saveStockValuationStart, savePayrollSettings) | Geçmiş aylar dahil bütün hesapları değiştirir. | /panel/ayarlar#oranlar, #stok, #bordro | "Ayarlar › Oranlar › alan › Kaydet". Sahip ileride tek tek alanları (ör. mealCardDaily) uygula'ya alabilir. |
+| Şirket tipi (saveCompanyType) | Vergi ekranının kâr ve geçici vergi kartlarını ve vergi takvimini değiştirir; asistan vergi rakamı üretmez, ekrana yönlendirir. | /panel/ayarlar#sirket | Ayarlar › Şirket tipi › tipi seçin (limited ve anonimde ilk kez kuruluş sorusu ve kuruluş yılı) › Kaydet. |
 | AsilPOS gününü sil (deleteAsilposDay) | Silme ve şifre onayı. | /panel/ayarlar#asilpos › Durum ve onarım | 409 z_conflict'te: "Bu günün AsilPOS kaydını sil" › parola › AsilPOS'ta Kasa › Geçmiş günler › Z raporu › Gönder (`ASILPOS_RESEND_HINT`). |
 | Şube aç/düzenle/kapat/sil (createBranch, updateBranch, deleteBranch) | Yapısal ayar, kalıcı kimlik, POS oranı ve kasa kaynağı. Açmak, kapatmak, silmek, tür ve kasa programı yalnız asıl yöneticide ve yalnız Yönetim konsolunda (28 Kasım 2026, K-C). | /panel/subeler (bağlantı; iş Yönetim konsolunda) | Yönetim konsolu › Şubeler ve kasalar › Yeni şube / şube › Şube işlemleri; ad, açılış günü, POS oranı ve e-posta: ladmin › Şubeler › satır › Kaydet. |
 | Kasayı bilgisayara kur, ilk personel, kasayı serbest bırak (sendBranchInstall, saveBranchStaff, releaseBranchTill) | Bağlantı kasanın eşitleme anahtarını verir, e-postayla gider; PIN'ler; eski kasa bağlantısını kaybeder. Yalnız asıl yönetici, Yönetim konsolunda. | /panel/subeler (bağlantı; iş Yönetim konsolunda) | Yönetim konsolu › Şubeler ve kasalar › şube › Bilgisayara kur / İlk personeli ayarla / Kasayı serbest bırak. |
@@ -484,6 +485,22 @@ verir (türü `haric`).
 | sealStockLedger | Sürekli stok dönemini mühürler (ST1-6): sayım farkını ve dönemin hareketlerini dondurur, yeni dönemi açar; asistandan geri alınamaz, stok değerini sabitler. Düğme Eldeki stok › Dönem mührü kartında (yalnız yönetici); asistan yolu ve sonucunu anlatır, kendisi mühürlemez. |
 | resealStockLedger | Sürekli stok defterinin son mühürlü dönemini, mühürden sonra düzeltilen kapatan sayımla yeniden mühürler (ST1-6 dilim 6-3b): yalnız sayımı değişen kalemlere ek sayım farkı satırı yazar, sonraki açık dönemin açılışını aynı farkla düzeltir; eski hareketler değişmez, önceki özet ve açılış saklanır; asistandan geri alınamaz. Düğme Eldeki stok › Dönem mührü kartında, uyarıyla birlikte (yalnız yönetici); asistan yolu anlatır, kendisi yeniden mühürlemez. |
 | proposeNewProduct, addProposalIngredient | Personel akışı; yönetici için urun_ac ve hammadde_ac var (yinelenen yol). |
+
+
+**Mağaza stok belgesi (KP-46a; tablonun dışında):** stokBelgesiAc, stokOkutmalariGonder, stokAdetDuzelt, stokSayiminiBitir, stokBelgesiniTamamla, stokSaymayaDevam, stokSayiminiOnayla, stokBelgesiniIptalEt, stokBelgesiniGeriCek, stokBelgeleriniListele, stokBelgesiniGetir; mağazanın Sayım aç ekranının magazaSayimiAc'i (KP-48a); Bitir penceresinin okutan cihazlar listesi stokSayimCihazlari (KP-48b); mal kabul ve stok çıkışının Tamamla penceresi stokTamamlamaOnizlemesi ve aynı belge numarası uyarısı stokAyniBelgeNo (KP-49); açılış sayımının dosyadan yüklenmesi magazaSayimDosyasiOnizle, magazaSayimDosyasiYukle, magazaSayimDosyalari, magazaSayimDosyasiniGeriAl (KP-48c). Sayım, mal kabul ve çıkış rafta barkod okutularak yapılır, onay kasanın farkına
+bakar; asistan okutmaz, onaylamaz, kör sayımı bozacak beklenen miktarı okumaz. Asistan kafeye kurulu: mağaza belgesi onun
+bilgi tabanına ve araçlarına girmez. Bu yüzden `islem_rehberi`'nde `haric` girdisi de yok (girdi kafenin "sayım" sorusunun
+yanıtını değiştirirdi). KP-48a'nın sayım ekranı geldi ama asistan yine kafeye kurulu kaldı (Tuzla, Marina ve "Tümü"nün
+asistan yanıtı değişmesin). KP-49'un mal kabul ve stok çıkışı ekranları da geldi; asistan yine kafeye kurulu: girdi, asistan
+mağazaya açılınca yazılır ve satır tabloya taşınır.
+
+**Mağazanın ürün ekranları (KP-23; tablonun dışında):** Ürünler'in kayıt, arşiv, okutma ve toplu işlem eylemleri
+magazaUrunuKaydet, magazaUrunuArsivle, magazaUrununuAc, magazaTopluOnizle, magazaTopluUygula; Ürün bul'un magazaUrunBul ve
+magazaUrunKarti'sı. Mağazanın fiyatı, indirimi ve vergi kodu yalnız mağazanın ekranından değişir (müdür kendi şubesininkini,
+işlem geçmişine adıyla); asistan kafeye kurulu kaldığı için mağazanın ürünlerini görmez, önermez ve değiştirmez (Tuzla, Marina
+ve "Tümü"nün asistan yanıtı değişmez; `npm run asistan:bilgi` bilgi tabanını aynı üretir). Girdi asistan mağazaya açılınca
+yazılır. İçe aktarmanın (KP-21) eylemleri magazaIceAktarmaOnizle, magazaIceAktarmaYenidenOnizle, magazaIceAktarmaUygula,
+magazaIceAktarmaGeriAlOnizle, magazaIceAktarmaGeriAl, magazaIceAktarmaDosyasi; asistan bunları da kullanmaz.
 
 ---
 

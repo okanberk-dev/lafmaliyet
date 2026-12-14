@@ -18,16 +18,16 @@ import { loadStockAlert } from "@/server/data/stock-estimate";
 import { loadToday } from "@/server/data/today";
 import { safe } from "@/server/data/today-safe";
 import { todayShifts } from "@/server/vardiya/store";
-import { ekranTipteAcik } from "@/lib/sube-tipi";
-import { seciliSubeTipi } from "@/server/ekran-tipi";
+import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { DashboardPayments } from "../dashboard-payments";
 import { IcgoruKarti } from "../icgoruler-card";
 import { StockAlertCard } from "../stock-alert-card";
-import { cafeLines, dayTasks, daySummary, eveningHours, nextRefreshAt, type CafeLine } from "./logic";
+import { acikIsler, bugunKartlari, cafeLines, dayTasks, daySummary, eveningHours, nextRefreshAt, type CafeLine } from "./logic";
 import { soldOutLine } from "./rows-ops";
 import { TodayBranches } from "./today-branches";
 import { TodayCafe } from "./today-cafe";
+import { loadMagazaKarti, TodayStore } from "./today-magaza";
 import { TodayRefresh } from "./today-refresh";
 import { TodayReminders } from "./today-reminders";
 import { TodayTasks } from "./today-tasks";
@@ -37,7 +37,8 @@ export const metadata: Metadata = { title: "Bugün" };
 /**
  * Bugün: günün işleri ve durumu tek ekranda (docs/BUGUN.md). İki rol de açar; yöneticiye ait olgular personel için hiç
  * yüklenmez (src/server/data/today.ts). Yeni yazma eylemi yok: hatırlatıcıyı tamamlamak ve ödemeyi "Ödendi" yapmak var
- * olan eylemlerle. Personel girişte burada açılır (src/lib/roles.ts STAFF_HOME).
+ * olan eylemlerle. Personel girişte burada açılır (src/lib/roles.ts STAFF_HOME). Mağaza şubesinde (KP-56) "Bugün kafede"nin
+ * yerinde mağaza kartı; yabancı para birimli mağazada Bugün parasız açılır (para biçimleyen kart çizilmez: bugunKartlari).
  */
 export default function TodayPage() {
   return (
@@ -71,7 +72,8 @@ async function TodayContent() {
   // Bugünün vardiyası (docs/VARDIYA.md): iki rolde, seçili şubenin planı; plan yoksa ya da okunamazsa satır yok
   // İçgörülerin kısa hâli (AI1-a, docs/ICGORULER.md) yalnız yöneticide (tutar taşır) ve yalnız kasa satırlarından çıkanlarla
   // (hesap motoru yüklenmez: Bugün hızlı açılsın); öteki içgörüler Genel bakış'ta
-  const [data, branchDay, stockAlert, shifts, icgoruler, tip] = await Promise.all([
+  // Mağaza kartı (KP-56): yalnız tek mağaza seçiliyken ve stok açıkken; kafede ve "Tümü"de mağaza tablolarına sorgu yok
+  const [data, branchDay, stockAlert, shifts, icgoruler, tip, para, magaza] = await Promise.all([
     loadToday(user),
     can(user.role, "rapor.sube") ? safe(loadBranchDay()) : Promise.resolve(null),
     // Sürekli stoktan gelen satırda personele miktar yok (K9; ST1-5b)
@@ -80,9 +82,13 @@ async function TodayContent() {
     user.role === "admin" ? safe(loadIcgoruler()) : Promise.resolve(null),
     // Seçili şubenin tipi (KP-10): perakende ya da yabancı şubede kapalı ekrana giden satır (sayım, Paraşüt, hammadde) yok
     seciliSubeTipi(),
+    // Para birimi (P3, KP-56): Bugün Türk lirası olmayan şubede yalnız mağazada açık ve orada parasız
+    seciliParaBirimi(),
+    loadMagazaKarti(user),
   ]);
   const now = data.facts.now;
-  const tasks = dayTasks(data.facts).filter((t) => !t.href || ekranTipteAcik(t.href, tip));
+  const kart = bugunKartlari(tip, para);
+  const tasks = acikIsler(dayTasks(data.facts), tip, para);
   const summary = daySummary(tasks, data.reminders?.length ?? 0);
   // Tükenen ürünler sonda (satış tahmini 4 Kasım 2026'da kaldırıldı)
   const soldOut = soldOutLine(data.facts);
@@ -99,19 +105,22 @@ async function TodayContent() {
       {/* Geniş ekranda solda Yapılacaklar, sağda kartlar (Kasa sayfasının düzeni); telefonda tek sütun, bu sırayla.
           Yöneticide sağ sütunun başında şubelerin günü (Design Lab: şube günlük ciro özeti) */}
       <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
-        <TodayTasks tasks={tasks} admin={user.role === "admin"} />
+        <TodayTasks tasks={tasks} admin={user.role === "admin" && kart.para} />
         <div className="min-w-0 space-y-4 lg:space-y-6">
-          {branchDay ? <TodayBranches data={branchDay} /> : null}
-          {icgoruler ? <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} kisa /> : null}
-          {stockAlert ? <StockAlertCard data={stockAlert} /> : null}
+          {/* Mağazada (KP-56) günün işi mağaza kartında: sağ sütunun başında */}
+          {magaza ? <TodayStore kart={magaza} vardiya={todayShiftText(shifts ?? [], magaza.dil)} /> : null}
+          {/* Para biçimleyen kartlar yalnız Türk lirasıyla (yabancı para birimli mağazada Bugün parasız; bugunKartlari) */}
+          {kart.para && branchDay ? <TodayBranches data={branchDay} /> : null}
+          {kart.para && icgoruler ? <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} kisa /> : null}
+          {kart.para && stockAlert ? <StockAlertCard data={stockAlert} /> : null}
           <TodayReminders items={data.reminders} renderedAt={data.renderedAt} />
-          {data.payments ? (
+          {kart.para && data.payments ? (
             <DashboardPayments
               items={data.payments}
               {...(data.paymentsSharedHidden > 0 ? { note: sharedRecordsNote(data.paymentsSharedHidden), noteHref: `/panel/hatirlaticilar?${BRANCH_PARAM}=${ALL_BRANCHES}` } : {})}
             />
           ) : null}
-          {cafe.length ? <TodayCafe lines={cafe} barHref={data.cafe.karaokeHere ? "/panel/karaoke" : "/panel/siparisler"} /> : null}
+          {kart.kafe && cafe.length ? <TodayCafe lines={cafe} barHref={data.cafe.karaokeHere ? "/panel/karaoke" : "/panel/siparisler"} /> : null}
         </div>
       </div>
     </>

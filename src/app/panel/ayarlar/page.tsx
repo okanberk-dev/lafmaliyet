@@ -5,6 +5,7 @@ import { after } from "next/server";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 
+import { KapaliDosya } from "@/components/panel/kapali-dosya";
 import { PageHeader } from "@/components/panel/page-header";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +19,7 @@ import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
 import { AUTO_BACKUP_KEEP, storedBackupLabel } from "@/lib/backup/auto";
 import { backupCardSummary, backupDue, lastBackupText, sizeText } from "@/lib/backup/format";
 import { pendingRulesNotices, rulesFor } from "@/lib/bordro/rules";
+import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { payrollEffectText, sgkEmployerOverride, sgkEmployerRule } from "@/lib/bordro/settings";
 import { todayTR } from "@/lib/reminders";
 import { currentMonthTR, shiftMonth, type Model } from "@/lib/calc/engine";
@@ -33,6 +35,7 @@ import { listBranches } from "@/server/branches";
 import { loadAutoBackupInfo, type AutoBackupInfo } from "@/server/backup/auto";
 import { loadBackupInfo } from "@/server/backup/state";
 import { loadPayrollSettings } from "@/server/data/bordro";
+import { loadSirketAyari } from "@/server/data/vergi";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
 import { CALC_VERSION_KEY, versionsOf } from "@/lib/month-settings";
@@ -57,6 +60,7 @@ import { JobsCard } from "./jobs-card";
 import { AsilposCard } from "./asilpos-card";
 import { PackageCard } from "./package-card";
 import { PayrollSettingsCard } from "./payroll-settings-card";
+import { SirketTipiCard } from "./sirket-tipi-card";
 import { ClosedPeriodCard } from "./period-card";
 import { PhotoReadingCard } from "./photo-card";
 import { SectionCard } from "./section-card";
@@ -168,6 +172,8 @@ async function BackupCard() {
   // Dışa aktarım şube seçiliyken o şubenin dosyası (şube ayrımı parça 6; sekmeler alanlarının kipiyle), yanında bütün
   // şubelerin dosyası. Geri yüklenebilir tam yedek her zaman bütün veritabanı (yedek.tam)
   const exportBranch = await selectedBranchRow();
+  // Dışa aktarım dosyasının kapısı (P6; src/lib/cikti-para.ts): başka para birimli şubede o şubenin bağlantısı yerine metin
+  const exportKapali = exportBranch ? yabanciKapsamKapali("dosya:/api/export", exportBranch.id, [exportBranch]) : null;
   const [info, auto] = await Promise.all([
     loadBackupInfo().catch((e) => {
       console.error("Yedek bilgisi okunamadı", e);
@@ -203,9 +209,14 @@ async function BackupCard() {
           {/* Dosya indiren rota: düz bağlantı (istemci yönlendirmesi önce sayfa isteği yapıp ikinci kez indirmesin) */}
           {exportBranch ? (
             <>
-              <a href={`/api/export?${BRANCH_PARAM}=${encodeURIComponent(exportBranch.id)}`} download className={buttonClass("secondary", "md", "max-sm:w-full")}>
-                <FileSpreadsheet size={16} aria-hidden="true" /> Dışa aktar · {exportBranch.name} (.xlsx)
-              </a>
+              {/* Başka para birimli şubede o şubenin dosyası kapalı (P6): `download` bağlantısı ucun açıklamasını göstermez */}
+              {exportKapali ? (
+                <KapaliDosya metin={exportKapali} />
+              ) : (
+                <a href={`/api/export?${BRANCH_PARAM}=${encodeURIComponent(exportBranch.id)}`} download className={buttonClass("secondary", "md", "max-sm:w-full")}>
+                  <FileSpreadsheet size={16} aria-hidden="true" /> Dışa aktar · {exportBranch.name} (.xlsx)
+                </a>
+              )}
               <a href="/api/export" download className={buttonClass("ghost", "md", "max-sm:w-full")}>
                 Bütün şubeler (.xlsx)
               </a>
@@ -476,7 +487,7 @@ async function SettingsContent() {
   // İşlem geçmişi şube seçiliyken yalnız o şubenin kayıtları; şubesiz (işletme geneli, 0101'den önceki) kayıtlar şubenin
   // listesinde değil, Tümü'de ("N kayıt Tümü'de" notu; şube ayrımı 3, 2 Aralık 2026)
   const scope = await currentBranchScope();
-  const [model, log, accounts, branches, [noBranchLogs], payrollSettings] = await Promise.all([
+  const [model, log, accounts, branches, [noBranchLogs], payrollSettings, sirketAyari] = await Promise.all([
     loadModel(),
     db.select().from(s.activityLog).where(branchWhere(s.activityLog.branchId, scope)).orderBy(desc(s.activityLog.at), desc(s.activityLog.id)).limit(60),
     // Kaydın hesabı: ad tek başına yanıltabiliyorsa (sonradan değişti ya da başka hesap aynı adı taşıyor) e-postası da
@@ -488,6 +499,8 @@ async function SettingsContent() {
       .where(scope === ALL_BRANCHES ? sql`false` : branchWhereWithShared(s.activityLog.branchId, scope)),
     // Bordronun saklı ayarları (işletme geneli; Personel bordrosu kartı): asgari ücret desteği modelde yok, kayıttan okunur
     loadPayrollSettings(),
+    // Şirket tipi (aynı kayıt; Şirket tipi kartı)
+    loadSirketAyari(),
   ]);
   // Birden çok şube açıkken kaydın şubesi satırda ("Tümü"de şube adı; şube seçiliyken yalnız işletme geneli kayıtlarda)
   const branchNames = new Map(branches.map((b) => [b.id, b.name]));
@@ -548,6 +561,7 @@ async function SettingsContent() {
           nowLegal: model.yasalBordroAt(nowMonth),
         }}
       />
+      <SirketTipiCard saved={sirketAyari} today={todayTR()} />
       <PayrollSettingsCard
         saved={{ periodStart: payrollSettings.periodStart, minWageSupport: payrollSettings.minWageSupport, sgkEmployer: sgkEmployerOverride(payrollSettings) }}
         tableRate={typeof sgkRule?.value === "number" ? sgkRule.value : legalSgk.value}

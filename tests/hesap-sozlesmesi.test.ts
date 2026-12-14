@@ -14,9 +14,12 @@ import { test } from "node:test";
  * 5ea44107…, önceki d447b402…); EX1 PR 9 §12'yi sürüm 2'nin (tek kuruş politikası) kuralıyla güncelledi: kasa deposundaki
  * kopya ve testin sabiti eş kasa PR'ıyla bu belgeye eşitlenir. KP-8 (gün yükünde para birimi ve mobil para) §1'in
  * birim maddesini, §5'in mobil para satırını ve §6'nın Türkiye dışı dökümsüz gün satırını ekledi (özet f523070a…, önceki
- * 17dca0a9…); kasa deposu aynı baytları eş PR'la alır.
+ * 17dca0a9…); kasa deposu aynı baytları eş PR'la alır. KP-6b (vergi kodu) §6'ya vergi kodlu şubenin oran ve kod başına
+ * döküm satırını ve oranı kodlarda olmayan satırın kodsuzluğunu ekledi (özet a7844de0…, önceki f523070a…); kasa deposu
+ * aynı baytları taşır. KP-17 (önceki gün iadeleri) §5'e `iadeler` bloğunun ciroya girmediğini ve net ciroyu, §9'a beklenen
+ * nakdin önceki gün nakit iadesini düştüğünü ekledi (özet 6c89637b…, önceki a7844de0…); kasa deposu aynı baytları taşır.
  */
-const HESAP_SOZLESMESI_SHA256 = "f523070a3ab7c48740f00a41b710b7962ad675b6c97daab635d0803e636c0753";
+const HESAP_SOZLESMESI_SHA256 = "6c89637bfabd737ad240391721940764bea8af6f81ff74ec6d875112a7fbad08";
 
 const root = join(__dirname, "..");
 

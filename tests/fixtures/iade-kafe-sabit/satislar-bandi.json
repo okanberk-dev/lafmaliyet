@@ -1,0 +1,71 @@
+{
+ "ay": {
+  "st": {
+   "month": "2026-11",
+   "source": "asilpos",
+   "from": "2026-11-01",
+   "asilpos": {
+    "days": 22,
+    "last": "2026-11-22"
+   },
+   "modpos": null,
+   "modposZ": null,
+   "modposDiscounts": null,
+   "gap": null,
+   "overlap": null,
+   "zCheck": {
+    "days": 2,
+    "off": []
+   }
+  },
+  "notlar": {
+   "info": "Kasım AsilPOS'tan geliyor: satışlar her gün sonunda kendiliğinden gelir (22 gün geldi, son gün 22 Kasım). Eski kasa ürün listesi yüklenmez.",
+   "warnings": [],
+   "checks": [
+    {
+     "ok": true,
+     "text": "AsilPOS: her günün ürün satırları Z'yi tutuyor (2 gün)"
+    }
+   ]
+  }
+ },
+ "gecis": {
+  "st": {
+   "month": "2026-11",
+   "source": "gecis",
+   "from": "2026-11-15",
+   "asilpos": {
+    "days": 8,
+    "last": "2026-11-22"
+   },
+   "modpos": {
+    "lines": 40,
+    "revenue": 120000,
+    "through": "2026-11-14",
+    "counted": true
+   },
+   "modposZ": 118000,
+   "modposDiscounts": 1000,
+   "gap": null,
+   "overlap": null,
+   "zCheck": {
+    "days": 1,
+    "off": []
+   }
+  },
+  "notlar": {
+   "info": "Kasım geçiş ayı: eski kasa ürün listesi 1–⁠14 Kasım, AsilPOS 15 Kasım'dan itibaren (8 gün geldi, son gün 22 Kasım).",
+   "warnings": [],
+   "checks": [
+    {
+     "ok": false,
+     "text": "Eski kasa ürün listesi 1–⁠14 Kasım: liste 120.000,00 ₺ − indirim 1.000,00 ₺ = 119.000,00 ₺, Z 118.000,00 ₺: liste − indirim Z'den 1.000,00 ₺ fazla. Liste indirimden öncedir; fark listede olmayan ya da fazla satırdır."
+    },
+    {
+     "ok": true,
+     "text": "AsilPOS: her günün ürün satırları Z'yi tutuyor (1 gün)"
+    }
+   ]
+  }
+ }
+}

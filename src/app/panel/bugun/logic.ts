@@ -6,6 +6,8 @@
 import { ALL_BRANCHES, BRANCH_PARAM, CHANNEL_NO_TILL } from "@/lib/branches";
 import { sharedRecordsNote } from "@/lib/branch-view";
 import { CASH_OUT_INVOICES_HREF } from "@/lib/cash-outs";
+import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
+import { ekranTipteAcik, isTuruOf, type SubeTipi } from "@/lib/sube-tipi";
 import {
   branchDayKey,
   businessDate,
@@ -1034,6 +1036,29 @@ export function daySummary(tasks: DayTask[], reminders: number): { open: number;
   const later = count("later");
   const head = open ? `${num(open)} iş bekliyor${warn ? ` (${num(warn)} sorun)` : ""}` : later ? `Şimdilik iş yok · ${num(later)} iş sonra` : "Bugünün işleri tamam";
   return { open, warn, later, done: count("done"), total: tasks.length, headline: reminders > 0 ? `${head} · ${num(reminders)} hatırlatıcı` : head };
+}
+
+// ---------------------------------------------------------------- Şubenin türü ve para birimi
+
+/**
+ * Seçili şubede açık ekrana götüren işler: şubenin tipinde (KP-10: perakendede sayım, zayi, Paraşüt ve hammadde satırı yok)
+ * ve para biriminde (P3, KP-56: yabancı para birimli mağazada kasa, ödeme, fatura, onay ve ayarlar satırı yok; kalan iş
+ * kontrol listeleridir). "Tümü"de, kafede ve Türk lirası şubesinde liste aynı
+ */
+export function acikIsler(tasks: DayTask[], tip: SubeTipi | null, para: string | null): DayTask[] {
+  return tasks.filter((t) => !t.href || (ekranTipteAcik(t.href, tip) && ekranParadaAcik(t.href, para, tip)));
+}
+
+/**
+ * Bugün'ün kartları seçili şubenin türüne ve para birimine göre (KP-56; docs/BUGUN.md › Mağaza şubesinde).
+ * - `kafe`: "Bugün kafede" kartı ve Bar ekranı düğmesi. Mağazada (perakende) yok: karaoke, uygulama siparişi ve Tükendi
+ *   kafenin işi, Bar ekranı orada kapalı ekrana (Siparişler) giderdi; vardiya satırı mağaza kartına geçer.
+ * - `para`: para biçimleyen kartlar (şubelerin günü, içgörüler, kritik stok, ödemeler) ve "Ayın işleri Genel bakış'ta".
+ *   Para birimi Türk lirası olmayan şubede yok (Bugün orada yalnız mağazada açık: src/lib/ekran-para.ts › "/panel/bugun").
+ * "Tümü"de ve kafede ikisi de açık: ekran bugünkü gibi
+ */
+export function bugunKartlari(tip: SubeTipi | null, para: string | null): { kafe: boolean; para: boolean } {
+  return { kafe: !tip || isTuruOf(tip.businessType) !== "perakende", para: anaParaBiriminde(para) };
 }
 
 // ---------------------------------------------------------------- Bugün kafede

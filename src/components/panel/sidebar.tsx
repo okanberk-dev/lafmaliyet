@@ -12,6 +12,7 @@ import { actionFailure } from "@/components/ui/action-error";
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ALERTS_REFRESH_EVENT } from "@/lib/live-poll";
+import { menuOzellikleri } from "@/lib/perakende/magaza-yetkileri";
 import { homeFor } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { loadPanelNotifications, type PanelNotification } from "@/server/actions/notifications";
@@ -23,7 +24,7 @@ import { BottomNav, BottomNavSkeleton } from "./bottom-nav";
 import { BranchPicker } from "./branch-picker";
 import { AlertCenter } from "./live/alert-center";
 import { PanelSearch, SearchTrigger } from "./command-palette";
-import { isSamePage, mobileTitleFor, NAV_FOOTER, NAV_GROUPS, navTreeFor, overdueCount, paraAgaci, screenFeatureOn, type NavItem } from "./nav";
+import { isSamePage, mobileTitleFor, navTreeFor, overdueCount, paletSayfalari, paraAgaci, screenFeatureOn, type NavItem } from "./nav";
 import { NotificationMenu } from "./notifications";
 import { PanelProfileMenu, type PanelUser } from "./profile-menu";
 import { SidebarNav } from "./sidebar-nav";
@@ -50,6 +51,11 @@ interface BranchPick {
   branches: readonly BranchRow[];
   /** Şubesi belirlenmiş personel: seçici kilitli */
   locked?: boolean;
+  /**
+   * Mağaza ekranlarında şubesiz kişi (yönetici değil, hesabında şube yok; KP-56, src/lib/perakende/magaza-yetkileri.ts ›
+   * magazadaSubesiz): kenar çubuğunda, çekmecede, palette ve alt menüde mağaza öğesi yok. Kafenin öğeleri aynı
+   */
+  subesiz?: boolean;
   /** Şube seçiliyken firma kipindeki ekranların işareti ("3 ekran firma geneli · Hesabım"); yoksa null (src/lib/branch-view.ts) */
   companyWide?: string | null;
 }
@@ -158,21 +164,24 @@ export function Sidebar({
   const overdue = overdueCount(alerts);
 
   // Seçili kapsamda açık şube özellikleri (karaoke, uygulama siparişi, garson çağır, yemek kartı; docs/SUBE.md › Şube
-  // özellikleri): kapalı özelliğin ekranı kenar çubuğunda, çekmecede, alt menüde ve paletde yok
-  const features = branch ? BRANCH_FEATURE_IDS.filter((f) => featureInScope(f, branch.scope, branch.branches)) : undefined;
+  // özellikleri): kapalı özelliğin ekranı kenar çubuğunda, çekmecede, alt menüde ve paletde yok. Mağaza ekranlarında
+  // şubesiz kişide stok da yok sayılır: mağaza öğeleri hiçbir kapsamda görünmez (KP-56, menuOzellikleri)
+  const features = branch ? menuOzellikleri(BRANCH_FEATURE_IDS.filter((f) => featureInScope(f, branch.scope, branch.branches)), branch.subesiz ?? false) : undefined;
   // Tek şube seçiliyken o şubenin tipi (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR): perakende şubede kafeye, yabancı
   // şubede Türkiye'ye özel ekranlar yok. "Tümü"de ve kafe Türkiye şubesinde null ya da süzmeyen tip: ağaç bugünkü gibi
   const tip = branch ? kapsamSubeTipi(branch.scope, branch.branches) : null;
   // Tek şube seçiliyken o şubenin para birimi (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede biçimleyiciye
-  // geçmemiş para ekranları yok. "Tümü"de ve Tuzla, Marina'da null ya da TRY: ağaç, palet ve alt menü bugünkü gibi
+  // geçmemiş para ekranları yok; tip de verilir: mağazada Bugün parasız, açık (KP-56). "Tümü"de ve Tuzla, Marina'da null ya
+  // da TRY: ağaç, palet ve alt menü bugünkü gibi
   const para = branch ? kapsamParaBirimi(branch.scope, branch.branches) : null;
   const tree = navTreeFor(user.role, features, tip);
-  const agac = paraAgaci(tree, para);
+  const agac = paraAgaci(tree, para, tip);
   const title = mobileTitleFor(pathname);
   // Telefonun üst çubuğunda görülen şube (tek şube açıkken yok)
   const barBranch = branch ? topBarBranchLabel(branch.scope, branch.branches) : null;
-  const allowed = (i: NavItem) => i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para);
-  const pages = [...NAV_GROUPS.flatMap((g) => g.items.filter(allowed)), ...NAV_FOOTER.filter(allowed)];
+  const allowed = (i: NavItem) => i.roles.includes(user.role) && screenFeatureOn(i.href, features, tip) && ekranParadaAcik(i.href, para, tip);
+  // Mağaza ekranları (KP-49) ayrı listeden aynı kapıyla: kafede ve "Tümü"de palet bugünkü gibi
+  const pages = paletSayfalari(allowed);
   // Paletin kayıt araması da (KP-10): tipte kapalı ekrana götüren kayıt (perakende şubede hammadde) yok. "Tümü"de ve kafe
   // Türkiye şubesinde süzmeyen tip: liste bugünkü gibi
   const records = tip ? index.filter((e) => screenFeatureOn(e.href, features, tip)) : index;

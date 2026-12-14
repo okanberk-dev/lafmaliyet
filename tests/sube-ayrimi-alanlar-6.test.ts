@@ -106,10 +106,11 @@ test("muhasebe paketi: şubenin paketinin adı ve indirme adresi; e-postayla gö
   // Muhasebeciye aylık e-posta kaldırıldı
   assert.doesNotMatch(paket, /sendAccountingPackage|sendEmail/);
   // Şubenin paketi: kasa raporları şubenin, faturalar ve harcamalar İşletme geneli giderler alanının kipiyle
-  assert.match(paket, /branchWhere\(s\.cashReports\.branchId, scope\)/);
+  // Para birimi (P6): "Tümü" paketi ana para birimindeki şubelerin (paraBranchWhere); yabancı para birimli şubede 409
+  assert.match(paket, /paraBranchWhere\(s\.cashReports\.branchId, scope, branches\)/);
   assert.match(paket, /invoiceScopeWhere\(scope, sharedShown\)/);
-  assert.match(paket, /sharedShown \? branchWhereWithShared\(s\.expenseEntries\.branchId, scope\) : branchWhere\(s\.expenseEntries\.branchId, scope\)/);
-  assert.match(read("src/app/api/muhasebe/paket/route.ts"), /const scope = rawBranch \? parseBranchScope\(rawBranch, await listBranches\(\)\) : ALL_BRANCHES;/);
+  assert.match(paket, /sharedShown \? paraBranchWhereWithShared\(s\.expenseEntries\.branchId, scope, branches\) : paraBranchWhere\(s\.expenseEntries\.branchId, scope, branches\)/);
+  assert.match(read("src/app/api/muhasebe/paket/route.ts"), /const branches = rawBranch \? await listBranches\(\) : \[\];\n\s+const scope = rawBranch \? parseBranchScope\(rawBranch, branches\) : ALL_BRANCHES;/);
 });
 
 // ---------------------------------------------------------------- Motor: "Yalnız not"

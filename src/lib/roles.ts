@@ -63,6 +63,23 @@ export const CAPABILITIES = {
   yonetim: ["admin"],
   /** Bütün şubeleri görmek ve seçmek (müdür ve şubesi seçilmiş personel şubesine kilitli) */
   "sube.tumu": ["admin"],
+  /**
+   * Perakende kataloğu (KP-20; docs/PERAKENDE-KATALOG.md): mağaza şubesinin ürünlerini okumak ve yazmak. Müdür yalnız kendi
+   * şubesinin; alış maliyeti yalnız yöneticide. Mağazanın rol × ekran × eylem tablosu: src/lib/perakende/magaza-yetkileri.ts
+   * (KP-56; müdürün ürün ve fiyatı sahibe soruldu, S13: "yalnız yönetici" derse buradan müdür çıkar)
+   */
+  "katalog.yonet": ["admin", "manager"],
+  /**
+   * Mağaza stok belgesi (KP-46a; docs/MAGAZA-STOK.md): sayım, mal kabul ve stok çıkışı belgesi açmak, okutmak, sayımı bitirmek,
+   * mal kabulü tamamlamak. Yalnız perakende şubede ve stok açıkken; müdür ve personel yalnız kendi şubesinin belgesine
+   * (şubesiz personel hiçbir belgeye). Sayan beklenen miktarı görmez (kör sayım). Tablo: src/lib/perakende/magaza-yetkileri.ts
+   */
+  "stok.say": ["admin", "manager", "staff"],
+  /**
+   * Mağaza stok belgesinin yetkili işleri (KP-46a): sayımın onayı ve sayılmayanlar kararı ("Değiştirme" ya da "Sıfırla"),
+   * saymaya devam, iptal, onaylı belgeyi geri çekmek, stok çıkışını tamamlamak, beklenen miktarı ve farkı görmek
+   */
+  "stok.onay": ["admin", "manager"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;
@@ -250,6 +267,20 @@ export const ADMIN_ONLY_PATHS = ["/panel/karaoke/doluluk", "/panel/kontrol/duzen
  */
 export const MANAGER_EXTRA_PATHS = ["/panel/onaylar", "/panel/raporlar/iscilik"] as const;
 
+/**
+ * Mağaza ekranları (KP-48a: sayım; KP-49: mal kabul ve çıkış): personel ve müdür girer, yalnız kendi şubesinde (uçlar ve veri
+ * katmanı şubeyi denetler). Menüde yalnız perakende şubesinde görünür (src/lib/perakende/magaza-ekranlari.ts). Personelin
+ * ekran listesine (STAFF_PATHS, rol tablosu ve ipucu) girmez: kafenin personel ekranları ve Yardım'ı bugünkü gibi kalır;
+ * mağazanın tablosu src/lib/perakende/magaza-yetkileri.ts'te (KP-56)
+ */
+export const MAGAZA_PATHS = ["/panel/magaza"] as const;
+
+/**
+ * Mağazanın Ürünler ekranı (KP-23; katalog.yonet): yönetici ve müdür; personel Ürün bul'u açar, Ürünler'i açmaz (proxy kendi
+ * ana ekranına götürür, sayfa da `requireCan("katalog.yonet")` ister)
+ */
+export const MAGAZA_YONETIM_PATHS = ["/panel/magaza/urunler"] as const;
+
 /** Personel yolunun altında müdüre de kapalı olanlar (ADMIN_ONLY_PATHS'ten Teslim defteri müdüre açık) */
 export const MANAGER_CLOSED_PATHS = ["/panel/karaoke/doluluk", "/panel/kontrol/duzenle"] as const;
 
@@ -258,8 +289,8 @@ export const MANAGER_CLOSED_PATHS = ["/panel/karaoke/doluluk", "/panel/kontrol/d
  * (muhasebeci) hiçbir panel adresini açamaz
  */
 const ROLE_PATHS: Record<Exclude<Role, "admin">, { open: readonly string[]; closed: readonly string[] }> = {
-  staff: { open: STAFF_PATHS, closed: ADMIN_ONLY_PATHS },
-  manager: { open: [...STAFF_PATHS, ...MANAGER_EXTRA_PATHS], closed: MANAGER_CLOSED_PATHS },
+  staff: { open: [...STAFF_PATHS, ...MAGAZA_PATHS], closed: [...ADMIN_ONLY_PATHS, ...MAGAZA_YONETIM_PATHS] },
+  manager: { open: [...STAFF_PATHS, ...MANAGER_EXTRA_PATHS, ...MAGAZA_PATHS], closed: MANAGER_CLOSED_PATHS },
   accountant: { open: [], closed: [] },
 };
 
@@ -294,8 +325,9 @@ function under(pathname: string, base: string): boolean {
  * 404 yerine yaşayan bir ekrana gider. proxy.ts oturumdan önce yönlendirir (geçici, 307); eski sorgu ve çapa düşer.
  * - Hızlı sayım ve Mal siparişi (26 Eki 2026, sahibin isteği: "Hızlı sayım ile mal siparişi kısmını kaldır, normal sayım
  *   olsun"): aylık Stok sayımı.
- * - Vergi, KDV, SGK bölümü ve alt sayfaları (27 Kasım 2026, sahibin kararı: vergiyi muhasebeci yürütüyor; kayıtlı
- *   veriler silinmedi): Genel bakış, kısa notla (`?kaldirildi=vergi`; REMOVED_NOTICES).
+ * - Eski Vergi bölümünün alt sayfaları (Vergi kârı, Demirbaş, Muhasebeci; 27 Kasım 2026'da kaldırıldı): sade Vergi
+ *   ekranı (`/panel/vergi`, 14 Aralık 2026, sahibin isteği: "basit bir şekilde geri gelsin"). Vergi ekranının kendisi
+ *   artık sayfadır, yönlenmez; eski `?kaldirildi=vergi` notu kalktı (eski bağlantıda not çıkmaz).
  * - Kâr & ödemeler › Mutabakat (banka ve tedarikçi ekstresi, POS hakediş) ve sekmeleri (28 Kasım 2026, sahibin isteği;
  *   yüklenen ekstreler silinmedi): Kâr & ödemeler'in ana ekranı Gelir-gider, kısa notla (`?kaldirildi=mutabakat`).
  * - Kafe › Özel günler (4 Aralık 2026, L5; satırlar silinmedi): Kasa raporu'nun kapalı günler bölümü (`#kapali-gunler`:
@@ -307,7 +339,9 @@ function under(pathname: string, base: string): boolean {
 export const RETIRED_PATHS: readonly { path: string; target: string }[] = [
   { path: "/panel/hizli-sayim", target: "/panel/sayim" },
   { path: "/panel/mal-siparisi", target: "/panel/sayim" },
-  { path: "/panel/vergi", target: "/panel?kaldirildi=vergi" },
+  { path: "/panel/vergi/gelir-gider", target: "/panel/vergi" },
+  { path: "/panel/vergi/demirbas", target: "/panel/vergi" },
+  { path: "/panel/vergi/kurallar", target: "/panel/vergi" },
   { path: "/panel/mutabakat", target: "/panel/gelir-gider?kaldirildi=mutabakat" },
   { path: "/panel/ozel-gunler", target: "/panel/kasa#kapali-gunler" },
   { path: "/panel/muhasebe", target: "/panel/ayarlar#muhasebe" },
@@ -320,10 +354,6 @@ export function retiredRedirect(pathname: string): string | null {
 
 /** Kaldırılan bölümün notu (`?kaldirildi=`): yönlendirilen ekranın başındaki kısa açıklama */
 export const REMOVED_NOTICES: Readonly<Record<string, { title: string; text: string }>> = {
-  vergi: {
-    title: "Vergi bölümü kaldırıldı",
-    text: "Vergiyi ve beyannameleri muhasebeciniz yürütüyor; panel vergi tahmini yapmıyor. Kayıtlı veriler silinmedi. Vergi ödemelerini isterseniz Ödemeler'e tutarıyla yazın.",
-  },
   mutabakat: {
     title: "Mutabakat bölümü kaldırıldı",
     text: "Banka ve tedarikçi ekstresi eşleştirmesi ile POS hakediş karşılaştırması panelden çıktı. Yüklenen ekstreler silinmedi; 90 günlük saklama süresi eskisi gibi işler. Gelir-gider, Ödemeler ve Nakit planı aynı.",
@@ -429,6 +459,7 @@ export const ROLE_PERMISSIONS: readonly ({ label: string; paths?: readonly strin
   { label: "Satışlar, komisyon ve analiz", admin: true, manager: false, staff: false },
   { label: "Maaşlar, kişisel ücretler, avanslar ve personel belgeleri; sabit giderleri düzenleme", admin: true, manager: false, staff: false },
   { label: "Ödemeler, hatırlatıcılar, e-posta bildirimleri", admin: true, manager: false, staff: false },
+  { label: "Vergi (tahmin): KDV, kâr vergisi, geçici vergi, maaş vergileri ve vergi takvimi; şirket tipi", admin: true, manager: false, staff: false },
   { label: "Kontrol listelerini düzenleme, 7 günden eski geçmiş, karaoke doluluğu", admin: true, manager: false, staff: false },
   { label: "Paraşüt, ayarlar, yedek, tam dışa aktarım, kullanıcı yönetimi, Claude bağlantısı", admin: true, manager: false, staff: false },
 ];

@@ -61,6 +61,7 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | ST1-6 dilim 6-3 tek PR'dı | İkiye bölündü: 6-3a koruma (0.54.0, birleşti) ve 6-3b yeniden mühür. 6-3b ilk mühürden önce canlıda olmalı: mühür anında girdilerin fotoğrafı tutulmazsa o dönemler yeniden mühürlenemez | 5 Ara 2026 |
 | #390'da bağımsız inceleme "birleşebilir" dedi ama CI tek testte düştü | Onay CI'ın yerine sayılmadı; düzeltilip CI yeşilken birleşti. Ders: uygulayan ve inceleyen "ilgili testleri" seçerken asistan rehber testini koşmamıştı; asistan metnine dokunan iş o testi de koşar | 5 Ara 2026 |
 | Haftalık sayaç %89–91'e çıktı | Büyük işler (6-3b, AS1-3) yenilenmeye (7 Aralık 08:00) bırakıldı; küçük ve orta işler sürdü | 5 Ara 2026 |
+| KP-47a: DataWedge kurulumunda "karakter düşerse inter-character delay 20–50 ms" önerisi, okutmanın "ortalama ≤ 35 ms" eşiğiyle çelişiyordu (50 ms'de okutma tanınmaz) | Eşik 35 ms kaldı (plan); kurulum listesi 20 ms, yetmezse en çok 30 ms der. 50 ms'de kod insan yazımı gibi kutuya düşer, okutma kutusunda Enter'la elle okutma olarak sayılır (docs/BARKOD.md) | 11 Ara 2026 |
 
 ## 3. Aday (karar bekliyor)
 

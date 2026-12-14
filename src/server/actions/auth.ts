@@ -9,6 +9,7 @@ import { nameTakenBy, sameName } from "@/lib/activity-person";
 import { ASIL_EPOSTA_SABIT, asilAdresRet, isAnaAdmin, isAnaAdminEmail } from "@/lib/asil-yonetici";
 import { needsTwoFactorSetup, twoFactorSetupHref } from "@/lib/admin-security";
 import { PROFILE_LIST_REFUSAL, PROFILE_OWN_LIST_REFUSAL } from "@/lib/notify-recipients";
+import { PERSONEL_SUBESI_KAPALI, personelSubesiKapali } from "@/lib/perakende/magaza-yetkileri";
 import type { Role } from "@/lib/constants";
 import { canOpen, homeFor, isRetiredRole } from "@/lib/roles";
 import { WRONG_PASSWORD } from "@/lib/step-up";
@@ -126,12 +127,20 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   loginIp.undo(ip);
 
   // Müdür şubesine kilitli olmak zorunda (docs/ROLLER.md): şubesi yoksa ya da pasifse giriş açılmaz (oturum da geçmez,
-  // src/server/auth/dal.ts › managerWithoutBranch). Parola doğru: nedeni söylenir
-  if (user.role === "manager") {
-    const [b] = user.branchId ? await db.select({ active: s.branches.active }).from(s.branches).where(eq(s.branches.id, user.branchId)).limit(1) : [];
-    if (managerWithoutBranch({ role: user.role, branchId: user.branchId, branchActive: b?.active ?? null })) {
+  // src/server/auth/dal.ts › managerWithoutBranch). Mağaza ya da yurt dışı şubesinin personeli de şubesi pasifken (KP-56
+  // kural c, personelSubesiKapali). Parola doğru: nedeni söylenir
+  if (user.role === "manager" || (user.role === "staff" && user.branchId)) {
+    const [b] = user.branchId
+      ? await db.select({ active: s.branches.active, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, user.branchId)).limit(1)
+      : [];
+    const hesap = { role: user.role, branchId: user.branchId, branchActive: b?.active ?? null, branchCountry: b?.country ?? null, branchBusinessType: b?.businessType ?? null };
+    if (managerWithoutBranch(hesap)) {
       await refund(user.id, deviceId);
       return fail(MANAGER_NO_BRANCH);
+    }
+    if (personelSubesiKapali(hesap)) {
+      await refund(user.id, deviceId);
+      return fail(PERSONEL_SUBESI_KAPALI);
     }
   }
 

@@ -31,6 +31,7 @@ import {
   type NavNode,
 } from "../src/components/panel/nav";
 import { ROLE_ORDER } from "../src/lib/constants";
+import { magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
 import { canOpen } from "../src/lib/roles";
 import { wordHit } from "../src/lib/word-hit";
 
@@ -190,11 +191,12 @@ test("yönetici: en sık dört ekran üst düzeyde, gerisi konu başlıkları al
     "Stok › Stok sayımı, Zayi & ikram, Tutarlılık",
     "Satış › Satışlar, Komisyon & hakediş, Analiz & senaryo",
     "Alış & gider › Faturalar, Tedarikçiler, Giderler & maaşlar",
-    // "Finans" → "Kâr & ödemeler"; Nakit planı kendi satırında. Mutabakat 28 Kas 2026'da kaldırıldı (sahibin isteği)
-    "Kâr & ödemeler › Gelir-gider, Ödemeler, Nakit planı",
+    // "Finans" → "Kâr & ödemeler"; Nakit planı kendi satırında. Mutabakat 28 Kas 2026'da kaldırıldı (sahibin isteği).
+    // Sade Vergi 14 Ara 2026'da grubun son satırı (docs/VERGI.md; eski kendi grubu geri gelmedi)
+    "Kâr & ödemeler › Gelir-gider, Ödemeler, Nakit planı, Vergi",
     // 26 Kas 2026 (docs/RAPORLAR.md): dört rapor kendi grubunda, yalnız yöneticide
     "Raporlar › Şube karşılaştırma, İşçilik / ciro, Kaçak raporu, Kayıp önleme",
-    // Vergi, KDV, SGK grubu 27 Kas 2026'da kaldırıldı (sahibin kararı: vergiyi muhasebeci yürütüyor)
+    // Vergi, KDV, SGK grubu 27 Kas 2026'da kaldırıldı (sahibin kararı: vergiyi muhasebeci yürütüyor); geri gelmedi
     "Ayarlar › Genel ayarlar, Kullanıcılar & roller, Şubeler, Paraşüt entegrasyonu",
     "Yardım (/panel/yardim)",
   ]);
@@ -250,8 +252,8 @@ test("tek alt sayfası kalan grup o sayfanın bağlantısına döner (personelde
 test("hiçbir ekran menüden düşmedi: adresler aynı, ağaç, komut paleti ve alt menü aynı adresleri tutar", () => {
   // Gruplamadan önceki (25 Eki 2026) yönetici ağacının bütün adresleri; yalnız yerleri değişti. Hızlı sayım ve Mal
   // siparişi 26 Eki 2026'da kaldırıldı (eski adresleri Stok sayımı'na yönlenir: tests/hizli-siparis-kaldirildi.test.ts);
-  // Vergi dalga 12'de eklendi, 27 Kas 2026'da kaldırıldı (eski adresleri Genel bakış'a yönlenir:
-  // tests/vergi-kaldirildi.test.ts); 29 Eki 2026'da Fiyatlar ve Nakit planı kendi satırlarında;
+  // Vergi dalga 12'de eklendi, 27 Kas 2026'da kaldırıldı, 14 Ara 2026'da tek ekran olarak Kâr & ödemeler altına geri
+  // geldi (eski alt sayfaları ona yönlenir: tests/vergi-kaldirildi.test.ts); 29 Eki 2026'da Fiyatlar ve Nakit planı kendi satırlarında;
   // Şubeler 4 Kas 2026'da Ayarlar altına (docs/SUBE.md); Siparişler 6 Kas 2026'da Kafe altına (docs/SITE-SIPARIS.md)
   // Vardiya 22 Kas 2026'da üst düzeye (docs/VARDIYA.md); Mutabakat 26 Kas 2026'da Kâr & ödemeler altına geldi, 28 Kas
   // 2026'da kaldırıldı (eski adresleri Gelir-gider'e yönlenir: tests/mutabakat-kaldirildi.test.ts); Özel günler 4 Ara
@@ -264,6 +266,8 @@ test("hiçbir ekran menüden düşmedi: adresler aynı, ağaç, komut paleti ve 
     "/panel/urunler/fiyatlar", "/panel/hatirlaticilar/nakit",
     // Raporlar 26 Kas 2026'da (docs/RAPORLAR.md)
     "/panel/raporlar", "/panel/raporlar/iscilik", "/panel/raporlar/kacak", "/panel/raporlar/kayip",
+    // Sade Vergi 14 Ara 2026'da (docs/VERGI.md)
+    "/panel/vergi",
   ];
   assert.deepEqual([...hrefsOf(navTreeFor("admin"))].sort(), [...ADMIN_PAGES].sort());
   // Ağaçtaki her ekran komut paletinde de (Tutarlılık Stok sayımı'nın sekmesi olarak bulunur)
@@ -311,7 +315,9 @@ test("src/app/panel altındaki her ekran menüden ya da bir menü öğesinin alt
   const ESKI_ADRESLER = new Set(["/panel/sube-ekleme", "/panel/ozel-gunler"]);
   for (const route of routes.filter((r) => !ESKI_ADRESLER.has(r))) {
     // Dört rolün ağacı (docs/ROLLER.md): muhasebecinin ana ekranı (/panel/muhasebe) yalnız onun ağacında
-    const ok = ROLE_ORDER.some((r) => reaches(navTreeFor(r), route)) || NAV_FOOTER.some((i) => pathMatches(route, i.href, i.match));
+    // Mağaza ekranları (KP-48a) yalnız perakende şubesinin ağacında (stok açık)
+    const magaza = magazaEkraniMi(route) && ROLE_ORDER.some((r) => reaches(navTreeFor(r, ["stok"], { businessType: "perakende" }), route));
+    const ok = magaza || ROLE_ORDER.some((r) => reaches(navTreeFor(r), route)) || NAV_FOOTER.some((i) => pathMatches(route, i.href, i.match));
     assert.ok(ok, `${route} menüde yok`);
   }
 });
@@ -361,8 +367,9 @@ test("Stok sekmeleri: role göre süzülmüş kenar çubuğu Stok grubunun sayfa
     sectionTabsFor("stok", "staff").map((t) => t.label),
     ["Sayım", "Zayi & ikram"],
   );
-  // Ağaçtaki her Stok sayfası sekmede (menüye eklenen sayfa sekmeye de girer)
-  const tree = NAV_TREE.find((n) => n.id === "stok")!.children!;
+  // Ağaçtaki her Stok sayfası sekmede (menüye eklenen sayfa sekmeye de girer); mağazanın Sayım'ı (KP-48a) kafenin Stok
+  // sekmelerine girmez (yalnız perakende şubesinde menüde, kendi ekranında sekme yok)
+  const tree = NAV_TREE.find((n) => n.id === "stok")!.children!.filter((c) => !magazaEkraniMi(c.href));
   assert.deepEqual(
     SECTION_TABS.stok.map((t) => [t.href, [...t.roles]]),
     tree.map((c) => [c.href, c.roles]),
@@ -444,14 +451,15 @@ test("grupta tek alt öğe yanar: adresle eşleşenlerden en uzun adres (Nakit p
   assert.match(src("sidebar-nav.tsx"), /const active = child\.id === activeChild;/);
 });
 
-test("KDV adıyla bulunur: palette Ayarlar'ın KDV oranları; kenar çubuğunda vergi grubu yok (27 Kas 2026)", () => {
+test("KDV adıyla bulunur: palette Vergi'nin KDV kartı ve Ayarlar'ın KDV oranları; kenar çubuğunda vergi grubu yok", () => {
   const closed = navTreeFor("admin").map((n) => n.label);
   assert.ok(!closed.some((l) => /\bKDV\b|Vergi/.test(l)), closed.join(" · "));
   const palette = [...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER].filter((i) => i.roles.includes("admin"));
   assert.deepEqual(
     palette.filter((i) => i.label.startsWith("KDV")).map((i) => i.href),
-    ["/panel/ayarlar#oranlar"],
-    "palette KDV ile başlayan kayıt: oranlar",
+    // Sade Vergi'nin KDV kartı 14 Ara 2026'da (docs/VERGI.md)
+    ["/panel/vergi#kdv", "/panel/ayarlar#oranlar"],
+    "palette KDV ile başlayan kayıtlar: Vergi'nin KDV kartı ve oranlar",
   );
   // Kare adresli kayıtlar yalnız yöneticinin; personelin paleti aynı kalır
   for (const i of palette) if (i.href.includes("#")) assert.deepEqual(i.roles, ["admin"], i.href);
@@ -480,12 +488,13 @@ test("palet sıralaması: aksanlı arama aksanlı başlığı öne alır ('kâr'
   assert.equal(first("kâr")[0], "Kâr / zarar");
   assert.ok(first("kâr").indexOf("Kâr / zarar") < first("kâr").indexOf("Karaoke"));
   assert.equal(first("kar")[0], "Karaoke");
-  assert.equal(first("kdv")[0], "KDV ve komisyon oranları");
+  assert.deepEqual(first("kdv").slice(0, 2), ["KDV tahmini", "KDV ve komisyon oranları"]);
   assert.equal(first("sgk")[0], "SGK oranı");
   assert.equal(first("maaş")[0], "Maaşlar");
   assert.equal(first("geçmiş")[0], "İşlem geçmişi");
   assert.equal(first("yedek")[0], "Yedek");
-  assert.deepEqual(first("muhtasar"), [], "vergi ekranları kaldırıldı");
+  // Eski vergi ekranları kaldırıldı; sade Vergi (14 Ara 2026) maaş vergilerini (muhtasar) bir kartta gösterir
+  assert.deepEqual(first("muhtasar"), ["Vergi"]);
   assert.equal(first("tutarlılık")[0], "Tutarlılık");
   // Eski adlar alışkanlıkla yazılınca da bulunur
   assert.ok(first("hatırlatıcılar").includes("Ödemeler"));
@@ -499,7 +508,9 @@ test("bağlam satırı ağaçtan: grubun adı; üst düzey ekranda ve personelin
   assert.equal(groupLabelOf("/panel/kasa", "admin"), undefined);
   assert.equal(groupLabelOf("/panel/kasa", "staff"), undefined);
   assert.equal(groupLabelOf("/panel/raporlar/kacak", "admin"), "Raporlar");
-  assert.equal(groupLabelOf("/panel/vergi/demirbas", "admin"), undefined, "Vergi grubu kaldırıldı");
+  // Vergi'nin kendi grubu kaldırıldı (27 Kas 2026); sade Vergi Kâr & ödemeler'in satırı (14 Ara 2026), yalnız yöneticide
+  assert.equal(groupLabelOf("/panel/vergi", "admin"), "Kâr & ödemeler");
+  assert.equal(groupLabelOf("/panel/vergi", "manager"), undefined);
   assert.equal(groupLabelOf("/panel/hatirlaticilar/nakit", "admin"), "Kâr & ödemeler");
   assert.equal(groupLabelOf("/panel/personel", "admin"), "Alış & gider");
   // Menüde olmayan ekran (Hesabım) bağlam satırı almaz; yöneticinin grubu personele sızmaz

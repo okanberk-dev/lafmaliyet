@@ -13,7 +13,9 @@ Ekran: **Finans › Ödemeler & hatırlatıcılar** (`/panel/hatirlaticilar`).
   vade ekrandan girilebilir.
 - **Vergi takvimi şablonları:** KDV (takip eden ayın 28'i), muhtasar ve prim hizmet (26'sı), SGK primi (ay sonu),
   geçici vergi (çeyrekten sonraki ikinci ayın 17'si), maaş. Genel takvimdir; işletmenize göre muhasebecinizle
-  kontrol edin, tarihi düzenleyebilirsiniz.
+  kontrol edin, tarihi düzenleyebilirsiniz. Vergi ekranının takvimindeki "Ödemeler'e ekle" iki şablonu daha açar: KDV-2
+  (takip eden ayın 25'i) ve şahıs şirketinin yıllık gelir vergisi (beyan ve 1. taksit Mart sonu, 2. taksit Temmuz sonu);
+  bu ikisi şablon kartlarında yoktur ([VERGI.md](VERGI.md)).
 - **Sabit giderlerden:** Giderler & personel'deki aylık/haftalık/yıllık giderlerden, ilk ödeme tarihi seçilerek;
   gider döneminde tekrar eder.
 - **Faturasız borçlar** (kaynak sekmesi **Faturasız borç**, `?kaynak=cari`): Tedarikçiler › Borç ekle ile girilen,
@@ -368,6 +370,24 @@ e-postasındaki anahtar (işletme geneli ödeme, faturalar, zam, eşitleme hatas
 içeren bütün grupların e-postası gidince yazılır: sonraki gönderim düşen gruba yeniden dener, gitmiş gruba aynı içerik
 aynı tekil anahtarla gider (Resend ikinci kez göndermez). Sonuç "gitti" olsa da düşen grup Günlük işler'de hata, "Şimdi
 gönder"de uyarı olarak görünür (`partialError`); hiçbiri gitmediyse sonuç hata.
+
+### Başka para birimli şubenin alıcısı
+
+(P6, 9 Aralık 2026; [SUBE.md](SUBE.md#ekran-dışı-çıktılar-p6-9-aralık-2026).) Sabah özeti Türk lirasıyla yazılır ve henüz
+başka para biriminde verilmiyor. Bu yüzden alıcı grupları yalnız Türk lirasıyla çalışan kasalarla kurulur; "bütün
+şubeler" de onlardır. Bugün böyle bir şube açılamadığı için hiçbir alıcının e-postası değişmedi.
+
+| Adresin şubeleri | Ne olur |
+| --- | --- |
+| Boş (bütün şubeler) | Firmaya giden e-posta; içinde yalnız Türk lirası şubelerinin ve işletme geneli kalemler |
+| Tuzla ve Marina (Türk lirası şubelerinin hepsi) | Firmaya giden e-postada kalır. Kenya şubesi açılınca da ayrı e-postaya düşmez |
+| Yalnız Kenya şubesi | E-posta gitmez. Bildirim günlüğüne (Ödemeler › Son gönderimler) "Sabah özeti gitmedi · adres" satırı yazılır, nedeni "Atlandı: Nairobi (KES) başka para biriminde; sabah özeti o şube için henüz verilmiyor". Günde ve adres başına bir satır, aynı gün yeniden gönderimde yinelenmez. İşlem geçmişine "N adres atlandı" yazılır. Adreslerin hepsi böyleyse sonuç "adres yok" değil, nedenidir: "Şimdi gönder" nedeni gösterir, Ayarlar › Günlük işler "gönderilecek bir şey vardı ama etkin bildirim adreslerinin şubeleri başka para biriminde" yazar. Türk lirası şubelerinin kalemleri o gün kimseye gitmediği için iş yine "Kısmen" sayılır (personel adresinin düzeniyle aynı) |
+| Tuzla ve Kenya şubesi | Tuzla'nın e-postasını alır; Kenya payı aynı satırla günlüğe düşer ("Öteki şubelerin e-postası gider") |
+
+Hatırlatıcılar › E-posta bildirimleri'nde böyle bir adresin altında aynı not durur. Kenya şubesi seçiliyken "Önizle"
+açılmaz, nedeni yazılır. Adresin şubelerini kaydederken "bütün kasalar seçildi, boş yaz" kuralı da Türk lirası
+kasalarıyla işler: Kenya şubesi de seçildiyse liste olduğu gibi kalır (boş liste onu sessizce düşürürdü). Kenya şubesinin
+özeti kendi para biriminde verilince (P8, P10) bu satırlar kalkar.
 
 ## Marina gün sonu e-postası (22 Kasım 2026)
 

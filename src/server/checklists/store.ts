@@ -266,7 +266,16 @@ export interface DayCtx {
   branch?: BranchScope;
   /** Etkin fiziksel şubeler (bütün şubelerin listesinin satırları); verilmezse kütükten okunur */
   physical?: { id: string; name: string }[];
+  /**
+   * Kişinin göremediği şubeler (KP-56 kural b; src/server/branch-scope.ts gorunurSubeler: kilitsiz personelde mağaza ve
+   * yurt dışı şubesi): bu şubelerin şubeli listeleri hiç çıkmaz ("Tümü"de de); bütün şubelerin listesinin bu şubedeki
+   * satırı da yok (`physical` onlarsız verilir). Verilmezse hepsi görünür
+   */
+  gizli?: readonly string[];
 }
+
+/** Şablon kişiye görünür mü: şubeli listenin şubesi kişinin göremediği şubelerden değil (DayCtx `gizli`) */
+const gorunurSablon = (t: Pick<TemplateDTO, "branchId">, ctx: Pick<DayCtx, "gizli">) => !t.branchId || !ctx.gizli?.includes(t.branchId);
 
 /**
  * Günlerin listeleri (Bugün, zil, sabah e-postası, Kontrol listeleri ekranı): her gün o gün beklenen ve o gün kaydı olan
@@ -278,7 +287,7 @@ export async function loadChecklistDays(db: Db, days: string[], role: "admin" | 
   const out = new Map<string, ChecklistLite[]>(days.map((d) => [d, []]));
   const scope = ctx.branch ?? ALL_BRANCHES;
   const templates = await loadTemplates(db, { branch: scope });
-  const visible = templates.filter((t) => t.active && (role === "admin" || t.staffAllowed));
+  const visible = templates.filter((t) => t.active && (role === "admin" || t.staffAllowed) && gorunurSablon(t, ctx));
   if (!visible.length || !days.length) return out;
   const physical = visible.some((t) => !t.branchId) ? await physicalOf(db, ctx) : [];
   const r = s.checklistRuns;
@@ -416,7 +425,7 @@ export interface HistoryList {
 export async function loadHistory(db: Db, from: string, to: string, role: "admin" | "staff", ctx: DayCtx): Promise<{ day: string; lists: HistoryList[] }[]> {
   const scope = ctx.branch ?? ALL_BRANCHES;
   const templates = await loadTemplates(db, { branch: scope });
-  const visible = templates.filter((t) => role === "admin" || t.staffAllowed);
+  const visible = templates.filter((t) => (role === "admin" || t.staffAllowed) && gorunurSablon(t, ctx));
   const physical = visible.some((t) => !t.branchId) ? await physicalOf(db, ctx) : [];
   const r = s.checklistRuns;
   const runs = visible.length
@@ -531,6 +540,11 @@ interface Me {
    */
   lock?: string | null;
   /**
+   * Kişinin göremediği şubeler (KP-56 kural b; sarmalayıcı her yazımda verir: kilitsiz personelde mağaza ve yurt dışı
+   * şubesi): bu şubelerin şubeli listesine yazamaz. Bütün şubelerin listesinde kaydın şubesini `runBranch` reddeder
+   */
+  gizli?: readonly string[];
+  /**
    * Bütün şubelerin listesinde kaydın şubesi (şube ayrımı; sarmalayıcı formun gönderdiği şubeyi `formBranch(…,
    * "checklist")` kuralıyla seçer): `{ id }` ya da kullanıcıya gösterilecek ret. Şubeli listede yok sayılır (kayıt
    * listenin şubesinde). Verilmezse bütün şubelerin listesine yazılmaz
@@ -566,7 +580,7 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
     if (!tpl) throw new ChecklistError("Liste bulunamadı.", 404);
     if (!tpl.active) throw new ChecklistError("Bu liste kapalı.", 409);
     if (me.role !== "admin" && !tpl.staffAllowed) throw new ChecklistError("Bu listeyi yalnız yönetici doldurur.", 403);
-    if (me.role !== "admin" && !branchLockAllows(tpl.branchId, me.lock)) throw new ChecklistError(OTHER_BRANCH_TEXT, 403);
+    if (me.role !== "admin" && !branchLockAllows(tpl.branchId, me.lock, me.gizli)) throw new ChecklistError(OTHER_BRANCH_TEXT, 403);
     if (input.date > businessDate(now)) throw new ChecklistError("Bu gün için liste doldurulamaz.", 400);
     const branchId = runBranchOf(tpl.branchId, me);
 
@@ -712,7 +726,7 @@ export async function checkPhotoTarget(db: Db, me: Me, target: { templateId: num
   if (!t) throw new ChecklistError("Liste bulunamadı.", 404);
   if (!t.active) throw new ChecklistError("Bu liste kapalı.", 409);
   if (me.role !== "admin" && !t.staffAllowed) throw new ChecklistError("Bu listeyi yalnız yönetici doldurur.", 403);
-  if (me.role !== "admin" && !branchLockAllows(t.branchId, me.lock)) throw new ChecklistError(OTHER_BRANCH_TEXT, 403);
+  if (me.role !== "admin" && !branchLockAllows(t.branchId, me.lock, me.gizli)) throw new ChecklistError(OTHER_BRANCH_TEXT, 403);
   if (target.date > businessDate(now)) throw new ChecklistError("Bu gün için liste doldurulamaz.", 400);
   if (!photos) throw new ChecklistError("Fotoğraf deposu bu ortamda kurulu değil.", 503);
   const branchId = runBranchOf(t.branchId, me);

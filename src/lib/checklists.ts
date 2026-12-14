@@ -644,11 +644,13 @@ export function staffSeesRun(t: { staffAllowed: boolean; staffSince: string | nu
 /**
  * Şubesine kilitli personel bu listeyi açar, doldurur ve fotoğraflarını görür mü (docs/KONTROL-LISTELERI.md › Şubeler):
  * listenin şubesi boşsa (bütün şubeler) ya da kişinin şubesiyse. `lock` boş (yönetici, şubesiz personel, şubesi pasife
- * alınmış personel; src/server/branch-scope.ts staffBranchLock): hepsi. Listeleme yolları aynı kuralı SQL'de uygular
- * (store.ts loadTemplates `branch`); bu kural adresle açılan liste, yanıt, fotoğraf yüklemesi ve fotoğrafın kendisi
- * içindir (21 Kasım denetimi #10, #35).
+ * alınmış personel; src/server/branch-scope.ts staffBranchLock): hepsi, kişinin göremediği şubeler (`gizli`: kilitsiz
+ * personelde mağaza ve yurt dışı şubesi, KP-56 kural b; src/server/branch-scope.ts gorunurSubeler) hariç. Listeleme yolları
+ * aynı kuralı SQL'de ve süzgeçte uygular (store.ts loadTemplates `branch`, DayCtx `gizli`); bu kural adresle açılan liste,
+ * yanıt, fotoğraf yüklemesi ve fotoğrafın kendisi içindir (21 Kasım denetimi #10, #35).
  */
-export function branchLockAllows(listBranch: string | null, lock: string | null | undefined): boolean {
+export function branchLockAllows(listBranch: string | null, lock: string | null | undefined, gizli: readonly string[] = []): boolean {
+  if (listBranch && gizli.includes(listBranch)) return false;
   return !lock || !listBranch || listBranch === lock;
 }
 
@@ -692,9 +694,9 @@ export function historyRange(i: { role: "admin" | "staff"; today: string; first:
 /**
  * Kontrol fotoğrafını kim görür: yönetici hepsini; personel yalnız personelin doldurduğu bir listenin son 7 gündeki
  * (iş günü, bugün dahil) kaydındaki fotoğrafı, liste personele açıldıktan sonraki günlerden; bir yanıta bağlı olmayan
- * fotoğrafı yalnız yükleyen. Şubesine kilitli personel (`lock`) başka şubenin listesinin fotoğrafını görmez
- * (branchLockAllows; Geçmiş'te de o listeleri görmez). Fotoğraf yolunun ilk adımları (süresi dolan hayır, yönetici
- * evet, yükleyen bağlanmamışı görür) src/lib/photo-rules.ts photoViewDecision'da.
+ * fotoğrafı yalnız yükleyen. Şubesine kilitli personel (`lock`) başka şubenin, kilitsiz personel göremediği şubenin
+ * (`gizli`) listesinin fotoğrafını görmez (branchLockAllows; Geçmiş'te de o listeleri görmez). Fotoğraf yolunun ilk
+ * adımları (süresi dolan hayır, yönetici evet, yükleyen bağlanmamışı görür) src/lib/photo-rules.ts photoViewDecision'da.
  */
 export function photoAccess(i: {
   role: "admin" | "staff";
@@ -703,11 +705,13 @@ export function photoAccess(i: {
   run: { date: string; staffAllowed: boolean; staffSince?: string | null; branchId?: string | null } | null;
   /** Şubesine kilitli personelin şubesi (staffBranchLock); boş: serbest */
   lock?: string | null;
+  /** Kişinin göremediği şubeler (gorunurSubeler; kilitsiz personelde mağaza ve yurt dışı şubesi) */
+  gizli?: readonly string[];
   now: Date;
 }): boolean {
   if (i.role === "admin") return true;
   if (!i.run) return i.createdBy !== null && i.createdBy === i.userId;
-  if (!branchLockAllows(i.run.branchId ?? null, i.lock)) return false;
+  if (!branchLockAllows(i.run.branchId ?? null, i.lock, i.gizli)) return false;
   return i.run.date >= staffHistoryFloor(businessDate(i.now)) && staffSeesRun({ staffAllowed: i.run.staffAllowed, staffSince: i.run.staffSince ?? null }, i.run.date);
 }
 

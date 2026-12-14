@@ -116,7 +116,10 @@ test("#12 formTillBranch: kimlik yoksa seçili kasa, varsa doğrulanır (kilit d
   // Ortak kapı (formBranch; kural tablosu tests/form-sube.test.ts): kimlik yoksa seçili fiziksel şube
   assert.match(fn, /return formBranch\(raw, "till"\);/);
   const gate = scope.slice(scope.indexOf("export async function formBranch(raw: string | null | undefined, kind: FormBranchKind"));
-  assert.match(gate, /staffBranchLock\(\)/);
+  // Kilit ve kişinin görebildiği şubeler tek okumadan (gorunurSubeler: kilit lockedBranch'ten; KP-56 kural b)
+  assert.match(gate, /gorunurSubeler\(\)/);
+  assert.match(gate, /const \{ subeler: known, kilit: lock \} = g;/);
+  assert.match(scope, /const kilit = await lockedBranch\(kutuk\);/);
   assert.match(gate, /pickFormBranch\(\{ raw, kind, scope, known, lock/);
   assert.match(gate, /throw new UserError\(picked\.error\)/);
 });

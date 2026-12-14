@@ -1,6 +1,6 @@
 "use server";
 
-import { eq, sql, type AnyColumn, type SQL, type Table } from "drizzle-orm";
+import { and, eq, isNull, sql, type AnyColumn, type SQL, type Table } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
@@ -25,9 +25,11 @@ import {
   type BranchPosSource,
 } from "@/lib/branches";
 import { anaAdminEmail } from "@/lib/asil-yonetici";
+import { kurulumHesabiBaglanir, seciciSubeleri } from "@/lib/perakende/magaza-yetkileri";
 import { profilDegisiyor } from "@/lib/asilpos/profil";
 import {
   IS_TURLERI,
+  isTuruOf,
   kimlikZorunlu,
   paraBirimiOf,
   SAHIPLIKLER,
@@ -68,6 +70,8 @@ import { branchUsageCount, getBranch, listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { applySettingChange, settingValueAt } from "@/server/setting-versions";
 import { forgetPosBranches, asilposInUse } from "@/server/asilpos/branch";
+import { katalogSatiriVar } from "@/server/perakende/katalog";
+import { stokBelgesiVar } from "@/server/perakende/stok-belgesi";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zDate, zSettingEffective, zText } from "./util";
@@ -377,11 +381,26 @@ export interface KurulumSonucu {
 /**
  * Şube kurulumu: şubenin panel hesabı (yoksa açılır: personel, şubede kilitli, davetle), yeni AsilPOS kurulum bağlantısı
  * ve e-posta. Dönen bağlantı ekranda da gösterilir (e-posta gitmezse elle iletilir). Adres bir hesaptaysa o hesap yeniden
- * kullanılır; çağıran önce `assertBranchEmailFree`'den geçirir, yani bu hep şubesiz ya da bu şubedeki personel hesabıdır
+ * kullanılır; çağıran önce `assertBranchEmailFree`'den geçirir, yani bu hep şubesiz ya da bu şubedeki personel hesabıdır.
+ * Şubesiz hesap mağaza ya da yurt dışı şubesinin hesabı olacaksa şubeye bağlanır (KP-56 kural d,
+ * src/lib/perakende/magaza-yetkileri.ts › kurulumHesabiBaglanir): şubesiz kalsaydı mağaza ekranlarını açamaz, kafeyi görürdü.
+ * Kafe şubesinde şubesiz hesap bugünkü gibi şubesiz kalır
  */
 async function onboard(me: { id: number; name: string }, b: { id: string; name: string; email: string }): Promise<KurulumSonucu> {
   const db = getDb();
-  const [existing] = await db.select({ id: s.users.id }).from(s.users).where(eq(s.users.email, b.email)).limit(1);
+  const [existing] = await db.select({ id: s.users.id, name: s.users.name, role: s.users.role, branchId: s.users.branchId }).from(s.users).where(eq(s.users.email, b.email)).limit(1);
+  if (existing) {
+    const [tip] = await db.select({ country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, b.id)).limit(1);
+    if (tip && kurulumHesabiBaglanir(existing, tip)) {
+      // Yalnız hâlâ şubesizse (arada başka sekmede şubesi seçildiyse dokunulmaz)
+      const [bagli] = await db
+        .update(s.users)
+        .set({ branchId: b.id })
+        .where(and(eq(s.users.id, existing.id), isNull(s.users.branchId)))
+        .returning({ id: s.users.id });
+      if (bagli) await logActivity(me, "Kullanıcı güncellendi", `${existing.name} (personel) · şube ${b.name} (şube kurulumu: mağaza ve yurt dışı şubesinin hesabı şubesiz kalmaz)`, { branchId: b.id });
+    }
+  }
   let inviteRaw: string | null = null;
   if (!existing) {
     const [u] = await db
@@ -601,6 +620,16 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
   // Para birimi kilidi (KP-8): şubede para kaydı varken ülke ve para birimi değişmez (tutarlar şubenin para biriminde saklanır)
   const paraDegisir = country !== eski.country || yeni.currency !== eski.currency;
   if (paraDegisir && (await paraKaydiVar(mevcut.id, db))) throw new UserError(PARA_KAYDI_KILIDI);
+  // Perakende kataloğu kilidi (KP-20): katalogda ürünü olan şubenin ülkesi, para birimi ve iş türü değişmez (fiyatlar şubenin
+  // para biriminde saklanır, katalog yalnız perakende şubede tutulur). Öbür kilitlerden sonra: kataloğu olmayan şubenin
+  // (Tuzla, Marina) yanıtı ve sorguları aynı. Ülkesi aynı kalıp perakendeye dönen şube kilitlenmez (kataloğu yeniden açılır).
+  // Yazım işleminde şube satırı kilitlenip yeniden sorulur (updateBranch): kataloğun ilk ürünüyle yarışmasın
+  const katalogKilidi = kilitli && (paraDegisir || isTuruOf(businessType) !== "perakende");
+  if (katalogKilidi && (await katalogSatiriVar(mevcut.id, db))) throw new UserError(KATALOG_KILIDI);
+  // Mağaza stok belgesi kilidi (KP-46a; docs/MAGAZA-STOK.md): stok belgesi (iptal ve geri çekilmiş dahil) olan şube aynı
+  // koşulla kilitlenir. Belgede ürünsüz okutma (bilinmeyen barkod) da olabildiği için katalogdan ayrı sorulur; kataloğun
+  // kilidinden sonra: belgesi olmayan şubenin (Tuzla, Marina) yanıtı aynı
+  if (katalogKilidi && (await stokBelgesiVar(mevcut.id, db))) throw new UserError(STOK_BELGESI_KILIDI);
   const sektorHata = sektorHatasi(businessType, sector);
   if (sektorHata) throw new UserError(sektorHata);
   if (ownership === "franchise" && !ownerName) throw new UserError("Franchise sahibinin adını yazın");
@@ -618,10 +647,12 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
     .filter((k) => k !== "currency" && k !== "ownerName" && k !== "ownerEmail")
     .map((k) => `${PROFIL_ALAN_ADI[k]}: ${eski[k] ?? "yok"} → ${yeni[k] ?? "yok"}`);
   if (degisen.includes("ownerName") || degisen.includes("ownerEmail")) metin.push("sahip bilgisi değişti");
-  return { sutunlar: yeni, features, metin };
+  return { sutunlar: yeni, features, metin, katalogKilidi };
 }
 
 const PARA_KAYDI_KILIDI = "Şubede para kaydı var: ülke ve para birimi değişmez";
+const KATALOG_KILIDI = "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez";
+const STOK_BELGESI_KILIDI = "Şubede mağaza stok belgesi var: ülke, para birimi ve iş türü değişmez";
 
 /**
  * Şubede para kaydı var mı (KP-8): tutar taşıyan, şubeye bağlı her kayıt. Liste, silme engelinin tablolarından
@@ -751,6 +782,14 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
     const sonOzellikler = kept ?? profilYeni?.features ?? null;
     const profilDamgasi = profilDegisiyor(mevcut, { ...mevcut, ...(profilYeni?.sutunlar ?? {}), ...(sonOzellikler ? { features: sonOzellikler } : {}) });
     const { iptal, posChange } = await db.transaction(async (tx) => {
+      // Perakende kataloğu kilidi işlemin içinde yeniden (KP-20): şube satırı kilitlenir (katalog yazımı aynı satırı
+      // paylaşımlı kilitle okur, src/server/perakende/katalog.ts subeKilitle), denetimden sonra kataloğa ürün eklenemez
+      if (profilYeni?.katalogKilidi) {
+        await tx.select({ id: s.branches.id }).from(s.branches).where(eq(s.branches.id, d.id)).for("update");
+        if (await katalogSatiriVar(d.id, tx)) throw new UserError(KATALOG_KILIDI);
+        // Stok belgesi de (KP-46a): belge açma aynı satırı paylaşımlı kilitle okur (src/server/perakende/stok-belgesi.ts)
+        if (await stokBelgesiVar(d.id, tx)) throw new UserError(STOK_BELGESI_KILIDI);
+      }
       if (posOff) await putBranchSetting(tx, ASILPOS_GROUP, d.id, { switchDay: null }, me.name);
       // POS oranı ay bazlı (sütun ilk sürümden önceki aylar için taban kalır): seçilen aydan itibaren sürüm yazılır
       const eff = d.posRateFrom ?? { mode: "from" as const, month: currentMonthTR() };
@@ -838,11 +877,12 @@ export async function deleteBranch(input: z.input<typeof deleteInput>) {
  */
 export async function chooseBranchScope(input: unknown) {
   return attempt(async () => {
-    await requireUser();
+    const me = await requireUser();
     const { scope } = scopeInput.parse(input);
-    const secim = parseBranchScope(scope, await listBranches());
-    // Şubesi seçilmiş personel başka şubeye geçemez (seçim zaten kişinin şubesinde kilitli, src/server/branch-scope.ts)
+    // Şubesi seçilmiş personel başka şubeye geçemez (seçim zaten kişinin şubesinde kilitli, src/server/branch-scope.ts).
+    // Kilitsiz personel mağaza ve yurt dışı şubesini seçemez: seçim "Tümü"ye düşer (KP-56 kural b, seciciSubeleri)
     const kilit = await staffBranchLock();
+    const secim = parseBranchScope(scope, seciciSubeleri(await listBranches(), me, kilit));
     if (kilit && secim !== kilit) throw new UserError("Şubeniz yönetici tarafından belirlendi; başka şubeye geçemezsiniz");
     (await cookies()).set(BRANCH_COOKIE, secim, {
       httpOnly: true,

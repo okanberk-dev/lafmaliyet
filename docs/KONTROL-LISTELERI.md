@@ -74,6 +74,10 @@ sekmesinde şubeye ait listenin yanında şube rozeti görünür.
   (`branchLockAllows`, 21 Kasım denetimi #10): başka şubenin listesi adresle (`/panel/kontrol/<id>`, eski yer imi ya
   da paylaşılan bağlantı) açılmaz, Kontrol listelerine döner; yanıt ve fotoğraf yüklemesi "Bu liste başka şubenin"
   der, fotoğrafı da görünmez (§ 4). Şubesiz liste herkese açık kalır; yöneticiye ve şubesiz personele kilit yok.
+- **Şubesiz personel** (ve şubesi pasife alınmış kafe personeli) mağaza ve yurt dışı şubesini "Tümü"de de görmez (KP-56,
+  14 Aralık 2026; [SUBE.md](SUBE.md#personel-hesabının-şubesi-16-kasım-2026) › kural b): o şubenin listesi ve bütün
+  şubelerin listesinin o şubedeki satırı çıkmaz, "Hangi şubenin listesi?" sorusunda o şubenin düğmesi yoktur, adresle
+  açılmaz, yanıtı ve fotoğrafı reddedilir.
 - Sabah e-postası işletmenin tamamı içindir: bütün şubelerin eksik listeleri birlikte gelir.
 - Migration 0058 karaoke odası maddesi olan listeleri Tuzla'ya bağladı; diğer listeler bütün şubelerin kaldı.
 - **Kayıt şube başına** (şube ayrımı, 27 Kasım 2026; migration 0101; [SUBE.md](SUBE.md#şube-sütunu-gelen-tablolar-parça-3)):

@@ -10,6 +10,7 @@ import { redirect } from "next/navigation";
 import { needsTwoFactorSetup, TWO_FACTOR_SETUP_PATH } from "@/lib/admin-security";
 import type { Role } from "@/lib/constants";
 import { isAnaAdmin, KONSOLDA_YAPILIR, yalnizAsilYonetici, type AsilYoneticiIsi } from "@/lib/asil-yonetici";
+import { personelSubesiKapali } from "@/lib/perakende/magaza-yetkileri";
 import { BRANCH_ROLES, can, homeFor, isAdmin, isRetiredRole, managerWithoutBranch, type Capability } from "@/lib/roles";
 import { YONETIM_GIRIS, YONETIM_OTURUM_BITTI } from "@/lib/yonetim-host";
 import { getDb, schema as s } from "@/server/db";
@@ -38,6 +39,7 @@ import {
   verifyYonetim,
   YONETIM_COOKIE,
   YONETIM_PENDING_COOKIE,
+  YONETIM_SAAT,
   type DeviceToken,
   type SessionPayload,
 } from "./session";
@@ -90,6 +92,8 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
       totpEnabled: s.users.totpEnabled,
       revoked: s.revokedSessions.id,
       branchActive: s.branches.active,
+      branchCountry: s.branches.country,
+      branchBusinessType: s.branches.businessType,
     })
     .from(s.users)
     .leftJoin(s.revokedSessions, jti ? eq(s.revokedSessions.id, jti) : sql`false`)
@@ -100,6 +104,9 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
   // oturumun çerezi de (kopyası alınmış olsa bile) geçmez. Rol değişince oturum sürümü artar (settings.ts › saveUser)
   if (!u || !u.active || (session.sv ?? 1) !== u.sessionVersion || u.revoked) return null;
   if (managerWithoutBranch(u)) return null;
+  // Şubesi pasife alınan mağaza ya da yurt dışı şubesinin personeli müdürün emsaliyle (KP-56 kural c;
+  // src/lib/perakende/magaza-yetkileri.ts › personelSubesiKapali): kilidi kalkıp "Tümü"ye düşmez, oturumu yok sayılır
+  if (personelSubesiKapali(u)) return null;
   // Kaldırılan rol (muhasebeci; src/lib/roles.ts › RETIRED_ROLES): çerezi zaten tanınmaz, veritabanındaki satır da geçmez
   if (isRetiredRole(u.role)) return null;
   const branchId = (BRANCH_ROLES as readonly string[]).includes(u.role) ? u.branchId : null;
@@ -252,13 +259,16 @@ export async function requireYonetim(): Promise<CurrentUser> {
   redirect(token ? `${YONETIM_OTURUM_BITTI}?${await expiredLoginQuery(token)}` : YONETIM_GIRIS);
 }
 
-/** Konsola yeni oturum: bu tarayıcıdaki önceki konsol oturumu kapatılır; panelin çerezine dokunulmaz */
+/**
+ * Konsola yeni oturum: bu tarayıcıdaki önceki konsol oturumu kapatılır; panelin çerezine dokunulmaz. Çerez belirteçle
+ * aynı anda biter (YONETIM_SAAT): tarayıcıda 30 gün kalmaz
+ */
 export async function startYonetimSession(user: { id: number; name: string; role: Role; sessionVersion: number }) {
   const token = await signYonetim({ sub: String(user.id), name: user.name, role: user.role, sv: user.sessionVersion });
   const jar = await cookies();
   await revokeSession(await verifyYonetim(jar.get(YONETIM_COOKIE)?.value));
   jar.set(YONETIM_PENDING_COOKIE, "", { ...COOKIE_BASE, maxAge: 0 });
-  jar.set(YONETIM_COOKIE, token, { ...COOKIE_BASE, sameSite: "lax", maxAge: SESSION_DAYS * 24 * 60 * 60 });
+  jar.set(YONETIM_COOKIE, token, { ...COOKIE_BASE, sameSite: "lax", maxAge: YONETIM_SAAT * 3600 });
 }
 
 /** Konsoldan çıkış: konsol oturumu sunucuda kapatılır, yalnız konsol çerezleri silinir (panel oturumu açık kalır) */

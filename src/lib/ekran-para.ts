@@ -9,7 +9,7 @@
  *   para     Tutar gösterir ya da yazar ve henüz biçimleyiciye geçmedi. Yabancı para birimli şubede KAPALI: menüde
  *            yok, adresle açılırsa "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" der, yazan eylemleri
  *            reddedilir (src/server/ekran-tipi.ts paraAcikOlmali, ekranAcikOlmali).
- *   hazir    Biçimleyiciye geçti; yabancı şubede açık. BUGÜN BOŞ (PARA_HAZIR). Ekranı biçimleyiciye geçiren iş (P8: Bugün,
+ *   hazir    Biçimleyiciye geçti; yabancı şubede açık. Bugün yalnız mağazanın Ürünler ve Ürün bul ekranları (KP-23; PARA_HAZIR). Ekranı biçimleyiciye geçiren iş (P8: Bugün,
  *            Kasa raporu; P10a: Genel bakış, Satışlar, Gelir-gider; P10b: Giderler, Harcamalar, Zayi, Raporlar) onu buraya
  *            taşır ve sekme çubuğuna seçili şubenin para birimini verir.
  *
@@ -25,7 +25,7 @@
  * Saf: veritabanına ve Next'e bağlı değil.
  */
 
-import { ANA_PARA_BIRIMI } from "./sube-tipi";
+import { ANA_PARA_BIRIMI, isTuruOf, type SubeTipi } from "./sube-tipi";
 
 export type EkranParaSinifi = "parasiz" | "para" | "hazir";
 
@@ -39,6 +39,12 @@ export interface EkranParaKaydi {
    * kalır. "hazir"a geçmesi yetmez: açılması ayrı karar ister (işletme geneli kaydın yabancı şubedeki karşılığı)
    */
   isletmeGeneli?: true;
+  /**
+   * Mağaza şubesindeki (perakende) sınıfı, kafeninkinden başkaysa (KP-56): Bugün mağazada parasız içerikle çizilir (para
+   * biçimleyen kartı yok; src/app/panel/bugun/page.tsx › bugunKartlari), yabancı para birimli mağazada da açık. Yalnız
+   * şubenin tipi verilince (`ekranParadaAcik`'in üçüncü bağımsız değişkeni) geçerli; tip bilinmiyorsa `sinif`
+   */
+  perakende?: EkranParaSinifi;
 }
 
 /**
@@ -49,7 +55,10 @@ export interface EkranParaKaydi {
 export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   // Genel
   "/panel": { ad: "Genel bakış", sinif: "para" },
-  "/panel/bugun": { ad: "Bugün", sinif: "para" },
+  // Mağazada (perakende şube) parasız (KP-56; docs/BUGUN.md › Mağaza şubesinde): yabancı para birimli mağazada para
+  // biçimleyen kart (şubelerin günü, içgörüler, ödemeler) ve para ekranına götüren iş satırı çizilmez; mağaza kartı yalnız
+  // sayı ve bağlantı
+  "/panel/bugun": { ad: "Bugün", sinif: "para", perakende: "parasiz" },
   "/panel/onaylar": { ad: "Onaylar", sinif: "para" },
   "/panel/kasa": { ad: "Kasa raporu", sinif: "para" },
   "/panel/kasa/teslim": { ad: "Teslim defteri", sinif: "para" },
@@ -81,6 +90,26 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/sayim/gecmis-donem": { ad: "Geçmiş dönem sayımı", sinif: "para" },
   "/panel/sayim/mal-girisi": { ad: "Mal girişi", sinif: "para" },
   "/panel/sayim/tahmini": { ad: "Tahmini stok", sinif: "parasiz" },
+  // Mağazanın sayımı (KP-48a): tutar göstermez (kör sayım; yalnız sayılan adet)
+  "/panel/magaza/sayim": { ad: "Sayım", sinif: "parasiz" },
+  "/panel/magaza/sayim/yeni": { ad: "Sayım aç", sinif: "parasiz" },
+  "/panel/magaza/sayim/[id]": { ad: "Sayım", sinif: "parasiz" },
+  // Dosyadan açılış sayımı (KP-48c): yalnız satır, adet ve an (kör sayım)
+  "/panel/magaza/sayim/[id]/dosya": { ad: "Dosyadan sayım", sinif: "parasiz" },
+  // Mal kabul ve stok çıkışı (KP-49): yalnız okutulan adet; fiyat, maliyet ve stok bakiyesi yok
+  "/panel/magaza/mal-kabul": { ad: "Mal kabul", sinif: "parasiz" },
+  "/panel/magaza/mal-kabul/yeni": { ad: "Mal kabul aç", sinif: "parasiz" },
+  "/panel/magaza/mal-kabul/[id]": { ad: "Mal kabul", sinif: "parasiz" },
+  "/panel/magaza/stok-cikisi": { ad: "Stok çıkışı", sinif: "parasiz" },
+  "/panel/magaza/stok-cikisi/yeni": { ad: "Stok çıkışı aç", sinif: "parasiz" },
+  "/panel/magaza/stok-cikisi/[id]": { ad: "Stok çıkışı", sinif: "parasiz" },
+  // Mağazanın kataloğu (KP-23): fiyatlar şubenin para biriminde (paraBicimi; KES tam şilin), tl ailesi yok
+  "/panel/magaza/urunler": { ad: "Ürünler", sinif: "hazir" },
+  "/panel/magaza/urunler/yeni": { ad: "Yeni ürün", sinif: "hazir" },
+  "/panel/magaza/urunler/[id]": { ad: "Ürün", sinif: "hazir" },
+  // Toplu içe aktarma (KP-21): fiyatlar şubenin para biriminde (fiyatMetni), dosyalar sunucuda yazılır
+  "/panel/magaza/urunler/ice-aktar": { ad: "İçe aktar", sinif: "hazir" },
+  "/panel/magaza/urun-bul": { ad: "Ürün bul", sinif: "hazir" },
   "/panel/zayi": { ad: "Zayi & ikram", sinif: "para" },
   "/panel/tutarlilik": { ad: "Tutarlılık", sinif: "para" },
   // Satış
@@ -100,6 +129,8 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/gelir-gider": { ad: "Gelir-gider", sinif: "para" },
   "/panel/hatirlaticilar": { ad: "Ödemeler", sinif: "para", isletmeGeneli: true },
   "/panel/hatirlaticilar/nakit": { ad: "Nakit planı", sinif: "para" },
+  // Sade Vergi (14 Aralık 2026): firma geneli Türk lirası vergisi; yurt dışı şubenin vergisi değil (docs/VERGI.md)
+  "/panel/vergi": { ad: "Vergi", sinif: "para", isletmeGeneli: true },
   // Raporlar
   "/panel/raporlar": { ad: "Şube karşılaştırma", sinif: "para" },
   "/panel/raporlar/iscilik": { ad: "İşçilik / ciro", sinif: "para" },
@@ -107,7 +138,8 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/raporlar/kayip": { ad: "Kayıp önleme", sinif: "para" },
   // Ayarlar ve hesap
   "/panel/ayarlar": { ad: "Ayarlar", sinif: "para" },
-  // Asistanın kayıtlı yanıtları: tutarlar asistanın yazdığı gibi "₺" ile (asistan P6'da para birimini öğrenir)
+  // Asistanın kayıtlı yanıtları: tutarlar asistanın yazdığı gibi "₺" ile (asistan yabancı şubede tutar yazmaz: P6 kapısı,
+  // src/lib/cikti-para.ts; tutar metinlerinin biçimleyiciye geçişi P8)
   "/panel/ayarlar/asistan-gorusmeleri": { ad: "Asistan görüşmeleri", sinif: "para" },
   "/panel/kullanicilar": { ad: "Kullanıcılar & roller", sinif: "parasiz" },
   "/panel/subeler": { ad: "Şubeler", sinif: "parasiz" },
@@ -120,7 +152,7 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/hesap": { ad: "Hesabım", sinif: "parasiz" },
 };
 
-/** Biçimleyiciye geçmiş ekranların kalıpları. Bugün boş: hiçbir ekran şubenin para biriminde gösterilmiyor */
+/** Biçimleyiciye geçmiş ekranların kalıpları. Bugün yalnız mağazanın Ürünler ve Ürün bul ekranları (KP-23): kafenin hiçbir ekranı yok */
 export const PARA_HAZIR: readonly string[] = Object.entries(EKRAN_PARA_SINIFI)
   .filter(([, k]) => k.sinif === "hazir")
   .map(([kalip]) => kalip);
@@ -148,15 +180,25 @@ export function anaParaBiriminde(para: string | null | undefined): boolean {
 }
 
 /**
+ * Kaydın şubenin tipindeki sınıfı: mağaza şubesinde (perakende) `perakende` sınıfı varsa o (KP-56: Bugün), yoksa ve tip
+ * bilinmiyorsa `sinif`
+ */
+export function ekranParaSinifi(k: EkranParaKaydi, tip?: SubeTipi | null): EkranParaSinifi {
+  return k.perakende && tip && isTuruOf(tip.businessType) === "perakende" ? k.perakende : k.sinif;
+}
+
+/**
  * Ekran şubenin para biriminde açık mı. `para` seçili tek şubenin para birimi (src/lib/branch-features.ts
  * kapsamParaBirimi); "Tümü"de, online kanalda ve ana para birimli şubede (Tuzla, Marina) null ya da TRY: her ekran açık.
- * Yabancı para birimli şubede yalnız "parasiz" ve işletme geneli olmayan "hazir" ekran açık; kayıtta olmayan adres kapalı
+ * Yabancı para birimli şubede yalnız "parasiz" ve işletme geneli olmayan "hazir" ekran açık; kayıtta olmayan adres kapalı.
+ * `tip` verilirse (seçili şubenin tipi) mağaza şubesinin sınıfı geçerli (`ekranParaSinifi`; KP-56: Bugün yabancı para
+ * birimli mağazada açık, kafede kapalı); verilmezse kafenin sınıfı (sıkı olan)
  */
-export function ekranParadaAcik(href: string, para: string | null | undefined): boolean {
+export function ekranParadaAcik(href: string, para: string | null | undefined, tip?: SubeTipi | null): boolean {
   if (anaParaBiriminde(para)) return true;
   const k = ekranParaKaydi(href);
   if (!k || k.isletmeGeneli) return false;
-  return k.sinif !== "para";
+  return ekranParaSinifi(k, tip) !== "para";
 }
 
 /** Para birimince kapalı ekranın başlığı (sayfa; FeatureOff) */

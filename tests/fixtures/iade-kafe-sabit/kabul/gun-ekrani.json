@@ -1,0 +1,116 @@
+{
+ "sections": [
+  {
+   "title": "Ödemeler (AsilPOS)",
+   "rows": [
+    [
+     "Yazarkasadan geçmeyen kart",
+     "870 ₺"
+    ],
+    [
+     "Yazarkasadan geçmeyen nakit",
+     "200 ₺"
+    ],
+    [
+     "Ödeme iptalleri",
+     "2 · 95 ₺"
+    ]
+   ]
+  },
+  {
+   "title": "İptal edilen kalemler",
+   "rows": [
+    [
+     "İptal, hazırlanmıştı (zayi)",
+     "6 kalem · 1.270 ₺"
+    ],
+    [
+     "İptal, hazırlanmamıştı",
+     "6 kalem · 1.125 ₺ · tüketim değil"
+    ]
+   ]
+  },
+  {
+   "title": "Yazarkasa ve KDV",
+   "rows": [
+    [
+     "Yazarkasa Z no",
+     "11"
+    ],
+    [
+     "Cihaz belgesi",
+     "22 belge · 5.215 ₺"
+    ],
+    [
+     "KDV %10",
+     "matrah 5.713,64 ₺ · KDV 571,36 ₺"
+    ]
+   ]
+  },
+  {
+   "title": "Kasa açılışı (AsilPOS)",
+   "rows": [
+    [
+     "Beklenen açılış",
+     "bilinmiyor"
+    ]
+   ]
+  },
+  {
+   "title": "Kasa hareketleri (AsilPOS)",
+   "rows": [
+    [
+     "Harcama",
+     "1 · 800 ₺"
+    ],
+    [
+     "Teslim",
+     "yok"
+    ],
+    [
+     "Kasaya giren (giriş)",
+     "yok"
+    ]
+   ]
+  },
+  {
+   "title": "İndirimler (AsilPOS)",
+   "rows": [
+    [
+     "İndirim satırı",
+     "2 · 90 ₺"
+    ],
+    [
+     "1. Müdavim masası",
+     "52,50 ₺"
+    ],
+    [
+     "2. Doğum günü",
+     "37,50 ₺"
+    ]
+   ]
+  },
+  {
+   "title": "Gönderim",
+   "rows": [
+    [
+     "Gönderim",
+     "1. gönderim"
+    ]
+   ]
+  }
+ ],
+ "refunds": [
+  {
+   "name": "Kredi kartı",
+   "amount": "50 ₺",
+   "reason": "Yanlış tutar girildi"
+  },
+  {
+   "name": "Kredi kartı",
+   "amount": "45 ₺",
+   "reason": "Kart reddedildi"
+  }
+ ],
+ "correction": null
+}

@@ -1,0 +1,626 @@
+{
+ "tuzla": {
+  "lines": [
+   {
+    "month": "2026-10",
+    "posName": "ALTERNATIF SÜT",
+    "productId": null,
+    "isService": false,
+    "qty": 3,
+    "revenue": 50,
+    "gross": 50,
+    "isAddon": true,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "AMERİCANO LARGE",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 185,
+    "gross": 185,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "CAPPUCCİNO MEDIUM",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 175.5,
+    "gross": 195,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "ESPRESSO LARGE",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 140,
+    "gross": 140,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "EXTRA SHOT",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 50,
+    "gross": 50,
+    "isAddon": true,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "FİLTRE KAHVE MEDIUM",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 148.5,
+    "gross": 165,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "KARAOKE ODASI",
+    "productId": null,
+    "isService": true,
+    "qty": 1,
+    "revenue": 1000,
+    "gross": 1000,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "LATTE LARGE",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 210,
+    "gross": 210,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "LATTE MEDIUM",
+    "productId": null,
+    "isService": false,
+    "qty": 3,
+    "revenue": 585,
+    "gross": 585,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "SAN SEBASTİAN",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 290,
+    "gross": 290,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "SU",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 60,
+    "gross": 60,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "SYRUP",
+    "productId": null,
+    "isService": false,
+    "qty": 2,
+    "revenue": 100,
+    "gross": 100,
+    "isAddon": true,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "TÜRK KAHVESİ MEDIUM",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 130,
+    "gross": 130,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "TİRAMİSU",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 280,
+    "gross": 280,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "YENİLEBİLİR BARDAK",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 80,
+    "gross": 80,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "ÇAY MEDIUM",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 60,
+    "gross": 60,
+    "isAddon": false,
+    "days": 1
+   }
+  ],
+  "days": [
+   {
+    "month": "2026-10",
+    "days": 1,
+    "last": "2026-10-26"
+   }
+  ],
+  "received": [
+   {
+    "month": "2026-10",
+    "days": 1,
+    "last": "2026-10-26"
+   }
+  ],
+  "dates": [
+   "2026-10-26"
+  ],
+  "linesVsZ": [
+   {
+    "date": "2026-10-26",
+    "branchId": "tuzla",
+    "lines": 3544,
+    "z": 3544
+   }
+  ],
+  "held": []
+ },
+ "marina": {
+  "lines": [
+   {
+    "month": "2026-10",
+    "posName": "ALTERNATIF SÜT",
+    "productId": null,
+    "isService": false,
+    "qty": 3,
+    "revenue": 50,
+    "gross": 50,
+    "isAddon": true,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "AMERİCANO LARGE",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 185,
+    "gross": 185,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "CAPPUCCİNO MEDIUM",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 175.5,
+    "gross": 195,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "ESPRESSO LARGE",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 140,
+    "gross": 140,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "EXTRA SHOT",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 50,
+    "gross": 50,
+    "isAddon": true,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "FİLTRE KAHVE MEDIUM",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 148.5,
+    "gross": 165,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "KARAOKE ODASI",
+    "productId": null,
+    "isService": true,
+    "qty": 1,
+    "revenue": 1000,
+    "gross": 1000,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "LATTE LARGE",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 210,
+    "gross": 210,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "LATTE MEDIUM",
+    "productId": null,
+    "isService": false,
+    "qty": 3,
+    "revenue": 585,
+    "gross": 585,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "SAN SEBASTİAN",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 290,
+    "gross": 290,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "SU",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 60,
+    "gross": 60,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "SYRUP",
+    "productId": null,
+    "isService": false,
+    "qty": 2,
+    "revenue": 100,
+    "gross": 100,
+    "isAddon": true,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "TÜRK KAHVESİ MEDIUM",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 130,
+    "gross": 130,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "TİRAMİSU",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 280,
+    "gross": 280,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "YENİLEBİLİR BARDAK",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 80,
+    "gross": 80,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "ÇAY MEDIUM",
+    "productId": null,
+    "isService": false,
+    "qty": 1,
+    "revenue": 60,
+    "gross": 60,
+    "isAddon": false,
+    "days": 1
+   }
+  ],
+  "days": [
+   {
+    "month": "2026-10",
+    "days": 1,
+    "last": "2026-10-26"
+   }
+  ],
+  "received": [
+   {
+    "month": "2026-10",
+    "days": 1,
+    "last": "2026-10-26"
+   }
+  ],
+  "dates": [
+   "2026-10-26"
+  ],
+  "linesVsZ": [
+   {
+    "date": "2026-10-26",
+    "branchId": "marina",
+    "lines": 3544,
+    "z": 3544
+   }
+  ],
+  "held": []
+ },
+ "hepsi": {
+  "lines": [
+   {
+    "month": "2026-10",
+    "posName": "ALTERNATIF SÜT",
+    "productId": null,
+    "isService": false,
+    "qty": 6,
+    "revenue": 100,
+    "gross": 100,
+    "isAddon": true,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "AMERİCANO LARGE",
+    "productId": null,
+    "isService": false,
+    "qty": 2,
+    "revenue": 370,
+    "gross": 370,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "CAPPUCCİNO MEDIUM",
+    "productId": null,
+    "isService": false,
+    "qty": 2,
+    "revenue": 351,
+    "gross": 390,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "ESPRESSO LARGE",
+    "productId": null,
+    "isService": false,
+    "qty": 2,
+    "revenue": 280,
+    "gross": 280,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "EXTRA SHOT",
+    "productId": null,
+    "isService": false,
+    "qty": 2,
+    "revenue": 100,
+    "gross": 100,
+    "isAddon": true,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "FİLTRE KAHVE MEDIUM",
+    "productId": null,
+    "isService": false,
+    "qty": 2,
+    "revenue": 297,
+    "gross": 330,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "KARAOKE ODASI",
+    "productId": null,
+    "isService": true,
+    "qty": 2,
+    "revenue": 2000,
+    "gross": 2000,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "LATTE LARGE",
+    "productId": null,
+    "isService": false,
+    "qty": 2,
+    "revenue": 420,
+    "gross": 420,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "LATTE MEDIUM",
+    "productId": null,
+    "isService": false,
+    "qty": 6,
+    "revenue": 1170,
+    "gross": 1170,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "SAN SEBASTİAN",
+    "productId": null,
+    "isService": false,
+    "qty": 2,
+    "revenue": 580,
+    "gross": 580,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "SU",
+    "productId": null,
+    "isService": false,
+    "qty": 2,
+    "revenue": 120,
+    "gross": 120,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "SYRUP",
+    "productId": null,
+    "isService": false,
+    "qty": 4,
+    "revenue": 200,
+    "gross": 200,
+    "isAddon": true,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "TÜRK KAHVESİ MEDIUM",
+    "productId": null,
+    "isService": false,
+    "qty": 2,
+    "revenue": 260,
+    "gross": 260,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "TİRAMİSU",
+    "productId": null,
+    "isService": false,
+    "qty": 2,
+    "revenue": 560,
+    "gross": 560,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "YENİLEBİLİR BARDAK",
+    "productId": null,
+    "isService": false,
+    "qty": 2,
+    "revenue": 160,
+    "gross": 160,
+    "isAddon": false,
+    "days": 1
+   },
+   {
+    "month": "2026-10",
+    "posName": "ÇAY MEDIUM",
+    "productId": null,
+    "isService": false,
+    "qty": 2,
+    "revenue": 120,
+    "gross": 120,
+    "isAddon": false,
+    "days": 1
+   }
+  ],
+  "days": [
+   {
+    "month": "2026-10",
+    "days": 1,
+    "last": "2026-10-26"
+   }
+  ],
+  "received": [
+   {
+    "month": "2026-10",
+    "days": 1,
+    "last": "2026-10-26"
+   }
+  ],
+  "dates": [
+   "2026-10-26"
+  ],
+  "linesVsZ": [
+   {
+    "date": "2026-10-26",
+    "branchId": "marina",
+    "lines": 3544,
+    "z": 3544
+   },
+   {
+    "date": "2026-10-26",
+    "branchId": "tuzla",
+    "lines": 3544,
+    "z": 3544
+   }
+  ],
+  "held": []
+ }
+}

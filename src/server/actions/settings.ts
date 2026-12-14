@@ -13,6 +13,7 @@ import { CALC_VERSION_KEY, CALC_VERSION_MAX, isMonthSettingKey, isVersionKey } f
 import { blockReasonOf, oldAddressNotice, userListNotice } from "@/lib/notify-recipients";
 import { ASSIGNABLE_ROLES, BRANCH_REQUIRED_ROLES, BRANCH_ROLES, isRetiredRole, RETIRED_ROLE_REFUSAL } from "@/lib/roles";
 import { linkedDeleteText } from "@/lib/staff-link";
+import { subesizHesapRet } from "@/lib/perakende/magaza-yetkileri";
 import { needsStepUp, stepUpWhat, type StepUpCase, type StepUpConfirm } from "@/lib/step-up";
 import { accessMailHandle } from "@/server/auth/access-handle";
 import { hashPassword, passwordProblem } from "@/server/auth/password";
@@ -292,7 +293,10 @@ const zUserBranch = z
 /**
  * Personelin ve müdürün şubesi kütükte etkin bir fiziksel şube mi (düzenlemede kişinin şimdiki şubesi pasif olsa da
  * kalabilir). Yönetici şubeye bağlanmaz: bütün şubeleri görür, seçiciyle süzer. Müdürde şube ZORUNLU
- * (docs/ROLLER.md; veritabanı kısıtı users_manager_branch_ck). Şubenin adı işlem geçmişi için döner.
+ * (docs/ROLLER.md; veritabanı kısıtı users_manager_branch_ck). Personel mağaza ya da yurt dışı şubesinden şubesiz
+ * yapılamaz; açık şubelerin hepsi öyleyken yeni personel şubesiz açılamaz (KP-56 kural a,
+ * src/lib/perakende/magaza-yetkileri.ts › subesizHesapRet). `keep`: düzenlemede kişinin şimdiki şubesi (yeni hesapta
+ * verilmez). Şubenin adı işlem geçmişi için döner.
  */
 async function userBranch(role: Role, branchId: string | null | undefined, keep?: string | null): Promise<{ id: string | null; name: string | null } | undefined> {
   if (!(BRANCH_ROLES as readonly Role[]).includes(role)) return { id: null, name: null };
@@ -301,11 +305,15 @@ async function userBranch(role: Role, branchId: string | null | undefined, keep?
     if (required && !keep) throw new UserError(MANAGER_BRANCH_REQUIRED);
     return undefined;
   }
+  const branches = await listBranches();
   if (!branchId) {
     if (required) throw new UserError(MANAGER_BRANCH_REQUIRED);
+    const onceki = keep === undefined ? undefined : keep ? (branches.find((x) => x.id === keep) ?? null) : null;
+    const ret = subesizHesapRet({ role, branchId: null, onceki, subeler: branches });
+    if (ret) throw new UserError(ret);
     return { id: null, name: null };
   }
-  const b = (await listBranches()).find((x) => x.id === branchId && x.kind === "fiziksel" && (x.active || x.id === keep));
+  const b = branches.find((x) => x.id === branchId && x.kind === "fiziksel" && (x.active || x.id === keep));
   if (!b) throw new UserError("Şube bulunamadı ya da pasif (sayfayı yenileyin)");
   return { id: b.id, name: b.name };
 }

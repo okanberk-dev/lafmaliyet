@@ -260,8 +260,9 @@ test("seçim yetki vermez: şube çerezi yalnız görünümü süzer", () => {
   const eylem = oku("src/server/actions/branches.ts");
   const govde = eylem.slice(eylem.indexOf("export async function chooseBranchScope"));
   assert.match(govde, /requireUser\(\)/, "seçim ucu oturum ister");
-  // Çerezdeki değer kütüğe karşı doğrulanır: tanınmayan ya da pasif kimlik "hepsi"ye düşer
-  assert.match(govde, /parseBranchScope\(scope, await listBranches\(\)\)/);
+  // Çerezdeki değer kütüğe karşı doğrulanır: tanınmayan ya da pasif kimlik "hepsi"ye düşer. Kilitsiz personelde kütük
+  // mağaza ve yurt dışı şubesi olmadan (KP-56 kural b, seciciSubeleri): o şubeler de "hepsi"ye düşer
+  assert.match(govde, /parseBranchScope\(scope, (?:seciciSubeleri\()?await listBranches\(\)/);
   assert.match(govde, /httpOnly: true/);
 });
 
