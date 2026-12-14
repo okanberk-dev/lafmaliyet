@@ -741,17 +741,20 @@ birindedir:
 | --- | --- | --- |
 | Parasız | Tutar göstermez ve yazmaz: Vardiya, Kontrol listeleri (düzenleme ve geçmiş dahil), Hatırlatıcılarım, Personel belgeleri, Tahmini stok, Kullanıcılar, Şubeler, Şube ayarları, Yardım, Hesabım | Açık |
 | Para | Tutar gösterir ya da yazar ve henüz şubenin para birimine geçmedi: geri kalan 42 ekran (Genel bakış, Bugün, Kasa raporu, Satışlar, Giderler, Ürünler, Raporlar, Ayarlar…) | Kapalı; Bugün mağaza şubesinde parasız açılır (aşağıda) |
-| Hazır | Şubenin para birimine geçti | Açık |
+| Hazır | Şubenin para birimine geçti: mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım ekranı (KP-24b: yöneticinin farkın değeri) | Açık |
 
 - **Bugün mağaza (perakende) şubesinde parasız açılır** (KP-56, 14 Aralık 2026): Nairobi gibi para birimi Türk lirası
   olmayan mağazada Bugün kapalı değildir; para biçimleyen kart (Şubelerde dün / bugün, İçgörüler, kritik stok, Yaklaşan
   ödemeler) çizilmez, Yapılacaklar'da yalnız parasız ekrana götüren satırlar kalır, "Bugün mağazada" kartı ve
   Hatırlatıcılarım durur. Kafe şubesinde Bugün yabancı para biriminde bugünkü gibi kapalıdır (kayıtta Bugün'ün sınıfı şube
   tipine göre: kafede para, mağazada parasız). Ayrıntı [BUGUN.md › Mağaza şubesinde](BUGUN.md#mağaza-şubesinde).
-- **Bugün hazır ekran yok.** Biçimleyicinin temeli geldi (P5; `paraBicimi`, `seciliPara`, `useParaBicimi`; adımlar
+- **Kafenin hazır ekranı yok** (hazır olanlar yalnız mağazanın yukarıdaki ekranları). Biçimleyicinin temeli geldi (P5; `paraBicimi`, `seciliPara`, `useParaBicimi`; adımlar
   [PARA-BICIMI.md](PARA-BICIMI.md)); ekranları dolduracak işler: P8 (Bugün, Kasa raporu), P10a (Genel bakış, Satışlar,
   Gelir-gider), P10b (Giderler, Aylık harcamalar, Zayi & ikram, Raporlar). Ekranını dönüştüren iş onu "hazır"a taşır ve
   sekme çubuğuna seçili şubenin para birimini verir; hazır ekranın ağacı tl ailesini doğrudan almaz, "₺" / " TL" yazmaz.
+
+### Para birimi: kapalı ekranlar ve eylemler
+
 - **İşletme geneli ekranlar ayrıca kapalı**: Faturalar, Tedarikçiler, cari hesap ve Ödemeler şubesiz (işletme geneli)
   kayıtları gösterir; bu kayıtlar Türk lirası sayılır. Sınıfları ne olursa olsun yabancı para birimli şubede kapalı
   kalırlar ("hazır"a geçmeleri yetmez, ayrı karar ister; kayıtta `isletmeGeneli`).
