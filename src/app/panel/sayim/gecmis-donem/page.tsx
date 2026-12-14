@@ -19,8 +19,7 @@ import { dayMonthTR } from "@/lib/reminders";
 import { adminActor } from "@/lib/roles";
 import { STOCK_LEDGER_PATH, STOCK_PERIOD_PATH, type PeriodLine } from "@/lib/stok-defteri";
 import { requireCan } from "@/server/auth/dal";
-import { currentBranchScope, currentPhysicalBranch } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { currentBranchScope, currentPhysicalBranch, gorunurSubeler } from "@/server/branch-scope";
 import { loadPeriodReport } from "@/server/data/stok-defteri-donem";
 
 export const metadata: Metadata = { title: "Geçmiş dönem" };
@@ -83,8 +82,10 @@ async function PeriodReportContent({ searchParams }: { searchParams: PageProps<"
       </>
     );
   }
-  const [branch, branches, scope] = await Promise.all([currentPhysicalBranch(), listBranches(), currentBranchScope()]);
-  const tills = tillBranches(branches);
+  // Şube sorusu kişinin görebildiği şubelerle (KP-56 kural b, `gorunurSubeler`): şubesiz personele mağaza ve yurt dışı
+  // şubesinin düğmesi çıkmaz; görebildiği tek şube kalınca soru hiç sorulmaz. Yönetici, müdür ve kilitli personelde bugünkü gibi
+  const [branch, g, scope] = await Promise.all([currentPhysicalBranch(), gorunurSubeler(), currentBranchScope()]);
+  const tills = tillBranches(g.subeler);
   if (tills.length > 1 && !tills.some((b) => b.id === scope)) {
     return (
       <>

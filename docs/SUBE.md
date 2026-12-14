@@ -1163,7 +1163,9 @@ Yönetici şubeye bağlanmaz; bütün şubeleri görür ve seçiciyle süzer.
   - **b.** Şubesiz personelin (ve şubesi pasif kafe personelinin) şube seçicisi mağaza ve yurt dışı şubesini göstermez;
     seçim de kabul edilmez, kapsam "Tümü"ye döner (çerez elle yazılsa da). "Tümü"de de görmez: Kontrol listeleri, Bugün ve
     zil o şubelerin listesini ve bütün şubelerin listesinin o şubedeki satırını göstermez, "Hangi şubenin listesi?"
-    sorusunda o şubelerin düğmesi yoktur, adresle (`?sube=`) açılmaz. O şubelere yazamaz: formun şubesi mağaza ya da yurt
+    sorusunda o şubelerin düğmesi yoktur, adresle (`?sube=`) açılmaz. Kasa raporu, Vardiya ve stok sayfalarının (Stok
+    sayımı, Eldeki stok, Mal girişi, Geçmiş dönem, Tahmini stok) "Hangi şubenin …?" sorusunda da yalnız görebildiği şubelerin
+    düğmesi vardır; görebildiği tek kafe şubesi kalınca soru hiç sorulmaz, sayfa o şubeyle açılır. O şubelere yazamaz: formun şubesi mağaza ya da yurt
     dışı şubesiyse kasa raporu, sayım, zayi ve kontrol listesi yanıtı "İzmir Mağaza mağaza ya da yurt dışı şubesi; hesabınız
     bu şubeye bağlı değil, yazamazsınız" der; o şubenin kaydı kimliğiyle açılmaz ("Bu kayıt İzmir Mağaza şubesinin; hesabınız
     bu şubeye bağlı değil"), fotoğrafı görünmez.

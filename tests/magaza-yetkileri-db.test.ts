@@ -7,7 +7,8 @@
 //   şubesiz kişi `subesiz` boş durumunu alır ve mağaza tablolarına, kataloğa hiç sorgu gitmez. Kafe şubesi bugünkü gibi.
 // - Kayıt kuralları: mağaza ve yurt dışı şubesinin hesabı şubesiz kalamaz (createUser, saveUser), kafe personeli bugünkü gibi;
 //   şube kurulumu şubesiz hesabı mağazaya bağlar, kafede dokunmaz; şube seçicisi şubesiz personele mağazayı seçtirmez, "Tümü"de
-//   de göstermez (kontrol listesi, şube sorusu) ve mağazaya yazdırmaz (formun şubesi, kimlikle açılan kayıt).
+//   de göstermez (kontrol listesi, şube sorusu; kasa, vardiya ve stok sayfalarının şube sorusu) ve mağazaya yazdırmaz (formun
+//   şubesi, kimlikle açılan kayıt).
 // - Pasif şube: pasif mağazanın personeli oturumsuz, girişi reddedilir, bildirim almaz; pasif kafe şubesinin personeli bugünkü
 //   gibi "Tümü"ye düşer.
 //
@@ -728,6 +729,57 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       await db.delete(s.checklistRuns).where(inArray(s.checklistRuns.templateId, ids));
       await db.delete(s.checklistItems).where(inArray(s.checklistItems.templateId, ids));
       await db.delete(s.checklistTemplates).where(inArray(s.checklistTemplates.id, ids));
+      await db.delete(s.branches).where(eq(s.branches.id, "izmir"));
+    }
+  });
+
+  test("kural b, şube sorusu: kasa, vardiya ve stok sayfalarının sorusunda şubesiz personele mağaza yok; tek kafe + TRY mağazada soru yok", async () => {
+    const kapsam = await import("../src/server/branch-scope");
+    const est = await import("../src/server/data/stock-estimate");
+    const { shiftBranches } = await import("../src/server/vardiya/store");
+    const { tillBranches, toplamaSubeleri } = await import("../src/lib/branches");
+    // Sayfaların kurduğu listeler (kasa: toplamaSubeleri; vardiya: shiftBranches; sayım sayfaları: tillBranches) görünen kütükten
+    const listeler = async () => {
+      const g = await kapsam.gorunurSubeler();
+      const ids = (rows: readonly { id: string }[]) => rows.map((b) => b.id);
+      return { kasa: ids(toplamaSubeleri(g.subeler)), vardiya: ids(shiftBranches(g.subeler)), sayim: ids(tillBranches(g.subeler)) };
+    };
+    const ayni = (ids: string[]) => ({ kasa: ids, vardiya: ids, sayim: ids });
+    await db.insert(s.branches).values({ id: "izmir", name: "İzmir Mağaza", kind: "fiziksel", posSource: "asilpos", sortOrder: 8, active: true, country: "TR", currency: "TRY", businessType: "perakende", sector: "ev_yasam", locale: "tr", features: STOKLU });
+    try {
+      // İki kafe: şubesiz personel "Tümü"de (çerezde mağaza kalmış olsa da) yalnız kafelerin düğmesini görür
+      for (const cerez of [undefined, "izmir", "nairobi"]) {
+        await oturum(kisi.subesiz, cerez);
+        assert.equal((await kapsam.branchScope()).scope, ALL_BRANCHES, `çerez ${cerez}`);
+        assert.deepEqual(await listeler(), ayni(["tuzla", "marina"]), `şubesiz, çerez ${cerez}`);
+        assert.deepEqual(await est.pickStockBranch(), { ask: true, tills: [{ id: "tuzla", name: "Tuzla" }, { id: "marina", name: "Marina" }] }, "Tahmini stok: yalnız kafeler sorulur");
+      }
+      // Yönetici bugünkü gibi: vardiya ve sayımda bütün açık fiziksel şubeler, kasada Türk lirası olanlar
+      await oturum(kisi.ana);
+      assert.deepEqual(await listeler(), { kasa: ["tuzla", "marina", "izmir"], vardiya: ["tuzla", "marina", "nairobi", "mombasa", "izmir"], sayim: ["tuzla", "marina", "nairobi", "mombasa", "izmir"] });
+      const yonetici = await est.pickStockBranch();
+      assert.ok("ask" in yonetici, "yönetici Tümü'de sorulur");
+      assert.deepEqual("ask" in yonetici && yonetici.tills.map((t) => t.id), ["tuzla", "marina", "izmir"]);
+      // Tek kafe (Marina geçici pasif) + Türk lirası mağaza: şubesiz personelde soru yok, sayfa kafeyle açılır
+      await db.update(s.branches).set({ active: false }).where(eq(s.branches.id, "marina"));
+      await oturum(kisi.subesiz);
+      assert.deepEqual(await listeler(), ayni(["tuzla"]), "şubesiz: tek kafe");
+      assert.equal((await kapsam.currentPhysicalBranch()).id, "tuzla", "form kafeyle açılır");
+      assert.equal(await kapsam.currentTillBranch(), "tuzla", "kasa kafeyle açılır");
+      assert.deepEqual(await est.pickStockBranch(), { id: "tuzla", name: "Tuzla" }, "Tahmini stok kafeyle açılır");
+      // Yönetici, müdür ve mağazanın personeli bugünkü gibi
+      await oturum(kisi.ana);
+      assert.deepEqual(await listeler(), { kasa: ["tuzla", "izmir"], vardiya: ["tuzla", "nairobi", "mombasa", "izmir"], sayim: ["tuzla", "nairobi", "mombasa", "izmir"] });
+      const tek = await est.pickStockBranch();
+      assert.ok("ask" in tek, "yönetici: tek kafe + mağaza bugünkü gibi sorulur");
+      assert.deepEqual("ask" in tek && tek.tills.map((t) => t.id), ["tuzla", "izmir"]);
+      await oturum(kisi.nairobiMuduru);
+      assert.deepEqual(await est.pickStockBranch(), { id: "nairobi", name: "Nairobi" }, "müdür kendi şubesinde");
+      await oturum(kisi.tuzlaPersoneli);
+      assert.deepEqual(await est.pickStockBranch(), { id: "tuzla", name: "Tuzla" }, "Tuzla personeli kendi şubesinde");
+      assert.equal((await kapsam.gorunurSubeler()).subeler.length, (await kapsam.gorunurSubeler()).kutuk.length, "kilitli personelde kütüğün kendisi");
+    } finally {
+      await db.update(s.branches).set({ active: true }).where(eq(s.branches.id, "marina"));
       await db.delete(s.branches).where(eq(s.branches.id, "izmir"));
     }
   });

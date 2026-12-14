@@ -24,8 +24,7 @@ import { sealedCountNotice } from "@/lib/stok-defteri/muhur";
 import { STOCK_LEDGER_PATH } from "@/lib/stok-defteri/turler";
 import { adminActor } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
-import { areaScope, currentBranchScope, currentPhysicalBranch, withBranchScope } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { areaScope, currentBranchScope, currentPhysicalBranch, gorunurSubeler, withBranchScope } from "@/server/branch-scope";
 import { availableMonths, loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
 import { sealedClosingsOf, sealedCountMonths } from "@/server/stok-defteri-muhurlu";
@@ -96,8 +95,10 @@ async function StockContent({ searchParams }: { searchParams: PageProps<"/panel/
   const sp = await searchParams;
   // Sayım şube başına (docs/SUBE.md): seçili fiziksel şubenin sayımı gösterilir ve ona yazılır ("Tümü" ya da online
   // kanal seçiliyken Tuzla). Birden çok açık şube varken başlık hangi şubenin sayıldığını söyler
-  const [branch, branches, scope] = await Promise.all([currentPhysicalBranch(), listBranches(), currentBranchScope()]);
-  const tills = tillBranches(branches);
+  // Şube sorusu kişinin görebildiği şubelerle (KP-56 kural b, `gorunurSubeler`): şubesiz personele mağaza ve yurt dışı
+  // şubesinin düğmesi çıkmaz; görebildiği tek şube kalınca soru hiç sorulmaz. Yönetici, müdür ve kilitli personelde bugünkü gibi
+  const [branch, g, scope] = await Promise.all([currentPhysicalBranch(), gorunurSubeler(), currentBranchScope()]);
+  const tills = tillBranches(g.subeler);
   const branchLabel = tills.length > 1 ? branch.name : null;
   // "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa sayım formu çizilmeden önce şube sorulur (şube kapsamı C
   // P1-6): önceden sessizce Tuzla'nın sayımı açılıyordu. Kilitli personelin seçimi zaten kendi şubesidir

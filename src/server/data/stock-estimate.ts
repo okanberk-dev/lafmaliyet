@@ -28,7 +28,7 @@ import {
   type StockEstimate,
 } from "@/lib/stock-estimate";
 import { productLabel } from "@/lib/waste";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranchScope, gorunurKutuk } from "@/server/branch-scope";
 import { closedDaysBetween } from "@/server/closed-days";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { listBranches } from "@/server/branches";
@@ -230,12 +230,14 @@ async function receiptLots(db: DB, from: string, to: string, branchId: string) {
 /**
  * Tahmini stok ekranının, Kaçak raporunun ve asistanın şubesi (şube başına, docs/STOK-TAHMINI.md): seçili şube; tek kasa
  * açıksa o; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa şube sorulur (`ask`; Stok sayımı'yla aynı kural,
- * `defaultTill`). Şubesine kilitli personelin seçimi zaten kendi şubesidir.
+ * `defaultTill`). Şubesine kilitli personelin seçimi zaten kendi şubesidir. Soru ve "tek kasa" kişinin görebildiği şubelerle
+ * (KP-56 kural b, `gorunurKutuk`): şubesiz personele mağaza ve yurt dışı şubesi sorulmaz; görebildiği tek kasa kalınca o açılır.
  */
 export type StockBranchPick = { id: string; name: string } | { ask: true; tills: { id: string; name: string }[] };
 
 export async function pickStockBranch(db: DB = getDb()): Promise<StockBranchPick> {
-  const [scope, branches] = await Promise.all([currentBranchScope(), listBranches(db)]);
+  const [scope, kutuk] = await Promise.all([currentBranchScope(), listBranches(db)]);
+  const branches = await gorunurKutuk(kutuk);
   const id = defaultTill(scope, branches);
   // "Tümü"de sorulan şubeler ana para grubunun kasaları (P4; seçicinin "Tümü" grubu): yabancı para birimli şube seçiciden seçilir
   if (id === null) return { ask: true, tills: toplamaSubeleri(branches).map((b) => ({ id: b.id, name: b.name })) };

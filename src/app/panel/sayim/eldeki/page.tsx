@@ -53,8 +53,7 @@ import {
   type RecipelessLine,
 } from "@/lib/stok-defteri";
 import { requireCan } from "@/server/auth/dal";
-import { currentBranchScope, currentBranchView, currentPhysicalBranch } from "@/server/branch-scope";
-import { listBranches } from "@/server/branches";
+import { currentBranchScope, currentBranchView, currentPhysicalBranch, gorunurSubeler } from "@/server/branch-scope";
 import { loadLedgerView, type LedgerView } from "@/server/data/stok-defteri";
 import { lineAiPage, type LineAiPage } from "@/server/invoice-line-ai";
 
@@ -142,8 +141,11 @@ async function StockLedgerContent({ searchParams }: { searchParams: PageProps<"/
     );
   }
   // Defter şube başına (K8): seçili fiziksel şube; "Tümü" ya da online kanal seçiliyken birden çok kasa açıksa şube sorulur
-  const [branch, branches, scope, stockView] = await Promise.all([currentPhysicalBranch(), listBranches(), currentBranchScope(), currentBranchView("stok_degeri")]);
-  const tills = tillBranches(branches);
+  // Şube sorusu kişinin görebildiği şubelerle (KP-56 kural b, `gorunurSubeler`): şubesiz personele mağaza ve yurt dışı
+  // şubesinin düğmesi çıkmaz; görebildiği tek şube kalınca soru hiç sorulmaz. Yönetici, müdür ve kilitli personelde bugünkü gibi
+  const [branch, g, scope, stockView] = await Promise.all([currentPhysicalBranch(), gorunurSubeler(), currentBranchScope(), currentBranchView("stok_degeri")]);
+  const branches = g.kutuk;
+  const tills = tillBranches(g.subeler);
   if (tills.length > 1 && !tills.some((b) => b.id === scope)) {
     return (
       <>
