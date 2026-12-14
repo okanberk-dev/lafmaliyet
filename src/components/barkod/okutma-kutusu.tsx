@@ -282,7 +282,7 @@ export function OkutmaKutusu({
         aria-label={m.kameraAc}
         title={m.kameraAc}
         data-kamera-dugmesi=""
-        className="flex h-12 min-w-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-sunken px-3 text-sm font-medium text-ink ring-1 ring-line hover:bg-line/60 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+        className="flex h-12 min-w-12 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-sunken px-3 text-sm font-medium text-ink ring-1 ring-line hover:bg-line/60 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40"
       >
         <Camera size={20} aria-hidden="true" />
         <span className="hidden sm:inline">{m.kameraAc}</span>

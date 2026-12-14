@@ -131,12 +131,23 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi }: KameraO
     geriCagir.current.onKapat();
   };
 
-  // Pencere: yerel <dialog> üst katmanda; Esc kapatır (onCancel)
+  // Pencere: yerel <dialog> üst katmanda; Esc kapatır (onCancel). Bileşen kalkınca ya da sayfa gizli tutulunca (Next
+  // önceki sayfayı <Activity> ile gizli saklar: DOM kalır, etkiler temizlenir) pencere kapanır, yoksa açık kalan modal
+  // pencere yeni sayfayı tıklanamaz bırakırdı; ardından kutunun durumu da sıfırlanır (geri dönünce kamera açılmaz).
+  // React'in geliştirmedeki çift çalıştırması pencereyi hemen yeniden açar: o zaman kapanmış sayılmaz
   useLayoutEffect(() => {
     const el = pencere.current;
-    if (!el || el.open) return;
-    el.showModal();
-    el.focus({ preventScroll: true });
+    if (!el) return;
+    if (!el.open) {
+      el.showModal();
+      el.focus({ preventScroll: true });
+    }
+    return () => {
+      if (el.open) el.close();
+      setTimeout(() => {
+        if (!el.open) geriCagir.current.onKapat();
+      }, 0);
+    };
   }, []);
 
   useEffect(() => {
