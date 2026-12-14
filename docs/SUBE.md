@@ -795,6 +795,9 @@ Perakende şubenin ürünleri kafenin ürün tablolarında değil, şubeye bağl
 geliştirici notunda: [PERAKENDE-KATALOG.md](PERAKENDE-KATALOG.md)).
 Kafe ekranlarına tek perakende ürünü girmez. Katalog "Tümü"de ve kafe şubesinde açılmaz; müdür yalnız kendi şubesininkini
 görür. Kataloğunda ürün olan şubenin ülkesi, para birimi ve iş türü değişmez; şube silinmez, kapatılır.
+Kataloğun ürünleri mağazanın kasasına menüyle iner: yeni ürün, fiyat, barkod ve kategori değişikliği kasaya kendiliğinden
+gider; arşivlenen ya da satış dışına alınan ürün kasada satıştan kalkar, fiyatı girilmemiş ürün kasaya gitmez. Alış maliyeti
+kasaya hiç gitmez.
 
 ## Açılış saatleri (4 Aralık 2026)
 

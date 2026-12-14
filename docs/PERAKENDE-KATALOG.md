@@ -42,7 +42,7 @@ Göç `drizzle/0129_perakende_katalogu.sql` (yalnız ekleme: yeni tablo, dizinle
 | ambalaj birimi | `ambalaj_birimi` | hayır | KRA alanı; bugün yalnız biçim (1–5 harf ya da rakam), KRA listesi eTIMS dalgasında |
 | miktar birimi | `miktar_birimi` | hayır | KRA alanı; ambalaj birimi gibi |
 | sınıflandırma kodu | `siniflandirma_kodu` | hayır | KRA ürün sınıflandırma kodu; bugün yalnız biçim |
-| satışta | `aktif` | `true` | Satış dışı ürün listede kalır, kasaya gitmez (KP-22) |
+| satışta | `aktif` | `true` | Satış dışı ürün listede kalır; kasaya satış dışı iner (`onMenu: false`, KP-22) |
 | arşiv | `arsivlendi_at` | — | Silme yok, arşiv var (§3) |
 | sürüm | `rev` | 1 | Her yazımda 1 artar; değişiklik yoksa artmaz. KP-22'de kasaya değişikliği bildirir |
 | kim, ne zaman | `olusturan_id`, `guncelleyen_id`, `created_at`, `updated_at` | — | Kullanıcı silinirse boşalır |
@@ -124,7 +124,9 @@ alanların adı), "Perakende ürünü arşivlendi", "Perakende ürünü arşivde
   dosyalar anar (şema, veri katmanı, şube düzenlemesi, şube silme sayacı). İçe aktarmalar çözülerek bakılır: takma adlı
   (`@/server/perakende/…`), göreli (`../perakende/katalog`) ve dinamik içe aktarma aynı yakalanır; saf kurallar
   (`src/lib/perakende/`) her yerden içe aktarılabilir; kafenin okuyucuları (Ürünler, Fiyatlar,
-  Satışlar, menü ucu, bağlantı, ürün maliyetleri ucu, dışa aktarım, muhasebe paketi, asistan, MCP) dokunmaz.
+  Satışlar, menü ucu, bağlantı, ürün maliyetleri ucu, dışa aktarım, muhasebe paketi, asistan, MCP) dokunmaz. Menü ucunun
+  çekirdeği (`src/server/asilpos/menu.ts`) KP-22'den beri izinli listededir: kataloğu yalnız iş türü perakende olan şubede
+  okur; kafe dalında perakende tablolarına sorgu gitmediğini `tests/perakende-kasa-menu-db.test.ts` sorgu günlüğüyle denetler.
 - **Altın test** (`tests/perakende-katalog-sabit-db.test.ts`): Tuzla'nın ve Marina'nın ürün listesi ("Tümü" dahil), kasaya
   giden menü ucu, bağlantı yanıtı ve profil düzenlemesinin kilit metinleri katalog yokken üretilen dosyalarla bayt bayt aynı;
   Nairobi'nin kataloğu doldurulunca da aynı. Siteye bağlı olmayan Türkiye şubesinin (Kapalı Şube) iş türü değişikliği de
@@ -140,33 +142,39 @@ alanların adı), "Perakende ürünü arşivlendi", "Perakende ürünü arşivde
 - **Asistan:** bu not geliştirici belgesidir, panel asistanının bilgi tabanına girmez (kafe sorularının yanıtı değişmesin);
   kullanıcıya dönük kısa paragraf [SUBE.md](SUBE.md)'de.
 
-## 7. Kasaya giden alanlar (KP-22 için)
+## 7. Kasaya giden alanlar (KP-22, 14 Aralık 2026)
 
-KP-22 menü ucunda perakende kalemini bu tablodan kurar; alanlar kasanın mağaza ürün alanlarıyla (AsilPOS deposu
-`shared/urun-alanlari.ts`, KP-13; vergi kodu KP-6) aynı anlamda ve aynı sınırlardadır. Uçtaki adlar KP-22'nin sözleşmesinde
-(`docs/03-ENTEGRASYON.md`) yazılır.
+Menü ucu (`GET /api/panel/pos/menu`) mağaza şubesinde kalemi bu tablodan kurar: uçtaki biçim ve kurallar
+[ASILPOS.md › Mağaza kalemi](ASILPOS.md#mağaza-kalemi-kp-22-14-aralık-2026). Alanlar kasanın mağaza ürün alanlarıyla (AsilPOS
+deposu `shared/urun-alanlari.ts`, KP-13; vergi kodu KP-6) aynı anlamda ve aynı sınırlardadır. Saf eşleme
+`src/lib/perakende/kasa-menu.ts`, okuma `src/server/perakende/kasa-menu.ts`.
 
-| Katalog | Kasadaki ürün alanı |
-| --- | --- |
-| `ad` | ad |
-| `barkod` | barkod |
-| `sku` | stok kodu |
-| `grup_kodu` | grup kodu |
-| `nitelikler` | nitelikler |
-| `satis_birimi` | satış birimi |
-| `fiyat` | fiyat |
-| `liste_fiyati` | liste fiyatı |
-| `vergi_kodu` | vergi kodu (boşsa profilin varsayılanı) |
-| `kategori_yolu` | kategori |
-| `aktif`, `arsivlendi_at` | satışta mı (arşivdeki ve satış dışı kasaya gitmez) |
-| `rev` | değişiklik işareti |
-| `mense_ulke`, `ambalaj_birimi`, `miktar_birimi`, `siniflandirma_kodu` | KRA alanları (eTIMS dalgası) |
-| `alis_maliyeti` | gitmez |
+| Katalog | Uçtaki alan | Kasadaki ürün alanı |
+| --- | --- | --- |
+| `id` | `id` = `r<id>` | panel kimliği (kafenin rakamlı kimliklerinden ayrı) |
+| `ad` | `name` | ad |
+| `barkod` | `barcode` (boşsa yok) | barkod |
+| `sku` | `sku` (boşsa yok) | stok kodu |
+| `grup_kodu` | `grup` (boşsa yok) | grup kodu |
+| `nitelikler` | `nitelikler` (boşsa yok) | nitelikler |
+| `satis_birimi` | `birim` | satış birimi |
+| `fiyat` | `priceMinor` (0 ise ürün gitmez) | fiyat |
+| `liste_fiyati` | `listPriceMinor` (boşsa yok) | liste fiyatı |
+| `vergi_kodu` | `taxCode` ve `kdv` (boşsa şubenin varsayılanı; Türkiye'de kod yok, KDV %20) | vergi kodu ve KDV |
+| `kategori_yolu` | `category` (`rk-<yolun özeti>`; adı yolun kendisi, kategorisiz "Diğer" / "Other") | kategori |
+| `aktif`, `arsivlendi_at` | `onMenu` (satışta ve arşivde değil) | satışta mı (arşivdeki ve satış dışı `false` ile iner) |
+| `rev`, `updated_at` | `rev`, `updatedAt` | değişiklik işareti |
+| `mense_ulke`, `ambalaj_birimi`, `miktar_birimi`, `siniflandirma_kodu` | gitmez | KRA alanları (eTIMS dalgası) |
+| `alis_maliyeti` | gitmez (okunmaz bile) | — |
+
+Kataloğa yazan her yol (ekle, düzenle, arşivle, arşivden al, toplu işlem, içe aktarmanın uygulanması ve geri alınması) aynı
+işlemde şubenin menü işaretini oynatır; yazım yoksa oynatmaz. Kasa değişikliği bağlantı sorusundan ve işaretin
+taşıyıcılarından öğrenir.
 
 ## 8. Sıradakiler
 
 KP-20b (gün alımında perakende satırını bu kataloğa bağlamak), KP-21 (toplu içe aktarma; geldi, §10), KP-22 (menü ucunda perakende
-kalemi), KP-23 (ürün ekranı ve sunucu eylemleri; geldi, §9), KP-46a (stok belgesi ürüne bağlanır; [MAGAZA-STOK.md](MAGAZA-STOK.md)), KP-56 (rol tablosu; alış maliyetini
+kalemi; panel payı geldi, §7; alanların kasada ürüne yazılması kasa deposunda), KP-23 (ürün ekranı ve sunucu eylemleri; geldi, §9), KP-46a (stok belgesi ürüne bağlanır; [MAGAZA-STOK.md](MAGAZA-STOK.md)), KP-56 (rol tablosu; alış maliyetini
 kimin gördüğü orada kesinleşti: yalnız yönetici; geldi, [MAGAZA-STOK.md](MAGAZA-STOK.md) §14).
 
 ## 9. Ürün ekranı (KP-23)
