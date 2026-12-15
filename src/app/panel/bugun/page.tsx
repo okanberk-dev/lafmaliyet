@@ -118,7 +118,7 @@ async function TodayContent() {
       {/* Geniş ekranda solda Yapılacaklar, sağda kartlar (Kasa sayfasının düzeni); telefonda tek sütun, bu sırayla.
           Yöneticide sağ sütunun başında şubelerin günü (Design Lab: şube günlük ciro özeti) */}
       <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
-        {/* "Ayın işleri Genel bakış'ta" bağlantısı yalnız Genel bakış açıkken (yabancı para birimli şubede kapalı) */}
+        {/* "Ayın işleri Genel bakış'ta" bağlantısı yalnız Genel bakış ayın işlerini gösterirken (yabancı para birimli şubede yok) */}
         <TodayTasks tasks={tasks} admin={user.role === "admin" && kart.genelBakis} />
         <div className="min-w-0 space-y-4 lg:space-y-6">
           {/* Mağazada (KP-56) günün işi mağaza kartında: sağ sütunun başında */}

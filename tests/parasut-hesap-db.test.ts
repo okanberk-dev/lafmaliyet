@@ -378,7 +378,16 @@ describe("Şube başına Paraşüt hesabı: veritabanında (iki firmalı sahte P
 
     // Süre ikinci hesaba yetmezse hata değil "kısmen": hesap sonraki eşitlemeye kalır (tek hesapta süre dolması gibi)
     const list = await accounts.configuredParasutAccounts();
-    const short = await sync.syncParasutAccounts("cron", { accounts: list, deadlineMs: 15_000 });
+    // Süre tam sınırda (15 sn): saatin her okumada bir tık (1 ms) ilerlemesi ilk hesabı ertelememeli (CI'da düşüyordu)
+    const gercekNow = Date.now;
+    let tik = 0;
+    Date.now = () => gercekNow() + ++tik;
+    let short: Awaited<ReturnType<typeof sync.syncParasutAccounts>>;
+    try {
+      short = await sync.syncParasutAccounts("cron", { accounts: list, deadlineMs: 15_000 });
+    } finally {
+      Date.now = gercekNow;
+    }
     assert.ok(short.ok, JSON.stringify(short));
     assert.ok(short.ok && short.partial, "kısmen");
     assert.deepEqual(

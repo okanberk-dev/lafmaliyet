@@ -183,9 +183,9 @@ test("Kasa'nın ay satırı düşülen ödenmezi söyler", () => {
 test("Satışlar'da cironun açıklaması düşülen ödenmezi söyler, öteki alanlar değişmez", () => {
   const [t] = tillMonths([row("2026-10-01"), row("2026-10-02")], "2026-10-02", "2026-10-01");
   const kasa = { values: kasaValues(t), till: t };
-  assert.equal(plain(kasaHint("posRevenue", kasa, "kasa", "")!), "Kasa raporlarından (2 gün). Ödenmez / ikram 1.000 ₺ Z toplamından düşüldü. Değiştirmek için dokunun.");
-  assert.equal(kasaHint("openDays", kasa, "kasa", "")!, "Kasa raporlarından (2 gün). Değiştirmek için dokunun.");
-  assert.equal(kasaHint("offRevenue", kasa, "kasa", "")!, "Kasa raporlarından (2 / 2 günde girildi). Değiştirmek için dokunun.");
+  assert.equal(plain(kasaHint("posRevenue", kasa, "kasa", "", ANA_PARA_BICIMI)!), "Kasa raporlarından (2 gün). Ödenmez / ikram 1.000 ₺ Z toplamından düşüldü. Değiştirmek için dokunun.");
+  assert.equal(kasaHint("openDays", kasa, "kasa", "", ANA_PARA_BICIMI)!, "Kasa raporlarından (2 gün). Değiştirmek için dokunun.");
+  assert.equal(kasaHint("offRevenue", kasa, "kasa", "", ANA_PARA_BICIMI)!, "Kasa raporlarından (2 / 2 günde girildi). Değiştirmek için dokunun.");
 });
 
 // ---------------------------------------------------------------- Kaynak bekçileri

@@ -192,8 +192,9 @@ test("kayıt: sınıflar; hazır listesi Bugün ve mağazanın ürün ekranları
   // Kafenin ekranlarından Bugün biçimleyiciye geçti (P8; Kasa raporu P8, ötekiler P10 ile gelir). Mağazanın Ürünler ve Ürün bul
   // ekranları (KP-23) fiyatı baştan şubenin para biriminde yazar (paraBicimi; KES tam şilin)
   // Stok özeti (KP-24a): miktar ve yöneticinin stok değeri şubenin para biriminde. Sayım ekranı (KP-24b): yöneticinin farkın
-  // değeri şubenin para biriminde (sayan ve müdür tutar görmez)
-  assert.deepEqual(PARA_HAZIR, ["/panel/bugun", "/panel/kasa", "/panel/magaza/sayim/[id]", "/panel/magaza/urunler", "/panel/magaza/urunler/yeni", "/panel/magaza/urunler/[id]", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/urun-bul", "/panel/magaza/stok"]);
+  // değeri şubenin para biriminde (sayan ve müdür tutar görmez). Genel bakış, Satışlar ve Gelir-gider (P10a): kasa cirosu ve
+  // şubenin kendi kayıtları şubenin para biriminde; Türkiye'nin KDV'si, bordrosu ve işletme geneli kartlar yabancı şubede düşer
+  assert.deepEqual(PARA_HAZIR, ["/panel", "/panel/bugun", "/panel/kasa", "/panel/magaza/sayim/[id]", "/panel/magaza/urunler", "/panel/magaza/urunler/yeni", "/panel/magaza/urunler/[id]", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/urun-bul", "/panel/magaza/stok", "/panel/satislar", "/panel/gelir-gider"]);
   const sinif = (s: string) => Object.entries(EKRAN_PARA_SINIFI).filter(([, k]) => k.sinif === s).map(([k]) => k).sort();
   assert.deepEqual(sinif("parasiz"), [
     "/panel/hatirlaticilarim",
@@ -332,11 +333,54 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
     // Kasa raporu (P8a): ModPOS (bölümler ve günden güne satırı), AsilPOS fotoğraf istemi ve e-postası (P12), site satırı
     // (iki işlev; Tuzla ve Marina) ve carinin kasadan çıkan eşlemesi (işletme geneli) Türkiye'nin.
     // Zil ve asistan (P8b-3): komisyon satırları Türkiye'nin (yabancı şubede süzgeçle düşer), maliyet modelinin satırları
-    // yalnız ana para biriminde kurulur; gun_sonu'nun kaynak metni Türk lirasında bugünkü gibi "TL" yazar
+    // yalnız ana para biriminde kurulur; gun_sonu'nun kaynak metni Türk lirasında bugünkü gibi "TL" yazar.
+    // Genel bakış, Satışlar ve Gelir-gider (P10a): yabancı şube sayfanın başında kendi görünümüne gider (YabanciGenelBakis,
+    // YabanciSatislar, YabanciGelirGider; maliyet modelinden yalnız kasa cirosu, açık gün ve şubenin kendi satırları
+    // okunur). Türkiye görünümünün kartları (KDV hariç ciro ve kâr P11, bordro, işletme geneli ödemeler, nakit planı ve
+    // cari, Türk lirası reçeteli maliyet, eşleştirme tablosu, AsilPOS denetimi P12, site satışı) yabancı şubede çizilmez
     [
       "src/app/panel/bugun/page.tsx",
+      "src/app/panel/gelir-gider/page.tsx",
+      "src/app/panel/gelir-gider/page.tsx",
+      "src/app/panel/gelir-gider/page.tsx",
+      "src/app/panel/gelir-gider/page.tsx",
+      "src/app/panel/gelir-gider/page.tsx",
+      "src/app/panel/gelir-gider/page.tsx",
+      "src/app/panel/gelir-gider/page.tsx",
+      "src/app/panel/gelir-gider/page.tsx",
+      "src/app/panel/gelir-gider/page.tsx",
       "src/app/panel/kasa/modpos-sheet.tsx",
       "src/app/panel/kasa/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/page.tsx",
+      "src/app/panel/satislar/page.tsx",
+      "src/app/panel/satislar/page.tsx",
+      "src/app/panel/satislar/page.tsx",
+      "src/app/panel/satislar/page.tsx",
+      "src/app/panel/satislar/page.tsx",
       "src/app/panel/yardim/page.tsx",
       "src/lib/perakende/ice-aktarma.ts",
       "src/lib/photo-read/prompts.ts",
@@ -387,9 +431,6 @@ test("kapı: her para ekranının sayfası sunucuda kapılı; tutar yazan eyleml
     ["src/server/actions/stok-defteri.ts", "/panel/sayim/eldeki", 8],
     ["src/server/actions/stock.ts", "/panel/sayim", 1],
     ["src/server/actions/staff-docs.ts", "/panel/personel/avans", 1],
-    ["src/server/actions/pnl.ts", "/panel/gelir-gider", 2],
-    ["src/server/actions/ay-sonu.ts", "/panel", 1],
-    ["src/server/actions/sales.ts", "/panel/satislar", 2],
     ["src/server/actions/sale-item-branches.ts", "/panel/urunler", 1],
     ["src/server/actions/prices.ts", "/panel/urunler/fiyatlar", 3],
     ["src/server/actions/pos-marks.ts", "/panel/kasa/fiyatlar", 1],
@@ -410,6 +451,20 @@ test("kapı: her para ekranının sayfası sunucuda kapılı; tutar yazan eyleml
       if (at >= 0) assert.ok(m[0].indexOf("return attempt(") >= 0 && m[0].indexOf("return attempt(") < at, `${file} › ${m[1]}: ret attempt içinde`);
     }
   }
+  // Genel bakış, Satışlar ve Gelir-gider hazır (P10a): sınıf "hazir" olunca P3'ün para kapısı bu eylemleri reddetmez (kapı
+  // kaldırıldı); Türk lirası değeri yazan eylem kendi denetimiyle reddedilir: işletme geneli Gelir-gider hücresi ve kâr
+  // hedefi yabancı şubede yazılmaz, satırdan ürün açma P7'nin kuralıyla reddedilir (DB testi: tests/p10a-raporlar-db.test.ts)
+  for (const [file, href] of [
+    ["src/server/actions/pnl.ts", "/panel/gelir-gider"],
+    ["src/server/actions/ay-sonu.ts", "/panel"],
+    ["src/server/actions/sales.ts", "/panel/satislar"],
+  ]) {
+    assert.equal(EKRAN_PARA_SINIFI[href].sinif, "hazir", href);
+    assert.equal(read(file).includes(`paraAcikOlmali("${href}"`), false, `${file}: hazır ekranın para kapısı işlevsiz`);
+  }
+  assert.match(read("src/server/actions/pnl.ts"), /if \(yabanciParaKapsami\(await currentBranchScope\(\), await listBranches\(\)\)\) throw new UserError\(YABANCI_PNL_HUCRESI\);/);
+  assert.match(read("src/server/actions/ay-sonu.ts"), /if \(yabanciParaKapsami\(scope, branches\)\) throw new UserError\(YABANCI_KAR_HEDEFI\);/);
+  assert.match(read("src/server/actions/sales.ts"), /export async function createProductForSalesLine[\s\S]*?return attempt\([\s\S]*?yabanciSatirReddi\(await yabanciSubeler\(tx\), \[scope\]\);/);
   // Tipe bağlı ekranın eylemi (ekranAcikOlmali) iki boyuta birden bakar
   const ekran = read("src/server/ekran-tipi.ts");
   assert.match(ekran, /if \(!ekranTipteAcik\(href, tip\)\) return `\$\{e\.ad\} bu şubede kullanılmıyor`;\n {2}\}\n {2}return paraKapaliHatasi\(href, branchId\);/);
@@ -447,8 +502,9 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
   const stok = "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi]";
   const stokYetkili = "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-stok]";
   const katalog = "menu:Katalog[magaza-urunler,magaza-urun-bul]";
-  // Kasa raporu (P8a) hazır: şubenin para biriminde, Bugün'ün ardında
-  assert.deepEqual(short(admin.tree), ["bugun:Bugün", "kasa:Kasa raporu", "vardiya:Vardiya ayarlama", "kafe:Mağaza[kontrol-listeleri,hatirlaticilarim-yonetici]", katalog, stokYetkili, "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
+  // Kasa raporu (P8a) hazır: şubenin para biriminde, Bugün'ün ardında. Genel bakış, Satışlar ve Gelir-gider (P10a) hazır ve
+  // tipe bağlı değil: yöneticinin ağacında yerlerinde; Satış ve Kâr & ödemeler grupları tek öğeyle doğrudan bağlantı
+  assert.deepEqual(short(admin.tree), ["genel:Genel bakış", "bugun:Bugün", "kasa:Kasa raporu", "vardiya:Vardiya ayarlama", "kafe:Mağaza[kontrol-listeleri,hatirlaticilarim-yonetici]", katalog, stokYetkili, "satis:Satışlar", "finans:Gelir-gider", "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
   assert.deepEqual(short(menuOf("nairobi", BRANCHES, "manager").tree), ["bugun:Bugün", "kasa:Kasa raporu", "vardiya:Vardiya ayarlama", "kontrol:Kontrol listeleri", katalog, stokYetkili, "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
   assert.deepEqual(short(menuOf("nairobi", BRANCHES, "staff").tree), ["bugun:Bugün", "kasa:Kasa raporu", "vardiya:Vardiya", "kontrol:Kontrol listeleri", "menu:Ürün bul", stok, "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
   // Hiçbir grupta boş alt liste yok; her bağlantı mağazanın tipinde ve para biriminde açık
@@ -458,14 +514,19 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
       for (const h of [n.href, ...(n.children ?? []).map((c) => c.href)]) if (h) assert.equal(ekranParadaAcik(h, "KES", nairobi), true, `${role} ${h}`);
     }
   }
-  // Palet: parasız ve hazır ekranlar (Kasa raporu P8a); mağaza ekranları (KP-49; Ürünler ve Ürün bul KP-23) sonda
+  // Palet: parasız ve hazır ekranlar (Kasa raporu P8a; Genel bakış, Satışlar ve Gelir-gider P10a: "Kâr / zarar" çapası bu
+  // şubede Gelir-gider'in notuna iner); mağaza ekranları (KP-49; Ürünler ve Ürün bul KP-23) sonda
   assert.deepEqual(admin.palette, [
+    "/panel",
     "/panel/bugun",
     "/panel/kasa",
     "/panel/kontrol",
     "/panel/vardiya",
     "/panel/hatirlaticilarim",
+    "/panel/satislar",
     "/panel/personel/belgeler",
+    "/panel/gelir-gider",
+    "/panel/gelir-gider#kar-zarar",
     "/panel/kullanicilar",
     "/panel/subeler",
     "/panel/yardim",
@@ -477,10 +538,10 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
     "/panel/magaza/urunler",
     "/panel/magaza/urun-bul",
   ]);
-  // Alt menü: kapalı öğelerin yerine Vardiya; mağazada Sayım ilk hücrede (KP-48a), Bugün yerinde (KP-56), Kasa raporu (P8a)
-  // yerinde. Asistanla altıncı hücre olmaz: Genel bakış zaten yok, yedekten gelen öğe (Vardiya) çıkar
-  assert.deepEqual(admin.bottom[0], ["magaza-sayim|/panel/magaza/sayim", "vardiya|/panel/vardiya", "bugun|/panel/bugun", "kasa|/panel/kasa", "menu|"]);
-  assert.deepEqual(admin.bottom[1], ["magaza-sayim|/panel/magaza/sayim", "asistan|", "bugun|/panel/bugun", "kasa|/panel/kasa", "menu|"]);
+  // Alt menü: mağazada Sayım ilk hücrede (KP-48a), Bugün yerinde (KP-56), Kasa raporu (P8a) yerinde, Genel bakış (P10a)
+  // yerinde (yedekten Vardiya gerekmez). Asistanla Genel bakış çıkar, Türkiye'deki gibi (beş hücre)
+  assert.deepEqual(admin.bottom[0], ["magaza-sayim|/panel/magaza/sayim", "genel|/panel", "bugun|/panel/bugun", "kasa|/panel/kasa", "menu|"]);
+  assert.deepEqual(admin.bottom[1], ["magaza-sayim|/panel/magaza/sayim", "bugun|/panel/bugun", "asistan|", "kasa|/panel/kasa", "menu|"]);
   // Personelde ve müdürde Ürün bul (KP-23) ikinci, Mal kabul (KP-49) üçüncü hücrede, Bugün (KP-56) dördüncüde, Kasa raporu
   // (P8a) beşincide; beş hücre dolu (boş hücre yok; Vardiya ve Kontrol çekmecede)
   const magazaAlt = ["magaza-sayim|/panel/magaza/sayim", "magaza-urun-bul|/panel/magaza/urun-bul", "magaza-mal-kabul|/panel/magaza/mal-kabul", "bugun|/panel/bugun", "kasa|/panel/kasa"];
@@ -494,8 +555,9 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
 
 test("menü: Kenya kafe (KES) seçiliyken tipte açık ama para biriminde kapalı kafe ekranları da yok", () => {
   const admin = menuOf("mombasa", BRANCHES, "admin");
-  // Bugün kafede hazır (P8), Kasa raporu hazır (P8a): şubenin para biriminde açık
-  assert.deepEqual(short(admin.tree), ["bugun:Bugün", "kasa:Kasa raporu", "vardiya:Vardiya ayarlama", "kafe:Kafe[kontrol-listeleri,hatirlaticilarim-yonetici]", "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
+  // Bugün kafede hazır (P8), Kasa raporu hazır (P8a), Genel bakış, Satışlar ve Gelir-gider hazır (P10a): şubenin para
+  // biriminde açık
+  assert.deepEqual(short(admin.tree), ["genel:Genel bakış", "bugun:Bugün", "kasa:Kasa raporu", "vardiya:Vardiya ayarlama", "kafe:Kafe[kontrol-listeleri,hatirlaticilarim-yonetici]", "satis:Satışlar", "finans:Gelir-gider", "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
   for (const href of ["/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/karaoke", "/panel/siparisler"]) assert.equal(admin.palette.includes(href), false, href);
   // Tipe bağlı süzgeç (KP-10) kendi başına değişmedi: tip kafe ekranlarını açık bırakır
   assert.equal(screenFeatureOn("/panel/hammaddeler", undefined, kapsamSubeTipi("mombasa", BRANCHES)), true);

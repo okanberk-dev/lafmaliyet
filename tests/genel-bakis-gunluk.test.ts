@@ -37,7 +37,8 @@ test("sayfa: kasa satırları okunamazsa ya da ay kasadan gelmiyorsa kart çizil
   const page = readFileSync(join(process.cwd(), "src/app/panel/page.tsx"), "utf8");
   assert.match(page, /tillRows\(\)\.catch\(\(\) => null\)/);
   assert.match(page, /till && d\.info\?\.sources\?\.posRevenue === "kasa" \? monthDays\(till, month\) : \[\]/);
-  assert.match(page, /\{days\.length > 1 \? <DailyRevenueCard month=\{month\} days=\{days\} \/> : null\}/);
+  // Grafik seçili şubenin para biriminde (P10a: Kenya şubesinde KES; Türk lirasında bugünkü yazı)
+  assert.match(page, /\{days\.length > 1 \? <DailyRevenueCard month=\{month\} days=\{days\} birim=\{para\.birim\} \/> : null\}/);
 });
 
 test("Tümü: iki şubenin aynı günü tek çubuk (ciro toplamı), açık gün tekil; tillMonths aynı sayıyı verir", () => {

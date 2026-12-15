@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
 import { prepareBreakdown, shareLabel, type BreakdownGroup, type PreparedGroup, type PreparedRow } from "@/lib/breakdown";
-import { money, num, pct, tl } from "@/lib/format";
+import { num, paraBicimi, pct } from "@/lib/format";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { cn } from "@/lib/utils";
 
 import { Button } from "./button";
@@ -25,22 +26,7 @@ const FOLD_SHOW = 8;
  * değişiklikte yeniden kurulan döküm (Stok sayımı: formdaki miktarlarla) işlev olarak verilir; yalnız pencere açıkken
  * çağrılır.
  */
-export function StatBreakdown({
-  children,
-  title,
-  description,
-  groups,
-  total,
-  totalLabel = "Toplam",
-  order,
-  shares = true,
-  exact = false,
-  unit = "money",
-  totalDisplay,
-  hideTotal = false,
-  empty = "Bu dönemde kalem yok.",
-  className,
-}: {
+type StatBreakdownProps = {
   /** Kart: `<Stat … />` */
   children: ReactNode;
   /** Pencerenin başlığı; düğmenin erişilebilir adı da buradan ("… dökümünü aç") */
@@ -63,11 +49,44 @@ export function StatBreakdown({
   hideTotal?: boolean;
   empty?: string;
   className?: string;
-}) {
+};
+
+/**
+ * Para birimine hazır ekranların dökümü (P10a; docs/PARA-BICIMI.md): `StatBreakdown` ile aynı, tutarlar `birim`in biçimiyle
+ * (`paraBicimi(birim)`; TRY'de bugünkü yazı, KES'te tam şilin). Genel bakış, Satışlar ve Gelir-gider seçili şubenin para
+ * birimini verir; para birimine geçmemiş ekranlar `StatBreakdown`ı (Türk lirası) kullanır
+ */
+export function ParaStatBreakdown({ birim, ...props }: StatBreakdownProps & { birim: string }) {
+  return <StatBreakdownView {...props} birim={birim} />;
+}
+
+/** Özet kartının dökümü, Türk lirasıyla (para birimine henüz geçmemiş ekranlar; hazır ekran `ParaStatBreakdown`) */
+export function StatBreakdown(props: StatBreakdownProps) {
+  return <StatBreakdownView {...props} birim={ANA_PARA_BICIMI.birim} />;
+}
+
+function StatBreakdownView({
+  birim,
+  children,
+  title,
+  description,
+  groups,
+  total,
+  totalLabel = "Toplam",
+  order,
+  shares = true,
+  exact = false,
+  unit = "money",
+  totalDisplay,
+  hideTotal = false,
+  empty = "Bu dönemde kalem yok.",
+  className,
+}: StatBreakdownProps & { birim: string }) {
   const [open, setOpen] = useState(false);
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(() => new Set());
   const close = () => setOpen(false);
-  const amount = (v: number) => (unit === "count" ? num(v) : unit === "pct" ? pct(v, 1) : exact ? money(v) : tl(v));
+  const para = paraBicimi(birim);
+  const amount = (v: number) => (unit === "count" ? num(v) : unit === "pct" ? pct(v, 1) : exact ? para.money(v) : para.tl(v));
   const toneClass = (tone: PreparedRow["tone"], v: number) =>
     tone === "bad" ? "text-bad" : tone === "warn" ? "text-warn" : tone === "good" ? "text-good" : v < 0 && unit !== "pct" ? "text-bad" : undefined;
   const prepared = open ? prepareBreakdown(typeof groups === "function" ? groups() : groups, { total, order }) : null;

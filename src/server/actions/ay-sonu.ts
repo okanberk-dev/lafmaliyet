@@ -5,12 +5,12 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { PROFIT_TARGET_ERROR, PROFIT_TARGET_KEY, PROFIT_TARGET_MAX, profitTargetLog, profitTargetOf, profitTargetScopeName, withProfitTarget } from "@/lib/ay-sonu-hedef";
-import { ALL_BRANCHES } from "@/lib/branches";
+import { ALL_BRANCHES, yabanciParaKapsami } from "@/lib/branches";
+import { YABANCI_KAR_HEDEFI } from "@/lib/yabanci-rapor";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 import { readProfitTargets } from "@/server/data/ay-sonu";
 import { getDb, schema as s } from "@/server/db";
-import { paraAcikOlmali } from "@/server/ekran-tipi";
 
 import { logActivity } from "./log";
 import { attempt, UserError, type ActionResult } from "./util";
@@ -29,8 +29,10 @@ export async function saveProfitTarget(input: z.input<typeof targetSchema>): Pro
     const { scope, amount } = targetSchema.parse(input);
     const branches = await listBranches();
     if (scope !== ALL_BRANCHES && !branches.some((b) => b.id === scope && b.kind === "fiziksel")) throw new UserError("Şube bulunamadı");
-    // Kâr hedefi şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
-    if (scope !== ALL_BRANCHES) await paraAcikOlmali("/panel", scope);
+    // Hedef ay sonu tahminiyle karşılaştırılır; tahmin Türkiye'nin KDV'si ve bordrosuyla kurulur (P11): yabancı para birimli
+    // şubeye hedef yazılmaz. Genel bakış P10a'dan beri o şubede açık ("hazir"; src/lib/ekran-para.ts): P3'ün para kapısı
+    // (paraAcikOlmali) reddetmeyeceği için kapı burada
+    if (yabanciParaKapsami(scope, branches)) throw new UserError(YABANCI_KAR_HEDEFI);
     const db = getDb();
     const before = await db.transaction(async (tx) => {
       // İki yönetici aynı anda farklı kapsama yazarsa biri kaybolmasın: anahtar başına işlem kilidi

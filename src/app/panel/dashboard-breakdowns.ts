@@ -2,7 +2,7 @@ import { withRemainder, type BreakdownGroup, type BreakdownRow } from "@/lib/bre
 import { BREAK_EVEN_STANDARD_LABEL, BREAK_EVEN_STANDARD_MONTHLY_LABEL, BREAK_EVEN_STANDARD_NOTE } from "@/lib/calc/break-even-label";
 import type { Model, SalesPosCommission } from "@/lib/calc/engine";
 import { expensePlanSub, listDaysText, listShareFactor, type DashboardData, type FixedLine, type FixedMonthBreakdown } from "@/lib/calc/insights";
-import { money, monthLabel, num, numPossessive, pct, tl } from "@/lib/format";
+import { money, monthLabel, num, numPossessive, pct, tl, type ParaBicimi } from "@/lib/format";
 import { monthKasa, salesMonthKasa, type MonthKasa } from "@/lib/asilpos/kasa";
 import { dayRangeTR } from "@/lib/asilpos/sales";
 import { siteGross } from "@/lib/site-sales/calc";
@@ -678,9 +678,10 @@ export function breakEvenBreakdown(model: Model, d: DashboardData): CardBreakdow
 
 /**
  * Karttaki büyüme rozetinin karşılığı (rozetin üzerine gelince görünen önceki ay tutarı kartın düğmesinin altında
- * kalır): önceki ayın aynı rakamı ve değişim, toplamın altında ayrı bölüm. Karşılaştırma yoksa döküm aynen döner.
+ * kalır): önceki ayın aynı rakamı ve değişim, toplamın altında ayrı bölüm. Karşılaştırma yoksa döküm aynen döner. Tutar
+ * seçili kapsamın para biçimiyle (`para`; P10a: yabancı şubenin kartlarında da kullanılır)
  */
-export function withComparison(b: CardBreakdown, c: { month: string; value: number | null | undefined; growth: number | null; basis?: string }): CardBreakdown {
+export function withComparison(b: CardBreakdown, c: { month: string; value: number | null | undefined; growth: number | null; basis?: string }, para: ParaBicimi): CardBreakdown {
   if (c.growth === null || c.value === null || c.value === undefined || !b.groups.length) return b;
   const g = c.growth;
   return {
@@ -693,7 +694,7 @@ export function withComparison(b: CardBreakdown, c: { month: string; value: numb
         apart: true,
         noSubtotal: true,
         rows: [
-          { key: "onceki", label: monthLabel(c.month), sub: c.basis, amount: c.value, display: tl(c.value) },
+          { key: "onceki", label: monthLabel(c.month), sub: c.basis, amount: c.value, display: para.tl(c.value) },
           {
             key: "degisim",
             label: "Değişim",

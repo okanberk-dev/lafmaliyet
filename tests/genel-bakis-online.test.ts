@@ -204,9 +204,10 @@ test("ekranlar: Genel bakış, döküm, dışa aktarım ve Claude aracı online 
   const page = read("src/app/panel/page.tsx");
   // Ayın kasası (ModPOS; geçiş gününden itibaren AsilPOS, geçiş ayında modelin saydığı bölünmeyle:
   // src/lib/asilpos/kasa.ts salesMonthKasa, denetim E-39 ve B11 incelemesi D3)
-  assert.match(page, /\$\{mk\.short\} \$\{tl\(t\.posNetSales\)\} \+ laffogato\.net \$\{tl\(t\.online\.revenue\)\}/);
+  // Tutarlar seçili kapsamın biçimiyle (P10a; Türk lirasında bugünkü tl'nin kendisi)
+  assert.match(page, /\$\{mk\.short\} \$\{para\.tl\(t\.posNetSales\)\} \+ laffogato\.net \$\{para\.tl\(t\.online\.revenue\)\}/);
   assert.match(page, /const mk = salesMonthKasa\(month, st\.asilposGecisGunu, model\.ds\.asilposSales\);/);
-  assert.match(page, /<span className="whitespace-nowrap">laffogato\.net \{tl\(t\.online\.revenue\)\}<\/span>/);
+  assert.match(page, /<span className="whitespace-nowrap">laffogato\.net \{para\.tl\(t\.online\.revenue\)\}<\/span>/);
   // R18: Z raporunun "Online"ı platform satışıdır (ModPOS'un içinde); laffogato.net satışı hiçbir yerde yalın "online" yazmaz
   assert.doesNotMatch(page, /[+·] online \$\{|"Online satışın|\(online dahil\)/);
   const breakdowns = read("src/app/panel/dashboard-breakdowns.ts");

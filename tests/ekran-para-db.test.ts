@@ -26,7 +26,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { BRANCH_FEATURE_IDS, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
 import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { EKRAN_PARA_SINIFI, ekranParadaAcik, ekranParaSinifi, PARA_KAPALI_BASLIK, paraKapaliHatasiMetni } from "../src/lib/ekran-para";
+import { KESIRSIZ_TUTAR } from "../src/lib/para";
 import { ekranTipteAcik, tipliEkran } from "../src/lib/sube-tipi";
+import { YABANCI_KAR_HEDEFI, YABANCI_PNL_HUCRESI } from "../src/lib/yabanci-rapor";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.EKRAN_PARA_TEST_DATABASE_URL;
@@ -233,15 +235,19 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
 
   test("eylemler: tutar yazan eylem KES şubesinde reddedilir; Tuzla'da bu kapıya takılmaz", async () => {
     const PARA = /para biriminde henüz kullanılamıyor$/;
-    // Formun şubesi KES: Tuzla seçiliyken de reddedilir (Kasa raporu P8a'da hazır: örnek Gelir-gider)
+    // Formun şubesi KES: Tuzla seçiliyken de reddedilir (para ekranlarının örnekleri aşağıdaki testlerde: fatura, harcama,
+    // stok, maaş). Kasa raporu P8a'da, Genel bakış ve Gelir-gider P10a'da hazır: Gelir-gider'in ay cirosu KES şubesinin
+    // kendi satırına şilinle yazılır (küsurat reddedilir); kâr hedefi o şubeye yazılmaz (ay sonu tahmini P11)
     await oturum("tuzla");
-    assert.equal(hata(await pnl.setMonthField("2026-11", "posRevenue", 1000, "nairobi")), paraKapaliHatasiMetni("/panel/gelir-gider"));
-    assert.equal(hata(await aySonu.saveProfitTarget({ scope: "mombasa", amount: 1000 })), paraKapaliHatasiMetni("/panel"));
-    // Seçili şube KES: işletme geneli ekranın eylemi de (Ödemeler)
+    assert.equal(hata(await pnl.setMonthField("2026-11", "posRevenue", 1000, "nairobi")), null);
+    assert.equal(hata(await pnl.setMonthField("2026-11", "posRevenue", 1000.5, "nairobi")), KESIRSIZ_TUTAR);
+    assert.equal(hata(await aySonu.saveProfitTarget({ scope: "mombasa", amount: 1000 })), YABANCI_KAR_HEDEFI);
+    // Seçili şube KES: işletme geneli ekranın eylemi de (Ödemeler); Gelir-gider'in elle hücresi (işletme geneli Türk lirası)
     await oturum("nairobi");
     const hatirlatici = { id: null, title: "Kira", kind: "kira", amount: 1000, dueDate: "2026-12-20", repeat: "none", remindDaysBefore: 3, note: null, active: true } as never;
     assert.equal(hata(await reminders.saveReminder(hatirlatici)), paraKapaliHatasiMetni("/panel/hatirlaticilar"));
-    assert.equal(hata(await pnl.setMonthField("2026-11", "posRevenue", 1000)), paraKapaliHatasiMetni("/panel/gelir-gider"));
+    assert.equal(hata(await pnl.setPnlCell("2026-11", "manual:Kanıt", 1000)), YABANCI_PNL_HUCRESI);
+    assert.equal(hata(await pnl.setMonthField("2026-11", "posRevenue", 1000)), null);
     // Açık gün sayısı tutar değil: kapı yok
     assert.doesNotMatch(hata(await pnl.setMonthField("2026-11", "openDays", 26)) ?? "", PARA);
     // Tuzla: aynı eylemler bu kapıya takılmaz (kendi doğrulamaları sürer)

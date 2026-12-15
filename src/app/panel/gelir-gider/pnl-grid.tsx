@@ -26,7 +26,7 @@ import type { PnlCell, PnlRowDef } from "@/lib/calc/engine";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { MONTH_NAMES, type Role } from "@/lib/constants";
 import { FIXED_LOCKED_CELL_TEXT } from "@/lib/fixed-expense-rules";
-import { monthLabel, num, pct, tl } from "@/lib/format";
+import { monthLabel, num, paraBicimi, pct, tl } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { setMonthField, setMonthNote, setPnlCell } from "@/server/actions/pnl";
 
@@ -62,11 +62,13 @@ export interface StripMonth {
 
 /**
  * Sunucu sayfasının özet rakamları için AkmanOS sayacı (charts/animated-number).
- * Biçim işlevi sunucudan istemciye geçemediği için adıyla verilir.
+ * Biçim işlevi sunucudan istemciye geçemediği için adıyla verilir; tutar sayfanın para birimiyle (`birim`, sunucudaki
+ * `seciliPara()`'dan; P10a)
  */
-export function CountUp({ value, format = "tl" }: { value: number | null; format?: "tl" | "pct" }) {
-  if (value === null) return <>{format === "pct" ? pct(null) : tl(null)}</>;
-  return <AnimatedNumber value={value} format={format === "pct" ? (v) => pct(v) : (v) => tl(v)} className="tabular" />;
+export function CountUp({ value, birim, format = "tl" }: { value: number | null; birim: string; format?: "tl" | "pct" }) {
+  const para = paraBicimi(birim);
+  if (value === null) return <>{format === "pct" ? pct(null) : para.tl(null)}</>;
+  return <AnimatedNumber value={value} format={format === "pct" ? (v) => pct(v) : (v) => para.tl(v)} className="tabular" />;
 }
 
 /** Çok yıl olduğunda sekmeler yerine açılır liste */

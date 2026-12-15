@@ -166,7 +166,8 @@ test("Bugün'ün kartları: mağazada kafe kartı yok; yabancı para birimli ma�
   assert.deepEqual(bugunKartlari(tuzla, "TRY"), hepsi, "kafe");
   assert.deepEqual(bugunKartlari(izmir, "TRY"), { ...hepsi, kafe: false }, "Türk lirası mağaza");
   assert.deepEqual(bugunKartlari(nairobi, "KES"), { kafe: false, para: false, odemeler: false, genelBakis: false }, "KES mağaza");
-  // P8: Bugün kafede hazır; ödemeler işletme geneli Türk lirası, Genel bakış P10a'ya dek kapalı
+  // P8: Bugün kafede hazır; ödemeler işletme geneli Türk lirası. Genel bakış P10a'dan beri açık ama ayın işleri (Türkiye'nin
+  // aylık işleri) orada çizilmez: "Ayın işleri Genel bakış'ta" bağlantısı yok
   assert.deepEqual(bugunKartlari(mombasa, "KES"), { kafe: true, para: true, odemeler: false, genelBakis: false }, "KES kafe");
 });
 

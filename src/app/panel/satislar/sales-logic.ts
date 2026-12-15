@@ -7,7 +7,7 @@ import { parseNumberTR } from "@/lib/calc/expr";
 import { posMatchKey } from "@/lib/calc/pos-paste";
 import type { MonthField, TillMonth } from "@/lib/calc/types";
 import { listDiscount, type AsilposListPart } from "@/lib/cash-month";
-import { money, monthLabel, num, pct } from "@/lib/format";
+import { monthLabel, num, pct, type ParaBicimi } from "@/lib/format";
 import { kurus } from "@/lib/money";
 
 // ---------------------------------------------------------------- Açık gün
@@ -135,18 +135,28 @@ export function monthSavedToast(r: { removed: boolean; kasa: boolean }, label: s
   return { title: "Ay bilgileri boşaltıldı", description: `${label} için kayıtlı bilgi kalmadı.` };
 }
 
-/** Değerin kısa gösterimi (ipucunda): "245.300 ₺", "18 gün", "%83,2" */
-export function fieldShown(f: MonthField, v: number): string {
+/**
+ * Değerin kısa gösterimi (ipucunda): "245.300 ₺", "18 gün", "%83,2". Tutar formun şubesinin para birimiyle (P10a;
+ * Kenya şubesinde "5.260 KES")
+ */
+export function fieldShown(f: MonthField, v: number, para: Pick<ParaBicimi, "money">): string {
   if (f === "openDays") return `${num(v)} gün`;
   if (f === "cardShare") return pct(v);
-  return money(v);
+  return para.money(v);
 }
 
 /**
  * Alanın altındaki kasa açıklaması. Kasa kipinde kaç günlük rapordan geldiği (indirim ve ödenmezde kaç günde
- * girildiği), elle kipinde kasadaki değer; kasa bu alana uygulanmıyorsa null.
+ * girildiği), elle kipinde kasadaki değer; kasa bu alana uygulanmıyorsa null. Tutar `para` ile (formun şubesinin para
+ * birimi; P10a)
  */
-export function kasaHint(f: MonthField, kasa: { values: Record<MonthField, number | null>; till: TillMonth } | null, mode: FieldMode, typed: string): string | null {
+export function kasaHint(
+  f: MonthField,
+  kasa: { values: Record<MonthField, number | null>; till: TillMonth } | null,
+  mode: FieldMode,
+  typed: string,
+  para: Pick<ParaBicimi, "money">,
+): string | null {
   const v = kasa?.values[f] ?? null;
   if (!kasa || v === null) return null;
   const t = kasa.till;
@@ -162,10 +172,10 @@ export function kasaHint(f: MonthField, kasa: { values: Record<MonthField, numbe
     const days =
       f === "discounts" ? `${t.discountDays} / ${all} günde girildi` : f === "offRevenue" ? `${t.offDays} / ${all} günde girildi` : onlyFoy ? `${modpos} gün` : `${t.reported} gün${fallback}`;
     // Ciroda, Z toplamlarının içinden düşülen ödenmez söylenir (docs/KASA-RAPORU.md › Ciro ve ödenmez)
-    const off = f === "posRevenue" && t.offInPos ? ` Ödenmez / ikram ${fieldShown("offRevenue", t.offInPos)} Z toplamından düşüldü.` : "";
+    const off = f === "posRevenue" && t.offInPos ? ` Ödenmez / ikram ${fieldShown("offRevenue", t.offInPos, para)} Z toplamından düşüldü.` : "";
     return `${onlyFoy ? "Eski kasa kaydından" : "Kasa raporlarından"} (${days}).${off} Değiştirmek için dokunun.`;
   }
-  return typed.trim() ? `Elle girildi · kasada ${fieldShown(f, v)}` : `Boş bırakırsanız kasadaki kullanılır (${fieldShown(f, v)})`;
+  return typed.trim() ? `Elle girildi · kasada ${fieldShown(f, v, para)}` : `Boş bırakırsanız kasadaki kullanılır (${fieldShown(f, v, para)})`;
 }
 
 // ---------------------------------------------------------------- Kâr marjı renk ölçeği

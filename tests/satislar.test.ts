@@ -31,6 +31,7 @@ import {
 import { createModel } from "../src/lib/calc/engine";
 import { describeSkipped, parsePastedSales } from "../src/lib/calc/pos-paste";
 import { tillMonths } from "../src/lib/cash-month";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
 const root = join(__dirname, "..");
@@ -237,14 +238,14 @@ test("kasa açıklaması: kaç günlük rapordan; indirim ve ödenmezde kaç gü
   }));
   const [till] = tillMonths(rows, "2026-11-18");
   const kasa = { values: { openDays: 18, posRevenue: 180_000, discounts: 1_200, offRevenue: 750, cardShare: till.cardShare }, till };
-  assert.equal(kasaHint("posRevenue", kasa, "kasa", ""), "Kasa raporlarından (18 gün). Değiştirmek için dokunun.");
-  assert.equal(kasaHint("discounts", kasa, "kasa", ""), "Kasa raporlarından (12 / 18 günde girildi). Değiştirmek için dokunun.");
-  assert.equal(kasaHint("offRevenue", kasa, "kasa", ""), "Kasa raporlarından (15 / 18 günde girildi). Değiştirmek için dokunun.");
-  assert.equal(kasaHint("posRevenue", kasa, "elle", "190.000")?.replace(/\u00a0/g, " "), "Elle girildi · kasada 180.000 ₺");
-  assert.equal(kasaHint("openDays", kasa, "elle", "20"), "Elle girildi · kasada 18 gün");
-  assert.equal(kasaHint("cardShare", kasa, "elle", "85"), "Elle girildi · kasada %83,2");
-  assert.equal(kasaHint("posRevenue", kasa, "elle", "")?.replace(/\u00a0/g, " "), "Boş bırakırsanız kasadaki kullanılır (180.000 ₺)");
+  assert.equal(kasaHint("posRevenue", kasa, "kasa", "", ANA_PARA_BICIMI), "Kasa raporlarından (18 gün). Değiştirmek için dokunun.");
+  assert.equal(kasaHint("discounts", kasa, "kasa", "", ANA_PARA_BICIMI), "Kasa raporlarından (12 / 18 günde girildi). Değiştirmek için dokunun.");
+  assert.equal(kasaHint("offRevenue", kasa, "kasa", "", ANA_PARA_BICIMI), "Kasa raporlarından (15 / 18 günde girildi). Değiştirmek için dokunun.");
+  assert.equal(kasaHint("posRevenue", kasa, "elle", "190.000", ANA_PARA_BICIMI)?.replace(/\u00a0/g, " "), "Elle girildi · kasada 180.000 ₺");
+  assert.equal(kasaHint("openDays", kasa, "elle", "20", ANA_PARA_BICIMI), "Elle girildi · kasada 18 gün");
+  assert.equal(kasaHint("cardShare", kasa, "elle", "85", ANA_PARA_BICIMI), "Elle girildi · kasada %83,2");
+  assert.equal(kasaHint("posRevenue", kasa, "elle", "", ANA_PARA_BICIMI)?.replace(/\u00a0/g, " "), "Boş bırakırsanız kasadaki kullanılır (180.000 ₺)");
   // Kasa bu alana uygulanmıyorsa (ya da ayın raporu yoksa) açıklama yok
-  assert.equal(kasaHint("posRevenue", { ...kasa, values: { ...kasa.values, posRevenue: null } }, "elle", ""), null);
-  assert.equal(kasaHint("posRevenue", null, "elle", ""), null);
+  assert.equal(kasaHint("posRevenue", { ...kasa, values: { ...kasa.values, posRevenue: null } }, "elle", "", ANA_PARA_BICIMI), null);
+  assert.equal(kasaHint("posRevenue", null, "elle", "", ANA_PARA_BICIMI), null);
 });
