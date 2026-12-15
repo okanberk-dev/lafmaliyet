@@ -2,9 +2,10 @@
 
 import { and, count, eq, gt } from "drizzle-orm";
 
+import { acikIsler } from "@/app/panel/bugun/logic";
 import { failedBellRows, logBellFailed, type BellFailed, type BellPart } from "@/lib/bell-failed";
 import { paymentBellRows } from "@/lib/bell-payments";
-import { featureInScope } from "@/lib/branch-features";
+import { featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
 import { aySonuOf } from "@/lib/calc/ay-sonu";
 import { aySonuBell } from "@/lib/calc/ay-sonu-text";
@@ -14,10 +15,11 @@ import { businessDate } from "@/lib/cash-report";
 import { CASH_OUT_INVOICES_HREF, pendingCashOutSummary } from "@/lib/cash-outs";
 import { checklistBell } from "@/lib/checklists";
 import { closedDayBellLists } from "@/lib/closed-days";
+import { anaParaBiriminde } from "@/lib/ekran-para";
 import { CLOSED_PERIOD_HREF, heldSummary } from "@/lib/closed-period";
 import { SIZE_LABELS } from "@/lib/constants";
 import { unpricedNotice } from "@/lib/count-item";
-import { dateTR, dayTR, monthShort, num, tl } from "@/lib/format";
+import { dateTR, dayTR, monthShort, num } from "@/lib/format";
 import { blockedBell, RECIPIENT_LISTS } from "@/lib/notify-recipients";
 import { holdReason, holdsSummary, HOLDS_HREF } from "@/lib/price-hold";
 import { groupNewProposals, REQUEST_STATUS_LABEL } from "@/lib/recipe-change";
@@ -25,7 +27,7 @@ import { addDays, todayTR } from "@/lib/reminders";
 import { docBellRows } from "@/lib/staff-docs";
 import { dueGroup, whenLabel } from "@/lib/user-reminders";
 import { adminLevel } from "@/lib/roles";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
 import { getCurrentUser, type CurrentUser } from "@/server/auth/dal";
 import { kasaBell } from "@/server/bell/kasa";
 import { magazaBell } from "@/server/bell/magaza";
@@ -34,7 +36,7 @@ import { asilposAnahtarBell, asilposRejectionBell } from "@/server/bell/asilpos"
 import { opsBell } from "@/server/bell/ops";
 import { vardiyaBell } from "@/server/bell/vardiya";
 import { newDeviceBellRows } from "@/server/auth/new-device";
-import { areaScope, currentBranchScope, paraKutugu, sharedShownFor } from "@/server/branch-scope";
+import { areaScope, currentBranches, currentBranchScope, paraKutugu, sharedShownFor } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { closedMarksOn } from "@/server/closed-days";
 import { heldCounts } from "@/server/closed-period";
@@ -200,6 +202,8 @@ async function recipeNotifications(user: CurrentUser): Promise<PanelNotification
       pending
         .filter((r) => r.kind === "new")
         .map((r) => ({ id: r.id, name: r.productName, size: r.size, by: r.requestedByName, message: r.message, price: r.proposedPrice })),
+      // Menünün fiyatı Türkiye'nin (Türk lirası); yabancı şubede satır süzgeçle düşer (Onaylar kapalı)
+      subeParasi(null),
     );
     for (const g of proposals) {
       out.push({
@@ -385,7 +389,8 @@ async function invoiceNotifications(): Promise<PanelNotification[]> {
       id: `fatura-kasa-${cashOuts.length}-${Math.max(...cashOuts.map((c) => c.id))}`,
       kind: "warning",
       title: cashOuts.length === 1 ? "Kasadan faturalı alım bekliyor" : `${cashOuts.length} kasadan faturalı alım bekliyor`,
-      body: `${pendingCashOutSummary(cashOuts, ANA_PARA_BICIMI)}: e-Arşiv / fatura, Faturalar'da yok, gelir-gidere girmedi. Faturalar'a ekleyin ya da Aylık harcamalar'a yazın`,
+      // Faturalar işletme geneli, Türk lirası; yabancı şubede satır süzgeçle düşer (Faturalar kapalı)
+      body: `${pendingCashOutSummary(cashOuts, subeParasi(null))}: e-Arşiv / fatura, Faturalar'da yok, gelir-gidere girmedi. Faturalar'a ekleyin ya da Aylık harcamalar'a yazın`,
       timeLabel: dateTR(cashOuts[0].date),
       unread: true,
       href: CASH_OUT_INVOICES_HREF,
@@ -397,7 +402,7 @@ async function invoiceNotifications(): Promise<PanelNotification[]> {
       id: `fatura-kasa-iki-${twice.length}-${Math.max(...twice.map((c) => c.id))}`,
       kind: "danger",
       title: twice.length === 1 ? "Kasa alımı iki kez sayılıyor" : `${twice.length} kasa alımı iki kez sayılıyor`,
-      body: `${pendingCashOutSummary(twice, ANA_PARA_BICIMI)}: Aylık harcamalar'a yazılmıştı, faturası sonra geldi. Aylık harcamalar'daki kaydı silin`,
+      body: `${pendingCashOutSummary(twice, subeParasi(null))}: Aylık harcamalar'a yazılmıştı, faturası sonra geldi. Aylık harcamalar'daki kaydı silin`,
       timeLabel: dateTR(twice[0].invoice.date),
       unread: true,
       href: CASH_OUT_INVOICES_HREF,
@@ -443,6 +448,7 @@ async function commissionNotifications(): Promise<PanelNotification[]> {
   // Yemek kartı seçili şubede kullanılmıyorsa komisyon satırı yok (şube özelliği; docs/SUBE.md › Şube özellikleri)
   if (!featureInScope("yemek_karti", await currentBranchScope(), await listBranches())) return [];
   const idOf = (key: string) => `komisyon-${key.replace(/:/g, "-")}`;
+  // para-ağacı: komisyon ve hakediş Türkiye'nin (yemek kartı, kanal), Türk lirası; yabancı şubede satır süzgeçle düşer
   return (await loadCommissionAlerts()).map((a) => ({
     id: idOf(a.key),
     kind: a.level,
@@ -502,9 +508,11 @@ const paymentsFailedRow = (): PanelNotification => ({
  * Yönetici: maliyet modeline bağlı satırlar, son satış ayının uyarıları (Genel bakış'taki "Dikkat edilmesi gerekenler"
  * ile aynı kaynak) ve hammadde zammı. Model okunamazsa (Neon uyanırken modelin paralel sorgularından biri zaman aşımına
  * düşer; denetim E-49) zil boş kalmaz: ödemeler, onaylar, sistem ve öbür satırlar yine gelir, bunların yerine tek bir
- * "yüklenemedi" satırı durur (modelFailed).
+ * "yüklenemedi" satırı durur (modelFailed). Maliyet modeli Türk lirasıdır: yabancı para birimli şube seçiliyken model
+ * okunmaz, satır kurulmaz (P8).
  */
 async function modelNotifications(): Promise<{ priceNote: PanelNotification[]; warnings: PanelNotification[] }> {
+  if (!anaParaBiriminde(kapsamParaBirimi(await currentBranchScope(), await currentBranches()))) return { priceNote: [], warnings: [] };
   const model = await loadModel();
   const month = latestSalesMonth(model);
   const warnings: PanelNotification[] = month
@@ -560,8 +568,8 @@ async function modelNotifications(): Promise<{ priceNote: PanelNotification[]; w
  */
 async function staffDocNotifications(): Promise<PanelNotification[]> {
   const today = todayTR();
-  const alerts = await loadDocAlerts(getDb(), today, await currentBranchScope());
-  return docBellRows(alerts, today).map((r) => ({ ...r, timeLabel: "", unread: true, group: "uyari" as const }));
+  const docs = await loadDocAlerts(getDb(), today, await currentBranchScope());
+  return docBellRows(docs, today).map((r) => ({ ...r, timeLabel: "", unread: true, group: "uyari" as const }));
 }
 
 /**
@@ -576,8 +584,18 @@ async function staffDocNotifications(): Promise<PanelNotification[]> {
  * bırakır (failedBellRows; bulgu 88). Yeni cihazdan giriş satırları iki adımlısı zorunlu iki rolün (yönetici, müdür)
  * zilinde, her birinde yalnız kendi hesabınınki (docs/ROLLER.md). Mağazanın onay bekleyen sayımı ve stok çıkışı
  * (src/server/bell/magaza.ts) yöneticinin ve mağazanın müdürünün Onaylar başlığında; personele gitmez.
+ * Yabancı para birimli şube seçiliyken (P8; docs/PARA-BICIMI.md) tutarlar satırın şubesinin para biriminde, maliyet
+ * modelinin satırları hiç kurulmaz (modelNotifications) ve hedef ekranı o şubede kapalı satır düşer (Bugün'ün kuralı:
+ * acikIsler).
  */
 export async function loadPanelNotifications(): Promise<PanelNotification[]> {
+  // Seçili şubenin tipi ve para birimi; "Tümü", online kanal ve Türkiye şubelerinde null ya da TRY: süzgeç bir şey düşürmez
+  const [rows, scope, kutuk] = await Promise.all([bellRows(), currentBranchScope(), currentBranches()]);
+  return acikIsler(rows, kapsamSubeTipi(scope, kutuk), kapsamParaBirimi(scope, kutuk));
+}
+
+/** Zilin satırları, kapalı ekran süzgecinden önce (loadPanelNotifications) */
+async function bellRows(): Promise<PanelNotification[]> {
   const user = await getCurrentUser();
   if (!user) return [];
   // Bir bölüm okunamazsa (Neon uyanırken zaman aşımı) sessizce boş görünmez: günlüğe yazılır ve kendi grubunda
@@ -606,6 +624,7 @@ export async function loadPanelNotifications(): Promise<PanelNotification[]> {
   // koyar. Ödemeler de öyle: okunamazsa "Ödemeler yüklenemedi" satırı (upcomingFailed). AsilPOS'un gün sonu reddedildiyse
   // ve Uzaktan ya da site kasanın anahtarını reddediyorsa Sistem başlığında (src/server/bell/asilpos.ts)
   const [costs, upcoming, invoices, system, unpriced, holds, commission, recipients, asilpos, anahtar, vardiya, staffDocs] = await Promise.all([
+    // para-ağacı: maliyet modelinin satırları yalnız ana para biriminde kurulur; yabancı şubede model hiç okunmaz
     modelNotifications().catch(modelFailed),
     // Şube seçiliyken o şubenin ve işletme genelinin ödemeleri (docs/SUBE.md › Ödemeler)
     // Ödemeler ve faturalar alanının kapsamı (şube ayrımı parça 4): şube kipinde şubenin ve işletme genelinin
@@ -629,8 +648,10 @@ export async function loadPanelNotifications(): Promise<PanelNotification[]> {
   ]);
   const lost = failedBellRows(failed, user.role, todayTR());
 
-  // En çok 8 satır; sığmayanlar "N ödeme daha" özetinde, gecikmiş sayısıyla (rozet; src/lib/bell-payments.ts, bulgu 96)
-  const payments: PanelNotification[] = paymentBellRows(upcoming?.items ?? []);
+  // En çok 8 satır; sığmayanlar "N ödeme daha" özetinde, gecikmiş sayısıyla (rozet; src/lib/bell-payments.ts, bulgu 96).
+  // Ödemeler işletme geneli, Türk lirası; yabancı şubede satırlar süzgeçle düşer (Ödemeler kapalı)
+  const tr = subeParasi(null);
+  const payments: PanelNotification[] = paymentBellRows(upcoming?.items ?? [], tr);
   if (!upcoming) payments.push(paymentsFailedRow());
   // İşletme geneli ödemeler şube seçiliyken ("Yalnız not" kipi, varsayılan) şubenin listesinde ve zilinde yok; ödeme kaçmasın
   // diye tek satırda sayılır, tutar ve ad yazılmaz (şube ayrımı 2, 2 Aralık 2026)
@@ -652,13 +673,13 @@ export async function loadPanelNotifications(): Promise<PanelNotification[]> {
     });
   }
   // Personelin kasadan tedarikçiye verdiği, hesaba işlenmemiş paralar (Teslim · ödeme; yalnız yönetici). Kimlik sayı ve
-  // toplamdan: yeni satır gelince yeniden okunmamış olur
+  // toplamdan: yeni satır gelince yeniden okunmamış olur. Cari işletme geneli, Türk lirası (Tedarikçiler yabancı şubede kapalı)
   const kasa = upcoming?.cari.kasaPending;
   if (kasa?.count) {
     payments.push({
       id: `odeme-kasa-${kasa.count}-${kasa.total}`,
       kind: "info",
-      title: `Kasadan tedarikçiye ${num(kasa.count)} ödeme hesaba işlenmedi (${tl(kasa.total, 2)})`,
+      title: `Kasadan tedarikçiye ${num(kasa.count)} ödeme hesaba işlenmedi (${tr.tl(kasa.total, 2)})`,
       body: "Tedarikçinin hesabına ödeme olarak işleyin ya da ayrı tutun.",
       timeLabel: "",
       unread: true,

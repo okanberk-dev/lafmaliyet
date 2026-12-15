@@ -327,10 +327,12 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
   assert.deepEqual(
     istisnalar.map((x) => x.split(":")[0]),
     // İçe aktarma (KP-21): Türk lirası şubesinin dosyasındaki tutardan atılan "TL" ve "₺" işaretleri (okur, biçimlemez).
-    // Bugün (P8): ödemeler kartı işletme geneli Türk lirası ve yabancı şubede çizilmez; maliyet modelinden, yeni ürün
-    // önerisinden ve hakedişlerden yalnız sayı ve ad okunur (bilgi ve tutar metinleri ekranda yazılmaz).
+    // Bugün (P8): ödemeler kartı işletme geneli Türk lirası ve yabancı şubede çizilmez; maliyet modelinden ve hakedişlerden
+    // yalnız sayı ve ad okunur (bilgi ve tutar metinleri ekranda yazılmaz).
     // Kasa raporu (P8a): ModPOS (bölümler ve günden güne satırı), AsilPOS fotoğraf istemi ve e-postası (P12), site satırı
-    // (iki işlev; Tuzla ve Marina) ve carinin kasadan çıkan eşlemesi (işletme geneli) Türkiye'nin
+    // (iki işlev; Tuzla ve Marina) ve carinin kasadan çıkan eşlemesi (işletme geneli) Türkiye'nin.
+    // Zil ve asistan (P8b-3): komisyon satırları Türkiye'nin (yabancı şubede süzgeçle düşer), maliyet modelinin satırları
+    // yalnız ana para biriminde kurulur; gun_sonu'nun kaynak metni Türk lirasında bugünkü gibi "TL" yazar
     [
       "src/app/panel/bugun/page.tsx",
       "src/app/panel/kasa/modpos-sheet.tsx",
@@ -342,10 +344,12 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
       "src/lib/site-sales/calc.ts",
       "src/server/actions/branches.ts",
       "src/server/actions/cash-report.ts",
+      "src/server/actions/notifications.ts",
+      "src/server/actions/notifications.ts",
+      "src/server/ai/assistant/read-tools.ts",
       "src/server/cari/kasa.ts",
       "src/server/data/model-once.ts",
       "src/server/data/stok-defteri.ts",
-      "src/server/data/today.ts",
       "src/server/data/today.ts",
       "src/server/data/today.ts",
     ],

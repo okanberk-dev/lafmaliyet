@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cafeLines, dayTasks, daySummary, splitTasks, type DayTask } from "@/app/panel/bugun/logic";
+import { acikIsler, bugunKartlari, cafeLines, dayTasks, daySummary, splitTasks, type DayTask } from "@/app/panel/bugun/logic";
 import { soldOutLine } from "@/app/panel/bugun/rows-ops";
 import { ALL_BRANCHES, branchScopeLabel } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
@@ -11,7 +11,6 @@ import { posMatchKey } from "@/lib/calc/pos-paste";
 import { combineTillPos } from "@/lib/prices/pos";
 import { productLabel } from "@/lib/waste";
 import { stockLedgerAudience } from "@/lib/stok-defteri/gorunum";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 import type { DayIkramRead, ReadToolDeps, TaskRead } from "@/server/ai/assistant/read-tools";
 import type { StockToolDeps } from "@/server/ai/assistant/stok-tools";
 import { loadPanelNotifications } from "@/server/actions/notifications";
@@ -29,6 +28,8 @@ import { loadRecentEntries } from "@/server/data/stok-girisleri";
 import { loadToday } from "@/server/data/today";
 import { safe } from "@/server/data/today-safe";
 import { loadDueReminders } from "@/server/data/user-reminders";
+import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
+import { seciliPara } from "@/server/para";
 import { getDb, schema as s } from "@/server/db";
 import { loadAsilposCard } from "@/server/asilpos/status";
 import { loadPosTills, loadSwitchDays } from "@/server/pos/tills";
@@ -61,18 +62,23 @@ type ReadUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
  * Bugün ekranının özeti verilen kişi için (rol denetimi çağıranda: panel asistanında yalnız yönetici; ElevenLabs
  * asistanında kapı, src/server/asistan-ses). Okumalar uçta seçili ya da verilen şubeyle (withBranchScope).
  * `ses` (yalnız ElevenLabs asistanı; src/lib/kisisel-ucret.ts): Ödemeler satırı yalnız sayı; kasa raporu notu, kontrol
- * listesi sorunlarının metni ve kasadan çıkanların özeti yok. Panel asistanı vermez: çıktısı aynı
+ * listesi sorunlarının metni ve kasadan çıkanların özeti yok. Panel asistanı vermez: çıktısı aynı.
+ * Sayfayla aynı (P8): tutarlar okumanın kapsamının para biriminde, kapalı ekrana giden satır düşer (acikIsler), mağazada
+ * "Bugün kafede" yok (bugunKartlari; vardiya satırı orada mağaza kartında)
  */
 export async function todayFor(user: ReadUser, opts: { ses?: boolean } = {}): ReturnType<ReadToolDeps["today"]> {
-  const [data, shifts] = await Promise.all([loadToday(user), safe(todayShifts())]);
+  const [data, shifts, tip, birim, para] = await Promise.all([loadToday(user), safe(todayShifts()), seciliSubeTipi(), seciliParaBirimi(), seciliPara()]);
   const facts = opts.ses ? sesGunOlgulari(data.facts) : data.facts;
-  const tasks = opts.ses ? dayTasks(facts, ANA_PARA_BICIMI).map((t) => sesOdemeSatiri(t, facts.payments)) : dayTasks(facts, ANA_PARA_BICIMI);
+  const tasks = acikIsler(opts.ses ? dayTasks(facts, para).map((t) => sesOdemeSatiri(t, facts.payments)) : dayTasks(facts, para), tip, birim);
+  const kart = bugunKartlari(tip, birim);
   const split = splitTasks(tasks);
   const summary = daySummary(tasks, data.reminders?.length ?? 0);
   const shiftText = todayShiftText(shifts ?? []);
   const extra = [shiftText ? { key: "vardiya" as const, text: shiftText, tone: "info" as const, href: VARDIYA_PATH } : null, soldOutLine(data.facts)].filter((l) => l !== null);
-  // Sıradaki karaoke satırı misafirin adını taşır: gönderilmez
-  const cafe = cafeLines(data.cafe, data.facts.now.getTime(), extra).filter((l) => l.key !== "siradaki");
+  // Sıradaki karaoke satırı misafirin adını taşır: gönderilmez. Mağazada "Bugün kafede" yok, vardiya satırı kalır
+  const cafe = cafeLines(data.cafe, data.facts.now.getTime(), extra)
+    .filter((l) => l.key !== "siradaki")
+    .filter((l) => kart.kafe || l.key === "vardiya");
   return {
     headline: summary.headline,
     next: split.next ? taskRead(split.next) : null,

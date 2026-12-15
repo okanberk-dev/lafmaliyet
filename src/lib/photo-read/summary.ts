@@ -5,7 +5,7 @@
  * uydurulmaz. Güveni düşük rakamın yanına "(belirsiz)" eklenir. Kümülatif (KÜM.) satırlar günün rakamı değildir, yazılmaz.
  */
 
-import { money } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 
 import { printedAmount } from "./common";
 import { isAsilposPaper, okcPaperView } from "./okc";
@@ -30,11 +30,11 @@ const PAY_LABEL: Record<KasaOkc["payments"][number]["kind"], string> = {
   unknown: "Diğer",
 };
 
-/** Basılı ve okunmuş tutar: "9.350 ₺", güveni düşükse "9.350 ₺ (belirsiz)"; okunmadıysa null */
-function amountText(a: AmountRaw): string | null {
+/** Basılı ve okunmuş tutar, şubenin para biriminde: "9.350 ₺", güveni düşükse "9.350 ₺ (belirsiz)"; okunmadıysa null */
+function amountText(a: AmountRaw, para: ParaBicimi): string | null {
   const p = printedAmount(a);
   if (p.value === null) return null;
-  return `${money(p.value)}${p.confidence === "low" || p.mismatch ? " (belirsiz)" : ""}`;
+  return `${para.money(p.value)}${p.confidence === "low" || p.mismatch ? " (belirsiz)" : ""}`;
 }
 
 /** Belgenin türü: Pavo'nun detaylı Z'si (Z + banka gün sonu tek fişte) ayrıca adlandırılır */
@@ -46,9 +46,10 @@ export function okcDocumentLabel(raw: KasaOkc): string {
 
 /**
  * Yazarkasa / banka gün sonu fotoğrafının okunanı satır satır: belge, tarih, Z no, fiş sayısı, günün toplamı, ödemeler,
- * KDV dökümü, toplam KDV, batch'ler. AsilPOS'un kendi kâğıdında yalnız banka kısmı (Z'si mali değildir; okcPaperView)
+ * KDV dökümü, toplam KDV, batch'ler. AsilPOS'un kendi kâğıdında yalnız banka kısmı (Z'si mali değildir; okcPaperView).
+ * Tutarlar şubenin para biriminde (`para`; P8)
  */
-export function okcReadRows(read: KasaOkc): [string, string][] {
+export function okcReadRows(read: KasaOkc, para: ParaBicimi): [string, string][] {
   const raw = okcPaperView(read);
   const rows: [string, string][] = [["Belge", okcDocumentLabel(read)]];
   if (!raw.readable) rows.push(["Durum", "rakamlar seçilmedi (bulanık, kesik ya da soluk)"]);
@@ -57,22 +58,22 @@ export function okcReadRows(read: KasaOkc): [string, string][] {
   if (zNo) rows.push(["Z no", `${zNo}${raw.zNo.confidence === "low" ? " (belirsiz)" : ""}`]);
   const receipts = raw.receiptCount.value ?? (raw.receiptCount.text ? Number(raw.receiptCount.text) : null);
   if (receipts !== null && Number.isFinite(receipts)) rows.push(["Fiş sayısı", String(receipts)]);
-  const total = amountText(raw.dailyTotal);
+  const total = amountText(raw.dailyTotal, para);
   if (total) rows.push(["Günün toplamı", total]);
   for (const p of raw.payments) {
     if (p.kind === "drawer") continue;
-    const v = amountText(p.amount);
+    const v = amountText(p.amount, para);
     if (v) rows.push([`${PAY_LABEL[p.kind]}${p.label && PAY_LABEL[p.kind] === "Diğer" ? ` (${p.label})` : ""}`, v]);
   }
   for (const g of raw.kdvGroups) {
-    const t = amountText(g.total);
-    const v = amountText(g.vat);
+    const t = amountText(g.total, para);
+    const v = amountText(g.vat, para);
     if (t || v) rows.push([`KDV %${g.rate}`, [t ? `toplam ${t}` : null, v ? `KDV ${v}` : null].filter(Boolean).join(" · ")]);
   }
-  const vat = amountText(raw.totalVat);
+  const vat = amountText(raw.totalVat, para);
   if (vat) rows.push(["Toplam KDV", vat]);
   for (const b of raw.batches) {
-    const net = amountText(b.netTotal) ?? amountText(b.salesTotal);
+    const net = amountText(b.netTotal, para) ?? amountText(b.salesTotal, para);
     const name = [b.batchNo ? `Batch ${b.batchNo}` : "Batch", b.bank].filter(Boolean).join(" · ");
     rows.push([name, net ?? "tutar okunamadı"]);
   }

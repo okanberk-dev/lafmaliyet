@@ -5,10 +5,11 @@ import { eq } from "drizzle-orm";
 import { TILL_DEVICE_GROUP, tillDeviceLabel } from "@/lib/branch-settings/groups";
 import { namedTill } from "@/lib/branches";
 import { cashEmailKey, cashEmailSections, cashLogKey, type CashTextSection } from "@/lib/cash-report";
+import type { ParaBicimi } from "@/lib/format";
 import { countAttention } from "@/lib/kor-sayim";
 import { allDroppedSentence, type DroppedRecipient } from "@/lib/notify-recipients";
 import type { TillOnlineRow } from "@/lib/site-sales/calc";
-import { ANA_PARA_BICIMI, subeninParasi } from "@/lib/para";
+import { subeninParasi } from "@/lib/para";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { cashCountsOn } from "@/server/cash/blind-count";
@@ -42,12 +43,12 @@ export function allDroppedText(dropped: readonly DroppedRecipient[]): string {
  * Kayıtlı raporun WhatsApp metni bölümleri, yöneticinin satırlarıyla (AsilPOS gün sonu e-postasının gövdesi; sahibin
  * isteği, 5 Aralık 2026: gün sonu e-postaları WhatsApp metninin düzeninde). Girdiler kasa raporu e-postasınınkiyle aynı
  * (emailReport): zayi ve ikram, fotoğraflar, kasadan çıkanlar, AsilPOS'tan farklı yazılanlar, açılış ↔ devir, değişen.
- * `branchName`: gün sonu e-postası şubeyi her zaman yazar
+ * `branchName`: gün sonu e-postası şubeyi her zaman yazar; `para`: şubenin para biçimi (gönderen verir; P8)
  */
-export async function reportTextSections(row: typeof s.cashReports.$inferSelect, branchName: string | null): Promise<CashTextSection[]> {
+export async function reportTextSections(row: typeof s.cashReports.$inferSelect, branchName: string | null, para: ParaBicimi): Promise<CashTextSection[]> {
   const dto = toCashDTO(row);
   const [extras, integrity, waste] = await Promise.all([cashReportExtras(dto), cashReportIntegrity(dto), dayWaste(row.date, row.branchId)]);
-  return cashEmailSections({ ...dto, okcOutside: row.okcOutside }, { by: dto.submittedByName, revision: dto.revision, waste, branchName, ...extras, ...integrity, para: ANA_PARA_BICIMI });
+  return cashEmailSections({ ...dto, okcOutside: row.okcOutside }, { by: dto.submittedByName, revision: dto.revision, waste, branchName, ...extras, ...integrity, para });
 }
 
 /**

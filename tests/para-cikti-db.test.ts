@@ -11,6 +11,8 @@
 // (c) Para dışı araç (vardiya, vardiya kartı) "Tümü"de Nairobi'yi göstermeye devam eder; Nairobi kapsamında açık.
 // (d) Kasa raporu e-postası Nairobi'de KES ile gider (P8a; ₺ ve "TL" yok); gün sonu e-postası Nairobi için tetiklenmez
 //     (günü kabul edilmez: tests/asilpos-gun-para-birimi-db.test.ts).
+// (e) P8b-3: asistanın Bugün özeti, bekleyen işleri ve gün sonu Nairobi'de açık, şilinle; zil Nairobi seçiliyken satırın
+//     şubesinin para biriminde (kasa düzeltme isteği KES), maliyet modelinin satırı yok, kapalı ekrana giden satır yok.
 //
 // PARA_CIKTI_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar).
 // Çalıştırma: PARA_CIKTI_TEST_DATABASE_URL=postgres://localhost/postgres npx tsx --test tests/para-cikti-db.test.ts
@@ -104,9 +106,6 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
   }
 
   const PARA_ARACLARI: [string, Record<string, unknown>][] = [
-    ["bugun_ozeti", {}],
-    ["bekleyen_isler", {}],
-    ["gun_sonu", { baslangic: "2026-11-24" }],
     ["gunluk_satislar", { baslangic: "2026-11-23", bitis: "2026-11-24" }],
     ["asilpos_durumu", {}],
     ["stok_durumu", {}],
@@ -145,7 +144,6 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
 
   test("(b) asistan: Tümü'de şubeyi adıyla soran para aracı Nairobi'de kapalı; şube sorusu Nairobi'yi saymaz", async () => {
     for (const [name, args] of [
-      ["gun_sonu", { baslangic: "2026-11-24", sube: "Nairobi" }],
       ["gunluk_satislar", { baslangic: "2026-11-23", bitis: "2026-11-24", sube: "nairobi" }],
       ["stok_durumu", { sube: "Nairobi" }],
       ["stok_hareketleri", { sube: "Nairobi" }],
@@ -212,6 +210,121 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     }
     const stok = (await calistir("hammadde_stok", { sube: "NAİROBİ" })) as { hata?: string };
     assert.ok(!stok.hata || !KAPALI.test(stok.hata), JSON.stringify(stok).slice(0, 300));
+  });
+
+  // ---------------------------------------------------------------- (e) Asistanın para birimine hazır araçları ve zil (P8b-3)
+
+  /** Şilinli çıktı: "₺" ve kelime "TL" yok */
+  const silinli = (v: unknown, ne: string) => assert.doesNotMatch(JSON.stringify(v), /₺|\bTL\b/, `${ne}: ${JSON.stringify(v).slice(0, 300)}`);
+
+  test("(e) asistan: Bugün özeti, bekleyen işler ve gün sonu Nairobi'de açık, şilinle; Tümü'de adıyla sorulan gün sonu da", async () => {
+    for (const [name, args] of [
+      ["bugun_ozeti", {}],
+      ["bekleyen_isler", {}],
+      ["gun_sonu", { baslangic: o.seed.d1 }],
+    ] as const) {
+      const r = (await kapsamda("nairobi", () => asistan(name, args))) as Record<string, unknown>;
+      assert.equal(r.kapali, undefined, `${name}: ${JSON.stringify(r).slice(0, 300)}`);
+      assert.equal(r.hata, undefined, `${name}: ${JSON.stringify(r).slice(0, 300)}`);
+      silinli(r, name);
+    }
+    // Gün sonu: Nairobi AsilPOS'a geçmiş sayılınca fikstürün saklı günü (777.777 KES) okunur, şilinle; kaynak metni para
+    // birimini kodla söyler (Nairobi'nin günü bugün kabul edilmez, P12: gün doğrudan yazıldı)
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
+    await o.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, "nairobi", { switchDay: "2026-11-01" }, "P8b-3 testi"));
+    try {
+      for (const r of [
+        await kapsamda("nairobi", () => asistan("gun_sonu", { baslangic: o.seed.d1 })),
+        await kapsamda(ALL_BRANCHES, () => asistan("gun_sonu", { baslangic: o.seed.d1, sube: "Nairobi" })),
+      ] as Record<string, unknown>[]) {
+        const t = JSON.stringify(r);
+        assert.equal(r.kapali, undefined, t.slice(0, 300));
+        silinli(r, "gun_sonu");
+        assert.match(t, /"zToplam":777777\b/, t.slice(0, 600));
+        assert.match(t, /Tutarlar KES/);
+      }
+    } finally {
+      await o.db.delete(s.branchSettings).where(and(eq(s.branchSettings.grp, ASILPOS_GROUP.id), eq(s.branchSettings.branchId, "nairobi")));
+    }
+    // Tuzla'da kaynak metni bugünkü gibi
+    const tuzla = await kapsamda("tuzla", () => asistan("gun_sonu", { baslangic: o.seed.d1 }));
+    assert.match(JSON.stringify(tuzla), /Tutarlar TL/);
+    assert.doesNotMatch(JSON.stringify(tuzla), KENYA_IZ);
+  });
+
+  test("(e) zil: Nairobi seçiliyken kasa satırı şilinle, maliyet modelinin satırı ve kapalı ekrana (Onaylar) satır yok; Tümü'de istek satırı şilinle", async () => {
+    const { loadPanelNotifications } = await import("../src/server/actions/notifications");
+    const { ekranParadaAcik } = await import("../src/lib/ekran-para");
+    const { revisionDataOf } = await import("../src/lib/cash-report");
+    const { cashDaySubject } = await import("../src/lib/cash-requests");
+    // Nairobi'nin dünkü raporuna personelin düzeltme önerisi (sayılan nakit 1.000 şilin fazla)
+    const [rep] = await o.db.select().from(s.cashReports).where(and(eq(s.cashReports.branchId, "nairobi"), eq(s.cashReports.date, o.seed.d1)));
+    assert.ok(rep, "Nairobi'nin dünkü raporu");
+    const base = revisionDataOf(rep);
+    const proposed = { ...base, countedCash: (base.countedCash ?? 0) + 1_000, countedBy: o.users.admin, countedByName: "Nairobi Kasa" };
+    const [istek] = await o.db
+      .insert(s.staffRequests)
+      .values({ kind: "kasa-duzeltme", subject: cashDaySubject(o.seed.d1, "nairobi"), day: o.seed.d1, title: "Kasa düzeltmesi", payload: { date: o.seed.d1, reportId: rep.id, baseRevision: rep.revision, base, baseCountedBy: null, proposed, gate: "kilitli" }, requestedBy: o.users.admin, requestedByName: "Nairobi Kasa" })
+      .returning({ id: s.staffRequests.id });
+    try {
+      const istekSatiri = (rows: { title: string; body: string }[]) => rows.find((r) => /kasa raporu: düzeltme önerisi/.test(r.title));
+      const duz = (x: string) => x.replaceAll("\u00a0", " ");
+      await girisYap(o, o.users.admin, "nairobi");
+      const nairobi = await loadPanelNotifications();
+      silinli(nairobi, "Nairobi zili");
+      // Kasa satırı (açılış devirle tutmuyor) şubenin para biriminde
+      const kasa = nairobi.find((r) => r.group === "kasa" && /Nairobi/.test(r.title));
+      assert.ok(kasa, `kasa satırı yok: ${JSON.stringify(nairobi).slice(0, 400)}`);
+      assert.match(duz(kasa.body), /açılış 7\.777 KES, önceki devir 785\.554 KES/);
+      // İstek satırı Onaylar'a gider: Onaylar yabancı şubede kapalı, satır süzgeçle düşer
+      assert.equal(istekSatiri(nairobi), undefined, "Onaylar kapalı");
+      // Maliyet modeli Türk lirası: satırları (uyarılar, ay sonu, zam, okunamadı) Nairobi'de kurulmaz
+      assert.deepEqual(nairobi.filter((r) => /^uyari-(\d{4}-\d{2}|zam|aysonu|model)-/.test(r.id)).map((r) => r.id), []);
+      // Kapalı ekrana giden satır yok (Bugün'ün kuralı)
+      for (const r of nairobi) if (r.href) assert.ok(ekranParadaAcik(r.href.split("?")[0], "KES"), `${r.id} → ${r.href}`);
+      // Tümü: Nairobi'nin satırı yine şilinle (satırın şubesi), Türkiye'ninkiler Türk lirasıyla
+      await girisYap(o, o.users.admin, ALL_BRANCHES);
+      const tumu = await loadPanelNotifications();
+      assert.match(duz(istekSatiri(tumu)?.body ?? ""), /Sayılan nakit 785\.554 KES → 786\.554 KES/, JSON.stringify(tumu).slice(0, 400));
+      assert.doesNotMatch(istekSatiri(tumu)?.body ?? "", /₺/);
+      // Tuzla seçiliyken Nairobi'nin isteği görünmez
+      await girisYap(o, o.users.admin, "tuzla");
+      assert.equal(istekSatiri(await loadPanelNotifications()), undefined);
+    } finally {
+      await o.db.delete(s.staffRequests).where(eq(s.staffRequests.id, istek.id));
+    }
+  });
+
+  test("(e) gün sonu e-postaları: gönderen şubenin para birimini okur; doğrudan yazılmış Nairobi günü şilinle gider", async () => {
+    // Nairobi'nin günü bugün kabul edilmez (P12; (d)): fikstürün doğrudan yazdığı gün ve geçiş günüyle gönderen sınanır
+    const { saveCashSettings } = await import("../src/server/data/cash-reports");
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
+    const gun = await import("../src/server/asilpos/gun-sonu");
+    await saveCashSettings({ recipients: ["kasa-nairobi@ornek.com"], emailEnabled: true, staffRecipients: ["calisan-nairobi@ornek.com"], staffAmounts: true }, "nairobi");
+    await o.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, "nairobi", { switchDay: "2026-11-01" }, "P8b-3 testi"));
+    try {
+      const bas = o.giden.length;
+      assert.equal(await gun.sendDayEndEmail(o.db, o.seed.d1, "nairobi", "human", SIMDI, { noPavoWait: true }), "sent");
+      assert.equal(await gun.sendStaffDayEnd(o.db, o.seed.d1, "nairobi", SIMDI), "sent");
+      const giden = o.giden.slice(bas);
+      assert.deepEqual(
+        giden.map((g) => g.to),
+        [["kasa-nairobi@ornek.com"], ["calisan-nairobi@ornek.com"]],
+      );
+      for (const g of giden) {
+        const t = `${g.subject}\n${g.html}\n${g.text}`.replaceAll("\u00a0", " ");
+        assert.doesNotMatch(t, /₺|\bTL\b/, g.subject);
+        assert.match(t, /777\.777 KES/, g.subject);
+        assert.doesNotMatch(t, /\d,\d+ KES/, `${g.subject}: şilinde kesir yok`);
+      }
+      assert.match(giden[0].subject, /Nairobi/);
+    } finally {
+      await o.db.delete(s.branchSettings).where(and(eq(s.branchSettings.grp, ASILPOS_GROUP.id), eq(s.branchSettings.branchId, "nairobi")));
+      await o.db.delete(s.asilposDayEnds).where(eq(s.asilposDayEnds.branchId, "nairobi"));
+      await o.db.delete(s.notificationLog).where(eq(s.notificationLog.branchId, "nairobi"));
+    }
   });
 
   // ---------------------------------------------------------------- (b, c) İşlem kartları

@@ -18,6 +18,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { parsePosDay } from "../src/lib/asilpos/day";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -188,7 +189,7 @@ describe("önceki gün iadeleri: veritabanında kabul, saklama, kasa ve Satışl
     assert.equal(extras.unreceipted ?? null, null);
     assert.equal(extras.iadeler?.count, 3);
     // Kayıtlı raporun metni: iade ve kasa bölümleri kasanın metniyle aynı
-    const metin = await reportTextSections(rep, "Marina");
+    const metin = await reportTextSections(rep, "Marina", ANA_PARA_BICIMI);
     const kasaBlock = (title: string) => KASA_METNI.split("\n\n").find((b) => b.startsWith(title));
     assert.equal(metin.find((x) => x.key === "iade")?.lines.join("\n"), kasaBlock("*Önceki gün iadeleri*"));
     assert.equal(metin.find((x) => x.key === "kasa")?.lines.join("\n"), kasaBlock("*Kasa (nakit)*"));

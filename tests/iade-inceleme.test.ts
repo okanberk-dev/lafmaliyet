@@ -252,6 +252,7 @@ test("okunamayan blok: gün okunur, nedeni sonuçta; otomatik raporun notu ve g�
       renderDayEnd({
         branchName: "Marina",
         date: d.date,
+        para: ANA_PARA_BICIMI,
         z: d.z,
         payments: d.payments,
         ikram: [],

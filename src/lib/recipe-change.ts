@@ -9,7 +9,7 @@ import type { ProposedProduct, RecipeSnapshot } from "@/server/db/schema";
 
 import { SIZE_LABELS } from "./constants";
 import { cleanName, formulaStartMessage, isUnpriced, nameKey, readMoneyText, startsLikeFormula, type MoneyRead } from "./count-item";
-import { money, num } from "./format";
+import { num, type ParaBicimi } from "./format";
 
 export type { ProposedProduct, RecipeSnapshot };
 export type SnapshotLine = RecipeSnapshot["items"][number];
@@ -247,10 +247,11 @@ const SIZE_ORDER: ProductSize[] = ["M", "L", "Tek"];
 /**
  * Zil: bekleyen yeni ürün önerileri ad (nameKey) ve öneren başına tek satır, boyları birlikte, en eskisi önce.
  * "Yeni ürün önerisi: Çilekli Latte · Medium, Large (Ayşe)". Personel satış fiyatı yazdıysa `body`'de boy boy:
- * "Önerilen fiyat: Medium 165 ₺, Large 185 ₺".
+ * "Önerilen fiyat: Medium 165 ₺, Large 185 ₺". `para`: menünün fiyatının biçimi (Türkiye'nin menüsü: Türk lirası)
  */
 export function groupNewProposals<T extends { id: number; name: string; size: ProductSize; by: string; message: string | null; price?: number | null }>(
   rows: T[],
+  para: ParaBicimi,
 ): { ids: number[]; name: string; sizes: ProductSize[]; by: string; message: string | null; title: string; body: string }[] {
   type Group = { ids: number[]; name: string; sizes: ProductSize[]; by: string; message: string | null; prices: Map<ProductSize, number> };
   const groups = new Map<string, Group>();
@@ -265,7 +266,7 @@ export function groupNewProposals<T extends { id: number; name: string; size: Pr
   }
   return [...groups.values()].map(({ prices, ...g }) => {
     const sizes = [...g.sizes].sort((a, b) => SIZE_ORDER.indexOf(a) - SIZE_ORDER.indexOf(b));
-    const priced = sizes.filter((x) => prices.has(x)).map((x) => `${SIZE_LABELS[x]} ${money(prices.get(x))}`);
+    const priced = sizes.filter((x) => prices.has(x)).map((x) => `${SIZE_LABELS[x]} ${para.money(prices.get(x))}`);
     const body = [priced.length ? `Önerilen fiyat: ${priced.join(", ")}` : null, g.message ? `Not: ${g.message}` : null].filter(Boolean).join(" · ");
     return { ...g, sizes, title: `Yeni ürün önerisi: ${g.name} · ${sizes.map((x) => SIZE_LABELS[x]).join(", ")} (${g.by})`, body: body || "Satış fiyatını yazıp onaylayın" };
   });

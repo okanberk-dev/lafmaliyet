@@ -25,6 +25,7 @@ import {
   sizePhrase,
   takenIssue,
 } from "../src/lib/recipe-change";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const products = [
@@ -84,7 +85,7 @@ test("zil: bekleyen yeni ürün önerileri ad ve öneren başına tek satır, bo
     { id: 6, name: "Çilekli Latte", size: "M" as const, by: "Ayşe", message: "müşteriler soruyor" },
     { id: 9, name: "çilekli latte", size: "M" as const, by: "Mehmet", message: null },
   ];
-  const g = groupNewProposals(rows);
+  const g = groupNewProposals(rows, ANA_PARA_BICIMI);
   assert.equal(g.length, 2);
   assert.deepEqual(g[0].ids, [7, 6]);
   assert.deepEqual(g[0].sizes, ["M", "L"]);
@@ -100,13 +101,13 @@ test("zil: personelin önerdiği satış fiyatı boy boy gövdede", () => {
   const [g] = groupNewProposals([
     { id: 1, name: "Çilekli Matcha", size: "L" as const, by: "Ayşe", message: null, price: 205 },
     { id: 2, name: "Çilekli Matcha", size: "M" as const, by: "Ayşe", message: "müşteriler soruyor", price: 185.5 },
-  ]);
+  ], ANA_PARA_BICIMI);
   assert.equal(g.body, "Önerilen fiyat: Medium 185,50\u00a0₺, Large 205\u00a0₺ · Not: müşteriler soruyor");
   // Yalnız bir boyun fiyatı yazıldıysa o
   const [h] = groupNewProposals([
     { id: 3, name: "Mango Soda", size: "M" as const, by: "Can", message: null, price: null },
     { id: 4, name: "Mango Soda", size: "L" as const, by: "Can", message: null, price: 120 },
-  ]);
+  ], ANA_PARA_BICIMI);
   assert.equal(h.body, "Önerilen fiyat: Large 120\u00a0₺");
   const bell = read("src/server/actions/notifications.ts");
   assert.match(bell, /price: r\.proposedPrice \}\)\),/);

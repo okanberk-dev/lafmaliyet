@@ -719,7 +719,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     ]),
   );
   assert.deepEqual(imports, {
-    "@/app/panel/bugun/logic": ["DayTask", "cafeLines", "dayTasks", "daySummary", "splitTasks"].sort(),
+    "@/app/panel/bugun/logic": ["DayTask", "acikIsler", "bugunKartlari", "cafeLines", "dayTasks", "daySummary", "splitTasks"].sort(),
     "@/app/panel/bugun/rows-ops": ["soldOutLine"],
     // Para kapısı (P6): seçili kapsamın adı ve ekran dışı çıktı kaydı (saf)
     "@/lib/branches": ["ALL_BRANCHES", "branchScopeLabel"],
@@ -728,8 +728,6 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/lib/calc/pos-paste": ["posMatchKey"],
     "@/lib/prices/pos": ["combineTillPos"],
     "@/lib/kisisel-ucret": ["sesGunOlgulari", "sesOdemeSatiri"],
-    // Bugün'ün satırlarının para biçimi (dayTasks)
-    "@/lib/para": ["ANA_PARA_BICIMI"],
     "@/lib/user-reminders": ["dueGroup"],
     "@/lib/waste": ["productLabel"],
     "@/server/ai/assistant/read-tools": ["DayIkramRead", "ReadToolDeps", "TaskRead"],
@@ -751,6 +749,9 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/server/data/today-safe": ["safe"],
     "@/server/data/user-reminders": ["loadDueReminders"],
     "@/server/db": ["getDb", "schema as s"],
+    // Bugün'ün süzgeci ve satırlarının para biçimi okuma kapsamının şubesinden (P8; sayfanın aynısı)
+    "@/server/ekran-tipi": ["seciliParaBirimi", "seciliSubeTipi"],
+    "@/server/para": ["seciliPara"],
     "@/server/asilpos/status": ["loadAsilposCard"],
     "@/server/pos/tills": ["loadPosTills", "loadSwitchDays"],
     "@/server/vardiya/store": ["loadShiftWeek", "shiftsOn", "todayShifts"],

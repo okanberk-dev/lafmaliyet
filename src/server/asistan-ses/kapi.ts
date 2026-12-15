@@ -5,7 +5,9 @@ import { VIEW_AREA_KEYS, type BranchViewPrefs } from "@/lib/branch-view";
 import { ALL_BRANCHES, type BranchRow, type BranchScope, branchScopeLabel } from "@/lib/branches";
 import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import type { Role } from "@/lib/constants";
+import { paraBicimi, type ParaBicimi } from "@/lib/format";
 import { fitOutput, foldName, ToolInputError } from "@/lib/mcp/answers/common";
+import { subeParaBirimi, subeParasi } from "@/lib/para";
 import { can, managerWithoutBranch } from "@/lib/roles";
 import { clientIp, createLimiter } from "@/server/auth/rate-limit";
 
@@ -203,6 +205,18 @@ export function paraKapisiHedefi(arac: SesAracAdi, kapsam: BranchScope, sube: un
 }
 
 /**
+ * Sesli okunuşun para biçimi (P8): okumanın şubesinin; "hepsi" kapsamında gövdedeki adın tutabileceği şubelerin (hepsi aynı
+ * para birimindeyse), ad yoksa "Tümü" (ana para birimi). Adaylar farklı para birimindeyse ya da şube kütükte yoksa her
+ * tutar "—" (yanlış işaretle okunmaz)
+ */
+export function sesParasi(kapsam: BranchScope, sube: unknown, subeler: readonly BranchRow[]): ParaBicimi {
+  const hedefler = kapsam !== ALL_BRANCHES ? subeler.filter((b) => b.id === kapsam) : typeof sube === "string" ? subeAdaylari(sube, subeler) : [];
+  if (kapsam === ALL_BRANCHES && !hedefler.length) return subeParasi(null);
+  const birimler = new Set(hedefler.map((b) => subeParaBirimi(b)));
+  return birimler.size === 1 ? subeParasi(hedefler[0]) : paraBicimi(null);
+}
+
+/**
  * Okumanın şube görünümü: kapsam tek şubeyse kişinin kayıtlı tercihi ne derse desin bütün alanlar şube kipinde ("firma"
  * kipi okumayı "Tümü"ye açar: src/lib/branch-view.ts › viewScope); "Tümü"de kişinin tercihi aynen. İstekte panel oturumu
  * olmadığı için kilit (`effectiveView`) burada kurulur
@@ -292,6 +306,8 @@ export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Prom
   // çözücüsü ne olursa olsun; sesli asistanın kendi araçlarında ikinci kilit ek-okuyucular.ts › kapsamla)
   const kapali = paraKapisiHedefi(arac, secim.kapsam, args.sube, subeler);
   if (kapali) return Response.json({ tamam: true, arac, veri: kapaliYanit(branchScopeLabel(kapali.hedef, subeler), kapali.metin) }, { headers: BASLIK });
+  // Tutarların okunuşu okunan şubenin para biriminde ("Tümü" ana para birimi)
+  const para = sesParasi(secim.kapsam, args.sube, subeler);
   if (secim.sube !== undefined) args.sube = secim.sube;
   // Tek şubelik okumada "firma" görünümü öteki şubeleri de okurdu: ret (bu kanalın araçlarında görünüm girdisi yok; testle
   // kilitli, ikinci kilit)
@@ -300,7 +316,7 @@ export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Prom
   try {
     const out = await sureli(deps.calistir({ arac: tanim, args, kapsam: secim.kapsam, kullanici: k, base: deps.base(req) }), ARAC_SURESI_MS);
     const ham = JSON.parse(fitOutput(out, CIKTI_EN_UZUN)) as Record<string, unknown>;
-    const veri = sesVerisi(ham, arac) as Record<string, unknown>;
+    const veri = sesVerisi(ham, para, arac) as Record<string, unknown>;
     const adaylar = adaylarOf(arac, args, ham).map((a) => temizMetin(a, 80));
     try {
       // Yazan aracın satırını okuyucusu yazar (ürün ve öneriyle); okuma satırı yalnız okuyan araçlarda

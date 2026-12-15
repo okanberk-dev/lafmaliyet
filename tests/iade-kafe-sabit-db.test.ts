@@ -21,6 +21,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { parsePosDay } from "../src/lib/asilpos/day";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -174,7 +175,7 @@ describe("kafe sabit: iadeler bloğu olmayan gün veritabanında bugünkü gibi"
         fark: c.cashDiff,
         durum,
         epostalar: sent.slice(bas).map((m) => ({ to: m.to, subject: m.subject, text: m.text, html: m.html })),
-        metin: await reportTextSections(rep, b.name),
+        metin: await reportTextSections(rep, b.name, ANA_PARA_BICIMI),
       });
     });
   }

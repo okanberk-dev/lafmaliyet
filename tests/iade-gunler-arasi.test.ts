@@ -297,6 +297,7 @@ test("beklenen nakit: örnek (açılış 28.630, nakit iade 11.230, sayılan 17.
     renderDayEnd({
       branchName: "Marina",
       date: d.date,
+      para: ANA_PARA_BICIMI,
       z,
       payments: d.payments,
       ikram: [],
@@ -468,6 +469,7 @@ test("gün sonu e-postası: iade bölümü WhatsApp düzeninde bir kez, belgeler
     renderDayEnd({
       branchName: "Marina",
       date: d.date,
+      para: ANA_PARA_BICIMI,
       z: d.z,
       payments: d.payments,
       ikram: d.ikram,

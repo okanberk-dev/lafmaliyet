@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { daySummary, dayTasks, splitTasks, type CashLite, type DayFacts, type DayTask } from "../src/app/panel/bugun/logic";
+import { acikIsler, daySummary, dayTasks, splitTasks, type CashLite, type DayFacts, type DayTask } from "../src/app/panel/bugun/logic";
 import { posZSchema } from "../src/lib/asilpos/day";
 import { DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { createModel, isPartTime } from "../src/lib/calc/engine";
@@ -131,10 +131,12 @@ function gun(o: Partial<DayFacts> = {}): DayFacts {
 
 const taskRead = (t: DayTask): TaskRead => ({ title: t.title, status: t.status, ...(t.badge ? { badge: t.badge } : {}), detail: t.detail, href: t.href });
 
-/** src/server/assistant-reads/index.ts › todayFor'un aynısı (kaynak bekçisi aşağıda) */
+/** src/server/assistant-reads/index.ts › todayFor'un aynısı (kaynak bekçisi aşağıda); şube Türk lirasıyla, tipi seçilmemiş */
 function bugun(f: DayFacts, ses: boolean) {
   const facts = ses ? sesGunOlgulari(f) : f;
-  const tasks = ses ? dayTasks(facts, ANA_PARA_BICIMI).map((t) => sesOdemeSatiri(t, facts.payments)) : dayTasks(facts, ANA_PARA_BICIMI);
+  const para = ANA_PARA_BICIMI;
+  const [tip, birim] = [null, para.birim];
+  const tasks = acikIsler(ses ? dayTasks(facts, para).map((t) => sesOdemeSatiri(t, facts.payments)) : dayTasks(facts, para), tip, birim);
   const split = splitTasks(tasks);
   const summary = daySummary(tasks, 0);
   return { headline: summary.headline, next: split.next ? taskRead(split.next) : null, now: split.now.map(taskRead), later: split.later.map(taskRead), done: split.done.map(taskRead), cafe: [], reminders: 0 };
@@ -149,7 +151,7 @@ async function bugunOzeti(f: DayFacts, ses: boolean) {
   const deps = new Proxy({ today: async () => bugun(f, ses), kapali: async () => null }, { get: (t, k) => (k in t ? t[k as "today"] : cagrilmaz) }) as unknown as ReadToolDeps;
   const tool = readTools(deps).find((t) => t.name === "bugun_ozeti")!;
   const out = await tool.run({} as never, { ...ctx, now: NOON, ...(ses ? { sesKanali: true as const } : {}) });
-  return ses ? sesVerisi(JSON.parse(JSON.stringify(out)), "bugun_ozeti") : out;
+  return ses ? sesVerisi(JSON.parse(JSON.stringify(out)), ANA_PARA_BICIMI, "bugun_ozeti") : out;
 }
 
 // ---------------------------------------------------------------- Bugün
@@ -240,7 +242,7 @@ const ORNEK = {
 
 test("ortak süzgeç: her araçta serbest metin alanları ve kasa çıkışı düşer; ürün, hammadde, kategori, şube, tedarikçi adları kalır", () => {
   for (const arac of SES_ARAC_ADLARI) {
-    const v = sesVerisi(ORNEK, arac) as Record<string, unknown> & typeof ORNEK;
+    const v = sesVerisi(ORNEK, ANA_PARA_BICIMI, arac) as Record<string, unknown> & typeof ORNEK;
     const text = JSON.stringify(v);
     for (const k of ["urun", "hammadde", "kategori", "sube", "tedarikci", "ad", "kisi"] as const) assert.equal(v[k], ORNEK[k], `${arac} ${k}`);
     assert.equal(v.ic[0].urun, "Mocha", arac);
@@ -272,8 +274,8 @@ test("ortak süzgeç: her araçta serbest metin alanları ve kasa çıkışı d�
   for (const a of Object.keys(SES_METIN_ISTISNALARI)) assert.ok((SES_ARAC_ADLARI as readonly string[]).includes(a), a);
   for (const a of ["bugun_ozeti", "kasa_raporlari", "asilpos_durumu", "ara", "urun_karliligi", "zam_etkisi"]) assert.equal(a in SES_METIN_ISTISNALARI, false, a);
   // İstisnalı araçta panelin notu kalır
-  assert.deepEqual(sesVerisi({ not: "Bu gün için planlı çalışan yok." }, "vardiya"), { not: "Bu gün için planlı çalışan yok." });
-  assert.deepEqual(sesVerisi({ not: "Bu gün için planlı çalışan yok." }, "kasa_raporlari"), {});
+  assert.deepEqual(sesVerisi({ not: "Bu gün için planlı çalışan yok." }, ANA_PARA_BICIMI, "vardiya"), { not: "Bu gün için planlı çalışan yok." });
+  assert.deepEqual(sesVerisi({ not: "Bu gün için planlı çalışan yok." }, ANA_PARA_BICIMI, "kasa_raporlari"), {});
   // Kasa çıkışı her araçta, istisnasız
   for (const k of KASA_CIKIS_ALANLARI) for (const arac of SES_ARAC_ADLARI) assert.equal(sesteDuserMi(k, arac), true, `${arac} ${k}`);
   for (const k of SERBEST_METIN_ALANLARI.filter((x) => x !== "not")) for (const arac of SES_ARAC_ADLARI) assert.equal(sesteDuserMi(k, arac), true, `${arac} ${k}`);
@@ -315,7 +317,7 @@ test("bekleyen_isler: hatırlatıcı başlığı sarmalayıcı olmadan da süzge
   const t = readTools(deps).find((x) => x.name === "bekleyen_isler")!;
   const ham = (await t.run({ limit: 20 } as never, { base: "", now: NOON, user: { id: 1, role: "admin" } } as never)) as Record<string, unknown>;
   assert.match(JSON.stringify(ham), /Mehmet'e 3\.000 ₺ avans/, "panel asistanında aynen");
-  const v = sesVerisi(JSON.parse(JSON.stringify(ham)), "bekleyen_isler") as { hatirlaticilarim: Record<string, unknown>[] };
+  const v = sesVerisi(JSON.parse(JSON.stringify(ham)), ANA_PARA_BICIMI, "bekleyen_isler") as { hatirlaticilarim: Record<string, unknown>[] };
   assert.deepEqual(v.hatirlaticilarim, [{ gun: TODAY, saat: "10:30" }]);
   assert.doesNotMatch(JSON.stringify(v), /Mehmet|3\.000|avans/);
   // Sarmalayıcıyla: yalnız sayı ve saat, zil yok notu
@@ -327,7 +329,7 @@ test("kasa_raporlari: kasadan çıkan toplam (tek satırlı günde kişinin avan
   const r = { date: "2026-11-02", zTotal: 12_400, cash: 3_100, card: 9_300, mealCard: 0, online: 0, other: 0, openingCash: 500, cashIn: 0, cashOut: 2_222, countedCash: 378, handedOver: 1_000, cashDiff: 0, revision: 1 };
   const mcp = cashReportSummary([r], { from: "2026-11-02", to: "2026-11-02", through: "2026-11-02", firstReport: "2026-11-01", before: null, base: ctx.base });
   assert.equal(mcp.toplam.gunIcindeCikan, 2_222, "MCP aynen");
-  const ses = JSON.stringify(sesVerisi(JSON.parse(JSON.stringify(mcp)), "kasa_raporlari"));
+  const ses = JSON.stringify(sesVerisi(JSON.parse(JSON.stringify(mcp)), ANA_PARA_BICIMI, "kasa_raporlari"));
   assert.doesNotMatch(ses, /2222|2\.222|gunIcindeCikan|gunIcindeGiren|teslimEdilen/);
   assert.match(ses, /"zToplam":12400/);
   assert.match(ses, /"kasaFarkiToplam":0/);
@@ -381,7 +383,7 @@ test("gun_sonu (ses): çok günlü okumada kasadan çıkan tutar açılış zinc
   assert.equal(harcamaTuret(sizinti, GS_D), 2_765, "harcama ve sayılan atılsa da açılış zinciri tutarı verir");
 
   // Asistan kanalı: dar çıktı + ortak süzgeç (uçtaki sıra)
-  const ses = sesVerisi(JSON.parse(JSON.stringify(SES_DAR_CIKTI.gun_sonu(ham, GS_NOW))), "gun_sonu") as { gunSonlari: { gun: string; kasaSayimi: Record<string, unknown> }[] };
+  const ses = sesVerisi(JSON.parse(JSON.stringify(SES_DAR_CIKTI.gun_sonu(ham, GS_NOW))), ANA_PARA_BICIMI, "gun_sonu") as { gunSonlari: { gun: string; kasaSayimi: Record<string, unknown> }[] };
   assert.equal(harcamaTuret(ses, GS_D), null, "türetilemez");
   for (const g of ses.gunSonlari) assert.deepEqual(Object.keys(g.kasaSayimi).sort(), ["durum", "kasaFarki", "kasaFarkiOkunur"], g.gun);
   assert.equal(ses.gunSonlari[0].kasaSayimi.durum, "tuttu");
@@ -392,7 +394,7 @@ test("gun_sonu (ses): çok günlü okumada kasadan çıkan tutar açılış zinc
   assert.deepEqual((ses.gunSonlari[0] as unknown as { odemeler: { nakit: number } }).odemeler.nakit, 3_340);
 
   // İkinci kilit: sarmalayıcı olmadan yalnız ortak süzgeç de zinciri keser
-  const yalnizSuzgec = sesVerisi(mcp, "gun_sonu");
+  const yalnizSuzgec = sesVerisi(mcp, ANA_PARA_BICIMI, "gun_sonu");
   assert.equal(harcamaTuret(yalnizSuzgec, GS_D), null, "süzgeç tek başına da");
   for (const g of (yalnizSuzgec as typeof ses).gunSonlari) assert.deepEqual(Object.keys(g.kasaSayimi).sort(), ["durum", "kasaFarki", "kasaFarkiOkunur"]);
 
@@ -503,7 +505,7 @@ test("kaynak: dar biçim yalnız asistan kanalında; MCP sunucusu ve panel asist
   assert.match(reads, /return pendingFor\(user, loadPanelNotifications\);/, "panel asistanının bekleyen işleri aynen");
   // Testteki Bugün okuması todayFor'un aynısı
   assert.match(reads, /const facts = opts\.ses \? sesGunOlgulari\(data\.facts\) : data\.facts;/);
-  assert.match(reads, /const tasks = opts\.ses \? dayTasks\(facts, ANA_PARA_BICIMI\)\.map\(\(t\) => sesOdemeSatiri\(t, facts\.payments\)\) : dayTasks\(facts, ANA_PARA_BICIMI\);/);
+  assert.match(reads, /const tasks = acikIsler\(opts\.ses \? dayTasks\(facts, para\)\.map\(\(t\) => sesOdemeSatiri\(t, facts\.payments\)\) : dayTasks\(facts, para\), tip, birim\);/);
   const ses = read("src/server/asistan-ses/varsayilan.ts");
   assert.match(ses, /sesKanali: true/);
   assert.match(ses, /todayFor\(ben, \{ ses: true \}\)/);
@@ -512,7 +514,7 @@ test("kaynak: dar biçim yalnız asistan kanalında; MCP sunucusu ve panel asist
   assert.deepEqual(Object.keys(SES_DAR_CIKTI).sort(), ["bekleyen_isler", "gun_sonu"]);
   // gun_sonu'nun panel asistanındaki kaynağı main'deki gibi (dar biçim yalnız sarmalayıcıda)
   assert.doesNotMatch(read("src/server/ai/assistant/read-tools.ts"), /sesKanali|kisisel-ucret|sesGunSonu/);
-  assert.match(read("src/server/asistan-ses/kapi.ts"), /sesVerisi\(ham, arac\)/, "süzgeç aracın adıyla");
+  assert.match(read("src/server/asistan-ses/kapi.ts"), /sesVerisi\(ham, para, arac\)/, "süzgeç aracın adıyla, okunan şubenin para biriminde");
   // Önceki turların izin listesi (tam ad, Paraşüt, hatırlatıcı türü) kaldırıldı: ölü kod yok
   const mod = read("src/lib/kisisel-ucret.ts");
   assert.doesNotMatch(mod, /tamAd|sesKurali|gorunenOdemeler|sesNakitPlani|sesTedarikcileri|IZINLI_TURLER|SesIzinleri|parasutFaturalari/);

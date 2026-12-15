@@ -6,6 +6,7 @@ import { test } from "node:test";
 
 import { badgeText, overdueCount } from "../src/components/panel/nav";
 import { BELL_PAYMENT_LIMIT, paymentBellRows } from "../src/lib/bell-payments";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import type { UpcomingStatus } from "../src/lib/reminders";
 
 const item = (n: number, status: UpcomingStatus, daysLeft = status === "overdue" ? -n : status === "today" ? 0 : 3) => ({
@@ -19,7 +20,7 @@ const item = (n: number, status: UpcomingStatus, daysLeft = status === "overdue"
 });
 
 test("sığan liste olduğu gibi; 'sonra' olanlar zile girmez", () => {
-  const rows = paymentBellRows([item(1, "overdue"), item(2, "today"), item(3, "soon"), item(4, "later")]);
+  const rows = paymentBellRows([item(1, "overdue"), item(2, "today"), item(3, "soon"), item(4, "later")], ANA_PARA_BICIMI);
   assert.deepEqual(
     rows.map((r) => [r.id, r.kind, r.unread]),
     [
@@ -31,12 +32,12 @@ test("sığan liste olduğu gibi; 'sonra' olanlar zile girmez", () => {
   assert.equal(overdueCount(rows), 1);
   assert.equal(BELL_PAYMENT_LIMIT, 8);
   // Tam 8 satır sığar, özet yok
-  assert.equal(paymentBellRows(Array.from({ length: 8 }, (_, i) => item(i + 1, "overdue"))).length, 8);
+  assert.equal(paymentBellRows(Array.from({ length: 8 }, (_, i) => item(i + 1, "overdue")), ANA_PARA_BICIMI).length, 8);
 });
 
 test("12 gecikmiş ödeme: 7 satır + '5 ödeme daha' özeti; rozet 12 → '9+'", () => {
   const items = Array.from({ length: 12 }, (_, i) => item(i + 1, "overdue"));
-  const rows = paymentBellRows(items);
+  const rows = paymentBellRows(items, ANA_PARA_BICIMI);
   assert.equal(rows.length, 8);
   const sum = rows.at(-1)!;
   assert.equal(sum.title, "5 ödeme daha");
@@ -59,7 +60,7 @@ test("özetin içinde gecikmiş yoksa rozete bir şey eklemez; sayılar türüne
     item(9, "soon"),
     item(10, "soon"),
   ];
-  const rows = paymentBellRows(items);
+  const rows = paymentBellRows(items, ANA_PARA_BICIMI);
   const sum = rows.at(-1)!;
   assert.equal(sum.title, "3 ödeme daha");
   assert.equal(sum.kind, "warning");

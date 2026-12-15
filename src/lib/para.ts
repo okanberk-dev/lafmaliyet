@@ -40,6 +40,15 @@ export function subeninParasi(branches: readonly Pick<BranchRow, "id" | "currenc
 }
 
 /**
+ * Satırın şubesinin biçimi, kütükten (zil satırı, Onaylar'ın kartı): şube kütükte yoksa her tutar "—". Satır düşmez, Türk
+ * lirası da varsayılmaz
+ */
+export function kutukParasi(branches: readonly Pick<BranchRow, "id" | "currency">[], branchId: string): ParaBicimi {
+  const sube = branches.find((b) => b.id === branchId);
+  return sube ? subeParasi(sube) : paraBicimi(null);
+}
+
+/**
  * Seçimin para birimi kodu: "Tümü"de ana para birimi, tek şubede şubeninki; kütükte olmayan şubede null (bilinmiyor). Kütük
  * yalnız tek şube seçiliyken okunur
  */

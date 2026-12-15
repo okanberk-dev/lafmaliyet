@@ -15,7 +15,6 @@ import { addDays, todayTR } from "@/lib/reminders";
 import { waitedText } from "@/lib/staff-requests";
 import { ekranTipteAcik } from "@/lib/sube-tipi";
 import { LATE_WINDOW_DAYS, staffWasteResult, wasteDeletedNotice, wasteItemText } from "@/lib/waste-requests";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 import type { PanelNotification } from "@/server/actions/notifications";
 import type { CurrentUser } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -29,6 +28,7 @@ import { countProgress, countProgressByBranch } from "@/server/data/count-progre
 import { myKaraokeRequests, pendingKaraokeSummary } from "@/server/data/karaoke-requests";
 import { deletedForOwner, myWasteRequests, pendingWasteSummary } from "@/server/data/waste-requests";
 import { seciliSubeTipi } from "@/server/ekran-tipi";
+import { seciliPara } from "@/server/para";
 import type { DigestBox } from "@/server/notify/digest-template";
 
 /*
@@ -222,8 +222,10 @@ async function countAlertNotifications(user: CurrentUser, now: Date): Promise<Pa
     const timeLabel = day === today ? "Bugün" : day === addDays(today, -1) ? "Dün" : dateTR(day);
     out.push({ id: edit.id, kind: "info", title: edit.title, body: edit.body, href: edit.href, timeLabel, unread: true, group: "uyari" });
   }
+  // Bugün'ün sayım satırı gibi seçili şubenin biçimiyle (yabancı şubede satır zilin süzgeciyle düşer: Stok sayımı kapalı)
+  const para = await seciliPara();
   for (const u of extras) {
-    const n = unpricedExtrasNotice(u, ANA_PARA_BICIMI);
+    const n = unpricedExtrasNotice(u, para);
     if (n) out.push({ ...n, kind: "warning", timeLabel: "", unread: true, group: "uyari" });
   }
   return out;

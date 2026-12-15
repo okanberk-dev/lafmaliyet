@@ -19,11 +19,11 @@ import {
   type CorrectionPayloadT,
   type ProposedFields,
 } from "@/lib/cash-requests";
-import { money, type ParaBicimi } from "@/lib/format";
+import { type ParaBicimi } from "@/lib/format";
 import { unreceiptedCashOut } from "@/lib/asilpos/prefill";
 import { dayMonthTR, monthTitleTR } from "@/lib/reminders";
 import { waitedText, type StaffRequestKind, type StaffRequestStatus } from "@/lib/staff-requests";
-import { currentTillBranch } from "@/server/branch-scope";
+import { currentBranches, currentTillBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { mergedOf, type MergeBase } from "@/server/cash/requests";
 import { closedDayCards, type ClosedDayCard } from "@/server/closed-days";
@@ -36,7 +36,7 @@ import { getDb, schema as s } from "@/server/db";
 import { kayitParasi } from "@/server/para";
 import { ownRequests } from "@/server/staff-requests/core";
 import { kurus } from "@/lib/money";
-import { ANA_PARA_BICIMI, subeParaBirimi } from "@/lib/para";
+import { kutukParasi, subeParaBirimi } from "@/lib/para";
 
 /*
  * Kasa isteklerinin okuyucuları (docs/KASA-RAPORU.md › Sonradan düzeltme ve silme isteği; docs/ONAYLAR.md). Personelin
@@ -309,9 +309,10 @@ export async function loadCashRequestQueue(now = new Date(), scope: BranchScope 
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
 }
 
-/** Kayıtlı raporun düzeltme ve silme isteklerinin kartları */
+/** Kayıtlı raporun düzeltme ve silme isteklerinin kartları; tutarlar raporun şubesinin para biriminde */
 async function dayRequestCards(now: Date): Promise<((CorrectionCard | DeleteCard) & { branchId: string })[]> {
   const db = getDb();
+  const branches = await currentBranches();
   const rows = await db
     .select({
       id: s.staffRequests.id,
@@ -343,6 +344,7 @@ async function dayRequestCards(now: Date): Promise<((CorrectionCard | DeleteCard
     const id = reportIdOf(r.payload);
     const report = id !== null ? byId.get(id) : undefined;
     if (!report || !r.day || report.date !== r.day) continue;
+    const para = kutukParasi(branches, report.branchId);
     const base: CardBase & { branchId: string } = {
       branchId: report.branchId,
       id: r.id,
@@ -358,9 +360,9 @@ async function dayRequestCards(now: Date): Promise<((CorrectionCard | DeleteCard
       if (!DeletePayload.safeParse(r.payload).success) continue;
       const [{ n }] = await db.select({ n: count() }).from(s.cashReportPhotos).where(eq(s.cashReportPhotos.reportId, report.id));
       const summary = [
-        `Z ${money(report.zTotal)}`,
-        `sayılan ${money(report.countedCash)}`,
-        diffText(report.cashDiff, ANA_PARA_BICIMI),
+        `Z ${para.money(report.zTotal)}`,
+        `sayılan ${para.money(report.countedCash)}`,
+        diffText(report.cashDiff, para),
         `sayan ${report.countedByName ?? report.submittedByName}`,
         n ? `${n} fotoğraf` : null,
       ]
@@ -378,17 +380,17 @@ async function dayRequestCards(now: Date): Promise<((CorrectionCard | DeleteCard
     const parsed = CorrectionPayload.safeParse(r.payload);
     if (!parsed.success) continue;
     const p = parsed.data;
-    const { current, merged, changes } = mergedOf(report, p, ANA_PARA_BICIMI);
+    const { current, merged, changes } = mergedOf(report, p, para);
     const after: CashRevisionData = { ...merged.fields, discounts: merged.fields.discounts ?? null, cashDiff: computeCash(merged.fields).cashDiff, countedByName: merged.countedByName };
-    const lines = resultLines(current.data, after, ANA_PARA_BICIMI);
+    const lines = resultLines(current.data, after, para);
     const threeCols =
       report.revision !== p.baseRevision
         ? threeColumns(p.base, current.data, after, [
-            ...proposalChanges(p.base, p.proposed, ANA_PARA_BICIMI).map((c) => c.key),
+            ...proposalChanges(p.base, p.proposed, para).map((c) => c.key),
             // Öneriden sonra değişen alanlar da (yöneticinin arada yaptığı düzeltme: onayda korunur)
-            ...revisionChanges(p.base, current.data, ANA_PARA_BICIMI).map((c) => c.key),
+            ...revisionChanges(p.base, current.data, para).map((c) => c.key),
             ...changes.map((c) => c.key),
-          ])
+          ], para)
         : null;
     let receipts: CorrectionCard["receipts"] = null;
     if (changes.some((c) => c.key === "cashOut")) {
@@ -416,18 +418,19 @@ async function dayRequestCards(now: Date): Promise<((CorrectionCard | DeleteCard
 }
 
 /** Üç sütunun satırları: öneri anı, şimdi ve onaydan sonra (yalnız herhangi birinde değişen alanlar, form sırasıyla) */
-function threeColumns(atProposal: CashRevisionData, now: CashRevisionData, after: CashRevisionData, keys: readonly FieldChange["key"][]): ThreeColRow[] {
+function threeColumns(atProposal: CashRevisionData, now: CashRevisionData, after: CashRevisionData, keys: readonly FieldChange["key"][], para: ParaBicimi): ThreeColRow[] {
   const wanted = new Set(keys);
   return (Object.keys(CHANGE_LABELS) as FieldChange["key"][])
     .filter((k) => wanted.has(k))
-    .map((k) => ({ label: CHANGE_LABELS[k], atProposal: fieldValue(k, atProposal, ANA_PARA_BICIMI), now: fieldValue(k, now, ANA_PARA_BICIMI), after: fieldValue(k, after, ANA_PARA_BICIMI) }));
+    .map((k) => ({ label: CHANGE_LABELS[k], atProposal: fieldValue(k, atProposal, para), now: fieldValue(k, now, para), after: fieldValue(k, after, para) }));
 }
 
 // ---------------------------------------------------------------- Zil (yönetici)
 
 /**
  * Yöneticinin zilinde bekleyen kasa istekleri (düzeltme, silme, geç rapor): istek başına satır (başlık ve gövde yükten).
- * `scope`: tek şube seçiliyken yalnız o şubenin kasasının istekleri (şube kapsamı C P1-1; konudaki ya da yükteki şube)
+ * `scope`: tek şube seçiliyken yalnız o şubenin kasasının istekleri (şube kapsamı C P1-1; konudaki ya da yükteki şube).
+ * Tutarlar isteğin şubesinin para biriminde ("Tümü"de de satır satır; P8)
  */
 export async function pendingCashBellRows(scope: BranchScope = ALL_BRANCHES): Promise<{ id: number; bumpedAt: Date; createdAt: Date; title: string; body: string; branchId: string }[]> {
   const [day, late] = await Promise.all([dayBellRows(), lateBellRows()]);
@@ -435,6 +438,7 @@ export async function pendingCashBellRows(scope: BranchScope = ALL_BRANCHES): Pr
 }
 
 async function dayBellRows(): Promise<{ id: number; bumpedAt: Date; createdAt: Date; title: string; body: string; branchId: string }[]> {
+  const branches = await currentBranches();
   const rows = await getDb()
     .select({
       id: s.staffRequests.id,
@@ -453,11 +457,12 @@ async function dayBellRows(): Promise<{ id: number; bumpedAt: Date; createdAt: D
   return rows.flatMap((r) => {
     if (!r.day) return [];
     const branchId = cashSubjectBranch(r.subject);
+    const para = kutukParasi(branches, branchId);
     if (r.kind === "kasa-silme") return [{ id: r.id, bumpedAt: r.bumpedAt, createdAt: r.createdAt, branchId, ...deleteBell({ date: r.day, by: r.requestedByName, reason: r.message }) }];
     const p = CorrectionPayload.safeParse(r.payload);
     if (!p.success) return [];
-    const changes = proposalChanges(p.data.base, p.data.proposed, ANA_PARA_BICIMI);
+    const changes = proposalChanges(p.data.base, p.data.proposed, para);
     const after = computeCash({ ...p.data.proposed }).cashDiff;
-    return [{ id: r.id, bumpedAt: r.bumpedAt, createdAt: r.createdAt, branchId, ...correctionBell({ date: r.day, by: r.requestedByName, changes, before: computeCash(p.data.base).cashDiff, after }, ANA_PARA_BICIMI) }];
+    return [{ id: r.id, bumpedAt: r.bumpedAt, createdAt: r.createdAt, branchId, ...correctionBell({ date: r.day, by: r.requestedByName, changes, before: computeCash(p.data.base).cashDiff, after }, para) }];
   });
 }
