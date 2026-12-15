@@ -29,8 +29,8 @@ export async function saveProfitTarget(input: z.input<typeof targetSchema>): Pro
     const { scope, amount } = targetSchema.parse(input);
     const branches = await listBranches();
     if (scope !== ALL_BRANCHES && !branches.some((b) => b.id === scope && b.kind === "fiziksel")) throw new UserError("Şube bulunamadı");
-    // Hedef ay sonu tahminiyle karşılaştırılır; tahmin Türkiye'nin KDV'si ve bordrosuyla kurulur (P11): yabancı para birimli
-    // şubeye hedef yazılmaz. Genel bakış P10a'dan beri o şubede açık ("hazir"; src/lib/ekran-para.ts): P3'ün para kapısı
+    // Hedef ay sonu tahminiyle karşılaştırılır; tahmin Türkiye'nin bordrosuyla ve mal maliyetiyle kurulur (ülkeye göre
+    // bordro yok; P11 yalnız KDV hariç ciroyu ve kayıtlı giderlerle kârı getirdi): yabancı para birimli şubeye hedef yazılmaz. Genel bakış P10a'dan beri o şubede açık ("hazir"; src/lib/ekran-para.ts): P3'ün para kapısı
     // (paraAcikOlmali) reddetmeyeceği için kapı burada
     if (yabanciParaKapsami(scope, branches)) throw new UserError(YABANCI_KAR_HEDEFI);
     const db = getDb();

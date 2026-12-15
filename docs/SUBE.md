@@ -800,6 +800,9 @@ birindedir:
   stok kartı tutarı şubenin para biriminde yazar. Yaklaşan ödemeler kartı (işletme geneli Türk lirası) ve "Ayın işleri
   Genel bakış'ta" bağlantısı (Genel bakış orada açık ama ayın işlerini çizmez; P10a) çizilmez; Yapılacaklar'da kapalı ekrana götüren satır (ödeme,
   fatura, onay, fiyat, sayım) yoktur, kasa satırları şubenin para biriminde kalır.
+
+### Para birimi: yabancı şubenin hazır raporları (P10a, P10b, P11; 15 Aralık 2026)
+
 - **Genel bakış, Satışlar ve Gelir-gider yabancı para birimli şubede açık** (P10a, 0.90.0, 15 Aralık 2026): tutarlar
   şubenin para biriminde (KES kuruşsuz), para dönüşümü yok. Türkiye'nin KDV'si, bordrosu, ürün kataloğu ya da işletme
   geneli Türk lirası kayıtlarıyla kurulan kartlar çizilmez; başta "Kenya şubesinde KDV hariç rakamlar henüz
@@ -808,6 +811,17 @@ birindedir:
   bağlanmaz, P7); Gelir-gider'de salt okunur yıl tablosu (açık gün, KDV dahil ciro, şubenin kendi sabit giderleri ve
   harcamaları). Kâr hedefi ve Gelir-gider'in elle hücresi o şubede reddedilir; Türkiye ürününe bağlayan ve ürün açan
   Satışlar eylemleri P7'nin metniyle reddedilir. Kart kart liste [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
+- **Yabancı şubede KDV hariç ciro ve kayıtlı giderlerle kâr** (P11, 0.92.0, 15 Aralık 2026): Genel bakış ve Gelir-gider
+  ayın KDV hariç cirosunu şubenin ülkesinin oranıyla bulur (Ayarlar'ın Türk oranıyla değil; Kenya %16): günün KDV'si
+  kasanın KDV dökümünden, dökümü olmayan gün ülkenin standart oranıyla, ay günlerin toplamı; ciro ay bilgisinden
+  yazıldıysa ayın tamamı aynı oranla. Kâr "kayıtlı giderlerle"dir: KDV hariç ciro − şubenin kendi sabit giderleri ve
+  aylık harcamaları (Gelir-gider'de gösterilen satırlar); mal stoğunun değişimi ve bordro dahil değil, maaşlar Aylık
+  harcamalar'a yazıldıysa girer. Genel bakış'ta "Net satış (KDV hariç)" ve "Kâr / zarar (kayıtlı giderlerle)" kartları,
+  Gelir-gider'de "Aylık ciro (KDV hariç)" ve kâr satırı; iki ekran aynı sayıyı verir. Ay sonu tahmini, kâr hedefi,
+  başabaş ve brüt marj kapalı kalır (Türkiye bordrosu ve Türk lirası mal maliyeti). Ülkenin vergi tablosu yoksa KDV
+  hariç ciro hesaplanmaz, P10a'nın notu kalır. Kenya'nın kasa günü P12'ye kadar kabul edilmediği için bugün bütün
+  günler oranla bölünür. Türkiye şubelerinde ve "Tümü"de hiçbir şey değişmedi. Kural ve gerekçe
+  [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
 - **Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme yabancı para birimli şubede açık** (P10b, 0.91.0,
   15 Aralık 2026): şubenin kendi kalemleri, harcamaları, zayi kayıtları ve kasa farkları şubenin para biriminde (KES
   kuruşsuz) yazılır ve gösterilir; para dönüşümü yok. Maaşlar, kira stopajı, faturadaki KDV, başabaş, işletme geneli
@@ -815,12 +829,12 @@ birindedir:
   neden düştüğünü söyler. Formda yalnız aynı para birimli şubeler seçilir, "İşletme geneli" yok. Tutar yazan eylem
   kaydın şubesine bakar (`ayniParaKaydi`): Tuzla ya da "Tümü" seçiliyken yabancı şubenin kaydına, yabancı şube
   seçiliyken Türkiye şubesinin ya da işletme genelinin kaydına yazılmaz. Personelin zayi isteği o şubede gönderilmez
-  (Onaylar kapalı). Şube karşılaştırma, İşçilik / ciro ve Kaçak raporu "para"da kaldı (KDV hariç ciro ve bordro P11,
-  reçete maliyeti ve sayım P12). Ayrıntı [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
+  (Onaylar kapalı). Şube karşılaştırma, İşçilik / ciro ve Kaçak raporu "para"da kaldı (lira ile şilin aynı tabloda
+  toplanamaz, ülkeye göre bordro yok; reçete maliyeti ve sayım P12). Ayrıntı [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
 - **Kafenin hazır ekranları Kasa raporu, Bugün, Genel bakış, Satışlar, Gelir-gider, Sabit giderler, Aylık harcamalar,
   Zayi & ikram ve Kayıp önleme** (öbür hazır ekranlar mağazanın; mağazada Zayi & ikram tipte kapalı). Biçimleyicinin
-  temeli geldi (P5; `paraBicimi`, `seciliPara`, `useParaBicimi`; adımlar [PARA-BICIMI.md](PARA-BICIMI.md)); sıradaki
-  işler P11 (KDV hariç ciro) ve P12 (kasanın günü). Ekranını dönüştüren iş onu "hazır"a taşır ve
+  temeli geldi (P5; `paraBicimi`, `seciliPara`, `useParaBicimi`; adımlar [PARA-BICIMI.md](PARA-BICIMI.md)); KDV hariç
+  ciro ve kayıtlı giderlerle kâr P11'de geldi; sıradaki iş P12 (kasanın günü). Ekranını dönüştüren iş onu "hazır"a taşır ve
   sekme çubuğuna seçili şubenin para birimini verir; hazır ekranın ağacı tl ailesini doğrudan almaz, "₺" / " TL" yazmaz.
 
 ### Para birimi: kapalı ekranlar ve eylemler

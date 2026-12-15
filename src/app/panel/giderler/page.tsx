@@ -80,7 +80,7 @@ async function ExpensesContent() {
   const scope = await currentBranchScope();
   // Seçili şubenin para birimi (P10b): yabancı para birimli şubede yalnız şubenin kendi kalemleri ve yatırımları, şubenin
   // para biriminde (veri kümesi zaten yalnız onları getirir: dataset.ts fixedInScope, investments.ts). Maaşlar (Türkiye
-  // bordrosu), kira stopajı, başabaş (KDV hariç ciro ve brüt marj; P11) ve işletme geneli kalemler orada çizilmez
+  // bordrosu), kira stopajı, başabaş (brüt marj Türk lirası mal maliyetinden) ve işletme geneli kalemler orada çizilmez
   const [para, paraBirimi] = await Promise.all([seciliPara(), seciliParaBirimi()]);
   const yabanci = yabanciParada(para.birim);
   // Kütük istekte bir kez okunur: yatırımların para koşulu aynısını okur (currentBranches)
@@ -111,7 +111,7 @@ async function ExpensesContent() {
   // Yabancı şubede maaş ve stopaj yok: toplam şubenin kendi kalemlerinin aylık karşılığı
   const bySection = yabanci ? fixedSectionTotals(own, st, cur, 0, false) : fixedSectionTotals(own, st, cur, model.personnel.total);
   // Başabaş Genel bakış ve Analiz'le aynı kuraldan (breakEvenOf, denetim E-59): her ay girilen harcamalar dahil, son
-  // kapanmış online ayın brüt kârı düşülmüş. Yabancı şubede çizilmez (KDV hariç ciro ve brüt marj Türkiye'nin; P11)
+  // kapanmış online ayın brüt kârı düşülmüş. Yabancı şubede çizilmez (brüt marj Türk lirası mal maliyetiyle ve reçeteyle)
   const be = yabanci ? null : breakEvenOf(model, cur);
   const investTotals = investmentTotals(investments, scope);
   // İşletme geneli giderler alanı "Yalnız not" kipinde (şube ayrımı parça 6): işletme geneli sabit gider kalemi veri

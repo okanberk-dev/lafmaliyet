@@ -267,8 +267,8 @@ export function MonthInfoForm({
   /** Ayın kayıtlı ikramı (`asilpos`: geçiş gününden itibaren AsilPOS'tan gelen satır sayısı, count'un içinde) */
   recordedIkram?: { count: number; menuValue: number; asilpos?: number };
   /**
-   * Kartlı satış oranı alanı (POS komisyonunun payı). Yabancı para birimli şubede false: komisyon ve KDV hariç ciro orada
-   * henüz hesaplanmıyor (P11), alanın etkisi olmazdı
+   * Kartlı satış oranı alanı (POS komisyonunun payı). Yabancı para birimli şubede false: kart komisyonu orada
+   * hesaplanmıyor (KDV'ye bağlı değil, ayrı iş), alanın etkisi olmazdı
    */
   kartOrani?: boolean;
   className?: string;
