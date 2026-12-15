@@ -31,6 +31,7 @@ import { loadSwitchDays } from "@/server/pos/tills";
 import { modposFallbackBranches } from "@/server/modpos/fallback";
 import { loadModposSheets, type ModposSheet } from "@/server/modpos/store";
 import { kurus } from "@/lib/money";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 
 /**
  * Kasa raporunun gideceği adresler, WhatsApp ve çalışanların kısa gün sonu e-postası: şube başına (docs/SUBE.md › Şube
@@ -638,7 +639,7 @@ export async function cashReportIntegrity(r: CashReportDTO): Promise<CashReportI
     nextReportAfter(r.date, r.branchId),
     r.revision > 1 ? cashRevisionsFor([r.id]) : Promise.resolve([]),
   ]);
-  return integrityOf(r, prev, next, revisions);
+  return integrityOf(r, prev, next, revisions, ANA_PARA_BICIMI);
 }
 
 /** Bu ayın kasa raporu var mı (ay bilgisinin boş alanları oradan dolar) */

@@ -27,6 +27,7 @@ import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { getDb, schema as s } from "@/server/db";
 import { kurus } from "@/lib/money";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 
 /*
  * Geç kasa raporunun okuyucuları (docs/KASA-RAPORU.md › Geç rapor; plan docs/planlar/personel-yetki.md §2.6). Personelin
@@ -330,7 +331,7 @@ export async function lateCards(now = new Date()): Promise<(LateCard & { branchI
     // sütunlarının kuralı, plan §6.1); değilse zincir önceki ve sonraki saklanan kümülatifle denetlenir
     const read = okcReadFigures(photos.readings);
     const sameRead = read !== null && zNoNumber(read.zNo) !== null && zNoNumber(read.zNo) === zNoNumber(fields.okcZNo) && read.total !== null && fields.okcTotal != null && Math.abs(read.total - fields.okcTotal) <= 0.01;
-    const okcChain = okcLateChain({ zNo: fields.okcZNo, total: fields.okcTotal, cumTotal: sameRead ? read.cumTotal : null }, okcPrev, okcNext);
+    const okcChain = okcLateChain({ zNo: fields.okcZNo, total: fields.okcTotal, cumTotal: sameRead ? read.cumTotal : null }, okcPrev, okcNext, ANA_PARA_BICIMI);
     const carry = kurus(fields.countedCash - fields.handedOver);
     const prevCheck = chain.prev ? carryCheck(date, fields.openingCash, { date: chain.prev.date, amount: chain.prev.carry }) : null;
     const nextCheck = chain.next ? carryCheck(chain.next.date, chain.next.openingCash, { date, amount: carry }) : null;
@@ -419,6 +420,6 @@ export async function lateBellRows(): Promise<{ id: number; bumpedAt: Date; crea
   return rows.flatMap((x) => {
     const p = LatePayload.safeParse(x.payload);
     if (!x.day || !p.success) return [];
-    return [{ id: x.id, bumpedAt: x.bumpedAt, createdAt: x.createdAt, branchId: lateBranchOf(p.data), ...lateBell({ date: x.day, by: x.requestedByName, zTotal: p.data.zTotal, cashDiff: p.data.cashDiff }) }];
+    return [{ id: x.id, bumpedAt: x.bumpedAt, createdAt: x.createdAt, branchId: lateBranchOf(p.data), ...lateBell({ date: x.day, by: x.requestedByName, zTotal: p.data.zTotal, cashDiff: p.data.cashDiff }, ANA_PARA_BICIMI) }];
   });
 }

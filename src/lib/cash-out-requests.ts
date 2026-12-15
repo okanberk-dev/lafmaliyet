@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { businessDate, diffText } from "./cash-report";
 import { cashOutShortLabel, type CashOutDocType, type CashOutKind } from "./cash-outs";
-import { money } from "./format";
+import type { ParaBicimi } from "./format";
 import { PHOTO_KIND_LABEL, RECEIPT_REQUEST_DAYS } from "./photo-rules";
 import { addDays, dayMonthTR, longDateTR } from "./reminders";
 
@@ -225,8 +225,8 @@ export const cashOutCardTitle = (op: CashOutOp, date: string) => `Kasadan çıka
 export const photoCardTitle = (kind: RemovablePhotoKind, date: string) => `Fotoğraf kaldırma · ${PHOTO_KIND_LABEL[kind]} · ${longDateTR(date)}`;
 
 /** Satırın kısa adı ve tutarı: "Migros · 412,50 ₺" (bildirim, işlem geçmişi) */
-export function lineText(l: Pick<CashOutLineT, "kind" | "amount" | "store" | "description">): string {
-  return `${cashOutShortLabel(l)} · ${money(l.amount)}`;
+export function lineText(l: Pick<CashOutLineT, "kind" | "amount" | "store" | "description">, para: ParaBicimi): string {
+  return `${cashOutShortLabel(l)} · ${para.money(l.amount)}`;
 }
 
 const KIND_WORD: Record<CashOutKind, string> = { harcama: "alışveriş", teslim: "teslim" };
@@ -234,15 +234,15 @@ const DOC_WORD: Record<CashOutDocType, string> = { fis: "fiş", e_arsiv: "e-Arş
 const shown = (v: string | null) => (v?.trim() ? v.trim() : "—");
 
 /** Önerinin satırın önceki hâline göre değişiklikleri: "Tutar: 400 ₺ → 412,50 ₺" (yoksa boş) */
-export function lineChanges(before: CashOutLineT, after: CashOutLineT): string[] {
+export function lineChanges(before: CashOutLineT, after: CashOutLineT, para: ParaBicimi): string[] {
   const out: string[] = [];
   if (before.kind !== after.kind) out.push(`Ne için: ${KIND_WORD[before.kind]} → ${KIND_WORD[after.kind]}`);
-  if (Math.abs(before.amount - after.amount) >= 0.005) out.push(`Tutar: ${money(before.amount)} → ${money(after.amount)}`);
+  if (Math.abs(before.amount - after.amount) >= 0.005) out.push(`Tutar: ${para.money(before.amount)} → ${para.money(after.amount)}`);
   if (shown(before.store) !== shown(after.store)) out.push(`${after.kind === "teslim" ? "Kime" : "Yer"}: ${shown(before.store)} → ${shown(after.store)}`);
   if (shown(before.description) !== shown(after.description)) out.push(`${after.kind === "teslim" ? "Açıklama" : "Ne alındı"}: ${shown(before.description)} → ${shown(after.description)}`);
   if ((before.receiptDate ?? null) !== (after.receiptDate ?? null)) out.push(`Fiş tarihi: ${before.receiptDate ? dayMonthTR(before.receiptDate) : "—"} → ${after.receiptDate ? dayMonthTR(after.receiptDate) : "—"}`);
   if (Math.abs((before.vat ?? 0) - (after.vat ?? 0)) >= 0.005 || (before.vat === null) !== (after.vat === null)) {
-    out.push(`KDV: ${before.vat === null ? "—" : money(before.vat)} → ${after.vat === null ? "—" : money(after.vat)}`);
+    out.push(`KDV: ${before.vat === null ? "—" : para.money(before.vat)} → ${after.vat === null ? "—" : para.money(after.vat)}`);
   }
   if (before.docType !== after.docType) out.push(`Belge: ${DOC_WORD[before.docType]} → ${DOC_WORD[after.docType]}`);
   if ((before.photoId ?? null) !== (after.photoId ?? null)) out.push(after.photoId ? "Fiş fotoğrafı eklendi" : "Fiş fotoğrafı kaldırıldı");
@@ -256,11 +256,12 @@ export function lineChanges(before: CashOutLineT, after: CashOutLineT): string[]
 export function cashOutChanged(
   before: CashOutBeforeT,
   now: { row: Omit<CashOutLineT, "categoryId"> & { updatedAt: string }; expense: { id: number; categoryId: number; updatedAt: string } | null } | null,
+  para: ParaBicimi,
 ): boolean {
   if (!now) return true;
   const r = now.row;
   if (r.updatedAt !== before.updatedAt) return true;
-  if (lineChanges(before, { ...r, categoryId: before.categoryId }).length) return true;
+  if (lineChanges(before, { ...r, categoryId: before.categoryId }, para).length) return true;
   const a = before.expense;
   const b = now.expense;
   if ((a === null) !== (b === null)) return true;
@@ -271,11 +272,11 @@ export function cashOutChanged(
  * Yöneticinin kartındaki kırmızı işaretler: tutar günün kasa açığına eşit (±1 ₺; açığı örtebilir), kapanmış güne teslim
  * ya da fişsiz çıkış ekleniyor. Silmede işaret yok.
  */
-export function cashOutFlags(o: { op: CashOutOp; line: Pick<CashOutLineT, "kind" | "amount" | "photoId"> | null; dayClosed: boolean; reportDiff: number | null }): string[] {
+export function cashOutFlags(o: { op: CashOutOp; line: Pick<CashOutLineT, "kind" | "amount" | "photoId"> | null; dayClosed: boolean; reportDiff: number | null }, para: ParaBicimi): string[] {
   const l = o.line;
   if (o.op === "sil" || !l) return [];
   const out: string[] = [];
-  if (o.reportDiff !== null && o.reportDiff < 0 && Math.abs(l.amount - Math.abs(o.reportDiff)) <= 1) out.push(`Tutar günün kasa açığıyla aynı (${diffText(o.reportDiff)})`);
+  if (o.reportDiff !== null && o.reportDiff < 0 && Math.abs(l.amount - Math.abs(o.reportDiff)) <= 1) out.push(`Tutar günün kasa açığıyla aynı (${diffText(o.reportDiff, para)})`);
   if (o.dayClosed && o.op === "ekle") {
     if (l.kind === "teslim") out.push("Kapanmış güne teslim ekleniyor");
     else if (l.photoId === null) out.push("Kapanmış güne fişsiz çıkış ekleniyor");
@@ -284,7 +285,7 @@ export function cashOutFlags(o: { op: CashOutOp; line: Pick<CashOutLineT, "kind"
 }
 
 /** İşlem geçmişinde personelin isteği: "21 Ekim Salı · ekleme · Migros · 412,50 ₺ · <not>" */
-export function cashOutRequestLog(o: { op: CashOutOp; day: string; line: CashOutLineT | null; before: CashOutLineT | null; note: string | null }): string {
+export function cashOutRequestLog(o: { op: CashOutOp; day: string; line: CashOutLineT | null; before: CashOutLineT | null; note: string | null }, para: ParaBicimi): string {
   const l = o.line ?? o.before;
-  return [longDateTR(o.day), CASH_OUT_OP_LABEL[o.op], l ? lineText(l) : null, o.note?.trim() ? o.note.trim().slice(0, 200) : null].filter(Boolean).join(" · ");
+  return [longDateTR(o.day), CASH_OUT_OP_LABEL[o.op], l ? lineText(l, para) : null, o.note?.trim() ? o.note.trim().slice(0, 200) : null].filter(Boolean).join(" · ");
 }

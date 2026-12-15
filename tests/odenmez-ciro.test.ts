@@ -12,6 +12,7 @@ import { kasaHint } from "../src/app/panel/satislar/sales-logic";
 import { kasaMonthLine, kasaValues, resolveMonth, tillMonths, type TillRow } from "../src/lib/cash-month";
 import { dayRevenue, REVENUE_TOLERANCE } from "../src/lib/cash-revenue";
 import { computeCash, type CashReportFields } from "../src/lib/cash-report";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const read = (p: string) => readFileSync(join(__dirname, "..", p), "utf8");
 /** Bölünmez boşluğu (₺ öncesi) düz boşluğa */
@@ -173,10 +174,10 @@ test("günün raporu: olması gereken nakit ve kasa farkı ödenmezden etkilenme
 test("Kasa'nın ay satırı düşülen ödenmezi söyler", () => {
   const [t] = tillMonths([row("2026-10-01"), row("2026-10-02")], "2026-10-02", "2026-10-01");
   const info = resolveMonth("2026-10", undefined, t);
-  assert.equal(plain(kasaMonthLine(info)!), "Bu ayın açık gün ve cirosu kasa raporlarından (ödenmez / ikram 1.000 ₺ düşüldü)");
+  assert.equal(plain(kasaMonthLine(info, ANA_PARA_BICIMI)!), "Bu ayın açık gün ve cirosu kasa raporlarından (ödenmez / ikram 1.000 ₺ düşüldü)");
   // Düşülen yoksa cümle bugünküyle aynı
   const [plainT] = tillMonths([row("2026-10-01", { zTotal: 10_000 }), row("2026-10-02", { zTotal: 10_000 })], "2026-10-02", "2026-10-01");
-  assert.equal(kasaMonthLine(resolveMonth("2026-10", undefined, plainT))!, "Bu ayın açık gün ve cirosu kasa raporlarından");
+  assert.equal(kasaMonthLine(resolveMonth("2026-10", undefined, plainT), ANA_PARA_BICIMI)!, "Bu ayın açık gün ve cirosu kasa raporlarından");
 });
 
 test("Satışlar'da cironun açıklaması düşülen ödenmezi söyler, öteki alanlar değişmez", () => {

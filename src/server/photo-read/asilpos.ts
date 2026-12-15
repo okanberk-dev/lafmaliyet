@@ -11,6 +11,7 @@ import { slipWithZTraces, type AsilposOkcDevice } from "@/lib/photo-read/okc";
 import { parsePavoOcr } from "@/lib/photo-read/pavo-ocr";
 import { OKC_SHORT_TASK, OKC_TASK, SYSTEM } from "@/lib/photo-read/prompts";
 import { KasaOkcRaw, type KasaOkc } from "@/lib/photo-read/schemas";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { aiConfigured, extractImage, loadAiSettings, type AiResult } from "@/server/ai/claude";
 import { OKC_EFFORT, OKC_MAX_TOKENS, type AiClient, type AiImageType, type AiTimeouts } from "@/server/ai/run";
 import { schema as s, type DB } from "@/server/db";
@@ -132,7 +133,7 @@ export async function readAsilposDayPhoto(
   // Okuyan model: istenen; sunucu tarafı yedek model yanıt verdiyse o (ai_calls.served_model)
   const step = (res: AiResult<KasaOkc>, model: string): ReadStep => (res.ok ? { ok: true, data: res.data, model: res.fallback ? res.servedModel : model } : { ok: false, code: res.code, message: res.message });
   const differs = (raw: KasaOkc) => {
-    const c = asilposPhotoCheck({ day, reads: [{ photoId, raw, error: null, source: "ai" }], bankPos: device.bankPos, okc: device.okc, report });
+    const c = asilposPhotoCheck({ day, reads: [{ photoId, raw, error: null, source: "ai" }], bankPos: device.bankPos, okc: device.okc, report }, ANA_PARA_BICIMI);
     return c.state === "fark" || c.state === "okunamadi";
   };
   const result = await runAsilposRead({

@@ -26,7 +26,7 @@ import {
 } from "@/lib/cash-report";
 import { cashSectionsHtml, cashSectionsText } from "@/lib/cash-text-email";
 import { button, C, callout, emailShell, esc, FONT, section, type Row } from "@/lib/email-kit";
-import { money } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 import { kasaHal } from "@/lib/asilpos/kasa-adi";
 import { asilposIkramCheck, type AsilposZKinds } from "@/lib/asilpos/ikram";
 import { okcHasFigures } from "@/lib/okc-z";
@@ -54,6 +54,8 @@ export function renderCashReport(
     by: string;
     revision: number;
     submittedAt: Date;
+    /** Raporun şubesinin para biçimi */
+    para: ParaBicimi;
     waste?: DayWaste | null;
     /** Panelde kayıtlı ikramın menü fiyatıyla değeri */
     ikramValue?: number | null;
@@ -107,9 +109,10 @@ export function renderCashReport(
   // AsilPOS gününde kart karşılaştırması kartla bahşiş ve cari tahsilatını (G11) ve yazarkasadan geçmeyen ödemeyi (Faz 2) düşer
   f = withCardExtra(f, meta.cardExtra, meta.offDevice, meta.kasa);
   const c = computeCash(f);
+  const para = meta.para;
   const branchName = meta.branch?.name ?? null;
-  const subject = reportSubject(f, meta.revision, branchName);
-  const headline = c.kind === "even" ? "Kasa tutuyor" : `${money(Math.abs(c.cashDiff))} ${c.kind === "short" ? "eksik" : "fazla"}`;
+  const subject = reportSubject(f, para, meta.revision, branchName);
+  const headline = c.kind === "even" ? "Kasa tutuyor" : `${para.money(Math.abs(c.cashDiff))} ${c.kind === "short" ? "eksik" : "fazla"}`;
   const time = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(meta.submittedAt);
   // Günün kasası (geçiş gününden itibaren AsilPOS; denetim E-39): ikram denetiminin cümlesi onun adıyla
   const kasa = meta.kasa ?? "Eski kasa";
@@ -121,14 +124,14 @@ export function renderCashReport(
   const laf = meta.asilposIkram ?? null;
   const ikramRows: Row[] = laf
     ? [
-        ...(laf.ikramValue ? [{ label: "AsilPOS'taki ikram", value: money(laf.ikramValue), sub: "menü fiyatıyla" }] : []),
-        ...(laf.zayiValue ? [{ label: "AsilPOS'ta zayi yazılan", value: money(laf.zayiValue), sub: "menü fiyatıyla" }] : []),
+        ...(laf.ikramValue ? [{ label: "AsilPOS'taki ikram", value: para.money(laf.ikramValue), sub: "menü fiyatıyla" }] : []),
+        ...(laf.zayiValue ? [{ label: "AsilPOS'ta zayi yazılan", value: para.money(laf.zayiValue), sub: "menü fiyatıyla" }] : []),
         // Faz 2: hazırlanmış iptal zayi tüketimidir; hazırlanmamış yalnız bilgi (ikisi de ödenmez tutarında yok)
-        ...(laf.iptalValue ? [{ label: "İptal, hazırlanmıştı (zayi)", value: money(laf.iptalValue), sub: "liste fiyatıyla" }] : []),
-        ...(laf.unprepared?.count ? [{ label: "İptal, hazırlanmamıştı", value: money(laf.unprepared.value), sub: `${laf.unprepared.count} kalem · tüketim değil` }] : []),
+        ...(laf.iptalValue ? [{ label: "İptal, hazırlanmıştı (zayi)", value: para.money(laf.iptalValue), sub: "liste fiyatıyla" }] : []),
+        ...(laf.unprepared?.count ? [{ label: "İptal, hazırlanmamıştı", value: para.money(laf.unprepared.value), sub: `${laf.unprepared.count} kalem · tüketim değil` }] : []),
       ]
     : meta.ikramValue
-      ? [{ label: "Panelde kayıtlı ikram", value: money(meta.ikramValue), sub: "menü fiyatıyla" }]
+      ? [{ label: "Panelde kayıtlı ikram", value: para.money(meta.ikramValue), sub: "menü fiyatıyla" }]
       : [];
   // AsilPOS gününde ikram AsilPOS'ta işaretlenir: personel paneli atlar, uyarı AsilPOS'un Z'si ile ikram listesini
   // karşılaştırır (ikisi de AsilPOS'un; fark varsa bilgi), panele girilen ürün ikramı sayılmadığı söylenir
@@ -139,11 +142,11 @@ export function renderCashReport(
     ? []
     : laf
     ? [
-        laf.offRevenue !== null ? asilposIkramCheck(laf.offRevenue, laf.listValue ?? laf.ikramValue + (laf.zayiValue ?? 0), laf.byKind) : null,
+        laf.offRevenue !== null ? asilposIkramCheck(laf.offRevenue, laf.listValue ?? laf.ikramValue + (laf.zayiValue ?? 0), para, laf.byKind) : null,
         laf.notCounted ? `Panele bu güne girilen ${laf.notCounted} ürün ikramı sayılmadı: ikram AsilPOS'tan geliyor.` : null,
       ].filter((x): x is string => x !== null)
     : f.offRevenue !== null && meta.ikramValue != null && Math.abs(f.offRevenue - meta.ikramValue) >= CASH_TOLERANCE
-      ? [`${kasaHal(kasa, "un", true)} ödenmez tutarı panelde kayıtlı ikramdan ${money(Math.abs(f.offRevenue - meta.ikramValue))} ${f.offRevenue > meta.ikramValue ? "fazla" : "az"}: kaydı eksik ikram olabilir.`]
+      ? [`${kasaHal(kasa, "un", true)} ödenmez tutarı panelde kayıtlı ikramdan ${para.money(Math.abs(f.offRevenue - meta.ikramValue))} ${f.offRevenue > meta.ikramValue ? "fazla" : "az"}: kaydı eksik ikram olabilir.`]
       : [];
   // Şubenin banka POS'u ve yazarkasanın sicil numarası (WhatsApp'ta yok): yazarkasa bölümü varsa. Yazarkasanın fiş sayısı
   // yöneticinin metninde günlük toplamın satırında; günlük toplam boşsa burada (eski e-postanın başlığındaki gibi)
@@ -160,8 +163,8 @@ export function renderCashReport(
   // laffogato.net: bilgi satırı, hesaba katılmaz (sitenin günü gece yarısında biter)
   const onlineRows: Row[] = meta.online
     ? [
-        { label: "Online (site + uygulama)", value: money(meta.online.online), sub: "uygulama ve web siparişleri, iadeler düşülmüş" },
-        { label: "Karaoke ön ödeme", value: money(meta.online.karaoke) },
+        { label: "Online (site + uygulama)", value: para.money(meta.online.online), sub: "uygulama ve web siparişleri, iadeler düşülmüş" },
+        { label: "Karaoke ön ödeme", value: para.money(meta.online.karaoke) },
       ]
     : [];
 
@@ -179,7 +182,7 @@ export function renderCashReport(
 
   const html = emailShell({
     subject,
-    preheader: `${headline} · Z ${money(f.zTotal)} · ${meta.by}`,
+    preheader: `${headline} · Z ${para.money(f.zTotal)} · ${meta.by}`,
     brandSubHtml: `Gün sonu kasa raporu · ${esc(`${reportNo(f.date)}${branchPart(branchName)}`)}`,
     dateLabel: longDateTR(f.date),
     cardHtml: `${cashSectionsHtml(sections)}

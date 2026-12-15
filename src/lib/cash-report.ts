@@ -2,7 +2,7 @@ import { kasaHal, kasaIc } from "./asilpos/kasa-adi";
 import { DEFAULT_BRANCH_ID } from "./branches";
 import { CASH_OUT_LINES_SHOWN, cashOutShortLine, type CashOutLine } from "./cash-outs";
 import { dayRevenue } from "./cash-revenue";
-import { money } from "./format";
+import type { ParaBicimi } from "./format";
 import { okcFromDevice, okcHasFigures, okcReconcile, sameVat, type OkcReconcileLine, type OkcReportFields, type OkcVatLine } from "./okc-z";
 import { asilposDiffsLine, type AsilposDiff } from "./asilpos/diffs";
 import { iadeTextLines, type IadeOzeti } from "./asilpos/iadeler";
@@ -106,9 +106,9 @@ export function diffKind(diff: number): DiffKind {
 }
 
 /** "120 ₺ eksik", "30 ₺ fazla", "Kasa tutuyor" */
-export function diffText(diff: number): string {
+export function diffText(diff: number, para: ParaBicimi): string {
   const k = diffKind(diff);
-  return k === "even" ? "Kasa tutuyor" : `${money(Math.abs(diff))} ${k === "short" ? "eksik" : "fazla"}`;
+  return k === "even" ? "Kasa tutuyor" : `${para.money(Math.abs(diff))} ${k === "short" ? "eksik" : "fazla"}`;
 }
 
 export interface CashResult {
@@ -258,8 +258,8 @@ export function carryCheck(date: string, openingCash: number, prev: { date: stri
 }
 
 /** "120 ₺ az", "30 ₺ fazla" (açılış devre göre) */
-export function carryDiffText(c: Pick<CarryCheck, "diff">): string {
-  return `${money(Math.abs(c.diff))} ${c.diff < 0 ? "az" : "fazla"}`;
+export function carryDiffText(c: Pick<CarryCheck, "diff">, para: ParaBicimi): string {
+  return `${para.money(Math.abs(c.diff))} ${c.diff < 0 ? "az" : "fazla"}`;
 }
 
 /**
@@ -388,7 +388,7 @@ const valueOf = (d: Partial<CashRevisionData>, k: ChangeKey) => (k === "cashIn" 
  * İki sürüm arasındaki değişiklikler. Tutarlar 0,005 hassasiyetle, boş "—"; metin alanı (not, neye çıktı) içeriği
  * yazılmadan "Not değişti". Değişiklik yoksa boş liste.
  */
-export function revisionChanges(before: Partial<CashRevisionData>, after: Partial<CashRevisionData>): FieldChange[] {
+export function revisionChanges(before: Partial<CashRevisionData>, after: Partial<CashRevisionData>, para: ParaBicimi): FieldChange[] {
   const out: FieldChange[] = [];
   for (const key of Object.keys(CHANGE_LABELS) as ChangeKey[]) {
     const quiet = QUIET_FIELDS.includes(key);
@@ -404,7 +404,7 @@ export function revisionChanges(before: Partial<CashRevisionData>, after: Partia
       ? String(a ?? "").trim() === String(b ?? "").trim()
       : (a === null && b === null) || (a !== null && b !== null && Math.abs(Number(a) - Number(b)) < 0.005);
     if (same) continue;
-    const shown = (v: string | number | null) => (v === null || v === "" ? "—" : PLAIN_FIELDS.includes(key) ? String(v) : money(Number(v)));
+    const shown = (v: string | number | null) => (v === null || v === "" ? "—" : PLAIN_FIELDS.includes(key) ? String(v) : para.money(Number(v)));
     out.push({ key, label: CHANGE_LABELS[key], from: quiet ? "" : shown(a), to: quiet ? "" : shown(b), sensitive: SENSITIVE.includes(key) });
   }
   return out;
@@ -604,6 +604,7 @@ export function historyOf(
     updatedAt: string;
   },
   revisions: CashRevisionRow[],
+  para: ParaBicimi,
   proposedBy?: ReadonlyMap<number, string>,
 ): { entries: RevisionEntry[]; first: { at: string; by: string | null } } {
   const snaps = [...revisions].filter((r) => r.revision < report.revision).sort((a, b) => a.revision - b.revision);
@@ -614,7 +615,7 @@ export function historyOf(
   const entries: RevisionEntry[] = [];
   for (let i = 1; i < versions.length; i++) {
     const v = versions[i];
-    const changes = revisionChanges(versions[i - 1].data, v.data);
+    const changes = revisionChanges(versions[i - 1].data, v.data, para);
     entries.push({
       revision: v.revision,
       at: v.at,
@@ -639,12 +640,13 @@ export function integrityOf(
   prev: { date: string; amount: number } | null,
   next: { date: string; openingCash: number } | null,
   revisions: CashRevisionRow[],
+  para: ParaBicimi,
 ): CashReportIntegrity {
   return {
     countedBy: r.countedByName,
     carry: carryCheck(r.date, r.openingCash, prev),
     next: next ? carryCheck(next.date, next.openingCash, { date: r.date, amount: kurus(r.countedCash - r.handedOver) }) : null,
-    changes: lastRevision(r, revisions)?.changes ?? null,
+    changes: lastRevision(r, revisions, para)?.changes ?? null,
   };
 }
 
@@ -659,10 +661,11 @@ export function stampTR(iso: string): string {
 export function lastRevision(
   report: CashReportFields & { revision: number; cashDiff: number; countedByName: string | null; submittedByName: string; updatedAt: string },
   revisions: CashRevisionRow[],
+  para: ParaBicimi,
 ): { changes: FieldChange[]; late: boolean } | null {
   const prev = revisions.find((r) => r.revision === report.revision - 1);
   if (!prev) return null;
-  const changes = revisionChanges(withCounter(prev.data, prev.submittedByName), revisionDataOf(report));
+  const changes = revisionChanges(withCounter(prev.data, prev.submittedByName), revisionDataOf(report), para);
   return { changes, late: isLateEdit(report.date, new Date(report.updatedAt)) && changes.some((c) => c.sensitive) };
 }
 
@@ -677,9 +680,10 @@ export function lateCorrections(
   report: Parameters<typeof historyOf>[0],
   revisions: CashRevisionRow[],
   viewer: number | null,
+  para: ParaBicimi,
   proposedBy?: ReadonlyMap<number, string>,
 ): { revision: number; by: string[]; changes: FieldChange[] } | null {
-  const late = historyOf(report, revisions, proposedBy).entries.filter((e) => e.late && (viewer === null || e.byId !== viewer));
+  const late = historyOf(report, revisions, para, proposedBy).entries.filter((e) => e.late && (viewer === null || e.byId !== viewer));
   if (!late.length) return null;
   const oldestFirst = [...late].reverse();
   return {
@@ -796,12 +800,12 @@ export const OFF_DEVICE_CARD_LABEL = "− Yazarkasadan geçmeyen kart";
  * WhatsApp ve e-posta metninin kart satırının eki: " (bahşiş / cari tahsilatı düşüldü)", " (yazarkasadan geçmeyen kart
  * düşüldü)" ya da ikisi birden; yöneticide tutarıyla; yoksa ""
  */
-export function cardExtraSuffix(extra: number | null | undefined, audience: CashTextAudience, offDeviceCard?: number | null): string {
+export function cardExtraSuffix(extra: number | null | undefined, audience: CashTextAudience, para: ParaBicimi, offDeviceCard?: number | null): string {
   const tips = extra && extra > 0 ? extra : 0;
   const off = offDeviceCard && offDeviceCard > 0 ? offDeviceCard : 0;
   if (!tips && !off) return "";
   if (audience === "admin") {
-    const parts = [tips ? `AsilPOS kartla bahşiş + cari tahsilatı ${money(tips)}` : null, off ? `${tips ? "" : "AsilPOS'ta "}yazarkasadan geçmeyen kart ${money(off)}` : null];
+    const parts = [tips ? `AsilPOS kartla bahşiş + cari tahsilatı ${para.money(tips)}` : null, off ? `${tips ? "" : "AsilPOS'ta "}yazarkasadan geçmeyen kart ${para.money(off)}` : null];
     return ` (${parts.filter(Boolean).join(" ve ")} düşüldü)`;
   }
   return ` (${[tips ? "bahşiş / cari tahsilatı" : null, off ? "yazarkasadan geçmeyen kart" : null].filter(Boolean).join(" ve ")} düşüldü)`;
@@ -845,9 +849,9 @@ export function photosLine(p: CashReportExtras["photos"], kasa?: CashReportExtra
 }
 
 /** Kasadan çıkan satırları: en çok altısı, kalanı "ve 2 kalem daha" */
-export function cashOutLines(lines: CashReportExtras["cashOuts"]): string[] {
+export function cashOutLines(lines: CashReportExtras["cashOuts"], para: ParaBicimi): string[] {
   if (!lines?.length) return [];
-  const shown = lines.slice(0, CASH_OUT_LINES_SHOWN).map((l) => `${cashOutShortLine(l)}${l.photo ? " 📷" : ""}`);
+  const shown = lines.slice(0, CASH_OUT_LINES_SHOWN).map((l) => `${cashOutShortLine(l, para)}${l.photo ? " 📷" : ""}`);
   return lines.length > CASH_OUT_LINES_SHOWN ? [...shown, `ve ${lines.length - CASH_OUT_LINES_SHOWN} kalem daha`] : shown;
 }
 
@@ -867,13 +871,13 @@ export interface CashReportIntegrity {
 }
 
 /** "Önceki devir 1.200 ₺ (21 Ekim): açılış 120 ₺ az" */
-export function carryWarning(c: CarryCheck): string {
-  return `Önceki devir ${money(c.carry)} (${dayMonthTR(c.prevDate)}): açılış ${carryDiffText(c)}`;
+export function carryWarning(c: CarryCheck, para: ParaBicimi): string {
+  return `Önceki devir ${para.money(c.carry)} (${dayMonthTR(c.prevDate)}): açılış ${carryDiffText(c, para)}`;
 }
 
 /** "22 Ekim açılışı (1.200 ₺) bu devirle tutmuyor" */
-export function nextWarning(c: CarryCheck): string {
-  return `${dayMonthTR(c.date)} açılışı (${money(c.opening)}) bu devirle tutmuyor`;
+export function nextWarning(c: CarryCheck, para: ParaBicimi): string {
+  return `${dayMonthTR(c.date)} açılışı (${para.money(c.opening)}) bu devirle tutmuyor`;
 }
 
 /** Başlıktaki kişi: "Mehmet", sayan başkaysa "Mehmet · sayan Ayşe" */
@@ -913,13 +917,13 @@ function changesLine(changes: FieldChange[], audience: CashTextAudience): string
  * Fotoğraftan farklı yazılan alan: "Kart (fotoğrafta 8.915 ₺)". Personelin metninde bloğa girmeyen yazarkasa rakamı
  * (günlük toplam, KDV, oranlar…) yalnız adıyla: "Günlük toplam (banka POS Z)"
  */
-function diffLine(d: PhotoDiff, audience: CashTextAudience): string {
-  if (audience === "admin" || !d.field.startsWith("okc") || OKC_STAFF_DIFF_VALUES.includes(d.field)) return photoDiffText(d, false);
+function diffLine(d: PhotoDiff, audience: CashTextAudience, para: ParaBicimi): string {
+  if (audience === "admin" || !d.field.startsWith("okc") || OKC_STAFF_DIFF_VALUES.includes(d.field)) return photoDiffText(d, para, false);
   return d.label.startsWith("Yazarkasa") ? d.label : `${d.label} (banka POS Z)`;
 }
 
 const TONE_MARK: Record<OkcReconcileLine["tone"], string> = { good: "✅", info: "ℹ️", warn: "⚠️" };
-const moreLess = (d: number) => `${money(Math.abs(d))} ${d > 0 ? "fazla" : "az"}`;
+const moreLess = (d: number, para: ParaBicimi) => `${para.money(Math.abs(d))} ${d > 0 ? "fazla" : "az"}`;
 
 /**
  * Banka POS Z bloğu (docs/planlar/okc-z.md §8). WhatsApp (`"staff"`): Z no, nakit, kredi kartı, kart satırı ve banka
@@ -932,6 +936,7 @@ const moreLess = (d: number) => `${money(Math.abs(d))} ${d > 0 ? "fazla" : "az"}
 export function okcTextBlock(
   f: CashTextFields & { cardExtra?: number | null; offDevice?: CashOffDevice | null },
   audience: CashTextAudience,
+  para: ParaBicimi,
   kasa: CashReportExtras["kasa"] = "Eski kasa",
 ): string[] {
   const k = kasa ?? "Eski kasa";
@@ -939,28 +944,28 @@ export function okcTextBlock(
   const same = (d: number) => Math.abs(d) < CASH_TOLERANCE;
   // AsilPOS'un kartla bahşiş ve cari tahsilatı (G11) ya da yazarkasadan geçmeyen kartı (Faz 2) düşüldüyse kart satırı
   // söyler (personelde tutarsız)
-  const extra = cardExtraSuffix(f.cardExtra, audience, f.offDevice?.card);
+  const extra = cardExtraSuffix(f.cardExtra, audience, para, f.offDevice?.card);
   if (!okcHasFigures(f)) {
     if (c.cardDiff === null) return [];
-    return ["*Kart*", `Banka POS: ${money(f.bankPos)} ${same(c.cardDiff) ? `✅ ${kasaIc(k)} ile aynı` : `⚠️ ${kasaHal(k, "tan")} ${moreLess(c.cardDiff)}`}${extra}`];
+    return ["*Kart*", `Banka POS: ${para.money(f.bankPos)} ${same(c.cardDiff) ? `✅ ${kasaIc(k)} ile aynı` : `⚠️ ${kasaHal(k, "tan")} ${moreLess(c.cardDiff, para)}`}${extra}`];
   }
   const admin = audience === "admin";
   const out = [`*${okcSectionTitle(kasa)}*`];
   if (f.okcZNo) out.push(`Z no: ${f.okcZNo}`);
   if (admin && f.okcTotal != null) {
-    out.push(`Günlük toplam: ${money(f.okcTotal)}${f.okcVatTotal != null ? ` (KDV ${money(f.okcVatTotal)})` : ""}${f.okcReceipts ? ` · ${f.okcReceipts} fiş` : ""}`);
+    out.push(`Günlük toplam: ${para.money(f.okcTotal)}${f.okcVatTotal != null ? ` (KDV ${para.money(f.okcVatTotal)})` : ""}${f.okcReceipts ? ` · ${f.okcReceipts} fiş` : ""}`);
   }
-  if (admin && f.okcVat?.length) out.push(`KDV dökümü: ${f.okcVat.map((l) => `%${l.rate} ${money(l.total)} (KDV ${money(l.vat)})`).join(" · ")}`);
-  if (f.okcCash != null) out.push(`• Nakit: ${money(f.okcCash)}`);
-  if (f.okcCard != null) out.push(`• Kredi kartı: ${money(f.okcCard)}`);
-  if (admin && f.okcMealCard) out.push(`• Yemek kartı: ${money(f.okcMealCard)}`);
-  if (admin && f.okcOther) out.push(`• Diğer: ${money(f.okcOther)}`);
+  if (admin && f.okcVat?.length) out.push(`KDV dökümü: ${f.okcVat.map((l) => `%${l.rate} ${para.money(l.total)} (KDV ${para.money(l.vat)})`).join(" · ")}`);
+  if (f.okcCash != null) out.push(`• Nakit: ${para.money(f.okcCash)}`);
+  if (f.okcCard != null) out.push(`• Kredi kartı: ${para.money(f.okcCard)}`);
+  if (admin && f.okcMealCard) out.push(`• Yemek kartı: ${para.money(f.okcMealCard)}`);
+  if (admin && f.okcOther) out.push(`• Diğer: ${para.money(f.okcOther)}`);
   if (c.cardDiff !== null) {
-    out.push(`${same(c.cardDiff) ? `✅ Kart ${kasaIc(k)} ile aynı` : `⚠️ ${c.cardSource === "okc" ? "Yazarkasa kartı" : "Banka gün sonu"} ${kasaHal(k, "tan")} ${moreLess(c.cardDiff)}`}${extra}`);
+    out.push(`${same(c.cardDiff) ? `✅ Kart ${kasaIc(k)} ile aynı` : `⚠️ ${c.cardSource === "okc" ? "Yazarkasa kartı" : "Banka gün sonu"} ${kasaHal(k, "tan")} ${moreLess(c.cardDiff, para)}`}${extra}`);
   }
-  if (f.bankPos !== null) out.push(`Banka gün sonu: ${money(f.bankPos)}`);
+  if (f.bankPos !== null) out.push(`Banka gün sonu: ${para.money(f.bankPos)}`);
   // Yöneticinin satırları (kart satırı yukarıda kısa hâliyle)
-  if (admin) for (const l of okcReconcile(f, "admin", k)) if (l.key !== "okc-card") out.push(`${TONE_MARK[l.tone]} ${l.text}`);
+  if (admin) for (const l of okcReconcile(f, "admin", para, k)) if (l.key !== "okc-card") out.push(`${TONE_MARK[l.tone]} ${l.text}`);
   return out;
 }
 
@@ -996,7 +1001,7 @@ const BLIND_DIFF_FIELDS: readonly AsilposDiff["field"][] = ["openingCash", "coun
  */
 export function whatsappText(
   f: CashReportFields,
-  meta: { by: string; revision?: number; waste?: DayWaste | null } & CashReportExtras & CashReportIntegrity & CashTextBranch,
+  meta: { by: string; revision?: number; waste?: DayWaste | null; para: ParaBicimi } & CashReportExtras & CashReportIntegrity & CashTextBranch,
   opts: CashTextOptions = {},
 ): string {
   return cashReportText(f, meta, "staff", opts);
@@ -1014,12 +1019,12 @@ export function revenueWord(c: Pick<CashResult, "offInZTotal">): string {
  * Fişsiz çıkışın yöneticiye satırı (Kontrol listesi, e-posta): "Fişsiz çıkış: 500 ₺ (kasadan çıkan satırlarından fazla)".
  * Rozet ve özet kısa adı (`unreceiptedLabel`) kullanır
  */
-export function unreceiptedText(amount: number): string {
-  return `${unreceiptedLabel(amount)} (kasadan çıkan satırlarından fazla)`;
+export function unreceiptedText(amount: number, para: ParaBicimi): string {
+  return `${unreceiptedLabel(amount, para)} (kasadan çıkan satırlarından fazla)`;
 }
 
 /** Fişsiz çıkışın kısa adı: ay listesinin rozeti ve tek gün görünümünün özeti */
-export const unreceiptedLabel = (amount: number) => `Fişsiz çıkış: ${money(amount)}`;
+export const unreceiptedLabel = (amount: number, para: ParaBicimi) => `Fişsiz çıkış: ${para.money(amount)}`;
 
 /**
  * Rapor metninin bölümünün anahtarı, WhatsApp metnindeki sırayla: başlık (rapor numarası, tarih ve kişi, Z no, fotoğraf,
@@ -1043,7 +1048,7 @@ export interface CashTextSection {
  */
 export function cashReportText(
   f: CashTextFields,
-  meta: { by: string; revision?: number; waste?: DayWaste | null } & CashReportExtras & CashReportIntegrity & CashTextBranch,
+  meta: { by: string; revision?: number; waste?: DayWaste | null; para: ParaBicimi } & CashReportExtras & CashReportIntegrity & CashTextBranch,
   audience: CashTextAudience,
   opts: CashTextOptions = {},
 ): string {
@@ -1059,11 +1064,12 @@ export function cashReportText(
  */
 export function cashReportSections(
   f: CashTextFields,
-  meta: { by: string; revision?: number; waste?: DayWaste | null } & CashReportExtras & CashReportIntegrity & CashTextBranch,
+  meta: { by: string; revision?: number; waste?: DayWaste | null; para: ParaBicimi } & CashReportExtras & CashReportIntegrity & CashTextBranch,
   audience: CashTextAudience,
   opts: CashTextOptions = {},
 ): CashTextSection[] {
   const blind = opts.blind === true;
+  const para = meta.para;
   if (blind) {
     // Kör kasa: sayımın rakamları ve onlardan çıkanlar hiçbir satıra girmesin (çağıran sıfırlamamış olsa da)
     f = { ...f, openingCash: 0, countedCash: 0, handedOver: 0, handedToName: null, note: staffAutoNote(blindNote(f.note), f) };
@@ -1080,47 +1086,47 @@ export function cashReportSections(
   if (zMeta) head.push(zMeta);
   const photos = photosLine(meta.photos, meta.kasa);
   if (photos) head.push(photos);
-  if (meta.photoDiffs?.length) head.push(`⚠️ Fotoğraftan farklı yazılan: ${meta.photoDiffs.map((d) => diffLine(d, audience)).join("; ")}`);
+  if (meta.photoDiffs?.length) head.push(`⚠️ Fotoğraftan farklı yazılan: ${meta.photoDiffs.map((d) => diffLine(d, audience, para)).join("; ")}`);
   // AsilPOS'un gün sonundan farklı yazılan (E-09): yalnız formun rakamları (personel de yazdı), her iki metinde
-  const asilposLine = asilposDiffsLine(meta.asilposDiffs ?? []);
+  const asilposLine = asilposDiffsLine(meta.asilposDiffs ?? [], para);
   if (asilposLine) head.push(`⚠️ ${asilposLine}`);
   if (meta.revision && meta.revision > 1 && meta.changes?.length) head.push(`*Değişen:* ${changesLine(meta.changes, audience)}`);
-  const outs = cashOutLines(meta.cashOuts);
-  const z = [`*${zSectionTitle(meta.kasa)}*`, `Toplam satış: ${money(f.zTotal)}`, ...paymentLines(f).map((p) => `• ${p.label}: ${money(p.amount)}`)];
-  if (f.discounts) z.push(`• İndirim: ${money(f.discounts)}`);
-  if (f.offRevenue) z.push(`• Ödenmez / ikram (ciro dışı): ${money(f.offRevenue)}`);
+  const outs = cashOutLines(meta.cashOuts, para);
+  const z = [`*${zSectionTitle(meta.kasa)}*`, `Toplam satış: ${para.money(f.zTotal)}`, ...paymentLines(f).map((p) => `• ${p.label}: ${para.money(p.amount)}`)];
+  if (f.discounts) z.push(`• İndirim: ${para.money(f.discounts)}`);
+  if (f.offRevenue) z.push(`• Ödenmez / ikram (ciro dışı): ${para.money(f.offRevenue)}`);
   // Ödenmez Z toplamının içindeyse ayın cirosuna girmeyen tutar burada da görünür (docs/KASA-RAPORU.md › Ciro ve ödenmez)
-  if (c.offInZTotal) z.push(`Ciro (ödenmez / ikram hariç): ${money(c.revenue)}`);
+  if (c.offInZTotal) z.push(`Ciro (ödenmez / ikram hariç): ${para.money(c.revenue)}`);
   if (Math.abs(c.paymentsDiff) >= CASH_TOLERANCE)
-    z.push(`⚠️ Ödeme türleri toplamı (${money(c.paymentsTotal)}) ${revenueWord(c)} ${money(Math.abs(c.paymentsDiff))} ${c.paymentsDiff > 0 ? "fazla" : "az"}`);
+    z.push(`⚠️ Ödeme türleri toplamı (${para.money(c.paymentsTotal)}) ${revenueWord(c)} ${para.money(Math.abs(c.paymentsDiff))} ${c.paymentsDiff > 0 ? "fazla" : "az"}`);
   const mark = c.kind === "short" ? "🔴" : c.kind === "over" ? "🟠" : "✅";
-  const cashIn = f.cashIn ? [`+ Gün içinde giren: ${money(f.cashIn)}`] : [];
-  const cashOut = f.cashOut || outs.length ? [`− Gün içinde çıkan: ${money(f.cashOut)}${f.cashOutNote ? ` (${f.cashOutNote})` : ""}`, ...outs.map((l) => `  · ${l}`)] : [];
+  const cashIn = f.cashIn ? [`+ Gün içinde giren: ${para.money(f.cashIn)}`] : [];
+  const cashOut = f.cashOut || outs.length ? [`− Gün içinde çıkan: ${para.money(f.cashOut)}${f.cashOutNote ? ` (${f.cashOutNote})` : ""}`, ...outs.map((l) => `  · ${l}`)] : [];
   const kasa = blind
     ? // Kör kasa: personelin dökümündeki gibi (CashBreakdown blind); açılış olmadan "+" yok
-      ["*Kasa (nakit)*", `Nakit satış: ${money(f.cash)}`, ...cashIn, ...cashOut, BLIND_TEXT.breakdown]
+      ["*Kasa (nakit)*", `Nakit satış: ${para.money(f.cash)}`, ...cashIn, ...cashOut, BLIND_TEXT.breakdown]
     : [
         "*Kasa (nakit)*",
-        `Açılış (devir): ${money(f.openingCash)}`,
-        ...(meta.carry ? [`⚠️ ${carryWarning(meta.carry)}`] : []),
-        `+ Nakit satış: ${money(f.cash)}`,
+        `Açılış (devir): ${para.money(f.openingCash)}`,
+        ...(meta.carry ? [`⚠️ ${carryWarning(meta.carry, para)}`] : []),
+        `+ Nakit satış: ${para.money(f.cash)}`,
         ...cashIn,
         ...cashOut,
         // Fişsiz çıkış yöneticinin metninde (e-posta); personelin WhatsApp'ında yok (bulgu 2)
-        ...(audience === "admin" && meta.unreceipted ? [`⚠️ ${unreceiptedText(meta.unreceipted)}`] : []),
-        `= Olması gereken: ${money(c.expectedCash)}`,
-        `Sayılan: ${money(f.countedCash)}`,
-        `${mark} *${c.kind === "even" ? "Kasa tutuyor" : diffText(c.cashDiff).toLocaleUpperCase("tr")}*`,
-        ...(f.handedOver ? [`Teslim edilen: ${handedOverLine(f.handedOver, f.handedToName ?? null)} · Ertesi güne devir: ${money(c.carryOver)}`] : [`Ertesi güne devir: ${money(c.carryOver)}`]),
-        ...(meta.next ? [`⚠️ ${nextWarning(meta.next)}`] : []),
+        ...(audience === "admin" && meta.unreceipted ? [`⚠️ ${unreceiptedText(meta.unreceipted, para)}`] : []),
+        `= Olması gereken: ${para.money(c.expectedCash)}`,
+        `Sayılan: ${para.money(f.countedCash)}`,
+        `${mark} *${c.kind === "even" ? "Kasa tutuyor" : diffText(c.cashDiff, para).toLocaleUpperCase("tr")}*`,
+        ...(f.handedOver ? [`Teslim edilen: ${handedOverLine(f.handedOver, f.handedToName ?? null, para)} · Ertesi güne devir: ${para.money(c.carryOver)}`] : [`Ertesi güne devir: ${para.money(c.carryOver)}`]),
+        ...(meta.next ? [`⚠️ ${nextWarning(meta.next, para)}`] : []),
       ];
-  const kart = okcTextBlock(f, audience, meta.kasa);
+  const kart = okcTextBlock(f, audience, para, meta.kasa);
   const waste = meta.waste?.ikram || meta.waste?.zayi ? ["*Zayi & ikram*", ...(meta.waste.ikram ? [`İkram: ${meta.waste.ikram}`] : []), ...(meta.waste.zayi ? [`Zayi: ${meta.waste.zayi}`] : [])] : [];
   const blocks: CashTextSection[] = [
     { key: "head", lines: head },
     { key: "z", lines: z },
     // Önceki gün iadeleri (KP-17a; kasanın metniyle aynı yerde ve satırlarla): iade yoksa bölüm yok
-    { key: "iade", lines: iadeTextLines(meta.iadeler, f.zTotal) },
+    { key: "iade", lines: iadeTextLines(meta.iadeler, f.zTotal, para) },
     { key: "kasa", lines: kasa },
     { key: "kart", lines: kart },
     { key: "waste", lines: waste },
@@ -1143,12 +1149,12 @@ export function cashReportSections(
  */
 export function cashEmailSections(
   f: CashTextFields,
-  meta: { by: string; revision?: number; waste?: DayWaste | null } & CashReportExtras & CashReportIntegrity & CashTextBranch,
+  meta: { by: string; revision?: number; waste?: DayWaste | null; para: ParaBicimi } & CashReportExtras & CashReportIntegrity & CashTextBranch,
 ): CashTextSection[] {
   const sections = cashReportSections(f, meta, "admin");
   const fx = withCardExtra(f, meta.cardExtra, meta.offDevice, meta.kasa);
   const k = meta.kasa ?? "Eski kasa";
-  const unreceipted = meta.unreceipted ? `⚠️ ${unreceiptedText(meta.unreceipted)}` : null;
+  const unreceipted = meta.unreceipted ? `⚠️ ${unreceiptedText(meta.unreceipted, meta.para)}` : null;
   return sections.map((sec) => {
     if (sec.key === "kasa" && unreceipted && !f.cashOutNote?.trim()) {
       return { ...sec, lines: sec.lines.map((l) => (l === unreceipted ? `${l}; neye çıktığı yazılmadı` : l)) };
@@ -1161,7 +1167,7 @@ export function cashEmailSections(
         const i = out.findIndex((l) => l.startsWith(same) || l.startsWith(diff));
         if (i >= 0) out[i] = out[i].startsWith(same) ? `✅ Kart (banka gün sonu) ${out[i].slice("✅ Kart ".length)}` : `⚠️ Kart (banka gün sonu) ${out[i].slice("⚠️ Banka gün sonu ".length)}`;
       }
-      const lines = okcReconcile(fx, "admin", k);
+      const lines = okcReconcile(fx, "admin", meta.para, k);
       const card = lines.find((l) => l.key === "okc-card");
       if (!card) return { ...sec, lines: out };
       const rest = new Set(lines.filter((l) => l.key !== "okc-card").map((l) => `${TONE_MARK[l.tone]} ${l.text}`));
@@ -1213,8 +1219,8 @@ export function branchPart(branchName: string | null | undefined): string {
  * E-posta konusu: "Kasa raporu KR-20261021 · 21 Ekim Salı · 120 ₺ eksik"; birden çok kasa açıkken numaranın yanında
  * şube ("Kasa raporu KR-20261021 · Marina · 21 Ekim Salı · 120 ₺ eksik")
  */
-export function reportSubject(f: CashReportFields, revision = 1, branchName?: string | null): string {
-  return `Kasa raporu ${reportNo(f.date)}${branchPart(branchName)} · ${longDateTR(f.date)} · ${diffText(computeCash(f).cashDiff).replace("Kasa tutuyor", "kasa tutuyor")}${revision > 1 ? " (güncellendi)" : ""}`;
+export function reportSubject(f: CashReportFields, para: ParaBicimi, revision = 1, branchName?: string | null): string {
+  return `Kasa raporu ${reportNo(f.date)}${branchPart(branchName)} · ${longDateTR(f.date)} · ${diffText(computeCash(f).cashDiff, para).replace("Kasa tutuyor", "kasa tutuyor")}${revision > 1 ? " (güncellendi)" : ""}`;
 }
 
 /** E-posta adresleri: virgül, noktalı virgül, boşluk ya da satırla ayrılmış metinden; tekrarlar ve geçersizler çıkar */

@@ -11,6 +11,7 @@ import { PHOTO_KIND_LABEL } from "@/lib/photo-rules";
 import { genitive } from "@/lib/recipe-change";
 import { longDateTR } from "@/lib/reminders";
 import { asActor, opsLevel } from "@/lib/roles";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { requireCan } from "@/server/auth/dal";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { reviewBranchRefusal } from "@/server/staff-requests/branch";
@@ -74,7 +75,7 @@ export async function requestCashOutChange(input: z.input<typeof changeSchema>) 
     const out = await withBranchScope(till, () => proposeCashOutChange(getDb(), asActor(me, "staff"), data));
     pushNewRequest(out);
     if (out.created || out.row.version > 1) {
-      await logActivity(me, "Kasadan çıkan isteği", cashOutRequestLog({ op: out.payload.op, day: out.payload.day, line: out.payload.line, before: out.payload.before, note: data.message }));
+      await logActivity(me, "Kasadan çıkan isteği", cashOutRequestLog({ op: out.payload.op, day: out.payload.day, line: out.payload.line, before: out.payload.before, note: data.message }, ANA_PARA_BICIMI));
     }
     refresh();
     return { id: out.row.id, version: out.row.version };
@@ -145,7 +146,7 @@ export async function reviewCashOutRequest(input: z.input<typeof reviewSchema>) 
       await logActivity(
         me,
         out.op === "ekle" ? "Kasadan çıkan" : "Kasadan çıkan düzeltildi",
-        [longDateTR(out.date), lineText(out.line), out.line.photoId ? "fişli" : null, out.expenseId !== null ? "harcamalara yazıldı" : null, who].filter(Boolean).join(" · ") + note,
+        [longDateTR(out.date), lineText(out.line, ANA_PARA_BICIMI), out.line.photoId ? "fişli" : null, out.expenseId !== null ? "harcamalara yazıldı" : null, who].filter(Boolean).join(" · ") + note,
       );
     }
     refresh();

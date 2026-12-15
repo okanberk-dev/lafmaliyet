@@ -13,6 +13,7 @@ import { businessDate } from "../../cash-report";
 import { kasaMonthLine, missingSentence } from "../../cash-month";
 import { monthKasa, periodKasa } from "../../asilpos/kasa";
 import { cleanName, monthLabel, num, panelUrl, pct, pctNum, r2, r2n, tl } from "./common";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 
 export interface MonthSummary {
   ay: string;
@@ -264,7 +265,7 @@ export function monthSummary(model: Model, month: string, ctx: { base: string; n
   }
 
   // Kaynaklar: ay bilgisi elle mi kasa raporlarından mı (kasa grubu: Month.sources, Month.kasa.till)
-  kaynak.push(kasaMonthLine(info) ?? "Ciro ve açık gün: Satışlar'a girilen ay bilgisi");
+  kaynak.push(kasaMonthLine(info, ANA_PARA_BICIMI) ?? "Ciro ve açık gün: Satışlar'a girilen ay bilgisi");
   if (info?.kasa?.till.missing.length || info?.kasa?.till.closed?.length) kaynak.push(missingSentence(info.kasa.till));
   kaynak.push("Giderler: faturalar (Paraşüt ve elle girilen), sabit giderler ve personel açık güne göre, aylık harcamalar (Gelir-gider)");
   kaynak.push(pm.site ? `laffogato.net online satışı ${monthLabel(month)} için çekildi` : "laffogato.net online satışı bu ay için yok");

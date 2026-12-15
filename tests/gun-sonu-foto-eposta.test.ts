@@ -11,6 +11,7 @@ import { asilposPhotoCheck, type AsilposPhotoCheck } from "../src/lib/asilpos/fo
 import { renderDayEnd, type DayEndMail } from "../src/lib/asilpos/gun-sonu";
 import { TEL_KART_ALANI } from "../src/lib/asilpos/eski-adlar";
 import type { KasaOkc } from "../src/lib/photo-read/schemas";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const PHOTO_STRONG_MODEL = "claude-opus-5-5";
 const plain = (v: string) => v.replace(/[\u00a0\u202f]/g, " ");
@@ -78,7 +79,7 @@ const OKC: PosOkc = {
   vat: [{ rate: 10, total: 1_190, vat: 108.18 }],
 };
 const REPORT = { bankPos: 995, okcZNo: "7", okcTotal: 1_190, okcCash: 390, okcCard: 800, okcMealCard: 0, okcOther: 0, okcVat: [{ rate: 10, total: 1_190, vat: 108.18 }], asilposZNo: "7" };
-const check = (reads: Parameters<typeof asilposPhotoCheck>[0]["reads"]) => asilposPhotoCheck({ day: DAY, reads, bankPos: BANK, okc: OKC, report: REPORT }, NOW);
+const check = (reads: Parameters<typeof asilposPhotoCheck>[0]["reads"]) => asilposPhotoCheck({ day: DAY, reads, bankPos: BANK, okc: OKC, report: REPORT }, ANA_PARA_BICIMI, NOW);
 
 const Z: PosDayZ = {
   zNo: 3,

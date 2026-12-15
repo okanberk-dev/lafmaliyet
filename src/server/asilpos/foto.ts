@@ -24,6 +24,7 @@ import { assertNotHeld } from "@/server/staff-requests/core";
 import { getPhoto, keepPhoto, linkable, readPhoto } from "@/server/storage/photos";
 import { UserError } from "@/server/user-error";
 import { kurus } from "@/lib/money";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 
 /*
  * AsilPOS gününün gün sonu fotoğrafı (sahibin isteği, 24 Kasım 2026: "sadece gün sonu ladmine personel foto atsın";
@@ -141,6 +142,7 @@ export async function photoCheckOf(
         ...(device.z ? { asilposZNo: device.z.okcZNo ?? null } : {}),
       },
     },
+    ANA_PARA_BICIMI,
     now,
   );
 }
@@ -156,6 +158,7 @@ export async function pendingPhotoCheck(db: Reader, date: string, branchId: stri
   if (!device) return null;
   return asilposPhotoCheck(
     { day: date, reads: await photoReads(db, ids), bankPos: device.bankPos, okc: device.okc, report: deviceCompareReport({ bankPos: device.bankPos, okc: device.okc, asilposZNo: device.z.okcZNo ?? null }) },
+    ANA_PARA_BICIMI,
     now,
   );
 }

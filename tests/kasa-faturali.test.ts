@@ -8,6 +8,7 @@ import { test } from "node:test";
 
 import { cashOutInvoiceDraft, type CashOutInvoiceSource } from "../src/app/panel/faturalar/rules";
 import { CASH_OUT_INVOICES_HREF, cashOutInvoiceDay, isInvoiceDoc, matchCashOutInvoices, pendingCashOutSummary, sameStoreName, staffToExpenses } from "../src/lib/cash-outs";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const out = (id: number, p: { date?: string; receiptDate?: string | null; store?: string | null; amount?: number } = {}) => ({
   id,
@@ -72,10 +73,10 @@ test("eşleşme: bir fatura tek satırı kapatır; önce günü, sonra tutarı y
 });
 
 test("özet: ilk satır ve kalanı", () => {
-  assert.equal(pendingCashOutSummary([]), "");
-  assert.match(pendingCashOutSummary([out(1)]), /^Migros 2\.400\s₺$/);
-  assert.match(pendingCashOutSummary([out(1), out(2, { store: null }), out(3)]), /^Migros 2\.400\s₺ ve 2 alım daha$/);
-  assert.match(pendingCashOutSummary([out(2, { store: null })]), /^Yeri yazılmamış alım/);
+  assert.equal(pendingCashOutSummary([], ANA_PARA_BICIMI), "");
+  assert.match(pendingCashOutSummary([out(1)], ANA_PARA_BICIMI), /^Migros 2\.400\s₺$/);
+  assert.match(pendingCashOutSummary([out(1), out(2, { store: null }), out(3)], ANA_PARA_BICIMI), /^Migros 2\.400\s₺ ve 2 alım daha$/);
+  assert.match(pendingCashOutSummary([out(2, { store: null })], ANA_PARA_BICIMI), /^Yeri yazılmamış alım/);
 });
 
 test("fatura penceresinin ön dolumu: fişin günü, yer, fiş no, Ödenecek kasadan; net fişteki KDV'yle", () => {

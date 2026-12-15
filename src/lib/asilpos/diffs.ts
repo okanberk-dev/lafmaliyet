@@ -1,4 +1,4 @@
-import { money } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 import { fieldText, sameValue, type PrefillField } from "@/lib/photo-read/kasa";
 
 import type { AsilposDay } from "./prefill";
@@ -94,14 +94,14 @@ export function asilposDiffs(saved: AsilposSavedFields, day: Pick<AsilposDay, "p
   return out;
 }
 
-const diffShown = (d: AsilposDiff, x: number | string) => (d.field === "zNo" || d.field === "receipts" ? String(x) : money(Number(x)));
+const diffShown = (d: AsilposDiff, x: number | string, para: ParaBicimi) => (d.field === "zNo" || d.field === "receipts" ? String(x) : para.money(Number(x)));
 
 /** "Sayılan nakit 9.350 ₺ (AsilPOS'ta 9.000 ₺)" */
-export function asilposDiffText(d: AsilposDiff): string {
-  return `${d.label} ${diffShown(d, d.saved)} (AsilPOS'ta ${diffShown(d, d.asilpos)})`;
+export function asilposDiffText(d: AsilposDiff, para: ParaBicimi): string {
+  return `${d.label} ${diffShown(d, d.saved, para)} (AsilPOS'ta ${diffShown(d, d.asilpos, para)})`;
 }
 
 /** Rapor metninin satırı: "AsilPOS'tan farklı yazılan: Sayılan nakit 9.350 ₺ (AsilPOS'ta 9.000 ₺)" */
-export function asilposDiffsLine(diffs: readonly AsilposDiff[]): string | null {
-  return diffs.length ? `AsilPOS'tan farklı yazılan: ${diffs.map(asilposDiffText).join("; ")}` : null;
+export function asilposDiffsLine(diffs: readonly AsilposDiff[], para: ParaBicimi): string | null {
+  return diffs.length ? `AsilPOS'tan farklı yazılan: ${diffs.map((d) => asilposDiffText(d, para)).join("; ")}` : null;
 }

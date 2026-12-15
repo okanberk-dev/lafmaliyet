@@ -27,6 +27,7 @@ import {
   staffCashOutView,
   type CashOutGateFacts,
 } from "../src/lib/cash-out-requests";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { assertNoCostKeys } from "./helpers/leak-scan";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
@@ -143,30 +144,30 @@ test("personelin görünümü yalnız satırdan: kategori, önceki hâl, gider k
 });
 
 test("değişiklik satırları ve istekten sonra değişme", () => {
-  assert.deepEqual(sp(lineChanges(before, line)), ["Tutar: 400 ₺ → 412,50 ₺"]);
-  assert.deepEqual(sp(lineChanges(before, { ...before })), []);
-  assert.deepEqual(sp(lineChanges(before, { ...before, store: "A101", description: null, kind: "teslim" })), ["Ne için: alışveriş → teslim", "Kime: Migros → A101", "Açıklama: süt → —"]);
+  assert.deepEqual(sp(lineChanges(before, line, ANA_PARA_BICIMI)), ["Tutar: 400 ₺ → 412,50 ₺"]);
+  assert.deepEqual(sp(lineChanges(before, { ...before }, ANA_PARA_BICIMI)), []);
+  assert.deepEqual(sp(lineChanges(before, { ...before, store: "A101", description: null, kind: "teslim" }, ANA_PARA_BICIMI)), ["Ne için: alışveriş → teslim", "Kime: Migros → A101", "Açıklama: süt → —"]);
   const now = { row: { ...before }, expense: before.expense };
-  assert.equal(cashOutChanged(before, now), false);
-  assert.equal(cashOutChanged(before, { ...now, row: { ...before, amount: 401 } }), true);
-  assert.equal(cashOutChanged(before, { ...now, row: { ...before, updatedAt: "2026-10-22T08:00:00.000Z" } }), true);
-  assert.equal(cashOutChanged(before, { ...now, row: { ...before, photoId: null } }), true);
-  assert.equal(cashOutChanged(before, { ...now, expense: { ...before.expense, categoryId: 13 } }), true);
-  assert.equal(cashOutChanged(before, { ...now, expense: { ...before.expense, updatedAt: "2026-10-22T08:00:00.000Z" } }), true);
-  assert.equal(cashOutChanged(before, { ...now, expense: null }), true);
-  assert.equal(cashOutChanged(before, null), true);
+  assert.equal(cashOutChanged(before, now, ANA_PARA_BICIMI), false);
+  assert.equal(cashOutChanged(before, { ...now, row: { ...before, amount: 401 } }, ANA_PARA_BICIMI), true);
+  assert.equal(cashOutChanged(before, { ...now, row: { ...before, updatedAt: "2026-10-22T08:00:00.000Z" } }, ANA_PARA_BICIMI), true);
+  assert.equal(cashOutChanged(before, { ...now, row: { ...before, photoId: null } }, ANA_PARA_BICIMI), true);
+  assert.equal(cashOutChanged(before, { ...now, expense: { ...before.expense, categoryId: 13 } }, ANA_PARA_BICIMI), true);
+  assert.equal(cashOutChanged(before, { ...now, expense: { ...before.expense, updatedAt: "2026-10-22T08:00:00.000Z" } }, ANA_PARA_BICIMI), true);
+  assert.equal(cashOutChanged(before, { ...now, expense: null }, ANA_PARA_BICIMI), true);
+  assert.equal(cashOutChanged(before, null, ANA_PARA_BICIMI), true);
 });
 
 test("kırmızı işaretler: tutar günün açığına eşit, kapanmış güne teslim ya da fişsiz çıkış", () => {
-  assert.deepEqual(sp(cashOutFlags({ op: "ekle", line, dayClosed: false, reportDiff: null })), []);
-  assert.deepEqual(sp(cashOutFlags({ op: "ekle", line, dayClosed: false, reportDiff: -412 })), ["Tutar günün kasa açığıyla aynı (412 ₺ eksik)"]);
-  assert.deepEqual(sp(cashOutFlags({ op: "ekle", line, dayClosed: false, reportDiff: -300 })), []);
+  assert.deepEqual(sp(cashOutFlags({ op: "ekle", line, dayClosed: false, reportDiff: null }, ANA_PARA_BICIMI)), []);
+  assert.deepEqual(sp(cashOutFlags({ op: "ekle", line, dayClosed: false, reportDiff: -412 }, ANA_PARA_BICIMI)), ["Tutar günün kasa açığıyla aynı (412 ₺ eksik)"]);
+  assert.deepEqual(sp(cashOutFlags({ op: "ekle", line, dayClosed: false, reportDiff: -300 }, ANA_PARA_BICIMI)), []);
   // Fazla kasa açığı örtmez
-  assert.deepEqual(sp(cashOutFlags({ op: "ekle", line, dayClosed: false, reportDiff: 412 })), []);
-  assert.deepEqual(sp(cashOutFlags({ op: "ekle", line: { ...line, kind: "teslim", photoId: null }, dayClosed: true, reportDiff: null })), ["Kapanmış güne teslim ekleniyor"]);
-  assert.deepEqual(sp(cashOutFlags({ op: "ekle", line: { ...line, photoId: null }, dayClosed: true, reportDiff: null })), ["Kapanmış güne fişsiz çıkış ekleniyor"]);
-  assert.deepEqual(sp(cashOutFlags({ op: "ekle", line: { ...line, photoId: null }, dayClosed: false, reportDiff: null })), []);
-  assert.deepEqual(sp(cashOutFlags({ op: "sil", line: null, dayClosed: true, reportDiff: -400 })), []);
+  assert.deepEqual(sp(cashOutFlags({ op: "ekle", line, dayClosed: false, reportDiff: 412 }, ANA_PARA_BICIMI)), []);
+  assert.deepEqual(sp(cashOutFlags({ op: "ekle", line: { ...line, kind: "teslim", photoId: null }, dayClosed: true, reportDiff: null }, ANA_PARA_BICIMI)), ["Kapanmış güne teslim ekleniyor"]);
+  assert.deepEqual(sp(cashOutFlags({ op: "ekle", line: { ...line, photoId: null }, dayClosed: true, reportDiff: null }, ANA_PARA_BICIMI)), ["Kapanmış güne fişsiz çıkış ekleniyor"]);
+  assert.deepEqual(sp(cashOutFlags({ op: "ekle", line: { ...line, photoId: null }, dayClosed: false, reportDiff: null }, ANA_PARA_BICIMI)), []);
+  assert.deepEqual(sp(cashOutFlags({ op: "sil", line: null, dayClosed: true, reportDiff: -400 }, ANA_PARA_BICIMI)), []);
 });
 
 test("metinler: başlıklar tutarsız; yöneticinin kart başlıkları", () => {

@@ -15,7 +15,7 @@ import {
 } from "./cash-report";
 import { DEFAULT_BRANCH_ID } from "./branches";
 import { closedBellTitle } from "./closed-days";
-import { money } from "./format";
+import type { ParaBicimi } from "./format";
 import { OKC_KNOWN_RATES, sameVat, type OkcVatLine } from "./okc-z";
 import { MAX_REPORT_PHOTOS } from "./photo-rules";
 import { dayLocativeTR, dayMonthTR, daysBetween, longDateTR, monthShortTR, todayTR } from "./reminders";
@@ -274,8 +274,8 @@ export function mergeProposal(
 }
 
 /** Önerinin tabana göre değişiklikleri (yoksa boş: eylem reddeder) */
-export function proposalChanges(base: CashRevisionData, proposed: ProposedFields): FieldChange[] {
-  return revisionChanges(base, proposedData(base.date, proposed));
+export function proposalChanges(base: CashRevisionData, proposed: ProposedFields, para: ParaBicimi): FieldChange[] {
+  return revisionChanges(base, proposedData(base.date, proposed), para);
 }
 
 /** Ertesi güne devir */
@@ -285,40 +285,44 @@ const carryOf = (f: Pick<CashReportFields, "countedCash" | "handedOver">) => kur
  * Önerinin özeti (personelin bekleyen şeridi ve yöneticinin kartı): değişen satırlar ("Teslim edilen: 2.400 ₺ → 2.040 ₺"),
  * kasa farkı değiştiyse sonuç ("Kasa farkı: 120 ₺ eksik → Kasa tutuyor"), devir değiştiyse devir satırı
  */
-export function proposalSummary(before: CashRevisionData, proposed: ProposedFields): { changes: FieldChange[]; lines: string[]; result: string | null; carry: string | null } {
+export function proposalSummary(
+  before: CashRevisionData,
+  proposed: ProposedFields,
+  para: ParaBicimi,
+): { changes: FieldChange[]; lines: string[]; result: string | null; carry: string | null } {
   const after = proposedData(before.date, proposed);
-  const changes = revisionChanges(before, after);
-  return { changes, lines: changes.map((c) => changeLine(c)), ...resultLines(before, after) };
+  const changes = revisionChanges(before, after, para);
+  return { changes, lines: changes.map((c) => changeLine(c)), ...resultLines(before, after, para) };
 }
 
 /** İki hâlin kasa farkı ve devir satırları (değişmediyse null) */
-export function resultLines(before: CashReportFields, after: CashReportFields): { result: string | null; carry: string | null } {
+export function resultLines(before: CashReportFields, after: CashReportFields, para: ParaBicimi): { result: string | null; carry: string | null } {
   const a = computeCash(before).cashDiff;
   const b = computeCash(after).cashDiff;
   const ca = carryOf(before);
   const cb = carryOf(after);
   return {
-    result: Math.abs(a - b) >= 0.005 ? `Kasa farkı: ${diffText(a)} → ${diffText(b)}` : null,
-    carry: Math.abs(ca - cb) >= 0.005 ? `Ertesi güne devir: ${money(ca)} → ${money(cb)}` : null,
+    result: Math.abs(a - b) >= 0.005 ? `Kasa farkı: ${diffText(a, para)} → ${diffText(b, para)}` : null,
+    carry: Math.abs(ca - cb) >= 0.005 ? `Ertesi güne devir: ${para.money(ca)} → ${para.money(cb)}` : null,
   };
 }
 
 /** Alanın ekrandaki değeri (yöneticinin üç sütunu): tutar, metin ya da "—" */
-export function fieldValue(key: FieldChange["key"], d: Partial<CashRevisionData>): string {
+export function fieldValue(key: FieldChange["key"], d: Partial<CashRevisionData>, para: ParaBicimi): string {
   if (key === "okcVat") {
     // "%10 8.110 ₺ · KDV 737,27 ₺; %20 1.240 ₺ · KDV 206,67 ₺"
     const lines = d.okcVat ?? [];
-    return lines.length ? lines.map((l) => `%${l.rate} ${money(l.total)} · KDV ${money(l.vat)}`).join("; ") : "—";
+    return lines.length ? lines.map((l) => `%${l.rate} ${para.money(l.total)} · KDV ${para.money(l.vat)}`).join("; ") : "—";
   }
   const v = d[key] ?? null;
   if (v === null || v === "") return "—";
   if (key === "zNo" || key === "receipts" || key === "okcZNo" || key === "okcReceipts" || key === "countedByName") return String(v);
   if (key === "note" || key === "cashOutNote") return clip(String(v).trim(), 60);
-  return money(Number(v));
+  return para.money(Number(v));
 }
 
 /** Kasa farkının kısa hâli ("120 ₺ eksik", "tutuyor") */
-const diffShort = (d: number) => diffText(d).replace("Kasa tutuyor", "tutuyor");
+const diffShort = (d: number, para: ParaBicimi) => diffText(d, para).replace("Kasa tutuyor", "tutuyor");
 
 /** Metnin ilk `max` karakteri (fazlası "…") */
 export const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
@@ -332,11 +336,11 @@ export const deleteTitle = (date: string) => `${dayMonthTR(date)} kasa raporu si
  * Yöneticinin zil satırı: "22 Ekim kasa raporu: düzeltme önerisi", gövde "Mehmet · Teslim edilen 2.400 ₺ → 2.040 ₺ ·
  * kasa farkı 120 ₺ eksik → tutuyor" (önce kasa alanları, en çok iki değişiklik)
  */
-export function correctionBell(o: { date: string; by: string; changes: readonly FieldChange[]; before: number; after: number }): { title: string; body: string } {
+export function correctionBell(o: { date: string; by: string; changes: readonly FieldChange[]; before: number; after: number }, para: ParaBicimi): { title: string; body: string } {
   const sorted = [...o.changes].sort((a, b) => Number(b.sensitive) - Number(a.sensitive));
   const shown = sorted.slice(0, 2).map((c) => changeLine(c, false));
   const more = sorted.length - shown.length;
-  const diff = Math.abs(o.before - o.after) >= 0.005 ? `kasa farkı ${diffShort(o.before)} → ${diffShort(o.after)}` : null;
+  const diff = Math.abs(o.before - o.after) >= 0.005 ? `kasa farkı ${diffShort(o.before, para)} → ${diffShort(o.after, para)}` : null;
   return {
     title: `${dayMonthTR(o.date)} kasa raporu: düzeltme önerisi`,
     body: [o.by, ...shown, more > 0 ? `ve ${more} alan daha` : null, diff].filter(Boolean).join(" · "),
@@ -369,8 +373,8 @@ export function shortDayTR(date: string): string {
 export const lateTitle = (date: string) => `${dayMonthTR(date)} geç kasa raporu`;
 
 /** Yöneticinin zil satırı: "Geç kasa raporu onay bekliyor", gövde "14 Ekim Salı · Ayşe · Z 12.400 ₺ · 120 ₺ eksik" */
-export function lateBell(o: { date: string; by: string; zTotal: number; cashDiff: number }): { title: string; body: string } {
-  return { title: "Geç kasa raporu onay bekliyor", body: [longDateTR(o.date), o.by, `Z ${money(o.zTotal)}`, diffText(o.cashDiff)].join(" · ") };
+export function lateBell(o: { date: string; by: string; zTotal: number; cashDiff: number }, para: ParaBicimi): { title: string; body: string } {
+  return { title: "Geç kasa raporu onay bekliyor", body: [longDateTR(o.date), o.by, `Z ${para.money(o.zTotal)}`, diffText(o.cashDiff, para)].join(" · ") };
 }
 
 /** Kaç gün sonra girildi: "7 gün sonra" (rapor günü ile isteğin günü arası, takvim) */
@@ -379,8 +383,8 @@ export function lateByText(date: string, at: Date): string {
 }
 
 /** İşlem geçmişinde geç rapor: "14 Ekim Salı · Z 12.400 ₺ · 120 ₺ eksik · <neden>" */
-export function lateLog(o: { date: string; zTotal: number; cashDiff: number; reason: string | null }): string {
-  return [longDateTR(o.date), `Z ${money(o.zTotal)}`, diffText(o.cashDiff), reasonLog(o.reason) || null].filter(Boolean).join(" · ");
+export function lateLog(o: { date: string; zTotal: number; cashDiff: number; reason: string | null }, para: ParaBicimi): string {
+  return [longDateTR(o.date), `Z ${para.money(o.zTotal)}`, diffText(o.cashDiff, para), reasonLog(o.reason) || null].filter(Boolean).join(" · ");
 }
 
 /** E-postanın satırı: "Geç rapor · Ayşe 21 Ekim'de girdi, Mehmet onayladı" ("düzeltip onayladı") */

@@ -40,6 +40,7 @@ import { getDb, schema as s } from "@/server/db";
 import { switchDayOf } from "@/server/pos/tills";
 import { staffDayOpen } from "@/server/photo-read/rules";
 import { kurus } from "@/lib/money";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 
 /*
  * Kasadan çıkan istekleri ve fotoğraf kaldırmanın okuyucuları (docs/KASA-RAPORU.md › Kasadan çıkan: kapanmış gün,
@@ -305,7 +306,7 @@ async function photoCard(base: Omit<CardBase, "branchId">, p: { photoId: number;
     kind: "foto-kaldir",
     photoKind: p.photoKind,
     photo: photo && (photo.kind === "kasa-z" || photo.kind === "kasa-pos" || photo.kind === "kasa-okc") ? { id: photo.id, kind: photo.kind, createdAt: photo.createdAt.toISOString(), byName: photo.byName, ...(isPosFotoKey(photo.storageKey) ? { from: "asilpos" as const } : {}) } : null,
-    diffs: diffs.map((d) => photoDiffText(d)),
+    diffs: diffs.map((d) => photoDiffText(d, ANA_PARA_BICIMI)),
     refusal,
   };
 }
@@ -351,6 +352,7 @@ async function cashOutCard(
             expense: current.expenseEntryId !== null && current.categoryId !== null ? { id: current.expenseEntryId, categoryId: current.categoryId, updatedAt: (await expenseUpdatedAt(current.expenseEntryId)) ?? "" } : null,
           }
         : null,
+      ANA_PARA_BICIMI,
     );
   const nowTotal = cashOutsTotal(lines);
   const after =
@@ -422,7 +424,7 @@ async function cashOutCard(
     op: p.op,
     line: shownLine,
     before: shownBefore,
-    changes: p.op === "duzelt" && shownBefore && shownLine ? lineChanges(shownBefore, shownLine) : [],
+    changes: p.op === "duzelt" && shownBefore && shownLine ? lineChanges(shownBefore, shownLine, ANA_PARA_BICIMI) : [],
     changedSince: p.op !== "ekle" && !rowGone && changedSince,
     rowGone,
     expense,
@@ -445,7 +447,7 @@ async function cashOutCard(
       })),
       totals: { now: nowTotal, after: kurus(after) },
       duplicates,
-      flags: cashOutFlags({ op: p.op, line: subjectLine, dayClosed: !dayOpen, reportDiff: report?.cashDiff ?? null }),
+      flags: cashOutFlags({ op: p.op, line: subjectLine, dayClosed: !dayOpen, reportDiff: report?.cashDiff ?? null }, ANA_PARA_BICIMI),
       monthWarning: expenseDay && expenseDay.slice(0, 7) < thisMonth ? `Gider ${monthGenitiveTR(expenseDay.slice(0, 7))} kaydına yazılır; o ayın kârı değişir` : null,
       dayClosed: !dayOpen,
     },

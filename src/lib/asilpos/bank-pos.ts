@@ -1,5 +1,5 @@
 import { reportNo } from "@/lib/cash-report";
-import { money } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 import { button, callout, emailShell, esc, heading, rows, sectionTitle, textRowHtml, type Row, type Tone } from "@/lib/email-kit";
 import { longDateTR } from "@/lib/reminders";
 
@@ -74,9 +74,9 @@ function detailOf(b: BankPos): string {
   return parts.length ? ` (${parts.join("; ")})` : "";
 }
 
-const diffText = (d: number | null) => (d === null ? "yok" : Math.abs(d) < 0.005 ? `${money(0)} · Uyumlu` : `${money(Math.abs(d))} ${d > 0 ? "fazla" : "eksik"} · FARK VAR`);
+const diffText = (d: number | null, para: ParaBicimi) => (d === null ? "yok" : Math.abs(d) < 0.005 ? `${para.money(0)} · Uyumlu` : `${para.money(Math.abs(d))} ${d > 0 ? "fazla" : "eksik"} · FARK VAR`);
 
-export function pavoView(b: BankPos): PavoView {
+export function pavoView(b: BankPos, para: ParaBicimi): PavoView {
   const state = pavoState(b);
   const day = b.status === "ok" ? pavoDay(b) : null;
   const d = day ? day.diff : pavoDiff(b);
@@ -85,33 +85,33 @@ export function pavoView(b: BankPos): PavoView {
   const headline =
     state === "uyumlu"
       ? day
-        ? `Uyumlu: Pavo'nun günü (${day.count} gün sonu, ${money(day.sum)}) AsilPOS'un bütün gün kartıyla aynı.`
+        ? `Uyumlu: Pavo'nun günü (${day.count} gün sonu, ${para.money(day.sum)}) AsilPOS'un bütün gün kartıyla aynı.`
         : "Uyumlu: Pavo ile AsilPOS'un kart toplamı aynı."
       : state === "fark"
-        ? `FARK VAR: ${money(Math.abs(d!))} (${d! > 0 ? "Pavo fazla" : "Pavo eksik"}).${day ? ` Pavo'nun günü ${day.count} gün sonu, ${money(day.sum)}; AsilPOS'un bütün gün kartı ${money(day.dayCard)}.` : ""}${hint}`
+        ? `FARK VAR: ${para.money(Math.abs(d!))} (${d! > 0 ? "Pavo fazla" : "Pavo eksik"}).${day ? ` Pavo'nun günü ${day.count} gün sonu, ${para.money(day.sum)}; AsilPOS'un bütün gün kartı ${para.money(day.dayCard)}.` : ""}${hint}`
         : `${STATUS_TEXT[b.status]}${b.status === "ok" ? ": tutar eksik, karşılaştırılamadı" : ""}${detailOf(b)}.`;
   const rows: [string, string][] = day
     ? [
-        ["Pavo günün toplamı", money(day.sum)],
-        ["AsilPOS bütün gün kartı", money(day.dayCard)],
-        ["Günün farkı", diffText(day.diff)],
+        ["Pavo günün toplamı", para.money(day.sum)],
+        ["AsilPOS bütün gün kartı", para.money(day.dayCard)],
+        ["Günün farkı", diffText(day.diff, para)],
       ]
     : [];
   // Son batch'in ayrıntısı (gün sonu tam gövdesinde ayrıntı; eski gövdede karşılaştırmanın kendisi). Gün sonu alınamadıysa
   // (batch yok) AsilPOS'un kart toplamı yine bilinir: bütün gün kartı (dayCard; son denetim, 24 Kasım 2026)
   const posCard = b[TEL_KART_ALANI] ?? (b.status !== "ok" ? (b.dayCard ?? null) : null);
   rows.push(
-    ["Pavo kart toplamı", b.pavoCard === null ? "yok" : money(b.pavoCard)],
-    ["AsilPOS kart toplamı", posCard === null ? "yok" : money(posCard)],
-    [day ? "Son gün sonunun farkı" : "Fark", diffText(pavoDiff(b))],
+    ["Pavo kart toplamı", b.pavoCard === null ? "yok" : para.money(b.pavoCard)],
+    ["AsilPOS kart toplamı", posCard === null ? "yok" : para.money(posCard)],
+    [day ? "Son gün sonunun farkı" : "Fark", diffText(pavoDiff(b), para)],
   );
   if (b.batchNo) rows.push(["Batch no", b.batchNo]);
   // Cihazın hata kodu (Faz 2; alınamayan gün sonu, ör. 5085): bankaya ya da Pavo'ya sorulurken söylenir
   if (b.errorCode) rows.push(["Hata kodu", b.errorCode]);
-  const acquirers: [string, string][] = b.acquirers.map((a) => [`· ${a.name}${a.count !== null ? ` (${a.count})` : ""}`, a.total === null ? "yok" : money(a.total)]);
+  const acquirers: [string, string][] = b.acquirers.map((a) => [`· ${a.name}${a.count !== null ? ` (${a.count})` : ""}`, a.total === null ? "yok" : para.money(a.total)]);
   const batches: [string, string][] = (b.batches ?? []).map((x) => [
     `Batch ${x.batchNo ?? "(no yok)"} · ${x.trigger}${x.dayClosed ? " · kapanış" : ""}`,
-    x.total === null ? "okunamadı" : money(x.total),
+    x.total === null ? "okunamadı" : para.money(x.total),
   ]);
   return { state, headline, rows, batches, acquirers };
 }
@@ -144,8 +144,8 @@ const pavoRow = ([label, value]: [string, string]): Row | string =>
   label.startsWith("· ") ? textRowHtml(null, `${label.slice(2)}: ${value}`, false, { muted: true, indent: true }) : { label, value, tone: /FARK|eksik/.test(value) ? "bad" : null };
 
 /** E-postadaki bölüm (HTML): başlık, uyarı kutusu, satırlar ve banka dökümü */
-export function pavoSectionHtml(b: BankPos, o: { top?: number } = {}): string {
-  const v = pavoView(b);
+export function pavoSectionHtml(b: BankPos, para: ParaBicimi, o: { top?: number } = {}): string {
+  const v = pavoView(b, para);
   return `${sectionTitle(PAVO_TITLE, { top: o.top, dot: BOX[v.state] })}${callout(BOX[v.state], [v.headline], { top: 12 })}${rows([
     ...v.rows.map(pavoRow),
     ...v.batches.map(pavoRow),
@@ -154,8 +154,8 @@ export function pavoSectionHtml(b: BankPos, o: { top?: number } = {}): string {
 }
 
 /** E-postadaki bölüm (düz metin) */
-export function pavoSectionText(b: BankPos): string[] {
-  const v = pavoView(b);
+export function pavoSectionText(b: BankPos, para: ParaBicimi): string[] {
+  const v = pavoView(b, para);
   return [PAVO_TITLE, v.headline, ...v.rows.map(([l, x]) => `${l}: ${x}`), ...v.batches.map(([l, x]) => `${l}: ${x}`), ...v.acquirers.map(([l, x]) => `${l}: ${x}`)];
 }
 
@@ -163,19 +163,19 @@ export function pavoSectionText(b: BankPos): string[] {
  * Kısa Pavo e-postası: gün sonu e-postası Pavo sonucundan önce gittiyse, sonuç gelince yalnız karşılaştırma gider (gün
  * sonu yeniden gönderilmez)
  */
-export function renderPavoMail(m: { branchName: string; date: string; bankPos: BankPos; link: string }): { subject: string; html: string; text: string } {
+export function renderPavoMail(m: { branchName: string; date: string; bankPos: BankPos; link: string }, para: ParaBicimi): { subject: string; html: string; text: string } {
   const subject = pavoSubject(m.branchName, m.date, m.bankPos);
-  const v = pavoView(m.bankPos);
+  const v = pavoView(m.bankPos, para);
   const html = emailShell({
     subject,
     preheader: v.headline,
     brandSubHtml: `Pavo karşılaştırması · ${esc(m.branchName)}`,
     dateLabel: `${longDateTR(m.date)} ${m.date.slice(0, 4)}`,
     cardHtml: `${heading("Pavo – AsilPOS kart karşılaştırması", { eyebrow: "Gün sonu e-postası daha önce gitti" })}
-${pavoSectionHtml(m.bankPos, { top: 24 })}
+${pavoSectionHtml(m.bankPos, para, { top: 24 })}
 ${button(m.link, "Panelde aç")}`,
     footer: "Bu e-posta kasa raporu alıcılarına gönderildi.",
   });
-  const text = [subject, "", ...pavoSectionText(m.bankPos), "", `Panelde aç: ${m.link}`].join("\n");
+  const text = [subject, "", ...pavoSectionText(m.bankPos, para), "", `Panelde aç: ${m.link}`].join("\n");
   return { subject, html, text };
 }

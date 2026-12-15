@@ -37,6 +37,7 @@ import { ASILPOS_AUTO_BY, autoMissing, autoValuesOf, bankPosAuto, dayHash, human
 import { asilposDayOf } from "../src/lib/asilpos/prefill";
 import { okcReconcile } from "../src/lib/okc-z";
 import type { KasaOkc } from "../src/lib/photo-read/schemas";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const plain = (v: string) => v.replace(/[  ]/g, " ");
 const DAY = "2026-11-24";
@@ -173,7 +174,7 @@ test("Günün özeti: yeni alanlar 'Düzeltildi' e-postası yollamaz (ödeme cin
 
 test("Banka POS: Pavo'nun bütün gün sonlarının toplamı (995), son batch'in tutarı (755) değil", () => {
   assert.deepEqual(bankPosAuto(OK), { value: 995, gap: null });
-  const v = autoValuesOf(DAY, Z, NO_OUTS, null, { bankPos: OK, okc: OKC, offDevice: OFF });
+  const v = autoValuesOf(DAY, Z, NO_OUTS, null, ANA_PARA_BICIMI, { bankPos: OK, okc: OKC, offDevice: OFF });
   assert.equal(v.bankPos, 995);
   assert.equal(v.note, "AsilPOS gün sonundan otomatik yazıldı.");
 });
@@ -194,7 +195,7 @@ test("Banka POS: cihaz rakamı yoksa boş kalır ve not tam olarak nedenini söy
   });
   // Eski AsilPOS (batch listesi yok): son sonucun Pavo kartı
   assert.deepEqual(bankPosAuto({ ...OK, batches: undefined, dayCard: undefined }), { value: 755, gap: null });
-  const v = autoValuesOf(DAY, Z, NO_OUTS, null, { bankPos: FAILED, okc: OKC, offDevice: OFF });
+  const v = autoValuesOf(DAY, Z, NO_OUTS, null, ANA_PARA_BICIMI, { bankPos: FAILED, okc: OKC, offDevice: OFF });
   assert.equal(v.bankPos, null);
   assert.equal(
     v.note,
@@ -204,16 +205,16 @@ test("Banka POS: cihaz rakamı yoksa boş kalır ve not tam olarak nedenini söy
 });
 
 test("Yazarkasa: AsilPOS'un cihaz belgelerinden; Pavo'da (Z basmaz) Z no'suz eksik sayılmaz, belge yoksa söylenir", () => {
-  const v = autoValuesOf(DAY, Z, NO_OUTS, null, { bankPos: OK, okc: OKC, offDevice: OFF });
+  const v = autoValuesOf(DAY, Z, NO_OUTS, null, ANA_PARA_BICIMI, { bankPos: OK, okc: OKC, offDevice: OFF });
   assert.deepEqual([v.okcReceipts, v.okcTotal, v.okcCash, v.okcCard, v.okcMealCard, v.okcOther, v.okcVatTotal, v.okcZNo], [4, 1_190, 390, 800, 0, 0, 108.18, null]);
   assert.deepEqual(v.okcVat, [{ rate: 10, total: 1_190, vat: 108.18 }]);
   assert.deepEqual(autoMissing(Z, { bankPos: OK, okc: OKC }), []);
-  const none = autoValuesOf(DAY, Z, NO_OUTS, null, { bankPos: OK, okc: null, offDevice: OFF });
+  const none = autoValuesOf(DAY, Z, NO_OUTS, null, ANA_PARA_BICIMI, { bankPos: OK, okc: null, offDevice: OFF });
   assert.deepEqual([none.okcTotal, none.okcCash, none.okcCard, none.okcVat, none.okcVatTotal], [null, null, null, null, null]);
   assert.equal(none.note, "AsilPOS gün sonundan otomatik yazıldı. Eksik: Yazarkasa: AsilPOS'ta cihaz belgesi yok.");
   assert.deepEqual(autoMissing(Z, { bankPos: OK, okc: null }), ["okc"]);
   // KDV dökümü hesaplanamadıysa toplamı da boş
-  assert.equal(autoValuesOf(DAY, Z, NO_OUTS, null, { bankPos: OK, okc: { ...OKC, vat: null }, offDevice: OFF }).okcVatTotal, null);
+  assert.equal(autoValuesOf(DAY, Z, NO_OUTS, null, ANA_PARA_BICIMI, { bankPos: OK, okc: { ...OKC, vat: null }, offDevice: OFF }).okcVatTotal, null);
   // Z basan cihaz (TokenX) Z no'suz gelirse söylenir
   assert.deepEqual(autoMissing(Z, { bankPos: OK, okc: { ...OKC, provider: "tokenx", zReport: true } }), ["okcZNo"]);
 });
@@ -234,15 +235,15 @@ test("Eksikler: cihaz boşlukları ve fotoğraf (Pavo fişi; Z basan cihazda Z d
 });
 
 test("Birleştirme: sonradan gelen Pavo boş alanı doldurur; alınamayan gün sonu kayıtlı Banka POS'u silmez; elle yazılan kalır", () => {
-  const first = autoValuesOf(DAY, Z, NO_OUTS, null, { bankPos: null, okc: OKC, offDevice: OFF });
+  const first = autoValuesOf(DAY, Z, NO_OUTS, null, ANA_PARA_BICIMI, { bankPos: null, okc: OKC, offDevice: OFF });
   assert.equal(first.bankPos, null);
-  const withPavo = autoValuesOf(DAY, Z, NO_OUTS, null, { bankPos: OK, okc: OKC, offDevice: OFF });
+  const withPavo = autoValuesOf(DAY, Z, NO_OUTS, null, ANA_PARA_BICIMI, { bankPos: OK, okc: OKC, offDevice: OFF });
   const m1 = mergeAuto(first, first, withPavo);
   assert.equal(m1.values.bankPos, 995);
   assert.ok(m1.changed.includes("bankPos"), "Banka POS doldu");
   assert.ok(!m1.changed.includes("okcVat"), "aynı KDV dökümü değişmiş sayılmaz");
   // Sonra alınamayan gün sonu (null) kayıtlıyı silmez
-  const failed = autoValuesOf(DAY, Z, NO_OUTS, null, { bankPos: FAILED, okc: OKC, offDevice: OFF });
+  const failed = autoValuesOf(DAY, Z, NO_OUTS, null, ANA_PARA_BICIMI, { bankPos: FAILED, okc: OKC, offDevice: OFF });
   const m2 = mergeAuto(m1.values, m1.auto, failed);
   assert.equal(m2.values.bankPos, 995);
   // Yönetici Banka POS'u 1.000 yazdı: sonraki otomatik değer ezmez
@@ -253,7 +254,7 @@ test("Birleştirme: sonradan gelen Pavo boş alanı doldurur; alınamayan gün s
 });
 
 test("Elle girilmiş rapor (bulgu 6): yalnız boş cihaz alanları dolar; yazarkasa grubu elle yazılmışsa hiçbiri", () => {
-  const next = autoValuesOf(DAY, Z, NO_OUTS, null, { bankPos: OK, okc: OKC, offDevice: OFF });
+  const next = autoValuesOf(DAY, Z, NO_OUTS, null, ANA_PARA_BICIMI, { bankPos: OK, okc: OKC, offDevice: OFF });
   const empty = { bankPos: null, okcZNo: null, okcReceipts: null, okcTotal: null, okcCash: null, okcCard: null, okcMealCard: null, okcOther: null, okcVat: null, okcVatTotal: null };
   const all = humanDeviceFill(empty, next);
   assert.equal(all.bankPos, 995);
@@ -266,12 +267,12 @@ test("Elle girilmiş rapor (bulgu 6): yalnız boş cihaz alanları dolar; yazark
   // Bir yazarkasa alanı elle yazıldıysa (Z no bile) yazarkasa grubu dokunulmaz, iki kaynak karışmaz
   assert.deepEqual(humanDeviceFill({ ...empty, okcZNo: "0042" }, next), { bankPos: 995 });
   // Cihazın rakamı yoksa uydurulmaz; elle yazılmış her şeyde boş nesne
-  assert.deepEqual(humanDeviceFill(empty, autoValuesOf(DAY, Z, NO_OUTS, null, { bankPos: FAILED, okc: null })), {});
+  assert.deepEqual(humanDeviceFill(empty, autoValuesOf(DAY, Z, NO_OUTS, null, ANA_PARA_BICIMI, { bankPos: FAILED, okc: null })), {});
   assert.deepEqual(humanDeviceFill({ ...empty, bankPos: 1, okcTotal: 2 }, next), {});
 });
 
 test("Pavo kartı: günün toplamı (Σ batch) AsilPOS'un bütün gün kartıyla karşılaştırılır, her batch listelenir", () => {
-  const v = pavoView(OK);
+  const v = pavoView(OK, ANA_PARA_BICIMI);
   assert.equal(v.state, "uyumlu");
   assert.match(plain(v.headline), /^Uyumlu: Pavo'nun günü \(2 gün sonu, 995 ₺\) AsilPOS'un bütün gün kartıyla aynı\.$/);
   assert.deepEqual(v.batches.map(([l, x]) => [l, plain(x)]), [
@@ -283,15 +284,15 @@ test("Pavo kartı: günün toplamı (Σ batch) AsilPOS'un bütün gün kartıyla
   // Son batch satırı ayrıntı olarak kalır
   assert.ok(v.rows.some(([l]) => l === "Pavo kart toplamı"), "son batch");
   // Gün ortasında alınan 240 eksik kalsaydı (eski davranış "Uyumlu 755 = 755" derdi): fark
-  const missed = pavoView({ ...OK, batches: [batch("000279", 755, "elle", true)] });
+  const missed = pavoView({ ...OK, batches: [batch("000279", 755, "elle", true)] }, ANA_PARA_BICIMI);
   assert.equal(missed.state, "fark");
   assert.match(plain(missed.headline), /^FARK VAR: 240 ₺ \(Pavo eksik\)/);
   // Eski AsilPOS: son batch'le eskisi gibi
-  assert.equal(pavoView({ ...OK, batches: undefined, dayCard: undefined }).state, "uyumlu");
+  assert.equal(pavoView({ ...OK, batches: undefined, dayCard: undefined }, ANA_PARA_BICIMI).state, "uyumlu");
 });
 
 test("Kart karşılaştırması: yazarkasadan geçmeyen kartın bahşişi düşer (995 = 995, yanlış 20 ₺ fark yok)", () => {
-  const laf = asilposDayOf(Z, "2026-11-24T22:15:00.000Z", OFF, OKC);
+  const laf = asilposDayOf(Z, "2026-11-24T22:15:00.000Z", ANA_PARA_BICIMI, OFF, OKC);
   assert.equal(laf.cardExtra, 195);
   const report = { ...Z, cashIn: 405, countedCash: 1_535, handedOver: 0, bankPos: 995, okcCard: 800 };
   // AsilPOS gününde kart farkı Pavo'nun banka gün sonuyla (yazarkasa kartı AsilPOS'un kendi belgelerinden)
@@ -300,35 +301,35 @@ test("Kart karşılaştırması: yazarkasadan geçmeyen kartın bahşişi düşe
   // Banka yoksa yazarkasa (belge) kartı bahşiş / tahsilat düşülmeden
   assert.equal(computeCash(withCardExtra({ ...report, bankPos: null }, laf.cardExtra, laf.offDevice, "AsilPOS")).cardDiff, 0);
   // Cihazda iptal edilen belge de yazarkasanın ve bankanın dışında
-  const voided = asilposDayOf(Z, "2026-11-24T22:15:00.000Z", OFF, { voided: { count: 1, cash: 0, card: 100 } });
+  const voided = asilposDayOf(Z, "2026-11-24T22:15:00.000Z", ANA_PARA_BICIMI, OFF, { voided: { count: 1, cash: 0, card: 100 } });
   assert.deepEqual(voided.offDevice, { card: 388, cash: 925 });
 });
 
 test("Yazarkasa ↔ AsilPOS (AsilPOS günü): Z − yazarkasadan geçmeyen − cihazda iptal; banka gün sonu yazarkasa kartı + bahşiş + tahsilat", () => {
-  const laf = asilposDayOf(Z, "2026-11-24T22:15:00.000Z", OFF, OKC);
+  const laf = asilposDayOf(Z, "2026-11-24T22:15:00.000Z", ANA_PARA_BICIMI, OFF, OKC);
   const f = withCardExtra({ ...Z, bankPos: 995, okcTotal: 1_190, okcCash: 390, okcCard: 800, okcMealCard: 0, okcOther: 0, okcVatTotal: 108.18, okcVat: [{ rate: 10, total: 1_190, vat: 108.18 }] }, laf.cardExtra, laf.offDevice);
-  const lines = okcReconcile(f, "admin", "AsilPOS");
+  const lines = okcReconcile(f, "admin", ANA_PARA_BICIMI, "AsilPOS");
   const byKey = Object.fromEntries(lines.map((l) => [l.key, l]));
   assert.equal(byKey["okc-card"].tone, "good", byKey["okc-card"].text);
   assert.equal(byKey["okc-cash"].tone, "good", byKey["okc-cash"].text);
   assert.equal(byKey["okc-bank"].tone, "good", byKey["okc-bank"].text);
   // ModPOS (Tuzla) eskisi gibi: yazarkasa kartı Z kartı + bahşiş / tahsilatla
-  const modpos = okcReconcile({ ...Z, bankPos: 995, okcTotal: 1_283, okcCash: 1_315, okcCard: 1_283, cardExtra: 195 }, "admin", "Eski kasa");
+  const modpos = okcReconcile({ ...Z, bankPos: 995, okcTotal: 1_283, okcCash: 1_315, okcCard: 1_283, cardExtra: 195 }, "admin", ANA_PARA_BICIMI, "Eski kasa");
   assert.equal(modpos.find((l) => l.key === "okc-card")?.tone, "good");
 });
 
 test("Kart karşılaştırması: elle yazılan yazarkasa kartı (bahşiş ve tahsilat dahil) AsilPOS gününde de eskisi gibi düşülür", () => {
-  const laf = asilposDayOf(Z, "2026-11-24T22:15:00.000Z", OFF, OKC);
+  const laf = asilposDayOf(Z, "2026-11-24T22:15:00.000Z", ANA_PARA_BICIMI, OFF, OKC);
   // AsilPOS'un cihaz belgelerinin kartı (okc.card) gün özetinde: otomatik raporun yazarkasa kartı bununla aynı
   assert.equal(laf.offDevice?.okcCard, OKC.card);
   // Personel raporu AsilPOS'tan önce elle girdi, yazarkasa kartına banka fişindeki 995'i yazdı (bahşiş 20 + tahsilat 195 dahil)
   const human = { ...Z, cashIn: 405, countedCash: 1_535, handedOver: 0, bankPos: null, okcCard: 995 };
   const c = computeCash(withCardExtra(human, laf.cardExtra, laf.offDevice, "AsilPOS"));
   assert.deepEqual([c.cardDiff, c.cardSource], [0, "okc"], "yanlış 'FARK VAR 195' yok");
-  const lines = okcReconcile(withCardExtra({ ...human, okcTotal: 1_190 }, laf.cardExtra, laf.offDevice, "AsilPOS"), "admin", "AsilPOS");
+  const lines = okcReconcile(withCardExtra({ ...human, okcTotal: 1_190 }, laf.cardExtra, laf.offDevice, "AsilPOS"), "admin", ANA_PARA_BICIMI, "AsilPOS");
   assert.equal(lines.find((l) => l.key === "okc-card")?.tone, "good", lines.find((l) => l.key === "okc-card")?.text);
   // Banka gün sonu da yazılıysa (elle): yazarkasa kartı banka fişinden, banka satırı bahşişi düşmez
-  const both = okcReconcile(withCardExtra({ ...human, bankPos: 995, okcTotal: 1_190 }, laf.cardExtra, laf.offDevice, "AsilPOS"), "admin", "AsilPOS");
+  const both = okcReconcile(withCardExtra({ ...human, bankPos: 995, okcTotal: 1_190 }, laf.cardExtra, laf.offDevice, "AsilPOS"), "admin", ANA_PARA_BICIMI, "AsilPOS");
   assert.equal(both.find((l) => l.key === "okc-bank")?.tone, "good", both.find((l) => l.key === "okc-bank")?.text);
   // Otomatik rapor (yazarkasa kartı cihaz belgesinden, 800) eskisi gibi: düşülmez
   assert.equal(computeCash(withCardExtra({ ...human, okcCard: 800 }, laf.cardExtra, laf.offDevice, "AsilPOS")).cardDiff, 0);
@@ -363,7 +364,7 @@ const slipRaw = (batches: { no: string | null; bank?: string; net: number | null
 const REPORT = { bankPos: 995, okcZNo: null, okcTotal: 1_190, okcCash: 390, okcCard: 800, okcMealCard: 0, okcVat: [{ rate: 10, total: 1_190, vat: 108.18 }] };
 
 test("Fotoğraf ↔ AsilPOS: Pavo fişinin batch'leri, toplamı, tarihi ve banka dökümü tutuyorsa uyumlu", () => {
-  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([{ no: "000278", net: 240 }, { no: "279", net: 755 }]), error: null }], bankPos: OK, okc: OKC, report: REPORT }, NOW);
+  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([{ no: "000278", net: 240 }, { no: "279", net: 755 }]), error: null }], bankPos: OK, okc: OKC, report: REPORT }, ANA_PARA_BICIMI, NOW);
   assert.equal(c.state, "uyumlu", JSON.stringify(c.rows));
   assert.deepEqual(c.issues, []);
   assert.equal(c.readBankPos, null);
@@ -371,7 +372,7 @@ test("Fotoğraf ↔ AsilPOS: Pavo fişinin batch'leri, toplamı, tarihi ve banka
 });
 
 test("Fotoğraf ↔ AsilPOS: fark yöneticinin uyarısıdır (toplam, bilinmeyen batch, sayı, tarih)", () => {
-  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([{ no: "000279", net: 755 }, { no: "000300", net: 250 }], { date: "2026-11-27", time: "10:00" }), error: null }], bankPos: OK, okc: OKC, report: REPORT }, NOW);
+  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([{ no: "000279", net: 755 }, { no: "000300", net: 250 }], { date: "2026-11-27", time: "10:00" }), error: null }], bankPos: OK, okc: OKC, report: REPORT }, ANA_PARA_BICIMI, NOW);
   assert.equal(c.state, "fark");
   const text = plain(c.issues.join(" | "));
   assert.match(text, /Batch no: fotoğrafta 000279, 000300; AsilPOS'ta 000278, 000279/);
@@ -380,20 +381,20 @@ test("Fotoğraf ↔ AsilPOS: fark yöneticinin uyarısıdır (toplam, bilinmeyen
 });
 
 test("Fotoğraf ↔ AsilPOS: Banka POS boşsa (Pavo alınamadı) okunan tutar yöneticiye 'Banka POS'a yaz' için gösterilir", () => {
-  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([{ no: "000278", net: 240 }, { no: "000279", net: 755 }]), error: null }], bankPos: FAILED, okc: OKC, report: { ...REPORT, bankPos: null } }, NOW);
+  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([{ no: "000278", net: 240 }, { no: "000279", net: 755 }]), error: null }], bankPos: FAILED, okc: OKC, report: { ...REPORT, bankPos: null } }, ANA_PARA_BICIMI, NOW);
   assert.equal(c.readBankPos, 995);
   assert.match(plain(c.rows.find((r) => r.label === "Banka POS toplamı")!.photo), /^995 ₺$/);
 });
 
 test("Fotoğraf ↔ AsilPOS: okunamayan / yanlış belge personelden yeniden çekilmesini ister; okuma kapalıysa yalnız 'alındı'", () => {
-  const wrong = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([], { documentType: "other" }), error: null }], bankPos: OK, okc: OKC, report: REPORT }, NOW);
+  const wrong = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([], { documentType: "other" }), error: null }], bankPos: OK, okc: OKC, report: REPORT }, ANA_PARA_BICIMI, NOW);
   assert.equal(wrong.state, "okunamadi");
   assert.equal(staffPhotoLine({ slip: true, z: false, count: 1 }, 1, wrong), ASILPOS_PHOTO_TEXT.retry);
-  const off = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: null, error: null }], bankPos: OK, okc: OKC, report: REPORT }, NOW);
+  const off = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: null, error: null }], bankPos: OK, okc: OKC, report: REPORT }, ANA_PARA_BICIMI, NOW);
   assert.equal(off.state, "okunmadi");
   assert.equal(staffPhotoLine({ slip: true, z: false, count: 1 }, 1, off), ASILPOS_PHOTO_TEXT.done);
   // Okunan da uyumsuz da olsa personel yalnız "alındı" görür (fark yöneticinin)
-  const fark = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([{ no: "000279", net: 700 }]), error: null }], bankPos: OK, okc: OKC, report: REPORT }, NOW);
+  const fark = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([{ no: "000279", net: 700 }]), error: null }], bankPos: OK, okc: OKC, report: REPORT }, ANA_PARA_BICIMI, NOW);
   assert.equal(fark.state, "fark");
   assert.equal(staffPhotoLine({ slip: true, z: false, count: 1 }, 1, fark), ASILPOS_PHOTO_TEXT.done);
 });
@@ -410,7 +411,7 @@ test("Fotoğraf ↔ AsilPOS: Z basan cihazda yazarkasa Z'si de AsilPOS'un yazark
     ],
     kdvGroups: [{ rate: 10, total: amt(1_190), vat: amt(108.18), base: null }],
   });
-  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 2, raw: z, error: null }, { photoId: 3, raw: slipRaw([{ no: "000278", net: 240 }, { no: "000279", net: 755 }]), error: null }], bankPos: OK, okc, report: { ...REPORT, okcZNo: "42" } }, NOW);
+  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 2, raw: z, error: null }, { photoId: 3, raw: slipRaw([{ no: "000278", net: 240 }, { no: "000279", net: 755 }]), error: null }], bankPos: OK, okc, report: { ...REPORT, okcZNo: "42" } }, ANA_PARA_BICIMI, NOW);
   assert.equal(c.state, "fark");
   assert.match(plain(c.issues.join(" | ")), /Yazarkasa kartı: fotoğrafta 850 ₺; AsilPOS'ta 800 ₺/);
   assert.ok(!c.issues.some((i) => i.startsWith("Yazarkasa Z no")), "Z no tutuyor (baştaki sıfır)");
@@ -418,7 +419,7 @@ test("Fotoğraf ↔ AsilPOS: Z basan cihazda yazarkasa Z'si de AsilPOS'un yazark
 
 test("Fotoğraf ↔ AsilPOS: iki Pavo gün sonlu günde yalnız kapanış fişi çekildiyse çekilen batch karşılaştırılır (yanlış fark yok)", () => {
   // Gün içinde elle 000278 = 240, kapanış 000279 = 755; personel yalnız kapanış fişini çekti
-  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([{ no: "000279", net: 755 }]), error: null }], bankPos: OK, okc: OKC, report: REPORT }, NOW);
+  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([{ no: "000279", net: 755 }]), error: null }], bankPos: OK, okc: OKC, report: REPORT }, ANA_PARA_BICIMI, NOW);
   assert.equal(c.state, "uyumlu", JSON.stringify(c.issues));
   assert.deepEqual(c.issues, []);
   const rows = Object.fromEntries(c.rows.map((r) => [r.label, r]));
@@ -426,17 +427,17 @@ test("Fotoğraf ↔ AsilPOS: iki Pavo gün sonlu günde yalnız kapanış fişi 
   assert.ok(rows["Batch 000279"]?.ok);
   assert.equal(c.readBankPos, null);
   // Çekilen batch'in tutarı AsilPOS'takinden farklıysa fark yine yöneticiye
-  const wrong = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([{ no: "000279", net: 700 }]), error: null }], bankPos: OK, okc: OKC, report: REPORT }, NOW);
+  const wrong = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([{ no: "000279", net: 700 }]), error: null }], bankPos: OK, okc: OKC, report: REPORT }, ANA_PARA_BICIMI, NOW);
   assert.equal(wrong.state, "fark");
   assert.match(plain(wrong.issues.join(" | ")), /Batch 000279: fotoğrafta 700 ₺; AsilPOS'ta 755 ₺/);
 });
 
 test("Fotoğraf ↔ AsilPOS: batch satırı okunmayan Pavo fişi 'uyumlu' değil, yeniden çekilir", () => {
-  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([]), error: null }], bankPos: OK, okc: OKC, report: REPORT }, NOW);
+  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([]), error: null }], bankPos: OK, okc: OKC, report: REPORT }, ANA_PARA_BICIMI, NOW);
   assert.equal(c.state, "okunamadi");
   assert.equal(staffPhotoLine({ slip: true, z: false, count: 1 }, 1, c), ASILPOS_PHOTO_TEXT.retry);
   // Pavo'nun sonucu henüz yokken okunan fiş: karşılaştırılacak bir şey yok, okunmadı (personel yeniden çekmez)
-  const early = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([{ no: "000279", net: 755 }]), error: null }], bankPos: null, okc: OKC, report: { ...REPORT, bankPos: null } }, NOW);
+  const early = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: slipRaw([{ no: "000279", net: 755 }]), error: null }], bankPos: null, okc: OKC, report: { ...REPORT, bankPos: null } }, ANA_PARA_BICIMI, NOW);
   assert.equal(early.state, "okunmadi");
 });
 
@@ -463,13 +464,13 @@ test("Bugün: AsilPOS gününün raporu fotoğraf bekliyorsa personelin işi 'G�
     asilposSwitch: "2026-11-23",
     stock: { month: "2026-11", counted: 40, total: 40, prevMonth: "2026-10", prevHasData: true, prevCounted: 40, prevTotal: 40 },
   });
-  const pending = dayTasks(facts(r({ asilposPhoto: "pending" }))).find((t) => t.key === "kasa")!;
+  const pending = dayTasks(facts(r({ asilposPhoto: "pending" })), ANA_PARA_BICIMI).find((t) => t.key === "kasa")!;
   assert.deepEqual([pending.title, pending.status, pending.detail, pending.action], ["Gün sonu fotoğrafı", "todo", "Pavo'dan gün sonu fişini (detaylı Z) alın ve fotoğrafını ekleyin", "Fotoğraf ekle"]);
-  const done = dayTasks(facts(r({ asilposPhoto: "done" }))).find((t) => t.key === "kasa")!;
+  const done = dayTasks(facts(r({ asilposPhoto: "done" })), ANA_PARA_BICIMI).find((t) => t.key === "kasa")!;
   assert.equal(done.status, "done");
   assert.match(done.detail, /Fotoğraf alındı/);
   // Dünün fotoğrafı ertesi gün de istenir
-  const y = dayTasks(facts(null, r({ asilposPhoto: "pending" }), tr("2026-11-25T11:00"))).find((t) => t.key === "kasa-dun");
+  const y = dayTasks(facts(null, r({ asilposPhoto: "pending" }), tr("2026-11-25T11:00")), ANA_PARA_BICIMI).find((t) => t.key === "kasa-dun");
   assert.equal(y?.title, "Dünkü gün sonu fotoğrafı");
   assert.equal(y?.status, "todo");
 });
@@ -484,7 +485,7 @@ test("Yöneticinin AsilPOS ayrıntısı: kasaya giren nakdin parçaları (giriş
     NOW,
   );
   assert.ok(r.ok, "gövde");
-  const d = asilposDayDetail(r.data);
+  const d = asilposDayDetail(r.data, ANA_PARA_BICIMI);
   const rows = Object.fromEntries(d.sections.flatMap((s) => s.rows).map(([l, v]) => [l, plain(v)]));
   assert.equal(rows["Kasaya giren (giriş)"], "1 · 200 ₺");
   assert.equal(rows["Nakit bahşiş"], "10 ₺");
@@ -542,29 +543,29 @@ const detailedZ = (o: { card?: number; zNo?: string | null } = {}) =>
   });
 
 test("Pavo detaylı Z: batch'ler ve Z rakamları AsilPOS'u tutuyorsa uyumlu; AsilPOS Z no göndermediyse fotoğraftaki yazılır (yöneticiye 'fotoğraftan')", () => {
-  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ(), error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, okcOther: 0, asilposZNo: null } }, NOW);
+  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ(), error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, okcOther: 0, asilposZNo: null } }, ANA_PARA_BICIMI, NOW);
   assert.equal(c.state, "uyumlu", JSON.stringify(c.rows));
   const labels = c.rows.map((r) => r.label);
   for (const l of ["Batch no", "Banka POS toplamı", "Yazarkasa Z no", "Yazarkasa toplamı", "Yazarkasa nakdi", "Yazarkasa kartı", "Yazarkasa KDV"]) assert.ok(labels.includes(l), `${l}: ${labels.join(", ")}`);
   assert.equal(c.zNoFromPhoto, "0007");
   // Aynı fişin iki fotoğrafı: batch'ler iki kez sayılmaz, Z'ler birlikte tutar
-  const twice = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ(), error: null }, { photoId: 2, raw: detailedZ(), error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, asilposZNo: null } }, NOW);
+  const twice = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ(), error: null }, { photoId: 2, raw: detailedZ(), error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, asilposZNo: null } }, ANA_PARA_BICIMI, NOW);
   assert.equal(twice.state, "uyumlu", JSON.stringify(twice.issues));
   assert.equal(twice.zNoFromPhoto, "0007");
   // AsilPOS'un Z no'su varsa fotoğraftaki yazılmaz, yalnız karşılaştırılır
-  const sent = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ(), error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, okcZNo: "7", asilposZNo: "7" } }, NOW);
+  const sent = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ(), error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, okcZNo: "7", asilposZNo: "7" } }, ANA_PARA_BICIMI, NOW);
   assert.equal(sent.state, "uyumlu", JSON.stringify(sent.issues));
   assert.equal(sent.zNoFromPhoto ?? null, null);
-  const other = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ(), error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, okcZNo: "8", asilposZNo: "8" } }, NOW);
+  const other = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ(), error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, okcZNo: "8", asilposZNo: "8" } }, ANA_PARA_BICIMI, NOW);
   assert.match(plain(other.issues.join(" | ")), /Yazarkasa Z no: fotoğrafta 0007; AsilPOS'ta 8/);
   // Z no'suz okunan detaylı Z: Z no satırı yok, yazılmaz
-  const noNo = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ({ zNo: null }), error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, asilposZNo: null } }, NOW);
+  const noNo = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ({ zNo: null }), error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, asilposZNo: null } }, ANA_PARA_BICIMI, NOW);
   assert.equal(noNo.state, "uyumlu", JSON.stringify(noNo.issues));
   assert.equal(noNo.zNoFromPhoto ?? null, null);
 });
 
 test("Pavo detaylı Z: kart farkı yöneticinin uyarısıdır; personel yalnız 'Fotoğraf alındı' görür", () => {
-  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ({ card: 850 }), error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, asilposZNo: null } }, NOW);
+  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ({ card: 850 }), error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, asilposZNo: null } }, ANA_PARA_BICIMI, NOW);
   assert.equal(c.state, "fark");
   assert.match(plain(c.issues.join(" | ")), /Yazarkasa kartı: fotoğrafta 850 ₺; AsilPOS'ta 800 ₺/);
   assert.match(plain(photoCheckText(c, asilposPhotoNeed({ bankPos: OK, okc: OKC }), 1)), /AsilPOS'tan farklı: .*Yazarkasa kartı/);
@@ -576,7 +577,7 @@ test("Pavo detaylı Z: kart farkı yöneticinin uyarısıdır; personel yalnız 
     { label: "NAKİT", count: null, amount: amt(390), kind: "cash" },
     { label: "GARANTI", count: null, amount: amt(800), kind: "bank_subline" },
   ];
-  const bySub = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: sub, error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, asilposZNo: null } }, NOW);
+  const bySub = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: sub, error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, asilposZNo: null } }, ANA_PARA_BICIMI, NOW);
   assert.equal(bySub.state, "uyumlu", JSON.stringify(bySub.issues));
 });
 
@@ -626,30 +627,30 @@ test("Fotoğraftan Z no: yalnız günü doğrulanmış ve AsilPOS'u tutan fotoğ
   const base = { bankPos: OK, okc: OKC, report: { ...REPORT, okcOther: 0, asilposZNo: null } };
   // Dünün Z'si (batch bölümü yok, 23.11, toplam 2.000): fark, Z'nin günü satırı, Z no yazılmaz
   const yesterday = slipRaw([], { documentType: "z_report", title: "Z RAPORU", date: "2026-11-23", time: "23:40", zNo: { text: "0006", value: 6, confidence: "high" }, dailyTotal: amt(2_000) });
-  const y = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: yesterday, error: null }], ...base }, NOW);
+  const y = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: yesterday, error: null }], ...base }, ANA_PARA_BICIMI, NOW);
   assert.equal(y.state, "fark");
   assert.equal(y.zNoFromPhoto ?? null, null);
   const zDay = y.rows.find((r) => r.label === "Z'nin günü");
   assert.ok(zDay && !zDay.ok, JSON.stringify(y.rows));
   // Rakamları tutan ama dünün detaylı Z'si (fişin günü 23.11): fark, Z no yazılmaz
-  const old = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: { ...detailedZ(), date: "2026-11-23", time: "23:10" }, error: null }], ...base }, NOW);
+  const old = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: { ...detailedZ(), date: "2026-11-23", time: "23:10" }, error: null }], ...base }, ANA_PARA_BICIMI, NOW);
   assert.equal(old.state, "fark");
   assert.equal(old.zNoFromPhoto ?? null, null);
   // Rakamı farklı detaylı Z (kart): fark, Z no yazılmaz (yönetici bakar)
-  const card = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ({ card: 850 }), error: null }], ...base }, NOW);
+  const card = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ({ card: 850 }), error: null }], ...base }, ANA_PARA_BICIMI, NOW);
   assert.equal(card.state, "fark");
   assert.equal(card.zNoFromPhoto ?? null, null);
   // Batch bölümü olmayan Z, günü tutuyor ve rakamlar aynı: Z'nin günü satırı tamam, Z no yazılır
   const sameDayZ = slipRaw([], { documentType: "z_report", title: "Z RAPORU", zNo: { text: "0007", value: 7, confidence: "high" }, dailyTotal: amt(1_190), payments: detailedZ().payments, kdvGroups: detailedZ().kdvGroups });
-  const ok = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: sameDayZ, error: null }], ...base }, NOW);
+  const ok = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: sameDayZ, error: null }], ...base }, ANA_PARA_BICIMI, NOW);
   assert.equal(ok.state, "uyumlu", JSON.stringify(ok.rows));
   assert.ok(ok.rows.some((r) => r.label === "Z'nin günü" && r.ok));
   assert.equal(ok.zNoFromPhoto, "0007");
   // Tarihi okunmayan Z: günü bilinmiyor, Z no yazılmaz (uydurulmaz)
-  const noDate = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: { ...sameDayZ, date: null, time: null }, error: null }], ...base }, NOW);
+  const noDate = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: { ...sameDayZ, date: null, time: null }, error: null }], ...base }, ANA_PARA_BICIMI, NOW);
   assert.equal(noDate.zNoFromPhoto ?? null, null);
   // Detaylı Z'de fişin günü satırı Z'nin de günüdür: ayrı "Z'nin günü" satırı yok
-  const detailed = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ(), error: null }], ...base }, NOW);
+  const detailed = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: detailedZ(), error: null }], ...base }, ANA_PARA_BICIMI, NOW);
   assert.ok(!detailed.rows.some((r) => r.label === "Z'nin günü"), JSON.stringify(detailed.rows));
   assert.equal(detailed.zNoFromPhoto, "0007");
 });
@@ -662,17 +663,17 @@ test("Aynı batch farklı metinle okunsa da bir kez sayılır; aynı batch farkl
     r.batches[0] = { ...r.batches[0], netTotal: { ...net, confidence: "high" }, salesTotal: { ...sales, confidence: "high" } };
     return r;
   };
-  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: read({ text: "755,00", value: 755 }), error: null }, { photoId: 2, raw: read({ text: "755.00", value: 755 }), error: null }], bankPos: one, okc: OKC, report }, NOW);
+  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: read({ text: "755,00", value: 755 }), error: null }, { photoId: 2, raw: read({ text: "755.00", value: 755 }), error: null }], bankPos: one, okc: OKC, report }, ANA_PARA_BICIMI, NOW);
   assert.equal(c.readBankPos, 755, JSON.stringify(c.rows));
   assert.equal(c.state, "uyumlu", JSON.stringify(c.issues));
   // Bir fotoğrafta NET satırı kesik (yalnız satış okundu)
-  const cut = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: read({ text: "755", value: 755 }), error: null }, { photoId: 2, raw: read({ text: null, value: null }, { text: "755", value: 755 }), error: null }], bankPos: one, okc: OKC, report }, NOW);
+  const cut = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: read({ text: "755", value: 755 }), error: null }, { photoId: 2, raw: read({ text: null, value: null }, { text: "755", value: 755 }), error: null }], bankPos: one, okc: OKC, report }, ANA_PARA_BICIMI, NOW);
   assert.equal(cut.readBankPos, 755, JSON.stringify(cut.rows));
   // Bir fotoğrafta tutar hiç okunmadı: öteki fotoğrafın tutarı geçer
-  const blank = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: read({ text: "755", value: 755 }), error: null }, { photoId: 2, raw: read({ text: null, value: null }), error: null }], bankPos: one, okc: OKC, report }, NOW);
+  const blank = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: read({ text: "755", value: 755 }), error: null }, { photoId: 2, raw: read({ text: null, value: null }), error: null }], bankPos: one, okc: OKC, report }, ANA_PARA_BICIMI, NOW);
   assert.equal(blank.readBankPos, 755, JSON.stringify(blank.rows));
   // Aynı batch iki farklı tutarla: fark, "Banka POS'a yaz" önerisi yok
-  const clash = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: read({ text: "755", value: 755 }), error: null }, { photoId: 2, raw: read({ text: "760", value: 760 }), error: null }], bankPos: one, okc: OKC, report }, NOW);
+  const clash = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: read({ text: "755", value: 755 }), error: null }, { photoId: 2, raw: read({ text: "760", value: 760 }), error: null }], bankPos: one, okc: OKC, report }, ANA_PARA_BICIMI, NOW);
   assert.equal(clash.state, "fark");
   assert.equal(clash.readBankPos, null);
   assert.match(plain(clash.issues.join(" | ")), /Batch 000279: fotoğrafta 755 ₺ \/ 760 ₺/);
@@ -680,12 +681,12 @@ test("Aynı batch farklı metinle okunsa da bir kez sayılır; aynı batch farkl
 
 test("Ödeme bölümü okunmayan Z sahte nakit / kart farkı vermez; yazdırılmayan sıfır satır sıfır sayılır", () => {
   const z = { ...detailedZ(), payments: [] };
-  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: z, error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, okcOther: 0, asilposZNo: null } }, NOW);
+  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: z, error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, okcOther: 0, asilposZNo: null } }, ANA_PARA_BICIMI, NOW);
   assert.equal(c.state, "uyumlu", JSON.stringify(c.issues));
   assert.ok(!c.rows.some((r) => r.label === "Yazarkasa nakdi" || r.label === "Yazarkasa kartı"), JSON.stringify(c.rows));
   // Ödeme bölümü okundu, yemek kartı satırı yok (AsilPOS'ta 0): tamam; kart satırı yokken AsilPOS'ta kart varsa fark
   const noCard = { ...detailedZ(), payments: [detailedZ().payments[0]] };
-  const d = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: noCard, error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, okcOther: 0, asilposZNo: null } }, NOW);
+  const d = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: noCard, error: null }], bankPos: OK, okc: OKC, report: { ...REPORT, okcOther: 0, asilposZNo: null } }, ANA_PARA_BICIMI, NOW);
   assert.ok(d.rows.find((r) => r.label === "Yazarkasa yemek kartı")?.ok);
   assert.match(plain(d.issues.join(" | ")), /Yazarkasa kartı: fotoğrafta 0 ₺; AsilPOS'ta 800 ₺/);
 });

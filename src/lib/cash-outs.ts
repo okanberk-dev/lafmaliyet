@@ -6,7 +6,7 @@
 
 import { z } from "zod";
 
-import { money } from "./format";
+import type { ParaBicimi } from "./format";
 import { daysBetween } from "./reminders";
 import { kurus } from "./money";
 
@@ -73,11 +73,11 @@ export function teslimTotalOf(lines: { kind: CashOutKind; amount: number }[]): n
  * kasadan çıkmamış olabilir). Fazlası burada uyarılmaz (fişsiz çıkan para da olur): personel neye çıktığını yazar
  * (cashOutNoteMissing), yöneticiye "Fişsiz çıkış" işaretlenir (src/lib/asilpos/prefill.ts unreceiptedCashOut).
  */
-export function cashOutCheck(cashOut: number, lines: number[]): string | null {
+export function cashOutCheck(cashOut: number, lines: number[], para: ParaBicimi): string | null {
   if (!lines.length) return null;
   const sum = cashOutsTotal(lines.map((amount) => ({ amount })));
   if (cashOut >= sum - 1) return null;
-  return `Kasadan çıkanların toplamı ${money(sum)}; burada ${money(cashOut)} yazılı. Fişler kasadan ödendiyse tutarı düzeltin.`;
+  return `Kasadan çıkanların toplamı ${para.money(sum)}; burada ${para.money(cashOut)} yazılı. Fişler kasadan ödendiyse tutarı düzeltin.`;
 }
 
 /** Fişsiz çıkışın açıklaması yokken formun ve sunucunun iletisi */
@@ -96,11 +96,11 @@ export function cashOutNoteMissing(i: { unreceipted: number; note: string | null
 }
 
 /** WhatsApp ve e-postadaki satır: "Migros (süt, beyaz peynir) 412,50 ₺" */
-export function cashOutShortLine(l: CashOutLine): string {
-  if (l.kind === "teslim") return `Teslim${l.store ? ` (${l.store})` : ""} ${money(l.amount)}`;
+export function cashOutShortLine(l: CashOutLine, para: ParaBicimi): string {
+  if (l.kind === "teslim") return `Teslim${l.store ? ` (${l.store})` : ""} ${para.money(l.amount)}`;
   const head = l.store ?? (l.description ? cut(l.description, 40) : "Harcama");
   const tail = l.store && l.description ? ` (${cut(l.description, 30)})` : "";
-  return `${head}${tail} ${money(l.amount)}`;
+  return `${head}${tail} ${para.money(l.amount)}`;
 }
 
 /** WhatsApp / e-postada en çok bu kadar satır; kalanı "ve 2 kalem daha" */
@@ -439,9 +439,9 @@ export function matchCashOutInvoices<O extends InvoiceCashOut, I extends CashOut
 export const CASH_OUT_INVOICES_HREF = "/panel/faturalar?durum=kontrol#kasa-faturali";
 
 /** Bildirimdeki ve Bugün'deki özet: "Migros 2.400,00 ₺ (24.10)" ya da "Migros 2.400,00 ₺ ve 2 alım daha" */
-export function pendingCashOutSummary(rows: readonly Pick<InvoiceCashOut, "store" | "amount" | "date" | "receiptDate">[]): string {
+export function pendingCashOutSummary(rows: readonly Pick<InvoiceCashOut, "store" | "amount" | "date" | "receiptDate">[], para: ParaBicimi): string {
   if (!rows.length) return "";
   const first = rows[0];
-  const head = `${first.store?.trim() || "Yeri yazılmamış alım"} ${money(first.amount)}`;
+  const head = `${first.store?.trim() || "Yeri yazılmamış alım"} ${para.money(first.amount)}`;
   return rows.length > 1 ? `${head} ve ${rows.length - 1} alım daha` : head;
 }

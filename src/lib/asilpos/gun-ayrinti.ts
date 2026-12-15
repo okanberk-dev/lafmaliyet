@@ -1,4 +1,4 @@
-import { money } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 
 import { cardLineStateText, type CardExpenseLine } from "./card-expenses";
 import { asilposRecipient } from "./cash-moves";
@@ -51,7 +51,7 @@ export function correctionText(c: NonNullable<PosDayPush["correction"]>): string
 const rateLabel = (rate: number) => `KDV %${Number.isInteger(rate) ? rate : rate.toLocaleString("tr-TR")}`;
 
 /** İşaretli tutar: "+100 ₺", "−20,50 ₺", "0 ₺" */
-const signedMoney = (v: number) => (v > 0 ? `+${money(v)}` : v < 0 ? `−${money(-v)}` : money(0));
+const signedMoney = (v: number, para: ParaBicimi) => (v > 0 ? `+${para.money(v)}` : v < 0 ? `−${para.money(-v)}` : para.money(0));
 
 /**
  * Yöneticinin gün görünümündeki "Ayrıntı" katının özetine giren hassas işlemler (kat bunlardan biri varken açık gelir;
@@ -81,12 +81,12 @@ export const CARD_LINES_MAX = 20;
  * Şirket kartı bölümü: toplam (kasadan nakit düşmez), yazılamayanların toplamı ve satırlar. Kart harcaması olmayan günde
  * bölüm yok
  */
-export function companyCardSection(lines: readonly CardExpenseLine[]): AsilposDayDetail["sections"][number] | null {
+export function companyCardSection(lines: readonly CardExpenseLine[], para: ParaBicimi): AsilposDayDetail["sections"][number] | null {
   if (!lines.length) return null;
   const notWritten = lines.filter((l) => l.state !== "yazildi");
-  const rows: [string, string][] = [["Şirket kartıyla ödenen", `${lines.length} · ${money(sum(lines.map((l) => l.amount)))} · kasadan nakit düşmez`]];
-  if (notWritten.length) rows.push(["Aylık harcamalar'a yazılamayan", `${notWritten.length} · ${money(sum(notWritten.map((l) => l.amount)))}`]);
-  for (const l of lines.slice(0, CARD_LINES_MAX)) rows.push([`${l.description || "Harcama"} · ${l.category ?? "kategorisiz"}`, `${money(l.amount)} · ${cardLineStateText(l)}`]);
+  const rows: [string, string][] = [["Şirket kartıyla ödenen", `${lines.length} · ${para.money(sum(lines.map((l) => l.amount)))} · kasadan nakit düşmez`]];
+  if (notWritten.length) rows.push(["Aylık harcamalar'a yazılamayan", `${notWritten.length} · ${para.money(sum(notWritten.map((l) => l.amount)))}`]);
+  for (const l of lines.slice(0, CARD_LINES_MAX)) rows.push([`${l.description || "Harcama"} · ${l.category ?? "kategorisiz"}`, `${para.money(l.amount)} · ${cardLineStateText(l)}`]);
   if (lines.length > CARD_LINES_MAX) rows.push(["…", `${lines.length - CARD_LINES_MAX} harcama daha (Aylık harcamalar'da)`]);
   return { title: "Şirket kartı (AsilPOS)", rows };
 }
@@ -99,14 +99,15 @@ export function asilposDayDetail(
       /** Önceki gün iadeleri (gövdenin `iadeler`'i; saklı sütundan yeniden okunur). Yoksa bölüm yok */
       iadeler?: PosIadeler;
     },
+  para: ParaBicimi,
 ): AsilposDayDetail {
-  const sections: AsilposDayDetail["sections"] = [...iadeSections(d.iadeler, d.z.zTotal)];
+  const sections: AsilposDayDetail["sections"] = [...iadeSections(d.iadeler, d.z.zTotal, para)];
   const pay: [string, string][] = [];
   if (d.offDevice) {
-    pay.push(["Yazarkasadan geçmeyen kart", money(d.offDevice.card)], ["Yazarkasadan geçmeyen nakit", money(d.offDevice.cash)]);
+    pay.push(["Yazarkasadan geçmeyen kart", para.money(d.offDevice.card)], ["Yazarkasadan geçmeyen nakit", para.money(d.offDevice.cash)]);
   }
   const refunds: PosRefund[] = d.refunds ?? [];
-  if (d.refunds) pay.push(["Ödeme iptalleri", refunds.length ? `${refunds.length} · ${money(sum(refunds.map((x) => x.amount)))}` : "yok"]);
+  if (d.refunds) pay.push(["Ödeme iptalleri", refunds.length ? `${refunds.length} · ${para.money(sum(refunds.map((x) => x.amount)))}` : "yok"]);
   if (pay.length) sections.push({ title: "Ödemeler (AsilPOS)", rows: pay });
   if (d.iptal) {
     const prepared = d.iptal.filter((l) => l.prepared);
@@ -115,24 +116,24 @@ export function asilposDayDetail(
     const refunded = d.iptal.filter((l) => !l.prepared && l.refund);
     const rest = d.iptal.filter((l) => !l.prepared && !l.refund);
     const rows: [string, string][] = [];
-    rows.push(["İptal, hazırlanmıştı (zayi)", prepared.length ? `${prepared.length} kalem · ${money(sum(prepared.map((l) => l.listValue)))}` : "yok"]);
-    rows.push(["İptal, hazırlanmamıştı", rest.length ? `${rest.length} kalem · ${money(sum(rest.map((l) => l.listValue)))} · tüketim değil` : "yok"]);
-    if (refunded.length) rows.push(["İade (kapanmış adisyondan)", `${refunded.length} kalem · ${money(sum(refunded.map((l) => l.listValue)))}`]);
+    rows.push(["İptal, hazırlanmıştı (zayi)", prepared.length ? `${prepared.length} kalem · ${para.money(sum(prepared.map((l) => l.listValue)))}` : "yok"]);
+    rows.push(["İptal, hazırlanmamıştı", rest.length ? `${rest.length} kalem · ${para.money(sum(rest.map((l) => l.listValue)))} · tüketim değil` : "yok"]);
+    if (refunded.length) rows.push(["İade (kapanmış adisyondan)", `${refunded.length} kalem · ${para.money(sum(refunded.map((l) => l.listValue)))}`]);
     sections.push({ title: "İptal edilen kalemler", rows });
   }
   const fiscal: [string, string][] = [];
   if (d.z.okcZNo !== undefined) fiscal.push(["Yazarkasa Z no", d.z.okcZNo ?? "yok"]);
   // Gün sonu tam: yazarkasanın cihaz belgeleri (kasa raporunun yazarkasa alanları bunlardan)
   if (d.okc) {
-    fiscal.push(["Cihaz belgesi", `${d.okc.docs} belge · ${money(d.okc.total)}`]);
-    if (d.okc.voided.count) fiscal.push(["Cihazda iptal", `${d.okc.voided.count} · ${money(sum([d.okc.voided.cash, d.okc.voided.card]))}`]);
+    fiscal.push(["Cihaz belgesi", `${d.okc.docs} belge · ${para.money(d.okc.total)}`]);
+    if (d.okc.voided.count) fiscal.push(["Cihazda iptal", `${d.okc.voided.count} · ${para.money(sum([d.okc.voided.cash, d.okc.voided.card]))}`]);
   }
-  for (const v of d.z.vat ?? []) fiscal.push([rateLabel(v.rate), `matrah ${money(v.base)} · KDV ${money(v.vat)}`]);
+  for (const v of d.z.vat ?? []) fiscal.push([rateLabel(v.rate), `matrah ${para.money(v.base)} · KDV ${para.money(v.vat)}`]);
   if (fiscal.length) sections.push({ title: "Yazarkasa ve KDV", rows: fiscal });
   // Kasa zinciri (Faz 3): beklenen bilinmiyorsa (önceki gerçek gün yok) yalnız o satır
   if (d.z.expectedOpening !== undefined) {
-    const opening: [string, string][] = [["Beklenen açılış", d.z.expectedOpening === null ? "bilinmiyor" : money(d.z.expectedOpening)]];
-    if (d.z.expectedOpening !== null && d.z.openingDiff != null) opening.push(["Açılış farkı", signedMoney(d.z.openingDiff)]);
+    const opening: [string, string][] = [["Beklenen açılış", d.z.expectedOpening === null ? "bilinmiyor" : para.money(d.z.expectedOpening)]];
+    if (d.z.expectedOpening !== null && d.z.openingDiff != null) opening.push(["Açılış farkı", signedMoney(d.z.openingDiff, para)]);
     if (d.z.openingReason) opening.push(["Farkın nedeni", d.z.openingReason]);
     if (d.z.openingCorrection) opening.push(["Açılış düzeltmesi", d.z.openingCorrection]);
     sections.push({ title: "Kasa açılışı (AsilPOS)", rows: opening });
@@ -143,7 +144,7 @@ export function asilposDayDetail(
   if (d.cashMoves) {
     const of = (kind: string) => {
       const ms = d.cashMoves!.filter((m) => m.kind === kind);
-      return ms.length ? `${ms.length} · ${money(sum(ms.map((m) => m.amount)))}` : "yok";
+      return ms.length ? `${ms.length} · ${para.money(sum(ms.map((m) => m.amount)))}` : "yok";
     };
     // Teslim kime gitti (AsilPOS 25 Kasım 2026, `recipient`): alıcı başına toplam, tutara göre; alıcısız eski teslim
     // "Kime yazılmamış". Yalnız en az bir alıcı geldiyse (eski AsilPOS'un gününde satır eklenmez)
@@ -157,7 +158,7 @@ export function asilposDayDetail(
       ? [...byRecipient]
           .map(([to, amounts]): [string, number, number] => [to, sum(amounts), amounts.length])
           .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "tr"))
-          .map(([to, total, n]) => [`Teslim · ${to || "Kime yazılmamış"}`, `${n} · ${money(total)}`])
+          .map(([to, total, n]) => [`Teslim · ${to || "Kime yazılmamış"}`, `${n} · ${para.money(total)}`])
       : [];
     sections.push({
       title: "Kasa hareketleri (AsilPOS)",
@@ -165,38 +166,38 @@ export function asilposDayDetail(
     });
   }
   // Şirket kartı: kasa hareketlerinden ayrı (kasanın nakdine girmez)
-  const card = companyCardSection(d.companyCard ?? []);
+  const card = companyCardSection(d.companyCard ?? [], para);
   if (card) sections.push(card);
   // Gün sonu tam: kasaya giren nakdin parçaları (z.cashIn = giriş + nakit tahsilat + nakit bahşiş) ve kartla tahsilat
   if (d.z.cashTips !== undefined || d.collections) {
     const rows: [string, string][] = [];
-    if (d.z.cashTips) rows.push(["Nakit bahşiş", money(d.z.cashTips)]);
+    if (d.z.cashTips) rows.push(["Nakit bahşiş", para.money(d.z.cashTips)]);
     for (const field of ["cash", "card", "meal_card", "online", "other"] as const) {
       const cs = (d.collections ?? []).filter((c) => c.zField === field);
-      if (cs.length) rows.push([COLLECTION_LABEL[field], `${cs.reduce((a, c) => a + c.count, 0)} · ${money(sum(cs.map((c) => c.amount)))}`]);
+      if (cs.length) rows.push([COLLECTION_LABEL[field], `${cs.reduce((a, c) => a + c.count, 0)} · ${para.money(sum(cs.map((c) => c.amount)))}`]);
     }
     if (rows.length) sections.push({ title: "Kasaya giren ve tahsilat (AsilPOS)", rows });
   }
   // Kapanış: AsilPOS'un notu, föyde ödeme türü başına sayılan (bilgi; Banka POS'u doldurmaz) ve vardiya devri sayımları
   const close: [string, string][] = [];
   if (d.z.closeNote) close.push(["Kapanış notu", d.z.closeNote]);
-  for (const m of d.z.methodCounts ?? []) close.push([`Föyde sayılan · ${m.name}`, money(m.counted)]);
-  (d.shiftCounts ?? []).forEach((c, k) => close.push([`Vardiya devri ${k + 1}`, `sayılan ${money(c.counted)} · fark ${signedMoney(c.diff)}${c.confirmed ? "" : " · onaylanmadı"}`]));
+  for (const m of d.z.methodCounts ?? []) close.push([`Föyde sayılan · ${m.name}`, para.money(m.counted)]);
+  (d.shiftCounts ?? []).forEach((c, k) => close.push([`Vardiya devri ${k + 1}`, `sayılan ${para.money(c.counted)} · fark ${signedMoney(c.diff, para)}${c.confirmed ? "" : " · onaylanmadı"}`]));
   if (close.length) sections.push({ title: "Kapanış (AsilPOS)", rows: close });
   if (d.discountLines?.length) {
     const withReason = d.discountLines.filter((l) => l.reason);
     sections.push({
       title: "İndirimler (AsilPOS)",
       rows: [
-        ["İndirim satırı", `${d.discountLines.length} · ${money(sum(d.discountLines.map((l) => l.amount)))}`],
-        ...withReason.slice(0, 10).map((l, k): [string, string] => [`${k + 1}. ${l.reason}`, money(l.amount)]),
+        ["İndirim satırı", `${d.discountLines.length} · ${para.money(sum(d.discountLines.map((l) => l.amount)))}`],
+        ...withReason.slice(0, 10).map((l, k): [string, string] => [`${k + 1}. ${l.reason}`, para.money(l.amount)]),
       ],
     });
   }
   if (d.revision !== undefined) sections.push({ title: "Gönderim", rows: [["Gönderim", `${d.revision}. gönderim`]] });
   return {
     sections,
-    refunds: refunds.map((x) => ({ name: x.name, amount: money(x.amount), reason: x.reason })),
+    refunds: refunds.map((x) => ({ name: x.name, amount: para.money(x.amount), reason: x.reason })),
     correction: d.correction ? `Düzeltme: ${correctionText(d.correction)}` : null,
   };
 }

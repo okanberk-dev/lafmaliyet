@@ -15,6 +15,7 @@ import { createModel, prorationDays } from "../src/lib/calc/engine";
 import { ALL_BRANCHES, DEFAULT_BRANCHES, monthTotalsLocked, type BranchRow } from "../src/lib/branches";
 import { kasaMonthLine, manualOf, resolveBranchMonths, resolveMonths, tillMonths, tillOpenedOn, type MonthEntry, type TillRow } from "../src/lib/cash-month";
 import { addDays } from "../src/lib/reminders";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
 const row = (date: string, branchId: string, o: Partial<TillRow> = {}): TillRow => ({
@@ -122,7 +123,7 @@ test("açılış günü: 5 Kasım'da açılan şube o günden beri raporluysa ay
   assert.equal(t.from, "2026-11-05");
   const [m] = resolveMonths([], [t]);
   assert.deepEqual([m.openDays, m.posRevenue, m.sources?.posRevenue], [8, 48_000, "kasa"]);
-  assert.equal(kasaMonthLine(m), "Bu ayın açık gün ve cirosu kasa raporlarından");
+  assert.equal(kasaMonthLine(m, ANA_PARA_BICIMI), "Bu ayın açık gün ve cirosu kasa raporlarından");
   // Açılıştan sonra başlayan raporlar yine yarım (o günler bilinmiyor)
   assert.equal(tillMonths(marina.slice(2), "2026-11-12", undefined, undefined, undefined, undefined, undefined, "2026-11-05")[0].partialFrom, "2026-11-07");
   // "Tümü": Marina'nın açılış ayı da toplamda

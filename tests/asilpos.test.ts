@@ -57,6 +57,7 @@ import {
 import { isCountedPosDay, LEGACY_POS_BRANCH_ID, scopeSwitchDay, switchDayFor } from "../src/lib/pos/tills";
 import { prefillPlan, type CashPrefill } from "../src/lib/photo-read/kasa";
 import { addDays } from "../src/lib/reminders";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 
@@ -383,7 +384,7 @@ test("POS-KİMLİK: saleItemId isteğe bağlı (yalnız ekleme): metin ya da say
 const Z = (over: Partial<PosDayZ> = {}): PosDayZ => ({ ...sample().z, ...over });
 
 test("Kasa raporu: AsilPOS'un Z'si formun alanlarına (CashPrefill, asilpos); yalnız boş alanlar dolar, farklı olan öneri", () => {
-  const p = asilposPrefill(Z());
+  const p = asilposPrefill(Z(), ANA_PARA_BICIMI);
   assert.equal(p.source, "asilpos");
   assert.deepEqual(p.checks, []);
   assert.deepEqual(p.missing, []);
@@ -426,7 +427,7 @@ test("Kasa raporu: AsilPOS'un Z'si formun alanlarına (CashPrefill, asilpos); ya
   // Elle yazılan giren AsilPOS'unkinden farklıysa öneri: "AsilPOS'ta 0 ₺" ve "AsilPOS'takini yaz"
   assert.deepEqual(prefillPlan(p, { ...empty, ...filled, cashIn: "250" }).differs, [{ field: "cashIn", photo: 0, text: "0" }]);
   // Sayılmadan kapanan gün: sayılan nakit boş kalır ve turuncu
-  const noCount = asilposPrefill(Z({ countedCash: null, cashDiff: null }));
+  const noCount = asilposPrefill(Z({ countedCash: null, cashDiff: null }), ANA_PARA_BICIMI);
   assert.deepEqual(noCount.missing, ["countedCash"]);
   const plan = prefillPlan(noCount, empty);
   assert.deepEqual(plan.missing, ["countedCash"]);
@@ -465,7 +466,7 @@ test("Kasa raporu: AsilPOS'ta gün içinde yapılan teslim gün içinde çıkana
   // AsilPOS'un olması gerekeni: açılış + nakit + giren − harcama − teslim = 1.500 + 12.000 + 0 − 450 − 5.000 = 8.050
   const z = Z({ openingCash: 1500, cash: 12000, cashOut: 450, handedOver: 5000, countedCash: 8050, cashDiff: 0 });
   const asilposExpected = 1500 + 12000 + 0 - 450 - 5000;
-  const p = asilposPrefill(z);
+  const p = asilposPrefill(z, ANA_PARA_BICIMI);
   assert.equal(p.values.cashOut?.value, 5450, "teslim sayımdan önce çekmeceden çıktı: gün içinde çıkan");
   assert.equal(p.values.cashIn?.value, 0);
   assert.equal(p.values.handedOver?.value, 0, "panelin Teslim edilen'i sayımdan sonra verilendir");
@@ -479,7 +480,7 @@ test("Kasa raporu: AsilPOS'ta gün içinde yapılan teslim gün içinde çıkana
 
 test("Kasa raporu: çekmeceye giren nakit (cashIn) Gün içinde kasaya giren'e yazılır, çıkandan düşülmez; olması gereken AsilPOS'unkiyle aynı", () => {
   // 450 harcama, 5.000 teslim, 700 giren (giriş, nakit tahsilat, nakit bahşiş): AsilPOS 1.500 + 12.000 + 700 − 450 − 5.000 = 8.750 bekler
-  const p = asilposPrefill(Z({ openingCash: 1500, cash: 12000, cashOut: 450, handedOver: 5000, cashIn: 700, expectedCash: 8750, countedCash: 8750, cashDiff: 0 }));
+  const p = asilposPrefill(Z({ openingCash: 1500, cash: 12000, cashOut: 450, handedOver: 5000, cashIn: 700, expectedCash: 8750, countedCash: 8750, cashDiff: 0 }), ANA_PARA_BICIMI);
   assert.equal(p.values.cashOut?.value, 5450, "harcama + teslim");
   assert.equal(p.values.cashIn?.value, 700);
   assert.equal(p.values.handedOver?.value, 0);
@@ -501,7 +502,7 @@ test("Kasa raporu (incelemenin örneği): 1.500 açılış, 12.000 nakit, 300 na
     { handedOver: 0, expected: 14350, cashOut: 450 },
   ];
   for (const k of cases) {
-    const p = asilposPrefill(Z({ ...day, handedOver: k.handedOver, expectedCash: k.expected, countedCash: k.expected, cashDiff: 0 }));
+    const p = asilposPrefill(Z({ ...day, handedOver: k.handedOver, expectedCash: k.expected, countedCash: k.expected, cashDiff: 0 }), ANA_PARA_BICIMI);
     assert.equal(p.values.cashOut?.value, k.cashOut, "gün içinde çıkan = harcama + teslim");
     assert.equal(p.values.cashIn?.value, 1300, "gün içinde giren = AsilPOS'un cashIn'i");
     assert.equal(p.values.handedOver?.value, 0);
@@ -516,7 +517,7 @@ test("Kasa raporu (incelemenin örneği): 1.500 açılış, 12.000 nakit, 300 na
 
 test("Kasa raporu: AsilPOS'un olması gerekeni (expectedCash) panelin hesabından 0,01 TL'den fazla ayrılırsa bilgi satırı; yoksa ya da tutuyorsa yok", () => {
   // Panel aynı rakamlarla: 1.500 + 12.000 − 450 = 13.050
-  const checks = (expectedCash: number | null | undefined) => asilposPrefill(Z({ expectedCash })).checks;
+  const checks = (expectedCash: number | null | undefined) => asilposPrefill(Z({ expectedCash }), ANA_PARA_BICIMI).checks;
   assert.deepEqual(checks(undefined), []);
   assert.deepEqual(checks(null), []);
   assert.deepEqual(checks(13050), []);
@@ -529,10 +530,10 @@ test("Kasa raporu: AsilPOS'un olması gerekeni (expectedCash) panelin hesabında
     { fields: [], level: "info", text: `AsilPOS'ta olması gereken nakit ${money(12900)}; panel aynı rakamlarla ${money(13050)} hesaplıyor (${money(150)} fazla).` },
   ]);
   // Bilgi satırı rakamları değiştirmez
-  assert.equal(asilposPrefill(Z({ expectedCash: 12900 })).values.cashOut?.value, 450);
+  assert.equal(asilposPrefill(Z({ expectedCash: 12900 }), ANA_PARA_BICIMI).values.cashOut?.value, 450);
   // Giren de hesaba girer: 1.500 + 12.000 + 1.650 − 450 = 14.700 tutuyor; AsilPOS 14.000 derse satır panelin rakamını söyler
-  assert.deepEqual(asilposPrefill(Z({ cashIn: 1650, expectedCash: 14700 })).checks, []);
-  assert.deepEqual(asilposPrefill(Z({ cashIn: 1650, expectedCash: 14000 })).checks, [
+  assert.deepEqual(asilposPrefill(Z({ cashIn: 1650, expectedCash: 14700 }), ANA_PARA_BICIMI).checks, []);
+  assert.deepEqual(asilposPrefill(Z({ cashIn: 1650, expectedCash: 14000 }), ANA_PARA_BICIMI).checks, [
     { fields: [], level: "info", text: `AsilPOS'ta olması gereken nakit ${money(14000)}; panel aynı rakamlarla ${money(14700)} hesaplıyor (${money(700)} fazla).` },
   ]);
 });
@@ -542,18 +543,18 @@ test("gövde: z.cashIn ve z.expectedCash isteğe bağlı (eski AsilPOS gönderme
   const old = parsePosDay(JSON.stringify(sample()), NOW);
   assert.ok(old.ok);
   assert.ok(!("cashIn" in old.data.z) && !("expectedCash" in old.data.z));
-  assert.equal(asilposPrefill(old.data.z).values.cashOut?.value, 450);
-  assert.equal(asilposPrefill(old.data.z).values.cashIn?.value, 0, "giren gelmediyse 0");
-  assert.deepEqual(asilposPrefill(old.data.z).checks, []);
+  assert.equal(asilposPrefill(old.data.z, ANA_PARA_BICIMI).values.cashOut?.value, 450);
+  assert.equal(asilposPrefill(old.data.z, ANA_PARA_BICIMI).values.cashIn?.value, 0, "giren gelmediyse 0");
+  assert.deepEqual(asilposPrefill(old.data.z, ANA_PARA_BICIMI).checks, []);
   // Eski gövdede teslim de gün içinde çıkana gider (giren 0)
   const oldHandover = parsePosDay(JSON.stringify({ ...sample(), z: { ...sample().z, handedOver: 5000 } }), NOW);
   assert.ok(oldHandover.ok);
-  assert.equal(asilposPrefill(oldHandover.data.z).values.cashOut?.value, 5450);
+  assert.equal(asilposPrefill(oldHandover.data.z, ANA_PARA_BICIMI).values.cashOut?.value, 5450);
   // null da geçer
   const nul = parsePosDay(JSON.stringify({ ...sample(), z: { ...sample().z, cashIn: null, expectedCash: null } }), NOW);
   assert.ok(nul.ok);
-  assert.equal(asilposPrefill(nul.data.z).values.cashIn?.value, 0);
-  assert.deepEqual(asilposPrefill(nul.data.z).checks, []);
+  assert.equal(asilposPrefill(nul.data.z, ANA_PARA_BICIMI).values.cashIn?.value, 0);
+  assert.deepEqual(asilposPrefill(nul.data.z, ANA_PARA_BICIMI).checks, []);
   // Yeni gövde: iki ondalığa yuvarlanır, saklanır; olması gereken eksi olabilir (AsilPOS'un hesabı, gün reddedilmez)
   const fresh = parsePosDay(JSON.stringify({ ...sample(), z: { ...sample().z, cashIn: 700.004, expectedCash: 13049.996 } }), NOW);
   assert.ok(fresh.ok);
@@ -904,7 +905,7 @@ test("altın gövde: AsilPOS'un buildDayPayload biçimi (şube, iki boy, ekler, 
   // Z toplamı ödeme alanlarının toplamı, beklenen nakit AsilPOS'un formülüyle (kasa eşlemesi aynısını hesaplar)
   const z = r.data.z;
   assert.equal(Math.round((z.cash + z.card + z.mealCard + z.online + z.other) * 100) / 100, z.zTotal);
-  const prefill = asilposPrefill(z);
+  const prefill = asilposPrefill(z, ANA_PARA_BICIMI);
   assert.deepEqual(prefill.checks, [], "panelin olması gerekeni AsilPOS'unkiyle aynı");
 
   // Aynı gövdenin kenarları: boş ikram nedeni null, kasaya giren nakit beklenen nakde girer
@@ -915,7 +916,7 @@ test("altın gövde: AsilPOS'un buildDayPayload biçimi (şube, iki boy, ekler, 
   const edge = parsePosDay(JSON.stringify(body), NOW);
   assert.ok(edge.ok, edge.ok ? "" : edge.field);
   assert.equal(edge.data.ikram[1].reason, null, "boş neden null");
-  assert.deepEqual(asilposPrefill(edge.data.z).checks, [], "kasaya giren nakit de aynı formülle");
+  assert.deepEqual(asilposPrefill(edge.data.z, ANA_PARA_BICIMI).checks, [], "kasaya giren nakit de aynı formülle");
 });
 
 test("durum: kayıtlı değer parça parça okunur (bozuk parça yok sayılır); gövdeden gün ve Z", () => {

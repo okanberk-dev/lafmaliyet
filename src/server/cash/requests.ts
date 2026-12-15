@@ -20,6 +20,7 @@ import {
 } from "@/lib/cash-requests";
 import { ASILPOS_STAFF_WRITE_TEXT } from "@/lib/asilpos/foto";
 import { REQUEST_TEXT } from "@/lib/staff-requests";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { currentTillBranch } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
 import type { WriteHooks } from "@/server/closed-period";
@@ -100,7 +101,7 @@ export async function proposeCashCorrection(db: DB, me: CashActor, input: Correc
     const proposed: ProposedFields = { ...sent, note, discounts: input.fields.discounts ?? null, countedBy: counter.id, countedByName: counter.name };
     // Fişsiz çıkış (bulgu 2): çıkış ya da açıklaması değişiyorsa ve satırlardan fazlaysa neye çıktığı zorunlu
     await assertStaffOutNote(tx, date, branchId, proposed, report);
-    const changes = proposalChanges(base, proposed);
+    const changes = proposalChanges(base, proposed, ANA_PARA_BICIMI);
     if (!changes.length) throw new UserError(CASH_REQUEST_TEXT.noChange);
     const gate = staffCashGate({ date, now, hasReport: true, laterReport, changes });
     if (gate === "closed") throw new UserError(CASH_REQUEST_TEXT.closed);
@@ -195,7 +196,7 @@ export function mergedOf(report: MergeBase, p: CorrectionPayloadT) {
   const current = { data: revisionDataOf(report), countedBy: report.countedBy ?? report.submittedBy };
   const merged = mergeProposal(current, { data: p.base, countedBy: p.baseCountedBy }, p.proposed);
   const mergedData = { ...merged.fields, cashDiff: computeCash(merged.fields).cashDiff, countedByName: merged.countedByName };
-  return { current, merged, changes: revisionChanges(current.data, mergedData) };
+  return { current, merged, changes: revisionChanges(current.data, mergedData, ANA_PARA_BICIMI) };
 }
 
 async function reviewCorrection(tx: CashTx, me: CashActor, row: StaffRequestRow, input: ReviewInput, now: Date): Promise<ReviewOutcome> {

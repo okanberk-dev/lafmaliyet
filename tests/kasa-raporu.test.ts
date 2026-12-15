@@ -47,6 +47,7 @@ import {
 } from "../src/lib/cash-report";
 import { TONE } from "../src/lib/email-kit";
 import { okcReconcile } from "../src/lib/okc-z";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
 
 /** Boşlukları (₺ önündeki bölünmez boşluk dahil) düz boşluğa çevirir */
@@ -106,7 +107,7 @@ test("kart farkı (dalga 13 D5): yazarkasa kartı varsa o, yoksa banka gün sonu
   assert.equal(none.cardDiff, null);
   assert.equal(none.cardSource, null);
   // WhatsApp'ın kart satırı da aynı kaynaktan: yazarkasa kartı yazılınca eski "Kart" bloğu yerine banka POS Z bloğu
-  const w = plain(whatsappText({ ...day, bankPos: null, okcCard: 9_000 }, { by: "Ayşe" }));
+  const w = plain(whatsappText({ ...day, bankPos: null, okcCard: 9_000 }, { by: "Ayşe", para: ANA_PARA_BICIMI }));
   assert.match(w, /\*Banka POS Z raporu\*\n• Kredi kartı: 9\.000 ₺\n⚠️ Yazarkasa kartı eski kasadan 850 ₺ fazla$/m);
   assert.doesNotMatch(w, /\*Kart\*|Banka POS:|Banka gün sonu/);
 });
@@ -118,19 +119,19 @@ test("düzeltmeler: yazarkasa alanları ve KDV dökümü (sıralı, kuruşa yuva
   ];
   const withOkc = rev({ okcZNo: "0188", okcReceipts: 143, okcTotal: 9_350, okcVatTotal: 943.94, okcVat: vat, okcCash: 2_450, okcCard: 6_900, okcMealCard: null, okcOther: null });
   // Aynı döküm farklı sırada ve kuruş altı farkla: değişmedi
-  assert.deepEqual(revisionChanges(withOkc, { ...withOkc, okcVat: [{ rate: 20, total: 1_240.001, vat: 206.67 }, vat[0]] }), []);
+  assert.deepEqual(revisionChanges(withOkc, { ...withOkc, okcVat: [{ rate: 20, total: 1_240.001, vat: 206.67 }, vat[0]] }, ANA_PARA_BICIMI), []);
   // Aynı uzunlukta farklı döküm (bir oranın KDV'si): değişti, değer yazılmadan
-  const changed = revisionChanges(withOkc, { ...withOkc, okcVat: [vat[0], { rate: 20, total: 1_240, vat: 206.76 }] });
+  const changed = revisionChanges(withOkc, { ...withOkc, okcVat: [vat[0], { rate: 20, total: 1_240, vat: 206.76 }] }, ANA_PARA_BICIMI);
   assert.deepEqual(
     changed.map((c) => [c.key, c.label, c.from, c.to, c.sensitive]),
     [["okcVat", "KDV dökümü", "", "", false]],
   );
   assert.equal(changeLine(changed[0]), "KDV dökümü değişti");
   // Boş ve [] eşit; eski kopyada (yazarkasa anahtarı yok) boş sayılır
-  assert.deepEqual(revisionChanges(rev({ okcVat: null }), rev({ okcVat: [] })), []);
-  assert.deepEqual(revisionChanges(rev(), rev({ okcVat: null, okcZNo: null })), []);
+  assert.deepEqual(revisionChanges(rev({ okcVat: null }), rev({ okcVat: [] }), ANA_PARA_BICIMI), []);
+  assert.deepEqual(revisionChanges(rev(), rev({ okcVat: null, okcZNo: null }), ANA_PARA_BICIMI), []);
   // Yazarkasa alanları eklenince: Z no metin olarak, tutarlar tutar olarak; hiçbiri hassas değil (onaysız)
-  const added = revisionChanges(rev(), withOkc);
+  const added = revisionChanges(rev(), withOkc, ANA_PARA_BICIMI);
   assert.deepEqual(
     added.map((c) => [c.key, c.label, plain(c.from), plain(c.to), c.sensitive]),
     [
@@ -173,25 +174,25 @@ test("kasa: gün içinde giren olması gerekene eklenir (açılış + nakit sat�
 });
 
 test("gün içinde giren: WhatsApp'ta ve e-postada nakit satışın altında, yalnız varsa", () => {
-  const t = plain(whatsappText({ ...day, cashIn: 300, countedCash: 3_850 }, { by: "Zeynep" }));
+  const t = plain(whatsappText({ ...day, cashIn: 300, countedCash: 3_850 }, { by: "Zeynep", para: ANA_PARA_BICIMI }));
   assert.match(t, /\+ Nakit satış: 3\.200 ₺\n\+ Gün içinde giren: 300 ₺\n− Gün içinde çıkan: 150 ₺ \(süt, buz\)\n= Olması gereken: 3\.850 ₺\nSayılan: 3\.850 ₺\n✅ \*Kasa tutuyor\*/);
-  assert.doesNotMatch(plain(whatsappText(day, { by: "Zeynep" })), /Gün içinde giren/, "giren yoksa satır yok");
-  const m = renderCashReport({ ...day, cashIn: 300, countedCash: 3_850 }, { by: "Zeynep", revision: 1, submittedAt: new Date("2026-10-21T20:15:00Z") });
+  assert.doesNotMatch(plain(whatsappText(day, { by: "Zeynep", para: ANA_PARA_BICIMI })), /Gün içinde giren/, "giren yoksa satır yok");
+  const m = renderCashReport({ ...day, cashIn: 300, countedCash: 3_850 }, { by: "Zeynep", revision: 1, submittedAt: new Date("2026-10-21T20:15:00Z"), para: ANA_PARA_BICIMI });
   const html = plain(m.html);
   assert.ok(html.indexOf("+ Nakit satış") < html.indexOf("+ Gün içinde giren") && html.indexOf("+ Gün içinde giren") < html.indexOf("− Gün içinde çıkan"));
   // Gövde WhatsApp metninin kasa bölümüyle (5 Aralık 2026): olması gereken, sayılan ve sonuç alt alta
   assert.match(htmlText(html), /= Olması gereken\s+3\.850 ₺\s+Sayılan\s+3\.850 ₺\s+✅ Kasa tutuyor/);
   assert.match(plain(m.text), /\+ Gün içinde giren: 300 ₺/);
-  assert.doesNotMatch(renderCashReport(day, { by: "Zeynep", revision: 1, submittedAt: new Date() }).html, /Gün içinde giren/);
+  assert.doesNotMatch(renderCashReport(day, { by: "Zeynep", revision: 1, submittedAt: new Date(), para: ANA_PARA_BICIMI }).html, /Gün içinde giren/);
 });
 
 test("fark: 1 ₺ altı tutuyor, eksik ve fazla metni", () => {
   assert.equal(diffKind(-0.5), "even");
   assert.equal(diffKind(-1), "short");
   assert.equal(diffKind(1), "over");
-  assert.equal(plain(diffText(-120)), "120 ₺ eksik");
-  assert.equal(plain(diffText(30.5)), "30,50 ₺ fazla");
-  assert.equal(diffText(0.4), "Kasa tutuyor");
+  assert.equal(plain(diffText(-120, ANA_PARA_BICIMI)), "120 ₺ eksik");
+  assert.equal(plain(diffText(30.5, ANA_PARA_BICIMI)), "30,50 ₺ fazla");
+  assert.equal(diffText(0.4, ANA_PARA_BICIMI), "Kasa tutuyor");
 });
 
 test("iş günü: gece 05:00'e kadar kapanan gün bir önceki güne yazılır; personel bugünü ve dünü girer", () => {
@@ -218,7 +219,7 @@ test("WhatsApp: numara wa.me biçimine, metin bağlantıda kodlu; numara yoksa s
 });
 
 test("WhatsApp metni: ayrıntılı, farklar öne çıkar", () => {
-  const t = plain(whatsappText(day, { by: "Zeynep" }));
+  const t = plain(whatsappText(day, { by: "Zeynep", para: ANA_PARA_BICIMI }));
   assert.match(t, /^\*L'Affogato · Gün sonu kasa raporu KR-20261021\*\n21 Ekim Çarşamba · Zeynep\nZ no: 1234 · 87 fiş/);
   assert.match(t, /Toplam satış: 12\.450 ₺\n• Nakit: 3\.200 ₺\n• Kredi \/ banka kartı: 8\.150 ₺\n• Yemek kartı: 600 ₺\n• Online: 500 ₺\n/);
   assert.doesNotMatch(t, /Diğer/, "sıfır olan ödeme türü yazılmaz");
@@ -229,7 +230,7 @@ test("WhatsApp metni: ayrıntılı, farklar öne çıkar", () => {
   assert.match(t, /\*Kart\*\nBanka POS: 8\.150 ₺ ✅ eski kasa ile aynı/);
   assert.doesNotMatch(t, /Banka POS Z raporu|Banka gün sonu/);
   assert.match(t, /Not: Bir müşteri bozuk para eksik verdi$/);
-  const off = plain(whatsappText({ ...day, mealCard: 650, countedCash: 3_550, bankPos: 8_050 }, { by: "Ali", revision: 2 }));
+  const off = plain(whatsappText({ ...day, mealCard: 650, countedCash: 3_550, bankPos: 8_050 }, { by: "Ali", revision: 2, para: ANA_PARA_BICIMI }));
   assert.match(off, /\(güncellendi\)/);
   assert.match(off, /⚠️ Ödeme türleri toplamı \(12\.500 ₺\) Z toplamından 50 ₺ fazla/);
   assert.match(off, /✅ \*Kasa tutuyor\*/);
@@ -237,9 +238,9 @@ test("WhatsApp metni: ayrıntılı, farklar öne çıkar", () => {
 });
 
 test("e-posta: konu, sonuç, döküm; not kaçışlı, metin sürümü yıldızsız", () => {
-  assert.equal(plain(reportSubject(day)), "Kasa raporu KR-20261021 · 21 Ekim Çarşamba · 120 ₺ eksik");
-  assert.equal(plain(reportSubject({ ...day, countedCash: 3_550 }, 2)), "Kasa raporu KR-20261021 · 21 Ekim Çarşamba · kasa tutuyor (güncellendi)");
-  const m = renderCashReport({ ...day, note: "<script>alert(1)</script>" }, { by: "Zeynep", revision: 1, submittedAt: new Date("2026-10-21T20:15:00Z") });
+  assert.equal(plain(reportSubject(day, ANA_PARA_BICIMI)), "Kasa raporu KR-20261021 · 21 Ekim Çarşamba · 120 ₺ eksik");
+  assert.equal(plain(reportSubject({ ...day, countedCash: 3_550 }, ANA_PARA_BICIMI, 2)), "Kasa raporu KR-20261021 · 21 Ekim Çarşamba · kasa tutuyor (güncellendi)");
+  const m = renderCashReport({ ...day, note: "<script>alert(1)</script>" }, { by: "Zeynep", revision: 1, submittedAt: new Date("2026-10-21T20:15:00Z"), para: ANA_PARA_BICIMI });
   assert.match(plain(m.html), /120 ₺ eksik/);
   assert.match(m.html, /23:15/, "saat Türkiye saatiyle");
   assert.match(m.html, /\/panel\/kasa\?gun=2026-10-21/);
@@ -264,6 +265,7 @@ test("e-posta: yazılan her metin kaçışlı (ad, sayan, onay, şube, cihaz, ne
       device: { label: evil, registerNo: evil },
       waste: { ikram: evil, zayi: evil },
       cashOuts: [{ kind: "harcama", amount: 100, store: evil, description: evil, photo: false }],
+      para: ANA_PARA_BICIMI,
     },
   );
   assert.doesNotMatch(withoutLogo(m.html), /<img\b/i, "ham etiket yok (yalnız kabuğun logosu)");
@@ -317,22 +319,22 @@ const okcDay: CashReportFields = {
 };
 
 test("WhatsApp: banka POS Z bloğu yalnız Z no, nakit, kart, kart satırı ve banka gün sonu; toplam / nakit farkı yok", () => {
-  const t = plain(whatsappText(okcDay, { by: "Ayşe" }));
+  const t = plain(whatsappText(okcDay, { by: "Ayşe", para: ANA_PARA_BICIMI }));
   assert.match(t, /\n\n\*Banka POS Z raporu\*\nZ no: 0188\n• Nakit: 2\.625 ₺\n• Kredi kartı: 8\.915 ₺\n✅ Kart eski kasa ile aynı\nBanka gün sonu: 8\.915 ₺(\n\n|$)/);
   assert.doesNotMatch(t, /\*Kart\*|Banka POS:/, "eski blok yok");
   // Yazarkasanın toplamı, KDV'si, fiş sayısı ve yöneticinin karşılaştırma satırları personelin metnine girmez (İlke 8, D13)
   assert.doesNotMatch(t, /Günlük toplam|11\.540|KDV|1\.049|143 fiş|ℹ️/);
-  for (const l of okcReconcile(okcDay, "admin").filter((x) => x.key !== "okc-card")) assert.ok(!t.includes(plain(l.text)), `WhatsApp: ${l.key}`);
+  for (const l of okcReconcile(okcDay, "admin", ANA_PARA_BICIMI).filter((x) => x.key !== "okc-card")) assert.ok(!t.includes(plain(l.text)), `WhatsApp: ${l.key}`);
   assert.doesNotMatch(t, /eski kasa toplamı|yazarkasa nakdi|nakitten|iki Z/i);
   // Kart tutmuyor: kısa uyarı satırı; yazarkasa kartı yoksa banka gün sonu kart kaynağıdır (D5)
-  assert.match(plain(whatsappText({ ...okcDay, okcCard: 9_035, okcCash: 2_505 }, { by: "Ayşe" })), /• Kredi kartı: 9\.035 ₺\n⚠️ Yazarkasa kartı eski kasadan 120 ₺ fazla\nBanka gün sonu: 8\.915 ₺/);
-  assert.match(plain(whatsappText({ ...okcDay, okcCard: null, bankPos: 8_795 }, { by: "Ayşe" })), /⚠️ Banka gün sonu eski kasadan 120 ₺ az\nBanka gün sonu: 8\.795 ₺/);
+  assert.match(plain(whatsappText({ ...okcDay, okcCard: 9_035, okcCash: 2_505 }, { by: "Ayşe", para: ANA_PARA_BICIMI })), /• Kredi kartı: 9\.035 ₺\n⚠️ Yazarkasa kartı eski kasadan 120 ₺ fazla\nBanka gün sonu: 8\.915 ₺/);
+  assert.match(plain(whatsappText({ ...okcDay, okcCard: null, bankPos: 8_795 }, { by: "Ayşe", para: ANA_PARA_BICIMI })), /⚠️ Banka gün sonu eski kasadan 120 ₺ az\nBanka gün sonu: 8\.795 ₺/);
   // Yazarkasa kendi içinde tutmuyor: WhatsApp'a yazılmaz (yalnız kart satırı, D13); formda ve e-postada görünür
-  const self = plain(whatsappText({ ...okcDay, okcCash: 2_000 }, { by: "Ayşe" }));
-  assert.ok(okcReconcile({ ...okcDay, okcCash: 2_000 }, "staff").some((l) => l.key === "okc-self"));
+  const self = plain(whatsappText({ ...okcDay, okcCash: 2_000 }, { by: "Ayşe", para: ANA_PARA_BICIMI }));
+  assert.ok(okcReconcile({ ...okcDay, okcCash: 2_000 }, "staff", ANA_PARA_BICIMI).some((l) => l.key === "okc-self"));
   assert.doesNotMatch(self, /tutmuyor|turuncu/);
   // Banka gün sonu yazılmadıysa satırı yok; ModPOS bloğu ve kasa aynen
-  assert.doesNotMatch(plain(whatsappText({ ...okcDay, bankPos: null }, { by: "Ayşe" })), /Banka gün sonu/);
+  assert.doesNotMatch(plain(whatsappText({ ...okcDay, bankPos: null }, { by: "Ayşe", para: ANA_PARA_BICIMI })), /Banka gün sonu/);
   assert.match(t, /\*Eski kasa Z raporu\*\nToplam satış: 13\.095,50 ₺\n• Nakit: 2\.745 ₺/);
   assert.match(t, /✅ \*Kasa tutuyor\*/);
   // Fotoğraftan farklı yazılan yazarkasa rakamı: bloğa girmeyen (günlük toplam, KDV) yalnız adıyla, kart değeriyle
@@ -341,20 +343,20 @@ test("WhatsApp: banka POS Z bloğu yalnız Z no, nakit, kart, kart satırı ve b
     { field: "okcV10" as const, label: "%10 KDV", photo: 1_040.91, saved: 1_049.09, confidence: "high" as const, excused: false },
     { field: "okcCard" as const, label: "Yazarkasa kredi kartı", photo: 8_951, saved: 8_915, confidence: "high" as const, excused: false },
   ];
-  const wd = plain(whatsappText(okcDay, { by: "Ayşe", photoDiffs: diffs }));
+  const wd = plain(whatsappText(okcDay, { by: "Ayşe", photoDiffs: diffs, para: ANA_PARA_BICIMI }));
   assert.match(wd, /⚠️ Fotoğraftan farklı yazılan: Günlük toplam \(banka POS Z\); %10 KDV \(banka POS Z\); Yazarkasa kredi kartı \(fotoğrafta 8\.951 ₺\)\n/);
   assert.doesNotMatch(wd, /11\.450|1\.040/);
   // E-posta (yönetici) değerleriyle
-  const md = renderCashReport(okcDay, { by: "Ayşe", revision: 1, submittedAt: new Date(), photoDiffs: diffs });
+  const md = renderCashReport(okcDay, { by: "Ayşe", revision: 1, submittedAt: new Date(), photoDiffs: diffs, para: ANA_PARA_BICIMI });
   assert.match(plain(md.text), /Günlük toplam \(fotoğrafta 11\.450 ₺\); %10 KDV \(fotoğrafta 1\.040,91 ₺\)/);
   // HTML WhatsApp metninin düzeninde (5 Aralık 2026): farklı yazılanlar başlıkta, bölümlerden önce, tek satırda
-  const mh = plain(htmlText(renderCashReport(okcDay, { by: "Ayşe", revision: 1, submittedAt: new Date(), photoDiffs: [...diffs, { field: "cash" as const, label: "Nakit", photo: 2_754, saved: 2_745, confidence: "high" as const, excused: false }] }).html));
+  const mh = plain(htmlText(renderCashReport(okcDay, { by: "Ayşe", revision: 1, submittedAt: new Date(), photoDiffs: [...diffs, { field: "cash" as const, label: "Nakit", photo: 2_754, saved: 2_745, confidence: "high" as const, excused: false }], para: ANA_PARA_BICIMI }).html));
   assert.match(mh, /⚠️ Fotoğraftan farklı yazılan: Günlük toplam \(fotoğrafta 11\.450 ₺\); %10 KDV \(fotoğrafta 1\.040,91 ₺\); Yazarkasa kredi kartı \(fotoğrafta 8\.951 ₺\); Nakit \(fotoğrafta 2\.754 ₺\)\n/);
   assert.ok(mh.indexOf("Fotoğraftan farklı yazılan") < mh.indexOf("Eski kasa Z raporu"));
 });
 
 test("e-posta: banka POS Z bölümü yöneticinin bütün satırlarıyla; metin sürümünde günlük toplam, KDV ve karşılaştırmalar", () => {
-  const m = renderCashReport(okcDay, { by: "Ayşe", revision: 1, submittedAt: new Date("2026-10-21T20:15:00Z"), photos: { z: true, okc: true, pos: false } });
+  const m = renderCashReport(okcDay, { by: "Ayşe", revision: 1, submittedAt: new Date("2026-10-21T20:15:00Z"), photos: { z: true, okc: true, pos: false }, para: ANA_PARA_BICIMI });
   const html = plain(m.html);
   // Bölüm başlıkları WhatsApp metnindeki adlarıyla (email-kit sectionTitle: başlık kendi <span>'ında, hücrenin tek metni)
   assert.match(html, />Eski kasa Z raporu<\/span><\/td>/);
@@ -367,12 +369,12 @@ test("e-posta: banka POS Z bölümü yöneticinin bütün satırlarıyla; metin 
   // Yöneticinin bütün satırları (okcReconcile "admin", kart satırı dahil) e-postanın HTML'inde ve düz metninde; üstte
   // WhatsApp'taki kısa kart satırı; eski "Kart" bölümü yok
   assert.match(html, /✅ Kart eski kasa ile aynı</);
-  for (const l of okcReconcile(okcDay, "admin")) {
+  for (const l of okcReconcile(okcDay, "admin", ANA_PARA_BICIMI)) {
     assert.ok(html.includes(plain(l.text).replace(/'/g, "&#39;")), `e-posta HTML: ${l.key}`);
     assert.ok(plain(m.text).includes(plain(l.text)), `e-posta metni: ${l.key}`);
   }
   assert.deepEqual(
-    okcReconcile(okcDay, "admin").map((l) => l.key),
+    okcReconcile(okcDay, "admin", ANA_PARA_BICIMI).map((l) => l.key),
     ["okc-card", "okc-cash", "okc-total", "okc-bank"],
   );
   assert.doesNotMatch(html, /eski kasa kart/);
@@ -382,14 +384,14 @@ test("e-posta: banka POS Z bölümü yöneticinin bütün satırlarıyla; metin 
   assert.match(text, /📷 Eski kasa Z ve banka POS Z fotoğrafı panelde/);
   assert.doesNotMatch(m.text, /\*/);
   // Online ve diğer satış kadar fark: açıklamalı; yemek kartı ve diğer (sıfır değilse) e-postada; kendi içinde ayrıntılı
-  const off = renderCashReport({ ...okcDay, cash: 2_625, zTotal: 12_975.5, countedCash: 3_125, okcMealCard: 50, okcCash: 2_575, mealCard: 0 }, { by: "Ayşe", revision: 1, submittedAt: new Date() });
+  const off = renderCashReport({ ...okcDay, cash: 2_625, zTotal: 12_975.5, countedCash: 3_125, okcMealCard: 50, okcCash: 2_575, mealCard: 0 }, { by: "Ayşe", revision: 1, submittedAt: new Date(), para: ANA_PARA_BICIMI });
   assert.match(plain(off.text), /ℹ️ Eski kasa toplamı 1\.435,50 ₺ fazla; online ve diğer satışlar kadar \(yazarkasadan geçmez\)\./);
   assert.match(plain(off.text), /• Yemek kartı: 50 ₺/);
-  const selfOff = renderCashReport({ ...okcDay, okcCash: 2_000 }, { by: "Ayşe", revision: 1, submittedAt: new Date() });
+  const selfOff = renderCashReport({ ...okcDay, okcCash: 2_000 }, { by: "Ayşe", revision: 1, submittedAt: new Date(), para: ANA_PARA_BICIMI });
   assert.match(plain(selfOff.text), /⚠️ Yazarkasa Z'si kendi içinde tutmuyor: /);
   assert.match(plain(selfOff.html), /Yazarkasa Z&#39;si kendi içinde tutmuyor: /);
   // Eski rapor (yazarkasa alanı yok): bugünkü "Kart" bölümü, etiket "Banka POS"; banka POS Z bölümü yok
-  const old = renderCashReport({ ...day, bankPos: 8_050 }, { by: "Zeynep", revision: 1, submittedAt: new Date() });
+  const old = renderCashReport({ ...day, bankPos: 8_050 }, { by: "Zeynep", revision: 1, submittedAt: new Date(), para: ANA_PARA_BICIMI });
   assert.match(plain(old.html), />Kart<\/span><\/td>/);
   // Satırın ortasındaki ⚠️ da satırı turuncu yazar (uyarı rengi kaybolmaz)
   assert.match(plain(old.html), new RegExp(`color:${TONE.warn.fg};[^>]*>Banka POS: 8\\.050 ₺ ⚠️ eski kasadan 100 ₺ az<`));
@@ -407,7 +409,7 @@ test("fotoğraflı rapor: WhatsApp başta 📷 satırı ve fotoğraftan farklı 
       { kind: "teslim" as const, amount: 0, store: "patrona", description: null, photo: false },
     ],
   };
-  const t = plain(whatsappText(day, { by: "Zeynep", ...extras }));
+  const t = plain(whatsappText(day, { by: "Zeynep", ...extras, para: ANA_PARA_BICIMI }));
   assert.match(t, /Z no: 1234 · 87 fiş\n📷 Eski kasa Z ve banka POS Z fotoğrafı panelde\n⚠️ Fotoğraftan farklı yazılan: Kart \(fotoğrafta 8\.915 ₺\)\n/);
   assert.match(t, /− Gün içinde çıkan: 150 ₺ \(süt, buz\)\n  · Migros \(süt, beyaz peynir\) 112,50 ₺ 📷\n  · buz 37,50 ₺\n  · Teslim \(patrona\) 0 ₺\n= Olması gereken/);
   // photosLine({ z, okc, pos }): ModPOS Z, banka POS Z (yazarkasa) ve eski banka POS fotoğrafı ("banka fişi") ayrı adlarla
@@ -418,18 +420,18 @@ test("fotoğraflı rapor: WhatsApp başta 📷 satırı ve fotoğraftan farklı 
   assert.equal(photosLine({ z: true, okc: true, pos: true }), "📷 Eski kasa Z, banka POS Z ve banka fişi fotoğrafı panelde");
   assert.equal(photosLine({ z: false, okc: false, pos: false }), null);
   assert.equal(photosLine(null), null);
-  assert.match(plain(whatsappText(day, { by: "Zeynep", photos: { z: true, okc: false, pos: false } })), /📷 Eski kasa Z fotoğrafı panelde/);
+  assert.match(plain(whatsappText(day, { by: "Zeynep", photos: { z: true, okc: false, pos: false }, para: ANA_PARA_BICIMI })), /📷 Eski kasa Z fotoğrafı panelde/);
   // Fotoğrafsız rapor eskisiyle aynı
-  assert.equal(whatsappText(day, { by: "Zeynep", photos: { z: false, okc: false, pos: false }, photoDiffs: [], cashOuts: [] }), whatsappText(day, { by: "Zeynep" }));
+  assert.equal(whatsappText(day, { by: "Zeynep", photos: { z: false, okc: false, pos: false }, photoDiffs: [], cashOuts: [], para: ANA_PARA_BICIMI }), whatsappText(day, { by: "Zeynep", para: ANA_PARA_BICIMI }));
   // Altıdan fazla satır: kalanı tek satırda
   const many = Array.from({ length: 8 }, (_, i) => ({ kind: "harcama" as const, amount: 10, store: `Dükkân ${i + 1}`, description: null, photo: false }));
-  const tm = plain(whatsappText({ ...day, cashOut: 80 }, { by: "Zeynep", cashOuts: many }));
+  const tm = plain(whatsappText({ ...day, cashOut: 80 }, { by: "Zeynep", cashOuts: many, para: ANA_PARA_BICIMI }));
   assert.match(tm, /  · Dükkân 6 10 ₺\n  · ve 2 kalem daha\n/);
   assert.doesNotMatch(tm, /Dükkân 7/);
 
-  const m = renderCashReport(day, { by: "Zeynep", revision: 1, submittedAt: new Date("2026-10-21T20:15:00Z"), ...extras });
+  const m = renderCashReport(day, { by: "Zeynep", revision: 1, submittedAt: new Date("2026-10-21T20:15:00Z"), ...extras, para: ANA_PARA_BICIMI });
   assert.match(m.html, />📷 Eski kasa Z ve banka POS Z fotoğrafı panelde</);
-  assert.match(renderCashReport(day, { by: "Z", revision: 1, submittedAt: new Date(), photos: { z: true, okc: false, pos: true } }).html, />📷 Eski kasa Z ve banka fişi fotoğrafı panelde</);
+  assert.match(renderCashReport(day, { by: "Z", revision: 1, submittedAt: new Date(), photos: { z: true, okc: false, pos: true }, para: ANA_PARA_BICIMI }).html, />📷 Eski kasa Z ve banka fişi fotoğrafı panelde</);
   assert.match(plain(m.html), /Fotoğraftan farklı yazılan: Kart \(fotoğrafta 8\.915 ₺\)/);
   assert.match(plain(m.html), /· Migros \(süt, beyaz peynir\) 112,50 ₺ 📷/);
   assert.match(plain(m.text), /📷 Eski kasa Z ve banka POS Z fotoğrafı panelde/);
@@ -489,12 +491,12 @@ test("açılış ↔ önceki devir: 1 ₺ altı tutar; az / fazla; arada rapor g
   assert.equal(carryCheck("2026-10-21", 1_500, null), null, "ilk rapor: karşılaştırılacak devir yok");
   const less = carryCheck("2026-10-21", 1_080, prev)!;
   assert.deepEqual(less, { date: "2026-10-21", prevDate: "2026-10-20", carry: 1_200, opening: 1_080, diff: -120, gapDays: 0 });
-  assert.equal(plain(carryDiffText(less)), "120 ₺ az");
+  assert.equal(plain(carryDiffText(less, ANA_PARA_BICIMI)), "120 ₺ az");
   const more = carryCheck("2026-10-23", 1_230, prev)!;
-  assert.equal(plain(carryDiffText(more)), "30 ₺ fazla");
+  assert.equal(plain(carryDiffText(more, ANA_PARA_BICIMI)), "30 ₺ fazla");
   assert.equal(more.gapDays, 2);
-  assert.equal(plain(carryWarning(less)), "Önceki devir 1.200 ₺ (20 Ekim): açılış 120 ₺ az");
-  assert.equal(plain(nextWarning(less)), "21 Ekim açılışı (1.080 ₺) bu devirle tutmuyor");
+  assert.equal(plain(carryWarning(less, ANA_PARA_BICIMI)), "Önceki devir 1.200 ₺ (20 Ekim): açılış 120 ₺ az");
+  assert.equal(plain(nextWarning(less, ANA_PARA_BICIMI)), "21 Ekim açılışı (1.080 ₺) bu devirle tutmuyor");
 });
 
 test("açılış ↔ devir zinciri: her raporun açılışı bir öncekinin devriyle; sonradan düzeltilen önceki gün de yakalanır", () => {
@@ -528,8 +530,8 @@ test("açılış devirle tutmuyorsa not zorunlu: yeni raporda ya da açılış d
 const rev = (o: Partial<CashRevisionData> = {}): CashRevisionData => ({ ...day, discounts: null, cashDiff: -120, countedByName: "Ayşe", ...o });
 
 test("düzeltmeler: değişen alanlar, tutar biçimi, boş, metin alanı içeriksiz, kasa alanı işaretli", () => {
-  assert.deepEqual(revisionChanges(rev(), rev()), []);
-  const changes = revisionChanges(rev(), rev({ countedCash: 3_530, note: "bozuk para", bankPos: null, zNo: "1235", countedByName: "Mehmet", discounts: 250 }));
+  assert.deepEqual(revisionChanges(rev(), rev(), ANA_PARA_BICIMI), []);
+  const changes = revisionChanges(rev(), rev({ countedCash: 3_530, note: "bozuk para", bankPos: null, zNo: "1235", countedByName: "Mehmet", discounts: 250 }), ANA_PARA_BICIMI);
   assert.deepEqual(
     changes.map((c) => [c.key, c.label, plain(c.from), plain(c.to), c.sensitive]),
     [
@@ -547,17 +549,17 @@ test("düzeltmeler: değişen alanlar, tutar biçimi, boş, metin alanı içerik
   assert.equal(changeLine(changes[4]), "Not değişti");
   assert.equal(plain(changesText([changes[0], changes[4]])), "Sayılan nakit 3.430 ₺ → 3.530 ₺; Not değişti");
   // Kuruş altı fark değişiklik değil; eski bir kopyada olmayan alan boş sayılır
-  assert.deepEqual(revisionChanges(rev({ cash: 3_200.001 }), rev()), []);
+  assert.deepEqual(revisionChanges(rev({ cash: 3_200.001 }), rev(), ANA_PARA_BICIMI), []);
   const old: Partial<CashRevisionData> = { ...rev() };
   delete old.discounts;
-  assert.deepEqual(revisionChanges(old, rev()), []);
+  assert.deepEqual(revisionChanges(old, rev(), ANA_PARA_BICIMI), []);
   // Gün içinde giren kasa alanıdır (ertesi gün değişirse onaya gider); gelmeden önceki kopyada yok, 0 sayılır
-  const cashIn = revisionChanges(rev(), rev({ cashIn: 250 }));
+  const cashIn = revisionChanges(rev(), rev({ cashIn: 250 }), ANA_PARA_BICIMI);
   assert.deepEqual(cashIn.map((c) => [c.key, c.label, plain(c.from), plain(c.to), c.sensitive]), [["cashIn", "Gün içinde giren", "0 ₺", "250 ₺", true]]);
   const legacy: Partial<CashRevisionData> = { ...rev() };
   delete legacy.cashIn;
-  assert.deepEqual(revisionChanges(legacy, rev()), [], "eski kopya ile 0: değişiklik yok (— → 0 ₺ görünmez)");
-  assert.deepEqual(revisionChanges(legacy, rev({ cashIn: 250 })).map((c) => plain(changeLine(c))), ["Gün içinde giren: 0 ₺ → 250 ₺"]);
+  assert.deepEqual(revisionChanges(legacy, rev(), ANA_PARA_BICIMI), [], "eski kopya ile 0: değişiklik yok (— → 0 ₺ görünmez)");
+  assert.deepEqual(revisionChanges(legacy, rev({ cashIn: 250 }), ANA_PARA_BICIMI).map((c) => plain(changeLine(c))), ["Gün içinde giren: 0 ₺ → 250 ₺"]);
   assert.equal(revisionDataOf({ ...rev(), cashIn: 250 }).cashIn, 250, "sürüm kopyası gireni de saklar");
 });
 
@@ -584,7 +586,7 @@ test("düzeltme geçmişi: sürümler sırayla karşılaştırılır, en yeni ö
     { revision: 2, data: rev({ note: "ilk not" }), submittedByName: "Ayşe", submittedAt: "2026-10-21T20:40:00Z" },
     { revision: 1, data: rev(), submittedByName: "Ayşe", submittedAt: "2026-10-21T20:10:00Z" },
   ];
-  const h = historyOf(report, revisions);
+  const h = historyOf(report, revisions, ANA_PARA_BICIMI);
   assert.deepEqual(
     h.entries.map((e) => [e.revision, e.by, e.late, e.changes.map((c) => c.key)]),
     [
@@ -594,15 +596,15 @@ test("düzeltme geçmişi: sürümler sırayla karşılaştırılır, en yeni ö
   );
   assert.deepEqual(h.first, { at: "2026-10-21T20:10:00Z", by: "Ayşe" });
   // Ertesi gün yalnız not değiştiyse geç düzeltme sayılmaz
-  assert.equal(historyOf({ ...report, countedCash: 3_430 }, revisions).entries[0].late, false);
+  assert.equal(historyOf({ ...report, countedCash: 3_430 }, revisions, ANA_PARA_BICIMI).entries[0].late, false);
   // Bu özellikten önceki rapor: geçmiş ilk kopyadan başlar, ilk göndereni bilinmez
-  const older = historyOf(report, [revisions[0]]);
+  const older = historyOf(report, [revisions[0]], ANA_PARA_BICIMI);
   assert.equal(older.entries.length, 1);
   assert.equal(older.first.by, null);
   // Son düzeltme (zil): şimdiki sürüm ile bir önceki kopya
-  assert.deepEqual(lastRevision(report, revisions)?.changes.map((c) => c.key), ["countedCash", "note"]);
-  assert.equal(lastRevision(report, revisions)?.late, true);
-  assert.equal(lastRevision({ ...report, revision: 1 }, []), null);
+  assert.deepEqual(lastRevision(report, revisions, ANA_PARA_BICIMI)?.changes.map((c) => c.key), ["countedCash", "note"]);
+  assert.equal(lastRevision(report, revisions, ANA_PARA_BICIMI)?.late, true);
+  assert.equal(lastRevision({ ...report, revision: 1 }, [], ANA_PARA_BICIMI), null);
 });
 
 test("eski rapor (sayan boş): gönderen saymış sayılır; ilk düzeltmede yapılmamış bir 'Sayan' değişikliği görünmez", () => {
@@ -612,18 +614,18 @@ test("eski rapor (sayan boş): gönderen saymış sayılır; ilk düzeltmede yap
   assert.equal(revisionDataOf({ ...old, countedByName: "Mehmet" }).countedByName, "Mehmet");
   const fixed = { ...rev({ receipts: 81 }), submittedByName: "Ayşe" };
   assert.deepEqual(
-    revisionChanges(revisionDataOf(old), revisionDataOf(fixed)).map((c) => c.key),
+    revisionChanges(revisionDataOf(old), revisionDataOf(fixed), ANA_PARA_BICIMI).map((c) => c.key),
     ["receipts"],
     "eylemin işlem geçmişine yazdığı değişiklik",
   );
   // Sayanı boş kaydedilmiş bir kopya da (geçmiş, son düzeltme: e-posta ve WhatsApp'taki "Değişen:") aynı kuralla
   const report = { ...fixed, revision: 2, createdAt: "2026-10-21T20:10:00Z", updatedAt: "2026-10-21T20:40:00Z" };
   const snaps = [{ revision: 1, data: rev({ receipts: 80, countedByName: null }), submittedByName: "Ayşe", submittedAt: "2026-10-21T20:10:00Z" }];
-  assert.deepEqual(historyOf(report, snaps).entries[0].changes.map((c) => c.key), ["receipts"]);
-  assert.deepEqual(lastRevision(report, snaps)?.changes.map((c) => c.key), ["receipts"]);
+  assert.deepEqual(historyOf(report, snaps, ANA_PARA_BICIMI).entries[0].changes.map((c) => c.key), ["receipts"]);
+  assert.deepEqual(lastRevision(report, snaps, ANA_PARA_BICIMI)?.changes.map((c) => c.key), ["receipts"]);
   // Başka biri sayan seçildiyse gerçek değişiklik
   assert.deepEqual(
-    lastRevision({ ...report, countedByName: "Mehmet" }, snaps)?.changes.map((c) => [c.key, c.from, c.to]),
+    lastRevision({ ...report, countedByName: "Mehmet" }, snaps, ANA_PARA_BICIMI)?.changes.map((c) => [c.key, c.from, c.to]),
     [
       ["receipts", "80", "81"],
       ["countedByName", "Ayşe", "Mehmet"],
@@ -645,44 +647,44 @@ test("zil: ertesi gün kasa düzeltmesi ardından gelen not düzeltmesiyle kaybo
     createdAt: "2026-10-21T20:10:00Z",
     updatedAt: "2026-10-22T07:30:00Z",
   };
-  assert.equal(lastRevision(report, revisions)?.late, false, "son düzeltme yalnız not");
-  const late = lateCorrections(report, revisions, 1)!;
+  assert.equal(lastRevision(report, revisions, ANA_PARA_BICIMI)?.late, false, "son düzeltme yalnız not");
+  const late = lateCorrections(report, revisions, 1, ANA_PARA_BICIMI)!;
   assert.equal(late.revision, 2, "bildirimin kimliği en yeni geç düzeltmeden: not düzeltmesi yeniden çaldırmaz");
   assert.deepEqual(late.by, ["Ayşe"]);
   assert.deepEqual(late.changes.map((c) => plain(changeLine(c, false))), ["Sayılan nakit 3.430 ₺ → 3.530 ₺"]);
   // Yöneticinin (1) kendi sabah düzeltmesi kendi zilinde yok; başka bir yöneticinin (2) zilinde var
   const own = { ...rev({ countedCash: 3_530 }), revision: 2, submittedBy: 1, submittedByName: "Yönetici", createdAt: report.createdAt, updatedAt: "2026-10-22T07:00:00Z" };
-  assert.equal(lateCorrections(own, revisions.slice(0, 1), 1), null);
-  assert.equal(lateCorrections(own, revisions.slice(0, 1), 2)?.revision, 2);
+  assert.equal(lateCorrections(own, revisions.slice(0, 1), 1, ANA_PARA_BICIMI), null);
+  assert.equal(lateCorrections(own, revisions.slice(0, 1), 2, ANA_PARA_BICIMI)?.revision, 2);
   // Önce Ayşe (2), sonra yönetici (3) ertesi gün değiştirdi: yönetici yalnız Ayşe'ninkini görür; herkesinki eskiden yeniye
   const both = { ...rev({ countedCash: 3_530, handedOver: 3_100 }), revision: 3, submittedBy: 1, submittedByName: "Yönetici", createdAt: report.createdAt, updatedAt: "2026-10-22T09:00:00Z" };
-  assert.deepEqual(lateCorrections(both, revisions, 1), { revision: 2, by: ["Ayşe"], changes: late.changes });
-  const all = lateCorrections(both, revisions, null)!;
+  assert.deepEqual(lateCorrections(both, revisions, 1, ANA_PARA_BICIMI), { revision: 2, by: ["Ayşe"], changes: late.changes });
+  const all = lateCorrections(both, revisions, null, ANA_PARA_BICIMI)!;
   assert.equal(all.revision, 3);
   assert.deepEqual(all.by, ["Ayşe", "Yönetici"]);
   assert.deepEqual(all.changes.map((c) => c.key), ["countedCash", "handedOver"]);
   // Aynı akşam düzeltilen ya da ertesi gün yalnız Z / not değişen rapor zile düşmez
-  assert.equal(lateCorrections({ ...report, countedCash: 3_430, note: day.note }, [revisions[0], { ...revisions[1], data: rev({ zTotal: 12_500 }) }], 1), null);
-  assert.equal(lateCorrections({ ...own, updatedAt: "2026-10-21T21:00:00Z" }, revisions.slice(0, 1), 2), null);
+  assert.equal(lateCorrections({ ...report, countedCash: 3_430, note: day.note }, [revisions[0], { ...revisions[1], data: rev({ zTotal: 12_500 }) }], 1, ANA_PARA_BICIMI), null);
+  assert.equal(lateCorrections({ ...own, updatedAt: "2026-10-21T21:00:00Z" }, revisions.slice(0, 1), 2, ANA_PARA_BICIMI), null);
 });
 
 test("WhatsApp ve e-posta: sayan, değişenler, açılış ↔ devir, ertesi gün, İndirim; not kaçışlı", () => {
   const carry = carryCheck("2026-10-21", 500, { date: "2026-10-20", amount: 620 })!;
   const next = carryCheck("2026-10-22", 1_200, { date: "2026-10-21", amount: 430 })!;
-  const changes = revisionChanges(rev(), rev({ countedCash: 3_530, note: "x" }));
+  const changes = revisionChanges(rev(), rev({ countedCash: 3_530, note: "x" }), ANA_PARA_BICIMI);
   const f = { ...day, discounts: 3_200 };
-  const t = plain(whatsappText(f, { by: "Mehmet", countedBy: "Ayşe", revision: 2, carry, next, changes }));
+  const t = plain(whatsappText(f, { by: "Mehmet", countedBy: "Ayşe", revision: 2, carry, next, changes, para: ANA_PARA_BICIMI }));
   assert.match(t, /^\*L'Affogato · Gün sonu kasa raporu KR-20261021\* \(güncellendi\)\n21 Ekim Çarşamba · Mehmet · sayan Ayşe\n/);
   assert.match(t, /\*Değişen:\* Sayılan nakit 3\.430 ₺ → 3\.530 ₺; Not değişti/);
   assert.match(t, /• Online: 500 ₺\n• İndirim: 3\.200 ₺\n/);
   assert.match(t, /Açılış \(devir\): 500 ₺\n⚠️ Önceki devir 620 ₺ \(20 Ekim\): açılış 120 ₺ az\n\+ Nakit satış/);
   assert.match(t, /Ertesi güne devir: 430 ₺\n⚠️ 22 Ekim açılışı \(1\.200 ₺\) bu devirle tutmuyor/);
   // Sayan gönderenle aynıysa yazılmaz; ilk gönderimde "Değişen" yok
-  const same = plain(whatsappText(day, { by: "Ayşe", countedBy: "Ayşe", revision: 1, changes }));
+  const same = plain(whatsappText(day, { by: "Ayşe", countedBy: "Ayşe", revision: 1, changes, para: ANA_PARA_BICIMI }));
   assert.match(same, /21 Ekim Çarşamba · Ayşe\n/);
   assert.doesNotMatch(same, /Değişen|sayan|İndirim/);
 
-  const m = renderCashReport({ ...f, note: "<b>x</b>" }, { by: "Mehmet", countedBy: "Ayşe", revision: 2, submittedAt: new Date("2026-10-21T20:15:00Z"), carry, next, changes });
+  const m = renderCashReport({ ...f, note: "<b>x</b>" }, { by: "Mehmet", countedBy: "Ayşe", revision: 2, submittedAt: new Date("2026-10-21T20:15:00Z"), carry, next, changes, para: ANA_PARA_BICIMI });
   const html = plain(m.html);
   const seen = htmlText(html);
   // WhatsApp metninin düzeninde (5 Aralık 2026): başlık "(güncellendi)", tarih · kişi, değişen; uyarılar kendi satırlarında
@@ -693,7 +695,7 @@ test("WhatsApp ve e-posta: sayan, değişenler, açılış ↔ devir, ertesi gü
   assert.match(seen, /Açılış \(devir\)\s+500 ₺\s+⚠️ Önceki devir 620 ₺ \(20 Ekim\): açılış 120 ₺ az\s+\+ Nakit satış/);
   assert.match(seen, /Teslim edilen: 3\.000 ₺ · Ertesi güne devir: 430 ₺\s*⚠️ 22 Ekim açılışı \(1\.200 ₺\) bu devirle tutmuyor/);
   assert.doesNotMatch(m.html, /<b>x<\/b>/);
-  assert.equal(m.subject, renderCashReport(f, { by: "Mehmet", revision: 2, submittedAt: new Date() }).subject, "konu değişmez");
+  assert.equal(m.subject, renderCashReport(f, { by: "Mehmet", revision: 2, submittedAt: new Date(), para: ANA_PARA_BICIMI }).subject, "konu değişmez");
   assert.match(plain(m.text), /⚠️ 22 Ekim açılışı/);
 });
 

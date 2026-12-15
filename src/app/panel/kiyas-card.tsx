@@ -8,6 +8,7 @@ import { num, tl } from "@/lib/format";
 import { changeSpeech, changeText, daysInMonth, diffText, type KiyasRow, type KiyasSummary } from "@/lib/kiyas";
 import { dayLocativeTR, dayMonthTR, longDateTR, monthLocativeTR, shiftMonth } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 
 /** Değişim hapı: ok, işaret ve yüzde (renk tek başına anlam taşımaz); ekran okuyucuya ne ile kıyaslandığı, aynı eşikle */
 function Pill({ g, against }: { g: number; against: string }) {
@@ -64,7 +65,7 @@ function exclusionNotes(row: KiyasRow, branches: number, period: boolean): strin
 function comparedLine(row: KiyasRow): string | null {
   if (row.state !== "ok" || !row.cur || !row.prev || row.diff === null) return null;
   const same = row.cur.revenue === row.curAll?.revenue && row.prev.revenue === row.prevAll?.revenue;
-  return same ? null : `Kıyaslanan (iki günü de bilinenler): ${tl(row.cur.revenue)} ↔ ${tl(row.prev.revenue)} · ${diffText(row.diff)}`;
+  return same ? null : `Kıyaslanan (iki günü de bilinenler): ${tl(row.cur.revenue)} ↔ ${tl(row.prev.revenue)} · ${diffText(row.diff, ANA_PARA_BICIMI)}`;
 }
 
 function receiptLine(row: KiyasRow): string | null {
@@ -136,7 +137,7 @@ function DayLine({ row, branches }: { row: KiyasRow; branches: number }) {
       sub={sub}
       right={right}
       notes={[
-        row.state === "ok" && row.diff !== null && !compared ? `${diffText(row.diff)} fark` : null,
+        row.state === "ok" && row.diff !== null && !compared ? `${diffText(row.diff, ANA_PARA_BICIMI)} fark` : null,
         compared,
         row.state === "satis-yok" ? `${dayLocativeTR(row.curFrom)} satış yok` : null,
         ...exclusionNotes(row, branches, false),
@@ -178,7 +179,7 @@ function PeriodLine({ row, branches }: { row: KiyasRow; branches: number }) {
   const prevAmount = prevSide === "satis" && row.prevAll ? tl(row.prevAll.revenue) : prevSide === "satis-yok" ? "satış yok" : "veri yok";
   const prevRange = row.prevFrom && row.prevTo ? ` (${row.prevFrom === row.prevTo ? dayMonthTR(row.prevFrom) : `${dayMonthTR(row.prevFrom)} – ${dayMonthTR(row.prevTo)}`})` : "";
   // Açılmamış dönemin tutarı yazılmaz (veri yok değil; notta); kıyaslanan dönemde satış yoksa sağda yazar
-  const prevText = row.state === "acilmamis" || row.state === "onceki-satis-yok" ? null : `${row.prevLabel}: ${prevAmount}${prevRange}${ok && !compared ? ` · ${diffText(row.diff!)}` : ""}`;
+  const prevText = row.state === "acilmamis" || row.state === "onceki-satis-yok" ? null : `${row.prevLabel}: ${prevAmount}${prevRange}${ok && !compared ? ` · ${diffText(row.diff!, ANA_PARA_BICIMI)}` : ""}`;
   const unpaired = row.unpairedDays ? `${monthLocativeTR(shiftMonth(row.curFrom.slice(0, 7), -1))} olmayan ${row.unpairedDays} gün kıyas dışı` : null;
   const perDay =
     row.key === "son-7" && row.curAll?.dailyAvg != null

@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { importedOnly, kasaImportedDays, kasaImportWindow, modposDay, modposDays, modposFoyInput, modposKdvVarsayim, type ModposDay, type ModposDayInput, type ModposSheetInput } from "../src/lib/asilpos/modpos-gunler";
 import { money } from "../src/lib/format";
 import { IMPORTED_LABEL, importedDayView, importedMonthLine, kasaMonthOptions, kasaPrevMonth, monthDays, monthTotals, shownImportedDays } from "../src/lib/kasa-gunden-gune";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const ROOT = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -74,7 +75,7 @@ test("Kasa raporu'nun önceliği (MP5'te değişmedi; uç içe aktarılanı öne
 test("satır: ciro, nakit, kart, yemek kartı, online, diğer, indirim, ödenmez / ikram, fiş, Z no, KDV dökümü; etiket", () => {
   assert.equal(IMPORTED_LABEL, "Eski kasadan içe aktarıldı");
   const d = modposDay(input("ice_aktarim", "2026-07-09", 1_000, { vat: [{ rate: 10, total: 1_175, vat: 106.82 }] }))!;
-  const v = importedDayView(d);
+  const v = importedDayView(d, ANA_PARA_BICIMI);
   assert.equal(v.date, "2026-07-09");
   assert.equal(v.ciro, money(1_175));
   assert.equal(v.payments, `nakit ${money(100)} · kart ${money(1_000)}`);
@@ -82,17 +83,17 @@ test("satır: ciro, nakit, kart, yemek kartı, online, diğer, indirim, ödenmez
   assert.equal(v.figures, `indirim ${money(12.5)} · ödenmez / ikram ${money(30)} · 7 fiş · Z no Z-09`);
   assert.equal(v.kdv, `KDV: %10 matrah ${money(1_068.18)} · KDV ${money(106.82)}`);
   // Bilinmeyen indirim "bilinmiyor" (0 değil); Z no yoksa "yok"; dökümsüz gün %10
-  const bare = importedDayView(modposDay(input("ice_aktarim", "2026-07-10", 1_000, { discounts: null, zNo: null }))!);
+  const bare = importedDayView(modposDay(input("ice_aktarim", "2026-07-10", 1_000, { discounts: null, zNo: null }))!, ANA_PARA_BICIMI);
   assert.match(bare.figures, /^indirim bilinmiyor · .* · Z no yok$/);
   assert.match(bare.kdv ?? "", /^KDV: %10 matrah /);
   // İkram ayrı gelirse ayrı yazılır
   const split: ModposDay = { ...d, odenmez: 20, ikram: 10 };
-  assert.match(importedDayView(split).figures, new RegExp(`ödenmez ${money(20)} · ikram ${money(10)}`));
+  assert.match(importedDayView(split, ANA_PARA_BICIMI).figures, new RegExp(`ödenmez ${money(20)} · ikram ${money(10)}`));
 });
 
 test("ay başlığı: içe aktarılanlar ayrı tek satır; yoksa satır yok", () => {
-  assert.equal(importedMonthLine([]), null);
-  assert.equal(importedMonthLine([{ ciro: 1_175.1 }, { ciro: 2_000.2 }]), `Eski kasadan içe aktarılan: 2 gün, ${money(3_175.3)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`);
+  assert.equal(importedMonthLine([], ANA_PARA_BICIMI), null);
+  assert.equal(importedMonthLine([{ ciro: 1_175.1 }, { ciro: 2_000.2 }], ANA_PARA_BICIMI), `Eski kasadan içe aktarılan: 2 gün, ${money(3_175.3)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`);
 });
 
 test("çift sayım yok: ayın özeti yalnız kasa raporlarından; içe aktarılan gün günlerin listesine rapor olarak girmez", () => {
@@ -109,8 +110,8 @@ test("çift sayım yok: ayın özeti yalnız kasa raporlarından; içe aktarıla
   const page = read("src/app/panel/kasa/page.tsx");
   assert.match(page, /totals=\{monthTotals\(days\)\}/);
   assert.match(page, /const days = monthDays\(month, today, monthReports\);/);
-  assert.match(page, /imported=\{Object\.fromEntries\(importedDays\.map\(\(d\) => \[d\.date, importedDayView\(d\)\]\)\)\}/);
-  assert.match(page, /importedLine=\{importedMonthLine\(importedDays\)\}/);
+  assert.match(page, /imported=\{Object\.fromEntries\(importedDays\.map\(\(d\) => \[d\.date, importedDayView\(d, ANA_PARA_BICIMI\)\]\)\)\}/);
+  assert.match(page, /importedLine=\{importedMonthLine\(importedDays, ANA_PARA_BICIMI\)\}/);
   assert.doesNotMatch(page, /monthImported[^\n]*(monthReports|tillMonths|resolveMonth)/);
   // Ay rakamı (tillMonths) içe aktarılanı bilmez
   const month = page.slice(page.indexOf("const monthLine = kasaMonthLine("), page.indexOf("const todays ="));
@@ -195,7 +196,7 @@ test("başlıktaki sayı listedeki etiketli satırlarla tutar: onay bekleyen ge�
     ["2026-07-09", "2026-07-12"],
     "10 Temmuz bekleyen geç rapor ('Onay bekliyor' satırı), 11 Temmuz rapor; 1 Ağustos ayın listesinde yok",
   );
-  assert.equal(importedMonthLine(shown), `Eski kasadan içe aktarılan: 2 gün, ${money(200)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`);
+  assert.equal(importedMonthLine(shown, ANA_PARA_BICIMI), `Eski kasadan içe aktarılan: 2 gün, ${money(200)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`);
   // Satırın koşulu da aynı: bekleyen geç rapor satırı önce gelir
   assert.match(read("src/app/panel/kasa/cash-history.tsx"), /if \(!report && !latePending\[date\]\?\.\[0\] && imported\[date\]\)/);
 });
@@ -224,7 +225,7 @@ test("KDV: saklanan döküm yoksa ya da ciroyu tutmuyorsa satır %10 varsayımı
     ],
     "12 Temmuz'un raporu kazanır; cirosuz günde KDV satırı yok",
   );
-  const [ok, none, off, zero] = days.map((d) => importedDayView(d));
+  const [ok, none, off, zero] = days.map((d) => importedDayView(d, ANA_PARA_BICIMI));
   assert.equal(ok.kdv, `KDV: %10 matrah ${money(886.36)} · KDV ${money(88.64)} · %20 matrah ${money(166.67)} · KDV ${money(33.33)}`);
   assert.equal(none.kdv, `KDV dökümü yok (%10 sayıldı): matrah ${money(1_068.18)} · KDV ${money(106.82)}`);
   assert.equal(off.kdv, `KDV dökümü ciroyu tutmuyor (%10 sayıldı): matrah ${money(1_068.18)} · KDV ${money(106.82)}`);

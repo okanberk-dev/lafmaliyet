@@ -1,6 +1,6 @@
 import type { ModposDay, ModposKdvVarsayim } from "@/lib/asilpos/modpos-gunler";
 import { CASH_TOLERANCE } from "@/lib/cash-report";
-import { money } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 import { addDays, shiftMonth } from "@/lib/reminders";
 import { kurus } from "./money";
 
@@ -96,10 +96,10 @@ export function shownImportedDays<D extends { date: string }>(
 }
 
 /** Ay başlığının ayrı satırı; içe aktarılan gün yoksa null */
-export function importedMonthLine(days: readonly Pick<ModposDay, "ciro">[]): string | null {
+export function importedMonthLine(days: readonly Pick<ModposDay, "ciro">[], para: ParaBicimi): string | null {
   if (!days.length) return null;
   const ciro = Math.round(days.reduce((a, d) => a + Math.round(d.ciro * 100), 0)) / 100;
-  return `Eski kasadan içe aktarılan: ${days.length} gün, ${money(ciro)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`;
+  return `Eski kasadan içe aktarılan: ${days.length} gün, ${para.money(ciro)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`;
 }
 
 /** İçe aktarılan günün satırı: ciro, ödeme türleri, indirim, ödenmez / ikram, fiş, Z no ve KDV dökümü */
@@ -125,19 +125,19 @@ const KDV_VARSAYIM: Record<Exclude<ModposKdvVarsayim, null>, string> = {
   tutmuyor: "KDV dökümü ciroyu tutmuyor",
 };
 
-export function importedDayView(d: ModposDay & { kdvVarsayim?: ModposKdvVarsayim }): ImportedDayView {
+export function importedDayView(d: ModposDay & { kdvVarsayim?: ModposKdvVarsayim }, para: ParaBicimi): ImportedDayView {
   // Panel ödenmezle ikramı tek tutar tutar (ucun kuralı: hepsi `odenmez`'e, `ikram` 0)
-  const off = d.ikram > 0 ? `ödenmez ${money(d.odenmez)} · ikram ${money(d.ikram)}` : `ödenmez / ikram ${money(d.odenmez)}`;
+  const off = d.ikram > 0 ? `ödenmez ${para.money(d.odenmez)} · ikram ${para.money(d.ikram)}` : `ödenmez / ikram ${para.money(d.odenmez)}`;
   return {
     date: d.date,
-    ciro: money(d.ciro),
-    payments: `nakit ${money(d.nakit)} · kart ${money(d.kart)}`,
-    others: `yemek kartı ${money(d.yemek)} · online ${money(d.online)} · diğer ${money(d.diger)}`,
-    figures: [`indirim ${d.indirim === null ? "bilinmiyor" : money(d.indirim)}`, off, `${d.fis} fiş`, `Z no ${d.zNo ?? "yok"}`].join(" · "),
+    ciro: para.money(d.ciro),
+    payments: `nakit ${para.money(d.nakit)} · kart ${para.money(d.kart)}`,
+    others: `yemek kartı ${para.money(d.yemek)} · online ${para.money(d.online)} · diğer ${para.money(d.diger)}`,
+    figures: [`indirim ${d.indirim === null ? "bilinmiyor" : para.money(d.indirim)}`, off, `${d.fis} fiş`, `Z no ${d.zNo ?? "yok"}`].join(" · "),
     kdv: !d.kdv.length
       ? null
       : d.kdvVarsayim
-        ? `${KDV_VARSAYIM[d.kdvVarsayim]} (${d.kdv.map((k) => `%${k.rate}`).join(", ")} sayıldı): ${d.kdv.map((k) => `matrah ${money(k.base)} · KDV ${money(k.vat)}`).join(" · ")}`
-        : `KDV: ${d.kdv.map((k) => `%${k.rate} matrah ${money(k.base)} · KDV ${money(k.vat)}`).join(" · ")}`,
+        ? `${KDV_VARSAYIM[d.kdvVarsayim]} (${d.kdv.map((k) => `%${k.rate}`).join(", ")} sayıldı): ${d.kdv.map((k) => `matrah ${para.money(k.base)} · KDV ${para.money(k.vat)}`).join(" · ")}`
+        : `KDV: ${d.kdv.map((k) => `%${k.rate} matrah ${para.money(k.base)} · KDV ${para.money(k.vat)}`).join(" · ")}`,
   };
 }

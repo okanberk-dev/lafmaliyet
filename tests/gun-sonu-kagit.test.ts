@@ -30,6 +30,7 @@ import {
 import { parsePavoOcr, type OcrLine } from "../src/lib/photo-read/pavo-ocr";
 import { KIYAS_BASLIKLARI, OKC_SHORT_TASK, OKC_TASK, POS_TASK, Z_TASK } from "../src/lib/photo-read/prompts";
 import type { KasaOkc } from "../src/lib/photo-read/schemas";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const DAY = "2026-11-24";
 const NOW = new Date("2026-11-24T22:30:00+03:00");
@@ -137,8 +138,8 @@ const BANK: BankPos = {
 const OKC: PosOkc = { provider: "pavo", zReport: false, docs: 4, cash: 390, card: 800, mealCard: 0, other: 0, total: 1_190, voided: { count: 0, cash: 0, card: 0 }, vat: [{ rate: 10, total: 1_190, vat: 108.18 }] };
 /** Pavo günü: AsilPOS yazarkasa Z no göndermez (okcZNo hep null); fotoğraftaki gerçek Z no yazılabilir */
 const REPORT = { bankPos: 755, okcZNo: null, okcTotal: 1_190, okcCash: 390, okcCard: 800, okcMealCard: 0, okcOther: 0, okcVat: [{ rate: 10, total: 1_190, vat: 108.18 }], asilposZNo: null };
-const check = (raw: KasaOkc, o: { okc?: PosOkc; source?: "ai" | "kod" } = {}) => asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw, error: null, source: o.source ?? "ai" }], bankPos: BANK, okc: o.okc ?? OKC, report: REPORT }, NOW);
-const read = (raw: KasaOkc) => normalizeOkc(raw, { day: DAY, prev: { z: null } });
+const check = (raw: KasaOkc, o: { okc?: PosOkc; source?: "ai" | "kod" } = {}) => asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw, error: null, source: o.source ?? "ai" }], bankPos: BANK, okc: o.okc ?? OKC, report: REPORT }, ANA_PARA_BICIMI, NOW);
+const read = (raw: KasaOkc) => normalizeOkc(raw, { day: DAY, prev: { z: null } }, ANA_PARA_BICIMI);
 const texts = (r: ReturnType<typeof read>) => r.checks.map((c) => c.text);
 const NEED = { slip: true, z: false, count: 1 };
 

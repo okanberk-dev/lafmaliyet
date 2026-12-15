@@ -16,6 +16,7 @@ import { numPossessive } from "../src/lib/format";
 import { sessionName } from "../src/lib/karaoke/timer-requests";
 import { okcChecks, type OkcFigures } from "../src/lib/okc-z";
 import { wordHit } from "../src/lib/word-hit";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 import { scanActionErrors, scanBusyAfterAwait } from "./helpers/action-guard";
 
@@ -387,7 +388,7 @@ test("sayı eki (UI-06, UI-X1): okunuşun son sözcüğüne göre; yüzde, ondal
 
 test("ÖKC Z'sinin K5 uyarısı (UI-X1): 'günlük toplamın %30'u', '%20'si'", () => {
   const fig = (vatTotal: number): OkcFigures => ({ zNo: "0123", receipts: 50, total: 10_000, vatTotal, groups: [], cash: 4_000, card: 6_000, mealCard: null, other: null });
-  const k5 = (vat: number) => okcChecks(fig(vat), { prev: { z: null, cum: null } }).checks.find((c) => c.key === "k5")?.text ?? "";
+  const k5 = (vat: number) => okcChecks(fig(vat), { prev: { z: null, cum: null } }, ANA_PARA_BICIMI).checks.find((c) => c.key === "k5")?.text ?? "";
   assert.match(k5(3_000), /^Toplam KDV günlük toplamın %30'u; %1–%17 olmalı\./);
   assert.match(k5(2_000), /günlük toplamın %20'si;/);
 });

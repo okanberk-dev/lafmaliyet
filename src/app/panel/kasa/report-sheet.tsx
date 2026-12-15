@@ -13,6 +13,7 @@ import type { AsilposDiff } from "@/lib/asilpos/diffs";
 import type { PhotoDiff } from "@/lib/photo-read/kasa";
 import { handedOverLine } from "@/lib/teslim";
 import { cn } from "@/lib/utils";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import type { CashPhotoDTO } from "@/server/data/cash-photos";
 
 import { SavedPhotos } from "./cash-photos";
@@ -66,7 +67,7 @@ export function ReportSheet({
   const f = withCardExtra(report, cardExtra, offDevice, kasa);
   const c = computeCash(f);
   const kind = diffKind(report.cashDiff);
-  const checks = reportChecks({ report, cardExtra, offDevice, kasa, carry, next, asilposDiffs, photoDiffs, emailError, unreceipted });
+  const checks = reportChecks({ report, cardExtra, offDevice, kasa, carry, next, asilposDiffs, photoDiffs, emailError, unreceipted }, ANA_PARA_BICIMI);
   const zMeta = [report.zNo ? `Z no ${report.zNo}` : null, report.receipts ? `${report.receipts} fiş` : null].filter(Boolean).join(" · ");
   const card = <CardDetail report={f} audience="admin" okcAdmin={okcAdmin} kasa={kasa} cardExtra={cardExtra} offDevice={offDevice} />;
   const edits = Math.max(0, report.revision - 1);
@@ -77,7 +78,7 @@ export function ReportSheet({
       <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line">
         <Figure label="Toplam satış" value={money(report.zTotal)} />
         <Figure label="Sayılan nakit" value={money(report.countedCash)} />
-        <Figure label="Kasa" value={diffText(report.cashDiff)} tone={kind === "short" ? "bad" : kind === "over" ? "warn" : "good"} />
+        <Figure label="Kasa" value={diffText(report.cashDiff, ANA_PARA_BICIMI)} tone={kind === "short" ? "bad" : kind === "over" ? "warn" : "good"} />
       </dl>
 
       {checks.length ? (
@@ -135,7 +136,7 @@ export function ReportSheet({
           ) : null}
           <Row label="= Olması gereken" value={money(c.expectedCash)} strong />
           <Row label="Sayılan" value={money(report.countedCash)} strong />
-          {report.handedOver ? <Row label="Teslim edilen" value={handedOverLine(report.handedOver, report.handedToName ?? null)} /> : null}
+          {report.handedOver ? <Row label="Teslim edilen" value={handedOverLine(report.handedOver, report.handedToName ?? null, ANA_PARA_BICIMI)} /> : null}
           <Row label="Ertesi güne devir" value={money(c.carryOver)} />
         </section>
       </div>
