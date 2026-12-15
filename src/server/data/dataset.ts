@@ -18,6 +18,7 @@ import { countedRecords, redateLots } from "@/lib/closed-period";
 import { channelOf } from "@/lib/commission/channels";
 import { COMMISSION_CATEGORY, settingsFromRows } from "@/lib/constants";
 import { settingsAt } from "@/lib/month-settings";
+import { ulkeStandartKdv } from "@/lib/sube-tipi";
 import { modposZBetween, otherBranchLists, type OtherBranchList } from "@/lib/asilpos/sales";
 import type { AsilposWorked } from "@/lib/asilpos/personel";
 import { countedTillIds, earliestSwitchDay, scopeSwitchDay, scopeSwitchDays, type SwitchDays } from "@/lib/pos/tills";
@@ -332,7 +333,10 @@ async function readDataset(): Promise<Dataset> {
   const opened = tillOpenedOn(branch);
   // AsilPOS satışlarının sayıldığı ilk gün: o günden itibaren AsilPOS'un şubesinin indirimi satırlarda zaten düşülmüş
   // (TillMonth.asilposDiscounts; satış listesi ↔ POS karşılaştırması, engine listDiscounts)
-  const posFroms = { froms: sales.asilposSales?.froms ?? null, tills: posTills.ids };
+  // Yabancı para birimli şube (P11): kasasının bütün günleri KDV'de gün gün (dayVatOf; dökümü olmayan gün ülkenin oranıyla).
+  // Kasası AsilPOS olan fiziksel şube zaten kasalardadır (yeni şubenin kasası hep AsilPOS); değilse burada eklenir. Türkiye
+  // şubelerinin ve "Tümü"nün kasaları değişmez
+  const posFroms = { froms: sales.asilposSales?.froms ?? null, tills: yabanci && branch && !posTills.ids.includes(branch.id) ? [...posTills.ids, branch.id] : posTills.ids };
   const salesCoverage = Object.entries(sales.coverage).map(([month, upto]) => ({
     month,
     through: upto,
@@ -428,6 +432,9 @@ async function readDataset(): Promise<Dataset> {
     currentMonth,
     branchView: branch ? { id: branch.id, name: branch.name, kind: branch.kind } : null,
     ...(sharedHidden ? { sharedCostsHidden: true } : {}),
+    // Yabancı para birimli şube seçiliyken KDV hariç ciro ülkenin standart oranıyla (P11; Ayarlar'ın Türk oranı bu şubeye
+    // uygulanmaz, oranı bilinmeyen ülkede null: hesaplanmaz)
+    ...(yabanci ? { yabanciKdv: { oran: ulkeStandartKdv(branch?.country) } } : {}),
     // Ay hücreleri yazılmaz: "Tümü"de birden çok kasanın toplamı, online kanalda kasa satışı yok (monthWriteLock)
     monthTotalsLocked: monthWriteLock(scope, branches) !== null,
     monthLockText: monthWriteLock(scope, branches),

@@ -366,7 +366,9 @@ test("yükleyici: etkin ay bilgisi kasa raporlarıyla birleşir; saat okumalarda
   assert.match(src, /const lateDaysOf = \(id: string\) => pendingLateDays\(lateWaiting, id\);/);
   // AsilPOS satışlarının ilk günüyle: AsilPOS günlerinin indirimi ayrı (TillMonth.asilposDiscounts; −90 ₺, 23 Kasım 2026)
   assert.match(src, /tillMonths\(rows, through, undefined, late, closed, undefined, undefined, openedOn, posFroms\)/);
-  assert.match(src, /const posFroms = \{ froms: sales\.asilposSales\?\.froms \?\? null, tills: posTills\.ids \};/);
+  // Yabancı para birimli şube seçiliyken o şubenin kasası da gün gün (P11: dökümsüz gün ülkenin oranıyla); Türkiye ve
+  // "Tümü"de kasalar posTills.ids
+  assert.match(src, /const posFroms = \{ froms: sales\.asilposSales\?\.froms \?\? null, tills: yabanci && branch && !posTills\.ids\.includes\(branch\.id\) \? \[\.\.\.posTills\.ids, branch\.id\] : posTills\.ids \};/);
   // "Tümü"nün çözümü allBranchMonths'ta (Faz 5: şube seçiliyken işletme geneli giderin günü için de, companyMonths)
   assert.match(src, /branch !== null \? resolveMonths\(entriesOf\(months\), monthsOf\(till, opened\)\) : allBranchMonths\(months, till, closedPast\)/);
   assert.match(src, /const allBranchMonths = \([\s\S]{0,400}?return resolveBranchMonths\(/);

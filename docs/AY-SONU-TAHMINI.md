@@ -15,8 +15,9 @@ rakamı Gelir-gider'dedir; ay bitince kart kalkar.
 - Çapa `#ay-sonu-tahmini` (bağlantı `/panel#ay-sonu-tahmini`).
 - Kapsam soldaki şube seçicisinin kapsamıdır: şube seçiliyse şubenin, "Tümü"de işletmenin. **Online kanal** seçiliyken kart
   yok (kasa satışı yok; laffogato.net satışı "Tümü"nün cirosuna girer). **Başka para birimiyle çalışan şube** (Kenya,
-  KES; 0.90.0) seçiliyken de kart yok: tahmin KDV hariç ciro ve Türkiye'nin bordrosuyla kurulur, o şubede henüz
-  hesaplanmaz; kâr hedefi o şubeye yazılmaz ([PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar)).
+  KES; 0.90.0) seçiliyken de kart yok: tahmin Türkiye'nin bordrosu ve Türk lirası mal maliyetiyle kurulur, o şubede
+  hesaplanmaz; kâr hedefi o şubeye yazılmaz. O şubenin KDV hariç cirosu ve kayıtlı giderlerle kârı 0.92.0'dan beri Genel
+  bakış'ta ve Gelir-gider'de; tahmin onunla da açılmaz ([PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar)).
 
 **Kim görür:** yönetici (Genel bakış ve Gelir-gider). Müdür ve personel kâr ve maliyet görmez: iki ekran da onlara kapalı.
 

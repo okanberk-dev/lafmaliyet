@@ -142,8 +142,8 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/tedarikciler": { ad: "Tedarikçiler", sinif: "para", isletmeGeneli: true },
   "/panel/tedarikciler/[cari]": { ad: "Cari hesap", sinif: "para", isletmeGeneli: true },
   // Sabit giderler (P10b): yabancı para birimli şubede yalnız şubenin kendi sabit giderleri ve yatırımları, şubenin para
-  // biriminde (girildiği gibi; KES tam şilin). Maaşlar (Türkiye bordrosu), kira stopajı, başabaş (KDV hariç ciro ve brüt
-  // marj; P11) ve işletme geneli giderler orada çizilmez; kirada ev sahibi, resmi kira, KDV ve stopaj alanları sorulmaz.
+  // biriminde (girildiği gibi; KES tam şilin). Maaşlar (Türkiye bordrosu), kira stopajı, başabaş (brüt marj Türk lirası
+  // mal maliyetinden) ve işletme geneli giderler orada çizilmez; kirada ev sahibi, resmi kira, KDV ve stopaj alanları sorulmaz.
   // Eylemler kaydın şubesinin para birimine bakar (src/server/para.ts ayniParaKaydi)
   "/panel/giderler": { ad: "Sabit giderler", sinif: "hazir" },
   // Aylık harcamalar (P10b): yabancı para birimli şubede yalnız şubenin kendi harcamaları, şubenin para biriminde. Faturalar,
@@ -153,8 +153,9 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/personel/avans": { ad: "Personel avansları", sinif: "para" },
   "/panel/personel/belgeler": { ad: "Personel belgeleri", sinif: "parasiz" },
   // Kâr & ödemeler
-  // Gelir-gider (P10a): yabancı şubede salt okunur tablo (ciro, açık gün, şubenin kendi sabit gider ve harcamaları);
-  // KDV hariç ciro, bordro, stopaj, komisyon ve kâr P11'e dek çizilmez. Elle hücre (setPnlCell) yabancı şubede reddedilir
+  // Gelir-gider (P10a, P11): yabancı şubede salt okunur tablo (ciro KDV dahil ve hariç, açık gün, şubenin kendi sabit gider
+  // ve harcamaları, kayıtlı giderlerle kâr); mal maliyeti, bordro, stopaj ve komisyon çizilmez. Elle hücre (setPnlCell)
+  // yabancı şubede reddedilir
   "/panel/gelir-gider": { ad: "Gelir-gider", sinif: "hazir" },
   "/panel/hatirlaticilar": { ad: "Ödemeler", sinif: "para", isletmeGeneli: true },
   "/panel/hatirlaticilar/nakit": { ad: "Nakit planı", sinif: "para" },
@@ -162,10 +163,11 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/vergi": { ad: "Vergi", sinif: "para", isletmeGeneli: true },
   // Raporlar
   // Şube karşılaştırma (P10b'de "para" kaldı): Türkiye şubelerini yan yana koyar (KDV hariç ciro, Türk lirası reçete
-  // maliyeti, bordro payı); yabancı para birimli şube bu karşılaştırmaya girmez (P4), tek sütunlu tablo anlamsız. P11
+  // maliyeti, bordro payı); yabancı para birimli şube bu karşılaştırmaya girmez (P4), tek sütunlu tablo anlamsız; lira ile
+  // şilin aynı tabloda toplanmaz (P11'de de "para"da kaldı)
   "/panel/raporlar": { ad: "Şube karşılaştırma", sinif: "para" },
   // İşçilik / ciro (P10b'de "para" kaldı): personel maliyeti Türkiye bordrosuyla (SGK, gelir vergisi; Maaşlar "para"),
-  // ciro KDV hariç (P11). Yabancı şubenin işçilik maliyeti henüz hesaplanmıyor
+  // ciro KDV hariç. Yabancı şubenin işçilik maliyeti hesaplanmıyor (ülkeye göre bordro yok; P11'de de "para"da kaldı)
   "/panel/raporlar/iscilik": { ad: "İşçilik / ciro", sinif: "para" },
   // Kaçak raporu (P10b'de "para" kaldı): Türk lirası reçete ve hammadde maliyetiyle stok sayımı (Stok sayımı "para") ve
   // kasa satış kalemleri (P12); mağazada tipçe kapalı

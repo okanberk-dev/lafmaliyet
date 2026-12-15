@@ -3,14 +3,16 @@
 // 777.777 KES verisiyle: ay satırı, satış satırı, kasa raporları, gider) para birimi KES olan bir kafe şubesi (Mombasa)
 // eklenir:
 // - sayfalar: Nairobi seçiliyken üç ekranın kapısı açık, sunucu çizimi tutarı şilinle yazar ("777.777 KES"), "₺" ya da
-//   " TL" yazmaz; Türkiye'ye özgü kartlar (net satış, brüt ve net kâr, ay sonu tahmini, maliyet hedefi, ödemeler, nakit
-//   planı, eşleştirme, KDV hariç ciro, kâr / zarar satırı) çizilmez, yerine KDV hariç notu gelir. Tuzla seçiliyken aynı
-//   sayfalar Türkiye görünümünü çizer (kartlar yerinde; Tuzla, Marina ve "Tümü"nün verisi bayt bayt para altınında);
+//   " TL" yazmaz; Türkiye'ye özgü kartlar (brüt ve net kâr, ay sonu tahmini, maliyet hedefi, ödemeler, nakit planı,
+//   eşleştirme, Türkiye'nin gider bölümleri) çizilmez. KDV hariç ciro ve kayıtlı giderlerle kâr P11'den beri yabancı
+//   şubenin kendi kartı ve satırıdır (sayıları tests/yabanci-kdv-db.test.ts sınar); not neyin dahil olmadığını söyler.
+//   Tuzla seçiliyken aynı sayfalar Türkiye görünümünü çizer (kartlar yerinde; Tuzla, Marina ve "Tümü"nün verisi bayt bayt
+//   para altınında);
 // - Satışlar'ın yazan eylemleri: Türkiye ürününe bağlayan, ürün açan (lira fiyatlı) ve ad hafızasına yazan yollar KES
 //   şubesinde reddedilir (P7; ekran "hazir" olunca para kapısı reddetmez, ret eylemin kendisinde); ay bilgisi ve satış
 //   satırı şubenin kendi satırına şilinle yazılır, küsurat reddedilir;
-// - Gelir-gider'in elle hücresi (işletme geneli Türk lirası) ve kâr hedefi (ay sonu tahmini P11) KES şubesinde yazılmaz;
-//   Tuzla'da bugünkü gibi.
+// - Gelir-gider'in elle hücresi (işletme geneli Türk lirası) ve kâr hedefi (ay sonu tahmini Türkiye'nin bordrosu ve mal
+//   maliyetiyle kurulur, bu şubede kapalı) KES şubesinde yazılmaz; Tuzla'da bugünkü gibi.
 //
 // YABANCI_RAPOR_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar). Test o sunucuda kendi
 // geçici veritabanını açar, sonunda siler.
@@ -77,13 +79,15 @@ describe("Genel bakış, Satışlar ve Gelir-gider yabancı para birimli şubede
     assert.equal((await seciliPara()).birim, "KES");
   });
 
-  test("Genel bakış (Nairobi): POS cirosu şilinle, ₺ yok; Türkiye'ye özgü kartlar yok, KDV hariç notu var", async () => {
+  test("Genel bakış (Nairobi): POS cirosu şilinle, ₺ yok; Türkiye'ye özgü kartlar yok, kendi net satış ve kâr kartı var", async () => {
     await girisYap(o, o.users.admin, KENYA.id);
     const html = await sayfa("genel");
     const yazi = metin(html);
-    assert.match(yazi, /Kenya şubesinde KDV hariç rakamlar henüz hesaplanmıyor/);
+    assert.match(yazi, /Kenya şubesinde kâr kayıtlı giderlerle hesaplanır/);
     assert.match(yazi, /POS cirosu \(KDV dahil\)/);
     assert.match(yazi, /Günlük ortalama ciro/);
+    assert.match(yazi, /Net satış \(KDV hariç\)/);
+    assert.match(yazi, /Kâr \/ zarar \(kayıtlı giderlerle\)/);
     assert.match(yazi, KES_IZ, "ayın POS cirosu şilinle");
     assert.doesNotMatch(yazi, /₺|\bTL\b/, "Türk lirası işareti yok");
     // Türk KDV'si, bordro, Türk lirası reçeteler ve işletme geneli kayıtlarla kurulan kartlar
@@ -100,7 +104,8 @@ describe("Genel bakış, Satışlar ve Gelir-gider yabancı para birimli şubede
     await girisYap(o, o.users.admin, KENYA.id);
     const html = await sayfa("satislar", { ay: o.ay });
     const yazi = metin(html);
-    assert.match(yazi, /Kenya şubesinde KDV hariç rakamlar henüz hesaplanmıyor/);
+    assert.match(yazi, /Kenya şubesinde satırlar KDV dahil/);
+    assert.match(yazi, /ayın KDV hariç cirosu Genel bakış'ta ve Gelir-gider'de/);
     assert.match(yazi, /Satış satırları/);
     assert.match(yazi, /Nairobi Espresso/);
     assert.match(yazi, KES_IZ, "satırın cirosu şilinle");
@@ -109,17 +114,19 @@ describe("Genel bakış, Satışlar ve Gelir-gider yabancı para birimli şubede
     for (const kart of ["Brüt kâr", "Eşleşen ürün", "Ürünle eşleştir", "Yeni ürün aç", "Net ciro", "Kart payı"]) assert.ok(!yazi.includes(kart), `${kart} çizilmez`);
   });
 
-  test("Gelir-gider (Nairobi): salt okunur yıl tablosu şilinle; KDV hariç ciro, personel ve kâr / zarar satırı yok", async () => {
+  test("Gelir-gider (Nairobi): salt okunur yıl tablosu şilinle; KDV hariç ciro ve kayıtlı giderlerle kâr var, personel yok", async () => {
     await girisYap(o, o.users.admin, KENYA.id);
     const html = await sayfa("gelirGider", { yil: o.ay.slice(0, 4) });
     const yazi = metin(html);
-    assert.match(yazi, /Kenya şubesinde KDV hariç rakamlar henüz hesaplanmıyor/);
+    assert.match(yazi, /Kenya şubesinde kâr kayıtlı giderlerle hesaplanır/);
     assert.match(yazi, /Aylık ciro \(KDV dahil – POS\)/);
+    assert.match(yazi, /Aylık ciro \(KDV hariç\)/);
+    assert.match(yazi, /Kâr \/ zarar \(kayıtlı giderlerle\)/);
     assert.match(yazi, KES_IZ, "ayın cirosu ve gideri şilinle");
     assert.doesNotMatch(yazi, /₺|\bTL\b/, "Türk lirası işareti yok");
-    // ⌘K "Kâr / zarar" çapası bu şubede notun üstüne iner (ölü çapa yok)
+    // ⌘K "Kâr / zarar" çapası bu şubede kâr satırı olan tabloya iner (ölü çapa yok)
     assert.match(html, /id="kar-zarar"/);
-    for (const satir of ["Kâr / zarar", "Aylık ciro (KDV hariç)", "Personel giderleri", "Komisyon giderleri", "Mal alışları", "ay sonu tahmini", "Şubelere göre"]) {
+    for (const satir of ["Personel giderleri", "Komisyon giderleri", "Mal alışları", "ay sonu tahmini", "Şubelere göre"]) {
       assert.ok(!yazi.includes(satir), `${satir} çizilmez`);
     }
   });
@@ -129,12 +136,12 @@ describe("Genel bakış, Satışlar ve Gelir-gider yabancı para birimli şubede
     const genel = metin(await sayfa("genel"));
     assert.match(genel, /Brüt kâr/);
     assert.match(genel, /₺/);
-    assert.doesNotMatch(genel, /KDV hariç rakamlar henüz hesaplanmıyor/);
+    assert.doesNotMatch(genel, /KDV hariç rakamlar henüz hesaplanmıyor|kayıtlı giderlerle/);
     assert.doesNotMatch(genel, /\bKES\b/);
     const gg = metin(await sayfa("gelirGider", { yil: o.ay.slice(0, 4) }));
     assert.match(gg, /Kâr \/ zarar/);
     assert.match(gg, /Aylık ciro \(KDV hariç\)/);
-    assert.doesNotMatch(gg, /KDV hariç rakamlar henüz hesaplanmıyor|\bKES\b/);
+    assert.doesNotMatch(gg, /KDV hariç rakamlar henüz hesaplanmıyor|kayıtlı giderlerle|\bKES\b/);
   });
 
   test("Satışlar'ın eylemleri (Mombasa): Türkiye ürününe bağlama, ürün açma ve ad hafızası reddedilir; ay bilgisi ve satır şilinle", async () => {
