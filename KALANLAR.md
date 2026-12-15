@@ -155,7 +155,7 @@ arayüz dilinden değil; tek kural `src/lib/perakende/vergi.ts` `kraAlanlariVar`
 | İşlem ve ürün geçmişi | "KDV oranı", toplu özet "%20" | "vergi kodu" (aynı) |
 | Mal kabul belge no örneği | gümrük beyannamesi ve e-Fatura biçimi | aynı (24KE…, INV-…) |
 | Şubeler, Ayarlar özeti, Şube ayarları | Paraşüt çipi ve özeti var | Paraşüt çipi, özeti ve "aynı" bağı yok (iki uçta da sunucu reddeder; kayıtlı bağ okunur, ayrılabilir) |
-| Zil | aynı | kasa raporu satırları yok (kasa raporu KES'te kapalı); Paraşüt eşitleme ve eşleştirme satırları yok |
+| Zil | aynı | kasa raporu satırları 0.85.0'dan beri şilinle (P8; önce yoktu); Paraşüt eşitleme ve eşleştirme satırları yok |
 | Personel belgeleri, POS kartı | aynı | SGK işe giriş beklenmez; Türk bankası örneği ve yemek kartlı POS ipucu yok |
 | Personelin Yardım'ı | kafeye özgü ekranların anlatımı yok | kasa raporu, yazarkasa, bar ekranı, zayi, sayım anlatımı yok |
 
@@ -163,13 +163,49 @@ Denemenin bulduğu eski bir düzen hatası da giderildi: Şubeler listesinde ço
 etiketi tek satırda kalıp 1280 px'te ekranı 2004 px'e taşırıyordu, artık alt satıra geçiyor. Tuzla ve Marina'da hiçbir şey
 değişmedi (sabit testler ve zilin sabiti aynı). Tarayıcı denemesi elle koşulur (CI'da yok):
 `scripts/magaza-tr-ke-e2e.ts`, 150/150 (predeploy, `next build`, port 3932; 320, 768 ve 1280 px). **Bilerek kalan:** Kenya'nın Banka POS kartındaki "Kasa
-raporu e-postasında görünür" cümlesi (P8'de kasa raporu KES'te açılınca doğru olur); zildeki "Paraşüt'ten N yeni fatura"
-satırı (para birimi kapsamı, P8); sunucu Kenya kişisine eski SGK türünde belgeyi yine kabul eder (yalnız ekranda gizli);
+raporu e-postasında görünür" cümlesi (0.85.0'dan beri doğru); zildeki "Paraşüt'ten N yeni fatura" satırı (0.87.0'dan
+beri P8'in zil süzgeciyle Kenya'da düşer: Faturalar orada kapalı); sunucu Kenya kişisine eski SGK türünde belgeyi yine kabul eder (yalnız ekranda gizli);
 içe aktarmanın geri alması eski KRA değerini geri yazar; Türkiye'de tekil düzenlemeyle KRA alanını boşa çekmek serbest
 (toplu sınıflandırma reddedilir; sertleştirme sahibin kararıyla); "Vergi kodu" ve "KDV oranı" sütunu birlikte olan dosya
 çift sütun diye reddedilir; Kenya personelinin Yardım'ında genel sorular (onaya gidenler, Bugün) kafenin işlerini de sayar.
 Bu makinedeki Postgres 14'te `tests/iade-kafe-sabit-db.test.ts` veritabanı açarken `locale_provider` seçeneği yüzünden
 düşer (bu işle ilgisiz; CI'ın Postgres 16'sında geçer).
+
+**Kenya P8 (para birimi programının P8 adımı; 15 Ara, sahibin "kalanlardan devam et" turu):** Kenya şubesinde (KES)
+Kasa raporu, Bugün, zil, asistanın tutar metinleri, sesli asistan ve gün sonu e-postaları şubenin para biriminde. Dört PR
+(mobil para ayrıca, aşağıda) sırayla zincirlendi (her biri öncekinin üstünde); temel #478 09:53'te, #480–#482 11:44–12:05 arasında sırayla
+birleşti; her birinden sonra canlı yayın ve `/api/health` denetlendi. Öbür oturumun #479'u birleşince ana dal zincirin baştan sona hepsine
+alındı, çakışmalar iki tarafıyla çözüldü. Göç yok. Tuzla, Marina ve "Tümü" bayt bayt aynı (para altınları değişmeden
+geçiyor). Parayla ilgili iş olduğu için ayrı bağımsız inceleme yapıldı; iki bulgusu (yazarkasa tutarında küsurat ve
+yabancı şubede "kafe kapalıydı" bildirimi) #480'de kapandı.
+
+| Sıra | PR | Ne | Sürüm |
+| --- | --- | --- | --- |
+| 1 | #478 | P8 temeli: kasa raporu, Bugün, zil, asistan ve gün sonu e-postasının ortak tutar yardımcıları para biçimini dışarıdan alır (çıktı değişmez) | — |
+| 2 | #480 | Kasa raporu ekranı ve e-postası KES'te; onaya giden istekler ve "kafe kapalıydı" bildirimi yabancı şubede kapalı (yönetici Kasa raporundan düzeltir ve işaretler); KES kuruşsuz | 0.85.0 |
+| 3 | #481 | Bugün: yabancı kafede hazır, tutarlar şubenin parasıyla; mağazada parasız | 0.86.0 |
+| 4 | #482 | Zil, asistanın Bugün özeti / bekleyen işler / gün sonu araçları, sesli asistanın okuduğu tutarlar, gün sonu e-postaları | 0.87.0 |
+
+Zilin genel süzgeci: satır, hedef ekranı seçili şubenin tipinde ya da para biriminde kapalıysa düşer ("Tümü"de, online
+kanalda ve Türkiye kafelerinde bir şey düşmez). Kenya mağazasında zilin kasa raporu satırları şilinle gelir ve Banka POS
+kartındaki "Kasa raporu e-postasında görünür" cümlesi doğru oldu (yukarıdaki ayrım tablosu buna göre düzeltildi). Kenya personelinin Yardım'ında kasa anlatımı yine yok (anlatım Türkiye'nin yazarkasasını anlatıyor).
+
+**Mobil para (M-Pesa) ayrı satır (P8'in kalan parçası):** dal `p8a3-mobil`, okanberk-dev/lafmaliyet#484, sürüm
+**0.88.0**, göç **0136** (yalnız ekler; `cash_reports.mobile_money`); 15 Ara 13:05'te birleşti. Bağımsız incelemenin iki
+orta bulgusu PR'da kapandı (Diğer eksiye düşmez; özellik kapalıyken kayıtlı pay korunur). Sahibin "önerdiğin gibi ilerle" kuralıyla öneri C
+seçildi, soru beklenmedi: alan Diğer'in İÇİNDEKİ M-Pesa payı (hesap sözleşmesindeki gibi), hiçbir toplama ayrıca girmez;
+formda yalnız şubede mobil para özelliği açıkken (Kenya mağazası), 0 ≤ mobil ≤ Diğer, KES kuruşsuz; raporda, e-postada ve
+değişiklik geçmişinde "Mobil para" satırı, Diğer onu düşülmüş hâliyle. Mobil para yoksa bütün çıktılar bugünkü gibi.
+Bilerek kalan: AsilPOS'un otomatik raporunun alanı ödeme satırlarından doldurması (P12; Kenya günü o zamana dek kabul
+edilmiyor); katalogdaki mobil para özelliği "sırada" kaldı (kasada M-Pesa ile ödeme alma ayrı iş). Canlıda alanın görünmesi
+için Kenya mağazasında Şube ayarları › Özellikler'de "Mobil para (M-Pesa)" açık olmalı.
+
+**P12'ye kalanlar (P8'in bilerek bıraktıkları):** veritabanına yazılan otomatik kasa notu, açılış notu ve düzeltmenin
+değişiklik metni ana para biriminde; fotoğraf okuma istemi Türk lirası varsayar; Onaylar "para" sınıfında (Kenya'da kasa
+istek satırları zilde süzgeçle düşer, "Tümü"de şilinle görünür); kasa farkı toleransı (1) KES'e de aynı uygulanıyor;
+haftalık özetin kasa geçmişi Türk lirasında; sesli okunuşta yalnız KES'in adı var ("Kenya şilini"); iki ayrı fark sözcüğü
+yardımcısı (birleştirilebilir). Gün kabulü KES'e kapalı (`GUN_KABUL_PARA_BIRIMLERI`, P12): Kenya'nın gün sonu e-postası
+hazır ama gün kabul edilmediği için gönderilmez.
 
 **Kasa (15 Ara):** mağaza kasası okanberk-dev/lafpos#354 birleşti (0.58.0, profil seviyesi 11); eski taslaklar #324 … #332
 kapatıldı (dalları duruyor); kasanın kalanlar notu okanberk-dev/lafpos#358 (yalnız belge) sahibin izniyle 15 Ara 10:13'te birleşti. Kenya kasasında ürün adının
@@ -183,7 +219,7 @@ taşıyor (CI'ın Postgres'inde sorun yok); `tests/stok-kasa-sabit-db.test.ts` k
 klonda `tests/belgeler.test.ts`'in KALAN-ISLER iki testi düşebilir (CI'da geçer). Turbopack derlemesi sembolik bağlı
 `node_modules` ile çalışmaz; `cp -al` kopyasıyla derlenir.
 
-**Sıradaki:** KP-20b (kasanın gün yükünde perakende satırının `perakendeId`'si gerekir; kasa oturumu); kasada KP-22'nin
+**Sıradaki:** Kenya programında P9 (açılış kapısına KES), sonra P10a; KP-20b (kasanın gün yükünde perakende satırının `perakendeId`'si gerekir; kasa oturumu); kasada KP-22'nin
 kasa payı; Türkiye mağazasının ÖKC'sinde KDV departmanları (kasa tarafı); kamerayla okutmanın cihazda elle denemesi
 (sahip); Ocak'ta Vergi'nin 2027 kural dosyası.
 
@@ -857,7 +893,8 @@ kaldı" kaydıdır; ayrıntılar yukarıda §1'in Kenya kayıtlarında ve `docs/
 | #443 | P5: para biçimleyicisinin temeli (`paraBicimi`, `seciliPara`, `SayfaParasi`, `useParaBicimi`) | 0.68.1 |
 | #445 | P6: ekran dışı çıktılar (özet e-postaları, asistan, MCP, dışa aktarım, muhasebe paketi) farklı para birimlerini toplamaz | 0.70.3 |
 
-**Durum (11 Aralık 2026):** P7 dalda (P6'nın dalı `tumu-eposta-asistan-mcp`'nin üstünde), PR bekliyor; sıradaki P8.
+**Durum (15 Aralık 2026):** P7 (#451) ana dalda (§0a). P8 ana dalda: #478 (temel), #480 Kasa raporu 0.85.0, #481 Bugün
+0.86.0, #482 zil, asistan ve gün sonu 0.87.0; mobil para satırı #484 0.88.0 (§0a). Sıradaki P9.
 
 **İki kapı hâlâ kapalı (kod sabiti, ikisi de `["TRY"]`):** `SUBE_ACILABILIR_PARA_BIRIMLERI` (yabancı para birimli şube
 açılamaz; sihirbazda Kenya "Yakında") ve `GUN_KABUL_PARA_BIRIMLERI` (o şubenin günü kabul edilmez; kasa günü bekletir).
@@ -865,11 +902,11 @@ açılamaz; sihirbazda Kenya "Yakında") ve `GUN_KABUL_PARA_BIRIMLERI` (o şuben
 
 **Kalanlar, sırayla (her biri ayrı dal ve PR):**
 
-1. **P7 ad eşlemesinin şube ayrımı:** dalda yazıldı (`ad-esleme-sube`, okanberk-dev/lafmaliyet#451, 0.70.4, göç yok; §1'de
+1. **P7 ad eşlemesinin şube ayrımı:** ana dalda (`ad-esleme-sube`, okanberk-dev/lafmaliyet#451, 0.70.4, 14 Ara; §0a ve §1'de
    kaydı): yabancı şubenin satırı hiçbir ad, kalem ya da site yolundan Türkiye ürününe bağlanmaz, elle bağlama reddedilir,
-   ad hafızası işletme geneli kalır. PR açılıp ana dala girince yukarıdaki tabloya eklenir. P12'nin koşulu.
-2. **P8:** Bugün, Kasa raporu (mobil ödeme ayrı satır), gün sonu e-postası, zil ve asistanın tutar metinleri şubenin para
-   biriminde (`src/lib/ekran-para.ts` ve `src/lib/cikti-para.ts` kayıtları "hazir" yapılarak; kılavuz `docs/PARA-BICIMI.md`).
+   ad hafızası işletme geneli kalır. P12'nin koşulu.
+2. ~~**P8:** Bugün, Kasa raporu (mobil ödeme ayrı satır), gün sonu e-postası, zil ve asistanın tutar metinleri şubenin para
+   biriminde~~ yapıldı (15 Ara; §0a "Kenya P8"). P12'ye bıraktıkları orada.
 3. **P9:** açılış kapısına KES (koşul: P3, P4, P6 yayında; kasada K1, K2 yayında: ikisi de yayında).
 4. **P10a, P10b:** Genel bakış, Satışlar, Gelir-gider; Giderler, Harcamalar, Zayi, Raporlar. **P11:** yabancı şubede KDV
    hariç ciro ve kâr. **P12:** para sızıntısı taraması CI'da, sonra kabul kapısına KES.
@@ -1072,8 +1109,6 @@ cirosu (Uzaktan › Raporlar).
   görünmez. Raporlar'da ayın 1'i Pazartesi olan haftada "Bu hafta" kıyası önceki ayla yapılır (patron panelinden farklı
   görünür; ürün kararı).
 - **Başlanmadı:** P6 ve ŞUBE-SABİTLE'nin siteye toplu yazımı (§4 #10); temiz bir oturumda ele alınması önerilir. AS1–3 yapılmadı.
-- `src/lib/asilpos/eski-adlar.ts:142` yorumu hesap sözleşmesinin "eski adla kaldığını" söylüyor; belge yeni ada geçti. Bir
-  sonraki kod PR'ında düzeltilir.
 - Hobby döneminden kalan anmalar (plan artık Pro; davranışı anlattıkları için dokunulmadı, Pro'da sınırın gevşeyip gevşemediği
   doğrulanmadı): `docs/DEPLOY.md:81` (26 Ekim dağıtım sınırı olayı) ve `:784` ("Hobby esnek"), `docs/BILDIRIMLER.md:161` ve
   `:426`, `docs/HAFTALIK-OZET.md:17`, `docs/KONTROL-LISTELERI.md:274`, `docs/PARASUT.md:986`; `docs/planlar/` altındaki eski
