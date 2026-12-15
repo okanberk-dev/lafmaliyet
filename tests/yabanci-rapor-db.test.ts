@@ -80,26 +80,54 @@ async function ciz(node: unknown): Promise<string> {
 const BOS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 
 /**
- * Ekran okuyucunun okuduğu metin: etiketler, betikler, yorumlar ve `aria-hidden` altı atılır (kayan sayacın hane
- * şeritleri değil son değeri: "777.777 KES"); etiket sınırı boşluk olur
+ * Ekran okuyucunun okuduğu metin: etiketler, betik ve stil gövdeleri, yorumlar ve `aria-hidden` altı atılır (kayan sayacın
+ * hane şeritleri değil son değeri: "777.777 KES"); etiket sınırı boşluk olur. Düzenli ifadeyle süzmez, baştan sona tarar
+ * (yalnız React'in sunucu çıktısını okur; süzgeç değildir)
  */
 function metin(html: string): string {
+  const kucuk = html.toLowerCase();
   let out = "";
   let gizli = 0;
-  const temiz = html.replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<style[\s\S]*?<\/style>/g, " ").replace(/<!--[\s\S]*?-->/g, "");
-  for (const m of temiz.matchAll(/<(\/?)([a-zA-Z][\w-]*)([^>]*?)(\/?)>|([^<]+)/g)) {
-    if (m[5] !== undefined) {
-      if (!gizli) out += m[5];
+  let i = 0;
+  while (i < html.length) {
+    if (html[i] !== "<") {
+      const j = html.indexOf("<", i);
+      const son = j < 0 ? html.length : j;
+      if (!gizli) out += html.slice(i, son);
+      i = son;
       continue;
     }
+    if (html.startsWith("<!--", i)) {
+      const j = html.indexOf("-->", i + 4);
+      i = j < 0 ? html.length : j + 3;
+      continue;
+    }
+    const kapanis = html.indexOf(">", i);
+    if (kapanis < 0) break;
+    const ic = html.slice(i + 1, kapanis);
+    i = kapanis + 1;
     out += " ";
-    if (m[1] === "/") {
+    const kapatan = ic.startsWith("/");
+    const govde = kapatan ? ic.slice(1) : ic;
+    let k = 0;
+    while (k < govde.length && /[\w-]/.test(govde[k])) k++;
+    const ad = govde.slice(0, k).toLowerCase();
+    if (!ad) continue;
+    if (kapatan) {
       if (gizli) gizli--;
       continue;
     }
-    if (m[4] === "/" || BOS.has(m[2].toLowerCase())) continue;
+    if (ad === "script" || ad === "style") {
+      // Gövde atlanır: kapanış etiketine dek (büyük küçük harf fark etmez)
+      const j = kucuk.indexOf(`</${ad}`, i);
+      const jk = j < 0 ? -1 : html.indexOf(">", j);
+      i = jk < 0 ? html.length : jk + 1;
+      continue;
+    }
+    const nitelik = govde.slice(k);
+    if (nitelik.endsWith("/") || BOS.has(ad)) continue;
     if (gizli) gizli++;
-    else if (/\baria-hidden(="true")?(\s|$)/.test(m[3])) gizli = 1;
+    else if (/\baria-hidden(="true")?(\s|\/?$)/.test(nitelik)) gizli = 1;
   }
   return out;
 }
