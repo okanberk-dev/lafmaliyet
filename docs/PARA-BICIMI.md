@@ -153,12 +153,23 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
 
 ### Dönüşen ekranlar
 
+- **Kasa raporu ve kasa raporu e-postası (P8a, 0.85.0).** Sayfa `seciliPara(view.till)` ve `<SayfaParasi kapsam>` ile
+  kasanın şubesinin biçimini alır; istemci bileşenleri `useKasaParasi(birim?)` (`src/app/panel/kasa/kasa-parasi.ts`).
+  Ortak kasa bileşenleri (form, döküm, fark listesi, fotoğraflar) isteğe bağlı `birim` alır: Onaylar'ın kartı isteğin
+  şubesinin para birimini verir, verilmezse sayfanın seçimi. E-posta, işlem geçmişi ve zil satırı kaydın şubesinden
+  (`kayitParasi`, `subeninParasi`, `subeParasi`); `cikti-para`'da kasa raporu e-postası ve bildirimi `hazir`. KES
+  kesirsizdir: form ve sunucu küsuratı reddeder (`kesirAsar`, `KESIRSIZ_TUTAR`). Onaylar "para" kalır: yabancı şubede kasa
+  istekleri (düzeltme, silme, geç rapor, kasadan çıkan değişikliği, fotoğraf kaldırma) sunucuda
+  `CASH_REQUEST_TEXT.foreignCurrency` ile reddedilir, ekran düğmelerini gizler. WhatsApp metni yalnız Türkiye tipinde.
+  Satır içi istisnalar (`// para-ağacı:`): ModPOS föyü, site satırı, AsilPOS fotoğraf e-postası ve okuma istemi, cari bağı.
+  P12 borcu: AsilPOS günü, fotoğraf okuma ve gün sonu e-postası yabancı şubede yok; Onaylar ve haftalık özetin kasa
+  geçmişi Türk lirası.
 - **Bugün (P8, 0.86.0):** kafede `hazir`, mağazada parasız kalır. Sayfa `seciliPara()` ile `dayTasks(facts, para)` verir;
   şubelerin günü `seciliPara(await areaScope("karsilastirma"))` ile (verinin okunduğu kapsam), içgörüler şube başına
   `subeParasi(şube)` ile. İşletme geneli Türk lirası kayıtların satırları (ödeme, fatura, fiyat onayı, zam) biçimi açıkça
   `subeParasi(null)`'dan alır; yabancı şubede `acikIsler` onları düşürür (kapalı ekrana götürürler). Ödemeler kartı yalnız
   ana para biriminde (`bugunKartlari().odemeler`), Genel bakış bağlantısı Genel bakış açıkken. Yabancı şubede zam satırı
-  için maliyet modeli kurulmaz. Kasa satırları Kasa raporu hazır olunca görünür (kendi işi).
+  için maliyet modeli kurulmaz. Kasa satırları seçili şubenin biçimiyle (Kasa raporu hazır).
 - **Türkçe ek:** para işaretinden sonraki ek `paraEki(para, "den" | "de")` (`src/lib/format.ts`): Türk lirasında bayt bayt
   "₺'den", KES'te "KES'ten". Elle "₺'den" yazmayın.
 - **Ortak kartlar `birim` alır:** iki ekranda kullanılan istemci kartı (içgörü kartı `IcgoruKarti`, çizgi `MoneySparkline`)

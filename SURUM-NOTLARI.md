@@ -8,6 +8,10 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Kenya'daki kafe şubesinde Bugün ekranı açılıyor; şubenin içgörüleri ve şubelerin günü kartı Kenya şiliniyle yazılıyor. İşletme genelindeki ödemeler, faturalar ve fiyat satırları orada gösterilmiyor. Türkiye şubelerinde ve Tümü'de hiçbir şey değişmedi.
 
+## 0.85.0 (15 Aralık 2026)
+
+- Kenya şubesinde Kasa raporu ve kasa raporu e-postası şubenin para biriminde (Kenya şilini, kuruşsuz) yazılır; bu şubede düzeltme ve silme istekleri şimdilik gönderilmez, yönetici raporu Kasa raporundan düzeltir. Türkiye şubelerinde hiçbir şey değişmedi.
+
 ## 0.84.0 (15 Aralık 2026)
 
 - Mağazada sayım, mal kabul, stok çıkışı ve Ürün bul ekranlarında okutma kutusunun yanına kamera düğmesi geldi: okuyucusu olmayan telefonda barkod telefonun kamerasıyla okutuluyor. Okunan kod okuyucuyla okutulmuş gibi sayılıyor, pencere açık kalıyor; aynı ürün kamerada durdukça bir kez sayılıyor, çekip yeniden gösterince yeniden sayılıyor. Kafelerde hiçbir şey değişmedi.

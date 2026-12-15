@@ -262,7 +262,8 @@ değilse boş. P8 ve P10 bir çıktıyı açarken yalnız kaydını `hazir` yapa
 | Sesli asistan | Claude bağlantısının ve panel asistanının araçlarıyla aynı | Uçtaki ortak kapı: belirtecin kapsamı yabancıysa ya da istenen şubenin adının tutabileceği şubelerden biri (kimlik ya da ad, büyük küçük harf fark etmez, başıyla da) yabancıysa tutar taşıyan araç çalışmaz, yanıt `{ kapsam, kapali }`. Sesli asistanın kendi araçlarında aracın çözdüğü şube ikinci kez sorulur: çözücüler ayrışsa da tutar okunmaz |
 | İşlem kartları | "Hangi şube" sorusu ana para birimindeki kasalarla; para dışı kart (vardiya) bütün şubeleri sorar. Ürün fiyatı kartının kasaları ve şube fiyatları ana para birimindeki şubelerin | Tutar taşıyan kart açılmaz (kapalı metin asistana döner, kart "₺" göstermez); yazımı P3 zaten reddeder. Vardiya ve Tükendi kartları açık |
 | Dışa aktarım ve muhasebe paketi | Ana para birimindeki şubelerin ve işletme geneli kayıtların (`paraBranchWhere`) | Ekranda bağlantı yerine kapalı metin: Genel bakış'ın "Dışa aktar"ı, Ayarlar › Yedek'in şube dosyası ve Muhasebe paketi'nin şube paketi kapıyı kendileri sorar (bağlantılar `download` taşır, tarayıcı ucun açıklamasını göstermez, başarısız bir indirme başlatır). Uç da reddeder: 409 ve düz metin açıklama, dosya yok (açıklamalı bir .xlsx başarılı indirme sanılırdı). "Bütün şubeler" bağlantısı açık. Muhasebe paketi perakende şubede ekranda zaten gizli (KP-10) |
-| Gün sonu ve kasa raporu e-postası (P8) | Değişmedi | Tetiklenmez: günü kabul edilmez (`GUN_KABUL_PARA_BIRIMLERI`), elle rapor, yeniden gönderim ve deneme e-postası P3'te kapalı |
+| Kasa raporu e-postası (P8a) | Değişmedi | Raporun şubesinin para biriminde gider (KES kuruşsuz; "₺" ve "TL" yok): elle rapor, yeniden gönderim ve deneme e-postası açık |
+| Gün sonu e-postası (P12) | Değişmedi | Tetiklenmez: günü kabul edilmez (`GUN_KABUL_PARA_BIRIMLERI`) |
 | Öteki gönderenler | Davet, cihaz, sistem uyarısı, kontrol listesi, vardiya, sayım, sipariş ve onay bildirimleri tutar taşımaz (`parasiz`); karaoke hatırlatması yalnız karaoke özelliği olan şubede | Kayıtta |
 
 Yabancı şube yokken bu dosyaların ürettiği SQL taban dalla aynıdır: Türkiye altınının bütün kataloğu (MCP, asistan, işlem
@@ -740,21 +741,22 @@ birindedir:
 | Sınıf | Anlamı | Para birimi Türk lirası olmayan şubede |
 | --- | --- | --- |
 | Parasız | Tutar göstermez ve yazmaz: Vardiya, Kontrol listeleri (düzenleme ve geçmiş dahil), Hatırlatıcılarım, Personel belgeleri, Tahmini stok, Kullanıcılar, Şubeler, Şube ayarları, Yardım, Hesabım | Açık |
-| Para | Tutar gösterir ya da yazar ve henüz şubenin para birimine geçmedi: geri kalan 42 ekran (Genel bakış, Kasa raporu, Satışlar, Giderler, Ürünler, Raporlar, Ayarlar…) | Kapalı |
-| Hazır | Şubenin para birimine geçti: Bugün (P8; mağazada parasız, aşağıda), mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım ekranı (KP-24b: yöneticinin farkın değeri) | Açık |
+| Para | Tutar gösterir ya da yazar ve henüz şubenin para birimine geçmedi: geri kalan 41 ekran (Genel bakış, Onaylar, Satışlar, Giderler, Ürünler, Raporlar, Ayarlar…) | Kapalı |
+| Hazır | Şubenin para birimine geçti: Kasa raporu (P8a; kasanın şubesinin para biriminde, KES kuruşsuz), Bugün (P8; mağazada parasız, aşağıda) ve mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım ekranı (KP-24b: yöneticinin farkın değeri) | Açık |
 
 - **Bugün mağaza (perakende) şubesinde parasız açılır** (KP-56, 14 Aralık 2026): Nairobi gibi para birimi Türk lirası
   olmayan mağazada Bugün kapalı değildir; para biçimleyen kart (Şubelerde dün / bugün, İçgörüler, kritik stok, Yaklaşan
-  ödemeler) çizilmez, Yapılacaklar'da yalnız parasız ekrana götüren satırlar kalır, "Bugün mağazada" kartı ve
-  Hatırlatıcılarım durur. Ayrıntı [BUGUN.md › Mağaza şubesinde](BUGUN.md#mağaza-şubesinde).
+  ödemeler) çizilmez, Yapılacaklar'da yalnız o para biriminde açık ekrana götüren satırlar (kontrol listeleri, kasa)
+  kalır, "Bugün mağazada" kartı ve Hatırlatıcılarım durur. Ayrıntı [BUGUN.md › Mağaza şubesinde](BUGUN.md#mağaza-şubesinde).
 - **Bugün kafe şubesinde şubenin para biriminde açılır** (P8, 15 Aralık 2026; kayıtta Bugün'ün sınıfı şube tipine göre:
   kafede hazır, mağazada parasız): Mombasa gibi yabancı para birimli kafede Şubelerde dün / bugün, İçgörüler ve kritik
   stok kartı tutarı şubenin para biriminde yazar. Yaklaşan ödemeler kartı (işletme geneli Türk lirası) ve "Ayın işleri
   Genel bakış'ta" bağlantısı (Genel bakış orada kapalı) çizilmez; Yapılacaklar'da kapalı ekrana götüren satır (ödeme,
-  fatura, onay, fiyat, sayım; Kasa raporu hazır olana dek kasa) yoktur.
-- **Kafenin hazır ekranı Bugün.** Biçimleyicinin temeli geldi (P5; `paraBicimi`, `seciliPara`, `useParaBicimi`; adımlar
-  [PARA-BICIMI.md](PARA-BICIMI.md)); ekranları dolduracak işler: P8 (Kasa raporu), P10a (Genel bakış, Satışlar,
-  Gelir-gider), P10b (Giderler, Aylık harcamalar, Zayi & ikram, Raporlar). Ekranını dönüştüren iş onu "hazır"a taşır ve
+  fatura, onay, fiyat, sayım) yoktur, kasa satırları şubenin para biriminde kalır.
+- **Kafenin hazır ekranları Kasa raporu ve Bugün** (öbür hazır ekranlar mağazanın). Biçimleyicinin temeli geldi (P5;
+  `paraBicimi`, `seciliPara`, `useParaBicimi`; adımlar [PARA-BICIMI.md](PARA-BICIMI.md)); ekranları dolduracak işler:
+  P10a (Genel bakış, Satışlar, Gelir-gider), P10b (Giderler, Aylık harcamalar, Zayi & ikram, Raporlar). Ekranını
+  dönüştüren iş onu "hazır"a taşır ve
   sekme çubuğuna seçili şubenin para birimini verir; hazır ekranın ağacı tl ailesini doğrudan almaz, "₺" / " TL" yazmaz.
 
 ### Para birimi: kapalı ekranlar ve eylemler
@@ -767,8 +769,7 @@ birindedir:
   şubenin para biriminde henüz gösterilmiyor" der; düğmeler yalnız ekranın gerçekten açık olduğu şubelere götürür
   (`EkranKapisi`, `tipKapisi`; kontrol sunucuda, kapalıyken ekranın verisi okunmaz). Hem tipte hem para biriminde
   kapalı ekranda tipin metni gelir. Alt menüde kapalı öğelerin yerine Vardiya ve Kontrol listeleri girer.
-- **Eylemler sunucuda reddedilir**: tutar yazan eylemler (kasa raporu ve sayımı, kasadan çıkan ve istekleri, banka POS
-  toplamı, kasa raporunun WhatsApp metni ve e-postası, aylık harcama, sabit gider ve yatırım, personel avansı, zayi ve
+- **Eylemler sunucuda reddedilir**: tutar yazan eylemler (aylık harcama, sabit gider ve yatırım, personel avansı, zayi ve
   geç zayi isteği, Gelir-gider hücreleri ve kâr hedefi, satış satırları ve ay bilgisi, şube fiyatları, kasadaki
   fiyatların işaretlenmesi, faturanın ve faturanın şubesinin yazımı, cari borç ve ödeme, ödeme hatırlatıcısı, tedarikçi
   kartı ve geçmişi, mal girişi, transfer ve iptali, stok defteri, sayımın ek kalemleri, maaşlar) kaydın şubesi (formun
@@ -781,8 +782,13 @@ birindedir:
   ve tedarikçi kartının "Faturaların şubesi" seçeneklerinde yoktur, eylem reddeder (`invoiceBranchError`). Eski kayıtta
   kalmış böyle bir kart varsayılanı ya da Paraşüt hesabının şubesi yok sayılır: yeni fatura şubesi seçilmemiş açılır
   (`tlFaturaSubesi`; elle girilen fatura ve eşitleme).
-- **Şube ayarları** açıktır: para gösteren kartı yok. Kasa raporu alıcıları kartının "Deneme e-postası" düğmesi
-  yabancı şubede yok (örnek raporu Türk lirasıyla yazar; eylem de reddeder).
+- **Kasa raporu açıktır** (P8a, 0.85.0): rapor, sayım, kasadan çıkan ve banka POS toplamı kasanın şubesinin para
+  biriminde yazılır ve gösterilir; KES'te küsuratlı tutar reddedilir. Onaylar Türk lirasıyla kaldığı için kasa
+  istekleri (düzeltme, silme, geç rapor, kasadan çıkanın değişikliği, fotoğraf kaldırma) sunucuda "Bu şubenin para
+  biriminde düzeltme isteği henüz gönderilemiyor; yöneticiniz Kasa raporundan düzeltir." ile reddedilir, ekranda istek
+  düğmeleri yoktur. WhatsApp metni yalnız Türkiye şubesinde.
+- **Şube ayarları** açıktır: para gösteren kartı yok. Kasa raporu alıcıları kartının "Deneme e-postası" örnek raporu
+  kartın şubesinin para biriminde yazar.
 - **Tuzla, Marina ve "Tümü"de hiçbir şey değişmez**: para birimi boyutu yalnız tek şube seçiliyken ve o şubenin para
   birimi Türk lirası değilken çalışır (`tests/ekran-para.test.ts` menüyü KP-10'un altınıyla karşılaştırır,
   `tests/ekran-para-db.test.ts` her ekranın kapısını fikstürle eklenmiş KES şubesinde ve Türkiye şubelerinde dener).

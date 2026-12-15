@@ -267,14 +267,14 @@ test("G7: AsilPOS gününde form açılışta AsilPOS'tan dolar (kaydetmez), Z b
   assert.match(
     form,
     // Yeni raporun ilk değerine AsilPOS'un önceki gün nakit iadesi (till; KP-17 c) "Gün içinde çıkan"a eklenir
-    /const \[opening\] = useState\(\(\) => \{\n\s+const o = withAsilpos\(initialValues\(report \?\? initial, carry, cashOuts, report === null \? \(asilpos\?\.till \?\? null\) : null\), report === null \? asilpos : null, initial === null \? "fill" : "compare"\);/,
+    /const \[opening\] = useState\(\(\) => \{\n\s+const o = withAsilpos\(initialValues\(report \?\? initial, carry, cashOuts, report === null \? \(asilpos\?\.till \?\? null\) : null\), report === null \? asilpos : null, initial === null \? "fill" : "compare", para\);/,
   );
   const fn = form.slice(form.indexOf("function withAsilpos("), form.indexOf("interface PosPrompt"));
   assert.match(fn, /prefillPlan\(asilpos\.prefill, /);
   assert.doesNotMatch(fn, /submitCashReport|start\(/, "kaydetmez");
   // Yazılmış değerlerle açılan form (Düzenle, öneri, Düzeltip onayla) yalnız karşılaştırır: hiçbir alan kendiliğinden değişmez
   assert.match(fn, /if \(mode === "compare"\) \{[\s\S]*?return \{ values: v, marks: /);
-  assert.match(form, /withAsilpos\(initialValues\(report, carry, cashOuts\), asilpos, "compare"\)/);
+  assert.match(form, /withAsilpos\(initialValues\(report, carry, cashOuts\), asilpos, "compare", para\)/);
   assert.match(form, /title=\{asilposMode \? "AsilPOS gün sonu \(Z\)" : "Eski kasa Z raporu"\}/);
   // Fiş fotoğrafları kartında AsilPOS gününde ModPOS Z bölümü yok; gün sonu geldiyse yazarkasa fişi Gün sonu fotoğrafı kartında
   assert.match(form, /\[\.\.\.\(asilposMode \? \[\] : \(\["kasa-z"\] as const\)\), \.\.\.\(dayPhotoCard \? \[\] : \(\["kasa-okc"\] as const\)\)\]/);
@@ -363,7 +363,7 @@ test("G11: personelin formdaki kart sonucu WhatsApp'taki sonuçla aynı (yalnız
 test("inceleme U1/U4/U5/U6: geç rapor ve onay formu karşılaştırmayı doğru söyler; Girilmemiş günler AsilPOS kanıtına bakar", () => {
   const form = read("src/app/panel/kasa/cash-form.tsx");
   // U1: günün satırları gelmeyen formda (geç rapor, Düzeltip onayla) "Kasadan çıkanlar'a bir şey girilmedi" denmez
-  assert.match(form, /const asilposOuts = asilpos && mode === "report" \? asilposOutsCheck\(asilpos\.till, outsTotal, ANA_PARA_BICIMI\) : null;/);
+  assert.match(form, /const asilposOuts = asilpos && mode === "report" \? asilposOutsCheck\(asilpos\.till, outsTotal, para\) : null;/);
   // U4: yazılmış değerlerle açılan form "doldu" demez; Düzeltip onayla'da yazan personel
   assert.match(form, /const \[asilposCompared, setAsilposCompared\] = useState\(asilpos !== null && report === null && initial !== null\);/);
   assert.match(form, /setAsilposCompared\(asilpos !== null\);/, "Düzenle (ve öneri) karşılaştırır");

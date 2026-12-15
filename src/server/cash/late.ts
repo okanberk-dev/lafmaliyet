@@ -6,9 +6,9 @@ import { carryCheck, carryDiffText, computeCash, openingNeedsNote, staffLateDay,
 import { CASH_REQUEST_TEXT, cashDaySubject, cashSubjectBranch, lateBranchOf, LatePayload, lateFields, lateTitle, olderFirstText, type LatePayloadT } from "@/lib/cash-requests";
 import { DELETED_REPORT_DAYS, MAX_OKC_PHOTOS, MAX_REPORT_PHOTOS, OKC_PHOTOS_TEXT, RELEASED_DAYS } from "@/lib/photo-rules";
 import { REQUEST_TEXT } from "@/lib/staff-requests";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 import { currentTillBranch } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
+import { kayitParasi } from "@/server/para";
 import type { WriteHooks } from "@/server/closed-period";
 import { isClosedDay } from "@/server/closed-days";
 import { kasaEvidence } from "@/server/data/asilpos-day";
@@ -106,7 +106,7 @@ export async function proposeLateReport(db: DB, me: CashActor, input: LateInput,
     const prevBlind = prev ? await staffBlindOn(prev.date, branchId, tx) : false;
     const check = prevBlind ? null : carryCheck(date, fields.openingCash, prev ? { date: prev.date, amount: prev.carry } : null);
     if (check && openingNeedsNote({ check, openingCash: fields.openingCash, prevOpening: null, note: fields.note })) {
-      throw new UserError(`Açılış önceki günün devrinden farklı (${carryDiffText(check, ANA_PARA_BICIMI)}): nedenini nota yazın`);
+      throw new UserError(`Açılış önceki günün devrinden farklı (${carryDiffText(check, await kayitParasi(branchId))}): nedenini nota yazın`);
     }
     // Fişsiz çıkış (bulgu 2): o günün kasadan çıkan satırlarından fazlası yazıldıysa neye çıktığı zorunlu
     await assertStaffOutNote(tx, date, branchId, fields, null);

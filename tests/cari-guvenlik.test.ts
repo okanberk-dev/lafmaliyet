@@ -181,7 +181,8 @@ test("Kasa (§8): personelin satır verisi beyaz listeyle kurulur; ödeme bağı
   // satır da (docs/ROLLER.md › Kararlar)
   assert.match(page, /owner \? Promise\.resolve\(new Set<number>\(\)\) : loadLinkedCashOuts\(ids\)/);
   assert.match(page, /const lockRow = \(o: \(typeof outs\)\[number\]\) => \(owner \? o : \{ \.\.\.o, locked: linked\.has\(o\.id\) \|\| \(!allCategories && adminCategoryRow\(o\)\) \}\);/);
-  assert.match(page, /owner \? loadKasaCariHints\(ids, today\) : Promise\.resolve\(\{\}\)/);
+  // Tedarikçiler (işletme geneli, Türk lirası) yabancı şubede kapalı: öneri yalnız orada açıkken (P8a)
+  assert.match(page, /owner && ekranParadaAcik\("\/panel\/tedarikciler", para\.birim\) \? loadKasaCariHints\(ids, today\) : Promise\.resolve\(\{\}\)/);
   // Ad ipucu faturalardaki eşleşme kuralıyla aynı anahtarı kullanır (pencere fatura kurallarını yüklemez)
   const { supplierMatchKey } = await import("../src/app/panel/faturalar/rules");
   for (const n of ["Sütaş", "  SÜTAŞ   SÜT ", "Pınar (şube)", "IŞIK GIDA", "Metro Market (Tuzla)", "", "  "]) assert.equal(nameKey(n), supplierMatchKey(n), n);

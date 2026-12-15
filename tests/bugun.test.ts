@@ -1076,9 +1076,8 @@ test("kaynak: sayfa iki role açık (requireUser); yönetici olguları yalnız a
   assert.match(admin, /previousCarryOver\(oldest, v\?\.till \?\? undefined\)/);
   // "Tümü"de birden çok kasa: zincir şube şube (her şubenin önceki devri), işaretler (şube, gün) anahtarıyla
   assert.match(admin, /previousCarryOverByBranch\(oldest, tills\.map\(\(b\) => b\.id\)\)/);
-  // Bütünlük işaretleri saf cashFlags'ten (ModPOS föyü karşılaştırması kaldırıldı)
-  // Uyarı metni seçili kasanın para biriminde (P8)
-  assert.match(admin, /const para = await seciliPara\(\);/);
+  // Bütünlük işaretleri saf cashFlags'ten (ModPOS föyü karşılaştırması kaldırıldı); tutarı seçili şubenin para biriminde (P8a)
+  assert.match(admin, /const \[before, beforeOf, revisions, para\] = await Promise\.all\(\[[\s\S]*?seciliPara\(\),\s*\]\);/);
   assert.match(admin, /cashFlags\(reports, before, revisions, viewer, para\)/);
   assert.match(admin, /cashFlagsByBranch\(reports, beforeOf, revisions, viewer, para\)/);
   assert.doesNotMatch(admin, /modposMismatch|loadModposSheets/);

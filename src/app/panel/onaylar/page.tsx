@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
+import { SayfaParasi } from "@/components/panel/para-sayfasi";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { ButtonLink } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
@@ -58,7 +59,10 @@ export default function ApprovalsPage() {
       />
       <Suspense fallback={<PageSkeleton rows={6} />}>
         <EkranKapisi path="/panel/onaylar">
-          <ApprovalSections />
+          {/* Kasa kartlarının ortak bileşenleri isteğin şubesinin para birimiyle (`birim`), şubesi bilinmeyen kart sayfanınkiyle */}
+          <SayfaParasi>
+            <ApprovalSections />
+          </SayfaParasi>
         </EkranKapisi>
       </Suspense>
     </>

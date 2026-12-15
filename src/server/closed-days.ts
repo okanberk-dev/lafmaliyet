@@ -37,7 +37,7 @@ import { getDb, schema as s } from "@/server/db";
 import { loadSwitchDays, switchDayOf } from "@/server/pos/tills";
 import { currentVia } from "@/server/activity-via";
 import { kurus } from "@/lib/money";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { kayitParasi } from "@/server/para";
 
 /*
  * Kapalı gün (plan docs/planlar/personel-yetki.md §2.9; docs/KASA-RAPORU.md › Kafe kapalıydı): Dalga 9'un özel
@@ -174,7 +174,7 @@ async function branchContinuity(
   for (let d = addDays(prev.date, 1); d < next.date; d = addDays(d, 1)) if (d !== date && !shut.has(d)) others++;
   return {
     zGap: zGapOf(date, prev, next, others),
-    opening: openingText({ date: prev.date, carry: kurus(prev.counted - prev.handed) }, { date: next.date, opening: next.opening }, ANA_PARA_BICIMI),
+    opening: openingText({ date: prev.date, carry: kurus(prev.counted - prev.handed) }, { date: next.date, opening: next.opening }, await kayitParasi(prev.branchId)),
   };
 }
 
@@ -484,7 +484,7 @@ export async function onNextReport(tx: Tx, report: { date: string; branchId: str
     }
     return;
   }
-  const opening = openingText({ date: prev.date, carry: kurus(prev.counted - prev.handed) }, { date: report.date, opening: report.openingCash }, ANA_PARA_BICIMI);
+  const opening = openingText({ date: prev.date, carry: kurus(prev.counted - prev.handed) }, { date: report.date, opening: report.openingCash }, await kayitParasi(report.branchId));
   if (opening && !opening.ok) await logIn(tx, null, "Kapalı gün: açılış devirle tutmuyor", `${longDateTR(day)} kapalı işaretli; ${opening.text}`, report.branchId);
 }
 

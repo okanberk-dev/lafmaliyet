@@ -24,7 +24,7 @@ import { assertNotHeld } from "@/server/staff-requests/core";
 import { getPhoto, keepPhoto, linkable, readPhoto } from "@/server/storage/photos";
 import { UserError } from "@/server/user-error";
 import { kurus } from "@/lib/money";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { kayitParasi } from "@/server/para";
 
 /*
  * AsilPOS gününün gün sonu fotoğrafı (sahibin isteği, 24 Kasım 2026: "sadece gün sonu ladmine personel foto atsın";
@@ -142,7 +142,7 @@ export async function photoCheckOf(
         ...(device.z ? { asilposZNo: device.z.okcZNo ?? null } : {}),
       },
     },
-    ANA_PARA_BICIMI,
+    await kayitParasi(report.branchId),
     now,
   );
 }
@@ -158,7 +158,7 @@ export async function pendingPhotoCheck(db: Reader, date: string, branchId: stri
   if (!device) return null;
   return asilposPhotoCheck(
     { day: date, reads: await photoReads(db, ids), bankPos: device.bankPos, okc: device.okc, report: deviceCompareReport({ bankPos: device.bankPos, okc: device.okc, asilposZNo: device.z.okcZNo ?? null }) },
-    ANA_PARA_BICIMI,
+    await kayitParasi(branchId),
     now,
   );
 }
@@ -492,7 +492,8 @@ export async function setAsilposBankPosCore(db: DB, me: CashActor, input: { date
       .set({ photoCheck: check, missing: autoMissing(device.z, device, { attached, check }), updatedAt: now })
       .where(and(eq(s.asilposDayEnds.date, date), eq(s.asilposDayEnds.branchId, branchId)));
     await applyPhotoZNo(tx, row, check, now);
-    await tx.insert(s.activityLog).values({ userName: me.name, userId: me.id, action: "Banka POS fotoğraftan yazıldı (AsilPOS günü)", detail: `${longDateTR(date)}: ${amount.toLocaleString("tr-TR")} ₺`, branchId });
+    const { simge } = await kayitParasi(branchId);
+    await tx.insert(s.activityLog).values({ userName: me.name, userId: me.id, action: "Banka POS fotoğraftan yazıldı (AsilPOS günü)", detail: `${longDateTR(date)}: ${amount.toLocaleString("tr-TR")} ${simge}`, branchId });
   });
 }
 

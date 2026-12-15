@@ -8,9 +8,9 @@ import { Notice, type NoticeTone } from "@/components/ui/notice";
 import { Terim } from "@/components/ui/terim";
 import { okcFormChecks, okcReconcile, type OkcField } from "@/lib/okc-z";
 import { cn } from "@/lib/utils";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 
 import { amountOf, OKC_RATES_SHOWN, okcFigures, okcTKey, okcVKey, type OkcKey, type OkcMoneyKey, type OkcValues } from "./okc-form";
+import { useKasaParasi } from "./kasa-parasi";
 
 /*
  * Yazarkasa Z raporu kartı (dalga 13 PR-b; docs/planlar/okc-z.md §3.2–§3.6, §8, D16, D18; eski adı "Banka POS Z raporu
@@ -70,6 +70,7 @@ export function OkcCard({
   audience,
   modpos,
   kasa = "Eski kasa",
+  birim,
 }: {
   values: OkcValues & { bankPos: string };
   /** Tutar alanı (cash-form'un `field`ı: etiket, fotoğraf işareti, hata) */
@@ -92,11 +93,14 @@ export function OkcCard({
   modpos: ModposFigures | null;
   /** Günün kasası (karşılaştırma satırları onun adıyla; geçiş gününden itibaren AsilPOS, denetim E-39) */
   kasa?: "Eski kasa" | "AsilPOS";
+  /** Tutarların para birimi (Onaylar'ın kartı isteğin şubesininkini verir; Kasa raporu sayfasında sayfanınki) */
+  birim?: string | null;
 }) {
+  const para = useKasaParasi(birim);
   const uid = useId();
   const f = okcFigures(values);
   const any = [f.okcTotal, f.okcCash, f.okcCard, f.okcMealCard, f.okcOther, f.okcVatTotal].some((x) => x !== null) || f.lines.length > 0;
-  const live = any ? okcFormChecks(f, { prevZ, day, extraTakings }, ANA_PARA_BICIMI) : null;
+  const live = any ? okcFormChecks(f, { prevZ, day, extraTakings }, para) : null;
   const reasonOf = (k: CardKey): string | null => (k === "bankPos" ? null : (live?.fields[k as OkcField] ?? null));
   // Alan başına tek turuncu neden: fotoğrafın işareti varsa o (cash-form çizer), yoksa canlı denetimin nedeni
   const opts = (k: CardKey, hint?: ReactNode, placeholder?: string): OkcFieldOptions => {
@@ -125,7 +129,7 @@ export function OkcCard({
   // Kart satırı ve (yöneticide) öteki karşılaştırmalar; kendi içindeki denetim özet satırında
   const lines =
     modpos && (any || values.bankPos.trim())
-      ? okcReconcile({ ...modpos, bankPos: amountOf(values.bankPos), ...f, okcVat: f.okcVat }, audience, ANA_PARA_BICIMI, kasa).filter((l) => l.key !== "okc-self")
+      ? okcReconcile({ ...modpos, bankPos: amountOf(values.bankPos), ...f, okcVat: f.okcVat }, audience, para, kasa).filter((l) => l.key !== "okc-self")
       : [];
 
   return (

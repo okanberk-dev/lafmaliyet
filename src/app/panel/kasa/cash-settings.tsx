@@ -24,8 +24,8 @@ import type { CashSettingsCardData } from "@/server/cash/settings-card";
  * şubenin kendisinin. `blocked`: kayıtlı adreslerden personel ya da pasif hesabın olanlar (E-53): gönderimde düşer,
  * burada ve zilde söylenir. `anchor`: kartın çapası (zilin bağlantısı #rapor-alicilari). `whatsappHere`: ülkesi TR
  * olmayan şubede (KP-10) kasa raporunun WhatsApp metni yok: numara alanı ve WhatsApp sözü çizilmez, kayıt numaraya
- * dokunmaz (kayıtlı değer silinmez). `testHere`: deneme e-postası düğmesi; para birimi Türk lirası olmayan şubede (P3)
- * yok, çünkü e-posta örnek raporu Türk lirasıyla yazar
+ * dokunmaz (kayıtlı değer silinmez). `testHere`: deneme e-postası düğmesi; Kasa raporu ekranının açık olduğu şubede
+ * (src/lib/ekran-para.ts) çizilir, e-posta örnek raporu şubenin para birimiyle yazar
  */
 export function CashSettingsCard({
   settings,
@@ -74,8 +74,6 @@ export function CashSettingsCard({
 
   function test() {
     start(async () => {
-      // Deneme e-postası örnek raporu Türk lirasıyla yazar: düğme yalnız Türk lirasıyla çalışan şubede çizilir (testHere)
-      // para-ağacı: düğmesi yabancı para birimli şubede yok ve eylem orada reddeder (paraAcikOlmali)
       const res = await sendCashTestEmail(branchId);
       if (res.ok) {
         toast.success(`Deneme e-postası ${res.data.to} adrese gitti`, {

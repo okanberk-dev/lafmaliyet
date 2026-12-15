@@ -11,8 +11,9 @@
  *            şubeyi adıyla soruyor) AÇIKÇA KAPALI: tutar yerine tek, kararlı metin döner (`paraKapaliMetni`; MCP ve asistan
  *            aracında `{ kapsam, kapali }` yanıtı, işlem kartında aracın sonucu, dosyada ekranda bağlantı yerine metin ve
  *            uçta 409, e-postada gönderilmez ve bildirim günlüğüne yazılır).
- *   hazir    Biçimleyiciye geçti; yabancı şubede açık. BUGÜN BOŞ. Çıktıyı biçimleyiciye geçiren iş (P8, P10) onu buraya taşır:
- *            kapı tek yerdedir (`yabanciKapsamKapali`), çağıranların hiçbiri değişmez.
+ *   hazir    Biçimleyiciye geçti; yabancı şubede açık. Bugün yalnız kasa raporu e-postası ve deneme e-postası (P8a).
+ *            Çıktıyı biçimleyiciye geçiren iş (P8, P10) onu buraya taşır: kapı tek yerdedir (`yabanciKapsamKapali`),
+ *            çağıranların hiçbiri değişmez.
  *
  * "Tümü" ve işletme geneli çıktı (sabah ve haftalık özet, "Tümü" dosyası) yalnız ana para birimindeki şubeleri toplar ve
  * listeler (P4: toplamaSubeleri, paraBranchWhere); yabancı şube orada hiç görünmez, kapı "Tümü"de hiçbir şeyi kapatmaz.
@@ -47,6 +48,7 @@ export interface CiktiParaKaydi {
 
 const para = (ad: string, tur: CiktiTuru, not?: string, isletmeGeneli?: true): CiktiParaKaydi => ({ ad, tur, sinif: "para", ...(not ? { not } : {}), ...(isletmeGeneli ? { isletmeGeneli } : {}) });
 const parasiz = (ad: string, tur: CiktiTuru, not?: string): CiktiParaKaydi => ({ ad, tur, sinif: "parasiz", ...(not ? { not } : {}) });
+const hazir = (ad: string, tur: CiktiTuru, not?: string): CiktiParaKaydi => ({ ad, tur, sinif: "hazir", ...(not ? { not } : {}) });
 
 /**
  * Ekran dışı çıktıların kaydı. Anahtar: `eposta:<ad>`, `arac:<araç adı>` (Claude bağlantısı ve panel asistanı aynı aracı
@@ -57,7 +59,7 @@ export const CIKTI_PARA_SINIFI = {
   // ---- E-postalar
   "eposta:sabah-ozeti": para("sabah özeti", "eposta", "Alıcı grupları ana para birimindeki kasalarla kurulur; yabancı şubeye bağlı alıcı günlüğe yazılır (digestForeignSkips)"),
   "eposta:haftalik-ozet": para("haftalık özet", "eposta", "İşletme geneli, yalnız ana para birimi (toplamaSubeleri); alıcıları yöneticiler, şubeye bağlı değil", true),
-  "eposta:kasa-raporu": para("kasa raporu e-postası", "eposta", "P8. Yabancı şubede kasa raporu yazılamaz ve yeniden gönderilemez (P3, paraAcikOlmali)"),
+  "eposta:kasa-raporu": hazir("kasa raporu e-postası", "eposta", "P8a. Raporun şubesinin para biriminde (emailReport › subeninParasi; KES tam şilin)"),
   "eposta:gun-sonu": para("gün sonu e-postası", "eposta", "P8. Yabancı şubenin günü kabul edilmez (GUN_KABUL_PARA_BIRIMLERI): gün sonu oluşmaz, e-posta tetiklenmez"),
   "eposta:deneme": parasiz("deneme e-postası", "eposta", "Örnek satır; şubenin verisi yok"),
 
@@ -130,7 +132,7 @@ export const CIKTI_PARA_SINIFI = {
   "dosya:/api/yedek/kayitli": parasiz("kayıtlı yedek", "dosya", "Ham veritabanı yedeği"),
 
   // ---- E-posta ve cihaz bildirimi gönderen öteki dosyalar
-  "bildirim:src/server/actions/cash-report.ts": para("kasa raporu deneme e-postası", "bildirim", "Yabancı şubede gönderilmez (P3, paraAcikOlmali)"),
+  "bildirim:src/server/actions/cash-report.ts": hazir("kasa raporu deneme e-postası", "bildirim", "P8a. Kartın şubesinin para biriminde (sendCashTestEmail › subeninParasi)"),
   "bildirim:src/server/actions/invites.ts": parasiz("davet e-postası", "bildirim"),
   "bildirim:src/server/actions/push.ts": parasiz("deneme bildirimi", "bildirim"),
   "bildirim:src/server/asilpos/acilis.ts": parasiz("AsilPOS açılış e-postası", "bildirim"),
@@ -154,7 +156,7 @@ export const CIKTI_PARA_SINIFI = {
 
 export type CiktiAdi = keyof typeof CIKTI_PARA_SINIFI;
 
-/** Biçimleyiciye geçmiş çıktılar. Bugün boş: hiçbir çıktı yabancı şubenin para biriminde verilmiyor */
+/** Biçimleyiciye geçmiş çıktılar (yabancı şubenin para biriminde verilenler): kasa raporu e-postası ve deneme e-postası */
 export const CIKTI_HAZIR: readonly CiktiAdi[] = (Object.keys(CIKTI_PARA_SINIFI) as CiktiAdi[]).filter((k) => (CIKTI_PARA_SINIFI[k] as CiktiParaKaydi).sinif === "hazir");
 
 const FIIL: Record<CiktiTuru, string> = { eposta: "verilmiyor", arac: "verilmiyor", islem: "hazırlanamıyor", dosya: "verilmiyor", bildirim: "verilmiyor" };

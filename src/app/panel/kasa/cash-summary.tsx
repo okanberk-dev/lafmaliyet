@@ -26,21 +26,23 @@ import {
   type CashReportFields,
   revenueWord,
 } from "@/lib/cash-report";
-import { money } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 import { asilposDiffText, type AsilposDiff } from "@/lib/asilpos/diffs";
 import { BLIND_TEXT } from "@/lib/asilpos/kor-kasa";
 import { okcHasFigures, okcReconcile } from "@/lib/okc-z";
 import { dayMonthTR } from "@/lib/reminders";
 import { handedOverLine } from "@/lib/teslim";
 import { cn } from "@/lib/utils";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 import { clearOkcCumulative } from "@/server/actions/cash-report";
+
+import { useKasaParasi } from "./kasa-parasi";
 
 /**
  * Kayıtlı raporun AsilPOS'un gün sonundan farklı yazılan alanları (denetim E-09; yalnız AsilPOS günlerinde): kayıtlı
  * görünüm, günden güne ayrıntısı ve geç rapor kartı aynı kutuyu gösterir
  */
-export function AsilposDiffList({ diffs }: { diffs: readonly AsilposDiff[] | null | undefined }) {
+export function AsilposDiffList({ diffs, birim }: { diffs: readonly AsilposDiff[] | null | undefined; birim?: string | null }) {
+  const para = useKasaParasi(birim);
   if (!diffs?.length) return null;
   return (
     <Notice
@@ -51,7 +53,7 @@ export function AsilposDiffList({ diffs }: { diffs: readonly AsilposDiff[] | nul
         <ul className="list-disc pl-4">
           {diffs.map((d) => (
             <li key={d.field} className="break-words">
-              {asilposDiffText(d, ANA_PARA_BICIMI)}
+              {asilposDiffText(d, para)}
             </li>
           ))}
         </ul>
@@ -82,10 +84,11 @@ export interface OkcAdminView {
 export const DIFF_TONE = { short: "red", over: "amber", even: "green" } as const;
 
 /** Kasa farkının büyük satırı; `live`: yazarken değişen (formun Sonuç'u) ekran okuyucuya kibarca okunur */
-export function DiffHeadline({ diff, className, live }: { diff: number; className?: string; live?: boolean }) {
+export function DiffHeadline({ diff, className, live, birim }: { diff: number; className?: string; live?: boolean; birim?: string | null }) {
+  const para = useKasaParasi(birim);
   const kind = diffKind(diff);
   return (
-    <p aria-live={live ? "polite" : undefined} className={cn("text-3xl font-semibold tracking-tight tabular", kind === "short" ? "text-bad" : kind === "over" ? "text-warn" : "text-good", className)}>{diffText(diff, ANA_PARA_BICIMI)}</p>
+    <p aria-live={live ? "polite" : undefined} className={cn("text-3xl font-semibold tracking-tight tabular", kind === "short" ? "text-bad" : kind === "over" ? "text-warn" : "text-good", className)}>{diffText(diff, para)}</p>
   );
 }
 
@@ -132,6 +135,7 @@ export function CashBreakdown({
   cardExtra = null,
   offDevice = null,
   blind = false,
+  birim,
 }: {
   /** Rapor; kayıtlıysa teslimin "Kime"siyle (Teslim defteri) */
   report: CashReportFields & { handedToName?: string | null };
@@ -153,7 +157,11 @@ export function CashBreakdown({
    * olması gereken, sayılan, fark, teslim ve devir yok (raporda sıfırlanmış gelirler)
    */
   blind?: boolean;
+  /** Onaylar kartı: isteğin şubesinin para birimi (yoksa sayfanınki) */
+  birim?: string | null;
 }) {
+  const para = useKasaParasi(birim);
+  const { money } = para;
   // Kart karşılaştırması AsilPOS'un kartla bahşiş ve cari tahsilatını (G11) ve yazarkasadan geçmeyen ödemeyi (Faz 2)
   // düşer (kaydedilmez)
   report = withCardExtra(report, cardExtra, offDevice, kasa);
@@ -190,7 +198,7 @@ export function CashBreakdown({
             label={<>Açılış (<Terim ad="devir">devir</Terim>)</>}
             value={money(report.openingCash)}
             tone={carry ? "warn" : undefined}
-            sub={carry ? `Önceki rapor (${dayMonthTR(carry.prevDate)}) devri ${money(carry.carry)} · ${carryDiffText(carry, ANA_PARA_BICIMI)}` : null}
+            sub={carry ? `Önceki rapor (${dayMonthTR(carry.prevDate)}) devri ${money(carry.carry)} · ${carryDiffText(carry, para)}` : null}
             subWarn
           />
         )}
@@ -216,8 +224,8 @@ export function CashBreakdown({
           <>
             <Line label="= Olması gereken" value={money(c.expectedCash)} strong />
             <Line label="Sayılan" value={money(report.countedCash)} strong />
-            <Line label="Fark" value={diffText(c.cashDiff, ANA_PARA_BICIMI)} strong tone={c.kind === "short" ? "bad" : c.kind === "over" ? "warn" : "good"} />
-            {report.handedOver ? <Line label="Teslim edilen" value={handedOverLine(report.handedOver, report.handedToName ?? null, ANA_PARA_BICIMI)} /> : null}
+            <Line label="Fark" value={diffText(c.cashDiff, para)} strong tone={c.kind === "short" ? "bad" : c.kind === "over" ? "warn" : "good"} />
+            {report.handedOver ? <Line label="Teslim edilen" value={handedOverLine(report.handedOver, report.handedToName ?? null, para)} /> : null}
             <Line
               label="Ertesi güne devir"
               value={money(c.carryOver)}
@@ -228,7 +236,7 @@ export function CashBreakdown({
           </>
         )}
       </section>
-      <CardDetail report={report} audience={audience} okcAdmin={okcAdmin} kasa={kasa} cardExtra={cardExtra} offDevice={offDevice} />
+      <CardDetail report={report} audience={audience} okcAdmin={okcAdmin} kasa={kasa} cardExtra={cardExtra} offDevice={offDevice} para={para} />
       {report.note ? (
         <section aria-label="Not" className={c.cardDiff === null && !okc ? "sm:col-span-2" : undefined}>
           <h3 className="border-b border-line pb-1 text-[13px] font-semibold text-ink-soft">Not</h3>
@@ -251,6 +259,7 @@ export function CardDetail({
   kasa,
   cardExtra,
   offDevice = null,
+  para,
 }: {
   report: CashReportFields;
   audience: "staff" | "admin";
@@ -258,8 +267,11 @@ export function CardDetail({
   kasa: "Eski kasa" | "AsilPOS";
   cardExtra: number | null;
   offDevice?: CashOffDevice | null;
+  /** Raporun şubesinin para biçimi */
+  para: ParaBicimi;
 }) {
-  if (okcHasFigures(report)) return <OkcBreakdown report={report} audience={audience} okcAdmin={okcAdmin} kasa={kasa} />;
+  const { money } = para;
+  if (okcHasFigures(report)) return <OkcBreakdown report={report} audience={audience} okcAdmin={okcAdmin} kasa={kasa} para={para} />;
   const c = computeCash(report);
   // Yazarkasa bölümünden önceki rapor: bugünkü "Kart" bölümü; o günlerde alan banka gün sonunu da yazarkasa Z'sinin kart
   // satırını da tutabilir, anlam iddia edilmez (§3.7)
@@ -293,14 +305,17 @@ function OkcBreakdown({
   audience,
   okcAdmin,
   kasa,
+  para,
 }: {
   report: CashReportFields;
   audience: "staff" | "admin";
   okcAdmin: OkcAdminView | null;
   /** Günün kasası (karşılaştırma satırları onun adıyla; denetim E-39) */
   kasa: "Eski kasa" | "AsilPOS";
+  para: ParaBicimi;
 }) {
-  const lines = okcReconcile({ ...f, bankPos: f.bankPos ?? null }, audience, ANA_PARA_BICIMI, kasa);
+  const { money } = para;
+  const lines = okcReconcile({ ...f, bankPos: f.bankPos ?? null }, audience, para, kasa);
   const head = [f.okcZNo ? `Z no ${f.okcZNo}` : null, f.okcReceipts ? `${f.okcReceipts} fiş` : null].filter(Boolean).join(" · ");
   return (
     <section aria-label="Yazarkasa Z raporu">
@@ -326,13 +341,13 @@ function OkcBreakdown({
           ))}
         </ul>
       ) : null}
-      {audience === "admin" && okcAdmin ? <OkcCumulative view={okcAdmin} /> : null}
+      {audience === "admin" && okcAdmin ? <OkcCumulative view={okcAdmin} para={para} /> : null}
     </section>
   );
 }
 
 /** Rakam gören rol: cihazın kümülatif sayacı (yalnız inandırıcıysa saklıdır, §6.1) ve yazarkasa dışı tahsilat; temizleme yalnız yöneticide */
-function OkcCumulative({ view }: { view: OkcAdminView }) {
+function OkcCumulative({ view, para: { money } }: { view: OkcAdminView; para: ParaBicimi }) {
   const [confirm, setConfirm] = useState(false);
   const [pending, start] = useActionTransition();
   function clear() {

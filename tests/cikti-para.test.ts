@@ -148,8 +148,9 @@ test("(c) kapı: Tümü, Türk lirası şubesi, online kanal ve bilinmeyen kimli
     const kapali = yabanciKapsamKapali(k, "nairobi", SUBELER);
     assert.equal(kapali === null, KAYIT[k].sinif !== "para", k);
   }
-  // Bugün hiçbir çıktı yabancı para biriminde verilmiyor; para dışı araçlar (vardiya, arama, tahmini stok) açık
-  assert.deepEqual(CIKTI_HAZIR, []);
+  // Yabancı para biriminde verilen çıktılar (P8a): kasa raporu e-postası ve deneme e-postası; para dışı araçlar (vardiya,
+  // arama, tahmini stok) açık
+  assert.deepEqual(CIKTI_HAZIR, ["eposta:kasa-raporu", "bildirim:src/server/actions/cash-report.ts"]);
   for (const k of ["arac:vardiya", "arac:ara", "arac:stok_tahmini", "islem:vardiya_hucre_yaz", "arac:panel_rehberi"] as CiktiAdi[]) assert.equal(KAYIT[k].sinif, "parasiz", k);
   for (const k of ["eposta:sabah-ozeti", "dosya:/api/export", "dosya:/api/muhasebe/paket", "arac:kasa_raporlari", "islem:kasadan_cikan_ekle"] as CiktiAdi[]) assert.equal(KAYIT[k].sinif, "para", k);
 });

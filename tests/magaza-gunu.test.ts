@@ -170,7 +170,7 @@ test("Bugün'ün kartları: mağazada kafe kartı yok; yabancı para birimli ma�
   assert.deepEqual(bugunKartlari(mombasa, "KES"), { kafe: true, para: true, odemeler: false, genelBakis: false }, "KES kafe");
 });
 
-test("Bugün'ün işleri: yabancı para birimli mağazada yalnız parasız ekrana götürenler; Türk lirası mağazada tipin süzgeci; kafede aynı", () => {
+test("Bugün'ün işleri: yabancı para birimli mağazada parasız ve hazır ekrana götürenler (Kasa raporu, P8a); Türk lirası mağazada tipin süzgeci; kafede aynı", () => {
   const is = (key: string, href: string): DayTask => ({ key: key as DayTask["key"], title: key, status: "todo", detail: "", href, action: "Aç" });
   const isler = [
     is("kasa", "/panel/kasa?gun=2026-12-14"),
@@ -182,9 +182,9 @@ test("Bugün'ün işleri: yabancı para birimli mağazada yalnız parasız ekran
     is("isler", "/panel/ayarlar#isler"),
   ];
   const anahtar = (l: DayTask[]) => l.map((t) => t.key);
-  assert.deepEqual(anahtar(acikIsler(isler, nairobi, "KES")), ["liste-1", "liste-dun"]);
-  // Kenya kafesi (P8): para birimince kapalı ekrana götüren iş yine düşer (Kasa raporu kendi işiyle hazır olur)
-  assert.deepEqual(anahtar(acikIsler(isler, mombasa, "KES")), ["liste-1", "liste-dun"]);
+  assert.deepEqual(anahtar(acikIsler(isler, nairobi, "KES")), ["kasa", "liste-1", "liste-dun"]);
+  // Kenya kafesi (P8): para birimince kapalı ekrana götüren iş düşer; Kasa raporu hazır (P8a), kasa satırı kalır
+  assert.deepEqual(anahtar(acikIsler(isler, mombasa, "KES")), ["kasa", "liste-1", "liste-dun"]);
   assert.deepEqual(anahtar(acikIsler(isler, izmir, "TRY")), ["kasa", "liste-1", "liste-dun", "onay", "odeme", "isler"]);
   assert.deepEqual(acikIsler(isler, tuzla, "TRY"), isler);
   assert.deepEqual(acikIsler(isler, null, null), isler);

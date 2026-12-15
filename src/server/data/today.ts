@@ -58,9 +58,9 @@ import { karaokeSecret } from "@/server/karaoke/sync";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { loadUpcoming } from "@/server/notify/digest";
 import { countUnlinkedProducts } from "@/server/parasut/sync";
+import { seciliPara } from "@/server/para";
 import { readOrdersSnapshot, readOrdersState, type OrdersSnapshot, type OrdersSyncState } from "@/server/site-orders/sync";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
-import { seciliPara } from "@/server/para";
 import { pendingByKindInScope } from "@/server/staff-requests/branch";
 
 import { opsFacts } from "./today-ops";
@@ -301,13 +301,13 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
         const v = await view;
         const tills = v?.tills ?? null;
         // Tek kasada devir de o kasanın (raporlar gibi; online kanalda Tuzla)
-        const [before, beforeOf, revisions] = await Promise.all([
+        // İşaretlerin tutarı seçili şubenin para biriminde (P8a: Kenya'nın kasa satırı KES; Tümü'de ana para birimi)
+        const [before, beforeOf, revisions, para] = await Promise.all([
           tills ? null : previousCarryOver(oldest, v?.till ?? undefined),
           tills ? previousCarryOverByBranch(oldest, tills.map((b) => b.id)) : null,
           cashRevisionsFor(reports.filter((r) => r.revision > 1).map((r) => r.id)),
+          seciliPara(),
         ]);
-        // Uyarı metni kasanın şubesinin parasıyla ("Tümü"de ana para birimi: toplanan kasalar Türk lirası)
-        const para = await seciliPara();
         return beforeOf ? cashFlagsByBranch(reports, beforeOf, revisions, viewer, para) : cashFlags(reports, before, revisions, viewer, para);
       }),
     ),

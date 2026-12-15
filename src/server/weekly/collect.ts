@@ -158,7 +158,7 @@ const kasa: Collector = {
         "düzeltme",
       ),
       quiet(
-        cashReportPhotoInfo(last.map((r) => ({ id: r.id, date: r.date }))).then((info) => last.filter((r) => suspiciousDiffs(info.get(r.id)?.readings ?? [], savedFields(r)).length > 0).length),
+        cashReportPhotoInfo(last.map((r) => ({ id: r.id, date: r.date, branchId: r.branchId }))).then((info) => last.filter((r) => suspiciousDiffs(info.get(r.id)?.readings ?? [], savedFields(r)).length > 0).length),
         "fotoğraf",
       ),
     ]);

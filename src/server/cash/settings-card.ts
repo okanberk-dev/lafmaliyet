@@ -41,8 +41,8 @@ export interface CashSettingsCardData {
    */
   whatsappHere: boolean;
   /**
-   * Deneme e-postası düğmesi (P3; src/lib/ekran-para.ts): e-posta örnek kasa raporunu Türk lirasıyla yazar; para birimi
-   * Türk lirası olmayan şubede düğme yok (eylem de reddeder). Türkiye şubesinde bugünkü gibi
+   * Deneme e-postası düğmesi (src/lib/ekran-para.ts): Kasa raporu ekranının açık olduğu şubede; e-posta örnek kasa
+   * raporunu şubenin para birimiyle yazar. Türkiye şubesinde bugünkü gibi
    */
   testHere: boolean;
 }

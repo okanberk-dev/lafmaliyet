@@ -15,7 +15,8 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { loadCardExpenseLines } from "@/server/asilpos/card-expenses";
 import { earliestSwitchDay, switchDayFor } from "@/lib/pos/tills";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import type { ParaBicimi } from "@/lib/format";
+import { kayitParasi } from "@/server/para";
 import { loadSwitchDays } from "@/server/pos/tills";
 
 /**
@@ -123,9 +124,12 @@ export async function loadKasaAsilposDays(
     .select({ date: s.posDayReports.date, branchId: s.posDayReports.branchId, z: s.posDayReports.z, offDevice: s.posDayReports.offDevice, okc: s.posDayReports.okc, iadeler: s.posDayReports.iadeler, receivedAt: s.posDayReports.receivedAt })
     .from(s.posDayReports)
     .where(and(gte(s.posDayReports.date, start), lte(s.posDayReports.date, to)));
+  // Özetin metinleri günün şubesinin para biriminde
+  const paraOf = new Map<string, ParaBicimi>();
+  for (const b of new Set(rows.map((r) => r.branchId))) paraOf.set(b, await kayitParasi(b));
   for (const r of rows) {
     const z = posZSchema.safeParse(r.z);
-    if (z.success) out.set(branchDayKey(r.branchId, r.date), asilposDayOf(z.data, r.receivedAt, ANA_PARA_BICIMI, offDeviceOf(r.offDevice), okcOf(r.okc), iadelerOf(r.iadeler)));
+    if (z.success) out.set(branchDayKey(r.branchId, r.date), asilposDayOf(z.data, r.receivedAt, paraOf.get(r.branchId)!, offDeviceOf(r.offDevice), okcOf(r.okc), iadelerOf(r.iadeler)));
   }
   return of;
 }
@@ -145,7 +149,7 @@ export async function loadAsilposDay(date: string, db: DB = getDb(), branchId?: 
     .limit(1);
   if (!row) return null;
   const z = posZSchema.safeParse(row.z);
-  return z.success ? asilposDayOf(z.data, row.receivedAt, ANA_PARA_BICIMI, offDeviceOf(row.offDevice), okcOf(row.okc), iadelerOf(row.iadeler)) : null;
+  return z.success ? asilposDayOf(z.data, row.receivedAt, await kayitParasi(sube), offDeviceOf(row.offDevice), okcOf(row.okc), iadelerOf(row.iadeler)) : null;
 }
 
 /**
@@ -232,6 +236,6 @@ export async function loadAsilposDayDetail(date: string, db: DB = getDb(), branc
     shiftCounts: row.shiftCounts ? sh.shiftCounts.parse(row.shiftCounts) : undefined,
     discountLines: row.discountLines ? sh.discountLines.parse(row.discountLines) : undefined,
     iadeler: iadelerOf(row.iadeler) ?? undefined,
-  }, ANA_PARA_BICIMI);
+  }, await kayitParasi(sube));
   return { ...detail, sends: Number(sends[0]?.n ?? 0) };
 }

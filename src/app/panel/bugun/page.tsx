@@ -100,6 +100,7 @@ async function TodayContent() {
   ]);
   const now = data.facts.now;
   const kart = bugunKartlari(tip, para);
+  // Satırların tutarı seçili şubenin para biriminde (P8a: Kenya'da açık kalan kasa satırı KES); Tümü ve Türkiye'de bugünkü gibi
   const tasks = acikIsler(dayTasks(data.facts, bicim), tip, para);
   const summary = daySummary(tasks, data.reminders?.length ?? 0);
   // Tükenen ürünler sonda (satış tahmini 4 Kasım 2026'da kaldırıldı)

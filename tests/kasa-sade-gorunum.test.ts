@@ -125,7 +125,7 @@ test("Sayfa: yöneticinin gün görünümünde ay listesi ve ayarlar yok; Pavo v
   const admin = page.slice(page.indexOf("const ay = pick(sp.ay);"));
   assert.match(admin, /\{showForm \? \(\n\s+<>[\s\S]*?<\/>\n\s+\) : \(\n[^\n]*\n\s+<div className="grid gap-4 lg:gap-6 xl:grid-cols-\[minmax\(0,1fr\)_360px\]">\n\s+<div className="min-w-0">\n\s+<CashHistory/);
   assert.match(page, /<details open=\{\(pavo !== null && pavo !== "uyumlu"\) \|\| notes\.length > 0\}/);
-  assert.match(admin, /<DayDetails pavo=\{bankPos \? pavoView\(bankPos, ANA_PARA_BICIMI\)\.state : null\} asilpos=\{asilposDetail !== null\} notes=\{dayDetailNotes\(asilposDetail\)\}>/);
+  assert.match(admin, /<DayDetails pavo=\{bankPos \? pavoView\(bankPos, para\)\.state : null\} asilpos=\{asilposDetail !== null\} notes=\{dayDetailNotes\(asilposDetail\)\}>/);
   // Hassas işlem (AsilPOS'un düzeltmesi, ödeme iptali) Pavo uyumluyken de katı açar ve özette görünür
   assert.deepEqual(dayDetailNotes(null), []);
   assert.deepEqual(dayDetailNotes({ correction: null, refunds: [] }), []);
@@ -164,7 +164,7 @@ test("Gönderilmiş rapor: yöneticinin dikkat etmesi gerekenler (ay listesinin 
   assert.match(cardDiffLabel(-250, ANA_PARA_BICIMI), /^Kart −250/);
   assert.deepEqual(reportAttention({ paymentsOff: false, cardDiff: null, okcOff: true }, ANA_PARA_BICIMI, { photoDiffs: 1, asilposDiffs: 2 }), ["Fotoğraftan farklı", "AsilPOS'tan farklı", "Yazarkasa tutmuyor"]);
   // Ay listesi aynı işlevden okur (iki yerde ayrı kural kalmadı)
-  assert.match(read("src/app/panel/kasa/cash-history.tsx"), /reportFlags\(report, ANA_PARA_BICIMI, photos\[report\.id\]\?\.extras \?\? \{\}\)/);
+  assert.match(read("src/app/panel/kasa/cash-history.tsx"), /reportFlags\(report, para, photos\[report\.id\]\?\.extras \?\? \{\}\)/);
 });
 
 test("Gönderimde hata katlı alandaysa: hatalar hemen çizilir, kat açılır, alana gidilir; bildirim alanın adını söyler; çubuk işlemi söyler", () => {

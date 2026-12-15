@@ -96,7 +96,8 @@ test("geç rapor: personelin okuyucuları sabit sütunla; başkasının isteğin
   assert.match(loader, /^import "server-only";/);
   const own = loader.slice(loader.indexOf("export async function lateRequestFor"), loader.indexOf("export async function lateRequestsByReport"));
   assert.doesNotMatch(own, /\.select\(\)/);
-  assert.match(own, /\.where\(and\(eq\(r\.kind, "kasa-gec"\), eq\(r\.subject, cashDaySubject\(date, await currentTillBranch\(\)\)\)\)\)/);
+  assert.match(own, /const till = await currentTillBranch\(\);/);
+  assert.match(own, /\.where\(and\(eq\(r\.kind, "kasa-gec"\), eq\(r\.subject, cashDaySubject\(date, till\)\)\)\)/);
   // Kişinin kendi isteği (requestedBy === me.id) yükten kurulur; başkalarınınki yalnız ad ve an
   assert.match(own, /const mine = rows\.filter\(\(x\) => x\.requestedBy === me\.id\);/);
   assert.match(own, /others: rows\.filter\(\(x\) => x\.requestedBy !== me\.id && x\.status === "pending"\)\.map\(\(x\) => \(\{ requestedByName: x\.requestedByName, createdAt: x\.createdAt\.toISOString\(\) \}\)\)/);
@@ -168,12 +169,12 @@ test("yazarkasa Z'si: personelin kartında kümülatif, toplam dışı tahsilat 
   for (const k of OKC_ADMIN_KEYS) assert.doesNotMatch(card, keyRe(k), `okc-card.tsx: ${k}`);
   for (const k of OKC_ADMIN_LINES) assert.ok(!card.includes(k), `okc-card.tsx: ${k}`);
   // Karşılaştırma satırları kime göre: kart personelde "staff" ile çağırır (yönetici formu düzenlerken "admin")
-  assert.match(card, /okcReconcile\(\{[^\n]*\}, audience, ANA_PARA_BICIMI, kasa\)/);
+  assert.match(card, /okcReconcile\(\{[^\n]*\}, audience, para, kasa\)/);
   const form = read("src/app/panel/kasa/cash-form.tsx");
   assert.match(form, /audience=\{photoUi\.admin \? "admin" : "staff"\}/);
   // Kayıtlı raporun kümülatif satırı yalnız yönetici dalında
   const summary = read("src/app/panel/kasa/cash-summary.tsx");
-  assert.match(summary, /\{audience === "admin" && okcAdmin \? <OkcCumulative view=\{okcAdmin\} \/> : null\}/);
+  assert.match(summary, /\{audience === "admin" && okcAdmin \? <OkcCumulative view=\{okcAdmin\} para=\{para\} \/> : null\}/);
 });
 
 test("yazarkasa Z'si: kasa sayfası personele önceki Z'den yalnız gün ve numarayı, DTO'yu kime göre verir", () => {

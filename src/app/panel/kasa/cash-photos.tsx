@@ -15,13 +15,13 @@ import { Field, Textarea } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { photoDiffText, type CashPhotoKind, type CashReading, type PhotoDiff, type ReadCheck } from "@/lib/photo-read/kasa";
 import { photoCaption } from "@/lib/photo-rules";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 import { requestPhotoRemoval } from "@/server/actions/cash-out-requests";
 import { deleteStoredPhoto } from "@/server/actions/photos";
 import type { CashPhotoDTO } from "@/server/data/cash-photos";
 
 import { newClientKey } from "./cash-requests";
 import { CheckNotices } from "./check-notices";
+import { useKasaParasi } from "./kasa-parasi";
 
 /** Formdaki (henüz gönderilmemiş) fotoğraf ve okuması */
 export interface FormPhoto {
@@ -120,6 +120,7 @@ export function SavedPhotos({
   canDelete,
   removal,
   dayEndLabel,
+  birim,
 }: {
   photos: CashPhotoDTO[];
   diffs: PhotoDiff[];
@@ -128,7 +129,10 @@ export function SavedPhotos({
   removal?: Record<number, "ok" | "pending" | "blocked">;
   /** AsilPOS gününde yazarkasa bölümünün fotoğrafının adı ("Pavo gün sonu fişi"; "Banka POS Z" yerine) */
   dayEndLabel?: string;
+  /** Tutarların para birimi (Onaylar'ın kartı isteğin şubesininkini verir; Kasa raporu sayfasında sayfanınki) */
+  birim?: string | null;
 }) {
+  const para = useKasaParasi(birim);
   const [viewer, setViewer] = useState<{ id: number; caption: string } | null>(null);
   const [confirm, setConfirm] = useState<CashPhotoDTO | null>(null);
   const [ask, setAsk] = useState<CashPhotoDTO | null>(null);
@@ -188,7 +192,7 @@ export function SavedPhotos({
         </section>
       ) : null}
       {diffs.length ? (
-        <Notice tone="warn" size="sm" title={`Fotoğraftan farklı yazılan: ${diffs.map((d) => photoDiffText(d, ANA_PARA_BICIMI)).join("; ")}`} />
+        <Notice tone="warn" size="sm" title={`Fotoğraftan farklı yazılan: ${diffs.map((d) => photoDiffText(d, para)).join("; ")}`} />
       ) : null}
       <PhotoViewer photo={viewer} onClose={() => setViewer(null)} />
       <ConfirmDialog
