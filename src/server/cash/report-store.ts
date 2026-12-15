@@ -8,6 +8,9 @@ import {
   carryCheck,
   carryDiffText,
   computeCash,
+  MOBILE_MONEY_TEXT,
+  mobileMoneyError,
+  mobileMoneyOf,
   OKC_FORM_KEYS,
   openingNeedsNote,
   revisionChanges,
@@ -22,6 +25,7 @@ import { CASH_OUT_NOTE_REQUIRED, cashOutNoteMissing, cashOutNoteOf, type CashOut
 import { CASH_REQUEST_TEXT, cashDaySubject } from "@/lib/cash-requests";
 import type { Role } from "@/lib/constants";
 import { ASILPOS_STAFF_WRITE_TEXT } from "@/lib/asilpos/foto";
+import { mobilParaAcik } from "@/lib/branch-features";
 import { iadelerOf } from "@/lib/asilpos/iadeler";
 import { iadeNakdi, unreceiptedCashOut } from "@/lib/asilpos/prefill";
 import { isAsilposDay } from "@/lib/asilpos/switch";
@@ -35,7 +39,7 @@ import { assertBlindCount } from "@/server/cash/blind-count";
 import { onNextReport, onReportSaved } from "@/server/closed-days";
 import { okcReadOfReport } from "@/server/data/cash-photos";
 import { previousOkc } from "@/server/data/cash-reports";
-import { currentTillBranch } from "@/server/branch-scope";
+import { currentBranches, currentTillBranch } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
 import type { WriteHooks } from "@/server/closed-period";
 import { switchDayOf } from "@/server/pos/tills";
@@ -96,6 +100,11 @@ export const reportSchema = z.object({
   mealCard: zAmount,
   online: zAmount,
   other: zAmount,
+  /**
+   * Mobil para (M-Pesa; Diğer'in içindeki pay, docs/KASA-RAPORU.md › Mobil para): yalnız şubede `mobilpara` açıkken formda.
+   * Anahtarı olmayan gönderim (özelliği kapalı şubenin formu, eski sayfa) "gönderilmedi"dir (withMobileOf)
+   */
+  mobileMoney: zAmount.nullable().optional(),
   openingCash: zAmount,
   /** Gün içinde kasaya giren (cashOut'la aynı tutar kuralı; eski bir sekme göndermezse 0) */
   cashIn: zAmount.default(0),
@@ -148,7 +157,7 @@ export const reportSchema = z.object({
 export type ReportInput = z.output<typeof reportSchema>;
 
 /** Formun tutar alanları (formun LABELS'ı): kesirsiz para biriminde (KES) küsurat reddedilir */
-const KASA_TUTARLARI = ["zTotal", "cash", "card", "mealCard", "online", "other", "openingCash", "cashIn", "cashOut", "countedCash", "handedOver", "bankPos", "offRevenue", "discounts"] as const;
+const KASA_TUTARLARI = ["zTotal", "cash", "card", "mealCard", "online", "other", "mobileMoney", "openingCash", "cashIn", "cashOut", "countedCash", "handedOver", "bankPos", "offRevenue", "discounts"] as const;
 /** Yazarkasa bölümünün tutarları (oran dökümü ayrıca): aynı kural */
 const OKC_TUTARLARI = ["okcTotal", "okcVatTotal", "okcCash", "okcCard", "okcMealCard", "okcOther"] as const;
 
@@ -173,6 +182,36 @@ export function okcFieldsIn<T extends OkcInput>(data: T): Omit<T, "okcVat"> & { 
 export function withOkcOf(data: CashReportFields, prev: Pick<CashReportRow, (typeof OKC_FORM_KEYS)[number]> | null): CashReportFields {
   const out: CashReportFields = { ...data };
   for (const k of OKC_FORM_KEYS) if (out[k] === undefined) (out as unknown as Record<string, unknown>)[k] = prev ? prev[k] : null;
+  return out;
+}
+
+/**
+ * Şubenin Kasa raporunda mobil para alanı var mı (src/lib/branch-features.ts mobilParaAcik): kütük isteğin belleğinden
+ * (kayitParasi gibi). Şube kütükte yoksa yok
+ */
+export async function mobilParaSubede(branchId: string): Promise<boolean> {
+  const b = (await currentBranches()).find((x) => x.id === branchId);
+  return b ? mobilParaAcik(b) : false;
+}
+
+/**
+ * Mobil paranın kayıtlı hâli (docs/KASA-RAPORU.md › Mobil para; form aynı kuralları söyler). Şubede `mobilpara` açıksa
+ * gönderilen değer; gönderilmeyen anahtar (eski sayfa, eski istek yükü) kayıtlı değeri korur, yeni raporda boş. 0 boş
+ * yazılır. Diğer'den büyükse ret (mobileMoneyError). Özellik kapalıysa (Türkiye şubeleri) dolu değer gelirse ret
+ * (MOBILE_MONEY_TEXT.off); gönderilmeyen anahtar kayıtlı değeri korur (özelliği sonradan kapatılan şubenin eski raporunda
+ * not düzeltmesi M-Pesa payını silmez; Türkiye'de kayıtlı değer hep boş), boş ya da 0 gönderim temizler. Ret, kapalı
+ * özelliğe yazımın öbür yollarıyla aynı desen (stok, site saatleri: UserError) ve kesirli KES gibi sessizce düzeltilmez;
+ * Türkiye formu anahtarı hiç göndermez, bugünkü gönderimler etkilenmez
+ */
+export function withMobileOf(data: CashReportFields, prev: Pick<CashReportRow, "mobileMoney"> | null, acik: boolean): CashReportFields {
+  if (!acik) {
+    if (mobileMoneyOf(data) > 0) throw new UserError(MOBILE_MONEY_TEXT.off);
+    return { ...data, mobileMoney: data.mobileMoney === undefined ? (prev?.mobileMoney ?? null) : null };
+  }
+  const mobile = mobileMoneyOf(data.mobileMoney === undefined ? { mobileMoney: prev?.mobileMoney ?? null } : data);
+  const out = { ...data, mobileMoney: mobile > 0 ? mobile : null };
+  const err = mobileMoneyError(out);
+  if (err) throw new UserError(err);
   return out;
 }
 
@@ -384,8 +423,9 @@ export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashRe
   const para = await kayitParasi(o.branchId);
   const prev = o.prev === undefined ? await lockCashReport(tx, data.date, o.branchId) : o.prev;
   assertRevision(prev, o.revision);
-  // Yazarkasa alanları: gönderilmeyen anahtar kayıtlı değeri korur; kural formla aynı (okcFormError), döküm normal biçimde
-  const okc = withOkcOf(data, prev);
+  // Yazarkasa alanları: gönderilmeyen anahtar kayıtlı değeri korur; kural formla aynı (okcFormError), döküm normal biçimde.
+  // Mobil para (Diğer'in içindeki pay) yalnız özelliği açık şubede, Diğer'i aşmadan (withMobileOf)
+  const okc = withMobileOf(withOkcOf(data, prev), prev, await mobilParaSubede(o.branchId));
   const okcError = okcFormError(okc);
   if (okcError) throw new UserError(okcError);
   const okcVat = normalizeVat(okc.okcVat);
@@ -635,8 +675,8 @@ export async function saveCashReport(db: DB, me: CashActor, input: ReportInput, 
       // kasa alanı ya da sayan değiştiyse personel doğrudan kaydetmez: yöneticinin onayına gider
       const laterReport = await hasLaterReport(tx, data.date, branchId);
       const counter = await resolveCounter(tx, countedBy ?? me.id, prev.countedBy ?? prev.submittedBy);
-      // Gönderilmeyen yazarkasa alanı (eski sayfa) kayıtlı değerdir, değişiklik sayılmaz
-      const sent = withOkcOf(data, prev);
+      // Gönderilmeyen yazarkasa alanı (eski sayfa) ve mobil para kayıtlı değerdir, değişiklik sayılmaz
+      const sent = withMobileOf(withOkcOf(data, prev), prev, await mobilParaSubede(branchId));
       const changes = revisionChanges(revisionDataOf(prev), { ...sent, discounts: sent.discounts ?? null, cashDiff: computeCash(sent).cashDiff, countedByName: counter.name }, para);
       const gate = staffCashGate({ date: data.date, now, hasReport: true, laterReport, changes });
       if (gate === "closed") throw new UserError(CASH_REQUEST_TEXT.closed);

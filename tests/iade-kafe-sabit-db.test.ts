@@ -164,8 +164,11 @@ describe("kafe sabit: iadeler bloğu olmayan gün veritabanında bugünkü gibi"
       const sonuc = await gun.runAsilposDayEnd(db, DAY, b.id, NOW, { noPavoWait: true });
       const [rep] = await db.select().from(s.cashReports).where(and(eq(s.cashReports.date, DAY), eq(s.cashReports.branchId, b.id)));
       assert.ok(rep, "rapor yazıldı");
-      // Kimlik ve damgalar (veritabanının saati) dışında bütün sütunlar
-      const alanlar = Object.fromEntries(Object.entries(rep).filter(([k]) => !["id", "createdAt", "updatedAt", "emailedAt"].includes(k)));
+      // Kimlik ve damgalar (veritabanının saati) dışında bütün sütunlar. Sabitten sonra gelen, kafede hep boş sütun (mobil
+      // para, P8a-3: yalnız Kenya) burada boş olduğu denetlenip dökümden çıkar: sabit dosyalar değişmez
+      const SONRADAN = ["mobileMoney"] as const;
+      for (const k of SONRADAN) assert.equal(rep[k], null, `${k} kafede boş`);
+      const alanlar = Object.fromEntries(Object.entries(rep).filter(([k]) => !["id", "createdAt", "updatedAt", "emailedAt", ...SONRADAN].includes(k)));
       const c = computeCash(rep);
       const [durum] = await db.select({ autoValues: s.asilposDayEnds.autoValues, missing: s.asilposDayEnds.missing }).from(s.asilposDayEnds).where(and(eq(s.asilposDayEnds.date, DAY), eq(s.asilposDayEnds.branchId, b.id)));
       sabit(`db/${b.id}/gun-sonu`, {

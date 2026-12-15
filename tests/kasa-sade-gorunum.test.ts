@@ -38,7 +38,8 @@ test("Fold: kapalıyken başlıkta dolu değerlerin özeti; turuncu / hata varsa
 });
 
 test("Eski kasa Z: üç alan açık, seyrek alanlar katlı; geç raporda Z no zorunlu ve katın dışında", () => {
-  assert.match(form, /const Z_EXTRA = \["zNo", "mealCard", "online", "other", "offRevenue", "discounts", "receipts"\] as const/);
+  // Mobil para (Kenya, P8a-3) yalnız şubede açıkken çizilir (docs/KASA-RAPORU.md › Mobil para); Türkiye'de kat aynı
+  assert.match(form, /const Z_EXTRA = \["zNo", "mealCard", "online", "other", "mobileMoney", "offRevenue", "discounts", "receipts"\] as const/);
   assert.match(form, /const zExtra = Z_EXTRA\.filter\(\(k\) => !\(isLate && k === "zNo"\)\);/);
   // Ödeme türleri Z'yi tutmuyorsa (hata katın içinde olabilir) kat açılır
   assert.match(form, /const zAttention = zExtra\.filter\(\(k\) => Boolean\(errors\[k\]\) \|\| warnOf\(k\)\)\.length \+ \(paymentsOff \? 1 : 0\);/);

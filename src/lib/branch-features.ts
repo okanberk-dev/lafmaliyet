@@ -131,6 +131,15 @@ export function hasFeature(b: FeatureBranch, feature: BranchFeature): boolean {
 }
 
 /**
+ * Şubenin Kasa raporunda mobil para (M-Pesa) alanı var mı (docs/KASA-RAPORU.md › Mobil para): `mobilpara` açık ve
+ * şubenin tipinin kataloğunda (yalnız Kenya'nın ev ve yaşam şubesi). Türkiye şubesinde veride kalmış seçim sayılmaz
+ * (kasaya giden profil gibi, src/lib/asilpos/profil.ts)
+ */
+export function mobilParaAcik(b: FeatureBranch): boolean {
+  return hasFeature(b, "mobilpara") && subeninKatalogu(b).some((o) => o.id === "mobilpara");
+}
+
+/**
  * Şubenin kasasına site (laffogato.net ve mobil uygulama) adresi ve anahtarı gider mi: şubede `site` açık mı (yalnız
  * göçle; Tuzla ve Marina). Kurulum, kasa açılışı ve bağlantı yanıtı buna bakar (src/lib/asilpos/kurulum.ts)
  */

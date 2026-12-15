@@ -133,6 +133,8 @@ const MERGE_COLUMNS = {
   mealCard: s.cashReports.mealCard,
   online: s.cashReports.online,
   other: s.cashReports.other,
+  // Mobil para (Kenya; Diğer'in içindeki pay): öneri bu alanı taşımaz, yazımda raporun kayıtlı değeri kalır (withMobileOf)
+  mobileMoney: s.cashReports.mobileMoney,
   openingCash: s.cashReports.openingCash,
   cashIn: s.cashReports.cashIn,
   cashOut: s.cashReports.cashOut,

@@ -2300,6 +2300,12 @@ export const cashReports = pgTable(
     mealCard: doublePrecision("meal_card").notNull().default(0),
     online: doublePrecision("online").notNull().default(0),
     other: doublePrecision("other").notNull().default(0),
+    /**
+     * Mobil para (M-Pesa; şube özelliği `mobilpara`, yalnız Kenya): `other`'ın İÇİNDEKİ pay, toplamlara ayrıca girmez
+     * (docs/KASA-RAPORU.md › Mobil para). Boş: yok (özelliği kapalı şubede hep boş; 0 boş yazılır). Rapor, e-posta ve ekran
+     * "Mobil para" satırını ve Diğer'i (other − bu) ayrı yazar
+     */
+    mobileMoney: doublePrecision("mobile_money"),
     /** Kasa: açılış (dünden devir), gün içinde çıkan (harcama, teslim), akşam sayılan, sayımdan sonra teslim edilen */
     openingCash: doublePrecision("opening_cash").notNull().default(0),
     /**

@@ -290,7 +290,8 @@ const companyCardExpensesSchema = z
 
 /**
  * Ödeme türünün cinsi (AsilPOS payment_methods.kind): "Diğer"in içinde cari ile havaleyi ayırır. `mobil` (KP-8): mobil para
- * (M-Pesa), `zField: other` ile gelir; yalnız kabul edilir ve saklanır (Kasa raporundaki ayrı satırı sonraki iş)
+ * (M-Pesa), `zField: other` ile gelir; kabul edilir ve saklanır. Kasa raporunun mobil para alanı (P8a-3) elle girilir;
+ * bu ödemelerden kendiliğinden dolması P12'de (docs/KASA-RAPORU.md › Mobil para)
  */
 export const PAYMENT_KINDS = ["nakit", "kart", "yemek", "havale", "cari", "online", "diger", "mobil"] as const;
 const paymentKind = z.enum(PAYMENT_KINDS);
