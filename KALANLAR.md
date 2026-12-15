@@ -173,7 +173,8 @@ düşer (bu işle ilgisiz; CI'ın Postgres 16'sında geçer).
 
 **Kenya P8 (para birimi programının P8 adımı; 15 Ara, sahibin "kalanlardan devam et" turu):** Kenya şubesinde (KES)
 Kasa raporu, Bugün, zil, asistanın tutar metinleri, sesli asistan ve gün sonu e-postaları şubenin para biriminde. Dört PR
-(mobil para ayrıca, aşağıda) sırayla zincirlendi (her biri öncekinin üstünde); öbür oturumun #479'u birleşince ana dal zincirin baştan sona hepsine
+(mobil para ayrıca, aşağıda) sırayla zincirlendi (her biri öncekinin üstünde); temel #478 09:53'te, #480–#482 11:44–12:05 arasında sırayla
+birleşti; her birinden sonra canlı yayın ve `/api/health` denetlendi. Öbür oturumun #479'u birleşince ana dal zincirin baştan sona hepsine
 alındı, çakışmalar iki tarafıyla çözüldü. Göç yok. Tuzla, Marina ve "Tümü" bayt bayt aynı (para altınları değişmeden
 geçiyor). Parayla ilgili iş olduğu için ayrı bağımsız inceleme yapıldı; iki bulgusu (yazarkasa tutarında küsurat ve
 yabancı şubede "kafe kapalıydı" bildirimi) #480'de kapandı.
@@ -190,7 +191,8 @@ kanalda ve Türkiye kafelerinde bir şey düşmez). Kenya mağazasında zilin ka
 kartındaki "Kasa raporu e-postasında görünür" cümlesi doğru oldu (yukarıdaki ayrım tablosu buna göre düzeltildi). Kenya personelinin Yardım'ında kasa anlatımı yine yok (anlatım Türkiye'nin yazarkasasını anlatıyor).
 
 **Mobil para (M-Pesa) ayrı satır (P8'in kalan parçası):** dal `p8a3-mobil`, okanberk-dev/lafmaliyet#484, sürüm
-**0.88.0**, göç **0136** (yalnız ekler; `cash_reports.mobile_money`). Sahibin "önerdiğin gibi ilerle" kuralıyla öneri C
+**0.88.0**, göç **0136** (yalnız ekler; `cash_reports.mobile_money`); 15 Ara 13:05'te birleşti. Bağımsız incelemenin iki
+orta bulgusu PR'da kapandı (Diğer eksiye düşmez; özellik kapalıyken kayıtlı pay korunur). Sahibin "önerdiğin gibi ilerle" kuralıyla öneri C
 seçildi, soru beklenmedi: alan Diğer'in İÇİNDEKİ M-Pesa payı (hesap sözleşmesindeki gibi), hiçbir toplama ayrıca girmez;
 formda yalnız şubede mobil para özelliği açıkken (Kenya mağazası), 0 ≤ mobil ≤ Diğer, KES kuruşsuz; raporda, e-postada ve
 değişiklik geçmişinde "Mobil para" satırı, Diğer onu düşülmüş hâliyle. Mobil para yoksa bütün çıktılar bugünkü gibi.
