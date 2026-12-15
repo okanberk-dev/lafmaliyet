@@ -38,7 +38,7 @@ const DOKUM = [
 ];
 
 /** Tutarın şilin yazısı (kuruşsuz; binlik nokta); \s NBSP'yi de tutar */
-const kes = (yazi: string) => new RegExp(`(?<![\\d.])${yazi.replace(/\./g, "\\.")}\\s+KES`);
+const kes = (yazi: string) => new RegExp(`(?<![\\d.])${yazi.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+KES`);
 /** Etiketten sonraki ilk şilin tutarı */
 const sonrakiTutar = (yazi: string, etiket: string): string | null => {
   const i = yazi.indexOf(etiket);
