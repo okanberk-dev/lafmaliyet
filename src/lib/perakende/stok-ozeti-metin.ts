@@ -75,6 +75,8 @@ const NEDEN_TR: Record<string, string> = { gun_sonu: "gün sonu", belge: "belge 
 const NEDEN_EN: Record<string, string> = { gun_sonu: "end of day", belge: "document applied", deneme_bitti: "training ended" };
 
 const sayi = (n: number, yerel: string) => n.toLocaleString(yerel);
+/** İngilizcede sayı ve sözün tekili ya da çoğulu ("1 product", "2 products"; mal kabulün metinleriyle aynı kural) */
+const cogul = (n: number, tek: string, cok: string) => `${sayi(n, "en-GB")} ${n === 1 ? tek : cok}`;
 
 const TR: StokOzetiMetinleri = {
   baslik: "Stok özeti",
@@ -151,20 +153,20 @@ const EN: StokOzetiMetinleri = {
   denemeNotu: "Summary from the till's training mode: this is not live stock and it is kept apart from it.",
   kasaOzeti: (an, neden) => `Till's latest stock summary: ${an} (${neden})`,
   neden: NEDEN_EN,
-  disarida: (n) => `${sayi(n, "en-GB")} stocked items on the till did not match this store's products and are not in the summary.`,
-  ozetteOlmayan: (n) => `${sayi(n, "en-GB")} products are not in the till's latest summary (they may have been added after it).`,
+  disarida: (n) => `${cogul(n, "stocked item on the till did not", "stocked items on the till did not")} match this store's products and ${n === 1 ? "is" : "are"} not in the summary.`,
+  ozetteOlmayan: (n) => `${cogul(n, "product is", "products are")} not in the till's latest summary (${n === 1 ? "it" : "they"} may have been added after it).`,
   sonSayim: (an, bolum) => `Last count: ${an}${bolum ? " (section count)" : ""}`,
   sonSayimYok: "No approved count yet",
   sonSayimiAc: "Open the count",
   acilisYapildi: "Opening count done",
   acilisYok: "Opening count not done yet",
   sayac: { urun: "Products", kalan: "In stock", tukenen: "Sold out", eksi: "Below zero" },
-  bilinmeyenSayisi: (n) => `${sayi(n, "en-GB")} unknown products`,
-  arsivSayisi: (n) => `${sayi(n, "en-GB")} archived products`,
+  bilinmeyenSayisi: (n) => cogul(n, "unknown product", "unknown products"),
+  arsivSayisi: (n) => cogul(n, "archived product", "archived products"),
   degerBaslik: "Stock value",
   degerAciklama: "At purchase cost, items in stock. Only administrators see this.",
-  maliyetsiz: (n) => `${sayi(n, "en-GB")} products without a purchase cost are not in the value.`,
-  eksiDegerde: (n) => `${sayi(n, "en-GB")} products below zero are left out of the value.`,
+  maliyetsiz: (n) => `${cogul(n, "product without a purchase cost is", "products without a purchase cost are")} not in the value.`,
+  eksiDegerde: (n) => `${cogul(n, "product below zero is", "products below zero are")} left out of the value.`,
   degerSutun: "Value",
   satirMaliyetsiz: "No cost",
   satirEksi: "Not in value",
@@ -175,7 +177,7 @@ const EN: StokOzetiMetinleri = {
   araYerTutucu: "Name, barcode or SKU",
   ara: "Search",
   temizle: "Clear search",
-  urunSayisi: (n) => `${sayi(n, "en-GB")} products`,
+  urunSayisi: (n) => cogul(n, "product", "products"),
   sayfa: (s, t) => `Page ${s} of ${t}`,
   onceki: "Previous",
   sonraki: "Next",
