@@ -114,7 +114,11 @@ Mağaza (perakende) şubesi seçiliyken (KP-56, 14 Aralık 2026; [MAGAZA-STOK.md
   götüren satırlar kalır: kontrol listeleri ve kasa satırları (Kasa raporu şubenin para biriminde, 0.85.0; tutarı KES ile
   tam şilin); yöneticinin "Ayın işleri Genel bakış'ta" bağlantısı yok (`bugunKartlari`, `acikIsler`; kayıt
   `src/lib/ekran-para.ts`'te Bugün mağazada `parasiz`, Kasa raporu `hazir`). Hatırlatıcılarım aynı.
-- Kafede (Tuzla, Marina) ve "Tümü"de ekran bugünkü gibi.
+- Kafede (Tuzla, Marina) ve "Tümü"de ekran bugünkü gibi. **Para birimi Türk lirası olmayan kafede** (Mombasa, KES; P8,
+  15 Aralık 2026) Bugün açılır ve şubenin para biriminde yazar: Şubelerde dün / bugün, İçgörüler ("KES'ten") ve kritik
+  stok kartı çizilir; Yaklaşan ödemeler kartı (işletme geneli Türk lirası) ve "Ayın işleri Genel bakış'ta" bağlantısı
+  yok, Yapılacaklar'da kapalı ekrana götüren satırlar (ödeme, fatura, onay, fiyat, sayım) düşer, kasa satırları
+  şubenin para biriminde kalır ([PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar)).
 
 ## Saatler (Türkiye)
 

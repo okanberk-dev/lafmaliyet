@@ -219,6 +219,19 @@ export function ablativeTR(word: string): string {
   return `${word}${caseSuffix(word, true)}`;
 }
 
+/** Para işaretinin okunuşu (ekin uyumu için): Türk lirasının işareti "te-le" okunur; öbürleri kodun kendisi ("KES": kes) */
+const PARA_OKUNUSU: Readonly<Record<string, string>> = { TRY: "tele" };
+
+/**
+ * Para işareti ve ayrılma ("den") ya da bulunma ("de") eki, kesmeyle, işaretin okunuşuna göre (P8): Türk lirasında
+ * bugünkü metin bayt bayt ("₺'den", "₺'de"), KES'te ünlü uyumu ve sert ünsüzden sonra t ("KES'ten", "KES'te"; işaret
+ * yumuşamaz). Tanınmayan para biriminde "—" (yanlış işaret yazılmaz)
+ */
+export function paraEki(para: Pick<ParaBicimi, "bilinen" | "simge" | "kod">, ek: "den" | "de"): string {
+  if (!para.bilinen) return PARA_BILINMIYOR;
+  return `${para.simge}${caseSuffix(PARA_OKUNUSU[para.kod] ?? para.kod, ek === "den")}`;
+}
+
 /**
  * Belirtme hâli, son sözcüğe göre (şube görünümü çipi: "Yalnız Marina'yı göster"): ünlü dörtlü uyumla (a ı → ı, e i → i,
  * o u → u, ö ü → ü), ünlüyle biten adda kaynaştırma "y": "Marina'yı", "Tuzla'yı", "Kadıköy'ü", "Moda Sahil'i",

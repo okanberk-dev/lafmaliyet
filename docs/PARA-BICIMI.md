@@ -151,7 +151,7 @@ const para = subeParasi(sube); // null: işletme geneli ya da "Tümü" (ana para
 Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`seciliPara`, `SayfaParasi` ile
 `useParaBicimi`) ya da işlenen şubeden (`subeParasi`) alır; onlardan gelen değişken birimle `paraBicimi(birim)` serbesttir.
 
-## Dönüşenler
+### Dönüşen ekranlar
 
 - **Kasa raporu ve kasa raporu e-postası (P8a, 0.85.0).** Sayfa `seciliPara(view.till)` ve `<SayfaParasi kapsam>` ile
   kasanın şubesinin biçimini alır; istemci bileşenleri `useKasaParasi(birim?)` (`src/app/panel/kasa/kasa-parasi.ts`).
@@ -166,6 +166,17 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   Satır içi istisnalar (`// para-ağacı:`): ModPOS föyü, site satırı, AsilPOS fotoğraf e-postası ve okuma istemi, cari bağı.
   P12 borcu: AsilPOS günü, fotoğraf okuma ve gün sonu e-postası yabancı şubede yok; Onaylar ve haftalık özetin kasa
   geçmişi Türk lirası.
+- **Bugün (P8, 0.86.0):** kafede `hazir`, mağazada parasız kalır. Sayfa `seciliPara()` ile `dayTasks(facts, para)` verir;
+  şubelerin günü `seciliPara(await areaScope("karsilastirma"))` ile (verinin okunduğu kapsam), içgörüler şube başına
+  `subeParasi(şube)` ile. İşletme geneli Türk lirası kayıtların satırları (ödeme, fatura, fiyat onayı, zam) biçimi açıkça
+  `subeParasi(null)`'dan alır; yabancı şubede `acikIsler` onları düşürür (kapalı ekrana götürürler). Ödemeler kartı yalnız
+  ana para biriminde (`bugunKartlari().odemeler`), Genel bakış bağlantısı Genel bakış açıkken. Yabancı şubede zam satırı
+  için maliyet modeli kurulmaz. Kasa satırları seçili şubenin biçimiyle (Kasa raporu hazır).
+- **Türkçe ek:** para işaretinden sonraki ek `paraEki(para, "den" | "de")` (`src/lib/format.ts`): Türk lirasında bayt bayt
+  "₺'den", KES'te "KES'ten". Elle "₺'den" yazmayın.
+- **Ortak kartlar `birim` alır:** iki ekranda kullanılan istemci kartı (içgörü kartı `IcgoruKarti`, çizgi `MoneySparkline`)
+  sunucudan `birim` metnini alır, biçimi içerde `paraBicimi(birim)` ile kurar. Kancaya geçmediği için kartı çizen henüz
+  dönüşmemiş sayfa (Genel bakış) sağlayıcı kurmak zorunda kalmaz; o sayfa `ANA_PARA_BICIMI.birim` verir.
 
 ## Kararlar
 

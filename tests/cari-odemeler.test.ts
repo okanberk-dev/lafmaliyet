@@ -26,6 +26,7 @@ import { parasutDifference } from "../src/lib/cari/balance";
 import { cariAlerts } from "../src/lib/cari/match";
 import { pastMonthEffects, pastMonthText } from "../src/lib/cari/months";
 import { cariHints, upcomingWithCari } from "../src/lib/cari/upcoming";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import {
   buildCashPlan,
   planNotes,
@@ -255,7 +256,7 @@ test("kasadan ödenmiş olabilir (K16): bir Kasa satırı en çok bir kalemi ses
   const debts = [{ id: 5, supplier: "Metro", date: "2026-10-12", dueDate: "2026-10-29", description: "kaşar", costMode: "gider" as const, remaining: 305, cardId: METRO, termDays: 30 }];
   const line = (id: number, date: string, amount: number, kind: "harcama" | "teslim" = "harcama") => ({ id, date, kind, store: "Metro", docType: "yok" as const, amount, cardId: METRO });
   const index = (lines: ReturnType<typeof line>[]) => ({ strong: [], kasaPending: lines, kasaApartByInvoice: new Map<number, number[]>(), hrefOf: () => "/panel/tedarikciler/metro" });
-  const run = (lines: ReturnType<typeof line>[]) => upcomingWithCari({ reminders: [], invoices, debts, credit: new Map(), hints: cariHints(index(lines), invoices, debts) }, TODAY).items;
+  const run = (lines: ReturnType<typeof line>[]) => upcomingWithCari({ reminders: [], invoices, debts, credit: new Map(), hints: cariHints(index(lines), invoices, debts, ANA_PARA_BICIMI) }, TODAY).items;
   const quiet = (items: UpcomingItem[]) => items.filter((i) => i.quiet).map((i) => i.ref);
   const hinted = (items: UpcomingItem[]) => items.filter((i) => i.hint?.kind === "kasa").map((i) => `${i.ref}@${i.hint?.kind === "kasa" ? i.hint.cashOutId : ""}`);
 

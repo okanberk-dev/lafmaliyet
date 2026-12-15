@@ -188,12 +188,12 @@ test("kayıt: menüdeki, alt menüdeki, paletteki, sekmelerdeki ve kapılardaki 
   assert.equal(ekranKalibi("/panel/urunler/12/fazla"), undefined);
 });
 
-test("kayıt: sınıflar; hazır listesi yalnız mağazanın ürün ekranları; işletme geneli ekranlar sınıfından bağımsız kapalı", () => {
-  // Kafenin hiçbir ekranı biçimleyiciye geçmedi (P5 temeli getirir, P8 ve P10 ekranları taşır). Mağazanın Ürünler ve Ürün bul
+test("kayıt: sınıflar; hazır listesi Bugün ve mağazanın ürün ekranları; işletme geneli ekranlar sınıfından bağımsız kapalı", () => {
+  // Kafenin ekranlarından Bugün biçimleyiciye geçti (P8; Kasa raporu P8, ötekiler P10 ile gelir). Mağazanın Ürünler ve Ürün bul
   // ekranları (KP-23) fiyatı baştan şubenin para biriminde yazar (paraBicimi; KES tam şilin)
   // Stok özeti (KP-24a): miktar ve yöneticinin stok değeri şubenin para biriminde. Sayım ekranı (KP-24b): yöneticinin farkın
   // değeri şubenin para biriminde (sayan ve müdür tutar görmez)
-  assert.deepEqual(PARA_HAZIR, ["/panel/kasa", "/panel/magaza/sayim/[id]", "/panel/magaza/urunler", "/panel/magaza/urunler/yeni", "/panel/magaza/urunler/[id]", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/urun-bul", "/panel/magaza/stok"]);
+  assert.deepEqual(PARA_HAZIR, ["/panel/bugun", "/panel/kasa", "/panel/magaza/sayim/[id]", "/panel/magaza/urunler", "/panel/magaza/urunler/yeni", "/panel/magaza/urunler/[id]", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/urun-bul", "/panel/magaza/stok"]);
   const sinif = (s: string) => Object.entries(EKRAN_PARA_SINIFI).filter(([, k]) => k.sinif === s).map(([k]) => k).sort();
   assert.deepEqual(sinif("parasiz"), [
     "/panel/hatirlaticilarim",
@@ -235,7 +235,7 @@ test("kayıt: sınıflar; hazır listesi yalnız mağazanın ürün ekranları; 
 test("kayıt: Tümü, online kanal ve Türk lirasıyla çalışan şubede her ekran açık; yabancı şubede yalnız parasız ve hazır", () => {
   for (const k of Object.keys(EKRAN_PARA_SINIFI)) {
     for (const para of [null, undefined, "", "TRY"]) assert.equal(ekranParadaAcik(k, para), true, `${k} · ${String(para)}`);
-    // Hazır ekranlar (bugün yalnız mağazanın ürün ekranları, KP-23) işletme geneli değil: yabancı şubede açık
+    // Hazır ekranlar (Bugün ve mağazanın ürün ekranları) işletme geneli değil: yabancı şubede açık
     assert.equal(ekranParadaAcik(k, "KES"), EKRAN_PARA_SINIFI[k].sinif !== "para" && !EKRAN_PARA_SINIFI[k].isletmeGeneli, `${k} · KES`);
   }
   assert.equal(anaParaBiriminde("TRY"), true);
@@ -251,20 +251,20 @@ test("kayıt: Tümü, online kanal ve Türk lirasıyla çalışan şubede her ek
   assert.equal(PARA_KAPALI_BASLIK, "Bu ekran bu şubenin para biriminde henüz gösterilmiyor");
 });
 
-test("kayıt: Bugün mağazada parasız (KP-56 Karar 5); kafede ve tipi verilmeyen çağrıda para ekranı (fail-closed)", () => {
+test("kayıt: Bugün mağazada parasız (KP-56 Karar 5); kafede ve tipi verilmeyen çağrıda hazır (P8: şubenin para biriminde)", () => {
   const k = EKRAN_PARA_SINIFI["/panel/bugun"];
-  assert.equal(k.sinif, "para", "kafede Bugün tutar yazar");
+  assert.equal(k.sinif, "hazir", "kafede Bugün tutarı şubenin para biriminde yazar");
   assert.equal(k.perakende, "parasiz", "mağazada para kartı çizilmez");
   // Mağaza sınıfı yalnız Bugün'de: yenisi eklenirse sayfası bu testteki gibi taranır
   assert.deepEqual(Object.entries(EKRAN_PARA_SINIFI).filter(([, x]) => x.perakende).map(([h]) => h), ["/panel/bugun"]);
   assert.equal(ekranParaSinifi(k, nairobi), "parasiz");
-  assert.equal(ekranParaSinifi(k, mombasa), "para");
-  assert.equal(ekranParaSinifi(k, null), "para");
+  assert.equal(ekranParaSinifi(k, mombasa), "hazir");
+  assert.equal(ekranParaSinifi(k, null), "hazir");
   assert.equal(ekranParadaAcik("/panel/bugun", "KES", nairobi), true, "Kenya mağazası");
   assert.equal(ekranParadaAcik("/panel/bugun?gun=2026-12-14", "KES", nairobi), true, "sorgulu adres");
-  assert.equal(ekranParadaAcik("/panel/bugun", "KES", mombasa), false, "Kenya kafesi");
-  assert.equal(ekranParadaAcik("/panel/bugun", "KES"), false, "tipi bilinmeyen çağrı kapalı");
-  assert.equal(ekranParadaAcik("/panel/bugun", "KES", null), false, "tipi bilinmeyen çağrı kapalı");
+  assert.equal(ekranParadaAcik("/panel/bugun", "KES", mombasa), true, "Kenya kafesi (P8)");
+  assert.equal(ekranParadaAcik("/panel/bugun", "KES"), true, "tipi bilinmeyen çağrı: kafenin sınıfı, hazır");
+  assert.equal(ekranParadaAcik("/panel/bugun", "KES", null), true, "tipi bilinmeyen çağrı: kafenin sınıfı, hazır");
   assert.equal(ekranParadaAcik("/panel/bugun", "TRY", tuzla), true);
   assert.equal(ekranParadaAcik("/panel/bugun", null, null), true, "Tümü");
   // Tipin geçerli olması başka para ekranını açmaz
@@ -272,8 +272,8 @@ test("kayıt: Bugün mağazada parasız (KP-56 Karar 5); kafede ve tipi verilmey
   // Kapılar tipi verir: sayfa kapısı (kapsamın tipi), kapalı ekranın şube düğmeleri (şubenin satırı), menü, palet ve Bugün'ün işleri
   assert.match(read("src/components/panel/tip-kapisi.tsx"), /ekranParadaAcik\(path, kapsamParaBirimi\(view\.scope, view\.branches\), kapsamSubeTipi\(view\.scope, view\.branches\)\)/);
   assert.match(read("src/components/panel/feature-off.tsx"), /ekranParadaAcik\(path, b\.currency, b\)/);
-  // Parasız Bugün'ün mağazada çizilen parçaları tl ailesine ulaşmaz, ₺ ya da TL yazmaz (sayfanın kendisi kafede tutar yazar:
-  // para kartları bugunKartlari'yla, tests/magaza-gunu.test.ts)
+  // Parasız Bugün'ün mağazada çizilen parçaları tl ailesine ulaşmaz, ₺ ya da TL yazmaz (sayfanın kendisi kafede tutarı
+  // şubenin para biriminde yazar: para kartları bugunKartlari'yla, tests/magaza-gunu.test.ts; hazır taraması sayfanın tamamını)
   for (const f of [
     "src/app/panel/bugun/today-magaza.tsx",
     "src/lib/perakende/magaza-gunu.ts",
@@ -327,9 +327,12 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
   assert.deepEqual(
     istisnalar.map((x) => x.split(":")[0]),
     // İçe aktarma (KP-21): Türk lirası şubesinin dosyasındaki tutardan atılan "TL" ve "₺" işaretleri (okur, biçimlemez).
+    // Bugün (P8): ödemeler kartı işletme geneli Türk lirası ve yabancı şubede çizilmez; maliyet modelinden, yeni ürün
+    // önerisinden ve hakedişlerden yalnız sayı ve ad okunur (bilgi ve tutar metinleri ekranda yazılmaz).
     // Kasa raporu (P8a): ModPOS (bölümler ve günden güne satırı), AsilPOS fotoğraf istemi ve e-postası (P12), site satırı
     // (iki işlev; Tuzla ve Marina) ve carinin kasadan çıkan eşlemesi (işletme geneli) Türkiye'nin
     [
+      "src/app/panel/bugun/page.tsx",
       "src/app/panel/kasa/modpos-sheet.tsx",
       "src/app/panel/kasa/page.tsx",
       "src/app/panel/yardim/page.tsx",
@@ -340,6 +343,11 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
       "src/server/actions/branches.ts",
       "src/server/actions/cash-report.ts",
       "src/server/cari/kasa.ts",
+      "src/server/data/model-once.ts",
+      "src/server/data/stok-defteri.ts",
+      "src/server/data/today.ts",
+      "src/server/data/today.ts",
+      "src/server/data/today.ts",
     ],
     istisnalar.join("\n"),
   );
@@ -482,7 +490,8 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
 
 test("menü: Kenya kafe (KES) seçiliyken tipte açık ama para biriminde kapalı kafe ekranları da yok", () => {
   const admin = menuOf("mombasa", BRANCHES, "admin");
-  assert.deepEqual(short(admin.tree), ["kasa:Kasa raporu", "vardiya:Vardiya ayarlama", "kafe:Kafe[kontrol-listeleri,hatirlaticilarim-yonetici]", "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
+  // Bugün kafede hazır (P8), Kasa raporu hazır (P8a): şubenin para biriminde açık
+  assert.deepEqual(short(admin.tree), ["bugun:Bugün", "kasa:Kasa raporu", "vardiya:Vardiya ayarlama", "kafe:Kafe[kontrol-listeleri,hatirlaticilarim-yonetici]", "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
   for (const href of ["/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/karaoke", "/panel/siparisler"]) assert.equal(admin.palette.includes(href), false, href);
   // Tipe bağlı süzgeç (KP-10) kendi başına değişmedi: tip kafe ekranlarını açık bırakır
   assert.equal(screenFeatureOn("/panel/hammaddeler", undefined, kapsamSubeTipi("mombasa", BRANCHES)), true);

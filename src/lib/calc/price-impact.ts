@@ -14,7 +14,7 @@
  */
 
 import { COUNT_ITEM_PRICE_NOTE } from "../count-item";
-import { tl } from "../format";
+import type { ParaBicimi } from "../format";
 import { ceilTo, priceProduct, type Model, type ProductStatus } from "./engine";
 
 export interface PriceHistoryRow {
@@ -204,16 +204,18 @@ export function changesSummary(changes: Pick<IngredientChange, "name" | "pct">[]
 /**
  * Genel bakış ve zil için uyarı: fiyatı önerilenin altına düşen (ve "böyle kalsın" denmemiş) ürün varsa. Uyarı
  * metni insights.alerts ile aynı biçimde; Ürünler sayfasındaki zam bölümüne götürür. `monthlyLoss`: zamların ayda TL
- * kâr kaybı (price-loss.ts, PriceLoss.totalLoss); 1 ₺'den azsa ya da verilmezse metin eskisi gibi kalır.
+ * kâr kaybı (price-loss.ts, PriceLoss.totalLoss); 1 ₺'den azsa ya da verilmezse metin eskisi gibi kalır. `para`: kaybın
+ * biçimi (hammadde fiyatı işletme geneli Türk lirası kayıt; çağıran açıkça verir)
  */
 export function priceAlert(
   changes: IngredientChange[],
   actionable: Pick<ProductImpact, "key">[],
-  monthlyLoss?: number | null,
+  monthlyLoss: number | null | undefined,
+  para: ParaBicimi,
 ): { level: "warning"; title: string; detail: string; href: string } | null {
   if (!actionable.length) return null;
   const names = actionable.slice(0, 3).map((p) => p.key.replace("|", " "));
-  const loss = monthlyLoss != null && monthlyLoss >= 1 ? ` Bu zamlar ayda ≈ ${tl(monthlyLoss)} kâr götürüyor.` : "";
+  const loss = monthlyLoss != null && monthlyLoss >= 1 ? ` Bu zamlar ayda ≈ ${para.tl(monthlyLoss)} kâr götürüyor.` : "";
   return {
     level: "warning",
     title: `Hammadde zammı: ${actionable.length} ürünün fiyatına bakın`,

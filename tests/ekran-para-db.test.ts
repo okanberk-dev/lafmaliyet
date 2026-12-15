@@ -157,7 +157,7 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
         const yol = adres(kalip);
         const kart = await kapi.tipKapisi(yol, { admin: true });
         const tipteKapali = !!tipliEkran(yol) && !ekranTipteAcik(yol, tip);
-        // Şubenin tipindeki sınıf (KP-56: Bugün mağaza şubesinde parasız; perakende Nairobi'de açık, kafe Mombasa'da kapalı)
+        // Şubenin tipindeki sınıf (KP-56: Bugün mağaza şubesinde parasız, Nairobi'de açık; P8: kafede hazır, Mombasa'da açık)
         const sinif = ekranParaSinifi(k, tip);
         // Parasız ve biçimleyiciye geçmiş ("hazir": mağazanın Ürünler ve Ürün bul ekranları KP-23, Stok özeti KP-24a, sayım ekranı
         // KP-24b) ekran KES şubesinde açık
@@ -178,7 +178,7 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
         }
         // Düğmeler yalnız ekranın açık olduğu şubelere: her tipte para olan ekranın kartında KES şubesi yok (parasız ama tipte
         // kapalı ya da hazır ama tipte kapalı ekranın kartı onu açık olan KES şubesine götürebilir: perakende Nairobi'de
-        // Tahmini stok → Mombasa, kafe Mombasa'da Ürünler → Nairobi; mağazada parasız Bugün de kafe Mombasa'da → Nairobi)
+        // Tahmini stok → Mombasa, kafe Mombasa'da Ürünler → Nairobi)
         if (sinif === "para" && !k.perakende) assert.doesNotMatch(html, /sube=nairobi|sube=mombasa/, `${sube} ${kalip}: KES şubesine düğme yok`);
         for (const [, id] of html.matchAll(/sube=([a-z]+)/g)) {
           const b = kutuk.find((x) => x.id === id)!;
@@ -186,10 +186,9 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
         }
         if (!tipteKapali && !kalip.includes("komisyonlar")) assert.match(html, /sube=tuzla/, `${sube} ${kalip}: Tuzla'ya düğme`);
       }
-      // Bugün (KP-56): perakende Nairobi'de parasız içerikle açık, kafe Mombasa'da para ekranı olarak kapalı; eylem kapısı aynı
-      const bugunAcik = sube === "nairobi";
-      assert.equal((await kapi.tipKapisi("/panel/bugun", { admin: true })) === null, bugunAcik, `${sube}: Bugün ${bugunAcik ? "açık" : "kapalı"}`);
-      assert.equal((await ekran.paraKapaliHatasi("/panel/bugun")) === null, bugunAcik, `${sube}: Bugün'ün eylem kapısı sayfayla aynı`);
+      // Bugün: perakende Nairobi'de parasız içerikle (KP-56), kafe Mombasa'da şubenin para biriminde (P8) açık; eylem kapısı aynı
+      assert.equal(await kapi.tipKapisi("/panel/bugun", { admin: true }), null, `${sube}: Bugün açık`);
+      assert.equal(await ekran.paraKapaliHatasi("/panel/bugun"), null, `${sube}: Bugün'ün eylem kapısı sayfayla aynı`);
     }
   });
 

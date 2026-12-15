@@ -7,7 +7,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { GrowthPill } from "@/components/ui/misc";
 import { diffMatters, paymentShares, type BranchDayRow, type BranchDaySummary, type Payments } from "@/lib/branch-day";
-import { pct, tl } from "@/lib/format";
+import { pct, type ParaBicimi } from "@/lib/format";
 import { longDateTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
 
@@ -25,10 +25,10 @@ const signedPct = (g: number) => `${g >= 0.0005 ? "+" : ""}${pct(g, Math.abs(g) 
 /** "Perşembe" → "geçen perşembe" */
 const lastWeekLabel = (day: string) => `geçen ${longDateTR(day).split(" ")[2]?.toLocaleLowerCase("tr-TR") ?? "hafta"}`;
 
-function Change({ value, day, before }: { value: number | null; day: string; before: number | null }) {
+function Change({ value, day, before, para }: { value: number | null; day: string; before: number | null; para: ParaBicimi }) {
   if (value === null) return null;
   return (
-    <span title={`${lastWeekLabel(day)}: ${tl(before)}`} className="inline-flex">
+    <span title={`${lastWeekLabel(day)}: ${para.tl(before)}`} className="inline-flex">
       <GrowthPill value={value}>
         {signedPct(value)}
         <span className="sr-only"> ({lastWeekLabel(day)} gününe göre)</span>
@@ -37,7 +37,7 @@ function Change({ value, day, before }: { value: number | null; day: string; bef
   );
 }
 
-function BranchLine({ row, day }: { row: BranchDayRow; day: string }) {
+function BranchLine({ row, day, para }: { row: BranchDayRow; day: string; para: ParaBicimi }) {
   const href = `/panel/kasa?gun=${day}&sube=${encodeURIComponent(row.id)}`;
   if (row.revenue === null) {
     return (
@@ -53,7 +53,7 @@ function BranchLine({ row, day }: { row: BranchDayRow; day: string }) {
   }
   const facts = [
     row.receipts !== null ? `${row.receipts} fiş` : null,
-    row.avgReceipt !== null ? `ort. ${tl(row.avgReceipt)}` : null,
+    row.avgReceipt !== null ? `ort. ${para.tl(row.avgReceipt)}` : null,
     row.source === "asilpos" ? "AsilPOS gün sonu" : row.source === "modpos" ? "Eski kasa kaydından" : null,
   ].filter(Boolean);
   return (
@@ -62,15 +62,15 @@ function BranchLine({ row, day }: { row: BranchDayRow; day: string }) {
         <span className="flex items-center justify-between gap-3">
           <span className="min-w-0 truncate text-sm font-medium text-ink">{row.name}</span>
           <span className="flex shrink-0 items-center gap-2">
-            <span className="text-sm font-semibold tabular text-ink">{tl(row.revenue)}</span>
-            <Change value={row.change} day={day} before={row.lastWeek} />
+            <span className="text-sm font-semibold tabular text-ink">{para.tl(row.revenue)}</span>
+            <Change value={row.change} day={day} before={row.lastWeek} para={para} />
           </span>
         </span>
         <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-mute">
           <span>{facts.join(" · ")}</span>
           {diffMatters(row.cashDiff) ? (
             <Badge tone={row.cashDiff < 0 ? "red" : "amber"}>
-              Kasa {row.cashDiff < 0 ? "eksik" : "fazla"} {tl(Math.abs(row.cashDiff))}
+              Kasa {row.cashDiff < 0 ? "eksik" : "fazla"} {para.tl(Math.abs(row.cashDiff))}
             </Badge>
           ) : null}
         </span>
@@ -82,9 +82,10 @@ function BranchLine({ row, day }: { row: BranchDayRow; day: string }) {
 /**
  * Bugün · "Şubelerde dün / bugün" (yalnız yönetici; docs/BUGUN.md). Design Lab'in "Şube günlük ciro özeti"nden B (şube
  * satırları, gün sonu ve kasa durumu) ile C'nin (büyük toplam, ödeme dağılımı) birleşimi. Gün: bütün şubeler bugünü
- * kapattıysa bugün, yoksa dün (src/lib/branch-day.ts pickDay). Satır o şubenin o günkü kasasına götürür.
+ * kapattıysa bugün, yoksa dün (src/lib/branch-day.ts pickDay). Satır o şubenin o günkü kasasına götürür. `para`: verinin
+ * okunduğu kapsamın biçimi (loadBranchDay'in kapsamı, `seciliPara(await areaScope("karsilastirma"))`; sayfanın seçimi değil)
  */
-export function TodayBranches({ data }: { data: BranchDaySummary }) {
+export function TodayBranches({ data, para }: { data: BranchDaySummary; para: ParaBicimi }) {
   const shares = paymentShares(data.payments);
   const reported = data.rows.length - data.missing;
   // Son sekiz günün çizgisi (Arc sparkline): gün sonu gelmeyen gün çizilmez, eksik şubeli gün adında söylenir
@@ -108,7 +109,7 @@ export function TodayBranches({ data }: { data: BranchDaySummary }) {
             {data.missing ? `${reported} / ${data.rows.length} şubenin cirosu` : data.rows.length > 1 ? `${data.rows.length} şubenin cirosu` : "Ciro"}
           </p>
           <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className="text-3xl font-semibold tracking-tight tabular text-ink">{tl(data.revenue)}</span>
+            <span className="text-3xl font-semibold tracking-tight tabular text-ink">{para.tl(data.revenue)}</span>
             {data.change !== null ? (
               <GrowthPill value={data.change}>
                 {signedPct(data.change)} {lastWeekLabel(data.day)}
@@ -116,7 +117,7 @@ export function TodayBranches({ data }: { data: BranchDaySummary }) {
             ) : null}
           </div>
           {data.receipts ? <p className="mt-1 text-xs text-ink-mute tabular">{data.receipts} fiş · ödenmez / ikram hariç</p> : null}
-          {trend.length > 1 && trendAvg !== null ? <MoneySparkline className="mt-3" label={`Son ${trend.length} gün`} change={`ort. ${tl(trendAvg)}`} points={trend} /> : null}
+          {trend.length > 1 && trendAvg !== null ? <MoneySparkline className="mt-3" label={`Son ${trend.length} gün`} birim={para.birim} change={`ort. ${para.tl(trendAvg)}`} points={trend} /> : null}
         </div>
 
         {shares.length ? (
@@ -134,7 +135,7 @@ export function TodayBranches({ data }: { data: BranchDaySummary }) {
                     <span className="truncate">{p.label}</span>
                   </span>
                   <span className="tabular text-ink">
-                    {tl(p.value)} <span className="text-ink-mute">{pct(p.share, 0)}</span>
+                    {para.tl(p.value)} <span className="text-ink-mute">{pct(p.share, 0)}</span>
                   </span>
                 </li>
               ))}
@@ -144,7 +145,7 @@ export function TodayBranches({ data }: { data: BranchDaySummary }) {
 
         <ul className="flex flex-col divide-y divide-line">
           {data.rows.map((r) => (
-            <BranchLine key={r.id} row={r} day={data.day} />
+            <BranchLine key={r.id} row={r} day={data.day} para={para} />
           ))}
         </ul>
       </CardContent>

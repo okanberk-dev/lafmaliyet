@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/panel/page-header";
+import { SayfaParasi } from "@/components/panel/para-sayfasi";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
 import { ALL_BRANCHES, BRANCH_PARAM } from "@/lib/branches";
@@ -12,6 +13,7 @@ import { longDateTR, todayTR } from "@/lib/reminders";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
 import { can } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
+import { areaScope } from "@/server/branch-scope";
 import { loadBranchDay } from "@/server/data/branch-day";
 import { loadIcgoruler } from "@/server/data/icgoruler";
 import { loadStockAlert } from "@/server/data/stock-estimate";
@@ -40,21 +42,25 @@ export const metadata: Metadata = { title: "Bugün" };
  * yüklenmez (src/server/data/today.ts). Yeni yazma eylemi yok: hatırlatıcıyı tamamlamak ve ödemeyi "Ödendi" yapmak var
  * olan eylemlerle. Personel girişte burada açılır (src/lib/roles.ts STAFF_HOME). Mağaza şubesinde (KP-56) "Bugün kafede"nin
  * yerinde mağaza kartı; yabancı para birimli mağazada Bugün parasız açılır (para biçimleyen kart çizilmez: bugunKartlari).
+ * Yabancı para birimli kafede (P8) tutarlar şubenin para biriminde (docs/PARA-BICIMI.md); ödemeler kartı ve işletme geneli
+ * satırlar orada yok.
  */
 export default function TodayPage() {
   return (
-    <Suspense
-      fallback={
-        <>
-          <PageHeader path="/panel/bugun" role="staff" title="Bugün" description="Yükleniyor…" />
-          <PageSkeleton rows={6} />
-        </>
-      }
-    >
-      <EkranKapisi path="/panel/bugun" baslik={<PageHeader path="/panel/bugun" title="Bugün" />}>
-        <TodayContent />
-      </EkranKapisi>
-    </Suspense>
+    <SayfaParasi>
+      <Suspense
+        fallback={
+          <>
+            <PageHeader path="/panel/bugun" role="staff" title="Bugün" description="Yükleniyor…" />
+            <PageSkeleton rows={6} />
+          </>
+        }
+      >
+        <EkranKapisi path="/panel/bugun" baslik={<PageHeader path="/panel/bugun" title="Bugün" />}>
+          <TodayContent />
+        </EkranKapisi>
+      </Suspense>
+    </SayfaParasi>
   );
 }
 
@@ -74,7 +80,7 @@ async function TodayContent() {
   // İçgörülerin kısa hâli (AI1-a, docs/ICGORULER.md) yalnız yöneticide (tutar taşır) ve yalnız kasa satırlarından çıkanlarla
   // (hesap motoru yüklenmez: Bugün hızlı açılsın); öteki içgörüler Genel bakış'ta
   // Mağaza kartı (KP-56): yalnız tek mağaza seçiliyken ve stok açıkken; kafede ve "Tümü"de mağaza tablolarına sorgu yok
-  const [data, branchDay, stockAlert, shifts, icgoruler, tip, para, magaza] = await Promise.all([
+  const [data, branchDay, stockAlert, shifts, icgoruler, tip, para, magaza, bicim, subeBicimi] = await Promise.all([
     loadToday(user),
     can(user.role, "rapor.sube") ? safe(loadBranchDay()) : Promise.resolve(null),
     // Sürekli stoktan gelen satırda personele miktar yok (K9; ST1-5b)
@@ -86,11 +92,16 @@ async function TodayContent() {
     // Para birimi (P3, KP-56): Bugün Türk lirası olmayan şubede yalnız mağazada açık ve orada parasız
     seciliParaBirimi(),
     loadMagazaKarti(user),
+    // Tutarların biçimi seçili şubenin para biriminde (P8; "Tümü"de ve Türkiye şubesinde Türk lirası, bugünkü gibi)
+    seciliPara(),
+    // Şubelerin günü karşılaştırma alanının kapsamıyla okunur (loadBranchDay): biçim de aynı kapsamdan
+    // şube-ayrımı: alan.karsilastirma
+    can(user.role, "rapor.sube") ? areaScope("karsilastirma").then((k) => seciliPara(k)) : null,
   ]);
   const now = data.facts.now;
   const kart = bugunKartlari(tip, para);
   // Satırların tutarı seçili şubenin para biriminde (P8a: Kenya'da açık kalan kasa satırı KES); Tümü ve Türkiye'de bugünkü gibi
-  const tasks = acikIsler(dayTasks(data.facts, await seciliPara()), tip, para);
+  const tasks = acikIsler(dayTasks(data.facts, bicim), tip, para);
   const summary = daySummary(tasks, data.reminders?.length ?? 0);
   // Tükenen ürünler sonda (satış tahmini 4 Kasım 2026'da kaldırıldı)
   const soldOut = soldOutLine(data.facts);
@@ -107,16 +118,18 @@ async function TodayContent() {
       {/* Geniş ekranda solda Yapılacaklar, sağda kartlar (Kasa sayfasının düzeni); telefonda tek sütun, bu sırayla.
           Yöneticide sağ sütunun başında şubelerin günü (Design Lab: şube günlük ciro özeti) */}
       <div className="grid gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
-        <TodayTasks tasks={tasks} admin={user.role === "admin" && kart.para} />
+        {/* "Ayın işleri Genel bakış'ta" bağlantısı yalnız Genel bakış açıkken (yabancı para birimli şubede kapalı) */}
+        <TodayTasks tasks={tasks} admin={user.role === "admin" && kart.genelBakis} />
         <div className="min-w-0 space-y-4 lg:space-y-6">
           {/* Mağazada (KP-56) günün işi mağaza kartında: sağ sütunun başında */}
           {magaza ? <TodayStore kart={magaza} vardiya={todayShiftText(shifts ?? [], magaza.dil)} /> : null}
-          {/* Para biçimleyen kartlar yalnız Türk lirasıyla (yabancı para birimli mağazada Bugün parasız; bugunKartlari) */}
-          {kart.para && branchDay ? <TodayBranches data={branchDay} /> : null}
-          {kart.para && icgoruler ? <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} kisa /> : null}
+          {/* Para biçimleyen kartlar şubenin para biriminde (yabancı para birimli mağazada Bugün parasız; bugunKartlari) */}
+          {kart.para && branchDay && subeBicimi ? <TodayBranches data={branchDay} para={subeBicimi} /> : null}
+          {kart.para && icgoruler ? <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} birim={bicim.birim} kisa /> : null}
           {kart.para && stockAlert ? <StockAlertCard data={stockAlert} /> : null}
           <TodayReminders items={data.reminders} renderedAt={data.renderedAt} />
-          {kart.para && data.payments ? (
+          {kart.odemeler && data.payments ? (
+            // para-ağacı: ödemeler işletme geneli Türk lirası; kart yabancı şubede çizilmez
             <DashboardPayments
               items={data.payments}
               {...(data.paymentsSharedHidden > 0 ? { note: sharedRecordsNote(data.paymentsSharedHidden), noteHref: `/panel/hatirlaticilar?${BRANCH_PARAM}=${ALL_BRANCHES}` } : {})}

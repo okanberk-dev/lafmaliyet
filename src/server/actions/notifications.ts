@@ -539,7 +539,7 @@ async function modelNotifications(): Promise<{ priceNote: PanelNotification[]; w
   // Hammadde zammı: kimlik ürün sayısı ve son zam tarihinden (İstanbul günü, E-70); yeni zam ya da yeni ürün gelince
   // yeniden okunmamış olur
   const prices = await loadPriceAlerts(model).catch(() => null);
-  const zam = prices ? priceAlert(prices.changes, prices.actionable, prices.loss.totalLoss) : null;
+  const zam = prices ? priceAlert(prices.changes, prices.actionable, prices.loss.totalLoss, ANA_PARA_BICIMI) : null;
   const lastChange = prices?.changes.map((c) => dayTR(c.changedAt)).sort().at(-1) ?? "";
   const priceNote: PanelNotification[] =
     zam && prices

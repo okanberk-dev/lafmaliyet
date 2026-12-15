@@ -72,7 +72,7 @@ function sp<T extends Icgoru | null | undefined>(x: T): T {
   return x ? ({ ...x, baslik: nb(x.baslik), konu: nb(x.konu), rakam: nb(x.rakam), neden: nb(x.neden) } as T) : x;
 }
 const kasaIcgoruleri = (g: CiroGirdisi) => kasaHam(g, ANA_PARA_BICIMI).map((x) => sp(x));
-const subeIcgoruleri = (...a: Parameters<typeof subeHam>) => subeHam(...a).map((x) => sp(x));
+const subeIcgoruleri = (g: Parameters<typeof subeHam>[0], onek: boolean) => subeHam(g, onek, ANA_PARA_BICIMI).map((x) => sp(x));
 const kasaFarkiIcgorusu = (...a: Parameters<typeof kasaFarkiHam>) => sp(kasaFarkiHam(...a));
 const fireIcgorusu = (...a: Parameters<typeof fireHam>) => sp(fireHam(...a));
 const personelCiroIcgorusu = (...a: Parameters<typeof personelHam>) => sp(personelHam(...a));
@@ -528,11 +528,11 @@ test("kişi adı ve maaş içgörü metnine girmez (personel yalnız oran)", () 
 
 // ---------------------------------------------------------------- kart (sunucuda çizilir)
 
-async function render(props: { items: Icgoru[]; veri: boolean; kisa?: boolean }): Promise<string> {
+async function render(props: { items: Icgoru[]; veri: boolean; kisa?: boolean; birim?: string }): Promise<string> {
   const { renderToStaticMarkup } = await import("react-dom/server");
   const { createElement } = await import("react");
   const { IcgoruKarti } = await import("../src/app/panel/icgoruler-card");
-  const html = renderToStaticMarkup(createElement(IcgoruKarti, props));
+  const html = renderToStaticMarkup(createElement(IcgoruKarti, { birim: "TRY", ...props }));
   return html
     .replace(/<[^>]+>/g, " ")
     .replace(/&#x27;/g, "'")

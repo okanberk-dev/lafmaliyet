@@ -21,12 +21,11 @@ import { isAsilposDay } from "@/lib/asilpos/switch";
 import type { TillRow } from "@/lib/cash-month";
 import { CASH_TOLERANCE } from "@/lib/cash-report";
 import { dayRevenue } from "@/lib/cash-revenue";
-import { monthLabel, num, pct, type ParaBicimi } from "@/lib/format";
+import { monthLabel, num, paraEki, pct, type ParaBicimi } from "@/lib/format";
 import { kurus } from "@/lib/money";
 import { cellReader, comparePairs, diffText, mondayOf, pickKiyasDay, type KiyasBranch, type KiyasInput } from "@/lib/kiyas";
 import { switchDayFor, type SwitchDays } from "@/lib/pos/tills";
 import { addDays, dayMonthTR, shiftMonth } from "@/lib/reminders";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 
 import type { Model, ProductStatus } from "./engine";
 
@@ -394,7 +393,7 @@ export function kasaFarkiIcgorusu(g: { sube: IcgoruSube; onek: boolean }, s: Kas
     konu,
     baslik: prefix(g.sube, g.onek, konu),
     rakam: `Toplam ${diffText(s.toplam, para)} · son rapor ${dayMonthTR(s.son)}`,
-    neden: `Son ${s.gun} kasa raporunda sayılan nakit olması gerekenden ${num(CASH_TOLERANCE)} ₺'den fazla eksikti; art arda ${e.orta} günden dikkat, ${e.yuksek} günden önemli sayılır.`,
+    neden: `Son ${s.gun} kasa raporunda sayılan nakit olması gerekenden ${num(CASH_TOLERANCE)} ${paraEki(para, "den")} fazla eksikti; art arda ${e.orta} günden dikkat, ${e.yuksek} günden önemli sayılır.`,
     href: "/panel/raporlar/kayip",
     bak: "Kayıp önleme",
     onem: s.gun >= e.yuksek ? "yuksek" : "orta",
@@ -594,10 +593,8 @@ export interface SubeGirdisi extends Omit<CiroGirdisi, "onek"> {
   model?: ModelOlgulari | null;
 }
 
-/** Bir şubenin bütün içgörüleri (sıralanmamış) */
-export function subeIcgoruleri(g: SubeGirdisi, onek: boolean): Icgoru[] {
-  // tests/para-altin.test.ts bu işlevi parasız çağırır (dosya değişmez): biçim burada ana para birimi
-  const para = ANA_PARA_BICIMI;
+/** Bir şubenin bütün içgörüleri (sıralanmamış); tutarlar şubenin para biriminde (`para`: subeParasi(şube)) */
+export function subeIcgoruleri(g: SubeGirdisi, onek: boolean, para: ParaBicimi): Icgoru[] {
   const sube: IcgoruSube = { id: g.sube.id, name: g.sube.name };
   const out: (Icgoru | null)[] = [...kasaIcgoruleri({ ...g, onek }, para)];
   if (g.kasaFarklari) out.push(kasaFarkiIcgorusu({ sube, onek }, kasaFarkiSerisi(g.kasaFarklari, g.today), para));

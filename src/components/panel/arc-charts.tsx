@@ -7,7 +7,7 @@
 import { BarChart } from "@/components/arc/bar-chart/bar-chart";
 import { LineChart, type LineChartSeries } from "@/components/arc/line-chart/line-chart";
 import { Sparkline } from "@/components/arc/sparkline/sparkline";
-import { num, tl } from "@/lib/format";
+import { num, paraBicimi, tl } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Eksen etiketi: 12 B, 1,2 Mn (charts.tsx ile aynı kısaltma) */
@@ -17,8 +17,6 @@ function compactTl(v: number): string {
   if (a >= 1_000) return `${num(v / 1_000, 0)} B`;
   return num(v, 0);
 }
-
-const money = (v: number) => tl(v);
 
 export interface YearPoint {
   /** YYYY-MM */
@@ -52,7 +50,7 @@ export function YearLineChart({ data, label, className }: { data: YearPoint[]; l
         categoryLabel="Ay"
         series={yearSeries(area)}
         data={data.map((d) => ({ key: d.key, label: d.label, axisLabel: d.axis, values: { revenue: d.revenue, expenses: d.expenses, profit: d.profit } }))}
-        formatValue={money}
+        formatValue={(v) => tl(v)}
         formatTick={compactTl}
         height={260}
         emptyLabel="Bu yıl için Gelir-gider verisi yok"
@@ -91,10 +89,14 @@ export function DailyRevenueBars({ days, label, period, className }: { days: Day
   );
 }
 
-/** Kısa bir dizinin çizgisi (Bugün › şubelerin son günleri); tek noktada çizilmez */
+/**
+ * Kısa bir dizinin çizgisi (Bugün › şubelerin son günleri); tek noktada çizilmez. `birim`: tutarların para birimi
+ * (sunucudan metin; biçimleyici burada kurulur, işlev sunucudan istemciye geçmez)
+ */
 export function MoneySparkline({
   points,
   label,
+  birim,
   value,
   change,
   tone = "accent",
@@ -102,6 +104,7 @@ export function MoneySparkline({
 }: {
   points: { label: string; value: number }[];
   label: string;
+  birim: string;
   /** Başlıktaki rakam (ör. son günün cirosu) */
   value?: string;
   /** Sağdaki kısa not; ok tuşlarıyla gezerken yerini noktanın gününe bırakır */
@@ -110,6 +113,7 @@ export function MoneySparkline({
   className?: string;
 }) {
   if (points.length < 2) return null;
+  const para = paraBicimi(birim);
   return (
     <div className={cn("arc", className)}>
       <Sparkline
@@ -119,7 +123,7 @@ export function MoneySparkline({
         value={value}
         change={change}
         tone={tone}
-        formatValue={money}
+        formatValue={(v) => para.tl(v)}
         width={320}
         height={40}
       />
