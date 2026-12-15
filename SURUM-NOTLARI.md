@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.85.0 (15 Aralık 2026)
 
-- Kenya şubesinde Kasa raporu ve kasa raporu e-postası şubenin para biriminde (Kenya şilini, kuruşsuz) yazılır; bu şubede düzeltme ve silme istekleri şimdilik gönderilmez, yönetici raporu Kasa raporundan düzeltir. Türkiye şubelerinde hiçbir şey değişmedi.
+- Kenya şubesinde Kasa raporu ve kasa raporu e-postası şubenin para biriminde (Kenya şilini, kuruşsuz) yazılır; bu şubede düzeltme, silme ve kafe kapalıydı bildirimi şimdilik gönderilmez, yönetici raporu Kasa raporundan düzeltir ve kapalı günü kendisi işaretler. Türkiye şubelerinde hiçbir şey değişmedi.
 
 ## 0.84.0 (15 Aralık 2026)
 

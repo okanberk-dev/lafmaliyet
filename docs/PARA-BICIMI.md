@@ -158,9 +158,11 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   Ortak kasa bileşenleri (form, döküm, fark listesi, fotoğraflar) isteğe bağlı `birim` alır: Onaylar'ın kartı isteğin
   şubesinin para birimini verir, verilmezse sayfanın seçimi. E-posta, işlem geçmişi ve zil satırı kaydın şubesinden
   (`kayitParasi`, `subeninParasi`, `subeParasi`); `cikti-para`'da kasa raporu e-postası ve bildirimi `hazir`. KES
-  kesirsizdir: form ve sunucu küsuratı reddeder (`kesirAsar`, `KESIRSIZ_TUTAR`). Onaylar "para" kalır: yabancı şubede kasa
-  istekleri (düzeltme, silme, geç rapor, kasadan çıkan değişikliği, fotoğraf kaldırma) sunucuda
-  `CASH_REQUEST_TEXT.foreignCurrency` ile reddedilir, ekran düğmelerini gizler. WhatsApp metni yalnız Türkiye tipinde.
+  kesirsizdir: form ve sunucu küsuratı reddeder (`kesirAsar`, `KESIRSIZ_TUTAR`; yazarkasa bölümünün tutarları ve oran
+  dökümü dahil). Onaylar "para" kalır: yabancı şubede kasa istekleri (düzeltme, silme, geç rapor, kasadan çıkan
+  değişikliği, fotoğraf kaldırma) sunucuda `CASH_REQUEST_TEXT.foreignCurrency`, "Kafe kapalıydı" bildirimi
+  `CLOSED_TEXT.foreignCurrency` ile reddedilir, ekran düğmelerini gizler (yönetici günü Kasa raporundan doğrudan
+  işaretler). WhatsApp metni yalnız Türkiye tipinde.
   Satır içi istisnalar (`// para-ağacı:`): ModPOS föyü, site satırı, AsilPOS fotoğraf e-postası ve okuma istemi, cari bağı.
   P12 borcu: AsilPOS günü, fotoğraf okuma ve gün sonu e-postası yabancı şubede yok; Onaylar ve haftalık özetin kasa
   geçmişi Türk lirası.

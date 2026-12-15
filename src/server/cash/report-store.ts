@@ -149,6 +149,8 @@ export type ReportInput = z.output<typeof reportSchema>;
 
 /** Formun tutar alanları (formun LABELS'ı): kesirsiz para biriminde (KES) küsurat reddedilir */
 const KASA_TUTARLARI = ["zTotal", "cash", "card", "mealCard", "online", "other", "openingCash", "cashIn", "cashOut", "countedCash", "handedOver", "bankPos", "offRevenue", "discounts"] as const;
+/** Yazarkasa bölümünün tutarları (oran dökümü ayrıca): aynı kural */
+const OKC_TUTARLARI = ["okcTotal", "okcVatTotal", "okcCash", "okcCard", "okcMealCard", "okcOther"] as const;
 
 /**
  * Formun yazarkasa alanları kayıtlı biçime (plan §3.2, §6.1; form aynı kuralı okcFormError ile söyler): bölüm boş
@@ -597,10 +599,12 @@ export async function saveCashReport(db: DB, me: CashActor, input: ReportInput, 
   if (data.date > businessDate(now)) throw new UserError("İleri bir günün raporu girilemez");
   // Kesirsiz para biriminde (KES) küsuratlı tutar yazılmaz (form da reddeder); Türk lirası değişmez
   const para = await kayitParasi(branchId);
-  if (KASA_TUTARLARI.some((k) => {
-    const v = data[k];
-    return typeof v === "number" && kesirAsar(v, para);
-  }))
+  const kesirli = (v: unknown) => typeof v === "number" && kesirAsar(v, para);
+  if (
+    KASA_TUTARLARI.some((k) => kesirli(data[k])) ||
+    OKC_TUTARLARI.some((k) => kesirli(data[k])) ||
+    (data.okcVat ?? []).some((l) => kesirli(l.total) || kesirli(l.vat))
+  )
     throw new UserError(KESIRSIZ_TUTAR);
   if (me.role !== "admin" && !staffCanReport(data.date, now)) {
     // 05:00 dönüşü: dünün formu artık geç rapor (yöneticinin onayıyla); yazılanlar formda kalır
