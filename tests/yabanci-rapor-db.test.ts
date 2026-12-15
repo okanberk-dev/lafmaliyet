@@ -17,12 +17,10 @@
 // Çalıştırma: TEST_DATABASE_URL=postgres://localhost/<boş db> npm run test:db -- tests/yabanci-rapor-db.test.ts
 
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
 import { and, eq } from "drizzle-orm";
-import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
-import { prerenderToNodeStream } from "react-dom/static";
+import type { ReactElement, ReactNode } from "react";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
 import { KESIRSIZ_TUTAR } from "../src/lib/para";
@@ -30,6 +28,7 @@ import { YABANCI_KAR_HEDEFI, YABANCI_PNL_HUCRESI } from "../src/lib/yabanci-rapo
 import * as s from "../src/server/db/schema";
 
 import { girisYap, KENYA, KENYA_TUTAR, kur, type Ortam } from "./helpers/para-altin-db";
+import { ciz, istemciKancalari, metin } from "./helpers/sunucu-cizimi";
 
 const SERVER_URL = process.env.YABANCI_RAPOR_TEST_DATABASE_URL;
 const DB_NAME = `laffogato_yabanci_rapor_${process.pid}`;
@@ -41,97 +40,6 @@ const KES_IZ = /777\.777\s+KES/;
 /** Ad eşlemesinin ret metni (src/lib/ad-esleme.ts yabanciSatirMetni) */
 const P7_RET = /başka para birimiyle \(KES\) çalışıyor; satışları paneldeki ürünlere bağlanmaz/;
 
-const require = createRequire(import.meta.url);
-// Stil modülleri (grafik bileşenleri): sınıf adı yerine adın kendisi
-require.extensions[".css"] = (m) => {
-  m.exports = new Proxy({}, { get: (_, key) => (key === "__esModule" ? false : typeof key === "string" ? key : undefined) });
-};
-
-/**
- * Sunucu ağacının async bileşenlerini (sayfanın içeriği, kapı, içgörü bölümü) çağırıp çözer; istemci ve eşzamanlı
- * bileşenler çizime kalır. Prop'taki öğeler de (başlığın düğmeleri, kapının başlığı) çözülür
- */
-async function coz(node: unknown): Promise<unknown> {
-  if (Array.isArray(node)) return Promise.all(node.map(coz));
-  if (!isValidElement(node)) return node;
-  const el = node as ReactElement<Record<string, unknown>>;
-  const t = el.type as unknown;
-  if (typeof t === "function" && t.constructor.name === "AsyncFunction") return coz(await (t as (p: unknown) => Promise<unknown>)(el.props));
-  const props: Record<string, unknown> = {};
-  let degisti = false;
-  for (const [k, v] of Object.entries(el.props ?? {})) {
-    if (isValidElement(v) || Array.isArray(v)) {
-      props[k] = await coz(v);
-      degisti = true;
-    }
-  }
-  return degisti ? cloneElement(el, props) : el;
-}
-
-/** Ağacı söz çözülene dek bekleyerek çizer (React'in akışlı ön çizimi: useParaBicimi'nin sözü, Suspense) */
-async function ciz(node: unknown): Promise<string> {
-  const { prelude } = await prerenderToNodeStream((await coz(node)) as ReactNode);
-  const parcalar: Buffer[] = [];
-  for await (const p of prelude) parcalar.push(Buffer.from(p as Uint8Array));
-  return Buffer.concat(parcalar).toString("utf8").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
-}
-
-/** Boş öğeler (kapanış etiketi yok) */
-const BOS = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
-
-/**
- * Ekran okuyucunun okuduğu metin: etiketler, betik ve stil gövdeleri, yorumlar ve `aria-hidden` altı atılır (kayan sayacın
- * hane şeritleri değil son değeri: "777.777 KES"); etiket sınırı boşluk olur. Düzenli ifadeyle süzmez, baştan sona tarar
- * (yalnız React'in sunucu çıktısını okur; süzgeç değildir)
- */
-function metin(html: string): string {
-  const kucuk = html.toLowerCase();
-  let out = "";
-  let gizli = 0;
-  let i = 0;
-  while (i < html.length) {
-    if (html[i] !== "<") {
-      const j = html.indexOf("<", i);
-      const son = j < 0 ? html.length : j;
-      if (!gizli) out += html.slice(i, son);
-      i = son;
-      continue;
-    }
-    if (html.startsWith("<!--", i)) {
-      const j = html.indexOf("-->", i + 4);
-      i = j < 0 ? html.length : j + 3;
-      continue;
-    }
-    const kapanis = html.indexOf(">", i);
-    if (kapanis < 0) break;
-    const ic = html.slice(i + 1, kapanis);
-    i = kapanis + 1;
-    out += " ";
-    const kapatan = ic.startsWith("/");
-    const govde = kapatan ? ic.slice(1) : ic;
-    let k = 0;
-    while (k < govde.length && /[\w-]/.test(govde[k])) k++;
-    const ad = govde.slice(0, k).toLowerCase();
-    if (!ad) continue;
-    if (kapatan) {
-      if (gizli) gizli--;
-      continue;
-    }
-    if (ad === "script" || ad === "style") {
-      // Gövde atlanır: kapanış etiketine dek (büyük küçük harf fark etmez)
-      const j = kucuk.indexOf(`</${ad}`, i);
-      const jk = j < 0 ? -1 : html.indexOf(">", j);
-      i = jk < 0 ? html.length : jk + 1;
-      continue;
-    }
-    const nitelik = govde.slice(k);
-    if (nitelik.endsWith("/") || BOS.has(ad)) continue;
-    if (gizli) gizli++;
-    else if (/\baria-hidden(="true")?(\s|\/?$)/.test(nitelik)) gizli = 1;
-  }
-  return out;
-}
-
 describe("Genel bakış, Satışlar ve Gelir-gider yabancı para birimli şubede (P10a), veritabanında", { skip: !SERVER_URL && "YABANCI_RAPOR_TEST_DATABASE_URL yok" }, () => {
   let o: Ortam;
   type Sayfa = (p: { searchParams: Promise<Record<string, string>> }) => unknown;
@@ -141,22 +49,7 @@ describe("Genel bakış, Satışlar ve Gelir-gider yabancı para birimli şubede
     o = await kur(SERVER_URL!, DB_NAME, "verili");
     await o.db.insert(s.branches).values(MOMBASA);
     // İstemci bileşenlerinin kancaları (yönlendirici, adres) ve Next'in istek dışı işlevleri: sayfalar bunlardan sonra yüklenir
-    const stub = (id: string, exports: unknown) => {
-      const p = require.resolve(id);
-      require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
-    };
-    const nav = require("next/navigation") as Record<string, unknown>;
-    stub("next/navigation", {
-      ...nav,
-      useRouter: () => ({ push() {}, replace() {}, refresh() {}, prefetch() {}, back() {}, forward() {} }),
-      usePathname: () => "/panel",
-      useSearchParams: () => new URLSearchParams(""),
-      useParams: () => ({}),
-      useSelectedLayoutSegment: () => null,
-      useSelectedLayoutSegments: () => [],
-    });
-    const nextServer = require("next/server") as typeof import("next/server");
-    stub("next/server", { ...nextServer, connection: async () => {}, after: () => {} });
+    istemciKancalari("/panel");
     sayfalar.genel = (await import("../src/app/panel/page")).default as never;
     sayfalar.satislar = (await import("../src/app/panel/satislar/page")).default as never;
     sayfalar.gelirGider = (await import("../src/app/panel/gelir-gider/page")).default as never;

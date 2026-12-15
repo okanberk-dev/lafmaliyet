@@ -38,7 +38,7 @@ function Header({ tip, para }: { tip?: SubeTipi | null; para?: string | null } =
       description={descriptionFor(tip)}
       more={MORE}
       // Ekran parasızdır (P3; src/lib/ekran-para.ts): para birimi Türk lirası olmayan şubede de açık, sekmelerden para
-      // biriminde kapalı olanlar (Sabit giderler, Aylık harcamalar, Maaşlar, Avanslar) düşer
+      // biriminde kapalı olanlar (Maaşlar, Avanslar) düşer. Sabit giderler ve Aylık harcamalar P10b'den beri o şubede açık
       tabs={<SectionTabs section="giderler" current="/panel/personel/belgeler" role="admin" tip={tip} para={para} />}
     />
   );

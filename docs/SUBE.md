@@ -788,8 +788,8 @@ birindedir:
 | Sınıf | Anlamı | Para birimi Türk lirası olmayan şubede |
 | --- | --- | --- |
 | Parasız | Tutar göstermez ve yazmaz: Vardiya, Kontrol listeleri (düzenleme ve geçmiş dahil), Hatırlatıcılarım, Personel belgeleri, Tahmini stok, Kullanıcılar, Şubeler, Şube ayarları, Yardım, Hesabım | Açık |
-| Para | Tutar gösterir ya da yazar ve henüz şubenin para birimine geçmedi: geri kalan 38 ekran (Onaylar, Giderler, Ürünler, Raporlar, Ayarlar…) | Kapalı |
-| Hazır | Şubenin para birimine geçti: Kasa raporu (P8a; kasanın şubesinin para biriminde, KES kuruşsuz), Bugün (P8; mağazada parasız, aşağıda), Genel bakış, Satışlar ve Gelir-gider (P10a; Türkiye'ye özgü kartlar düşer, aşağıda) ve mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım ekranı (KP-24b: yöneticinin farkın değeri) | Açık |
+| Para | Tutar gösterir ya da yazar ve henüz şubenin para birimine geçmedi: geri kalan 34 ekran (Onaylar, Maaşlar, Ürünler, Şube karşılaştırma, Ayarlar…) | Kapalı |
+| Hazır | Şubenin para birimine geçti: Kasa raporu (P8a; kasanın şubesinin para biriminde, KES kuruşsuz), Bugün (P8; mağazada parasız, aşağıda), Genel bakış, Satışlar ve Gelir-gider (P10a; Türkiye'ye özgü kartlar düşer, aşağıda), Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme (P10b; yalnız şubenin kendi kayıtları, aşağıda) ve mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım ekranı (KP-24b: yöneticinin farkın değeri) | Açık |
 
 - **Bugün mağaza (perakende) şubesinde parasız açılır** (KP-56, 14 Aralık 2026): Nairobi gibi para birimi Türk lirası
   olmayan mağazada Bugün kapalı değildir; para biçimleyen kart (Şubelerde dün / bugün, İçgörüler, kritik stok, Yaklaşan
@@ -808,9 +808,19 @@ birindedir:
   bağlanmaz, P7); Gelir-gider'de salt okunur yıl tablosu (açık gün, KDV dahil ciro, şubenin kendi sabit giderleri ve
   harcamaları). Kâr hedefi ve Gelir-gider'in elle hücresi o şubede reddedilir; Türkiye ürününe bağlayan ve ürün açan
   Satışlar eylemleri P7'nin metniyle reddedilir. Kart kart liste [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
-- **Kafenin hazır ekranları Kasa raporu, Bugün, Genel bakış, Satışlar ve Gelir-gider** (öbür hazır ekranlar mağazanın).
-  Biçimleyicinin temeli geldi (P5; `paraBicimi`, `seciliPara`, `useParaBicimi`; adımlar [PARA-BICIMI.md](PARA-BICIMI.md));
-  sıradaki iş P10b (Giderler, Aylık harcamalar, Zayi & ikram, Raporlar). Ekranını dönüştüren iş onu "hazır"a taşır ve
+- **Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme yabancı para birimli şubede açık** (P10b, 0.91.0,
+  15 Aralık 2026): şubenin kendi kalemleri, harcamaları, zayi kayıtları ve kasa farkları şubenin para biriminde (KES
+  kuruşsuz) yazılır ve gösterilir; para dönüşümü yok. Maaşlar, kira stopajı, faturadaki KDV, başabaş, işletme geneli
+  kalemler ve harcamalar, faturalar ve zayi ile ikramın malzeme maliyeti (Türk lirası reçete) çizilmez; başta not neyin
+  neden düştüğünü söyler. Formda yalnız aynı para birimli şubeler seçilir, "İşletme geneli" yok. Tutar yazan eylem
+  kaydın şubesine bakar (`ayniParaKaydi`): Tuzla ya da "Tümü" seçiliyken yabancı şubenin kaydına, yabancı şube
+  seçiliyken Türkiye şubesinin ya da işletme genelinin kaydına yazılmaz. Personelin zayi isteği o şubede gönderilmez
+  (Onaylar kapalı). Şube karşılaştırma, İşçilik / ciro ve Kaçak raporu "para"da kaldı (KDV hariç ciro ve bordro P11,
+  reçete maliyeti ve sayım P12). Ayrıntı [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
+- **Kafenin hazır ekranları Kasa raporu, Bugün, Genel bakış, Satışlar, Gelir-gider, Sabit giderler, Aylık harcamalar,
+  Zayi & ikram ve Kayıp önleme** (öbür hazır ekranlar mağazanın; mağazada Zayi & ikram tipte kapalı). Biçimleyicinin
+  temeli geldi (P5; `paraBicimi`, `seciliPara`, `useParaBicimi`; adımlar [PARA-BICIMI.md](PARA-BICIMI.md)); sıradaki
+  işler P11 (KDV hariç ciro) ve P12 (kasanın günü). Ekranını dönüştüren iş onu "hazır"a taşır ve
   sekme çubuğuna seçili şubenin para birimini verir; hazır ekranın ağacı tl ailesini doğrudan almaz, "₺" / " TL" yazmaz.
 
 ### Para birimi: kapalı ekranlar ve eylemler
@@ -823,8 +833,7 @@ birindedir:
   şubenin para biriminde henüz gösterilmiyor" der; düğmeler yalnız ekranın gerçekten açık olduğu şubelere götürür
   (`EkranKapisi`, `tipKapisi`; kontrol sunucuda, kapalıyken ekranın verisi okunmaz). Hem tipte hem para biriminde
   kapalı ekranda tipin metni gelir. Alt menüde kapalı öğelerin yerine Vardiya ve Kontrol listeleri girer.
-- **Eylemler sunucuda reddedilir**: tutar yazan eylemler (aylık harcama, sabit gider ve yatırım, personel avansı, zayi ve
-  geç zayi isteği, şube fiyatları, kasadaki
+- **Eylemler sunucuda reddedilir**: tutar yazan eylemler (personel avansı, şube fiyatları, kasadaki
   fiyatların işaretlenmesi, faturanın ve faturanın şubesinin yazımı, cari borç ve ödeme, ödeme hatırlatıcısı, tedarikçi
   kartı ve geçmişi, mal girişi, transfer ve iptali, stok defteri, sayımın ek kalemleri, maaşlar) kaydın şubesi (formun
   şubesi ya da seçili şube) yabancı para birimliyse "… bu şubenin para biriminde henüz kullanılamıyor" döner
@@ -832,9 +841,12 @@ birindedir:
   kapsama değil, **kaydın şubesine** de bakar: Tuzla ya da "Tümü" seçiliyken de yabancı para birimli şubeye mal girişi,
   transfer ya da maaş yazılmaz (transferde iki uç; Maaşlar'da kişinin eski ve yeni şubesi, yalnız ad ve sıra serbest,
   çünkü "Tümü" listeyi bütün kaydeder). "Geri al" uçları (harcama, fatura) kaydetmenin kapısından geçer. Hazır ekranın
-  eylemini para kapısı reddetmez: Satışlar'ın ay bilgisi ve satış satırı ile Gelir-gider'in açık günü P10a'dan beri
-  şubenin para biriminde yazılır (KES'te küsurat reddedilir); Gelir-gider'in elle hücresi ve kâr hedefi yabancı şubede
-  kendi metinleriyle, ürüne bağlama ve ürün açma P7'nin metniyle reddedilir.
+  eylemini para kapısı reddetmez: Satışlar'ın ay bilgisi ve satış satırı ile Gelir-gider'in açık günü P10a'dan, sabit
+  gider, yatırım ve aylık harcama P10b'den beri şubenin para biriminde yazılır (KES'te küsurat reddedilir; kaydın şubesi
+  başka para birimindeyse "Bu kayıt başka bir para biriminde tutuluyor…"). Gelir-gider'in elle hücresi ve kâr hedefi
+  yabancı şubede kendi metinleriyle, ürüne bağlama ve ürün açma P7'nin metniyle reddedilir; elle hücre yabancı şubenin
+  sabit giderine hiçbir kapsamda yazılmaz. Zayi ve geç zayi isteği P10b'den beri bu kapıdan geçmez: kayıt adetle
+  yazılır, personelin isteği yabancı şubede Onaylar kapalı olduğu için reddedilir.
 - **Faturanın şubesi Türk lirasıyla çalışan şubedir**: yabancı para birimli şube fatura penceresinin, toplu "Şube ata…"nın
   ve tedarikçi kartının "Faturaların şubesi" seçeneklerinde yoktur, eylem reddeder (`invoiceBranchError`). Eski kayıtta
   kalmış böyle bir kart varsayılanı ya da Paraşüt hesabının şubesi yok sayılır: yeni fatura şubesi seçilmemiş açılır

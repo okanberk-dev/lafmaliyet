@@ -3,8 +3,10 @@ import "server-only";
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import { paraBicimi, type ParaBicimi } from "@/lib/format";
 import { ANA_PARA_BICIMI, kapsamParaBirimiKodu, kapsamParasi, subeninParasi, type ParaDurumu } from "@/lib/para";
+import { BASKA_PARA_KAYDI, YABANCI_ISLETME_GENELI, yabanciParada } from "@/lib/yabanci-rapor";
 
 import { currentBranches, currentBranchScopeDurumu, withBranchScope, type KapsamDurumu } from "./branch-scope";
+import { UserError } from "./user-error";
 
 export { ANA_PARA_BICIMI, kapsamParasi, subeParasi, subeninParasi } from "@/lib/para";
 
@@ -61,4 +63,30 @@ export async function seciliParaDurumu(kapsam?: BranchScope): Promise<ParaDurumu
  */
 export async function kayitParasi(branchId: string): Promise<ParaBicimi> {
   return subeninParasi(await currentBranches(), branchId);
+}
+
+/**
+ * Tutar yazan eylemin para kapısı (P10b, 15 Aralık 2026; docs/PARA-BICIMI.md › P10b): ekran "hazir" olunca P3'ün para
+ * kapısı (paraAcikOlmali) yabancı para birimli şubede reddetmez; kaydın para birimi burada denetlenir. Ekran tutarı seçili
+ * kapsamın para biriminde gösterir ve yazdırır, kaydın şubesi (yeni kaydın şubesi, düzeltmede bugünkü ve yeni şubesi)
+ * istemciden gelir: kaydın para birimi seçimin para birimiyle aynı olmalı. Tuzla ya da "Tümü" (Türk lirası) seçiliyken
+ * yabancı para birimli şubenin kaydına lira, yabancı şube seçiliyken Türkiye şubesinin kaydına ya da işletme geneli
+ * (şubesiz; Türk lirası) kayda şilin yazılmaz.
+ *
+ * `undefined` atlanır (değişmeyen şube), `null` işletme genelidir. Kütük okunamadıysa ya da şube kütükte yoksa reddeder
+ * (Türk lirası varsayılmaz). Döner: seçimin (dolayısıyla kaydın) biçimi; işlem geçmişinin metni ve kuruş denetimi
+ * (`kesirAsar`) bununla. Türkiye şubelerinde ve "Tümü"de Türk lirası kayıtlar için bugünkü gibi serbest
+ */
+export async function ayniParaKaydi(...subeler: (string | null | undefined)[]): Promise<ParaBicimi> {
+  const secili = await seciliPara();
+  if (!secili.bilinen) throw new UserError(BASKA_PARA_KAYDI);
+  for (const b of new Set(subeler)) {
+    if (b === undefined) continue;
+    if (b === null) {
+      if (yabanciParada(secili.birim)) throw new UserError(YABANCI_ISLETME_GENELI);
+      continue;
+    }
+    if ((await kayitParasi(b)).birim !== secili.birim) throw new UserError(BASKA_PARA_KAYDI);
+  }
+  return secili;
 }

@@ -50,7 +50,9 @@ export async function addWasteEntry(input: z.input<typeof entrySchema>) {
     const me = await requireCan("kayit.yaz");
     const { branchId, ...data } = entrySchema.parse(input);
     const sube = await wasteBranch(branchId);
-    // Zayi perakende şubede yok (KP-49; tipte kapalı) ve değeri şubenin para biriminde gösterilemiyorsa yazılmaz (P3)
+    // Zayi perakende şubede yok (KP-49; tipte kapalı). Para birimi boyutu P10b'den beri açık ("hazir"): kayıt yalnız adet,
+    // birim ve neden taşır (tutar sütunu yok), yabancı para birimli kafede de aynen yazılır; maliyeti ekranda o şubede
+    // çizilmez (Türk lirası reçete). Kapı tip için kalır
     await ekranAcikOlmali("/panel/zayi", sube);
     // Yazım formun şubesinin kapsamında: kilit, kapalı gün ve AsilPOS okumaları da o şubenin
     const target = await withBranchScope(sube, () => addWaste(getDb(), asActor(me, opsLevel(me.role)), data, undefined, sube));

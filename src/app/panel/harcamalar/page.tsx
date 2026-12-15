@@ -4,15 +4,19 @@ import { Suspense } from "react";
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
+import { SayfaParasi } from "@/components/panel/para-sayfasi";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
+import { Notice } from "@/components/ui/notice";
 import { fixedMonthly, monthOfDate, shiftMonth } from "@/lib/calc/engine";
 import { panelGroupOf } from "@/lib/calc/insights";
 import { COMMISSION_CATEGORY, GOODS_CATEGORIES, INVOICE_CATEGORIES, SEPARATE_CATEGORIES, type Role } from "@/lib/constants";
 import { costBranchFormDefault, sortBranches, tillBranches } from "@/lib/branches";
 import { cardTwinIds } from "@/lib/asilpos/card-expenses";
+import { subeParaBirimi } from "@/lib/para";
 import { openableHref } from "@/lib/roles";
+import { subeYeri, yabanciKayitNotu, yabanciParada } from "@/lib/yabanci-rapor";
 import { requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -22,7 +26,8 @@ import { expenseExtras } from "@/server/data/expense-extras";
 import { supplierSlugOf } from "@/server/data/suppliers";
 import { getDb } from "@/server/db";
 import type { SubeTipi } from "@/lib/sube-tipi";
-import { seciliSubeTipi } from "@/server/ekran-tipi";
+import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
+import { seciliPara } from "@/server/para";
 
 import { expenseSplit } from "./summary";
 
@@ -34,17 +39,22 @@ const DESCRIPTION = "Her ay değişen ve faturasız giderler: reklam, influencer
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE =
   "Girdiğiniz tutar o ayın gelir-giderine ve Genel bakış'taki “Para nereye gitti”ye kendiliğinden yansır.";
+// Yabancı para birimli şubede (P10b): tutar şubenin para biriminde, o şubenin Gelir-gider tablosuna yansır
+const MORE_YABANCI = "Girdiğiniz tutar şubenin para biriminde, o ayın Gelir-gider tablosuna kendiliğinden yansır.";
 
-/** `role`: kişinin rolü (ekranı yalnız yönetici açar) */
-function Header({ actions, role, tip }: { actions?: React.ReactNode; role: Role; tip?: SubeTipi | null }) {
+/**
+ * `role`: kişinin rolü (ekranı yalnız yönetici açar); `para` seçili şubenin para birimi (P10b: para biriminde kapalı sekme
+ * düşer; Türkiye'de ve "Tümü"de null)
+ */
+function Header({ actions, role, tip, para }: { actions?: React.ReactNode; role: Role; tip?: SubeTipi | null; para?: string | null }) {
   return (
     <PageHeader
       path="/panel/harcamalar"
       title="Aylık harcamalar"
       description={DESCRIPTION}
-      more={MORE}
+      more={para && yabanciParada(para) ? MORE_YABANCI : MORE}
       role={role}
-      tabs={<SectionTabs section="giderler" current="/panel/harcamalar" role={role} tip={tip} />}
+      tabs={<SectionTabs section="giderler" current="/panel/harcamalar" role={role} tip={tip} para={para} />}
       actions={actions}
     />
   );
@@ -62,7 +72,10 @@ export default function ExpensesMonthPage({ searchParams }: PageProps<"/panel/ha
       }
     >
       <EkranKapisi path="/panel/harcamalar" baslik={<PageHeader path="/panel/harcamalar" title="Aylık harcamalar" description={DESCRIPTION} />}>
-        <Content searchParams={searchParams} />
+        {/* İstemci bileşenleri (kartlar, liste, pencereler) tutarı sayfanın para birimiyle yazar (P10b) */}
+        <SayfaParasi>
+          <Content searchParams={searchParams} />
+        </SayfaParasi>
       </EkranKapisi>
     </Suspense>
   );
@@ -75,6 +88,12 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
   // Yalnız yönetici (docs/ROLLER.md); açamayacağı ekrana bağlantı çizilmez (openableHref)
   const viewer = await requireCan("muhasebe.oku");
   const sp = await searchParams;
+  // Seçili şubenin para birimi (P10b): yabancı para birimli şubede yalnız şubenin kendi harcamaları, şubenin para biriminde.
+  // Faturalar, cari borçlar ve işletme geneli harcamalar (Türk lirası) orada çizilmez, bağlantıları da (Faturalar ve
+  // Tedarikçiler o şubede kapalı)
+  const para = await seciliPara();
+  const yabanci = yabanciParada(para.birim);
+  // para-ağacı: modelden bu sayfaya harcama kayıtları, kategoriler ve sabit gider kalemleri gelir; motorun yemek kartı, komisyon ve bordro metinleri çizilmez
   const model = await loadModel();
   const raw = Array.isArray(sp.ay) ? sp.ay[0] : sp.ay;
   // Varsayılan: bu ay (harcamalar genelde süren ay için girilir)
@@ -107,11 +126,12 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
     expected: model.expenseExpected(cat, month),
     entryCount: usage.get(cat.id) ?? 0,
     monthEntries: branchView ? (split.get(cat.id)?.own ?? 0) : entries,
-    monthInvoices: sharedHidden ? invoicesOwn : invoices,
+    // Yabancı şubede fatura (Türk lirası, işletme geneli) yok: kartı ve satırları çizilmez
+    monthInvoices: yabanci ? 0 : sharedHidden ? invoicesOwn : invoices,
     monthTotal: branchView ? (split.get(cat.id)?.own ?? 0) : total,
     prevTotal: prevAmounts.get(cat.id) ?? 0,
     sharedTotal: branchView && !sharedHidden ? (split.get(cat.id)?.shared ?? 0) + invoices : 0,
-    ...(sharedHidden && (split.get(cat.id)?.shared ?? 0) + invoicesShared > 0 ? { sharedNote: true } : {}),
+    ...(sharedHidden && !yabanci && (split.get(cat.id)?.shared ?? 0) + invoicesShared > 0 ? { sharedNote: true } : {}),
   }));
 
   // Kasadan çıkan fişten yazılan kayıtların fotoğrafı ve kasa günü (veri kümesi dosyalarına dokunmadan)
@@ -136,6 +156,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
       })),
   );
   const entries: EntryRow[] = allEntries
+    // Yabancı para birimli şubede işletme geneli kayıt zaten gizli (veri kümesi: sharedCostsHidden; P4)
     .filter((e) => monthOfDate(e.date) === month && !(sharedHidden && (e.branchId ?? null) === null))
     .map((e) => {
       const x = extras.get(e.id);
@@ -153,7 +174,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
         cashOutId: x?.cashOutId ?? null,
         cashOutDate: x?.cashOutDate ?? null,
         cari: x?.cariCardId
-          ? { name: x.cariName ?? "", href: cariHref.get(x.cariCardId) ? openableHref(viewer.role, `/panel/tedarikciler/${cariHref.get(x.cariCardId)}?sekme=hareketler`) : null }
+          ? { name: x.cariName ?? "", href: !yabanci && cariHref.get(x.cariCardId) ? openableHref(viewer.role, `/panel/tedarikciler/${cariHref.get(x.cariCardId)}?sekme=hareketler`) : null }
           : null,
         branchId: e.branchId ?? null,
         shared: Boolean(branchView) && (e.branchId ?? null) === null,
@@ -165,7 +186,7 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
 
   const mapped = new Map(categories.filter((c) => c.invoiceCategory).map((c) => [c.invoiceCategory!, c.id]));
   const invoices: InvoiceItem[] = model.ds.invoices
-    .filter((i) => monthOfDate(i.date) === month && mapped.has(i.category) && !(sharedHidden && i.branchId !== branchView))
+    .filter((i) => !yabanci && monthOfDate(i.date) === month && mapped.has(i.category) && !(sharedHidden && i.branchId !== branchView))
     .map((i) => ({ id: i.id, date: i.date, supplier: i.supplier, net: i.amount - i.discount, categoryId: mapped.get(i.category)!, invoiceCategory: i.category }))
     .sort((a, b) => b.date.localeCompare(a.date));
 
@@ -180,7 +201,9 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
   // şube; "Tümü"de tek etkin fiziksel şube varsa o, birden çoksa şube sorulur (şube ayrımı 1: sessiz işletme geneli yok).
   // Tek şube açıkken seçim çizilmez
   const [scope, branchRows] = await Promise.all([currentBranchScope(), listBranches()]);
-  const open = sortBranches(branchRows.filter((b) => b.active));
+  // Yabancı para birimli şubede harcama yalnız aynı para birimli şubeye yazılır; işletme geneli seçeneği yok (Türk lirası;
+  // eylem de reddeder: src/server/para.ts ayniParaKaydi)
+  const open = sortBranches(branchRows.filter((b) => b.active && (!yabanci || subeParaBirimi(b) === para.birim)));
   // Aylık harcamalar'a yazılamamış şirket kartı harcamaları (kategorisiz ya da kategorisi panelde yok): yalnız uyarı,
   // hiçbir toplama girmez. Şube seçiliyken yalnız o şubenin; her satır o günün kasa görünümüne götürür
   const branchNames = new Map(branchRows.map((b) => [b.id, b.name]));
@@ -196,14 +219,17 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
   const branches = {
     options: open.map((b) => ({ id: b.id, name: b.name })),
     defaultId: costBranchFormDefault(scope, branchRows),
-    ask: tillBranches(branchRows).length > 1,
+    ask: yabanci ? tillBranches(open).length > 1 : tillBranches(branchRows).length > 1,
+    ...(yabanci ? { noShared: true as const } : {}),
   };
+  const note = yabanci ? yabanciKayitNotu("harcamalar", subeYeri(scope, branchRows), para.birim) : null;
 
   return (
     <>
-      <Header actions={<MonthPicker months={months} value={month} />} role={viewer.role} tip={await seciliSubeTipi()} />
+      <Header actions={<MonthPicker months={months} value={month} />} role={viewer.role} tip={await seciliSubeTipi()} para={await seciliParaBirimi()} />
       {/* İşletme geneli giderler alanının çipi (şube ayrımı parça 6) */}
       <BranchViewChip area="ortak_gider" className="mb-4" />
+      {note ? <Notice tone="neutral" size="sm" className="mb-4" title={note.title} text={note.text} /> : null}
       {/* Ay değişince form baştan kurulur: tarih yeni ayın tarihi olur (yalnız ?ay= değişince istemci durumu korunurdu) */}
       <MonthlyExpenses
         key={month}

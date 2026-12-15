@@ -28,7 +28,7 @@ import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES, type BranchRow } from ".
 import { EKRAN_PARA_SINIFI, ekranParadaAcik, ekranParaSinifi, PARA_KAPALI_BASLIK, paraKapaliHatasiMetni } from "../src/lib/ekran-para";
 import { KESIRSIZ_TUTAR } from "../src/lib/para";
 import { ekranTipteAcik, tipliEkran } from "../src/lib/sube-tipi";
-import { YABANCI_KAR_HEDEFI, YABANCI_PNL_HUCRESI } from "../src/lib/yabanci-rapor";
+import { BASKA_PARA_KAYDI, YABANCI_KAR_HEDEFI, YABANCI_PNL_HUCRESI } from "../src/lib/yabanci-rapor";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.EKRAN_PARA_TEST_DATABASE_URL;
@@ -303,15 +303,19 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
     assert.equal(hata(await invoices.restoreInvoice({ ...kopya, branchId: "tuzla" } as never)), null);
   });
 
+  // P10b: Aylık harcamalar KES şubesinde açık (hazır). Geri alma kaydetmenin kapısından geçer: kopya seçili şubenin
+  // kendi para biriminde yazılır (küsurat reddedilir), başka para birimli şubeye yazılmaz
   test("harcamanın geri alınması kaydetmenin kapısından geçer", async () => {
-    const HARCAMA = paraKapaliHatasiMetni("/panel/harcamalar");
     const [cat] = await db.insert(s.expenseCategories).values({ name: "Kanıt gideri" }).returning({ id: s.expenseCategories.id });
     const kopya = { date: "2026-12-05", categoryId: cat.id, description: "kanıt", amount: 5260, paymentMethod: "nakit" as const, note: null };
     await oturum("nairobi");
-    assert.equal(hata(await expenses.restoreExpenseEntry(kopya)), HARCAMA, "seçili şubenin kopyası (şubesiz)");
+    assert.equal(hata(await expenses.restoreExpenseEntry({ ...kopya, amount: 5260.5 })), KESIRSIZ_TUTAR, "şilinde küsurat yok");
+    assert.equal(hata(await expenses.restoreExpenseEntry(kopya)), null, "seçili şubenin kopyası (şubesiz) kendi satırına");
+    const yazilan = await db.select().from(s.expenseEntries).where(eq(s.expenseEntries.amount, 5260));
+    assert.deepEqual(yazilan.map((e) => e.branchId), ["nairobi"]);
     await oturum("tuzla");
-    assert.equal(hata(await expenses.restoreExpenseEntry({ ...kopya, branchId: "nairobi" })), HARCAMA, "Tuzla seçiliyken KES şubeli kopya");
-    assert.equal((await db.select().from(s.expenseEntries).where(eq(s.expenseEntries.amount, 5260))).length, 0);
+    assert.equal(hata(await expenses.restoreExpenseEntry({ ...kopya, branchId: "nairobi", amount: 5261 })), BASKA_PARA_KAYDI, "Tuzla seçiliyken KES şubeli kopya");
+    assert.equal((await db.select().from(s.expenseEntries).where(eq(s.expenseEntries.amount, 5261))).length, 0);
     assert.equal(hata(await expenses.restoreExpenseEntry({ ...kopya, branchId: "tuzla" })), null, "Tuzla'ya geri alınır");
   });
 

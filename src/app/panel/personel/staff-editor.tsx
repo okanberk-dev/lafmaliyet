@@ -27,6 +27,7 @@ import { parseNumberTR } from "@/lib/calc/expr";
 import type { Settings, Staff, StaffKind } from "@/lib/calc/types";
 import { linkValue, parseLinkValue, type StaffLinkOptions } from "@/lib/staff-link";
 import { monthLabel, num, pct, tl } from "@/lib/format";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { fromMonthText, sgkOffLegal, sgkOffLegalText, sgkRateMonths, unionClosedMonths } from "@/lib/month-settings";
 import { cn } from "@/lib/utils";
 import { deleteStaffVersion, endStaff, saveStaff, saveStaffRates } from "@/server/actions/costs";
@@ -508,7 +509,8 @@ export function StaffEditor({
               <InfoTip text="Sabit giderler ve Gelir-gider tablosuna otomatik gider olarak geçer." />
             </div>
             <p className="mt-4 text-3xl font-semibold tracking-tight text-ink tabular sm:text-4xl">
-              <CountUp value={sums.total} />
+              {/* Maaşlar Türk lirasıyla (para birimine bağlı ekran; Sabit giderler'in sayacı sayfanın para birimini alır) */}
+              <CountUp value={sums.total} birim={ANA_PARA_BICIMI.birim} />
             </p>
             <p className="mt-1 text-[13px] text-ink-mute">
               {now.length} kişi · aylık{ratesDirty && check.ok ? " · kaydedilmemiş oranlarla" : ""}
@@ -532,6 +534,7 @@ export function StaffEditor({
         <ShareBreakdown
           className="mt-6"
           total={sums.total}
+          birim={ANA_PARA_BICIMI.birim}
           legendClassName="sm:grid-cols-3 lg:grid-cols-5"
           segments={[
             { key: "net", label: "Net maaşlar", value: sums.net, color: "var(--foreground)", note: "Personelin eline geçen" },

@@ -321,7 +321,8 @@ describe("müdür: şubesinin günlük işletmesi", () => {
     // Zayi: müdür AsilPOS satırlarını "admin" düzeyinde görür; bağlanmamış satırın notu kalır, Ayarlar bağlantısı gitmez.
     // Başlığın sekmeleri gerçek rolle: Tutarlılık yok (bulgu 4)
     const zayi = read("src/app/panel/zayi/page.tsx");
-    assert.match(zayi, /settingsHref: openableHref\(user\.role, "\/panel\/ayarlar#asilpos"\)/);
+    // Ayarlar para birimine bağlı ekran (P10b): yabancı para birimli şubede bağlantı hiç çizilmez
+    assert.match(zayi, /settingsHref: yabanci \? null : openableHref\(user\.role, "\/panel\/ayarlar#asilpos"\)/);
     const board = read("src/app/panel/zayi/waste-board.tsx");
     assert.doesNotMatch(board, /href="\/panel\/ayarlar/);
     assert.match(board, /\{l\.unmatched && asilpos\.settingsHref \? \(/);

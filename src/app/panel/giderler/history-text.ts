@@ -7,7 +7,7 @@
 import { inRange, shiftMonth } from "@/lib/calc/engine";
 import type { FixedPeriod, MonthRange } from "@/lib/calc/types";
 import { MONTH_NAMES } from "@/lib/constants";
-import { monthLabel, tl } from "@/lib/format";
+import { monthLabel, type ParaBicimi } from "@/lib/format";
 
 /** "Hangi aydan itibaren?" seçimi: bu ay, seçilen bir ay ya da bütün aylar (düzeltme) */
 export type MonthChoice = { mode: "current" | "month" | "all"; month: string };
@@ -82,11 +82,12 @@ export function choiceMonths(currentMonth: string, firstDataMonth: string | null
 }
 
 const PERIOD_UNIT: Record<FixedPeriod, string> = { aylik: "ay", gunluk: "gün", haftalik: "hafta", yillik: "yıl" };
-/** Küçük tutarlarda kuruş: 50,00 ₺ yıllık */
-export const money = (v: number) => tl(v, Math.abs(v) < 100 && v !== 0 ? 2 : 0);
-/** "160.000 ₺/ay", "330 ₺/gün" */
-export function periodAmount(period: FixedPeriod, amount: number): string {
-  return `${money(amount)}/${PERIOD_UNIT[period]}`;
+/**
+ * "160.000 ₺/ay", "330 ₺/gün"; küçük tutarda kuruş ("50,00 ₺/yıl"). `para` sayfanın para birimi (P10b; istemcide
+ * useParaBicimi): Kenya şubesinde "160.000 KES/ay", kuruşsuz para biriminde kuruş yok
+ */
+export function periodAmount(period: FixedPeriod, amount: number, para: ParaBicimi): string {
+  return `${para.tl(amount, Math.abs(amount) < 100 && amount !== 0 ? 2 : 0)}/${PERIOD_UNIT[period]}`;
 }
 
 /** Kapanmış ve kalemin geçerli olduğu aylardan `from` ve sonrası */

@@ -5,12 +5,14 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { WITHHOLDING_OPTIONS, WITHHOLDINGS } from "@/lib/bordro/stopaj";
-import { BRANCH_REQUIRED, costBranchDefault, EXPENSE_SHARED } from "@/lib/branches";
+import { BRANCH_REQUIRED, costBranchDefault, EXPENSE_SHARED, yabanciParaKapsami } from "@/lib/branches";
 import { activeFromRange, currentMonthTR, inRange, mealCardCarry, planVersionChange, shiftMonth } from "@/lib/calc/engine";
 import { resolveMonths, tillMonths } from "@/lib/cash-month";
 import { businessDate } from "@/lib/cash-report";
 import { FIXED_VAT_RATES, MONTH_NAMES } from "@/lib/constants";
 import { monthLabel, tl } from "@/lib/format";
+import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
+import { YABANCI_GIDER_ALANI, yabanciParada } from "@/lib/yabanci-rapor";
 import { addDays } from "@/lib/reminders";
 import { linkConflict, PERSON_REF_PATTERN, type LinkRow } from "@/lib/staff-link";
 import { requireAdmin } from "@/server/auth/dal";
@@ -21,6 +23,7 @@ import { ALL_BRANCHES } from "@/lib/branches";
 import { currentBranchScope, currentPhysicalBranch, paraBranchWhere, paraKutugu, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
+import { ayniParaKaydi } from "@/server/para";
 import { applySettingChange } from "@/server/setting-versions";
 import { advanceCounts } from "@/server/staff-advances";
 import { dropStaffDocFiles, staffDocKeys } from "@/server/staff-docs";
@@ -62,15 +65,15 @@ function spanText(months: string[]): string {
  * aydan önceki (kapanmış) aylar. Kasa raporlarından açık günü gelen ay da veri ayıdır: maaş ve sabit gider sürümü onu
  * geriye dönük değiştirmesin.
  */
-async function dataMonths(tx: Tx, before?: string): Promise<string[]> {
+async function dataMonths(tx: Tx, before?: string, sube: string | null = null): Promise<string[]> {
   // ŞUBE SEÇİMİNDEN BAĞIMSIZ okunur (withBranchScope ile "hepsi"). Çıktısının gittiği her yer bir SİLME /
   // DEĞİŞTİRME ENGELİ: saveStaff, staffDeleteBlockers, deleteFixedExpense, fixedDeleteBlockers — artı ay
   // seçicisinin ilk veri ayı. Seçili şubeye göre süzülürse Marina seçiliyken `past` boşalır, staffUsedMonths
   // hiçbir ay bulmaz ve Tuzla'da maaş hesabına girmiş kişi silinebilir hale gelir (docs/SUBE.md › Neyi süzer,
   // neyi süzmez). Aynısı sabit gider için geçerli. tillRows de bu kapsamın içinde: o da ay rakamını getiriyor.
   // "Tümü" ana para biriminin aylarıdır (P4): yabancı para birimli şubenin (Nairobi) ayı Türkiye şubelerinin maaş ve
-  // sabit gider engeline girmez (paraBranchWhere; tillRows da öyle okur). O şubenin maaşı ve sabit gideri bu eylemlerle
-  // yazılamaz (P3, paraYazilir); kendi para biriminde yazılabildiğinde engeli kendi aylarıyla kurulur
+  // sabit gider engeline girmez (paraBranchWhere; tillRows da öyle okur). O şubenin sabit gideri (P10b) kendi aylarıyla
+  if (sube !== null && yabanciParaKapsami(sube, await listBranches())) return ownDataMonths(tx, sube, before);
   // şube-ayrımı: costs.dataMonths
   return withBranchScope(ALL_BRANCHES, async () => {
     // Kütük istekte bir kez okunur (tillRows da aynısını okur), kasa satırlarıyla birlikte
@@ -98,6 +101,44 @@ async function dataMonths(tx: Tx, before?: string): Promise<string[]> {
       .selectDistinct({ m: s.pnlEntries.month })
       .from(s.pnlEntries)
       .where(before ? lt(s.pnlEntries.month, before) : undefined);
+    return [...new Set([...ms, ...ps].map((r) => r.m))].sort();
+  });
+}
+
+/**
+ * Yabancı para birimli şubenin veri ayları (P10b): sabit gideri Sabit giderler'de kendi para biriminde yazılır, silme ve
+ * değiştirme engeli o şubenin kendi aylarıyla kurulur: açık günü olan ayı (elle ya da kasa raporlarından) ve kendi sabit
+ * giderlerinin elle hücreleri (Gelir-gider'in o şubedeki görünümü gibi, dataset.ts ownFixedCell; öteki elle hücreler
+ * işletme geneli, Türk lirası). Türkiye şubelerinin ayı bu engele, bu şubenin ayı Türkiye'nin engeline (dataMonths) girmez.
+ * Tek şubenin okuması: tillRows da o şubenin kasasını okur. Maaşı bu eylemlerle yazılamaz (Maaşlar "para"; paraYazilir)
+ */
+async function ownDataMonths(tx: Tx, sube: string, before?: string): Promise<string[]> {
+  return withBranchScope(sube, async () => {
+    const [rows, till, keys] = await Promise.all([
+      tx
+        .select({
+          month: s.months.month,
+          openDays: s.months.openDays,
+          posRevenue: s.months.posRevenue,
+          discounts: s.months.discounts,
+          offRevenue: s.months.offRevenue,
+          cardShare: s.months.cardShare,
+          note: s.months.note,
+        })
+        .from(s.months)
+        .where(eq(s.months.branchId, sube)),
+      tillRows(tx),
+      ownFixedCellKeys(tx, sube),
+    ]);
+    const ms = resolveMonths(rows, tillMonths(till, addDays(businessDate(), -1)))
+      .filter((m) => (m.openDays ?? 0) > 0 && (!before || m.month < before))
+      .map((m) => ({ m: m.month }));
+    const ps = keys.length
+      ? await tx
+          .selectDistinct({ m: s.pnlEntries.month })
+          .from(s.pnlEntries)
+          .where(and(before ? lt(s.pnlEntries.month, before) : undefined, inArray(s.pnlEntries.rowKey, keys)))
+      : [];
     return [...new Set([...ms, ...ps].map((r) => r.m))].sort();
   });
 }
@@ -139,10 +180,17 @@ async function checkedBranch(raw: string | null | undefined, physical: boolean, 
   return b.id;
 }
 
+/** Şubenin kendi sabit giderlerinin Gelir-gider hücre anahtarları (`fixed:<id>`, `stopaj:<id>`; dataMonths'un yabancı şubesi) */
+async function ownFixedCellKeys(tx: Tx, sube: string): Promise<string[]> {
+  const rows = await tx.select({ id: s.fixedExpenses.id }).from(s.fixedExpenses).where(eq(s.fixedExpenses.branchId, sube));
+  return rows.flatMap((f) => [`fixed:${f.id}`, `stopaj:${f.id}`]);
+}
+
 /**
  * Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts): kaydın yazılacağı şube ve
  * düzeltmede bugünkü şubesi. İşletme geneli (şubesiz) kayıt Türk lirasıdır, serbest. Seçili kapsamdan bağımsızdır: Tuzla ya
- * da "Tümü" seçiliyken de yabancı para birimli şubenin kaydı yazılmaz
+ * da "Tümü" seçiliyken de yabancı para birimli şubenin kaydı yazılmaz. Bugün yalnız Maaşlar ("para"); Sabit giderler ve
+ * yatırımlar P10b'den beri "hazir", kapıları ayniParaKaydi (kaydın para birimi seçiminkiyle aynı)
  */
 async function paraYazilir(href: string, ...subeler: (string | null | undefined)[]): Promise<void> {
   for (const b of new Set(subeler)) if (b) await paraAcikOlmali(href, b);
@@ -644,7 +692,17 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
     const branchId = await checkedBranch(branchInput, false, !id);
     const branchSet = branchId !== undefined ? { branchId } : {};
     const [onceki] = id ? await getDb().select({ branchId: s.fixedExpenses.branchId }).from(s.fixedExpenses).where(eq(s.fixedExpenses.id, id)).limit(1) : [];
-    await paraYazilir("/panel/giderler", branchId, onceki?.branchId);
+    // Sabit giderler P10b'den beri yabancı para birimli şubede de açık ("hazir"; P3'ün para kapısı reddetmez): kalemin
+    // yazılacağı şube ve düzeltmede bugünkü şubesi seçimin para biriminde olmalı (Tuzla seçiliyken Kenya'nın kalemine lira,
+    // Kenya seçiliyken Türkiye'nin ya da işletme genelinin kalemine şilin yazılmaz; şubeler arası taşıma da aynı para
+    // biriminde). Kuruşsuz para biriminde (KES) küsurat reddedilir; Türkiye'ye özgü alanlar (ev sahibi, resmi kira, KDV,
+    // ödemeden kesilen stopaj) yabancı şubenin kalemine yazılmaz
+    const para = await ayniParaKaydi(branchId, onceki?.branchId);
+    const yabanci = yabanciParada(para.birim);
+    if (kesirAsar(data.amount, para)) throw new UserError(KESIRSIZ_TUTAR);
+    if (yabanci && (officialAmount || landlordType || (data.taxWithholding && data.taxWithholding !== "yok") || (data.vatRate !== undefined && data.vatRate !== null))) {
+      throw new UserError(YABANCI_GIDER_ALANI);
+    }
     // Resmi kira yalnız kira bölümünde (başka bölüme taşınınca silinir)
     const official =
       data.section !== "kira"
@@ -723,7 +781,8 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
         .from(s.fixedExpenseVersions)
         .where(eq(s.fixedExpenseVersions.fixedExpenseId, id))
         .orderBy(asc(s.fixedExpenseVersions.fromMonth));
-      const firstData = (await dataMonths(tx))[0] ?? null;
+      // Yabancı para birimli şubenin kalemi kendi aylarıyla (dataMonths)
+      const firstData = (await dataMonths(tx, undefined, branchId !== undefined ? branchId : before.branchId))[0] ?? null;
       const atFrom = eff === "all" ? before : ([...versions].reverse().find((v) => v.fromMonth <= eff) ?? before);
       const echoesBase =
         effectiveFrom === undefined && echoOfBase(
@@ -765,28 +824,34 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
         fromMonth = plan.fromMonth;
       }
       await tx.update(s.fixedExpenses).set(set).where(eq(s.fixedExpenses.id, id));
-      const reminders = await followFixedReminders(tx, before, versions, { ...before, ...set });
+      // Ödemeler'in hatırlatıcıları işletme geneli Türk lirasıdır: yabancı para birimli şubenin kalemi hatırlatıcıya bağlanmaz,
+      // şilin tutarı lira hatırlatıcısına yazılmaz
+      const reminders = yabanci
+        ? noReminders
+        : // para-ağacı: hatırlatıcılar (Ödemeler) işletme geneli Türk lirası; yabancı şubenin kalemi buraya girmez (üstteki koşul)
+          await followFixedReminders(tx, before, versions, { ...before, ...set });
       return { id, mode, fromMonth, previous, reminders };
     });
     const { mode, fromMonth } = result;
     const prevAmount = result.previous?.amount;
     const base =
       mode === "version" && fromMonth
-        ? `${monthLabel(fromMonth)} itibarıyla ${tl(data.amount)}${prevAmount !== undefined ? ` (önce ${tl(prevAmount)})` : ""}; önceki aylar değişmedi.`
+        ? `${monthLabel(fromMonth)} itibarıyla ${para.tl(data.amount)}${prevAmount !== undefined ? ` (önce ${para.tl(prevAmount)})` : ""}; önceki aylar değişmedi.`
         : mode === "base" && id && effectiveFrom === "all"
-          ? `Bütün aylarda ${tl(data.amount)} olarak düzeltildi.`
+          ? `Bütün aylarda ${para.tl(data.amount)} olarak düzeltildi.`
           : !id && fromMonth
             ? `${monthLabel(fromMonth)} itibarıyla hesaba girer; önceki aylar değişmedi.`
             : null;
+    // para-ağacı: hatırlatıcı cümlesi Ödemeler'in Türk lirası tutarıyla; yabancı şubenin kaleminde hatırlatıcı yok (boş döner)
     const reminderText = fixedReminderMessage(result.reminders);
     const message = [base, reminderText].filter(Boolean).join(" ") || null;
     for (const u of result.reminders.updated) {
-      await logActivity(me, "Hatırlatıcı tutarı sabit gidere uydu", `${u.title}: ${tl(u.from)} → ${u.to === null ? "tutar yazılmaz (Giderler'i izler)" : tl(u.to)}`);
+      await logActivity(me, "Hatırlatıcı tutarı sabit gidere uydu", `${u.title}: ${para.tl(u.from)} → ${u.to === null ? "tutar yazılmaz (Giderler'i izler)" : para.tl(u.to)}`);
     }
     await logActivity(
       me,
       id ? "Sabit gider düzenlendi" : "Sabit gider eklendi",
-      `${data.name}: ${tl(data.amount)} (${data.period})${data.vatRate ? ` + %${Math.round(data.vatRate * 100)} KDV` : ""}${landlordType ? ` · ev sahibi ${landlordType === "sahis" ? "şahıs" : "şirket"}` : ""}${withholdingLog(data.taxWithholding)}${mode === "version" && fromMonth ? ` · ${monthLabel(fromMonth)} itibarıyla` : mode === "base" && id ? " · bütün aylar" : ""}`,
+      `${data.name}: ${para.tl(data.amount)} (${data.period})${data.vatRate ? ` + %${Math.round(data.vatRate * 100)} KDV` : ""}${landlordType ? ` · ev sahibi ${landlordType === "sahis" ? "şahıs" : "şirket"}` : ""}${withholdingLog(data.taxWithholding)}${mode === "version" && fromMonth ? ` · ${monthLabel(fromMonth)} itibarıyla` : mode === "base" && id ? " · bütün aylar" : ""}`,
     );
     refresh();
     // Kimlik döner: istemci yeni ya da düzenlenen satırı listede vurgulayabilsin
@@ -838,12 +903,14 @@ export async function deleteFixedExpenseVersion(versionId: number) {
     const [v] = await db.select().from(s.fixedExpenseVersions).where(eq(s.fixedExpenseVersions.id, vid));
     if (!v) throw new UserError("Değişiklik bulunamadı (sayfayı yenileyin)");
     const [row] = await db.select().from(s.fixedExpenses).where(eq(s.fixedExpenses.id, v.fixedExpenseId));
+    // Geri alma kalemin tutarını değiştirir: kalemin şubesi seçimin para biriminde olmalı (saveFixedExpense gibi; P10b)
+    const para = await ayniParaKaydi(row?.branchId ?? null);
     const others = (await db.select().from(s.fixedExpenseVersions).where(eq(s.fixedExpenseVersions.fixedExpenseId, v.fixedExpenseId))).filter(
       (x) => x.id !== vid,
     );
     const prev = latestBefore(others, v.fromMonth) ?? row;
     await db.delete(s.fixedExpenseVersions).where(eq(s.fixedExpenseVersions.id, vid));
-    const message = `${row?.name ?? "Gider"}: ${monthLabel(v.fromMonth)} değişikliği geri alındı; o aydan itibaren ${tl(prev?.amount ?? 0)} geçerli.`;
+    const message = `${row?.name ?? "Gider"}: ${monthLabel(v.fromMonth)} değişikliği geri alındı; o aydan itibaren ${para.tl(prev?.amount ?? 0)} geçerli.`;
     await logActivity(me, "Sabit gider değişikliği geri alındı", message);
     refresh();
     return { message };
@@ -872,7 +939,8 @@ export async function deleteFixedExpense(id: number) {
           `${row.name} için ${spanText(overrides.map((o) => o.m))} gelir-gider tablosunda elle girilmiş tutar var. Silmek yerine bitiş ayı verin; ya da önce o hücreleri otomatiğe döndürün.`,
         );
       }
-      const used = (await dataMonths(tx, cur)).filter((m) => inRange(row, m));
+      // Yabancı para birimli şubenin kalemi kendi aylarıyla (dataMonths)
+      const used = (await dataMonths(tx, cur, row.branchId)).filter((m) => inRange(row, m));
       if (used.length) {
         throw new UserError(
           `${row.name} ${spanText(used)} kâr/zarar hesabına girdi; silinirse o aylar değişir. Silmek yerine bitiş ayı verin: kalem geçmiş aylarda kalır, yeni aylara girmez.`,
@@ -911,7 +979,10 @@ export async function saveInvestment(input: z.input<typeof investmentSchema>) {
     const branchSet = branchId !== undefined ? { branchId } : {};
     const db = getDb();
     const [onceki] = id ? await db.select({ branchId: s.investments.branchId }).from(s.investments).where(eq(s.investments.id, id)).limit(1) : [];
-    await paraYazilir("/panel/giderler", branchId, onceki?.branchId);
+    // Yatırım tutarı yatırımın şubesinin para biriminde (saveFixedExpense'in kapısı; P10b): seçimle aynı para birimi,
+    // kuruşsuz para biriminde küsurat yok
+    const para = await ayniParaKaydi(branchId, onceki?.branchId);
+    if (kesirAsar(data.amount, para)) throw new UserError(KESIRSIZ_TUTAR);
     let savedId: number;
     let savedBranch: string | null;
     if (id) {
@@ -924,7 +995,7 @@ export async function saveInvestment(input: z.input<typeof investmentSchema>) {
       savedId = row.id;
       savedBranch = row.branchId;
     }
-    await logActivity(me, "Yatırım kaydı", `${data.name}: ${tl(data.amount)}`, { branchId: savedBranch });
+    await logActivity(me, "Yatırım kaydı", `${data.name}: ${para.tl(data.amount)}`, { branchId: savedBranch });
     refresh();
     return { id: savedId };
   });
@@ -950,7 +1021,14 @@ export async function fixedExpenseDeleteBlockers(ids: number[]) {
     const db = getDb();
     return db.transaction(async (tx) => {
       const rows = await tx.select().from(s.fixedExpenses).where(inArray(s.fixedExpenses.id, list));
-      const past = await dataMonths(tx, cur);
+      // Yabancı para birimli şubenin kalemi kendi aylarıyla (dataMonths); Türkiye kalemleri bugünkü gibi işletmenin aylarıyla
+      const branches = await listBranches();
+      const pastOf = new Map<string, string[]>();
+      const pastFor = async (branchId: string | null) => {
+        const key = branchId !== null && yabanciParaKapsami(branchId, branches) ? branchId : ALL_BRANCHES;
+        if (!pastOf.has(key)) pastOf.set(key, await dataMonths(tx, cur, key === ALL_BRANCHES ? null : key));
+        return pastOf.get(key)!;
+      };
       const ovs = await tx
         .select({ k: s.pnlEntries.rowKey, m: s.pnlEntries.month })
         .from(s.pnlEntries)
@@ -958,7 +1036,7 @@ export async function fixedExpenseDeleteBlockers(ids: number[]) {
       const out: Record<number, string> = {};
       for (const row of rows) {
         const o = ovs.filter((x) => x.k === `fixed:${row.id}`).map((x) => x.m);
-        const used = past.filter((m) => inRange(row, m));
+        const used = (await pastFor(row.branchId)).filter((m) => inRange(row, m));
         if (o.length) out[row.id] = `${spanText(o)} elle girilmiş tutar var`;
         else if (used.length) out[row.id] = `${spanText(used)} hesabına girdi`;
       }

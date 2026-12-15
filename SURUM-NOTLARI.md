@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.91.0 (15 Aralık 2026)
+
+- Kenya şubesinde Sabit giderler, Aylık harcamalar ve Kayıp önleme, Kenya kafesinde Zayi & ikram da açıldı: tutarlar o şubenin kendi kaydına Kenya şiliniyle, kuruşsuz yazılır ve öyle görünür. Maaşlar, kira stopajı, faturadaki KDV, başabaş, işletme geneli giderler, faturalar ve zayi ile ikramın malzeme maliyeti o şubede görünmez; yerlerinde neyin neden gösterilmediğini söyleyen bir not var. Şube karşılaştırma, İşçilik / ciro ve Kaçak raporu Kenya şubesinde henüz kapalı. Türkiye şubelerinde hiçbir şey değişmedi.
+
 ## 0.90.0 (15 Aralık 2026)
 
 - Kenya şubesinde Genel bakış, Satışlar ve Gelir-gider açıldı: tutarlar Kenya şiliniyle, kuruşsuz. Türkiye'ye özgü kartlar (net satış, kâr, ay sonu tahmini, ödemeler, nakit planı, vergi ve bordro) ve ürün eşleştirme o şubede görünmez; yerlerinde KDV hariç rakamların henüz hesaplanmadığını söyleyen bir not var. Kenya şubesinin Gelir-gider tablosu salt okunurdur; Kenya mağazasının telefondaki alt çubuğunda Genel bakış da görünür. Türkiye şubelerinde hiçbir şey değişmedi.

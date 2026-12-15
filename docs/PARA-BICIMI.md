@@ -9,8 +9,9 @@ hiçbir ekranı dönüştürmez; Tuzla, Marina ve "Tümü"nün hiçbir çıktıs
 
 **Durum (15 Aralık 2026):** P8 bitti (aşağıda "Dönüşen ekranlar"), Kenya şubesi sihirbazla açılabilir (P9: şube açılış
 kapısına KES; [SUBE.md › Kenya ve para birimi kapısı](SUBE.md#yeni-şube-kenya-ve-para-birimi-kapısı-p9-15-aralık-2026)). Açılan Kenya şubesinde
-"hazır" ekranlar şilinle çalışır, "para" sınıfındaki ekranlar kapalı kalır. P10a bitti (0.90.0: Genel bakış, Satışlar,
-Gelir-gider); P10b (Giderler, Harcamalar, Zayi, Raporlar) sırada. KDV hariç ciro ve ona bağlı kâr yabancı şubede yok
+"hazır" ekranlar şilinle çalışır, "para" sınıfındaki ekranlar kapalı kalır. P10a (0.90.0: Genel bakış, Satışlar,
+Gelir-gider) ve P10b (0.91.0: Sabit giderler, Aylık harcamalar, Zayi & ikram, Kayıp önleme) bitti; Şube karşılaştırma,
+İşçilik / ciro ve Kaçak raporu "para"da kaldı (gerekçe P10b'de). KDV hariç ciro ve ona bağlı kâr yabancı şubede yok
 (P11); kasanın gününün kabulü hâlâ yalnız Türk lirası (P12). Sıradaki dönüşüm bir ekranı bu belgedeki adımlarla "hazır"a alır.
 
 ## Araçlar
@@ -234,6 +235,63 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   - **Borçlar:** P10b (Giderler, Harcamalar, Zayi, Raporlar; ikram içgörüsü), P11 (KDV hariç ciro, kâr, ay sonu tahmini
     ve kâr hedefi), P12 (yabancı şubenin AsilPOS günü, satış kaynağı satırı, AsilPOS bandı; gün kabulünün para
     birimleri `GUN_KABUL_PARA_BIRIMLERI`). Asistan ve Claude bağlantısının bu ekranlara ait araçları değişmedi.
+- **Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme (P10b, 0.91.0).** Dördü `hazir`; Şube karşılaştırma,
+  İşçilik / ciro ve Kaçak raporu `para`da kaldı. Türkiye görünümü (Tuzla, Marina, online, "Tümü") değişmedi: sayfa
+  `<SayfaParasi>` ve `seciliPara()` verir, Türk lirasında biçim eskisiyle aynıdır (dokuz sayfanın 64 isteği dört rolle,
+  Kenya verisi yokken ve varken: 2 × 320 sunucu çizimi taban dalla bayt bayt aynı; 125'i sayfa, 195'i rolün yönlendirmesi).
+  Yabancı para birimli şubede sayfa şubenin **kendi** kayıtlarını şubenin para biriminde çizer (KES kuruşsuz); para
+  dönüşümü yok. Başta not (`yabanciKayitNotu`, `src/lib/yabanci-rapor.ts`) neyin neden düştüğünü söyler; işletme geneli
+  ekranlara (Faturalar, Tedarikçiler, Ödemeler) ve para birimine bağlı ekranlara (Maaşlar, Onaylar, Ayarlar) bağlantı
+  çizilmez.
+  - **Karar ve gerekçe:** Sabit giderler, Aylık harcamalar ve Zayi & ikram şubenin kendi kaydını yazar ve gösterir;
+    Türk lirasına bağlı kısımları (maaş, stopaj, KDV, işletme geneli, fatura, reçete maliyeti) ayrılabiliyor: `hazir`.
+    Kayıp önleme kişi başına kasa farkı, kör sayım, ikram ve indirimi şubenin kasa raporlarından okur (kasa P8a'dan
+    beri şubenin para biriminde); yalnız zayi ve ikramın malzeme maliyeti Türk lirası reçeteden: `hazir`, maliyet düşer.
+    Şube karşılaştırma şubeleri KDV hariç ciro, reçete maliyeti ve bordroyla yan yana koyar (lira ile şilin aynı
+    tabloda toplanamaz; P11); İşçilik / ciro Türkiye bordrosu ve KDV hariç ciroyla (P11); Kaçak raporu Türk lirası
+    reçete ve malzeme maliyetiyle, sayımı Stok sayımına bağlı (P12 ve stok): üçü `para`, sekme çubuğunda düşer.
+  - **Sabit giderler:** çizilenler: şubenin kendi kalemleri (aylık karşılık, değişiklik geçmişi, ekle / düzelt / durdur /
+    sil), aylık toplam ve gelecek ayın toplamı, bölüm kartları, şubenin kendi yatırımları. Düşenler: Maaşlar satırı ve
+    "Personel (N kişi)" (Türkiye bordrosu), kira stopajı, başabaş ve aylık harcama dökümü (KDV hariç ciro ve brüt marj,
+    P11), işletme geneli kalemler ve yatırımlar, "KDV hariç" ibareleri. Formda ev sahibi türü, resmi kira, faturadaki KDV
+    ve ödemeden kesilen stopaj sorulmaz; şube seçeneklerinde yalnız aynı para birimli şubeler, "İşletme geneli" yok.
+  - **Aylık harcamalar:** çizilenler: şubenin kendi harcamaları (kategori kategori, reklam grubu, ekle / düzelt / taşı /
+    sil / geri al), ayın toplamı. Düşenler: "Fatura dışı" ve "Faturadan" kartları, bağlı faturalar ve fatura cümleleri,
+    cari borç bağlantısı, işletme geneli harcamalar (Türk lirası). Sabit gideri aylık harcamaya çevirme şubenin kendi
+    kaleminde çalışır (KES'te tahmin tam sayıya yuvarlanır).
+  - **Zayi & ikram** (kafede; mağazada tipte kapalı): çizilenler: kayıtlar adetle (ekle, düzelt, sil), ayın kalemleri
+    kayıt sayısıyla sıralı, AsilPOS satırlarının menü değeri (kasanın gün sonundan, şubenin para biriminde) ve kasanın
+    ödenmez tutarı. Düşenler: malzeme maliyeti ve panelde girilen ikramın menü değeri (Türk lirası reçete ve ürün
+    fiyatı), Tutarlılık paragrafı, Onaylar ve Ayarlar bağlantıları. Personelin geç kayıt ve silme isteği gönderilmez
+    (Onaylar o şubede kapalı; `YABANCI_ZAYI_ISTEGI`).
+  - **Kayıp önleme:** çizilenler: kasa farkı, kör sayım, iptal, ikram ve indirim kişi kişi ve gün gün, şubenin para
+    biriminde. Düşenler: zayi ve ikramın malzeme maliyeti ve şubedeki payı; kayıt sayısı kalır.
+  - **Eylemler (P10b'nin kapıları):** ana daldaki `paraAcikOlmali` / `paraYazilir` çağrıları kaldırıldı; yerlerine açık
+    kapılar geldi (`tests/ekran-para.test.ts` kaynakta, `tests/yabanci-kayit-db.test.ts` ve `tests/ekran-para-db.test.ts`
+    veritabanında denetler):
+    - `ayniParaKaydi(...şubeler)` (`src/server/para.ts`): tutar seçili kapsamın para biriminde yazılır; kaydın şubesi
+      (formdan, kayıttan ya da geri alma kopyasından) başka para birimindeyse `BASKA_PARA_KAYDI`, yabancı şube seçiliyken
+      işletme geneli kayıt `YABANCI_ISLETME_GENELI`. Sabit gider (`saveFixedExpense`, `deleteFixedExpenseVersion`,
+      `saveInvestment`) ve harcama (ekle, düzelt, taşı, sil, geri al, `convertFixedToMonthly`) bundan geçer; kuruşsuz para
+      biriminde küsurat `KESIRSIZ_TUTAR`.
+    - Sabit giderin Türkiye'ye özgü alanı yabancı şubenin kaydına `YABANCI_GIDER_ALANI` ile reddedilir; o kalem için
+      Ödemeler'e hatırlatıcı açılmaz.
+    - Harcamayı faturaya bağlayan yol (`writeCashOutInvoiceExpense`) Faturalar'ın kapısına taşındı (aynı ret metni).
+    - Zayi kaydı tutar taşımaz: zayi eyleminin para kapısı kaldırıldı (tipin kapısı sürer); geç kayıt ve silme isteği
+      Onaylar'ın kapısından geçer.
+    - Gelir-gider'in elle hücresi (`setPnlCell`) yabancı para birimli şubenin sabit giderine (`fixed:<id>`,
+      `stopaj:<id>`) hangi kapsamda olursa olsun `YABANCI_SABIT_HUCRESI` ile reddedilir (P10a'nın açığı).
+    - Sabit gideri durdurma ve silme, yatırımı silme tutar yazmaz: kapı eklenmedi (ana dalda da yoktu).
+    - Maaşlar'ın eylemleri (`saveStaff`, `endStaff`, `deleteStaffVersion`) `paraYazilir("/panel/personel")` ile kapalı
+      kaldı.
+  - **İstisnalar (`// para-ağacı:`, 11 satır):** maliyet modeli (`loadModel`) yalnız kalem, harcama ve zayi için okunur
+    (Sabit giderler, Aylık harcamalar, Zayi & ikram, `convertFixedToMonthly`; Kayıp önleme yabancı şubede modeli hiç
+    yüklemez: beş satır); kira stopajı oranı bordro kurallarından (üç satır); KDV alanının örnek tutarı yalnız
+    Türkiye'de çizilir; sabit giderin hatırlatıcısı Ödemeler'in Türk lirası cümlesiyle, yabancı şubenin kaleminde
+    hatırlatıcı yok (iki satır).
+  - **Borçlar:** Genel bakış'ın ikram içgörüsü yabancı şubede hâlâ düşer (P10a'nın ekranı, bu işte değişmedi); zayi ve
+    ikramın maliyeti şubenin para biriminde reçete fiyatı ister (P7). Şube karşılaştırma ve İşçilik / ciro P11'i, Kaçak
+    raporu P12'yi ve stoğu bekler. Asistan ve Claude bağlantısının bu ekranlara ait araçları değişmedi.
 - **Türkçe ek:** para işaretinden sonraki ek `paraEki(para, "den" | "de")` (`src/lib/format.ts`): Türk lirasında bayt bayt
   "₺'den", KES'te "KES'ten". Elle "₺'den" yazmayın.
 - **Ortak kartlar `birim` alır:** iki ekranda kullanılan istemci kartı (içgörü kartı `IcgoruKarti`, çizgi `MoneySparkline`)
