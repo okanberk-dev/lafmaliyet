@@ -8,6 +8,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { TONE_ICON, TONE_TILE, type NoticeTone } from "@/components/ui/notice";
 import { ICGORU_ESIK, type Icgoru } from "@/lib/calc/icgoruler";
+import { paraBicimi } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Satırın kuyusu ve ikonu: kötü haber önemine göre kırmızı ya da turuncu, iyi haber yeşil; ikon yönü de söyler (renk tek başına anlam taşımaz) */
@@ -23,10 +24,13 @@ function look(x: Icgoru): { tone: NoticeTone; icon: ReactNode } {
 
 const ONEM_ETIKET = { yuksek: "Önemli", orta: "Dikkat", dusuk: "Bilgi" } as const;
 
-/** Tutarlarda "₺" satır başına tek başına düşmesin (bölünmez boşluk; Dikkat edilmesi gerekenler kartıyla aynı) */
-const keepUnit = (text: string) => text.replace(/ ₺/g, " ₺");
+/**
+ * Tutarlarda para işareti satır başına tek başına düşmesin (bölünmez boşluk; Dikkat edilmesi gerekenler kartıyla aynı).
+ * İşaret notları yazan şubenin para biriminden (`simge`: Türk lirasında bugünkü gibi, KES'te "KES"; bilinmeyende dokunulmaz)
+ */
+const keepUnit = (text: string, simge: string) => (simge ? text.replaceAll(` ${simge}`, `\u00a0${simge}`) : text);
 
-function Satir({ x, kisa }: { x: Icgoru; kisa: boolean }) {
+function Satir({ x, kisa, simge }: { x: Icgoru; kisa: boolean; simge: string }) {
   const { tone, icon } = look(x);
   return (
     <ActivityItem
@@ -36,13 +40,13 @@ function Satir({ x, kisa }: { x: Icgoru; kisa: boolean }) {
       title={
         <>
           <span className="sr-only">{ONEM_ETIKET[x.onem]}: </span>
-          {keepUnit(x.baslik)}
+          {keepUnit(x.baslik, simge)}
         </>
       }
       description={
         <>
-          <span className="block font-medium text-ink-soft tabular">{keepUnit(x.rakam)}</span>
-          {kisa ? null : <span className="mt-0.5 block">{keepUnit(x.neden)}</span>}
+          <span className="block font-medium text-ink-soft tabular">{keepUnit(x.rakam, simge)}</span>
+          {kisa ? null : <span className="mt-0.5 block">{keepUnit(x.neden, simge)}</span>}
           {kisa ? null : <span className="mt-0.5 block text-ink-quiet">Nereye bak: {x.bak}</span>}
         </>
       }
@@ -57,10 +61,26 @@ function Satir({ x, kisa }: { x: Icgoru; kisa: boolean }) {
  * "İçgörüler" kartı (AI1-a, docs/ICGORULER.md): kurallarla çıkan kısa notlar (başlık, rakam, neden, nereye bak), en önemli
  * `ICGORU_ESIK.kartta` tanesi görünür, kalanı "tümü" ile açılır. `kisa` (Bugün): yalnız en önemli `ICGORU_ESIK.bugun` başlık ve
  * rakamı, neden ve bağlantı satırı olmadan, altında Genel bakış'a bağlantı. Veri yoksa kart boş durum metniyle çizilir
- * (`veri`: kasa satırı var mı); hiçbir durumda hata vermez.
+ * (`veri`: kasa satırı var mı); hiçbir durumda hata vermez. `birim`: notların para birimi, içgörüleri okuyan kapsamınki
+ * (sunucudan metin olarak; biçimleyici işlevi sunucudan istemciye geçmez).
  */
-export function IcgoruKarti({ items, veri, kisa = false, ozet = null, className }: { items: Icgoru[]; veri: boolean; kisa?: boolean; ozet?: string | null; className?: string }) {
+export function IcgoruKarti({
+  items,
+  veri,
+  birim,
+  kisa = false,
+  ozet = null,
+  className,
+}: {
+  items: Icgoru[];
+  veri: boolean;
+  birim: string;
+  kisa?: boolean;
+  ozet?: string | null;
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
+  const { simge } = paraBicimi(birim);
   const first = kisa ? ICGORU_ESIK.bugun : ICGORU_ESIK.kartta;
   const visible = open && !kisa ? items : items.slice(0, first);
   const hidden = items.length - visible.length;
@@ -97,7 +117,7 @@ export function IcgoruKarti({ items, veri, kisa = false, ozet = null, className 
         {visible.length ? (
           <ActivityList>
             {visible.map((x) => (
-              <Satir key={x.id} x={x} kisa={kisa} />
+              <Satir key={x.id} x={x} kisa={kisa} simge={simge} />
             ))}
           </ActivityList>
         ) : (

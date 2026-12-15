@@ -6,7 +6,7 @@
 import { ALL_BRANCHES, BRANCH_PARAM, CHANNEL_NO_TILL } from "@/lib/branches";
 import { sharedRecordsNote } from "@/lib/branch-view";
 import { CASH_OUT_INVOICES_HREF } from "@/lib/cash-outs";
-import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
+import { anaParaBiriminde, EKRAN_PARA_SINIFI, ekranParadaAcik, ekranParaSinifi } from "@/lib/ekran-para";
 import { ekranTipteAcik, isTuruOf, type SubeTipi } from "@/lib/sube-tipi";
 import {
   branchDayKey,
@@ -34,6 +34,7 @@ import type { KasaName } from "@/lib/asilpos/kasa";
 import { kasaIc } from "@/lib/asilpos/kasa-adi";
 import { kasaName } from "@/lib/asilpos/switch";
 import { holdAlert, HOLDS_HREF } from "@/lib/price-hold";
+import { subeParasi } from "@/lib/para";
 import { pendingSummary } from "@/lib/recipe-change";
 import { addDays, dayMonthTR, longDateTR, shiftMonth, todayTR, type UpcomingItem } from "@/lib/reminders";
 import { KIND_COUNT_LABEL, RETIRED_REQUEST_KINDS, waitedText, type StaffRequestKind } from "@/lib/staff-requests";
@@ -777,8 +778,12 @@ function amountOf(items: UpcomingItem[], para: ParaBicimi): string {
   return total > 0 ? ` (${para.money(total)})` : "";
 }
 
-/** Ödemeler: geciken sorun, bugünkü yapılacak, ikisi de yoksa tamam (yaklaşanlar bilgi olarak) */
-const paymentsRow: Row = (f, _c, para) => {
+/**
+ * Ödemeler: geciken sorun, bugünkü yapılacak, ikisi de yoksa tamam (yaklaşanlar bilgi olarak). Tutar Türk lirası: ödemeler
+ * işletme geneli kayıt (satır yabancı para birimli şubede acikIsler ile düşer; Ödemeler orada kapalı)
+ */
+const paymentsRow: Row = (f) => {
+  const tr = subeParasi(null);
   const base = { key: "odeme" as const, title: "Ödemeler", href: "/panel/hatirlaticilar" };
   const items = f.payments;
   if (!items) return { ...base, status: "later", badge: "Okunamadı", detail: "Ödeme listesi şu an okunamadı.", action: "Ödemeler" };
@@ -791,7 +796,7 @@ const paymentsRow: Row = (f, _c, para) => {
       ...base,
       status: "warn",
       badge: `${num(overdue.length)} gecikti`,
-      detail: `${num(overdue.length)} ödeme gecikti${amountOf(overdue, para)}. Ödendiyse işaretleyin.${today.length ? ` Bugün: ${num(today.length)} ödeme${amountOf(today, para)}.` : ""}${note}`,
+      detail: `${num(overdue.length)} ödeme gecikti${amountOf(overdue, tr)}. Ödendiyse işaretleyin.${today.length ? ` Bugün: ${num(today.length)} ödeme${amountOf(today, tr)}.` : ""}${note}`,
       action: "Ödemelere bak",
     };
   }
@@ -800,9 +805,9 @@ const paymentsRow: Row = (f, _c, para) => {
       .slice(0, 2)
       .map((i) => i.title)
       .join(", ")}${today.length > 2 ? "…" : ""}`;
-    return { ...base, status: "todo", badge: "Bugün", detail: `${num(today.length)} ödeme bugün${amountOf(today, para)}: ${titles}${note}`, action: "Ödemelere bak" };
+    return { ...base, status: "todo", badge: "Bugün", detail: `${num(today.length)} ödeme bugün${amountOf(today, tr)}: ${titles}${note}`, action: "Ödemelere bak" };
   }
-  return { ...base, status: "done", detail: `Bugün ödenecek yok.${soon.length ? ` Yaklaşan ${num(soon.length)} ödeme${amountOf(soon, para)}.` : ""}${note}`, action: "Ödemeler" };
+  return { ...base, status: "done", detail: `Bugün ödenecek yok.${soon.length ? ` Yaklaşan ${num(soon.length)} ödeme${amountOf(soon, tr)}.` : ""}${note}`, action: "Ödemeler" };
 };
 
 /**
@@ -948,10 +953,14 @@ const approvalsRow: Row = (f) => {
   return { ...base, detail: `${parts.join(" · ")}${oldest}` };
 };
 
-/** Onay bekleyen hammadde fiyatları (Genel bakış'taki uyarıyla aynı metin) */
-const holdsRow: Row = (f, _c, para) => {
+/**
+ * Onay bekleyen hammadde fiyatları (Genel bakış'taki uyarıyla aynı metin). Tutar Türk lirası: hammadde fiyatı işletme
+ * geneli kayıt (satır yabancı para birimli şubede acikIsler ile düşer; Hammaddeler orada kapalı)
+ */
+const holdsRow: Row = (f) => {
+  const tr = subeParasi(null);
   const h = f.holds;
-  const alert = h && h.count > 0 ? holdAlert(h.items, para) : null;
+  const alert = h && h.count > 0 ? holdAlert(h.items, tr) : null;
   if (!h || !alert) return null;
   return { key: "fiyat-onay", title: "Fiyat onayı", status: "todo", badge: `${num(h.count)} hammadde`, detail: alert.detail, href: HOLDS_HREF, action: "İncele" };
 };
@@ -1053,15 +1062,24 @@ export function acikIsler(tasks: DayTask[], tip: SubeTipi | null, para: string |
 }
 
 /**
- * Bugün'ün kartları seçili şubenin türüne ve para birimine göre (KP-56; docs/BUGUN.md › Mağaza şubesinde).
+ * Bugün'ün kartları seçili şubenin türüne ve para birimine göre (KP-56, P8; docs/BUGUN.md › Mağaza şubesinde).
  * - `kafe`: "Bugün kafede" kartı ve Bar ekranı düğmesi. Mağazada (perakende) yok: karaoke, uygulama siparişi ve Tükendi
  *   kafenin işi, Bar ekranı orada kapalı ekrana (Siparişler) giderdi; vardiya satırı mağaza kartına geçer.
- * - `para`: para biçimleyen kartlar (şubelerin günü, içgörüler, kritik stok, ödemeler) ve "Ayın işleri Genel bakış'ta".
- *   Para birimi Türk lirası olmayan şubede yok (Bugün orada yalnız mağazada açık: src/lib/ekran-para.ts › "/panel/bugun").
- * "Tümü"de ve kafede ikisi de açık: ekran bugünkü gibi
+ * - `para`: şubenin para biriminde biçimlenen kartlar (şubelerin günü, içgörüler, kritik stok). Türk lirasında ve Bugün'ün
+ *   para birimine hazır olduğu kafede açık; yabancı para birimli mağazada yok (Bugün orada parasız: src/lib/ekran-para.ts ›
+ *   "/panel/bugun").
+ * - `odemeler`: ödemeler kartı. Ödemeler işletme geneli Türk lirası kayıttır: yalnız ana para biriminde.
+ * - `genelBakis`: "Ayın işleri Genel bakış'ta" bağlantısı, Genel bakış o şubede açıksa.
+ * "Tümü"de ve Türk lirası kafede hepsi açık: ekran bugünkü gibi
  */
-export function bugunKartlari(tip: SubeTipi | null, para: string | null): { kafe: boolean; para: boolean } {
-  return { kafe: !tip || isTuruOf(tip.businessType) !== "perakende", para: anaParaBiriminde(para) };
+export function bugunKartlari(tip: SubeTipi | null, para: string | null): { kafe: boolean; para: boolean; odemeler: boolean; genelBakis: boolean } {
+  const ana = anaParaBiriminde(para);
+  return {
+    kafe: !tip || isTuruOf(tip.businessType) !== "perakende",
+    para: ana || ekranParaSinifi(EKRAN_PARA_SINIFI["/panel/bugun"], tip) === "hazir",
+    odemeler: ana,
+    genelBakis: ekranParadaAcik("/panel", para, tip),
+  };
 }
 
 // ---------------------------------------------------------------- Bugün kafede

@@ -18,7 +18,7 @@ import {
   type UpcomingHint,
   type UpcomingItem,
 } from "../reminders";
-import { dateTR, tl } from "../format";
+import { dateTR, type ParaBicimi } from "../format";
 import { netCredit, type NetItem } from "./account";
 import { coveredByAllocations, EPS, openBalance, type BalanceInvoice } from "./balance";
 import { linkTolerance, type KasaLine } from "./match";
@@ -169,11 +169,13 @@ export interface CariHintIndex {
  * tutarını max(1 ₺, %2) içinde tutan kalemlerden gününe en yakını (satırlar eskiden yeniye). Hiçbir kalemi tutmayan
  * satır (ör. 300 ₺ fişsiz Metro alışverişi) gününe kadarki kalemlerde yalnız ipucudur: hiçbir şeyi sessize almaz,
  * elle kayıt yokken sabah e-postası bugünküyle aynı kalır. Tutan satırın ipucu yalnız sessize aldığı kalemde durur.
+ * `para`: satırın tutarının biçimi (cari işletme geneli Türk lirası; çağıran açıkça verir)
  */
 export function cariHints(
   index: CariHintIndex,
   invoices: readonly (Omit<BalanceInvoice, "unpaid"> & { id: number; date: string; cardId: number | null })[],
   debts: readonly { id: number; date: string; cardId: number; remaining: number; dismissedCashOutIds?: readonly number[] }[],
+  para: ParaBicimi,
 ): Map<string, { quiet?: "link" | "kasa"; hint: UpcomingHint }> {
   const out = new Map<string, { quiet?: "link" | "kasa"; hint: UpcomingHint }>();
   if (!index.strong.length && !index.kasaPending.length) return out;
@@ -219,7 +221,7 @@ export function cariHints(
       ...(own ? { quiet: "kasa" as const } : {}),
       hint: {
         kind: "kasa",
-        text: `Kasadan ödenmiş olabilir: ${dateTR(line.date).slice(0, 5)} ${line.kind === "teslim" ? "Teslim" : "Alışveriş"} · ${line.store ?? ""} ${tl(line.amount, 2)}`,
+        text: `Kasadan ödenmiş olabilir: ${dateTR(line.date).slice(0, 5)} ${line.kind === "teslim" ? "Teslim" : "Alışveriş"} · ${line.store ?? ""} ${para.tl(line.amount, 2)}`,
         href: `${href}?kasa=${line.id}`,
         cashOutId: line.id,
       },

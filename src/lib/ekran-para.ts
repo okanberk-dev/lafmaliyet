@@ -9,7 +9,7 @@
  *   para     Tutar gösterir ya da yazar ve henüz biçimleyiciye geçmedi. Yabancı para birimli şubede KAPALI: menüde
  *            yok, adresle açılırsa "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" der, yazan eylemleri
  *            reddedilir (src/server/ekran-tipi.ts paraAcikOlmali, ekranAcikOlmali).
- *   hazir    Biçimleyiciye geçti; yabancı şubede açık. Bugün yalnız mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b: farkın değeri) ekranları (PARA_HAZIR). Ekranı biçimleyiciye geçiren iş (P8: Bugün,
+ *   hazir    Biçimleyiciye geçti; yabancı şubede açık. Mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b: farkın değeri) ekranları ile Bugün (P8; PARA_HAZIR). Ekranı biçimleyiciye geçiren iş (P8: Bugün,
  *            Kasa raporu; P10a: Genel bakış, Satışlar, Gelir-gider; P10b: Giderler, Harcamalar, Zayi, Raporlar) onu buraya
  *            taşır ve sekme çubuğuna seçili şubenin para birimini verir.
  *
@@ -55,10 +55,11 @@ export interface EkranParaKaydi {
 export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   // Genel
   "/panel": { ad: "Genel bakış", sinif: "para" },
-  // Mağazada (perakende şube) parasız (KP-56; docs/BUGUN.md › Mağaza şubesinde): yabancı para birimli mağazada para
-  // biçimleyen kart (şubelerin günü, içgörüler, ödemeler) ve para ekranına götüren iş satırı çizilmez; mağaza kartı yalnız
-  // sayı ve bağlantı
-  "/panel/bugun": { ad: "Bugün", sinif: "para", perakende: "parasiz" },
+  // Kafede para birimine hazır (P8): şubelerin günü, içgörüler ve kasa satırları şubenin para biriminde; ödemeler kartı
+  // (işletme geneli Türk lirası) yabancı şubede çizilmez, kapalı ekrana götüren iş satırı düşer (bugun/logic.ts
+  // bugunKartlari, acikIsler). Mağazada (perakende şube) parasız (KP-56; docs/BUGUN.md › Mağaza şubesinde): yabancı para
+  // birimli mağazada para biçimleyen kart çizilmez; mağaza kartı yalnız sayı ve bağlantı
+  "/panel/bugun": { ad: "Bugün", sinif: "hazir", perakende: "parasiz" },
   "/panel/onaylar": { ad: "Onaylar", sinif: "para" },
   "/panel/kasa": { ad: "Kasa raporu", sinif: "para" },
   "/panel/kasa/teslim": { ad: "Teslim defteri", sinif: "para" },
@@ -157,7 +158,7 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/hesap": { ad: "Hesabım", sinif: "parasiz" },
 };
 
-/** Biçimleyiciye geçmiş ekranların kalıpları. Bugün yalnız mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b) ekranları: kafenin hiçbir ekranı yok */
+/** Biçimleyiciye geçmiş ekranların kalıpları: mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b) ekranları ile Bugün (P8) */
 export const PARA_HAZIR: readonly string[] = Object.entries(EKRAN_PARA_SINIFI)
   .filter(([, k]) => k.sinif === "hazir")
   .map(([kalip]) => kalip);
@@ -197,7 +198,7 @@ export function ekranParaSinifi(k: EkranParaKaydi, tip?: SubeTipi | null): Ekran
  * kapsamParaBirimi); "Tümü"de, online kanalda ve ana para birimli şubede (Tuzla, Marina) null ya da TRY: her ekran açık.
  * Yabancı para birimli şubede yalnız "parasiz" ve işletme geneli olmayan "hazir" ekran açık; kayıtta olmayan adres kapalı.
  * `tip` verilirse (seçili şubenin tipi) mağaza şubesinin sınıfı geçerli (`ekranParaSinifi`; KP-56: Bugün yabancı para
- * birimli mağazada açık, kafede kapalı); verilmezse kafenin sınıfı (sıkı olan)
+ * birimli mağazada parasız açık; P8: kafede hazır); verilmezse kafenin sınıfı
  */
 export function ekranParadaAcik(href: string, para: string | null | undefined, tip?: SubeTipi | null): boolean {
   if (anaParaBiriminde(para)) return true;

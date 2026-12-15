@@ -19,6 +19,7 @@ import { alerts, unpaidSummary } from "../src/lib/calc/insights";
 import type { Dataset, Invoice } from "../src/lib/calc/types";
 import { accountOf, lastPaymentOf, netCredit, paidInMonthOf, paymentEvents } from "../src/lib/cari/account";
 import { cariHints, upcomingWithCari } from "../src/lib/cari/upcoming";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { buildCashPlan, type CashPlanInput } from "../src/lib/cash-plan";
 import { addDays, daysBetween, dueNotifications, laterInvoiceItems, upcomingItems, type ReminderRow, type UnpaidInvoiceRow, type UpcomingItem } from "../src/lib/reminders";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
@@ -237,7 +238,7 @@ test("Ödemeler (loadUpcoming): cari kaydı yokken kartın işlenmemiş Kasa sat
         return { id: 100 + k, date: today, kind: "harcama" as const, store: "Metro", docType: "yok" as const, amount, cardId: k + 1 };
       });
       const index = { strong: [], kasaPending: lines, kasaApartByInvoice: new Map<number, number[]>(), hrefOf: () => "/panel/tedarikciler/x" };
-      const up = upcomingWithCari({ reminders: [], invoices, credit: new Map(), hints: cariHints(index, invoices, []) }, today);
+      const up = upcomingWithCari({ reminders: [], invoices, credit: new Map(), hints: cariHints(index, invoices, [], ANA_PARA_BICIMI) }, today);
       assert.deepEqual(keys(up.items), keys(base), `${today}: sabah e-postası aynı`);
       assert.deepEqual(up.items.map((i) => [i.ref, i.amount]), base.map((i) => [i.ref, i.amount]));
       assert.equal(up.items.filter((i) => i.quiet).length, 0, "hiçbir kalem sessiz değil");
@@ -246,7 +247,7 @@ test("Ödemeler (loadUpcoming): cari kaydı yokken kartın işlenmemiş Kasa sat
       if (!target) continue;
       const cardId = invoices.find((x) => x.id === target.sourceId)!.cardId;
       const line = { id: 999, date: today, kind: "teslim" as const, store: "Tedarikçi", docType: "yok" as const, amount: target.amount!, cardId };
-      const one = upcomingWithCari({ reminders: [], invoices, credit: new Map(), hints: cariHints({ ...index, kasaPending: [line] }, invoices, []) }, today);
+      const one = upcomingWithCari({ reminders: [], invoices, credit: new Map(), hints: cariHints({ ...index, kasaPending: [line] }, invoices, [], ANA_PARA_BICIMI) }, today);
       const quiet = one.items.filter((i) => i.quiet);
       assert.equal(quiet.length, 1, `${today}: tek kalem sessiz`);
       assert.ok(Math.abs((quiet[0].amount ?? 0) - line.amount) <= Math.max(1, 0.02 * line.amount));

@@ -23,7 +23,7 @@ import {
   type DroppedRecipient,
 } from "@/lib/notify-recipients";
 import { dueNotifications, todayTR, type UpcomingItem } from "@/lib/reminders";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { ANA_PARA_BICIMI, subeParasi } from "@/lib/para";
 import { logActivity } from "@/server/actions/log";
 import { loadModel } from "@/server/data/dataset";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
@@ -121,7 +121,8 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
     const card = index.cards.get(d.supplierId);
     return card ? [{ ...d, supplier: card.name, remaining: d.remaining, cardId: card.id, termDays: card.paymentTermDays }] : [];
   });
-  const hints = cariHints(index, invoices, debts);
+  // Cari işletme geneli Türk lirası kayıt: ipucunun tutarı açıkça ana para biriminde
+  const hints = cariHints(index, invoices, debts, subeParasi(null));
   // Bütün şubeler birlikteyken şubeye ait ödeme hangi şubenin, listede ve e-postada görünsün
   const branchNames = !single && reminders.some((r) => r.branchId) ? new Map((await listBranches(db)).map((b) => [b.id, b.name])) : null;
   const labelled = branchNames ? reminders.map((r) => (r.branchId ? { ...r, title: `${r.title} · ${branchNames.get(r.branchId) ?? r.branchId}` } : r)) : reminders;

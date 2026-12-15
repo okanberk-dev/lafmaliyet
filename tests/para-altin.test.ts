@@ -37,6 +37,7 @@ import { renderCashReport } from "../src/server/notify/cash-report-template";
 import { icgoruBirlestir, icgoruSirala, subeIcgoruleri, type SubeGirdisi, type UrunEtkisi } from "../src/lib/calc/icgoruler";
 import type { TillRow } from "../src/lib/cash-month";
 import { addDays } from "../src/lib/reminders";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { weekInfo, type WeeklySummary } from "../src/lib/weekly/core";
 import { cashItem, commissionItems, karaokeItem, kasaItem, posPriceItem, salesLine, stockItem, wasteItem, zamItem } from "../src/lib/weekly/items";
 import { renderWeekly } from "../src/server/notify/weekly-template";
@@ -193,11 +194,11 @@ test("içgörüler: para geçen metinler (ciro hafta ve yıl, fiş, ikram, kasa 
     kasaFarklari: gunler("2026-11-20", "2026-11-22").map((date) => ({ date, cashDiff: -40 })),
     model: { ay: "2026-11", netCiro: 30_000, zayiMaliyeti: 2_400, personelOrani: 0.3, urunler: [urunEtkisi("Mocha Large", { sonrakiDurum: "Düşük kâr", sonrakiMarj: 0.58 })] },
   };
-  const t = subeIcgoruleri(tuzla, true);
-  const m = subeIcgoruleri(marina, true);
+  const t = subeIcgoruleri(tuzla, true, ANA_PARA_BICIMI);
+  const m = subeIcgoruleri(marina, true, ANA_PARA_BICIMI);
   altin("icgoru-metinleri", {
-    tuzla: subeIcgoruleri(tuzla, false),
-    marina: subeIcgoruleri(marina, false),
+    tuzla: subeIcgoruleri(tuzla, false, ANA_PARA_BICIMI),
+    marina: subeIcgoruleri(marina, false, ANA_PARA_BICIMI),
     tumu: icgoruSirala(icgoruBirlestir([t, m])),
   });
 });

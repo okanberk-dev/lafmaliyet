@@ -294,7 +294,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
       return null;
     }),
   ]);
-  const zam = priceAlerts ? priceAlert(priceAlerts.changes, priceAlerts.actionable, priceAlerts.loss.totalLoss) : null;
+  const zam = priceAlerts ? priceAlert(priceAlerts.changes, priceAlerts.actionable, priceAlerts.loss.totalLoss, ANA_PARA_BICIMI) : null;
   // Paraşüt faturasında %40'tan fazla farklı gelen, onay bekleyen fiyatlar (Hammaddeler › Onay bekleyen fiyatlar)
   const hold = holdAlert((await holdP)?.items ?? [], ANA_PARA_BICIMI);
   // Cari hesap: faturası 45 gündür gelmeyen alımlar ve faturası gelmiş olabilecek faturasız alımlar (§6.7). Faturasız
@@ -1478,5 +1478,6 @@ async function IcgoruBolumu(props: NonNullable<Parameters<typeof loadIcgoruler>[
         .catch((e: unknown) => console.error("[icgoru-ozeti]", e)),
     );
   }
-  return <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} ozet={ozet?.text ?? null} />;
+  // Genel bakış yabancı para birimli şubede kapalı (P10a'ya dek): içgörüler Türk lirası
+  return <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} birim={ANA_PARA_BICIMI.birim} ozet={ozet?.text ?? null} />;
 }

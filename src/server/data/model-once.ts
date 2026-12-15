@@ -15,4 +15,5 @@ export const loadModelOnce = cache(loadModel);
  * kartının bağlamı (kayıtlı ikram, AsilPOS günleri) isteğin şubesinden okunur, yöneticinin seçiminden değil (denetim
  * 21 Kasım #28; src/server/data/waste-requests.ts loadWasteRequestQueue).
  */
+// para-ağacı: modelden yalnız sayı okunur; bordro ve yemek kartı bilgi metinleri bu ekranda yazılmaz
 export const loadBranchModelOnce = cache((branchId: string) => loadModel({ scope: branchId }));

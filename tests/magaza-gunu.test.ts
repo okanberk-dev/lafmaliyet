@@ -158,12 +158,16 @@ test("kart: başlık, Sayım düğmesi, satırlar ve vardiya şubenin dilinde; p
 const tuzla: SubeTipi = { businessType: "kafe", sector: null, country: "TR" };
 const izmir: SubeTipi = { businessType: "perakende", sector: "ev_yasam", country: "TR" };
 const nairobi: SubeTipi = { businessType: "perakende", sector: "ev_yasam", country: "KE" };
+const mombasa: SubeTipi = { businessType: "kafe", sector: null, country: "KE" };
 
-test("Bugün'ün kartları: mağazada kafe kartı yok; yabancı para birimli mağazada para kartı yok; kafe ve Tümü aynı", () => {
-  assert.deepEqual(bugunKartlari(null, null), { kafe: true, para: true }, "Tümü");
-  assert.deepEqual(bugunKartlari(tuzla, "TRY"), { kafe: true, para: true }, "kafe");
-  assert.deepEqual(bugunKartlari(izmir, "TRY"), { kafe: false, para: true }, "Türk lirası mağaza");
-  assert.deepEqual(bugunKartlari(nairobi, "KES"), { kafe: false, para: false }, "KES mağaza");
+test("Bugün'ün kartları: mağazada kafe kartı yok; yabancı para birimli mağazada para kartı yok; yabancı kafede ödemeler ve Genel bakış yok; kafe ve Tümü aynı", () => {
+  const hepsi = { kafe: true, para: true, odemeler: true, genelBakis: true };
+  assert.deepEqual(bugunKartlari(null, null), hepsi, "Tümü");
+  assert.deepEqual(bugunKartlari(tuzla, "TRY"), hepsi, "kafe");
+  assert.deepEqual(bugunKartlari(izmir, "TRY"), { ...hepsi, kafe: false }, "Türk lirası mağaza");
+  assert.deepEqual(bugunKartlari(nairobi, "KES"), { kafe: false, para: false, odemeler: false, genelBakis: false }, "KES mağaza");
+  // P8: Bugün kafede hazır; ödemeler işletme geneli Türk lirası, Genel bakış P10a'ya dek kapalı
+  assert.deepEqual(bugunKartlari(mombasa, "KES"), { kafe: true, para: true, odemeler: false, genelBakis: false }, "KES kafe");
 });
 
 test("Bugün'ün işleri: yabancı para birimli mağazada yalnız parasız ekrana götürenler; Türk lirası mağazada tipin süzgeci; kafede aynı", () => {
@@ -179,6 +183,8 @@ test("Bugün'ün işleri: yabancı para birimli mağazada yalnız parasız ekran
   ];
   const anahtar = (l: DayTask[]) => l.map((t) => t.key);
   assert.deepEqual(anahtar(acikIsler(isler, nairobi, "KES")), ["liste-1", "liste-dun"]);
+  // Kenya kafesi (P8): para birimince kapalı ekrana götüren iş yine düşer (Kasa raporu kendi işiyle hazır olur)
+  assert.deepEqual(anahtar(acikIsler(isler, mombasa, "KES")), ["liste-1", "liste-dun"]);
   assert.deepEqual(anahtar(acikIsler(isler, izmir, "TRY")), ["kasa", "liste-1", "liste-dun", "onay", "odeme", "isler"]);
   assert.deepEqual(acikIsler(isler, tuzla, "TRY"), isler);
   assert.deepEqual(acikIsler(isler, null, null), isler);
@@ -188,10 +194,11 @@ test("kaynak: sayfa mağaza kartını çizer, para kartlarını ve kafe kartın�
   const sayfa = read("src/app/panel/bugun/page.tsx");
   assert.match(sayfa, /const kart = bugunKartlari\(tip, para\);/);
   assert.match(sayfa, /\{magaza \? <TodayStore kart=\{magaza\} vardiya=\{todayShiftText\(shifts \?\? \[\], magaza\.dil\)\} \/> : null\}/);
-  for (const kartAdi of ["TodayBranches", "IcgoruKarti", "StockAlertCard"]) assert.match(sayfa, new RegExp(`\\{kart\\.para && \\w+ \\? <${kartAdi} `), `${kartAdi} para kartı`);
-  assert.match(sayfa, /\{kart\.para && data\.payments \? \(\n\s+<DashboardPayments/, "ödemeler para kartı");
+  for (const kartAdi of ["TodayBranches", "IcgoruKarti", "StockAlertCard"]) assert.match(sayfa, new RegExp(`\\{kart\\.para && \\w+(?: && \\w+)* \\? <${kartAdi} `), `${kartAdi} para kartı`);
+  // Ödemeler işletme geneli Türk lirası: kart yalnız ana para biriminde (yabancı kafede de yok)
+  assert.match(sayfa, /\{kart\.odemeler && data\.payments \? \(\n\s+\/\/ para-ağacı: [^\n]{12,}\n\s+<DashboardPayments/, "ödemeler kartı");
   assert.match(sayfa, /\{kart\.kafe && cafe\.length \? <TodayCafe /, "kafe kartı yalnız kafede");
-  assert.match(sayfa, /<TodayTasks tasks=\{tasks\} admin=\{user\.role === "admin" && kart\.para\} \/>/, "Genel bakış bağlantısı yalnız Türk lirasıyla");
+  assert.match(sayfa, /<TodayTasks tasks=\{tasks\} admin=\{user\.role === "admin" && kart\.genelBakis\} \/>/, "Genel bakış bağlantısı yalnız Genel bakış açıkken");
   // Kartlar bu kadar: yenisi eklenirse para sınıfı bilerek verilir
   assert.deepEqual([...sayfa.matchAll(/<(Today\w+|IcgoruKarti|StockAlertCard|DashboardPayments)\b/g)].map((m) => m[1]).sort(), [
     "DashboardPayments",

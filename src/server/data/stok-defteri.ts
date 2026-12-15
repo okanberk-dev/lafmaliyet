@@ -105,6 +105,7 @@ export async function loadLedgerPeriods(branchId: string, db: Pick<DB, "select">
  * kişinin "Tutarla göster" tercihi açılış değerini oynatmaz (şube ayrımı 2, 2 Aralık 2026)
  */
 export function branchStockModel(branchId: string) {
+  // para-ağacı: modelden yalnız sayı okunur; bordro ve yemek kartı bilgi metinleri bu ekranda yazılmaz
   return withBranchView({ stok_degeri: "sube", ortak_gider: "sube" }, () => loadModel({ scope: branchId }));
 }
 

@@ -14,6 +14,7 @@ import { basisText, priceLoss, salesBasis } from "../src/lib/calc/price-loss";
 import { ingredientChanges, priceAlert, productImpacts, type PriceHistoryRow } from "../src/lib/calc/price-impact";
 import type { Dataset } from "../src/lib/calc/types";
 import type { SiteSalesMonth } from "../src/lib/site-sales/schema";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 import { renderDigest, type DigestPrices } from "../src/server/notify/digest-template";
 
@@ -219,19 +220,19 @@ test("yalnız indirim: kayıp yok, kazanç var; ay yoksa dayanak yok ve aylık t
 test("uyarı metni: aylık kayıp verilmezse eskisiyle aynı; verilirse sonuna eklenir; 1 ₺'den azsa eklenmez", () => {
   const changes = [{ name: "Süt %2,5", pct: 0.157 }, { name: "Espresso çekirdeği", pct: 0.06 }] as Parameters<typeof priceAlert>[0];
   const actionable = [{ key: "Latte|M" }, { key: "Mocha|L" }];
-  const plain = priceAlert(changes, actionable);
+  const plain = priceAlert(changes, actionable, undefined, ANA_PARA_BICIMI);
   assert.deepEqual(plain, {
     level: "warning",
     title: "Hammadde zammı: 2 ürünün fiyatına bakın",
     detail: "Süt %2,5 +%16, Espresso çekirdeği +%6. Latte M, Mocha L: maliyet oranı hedefin üstünde, önerilen fiyat hazır.",
     href: "/panel/urunler#zamlar",
   });
-  assert.deepEqual(priceAlert(changes, actionable, null), plain);
-  assert.deepEqual(priceAlert(changes, actionable, 0.4), plain);
-  const withLoss = priceAlert(changes, actionable, 7850.4)!;
+  assert.deepEqual(priceAlert(changes, actionable, null, ANA_PARA_BICIMI), plain);
+  assert.deepEqual(priceAlert(changes, actionable, 0.4, ANA_PARA_BICIMI), plain);
+  const withLoss = priceAlert(changes, actionable, 7850.4, ANA_PARA_BICIMI)!;
   assert.equal(withLoss.title, plain!.title);
   assert.equal(withLoss.detail, `${plain!.detail} Bu zamlar ayda ≈ 7.850 ₺ kâr götürüyor.`);
-  assert.equal(priceAlert(changes, [], 7850), null);
+  assert.equal(priceAlert(changes, [], 7850, ANA_PARA_BICIMI), null);
 });
 
 test("sabah e-postası: zam bölümüne aylık kayıp ve hammadde satırına ayda tutar; alan yoksa eskisi gibi", () => {
@@ -260,8 +261,8 @@ test("bütün okuyucular aynı yükleyiciden: Ürünler, ürün kartı, Genel ba
   const loader = read("src/server/data/price-alerts.ts");
   assert.match(loader, /priceLoss\(model, changes, month\)/);
   assert.match(loader, /month: string \| null = latestSalesMonth\(model\)/);
-  assert.match(read("src/app/panel/page.tsx"), /priceAlert\(priceAlerts\.changes, priceAlerts\.actionable, priceAlerts\.loss\.totalLoss\)/);
-  assert.match(read("src/server/actions/notifications.ts"), /priceAlert\(prices\.changes, prices\.actionable, prices\.loss\.totalLoss\)/);
+  assert.match(read("src/app/panel/page.tsx"), /priceAlert\(priceAlerts\.changes, priceAlerts\.actionable, priceAlerts\.loss\.totalLoss, ANA_PARA_BICIMI\)/);
+  assert.match(read("src/server/actions/notifications.ts"), /priceAlert\(prices\.changes, prices\.actionable, prices\.loss\.totalLoss, ANA_PARA_BICIMI\)/);
   assert.match(read("src/app/panel/urunler/page.tsx"), /loss=\{prices\.loss\}/);
   const digest = read("src/server/notify/digest.ts");
   assert.match(digest, /priceLoss\(model, fresh, latestSalesMonth\(model\)\)/);

@@ -119,7 +119,7 @@ test("cari: zil sayısı şubeyi sayar, liste süzülmez", () => {
   const digest = read("src/server/notify/digest.ts");
   assert.match(digest, /cari: cariSummary\(index, single\)/);
   assert.match(digest, /const kasaLines = single \? index\.kasaPending\.filter\(\(l\) => l\.branchId === single\) : index\.kasaPending;/);
-  assert.match(digest, /const hints = cariHints\(index, invoices, debts\);/);
+  assert.match(digest, /const hints = cariHints\(index, invoices, debts, subeParasi\(null\)\);/);
   assert.match(read("src/app/panel/tedarikciler/page.tsx"), /tillRowsInScope\(index\.kasaPending, scope, branches\)/);
   assert.match(read("src/app/panel/tedarikciler/[cari]/page.tsx"), /kasa: tillRowsInScope\(data\.kasa, scope, branches\)/);
 });

@@ -15,6 +15,7 @@ import {
 } from "@/lib/calc/icgoruler";
 import type { TillRow } from "@/lib/cash-month";
 import { businessDate } from "@/lib/cash-report";
+import { subeParasi } from "@/lib/para";
 import { addDays } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
@@ -93,7 +94,8 @@ export async function loadIcgoruler(o: { model?: Model | null; till?: readonly T
       kasaFarklari: reports.filter((r) => r.branchId === b.id).map((r) => ({ date: r.date, cashDiff: r.cashDiff })),
       model: olgular.get(b.id) ?? null,
     };
-    return subeIcgoruleri(g, onek);
+    // Tutarlar şubenin para biriminde ("Tümü"de yalnız ana para birimindeki kasalar; yabancı şube yalnız kendisi seçiliyken)
+    return subeIcgoruleri(g, onek, subeParasi(b));
   });
   return { items: icgoruBirlestir(perSube), branchNames: branches.map((b) => b.name), veri: recent.length > 0 };
 }

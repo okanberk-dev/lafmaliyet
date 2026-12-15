@@ -1064,8 +1064,8 @@ test("kaynak: sayfa iki role açık (requireUser); yönetici olguları yalnız a
   assert.ok(!src.replace(staffBody, "").replace(/^import .*$/gm, "").includes("dayWaste("), "dayWaste staffFacts dışında");
   // Rol seçimi: personel yalnız staffFacts'i çağırır
   assert.match(src, /admin \? adminFacts\(now, user\.id, cashP, viewP\) : staffFacts\(c, channel !== null\)/);
-  // Zam metni Genel bakış ve zil ile aynı (ayda TL etkisiyle)
-  assert.match(admin, /priceAlert\(pa\.changes, pa\.actionable, pa\.loss\.totalLoss\)/);
+  // Zam metni Genel bakış ve zil ile aynı (ayda Türk lirası etkisiyle: hammadde fiyatı işletme geneli kayıt, P8)
+  assert.match(admin, /priceAlert\(pa\.changes, pa\.actionable, pa\.loss\.totalLoss, subeParasi\(null\)\)/);
   // Bugün parasut_sync_runs'ı kendisi sormaz (R4: günlük işlerin sağlığı ops'un modülünden)
   assert.doesNotMatch(src, /parasutSyncRuns/);
   // Paraşüt işinin hatası, sonraki başarılı eşitlemeyle düşer (systemIssues); kasanın bütünlüğü saf cashFlags'ten, zincir
@@ -1077,8 +1077,10 @@ test("kaynak: sayfa iki role açık (requireUser); yönetici olguları yalnız a
   // "Tümü"de birden çok kasa: zincir şube şube (her şubenin önceki devri), işaretler (şube, gün) anahtarıyla
   assert.match(admin, /previousCarryOverByBranch\(oldest, tills\.map\(\(b\) => b\.id\)\)/);
   // Bütünlük işaretleri saf cashFlags'ten (ModPOS föyü karşılaştırması kaldırıldı)
-  assert.match(admin, /cashFlags\(reports, before, revisions, viewer, ANA_PARA_BICIMI\)/);
-  assert.match(admin, /cashFlagsByBranch\(reports, beforeOf, revisions, viewer, ANA_PARA_BICIMI\)/);
+  // Uyarı metni seçili kasanın para biriminde (P8)
+  assert.match(admin, /const para = await seciliPara\(\);/);
+  assert.match(admin, /cashFlags\(reports, before, revisions, viewer, para\)/);
+  assert.match(admin, /cashFlagsByBranch\(reports, beforeOf, revisions, viewer, para\)/);
   assert.doesNotMatch(admin, /modposMismatch|loadModposSheets/);
 });
 

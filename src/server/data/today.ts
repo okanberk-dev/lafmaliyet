@@ -15,7 +15,7 @@ import {
   type KaraokeToday,
   type OrdersLite,
 } from "@/app/panel/bugun/logic";
-import { featureInScope, karaokeBranchOf } from "@/lib/branch-features";
+import { featureInScope, kapsamParaBirimi, karaokeBranchOf } from "@/lib/branch-features";
 import { adminLevel, cashAudience } from "@/lib/roles";
 import { CALENDAR_GROUP } from "@/lib/branch-settings/groups";
 import { ALL_BRANCHES, requestInScope, selectedChannel, toplamaSubeleri } from "@/lib/branches";
@@ -27,7 +27,8 @@ import { switchDayFor } from "@/lib/pos/tills";
 import { groupNewProposals } from "@/lib/recipe-change";
 import type { UpcomingItem } from "@/lib/reminders";
 import { dueGroup } from "@/lib/user-reminders";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { anaParaBiriminde } from "@/lib/ekran-para";
+import { subeParasi } from "@/lib/para";
 import type { CurrentUser } from "@/server/auth/dal";
 import { areaScope, currentBranchScope, currentPhysicalBranch, currentTillBranch, paraKutugu, sharedShownFor, withBranchScope } from "@/server/branch-scope";
 import { resolveBranchSetting, resolveForTills } from "@/server/branch-settings";
@@ -59,6 +60,7 @@ import { loadUpcoming } from "@/server/notify/digest";
 import { countUnlinkedProducts } from "@/server/parasut/sync";
 import { readOrdersSnapshot, readOrdersState, type OrdersSnapshot, type OrdersSyncState } from "@/server/site-orders/sync";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
+import { seciliPara } from "@/server/para";
 import { pendingByKindInScope } from "@/server/staff-requests/branch";
 
 import { opsFacts } from "./today-ops";
@@ -199,8 +201,13 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
     .then(([scope, branches]) => featureInScope("yemek_karti", scope, branches))
     .catch(() => true);
   const db = getDb();
-  // Maliyet modeli yalnız zam uyarısı için (personelde hiç kurulmaz)
-  const modelP = loadModel();
+  // Maliyet modeli yalnız zam uyarısı için (personelde hiç kurulmaz). Yabancı para birimli şubede kurulmaz: zam satırı
+  // orada düşer (acikIsler; Ürünler kapalı)
+  const anaP = listBranches()
+    .then((branches) => anaParaBiriminde(kapsamParaBirimi(scope, branches)))
+    .catch(() => true);
+  // para-ağacı: modelden yalnız sayı okunur; bordro ve yemek kartı bilgi metinleri bu ekranda yazılmaz
+  const modelP = anaP.then((ana) => (ana ? loadModel() : null));
   const month = businessDate(now).slice(0, 7);
   const prevMonth = shiftMonth(month, -1);
   const [system, upcoming, review, unlinked, unpriced, approvals, holds, prices, flags, overdue, countAlerts] = await Promise.all([
@@ -233,7 +240,8 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
         stockOnly,
         cashOuts:
           pending.length || duplicates.length
-            ? { count: pending.length, summary: pendingCashOutSummary(pending, ANA_PARA_BICIMI), ...(duplicates.length ? { duplicates: duplicates.length } : {}) }
+            ? // Faturalar işletme geneli, Türk lirası ("Tümü"de yalnız Türk lirası kasaları); satır yabancı şubede acikIsler ile düşer
+              { count: pending.length, summary: pendingCashOutSummary(pending, subeParasi(null)), ...(duplicates.length ? { duplicates: duplicates.length } : {}) }
             : null,
       })),
     ),
@@ -250,6 +258,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
             if (!(await countPendingRequests(scope))) return { changes: 0, newProducts: 0, names: [] as string[], oldest: null };
             const { pending } = await loadReviewQueue(0, scope);
             const changes = pending.filter((r) => r.kind === "change");
+            // para-ağacı: öneriden yalnız ad ve sayı okunur; fiyatsız öneride tutar metni kurulmaz
             const proposals = groupNewProposals(pending.filter((r) => r.kind === "new").map((r) => ({ id: r.id, name: r.productName, size: r.size, by: r.requestedByName, message: r.message })));
             const names = [...new Set([...changes.map((r) => r.productName), ...proposals.map((p) => p.name)])];
             return { changes: changes.length, newProducts: proposals.length, names, oldest: pending[0]?.createdAt ?? null };
@@ -269,11 +278,14 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
     ),
     // Fiyat önerisi seçimle (şube ayrımı parça 5): öbür şubenin faturasından gelen öneri bu şubede sayılmaz
     safe(pendingHoldSummary(scope).then((h) => ({ count: h.count, items: h.items.map(({ name, pct }) => ({ name, pct })) }))),
-    // Hammadde zammı: Genel bakış ve zil ile aynı metin (ayda TL etkisiyle); personelde model hiç kurulmaz
+    // Hammadde zammı: Genel bakış ve zil ile aynı metin (ayda Türk lirası etkisiyle; hammadde fiyatı işletme geneli kayıt,
+    // satır yabancı şubede acikIsler ile düşer); personelde ve yabancı şubede model hiç kurulmaz
     safe(
       (async () => {
-        const pa = await loadPriceAlerts(await modelP);
-        const alert = priceAlert(pa.changes, pa.actionable, pa.loss.totalLoss);
+        const model = await modelP;
+        if (!model) return null;
+        const pa = await loadPriceAlerts(model);
+        const alert = priceAlert(pa.changes, pa.actionable, pa.loss.totalLoss, subeParasi(null));
         return alert ? { detail: alert.detail, href: alert.href, count: pa.actionable.length } : null;
       })(),
     ),
@@ -294,11 +306,14 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
           tills ? previousCarryOverByBranch(oldest, tills.map((b) => b.id)) : null,
           cashRevisionsFor(reports.filter((r) => r.revision > 1).map((r) => r.id)),
         ]);
-        return beforeOf ? cashFlagsByBranch(reports, beforeOf, revisions, viewer, ANA_PARA_BICIMI) : cashFlags(reports, before, revisions, viewer, ANA_PARA_BICIMI);
+        // Uyarı metni kasanın şubesinin parasıyla ("Tümü"de ana para birimi: toplanan kasalar Türk lirası)
+        const para = await seciliPara();
+        return beforeOf ? cashFlagsByBranch(reports, beforeOf, revisions, viewer, para) : cashFlags(reports, before, revisions, viewer, para);
       }),
     ),
     // Geciken hakedişler (hafif okuma: ekranın 13 ayının Komisyon faturaları ve işaretler; docs/KOMISYON.md). Yemek kartı
     // seçili şubede kullanılmıyorsa satır yok (şube özelliği; docs/SUBE.md › Şube özellikleri)
+    // para-ağacı: hakedişten yalnız ad ve tarih okunur; komisyon tutar metinleri bu ekranda yazılmaz
     commissionHere.then((on) => (on ? safe(loadOverduePayouts()) : null)),
     // Sayımın uyarıları (zil ile aynı; src/server/data/count-alerts.ts): fiyatsız ek kalemler, personelin geç kaydı
     safe(

@@ -83,7 +83,7 @@ const zam: Collector = {
       zamItem({
         basisMonth: pa.loss.basis?.month ?? null,
         actionable: pa.actionable.length,
-        title: priceAlert(pa.changes, pa.actionable)?.title ?? "",
+        title: priceAlert(pa.changes, pa.actionable, undefined, ANA_PARA_BICIMI)?.title ?? "",
         products: pa.loss.products
           .filter((p) => actionable.has(p.productId) && p.monthly > 0)
           .map((p) => ({ productId: p.productId, name: p.name, monthly: p.monthly, drivers: p.drivers.map((d) => ({ ingredientId: d.ingredientId, name: d.name, monthly: d.monthly })) })),
