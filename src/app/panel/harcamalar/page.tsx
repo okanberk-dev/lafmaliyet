@@ -12,7 +12,7 @@ import { Notice } from "@/components/ui/notice";
 import { fixedMonthly, monthOfDate, shiftMonth } from "@/lib/calc/engine";
 import { panelGroupOf } from "@/lib/calc/insights";
 import { COMMISSION_CATEGORY, GOODS_CATEGORIES, INVOICE_CATEGORIES, SEPARATE_CATEGORIES, type Role } from "@/lib/constants";
-import { costBranchFormDefault, sortBranches, tillBranches } from "@/lib/branches";
+import { anaParaSubesi, costBranchFormDefault, sortBranches, tillBranches } from "@/lib/branches";
 import { cardTwinIds } from "@/lib/asilpos/card-expenses";
 import { subeParaBirimi } from "@/lib/para";
 import { openableHref } from "@/lib/roles";
@@ -205,9 +205,11 @@ async function Content({ searchParams }: { searchParams: PageProps<"/panel/harca
   // eylem de reddeder: src/server/para.ts ayniParaKaydi)
   const open = sortBranches(branchRows.filter((b) => b.active && (!yabanci || subeParaBirimi(b) === para.birim)));
   // Aylık harcamalar'a yazılamamış şirket kartı harcamaları (kategorisiz ya da kategorisi panelde yok): yalnız uyarı,
-  // hiçbir toplama girmez. Şube seçiliyken yalnız o şubenin; her satır o günün kasa görünümüne götürür
+  // hiçbir toplama girmez. Şube seçiliyken yalnız o şubenin; "Tümü"de ve online kanalda ana para birimli şubelerin (tutar
+  // Türk lirasıyla yazılır; yabancı para birimli şubenin şilin tutarı burada görünmez, P4). Her satır o günün kasa
+  // görünümüne götürür
   const branchNames = new Map(branchRows.map((b) => [b.id, b.name]));
-  const cardMissing: CardMissingRow[] = (await loadUnwrittenCardExpenses(getDb(), month, branchView ? [branchView] : null)).map((x) => ({
+  const cardMissing: CardMissingRow[] = (await loadUnwrittenCardExpenses(getDb(), month, branchView ? [branchView] : branchRows.filter(anaParaSubesi).map((b) => b.id))).map((x) => ({
     id: x.id,
     date: x.date,
     branchName: branchView ? null : (branchNames.get(x.branchId) ?? x.branchId),

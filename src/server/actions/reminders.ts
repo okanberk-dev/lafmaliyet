@@ -4,7 +4,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { ALL_BRANCHES, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches, toplamaSubeleri } from "@/lib/branches";
+import { ALL_BRANCHES, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches, toplamaSubeleri, yabanciParaSubeIdleri } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { foldName, paidFixedRatesOf } from "@/lib/cash-plan";
 import { dateTR, monthLabel, tl } from "@/lib/format";
@@ -202,9 +202,11 @@ type ReminderDbRow = typeof s.reminders.$inferSelect;
 async function followedAmount(r: ReminderDbRow, nextDue: string): Promise<number | null> {
   if (!r.note?.startsWith(FIXED_REMINDER_NOTE) || r.amount === null) return null;
   const db = getDb();
-  const fixed = await db.select().from(s.fixedExpenses).orderBy(asc(s.fixedExpenses.id));
-  // Eşleşme nakit planınınkiyle aynı: katlanmış ad, en küçük kimlik
-  const f = fixed.find((x) => foldName(x.name) === foldName(r.title));
+  const [fixed, kutuk] = await Promise.all([db.select().from(s.fixedExpenses).orderBy(asc(s.fixedExpenses.id)), listBranches(db)]);
+  // Eşleşme nakit planınınkiyle aynı: katlanmış ad, en küçük kimlik. Hatırlatıcı Türk lirası: yabancı para birimli şubenin
+  // kalemi (P10b) aynı adı taşısa da eşleşmez (şilin tutarı liraya yazılmaz)
+  const yabanci = new Set(yabanciParaSubeIdleri(kutuk));
+  const f = fixed.find((x) => (x.branchId === null || !yabanci.has(x.branchId)) && foldName(x.name) === foldName(r.title));
   if (!f) return null;
   const versions = await db
     .select({ fromMonth: s.fixedExpenseVersions.fromMonth, period: s.fixedExpenseVersions.period, amount: s.fixedExpenseVersions.amount })
@@ -502,6 +504,9 @@ export async function addFixedExpenseReminder(fixedExpenseId: number, firstDate:
     const db = getDb();
     const [f] = await db.select().from(s.fixedExpenses).where(eq(s.fixedExpenses.id, zId.parse(fixedExpenseId))).limit(1);
     if (!f) throw new UserError("Sabit gider bulunamadı");
+    // Ödemeler Türk lirasıyla çalışır (para birimine bağlı, işletme geneli ekran): yabancı para birimli şubenin kalemi
+    // (P10b'den beri Sabit giderler'de yazılır) hatırlatıcı olmaz. Arayüz o kalemi aday göstermez; bu, elle kurulmuş isteğe
+    if (f.branchId) await paraAcikOlmali("/panel/hatirlaticilar", f.branchId);
     // Biten gider: hatırlatıcı bitişten sonra başlamaz (yoksa nakit planı bitmiş gideri her ay öderdi; E-62)
     if (f.endMonth && dueDate.slice(0, 7) > f.endMonth) {
       throw new UserError(`${f.name} ${monthLabel(f.endMonth)} ayında bitiyor; ilk ödeme en geç ${monthLabel(f.endMonth)} içinde olmalı`);

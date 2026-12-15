@@ -22,7 +22,7 @@ import { and, eq } from "drizzle-orm";
 import type { ReactElement, ReactNode } from "react";
 
 import { ALL_BRANCHES, EXPENSE_SHARED } from "../src/lib/branches";
-import { PARA_KAPALI_BASLIK } from "../src/lib/ekran-para";
+import { PARA_KAPALI_BASLIK, paraKapaliHatasiMetni } from "../src/lib/ekran-para";
 import { KESIRSIZ_TUTAR } from "../src/lib/para";
 import {
   BASKA_PARA_KAYDI,
@@ -401,6 +401,34 @@ describe("Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme yaba
     tamam(await pnl.setPnlCell(o.ay, `fixed:${k.tuzlaKira}`, 12_000), "Tuzla'nın kalemi");
     tamam(await pnl.setPnlCell(o.ay, `fixed:${k.tuzlaKira}`, null), "Tuzla'nın kalemi silinir");
     assert.equal(await elle(), n);
+  });
+
+  test("Ödemeler: yabancı şubenin sabit gideri hatırlatıcı olmaz ve Türk lirası hatırlatıcıyla adından eşleşmez", async () => {
+    const reminders = await import("../src/server/actions/reminders");
+    const { loadFixedForReminders } = await import("../src/server/data/fixed-reminders");
+    const { listBranches } = await import("../src/server/branches");
+    const hatirlatici = async () => (await o.db.select().from(s.reminders)).length;
+    const n = await hatirlatici();
+    // Arayüz Kenya'nın kalemini aday göstermez; elle kurulmuş istek her seçimde reddedilir (Ödemeler Türk lirası)
+    for (const secim of ["tuzla", ALL_BRANCHES, MOMBASA.id]) {
+      await girisYap(o, o.users.admin, secim);
+      ret(await reminders.addFixedExpenseReminder(k.kira, `${o.ay}-15`), paraKapaliHatasiMetni("/panel/hatirlaticilar"), `${secim}: Kenya'nın kirası`);
+    }
+    assert.equal(await hatirlatici(), n, "hatırlatıcı yazılmadı");
+    // Nakit planının kayma uyarısı ve izlenen tutar hatırlatıcıyı ada göre eşler: Kenya'nın kalemi listede yok
+    const kutuk = await listBranches(o.db);
+    for (const secim of ["tuzla", ALL_BRANCHES]) {
+      const { all, candidates } = await loadFixedForReminders(o.db, o.ay, secim, undefined, kutuk);
+      const idler = all.map((x) => x.id);
+      assert.ok(!idler.includes(k.kira), `${secim}: Kenya'nın kirası eşleşmez`);
+      assert.ok(idler.includes(k.tuzlaKira), `${secim}: Tuzla'nın kirası eşleşir`);
+      assert.ok(!candidates.some((x) => x.id === k.kira), `${secim}: aday değil`);
+    }
+    // Tuzla'nın kalemi bugünkü gibi
+    await girisYap(o, o.users.admin, "tuzla");
+    tamam(await reminders.addFixedExpenseReminder(k.tuzlaKira, `${o.ay}-15`), "Tuzla'nın kirası");
+    assert.equal(await hatirlatici(), n + 1);
+    await o.db.delete(s.reminders).where(eq(s.reminders.title, "Tuzla depo kirası"));
   });
 
   test("kapalı ekranın kartı yerine (Nairobi'de Zayi): para kapısının başlığı değil, tipin metni", async () => {

@@ -475,7 +475,8 @@ test("kapı: her para ekranının sayfası sunucuda kapılı; tutar yazan eyleml
     ["src/server/actions/invoices.ts", "/panel/faturalar", 6],
     ["src/server/actions/cari.ts", "/panel/tedarikciler", 4],
     ["src/server/actions/suppliers.ts", "/panel/tedarikciler", 2],
-    ["src/server/actions/reminders.ts", "/panel/hatirlaticilar", 2],
+    // Ödemeler: seçili para birimi ve kaydın şubesi; üçüncüsü sabit giderden hatırlatıcı (P10b: yabancı şubenin kalemi olmaz)
+    ["src/server/actions/reminders.ts", "/panel/hatirlaticilar", 3],
   ];
   for (const [file, href, n] of eylemler) {
     const src = read(file);

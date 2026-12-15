@@ -23,7 +23,7 @@ import { lateWasteDays, staffDeleteMode, staffWasteMode, WASTE_REQUEST_TEXT, was
 import type { Role } from "@/lib/constants";
 import { openableHref, opsLevel } from "@/lib/roles";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
-import { DEFAULT_BRANCH_ID, tillBranches } from "@/lib/branches";
+import { anaParaSubesi, DEFAULT_BRANCH_ID, tillBranches } from "@/lib/branches";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { loadModel } from "@/server/data/dataset";
@@ -178,10 +178,11 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
     admin ? pendingWasteSummary({ day: date, scope }) : Promise.resolve(null),
     // AsilPOS gününde (geçiş gününden itibaren) ürün ikramı AsilPOS'tan; geçiş günü boşken null, ekran bugünkü gibi. Şube
     // şube (şube kapsamı C P2-7): seçili kasanınki; "Tümü"de AsilPOS günü olan ilk kasanınki, adıyla (önceden "Tümü"de
-    // Tuzla'nınki okunuyordu: AsilPOS Marina'daysa liste hiç görünmüyordu)
+    // Tuzla'nınki okunuyordu: AsilPOS Marina'daysa liste hiç görünmüyordu). "Tümü" Türk lirası gösterir (P4): yabancı para
+    // birimli kasanın menü değeri şilin olduğu için aranmaz
     chosen
       ? loadDayAsilposIkram(date, undefined, chosen.id).then((d) => (d ? { ...d, branchId: chosen.id, branchName: null } : null))
-      : Promise.all(tills.map((t) => loadDayAsilposIkram(date, undefined, t.id).then((d) => (d ? { ...d, branchId: t.id, branchName: t.name } : null)))).then(
+      : Promise.all(tills.filter(anaParaSubesi).map((t) => loadDayAsilposIkram(date, undefined, t.id).then((d) => (d ? { ...d, branchId: t.id, branchName: t.name } : null)))).then(
           (all) => all.find((d) => d !== null) ?? null,
         ),
   ]);

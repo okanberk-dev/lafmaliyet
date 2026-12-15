@@ -232,7 +232,11 @@ test("Aylık harcamalar uyarısı: yazılmamış kart harcamaları neden neden; 
 
 test("Aylık harcamalar uyarısı: sayfada yükleyiciyle, uyarı metni ve toplamlara dokunmaz", () => {
   const page = read("src/app/panel/harcamalar/page.tsx");
-  assert.match(page, /loadUnwrittenCardExpenses\(getDb\(\), month, branchView \? \[branchView\] : null\)/, "şube seçiliyken yalnız o şube");
+  assert.match(
+    page,
+    /loadUnwrittenCardExpenses\(getDb\(\), month, branchView \? \[branchView\] : branchRows\.filter\(anaParaSubesi\)\.map\(\(b\) => b\.id\)\)/,
+    "şube seçiliyken yalnız o şube; Tümü'de yalnız Türk lirası şubeleri",
+  );
   const ui = read("src/app/panel/harcamalar/monthly-expenses.tsx");
   assert.match(ui, /Aylık harcamalar'a yazılmadı/);
   assert.match(ui, /Kasada kategori seçilip gün yeniden gönderilince yazılır/);
