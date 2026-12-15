@@ -41,6 +41,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 
 import postgres from "postgres";
+import { isLocalDbUrl } from "./test-db";
 
 const root = process.cwd();
 const yukle = createRequire(join(root, "package.json"));
@@ -323,24 +324,12 @@ async function goster(sayfa: Sayfa, kod: string | null): Promise<void> {
   if (kod) await sayfa.waitForFunction((k) => document.querySelector("[data-kamera-kod]")?.getAttribute("data-kamera-kod") === k, kod, { timeout: 15_000 });
 }
 
-/** Adres bu bilgisayardaki bir Postgres mi: ana makine adı ayrıştırılıp tam eşitlikle (kullanıcı adında ya da alt alan
- * adında geçen "localhost" yetmez; ör. postgres://localhost@uzak.ornek.com/x, postgres://127.0.0.1.ornek.com/x) */
-function yerelVeritabani(adres: string): boolean {
-  let u: URL;
-  try {
-    u = new URL(adres);
-  } catch {
-    return false;
-  }
-  return /^postgres(ql)?:$/.test(u.protocol) && ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
-}
-
 async function main() {
   if (!DB_URL) {
     console.error("E2E_DATABASE_URL tanımlı değil (bu bilgisayardaki, göçleri uygulanmış bir veritabanı).");
     process.exit(2);
   }
-  if (!yerelVeritabani(DB_URL)) {
+  if (!isLocalDbUrl(DB_URL)) {
     console.error("E2E_DATABASE_URL bu bilgisayardaki bir Postgres olmalı: deneme şube, kişi ve ürün yazar.");
     process.exit(2);
   }

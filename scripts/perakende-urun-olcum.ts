@@ -27,20 +27,12 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import ExcelJS from "exceljs";
 import postgres from "postgres";
+import { isLocalDbUrl } from "./test-db";
 
 const SUNUCU = process.env.OLCUM_SUNUCU_URL ?? "";
 const DB_NAME = `lm_urun_olcum_${process.pid}`;
 const URUN = 3500;
 const GRUP = 600;
-
-function yerelMi(raw: string): boolean {
-  try {
-    const u = new URL(raw);
-    return /^postgres(ql)?:$/.test(u.protocol) && ["localhost", "127.0.0.1", "[::1]", "::1"].includes(u.hostname);
-  } catch {
-    return false;
-  }
-}
 
 /** Tohumlu sözde rastgele (her koşuda aynı katalog) */
 function tohum(n: number) {
@@ -92,7 +84,7 @@ async function olc(f: () => Promise<unknown>, n = 20, isinma = 3): Promise<{ ort
 }
 
 async function main() {
-  if (!yerelMi(SUNUCU)) {
+  if (!isLocalDbUrl(SUNUCU)) {
     console.error("OLCUM_SUNUCU_URL bu bilgisayardaki bir Postgres olmalı (ör. postgres://ci:ci@localhost:5432/postgres)");
     process.exit(2);
   }
