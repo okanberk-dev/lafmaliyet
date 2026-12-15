@@ -8,6 +8,7 @@ import { requireCan, type CurrentUser } from "@/server/auth/dal";
 import { getDb } from "@/server/db";
 import {
   koduylaBul,
+  magazaKdvYaz,
   topluOnizle,
   topluUygula,
   URUN_DEGISTI,
@@ -130,6 +131,24 @@ export async function magazaTopluUygula(subeId: string, islem: unknown, hedef: u
   if (!r.ok) return r;
   if (r.deger.uygulanan > 0) yenile();
   return { ok: true, sonuc: r.deger };
+}
+
+export type KdvKayitSonucu = { ok: true; degisti: boolean; varsayilan: string | null } | EylemHatasi;
+
+/**
+ * Mağazanın varsayılan KDV'si (sahibin kararı, 14 Aralık 2026; Ürünler ekranı ve Şube ayarları'ndaki mağaza kartı): yönetici
+ * ve o mağazanın müdürü. `kod` ülkenin tablosundan; null seçimi kaldırır. Yazım, işlem geçmişi ve kasanın menü işareti veri
+ * katmanında tek işlemde (magazaKdvYaz)
+ */
+export async function magazaKdvKaydet(subeId: string, kod: string | null): Promise<KdvKayitSonucu> {
+  const me = await requireCan("katalog.yonet");
+  const r = await sarmala(() => magazaKdvYaz(kisiOf(me), String(subeId), kod, getDb()));
+  if (!r.ok) return r;
+  if (r.deger.degisti) {
+    yenile();
+    revalidatePath(`/panel/subeler/${encodeURIComponent(String(subeId))}`);
+  }
+  return { ok: true, degisti: r.deger.degisti, varsayilan: r.deger.varsayilan };
 }
 
 export type UrunBulSonucu = { ok: true; kart: UrunKarti | null } | EylemHatasi;

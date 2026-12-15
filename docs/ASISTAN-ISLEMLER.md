@@ -500,7 +500,8 @@ magazaUrunKarti'sı. Mağazanın fiyatı, indirimi ve vergi kodu yalnız mağaza
 işlem geçmişine adıyla); asistan kafeye kurulu kaldığı için mağazanın ürünlerini görmez, önermez ve değiştirmez (Tuzla, Marina
 ve "Tümü"nün asistan yanıtı değişmez; `npm run asistan:bilgi` bilgi tabanını aynı üretir). Girdi asistan mağazaya açılınca
 yazılır. İçe aktarmanın (KP-21) eylemleri magazaIceAktarmaOnizle, magazaIceAktarmaYenidenOnizle, magazaIceAktarmaUygula,
-magazaIceAktarmaGeriAlOnizle, magazaIceAktarmaGeriAl, magazaIceAktarmaDosyasi; asistan bunları da kullanmaz.
+magazaIceAktarmaGeriAlOnizle, magazaIceAktarmaGeriAl, magazaIceAktarmaDosyasi; asistan bunları da kullanmaz. Mağazanın
+KDV'si (14 Aralık 2026; Ürünler ekranı ve Şube ayarları) magazaKdvKaydet ile seçilir; asistan bunu da yapmaz.
 
 ---
 
