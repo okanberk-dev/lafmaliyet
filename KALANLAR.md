@@ -140,8 +140,8 @@ sekiz tarayıcı denemesi betiğinde daha vardı: on betik ortak `isLocalDbUrl`'
 `e2e-yerel-kapi`; `tests/yerel-veritabani-kapisi.test.ts` kapıyı ve yeni betiklerin onu kullanmasını denetler.
 
 **Türkiye ve Kenya ayrımı (sahibin 15 Aralık kararı: "Türkiye ve Kenya ayrı, mağazalarda ona göre ayrım yap"):** dal
-`tr-ke-ayrimi` (ana daldan, 0.84.0 üstüne; P8 temeli #478 dala alındı), sürüm **0.84.1** (okanberk-dev/lafmaliyet#479; sahip
-15 Ara 10:07'de CI yeşil olunca birleştirme izni verdi), göç yok. Koşul hep şubenin ülkesinden (`branches.country`),
+`tr-ke-ayrimi` (ana daldan, 0.84.0 üstüne; P8 temeli #478 dala alındı), sürüm **0.84.1** (okanberk-dev/lafmaliyet#479, sahibin
+izniyle 15 Ara 11:12'de birleşti; canlı yayın hazır, `/api/health` 200), göç yok. Koşul hep şubenin ülkesinden (`branches.country`),
 arayüz dilinden değil; tek kural `src/lib/perakende/vergi.ts` `kraAlanlariVar` (KRA alanları) ve şube tarafında
 `ayarKartiTipteAcik` / `ekranParadaAcik`. Mağaza ekranlarının tarandığı beş bölgede (ürün, içe aktarma, stok belgeleri,
 şube düzeyi, ortak kütüphane) 29 bulgu çıktı, 26'sı doğrulandı ve işlendi; iki bağımsız incelemenin bulguları da.
@@ -172,8 +172,11 @@ Bu makinedeki Postgres 14'te `tests/iade-kafe-sabit-db.test.ts` veritabanı aça
 düşer (bu işle ilgisiz; CI'ın Postgres 16'sında geçer).
 
 **Kasa (15 Ara):** mağaza kasası okanberk-dev/lafpos#354 birleşti (0.58.0, profil seviyesi 11); eski taslaklar #324 … #332
-kapatıldı (dalları duruyor); kasanın kalanlar notu okanberk-dev/lafpos#358 (yalnız belge) sahibin izniyle 15 Ara 10:13'te birleşti. Kenya kasasında ürünün kasa adı
-Türkçe kuralla büyük harfe çevriliyor ("Pillow" → "PİLLOW"; yalnız görünüş), düzeltmesi sahibin onayıyla ayrı PR.
+kapatıldı (dalları duruyor); kasanın kalanlar notu okanberk-dev/lafpos#358 (yalnız belge) sahibin izniyle 15 Ara 10:13'te birleşti. Kenya kasasında ürün adının
+Türkçe kuralla büyük harfe çevrilmesi ("Pillow" → "PİLLOW") okanberk-dev/lafpos#359 ile düzeltildi (0.58.1; büyük harf şube
+profilinin ülkesinden, Türkiye kasaları bayt bayt aynı; CI yeşil olunca birleşir). AsilPOS Uzaktan'ın boy uyarısındaki ad KP-11'e
+kaldı (kasanın `docs/KALANLAR.md`'si). Bu Mac'te `~/Downloads/lafmaliyet-ekler/` yok: panel birleştirmesi `gh pr merge N --merge
+--match-head-commit <SHA>`, ardından `vercel inspect <yayın> --wait` ve `/api/health` ile yapıldı.
 
 **Bulut kabı notları:** kabın Postgres'i ICU sıralamalı açılıyor; `tests/helpers/para-altin-db.ts:101` aynı sıralama tuzağını
 taşıyor (CI'ın Postgres'inde sorun yok); `tests/stok-kasa-sabit-db.test.ts` kapta aynı nedenle düşebilir (CI'da geçer). Sığ
@@ -909,7 +912,8 @@ etkilemez); adreslerin hepsi öbür şubeye bağlıyken sabah işi "kısmen" say
   (eski içerik: `git show b162e3ca:YAPILACAKLAR.md`, `git show b162e3ca:docs/planlar/DEVAM.md`).
 
 **Ne zaman sorulur, mantıksız iş, kalabalık**
-- "Önerilerinle devam et, her zaman bana sorma" (1 Ara). Önerilen uygulanır, gerekçesiyle günlüğe yazılır. **Yalnız şunda sor:**
+- "Önerilerinle devam et, her zaman bana sorma" (1 Ara; 15 Ara'da yineledi: "hep önerdiğin gibi ilerle", turun sonunda
+  "yapayım mı?" diye sorulmaz). Önerilen uygulanır, gerekçesiyle günlüğe yazılır. **Yalnız şunda sor:**
   geri alınamayan iş (canlı veri silmek, anahtar döndürmek, alan adı, depo görünürlüğü), canlı şubeyi kesen iş, para, parola ya
   da hesap girişi. Önce geri dönüş yolu hazırlanır; canlı veri silme sahibin ayrı onayıyla.
 - **Mantıksız ya da yapılanla çelişen iş yapılmaz (sahip, 4 Ara akşamı):** `MANTIKSIZLAR.md`'ye yazılır; mantıklı bir karşılığı
