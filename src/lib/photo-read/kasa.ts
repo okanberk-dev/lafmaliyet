@@ -11,7 +11,7 @@
 
 import { parseNumberTR } from "@/lib/calc/expr";
 import { dayRevenue, REVENUE_TOLERANCE } from "@/lib/cash-revenue";
-import { money } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 import { OKC_FIELD_LABELS, OKC_PREFILL_ENABLED, OKC_SUGGEST_TEXT, type OkcField, type OkcVatLine } from "@/lib/okc-z";
 import { longDateTR } from "@/lib/reminders";
 
@@ -236,7 +236,7 @@ export const ordered = (checks: (ReadCheck | null)[]) => {
 };
 
 /** Z raporu okuması → forma gidecek değerler ve denetimler */
-export function normalizeZ(raw: KasaZ, ctx: { day: string; prevZNo: string | null }): CashReading {
+export function normalizeZ(raw: KasaZ, ctx: { day: string; prevZNo: string | null }, para: ParaBicimi): CashReading {
   if (raw.documentType !== "z_report") return wrongDocument("kasa-z", raw.documentType);
   if (!raw.readable || raw.issues.includes("not_a_document")) return failed("kasa-z", UNREADABLE_TEXT);
   const values: Partial<Record<ReadField, ReadValue>> = {};
@@ -272,7 +272,7 @@ export function normalizeZ(raw: KasaZ, ctx: { day: string; prevZNo: string | nul
     add(field, a.value, a.confidence);
     if (a.mismatch) checks.push(mismatchCheck(field, line.amount));
     if (line.kind === "unknown") {
-      checks.push({ fields: ["other"], level: "warn", text: `Tanınmayan ödeme satırı “${label}” (${a.value === null ? "okunamadı" : money(a.value)}) Diğer'e eklendi; doğru mu?` });
+      checks.push({ fields: ["other"], level: "warn", text: `Tanınmayan ödeme satırı “${label}” (${a.value === null ? "okunamadı" : para.money(a.value)}) Diğer'e eklendi; doğru mu?` });
     }
   }
   // Ödeme bölümü okunduysa satırı olmayan nakit ve kart 0'dır (ModPOS 0,00 satırlarını da basar; eksikse turuncu)
@@ -309,7 +309,7 @@ export function normalizeZ(raw: KasaZ, ctx: { day: string; prevZNo: string | nul
   }
   if (raw.refunds.text !== null) {
     const r = abs(printedAmount(raw.refunds));
-    if (r.value !== null && r.value !== 0) checks.push({ fields: [], level: "info", text: `Z raporunda ${money(r.value)} iade var; nedenini nota yazın.` });
+    if (r.value !== null && r.value !== 0) checks.push({ fields: [], level: "info", text: `Z raporunda ${para.money(r.value)} iade var; nedenini nota yazın.` });
   }
 
   // Z no ve fiş sayısının güveni yok: görüntü sorunu varsa turuncu
@@ -330,7 +330,7 @@ export function normalizeZ(raw: KasaZ, ctx: { day: string; prevZNo: string | nul
       checks.push({
         fields: ["zTotal", ...paid],
         level: "warn",
-        text: `Ödeme türlerinin toplamı ${money(sum)}: Z toplamından ${money(Math.abs(diff))} ${diff > 0 ? "fazla" : "az"}. Bir tutar yanlış okunmuş olabilir.`,
+        text: `Ödeme türlerinin toplamı ${para.money(sum)}: Z toplamından ${para.money(Math.abs(diff))} ${diff > 0 ? "fazla" : "az"}. Bir tutar yanlış okunmuş olabilir.`,
       });
     }
   }
@@ -357,7 +357,7 @@ export function normalizeZ(raw: KasaZ, ctx: { day: string; prevZNo: string | nul
  * Banka POS gün sonu fişi okuması → Banka POS alanı (yazarkasanın Z'si alan doldurmaz, yönerge olur). Eski kayıt: yalnız
  * eski `kasa-pos` fotoğraflarının kayıtlı okumaları için çağrılır (src/server/data/cash-photos.ts); yeni okuma `kasa-okc`
  */
-export function normalizePos(raw: KasaPos, ctx: { day: string }): CashReading {
+export function normalizePos(raw: KasaPos, ctx: { day: string }, para: ParaBicimi): CashReading {
   if (raw.documentType !== "bank_pos_end_of_day") return wrongDocument("kasa-pos", raw.documentType);
   if (!raw.readable || raw.issues.includes("not_a_document")) return failed("kasa-pos", UNREADABLE_TEXT);
   const values: Partial<Record<ReadField, ReadValue>> = {};
@@ -373,7 +373,7 @@ export function normalizePos(raw: KasaPos, ctx: { day: string }): CashReading {
   if (net.value !== null) {
     values.bankPos = { value: net.value, confidence: net.confidence };
     if (computed !== null && Math.abs(net.value - computed) >= 1) {
-      checks.push({ fields: ["bankPos"], level: "warn", text: `Net toplam ${money(net.value)}, satış − iade ${money(computed)}; fişle karşılaştırın.` });
+      checks.push({ fields: ["bankPos"], level: "warn", text: `Net toplam ${para.money(net.value)}, satış − iade ${para.money(computed)}; fişle karşılaştırın.` });
     }
   } else if (computed !== null) {
     values.bankPos = { value: computed, confidence: lowest(sales.confidence, refunds?.confidence ?? "high") };
@@ -463,10 +463,10 @@ export function prefillPlan(reading: CashReading | CashPrefill, current: Partial
  * değilse (`unsure`: soruda da söylenir) ya da bir denetime takıldıysa (`warn`) seçilen değer yine de turuncu kalır,
  * tahmin edilen rakam temiz bir "Fotoğraftan" gibi görünmez.
  */
-export function posPromptMarks(reading: CashReading): { warn: string | null; unsure: string | null } {
+export function posPromptMarks(reading: CashReading, para: ParaBicimi): { warn: string | null; unsure: string | null } {
   const v = reading.values.bankPos;
   if (!v) return { warn: null, unsure: null };
-  const unsure = v.confidence === "low" ? `Fotoğrafta net okunamadı (${money(Number(v.value))}); fişle karşılaştırın.` : v.confidence === "medium" ? UNSURE_TEXT : null;
+  const unsure = v.confidence === "low" ? `Fotoğrafta net okunamadı (${para.money(Number(v.value))}); fişle karşılaştırın.` : v.confidence === "medium" ? UNSURE_TEXT : null;
   return { warn: v.confidence === "low" ? unsure : (fieldWarnings(reading).bankPos ?? unsure), unsure };
 }
 
@@ -601,9 +601,9 @@ export function suspiciousDiffs(readings: CashReading[], saved: SavedFields): Ph
   return photoDiffs(readings, saved).filter((d) => d.confidence === "high" && !d.excused);
 }
 
-const shown = (d: PhotoDiff, v: number | string | null) => (v === null ? "boş" : ZNO_FIELDS.includes(d.field) || COUNT_FIELDS.includes(d.field) ? String(v) : money(Number(v)));
+const shown = (d: PhotoDiff, v: number | string | null, para: ParaBicimi) => (v === null ? "boş" : ZNO_FIELDS.includes(d.field) || COUNT_FIELDS.includes(d.field) ? String(v) : para.money(Number(v)));
 
 /** "Kart (fotoğrafta 8.915 ₺, raporda 8.951 ₺)" */
-export function photoDiffText(d: PhotoDiff, withSaved = true): string {
-  return withSaved ? `${d.label} (fotoğrafta ${shown(d, d.photo)}, raporda ${shown(d, d.saved)})` : `${d.label} (fotoğrafta ${shown(d, d.photo)})`;
+export function photoDiffText(d: PhotoDiff, para: ParaBicimi, withSaved = true): string {
+  return withSaved ? `${d.label} (fotoğrafta ${shown(d, d.photo, para)}, raporda ${shown(d, d.saved, para)})` : `${d.label} (fotoğrafta ${shown(d, d.photo, para)})`;
 }

@@ -36,6 +36,7 @@ import type { KaraokeSessionDTO } from "../src/lib/karaoke/session";
 import { HOLDS_HREF } from "../src/lib/price-hold";
 import { KIND_COUNT_LABEL, RETIRED_REQUEST_KINDS, STAFF_REQUEST_KINDS } from "../src/lib/staff-requests";
 import type { UpcomingItem, UpcomingStatus } from "../src/lib/reminders";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 
@@ -71,7 +72,7 @@ function pay(title: string, status: UpcomingStatus, amount: number | null, daysL
 // ---------------------------------------------------------------- Personel
 
 test("1. personel gündüz, hiç rapor yok: zayi ve kasa 'sonra', sıradaki yok, başlık 'Şimdilik iş yok · 2 iş sonra'", () => {
-  const tasks = dayTasks(staff(NOON));
+  const tasks = dayTasks(staff(NOON), ANA_PARA_BICIMI);
   assert.deepEqual(keys(tasks), ["zayi", "kasa"]);
   assert.deepEqual(
     tasks.map((t) => [t.status, t.badge]),
@@ -87,7 +88,7 @@ test("1. personel gündüz, hiç rapor yok: zayi ve kasa 'sonra', sıradaki yok,
 });
 
 test("2. dünün raporu yok: kasa kullanılmaya başladıysa 'Dünkü kasa raporu' yapılacak ve sıradaki; ilk rapor dünden sonraysa satır yok", () => {
-  const tasks = dayTasks(staff(NOON, { cash: { today: null, yesterday: null, firstDate: "2026-10-01" } }));
+  const tasks = dayTasks(staff(NOON, { cash: { today: null, yesterday: null, firstDate: "2026-10-01" } }), ANA_PARA_BICIMI);
   const t = byKey(tasks)["kasa-dun"];
   assert.equal(t.status, "todo");
   assert.equal(t.href, "/panel/kasa?gun=2026-10-21");
@@ -96,12 +97,12 @@ test("2. dünün raporu yok: kasa kullanılmaya başladıysa 'Dünkü kasa rapor
   assert.equal(splitTasks(tasks).next?.key, "kasa-dun");
   // İlk rapor bugün (ya da hiç yok): dün beklenmez
   for (const firstDate of ["2026-10-22", null]) {
-    assert.ok(!keys(dayTasks(staff(NOON, { cash: { today: null, yesterday: null, firstDate } }))).includes("kasa-dun"), String(firstDate));
+    assert.ok(!keys(dayTasks(staff(NOON, { cash: { today: null, yesterday: null, firstDate } }), ANA_PARA_BICIMI)).includes("kasa-dun"), String(firstDate));
   }
   // Personel dünün gönderilmiş raporunu Bugün'de görmez (yöneticinin satırı)
-  assert.ok(!keys(dayTasks(staff(NOON, { cash: { today: null, yesterday: report("2026-10-21"), firstDate: "2026-10-01" } }))).includes("kasa-dun"));
+  assert.ok(!keys(dayTasks(staff(NOON, { cash: { today: null, yesterday: report("2026-10-21"), firstDate: "2026-10-01" } }), ANA_PARA_BICIMI)).includes("kasa-dun"));
   // Yönetici: daha sonra yalnız yönetici girer
-  const a = byKey(dayTasks(admin(NOON, { cash: { today: null, yesterday: null, firstDate: "2026-10-01" } })))["kasa-dun"];
+  const a = byKey(dayTasks(admin(NOON, { cash: { today: null, yesterday: null, firstDate: "2026-10-01" } }), ANA_PARA_BICIMI))["kasa-dun"];
   assert.equal(a.status, "todo");
   assert.equal(a.badge, "Girilmedi");
   assert.equal(a.action, "Raporu gir");
@@ -109,7 +110,7 @@ test("2. dünün raporu yok: kasa kullanılmaya başladıysa 'Dünkü kasa rapor
 });
 
 test("3. personel 21:00: zayi 'Rapordan önce' ve kasa yapılacak, sıradaki zayi; rapor gönderilince ikisi de tamam", () => {
-  const tasks = dayTasks(staff(EVENING, { waste: { count: 2, zayi: "Süt 1 LT", ikram: "2× Latte M" } }));
+  const tasks = dayTasks(staff(EVENING, { waste: { count: 2, zayi: "Süt 1 LT", ikram: "2× Latte M" } }), ANA_PARA_BICIMI);
   const t = byKey(tasks);
   assert.equal(t.zayi.status, "todo");
   assert.equal(t.zayi.badge, "Rapordan önce");
@@ -118,9 +119,9 @@ test("3. personel 21:00: zayi 'Rapordan önce' ve kasa yapılacak, sıradaki zay
   assert.equal(t.kasa.detail, "Kapanışta eski kasadan Z raporunu alın, kasadaki nakdi sayıp girin.");
   assert.equal(splitTasks(tasks).next?.key, "zayi");
   // Kayıt yoksa
-  assert.match(byKey(dayTasks(staff(EVENING))).zayi.detail, /^Bugün kayıt yok\. Atılan ya da ikram edilen olduysa kasa raporundan önce girin\.$/);
+  assert.match(byKey(dayTasks(staff(EVENING), ANA_PARA_BICIMI)).zayi.detail, /^Bugün kayıt yok\. Atılan ya da ikram edilen olduysa kasa raporundan önce girin\.$/);
 
-  const sent = byKey(dayTasks(staff(EVENING, { cash: { today: report("2026-10-22", { cashDiff: -120 }), yesterday: null, firstDate: "2026-10-01" } })));
+  const sent = byKey(dayTasks(staff(EVENING, { cash: { today: report("2026-10-22", { cashDiff: -120 }), yesterday: null, firstDate: "2026-10-01" } }), ANA_PARA_BICIMI));
   assert.equal(sent.zayi.status, "done");
   assert.equal(sent.zayi.detail, "Bugün kayıt yok.");
   assert.equal(sent.kasa.status, "done");
@@ -136,21 +137,21 @@ test("4. 01:30 (iş günü dün): kasa satırı iş gününe gider, açıklama t
   assert.equal(c.day, "2026-10-22");
   assert.equal(c.yesterday, "2026-10-21");
   assert.equal(c.evening, true);
-  const t = byKey(dayTasks(staff(night)));
+  const t = byKey(dayTasks(staff(night), ANA_PARA_BICIMI));
   assert.equal(t.kasa.status, "todo");
   assert.match(t.kasa.detail, /^22 Ekim Perşembe · Kapanışta eski kasadan/);
   assert.match(t.zayi.detail, /^22 Ekim Perşembe · Bugün kayıt yok/);
-  const sent = byKey(dayTasks(staff(night, { cash: { today: report("2026-10-22"), yesterday: null, firstDate: "2026-10-01" } })));
+  const sent = byKey(dayTasks(staff(night, { cash: { today: report("2026-10-22"), yesterday: null, firstDate: "2026-10-01" } }), ANA_PARA_BICIMI));
   assert.equal(sent.kasa.href, "/panel/kasa?gun=2026-10-22");
   assert.match(sent.kasa.detail, /^22 Ekim Perşembe · Mehmet gönderdi · Kasa tutuyor$/);
   // Gündüz tarih yazılmaz
-  assert.doesNotMatch(byKey(dayTasks(staff(EVENING))).kasa.detail, /Ekim/);
+  assert.doesNotMatch(byKey(dayTasks(staff(EVENING), ANA_PARA_BICIMI)).kasa.detail, /Ekim/);
 });
 
 // ---------------------------------------------------------------- Yönetici: kasa
 
 test("5. yönetici dünkü rapor: eksik sorun, fazla yapılacak, tutuyorsa tamam; güncellendi ve not açıklamada", () => {
-  const row = (o: Partial<CashLite>) => byKey(dayTasks(admin(NOON, { cash: { today: null, yesterday: report("2026-10-21", o), firstDate: "2026-10-01" } })))["kasa-dun"];
+  const row = (o: Partial<CashLite>) => byKey(dayTasks(admin(NOON, { cash: { today: null, yesterday: report("2026-10-21", o), firstDate: "2026-10-01" } }), ANA_PARA_BICIMI))["kasa-dun"];
   const short = row({ cashDiff: -120 });
   assert.equal(short.status, "warn");
   assert.match(short.badge!, /^120\s₺ eksik$/);
@@ -170,24 +171,24 @@ test("5. yönetici dünkü rapor: eksik sorun, fazla yapılacak, tutuyorsa tamam
 test("kasa bütünlüğü (yönetici): açılış devirle tutmuyor ya da ertesi gün düzeltildi satırı 'sorun' yapar ve açıklamaya yazılır", () => {
   const facts = (o: Partial<CashLite>, today: CashLite | null = null) =>
     admin(EVENING, { cash: { today, yesterday: report("2026-10-21", o), firstDate: "2026-10-01" } });
-  const carry = byKey(dayTasks(facts({ flags: [CASH_FLAGS.carry] })))["kasa-dun"];
+  const carry = byKey(dayTasks(facts({ flags: [CASH_FLAGS.carry] }), ANA_PARA_BICIMI))["kasa-dun"];
   assert.equal(carry.status, "warn");
   // Kasa tutuyor ama açılış tutmuyor: rozet uyarıyı söyler, fark açıklamada
   assert.equal(carry.badge, "Açılış devirle tutmuyor");
   assert.match(carry.detail, / · Kasa tutuyor · Açılış devirle tutmuyor$/);
   // Ertesi gün düzeltilen rapor: "güncellendi" ayrıca yazılmaz
-  const late = byKey(dayTasks(facts({ revision: 3, cashDiff: -50, flags: [CASH_FLAGS.late] })))["kasa-dun"];
+  const late = byKey(dayTasks(facts({ revision: 3, cashDiff: -50, flags: [CASH_FLAGS.late] }), ANA_PARA_BICIMI))["kasa-dun"];
   assert.equal(late.status, "warn");
   assert.match(late.badge!, /^50\s₺ eksik$/);
   assert.match(late.detail, / · Ertesi gün düzeltildi$/);
   assert.doesNotMatch(late.detail, /güncellendi/);
   // Bugünün raporu da aynı kuralla
-  const today = byKey(dayTasks(facts({}, report("2026-10-22", { flags: [CASH_FLAGS.carry] })))).kasa;
+  const today = byKey(dayTasks(facts({}, report("2026-10-22", { flags: [CASH_FLAGS.carry] })), ANA_PARA_BICIMI)).kasa;
   assert.equal(today.title, "Bugünkü kasa raporu");
   assert.equal(today.status, "warn");
   assert.match(today.detail, /^Mehmet · Z 12\.400\s₺ · Kasa tutuyor · Açılış devirle tutmuyor$/);
   // Uyarı yoksa eskisi gibi
-  assert.equal(byKey(dayTasks(facts({})))["kasa-dun"].status, "done");
+  assert.equal(byKey(dayTasks(facts({}), ANA_PARA_BICIMI))["kasa-dun"].status, "done");
 });
 
 /** Bütünlük uyarıları için tam kasa raporu: açılış 500, sayılan 3.600, teslim 3.100 (ertesi güne devir 500), Mehmet (7) */
@@ -230,7 +231,7 @@ test("kasa bütünlüğü (cashFlags): açılış önceki raporun devriyle (dün
   const before = { date: "2026-10-20", amount: 500 };
   type Revision = CashRevisionRow & { reportId: number };
   const flags = (reports: CashFlagReport[], b: { date: string; amount: number } | null = before, revisions: Revision[] = [], viewer = 1) =>
-    Object.fromEntries(cashFlags(reports, b, revisions, viewer));
+    Object.fromEntries(cashFlags(reports, b, revisions, viewer, ANA_PARA_BICIMI));
   // Dünün açılışı önceki günün devriyle
   assert.deepEqual(flags([fullReport(1, Y)]), { [Y]: [] });
   assert.deepEqual(flags([fullReport(1, Y)], { date: "2026-10-20", amount: 380 }), { [Y]: [CASH_FLAGS.carry] });
@@ -268,69 +269,69 @@ test("kasa bütünlüğü (cashFlags): açılış önceki raporun devriyle (dün
 test("kasa bütünlüğü (cashFlags): eski kasa kaydından farklı işareti yok (canlı bağlantı kaldırıldı)", () => {
   const Y = "2026-10-21";
   const before = { date: "2026-10-20", amount: 500 };
-  assert.deepEqual(Object.fromEntries(cashFlags([fullReport(1, Y)], before, [], 1)), { [Y]: [] });
+  assert.deepEqual(Object.fromEntries(cashFlags([fullReport(1, Y)], before, [], 1, ANA_PARA_BICIMI)), { [Y]: [] });
   assert.deepEqual(Object.keys(CASH_FLAGS), ["carry", "late"]);
 });
 
 test("kasa bütünlüğü (yönetici): işaretli dünkü rapor 'sorun var'; kasa tutuyorsa rozet işareti söyler, Rapora bak", () => {
   const facts = (o: Partial<CashLite>) => admin(EVENING, { cash: { today: null, yesterday: report("2026-10-21", o), firstDate: "2026-10-01" } });
-  const row = byKey(dayTasks(facts({ flags: [CASH_FLAGS.late] })))["kasa-dun"];
+  const row = byKey(dayTasks(facts({ flags: [CASH_FLAGS.late] }), ANA_PARA_BICIMI))["kasa-dun"];
   assert.equal(row.status, "warn");
   assert.equal(row.badge, "Ertesi gün düzeltildi");
   assert.match(row.detail, / · Kasa tutuyor · Ertesi gün düzeltildi$/);
   assert.equal(row.href, "/panel/kasa?gun=2026-10-21");
   assert.equal(row.action, "Rapora bak");
   // Kasa eksikse rozet farkı söyler, işaret açıklamada
-  const short = byKey(dayTasks(facts({ cashDiff: -120, flags: [CASH_FLAGS.late] })))["kasa-dun"];
+  const short = byKey(dayTasks(facts({ cashDiff: -120, flags: [CASH_FLAGS.late] }), ANA_PARA_BICIMI))["kasa-dun"];
   assert.equal(short.status, "warn");
   assert.match(short.badge!, /^120\s₺ eksik$/);
   assert.match(short.detail, / · Ertesi gün düzeltildi$/);
   // Personelin olgusunda işaret hiç olmaz; olsa da personelin dünkü satırı yalnız rapor yokken çıkar
-  assert.equal(byKey(dayTasks(staff(EVENING, { cash: { today: null, yesterday: report("2026-10-21", { flags: [CASH_FLAGS.late] }), firstDate: "2026-10-01" } })))["kasa-dun"], undefined);
+  assert.equal(byKey(dayTasks(staff(EVENING, { cash: { today: null, yesterday: report("2026-10-21", { flags: [CASH_FLAGS.late] }), firstDate: "2026-10-01" } }), ANA_PARA_BICIMI))["kasa-dun"], undefined);
 });
 
 test("AsilPOS günü: yöneticiye 'personel girer' değil 'AsilPOS gün sonu gelince yazılır'; sayımsız gün 'Sayım yok' ve AsilPOS'ta nereden sayılacağı", () => {
   const S = "2026-10-01";
   // Yönetici, rapor gelmeden: gündüz ve akşam metni AsilPOS'u söyler
-  assert.equal(byKey(dayTasks(admin(NOON, { asilposSwitch: S }))).kasa.detail, "AsilPOS gün sonu gelince kendiliğinden yazılır.");
-  assert.match(byKey(dayTasks(admin(EVENING, { asilposSwitch: S }))).kasa.detail, /Henüz gelmedi; AsilPOS gün sonu gelince kendiliğinden yazılır\.$/);
+  assert.equal(byKey(dayTasks(admin(NOON, { asilposSwitch: S }), ANA_PARA_BICIMI)).kasa.detail, "AsilPOS gün sonu gelince kendiliğinden yazılır.");
+  assert.match(byKey(dayTasks(admin(EVENING, { asilposSwitch: S }), ANA_PARA_BICIMI)).kasa.detail, /Henüz gelmedi; AsilPOS gün sonu gelince kendiliğinden yazılır\.$/);
   // "Tümü"de şubenin kendi geçiş günü: Tuzla (ModPOS) eski metin, Marina AsilPOS metni
   const tills = [
     { id: "tuzla", name: "Tuzla", today: null, yesterday: null, firstDate: S, asilposSwitch: null },
     { id: "marina", name: "Marina", today: null, yesterday: null, firstDate: S, asilposSwitch: S },
   ];
-  const many = byKey(dayTasks(admin(NOON, { cash: { today: null, yesterday: null, firstDate: S, tills } })));
+  const many = byKey(dayTasks(admin(NOON, { cash: { today: null, yesterday: null, firstDate: S, tills } }), ANA_PARA_BICIMI));
   assert.equal(many["kasa:tuzla"].detail, "Personel kapanışta girer.");
   assert.equal(many["kasa:marina"].detail, "AsilPOS gün sonu gelince kendiliğinden yazılır.");
   // Gün sonu geldi, sayım yok: bugünün ve dünün satırı "Sayım yok"; personele AsilPOS'ta sayma yolu, "Dünü gir" değil
   const noCount = ["2026-10-21", "2026-10-22"];
-  const st = byKey(dayTasks(staff(EVENING, { asilposSwitch: S, cash: { today: null, yesterday: null, firstDate: S, noCount } })));
+  const st = byKey(dayTasks(staff(EVENING, { asilposSwitch: S, cash: { today: null, yesterday: null, firstDate: S, noCount } }), ANA_PARA_BICIMI));
   assert.equal(st.kasa.badge, "Sayım yok");
   assert.match(st.kasa.detail, /Kasa › Geçmiş günler › Kasa föyü/);
   assert.equal(st["kasa-dun"].badge, "Sayım yok");
   assert.notEqual(st["kasa-dun"].action, "Dünü gir");
-  const ad = byKey(dayTasks(admin(EVENING, { asilposSwitch: S, cash: { today: null, yesterday: null, firstDate: S, noCount } })));
+  const ad = byKey(dayTasks(admin(EVENING, { asilposSwitch: S, cash: { today: null, yesterday: null, firstDate: S, noCount } }), ANA_PARA_BICIMI));
   assert.equal(ad["kasa-dun"].badge, "Sayım yok");
   assert.match(ad["kasa-dun"].detail, /çekmece sayılmadı/);
   assert.equal(ad.kasa.badge, "Sayım yok");
 });
 
 test("yönetici bugünkü kasa: gündüz 'Akşam', 20:00'den sonra girilmedi; okunamazsa dün satırı söyler, bugünkü çıkmaz", () => {
-  const day = byKey(dayTasks(admin(NOON))).kasa;
+  const day = byKey(dayTasks(admin(NOON), ANA_PARA_BICIMI)).kasa;
   assert.equal(day.status, "later");
   assert.equal(day.badge, "Akşam");
   assert.equal(day.detail, "Personel kapanışta girer.");
-  const evening = byKey(dayTasks(admin(EVENING))).kasa;
+  const evening = byKey(dayTasks(admin(EVENING), ANA_PARA_BICIMI)).kasa;
   assert.equal(evening.status, "todo");
   assert.equal(evening.badge, "Girilmedi");
   assert.equal(evening.href, "/panel/kasa?gun=2026-10-22");
-  const unread = dayTasks(admin(NOON, { cash: null }));
+  const unread = dayTasks(admin(NOON, { cash: null }), ANA_PARA_BICIMI);
   assert.equal(byKey(unread)["kasa-dun"].status, "later");
   assert.equal(byKey(unread)["kasa-dun"].badge, "Okunamadı");
   assert.equal(byKey(unread)["kasa-dun"].detail, "Kasa raporları şu an okunamadı.");
   assert.ok(!keys(unread).includes("kasa"));
   // Personelde dün satırı "okunamadı" demez; bugünkü der
-  const staffUnread = dayTasks(staff(NOON, { cash: null }));
+  const staffUnread = dayTasks(staff(NOON, { cash: null }), ANA_PARA_BICIMI);
   assert.deepEqual(keys(staffUnread), ["zayi", "kasa"]);
   assert.equal(byKey(staffUnread).kasa.badge, "Okunamadı");
 });
@@ -339,7 +340,7 @@ test("yönetici bugünkü kasa: gündüz 'Akşam', 20:00'den sonra girilmedi; ok
 
 test("6. ay sonu sayımı: son gün başlamadıysa, yarıdaysa, bittiyse; ayın ilk 10 gününde geçen ay; gece yarısından sonra", () => {
   const lastDay = tr("2026-10-31T15:00");
-  const end = (counted: number) => byKey(dayTasks(staff(lastDay, { stock: { ...STOCK, counted } })))["sayim-son"];
+  const end = (counted: number) => byKey(dayTasks(staff(lastDay, { stock: { ...STOCK, counted } }), ANA_PARA_BICIMI))["sayim-son"];
   assert.equal(end(0).status, "todo");
   assert.equal(end(0).action, "Sayıma başla");
   assert.equal(end(0).href, "/panel/sayim?ay=2026-10");
@@ -348,12 +349,12 @@ test("6. ay sonu sayımı: son gün başlamadıysa, yarıdaysa, bittiyse; ayın 
   assert.equal(end(40).status, "done");
   assert.equal(end(40).detail, "40 kalemin hepsi sayıldı.");
   // Ayın öteki günlerinde yok
-  assert.ok(!keys(dayTasks(staff(NOON))).includes("sayim-son"));
+  assert.ok(!keys(dayTasks(staff(NOON), ANA_PARA_BICIMI)).includes("sayim-son"));
 
   const nov = (local: string, prevHasData: boolean, role: "staff" | "admin" = "staff") => {
     const now = tr(local);
     const stock = { month: "2026-11", counted: 0, total: 40, prevMonth: "2026-10", prevHasData, prevCounted: prevHasData ? 40 : 0, prevTotal: 40 };
-    return dayTasks(role === "staff" ? staff(now, { stock }) : admin(now, { stock }));
+    return dayTasks(role === "staff" ? staff(now, { stock }) : admin(now, { stock }), ANA_PARA_BICIMI);
   };
   const prev = byKey(nov("2026-11-03T10:00", false))["sayim-gecen"];
   assert.equal(prev.status, "todo");
@@ -371,14 +372,14 @@ test("6. ay sonu sayımı: son gün başlamadıysa, yarıdaysa, bittiyse; ayın 
 test("sayım gece yarısını geçerse: 31 Ekim 23:50'deki 12 / 40, 1 Kasım 00:30'da 'Geçen ayın stok sayımı' olur ve Ekim'e götürür", () => {
   // 23:50: ay sonu satırı Ekim'in ilerlemesini söyler
   const october = { month: "2026-10", counted: 12, total: 40, prevMonth: "2026-09", prevHasData: true, prevCounted: 40, prevTotal: 40 };
-  const before = dayTasks(staff(tr("2026-10-31T23:50"), { stock: october }));
+  const before = dayTasks(staff(tr("2026-10-31T23:50"), { stock: october }), ANA_PARA_BICIMI);
   assert.equal(byKey(before)["sayim-son"].badge, "12 / 40");
   assert.equal(byKey(before)["sayim-son"].href, "/panel/sayim?ay=2026-10");
   assert.ok(!keys(before).includes("sayim-gecen"));
   // 00:30: takvim ayı Kasım; Ekim'in sayımı yarım. Stok sayımı ekranı kendiliğinden Kasım'ı açar (Ekim'de sayım var):
   // satır kalan kalemleri Ekim'e götürür
   const november = { month: "2026-11", counted: 0, total: 40, prevMonth: "2026-10", prevHasData: true, prevCounted: 12, prevTotal: 40 };
-  const after = dayTasks(staff(tr("2026-11-01T00:30"), { stock: november }));
+  const after = dayTasks(staff(tr("2026-11-01T00:30"), { stock: november }), ANA_PARA_BICIMI);
   assert.ok(!keys(after).includes("sayim-son"));
   const row = byKey(after)["sayim-gecen"];
   assert.equal(row.status, "todo");
@@ -389,21 +390,21 @@ test("sayım gece yarısını geçerse: 31 Ekim 23:50'deki 12 / 40, 1 Kasım 00:
   assert.equal(splitTasks(after).next?.key, "sayim-gecen");
   // Yöneticiye eksik sayımın etkisi
   assert.equal(
-    byKey(dayTasks(admin(tr("2026-11-01T09:00"), { stock: november })))["sayim-gecen"].detail,
+    byKey(dayTasks(admin(tr("2026-11-01T09:00"), { stock: november }), ANA_PARA_BICIMI))["sayim-gecen"].detail,
     "Ekim 2026 sayımı yarım kaldı: 12 / 40 kalem sayıldı, kalanların stoğu 0 sayılır.",
   );
   // Ertesi sabah da sürer (sayım çoğu zaman ertesi sabah biter); 10. günden sonra yok
-  assert.ok(keys(dayTasks(staff(tr("2026-11-10T18:00"), { stock: november }))).includes("sayim-gecen"));
-  assert.ok(!keys(dayTasks(staff(tr("2026-11-11T09:00"), { stock: november }))).includes("sayim-gecen"));
+  assert.ok(keys(dayTasks(staff(tr("2026-11-10T18:00"), { stock: november }), ANA_PARA_BICIMI)).includes("sayim-gecen"));
+  assert.ok(!keys(dayTasks(staff(tr("2026-11-11T09:00"), { stock: november }), ANA_PARA_BICIMI)).includes("sayim-gecen"));
   // Hepsi sayılınca satır kalkar; sayılacak kalem yoksa (yalnız ek kalem girilmiş) yarım sayılmaz
-  assert.ok(!keys(dayTasks(staff(tr("2026-11-01T00:45"), { stock: { ...november, prevCounted: 40 } }))).includes("sayim-gecen"));
-  assert.ok(!keys(dayTasks(staff(tr("2026-11-01T09:00"), { stock: { ...november, prevCounted: 0, prevTotal: 0 } }))).includes("sayim-gecen"));
+  assert.ok(!keys(dayTasks(staff(tr("2026-11-01T00:45"), { stock: { ...november, prevCounted: 40 } }), ANA_PARA_BICIMI)).includes("sayim-gecen"));
+  assert.ok(!keys(dayTasks(staff(tr("2026-11-01T09:00"), { stock: { ...november, prevCounted: 0, prevTotal: 0 } }), ANA_PARA_BICIMI)).includes("sayim-gecen"));
 });
 
 // ---------------------------------------------------------------- Yönetici: öteki satırlar
 
 test("7. ödemeler: geciken sorun (bugünkü de anılır), yalnız bugün yapılacak, hiçbiri yoksa tamam (yaklaşan bilgi), okunamadı", () => {
-  const row = (payments: UpcomingItem[] | null) => byKey(dayTasks(admin(NOON, { payments }))).odeme;
+  const row = (payments: UpcomingItem[] | null) => byKey(dayTasks(admin(NOON, { payments }), ANA_PARA_BICIMI)).odeme;
   const late = row([pay("Kira", "overdue", 30000, -2), pay("SGK", "today", 12000.5, 0)]);
   assert.equal(late.status, "warn");
   assert.equal(late.badge, "1 gecikti");
@@ -423,49 +424,49 @@ test("7. ödemeler: geciken sorun (bugünkü de anılır), yalnız bugün yapıl
 });
 
 test("8. faturalar: kontrol bekleyen yapılacak, yoksa tamam; okunamazsa satır yok; eşitleme hatası bu satırda değil", () => {
-  const review = byKey(dayTasks(admin(NOON, { invoices: { review: 3 } }))).fatura;
+  const review = byKey(dayTasks(admin(NOON, { invoices: { review: 3 } }), ANA_PARA_BICIMI)).fatura;
   assert.equal(review.status, "todo");
   assert.equal(review.badge, "3 kontrol");
   assert.equal(review.href, "/panel/faturalar?durum=kontrol");
   assert.match(review.detail, /^3 fatura kontrol bekliyor: kategorisi tahminle yazıldı/);
   // Kalemi hammaddeye bağlı, kategorisi mal alışı olmayan (E-07) tek dokunuşla onaylanmaz: ayrı söylenir
-  const mixed = byKey(dayTasks(admin(NOON, { invoices: { review: 3, stockOnly: 1 } }))).fatura;
+  const mixed = byKey(dayTasks(admin(NOON, { invoices: { review: 3, stockOnly: 1 } }), ANA_PARA_BICIMI)).fatura;
   assert.equal(mixed.badge, "3 kontrol");
   assert.equal(
     mixed.detail,
     "3 fatura kontrol bekliyor: 2 faturanın kategorisi tahminle yazıldı, doğruysa tek dokunuşla onaylayın; 1 fatura mal alışı sayılmıyor (kalemi hammaddeye bağlı): kategorisini mal alışı yapın ya da bilerek böyleyse Kalsın deyin.",
   );
-  const onlyStock = byKey(dayTasks(admin(NOON, { invoices: { review: 1, stockOnly: 1 } }))).fatura;
+  const onlyStock = byKey(dayTasks(admin(NOON, { invoices: { review: 1, stockOnly: 1 } }), ANA_PARA_BICIMI)).fatura;
   assert.equal(onlyStock.detail, "1 fatura kontrol bekliyor: 1 fatura mal alışı sayılmıyor (kalemi hammaddeye bağlı): kategorisini mal alışı yapın ya da bilerek böyleyse Kalsın deyin.");
   // Kasadan faturalı alımlar (E-42): yalnız onlar varsa kendi satırı ve kartın adresi; faturalarla birlikte ek cümle
   const cash = { count: 2, summary: "Migros 2.400 ₺ ve 1 alım daha" };
-  const onlyCash = byKey(dayTasks(admin(NOON, { invoices: { review: 0, cashOuts: cash } }))).fatura;
+  const onlyCash = byKey(dayTasks(admin(NOON, { invoices: { review: 0, cashOuts: cash } }), ANA_PARA_BICIMI)).fatura;
   assert.deepEqual([onlyCash.status, onlyCash.badge, onlyCash.href], ["todo", "2 kasa alımı", "/panel/faturalar?durum=kontrol#kasa-faturali"]);
   assert.equal(
     onlyCash.detail,
     "2 kasadan faturalı alım Faturalar'da yok (Migros 2.400 ₺ ve 1 alım daha): Faturalar'a ekleyin ya da Aylık harcamalar'a yazın, yoksa gelir-gidere girmez.",
   );
-  const both = byKey(dayTasks(admin(NOON, { invoices: { review: 3, cashOuts: cash } }))).fatura;
+  const both = byKey(dayTasks(admin(NOON, { invoices: { review: 3, cashOuts: cash } }), ANA_PARA_BICIMI)).fatura;
   assert.equal(both.badge, "5 kontrol");
   assert.match(both.detail, /^3 fatura kontrol bekliyor: .*\. Ayrıca 2 kasadan faturalı alım Faturalar'da yok \(Migros/);
-  assert.equal(byKey(dayTasks(admin(NOON, { invoices: { review: 0, cashOuts: null } }))).fatura.status, "done");
+  assert.equal(byKey(dayTasks(admin(NOON, { invoices: { review: 0, cashOuts: null } }), ANA_PARA_BICIMI)).fatura.status, "done");
   // Aylık harcamalar'a yazılmışken faturası gelen (iki kez sayılıyor; inceleme D2): tek başına da satırı açar
-  const twice = byKey(dayTasks(admin(NOON, { invoices: { review: 0, cashOuts: { count: 0, summary: "", duplicates: 1 } } }))).fatura;
+  const twice = byKey(dayTasks(admin(NOON, { invoices: { review: 0, cashOuts: { count: 0, summary: "", duplicates: 1 } } }), ANA_PARA_BICIMI)).fatura;
   assert.deepEqual([twice.status, twice.badge, twice.href], ["todo", "1 kasa alımı", "/panel/faturalar?durum=kontrol#kasa-faturali"]);
   assert.equal(twice.detail, "1 kasa alımı iki kez sayılıyor (Aylık harcamalar'a yazılmıştı, faturası sonra geldi): gider kaydını silin.");
-  const mixedCash = byKey(dayTasks(admin(NOON, { invoices: { review: 0, cashOuts: { ...cash, duplicates: 1 } } }))).fatura;
+  const mixedCash = byKey(dayTasks(admin(NOON, { invoices: { review: 0, cashOuts: { ...cash, duplicates: 1 } } }), ANA_PARA_BICIMI)).fatura;
   assert.equal(mixedCash.badge, "3 kasa alımı");
   assert.match(mixedCash.detail, /yoksa gelir-gidere girmez; 1 kasa alımı iki kez sayılıyor .*: gider kaydını silin\.$/);
-  const none = byKey(dayTasks(admin(NOON))).fatura;
+  const none = byKey(dayTasks(admin(NOON), ANA_PARA_BICIMI)).fatura;
   assert.equal(none.status, "done");
   assert.equal(none.detail, "Kontrol bekleyen fatura yok.");
-  assert.ok(!keys(dayTasks(admin(NOON, { invoices: null }))).includes("fatura"));
+  assert.ok(!keys(dayTasks(admin(NOON, { invoices: null }), ANA_PARA_BICIMI)).includes("fatura"));
   // Paraşüt'ün hatası "isler" satırında (ops'un sistem uyarıları); fatura satırı eşitlemeyi sormaz
   assert.doesNotMatch(read("src/app/panel/bugun/logic.ts"), /lastStatus|lastOkAt|Eşitleme hatası/);
 });
 
 test("komisyon: geciken hakediş varsa 'sorun var' (en eski son gün), yoksa satır yok; Komisyon & hakediş'e götürür", () => {
-  const row = (overdue: { label: string; month: string; due: string }[]) => byKey(dayTasks(admin(NOON, { commission: { overdue } }))).komisyon;
+  const row = (overdue: { label: string; month: string; due: string }[]) => byKey(dayTasks(admin(NOON, { commission: { overdue } }), ANA_PARA_BICIMI)).komisyon;
   const one = row([{ label: "Pluxee", month: "2026-09", due: "2026-10-20" }]);
   assert.equal(one.status, "warn");
   assert.equal(one.title, "Hakedişler");
@@ -493,11 +494,11 @@ test("komisyon: geciken hakediş varsa 'sorun var' (en eski son gün), yoksa sat
   assert.equal(three.badge, "3 gecikti");
   assert.equal(three.detail.replaceAll("\u00a0", " "), "Trendyol Go hakedişi (Eylül satışları): son gün 14 Ekim. 2 hakediş daha gecikti. Geldiyse işaretleyin.");
   // Geciken yok, okunamadı ya da olgu yok: satır çıkmaz
-  for (const commission of [{ overdue: [] }, null, undefined]) assert.ok(!keys(dayTasks(admin(NOON, { commission }))).includes("komisyon"));
+  for (const commission of [{ overdue: [] }, null, undefined]) assert.ok(!keys(dayTasks(admin(NOON, { commission }), ANA_PARA_BICIMI)).includes("komisyon"));
 });
 
 test("isler: günlük işlerin sorunları en üstte 'sorun var', Ayarlar › Günlük işler'e götürür; birden çoksa rozet sayar", () => {
-  const one = dayTasks(admin(NOON, { system: [{ title: "Sabah işi çalışmadı", body: "22 Ekim Çarşamba 08:00–09:00 arasında çalışması gerekiyordu" }] }));
+  const one = dayTasks(admin(NOON, { system: [{ title: "Sabah işi çalışmadı", body: "22 Ekim Çarşamba 08:00–09:00 arasında çalışması gerekiyordu" }] }), ANA_PARA_BICIMI);
   assert.equal(one[0].key, "isler");
   assert.equal(one[0].status, "warn");
   assert.equal(one[0].href, "/panel/ayarlar#isler");
@@ -512,11 +513,12 @@ test("isler: günlük işlerin sorunları en üstte 'sorun var', Ayarlar › Gü
           { title: "Paraşüt işi hata verdi", body: "401" },
         ],
       }),
+      ANA_PARA_BICIMI,
     ),
   ).isler;
   assert.equal(two.badge, "2 sorun");
   assert.equal(two.detail, "Sabah işi hata verdi: Veritabanı yanıt vermedi. Ayrıca: Paraşüt işi hata verdi.");
-  for (const system of [[], null, undefined]) assert.ok(!keys(dayTasks(admin(NOON, { system }))).includes("isler"));
+  for (const system of [[], null, undefined]) assert.ok(!keys(dayTasks(admin(NOON, { system }), ANA_PARA_BICIMI)).includes("isler"));
 });
 
 test("isler (systemIssues): Paraşüt işinin hatası sonradan başarılı bir eşitleme olana kadar (sabah işi ya da Şimdi eşitle); yalnız canlıda", () => {
@@ -544,13 +546,13 @@ test("isler (systemIssues): Paraşüt işinin hatası sonradan başarılı bir e
   const failing = systemIssues(overview(now, runs), now, at("2026-10-21T07:30"));
   assert.deepEqual(failing, [{ title: "Paraşüt işi hata verdi", body: "Paraşüt 503 Service Unavailable" }]);
   assert.deepEqual(systemIssues(overview(now, runs), now, null), failing);
-  const row = byKey(dayTasks(admin(now, { system: failing }))).isler;
+  const row = byKey(dayTasks(admin(now, { system: failing }), ANA_PARA_BICIMI)).isler;
   assert.equal(row.status, "warn");
   assert.equal(row.detail, "Paraşüt işi hata verdi: Paraşüt 503 Service Unavailable.");
   // Sabah işinin yeniden denemesi 08:15'te eşitledi: satır yok (zilin eşitleme satırı da kalktı)
   const healed = systemIssues(overview(now, runs), now, at("2026-10-22T08:15"));
   assert.deepEqual(healed, []);
-  assert.ok(!keys(dayTasks(admin(now, { system: healed }))).includes("isler"));
+  assert.ok(!keys(dayTasks(admin(now, { system: healed }), ANA_PARA_BICIMI)).includes("isler"));
   // Ya da yönetici öğleden sonra Paraşüt › Şimdi eşitle dedi
   const afternoon = tr("2026-10-22T14:30");
   assert.equal(systemIssues(overview(afternoon, runs), afternoon, at("2026-10-21T07:30")).length, 1);
@@ -571,7 +573,7 @@ test("isler (systemIssues): Paraşüt işinin hatası sonradan başarılı bir e
 });
 
 test("9. ürün bağlantısı, fiyatı girilmemiş hammadde, reçete onayı, fiyat onayı, zam ve kasa fiyatları yalnız sayı > 0 iken", () => {
-  const empty = keys(dayTasks(admin(NOON, { unlinked: 0, unpriced: { count: 0, names: [] }, approvals: { changes: 0, newProducts: 0, names: [] }, holds: { count: 0, items: [] }, prices: null, pos: { count: 0, oldest: null } })));
+  const empty = keys(dayTasks(admin(NOON, { unlinked: 0, unpriced: { count: 0, names: [] }, approvals: { changes: 0, newProducts: 0, names: [] }, holds: { count: 0, items: [] }, prices: null, pos: { count: 0, oldest: null } }), ANA_PARA_BICIMI));
   for (const k of ["urun", "fiyat-yok", "onay", "fiyat-onay", "zam", "modpos"] as const) assert.ok(!empty.includes(k), k);
 
   const t = byKey(
@@ -584,6 +586,7 @@ test("9. ürün bağlantısı, fiyatı girilmemiş hammadde, reçete onayı, fiy
         prices: { detail: "Süt +%12. Latte M: maliyet oranı hedefin üstünde, önerilen fiyat hazır. Bu zamlar ayda ≈ 1.200 ₺ kâr götürüyor.", href: "/panel/urunler#zamlar", count: 3 },
         pos: { count: 3, oldest: "2026-10-19T09:00:00.000Z" },
       }),
+      ANA_PARA_BICIMI,
     ),
   );
   assert.equal(t.urun.badge, "4 bekliyor");
@@ -628,6 +631,7 @@ test("yönetici satır sırası: isler, kasa-dun, odeme, komisyon, fatura, urun,
       pos: { count: 1, oldest: null },
       commission: { overdue: [{ label: "Pluxee", month: "2026-09", due: "2026-10-30" }] },
     }),
+    ANA_PARA_BICIMI,
   );
   assert.deepEqual(keys(tasks), ["isler", "kasa-dun", "odeme", "komisyon", "fatura", "urun", "fiyat-yok", "onay", "fiyat-onay", "zam", "modpos", "sayim-gecen", "kasa"]);
   // Bölümler sırayı korur: tamamlanan ödeme ve fatura Şimdi'de değil
@@ -637,6 +641,7 @@ test("yönetici satır sırası: isler, kasa-dun, odeme, komisyon, fatura, urun,
   // Personel sırası
   const staffTasks = dayTasks(
     staff(now, { cash: { today: null, yesterday: null, firstDate: "2026-10-01" }, stock: { month: "2026-11", counted: 0, total: 40, prevMonth: "2026-10", prevHasData: false, prevCounted: 0, prevTotal: 40 } }),
+    ANA_PARA_BICIMI,
   );
   assert.deepEqual(keys(staffTasks), ["kasa-dun", "sayim-gecen", "zayi", "kasa"]);
 });
@@ -656,12 +661,12 @@ test("personelin olgusuna yönetici bilgisi yanlışlıkla gelse de hiçbir yön
     commission: { overdue: [{ label: "Pluxee", month: "2026-09", due: "2026-10-20" }] },
     cash: { today: null, yesterday: report("2026-10-21", { flags: [CASH_FLAGS.carry] }), firstDate: "2026-10-01" },
   });
-  const tasks = dayTasks(facts);
+  const tasks = dayTasks(facts, ANA_PARA_BICIMI);
   assert.deepEqual(keys(tasks), ["modpos", "zayi", "kasa"]);
   assert.equal(byKey(tasks).modpos.href, "/panel/kasa/fiyatlar");
   assert.doesNotMatch(byKey(tasks).modpos.detail, /Fiyatlar ›|₺/);
   // Kasa bütünlüğü personelde satırı değiştirmez
-  const sent = dayTasks({ ...facts, cash: { today: report("2026-10-22", { flags: [CASH_FLAGS.carry] }), yesterday: null, firstDate: "2026-10-01" } });
+  const sent = dayTasks({ ...facts, cash: { today: report("2026-10-22", { flags: [CASH_FLAGS.carry] }), yesterday: null, firstDate: "2026-10-01" } }, ANA_PARA_BICIMI);
   assert.equal(byKey(sent).kasa.status, "done");
   assert.doesNotMatch(byKey(sent).kasa.detail, /devir/);
 });
@@ -716,7 +721,7 @@ const RANGE: IssueLite = {
 };
 
 test("kontrol 1. personel 09:00: Açılış yapılacak ve sıradaki, Kapanış sonra (saat aralığı rozette); 07:00'de ikisi de sonra", () => {
-  const tasks = dayTasks(staff(tr("2026-10-22T09:00"), { checklists: lists(ACILIS, KAPANIS) }));
+  const tasks = dayTasks(staff(tr("2026-10-22T09:00"), { checklists: lists(ACILIS, KAPANIS) }), ANA_PARA_BICIMI);
   assert.deepEqual(keys(tasks), ["liste-1", "liste-2", "zayi", "kasa"]);
   const t = byKey(tasks);
   assert.equal(t["liste-1"].status, "todo");
@@ -729,7 +734,7 @@ test("kontrol 1. personel 09:00: Açılış yapılacak ve sıradaki, Kapanış s
   assert.equal(t["liste-2"].status, "later");
   assert.equal(t["liste-2"].badge, "22:00–02:00");
   assert.equal(t["liste-2"].detail, "15 madde, 3 fotoğraflı · 22:00 – 02:00 arası.");
-  const early = dayTasks(staff(tr("2026-10-22T07:00"), { checklists: lists(ACILIS, KAPANIS) }));
+  const early = dayTasks(staff(tr("2026-10-22T07:00"), { checklists: lists(ACILIS, KAPANIS) }), ANA_PARA_BICIMI);
   assert.deepEqual(
     early.filter((x) => x.key.startsWith("liste")).map((x) => [x.key, x.status, x.badge]),
     [
@@ -740,50 +745,50 @@ test("kontrol 1. personel 09:00: Açılış yapılacak ve sıradaki, Kapanış s
 });
 
 test("kontrol 2. son saat geçti: gecikti (personele 'Gün 05:00'te kapanır'); başlamış listede ilerleme; yarım liste ilerleme ve kalan fotoğrafla", () => {
-  const late = byKey(dayTasks(staff(tr("2026-10-22T12:00"), { checklists: lists(ACILIS) })))["liste-1"];
+  const late = byKey(dayTasks(staff(tr("2026-10-22T12:00"), { checklists: lists(ACILIS) }), ANA_PARA_BICIMI))["liste-1"];
   assert.equal(late.status, "warn");
   assert.equal(late.badge, "Gecikti");
   assert.equal(late.detail, "Henüz başlanmadı · son saat 11:00 idi. Gün 05:00'te kapanır.");
   assert.equal(late.action, "Listeyi aç");
-  const adminLate = byKey(dayTasks(admin(tr("2026-10-22T12:00"), { checklists: lists(checklist(1, "Açılış", "08:00", "11:00", { done: 3, required: 12 })) })))["liste-1"];
+  const adminLate = byKey(dayTasks(admin(tr("2026-10-22T12:00"), { checklists: lists(checklist(1, "Açılış", "08:00", "11:00", { done: 3, required: 12 })) }), ANA_PARA_BICIMI))["liste-1"];
   assert.equal(adminLate.detail, "3 / 12 madde · son saat 11:00 idi.");
   assert.equal(adminLate.action, "Devam et");
-  const half = byKey(dayTasks(staff(tr("2026-10-22T09:00"), { checklists: lists(checklist(1, "Açılış", "08:00", "11:00", { done: 3, required: 12, photosLeft: 1, contributors: ["Ayşe", "Mehmet"] })) })))["liste-1"];
+  const half = byKey(dayTasks(staff(tr("2026-10-22T09:00"), { checklists: lists(checklist(1, "Açılış", "08:00", "11:00", { done: 3, required: 12, photosLeft: 1, contributors: ["Ayşe", "Mehmet"] })) }), ANA_PARA_BICIMI))["liste-1"];
   assert.equal(half.status, "todo");
   assert.equal(half.badge, "3 / 12");
   assert.equal(half.detail, "3 / 12 madde · Ayşe ve Mehmet · son saat 11:00. 1 fotoğraf kaldı.");
   assert.equal(half.action, "Devam et");
   // Aralıktan önce başlanan liste de yapılacak (Kapanış sabah doldurulursa)
-  const early = byKey(dayTasks(staff(tr("2026-10-22T10:00"), { checklists: lists(checklist(2, "Kapanış", "22:00", "02:00", { done: 2, required: 15 })) })))["liste-2"];
+  const early = byKey(dayTasks(staff(tr("2026-10-22T10:00"), { checklists: lists(checklist(2, "Kapanış", "22:00", "02:00", { done: 2, required: 15 })) }), ANA_PARA_BICIMI))["liste-2"];
   assert.equal(early.status, "todo");
 });
 
 test("kontrol 3. tamam: kim ve saat, geç ve fotoğraf sayısı; açık sorun yöneticide 'sorun var', personelde tamam ve 'sorun bildirildi'", () => {
   const done = { complete: true, done: 11, photos: 2, completedAt: tr("2026-10-22T09:42").toISOString(), contributors: ["Ayşe", "Mehmet"] };
-  const ok = byKey(dayTasks(admin(tr("2026-10-22T12:00"), { checklists: lists(checklist(1, "Açılış", "08:00", "11:00", done)) })))["liste-1"];
+  const ok = byKey(dayTasks(admin(tr("2026-10-22T12:00"), { checklists: lists(checklist(1, "Açılış", "08:00", "11:00", done)) }), ANA_PARA_BICIMI))["liste-1"];
   assert.equal(ok.status, "done");
   assert.equal(ok.badge, "Tamam");
   assert.equal(ok.detail, "Ayşe ve Mehmet · 09:42 · 2 fotoğraf");
   assert.equal(ok.action, "Listeye bak");
-  const late = byKey(dayTasks(admin(tr("2026-10-22T12:00"), { checklists: lists(checklist(1, "Açılış", "08:00", "11:00", { ...done, photos: 0, completedAt: tr("2026-10-22T11:20").toISOString() })) })))["liste-1"];
+  const late = byKey(dayTasks(admin(tr("2026-10-22T12:00"), { checklists: lists(checklist(1, "Açılış", "08:00", "11:00", { ...done, photos: 0, completedAt: tr("2026-10-22T11:20").toISOString() })) }), ANA_PARA_BICIMI))["liste-1"];
   assert.equal(late.detail, "Ayşe ve Mehmet · 11:20 · geç");
   const problem = lists(checklist(1, "Açılış", "08:00", "11:00", { ...done, issues: [RANGE, { ...RANGE, answerId: 43, open: false, text: "Bar buzdolabı sıcaklığı: 6 °C → 3,5 °C" }] }));
-  const a = byKey(dayTasks(admin(tr("2026-10-22T12:00"), { checklists: problem })))["liste-1"];
+  const a = byKey(dayTasks(admin(tr("2026-10-22T12:00"), { checklists: problem }), ANA_PARA_BICIMI))["liste-1"];
   assert.equal(a.status, "warn");
   assert.equal(a.badge, "1 sorun");
   assert.equal(a.detail, "Ayşe ve Mehmet · 09:42 · Bar buzdolabı sıcaklığı: 6 °C (0–4 °C)");
-  const s = byKey(dayTasks(staff(tr("2026-10-22T12:00"), { checklists: problem })))["liste-1"];
+  const s = byKey(dayTasks(staff(tr("2026-10-22T12:00"), { checklists: problem }), ANA_PARA_BICIMI))["liste-1"];
   assert.equal(s.status, "done");
   assert.equal(s.badge, "Tamam");
   assert.equal(s.detail, "Ayşe ve Mehmet · 09:42 · 1 sorun bildirildi");
   // Sorun metni uzunsa 140 karakterde kısalır
   const long = lists(checklist(1, "Açılış", "08:00", "11:00", { ...done, issues: Array.from({ length: 6 }, (_, i) => ({ ...RANGE, answerId: i })) }));
-  assert.ok(byKey(dayTasks(admin(tr("2026-10-22T12:00"), { checklists: long })))["liste-1"].detail.length <= 140);
+  assert.ok(byKey(dayTasks(admin(tr("2026-10-22T12:00"), { checklists: long }), ANA_PARA_BICIMI))["liste-1"].detail.length <= 140);
 });
 
 test("kontrol 4. dünkü listeler yalnız eksik ya da sorun varken (personelde yapılacak, tests/kontrol-gecmis.test.ts); dünün kasa raporu da yoksa kafe kapalı olabilir", () => {
   const yesterday = { day: "2026-10-21", lists: [checklist(1, "Açılış", "08:00", "11:00", { complete: true, done: 11 }), checklist(2, "Kapanış", "22:00", "02:00", { done: 13, required: 16 })] };
-  const row = byKey(dayTasks(admin(NOON, { checklistsYesterday: yesterday, cash: { today: null, yesterday: report("2026-10-21"), firstDate: "2026-10-01" } })))["liste-dun"];
+  const row = byKey(dayTasks(admin(NOON, { checklistsYesterday: yesterday, cash: { today: null, yesterday: report("2026-10-21"), firstDate: "2026-10-01" } }), ANA_PARA_BICIMI))["liste-dun"];
   assert.equal(row.status, "warn");
   assert.equal(row.title, "Dünkü kontrol listeleri");
   assert.equal(row.badge, "1 eksik");
@@ -798,34 +803,35 @@ test("kontrol 4. dünkü listeler yalnız eksik ya da sorun varken (personelde y
         checklistsYesterday: { day: "2026-10-21", lists: [checklist(1, "Açılış", "08:00", "11:00", { complete: true, done: 11, issues: [fixed] }), checklist(2, "Kapanış", "22:00", "02:00")] },
         cash: { today: null, yesterday: null, firstDate: "2026-10-01" },
       }),
+      ANA_PARA_BICIMI,
     ),
   )["liste-dun"];
   assert.equal(closed.detail, "Kapanış: hiç açılmadı · Bar buzdolabı sıcaklığı: 6 °C → 3,5 °C · Kasa raporu da yok; kafe kapalıysa önemsemeyin.");
   // Yalnız sorun: rozet sorun sayısı
-  const onlyProblem = byKey(dayTasks(admin(NOON, { checklistsYesterday: { day: "2026-10-21", lists: [checklist(1, "Açılış", "08:00", "11:00", { complete: true, done: 11, issues: [RANGE] })] } })))["liste-dun"];
+  const onlyProblem = byKey(dayTasks(admin(NOON, { checklistsYesterday: { day: "2026-10-21", lists: [checklist(1, "Açılış", "08:00", "11:00", { complete: true, done: 11, issues: [RANGE] })] } }), ANA_PARA_BICIMI))["liste-dun"];
   assert.equal(onlyProblem.badge, "1 sorun");
   // Hepsi tamam ve sorunsuz: satır yok; kasa hiç kullanılmadıysa not yok
-  assert.ok(!keys(dayTasks(admin(NOON, { checklistsYesterday: { day: "2026-10-21", lists: [checklist(1, "Açılış", "08:00", "11:00", { complete: true, done: 11 })] } }))).includes("liste-dun"));
-  assert.doesNotMatch(byKey(dayTasks(admin(NOON, { checklistsYesterday: yesterday })))["liste-dun"].detail, /Kasa raporu/);
+  assert.ok(!keys(dayTasks(admin(NOON, { checklistsYesterday: { day: "2026-10-21", lists: [checklist(1, "Açılış", "08:00", "11:00", { complete: true, done: 11 })] } }), ANA_PARA_BICIMI)).includes("liste-dun"));
+  assert.doesNotMatch(byKey(dayTasks(admin(NOON, { checklistsYesterday: yesterday }), ANA_PARA_BICIMI))["liste-dun"].detail, /Kasa raporu/);
   // Personelde (dalga 10 §2.5) sorun değil yapılacak, son 7 günün geçmişine götürür
-  const staffRow = byKey(dayTasks(staff(NOON, { checklistsYesterday: yesterday })))["liste-dun"];
+  const staffRow = byKey(dayTasks(staff(NOON, { checklistsYesterday: yesterday }), ANA_PARA_BICIMI))["liste-dun"];
   assert.equal(staffRow.status, "todo");
   assert.equal(staffRow.detail, "Kapanış: 3 madde yapılmadı");
   assert.equal(staffRow.action, "Geçmişe bak");
 });
 
 test("kontrol 5. okunamadı: tek gri satır; olgu yoksa (eski olgular) satır yok", () => {
-  const t = byKey(dayTasks(staff(NOON, { checklists: null })))["liste"];
+  const t = byKey(dayTasks(staff(NOON, { checklists: null }), ANA_PARA_BICIMI))["liste"];
   assert.equal(t.status, "later");
   assert.equal(t.badge, "Okunamadı");
   assert.equal(t.detail, "Kontrol listeleri şu an okunamadı.");
   assert.equal(t.href, "/panel/kontrol");
-  assert.ok(!keys(dayTasks(staff(NOON))).some((k) => k.startsWith("liste")));
+  assert.ok(!keys(dayTasks(staff(NOON), ANA_PARA_BICIMI)).some((k) => k.startsWith("liste")));
 });
 
 test("kontrol 6. sıra: personelde 23:00'te Kapanış zayi ve kasadan önce, sıradaki; yöneticide dünkü listeler kasa-dun'dan sonra, günün listeleri sayımdan sonra", () => {
   const morningDone = checklist(1, "Açılış", "08:00", "11:00", { complete: true, done: 11 });
-  const tasks = dayTasks(staff(tr("2026-10-22T23:00"), { checklists: lists(KAPANIS, morningDone), waste: { count: 0, zayi: null, ikram: null } }));
+  const tasks = dayTasks(staff(tr("2026-10-22T23:00"), { checklists: lists(KAPANIS, morningDone), waste: { count: 0, zayi: null, ikram: null } }), ANA_PARA_BICIMI);
   assert.deepEqual(keys(tasks), ["liste-1", "liste-2", "zayi", "kasa"]);
   assert.equal(splitTasks(tasks).next?.key, "liste-2");
   const adminTasks = dayTasks(
@@ -835,6 +841,7 @@ test("kontrol 6. sıra: personelde 23:00'te Kapanış zayi ve kasadan önce, sı
       checklists: { day: "2026-11-03", lists: [KAPANIS, ACILIS] },
       checklistsYesterday: { day: "2026-11-02", lists: [checklist(2, "Kapanış", "22:00", "02:00")] },
     }),
+    ANA_PARA_BICIMI,
   );
   assert.deepEqual(keys(adminTasks), ["kasa-dun", "liste-dun", "odeme", "fatura", "sayim-gecen", "liste-1", "liste-2", "kasa"]);
 });
@@ -1001,12 +1008,12 @@ test("14. kısaltma: en çok 140 karakter, kısalınca '…'; zayi özeti de kı
   assert.equal(clip(long, 140).length, 140);
   assert.ok(clip(long, 140).endsWith("…"));
   assert.equal(clip("x".repeat(140), 140), "x".repeat(140));
-  const t = byKey(dayTasks(staff(NOON, { waste: { count: 30, zayi: "Süt 1 LT, ".repeat(30), ikram: null } }))).zayi;
+  const t = byKey(dayTasks(staff(NOON, { waste: { count: 30, zayi: "Süt 1 LT, ".repeat(30), ikram: null } }), ANA_PARA_BICIMI)).zayi;
   const summary = t.detail.replace(/^30 kayıt · /, "");
   assert.ok(summary.length <= WASTE_SUMMARY_MAX, String(summary.length));
   assert.ok(summary.endsWith("…"));
   // Kısalmış özetten sonra nokta eklenmez
-  const evening = byKey(dayTasks(staff(EVENING, { waste: { count: 30, zayi: "Süt 1 LT, ".repeat(30), ikram: null } }))).zayi;
+  const evening = byKey(dayTasks(staff(EVENING, { waste: { count: 30, zayi: "Süt 1 LT, ".repeat(30), ikram: null } }), ANA_PARA_BICIMI)).zayi;
   assert.match(evening.detail, /… Eksik varsa kasa raporundan önce ekleyin\.$/);
 });
 
@@ -1070,8 +1077,8 @@ test("kaynak: sayfa iki role açık (requireUser); yönetici olguları yalnız a
   // "Tümü"de birden çok kasa: zincir şube şube (her şubenin önceki devri), işaretler (şube, gün) anahtarıyla
   assert.match(admin, /previousCarryOverByBranch\(oldest, tills\.map\(\(b\) => b\.id\)\)/);
   // Bütünlük işaretleri saf cashFlags'ten (ModPOS föyü karşılaştırması kaldırıldı)
-  assert.match(admin, /cashFlags\(reports, before, revisions, viewer\)/);
-  assert.match(admin, /cashFlagsByBranch\(reports, beforeOf, revisions, viewer\)/);
+  assert.match(admin, /cashFlags\(reports, before, revisions, viewer, ANA_PARA_BICIMI\)/);
+  assert.match(admin, /cashFlagsByBranch\(reports, beforeOf, revisions, viewer, ANA_PARA_BICIMI\)/);
   assert.doesNotMatch(admin, /modposMismatch|loadModposSheets/);
 });
 
@@ -1165,6 +1172,7 @@ test("onay satırı: personel istekleri de sayılır; türler tek satırda, reç
           oldestAt: tr("2026-10-22T09:00").toISOString(),
         },
       }),
+      ANA_PARA_BICIMI,
     ),
   );
   assert.equal(t.onay.title, "Onaylar");
@@ -1174,29 +1182,29 @@ test("onay satırı: personel istekleri de sayılır; türler tek satırda, reç
   assert.equal(t.onay.href, "/panel/onaylar");
   assert.doesNotMatch(t.onay.detail, /₺/);
   // Yalnız istek (reçete yok)
-  const only = byKey(dayTasks(admin(now, { approvals: { changes: 0, newProducts: 0, names: [], requests: [{ kind: "zayi-gec", count: 3 }], oldestAt: now.toISOString() } })));
+  const only = byKey(dayTasks(admin(now, { approvals: { changes: 0, newProducts: 0, names: [], requests: [{ kind: "zayi-gec", count: 3 }], oldestAt: now.toISOString() } }), ANA_PARA_BICIMI));
   assert.equal(only.onay.badge, "3 bekliyor");
   assert.equal(only.onay.detail, "3 geç zayi / ikram · en eskisi bugünden beri");
   // İstek yoksa satır eskisi gibi (reçete metni), hiçbir şey yoksa satır yok
-  assert.ok(!keys(dayTasks(admin(now, { approvals: { changes: 0, newProducts: 0, names: [], requests: [], oldestAt: null } }))).includes("onay"));
+  assert.ok(!keys(dayTasks(admin(now, { approvals: { changes: 0, newProducts: 0, names: [], requests: [], oldestAt: null } }), ANA_PARA_BICIMI)).includes("onay"));
   // Personelde hiç yok
-  assert.ok(!keys(dayTasks(staff(now, { approvals: { changes: 1, newProducts: 0, names: ["Latte"], requests: [{ kind: "kasa-gec", count: 1 }], oldestAt: null } }))).includes("onay"));
+  assert.ok(!keys(dayTasks(staff(now, { approvals: { changes: 1, newProducts: 0, names: ["Latte"], requests: [{ kind: "kasa-gec", count: 1 }], oldestAt: null } }), ANA_PARA_BICIMI)).includes("onay"));
   // Kaldırılan tür (eski mal siparişi taslağı, 26 Eki 2026) sayılmaz ve yazılmaz; yalnız oysa satır yok
   const retired = byKey(
-    dayTasks(admin(now, { approvals: { changes: 0, newProducts: 0, names: [], requests: [{ kind: "mal-taslak", count: 2 }, { kind: "zayi-gec", count: 1 }], oldestAt: null } })),
+    dayTasks(admin(now, { approvals: { changes: 0, newProducts: 0, names: [], requests: [{ kind: "mal-taslak", count: 2 }, { kind: "zayi-gec", count: 1 }], oldestAt: null } }), ANA_PARA_BICIMI),
   );
   assert.equal(retired.onay.badge, "1 bekliyor");
   assert.equal(retired.onay.detail, "1 geç zayi / ikram");
-  assert.ok(!keys(dayTasks(admin(now, { approvals: { changes: 0, newProducts: 0, names: [], requests: [{ kind: "mal-taslak", count: 1 }], oldestAt: null } }))).includes("onay"));
+  assert.ok(!keys(dayTasks(admin(now, { approvals: { changes: 0, newProducts: 0, names: [], requests: [{ kind: "mal-taslak", count: 1 }], oldestAt: null } }), ANA_PARA_BICIMI)).includes("onay"));
   // Karaoke sayacı silme isteği (denetim E-15) zayinin ardından
   const karaoke = byKey(
-    dayTasks(admin(now, { approvals: { changes: 0, newProducts: 0, names: [], requests: [{ kind: "karaoke-sil", count: 1 }, { kind: "zayi-sil", count: 1 }], oldestAt: null } })),
+    dayTasks(admin(now, { approvals: { changes: 0, newProducts: 0, names: [], requests: [{ kind: "karaoke-sil", count: 1 }, { kind: "zayi-sil", count: 1 }], oldestAt: null } }), ANA_PARA_BICIMI),
   );
   assert.equal(karaoke.onay.badge, "2 bekliyor");
   assert.equal(karaoke.onay.detail, "1 zayi silme isteği · 1 karaoke sayacı silme isteği");
   // Her canlı tür satırda yazılır (rozetteki sayı ayrıntıyla tutar)
   for (const kind of STAFF_REQUEST_KINDS.filter((k) => !(RETIRED_REQUEST_KINDS as readonly string[]).includes(k))) {
-    const one = byKey(dayTasks(admin(now, { approvals: { changes: 0, newProducts: 0, names: [], requests: [{ kind, count: 1 }], oldestAt: null } })));
+    const one = byKey(dayTasks(admin(now, { approvals: { changes: 0, newProducts: 0, names: [], requests: [{ kind, count: 1 }], oldestAt: null } }), ANA_PARA_BICIMI));
     assert.equal(one.onay.detail, `1 ${KIND_COUNT_LABEL[kind]}`, kind);
   }
 });
@@ -1221,10 +1229,11 @@ test("satır sırası: personelde dünün listeleri ve kasadaki fiyatlar yerinde
       ops: {},
       closed: null,
     }),
+    ANA_PARA_BICIMI,
   );
   assert.deepEqual(keys(staffTasks), ["kasa-dun", "sayim-gecen", "zayi", "kasa"]);
   // Yöneticinin kasa fiyatları satırı rows-ops.ts'ten, eskisinin aynısı
-  const t = byKey(dayTasks(admin(NOON, { pos: { count: 2, oldest: null } })));
+  const t = byKey(dayTasks(admin(NOON, { pos: { count: 2, oldest: null } }), ANA_PARA_BICIMI));
   assert.equal(t.modpos.href, "/panel/urunler/fiyatlar?sekme=kasa");
   // Logic, satırların listelerini tek yerde tutar: personel sırası
   const logic = read("src/app/panel/bugun/logic.ts");
@@ -1284,7 +1293,7 @@ test("Tümü, iki kasa (yönetici): dünün ve bugünün satırı şube başına
     { id: "tuzla", name: "Tuzla", today: null, yesterday: report("2026-10-21"), firstDate },
     { id: "marina", name: "Marina", today: null, yesterday: null, firstDate },
   ];
-  const tasks = dayTasks(admin(EVENING, { cash: { today: null, yesterday: report("2026-10-21"), firstDate, tills } }));
+  const tasks = dayTasks(admin(EVENING, { cash: { today: null, yesterday: report("2026-10-21"), firstDate, tills } }), ANA_PARA_BICIMI);
   const t = byKey(tasks);
   assert.deepEqual(
     keys(tasks).filter((k) => k.startsWith("kasa")),
@@ -1298,16 +1307,16 @@ test("Tümü, iki kasa (yönetici): dünün ve bugünün satırı şube başına
   assert.equal(t["kasa:marina"].title, "Bugünkü kasa raporu · Marina");
   // Kapalı gün bildirimi onay bekliyorsa raporu olmayan şubeler için tek, şubesiz satır
   const closed = { yesterday: { state: "pending" as const, by: "Ayşe", requestId: 9 } };
-  const pending = dayTasks(admin(EVENING, { cash: { today: null, yesterday: null, firstDate, tills: tills.map((x) => ({ ...x, yesterday: null })) }, closed }));
+  const pending = dayTasks(admin(EVENING, { cash: { today: null, yesterday: null, firstDate, tills: tills.map((x) => ({ ...x, yesterday: null })) }, closed }), ANA_PARA_BICIMI);
   assert.deepEqual(
     pending.filter((x) => x.key.startsWith("kasa-dun")).map((x) => [x.key, x.badge]),
     [["kasa-dun", "Onay bekliyor"]],
   );
   // Tek kasa (tills yok ya da bir tane): anahtarlar bugünkü gibi
-  const one = dayTasks(admin(EVENING, { cash: { today: null, yesterday: report("2026-10-21"), firstDate, tills: tills.slice(0, 1) } }));
+  const one = dayTasks(admin(EVENING, { cash: { today: null, yesterday: report("2026-10-21"), firstDate, tills: tills.slice(0, 1) } }), ANA_PARA_BICIMI);
   assert.deepEqual(keys(one).filter((k) => k.startsWith("kasa")), ["kasa-dun", "kasa"]);
   // Personel tills'e bakmaz (kendi kasasını okur)
-  assert.deepEqual(keys(dayTasks(staff(EVENING, { cash: { today: null, yesterday: report("2026-10-21"), firstDate, tills } }))).filter((k) => k.startsWith("kasa")), ["kasa"]);
+  assert.deepEqual(keys(dayTasks(staff(EVENING, { cash: { today: null, yesterday: report("2026-10-21"), firstDate, tills } }), ANA_PARA_BICIMI)).filter((k) => k.startsWith("kasa")), ["kasa"]);
 });
 
 test("cashFlagsByBranch: zincir şube şube (Marina'nın açılışı Tuzla'nın deviriyle karşılaştırılmaz), anahtar şube:gün", () => {
@@ -1316,8 +1325,8 @@ test("cashFlagsByBranch: zincir şube şube (Marina'nın açılışı Tuzla'nın
   const tuzla = { ...fullReport(1, Y), branchId: "tuzla" };
   const marina = { ...fullReport(2, Y, { openingCash: 1000, countedCash: 4100, handedOver: 3100 }), branchId: "marina" };
   const beforeOf = (b: string) => (b === "tuzla" ? { date: "2026-10-20", amount: 500 } : { date: "2026-10-20", amount: 1000 });
-  const flags = cashFlagsByBranch([tuzla, marina], beforeOf, [], 1);
+  const flags = cashFlagsByBranch([tuzla, marina], beforeOf, [], 1, ANA_PARA_BICIMI);
   assert.deepEqual(Object.fromEntries(flags), { [`tuzla:${Y}`]: [], [`marina:${Y}`]: [] });
   // Aynı liste güne göre tek zincirde: Marina'nın açılışı Tuzla'nın deviriyle karşılaştırılırdı
-  assert.deepEqual(cashFlags([tuzla, marina], beforeOf("tuzla"), [], 1).get(Y), [CASH_FLAGS.carry]);
+  assert.deepEqual(cashFlags([tuzla, marina], beforeOf("tuzla"), [], 1, ANA_PARA_BICIMI).get(Y), [CASH_FLAGS.carry]);
 });

@@ -14,6 +14,7 @@ import { commonListWaitText, asilposMonthNotes } from "@/lib/asilpos/sales";
 import { salesSourceOf, type SalesSource } from "@/lib/sales-source";
 import type { UpcomingItem } from "@/lib/reminders";
 import { unreachable } from "@/lib/unreachable";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 
 import { countStatus, defaultCountMonth } from "./sayim/logic";
 
@@ -179,7 +180,7 @@ export function monthCashOuts(
   const inMonth = (r: Pick<InvoiceCashOut, "date" | "receiptDate">) => cashOutInvoiceDay(r).startsWith(month);
   const pending = state.pending.filter(inMonth);
   const duplicates = state.duplicates.filter(inMonth).length;
-  return pending.length || duplicates ? { count: pending.length, summary: pendingCashOutSummary(pending), duplicates } : null;
+  return pending.length || duplicates ? { count: pending.length, summary: pendingCashOutSummary(pending, ANA_PARA_BICIMI), duplicates } : null;
 }
 
 /** Modelden seçili ayın gerçekleri; ödemeler ve Paraşüt sunucuda ayrıca okunur */

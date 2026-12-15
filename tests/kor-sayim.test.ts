@@ -22,6 +22,7 @@ import {
   lockOf,
   type CashCountRow,
 } from "../src/lib/kor-sayim";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
 
 const plain = (t: string) => t.replace(/ /g, " ");
@@ -70,27 +71,27 @@ test("neden: ilk kör sayımda yok; önceki sayım ya da kayıtlı rapor varken 
 
 test("rapor: sayılan kilitli sayıma eşit olmalı; değişmeyen kayıtlı sayılan da geçer", () => {
   // Kilit yok, yeni rapor: önce kilitlenir
-  assert.equal(blindCountRefusal({ lock: null, counted: 6_400, prevCounted: null }), BLIND_COUNT_TEXT.lockFirst);
+  assert.equal(blindCountRefusal({ lock: null, counted: 6_400, prevCounted: null }, ANA_PARA_BICIMI), BLIND_COUNT_TEXT.lockFirst);
   // Kilitli sayımla aynı (kuruş yuvarlaması tolere)
-  assert.equal(blindCountRefusal({ lock: 6_400, counted: 6_400.004, prevCounted: null }), null);
+  assert.equal(blindCountRefusal({ lock: 6_400, counted: 6_400.004, prevCounted: null }, ANA_PARA_BICIMI), null);
   // Farklı: "Sayımı değiştir"e yönlendirir, kilitli sayımı söyler
-  assert.match(plain(blindCountRefusal({ lock: 6_400, counted: 6_350, prevCounted: null })!), /kilitli sayımdan \(6\.400 ₺\) farklı; değiştirmek için “Sayımı değiştir”e basıp nedenini yazın/);
+  assert.match(plain(blindCountRefusal({ lock: 6_400, counted: 6_350, prevCounted: null }, ANA_PARA_BICIMI)!), /kilitli sayımdan \(6\.400 ₺\) farklı; değiştirmek için “Sayımı değiştir”e basıp nedenini yazın/);
   // Kayıtlı raporun sayılanı değişmediyse geçer (yönetici düzeltmiş ya da ayar açılmadan önce girilmiş rapor)
-  assert.equal(blindCountRefusal({ lock: 6_400, counted: 6_350, prevCounted: 6_350 }), null);
-  assert.equal(blindCountRefusal({ lock: null, counted: 6_350, prevCounted: 6_350 }), null);
+  assert.equal(blindCountRefusal({ lock: 6_400, counted: 6_350, prevCounted: 6_350 }, ANA_PARA_BICIMI), null);
+  assert.equal(blindCountRefusal({ lock: null, counted: 6_350, prevCounted: 6_350 }, ANA_PARA_BICIMI), null);
   // Kilitsiz eski rapor değişirse önce kilit (nedeniyle)
-  assert.equal(blindCountRefusal({ lock: null, counted: 6_300, prevCounted: 6_350 }), BLIND_COUNT_TEXT.lockFirst);
+  assert.equal(blindCountRefusal({ lock: null, counted: 6_300, prevCounted: 6_350 }, ANA_PARA_BICIMI), BLIND_COUNT_TEXT.lockFirst);
 });
 
 test("yönetici: sayım geçmişi satır satır, değişiklik ve raporla tutmama uyarısı", () => {
   const first = row(6_400, "2031-03-04T17:14:00.000Z");
   const second = row(6_450, "2031-03-04T17:31:00.000Z", "Çekmecenin altında 50 ₺ çıktı", "Mehmet");
-  assert.deepEqual(countLines([first, second]).map(plain), ["Kör sayım 6.400 ₺ · Ayşe · 20:14", "Sayım değişti: 6.450 ₺ · Mehmet · 20:31 · Çekmecenin altında 50 ₺ çıktı"]);
-  assert.equal(countAttention([], 6_400), null);
-  assert.equal(countAttention([first], 6_400), null, "tutuyor");
-  assert.equal(plain(countAttention([first, second], 6_450)!), "Sayım kilitlendikten sonra değişti: 6.400 ₺ → 6.450 ₺");
-  assert.equal(plain(countAttention([first], 6_350)!), "Raporda sayılan 6.350 ₺, kilitli sayım 6.400 ₺");
-  assert.equal(countAttention([first], null), null, "rapor yok");
+  assert.deepEqual(countLines([first, second], ANA_PARA_BICIMI).map(plain), ["Kör sayım 6.400 ₺ · Ayşe · 20:14", "Sayım değişti: 6.450 ₺ · Mehmet · 20:31 · Çekmecenin altında 50 ₺ çıktı"]);
+  assert.equal(countAttention([], 6_400, ANA_PARA_BICIMI), null);
+  assert.equal(countAttention([first], 6_400, ANA_PARA_BICIMI), null, "tutuyor");
+  assert.equal(plain(countAttention([first, second], 6_450, ANA_PARA_BICIMI)!), "Sayım kilitlendikten sonra değişti: 6.400 ₺ → 6.450 ₺");
+  assert.equal(plain(countAttention([first], 6_350, ANA_PARA_BICIMI)!), "Raporda sayılan 6.350 ₺, kilitli sayım 6.400 ₺");
+  assert.equal(countAttention([first], null, ANA_PARA_BICIMI), null, "rapor yok");
 });
 
 test("form ve sunucu: kilitlenmeden fark çizilmez, rapor gönderilmez; sunucu personelin doğrudan yazımında zorlar", () => {
@@ -133,14 +134,14 @@ test("e-posta: kilitli sayım sonradan değiştiyse yöneticinin kasa e-postası
     offRevenue: null,
     note: null,
   };
-  const warn = countAttention([row(6_400, "2031-03-04T17:14:00.000Z"), row(6_450, "2031-03-04T17:31:00.000Z", "Çekmecenin altında 50 ₺ çıktı")], 6_450);
-  const m = renderCashReport(f, { by: "Ayşe", revision: 1, submittedAt: new Date("2031-03-04T17:40:00Z"), blindCount: warn });
+  const warn = countAttention([row(6_400, "2031-03-04T17:14:00.000Z"), row(6_450, "2031-03-04T17:31:00.000Z", "Çekmecenin altında 50 ₺ çıktı")], 6_450, ANA_PARA_BICIMI);
+  const m = renderCashReport(f, { by: "Ayşe", revision: 1, submittedAt: new Date("2031-03-04T17:40:00Z"), blindCount: warn, para: ANA_PARA_BICIMI });
   assert.match(plain(m.html), /Sayım kilitlendikten sonra değişti: 6\.400 ₺ → 6\.450 ₺/);
   assert.match(plain(m.text), /⚠️ Sayım kilitlendikten sonra değişti: 6\.400 ₺ → 6\.450 ₺/);
   // Sayım yoksa ya da tutuyorsa satır yok (bugünkü e-posta)
-  const none = renderCashReport(f, { by: "Ayşe", revision: 1, submittedAt: new Date("2031-03-04T17:40:00Z"), blindCount: null });
+  const none = renderCashReport(f, { by: "Ayşe", revision: 1, submittedAt: new Date("2031-03-04T17:40:00Z"), blindCount: null, para: ANA_PARA_BICIMI });
   assert.doesNotMatch(none.html, /Sayım kilitlendikten/);
   assert.doesNotMatch(none.text, /Sayım kilitlendikten/);
   const email = read("src/server/cash/report-email.ts");
-  assert.match(email, /blindCount: countAttention\(counts, row\.countedCash\)/);
+  assert.match(email, /blindCount: countAttention\(counts, row\.countedCash, ANA_PARA_BICIMI\)/);
 });

@@ -19,6 +19,7 @@ import type { AsilposDay } from "@/lib/asilpos/prefill";
 import { genitive } from "@/lib/recipe-change";
 import { dayMonthTR, longDateTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { reviewCashRequest } from "@/server/actions/cash-requests";
 import type { LateCard } from "@/server/data/cash-late";
 import type { CashRequestCard, CorrectionCard, DeleteCard } from "@/server/data/cash-requests";
@@ -380,10 +381,10 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
       ) : null}
       <ul className="space-y-1 text-sm">
         <li className={prevCheck ? "text-warn" : "text-ink-soft"}>
-          {prev ? `Açılış ${money(f.openingCash)} · ${linkName(prev)} devri ${money(prev.carry)}: ${prevCheck ? carryDiffText(prevCheck) : "tutuyor"}` : "Önceki rapor yok; açılış denetlenemedi"}
+          {prev ? `Açılış ${money(f.openingCash)} · ${linkName(prev)} devri ${money(prev.carry)}: ${prevCheck ? carryDiffText(prevCheck, ANA_PARA_BICIMI) : "tutuyor"}` : "Önceki rapor yok; açılış denetlenemedi"}
         </li>
         <li className={nextCheck ? "text-warn" : "text-ink-soft"}>
-          {next ? `${linkName(next)} açılışı ${money(next.openingCash)} · bu raporun devri ${money(carry)}: ${nextCheck ? carryDiffText(nextCheck) : "tutuyor"}` : "Sonraki rapor yok"}
+          {next ? `${linkName(next)} açılışı ${money(next.openingCash)} · bu raporun devri ${money(carry)}: ${nextCheck ? carryDiffText(nextCheck, ANA_PARA_BICIMI) : "tutuyor"}` : "Sonraki rapor yok"}
         </li>
         <li className="text-ink-soft">{card.monthLine}</li>
         {card.outs.warning ? <li className={card.outs.asilposHanded !== null && card.outs.unreceipted < 1 ? "text-ink-soft" : "font-medium text-bad"}>{card.outs.warning}</li> : null}
@@ -392,7 +393,7 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
         </li>
       </ul>
       <p className="text-sm text-ink">
-        Kasa farkı: <span className="font-semibold">{diffText(card.cashDiff)}</span>
+        Kasa farkı: <span className="font-semibold">{diffText(card.cashDiff, ANA_PARA_BICIMI)}</span>
       </p>
       {blocked ? <Notice tone="bad" size="sm" title={blocked} /> : null}
       {needsNote ? (

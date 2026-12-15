@@ -26,6 +26,7 @@ import { docBellRows } from "@/lib/staff-docs";
 import { ayarKartiTipteAcik } from "@/lib/sube-tipi";
 import { dueGroup, whenLabel } from "@/lib/user-reminders";
 import { adminLevel } from "@/lib/roles";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { getCurrentUser, type CurrentUser } from "@/server/auth/dal";
 import { kasaBell } from "@/server/bell/kasa";
 import { magazaBell } from "@/server/bell/magaza";
@@ -390,7 +391,7 @@ async function invoiceNotifications(): Promise<PanelNotification[]> {
       id: `fatura-kasa-${cashOuts.length}-${Math.max(...cashOuts.map((c) => c.id))}`,
       kind: "warning",
       title: cashOuts.length === 1 ? "Kasadan faturalı alım bekliyor" : `${cashOuts.length} kasadan faturalı alım bekliyor`,
-      body: `${pendingCashOutSummary(cashOuts)}: e-Arşiv / fatura, Faturalar'da yok, gelir-gidere girmedi. Faturalar'a ekleyin ya da Aylık harcamalar'a yazın`,
+      body: `${pendingCashOutSummary(cashOuts, ANA_PARA_BICIMI)}: e-Arşiv / fatura, Faturalar'da yok, gelir-gidere girmedi. Faturalar'a ekleyin ya da Aylık harcamalar'a yazın`,
       timeLabel: dateTR(cashOuts[0].date),
       unread: true,
       href: CASH_OUT_INVOICES_HREF,
@@ -402,7 +403,7 @@ async function invoiceNotifications(): Promise<PanelNotification[]> {
       id: `fatura-kasa-iki-${twice.length}-${Math.max(...twice.map((c) => c.id))}`,
       kind: "danger",
       title: twice.length === 1 ? "Kasa alımı iki kez sayılıyor" : `${twice.length} kasa alımı iki kez sayılıyor`,
-      body: `${pendingCashOutSummary(twice)}: Aylık harcamalar'a yazılmıştı, faturası sonra geldi. Aylık harcamalar'daki kaydı silin`,
+      body: `${pendingCashOutSummary(twice, ANA_PARA_BICIMI)}: Aylık harcamalar'a yazılmıştı, faturası sonra geldi. Aylık harcamalar'daki kaydı silin`,
       timeLabel: dateTR(twice[0].invoice.date),
       unread: true,
       href: CASH_OUT_INVOICES_HREF,

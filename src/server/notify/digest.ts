@@ -23,6 +23,7 @@ import {
   type DroppedRecipient,
 } from "@/lib/notify-recipients";
 import { dueNotifications, todayTR, type UpcomingItem } from "@/lib/reminders";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { logActivity } from "@/server/actions/log";
 import { loadModel } from "@/server/data/dataset";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
@@ -325,7 +326,7 @@ export function groupDigestInvoices(load: Pick<DigestInvoiceLoad, "invoices" | "
 
 function cashOutPartOf({ pending, duplicates }: CashOutState): DigestInvoices["cashOuts"] {
   return pending.length || duplicates.length
-    ? { count: pending.length, summary: pendingCashOutSummary(pending), ...(duplicates.length ? { duplicates: duplicates.length } : {}) }
+    ? { count: pending.length, summary: pendingCashOutSummary(pending, ANA_PARA_BICIMI), ...(duplicates.length ? { duplicates: duplicates.length } : {}) }
     : null;
 }
 

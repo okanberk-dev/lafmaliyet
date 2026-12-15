@@ -14,6 +14,7 @@ import { test } from "node:test";
 import { DEFAULT_BRANCHES, formTillError, namedTill, type BranchRow } from "../src/lib/branches";
 import { branchPart, cashLogKey, reportSubject, whatsappText, type CashReportFields } from "../src/lib/cash-report";
 import { longDateTR } from "../src/lib/reminders";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
 
 const root = join(__dirname, "..");
@@ -43,7 +44,7 @@ const day: CashReportFields = {
   offRevenue: null,
   note: null,
 };
-const meta = { by: "Ayşe", revision: 1, submittedAt: new Date("2026-11-20T20:15:00Z") };
+const meta = { by: "Ayşe", revision: 1, submittedAt: new Date("2026-11-20T20:15:00Z"), para: ANA_PARA_BICIMI };
 
 test("#2 namedTill: birden çok kasa açıkken şube, tek kasada null (online kanal kasa sayılmaz)", () => {
   assert.deepEqual(namedTill(BRANCHES, "marina"), { id: "marina", name: "Marina" });
@@ -55,14 +56,14 @@ test("#2 namedTill: birden çok kasa açıkken şube, tek kasada null (online ka
 
 test("#2 e-posta konusu ve WhatsApp başlığı numaranın yanında şubeyi yazar; tek kasada bugünkü gibi", () => {
   const date = longDateTR(day.date);
-  assert.equal(plain(reportSubject(day, 1, "Marina")), `Kasa raporu KR-20261120 · Marina · ${date} · 120 ₺ eksik`);
-  assert.equal(plain(reportSubject(day, 2, "Marina")), `Kasa raporu KR-20261120 · Marina · ${date} · 120 ₺ eksik (güncellendi)`);
-  assert.equal(plain(reportSubject(day)), `Kasa raporu KR-20261120 · ${date} · 120 ₺ eksik`);
-  assert.match(whatsappText(day, { by: "Ayşe", branchName: "Marina" }), /^\*L'Affogato · Gün sonu kasa raporu KR-20261120 · Marina\*\n/);
-  assert.match(whatsappText(day, { by: "Ayşe", revision: 2, branchName: "Marina" }), /^\*L'Affogato · Gün sonu kasa raporu KR-20261120 · Marina\* \(güncellendi\)\n/);
-  assert.match(whatsappText(day, { by: "Ayşe" }), /^\*L'Affogato · Gün sonu kasa raporu KR-20261120\*\n/);
+  assert.equal(plain(reportSubject(day, ANA_PARA_BICIMI, 1, "Marina")), `Kasa raporu KR-20261120 · Marina · ${date} · 120 ₺ eksik`);
+  assert.equal(plain(reportSubject(day, ANA_PARA_BICIMI, 2, "Marina")), `Kasa raporu KR-20261120 · Marina · ${date} · 120 ₺ eksik (güncellendi)`);
+  assert.equal(plain(reportSubject(day, ANA_PARA_BICIMI)), `Kasa raporu KR-20261120 · ${date} · 120 ₺ eksik`);
+  assert.match(whatsappText(day, { by: "Ayşe", branchName: "Marina", para: ANA_PARA_BICIMI }), /^\*L'Affogato · Gün sonu kasa raporu KR-20261120 · Marina\*\n/);
+  assert.match(whatsappText(day, { by: "Ayşe", revision: 2, branchName: "Marina", para: ANA_PARA_BICIMI }), /^\*L'Affogato · Gün sonu kasa raporu KR-20261120 · Marina\* \(güncellendi\)\n/);
+  assert.match(whatsappText(day, { by: "Ayşe", para: ANA_PARA_BICIMI }), /^\*L'Affogato · Gün sonu kasa raporu KR-20261120\*\n/);
   // İki şubenin aynı günkü metni artık ayırt edilir
-  assert.notEqual(whatsappText(day, { by: "Ayşe", branchName: "Tuzla" }), whatsappText(day, { by: "Ayşe", branchName: "Marina" }));
+  assert.notEqual(whatsappText(day, { by: "Ayşe", branchName: "Tuzla", para: ANA_PARA_BICIMI }), whatsappText(day, { by: "Ayşe", branchName: "Marina", para: ANA_PARA_BICIMI }));
 });
 
 test("#2 kasa e-postası: konu, başlık ve metin şubeyi yazar; 'Panelde aç' o şubenin raporunu açar (&sube=)", () => {

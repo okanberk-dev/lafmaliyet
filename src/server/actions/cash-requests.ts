@@ -12,6 +12,7 @@ import { money } from "@/lib/format";
 import { longDateTR } from "@/lib/reminders";
 import { asActor, opsLevel } from "@/lib/roles";
 import { emailErrorFor } from "@/lib/staff-errors";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { requireCan } from "@/server/auth/dal";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { reviewBranchRefusal } from "@/server/staff-requests/branch";
@@ -141,7 +142,7 @@ export async function requestLateCashReport(input: z.input<typeof lateSchema>) {
     );
     pushNewRequest(out);
     if (out.created || out.row.version > 1) {
-      await logActivity(me, "Geç kasa raporu onaya gönderildi", lateLog({ date: fields.date, zTotal: fields.zTotal, cashDiff: out.cashDiff, reason }));
+      await logActivity(me, "Geç kasa raporu onaya gönderildi", lateLog({ date: fields.date, zTotal: fields.zTotal, cashDiff: out.cashDiff, reason }, ANA_PARA_BICIMI));
     }
     refresh();
     return { id: out.row.id, version: out.row.version, cashDiff: out.cashDiff };
@@ -203,7 +204,7 @@ export async function reviewCashRequest(input: z.input<typeof reviewSchema>) {
       await logActivity(
         me,
         "Kasa raporu silindi",
-        [longDateTR(r.date), `Z ${money(r.zTotal)}`, `sayılan ${money(r.countedCash)}`, diffText(r.cashDiff), r.countedByName ?? r.by, out.removed.photos ? `${out.removed.photos} fotoğraf` : null, `${who} istedi`]
+        [longDateTR(r.date), `Z ${money(r.zTotal)}`, `sayılan ${money(r.countedCash)}`, diffText(r.cashDiff, ANA_PARA_BICIMI), r.countedByName ?? r.by, out.removed.photos ? `${out.removed.photos} fotoğraf` : null, `${who} istedi`]
           .filter(Boolean)
           .join(" · "),
       );
@@ -218,7 +219,7 @@ export async function reviewCashRequest(input: z.input<typeof reviewSchema>) {
       await logActivity(
         me,
         out.corrected ? "Geç kasa raporu düzeltilip onaylandı" : "Geç kasa raporu onaylandı",
-        `${lateLog({ date, zTotal: out.report.zTotal, cashDiff: out.report.cashDiff, reason: null })} (${who} girdi)${out.skippedPhotos ? ` · ${out.skippedPhotos} fotoğraf bağlanamadı` : ""}${note}`,
+        `${lateLog({ date, zTotal: out.report.zTotal, cashDiff: out.report.cashDiff, reason: null }, ANA_PARA_BICIMI)} (${who} girdi)${out.skippedPhotos ? ` · ${out.skippedPhotos} fotoğraf bağlanamadı` : ""}${note}`,
       );
       const integrity = await cashReportIntegrity(toCashDTO(out.report));
       next = integrity.next ? { date: integrity.next.date, opening: integrity.next.opening } : null;

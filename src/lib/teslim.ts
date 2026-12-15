@@ -8,7 +8,7 @@
  * Saf: tests/teslim-defteri.test.ts
  */
 
-import { money } from "./format";
+import type { ParaBicimi } from "./format";
 
 /** "Kime" en çok bu kadar karakter (Kasadan çıkanlar'ın Kime alanı ve AsilPOS'un alıcısıyla aynı sınır) */
 export const HANDED_TO_MAX = 60;
@@ -102,8 +102,8 @@ export function ledgerTotal(rows: readonly HandoverRow[]): number {
 }
 
 /** Kayıtlı raporun döküm satırı: "Sayımdan sonra teslim 2.000 ₺ · Kime: Okan" */
-export function handedOverLine(amount: number, to: string | null): string {
-  return `${money(amount)}${to ? ` · Kime: ${to}` : ""}`;
+export function handedOverLine(amount: number, to: string | null, para: ParaBicimi): string {
+  return `${para.money(amount)}${to ? ` · Kime: ${to}` : ""}`;
 }
 
 /** Ekran ve sunucu metinleri */

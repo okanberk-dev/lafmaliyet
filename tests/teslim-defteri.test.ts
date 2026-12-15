@@ -23,6 +23,7 @@ import {
   sortLedger,
   type HandoverRow,
 } from "../src/lib/teslim";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const plain = (t: string) => t.replace(/ /g, " ");
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
@@ -93,8 +94,8 @@ test("defter: yeni gün üstte; alıcıya göre toplam (harf farkı aynı kişi)
 });
 
 test("kayıtlı raporun metni teslimin yanında Kime'yi yazar", () => {
-  assert.equal(plain(handedOverLine(2_000, "Okan")), "2.000 ₺ · Kime: Okan");
-  assert.equal(plain(handedOverLine(2_000, null)), "2.000 ₺");
+  assert.equal(plain(handedOverLine(2_000, "Okan", ANA_PARA_BICIMI)), "2.000 ₺ · Kime: Okan");
+  assert.equal(plain(handedOverLine(2_000, null, ANA_PARA_BICIMI)), "2.000 ₺");
   const f: CashTextFields = {
     date: "2031-03-04",
     zNo: null,
@@ -116,7 +117,7 @@ test("kayıtlı raporun metni teslimin yanında Kime'yi yazar", () => {
     note: null,
     handedToName: "Okan",
   };
-  assert.match(plain(cashReportText(f, { by: "Ayşe" }, "admin")), /Teslim edilen: 2\.000 ₺ · Kime: Okan · Ertesi güne devir: 1\.500 ₺/);
+  assert.match(plain(cashReportText(f, { by: "Ayşe", para: ANA_PARA_BICIMI }, "admin")), /Teslim edilen: 2\.000 ₺ · Kime: Okan · Ertesi güne devir: 1\.500 ₺/);
 });
 
 test("ekran: Teslim defteri yöneticinin ve müdürün (şubesinin); ⌘K'da ve telefon başlığında adıyla", () => {

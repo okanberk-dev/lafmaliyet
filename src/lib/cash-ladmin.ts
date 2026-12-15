@@ -1,5 +1,6 @@
 import { carryCheck, carryDiffText, CASH_TOLERANCE, changesText, computeCash, diffKind, diffText, lastRevision, stampTR, type CashReportFields, type CashRevisionRow } from "@/lib/cash-report";
 import { money, num, pct } from "@/lib/format";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { kurus } from "./money";
 
 /**
@@ -100,7 +101,7 @@ export function ladminFacts(r: LadminReport): DayFact[] {
       sub: r.offRevenue === null ? "girilmedi" : c.offInZTotal ? `ciroya girmez: ciro ${money(c.revenue)}` : "ciroya girmez",
     },
     { label: "İndirim", value: r.discounts !== null && r.discounts !== undefined ? money(r.discounts) : "–", sub: r.discounts !== null && r.discounts !== undefined ? null : "girilmedi" },
-    { label: "Kasa farkı", value: diffText(r.cashDiff), sub: "sayılan − olması gereken", tone: kind === "even" ? "good" : "warn" },
+    { label: "Kasa farkı", value: diffText(r.cashDiff, ANA_PARA_BICIMI), sub: "sayılan − olması gereken", tone: kind === "even" ? "good" : "warn" },
     { label: "Ertesi güne devreden", value: money(c.carryOver), sub: r.handedOver ? `sayımdan sonra ${money(r.handedOver)} teslim` : null },
   ];
 }
@@ -126,7 +127,7 @@ export function ladminCash(r: LadminReport, prev: { date: string; amount: number
     {
       label: "Açılış (devir)",
       value: money(r.openingCash),
-      sub: carry ? `önceki raporun devri ${money(carry.carry)}: açılış ${carryDiffText(carry)}` : prev ? "önceki raporun devriyle aynı" : null,
+      sub: carry ? `önceki raporun devri ${money(carry.carry)}: açılış ${carryDiffText(carry, ANA_PARA_BICIMI)}` : prev ? "önceki raporun devriyle aynı" : null,
       tone: carry ? "warn" : null,
     },
     { label: "+ Nakit satış", value: money(r.cash) },
@@ -134,13 +135,13 @@ export function ladminCash(r: LadminReport, prev: { date: string; amount: number
     { label: "− Kasadan çıkan", value: money(r.cashOut), sub: r.cashOutNote },
     { label: "= Olması gereken", value: money(c.expectedCash), strong: true },
     { label: "Sayılan", value: money(r.countedCash), sub: `sayan ${r.countedByName ?? r.submittedByName}` },
-    { label: "Fark", value: diffText(c.cashDiff), tone: c.kind === "even" ? "good" : "warn", strong: true },
+    { label: "Fark", value: diffText(c.cashDiff, ANA_PARA_BICIMI), tone: c.kind === "even" ? "good" : "warn", strong: true },
   ];
   if (r.handedOver) lines.push({ label: "Sayımdan sonra teslim", value: money(r.handedOver) });
   lines.push({
     label: "Ertesi güne devreden",
     value: money(c.carryOver),
-    sub: after ? `ertesi raporun açılışı ${money(after.opening)}: ${carryDiffText(after)}` : next ? "ertesi raporun açılışıyla aynı" : null,
+    sub: after ? `ertesi raporun açılışı ${money(after.opening)}: ${carryDiffText(after, ANA_PARA_BICIMI)}` : next ? "ertesi raporun açılışıyla aynı" : null,
     tone: after ? "warn" : null,
   });
   return lines;
@@ -202,7 +203,7 @@ export function ladminMeta(r: LadminReport, o: { photos: number; revisions: Cash
   const lines: string[] = [];
   if (r.countedByName && r.countedByName !== r.submittedByName) lines.push(`Kasayı sayan ${r.countedByName}`);
   if (r.revision > 1) {
-    const last = lastRevision(r, o.revisions);
+    const last = lastRevision(r, o.revisions, ANA_PARA_BICIMI);
     lines.push(`${r.revision}. sürüm · son değişiklik ${stampTR(r.updatedAt)}${last?.changes.length ? `: ${changesText(last.changes)}` : ""}`);
   }
   const extras = [o.photos ? `${o.photos} fotoğraf` : "fotoğraf yok", r.emailStatus ? `${EMAIL_TEXT[r.emailStatus]}${r.emailStatus === "sent" && r.emailedAt ? ` (${stampTR(r.emailedAt)})` : ""}` : null].filter(Boolean);

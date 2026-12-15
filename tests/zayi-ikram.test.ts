@@ -14,6 +14,7 @@ import { consistency } from "../src/lib/calc/insights";
 import type { Dataset } from "../src/lib/calc/types";
 import { matchesChoice, productLabel, summarize } from "../src/lib/waste";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const root = join(__dirname, "..");
 const data: SeedData = JSON.parse(readFileSync(join(root, "tests/fixtures/baslangic/veri.json"), "utf8"));
@@ -127,10 +128,10 @@ test("kasa raporu: ödenmez tutarı ve günün zayi / ikramı WhatsApp metninde"
     offRevenue: 180,
     note: null,
   };
-  const t = whatsappText(f, { by: "Zeynep", waste: { ikram: "2× Latte M", zayi: "Süt 1 LT" } }).replace(/ /g, " ");
+  const t = whatsappText(f, { by: "Zeynep", waste: { ikram: "2× Latte M", zayi: "Süt 1 LT" }, para: ANA_PARA_BICIMI }).replace(/ /g, " ");
   assert.match(t, /• Ödenmez \/ ikram \(ciro dışı\): 180 ₺/);
   assert.match(t, /\*Zayi & ikram\*\nİkram: 2× Latte M\nZayi: Süt 1 LT/);
-  assert.doesNotMatch(whatsappText({ ...f, offRevenue: null }, { by: "Z" }), /Ödenmez|Zayi & ikram/);
+  assert.doesNotMatch(whatsappText({ ...f, offRevenue: null }, { by: "Z", para: ANA_PARA_BICIMI }), /Ödenmez|Zayi & ikram/);
 });
 
 test("yetki: personel bugüne ve düne (dün kilitlenene kadar) girer, kendi kaydını o yolda siler; maliyet personele gitmez", () => {

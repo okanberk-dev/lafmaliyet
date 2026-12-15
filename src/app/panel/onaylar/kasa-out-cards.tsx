@@ -21,6 +21,7 @@ import { photoCaption } from "@/lib/photo-rules";
 import { genitive } from "@/lib/recipe-change";
 import { dayMonthTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { reviewCashOutRequest, reviewPhotoRemoval } from "@/server/actions/cash-out-requests";
 import type { CashOutCard, PhotoRemovalCard } from "@/server/data/cash-out-requests";
 
@@ -39,7 +40,7 @@ const DOC: Record<CashOutLineT["docType"], string> = { fis: "fiş", e_arsiv: "e-
 
 /** Satırın ayrıntısı: "Migros · süt · 412,50 ₺ · fiş · fiş tarihi 21 Eki · KDV 30,50 ₺" */
 function lineDetail(l: CashOutLineT): string {
-  const parts = [lineText(l)];
+  const parts = [lineText(l, ANA_PARA_BICIMI)];
   if (l.kind === "harcama") {
     parts.push(DOC[l.docType]);
     if (l.receiptDate) parts.push(`fiş tarihi ${dayMonthTR(l.receiptDate)}`);
@@ -181,7 +182,7 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
         <p className="text-ink">
           {c.report ? (
             <>
-              Kasa farkı: <span className="font-semibold">{diffText(c.report.cashDiff)}</span> · Rapor: gün içinde kasadan çıkan {money(c.report.cashOut)} · satırlar onaydan sonra{" "}
+              Kasa farkı: <span className="font-semibold">{diffText(c.report.cashDiff, ANA_PARA_BICIMI)}</span> · Rapor: gün içinde kasadan çıkan {money(c.report.cashOut)} · satırlar onaydan sonra{" "}
               {money(c.totals.after)}
             </>
           ) : (
@@ -269,7 +270,7 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
         pending={pending}
         confirmLabel="Sil"
         title="Satır silinsin mi?"
-        description={card.before ? `${lineText(card.before)} silinir; bağlı gider kaydı da gider. Kasa raporu değişmez.` : undefined}
+        description={card.before ? `${lineText(card.before, ANA_PARA_BICIMI)} silinir; bağlı gider kaydı da gider. Kasa raporu değişmez.` : undefined}
       />
       <PhotoViewer photo={viewer} onClose={() => setViewer(null)} />
     </article>

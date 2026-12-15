@@ -17,6 +17,7 @@ import { addDays } from "@/lib/reminders";
 import { extractImage, loadAiSettings, type AiErrorCode, type AiResult } from "@/server/ai/claude";
 import { OKC_EFFORT, OKC_MAX_TOKENS, RETRYABLE, type AiEffort, type AiImageType, type AiTimeouts } from "@/server/ai/run";
 import { can, opsLevel } from "@/lib/roles";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import type { CurrentUser } from "@/server/auth/dal";
 import { currentTillBranch } from "@/server/branch-scope";
 import { cashOutCategories } from "@/server/data/cash-outs";
@@ -165,7 +166,7 @@ export async function readPhotoFor(
     const res = run.result;
     logPhotoRead({ photoId: input.photoId, kind, steps: run.steps, model: res.ok ? res.model : null, documentType: res.ok ? res.data.documentType : null, ok: res.ok });
     if (!res.ok) return failed(res.code, res.message);
-    return { reading: normalizeZ(res.data, { day: input.day, prevZNo }), readError: null, readCode: null, canRetry: false };
+    return { reading: normalizeZ(res.data, { day: input.day, prevZNo }, ANA_PARA_BICIMI), readError: null, readCode: null, canRetry: false };
   }
   if (kind === "kasa-okc" || kind === "kasa-pos") {
     // AsilPOS gününün kasa fotoğrafı (Pavo'nun detaylı Z'si): önce ucuz model, gerekirse bir kez güçlü model, yapay zekâ
@@ -182,7 +183,7 @@ export async function readPhotoFor(
       }
       const [prev, recentTotals] = await Promise.all([previousOkc(input.day), okcTypical(input.day)]);
       // Pavo gününde yalnız banka gün sonu okunduysa "Z'yi de çekin" denmez (Pavo ayrı mali Z basmaz; rakamlar AsilPOS'tan)
-      const full = okcReadingOnAsilposDay(normalizeOkc(asilpos.raw, { day: input.day, prev, recentTotals }), asilpos.device);
+      const full = okcReadingOnAsilposDay(normalizeOkc(asilpos.raw, { day: input.day, prev, recentTotals }, ANA_PARA_BICIMI), asilpos.device);
       const reading = opsLevel(input.me.role) === "admin" ? full : toStaffReading(full);
       return { reading: kind === "kasa-pos" ? okcToLegacyPos(reading) : reading, readError: null, readCode: null, canRetry: false };
     }
@@ -203,7 +204,7 @@ export async function readPhotoFor(
     const res = run.result;
     logPhotoRead({ photoId: input.photoId, kind, steps: run.steps, model: res.ok ? res.model : null, documentType: res.ok ? res.data.documentType : null, ok: res.ok });
     if (!res.ok) return failed(res.code, res.message);
-    const normalized = normalizeOkc(res.data, { day: input.day, prev, recentTotals });
+    const normalized = normalizeOkc(res.data, { day: input.day, prev, recentTotals }, ANA_PARA_BICIMI);
     const full = isAsilposDay(input.day, asilposDay.switchDay) ? okcReadingOnAsilposDay(normalized, asilposDay.device) : normalized;
     const reading = opsLevel(input.me.role) === "admin" ? full : toStaffReading(full);
     return { reading: kind === "kasa-pos" ? okcToLegacyPos(reading) : reading, readError: null, readCode: null, canRetry: false };

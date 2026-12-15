@@ -1,5 +1,5 @@
 import { posMatchKey } from "@/lib/calc/pos-paste";
-import { money } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 import { dayAblativeTR } from "@/lib/reminders";
 
 import type { PosDayZ, PosIkram, PosIptal } from "./day";
@@ -252,6 +252,7 @@ export function asilposZKinds(z: Pick<PosDayZ, "ikramTotal" | "odenmezTotal" | "
 export function asilposIkramCheck(
   offRevenue: number,
   listValue: number,
+  para: ParaBicimi,
   byKind?: { z: AsilposZKinds | null; list: { ikram: number; odenmez: number; zayi: number } } | null,
 ): string | null {
   // Faz 2: AsilPOS'un Z'si türe göre toplamları da yollar (hesap sözleşmesi §5): tür tür karşılaştırılır, AsilPOS'un kendi
@@ -266,17 +267,17 @@ export function asilposIkramCheck(
       const gap = kurus(zTotal - expected);
       if (Math.abs(gap) >= 1) {
         out.push(
-          `AsilPOS'un Z'si kendi içinde tutmuyor: liste ${money(list)} − indirim ${money(discounts)} − ikram ${money(z.ikram)} − ödenmez ${money(z.odenmez)} = ${money(expected)}, toplam satış ${money(zTotal)} (${money(Math.abs(gap))} ${gap > 0 ? "fazla" : "az"}).`,
+          `AsilPOS'un Z'si kendi içinde tutmuyor: liste ${para.money(list)} − indirim ${para.money(discounts)} − ikram ${para.money(z.ikram)} − ödenmez ${para.money(z.odenmez)} = ${para.money(expected)}, toplam satış ${para.money(zTotal)} (${para.money(Math.abs(gap))} ${gap > 0 ? "fazla" : "az"}).`,
         );
       }
     }
     const own = kurus(offRevenue - (z.ikram + z.odenmez + z.zayi));
-    if (Math.abs(own) >= 1) out.push(`AsilPOS'un ödenmez tutarı (Z) türlerin toplamından (${money(kurus(z.ikram + z.odenmez + z.zayi))}) ${money(Math.abs(own))} ${own > 0 ? "fazla" : "az"}.`);
+    if (Math.abs(own) >= 1) out.push(`AsilPOS'un ödenmez tutarı (Z) türlerin toplamından (${para.money(kurus(z.ikram + z.odenmez + z.zayi))}) ${para.money(Math.abs(own))} ${own > 0 ? "fazla" : "az"}.`);
     const NAMES = { ikram: ["ikram", "ikramdan"], odenmez: ["ödenmez", "ödenmezden"], zayi: ["zayi", "zayiden"] } as const;
     for (const k of ["ikram", "odenmez", "zayi"] as const) {
       const diff = kurus(z[k] - byKind.list[k]);
       if (Math.abs(diff) < 1) continue;
-      const head = `AsilPOS'un ${NAMES[k][0]} toplamı (Z) ikram listesindeki ${NAMES[k][1]} ${money(Math.abs(diff))}`;
+      const head = `AsilPOS'un ${NAMES[k][0]} toplamı (Z) ikram listesindeki ${NAMES[k][1]} ${para.money(Math.abs(diff))}`;
       out.push(
         diff > 0
           ? `${head} fazla: AsilPOS'ta ${NAMES[k][0]} işaretlenen ama listeye girmeyen satır olabilir.`
@@ -287,7 +288,7 @@ export function asilposIkramCheck(
   }
   const diff = kurus(offRevenue - listValue);
   if (Math.abs(diff) < 1) return null;
-  const head = `AsilPOS'un ödenmez tutarı (Z) ikram ve zayi listesinden ${money(Math.abs(diff))}`;
+  const head = `AsilPOS'un ödenmez tutarı (Z) ikram ve zayi listesinden ${para.money(Math.abs(diff))}`;
   return diff > 0
     ? `${head} fazla: AsilPOS'ta ödenmez işaretlenen ama listeye girmeyen satır olabilir.`
     : `${head} az: iptal edilen adisyonun ikramı listede kalmış olabilir.`;

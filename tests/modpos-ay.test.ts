@@ -17,6 +17,7 @@ import type { Dataset, MonthField, TillMonth } from "../src/lib/calc/types";
 import * as lib from "../src/lib/cash-month";
 import { isReportRow, kasaMonthLine, kasaValues, missingSentence, modposRunStart, partialSentence, resolveMonth, tillMonths, type MonthEntry, type TillRow } from "../src/lib/cash-month";
 import { addDays } from "../src/lib/reminders";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
 const root = join(__dirname, "..");
@@ -85,7 +86,7 @@ function scenarios(l: Lib, hint: Hint): Record<string, string> {
       return {
         missing: l.missingSentence(t),
         partial: t.partialFrom ? l.partialSentence(t) : null,
-        lines: infos.map((i) => l.kasaMonthLine(i)),
+        lines: infos.map((i) => l.kasaMonthLine(i, ANA_PARA_BICIMI)),
         values: l.kasaValues(t),
         hints: (["openDays", "posRevenue", "discounts", "offRevenue", "cardShare"] as const).flatMap((f) => [hint(f, infos[0].kasa ?? null, "kasa", ""), hint(f, infos[1].kasa ?? null, "elle", "5")]),
       };
@@ -203,14 +204,14 @@ test("raporlar başlamadan önceki föy günleri eksik aranmaz; ilk ay (partialF
   assert.equal(plain(missingSentence(oct)), "1 gün rapor yok: 20 Ekim. O günler açıksanız ciro ve açık gün eksik kalır.");
   // Toplamlar uygulanır (ay tam), Satışlar'daki satır kaç günün föyden geldiğini söyler
   assert.equal(kasaValues(oct).posRevenue, oct.posRevenue);
-  assert.equal(kasaMonthLine(resolveMonth("2026-10", undefined, oct)), "Bu ayın açık gün ve cirosu kasa raporlarından (15 gün eski kasa kaydından sayıldı)");
-  assert.equal(kasaMonthLine(resolveMonth("2026-07", undefined, jul)), "Bu ayın açık gün ve cirosu eski kasa kaydından");
-  assert.equal(plain(kasaMonthLine(resolveMonth("2026-07", entry("2026-07", { openDays: 30, posRevenue: 250_000 }), jul))), "Bu ayın açık gün ve cirosu elle girildi (eski kasa kaydında 31 gün, 248.000 ₺)");
+  assert.equal(kasaMonthLine(resolveMonth("2026-10", undefined, oct), ANA_PARA_BICIMI), "Bu ayın açık gün ve cirosu kasa raporlarından (15 gün eski kasa kaydından sayıldı)");
+  assert.equal(kasaMonthLine(resolveMonth("2026-07", undefined, jul), ANA_PARA_BICIMI), "Bu ayın açık gün ve cirosu eski kasa kaydından");
+  assert.equal(plain(kasaMonthLine(resolveMonth("2026-07", entry("2026-07", { openDays: 30, posRevenue: 250_000 }), jul), ANA_PARA_BICIMI)), "Bu ayın açık gün ve cirosu elle girildi (eski kasa kaydında 31 gün, 248.000 ₺)");
   assert.equal(
-    plain(kasaMonthLine(resolveMonth("2026-10", entry("2026-10", { openDays: 30, posRevenue: 250_000 }), oct))),
+    plain(kasaMonthLine(resolveMonth("2026-10", entry("2026-10", { openDays: 30, posRevenue: 250_000 }), oct), ANA_PARA_BICIMI)),
     "Bu ayın açık gün ve cirosu elle girildi (kasa raporlarında 30 gün, 270.000 ₺; 15 günü eski kasa kaydından)",
   );
-  assert.equal(kasaMonthLine(resolveMonth("2026-10", entry("2026-10", { posRevenue: 250_000 }), oct)), "Bu ayın açık günü kasa raporlarından (15 gün eski kasa kaydından sayıldı), cirosu elle girildi");
+  assert.equal(kasaMonthLine(resolveMonth("2026-10", entry("2026-10", { posRevenue: 250_000 }), oct), ANA_PARA_BICIMI), "Bu ayın açık günü kasa raporlarından (15 gün eski kasa kaydından sayıldı), cirosu elle girildi");
   // İlk rapordan sonraki raporsuz föy günü eksiktir
   assert.deepEqual(nov.missing, ["2026-11-01"]);
   assert.equal(plain(missingSentence(nov)), "1 gün rapor yok: 1 Kasım. Ciro ve açık gün bu günlerde eski kasa kaydından sayıldı.");
@@ -221,7 +222,7 @@ test("raporlar başlamadan önceki föy günleri eksik aranmaz; ilk ay (partialF
     const [kasa] = tillMonths(own, "2026-11-02", "2026-07-01", undefined, undefined, "2026-10-16");
     const full = months.find((m) => m.month === month)!;
     assert.deepEqual(kasa, full, month);
-    assert.equal(kasaMonthLine(resolveMonth(month, undefined, kasa)), kasaMonthLine(resolveMonth(month, undefined, full)), month);
+    assert.equal(kasaMonthLine(resolveMonth(month, undefined, kasa), ANA_PARA_BICIMI), kasaMonthLine(resolveMonth(month, undefined, full), ANA_PARA_BICIMI), month);
   }
 });
 
@@ -256,7 +257,7 @@ test("föyler geriye doğru tamamlanırken ilk ay yarım: 'Eski kasa kayıtları
   assert.equal(sep.partialFrom, "2026-09-12");
   assert.equal(kasaValues(sep).posRevenue, null, "toplam ayın yalnız bir kısmı: uygulanmaz");
   assert.equal(plain(partialSentence(sep)), "Eski kasa kayıtları 12 Eylül'den itibaren var; bu ayın ciro, açık gün, indirim ve ödenmezi elle girilir. Kartlı oran kasadan.");
-  assert.equal(plain(kasaMonthLine(resolveMonth("2026-09", undefined, sep))), "Eski kasa kayıtları 12 Eylül'den itibaren var; bu ayın açık gün ve cirosu elle girilir");
+  assert.equal(plain(kasaMonthLine(resolveMonth("2026-09", undefined, sep), ANA_PARA_BICIMI)), "Eski kasa kayıtları 12 Eylül'den itibaren var; bu ayın açık gün ve cirosu elle girilir");
   assert.equal(oct.partialFrom, null);
   // Kasa raporlarıyla başlayan ilk ayın metni değişmez
   const [first] = tillMonths(range("2026-10-20", "2026-10-31", (d) => row(d)), "2026-10-31");

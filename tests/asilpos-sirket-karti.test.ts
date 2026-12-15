@@ -15,6 +15,7 @@ import { planAsilposCashOuts } from "../src/lib/asilpos/cash-moves";
 import { parsePosDay, type PosCompanyCardExpense } from "../src/lib/asilpos/day";
 import { asilposDayDetail, CARD_LINES_MAX, companyCardSection } from "../src/lib/asilpos/gun-ayrinti";
 import { autoValuesOf } from "../src/lib/asilpos/gun-sonu";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 const NOW = new Date("2026-11-23T12:00:00+03:00");
@@ -74,7 +75,7 @@ test("otomatik Kasa raporu: gün içinde çıkan AsilPOS'un nakit harcaması (ka
   const without = parsePosDay(JSON.stringify(golden()), NOW);
   assert.ok(without.ok);
   const outs = { count: 0, total: 0, note: null };
-  assert.deepEqual(autoValuesOf("2026-11-22", r.data.z, outs, null), autoValuesOf("2026-11-22", without.data.z, outs, null));
+  assert.deepEqual(autoValuesOf("2026-11-22", r.data.z, outs, null, ANA_PARA_BICIMI), autoValuesOf("2026-11-22", without.data.z, outs, null, ANA_PARA_BICIMI));
 });
 
 test("plan: yeni kimlik eklenir, bilinen aynıysa dokunulmaz, tutar ya da gün değişince güncellenir, listede olmayan günün kaydı kalkar", () => {
@@ -171,7 +172,7 @@ test("gün görünümü ve e-posta bölümü: kasa hareketlerinden ayrı, toplam
     cats,
     new Set([11]),
   );
-  const sec = companyCardSection(lines);
+  const sec = companyCardSection(lines, ANA_PARA_BICIMI);
   assert.ok(sec, "bölüm var");
   assert.equal(sec.title, "Şirket kartı (AsilPOS)");
   // money() tutar ile ₺ arasına bölünmez boşluk koyar
@@ -181,21 +182,21 @@ test("gün görünümü ve e-posta bölümü: kasa hareketlerinden ayrı, toplam
   assert.match(text, /^Makine servisi · Bakım & onarım = 1\.250 ₺ · Aylık harcamalar'da · aynı gün aynı tutarda elle girilmiş kayıt var, iki kez sayılmış olabilir$/m);
   assert.match(text, /^Makine servisi · kategorisiz = 40,50 ₺ · yazılamadı: kategorisiz$/m);
   assert.match(text, /^Limon · Eski kategori = 20 ₺ · Aylık harcamalar'da · kategori pasif, düzeltin$/m);
-  assert.equal(companyCardSection([]), null, "kart harcaması yoksa bölüm yok");
+  assert.equal(companyCardSection([], ANA_PARA_BICIMI), null, "kart harcaması yoksa bölüm yok");
   // Çok satırda fazlası tek satır
   const many = Array.from({ length: CARD_LINES_MAX + 3 }, (_, k) => ({ ...lines[0], id: ulid(`M${k}`) }));
-  const big = companyCardSection(many)!;
+  const big = companyCardSection(many, ANA_PARA_BICIMI)!;
   assert.equal(big.rows.at(-1)?.[1], "3 harcama daha (Aylık harcamalar'da)");
   assert.equal(big.rows.length, 1 + CARD_LINES_MAX + 1);
 
   // Ayrıntıda kasa hareketlerinin hemen ardından; kasa hareketleri bölümü kartı saymaz
   const day = parsePosDay(JSON.stringify({ ...golden(), companyCardExpenses: [card("K1", 1_250)] }), NOW);
   assert.ok(day.ok);
-  const detail = asilposDayDetail({ ...day.data, companyCard: lines });
+  const detail = asilposDayDetail({ ...day.data, companyCard: lines }, ANA_PARA_BICIMI);
   const titles = detail.sections.map((x) => x.title);
   const at = titles.indexOf("Şirket kartı (AsilPOS)");
   assert.ok(at > 0 && titles[at - 1] === "Kasa hareketleri (AsilPOS)", titles.join(", "));
-  const without = asilposDayDetail(day.data);
+  const without = asilposDayDetail(day.data, ANA_PARA_BICIMI);
   assert.deepEqual(
     without.sections.find((x) => x.title === "Kasa hareketleri (AsilPOS)"),
     detail.sections.find((x) => x.title === "Kasa hareketleri (AsilPOS)"),

@@ -12,6 +12,7 @@ import { isPosFotoKey } from "@/lib/asilpos/gun-fotografi";
 import { iadeOzetiOf } from "@/lib/asilpos/iadeler";
 import { blindAsilposDay } from "@/lib/asilpos/kor-kasa";
 import { asilposMovesPending, IADE_NAKIT_ETIKETI, iadeNakdi, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { cashOutsOn, cashOutsShownTo, type CashOutDTO } from "@/server/data/cash-outs";
 import { loadKasaAsilpos } from "@/server/data/asilpos-day";
 import { getDb, schema as s } from "@/server/db";
@@ -157,19 +158,19 @@ export async function photoReadingOf(db: Pick<ReturnType<typeof getDb>, "select"
 function readingOf(kind: CashPhotoKind, result: unknown, day: string): CashReading | null {
   if (kind === "kasa-z") {
     const raw = KasaZRaw.safeParse(result);
-    return raw.success ? normalizeZ(raw.data, { day, prevZNo: null }) : null;
+    return raw.success ? normalizeZ(raw.data, { day, prevZNo: null }, ANA_PARA_BICIMI) : null;
   }
   // Yazarkasa Z'si: kayıtlı okuma önceki Z'siz yeniden kurulur (alan değerleri ve farklar için; zincir yalnız okumada).
   // Tam okumadır (yöneticinin satırları ve kümülatifiyle); personele forAudience ile süzülür. PR-b'de fotoğrafın son
   // başarılı okumasıdır; aynı fotoğrafın okumalarının birleştirilmesi PR-c'de (plan §5.6)
   if (kind === "kasa-okc") {
     const raw = KasaOkcRaw.safeParse(result);
-    return raw.success ? normalizeOkc(raw.data, { day, prev: { z: null } }) : null;
+    return raw.success ? normalizeOkc(raw.data, { day, prev: { z: null } }, ANA_PARA_BICIMI) : null;
   }
   // Eski kayıt: `kasa-pos` (banka gün sonu fişi) okumaları yalnız eski fotoğraflarda kalır; yeni yükleme ve yeniden okuma
   // `kasa-okc` yazar (docs/planlar/okc-z.md D2). Kayıtlı eski okuma görünsün diye bu yol durur
   const raw = KasaPosRaw.safeParse(result);
-  return raw.success ? normalizePos(raw.data, { day }) : null;
+  return raw.success ? normalizePos(raw.data, { day }, ANA_PARA_BICIMI) : null;
 }
 
 /**

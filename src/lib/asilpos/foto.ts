@@ -1,4 +1,4 @@
-import { dateTR, money } from "@/lib/format";
+import { dateTR, type ParaBicimi } from "@/lib/format";
 import { normalizeVat, sameVat, zNoNumber, type OkcVatLine } from "@/lib/okc-z";
 import { businessDayOf, printedAmount, round2 } from "@/lib/photo-read/common";
 import { modelName, type ReadingSource } from "@/lib/photo-read/models";
@@ -235,7 +235,7 @@ const TOL = 0.01;
 const near = (a: number, b: number) => Math.abs(round2(a - b)) <= TOL;
 /** Batch no karşılaştırması: baştaki sıfırlar ve boşluklar önemsiz ("000279" = "279") */
 const batchKey = (v: string) => v.replace(/\s+/g, "").replace(/^0+(?=\d)/, "");
-const amountOf = (v: number | null) => (v === null ? "okunamadı" : money(v));
+const amountOf = (v: number | null, para: ParaBicimi) => (v === null ? "okunamadı" : para.money(v));
 
 /**
  * Fotoğraf(lar)ın okunuşu ↔ AsilPOS. Pavo gün sonu fişi: okunan her batch no AsilPOS'un batch'lerinde, batch sayısı aynı,
@@ -248,6 +248,7 @@ const amountOf = (v: number | null) => (v === null ? "okunamadı" : money(v));
  */
 export function asilposPhotoCheck(
   i: { day: string; reads: readonly AsilposPhotoRead[]; bankPos: BankPos | null; okc: PosOkc | null; report: AsilposPhotoReport },
+  para: ParaBicimi,
   now: Date = new Date(),
 ): AsilposPhotoCheck {
   // Okunuşun karşılaştırılan hâli (okcPaperView): AsilPOS'un kendi kâğıdı ("GÜN SONU · Z n" / "BANKA GÜN SONU · PAVO")
@@ -314,7 +315,7 @@ export function asilposPhotoCheck(
       if (!had.bank) had.bank = bank;
     }
   }
-  const slipAmount = (x: Pick<Slip, "net" | "nets">) => (x.nets.length > 1 ? x.nets.map(money).join(" / ") : amountOf(x.net));
+  const slipAmount = (x: Pick<Slip, "net" | "nets">) => (x.nets.length > 1 ? x.nets.map(para.money).join(" / ") : amountOf(x.net, para));
   // Fişin günü satırının belgesi: Z ayrı bir kâğıttaysa (ayrı fiş) Z'nin günü ayrıca karşılaştırılır
   let slipDay: { raw: KasaOkc; ok: boolean } | null = null;
   if (slips.length && i.bankPos) {
@@ -340,7 +341,7 @@ export function asilposPhotoCheck(
         const clash = mine.find((x) => x.nets.length > 1);
         const net = mine.every((x) => x.net !== null) ? round2(mine.reduce((a, x) => a + x.net!, 0)) : null;
         const asilpos = totals.get(batchKey(no)) ?? null;
-        rows.push({ label: `Batch ${no}`, photo: clash ? slipAmount(clash) : amountOf(net), asilpos: amountOf(asilpos), ok: !clash && net !== null && asilpos !== null && near(net, asilpos), ...(!clash && net === null ? { unread: true } : {}) });
+        rows.push({ label: `Batch ${no}`, photo: clash ? slipAmount(clash) : amountOf(net, para), asilpos: amountOf(asilpos, para), ok: !clash && net !== null && asilpos !== null && near(net, asilpos), ...(!clash && net === null ? { unread: true } : {}) });
       }
       const unshot = asilposNos.filter((n) => !keys.has(batchKey(n)));
       rows.push({ label: "Fotoğrafı olmayan batch", photo: "yok", asilpos: unshot.join(", "), ok: true });
@@ -348,13 +349,13 @@ export function asilposPhotoCheck(
       // Farklı tutarla okunan batch: tutarı belirsiz
       for (const x of slips.filter((y) => y.nets.length > 1)) {
         const asilpos = x.no ? (totals.get(batchKey(x.no)) ?? null) : null;
-        rows.push({ label: `Batch ${x.no ?? "?"}`, photo: slipAmount(x), asilpos: asilpos === null ? "yok" : money(asilpos), ok: false });
+        rows.push({ label: `Batch ${x.no ?? "?"}`, photo: slipAmount(x), asilpos: asilpos === null ? "yok" : para.money(asilpos), ok: false });
       }
       if (i.report.bankPos === null) {
         readBankPos = sum;
-        rows.push({ label: "Banka POS toplamı", photo: amountOf(sum), asilpos: "boş", ok: true });
+        rows.push({ label: "Banka POS toplamı", photo: amountOf(sum, para), asilpos: "boş", ok: true });
       } else {
-        rows.push({ label: "Banka POS toplamı", photo: amountOf(sum), asilpos: money(i.report.bankPos), ok: sum !== null && near(sum, i.report.bankPos), ...(sum === null ? { unread: true } : {}) });
+        rows.push({ label: "Banka POS toplamı", photo: amountOf(sum, para), asilpos: para.money(i.report.bankPos), ok: sum !== null && near(sum, i.report.bankPos), ...(sum === null ? { unread: true } : {}) });
       }
     }
     // Fişin günü: başlıktaki tarih ve saat (05:00'ten önce basılan bir önceki gün); saatsizse batch'in tarihi, ertesi gün de olur
@@ -378,7 +379,7 @@ export function asilposPhotoCheck(
       const a = [...acq].sort((x, y) => x - y);
       const r = lastRead.map((x) => x.net).filter((n): n is number => n !== null).sort((x, y) => x - y);
       const ok = a.length === r.length && a.every((v, k) => near(v, r[k]));
-      rows.push({ label: "Banka dökümü", photo: r.map(money).join(" + ") || "okunamadı", asilpos: a.map(money).join(" + "), ok, ...(lastRead.some((x) => x.net === null) ? { unread: true } : {}) });
+      rows.push({ label: "Banka dökümü", photo: r.map(para.money).join(" + ") || "okunamadı", asilpos: a.map(para.money).join(" + "), ok, ...(lastRead.some((x) => x.net === null) ? { unread: true } : {}) });
     }
   }
 
@@ -454,10 +455,10 @@ export function asilposPhotoCheck(
       if (asilpos === null || asilpos === undefined) continue;
       const photo = zs.map((z) => read(z, asilpos)).filter((v): v is number | null => v !== undefined);
       if (!photo.length) continue;
-      rows.push({ label, photo: uniq(photo.map(amountOf)), asilpos: money(asilpos), ok: photo.every((v) => v !== null && near(v, asilpos)), ...(photo.some((v) => v === null) ? { unread: true } : {}) });
+      rows.push({ label, photo: uniq(photo.map((v) => amountOf(v, para))), asilpos: para.money(asilpos), ok: photo.every((v) => v !== null && near(v, asilpos)), ...(photo.some((v) => v === null) ? { unread: true } : {}) });
     }
     if (i.report.okcVat) {
-      const text = (xs: readonly OkcVatLine[]) => xs.map((g) => `%${g.rate} ${money(g.vat)}`).join(" · ") || "yok";
+      const text = (xs: readonly OkcVatLine[]) => xs.map((g) => `%${g.rate} ${para.money(g.vat)}`).join(" · ") || "yok";
       const vats = zs.map((z) =>
         normalizeVat(
           z.kdvGroups.flatMap((g) => {

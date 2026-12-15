@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { reportNo, reportSubject, whatsappText, type CashReportFields } from "../src/lib/cash-report";
 import { reportChecks } from "../src/lib/cash-report-checks";
 import { STAFF_EMAIL_ERROR } from "../src/lib/staff-errors";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const root = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -38,8 +39,8 @@ const day: CashReportFields = {
 test("rapor numarası: iş gününden KR-YYYYAAGG; e-posta konusu ve WhatsApp başlığında", () => {
   assert.equal(reportNo("2026-11-03"), "KR-20261103");
   assert.equal(reportNo("2027-01-09"), "KR-20270109");
-  assert.match(plain(reportSubject(day)), /^Kasa raporu KR-20261103 · 3 Kasım Salı · 6,25 ₺ fazla$/);
-  assert.match(whatsappText(day, { by: "Başak" }), /^\*L'Affogato · Gün sonu kasa raporu KR-20261103\*\n3 Kasım Salı · Başak/);
+  assert.match(plain(reportSubject(day, ANA_PARA_BICIMI)), /^Kasa raporu KR-20261103 · 3 Kasım Salı · 6,25 ₺ fazla$/);
+  assert.match(whatsappText(day, { by: "Başak", para: ANA_PARA_BICIMI }), /^\*L'Affogato · Gün sonu kasa raporu KR-20261103\*\n3 Kasım Salı · Başak/);
   // Panel: pencere başlığı, liste satırı, gün görünümünün kayıtlı rapor kartı ve Panelde yazılan rapor bölümü
   assert.ok(read("src/app/panel/kasa/cash-history.tsx").includes("title={open ? `Kasa raporu · ${reportNo(open.date)}` : \"\"}"));
   assert.ok(read("src/app/panel/kasa/cash-history.tsx").includes('<span className="tabular">{reportNo(report.date)}</span> · {whoOf(report)}'));
@@ -49,12 +50,12 @@ test("rapor numarası: iş gününden KR-YYYYAAGG; e-posta konusu ve WhatsApp ba
 });
 
 test("kontrol listesi: sorunsuz raporda boş; her uyarı tek satır, e-posta hatası önce ve kırmızı", () => {
-  assert.deepEqual(reportChecks({ report: day }), []);
+  assert.deepEqual(reportChecks({ report: day }, ANA_PARA_BICIMI), []);
   const checks = reportChecks({
     report: { ...day, card: 16_000, bankPos: 16_150.5 },
     carry: { date: "2026-11-03", prevDate: "2026-11-02", carry: 6_950, opening: 400, diff: -6_550, gapDays: 0 },
     emailError: "adres geçersiz",
-  });
+  }, ANA_PARA_BICIMI);
   assert.deepEqual(
     checks.map((c) => [c.key, c.tone, plain(c.text)]),
     [
@@ -66,7 +67,7 @@ test("kontrol listesi: sorunsuz raporda boş; her uyarı tek satır, e-posta hat
   );
   // Müdürün ve muhasebecinin penceresi: sabit metin zaten tam cümle, "E-posta gitmedi:" iki kez yazılmaz (bulgu 9)
   assert.deepEqual(
-    reportChecks({ report: day, emailError: STAFF_EMAIL_ERROR }).map((c) => [c.key, c.tone, c.text]),
+    reportChecks({ report: day, emailError: STAFF_EMAIL_ERROR }, ANA_PARA_BICIMI).map((c) => [c.key, c.tone, c.text]),
     [["email", "bad", STAFF_EMAIL_ERROR]],
   );
 });

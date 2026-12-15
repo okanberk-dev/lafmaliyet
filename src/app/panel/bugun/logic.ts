@@ -25,7 +25,7 @@ import {
 import { checklistHref, checklistKey, isStarted, itemsText, lateFinish, listState, listTitle, nowBusinessMinute, opensMinute, timeTR, whoText, type ChecklistLite } from "@/lib/checklists";
 import { MONTH_NAMES } from "@/lib/constants";
 import { unpricedNotice } from "@/lib/count-item";
-import { money, monthLabel, num } from "@/lib/format";
+import { monthLabel, num, type ParaBicimi } from "@/lib/format";
 import { JOBS_HREF, systemAlerts, type JobHealth, type JobKey } from "@/lib/job-health";
 import { isPlayable, phase, sessionEnd, sessionStart, trClock, type KaraokeSessionDTO } from "@/lib/karaoke/session";
 import { ASILPOS_PHOTO_TEXT, staffBeforeDayEndTextOf } from "@/lib/asilpos/foto";
@@ -295,7 +295,7 @@ const sentence = (s: string) => (/[.!?…]$/.test(s.trim()) ? s.trim() : `${s.tr
 const dated = (c: DayContext, date: string, text: string) => (c.day !== c.today ? `${longDateTR(date)} · ${text}` : text);
 
 /** Bir satırın kuralı: olgulardan satır (ya da satırlar), çıkmazsa null. Operasyonun satırları rows-ops.ts'te */
-export type DayRow = (f: DayFacts, c: DayContext) => DayTask | DayTask[] | null;
+export type DayRow = (f: DayFacts, c: DayContext, para: ParaBicimi) => DayTask | DayTask[] | null;
 type Row = DayRow;
 
 // ---------------------------------------------------------------- Kasa
@@ -316,8 +316,9 @@ export function cashFlags(
   before: { date: string; amount: number } | null,
   revisions: (CashRevisionRow & { reportId: number })[],
   viewer: number,
+  para: ParaBicimi,
 ): Map<string, string[]> {
-  return flagsOf(reports, (r) => r.date, carryChecks(reports, before), revisions, viewer);
+  return flagsOf(reports, (r) => r.date, carryChecks(reports, before), revisions, viewer, para);
 }
 
 /**
@@ -331,8 +332,9 @@ export function cashFlagsByBranch(
   beforeOf: (branchId: string) => { date: string; amount: number } | null,
   revisions: (CashRevisionRow & { reportId: number })[],
   viewer: number,
+  para: ParaBicimi,
 ): Map<string, string[]> {
-  return flagsOf(reports, (r) => branchDayKey(r.branchId, r.date), carryChecksByBranch(reports, beforeOf), revisions, viewer);
+  return flagsOf(reports, (r) => branchDayKey(r.branchId, r.date), carryChecksByBranch(reports, beforeOf), revisions, viewer, para);
 }
 
 function flagsOf<R extends CashFlagReport>(
@@ -341,11 +343,12 @@ function flagsOf<R extends CashFlagReport>(
   checks: ReadonlyMap<string, CarryCheck>,
   revisions: (CashRevisionRow & { reportId: number })[],
   viewer: number,
+  para: ParaBicimi,
 ): Map<string, string[]> {
   return new Map(
     reports.map((r) => {
       const key = keyOf(r);
-      const late = r.revision > 1 && lateCorrections(r, revisions.filter((x) => x.reportId === r.id), viewer) !== null;
+      const late = r.revision > 1 && lateCorrections(r, revisions.filter((x) => x.reportId === r.id), viewer, para) !== null;
       return [key, [...(checks.has(key) ? [CASH_FLAGS.carry] : []), ...(late ? [CASH_FLAGS.late] : [])]];
     }),
   );
@@ -359,18 +362,18 @@ function cashStatus(r: CashLite): TaskStatus {
 }
 
 /** Rozet kasa farkıdır; kasa tutuyor ama bütünlük uyarısı varsa uyarı ("Kasa tutuyor" kırmızı rozette çelişirdi) */
-function cashBadge(r: CashLite): string {
-  return diffKind(r.cashDiff) === "even" && r.flags?.length ? r.flags[0] : diffText(r.cashDiff);
+function cashBadge(r: CashLite, para: ParaBicimi): string {
+  return diffKind(r.cashDiff) === "even" && r.flags?.length ? r.flags[0] : diffText(r.cashDiff, para);
 }
 
 /** "Mehmet · Z 12.400 ₺ · nakit 3.100 ₺ · kart 9.300 ₺ · güncellendi · Not: …" (`full` değilse yalnız gönderen ve Z) */
-function cashDetail(r: CashLite, full: boolean): string {
+function cashDetail(r: CashLite, full: boolean, para: ParaBicimi): string {
   const flags = r.flags ?? [];
-  const parts = [`${r.submittedByName} · Z ${money(r.zTotal)}`];
-  if (full) parts.push(`nakit ${money(r.cash)}`, `kart ${money(r.card)}`);
+  const parts = [`${r.submittedByName} · Z ${para.money(r.zTotal)}`];
+  if (full) parts.push(`nakit ${para.money(r.cash)}`, `kart ${para.money(r.card)}`);
   // Ertesi gün düzeltildiyse "güncellendi" ayrıca yazılmaz
   if (full && r.revision > 1 && !flags.includes(CASH_FLAGS.late)) parts.push("güncellendi");
-  if (flags.length && diffKind(r.cashDiff) === "even") parts.push(diffText(r.cashDiff));
+  if (flags.length && diffKind(r.cashDiff) === "even") parts.push(diffText(r.cashDiff, para));
   parts.push(...flags);
   if (full && r.note?.trim()) parts.push(`Not: ${clip(r.note.trim(), 120)}`);
   return parts.join(" · ");
@@ -402,15 +405,15 @@ function ofTill(t: DayTask, b: Pick<CashTill, "id" | "name">): DayTask {
  * çok kasa açıkken yöneticiye şube başına (her şubenin raporu ya da "girilmedi"si ayrı; kafe kapalı bildirimi işletmenin,
  * onay bekliyorsa tek satır)
  */
-const cashYesterday: Row = (f, c) => {
+const cashYesterday: Row = (f, c, para) => {
   // Online kanal seçili: kasası yok (satır channelRow'da)
   if (f.channel) return null;
   const tills = tillsOf(f);
-  if (!tills) return cashYesterdayOf(f, c, f.cash);
+  if (!tills) return cashYesterdayOf(f, c, f.cash, para);
   const out: DayTask[] = [];
   let pending: DayTask | null = null;
   for (const t of tills) {
-    const row = cashYesterdayOf(f, c, t);
+    const row = cashYesterdayOf(f, c, t, para);
     if (!row) continue;
     // Şubenin kendi kapalı gün durumu varsa satır şubenindir. Yoksa (işletmenin olgusu) raporu olmayan şubelerin
     // "Onay bekliyor"u aynı bildirimdir: bir kez, şubesiz
@@ -421,7 +424,7 @@ const cashYesterday: Row = (f, c) => {
 };
 
 /** Bir kasanın dünkü satırı (`till` null: raporlar okunamadı) */
-function cashYesterdayOf(f: DayFacts, c: DayContext, till: TillDays | null): DayTask | null {
+function cashYesterdayOf(f: DayFacts, c: DayContext, till: TillDays | null, para: ParaBicimi): DayTask | null {
   const admin = f.role === "admin";
   const title = "Dünkü kasa raporu";
   const href = `/panel/kasa?gun=${c.yesterday}`;
@@ -429,7 +432,7 @@ function cashYesterdayOf(f: DayFacts, c: DayContext, till: TillDays | null): Day
   const r = till.yesterday;
   // AsilPOS gününün otomatik raporu: personele yalnız gün sonu fotoğrafı (sayılar AsilPOS'tan)
   if (r && !admin && r.asilposPhoto === "pending") return { key: "kasa-dun", title: "Dünkü gün sonu fotoğrafı", status: "todo", detail: r.asilposPhotoText ?? ASILPOS_PHOTO_TEXT.slip, href, action: "Fotoğraf ekle" };
-  if (r) return admin ? { key: "kasa-dun", title, status: cashStatus(r), badge: cashBadge(r), detail: dated(c, r.date, cashDetail(r, true)), href, action: "Rapora bak" } : null;
+  if (r) return admin ? { key: "kasa-dun", title, status: cashStatus(r), badge: cashBadge(r, para), detail: dated(c, r.date, cashDetail(r, true, para)), href, action: "Rapora bak" } : null;
   // AsilPOS gün sonu geldi, çekmece sayılmadı: rapor sayım gelince kendiliğinden yazılır; iş AsilPOS'ta saymak
   if (till.noCount?.includes(c.yesterday)) {
     return admin
@@ -509,29 +512,29 @@ export function eveningCashText(kasa: KasaName, beko?: boolean): string {
  * Bugünün (iş günü) raporu: gündüz "Akşam", 20:00'den sonra yapılacak; gönderilince yöneticiye farkı. "Tümü"de birden
  * çok kasa açıkken yöneticiye şube başına
  */
-const cashToday: Row = (f, c) => {
+const cashToday: Row = (f, c, para) => {
   if (f.channel) return null;
   const tills = tillsOf(f);
   if (tills) {
     return tills.flatMap((t) => {
       // Her kasanın akşamı kendi saatiyle (zil gibi; bell/kasa.ts staffTillsWaiting)
       const tc = t.eveningHour === undefined ? c : { ...c, evening: isCashEvening(f.now, t.eveningHour) };
-      const row = cashTodayOf(f, tc, t);
+      const row = cashTodayOf(f, tc, t, para);
       return row ? [ofTill(row, t)] : [];
     });
   }
-  return cashTodayOf(f, c, f.cash);
+  return cashTodayOf(f, c, f.cash, para);
 };
 
 /** Bir kasanın bugünkü satırı (`till` null: raporlar okunamadı; yöneticide satır yok, dünün satırı söylüyor) */
-function cashTodayOf(f: DayFacts, c: DayContext, till: TillDays | null): DayTask | null {
+function cashTodayOf(f: DayFacts, c: DayContext, till: TillDays | null, para: ParaBicimi): DayTask | null {
   const href = `/panel/kasa?gun=${c.day}`;
   if (f.role === "admin") {
     const title = "Bugünkü kasa raporu";
     // Okunamadıysa dünün satırı zaten söylüyor
     if (!till) return null;
     const r = till.today;
-    if (r) return { key: "kasa", title, status: cashStatus(r), badge: cashBadge(r), detail: dated(c, r.date, cashDetail(r, false)), href, action: "Raporu aç" };
+    if (r) return { key: "kasa", title, status: cashStatus(r), badge: cashBadge(r, para), detail: dated(c, r.date, cashDetail(r, false, para)), href, action: "Raporu aç" };
     if (till.noCount?.includes(c.day)) return { key: "kasa", title, status: "todo", badge: "Sayım yok", detail: dated(c, c.day, ASILPOS_NO_COUNT_ADMIN_TEXT), href, action: "Kasa raporu" };
     // AsilPOS gününde rapor AsilPOS'un gün sonundan kendiliğinden yazılır; personel girmez
     const asilpos = tillKasa(f, till, c.day) === "AsilPOS";
@@ -544,7 +547,7 @@ function cashTodayOf(f: DayFacts, c: DayContext, till: TillDays | null): DayTask
   // AsilPOS gününün otomatik raporu: rakamlar AsilPOS'tan, personelin tek işi gün sonu fotoğrafı; "Raporu gönder" yok
   if (r?.asilposPhoto === "pending") return { key: "kasa", title: "Gün sonu fotoğrafı", status: "todo", detail: r.asilposPhotoText ?? ASILPOS_PHOTO_TEXT.slip, href, action: "Fotoğraf ekle" };
   // Kör kasa (bulgu 0): AsilPOS gününde fark personele yazılmaz
-  const diff = r?.blind ? "" : ` · ${diffText(r?.cashDiff ?? 0)}`;
+  const diff = r?.blind ? "" : ` · ${diffText(r?.cashDiff ?? 0, para)}`;
   if (r?.asilposPhoto === "done") return { key: "kasa", title, status: "done", badge: "Tamam", detail: dated(c, r.date, `AsilPOS gün sonu · ${ASILPOS_PHOTO_TEXT.done}${diff}`), href, action: "Raporu aç" };
   if (r) return { key: "kasa", title, status: "done", badge: "Gönderildi", detail: dated(c, r.date, `${r.submittedByName} gönderdi${diff}`), href, action: "Raporu aç" };
   // Gün sonu geldi ama çekmece sayılmadı: "Günü kapat"a yeniden değil, AsilPOS'ta sayıma
@@ -652,9 +655,9 @@ const countStaffEdit: Row = (f, c) => {
 };
 
 /** Sayımda fiyatı girilmemiş ek kalemler, bu ay ve geçen ay (yalnız yönetici; zil ile aynı metin, denetim E-22) */
-const countExtrasPrice: Row = (f) => {
+const countExtrasPrice: Row = (f, _c, para) => {
   const notices = (f.countAlerts?.extras ?? []).flatMap((u) => {
-    const n = unpricedExtrasNotice(u);
+    const n = unpricedExtrasNotice(u, para);
     return n ? [{ u, n }] : [];
   });
   if (!notices.length) return null;
@@ -664,7 +667,7 @@ const countExtrasPrice: Row = (f) => {
     title: "Sayımda fiyatı olmayan ek kalemler",
     status: "todo",
     badge: `${num(total)} kalem`,
-    detail: notices.length === 1 ? `${notices[0].n.title}: ${notices[0].n.body}` : `${notices.map((x) => x.n.title).join(" · ")}. Birim fiyatı girilmezse kapanış stoğuna 0 ₺ girer.`,
+    detail: notices.length === 1 ? `${notices[0].n.title}: ${notices[0].n.body}` : `${notices.map((x) => x.n.title).join(" · ")}. Birim fiyatı girilmezse kapanış stoğuna 0 ${para.simge} girer.`,
     href: notices[0].n.href,
     action: "Fiyatı gir",
   };
@@ -769,13 +772,13 @@ const systemRow: Row = (f) => {
 };
 
 /** Tutarı bilinenlerin toplamı parantez içinde (hiçbirinin tutarı yoksa yazılmaz) */
-function amountOf(items: UpcomingItem[]): string {
+function amountOf(items: UpcomingItem[], para: ParaBicimi): string {
   const total = items.reduce((a, i) => a + (i.amount ?? 0), 0);
-  return total > 0 ? ` (${money(total)})` : "";
+  return total > 0 ? ` (${para.money(total)})` : "";
 }
 
 /** Ödemeler: geciken sorun, bugünkü yapılacak, ikisi de yoksa tamam (yaklaşanlar bilgi olarak) */
-const paymentsRow: Row = (f) => {
+const paymentsRow: Row = (f, _c, para) => {
   const base = { key: "odeme" as const, title: "Ödemeler", href: "/panel/hatirlaticilar" };
   const items = f.payments;
   if (!items) return { ...base, status: "later", badge: "Okunamadı", detail: "Ödeme listesi şu an okunamadı.", action: "Ödemeler" };
@@ -788,7 +791,7 @@ const paymentsRow: Row = (f) => {
       ...base,
       status: "warn",
       badge: `${num(overdue.length)} gecikti`,
-      detail: `${num(overdue.length)} ödeme gecikti${amountOf(overdue)}. Ödendiyse işaretleyin.${today.length ? ` Bugün: ${num(today.length)} ödeme${amountOf(today)}.` : ""}${note}`,
+      detail: `${num(overdue.length)} ödeme gecikti${amountOf(overdue, para)}. Ödendiyse işaretleyin.${today.length ? ` Bugün: ${num(today.length)} ödeme${amountOf(today, para)}.` : ""}${note}`,
       action: "Ödemelere bak",
     };
   }
@@ -797,9 +800,9 @@ const paymentsRow: Row = (f) => {
       .slice(0, 2)
       .map((i) => i.title)
       .join(", ")}${today.length > 2 ? "…" : ""}`;
-    return { ...base, status: "todo", badge: "Bugün", detail: `${num(today.length)} ödeme bugün${amountOf(today)}: ${titles}${note}`, action: "Ödemelere bak" };
+    return { ...base, status: "todo", badge: "Bugün", detail: `${num(today.length)} ödeme bugün${amountOf(today, para)}: ${titles}${note}`, action: "Ödemelere bak" };
   }
-  return { ...base, status: "done", detail: `Bugün ödenecek yok.${soon.length ? ` Yaklaşan ${num(soon.length)} ödeme${amountOf(soon)}.` : ""}${note}`, action: "Ödemeler" };
+  return { ...base, status: "done", detail: `Bugün ödenecek yok.${soon.length ? ` Yaklaşan ${num(soon.length)} ödeme${amountOf(soon, para)}.` : ""}${note}`, action: "Ödemeler" };
 };
 
 /**
@@ -946,9 +949,9 @@ const approvalsRow: Row = (f) => {
 };
 
 /** Onay bekleyen hammadde fiyatları (Genel bakış'taki uyarıyla aynı metin) */
-const holdsRow: Row = (f) => {
+const holdsRow: Row = (f, _c, para) => {
   const h = f.holds;
-  const alert = h && h.count > 0 ? holdAlert(h.items) : null;
+  const alert = h && h.count > 0 ? holdAlert(h.items, para) : null;
   if (!h || !alert) return null;
   return { key: "fiyat-onay", title: "Fiyat onayı", status: "todo", badge: `${num(h.count)} hammadde`, detail: alert.detail, href: HOLDS_HREF, action: "İncele" };
 };
@@ -1002,9 +1005,9 @@ const STAFF_ROWS: Row[] = [
 ];
 
 /** Günün işleri, rolün sırasıyla */
-export function dayTasks(f: DayFacts): DayTask[] {
+export function dayTasks(f: DayFacts, para: ParaBicimi): DayTask[] {
   const c = dayContext(f.now, f.eveningHour);
-  return (f.role === "admin" ? ADMIN_ROWS : STAFF_ROWS).flatMap((row) => row(f, c) ?? []);
+  return (f.role === "admin" ? ADMIN_ROWS : STAFF_ROWS).flatMap((row) => row(f, c, para) ?? []);
 }
 
 /**

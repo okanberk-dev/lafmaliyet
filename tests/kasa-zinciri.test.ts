@@ -31,6 +31,7 @@ import { TEL_KAYNAK } from "../src/lib/asilpos/eski-adlar";
 import { asilposDayDetail } from "../src/lib/asilpos/gun-ayrinti";
 import { autoValuesOf, autoValuesOfReport, dayHash, mergeAuto, type AutoValues } from "../src/lib/asilpos/gun-sonu";
 import { money } from "../src/lib/format";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 /** Gövdelerin denetlendiği an: 23 Kasım 2026 öğlen */
@@ -194,7 +195,7 @@ test("devir: tutarsız rapor (teslim sayılandan büyük) eksi devir vermez, nul
 });
 
 test("devir: otomatik raporun hesabı birleştirmenin (mergeAuto) aynısı", () => {
-  const base = { ...autoValuesOf("2026-11-22", zOf(1_279.5), { count: 0, total: 0, note: null }, null) };
+  const base = { ...autoValuesOf("2026-11-22", zOf(1_279.5), { count: 0, total: 0, note: null }, null, ANA_PARA_BICIMI) };
   const scenarios: [string, Partial<AutoValues>, number | null][] = [
     ["değişmemiş, yeni sayım", {}, 1_300],
     ["sayım elle düzeltildi", { countedCash: 1_250 }, 1_300],
@@ -203,7 +204,7 @@ test("devir: otomatik raporun hesabı birleştirmenin (mergeAuto) aynısı", () 
   ];
   for (const [name, edited, next] of scenarios) {
     const current = { ...base, ...edited } as AutoValues;
-    const merged = mergeAuto(current, base, autoValuesOf("2026-11-22", zOf(next), { count: 0, total: 0, note: null }, null)).values;
+    const merged = mergeAuto(current, base, autoValuesOf("2026-11-22", zOf(next), { count: 0, total: 0, note: null }, null, ANA_PARA_BICIMI)).values;
     const got = nextOpeningOf({
       counted: true,
       z: { countedCash: next },
@@ -356,15 +357,15 @@ const fullZ = (o: Record<string, unknown> = {}) => ({ ...zOf(1_279.5), ...o });
 
 test("otomatik rapor: açılış farkının nedeni nota yazılır; panelin devir denetimi yoksa AsilPOS'un farkı da", () => {
   // Panelde önceki rapor yok: AsilPOS'un beklediği ve farkı nota
-  const v = autoValuesOf("2026-11-23", fullZ({ openingCash: 1_300, expectedOpening: 1_279.5, openingDiff: 20.5, openingReason: "Bozuk para eklendi" }), NO_OUTS, null);
+  const v = autoValuesOf("2026-11-23", fullZ({ openingCash: 1_300, expectedOpening: 1_279.5, openingDiff: 20.5, openingReason: "Bozuk para eklendi" }), NO_OUTS, null, ANA_PARA_BICIMI);
   assert.match(String(v.note), /Açılış AsilPOS'ta beklenenden 20,50\s₺ fazla \(beklenen 1\.279,50\s₺\); neden: Bozuk para eklendi\./);
   // Panelin devriyle de tutmuyor: panelin cümlesi ve AsilPOS'ta yazılan neden
-  const c = autoValuesOf("2026-11-23", fullZ({ openingCash: 1_300, expectedOpening: 1_279.5, openingDiff: 20.5, openingReason: "Bozuk para eklendi" }), NO_OUTS, { date: "2026-11-22", amount: 1_279.5 });
+  const c = autoValuesOf("2026-11-23", fullZ({ openingCash: 1_300, expectedOpening: 1_279.5, openingDiff: 20.5, openingReason: "Bozuk para eklendi" }), NO_OUTS, { date: "2026-11-22", amount: 1_279.5 }, ANA_PARA_BICIMI);
   assert.match(String(c.note), /Açılış önceki raporun devrinden 20,50\s₺ fazla; AsilPOS'taki açılış yazıldı\. Neden \(AsilPOS\): Bozuk para eklendi\./);
   assert.doesNotMatch(String(c.note), /beklenenden/, "aynı fark iki kez yazılmaz");
   // Fark yok, neden yok: not değişmez
-  const plain = autoValuesOf("2026-11-23", fullZ({ expectedOpening: 1_120, openingDiff: 0, openingReason: null }), NO_OUTS, null);
-  assert.equal(plain.note, autoValuesOf("2026-11-23", fullZ(), NO_OUTS, null).note);
+  const plain = autoValuesOf("2026-11-23", fullZ({ expectedOpening: 1_120, openingDiff: 0, openingReason: null }), NO_OUTS, null, ANA_PARA_BICIMI);
+  assert.equal(plain.note, autoValuesOf("2026-11-23", fullZ(), NO_OUTS, null, ANA_PARA_BICIMI).note);
 });
 
 test("gün sonu e-postasının özeti Faz 3 alanlarıyla değişmez (yükseltmeden sonra yeniden gelen gün 'Düzeltildi' demez)", () => {
@@ -376,13 +377,13 @@ test("gün sonu e-postasının özeti Faz 3 alanlarıyla değişmez (yükseltmed
 
 test("gün görünümü: açılışın beklenen tutarı, farkı ve nedeni; hareketler türüne göre (giriş yalnız burada)", () => {
   const d = parse(golden());
-  const detail = asilposDayDetail(d);
+  const detail = asilposDayDetail(d, ANA_PARA_BICIMI);
   const sec = (t: string) => Object.fromEntries(detail.sections.find((x) => x.title === t)?.rows ?? []);
   assert.deepEqual(sec("Kasa açılışı (AsilPOS)"), { "Beklenen açılış": money(1_400), "Açılış farkı": `+${money(100)}`, "Farkın nedeni": "Sabah bozuk para eklendi" });
   // 25 Kasım 2026'dan altın gövdenin teslimi alıcısıyla (`recipient: "Patron"`): teslim kime gittiğiyle de dökülür
   assert.deepEqual(sec("Kasa hareketleri (AsilPOS)"), { Harcama: `1 · ${money(120)}`, Teslim: `1 · ${money(200)}`, "Teslim · Patron": `1 · ${money(200)}`, "Kasaya giren (giriş)": `1 · ${money(50)}` });
   const kabul = parse(JSON.parse(read("tests/fixtures/kabul-gunu-2026-11-22.json")));
-  const k = asilposDayDetail(kabul);
+  const k = asilposDayDetail(kabul, ANA_PARA_BICIMI);
   const ks = (t: string) => Object.fromEntries(k.sections.find((x) => x.title === t)?.rows ?? []);
   assert.deepEqual(ks("Kasa açılışı (AsilPOS)"), { "Beklenen açılış": "bilinmiyor" });
   assert.deepEqual(ks("Kasa hareketleri (AsilPOS)"), { Harcama: `1 · ${money(800)}`, Teslim: "yok", "Kasaya giren (giriş)": "yok" });
@@ -390,7 +391,7 @@ test("gün görünümü: açılışın beklenen tutarı, farkı ve nedeni; harek
   const old: Record<string, unknown> & { z: Record<string, unknown> } = golden();
   delete old.cashMoves;
   for (const key of ["expectedOpening", "openingDiff", "openingReason"]) delete old.z[key];
-  const titles = asilposDayDetail(parse(old)).sections.map((x) => x.title);
+  const titles = asilposDayDetail(parse(old), ANA_PARA_BICIMI).sections.map((x) => x.title);
   assert.ok(!titles.includes("Kasa açılışı (AsilPOS)") && !titles.includes("Kasa hareketleri (AsilPOS)"), titles.join(", "));
 });
 
@@ -411,14 +412,14 @@ test("açılış nakdi düzeltmesi (kasa KASA-24S, z.openingCorrection): okunur,
   assert.ok(bad.warned.some((w) => w.includes("z.openingCorrection")), bad.warned.join("\n"));
 
   // Otomatik raporun notu: düzeltme ayrı cümle, öbür açılış notlarından sonra
-  const v = autoValuesOf("2026-11-23", fullZ({ openingCorrection: TEXT }), NO_OUTS, null);
+  const v = autoValuesOf("2026-11-23", fullZ({ openingCorrection: TEXT }), NO_OUTS, null, ANA_PARA_BICIMI);
   assert.match(String(v.note), /Düzeltme \(AsilPOS\): Açılış ₺1\.500,00 yazılmıştı, ₺150,00 olarak düzeltildi\./);
-  const both = autoValuesOf("2026-11-23", fullZ({ openingCash: 1_300, expectedOpening: 1_279.5, openingDiff: 20.5, openingReason: "Bozuk para", openingCorrection: TEXT }), NO_OUTS, null);
+  const both = autoValuesOf("2026-11-23", fullZ({ openingCash: 1_300, expectedOpening: 1_279.5, openingDiff: 20.5, openingReason: "Bozuk para", openingCorrection: TEXT }), NO_OUTS, null, ANA_PARA_BICIMI);
   assert.match(String(both.note), /neden: Bozuk para\. Düzeltme \(AsilPOS\): Açılış ₺1\.500,00/);
-  assert.equal(autoValuesOf("2026-11-23", fullZ({ openingCorrection: null }), NO_OUTS, null).note, autoValuesOf("2026-11-23", fullZ(), NO_OUTS, null).note, "düzeltilmemiş günde not aynı");
+  assert.equal(autoValuesOf("2026-11-23", fullZ({ openingCorrection: null }), NO_OUTS, null, ANA_PARA_BICIMI).note, autoValuesOf("2026-11-23", fullZ(), NO_OUTS, null, ANA_PARA_BICIMI).note, "düzeltilmemiş günde not aynı");
 
   // Gün görünümü: Kasa açılışı bölümünde satır; beklenen açılışı göndermeyen kasada da
-  const sec = (d: ReturnType<typeof parse>) => Object.fromEntries(asilposDayDetail(d).sections.find((x) => x.title === "Kasa açılışı (AsilPOS)")?.rows ?? []);
+  const sec = (d: ReturnType<typeof parse>) => Object.fromEntries(asilposDayDetail(d, ANA_PARA_BICIMI).sections.find((x) => x.title === "Kasa açılışı (AsilPOS)")?.rows ?? []);
   const withFix = golden();
   withFix.z.openingCorrection = TEXT;
   assert.equal(sec(parse(withFix))["Açılış düzeltmesi"], TEXT);

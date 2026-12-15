@@ -27,6 +27,7 @@ import { switchDayFor } from "@/lib/pos/tills";
 import { groupNewProposals } from "@/lib/recipe-change";
 import type { UpcomingItem } from "@/lib/reminders";
 import { dueGroup } from "@/lib/user-reminders";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import type { CurrentUser } from "@/server/auth/dal";
 import { areaScope, currentBranchScope, currentPhysicalBranch, currentTillBranch, paraKutugu, sharedShownFor, withBranchScope } from "@/server/branch-scope";
 import { resolveBranchSetting, resolveForTills } from "@/server/branch-settings";
@@ -232,7 +233,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
         stockOnly,
         cashOuts:
           pending.length || duplicates.length
-            ? { count: pending.length, summary: pendingCashOutSummary(pending), ...(duplicates.length ? { duplicates: duplicates.length } : {}) }
+            ? { count: pending.length, summary: pendingCashOutSummary(pending, ANA_PARA_BICIMI), ...(duplicates.length ? { duplicates: duplicates.length } : {}) }
             : null,
       })),
     ),
@@ -293,7 +294,7 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
           tills ? previousCarryOverByBranch(oldest, tills.map((b) => b.id)) : null,
           cashRevisionsFor(reports.filter((r) => r.revision > 1).map((r) => r.id)),
         ]);
-        return beforeOf ? cashFlagsByBranch(reports, beforeOf, revisions, viewer) : cashFlags(reports, before, revisions, viewer);
+        return beforeOf ? cashFlagsByBranch(reports, beforeOf, revisions, viewer, ANA_PARA_BICIMI) : cashFlags(reports, before, revisions, viewer, ANA_PARA_BICIMI);
       }),
     ),
     // Geciken hakedişler (hafif okuma: ekranın 13 ayının Komisyon faturaları ve işaretler; docs/KOMISYON.md). Yemek kartı

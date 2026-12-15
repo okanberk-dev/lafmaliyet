@@ -15,6 +15,7 @@ import type { WriteHooks } from "@/server/closed-period";
 import { loadPosTills } from "@/server/pos/tills";
 import { UserError } from "@/server/user-error";
 import { kurus } from "@/lib/money";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 
 /*
  * Kör sayımın sunucu yolu (docs/KASA-RAPORU.md › Kör sayım; kurallar src/lib/kor-sayim.ts). Personel önce sayımı
@@ -71,7 +72,7 @@ export async function blindCountState(date: string, branchId: string, db: Reader
 export async function assertBlindCount(tx: Tx, date: string, branchId: string, counted: number, prevCounted: number | null): Promise<void> {
   if (!(await blindCountApplies(tx, date, branchId))) return;
   const lock = lockOf(await cashCountsOn(tx, date, branchId));
-  const refusal = blindCountRefusal({ lock: lock?.amount ?? null, counted, prevCounted });
+  const refusal = blindCountRefusal({ lock: lock?.amount ?? null, counted, prevCounted }, ANA_PARA_BICIMI);
   if (refusal) throw new UserError(refusal);
 }
 

@@ -15,6 +15,7 @@ import type { AsilposDay } from "@/lib/asilpos/prefill";
 import type { ReadingState } from "@/lib/photo-rules";
 import { shortDayTR } from "@/lib/cash-requests";
 import { dayLocativeTR, longDateTR, todayTR } from "@/lib/reminders";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { withdrawStaffRequest } from "@/server/actions/staff-requests";
 import type { OwnLate } from "@/server/data/cash-late";
 
@@ -138,7 +139,7 @@ export function LateReport({
             <p className="flex flex-wrap items-center gap-2">
               <span className="text-ink-mute">Kasa farkı</span>
               <Badge tone={DIFF_TONE[diffKind(pendingOwn.cashDiff)]} dot>
-                {diffText(pendingOwn.cashDiff)}
+                {diffText(pendingOwn.cashDiff, ANA_PARA_BICIMI)}
               </Badge>
             </p>
             {pendingOwn.message ? <p className="break-words text-ink-soft">Neden: {pendingOwn.message}</p> : null}

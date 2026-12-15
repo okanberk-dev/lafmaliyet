@@ -324,7 +324,7 @@ test("kapı: gizli ekranın sayfası tipKapisi'yle, eylemleri ekranAcikOlmali il
   }
   // Bugün'ün satırları tipe göre süzülür (sayım, Paraşüt bağlantısı, fiyatsız hammadde); KP-56'dan beri aynı süzgeç para
   // birimine de bakar (yabancı para birimli mağazada Bugün parasız: tests/ekran-para.test.ts)
-  assert.match(read("src/app/panel/bugun/page.tsx"), /const tasks = acikIsler\(dayTasks\(data\.facts\), tip, para\);/);
+  assert.match(read("src/app/panel/bugun/page.tsx"), /const tasks = acikIsler\(dayTasks\(data\.facts, ANA_PARA_BICIMI\), tip, para\);/);
   assert.match(read("src/app/panel/bugun/logic.ts"), /return tasks\.filter\(\(t\) => !t\.href \|\| \(ekranTipteAcik\(t\.href, tip\) && ekranParadaAcik\(t\.href, para, tip\)\)\);/);
   // Kenar çubuğu tipi kapsamdan alır ve ağaca, palete ve alt menüye verir
   const sidebar = read("src/components/panel/sidebar.tsx");

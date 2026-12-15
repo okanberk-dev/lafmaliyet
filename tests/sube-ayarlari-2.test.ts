@@ -29,6 +29,7 @@ import { settingLinkError, settingMode } from "../src/lib/branch-settings/rules"
 import type { BranchRow } from "../src/lib/branches";
 import { CASH_EVENING_HOUR, isCashEvening } from "../src/lib/cash-report";
 import { businessPayDays } from "../src/lib/commission/report";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 /** İstanbul saatiyle an ("2026-11-25T21:00" → UTC+3) */
@@ -129,7 +130,7 @@ test("kasa raporu saati şubenin: akşam kuralı, Bugün'ün günü ve yenilenme
 test("Bugün 'Tümü'de her kasanın akşamı kendi saatiyle (zil gibi): 19:00'da Marina (22:00) henüz akşam değil", () => {
   const now = tr("2026-11-25T19:00");
   const till = (id: string, eveningHour: number) => ({ id, name: id === "tuzla" ? "Tuzla" : "Marina", today: null, yesterday: null, firstDate: "2026-01-01", eveningHour });
-  const tasks = dayTasks({ role: "admin", now, eveningHour: 18, cash: { today: null, yesterday: null, firstDate: "2026-01-01", tills: [till("tuzla", 18), till("marina", 22)] } } as DayFacts);
+  const tasks = dayTasks({ role: "admin", now, eveningHour: 18, cash: { today: null, yesterday: null, firstDate: "2026-01-01", tills: [till("tuzla", 18), till("marina", 22)] } } as DayFacts, ANA_PARA_BICIMI);
   const kasa = tasks.filter((x) => x.key.startsWith("kasa") && x.title.startsWith("Bugünkü kasa raporu"));
   assert.deepEqual(
     kasa.map((x) => [x.title, x.status]),

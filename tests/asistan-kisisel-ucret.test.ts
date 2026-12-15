@@ -22,6 +22,7 @@ import { KASA_CIKIS_OZETI, SES_DAR_CIKTI, SES_KASA_SAYIMI, sesAyOzeti, sesBekley
 import { cashReportSummary } from "../src/lib/mcp/answers/cash";
 import { monthSummary, yearSummary } from "../src/lib/mcp/answers/month";
 import { daysBetween, type ReminderKind, type UpcomingItem, type UpcomingStatus } from "../src/lib/reminders";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { readTools, type DayEndRead, type ReadToolDeps, type TaskRead } from "../src/server/ai/assistant/read-tools";
 import { BAGLAMLI_SERBEST_METIN, KASA_CIKIS_ALANLARI, notParcasiz, SERBEST_METIN_ALANLARI, SES_METIN_ISTISNALARI, sesteDuserMi, sesVerisi } from "../src/server/asistan-ses/bicim";
 import { SES_ARAC_ADLARI } from "../src/server/asistan-ses/matris";
@@ -133,7 +134,7 @@ const taskRead = (t: DayTask): TaskRead => ({ title: t.title, status: t.status, 
 /** src/server/assistant-reads/index.ts › todayFor'un aynısı (kaynak bekçisi aşağıda) */
 function bugun(f: DayFacts, ses: boolean) {
   const facts = ses ? sesGunOlgulari(f) : f;
-  const tasks = ses ? dayTasks(facts).map((t) => sesOdemeSatiri(t, facts.payments)) : dayTasks(facts);
+  const tasks = ses ? dayTasks(facts, ANA_PARA_BICIMI).map((t) => sesOdemeSatiri(t, facts.payments)) : dayTasks(facts, ANA_PARA_BICIMI);
   const split = splitTasks(tasks);
   const summary = daySummary(tasks, 0);
   return { headline: summary.headline, next: split.next ? taskRead(split.next) : null, now: split.now.map(taskRead), later: split.later.map(taskRead), done: split.done.map(taskRead), cafe: [], reminders: 0 };
@@ -502,7 +503,7 @@ test("kaynak: dar biçim yalnız asistan kanalında; MCP sunucusu ve panel asist
   assert.match(reads, /return pendingFor\(user, loadPanelNotifications\);/, "panel asistanının bekleyen işleri aynen");
   // Testteki Bugün okuması todayFor'un aynısı
   assert.match(reads, /const facts = opts\.ses \? sesGunOlgulari\(data\.facts\) : data\.facts;/);
-  assert.match(reads, /const tasks = opts\.ses \? dayTasks\(facts\)\.map\(\(t\) => sesOdemeSatiri\(t, facts\.payments\)\) : dayTasks\(facts\);/);
+  assert.match(reads, /const tasks = opts\.ses \? dayTasks\(facts, ANA_PARA_BICIMI\)\.map\(\(t\) => sesOdemeSatiri\(t, facts\.payments\)\) : dayTasks\(facts, ANA_PARA_BICIMI\);/);
   const ses = read("src/server/asistan-ses/varsayilan.ts");
   assert.match(ses, /sesKanali: true/);
   assert.match(ses, /todayFor\(ben, \{ ses: true \}\)/);

@@ -21,6 +21,7 @@ import { addDays, shiftMonth, todayTR } from "@/lib/reminders";
 import { productLabel } from "@/lib/waste";
 import { parseWeeklyHistory, selectItems, weekInfo, WEEKLY_HISTORY_KEY, type WeekInfo, type WeeklyItem, type WeeklySource, type WeeklySummary } from "@/lib/weekly/core";
 import { cashItem, checklistDayOf, checklistItem, commissionItems, karaokeItem, kasaItem, posPriceItem, salesLine, stockItem, wasteCost, wasteItem, zamItem, type KomisyonCand } from "@/lib/weekly/items";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { withBranchScope } from "@/server/branch-scope";
 import { featureHere, listBranches } from "@/server/branches";
 import { loadCashPlan } from "@/server/data/cash-plan";
@@ -152,7 +153,7 @@ const kasa: Collector = {
       ),
       quiet(
         cashRevisionsFor(last.filter((r) => r.revision > 1).map((r) => r.id)).then(
-          (revs) => last.filter((r) => r.revision > 1 && historyOf(r, revs.filter((x) => x.reportId === r.id)).entries.some((e) => e.late)).length,
+          (revs) => last.filter((r) => r.revision > 1 && historyOf(r, revs.filter((x) => x.reportId === r.id), ANA_PARA_BICIMI).entries.some((e) => e.late)).length,
         ),
         "düzeltme",
       ),

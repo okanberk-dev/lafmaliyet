@@ -18,6 +18,7 @@ import { ESKI_URUN_ADI } from "../src/lib/asilpos/eski-adlar";
 import { BLIND_TEXT, blindAsilposDay, blindNote, blindReport, staffBlindDay } from "../src/lib/asilpos/kor-kasa";
 import { asilposDayOf } from "../src/lib/asilpos/prefill";
 import type { PosDayZ } from "../src/lib/asilpos/day";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const plain = (t: string) => t.replace(/ /g, " ");
 
@@ -46,7 +47,7 @@ const Z: PosDayZ = {
 };
 
 /** Otomatik raporun kendisi (notu gerçek üreticiden: açılış cümleleri ve kapanış notu) */
-const auto = autoValuesOf("2026-11-24", Z, { count: 0, total: 0, note: null }, { date: "2026-11-23", amount: 1_100 });
+const auto = autoValuesOf("2026-11-24", Z, { count: 0, total: 0, note: null }, { date: "2026-11-23", amount: 1_100 }, ANA_PARA_BICIMI);
 const report: CashReportFields & { cashDiff: number } = {
   date: "2026-11-24",
   zNo: "7",
@@ -107,7 +108,7 @@ test("rapor: açılış, sayılan, teslim ve fark personelin yükünde yok; notu
 });
 
 test("AsilPOS'un gün sonu: personele açılış, sayım ve AsilPOS'un olması gereken satırı gitmez", () => {
-  const day = asilposDayOf({ ...Z, expectedCash: 9_999 }, "2026-11-24T21:00:00.000Z");
+  const day = asilposDayOf({ ...Z, expectedCash: 9_999 }, "2026-11-24T21:00:00.000Z", ANA_PARA_BICIMI);
   assert.ok(day.prefill.values.countedCash && day.prefill.checks.length, "yöneticinin hâlinde var");
   const b = blindAsilposDay(day);
   assert.deepEqual(Object.keys(b.prefill.values).filter((k) => ["openingCash", "countedCash", "handedOver"].includes(k)), []);
@@ -139,7 +140,7 @@ test("Bugün: personelin AsilPOS günü satırı farkı yazmaz; eski kasa günü
   const lite = (o: Partial<CashLite>): CashLite => ({ date: "2026-11-24", cashDiff: 0, zTotal: 9_000, cash: 3_000, card: 6_000, submittedByName: ASILPOS_AUTO_BY, revision: 1, note: null, ...o });
   const facts = (r: CashLite, role: "staff" | "admin" = "staff"): DayFacts =>
     ({ role, now, cash: { today: r, yesterday: null, firstDate: "2026-11-01" }, waste: { count: 0, zayi: null, ikram: null }, stock: null, ...(role === "admin" ? { system: [], payments: [], invoices: { review: 0 } } : {}) }) as DayFacts;
-  const kasa = (f: DayFacts) => dayTasks(f).find((t) => t.key === "kasa");
+  const kasa = (f: DayFacts) => dayTasks(f, ANA_PARA_BICIMI).find((t) => t.key === "kasa");
   const done = kasa(facts(lite({ blind: true, asilposPhoto: "done" })));
   assert.equal(plain(done?.detail ?? ""), "AsilPOS gün sonu · Fotoğraf alındı");
   const manual = kasa(facts(lite({ blind: true, submittedByName: "Ali" })));

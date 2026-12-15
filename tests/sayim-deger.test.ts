@@ -17,6 +17,7 @@ import { missingRevenueText, yearTotals, yearTrend } from "../src/lib/calc/insig
 import type { Dataset } from "../src/lib/calc/types";
 import { activeUses, isCountable, passiveRefusal, productListText, usageText } from "../src/lib/ingredient-usage";
 import { yearSummary } from "../src/lib/mcp/answers/month";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
 const root = join(__dirname, "..");
@@ -232,25 +233,25 @@ const rowOf = (tasks: DayTask[], key: string) => tasks.find((t) => t.key === key
 
 test("E-22: fiyatsız ek kalem yöneticinin zil satırı ve Bugün'ü; fiyat girilince kalkar; personelde yok", () => {
   const oct: UnpricedExtras = { month: "2026-10", count: 2, names: ["Bulaşık deterjanı", "Kağıt havlu"], newestId: 41 };
-  const n = unpricedExtrasNotice(oct)!;
+  const n = unpricedExtrasNotice(oct, ANA_PARA_BICIMI)!;
   assert.deepEqual(n, {
     id: "sayim-ek-fiyatsiz-2026-10-2-41",
     title: "Ekim 2026: 2 ek kalemin fiyatı yok",
     body: "Bulaşık deterjanı, Kağıt havlu · Birim fiyatı girilmezse kapanış stoğuna 0 ₺ girer, ayın mal maliyeti o kadar yüksek çıkar.",
     href: "/panel/sayim?ay=2026-10#listede-olmayanlar",
   });
-  assert.equal(unpricedExtrasNotice({ ...oct, count: 0, names: [] }), null, "fiyat girilince satır yok");
-  assert.match(unpricedExtrasNotice({ ...oct, count: 5, names: ["A", "B", "C"] })!.body, /^A, B, C ve 2 kalem daha · /);
+  assert.equal(unpricedExtrasNotice({ ...oct, count: 0, names: [] }, ANA_PARA_BICIMI), null, "fiyat girilince satır yok");
+  assert.match(unpricedExtrasNotice({ ...oct, count: 5, names: ["A", "B", "C"] }, ANA_PARA_BICIMI)!.body, /^A, B, C ve 2 kalem daha · /);
   // Bugün: yalnız yönetici
   const now = at("2026-11-03T10:00");
-  const row = rowOf(dayTasks(facts("admin", now, { countAlerts: { extras: [oct], late: null } })), "sayim-ek-fiyat")!;
+  const row = rowOf(dayTasks(facts("admin", now, { countAlerts: { extras: [oct], late: null } }), ANA_PARA_BICIMI), "sayim-ek-fiyat")!;
   assert.deepEqual([row.title, row.status, row.badge, row.href, row.action], ["Sayımda fiyatı olmayan ek kalemler", "todo", "2 kalem", n.href, "Fiyatı gir"]);
   assert.equal(row.detail, `${n.title}: ${n.body}`);
-  const two = rowOf(dayTasks(facts("admin", now, { countAlerts: { extras: [{ ...oct, month: "2026-11", newestId: 50 }, oct], late: null } })), "sayim-ek-fiyat")!;
+  const two = rowOf(dayTasks(facts("admin", now, { countAlerts: { extras: [{ ...oct, month: "2026-11", newestId: 50 }, oct], late: null } }), ANA_PARA_BICIMI), "sayim-ek-fiyat")!;
   assert.equal(two.badge, "4 kalem");
   assert.match(two.detail, /^Kasım 2026: 2 ek kalemin fiyatı yok · Ekim 2026: 2 ek kalemin fiyatı yok\. Birim fiyatı/);
-  assert.equal(rowOf(dayTasks(facts("staff", now, { countAlerts: { extras: [oct], late: null } })), "sayim-ek-fiyat"), undefined, "personelde yok");
-  assert.equal(rowOf(dayTasks(facts("admin", now, { countAlerts: { extras: [], late: null } })), "sayim-ek-fiyat"), undefined);
+  assert.equal(rowOf(dayTasks(facts("staff", now, { countAlerts: { extras: [oct], late: null } }), ANA_PARA_BICIMI), "sayim-ek-fiyat"), undefined, "personelde yok");
+  assert.equal(rowOf(dayTasks(facts("admin", now, { countAlerts: { extras: [], late: null } }), ANA_PARA_BICIMI), "sayim-ek-fiyat"), undefined);
 });
 
 test("Personelin geçen aya geç kaydı: yöneticinin zil satırı, son üç gün Bugün'de; personelde yok", () => {
@@ -268,8 +269,8 @@ test("Personelin geçen aya geç kaydı: yöneticinin zil satırı, son üç gü
   assert.equal(n.href, "/panel/sayim?ay=2026-10");
   assert.equal(staffLateEditNotice("2026-10", []), null);
   const late = { month: "2026-10", edits };
-  const row = rowOf(dayTasks(facts("admin", at("2026-11-04T10:00"), { countAlerts: { extras: [], late } })), "sayim-personel")!;
+  const row = rowOf(dayTasks(facts("admin", at("2026-11-04T10:00"), { countAlerts: { extras: [], late } }), ANA_PARA_BICIMI), "sayim-personel")!;
   assert.deepEqual([row.title, row.badge, row.action], [n.title, "Kontrol et", "Sayıma bak"]);
-  assert.equal(rowOf(dayTasks(facts("admin", at("2026-11-07T10:00"), { countAlerts: { extras: [], late } })), "sayim-personel"), undefined, "3 günden eski: yalnız zilde");
-  assert.equal(rowOf(dayTasks(facts("staff", at("2026-11-04T10:00"), { countAlerts: { extras: [], late } })), "sayim-personel"), undefined);
+  assert.equal(rowOf(dayTasks(facts("admin", at("2026-11-07T10:00"), { countAlerts: { extras: [], late } }), ANA_PARA_BICIMI), "sayim-personel"), undefined, "3 günden eski: yalnız zilde");
+  assert.equal(rowOf(dayTasks(facts("staff", at("2026-11-04T10:00"), { countAlerts: { extras: [], late } }), ANA_PARA_BICIMI), "sayim-personel"), undefined);
 });

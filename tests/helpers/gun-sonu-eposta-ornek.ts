@@ -12,6 +12,7 @@ import type { BankPos, PosDayZ, PosIkram, PosOkc, PosPayment } from "../../src/l
 import type { AsilposPhotoCheck } from "../../src/lib/asilpos/foto";
 import { TEL_KART_ALANI } from "../../src/lib/asilpos/eski-adlar";
 import { autoValuesOfReport, type DayEndMail } from "../../src/lib/asilpos/gun-sonu";
+import { ANA_PARA_BICIMI } from "../../src/lib/para";
 import type { PhotoDiff } from "../../src/lib/photo-read/kasa";
 import type { TillOnlineRow } from "../../src/lib/site-sales/calc";
 
@@ -74,6 +75,7 @@ const marinaCashMeta: CashMeta = {
   countedBy: "Mehmet",
   revision: 2,
   submittedAt: SUBMITTED,
+  para: ANA_PARA_BICIMI,
   waste: { ikram: "2× Latte M", zayi: "Süt 1 LT" } satisfies DayWaste,
   ikramValue: 330,
   asilposIkram: { offRevenue: 340, ikramValue: 330, zayiValue: 45, listValue: 375, notCounted: 1, iptalValue: 65, unprepared: { count: 2, value: 95 } },
@@ -234,6 +236,7 @@ const tuzlaCashMeta: CashMeta = {
   by: "Elif",
   revision: 1,
   submittedAt: new Date("2026-12-04T23:05:00+03:00"),
+  para: ANA_PARA_BICIMI,
   waste: { ikram: "1× Çay", zayi: null },
   ikramValue: 185,
   asilposIkram: null,

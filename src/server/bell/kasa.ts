@@ -23,7 +23,7 @@ import {
 } from "@/lib/cash-report";
 import { closedFollowUp, CLOSED_FOLLOW_UP_TEXT, staffResultBell } from "@/lib/cash-requests";
 import { ekranParadaAcik } from "@/lib/ekran-para";
-import { dateTR, money } from "@/lib/format";
+import { dateTR } from "@/lib/format";
 import { asilposDiffs, asilposDiffText } from "@/lib/asilpos/diffs";
 import { ZIL_ONEKI } from "@/lib/asilpos/eski-adlar";
 import { ASILPOS_PHOTO_TEXT, photoUnsureText } from "@/lib/asilpos/foto";
@@ -33,6 +33,7 @@ import { kasaName } from "@/lib/asilpos/switch";
 import { switchDayFor } from "@/lib/pos/tills";
 import { addDays, longDateTR, todayTR } from "@/lib/reminders";
 import { waitedText } from "@/lib/staff-requests";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import type { PanelNotification } from "@/server/actions/notifications";
 import type { CurrentUser } from "@/server/auth/dal";
 import { currentBranchScope, currentTillBranch, withBranchScope } from "@/server/branch-scope";
@@ -104,6 +105,7 @@ const kasaHref = (date: string, t: TillOf) => `/panel/kasa?gun=${date}${t.named 
  * yöneticiye her şubenin kasası ayrı.
  */
 async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]> {
+  const para = ANA_PARA_BICIMI;
   const now = new Date();
   const day = businessDate(now);
   // Online kanal seçiliyken kasa satırı yok (şube ayrımı, 27 Kasım 2026): kanalın kasası yok; önceden Tuzla'nın kasası
@@ -167,7 +169,7 @@ async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]
       // Rapor güncellenince yeniden okunmamış olur
       id: `kasa-fark-${last.date}${idPart(t)}-r${last.revision}`,
       kind: last.cashDiff < 0 ? "danger" : "warning",
-      title: titleOf(`Kasa: ${diffText(last.cashDiff)}`, t),
+      title: titleOf(`Kasa: ${diffText(last.cashDiff, para)}`, t),
       body: [longDateTR(last.date), last.submittedByName, last.note].filter(Boolean).join(" · "),
       timeLabel: dateTR(last.date),
       unread: true,
@@ -275,6 +277,7 @@ async function staffCashNotifications(now: Date, day: string, reports: CashRepor
  */
 async function cashIntegrityNotifications(reports: CashReportDTO[], day: string, viewer: number, tills: BellTills): Promise<PanelNotification[]> {
   if (!reports.length) return [];
+  const para = ANA_PARA_BICIMI;
   const oldest = reports[reports.length - 1];
   const revised = reports.filter((r) => r.revision > 1).map((r) => r.id);
   const [checks, revisions, proposed, asilposOf] = await Promise.all([
@@ -294,7 +297,7 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
       id: `kasa-acilis-${r.date}${idPart(t)}-r${r.revision}`,
       kind: "warning",
       title: titleOf("Kasa açılışı devirle tutmuyor", t),
-      body: [`${longDateTR(r.date)} · açılış ${money(c.opening)}, önceki devir ${money(c.carry)} (${carryDiffText(c)})`, r.note].filter(Boolean).join(" · "),
+      body: [`${longDateTR(r.date)} · açılış ${para.money(c.opening)}, önceki devir ${para.money(c.carry)} (${carryDiffText(c, para)})`, r.note].filter(Boolean).join(" · "),
       timeLabel: timeLabel(r.date),
       unread: true,
       href: kasaHref(r.date, t),
@@ -303,7 +306,7 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
   }
   for (const r of reports) {
     // Onaylanan düzeltme önerisi: "Mehmet önerdi · Ayşe onayladı"
-    const late = r.revision > 1 ? lateCorrections(r, revisions.filter((x) => x.reportId === r.id), viewer, proposed.get(r.id)) : null;
+    const late = r.revision > 1 ? lateCorrections(r, revisions.filter((x) => x.reportId === r.id), viewer, para, proposed.get(r.id)) : null;
     if (!late) continue;
     const t = tills.of(r.branchId);
     out.push({
@@ -325,7 +328,7 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
     if (!asilpos || !diffs.length) continue;
     const t = tills.of(r.branchId);
     const after = asilpos.receivedAt > r.updatedAt;
-    const body = `${longDateTR(r.date)} · ${diffs.map(asilposDiffText).join("; ")}`;
+    const body = `${longDateTR(r.date)} · ${diffs.map((d) => asilposDiffText(d, para)).join("; ")}`;
     out.push({
       id: `kasa-${ZIL_ONEKI}-${r.date}${idPart(t)}-r${r.revision}-${Date.parse(asilpos.receivedAt)}`,
       kind: "warning",
@@ -358,10 +361,10 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
     out.push({
       id: `kasa-fissiz-${r.date}${idPart(t)}-r${r.revision}`,
       kind: "warning",
-      title: titleOf(unreceiptedLabel(u.unreceipted), t),
+      title: titleOf(unreceiptedLabel(u.unreceipted, para), t),
       body: [
         longDateTR(r.date),
-        `Gün içinde çıkan ${money(r.cashOut)}, kasadan çıkan satırları ${money(u.total)}`,
+        `Gün içinde çıkan ${para.money(r.cashOut)}, kasadan çıkan satırları ${para.money(u.total)}`,
         r.cashOutNote?.trim() ? `neye çıktı: ${r.cashOutNote.trim()}` : "neye çıktığı yazılmadı",
         r.submittedByName,
       ].join(" · "),

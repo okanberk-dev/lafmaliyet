@@ -2,6 +2,7 @@ import { Badge } from "@/components/ui/badge";
 import { changeLine, historyOf, stampTR, type CashReportFields, type CashRevisionRow } from "@/lib/cash-report";
 import { genitive } from "@/lib/recipe-change";
 import { cn } from "@/lib/utils";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 
 /**
  * Raporun düzeltme geçmişi ("Değişiklikler"), en yeni önce: her gönderimde kim, ne zaman, hangi alan neyden neye.
@@ -23,7 +24,7 @@ export function CashRevisions({
   className?: string;
 }) {
   if (report.revision <= 1 || !revisions.length) return null;
-  const h = historyOf(report, revisions, proposedBy ? new Map(Object.entries(proposedBy).map(([k, v]) => [Number(k), v])) : undefined);
+  const h = historyOf(report, revisions, ANA_PARA_BICIMI, proposedBy ? new Map(Object.entries(proposedBy).map(([k, v]) => [Number(k), v])) : undefined);
   if (!h.entries.length) return null;
   return (
     <section aria-label="Değişiklikler" className={className}>

@@ -38,6 +38,7 @@ import {
 } from "../src/lib/photo-read/kasa";
 import { expenseDateFor, normalizeReceipt, receiptToStore, type ReceiptContext } from "../src/lib/photo-read/receipt";
 import { KasaPosRaw, KasaZRaw, ReceiptRaw, type KasaPos, type KasaZ, type Receipt } from "../src/lib/photo-read/schemas";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 /** Boşlukları (₺ önündeki bölünmez boşluk dahil) düz boşluğa çevirir */
 const plain = (s: string) => s.replace(/ /g, " ");
@@ -121,7 +122,7 @@ test("ortak: temizlik, takvim günü, 05:00'ten önce basılan fiş bir önceki 
 });
 
 test("Z raporu: ödeme türleri, indirim, ikram, Z no, fiş sayısı; uyarı yok", () => {
-  const r = normalizeZ(Z, { day: "2026-10-21", prevZNo: "0186" });
+  const r = normalizeZ(Z, { day: "2026-10-21", prevZNo: "0186" }, ANA_PARA_BICIMI);
   assert.equal(r.ok, true);
   assert.equal(r.printedDay, "2026-10-21");
   const v = Object.fromEntries(Object.entries(r.values).map(([k, x]) => [k, x!.value]));
@@ -132,21 +133,21 @@ test("Z raporu: ödeme türleri, indirim, ikram, Z no, fiş sayısı; uyarı yok
 });
 
 test("Z raporu: Z no sırası, tarih, tutmayan toplam, tanınmayan ve ikram satırı, iade", () => {
-  const gap = normalizeZ(Z, { day: "2026-10-21", prevZNo: "0185" });
+  const gap = normalizeZ(Z, { day: "2026-10-21", prevZNo: "0185" }, ANA_PARA_BICIMI);
   assert.deepEqual(gap.checks.map((c) => [c.level, c.text]), [["info", "Önceki raporun Z no'su 0185; bu 0187. Arada 1 Z raporu girilmemiş olabilir."]]);
-  const old = normalizeZ(Z, { day: "2026-10-21", prevZNo: "0187" });
+  const old = normalizeZ(Z, { day: "2026-10-21", prevZNo: "0187" }, ANA_PARA_BICIMI);
   assert.deepEqual(old.checks[0], { fields: ["zNo"], level: "warn", text: "Z no (0187) önceki raporunkinden (0187) büyük değil; eski bir Z raporu olabilir." });
   // Gece yarısından sonra basılan rapor bir önceki günündür: tarih uyarısı yok
   const late = clone(Z);
   late.date = "2026-10-22";
   late.time = "00:30";
-  assert.deepEqual(normalizeZ(late, { day: "2026-10-21", prevZNo: null }).checks, []);
-  const wrongDay = normalizeZ(Z, { day: "2026-10-22", prevZNo: null });
+  assert.deepEqual(normalizeZ(late, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI).checks, []);
+  const wrongDay = normalizeZ(Z, { day: "2026-10-22", prevZNo: null }, ANA_PARA_BICIMI);
   assert.equal(plain(wrongDay.checks[0].text), "Fişteki tarih 21 Ekim Çarşamba; bu rapor 22 Ekim Perşembe için. Doğru günün Z raporu mu?");
   // Nakit 3.402,50 okunsa: ödeme türleri Z'yi tutmaz, toplam ve ödeme alanları turuncu
   const misread = clone(Z);
   misread.paymentLines[0].amount = { text: "3.402,50", value: 3402.5, confidence: "high" };
-  const sum = normalizeZ(misread, { day: "2026-10-21", prevZNo: null });
+  const sum = normalizeZ(misread, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI);
   assert.deepEqual(sum.checks[0].fields, ["zTotal", "cash", "card", "mealCard", "online", "other"]);
   assert.equal(plain(sum.checks[0].text), "Ödeme türlerinin toplamı 12.957,50 ₺: Z toplamından 18 ₺ az. Bir tutar yanlış okunmuş olabilir.");
   // Tanınmayan satır Diğer'e, ikram satırı ödenmez / ikrama (basılı toplam yoksa)
@@ -155,7 +156,7 @@ test("Z raporu: Z no sırası, tarih, tutmayan toplam, tanınmayan ve ikram sat�
   odd.paymentLines.push({ label: "İKRAM", amount: { text: "120,00", value: 120, confidence: "high" }, kind: "comp" });
   odd.comps = { text: null, value: null, confidence: "low" };
   odd.refunds = { text: "35,00", value: 35, confidence: "high" };
-  const r = normalizeZ(odd, { day: "2026-10-21", prevZNo: null });
+  const r = normalizeZ(odd, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI);
   assert.equal(r.values.other!.value, 50);
   assert.equal(r.values.offRevenue!.value, 120);
   const texts = r.checks.map((c) => plain(c.text));
@@ -171,18 +172,18 @@ test("Z raporu (KP-08): ödenmez Z toplamının içindeyse (ödemeler = Z − ö
   // Z toplamı 245 ₺ ikramı içeriyor: ödemeler 12.975,50 = 13.220,50 − 245 (formun ve kayıtlı raporun kuralı, dayRevenue)
   const inZ = clone(Z);
   inZ.total = { text: "*13.220,50", value: 13220.5, confidence: "high" };
-  const r = normalizeZ(inZ, { day: "2026-10-21", prevZNo: null });
+  const r = normalizeZ(inZ, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI);
   assert.deepEqual(r.checks, [], "sahte 'Bir tutar yanlış okunmuş olabilir' yok");
   assert.equal(r.values.zTotal!.confidence, "high");
   // Ödemeler ne Z'yi ne Z − ödenmez'i tutuyor: uyarı yine çıkar, Z toplamından ölçülür
   const off = clone(inZ);
   off.paymentLines[0].amount = { text: "3.400,50", value: 3400.5, confidence: "high" };
-  const w = normalizeZ(off, { day: "2026-10-21", prevZNo: null });
+  const w = normalizeZ(off, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI);
   assert.equal(plain(w.checks[0].text), "Ödeme türlerinin toplamı 12.955,50 ₺: Z toplamından 265 ₺ az. Bir tutar yanlış okunmuş olabilir.");
   // İkram okunmadıysa Z toplamı kuralı: eskisi gibi uyarır
   const noComp = clone(inZ);
   noComp.comps = { text: null, value: null, confidence: "low" };
-  assert.match(plain(normalizeZ(noComp, { day: "2026-10-21", prevZNo: null }).checks[0].text), /Z toplamından 245 ₺ az/);
+  assert.match(plain(normalizeZ(noComp, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI).checks[0].text), /Z toplamından 245 ₺ az/);
 });
 
 test("Z raporu (KP-10): eksi basılmış indirim, ikram ve iade tutarıyla alınır; eksi iade de söylenir", () => {
@@ -190,7 +191,7 @@ test("Z raporu (KP-10): eksi basılmış indirim, ikram ve iade tutarıyla alın
   neg.discounts = { text: "-310,00", value: -310, confidence: "high" };
   neg.comps = { text: "-245,00", value: -245, confidence: "high" };
   neg.refunds = { text: "-35,00", value: -35, confidence: "high" };
-  const r = normalizeZ(neg, { day: "2026-10-21", prevZNo: null });
+  const r = normalizeZ(neg, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI);
   assert.equal(r.values.discounts!.value, 310);
   assert.equal(r.values.offRevenue!.value, 245);
   assert.equal(fieldText("discounts", r.values.discounts!.value), "310");
@@ -199,42 +200,42 @@ test("Z raporu (KP-10): eksi basılmış indirim, ikram ve iade tutarıyla alın
   const line = clone(Z);
   line.comps = { text: null, value: null, confidence: "low" };
   line.paymentLines.push({ label: "İKRAM", amount: { text: "-120,00", value: -120, confidence: "high" }, kind: "comp" });
-  assert.equal(normalizeZ(line, { day: "2026-10-21", prevZNo: null }).values.offRevenue!.value, 120);
+  assert.equal(normalizeZ(line, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI).values.offRevenue!.value, 120);
 });
 
 test("Z raporu: soluk fiş, okunamayan toplam ve ödeme bölümü, metin ile sayı tutmuyor", () => {
   const faded = clone(Z);
   faded.issues = ["faded"];
   faded.paymentLines[1].amount.confidence = "medium";
-  const r = normalizeZ(faded, { day: "2026-10-21", prevZNo: null });
+  const r = normalizeZ(faded, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI);
   const issue = r.checks.find((c) => c.text.startsWith("Baskı silik"))!;
   // Görüntü sorunu güveni "high" olmayan alanları turuncu yapar (Z no ve fiş sayısının güveni yok: orta sayılır)
   assert.deepEqual(issue.fields.sort(), ["card", "receipts", "zNo"]);
   const blank = clone(Z);
   blank.total = { text: null, value: null, confidence: "low" };
   blank.paymentLines = [];
-  assert.deepEqual(normalizeZ(blank, { day: "2026-10-21", prevZNo: null }).missing, ["zTotal", "cash", "card"]);
+  assert.deepEqual(normalizeZ(blank, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI).missing, ["zTotal", "cash", "card"]);
   const unreadLine = clone(Z);
   unreadLine.paymentLines[2].amount = { text: null, value: null, confidence: "low" };
-  const u = normalizeZ(unreadLine, { day: "2026-10-21", prevZNo: null });
+  const u = normalizeZ(unreadLine, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI);
   assert.equal(u.values.mealCard, undefined);
   assert.ok(u.missing.includes("mealCard"));
   const mismatch = clone(Z);
   mismatch.total = { text: "*12.975,50", value: 12795.5, confidence: "high" };
-  const m = normalizeZ(mismatch, { day: "2026-10-21", prevZNo: null });
+  const m = normalizeZ(mismatch, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI);
   assert.deepEqual(m.values.zTotal, { value: 12975.5, confidence: "low" });
   assert.equal(m.checks[0].text, "Okuma tutarsız (fişte “*12.975,50”); fişle karşılaştırın.");
   // Okunamayan fotoğraf: hiçbir alan dolmaz
   const unreadable = clone(Z);
   unreadable.readable = false;
-  const x = normalizeZ(unreadable, { day: "2026-10-21", prevZNo: null });
+  const x = normalizeZ(unreadable, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI);
   assert.equal(x.ok, false);
   assert.equal(x.error, "Fotoğraf okunamadı: rakamlar seçilmiyor. Fişi düz tutup ışıkta yeniden çekin ya da elle yazın.");
   assert.deepEqual(x.values, {});
 });
 
 test("Z bölümüne POS fişi: belge türü yanlışsa hiçbir alan dolmaz, Banka POS Z bölümüne okutulabilir", () => {
-  const r = normalizeZ(WRONG, { day: "2026-10-21", prevZNo: null });
+  const r = normalizeZ(WRONG, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI);
   assert.equal(r.ok, false);
   // Düğme "kasa-pos" der: dağıtımdan önce açılmış sayfa onu tanır; yeni form "kasa-okc"ye çevirir (cash-form onSwitch)
   assert.equal(r.switchTo, "kasa-pos");
@@ -243,16 +244,16 @@ test("Z bölümüne POS fişi: belge türü yanlışsa hiçbir alan dolmaz, Bank
   assert.deepEqual(prefillPlan(r, { card: "" }), { fill: [], differs: [], unsure: [], missing: [] });
   const receipt = clone(Z);
   receipt.documentType = "purchase_receipt";
-  const x = normalizeZ(receipt, { day: "2026-10-21", prevZNo: null });
+  const x = normalizeZ(receipt, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI);
   assert.equal(x.error, "Bu bir alışveriş fişi gibi görünüyor. Eski kasa Z raporunun fotoğrafını çekin.");
   assert.equal(x.switchTo, null);
   // Tanınmayan belge: "Bu bir başka bir belge" değil
   const other = clone(Z);
   other.documentType = "other";
-  assert.equal(normalizeZ(other, { day: "2026-10-21", prevZNo: null }).error, "Bu başka bir belge gibi görünüyor. Eski kasa Z raporunun fotoğrafını çekin.");
+  assert.equal(normalizeZ(other, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI).error, "Bu başka bir belge gibi görünüyor. Eski kasa Z raporunun fotoğrafını çekin.");
   const otherPos = clone(POS);
   otherPos.documentType = "other";
-  assert.equal(normalizePos(otherPos, { day: "2026-10-21" }).error, "Bu başka bir belge gibi görünüyor. Banka POS gün sonu fişinin fotoğrafını çekin.");
+  assert.equal(normalizePos(otherPos, { day: "2026-10-21" }, ANA_PARA_BICIMI).error, "Bu başka bir belge gibi görünüyor. Banka POS gün sonu fişinin fotoğrafını çekin.");
 });
 
 /**
@@ -278,7 +279,7 @@ function fiscalPos(): KasaPos {
 
 test("yazarkasa Z'si eski kasa bölümüne: hiçbir alan dolmaz, Banka POS Z bölümüne okutulur (banka gün sonu fişi de)", () => {
   const empty = { zTotal: "", cash: "", card: "", mealCard: "", online: "", other: "", offRevenue: "", discounts: "", zNo: "", receipts: "", bankPos: "" };
-  const r = normalizeZ(fiscalZ(), { day: "2026-10-21", prevZNo: "0187" });
+  const r = normalizeZ(fiscalZ(), { day: "2026-10-21", prevZNo: "0187" }, ANA_PARA_BICIMI);
   assert.equal(r.ok, false);
   assert.equal(r.error, "Bu yazarkasanın (banka POS) Z raporu gibi görünüyor, eski kasanınki değil.");
   assert.equal(r.switchTo, "kasa-pos");
@@ -288,13 +289,13 @@ test("yazarkasa Z'si eski kasa bölümüne: hiçbir alan dolmaz, Banka POS Z bö
   // Z no ModPOS'un sırasına karışmaz: önceki ModPOS Z no'suyla denetlenmez, kayıttan sonra "Fotoğraftan farklı" olmaz
   assert.deepEqual(photoDiffs([r], savedFields({ zTotal: 12975.5, cash: 3420.5, card: 8915, mealCard: 640, online: 0, other: 0, offRevenue: 245, zNo: "0187", receipts: 143, bankPos: null })), []);
   // Banka gün sonu fişi de aynı bölüme gider, kendi metniyle
-  const bank = normalizeZ(WRONG, { day: "2026-10-21", prevZNo: null });
+  const bank = normalizeZ(WRONG, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI);
   assert.deepEqual([bank.ok, bank.switchTo, bank.values], [false, "kasa-pos", {}]);
   assert.equal(DOC_NAMES.fiscal_z_report, "yazarkasa (banka POS) Z raporu");
 });
 
 test("yazarkasa Z'si Banka POS bölümüne: Banka POS dolmaz, düğme yok, K.KARTI satırı yönergesi (turuncu)", () => {
-  const r = normalizePos(fiscalPos(), { day: "2026-10-21" });
+  const r = normalizePos(fiscalPos(), { day: "2026-10-21" }, ANA_PARA_BICIMI);
   assert.equal(r.ok, false);
   assert.equal(r.kind, "kasa-pos");
   assert.equal(r.advice, true);
@@ -303,13 +304,13 @@ test("yazarkasa Z'si Banka POS bölümüne: Banka POS dolmaz, düğme yok, K.KAR
   assert.equal(r.error, "Bu yazarkasanın Z raporu. Banka POS'a Z'deki K.KARTI (kredi kartı) satırını yazın; toplamı ya da altındaki banka satırlarını değil.");
   assert.deepEqual([r.values, r.missing, r.checks], [{}, [], []]);
   assert.deepEqual(prefillPlan(r, { bankPos: "" }), { fill: [], differs: [], unsure: [], missing: [] });
-  assert.deepEqual(posPromptMarks(r), { warn: null, unsure: null });
+  assert.deepEqual(posPromptMarks(r, ANA_PARA_BICIMI), { warn: null, unsure: null });
   // Personelin yazdığı K.KARTI (8.480) okunan toplamla (12.300) karşılaştırılmaz
   assert.deepEqual(photoDiffs([r], savedFields({ zTotal: 12975.5, cash: 3420.5, card: 8915, mealCard: 640, online: 0, other: 0, offRevenue: 245, zNo: "0187", receipts: 143, bankPos: 8480 })), []);
   // Öteki yönler aynen: ModPOS'un Z'si ModPOS bölümüne, okunamayan yazarkasa Z'si de yönerge
   const unreadable = fiscalPos();
   unreadable.readable = false;
-  assert.equal(normalizePos(unreadable, { day: "2026-10-21" }).error, FISCAL_Z_CARD_TEXT);
+  assert.equal(normalizePos(unreadable, { day: "2026-10-21" }, ANA_PARA_BICIMI).error, FISCAL_Z_CARD_TEXT);
 });
 
 test("eski okumalar: kayıtlı yanıtlar ve eski belge türleri aynen ayrışır, aynı sonucu verir", () => {
@@ -322,64 +323,64 @@ test("eski okumalar: kayıtlı yanıtlar ve eski belge türleri aynen ayrışır
     assert.ok(KasaPosRaw.safeParse({ ...fixture("pos"), documentType: t }).success, `POS ${t}`);
   }
   // Eski yanıtın sonucu değişmedi (Z raporu ve banka POS fişi dolar, yanlış belge Banka POS Z bölümüne)
-  assert.equal(normalizeZ(Z, { day: "2026-10-21", prevZNo: "0186" }).values.zTotal!.value, 12975.5);
-  assert.equal(normalizePos(POS, { day: "2026-10-21" }).values.bankPos!.value, 8915);
-  assert.equal(normalizeZ(WRONG, { day: "2026-10-21", prevZNo: null }).switchTo, "kasa-pos");
+  assert.equal(normalizeZ(Z, { day: "2026-10-21", prevZNo: "0186" }, ANA_PARA_BICIMI).values.zTotal!.value, 12975.5);
+  assert.equal(normalizePos(POS, { day: "2026-10-21" }, ANA_PARA_BICIMI).values.bankPos!.value, 8915);
+  assert.equal(normalizeZ(WRONG, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI).switchTo, "kasa-pos");
   // Bilinmeyen tür (silinmiş ya da uydurma) reddedilir
   assert.equal(KasaZRaw.safeParse({ ...fixture("z"), documentType: "okc_z" }).success, false);
 });
 
 test("banka POS: net toplam; satış − iade tutmazsa uyarı; Z raporu Z bölümüne", () => {
-  const r = normalizePos(POS, { day: "2026-10-21" });
+  const r = normalizePos(POS, { day: "2026-10-21" }, ANA_PARA_BICIMI);
   assert.deepEqual(r.values, { bankPos: { value: 8915, confidence: "high" } });
   assert.deepEqual(r.checks, []);
   const off = clone(POS);
   off.refundTotal = { text: "120,00", value: 120, confidence: "high" };
-  assert.equal(plain(normalizePos(off, { day: "2026-10-21" }).checks[0].text), "Net toplam 8.915 ₺, satış − iade 8.795 ₺; fişle karşılaştırın.");
+  assert.equal(plain(normalizePos(off, { day: "2026-10-21" }, ANA_PARA_BICIMI).checks[0].text), "Net toplam 8.915 ₺, satış − iade 8.795 ₺; fişle karşılaştırın.");
   const noNet = clone(POS);
   noNet.netTotal = { text: null, value: null, confidence: "low" };
   noNet.refundTotal = { text: "15,00", value: 15, confidence: "medium" };
-  assert.deepEqual(normalizePos(noNet, { day: "2026-10-21" }).values.bankPos, { value: 8900, confidence: "medium" });
+  assert.deepEqual(normalizePos(noNet, { day: "2026-10-21" }, ANA_PARA_BICIMI).values.bankPos, { value: 8900, confidence: "medium" });
   const two = clone(POS);
   two.issues = ["multiple_documents"];
-  assert.equal(normalizePos(two, { day: "2026-10-21" }).checks[0].text, "Fişte birden fazla cihaz ya da gün var; yalnız bu günün toplamını yazın.");
+  assert.equal(normalizePos(two, { day: "2026-10-21" }, ANA_PARA_BICIMI).checks[0].text, "Fişte birden fazla cihaz ya da gün var; yalnız bu günün toplamını yazın.");
   const z = clone(POS);
   z.documentType = "z_report";
-  const w = normalizePos(z, { day: "2026-10-21" });
+  const w = normalizePos(z, { day: "2026-10-21" }, ANA_PARA_BICIMI);
   assert.equal(w.switchTo, "kasa-z");
   assert.equal(w.error, "Bu eski kasanın Z raporu gibi görünüyor, banka POS'unki değil.");
   assert.ok(!w.advice, "Eski kasanın Z'si kırmızı hata, eski kasa bölümüne okutulur");
   const nothing = clone(POS);
   nothing.netTotal = { text: null, value: null, confidence: "low" };
   nothing.salesTotal = { text: null, value: null, confidence: "low" };
-  assert.deepEqual(normalizePos(nothing, { day: "2026-10-21" }).missing, ["bankPos"]);
-  const wrongDay = normalizePos(POS, { day: "2026-10-22" });
+  assert.deepEqual(normalizePos(nothing, { day: "2026-10-21" }, ANA_PARA_BICIMI).missing, ["bankPos"]);
+  const wrongDay = normalizePos(POS, { day: "2026-10-22" }, ANA_PARA_BICIMI);
   assert.equal(plain(wrongDay.checks[0].text), "Fişteki tarih 21 Ekim Çarşamba; bu rapor 22 Ekim Perşembe için. Doğru günün POS fişi mi?");
 });
 
 test("ikinci POS fişi: net okunmayan ya da denetime takılan rakam seçilince de turuncu kalır", () => {
-  assert.deepEqual(posPromptMarks(normalizePos(POS, { day: "2026-10-21" })), { warn: null, unsure: null });
+  assert.deepEqual(posPromptMarks(normalizePos(POS, { day: "2026-10-21" }, ANA_PARA_BICIMI), ANA_PARA_BICIMI), { warn: null, unsure: null });
   // Orta güven: soruda ve alanda "net değil"
   const faint = clone(POS);
   faint.netTotal.confidence = "medium";
-  assert.deepEqual(posPromptMarks(normalizePos(faint, { day: "2026-10-21" })), { warn: "Fotoğrafta net değil; fişle karşılaştırın.", unsure: "Fotoğrafta net değil; fişle karşılaştırın." });
+  assert.deepEqual(posPromptMarks(normalizePos(faint, { day: "2026-10-21" }, ANA_PARA_BICIMI), ANA_PARA_BICIMI), { warn: "Fotoğrafta net değil; fişle karşılaştırın.", unsure: "Fotoğrafta net değil; fişle karşılaştırın." });
   // Tahmin: soruda söylenir, seçilirse alan turuncu kalır
   const guess = clone(POS);
   guess.netTotal = { text: "1.200,00", value: 1200, confidence: "low" };
   guess.salesTotal = { text: "1.200,00", value: 1200, confidence: "low" };
-  const g = posPromptMarks(normalizePos(guess, { day: "2026-10-21" }));
+  const g = posPromptMarks(normalizePos(guess, { day: "2026-10-21" }, ANA_PARA_BICIMI), ANA_PARA_BICIMI);
   assert.equal(plain(g.unsure!), "Fotoğrafta net okunamadı (1.200 ₺); fişle karşılaştırın.");
   assert.equal(g.warn, g.unsure);
   // Net okunmuş ama denetime takılmış: alan denetimin metniyle turuncu, soruda ek satır yok
   const off = clone(POS);
   off.refundTotal = { text: "120,00", value: 120, confidence: "high" };
-  const w = posPromptMarks(normalizePos(off, { day: "2026-10-21" }));
+  const w = posPromptMarks(normalizePos(off, { day: "2026-10-21" }, ANA_PARA_BICIMI), ANA_PARA_BICIMI);
   assert.equal(w.unsure, null);
   assert.equal(plain(w.warn!), "Net toplam 8.915 ₺, satış − iade 8.795 ₺; fişle karşılaştırın.");
 });
 
 test("forma uygulama: yalnız boş alanlar dolar; farklı yazılan kalır; tahmin yazılmaz; okunamayan söylenir", () => {
-  const r: CashReading = normalizeZ(Z, { day: "2026-10-21", prevZNo: null });
+  const r: CashReading = normalizeZ(Z, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI);
   const empty = { zTotal: "", cash: "", card: "", mealCard: "", online: "", other: "", offRevenue: "", zNo: "", receipts: "", bankPos: "" };
   const all = prefillPlan(r, empty);
   assert.equal(all.fill.length, 9);
@@ -400,12 +401,12 @@ test("forma uygulama: yalnız boş alanlar dolar; farklı yazılan kalır; tahmi
   assert.deepEqual(p.unsure, [{ field: "card", photo: 8915, text: "8915" }]);
   assert.ok(!p.fill.some((f) => f.field === "card"));
   // Uyarı metni alanın turuncu nedenidir
-  const old = normalizeZ(Z, { day: "2026-10-21", prevZNo: "0190" });
+  const old = normalizeZ(Z, { day: "2026-10-21", prevZNo: "0190" }, ANA_PARA_BICIMI);
   assert.match(prefillPlan(old, empty).fill.find((f) => f.field === "zNo")!.warn!, /eski bir Z raporu/);
   // Okunamayan alanlar (boşsa) personel yazar
   const blank = clone(Z);
   blank.total = { text: null, value: null, confidence: "low" };
-  const b = prefillPlan(normalizeZ(blank, { day: "2026-10-21", prevZNo: null }), empty);
+  const b = prefillPlan(normalizeZ(blank, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI), empty);
   assert.deepEqual(b.missing, ["zTotal"]);
   assert.equal(fieldText("receipts", 143), "143");
   assert.equal(fieldText("zNo", "0187"), "0187");
@@ -414,12 +415,12 @@ test("forma uygulama: yalnız boş alanlar dolar; farklı yazılan kalır; tahmi
 const SAVED = savedFields({ zTotal: 12975.5, cash: 3420.5, card: 8951, mealCard: 640, online: 0, other: 0, offRevenue: 245, zNo: "0187", receipts: 143, bankPos: 8915 });
 
 test("fotoğraftan farklı: net okunmuş değerden ayrılan kayıt alarmdır; soluk okumanın düzeltilmesi değildir", () => {
-  const z = normalizeZ(Z, { day: "2026-10-21", prevZNo: null });
-  const pos = normalizePos(POS, { day: "2026-10-21" });
+  const z = normalizeZ(Z, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI);
+  const pos = normalizePos(POS, { day: "2026-10-21" }, ANA_PARA_BICIMI);
   const diffs = photoDiffs([z, pos], SAVED);
   assert.deepEqual(diffs.map((d) => [d.field, d.photo, d.saved]), [["card", 8915, 8951]]);
-  assert.equal(plain(photoDiffText(diffs[0])), "Kart (fotoğrafta 8.915 ₺, raporda 8.951 ₺)");
-  assert.equal(plain(photoDiffText(diffs[0], false)), "Kart (fotoğrafta 8.915 ₺)");
+  assert.equal(plain(photoDiffText(diffs[0], ANA_PARA_BICIMI)), "Kart (fotoğrafta 8.915 ₺, raporda 8.951 ₺)");
+  assert.equal(plain(photoDiffText(diffs[0], ANA_PARA_BICIMI, false)), "Kart (fotoğrafta 8.915 ₺)");
   assert.equal(suspiciousDiffs([z, pos], SAVED).length, 1);
   // Orta güvenle okunan alan düzeltildiyse alarm yok
   const faint = clone(z);
@@ -427,17 +428,17 @@ test("fotoğraftan farklı: net okunmuş değerden ayrılan kayıt alarmdır; so
   assert.equal(photoDiffs([faint], SAVED).length, 1);
   assert.equal(suspiciousDiffs([faint], SAVED).length, 0);
   // İlgisiz bir uyarı (Z no sırası) net okunmuş kartın alarmını gizlemez; yalnız Z no farkını bağışlar
-  const warned = normalizeZ(Z, { day: "2026-10-21", prevZNo: "0190" });
+  const warned = normalizeZ(Z, { day: "2026-10-21", prevZNo: "0190" }, ANA_PARA_BICIMI);
   assert.deepEqual(suspiciousDiffs([warned], SAVED).map((d) => d.field), ["card"]);
   assert.deepEqual(photoDiffs([warned], { ...SAVED, zNo: "0191" }).map((d) => [d.field, d.excused]), [["card", false], ["zNo", true]]);
   assert.deepEqual(suspiciousDiffs([warned], { ...SAVED, zNo: "0191" }).map((d) => d.field), ["card"]);
   // 1 ₺'nin altındaki fark ve baştaki sıfırlar fark sayılmaz; boş bırakılan alan "boş"
   assert.deepEqual(photoDiffs([z], { ...SAVED, card: 8915.4, zNo: "187" }), []);
   const empty = photoDiffs([pos], { ...SAVED, bankPos: null });
-  assert.equal(plain(photoDiffText(empty[0])), "Banka POS (fotoğrafta 8.915 ₺, raporda boş)");
+  assert.equal(plain(photoDiffText(empty[0], ANA_PARA_BICIMI)), "Banka POS (fotoğrafta 8.915 ₺, raporda boş)");
   // Yazarkasa bölümü yazılmış raporda aynı alan bugünkü adıyla
   const okcSaved = photoDiffs([pos], { ...SAVED, bankPos: null, okcTotal: 12975.5 });
-  assert.equal(plain(photoDiffText(okcSaved[0])), "Banka gün sonu (fotoğrafta 8.915 ₺, raporda boş)");
+  assert.equal(plain(photoDiffText(okcSaved[0], ANA_PARA_BICIMI)), "Banka gün sonu (fotoğrafta 8.915 ₺, raporda boş)");
   // İki cihazın POS fişi toplandıysa fark yok
   const second = clone(pos);
   second.values.bankPos = { value: 1200, confidence: "high" };
@@ -448,11 +449,11 @@ test("fotoğraftan farklı: net okunmuş değerden ayrılan kayıt alarmdır; so
   tail.values = { card: { value: 8951, confidence: "high" } };
   assert.deepEqual(photoDiffs([z, tail], SAVED), []);
   // Okunamayan okuma karşılaştırmaya girmez
-  assert.deepEqual(photoDiffs([normalizeZ(WRONG, { day: "2026-10-21", prevZNo: null })], SAVED), []);
+  assert.deepEqual(photoDiffs([normalizeZ(WRONG, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI)], SAVED), []);
 });
 
 test("fotoğraftan farklı: alarmı yalnız o alana düşen uyarı ya da başka güne ait / birden çok fişli okuma bağışlar", () => {
-  const read = (raw: typeof Z, day = "2026-10-21") => normalizeZ(raw, { day, prevZNo: null });
+  const read = (raw: typeof Z, day = "2026-10-21") => normalizeZ(raw, { day, prevZNo: null }, ANA_PARA_BICIMI);
   // Toplam tutmuyor: Z toplamı ve ödeme alanları turuncu; onların düzeltilmesi alarm değil
   const misread = clone(Z);
   misread.paymentLines[0].amount = { text: "3.402,50", value: 3402.5, confidence: "high" };
@@ -480,9 +481,9 @@ test("fotoğraftan farklı: alarmı yalnız o alana düşen uyarı ya da başka 
   // POS: satış − iade tutmuyorsa Banka POS'un düzeltilmesi alarm değil; başka günün fişi de
   const off = clone(POS);
   off.refundTotal = { text: "120,00", value: 120, confidence: "high" };
-  assert.deepEqual(suspiciousDiffs([normalizePos(off, { day: "2026-10-21" })], { ...SAVED, bankPos: 8795 }), []);
-  assert.deepEqual(suspiciousDiffs([normalizePos(POS, { day: "2026-10-22" })], { ...SAVED, bankPos: 8795 }), []);
-  assert.deepEqual(suspiciousDiffs([normalizePos(POS, { day: "2026-10-21" })], { ...SAVED, bankPos: 8795 }).map((d) => d.field), ["bankPos"]);
+  assert.deepEqual(suspiciousDiffs([normalizePos(off, { day: "2026-10-21" }, ANA_PARA_BICIMI)], { ...SAVED, bankPos: 8795 }), []);
+  assert.deepEqual(suspiciousDiffs([normalizePos(POS, { day: "2026-10-22" }, ANA_PARA_BICIMI)], { ...SAVED, bankPos: 8795 }), []);
+  assert.deepEqual(suspiciousDiffs([normalizePos(POS, { day: "2026-10-21" }, ANA_PARA_BICIMI)], { ...SAVED, bankPos: 8795 }).map((d) => d.field), ["bankPos"]);
 });
 
 test("fiş: toplam (verilen nakit ya da para üstü değil), KDV, özet, kategori; soluk baskı", () => {
@@ -591,12 +592,12 @@ test("kasadan çıkanlar: ad, akşam raporunun notu, uyarı ve personelin kurall
   assert.equal(cashOutShortLabel(migros), "Migros");
   assert.equal(cashOutNoteOf([migros, buz, teslim]), "Migros, buz, teslim (patrona)");
   assert.equal(cashOutNoteOf([]), null);
-  assert.equal(plain(cashOutShortLine(migros)), "Migros (süt, beyaz peynir) 412,50 ₺");
-  assert.equal(plain(cashOutShortLine(teslim)), "Teslim (patrona) 500 ₺");
-  assert.equal(plain(cashOutCheck(400, [412.5, 95])!), "Kasadan çıkanların toplamı 507,50 ₺; burada 400 ₺ yazılı. Fişler kasadan ödendiyse tutarı düzeltin.");
-  assert.equal(cashOutCheck(507, [412.5, 95]), null);
-  assert.equal(cashOutCheck(600, [412.5, 95]), null);
-  assert.equal(cashOutCheck(0, []), null);
+  assert.equal(plain(cashOutShortLine(migros, ANA_PARA_BICIMI)), "Migros (süt, beyaz peynir) 412,50 ₺");
+  assert.equal(plain(cashOutShortLine(teslim, ANA_PARA_BICIMI)), "Teslim (patrona) 500 ₺");
+  assert.equal(plain(cashOutCheck(400, [412.5, 95], ANA_PARA_BICIMI)!), "Kasadan çıkanların toplamı 507,50 ₺; burada 400 ₺ yazılı. Fişler kasadan ödendiyse tutarı düzeltin.");
+  assert.equal(cashOutCheck(507, [412.5, 95], ANA_PARA_BICIMI), null);
+  assert.equal(cashOutCheck(600, [412.5, 95], ANA_PARA_BICIMI), null);
+  assert.equal(cashOutCheck(0, [], ANA_PARA_BICIMI), null);
   assert.equal(staffToExpenses("harcama", "fis"), true);
   assert.equal(staffToExpenses("harcama", "yok"), true);
   assert.equal(staffToExpenses("harcama", "fatura"), false);
@@ -653,7 +654,7 @@ test("kasadan çıkanın harcama kaydı: personelin düzeltmesi açmaz ve silmez
 });
 
 test("İndirim (kasa grubu): Z okuması boş İndirim'i doldurur, yazılanı değiştirmez; kayıtta yalnız yazılmışsa karşılaştırılır", () => {
-  const r = normalizeZ(Z, { day: "2026-10-21", prevZNo: null });
+  const r = normalizeZ(Z, { day: "2026-10-21", prevZNo: null }, ANA_PARA_BICIMI);
   const empty = { zTotal: "", cash: "", card: "", mealCard: "", online: "", other: "", offRevenue: "", discounts: "", zNo: "", receipts: "", bankPos: "" };
   const plan = prefillPlan(r, empty);
   assert.deepEqual(plan.fill.find((f) => f.field === "discounts"), { field: "discounts", text: "310", warn: null });

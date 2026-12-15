@@ -82,6 +82,7 @@ import { pendingHoldSummary } from "@/server/data/price-holds";
 import { loadStockAlert } from "@/server/data/stock-estimate";
 import { getDb, schema as s } from "@/server/db";
 import { cariAlerts } from "@/lib/cari/match";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { loadUpcoming } from "@/server/notify/digest";
 import { parasutAccountForScope } from "@/server/parasut/accounts";
 import { isParasutConfigured } from "@/server/parasut/config";
@@ -295,7 +296,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   ]);
   const zam = priceAlerts ? priceAlert(priceAlerts.changes, priceAlerts.actionable, priceAlerts.loss.totalLoss) : null;
   // Paraşüt faturasında %40'tan fazla farklı gelen, onay bekleyen fiyatlar (Hammaddeler › Onay bekleyen fiyatlar)
-  const hold = holdAlert((await holdP)?.items ?? []);
+  const hold = holdAlert((await holdP)?.items ?? [], ANA_PARA_BICIMI);
   // Cari hesap: faturası 45 gündür gelmeyen alımlar ve faturası gelmiş olabilecek faturasız alımlar (§6.7). Faturasız
   // borç firmanın ("İşletme geneli"): Ödemeler alanının şube kipinde uyarı yok, firma kipinde ve "Tümü"de var
   const cari = upcoming && paymentsArea === ALL_BRANCHES ? cariAlerts(upcoming.cari) : [];

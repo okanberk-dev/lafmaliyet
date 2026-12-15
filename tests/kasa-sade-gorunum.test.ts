@@ -17,6 +17,7 @@ import { cashOutNoteVisible } from "../src/lib/cash-outs";
 import { dayDetailNotes } from "../src/lib/asilpos/gun-ayrinti";
 import { ASILPOS_STAFF_NO_COUNT } from "../src/lib/asilpos/foto";
 import { OKC_PHOTOS_TEXT, PHOTO_KIND_LABEL } from "../src/lib/photo-rules";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const read = (p: string) => readFileSync(join(__dirname, "..", p), "utf8");
 const form = read("src/app/panel/kasa/cash-form.tsx");
@@ -124,7 +125,7 @@ test("Sayfa: yöneticinin gün görünümünde ay listesi ve ayarlar yok; Pavo v
   const admin = page.slice(page.indexOf("const ay = pick(sp.ay);"));
   assert.match(admin, /\{showForm \? \(\n\s+<>[\s\S]*?<\/>\n\s+\) : \(\n[^\n]*\n\s+<div className="grid gap-4 lg:gap-6 xl:grid-cols-\[minmax\(0,1fr\)_360px\]">\n\s+<div className="min-w-0">\n\s+<CashHistory/);
   assert.match(page, /<details open=\{\(pavo !== null && pavo !== "uyumlu"\) \|\| notes\.length > 0\}/);
-  assert.match(admin, /<DayDetails pavo=\{bankPos \? pavoView\(bankPos\)\.state : null\} asilpos=\{asilposDetail !== null\} notes=\{dayDetailNotes\(asilposDetail\)\}>/);
+  assert.match(admin, /<DayDetails pavo=\{bankPos \? pavoView\(bankPos, ANA_PARA_BICIMI\)\.state : null\} asilpos=\{asilposDetail !== null\} notes=\{dayDetailNotes\(asilposDetail\)\}>/);
   // Hassas işlem (AsilPOS'un düzeltmesi, ödeme iptali) Pavo uyumluyken de katı açar ve özette görünür
   assert.deepEqual(dayDetailNotes(null), []);
   assert.deepEqual(dayDetailNotes({ correction: null, refunds: [] }), []);
@@ -152,18 +153,18 @@ test("Gönderilmiş rapor: yöneticinin dikkat etmesi gerekenler (ay listesinin 
     okcCash: 6_200,
     okcCard: 11_450,
   };
-  const flags = reportFlags(report);
+  const flags = reportFlags(report, ANA_PARA_BICIMI);
   // İnceleme örneği (21 Kasım, Tuzla): ödemeler 17.650, Z 18.450; yazarkasanın nakit + kartı da günlük toplamını tutmuyor
   assert.deepEqual(flags, { paymentsOff: true, cardDiff: null, okcOff: true });
-  assert.deepEqual(reportAttention(flags), ["Z tutmuyor", "Yazarkasa tutmuyor"]);
-  assert.deepEqual(reportAttention(reportFlags({ ...report, card: 12_250, okcCard: 12_250, bankPos: 12_250 })), []);
-  const cardOff = reportFlags({ ...report, card: 12_250, bankPos: 12_000, okcCard: 12_000, okcTotal: null, okcCash: null });
+  assert.deepEqual(reportAttention(flags, ANA_PARA_BICIMI), ["Z tutmuyor", "Yazarkasa tutmuyor"]);
+  assert.deepEqual(reportAttention(reportFlags({ ...report, card: 12_250, okcCard: 12_250, bankPos: 12_250 }, ANA_PARA_BICIMI), ANA_PARA_BICIMI), []);
+  const cardOff = reportFlags({ ...report, card: 12_250, bankPos: 12_000, okcCard: 12_000, okcTotal: null, okcCash: null }, ANA_PARA_BICIMI);
   assert.equal(Math.abs(cardOff.cardDiff ?? 0), 250, JSON.stringify(cardOff));
-  assert.deepEqual(reportAttention(cardOff), [cardDiffLabel(cardOff.cardDiff!)]);
-  assert.match(cardDiffLabel(-250), /^Kart −250/);
-  assert.deepEqual(reportAttention({ paymentsOff: false, cardDiff: null, okcOff: true }, { photoDiffs: 1, asilposDiffs: 2 }), ["Fotoğraftan farklı", "AsilPOS'tan farklı", "Yazarkasa tutmuyor"]);
+  assert.deepEqual(reportAttention(cardOff, ANA_PARA_BICIMI), [cardDiffLabel(cardOff.cardDiff!, ANA_PARA_BICIMI)]);
+  assert.match(cardDiffLabel(-250, ANA_PARA_BICIMI), /^Kart −250/);
+  assert.deepEqual(reportAttention({ paymentsOff: false, cardDiff: null, okcOff: true }, ANA_PARA_BICIMI, { photoDiffs: 1, asilposDiffs: 2 }), ["Fotoğraftan farklı", "AsilPOS'tan farklı", "Yazarkasa tutmuyor"]);
   // Ay listesi aynı işlevden okur (iki yerde ayrı kural kalmadı)
-  assert.match(read("src/app/panel/kasa/cash-history.tsx"), /reportFlags\(report, photos\[report\.id\]\?\.extras \?\? \{\}\)/);
+  assert.match(read("src/app/panel/kasa/cash-history.tsx"), /reportFlags\(report, ANA_PARA_BICIMI, photos\[report\.id\]\?\.extras \?\? \{\}\)/);
 });
 
 test("Gönderimde hata katlı alandaysa: hatalar hemen çizilir, kat açılır, alana gidilir; bildirim alanın adını söyler; çubuk işlemi söyler", () => {

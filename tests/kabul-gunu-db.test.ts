@@ -26,6 +26,7 @@ import { TEL_KART_ALANI } from "../src/lib/asilpos/eski-adlar";
 import { computeCash } from "../src/lib/cash-report";
 import { money } from "../src/lib/format";
 import { signedHeaders } from "../src/lib/karaoke/signature";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -243,7 +244,7 @@ describe("kabul: Marina Kasım 2026 (eski kasa 13–21 + AsilPOS 22 Kasım)", { 
       [1_065, 1_065, 1_270, { count: 6, value: 1_125 }, { ikram: 130, odenmez: 935, zayi: 0, sale: { listValue: 7_440, discounts: 90, zTotal: 6_285 } }],
     );
     const { asilposIkramCheck } = await import("../src/lib/asilpos/ikram");
-    assert.equal(asilposIkramCheck(dw.asilpos.offRevenue!, dw.asilpos.listValue, dw.asilpos.byKind), null, "AsilPOS'un toplamları listeyi ve Z'nin eşitliğini tutuyor (7.440 − 90 − 130 − 935 = 6.285)");
+    assert.equal(asilposIkramCheck(dw.asilpos.offRevenue!, dw.asilpos.listValue, ANA_PARA_BICIMI, dw.asilpos.byKind), null, "AsilPOS'un toplamları listeyi ve Z'nin eşitliğini tutuyor (7.440 − 90 − 130 − 935 = 6.285)");
     // Gün görünümünün ayrıntısı
     const kasa = await import("../src/server/data/asilpos-day");
     const detail = await kasa.loadAsilposDayDetail(S, db, ASILPOS_SUBE);
@@ -255,7 +256,7 @@ describe("kabul: Marina Kasım 2026 (eski kasa 13–21 + AsilPOS 22 Kasım)", { 
     const bank = await kasa.loadAsilposBankPos(S, db, ASILPOS_SUBE);
     assert.ok(bank, "Pavo karşılaştırması");
     const { pavoView } = await import("../src/lib/asilpos/bank-pos");
-    assert.deepEqual([bank.pavoCard, bank[TEL_KART_ALANI], r2(day.z.card - day.offDevice!.card), pavoView(bank).state], [4_160, 4_160, 4_160, "uyumlu"]);
+    assert.deepEqual([bank.pavoCard, bank[TEL_KART_ALANI], r2(day.z.card - day.offDevice!.card), pavoView(bank, ANA_PARA_BICIMI).state], [4_160, 4_160, 4_160, "uyumlu"]);
     // Kasa raporunun kart karşılaştırması da aynı kuralla: yazarkasa kartı ve banka gün sonu 4.160 yazılınca fark yok
     const laf = await kasa.loadAsilposDay(S, db, ASILPOS_SUBE);
     // okcCard: AsilPOS'un cihaz belgelerinin kartı (okc.card; otomatik raporun yazarkasa kartı bununla aynıysa bahşiş düşülmez)

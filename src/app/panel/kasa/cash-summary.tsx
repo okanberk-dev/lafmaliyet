@@ -33,6 +33,7 @@ import { okcHasFigures, okcReconcile } from "@/lib/okc-z";
 import { dayMonthTR } from "@/lib/reminders";
 import { handedOverLine } from "@/lib/teslim";
 import { cn } from "@/lib/utils";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { clearOkcCumulative } from "@/server/actions/cash-report";
 
 /**
@@ -50,7 +51,7 @@ export function AsilposDiffList({ diffs }: { diffs: readonly AsilposDiff[] | nul
         <ul className="list-disc pl-4">
           {diffs.map((d) => (
             <li key={d.field} className="break-words">
-              {asilposDiffText(d)}
+              {asilposDiffText(d, ANA_PARA_BICIMI)}
             </li>
           ))}
         </ul>
@@ -84,7 +85,7 @@ export const DIFF_TONE = { short: "red", over: "amber", even: "green" } as const
 export function DiffHeadline({ diff, className, live }: { diff: number; className?: string; live?: boolean }) {
   const kind = diffKind(diff);
   return (
-    <p aria-live={live ? "polite" : undefined} className={cn("text-3xl font-semibold tracking-tight tabular", kind === "short" ? "text-bad" : kind === "over" ? "text-warn" : "text-good", className)}>{diffText(diff)}</p>
+    <p aria-live={live ? "polite" : undefined} className={cn("text-3xl font-semibold tracking-tight tabular", kind === "short" ? "text-bad" : kind === "over" ? "text-warn" : "text-good", className)}>{diffText(diff, ANA_PARA_BICIMI)}</p>
   );
 }
 
@@ -189,7 +190,7 @@ export function CashBreakdown({
             label={<>Açılış (<Terim ad="devir">devir</Terim>)</>}
             value={money(report.openingCash)}
             tone={carry ? "warn" : undefined}
-            sub={carry ? `Önceki rapor (${dayMonthTR(carry.prevDate)}) devri ${money(carry.carry)} · ${carryDiffText(carry)}` : null}
+            sub={carry ? `Önceki rapor (${dayMonthTR(carry.prevDate)}) devri ${money(carry.carry)} · ${carryDiffText(carry, ANA_PARA_BICIMI)}` : null}
             subWarn
           />
         )}
@@ -215,8 +216,8 @@ export function CashBreakdown({
           <>
             <Line label="= Olması gereken" value={money(c.expectedCash)} strong />
             <Line label="Sayılan" value={money(report.countedCash)} strong />
-            <Line label="Fark" value={diffText(c.cashDiff)} strong tone={c.kind === "short" ? "bad" : c.kind === "over" ? "warn" : "good"} />
-            {report.handedOver ? <Line label="Teslim edilen" value={handedOverLine(report.handedOver, report.handedToName ?? null)} /> : null}
+            <Line label="Fark" value={diffText(c.cashDiff, ANA_PARA_BICIMI)} strong tone={c.kind === "short" ? "bad" : c.kind === "over" ? "warn" : "good"} />
+            {report.handedOver ? <Line label="Teslim edilen" value={handedOverLine(report.handedOver, report.handedToName ?? null, ANA_PARA_BICIMI)} /> : null}
             <Line
               label="Ertesi güne devir"
               value={money(c.carryOver)}
@@ -299,7 +300,7 @@ function OkcBreakdown({
   /** Günün kasası (karşılaştırma satırları onun adıyla; denetim E-39) */
   kasa: "Eski kasa" | "AsilPOS";
 }) {
-  const lines = okcReconcile({ ...f, bankPos: f.bankPos ?? null }, audience, kasa);
+  const lines = okcReconcile({ ...f, bankPos: f.bankPos ?? null }, audience, ANA_PARA_BICIMI, kasa);
   const head = [f.okcZNo ? `Z no ${f.okcZNo}` : null, f.okcReceipts ? `${f.okcReceipts} fiş` : null].filter(Boolean).join(" · ");
   return (
     <section aria-label="Yazarkasa Z raporu">

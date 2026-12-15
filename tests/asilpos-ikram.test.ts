@@ -23,6 +23,7 @@ import {
   unmatchedIkramNames,
   type AsilposIkramData,
 } from "../src/lib/asilpos/ikram";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
 
@@ -172,15 +173,15 @@ test("motor: AsilPOS'ta zayi yazılan satır zayi olarak bir kez girer, ikram ol
 });
 
 test("kasa e-postası: AsilPOS gününde ikram AsilPOS'un iki rakamıyla karşılaştırılır; panelin uyarısı çıkmaz", () => {
-  assert.equal(asilposIkramCheck(340, 340), null);
-  assert.equal(asilposIkramCheck(340, 339.5), null, "1 TL'den az fark yok sayılır");
+  assert.equal(asilposIkramCheck(340, 340, ANA_PARA_BICIMI), null);
+  assert.equal(asilposIkramCheck(340, 339.5, ANA_PARA_BICIMI), null, "1 TL'den az fark yok sayılır");
   // Z büyük: listeye girmeyen ödenmez satır; Z küçük: listede kalan iptal edilmiş adisyonun ikramı
   assert.equal(
-    plain(asilposIkramCheck(520, 340)),
+    plain(asilposIkramCheck(520, 340, ANA_PARA_BICIMI)),
     "AsilPOS'un ödenmez tutarı (Z) ikram ve zayi listesinden 180 ₺ fazla: AsilPOS'ta ödenmez işaretlenen ama listeye girmeyen satır olabilir.",
   );
   assert.equal(
-    plain(asilposIkramCheck(640, 760)),
+    plain(asilposIkramCheck(640, 760, ANA_PARA_BICIMI)),
     "AsilPOS'un ödenmez tutarı (Z) ikram ve zayi listesinden 120 ₺ az: iptal edilen adisyonun ikramı listede kalmış olabilir.",
   );
   const f: CashReportFields & { discounts: number | null } = {
@@ -204,7 +205,7 @@ test("kasa e-postası: AsilPOS gününde ikram AsilPOS'un iki rakamıyla karşı
     note: null,
     discounts: 0,
   };
-  const meta = { by: "Ayşe", revision: 1, submittedAt: new Date("2026-11-12T22:00:00+03:00"), kasa: "AsilPOS" as const };
+  const meta = { by: "Ayşe", revision: 1, submittedAt: new Date("2026-11-12T22:00:00+03:00"), kasa: "AsilPOS" as const, para: ANA_PARA_BICIMI };
   // Bugünkü (ModPOS) kural: ödenmez tutarı paneldeki ikramla
   const modpos = renderCashReport(f, { ...meta, kasa: "Eski kasa", ikramValue: 170 });
   assert.match(plain(modpos.html), /Eski kasanın ödenmez tutarı panelde kayıtlı ikramdan 170 ₺ fazla: kaydı eksik ikram olabilir\./);

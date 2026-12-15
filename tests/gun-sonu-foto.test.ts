@@ -19,6 +19,7 @@ import { OCR_MODEL, PHOTO_CHEAP_MODEL, PHOTO_STRONG_MODEL, photoModelsOf, readin
 import { parseAmountTR, parsePavoOcr, type OcrLine } from "../src/lib/photo-read/pavo-ocr";
 import { OKC_SHORT_TASK, OKC_TASK } from "../src/lib/photo-read/prompts";
 import type { KasaOkc } from "../src/lib/photo-read/schemas";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const plain = (v: string) => v.replace(/[\u00a0\u202f]/g, " ");
 const DAY = "2026-11-24";
@@ -85,7 +86,7 @@ const OKC: PosOkc = {
   vat: [{ rate: 10, total: 1_190, vat: 108.18 }],
 };
 const REPORT = { bankPos: 995, okcZNo: "7", okcTotal: 1_190, okcCash: 390, okcCard: 800, okcMealCard: 0, okcOther: 0, okcVat: [{ rate: 10, total: 1_190, vat: 108.18 }], asilposZNo: "7" };
-const check = (reads: Parameters<typeof asilposPhotoCheck>[0]["reads"]) => asilposPhotoCheck({ day: DAY, reads, bankPos: BANK, okc: OKC, report: REPORT }, NOW);
+const check = (reads: Parameters<typeof asilposPhotoCheck>[0]["reads"]) => asilposPhotoCheck({ day: DAY, reads, bankPos: BANK, okc: OKC, report: REPORT }, ANA_PARA_BICIMI, NOW);
 
 // ——— Modeller: ayardan, sabitler varsayılan ———
 
@@ -353,7 +354,7 @@ test("Kodla okuma: basılmış ama güvenle okunmamış İADE ya da NET batch tu
   const bank: BankPos = { ...BANK, batchNo: "000279", batches: [batch("000279", 755)], dayCard: 755, acquirers: [{ name: "Garanti BBVA", count: 3, total: 755 }] };
   const slip = (refund: string, net: string) =>
     parsePavoOcr(["PAVO", "TARİH: 24.11.2026 SAAT: 23:10", "BANKA GÜN SONU", "GARANTİ BBVA", "BATCH NO: 000279", "SATIŞ TOPLAMI 800,00", refund, net].map((l) => line(l))).raw;
-  const run = (raw: KasaOkc, bankPos: number | null) => asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw, error: null, source: "kod" }], bankPos: bank, okc: OKC, report: { ...REPORT, bankPos } }, NOW);
+  const run = (raw: KasaOkc, bankPos: number | null) => asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw, error: null, source: "kod" }], bankPos: bank, okc: OKC, report: { ...REPORT, bankPos } }, ANA_PARA_BICIMI, NOW);
   // İADE ve NET basılmış, ikisi de düşük güvenle okunmuş
   const both = run(slip("İADE TOPLAMI 45,00(50)", "NET TOPLAM 755,00(50)"), 755);
   assert.equal(both.state, "belirsiz", JSON.stringify(both.rows));

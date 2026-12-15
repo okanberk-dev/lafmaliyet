@@ -16,7 +16,7 @@ import { z } from "zod";
 import { ALL_BRANCHES, anaParaSubesi, selectedChannel, sortBranches, tillBranches, toplamaSubeleri, type BranchRow } from "@/lib/branches";
 import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import { businessDate } from "@/lib/cash-report";
-import { dateTimeTR } from "@/lib/format";
+import { dateTimeTR, type ParaBicimi } from "@/lib/format";
 import { pavoView } from "@/lib/asilpos/bank-pos";
 import type { BankPos, PosDayZ, PosIadeler, PosOkc, PosPayment } from "@/lib/asilpos/day";
 import { IADELER_OKUNAMADI_TEXT, iadeNetCiro, iadeNedenAdi, iadeVar } from "@/lib/asilpos/iadeler";
@@ -30,6 +30,7 @@ import { zGun, zLimit } from "@/lib/mcp/schemas";
 import { addDays } from "@/lib/reminders";
 import { daysLeftText, stockQty, STOCK_ESTIMATE_PATH, type StockEstimateLine, type StockEstimate } from "@/lib/stock-estimate";
 import { clockOf, DAY_NAMES, shiftMinutes, shiftTimes, weekStart, type ShiftCell } from "@/lib/vardiya";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 
 import type { AssistantTool, ToolContext } from "./tool-adapter";
 
@@ -241,10 +242,10 @@ function requireAdmin(ctx: ToolContext) {
 }
 
 /** Kasa farkının sözlü durumu (1 ₺'nin altı tutuyor sayılır) */
-function diffWord(d: number | null): string {
+function diffWord(d: number | null, para: ParaBicimi): string {
   if (d === null) return "sayım yok (AsilPOS'ta gün sonu sayımı yapılmadı)";
   if (Math.abs(d) < 1) return "tuttu";
-  return d < 0 ? `eksik ${r2(Math.abs(d)).toLocaleString("tr-TR")} ₺` : `fazla ${r2(d).toLocaleString("tr-TR")} ₺`;
+  return d < 0 ? `eksik ${r2(Math.abs(d)).toLocaleString("tr-TR")} ${para.simge}` : `fazla ${r2(d).toLocaleString("tr-TR")} ${para.simge}`;
 }
 
 const Z_FIELD: Record<PosPayment["zField"], string> = { cash: "nakit", card: "kart", meal_card: "yemek kartı", online: "online", other: "diğer" };
@@ -298,13 +299,13 @@ function iadeSummary(z: PosDayZ, b: DayEndRead["iadeler"]) {
   };
 }
 
-function dayEndRow(date: string, branch: BranchRow, end: DayEndRead, ik: DayIkramRead | null, totals: Map<string, number>) {
+function dayEndRow(date: string, branch: BranchRow, end: DayEndRead, ik: DayIkramRead | null, totals: Map<string, number>, para: ParaBicimi) {
   const z = end.z;
   const iade = iadeSummary(z, end.iadeler);
   const iadeNakit = iade && "nakit" in iade && iade.nakit > 0 ? iade.nakit : null;
   const { yesterday, lastWeek } = compareDays(date);
   const cmp = (d: string) => (totals.has(d) ? { gun: d, zToplam: r2(totals.get(d)!) } : null);
-  const pavo = end.bankPos ? pavoView(end.bankPos) : null;
+  const pavo = end.bankPos ? pavoView(end.bankPos, para) : null;
   const pct = (other: number | undefined) => (other ? r2(((z.zTotal - other) / other) * 100) : null);
   return {
     gun: date,
@@ -330,7 +331,7 @@ function dayEndRow(date: string, branch: BranchRow, end: DayEndRead, ik: DayIkra
       olmasiGerekenNakit: r2n(z.expectedCash ?? null),
       sayilanNakit: r2n(z.countedCash),
       kasaFarki: r2n(z.cashDiff),
-      durum: diffWord(z.cashDiff),
+      durum: diffWord(z.cashDiff, para),
     },
     odemeTurleri: end.payments
       .filter((p) => p.amount !== 0 || p.count !== 0)
@@ -403,7 +404,7 @@ export function gunSonu(deps: ReadToolDeps): AssistantTool<typeof gunSonuInput> 
             });
             return;
           }
-          out.push(dayEndRow(d, b, end, ikram, totals));
+          out.push(dayEndRow(d, b, end, ikram, totals, ANA_PARA_BICIMI));
         });
       }
       if (earliestSwitchDay(switchDays) === null) uyarilar.push("AsilPOS'a geçiş günü seçilmemiş: bütün şubeler eski kasada.");

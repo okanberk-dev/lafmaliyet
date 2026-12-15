@@ -20,7 +20,7 @@ import { DEFAULT_BRANCH_ID } from "./branches";
 import type { FieldSource, Month, MonthField, TillMonth } from "./calc/types";
 import { dayRevenue } from "./cash-revenue";
 import { MONTH_NAMES } from "./constants";
-import { money } from "./format";
+import type { ParaBicimi } from "./format";
 import { posFromOf, type PosFroms } from "./pos/tills";
 import { addDays, dayAblativeTR, dayLocativeTR, monthEnd } from "./reminders";
 import { kurus } from "./money";
@@ -660,7 +660,7 @@ function partialHead(t: Pick<TillMonth, "partialFrom" | "modpos">): string {
  * raporu yoksa null. Ayda ModPOS föyünden sayılan gün varsa söylenir: "… kasa raporlarından (15 gün ModPOS föyünden
  * sayıldı)"; ayın bütün satırları föyse "… ModPOS föyünden" (docs/arsiv/MODPOS-API.md › Ay rakamına yedek).
  */
-export function kasaMonthLine(info: Month | undefined): string | null {
+export function kasaMonthLine(info: Month | undefined, para: ParaBicimi): string | null {
   const t = info?.kasa?.till;
   if (!info || !t) return null;
   if (t.partialFrom) return `${partialHead(t)}; bu ayın açık gün ve cirosu elle girilir`;
@@ -671,12 +671,12 @@ export function kasaMonthLine(info: Month | undefined): string | null {
   const days = info.sources?.openDays;
   const pos = info.sources?.posRevenue;
   // Ciro kasadan geliyorsa ve Z toplamlarının içinden ödenmez düştüyse söylenir (docs/KASA-RAPORU.md › Ciro ve ödenmez)
-  const off = pos === "kasa" && t.offInPos ? ` (ödenmez / ikram ${money(t.offInPos)} düşüldü)` : "";
+  const off = pos === "kasa" && t.offInPos ? ` (ödenmez / ikram ${para.money(t.offInPos)} düşüldü)` : "";
   if (days === "kasa" && pos === "kasa") return `Bu ayın açık gün ve cirosu ${fromTill}${off}`;
   const k = info.kasa!.values;
   if (days === "manual" && pos === "manual") {
     return k.openDays !== null && k.posRevenue !== null
-      ? `Bu ayın açık gün ve cirosu elle girildi (${inTill} ${k.openDays} gün, ${money(k.posRevenue)}${foy && !onlyFoy ? `; ${foy} günü eski kasa kaydından` : ""})`
+      ? `Bu ayın açık gün ve cirosu elle girildi (${inTill} ${k.openDays} gün, ${para.money(k.posRevenue)}${foy && !onlyFoy ? `; ${foy} günü eski kasa kaydından` : ""})`
       : "Bu ayın açık gün ve cirosu elle girildi";
   }
   if (days === "kasa") return `Bu ayın açık günü ${fromTill}, cirosu elle girildi`;

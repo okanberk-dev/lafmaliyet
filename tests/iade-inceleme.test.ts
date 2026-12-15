@@ -20,6 +20,7 @@ import { asilposDayOf, formAsilposDay, formOutsAuto, formOutsTotal } from "../sr
 import { computeCash, type CashReportFields } from "../src/lib/cash-report";
 import { buildPackageWorkbook, IADE_PACKAGE_NOTE, type PackageData } from "../src/lib/muhasebe/paket";
 import { prefillPlan } from "../src/lib/photo-read/kasa";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { readTools, type DayEndRead, type ReadToolContext, type ReadToolDeps } from "../src/server/ai/assistant/read-tools";
 import { runToolUse } from "../src/server/ai/assistant/tool-adapter";
 
@@ -164,7 +165,7 @@ test("muhasebe paketi: önceki gün iadeleri ayrı sekmede (sayı, toplam, nakit
 
 test("form: Kasadan çıkanlar boşken Gün içinde çıkan boş kalır, AsilPOS harcama + teslim + iadeyle doldurur (fark kasanınki)", () => {
   const d = oku(GOVDE);
-  const day = asilposDayOf(d.z, RECEIVED, d.offDevice ?? null, d.okc ?? null, d.iadeler);
+  const day = asilposDayOf(d.z, RECEIVED, ANA_PARA_BICIMI, d.offDevice ?? null, d.okc ?? null, d.iadeler);
   // Satır yok: alan boş (iade tek başına yazılmaz)
   assert.equal(formOutsAuto(0, 0, day.till), null);
   const plan = prefillPlan(day.prefill, { cashOut: "" });
@@ -234,8 +235,8 @@ test("okunamayan blok: gün okunur, nedeni sonuçta; otomatik raporun notu ve g�
   assert.equal(iadelerOkunamadiOf(null), null);
 
   const d = r.data;
-  const plain = autoValuesOf(d.date, d.z, { count: 0, total: 0, note: null }, null, {});
-  const flagged = autoValuesOf(d.date, d.z, { count: 0, total: 0, note: null }, null, {}, 0, true);
+  const plain = autoValuesOf(d.date, d.z, { count: 0, total: 0, note: null }, null, ANA_PARA_BICIMI, {});
+  const flagged = autoValuesOf(d.date, d.z, { count: 0, total: 0, note: null }, null, ANA_PARA_BICIMI, {}, 0, true);
   const plainNote = typeof plain.note === "string" ? plain.note : "";
   const note = typeof flagged.note === "string" ? flagged.note : "";
   assert.ok(!plainNote.includes("iade"), plainNote);
@@ -276,7 +277,7 @@ test("okunamayan blok: gün okunur, nedeni sonuçta; otomatik raporun notu ve g�
   assert.match(ingest, /action: "Önceki gün iadeleri okunamadı \(AsilPOS\)"/);
   assert.match(ingest, /storePosDay\(db, parsed\.data, now, expected, parsed\.iadelerOkunamadi !== undefined/);
   const gun = read("src/server/asilpos/gun-sonu.ts");
-  assert.match(gun, /carry, device, iade, day\.iadelerOkunamadi\);/);
+  assert.match(gun, /carry, ANA_PARA_BICIMI, device, iade, day\.iadelerOkunamadi\);/);
   assert.match(gun, /\.\.\.\(day\.iadelerOkunamadi \? \{ iadelerOkunamadi: true \} : \{\}\),/);
 });
 
@@ -301,7 +302,7 @@ test("iadeler: kasa listeyi erken de kesebilir (liste sayıdan kısa): belgeleri
 
 test("tarayıcıya giden AsilPOS gününde iade bloğu yok (form yalnız till.iade'yi kullanır); raporun eklerinde belgesiz özet", () => {
   const d = oku(GOVDE);
-  const day = asilposDayOf(d.z, RECEIVED, d.offDevice ?? null, d.okc ?? null, d.iadeler);
+  const day = asilposDayOf(d.z, RECEIVED, ANA_PARA_BICIMI, d.offDevice ?? null, d.okc ?? null, d.iadeler);
   assert.ok("iadeler" in day);
   const form = formAsilposDay(day);
   assert.equal("iadeler" in form, false);
@@ -309,13 +310,13 @@ test("tarayıcıya giden AsilPOS gününde iade bloğu yok (form yalnız till.ia
   assert.deepEqual(form.prefill, day.prefill);
   assert.doesNotMatch(JSON.stringify(form), /payments|R-000001|Latte|Kredi kartı/);
   // İadesiz gün (kafe) aynen döner; null da
-  const kafe = asilposDayOf(d.z, RECEIVED, null, null, null);
+  const kafe = asilposDayOf(d.z, RECEIVED, ANA_PARA_BICIMI, null, null, null);
   assert.equal(formAsilposDay(kafe), kafe);
   assert.equal(formAsilposDay(null), null);
   // Ekler (ay görünümü ve WhatsApp metni tarayıcıya da gider): belgesiz özet, metin aynı
   const ozet = iadeOzetiOf(d.iadeler!);
   assert.equal("docs" in ozet, false);
-  assert.deepEqual(iadeTextLines(ozet, d.z.zTotal), iadeTextLines(d.iadeler, d.z.zTotal));
+  assert.deepEqual(iadeTextLines(ozet, d.z.zTotal, ANA_PARA_BICIMI), iadeTextLines(d.iadeler, d.z.zTotal, ANA_PARA_BICIMI));
   assert.match(read("src/server/data/cash-photos.ts"), /\.\.\.\(iadeler \? \{ iadeler: iadeOzetiOf\(iadeler\) \} : \{\}\),/);
   // İstemci bileşenlerine giden günler formAsilposDay'den geçer: Kasa raporu formu, geç rapor, Onaylar kartı
   const page = read("src/app/panel/kasa/page.tsx");

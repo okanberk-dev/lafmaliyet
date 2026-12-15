@@ -10,7 +10,7 @@
 
 import { ALL_BRANCHES, type BranchScope } from "./branches";
 import { priceProduct, type Model } from "./calc/engine";
-import { dateTR, num, tl2, tlUnit } from "./format";
+import { dateTR, num, tl2, tlUnit, type ParaBicimi } from "./format";
 import { sameFactor, type PackEvidence } from "./product-match";
 import { addDays } from "./reminders";
 import { bulkUnit } from "./supplier-prices";
@@ -489,21 +489,21 @@ export function holdLogText(h: { name: string; pct: number | null; supplier: str
  * Onay beklerken maliyete etkisi: şimdiki fiyatı olan hammadde onu kullanır; ilk fiyatı bekleyenin (şimdiki fiyatı yok)
  * maliyeti 0 ₺ sayılır ("şimdiki fiyatla" demek maliyetin doğru olduğunu sandırırdı)
  */
-export function holdEffectSentence(items: { pct: number | null }[]): string {
+export function holdEffectSentence(items: { pct: number | null }[], para: ParaBicimi): string {
   const first = items.some((i) => i.pct === null);
   const jump = items.some((i) => i.pct !== null);
-  if (first && !jump) return "Onaylanana kadar maliyetlerde 0 ₺ sayılır.";
-  if (first) return "Onaylanana kadar maliyetler şimdiki fiyatla hesaplanır; ilk fiyatı bekleyenler 0 ₺ sayılır.";
+  if (first && !jump) return `Onaylanana kadar maliyetlerde 0 ${para.simge} sayılır.`;
+  if (first) return `Onaylanana kadar maliyetler şimdiki fiyatla hesaplanır; ilk fiyatı bekleyenler 0 ${para.simge} sayılır.`;
   return "Onaylanana kadar maliyetler şimdiki fiyatla hesaplanır.";
 }
 
 /** Genel bakış ve zil metni (insights.Alert biçimi); bekleyen yoksa null */
-export function holdAlert(holds: { name: string; pct: number | null }[]): { level: "warning"; title: string; detail: string; href: string } | null {
+export function holdAlert(holds: { name: string; pct: number | null }[], para: ParaBicimi): { level: "warning"; title: string; detail: string; href: string } | null {
   if (!holds.length) return null;
   return {
     level: "warning",
     title: `Fiyat onayı: ${holds.length} hammadde`,
-    detail: `${holdReasonSentence(holds)}: ${holdsSummary(holds)}. ${holdEffectSentence(holds)}`,
+    detail: `${holdReasonSentence(holds)}: ${holdsSummary(holds)}. ${holdEffectSentence(holds, para)}`,
     href: HOLDS_HREF,
   };
 }

@@ -8,6 +8,7 @@ import { cashEmailKey, cashEmailSections, cashLogKey, type CashTextSection } fro
 import { countAttention } from "@/lib/kor-sayim";
 import { allDroppedSentence, type DroppedRecipient } from "@/lib/notify-recipients";
 import type { TillOnlineRow } from "@/lib/site-sales/calc";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { cashCountsOn } from "@/server/cash/blind-count";
@@ -46,7 +47,7 @@ export function allDroppedText(dropped: readonly DroppedRecipient[]): string {
 export async function reportTextSections(row: typeof s.cashReports.$inferSelect, branchName: string | null): Promise<CashTextSection[]> {
   const dto = toCashDTO(row);
   const [extras, integrity, waste] = await Promise.all([cashReportExtras(dto), cashReportIntegrity(dto), dayWaste(row.date, row.branchId)]);
-  return cashEmailSections({ ...dto, okcOutside: row.okcOutside }, { by: dto.submittedByName, revision: dto.revision, waste, branchName, ...extras, ...integrity });
+  return cashEmailSections({ ...dto, okcOutside: row.okcOutside }, { by: dto.submittedByName, revision: dto.revision, waste, branchName, ...extras, ...integrity, para: ANA_PARA_BICIMI });
 }
 
 /**
@@ -108,7 +109,8 @@ export async function emailReport(
       device: (kind && kind !== "diger") || registerNo ? { label: kind && kind !== "diger" ? tillDeviceLabel(kind) : null, registerNo } : null,
       ...extras,
       ...integrity,
-      blindCount: countAttention(counts, row.countedCash),
+      blindCount: countAttention(counts, row.countedCash, ANA_PARA_BICIMI),
+      para: ANA_PARA_BICIMI,
     });
     const notify = await loadNotifySettings();
     const res = await sendEmail({ from: resolveFrom(notify.from), to: recipients, ...msg, idempotencyKey: o.idempotencyKey ?? cashEmailKey(row) });

@@ -30,6 +30,7 @@ import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { signedHeaders, SIGNATURE_HEADER, TIMESTAMP_HEADER } from "../src/lib/karaoke/signature";
 import { DURUM_ANAHTARI, ESKI_KASA_KAYNAGI, GECIS_GUNU_AYARI, SUBE_AYAR_GRUBU, TEL_KAYNAK, TEL_KART_ALANI } from "../src/lib/asilpos/eski-adlar";
 import { pavoDiff, pavoState, pavoView } from "../src/lib/asilpos/bank-pos";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -341,7 +342,7 @@ describe("Çok şubeli AsilPOS: veritabanında", { skip: !SERVER_URL && "ASILPOS
       const [cashReport] = await db.select().from(s.cashReports).where(and(eq(s.cashReports.date, D3), eq(s.cashReports.branchId, id)));
       const stored = (await db.execute<{ pos_source: string }>(sql`SELECT pos_source FROM branches WHERE id = ${id}`))[0].pos_source;
       return {
-        snap: strip({ res, rep, raw, sales, outs: [...outs], kasa, till, commission, kasaMi, auto, cashReport, pavo: rep?.bankPos ? pavoView(rep.bankPos) : null }),
+        snap: strip({ res, rep, raw, sales, outs: [...outs], kasa, till, commission, kasaMi, auto, cashReport, pavo: rep?.bankPos ? pavoView(rep.bankPos, ANA_PARA_BICIMI) : null }),
         rep,
         raw,
         res,

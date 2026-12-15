@@ -25,6 +25,7 @@ import { parsePosDay } from "../src/lib/asilpos/day";
 import { parseKasaFoyu, type KasaFoyu } from "../src/lib/modpos/foy";
 import { MODPOS_FALLBACK_KEY } from "../src/lib/modpos/gecmis";
 import { addDays } from "../src/lib/reminders";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -251,7 +252,7 @@ describe("Eski kasa kaydı ay rakamına yedek: veritabanında", { skip: !SERVER_
     assert.equal(off.kasa?.till.partialFrom, "2026-10-16");
     assert.deepEqual([off.posRevenue, off.sources?.posRevenue], [null, "none"]);
     assert.equal("modpos" in off.kasa!.till, false);
-    assert.equal(kasaMonthLine(off)?.replace(/ /g, " "), "Kasa raporları 16 Ekim'de başladı; bu ayın açık gün ve cirosu elle girilir");
+    assert.equal(kasaMonthLine(off, ANA_PARA_BICIMI)?.replace(/ /g, " "), "Kasa raporları 16 Ekim'de başladı; bu ayın açık gün ve cirosu elle girilir");
 
     await fallback(true);
     const on = await october();
@@ -264,7 +265,7 @@ describe("Eski kasa kaydı ay rakamına yedek: veritabanında", { skip: !SERVER_
     assert.equal(t.posRevenue, 15 * 10_000 + 15 * 28_450.5);
     assert.equal(t.discountDays, 15, "föyde indirim yok");
     assert.deepEqual([on.posRevenue, on.sources?.posRevenue, on.openDays], [t.posRevenue, "kasa", 30]);
-    assert.equal(kasaMonthLine(on), "Bu ayın açık gün ve cirosu kasa raporlarından (15 gün eski kasa kaydından sayıldı)");
+    assert.equal(kasaMonthLine(on, ANA_PARA_BICIMI), "Bu ayın açık gün ve cirosu kasa raporlarından (15 gün eski kasa kaydından sayıldı)");
 
     // Kasa sayfasının hesabı (ayın raporları + AsilPOS + föy, ilk satır ve ilk kasa raporu ayrı): aynı satır
     const monthRows = (await reports.tillRows(db)).filter((r) => r.date.slice(0, 7) === "2026-10" && !r.source);
@@ -273,7 +274,7 @@ describe("Eski kasa kaydı ay rakamına yedek: veritabanında", { skip: !SERVER_
     const firstModpos = await reports.firstModposTillDay(db);
     const firstRow = firstModpos !== null && (firstEver === null || firstModpos < firstEver) ? firstModpos : firstEver;
     const [kasa] = tillMonths([...monthRows, ...monthModpos], "2026-11-02", firstRow, undefined, undefined, firstEver ?? undefined);
-    assert.equal(kasaMonthLine(resolveMonth("2026-10", undefined, kasa)), kasaMonthLine(on));
+    assert.equal(kasaMonthLine(resolveMonth("2026-10", undefined, kasa), ANA_PARA_BICIMI), kasaMonthLine(on, ANA_PARA_BICIMI));
     assert.deepEqual([kasa.posRevenue, kasa.openDays, kasa.partialFrom, kasa.missing], [t.posRevenue, t.openDays, t.partialFrom, t.missing]);
 
     // Rapor girilince rapor kazanır: föy günü raporlu olur

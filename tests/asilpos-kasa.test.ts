@@ -21,6 +21,7 @@ import { asilposDiffs, asilposDiffsLine, asilposDiffText } from "../src/lib/asil
 import { asilposCardExtra, asilposDayOf, asilposHandedGap, asilposOutsCheck, asilposPrefill, asilposSummary } from "../src/lib/asilpos/prefill";
 import { okcReconcile } from "../src/lib/okc-z";
 import { prefillPlan } from "../src/lib/photo-read/kasa";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
@@ -50,7 +51,7 @@ const Z: PosDayZ = posZSchema.parse({
   cashIn: 1_300,
   expectedCash: 9_350,
 });
-const DAY = asilposDayOf(Z, "2026-11-12T00:30:00.000Z");
+const DAY = asilposDayOf(Z, "2026-11-12T00:30:00.000Z", ANA_PARA_BICIMI);
 
 /** Personelin AsilPOS'tan doldurup gönderdiği rapor (Teslim Kasadan çıkanlar'da) */
 const report = (o: Partial<CashReportFields> = {}): CashReportFields => ({
@@ -92,11 +93,11 @@ test("E-40: kasa e-postasının anahtarı rapor satırına özgü; silinip aynı
 
 test("E-09: AsilPOS'tan farklı yazılan: sayılan nakit 9.350 (AsilPOS 9.000); aynı yazılan rapor fark vermez", () => {
   assert.deepEqual(asilposDiffs(report(), DAY), []);
-  const z9000 = asilposDayOf({ ...Z, countedCash: 9_000 }, DAY.receivedAt);
+  const z9000 = asilposDayOf({ ...Z, countedCash: 9_000 }, DAY.receivedAt, ANA_PARA_BICIMI);
   const diffs = asilposDiffs(report(), z9000);
   assert.deepEqual(diffs.map((d) => d.field), ["countedCash"]);
-  assert.equal(plain(asilposDiffText(diffs[0])), "Sayılan nakit 9.350 ₺ (AsilPOS'ta 9.000 ₺)");
-  assert.equal(plain(asilposDiffsLine(diffs)!), "AsilPOS'tan farklı yazılan: Sayılan nakit 9.350 ₺ (AsilPOS'ta 9.000 ₺)");
+  assert.equal(plain(asilposDiffText(diffs[0], ANA_PARA_BICIMI)), "Sayılan nakit 9.350 ₺ (AsilPOS'ta 9.000 ₺)");
+  assert.equal(plain(asilposDiffsLine(diffs, ANA_PARA_BICIMI)!), "AsilPOS'tan farklı yazılan: Sayılan nakit 9.350 ₺ (AsilPOS'ta 9.000 ₺)");
   // Z alanları alan alan; boş bırakılan isteğe bağlı alan (Z no, fiş, ödenmez, indirim) farklı sayılmaz
   const z = asilposDiffs(report({ cash: 11_900, zNo: "15", receipts: null, offRevenue: null, discounts: null }), DAY);
   assert.deepEqual(
@@ -107,7 +108,7 @@ test("E-09: AsilPOS'tan farklı yazılan: sayılan nakit 9.350 (AsilPOS 9.000); 
     ],
   );
   // AsilPOS'ta sayım yoksa sayılan karşılaştırılmaz
-  assert.deepEqual(asilposDiffs(report({ countedCash: 9_000 }), asilposDayOf({ ...Z, countedCash: null }, DAY.receivedAt)), []);
+  assert.deepEqual(asilposDiffs(report({ countedCash: 9_000 }), asilposDayOf({ ...Z, countedCash: null }, DAY.receivedAt, ANA_PARA_BICIMI)), []);
 });
 
 test("E-09: teslim sayımdan sonra yazıldıysa (Teslim edilen) aynı para iki biçimde: çıkan + teslim ve devir karşılaştırılır", () => {
@@ -129,19 +130,19 @@ test("E-09: teslim sayımdan sonra yazıldıysa (Teslim edilen) aynı para iki b
 
 test("E-35: AsilPOS'un teslimi panelde yoksa formun alanı 450 kalır, öneri 5.450; teslim Kasadan çıkanlar'a eklenince uzlaşır", () => {
   // Panelin Kasadan çıkanlar'ı 450 (fiş): alan kendiliğinden 450, AsilPOS'ta 5.450 (birleşik)
-  const plan = prefillPlan(asilposPrefill(Z), { cashOut: "450", countedCash: "" });
+  const plan = prefillPlan(asilposPrefill(Z, ANA_PARA_BICIMI), { cashOut: "450", countedCash: "" });
   assert.deepEqual(plan.differs.map((d) => [d.field, d.photo]), [["cashOut", 5_450]]);
   assert.deepEqual(plan.fill.map((f) => [f.field, f.text]), [["countedCash", "9350"]]);
   // Bilgi satırı: ne yapılacağı söylenir (öneriyi almak fişsiz çıkış yapardı)
-  const note = asilposOutsCheck(DAY.till, 450)!;
+  const note = asilposOutsCheck(DAY.till, 450, ANA_PARA_BICIMI)!;
   assert.equal(note.level, "info");
   assert.equal(
     plain(note.text),
     "AsilPOS'ta harcama 450 ₺ + teslim 5.000 ₺; Kasadan çıkanlar'da 450 ₺. Teslimi Kasadan çıkanlar'a \"Teslim\" olarak ekleyin; Gün içinde çıkan kendiliğinden 5.450 ₺ olur.",
   );
-  assert.equal(asilposOutsCheck(DAY.till, 5_450), null, "teslim eklendi: uzlaştı");
-  assert.match(plain(asilposOutsCheck(DAY.till, 0)!.text), /Kasadan çıkanlar'a bir şey girilmedi\. 5\.450 ₺ AsilPOS'ta var, panelde yok/);
-  assert.match(plain(asilposOutsCheck(DAY.till, 6_000)!.text), /Panelde 550 ₺ fazla/);
+  assert.equal(asilposOutsCheck(DAY.till, 5_450, ANA_PARA_BICIMI), null, "teslim eklendi: uzlaştı");
+  assert.match(plain(asilposOutsCheck(DAY.till, 0, ANA_PARA_BICIMI)!.text), /Kasadan çıkanlar'a bir şey girilmedi\. 5\.450 ₺ AsilPOS'ta var, panelde yok/);
+  assert.match(plain(asilposOutsCheck(DAY.till, 6_000, ANA_PARA_BICIMI)!.text), /Panelde 550 ₺ fazla/);
   // Teslim eklenince kayıtlı raporun farkı 0 (sahte "5.000 ₺ eksik" yok)
   assert.equal(computeCash(report()).cashDiff, 0);
   assert.equal(computeCash(report({ cashOut: 450 })).cashDiff, -5_000, "öneri alınmadan gönderilirse (teslim girilmedi) 5.000 eksik görünür");
@@ -283,8 +284,8 @@ test("G7: AsilPOS gününde form açılışta AsilPOS'tan dolar (kaydetmez), Z b
 
 test("Metinler: AsilPOS gününde Z bölümü ve 'AsilPOS'tan farklı yazılan'; geçiş günü boşken metin bugünkü gibi", () => {
   const f = { ...report({ countedCash: 9_350 }), okcOutside: null };
-  const diffs = asilposDiffs(f, asilposDayOf({ ...Z, countedCash: 9_000 }, DAY.receivedAt));
-  const base = { by: "Ayşe" };
+  const diffs = asilposDiffs(f, asilposDayOf({ ...Z, countedCash: 9_000 }, DAY.receivedAt, ANA_PARA_BICIMI));
+  const base = { by: "Ayşe", para: ANA_PARA_BICIMI };
   const today = whatsappText(f, base);
   assert.match(today, /\*Eski kasa Z raporu\*/);
   assert.doesNotMatch(today, /AsilPOS/);
@@ -305,17 +306,17 @@ test("G11: AsilPOS'un kartla bahşişi ve cari tahsilatı kart farkından her ok
   const z = posZSchema.parse({ ...Z, cardTips: 120, cardCollections: 400 });
   assert.equal(asilposCardExtra(z), 520);
   assert.equal(asilposCardExtra(Z), 0, "eski gövde");
-  assert.equal(asilposDayOf(z, DAY.receivedAt).cardExtra, 520);
+  assert.equal(asilposDayOf(z, DAY.receivedAt, ANA_PARA_BICIMI).cardExtra, 520);
   const f = report({ bankPos: 8_520 });
   assert.equal(computeCash(f).cardDiff, 520);
   assert.equal(computeCash(withCardExtra(f, 520)).cardDiff, 0);
   assert.equal(withCardExtra(f, 0), f, "AsilPOS'ta yoksa rapor olduğu gibi");
   const okc = { ...f, okcTotal: 20_520, okcCash: 12_000, okcCard: 8_520, okcZNo: "88" };
-  assert.equal(okcReconcile(okc, "staff")[0].tone, "warn");
-  const staff = okcReconcile(withCardExtra(okc, 520), "staff")[0];
+  assert.equal(okcReconcile(okc, "staff", ANA_PARA_BICIMI)[0].tone, "warn");
+  const staff = okcReconcile(withCardExtra(okc, 520), "staff", ANA_PARA_BICIMI)[0];
   assert.equal(staff.tone, "good");
   assert.doesNotMatch(staff.text, /520/, "personelde tutar yok");
-  assert.match(plain(okcReconcile(withCardExtra(okc, 520), "admin")[0].text), /kartla bahşiş ve cari tahsilatı \(520 ₺\) düşüldü/);
+  assert.match(plain(okcReconcile(withCardExtra(okc, 520), "admin", ANA_PARA_BICIMI)[0].text), /kartla bahşiş ve cari tahsilatı \(520 ₺\) düşüldü/);
   // Personelin formu, kayıtlı görünümü ve WhatsApp'ı aynı günün özetini alır (denetim incelemesi D2/U2): personel
   // ekranında sahte kart farkı, WhatsApp'ta "aynı" olmaz
   const page = read("src/app/panel/kasa/page.tsx");
@@ -328,26 +329,26 @@ test("G11: AsilPOS'un kartla bahşişi ve cari tahsilatı kart farkından her ok
   // (satırlar okuyanın rolüyle: müdüre yöneticinin kategorisindeki satırın yalnız tutarı, cashOutsShownTo)
   assert.match(page, /const extras = extrasFrom\(photoInfo, shownOuts, report, asilposState\);[\s\S]*\.\.\.extras,/, "WhatsApp aynı özetle");
   // WhatsApp metni de (personel): kart aynı, tutar yok, düşüldüğü yazar
-  const wa = whatsappText(okc, { by: "Ayşe", kasa: "AsilPOS", cardExtra: 520 });
+  const wa = whatsappText(okc, { by: "Ayşe", kasa: "AsilPOS", cardExtra: 520, para: ANA_PARA_BICIMI });
   // AsilPOS gününde karşılaştırma AsilPOS'un adıyla (denetim E-39)
   assert.match(wa, /✅ Kart AsilPOS ile aynı \(bahşiş \/ cari tahsilatı düşüldü\)/);
   assert.doesNotMatch(plain(wa), /(?<![\d.])520 ₺/, "kartla bahşiş ve cari tahsilatının tutarı yok (8.520 yazarkasa kartı)");
 });
 
 test("G11: personelin formdaki kart sonucu WhatsApp'taki sonuçla aynı (yalnız Banka POS; inceleme D2/U2/U3)", () => {
-  const day = asilposDayOf(posZSchema.parse({ ...Z, cardTips: 150 }), DAY.receivedAt);
+  const day = asilposDayOf(posZSchema.parse({ ...Z, cardTips: 150 }), DAY.receivedAt, ANA_PARA_BICIMI);
   // Personelin gönderdiği: kart AsilPOS'tan 8.000, banka POS 8.150 (bahşiş 150)
   const f = report({ bankPos: 8_150 });
   // Form (okc-card.tsx): modpos.cardExtra = asilpos.cardExtra; kayıtlı görünüm (CashBreakdown) withCardExtra
-  const form = okcReconcile({ ...f, cardExtra: day.cardExtra }, "staff");
+  const form = okcReconcile({ ...f, cardExtra: day.cardExtra }, "staff", ANA_PARA_BICIMI);
   assert.equal(form[0].tone, "good");
   assert.match(form[0].text, /Kart: banka pos ile eski kasa aynı\. AsilPOS'taki kartla bahşiş ve cari tahsilatı düşüldü\./);
   assert.equal(computeCash(withCardExtra(f, day.cardExtra)).cardDiff, 0, "kayıtlı görünümün farkı");
-  const wa = plain(whatsappText(f, { by: "Ayşe", kasa: "AsilPOS", cardExtra: day.cardExtra }));
+  const wa = plain(whatsappText(f, { by: "Ayşe", kasa: "AsilPOS", cardExtra: day.cardExtra, para: ANA_PARA_BICIMI }));
   assert.match(wa, /\*Kart\*\nBanka POS: 8\.150 ₺ ✅ AsilPOS ile aynı \(bahşiş \/ cari tahsilatı düşüldü\)/);
   assert.doesNotMatch(wa, /(?<![\d.])150 ₺/, "personelin metninde tutar yok");
   // Yöneticinin e-postası: satır tutarıyla, fark yok; metin sürümü de söyler
-  const mail = renderCashReport(f, { by: "Ayşe", revision: 1, submittedAt: new Date("2026-11-11T20:00:00Z"), kasa: "AsilPOS", cardExtra: day.cardExtra });
+  const mail = renderCashReport(f, { by: "Ayşe", revision: 1, submittedAt: new Date("2026-11-11T20:00:00Z"), kasa: "AsilPOS", cardExtra: day.cardExtra, para: ANA_PARA_BICIMI });
   const html = plain(mail.html);
   // HTML WhatsApp metninin kart satırıyla (gün sonu e-postası WhatsApp düzeninde; 5 Aralık 2026)
   assert.match(htmlText(html), /Banka POS: 8\.150 ₺ ✅ AsilPOS ile aynı \(AsilPOS kartla bahşiş \+ cari tahsilatı 150 ₺ düşüldü\)/);
@@ -356,13 +357,13 @@ test("G11: personelin formdaki kart sonucu WhatsApp'taki sonuçla aynı (yalnız
   const summary = read("src/app/panel/kasa/cash-summary.tsx");
   assert.match(summary, /<Line label=\{CARD_EXTRA_LABEL\} value=\{audience === "admin" \? money\(cardExtra\) : "düşüldü"\} \/>/);
   // AsilPOS'ta yoksa metin bugünkü gibi
-  assert.equal(plain(whatsappText(report({ bankPos: 8_000 }), { by: "Ayşe" })).includes("düşüldü"), false);
+  assert.equal(plain(whatsappText(report({ bankPos: 8_000 }), { by: "Ayşe", para: ANA_PARA_BICIMI })).includes("düşüldü"), false);
 });
 
 test("inceleme U1/U4/U5/U6: geç rapor ve onay formu karşılaştırmayı doğru söyler; Girilmemiş günler AsilPOS kanıtına bakar", () => {
   const form = read("src/app/panel/kasa/cash-form.tsx");
   // U1: günün satırları gelmeyen formda (geç rapor, Düzeltip onayla) "Kasadan çıkanlar'a bir şey girilmedi" denmez
-  assert.match(form, /const asilposOuts = asilpos && mode === "report" \? asilposOutsCheck\(asilpos\.till, outsTotal\) : null;/);
+  assert.match(form, /const asilposOuts = asilpos && mode === "report" \? asilposOutsCheck\(asilpos\.till, outsTotal, ANA_PARA_BICIMI\) : null;/);
   // U4: yazılmış değerlerle açılan form "doldu" demez; Düzeltip onayla'da yazan personel
   assert.match(form, /const \[asilposCompared, setAsilposCompared\] = useState\(asilpos !== null && report === null && initial !== null\);/);
   assert.match(form, /setAsilposCompared\(asilpos !== null\);/, "Düzenle (ve öneri) karşılaştırır");

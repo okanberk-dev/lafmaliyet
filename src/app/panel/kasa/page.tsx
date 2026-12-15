@@ -67,6 +67,7 @@ import { modposDayView, type ModposDayView } from "@/lib/cash-modpos";
 import { aiStatus } from "@/server/ai/claude";
 import { can, cashAudience, isAdmin } from "@/lib/roles";
 import { siteDayTitle } from "@/lib/site-sales/calc";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { requireUser, type CurrentUser } from "@/server/auth/dal";
 import { currentBranchScope, currentTillBranch, gorunurSubeler, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -470,6 +471,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
               ...extras,
               photoDiffs: staffPhotoDiffs(extras.photoDiffs ?? null, { admin, asilposAuto: staffAsilposAuto }),
               countedBy: report.countedByName,
+              para: ANA_PARA_BICIMI,
             },
             { blind: true },
           );
@@ -485,7 +487,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           branchName: view.branch?.name ?? null,
           ...extras,
           photoDiffs: staffPhotoDiffs(extras.photoDiffs ?? null, { admin, asilposAuto: staffAsilposAuto }),
-          ...integrityOf(report, carry, next, revisions),
+          ...integrityOf(report, carry, next, revisions, ANA_PARA_BICIMI),
+          para: ANA_PARA_BICIMI,
         });
         return { text, link: whatsappLink(text, settings.whatsapp) };
       })()
@@ -629,14 +632,14 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
     />
   ) : null;
   // Yöneticinin kör sayım satırları: sayım geçmişi, kilitlendikten sonra değiştiyse ya da raporla tutmuyorsa turuncu
-  const countWarn = admin && countState?.rows.length ? countAttention(countState.rows, report?.countedCash ?? null) : null;
+  const countWarn = admin && countState?.rows.length ? countAttention(countState.rows, report?.countedCash ?? null, ANA_PARA_BICIMI) : null;
   const countCard =
     admin && countState?.rows.length ? (
       <Notice
         tone={countWarn ? "warn" : "neutral"}
         size="sm"
         title={countWarn ?? <Terim ad="kör sayım">Kör sayım</Terim>}
-        text={countLines(countState.rows).map((l, i) => (
+        text={countLines(countState.rows, ANA_PARA_BICIMI).map((l, i) => (
           <span key={i} className="block">
             {l}
           </span>
@@ -721,7 +724,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
                     </Badge>
                   ) : (
                     <Badge tone={DIFF_TONE[diffKind(r.cashDiff)]} dot className="col-start-2 row-start-1 justify-self-end sm:col-start-3">
-                      {diffText(r.cashDiff)}
+                      {diffText(r.cashDiff, ANA_PARA_BICIMI)}
                     </Badge>
                   )}
                 </li>
@@ -818,6 +821,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       entry ?? undefined,
       tillMonths([...monthReports, ...monthAsilpos, ...monthModpos], addDays(today, -1), firstRow, undefined, undefined, firstEver ?? undefined, firstModpos, opened, { froms: null, tills: posTillIds(branchList) })[0],
     ),
+    ANA_PARA_BICIMI,
   );
   const todays = monthReports.find((r) => r.date === today) ?? (month === today.slice(0, 7) ? null : await getCashReport(today, "admin", undefined, user.role));
   // Günden güne: fotoğraflı raporlar, fotoğraftan farklı yazılanlar ve günlerin kasadan çıkanları
@@ -885,7 +889,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
           {siteRow}
           {iadeCard}
           {bankPos || asilposDetail ? (
-            <DayDetails pavo={bankPos ? pavoView(bankPos).state : null} asilpos={asilposDetail !== null} notes={dayDetailNotes(asilposDetail)}>
+            <DayDetails pavo={bankPos ? pavoView(bankPos, ANA_PARA_BICIMI).state : null} asilpos={asilposDetail !== null} notes={dayDetailNotes(asilposDetail)}>
               {bankPos ? <PavoCard bankPos={bankPos} /> : null}
               {asilposDetail ? <AsilposDayCard detail={asilposDetail} /> : null}
             </DayDetails>
@@ -903,8 +907,8 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
             totals={monthTotals(days)}
             month={month}
             months={months}
-            imported={Object.fromEntries(importedDays.map((d) => [d.date, importedDayView(d)]))}
-            importedLine={importedMonthLine(importedDays)}
+            imported={Object.fromEntries(importedDays.map((d) => [d.date, importedDayView(d, ANA_PARA_BICIMI)]))}
+            importedLine={importedMonthLine(importedDays, ANA_PARA_BICIMI)}
             photos={historyPhotos}
             // Pencereye yalnız satırın adı, tutarı ve fişi (beyaz liste): müdüre maaş, kira gibi kategorideki satırın yalnız tutarı
             cashOuts={sheetCashOutsByDate(shownMonthOuts)}
@@ -942,7 +946,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
               <div className="space-y-3 px-5 pb-5">
                 {todays ? (
                   <p className={cn("text-2xl font-semibold tracking-tight", diffKind(todays.cashDiff) === "short" ? "text-bad" : diffKind(todays.cashDiff) === "over" ? "text-warn" : "text-good")}>
-                    {diffText(todays.cashDiff)}
+                    {diffText(todays.cashDiff, ANA_PARA_BICIMI)}
                     <span className="block text-sm font-normal text-ink-mute">
                       {todays.submittedByName} · Z {money(todays.zTotal)}
                     </span>
@@ -1206,7 +1210,7 @@ function okcAdminView(r: CashReportDTO, readings: CashReading[], prevCum: OkcPre
       outside: read.outside,
       prevCum,
     });
-    if (res.rejected !== null) note = cumulativeRejectedText(res.rejected);
+    if (res.rejected !== null) note = cumulativeRejectedText(res.rejected, ANA_PARA_BICIMI);
     // Temizlenmiş de olabilir, yazıldığı an önceki bir kümülatifle tutmamış da: hangisi olduğu kayıtlı değil
     else if (res.cumTotal !== null) note = `Kümülatif saklı değil (okunan ${money(res.cumTotal)}). Yeni bir yazarkasa Z fotoğrafı okununca yeniden yazılır.`;
   }

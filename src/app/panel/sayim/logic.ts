@@ -10,7 +10,7 @@ export { invoiceLayer, layerText } from "@/lib/calc/fifo";
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { DEFAULT_SETTINGS } from "@/lib/constants";
-import { dateTimeTR, monthLabel, num, tl } from "@/lib/format";
+import { dateTimeTR, monthLabel, num, tl, type ParaBicimi } from "@/lib/format";
 import { genitive } from "@/lib/recipe-change";
 import { isLastDayOfMonth } from "@/lib/reminders";
 
@@ -929,7 +929,7 @@ export const EXTRAS_ANCHOR = "listede-olmayanlar";
  * maliyeti o kadar yüksek çıkar. "Ekim 2026: 2 ek kalemin fiyatı yok" → o ayın sayımının ek kalemler bölümü. Kimlik
  * sayı ve en yeni kalemden; fiyat girilince satır kalkar. Personele gösterilmez (tutar konusu).
  */
-export function unpricedExtrasNotice(u: UnpricedExtras): { id: string; title: string; body: string; href: string } | null {
+export function unpricedExtrasNotice(u: UnpricedExtras, para: ParaBicimi): { id: string; title: string; body: string; href: string } | null {
   if (u.count <= 0) return null;
   const shown = u.names.slice(0, 3);
   const rest = u.count - shown.length;
@@ -938,7 +938,7 @@ export function unpricedExtrasNotice(u: UnpricedExtras): { id: string; title: st
   return {
     id: `sayim-ek-fiyatsiz-${u.month}-${u.count}-${u.newestId}`,
     title: `${monthLabel(u.month)}${u.branch ? ` (${u.branch.name})` : ""}: ${num(u.count)} ek kalemin fiyatı yok`,
-    body: `${list} · Birim fiyatı girilmezse kapanış stoğuna 0 ₺ girer, ayın mal maliyeti o kadar yüksek çıkar.`,
+    body: `${list} · Birim fiyatı girilmezse kapanış stoğuna 0 ${para.simge} girer, ayın mal maliyeti o kadar yüksek çıkar.`,
     href: `/panel/sayim?ay=${u.month}${u.branch ? `&sube=${encodeURIComponent(u.branch.id)}` : ""}#${EXTRAS_ANCHOR}`,
   };
 }
