@@ -5,7 +5,7 @@ import type { ComponentProps, ReactNode, Ref } from "react";
 import { animate, AnimatePresence, motion, useMotionValue, useTransform, type Transition } from "motion/react";
 
 import { cn } from "@/lib/utils";
-import { num } from "@/lib/format";
+import { num, paraBicimi, PARA_BILINMIYOR } from "@/lib/format";
 import { useCalmMotion } from "@/components/ui/motion";
 import { format, isNegative, measure, mod, toCells } from "./animated-counter-core";
 
@@ -225,6 +225,31 @@ export function AnimatedCounter({
       {suffix != null && <Fixed {...slot}>{suffix}</Fixed>}
     </span>
   );
+}
+
+/**
+ * Para biriminin sayacı (P10a; docs/PARA-BICIMI.md): `paraBicimi(birim).tl(v, digits)` ile aynı yazı, kayan rakamlarla
+ * (TRY "12.500 ₺", KES "5.260 KES"). Ondalık para biriminin kesrini aşmaz (KES'te hep tam). `kind: "num"` para işaretsiz
+ * sayı ("12.500"). Değer yoksa "–"; tanınmayan para biriminde tutar yerine "—" (biçimleyici gibi)
+ */
+export function ParaCounter({
+  value,
+  birim,
+  kind = "tl",
+  digits = 0,
+  className,
+}: {
+  value: number | null | undefined;
+  birim: string;
+  kind?: "tl" | "num";
+  digits?: number;
+  className?: string;
+}) {
+  const para = paraBicimi(birim);
+  if (value === null || value === undefined || !Number.isFinite(value)) return <>{num(value)}</>;
+  if (kind === "tl" && !para.bilinen) return <>{PARA_BILINMIYOR}</>;
+  const kesir = kind === "tl" ? Math.min(Math.max(0, digits), para.kesir) : digits;
+  return <AnimatedCounter value={value} decimals={kesir} suffix={kind === "tl" ? `${NBSP}${para.simge}` : undefined} className={className} />;
 }
 
 /**

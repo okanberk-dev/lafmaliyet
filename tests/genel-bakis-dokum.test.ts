@@ -23,6 +23,7 @@ import { createModel } from "../src/lib/calc/engine";
 import { dashboard } from "../src/lib/calc/insights";
 import type { Dataset } from "../src/lib/calc/types";
 import { tl } from "../src/lib/format";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
 const root = join(__dirname, "..");
@@ -201,8 +202,8 @@ test("Başabaş: sabit gider ÷ brüt kâr oranı ÷ açık gün; girdiler kart�
 test("Önceki ayla karşılaştırma: rozet varsa toplamın altında, yoksa döküm aynen", () => {
   const d = dashboard(model, "2026-10");
   const b = posRevenueBreakdown(model, d);
-  assert.equal(withComparison(b, { month: "2026-09", value: 429698, growth: null }), b);
-  const c = withComparison(b, { month: "2026-09", value: 429698, growth: -0.316 });
+  assert.equal(withComparison(b, { month: "2026-09", value: 429698, growth: null }, ANA_PARA_BICIMI), b);
+  const c = withComparison(b, { month: "2026-09", value: 429698, growth: -0.316 }, ANA_PARA_BICIMI);
   const g = c.groups.at(-1)!;
   assert.equal(g.apart, true);
   assert.deepEqual(g.rows.map((r) => r.display), [tl(429698), "-%31,6"]);
@@ -210,10 +211,12 @@ test("Önceki ayla karşılaştırma: rozet varsa toplamın altında, yoksa dök
   assert.equal(mainSum(c), mainSum(b), "karşılaştırma toplama girmez");
 });
 
-test("Genel bakış: her özet kartı dökümüyle (StatBreakdown içinde)", () => {
+test("Genel bakış: her özet kartı dökümüyle (ParaStatBreakdown içinde; P10a: şubenin para birimiyle)", () => {
   const src = readFileSync(join(root, "src/app/panel/page.tsx"), "utf8");
   const stats = src.match(/<Stat\s/g)?.length ?? 0;
-  const wrapped = src.match(/<StatBreakdown\s/g)?.length ?? 0;
-  assert.equal(stats, 8);
+  const wrapped = src.match(/<ParaStatBreakdown\s/g)?.length ?? 0;
+  // Türkiye görünümünün 8 kartı ve yabancı şubenin 2 kartı (POS cirosu, günlük ortalama); Türk lirasına sabit döküm yok
+  assert.equal(stats, 10);
+  assert.equal(src.match(/<StatBreakdown\s/g)?.length ?? 0, 0);
   assert.equal(wrapped, stats);
 });

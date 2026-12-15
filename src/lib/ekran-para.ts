@@ -9,9 +9,12 @@
  *   para     Tutar gösterir ya da yazar ve henüz biçimleyiciye geçmedi. Yabancı para birimli şubede KAPALI: menüde
  *            yok, adresle açılırsa "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" der, yazan eylemleri
  *            reddedilir (src/server/ekran-tipi.ts paraAcikOlmali, ekranAcikOlmali).
- *   hazir    Biçimleyiciye geçti; yabancı şubede açık. Kasa raporu (P8a), kafede Bugün (P8) ile mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b: farkın değeri) ekranları (PARA_HAZIR). Ekranı biçimleyiciye geçiren iş (P10a:
- *            Genel bakış, Satışlar, Gelir-gider; P10b: Giderler, Harcamalar, Zayi, Raporlar) onu buraya
- *            taşır ve sekme çubuğuna seçili şubenin para birimini verir.
+ *   hazir    Biçimleyiciye geçti; yabancı şubede açık. Kasa raporu (P8a), kafede Bugün (P8), Genel bakış, Satışlar ve
+ *            Gelir-gider (P10a) ile mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b: farkın
+ *            değeri) ekranları (PARA_HAZIR). Ekranı biçimleyiciye geçiren iş (P10b: Giderler, Harcamalar, Zayi,
+ *            Raporlar) onu buraya taşır ve sekme çubuğuna seçili şubenin para birimini verir. "hazir" ekranın eylemi
+ *            para birimi kapısından geçer (paraAcikOlmali reddetmez): Türk lirası değeri yazan eylem yabancı şubeyi
+ *            kendisi reddeder (P10a: ürün açma, Gelir-gider hücresi, kâr hedefi).
  *
  * Bu, şube tipine göre ekranların (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR) ÜSTÜNE gelen ikinci boyuttur: ikisi aynı
  * yerlerde uygulanır (menü ağacı, alt menü, komut paleti ve kayıt araması, bölüm sekmeleri, sayfanın sunucu kapısı
@@ -54,7 +57,10 @@ export interface EkranParaKaydi {
  */
 export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   // Genel
-  "/panel": { ad: "Genel bakış", sinif: "para" },
+  // Genel bakış (P10a): Türkiye'de bugünkü gibi; yabancı para birimli şubede sade görünüm (POS cirosu, günlük ortalama,
+  // kasa içgörüleri, günlük ciro; şubenin para biriminde). Türk KDV'si, bordro ve işletme geneli Türk lirası kayıtlarıyla
+  // kurulan kartlar (net satış, kâr, ay sonu, ödemeler, nakit planı, uyarılar) orada çizilmez (src/lib/yabanci-rapor.ts)
+  "/panel": { ad: "Genel bakış", sinif: "hazir" },
   // Kafede para birimine hazır (P8): şubelerin günü, içgörüler ve kasa satırları şubenin para biriminde; ödemeler kartı
   // (işletme geneli Türk lirası) yabancı şubede çizilmez, kapalı ekrana götüren iş satırı düşer (bugun/logic.ts
   // bugunKartlari, acikIsler). Mağazada (perakende şube) parasız (KP-56; docs/BUGUN.md › Mağaza şubesinde): yabancı para
@@ -122,7 +128,9 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/zayi": { ad: "Zayi & ikram", sinif: "para" },
   "/panel/tutarlilik": { ad: "Tutarlılık", sinif: "para" },
   // Satış
-  "/panel/satislar": { ad: "Satışlar", sinif: "para" },
+  // Satışlar (P10a): yabancı şubede ay bilgisi ve elle satış satırları şubenin para biriminde; ürün eşleştirme, maliyet,
+  // komisyon ve kâr çizilmez (Türk lirası fiyatlı katalog; P7). Ürün açan eylem yabancı şubeyi kendisi reddeder
+  "/panel/satislar": { ad: "Satışlar", sinif: "hazir" },
   "/panel/komisyonlar": { ad: "Komisyon & hakediş", sinif: "para" },
   "/panel/analiz": { ad: "Analiz & senaryo", sinif: "para" },
   // Alış & gider
@@ -135,7 +143,9 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/personel/avans": { ad: "Personel avansları", sinif: "para" },
   "/panel/personel/belgeler": { ad: "Personel belgeleri", sinif: "parasiz" },
   // Kâr & ödemeler
-  "/panel/gelir-gider": { ad: "Gelir-gider", sinif: "para" },
+  // Gelir-gider (P10a): yabancı şubede salt okunur tablo (ciro, açık gün, şubenin kendi sabit gider ve harcamaları);
+  // KDV hariç ciro, bordro, stopaj, komisyon ve kâr P11'e dek çizilmez. Elle hücre (setPnlCell) yabancı şubede reddedilir
+  "/panel/gelir-gider": { ad: "Gelir-gider", sinif: "hazir" },
   "/panel/hatirlaticilar": { ad: "Ödemeler", sinif: "para", isletmeGeneli: true },
   "/panel/hatirlaticilar/nakit": { ad: "Nakit planı", sinif: "para" },
   // Sade Vergi (14 Aralık 2026): firma geneli Türk lirası vergisi; yurt dışı şubenin vergisi değil (docs/VERGI.md)
@@ -161,7 +171,10 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/hesap": { ad: "Hesabım", sinif: "parasiz" },
 };
 
-/** Biçimleyiciye geçmiş ekranların kalıpları: mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b) ekranları ile Bugün (P8) */
+/**
+ * Biçimleyiciye geçmiş ekranların kalıpları: mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b)
+ * ekranları, Bugün (P8), Kasa raporu (P8a), Genel bakış, Satışlar ve Gelir-gider (P10a)
+ */
 export const PARA_HAZIR: readonly string[] = Object.entries(EKRAN_PARA_SINIFI)
   .filter(([, k]) => k.sinif === "hazir")
   .map(([kalip]) => kalip);

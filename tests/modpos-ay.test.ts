@@ -98,7 +98,7 @@ function scenarios(l: Lib, hint: Hint): Record<string, string> {
 
 test("ayar kapalı (eski kasa satırı yok): ay bilgisi, metinler ve ipuçları değişiklikten öncekiyle birebir aynı (altın dosya)", () => {
   const golden = JSON.parse(read("tests/fixtures/ay-bilgisi-modpossuz.golden.json")) as Record<string, string>;
-  const now = scenarios(lib, kasaHint);
+  const now = scenarios(lib, (f, k, m, t) => kasaHint(f, k, m, t, ANA_PARA_BICIMI));
   assert.deepEqual(Object.keys(now), Object.keys(golden));
   for (const k of Object.keys(golden)) assert.equal(now[k], golden[k], k);
   // Yeni parametre (ilk kasa raporu) ModPOS yokken ilk satırla aynı günü verince de aynı
@@ -140,9 +140,9 @@ test("föy günü ciroya, açık güne, kart payına ve ödenmeze girer; gün yi
   assert.equal(plain(missingSentence(some)), "3 gün rapor yok: 2, 3, 4 Kasım. 1 günün cirosu eski kasa kaydından sayıldı; ötekiler açıksanız ciro ve açık gün eksik kalır.");
   // Satışlar'ın ipucu: payda raporlu gün + föy günü
   const info = resolveMonth("2026-11", undefined, m);
-  assert.equal(kasaHint("posRevenue", info.kasa!, "kasa", ""), "Kasa raporlarından (2 gün + eski kasa kaydından 1 gün). Değiştirmek için dokunun.");
-  assert.equal(kasaHint("discounts", info.kasa!, "kasa", ""), "Kasa raporlarından (2 / 3 günde girildi). Değiştirmek için dokunun.");
-  assert.equal(kasaHint("offRevenue", info.kasa!, "kasa", ""), "Kasa raporlarından (3 / 3 günde girildi). Değiştirmek için dokunun.");
+  assert.equal(kasaHint("posRevenue", info.kasa!, "kasa", "", ANA_PARA_BICIMI), "Kasa raporlarından (2 gün + eski kasa kaydından 1 gün). Değiştirmek için dokunun.");
+  assert.equal(kasaHint("discounts", info.kasa!, "kasa", "", ANA_PARA_BICIMI), "Kasa raporlarından (2 / 3 günde girildi). Değiştirmek için dokunun.");
+  assert.equal(kasaHint("offRevenue", info.kasa!, "kasa", "", ANA_PARA_BICIMI), "Kasa raporlarından (3 / 3 günde girildi). Değiştirmek için dokunun.");
 });
 
 test("aynı gün: rapor föyü, AsilPOS gün sonu föyü yener (rapor > AsilPOS > eski kasa)", () => {
@@ -293,9 +293,9 @@ test("föy günlerinin indirimi bilinmez: yalnız föylü ayda indirim boş, var
   const info = resolveMonth("2026-07", undefined, jul);
   assert.deepEqual([info.discounts, info.sources?.discounts], [0, "none"]);
   assert.deepEqual([info.posRevenue, info.sources?.posRevenue, info.openDays, info.offRevenue], [248_000, "kasa", 31, 1_550]);
-  assert.equal(kasaHint("posRevenue", info.kasa!, "kasa", ""), "Eski kasa kaydından (31 gün). Değiştirmek için dokunun.");
-  assert.equal(kasaHint("offRevenue", info.kasa!, "kasa", ""), "Eski kasa kaydından (31 / 31 günde girildi). Değiştirmek için dokunun.");
-  assert.equal(kasaHint("discounts", info.kasa!, "kasa", ""), null, "indirim kasadan gelmez");
+  assert.equal(kasaHint("posRevenue", info.kasa!, "kasa", "", ANA_PARA_BICIMI), "Eski kasa kaydından (31 gün). Değiştirmek için dokunun.");
+  assert.equal(kasaHint("offRevenue", info.kasa!, "kasa", "", ANA_PARA_BICIMI), "Eski kasa kaydından (31 / 31 günde girildi). Değiştirmek için dokunun.");
+  assert.equal(kasaHint("discounts", info.kasa!, "kasa", "", ANA_PARA_BICIMI), null, "indirim kasadan gelmez");
   // Motor: Gelir-gider'in POS komisyonu föyün banka kartı payıyla (kart ÷ ciro; yemek kartı hariç, E-43)
   const data: SeedData = JSON.parse(read("tests/fixtures/baslangic/veri.json"));
   const ds: Dataset = { ...datasetFromSeed(data), currentMonth: "2026-10" };
