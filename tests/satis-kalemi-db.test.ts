@@ -5,7 +5,8 @@
 //   koşu aynı sonuç; saf gruplama (src/lib/menu/sale-items.ts) aynı bölüşümü verir;
 // - eşitleme (syncSaleItems): yeni ürün kalemiyle doğar, bağlanınca ve bağ kalkınca kalem eşitlenir, ad değişince ayrılır,
 //   silinen ürünün kalemi arşivlenir;
-// - okuyucu (loadBranchMenu): Tuzla taban, Marina şube fiyatı (anına göre), şubesiz şubede boş.
+// - okuyucu (loadBranchMenu): Tuzla taban, Marina şube fiyatı (anına göre), şubesiz şubede boş; yabancı para birimli
+//   şube (Kenya kafesi; P9) yalnız kendi fiyatıyla, tabanı izleyen kalem ve L düşer.
 //
 // SATIS_KALEMI_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını (lm_satis_kalemi_<pid>)
 // açar, sonunda siler.
@@ -305,6 +306,48 @@ describe("satış kalemi: veritabanında", { skip: !SERVER_URL && "SATIS_KALEMI_
       assert.deepEqual(pick(await sale.loadBranchMenu("marina", at)), [["Caffè Latte", 21000, 23000, "2026-11-20T02:00:00.000Z", true, true]]);
       assert.deepEqual(pick(await sale.loadBranchMenu("marina", new Date("2026-12-21T09:00:00Z"))), [["Caffè Latte", 22000, 22050, "2026-12-20T02:00:00.000Z", true, true]]);
       assert.deepEqual(await sale.loadBranchMenu("kadikoy", at), { items: [], skipped: [] });
+    });
+
+    test("okuyucu: yabancı para birimli şube (Kenya kafesi) yalnız kendi fiyatıyla; lira tabanı şilin diye gitmez (P9)", async () => {
+      await db.execute(sql`INSERT INTO branches (id, name, kind, pos_source, sort_order, features, country, currency, business_type, locale)
+        VALUES ('mombasa', 'Mombasa', 'fiziksel', 'asilpos', 5, '{}', 'KE', 'KES', 'kafe', 'en') ON CONFLICT (id) DO NOTHING`);
+      await add("Çay", "M", 50);
+      await add("Çay", "L", 60);
+      await add("Su", "Tek", 20);
+      await add("Kek", "M", 90);
+      const ids = new Map((await items()).map((i) => [i.name, i.id]));
+      const [cay, su, kek] = [ids.get("Çay")!, ids.get("Su")!, ids.get("Kek")!];
+      // Üç kalem hem Kadıköy'de (lira) hem Mombasa'da (şilin); Çay'ın Mombasa satırının L'si yok, Kek'in satırı tabana döner
+      for (const branchId of ["kadikoy", "mombasa"])
+        await db.insert(s.saleItemBranches).values([cay, su, kek].map((saleItemId, i) => ({ saleItemId, branchId, onMenu: true, sortOrder: i + 1 })));
+      await db.insert(s.saleItemBranchPrices).values([
+        { saleItemId: cay, branchId: "mombasa", priceMinor: 15000, priceMinorL: 0, effectiveFrom: new Date("2026-11-20T02:00:00Z"), source: "panel" },
+        { saleItemId: kek, branchId: "mombasa", priceMinor: 30000, priceMinorL: 0, effectiveFrom: new Date("2026-11-20T02:00:00Z"), source: "panel" },
+        { saleItemId: kek, branchId: "mombasa", priceMinor: null, priceMinorL: 0, effectiveFrom: new Date("2026-11-24T02:00:00Z"), source: "panel" },
+      ]);
+      const pick = (menu: Awaited<ReturnType<typeof sale.loadBranchMenu>>) => menu.items.map((i) => [i.name, i.priceMinor, i.priceMinorL, i.productIdL !== null, i.priceFrom]);
+      const at = new Date("2026-11-25T09:00:00Z");
+      const kenya = await sale.loadBranchMenu("mombasa", at);
+      assert.deepEqual(pick(kenya), [["Çay", 15000, 0, false, "2026-11-20T02:00:00.000Z"]], "L tabanı izlerdi: düşer");
+      assert.deepEqual(
+        [...kenya.skipped].sort((a, b) => a.id - b.id),
+        [
+          { id: su, reason: "no_branch_price" },
+          { id: kek, reason: "no_branch_price" },
+        ].sort((a, b) => a.id - b.id),
+        "Su'nun satırı yok, Kek'in satırı tabana döndü",
+      );
+      // Kek'in satırı tabana dönmeden önce kendi fiyatıyla girer
+      assert.deepEqual(
+        pick(await sale.loadBranchMenu("mombasa", new Date("2026-11-22T09:00:00Z"))).map((r) => r[0]),
+        ["Çay", "Kek"],
+      );
+      // Aynı kalemler lira şubesinde bugünkü gibi taban fiyatla
+      assert.deepEqual(pick(await sale.loadBranchMenu("kadikoy", at)), [
+        ["Çay", 5000, 6000, true, null],
+        ["Su", 2000, 0, false, null],
+        ["Kek", 9000, 0, false, null],
+      ]);
     });
   });
 });

@@ -7,6 +7,11 @@ zil ve asistanın tutar metinleri; P10: raporlar). E-posta, asistan, Claude bağ
 kapalıdır (P6, `src/lib/cikti-para.ts`): bir çıktıyı dönüştüren iş onun kaydını `hazir` yapar. Bu belge dönüştürürken kullanılacak araçları ve adımları anlatır. Temel
 hiçbir ekranı dönüştürmez; Tuzla, Marina ve "Tümü"nün hiçbir çıktısı değişmez.
 
+**Durum (15 Aralık 2026):** P8 bitti (aşağıda "Dönüşen ekranlar"), Kenya şubesi sihirbazla açılabilir (P9: şube açılış
+kapısına KES; [SUBE.md › Kenya ve para birimi kapısı](SUBE.md#yeni-şube-kenya-ve-para-birimi-kapısı-p9-15-aralık-2026)). Açılan Kenya şubesinde
+"hazır" ekranlar şilinle çalışır, "para" sınıfındaki ekranlar kapalı kalır (P10a, P10b); kasanın gününün kabulü hâlâ
+yalnız Türk lirası (P12). Sıradaki dönüşüm bir ekranı bu belgedeki adımlarla "hazır"a alır.
+
 ## Araçlar
 
 | Nerede | Araç | Ne verir |

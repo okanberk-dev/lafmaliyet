@@ -127,7 +127,7 @@ sağda canlı özet (telefonda formun altında katlı, adım şeridinin yerine "
 | Adım | Ne seçilir | Kural |
 | --- | --- | --- |
 | 1. Tip | Kafe ya da Perakende › Ev ve yaşam; Market ve Giyim "Yakında" (seçilemez) | Kartta tipin öne çıkan özellikleri |
-| 2. Ülke ve dil | Türkiye; Kenya görünür ama "Yakında" (seçilemez, aşağıda); şubenin dili Türkçe ya da İngilizce | Para birimi ülkeden gelir ve salt okunur (TRY); dilin varsayılanı ülkeden |
+| 2. Ülke ve dil | Türkiye ya da Kenya (15 Aralık 2026'dan beri, aşağıda); şubenin dili Türkçe ya da İngilizce | Para birimi ülkeden gelir ve salt okunur (Türkiye'de TRY, Kenya'da KES); dilin varsayılanı ülkeden (Kenya'da İngilizce) |
 | 3. Kimlik | Şube adı, kimlik, açılış günü, işletme adı, fiş başlığı, adres | Ad ve kimlik bugünkü kurallarla ve tekil; ülkesi Türkiye olmayan ya da perakende şubede işletme adı ve fiş başlığı zorunlu |
 | 4. Özellikler | Tipin kataloğu (src/lib/sube-tipi.ts), önerilenler açık | Kafede bugünkü dört özellik, düz liste (yemek kartı açık; ülkesi Türkiye olmayan kafede yemek kartı yok, üç özellik). Perakendede beş konu grubu (Satış ve ödeme, Stok, İade ve müşteri, Kampanya, Sipariş ve teslimat), her biri başlığı ve açık sayısıyla; bugün çalışan özellik kendi grubunda "Bugün çalışıyor" rozetiyle, öteki "kasaya eklenince açılır" (seçilir ve saklanır, davranışı kasaya gelince açılır); M-Pesa yalnız Kenya'da |
 | 5. Sahiplik | Kendi şubemiz ya da Franchise | Franchise'ta sahibin adı (zorunlu) ve e-postası (sunucuyla aynı doğrulama); davet gönderilmez, hesap açılmaz |
@@ -140,20 +140,45 @@ bakar, eksik alanda kalır. "Şubeyi aç" bugünkü eylemi çağırır (`createB
 e-posta yazıldıysa kurulum bağlantısı) ve sonucu bugünkü kurulum penceresiyle gösterir; çift dokunuş ikinci şube açmaz.
 Kurallar saf dosyada (`src/lib/sube-sihirbazi.ts`, `tests/sube-sihirbazi.test.ts`), sunucu aynısını yeniden denetler.
 
-**Kenya "yakında" (para birimi kapısı, 9 Aralık 2026).** Panel bugün iki para birimini ayrı gösteremez: Bugün'ün,
-raporların ve özet e-postasının "Tümü"sü bütün etkin fiziksel şubeleri tek TL toplamında birleştirir, sabah e-postasının
-alıcı grupları da "bütün şubeler" sayısına bakar. Etkin bir Kenya (KES) şubesi bu yüzden tek kayıt girilmeden, yalnız
-var olarak Tuzla'nın ve Marina'nın çıktısını değiştirirdi (firma grubundaki alıcı işletme geneli kalemleri görmez olur,
-zil ve asistan üç şube sayar, elle girilen KES tutarı "Tümü"ye TL diye karışır). O yüzden yeni şube yalnız ana para
-biriminde (TRY) açılır: sihirbazda Kenya kartı görünür, "Yakında" rozetli ve tek satır nedenli ("Panel iki para birimini
-ayrı göstermeye hazır olunca açılır"), klavyede odaklanır ve ekran okuyucu nedeni okur ama seçilmez. Denetim sunucuda:
-`createBranch` para birimi açılabilir listede olmayan ülkede şube açmaz, `updateBranch` var olan şubenin ülkesini öyle
-bir ülkeye çevirmez; ikisi de hiçbir şey yazmadan tek cümle döner ("Kenya şubesi henüz açılamıyor: panel iki para
-birimini ayrı göstermeye hazır olunca açılacak."), sihirbaz bu reddi Ülke adımında gösterir. Liste bir ayar değil, kod
-sabitidir (`src/lib/sube-tipi.ts` `SUBE_ACILABILIR_PARA_BIRIMLERI`, bugün yalnız `TRY`); KES'i "Tümü" ayrımını (toplama
-yalnız ana para birimli şubeler girer) ve özet e-postasının gruplamasını para birimine göre getiren PR (KP-9) ekler.
-Ülke kaydı, iş türü, sektör, özellik kataloğu ve kasa profili Kenya'yı bugünkü gibi tanır; kapanan yalnız yeni şube
-yazımıdır. Türkiye'de kafe ve ev ve yaşam şubesi açılır.
+### Yeni şube: Kenya ve para birimi kapısı (P9, 15 Aralık 2026)
+
+Kapı 9 Aralık 2026'da kuruldu, Kenya 15 Aralık 2026'da açıldı (P9). Yeni şube yalnız para birimi
+açılabilir listede olan ülkede açılır. Liste bir ayar değil, kod sabitidir (`src/lib/sube-tipi.ts`
+`SUBE_ACILABILIR_PARA_BIRIMLERI`): bugün `TRY` ve `KES`. KES, yalnız var olan bir Kenya şubesi Tuzla'nın, Marina'nın ve
+"Tümü"nün hiçbir çıktısını değiştirmediği için açıldı: "Tümü" yalnız Türk lirası şubelerini toplar, seçicide Kenya ayrı
+grupta ([Tümü ve para birimi](#tümü-ve-para-birimi-p4-9-aralık-2026)); özet e-postaları, asistan, Claude bağlantısı,
+dışa aktarım ve muhasebe paketi para birimlerini karıştırmaz, sabah e-postasının alıcı grupları Türk lirası kasalarıyla
+kurulur ([Ekran dışı çıktılar](#ekran-dışı-çıktılar-p6-9-aralık-2026)); Kasa raporu, Bugün, zil, asistanın tutarları ve
+gün sonu e-postaları şubenin para biriminde (P8, [PARA-BICIMI.md](PARA-BICIMI.md)). Henüz dönüşmemiş ekranlar Kenya
+şubesinde kapalı kalır ([para birimi](#şube-tipine-göre-ekranlar-para-birimi-9-aralık-2026)); kasanın gününün kabulü
+ayrı kapıdır ve hâlâ yalnız `TRY` (P12; [ASILPOS.md](ASILPOS.md)).
+
+Sihirbazda Kenya kartı seçilir: para birimi Kenya şilini (KES) olur, dil İngilizceye döner, perakendede M-Pesa önerilir,
+kafede yemek kartı düşer; işletme adı ve fiş başlığı zorunludur. Paraşüt, e-Fatura ya da muhasebe bağlantısı sorulmaz
+(Paraşüt Türkiye şubelerinindir; Kenya şubesinde Şube ayarları'nda Paraşüt kartı yok). Kapı mekanizması ileride
+eklenecek para birimi için durur: ülke tablosuna listede olmayan para birimiyle giren ülkenin kartı görünür, "Yakında"
+rozetli ve tek satır nedenli ("Panel bu ülkenin para birimine hazır olunca açılır"), klavyede odaklanır ve ekran okuyucu
+nedeni okur ama seçilmez. Denetim sunucuda: `createBranch` o ülkede şube açmaz, `updateBranch` var olan şubenin ülkesini
+ona çevirmez; ikisi de hiçbir şey yazmadan tek cümle döner, sihirbaz bu reddi Ülke adımında gösterir (testler kapıyı
+geçici daraltarak sınar: `tests/helpers/para-kapisi.ts`).
+
+Kenya kafesinin kasa menüsü satış kalemlerinden gelir ve kalemin taban fiyatı Türk lirasıdır: bu taban o şubenin kasasına
+şilin diye gitmez. Menüye yalnız şubenin kendi fiyatı olan kalem girer ([ASILPOS.md › Kasanın menü
+ucu](ASILPOS.md#kasanın-menü-ucu-30-kasım-2026)); Ürünler ve Fiyatlar Kenya şubesinde henüz kapalı olduğu için (P10)
+Kenya kafesinin kasa menüsü bugün boş gelir. Mağazanın (perakende) kasa menüsü kendi kataloğundan, şilinle gelir.
+
+### Yeni şube: ülke değişikliği ve para birimi kilidi (P9, 15 Aralık 2026)
+
+Var olan şubenin ülkesi (para birimi ondan gelir) yalnız Yönetim konsolunda, asıl yönetici değiştirir ve şu durumlarda
+değişmez (`src/server/actions/branches.ts` `profilDegisimi`, ilk tutan ret döner, hiçbir şey yazılmaz): şube siteye bağlıysa (Tuzla ve Marina: "Siteye bağlı şubenin ülkesi ve iş türü
+değişmez"); kasa kullanımdaysa (geçiş günü ya da kasadan gelmiş gün); şubede para kaydı varsa (kasa raporu, gider, kira,
+maaş, fatura, tutarlı mal girişi…; KP-8); perakende kataloğunda ürün ya da şubenin stok belgesi varsa; kasası kuruluysa
+(kasadan henüz gün gelmemiş olsa da; P9): "Şubede kurulu kasa var: ülke ve para birimi değişmez (önce kasayı serbest
+bırakın)". Kasa profili kurulumda uygular ve gerçek kullanımdan sonra ülke değişikliğini kendisi de reddeder; panelde
+ülke değişip kasada değişmeseydi günler para birimi uyuşmazlığıyla beklerdi. Kaydı ve kasası olmayan şubenin ülkesi
+(yanlış seçilmiş ülke) çevrilir; varsayılan dışına çıkan şube önce işletme adını ve fiş başlığını ister. Tuzla'nın ve
+Marina'nın ülkesi kapı KES'e açıkken de Kenya yapılamaz (`tests/sube-tipi-db.test.ts` › ülke kilidi). Türkiye'de kafe ve ev ve
+yaşam şubesi bugünkü gibi açılır.
 
 ### Şube işlemleri (Yönetim konsolu)
 
@@ -226,8 +251,8 @@ betiği, arka plan işi, test) `cookies()` fırlar ve "Tümü"ye düşülür —
 
 "Tümü" **yalnız ana para birimindeki** (`ANA_PARA_BIRIMI`, Türk lirası) şubeleri toplar: başka para birimiyle çalışan
 şubenin (Kenya şilini) tutarı lira diye toplanmaz, şube listelerine karışmaz. O şube seçiliyken yalnız kendi verisi
-görünür. Bugün böyle bir şube açılamadığı için (`SUBE_ACILABILIR_PARA_BIRIMLERI`) hiçbir ekran değişmedi; kural şube
-açılabildiği gün hazırdır.
+görünür. Kenya şubesi 15 Aralık 2026'dan beri açılabilir (P9, `SUBE_ACILABILIR_PARA_BIRIMLERI`); öyle bir şube varken
+de Tuzla'nın, Marina'nın ve "Tümü"nün çıktısı aynıdır (`tests/para-altin*.test.ts`).
 
 | Ne | Kural |
 | --- | --- |
@@ -297,8 +322,9 @@ maliyetine bağlanmaz; satır ürünsüz kalır, stoktan bir şey düşmez.
 | Ad hafızası | `pos_mappings` işletme geneli kalır (şube sütunu yok, göç yok) |
 
 Kural tek yerde, şubenin para birimindedir: para birimi Türk lirası olan (ya da boş bırakılan) şubenin satırı bağlanır,
-başka para birimiyle çalışanınki bağlanmaz. Satırı ürüne bağlayan her yol aynı kapıdan geçer. Bugün yabancı şube açılamadığı
-ve günü kabul edilmediği için Tuzla, Marina ve "Tümü"de hiçbir ekran, rakam ya da bağ değişmedi.
+başka para birimiyle çalışanınki bağlanmaz. Satırı ürüne bağlayan her yol aynı kapıdan geçer. Kural yalnız yabancı şubenin
+satırına dokunur ve o şubenin günü bugün kabul edilmez (P12): Tuzla, Marina ve "Tümü"de hiçbir ekran, rakam ya da bağ
+değişmedi.
 
 "Eski ürün: tahmini maliyetle bırak" ad hafızasına istekteki adı yazar. Ad eski kasa satırının adından farklı olsa da (sayfa
 bayatken satır başka sekmede yeniden adlandırılmışsa) Tuzla ve Marina'da önceki gibi kabul edilir; yalnız yabancı şubede
@@ -653,9 +679,9 @@ türü** (kafeye özel ekranlar perakende şubede kapalı) ve **ülke** (Türkiy
 Türkiye şubeleri (Tuzla, Marina) bugünkü gibi: hiçbir ekran kapanmaz (`tests/is-turu-ekranlari.test.ts` menü ağacını,
 alt menüyü, komut paletini ve sekmeleri PR öncesinin değeriyle sabitler). Yeni özellik kimliği eklenmedi, şubelerin
 özellik verisi değişmedi; özelliğe bağlı ekranların kuralı ([Şube özellikleri](#şube-özellikleri-25-kasım-2026)) aynen
-sürer. Tek yeni katalog koşulu yemek kartının ülkesi (aşağıda). Ülkesi Türkiye olmayan şube bugün açılamaz (para birimi
-kapısı, [Yeni şube: sihirbaz](#yeni-şube-sihirbaz-8-aralık-2026)): ülke kuralları o şube açılınca çalışır; testler
-şubeyi fikstürle ya da kapıyı test içinde açarak kurar.
+sürer. Tek yeni katalog koşulu yemek kartının ülkesi (aşağıda). Ülkesi Türkiye olmayan şube (Kenya) 15 Aralık 2026'dan
+beri açılabilir (P9, [Kenya ve para birimi kapısı](#yeni-şube-kenya-ve-para-birimi-kapısı-p9-15-aralık-2026)): ülke kuralları o şubede çalışır; testler
+şubeyi fikstürle ya da sihirbazın eylemiyle kurar.
 
 | Ekran | Perakende şubede | Ülkesi Türkiye olmayan şubede |
 | --- | --- | --- |
@@ -817,10 +843,9 @@ birindedir:
   içe aktarmak da sayılır), "₺" ya da kelime olarak "TL" ("Tutar (TL)", " TL", sayıya bitişik "TL") yazmaz.
   İstisna satır içi ve gerekçelidir (`para-ağacı:` yorumu). Emin olunamayan ekran "para"dır; kayıtta olmayan adres
   yabancı şubede kapalı sayılır.
-- **Bu kapının dışında kalanlar** (sonraki işler): zil ve asistan panel düzeninde durur, sayfanın kapısının dışındadır;
-  metinlerini sunucu eyleminde Türk lirasıyla yazar (P8). MCP ve dışa aktarım seçili şubeye bakmaz (P6). "Tümü" bugün
-  yabancı şubenin tutarını da toplar (P4). Para birimi Türk lirası olmayan şube bugün açılamadığı için bunlar canlıda
-  görünmez. Zil kasa raporu satırlarını yalnız kasa raporu kasanın para biriminde açıksa üretir (15 Aralık 2026;
+- **Bu kapının dışında kalanlar** (P3'ün yazıldığı gün; sonra kapandı): zil ve asistan panel düzeninde durur, sayfanın
+  kapısının dışındadır, metinlerini şubenin para biriminde P8 yazar. MCP ve dışa aktarım seçili şubeye bakmaz, kendi
+  kuralı P6'da. "Tümü" yabancı şubenin tutarını P4'ten beri toplamaz. Kenya şubesi bu üçü bittikten sonra açıldı (P9). Zil kasa raporu satırlarını yalnız kasa raporu kasanın para biriminde açıksa üretir (15 Aralık 2026;
   [BILDIRIMLER.md](BILDIRIMLER.md)); Kasa raporu P8a'dan beri hazır olduğu için Kenya kasasında satırlar şilinle çıkar.
 
 ### Perakende kataloğu (KP-20, 11 Aralık 2026)

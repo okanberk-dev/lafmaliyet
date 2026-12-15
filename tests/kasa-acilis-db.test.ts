@@ -38,7 +38,6 @@ import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { signedHeaders } from "../src/lib/karaoke/signature";
 import { STEP_UP_REQUIRED } from "../src/lib/step-up";
 import * as s from "../src/server/db/schema";
-import { kapiAcikken } from "./helpers/para-kapisi";
 
 const SERVER_URL = process.env.KASA_ACILIS_TEST_DATABASE_URL;
 
@@ -622,8 +621,8 @@ describe("Kasa açılışı: veritabanında", { skip: !SERVER_URL && "KASA_ACILI
   test("KP-3: varsayılan dışı şubeye bağlama yanıtı profil ve kimlik taşır, en sonda", async () => {
     await konsol();
     const kimlik = { isletme: "Madame Coco Kenya", fisUst: "Madame Coco", adres: "Westlands, Nairobi" };
-    // Kenya şubesi para birimi kapısı açıkken eylemle açılır (kapı bugün yalnız TRY; tests/helpers/para-kapisi.ts)
-    const yeni = await kapiAcikken(() => branches.createBranch({ id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", ulke: "KE", isTuru: "perakende", sektor: "ev_yasam", kimlik }));
+    // Kenya şubesi eylemle açılır (para birimi kapısı P9'dan beri KES'e açık)
+    const yeni = await branches.createBranch({ id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", ulke: "KE", isTuru: "perakende", sektor: "ev_yasam", kimlik });
     assert.equal(yeni.ok, true, JSON.stringify(yeni));
     const KASA_D = { kimlik: "kasa-d-00000004" };
     const g = await giris(KASA_D);

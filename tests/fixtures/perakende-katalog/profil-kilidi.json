@@ -5,7 +5,7 @@
  },
  "tuzla: ülke Kenya": {
   "ok": false,
-  "error": "Şubenin ülkesi henüz Kenya yapılamıyor: panel iki para birimini ayrı göstermeye hazır olunca yapılabilecek."
+  "error": "Siteye bağlı şubenin ülkesi ve iş türü değişmez"
  },
  "tuzla: iş türü kafe (aynı)": {
   "ok": true,
@@ -19,7 +19,7 @@
  },
  "marina: ülke Kenya": {
   "ok": false,
-  "error": "Şubenin ülkesi henüz Kenya yapılamıyor: panel iki para birimini ayrı göstermeye hazır olunca yapılabilecek."
+  "error": "Siteye bağlı şubenin ülkesi ve iş türü değişmez"
  },
  "marina: iş türü kafe (aynı)": {
   "ok": true,

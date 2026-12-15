@@ -111,14 +111,22 @@ export const ANA_PARA_BIRIMI: ParaBirimi = "TRY";
 export const PARA_BIRIMI_GRUP_ADI: Readonly<Record<ParaBirimi, string>> = { TRY: "Türk lirası", KES: "Kenya şilini" };
 
 /**
- * Yeni şube açılabilen ve var olan şubenin ülkesinin çevrilebildiği para birimleri. Bu bir AYAR DEĞİL, kod sabitidir:
- * panel bugün iki para birimini ayıramaz. Etkin bir KES şubesi yalnız var olarak, tek kayıt girilmeden Tuzla ve
- * Marina'nın çıktısını değiştirirdi ("Tümü" toplamı, sabah e-postasının alıcı grupları, zilin ve asistanın şube
- * listeleri). KES'i bu listeye "Tümü" ayrımını (toplamaya yalnız ana para birimli şubeler girer) ve özet e-postası
- * gruplamasını para birimine göre getiren PR ekler. Ülke, iş türü, sektör, özellik kataloğu ve kasa profili olduğu gibi
- * durur; yalnız yeni şube yazımı kapalıdır (createBranch, updateBranch; tests/sube-tipi-db.test.ts)
+ * Yeni şube açılabilen ve var olan şubenin ülkesinin çevrilebildiği para birimleri. Bu bir AYAR DEĞİL, kod sabitidir: bir
+ * para birimi, o para birimli etkin şube Türkiye şubelerinin çıktısını değiştirmeden taşınabildiği gün listeye girer.
+ * KES 15 Aralık 2026'da girdi (P9), çünkü yalnız var olan bir KES şubesi artık Tuzla'yı, Marina'yı ve "Tümü"yü
+ * değiştirmez: "Tümü" yalnız ana para birimli şubeleri toplar, şube seçicisinde yabancı şube ayrı grupta (P4); özet
+ * e-postaları, asistan, Claude bağlantısı, dışa aktarım ve muhasebe paketi para birimlerini karıştırmaz, sabah e-postasının
+ * alıcı grupları ana para birimli kasalarla kurulur (P6); Kasa raporu, Bugün, zil, asistanın tutarları ve gün sonu
+ * e-postaları şubenin para biriminde (P8). Dönüşmemiş ekranlar o şubede kapalı kalır (src/lib/ekran-para.ts "para"
+ * sınıfı; P10); günün kabulü ayrı kapıdır (src/lib/asilpos/day.ts GUN_KABUL_PARA_BIRIMLERI; P12).
+ *
+ * Mekanizma ileride eklenecek para birimi için durur: ülke tablosuna yeni para birimiyle giren ülke bu listeye girene
+ * dek sihirbazda "Yakında" (ULKE_YAKINDA_NEDENI) ve seçilmez; createBranch o ülkede şube açmaz, updateBranch var olan
+ * şubenin ülkesini ona çevirmez (subeAcilamazMetni, ulkeCevrilemezMetni). Var olan şubenin ülkesi (para birimi) ayrıca
+ * kilitlidir: siteye bağlıyken, kasası kuruluyken ya da kullanımdayken, para kaydı, perakende kataloğu ya da mağaza stok
+ * belgesi varken değişmez (src/server/actions/branches.ts profilDegisimi; tests/sube-tipi-db.test.ts)
  */
-export const SUBE_ACILABILIR_PARA_BIRIMLERI: readonly ParaBirimi[] = [ANA_PARA_BIRIMI];
+export const SUBE_ACILABILIR_PARA_BIRIMLERI: readonly ParaBirimi[] = [ANA_PARA_BIRIMI, "KES"];
 
 /** Ülkede şube açılabilir mi: ülkenin para birimi açılabilir listede mi (tanınmayan ülke açılmaz) */
 export function subeAcilabilir(ulke: string | null | undefined): boolean {
@@ -126,16 +134,16 @@ export function subeAcilabilir(ulke: string | null | undefined): boolean {
 }
 
 /** Kapalı ülkenin sihirbazdaki tek satırlık nedeni ("Yakında" rozetiyle) */
-export const ULKE_YAKINDA_NEDENI = "Panel iki para birimini ayrı göstermeye hazır olunca açılır.";
+export const ULKE_YAKINDA_NEDENI = "Panel bu ülkenin para birimine hazır olunca açılır.";
 
 /** Kapalı ülkede şube açma denemesinin reddi (sunucu ve sihirbaz aynı cümleyi gösterir) */
 export function subeAcilamazMetni(ulke: Ulke): string {
-  return `${ULKELER[ulke].ad.tr} şubesi henüz açılamıyor: panel iki para birimini ayrı göstermeye hazır olunca açılacak.`;
+  return `${ULKELER[ulke].ad.tr} şubesi henüz açılamıyor: panel bu ülkenin para birimine (${ULKELER[ulke].paraBirimi}) hazır olunca açılacak.`;
 }
 
 /** Var olan şubenin ülkesini kapalı ülkeye çevirme denemesinin reddi */
 export function ulkeCevrilemezMetni(ulke: Ulke): string {
-  return `Şubenin ülkesi henüz ${ULKELER[ulke].ad.tr} yapılamıyor: panel iki para birimini ayrı göstermeye hazır olunca yapılabilecek.`;
+  return `Şubenin ülkesi henüz ${ULKELER[ulke].ad.tr} yapılamıyor: panel bu ülkenin para birimine (${ULKELER[ulke].paraBirimi}) hazır olunca yapılabilecek.`;
 }
 
 // ---------------------------------------------------------------- İş türü ve sektör

@@ -40,6 +40,7 @@ import {
   type UzaktanIptal,
   type UzaktanOku,
 } from "@/lib/asilpos/uzaktan-fiyat";
+import { anaParaSubesi } from "@/lib/branches";
 import { verifySignature } from "@/lib/karaoke/signature";
 import { slotRows } from "@/lib/menu/sale-items";
 import { menuIsaret, posMenuKasaKey } from "@/lib/menu/pos-menu";
@@ -132,6 +133,9 @@ export function panelAnahtarlari(env: Env = process.env): { durum: "yok" } | { d
 
 const yanit = (h: UzaktanHata): UzaktanYaniti => ({ status: h.status, body: h.body });
 
+/** Para birimi Türk lirası olmayan şubenin reddi (oku, fiyat ve iptal) */
+const UZAKTAN_YABANCI_PARA = "Bu şubenin para birimi Türk lirası değil: Uzaktan'dan fiyatı henüz okunmaz ve değişmez";
+
 /** İsteğin tamamı: imza, gövde, şube, kişi; sonra `oku` ya da `fiyat` */
 export async function serveUzaktanMenu(req: UzaktanIstegi, db: DB = getDb(), env: Env = process.env, now: Date = new Date()): Promise<UzaktanYaniti> {
   if (req.method !== "POST") return yanit(hata(405, "Yalnız POST", "method_not_allowed"));
@@ -151,6 +155,9 @@ export async function serveUzaktanMenu(req: UzaktanIstegi, db: DB = getDb(), env
   const istek = parsed.istek;
   const branch = (await listBranches(db)).find((b) => b.id === istek.branch && b.active && b.kind === "fiziksel");
   if (!branch) return yanit(hata(400, "Şube açık bir şube değil", "invalid", { field: "branch" }));
+  // Para birimi Türk lirası olmayan şube (Kenya; P9): kalemin tabanı ve Uzaktan'ın tutarları Türk lirası. O şubenin fiyatı
+  // buradan okunmaz ve yazılmaz (lira tabanı şilin diye gösterilmez, sabitlenmez); fiyat ekranlarıyla birlikte açılır (P10)
+  if (!anaParaSubesi(branch)) return yanit(hata(400, UZAKTAN_YABANCI_PARA, "invalid", { field: "branch" }));
   if (!(UZAKTAN_ROLLERI as readonly string[]).includes(istek.actor.role)) return yanit(hata(403, "Fiyatı yalnız sahip ya da yönetici değiştirir", "not_admin"));
   const [user] = await db
     .select({ id: s.users.id, name: s.users.name })

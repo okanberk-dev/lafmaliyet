@@ -78,8 +78,8 @@ seçenekleriyle söylenir; şubesine kilitli hesap başka şubeyi isteyemez.
 Türk lirasıyla çalışan şubeleri toplar ve listeler; `kasa_raporlari`'nın şube listesinde ve eksik günlerinde başka para
 birimli şube yoktur. Böyle bir şube (Kenya) seçiliyken ya da `sube` ile sorulduğunda tutar taşıyan araç çalışmaz, cevap
 yalnız `kapsam` ve `kapali` olur: "Nairobi başka para birimiyle (KES) çalışıyor; ay özeti henüz bu para biriminde
-verilmiyor." Hiçbir tutar ve "₺" yazılmaz. `ara` (tutar yok) her şubede açık. Bugün böyle bir şube açılamadığı için hiçbir
-cevap değişmedi.
+verilmiyor." Hiçbir tutar ve "₺" yazılmaz. `ara` (tutar yok) her şubede açık. Kenya şubesi 15 Aralık 2026'dan beri
+açılabilir (P9); Türk lirası şubelerinin ve "Tümü"nün cevapları onunla değişmez.
 
 Her cevap `hesap` (gerçek rakamlarla hesap satırları), `kaynak` (verinin dayanağı), gerekirse `uyarilar` (sayım
 girilmedi, POS cirosu girilmedi, satış listesi yok, kasa raporu eksik, fiyatı girilmemiş hammadde) ve `panelAdresi`

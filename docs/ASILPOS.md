@@ -2113,9 +2113,10 @@ kalır. Kasa tarafında şubeyi değiştirmek (başka şubeye taşımak) yeni bi
 | özellikler (`features`) | tipin kataloğu | tipin önerilenleri | Kafe şubelerinin kayıtlı dizisi değişmez |
 
 Şube sihirbazda açılırken seçilir ([SUBE.md › Şube ekleme](SUBE.md#şube-ekleme)); Tuzla ve Marina göçle TR, TRY, kafe,
-tr, kendi oldu. Yeni şube bugün yalnız ana para biriminde (TRY) açılır: Kenya (KES) şubesi panel iki para birimini ayrı
-göstermeye hazır olunca açılır (SUBE.md › Yeni şube: sihirbaz, para birimi kapısı). Ülkesi TR olmayan ya da perakende şube işletme adı ve fiş başlığı girilmeden açılamaz; kimlik
-(`sube.kimlik`) şubeyle aynı işlemde yazılır.
+tr, kendi oldu. Kenya (KES) şubesi 15 Aralık 2026'dan beri sihirbazla açılır (P9; SUBE.md › Yeni şube: Kenya ve
+para birimi kapısı); kasası kurulumda Kenya profilini (KE, KES) alır. Ülkesi TR olmayan ya da perakende şube işletme adı ve fiş başlığı girilmeden açılamaz; kimlik
+(`sube.kimlik`) şubeyle aynı işlemde yazılır. Panelde ülke (para birimi) kasa kurulu ya da kullanımdayken, para kaydı,
+katalog ya da stok belgesi varken ve siteye bağlı şubede değişmez (SUBE.md › Yeni şube: ülke değişikliği ve para birimi kilidi).
 
 **Hangi şubede gider:** profil varsayılan dışındaki şubede ya da profili bir kez değişmiş şubede gönderilir; profili
 hiç değişmemiş varsayılan şubede (ülke `TR`, para birimi `TRY`, iş türü `kafe`, dil `tr`) alan hiç yoktur: Tuzla'nın ve
@@ -2506,7 +2507,7 @@ If-None-Match: "41.1796436000"
 | `categories[]` | `key`, `name`, `sort`. Siteye bağlı kalemin kategorisi sitenin kategorisidir (`siteKey`; sitenin son listesinin kopyasından), öbür kalemde panelin kategorisi (`pc-<kimlik>`) |
 | `items[].id`, `rev` | Panelin satış kalemi kimliği (metin; bir daha verilmez) ve sürümü: kasaya giden bir alanı değişince artar |
 | `kdv` | Yüzde, tam sayı; kalemde boşsa 10 |
-| `priceMinor`, `priceMinorL` | Bu şubede **şu an** geçerli fiyat, kuruş, KDV dahil (şube fiyatı satırı, yoksa taban; `src/lib/prices/branch.ts` › `branchPriceAt`); L 0 = tek boy |
+| `priceMinor`, `priceMinorL` | Bu şubede **şu an** geçerli fiyat, kuruş, KDV dahil (şube fiyatı satırı, yoksa taban; `src/lib/prices/branch.ts` › `branchPriceAt`; Türk lirası olmayan şubede taban yok, aşağıda); L 0 = tek boy |
 | `onMenu` | Bu şubenin menüsünde mi (kalıcı; Tükendi değil). `false`: kaldırıldı; satır listede kalır |
 | `sort` | Şubedeki sıra; boşsa bağlı kalemde sitedeki sıra, o da yoksa 0 |
 | `siteMenuId` | laffogato.net kalemi; yoksa `null` |
@@ -2514,7 +2515,12 @@ If-None-Match: "41.1796436000"
 
 Kalemler **kimlik sırasıyla** gelir (sıra `sort` alanındadır; `after` bir kimliktir, liste değişse de kalem atlanmaz).
 Listeye yalnız şubeye üye kalemler girer (`sale_item_branches`); bağlı olmayan var olan ürünler hiçbir şubeye üye
-değildir. **Bilerek gitmeyenler:** maliyet, reçete, kâr (maliyet ayrı uçta), Tükendi, kasanın kendi alanları (istasyon,
+değildir. **Para birimi Türk lirası olmayan kafe şubesi** (Kenya kafesi; P9, 15 Aralık 2026): kalemin tabanı Türk
+lirasıdır, o şubenin kasasına şilin diye gitmez. Listeye yalnız şubenin şu an yürürlükte kendi fiyatı olan kalem girer;
+L'si kendi fiyatı olmayan (tabanı izleyen) kalem tek boy (`priceMinorL` 0) gider, kendi fiyatı olmayan kalem hiç gitmez
+(`no_branch_price`; beklenen durum, günlüğe düşmez; `src/lib/menu/sale-items.ts` › `branchMenu`
+`ownPricesOnly`). Ürünler ve Fiyatlar o şubede henüz kapalı olduğu için (P10) bugün Kenya kafesinin listesi boş gelir;
+Tuzla'nın ve Marina'nın yanıtı aynı. **Bilerek gitmeyenler:** maliyet, reçete, kâr (maliyet ayrı uçta), Tükendi, kasanın kendi alanları (istasyon,
 kısa ad, renk, gizli), kişi adları.
 
 ### Mağaza kalemi (KP-22, 14 Aralık 2026)
@@ -2912,7 +2918,7 @@ Hepsinde hiçbir şey yazılmamıştır (tek istisna: Tuzla'da M yazılıp L yaz
 | 413 | `too_large` | Gövde 4 KB'tan büyük |
 | 401 | `unauthorized` | İmza tutmuyor |
 | 403 | `forbidden` | Kasanın anahtarıyla imzalı |
-| 400 | `bad_body`, `invalid` + `field` | Gövde okunamadı; alan biçimi (ör. `branch`: açık fiziksel şube değil) |
+| 400 | `bad_body`, `invalid` + `field` | Gövde okunamadı; alan biçimi (ör. `branch`: açık fiziksel şube değil, ya da para birimi Türk lirası olmayan şube: Kenya şubesinin fiyatı buradan okunmaz ve yazılmaz, P9; tabanın ve tutarların lirası şilin diye görünmesin) |
 | 403 | `not_admin` | Panelde etkin yönetici değil ya da Uzaktan'da sahip/yönetici değil |
 | 403 | `not_owner` (+ `subeler`) | Başka şubeyi de değiştirecek yazım (`takipci: "birlikte"` ya da eski `tabanOnay: true`) sahipten gelmedi |
 | 429 | `rate_limited` | E-posta başına saatte 60 yazım (sunucu örneği başına; asıl sayaç Uzaktan'da) |

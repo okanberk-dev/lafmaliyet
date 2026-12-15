@@ -1,4 +1,4 @@
-import { branchPriceAt, type BranchPriceRule } from "@/lib/prices/branch";
+import { branchPriceAt, ownBranchPriceAt, type BranchPriceRule } from "@/lib/prices/branch";
 import { toMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
 
 /**
@@ -196,8 +196,11 @@ export interface BranchMenuItem {
 
 export interface BranchMenu {
   items: BranchMenuItem[];
-  /** Listeye giremeyen kalemler: satırı yok ya da bağlı kalemin M satırı yok */
-  skipped: { id: number; reason: "no_rows" | "no_main_row" }[];
+  /**
+   * Listeye giremeyen kalemler: satırı yok, bağlı kalemin M satırı yok ya da (yalnız `ownPricesOnly`) şubenin o anda
+   * yürürlükte kendi fiyatı yok
+   */
+  skipped: { id: number; reason: "no_rows" | "no_main_row" | "no_branch_price" }[];
 }
 
 const iso = (v: Date | string) => (v instanceof Date ? v.toISOString() : v);
@@ -206,6 +209,11 @@ const iso = (v: Date | string) => (v instanceof Date ? v.toISOString() : v);
  * Şubenin satış kalemleri ve `t` anındaki fiyatları: şubede satırı olan her kalem (menüden kaldırılan da, `onMenu`
  * false), taban fiyat kalemin satırlarından (`products.price`, kuruşa `toMinor`), şube fiyatı şubenin yürürlükteki
  * satırından (branchPriceAt). Sıra: şubedeki sıra (boşlar sonda), ad, kimlik.
+ *
+ * `ownPricesOnly` (para birimi ana para birimi olmayan şube; P9): taban Türk lirasıdır, o şubenin parasıyla satılamaz.
+ * Kalem yalnız şubenin yürürlükteki kendi fiyatıyla girer; kendi fiyatı yoksa (ya da "Taban fiyata dön" satırı
+ * yürürlükteyse) `no_branch_price` ile düşer, L'si kendi fiyatı olmayan (tabanı izleyen) kalem yalnız M'siyle girer.
+ * Lira tabanı şilin diye kasaya gitmez. Ana para birimli şubede (Tuzla, Marina) bayrak verilmez, liste bugünkü gibi
  */
 export function branchMenu(input: {
   items: readonly SaleItemRecord[];
@@ -213,6 +221,7 @@ export function branchMenu(input: {
   prices: readonly SaleItemPriceRecord[];
   products: readonly SaleProductRecord[];
   at: Date;
+  ownPricesOnly?: boolean;
 }): BranchMenu {
   const items = new Map(input.items.map((i) => [i.id, i]));
   const rowsOf = new Map<number, SaleProductRecord[]>();
@@ -235,7 +244,20 @@ export function branchMenu(input: {
       continue;
     }
     const base = { priceMinor: toMinor(slots.M.price), priceMinorL: slots.L ? toMinor(slots.L.price) : 0 };
-    const price = branchPriceAt(base, pricesOf.get(item.id) ?? [], input.at.getTime());
+    const rules = pricesOf.get(item.id) ?? [];
+    let price = branchPriceAt(base, rules, input.at.getTime());
+    let productIdL = slots.L?.id ?? null;
+    if (input.ownPricesOnly) {
+      // Yabancı para birimli şube: yalnız şubenin kendi satırı; tabana düşen M kalemi düşürür, tabanı izleyen L düşer
+      const own = ownBranchPriceAt(rules, input.at.getTime());
+      if (!own) {
+        out.skipped.push({ id: item.id, reason: "no_branch_price" });
+        continue;
+      }
+      const priceMinorL = base.priceMinorL > 0 && own.priceMinorL > 0 ? own.priceMinorL : 0;
+      price = { priceMinor: own.priceMinor, priceMinorL, from: own.from };
+      if (!priceMinorL) productIdL = null;
+    }
     out.items.push({
       id: item.id,
       name: item.name,
@@ -250,7 +272,7 @@ export function branchMenu(input: {
       customerMenu: b.customerMenu,
       sortOrder: b.sortOrder,
       productId: slots.M.id,
-      productIdL: slots.L?.id ?? null,
+      productIdL,
       priceMinor: price.priceMinor,
       priceMinorL: price.priceMinorL,
       priceFrom: price.from,
