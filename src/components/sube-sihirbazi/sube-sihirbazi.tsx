@@ -217,7 +217,7 @@ export function SubeSihirbazi({ rows, girisHesabi, createAction }: { rows: Branc
           </WizardPanel>
 
           <WizardPanel id="ulke" title="Ülke ve dil" active={adim === "ulke"} className="space-y-5">
-            <AdimBasi baslik="Şube hangi ülkede?" aciklama="Para birimi ülkeden gelir. Dil, kasanın ve fişin varsayılan dilidir; kasada cihaz cihaz değiştirilebilir." />
+            <AdimBasi baslik="Şube hangi ülkede?" aciklama="Para birimi ülkeden gelir. Kasadan çıkan fiş şubenin dilinde basılır; kasa ekranının dili cihazda ayrıca seçilir." />
             <fieldset>
               <legend className="mb-2 text-[13px] font-medium text-ink-soft">Ülke</legend>
               <div className="grid gap-3 sm:grid-cols-2">
