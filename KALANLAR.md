@@ -7,6 +7,12 @@ satırı geçerli).
 
 ## 0. Nasıl devam edilir
 
+**Bulut oturumu kapanışı (15 Ara akşamı):** sahibin isteğiyle oturum işlerini bitirdi (o sırada başka bir oturum
+çalışıyordu). Bu oturumun açık PR'ı ve yarım işi yok; 19 Aralık'taki "haftalık yenilemede devam" görevi kapatıldı (açmak
+sahipte). Kenya programında sıradaki iş P12 (§0a sonu "Sıradaki"). Panelde açık kalan tek PR başka oturumun:
+okanberk-dev/lafmaliyet#486 (`sihirbaz-fis-dili`, 0.90.1); ana dal 0.92.0'a çıktığı için birleşmeden önce o oturumda sürüm
+yeniden artırılmalı (0.92.1) ve sürüm notu satırı yeni başlığa taşınmalı (AGENTS.md "Sürüm ve sürüm notları").
+
 Depolar (hepsi okanberk-dev; sahip hepsinde değişiklik izni verdi, 29 Kas):
 
 | Depo | Ne | Yerel kopya |
@@ -281,6 +287,27 @@ görünüş). Zayi ve ikram
 maliyeti ile Genel bakış'ın ikram içgörüsü şubenin para biriminde reçete fiyatı ister (P7'nin devamı). Asistanın ve Claude
 bağlantısının bu dört ekrana ait araçları değişmedi.
 
+**Kenya P11 (KDV hariç ciro ve kayıtlı giderlerle kâr):** dal `yabanci-kdv`, okanberk-dev/lafmaliyet#494, sürüm **0.92.0**,
+göç yok; 15 Ara 20:53'te birleşti. Kenya şubesinde Genel bakış'ta "Net satış (KDV hariç)" ve "Kâr / zarar (kayıtlı giderlerle)" kartları,
+Gelir-gider'de "Aylık ciro (KDV hariç)" ve kâr / zarar satırları (yıl toplamıyla). KDV hariç ciro kasanın gün dökümündeki
+matrahtan (`z.vat[]`, kasanın hesap sözleşmesi §6); dökümü olmayan ya da tutmayan gün ülkenin standart oranıyla
+(`ulkeStandartKdv`, şube tipinin vergi tablosundan: Kenya %16), ay günlerin toplamı; Ayarlar'ın Türk oranı yabancı şubeye hiç
+uygulanmaz, oranı bilinmeyen ülkede değer yok. Motor (`posNet`) yalnız veri kümesinde `yabanciKdv` varken ayrı yola girer.
+Kâr = KDV hariç ciro − Gelir-gider'de gösterilen şubenin kendi sabit giderleri ve aylık harcamaları (`yabanciKar`; işletme
+geneli kalem sayılmaz); mal stoğunun değişimi ve bordro dahil değil, ekrandaki not bunu söyler. Kenya'nın günü P12'ye kadar
+kabul edilmediği için bugün bütün günler oranla bölünür; döküm gelince kod değişmeden ondan okunur. Tuzla, Marina, online ve
+"Tümü" değişmedi (Genel bakış, Gelir-gider, Satışlar, Sabit giderler; 4 rol × 5 kapsam, Kenya verisiyle ve verisiz 2 × 200
+çizim ana dalla bayt bayt aynı). Tam DB takımı yerelde 215 dosya geçti. Bağımsız inceleme yüksek güvenli bulgu çıkarmadı; düşük önemli notu: şilin kuruşsuz gösterildiği için ekranda "net ciro − giderler" kârdan 1 birim farklı görünebilir (hesap iki ondalıkla). CodeQL'in test yardımcısındaki kaçırma uyarısı aynı PR'da kapandı. Ayrıntı docs/PARA-BICIMI.md › P11.
+
+**P12'ye ve sonrasına kalanlar (P11'in bıraktıkları):** ay sonu tahmini ve kâr hedefi (`YABANCI_KAR_HEDEFI`), başabaş ve
+brüt marj yabancı şubede kapalı: tahmin ve marj Türkiye bordrosu ve Türk lirası mal maliyetiyle kurulur; ülkeye göre bordro
+ve şubenin para biriminde mal maliyeti (reçete fiyatı ya da perakende alış fiyatı) gelince açılır. Şube karşılaştırma (lira
+ile şilin aynı tabloda olmaz) ve İşçilik / ciro (ülkeye göre bordro yok) "para"da. Satışlar'ın kart komisyonu yabancı şubede
+yok (KDV'ye bağlı değil, ayrı iş: şubenin POS oranı × kart tutarı). Özet e-postaları, asistan, Claude bağlantısı, dışa
+aktarım ve muhasebe paketi yabancı şubenin KDV hariç cirosunu ve kârını söylemez (P6'daki gibi kapalı); KP-50 (muhasebeci
+için dışa aktarım) bunun üstüne kurulur. Hizmet (karaoke) payı yabancı şubede ülkenin oranıyla bölünür (yabancı şubenin
+satırı hizmet işaretlenemiyor).
+
 **Kasa (15 Ara):** mağaza kasası okanberk-dev/lafpos#354 birleşti (0.58.0, profil seviyesi 11); eski taslaklar #324 … #332
 kapatıldı (dalları duruyor); kasanın kalanlar notu okanberk-dev/lafpos#358 (yalnız belge) sahibin izniyle 15 Ara 10:13'te birleşti. Kenya kasasında ürün adının
 Türkçe kuralla büyük harfe çevrilmesi ("Pillow" → "PİLLOW") okanberk-dev/lafpos#359 ile düzeltildi (0.58.1; büyük harf şube
@@ -295,8 +322,9 @@ klonda `tests/belgeler.test.ts`'in KALAN-ISLER iki testi düşebilir (CI'da geç
 düşüyordu (süre tam 15 sn sınırında, saatin bir milisaniyelik tıkı ilk hesabı da erteliyordu): okanberk-dev/lafmaliyet#490
 ilk hesabı her zaman dener, testi saati ilerleterek sabitler (canlıda davranış aynı, sürüm yok).
 
-**Sıradaki:** Kenya programında P11 (yabancı şubede KDV hariç ciro ve kâr; Şube karşılaştırma ve İşçilik / ciro; §0a
-"P10'a kalanlar" ve "P11'e ve sonrasına kalanlar"); KP-20b (kasanın gün yükünde perakende satırının `perakendeId`'si gerekir; kasa oturumu); kasada KP-22'nin
+**Sıradaki:** Kenya programında P12 (para sızıntısı taraması CI'da: Kenya kapsamında "₺" ve " TL" yok; "Tümü", Tuzla ve
+Marina'da Kenya'nın tutarı yok; zil ve asistan yanıtları dahil; sonra gün kabul kapısına KES; §0a "P10'a kalanlar", "P11'e ve
+sonrasına kalanlar" ve "P12'ye ve sonrasına kalanlar"); KP-20b (kasanın gün yükünde perakende satırının `perakendeId`'si gerekir; kasa oturumu); kasada KP-22'nin
 kasa payı; Türkiye mağazasının ÖKC'sinde KDV departmanları (kasa tarafı); kamerayla okutmanın cihazda elle denemesi
 (sahip); Ocak'ta Vergi'nin 2027 kural dosyası.
 
@@ -974,7 +1002,8 @@ kaldı" kaydıdır; ayrıntılar yukarıda §1'in Kenya kayıtlarında ve `docs/
 0.86.0, #482 zil, asistan ve gün sonu 0.87.0; mobil para satırı #484 0.88.0 (§0a). P9 ana dalda: #487 0.89.0, Kenya
 şubesi açılır (§0a "Kenya P9"). P10a ana dalda: #489 0.90.0, Genel bakış, Satışlar ve Gelir-gider Kenya'da şilinle
 (§0a "Kenya P10a"). P10b ana dalda: #492 0.91.0, Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme
-Kenya'da şilinle (§0a "Kenya P10b"). Sıradaki P11.
+Kenya'da şilinle (§0a "Kenya P10b"). P11: #494 0.92.0, Genel bakış ve Gelir-gider'de KDV hariç ciro ve kayıtlı
+giderlerle kâr (§0a "Kenya P11"). Sıradaki P12.
 
 **Kapılar (kod sabiti):** `SUBE_ACILABILIR_PARA_BIRIMLERI` P9'da açıldı (`["TRY", "KES"]`; Kenya şubesi açılır).
 `GUN_KABUL_PARA_BIRIMLERI` hâlâ `["TRY"]`: Kenya şubesinin günü kabul edilmez, kasa günü bekletir; P12'de açılır.
@@ -988,8 +1017,9 @@ Kenya'da şilinle (§0a "Kenya P10b"). Sıradaki P11.
    biriminde~~ yapıldı (15 Ara; §0a "Kenya P8"). P12'ye bıraktıkları orada.
 3. ~~**P9:** açılış kapısına KES~~ yapıldı (15 Ara, #487 0.89.0; §0a "Kenya P9"). P10'a bıraktıkları orada.
 4. ~~**P10a:** Genel bakış, Satışlar, Gelir-gider~~ yapıldı (15 Ara, #489 0.90.0; §0a "Kenya P10a"). ~~**P10b:** Giderler,
-   Harcamalar, Zayi, Raporlar~~ yapıldı (15 Ara, #492 0.91.0; §0a "Kenya P10b"). **P11:** yabancı şubede KDV
-   hariç ciro ve kâr. **P12:** para sızıntısı taraması CI'da, sonra kabul kapısına KES.
+   Harcamalar, Zayi, Raporlar~~ yapıldı (15 Ara, #492 0.91.0; §0a "Kenya P10b"). ~~**P11:** yabancı şubede KDV
+   hariç ciro ve kâr~~ yapıldı (15 Ara, #494 0.92.0; §0a "Kenya P11"). **P12:** para sızıntısı taraması CI'da, sonra kabul
+   kapısına KES.
 5. **KP-51** (yurt dışı şubede fatura ve muhasebe bağlantısı isteğe bağlı) P9'da denetlendi, kod gerekmedi (§0a "Kenya
    P9"). **KP-47** (barkod okuyucu bileşeni) araya alınabilir. **Perakende kataloğu** KP-20'den başlar (KP-20b, KP-21, KP-23); **mağaza stoğu** (Dalga 2b:
    KP-45 … KP-56) KP-20'den sonra.
