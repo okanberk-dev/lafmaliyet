@@ -26,6 +26,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import * as s from "../src/server/db/schema";
+import { E_CURSOR_KEY } from "../src/server/parasut/keys";
 
 const SERVER_URL = process.env.PARASUT_TEST_DATABASE_URL;
 const DB_NAME = `laffogato_parasut_test_${process.pid}`;
@@ -270,6 +271,13 @@ function daysAgo(n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Verilen günün (YYYY-MM-DD) ayından önceki ayın son günü */
+function oncekiAyinSonGunu(gun: string): string {
+  const d = new Date(`${gun.slice(0, 7)}-01T00:00:00Z`);
+  d.setUTCDate(0);
+  return d.toISOString().slice(0, 10);
+}
+
 const SUTAS: FakeContact = { id: "c1", name: "SÜTAŞ SÜT ÜRÜNLERİ A.Ş.", accountType: "supplier", taxNumber: "7810030532" };
 const CUSTOMER: FakeContact = { id: "c9", name: "Ayşe Yılmaz", accountType: "customer", taxNumber: "11111111111" };
 const milk = (id: string): FakeLine => ({ id: `l${id}`, productId: "p1", name: "Süt 1 L", code: "SUT1", qty: 10, price: 100, vatRate: 10 });
@@ -345,6 +353,16 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
       .insert(s.integrationState)
       .values({ key: "parasut.token", value })
       .onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
+  }
+
+  /**
+   * Canlıdaki gibi önceden eşitlenmiş hesap: e-fatura penceresi imleçten 75 gün geriye bakar. İmleç yokken ilk eşitleme
+   * yılbaşından başlar (sync.ts) ve Ocak'ta geçen yılın e-faturasını hiç görmez; tarihi bugüne göre kurulan testler
+   * yılın ilk haftalarında düşerdi.
+   */
+  async function eFaturaImleci(lastIssueDate = daysAgo(1)) {
+    const value = { lastIssueDate };
+    await db.insert(s.integrationState).values({ key: E_CURSOR_KEY, value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
   }
 
   beforeEach(async () => {
@@ -1214,6 +1232,7 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
 
   test("kapalı ay: tevkifatlı e-faturaya ilk bağlanışta tarih de farklıysa bağlanışın kuralı bekletir, ayrı KDV sözü düşülmez; ay açılınca bağlanır, tarih ve KDV yazılır", async () => {
     const ym = daysAgo(35).slice(0, 7);
+    await eFaturaImleci();
     const m = await manual({ invoiceNo: "SUT2026000000844", payable: 1100, date: `${ym}-10` });
     await closeMonth(ym, later());
     fake.eInvoices.set("844", eInvoice("844", { type: "TEVKIFAT", date: `${ym}-12`, net: 1100, vat: 200 }));
@@ -1234,11 +1253,15 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
   });
 
   test("kapalı ay: yönetici bağlanışın bekleyen sözünün başını silmişse KDV yazılınca söz \"yazıldı\" demez; bağ beklerken bekler, bağlanınca sonuçlanır", async () => {
-    // Kayıt A ayında, e-fatura B ayında (tarih farklı, tutar aynı); ikisi de kapalı: bağ, tarih ve KDV bekler
-    const ymA = daysAgo(35).slice(0, 7);
+    // Kayıt A ayında, e-fatura B ayında (tarih farklı, tutar aynı); ikisi de kapalı: bağ, tarih ve KDV bekler. Kayıt B'den
+    // önceki ayın son günü: iki tarih her gün farklı ayda ve en çok 31 gün arayla kalır (eşleşmenin ±31 gün kuralı,
+    // src/server/parasut/mapping.ts). Önceki kurgu (35 gün önceki ayın 10'u) ayın çoğu gününde 31 günü aşıyordu.
     const dayB = daysAgo(3);
     const ymB = dayB.slice(0, 7);
-    const m = await manual({ invoiceNo: "SUT2026000000845", payable: 1100, date: `${ymA}-10` });
+    const dayA = oncekiAyinSonGunu(dayB);
+    const ymA = dayA.slice(0, 7);
+    await eFaturaImleci();
+    const m = await manual({ invoiceNo: "SUT2026000000845", payable: 1100, date: dayA });
     const closeBoth = { months: { [ymA]: { at: later().toISOString(), by: "Test" }, [ymB]: { at: later().toISOString(), by: "Test" } } };
     await db.insert(s.integrationState).values({ key: "donem.kapali", value: closeBoth }).onConflictDoUpdate({ target: s.integrationState.key, set: { value: closeBoth } });
     fake.eInvoices.set("845", eInvoice("845", { type: "TEVKIFAT", date: dayB, net: 1100, vat: 200 }));
@@ -1254,7 +1277,7 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     await run();
     [r] = await rows();
     assert.equal(r.vat, 200, "kaydın ayı açık: KDV yazıldı");
-    assert.deepEqual([r.eInvoiceId, r.date], [null, `${ymA}-10`], "bağ ve tarih hâlâ bekliyor");
+    assert.deepEqual([r.eInvoiceId, r.date], [null, dayA], "bağ ve tarih hâlâ bekliyor");
     assert.equal(count(r.note, APPLIED), 0, `bağ beklerken "yazıldı" denmez: ${r.note}`);
     assert.doesNotMatch(r.note ?? "", /kalmadı/, r.note ?? "");
     assert.ok(changeOpen(r.note), r.note ?? "");
