@@ -3,21 +3,26 @@ import { Suspense } from "react";
 
 import { BranchViewChip } from "@/components/panel/branch-view-chip";
 import { PageHeader } from "@/components/panel/page-header";
+import { SayfaParasi } from "@/components/panel/para-sayfasi";
 import { SectionTabs } from "@/components/panel/section-tabs";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
+import { Notice } from "@/components/ui/notice";
 import { costBranchFormDefault } from "@/lib/branches";
 import { rentStopajOf, shiftMonth } from "@/lib/calc/engine";
 import { breakEvenOf } from "@/lib/calc/insights";
 import { monthLabel } from "@/lib/format";
 import { investmentBranchLabel, investmentTotals } from "@/lib/investments";
+import { subeParaBirimi } from "@/lib/para";
+import { subeYeri, yabanciKayitNotu, yabanciParada } from "@/lib/yabanci-rapor";
 import { fixedExpenseDeleteBlockers } from "@/server/actions/costs";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, currentBranches } from "@/server/branch-scope";
 import { loadModel } from "@/server/data/dataset";
 import { loadInvestments } from "@/server/data/investments";
 import type { SubeTipi } from "@/lib/sube-tipi";
-import { seciliSubeTipi } from "@/server/ekran-tipi";
+import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
+import { seciliPara } from "@/server/para";
 
 import { FixedExpensesClient, FixedSummary, InvestmentsClient, type FixedBranches, type FixedRow } from "./expenses-client";
 import { fixedSectionTotals } from "./section-totals";
@@ -26,19 +31,24 @@ import { choiceMonths, closedDataMonths } from "./history-text";
 export const metadata: Metadata = { title: "Sabit giderler" };
 
 const DESCRIPTION = "Her ay aynı olan giderler: kira, aidat, internet (KDV hariç).";
+// Yabancı para birimli şubede (P10b): tutarlar şubenin para biriminde, girildiği gibi (Türk KDV'si yok)
+const DESCRIPTION_YABANCI = "Her ay aynı olan giderler: kira, aidat, internet; bu şubenin para biriminde.";
 // Eski uzun açıklama: başlıktaki ⓘ "Nasıl çalışır?" (docs/planlar/ux-sade.md §8)
 const MORE =
   "Günlük, haftalık ve yıllık tutarlar aylığa çevrilir; açık gün kasa raporlarından geliyorsa kapalı gün kirayı ve maaşı düşürmez. Tutar değişince hangi aydan itibaren geçerli olduğu sorulur, önceki aylar eski tutarla kalır.";
 
-/** Başlık; `tip` seçili şubenin tipi (KP-10: yabancı şubede Maaşlar sekmesi yok), içerik yüklenince */
-function Header({ tip }: { tip?: SubeTipi | null } = {}) {
+/**
+ * Başlık; `tip` seçili şubenin tipi (KP-10: yabancı şubede Maaşlar sekmesi yok), `para` seçili şubenin para birimi (P10b:
+ * para biriminde kapalı sekme düşer; Türkiye'de ve "Tümü"de null), içerik yüklenince
+ */
+function Header({ tip, para }: { tip?: SubeTipi | null; para?: string | null } = {}) {
   return (
     <PageHeader
       path="/panel/giderler"
       title="Sabit giderler"
-      description={DESCRIPTION}
+      description={para && yabanciParada(para) ? DESCRIPTION_YABANCI : DESCRIPTION}
       more={MORE}
-      tabs={<SectionTabs section="giderler" current="/panel/giderler" role="admin" tip={tip} />}
+      tabs={<SectionTabs section="giderler" current="/panel/giderler" role="admin" tip={tip} para={para} />}
     />
   );
 }
@@ -54,7 +64,10 @@ export default function ExpensesPage() {
       }
     >
       <EkranKapisi path="/panel/giderler" baslik={<PageHeader path="/panel/giderler" title="Sabit giderler" description={DESCRIPTION} />}>
-        <ExpensesContent />
+        {/* İstemci bileşenleri (özet, liste, pencereler) tutarı sayfanın para birimiyle yazar (P10b) */}
+        <SayfaParasi>
+          <ExpensesContent />
+        </SayfaParasi>
       </EkranKapisi>
     </Suspense>
   );
@@ -65,31 +78,51 @@ async function ExpensesContent() {
   const tip = await seciliSubeTipi();
   // Yatırımlar şube seçiliyken o şubenin ve işletme genelinin (şube ayrımı, migration 0101)
   const scope = await currentBranchScope();
+  // Seçili şubenin para birimi (P10b): yabancı para birimli şubede yalnız şubenin kendi kalemleri ve yatırımları, şubenin
+  // para biriminde (veri kümesi zaten yalnız onları getirir: dataset.ts fixedInScope, investments.ts). Maaşlar (Türkiye
+  // bordrosu), kira stopajı, başabaş (KDV hariç ciro ve brüt marj; P11) ve işletme geneli kalemler orada çizilmez
+  const [para, paraBirimi] = await Promise.all([seciliPara(), seciliParaBirimi()]);
+  const yabanci = yabanciParada(para.birim);
   // Kütük istekte bir kez okunur: yatırımların para koşulu aynısını okur (currentBranches)
-  const [model, investments, all] = await Promise.all([loadModel(), loadInvestments(scope), currentBranches()]);
+  const [model, investments, all] = await Promise.all([
+    // para-ağacı: modelden bu sayfaya yalnız sabit gider kalemleri, maaş toplamı ve başabaş gelir; motorun yemek kartı, komisyon ve bordro metinleri çizilmez
+    loadModel(),
+    loadInvestments(scope),
+    currentBranches(),
+  ]);
   // Şube seçimi (docs/SUBE.md): şube seçiliyken o şubenin ve işletme genelinin kalemleri listelenir; yeni kalem seçili
   // şubeye; "Tümü"nde tek etkin fiziksel şube varsa ona, birden çoksa şube sorulur (şube ayrımı 1: sessiz işletme geneli yok)
   const open = all.filter((b) => b.active);
-  const branches: FixedBranches = { options: open.map((b) => ({ id: b.id, name: b.name })), fallback: costBranchFormDefault(scope, all) };
+  // Yabancı para birimli şubede kalem yalnız aynı para birimli şubeye yazılır, işletme geneli seçeneği yok (Türk lirası;
+  // eylem de reddeder: src/server/para.ts ayniParaKaydi)
+  const options = yabanci ? open.filter((b) => subeParaBirimi(b) === para.birim) : open;
+  const branches: FixedBranches = {
+    options: options.map((b) => ({ id: b.id, name: b.name })),
+    fallback: costBranchFormDefault(scope, all),
+    ...(yabanci ? { noShared: true as const } : {}),
+  };
   const nameOf = new Map(all.map((b) => [b.id, b.name]));
   const st = model.settings;
   const cur = model.currentMonth;
   // Bu ayın kalemleri ve tutarları (bitmiş / başlamamış kalemler toplama girmez). Şube seçiliyken işletme geneli kalemler
   // toplama ve başabaşa girmez (sahibin kararı 4; model.fixedOwnInMonth), özette bilgi olarak yazılır
   const own = model.fixedOwnInMonth(cur);
-  // Bölüm kartları kira stopajını da sayar: toplamları sayfanın başındaki aylık sabit giderle aynı (section-totals.ts)
-  const bySection = fixedSectionTotals(own, st, cur, model.personnel.total);
+  // Bölüm kartları kira stopajını da sayar: toplamları sayfanın başındaki aylık sabit giderle aynı (section-totals.ts).
+  // Yabancı şubede maaş ve stopaj yok: toplam şubenin kendi kalemlerinin aylık karşılığı
+  const bySection = yabanci ? fixedSectionTotals(own, st, cur, 0, false) : fixedSectionTotals(own, st, cur, model.personnel.total);
   // Başabaş Genel bakış ve Analiz'le aynı kuraldan (breakEvenOf, denetim E-59): her ay girilen harcamalar dahil, son
-  // kapanmış online ayın brüt kârı düşülmüş
-  const be = breakEvenOf(model, cur);
+  // kapanmış online ayın brüt kârı düşülmüş. Yabancı şubede çizilmez (KDV hariç ciro ve brüt marj Türkiye'nin; P11)
+  const be = yabanci ? null : breakEvenOf(model, cur);
   const investTotals = investmentTotals(investments, scope);
   // İşletme geneli giderler alanı "Yalnız not" kipinde (şube ayrımı parça 6): işletme geneli sabit gider kalemi veri
   // kümesine hiç gelmez (liste ve toplam şubenin), işletme geneli yatırım listede yok; yalnız not
   const sharedHidden = Boolean(model.ds.branchView && model.ds.sharedCostsHidden);
   const shownInvestments = sharedHidden ? investments.filter((i) => i.branchId !== null) : investments;
-  const total = model.fixedStandardTotal;
+  const sectionSum = (list: typeof bySection) => list.reduce((a, x) => a + x.total, 0);
+  const total = yabanci ? sectionSum(bySection) : model.fixedStandardTotal;
   const nextMonth = shiftMonth(cur, 1);
-  const nextTotal = model.fixedStandardTotalFor(nextMonth);
+  const nextTotal = yabanci ? sectionSum(fixedSectionTotals(model.fixedOwnInMonth(nextMonth), st, nextMonth, 0, false)) : model.fixedStandardTotalFor(nextMonth);
+  const note = yabanci ? yabanciKayitNotu("giderler", subeYeri(scope, all), para.birim) : null;
 
   // Silinemeyecek kalemler ve nedeni (sunucudaki kural): pencere açılmadan "Sil" yerine "Durdur" önerilir
   const blockersRes = await fixedExpenseDeleteBlockers(model.fixedList.map((f) => f.id));
@@ -109,7 +142,9 @@ async function ExpensesContent() {
     taxWithholding: f.taxWithholding ?? null,
     prorate: f.prorate !== false,
     monthly: f.monthly,
-    stopaj: rentStopajOf(f, cur),
+    // Kira stopajı Türkiye'nin vergisi: yabancı şubenin satırında yok
+    // para-ağacı: stopaj oranı bordro kurallarından okunur; kuralların Türk lirası açıklama metinleri çizilmez
+    stopaj: yabanci ? 0 : rentStopajOf(f, cur),
     startMonth: f.startMonth ?? null,
     endMonth: f.endMonth ?? null,
     status: f.status,
@@ -123,27 +158,39 @@ async function ExpensesContent() {
 
   return (
     <>
-      <Header tip={tip} />
-      {/* İşletme geneli giderler alanının çipi (şube ayrımı parça 6) */}
-      <BranchViewChip area="ortak_gider" className="mb-4" />
+      <Header tip={tip} para={paraBirimi} />
+      {/* İşletme geneli giderler alanının çipi (şube ayrımı parça 6). Yabancı para birimli şubede çip zaten çizilmez
+          (showViewChip): yerinde ne gösterilip ne gösterilmediğinin notu durur (P10b). Aynı yuva: Türkiye'nin çizimi değişmez */}
+      {note ? (
+        <div className="mb-4">
+          <Notice tone="neutral" size="sm" title={note.title} text={note.text} />
+        </div>
+      ) : (
+        <BranchViewChip area="ortak_gider" className="mb-4" />
+      )}
 
       <FixedSummary
         total={total}
         month={monthLabel(cur)}
         acikGun={st.acikGun}
         sections={bySection}
-        personnelCount={model.personnel.rows.length}
-        breakEvenDaily={be.daily}
-        breakEvenRef={be.refMonth ? monthLabel(be.refMonth) : null}
-        breakEvenOnline={be.onlineCover ? { month: monthLabel(be.onlineCover.month), amount: be.onlineCover.grossProfit } : null}
-        monthlyExpenses={be.expenses.map((x) => ({ name: x.cat.name, amount: x.amount, from: x.from }))}
+        personnelCount={yabanci ? null : model.personnel.rows.length}
+        breakEvenDaily={be ? be.daily : null}
+        breakEvenRef={be?.refMonth ? monthLabel(be.refMonth) : null}
+        breakEvenOnline={be?.onlineCover ? { month: monthLabel(be.onlineCover.month), amount: be.onlineCover.grossProfit } : null}
+        monthlyExpenses={be ? be.expenses.map((x) => ({ name: x.cat.name, amount: x.amount, from: x.from })) : []}
         next={Math.abs(nextTotal - total) >= 1 ? { month: monthLabel(nextMonth), total: nextTotal } : null}
-        shared={model.ds.branchView ? { branch: model.ds.branchView.name, amount: model.fixedStandardSharedFor(cur), ...(sharedHidden ? { hidden: true } : {}) } : null}
+        shared={
+          model.ds.branchView && !yabanci
+            ? { branch: model.ds.branchView.name, amount: model.fixedStandardSharedFor(cur), ...(sharedHidden ? { hidden: true } : {}) }
+            : null
+        }
       />
 
       <FixedExpensesClient
         rows={rows}
-        personnel={{ total: model.personnel.total, count: model.personnel.rows.length }}
+        // Maaşlar Türkiye bordrosuyla (SGK, gelir vergisi; Maaşlar ekranı Türk lirasıyla): yabancı şubede satır yok
+        personnel={yabanci ? null : { total: model.personnel.total, count: model.personnel.rows.length }}
         acikGun={st.acikGun}
         currentMonth={cur}
         closed={closedDataMonths(model.ds, cur)}
@@ -164,7 +211,7 @@ async function ExpensesContent() {
           total={investTotals.total}
           // Şube seçiliyken işletme geneli yatırımlar listede, toplamda değil (bilgi; şube ayrımı)
           shared={
-            model.ds.branchView && investTotals.sharedCount
+            model.ds.branchView && investTotals.sharedCount && !yabanci
               ? sharedHidden
                 ? { branch: model.ds.branchView.name, amount: 0, count: 0, hidden: true }
                 : { branch: model.ds.branchView.name, amount: investTotals.shared, count: investTotals.sharedCount }

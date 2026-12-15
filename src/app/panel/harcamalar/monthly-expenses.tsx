@@ -7,6 +7,7 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { ExpenseBranchField, expenseBranchName, type ExpenseBranchChoice } from "@/components/panel/expense-branch-field";
+import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { PhotoThumb } from "@/components/panel/photo-picker";
 import { PhotoViewer } from "@/components/panel/photo-viewer";
 import { useActionTransition } from "@/components/ui/action-error";
@@ -19,15 +20,17 @@ import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/for
 import { EmptyState, InfoTip, Stat } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
-import { StatBreakdown } from "@/components/ui/stat-breakdown";
+import { ParaStatBreakdown } from "@/components/ui/stat-breakdown";
 import { Switch } from "@/components/ui/switch";
 import { unwrittenCardReasonText, type UnwrittenCardReason } from "@/lib/asilpos/card-expenses";
 import { SHARED_COSTS_NOTE } from "@/lib/branch-view";
 import { BRANCH_REQUIRED, EXPENSE_SHARED } from "@/lib/branches";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { PANEL_FIXED_GROUPS } from "@/lib/constants";
-import { dateTR, monthLabel, num, tl } from "@/lib/format";
+import { dateTR, monthLabel, num } from "@/lib/format";
+import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { genitive } from "@/lib/recipe-change";
+import { yabanciParada } from "@/lib/yabanci-rapor";
 import { cn } from "@/lib/utils";
 import {
   convertFixedToMonthly,
@@ -205,6 +208,11 @@ export function MonthlyExpenses({
   branches: ExpenseBranchChoice;
 }) {
   const [pending, start] = useActionTransition();
+  // Tutarlar sayfanın para biriminde (P10b; SayfaParasi). Yabancı para birimli şubede fatura (Türk lirası, işletme geneli)
+  // yok: "Fatura dışı" ve "Faturadan" kartları, fatura cümleleri ve Faturalar bağlantıları çizilmez
+  const para = useParaBicimi();
+  const { tl } = para;
+  const yabanci = yabanciParada(para.birim);
   const defaultDate = isCurrent ? localToday() : `${month}-01`;
   const active = categories.filter((c) => c.active);
   const blank = (categoryId = ""): EntryDraft => ({
@@ -239,6 +247,8 @@ export function MonthlyExpenses({
     const amount = parseNumberTR(d.amount);
     if (!d.categoryId) return void toast.error("Kategori seçin");
     if (amount === null || !amount) return void toast.error("Tutarı yazın (ör. 12.500)");
+    // Kuruşsuz para biriminde (KES) küsurat yazılmaz (eylem de reddeder); Türk lirasında hep false
+    if (kesirAsar(amount, para)) return void toast.error(KESIRSIZ_TUTAR);
     if (!d.date) return void toast.error("Tarih seçin");
     if (branches.ask && !d.branchId) return void toast.error(BRANCH_REQUIRED);
     if (!d.date.startsWith(month) && !d.id) toast.message(`Tarih ${monthLabel(d.date.slice(0, 7))} ayında; o ayın harcamalarına yazılır`);
@@ -285,10 +295,11 @@ export function MonthlyExpenses({
   return (
     <>
       {/* Kartlara dokununca rakamın dökümü açılır (kategori ya da kayıt kayıt) */}
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
-        <StatBreakdown
+      <div className={yabanci ? "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-2 lg:gap-6" : "mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6"}>
+        <ParaStatBreakdown
+          birim={para.birim}
           title={`${monthLabel(month)} harcamaları`}
-          description="Kategori kategori: girilen harcamalar (ödenen tutar, KDV dahil) ve bağlı faturalar (KDV hariç)."
+          description={yabanci ? "Kategori kategori: girilen harcamalar (ödenen tutar)." : "Kategori kategori: girilen harcamalar (ödenen tutar, KDV dahil) ve bağlı faturalar (KDV hariç)."}
           groups={breakdown.total}
           total={total}
           exact
@@ -300,45 +311,57 @@ export function MonthlyExpenses({
             label={`${monthLabel(month)} toplamı`}
             value={tl(total)}
             sub={shared ? `İşletme geneli ${tl(shared)} ayrı` : prevTotal ? `Geçen ay ${tl(prevTotal)}` : "Geçen ay kayıt yok"}
-            info="Bu sayfadaki bütün kategoriler: girilen harcamalar (ödenen tutar, KDV dahil; fişin KDV'si ayrılmaz) ve kategoriye bağlı faturalar (KDV hariç). Gelir-gider'de her kategori kendi satırında bu tutarla sayılır."
+            info={
+              yabanci
+                ? "Bu sayfadaki bütün kategoriler: girilen harcamalar, ödendiği gibi. Gelir-gider'de her kategori kendi satırında bu tutarla sayılır."
+                : "Bu sayfadaki bütün kategoriler: girilen harcamalar (ödenen tutar, KDV dahil; fişin KDV'si ayrılmaz) ve kategoriye bağlı faturalar (KDV hariç). Gelir-gider'de her kategori kendi satırında bu tutarla sayılır."
+            }
           />
-        </StatBreakdown>
-        <StatBreakdown
+        </ParaStatBreakdown>
+        <ParaStatBreakdown
+          birim={para.birim}
           title={`Reklam & influencer · ${monthLabel(month)}`}
-          description="Reklam grubundaki kategoriler, kayıt kayıt. Faturaya dokununca Faturalar'da açılır."
+          description={yabanci ? "Reklam grubundaki kategoriler, kayıt kayıt." : "Reklam grubundaki kategoriler, kayıt kayıt. Faturaya dokununca Faturalar'da açılır."}
           groups={breakdown.ads}
           total={ads}
           exact
           empty="Bu ay reklam harcaması yok."
         >
-          <Stat compact icon={<Megaphone />} label="Reklam & influencer" value={tl(ads)} sub="“Para nereye gitti”de Reklam grubunda" />
-        </StatBreakdown>
-        <StatBreakdown
-          title={`Fatura dışı · ${monthLabel(month)}`}
-          description="Bu sayfada girilen harcamalar (ödenen tutar, KDV dahil), kategori kategori."
-          groups={breakdown.offInvoice}
-          total={offInvoice}
-          exact
-          empty="Bu ay girilmiş harcama yok."
-        >
-          <Stat compact icon={<ReceiptText />} label="Fatura dışı" value={tl(offInvoice)} sub="Bu sayfada girilenler, KDV dahil" />
-        </StatBreakdown>
-        <StatBreakdown
-          title={`Faturadan · ${monthLabel(month)}`}
-          description="Kategorilere bağlı fatura kategorilerinden (KDV hariç, iskonto düşülmüş). Faturaya dokununca Faturalar'da açılır."
-          groups={breakdown.fromInvoices}
-          total={fromInvoices}
-          exact
-          empty="Bu ay bağlı kategorilerden fatura yok."
-        >
-          <Stat
-            compact
-            icon={<Tags />}
-            label="Faturadan"
-            value={tl(fromInvoices)}
-            sub={fromInvoices ? (viewBranch ? (sharedHidden ? `${viewBranch} şubesine seçilmiş faturalar` : "İşletme geneli; şubenin toplamına girmez") : "Bağlı fatura kategorilerinden") : "Bağlı fatura yok"}
-          />
-        </StatBreakdown>
+          {/* Yabancı para birimli şubenin Genel bakış'ında "Para nereye gitti?" çizilmez (P10a): orayı göstermez */}
+          <Stat compact icon={<Megaphone />} label="Reklam & influencer" value={tl(ads)} sub={yabanci ? "Reklam grubundaki kategoriler" : "“Para nereye gitti”de Reklam grubunda"} />
+        </ParaStatBreakdown>
+        {yabanci ? null : (
+          <>
+            <ParaStatBreakdown
+              birim={para.birim}
+              title={`Fatura dışı · ${monthLabel(month)}`}
+              description="Bu sayfada girilen harcamalar (ödenen tutar, KDV dahil), kategori kategori."
+              groups={breakdown.offInvoice}
+              total={offInvoice}
+              exact
+              empty="Bu ay girilmiş harcama yok."
+            >
+              <Stat compact icon={<ReceiptText />} label="Fatura dışı" value={tl(offInvoice)} sub="Bu sayfada girilenler, KDV dahil" />
+            </ParaStatBreakdown>
+            <ParaStatBreakdown
+              birim={para.birim}
+              title={`Faturadan · ${monthLabel(month)}`}
+              description="Kategorilere bağlı fatura kategorilerinden (KDV hariç, iskonto düşülmüş). Faturaya dokununca Faturalar'da açılır."
+              groups={breakdown.fromInvoices}
+              total={fromInvoices}
+              exact
+              empty="Bu ay bağlı kategorilerden fatura yok."
+            >
+              <Stat
+                compact
+                icon={<Tags />}
+                label="Faturadan"
+                value={tl(fromInvoices)}
+                sub={fromInvoices ? (viewBranch ? (sharedHidden ? `${viewBranch} şubesine seçilmiş faturalar` : "İşletme geneli; şubenin toplamına girmez") : "Bağlı fatura kategorilerinden") : "Bağlı fatura yok"}
+              />
+            </ParaStatBreakdown>
+          </>
+        )}
       </div>
 
       {viewBranch && sharedNote ? (
@@ -405,7 +428,11 @@ export function MonthlyExpenses({
 
       <div className="grid gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-5">
-          <CardHeader icon={<Plus />} title="Harcama ekle" description="Reklam, influencer ödemesi, nakit alım, bakım… Fatura Paraşüt'ten geliyorsa buraya ayrıca yazmayın." />
+          <CardHeader
+            icon={<Plus />}
+            title="Harcama ekle"
+            description={yabanci ? "Reklam, influencer ödemesi, nakit alım, bakım…" : "Reklam, influencer ödemesi, nakit alım, bakım… Fatura Paraşüt'ten geliyorsa buraya ayrıca yazmayın."}
+          />
           <CardContent>
             {active.length ? (
               <form className="grid gap-3 sm:grid-cols-2" onSubmit={onSubmit}>
@@ -423,7 +450,7 @@ export function MonthlyExpenses({
                     <option value="__new">＋ Yeni kategori…</option>
                   </Select>
                 </Field>
-                <Field label="Tutar (₺)" htmlFor="x-amt" tip="Ödenen tutar (KDV ayrılmaz). İade ya da düzeltme için eksi yazabilirsiniz.">
+                <Field label={`Tutar (${para.simge})`} htmlFor="x-amt" tip="Ödenen tutar (KDV ayrılmaz). İade ya da düzeltme için eksi yazabilirsiniz.">
                   <NumberInput id="x-amt" inputMode="text" value={draft.amount} onChange={(e) => setDraft((d) => ({ ...d, amount: e.target.value }))} placeholder="0" enterKeyHint="done" />
                 </Field>
                 <Field label="Tarih" htmlFor="x-date">
@@ -480,7 +507,7 @@ export function MonthlyExpenses({
           <CardHeader
             icon={<ReceiptText />}
             title={`${monthLabel(month)} harcamaları`}
-            description="Kategori kategori. Faturadan gelenler Faturalar'da düzeltilir; buradakiler kalemin üstüne dokunarak."
+            description={yabanci ? "Kategori kategori; kalemin üstüne dokunarak düzeltilir." : "Kategori kategori. Faturadan gelenler Faturalar'da düzeltilir; buradakiler kalemin üstüne dokunarak."}
             meta={<span className="font-semibold text-ink tabular">{tl(total)}</span>}
           />
           <CardContent className="space-y-3">
@@ -624,7 +651,11 @@ export function MonthlyExpenses({
         <CardHeader
           icon={<Tags />}
           title="Kategoriler"
-          description="Her kategori Gelir-gider'de kendi satırında, seçtiğiniz bölümde sayılır. İsterseniz Faturalar'daki bir kategorinin faturaları da buraya eklenir (ör. Reklam & Tabela)."
+          description={
+            yabanci
+              ? "Her kategori Gelir-gider'de kendi satırında, seçtiğiniz bölümde sayılır. Kategoriler bütün şubelerde ortaktır."
+              : "Her kategori Gelir-gider'de kendi satırında, seçtiğiniz bölümde sayılır. İsterseniz Faturalar'daki bir kategorinin faturaları da buraya eklenir (ör. Reklam & Tabela)."
+          }
           meta={
             <Button size="sm" variant="secondary" onClick={() => setCatEdit("new")}>
               <Plus size={14} /> Kategori ekle
@@ -643,7 +674,7 @@ export function MonthlyExpenses({
                   </span>
                   <span className="block text-xs text-ink-mute">
                     {SECTION_LABEL[c.section]} · {GROUP_LABEL[c.panelGroup]}
-                    {c.invoiceCategory ? ` · + “${c.invoiceCategory}” faturaları` : ""}
+                    {c.invoiceCategory && !yabanci ? ` · + “${c.invoiceCategory}” faturaları` : ""}
                   </span>
                 </span>
                 <IconButton label={`${c.name} kategorisini düzenle`} onClick={() => setCatEdit(c)}>
@@ -675,6 +706,8 @@ export function MonthlyExpenses({
           category={catEdit === "new" ? null : catEdit}
           invoiceCategories={invoiceCategories}
           usedInvoiceCategories={categories.filter((c) => c.invoiceCategory && (catEdit === "new" || c.id !== catEdit.id)).map((c) => c.invoiceCategory!)}
+          // Yabancı para birimli şubede fatura bağlantısı sorulmaz (faturalar Türk lirası); kategorinin kayıtlı bağı değişmez
+          invoicesShown={!yabanci}
           onClose={() => setCatEdit(null)}
           onSaved={(id) => {
             setCatEdit(null);
@@ -690,7 +723,9 @@ export function MonthlyExpenses({
         title={converting ? `${converting.name} aylık girilsin mi?` : ""}
         description={
           converting
-            ? `${monthLabel(month)}'dan itibaren ${converting.name} sabit giderlerde sayılmaz; tutarı her ay bu sayfada girersiniz ("her ay" kategorisi, girilmezse hatırlatılır). Geçmiş aylar aynı kalır. ${monthLabel(month)} için şimdilik sabit giderdeki KDV hariç tutar (${tl(converting.amount)}) tahmini harcama olarak yazılır; ödediğiniz tutarı (KDV dahil) girince düzeltin. Başabaş, ay sonu tahmini ve nakit planı bu gideri buradaki tutarıyla saymaya devam eder (bu ay girilmezse geçen ayın tutarıyla). Gelir-gider'de bu aylara elle yazılmış tutarlar buraya taşınır.`
+            ? yabanci
+              ? `${monthLabel(month)}'dan itibaren ${converting.name} sabit giderlerde sayılmaz; tutarı her ay bu sayfada girersiniz ("her ay" kategorisi, girilmezse hatırlatılır). Geçmiş aylar aynı kalır. ${monthLabel(month)} için şimdilik sabit giderdeki tutar (${tl(converting.amount)}) tahmini harcama olarak yazılır; ödediğiniz tutarı girince düzeltin.`
+              : `${monthLabel(month)}'dan itibaren ${converting.name} sabit giderlerde sayılmaz; tutarı her ay bu sayfada girersiniz ("her ay" kategorisi, girilmezse hatırlatılır). Geçmiş aylar aynı kalır. ${monthLabel(month)} için şimdilik sabit giderdeki KDV hariç tutar (${tl(converting.amount)}) tahmini harcama olarak yazılır; ödediğiniz tutarı (KDV dahil) girince düzeltin. Başabaş, ay sonu tahmini ve nakit planı bu gideri buradaki tutarıyla saymaya devam eder (bu ay girilmezse geçen ayın tutarıyla). Gelir-gider'de bu aylara elle yazılmış tutarlar buraya taşınır.`
             : undefined
         }
         pending={pending}
@@ -702,7 +737,9 @@ export function MonthlyExpenses({
             if (!r.ok) return void toast.error(r.error);
             setConverting(null);
             toast.success(
-              `${f.name} artık aylık giriliyor${r.data.moved ? ` · ${r.data.moved} ayın tutarı taşındı` : ""}${r.data.estimated ? " · bu ay için tahmini tutar (KDV hariç) yazıldı" : ""} · başabaş ve nakit planı buradaki tutarı sayar`,
+              yabanci
+                ? `${f.name} artık aylık giriliyor${r.data.estimated ? " · bu ay için tahmini tutar yazıldı" : ""}`
+                : `${f.name} artık aylık giriliyor${r.data.moved ? ` · ${r.data.moved} ayın tutarı taşındı` : ""}${r.data.estimated ? " · bu ay için tahmini tutar (KDV hariç) yazıldı" : ""} · başabaş ve nakit planı buradaki tutarı sayar`,
             );
           });
         }}
@@ -732,6 +769,8 @@ function EntryDialog({
 }) {
   const set = (p: Partial<EntryDraft>) => onChange({ ...draft, ...p });
   const router = useRouter();
+  // Tutar etiketinde sayfanın para birimi (P10b; SayfaParasi)
+  const para = useParaBicimi();
   const [viewer, setViewer] = useState<{ id: number; caption: string } | null>(null);
   const cari = draft.cari ?? null;
   const linked = Boolean(draft.cashOutDate) || Boolean(cari);
@@ -815,7 +854,7 @@ function EntryDialog({
                 ))}
             </Select>
           </Field>
-          <Field label="Tutar (₺)" htmlFor="e-amt" tip="Ödenen tutar (KDV ayrılmaz). İade ya da düzeltme için eksi yazabilirsiniz.">
+          <Field label={`Tutar (${para.simge})`} htmlFor="e-amt" tip="Ödenen tutar (KDV ayrılmaz). İade ya da düzeltme için eksi yazabilirsiniz.">
             <NumberInput id="e-amt" inputMode="text" value={draft.amount} onChange={(e) => set({ amount: e.target.value })} readOnly={linked} disabled={linked} />
           </Field>
           <Field label="Tarih" htmlFor="e-date">
@@ -858,12 +897,15 @@ function CategoryDialog({
   category,
   invoiceCategories,
   usedInvoiceCategories,
+  invoicesShown,
   onClose,
   onSaved,
 }: {
   category: CategoryRow | null;
   invoiceCategories: string[];
   usedInvoiceCategories: string[];
+  /** "Faturalar'dan da say" sorulur mu (yabancı para birimli şubede hayır: faturalar Türk lirası; kayıtlı bağ korunur) */
+  invoicesShown: boolean;
   onClose: () => void;
   onSaved: (id: number | null) => void;
 }) {
@@ -936,22 +978,24 @@ function CategoryDialog({
               ))}
             </Select>
           </Field>
-          <Field
-            label="Faturalar'dan da say"
-            htmlFor="c-inv"
-            tip="Seçilen kategorideki faturalar (Paraşüt'ten gelen ya da elle girilen, KDV hariç) bu satıra eklenir. Aynı gideri burada ayrıca girmeyin; iki kez sayılır."
-            hint={f.invoiceCategory ? `"${f.invoiceCategory}" faturaları bu kategoriye eklenir; aynısını elle girmeyin.` : "Yalnız bu sayfada girilenler sayılır."}
-          >
-            <Select id="c-inv" value={f.invoiceCategory} onChange={(e) => setF((x) => ({ ...x, invoiceCategory: e.target.value }))}>
-              <option value="">Hayır</option>
-              {invoiceCategories.map((c) => (
-                <option key={c} value={c} disabled={usedInvoiceCategories.includes(c)}>
-                  {c}
-                  {usedInvoiceCategories.includes(c) ? " (başka kategoride)" : ""}
-                </option>
-              ))}
-            </Select>
-          </Field>
+          {invoicesShown ? (
+            <Field
+              label="Faturalar'dan da say"
+              htmlFor="c-inv"
+              tip="Seçilen kategorideki faturalar (Paraşüt'ten gelen ya da elle girilen, KDV hariç) bu satıra eklenir. Aynı gideri burada ayrıca girmeyin; iki kez sayılır."
+              hint={f.invoiceCategory ? `"${f.invoiceCategory}" faturaları bu kategoriye eklenir; aynısını elle girmeyin.` : "Yalnız bu sayfada girilenler sayılır."}
+            >
+              <Select id="c-inv" value={f.invoiceCategory} onChange={(e) => setF((x) => ({ ...x, invoiceCategory: e.target.value }))}>
+                <option value="">Hayır</option>
+                {invoiceCategories.map((c) => (
+                  <option key={c} value={c} disabled={usedInvoiceCategories.includes(c)}>
+                    {c}
+                    {usedInvoiceCategories.includes(c) ? " (başka kategoride)" : ""}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : null}
           <div className="flex flex-wrap gap-x-6 gap-y-2">
             <Switch checked={f.monthly} onChange={(v) => setF((x) => ({ ...x, monthly: v }))} label="Her ay girilsin" showText onText="Her ay girilir" offText="Arada bir" />
             <InfoTip text="Her ay girilecek kategori o ay boş kalırsa bu sayfada ve Genel bakış › Bu ayın işleri'nde hatırlatılır." />

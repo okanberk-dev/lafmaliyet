@@ -20,6 +20,7 @@ import {
   startText,
   stopText,
 } from "../src/app/panel/giderler/history-text";
+import { paraBicimi } from "../src/lib/format";
 
 const CUR = "2026-10";
 const CLOSED = ["2026-07", "2026-08", "2026-09"];
@@ -72,10 +73,19 @@ test("choiceMonths: verisi olan ilk aydan (en çok 12 ay geri) 12 ay sonrasına"
 });
 
 test("periodAmount: dönemle birlikte, küçük tutarda kuruş", () => {
-  assert.equal(periodAmount("aylik", 160000), "160.000 ₺/ay");
-  assert.equal(periodAmount("gunluk", 330), "330 ₺/gün");
-  assert.equal(periodAmount("yillik", 50), "50,00 ₺/yıl");
-  assert.equal(periodAmount("haftalik", 0), "0 ₺/hafta");
+  const tl = paraBicimi("TRY");
+  assert.equal(periodAmount("aylik", 160000, tl), "160.000 ₺/ay");
+  assert.equal(periodAmount("gunluk", 330, tl), "330 ₺/gün");
+  assert.equal(periodAmount("yillik", 50, tl), "50,00 ₺/yıl");
+  assert.equal(periodAmount("haftalik", 0, tl), "0 ₺/hafta");
+});
+
+test("periodAmount: Kenya şubesinde şilinle, kuruşsuz (P10b)", () => {
+  const kes = paraBicimi("KES");
+  assert.equal(periodAmount("aylik", 160000, kes), "160.000 KES/ay");
+  assert.equal(periodAmount("yillik", 50, kes), "50 KES/yıl");
+  assert.equal(periodAmount("haftalik", 0, kes), "0 KES/hafta");
+  for (const v of [160000, 50, 0.5, 0]) assert.ok(!/₺|\bTL\b/.test(periodAmount("aylik", v, kes)));
 });
 
 test("amountChangeText: bu aydan itibaren zam, önceki aylar korunur", () => {

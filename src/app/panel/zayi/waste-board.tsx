@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -16,7 +17,6 @@ import { Notice } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
 import { BRANCH_REQUIRED } from "@/lib/branches";
 import { parseNumberTR } from "@/lib/calc/expr";
-import { tl } from "@/lib/format";
 import { ASILPOS_IKRAM_TEXT } from "@/lib/asilpos/ikram";
 import { longDateTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
@@ -103,6 +103,9 @@ export function WasteBoard({
    */
   branches: { id: string; name: string }[];
 }) {
+  // AsilPOS satırının menü değeri sayfanın para biriminde (P10b; SayfaParasi). Yabancı para birimli şubede sunucu menü
+  // değerini göndermez (Türk lirası fiyatlı katalog)
+  const { tl } = useParaBicimi();
   const [kind, setKind] = useState<WasteKind>("zayi");
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<WasteChoice | null>(null);

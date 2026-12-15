@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
 
+import { kapsamParaBirimi } from "@/lib/branch-features";
 import { ALL_BRANCHES, kapsamKasalari } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { lossSummary, staffPersonKey, type LossCashReport, type LossCount, type LossDay, type LossPerson, type LossSummary, type LossWasteEntry } from "@/lib/kayip-onleme";
@@ -11,6 +12,7 @@ import { hasModposDaysFrom } from "@/lib/modpos/kapsam";
 import { switchDayFor } from "@/lib/pos/tills";
 import { addDays, shiftMonth } from "@/lib/reminders";
 import { monthDays } from "@/lib/sube-karsilastirma";
+import { yabanciParada } from "@/lib/yabanci-rapor";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, currentBranchWhere, currentParaBranchWhere } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -56,6 +58,9 @@ export async function loadLossSummary(lastMonth: string, span: number, now: Date
   // "Tümü"de ana para birimindeki kasalar (P4: yabancı para birimli şubenin kasası, zayisi ve sayımı Tümü'ye girmez)
   const branches = kapsamKasalari(scope, all);
   if (!branches.length) return null;
+  // Yabancı para birimli şube seçiliyken (P10b): zayi ve ikramın malzeme maliyeti Türk lirası reçeteyle hesaplanır, o şubede
+  // sıfır sayılır (ekran maliyet ve pay sütununu çizmez, kayıt sayısı kalır). Model yüklenmez
+  const yabanci = yabanciParada(kapsamParaBirimi(scope, all));
 
   const posP = db
     .select({ date: s.posDayReports.date, branchId: s.posDayReports.branchId, z: s.posDayReports.z, ikram: s.posDayReports.ikram, iptal: s.posDayReports.iptal, workedStaff: s.posDayReports.workedStaff })
@@ -119,7 +124,8 @@ export async function loadLossSummary(lastMonth: string, span: number, now: Date
     db.select({ id: s.users.id, name: s.users.name }).from(s.users),
     loadSwitchDays(db),
     // Zayi / ikramın maliyeti seçili görünümün modeliyle ("Tümü"de işletmenin)
-    loadModel(),
+    // para-ağacı: modelden yalnız zayi ve ikramın malzeme maliyeti okunur; yabancı para birimli şubede model yüklenmez
+    yabanci ? null : loadModel(),
   ]);
 
   // Adlar: hesap adı önce, sonra personel ve Vardiya'daki ad
@@ -152,7 +158,7 @@ export async function loadLossSummary(lastMonth: string, span: number, now: Date
     branchId: w.branchId,
     date: w.date,
     kind: w.kind as "zayi" | "ikram",
-    cost: r2(model.wasteCost(w)),
+    cost: model ? r2(model.wasteCost(w)) : 0,
     person: person(w.createdBy, w.createdByName || null),
   }));
 

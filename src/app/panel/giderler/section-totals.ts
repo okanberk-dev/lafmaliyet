@@ -16,12 +16,18 @@ export function fixedSectionTotals(
   settings: Settings,
   month: string,
   personnelTotal: number,
+  /**
+   * Kira stopajı sayılsın mı (Türkiye'nin vergisi). Yabancı para birimli şubede false (P10b): şubenin kendi kalemleri
+   * girildiği gibi, maaşlar (personnelTotal 0) ve stopaj olmadan
+   */
+  stopaj = true,
 ): SectionTotal[] {
   return FIXED_SECTIONS.map((sec) => ({
     key: sec.key,
     label: sec.label,
     total:
-      own.filter((f) => f.section === sec.key).reduce((a, f) => a + fixedMonthly(f, settings) + rentStopajOf(f, month), 0) +
+      // para-ağacı: stopaj oranı bordro kurallarından okunur; kuralların Türk lirası açıklama metinleri çizilmez
+      own.filter((f) => f.section === sec.key).reduce((a, f) => a + fixedMonthly(f, settings) + (stopaj ? rentStopajOf(f, month) : 0), 0) +
       (sec.key === "personel" ? personnelTotal : 0),
   }));
 }

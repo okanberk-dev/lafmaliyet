@@ -14,6 +14,11 @@ export interface ExpenseBranchChoice {
   /** Yeni giderin varsayılanı: seçili şube; "Tümü"de tek etkin fiziksel şube ya da (birden çoksa) "" = sorulur */
   defaultId: string;
   ask: boolean;
+  /**
+   * İşletme geneli seçeneği yok (P10b): yabancı para birimli şube seçiliyken işletme geneli gider (Türk lirası) yazılmaz,
+   * seçenekler yalnız aynı para birimli şubeler
+   */
+  noShared?: true;
 }
 
 /** Seçimin ekrandaki adı */
@@ -38,7 +43,7 @@ export function ExpenseBranchField({
   className?: string;
 }) {
   // Kapanmış şubenin eski kaydı: seçenek listede kalır (kayıt şubesiz düşmesin)
-  const known = value === EXPENSE_SHARED || choice.options.some((b) => b.id === value);
+  const known = (value === EXPENSE_SHARED && !choice.noShared) || choice.options.some((b) => b.id === value);
   return (
     <Field
       label="Şube"
@@ -54,7 +59,7 @@ export function ExpenseBranchField({
           </option>
         ))}
         {known ? null : <option value={value}>{value}</option>}
-        <option value={EXPENSE_SHARED}>İşletme geneli</option>
+        {choice.noShared ? null : <option value={EXPENSE_SHARED}>İşletme geneli</option>}
       </Select>
     </Field>
   );

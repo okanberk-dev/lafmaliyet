@@ -40,8 +40,10 @@ export async function writeCashOutInvoiceExpense(input: { id: number; categoryId
     const saved = await getDb().transaction(async (tx) => {
       const row = await lockCashOut(tx, id);
       if (!row) throw new UserError("Satır bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
-      // Tutar şubenin para biriminde gösterilemiyorsa harcamaya yazılmaz (P3; src/lib/ekran-para.ts)
-      await paraAcikOlmali("/panel/harcamalar", row.branchId);
+      // Bu eylem Faturalar ekranının (para birimine bağlı, Türk lirasıyla çalışan ekran; src/lib/ekran-para.ts): satırın
+      // kasası yabancı para birimli şubedeyse yazılmaz. P10b'ye kadar Aylık harcamalar'ın kapısına bakıyordu; o ekran artık
+      // şubenin para biriminde açık olduğundan kapı Faturalar'a taşındı (ret aynı kalır)
+      await paraAcikOlmali("/panel/faturalar", row.branchId);
       if (!(await loadPendingCashOutInvoices(tx, { ids: [id] })).length) throw new UserError(NOT_PENDING);
       const d = cashOutSchema.parse({
         id: row.id,

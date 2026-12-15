@@ -20,6 +20,7 @@ export function ReportHeader({
   actions,
   role,
   tip,
+  para,
 }: {
   path: string;
   title: string;
@@ -29,6 +30,22 @@ export function ReportHeader({
   role: Role;
   /** Seçili şubenin tipi (KP-10): perakende şubede Kaçak raporu sekmesi yok; yükleme iskeletinde verilmez */
   tip?: SubeTipi | null;
+  /**
+   * Seçili şubenin para birimi (P10b): yabancı para birimli şubede Şube karşılaştırma, İşçilik / ciro ve Kaçak raporu
+   * (para birimine bağlı ekranlar) sekmesi yok, Kayıp önleme tek kalınca sekme çizilmez. Yalnız şubenin para biriminde
+   * açık ekran (Kayıp önleme) verir; para birimine bağlı ekranlar zaten Türk lirasında açılır
+   */
+  para?: string | null;
 }) {
-  return <PageHeader path={path} role={role} title={title} description={description} more={more} actions={actions} tabs={<SectionTabs section="raporlar" current={path} role={role} tip={tip} />} />;
+  return (
+    <PageHeader
+      path={path}
+      role={role}
+      title={title}
+      description={description}
+      more={more}
+      actions={actions}
+      tabs={<SectionTabs section="raporlar" current={path} role={role} tip={tip} para={para} />}
+    />
+  );
 }

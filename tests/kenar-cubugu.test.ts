@@ -386,10 +386,11 @@ test("Stok sekmeleri Sayım, Zayi & ikram ve Tutarlılık sayfalarında; rol say
   assert.match(page("sayim"), /<StockHeader\s+month=\{month\}\s+role=\{user\.role\}/);
   assert.match(page("sayim"), /<StockHeader month=\{null\} role="staff" \/>/);
   // Perakende şube seçiliyken (KP-10) Sayım ve Tutarlılık sekmesi yok: içerik şubenin tipini verir
-  assert.match(page("zayi"), /<SectionTabs section="stok" current="\/panel\/zayi" role=\{role\} tip=\{tip\} \/>/);
+  // Yabancı para birimli kafede (P10b) de öyle: sayfa şubenin para birimini verir
+  assert.match(page("zayi"), /<SectionTabs section="stok" current="\/panel\/zayi" role=\{role\} tip=\{tip\} para=\{para\} \/>/);
   // Birden çok kasa açıkken başlık formun şubesini yazar (24 Kasım şube kapsamı)
   // Müdür zayiyi yönetici düzeyinde yönetir (opsLevel) ama başlığın rolü gerçek rol: Tutarlılık sekmesi ona yok (bulgu 4)
-  assert.match(page("zayi"), /<WasteHeader role=\{user\.role\}( asilpos=\{[^}]+\})?( branch=\{[^}]+\})?( tip=\{[^}]+\})? \/>/);
+  assert.match(page("zayi"), /<WasteHeader role=\{user\.role\}( asilpos=\{[^}]+\})?( branch=\{[^}]+\})?( tip=\{[^}]+\})?( para=\{[^}]+\})? \/>/);
   assert.match(page("zayi"), /const level = opsLevel\(user\.role\);/);
   assert.match(page("zayi"), /<WasteHeader role="staff" \/>/);
   // Tutarlılık yalnız yönetici

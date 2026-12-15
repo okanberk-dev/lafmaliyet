@@ -9,7 +9,7 @@ import { daysInMonth } from "@/lib/calc/engine";
 import { fixedCellRefusal, fixedIdOfKey } from "@/lib/fixed-expense-rules";
 import { monthLabel, tl } from "@/lib/format";
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
-import { YABANCI_PNL_HUCRESI } from "@/lib/yabanci-rapor";
+import { YABANCI_PNL_HUCRESI, YABANCI_SABIT_HUCRESI } from "@/lib/yabanci-rapor";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -47,6 +47,13 @@ export async function setPnlCell(month: string, rowKey: string, amount: number |
     const n = note === undefined ? undefined : zNote.parse(note);
     const db = getDb();
     const fixedId = fixedIdOfKey(key);
+    // Yabancı para birimli şubenin sabit giderinin hücresi (`fixed:<id>`, `stopaj:<id>`) hiçbir kapsamda yazılmaz ve
+    // silinmez (P10b): elle hücre şubesiz ve Türk lirasıdır, Tuzla ya da "Tümü" seçiliyken yazılan lira o şube seçiliyken
+    // şubenin para birimiyle sayılırdı (costs.ts dataMonths, Gelir-gider'in yabancı görünümü)
+    if (fixedId !== null) {
+      const [sahibi] = await db.select({ branchId: s.fixedExpenses.branchId }).from(s.fixedExpenses).where(eq(s.fixedExpenses.id, fixedId)).limit(1);
+      if (sahibi?.branchId && yabanciParaKapsami(sahibi.branchId, await listBranches())) throw new UserError(YABANCI_SABIT_HUCRESI);
+    }
     if (fixedId !== null && amount !== null) {
       const [[item], [entry]] = await Promise.all([
         db.select({ name: s.fixedExpenses.name, endMonth: s.fixedExpenses.endMonth }).from(s.fixedExpenses).where(eq(s.fixedExpenses.id, fixedId)).limit(1),
