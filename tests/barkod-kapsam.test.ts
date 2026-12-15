@@ -2,7 +2,9 @@
 // (src/lib/barkod, src/components/barkod) yalnız izin listesindeki dosyalar içe aktarabilir. Listede yalnız mağaza sayımı
 // (KP-48a) var: Tuzla, Marina ve "Tümü"nün hiçbir ekranı okuyucuyu taşımaz (sayım ekranı yalnız perakende şubede açılır).
 // Mal kabul (KP-49) kendi sayfalarını ekler; o sayfalar okuyucuyu yalnız okuyucuEtkin(şube) doğruyken açar.
-// İçerik güvenliği politikası bu işte değişmez (kamera KP-47b'ye kaldı): script-src'de WASM izni yok.
+// Kamerayla okutma (KP-47b) okutma kutusunun `kamera` düğmesiyle açılır; kamera penceresi ve çoklu doldurucusu yalnız
+// düğmeye basılınca (dinamik import) yüklenir. İçerik güvenliği politikasının WebAssembly izni (src/lib/csp.ts ›
+// WASM_YOLLARI) tam olarak kamerayı açabilen sayfaların yollarındadır: bu test sayfaların içe aktarmalarından çıkarır.
 //
 // Çalıştırma: npx tsx --test tests/barkod-kapsam.test.ts
 
@@ -10,6 +12,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { test } from "node:test";
+
+import { WASM_YOLLARI } from "../src/lib/csp";
 
 const root = process.cwd();
 const src = join(root, "src");
@@ -104,7 +108,86 @@ test("okuyucu modülleri var ve dışarıya yalnız kendi klasörlerinden ve ort
   }
 });
 
-test("içerik güvenliği politikası değişmedi: WASM izni yok (kamera KP-47b'de)", () => {
-  const csp = readFileSync(join(root, "src/lib/csp.ts"), "utf8");
-  assert.doesNotMatch(csp, /wasm-unsafe-eval/);
+/** Değer içe aktarmaları (yalnız tür olanlar paketlenmez): durağan, yan etkili ve dinamik */
+function degerAktarmalari(metin: string): string[] {
+  const out = new Set<string>();
+  for (const m of metin.matchAll(/^\s*(?:import|export)\s+(?!type\s)[^;]*?\sfrom\s+["']([^"']+)["']/gm)) out.add(m[1]);
+  for (const m of metin.matchAll(/^\s*import\s+["']([^"']+)["']/gm)) out.add(m[1]);
+  for (const m of metin.matchAll(/import\s*\(\s*["']([^"']+)["']\s*\)/g)) out.add(m[1]);
+  return [...out];
+}
+
+/** Kökten yolu dosyaya çözer (uzantı ya da index) */
+function dosyaOf(yol: string): string | null {
+  for (const c of [`${yol}.tsx`, `${yol}.ts`, `${yol}/index.tsx`, `${yol}/index.ts`, yol]) {
+    try {
+      if (statSync(join(root, c)).isFile()) return c;
+    } catch {
+      // yok
+    }
+  }
+  return null;
+}
+
+/** Kamerayı açabilen bileşenler: okutma kutusunu `kamera` düğmesiyle çizen dosyalar */
+function kameraAcanlar(): string[] {
+  return dosyalar(src)
+    .map(kok)
+    .filter((f) => [...readFileSync(join(root, f), "utf8").matchAll(/<OkutmaKutusu\b[\s\S]*?\/>/g)].some((m) => /\skamera=/.test(m[0])));
+}
+
+test("kamera yalnız izin listesindeki mağaza ekranlarında; WebAssembly izni tam olarak onları çizen sayfaların yollarında", () => {
+  const acanlar = kameraAcanlar();
+  assert.deepEqual(acanlar.sort(), ["src/components/magaza/sayim-ekrani.tsx", "src/components/magaza/urun-bul-ekrani.tsx"]);
+  for (const f of acanlar) assert.ok(IZIN_LISTESI.includes(f), `${f} izin listesinde değil`);
+  // Her sayfanın (ve üstündeki yerleşimlerin) içe aktarma kapanışı
+  const kapanis = new Map<string, boolean>();
+  const ulasir = (f: string, yigin: Set<string>): boolean => {
+    if (kapanis.has(f)) return kapanis.get(f)!;
+    if (yigin.has(f)) return false;
+    yigin.add(f);
+    let var_ = acanlar.includes(f);
+    for (const yol of degerAktarmalari(readFileSync(join(root, f), "utf8"))) {
+      if (var_) break;
+      const hedef = coz(join(root, f), yol);
+      const d = hedef ? dosyaOf(hedef) : null;
+      if (d && d.startsWith("src/")) var_ = ulasir(d, yigin);
+    }
+    yigin.delete(f);
+    kapanis.set(f, var_);
+    return var_;
+  };
+  const app = "src/app";
+  const kameraliYollar: string[] = [];
+  for (const f of dosyalar(join(root, app)).map(kok).filter((x) => x.endsWith("/page.tsx"))) {
+    const klasor = dirname(f);
+    const yerlesimler: string[] = [];
+    for (let d = klasor; d.startsWith(app); d = dirname(d)) for (const ad of ["layout.tsx", "template.tsx"]) if (dosyaOf(`${d}/${ad}`)) yerlesimler.push(`${d}/${ad}`);
+    if (![f, ...yerlesimler].some((x) => ulasir(x, new Set()))) continue;
+    const parcalar = klasor
+      .slice(app.length)
+      .split("/")
+      .filter((p) => p && !/^\(.*\)$/.test(p))
+      .map((p) => (/^\[(\w+)\]$/.test(p) ? `:${p.slice(1, -1)}(\\d+)` : p));
+    kameraliYollar.push(`/${parcalar.join("/")}`);
+  }
+  assert.deepEqual(kameraliYollar.sort(), WASM_YOLLARI.map((y) => y.source).sort(), "WASM_YOLLARI kamerayı açabilen sayfalarla aynı olmalı");
+});
+
+test("kamera penceresi ve çoklu doldurucu yalnız düğmeye basılınca yüklenir: kafe ve mağazanın ilk yükü değişmez", () => {
+  const bulgu: string[] = [];
+  for (const f of dosyalar(src)) {
+    const ad = kok(f);
+    const metin = readFileSync(f, "utf8");
+    // `import type` derlemede silinir (okutma kutusu pencerenin prop tipini alır): yüke girmez
+    for (const m of metin.matchAll(/^\s*(?:import|export)\s(?!type\s)[^;]*?from\s*["']([^"']+)["']/gm)) {
+      if (m[1] === "barcode-detector" || m[1].startsWith("barcode-detector/")) bulgu.push(`${ad}: durağan ${m[1]}`);
+      if (/kamera-okutma$/.test(m[1])) bulgu.push(`${ad}: durağan ${m[1]}`);
+    }
+    for (const m of metin.matchAll(/import\s*\(\s*["']([^"']+)["']\s*\)/g)) {
+      if (m[1].startsWith("barcode-detector") && ad !== "src/components/barkod/kamera-okutma.tsx") bulgu.push(`${ad}: ${m[1]}`);
+      if (/kamera-okutma$/.test(m[1]) && ad !== "src/components/barkod/okutma-kutusu.tsx") bulgu.push(`${ad}: ${m[1]}`);
+    }
+  }
+  assert.deepEqual(bulgu, []);
 });

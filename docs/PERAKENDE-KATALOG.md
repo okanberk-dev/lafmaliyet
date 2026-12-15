@@ -240,7 +240,8 @@ kimin gördüğü orada kesinleşti: yalnız yönetici; geldi, [MAGAZA-STOK.md](
 
 Madame Coco'nun (ev tekstili, Kenya, KES, İngilizce) yaklaşık 3.500 ürünü bu ekranla yönetilir; mağaza çalışanı raftaki ürünü
 okutup fiyatını, öbür renk ve ebatlarını ve son bilinen stoğunu görür. Okutma Zebra TC21'in DataWedge'iyle (klavye gibi
-okuyucu, KP-47a); kamerayla okutma KP-47b'de. Okutma kutusu elle yazmayı da alır.
+okuyucu, KP-47a) ya da telefonun kamerasıyla (Ürün bul'un okutma kutusunun yanındaki "Kamerayla okut" düğmesi, KP-47b;
+[BARKOD.md](BARKOD.md) › Kamerayla okutma). Okutma kutusu elle yazmayı da alır.
 
 ### 9.1 İki ekran
 

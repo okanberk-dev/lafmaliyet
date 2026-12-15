@@ -4,10 +4,24 @@
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
-import { coreDirectives, cspEnforced, ELEVENLABS_CONNECT, cspHeaders, cspLogLine, fullDirectives, parasutFormOrigins, parseCspReports } from "../src/lib/csp";
+import {
+  coreDirectives,
+  cspEnforced,
+  ELEVENLABS_CONNECT,
+  cspHeaders,
+  cspLogLine,
+  fullDirectives,
+  parasutFormOrigins,
+  parseCspReports,
+  SAYFA_YOLU,
+  sayfaCspKurallari,
+  WASM_YOLLARI,
+  wasmYoluMu,
+} from "../src/lib/csp";
 
 const root = join(import.meta.dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -89,8 +103,9 @@ test("ihlal raporu: iki biçim de okunur; adres köken + yol, sorgu ve kişisel 
 
 test("kaynak: başlıklar derlemede next.config'te, yalnız sayfalara; rapor ucu oturumsuz, sınırlı, hep 204, hata kaydına yazar", () => {
   const config = read("next.config.ts");
-  assert.match(config, /const CSP_HEADERS = cspHeaders\(\{ enforce: cspEnforced\(process\.env\), dev: process\.env\.NODE_ENV === "development", env: process\.env \}\);/);
-  assert.match(config, /\{ source: "\/\(\(\?!api\/\|_next\/\)\.\*\)", headers: CSP_HEADERS \}/, "API ve derlenmiş dosyalar hariç (fotoğrafın sandbox CSP'si korunur)");
+  assert.match(config, /const CSP_KURALLARI = sayfaCspKurallari\(\{ enforce: cspEnforced\(process\.env\), dev: process\.env\.NODE_ENV === "development", env: process\.env \}\);/);
+  assert.match(config, /\{ source: "\/:path\*", headers: SECURITY_HEADERS \},\s*\/\/[^\n]*\n\s*\.\.\.CSP_KURALLARI,\s*\{ source: "\/panel\/:path\*", headers: \[PANEL_PERMISSIONS\] \}/);
+  assert.equal(SAYFA_YOLU, "/((?!api/|_next/).*)", "API ve derlenmiş dosyalar hariç (fotoğrafın sandbox CSP'si korunur)");
   const route = read("src/app/api/csp-rapor/route.ts");
   assert.match(route, /export async function POST\(request: Request\)/);
   assert.doesNotMatch(route, /getCurrentUser|requireUser|requireAdmin|getDb/, "oturum yok; veritabanına yalnız hata kaydı (beklemeden) yazar");
@@ -205,4 +220,133 @@ test("img-src'teki site kökü LAFFOGATO_URL'den; https değilse eklenmez", () =
   const img = (env: Record<string, string | undefined>) => directives(header(cspHeaders({ enforce: true, dev: false, env }), "Content-Security-Policy")!).get("img-src");
   assert.deepEqual(img({ LAFFOGATO_URL: "https://ornek.test/" }), ["'self'", "blob:", "data:", "https://ornek.test"]);
   assert.deepEqual(img({ LAFFOGATO_URL: "http://ornek.test" }), ["'self'", "blob:", "data:"]);
+});
+
+// ── Kamerayla barkod okutmanın WebAssembly izni (KP-47b) ─────────────────────────────────────────────────────────
+
+/** KP-47b'den önceki başlıklar (bayt bayt): kafelerin (Tuzla, Marina), "Tümü"nün ve mağazanın öbür sayfalarının başlığı */
+const ONCEKI = {
+  rapor: [
+    { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://id.parasut.com https://*.parasut.com; report-uri /api/csp-rapor; report-to csp" },
+    {
+      key: "Content-Security-Policy-Report-Only",
+      value:
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://laffogato.net; font-src 'self' data:; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://id.parasut.com https://*.parasut.com; report-uri /api/csp-rapor; report-to csp",
+    },
+    { key: "Reporting-Endpoints", value: 'csp="/api/csp-rapor"' },
+  ],
+  uygula: [
+    {
+      key: "Content-Security-Policy",
+      value:
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://laffogato.net; font-src 'self' data:; connect-src 'self' https://api.elevenlabs.io wss://api.elevenlabs.io; media-src 'self' blob: data:; worker-src 'self' blob:; frame-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://id.parasut.com https://*.parasut.com; frame-ancestors 'none'; report-uri /api/csp-rapor; report-to csp",
+    },
+    { key: "Reporting-Endpoints", value: 'csp="/api/csp-rapor"' },
+  ],
+};
+
+/** Next'in yol eşleyicisi (headers kurallarının `source`u derlemede bununla eşlenir) */
+const yolEsle = (createRequire(import.meta.url)("next/dist/shared/lib/router/utils/path-match") as {
+  getPathMatch: (yol: string, o?: { strict?: boolean }) => (pathname: string) => false | object;
+}).getPathMatch;
+
+/** Bir yola giden CSP başlıkları: kurallar sırayla, aynı başlık adı sonrakiyle ezilir (Next › Header Overriding Behavior) */
+function yolunBasliklari(kurallar: ReturnType<typeof sayfaCspKurallari>, yol: string): { key: string; value: string }[] {
+  const sonuc = new Map<string, string>();
+  for (const k of kurallar) if (yolEsle(k.source, { strict: true })(yol)) for (const h of k.headers) sonuc.set(h.key, h.value);
+  return [...sonuc].map(([key, value]) => ({ key, value }));
+}
+
+/** src/app'teki sayfaların örnek yolları ([id] → 7, route group atılır) */
+function sayfaYollari(): string[] {
+  const app = join(root, "src/app");
+  const out: string[] = [];
+  const gez = (dir: string) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      if (e.isDirectory()) gez(join(dir, e.name));
+      else if (e.name === "page.tsx") {
+        const parcalar = dir
+          .slice(app.length)
+          .split("/")
+          .filter((p) => p && !/^\(.*\)$/.test(p) && !p.startsWith("@") && !p.startsWith("_"))
+          .map((p) => (/^\[\[?\.\.\./.test(p) ? "a/b" : /^\[.*\]$/.test(p) ? "7" : p));
+        out.push(`/${parcalar.join("/")}`);
+      }
+    }
+  };
+  gez(app);
+  return out.sort();
+}
+
+test("WebAssembly izni olmayan sayfaların başlığı KP-47b'den önceyle bayt bayt aynı (Report-Only ve uygulanan kip)", () => {
+  for (const [kip, enforce] of [["rapor", false], ["uygula", true]] as const) {
+    assert.deepEqual(cspHeaders({ enforce, dev: false, env: {} }), ONCEKI[kip], kip);
+    assert.deepEqual(cspHeaders({ enforce, dev: false, env: {}, wasm: false }), ONCEKI[kip], `${kip}: wasm false`);
+    const kurallar = sayfaCspKurallari({ enforce, dev: false, env: {} });
+    const yollar = sayfaYollari();
+    assert.ok(yollar.length > 50 && yollar.includes("/panel") && yollar.includes("/giris"), `${yollar.length} sayfa`);
+    const wasmli: string[] = [];
+    for (const yol of yollar) {
+      const h = yolunBasliklari(kurallar, yol);
+      if (wasmYoluMu(yol)) {
+        wasmli.push(yol);
+        continue;
+      }
+      assert.deepEqual(h, ONCEKI[kip], `${kip} ${yol}: kafelerin, "Tümü"nün ve mağazanın öbür sayfalarının başlığı değişmez`);
+    }
+    assert.deepEqual(wasmli, ["/panel/magaza/mal-kabul/7", "/panel/magaza/sayim/7", "/panel/magaza/stok-cikisi/7", "/panel/magaza/urun-bul"], "yalnız kamerayı açabilen mağaza sayfaları");
+  }
+});
+
+test("kamera sayfalarında tek fark script-src'deki 'wasm-unsafe-eval'; 'unsafe-eval', blob: ve başka köken yok (iki kipte)", () => {
+  const ek = (v: string) => v.replace("script-src 'self' 'unsafe-inline';", "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';");
+  for (const [kip, enforce] of [["rapor", false], ["uygula", true]] as const) {
+    const beklenen = ONCEKI[kip].map((h) => ({ key: h.key, value: h.key === "Reporting-Endpoints" ? h.value : ek(h.value) }));
+    assert.notDeepEqual(beklenen, ONCEKI[kip]);
+    assert.deepEqual(cspHeaders({ enforce, dev: false, env: {}, wasm: true }), beklenen, kip);
+    const kurallar = sayfaCspKurallari({ enforce, dev: false, env: {} });
+    for (const yol of ["/panel/magaza/sayim/12", "/panel/magaza/mal-kabul/3", "/panel/magaza/stok-cikisi/45", "/panel/magaza/urun-bul"]) {
+      const h = yolunBasliklari(kurallar, yol);
+      assert.deepEqual(h, beklenen, `${kip} ${yol}: başlık adları aynı, hiçbiri iki kez gitmez`);
+      const politika = directives(header(h, enforce ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only")!);
+      assert.deepEqual(politika.get("script-src"), ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'"]);
+      assert.deepEqual(politika.get("worker-src"), ["'self'", "blob:"], "değişmedi");
+    }
+  }
+  // Uygulanan kipteki mağaza sayfasında tek başlık: wasm'sız genel kural ezilir (iki politika olsaydı ikisi de uygulanırdı)
+  const tek = yolunBasliklari(sayfaCspKurallari({ enforce: true, dev: false, env: {} }), "/panel/magaza/sayim/12");
+  assert.equal(tek.filter((h) => h.key === "Content-Security-Policy").length, 1);
+});
+
+test("WebAssembly yolları: next.config kalıbı ile tarayıcıdaki desen aynı yolları tanır; yalnız belge ve Ürün bul", () => {
+  const ornek = [
+    "/panel/magaza/sayim/7",
+    "/panel/magaza/sayim/1234567890",
+    "/panel/magaza/sayim/7/",
+    "/panel/magaza/sayim",
+    "/panel/magaza/sayim/yeni",
+    "/panel/magaza/sayim/7/dosya",
+    "/panel/magaza/mal-kabul/3",
+    "/panel/magaza/mal-kabul/yeni",
+    "/panel/magaza/mal-kabul",
+    "/panel/magaza/stok-cikisi/4",
+    "/panel/magaza/stok-cikisi/yeni",
+    "/panel/magaza/urun-bul",
+    "/panel/magaza/urun-bul/x",
+    "/panel/magaza/urunler",
+    "/panel/magaza/urunler/7",
+    "/panel",
+    "/panel/kasa",
+    "/giris",
+    "/api/magaza/sayim/belge",
+  ];
+  for (const yol of ornek) {
+    const config = WASM_YOLLARI.some((y) => yolEsle(y.source, { strict: true })(yol.replace(/\/$/, "")) !== false);
+    assert.equal(wasmYoluMu(yol), config, yol);
+  }
+  assert.deepEqual(
+    ornek.filter(wasmYoluMu),
+    ["/panel/magaza/sayim/7", "/panel/magaza/sayim/1234567890", "/panel/magaza/sayim/7/", "/panel/magaza/mal-kabul/3", "/panel/magaza/stok-cikisi/4", "/panel/magaza/urun-bul"],
+  );
+  assert.ok(!fullDirectives({ dev: false, env: {} })["script-src"].includes("'wasm-unsafe-eval'"), "öntanımlı politika WebAssembly'ye izin vermez");
 });

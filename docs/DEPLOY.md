@@ -251,6 +251,19 @@ yanıtları kendi başlığını taşır: fotoğrafın `default-src 'none'; sand
   `Reporting-Endpoints`; yalnız HTTPS'te, birkaç saniye içinde) gönderir, Firefox ve Safari `report-uri` ile; uç iki
   biçimi de okur. Yerelde `http://localhost`'ta Chrome `Reporting-Endpoints`'i yok sayar, `report-to` varken
   `report-uri`'ye de göndermez: yerel denetimde ihlal tarayıcı konsolunda görülür (sunucu günlüğünde değil).
+- **Tek sayfa eki: kamerayla barkod okutma** (KP-47b; [BARKOD.md](BARKOD.md) › Kamerayla okutma): tarayıcının kendi
+  barkod algılayıcısı olmayan telefon ve bilgisayarda (iPhone Safari, masaüstü Linux ve Windows Chrome) okuyucu
+  WebAssembly'dir; panelin kendi kökeninden iner (`public/barkod/`, CDN yok) ve derlenmesi `script-src`'de
+  `'wasm-unsafe-eval'` ister. Bu ek **yalnız** kamerayı açabilen mağaza sayfalarının başlığındadır (sayım, mal kabul ve
+  stok çıkışı belgesi, Ürün bul; `src/lib/csp.ts` › `WASM_YOLLARI`); başka hiçbir yönerge değişmez (`'unsafe-eval'`,
+  `blob:`, başka köken yok). Öbür bütün adreslerin başlığı önceki gibidir; iki kipte de `tests/csp.test.ts` bütün sayfa
+  yollarını Next'in eşleyicisiyle dener. İzin **adrese** bağlıdır, şubeye değil (başlık derlemede kurulur): bu dört adres
+  kafe (Tuzla, Marina) ya da "Tümü" seçiliyken de izinli başlığı alır, orada yalnız kapıyı gösterir ve kod yüklemez.
+  İzin **belgeye** de bağlıdır (başlık belgeyle gelir, Next'in yumuşak geçişi belgeyi değiştirmez): mağaza sayfasında
+  açılan belgede, oradan yumuşak geçişle gidilen öbür ekranlarda da (kafelerinkiler dahil) sekme yenilenene dek sürer;
+  ek yalnız WebAssembly derlemesine izin verir (`'unsafe-inline'` zaten var), kafenin ekranları WebAssembly yüklemez.
+  Tersi yönde mağaza sayfasına panelin başka bir yerinden geçilmişse belgenin başlığı ilk açılan sayfanınkidir; kamera
+  düğmesi o zaman sayfayı bir kez yeniler, izinsiz belgede WebAssembly derlenmez (ihlal raporu da çıkmaz).
 - **Paketlere dair iki kural** (CSP'de `'unsafe-eval'` yok): tarayıcıya giden kod `eval` / `new Function` kullanmaz.
   zod 4 nesne şemalarını hızlandırmak için ilk ayrıştırmada `Function("")` dener; `src/instrumentation-client.ts`
   React canlanmadan önce zod'u `jitless` yapar, deneme hiç yapılmaz. Tarayıcı bileşeni (`"use client"`) `node:crypto`'ya
@@ -301,7 +314,10 @@ kare sunucuya gitmez (yalnız kullanıcının **Kullan** dediği fotoğraf eskis
 sekme gizlenince akış durur. İzin verilmezse telefonun kendi kamerası (`<input capture>`, sayfaya izin gerektirmez)
 kullanılır. CSP ile uyum: video `srcObject` ile oynar (`media-src` devreye girmez), vizörün Worker'ı kendi kökeninden
 derlenmiş dosyadır (`worker-src 'self' blob:`); tam politika uygulanınca da değişiklik gerekmez. Geri almak:
-`PANEL_PERMISSIONS`'ta `camera=()` (vizör kendiliğinden eski yola döner).
+`PANEL_PERMISSIONS`'ta `camera=()` (vizör kendiliğinden eski yola döner). Aynı izni mağaza ekranlarının **Kamerayla
+okut** düğmesi kullanır (KP-47b; [BARKOD.md](BARKOD.md) › Kamerayla okutma): kamera yalnız düğmeye basılınca açılır,
+görüntü telefonda işlenir, hiçbir kare sunucuya gitmez; pencere kapanınca, sekme gizlenince ve sayfadan çıkınca akış
+durur. `Permissions-Policy` bu işle değişmedi.
 
 ## 6a. Kullanıcılar ve iki adımlı doğrulama
 

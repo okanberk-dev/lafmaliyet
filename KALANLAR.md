@@ -106,13 +106,26 @@ sayılıyor, kasanın sıfırlama listesi saymıyor; düzeltilecekse `farkOzeti`
 "iz denetimi" yalnız bu satır yüzünden kırmızıydı, commit'lerin hepsi RiosenBeq ve temiz. Ajan PR'a yorum yazmadı (yorum da
 aynı satırı taşırdı).
 
+**KP-47b (mağaza ekranlarında kamerayla barkod okutma) yapıldı:** dal `kp47b-kamera` (ana daldan, 0.81.0 üstüne), sürüm
+**0.84.0** (okanberk-dev/lafmaliyet#475; #473, #472 ve #474'ten sonra birleşir), göç yok. Sayım, mal kabul, stok çıkışı ve Ürün bul ekranlarının okutma
+kutusunda "Kamerayla okut": arka kamera; tarayıcının kendi okuyucusu EAN-13'ü tanıyorsa o, yoksa `barcode-detector` 3.2.6
+(MIT; WebAssembly dosyası panelden sunulur, `public/barkod/`). Okunan kod klavye okuyucusuyla aynı yoldan işlenir, ekranın
+reddi pencerede görünür. CSP'ye `'wasm-unsafe-eval'` yalnız bu dört adreste; izin şubeye değil adrese bağlı (kafe seçiliyken
+bu adresler yalnız kapıyı gösterir) ve belgeye bağlı (yumuşak geçişle gidilen öbür ekranlarda sekme yenilenene dek sürer;
+`docs/BARKOD.md`, `docs/DEPLOY.md`). İki bağımsız incelemenin 12 bulgusu işlendi; tarayıcı denemesi `npm run barkod:kamera`
+71 denetim, KP-47a'nınki 200/200. **Cihazda denenecek** (`docs/BARKOD.md` elle deneme listesi): Android Chrome'da tarayıcının
+kendi okuyucusu ve geri hareketinin pencereyi kapatması, iPhone Safari'de yenilemeden sonra "Kamerayı başlat" ve ses.
+Bilerek kalan: `scripts/magaza-yetkileri-e2e.ts`'in yerel veritabanı kapısı düzenli ifadeyle bakıyor (kamera betiğinde
+`new URL` ile düzeltildi; ayrı iş).
+
 **Bulut kabı notları:** kabın Postgres'i ICU sıralamalı açılıyor; `tests/helpers/para-altin-db.ts:101` aynı sıralama tuzağını
 taşıyor (CI'ın Postgres'inde sorun yok); `tests/stok-kasa-sabit-db.test.ts` kapta aynı nedenle düşebilir (CI'da geçer). Sığ
 klonda `tests/belgeler.test.ts`'in KALAN-ISLER iki testi düşebilir (CI'da geçer). Turbopack derlemesi sembolik bağlı
 `node_modules` ile çalışmaz; `cp -al` kopyasıyla derlenir.
 
-**Sıradaki:** KP-47b (kamerayla okutma; okanberk-dev/lafmaliyet#475), KP-20b; kasada KP-22'nin kasa payı (kasa
-oturumu); Türkiye mağazasının ÖKC'sinde KDV departmanları (kasa tarafı); Ocak'ta Vergi'nin 2027 kural dosyası.
+**Sıradaki:** KP-20b (kasanın gün yükünde perakende satırının `perakendeId`'si gerekir; kasa oturumu); kasada KP-22'nin
+kasa payı; Türkiye mağazasının ÖKC'sinde KDV departmanları (kasa tarafı); kamerayla okutmanın cihazda elle denemesi
+(sahip); Ocak'ta Vergi'nin 2027 kural dosyası.
 
 ## 1. Durum (10 Aralık 2026, sabah)
 

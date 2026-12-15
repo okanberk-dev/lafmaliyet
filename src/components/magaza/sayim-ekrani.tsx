@@ -465,16 +465,18 @@ export function SayimEkrani({
     if (belge.durum !== ilkBelge.durum && belge.durum !== "sayiliyor" && belge.durum !== "taslak") router.refresh();
   }, [belge.durum, ilkBelge.durum, router]);
 
+  // Ret cümlesi döner: kamera penceresi onu gösterir (ekranın uyarısı pencerenin arkasında kalır; KP-47b)
   const okut = useCallback(
-    (o: Okutma) => {
+    (o: Okutma): string | null => {
       if (!acik) {
         setUyari(m.okutmayaKapali);
-        return;
+        return m.okutmayaKapali;
       }
       const u = sozlukRef.current?.bul(o.kod) ?? null;
       if (u && !u.adetli) {
-        setUyari(m.kesirli(u.ad));
-        return;
+        const uyari = m.kesirli(u.ad);
+        setUyari(uyari);
+        return uyari;
       }
       const olay: SayimOlayi = { id: crypto.randomUUID(), barkod: o.kod, adet: 1, geriAlinan: null, bolum: bolumRef.current.trim().slice(0, BOLUM_EN_COK) || null, zaman: new Date().toISOString() };
       cizilecek.current = o.kod;
@@ -482,6 +484,7 @@ export function SayimEkrani({
       setSon((s) => [satirOf(olay, "bekliyor"), ...s].slice(0, SON_EN_COK));
       setDuyuru(m.sayildi(u?.ad ?? o.kod));
       void ekle({ tur: "okutma", olay, eklendi: Date.now() });
+      return null;
     },
     [acik, ekle, m],
   );
@@ -563,7 +566,7 @@ export function SayimEkrani({
       ) : null}
 
       <section className="flex flex-col gap-3 rounded-2xl bg-surface p-3 ring-1 ring-line sm:p-4">
-        <OkutmaKutusu dil={dil} onOkut={okut} tekrarSustur={false} disabled={!acik} />
+        <OkutmaKutusu dil={dil} onOkut={okut} tekrarSustur={false} disabled={!acik} kamera={okuyucu} />
         {!okuyucu ? <p className="text-xs text-ink-mute">{m.okuyucuKapali}</p> : null}
         <div className={cn("flex flex-wrap items-end gap-3", fis && "justify-end")}>
           {fis ? null : (
