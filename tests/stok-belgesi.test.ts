@@ -409,6 +409,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Mağazanın KDV'sinin tarayıcı denemesi (14 Aralık 2026; npm test'te değil, elle koşulur): önceki koşunun kendi deneme
     // şubelerindeki belgelerini kendi yerel veritabanında siler (belge açmaz; yalnız localhost)
     "scripts/magaza-kdv-e2e.ts",
+    // Türkiye ve Kenya ayrımının tarayıcı denemesi (15 Aralık 2026; npm test'te değil, elle koşulur): önceki koşunun kendi
+    // deneme şubelerindeki belgelerini kendi yerel veritabanında siler (belge açmaz; yalnız localhost)
+    "scripts/magaza-tr-ke-e2e.ts",
     // Kamerayla okutmanın tarayıcı denemesi (KP-47b; npm test'te değil, elle koşulur): kendi deneme şubesinin sayımını
     // kendi yerel veritabanında veri katmanıyla açar, okutmalarını okur ve siler (yalnız localhost)
     "scripts/barkod-kamera-e2e.ts",

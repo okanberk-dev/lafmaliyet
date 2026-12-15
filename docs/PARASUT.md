@@ -121,6 +121,11 @@ Her şube kendi Paraşüt hesabına (firmasına) bağlanabilir; şubeler aynı f
   alamaz (kayıt reddedilir). DevHub'daki dönüş adresi bütün hesaplarda aynıdır; aynı DevHub uygulaması da kullanılabilir.
 - **Yeniden "aynı" yapmak**: şubenin kendi hesabından fatura geldiyse reddedilir (faturalar sahipsiz kalır, eşitlemesi
   durur). Gelmediyse hesabın ayarları, oturumu, yarım bağlanma isteği ve eşitleme durumu aynı işlemde silinir.
+- **Yalnız Türkiye şubeleri arasında** (sahibin kararı, 15 Aralık 2026: Türkiye ve Kenya ayrı): Paraşüt kartı yalnız
+  ülkesi Türkiye olan şubede, "aynı" bağı da iki ucu Türkiye şubesiyse kurulur. Ülkesi Türkiye olmayan şube (Kenya
+  mağazası) Tuzla'nın hesabına bağlanamaz, Türkiye şubesi de ona bağlanamaz ("Nairobi şubesinde Paraşüt kullanılmıyor
+  (Türkiye'deki şubelerde)"); seçim listesinde de çıkmaz. Kural gelmeden kurulmuş bağ okunur, silinmez
+  ([SUBE.md](SUBE.md#şube-tipine-göre-ekranlar-şube-ayarları-ve-örtük-tuzla-bağı)).
 
 ### Şubenin Paraşüt hesabına bağlanması ve aynı vergi numarası
 
@@ -160,7 +165,9 @@ Her şube kendi Paraşüt hesabına (firmasına) bağlanabilir; şubeler aynı f
   faturalarını ve Paraşüt'e bağlanmamış elle girilmiş / içe aktarılmış kayıtları görür (`invoiceAccountWhere`): öbür hesabın faturasını
   eşleştirmez, güncellemez, **kaldırmaz**. `parasut_sync_runs.account` hangi hesabın çalıştığını yazar; e-posta işi
   bugün eşitlenmemiş hesapları yeniden dener. Zil, Bugün ve sabah e-postası bir hesabın hatasını öbürünün başarısıyla
-  örtmez. Ödeme takibinin başlangıcı (`payments.since`) da hesap başına: sonradan bağlanan hesabın son 30 günden eski
+  örtmez. Paraşüt'ün kullanılmadığı şube (ülkesi Türkiye olmayan) seçiliyken zilde Paraşüt satırları ("Paraşüt eşitlemesi
+  başarısız", "N ürün hammaddeye bağlanmayı bekliyor") yoktur (15 Aralık 2026): o şubenin hesabı yok, Paraşüt ekranı da
+  orada kapalı. Ödeme takibinin başlangıcı (`payments.since`) da hesap başına: sonradan bağlanan hesabın son 30 günden eski
   faturaları Paraşüt'teki ödeme durumuyla gelir, "ödenmedi" yığılmaz.
 - **Faturanın hesabı ve şubesi** (`invoices.parasut_account`, `invoices.branch_id`; göç 0082–0083 var olan Paraşüt
   faturalarına varsayılan hesabı yazdı). Paraşüt kimlikleri hesap içinde benzersizdir

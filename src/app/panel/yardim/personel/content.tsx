@@ -153,6 +153,52 @@ export const STAFF_ROUTINE: { title: string; body: ReactNode; href: string; icon
 
 // ---------------------------------------------------------------- Nasıl yapılır?
 
+/**
+ * Sorunun bağlı olduğu ekran: okuyanın şubesinde o ekran kapalıysa (iş türü ya da para birimi; menüyle aynı kural, ör.
+ * Kenya mağazasında kasa raporu ve bar ekranı) soru çıkmaz. Listede olmayan soru (onaya gidenler, hesap) her şubede
+ */
+export const STAFF_FAQ_EKRANI: Readonly<Record<string, string>> = {
+  "kasa-aksam": "/panel/kasa",
+  "kasa-yazarkasa": "/panel/kasa",
+  "kasa-cikan": "/panel/kasa",
+  "kasa-cikan-gec": "/panel/kasa",
+  "kasa-duzelt": "/panel/kasa",
+  "kasa-gec": "/panel/kasa",
+  "kasa-kapali": "/panel/kasa",
+  "kasa-tara": "/panel/kasa",
+  "kasa-kamera": "/panel/kasa",
+  "kasa-foto": "/panel/kasa",
+  "kasa-fiyatlar": "/panel/kasa/fiyatlar",
+  "bar-siparis": "/panel/siparisler",
+  "masa-cagrisi": "/panel/siparisler",
+  tukendi: "/panel/siparisler",
+  "karaoke-sayac": "/panel/karaoke",
+  "karaoke-elle": "/panel/karaoke",
+  "bar-cihaz": "/panel/siparisler",
+  "liste-doldur": "/panel/kontrol",
+  "liste-gecmis": "/panel/kontrol/gecmis",
+  "zayi-gir": "/panel/zayi",
+  "zayi-sil": "/panel/zayi",
+  "zayi-gec": "/panel/zayi",
+  sayim: "/panel/sayim",
+  recete: "/panel/receteler",
+  vardiya: "/panel/vardiya",
+  isteklerim: "/panel/kasa",
+  bugun: "/panel/bugun",
+  hatirlaticilarim: "/panel/hatirlaticilarim",
+};
+
+/**
+ * Okuyanın şubesinde açık ekranların günün sırası ve soruları (`acik`: ekran açık mı); boş kalan grup çıkmaz. Kafede
+ * (Tuzla, Marina) ve şubesiz hesapta her ekran açık: içerik bugünkü gibi
+ */
+export function staffHelpFor(acik: (href: string) => boolean): { routine: typeof STAFF_ROUTINE; groups: typeof STAFF_FAQ_GROUPS } {
+  return {
+    routine: STAFF_ROUTINE.filter((r) => acik(r.href)),
+    groups: STAFF_FAQ_GROUPS.map((g) => ({ ...g, items: g.items.filter((f) => !STAFF_FAQ_EKRANI[f.id] || acik(STAFF_FAQ_EKRANI[f.id])) })).filter((g) => g.items.length > 0),
+  };
+}
+
 /** "Yöneticinin onayına gidenler": onaya giden her tür bir satır (ortak kuyruğun listesi, src/lib/staff-requests.ts) */
 const APPROVAL_LIST = (
   <span className="mt-1 block">

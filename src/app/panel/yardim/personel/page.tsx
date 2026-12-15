@@ -6,7 +6,10 @@ import { PageHeader } from "@/components/panel/page-header";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { IconTile, toneFor } from "@/components/ui/icon-tile";
 import { PageSkeleton } from "@/components/ui/misc";
+import type { BranchRow } from "@/lib/branches";
+import { ekranParadaAcik } from "@/lib/ekran-para";
 import { hasModpos, modposNames } from "@/lib/modpos/kapsam";
+import { ekranTipteAcik } from "@/lib/sube-tipi";
 import { requireUser } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 
@@ -14,7 +17,7 @@ import { buildFaq } from "../faq-build";
 import { HelpFaq, HelpFaqFallback } from "../faq-search";
 import { forKasa, KASA_HELP_UNKNOWN, type KasaHelp } from "../kasa-metni";
 import { RoutineSteps } from "../routine-steps";
-import { STAFF_FAQ_GROUPS, STAFF_ROUTINE, staffPathText } from "./content";
+import { staffHelpFor, staffPathText } from "./content";
 import { ManagerHelpList } from "./mudur";
 
 export const metadata: Metadata = { title: "Yardım" };
@@ -24,13 +27,20 @@ export const metadata: Metadata = { title: "Yardım" };
  * personeli ModPOS yönergesi görmez), şubesiz hesapta firma geneli (açık şubelerden biri ModPOS'taysa). Kütük okunamazsa
  * metin bugünkü gibi
  */
-async function kasaOf(branchId: string | null | undefined): Promise<KasaHelp> {
-  const branches = await listBranches().catch(() => null);
+function kasaOf(branches: BranchRow[] | null, own: BranchRow | undefined): KasaHelp {
   if (!branches) return KASA_HELP_UNKNOWN;
-  const own = branchId ? branches.find((b) => b.id === branchId) : undefined;
   if (own) return { modpos: hasModpos(own), names: hasModpos(own) ? [own.name] : [] };
   const names = modposNames(branches);
   return { modpos: names.length > 0, names };
+}
+
+/**
+ * Ekran okuyanın şubesinde açık mı: menüyle aynı kural (iş türü ve para birimi; Kenya mağazasında kasa raporu, bar ekranı,
+ * zayi ve sayım yok). Şubesiz hesapta ya da şube okunamazsa her ekran açık (bugünkü gibi)
+ */
+function ekranAcik(own: BranchRow | undefined): (href: string) => boolean {
+  if (!own) return () => true;
+  return (href) => ekranTipteAcik(href, own) && ekranParadaAcik(href.split(/[?#]/)[0], own.currency, own);
 }
 
 /**
@@ -53,9 +63,12 @@ export default function StaffHelpPage() {
 
 async function StaffHelpContent() {
   const me = await requireUser();
-  const kasa = await kasaOf(me.branchId);
+  const branches = await listBranches().catch(() => null);
+  const own = me.branchId ? branches?.find((b) => b.id === me.branchId) : undefined;
+  const kasa = kasaOf(branches, own);
+  const { routine, groups } = staffHelpFor(ekranAcik(own));
   const faq = buildFaq(
-    STAFF_FAQ_GROUPS.map((g) => ({ ...g, items: g.items.map((f) => ({ ...f, a: forKasa(f.a, kasa) })) })),
+    groups.map((g) => ({ ...g, items: g.items.map((f) => ({ ...f, a: forKasa(f.a, kasa) })) })),
     staffPathText,
   );
   return (
@@ -71,7 +84,7 @@ async function StaffHelpContent() {
         <CardHeader icon={<CalendarCheck />} title="Ne zaman ne yapılır?" description="Bir günün sırası; her adım ilgili ekranı açar." />
         <CardContent>
           <RoutineSteps
-            steps={STAFF_ROUTINE.map((r) => ({
+            steps={routine.map((r) => ({
               title: r.title,
               href: r.href,
               body: forKasa(r.body, kasa),

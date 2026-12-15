@@ -20,7 +20,8 @@ import type { BranchSettingView } from "@/server/branch-settings-view";
  *
  * `yazarkasa` (KP-10; src/lib/sube-tipi.ts TIPLI_AYAR_KARTLARI.kasaCihazi, Türkiye): Türkiye şubesinde kart bugünkü gibi.
  * Ülkesi TR olmayan şubede kart "Banka POS" adıyla durur: Türkiye'nin yazarkasaları (Pavo, TokenX, Beko) seçenekte yok
- * (kayıtlıysa görünür kalır), "Başka bir cihaz" ve "Belirtilmedi" kalır; metinler yazarkasa demez
+ * (kayıtlıysa görünür kalır), "Başka bir cihaz" ve "Belirtilmedi" kalır; metinler yazarkasa demez, banka alanının örneği
+ * (Türk bankası) yok
  */
 export function TillDeviceCard({ view, asilpos, yazarkasa }: { view: BranchSettingView<TillDeviceSetting>; asilpos: boolean; yazarkasa: boolean }) {
   const [device, setDevice] = useState<TillDevice | "">(view.value.device ?? "");
@@ -80,7 +81,7 @@ export function TillDeviceCard({ view, asilpos, yazarkasa }: { view: BranchSetti
             <Input id="cihaz-sicil" value={registerNo} onChange={(e) => setRegisterNo(e.target.value)} maxLength={40} autoComplete="off" spellCheck={false} className="pointer-coarse:h-12" />
           </Field>
           <Field label="Bankası" htmlFor="cihaz-banka" hint="İsteğe bağlı" className="sm:col-span-2">
-            <Input id="cihaz-banka" value={bank} onChange={(e) => setBank(e.target.value)} maxLength={60} autoComplete="off" placeholder="ör. Garanti BBVA" className="pointer-coarse:h-12" />
+            <Input id="cihaz-banka" value={bank} onChange={(e) => setBank(e.target.value)} maxLength={60} autoComplete="off" placeholder={yazarkasa ? "ör. Garanti BBVA" : undefined} className="pointer-coarse:h-12" />
           </Field>
         </div>
         <Button onClick={save} disabled={pending || !dirty} className="max-sm:w-full">

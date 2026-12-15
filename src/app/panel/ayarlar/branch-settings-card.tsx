@@ -5,6 +5,7 @@ import { hasFeature, offFeatureLabels } from "@/lib/branch-features";
 import { CALENDAR_GROUP, CASH_REPORT_GROUP, COMMISSION_GROUP, PARASUT_GROUP } from "@/lib/branch-settings/groups";
 import { settingMode, settingModeText, type SettingMode } from "@/lib/branch-settings/rules";
 import { tillBranches } from "@/lib/branches";
+import { ayarKartiTipteAcik } from "@/lib/sube-tipi";
 import { currentBranchScope } from "@/server/branch-scope";
 import { settingLinks } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
@@ -39,9 +40,10 @@ export async function BranchSettingsLinkCard() {
   const line = (b: (typeof tills)[number]) =>
     [
       linkText("rapor alıcıları", "kendi", settingMode(CASH_REPORT_GROUP, b, links)),
-      linkText("Paraşüt", "kendi hesabı", settingMode(PARASUT_GROUP, b, parasutLinks)),
+      // Paraşüt yalnız Türkiye şubesinde, komisyon yalnız Türkiye kafesinde (Şube ayarları'nın kartlarıyla aynı koşul)
+      ayarKartiTipteAcik("parasut", b) ? linkText("Paraşüt", "kendi hesabı", settingMode(PARASUT_GROUP, b, parasutLinks)) : null,
       // Tek kasada "aynı" yok: komisyon ve takvim satırı yalnız birden çok kasada (yoksa her şey "kendi")
-      tills.length > 1 ? linkText("komisyon", "kendi", settingMode(COMMISSION_GROUP, b, commissionLinks)) : null,
+      tills.length > 1 && ayarKartiTipteAcik("komisyon", b) ? linkText("komisyon", "kendi", settingMode(COMMISSION_GROUP, b, commissionLinks)) : null,
       tills.length > 1 ? linkText("takvim", "kendi", settingMode(CALENDAR_GROUP, b, calendarLinks)) : null,
       features(b),
     ]

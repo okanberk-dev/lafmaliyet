@@ -269,6 +269,21 @@ test("metin: iki dil aynı anahtarlarla; İngilizcede Türkçe harf yok; başlı
 
 // ---------------------------------------------------------------- Telefondaki kuyruk
 
+test("form (sahibin kararı, 15 Aralık 2026: Türkiye ve Kenya ayrı): belge numarasının örneği şubenin ülkesine göre, dilden bağımsız", () => {
+  const tr = fisMetinleri("tr");
+  const en = fisMetinleri("en");
+  // Türkiye: gümrük beyannamesinin tescil numarası ve e-Fatura numarası biçimi; Kenya bugünkü örnekler
+  assert.deepEqual(tr.belgeNoYerTutucu.TR, { ithalat: "Örn. 26341300IM000123", tedarikci: "Örn. ABC2026000000042" });
+  assert.deepEqual(en.belgeNoYerTutucu.TR, { ithalat: "e.g. 26341300IM000123", tedarikci: "e.g. ABC2026000000042" });
+  assert.deepEqual(tr.belgeNoYerTutucu.KE, { ithalat: "Örn. 24KE0001234", tedarikci: "Örn. INV-0042" });
+  assert.deepEqual(en.belgeNoYerTutucu.KE, { ithalat: "e.g. 24KE0001234", tedarikci: "e.g. INV-0042" });
+  for (const m of [tr, en]) assert.doesNotMatch(JSON.stringify(m.belgeNoYerTutucu.TR), /KE/, "Türkiye örneğinde Kenya numarası yok");
+  // Form örneği ülkeden seçer; ülke sayfada şubenin ülkesinden (branches.country), dilden değil
+  const form = read("src/components/magaza/fis-ac-formu.tsx");
+  assert.ok(form.includes("placeholder={fm.belgeNoYerTutucu[ulke][kaynak]}"), "formun yer tutucusu ülkeye göre");
+  assert.ok(read("src/app/panel/magaza/_fis/yeni.tsx").includes("ulke={ulkeOf(k.sube.country).kod}"), "sayfa şubenin ülkesini verir");
+});
+
 test("kuyruk: belgenin türü kayıtta; sayımın kaydı eskisi gibi; eski kayıt sayım sayılır", () => {
   const bos = kuyrukOku(null, 5, 12);
   const mk = kuyrukEtiketle(bos, "nairobi", "en", "mal_kabul");

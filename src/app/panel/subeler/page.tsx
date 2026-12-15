@@ -7,6 +7,7 @@ import { CASH_REPORT_GROUP, PARASUT_GROUP } from "@/lib/branch-settings/groups";
 import { settingMode, settingModeText } from "@/lib/branch-settings/rules";
 import { tillBranches } from "@/lib/branches";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
+import { ayarKartiTipteAcik } from "@/lib/sube-tipi";
 import { konsolSubeYolu, panelden, YONETIM_YOLU } from "@/lib/yonetim-host";
 import { updateBranch } from "@/server/actions/branches";
 import { requireAdmin } from "@/server/auth/dal";
@@ -51,10 +52,11 @@ async function BranchesContent() {
     db.select({ id: s.branches.id, email: s.branches.email }).from(s.branches),
   ]);
   // Birden çok kasa açıkken her fiziksel şubenin satırında kasa raporu alıcılarının ve Paraşüt hesabının durumu
-  // ("Tuzla ile aynı")
+  // ("Tuzla ile aynı"). Paraşüt çipi yalnız Paraşüt'ün kullanıldığı şubede (Türkiye; Şube ayarları'ndaki kartın koşulu):
+  // Kenya mağazasının satırında yok, kayıtlı satırı silinmez
   const many = tillBranches(rows).length > 1;
   const settingsText = many ? Object.fromEntries(tillBranches(rows).map((b) => [b.id, settingModeText(settingMode(CASH_REPORT_GROUP, b, links), rows)])) : {};
-  const parasutText = many ? Object.fromEntries(tillBranches(rows).map((b) => [b.id, settingModeText(settingMode(PARASUT_GROUP, b, parasutLinks), rows)])) : {};
+  const parasutText = many ? Object.fromEntries(tillBranches(rows).filter((b) => ayarKartiTipteAcik("parasut", b)).map((b) => [b.id, settingModeText(settingMode(PARASUT_GROUP, b, parasutLinks), rows)])) : {};
   return (
     <BranchesAdmin
       rows={rows}

@@ -8,6 +8,7 @@ import { PageSkeleton } from "@/components/ui/misc";
 import type { FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { fisYolu } from "@/lib/perakende/magaza-ekranlari";
+import { ulkeOf } from "@/lib/sube-tipi";
 
 import { MagazaKapali, magazaKapisi } from "../sayim/kapi";
 
@@ -37,7 +38,7 @@ async function Icerik({ tur }: { tur: FisTuru }) {
   return (
     <div lang={k.dil}>
       <PageHeader title={tm.yeni} path={yol} role={k.me.role} description={k.sube.name} />
-      <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} />
+      <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} />
     </div>
   );
 }
