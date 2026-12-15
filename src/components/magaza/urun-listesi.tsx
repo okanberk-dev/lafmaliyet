@@ -17,7 +17,8 @@ import { DurumRozeti, Fiyat, Nitelikler, StokBilgisi, type Bicim } from "./urun-
 /*
  * Ürünler listesi (KP-23): sunucunun sayfası (50 ürün) satır satır; her satırda ad, nitelikler, stok kodu, barkod, fiyat (liste
  * fiyatı üstü çizili), vergi kodu, durum rozeti ve son bilinen stok (kör sayımda gizli). Seçim kutuları ve toplu işlem: seçilen
- * ürünler ya da süzgecin tamamı (en çok 5.000); seçili kategori varsa "Bu kategoriye sınıflandırma kodu ata". Alış maliyeti
+ * ürünler ya da süzgecin tamamı (en çok 5.000); seçili kategori varsa "Bu kategoriye sınıflandırma kodu ata" (yalnız Kenya:
+ * sınıflandırma kodu KRA alanıdır, Türkiye'de düğme yok). Alış maliyeti
  * bu bileşene hiç gelmez (sayfa çıkarır). 320 px'te yatay kaydırma yok: satır sarılır, kodlar alt satırda
  */
 
@@ -30,7 +31,7 @@ export interface UrunListesiProps {
   urunler: ListeUrunu[];
   toplam: number;
   suzgec: { arama?: string; kategori?: string; durum?: string };
-  /** Seçili kategori ve kategorinin (q'suz) ürün sayısı: sınıflandırma kodu düğmesi */
+  /** Seçili kategori ve kategorinin (q'suz) ürün sayısı: sınıflandırma kodu düğmesi (yalnız KRA alanı olan ülkede, `vergi.kra`) */
   kategori: { yol: string; sayi: number } | null;
   /** Ülkenin KDV tablosu ve mağazanın oranı (toplu işlem ve satırdaki kod; Türkiye'de "KDV %20") */
   vergi: KdvGorunumu;
@@ -87,7 +88,7 @@ export function UrunListesi({ subeId, b, kesir, urunler, toplam, suzgec, kategor
               {m.topluIslem}
             </Button>
           ) : null}
-          {kategori ? (
+          {kategori && vergi.kra ? (
             <Button
               variant="ghost"
               size="lg"

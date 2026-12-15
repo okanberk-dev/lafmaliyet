@@ -571,7 +571,10 @@ Sayfalar `src/app/panel/magaza/{mal-kabul,stok-cikisi}/` altında ince birer dos
 
 - **Açma:** ithalat ve tedarikçi belge numarası ister; tedarikçi ayrıca tedarikçinin adını; düzeltme not ister. Stok çıkışında
   neden zorunlu; kayıp ve diğer için not zorunlu (`NOT_ZORUNLU_NEDENLER`). Numune ayrı neden değil: "iç kullanım" (göç yok).
-  Form aynı şemayla denetler (`fisFormEksigi`), sunucu yeniden denetler.
+  Form aynı şemayla denetler (`fisFormEksigi`), sunucu yeniden denetler. Belge numarasının örneği (yer tutucu) şubenin
+  ülkesine göredir, dilinden değil (15 Aralık 2026; İngilizce dilli Türkiye mağazası da Türkiye örneğini görür): Türkiye'de
+  ithalat "Örn. 26341300IM000123" (gümrük beyannamesi), tedarikçi "Örn. ABC2026000000042" (e-Fatura); Kenya'da "Örn.
+  24KE0001234" ve "Örn. INV-0042" (İngilizcede "e.g. …"). Yalnız örnektir: sunucu numaranın biçimini denetlemez.
 - **Aynı belge numarası:** bu şubede aynı numarayla açılmış (iptal ve geri çekilmiş hariç) mal kabul varsa form ve belge uyarır,
   engellemez ("Yine de aç"; `ayniBelgeNoluMalKabuller`; numara yalnız harf ve rakamlarıyla karşılaştırılır, büyük küçük harf
   duyarsız).

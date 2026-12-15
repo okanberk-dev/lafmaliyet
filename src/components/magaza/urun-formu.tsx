@@ -19,8 +19,10 @@ import type { PerakendeUrunu } from "@/server/perakende/katalog";
 import { Uyari } from "./sayim-bitir";
 
 /*
- * Ürünün formu (KP-23): yeni ürün ve düzenleme. Bütün katalog alanları; KRA alanları katlanır bölümde ("Vergi dairesi (KRA)
- * alanları"; Kenya'nın vergi kodu da orada). Türkiye'de KDV oranı fiyatların yanında ayrı alandır (sahibin kararı, 14 Aralık
+ * Ürünün formu (KP-23): yeni ürün ve düzenleme. Bütün katalog alanları; KRA alanları yalnız Kenya'da, katlanır bölümde
+ * ("Vergi dairesi (KRA) alanları"; Kenya'nın vergi kodu da orada). Türkiye'de KRA bölümü hiç çizilmez ve kayıt KRA alanlarını
+ * hiç göndermez (sahibin kararı, 15 Aralık 2026: "Türkiye ve Kenya ayrı"): kayıtlı değer yerinde kalır (yama gönderilmeyen
+ * alanı değiştirmez). Türkiye'de KDV oranı fiyatların yanında ayrı alandır (sahibin kararı, 14 Aralık
  * 2026): boş seçenek mağazanın oranı, sonra ülkenin oranları; mağaza oran seçmediyse seçenek "seçilmedi" der ve alanın altında
  * boş kalan ürünün kasaya gitmediği uyarısı durur (seçeneğin yazısı telefonda kısalır, uyarı sarılır). Nitelikler satır satır
  * eklenir ve çıkarılır, kategori yolu öneri listesiyle (şubenin kategorileri). Barkodun
@@ -101,7 +103,8 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
     tekrarSustur: false,
   });
 
-  const kraDolu = !!((vergi.kodlu && vergiKodu) || mense || ambalaj || miktar || sinif);
+  // KRA bölümü yalnız Kenya'da (vergi.kra; Türkiye'de kayıtlı KRA değeri olsa da bölüm yok, değer gönderilmez)
+  const kraDolu = !!((vergi.kodlu && vergiKodu) || (vergi.kra && (mense || ambalaj || miktar || sinif)));
   const barkodNorm = barkodYaz(barkod);
   const saglamaTutmuyor = !!barkodNorm && barkodBicimi(barkodNorm).saglama === false;
   const id = (ad: string) => `${kimlik}-${ad}`;
@@ -151,11 +154,14 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
       listeFiyati: l,
       aktif,
       vergiKodu: vergiKodu.trim() || null,
-      menseUlke: mense.trim() || null,
-      ambalajBirimi: ambalaj.trim() || null,
-      miktarBirimi: miktar.trim() || null,
-      siniflandirmaKodu: sinif.trim() || null,
     };
+    // KRA alanları yalnız Kenya'da gider; Türkiye'de anahtar hiç yok (null da değil): sunucu kayıtlı değeri yerinde bırakır
+    if (vergi.kra) {
+      alanlar.menseUlke = mense.trim() || null;
+      alanlar.ambalajBirimi = ambalaj.trim() || null;
+      alanlar.miktarBirimi = miktar.trim() || null;
+      alanlar.siniflandirmaKodu = sinif.trim() || null;
+    }
     // Alış maliyeti yalnız yöneticinin formundan gider (müdürün isteğinde anahtar yok)
     if (maliyet) alanlar.alisMaliyeti = a;
     setBekliyor(true);
@@ -347,34 +353,40 @@ export function UrunFormu({ subeId, dil, currency, kesir, maliyet, urun, on, kat
         </label>
       </div>
 
-      <details className="group rounded-2xl ring-1 ring-line" open={kraDolu || undefined} data-kra="">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-2 text-sm font-medium text-ink hover:bg-sunken">
-          <span className="flex flex-col">
-            <span>{m.kra}</span>
-            <span className="text-xs font-normal text-ink-mute">{m.kraIpucu}</span>
-          </span>
-          <ChevronDown size={18} className="shrink-0 text-ink-mute transition-transform group-open:rotate-180" aria-hidden="true" />
-        </summary>
-        <div className="grid gap-4 px-4 pt-2 pb-4 sm:grid-cols-2">
-          {vergi.kodlu ? (
-            <Field label={m.vergiKodu} htmlFor={id("vergi")}>
-              {kdvSecimi}
-            </Field>
-          ) : null}
-          <Field label={m.menseUlke} htmlFor={id("mense")}>
-            <Input id={id("mense")} name="menseUlke" value={mense} maxLength={2} autoComplete="off" placeholder="KE" onChange={(e) => setMense(e.target.value)} data-alan="menseUlke" />
-          </Field>
-          <Field label={m.ambalajBirimi} htmlFor={id("ambalaj")}>
-            <Input id={id("ambalaj")} name="ambalajBirimi" value={ambalaj} maxLength={5} autoComplete="off" onChange={(e) => setAmbalaj(e.target.value)} data-alan="ambalajBirimi" />
-          </Field>
-          <Field label={m.miktarBirimi} htmlFor={id("miktar")}>
-            <Input id={id("miktar")} name="miktarBirimi" value={miktar} maxLength={5} autoComplete="off" onChange={(e) => setMiktar(e.target.value)} data-alan="miktarBirimi" />
-          </Field>
-          <Field label={m.siniflandirmaKodu} htmlFor={id("sinif")} className="sm:col-span-2">
-            <Input id={id("sinif")} name="siniflandirmaKodu" value={sinif} maxLength={20} autoComplete="off" onChange={(e) => setSinif(e.target.value)} data-alan="siniflandirmaKodu" />
-          </Field>
-        </div>
-      </details>
+      {vergi.kra || vergi.kodlu ? (
+        <details className="group rounded-2xl ring-1 ring-line" open={kraDolu || undefined} data-kra="">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-4 py-2 text-sm font-medium text-ink hover:bg-sunken">
+            <span className="flex flex-col">
+              <span>{m.kra}</span>
+              <span className="text-xs font-normal text-ink-mute">{m.kraIpucu}</span>
+            </span>
+            <ChevronDown size={18} className="shrink-0 text-ink-mute transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="grid gap-4 px-4 pt-2 pb-4 sm:grid-cols-2">
+            {vergi.kodlu ? (
+              <Field label={m.vergiKodu} htmlFor={id("vergi")}>
+                {kdvSecimi}
+              </Field>
+            ) : null}
+            {vergi.kra ? (
+              <>
+                <Field label={m.menseUlke} htmlFor={id("mense")}>
+                  <Input id={id("mense")} name="menseUlke" value={mense} maxLength={2} autoComplete="off" placeholder="KE" onChange={(e) => setMense(e.target.value)} data-alan="menseUlke" />
+                </Field>
+                <Field label={m.ambalajBirimi} htmlFor={id("ambalaj")}>
+                  <Input id={id("ambalaj")} name="ambalajBirimi" value={ambalaj} maxLength={5} autoComplete="off" onChange={(e) => setAmbalaj(e.target.value)} data-alan="ambalajBirimi" />
+                </Field>
+                <Field label={m.miktarBirimi} htmlFor={id("miktar")}>
+                  <Input id={id("miktar")} name="miktarBirimi" value={miktar} maxLength={5} autoComplete="off" onChange={(e) => setMiktar(e.target.value)} data-alan="miktarBirimi" />
+                </Field>
+                <Field label={m.siniflandirmaKodu} htmlFor={id("sinif")} className="sm:col-span-2">
+                  <Input id={id("sinif")} name="siniflandirmaKodu" value={sinif} maxLength={20} autoComplete="off" onChange={(e) => setSinif(e.target.value)} data-alan="siniflandirmaKodu" />
+                </Field>
+              </>
+            ) : null}
+          </div>
+        </details>
+      ) : null}
 
       {hata ? (
         <Uyari ton="bad" alert>

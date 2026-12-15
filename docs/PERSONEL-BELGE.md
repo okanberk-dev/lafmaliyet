@@ -26,6 +26,12 @@ Ekranlar Giderler & maaşlar'ın sekmeleri: **Sabit giderler · Aylık harcamala
 
 - **Türler:** Hijyen eğitimi, Sağlık raporu (portör), SGK işe giriş, Diğer (adı yazılır: sözleşme, ikametgâh…). Yeni tür
   migration istemez (`DOC_KINDS`). Kişi başına birden çok belge; en çok 40.
+- **Kişinin şubesinin ülkesi** (15 Aralık 2026; `expectedKinds`, `docKindsFor`): SGK işe giriş Türkiye'nin belgesidir.
+  Ülkesi Türkiye olmayan şubenin kişisine (Kenya mağazası) yeni belgede SGK işe giriş seçilemez; kişi değişince seçili
+  SGK türü sağlık raporuna döner. Kayıtlı SGK belgesi görünür, düzeltilirken türü kalır; sunucu eski türü kabul etmeye
+  devam eder. Ülkesi okunamayan kişi Türkiye sayılır. Sayfanın açıklaması seçili şubenin ülkesine göre: Türkiye'de ve
+  "Tümü"de SGK'yı anar, Türkiye dışında "Hijyen eğitimi, sağlık raporu ve diğer belgeler; bitişe 30 gün kala
+  hatırlatılır."
 - **Alanlar:** düzenlenme günü (isteğe bağlı), geçerlilik bitişi (süresizse boş), ek ad, not, dosya (isteğe bağlı).
 - **Geçerlilik:** bitiş günü belgenin geçerli olduğu **son gündür**. Bitişe 30 gün ve daha azı kala "N gün kaldı",
   o gün "Bugün bitiyor", ertesi gün "Süresi doldu". Bitişi boş belge "Süresiz"dir, hatırlatılmaz.
@@ -35,7 +41,9 @@ Ekranlar Giderler & maaşlar'ın sekmeleri: **Sabit giderler · Aylık harcamala
 - **Ayrılan kişi:** son ayı bu aydan önce olan ya da pasif kişinin belgesi hatırlatılmaz; ekranda "Ayrılanların
   belgeleri" altında kapalı durur.
 - **Eksik:** hijyen, sağlık raporu ve SGK'dan hiç girilmemiş olan kişinin kartında "Eksik: …" yazar (bilgi; hatırlatma
-  değil).
+  değil). Ülkesi Türkiye olmayan şubenin kişisinde SGK beklenmez: "Eksik"e ve "Belgesi eksik kişi" sayacına girmez.
+  Kapsamdaki çalışanların hepsi Türkiye dışındaki şubedeyse sayacın alt yazısı "Hijyen ya da sağlık raporu girilmemiş"
+  olur.
 - **Dosya:** PDF, JPG, PNG ya da WebP, en çok 4 MB (tür içerikten okunur; tarayıcının söylediğine güvenilmez).
   Fotoğraf telefonda küçültülüp gider, PDF olduğu gibi. Dosya fotoğraflarla **aynı özel depoda**
   (`src/server/storage`; canlıda özel Vercel Blob, yerelde `.data/photos`), anahtar

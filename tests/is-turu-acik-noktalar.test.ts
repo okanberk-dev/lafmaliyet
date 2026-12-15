@@ -162,9 +162,12 @@ test("banka POS kartı: Türkiye şubesinde PR öncesiyle aynı metin; yabancı 
   assert.match(tr, /Yazarkasa sicil no/);
   assert.match(tr, /gelmediyse Pavo/);
   for (const d of TILL_DEVICES) assert.ok(tr.includes(`>${d.label}</option>`), d.id);
+  // Banka alanının örneği Türk bankası: yalnız Türkiye şubesinde (15 Aralık 2026, Türkiye ve Kenya ayrı)
+  assert.ok(tr.includes('placeholder="ör. Garanti BBVA"'));
   const ke = html(TillDeviceCard, { view: view(null), asilpos: true, yazarkasa: false });
   assert.match(ke, /Banka POS/);
   assert.doesNotMatch(metin(ke), /[Yy]azarkasa|Pavo|TokenX|Beko|sicil/);
+  assert.doesNotMatch(ke, /Garanti|placeholder="ör\./, "yabancı şubede Türk bankası örneği yok");
   assert.ok(ke.includes(">Başka bir cihaz</option>") && ke.includes(">Belirtilmedi</option>"));
   // Kural gelmeden kaydedilmiş Türkiye cihazı görünür kalır (seçim sessizce düşmez)
   const eski = html(TillDeviceCard, { view: view("pavo"), asilpos: false, yazarkasa: false });

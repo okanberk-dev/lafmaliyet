@@ -30,6 +30,8 @@ import {
   kategoriYoluHatasi,
   kategoriYoluYaz,
   kodKarakterHatasi,
+  KRA_YALNIZ_KENYA,
+  kraAlanHatasi,
   NITELIK_ADI_EN_COK,
   NITELIK_DEGERI_EN_COK,
   NITELIK_EN_COK,
@@ -41,6 +43,7 @@ import {
   URUN_KODU_EN_COK,
   urunOlusturmaSemasi,
 } from "../src/lib/perakende/katalog";
+import { hataMetni } from "../src/lib/perakende/urun-metin";
 
 const read = (p: string) => readFileSync(p, "utf8");
 
@@ -233,6 +236,28 @@ test("ürünün kuralları: liste fiyatı satış fiyatından küçük olamaz, K
   assert.equal(urunKuraliHatasi({ fiyat: 199_000, listeFiyati: null, vergiKodu: "20" }, ke), "Vergi kodu B, C, A kodlarından biri olmalı (boşsa şubenin varsayılanı B)", "Türkiye oranı Kenya'da geçmez");
 });
 
+test("KRA alanları (sahibin kararı, 15 Aralık 2026: Türkiye ve Kenya ayrı): Türkiye'de yalnız yeni değer yazımı reddedilir; boşaltmak ve göndermemek geçer; Kenya'da hepsi geçer", () => {
+  // Türkiye: dolu yeni değer (oluşturma ya da değişen alan) reddedilir
+  for (const alan of ["menseUlke", "ambalajBirimi", "miktarBirimi", "siniflandirmaKodu"] as const) {
+    assert.equal(kraAlanHatasi({ [alan]: "X" }, "TR"), KRA_YALNIZ_KENYA, alan);
+    assert.equal(kraAlanHatasi({ [alan]: "X" }, null), KRA_YALNIZ_KENYA, `${alan}: ülkesi boş şube Türkiye sayılır`);
+    // Boşaltmak (null: eski değeri silmek) ve göndermemek (undefined: kayıtlı değer yerinde) veri kaybı değil, geçer
+    assert.equal(kraAlanHatasi({ [alan]: null }, "TR"), null, `${alan}: null`);
+    assert.equal(kraAlanHatasi({ [alan]: undefined }, "TR"), null, `${alan}: undefined`);
+    assert.equal(kraAlanHatasi({ [alan]: "X" }, "KE"), null, `${alan}: Kenya`);
+  }
+  // KRA dışı alan (vergi kodu, ad) bu kurala girmez: KDV oranı Türkiye'de yazılır
+  assert.equal(kraAlanHatasi({ vergiKodu: "20", ad: "Havlu" } as Record<string, unknown>, "TR"), null);
+  assert.equal(kraAlanHatasi({}, "TR"), null);
+  assert.equal(hataMetni(KRA_YALNIZ_KENYA, "en"), "The tax authority (KRA) fields are used only in a Kenya store");
+  // Veri katmanı kuralı yalnız oluşturmada ve DEĞİŞEN alanlarda uygular (birleşmiş satırda değil): eski KRA değerli ürün
+  // Türkiye'de başka alanı değişerek kaydedilir
+  const src = read("src/server/perakende/katalog.ts");
+  assert.match(src, /const kra = kraAlanHatasi\(degisen, guncel\.country\);/, "düzenlemede yalnız değişenler");
+  assert.doesNotMatch(src, /kraAlanHatasi\(sonra/, "birleşmiş satır denetlenmez");
+  assert.equal((src.match(/kraAlanHatasi\(/g) ?? []).length, 3, "oluşturmada kilit öncesi ve kilit altında, düzenlemede bir kez");
+});
+
 test("yetki: katalog.yonet yönetici ve müdür; personel yok; alış maliyeti yalnız yöneticide", async () => {
   assert.equal(can("admin", "katalog.yonet"), true);
   assert.equal(can("manager", "katalog.yonet"), true);
@@ -389,6 +414,9 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Mağazanın KDV'sinin tarayıcı denemesi (14 Aralık 2026; npm test'te değil): kendi deneme şubelerinin ürünlerini kendi
     // yerel veritabanında yazar, okur ve siler (yalnız localhost; canlıya hiç bağlanmaz)
     "scripts/magaza-kdv-e2e.ts",
+    // Türkiye ve Kenya ayrımının tarayıcı denemesi (15 Aralık 2026; npm test'te değil, elle koşulur): kendi deneme
+    // şubelerinin ürünlerini ve önceki koşunun izlerini kendi yerel veritabanında yazar, okur ve siler (yalnız localhost)
+    "scripts/magaza-tr-ke-e2e.ts",
     // Kamerayla okutmanın tarayıcı denemesi (KP-47b; npm test'te değil): kendi deneme şubesinin üç ürününü ve sayımını
     // yazar ve siler, sayımı stok belgesinin veri katmanıyla açar (yalnız localhost)
     "scripts/barkod-kamera-e2e.ts",

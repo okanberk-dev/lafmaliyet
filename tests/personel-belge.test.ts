@@ -14,10 +14,14 @@ import {
   docDigestBox,
   docFileProblem,
   docInputProblem,
+  docKindsFor,
+  DOC_KINDS,
   docLogKey,
   docStage,
   docStatusText,
   docTitle,
+  EXPECTED_KINDS,
+  expectedKinds,
   freshDocAlerts,
   missingKinds,
   staffDocFileName,
@@ -180,6 +184,34 @@ test("eksik belge: hijyen, sağlık raporu ve SGK; indirilen dosyanın adı ASCI
   assert.equal(staffDocFileName({ staffName: "Çağrı", kind: "sgk" }, "image/jpeg"), "Cagri_SGK-ise-giris.jpg");
   assert.equal(staffDocUrl(7), "/api/personel/belge/7");
   assert.equal(staffDocUrl(7, true), "/api/personel/belge/7?indir=1");
+});
+
+test("eksik belge, ülke: SGK işe giriş yalnız Türkiye'deki kişide beklenir ve yeni seçilir; kayıtlı SGK belgesi kalır", () => {
+  // Türkiye (ve ülkesi okunmamış kişi): bugünkü üç belge ve dört seçenek, aynı nesneler
+  for (const c of ["TR", null, undefined, "XX"]) {
+    assert.equal(expectedKinds(c), EXPECTED_KINDS, String(c));
+    assert.equal(docKindsFor(c), DOC_KINDS, String(c));
+    assert.deepEqual(missingKinds([{ kind: "saglik" }, { kind: "diger" }], c), ["hijyen", "sgk"], String(c));
+  }
+  // Kenya mağazasının kişisi: SGK beklenmez, "eksik" sayılmaz, yeni belgede seçenek yok
+  assert.deepEqual(expectedKinds("KE"), ["hijyen", "saglik"]);
+  assert.deepEqual(missingKinds([{ kind: "saglik" }, { kind: "diger" }], "KE"), ["hijyen"]);
+  assert.deepEqual(missingKinds([{ kind: "saglik" }, { kind: "hijyen" }], "KE"), [], "SGK'sız kişi eksiksiz");
+  assert.deepEqual(docKindsFor("KE"), ["hijyen", "saglik", "diger"]);
+  // Kayıtlı SGK belgesi (kural gelmeden girilmiş) düzeltilirken türü seçenekte kalır; belge listede ve geçerli
+  assert.deepEqual(docKindsFor("KE", "sgk"), DOC_KINDS);
+  assert.deepEqual(docKindsFor("KE", "saglik"), ["hijyen", "saglik", "diger"]);
+  assert.equal(docInputProblem({ kind: "sgk", issuedOn: "2026-05-01", validUntil: null }), null, "sunucu eski türle kaydı kabul eder");
+  // Ekran: kişinin ülkesi şubesinden (branches.country), sayaç ve kart onunla; açıklama seçili şubenin ülkesinden
+  const page = read("src/app/panel/personel/belgeler/page.tsx");
+  assert.ok(page.includes("country: countryOf.get(p.branchId ?? DEFAULT_BRANCH_ID) ?? null,"));
+  assert.ok(page.includes("description={descriptionFor(tip)}"));
+  assert.ok(page.includes('const DESCRIPTION = "Hijyen eğitimi, sağlık raporu ve SGK belgeleri; bitişe 30 gün kala hatırlatılır.";'), "Türkiye'de metin aynı");
+  const board = read("src/app/panel/personel/belgeler/docs-board.tsx");
+  assert.ok(board.includes("missingKinds(byPerson.get(p.id) ?? [], p.country)"));
+  assert.ok(board.includes("missingKinds(docs, person.country)"));
+  assert.ok(board.includes("const kinds = docKindsFor(countryOf(doc ? String(doc.staffId) : staffId), doc?.kind);"));
+  assert.doesNotMatch(board, /DOC_KINDS\.map/, "seçenekler kişinin ülkesinden");
 });
 
 test("ekranlar yalnız yöneticinin: Giderler & maaşlar sekmeleri, ⌘K, telefon başlığı; personel açamaz", () => {

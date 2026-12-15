@@ -12,6 +12,7 @@ import { z } from "zod";
 import { ulkeOf } from "../sube-tipi";
 
 import { ALT_BIRIM, kategoriOnekiTutar, KATEGORI_AYRACI, kodYaz, SINIFLANDIRMA_KODU_BICIMI, TUTAR_EN_COK, urunKuraliHatasi, VERGI_KODU_BICIMI } from "./katalog";
+import { kdvKisaAdi, kraAlanlariVar, magazaVergisi } from "./vergi";
 
 // ---------------------------------------------------------------- Sınırlar
 
@@ -54,9 +55,20 @@ export function bazPuan(yuzde: number): number {
 
 // ---------------------------------------------------------------- Toplu işlem
 
-/** Toplu işlemin türleri: fiyat ata, yüzde artır ya da azalt, indirim, indirimi kaldır, vergi kodu, sınıflandırma kodu */
+/**
+ * Toplu işlemin türleri: fiyat ata, yüzde artır ya da azalt, indirim, indirimi kaldır, vergi kodu, sınıflandırma kodu.
+ * Sınıflandırma kodu KRA alanıdır: yalnız Kenya mağazasında sunulur ve kabul edilir (`topluTurleri`, `topluIslemHatasi`)
+ */
 export const TOPLU_TURLERI = ["fiyat", "yuzde", "indirim", "indirim_kaldir", "vergi", "siniflandirma"] as const;
 export type TopluTuru = (typeof TOPLU_TURLERI)[number];
+
+/** Şubenin sunulan toplu işlem türleri: KRA alanı olmayan ülkede (Türkiye; vergi.ts kraAlanlariVar) sınıflandırma kodu yok */
+export function topluTurleri(kra: boolean): readonly TopluTuru[] {
+  return kra ? TOPLU_TURLERI : TOPLU_TURLERI.filter((t) => t !== "siniflandirma");
+}
+
+/** Türkiye mağazasında toplu sınıflandırma kodu (eski sekme ya da elle gönderilen istek) */
+export const TOPLU_SINIFLANDIRMA_YALNIZ_KENYA = "Sınıflandırma kodu yalnız Kenya mağazasında kullanılır";
 
 const ikiOndalik = (v: number) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
 
@@ -108,10 +120,11 @@ interface Sube {
 
 /**
  * Toplu işlemin şubeye bağlı ön denetimi (bütün ürünler için aynı): fiyat şubenin kesrinde (KES tam şilin), vergi kodu
- * şubenin ülkesinin KDV tablosundan (src/lib/perakende/vergi.ts; boş: mağazanın oranı), sınıflandırma kodu biçiminde. Hata
- * metni ya da null
+ * şubenin ülkesinin KDV tablosundan (src/lib/perakende/vergi.ts; boş: mağazanın oranı), sınıflandırma kodu yalnız KRA alanı
+ * olan ülkede (Kenya; Türkiye'de ret, kayıtlı kodlar yerinde kalır) ve biçiminde. Hata metni ya da null
  */
 export function topluIslemHatasi(islem: TopluIslem, sube: Sube): string | null {
+  if (islem.tur === "siniflandirma" && !kraAlanlariVar(sube.country)) return TOPLU_SINIFLANDIRMA_YALNIZ_KENYA;
   if (islem.tur === "fiyat") return urunKuraliHatasi({ fiyat: islem.fiyat, listeFiyati: null, vergiKodu: null }, sube);
   if (islem.tur === "vergi") {
     if (islem.kod != null && !VERGI_KODU_BICIMI.test(islem.kod)) return "Vergi kodu en çok 4 harf ya da rakam olur (ör. B)";
@@ -182,9 +195,10 @@ function yuzdeMetni(y: number): string {
 
 /**
  * Toplu işlemin işlem geçmişindeki özet satırı (Türkçe; denetim kaydı): "Toplu fiyat: 120 ürün, %10 artış". `tutar` alt
- * birimdeki fiyatı şubenin para biriminde yazar
+ * birimdeki fiyatı şubenin para biriminde yazar. Vergi: Kenya'da "Toplu vergi kodu: 12 ürün, B" (boşsa şubenin
+ * varsayılanı); Türkiye'de alan KDV oranıdır: "Toplu KDV oranı: 12 ürün, %20" (boşsa mağazanın oranı)
  */
-export function topluOzetMetni(islem: TopluIslem, n: number, tutar: (altBirim: number) => string): string {
+export function topluOzetMetni(islem: TopluIslem, n: number, tutar: (altBirim: number) => string, country: string | null | undefined): string {
   const urun = `${n.toLocaleString("tr-TR")} ürün`;
   switch (islem.tur) {
     case "fiyat":
@@ -196,6 +210,7 @@ export function topluOzetMetni(islem: TopluIslem, n: number, tutar: (altBirim: n
     case "indirim_kaldir":
       return `Toplu indirim kaldırma: ${urun}`;
     case "vergi":
+      if (!magazaVergisi(country).kodGider) return `Toplu KDV oranı: ${urun}, ${islem.kod != null ? kdvKisaAdi(islem.kod, country) : "mağazanın oranı"}`;
       return `Toplu vergi kodu: ${urun}, ${islem.kod ?? "şubenin varsayılanı"}`;
     case "siniflandirma":
       return `Toplu sınıflandırma kodu: ${urun}, ${islem.kod ?? "boş"}`;

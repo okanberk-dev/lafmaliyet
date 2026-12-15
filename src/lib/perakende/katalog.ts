@@ -12,7 +12,7 @@ import { z } from "zod";
 
 import { ulkeOf } from "@/lib/sube-tipi";
 
-import { gecerliKdvKodu, kdvKodlariMetni, kdvKoduGecerli, magazaVergisi } from "./vergi";
+import { gecerliKdvKodu, KRA_ALANLARI, kdvKodlariMetni, kdvKoduGecerli, kraAlanlariVar, magazaVergisi, type KraAlani } from "./vergi";
 
 // ---------------------------------------------------------------- Sınırlar (kasayla aynı)
 
@@ -170,7 +170,7 @@ export function niteliklerHatasi(liste: readonly UrunNiteligi[]): string | null 
   const adlar = new Set<string>();
   for (const n of liste) {
     if (denetimKarakteriVar(n.name) || denetimKarakteriVar(n.value)) return "Nitelikte yazdırılamayan karakter var";
-    if (!n.name) return "Niteliğin adını yazın (ör. Colour)";
+    if (!n.name) return "Niteliğin adını yazın (ör. Renk)";
     if (!n.value) return `"${n.name}" niteliğinin değerini yazın`;
     if (n.name.length > NITELIK_ADI_EN_COK) return `Nitelik adı en çok ${NITELIK_ADI_EN_COK} karakter`;
     if (n.value.length > NITELIK_DEGERI_EN_COK) return `Nitelik değeri en çok ${NITELIK_DEGERI_EN_COK} karakter`;
@@ -330,6 +330,20 @@ export function vergiKoduHatasi(sube: UrunKuralSubesi): string {
   const v = magazaVergisi(sube.country);
   if (!v.kodGider) return `KDV oranı ${kdvKodlariMetni(sube.country)} olmalı`;
   return `Vergi kodu ${v.oranlar.map((o) => o.kod).join(", ")} kodlarından biri olmalı (boşsa şubenin varsayılanı ${gecerliKdvKodu(null, sube.country, sube.vergiVarsayilani)})`;
+}
+
+/** Türkiye mağazasında ürüne yeni KRA değeri yazılmak istenince (ürün formu, elle gönderilen istek) */
+export const KRA_YALNIZ_KENYA = "Vergi dairesi (KRA) alanları yalnız Kenya mağazasında kullanılır";
+
+/**
+ * KRA alanlarının yazım kuralı (sahibin kararı, 15 Aralık 2026; src/lib/perakende/vergi.ts kraAlanlariVar): KRA alanı olmayan
+ * ülkede (Türkiye) yazılacak alanlardan biri null olmayan bir KRA değeri taşıyorsa ret cümlesi, yoksa null. Girdi yalnız YENİ
+ * yazımdır: yeni ürünün alanları ya da düzenlemenin DEĞİŞEN alanları (birleşmiş satır değil). Böylece kayıtlı KRA değeri
+ * taşıyan eski Türkiye ürünü kaydedilebilir kalır, null'a çekmek (temizlemek) serbesttir, gönderilmeyen alan yerinde kalır
+ */
+export function kraAlanHatasi(yazilacak: Partial<Record<KraAlani, unknown>>, country: string | null | undefined): string | null {
+  if (kraAlanlariVar(country)) return null;
+  return KRA_ALANLARI.some((a) => yazilacak[a] != null) ? KRA_YALNIZ_KENYA : null;
 }
 
 /**

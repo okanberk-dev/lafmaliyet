@@ -71,9 +71,10 @@ import {
   kitapBaytlari,
   nitelikSutunlari,
   raporKitabi,
+  sablonBasligi,
   vergiAciklamasi,
 } from "../src/lib/perakende/ice-aktarma-kitap";
-import { alanDegeriMetni, alanEtiketi, alanKirilimiMetni, iceAktarmaMetinleri, iceSorunMetni } from "../src/lib/perakende/ice-aktarma-metin";
+import { alanDegeriMetni, alanEtiketi, alanKirilimiMetni, iceAktarmaMetinleri, iceSorunMetni, sutunAdi } from "../src/lib/perakende/ice-aktarma-metin";
 import {
   ayniDeger,
   degisiklikSatirlari,
@@ -95,7 +96,7 @@ const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
 const KE = { country: "KE", currency: "KES" };
 const TR = { country: "TR", currency: "TRY" };
 const ean = (govde: string) => govde + gs1SaglamaHanesi(govde);
-const puan = (b: string[]) => baslikPuani(b, "KES");
+const puan = (b: string[]) => baslikPuani(b, "KES", "KE");
 const bayt = (s: string) => new TextEncoder().encode(s);
 
 function urun(o: Partial<KatalogSatiri> & { id: number }): KatalogSatiri {
@@ -124,7 +125,7 @@ function urun(o: Partial<KatalogSatiri> & { id: number }): KatalogSatiri {
 
 /** Başlık ve hücrelerden okunan satırlar (ilk veri satırı 2) */
 function oku(basliklar: string[], satirlar: HamHucre[][], o: { currency?: string; country?: string; maliyet?: boolean } = {}): OkunanSatir[] {
-  const t = basliklariTani(basliklar, { currency: o.currency ?? "KES", maliyet: o.maliyet ?? true });
+  const t = basliklariTani(basliklar, { currency: o.currency ?? "KES", country: o.country ?? "KE", maliyet: o.maliyet ?? true });
   assert.deepEqual(t.hatalar, [], "başlıkta dosya hatası yok");
   return satirlar.map((r, i) => satirOku([i + 2, r], t.sutunlar, { currency: o.currency ?? "KES", country: o.country ?? "KE" }));
 }
@@ -193,7 +194,7 @@ test("csvCoz: virgül, noktalı virgül ve sekme başlığı en çok tanıyandan
 
 test("csvCoz: BOM'lu \";\" CSV'de virgüllü bilimsel barkod (\"8,68E+12\") satır hatası olur, barkod olarak okunmaz", () => {
   const m = metinCoz(new Uint8Array([0xef, 0xbb, 0xbf, ...bayt("SKU;Barcode;Name;Price (TRY)\r\nA-1;8,68E+12;Elma;1.250\r\n")]));
-  const t = csvCoz(m.metin, (b) => baslikPuani(b, "TRY"));
+  const t = csvCoz(m.metin, (b) => baslikPuani(b, "TRY", "TR"));
   assert.ok(!("hata" in t), "noktalı virgül CSV okunur");
   assert.deepEqual(t.satirlar, [[2, ["A-1", "8,68E+12", "Elma", "1.250"]]]);
   const [s] = oku(t.basliklar, [t.satirlar[0][1]], { currency: "TRY" });
@@ -654,7 +655,7 @@ const EN_BASLIKLAR = [
 ];
 
 test("başlık: EN ve TR şablon başlıkları her alanı tanır; eş adlar, büyük/küçük harf, İ ve ı", () => {
-  const en = basliklariTani(EN_BASLIKLAR, { currency: "KES", maliyet: true });
+  const en = basliklariTani(EN_BASLIKLAR, { currency: "KES", country: "KE", maliyet: true });
   assert.deepEqual(en.hatalar, []);
   assert.deepEqual(
     en.sutunlar.map((s) => s?.alan),
@@ -662,7 +663,7 @@ test("başlık: EN ve TR şablon başlıkları her alanı tanır; eş adlar, bü
   );
   const tr = basliklariTani(
     SUTUNLAR.map((s) => (s.ek === "para" ? `${s.tr} (KES)` : s.ek === "kra" ? `${s.tr} (KRA)` : s.tr)),
-    { currency: "KES", maliyet: true },
+    { currency: "KES", country: "KE", maliyet: true },
   );
   assert.deepEqual(
     tr.sutunlar.map((s) => s?.alan),
@@ -697,7 +698,7 @@ test("başlık: EN ve TR şablon başlıkları her alanı tanır; eş adlar, bü
     ["panel kimliği", "panelNo"],
   ];
   for (const [b, alan] of es) {
-    const t = basliklariTani(["SKU", b], { currency: "KES", maliyet: true });
+    const t = basliklariTani(["SKU", b], { currency: "KES", country: "KE", maliyet: true });
     assert.equal(b === "Variant SKU" || b === "Stok kodu" ? t.hatalar[0]?.kod : t.sutunlar[1]?.alan, b === "Variant SKU" || b === "Stok kodu" ? "cift_sutun" : alan, b);
   }
   assert.deepEqual(baslikAnahtari("﻿Price (KES)"), { anahtar: "price", ayrac: "KES" });
@@ -717,32 +718,32 @@ test("başlık: eş ad tablosu çakışmasız; her şablon başlığı kendi ala
 
 test("başlık: para sütununun ayracı şubenin para birimi; KRA ve öbür ayraçlar yok sayılır", () => {
   for (const b of ["Price (KES)", "Price (KSh)", "Price (Kshs)", "Price (K.Sh.)", "Price"]) {
-    const t = basliklariTani(["SKU", b], { currency: "KES", maliyet: true });
+    const t = basliklariTani(["SKU", b], { currency: "KES", country: "KE", maliyet: true });
     assert.equal(t.sutunlar[1]?.alan, "fiyat", b);
   }
-  const usd = basliklariTani(["SKU", "Price (USD)"], { currency: "KES", maliyet: true });
+  const usd = basliklariTani(["SKU", "Price (USD)"], { currency: "KES", country: "KE", maliyet: true });
   assert.deepEqual(
     usd.hatalar.map((h) => [h.kod, h.param]),
     [["para_birimi_sutun", { sutun: "Price (USD)", birim: "USD", beklenen: "KES" }]],
   );
-  for (const b of ["Fiyat (TL)", "Fiyat (₺)", "Fiyat (TRY)"]) assert.equal(basliklariTani(["SKU", b], { currency: "TRY", maliyet: true }).sutunlar[1]?.alan, "fiyat", b);
-  assert.equal(basliklariTani(["SKU", "Fiyat (KES)"], { currency: "TRY", maliyet: true }).hatalar[0]?.kod, "para_birimi_sutun");
-  assert.equal(basliklariTani(["SKU", "Packaging unit (KRA)"], { currency: "KES", maliyet: true }).sutunlar[1]?.alan, "ambalajBirimi");
-  assert.equal(basliklariTani(["SKU", "On sale (Yes/No)"], { currency: "KES", maliyet: true }).sutunlar[1]?.alan, "aktif");
+  for (const b of ["Fiyat (TL)", "Fiyat (₺)", "Fiyat (TRY)"]) assert.equal(basliklariTani(["SKU", b], { currency: "TRY", country: "TR", maliyet: true }).sutunlar[1]?.alan, "fiyat", b);
+  assert.equal(basliklariTani(["SKU", "Fiyat (KES)"], { currency: "TRY", country: "TR", maliyet: true }).hatalar[0]?.kod, "para_birimi_sutun");
+  assert.equal(basliklariTani(["SKU", "Packaging unit (KRA)"], { currency: "KES", country: "KE", maliyet: true }).sutunlar[1]?.alan, "ambalajBirimi");
+  assert.equal(basliklariTani(["SKU", "On sale (Yes/No)"], { currency: "KES", country: "KE", maliyet: true }).sutunlar[1]?.alan, "aktif");
 });
 
 test("başlık: çift sütun, anahtar sütunu yok ve hiçbir alan tanınmaz dosya hatası", () => {
-  const cift = basliklariTani(["SKU", "Barcode", "EAN"], { currency: "KES", maliyet: true });
+  const cift = basliklariTani(["SKU", "Barcode", "EAN"], { currency: "KES", country: "KE", maliyet: true });
   assert.deepEqual(
     cift.hatalar.map((h) => [h.kod, h.param]),
     [["cift_sutun", { sutunlar: "B, C", alan: "barkod" }]],
   );
   assert.deepEqual(
-    basliklariTani(["Name", "Price"], { currency: "KES", maliyet: true }).hatalar.map((h) => h.kod),
+    basliklariTani(["Name", "Price"], { currency: "KES", country: "KE", maliyet: true }).hatalar.map((h) => h.kod),
     ["anahtar_sutun_yok"],
   );
   assert.deepEqual(
-    basliklariTani(["foo", "", "bar"], { currency: "KES", maliyet: true }).hatalar.map((h) => h.kod),
+    basliklariTani(["foo", "", "bar"], { currency: "KES", country: "KE", maliyet: true }).hatalar.map((h) => h.kod),
     ["baslik_yok"],
   );
   assert.equal(sutunHarfi(0), "A");
@@ -754,6 +755,7 @@ test("başlık: çift sütun, anahtar sütunu yok ve hiçbir alan tanınmaz dosy
 test("başlık: düz ID, Regular price, Categories ve Woo nitelik çifti yok sayılır ve listelenir; Error ve Row sessiz; boş başlık sessiz", () => {
   const t = basliklariTani(["SKU", "ID", "Regular price", "Categories", "Attribute 1 name", "Error", "Row", "", "Hata", "Satır"], {
     currency: "KES",
+    country: "KE",
     maliyet: true,
   });
   assert.deepEqual(t.hatalar, []);
@@ -768,35 +770,35 @@ test("başlık: düz ID, Regular price, Categories ve Woo nitelik çifti yok say
 });
 
 test("başlık: nitelik sütunu; aynı niteliğe iki sütun ve geçersiz nitelik adı dosya hatası", () => {
-  const t = basliklariTani(["SKU", "Attribute: Colour", "NİTELİK: Ebat"], { currency: "KES", maliyet: true });
+  const t = basliklariTani(["SKU", "Attribute: Colour", "NİTELİK: Ebat"], { currency: "KES", country: "KE", maliyet: true });
   assert.deepEqual(
     t.sutunlar.map((s) => s?.sutun),
     ["sku", "nitelik:Colour", "nitelik:Ebat"],
   );
   assert.deepEqual(
-    basliklariTani(["SKU", "Attribute: Colour", "Nitelik: colour"], { currency: "KES", maliyet: true }).hatalar.map((h) => [h.kod, h.param]),
+    basliklariTani(["SKU", "Attribute: Colour", "Nitelik: colour"], { currency: "KES", country: "KE", maliyet: true }).hatalar.map((h) => [h.kod, h.param]),
     [["cift_nitelik_sutunu", { ad: "Colour" }]],
   );
   // Ad çevrilmez: Colour ile Renk iki ayrı nitelik (katalog adı dosyadaki gibi saklar)
-  assert.deepEqual(basliklariTani(["SKU", "Attribute: Colour", "Nitelik: Renk"], { currency: "KES", maliyet: true }).hatalar, []);
+  assert.deepEqual(basliklariTani(["SKU", "Attribute: Colour", "Nitelik: Renk"], { currency: "KES", country: "KE", maliyet: true }).hatalar, []);
   assert.deepEqual(
-    basliklariTani(["SKU", "Attribute:  "], { currency: "KES", maliyet: true }).hatalar.map((h) => h.kod),
+    basliklariTani(["SKU", "Attribute:  "], { currency: "KES", country: "KE", maliyet: true }).hatalar.map((h) => h.kod),
     ["nitelik_adi_gecersiz"],
   );
   assert.deepEqual(
-    basliklariTani(["SKU", `Attribute: ${"x".repeat(31)}`], { currency: "KES", maliyet: true }).hatalar.map((h) => h.kod),
+    basliklariTani(["SKU", `Attribute: ${"x".repeat(31)}`], { currency: "KES", country: "KE", maliyet: true }).hatalar.map((h) => h.kod),
     ["nitelik_adi_gecersiz"],
   );
 });
 
 test("başlık: müdürde Cost sütunu atılır ve not düşer, yöneticide tanınır", () => {
-  const mudur = basliklariTani(["SKU", "Cost (KES)"], { currency: "KES", maliyet: false });
+  const mudur = basliklariTani(["SKU", "Cost (KES)"], { currency: "KES", country: "KE", maliyet: false });
   assert.deepEqual(mudur.sutunlar, [mudur.sutunlar[0], null]);
   assert.deepEqual(
     mudur.notlar.map((n) => n.kod),
     ["maliyet_yok_sayildi"],
   );
-  const yonetici = basliklariTani(["SKU", "Cost (KES)"], { currency: "KES", maliyet: true });
+  const yonetici = basliklariTani(["SKU", "Cost (KES)"], { currency: "KES", country: "KE", maliyet: true });
   assert.equal(yonetici.sutunlar[1]?.alan, "alisMaliyeti");
   assert.deepEqual(yonetici.notlar, []);
 });
@@ -810,7 +812,7 @@ test("girdiKur: yalnız tanınan sütunlar, tanınan sütunlarda boş satır atl
     ],
     notlar: [iceSorun("kodlama_1252")],
   };
-  const t = basliklariTani(tablo.basliklar, { currency: "KES", maliyet: true });
+  const t = basliklariTani(tablo.basliklar, { currency: "KES", country: "KE", maliyet: true });
   const r = girdiKur(tablo, t);
   assert.ok("girdi" in r, "girdi kurulur");
   assert.deepEqual(r.girdi.basliklar, ["SKU", "Name"]);
@@ -829,7 +831,7 @@ test("girdiKur: yalnız tanınan sütunlar, tanınan sütunlarda boş satır atl
       satirlar: Array.from({ length: Math.ceil(ICE_GIRDI_EN_COK / 1_800) + 10 }, (_, i) => [i + 2, [iri, iri]] as [number, HamHucre[]]),
       notlar: [],
     },
-    basliklariTani(["SKU", "Name"], { currency: "KES", maliyet: true }),
+    basliklariTani(["SKU", "Name"], { currency: "KES", country: "KE", maliyet: true }),
   );
   assert.ok("hata" in buyuk && buyuk.hata.kod === "acilmis_cok_buyuk", "16 MB'ı aşan girdi");
 });
@@ -894,7 +896,7 @@ test("hücre: Panel no 1..2^31-1 rakam; kodlar katalog şemasıyla normalleşir,
 });
 
 test("hücre: satır başına en çok beş hata; hücre metni değerde", () => {
-  const t = basliklariTani(["SKU", "Barcode", "Name", "Price", "List price", "Unit", "On sale"], { currency: "KES", maliyet: true });
+  const t = basliklariTani(["SKU", "Barcode", "Name", "Price", "List price", "Unit", "On sale"], { currency: "KES", country: "KE", maliyet: true });
   const s = satirOku([9, [{ d: "2024-01-01" }, "1E5", { e: "#REF!" }, "abc", "-5", "box", "maybe"]], t.sutunlar, ctx);
   assert.equal(s.satir, 9);
   assert.equal(s.sorunlar.length, 5);
@@ -1375,10 +1377,25 @@ test("vergi kodu: Türkiye'de ekrandaki gibi yazılan %20 ve 20% oran olarak oku
   ] as const)
     assert.deepEqual(hucreOku("vergiKodu", h, tr), { deger: kod }, h);
   assert.deepEqual(hucreOku("vergiKodu", { n: 10 }, tr), { deger: "10" }, "sayı hücresi");
+  // Tablonun yüzde biçimli hücresi (%20 → 0,2) ve sıfır ondalıklı yazım ("20,00") oran olarak okunur
+  for (const [h, kod] of [
+    [{ n: 0.2 }, "20"],
+    [{ n: 0.1 }, "10"],
+    [{ n: 0.01 }, "1"],
+    [{ n: 0 }, "0"],
+    ["20,00", "20"],
+    ["20.00", "20"],
+    ["%20,00", "20"],
+    ["10,0%", "10"],
+  ] as const)
+    assert.deepEqual(hucreOku("vergiKodu", h, tr), { deger: kod }, JSON.stringify(h));
+  // Oran olmayan küsurlu sayı yine reddedilir; Kenya'da yüzde hücresi kod sayılmaz (bugünkü gibi)
+  assert.deepEqual(hucreOku("vergiKodu", { n: 0.205 }, tr), { hata: { kod: "sayi_kod" } }, "0,205 oran değil");
+  assert.deepEqual(hucreOku("vergiKodu", { n: 0.16 }, { currency: "KES", country: "KE" }), { hata: { kod: "sayi_kod" } }, "Kenya: 0,16 kod değil");
   assert.deepEqual(hucreOku("vergiKodu", "-", tr), { temizle: true }, "'-' yine temizler");
   const oranlar = { hata: { kod: "sema", metin: "KDV oranı %20, %10, %1 ya da %0 olmalı" } };
   for (const h of ["%", "%%20", "KDV20", "%20,5"]) assert.deepEqual(hucreOku("vergiKodu", h, tr), oranlar, h);
-  assert.equal(iceSorunMetni(iceSorun("sema", { satir: 2, sutun: "vergiKodu", metin: oranlar.hata.metin }), "en"), "The VAT rate must be 20%, 10%, 1% or 0%");
+  assert.equal(iceSorunMetni(iceSorun("sema", { satir: 2, sutun: "vergiKodu", metin: oranlar.hata.metin }), "en", "TR"), "The VAT rate must be 20%, 10%, 1% or 0%");
   // Kenya bugünkü gibi: % işareti atılmaz, biçim hatası kod örneğiyle
   const ke = { currency: "KES", country: "KE" };
   assert.deepEqual(hucreOku("vergiKodu", "%16", ke), { hata: { kod: "sema", metin: "Vergi kodu en çok 4 harf ya da rakam olur (ör. B)" } });
@@ -1434,7 +1451,7 @@ test("uyarılar: barkod sağlaması, sıfır fiyat, fiyat sıçraması ve barkod
   assert.equal(p.sayilar.uyarili, 2);
   assert.deepEqual(p.sayilar.uyariKodlari, { barkod_saglama: 1, fiyat_sifir: 1, barkod_degisti: 1, fiyat_sicrama: 1 });
   assert.equal(
-    iceSorunMetni(p.sorunlar[3], "en"),
+    iceSorunMetni(p.sorunlar[3], "en", "KE"),
     "Price changes by more than half: 1,000\u00a0KES → 2,000\u00a0KES",
   );
 });
@@ -1660,30 +1677,30 @@ test("metin: ekranın metinleri iki dilde aynı anahtarlarla; İngilizcede Türk
   assert.equal(en.geriAlOnay("1", "2", "3"), "1 products go back to their previous values, 2 products are archived, 3 products changed since or are in use and stay as they are.");
   assert.deepEqual(en.durum, { taslak: "Previewed", uygulandi: "Applied", geri_alindi: "Undone" });
   // Değerin yazımı: boş, tutar şubenin para biriminde, Satışta, birim, nitelikler
-  const o = { dil: "en", currency: "KES" } as const;
+  const o = { dil: "en", currency: "KES", country: "KE" } as const;
   assert.equal(alanDegeriMetni("kategoriYolu", null, o), "(empty)");
   assert.equal(alanDegeriMetni("fiyat", 1_990_00, o).replace(/\s/g, " "), "1,990 KES");
   assert.equal(alanDegeriMetni("aktif", false, o), "No");
   assert.equal(alanDegeriMetni("satisBirimi", "cift", o), "Pair");
   assert.equal(alanDegeriMetni("nitelikler", [{ name: "Colour", value: "Navy" }, { name: "Size", value: "L" }], o), "Colour: Navy, Size: L");
-  assert.equal(alanDegeriMetni("aktif", true, { dil: "tr", currency: "TRY" }), "Evet");
-  assert.equal(alanKirilimiMetni({ fiyat: 120, listeFiyati: 40, kategoriYolu: 12, ad: 0 }, "en"), "Price 120, List price 40, Category 12");
-  assert.equal(alanEtiketi("nitelikler", "tr"), "Nitelikler");
+  assert.equal(alanDegeriMetni("aktif", true, { dil: "tr", currency: "TRY", country: "TR" }), "Evet");
+  assert.equal(alanKirilimiMetni({ fiyat: 120, listeFiyati: 40, kategoriYolu: 12, ad: 0 }, "en", "KE"), "Price 120, List price 40, Category 12");
+  assert.equal(alanEtiketi("nitelikler", "tr", "TR"), "Nitelikler");
 });
 
 test("metin: sema ve kural hataMetni'nden geçer; yerler değişkenlerle ve sütun adıyla dolar", () => {
   const sema = iceSorun("sema", { satir: 2, sutun: "fiyat", metin: "Fiyat tam KES olmalı (bu para biriminde kuruş yok)" });
-  assert.equal(iceSorunMetni(sema, "tr"), "Fiyat tam KES olmalı (bu para biriminde kuruş yok)");
-  assert.equal(iceSorunMetni(sema, "en"), hataMetni(sema.metin!, "en"));
-  assert.match(iceSorunMetni(sema, "en"), /whole KES/);
-  assert.equal(iceSorunMetni(iceSorun("sema", { metin: "Bilinmeyen bir cümle" }), "en"), hataMetni("Bilinmeyen bir cümle", "en"));
-  assert.equal(iceSorunMetni(iceSorun("cift_sutun", { param: { sutunlar: "B, C", alan: "barkod" } }), "en"), "Columns B, C are both Barcode");
-  assert.equal(iceSorunMetni(iceSorun("cift_sutun", { param: { sutunlar: "B, C", alan: "barkod" } }), "tr"), "B, C sütunlarının ikisi de Barkod");
-  assert.equal(iceSorunMetni(iceSorun("temizlenemez", { param: { alan: "ad" } }), "en"), "Name cannot be removed here");
-  assert.equal(iceSorunMetni(iceSorun("bilimsel_gosterim", { param: { deger: "8.68E+12" } }), "en"), "The spreadsheet app shortened this code to 8.68E+12: format the column as Text and type it again");
-  assert.equal(iceSorunMetni(iceSorun("hata_hucresi", { deger: "#N/A" }), "tr"), "Hücrede hata var (#N/A)", "değer değişkende yoksa hücrenin metni");
-  assert.equal(iceSorunMetni(iceSorun("gizli_satir", { param: { sayi: 1_234 } }), "en"), "1,234 hidden rows were read too (a filter does not remove rows)");
-  assert.equal(iceSorunMetni(iceSorun("dosyada_cift", { param: { alan: "nitelik:Colour", satirlar: "3" } }), "en"), "The same Colour is also on row(s) 3");
+  assert.equal(iceSorunMetni(sema, "tr", "KE"), "Fiyat tam KES olmalı (bu para biriminde kuruş yok)");
+  assert.equal(iceSorunMetni(sema, "en", "KE"), hataMetni(sema.metin!, "en"));
+  assert.match(iceSorunMetni(sema, "en", "KE"), /whole KES/);
+  assert.equal(iceSorunMetni(iceSorun("sema", { metin: "Bilinmeyen bir cümle" }), "en", "KE"), hataMetni("Bilinmeyen bir cümle", "en"));
+  assert.equal(iceSorunMetni(iceSorun("cift_sutun", { param: { sutunlar: "B, C", alan: "barkod" } }), "en", "KE"), "Columns B, C are both Barcode");
+  assert.equal(iceSorunMetni(iceSorun("cift_sutun", { param: { sutunlar: "B, C", alan: "barkod" } }), "tr", "KE"), "B, C sütunlarının ikisi de Barkod");
+  assert.equal(iceSorunMetni(iceSorun("temizlenemez", { param: { alan: "ad" } }), "en", "KE"), "Name cannot be removed here");
+  assert.equal(iceSorunMetni(iceSorun("bilimsel_gosterim", { param: { deger: "8.68E+12" } }), "en", "KE"), "The spreadsheet app shortened this code to 8.68E+12: format the column as Text and type it again");
+  assert.equal(iceSorunMetni(iceSorun("hata_hucresi", { deger: "#N/A" }), "tr", "KE"), "Hücrede hata var (#N/A)", "değer değişkende yoksa hücrenin metni");
+  assert.equal(iceSorunMetni(iceSorun("gizli_satir", { param: { sayi: 1_234 } }), "en", "KE"), "1,234 hidden rows were read too (a filter does not remove rows)");
+  assert.equal(iceSorunMetni(iceSorun("dosyada_cift", { param: { alan: "nitelik:Colour", satirlar: "3" } }), "en", "KE"), "The same Colour is also on row(s) 3");
 });
 
 test("metin: plandaki her sorun iki dilde yazılır (genel cümleye düşmeyen sema ve kural)", () => {
@@ -1697,7 +1714,7 @@ test("metin: plandaki her sorun iki dilde yazılır (genel cümleye düşmeyen s
     [urun({ id: 1, sku: "A-1" })],
   );
   assert.deepEqual(kodlar(p), ["kural", "kural", "sema"]);
-  for (const s of p.sorunlar) assert.notEqual(iceSorunMetni(s, "en"), hataMetni("bilinmeyen", "en"), `${s.metin} çevrilir`);
+  for (const s of p.sorunlar) assert.notEqual(iceSorunMetni(s, "en", "KE"), hataMetni("bilinmeyen", "en"), `${s.metin} çevrilir`);
 });
 
 // ---------------------------------------------------------------- Saflık
@@ -1736,17 +1753,20 @@ test("dosya adı: yol, denetim karakteri ve uzunluk temizlenir; boşsa \"dosya\"
 });
 
 test("taslağın sütunları: saklanan adlardan sütun tanımı yeniden kurulur, bilinmeyen sütun boş kalır", () => {
-  const t = girdiSutunlari(["sku", "fiyat", "nitelik:Colour", "yok_boyle"]);
+  const t = girdiSutunlari(["sku", "fiyat", "nitelik:Colour", "yok_boyle"], "KE");
   assert.deepEqual(t[0], { alan: "sku", sutun: "sku", tur: "kod", temizlenebilir: false });
   assert.deepEqual(t[1], { alan: "fiyat", sutun: "fiyat", tur: "tutar", temizlenebilir: false });
   assert.deepEqual(t[2], { alan: "nitelik", sutun: "nitelik:Colour", nitelik: "Colour", tur: "metin", temizlenebilir: true });
   assert.equal(t[3], null);
   // Başlık tanıyıcısının verdiği tanımlar adlarından geri kurulunca aynıdır (taslak yeniden önizlenince aynı plan)
   const basliklar = SUTUNLAR.map((x) => x.en).concat("Attribute: Colour", "Nitelik: Renk");
-  const tanindi = basliklariTani(basliklar, { currency: "KES", maliyet: true }).sutunlar.filter((x) => x !== null);
+  const tanindi = basliklariTani(basliklar, { currency: "KES", country: "KE", maliyet: true }).sutunlar.filter((x) => x !== null);
   assert.equal(tanindi.length, SUTUNLAR.length + 2, "her sütun tanınır");
   assert.deepEqual(
-    girdiSutunlari(tanindi.map((x) => x.sutun)),
+    girdiSutunlari(
+      tanindi.map((x) => x.sutun),
+      "KE",
+    ),
     tanindi,
   );
 });
@@ -1794,11 +1814,11 @@ async function kitaptanPlan(
   const maliyet = o.maliyet ?? true;
   const t = await xlsxOku(b);
   assert.ok(!("hata" in t), `kitap okunur: ${"hata" in t ? t.hata.kod : ""}`);
-  const tanima = basliklariTani(t.basliklar, { currency: sube.currency, maliyet });
+  const tanima = basliklariTani(t.basliklar, { currency: sube.currency, country: sube.country, maliyet });
   assert.deepEqual(tanima.hatalar, [], "başlıkta dosya hatası yok");
   const g = girdiKur(t, tanima);
   assert.ok("girdi" in g, "girdi kurulur");
-  const sutunlar = girdiSutunlari(g.girdi.sutunlar);
+  const sutunlar = girdiSutunlari(g.girdi.sutunlar, sube.country);
   const satirlar = g.girdi.satirlar.map((r) => satirOku(r, sutunlar, { currency: sube.currency, country: sube.country }));
   return {
     plan: planKur({ satirlar, katalog, geriArsivlenen: new Set(), sube, maliyet }),
@@ -1840,7 +1860,7 @@ function buyukKatalog(n: number, kesir: number): KatalogSatiri[] {
   return liste;
 }
 
-const KE_KITAP = { dil: "en", currency: "KES", kesir: 0, vergiAciklama: vergiAciklamasi("KE", "en") } as const;
+const KE_KITAP = { dil: "en", currency: "KES", country: "KE", kesir: 0, vergiAciklama: vergiAciklamasi("KE", "en") } as const;
 
 /** Kitabın bütün hücreleri (sayfa, adres, hücre) */
 async function hucreler(b: Uint8Array): Promise<{ sayfa: string; adres: string; c: ExcelJS.Cell }[]> {
@@ -1871,7 +1891,7 @@ test("kitap: şablon → xlsxOku → planKur 3.500 üründe 0 işlem ve hata yok
 
 test("kitap: TR şubesinde (kesirli TRY, Türkçe başlıklar) gidiş-dönüş 0 işlem", async () => {
   const katalog = buyukKatalog(400, 2);
-  const b = await kitapBaytlari(katalogKitabi(katalog, { dil: "tr", currency: "TRY", kesir: 2, maliyet: true, vergiAciklama: vergiAciklamasi("TR", "tr") }));
+  const b = await kitapBaytlari(katalogKitabi(katalog, { dil: "tr", currency: "TRY", country: "TR", kesir: 2, maliyet: true, vergiAciklama: vergiAciklamasi("TR", "tr") }));
   const t = await xlsxOku(b);
   assert.ok(!("hata" in t) && t.sayfa === "Ürünler", "TR sayfası Ürünler");
   assert.deepEqual(t.basliklar.slice(0, 5), ["Panel no", "Stok kodu (SKU)", "Barkod", "Ürün adı", "Fiyat (TRY)"]);
@@ -1895,24 +1915,128 @@ test("kitap: TR şubesinde (kesirli TRY, Türkçe başlıklar) gidiş-dönüş 0
   // üründe mağazanın oranıdır; ürünü mağazanın oranına "-" bırakır. "Boş hücre ... demektir" denmez (ürünün kendi oranı kalır)
   const vergiSatiri = async (dil: "tr" | "en", kayitli: string | null) => {
     const wb = new ExcelJS.Workbook();
-    const kb = await kitapBaytlari(katalogKitabi([urun({ id: 1 })], { dil, currency: "TRY", kesir: 2, maliyet: false, vergiAciklama: vergiAciklamasi("TR", dil, kayitli) }));
+    const kb = await kitapBaytlari(katalogKitabi([urun({ id: 1 })], { dil, currency: "TRY", country: "TR", kesir: 2, maliyet: false, vergiAciklama: vergiAciklamasi("TR", dil, kayitli) }));
     await wb.xlsx.load(Buffer.from(kb) as unknown as ArrayBuffer);
     const metinler: string[] = [];
     wb.getWorksheet(dil === "en" ? "Instructions" : "Açıklama")!.eachRow((row) => row.eachCell((c) => void metinler.push(String(c.value))));
-    return metinler.filter((x) => x.startsWith(dil === "en" ? "Tax code is" : "Vergi kodu, "));
+    return metinler.filter((x) => x.startsWith(dil === "en" ? "VAT rate (" : "KDV oranı ("));
   };
   assert.deepEqual(await vergiSatiri("tr", "20"), [
-    "Vergi kodu, KDV oranıdır (% işaretsiz): 20 (%20 genel oran), 10 (%10 indirimli oran), 1 (%1 indirimli oran), 0 (%0 istisna). Boş hücre değiştirmez; yeni üründe boş hücre mağazanın oranıdır (bugün %20). Ürünü mağazanın oranına bırakmak için - yazın.",
+    "KDV oranı (% işaretsiz): 20 (%20 genel oran), 10 (%10 indirimli oran), 1 (%1 indirimli oran), 0 (%0 istisna). Boş hücre değiştirmez; yeni üründe boş hücre mağazanın oranıdır (bugün %20). Ürünü mağazanın oranına bırakmak için - yazın.",
   ]);
   assert.deepEqual(await vergiSatiri("tr", null), [
-    "Vergi kodu, KDV oranıdır (% işaretsiz): 20 (%20 genel oran), 10 (%10 indirimli oran), 1 (%1 indirimli oran), 0 (%0 istisna). Boş hücre değiştirmez; yeni üründe boş hücre mağazanın oranıdır; mağaza oran seçmediyse kendi oranı olmayan ürün kasaya gönderilmez. Ürünü mağazanın oranına bırakmak için - yazın.",
+    "KDV oranı (% işaretsiz): 20 (%20 genel oran), 10 (%10 indirimli oran), 1 (%1 indirimli oran), 0 (%0 istisna). Boş hücre değiştirmez; yeni üründe boş hücre mağazanın oranıdır; mağaza oran seçmediyse kendi oranı olmayan ürün kasaya gönderilmez. Ürünü mağazanın oranına bırakmak için - yazın.",
   ]);
   assert.deepEqual(await vergiSatiri("en", "10"), [
-    "Tax code is the VAT rate (without the % sign): 20 (20% standard rate), 10 (10% reduced rate), 1 (1% reduced rate), 0 (0% exempt). An empty cell keeps the value; for a new product an empty cell means the store's rate (today 10%). Type - to put a product back on the store's rate.",
+    "VAT rate (without the % sign): 20 (20% standard rate), 10 (10% reduced rate), 1 (1% reduced rate), 0 (0% exempt). An empty cell keeps the value; for a new product an empty cell means the store's rate (today 10%). Type - to put a product back on the store's rate.",
   ]);
   // Kenya bugünkü gibi; mağaza başka kod seçtiyse boş hücre o kod
   assert.deepEqual(vergiAciklamasi("KE", "en"), { aciklama: "B 16%, C 0%, A exempt", varsayilan: "B" });
   assert.deepEqual(vergiAciklamasi("KE", "en", "C"), { aciklama: "B 16%, C 0%, A exempt", varsayilan: "C" });
+});
+
+test("kitap (sahibin kararı, 15 Aralık 2026: Türkiye ve Kenya ayrı): Türkiye'nin dosyasında KRA sütunu yok, vergi sütunu KDV oranı; Kenya'nınki bugünkü gibi", async () => {
+  // KRA kodlu ürün (Türkiye'de eskiden yazılmış): dosyaya çıkmaz, geri yüklenince kayıtlı değer değişmez (0 işlem)
+  const kraliUrun = urun({ id: 1, sku: "A-1", vergiKodu: "10", menseUlke: "TR", ambalajBirimi: "BX", miktarBirimi: "U", siniflandirmaKodu: "6302600000" });
+  const sayfa = async (b: Uint8Array) => {
+    const t = await xlsxOku(b);
+    assert.ok(!("hata" in t));
+    return t;
+  };
+  for (const dil of ["tr", "en"] as const) {
+    const b = await kitapBaytlari(katalogKitabi([kraliUrun], { dil, currency: "TRY", country: "TR", kesir: 2, maliyet: true, vergiAciklama: vergiAciklamasi("TR", dil) }));
+    const t = await sayfa(b);
+    assert.ok(!t.basliklar.some((x) => /KRA/.test(x)), `${dil}: KRA sütunu yok: ${t.basliklar.join(" | ")}`);
+    assert.ok(t.basliklar.includes(dil === "en" ? "VAT rate" : "KDV oranı"), `${dil}: vergi sütunu KDV oranı`);
+    assert.ok(!t.basliklar.includes(dil === "en" ? "Tax code" : "Vergi kodu"), `${dil}: "Vergi kodu" başlığı yok`);
+    assert.equal(t.satirlar[0][1][t.basliklar.indexOf(dil === "en" ? "VAT rate" : "KDV oranı")], "10", "hücrede oran % işaretsiz");
+    const { plan: p } = await kitaptanPlan(b, [kraliUrun], { sube: TR });
+    assert.equal(p.islemler.length, 0, `${dil}: gidiş-dönüş 0 işlem (KRA değeri dosyada yok, yerinde kalır)`);
+    // Açıklama: silinebilenler listesinde KRA kodları yok, vergi sütunu KDV oranı
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(Buffer.from(b) as unknown as ArrayBuffer);
+    const metinler: string[] = [];
+    wb.getWorksheet(dil === "en" ? "Instructions" : "Açıklama")!.eachRow((row) => row.eachCell((c) => void metinler.push(String(c.value))));
+    assert.ok(!metinler.some((x) => /KRA/.test(x)), `${dil}: açıklamada KRA geçmez`);
+    assert.ok(
+      metinler.includes(
+        dil === "en"
+          ? "An empty cell keeps the value. Type - to remove a value (list price, VAT rate, category, group code, attributes, cost)."
+          : "Boş hücre değeri değiştirmez. Bir değeri silmek için - yazın (liste fiyatı, KDV oranı, kategori, grup kodu, nitelikler, alış maliyeti).",
+      ),
+      `${dil}: silinebilenler`,
+    );
+  }
+  // Kenya: KRA sütunları ve "Tax code" bugünkü gibi, açıklamada KRA kodları silinebilir
+  const ke = await sayfa(await kitapBaytlari(katalogKitabi([urun({ id: 1, sku: "A-1" })], { ...KE_KITAP, maliyet: true })));
+  assert.deepEqual(
+    ke.basliklar.filter((x) => !x.startsWith("Attribute: ")),
+    EN_BASLIKLAR,
+  );
+  const kewb = new ExcelJS.Workbook();
+  await kewb.xlsx.load(Buffer.from(await kitapBaytlari(katalogKitabi([urun({ id: 1 })], { ...KE_KITAP, maliyet: true }))) as unknown as ArrayBuffer);
+  const kemetin: string[] = [];
+  kewb.getWorksheet("Instructions")!.eachRow((row) => row.eachCell((c) => void kemetin.push(String(c.value))));
+  assert.ok(kemetin.includes("An empty cell keeps the value. Type - to remove a value (list price, tax code, category, group code, attributes, KRA codes, cost)."));
+  // Şablon başlığı ülkeye göre
+  assert.equal(sablonBasligi("vergiKodu", "tr", "TRY", "TR"), "KDV oranı");
+  assert.equal(sablonBasligi("vergiKodu", "en", "TRY", "TR"), "VAT rate");
+  assert.equal(sablonBasligi("vergiKodu", "en", "KES", "KE"), "Tax code");
+  assert.equal(sablonBasligi("menseUlke", "en", "KES", "KE"), "Country of origin (KRA)");
+});
+
+test("başlık (Türkiye ve Kenya ayrı): Türkiye'de KRA sütunları yok sayılır ve listelenir, KDV oranı / VAT rate vergi sütunudur; Kenya bugünkü gibi", () => {
+  const tr = basliklariTani(["SKU", "Country of origin (KRA)", "pkgUnitCd", "Sınıflandırma kodu (KRA)", "Quantity unit"], { currency: "TRY", country: "TR", maliyet: true });
+  assert.deepEqual(tr.hatalar, []);
+  assert.deepEqual(
+    tr.sutunlar.map((s) => s?.alan ?? null),
+    ["sku", null, null, null, null],
+  );
+  assert.deepEqual(
+    tr.notlar.map((n) => [n.kod, n.param]),
+    [["yok_sayilan_sutunlar", { adlar: "Country of origin (KRA), pkgUnitCd, Sınıflandırma kodu (KRA), Quantity unit" }]],
+  );
+  // Türkiye'nin vergi sütunu: yeni başlık ve eski "Vergi kodu" / "Tax code" (eski dosya) okunur; yalın "KDV" ya da "VAT" değil
+  for (const b of ["KDV oranı", "KDV ORANI", "VAT rate", "Vat Rate", "Vergi kodu", "Tax code", "VAT code"]) {
+    assert.equal(basliklariTani(["SKU", b], { currency: "TRY", country: "TR", maliyet: true }).sutunlar[1]?.alan, "vergiKodu", b);
+  }
+  for (const b of ["KDV", "VAT"]) assert.equal(basliklariTani(["SKU", b], { currency: "TRY", country: "TR", maliyet: true }).sutunlar[1], null, b);
+  assert.equal(baslikPuani(["SKU", "KDV oranı"], "TRY", "TR"), 2);
+  assert.equal(baslikPuani(["SKU", "Country of origin (KRA)"], "TRY", "TR"), 1);
+  // Kenya: KRA sütunları okunur; "KDV oranı" / "VAT rate" Kenya'nın sütunu değildir (yok sayılır)
+  const ke = basliklariTani(["SKU", "Country of origin (KRA)", "Tax code", "VAT rate", "KDV oranı"], { currency: "KES", country: "KE", maliyet: true });
+  assert.deepEqual(
+    ke.sutunlar.map((s) => s?.alan ?? null),
+    ["sku", "menseUlke", "vergiKodu", null, null],
+  );
+  assert.deepEqual(
+    ke.notlar.map((n) => [n.kod, n.param]),
+    [["yok_sayilan_sutunlar", { adlar: "VAT rate, KDV oranı" }]],
+  );
+  // Taslağın sütunları: Türkiye'de saklı KRA sütunu (eski taslak) boş kalır, plan değişir ve yeniden önizlenir
+  assert.deepEqual(
+    girdiSutunlari(["sku", "menseUlke", "siniflandirmaKodu", "vergiKodu"], "TR").map((x) => x?.alan ?? null),
+    ["sku", null, null, "vergiKodu"],
+  );
+  assert.deepEqual(
+    girdiSutunlari(["sku", "menseUlke", "siniflandirmaKodu", "vergiKodu"], "KE").map((x) => x?.alan ?? null),
+    ["sku", "menseUlke", "siniflandirmaKodu", "vergiKodu"],
+  );
+});
+
+test("metin (Türkiye ve Kenya ayrı): Türkiye'de vergi sütununun adı KDV oranı, değeri %20; Kenya'da Tax code ve kod", () => {
+  assert.equal(sutunAdi("vergiKodu", "tr", "TR"), "KDV oranı");
+  assert.equal(sutunAdi("vergiKodu", "en", "TR"), "VAT rate");
+  assert.equal(sutunAdi("vergiKodu", "en", "KE"), "Tax code");
+  assert.equal(alanEtiketi("vergiKodu", "tr", "TR"), "KDV oranı");
+  assert.equal(alanEtiketi("vergiKodu", "en", "KE"), "Tax code");
+  assert.equal(alanDegeriMetni("vergiKodu", "20", { dil: "tr", currency: "TRY", country: "TR" }), "%20");
+  assert.equal(alanDegeriMetni("vergiKodu", "10", { dil: "en", currency: "TRY", country: "TR" }), "10%");
+  assert.equal(alanDegeriMetni("vergiKodu", null, { dil: "tr", currency: "TRY", country: "TR" }), "(boş)");
+  assert.equal(alanDegeriMetni("vergiKodu", "B", { dil: "en", currency: "KES", country: "KE" }), "B");
+  assert.equal(alanKirilimiMetni({ vergiKodu: 3, fiyat: 2 }, "tr", "TR"), "KDV oranı 3, Fiyat 2");
+  assert.equal(iceSorunMetni(iceSorun("cift_sutun", { param: { sutunlar: "B, C", alan: "vergiKodu" } }), "tr", "TR"), "B, C sütunlarının ikisi de KDV oranı");
+  assert.equal(iceSorunMetni(iceSorun("cift_sutun", { param: { sutunlar: "B, C", alan: "vergiKodu" } }), "en", "KE"), "Columns B, C are both Tax code");
 });
 
 test("kitap: hiçbir hücre formül değil; '=1+1' ve '=HYPERLINK' adı düz metin kalır", async () => {
@@ -1928,8 +2052,8 @@ test("kitap: hiçbir hücre formül değil; '=1+1' ve '=HYPERLINK' adı düz met
   };
   const kitaplar = [
     await kitapBaytlari(katalogKitabi(katalog, { ...KE_KITAP, maliyet: true })),
-    await kitapBaytlari(hataliSatirKitabi(rapor, { dil: "en", maliyet: true })),
-    await kitapBaytlari(raporKitabi(rapor, { ...bosSayilar(), satir: 3 }, { dil: "en", maliyet: true, currency: "KES" })),
+    await kitapBaytlari(hataliSatirKitabi(rapor, { dil: "en", country: "KE", maliyet: true })),
+    await kitapBaytlari(raporKitabi(rapor, { ...bosSayilar(), satir: 3 }, { dil: "en", country: "KE", maliyet: true, currency: "KES" })),
   ];
   let esitle = 0;
   for (const b of kitaplar) {
@@ -2013,7 +2137,7 @@ test("kitap: kod sütunları Metin biçiminde ve metin; tutar sayı, birim ve Sa
   for (const x of metinler) assert.ok(!/[çğıİöşüÇĞÖŞÜ]/.test(x), `İngilizce açıklamada Türkçe harf yok: ${x}`);
   for (const x of baslik) assert.ok(!/[çğıİöşüÇĞÖŞÜ]/.test(String(x)), `İngilizce başlıkta Türkçe harf yok: ${x}`);
   // Kesirli şubede iki hane
-  const tr = await kitapBaytlari(katalogKitabi([urun({ id: 1, fiyat: 1_990_50 })], { dil: "tr", currency: "TRY", kesir: 2, maliyet: false, vergiAciklama: null }));
+  const tr = await kitapBaytlari(katalogKitabi([urun({ id: 1, fiyat: 1_990_50 })], { dil: "tr", currency: "TRY", country: "TR", kesir: 2, maliyet: false, vergiAciklama: null }));
   const trwb = new ExcelJS.Workbook();
   await trwb.xlsx.load(Buffer.from(tr) as unknown as ArrayBuffer);
   const fiyat = trwb.getWorksheet("Ürünler")!.getCell("E2");
@@ -2041,8 +2165,8 @@ test("kitap: müdürün dosyalarında alış maliyeti yok (şablon, hata dosyas�
     degisiklikler: [{ satir: 4, islem: "guncelle" as const, urunId: 9, ad: "Towel", barkod: null, sku: "A-3", alanlar: { fiyat: [100_00, 120_00] as [unknown, unknown], alisMaliyeti: [50_00, 60_00] as [unknown, unknown] } }],
   };
   const sayilar = { ...bosSayilar(), satir: 3, guncel: 1, hatali: 2, alanlar: { fiyat: 1, alisMaliyeti: 1 } };
-  const hata = await kitapBaytlari(hataliSatirKitabi(rapor, { dil: "en", maliyet: false }));
-  const tam = await kitapBaytlari(raporKitabi(rapor, sayilar, { dil: "en", maliyet: false, currency: "KES" }));
+  const hata = await kitapBaytlari(hataliSatirKitabi(rapor, { dil: "en", country: "KE", maliyet: false }));
+  const tam = await kitapBaytlari(raporKitabi(rapor, sayilar, { dil: "en", country: "KE", maliyet: false, currency: "KES" }));
   for (const [ad, b] of [
     ["şablon", sablon],
     ["hata dosyası", hata],
@@ -2054,7 +2178,7 @@ test("kitap: müdürün dosyalarında alış maliyeti yok (şablon, hata dosyas�
     }
   }
   // Yöneticide aynı rapor maliyeti taşır
-  const yonetici = await kitapBaytlari(raporKitabi(rapor, sayilar, { dil: "en", maliyet: true, currency: "KES" }));
+  const yonetici = await kitapBaytlari(raporKitabi(rapor, sayilar, { dil: "en", country: "KE", maliyet: true, currency: "KES" }));
   const degerler = (await hucreler(yonetici)).map((x) => String(duz(x.c.value)));
   assert.ok(
     degerler.some((x) => x === "Price: 100 KES → 120 KES; Cost: 50 KES → 60 KES"),
@@ -2093,7 +2217,7 @@ test("kitap: hata dosyası düzeltilip yüklenince yalnız düzeltilen satırlar
     hataliSatirlar: girdi.girdi.satirlar.filter(([n]) => hatali.has(n)).map(([n, h]) => [n, h.map(hucreMetni)] as [number, string[]]),
     degisiklikler: [],
   };
-  const hb = await kitapBaytlari(hataliSatirKitabi(rapor, { dil: "en", maliyet: true }));
+  const hb = await kitapBaytlari(hataliSatirKitabi(rapor, { dil: "en", country: "KE", maliyet: true }));
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(Buffer.from(hb) as unknown as ArrayBuffer);
   const ws = wb.getWorksheet("Products")!;
@@ -2135,7 +2259,7 @@ test("kitap: rapor sayfaları (Summary, Changes, Not applied, Warnings) ve deği
   };
   const sayilar = { ...bosSayilar(), satir: 3, yeni: 1, guncel: 1, hatali: 1, uyarili: 1, alanlar: { fiyat: 1, kategoriYolu: 1 }, uyariKodlari: { fiyat_sifir: 1 } };
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(Buffer.from(await kitapBaytlari(raporKitabi(rapor, sayilar, { dil: "en", maliyet: true, currency: "KES", dosyaAdi: "urunler.xlsx" }))) as unknown as ArrayBuffer);
+  await wb.xlsx.load(Buffer.from(await kitapBaytlari(raporKitabi(rapor, sayilar, { dil: "en", country: "KE", maliyet: true, currency: "KES", dosyaAdi: "urunler.xlsx" }))) as unknown as ArrayBuffer);
   assert.deepEqual(
     wb.worksheets.map((w) => w.name),
     ["Summary", "Changes", "Not applied", "Warnings"],
@@ -2147,15 +2271,15 @@ test("kitap: rapor sayfaları (Summary, Changes, Not applied, Warnings) ve deği
   assert.equal(dg.getCell("G3").value, "New product");
   assert.equal(dg.getCell("D2").numFmt, "@", "SKU Metin");
   const na = wb.getWorksheet("Not applied")!;
-  assert.deepEqual((na.getRow(2).values as unknown[]).slice(1), [3, "Price", "12a", iceSorunMetni(rapor.sorunlar[0], "en")]);
+  assert.deepEqual((na.getRow(2).values as unknown[]).slice(1), [3, "Price", "12a", iceSorunMetni(rapor.sorunlar[0], "en", "KE")]);
   const uy = wb.getWorksheet("Warnings")!;
   assert.equal(uy.getCell("A2").value, 4);
   const oz: string[] = [];
   wb.getWorksheet("Summary")!.eachRow((r) => void oz.push((r.values as unknown[]).slice(1).join("|")));
   assert.ok(oz.includes("File|urunler.xlsx") && oz.includes("New|1") && oz.includes("Changed field: Price|1") && oz.includes("Warning: price is 0|1"), `özet: ${oz.join(" / ")}`);
-  assert.ok(oz.some((x) => x.startsWith(iceSorunMetni(iceSorun("kodlama_1252"), "en"))), "dosya notu");
+  assert.ok(oz.some((x) => x.startsWith(iceSorunMetni(iceSorun("kodlama_1252"), "en", "KE"))), "dosya notu");
   // Hata dosyasında XML'e girmeyen karakter U+FFFD olur, dosya açılır
-  const h = await xlsxOku(await kitapBaytlari(hataliSatirKitabi(rapor, { dil: "en", maliyet: true })));
+  const h = await xlsxOku(await kitapBaytlari(hataliSatirKitabi(rapor, { dil: "en", country: "KE", maliyet: true })));
   assert.ok(!("hata" in h), "hata dosyası açılır");
   assert.deepEqual(h.satirlar[0][1].slice(2), ["A�B", "x�y", "12a"]);
 });

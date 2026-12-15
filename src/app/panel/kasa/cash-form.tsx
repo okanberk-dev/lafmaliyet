@@ -237,7 +237,7 @@ function readValues(v: Values, date: string, para: ParaBicimi): { fields: CashRe
   const receiptsRaw = v.receipts.trim();
   const receipts = receiptsRaw ? Number(receiptsRaw.replace(/\D/g, "")) : null;
   // Yazarkasa bölümü (isteğe bağlı; kuralları sunucuyla aynı metinle, okcFieldsOf)
-  const okc = okcFieldsOf(v);
+  const okc = okcFieldsOf(v, para);
   Object.assign(errors, okc.errors);
   if (Object.keys(errors).length || !okc.fields) return { fields: null, errors };
   const fields: CashReportFields = {

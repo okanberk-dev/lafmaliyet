@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
-import { ATLAMA_NEDENLERI, TOPLU_TURLERI, type TopluDeger, type TopluTuru } from "@/lib/perakende/urun-ekrani";
+import { ATLAMA_NEDENLERI, topluTurleri, type TopluDeger, type TopluTuru } from "@/lib/perakende/urun-ekrani";
 import { fiyatMetni, fiyatOku, hataMetni, urunMetinleri } from "@/lib/perakende/urun-metin";
 import { kdvAdi, kdvKoduGosterimi, type KdvGorunumu } from "@/lib/perakende/vergi";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -20,7 +20,7 @@ import { genelMetin, Uyari } from "./sayim-bitir";
 /*
  * Toplu işlem penceresi (KP-23; docs/PERAKENDE-KATALOG.md §9): fiyat ata, yüzdeyle artır ya da azalt, indirim, indirimi
  * kaldır, vergi kodu (Türkiye'de "KDV oranı ata", değer alanı "KDV oranı"; boş: mağazanın oranı, mağaza oran seçmediyse
- * boş kalan ürünün kasaya gitmediği uyarısıyla), sınıflandırma kodu. Önce ÖNİZLEME (kaç ürün, ilk 50 ürün eski → yeni, atlanacaklar ve nedenleri), sonra
+ * boş kalan ürünün kasaya gitmediği uyarısıyla), sınıflandırma kodu (KRA alanı: yalnız Kenya'da sunulur). Önce ÖNİZLEME (kaç ürün, ilk 50 ürün eski → yeni, atlanacaklar ve nedenleri), sonra
  * Uygula (tek işlem; önizlemeden sonra değişen ürün atlanır ve bildirilir). Hesap sunucuda, önizleme ile uygulama aynı saf
  * işlevle (src/lib/perakende/urun-ekrani.ts topluSonucu). Metinler şubenin dilinde, fiyat şubenin para biriminde
  */
@@ -39,7 +39,7 @@ export interface TopluIslemProps {
   hedef: TopluHedef;
   /** Ülkenin KDV tablosu ve mağazanın oranı (src/lib/perakende/vergi.ts kdvGorunumu) */
   vergi: KdvGorunumu;
-  /** Açılışta seçili tür (kategori düğmesi: sınıflandırma) */
+  /** Açılışta seçili tür (kategori düğmesi: sınıflandırma; KRA alanı olmayan ülkede indirime düşer) */
   ilkTur?: TopluTuru;
   /** Uygulandıktan sonra (seçimi temizlemek için) */
   onUygulandi?: () => void;
@@ -48,14 +48,15 @@ export interface TopluIslemProps {
 export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir, hedef, vergi, ilkTur = "indirim", onUygulandi }: TopluIslemProps) {
   const m = urunMetinleri(dil);
   const router = useRouter();
-  const [tur, setTur] = useState<TopluTuru>(ilkTur);
+  // Sınıflandırma kodu yalnız KRA alanı olan ülkede (vergi.kra; Türkiye'de tür listede yok, açılış türü de olamaz)
+  const turler = topluTurleri(vergi.kra);
+  const [tur, setTur] = useState<TopluTuru>(turler.includes(ilkTur) ? ilkTur : "indirim");
   const [deger, setDeger] = useState("");
   const [onizleme, setOnizleme] = useState<TopluOnizleme | null>(null);
   const [sonuc, setSonuc] = useState<TopluUygulama | null>(null);
   const [hata, setHata] = useState<string | null>(null);
   const [bekliyor, setBekliyor] = useState<"onizle" | "uygula" | null>(null);
 
-  const turler = TOPLU_TURLERI;
   /** Türün adı: Türkiye'de vergi kodu KDV oranıdır */
   const turAdi = (t: TopluTuru) => (t === "vergi" && !vergi.kodlu ? m.kdv.topluTur : m.topluTur[t]);
   const kodMetni = (kod: string) => kdvKoduGosterimi(kod, vergi.kodlu, dil);
