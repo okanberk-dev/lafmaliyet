@@ -23,6 +23,7 @@ import { holdReason, holdsSummary, HOLDS_HREF } from "@/lib/price-hold";
 import { groupNewProposals, REQUEST_STATUS_LABEL } from "@/lib/recipe-change";
 import { addDays, todayTR } from "@/lib/reminders";
 import { docBellRows } from "@/lib/staff-docs";
+import { ayarKartiTipteAcik } from "@/lib/sube-tipi";
 import { dueGroup, whenLabel } from "@/lib/user-reminders";
 import { adminLevel } from "@/lib/roles";
 import { ANA_PARA_BICIMI } from "@/lib/para";
@@ -293,15 +294,20 @@ async function holdNotifications(): Promise<PanelNotification[]> {
  * Faturalar: kontrol bekleyenler, son 24 saatte Paraşüt'ten gelenler, başarısız son eşitleme, bağlanmayı bekleyen ürünler.
  * Tek şube seçiliyken (şube ayrımı, 27 Kasım 2026) sayılar o şubenin ve işletme genelinin faturalarından (Faturalar'ın
  * süzgeciyle aynı: `invoiceScopeWhere`), eşitleme satırı şubenin Paraşüt hesabının; hesap başka şubeyle ortaksa başlık
- * "hesap geneli" der. Önceden Marina seçiliyken Tuzla'nın faturaları da sayılıyordu
+ * "hesap geneli" der. Önceden Marina seçiliyken Tuzla'nın faturaları da sayılıyordu. Paraşüt'ün kullanılmadığı şube
+ * seçiliyken (Türkiye dışı; Şube ayarları'ndaki Paraşüt kartının koşulu) Paraşüt satırları (başarısız eşitleme, bağlanmayı
+ * bekleyen ürünler) yok: Kenya mağazasının hesabı yok, satır Tuzla'nın hesabını gösterir ve kapalı ekrana götürürdü
  */
 async function invoiceNotifications(): Promise<PanelNotification[]> {
   const db = getDb();
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
   const scope = await currentBranchScope();
   // İşletme geneli faturalar yalnız İşletme geneli kayıtlar alanı "Tutarla göster" kipindeyse sayılır (şube ayrımı 2)
-  const shared = await sharedShownFor(scope);
-  const account = scope === ALL_BRANCHES ? null : await parasutAccountInfoOf(scope).catch(() => null);
+  const [shared, branches] = await Promise.all([sharedShownFor(scope), scope === ALL_BRANCHES ? null : listBranches()]);
+  // "Tümü", online kanal ve Türkiye şubeleri (Tuzla, Marina) bugünkü gibi
+  const selected = branches?.find((b) => b.id === scope);
+  const parasutHere = !selected || ayarKartiTipteAcik("parasut", selected);
+  const account = scope === ALL_BRANCHES || !parasutHere ? null : await parasutAccountInfoOf(scope).catch(() => null);
   const [[review], [fresh], [lastRun], unlinked, stockOnly, cashState, held] = await Promise.all([
     db
       .select({ n: count() })
@@ -312,8 +318,8 @@ async function invoiceNotifications(): Promise<PanelNotification[]> {
       .from(s.invoices)
       .where(and(eq(s.invoices.origin, "parasut"), gt(s.invoices.createdAt, dayAgo), invoiceScopeWhere(scope, shared))),
     // Tedarikçi geçmişi (tek tedarikçi, elle) günlük eşitlemenin sağlığına sayılmaz; hesap başına son çalışma, hatalı önce
-    latestParasutRun(db, account ? [account.id] : undefined).then((r) => (r ? [r] : [])),
-    countUnlinkedProducts(scope, shared).catch(() => 0),
+    parasutHere ? latestParasutRun(db, account ? [account.id] : undefined).then((r) => (r ? [r] : [])) : [],
+    parasutHere ? countUnlinkedProducts(scope, shared).catch(() => 0) : 0,
     // Kalemi hammaddeye bağlı ama mal alışı sayılmayan, kontrol bekleyen faturalar (E-07)
     countStockOnlyReview(db, scope, shared).catch(() => 0),
     // Kasadan faturalı alımlar: faturası Faturalar'da yok, Aylık harcamalar'a da yazılmadı (E-42); yazılmışken

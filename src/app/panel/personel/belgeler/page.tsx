@@ -13,7 +13,7 @@ import { listBranches } from "@/server/branches";
 import { getDb } from "@/server/db";
 import { listScopeStaff, listStaffDocs } from "@/server/staff-docs";
 import { photoStorage } from "@/server/storage/photos";
-import { calisanYokMetni, type SubeTipi } from "@/lib/sube-tipi";
+import { calisanYokMetni, type SubeTipi, ulkeOf } from "@/lib/sube-tipi";
 import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
 
 import { DocsBoard, type DocsPerson } from "./docs-board";
@@ -21,6 +21,11 @@ import { DocsBoard, type DocsPerson } from "./docs-board";
 export const metadata: Metadata = { title: "Personel belgeleri" };
 
 const DESCRIPTION = "Hijyen eğitimi, sağlık raporu ve SGK belgeleri; bitişe 30 gün kala hatırlatılır.";
+/** Ülkesi TR olmayan şube seçiliyken (Kenya mağazası): SGK Türkiye'nin kurumudur, orada beklenmez */
+const DESCRIPTION_YURT_DISI = "Hijyen eğitimi, sağlık raporu ve diğer belgeler; bitişe 30 gün kala hatırlatılır.";
+
+/** Açıklama seçili şubenin ülkesinden ("Tümü" ve Türkiye şubesi bugünkü gibi) */
+const descriptionFor = (tip?: SubeTipi | null) => (ulkeOf(tip?.country).kod === "TR" ? DESCRIPTION : DESCRIPTION_YURT_DISI);
 const MORE =
   "Belgeyi türü, düzenlenme ve bitiş tarihiyle girin; PDF ya da fotoğraf eklenebilir (en çok 4 MB, yalnız yöneticiler açar). Bitişe 30 gün kala ve süresi dolunca zilde ve sabah e-postasında hatırlatılır; yenilenen belge ve ayrılan kişininki hatırlatılmaz.";
 
@@ -30,7 +35,7 @@ function Header({ tip, para }: { tip?: SubeTipi | null; para?: string | null } =
     <PageHeader
       path="/panel/personel/belgeler"
       title="Personel belgeleri"
-      description={DESCRIPTION}
+      description={descriptionFor(tip)}
       more={MORE}
       // Ekran parasızdır (P3; src/lib/ekran-para.ts): para birimi Türk lirası olmayan şubede de açık, sekmelerden para
       // biriminde kapalı olanlar (Sabit giderler, Aylık harcamalar, Maaşlar, Avanslar) düşer
@@ -63,11 +68,14 @@ async function DocsContent() {
   const today = todayTR();
   const physical = branches.filter((b) => b.active && b.kind === "fiziksel");
   const nameOf = new Map(branches.map((b) => [b.id, b.name]));
+  const countryOf = new Map(branches.map((b) => [b.id, b.country]));
   const persons: DocsPerson[] = people.map((p) => ({
     id: p.id,
     name: p.name,
     left: staffLeft(p.endMonth, today, p.active),
     branchName: physical.length > 1 ? (nameOf.get(p.branchId ?? DEFAULT_BRANCH_ID) ?? null) : null,
+    // Kişinin şubesinin ülkesi: TR dışında SGK işe giriş beklenmez (kayıtlı SGK belgesi görünmeye devam eder)
+    country: countryOf.get(p.branchId ?? DEFAULT_BRANCH_ID) ?? null,
   }));
   return (
     <>

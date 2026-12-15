@@ -157,7 +157,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
             ) : (
               <ol className="flex flex-col gap-2">
                 {gecmis.map((g) => (
-                  <GecmisSatiri key={g.id} g={g} b={b} />
+                  <GecmisSatiri key={g.id} g={g} b={b} kodlu={k.vergi.kodlu} />
                 ))}
               </ol>
             )}
@@ -168,13 +168,15 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-function GecmisSatiri({ g, b }: { g: UrunGecmisSatiri; b: Bicim }) {
+/** Geçmişin satırı; `kodlu` şubenin ülkesinden (vergi.ts kdvGorunumu): Türkiye'de vergi kodu alanı "KDV oranı" diye yazılır */
+function GecmisSatiri({ g, b, kodlu }: { g: UrunGecmisSatiri; b: Bicim; kodlu: boolean }) {
   const m = urunMetinleri(b.dil);
+  const alanAdi = (a: string) => (a === "vergiKodu" && !kodlu ? m.kdv.alan : (m.alanAdi[a] ?? a));
   const para = (v: number | null) => (v == null ? m.bos_ : fiyatMetni(v, b.currency, b.yerel));
   const ayrinti: string[] = [];
   if (g.degisim.fiyat) ayrinti.push(`${g.tur === "eklendi" ? "" : `${para(g.degisim.fiyat[0])} → `}${para(g.degisim.fiyat[1])}`);
   if (g.degisim.liste) ayrinti.push(`${m.liste} ${g.tur === "eklendi" ? "" : `${para(g.degisim.liste[0])} → `}${para(g.degisim.liste[1])}`);
-  if (g.degisim.alanlar?.length) ayrinti.push(g.degisim.alanlar.map((a) => m.alanAdi[a] ?? a).join(", "));
+  if (g.degisim.alanlar?.length) ayrinti.push(g.degisim.alanlar.map(alanAdi).join(", "));
   return (
     <li className="flex flex-col border-l-2 border-line pl-3" data-gecmis-satiri={g.tur}>
       <span className="text-sm font-medium text-ink">

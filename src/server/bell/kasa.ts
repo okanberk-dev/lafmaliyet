@@ -22,6 +22,7 @@ import {
   type CarryCheck,
 } from "@/lib/cash-report";
 import { closedFollowUp, CLOSED_FOLLOW_UP_TEXT, staffResultBell } from "@/lib/cash-requests";
+import { ekranParadaAcik } from "@/lib/ekran-para";
 import { dateTR, paraBicimi, type ParaBicimi } from "@/lib/format";
 import { asilposDiffs, asilposDiffText } from "@/lib/asilpos/diffs";
 import { ZIL_ONEKI } from "@/lib/asilpos/eski-adlar";
@@ -120,6 +121,11 @@ async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]
   // Okunan kasa: personelin ve yöneticinin tek kasası (okumalar onun kapsamında); "Tümü"de birden çok kasa açıkken
   // süzülmez (hepsi birlikte, şube şube ayrılır)
   const till = tills ? (tills.many ? null : tills.till) : await currentTillBranch();
+  // Kasa raporu kasanın para biriminde açık değilse (Kenya mağazası, KES; /panel/kasa "para" sınıfı) rapor beklenmez:
+  // ne yöneticiye "girilmedi" ne personele akşam "bekliyor" (ikisi de kapalı ekrana götürürdü). "Tümü"de birden çok kasa
+  // açıkken `till` yok: kasalar zaten ana para birimindekiler (toplamaSubeleri). Tuzla ve Marina (TRY) bugünkü gibi
+  const tillRow = till ? known.find((b) => b.id === till) : undefined;
+  if (tillRow && !ekranParadaAcik("/panel/kasa", tillRow.currency, tillRow)) return [];
   const inTill = <T>(fn: () => Promise<T>) => (till ? withBranchScope(till, fn) : fn());
   const reports = await inTill(() => cashReportsBetween(addDays(day, -6), day));
   if (user.role !== "admin") return staffCashNotifications(now, day, reports, till ?? (await currentTillBranch()));

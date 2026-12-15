@@ -3,12 +3,14 @@
 // "Tümü" bayt bayt aynı). Kesirsiz para biriminde küsuratlı tutar reddedilir, sessizce yuvarlanmaz.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { carryDiffText, cashReportText, diffText, whatsappText, type CashReportFields } from "../src/lib/cash-report";
 import { money, paraBicimi } from "../src/lib/format";
 import { ANA_PARA_BICIMI, kesirAsar, KESIRSIZ_TUTAR } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
+import { okcFieldsOf, okcValuesOf } from "../src/app/panel/kasa/okc-form";
 
 const KES = paraBicimi("KES");
 const NBSP = " ";
@@ -76,4 +78,26 @@ test("küsurat: kesirsiz para biriminde küsuratlı tutar reddedilir; Türk lira
   assert.equal(kesirAsar(1_250.5, ANA_PARA_BICIMI), false);
   assert.match(KESIRSIZ_TUTAR, /küsurat yok/);
   assert.doesNotMatch(KESIRSIZ_TUTAR, /₺|\bTL\b/);
+});
+
+test("yazarkasa bölümü: kesirsiz para biriminde küsuratlı tutar alanında reddedilir; Türk lirasında kuruş serbest", () => {
+  const v = { ...okcValuesOf(null), okcTotal: "10.000,50", okcCash: "3.000", okcCard: "7.000,50", okcT20: "10.000,50", okcV20: "1.666,75" };
+  const ke = okcFieldsOf(v, KES);
+  assert.equal(ke.fields, null);
+  assert.deepEqual(ke.errors, { okcTotal: KESIRSIZ_TUTAR, okcCard: KESIRSIZ_TUTAR, okcT20: KESIRSIZ_TUTAR, okcV20: KESIRSIZ_TUTAR });
+  const tr = okcFieldsOf(v, ANA_PARA_BICIMI);
+  assert.deepEqual(tr.errors, {});
+  assert.equal(tr.fields?.okcTotal, 10_000.5);
+  // Tam şilin geçer
+  assert.deepEqual(okcFieldsOf({ ...okcValuesOf(null), okcTotal: "10.000", okcCash: "3.000", okcCard: "7.000" }, KES).errors, {});
+});
+
+test("kapalı gün: bildirim Onaylar'a gider; yabancı para birimli şubede sunucu reddeder, personelin çubuğunda düğme yok", () => {
+  const eylem = readFileSync("src/server/actions/closed-days.ts", "utf8");
+  const fn = eylem.slice(eylem.indexOf("export async function requestClosedDay("), eylem.indexOf("const reviewInput"));
+  assert.match(fn, /await paraAcikOlmali\("\/panel\/onaylar", till, CLOSED_TEXT\.foreignCurrency\);/);
+  assert.ok(fn.indexOf("paraAcikOlmali(") < fn.indexOf("proposeClosedDay("), "kapı yazımdan önce");
+  const sayfa = readFileSync("src/app/panel/kasa/page.tsx", "utf8");
+  assert.match(sayfa, /closedBarFor\(date, admin, user, yesterday, view, istekAcik\)/);
+  assert.match(sayfa, /if \(!istekAcik\) return marked \? <ClosedDayBar role="staff" [^>]*canAsk=\{false\} \/> : null;/);
 });

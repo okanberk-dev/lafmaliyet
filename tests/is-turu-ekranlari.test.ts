@@ -10,7 +10,8 @@
 // inceleme   Maaşlar kapalı şubede Personel belgeleri ve avansların boş metni çıkmaz değil; yabancı şubede cihaz
 //            seçilmediyse akşam hatırlatması Pavo demez (sayım ve hakediş: tests/is-turu-ekranlari-db.test.ts).
 // bağ        Yeni TR kafe şubesi bugünkü gibi Tuzla'ya örtük bağlı; KE ya da perakende şube bağsız (kendi değeri), elle
-//            bağlanabilir. Boş değer her grupta güvenli (takvim, komisyon, eski kasa, Paraşüt hesabı).
+//            bağlanabilir; Paraşüt ve komisyonda yalnız o tipteki şube (15 Aralık 2026: Türkiye ve Kenya ayrı; kayıtlı bağ
+//            okunur). Boş değer her grupta güvenli (takvim, komisyon, eski kasa, Paraşüt hesabı).
 //
 // Çalıştırma: npx tsx --test tests/is-turu-ekranlari.test.ts
 
@@ -387,9 +388,17 @@ test("bağ: yeni TR kafe şubesi bugünkü gibi Tuzla'ya örtük bağlı; KE ya 
       assert.deepEqual(settingMode(g, b, none), { kind: "own" }, `${g.id}: ${b.id} bağsız`);
       // Kaynak kendisi (boş ya da varsayılan değer); Tuzla'nın değeri okunmaz
       assert.equal(settingSource(g, b.id, none, tills).from, b.id, `${g.id}: ${b.id} kendi değerinden okur`);
-      // Elle bağlanabilir: Tuzla hedefler arasında, bağ geçerli, bağlanınca Tuzla'dan okur
-      assert.ok(settingLinkTargets(g, b.id, none, tills).some((t) => t.id === "tuzla"), `${g.id}: ${b.id} Tuzla'ya bağlanabilir`);
-      assert.equal(settingLinkError(g, b.id, "tuzla", none, tills), null, `${g.id}: ${b.id} bağ geçerli`);
+      // Elle bağlanabilir: Tuzla hedefler arasında, bağ geçerli, bağlanınca Tuzla'dan okur. Paraşüt (Türkiye) ve komisyon
+      // (Türkiye kafesi) tipe bağlı: o tipte olmayan şube bağlanamaz (15 Aralık 2026, Türkiye ve Kenya ayrı)
+      const kart: TipliAyarKarti | null = g === PARASUT_GROUP ? "parasut" : g === COMMISSION_GROUP ? "komisyon" : null;
+      if (!kart || ayarKartiTipteAcik(kart, b)) {
+        assert.ok(settingLinkTargets(g, b.id, none, tills).some((t) => t.id === "tuzla"), `${g.id}: ${b.id} Tuzla'ya bağlanabilir`);
+        assert.equal(settingLinkError(g, b.id, "tuzla", none, tills), null, `${g.id}: ${b.id} bağ geçerli`);
+      } else {
+        assert.deepEqual(settingLinkTargets(g, b.id, none, tills), [], `${g.id}: ${b.id} bağlanamaz`);
+        assert.match(settingLinkError(g, b.id, "tuzla", none, tills) ?? "", new RegExp(`^${b.name} şubesinde .+ kullanılmıyor`), `${g.id}: ${b.id} bağ reddedilir`);
+      }
+      // Kayıtlı bağ (kural gelmeden kurulmuş) her grupta okunmaya devam eder
       const linked = links([{ branchId: b.id, sameAs: "tuzla" }]);
       assert.deepEqual(settingMode(g, b, linked), { kind: "linked", to: "tuzla", implicit: false }, `${g.id}: ${b.id} elle bağlı`);
       assert.equal(settingSource(g, b.id, linked, tills).from, "tuzla");

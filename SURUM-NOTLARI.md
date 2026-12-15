@@ -10,7 +10,12 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.85.0 (15 Aralık 2026)
 
-- Kenya şubesinde Kasa raporu ve kasa raporu e-postası şubenin para biriminde (Kenya şilini, kuruşsuz) yazılır; bu şubede düzeltme ve silme istekleri şimdilik gönderilmez, yönetici raporu Kasa raporundan düzeltir. Türkiye şubelerinde hiçbir şey değişmedi.
+- Kenya şubesinde Kasa raporu ve kasa raporu e-postası şubenin para biriminde (Kenya şilini, kuruşsuz) yazılır; bu şubede düzeltme, silme ve kafe kapalıydı bildirimi şimdilik gönderilmez, yönetici raporu Kasa raporundan düzeltir ve kapalı günü kendisi işaretler. Kenya mağazasında kasa raporu hatırlatması yeniden geliyor, tutarlar şilinle. Türkiye şubelerinde hiçbir şey değişmedi.
+
+## 0.84.1 (15 Aralık 2026)
+
+- Türkiye ve Kenya mağazaları birbirinden ayrıldı. Türkiye'deki mağazanın ürün formunda, ürün listesinde, toplu işlemde ve ürün dosyasında artık Kenya vergi dairesinin (KRA) alanları ve sınıflandırma kodu yok; dosyadaki vergi sütunu "KDV oranı" diye yazıyor, tablonun yüzde biçimli hücreleri ve "20,00" gibi yazımlar da oran olarak okunuyor; ürün geçmişi bu değişikliği "KDV oranı" diye yazıyor; mal kabulde belge numarası örneği Türkiye'ye göre geliyor. Kenya'daki mağazada Paraşüt, SGK işe giriş belgesi, Türk bankası örneği ve kasa raporu hatırlatması çıkmıyor; personelin Yardım sayfası yalnız şubesinde açık ekranları anlatıyor. Kayıtlı bilgiler silinmedi; kafelerde hiçbir şey değişmedi.
+- Şubeler listesinde çok özelliği kapalı şubenin "Kullanılmıyor" etiketi artık ekrandan taşmıyor, sığmazsa alt satıra geçiyor.
 
 ## 0.84.0 (15 Aralık 2026)
 

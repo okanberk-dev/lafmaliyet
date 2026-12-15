@@ -10,7 +10,7 @@ import { fisAcmaHatasi, fisFormEksigi, nedenNotuZorunlu, type FisAcmaHatasi, typ
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { belgeYolu } from "@/lib/perakende/magaza-ekranlari";
 import { CIKIS_NEDENLERI, KAYNAK_TURLERI, type CikisNedeni, type KaynakTuru } from "@/lib/perakende/stok-belgesi";
-import type { SubeDili } from "@/lib/sube-tipi";
+import type { SubeDili, Ulke } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { stokAyniBelgeNo, stokBelgesiAc } from "@/server/actions/stok-belgesi";
 
@@ -21,11 +21,13 @@ import { Uyari } from "./sayim-bitir";
  * tedarikçide zorunlu), tedarikçinin adı (serbest metin: tedarikçide zorunlu, ithalatta isteğe bağlı; kafenin tedarikçi
  * tablosuna bağlanmaz), not (düzeltmede zorunlu). Aynı numarayla açılmış mal kabul varsa uyarır, engellemez: "Yine de aç".
  * Çıkış: neden (kayıp ve diğerde not zorunlu). Belge numarası ve tedarikçi kutuları `data-barkod-yok`: el terminalinin tek
- * seferde yazdığı numara okutma sayılmaz. Kural istemcide de denetlenir (fisFormEksigi), son söz sunucunun
+ * seferde yazdığı numara okutma sayılmaz. Belge numarasının örneği (yer tutucu) şubenin ülkesine göre (`ulke`, branches.country;
+ * Türkiye'de Türk gümrük ve e-Fatura numarası, Kenya'da Kenya'nınki). Kural istemcide de denetlenir (fisFormEksigi), son söz
+ * sunucunun
  */
 type Eksik = FisAcmaHatasi | "kaynak_sec" | "neden_sec";
 
-export function FisAcFormu({ tur, sube, dil }: { tur: FisTuru; sube: string; dil: SubeDili }) {
+export function FisAcFormu({ tur, sube, dil, ulke }: { tur: FisTuru; sube: string; dil: SubeDili; ulke: Ulke }) {
   const fm = fisMetinleri(dil);
   const tm = fm.tur[tur];
   const router = useRouter();
@@ -139,7 +141,7 @@ export function FisAcFormu({ tur, sube, dil }: { tur: FisTuru; sube: string; dil
               maxLength={60}
               autoComplete="off"
               enterKeyHint="next"
-              placeholder={fm.belgeNoYerTutucu[kaynak]}
+              placeholder={fm.belgeNoYerTutucu[ulke][kaynak]}
               aria-invalid={noHatasi ? true : undefined}
               aria-describedby={noHatasi ? "fis-belge-no-hata" : undefined}
               className={cn(fieldControl, "h-11")}

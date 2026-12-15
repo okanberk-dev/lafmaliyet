@@ -16,6 +16,7 @@ import { after, before, describe, test } from "node:test";
 import { and, desc, eq } from "drizzle-orm";
 
 import { CASH_REQUEST_TEXT } from "../src/lib/cash-requests";
+import { CLOSED_TEXT } from "../src/lib/closed-days";
 import { KESIRSIZ_TUTAR } from "../src/lib/para";
 import * as s from "../src/server/db/schema";
 
@@ -105,6 +106,11 @@ describe("Kasa raporu Kenya şubesinde (P8a)", { skip: !URL_ && "KASA_PARA_TEST_
     assert.equal(hata(r), KESIRSIZ_TUTAR);
     const [rapor] = await o.db.select({ revision: s.cashReports.revision, cash: s.cashReports.cash }).from(s.cashReports).where(and(eq(s.cashReports.branchId, "nairobi"), eq(s.cashReports.date, BUGUN)));
     assert.deepEqual({ revision: rapor.revision, cash: Number(rapor.cash) }, { revision: 1, cash: 3_000 });
+    // Yazarkasa bölümünün tutarı da (form ve sunucu aynı kural)
+    const okc = await submitCashReport({ ...alanlar(), okcTotal: 10_000.5, okcCash: 3_000, okcCard: 7_000.5, revision: 1, handedTo: { kind: "banka" } });
+    assert.equal(hata(okc), KESIRSIZ_TUTAR);
+    const [sonra] = await o.db.select({ revision: s.cashReports.revision }).from(s.cashReports).where(and(eq(s.cashReports.branchId, "nairobi"), eq(s.cashReports.date, BUGUN)));
+    assert.equal(sonra.revision, 1);
     assert.equal(o.giden.length, bas);
   });
 
@@ -116,6 +122,11 @@ describe("Kasa raporu Kenya şubesinde (P8a)", { skip: !URL_ && "KASA_PARA_TEST_
     const { requestCashDelete } = await import("../src/server/actions/cash-requests");
     const r = await requestCashDelete({ date: BUGUN, baseRevision: 1, branchId: "nairobi", message: "Yanlış girildi", clientKey: "kasa-para-silme-1" });
     assert.equal(hata(r), CASH_REQUEST_TEXT.foreignCurrency);
+    // "Kafe kapalıydı" bildirimi de Onaylar'a gider: aynı kapı
+    const { requestClosedDay } = await import("../src/server/actions/closed-days");
+    const dun = new Date(Date.parse(`${BUGUN}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    const k = await requestClosedDay({ date: dun, reason: "Elektrik yoktu", clientKey: "kasa-para-kapali-1", branchId: "nairobi" });
+    assert.equal(hata(k), CLOSED_TEXT.foreignCurrency);
     assert.equal((await o.db.select({ id: s.staffRequests.id }).from(s.staffRequests).where(eq(s.staffRequests.requestedBy, id))).length, 0);
   });
 

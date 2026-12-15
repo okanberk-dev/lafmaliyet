@@ -111,6 +111,23 @@ export function magazaVergisi(country: string | null | undefined): MagazaVergisi
   return ulkeOf(country).kod === "KE" ? KENYA : TURKIYE;
 }
 
+/**
+ * Ürünün vergi dairesi (KRA) alanları: menşe ülke, ambalaj birimi, miktar birimi, sınıflandırma kodu. Yalnız Kenya'nın (KRA
+ * eTIMS); Türkiye mağazası ÖKC ile çalışır, bu alanların orada karşılığı yok (sahibin kararı, 15 Aralık 2026: "Türkiye ve
+ * Kenya ayrı")
+ */
+export const KRA_ALANLARI = ["menseUlke", "ambalajBirimi", "miktarBirimi", "siniflandirmaKodu"] as const;
+export type KraAlani = (typeof KRA_ALANLARI)[number];
+
+/**
+ * Şubenin ülkesinde KRA alanları var mı: yalnız Kenya (tanınmayan ya da boş ülke Türkiye sayılır, ulkeOf gibi). Ürün formu,
+ * Ürünler listesi, toplu işlem, içe aktarma, katalog dosyası ve veri katmanı bu tek kurala bakar. Koşul şubenin ülkesinden
+ * (branches.country), arayüz dilinden değil. Gizlenen alanın kayıtlı değeri silinmez
+ */
+export function kraAlanlariVar(country: string | null | undefined): boolean {
+  return ulkeOf(country).kod === "KE";
+}
+
 /** Kodun satırı; ülkenin tablosunda yoksa undefined */
 export function kdvOrani(kod: string | null | undefined, country: string | null | undefined): MagazaKdvOrani | undefined {
   if (kod == null) return undefined;
@@ -161,6 +178,8 @@ export function kdvKoduGosterimi(kod: string, kodlu: boolean, dil?: string | nul
 export interface KdvGorunumu {
   /** Kasaya vergi kodu gider mi: Kenya'da evet (seçenek KRA kodu), Türkiye'de hayır (seçenek oranın kendisi) */
   kodlu: boolean;
+  /** Ürünün KRA alanları bu ülkede var mı (`kraAlanlariVar`): Kenya'da evet, Türkiye'de hayır */
+  kra: boolean;
   /** Seçenekler, ekrandaki sırasıyla (önerilen ilk): kod ve şubenin dilinde ad */
   oranlar: { kod: string; ad: string }[];
   /** Kısa liste: Kenya "B 16%, C 0%, A exempt" (Türkçede "B %16, C %0, A muaf"); Türkiye "%20, %10, %1, %0" */
@@ -191,6 +210,7 @@ export function kdvGorunumu(country: string | null | undefined, dil: string | nu
     : v.oranlar.map((x) => (en ? `${x.oran}%` : `%${x.oran}`)).join(", ");
   return {
     kodlu: v.kodGider,
+    kra: kraAlanlariVar(country),
     oranlar: v.oranlar.map((o) => ({ kod: o.kod, ad: en ? o.ad.en : o.ad.tr })),
     aciklama,
     secili: sv.kod,

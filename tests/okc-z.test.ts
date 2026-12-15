@@ -870,7 +870,7 @@ test("okcLateChain: Z no iki yanda, kümülatif iki yanda tutuyor ya da tutmayan
 
 test("form: boş bölüm gönderimde boş; kayıtlı değerler metne ve geri aynı", async () => {
   const { okcFieldsOf, okcValuesOf } = await import("../src/app/panel/kasa/okc-form");
-  const empty = okcFieldsOf(okcValuesOf(null));
+  const empty = okcFieldsOf(okcValuesOf(null), ANA_PARA_BICIMI);
   assert.deepEqual(empty.errors, {});
   assert.deepEqual(empty.fields, { okcZNo: null, okcReceipts: null, okcTotal: null, okcVatTotal: null, okcVat: null, okcCash: null, okcCard: null, okcMealCard: null, okcOther: null });
   const saved = { okcZNo: "0188", okcReceipts: 134, okcTotal: 12300, okcVatTotal: 1212.12, okcVat: [{ rate: 10, total: 11060, vat: 1005.45 }, { rate: 20, total: 1240, vat: 206.67 }], okcCash: 3180, okcCard: 8480, okcMealCard: 640, okcOther: null };
@@ -878,21 +878,21 @@ test("form: boş bölüm gönderimde boş; kayıtlı değerler metne ve geri ayn
   assert.equal(v.okcT10, "11060");
   assert.equal(v.okcV10, "1005,45");
   assert.equal(v.okcT1, "");
-  assert.deepEqual(okcFieldsOf(v).fields, saved);
+  assert.deepEqual(okcFieldsOf(v, ANA_PARA_BICIMI).fields, saved);
 });
 
 test("form: zorunluluk kuralı sunucuyla aynı metinle ve doğru alanda", async () => {
   const { okcFieldsOf, okcValuesOf } = await import("../src/app/panel/kasa/okc-form");
   const base = okcValuesOf(null);
-  assert.deepEqual(okcFieldsOf({ ...base, okcCash: "100" }).errors, { okcTotal: "Yazarkasa günlük toplamı gerekli (bölümü boş da bırakabilirsiniz)" });
-  assert.deepEqual(okcFieldsOf({ ...base, okcTotal: "100" }).errors, { okcCash: "Nakit gerekli (yoksa 0 yazın)" });
-  assert.deepEqual(okcFieldsOf({ ...base, okcTotal: "100", okcCash: "0" }).errors, { okcCard: "Kredi kartı gerekli (yoksa 0 yazın)" });
-  assert.deepEqual(okcFieldsOf({ ...base, okcTotal: "100", okcCash: "0", okcCard: "100", okcT10: "100" }).errors, { okcV10: "%10 için toplam ve KDV birlikte yazılır" });
-  assert.deepEqual(okcFieldsOf({ ...base, okcTotal: "100", okcCash: "0", okcCard: "100", okcV20: "5" }).errors, { okcT20: "%20 için toplam ve KDV birlikte yazılır" });
-  assert.deepEqual(okcFieldsOf({ ...base, okcTotal: "100", okcCash: "0", okcCard: "100", okcT10: "10", okcV10: "20" }).errors, { okcV10: "%10 KDV'si toplamından büyük olamaz" });
-  assert.deepEqual(okcFieldsOf({ ...base, okcCard: "1,2,3" }).errors, { okcCard: "Geçerli bir tutar yazın (ör. 1.250,50)" });
+  assert.deepEqual(okcFieldsOf({ ...base, okcCash: "100" }, ANA_PARA_BICIMI).errors, { okcTotal: "Yazarkasa günlük toplamı gerekli (bölümü boş da bırakabilirsiniz)" });
+  assert.deepEqual(okcFieldsOf({ ...base, okcTotal: "100" }, ANA_PARA_BICIMI).errors, { okcCash: "Nakit gerekli (yoksa 0 yazın)" });
+  assert.deepEqual(okcFieldsOf({ ...base, okcTotal: "100", okcCash: "0" }, ANA_PARA_BICIMI).errors, { okcCard: "Kredi kartı gerekli (yoksa 0 yazın)" });
+  assert.deepEqual(okcFieldsOf({ ...base, okcTotal: "100", okcCash: "0", okcCard: "100", okcT10: "100" }, ANA_PARA_BICIMI).errors, { okcV10: "%10 için toplam ve KDV birlikte yazılır" });
+  assert.deepEqual(okcFieldsOf({ ...base, okcTotal: "100", okcCash: "0", okcCard: "100", okcV20: "5" }, ANA_PARA_BICIMI).errors, { okcT20: "%20 için toplam ve KDV birlikte yazılır" });
+  assert.deepEqual(okcFieldsOf({ ...base, okcTotal: "100", okcCash: "0", okcCard: "100", okcT10: "10", okcV10: "20" }, ANA_PARA_BICIMI).errors, { okcV10: "%10 KDV'si toplamından büyük olamaz" });
+  assert.deepEqual(okcFieldsOf({ ...base, okcCard: "1,2,3" }, ANA_PARA_BICIMI).errors, { okcCard: "Geçerli bir tutar yazın (ör. 1.250,50)" });
   // Döküm yalnız toplamı ve KDV'si yazılan oranlarla, sıfır gruplar atılır
-  const ok = okcFieldsOf({ ...base, okcTotal: "1.100", okcCash: "0", okcCard: "1100", okcT10: "1.100", okcV10: "100", okcT20: "0", okcV20: "0" });
+  const ok = okcFieldsOf({ ...base, okcTotal: "1.100", okcCash: "0", okcCard: "1100", okcT10: "1.100", okcV10: "100", okcT20: "0", okcV20: "0" }, ANA_PARA_BICIMI);
   assert.deepEqual(ok.fields?.okcVat, [{ rate: 10, total: 1100, vat: 100 }]);
 });
 
