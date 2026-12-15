@@ -30,6 +30,7 @@ import { expenseDateFor } from "@/lib/photo-read/receipt";
 import { addDays, dayMonthTR, monthGenitiveTR } from "@/lib/reminders";
 import { waitedText } from "@/lib/staff-requests";
 import { currentBranches, currentTillBranch, paraBranchWhere } from "@/server/branch-scope";
+import { kayitParasi } from "@/server/para";
 import { closedDaysBetween } from "@/server/closed-days";
 import { requestBranches } from "@/server/staff-requests/branch";
 import { cashOutsOn, staffCategoryIds } from "@/server/data/cash-outs";
@@ -117,12 +118,13 @@ export async function photoRemovalStates(report: { id: number; date: string; bra
   const saved = savedFields(report);
   // Otomatik AsilPOS gününde okuma farkı (fotoğraf ↔ AsilPOS) personelin düğmesini gizlemez: farkı ele verirdi
   const asilposAuto = await asilposAutoReportOf(db, report.id);
+  const para = await kayitParasi(report.branchId);
   const out: Record<number, "ok" | "pending" | "blocked"> = {};
   for (const p of photos) {
     if (waiting.has(p.id)) out[p.id] = "pending";
     else if (photoKindRefusal(p.kind, counts)) out[p.id] = "blocked";
     else {
-      const reading = await photoReadingOf(db, p.id, p.kind, report.date);
+      const reading = await photoReadingOf(db, p.id, p.kind, report.date, para);
       out[p.id] = reading && readingBlocksRemoval({ suspicious: suspiciousDiffs([reading], saved).length, staff: true, asilposAuto }) ? "blocked" : "ok";
     }
   }
@@ -292,7 +294,8 @@ async function photoCard(base: Omit<CardBase, "branchId">, p: { photoId: number;
       .from(s.cashReportPhotos)
       .where(and(eq(s.cashReportPhotos.reportId, p.reportId), eq(s.cashReportPhotos.kind, p.photoKind))),
   ]);
-  const reading = report ? await photoReadingOf(db, p.photoId, p.photoKind, report.date) : null;
+  const para = report ? await kayitParasi(report.branchId) : null;
+  const reading = report && para ? await photoReadingOf(db, p.photoId, p.photoKind, report.date, para) : null;
   const saved = report ? savedFields(report) : null;
   const diffs = reading && saved ? photoDiffs([reading], saved) : [];
   const suspicious = reading && saved ? suspiciousDiffs([reading], saved) : [];
@@ -306,7 +309,7 @@ async function photoCard(base: Omit<CardBase, "branchId">, p: { photoId: number;
     kind: "foto-kaldir",
     photoKind: p.photoKind,
     photo: photo && (photo.kind === "kasa-z" || photo.kind === "kasa-pos" || photo.kind === "kasa-okc") ? { id: photo.id, kind: photo.kind, createdAt: photo.createdAt.toISOString(), byName: photo.byName, ...(isPosFotoKey(photo.storageKey) ? { from: "asilpos" as const } : {}) } : null,
-    diffs: diffs.map((d) => photoDiffText(d, ANA_PARA_BICIMI)),
+    diffs: para ? diffs.map((d) => photoDiffText(d, para)) : [],
     refusal,
   };
 }

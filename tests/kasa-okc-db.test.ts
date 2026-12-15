@@ -403,7 +403,7 @@ describe("Yazarkasa Z'si: veritabanında sunucu sütunları, kümülatif, geç r
     assert.equal(admin.okcOutside, 1_250);
     assert.equal((await reports.cashReportsBetween("2025-10-02", "2025-10-02"))[0].okcCumTotal, undefined);
     // Fotoğrafın okuması: personele kümülatif ve yöneticinin satırları gitmez
-    const ref = { id: admin.id, date: admin.date };
+    const ref = { id: admin.id, date: admin.date, branchId: admin.branchId };
     const staffInfo = (await photoData.cashReportPhotoInfo([ref])).get(admin.id)!;
     const adminInfo = (await photoData.cashReportPhotoInfo([ref], "admin")).get(admin.id)!;
     assert.equal(staffInfo.readings[0].okcAdmin, undefined);

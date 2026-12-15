@@ -44,6 +44,7 @@ import { LadminReportCard } from "./ladmin-report";
  * panelde yazılan rapor kalır. Sunucu bileşenidir: föyün kendisi tarayıcıya veri olarak gitmez, yalnız çizilen metin
  * (saklanan föy; src/server/data/modpos-day.ts).
  */
+// para-ağacı: ModPOS yalnız Türkiye şubelerinin eski kasası
 export function ModposSections({
   date,
   sheet,

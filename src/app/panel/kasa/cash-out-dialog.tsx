@@ -17,10 +17,10 @@ import { Switch } from "@/components/ui/switch";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { CASH_OUT_REQUEST_TEXT, type CashOutOp } from "@/lib/cash-out-requests";
 import { CASH_OUT_UNDO_TOAST_MS, cashOutShortLabel, cashOutWritesExpense, supplierNameHint, type CashOutDocType, type CashOutKind } from "@/lib/cash-outs";
-import { money } from "@/lib/format";
 import { ASILPOS_CASH_OUT_TEXT } from "@/lib/asilpos/cash-moves";
 import type { PhotoUploadResponse } from "@/lib/photo-read/reading";
 import type { ReceiptCheck, ReceiptField, ReceiptReading } from "@/lib/photo-read/receipt";
+import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { photoCaption } from "@/lib/photo-rules";
 import { longDateTR } from "@/lib/reminders";
 import { requestCashOutChange } from "@/server/actions/cash-out-requests";
@@ -29,6 +29,7 @@ import type { CashOutCategory, CashOutView } from "@/server/data/cash-outs";
 
 import { newClientKey } from "./cash-requests";
 import { CheckNotices } from "./check-notices";
+import { useKasaParasi } from "./kasa-parasi";
 import { kurus } from "@/lib/money";
 
 /** Pencerenin taslağı (metin alanları formdaki gibi) */
@@ -146,6 +147,8 @@ export function CashOutDialog({
   /** Tedarikçilerin adları: fişsiz alışverişin Yer'i bir tedarikçiyse "Teslim · ödeme" ipucu (§8) */
   supplierNames?: string[];
 }) {
+  const para = useKasaParasi();
+  const { money } = para;
   const line = mode.mode === "edit" ? mode.line : null;
   // AsilPOS'un kasa hareketinden gelen satır (Faz 3): tutar, tür ve gün AsilPOS'tan (sunucu da reddeder), silinmez
   const fromAsilpos = line?.asilposId != null;
@@ -222,6 +225,7 @@ export function CashOutDialog({
   function save() {
     const amount = parseNumberTR(draft.amount);
     if (amount === null || amount <= 0) return void (toast.error("Tutarı yazın (ör. 412,50)"), document.getElementById("co-amount")?.focus());
+    if (kesirAsar(amount, para)) return void (toast.error(KESIRSIZ_TUTAR), document.getElementById("co-amount")?.focus());
     const vat = draft.vat.trim() ? parseNumberTR(draft.vat) : null;
     if (draft.vat.trim() && (vat === null || vat < 0)) return void (toast.error("KDV'yi tutar olarak yazın (ör. 15,31)"), document.getElementById("co-vat")?.focus());
     if (writes && !draft.categoryId) return void (toast.error("Kategori seçin"), document.getElementById("co-cat")?.focus());
@@ -371,7 +375,7 @@ export function CashOutDialog({
           </Field>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={chip("amount", "Tutar (₺)")} htmlFor="co-amount">
+          <Field label={chip("amount", `Tutar (${para.simge})`)} htmlFor="co-amount">
             <NumberInput id="co-amount" value={draft.amount} onChange={set("amount")} placeholder="0" enterKeyHint="next" data-warn={warn("amount")} readOnly={fromAsilpos} disabled={fromAsilpos} />
           </Field>
           <Field label={chip("store", harcama ? "Yer" : "Kime")} htmlFor="co-store">
@@ -399,7 +403,7 @@ export function CashOutDialog({
               <Field label={chip("receiptDate", "Fiş tarihi")} htmlFor="co-date">
                 <Input id="co-date" type="date" value={draft.receiptDate} onChange={set("receiptDate")} data-warn={warn("receiptDate")} />
               </Field>
-              <Field label={chip("vat", "KDV (₺)")} htmlFor="co-vat" hint="Fişteki toplam KDV; muhasebe için">
+              <Field label={chip("vat", `KDV (${para.simge})`)} htmlFor="co-vat" hint="Fişteki toplam KDV; muhasebe için">
                 <NumberInput id="co-vat" value={draft.vat} onChange={set("vat")} placeholder="isteğe bağlı" data-warn={warn("vat")} />
               </Field>
             </>

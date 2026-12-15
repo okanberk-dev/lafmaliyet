@@ -216,7 +216,7 @@ describe("kasanın gün sonu fotoğrafı ucu: veritabanında", { skip: !SERVER_U
       [[rid, 1, "kasa-okc"]],
     );
     // Panelin Kasa sayfasının okuduğu bilgi: öbür fotoğraflarla aynı yerde, kaynağı AsilPOS
-    const info = (await cashPhotos.cashReportPhotoInfo([{ id: rid, date: DAY }], "admin")).get(rid);
+    const info = (await cashPhotos.cashReportPhotoInfo([{ id: rid, date: DAY, branchId: "marina" }], "admin")).get(rid);
     assert.equal(info?.photos.length, 1, "rapora bağlı fotoğraf görünür");
     const dto = info!.photos[0];
     assert.equal(dto.from, "asilpos");

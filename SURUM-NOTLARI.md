@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.85.0 (15 Aralık 2026)
+
+- Kenya şubesinde Kasa raporu ve kasa raporu e-postası şubenin para biriminde (Kenya şilini, kuruşsuz) yazılır; bu şubede düzeltme ve silme istekleri şimdilik gönderilmez, yönetici raporu Kasa raporundan düzeltir. Türkiye şubelerinde hiçbir şey değişmedi.
+
 ## 0.84.0 (15 Aralık 2026)
 
 - Mağazada sayım, mal kabul, stok çıkışı ve Ürün bul ekranlarında okutma kutusunun yanına kamera düğmesi geldi: okuyucusu olmayan telefonda barkod telefonun kamerasıyla okutuluyor. Okunan kod okuyucuyla okutulmuş gibi sayılıyor, pencere açık kalıyor; aynı ürün kamerada durdukça bir kez sayılıyor, çekip yeniden gösterince yeniden sayılıyor. Kafelerde hiçbir şey değişmedi.

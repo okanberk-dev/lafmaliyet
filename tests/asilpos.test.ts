@@ -574,7 +574,7 @@ test("Kasa formu: AsilPOS düğmesi aynı uygulama kuralından (prefillPlan) ge�
   const form = read("src/app/panel/kasa/cash-form.tsx");
   const fill = form.slice(form.indexOf("function fillFromAsilpos()"), form.indexOf("/** Yükleme ya da yeniden okumanın sonucu"));
   assert.match(fill, /prefillPlan\(asilpos\.prefill, /);
-  assert.match(fill, /setMarks\(\(m\) => planMarks\(m, plan, "asilpos"\)\)/);
+  assert.match(fill, /setMarks\(\(m\) => planMarks\(m, plan, "asilpos", para\)\)/);
   assert.doesNotMatch(fill, /submitCashReport|start\(/, "düğme kaydetmez");
   assert.match(form, /AsilPOS&apos;tan doldur/);
   assert.match(form, /asilpos: \{ badge: "AsilPOS'tan", at: "AsilPOS'ta", take: "AsilPOS'takini yaz" \}/);

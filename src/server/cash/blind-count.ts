@@ -4,7 +4,6 @@ import { and, asc, eq, gt, sql } from "drizzle-orm";
 
 import { BLIND_COUNT_GROUP } from "@/lib/branch-settings/groups";
 import { staffCanReport } from "@/lib/cash-report";
-import { money } from "@/lib/format";
 import { blindCountOn, BLIND_COUNT_TEXT, blindCountRefusal, countNeedsReason, countReasonError, lockOf, type BlindCountLock, type CashCountRow } from "@/lib/kor-sayim";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { longDateTR } from "@/lib/reminders";
@@ -15,7 +14,8 @@ import type { WriteHooks } from "@/server/closed-period";
 import { loadPosTills } from "@/server/pos/tills";
 import { UserError } from "@/server/user-error";
 import { kurus } from "@/lib/money";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
+import { kayitParasi } from "@/server/para";
 
 /*
  * Kör sayımın sunucu yolu (docs/KASA-RAPORU.md › Kör sayım; kurallar src/lib/kor-sayim.ts). Personel önce sayımı
@@ -72,7 +72,7 @@ export async function blindCountState(date: string, branchId: string, db: Reader
 export async function assertBlindCount(tx: Tx, date: string, branchId: string, counted: number, prevCounted: number | null): Promise<void> {
   if (!(await blindCountApplies(tx, date, branchId))) return;
   const lock = lockOf(await cashCountsOn(tx, date, branchId));
-  const refusal = blindCountRefusal({ lock: lock?.amount ?? null, counted, prevCounted }, ANA_PARA_BICIMI);
+  const refusal = blindCountRefusal({ lock: lock?.amount ?? null, counted, prevCounted }, await kayitParasi(branchId));
   if (refusal) throw new UserError(refusal);
 }
 
@@ -93,6 +93,10 @@ export interface LockInput {
 export async function lockCashCountCore(db: DB, me: CountActor, input: LockInput, now = new Date(), hooks: WriteHooks = {}): Promise<BlindCountLock> {
   const { date, branchId } = input;
   const amount = kurus(input.amount);
+  // Tutarlar kasanın şubesinin para biriminde; kesirsiz para biriminde (KES) küsurat yazılmaz
+  const para = await kayitParasi(branchId);
+  if (kesirAsar(amount, para)) throw new UserError(KESIRSIZ_TUTAR);
+  const { money } = para;
   return db.transaction(async (tx) => {
     // Çağıranın aynı işlemdeki denetimi (panelin kapalı ay kilidi, src/server/closed-period.ts); kasanın yolu vermez
     await hooks.beforeWrite?.(tx);

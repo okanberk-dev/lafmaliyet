@@ -110,8 +110,8 @@ test("çift sayım yok: ayın özeti yalnız kasa raporlarından; içe aktarıla
   const page = read("src/app/panel/kasa/page.tsx");
   assert.match(page, /totals=\{monthTotals\(days\)\}/);
   assert.match(page, /const days = monthDays\(month, today, monthReports\);/);
-  assert.match(page, /imported=\{Object\.fromEntries\(importedDays\.map\(\(d\) => \[d\.date, importedDayView\(d, ANA_PARA_BICIMI\)\]\)\)\}/);
-  assert.match(page, /importedLine=\{importedMonthLine\(importedDays, ANA_PARA_BICIMI\)\}/);
+  assert.match(page, /imported=\{Object\.fromEntries\(importedDays\.map\(\(d\) => \[d\.date, importedDayView\(d, para\)\]\)\)\}/);
+  assert.match(page, /importedLine=\{importedMonthLine\(importedDays, para\)\}/);
   assert.doesNotMatch(page, /monthImported[^\n]*(monthReports|tillMonths|resolveMonth)/);
   // Ay rakamı (tillMonths) içe aktarılanı bilmez
   const month = page.slice(page.indexOf("const monthLine = kasaMonthLine("), page.indexOf("const todays ="));

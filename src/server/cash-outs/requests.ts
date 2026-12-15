@@ -27,13 +27,13 @@ import { ASILPOS_CASH_OUT_TEXT, asilposCashOutChange } from "@/lib/asilpos/cash-
 import { photoDiffs, photoDiffText, savedFields, suspiciousDiffs } from "@/lib/photo-read/kasa";
 import { DELETED_REPORT_DAYS } from "@/lib/photo-rules";
 import { REQUEST_TEXT } from "@/lib/staff-requests";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 import { cashOutPayment } from "@/server/cari/kasa";
 import { okcServerColumns } from "@/server/cash/report-store";
 import { photoReadingOf } from "@/server/data/cash-photos";
 import { kasaEvidence, asilposAutoReportOf } from "@/server/data/asilpos-day";
 import { currentTillBranch, staffBranchRefusal } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
+import { kayitParasi } from "@/server/para";
 import { createOrUpdateRequest, decide, lockForReview, peekForReview, supersede, type StaffRequestRow } from "@/server/staff-requests/core";
 import { getPhoto, holdPhoto, linkable, releasePhoto } from "@/server/storage/photos";
 import { UserError } from "@/server/user-error";
@@ -148,7 +148,7 @@ export async function proposeCashOutChange(db: DB, me: CashOutActor, input: Cash
         if (input.line.categoryId !== null && input.line.categoryId !== before.categoryId) throw new UserError(CASH_OUT_REQUEST_TEXT.categoryChange);
         line = cleanLine({ ...input.line, categoryId: before.categoryId, photoId: row.photoId });
         if (line.kind === "teslim" && row.photoId) line = { ...line, kind: "harcama" };
-        if (!lineChanges(before, line, ANA_PARA_BICIMI).length) throw new UserError(CASH_OUT_REQUEST_TEXT.noChange);
+        if (!lineChanges(before, line, await kayitParasi(row.branchId)).length) throw new UserError(CASH_OUT_REQUEST_TEXT.noChange);
       }
       subject = `cikan:${row.id}`;
       payload = CashOutRequestPayload.parse({ op: input.op, day: row.date, cashOutId: row.id, line, before });
@@ -230,9 +230,11 @@ async function removalCheck(tx: CashOutTx, photoId: number, kind: RemovablePhoto
     const refusal = photoKindRefusal(kind, { zCount: n, okcCount: n, okcFigures: okcHasFigures(report), evidence: await kasaEvidence(tx, report.date, report.branchId) });
     if (refusal) return { refusal, diffs: [], report };
   }
-  const reading = await photoReadingOf(tx, photoId, kind, report.date);
+  // Farkların tutarı raporun şubesinin para biriminde (işlem geçmişine)
+  const para = await kayitParasi(report.branchId);
+  const reading = await photoReadingOf(tx, photoId, kind, report.date, para);
   const saved = savedFields(report);
-  const diffs = reading ? photoDiffs([reading], saved).map((d) => photoDiffText(d, ANA_PARA_BICIMI)) : [];
+  const diffs = reading ? photoDiffs([reading], saved).map((d) => photoDiffText(d, para)) : [];
   // Otomatik AsilPOS gününde personelin isteği okuma farkına bakmaz (fark fotoğraf ↔ AsilPOS, yalnız yöneticinin); onay bakar
   if (reading && readingBlocksRemoval({ suspicious: suspiciousDiffs([reading], saved).length, staff: o.staff, asilposAuto: await asilposAutoReportOf(tx, report.id) })) {
     return { refusal: CASH_OUT_REQUEST_TEXT.photoDiffs, diffs, report };
@@ -339,7 +341,7 @@ export async function reviewCashOutRequestCore(db: DB, me: CashOutActor, input: 
     if (await cashOutPayment(tx, cur.id)) throw new UserError(CASH_OUT_LINKED_REVIEW);
     if (!input.force) {
       const now2 = await beforeOf(tx, cur);
-      if (cashOutChanged(payload.before!, { row: now2, expense: now2.expense }, ANA_PARA_BICIMI)) throw new UserError(CASH_OUT_REQUEST_TEXT.changed);
+      if (cashOutChanged(payload.before!, { row: now2, expense: now2.expense }, await kayitParasi(cur.branchId))) throw new UserError(CASH_OUT_REQUEST_TEXT.changed);
     }
     if (payload.op === "sil") {
       const snapshot = await removeCashOut(tx, cur, { exceptRequestId: row.id });

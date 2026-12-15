@@ -8,11 +8,9 @@ import { BRANCH_ID_MAX } from "@/lib/branches";
 import { carryCheck, changesText, diffText } from "@/lib/cash-report";
 import { approvalLine, CASH_REQUEST_TEXT, correctionLog, lateApprovalLine, lateLog, reasonLog } from "@/lib/cash-requests";
 import { MAX_REPORT_PHOTOS } from "@/lib/photo-rules";
-import { money } from "@/lib/format";
 import { longDateTR } from "@/lib/reminders";
 import { asActor, opsLevel } from "@/lib/roles";
 import { emailErrorFor } from "@/lib/staff-errors";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 import { requireCan } from "@/server/auth/dal";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { reviewBranchRefusal } from "@/server/staff-requests/branch";
@@ -24,6 +22,7 @@ import { proposeCashCorrection, proposeCashDelete, reviewCashRequestCore } from 
 import { cashReportIntegrity, nextReportAfter, toCashDTO } from "@/server/data/cash-reports";
 import { assertMonthOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
+import { kayitParasi } from "@/server/para";
 import { pushNewRequest } from "@/server/staff-requests/push";
 
 import { logActivity } from "./log";
@@ -48,13 +47,13 @@ const clientKey = z
 const tillId = z.string().max(BRANCH_ID_MAX).nullish();
 
 /**
- * İsteğin çekirdeği formun kasasının kapsamında: kilit, kapı ve okumalar o şubenin. Kasa raporu şubenin para biriminde
- * gösterilemiyorsa (P3; src/lib/ekran-para.ts) istek açılmaz
+ * İsteğin çekirdeği formun kasasının kapsamında: kilit, kapı ve okumalar o şubenin. İstek Onaylar'a gider: Onaylar şubenin
+ * para biriminde açık değilse (yabancı para birimli şube; src/lib/ekran-para.ts) istek açılmaz, bekleyip kalırdı
  */
-const inFormTill = async <T>(raw: string | null | undefined, fn: () => Promise<T>): Promise<T> => {
+const inFormTill = async <T>(raw: string | null | undefined, fn: (till: string) => Promise<T>): Promise<T> => {
   const till = await formTillBranch(raw);
-  await paraAcikOlmali("/panel/kasa", till);
-  return withBranchScope(till, fn);
+  await paraAcikOlmali("/panel/onaylar", till, CASH_REQUEST_TEXT.foreignCurrency);
+  return withBranchScope(till, () => fn(till));
 };
 
 const correctionSchema = z.object({
@@ -137,12 +136,13 @@ export async function requestLateCashReport(input: z.input<typeof lateSchema>) {
     if (opsLevel(me.role) === "admin") throw new UserError(CASH_REQUEST_TEXT.adminDirect);
     const { reason, requestVersion, photoIds, handedTo, clientKey: key, branchId, ...form } = lateSchema.parse(input);
     const fields = okcFieldsIn(form);
-    const out = await inFormTill(branchId, () =>
-      proposeLateReport(getDb(), asActor(me, "staff"), { fields, reason, requestVersion, photoIds, handedTo, clientKey: key }, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, fields.date) }),
-    );
+    const { out, para } = await inFormTill(branchId, async (till) => ({
+      out: await proposeLateReport(getDb(), asActor(me, "staff"), { fields, reason, requestVersion, photoIds, handedTo, clientKey: key }, undefined, { beforeWrite: (tx) => assertMonthOpen(tx, fields.date) }),
+      para: await kayitParasi(till),
+    }));
     pushNewRequest(out);
     if (out.created || out.row.version > 1) {
-      await logActivity(me, "Geç kasa raporu onaya gönderildi", lateLog({ date: fields.date, zTotal: fields.zTotal, cashDiff: out.cashDiff, reason }, ANA_PARA_BICIMI));
+      await logActivity(me, "Geç kasa raporu onaya gönderildi", lateLog({ date: fields.date, zTotal: fields.zTotal, cashDiff: out.cashDiff, reason }, para));
     }
     refresh();
     return { id: out.row.id, version: out.row.version, cashDiff: out.cashDiff };
@@ -201,10 +201,13 @@ export async function reviewCashRequest(input: z.input<typeof reviewSchema>) {
       );
     } else if (out.status === "approved" && out.kind === "kasa-silme") {
       const r = out.removed.row;
+      // Tutarlar raporun şubesinin para biriminde
+      const para = await kayitParasi(r.branchId);
+      const { money } = para;
       await logActivity(
         me,
         "Kasa raporu silindi",
-        [longDateTR(r.date), `Z ${money(r.zTotal)}`, `sayılan ${money(r.countedCash)}`, diffText(r.cashDiff, ANA_PARA_BICIMI), r.countedByName ?? r.by, out.removed.photos ? `${out.removed.photos} fotoğraf` : null, `${who} istedi`]
+        [longDateTR(r.date), `Z ${money(r.zTotal)}`, `sayılan ${money(r.countedCash)}`, diffText(r.cashDiff, para), r.countedByName ?? r.by, out.removed.photos ? `${out.removed.photos} fotoğraf` : null, `${who} istedi`]
           .filter(Boolean)
           .join(" · "),
       );
@@ -219,7 +222,7 @@ export async function reviewCashRequest(input: z.input<typeof reviewSchema>) {
       await logActivity(
         me,
         out.corrected ? "Geç kasa raporu düzeltilip onaylandı" : "Geç kasa raporu onaylandı",
-        `${lateLog({ date, zTotal: out.report.zTotal, cashDiff: out.report.cashDiff, reason: null }, ANA_PARA_BICIMI)} (${who} girdi)${out.skippedPhotos ? ` · ${out.skippedPhotos} fotoğraf bağlanamadı` : ""}${note}`,
+        `${lateLog({ date, zTotal: out.report.zTotal, cashDiff: out.report.cashDiff, reason: null }, await kayitParasi(out.report.branchId))} (${who} girdi)${out.skippedPhotos ? ` · ${out.skippedPhotos} fotoğraf bağlanamadı` : ""}${note}`,
       );
       const integrity = await cashReportIntegrity(toCashDTO(out.report));
       next = integrity.next ? { date: integrity.next.date, opening: integrity.next.opening } : null;

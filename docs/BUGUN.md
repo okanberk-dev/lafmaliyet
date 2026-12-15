@@ -110,9 +110,10 @@ Mağaza (perakende) şubesi seçiliyken (KP-56, 14 Aralık 2026; [MAGAZA-STOK.md
 - Kart yalnız mağazanın stoğu açıkken ve kişi sayabiliyorken çizilir; hesabında şube olmayan personelde, "Tümü"de ve kafede
   çizilmez, mağazanın tablolarına sorgu da gitmez (`src/app/panel/bugun/today-magaza.tsx` › `loadMagazaKarti`).
 - **Para birimi Türk lirası olmayan mağazada** (Nairobi, KES) Bugün açılır ama parasızdır: Şubelerde dün / bugün,
-  İçgörüler, kritik stok ve Yaklaşan ödemeler kartları çizilmez, Yapılacaklar'da yalnız para birimine bağlı olmayan ekrana
-  götüren satırlar (kontrol listeleri) kalır, yöneticinin "Ayın işleri Genel bakış'ta" bağlantısı yok
-  (`bugunKartlari`, `acikIsler`; kayıt `src/lib/ekran-para.ts`'te Bugün mağazada `parasiz`). Hatırlatıcılarım aynı.
+  İçgörüler, kritik stok ve Yaklaşan ödemeler kartları çizilmez, Yapılacaklar'da yalnız o para biriminde açık ekrana
+  götüren satırlar kalır: kontrol listeleri ve kasa satırları (Kasa raporu şubenin para biriminde, 0.85.0; tutarı KES ile
+  tam şilin); yöneticinin "Ayın işleri Genel bakış'ta" bağlantısı yok (`bugunKartlari`, `acikIsler`; kayıt
+  `src/lib/ekran-para.ts`'te Bugün mağazada `parasiz`, Kasa raporu `hazir`). Hatırlatıcılarım aynı.
 - Kafede (Tuzla, Marina) ve "Tümü"de ekran bugünkü gibi.
 
 ## Saatler (Türkiye)

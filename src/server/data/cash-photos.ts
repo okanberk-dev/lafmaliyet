@@ -12,10 +12,11 @@ import { isPosFotoKey } from "@/lib/asilpos/gun-fotografi";
 import { iadeOzetiOf } from "@/lib/asilpos/iadeler";
 import { blindAsilposDay } from "@/lib/asilpos/kor-kasa";
 import { asilposMovesPending, IADE_NAKIT_ETIKETI, iadeNakdi, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import type { ParaBicimi } from "@/lib/format";
 import { cashOutsOn, cashOutsShownTo, type CashOutDTO } from "@/server/data/cash-outs";
 import { loadKasaAsilpos } from "@/server/data/asilpos-day";
 import { getDb, schema as s } from "@/server/db";
+import { kayitParasi } from "@/server/para";
 
 /** Rapora bağlı fotoğraf (ekranda küçük resim ve "Z raporu · 23:52 · Ayşe") */
 export interface CashPhotoDTO {
@@ -47,7 +48,7 @@ const forAudience = (r: CashReading, audience: ReadingAudience) => (audience ===
  * söylenir, burada yapılmaz: sonradan geçmiş bir güne girilen rapor kayıtlı raporun "Fotoğraftan farklı" alarmını
  * değiştirmesin.
  */
-export async function cashReportPhotoInfo(reports: { id: number; date: string }[], audience: ReadingAudience = "staff"): Promise<Map<number, CashPhotoInfo>> {
+export async function cashReportPhotoInfo(reports: { id: number; date: string; branchId: string }[], audience: ReadingAudience = "staff"): Promise<Map<number, CashPhotoInfo>> {
   const out = new Map<number, CashPhotoInfo>();
   if (!reports.length) return out;
   const db = getDb();
@@ -64,13 +65,17 @@ export async function cashReportPhotoInfo(reports: { id: number; date: string }[
     .where(and(inArray(s.aiCalls.photoId, links.map((l) => l.id)), eq(s.aiCalls.status, "ok")))
     .orderBy(desc(s.aiCalls.at), desc(s.aiCalls.id));
   const dayOf = new Map(reports.map((r) => [r.id, r.date]));
+  // Okumanın uyarı metinleri raporun şubesinin para biriminde
+  const paraOf = new Map<string, ParaBicimi>();
+  for (const b of new Set(reports.map((r) => r.branchId))) paraOf.set(b, await kayitParasi(b));
+  const branchOf = new Map(reports.map((r) => [r.id, r.branchId]));
   for (const l of links) {
     if (l.kind !== "kasa-z" && l.kind !== "kasa-pos" && l.kind !== "kasa-okc") continue;
     const info = out.get(l.reportId) ?? { photos: [], readings: [] };
     info.photos.push({ id: l.id, kind: l.kind, createdAt: l.createdAt.toISOString(), byName: l.byName, ...fromOf(l.storageKey) });
     // Fotoğrafın şimdiki türüyle yapılmış son başarılı okuma (öteki bölüme okutulduysa tür değişmiştir)
     const call = calls.find((c) => c.photoId === l.id && c.feature === l.kind);
-    const reading = call ? readingOf(l.kind, call.result, dayOf.get(l.reportId)!) : null;
+    const reading = call ? readingOf(l.kind, call.result, dayOf.get(l.reportId)!, paraOf.get(branchOf.get(l.reportId)!)!) : null;
     if (reading) info.readings.push(forAudience(reading, audience));
     out.set(l.reportId, info);
   }
@@ -81,7 +86,7 @@ export async function cashReportPhotoInfo(reports: { id: number; date: string }[
  * İstekte tutulan fotoğraflar (geç kasa raporu; rapora bağlı değil): küçük resim bilgisi ve son başarılı okumaları,
  * okuma raporun gününe (D) göre yeniden kurulur. Silinmiş ya da süresi dolmuş fotoğraf listede yok. Sıra istekteki gibi.
  */
-export async function heldPhotoInfo(photoIds: readonly number[], day: string, audience: ReadingAudience = "staff"): Promise<CashPhotoInfo> {
+export async function heldPhotoInfo(photoIds: readonly number[], day: string, para: ParaBicimi, audience: ReadingAudience = "staff"): Promise<CashPhotoInfo> {
   if (!photoIds.length) return { photos: [], readings: [] };
   const db = getDb();
   const now = new Date();
@@ -102,7 +107,7 @@ export async function heldPhotoInfo(photoIds: readonly number[], day: string, au
     if (!p || (p.kind !== "kasa-z" && p.kind !== "kasa-pos" && p.kind !== "kasa-okc") || (p.expiresAt && p.expiresAt.getTime() <= now.getTime())) continue;
     info.photos.push({ id: p.id, kind: p.kind, createdAt: p.createdAt.toISOString(), byName: p.byName, ...fromOf(p.storageKey) });
     const call = calls.find((c) => c.photoId === p.id && c.feature === p.kind);
-    const reading = call ? readingOf(p.kind, call.result, day) : null;
+    const reading = call ? readingOf(p.kind, call.result, day, para) : null;
     if (reading) info.readings.push(forAudience(reading, audience));
   }
   return info;
@@ -111,7 +116,7 @@ export async function heldPhotoInfo(photoIds: readonly number[], day: string, au
 type Reader = Pick<ReturnType<typeof getDb>, "select">;
 
 /** Fotoğrafların son başarılı yazarkasa Z okumaları, fotoğrafların sırasıyla (raporun gününe göre yeniden kurulur) */
-async function okcReadingsOf(db: Reader, photoIds: readonly number[], day: string): Promise<CashReading[]> {
+async function okcReadingsOf(db: Reader, photoIds: readonly number[], day: string, para: ParaBicimi): Promise<CashReading[]> {
   if (!photoIds.length) return [];
   const calls = await db
     .select({ photoId: s.aiCalls.photoId, result: s.aiCalls.result })
@@ -121,7 +126,7 @@ async function okcReadingsOf(db: Reader, photoIds: readonly number[], day: strin
   const out: CashReading[] = [];
   for (const id of photoIds) {
     const call = calls.find((c) => c.photoId === id);
-    const reading = call ? readingOf("kasa-okc", call.result, day) : null;
+    const reading = call ? readingOf("kasa-okc", call.result, day, para) : null;
     if (reading) out.push(reading);
   }
   return out;
@@ -131,46 +136,46 @@ async function okcReadingsOf(db: Reader, photoIds: readonly number[], day: strin
  * Raporun sunucu sütunlarının girdisi (writeCashReport, işlem içinden; docs/planlar/okc-z.md §6.1): rapora bağlı
  * yazarkasa Z fotoğraflarının (eskiden yeniye) okumalarından birleşik rakamlar. Fotoğraf ya da okuma yoksa null
  */
-export async function okcReadOfReport(db: Reader, reportId: number, day: string): Promise<OkcReadFigures | null> {
+export async function okcReadOfReport(db: Reader, reportId: number, day: string, para: ParaBicimi): Promise<OkcReadFigures | null> {
   const links = await db
     .select({ id: s.photos.id })
     .from(s.cashReportPhotos)
     .innerJoin(s.photos, eq(s.photos.id, s.cashReportPhotos.photoId))
     .where(and(eq(s.cashReportPhotos.reportId, reportId), eq(s.photos.kind, "kasa-okc")))
     .orderBy(asc(s.photos.createdAt), asc(s.photos.id));
-  return okcReadFigures(await okcReadingsOf(db, links.map((l) => l.id), day));
+  return okcReadFigures(await okcReadingsOf(db, links.map((l) => l.id), day, para));
 }
 
 /**
  * Tek fotoğrafın son başarılı okuması (fotoğrafın şimdiki türüyle), raporun gününe göre yeniden kurulur; okunmadıysa
  * null. Fotoğraf kaldırma isteği ve onayı bununla fotoğrafın okuma farkına bakar.
  */
-export async function photoReadingOf(db: Pick<ReturnType<typeof getDb>, "select">, photoId: number, kind: CashPhotoKind, day: string): Promise<CashReading | null> {
+export async function photoReadingOf(db: Pick<ReturnType<typeof getDb>, "select">, photoId: number, kind: CashPhotoKind, day: string, para: ParaBicimi): Promise<CashReading | null> {
   const [call] = await db
     .select({ result: s.aiCalls.result })
     .from(s.aiCalls)
     .where(and(eq(s.aiCalls.photoId, photoId), eq(s.aiCalls.feature, kind), eq(s.aiCalls.status, "ok")))
     .orderBy(desc(s.aiCalls.at), desc(s.aiCalls.id))
     .limit(1);
-  return call ? readingOf(kind, call.result, day) : null;
+  return call ? readingOf(kind, call.result, day, para) : null;
 }
 
-function readingOf(kind: CashPhotoKind, result: unknown, day: string): CashReading | null {
+function readingOf(kind: CashPhotoKind, result: unknown, day: string, para: ParaBicimi): CashReading | null {
   if (kind === "kasa-z") {
     const raw = KasaZRaw.safeParse(result);
-    return raw.success ? normalizeZ(raw.data, { day, prevZNo: null }, ANA_PARA_BICIMI) : null;
+    return raw.success ? normalizeZ(raw.data, { day, prevZNo: null }, para) : null;
   }
   // Yazarkasa Z'si: kayıtlı okuma önceki Z'siz yeniden kurulur (alan değerleri ve farklar için; zincir yalnız okumada).
   // Tam okumadır (yöneticinin satırları ve kümülatifiyle); personele forAudience ile süzülür. PR-b'de fotoğrafın son
   // başarılı okumasıdır; aynı fotoğrafın okumalarının birleştirilmesi PR-c'de (plan §5.6)
   if (kind === "kasa-okc") {
     const raw = KasaOkcRaw.safeParse(result);
-    return raw.success ? normalizeOkc(raw.data, { day, prev: { z: null } }, ANA_PARA_BICIMI) : null;
+    return raw.success ? normalizeOkc(raw.data, { day, prev: { z: null } }, para) : null;
   }
   // Eski kayıt: `kasa-pos` (banka gün sonu fişi) okumaları yalnız eski fotoğraflarda kalır; yeni yükleme ve yeniden okuma
   // `kasa-okc` yazar (docs/planlar/okc-z.md D2). Kayıtlı eski okuma görünsün diye bu yol durur
   const raw = KasaPosRaw.safeParse(result);
-  return raw.success ? normalizePos(raw.data, { day }, ANA_PARA_BICIMI) : null;
+  return raw.success ? normalizePos(raw.data, { day }, para) : null;
 }
 
 /**

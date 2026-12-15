@@ -278,6 +278,7 @@ export async function lockCashOutLink(tx: Tx, cashOutId: number, admin: boolean)
  * (§6.8): tür Teslim kalmalı, tutar sayılan toplamın altına inemez, gün ve tutar ödemenin olur. Döner: tedarikçinin adı
  * (işlem geçmişi) ya da null.
  */
+// para-ağacı: cari işletme geneli; yabancı şubede tedarikçi ekranı kapalı
 export async function syncLinkedCashOut(
   tx: Tx,
   cashOutId: number,

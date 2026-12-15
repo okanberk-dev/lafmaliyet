@@ -20,9 +20,10 @@ import {
 } from "@/lib/cash-requests";
 import { ASILPOS_STAFF_WRITE_TEXT } from "@/lib/asilpos/foto";
 import { REQUEST_TEXT } from "@/lib/staff-requests";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import type { ParaBicimi } from "@/lib/format";
 import { currentTillBranch } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
+import { kayitParasi } from "@/server/para";
 import type { WriteHooks } from "@/server/closed-period";
 import { createOrUpdateRequest, decide, lockForReview, peekForReview, supersede, type StaffRequestRow } from "@/server/staff-requests/core";
 import { UserError } from "@/server/user-error";
@@ -101,7 +102,7 @@ export async function proposeCashCorrection(db: DB, me: CashActor, input: Correc
     const proposed: ProposedFields = { ...sent, note, discounts: input.fields.discounts ?? null, countedBy: counter.id, countedByName: counter.name };
     // Fişsiz çıkış (bulgu 2): çıkış ya da açıklaması değişiyorsa ve satırlardan fazlaysa neye çıktığı zorunlu
     await assertStaffOutNote(tx, date, branchId, proposed, report);
-    const changes = proposalChanges(base, proposed, ANA_PARA_BICIMI);
+    const changes = proposalChanges(base, proposed, await kayitParasi(branchId));
     if (!changes.length) throw new UserError(CASH_REQUEST_TEXT.noChange);
     const gate = staffCashGate({ date, now, hasReport: true, laterReport, changes });
     if (gate === "closed") throw new UserError(CASH_REQUEST_TEXT.closed);
@@ -192,11 +193,11 @@ export type ReviewOutcome =
 /** Birleştirmenin okuduğu rapor sütunları (personelin "Öneriyi düzenle" okuyucusu da yalnız bunları seçer) */
 export type MergeBase = Pick<CashReportRow, keyof CashReportFields | "cashDiff" | "countedBy" | "countedByName" | "submittedBy" | "submittedByName" | "revision">;
 
-export function mergedOf(report: MergeBase, p: CorrectionPayloadT) {
+export function mergedOf(report: MergeBase, p: CorrectionPayloadT, para: ParaBicimi) {
   const current = { data: revisionDataOf(report), countedBy: report.countedBy ?? report.submittedBy };
   const merged = mergeProposal(current, { data: p.base, countedBy: p.baseCountedBy }, p.proposed);
   const mergedData = { ...merged.fields, cashDiff: computeCash(merged.fields).cashDiff, countedByName: merged.countedByName };
-  return { current, merged, changes: revisionChanges(current.data, mergedData, ANA_PARA_BICIMI) };
+  return { current, merged, changes: revisionChanges(current.data, mergedData, para) };
 }
 
 async function reviewCorrection(tx: CashTx, me: CashActor, row: StaffRequestRow, input: ReviewInput, now: Date): Promise<ReviewOutcome> {
@@ -207,7 +208,7 @@ async function reviewCorrection(tx: CashTx, me: CashActor, row: StaffRequestRow,
   const report = await lockReportOf(tx, payload);
   if (!report) throw new UserError(CASH_REQUEST_TEXT.noReport);
   if (input.seenRevision !== report.revision) throw new UserError(CASH_REQUEST_TEXT.reviewStale);
-  const { merged, changes } = mergedOf(report, payload);
+  const { merged, changes } = mergedOf(report, payload, await kayitParasi(report.branchId));
   if (input.decision === "close") {
     if (changes.length) throw new UserError("Öneri raporu hâlâ değiştiriyor; onaylayın ya da reddedin");
     return { kind: "kasa-duzeltme", status: "superseded", request: await decide(tx, row, me, "superseded", { note: input.note ?? "Rapor zaten bu hâlde" }, now) };

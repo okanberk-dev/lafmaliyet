@@ -11,10 +11,12 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { paraBicimi } from "../src/lib/format";
 import { can, cashAudience, isAdmin } from "../src/lib/roles";
 import type { AsilposPhotoCheck } from "../src/lib/asilpos/foto";
 import type { CashReportFields } from "../src/lib/cash-report";
 import { allActionGates } from "./helpers/action-gates";
+import { paraKapsaminda } from "./helpers/para-kapsami";
 
 const root = join(__dirname, "..");
 const read = (p: string) => readFileSync(join(root, p), "utf8");
@@ -78,15 +80,15 @@ test("ekran: kasa sayfası iki düğmenin iznini aynı kuraldan (isAdmin(user.ro
   const page = read("src/app/panel/kasa/page.tsx");
   assert.match(page, /admin=\{admin \? \{ check: asilposPhoto\.check, bankPos: report\?\.bankPos \?\? null, canWrite: isAdmin\(user\.role\) \} : null\}/);
   // Formun ve ay geçmişinin kümülatif satırı: ikisi de aynı izinle
-  assert.match(page, /okcAdmin: okcAdminView\(report, photoInfo\?\.readings \?\? \[\], prevOkc\.cum \?\? null, isAdmin\(user\.role\)\)/);
-  assert.match(page, /okcAdminView\(r, infos\.get\(r\.id\)\?\.readings \?\? \[\], lastCum, isAdmin\(user\.role\)\)/);
+  assert.match(page, /okcAdmin: okcAdminView\(report, photoInfo\?\.readings \?\? \[\], prevOkc\.cum \?\? null, isAdmin\(user\.role\), para\)/);
+  assert.match(page, /okcAdminView\(r, infos\.get\(r\.id\)\?\.readings \?\? \[\], lastCum, isAdmin\(user\.role\), para\)/);
   assert.equal([...page.matchAll(/okcAdminView\(/g)].length, 3, "iki çağrı ve tanım");
 });
 
 test("Kümülatifi temizle: müdür kümülatifi görür, düğmeyi görmez; yönetici ikisini de görür", async () => {
   const { CardDetail } = await components();
   const view = { reportId: 7, cumTotal: 1_259_350, cumVat: 118_943.94, outside: null, note: null };
-  const html = (canClear: boolean) => renderToStaticMarkup(createElement(CardDetail, { report: REPORT, audience: "admin", okcAdmin: { ...view, canClear }, kasa: "Eski kasa", cardExtra: null }));
+  const html = (canClear: boolean) => renderToStaticMarkup(createElement(CardDetail, { report: REPORT, audience: "admin", okcAdmin: { ...view, canClear }, kasa: "Eski kasa", cardExtra: null, para: paraBicimi("TRY") }));
   const manager = html(false);
   assert.match(manager, /Kümülatif \(cihaz açılışından beri\)/, "müdür kümülatifi okur (kasa.rakam)");
   assert.ok(!manager.includes("Kümülatifi temizle"), "müdürde düğme var");
@@ -96,7 +98,7 @@ test("Kümülatifi temizle: müdür kümülatifi görür, düğmeyi görmez; yö
 test("Banka POS'a yaz: müdür okunan tutarı görür, düğmeyi görmez; yönetici ikisini de görür", async () => {
   const { AsilposPhotoCard } = await components();
   const html = (canWrite: boolean) =>
-    renderToStaticMarkup(createElement(AsilposPhotoCard, { date: "2026-12-04", branchId: "kadikoy", state: PHOTO_STATE, storage: false, reading: "on", admin: { check: CHECK, bankPos: null, canWrite } }));
+    renderToStaticMarkup(paraKapsaminda(createElement(AsilposPhotoCard, { date: "2026-12-04", branchId: "kadikoy", state: PHOTO_STATE, storage: false, reading: "on", admin: { check: CHECK, bankPos: null, canWrite } })));
   const manager = html(false);
   assert.match(manager, /Fotoğrafta 995/, "müdür okunan tutarı görür");
   assert.ok(!manager.includes("Banka POS&#x27;a yaz") && !manager.includes("Banka POS'a yaz"), "müdürde düğme var");

@@ -9,8 +9,8 @@
  *   para     Tutar gösterir ya da yazar ve henüz biçimleyiciye geçmedi. Yabancı para birimli şubede KAPALI: menüde
  *            yok, adresle açılırsa "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" der, yazan eylemleri
  *            reddedilir (src/server/ekran-tipi.ts paraAcikOlmali, ekranAcikOlmali).
- *   hazir    Biçimleyiciye geçti; yabancı şubede açık. Bugün yalnız mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b: farkın değeri) ekranları (PARA_HAZIR). Ekranı biçimleyiciye geçiren iş (P8: Bugün,
- *            Kasa raporu; P10a: Genel bakış, Satışlar, Gelir-gider; P10b: Giderler, Harcamalar, Zayi, Raporlar) onu buraya
+ *   hazir    Biçimleyiciye geçti; yabancı şubede açık. Bugün Kasa raporu (P8a) ile mağazanın Ürünler, Ürün bul (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b: farkın değeri) ekranları (PARA_HAZIR). Ekranı biçimleyiciye geçiren iş (P8: Bugün;
+ *            P10a: Genel bakış, Satışlar, Gelir-gider; P10b: Giderler, Harcamalar, Zayi, Raporlar) onu buraya
  *            taşır ve sekme çubuğuna seçili şubenin para birimini verir.
  *
  * Bu, şube tipine göre ekranların (KP-10; src/lib/sube-tipi.ts TIPLI_EKRANLAR) ÜSTÜNE gelen ikinci boyuttur: ikisi aynı
@@ -59,8 +59,11 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   // biçimleyen kart (şubelerin günü, içgörüler, ödemeler) ve para ekranına götüren iş satırı çizilmez; mağaza kartı yalnız
   // sayı ve bağlantı
   "/panel/bugun": { ad: "Bugün", sinif: "para", perakende: "parasiz" },
+  // Onaylar Türk lirasıyla (P8a): yabancı şubede kasa istekleri gönderilmez (paraAcikOlmali("/panel/onaylar", …))
   "/panel/onaylar": { ad: "Onaylar", sinif: "para" },
-  "/panel/kasa": { ad: "Kasa raporu", sinif: "para" },
+  // Kasa raporu (P8a): tutarlar kasanın şubesinin para biriminde (SayfaParasi, seciliPara; KES tam şilin), tl ailesi yok.
+  // ModPOS, site satırı ve AsilPOS fotoğraf okuması Türkiye'nin (satır içi para-ağacı istisnaları)
+  "/panel/kasa": { ad: "Kasa raporu", sinif: "hazir" },
   "/panel/kasa/teslim": { ad: "Teslim defteri", sinif: "para" },
   "/panel/kasa/fiyatlar": { ad: "Kasadaki fiyatlar", sinif: "para" },
   "/panel/vardiya": { ad: "Vardiya", sinif: "parasiz" },

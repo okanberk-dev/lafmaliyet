@@ -151,6 +151,20 @@ const para = subeParasi(sube); // null: işletme geneli ya da "Tümü" (ana para
 Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`seciliPara`, `SayfaParasi` ile
 `useParaBicimi`) ya da işlenen şubeden (`subeParasi`) alır; onlardan gelen değişken birimle `paraBicimi(birim)` serbesttir.
 
+## Dönüşenler
+
+- **Kasa raporu ve kasa raporu e-postası (P8a, 0.85.0).** Sayfa `seciliPara(view.till)` ve `<SayfaParasi kapsam>` ile
+  kasanın şubesinin biçimini alır; istemci bileşenleri `useKasaParasi(birim?)` (`src/app/panel/kasa/kasa-parasi.ts`).
+  Ortak kasa bileşenleri (form, döküm, fark listesi, fotoğraflar) isteğe bağlı `birim` alır: Onaylar'ın kartı isteğin
+  şubesinin para birimini verir, verilmezse sayfanın seçimi. E-posta, işlem geçmişi ve zil satırı kaydın şubesinden
+  (`kayitParasi`, `subeninParasi`, `subeParasi`); `cikti-para`'da kasa raporu e-postası ve bildirimi `hazir`. KES
+  kesirsizdir: form ve sunucu küsuratı reddeder (`kesirAsar`, `KESIRSIZ_TUTAR`). Onaylar "para" kalır: yabancı şubede kasa
+  istekleri (düzeltme, silme, geç rapor, kasadan çıkan değişikliği, fotoğraf kaldırma) sunucuda
+  `CASH_REQUEST_TEXT.foreignCurrency` ile reddedilir, ekran düğmelerini gizler. WhatsApp metni yalnız Türkiye tipinde.
+  Satır içi istisnalar (`// para-ağacı:`): ModPOS föyü, site satırı, AsilPOS fotoğraf e-postası ve okuma istemi, cari bağı.
+  P12 borcu: AsilPOS günü, fotoğraf okuma ve gün sonu e-postası yabancı şubede yok; Onaylar ve haftalık özetin kasa
+  geçmişi Türk lirası.
+
 ## Kararlar
 
 - **Açık biçimleyici, örtük durum yok.** Modül değişkeni eşzamanlı isteklerde güvensizdir. AsyncLocalStorage ve React

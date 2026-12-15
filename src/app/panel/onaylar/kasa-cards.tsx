@@ -352,14 +352,14 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
         </p>
         {card.message ? <p className="text-sm break-words text-ink-soft">Neden geç: {card.message}</p> : null}
       </div>
-      {card.photos.length ? <SavedPhotos photos={card.photos} diffs={card.diffs} canDelete={false} /> : null}
+      {card.photos.length ? <SavedPhotos photos={card.photos} diffs={card.diffs} canDelete={false} birim={card.birim} /> : null}
       {/* AsilPOS gününde kanıt AsilPOS'un gün sonu (G8); personelin ondan farklı yazdıkları (E-09) */}
       {card.asilpos.day ? (
         <Notice tone="neutral" size="sm" className="tabular" title={asilposZLine(card.asilpos.day)} />
       ) : card.asilpos.asilpos ? (
         <Notice tone="warn" size="sm" title="AsilPOS'un bu gün sonu gelmedi: Z fotoğrafından kontrol edin" />
       ) : null}
-      <AsilposDiffList diffs={card.asilpos.diffs} />
+      <AsilposDiffList diffs={card.asilpos.diffs} birim={card.birim} />
       {card.unread ? <Notice tone="warn" size="sm" title="Fotoğraf okunmadı: tarihi ve rakamları fotoğraftan kontrol edin" /> : null}
       <p className={cn("text-sm break-words tabular", z.ok === false ? "font-medium text-bad" : "text-ink-soft")}>
         {z.text}
@@ -367,7 +367,7 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
       </p>
       {/* Yazarkasa Z'si iki komşusuyla: Z no sırası ve kümülatif zinciri (docs/planlar/okc-z.md §3.8) */}
       {card.okcChain ? <p className={cn("text-sm break-words tabular", card.okcChain.ok === false ? "font-medium text-bad" : "text-ink-soft")}>{card.okcChain.text}</p> : null}
-      <CashBreakdown report={f} carry={prevCheck} next={nextCheck} audience="admin" kasa={card.asilpos.asilpos ? "AsilPOS" : "Eski kasa"} cardExtra={card.asilpos.day?.cardExtra ?? null} offDevice={card.asilpos.day?.offDevice ?? null} />
+      <CashBreakdown report={f} carry={prevCheck} next={nextCheck} audience="admin" kasa={card.asilpos.asilpos ? "AsilPOS" : "Eski kasa"} cardExtra={card.asilpos.day?.cardExtra ?? null} offDevice={card.asilpos.day?.offDevice ?? null} birim={card.birim} />
       {handover ? (
         <p className="text-sm text-ink">
           Teslim edilen {money(f.handedOver)}
@@ -417,6 +417,7 @@ function LateItem({ card, counters }: { card: LateCard; counters: { id: number; 
           prevOkcZ={card.okcPrevZ}
           asilpos={card.asilpos.day}
           asilposMode={card.asilpos.asilpos}
+          birim={card.birim}
           reviewPending={pending}
           onCancel={() => {
             setCorrecting(false);

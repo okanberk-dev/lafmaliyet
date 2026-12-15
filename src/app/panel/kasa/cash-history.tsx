@@ -25,7 +25,6 @@ import {
   type CashRevisionRow,
 } from "@/lib/cash-report";
 import type { ModposDayView } from "@/lib/cash-modpos";
-import { money } from "@/lib/format";
 import { cardDiffLabel, reportFlags } from "@/lib/cash-attention";
 import type { SheetCashOutRow } from "@/lib/cash-outs";
 import { okcHasFigures } from "@/lib/okc-z";
@@ -38,9 +37,9 @@ import type { CashPhotoDTO } from "@/server/data/cash-photos";
 import type { CashReportDTO } from "@/server/data/cash-reports";
 
 import { DIFF_TONE, type OkcAdminView } from "./cash-summary";
+import { useKasaParasi } from "./kasa-parasi";
 import { ReportSheet } from "./report-sheet";
 import { kurus } from "@/lib/money";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 
 /** Raporların fotoğrafları (rapor kimliğine göre): fotoğraftan farklı yazılanlar, alarm sayılanlar, WhatsApp ekleri */
 export type CashHistoryPhotos = Record<
@@ -90,6 +89,7 @@ export function CashHistory({
   okcFirst = null,
   okcLine = null,
   branch = null,
+  whatsappHere = true,
   month = null,
   months = [],
   imported = {},
@@ -146,14 +146,18 @@ export function CashHistory({
    * `?sube=` taşır ki form o şubenin kasasında açılsın ("Tümü"de her şube kendi bölümünde)
    */
   branch?: { id: string; name: string } | null;
+  /** Ülkesi TR olmayan şubede (KP-10) kasa raporunun WhatsApp metni yok: düğme çizilmez, metin istenmez */
+  whatsappHere?: boolean;
 }) {
+  const para = useKasaParasi();
+  const { money } = para;
   const [open, setOpen] = useState<CashReportDTO | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, start] = useActionTransition();
   const net = kurus(totals.over - totals.short);
   const checks = Object.values(carry);
   /** İş günü kapandıktan sonra kasa alanı değiştirilerek düzeltilen rapor */
-  const lateEdited = (r: CashReportDTO) => r.revision > 1 && historyOf(r, revisions[r.id] ?? [], ANA_PARA_BICIMI).entries.some((e) => e.late);
+  const lateEdited = (r: CashReportDTO) => r.revision > 1 && historyOf(r, revisions[r.id] ?? [], para).entries.some((e) => e.late);
   const reported = days.flatMap((d) => (d.report ? [d.report] : []));
   const flags = { carry: reported.filter((r) => carry[r.date]).length, late: reported.filter(lateEdited).length };
   const flagText = [flags.carry ? `${flags.carry} gün açılış devirden farklı` : null, flags.late ? `${flags.late} sonradan düzeltme` : null].filter(Boolean).join(" · ");
@@ -187,7 +191,7 @@ export function CashHistory({
   const [wa, setWa] = useState<{ key: string; link: string } | null>(null);
   const waKey = open ? `${open.id}:${open.revision}` : null;
   useEffect(() => {
-    if (!open || !waKey) return;
+    if (!open || !waKey || !whatsappHere) return;
     let live = true;
     // Reddi yakalanır (E-51): bağlantı yoksa düğme kapalı kalır
     void tryAction(() => cashReportWhatsapp(open.date, open.branchId)).then((res) => {
@@ -319,7 +323,7 @@ export function CashHistory({
               );
             }
             // Z tutmuyor, kart farkı, yazarkasa tutmuyor: tek gün görünümünün döküm özetiyle aynı kural (cash-attention.ts)
-            const { paymentsOff, cardDiff, okcOff } = reportFlags(report, ANA_PARA_BICIMI, photos[report.id]?.extras ?? {});
+            const { paymentsOff, cardDiff, okcOff } = reportFlags(report, para, photos[report.id]?.extras ?? {});
             // Yazarkasa Z'si (ilk girildiği günden sonra) hiç girilmemiş
             const okcMissing = !okcHasFigures(report) && report.zTotal > 0 && okcFirst !== null && date > okcFirst;
             return (
@@ -353,13 +357,13 @@ export function CashHistory({
                     {carry[report.date] ? <Badge tone="amber">Açılış devirden farklı</Badge> : null}
                     {lateEdited(report) ? <Badge tone="amber">Ertesi gün düzeltildi</Badge> : null}
                     {/* Fişsiz çıkış: "Gün içinde çıkan" kasadan çıkan satırlarından fazla (bulgu 2; onay kartıyla aynı hesap) */}
-                    {photos[report.id]?.extras.unreceipted ? <Badge tone="amber">{unreceiptedLabel(photos[report.id]?.extras.unreceipted ?? 0, ANA_PARA_BICIMI)}</Badge> : null}
+                    {photos[report.id]?.extras.unreceipted ? <Badge tone="amber">{unreceiptedLabel(photos[report.id]?.extras.unreceipted ?? 0, para)}</Badge> : null}
                     {paymentsOff ? <Badge tone="amber">Z tutmuyor</Badge> : null}
-                    {cardDiff !== null ? <Badge tone="amber">{cardDiffLabel(cardDiff, ANA_PARA_BICIMI)}</Badge> : null}
+                    {cardDiff !== null ? <Badge tone="amber">{cardDiffLabel(cardDiff, para)}</Badge> : null}
                     {okcOff ? <Badge tone="amber">Yazarkasa tutmuyor</Badge> : null}
                     {okcMissing ? <Badge tone="gray">Yazarkasa Z yok</Badge> : null}
                     <Badge tone={DIFF_TONE[diffKind(report.cashDiff)]} dot>
-                      {diffText(report.cashDiff, ANA_PARA_BICIMI)}
+                      {diffText(report.cashDiff, para)}
                     </Badge>
                   </span>
                 </button>
@@ -394,7 +398,7 @@ export function CashHistory({
                 <Pencil size={15} /> Düzenle
               </ButtonLink>
             ) : null}
-            {open ? (
+            {open && whatsappHere ? (
               waLink ? (
                 <a href={waLink} target="_blank" rel="noopener noreferrer" className={buttonClass("accent")}>
                   <MessageCircle size={16} /> WhatsApp
