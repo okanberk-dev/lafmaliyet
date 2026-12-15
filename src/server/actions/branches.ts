@@ -654,7 +654,7 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
     .filter((k) => k !== "currency" && k !== "ownerName" && k !== "ownerEmail")
     .map((k) => `${PROFIL_ALAN_ADI[k]}: ${eski[k] ?? "yok"} → ${yeni[k] ?? "yok"}`);
   if (degisen.includes("ownerName") || degisen.includes("ownerEmail")) metin.push("sahip bilgisi değişti");
-  return { sutunlar: yeni, features, metin, katalogKilidi };
+  return { sutunlar: yeni, features, metin, katalogKilidi, paraDegisir };
 }
 
 const PARA_KAYDI_KILIDI = "Şubede para kaydı var: ülke ve para birimi değişmez";
@@ -676,7 +676,7 @@ const KASA_KURULU_KILIDI = "Şubede kurulu kasa var: ülke ve para birimi deği�
  * türetilir): kayıt varken para birimi değişirse eski tutarlar yeni birimde okunurdu. Ayarların sürümlü değerleri
  * (setting_versions) kayıt değil ayardır, sayılmaz. Tek sorgu, yalnız exists
  */
-async function paraKaydiVar(branchId: string, db: ReturnType<typeof getDb>): Promise<boolean> {
+async function paraKaydiVar(branchId: string, db: Pick<ReturnType<typeof getDb>, "execute">): Promise<boolean> {
   const varMi = (t: Table & { branchId: AnyColumn }, kosul?: SQL) =>
     sql`exists (select 1 from ${t} where ${t.branchId} = ${branchId}${kosul ? sql` and (${kosul})` : sql``})`;
   const kosullar = [
@@ -792,11 +792,17 @@ export async function updateBranch(input: z.input<typeof updateInput>) {
     const { iptal, posChange } = await db.transaction(async (tx) => {
       // Perakende kataloğu kilidi işlemin içinde yeniden (KP-20): şube satırı kilitlenir (katalog yazımı aynı satırı
       // paylaşımlı kilitle okur, src/server/perakende/katalog.ts subeKilitle), denetimden sonra kataloğa ürün eklenemez
+      if (profilYeni?.katalogKilidi || profilYeni?.paraDegisir) await tx.select({ id: s.branches.id }).from(s.branches).where(eq(s.branches.id, d.id)).for("update");
       if (profilYeni?.katalogKilidi) {
-        await tx.select({ id: s.branches.id }).from(s.branches).where(eq(s.branches.id, d.id)).for("update");
         if (await katalogSatiriVar(d.id, tx)) throw new UserError(KATALOG_KILIDI);
         // Stok belgesi de (KP-46a): belge açma aynı satırı paylaşımlı kilitle okur (src/server/perakende/stok-belgesi.ts)
         if (await stokBelgesiVar(d.id, tx)) throw new UserError(STOK_BELGESI_KILIDI);
+      }
+      // Para birimi değişiyorsa para kaydı ve kullanımdaki kasa işlemin içinde yeniden sorulur (P9): denetimle yazım
+      // arasında gelen kayıt ya da kasa günü şubenin para birimini değiştirtmesin
+      if (profilYeni?.paraDegisir) {
+        if (await paraKaydiVar(d.id, tx)) throw new UserError(PARA_KAYDI_KILIDI);
+        if (await asilposInUse(d.id, tx)) throw new UserError("Şubenin kasası kullanımda: ülke, para birimi ve iş türü değişmez");
       }
       if (posOff) await putBranchSetting(tx, ASILPOS_GROUP, d.id, { switchDay: null }, me.name);
       // POS oranı ay bazlı (sütun ilk sürümden önceki aylar için taban kalır): seçilen aydan itibaren sürüm yazılır

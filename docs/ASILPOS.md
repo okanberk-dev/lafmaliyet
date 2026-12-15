@@ -2518,7 +2518,7 @@ Listeye yalnız şubeye üye kalemler girer (`sale_item_branches`); bağlı olma
 değildir. **Para birimi Türk lirası olmayan kafe şubesi** (Kenya kafesi; P9, 15 Aralık 2026): kalemin tabanı Türk
 lirasıdır, o şubenin kasasına şilin diye gitmez. Listeye yalnız şubenin şu an yürürlükte kendi fiyatı olan kalem girer;
 L'si kendi fiyatı olmayan (tabanı izleyen) kalem tek boy (`priceMinorL` 0) gider, kendi fiyatı olmayan kalem hiç gitmez
-ve listeye giremeyen kalem olarak günlüğe düşer (`no_branch_price`; `src/lib/menu/sale-items.ts` › `branchMenu`
+(`no_branch_price`; beklenen durum, günlüğe düşmez; `src/lib/menu/sale-items.ts` › `branchMenu`
 `ownPricesOnly`). Ürünler ve Fiyatlar o şubede henüz kapalı olduğu için (P10) bugün Kenya kafesinin listesi boş gelir;
 Tuzla'nın ve Marina'nın yanıtı aynı. **Bilerek gitmeyenler:** maliyet, reçete, kâr (maliyet ayrı uçta), Tükendi, kasanın kendi alanları (istasyon,
 kısa ad, renk, gizli), kişi adları.
@@ -2918,7 +2918,7 @@ Hepsinde hiçbir şey yazılmamıştır (tek istisna: Tuzla'da M yazılıp L yaz
 | 413 | `too_large` | Gövde 4 KB'tan büyük |
 | 401 | `unauthorized` | İmza tutmuyor |
 | 403 | `forbidden` | Kasanın anahtarıyla imzalı |
-| 400 | `bad_body`, `invalid` + `field` | Gövde okunamadı; alan biçimi (ör. `branch`: açık fiziksel şube değil) |
+| 400 | `bad_body`, `invalid` + `field` | Gövde okunamadı; alan biçimi (ör. `branch`: açık fiziksel şube değil, ya da para birimi Türk lirası olmayan şube: Kenya şubesinin fiyatı buradan okunmaz ve yazılmaz, P9; tabanın ve tutarların lirası şilin diye görünmesin) |
 | 403 | `not_admin` | Panelde etkin yönetici değil ya da Uzaktan'da sahip/yönetici değil |
 | 403 | `not_owner` (+ `subeler`) | Başka şubeyi de değiştirecek yazım (`takipci: "birlikte"` ya da eski `tabanOnay: true`) sahipten gelmedi |
 | 429 | `rate_limited` | E-posta başına saatte 60 yazım (sunucu örneği başına; asıl sayaç Uzaktan'da) |
