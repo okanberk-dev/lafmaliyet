@@ -65,6 +65,12 @@ dosyası 200 `application/wasm`, `'wasm-unsafe-eval'` yalnız mağaza okutma adr
 | 3 | #474 | KP-24b: sayım onayında farkın para değeri (yalnız yönetici) | 0.83.0 |
 | 4 | #475 | KP-47b: mağaza ekranlarında kamerayla barkod okutma | 0.84.0 |
 
+Birleşmelerden sonra ana dalın CI'ı `tests/parasut-esitleme-db.test.ts`'in bir testinden kırmızıya döndü: kod değil test
+kurgusu (kayıt "35 gün önceki ayın 10'u", e-fatura "3 gün önce"; eşleşmenin ±31 gün kuralını üç yılın 772 gününde aşıyordu,
+6–14 Aralık tesadüfen geçti). Düzeltme okanberk-dev/lafmaliyet#477 (yalnız test): kayıt e-faturanın önceki ayının son günü,
+komşu testle birlikte e-fatura imleci dün (imleçsiz ilk eşitleme yılbaşından başladığı için ikisi Ocak'ta da düşerdi);
+saat kaydırılarak 2027'nin 147 gününde denendi.
+
 Birleştirmeden önce ana dal (#463, #455, #466) zincirin beş dalına baştan sona sırayla alındı, hepsinin CI'ı yeniden yeşil
 geçti. Her PR'ın ayrıntısı kendi kaydında (§1).
 
