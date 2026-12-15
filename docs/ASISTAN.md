@@ -234,7 +234,8 @@ Okuma araçlarının ilk yedisi Claude bağlantısınınkilerle aynıdır
   gibi başka para birimli şube seçiliyken ya da adıyla sorulduğunda tutar taşıyan araç çalışmaz: araç yalnız
   "Nairobi başka para birimiyle (KES) çalışıyor; … henüz bu para biriminde verilmiyor" der, asistan bunu aktarır ve
   Türk lirasıyla hesaplamaz. Tutar taşıyan işlem kartı da açılmaz (vardiya ve Tükendi kartları açık). Sesli asistanın
-  araçları aynı kuralla. Bugün böyle bir şube açılamadığı için hiçbir yanıt değişmedi.
+  araçları aynı kuralla. Kenya şubesi 15 Aralık 2026'dan beri açılabilir (P9); Türk lirası şubelerinin ve "Tümü"nün
+  yanıtları onunla değişmez.
 - **AsilPOS:** kafedeki kasa programıdır (Marina). Ürün ve fiyatı siteden alır, her gün kapanınca gün sonunu (Z, ödeme
   türleri, kasa sayımı, ikram, satış listesi) panele iter; maliyet, reçete ve kâr panelde hesaplanır. Gün sonu ve günlük
   satışlar yalnız AsilPOS'a geçilen günden sonrası içindir; öncesi denemedir. Eski kasada kalan şubenin (Tuzla) günleri

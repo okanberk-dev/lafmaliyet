@@ -238,8 +238,8 @@ export function anaParaSubesi(b: Pick<BranchRow, "currency">): boolean {
 
 /**
  * Para birimi ana para birimi olmayan şubelerin kimlikleri (pasifler dahil, ekrandaki sırayla). "Tümü"nün para okuması
- * bunları dışarıda bırakır (src/server/branch-scope.ts paraBranchWhere): şilin lira diye toplanmaz. Bugün boş (yabancı
- * para birimli şube açılamıyor: SUBE_ACILABILIR_PARA_BIRIMLERI); boşken hiçbir sorguya koşul eklenmez
+ * bunları dışarıda bırakır (src/server/branch-scope.ts paraBranchWhere): şilin lira diye toplanmaz. Kenya şubesi açılana
+ * dek boş (KES şubesi P9'dan beri açılabilir: SUBE_ACILABILIR_PARA_BIRIMLERI); boşken hiçbir sorguya koşul eklenmez
  */
 export function yabanciParaSubeIdleri(rows: readonly Pick<BranchRow, "id" | "currency" | "sortOrder" | "name">[]): string[] {
   return sortBranches(rows.filter((b) => !anaParaSubesi(b))).map((b) => b.id);

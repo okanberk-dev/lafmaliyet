@@ -96,6 +96,17 @@ export function branchPriceAt(
 }
 
 /**
+ * Şubenin `t` anında yürürlükteki KENDİ fiyatı (kuruş; tabansız): satır yoksa ya da "Taban fiyata dön" (null) satırı
+ * yürürlükteyse null. L, satırın L'si (0: kendi L'si yok, tabanı izlerdi). Tabanın para birimiyle satamayan (para birimi
+ * ana para birimi olmayan) şubenin menüsü okur (src/lib/menu/sale-items.ts › branchMenu `ownPricesOnly`)
+ */
+export function ownBranchPriceAt(rows: readonly BranchPriceRule[], t: number): { priceMinor: number; priceMinorL: number; from: string } | null {
+  const rule = ruleAt(rows, t);
+  if (!rule || rule.priceMinor === null) return null;
+  return { priceMinor: rule.priceMinor, priceMinorL: rule.priceMinorL > 0 ? rule.priceMinorL : 0, from: rule.effectiveFrom };
+}
+
+/**
  * Bir boyun bir şubedeki durumu (asistanın fiyat kartı; docs/ASISTAN-ISLEMLER.md › 2.1): şu anki fiyatı (kuruş), şubenin
  * kendi satırı mı yoksa tabanı mı izliyor (`own`), kendi satırının anı ve anı gelmemiş (planlı) satırlarda bu boyun
  * fiyatı. L, satırın L'si 0 ise tabanı izler; "Taban fiyata dön" satırı (priceMinor null) tabanı izletir. Tabanı

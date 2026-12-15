@@ -45,10 +45,12 @@ import {
   subeninKatalogu,
   tipKatalogu,
   ulkeCevrilemezMetni,
+  ULKE_YAKINDA_NEDENI,
   ULKELER,
   varsayilanProfilde,
   yeniSubeOzellikleri,
 } from "../src/lib/sube-tipi";
+import { kapiKapaliyken } from "./helpers/para-kapisi";
 
 const read = (p: string) => readFileSync(join(__dirname, "..", p), "utf8");
 const BRANCHES: BranchRow[] = DEFAULT_BRANCHES.map((b) => ({ ...b, active: true }));
@@ -85,22 +87,27 @@ test("ülke tablosu: TR TRY tr-TR kesir 2 dil tr, vergi yok; KE KES en-KE kesir 
   assert.equal(paraBirimiOf("XX"), "TRY");
 });
 
-test("para birimi kapısı: şube yalnız ana para biriminde (TRY) açılır; Kenya (KES) yakında", () => {
-  // Bilerek yalnız TRY. KES'i bu listeye "Tümü" ayrımını (toplamaya yalnız ana para birimli şubeler) ve sabah
-  // e-postasının alıcı gruplamasını para birimine göre getiren PR ekler; o PR bu satırı da değiştirir. O güne dek etkin
-  // bir KES şubesi yalnız var olarak Tuzla ve Marina'nın "Tümü"sünü ve e-posta gruplarını değiştirirdi
+test("para birimi kapısı: şube Türkiye'de (TRY) ve Kenya'da (KES) açılır; listede olmayan para birimli ülke yakında", () => {
+  // KES P9'da girdi: "Tümü" ayrımı (P4), ekran dışı çıktılar (P6) ve Kasa raporu, Bugün, zil, gün sonu (P8) yabancı
+  // para birimli şubeyi taşıyor. Ana para birimi değişmedi
   assert.equal(ANA_PARA_BIRIMI, "TRY");
-  assert.deepEqual([...SUBE_ACILABILIR_PARA_BIRIMLERI], ["TRY"]);
+  assert.deepEqual([...SUBE_ACILABILIR_PARA_BIRIMLERI], ["TRY", "KES"]);
   assert.equal(subeAcilabilir("TR"), true);
-  assert.equal(subeAcilabilir("KE"), false);
+  assert.equal(subeAcilabilir("KE"), true);
   assert.equal(subeAcilabilir("XX"), false, "tanınmayan ülke açılmaz");
   assert.equal(subeAcilabilir(null), false);
-  // Ülke adı katalogdan; tek cümle, doğal Türkçe
-  assert.equal(subeAcilamazMetni("KE"), "Kenya şubesi henüz açılamıyor: panel iki para birimini ayrı göstermeye hazır olunca açılacak.");
-  assert.equal(ulkeCevrilemezMetni("KE"), "Şubenin ülkesi henüz Kenya yapılamıyor: panel iki para birimini ayrı göstermeye hazır olunca yapılabilecek.");
-  // Kapı yalnız yeni şube yazımını kapatır: ülke tablosu, katalog ve kasa profili Kenya'yı bugünkü gibi tanır
   assert.equal(ULKELER.KE.paraBirimi, "KES");
   assert.ok(yeniSubeOzellikleri("perakende", "ev_yasam", "KE").includes("mobilpara"), "Kenya kataloğunda M-Pesa");
+  // Mekanizma ileride eklenecek para birimi için durur: listede olmayan para birimli ülke açılmaz (kapı daraltılarak;
+  // tests/helpers/para-kapisi.ts). Ret metni ülke adı ve para birimiyle tek cümle; "iki para birimi" demez
+  return kapiKapaliyken(() => {
+    assert.deepEqual([...SUBE_ACILABILIR_PARA_BIRIMLERI], ["TRY"]);
+    assert.equal(subeAcilabilir("KE"), false);
+    assert.equal(subeAcilabilir("TR"), true);
+    assert.equal(subeAcilamazMetni("KE"), "Kenya şubesi henüz açılamıyor: panel bu ülkenin para birimine (KES) hazır olunca açılacak.");
+    assert.equal(ulkeCevrilemezMetni("KE"), "Şubenin ülkesi henüz Kenya yapılamıyor: panel bu ülkenin para birimine (KES) hazır olunca yapılabilecek.");
+    assert.equal(ULKE_YAKINDA_NEDENI, "Panel bu ülkenin para birimine hazır olunca açılır.");
+  }).then(() => assert.deepEqual([...SUBE_ACILABILIR_PARA_BIRIMLERI], ["TRY", "KES"], "kapı eski hâline döndü"));
 });
 
 test("iş türü ve sektör: kafe ve perakende; perakendede yalnız ev ve yaşam seçilebilir, market ve giyim yakında", () => {

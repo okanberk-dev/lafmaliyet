@@ -285,8 +285,8 @@ export async function createBranch(input: z.input<typeof createInput>) {
   return attempt(async () => {
     const me = await requireAnaAdmin("subeAcma");
     const d = createInput.parse(input);
-    // Para birimi kapısı (src/lib/sube-tipi.ts SUBE_ACILABILIR_PARA_BIRIMLERI): panel iki para birimini ayıramadığı
-    // için para birimi açılabilir listede olmayan ülkede şube açılmaz; hiçbir şey okunmadan ve yazılmadan döner
+    // Para birimi kapısı (src/lib/sube-tipi.ts SUBE_ACILABILIR_PARA_BIRIMLERI; TRY ve KES açık): para birimi açılabilir
+    // listede olmayan ülkede şube açılmaz; hiçbir şey okunmadan ve yazılmadan döner
     if (d.ulke && !subeAcilabilir(d.ulke)) throw new UserError(subeAcilamazMetni(d.ulke));
     const idHata = branchIdError(d.id);
     if (idHata) throw new UserError(idHata);
@@ -592,7 +592,7 @@ function profilOnlineUygun(p: ReturnType<typeof profilOf>): boolean {
 /**
  * Düzenlemede şube profilinin yeni hâli (KP-2): değişmiyorsa null (bugünkü düzenleme aynen). Değişiyorsa kurallar
  * denetlenir: online kanal (düzenlemenin sonundaki türle) varsayılan profilde kalır; ülke ve iş türü kasa kullanımdayken ve siteye bağlı şubede
- * değişmez, ülke (para birimi) şubede para kaydı varken de değişmez; sektör iş türüne uyar; franchise sahibin adını ister; varsayılan dışına çıkan şubenin kimliği (işletme adı,
+ * değişmez, ülke (para birimi) şubede para kaydı varken ve kasası kuruluyken de değişmez; sektör iş türüne uyar; franchise sahibin adını ister; varsayılan dışına çıkan şubenin kimliği (işletme adı,
  * fiş başlığı) önceden yazılmış olmalı. İş türü değişince özellikler yeni tipin varsayılanına döner, ülke değişince tipte
  * olmayan (ör. M-Pesa) düşer
  */
@@ -611,7 +611,8 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
   // Değişen profil yalnız asıl yöneticide, konsol oturumuyla (kurallardan önce: başka yönetici kuralın metnini değil retti alır)
   await requireAnaAdmin("subeProfili");
   // Para birimi kapısı (createBranch'teki gibi): ülke, para birimi açılabilir listede olmayan bir ülkeye çevrilmez. Ülkesi
-  // değişmeyen düzenleme (zaten yabancı para birimli şubenin dili, sahipliği) engellenmez
+  // değişmeyen düzenleme (zaten o ülkedeki şubenin dili, sahipliği) engellenmez. Açık ülkeye çevirmeyi aşağıdaki kilitler
+  // sınırlar: siteye bağlı Tuzla ve Marina'nın, kasası kurulu ya da para kaydı olan şubenin ülkesi değişmez
   if (d.ulke !== undefined && d.ulke !== eski.country && !subeAcilabilir(d.ulke)) throw new UserError(ulkeCevrilemezMetni(d.ulke));
   if (kind !== "fiziksel" && !profilOnlineUygun(yeni)) throw new UserError(PROFIL_YALNIZ_FIZIKSEL);
   const kilitli = country !== eski.country || yeni.currency !== eski.currency || businessType !== eski.businessType;
@@ -630,6 +631,12 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
   // koşulla kilitlenir. Belgede ürünsüz okutma (bilinmeyen barkod) da olabildiği için katalogdan ayrı sorulur; kataloğun
   // kilidinden sonra: belgesi olmayan şubenin (Tuzla, Marina) yanıtı aynı
   if (katalogKilidi && (await stokBelgesiVar(mevcut.id, db))) throw new UserError(STOK_BELGESI_KILIDI);
+  // Kurulu kasa kilidi (P9): kasası kurulu şubenin ülkesi ve para birimi, kasadan henüz gün gelmemiş olsa da değişmez.
+  // Kasa profili kurulumda uygular (ödeme türleri, vergi listesi) ve gerçek kullanımdan sonra ülke ve para birimi
+  // değişikliğini reddeder (kasa deposu docs/03-ENTEGRASYON.md §4i "Kilit"): panelde ülke değişip kasada değişmeseydi
+  // şubenin günleri para birimi uyuşmazlığıyla beklerdi. Önce kasa serbest bırakılır (Şube işlemleri). Öbür kilitlerden
+  // sonra: kurulu kasası olmayan şubenin yanıtı ve sorguları aynı
+  if (paraDegisir && (await loadKasaDurumu(mevcut.id, db)).durum === "kurulu") throw new UserError(KASA_KURULU_KILIDI);
   const sektorHata = sektorHatasi(businessType, sector);
   if (sektorHata) throw new UserError(sektorHata);
   if (ownership === "franchise" && !ownerName) throw new UserError("Franchise sahibinin adını yazın");
@@ -653,6 +660,7 @@ async function profilDegisimi(db: ReturnType<typeof getDb>, d: z.output<typeof u
 const PARA_KAYDI_KILIDI = "Şubede para kaydı var: ülke ve para birimi değişmez";
 const KATALOG_KILIDI = "Şubenin perakende kataloğunda ürün var: ülke, para birimi ve iş türü değişmez";
 const STOK_BELGESI_KILIDI = "Şubede mağaza stok belgesi var: ülke, para birimi ve iş türü değişmez";
+const KASA_KURULU_KILIDI = "Şubede kurulu kasa var: ülke ve para birimi değişmez (önce kasayı serbest bırakın)";
 
 /**
  * Şubede para kaydı var mı (KP-8): tutar taşıyan, şubeye bağlı her kayıt. Liste, silme engelinin tablolarından

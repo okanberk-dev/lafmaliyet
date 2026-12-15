@@ -176,6 +176,47 @@ test("şubenin listesi: yalnız şubede satırı olan kalemler; fiyat yürürlü
   assert.deepEqual(noMain, { items: [], skipped: [{ id: 1, reason: "no_main_row" }] });
 });
 
+test("şubenin listesi, yabancı para birimli şube (ownPricesOnly; P9): yalnız kendi fiyatı; taban (lira) satılmaz", () => {
+  const items = [saleItem(1, "Caffè Latte", "mnu-1"), saleItem(2, "Çay"), saleItem(3, "Su"), saleItem(4, "Kek")];
+  const products = [
+    product(row(11, "Latte", "M", "mnu-1"), 1, 200),
+    product(row(12, "Latte", "L", "mnu-1"), 1, 220.5),
+    product(row(13, "Çay", "M"), 2, 50),
+    product(row(14, "Çay", "L"), 2, 60),
+    product(row(15, "Su", "Tek"), 3, 20),
+    product(row(16, "Kek", "M"), 4, 90),
+  ];
+  const prices = [
+    { saleItemId: 1, priceMinor: 45000, priceMinorL: 52000, effectiveFrom: "2026-11-20T02:00:00.000Z" },
+    { saleItemId: 2, priceMinor: 15000, priceMinorL: 0, effectiveFrom: "2026-11-20T02:00:00.000Z" },
+    { saleItemId: 4, priceMinor: 30000, priceMinorL: 0, effectiveFrom: "2026-11-20T02:00:00.000Z" },
+    { saleItemId: 4, priceMinor: null, priceMinorL: 0, effectiveFrom: "2026-11-24T02:00:00.000Z" },
+  ];
+  const branchRows = [1, 2, 3, 4].map((saleItemId) => ({ saleItemId, onMenu: true, customerMenu: false, sortOrder: saleItemId }));
+  const at = new Date("2026-11-25T09:00:00Z");
+  const pick = (m: ReturnType<typeof branchMenu>) => m.items.map((i) => [i.id, i.priceMinor, i.priceMinorL, i.productId, i.productIdL, i.priceFrom]);
+  const kenya = branchMenu({ items, branchRows, prices, products, at, ownPricesOnly: true });
+  assert.deepEqual(pick(kenya), [
+    [1, 45000, 52000, 11, 12, "2026-11-20T02:00:00.000Z"],
+    [2, 15000, 0, 13, null, "2026-11-20T02:00:00.000Z"],
+  ], "Latte iki boyu kendi fiyatıyla; Çay'ın L'si tabanı izlerdi, düşer");
+  assert.deepEqual(kenya.skipped, [
+    { id: 3, reason: "no_branch_price" },
+    { id: 4, reason: "no_branch_price" },
+  ], "Su'nun satırı yok; Kek'in satırı tabana döndü");
+  // Anı gelmemiş satır da tabandır: kalem düşer
+  assert.deepEqual(branchMenu({ items, branchRows, prices, products, at: new Date("2026-11-19T09:00:00Z"), ownPricesOnly: true }).items, []);
+  // Bayraksız (ana para birimli şube) liste bugünkü gibi: tabana düşen kalem ve L girer
+  const tr = branchMenu({ items, branchRows, prices, products, at });
+  assert.deepEqual(pick(tr), [
+    [1, 45000, 52000, 11, 12, "2026-11-20T02:00:00.000Z"],
+    [2, 15000, 6000, 13, 14, "2026-11-20T02:00:00.000Z"],
+    [3, 2000, 0, 15, null, null],
+    [4, 9000, 0, 16, null, null],
+  ]);
+  assert.deepEqual(branchMenu({ items, branchRows, prices, products, at, ownPricesOnly: false }), tr);
+});
+
 // ---------------------------------------------------------------- Göç ve kaynak
 
 test("göç 0105 yalnız ekler; 0106 geri doldurur, tekrar güvenli; okuyucuyu yalnız kasanın menü ucu kullanır", () => {
