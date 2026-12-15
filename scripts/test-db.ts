@@ -40,7 +40,9 @@ export function dbTestFiles(dir = "tests"): { file: string; env: string[] }[] {
     .filter((x) => x.env.length > 0);
 }
 
-/** Adres bu bilgisayardaki bir sunucu mu (testler tablo boşaltır: uzak veritabanına karşı koşmaz) */
+/** Adres bu bilgisayardaki bir sunucu mu (testler tablo boşaltır, tarayıcı denemeleri ve ölçüm betikleri deneme verisi yazıp
+ * siler: uzak veritabanına karşı koşmazlar). Adres ayrıştırılır, ana makine adı tam eşitlikle bakılır: kullanıcı adında ya da
+ * alt alan adında geçen "localhost" yetmez (postgres://localhost@uzak.ornek.com/x, postgres://127.0.0.1.ornek.com/x). */
 export function isLocalDbUrl(raw: string): boolean {
   try {
     const url = new URL(raw);

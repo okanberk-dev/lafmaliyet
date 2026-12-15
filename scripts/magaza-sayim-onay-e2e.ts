@@ -36,6 +36,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 
 import postgres from "postgres";
+import { isLocalDbUrl } from "./test-db";
 
 const root = process.cwd();
 const yukle = createRequire(join(root, "package.json"));
@@ -276,7 +277,7 @@ async function main() {
     console.error("E2E_DATABASE_URL tanımlı değil (bu bilgisayardaki, göçleri uygulanmış bir veritabanı).");
     process.exit(2);
   }
-  if (!/@(localhost|127\.0\.0\.1)[:/]/.test(DB_URL) && !/^postgres(ql)?:\/\/(localhost|127\.0\.0\.1)/.test(DB_URL)) {
+  if (!isLocalDbUrl(DB_URL)) {
     console.error("E2E_DATABASE_URL bu bilgisayardaki bir Postgres olmalı: deneme şube, kişi ve ürün yazar.");
     process.exit(2);
   }

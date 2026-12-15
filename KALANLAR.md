@@ -1,4 +1,4 @@
-# Kalanlar (14 Aralık 2026; §1 10 Aralık sabahı)
+# Kalanlar (15 Aralık 2026; §1 10 Aralık sabahı)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §4'teki sıradan devam et.
 Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır (§2). Tarihçe burada tutulmaz:
@@ -29,7 +29,7 @@ Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `pa
 `df -h`). `gh` ve `vercel` bu Mac'te açık (kapsam `okans-projects-fcf7250e`); yerel Postgres `postgres://localhost/postgres`
 (canlı kopya `lm_yedek_prova`). Kasada ayrıca `AGENTS.md`, `docs/KALANLAR.md`; sitede CLAUDE.md › Çalışma Kuralları.
 
-## 0a. 13–14 Aralık 2026 (bulut oturumu)
+## 0a. 13–15 Aralık 2026 (bulut oturumu)
 
 Bu oturum bulut kabında çalıştı: `~/Downloads`, `DURUM.md` ve `panel-birlestir.sh` burada yok; günlük yerine bu bölüm
 yazıldı. Sahip aynı saatlerde kasa deposunda başka oturumda çalıştığı için bu oturum kasaya yazmadı, yalnız panel.
@@ -50,6 +50,26 @@ yazıldı. Sahip aynı saatlerde kasa deposunda başka oturumda çalıştığı 
 
 Aynı gün sonra **#470** (konsol sihirbazları, 0.80.0) ve **#471** (mağaza paketi, 0.81.0, tek commit olarak, 18:36) birleşti;
 ana dal **0.81.0**, son göç yine 0135.
+
+**Birleşenler (15 Ara, 03:05'ten sonra; sahibin 14 Ara 23:20 izniyle, öbür oturumun #473'ü dahil, sırayla):** ana dal
+0.81.0'dan **0.84.0**'a, göç yok (son göç yine 0135). Dallar birleşmeden önce zincirlendi: #472 #473'ü, #474 #472'yi, #475
+#474'ü aldı; sürüm, sürüm notu, KALANLAR ve iki testin sızıntı kapısı izin listesi çakışmaları dalda iki tarafıyla çözüldü,
+her birinin CI'ı yeşil geçti. Birleşik ağaçta (`CSP_ENFORCE=1` derlemesi) kamera (71), sayım onayı (84) ve mağaza KDV'si
+(175) tarayıcı denemeleri hatasız koştu. Her birleşmeden sonra canlı yayın ve `/api/health` denetlendi; canlıda WebAssembly
+dosyası 200 `application/wasm`, `'wasm-unsafe-eval'` yalnız mağaza okutma adreslerinde (Panel, Stok özeti ve girişte yok).
+
+| Sıra | PR | Ne | Sürüm |
+| --- | --- | --- | --- |
+| 1 | #473 | Mağazanın KDV'si (öbür oturumun PR'ı) | 0.82.0 |
+| 2 | #472 | Stok özeti'nin İngilizce tekil biçimleri | 0.82.1 |
+| 3 | #474 | KP-24b: sayım onayında farkın para değeri (yalnız yönetici) | 0.83.0 |
+| 4 | #475 | KP-47b: mağaza ekranlarında kamerayla barkod okutma | 0.84.0 |
+
+Birleşmelerden sonra ana dalın CI'ı `tests/parasut-esitleme-db.test.ts`'in bir testinden kırmızıya döndü: kod değil test
+kurgusu (kayıt "35 gün önceki ayın 10'u", e-fatura "3 gün önce"; eşleşmenin ±31 gün kuralını üç yılın 772 gününde aşıyordu,
+6–14 Aralık tesadüfen geçti). Düzeltme okanberk-dev/lafmaliyet#477 (yalnız test): kayıt e-faturanın önceki ayının son günü,
+komşu testle birlikte e-fatura imleci dün (imleçsiz ilk eşitleme yılbaşından başladığı için ikisi Ocak'ta da düşerdi);
+saat kaydırılarak 2027'nin 147 gününde denendi.
 
 Birleştirmeden önce ana dal (#463, #455, #466) zincirin beş dalına baştan sona sırayla alındı, hepsinin CI'ı yeniden yeşil
 geçti. Her PR'ın ayrıntısı kendi kaydında (§1).
@@ -96,7 +116,7 @@ mağazanın "onay bekliyor" bildirimi (KP-53) #471 ile birleşti. Mağaza paketi
 bakıldı (tablonun son sütunu).
 
 **KP-24b (sayım onayında farkın para değeri, yalnız yönetici) yapıldı:** dal `kp24b-fark-degeri` (ana daldan, 0.81.0 üstüne),
-sürüm **0.83.0** (okanberk-dev/lafmaliyet#474; #473 ve #472'den sonra birleşir), göç yok. Yönetici sayım ekranında ve onay penceresinde eksiğin, fazlanın ve net
+sürüm **0.83.0** (okanberk-dev/lafmaliyet#474, 15 Ara'da birleşti), göç yok. Yönetici sayım ekranında ve onay penceresinde eksiğin, fazlanın ve net
 değeri (Sıfırla seçiliyse sıfırlanacakların değeri ve sıfırlama dahil net) bugünkü alış maliyetiyle görür; müdürün yanıtı ve
 sorgusu maliyetsiz; sayım ekranı para sınıfında `hazir` (KES mağazasında açık). İki bağımsız incelemenin bulguları işlendi.
 Bilerek kalan: satır kararı `ret` olan sayılmayan satır (bugün yazan kod yolu yok) adet özetinde ve değerde sıfırlanacaklara
@@ -107,7 +127,7 @@ sayılıyor, kasanın sıfırlama listesi saymıyor; düzeltilecekse `farkOzeti`
 aynı satırı taşırdı).
 
 **KP-47b (mağaza ekranlarında kamerayla barkod okutma) yapıldı:** dal `kp47b-kamera` (ana daldan, 0.81.0 üstüne), sürüm
-**0.84.0** (okanberk-dev/lafmaliyet#475; #473, #472 ve #474'ten sonra birleşir), göç yok. Sayım, mal kabul, stok çıkışı ve Ürün bul ekranlarının okutma
+**0.84.0** (okanberk-dev/lafmaliyet#475, 15 Ara'da birleşti), göç yok. Sayım, mal kabul, stok çıkışı ve Ürün bul ekranlarının okutma
 kutusunda "Kamerayla okut": arka kamera; tarayıcının kendi okuyucusu EAN-13'ü tanıyorsa o, yoksa `barcode-detector` 3.2.6
 (MIT; WebAssembly dosyası panelden sunulur, `public/barkod/`). Okunan kod klavye okuyucusuyla aynı yoldan işlenir, ekranın
 reddi pencerede görünür. CSP'ye `'wasm-unsafe-eval'` yalnız bu dört adreste; izin şubeye değil adrese bağlı (kafe seçiliyken
@@ -115,8 +135,9 @@ bu adresler yalnız kapıyı gösterir) ve belgeye bağlı (yumuşak geçişle g
 `docs/BARKOD.md`, `docs/DEPLOY.md`). İki bağımsız incelemenin 12 bulgusu işlendi; tarayıcı denemesi `npm run barkod:kamera`
 71 denetim, KP-47a'nınki 200/200. **Cihazda denenecek** (`docs/BARKOD.md` elle deneme listesi): Android Chrome'da tarayıcının
 kendi okuyucusu ve geri hareketinin pencereyi kapatması, iPhone Safari'de yenilemeden sonra "Kamerayı başlat" ve ses.
-Bilerek kalan: `scripts/magaza-yetkileri-e2e.ts`'in yerel veritabanı kapısı düzenli ifadeyle bakıyor (kamera betiğinde
-`new URL` ile düzeltildi; ayrı iş).
+İncelemenin bulduğu yerel veritabanı kapısı zaafı (düzenli ifade `postgres://localhost@uzak.ornek.com/x`'i yerel sayıyordu)
+sekiz tarayıcı denemesi betiğinde daha vardı: on betik ortak `isLocalDbUrl`'e (`scripts/test-db.ts`) bağlandı, dal
+`e2e-yerel-kapi`; `tests/yerel-veritabani-kapisi.test.ts` kapıyı ve yeni betiklerin onu kullanmasını denetler.
 
 **Bulut kabı notları:** kabın Postgres'i ICU sıralamalı açılıyor; `tests/helpers/para-altin-db.ts:101` aynı sıralama tuzağını
 taşıyor (CI'ın Postgres'inde sorun yok); `tests/stok-kasa-sabit-db.test.ts` kapta aynı nedenle düşebilir (CI'da geçer). Sığ
