@@ -1524,8 +1524,10 @@ export async function syncParasutAccounts(
   let last: SyncOk | SyncErr | null = null;
   for (let i = 0; i < todo.length; i++) {
     const left = opts.deadlineMs - (Date.now() - started);
-    // Her hesaba en az 15 sn (bir sayfa ve yazımı); kalmadıysa sonraki çalışmaya kalır
-    if (left < 15_000) {
+    // Her hesaba en az 15 sn (bir sayfa ve yazımı); kalmadıysa sonraki çalışmaya kalır. İlk hesap her zaman denenir:
+    // önünde hiçbir hesap çalışmadı, geçen süre saatin milisaniye sınırından ibaret (çağıranlar en az 20 sn verir; 15 sn
+    // tam sınırdayken saatin bir tıkı ilk hesabı da erteliyordu)
+    if (i > 0 && left < 15_000) {
       out.push({ account: todo[i].id, name: todo[i].name, ok: false, deferred: true, error: "süre kalmadı; sonraki eşitlemede" });
       continue;
     }
