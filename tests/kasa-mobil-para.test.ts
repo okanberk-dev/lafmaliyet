@@ -85,6 +85,13 @@ test("satırlar: mobil para boş, 0 ya da anahtarsız iken bugünkü gibi", () =
   assert.deepEqual(paymentLines({ ...KENYA, mobileMoney: -5 }), bugun);
 });
 
+test("satırlar: kayıtlı mobil para Diğer'i aşarsa Diğer kadar gösterilir, Diğer eksiye düşmez", () => {
+  // Yazım kuralı engeller; Diğer'i sonradan düşüren bir yol kalırsa (P12'de otomatik güncelleme) gösterim yine tutarlı
+  assert.deepEqual(paymentLines({ ...KENYA, other: 20_000, mobileMoney: 25_000 }).slice(2), [{ label: MOBILE_MONEY_LABEL, amount: 20_000 }]);
+  assert.deepEqual(paymentLines({ ...KENYA, other: 0, mobileMoney: 25_000 }), paymentLines({ ...KENYA, other: 0, mobileMoney: null }));
+  for (const l of paymentLines({ ...KENYA, other: 20_000, mobileMoney: 25_000 })) assert.ok(l.amount >= 0, `${l.label} eksi`);
+});
+
 test("e-posta: KES raporunda Mobil para satırı ve Diğer'in kalanı; tam şilin, ₺ yok", () => {
   const m = renderCashReport(KENYA, meta());
   assert.ok(m.text.includes(`• Mobil para: 25.000${NBSP}KES\n• Diğer: 5.000${NBSP}KES`), "metin: Mobil para ve Diğer'in kalanı");

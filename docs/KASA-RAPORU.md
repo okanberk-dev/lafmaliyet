@@ -1012,11 +1012,13 @@ e-posta bayt bayt bugünkü gibidir.
   para, Diğer'den büyük olamaz: …". Tutar alanlarının kuralı da geçerlidir: eksi olamaz, KES'te küsurat yok. Boş ya da
   0: mobil para yok (boş yazılır).
 - **Özelliği kapalı şube:** dolu değer gelirse ret ("Bu şubede mobil para (M-Pesa) kullanılmıyor"); kapalı özelliğe
-  yazımın öbür yolları gibi, sessizce silinmez. Türkiye'nin formu alanı hiç göndermez; sütun hep boştur.
+  yazımın öbür yolları gibi, sessizce silinmez. Form alanı göndermez: özelliği sonradan kapatılan şubenin eski raporunda
+  kayıtlı pay kalır (not düzeltmesi onu silmez). Türkiye'nin formu alanı hiç göndermez; sütun hep boştur.
 - **Gönderilmeyen alan** (eski sayfa): kayıtlı değer kalır (yazarkasa alanları gibi).
 - **Görünüm:** mobil para varsa kayıtlı raporun ekranında, rapor penceresinde, kasa raporu e-postasında ve yöneticinin
   metninde Diğer'den önce "Mobil para" satırı, Diğer onu düşülmüş hâliyle (Diğer − mobil para; 0 kalırsa satır yok).
-  Yoksa satırlar bugünkü gibidir. WhatsApp metni Türkiye şubelerinindir, değişmez.
+  Yoksa satırlar bugünkü gibidir. Kayıtlı pay Diğer'i aşarsa (yazım kuralı engeller; Diğer'i sonradan düşüren bir yol
+  kalırsa) satır Diğer kadar gösterilir, Diğer eksiye düşmez. WhatsApp metni Türkiye şubelerinindir, değişmez.
 - **Düzeltmeler:** değişiklik ve işlem geçmişinde "Mobil para" satırı (ör. "Mobil para 25.000 KES → 20.000 KES"). Kasa
   alanı değildir, Z alanları gibi düzeltilir ([Sonradan düzeltme](#sonradan-düzeltme-ve-silme-isteği)). Önceki sürümün
   kopyası alanı yalnız varken taşır.

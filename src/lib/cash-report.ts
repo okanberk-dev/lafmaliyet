@@ -749,10 +749,12 @@ export function mobileMoneyError(f: Pick<CashReportFields, "other" | "mobileMone
 
 /**
  * Raporun satırları (WhatsApp metni, e-posta ve ekran aynı sırayı kullanır). Mobil para varsa (Kenya) "Mobil para"
- * satırı Diğer'den önce, Diğer onu düşülmüş hâliyle (other − mobil; 0 kalırsa satır yok); yoksa satırlar bugünkü gibi
+ * satırı Diğer'den önce, Diğer onu düşülmüş hâliyle (other − mobil; 0 kalırsa satır yok); yoksa satırlar bugünkü gibi.
+ * Kayıtlı mobil para Diğer'i aşıyorsa (yazım kuralı engeller; Diğer'i sonradan düşüren bir yol kalırsa, ör. P12'de AsilPOS'un
+ * otomatik güncellemesi) satır Diğer kadar gösterilir: Diğer eksiye düşmez
  */
 export function paymentLines(f: CashReportFields): { label: string; amount: number }[] {
-  const mobile = mobileMoneyOf(f);
+  const mobile = Math.min(mobileMoneyOf(f), Math.max(f.other, 0));
   const amountOf = (k: (typeof PAYMENTS)[number]["key"]) => (k === "other" && mobile ? kurus(f.other - mobile) : f[k]);
   return PAYMENTS.flatMap((p) => {
     const line = p.key === "cash" || p.key === "card" || amountOf(p.key) !== 0 ? [{ label: p.label, amount: amountOf(p.key) }] : [];

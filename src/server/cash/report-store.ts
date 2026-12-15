@@ -197,14 +197,16 @@ export async function mobilParaSubede(branchId: string): Promise<boolean> {
 /**
  * Mobil paranın kayıtlı hâli (docs/KASA-RAPORU.md › Mobil para; form aynı kuralları söyler). Şubede `mobilpara` açıksa
  * gönderilen değer; gönderilmeyen anahtar (eski sayfa, eski istek yükü) kayıtlı değeri korur, yeni raporda boş. 0 boş
- * yazılır. Diğer'den büyükse ret (mobileMoneyError). Özellik kapalıysa (Türkiye şubeleri) hep boş: dolu değer gelirse ret
- * (MOBILE_MONEY_TEXT.off). Ret, kapalı özelliğe yazımın öbür yollarıyla aynı desen (stok, site saatleri: UserError) ve
- * kesirli KES gibi sessizce düzeltilmez; Türkiye formu anahtarı hiç göndermez, bugünkü gönderimler etkilenmez
+ * yazılır. Diğer'den büyükse ret (mobileMoneyError). Özellik kapalıysa (Türkiye şubeleri) dolu değer gelirse ret
+ * (MOBILE_MONEY_TEXT.off); gönderilmeyen anahtar kayıtlı değeri korur (özelliği sonradan kapatılan şubenin eski raporunda
+ * not düzeltmesi M-Pesa payını silmez; Türkiye'de kayıtlı değer hep boş), boş ya da 0 gönderim temizler. Ret, kapalı
+ * özelliğe yazımın öbür yollarıyla aynı desen (stok, site saatleri: UserError) ve kesirli KES gibi sessizce düzeltilmez;
+ * Türkiye formu anahtarı hiç göndermez, bugünkü gönderimler etkilenmez
  */
 export function withMobileOf(data: CashReportFields, prev: Pick<CashReportRow, "mobileMoney"> | null, acik: boolean): CashReportFields {
   if (!acik) {
     if (mobileMoneyOf(data) > 0) throw new UserError(MOBILE_MONEY_TEXT.off);
-    return { ...data, mobileMoney: null };
+    return { ...data, mobileMoney: data.mobileMoney === undefined ? (prev?.mobileMoney ?? null) : null };
   }
   const mobile = mobileMoneyOf(data.mobileMoney === undefined ? { mobileMoney: prev?.mobileMoney ?? null } : data);
   const out = { ...data, mobileMoney: mobile > 0 ? mobile : null };

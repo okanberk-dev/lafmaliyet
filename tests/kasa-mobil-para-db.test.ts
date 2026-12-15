@@ -19,7 +19,7 @@ import { MOBILE_MONEY_TEXT } from "../src/lib/cash-report";
 import { KESIRSIZ_TUTAR } from "../src/lib/para";
 import * as s from "../src/server/db/schema";
 
-import { BUGUN, girisYap, KENYA_TUTAR, kur, type Ortam } from "./helpers/para-altin-db";
+import { BUGUN, girisYap, KENYA_TUTAR, kur, type Ortam, yeniIstek } from "./helpers/para-altin-db";
 
 const URL_ = process.env.KASA_MOBIL_TEST_DATABASE_URL;
 const NBSP = " ";
@@ -144,9 +144,21 @@ describe("Kasa raporunda mobil para (P8a-3)", { skip: !URL_ && "KASA_MOBIL_TEST_
     void _m;
     assert.equal(hata(await submitCashReport({ ...eski, note: "eski sayfa", revision: 2, handedTo: { kind: "banka" } })), null);
     assert.deepEqual({ mobileMoney: (await nairobi()).mobileMoney, revision: (await nairobi()).revision }, { mobileMoney: 20_000, revision: 3 });
+    // Özellik sonradan kapatılırsa: anahtarsız düzeltme kayıtlı payı silmez, dolu değer reddedilir; sonra yeniden açılır
+    // (şube kütüğü isteğin kabında bellekte: değişiklikten sonra yeni istek)
+    await o.db.update(s.branches).set({ features: [] }).where(eq(s.branches.id, "nairobi"));
+    yeniIstek();
+    try {
+      assert.equal(hata(await submitCashReport({ ...eski, note: "özellik kapalı", revision: 3, handedTo: { kind: "banka" } })), null);
+      assert.deepEqual({ mobileMoney: (await nairobi()).mobileMoney, revision: (await nairobi()).revision }, { mobileMoney: 20_000, revision: 4 });
+      assert.equal(hata(await submitCashReport({ ...alanlar(), mobileMoney: 20_000, revision: 4, handedTo: { kind: "banka" } })), MOBILE_MONEY_TEXT.off);
+    } finally {
+      await o.db.update(s.branches).set({ features: ["mobilpara"] }).where(eq(s.branches.id, "nairobi"));
+      yeniIstek();
+    }
     // 0 ve boş: mobil para yok (sütun boş), e-posta bugünkü gibi tek Diğer satırı
     const bas2 = o.giden.length;
-    assert.equal(hata(await submitCashReport({ ...alanlar(), mobileMoney: 0, revision: 3, handedTo: { kind: "banka" } })), null);
+    assert.equal(hata(await submitCashReport({ ...alanlar(), mobileMoney: 0, revision: 4, handedTo: { kind: "banka" } })), null);
     assert.equal((await nairobi()).mobileMoney, null);
     const [e2] = o.giden.slice(bas2);
     assert.doesNotMatch(e2.text, /Mobil para:/);
