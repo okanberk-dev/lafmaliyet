@@ -8,17 +8,16 @@ import { Terim } from "@/components/ui/terim";
 import { cashOutLabel, type CashOutLine } from "@/lib/cash-outs";
 import { reportChecks } from "@/lib/cash-report-checks";
 import { computeCash, diffKind, diffText, paymentLines, withCardExtra, zSectionTitle, type CarryCheck, type CashOffDevice, type CashReportFields, type CashRevisionRow } from "@/lib/cash-report";
-import { money } from "@/lib/format";
 import type { AsilposDiff } from "@/lib/asilpos/diffs";
 import type { PhotoDiff } from "@/lib/photo-read/kasa";
 import { handedOverLine } from "@/lib/teslim";
 import { cn } from "@/lib/utils";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 import type { CashPhotoDTO } from "@/server/data/cash-photos";
 
 import { SavedPhotos } from "./cash-photos";
 import { CashRevisions } from "./cash-revisions";
 import { CardDetail, type OkcAdminView } from "./cash-summary";
+import { useKasaParasi } from "./kasa-parasi";
 
 /**
  * Yöneticinin kasa raporu penceresi, sade (sahibin kararı, 4 Kasım 2026: "profesyonel ama basitleştirilmiş, gereksiz
@@ -64,12 +63,14 @@ export function ReportSheet({
   /** "Fotoğrafı sil": yalnız yönetici (sayfa `isAdmin` ile verir; sunucu eylemi `requireAdmin`). Müdür fotoğrafları görür */
   canDeletePhoto?: boolean;
 }) {
+  const para = useKasaParasi();
+  const { money } = para;
   const f = withCardExtra(report, cardExtra, offDevice, kasa);
   const c = computeCash(f);
   const kind = diffKind(report.cashDiff);
-  const checks = reportChecks({ report, cardExtra, offDevice, kasa, carry, next, asilposDiffs, photoDiffs, emailError, unreceipted }, ANA_PARA_BICIMI);
+  const checks = reportChecks({ report, cardExtra, offDevice, kasa, carry, next, asilposDiffs, photoDiffs, emailError, unreceipted }, para);
   const zMeta = [report.zNo ? `Z no ${report.zNo}` : null, report.receipts ? `${report.receipts} fiş` : null].filter(Boolean).join(" · ");
-  const card = <CardDetail report={f} audience="admin" okcAdmin={okcAdmin} kasa={kasa} cardExtra={cardExtra} offDevice={offDevice} />;
+  const card = <CardDetail report={f} audience="admin" okcAdmin={okcAdmin} kasa={kasa} cardExtra={cardExtra} offDevice={offDevice} para={para} />;
   const edits = Math.max(0, report.revision - 1);
   const more = [photos.length ? `${photos.length} fotoğraf` : null, edits && revisions.length ? `${edits} düzeltme` : null].filter(Boolean).join(" · ");
 
@@ -78,7 +79,7 @@ export function ReportSheet({
       <dl className="grid grid-cols-3 gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line">
         <Figure label="Toplam satış" value={money(report.zTotal)} />
         <Figure label="Sayılan nakit" value={money(report.countedCash)} />
-        <Figure label="Kasa" value={diffText(report.cashDiff, ANA_PARA_BICIMI)} tone={kind === "short" ? "bad" : kind === "over" ? "warn" : "good"} />
+        <Figure label="Kasa" value={diffText(report.cashDiff, para)} tone={kind === "short" ? "bad" : kind === "over" ? "warn" : "good"} />
       </dl>
 
       {checks.length ? (
@@ -136,7 +137,7 @@ export function ReportSheet({
           ) : null}
           <Row label="= Olması gereken" value={money(c.expectedCash)} strong />
           <Row label="Sayılan" value={money(report.countedCash)} strong />
-          {report.handedOver ? <Row label="Teslim edilen" value={handedOverLine(report.handedOver, report.handedToName ?? null, ANA_PARA_BICIMI)} /> : null}
+          {report.handedOver ? <Row label="Teslim edilen" value={handedOverLine(report.handedOver, report.handedToName ?? null, para)} /> : null}
           <Row label="Ertesi güne devir" value={money(c.carryOver)} />
         </section>
       </div>

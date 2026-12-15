@@ -18,6 +18,7 @@ import { Notice } from "@/components/ui/notice";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { reportAttention, reportFlags } from "@/lib/cash-attention";
 import { cashDraftJson, cashDraftKey, droppedPhotosText, leaveDialogText, leaveDropsDraft, parseCashDraft, restorableDraftPhotos, staleCashDraftKeys, type CashDraft } from "@/lib/cash-draft";
+import { CASH_REQUEST_TEXT } from "@/lib/cash-requests";
 import { CASH_OUT_NOTE_REQUIRED, cashOutCheck, cashOutNoteMissing, cashOutNoteOf, cashOutNoteVisible, cashOutsTotal } from "@/lib/cash-outs";
 import {
   businessDate,
@@ -33,7 +34,7 @@ import {
   reportNo,
   revenueWord,
 } from "@/lib/cash-report";
-import { money } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 import { asilposDiffs } from "@/lib/asilpos/diffs";
 import { staffAutoNote, staffPhotoDiffs } from "@/lib/asilpos/foto";
 import { BLIND_COUNT_TEXT, countNeedsReason, countReasonError, type BlindCountLock } from "@/lib/kor-sayim";
@@ -79,7 +80,9 @@ import { Fold } from "./fold";
 import { OkcCard, type OkcFieldOptions } from "./okc-card";
 import { OKC_KEYS, okcFieldsOf, okcValuesOf, type OkcKey, type OkcMoneyKey } from "./okc-form";
 import { kurus } from "@/lib/money";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
+
+import { useKasaParasi } from "./kasa-parasi";
 
 type MoneyKey =
   | "zTotal"
@@ -210,7 +213,7 @@ function initialValues(report: CashReportFields | null, carry: { amount: number 
 }
 
 /** Formdan rapor alanları; boş zorunlu ya da okunamayan tutar varsa hatalar */
-function readValues(v: Values, date: string): { fields: CashReportFields | null; errors: Partial<Record<Key, string>> } {
+function readValues(v: Values, date: string, para: ParaBicimi): { fields: CashReportFields | null; errors: Partial<Record<Key, string>> } {
   const errors: Partial<Record<Key, string>> = {};
   const amount = (k: MoneyKey): number | null => {
     const raw = v[k].trim();
@@ -223,13 +226,18 @@ function readValues(v: Values, date: string): { fields: CashReportFields | null;
       errors[k] = "Geçerli bir tutar yazın (ör. 1.250,50)";
       return null;
     }
+    // Kesirsiz para biriminde (KES) küsurat reddedilir, sessizce yuvarlanmaz; Türk lirası değişmez
+    if (kesirAsar(n, para)) {
+      errors[k] = KESIRSIZ_TUTAR;
+      return null;
+    }
     return kurus(n);
   };
   const a = Object.fromEntries((Object.keys(LABELS) as MoneyKey[]).map((k) => [k, amount(k)])) as Record<MoneyKey, number | null>;
   const receiptsRaw = v.receipts.trim();
   const receipts = receiptsRaw ? Number(receiptsRaw.replace(/\D/g, "")) : null;
   // Yazarkasa bölümü (isteğe bağlı; kuralları sunucuyla aynı metinle, okcFieldsOf)
-  const okc = okcFieldsOf(v);
+  const okc = okcFieldsOf(v, para);
   Object.assign(errors, okc.errors);
   if (Object.keys(errors).length || !okc.fields) return { fields: null, errors };
   const fields: CashReportFields = {
@@ -304,7 +312,7 @@ interface Mark {
 type Marks = Partial<Record<MarkField, Mark>>;
 
 /** Fotoğraftaki (AsilPOS'taki) değerin ekrandaki hâli */
-const shownValue = (field: MarkField, v: number | string) => (field === "zNo" || field === "receipts" || field === "okcZNo" || field === "okcReceipts" ? String(v) : money(Number(v)));
+const shownValue = (field: MarkField, v: number | string, para: ParaBicimi) => (field === "zNo" || field === "receipts" || field === "okcZNo" || field === "okcReceipts" ? String(v) : para.money(Number(v)));
 
 const SOURCE_TEXT = {
   photo: { badge: "Fotoğraftan", at: "Fotoğrafta", take: "Fotoğraftakini yaz" },
@@ -316,7 +324,7 @@ const sourceText = (from: MarkSource) => SOURCE_TEXT[from === "asilpos" ? "asilp
  * Bir ön doldurmanın (fotoğraf okuması ya da AsilPOS) işaretleri: dolan alan kaynağıyla işaretlenir. Yazılmış ve farklı
  * olanda değer de değeri yazanın işareti de kalır, öneri kendi kaynağıyla eklenir. Net olmayan ve eksik olan turuncu.
  */
-function planMarks(m: Marks, plan: PrefillPlan, from: MarkSource): Marks {
+function planMarks(m: Marks, plan: PrefillPlan, from: MarkSource, para: ParaBicimi): Marks {
   const next: Marks = { ...m };
   for (const f of plan.fill) next[f.field as MarkField] = { from, filled: f.text, warn: f.warn, suggest: null };
   for (const d of plan.differs) {
@@ -331,7 +339,7 @@ function planMarks(m: Marks, plan: PrefillPlan, from: MarkSource): Marks {
   for (const u of plan.unsure) {
     // Yazarkasa: tutmayan rakamın tek nedeni ya da (doldurma kapalıyken) öneri, ardından fotoğraftaki değer
     const at = sourceText(from).at;
-    const shown = shownValue(u.field as MarkField, u.photo);
+    const shown = shownValue(u.field as MarkField, u.photo, para);
     next[u.field as MarkField] = {
       from,
       filled: null,
@@ -351,7 +359,7 @@ function planMarks(m: Marks, plan: PrefillPlan, from: MarkSource): Marks {
  * ("AsilPOS'ta …", "AsilPOS'takini yaz"; isteğe bağlı tutarın boşu 0'dır, AsilPOS'ta 0 ise öneri yok). Hiçbir şey kaydedilmez.
  * AsilPOS'un özeti yoksa olduğu gibi.
  */
-function withAsilpos(v: Values, asilpos: AsilposDay | null, mode: "fill" | "compare"): { values: Values; marks: Marks; filled: number | null } {
+function withAsilpos(v: Values, asilpos: AsilposDay | null, mode: "fill" | "compare", para: ParaBicimi): { values: Values; marks: Marks; filled: number | null } {
   if (!asilpos) return { values: v, marks: {}, filled: null };
   const plan = prefillPlan(asilpos.prefill, Object.fromEntries(MARK_FIELDS.map((f) => [f, v[f]])));
   if (mode === "compare") {
@@ -359,10 +367,10 @@ function withAsilpos(v: Values, asilpos: AsilposDay | null, mode: "fill" | "comp
       const value = asilpos.prefill.values[f.field]?.value;
       return value === undefined || value === 0 ? [] : [{ field: f.field, photo: value, text: f.text }];
     });
-    return { values: v, marks: planMarks({}, { ...plan, fill: [], differs: [...plan.differs, ...suggested], missing: [] }, "asilpos"), filled: 0 };
+    return { values: v, marks: planMarks({}, { ...plan, fill: [], differs: [...plan.differs, ...suggested], missing: [] }, "asilpos", para), filled: 0 };
   }
   const values = plan.fill.length ? { ...v, ...Object.fromEntries(plan.fill.map((f) => [f.field, f.text])) } : v;
-  return { values, marks: planMarks({}, plan, "asilpos"), filled: plan.fill.length };
+  return { values, marks: planMarks({}, plan, "asilpos", para), filled: plan.fill.length };
 }
 
 /**
@@ -456,6 +464,7 @@ export function CashForm({
   revisions = [],
   locked = false,
   requests = null,
+  requestsOff = false,
   proposedBy,
   photoRemoval,
   canDeletePhoto = false,
@@ -476,6 +485,7 @@ export function CashForm({
   branchId = null,
   blindCount = null,
   handoverAdmins = [],
+  birim,
 }: {
   date: string;
   report: CashReportDTO | null;
@@ -508,6 +518,8 @@ export function CashForm({
   locked?: boolean;
   /** Personel: bu raporun bekleyen istekleri (kendisininki tam, başkalarınınki yalnız adı) */
   requests?: { own: (OwnCorrection | OwnDelete)[]; others: OtherPending[] } | null;
+  /** Personel: şubenin para biriminde istek gönderilemez (Onaylar kapalı): "Düzeltme öner" yok, yöneticiniz düzeltir */
+  requestsOff?: boolean;
   /** Onaylanan düzeltme önerilerinin önerenleri (sürüme göre; "Değişiklikler") */
   proposedBy?: Record<number, string>;
   /** Personel: kayıtlı raporun fotoğraflarında kaldırma isteği ("ok" açılabilir, "pending" bekliyor, "blocked" olmaz) */
@@ -561,7 +573,15 @@ export function CashForm({
   blindCount?: { lock: BlindCountLock | null } | null;
   /** "Kime" seçicisinin yönetici kullanıcıları (Teslim defteri; sayımdan sonra teslim) */
   handoverAdmins?: { id: number; name: string }[];
+  /**
+   * Tutarların para birimi: Onaylar'ın kartı isteğin şubesininkini verir. Kasa raporu sayfasında verilmez: sayfanın para
+   * birimi (`SayfaParasi`)
+   */
+  birim?: string | null;
 }) {
+  // Tutarlar formun kasasının para biriminde (docs/PARA-BICIMI.md); KES'te küsuratsız
+  const para = useKasaParasi(birim);
+  const { money } = para;
   // Öğe kimlikleri form başına: Onaylar'da iki "Düzeltip onayla" formu aynı anda açıkken etiket, odak ve kaydırma
   // öteki karta gitmesin
   const uid = useId();
@@ -570,7 +590,7 @@ export function CashForm({
   // AsilPOS gününde yeni formun ilk hâli AsilPOS'un gün sonuyla; yazılmış değerlerle açılan form yalnız karşılaştırır
   // (withAsilpos). Kayıtlı rapor görünümde açılır, Düzenle'de karşılaştırılır
   const [opening] = useState(() => {
-    const o = withAsilpos(initialValues(report ?? initial, carry, cashOuts, report === null ? (asilpos?.till ?? null) : null), report === null ? asilpos : null, initial === null ? "fill" : "compare");
+    const o = withAsilpos(initialValues(report ?? initial, carry, cashOuts, report === null ? (asilpos?.till ?? null) : null), report === null ? asilpos : null, initial === null ? "fill" : "compare", para);
     // Kör sayım: kilitlenmiş sayım yeni raporun sayılanıdır (sayfa yenilense de)
     return blindCount?.lock && !report && !initial ? { ...o, values: { ...o.values, countedCash: input(blindCount.lock.amount) } } : o;
   });
@@ -762,7 +782,7 @@ export function CashForm({
   };
 
   function edit() {
-    const s = withAsilpos(initialValues(report, carry, cashOuts), asilpos, "compare");
+    const s = withAsilpos(initialValues(report, carry, cashOuts), asilpos, "compare", para);
     setValues(s.values);
     setBaseline({ values: s.values, counter: initialCounter });
     setCounter(initialCounter);
@@ -790,7 +810,7 @@ export function CashForm({
     if (!report) return;
     edit();
     if (from) {
-      const s = withAsilpos(initialValues({ ...report, ...from.proposed }, carry, cashOuts), asilpos, "compare");
+      const s = withAsilpos(initialValues({ ...report, ...from.proposed }, carry, cashOuts), asilpos, "compare", para);
       setValues(s.values);
       setBaseline({ values: s.values, counter: from.proposed.countedBy });
       setMarks(s.marks);
@@ -819,11 +839,11 @@ export function CashForm({
     const prevMark = marksRef.current.bankPos;
     const posValue = r.values.bankPos ? Number(r.values.bankPos.value) : null;
     const askPos = (r.kind === "kasa-pos" || r.kind === "kasa-okc") && posValue !== null && prevMark && prevMark.from !== photoId && prevMark.filled !== null && current.bankPos === prevMark.filled;
-    if (askPos) setPosPrompt({ photoId, prev: parseNumberTR(current.bankPos) ?? 0, next: posValue, ...posPromptMarks(r, ANA_PARA_BICIMI) });
+    if (askPos) setPosPrompt({ photoId, prev: parseNumberTR(current.bankPos) ?? 0, next: posValue, ...posPromptMarks(r, para) });
     if (askPos && r.kind === "kasa-pos") return "Banka POS fişi okundu.";
     const plan = prefillPlan(r, Object.fromEntries(READ_FIELDS.filter((f) => !(askPos && f === "bankPos")).map((f) => [f, current[f]])));
     if (plan.fill.length) setValues((v) => ({ ...v, ...Object.fromEntries(plan.fill.map((f) => [f.field, f.text])) }));
-    setMarks((m) => planMarks(m, plan, photoId));
+    setMarks((m) => planMarks(m, plan, photoId, para));
     const summary = prefillSummary(r.kind, plan);
     return askPos ? `${summary} Banka gün sonu için aşağıda seçin.` : summary;
   }
@@ -836,7 +856,7 @@ export function CashForm({
       setValues((v) => ({ ...v, ...Object.fromEntries(plan.fill.map((f) => [f.field, f.text])) }));
       setErrors((x) => ({ ...x, ...Object.fromEntries(plan.fill.map((f) => [f.field, undefined])) }));
     }
-    setMarks((m) => planMarks(m, plan, "asilpos"));
+    setMarks((m) => planMarks(m, plan, "asilpos", para));
     setAsilposFilled(plan.fill.length);
   }
 
@@ -927,8 +947,8 @@ export function CashForm({
   function lockCount() {
     const raw = values.countedCash.trim();
     const amount = raw ? parseNumberTR(raw) : null;
-    if (amount === null || amount < 0) {
-      setErrors((x) => ({ ...x, countedCash: raw ? "Geçerli bir tutar yazın (ör. 1.250,50)" : "Çekmecede sayılan nakdi yazın (yoksa 0)" }));
+    if (amount === null || amount < 0 || kesirAsar(amount, para)) {
+      setErrors((x) => ({ ...x, countedCash: amount !== null && amount >= 0 ? KESIRSIZ_TUTAR : raw ? "Geçerli bir tutar yazın (ör. 1.250,50)" : "Çekmecede sayılan nakdi yazın (yoksa 0)" }));
       return goToField(document.getElementById(fid("countedCash")));
     }
     startCount(async () => {
@@ -946,6 +966,7 @@ export function CashForm({
     if (!recount) return;
     const amount = recount.amount.trim() ? parseNumberTR(recount.amount) : null;
     if (amount === null || amount < 0) return setRecount({ ...recount, error: "Geçerli bir tutar yazın (ör. 1.250,50)" });
+    if (kesirAsar(amount, para)) return setRecount({ ...recount, error: KESIRSIZ_TUTAR });
     const err = countNeedsReason({ counts: countLock ? 1 : 0, hasReport: report !== null }) ? countReasonError(recount.reason) : null;
     if (err) return setRecount({ ...recount, error: err });
     const why = recount.reason.trim() || null;
@@ -988,7 +1009,7 @@ export function CashForm({
   }
 
   function submit() {
-    const { fields, errors: errs } = readValues(values, date);
+    const { fields, errors: errs } = readValues(values, date, para);
     setErrors(errs);
     if (!fields) {
       // Hatalar hemen çizilir: katlı bölümdeki hatalı alanın katı açılır, alan görünür olur (sonra gidilir)
@@ -1077,7 +1098,7 @@ export function CashForm({
           clientKey,
         });
         if (!res.ok) return void toast.error(res.error, { duration: 10_000 });
-        toast.success(`Onaya gönderildi · ${diffText(res.data.cashDiff, ANA_PARA_BICIMI)}`, { description: "Yönetici onaylayınca kayda geçer; sonucu zilde görürsünüz." });
+        toast.success(`Onaya gönderildi · ${diffText(res.data.cashDiff, para)}`, { description: "Yönetici onaylayınca kayda geçer; sonucu zilde görürsünüz." });
         setClientKey(newClientKey());
         forgetDraft();
         onSent?.();
@@ -1118,7 +1139,7 @@ export function CashForm({
     const diff = computeCash(fields).cashDiff;
     if (diffKind(diff) !== "even" && !fields.note && !noteAsked) {
       setNoteAsked(true);
-      toast.info(`${diffText(diff, ANA_PARA_BICIMI)}: nedenini nota yazın`, { description: "Ör. bozuk para, iade, yanlış fiş. Notsuz göndermek için yeniden basın." });
+      toast.info(`${diffText(diff, para)}: nedenini nota yazın`, { description: "Ör. bozuk para, iade, yanlış fiş. Notsuz göndermek için yeniden basın." });
       const el = document.getElementById(fid("note"));
       el?.scrollIntoView({ block: "center" });
       el?.focus({ preventScroll: true });
@@ -1154,7 +1175,7 @@ export function CashForm({
       }
       const e: CashEmailOutcome = res.data.email;
       // Kayıtlı raporun düzeltmesi "gönderildi" değil (e-posta yalnız ilk gönderimde gider)
-      const head = `${report ? "Rapor güncellendi" : "Rapor gönderildi"} · ${diffText(res.data.cashDiff, ANA_PARA_BICIMI)}`;
+      const head = `${report ? "Rapor güncellendi" : "Rapor gönderildi"} · ${diffText(res.data.cashDiff, para)}`;
       if (e.status === "failed") toast.warning(head, { description: e.error ?? "E-posta gitmedi", duration: 12_000 });
       else toast.success(head, { description: e.status === "sent" ? `E-posta ${e.to} adrese gitti. Şimdi WhatsApp ile gönderebilirsiniz.` : "WhatsApp ile gönderebilirsiniz." });
       // Düzeltme ertesi günün zincirini bozduysa söylenir (ertesi günün açılışı bu raporun devrine dayanır)
@@ -1225,13 +1246,13 @@ export function CashForm({
     const diffs = staffPhotoDiffs(saved ? photoDiffs(saved.readings, savedFields(report)) : [], { admin: photoUi.admin, asilposAuto }) ?? [];
     // AsilPOS'un gün sonundan farklı yazılanlar (E-09; yalnız AsilPOS gününde, gönderimi geldiyse)
     const fromAsilpos = asilpos ? asilposDiffs(report, asilpos) : [];
-    const asilposOuts = asilpos ? asilposOutsCheck(asilpos.till, outsTotal, ANA_PARA_BICIMI) : null;
+    const asilposOuts = asilpos ? asilposOutsCheck(asilpos.till, outsTotal, para) : null;
     // Rapordan sonra eklenen kasadan çıkanlar: rapordaki tutar kendiliğinden değişmez (sayılan kasaya bağlı)
     const later = cashOuts.filter((o) => o.createdAt > report.updatedAt);
     const laterNote = later.length && Math.abs(outsAuto - report.cashOut) >= CASH_TOLERANCE ? `Rapordan sonra ${later.length} kasadan çıkan eklendi; fişlerin toplamı ${money(outsTotal)}, raporda ${money(report.cashOut)}.` : null;
     // Yöneticinin dikkat etmesi gerekenler (ay listesinin rozetleri; gün açıkken liste yok): döküm açık gelir, özet söyler
     const attention = photoUi.admin
-      ? reportAttention(reportFlags(report, ANA_PARA_BICIMI, { cardExtra: asilpos?.cardExtra ?? null, offDevice: asilpos?.offDevice ?? null, kasa: asilposMode ? "AsilPOS" : "Eski kasa" }), ANA_PARA_BICIMI, {
+      ? reportAttention(reportFlags(report, para, { cardExtra: asilpos?.cardExtra ?? null, offDevice: asilpos?.offDevice ?? null, kasa: asilposMode ? "AsilPOS" : "Eski kasa" }), para, {
           photoDiffs: diffs.length,
           asilposDiffs: fromAsilpos.length,
           // Fişsiz çıkış (bulgu 2): ay listesinin rozetiyle ve onay kartıyla aynı hesap
@@ -1248,7 +1269,7 @@ export function CashForm({
         />
         <div className="space-y-4 px-5 pb-5">
           {/* Kör kasa: personel farkı görmez (AsilPOS'ta da görmedi); büyük satır yalnız günün alındığını söyler */}
-          {blind ? <p className="text-2xl font-semibold tracking-tight text-ink">{BLIND_TEXT.headline}</p> : <DiffHeadline diff={report.cashDiff} />}
+          {blind ? <p className="text-2xl font-semibold tracking-tight text-ink">{BLIND_TEXT.headline}</p> : <DiffHeadline diff={report.cashDiff} birim={birim} />}
           {draftBanner}
           {mail ? (
             <Notice
@@ -1264,8 +1285,8 @@ export function CashForm({
               }
             />
           ) : null}
-          {saved ? <SavedPhotos photos={saved.photos} diffs={diffs} canDelete={canDeletePhoto} removal={photoRemoval} dayEndLabel={asilposPhotoLabel} /> : null}
-          <AsilposDiffList diffs={fromAsilpos} />
+          {saved ? <SavedPhotos photos={saved.photos} diffs={diffs} canDelete={canDeletePhoto} removal={photoRemoval} dayEndLabel={asilposPhotoLabel} birim={birim} /> : null}
+          <AsilposDiffList diffs={fromAsilpos} birim={birim} />
           {asilposOuts ? <Notice tone="neutral" size="sm" title={asilposOuts.text} /> : null}
           {laterNote ? <Notice tone="neutral" size="sm" title={laterNote} /> : null}
           {staffAuto ? (
@@ -1302,9 +1323,9 @@ export function CashForm({
             <Notice
               tone="neutral"
               size="sm"
-              title="Ertesi günün raporu girildi; bu raporu yönetici onayıyla düzeltirsiniz"
+              title={requestsOff ? CASH_REQUEST_TEXT.foreignCurrency : "Ertesi günün raporu girildi; bu raporu yönetici onayıyla düzeltirsiniz"}
               action={
-                !ownCorrection && !ownDelete ? (
+                !requestsOff && !ownCorrection && !ownDelete ? (
                   <Button size="xs" variant="secondary" onClick={() => propose(null)}>
                     <Pencil size={14} /> Düzeltme öner
                   </Button>
@@ -1340,9 +1361,10 @@ export function CashForm({
                 cardExtra={asilpos?.cardExtra ?? null}
                 offDevice={asilpos?.offDevice ?? null}
                 blind={blind}
+                birim={birim}
               />
               {/* Sürümler sayılanı ve farkı taşır: kör kasada personele gelmez (sayfa boş verir) */}
-              {blind ? null : <CashRevisions report={report} revisions={revisions} proposedBy={proposedBy} />}
+              {blind ? null : <CashRevisions report={report} revisions={revisions} proposedBy={proposedBy} birim={birim} />}
             </div>
           </details>
         </div>
@@ -1360,7 +1382,7 @@ export function CashForm({
   const offLine = photoUi.storage ? readingOffText(photoUi.reading, photoUi.admin) : null;
   const cashOutValue = values.cashOut.trim() ? parseNumberTR(values.cashOut) : 0;
   const showCashIn = cashInOpen || Boolean(values.cashIn.trim()) || Boolean(marks.cashIn);
-  const outsWarning = cashOutValue !== null ? cashOutCheck(cashOutValue, cashOuts.map((o) => o.amount), ANA_PARA_BICIMI) : null;
+  const outsWarning = cashOutValue !== null ? cashOutCheck(cashOutValue, cashOuts.map((o) => o.amount), para) : null;
   // Fişsiz çıkış (bulgu 2): personelde "Neye çıktı" zorunlu (geç raporda formda günün satırları yok, sunucu söyler)
   const unreceiptedLive = cashOutValue !== null ? unreceiptedCashOut(cashOutValue, cashOuts, asilpos?.till ?? null).unreceipted : 0;
   const outNoteNeeded = !photoUi.admin && !review && !isLate && unreceiptedLive >= 1;
@@ -1396,7 +1418,7 @@ export function CashForm({
         {m.warn ? <span className="text-warn">{m.warn}</span> : null}
         {m.suggest?.kind === "differs" ? (
           <span className="text-warn">
-            {sourceText(m.suggest.from).at} {shownValue(k as MarkField, m.suggest.photo)}
+            {sourceText(m.suggest.from).at} {shownValue(k as MarkField, m.suggest.photo, para)}
           </span>
         ) : null}
         {m.suggest && !(k === "cashOut" && m.suggest.from === "asilpos" && cashOuts.length) ? (
@@ -1428,7 +1450,7 @@ export function CashForm({
   // "Gün içinde çıkan"ın kaynağı panelin Kasadan çıkanlar'ı (E-35): AsilPOS'un harcama + teslimi tutmuyorsa bilgi satırı.
   // Geç rapor ve "Düzeltip onayla" formuna günün satırları gelmez (`cashOuts` boş): orada karşılaştırılmaz, yöneticinin
   // kartı kayıtlı kasadan çıkanlarla söyler (asilposHandedGap)
-  const asilposOuts = asilpos && mode === "report" ? asilposOutsCheck(asilpos.till, outsTotal, ANA_PARA_BICIMI) : null;
+  const asilposOuts = asilpos && mode === "report" ? asilposOutsCheck(asilpos.till, outsTotal, para) : null;
   // Fark yalnız AsilPOS'taki teslimin Kasadan çıkanlar'a girilmemesinden mi (alan fişlerin toplamında): Sonuç'ta
   // girilince farkın ne olacağı söylenir (sahte "5.000 ₺ eksik" tek başına durmasın)
   const teslimMissing =
@@ -1508,7 +1530,7 @@ export function CashForm({
               value={recount.reason}
               onChange={(e) => setRecount({ ...recount, reason: e.target.value, error: null })}
               maxLength={300}
-              placeholder="ör. çekmecenin altında 50 ₺ çıktı"
+              placeholder={`ör. çekmecenin altında 50 ${para.simge} çıktı`}
               autoComplete="off"
             />
           </Field>
@@ -1810,7 +1832,7 @@ export function CashForm({
                   risk="para"
                   live="polite"
                   className="mt-0.5"
-                  title={`Önceki raporun devri ${money(liveCarry.carry)} (${dayMonthTR(liveCarry.prevDate)}); yazdığınız ${carryDiffText(liveCarry, ANA_PARA_BICIMI)}`}
+                  title={`Önceki raporun devri ${money(liveCarry.carry)} (${dayMonthTR(liveCarry.prevDate)}); yazdığınız ${carryDiffText(liveCarry, para)}`}
                   text="Kasaya para kondu ya da alındıysa nedenini nota yazın."
                   action={
                     <Button size="xs" variant="secondary" onClick={() => setValues((v) => ({ ...v, openingCash: input(liveCarry.carry) }))}>
@@ -1937,6 +1959,7 @@ export function CashForm({
           </div>
         </Card>
         <OkcCard
+          birim={birim}
           values={values}
           field={field}
           textField={textField}
@@ -2002,12 +2025,12 @@ export function CashForm({
               <p className="text-sm text-ink-mute">{BLIND_COUNT_TEXT.result}</p>
             ) : live ? (
               <>
-                <DiffHeadline diff={live.cashDiff} live />
+                <DiffHeadline diff={live.cashDiff} live birim={birim} />
                 {teslimMissing !== null ? (
                   <Notice
                     tone="neutral"
                     size="sm"
-                    title={`AsilPOS'taki teslim (${money(teslimMissing)}) Kasadan çıkanlar'da yok; eklenince fark: ${diffText(kurus(live.cashDiff + teslimMissing), ANA_PARA_BICIMI)}.`}
+                    title={`AsilPOS'taki teslim (${money(teslimMissing)}) Kasadan çıkanlar'da yok; eklenince fark: ${diffText(kurus(live.cashDiff + teslimMissing), para)}.`}
                   />
                 ) : null}
                 <div className="divide-y divide-line text-sm">
@@ -2019,7 +2042,7 @@ export function CashForm({
                     <span className="text-ink-mute">Ertesi güne devir</span>
                     <span className="tabular">{money(live.carryOver)}</span>
                   </p>
-                  {liveCarry ? <p className="py-1.5 text-warn">Açılış devirden {carryDiffText(liveCarry, ANA_PARA_BICIMI)}</p> : null}
+                  {liveCarry ? <p className="py-1.5 text-warn">Açılış devirden {carryDiffText(liveCarry, para)}</p> : null}
                 </div>
               </>
             ) : (
@@ -2115,7 +2138,7 @@ export function CashForm({
           >
             <p className="min-w-0 flex-1 truncate text-sm">
               {diffLive ? (
-                <span className={cn("font-semibold tabular", kind === "short" ? "text-bad" : kind === "over" ? "text-warn" : "text-good")}>{diffText(diffLive.cashDiff, ANA_PARA_BICIMI)}</span>
+                <span className={cn("font-semibold tabular", kind === "short" ? "text-bad" : kind === "over" ? "text-warn" : "text-good")}>{diffText(diffLive.cashDiff, para)}</span>
               ) : (
                 <span className="text-ink-mute">{awaitingLock ? BLIND_COUNT_TEXT.bar : "Kasa farkı sayımdan sonra"}</span>
               )}

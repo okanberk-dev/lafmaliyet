@@ -12,7 +12,7 @@ import { staffPathOf } from "../src/app/panel/yardim/nav-paths";
 import { STAFF_FAQ_EKRANI, STAFF_FAQ_GROUPS, STAFF_ROUTINE, staffHelpFor, staffPathText } from "../src/app/panel/yardim/personel/content";
 import type { BranchRow } from "../src/lib/branches";
 import { ekranParadaAcik } from "../src/lib/ekran-para";
-import { ekranTipteAcik } from "../src/lib/sube-tipi";
+import { ekranTipteAcik, ulkeOf, VARSAYILAN_ULKE } from "../src/lib/sube-tipi";
 import { BOTTOM_NAV, NAV_FOOTER, NAV_GROUPS, NAV_TREE, SECTION_TABS, mobileTitleFor } from "../src/components/panel/nav";
 import { canOpen, STAFF_PATHS } from "../src/lib/roles";
 import { CHANGE_LABELS, SENSITIVE } from "../src/lib/cash-report";
@@ -284,7 +284,9 @@ test("şubeye göre: Kenya mağazasının personeli kasa raporu, yazarkasa, bar 
   for (const f of STAFF_FAQ_GROUPS.flatMap((g) => g.items))
     for (const l of f.links ?? []) assert.equal(STAFF_FAQ_EKRANI[f.id], l.href.replace(/[?#].*$/, ""), `${f.id}: bağlantısı ${l.href}`);
   const sube = (o: Partial<BranchRow>): BranchRow => ({ id: "x", name: "X", kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 0, country: "TR", currency: "TRY", businessType: "kafe", sector: null, locale: "tr", ...o });
-  const acik = (b: BranchRow) => (href: string) => ekranTipteAcik(href, b) && ekranParadaAcik(href.split(/[?#]/)[0], b.currency, b);
+  // Sayfanın kuralı: menüyle aynı (iş türü, para birimi); Kasa raporu Kenya'da açık (P8a) ama kasa anlatımı Türkiye'nin
+  const acik = (b: BranchRow) => (href: string) =>
+    ekranTipteAcik(href, b) && ekranParadaAcik(href.split(/[?#]/)[0], b.currency, b) && (ulkeOf(b.country).kod === VARSAYILAN_ULKE || !href.startsWith("/panel/kasa"));
   const metin = (h: ReturnType<typeof staffHelpFor>) =>
     [...h.routine.map((r) => `${r.title} ${textOf(r.body, staffPathText)}`), ...h.groups.flatMap((g) => g.items.map((f) => `${g.title} ${f.q} ${textOf(f.a, staffPathText)}`))].join("\n");
   // Kafe (Tuzla, Marina) ve şubesiz hesap: her adım ve her soru
@@ -292,7 +294,8 @@ test("şubeye göre: Kenya mağazasının personeli kasa raporu, yazarkasa, bar 
     assert.deepEqual(h.routine, STAFF_ROUTINE);
     assert.deepEqual(h.groups.map((g) => g.items.map((f) => f.id)), STAFF_FAQ_GROUPS.map((g) => g.items.map((f) => f.id)));
   }
-  // Kenya mağazası (KES): kasa raporu, bar ekranı, karaoke, zayi, sayım, reçete yok; listeler, vardiya, Bugün kalır
+  // Kenya mağazası (KES): kasa anlatımı (Kasa raporu açık ama anlatımı Türkiye'nin), bar ekranı, karaoke, zayi, sayım, reçete
+  // yok; listeler, vardiya, Bugün kalır
   const ke = staffHelpFor(acik(sube({ id: "nairobi", name: "Nairobi", country: "KE", currency: "KES", businessType: "perakende", sector: "ev_yasam", locale: "en" })));
   const keMetin = metin(ke);
   // Türkiye'ye özgü kasa anlatımı (yazarkasa, ÖKC'nin Z raporu ve KDV dökümü, Pavo) yok. Genel sorular (onaya gidenler,
@@ -310,5 +313,6 @@ test("şubeye göre: Kenya mağazasının personeli kasa raporu, yazarkasa, bar 
   for (const yok of ["bar-siparis", "karaoke-elle", "zayi-gir", "sayim", "recete"]) assert.ok(!trIds.includes(yok), `Türkiye mağazası: ${yok} yok`);
   // Sayfa okuyanın şubesini menünün kuralıyla süzer
   assert.match(STAFF_PAGE, /const \{ routine, groups \} = staffHelpFor\(ekranAcik\(own\)\);/);
-  assert.match(STAFF_PAGE, /return \(href\) => ekranTipteAcik\(href, own\) && ekranParadaAcik\(href\.split\(\/\[\?#\]\/\)\[0\], own\.currency, own\);/);
+  assert.match(STAFF_PAGE, /const turkiye = ulkeOf\(own\.country\)\.kod === VARSAYILAN_ULKE;/);
+  assert.match(STAFF_PAGE, /return \(href\) => ekranTipteAcik\(href, own\) && ekranParadaAcik\(href\.split\(\/\[\?#\]\/\)\[0\], own\.currency, own\) && \(turkiye \|\| !href\.startsWith\("\/panel\/kasa"\)\);/);
 });

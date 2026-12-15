@@ -193,7 +193,7 @@ test("kayıt: sınıflar; hazır listesi yalnız mağazanın ürün ekranları; 
   // ekranları (KP-23) fiyatı baştan şubenin para biriminde yazar (paraBicimi; KES tam şilin)
   // Stok özeti (KP-24a): miktar ve yöneticinin stok değeri şubenin para biriminde. Sayım ekranı (KP-24b): yöneticinin farkın
   // değeri şubenin para biriminde (sayan ve müdür tutar görmez)
-  assert.deepEqual(PARA_HAZIR, ["/panel/magaza/sayim/[id]", "/panel/magaza/urunler", "/panel/magaza/urunler/yeni", "/panel/magaza/urunler/[id]", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/urun-bul", "/panel/magaza/stok"]);
+  assert.deepEqual(PARA_HAZIR, ["/panel/kasa", "/panel/magaza/sayim/[id]", "/panel/magaza/urunler", "/panel/magaza/urunler/yeni", "/panel/magaza/urunler/[id]", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/urun-bul", "/panel/magaza/stok"]);
   const sinif = (s: string) => Object.entries(EKRAN_PARA_SINIFI).filter(([, k]) => k.sinif === s).map(([k]) => k).sort();
   assert.deepEqual(sinif("parasiz"), [
     "/panel/hatirlaticilarim",
@@ -294,13 +294,12 @@ test("tarama: parasız ekranın sayfası ve kullandığı yerel kod tl ailesine 
   }
 });
 
-test("tarama: hazır ekranın ağacı tl ailesini içe aktarmaz (bugün liste boş; kural ve tarama çalışır durumda)", () => {
+test("tarama: hazır ekranın ağacı tl ailesini içe aktarmaz (kural ve tarama çalışır durumda)", () => {
   for (const kalip of PARA_HAZIR) assert.deepEqual(tlIceAktaranlar(`src/app${kalip}/page.tsx`), [], `${kalip} hazır ama tl ailesini kullanıyor`);
-  // Tarama boşa çalışmıyor: para ekranının ağacında tl ailesi ve simge bulunur; ortak bileşenden gelen de (simge
-  // düzeyinde iz: Kasa raporu → kart → format)
-  const kasa = paraAgaciTara("src/app/panel/kasa/page.tsx");
-  assert.ok(kasa.some((b) => b.tur === "tl"), "kasa: tl ailesi bulunur");
-  assert.ok(tlIceAktaranlar("src/app/panel/kasa/page.tsx").length > 0);
+  // Tarama boşa çalışmıyor: para ekranının ağacında tl ailesi bulunur (Kasa raporu P8a'da hazır oldu; örnek Giderler)
+  const giderler = paraAgaciTara("src/app/panel/giderler/page.tsx");
+  assert.ok(giderler.some((b) => b.tur === "tl"), "giderler: tl ailesi bulunur");
+  assert.ok(tlIceAktaranlar("src/app/panel/giderler/page.tsx").length > 0);
   const tedarikci = paraAgaciTara("src/app/panel/tedarikciler/page.tsx");
   assert.ok(tedarikci.some((b) => b.yol.some((y) => y.startsWith("src/components/"))), "ortak bileşendeki kullanım bulunur");
   assert.ok(paraAgaciTara("src/app/panel/yardim/page.tsx").length === 0, "Yardım'ın kural metni satır içi istisnalı");
@@ -327,8 +326,21 @@ test("tarama: istisnalar satır içi ve gerekçeli", () => {
   // Yeni istisna bilerek eklenir: listeyi güncelleyin ve gerekçesini yazın
   assert.deepEqual(
     istisnalar.map((x) => x.split(":")[0]),
-    // İçe aktarma (KP-21): Türk lirası şubesinin dosyasındaki tutardan atılan "TL" ve "₺" işaretleri (okur, biçimlemez)
-    ["src/app/panel/kasa/cash-settings.tsx", "src/app/panel/yardim/page.tsx", "src/lib/perakende/ice-aktarma.ts", "src/server/actions/branches.ts"],
+    // İçe aktarma (KP-21): Türk lirası şubesinin dosyasındaki tutardan atılan "TL" ve "₺" işaretleri (okur, biçimlemez).
+    // Kasa raporu (P8a): ModPOS (bölümler ve günden güne satırı), AsilPOS fotoğraf istemi ve e-postası (P12), site satırı
+    // (iki işlev; Tuzla ve Marina) ve carinin kasadan çıkan eşlemesi (işletme geneli) Türkiye'nin
+    [
+      "src/app/panel/kasa/modpos-sheet.tsx",
+      "src/app/panel/kasa/page.tsx",
+      "src/app/panel/yardim/page.tsx",
+      "src/lib/perakende/ice-aktarma.ts",
+      "src/lib/photo-read/prompts.ts",
+      "src/lib/site-sales/calc.ts",
+      "src/lib/site-sales/calc.ts",
+      "src/server/actions/branches.ts",
+      "src/server/actions/cash-report.ts",
+      "src/server/cari/kasa.ts",
+    ],
     istisnalar.join("\n"),
   );
   for (const x of istisnalar) assert.match(x, /para-ağacı:\s*.{12,}/);
@@ -350,10 +362,10 @@ test("kapı: her para ekranının sayfası sunucuda kapılı; tutar yazan eyleml
   assert.match(kapi, /if \(!kapali\) return children;/);
 
   const eylemler: [string, string, number][] = [
-    ["src/server/actions/cash-report.ts", "/panel/kasa", 6],
-    ["src/server/actions/cash-outs.ts", "/panel/kasa", 1],
-    ["src/server/actions/cash-out-requests.ts", "/panel/kasa", 1],
-    ["src/server/actions/cash-requests.ts", "/panel/kasa", 1],
+    // Kasa raporu hazır (P8a): kasa eylemlerinde para birimi kapısı yok; Onaylar'a giden istekler (düzeltme, silme, geç
+    // rapor üçü inFormTill'de tek kapı; kasadan çıkan ve fotoğraf kaldırma) Onaylar kapalıyken reddedilir
+    ["src/server/actions/cash-out-requests.ts", "/panel/onaylar", 2],
+    ["src/server/actions/cash-requests.ts", "/panel/onaylar", 1],
     ["src/server/actions/cash-out-invoices.ts", "/panel/harcamalar", 1],
     ["src/server/actions/expenses.ts", "/panel/harcamalar", 4],
     ["src/server/actions/costs.ts", "/panel/giderler", 2],
@@ -423,9 +435,10 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
   const stok = "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi]";
   const stokYetkili = "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-stok]";
   const katalog = "menu:Katalog[magaza-urunler,magaza-urun-bul]";
-  assert.deepEqual(short(admin.tree), ["bugun:Bugün", "vardiya:Vardiya ayarlama", "kafe:Mağaza[kontrol-listeleri,hatirlaticilarim-yonetici]", katalog, stokYetkili, "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
-  assert.deepEqual(short(menuOf("nairobi", BRANCHES, "manager").tree), ["bugun:Bugün", "vardiya:Vardiya ayarlama", "kontrol:Kontrol listeleri", katalog, stokYetkili, "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
-  assert.deepEqual(short(menuOf("nairobi", BRANCHES, "staff").tree), ["bugun:Bugün", "vardiya:Vardiya", "kontrol:Kontrol listeleri", "menu:Ürün bul", stok, "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
+  // Kasa raporu (P8a) hazır: şubenin para biriminde, Bugün'ün ardında
+  assert.deepEqual(short(admin.tree), ["bugun:Bugün", "kasa:Kasa raporu", "vardiya:Vardiya ayarlama", "kafe:Mağaza[kontrol-listeleri,hatirlaticilarim-yonetici]", katalog, stokYetkili, "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
+  assert.deepEqual(short(menuOf("nairobi", BRANCHES, "manager").tree), ["bugun:Bugün", "kasa:Kasa raporu", "vardiya:Vardiya ayarlama", "kontrol:Kontrol listeleri", katalog, stokYetkili, "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
+  assert.deepEqual(short(menuOf("nairobi", BRANCHES, "staff").tree), ["bugun:Bugün", "kasa:Kasa raporu", "vardiya:Vardiya", "kontrol:Kontrol listeleri", "menu:Ürün bul", stok, "hatirlaticilarim:Hatırlatıcılarım", "yardim-personel:Yardım"]);
   // Hiçbir grupta boş alt liste yok; her bağlantı mağazanın tipinde ve para biriminde açık
   for (const role of ROLES) {
     for (const n of menuOf("nairobi", BRANCHES, role).tree) {
@@ -433,9 +446,10 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
       for (const h of [n.href, ...(n.children ?? []).map((c) => c.href)]) if (h) assert.equal(ekranParadaAcik(h, "KES", nairobi), true, `${role} ${h}`);
     }
   }
-  // Palet: yalnız parasız ekranlar; mağaza ekranları (KP-49; Ürünler ve Ürün bul KP-23) sonda
+  // Palet: parasız ve hazır ekranlar (Kasa raporu P8a); mağaza ekranları (KP-49; Ürünler ve Ürün bul KP-23) sonda
   assert.deepEqual(admin.palette, [
     "/panel/bugun",
+    "/panel/kasa",
     "/panel/kontrol",
     "/panel/vardiya",
     "/panel/hatirlaticilarim",
@@ -451,13 +465,13 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
     "/panel/magaza/urunler",
     "/panel/magaza/urun-bul",
   ]);
-  // Alt menü: kapalı öğelerin yerine Vardiya ve Kontrol; mağazada Sayım ilk hücrede (KP-48a), Bugün yerinde (KP-56). Asistanla
-  // altıncı hücre olmaz: Genel bakış zaten yok, yedekten gelen son öğe (Kontrol) çıkar
-  assert.deepEqual(admin.bottom[0], ["magaza-sayim|/panel/magaza/sayim", "vardiya|/panel/vardiya", "bugun|/panel/bugun", "kontrol|/panel/kontrol", "menu|"]);
-  assert.deepEqual(admin.bottom[1], ["magaza-sayim|/panel/magaza/sayim", "vardiya|/panel/vardiya", "asistan|", "bugun|/panel/bugun", "menu|"]);
-  // Personelde ve müdürde Ürün bul (KP-23) ikinci, Mal kabul (KP-49) üçüncü hücrede, Bugün (KP-56) dördüncüde; beş hücre dolu
-  // (boş hücre yok; Vardiya çekmecede)
-  const magazaAlt = ["magaza-sayim|/panel/magaza/sayim", "magaza-urun-bul|/panel/magaza/urun-bul", "magaza-mal-kabul|/panel/magaza/mal-kabul", "bugun|/panel/bugun", "kontrol|/panel/kontrol"];
+  // Alt menü: kapalı öğelerin yerine Vardiya; mağazada Sayım ilk hücrede (KP-48a), Bugün yerinde (KP-56), Kasa raporu (P8a)
+  // yerinde. Asistanla altıncı hücre olmaz: Genel bakış zaten yok, yedekten gelen öğe (Vardiya) çıkar
+  assert.deepEqual(admin.bottom[0], ["magaza-sayim|/panel/magaza/sayim", "vardiya|/panel/vardiya", "bugun|/panel/bugun", "kasa|/panel/kasa", "menu|"]);
+  assert.deepEqual(admin.bottom[1], ["magaza-sayim|/panel/magaza/sayim", "asistan|", "bugun|/panel/bugun", "kasa|/panel/kasa", "menu|"]);
+  // Personelde ve müdürde Ürün bul (KP-23) ikinci, Mal kabul (KP-49) üçüncü hücrede, Bugün (KP-56) dördüncüde, Kasa raporu
+  // (P8a) beşincide; beş hücre dolu (boş hücre yok; Vardiya ve Kontrol çekmecede)
+  const magazaAlt = ["magaza-sayim|/panel/magaza/sayim", "magaza-urun-bul|/panel/magaza/urun-bul", "magaza-mal-kabul|/panel/magaza/mal-kabul", "bugun|/panel/bugun", "kasa|/panel/kasa"];
   assert.deepEqual(menuOf("nairobi", BRANCHES, "staff").bottom[0], magazaAlt);
   assert.deepEqual(menuOf("nairobi", BRANCHES, "manager").bottom[0], magazaAlt);
   // Sekmeler: Giderler'de yalnız Belgeler kalır (tek sekme çizilmez)
@@ -468,7 +482,7 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
 
 test("menü: Kenya kafe (KES) seçiliyken tipte açık ama para biriminde kapalı kafe ekranları da yok", () => {
   const admin = menuOf("mombasa", BRANCHES, "admin");
-  assert.deepEqual(short(admin.tree), ["vardiya:Vardiya ayarlama", "kafe:Kafe[kontrol-listeleri,hatirlaticilarim-yonetici]", "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
+  assert.deepEqual(short(admin.tree), ["kasa:Kasa raporu", "vardiya:Vardiya ayarlama", "kafe:Kafe[kontrol-listeleri,hatirlaticilarim-yonetici]", "ayarlar:Ayarlar[kullanicilar,subeler]", "yardim:Yardım"]);
   for (const href of ["/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/karaoke", "/panel/siparisler"]) assert.equal(admin.palette.includes(href), false, href);
   // Tipe bağlı süzgeç (KP-10) kendi başına değişmedi: tip kafe ekranlarını açık bırakır
   assert.equal(screenFeatureOn("/panel/hammaddeler", undefined, kapsamSubeTipi("mombasa", BRANCHES)), true);
@@ -509,12 +523,14 @@ test("düğmeler: kapalı ekranın şube düğmeleri yalnız ekranın açık old
 
 // ---------------------------------------------------------------- Şube ayarları
 
-test("ayarlar: Şube ayarları'nda para kartı yok; deneme e-postası yabancı şubede yok, Türkiye'de bugünkü gibi", () => {
+test("ayarlar: Şube ayarları'nda para kartı yok; deneme e-postası Kasa raporunun açık olduğu şubede (P8a: Kenya'da da)", () => {
   const settings = { recipients: ["a@ornek.com"], emailEnabled: true };
   const tr = html(CashSettingsCard, { settings, branchId: "tuzla", emailConfigured: true } as never);
   assert.match(tr, /Deneme e-postası/);
-  const ke = html(CashSettingsCard, { settings, branchId: "nairobi", emailConfigured: true, testHere: false } as never);
-  assert.doesNotMatch(ke, /Deneme e-postası/);
+  // Düğme Kasa raporunun kapısını izler: hazır ekran KES'te açık, kapalı ekranda (testHere false) düğme yok
+  assert.equal(ekranParadaAcik("/panel/kasa", "KES"), true);
+  const kapali = html(CashSettingsCard, { settings, branchId: "nairobi", emailConfigured: true, testHere: false } as never);
+  assert.doesNotMatch(kapali, /Deneme e-postası/);
   assert.match(read("src/server/cash/settings-card.ts"), /testHere: ekranParadaAcik\("\/panel\/kasa", branch\?\.currency\),/);
   // Sayfa "parasiz": içe aktarma ağacında başka tutar yok (tarama testi); kart satırı koşulsuz kaldı
   assert.equal(EKRAN_PARA_SINIFI["/panel/subeler/[id]"].sinif, "parasiz");

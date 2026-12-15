@@ -21,7 +21,6 @@ import {
 import { CASH_OUT_NOTE_REQUIRED, cashOutNoteMissing, cashOutNoteOf, type CashOutKind } from "@/lib/cash-outs";
 import { CASH_REQUEST_TEXT, cashDaySubject } from "@/lib/cash-requests";
 import type { Role } from "@/lib/constants";
-import { money } from "@/lib/format";
 import { ASILPOS_STAFF_WRITE_TEXT } from "@/lib/asilpos/foto";
 import { iadelerOf } from "@/lib/asilpos/iadeler";
 import { iadeNakdi, unreceiptedCashOut } from "@/lib/asilpos/prefill";
@@ -46,7 +45,8 @@ import { getPhoto, keepPhoto, linkable, releasePhoto } from "@/server/storage/ph
 import { UserError } from "@/server/user-error";
 import { currentVia } from "@/server/activity-via";
 import { kurus } from "@/lib/money";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
+import { kayitParasi } from "@/server/para";
 
 /*
  * Kasa raporunun yazım yolu (docs/KASA-RAPORU.md): formun şeması, raporun kaydı (yeni ya da yeni sürüm) ve silinmesi.
@@ -146,6 +146,11 @@ export const reportSchema = z.object({
 });
 
 export type ReportInput = z.output<typeof reportSchema>;
+
+/** Formun tutar alanları (formun LABELS'ı): kesirsiz para biriminde (KES) küsurat reddedilir */
+const KASA_TUTARLARI = ["zTotal", "cash", "card", "mealCard", "online", "other", "openingCash", "cashIn", "cashOut", "countedCash", "handedOver", "bankPos", "offRevenue", "discounts"] as const;
+/** Yazarkasa bölümünün tutarları (oran dökümü ayrıca): aynı kural */
+const OKC_TUTARLARI = ["okcTotal", "okcVatTotal", "okcCash", "okcCard", "okcMealCard", "okcOther"] as const;
 
 /**
  * Formun yazarkasa alanları kayıtlı biçime (plan §3.2, §6.1; form aynı kuralı okcFormError ile söyler): bölüm boş
@@ -375,6 +380,8 @@ export interface WriteResult {
  */
 export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashReportFields, o: WriteOptions): Promise<WriteResult> {
   if (data.handedOver > data.countedCash) throw new UserError("Teslim edilen, sayılan nakitten fazla olamaz");
+  // Metinlerin tutarı raporun şubesinin para biriminde (açılış notu, değişenler)
+  const para = await kayitParasi(o.branchId);
   const prev = o.prev === undefined ? await lockCashReport(tx, data.date, o.branchId) : o.prev;
   assertRevision(prev, o.revision);
   // Yazarkasa alanları: gönderilmeyen anahtar kayıtlı değeri korur; kural formla aynı (okcFormError), döküm normal biçimde
@@ -390,7 +397,7 @@ export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashRe
   // Açılış önceki raporun devriyle tutmuyorsa nedeni nota yazılır (yeni raporda ya da açılış değiştiyse)
   const check = o.skipOpeningNote ? null : carryCheck(data.date, data.openingCash, await carryBefore(tx, data.date, o.branchId));
   if (check && openingNeedsNote({ check, openingCash: data.openingCash, prevOpening: prev?.openingCash ?? null, note: data.note })) {
-    throw new UserError(`Açılış önceki günün devrinden farklı (${carryDiffText(check, ANA_PARA_BICIMI)}): nedenini nota yazın`);
+    throw new UserError(`Açılış önceki günün devrinden farklı (${carryDiffText(check, para)}): nedenini nota yazın`);
   }
   // Yerine yenisi gelen sürüm geçmişe: satır kilitliyken aynı işlemde (iki gönderim bir sürümü kaybetmez)
   if (prev) {
@@ -470,7 +477,7 @@ export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashRe
   return {
     row,
     prev,
-    changes: prev ? revisionChanges(revisionDataOf(prev), revisionDataOf(row), ANA_PARA_BICIMI) : [],
+    changes: prev ? revisionChanges(revisionDataOf(prev), revisionDataOf(row), para) : [],
     prevCarry: prev ? kurus(prev.countedCash - prev.handedOver) : null,
   };
 }
@@ -522,7 +529,7 @@ export async function adoptPendingDayPhotos(tx: CashTx, row: CashReportRow, now 
 export async function okcServerColumns(tx: CashTx, row: CashReportRow): Promise<{ okcCumTotal: number | null; okcCumVat: number | null; okcOutside: number | null }> {
   const none = { okcCumTotal: null, okcCumVat: null, okcOutside: null };
   if (!row.okcZNo || row.okcTotal === null) return none;
-  const read = await okcReadOfReport(tx, row.id, row.date);
+  const read = await okcReadOfReport(tx, row.id, row.date, await kayitParasi(row.branchId));
   if (!read) return none;
   // Kümülatif zinciri raporun kendi kasasının (şubenin) zinciridir: başka şubenin yazarkasası karışmaz
   const { cum } = await previousOkc(row.date, tx, row.branchId);
@@ -554,6 +561,7 @@ export async function clearOkcCumulativeCore(db: DB, me: CashActor, reportId: nu
     if (!row) throw new UserError("Rapor bulunamadı");
     if (row.okcCumTotal === null && row.okcCumVat === null) throw new UserError("Bu raporda saklanmış kümülatif yok");
     await tx.update(s.cashReports).set({ okcCumTotal: null, okcCumVat: null }).where(eq(s.cashReports.id, row.id));
+    const { money } = await kayitParasi(row.branchId);
     const detail = [
       longDateTR(row.date),
       row.okcZNo ? `Banka POS Z no ${row.okcZNo}` : null,
@@ -589,6 +597,15 @@ export async function saveCashReport(db: DB, me: CashActor, input: ReportInput, 
   const branchId = await currentTillBranch();
   const data = okcFieldsIn(form);
   if (data.date > businessDate(now)) throw new UserError("İleri bir günün raporu girilemez");
+  // Kesirsiz para biriminde (KES) küsuratlı tutar yazılmaz (form da reddeder); Türk lirası değişmez
+  const para = await kayitParasi(branchId);
+  const kesirli = (v: unknown) => typeof v === "number" && kesirAsar(v, para);
+  if (
+    KASA_TUTARLARI.some((k) => kesirli(data[k])) ||
+    OKC_TUTARLARI.some((k) => kesirli(data[k])) ||
+    (data.okcVat ?? []).some((l) => kesirli(l.total) || kesirli(l.vat))
+  )
+    throw new UserError(KESIRSIZ_TUTAR);
   if (me.role !== "admin" && !staffCanReport(data.date, now)) {
     // 05:00 dönüşü: dünün formu artık geç rapor (yöneticinin onayıyla); yazılanlar formda kalır
     if (revision === 0 && staffLateDay(data.date, now)) {
@@ -620,7 +637,7 @@ export async function saveCashReport(db: DB, me: CashActor, input: ReportInput, 
       const counter = await resolveCounter(tx, countedBy ?? me.id, prev.countedBy ?? prev.submittedBy);
       // Gönderilmeyen yazarkasa alanı (eski sayfa) kayıtlı değerdir, değişiklik sayılmaz
       const sent = withOkcOf(data, prev);
-      const changes = revisionChanges(revisionDataOf(prev), { ...sent, discounts: sent.discounts ?? null, cashDiff: computeCash(sent).cashDiff, countedByName: counter.name }, ANA_PARA_BICIMI);
+      const changes = revisionChanges(revisionDataOf(prev), { ...sent, discounts: sent.discounts ?? null, cashDiff: computeCash(sent).cashDiff, countedByName: counter.name }, para);
       const gate = staffCashGate({ date: data.date, now, hasReport: true, laterReport, changes });
       if (gate === "closed") throw new UserError(CASH_REQUEST_TEXT.closed);
       if (gate === "request") return { kind: "needsApproval" as const, request: "kasa-duzeltme" as const, gate: laterReport ? ("kilitli" as const) : ("gec" as const) };

@@ -831,15 +831,15 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 ### Telefon alt menüsü
 
 Telefonda (lg altı) alt menünün hücreleri; mağaza seçiliyken ilk hücre Sayım. Hücre sayısı rolün kafedeki hücre sayısıyla aynı,
-boş hücre yok (KP-49 kuralı). Yabancı para birimli mağazada para ekranları (Genel bakış, Kasa, Onaylar) kapalı, yerlerine
-parasız yedekler (Vardiya, Kontrol) gelir; Bugün orada da açık (aşağıda). Yöneticide asistan açıkken Asistan sekmesi eklenir,
-hücre sayısı aynı kalır (son yedek düşer). Kafede ve "Tümü"de alt menü bugünkü gibi.
+boş hücre yok (KP-49 kuralı). Yabancı para birimli mağazada para ekranları (Genel bakış, Onaylar) kapalı, yerlerine parasız
+yedek (Vardiya) gelir; Bugün ve Kasa raporu (şubenin para biriminde, 0.85.0) orada da açık (aşağıda). Yöneticide asistan
+açıkken Asistan sekmesi eklenir, hücre sayısı aynı kalır (yedek düşer). Kafede ve "Tümü"de alt menü bugünkü gibi.
 
 | Kişi | Türk lirası mağaza | Yabancı para birimli mağaza (KES) |
 | --- | --- | --- |
-| Yönetici | Sayım, Genel bakış, Bugün, Kasa, Tümü (asistanla: Sayım, Bugün, Asistan, Kasa, Tümü) | Sayım, Vardiya, Bugün, Kontrol, Tümü (asistanla: Sayım, Vardiya, Asistan, Bugün, Tümü) |
-| Müdür (kendi şubesi) | Sayım, Ürün bul, Mal kabul, Bugün, Onaylar | Sayım, Ürün bul, Mal kabul, Bugün, Kontrol |
-| Personel (kendi şubesi) | Sayım, Ürün bul, Mal kabul, Bugün, Kasa | Sayım, Ürün bul, Mal kabul, Bugün, Kontrol |
+| Yönetici | Sayım, Genel bakış, Bugün, Kasa, Tümü (asistanla: Sayım, Bugün, Asistan, Kasa, Tümü) | Sayım, Vardiya, Bugün, Kasa, Tümü (asistanla: Sayım, Asistan, Bugün, Kasa, Tümü) |
+| Müdür (kendi şubesi) | Sayım, Ürün bul, Mal kabul, Bugün, Onaylar | Sayım, Ürün bul, Mal kabul, Bugün, Kasa |
+| Personel (kendi şubesi) | Sayım, Ürün bul, Mal kabul, Bugün, Kasa | Sayım, Ürün bul, Mal kabul, Bugün, Kasa |
 | Şubesiz personel | mağaza hücresi yok (mağazayı seçemez) | mağaza hücresi yok (mağazayı seçemez) |
 
 ### Bugün'ün mağaza kartı

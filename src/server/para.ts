@@ -2,11 +2,11 @@ import "server-only";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 import { paraBicimi, type ParaBicimi } from "@/lib/format";
-import { ANA_PARA_BICIMI, kapsamParaBirimiKodu, kapsamParasi, type ParaDurumu } from "@/lib/para";
+import { ANA_PARA_BICIMI, kapsamParaBirimiKodu, kapsamParasi, subeninParasi, type ParaDurumu } from "@/lib/para";
 
 import { currentBranches, currentBranchScopeDurumu, withBranchScope, type KapsamDurumu } from "./branch-scope";
 
-export { ANA_PARA_BICIMI, kapsamParasi, subeParasi } from "@/lib/para";
+export { ANA_PARA_BICIMI, kapsamParasi, subeParasi, subeninParasi } from "@/lib/para";
 
 /**
  * Okumanın kapsamı: verilmezse isteğin seçimi (ya da çevreleyen `withBranchScope`), verilirse o kapsam OKUMAYLA AYNI
@@ -52,4 +52,13 @@ export async function seciliParaDurumu(kapsam?: BranchScope): Promise<ParaDurumu
     console.error("[para] seçili şubenin para birimi okunamadı; tutarlar gösterilmiyor", e);
     return { birim: null };
   }
+}
+
+/**
+ * Kaydın şubesinin biçimi, sunucuda (kasa raporu e-postası, işlem geçmişi, eylemin ret metni): seçimden değil kaydın
+ * şubesinden. Kütük isteğin çerez kabındaki bellekten (`currentBranches`; istek dışında bir okuma). Şube kütükte yoksa hata
+ * (`subeninParasi`): Türk lirası varsayılmaz
+ */
+export async function kayitParasi(branchId: string): Promise<ParaBicimi> {
+  return subeninParasi(await currentBranches(), branchId);
 }

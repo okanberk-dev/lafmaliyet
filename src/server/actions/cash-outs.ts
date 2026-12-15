@@ -7,16 +7,18 @@ import { BRANCH_ID_MAX } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { CASH_OUT_REQUEST_TEXT } from "@/lib/cash-out-requests";
 import { cashOutLabel, cashOutUndoJson, readCashOutUndo, type CashOutSnapshot } from "@/lib/cash-outs";
-import { money } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
+import { anaParaBiriminde } from "@/lib/ekran-para";
+import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { longDateTR } from "@/lib/reminders";
 import { asActor, opsLevel, realRoleOf } from "@/lib/roles";
 import { requireCan } from "@/server/auth/dal";
-import { formTillBranch, staffBranchRefusal, withBranchScope } from "@/server/branch-scope";
+import { currentTillBranch, formTillBranch, staffBranchRefusal, withBranchScope } from "@/server/branch-scope";
 import { assertCashOutDeletable, lockCashOutLink, syncLinkedCashOut } from "@/server/cari/kasa";
 import { staffCashOutGate } from "@/server/cash-outs/guard";
 import { assertOwnerRowOpen, cashOutSchema, lockCashOut, removeCashOut, writeCashOut, type CashOutActor, type CashOutData, type CashOutInput } from "@/server/cash-outs/write";
 import { getDb } from "@/server/db";
-import { paraAcikOlmali } from "@/server/ekran-tipi";
+import { kayitParasi } from "@/server/para";
 import { open, seal } from "@/server/secret-box";
 
 import { logActivity } from "./log";
@@ -33,10 +35,13 @@ import { attempt, UserError } from "./util";
 
 export type { CashOutInput };
 
-/** "21 Ekim Salı · Migros · 412,50 ₺ · fişli · harcamalara yazıldı" */
-function logDetail(d: CashOutData, expense: boolean) {
+/** "21 Ekim Salı · Migros · 412,50 ₺ · fişli · harcamalara yazıldı" (tutar satırın şubesinin para biriminde) */
+function logDetail(d: CashOutData, expense: boolean, { money }: ParaBicimi) {
   return [longDateTR(d.date), cashOutLabel(d), money(d.amount), d.photoId ? "fişli" : null, expense ? "harcamalara yazıldı" : null].filter(Boolean).join(" · ");
 }
+
+/** Yabancı para birimli şubenin satırı tedarikçi ödemesine bağlı olamaz (cari Türk lirasıyla, işletme geneli) */
+const CARI_YABANCI = "Bu şubenin kasadan çıkanı tedarikçi ödemesine bağlı olamaz; Tedarikçiler'de bağı kaldırın";
 
 /**
  * Satırı yazar (yeni, düzeltme ya da geri alma), tek işlemde. Personelde kapı: kapanmış güne ya da yöneticinin
@@ -52,6 +57,10 @@ async function persist(me: CashOutActor, d: CashOutData, opts: { restore?: boole
     const link = d.id ? await lockCashOutLink(tx, d.id, owner) : null;
     const prev = d.id ? await lockCashOut(tx, d.id) : null;
     if (d.id && !prev) throw new UserError("Satır bulunamadı; silinmiş olabilir");
+    // Satırın şubesinin para birimi (writeCashOut'un şubesi): kesirsiz para biriminde (KES) küsurat yazılmaz
+    const para = await kayitParasi(prev?.branchId ?? opts.branchId ?? (await currentTillBranch()));
+    if (kesirAsar(d.amount, para)) throw new UserError(KESIRSIZ_TUTAR);
+    if (link && !anaParaBiriminde(para.birim)) throw new UserError(CARI_YABANCI);
     // Müdür "admin" düzeyinde yazar ama şubesine kilitli: var olan satır kendi şubesinin olmalı (kilit oturumdan)
     if (admin && prev) {
       const refusal = await staffBranchRefusal(me, prev.branchId);
@@ -63,9 +72,9 @@ async function persist(me: CashOutActor, d: CashOutData, opts: { restore?: boole
       if (gate === "request" || moved === "request") throw new UserError(CASH_OUT_REQUEST_TEXT.needsApproval);
     }
     const supplier = prev ? await syncLinkedCashOut(tx, prev.id, link, { admin: owner, kind: d.kind, amount: d.amount, date: d.date }) : null;
-    return { ...(await writeCashOut(tx, me, d, { prev, restore: opts.restore, restoreId: opts.restoreId, branchId: opts.branchId })), supplier };
+    return { ...(await writeCashOut(tx, me, d, { prev, restore: opts.restore, restoreId: opts.restoreId, branchId: opts.branchId })), supplier, para };
   });
-  await logActivity(me, saved.updated ? "Kasadan çıkan düzeltildi" : "Kasadan çıkan", logDetail(d, saved.expenseId !== null) + (saved.supplier ? ` · ${saved.supplier} ödemesi de güncellendi` : ""));
+  await logActivity(me, saved.updated ? "Kasadan çıkan düzeltildi" : "Kasadan çıkan", logDetail(d, saved.expenseId !== null, saved.para) + (saved.supplier ? ` · ${saved.supplier} ödemesi de güncellendi` : ""));
   refresh();
   return { id: saved.id, expenseId: saved.expenseId };
 }
@@ -87,8 +96,6 @@ export async function saveCashOut(input: z.input<typeof saveSchema>) {
     // Müdür "admin" düzeyinde yazar ama bütün kategorileri seçemez: kural yazım yolunda (writeCashOut, gerçek rol
     // `realRole`), isteğin onayı da aynı kuraldan geçer (docs/ROLLER.md › Kararlar)
     const till = await formTillBranch(branchId);
-    // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
-    await paraAcikOlmali("/panel/kasa", till);
     return withBranchScope(till, () => persist(asActor(me, opsLevel(me.role)), d));
   });
 }
@@ -104,7 +111,7 @@ export async function deleteCashOut(id: number) {
     const actor = await requireCan("kayit.yaz");
     const me = asActor(actor, opsLevel(actor.role));
     const cid = z.number().int().positive().parse(id);
-    const snap = await getDb().transaction(async (tx) => {
+    const { snap, rowBranch } = await getDb().transaction(async (tx) => {
       const row = await lockCashOut(tx, cid);
       if (!row) throw new UserError("Satır bulunamadı; silinmiş olabilir");
       const otherBranch = await staffBranchRefusal(me, row.branchId);
@@ -114,8 +121,9 @@ export async function deleteCashOut(id: number) {
       // Yöneticinin kategorisindeki (maaş, kira) satır: "admin" düzeyindeki müdür de silemez (gerçek rol; docs/ROLLER.md)
       await assertOwnerRowOpen(tx, me, cid);
       if (me.role !== "admin" && (await staffCashOutGate(tx, me, { op: "sil", row })) === "request") throw new UserError(CASH_OUT_REQUEST_TEXT.needsApproval);
-      return removeCashOut(tx, row);
+      return { snap: await removeCashOut(tx, row), rowBranch: row.branchId };
     });
+    const { money } = await kayitParasi(rowBranch);
     await logActivity(me, "Kasadan çıkan silindi", [longDateTR(snap.date), cashOutLabel(snap), money(snap.amount)].join(" · "));
     refresh();
     return { undo: seal(cashOutUndoJson(me.id, cid, snap, Date.now()), "cashout-undo") };

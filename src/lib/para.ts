@@ -30,6 +30,16 @@ export function subeParasi(sube: Pick<BranchRow, "currency"> | null): ParaBicimi
 }
 
 /**
+ * Kaydın şubesinin biçimi (kasa raporu e-postası, işlem geçmişi, kaydın metni): şube kimliği bilinen kayıt için. Şube
+ * kütükte yoksa hata: tutar sessizce Türk lirasıyla yazılmaz
+ */
+export function subeninParasi(branches: readonly Pick<BranchRow, "id" | "currency">[], branchId: string): ParaBicimi {
+  const sube = branches.find((b) => b.id === branchId);
+  if (!sube) throw new Error(`Kaydın şubesi kütükte yok (${branchId}); tutarın para birimi bilinmiyor`);
+  return subeParasi(sube);
+}
+
+/**
  * Seçimin para birimi kodu: "Tümü"de ana para birimi, tek şubede şubeninki; kütükte olmayan şubede null (bilinmiyor). Kütük
  * yalnız tek şube seçiliyken okunur
  */
@@ -52,3 +62,15 @@ export function kapsamParasi(scope: BranchScope, branches: readonly Pick<BranchR
 export interface ParaDurumu {
   birim: string | null;
 }
+
+/**
+ * Tutar para biriminin kesrini aşıyor mu: kesirsiz para biriminde (KES) küsuratlı tutar. Kasa formu alanın yanında,
+ * sunucu kasa raporunda ve kasadan çıkanda reddeder (sessizce yuvarlanmaz). Türk lirasında hep false: doğrulaması
+ * değişmez (kuruşa yuvarlanır)
+ */
+export function kesirAsar(v: number, para: Pick<ParaBicimi, "kesir">): boolean {
+  return para.kesir === 0 && !Number.isInteger(v);
+}
+
+/** Kesirsiz para biriminde küsuratlı tutarın ret metni */
+export const KESIRSIZ_TUTAR = "Bu şubenin para biriminde küsurat yok: tutarı tam yazın";

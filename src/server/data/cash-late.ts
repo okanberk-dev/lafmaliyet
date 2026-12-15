@@ -26,6 +26,7 @@ import { loadKasaAsilpos } from "@/server/data/asilpos-day";
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { getDb, schema as s } from "@/server/db";
+import { kayitParasi } from "@/server/para";
 import { kurus } from "@/lib/money";
 import { ANA_PARA_BICIMI } from "@/lib/para";
 
@@ -119,6 +120,7 @@ export interface OwnLate {
  * yerine "yöneticiye yazın") ve başkalarının bekleyen istekleri (yalnız ad ve an).
  */
 export async function lateRequestFor(date: string, me: { id: number }): Promise<{ own: OwnLate | null; closedCount: number; others: { requestedByName: string; createdAt: string }[] }> {
+  const till = await currentTillBranch();
   const rows = await getDb()
     .select({
       id: r.id,
@@ -135,7 +137,7 @@ export async function lateRequestFor(date: string, me: { id: number }): Promise<
       updatedAt: r.updatedAt,
     })
     .from(r)
-    .where(and(eq(r.kind, "kasa-gec"), eq(r.subject, cashDaySubject(date, await currentTillBranch()))))
+    .where(and(eq(r.kind, "kasa-gec"), eq(r.subject, cashDaySubject(date, till))))
     .orderBy(desc(r.updatedAt), desc(r.id));
   const mine = rows.filter((x) => x.requestedBy === me.id);
   const pick = mine.find((x) => x.status === "pending") ?? mine.find((x) => x.status === "rejected" || x.status === "withdrawn") ?? null;
@@ -146,6 +148,7 @@ export async function lateRequestFor(date: string, me: { id: number }): Promise<
       const photos = await heldPhotoInfo(
         p.data.photos.map((x) => x.id),
         date,
+        await kayitParasi(till),
       );
       own = {
         id: pick.id,
@@ -217,6 +220,8 @@ export interface LateCard {
   date: string;
   /** İsteğin kasası (birden çok şube açıkken; src/server/data/cash-requests.ts adını ekler) */
   branch?: { id: string; name: string } | null;
+  /** İsteğin şubesinin para birimi (kasa bileşenleri bununla çizer); şube kütükte yoksa null: sayfanınki */
+  birim?: string | null;
   requestedByName: string;
   createdAt: string;
   waited: string;
@@ -315,10 +320,13 @@ export async function lateCards(now = new Date()): Promise<(LateCard & { branchI
     const branchId = lateBranchOf(p);
     const fields = lateFields(p);
     const [photos, chain, outs, entry, okcPrev, okcNext, asilpos] = await Promise.all([
-      heldPhotoInfo(
-        p.photos.map((ph) => ph.id),
-        date,
-        "admin",
+      kayitParasi(branchId).then((para) =>
+        heldPhotoInfo(
+          p.photos.map((ph) => ph.id),
+          date,
+          para,
+          "admin",
+        ),
       ),
       chainNeighbours(db, date, { exceptRequestId: x.id, branchId }),
       cashOutsOn(date, branchId),

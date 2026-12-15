@@ -11,7 +11,6 @@ import { checklistBoundaries } from "@/lib/checklists";
 import { longDateTR, todayTR } from "@/lib/reminders";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
 import { can } from "@/lib/roles";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 import { requireCan } from "@/server/auth/dal";
 import { loadBranchDay } from "@/server/data/branch-day";
 import { loadIcgoruler } from "@/server/data/icgoruler";
@@ -20,6 +19,7 @@ import { loadToday } from "@/server/data/today";
 import { safe } from "@/server/data/today-safe";
 import { todayShifts } from "@/server/vardiya/store";
 import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
+import { seciliPara } from "@/server/para";
 
 import { DashboardPayments } from "../dashboard-payments";
 import { IcgoruKarti } from "../icgoruler-card";
@@ -89,7 +89,8 @@ async function TodayContent() {
   ]);
   const now = data.facts.now;
   const kart = bugunKartlari(tip, para);
-  const tasks = acikIsler(dayTasks(data.facts, ANA_PARA_BICIMI), tip, para);
+  // Satırların tutarı seçili şubenin para biriminde (P8a: Kenya'da açık kalan kasa satırı KES); Tümü ve Türkiye'de bugünkü gibi
+  const tasks = acikIsler(dayTasks(data.facts, await seciliPara()), tip, para);
   const summary = daySummary(tasks, data.reminders?.length ?? 0);
   // Tükenen ürünler sonda (satış tahmini 4 Kasım 2026'da kaldırıldı)
   const soldOut = soldOutLine(data.facts);

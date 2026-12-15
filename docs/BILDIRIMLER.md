@@ -131,9 +131,9 @@ Yöneticinin zilinde (ödemeler başlığında) kasadan tedarikçiye çıkan ama
 penceresine götürür, `?kasa=1`). Personelin zili ve Bugün'ü ödeme göstermez, değişmedi.
 
 **Şubenin ülkesi ve para birimi** (15 Aralık 2026; Türkiye ve Kenya ayrı): zil kasa raporu satırlarını yalnız Kasa raporu
-ekranı kasanın para biriminde açıksa üretir. Para birimi Türk lirası olmayan kasada (Kenya mağazası, KES) yöneticiye
-"Dünkü kasa raporu girilmedi", kasa farkı ve öbür rapor satırları, personele akşamın "Bugünün kasa raporu bekliyor"u
-çıkmaz (kapalı ekrana götürürlerdi); kasa istekleri bugünkü gibi. Paraşüt'ün kullanılmadığı şube (ülkesi Türkiye olmayan)
+ekranı kasanın para biriminde açıksa üretir. Kasa raporu P8a'dan beri yabancı para birimli kasada da açık (hazır): Kenya
+kasasında (KES) yöneticiye "Dünkü kasa raporu girilmedi", kasa farkı ve öbür rapor satırları, personele akşamın
+"Bugünün kasa raporu bekliyor"u şilinle çıkar; kapı para birimine geçmemiş bir ekran için kalır. Paraşüt'ün kullanılmadığı şube (ülkesi Türkiye olmayan)
 seçiliyken **Faturalar** başlığında "Paraşüt eşitlemesi başarısız" ve "N ürün hammaddeye bağlanmayı bekliyor" yok
 ([PARASUT.md](PARASUT.md)). Tuzla, Marina ve "Tümü"de değişen bir şey yok.
 

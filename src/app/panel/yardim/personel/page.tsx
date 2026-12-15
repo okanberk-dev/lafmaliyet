@@ -9,7 +9,7 @@ import { PageSkeleton } from "@/components/ui/misc";
 import type { BranchRow } from "@/lib/branches";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { hasModpos, modposNames } from "@/lib/modpos/kapsam";
-import { ekranTipteAcik } from "@/lib/sube-tipi";
+import { ekranTipteAcik, ulkeOf, VARSAYILAN_ULKE } from "@/lib/sube-tipi";
 import { requireUser } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 
@@ -35,12 +35,15 @@ function kasaOf(branches: BranchRow[] | null, own: BranchRow | undefined): KasaH
 }
 
 /**
- * Ekran okuyanın şubesinde açık mı: menüyle aynı kural (iş türü ve para birimi; Kenya mağazasında kasa raporu, bar ekranı,
- * zayi ve sayım yok). Şubesiz hesapta ya da şube okunamazsa her ekran açık (bugünkü gibi)
+ * Ekran okuyanın şubesinde açık mı: menüyle aynı kural (iş türü ve para birimi; Kenya mağazasında bar ekranı, zayi ve
+ * sayım yok). Kasa anlatımı Türkiye'nin cihazlarını anlatır (yazarkasa, Pavo, Z raporu, KDV): Kasa raporu Kenya'da açık
+ * (P8a) ama anlatımı ülkeye göre ayrı iş; o güne dek Türkiye dışında kasa adımı ve soruları çıkmaz. Şubesiz hesapta ya da
+ * şube okunamazsa her ekran açık (bugünkü gibi)
  */
 function ekranAcik(own: BranchRow | undefined): (href: string) => boolean {
   if (!own) return () => true;
-  return (href) => ekranTipteAcik(href, own) && ekranParadaAcik(href.split(/[?#]/)[0], own.currency, own);
+  const turkiye = ulkeOf(own.country).kod === VARSAYILAN_ULKE;
+  return (href) => ekranTipteAcik(href, own) && ekranParadaAcik(href.split(/[?#]/)[0], own.currency, own) && (turkiye || !href.startsWith("/panel/kasa"));
 }
 
 /**

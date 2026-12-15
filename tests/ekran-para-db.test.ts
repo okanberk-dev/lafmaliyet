@@ -234,9 +234,8 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
 
   test("eylemler: tutar yazan eylem KES şubesinde reddedilir; Tuzla'da bu kapıya takılmaz", async () => {
     const PARA = /para biriminde henüz kullanılamıyor$/;
-    // Formun şubesi KES: Tuzla seçiliyken de reddedilir
+    // Formun şubesi KES: Tuzla seçiliyken de reddedilir (Kasa raporu P8a'da hazır: örnek Gelir-gider)
     await oturum("tuzla");
-    assert.equal(hata(await cash.sendCashTestEmail("nairobi")), paraKapaliHatasiMetni("/panel/kasa"));
     assert.equal(hata(await pnl.setMonthField("2026-11", "posRevenue", 1000, "nairobi")), paraKapaliHatasiMetni("/panel/gelir-gider"));
     assert.equal(hata(await aySonu.saveProfitTarget({ scope: "mombasa", amount: 1000 })), paraKapaliHatasiMetni("/panel"));
     // Seçili şube KES: işletme geneli ekranın eylemi de (Ödemeler)
@@ -249,6 +248,8 @@ describe("ekranların para birimi kapısı, veritabanında", { skip: !SERVER_URL
     // Tuzla: aynı eylemler bu kapıya takılmaz (kendi doğrulamaları sürer)
     await oturum("tuzla");
     assert.doesNotMatch(hata(await cash.sendCashTestEmail("tuzla")) ?? "", PARA);
+    // Kasa raporu hazır (P8a): KES şubesinin deneme e-postası da para birimi kapısına takılmaz
+    assert.doesNotMatch(hata(await cash.sendCashTestEmail("nairobi")) ?? "", PARA);
     assert.doesNotMatch(hata(await pnl.setMonthField("2026-11", "posRevenue", 1000, "tuzla")) ?? "", PARA);
     assert.doesNotMatch(hata(await aySonu.saveProfitTarget({ scope: "tuzla", amount: 1000 })) ?? "", PARA);
     assert.doesNotMatch(hata(await reminders.saveReminder(hatirlatici)) ?? "", PARA);

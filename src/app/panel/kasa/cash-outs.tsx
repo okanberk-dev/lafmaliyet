@@ -13,8 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { CASH_OUT_REQUEST_TEXT, CASH_OUT_OP_LABEL } from "@/lib/cash-out-requests";
 import { cashOutLabel, cashOutShortLabel, cashOutsTotal } from "@/lib/cash-outs";
-import { shortDayTR } from "@/lib/cash-requests";
-import { money } from "@/lib/format";
+import { CASH_REQUEST_TEXT, shortDayTR } from "@/lib/cash-requests";
 import { ASILPOS_STAFF_ENTRY_LINE } from "@/lib/asilpos/cash-moves";
 import type { PhotoUploadResponse } from "@/lib/photo-read/reading";
 import { photoCaption, photoUrl, type ReadingState } from "@/lib/photo-rules";
@@ -29,6 +28,7 @@ import type { OwnCashOutRequest } from "@/server/data/cash-out-requests";
 import type { CashOutCategory, CashOutView } from "@/server/data/cash-outs";
 
 import { CashOutDialog, type CashOutDialogMode, type CashOutRequestMode } from "./cash-out-dialog";
+import { useKasaParasi } from "./kasa-parasi";
 
 const time = (iso: string) => new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
@@ -74,6 +74,7 @@ export function CashOutsCard({
   reading,
   reported = null,
   locked = false,
+  requestsOff = false,
   requests = null,
   oldDays = [],
   supplierNames = [],
@@ -107,6 +108,8 @@ export function CashOutsCard({
   reported?: { amount: number; note: string | null } | null;
   /** Personel: gün kapandı (ertesi günün raporu girildi); ekleme ve düzeltme istekle */
   locked?: boolean;
+  /** Personel: şubenin para biriminde istek gönderilemez (Onaylar kapalı): istekle yapılan değişiklik yok */
+  requestsOff?: boolean;
   /** Personel: bu günün bekleyen istekleri */
   requests?: DayCashOutRequests | null;
   /** Personel: "Eski bir güne ekle"nin günleri (D−2 … D−7) */
@@ -116,6 +119,7 @@ export function CashOutsCard({
   /** Yalnız yönetici: satırların cari bağı ve önerisi (ödemeye bağlı, Hesaba işle, Ödemeye çevir) */
   hints?: Record<number, KasaCariHint>;
 }) {
+  const { money } = useKasaParasi();
   const fileRef = useRef<HTMLInputElement>(null);
   const receiptRef = useRef<HTMLInputElement>(null);
   // Her açılış yeni bir pencere (önceki taslak kalmasın); `shown` açık pencerenin anahtarı (kapalıysa null)
@@ -141,8 +145,9 @@ export function CashOutsCard({
   const ownOn = (id: number) => requests?.own.find((r) => r.cashOutId === id) ?? null;
   const otherOn = (id: number) => requests?.others.find((r) => r.cashOutId === id) ?? null;
   const ownAdds = requests?.own.filter((r) => r.view.op === "ekle") ?? [];
-  // Personel bu güne dokunabiliyor (açık gün) ya da istek açabiliyor (kilitli dün)
-  const staffActs = !admin && (canEdit || locked);
+  // Personel bu güne dokunabiliyor (açık gün) ya da istek açabiliyor (kilitli dün); fiş onaysız eklenir (istek kapalıyken de)
+  const staffActs = !admin && (canEdit || (locked && !requestsOff));
+  const staffReceipt = !admin && (canEdit || locked);
   const [hintBusy, runHint] = useActionTransition();
   const keepApart = (id: number, label: string) =>
     runHint(async () => {
@@ -252,7 +257,7 @@ export function CashOutsCard({
       {!admin && locked ? (
         <p className="flex items-start gap-2 border-t border-line bg-panel px-5 py-2.5 text-[13px] leading-5 text-ink-mute">
           <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-          {CASH_OUT_REQUEST_TEXT.lockedDay}
+          {requestsOff ? CASH_REQUEST_TEXT.foreignCurrency : CASH_OUT_REQUEST_TEXT.lockedDay}
         </p>
       ) : null}
       {lines.length ? (
@@ -296,7 +301,7 @@ export function CashOutsCard({
             );
             // Fotoğrafsız alışveriş satırına fiş (onaysız): personelin gördüğü günde
             const receiptButton =
-              staffActs && storage && !o.locked && o.kind === "harcama" && o.photoId === null ? (
+              staffReceipt && storage && !o.locked && o.kind === "harcama" && o.photoId === null ? (
                 <div className="px-5 pb-2.5 pl-[4.25rem]">
                   <Button
                     size="sm"
@@ -322,7 +327,7 @@ export function CashOutsCard({
                   <button type="button" onClick={() => toast.info(LOCKED_TEXT)} className="flex w-full cursor-pointer items-center gap-3 px-5 py-2.5 text-left hover:bg-panel/60 pointer-coarse:min-h-11">
                     {body}
                   </button>
-                ) : canEdit || (staffActs && viaRequest) ? (
+                ) : !(requestsOff && viaRequest) && (canEdit || (staffActs && viaRequest)) ? (
                   <button
                     type="button"
                     onClick={() => open({ mode: "edit", line: o }, o.date, viaRequest ? { reason: locked ? "locked" : "admin", pendingOp: mine?.view.op ?? null } : null)}
@@ -383,7 +388,7 @@ export function CashOutsCard({
       ) : canEdit || (staffActs && locked) ? (
         <div className={cn("flex gap-2 border-t border-line px-5 py-4", !admin && locked ? "flex-col" : "flex-wrap")}>{addButtons(date, !admin && locked)}</div>
       ) : null}
-      {!admin && oldDays.length ? (
+      {!admin && !requestsOff && oldDays.length ? (
         <div className="space-y-2.5 border-t border-line px-5 py-3">
           {!oldOpen ? (
             <Button variant="ghost" size="sm" onClick={() => setOldOpen(true)} className="-ml-2 px-2 text-ink-soft pointer-coarse:min-h-11">

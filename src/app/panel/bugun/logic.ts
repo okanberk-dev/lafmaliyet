@@ -1045,8 +1045,9 @@ export function daySummary(tasks: DayTask[], reminders: number): { open: number;
 
 /**
  * Seçili şubede açık ekrana götüren işler: şubenin tipinde (KP-10: perakendede sayım, zayi, Paraşüt ve hammadde satırı yok)
- * ve para biriminde (P3, KP-56: yabancı para birimli mağazada kasa, ödeme, fatura, onay ve ayarlar satırı yok; kalan iş
- * kontrol listeleridir). "Tümü"de, kafede ve Türk lirası şubesinde liste aynı
+ * ve para biriminde (P3, KP-56: yabancı para birimli mağazada ödeme, fatura, onay ve ayarlar satırı yok; Kasa raporu P8a'da
+ * hazır: kasa satırı şubenin para biriminde kalır, kalanı kontrol listeleridir). "Tümü"de, kafede ve Türk lirası şubesinde
+ * liste aynı
  */
 export function acikIsler(tasks: DayTask[], tip: SubeTipi | null, para: string | null): DayTask[] {
   return tasks.filter((t) => !t.href || (ekranTipteAcik(t.href, tip) && ekranParadaAcik(t.href, para, tip)));

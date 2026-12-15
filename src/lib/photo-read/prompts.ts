@@ -20,6 +20,7 @@ import { ESKI_KAGIT_ADI, ESKI_URUN_ADI } from "@/lib/asilpos/eski-adlar";
 export const KIYAS_BASLIKLARI = ["PAVO - ASILPOS KARŞILAŞTIRMA", `PAVO - ${ESKI_KAGIT_ADI} KARŞILAŞTIRMA`] as const;
 const [KIYAS, KIYAS_ESKI] = KIYAS_BASLIKLARI;
 
+// para-ağacı: istem Türk fişini okur; yabancı şubenin AsilPOS günü kabul edilmez (P12)
 export const SYSTEM = `You read photos of paper slips for L'Affogato, a café in Istanbul, and transcribe them into JSON for a bookkeeping form. A person checks every value before it is saved.
 
 Rules:

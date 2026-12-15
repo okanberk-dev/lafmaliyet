@@ -8,7 +8,7 @@ import { cashEmailKey, cashEmailSections, cashLogKey, type CashTextSection } fro
 import { countAttention } from "@/lib/kor-sayim";
 import { allDroppedSentence, type DroppedRecipient } from "@/lib/notify-recipients";
 import type { TillOnlineRow } from "@/lib/site-sales/calc";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { ANA_PARA_BICIMI, subeninParasi } from "@/lib/para";
 import { resolveBranchSetting } from "@/server/branch-settings";
 import { listBranches } from "@/server/branches";
 import { cashCountsOn } from "@/server/cash/blind-count";
@@ -93,6 +93,8 @@ export async function emailReport(
       cashCountsOn(getDb(), row.date, row.branchId),
     ]);
     const { device: kind, registerNo } = device.value;
+    // Tutarlar raporun şubesinin para biriminde (Kenya'da KES); şube kütükte yoksa e-posta yazılmaz (Türk lirası varsayılmaz)
+    const para = subeninParasi(branches, row.branchId);
     // Yazarkasa dışı tahsilat (sunucu sütunu) yalnız bu yönetici metnine: K4 onu da sayar, "tutmuyor" yanlış alarmı olmaz
     const msg = renderCashReport({ ...dto, okcOutside: row.okcOutside }, {
       by: dto.submittedByName,
@@ -109,8 +111,8 @@ export async function emailReport(
       device: (kind && kind !== "diger") || registerNo ? { label: kind && kind !== "diger" ? tillDeviceLabel(kind) : null, registerNo } : null,
       ...extras,
       ...integrity,
-      blindCount: countAttention(counts, row.countedCash, ANA_PARA_BICIMI),
-      para: ANA_PARA_BICIMI,
+      blindCount: countAttention(counts, row.countedCash, para),
+      para,
     });
     const notify = await loadNotifySettings();
     const res = await sendEmail({ from: resolveFrom(notify.from), to: recipients, ...msg, idempotencyKey: o.idempotencyKey ?? cashEmailKey(row) });

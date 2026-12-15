@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.85.0 (15 Aralık 2026)
+
+- Kenya şubesinde Kasa raporu ve kasa raporu e-postası şubenin para biriminde (Kenya şilini, kuruşsuz) yazılır; bu şubede düzeltme, silme ve kafe kapalıydı bildirimi şimdilik gönderilmez, yönetici raporu Kasa raporundan düzeltir ve kapalı günü kendisi işaretler. Kenya mağazasında kasa raporu hatırlatması yeniden geliyor, tutarlar şilinle. Türkiye şubelerinde hiçbir şey değişmedi.
+
 ## 0.84.1 (15 Aralık 2026)
 
 - Türkiye ve Kenya mağazaları birbirinden ayrıldı. Türkiye'deki mağazanın ürün formunda, ürün listesinde, toplu işlemde ve ürün dosyasında artık Kenya vergi dairesinin (KRA) alanları ve sınıflandırma kodu yok; dosyadaki vergi sütunu "KDV oranı" diye yazıyor, tablonun yüzde biçimli hücreleri ve "20,00" gibi yazımlar da oran olarak okunuyor; ürün geçmişi bu değişikliği "KDV oranı" diye yazıyor; mal kabulde belge numarası örneği Türkiye'ye göre geliyor. Kenya'daki mağazada Paraşüt, SGK işe giriş belgesi, Türk bankası örneği ve kasa raporu hatırlatması çıkmıyor; personelin Yardım sayfası yalnız şubesinde açık ekranları anlatıyor. Kayıtlı bilgiler silinmedi; kafelerde hiçbir şey değişmedi.

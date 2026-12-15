@@ -19,7 +19,7 @@ import {
   type CorrectionPayloadT,
   type ProposedFields,
 } from "@/lib/cash-requests";
-import { money } from "@/lib/format";
+import { money, type ParaBicimi } from "@/lib/format";
 import { unreceiptedCashOut } from "@/lib/asilpos/prefill";
 import { dayMonthTR, monthTitleTR } from "@/lib/reminders";
 import { waitedText, type StaffRequestKind, type StaffRequestStatus } from "@/lib/staff-requests";
@@ -33,9 +33,10 @@ import { cashOutsOn } from "@/server/data/cash-outs";
 import { nextReportAfter } from "@/server/data/cash-reports";
 import { loadKasaAsilpos } from "@/server/data/asilpos-day";
 import { getDb, schema as s } from "@/server/db";
+import { kayitParasi } from "@/server/para";
 import { ownRequests } from "@/server/staff-requests/core";
 import { kurus } from "@/lib/money";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { ANA_PARA_BICIMI, subeParaBirimi } from "@/lib/para";
 
 /*
  * Kasa isteklerinin okuyucuları (docs/KASA-RAPORU.md › Sonradan düzeltme ve silme isteği; docs/ONAYLAR.md). Personelin
@@ -105,13 +106,15 @@ export async function pendingCashForDay(day: string, me: { id: number }): Promis
   // Rapor öneriden sonra değiştiyse "Öneriyi düzenle" önerinin değiştirdiği alanları raporun şimdiki hâline uygular:
   // arada yöneticinin yaptığı düzeltme formda geri alınmış görünmez (onaydaki birleştirmenin aynısı)
   const report = rows.some((r) => mine(r) && r.kind === "kasa-duzeltme") ? (await getDb().select(MERGE_COLUMNS).from(s.cashReports).where(and(eq(s.cashReports.date, day), eq(s.cashReports.branchId, branchId))).limit(1))[0] : undefined;
+  // Önerinin satırları kasanın şubesinin para biriminde
+  const para = rows.some(mine) ? await kayitParasi(branchId) : null;
   const own = rows.filter(mine).flatMap((r): (OwnCorrection | OwnDelete)[] => {
     const common = { id: r.id, version: r.version, createdAt: r.createdAt.toISOString(), message: r.message };
     if (r.kind === "kasa-silme") return [{ ...common, kind: "kasa-silme" }];
     const p = CorrectionPayload.safeParse(r.payload);
-    if (!p.success) return [];
-    const summary = proposalSummary(p.data.base, p.data.proposed, ANA_PARA_BICIMI);
-    return [{ ...common, kind: "kasa-duzeltme", gate: p.data.gate, baseRevision: p.data.baseRevision, proposed: proposedNow(report, p.data), lines: summary.lines, result: summary.result, carry: summary.carry }];
+    if (!p.success || !para) return [];
+    const summary = proposalSummary(p.data.base, p.data.proposed, para);
+    return [{ ...common, kind: "kasa-duzeltme", gate: p.data.gate, baseRevision: p.data.baseRevision, proposed: proposedNow(report, p.data, para), lines: summary.lines, result: summary.result, carry: summary.carry }];
   });
   return {
     own,
@@ -159,9 +162,9 @@ const MERGE_COLUMNS = {
 } as const;
 
 /** Önerinin formdaki hâli: rapor öneriden sonra değiştiyse önerinin değiştirdiği alanlar raporun şimdiki hâlinde */
-function proposedNow(report: MergeBase | undefined, p: CorrectionPayloadT): ProposedFields {
+function proposedNow(report: MergeBase | undefined, p: CorrectionPayloadT, para: ParaBicimi): ProposedFields {
   if (!report || report.revision === p.baseRevision) return p.proposed;
-  const { merged } = mergedOf(report, p);
+  const { merged } = mergedOf(report, p, para);
   const { date: _date, ...fields } = merged.fields;
   void _date;
   return { ...fields, discounts: fields.discounts ?? null, countedBy: merged.countedBy ?? p.proposed.countedBy, countedByName: merged.countedByName ?? p.proposed.countedByName };
@@ -294,9 +297,10 @@ export async function loadCashRequestQueue(now = new Date(), scope: BranchScope 
   // Birden çok kasa açıkken kasa günü kartları şubesini adıyla söyler; kasadan çıkan ve fotoğraf kaldırma kartları da
   // (önceden şubesizdi, "Günü aç" yöneticinin seçili kasasını açıyordu; denetim 21 Kasım #29)
   const many = tillBranches(branches).length > 1;
-  const named = <T extends { branchId: string | null }>(c: T): T & { branch: { id: string; name: string } | null } => {
+  // Para birimi isteğin şubesinin (kasa bileşenleri `birim`); kütükte olmayan şubede null: Onaylar sayfasınınki
+  const named = <T extends { branchId: string | null }>(c: T): T & { branch: { id: string; name: string } | null; birim: string | null } => {
     const b = branches.find((x) => x.id === c.branchId);
-    return { ...c, branch: many && b ? { id: b.id, name: b.name } : null };
+    return { ...c, branch: many && b ? { id: b.id, name: b.name } : null, birim: b ? subeParaBirimi(b) : null };
   };
   // Tek şube seçiliyken yalnız o şubenin kartları (şube kapsamı C P1-1); "Tümü"de hepsi, şube adıyla
   return [...day.map(named), ...late.map(named), ...outs.map(named), ...closed.map(named)]
@@ -374,7 +378,7 @@ async function dayRequestCards(now: Date): Promise<((CorrectionCard | DeleteCard
     const parsed = CorrectionPayload.safeParse(r.payload);
     if (!parsed.success) continue;
     const p = parsed.data;
-    const { current, merged, changes } = mergedOf(report, p);
+    const { current, merged, changes } = mergedOf(report, p, ANA_PARA_BICIMI);
     const after: CashRevisionData = { ...merged.fields, discounts: merged.fields.discounts ?? null, cashDiff: computeCash(merged.fields).cashDiff, countedByName: merged.countedByName };
     const lines = resultLines(current.data, after, ANA_PARA_BICIMI);
     const threeCols =

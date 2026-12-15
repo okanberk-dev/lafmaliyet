@@ -217,6 +217,7 @@ export const TILL_ROW_NOTE = "kasadan geçmez";
  * (src/lib/roles.ts › "karaoke.tutar": yalnız yönetici; müdür ve personel görmez). Başlık sunucuda kurulur,
  * kapalıyken tutar tarayıcıya hiç gitmez. Bilgi satırıdır: kasa hesabına girmez.
  */
+// para-ağacı: site satışı yalnız Tuzla ve Marina, Türk lirası
 export function siteDayTitle(row: Pick<TillOnlineRow, "online" | "karaoke">, dateLabel: string, karaoke: boolean): string {
   return `laffogato.net · ${dateLabel}: online ${money(row.online)}${karaoke ? ` · karaoke ön ödeme ${money(row.karaoke)}` : ""}, ${TILL_ROW_NOTE}`;
 }
@@ -243,6 +244,7 @@ export function siteBranchMatches(requested: SiteBranch, got: unknown): boolean 
   return requested === "tuzla" && got === undefined;
 }
 
+// para-ağacı: site satışı yalnız Tuzla ve Marina, Türk lirası
 export function tillOnlineRow(day: string, s: Pick<SiteSales, "cafe" | "shop" | "karaoke">): TillOnlineRow {
   const online = (s.cafe.netMinor + s.shop.netMinor) / 100;
   const karaoke = s.karaoke.netMinor / 100;

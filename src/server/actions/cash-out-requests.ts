@@ -1,23 +1,25 @@
 "use server";
 
+import { eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { BRANCH_ID_MAX } from "@/lib/branches";
 import { CASH_OUT_REQUEST_TEXT, cashOutRequestLog, lineText } from "@/lib/cash-out-requests";
 import { cashOutLabel } from "@/lib/cash-outs";
-import { money } from "@/lib/format";
 import { PHOTO_KIND_LABEL } from "@/lib/photo-rules";
 import { genitive } from "@/lib/recipe-change";
 import { longDateTR } from "@/lib/reminders";
 import { asActor, opsLevel } from "@/lib/roles";
+import { CASH_REQUEST_TEXT } from "@/lib/cash-requests";
 import { ANA_PARA_BICIMI } from "@/lib/para";
 import { requireCan } from "@/server/auth/dal";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { reviewBranchRefusal } from "@/server/staff-requests/branch";
 import { formTillBranch, withBranchScope } from "@/server/branch-scope";
 import { attachCashOutReceiptCore, proposeCashOutChange, proposePhotoRemoval, reviewCashOutRequestCore, reviewPhotoRemovalCore } from "@/server/cash-outs/requests";
-import { getDb } from "@/server/db";
+import { getDb, schema as s } from "@/server/db";
+import { kayitParasi } from "@/server/para";
 import { pushNewRequest } from "@/server/staff-requests/push";
 
 import { logActivity } from "./log";
@@ -70,12 +72,12 @@ export async function requestCashOutChange(input: z.input<typeof changeSchema>) 
     if (opsLevel(me.role) === "admin") throw new UserError(CASH_OUT_REQUEST_TEXT.adminDirect);
     const data = changeSchema.parse(input);
     const till = await formTillBranch(data.branchId);
-    // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
-    await paraAcikOlmali("/panel/kasa", till);
+    // İstek Onaylar'a gider: Onaylar şubenin para biriminde açık değilse (yabancı para birimli şube) açılmaz
+    await paraAcikOlmali("/panel/onaylar", till, CASH_REQUEST_TEXT.foreignCurrency);
     const out = await withBranchScope(till, () => proposeCashOutChange(getDb(), asActor(me, "staff"), data));
     pushNewRequest(out);
     if (out.created || out.row.version > 1) {
-      await logActivity(me, "Kasadan çıkan isteği", cashOutRequestLog({ op: out.payload.op, day: out.payload.day, line: out.payload.line, before: out.payload.before, note: data.message }, ANA_PARA_BICIMI));
+      await logActivity(me, "Kasadan çıkan isteği", cashOutRequestLog({ op: out.payload.op, day: out.payload.day, line: out.payload.line, before: out.payload.before, note: data.message }, await kayitParasi(till)));
     }
     refresh();
     return { id: out.row.id, version: out.row.version };
@@ -90,6 +92,7 @@ export async function attachCashOutReceipt(input: z.input<typeof receiptSchema>)
     const me = await requireCan("kayit.yaz");
     const data = receiptSchema.parse(input);
     const row = await attachCashOutReceiptCore(getDb(), asActor(me, opsLevel(me.role)), data);
+    const { money } = await kayitParasi(row.branchId);
     await logActivity(me, "Kasadan çıkan: fiş eklendi", [longDateTR(row.date), cashOutLabel(row), money(row.amount)].join(" · "));
     refresh();
     return null;
@@ -104,6 +107,14 @@ export async function requestPhotoRemoval(input: z.input<typeof removalSchema>) 
     const me = await requireCan("kayit.yaz");
     if (opsLevel(me.role) === "admin") throw new UserError(CASH_OUT_REQUEST_TEXT.adminDirect);
     const data = removalSchema.parse(input);
+    // Fotoğrafın raporunun şubesi: Onaylar o şubenin para biriminde açık değilse istek açılmaz (bekleyip kalırdı)
+    const [link] = await getDb()
+      .select({ branchId: s.cashReports.branchId })
+      .from(s.cashReportPhotos)
+      .innerJoin(s.cashReports, eq(s.cashReports.id, s.cashReportPhotos.reportId))
+      .where(eq(s.cashReportPhotos.photoId, data.photoId))
+      .limit(1);
+    if (link) await paraAcikOlmali("/panel/onaylar", link.branchId, CASH_REQUEST_TEXT.foreignCurrency);
     const out = await proposePhotoRemoval(getDb(), asActor(me, "staff"), data);
     pushNewRequest(out);
     if (out.created) {
@@ -141,7 +152,8 @@ export async function reviewCashOutRequest(input: z.input<typeof reviewSchema>) 
     if (out.status === "rejected") {
       await logActivity(me, "Kasa isteği reddedildi", `${out.request.title} (${out.request.requestedByName} istedi)${note}`);
     } else if (out.op === "sil") {
-      await logActivity(me, "Kasadan çıkan silindi", [longDateTR(out.snapshot.date), cashOutLabel(out.snapshot), money(out.snapshot.amount), who].join(" · ") + note);
+      // Onaylar Türk lirasıyla (yabancı para birimli şubede istek açılmaz: requestCashOutChange)
+      await logActivity(me, "Kasadan çıkan silindi", [longDateTR(out.snapshot.date), cashOutLabel(out.snapshot), ANA_PARA_BICIMI.money(out.snapshot.amount), who].join(" · ") + note);
     } else {
       await logActivity(
         me,

@@ -23,7 +23,7 @@ import {
 } from "@/lib/cash-report";
 import { closedFollowUp, CLOSED_FOLLOW_UP_TEXT, staffResultBell } from "@/lib/cash-requests";
 import { ekranParadaAcik } from "@/lib/ekran-para";
-import { dateTR } from "@/lib/format";
+import { dateTR, paraBicimi, type ParaBicimi } from "@/lib/format";
 import { asilposDiffs, asilposDiffText } from "@/lib/asilpos/diffs";
 import { ZIL_ONEKI } from "@/lib/asilpos/eski-adlar";
 import { ASILPOS_PHOTO_TEXT, photoUnsureText } from "@/lib/asilpos/foto";
@@ -33,7 +33,7 @@ import { kasaName } from "@/lib/asilpos/switch";
 import { switchDayFor } from "@/lib/pos/tills";
 import { addDays, longDateTR, todayTR } from "@/lib/reminders";
 import { waitedText } from "@/lib/staff-requests";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { subeParasi } from "@/lib/para";
 import type { PanelNotification } from "@/server/actions/notifications";
 import type { CurrentUser } from "@/server/auth/dal";
 import { currentBranchScope, currentTillBranch, withBranchScope } from "@/server/branch-scope";
@@ -71,6 +71,8 @@ interface TillOf {
  */
 interface BellTills {
   of: (branchId: string) => TillOf;
+  /** Satırın şubesinin para biçimi (Kenya'nın satırı KES); kütükte olmayan şubede her tutar "—" */
+  paraOf: (branchId: string) => ParaBicimi;
   many: { id: string; name: string }[] | null;
   till: string;
 }
@@ -83,6 +85,10 @@ async function bellTills(): Promise<BellTills> {
   const named = tills.length > 1;
   return {
     of: (id) => ({ id, name: branches.find((b) => b.id === id)?.name ?? id, named }),
+    paraOf: (id) => {
+      const b = branches.find((x) => x.id === id);
+      return b ? subeParasi(b) : paraBicimi(null);
+    },
     many: scope === ALL_BRANCHES && named ? tills.map(({ id, name }) => ({ id, name })) : null,
     till,
   };
@@ -105,7 +111,6 @@ const kasaHref = (date: string, t: TillOf) => `/panel/kasa?gun=${date}${t.named 
  * yöneticiye her şubenin kasası ayrı.
  */
 async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]> {
-  const para = ANA_PARA_BICIMI;
   const now = new Date();
   const day = businessDate(now);
   // Online kanal seçiliyken kasa satırı yok (şube ayrımı, 27 Kasım 2026): kanalın kasası yok; önceden Tuzla'nın kasası
@@ -169,7 +174,7 @@ async function cashNotifications(user: CurrentUser): Promise<PanelNotification[]
       // Rapor güncellenince yeniden okunmamış olur
       id: `kasa-fark-${last.date}${idPart(t)}-r${last.revision}`,
       kind: last.cashDiff < 0 ? "danger" : "warning",
-      title: titleOf(`Kasa: ${diffText(last.cashDiff, para)}`, t),
+      title: titleOf(`Kasa: ${diffText(last.cashDiff, tills.paraOf(last.branchId))}`, t),
       body: [longDateTR(last.date), last.submittedByName, last.note].filter(Boolean).join(" · "),
       timeLabel: dateTR(last.date),
       unread: true,
@@ -277,7 +282,6 @@ async function staffCashNotifications(now: Date, day: string, reports: CashRepor
  */
 async function cashIntegrityNotifications(reports: CashReportDTO[], day: string, viewer: number, tills: BellTills): Promise<PanelNotification[]> {
   if (!reports.length) return [];
-  const para = ANA_PARA_BICIMI;
   const oldest = reports[reports.length - 1];
   const revised = reports.filter((r) => r.revision > 1).map((r) => r.id);
   const [checks, revisions, proposed, asilposOf] = await Promise.all([
@@ -290,6 +294,7 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
   const timeLabel = (date: string) => (date === day ? "Bugün" : date === yesterday ? "Dün" : dateTR(date));
   const out: PanelNotification[] = [];
   for (const r of reports) {
+    const para = tills.paraOf(r.branchId);
     const c = checks(r);
     if (!c || (r.date !== day && r.date !== yesterday)) continue;
     const t = tills.of(r.branchId);
@@ -305,6 +310,7 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
     });
   }
   for (const r of reports) {
+    const para = tills.paraOf(r.branchId);
     // Onaylanan düzeltme önerisi: "Mehmet önerdi · Ayşe onayladı"
     const late = r.revision > 1 ? lateCorrections(r, revisions.filter((x) => x.reportId === r.id), viewer, para, proposed.get(r.id)) : null;
     if (!late) continue;
@@ -323,6 +329,7 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
   // AsilPOS'tan farklı yazılan (yalnız AsilPOS günlerinde; geçiş günü boşken loadKasaAsilposDays hiçbir günü vermez). Gün
   // sonu raporun kendi şubesinin: Marina'nın raporu Tuzla'nın gün sonuyla karşılaştırılmaz
   for (const r of reports) {
+    const para = tills.paraOf(r.branchId);
     const asilpos = asilposOf?.(r.date, r.branchId).day;
     const diffs = asilpos ? asilposDiffs(r, asilpos) : [];
     if (!asilpos || !diffs.length) continue;
@@ -349,6 +356,7 @@ async function cashIntegrityNotifications(reports: CashReportDTO[], day: string,
     ),
   );
   for (const r of recent) {
+    const para = tills.paraOf(r.branchId);
     const outs = outsOf.get(r.branchId);
     if (!outs) continue;
     // AsilPOS gününde gün sonu gelmediyse (yönetici erken girdi) AsilPOS'un harcamaları Kasadan çıkanlar'a henüz düşmedi:

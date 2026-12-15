@@ -176,9 +176,9 @@ test("D2: Paraşüt ve komisyon 'aynı' hedefleri ve bağı yalnız o tipteki ş
 
 // ---------------------------------------------------------------- D4 ve D+1 zil
 
-test("D4: zil kasa raporunu kasanın para biriminde kasa raporu açıksa sorar; Kenya mağazasında sormaz", () => {
-  for (const b of [tuzla, marina, izmir]) assert.equal(ekranParadaAcik("/panel/kasa", b.currency, b), true, b.id);
-  for (const b of [nairobi, mombasa]) assert.equal(ekranParadaAcik("/panel/kasa", b.currency, b), false, b.id);
+test("D4: zil kasa raporunu kasanın para biriminde kasa raporu açıksa sorar; Kasa raporu hazır (P8a): Kenya'da da şilinle sorar", () => {
+  // Kasa raporu P8a'dan beri "hazır": kapı her şubede geçer; para birimine geçmemiş ekran için kapı kalır
+  for (const b of [tuzla, marina, izmir, nairobi, mombasa]) assert.equal(ekranParadaAcik("/panel/kasa", b.currency, b), true, b.id);
   const kasa = read("src/server/bell/kasa.ts");
   const gate = 'if (tillRow && !ekranParadaAcik("/panel/kasa", tillRow.currency, tillRow)) return [];';
   assert.ok(kasa.includes("const tillRow = till ? known.find((b) => b.id === till) : undefined;"));

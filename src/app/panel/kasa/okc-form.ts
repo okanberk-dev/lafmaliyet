@@ -7,7 +7,9 @@
 import { parseNumberTR } from "@/lib/calc/expr";
 import type { CashReportFields } from "@/lib/cash-report";
 import { normalizeVat, okcFormError, type OkcFormValues, type OkcVatInput, type OkcVatLine } from "@/lib/okc-z";
+import type { ParaBicimi } from "@/lib/format";
 import { kurus } from "@/lib/money";
+import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 
 /** Yazarkasa tutar alanları (formdaki sırayla); döküm `okcT*` / `okcV*` olarak iki sütunda yazılır */
 export const OKC_MONEY_KEYS = ["okcTotal", "okcCash", "okcCard", "okcMealCard", "okcOther", "okcVatTotal", "okcT1", "okcV1", "okcT10", "okcV10", "okcT20", "okcV20"] as const;
@@ -69,9 +71,14 @@ export function okcFigures(v: OkcValues): OkcFormValues & { lines: OkcVatInput[]
  * kalabilir; bir tutar yazıldıysa günlük toplam, nakit ve kredi kartı; oranın toplamı ile KDV'si birlikte, KDV
  * toplamdan büyük değil. Hatalı alan ve metni, yoksa raporun yazarkasa alanları (boşlar null)
  */
-export function okcFieldsOf(v: OkcValues): { fields: Pick<CashReportFields, "okcZNo" | "okcReceipts" | "okcTotal" | "okcVatTotal" | "okcVat" | "okcCash" | "okcCard" | "okcMealCard" | "okcOther"> | null; errors: Partial<Record<OkcKey, string>> } {
+export function okcFieldsOf(v: OkcValues, para: Pick<ParaBicimi, "kesir">): { fields: Pick<CashReportFields, "okcZNo" | "okcReceipts" | "okcTotal" | "okcVatTotal" | "okcVat" | "okcCash" | "okcCard" | "okcMealCard" | "okcOther"> | null; errors: Partial<Record<OkcKey, string>> } {
   const errors: Partial<Record<OkcKey, string>> = {};
   for (const k of OKC_MONEY_KEYS) if (v[k].trim() && amountOf(v[k]) === null) errors[k] = "Geçerli bir tutar yazın (ör. 1.250,50)";
+  // Kesirsiz para biriminde (KES) küsurat reddedilir, sessizce yuvarlanmaz (kasanın öbür tutarları gibi); Türk lirası değişmez
+  for (const k of OKC_MONEY_KEYS) {
+    const n = v[k].trim() ? parseNumberTR(v[k].trim()) : null;
+    if (!errors[k] && n !== null && n >= 0 && kesirAsar(n, para)) errors[k] = KESIRSIZ_TUTAR;
+  }
   if (Object.keys(errors).length) return { fields: null, errors };
   const f = okcFigures(v);
   const message = okcFormError({ ...f, okcVat: f.lines });

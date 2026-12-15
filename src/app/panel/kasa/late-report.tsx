@@ -10,18 +10,17 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { diffKind, diffText, stampTR } from "@/lib/cash-report";
-import { money } from "@/lib/format";
 import type { AsilposDay } from "@/lib/asilpos/prefill";
 import type { ReadingState } from "@/lib/photo-rules";
 import { shortDayTR } from "@/lib/cash-requests";
 import { dayLocativeTR, longDateTR, todayTR } from "@/lib/reminders";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 import { withdrawStaffRequest } from "@/server/actions/staff-requests";
 import type { OwnLate } from "@/server/data/cash-late";
 
 import { CashForm, type LateFormState } from "./cash-form";
 import type { FormPhoto } from "./cash-photos";
 import { DIFF_TONE } from "./cash-summary";
+import { useKasaParasi } from "./kasa-parasi";
 
 /*
  * Personelin geç kasa raporu (docs/KASA-RAPORU.md › Geç rapor): `/panel/kasa?gun=D` dünden eski, raporu girilmemiş bir
@@ -63,6 +62,8 @@ export function LateReport({
   /** Günün kasası AsilPOS (gün sonu gelmediyse yazarkasa Z fotoğrafı istenir) */
   asilposMode?: boolean;
 }) {
+  const para = useKasaParasi();
+  const { money } = para;
   const pendingOwn = own?.status === "pending" ? own : null;
   const [editing, setEditing] = useState(!pendingOwn);
   const [busy, start] = useActionTransition();
@@ -139,7 +140,7 @@ export function LateReport({
             <p className="flex flex-wrap items-center gap-2">
               <span className="text-ink-mute">Kasa farkı</span>
               <Badge tone={DIFF_TONE[diffKind(pendingOwn.cashDiff)]} dot>
-                {diffText(pendingOwn.cashDiff, ANA_PARA_BICIMI)}
+                {diffText(pendingOwn.cashDiff, para)}
               </Badge>
             </p>
             {pendingOwn.message ? <p className="break-words text-ink-soft">Neden: {pendingOwn.message}</p> : null}

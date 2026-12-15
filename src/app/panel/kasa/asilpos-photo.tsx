@@ -8,10 +8,11 @@ import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
-import { money } from "@/lib/format";
 import { ASILPOS_PHOTO_TEXT, photoSourceText, photoUnsureText, type AsilposPhotoCheck, type AsilposPhotoNeed } from "@/lib/asilpos/foto";
 import { MAX_OKC_PHOTOS, type ReadingState } from "@/lib/photo-rules";
 import { attachAsilposDayPhoto, setAsilposBankPos } from "@/server/actions/cash-report";
+
+import { useKasaParasi } from "./kasa-parasi";
 
 /**
  * AsilPOS gününün gün sonu fotoğrafı (sahibin isteği, 24 Kasım 2026; docs/ASILPOS.md › Gün sonu otomasyonu): kasa raporu
@@ -39,6 +40,7 @@ export function AsilposPhotoCard({
    */
   admin?: { check: AsilposPhotoCheck | null; bankPos: number | null; canWrite: boolean } | null;
 }) {
+  const { money } = useKasaParasi();
   const up = usePhotoUpload();
   const [pending, start] = useActionTransition();
   const full = state.attached >= MAX_OKC_PHOTOS;
@@ -104,6 +106,7 @@ export function AsilposPhotoCard({
  * yöneticide, `onWrite`) "Banka POS'a yaz"
  */
 function AdminCheck({ check, bankPos, onWrite, busy }: { check: AsilposPhotoCheck | null; bankPos: number | null; onWrite: ((amount: number) => void) | null; busy: boolean }) {
+  const { money } = useKasaParasi();
   if (!check) return <p className="text-[13px] text-ink-mute">Fiş fotoğrafı yok.</p>;
   const head =
     check.state === "uyumlu"

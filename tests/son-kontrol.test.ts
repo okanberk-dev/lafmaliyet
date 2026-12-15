@@ -158,7 +158,7 @@ test("Kasa sayfası: AsilPOS gününde personel ekle düğmeleri yerine kısa sa
   const outs = read("src/app/panel/kasa/cash-outs.tsx");
   assert.match(outs, /\{asilposEntryClosed \? \(\n\s+<p[^>]*>\n\s+<Info[^>]*\/>\n\s+\{ASILPOS_STAFF_ENTRY_LINE\}\n\s+<\/p>\n\s+\) : canEdit \|\| \(staffActs && locked\) \? \(/);
   // Fiş fotoğrafı ekle (AsilPOS satırına da) ekleme kuralından bağımsız
-  assert.match(outs, /staffActs && storage && !o\.locked && o\.kind === "harcama" && o\.photoId === null/);
+  assert.match(outs, /staffReceipt && storage && !o\.locked && o\.kind === "harcama" && o\.photoId === null/);
 });
 
 test("sunucu: personelin AsilPOS gününe ekleme yolu (doğrudan, istek, taşıma) kapıda reddedilir; geri alma ve eski gün listesi", () => {

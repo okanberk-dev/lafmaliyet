@@ -9,8 +9,8 @@
 // (b) Nairobi kapsamında (seçili ya da adıyla sorulan) MCP, asistan, işlem kartı, dışa aktarım ve muhasebe paketi kapalı
 //     metni verir: hiçbir tutar, "₺" ve "TL" yok. "Tümü"de Nairobi'nin tutarı yok.
 // (c) Para dışı araç (vardiya, vardiya kartı) "Tümü"de Nairobi'yi göstermeye devam eder; Nairobi kapsamında açık.
-// (d) Gün sonu ve kasa raporu e-postası Nairobi için tetiklenmez (günü kabul edilmez: tests/asilpos-gun-para-birimi-db.test.ts;
-//     elle rapor ve yeniden gönderim P3'te kapalı).
+// (d) Kasa raporu e-postası Nairobi'de KES ile gider (P8a; ₺ ve "TL" yok); gün sonu e-postası Nairobi için tetiklenmez
+//     (günü kabul edilmez: tests/asilpos-gun-para-birimi-db.test.ts).
 //
 // PARA_CIKTI_TEST_DATABASE_URL verilmezse atlanır (npm run test:db onu TEST_DATABASE_URL'e bağlar).
 // Çalıştırma: PARA_CIKTI_TEST_DATABASE_URL=postgres://localhost/postgres npx tsx --test tests/para-cikti-db.test.ts
@@ -302,15 +302,22 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
 
   // ---------------------------------------------------------------- (d) Gün sonu ve kasa raporu e-postası
 
-  test("(d) gün sonu ve kasa raporu e-postası Nairobi için tetiklenmez", async () => {
-    const bas = o.giden.length;
-    // Elle girilmiş (fikstürde doğrudan yazılmış) Nairobi raporunun yeniden gönderimi P3'te kapalı
+  test("(d) kasa raporu e-postası Nairobi'de KES; gün sonu e-postası Nairobi için tetiklenmez", async () => {
+    // Elle girilmiş (fikstürde doğrudan yazılmış) Nairobi raporunun yeniden gönderimi P8a'da açık: şubenin para biriminde
+    const { saveCashSettings } = await import("../src/server/data/cash-reports");
+    await saveCashSettings({ recipients: ["kasa-nairobi@ornek.com"], emailEnabled: true }, "nairobi");
     const [rapor] = await o.db.select({ id: s.cashReports.id }).from(s.cashReports).where(eq(s.cashReports.branchId, "nairobi")).limit(1);
     await girisYap(o, o.users.admin, "nairobi");
     const { resendCashReportEmail } = await import("../src/server/actions/cash-report");
+    const once = o.giden.length;
     const r = await resendCashReportEmail(rapor.id);
-    assert.equal(r.ok, false);
-    assert.match((r as { error: string }).error, /para biriminde henüz kullanılamıyor/);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    const kasa = o.giden.slice(once);
+    assert.equal(kasa.length, 1);
+    assert.deepEqual(kasa[0].to, ["kasa-nairobi@ornek.com"]);
+    assert.doesNotMatch(`${kasa[0].subject} ${kasa[0].html} ${kasa[0].text}`, /₺|\bTL\b/);
+    assert.match(kasa[0].text, /KES/);
+    const bas = o.giden.length;
     // AsilPOS günü: Nairobi'nin günü kabul edilmez (503 currency_not_ready; tests/asilpos-gun-para-birimi-db.test.ts), saklanan
     // gün olmadığı için geçiş günü verilse de gün sonu e-postası oluşmaz
     const { putBranchSetting } = await import("../src/server/branch-settings");
@@ -319,7 +326,7 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     const { sendDayEndEmail } = await import("../src/server/asilpos/gun-sonu");
     assert.equal(await sendDayEndEmail(o.db, o.seed.d2, "nairobi", "human", SIMDI, { noPavoWait: true }), "skipped");
     await o.db.delete(s.branchSettings).where(and(eq(s.branchSettings.grp, ASILPOS_GROUP.id), eq(s.branchSettings.branchId, "nairobi")));
-    assert.equal(o.giden.length, bas, "Nairobi için e-posta gitti");
+    assert.equal(o.giden.length, bas, "Nairobi için gün sonu e-postası gitti");
   });
 
   // ---------------------------------------------------------------- (a) Haftalık özet
