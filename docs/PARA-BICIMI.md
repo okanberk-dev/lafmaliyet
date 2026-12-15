@@ -275,8 +275,13 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
       `saveInvestment`) ve harcama (ekle, düzelt, taşı, sil, geri al, `convertFixedToMonthly`) bundan geçer; kuruşsuz para
       biriminde küsurat `KESIRSIZ_TUTAR`.
     - Sabit giderin Türkiye'ye özgü alanı yabancı şubenin kaydına `YABANCI_GIDER_ALANI` ile reddedilir; o kalem için
-      Ödemeler'e hatırlatıcı açılmaz.
+      Ödemeler'e hatırlatıcı açılmaz: aday listesinde yok, `addFixedExpenseReminder` Ödemeler'in para kapısıyla reddeder.
+      Hatırlatıcının ada göre eşlenmesi (`followedAmount`, `loadFixedForReminders().all`) yalnız Türk lirası kalemlerine
+      bakar: aynı adlı Kenya kalemi Türkiye hatırlatıcısının tutarını ya da kayma uyarısını değiştirmez.
     - Harcamayı faturaya bağlayan yol (`writeCashOutInvoiceExpense`) Faturalar'ın kapısına taşındı (aynı ret metni).
+    - "Tümü" Türk lirası gösterir (P4): Aylık harcamalar'ın yazılmamış kart harcaması uyarısı
+      (`loadUnwrittenCardExpenses`) ve Zayi'nin AsilPOS ikram araması (`loadDayAsilposIkram`) "Tümü"de yalnız ana para
+      birimli şubelere bakar (Kenya günü P12'ye kadar kabul edilmediği için bugün görünür fark yok).
     - Zayi kaydı tutar taşımaz: zayi eyleminin para kapısı kaldırıldı (tipin kapısı sürer); geç kayıt ve silme isteği
       Onaylar'ın kapısından geçer.
     - Gelir-gider'in elle hücresi (`setPnlCell`) yabancı para birimli şubenin sabit giderine (`fixed:<id>`,
