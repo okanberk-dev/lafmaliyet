@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { FARK_SUZGECLERI, type FarkSuzgeci } from "@/lib/perakende/sayim-onay";
-import { onayMetinleri, sayiYaz, type OnayMetinleri } from "@/lib/perakende/sayim-onay-metin";
+import { degerYaz, onayMetinleri, sayiYaz, type DegerParasi, type OnayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import type { FarkListesi as FarkListesiVerisi, FarkSatiri } from "@/server/perakende/stok-belgesi";
@@ -13,11 +13,16 @@ import type { FarkListesi as FarkListesiVerisi, FarkSatiri } from "@/server/pera
 /*
  * Fark listesi (KP-48b; yalnız `stok.onay`, incelemeden sonra): ürün (ad, nitelik, barkod), sayılan, beklenen, fark. Süzgeçler,
  * arama ve sayfalar sunucuda (adres: ?suzgec=&ara=&sayfa=): 12.000 satırlık sayımda da sayfaya en çok 50 satır gelir, telefon
- * akıcı kalır (docs/MAGAZA-STOK.md › Bitiş ve onay ekranı › Ölçüm). Telefonda kart, sm ve üstünde tablo. Para değeri yok
+ * akıcı kalır (docs/MAGAZA-STOK.md › Bitiş ve onay ekranı › Ölçüm). Telefonda kart, sm ve üstünde tablo.
+ *
+ * Farkın para değeri (KP-24b) YALNIZ yöneticide: veri katmanı müdürün yanıtına değer koymaz, bu bileşen de değeri yalnız
+ * `liste.ozet.deger` ve `para` varken çizer (özette eksiğin, fazlanın ve net değer; tabloda sütun, kartta satır). Müdürün ve
+ * personelin ekranı değersiz haliyle aynı
  */
 
-export function FarkListesi({ liste, dil, yol }: { liste: FarkListesiVerisi; dil: SubeDili; yol: string }) {
+export function FarkListesi({ liste, dil, yol, para }: { liste: FarkListesiVerisi; dil: SubeDili; yol: string; para?: DegerParasi }) {
   const om = onayMetinleri(dil);
+  const deger = liste.ozet.deger && para ? { ...liste.ozet.deger, para } : null;
   const s = (n: number) => sayiYaz(n, dil);
   const adres = (d: { suzgec?: FarkSuzgeci; ara?: string; sayfa?: number }) => {
     const q = new URLSearchParams();
@@ -46,6 +51,21 @@ export function FarkListesi({ liste, dil, yol }: { liste: FarkListesiVerisi; dil
         <Kutu deger={s(liste.ozet.eksik)} ad={om.ozet.eksik} veri="eksik" />
         <Kutu deger={s(liste.ozet.fazla)} ad={om.ozet.fazla} veri="fazla" />
       </dl>
+      {deger ? (
+        <section className="flex flex-col gap-2" aria-label={om.deger.baslik} data-fark-degeri={deger.net}>
+          <dl className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">
+            <Kutu deger={degerYaz(deger.eksik, deger.para)} ad={om.deger.eksik} veri="eksik-deger" ton={deger.eksik > 0 ? "eksik" : "yok"} />
+            <Kutu deger={degerYaz(deger.fazla, deger.para)} ad={om.deger.fazla} veri="fazla-deger" ton={deger.fazla > 0 ? "fazla" : "yok"} />
+            <Kutu deger={degerYaz(deger.net, deger.para, true)} ad={om.deger.net} veri="net-deger" ton="yok" />
+          </dl>
+          <p className="text-sm text-ink-mute">{om.deger.not}</p>
+          {deger.maliyetsiz > 0 ? (
+            <p className="text-sm text-ink-soft" data-fark-maliyetsiz={deger.maliyetsiz}>
+              {om.deger.maliyetsiz(deger.maliyetsiz)}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       <nav className="-mx-1 flex flex-wrap gap-1.5 px-1" aria-label={om.farkBaslik} data-fark-suzgecleri="">
         {suzgecler.map((x) => (
@@ -99,6 +119,12 @@ export function FarkListesi({ liste, dil, yol }: { liste: FarkListesiVerisi; dil
                   <Sayi ad={om.beklenen} deger={x.beklenen == null ? "—" : s(x.beklenen)} />
                   <Sayi ad={om.fark} deger={farkYaz(x, s)} ton={farkTonu(x)} />
                 </div>
+                {deger ? (
+                  <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm" data-satir-degeri="">
+                    <span className="text-xs text-ink-mute">{om.deger.sutun}</span>
+                    <span className={cn("font-semibold tabular-nums [overflow-wrap:anywhere]", tonSinifi(degerTonu(x)))}>{satirDegeriYaz(x, deger.para, om)}</span>
+                  </p>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -118,6 +144,11 @@ export function FarkListesi({ liste, dil, yol }: { liste: FarkListesiVerisi; dil
                   <th scope="col" className="px-4 py-2 text-right font-medium">
                     {om.fark}
                   </th>
+                  {deger ? (
+                    <th scope="col" className="px-4 py-2 text-right font-medium">
+                      {om.deger.sutun}
+                    </th>
+                  ) : null}
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -129,6 +160,11 @@ export function FarkListesi({ liste, dil, yol }: { liste: FarkListesiVerisi; dil
                     <td className="px-3 py-2.5 text-right align-top tabular-nums">{x.sayilmadi ? "—" : s(x.sayilan)}</td>
                     <td className="px-3 py-2.5 text-right align-top tabular-nums">{x.beklenen == null ? "—" : s(x.beklenen)}</td>
                     <td className={cn("px-4 py-2.5 text-right align-top font-semibold tabular-nums", tonSinifi(farkTonu(x)))}>{farkYaz(x, s)}</td>
+                    {deger ? (
+                      <td className={cn("px-4 py-2.5 text-right align-top font-semibold whitespace-nowrap tabular-nums", tonSinifi(degerTonu(x)))} data-satir-degeri="">
+                        {satirDegeriYaz(x, deger.para, om)}
+                      </td>
+                    ) : null}
                   </tr>
                 ))}
               </tbody>
@@ -178,6 +214,21 @@ function farkYaz(x: FarkSatiri, s: (n: number) => string): string {
   return "0";
 }
 
+/** Satırın değerinin tonu: eksik kırmızı, fazla yeşil; maliyetsiz ve değere girmeyen soluk */
+function degerTonu(x: FarkSatiri): Ton {
+  const d = x.deger;
+  if (!d || d.tur !== "tutar" || d.tutar === 0) return "yok";
+  return d.tutar < 0 ? "eksik" : "fazla";
+}
+
+/** Satırın değeri: işaretli tutar, "Maliyet yok" ya da (değere girmeyen satırda) "—" */
+function satirDegeriYaz(x: FarkSatiri, para: DegerParasi, om: OnayMetinleri): string {
+  const d = x.deger;
+  if (!d || d.tur === "yok") return "—";
+  if (d.tur === "maliyetsiz") return om.deger.satirMaliyetsiz;
+  return degerYaz(d.tutar, para, true);
+}
+
 function UrunHucresi({ x, om }: { x: FarkSatiri; om: OnayMetinleri }) {
   const alt = [x.nitelik, x.barkod ?? x.sku].filter(Boolean).join(" · ");
   return (
@@ -207,11 +258,12 @@ function Sayi({ ad, deger, ton = "yok" }: { ad: string; deger: string; ton?: Ton
   );
 }
 
-function Kutu({ deger, ad, veri }: { deger: string; ad: string; veri: string }) {
+function Kutu({ deger, ad, veri, ton }: { deger: string; ad: string; veri: string; ton?: Ton }) {
   return (
     <div className="flex min-w-0 flex-col-reverse rounded-2xl bg-surface px-3 py-2.5 ring-1 ring-line" data-ozet={veri}>
       <dt className="text-xs break-words text-ink-mute">{ad}</dt>
-      <dd className="text-xl font-semibold text-ink tabular-nums">{deger}</dd>
+      {/* Ton yalnız değer kutularında (yönetici); adet kutuları bugünkü sınıfla */}
+      <dd className={ton ? cn("text-xl font-semibold tabular-nums [overflow-wrap:anywhere]", ton === "yok" ? "text-ink" : tonSinifi(ton)) : "text-xl font-semibold text-ink tabular-nums"}>{deger}</dd>
     </div>
   );
 }

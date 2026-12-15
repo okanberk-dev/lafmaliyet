@@ -48,7 +48,21 @@ import {
 } from "@/lib/perakende/stok-belgesi";
 import { ayniBelgeNolar, tamamlamaEngelleri, tamamlamaEngeliMetni, tamamlamaOzeti, type TamamlamaEngeli, type TamamlamaSatiri } from "@/lib/perakende/mal-kabul";
 import type { MagazaGunu } from "@/lib/perakende/magaza-gunu";
-import { BELGE_DEGISTI, farkOzeti, ikiKezSayilmisOlabilir, onayaGirer, surumTutar, type FarkOzeti, type FarkSuzgeci, type SayimCihazi } from "@/lib/perakende/sayim-onay";
+import {
+  BELGE_DEGISTI,
+  farkDegeri,
+  farkOzeti,
+  farkSatirDegeri,
+  ikiKezSayilmisOlabilir,
+  onayaGirer,
+  surumTutar,
+  type FarkDegeri,
+  type FarkOzeti,
+  type FarkSatirDegeri,
+  type FarkSuzgeci,
+  type OnaySatiri,
+  type SayimCihazi,
+} from "@/lib/perakende/sayim-onay";
 import type { SozlukSatiri } from "@/lib/perakende/sayim-sozluk";
 import { KOR_SAYIM_DURUMLARI, type AcikSayimKapsami } from "@/lib/perakende/urun-ekrani";
 import { gunlukHatasi, KASA_KISI_ADI, kasaStokDurumu, kasaStokKey, kasaStokUyarisi, type KasaStokDurumu } from "@/lib/perakende/stok-kasa";
@@ -58,6 +72,7 @@ import { currentVia } from "@/server/activity-via";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
+import { maliyetGorur } from "./katalog";
 import { kasayaSigmaz } from "./stok-kasa-cikti";
 
 /**
@@ -1672,11 +1687,14 @@ export interface FarkSatiri {
   kapsamDisi: boolean;
   ikiKez: boolean;
   uygulanmadi: string | null;
+  /** Farkın para değeri (KP-24b): yalnız yöneticinin yanıtında anahtar var */
+  deger?: FarkSatirDegeri;
 }
 
 export interface FarkListesi {
   belge: { id: number; durum: BelgeDurumu; surum: number; kapsam: "tam" | "bolum"; egitim: boolean | null; sayilmayanlar: string | null; sonucVar: boolean };
-  ozet: FarkOzeti & { ikiKez: number; bilinmeyen: number; uygulanmadi: number; satir: number };
+  /** `deger` (farkın para değeri, bütün belgenin satırlarından; KP-24b) yalnız yöneticinin yanıtında */
+  ozet: FarkOzeti & { ikiKez: number; bilinmeyen: number; uygulanmadi: number; satir: number; deger?: FarkDegeri };
   /** Süzgeç başına satır sayısı (aramasız) */
   sayilar: Record<FarkSuzgeci, number>;
   suzgec: FarkSuzgeci;
@@ -1694,7 +1712,11 @@ export interface FarkListesi {
  * Fark listesi (yalnız `stok.onay`; kör sayımın tersi): kasanın sonucuyla satırlar (ürün, nitelik, barkod, sayılan, beklenen,
  * fark), süzgeçler (hepsi, fark olan, sayılmayan, iki kez sayılmış olabilir, bilinmeyen barkod, kasada yok, uygulanmayan), ada,
  * barkoda ya da stok koduna göre arama, sayfalama (sunucuda süzülür: 12.000 satırlık ve fazlası sayılmayanlı sayımda da telefona
- * en çok bir sayfa gider). Özet ve onayın sayıları `farkOzeti`'nden (onay da aynısını yazar). Belge sayım ve bu şubenin olmalı
+ * en çok bir sayfa gider). Özet ve onayın sayıları `farkOzeti`'nden (onay da aynısını yazar). Belge sayım ve bu şubenin olmalı.
+ *
+ * Farkın para değeri (KP-24b; KP-56 S5) YALNIZ yöneticide (`maliyetGorur`): bugünkü alış maliyeti hafif sorgunun yanında tek
+ * seferde okunur, özete bütün belgenin değeri (`farkDegeri`), sayfanın satırlarına satırın değeri eklenir. Müdürün sorgusu
+ * `alis_maliyeti`'ni hiç seçmez, yanıtında değer ve maliyet anahtarı yoktur. Onay ve işlem geçmişi para yazmaz
  */
 export async function farkListesi(
   kisi: StokKisisi,
@@ -1708,8 +1730,17 @@ export async function farkListesi(
   const sr = s.magazaStokBelgeSatirlari;
   const o = s.magazaStokOkutmalari;
   const u = s.perakendeUrunler;
+  const deger = maliyetGorur(kisi.role);
+  const hafifAlanlar = { urunId: sr.urunId, sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, fark: sr.fark, beklenen: sr.beklenen, uygulanmadi: sr.uygulanmadi };
   const [hafif, bolumlu, bilinmeyenHam] = await Promise.all([
-    db.select({ urunId: sr.urunId, sayilmadi: sr.sayilmadi, kasadaYok: sr.kasadaYok, karar: sr.karar, fark: sr.fark, beklenen: sr.beklenen, uygulanmadi: sr.uygulanmadi }).from(sr).where(eq(sr.belgeId, b.id)),
+    // Yalnız yöneticide hafif sorgu ürünün bugünkü alış maliyetini de seçer (tek seferde); müdürün sorgusu alis_maliyeti'ni hiç seçmez
+    deger
+      ? db
+          .select({ ...hafifAlanlar, maliyet: u.alisMaliyeti })
+          .from(sr)
+          .leftJoin(u, eq(u.id, sr.urunId))
+          .where(eq(sr.belgeId, b.id))
+      : (db.select(hafifAlanlar).from(sr).where(eq(sr.belgeId, b.id)) as Promise<(OnaySatiri & { urunId: number; uygulanmadi: string | null; maliyet?: number | null })[]>),
     // İki kez sayılmış olabilir: bölümü yazılmış, geri alınmamış okutmaların (ürün, bölüm, cihaz) üçlüleri
     db
       .selectDistinct({ urunId: o.urunId, bolum: o.bolum, cihaz: o.cihaz })
@@ -1749,7 +1780,14 @@ export async function farkListesi(
     sayilmayanlar: b.sayilmayanlar,
     sonucVar: !!b.sonucAt || hafif.some((x) => x.beklenen != null),
   };
-  const ozet = { ...oz, ikiKez: satirdaIkiKez, bilinmeyen: bilinmeyenler.length, uygulanmadi: sayilar.uygulanmadi, satir: hafif.length };
+  const ozet = {
+    ...oz,
+    ikiKez: satirdaIkiKez,
+    bilinmeyen: bilinmeyenler.length,
+    uygulanmadi: sayilar.uygulanmadi,
+    satir: hafif.length,
+    ...(deger ? { deger: farkDegeri(hafif) } : {}),
+  };
   const ortak = { belge, ozet, sayilar, suzgec, ara, sayfa, boy };
   if (suzgec === "bilinmeyen") {
     const aranan = ara.toLocaleLowerCase("en");
@@ -1794,10 +1832,20 @@ export async function farkListesi(
       .offset((sayfa - 1) * boy),
     db.select({ n: count() }).from(sr).innerJoin(u, eq(u.id, sr.urunId)).where(where),
   ]);
+  // Satırın değeri hafif satırdan (onaya girip girmediği ve maliyet: karar ve maliyet sayfanın sorgusunda yok). Hafif ile
+  // sayfanın satırları ayrı okunur: arada kasa satırları yeniden yazdıysa sayfadaki ürün hafifte olmayabilir; o zaman maliyet
+  // bilinmez, "Maliyet yok" demek yanlış iddia olur: satır değersiz ("—") çizilir, özet de o satırı saymamıştır
+  const hafifOf = deger ? new Map(hafif.map((x) => [x.urunId, x] as const)) : null;
+  const hafifDegeri = (h: (typeof hafif)[number] | undefined): FarkSatirDegeri => (h ? farkSatirDegeri(h, h.maliyet) : { tur: "yok" });
   return {
     ...ortak,
     toplam: Number(n),
-    satirlar: rows.map(({ nitelikler, ...x }) => ({ ...x, nitelik: niteliklerOzeti(nitelikler), ikiKez: ikiKezSet.has(x.urunId) })),
+    satirlar: rows.map(({ nitelikler, ...x }) => ({
+      ...x,
+      nitelik: niteliklerOzeti(nitelikler),
+      ikiKez: ikiKezSet.has(x.urunId),
+      ...(hafifOf ? { deger: hafifDegeri(hafifOf.get(x.urunId)) } : {}),
+    })),
     bilinmeyenler: [],
   };
 }

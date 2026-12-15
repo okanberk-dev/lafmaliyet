@@ -16,7 +16,7 @@ import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimMetinleri, sayimSayfaBasligi } from "@/lib/perakende/sayim-metin";
 import { aramaOku, FARK_SAYFA_BOYU, farkSuzgeciOku, sayfaOku } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
-import type { SubeDili } from "@/lib/sube-tipi";
+import { ulkeOf, type SubeDili } from "@/lib/sube-tipi";
 import { beklenenGorur, farkListesi, sayimBasligi, sayimSonrasi, type SayimBasligi, type SayimSonrasi } from "@/server/perakende/stok-belgesi";
 import { UserError } from "@/server/user-error";
 import { selectedBranchRow } from "@/server/branch-scope";
@@ -35,7 +35,8 @@ export async function generateMetadata({ params }: PageProps<"/panel/magaza/sayi
  * yetkili onaylayacak" görür, sayılan dışında rakam görmez (kör sayım: sayfa ve RSC yükünde beklenen, fark ve stok yok).
  * Yetkili (`stok.onay`) kasanın bekleme nedenini, fark listesini (süzgeç, arama, sayfa: adreste), onayı ve eylemleri görür.
  * Açılış sayımı sürerken yetkiliye "Load counts from a file" (KP-48c; ekrana yalnız bir bayrak gider). Başka şubenin belgesi
- * "bulunamadı"
+ * "bulunamadı". Farkın para değeri (KP-24b) yalnız yöneticide: veri katmanı değeri yalnız ona koyar, şubenin para birimi
+ * (`para`) yalnız değer varken bileşenlere verilir (müdürün sayfası ve RSC yükü değersiz haliyle aynı)
  */
 export default function SayimPage({ params, searchParams }: PageProps<"/panel/magaza/sayim/[id]">) {
   return (
@@ -110,6 +111,8 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   const y = sonra.yetkili;
   const liste =
     y && sonra.durum !== "kasada" ? await farkListesi(kisi, belge.id, k.sube.id, { suzgec: farkSuzgeciOku(ilk(q.suzgec)), ara: aramaOku(ilk(q.ara)), sayfa: sayfaOku(ilk(q.sayfa)), boy: FARK_SAYFA_BOYU }) : null;
+  // Şubenin para birimi (yalnız yöneticinin değeri için; Stok özeti'nin kuralı: paraBicimi)
+  const para = liste?.ozet.deger ? { currency: k.sube.currency ?? ulkeOf(k.sube.country).paraBirimi, yerel: k.yerel } : undefined;
   return (
     <div lang={k.dil} className="flex flex-col gap-4" data-sayim-durumu={sonra.durum}>
       <div>{baslik}</div>
@@ -117,10 +120,10 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
       <SayimDurumKarti sonra={sonra} dil={k.dil} yerel={k.yerel} yol={yol} />
       {y ? <SayimEylemleri belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} /> : null}
       {y && liste && sonra.durum === "incelemede" ? (
-        <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true} kasa={y.kasa} />
+        <SayimOnayPaneli belgeId={belge.id} surum={sonra.surum} dil={k.dil} ozet={liste.ozet} egitim={y.egitim === true} kasa={y.kasa} {...(para ? { para } : {})} />
       ) : null}
       {y && sonra.durum === "kasada" ? <p className="text-sm text-ink-mute">{om.farkHazirDegil}</p> : null}
-      {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} /> : null}
+      {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} /> : null}
     </div>
   );
 }

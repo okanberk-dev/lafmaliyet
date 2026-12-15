@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.83.0 (15 Aralık 2026)
+
+- Mağazada sayım onayında yönetici artık eksiğin, fazlanın ve net farkın bugünkü alış maliyetiyle değerini, her satırda farkın tutarını ve sıfırlanacak ürünlerin değerini mağazanın para birimiyle görüyor; alış maliyeti girilmemiş ürünler sayıyla belirtiliyor. Mağaza müdürü ve personel tutar görmüyor.
+
 ## 0.82.1 (15 Aralık 2026)
 
 - İngilizce kullanılan mağazanın Stok özeti sayfasında sayı bir olduğunda yazılar artık doğru tekil biçimde çıkıyor ("1 products" yerine "1 product").

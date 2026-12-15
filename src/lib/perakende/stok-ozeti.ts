@@ -7,7 +7,8 @@
  * - Katalogda olmayan kimlik "bilinmeyen ürün" satırı olur (kasa özeti yazarken şubenin ürünlerine süzer; yine de gelirse
  *   gizlenmez). Arşivdeki ürün işaretli satırdır.
  * - Değer YALNIZ istenince hesaplanır (veri katmanı yalnız yöneticide ister: KP-56 S5): miktarı sıfırdan büyük ve alış
- *   maliyeti girilmiş ürünlerde `miktar × alış maliyeti` (alt birimde, yuvarlanmış). Maliyeti boş üründe değer yok ve toplamda
+ *   maliyeti girilmiş ürünlerde `miktar × alış maliyeti` (alt birimde, yuvarlanmış; kural src/lib/perakende/maliyet-tutari.ts,
+ *   sayım onayının farkın değeriyle ortak). Maliyeti boş üründe değer yok ve toplamda
  *   "maliyeti girilmemiş N ürün" notu. Eksiye düşen ürün değere katılmaz (stoğun değeri eksi olamaz; ayrı sayılır).
  * - Süzgeç (tümü, tükenen, eksi), arama ve 50'lik sayfa sunucuda; istemciye yalnız sayfanın satırları gider.
  *
@@ -15,6 +16,7 @@
  */
 
 import { aramaMetni, barkodYaz, urunKoduYaz, type UrunNiteligi } from "./katalog";
+import { maliyetGirilmis, maliyetTutari } from "./maliyet-tutari";
 
 /** Ekranın süzgeçleri: tümü, tükenen (miktar sıfır), eksiye düşen */
 export const STOK_SUZGECLERI = ["tumu", "tukenen", "eksi"] as const;
@@ -176,11 +178,11 @@ export function stokOzetiHesapla(bakiyeler: readonly (readonly [number, number])
         satir.deger = { tur: "eksi" };
         deger.eksi += 1;
       } else if (durum === "tukenen") satir.deger = { tur: "tutar", tutar: 0 };
-      else if (maliyet == null || !Number.isFinite(maliyet)) {
+      else if (!maliyetGirilmis(maliyet)) {
         satir.deger = { tur: "maliyetsiz" };
         deger.maliyetsiz += 1;
       } else {
-        const tutar = Math.round(miktar * maliyet);
+        const tutar = maliyetTutari(miktar, maliyet);
         satir.deger = { tur: "tutar", tutar };
         deger.toplam += tutar;
       }

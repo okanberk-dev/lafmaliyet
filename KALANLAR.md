@@ -68,7 +68,7 @@ harcaması varsa uyarı çıkar, şirket tipi "şahıs" seçilirse Ödemeler'in 
 | `magaza-secici-kapsami` | KP-56'nın şube seçicisi: kasa, vardiya ve stok sayfalarının şube sorusu `gorunurSubeler`'den (şubesiz personele mağaza çıkmaz); stok sayfalarında yalnız ekranın açık olduğu şubeler (mağaza kimseye çıkmaz), tek kafede soru yok | ✓ 14 Ara ana dalda (5ded7934) elle koştu: `scripts/magaza-yetkileri-e2e.ts` 119 denetimin hepsi geçti (şubesiz personelin kasa, vardiya ve dört stok sayfasındaki sorusu çerezli ve çerezsiz, 320 px'te taşma ve 44 px) |
 | `magaza-belge-bildirimi` | KP-53: onay bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı zilde ("Onaylar") ve telefonda (Onay bildirimleri); alıcı yönetici ve o mağazanın müdürü; kafe zili aynı | — |
 | `magaza-menu-ucu` | KP-22'nin panel payı: perakende şubede kasanın menü ucu kataloğu `r<id>` kalemleriyle verir, katalog yazımları menü işaretini aynı işlemde oynatır; kafe yanıtı ve sabit testleri aynı. Türkiye'deki mağazanın ürünleri gönderilmez (`kdv_yok`; soru 14 Aralık'ta yanıtlandı, `magaza-kdv` dalı) | KP-22'nin kasa payı (`lafpos`: mağaza alanlarının kasanın ürün tablosuna yazılması, `docs/03-ENTEGRASYON.md` §4e/§4i) |
-| `magaza-stok-ekrani` | KP-24a: Stok özeti ekranı (`/panel/magaza/stok`; yönetici değerle, müdür değersiz, personel açamaz) | KP-24b (sayım onayında farkın para değeri). ✓ 14 Ara tarayıcıda bakıldı (KES mağazası, yönetici ve müdür, 320/768/1280 px): taşma yok, dokunmatik hedefler 44 px, değer yalnız yöneticide, "₺" yok; İngilizce metinlerde "1 products" gibi çoğul hatası bulundu, 0.81.1 ile düzeltildi |
+| `magaza-stok-ekrani` | KP-24a: Stok özeti ekranı (`/panel/magaza/stok`; yönetici değerle, müdür değersiz, personel açamaz) | KP-24b (sayım onayında farkın para değeri; sonra yapıldı: dal `kp24b-fark-degeri`, okanberk-dev/lafmaliyet#474, aşağıda). ✓ 14 Ara tarayıcıda bakıldı (KES mağazası, yönetici ve müdür, 320/768/1280 px): taşma yok, dokunmatik hedefler 44 px, değer yalnız yöneticide, "₺" yok; İngilizce metinlerde "1 products" gibi çoğul hatası bulundu, 0.81.1 ile düzeltildi |
 
 **Mağaza KDV'si (14 Ara; okanberk-dev/lafmaliyet#473, sahibin izniyle 15 Ara gece turunda birleşti):** dal `magaza-kdv`,
 taban ana dal 5ded7934 (0.81.0, #471 birleşti), sürüm **0.82.0**, göç yok.
@@ -91,9 +91,16 @@ taban ana dal 5ded7934 (0.81.0, #471 birleşti), sürüm **0.82.0**, göç yok.
   kuralının okuması; (5) farkın ve stoğun para değeri (varsayım: yalnız yönetici, KP-24).
 
 **Açık kalanlar:** Vergi: Ocak'ta 2027 kural dosyası (§6 Takvim). Ödemeler'in vergi şablonları, KP-56'nın şube seçicisi ve
-mağazanın "onay bekliyor" bildirimi (KP-53) #471 ile birleşti. Mağaza paketinden bilerek kalanlar: KP-24b ve KP-22'nin kasa payı
+mağazanın "onay bekliyor" bildirimi (KP-53) #471 ile birleşti. Mağaza paketinden bilerek kalanlar: KP-22'nin kasa payı
 (`lafpos`). Şube seçicisinin tarayıcı adımı, Stok özeti'nin telefon ve tablet görünümü ve kart uyarısının görünümü 14 Ara'da
 bakıldı (tablonun son sütunu).
+
+**KP-24b (sayım onayında farkın para değeri, yalnız yönetici) yapıldı:** dal `kp24b-fark-degeri` (ana daldan, 0.81.0 üstüne),
+sürüm **0.83.0** (okanberk-dev/lafmaliyet#474; #473 ve #472'den sonra birleşir), göç yok. Yönetici sayım ekranında ve onay penceresinde eksiğin, fazlanın ve net
+değeri (Sıfırla seçiliyse sıfırlanacakların değeri ve sıfırlama dahil net) bugünkü alış maliyetiyle görür; müdürün yanıtı ve
+sorgusu maliyetsiz; sayım ekranı para sınıfında `hazir` (KES mağazasında açık). İki bağımsız incelemenin bulguları işlendi.
+Bilerek kalan: satır kararı `ret` olan sayılmayan satır (bugün yazan kod yolu yok) adet özetinde ve değerde sıfırlanacaklara
+sayılıyor, kasanın sıfırlama listesi saymıyor; düzeltilecekse `farkOzeti`, `farkDegeri` ve `sayimiOnayla` birlikte (ayrı iş).
 
 **iz denetimi:** bu ortam PR gövdelerinin sonuna kendi araç satırını eklemeye devam ediyor; bu oturumun bütün PR'larında
 "iz denetimi" yalnız bu satır yüzünden kırmızıydı, commit'lerin hepsi RiosenBeq ve temiz. Ajan PR'a yorum yazmadı (yorum da
@@ -104,9 +111,8 @@ taşıyor (CI'ın Postgres'inde sorun yok); `tests/stok-kasa-sabit-db.test.ts` k
 klonda `tests/belgeler.test.ts`'in KALAN-ISLER iki testi düşebilir (CI'da geçer). Turbopack derlemesi sembolik bağlı
 `node_modules` ile çalışmaz; `cp -al` kopyasıyla derlenir.
 
-**Sıradaki:** KP-24b (sayım onayında farkın para değeri; okanberk-dev/lafmaliyet#474), KP-47b (kamerayla okutma;
-okanberk-dev/lafmaliyet#475), KP-20b; kasada KP-22'nin kasa payı (kasa oturumu); Türkiye mağazasının ÖKC'sinde KDV
-departmanları (kasa tarafı); Ocak'ta Vergi'nin 2027 kural dosyası.
+**Sıradaki:** KP-47b (kamerayla okutma; okanberk-dev/lafmaliyet#475), KP-20b; kasada KP-22'nin kasa payı (kasa
+oturumu); Türkiye mağazasının ÖKC'sinde KDV departmanları (kasa tarafı); Ocak'ta Vergi'nin 2027 kural dosyası.
 
 ## 1. Durum (10 Aralık 2026, sabah)
 

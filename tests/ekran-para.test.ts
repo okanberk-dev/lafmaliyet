@@ -3,8 +3,8 @@
 // kayıt      src/app/panel altındaki her sayfa ve menüdeki, alt menüdeki, paletteki, sekmelerdeki her hedef sınıf kaydında.
 //            Yeni sayfa sınıfsız eklenirse bu test düşer.
 // tarama     "parasiz" ekranın sayfası ve KULLANDIĞI yerel kod (simge düzeyinde içe aktarma ağacı; tests/helpers/para-agaci.ts)
-//            tl ailesine ulaşmaz, "₺" / " TL" yazmaz. "hazir" listesinde bugün yalnız mağazanın Ürünler ve Ürün bul
-//            ekranları var (KP-23); listedeki her ekranın ağacı tl ailesini içe aktarmaz.
+//            tl ailesine ulaşmaz, "₺" / " TL" yazmaz. "hazir" listesinde bugün yalnız mağazanın Ürünler, Ürün bul
+//            (KP-23), Stok özeti (KP-24a) ve sayım (KP-24b) ekranları var; listedeki her ekranın ağacı tl ailesini içe aktarmaz.
 // kapı       Her "para" ekranının sayfası sunucuda kapılı (EkranKapisi ya da tipKapisi); tutar yazan eylemler
 //            paraAcikOlmali / ekranAcikOlmali ile reddeder.
 // menü       Para birimi Türk lirası olmayan şube seçiliyken ağaç, palet, alt menü ve sekmeler para ekranı göstermez; hiç
@@ -191,8 +191,9 @@ test("kayıt: menüdeki, alt menüdeki, paletteki, sekmelerdeki ve kapılardaki 
 test("kayıt: sınıflar; hazır listesi yalnız mağazanın ürün ekranları; işletme geneli ekranlar sınıfından bağımsız kapalı", () => {
   // Kafenin hiçbir ekranı biçimleyiciye geçmedi (P5 temeli getirir, P8 ve P10 ekranları taşır). Mağazanın Ürünler ve Ürün bul
   // ekranları (KP-23) fiyatı baştan şubenin para biriminde yazar (paraBicimi; KES tam şilin)
-  // Stok özeti (KP-24a): miktar ve yöneticinin stok değeri şubenin para biriminde
-  assert.deepEqual(PARA_HAZIR, ["/panel/magaza/urunler", "/panel/magaza/urunler/yeni", "/panel/magaza/urunler/[id]", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/urun-bul", "/panel/magaza/stok"]);
+  // Stok özeti (KP-24a): miktar ve yöneticinin stok değeri şubenin para biriminde. Sayım ekranı (KP-24b): yöneticinin farkın
+  // değeri şubenin para biriminde (sayan ve müdür tutar görmez)
+  assert.deepEqual(PARA_HAZIR, ["/panel/magaza/sayim/[id]", "/panel/magaza/urunler", "/panel/magaza/urunler/yeni", "/panel/magaza/urunler/[id]", "/panel/magaza/urunler/ice-aktar", "/panel/magaza/urun-bul", "/panel/magaza/stok"]);
   const sinif = (s: string) => Object.entries(EKRAN_PARA_SINIFI).filter(([, k]) => k.sinif === s).map(([k]) => k).sort();
   assert.deepEqual(sinif("parasiz"), [
     "/panel/hatirlaticilarim",
@@ -209,7 +210,6 @@ test("kayıt: sınıflar; hazır listesi yalnız mağazanın ürün ekranları; 
     "/panel/magaza/mal-kabul/[id]",
     "/panel/magaza/mal-kabul/yeni",
     "/panel/magaza/sayim",
-    "/panel/magaza/sayim/[id]",
     "/panel/magaza/sayim/[id]/dosya",
     "/panel/magaza/sayim/yeni",
     "/panel/magaza/stok-cikisi",
