@@ -89,6 +89,8 @@ export interface IceAktarmaProps {
   dil: SubeDili;
   yerel: string;
   currency: string;
+  /** Şubenin ülkesi (branches.country; yoksa Türkiye sayılır, ulkeOf gibi): Türkiye'de vergi sütunu "KDV oranı", değeri "%20" */
+  country: string | null;
   saatDilimi: string;
   /** Kişi alış maliyetini görür mü (yönetici): ekranda maliyet sütunu ve sayısı yalnız onda */
   maliyet: boolean;
@@ -97,7 +99,7 @@ export interface IceAktarmaProps {
   secili: AktarmaDetayi | null;
 }
 
-export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, secili }: IceAktarmaProps) {
+export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, gecmis, secili }: IceAktarmaProps) {
   const m = iceAktarmaMetinleri(dil);
   const router = useRouter();
   const sayi = (n: number) => n.toLocaleString(iceYerel(dil));
@@ -388,7 +390,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
           <ul className="flex flex-col gap-1 text-sm text-ink">
             {dosyaHatalari.map((x, i) => (
               <li key={i} className="[overflow-wrap:anywhere]">
-                {iceSorunMetni(x, dil)}
+                {iceSorunMetni(x, dil, country)}
               </li>
             ))}
           </ul>
@@ -429,10 +431,10 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
             <Sayac ad={m.sayac.uyarili} n={s.uyarili} anahtar="uyarili" sayi={sayi} ton={s.uyarili ? "warn" : undefined} />
           </ul>
 
-          {alanKirilimiMetni(s.alanlar, dil) || s.temizlenen ? (
+          {alanKirilimiMetni(s.alanlar, dil, country) || s.temizlenen ? (
             <p className="text-sm text-ink-soft [overflow-wrap:anywhere]" data-ice-alanlar="">
               <span className="font-medium text-ink">{m.alanKirilimi}: </span>
-              {[alanKirilimiMetni(s.alanlar, dil), s.temizlenen ? m.temizlenen(sayi(s.temizlenen)) : ""].filter(Boolean).join(", ")}
+              {[alanKirilimiMetni(s.alanlar, dil, country), s.temizlenen ? m.temizlenen(sayi(s.temizlenen)) : ""].filter(Boolean).join(", ")}
             </p>
           ) : null}
           {s.dosyadaOlmayan ? <p className="text-sm text-ink-mute">{m.dosyadaOlmayan(sayi(s.dosyadaOlmayan))}</p> : null}
@@ -443,7 +445,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
               <ul className="flex flex-col gap-1 text-sm text-ink-soft">
                 {gorunum.dosyaNotlari.map((x, i) => (
                   <li key={i} className="[overflow-wrap:anywhere]" data-ice-dosya-notu={x.kod}>
-                    {iceSorunMetni(x, dil)}
+                    {iceSorunMetni(x, dil, country)}
                   </li>
                 ))}
               </ul>
@@ -451,10 +453,10 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
           ) : null}
 
           {gorunum.hatalar.length ? (
-            <SorunListesi baslik={m.hatalarBaslik} sorunlar={gorunum.hatalar} toplam={s.hatali} dil={dil} sayi={sayi} veri="hata" />
+            <SorunListesi baslik={m.hatalarBaslik} sorunlar={gorunum.hatalar} toplam={s.hatali} dil={dil} country={country} sayi={sayi} veri="hata" />
           ) : null}
           {gorunum.uyarilar.length ? (
-            <SorunListesi baslik={m.uyarilarBaslik} sorunlar={gorunum.uyarilar} toplam={s.uyarili} dil={dil} sayi={sayi} veri="uyari" />
+            <SorunListesi baslik={m.uyarilarBaslik} sorunlar={gorunum.uyarilar} toplam={s.uyarili} dil={dil} country={country} sayi={sayi} veri="uyari" />
           ) : null}
 
           {gorunum.degisiklikler.length ? (
@@ -462,7 +464,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, saatDilimi, gecmis, s
               <h3 className="text-sm font-semibold text-ink">{m.degisikliklerBaslik}</h3>
               <ul className="flex flex-col gap-2">
                 {gorunum.degisiklikler.map((d) => (
-                  <Degisiklik key={`${d.satir}-${d.urunId ?? "y"}`} d={d} dil={dil} currency={currency} yerel={yerel} sayi={sayi} />
+                  <Degisiklik key={`${d.satir}-${d.urunId ?? "y"}`} d={d} dil={dil} currency={currency} country={country} yerel={yerel} sayi={sayi} />
                 ))}
               </ul>
               {uygulanacak > gorunum.degisiklikler.length ? <p className="text-xs text-ink-mute">{m.ilkler(sayi(gorunum.degisiklikler.length), sayi(uygulanacak))}</p> : null}
@@ -612,6 +614,7 @@ function SorunListesi({
   sorunlar,
   toplam,
   dil,
+  country,
   sayi,
   veri,
 }: {
@@ -619,6 +622,7 @@ function SorunListesi({
   sorunlar: IceSorun[];
   toplam: number;
   dil: SubeDili;
+  country: string | null;
   sayi: (n: number) => string;
   veri: "hata" | "uyari";
 }) {
@@ -635,9 +639,9 @@ function SorunListesi({
             {...(veri === "hata" ? { "data-ice-hata-satiri": x.satir ?? "" } : { "data-ice-uyari-satiri": x.satir ?? "" })}
           >
             <span className="text-xs text-ink-mute [overflow-wrap:anywhere]">
-              {[x.satir != null ? m.satir(sayi(x.satir)) : null, x.sutun ? sutunAdi(x.sutun, dil) : null, x.deger ? `"${x.deger}"` : null].filter(Boolean).join(" · ")}
+              {[x.satir != null ? m.satir(sayi(x.satir)) : null, x.sutun ? sutunAdi(x.sutun, dil, country) : null, x.deger ? `"${x.deger}"` : null].filter(Boolean).join(" · ")}
             </span>
-            <span className="text-ink [overflow-wrap:anywhere]">{iceSorunMetni(x, dil)}</span>
+            <span className="text-ink [overflow-wrap:anywhere]">{iceSorunMetni(x, dil, country)}</span>
           </li>
         ))}
       </ul>
@@ -646,9 +650,9 @@ function SorunListesi({
   );
 }
 
-function Degisiklik({ d, dil, currency, yerel, sayi }: { d: DegisiklikSatiri; dil: SubeDili; currency: string; yerel: string; sayi: (n: number) => string }) {
+function Degisiklik({ d, dil, currency, country, yerel, sayi }: { d: DegisiklikSatiri; dil: SubeDili; currency: string; country: string | null; yerel: string; sayi: (n: number) => string }) {
   const m = iceAktarmaMetinleri(dil);
-  const deger = (alan: string, v: unknown) => alanDegeriMetni(alan, v, { dil, currency, yerel });
+  const deger = (alan: string, v: unknown) => alanDegeriMetni(alan, v, { dil, currency, country, yerel });
   const alanlar = Object.entries(d.alanlar);
   return (
     <li className="flex flex-col gap-1 rounded-xl bg-sunken px-3 py-2 text-sm" data-ice-degisiklik={d.islem}>
@@ -665,7 +669,7 @@ function Degisiklik({ d, dil, currency, yerel, sayi }: { d: DegisiklikSatiri; di
         <ul className="flex flex-col gap-0.5">
           {alanlar.map(([alan, [eski, yeni]]) => (
             <li key={alan} className="text-ink-soft [overflow-wrap:anywhere]">
-              <span className="text-ink-mute">{alanEtiketi(alan, dil)}: </span>
+              <span className="text-ink-mute">{alanEtiketi(alan, dil, country)}: </span>
               {deger(alan, eski)} → <strong className="font-semibold text-ink">{deger(alan, yeni)}</strong>
             </li>
           ))}

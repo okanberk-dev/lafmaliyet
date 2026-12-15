@@ -17,12 +17,12 @@ import ExcelJS from "exceljs";
 import { fileSlug } from "../documents";
 import type { SubeDili } from "../sube-tipi";
 
-import { SUTUN, type IceAlan, type IceRapor, type IceSayilar, type IceSorun } from "./ice-aktarma";
+import { SUTUN, sutunBasligi, type IceAlan, type IceRapor, type IceSayilar, type IceSorun } from "./ice-aktarma";
 import { ICE_AKTARMA_EN_COK, ICE_DOSYA_EN_COK, ICE_SUTUN_EN_COK } from "./ice-aktarma-dosya";
 import { alanDegeriMetni, alanEtiketi, iceSorunMetni, iceYerel, sutunAdi } from "./ice-aktarma-metin";
 import type { KatalogSatiri } from "./ice-aktarma-plan";
 import { ALT_BIRIM, gs1SaglamaHanesi, NITELIK_EN_COK, nitelikAnahtari, SATIS_BIRIMI_ADLARI, satisBirimiMi } from "./katalog";
-import { gecerliKdvKodu, kdvGorunumu } from "./vergi";
+import { gecerliKdvKodu, kdvGorunumu, kraAlanlariVar, magazaVergisi } from "./vergi";
 
 // ---------------------------------------------------------------- Ortak
 
@@ -134,7 +134,8 @@ interface KitapMetinleri {
   uyariAdi: Record<string, string>;
   dosyaNotlari: string;
   ornek: string;
-  talimat: (o: { currency: string; kesir: number; vergi: VergiAciklamasi | null; maliyet: boolean; birimler: string }) => string[];
+  /** `kra`: KRA sütunları var mı (yalnız Kenya; vergi.ts kraAlanlariVar); `kdvOrani`: vergi sütunu KDV oranı mı (Türkiye) */
+  talimat: (o: { currency: string; kesir: number; vergi: VergiAciklamasi | null; maliyet: boolean; birimler: string; kra: boolean; kdvOrani: boolean }) => string[];
 }
 
 const TR_KITAP: KitapMetinleri = {
@@ -180,12 +181,12 @@ const TR_KITAP: KitapMetinleri = {
     "Panel no satırı ürüne bağlar: değiştirmeyin. Yeni üründe boş bırakın.",
     "Her satırda Panel no, SKU ya da barkod olmalı. Bilinen SKU ya da barkodlu satır o ürünü günceller.",
     "Yeni ürünün adı ve fiyatı olmalı.",
-    "Boş hücre değeri değiştirmez. Bir değeri silmek için - yazın (liste fiyatı, vergi kodu, kategori, grup kodu, nitelikler, KRA kodları, alış maliyeti).",
+    `Boş hücre değeri değiştirmez. Bir değeri silmek için - yazın (liste fiyatı, ${o.kdvOrani ? "KDV oranı" : "vergi kodu"}, kategori, grup kodu, nitelikler, ${o.kra ? "KRA kodları, " : ""}alış maliyeti).`,
     o.kesir === 0 ? `Fiyatlar ${o.currency}, tam tutar (kuruşsuz): 1990 ya da 1.990.` : `Fiyatlar ${o.currency}: 1990 ya da 1.990,50.`,
     !o.vergi
       ? "Vergi kodu: bu ülkede kullanılmaz, boş bırakın."
       : o.vergi.kdvOrani
-        ? `Vergi kodu, KDV oranıdır (% işaretsiz): ${o.vergi.aciklama}. Boş hücre değiştirmez; yeni üründe boş hücre mağazanın oranıdır${o.vergi.varsayilan ? ` (bugün %${o.vergi.varsayilan})` : "; mağaza oran seçmediyse kendi oranı olmayan ürün kasaya gönderilmez"}. Ürünü mağazanın oranına bırakmak için - yazın.`
+        ? `KDV oranı (% işaretsiz): ${o.vergi.aciklama}. Boş hücre değiştirmez; yeni üründe boş hücre mağazanın oranıdır${o.vergi.varsayilan ? ` (bugün %${o.vergi.varsayilan})` : "; mağaza oran seçmediyse kendi oranı olmayan ürün kasaya gönderilmez"}. Ürünü mağazanın oranına bırakmak için - yazın.`
         : `Vergi kodu: ${o.vergi.aciklama}. Boş hücre ${o.vergi.varsayilan} demektir.`,
     `Satış birimi: ${o.birimler}.`,
     "Kategorinin seviyeleri > ile ayrılır: Yatak odası > Nevresim.",
@@ -241,12 +242,12 @@ const EN_KITAP: KitapMetinleri = {
     "Panel ID links a row to a product: do not change it. Leave it empty for a new product.",
     "Each row needs a Panel ID, a SKU or a barcode. A row with a known SKU or barcode updates that product.",
     "A new product needs Name and Price.",
-    "An empty cell keeps the value. Type - to remove a value (list price, tax code, category, group code, attributes, KRA codes, cost).",
+    `An empty cell keeps the value. Type - to remove a value (list price, ${o.kdvOrani ? "VAT rate" : "tax code"}, category, group code, attributes, ${o.kra ? "KRA codes, " : ""}cost).`,
     o.kesir === 0 ? `Prices are in ${o.currency}, whole amounts only (no cents): 1990 or 1,990.` : `Prices are in ${o.currency}: 1990 or 1,990.50.`,
     !o.vergi
       ? "Tax code: not used in this country, leave it empty."
       : o.vergi.kdvOrani
-        ? `Tax code is the VAT rate (without the % sign): ${o.vergi.aciklama}. An empty cell keeps the value; for a new product an empty cell means the store's rate${o.vergi.varsayilan ? ` (today ${o.vergi.varsayilan}%)` : "; if the store has not chosen one, a product without its own rate is not sent to the till"}. Type - to put a product back on the store's rate.`
+        ? `VAT rate (without the % sign): ${o.vergi.aciklama}. An empty cell keeps the value; for a new product an empty cell means the store's rate${o.vergi.varsayilan ? ` (today ${o.vergi.varsayilan}%)` : "; if the store has not chosen one, a product without its own rate is not sent to the till"}. Type - to put a product back on the store's rate.`
         : `Tax code: ${o.vergi.aciklama}. An empty cell means ${o.vergi.varsayilan}.`,
     `Unit: ${o.birimler}.`,
     "Category levels are separated by >: Bedroom > Bed Linen.",
@@ -264,10 +265,13 @@ export function kitapMetinleri(dil: SubeDili | string | null | undefined): Kitap
   return dil === "en" ? EN_KITAP : TR_KITAP;
 }
 
-/** Şablonun sütun başlığı: şubenin dilinde, para sütununda para birimi, KRA sütununda "(KRA)" */
-export function sablonBasligi(alan: IceAlan, dil: SubeDili | string | null | undefined, currency: string): string {
+/**
+ * Şablonun sütun başlığı: şubenin dilinde ve ülkesinde (Türkiye'de vergi sütunu "KDV oranı" / "VAT rate"), para sütununda
+ * para birimi, KRA sütununda "(KRA)"
+ */
+export function sablonBasligi(alan: IceAlan, dil: SubeDili | string | null | undefined, currency: string, country: string | null | undefined): string {
   const s = SUTUN[alan];
-  const ad = dil === "en" ? s.en : s.tr;
+  const ad = sutunBasligi(alan, dil, country);
   return s.ek === "para" ? `${ad} (${currency})` : s.ek === "kra" ? `${ad} (KRA)` : ad;
 }
 
@@ -324,6 +328,8 @@ export function aktarmaDosyaAdi(subeAdi: string, dil: SubeDili | string, aktarma
 export interface KatalogKitabiSecenekleri {
   dil: SubeDili | string;
   currency: string;
+  /** Şubenin ülkesi (branches.country): KRA sütunları yalnız Kenya'da, Türkiye'de vergi sütunu "KDV oranı" */
+  country: string | null | undefined;
   /** Şubenin kesri (KES 0: tam tutar) */
   kesir: number;
   /** Alış maliyeti sütunu (yalnız yönetici) */
@@ -360,7 +366,8 @@ type KatalogSutunu = { tur: "alan"; alan: IceAlan } | { tur: "nitelik"; ad: stri
 
 /**
  * Bugünkü katalog (şablon): "Products" / "Ürünler" sayfası arşivsiz ürünlerle (ada göre), kod sütunları Metin, tutarlar sayı,
- * birim ve Satışta şubenin dilinde; ardından "Instructions" / "Açıklama" sayfası ve örnek satır. Yöneticide sonda Cost
+ * birim ve Satışta şubenin dilinde; ardından "Instructions" / "Açıklama" sayfası ve örnek satır. KRA sütunları yalnız Kenya'da
+ * (Türkiye'nin dosyasında yok: geri yüklenince kayıtlı değer değişmez). Yöneticide sonda Cost
  */
 export function katalogKitabi(urunler: readonly KatalogSatiri[], o: KatalogKitabiSecenekleri): ExcelJS.Workbook {
   const m = kitapMetinleri(o.dil);
@@ -370,9 +377,13 @@ export function katalogKitabi(urunler: readonly KatalogSatiri[], o: KatalogKitab
   const sutunlar: KatalogSutunu[] = [
     ...(["panelNo", "sku", "barkod", "ad", "fiyat", "listeFiyati", "vergiKodu", "satisBirimi", "kategoriYolu", "grupKodu"] as const).map((alan) => ({ tur: "alan" as const, alan })),
     ...nitelikler.map((ad) => ({ tur: "nitelik" as const, ad })),
-    ...(["aktif", "menseUlke", "ambalajBirimi", "miktarBirimi", "siniflandirmaKodu", ...(o.maliyet ? (["alisMaliyeti"] as const) : [])] as const).map((alan) => ({ tur: "alan" as const, alan })),
+    ...([
+      "aktif",
+      ...(kraAlanlariVar(o.country) ? (["menseUlke", "ambalajBirimi", "miktarBirimi", "siniflandirmaKodu"] as const) : []),
+      ...(o.maliyet ? (["alisMaliyeti"] as const) : []),
+    ] as const).map((alan) => ({ tur: "alan" as const, alan })),
   ];
-  const basliklar = sutunlar.map((s) => (s.tur === "nitelik" ? `${m.nitelikOneki}: ${s.ad}` : sablonBasligi(s.alan, o.dil, o.currency)));
+  const basliklar = sutunlar.map((s) => (s.tur === "nitelik" ? `${m.nitelikOneki}: ${s.ad}` : sablonBasligi(s.alan, o.dil, o.currency, o.country)));
   const tutarBicimi = o.kesir === 0 ? "#,##0" : "#,##0.00";
 
   const wb = yeniKitap();
@@ -435,7 +446,15 @@ function aciklamaSayfasi(wb: ExcelJS.Workbook, o: KatalogKitabiSecenekleri, sutu
   const birimler = Object.values(SATIS_BIRIMI_ADLARI)
     .map((b) => b[dil])
     .join(", ");
-  const satirlar = m.talimat({ currency: o.currency, kesir: o.kesir, vergi: o.vergiAciklama, maliyet: o.maliyet, birimler });
+  const satirlar = m.talimat({
+    currency: o.currency,
+    kesir: o.kesir,
+    vergi: o.vergiAciklama,
+    maliyet: o.maliyet,
+    birimler,
+    kra: kraAlanlariVar(o.country),
+    kdvOrani: !magazaVergisi(o.country).kodGider,
+  });
   ws.getColumn(1).width = 110;
   satirlar.forEach((t, i) => {
     const c = ws.getCell(i + 1, 1);
@@ -481,6 +500,8 @@ function aciklamaSayfasi(wb: ExcelJS.Workbook, o: KatalogKitabiSecenekleri, sutu
 
 export interface RaporKitabiSecenekleri {
   dil: SubeDili | string;
+  /** Şubenin ülkesi (branches.country): Türkiye'de vergi sütunu "KDV oranı", değeri "%20" */
+  country: string | null | undefined;
   /** Alış maliyeti görünür mü (yalnız yönetici); değilse sütunu, değişikliği ve sorunu dosyaya girmez */
   maliyet: boolean;
 }
@@ -489,9 +510,9 @@ export interface RaporKitabiSecenekleri {
 const gorunurSorunlar = (sorunlar: readonly IceSorun[], maliyet: boolean) => (maliyet ? sorunlar : sorunlar.filter((s) => s.sutun !== "alisMaliyeti"));
 
 /** Sorunun dosyadaki nedeni: "Price: This amount cannot be read: 12a" */
-function nedenMetni(s: IceSorun, dil: SubeDili | string): string {
-  const t = iceSorunMetni(s, dil);
-  return s.sutun ? `${sutunAdi(s.sutun, dil)}: ${t}` : t;
+function nedenMetni(s: IceSorun, dil: SubeDili | string, country: string | null | undefined): string {
+  const t = iceSorunMetni(s, dil, country);
+  return s.sutun ? `${sutunAdi(s.sutun, dil, country)}: ${t}` : t;
 }
 
 /**
@@ -505,14 +526,14 @@ export function hataliSatirKitabi(rapor: IceRapor, o: RaporKitabiSecenekleri): E
   const nedenler = new Map<number, string[]>();
   for (const s of gorunurSorunlar(rapor.sorunlar, o.maliyet)) {
     if (s.seviye !== "hata" || s.satir == null) continue;
-    nedenler.set(s.satir, [...(nedenler.get(s.satir) ?? []), nedenMetni(s, o.dil)]);
+    nedenler.set(s.satir, [...(nedenler.get(s.satir) ?? []), nedenMetni(s, o.dil, o.country)]);
   }
   const wb = yeniKitap();
   const ws = wb.addWorksheet(m.urunler, { views: [{ state: "frozen", ySplit: 1 }] });
   secili.forEach((x, j) => {
     if (KOD_ALANLARI.has(x.s)) ws.getColumn(j + 3).numFmt = "@";
   });
-  baslikSatiri(ws, [m.hata, m.satir, ...secili.map((x) => rapor.basliklar[x.i] || sutunAdi(x.s, o.dil))]);
+  baslikSatiri(ws, [m.hata, m.satir, ...secili.map((x) => rapor.basliklar[x.i] || sutunAdi(x.s, o.dil, o.country))]);
   rapor.hataliSatirlar.forEach(([no, hucreler], k) => {
     const r = ws.getRow(k + 2);
     r.getCell(1).value = metin((nedenler.get(no) ?? [m.uygulanmadi]).join("; "));
@@ -566,7 +587,7 @@ export function raporKitabi(rapor: IceRapor, sayilar: IceSayilar, o: TamRaporSec
   );
   for (const [alan, n] of Object.entries(sayilar.alanlar ?? {})) {
     if (!n || (!o.maliyet && alan === "alisMaliyeti")) continue;
-    ozet.push([m.alanSayisi(alanEtiketi(alan, o.dil)), n]);
+    ozet.push([m.alanSayisi(alanEtiketi(alan, o.dil, o.country)), n]);
   }
   for (const [kod, n] of Object.entries(sayilar.uyariKodlari ?? {})) {
     if (!n) continue;
@@ -581,7 +602,7 @@ export function raporKitabi(rapor: IceRapor, sayilar: IceSayilar, o: TamRaporSec
     const b = oz.getCell(son, 1);
     b.value = m.dosyaNotlari;
     b.font = { bold: true };
-    for (const n of rapor.dosyaNotlari) oz.getCell(++son, 1).value = metin(iceSorunMetni(n, o.dil));
+    for (const n of rapor.dosyaNotlari) oz.getCell(++son, 1).value = metin(iceSorunMetni(n, o.dil, o.country));
   }
   oz.getColumn(1).width = 45;
   oz.getColumn(2).width = 40;
@@ -589,14 +610,27 @@ export function raporKitabi(rapor: IceRapor, sayilar: IceSayilar, o: TamRaporSec
   // Değişiklikler
   const dg = wb.addWorksheet(m.degisiklikler, { views: [{ state: "frozen", ySplit: 1 }] });
   for (const i of [3, 4, 5]) dg.getColumn(i).numFmt = "@";
-  baslikSatiri(dg, [m.satir, m.islem, sablonBasligi("panelNo", o.dil, o.currency), sablonBasligi("sku", o.dil, o.currency), sablonBasligi("barkod", o.dil, o.currency), sablonBasligi("ad", o.dil, o.currency), m.degisiklik]);
+  baslikSatiri(dg, [
+    m.satir,
+    m.islem,
+    sablonBasligi("panelNo", o.dil, o.currency, o.country),
+    sablonBasligi("sku", o.dil, o.currency, o.country),
+    sablonBasligi("barkod", o.dil, o.currency, o.country),
+    sablonBasligi("ad", o.dil, o.currency, o.country),
+    m.degisiklik,
+  ]);
   rapor.degisiklikler.forEach((d, i) => {
     const r = dg.getRow(i + 2);
     const alanlar = Object.entries(d.alanlar).filter(([a]) => o.maliyet || a !== "alisMaliyeti");
     const fark =
       d.islem === "ekle"
         ? m.yeniUrun
-        : alanlar.map(([a, [eski, yeni]]) => `${alanEtiketi(a, o.dil)}: ${alanDegeriMetni(a, eski, { dil: o.dil, currency: o.currency, yerel })} → ${alanDegeriMetni(a, yeni, { dil: o.dil, currency: o.currency, yerel })}`).join("; ");
+        : alanlar
+            .map(
+              ([a, [eski, yeni]]) =>
+                `${alanEtiketi(a, o.dil, o.country)}: ${alanDegeriMetni(a, eski, { dil: o.dil, currency: o.currency, country: o.country, yerel })} → ${alanDegeriMetni(a, yeni, { dil: o.dil, currency: o.currency, country: o.country, yerel })}`,
+            )
+            .join("; ");
     r.getCell(1).value = d.satir;
     r.getCell(2).value = m.islemAdi[d.islem];
     if (d.urunId != null) r.getCell(3).value = String(d.urunId);
@@ -622,12 +656,12 @@ export function raporKitabi(rapor: IceRapor, sayilar: IceSayilar, o: TamRaporSec
     liste.forEach((s, i) => {
       const r = ws.getRow(i + 2);
       if (s.satir != null) r.getCell(1).value = s.satir;
-      if (s.sutun) r.getCell(2).value = metin(sutunAdi(s.sutun, o.dil));
+      if (s.sutun) r.getCell(2).value = metin(sutunAdi(s.sutun, o.dil, o.country));
       if (s.deger) {
         r.getCell(3).value = metin(s.deger);
         r.getCell(3).numFmt = "@";
       }
-      r.getCell(4).value = metin(iceSorunMetni(s, o.dil));
+      r.getCell(4).value = metin(iceSorunMetni(s, o.dil, o.country));
     });
     sayfaBitir(ws, 4, liste.length + 1);
     ws.getColumn(4).width = GENISLIK_EN_COK * 2;

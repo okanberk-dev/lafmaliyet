@@ -26,6 +26,7 @@ import {
 import { hasFeature, offFeatureLabels } from "@/lib/branch-features";
 import { parseNumberTR } from "@/lib/calc/expr";
 import { num } from "@/lib/format";
+import { ulkeOf } from "@/lib/sube-tipi";
 import { shortDateTR } from "@/lib/takvim";
 import type { ActionResult } from "@/server/actions/util";
 
@@ -44,8 +45,21 @@ function offFeatures(b: BranchRow): string | null {
  * Yönetim konsolunda yapılır", asıl yöneticiye konsolun ilgili sayfasına bağlantıyla (sunucu da reddeder, requireAnaAdmin).
  */
 
-/** `posRate`: yüzde metni ("2", "1,5"); kaydederken 0,02 gibi orana çevrilir */
-type Taslak = { id: string; name: string; kind: BranchKind; posSource: BranchPosSource; openedOn: string; active: boolean; posRate: string; email: string };
+/**
+ * `posRate`: yüzde metni ("2", "1,5"); kaydederken 0,02 gibi orana çevrilir. `country`: şubenin ülkesi (branches.country;
+ * yalnız metin için, gönderilmez)
+ */
+type Taslak = { id: string; name: string; kind: BranchKind; posSource: BranchPosSource; openedOn: string; active: boolean; posRate: string; email: string; country?: string };
+
+/**
+ * Banka POS oranının ipucu şubenin ülkesinden: Türkiye'de bugünkü cümle (yemek kartı Türkiye'ye özel; Gelir-gider ve
+ * Satışlar'daki komisyon hesabı); ülkesi TR olmayan şubede sihirbazın nötr cümlesi
+ */
+export function posOraniIpucu(country: string | null | undefined): string {
+  return ulkeOf(country).kod === "TR"
+    ? "Bankanın kart satışından kestiği oran. Gelir-gider ve Satışlar'daki banka POS komisyonu = kart tutarı (yemek kartı hariç) × bu oran."
+    : "Bankanın kart satışından kestiği oran.";
+}
 
 /** Oran → yüzde metni: 0,02 → "2", 0,015 → "1,5" */
 const oranMetni = (rate: number | undefined) => num((rate ?? DEFAULT_POS_RATE) * 100, 2);
@@ -104,7 +118,7 @@ export function BranchesAdmin({
   const [bekliyor, basla] = useActionTransition();
 
   function duzenle(b: BranchRow) {
-    setAcik({ id: b.id, name: b.name, kind: b.kind, posSource: b.posSource, openedOn: b.openedOn ?? "", active: b.active, posRate: oranMetni(b.posRate), email: emails[b.id] ?? "" });
+    setAcik({ id: b.id, name: b.name, kind: b.kind, posSource: b.posSource, openedOn: b.openedOn ?? "", active: b.active, posRate: oranMetni(b.posRate), email: emails[b.id] ?? "", country: b.country });
   }
 
   /** Açık / kapalı, tür ve kasa programı gitmez: Yönetim konsolunda değişir, sunucuda eskisi kalır */
@@ -157,7 +171,12 @@ export function BranchesAdmin({
                   {parasutText[b.id] ? <Badge tone="gray">Paraşüt: {parasutText[b.id]}</Badge> : null}
                   {/* Şube özellikleri (docs/SUBE.md › Şube özellikleri): karaoke tek şubede; kapalı özellikler ayrı çipte */}
                   {hasFeature(b, "karaoke") ? <Badge tone="violet">Karaoke</Badge> : null}
-                  {offFeatures(b) ? <Badge tone="gray">Kullanılmıyor: {offFeatures(b)}</Badge> : null}
+                  {/* Uzun liste (çok özelliği kapalı mağaza) satıra sığmazsa alt satıra geçer: 1280 px'te de taşmaz */}
+                  {offFeatures(b) ? (
+                    <Badge tone="gray" className="max-w-full whitespace-normal">
+                      Kullanılmıyor: {offFeatures(b)}
+                    </Badge>
+                  ) : null}
                 </button>
                 {b.kind === "fiziksel" ? (
                   <ButtonLink href={`/panel/subeler/${encodeURIComponent(b.id)}`} variant="secondary" size="sm" className="shrink-0" aria-label={`${b.name} şube ayarları`}>
@@ -226,7 +245,7 @@ function BranchDialog({
             label="Banka POS oranı (%)"
             htmlFor="sube-pos-orani"
             error={oranHata}
-            hint="Bankanın kart satışından kestiği oran. Gelir-gider ve Satışlar'daki banka POS komisyonu = kart tutarı (yemek kartı hariç) × bu oran."
+            hint={posOraniIpucu(t.country)}
           >
             <NumberInput id="sube-pos-orani" value={t.posRate} onChange={(e) => setT((o) => ({ ...o, posRate: e.target.value }))} />
           </Field>

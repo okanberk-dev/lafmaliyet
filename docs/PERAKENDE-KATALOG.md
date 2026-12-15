@@ -66,6 +66,14 @@ ikinci kez denetler (ad, kod uzunlukları, nitelikler dizi, fiyat ≥ 0 ve liste
 **Kenya şilini tam şilin:** KES ondalıksız gösterilir (şube profilinde `kesir` 0) ve kasa tam birim ister; satış ve liste
 fiyatı tam şilin olmalıdır ("Fiyat tam KES olmalı (bu para biriminde kuruş yok)").
 
+**KRA alanları yalnız Kenya'da** (sahibin kararı, 15 Aralık 2026: Türkiye ve Kenya mağazaları ayrı): menşe ülke, ambalaj
+ve miktar birimi ve sınıflandırma kodu Kenya vergi dairesinindir; Türkiye mağazasında karşılıkları yok. Koşul şubenin
+ülkesinden (`branches.country`), arayüz dilinden değil; tek kural `kraAlanlariVar` (`src/lib/perakende/vergi.ts`): ürün
+formu, Ürünler listesi, toplu işlem, içe aktarma, katalog dosyası ve veri katmanı ona bakar. Türkiye'de yeni ürüne ya da
+düzenlemenin değişen alanına boş olmayan KRA değeri yazılmaz ("Vergi dairesi (KRA) alanları yalnız Kenya mağazasında
+kullanılır"; `kraAlanHatasi`). Birleşmiş satıra değil yalnız değişen alanlara bakılır: boşaltmak serbest, gönderilmeyen
+alan yerinde kalır, kayıtlı KRA değeri olan eski ürün kaydedilebilir. Gizlenen alanın kayıtlı değeri silinmez.
+
 **Barkodun sağlaması:** EAN-13, EAN-8, UPC-A ve UPC-E biçimindeki barkodun sağlama hanesi denetlenir; tutmuyorsa ürün yine
 yazılır, yanıta uyarı eklenir ("… barkodunun sağlama hanesi tutmuyor (EAN-13): yanlış yazılmış olabilir, etiketiyle
 karşılaştırın"). Başka biçimler (mağazanın kendi kodu, Code 128) olduğu gibi kabul edilir. Bu yardımcı geçici olarak
@@ -115,7 +123,8 @@ varsayılan uygulamaz).
 
 Her yazım tek veritabanı işlemidir: satır, `rev` + 1 ve işlem geçmişi satırı birlikte. İşlem geçmişi (şubenin):
 "Perakende ürünü eklendi", "Perakende fiyatı değişti" (eski → yeni, liste fiyatı dahil), "Perakende ürünü güncellendi" (değişen
-alanların adı), "Perakende ürünü arşivlendi", "Perakende ürünü arşivden alındı"; içe aktarmanın özet satırları "Perakende içe aktarma" ve
+alanların adı; Türkiye'de vergi kodu "KDV oranı" diye yazılır, `alanAdiMetni`), "Perakende ürünü arşivlendi", "Perakende
+ürünü arşivden alındı"; içe aktarmanın özet satırları "Perakende içe aktarma" ve
 "Perakende içe aktarma geri alındı" (§10.8).
 
 ## 6. Kafeyi koruyanlar
@@ -275,11 +284,14 @@ denetlenir. Ret cümlesi Türkçe döner, ekran şubenin dilinde yazar (`hataMet
 ### 9.3 Form ve sürüm
 
 Yeni ürün ve düzenleme bütün katalog alanlarıyla. KRA alanları (Kenya'da vergi kodu, menşe, ambalaj ve miktar birimi,
-sınıflandırma kodu) kapanır bir bölümde ("Tax authority (KRA) fields"); dolu alan varsa açık gelir. Türkiye'de vergi kodu
+sınıflandırma kodu) kapanır bir bölümde ("Tax authority (KRA) fields"); dolu alan varsa açık gelir. Bölüm yalnız Kenya
+mağazasında: Türkiye'de çizilmez ve kayıt KRA alanlarını hiç göndermez, kayıtlı değer yerinde kalır (§2). Türkiye'de vergi kodu
 "KDV oranı" adıyla fiyatların yanında ayrı alandır (§7.1): boş seçenek "Mağazanın oranı (…)"; mağaza oran seçmediyse
 seçenek "Mağazanın oranı (seçilmedi)" der ve alanın altında "KDV oranı boş kalan ürün kasaya gitmez" uyarısı durur
 (seçeneğin yazısı telefonda kutuda kesilebilir, uyarı sarılır). Nitelikler satır satır eklenir ve
-kaldırılır; kategori yolu var olan yollardan önerilir; barkodun sağlama hanesi tutmazsa uyarı çıkar, kayıt engellenmez.
+kaldırılır (adı boş nitelik "Niteliğin adını yazın (ör. Renk)" alır); kategori yolu var olan yollardan önerilir (ipucunun
+Türkçe örneği "Yatak odası > Ev tekstili > Nevresim takımı", İngilizcesi "Bedroom > Bed Linen > Duvet Covers"); barkodun
+sağlama hanesi tutmazsa uyarı çıkar, kayıt engellenmez.
 Ürün bul'un "Ürün ekle"si barkodu forma getirir (`?barkod=`).
 
 Form okuyucu katmanına bağlıdır (mağaza şubesinde): formdayken okutulan kod hangi kutu odakta olursa olsun (ad, kategori,
@@ -323,7 +335,7 @@ kapısız ve adetsiz okunur (`korSayimKapsamlari`).
 | İndirim | Liste fiyatı korunur (boşsa bugünkü fiyat liste fiyatı olur); satış fiyatı liste fiyatının yüzde eksiği. Yuvarlanınca indirim kalmıyorsa (1 KES'e %15: 0,85 → 1) ürün atlanır |
 | İndirimi kaldır | Satış fiyatı liste fiyatına döner, liste fiyatı boşalır |
 | Vergi kodu (Türkiye'de "KDV oranı ata", değer alanı "KDV oranı") | Ülkenin oranlarından biri ya da boş (mağazanın KDV'si; §7.1). Mağaza oran seçmediyse ürün formundaki uyarı burada da çıkar |
-| Sınıflandırma kodu | Kod ya da boş; ağaç düğümünden "Bu kategoriye sınıflandırma kodu ata" |
+| Sınıflandırma kodu | Kod ya da boş; ağaç düğümünden "Bu kategoriye sınıflandırma kodu ata". Yalnız Kenya mağazasında (KRA alanı, §2): Türkiye'de tür listede ve düğme ekranda yok, sunucu toplu sınıflandırmayı (boşaltma dahil) "Sınıflandırma kodu yalnız Kenya mağazasında kullanılır" ile reddeder |
 
 **Yuvarlama yönü:** yüzdeli fiyat şubenin en küçük adımına (KES 1 şilin, TRY 1 kuruş) en yakına, tam yarıda **yukarı**
 yuvarlanır (1.234,50 → 1.235; 1.234,49 → 1.234). Hesap tam sayıyla yapılır (yüzde baz puanla), kayan nokta yarıyı kaçırmaz.
@@ -333,7 +345,9 @@ fiyatından küçük kalırdı, değişmeyen, indirim yuvarlamada kayboluyor, ba
 (`topluSonucu`): önizleme = uygulama. **Uygulama** tek veritabanı işlemi: önizlemenin hedefi (`[kimlik, rev]`) satır
 kilidiyle okunur; önizlemeden sonra sürümü değişen ürün atlanır ve adıyla bildirilir; değişen üründe rev + 1, değişmeyende
 aynı. İşlem geçmişine ürün başına satır ("Perakende fiyatı değişti" eski → yeni, ya da "Perakende ürünü güncellendi") ve bir
-özet satırı ("Toplu fiyat: 120 ürün, %10 artış"); ürünün kendi geçmişine de, "toplu" işaretiyle.
+özet satırı ("Toplu fiyat: 120 ürün, %10 artış"); ürünün kendi geçmişine de, "toplu" işaretiyle. Vergide özet Kenya'da
+"Toplu vergi kodu: 12 ürün, B", Türkiye'de "Toplu KDV oranı: 12 ürün, %20" (boşsa "mağazanın oranı"); ürün başına satır da
+Türkiye'de "KDV oranı (toplu)" der.
 
 Fiyatı bugün olduğu gibi yönetici ve müdür (yalnız kendi şubesinin) yazar; işlem geçmişine adıyla düşer. Rol tablosu (KP-56)
 bunu varsayımla korur; sahibin yanıtı bekleniyor (S13, §4).
@@ -342,7 +356,8 @@ bunu varsayımla korur; sahibin yanıtı bekleniyor (S13, §4).
 
 `perakende_urun_gecmisi` (göç 0133, yalnız ekleme): şube, ürün, tür (eklendi, fiyat, güncellendi, arşivlendi, arşivden
 alındı), değişim (fiyat ve liste fiyatı eski → yeni, öbür alanların adları; maliyetin değeri yok), toplu mu, kişi ve an.
-Ürün sayfası en yeni 50 satırı şubenin dilinde yazar. Denetim kaydı (`activity_log`) aynı yazımda ayrıca yazılır.
+Ürün sayfası en yeni 50 satırı şubenin dilinde yazar; Türkiye'de vergi kodu alanı "KDV oranı" diye yazılır (Kenya'da "vergi
+kodu"). Denetim kaydı (`activity_log`) aynı yazımda ayrıca yazılır.
 
 ### 9.7 Ölçüm
 
@@ -381,7 +396,8 @@ her rolde aynı kaldı (`tests/is-turu-ekranlari.test.ts`, `tests/ekran-para.tes
 Kafenin sayfaları perakende tablolarını okumaz (sızıntı taraması: `tests/perakende-katalog.test.ts`,
 `tests/stok-belgesi.test.ts`; yeni dosyalar izin listesine bilerek eklendi). Saf kurallar `tests/magaza-urun.test.ts`,
 veritabanıyla akış `tests/magaza-urun-db.test.ts` (liste, kapı, maliyet, kör sayım, önizleme = uygulama, yarışlar, geçmiş),
-tarayıcıda `scripts/magaza-urun-e2e.ts` (320, 768 ve 1280 px; yatay taşma, 44 px hedef, İngilizcede Türkçe harf). Tarayıcı
+tarayıcıda `scripts/magaza-urun-e2e.ts` (320, 768 ve 1280 px; yatay taşma, 44 px hedef, İngilizcede Türkçe harf); Türkiye
+ve Kenya mağazalarının ayrımı (KRA alanları, KDV oranı adı, mal kabulün belge numarası örneği) `scripts/magaza-tr-ke-e2e.ts`. Tarayıcı
 denemesi Turbopack derlemesiyle koşar: Tailwind yalnız Turbopack'in yükleyicisinde, `--webpack` derlemesi biçimsiz çizer.
 
 ## 10. Toplu içe aktarma (KP-21)
@@ -426,13 +442,13 @@ hepsi tanınır. Büyük/küçük harf, Türkçe harf, boşluk ve noktalama fark
 | Ad | Name / Ürün adı | 1–200; yeni üründe zorunlu |
 | Fiyat | Price (KES) / Fiyat (KES) | Tutar; KES tam şilin; yeni üründe zorunlu |
 | Liste fiyatı | List price (KES) / Liste fiyatı (KES) | Fiyattan küçük olamaz |
-| Vergi kodu | Tax code / Vergi kodu | Ülkenin kodu (KE: B %16, C %0, A muaf; TR: oranın kendisi, 20, 10, 1, 0); boş = mağazanın KDV'si (§7.1) |
+| Vergi kodu | Tax code / Vergi kodu; Türkiye mağazasında VAT rate / KDV oranı | Ülkenin kodu (KE: B %16, C %0, A muaf; TR: oranın kendisi, 20, 10, 1, 0); boş = mağazanın KDV'si (§7.1) |
 | Satış birimi | Unit / Satış birimi | pcs, pair, set, pack, m, kg ve Türkçe adları; yeni üründe varsayılan adet |
 | Kategori | Category / Kategori | Seviyeler " > " ile |
 | Grup kodu | Group code / Grup kodu | Çeşitleri bir araya toplar |
 | Nitelik | Attribute: Colour / Nitelik: Renk | Her nitelik ayrı sütun; ürün başına en çok 8 |
 | Satışta | On sale / Satışta | Yes/No, Y/N, True/False, Evet/Hayır, 1/0; yeni üründe Yes |
-| KRA alanları | Country of origin, Packaging unit, Quantity unit, Classification code (KRA) | Kasanın KRA alanları (§7) |
+| KRA alanları | Country of origin, Packaging unit, Quantity unit, Classification code (KRA) | Kasanın KRA alanları (§7); yalnız Kenya mağazasında (§2) |
 | Alış maliyeti | Cost (KES) / Alış maliyeti (KES) | Yalnız yönetici (§10.9) |
 
 Para sütununun ayracı şubenin para birimi olmalı ("Price (KES)", "Price (KSh)" ya da ayraçsız); "Price (USD)" dosyayı durdurur.
@@ -441,18 +457,31 @@ WooCommerce'in "Attribute 1 name/value" çiftleri) okunmaz ve önizlemenin notun
 ve "Row" sütunları sessizce yok sayılır. Aynı alana iki sütun, hiç tanınan sütun olmaması ya da Panel ID, SKU ve barkodun
 üçünün de olmaması dosya hatasıdır.
 
+**Türkiye ve Kenya ayrı** (15 Aralık 2026; koşul şubenin ülkesinden, dilinden değil): Türkiye mağazasının katalog dosyasında
+KRA sütunları yok (örnek satırda da), vergi sütununun başlığı "KDV oranı" / "VAT rate". Eski "Vergi kodu" / "Tax code"
+başlığı ve eş adları okunmaya devam eder; "KDV oranı" / "VAT rate" yalnız Türkiye'de vergi sütunu sayılır, Kenya'da yok
+sayılır. Çıplak "KDV" / "VAT" sayılmaz: tedarikçi dosyasında KDV tutarı olabilir. Türkiye'de önceden yok sayılan "KDV
+oranı" sütunu artık okunur: orada eski bir oran (ör. 18) varsa o satırlar hata alır. Yüklenen Türkiye dosyasındaki KRA
+sütunları (şablon adı, "(KRA)" eki, eş adlar) "Yok sayılan sütunlar" notuna düşer ve hiçbir alanı değiştirmez; indirilen
+dosya geri yüklenince KRA değerine dokunulmaz. Türkiye'de ekran ve rapor dosyası vergi sütununu "KDV oranı", değerini "%20"
+(İngilizcede "20%") diye yazar. Hatalı satır dosyası sütunları dosyanın kendi başlıklarıyla, hücreleri yazıldığı gibi taşır;
+yalnız Hata sütunundaki neden "KDV oranı: …" diye başlar. Bu değişiklikten önce önizlenmiş, KRA sütunlu bir Türkiye taslağı
+uygulanırken KRA sütunu boş sayılır, plan değiştiği için "yeniden önizleyin" denir (aşağıda, "Önizleme = uygulama").
+
 ### 10.3 Boş hücre ve "-"
 
 - Dosyada sütunu olmayan alan değişmez; **boş hücre de değişmez.** Site dışa aktarımındaki boş sütun kataloğu silmez.
 - **"-"** (ya da "–", "—") alanı temizler: liste fiyatı (indirim biter), vergi kodu (mağazanın KDV'si), kategori, grup
-  kodu, KRA alanları, maliyet; nitelik sütununda o niteliği kaldırır.
+  kodu, KRA alanları (yalnız Kenya'da; Türkiye'de KRA sütunu okunmaz), maliyet; nitelik sütununda o niteliği kaldırır.
 - **Vergi kodu olduğu gibi yazılır** (ürün formu ve toplu işlem gibi): hücredeki oran mağazanın bugünkü oranıyla aynı olsa
   da ürünün kendi oranı olur ve mağaza oranını sonra değiştirirse o ürün değişmez; "-" ürünün kendi oranını siler, ürün
   mağazanın oranını izler. Mağaza oranını değiştirebildiğinden (§7.1) boş kod ile o orana eşit kod aynı şey değildir.
-- Türkiye'de vergi kodu hücresi KDV oranıdır (% işaretsiz yazılır; ekrandaki gibi "%20" ya da "20%" yazılırsa 20 okunur).
-  Oranlardan biri olmayan değer "KDV oranı %20, %10, %1 ya da %0 olmalı" ile reddedilir. Şablonun açıklama sayfası da boş
-  hücrenin var olan ürünü değiştirmediğini, yeni üründe mağazanın oranı olduğunu ve "-"nin ürünü mağazanın oranına
-  bıraktığını söyler. Kenya'nın vergi kodu hücresi bugünkü gibi okunur.
+- Türkiye'de vergi kodu hücresi KDV oranıdır (% işaretsiz yazılır; ekrandaki gibi "%20" ya da "20%", tablonun sıfır
+  ondalığı "20,00" ya da "%20.00" yazılırsa da 20 okunur; yüzde biçimli hücreyi tablo 0,2 diye saklar, o da 20 okunur).
+  Oranlardan biri olmayan değer "KDV oranı %20, %10, %1 ya da %0 olmalı" ile reddedilir. Şablonun açıklama sayfası da
+  ("KDV oranı (% işaretsiz): …") boş hücrenin var olan ürünü değiştirmediğini, yeni üründe mağazanın oranı olduğunu ve
+  "-"nin ürünü mağazanın oranına bıraktığını söyler; silinebilenler listesinde "vergi kodu" yerine "KDV oranı" yazar, KRA
+  kodlarını anmaz. Kenya'nın vergi kodu hücresi bugünkü gibi okunur.
 - Panel no, SKU, barkod, ad, fiyat, satış birimi ve satışta alanında "-" hatadır (temizlenemez).
 
 ### 10.4 Eşleme

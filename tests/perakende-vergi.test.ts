@@ -26,6 +26,8 @@ import {
   kdvOrani,
   kasaNotu,
   kdvSecenekAdi,
+  KRA_ALANLARI,
+  kraAlanlariVar,
   magazaVergisi,
   subeKdvVarsayilani,
 } from "../src/lib/perakende/vergi";
@@ -129,6 +131,7 @@ test("görünüm: Türkiye seçilmemiş, seçili ve bozuk kayıt; Kenya seçilme
   const bos = kdvGorunumu("TR", "tr", null);
   assert.deepEqual(bos, {
     kodlu: false,
+    kra: false,
     oranlar: [
       { kod: "20", ad: "%20 genel oran" },
       { kod: "10", ad: "%10 indirimli oran" },
@@ -152,6 +155,7 @@ test("görünüm: Türkiye seçilmemiş, seçili ve bozuk kayıt; Kenya seçilme
   assert.equal(kdvAdi(en, "20"), "20% standard rate");
   assert.equal(kdvAdi(en, "18"), "%18", "tabloda olmayan kod olduğu gibi (yüzdeyle)");
   const ke = kdvGorunumu("KE", "en", null);
+  assert.equal(ke.kra, true, "KRA alanları yalnız Kenya'da");
   assert.deepEqual([ke.kodlu, ke.aciklama, ke.secili, ke.varsayilan, ke.ulkeVarsayilani, ke.kasaVarsayilani, ke.kasaFormundaYok], [true, "B 16%, C 0%, A exempt", null, "B", "B", "B", []]);
   assert.deepEqual(
     ke.oranlar.map((o) => o.ad),
@@ -275,4 +279,24 @@ test("ekranlar: kayıt sürerken seçim seçilen oranı gösterir; mağaza oran 
   const toplu = read("src/components/magaza/toplu-islem.tsx");
   assert.ok(toplu.includes('tur === "vergi" && !vergi.kodlu ? m.kdv.alan : m.kod'), "toplu işlemin değer alanının etiketi");
   assert.ok(toplu.includes("{m.kdv.secilmediAlan}"), "toplu işlemde oran yokken uyarı");
+});
+
+test("KRA alanları (sahibin kararı, 15 Aralık 2026: Türkiye ve Kenya ayrı): yalnız Kenya şubesinde; koşul şubenin ülkesinden, dilden değil", () => {
+  assert.equal(kraAlanlariVar("KE"), true);
+  assert.equal(kraAlanlariVar("TR"), false);
+  assert.equal(kraAlanlariVar(null), false, "ülkesi boş şube Türkiye sayılır (ulkeOf)");
+  assert.equal(kraAlanlariVar(undefined), false);
+  assert.equal(kraAlanlariVar("XX"), false, "tanınmayan ülke Türkiye sayılır");
+  assert.deepEqual([...KRA_ALANLARI], ["menseUlke", "ambalajBirimi", "miktarBirimi", "siniflandirmaKodu"]);
+  // Görünüm: İngilizce dilli Türkiye mağazasında da KRA yok, Türkçe dilli Kenya mağazasında var
+  assert.equal(kdvGorunumu("TR", "en", null).kra, false);
+  assert.equal(kdvGorunumu("KE", "tr", null).kra, true);
+  // Ekranlar aynı koşulu kullanır: ürün formu KRA alanlarını yalnız vergi.kra iken çizer ve gönderir; liste ve toplu işlem
+  // sınıflandırma kodunu yalnız vergi.kra iken sunar
+  const form = read("src/components/magaza/urun-formu.tsx");
+  assert.match(form, /\{vergi\.kra \|\| vergi\.kodlu \? \(/, "KRA bölümü Türkiye'de yok");
+  assert.match(form, /if \(vergi\.kra\) \{\s*alanlar\.menseUlke = /, "Türkiye'de KRA anahtarı gönderilmez");
+  assert.doesNotMatch(form, /^\s*menseUlke: mense/m, "KRA alanı koşulsuz gönderilmez");
+  assert.ok(read("src/components/magaza/urun-listesi.tsx").includes("{kategori && vergi.kra ? ("), "listenin sınıflandırma düğmesi");
+  assert.ok(read("src/components/magaza/toplu-islem.tsx").includes("const turler = topluTurleri(vergi.kra);"), "toplu işlemin türleri");
 });

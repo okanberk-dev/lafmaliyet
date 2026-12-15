@@ -17,6 +17,7 @@ import {
   kategoriYoluCoz,
   kategoriYoluHatasi,
   kategoriYoluYaz,
+  kraAlanHatasi,
   likeKacis,
   semaHatasi,
   urunDuzenlemeSemasi,
@@ -49,7 +50,7 @@ import {
   type TopluIslem,
   type UrunGecmisDegisimi,
 } from "@/lib/perakende/urun-ekrani";
-import { kdvAdi, kdvGorunumu, kdvKoduGecerli, type KdvGorunumu } from "@/lib/perakende/vergi";
+import { kdvAdi, kdvGorunumu, kdvKoduGecerli, magazaVergisi, type KdvGorunumu } from "@/lib/perakende/vergi";
 import { can, isAdmin, type Capability } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { currentVia } from "@/server/activity-via";
@@ -459,6 +460,9 @@ export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: Ur
   const sube = await kapi(db, kisi, subeId, true);
   const d = girdiOku(urunOlusturmaSemasi.safeParse(girdi));
   if (d.alisMaliyeti != null && !maliyetGorur(kisi.role)) throw new UserError("Alış maliyetini yalnız yönetici yazar");
+  // KRA alanları yalnız Kenya'da (sahibin kararı, 15 Aralık 2026): Türkiye'de yeni ürüne null olmayan KRA değeri yazılmaz
+  const kra = kraAlanHatasi(d, sube.country);
+  if (kra) throw new UserError(kra);
   const yeni = {
     branchId: sube.id,
     ad: d.ad,
@@ -485,6 +489,8 @@ export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: Ur
   try {
     const satir = await db.transaction(async (tx) => {
       const guncel = await subeKilitle(tx, sube.id);
+      const kraGuncel = kraAlanHatasi(yeni, guncel.country);
+      if (kraGuncel) throw new UserError(kraGuncel);
       const kuralGuncel = await kuralHatasi(tx, yeni, guncel);
       if (kuralGuncel) throw new UserError(kuralGuncel);
       const cakisma = await tekillikHatasi(tx, sube.id, yeni, null);
@@ -508,9 +514,8 @@ function uyarilar(barkod: string | null): string[] {
   return u ? [u] : [];
 }
 
-/** İşlem geçmişinde alanların adı (fiyat ve liste fiyatı ayrı satırda, eski → yeni) */
-// dışa açık: yalnız src/server/perakende/* kullanır
-export const ALAN_ADI: Record<string, string> = {
+/** İşlem geçmişinde alanların adı (fiyat ve liste fiyatı ayrı satırda, eski → yeni); ülkeye göre adı `alanAdiMetni` verir */
+const ALAN_ADI: Record<string, string> = {
   ad: "ad",
   barkod: "barkod",
   sku: "stok kodu",
@@ -526,6 +531,15 @@ export const ALAN_ADI: Record<string, string> = {
   siniflandirmaKodu: "sınıflandırma kodu",
   aktif: "satış durumu",
 };
+
+/**
+ * Alanın işlem geçmişindeki adı, şubenin ülkesine göre: Türkiye'de vergi kodu KDV oranıdır ("KDV oranı"), Kenya'da "vergi
+ * kodu"; öbür alanlar `ALAN_ADI`'ndan (tanınmayan alan kendi adıyla)
+ */
+// dışa açık: yalnız src/server/perakende/* kullanır (günlük satırı: ret cümlesi değil, CEVIRI'de yok)
+export function alanAdiMetni(alan: string, country: string | null | undefined): string {
+  return alan === "vergiKodu" && !magazaVergisi(country).kodGider ? "KDV oranı" : (ALAN_ADI[alan] ?? alan);
+}
 
 /**
  * Düzenleme (yama): yalnız gönderilen alanlar değişir, gönderilmeyen alan yerinde kalır. Arşivlenmiş ürün önce geri alınır.
@@ -556,6 +570,10 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
         if (JSON.stringify(once) !== JSON.stringify(v)) (degisen as Record<string, unknown>)[k] = v;
       }
       if (!Object.keys(degisen).length) return { satir: eski, yazildi: false };
+      // KRA alanları yalnız Kenya'da: Türkiye'de yalnız DEĞİŞEN ve null olmayan KRA değeri reddedilir (birleşmiş satıra
+      // bakılmaz: kayıtlı KRA değeri taşıyan eski ürün kaydedilebilir kalır; null'a çekmek serbest)
+      const kra = kraAlanHatasi(degisen, guncel.country);
+      if (kra) throw new UserError(kra);
       const sonra = { ...eski, ...degisen };
       const kural = await kuralHatasi(tx, sonra, guncel);
       if (kural) throw new UserError(kural);
@@ -581,7 +599,7 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
       }
       const obur = Object.keys(degisen).filter((k) => k !== "fiyat" && k !== "listeFiyati");
       if (obur.length) {
-        await gecmiseYaz(tx, kisi, sube.id, "Perakende ürünü güncellendi", `${etiket}: ${obur.map((k) => ALAN_ADI[k] ?? k).join(", ")}`);
+        await gecmiseYaz(tx, kisi, sube.id, "Perakende ürünü güncellendi", `${etiket}: ${obur.map((k) => alanAdiMetni(k, guncel.country)).join(", ")}`);
         await urunGecmisineYaz(tx, kisi, sube.id, r.id, "guncellendi", { alanlar: obur });
       }
       await touchBranchMenu(tx, [sube.id]);
@@ -1008,12 +1026,12 @@ export async function topluUygula(kisi: KatalogKisisi, subeId: string, islem: un
         ];
         return { action: "Perakende fiyatı değişti", detail: `${etiket}: ${parca.join(", ")} (toplu)` };
       }
-      return { action: "Perakende ürünü güncellendi", detail: `${etiket}: ${d.tur === "vergi" ? "vergi kodu" : "sınıflandırma kodu"} (toplu)` };
+      return { action: "Perakende ürünü güncellendi", detail: `${etiket}: ${alanAdiMetni(d.tur === "vergi" ? "vergiKodu" : "siniflandirmaKodu", guncel.country)} (toplu)` };
     });
     for (let i = 0; i < gunluk.length; i += PARTI) {
       await tx.insert(s.activityLog).values(gunluk.slice(i, i + PARTI).map((g) => ({ userName: kisi.name, userId: kisi.id, action: g.action, detail: g.detail.slice(0, 500), via, branchId: sube.id, at: simdi })));
     }
-    await tx.insert(s.activityLog).values({ userName: kisi.name, userId: kisi.id, action: "Perakende toplu işlem", detail: topluOzetMetni(d, yazilacak.length, (v) => para(v)).slice(0, 500), via, branchId: sube.id, at: simdi });
+    await tx.insert(s.activityLog).values({ userName: kisi.name, userId: kisi.id, action: "Perakende toplu işlem", detail: topluOzetMetni(d, yazilacak.length, (v) => para(v), guncel.country).slice(0, 500), via, branchId: sube.id, at: simdi });
     const gecmis = yazilacak.map(({ r, yeni }) => {
       const degisim: UrunGecmisDegisimi = fiyatMi
         ? {

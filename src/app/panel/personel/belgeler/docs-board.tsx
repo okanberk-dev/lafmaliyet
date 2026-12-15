@@ -15,7 +15,7 @@ import { EmptyState, Stat } from "@/components/ui/misc";
 import { formatBytes } from "@/lib/documents";
 import { dateTR } from "@/lib/format";
 import { compressImage } from "@/lib/photo-compress";
-import { DOC_KIND_HINT, DOC_KIND_LABEL, DOC_KINDS, docInputProblem, docStage, docStatusText, docTitle, MAX_DOC_BYTES, missingKinds, staffDocUrl, type DocKind } from "@/lib/staff-docs";
+import { DOC_KIND_HINT, DOC_KIND_LABEL, docInputProblem, docKindsFor, docStage, docStatusText, docTitle, expectedKinds, MAX_DOC_BYTES, missingKinds, staffDocUrl, type DocKind } from "@/lib/staff-docs";
 import { addStaffDocument, deleteStaffDocument, updateStaffDocument } from "@/server/actions/staff-docs";
 import type { StaffDocRow } from "@/server/staff-docs";
 
@@ -32,6 +32,11 @@ export interface DocsPerson {
   left: boolean;
   /** Birden çok şube varken kişinin şubesi */
   branchName: string | null;
+  /**
+   * Kişinin şubesinin ülkesi (branches.country; okunmamışsa Türkiye): ülkesi TR olmayan şubenin kişisinde SGK işe giriş
+   * beklenmez ve yeni seçilemez (src/lib/staff-docs.ts expectedKinds, docKindsFor)
+   */
+  country?: string | null;
 }
 
 type Status = { label: string; tone: Tone };
@@ -65,7 +70,9 @@ export function DocsBoard({ people, docs, today, storage, emptyText }: { people:
   const live = docs.filter((d) => !d.superseded && working.some((p) => p.id === d.staffId));
   const expired = live.filter((d) => docStage(d.validUntil, today) === "expired").length;
   const soon = live.filter((d) => docStage(d.validUntil, today) === "soon").length;
-  const missing = working.filter((p) => missingKinds(byPerson.get(p.id) ?? []).length > 0).length;
+  const missing = working.filter((p) => missingKinds(byPerson.get(p.id) ?? [], p.country).length > 0).length;
+  // Sayacın alt metni: kapsamda SGK beklenen kişi yoksa (yalnız Kenya mağazasının kişileri) SGK'yı anmaz
+  const sgkBeklenir = !working.length || working.some((p) => expectedKinds(p.country).includes("sgk"));
 
   const remove = async () => {
     if (!removing) return;
@@ -90,7 +97,7 @@ export function DocsBoard({ people, docs, today, storage, emptyText }: { people:
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Stat label="Süresi dolan" value={String(expired)} tone={expired ? "bad" : undefined} sub={expired ? "Yenisini ekleyin" : "Yok"} />
         <Stat label="30 gün içinde biten" value={String(soon)} sub={soon ? "Yenileme zamanı" : "Yok"} />
-        <Stat label="Belgesi eksik kişi" value={String(missing)} sub="Hijyen, sağlık raporu ya da SGK girilmemiş" />
+        <Stat label="Belgesi eksik kişi" value={String(missing)} sub={sgkBeklenir ? "Hijyen, sağlık raporu ya da SGK girilmemiş" : "Hijyen ya da sağlık raporu girilmemiş"} />
       </div>
       {!storage ? (
         <p className="rounded-xl bg-note px-4 py-3 text-[13px] leading-5 text-ink-soft">
@@ -143,7 +150,7 @@ function PersonCard({
   onEdit: (d: StaffDocRow) => void;
   onRemove: (d: StaffDocRow) => void;
 }) {
-  const missing = person.left ? [] : missingKinds(docs);
+  const missing = person.left ? [] : missingKinds(docs, person.country);
   // Güncel belgeler önce, yenilenenler sonda (geçmiş)
   const sorted = [...docs].sort((a, b) => Number(a.superseded) - Number(b.superseded) || (a.validUntil ?? "9999").localeCompare(b.validUntil ?? "9999"));
   return (
@@ -253,6 +260,13 @@ function DocDialog({ editing, people, storage, onClose }: { editing: Editing; pe
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Tür seçenekleri kişinin şubesinin ülkesinden: TR dışında SGK işe giriş yeni seçilemez, düzeltilen SGK belgesinde kalır
+  const countryOf = (id: string) => people.find((p) => String(p.id) === id)?.country;
+  const kinds = docKindsFor(countryOf(doc ? String(doc.staffId) : staffId), doc?.kind);
+  const pickPerson = (id: string) => {
+    setStaffId(id);
+    if (!docKindsFor(countryOf(id)).includes(kind)) setKind("saglik");
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -315,7 +329,7 @@ function DocDialog({ editing, people, storage, onClose }: { editing: Editing; pe
       <form id={formId} onSubmit={(e) => void submit(e)} className="space-y-4">
         {!doc ? (
           <Field label="Kişi" htmlFor="belge-kisi">
-            <Select id="belge-kisi" value={staffId} onChange={(e) => setStaffId(e.target.value)} required>
+            <Select id="belge-kisi" value={staffId} onChange={(e) => pickPerson(e.target.value)} required>
               <option value="">Seçin</option>
               {people.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -328,7 +342,7 @@ function DocDialog({ editing, people, storage, onClose }: { editing: Editing; pe
         ) : null}
         <Field label="Belge türü" htmlFor="belge-tur" hint={DOC_KIND_HINT[kind]}>
           <Select id="belge-tur" value={kind} onChange={(e) => setKind(e.target.value as DocKind)}>
-            {DOC_KINDS.map((k) => (
+            {kinds.map((k) => (
               <option key={k} value={k}>
                 {DOC_KIND_LABEL[k]}
               </option>

@@ -10,7 +10,7 @@
 import type { FisAcmaHatasi, FisDurumu, FisEylemHatasi, FisTuru, TamamlamaEngeli } from "./mal-kabul";
 import { redMetni, type SayimMetinleri } from "./sayim-metin";
 import type { CikisNedeni, KaynakTuru } from "./stok-belgesi";
-import type { SubeDili } from "../sube-tipi";
+import type { SubeDili, Ulke } from "../sube-tipi";
 
 type Sayi = (n: number) => string;
 
@@ -56,7 +56,12 @@ export interface FisMetinleri {
   kaynakSoru: string;
   nedenSoru: string;
   belgeNo: Record<"ithalat" | "tedarikci", string>;
-  belgeNoYerTutucu: Record<"ithalat" | "tedarikci", string>;
+  /**
+   * Belge numarasının örneği şubenin ÜLKESİNE göre (arayüz diline göre değil; İngilizce dilli Türkiye mağazası da Türkiye
+   * örneğini görür): Türkiye'de gümrük beyannamesinin tescil numarası ve e-Fatura numarası biçimi, Kenya'da bugünkü örnekler.
+   * Yalnız yer tutucu: sunucu belge numarasının biçimini denetlemez
+   */
+  belgeNoYerTutucu: Record<Ulke, Record<"ithalat" | "tedarikci", string>>;
   tedarikci: string;
   tedarikciIstegeBagli: string;
   tedarikciYerTutucu: string;
@@ -223,7 +228,10 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
     kaynakSoru: "Ürün nereden geldi?",
     nedenSoru: "Ürün neden çıkıyor?",
     belgeNo: { ithalat: "Beyan numarası", tedarikci: "Fatura numarası" },
-    belgeNoYerTutucu: { ithalat: "Örn. 24KE0001234", tedarikci: "Örn. INV-0042" },
+    belgeNoYerTutucu: {
+      TR: { ithalat: "Örn. 26341300IM000123", tedarikci: "Örn. ABC2026000000042" },
+      KE: { ithalat: "Örn. 24KE0001234", tedarikci: "Örn. INV-0042" },
+    },
     tedarikci: "Tedarikçi",
     tedarikciIstegeBagli: "Tedarikçi (isteğe bağlı)",
     tedarikciYerTutucu: "Tedarikçinin adı",
@@ -462,7 +470,10 @@ export const FIS_METINLERI: Readonly<Record<SubeDili, FisMetinleri>> = {
     kaynakSoru: "Where did the stock come from?",
     nedenSoru: "Why is the stock going out?",
     belgeNo: { ithalat: "Declaration number", tedarikci: "Invoice number" },
-    belgeNoYerTutucu: { ithalat: "e.g. 24KE0001234", tedarikci: "e.g. INV-0042" },
+    belgeNoYerTutucu: {
+      TR: { ithalat: "e.g. 26341300IM000123", tedarikci: "e.g. ABC2026000000042" },
+      KE: { ithalat: "e.g. 24KE0001234", tedarikci: "e.g. INV-0042" },
+    },
     tedarikci: "Supplier",
     tedarikciIstegeBagli: "Supplier (optional)",
     tedarikciYerTutucu: "Supplier name",

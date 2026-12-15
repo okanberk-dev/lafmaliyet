@@ -62,7 +62,7 @@ import { touchBranchMenu } from "@/server/menu/sale-items";
 import { xlsxOku } from "@/server/tablo/xlsx-oku";
 import { UserError } from "@/server/user-error";
 
-import { ALAN_ADI, kapi, kdvVarsayilaniOku, kimlikGecerli, maliyetGorur, PARTI, subeKilitle, tekilIhlali, tutarMetni, urunEtiketi, type KatalogKisisi, type KatalogSubesi, type Satir } from "./katalog";
+import { alanAdiMetni, kapi, kdvVarsayilaniOku, kimlikGecerli, maliyetGorur, PARTI, subeKilitle, tekilIhlali, tutarMetni, urunEtiketi, type KatalogKisisi, type KatalogSubesi, type Satir } from "./katalog";
 
 /**
  * Perakende kataloğunun toplu içe aktarması (KP-21; docs/PERAKENDE-KATALOG.md §10): önizleme, yeniden önizleme, uygulama,
@@ -317,7 +317,7 @@ interface PlanSonucu {
  * ayrıdır) okunur, `planKur` ve karması. Uygulamada şube satırı kilitliyken çağrılır
  */
 async function planHesapla(db: Exec, sube: Pick<KatalogSubesi, "id" | "country" | "currency">, maliyet: boolean, girdi: IceGirdi): Promise<PlanSonucu> {
-  const sutunlar = girdiSutunlari(girdi.sutunlar);
+  const sutunlar = girdiSutunlari(girdi.sutunlar, sube.country);
   const sayac = { sayiKod: 0 };
   const satirlar = girdi.satirlar.map((r) => satirOku(r, sutunlar, { currency: sube.currency, country: sube.country, sayac }));
   const katalog = await katalogOku(db, sube.id);
@@ -409,11 +409,11 @@ export async function iceAktarmaOnizle(kisi: KatalogKisisi, subeId: string, dosy
     sayfa = x.sayfa;
   } else {
     const m = metinCoz(bayt);
-    const c = csvCoz(m.metin, (b) => baslikPuani(b, sube.currency));
+    const c = csvCoz(m.metin, (b) => baslikPuani(b, sube.currency, sube.country));
     if ("hata" in c) return dosyaHatasi(c.hata);
     tablo = { ...c, notlar: [...m.notlar, ...c.notlar] };
   }
-  const tanima = basliklariTani(tablo.basliklar, { currency: sube.currency, maliyet });
+  const tanima = basliklariTani(tablo.basliklar, { currency: sube.currency, country: sube.country, maliyet });
   if (tanima.hatalar.length) return { tur: "dosya_hatasi", hatalar: tanima.hatalar };
   const g = girdiKur(tablo, tanima);
   if ("hata" in g) return dosyaHatasi(g.hata);
@@ -638,7 +638,7 @@ async function planiYaz(tx: Tx, kisi: KatalogKisisi, sube: KatalogSubesi, aktarm
     }
     const obur = fiyatDisi(i.sonra);
     if (obur.length) {
-      gunluk.push({ action: "Perakende ürünü güncellendi", detail: `${etiket}: ${obur.map((k) => ALAN_ADI[k] ?? k).join(", ")} (içe aktarma)` });
+      gunluk.push({ action: "Perakende ürünü güncellendi", detail: `${etiket}: ${obur.map((k) => alanAdiMetni(k, sube.country)).join(", ")} (içe aktarma)` });
       gecmis.push(g(i.id, "guncellendi", { alanlar: obur }));
     }
     kayitlar.push({ aktarmaId, urunId: i.id, satirNo: i.satir, islem: i.tur === "arsivden_al" ? "arsivden_alindi" : "guncellendi", once: i.once, sonra: i.sonra, revSonra: yeniRev.get(i.id)! });
@@ -787,7 +787,7 @@ export async function iceAktarmaGeriAl(kisi: KatalogKisisi, subeId: string, akta
         }
         const obur = fiyatDisi(once);
         if (obur.length) {
-          gunluk.push({ action: "Perakende ürünü güncellendi", detail: `${etiket}: ${obur.map((k) => ALAN_ADI[k] ?? k).join(", ")} (içe aktarma geri alındı)` });
+          gunluk.push({ action: "Perakende ürünü güncellendi", detail: `${etiket}: ${obur.map((k) => alanAdiMetni(k, guncel.country)).join(", ")} (içe aktarma geri alındı)` });
           gecmis.push(g(a.urunId, "guncellendi", { alanlar: obur }));
         }
         if (a.arsivle) {
@@ -969,7 +969,14 @@ export async function iceAktarmaDosyasi(
   const dil = b?.locale === "en" ? "en" : "tr";
   if (tur === "katalog") {
     const [katalog, vergiVarsayilani] = await Promise.all([katalogOku(db, sube.id), kdvVarsayilaniOku(db, sube.id)]);
-    const wb = katalogKitabi(katalog, { dil, currency: sube.currency, kesir: ulkeOf(sube.country).kesir, maliyet, vergiAciklama: vergiAciklamasi(sube.country, dil, vergiVarsayilani) });
+    const wb = katalogKitabi(katalog, {
+      dil,
+      currency: sube.currency,
+      country: sube.country,
+      kesir: ulkeOf(sube.country).kesir,
+      maliyet,
+      vergiAciklama: vergiAciklamasi(sube.country, dil, vergiVarsayilani),
+    });
     return { ad: katalogDosyaAdi(sube.name, dil, saatDilimiOf(sube.country)), bayt: await kitapBaytlari(wb) };
   }
   if (aktarmaId === null || !kimlikGecerli(aktarmaId)) throw new UserError(ICE_TASLAK_YOK);
@@ -982,7 +989,7 @@ export async function iceAktarmaDosyasi(
   if (!t.rapor) throw new UserError(ICE_RAPOR_YOK);
   const wb =
     tur === "hatalar"
-      ? hataliSatirKitabi(t.rapor, { dil, maliyet })
-      : raporKitabi(t.rapor, gorunen(maliyet).sayilar(t.sayilar), { dil, maliyet, currency: sube.currency, dosyaAdi: t.dosyaAdi });
+      ? hataliSatirKitabi(t.rapor, { dil, maliyet, country: sube.country })
+      : raporKitabi(t.rapor, gorunen(maliyet).sayilar(t.sayilar), { dil, maliyet, country: sube.country, currency: sube.currency, dosyaAdi: t.dosyaAdi });
   return { ad: aktarmaDosyaAdi(sube.name, dil, t.id, tur), bayt: await kitapBaytlari(wb) };
 }
