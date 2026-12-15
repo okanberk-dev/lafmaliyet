@@ -7,16 +7,17 @@ import { Suspense } from "react";
 import { BranchChooser } from "@/components/panel/branch-chooser";
 import { MonthPicker } from "@/components/panel/month-picker";
 import { PageHeader } from "@/components/panel/page-header";
+import { SayfaParasi } from "@/components/panel/para-sayfasi";
 import { SalesSourceLine } from "@/components/panel/sales-source-line";
 import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { GrowthPill, PageSkeleton, Stat } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
-import { StatBreakdown } from "@/components/ui/stat-breakdown";
+import { ParaStatBreakdown } from "@/components/ui/stat-breakdown";
 import { ALL_BRANCHES, DEFAULT_BRANCH_ID, toplamaSubeleri } from "@/lib/branches";
 import { COST_INCOMPLETE_TEXT, COST_INCOMPLETE_TITLE, listDaysText } from "@/lib/calc/insights";
 import { asilposListPart, manualOf } from "@/lib/cash-month";
 import { RECIPE_COST_NOTE } from "@/lib/constants";
-import { monthLabel, num, pct, tl } from "@/lib/format";
+import { monthLabel, num, pct, type ParaBicimi } from "@/lib/format";
 import { commonListText, dayRangeTR, asilposMonthNotes, asilposMonthStatus, type AsilposMonthNotes } from "@/lib/asilpos/sales";
 import { monthSource } from "@/lib/asilpos/switch";
 import { posFromOf, salesFroms, switchDayFor } from "@/lib/pos/tills";
@@ -25,6 +26,7 @@ import { newFromSiteDraft, type NewFromSiteDraft } from "@/lib/site-menu/new-pro
 import { siteGaps } from "@/lib/site-menu/names";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { salesSourceOf, type SalesSourceKind } from "@/lib/sales-source";
+import { kdvHaricNotu, subeYeri, yabanciParada } from "@/lib/yabanci-rapor";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, currentWriteBranch, paraBranchWhere } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -32,12 +34,14 @@ import { availableMonths, loadModel, resolveMonth } from "@/server/data/dataset"
 import { loadProductAliases } from "@/server/data/product-aliases";
 import { pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { getDb, schema as s } from "@/server/db";
+import { seciliPara } from "@/server/para";
 import { loadSiteLinks } from "@/server/site-menu/view";
 
 import { salesBreakdowns } from "./breakdowns";
 import { salesSiteBound } from "./match-info";
 import { MatchInfoBody } from "./match-info-tip";
 import { CountUp, LegacyListNote, MatchCoverage, MonthInfoForm, SalesTable, type ProductOption, type SalesRow } from "./sales-client";
+import { YabanciSatisTablosu, type YabanciSatisSatiri } from "./yabanci-satislar";
 
 export const metadata: Metadata = { title: "Satışlar" };
 
@@ -71,7 +75,10 @@ export default function SalesPage({ searchParams }: PageProps<"/panel/satislar">
       }
     >
       <EkranKapisi path="/panel/satislar" baslik={<PageHeader title="Satışlar" path="/panel/satislar" description={DESCRIPTION["modpos-rapor"]} more={MORE["modpos-rapor"]} />}>
-        <SalesContent searchParams={searchParams} />
+        {/* İstemci bileşenleri (sayaç, ay bilgisi, satır penceresi) tutarı sayfanın para birimiyle yazar (P10a) */}
+        <SayfaParasi>
+          <SalesContent searchParams={searchParams} />
+        </SayfaParasi>
       </EkranKapisi>
     </Suspense>
   );
@@ -79,8 +86,15 @@ export default function SalesPage({ searchParams }: PageProps<"/panel/satislar">
 
 async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/satislar">["searchParams"] }) {
   await requireAdmin();
+  // Seçili şubenin para birimi (P10a): yabancı para birimli şubede ayrı görünüm (YabanciSatislar), Türkiye'de Türk lirası
+  const para = await seciliPara();
+  if (yabanciParada(para.birim)) return <YabanciSatislar searchParams={searchParams} para={para} />;
   const sp = await searchParams;
-  const [model, mappings] = await Promise.all([loadModel(), getDb().select().from(s.posMappings)]);
+  const [model, mappings] = await Promise.all([
+    // para-ağacı: Türkiye görünümü; motorun bilgi metinleri (bordro, yemek kartı, komisyon) Türk lirasıyla, yabancı şube YabanciSatislar'a gider
+    loadModel(),
+    getDb().select().from(s.posMappings),
+  ]);
   const month = resolveMonth(sp.ay, model);
   const sales = model.monthSales(month);
   const info = model.monthInfo.get(month);
@@ -177,6 +191,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   // sayılırdı; denetim 13 Kasım HM-02). "Tümü"de birden çok kasa açıkken form çizilmez, şube sorulur (aşağıda); tek kasada
   // o kasanın
   // Bandın metinleri; "Tümü"de birden çok kasa kasa raporunu bekliyorsa şube şube
+  // para-ağacı: AsilPOS ve eski kasa (ModPOS) denetim metinleri Türkiye şubelerinin; yabancı şubede AsilPOS gün kabulü P12
   const notes = asilpos && switchDay ? asilposMonthNotes(asilpos, switchDay, (id) => branches.find((b) => b.id === id)?.name ?? id) : null;
   const formInfo = info?.byBranch ? info.byBranch[writeId] : info;
   // Birden çok kasanın toplamıyken form hangi şubeye yazdığını adıyla söyler; liste ↔ POS kutusu çıkmaz (liste bütün
@@ -204,6 +219,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
   const assignedRevenue = rows.reduce((a, r) => a + (r.matched || r.isService ? r.revenue : 0), 0);
   const coverage = sales.revenue ? assignedRevenue / sales.revenue : 0;
   // Kartların dökümü (karta dokununca açılan pencere): aynı ay satırlarından, yeni sorgu yok
+  // para-ağacı: dökümler ürün kataloğu, reçete maliyeti ve POS komisyonuyla (Türk lirası); yabancı şubede çizilmez
   const breakdown = salesBreakdowns(sales, model.settingsAt(month), month, model.cardShareOf(month).rate, model.salesPosCommission(month), model.salesCommissionIsPnl(month) ? { bankShare: model.bankShareOf(month).rate } : null);
   const label = monthLabel(month);
   // ModPOS listesinin satırları (AsilPOS'un ay toplamları ayrı); AsilPOS ayında sayılmayan listenin satırları
@@ -242,7 +258,8 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
       {sales.costIncomplete ? <Notice tone="warn" risk="para" size="sm" title={COST_INCOMPLETE_TITLE} text={COST_INCOMPLETE_TEXT} /> : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-6">
-        <StatBreakdown
+        <ParaStatBreakdown
+          birim={para.birim}
           title={`${label} cirosu`}
           description="Ciro (KDV dahil), kategori kategori; eşleşmeyen ve HİZMET satırları ayrı bölümde."
           groups={breakdown.revenue}
@@ -254,10 +271,11 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
             icon={<Banknote />}
             label="Ciro (KDV dahil)"
             value={<CountUp value={sales.revenue} />}
-            sub={`Net ${tl(sales.net)} · POS komisyonu ${tl(sales.commission)}`}
+            sub={`Net ${para.tl(sales.net)} · POS komisyonu ${para.tl(sales.commission)}`}
           />
-        </StatBreakdown>
-        <StatBreakdown
+        </ParaStatBreakdown>
+        <ParaStatBreakdown
+          birim={para.birim}
           title={`${label} brüt kâr`}
           description={`Net ciro − malzeme + ambalaj − POS komisyonu (KDV hariç, kira ve personel öncesi).${
             sales.net ? ` Marj ${pct(sales.margin)} (brüt kâr ÷ net ciro), maliyet oranı ${pct(sales.cost / sales.net)}.` : ""
@@ -279,14 +297,15 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
               <>
                 Kira ve personel öncesi
                 <span className="block">
-                  Malzeme + ambalaj {tl(sales.cost)}
+                  Malzeme + ambalaj {para.tl(sales.cost)}
                   {sales.net ? ` · maliyet oranı ${pct(sales.cost / sales.net)}` : null}
                 </span>
               </>
             }
           />
-        </StatBreakdown>
-        <StatBreakdown
+        </ParaStatBreakdown>
+        <ParaStatBreakdown
+          birim={para.birim}
           title={`${label} satılan ürün`}
           description={`${num(rows.length)} POS kalemi, kategori kategori (adet); HİZMET satırları da sayılır.`}
           groups={breakdown.qty}
@@ -302,8 +321,9 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
             suffix="adet"
             sub={`${num(rows.length)} POS kalemi`}
           />
-        </StatBreakdown>
-        <StatBreakdown
+        </ParaStatBreakdown>
+        <ParaStatBreakdown
+          birim={para.birim}
           title={`${label} eşleşmeyen ürünler`}
           description="Menüdeki bir ürüne ya da HİZMET'e bağlanmamış POS kalemleri. Maliyetleri, eşleşenlerin ortalama maliyet oranıyla tahmin edilir."
           groups={breakdown.unmatched}
@@ -340,7 +360,7 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
           >
             {rows.length ? <MatchCoverage share={coverage} /> : null}
           </Stat>
-        </StatBreakdown>
+        </ParaStatBreakdown>
       </div>
 
       {channel ? (
@@ -415,26 +435,121 @@ async function SalesContent({ searchParams }: { searchParams: PageProps<"/panel/
 
       <div className="mt-4 lg:mt-6">
         {/* Süzgeçler (?durum=eslesmeyen, ?ara, ?sirala) adreste; tablo istemcide okur, sunucuya istek gitmez */}
-        <SalesTable
+        {
+          // para-ağacı: Türkiye'nin eşleştirme tablosu: ürün kataloğu, reçete maliyeti, POS komisyonu ve kâr Türk lirasıyla; yabancı şube YabanciSatisTablosu'nu çizer (P7)
+          <SalesTable
+            rows={rows}
+            products={products}
+            mappings={mappingList}
+            month={month}
+            asilposMonth={asilpos?.source === "asilpos"}
+            lineBranches={writable.map((b) => ({ id: b.id, name: b.name }))}
+            categories={categories}
+            pendingNew={pendingNew}
+            siteBound={siteBound}
+            siteItems={siteItems}
+            totals={{
+              qty: sales.qty,
+              revenue: sales.revenue,
+              net: sales.net,
+              cost: sales.cost,
+              commission: sales.commission,
+              grossProfit: sales.grossProfit,
+              margin: sales.margin,
+            }}
+          />
+        }
+      </div>
+    </>
+  );
+}
+
+/**
+ * Yabancı para birimli şubenin Satışlar'ı (P10a; docs/PARA-BICIMI.md › P10a). Çizilenler, şubenin para biriminde (Kenya
+ * şubesinde "5.260 KES", kuruşsuz): ayın cirosu (KDV dahil) ve satılan ürün sayacı, ay bilgisi formu (POS cirosu, açık gün,
+ * indirim, ödenmez; kasa raporlarından dolar) ve elle girilen satış satırları (YabanciSatisTablosu).
+ *
+ * Çizilmeyenler ve nedeni: net ciro, POS komisyonu, brüt kâr, marj, maliyet ve eşleşmeyen ürün kartı (KDV hariç ciro ve
+ * komisyon P11'de; maliyet Türk lirası fiyatlı reçetelerden), kartların dökümü (ürün kataloğuyla), ürün eşleştirme, ürün
+ * seçici ve "Yeni ürün aç" (Türkiye ürünlerine bağlanmaz, ürünün fiyatı Türk lirası; P7, sunucu da reddeder), AsilPOS ve
+ * eski kasa bandı (yabancı para biriminde AsilPOS gün kabulü P12), kartlı satış oranı alanı (komisyonun payı) ve ikram
+ * önerisi (menü fiyatı Türk lirası; Zayi P10b)
+ */
+async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps<"/panel/satislar">["searchParams"]; para: ParaBicimi }) {
+  const sp = await searchParams;
+  // para-ağacı: modelden yalnız ayın elle girilen satış satırları ve ay bilgisi okunur; motorun Türk lirası metinleri (bordro, yemek kartı, komisyon) bu görünümde yazılmaz
+  const model = await loadModel();
+  const [writeId, scope, branches] = await Promise.all([currentWriteBranch(), currentBranchScope(), listBranches()]);
+  const month = resolveMonth(sp.ay, model);
+  const sales = model.monthSales(month);
+  const info = model.monthInfo.get(month);
+  const formInfo = info?.byBranch ? info.byBranch[writeId] : info;
+  const label = monthLabel(month);
+  const sube = branches.find((b) => b.id === scope) ?? null;
+  // Online kanalın kasa satışı yok; ayı AsilPOS'tan gelen şubeye elle satır yazılmaz (Türkiye görünümüyle aynı kural)
+  const kasali = sube?.kind === "fiziksel";
+  const yazilir = kasali && monthSource(month, switchDayFor(model.ds.posSwitchDays ?? {}, sube.id)) !== "asilpos";
+  const rows: YabanciSatisSatiri[] = sales.lines.map((l) => ({ id: l.line.id, posName: l.line.posName, qty: l.line.qty, revenue: l.line.revenue, note: l.line.note }));
+  const listPeriod = sales.lines.length ? model.listPeriod(month) : null;
+  const infoValues = {
+    openDays: manualOf(formInfo, "openDays"),
+    posRevenue: manualOf(formInfo, "posRevenue"),
+    discounts: manualOf(formInfo, "discounts"),
+    offRevenue: manualOf(formInfo, "offRevenue"),
+    cardShare: manualOf(formInfo, "cardShare"),
+    note: formInfo?.note ?? null,
+  };
+  const note = kdvHaricNotu("satislar", subeYeri(scope, branches), para.birim);
+
+  return (
+    <>
+      <PageHeader
+        title="Satışlar"
+        path="/panel/satislar"
+        description="Ayın cirosu ve satış satırları bu şubenin para biriminde; satırlar elle girilir."
+        more="Satırlar Türkiye'nin ürünlerine bağlanmaz: ürün kataloğu ve reçeteler Türk lirası fiyatlı. Maliyet, kâr ve KDV hariç ciro bu şubede henüz hesaplanmıyor."
+        actions={<MonthPicker months={availableMonths(model)} value={month} />}
+      />
+
+      <Notice tone="neutral" size="sm" className="mb-4" title={note.title} text={note.text} />
+
+      <div className="grid grid-cols-2 gap-3 lg:gap-6">
+        <Stat icon={<Banknote />} label="Ciro (KDV dahil)" value={<CountUp value={sales.revenue} />} sub={`${label} · ${num(rows.length)} satış satırı`} />
+        <Stat icon={<ShoppingBag />} label="Satılan ürün" value={<CountUp value={sales.qty} kind="num" />} suffix="adet" sub={`${num(rows.length)} POS kalemi`} />
+      </div>
+
+      {kasali ? (
+        <div className="mt-4 grid gap-4 lg:mt-6 lg:gap-6 xl:grid-cols-12">
+          <MonthInfoForm
+            key={`${month}|${JSON.stringify(infoValues)}|${JSON.stringify(formInfo?.kasa?.values ?? null)}`}
+            className="xl:col-span-7"
+            month={month}
+            label={label}
+            branchId={writeId}
+            info={infoValues}
+            kasa={formInfo?.kasa ?? null}
+            settingsCardShare={model.settingsAt(month).kartOrani}
+            listTotal={sales.revenue}
+            listPeriod={listPeriod ? { label: listDaysText(listPeriod), posRevenue: listPeriod.posRevenue, discounts: listPeriod.discounts } : null}
+            currentMonth={model.currentMonth}
+            kartOrani={false}
+          />
+        </div>
+      ) : (
+        <Notice
+          tone="neutral"
+          className="mt-4"
+          title={`${sube?.name ?? "Bu seçim"} kanalında kasa satışı yok`}
+          text="Ay bilgisi ve satış satırları şubelerde yazılır; yazmak için şube seçiciden şubeyi seçin."
+        />
+      )}
+
+      <div className="mt-4 lg:mt-6">
+        <YabanciSatisTablosu
           rows={rows}
-          products={products}
-          mappings={mappingList}
           month={month}
-          asilposMonth={asilpos?.source === "asilpos"}
-          lineBranches={writable.map((b) => ({ id: b.id, name: b.name }))}
-          categories={categories}
-          pendingNew={pendingNew}
-          siteBound={siteBound}
-          siteItems={siteItems}
-          totals={{
-            qty: sales.qty,
-            revenue: sales.revenue,
-            net: sales.net,
-            cost: sales.cost,
-            commission: sales.commission,
-            grossProfit: sales.grossProfit,
-            margin: sales.margin,
-          }}
+          lineBranches={yazilir && sube ? [{ id: sube.id, name: sube.name }] : []}
+          totals={{ qty: sales.qty, revenue: sales.revenue }}
         />
       </div>
     </>

@@ -1,13 +1,14 @@
 "use client";
 
-// Arc UI grafiklerinin panel sarmalayıcıları (src/components/arc/README.md). Sunucu bileşeni yalnız düz veri verir;
-// biçimleyici (tl), seri renkleri ve Türkçe etiketler burada, çünkü işlev sunucudan istemciye geçmez. Her grafik `.arc`
-// kabında: Arc belirteçleri (foundation.css) yalnız onun içinde geçerli.
+// Arc UI grafiklerinin panel sarmalayıcıları (src/components/arc/README.md). Sunucu bileşeni yalnız düz veri ve para
+// biriminin kodunu (`birim`) verir; biçimleyici (`paraBicimi(birim)`), seri renkleri ve Türkçe etiketler burada, çünkü işlev
+// sunucudan istemciye geçmez (P10a: Genel bakış şubenin para biriminde). Her grafik `.arc` kabında: Arc belirteçleri
+// (foundation.css) yalnız onun içinde geçerli.
 
 import { BarChart } from "@/components/arc/bar-chart/bar-chart";
 import { LineChart, type LineChartSeries } from "@/components/arc/line-chart/line-chart";
 import { Sparkline } from "@/components/arc/sparkline/sparkline";
-import { num, paraBicimi, tl } from "@/lib/format";
+import { num, paraBicimi } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Eksen etiketi: 12 B, 1,2 Mn (charts.tsx ile aynı kısaltma) */
@@ -40,8 +41,9 @@ const yearSeries = (area: boolean): LineChartSeries[] => [
   { key: "profit", label: "Kâr / zarar", color: "var(--series-3)", dashed: true },
 ];
 
-/** Genel bakış › yıllık gelir-gider: aylık ciro, gider ve kâr (Gelir-gider tablosundan) */
-export function YearLineChart({ data, label, className }: { data: YearPoint[]; label: string; className?: string }) {
+/** Genel bakış › yıllık gelir-gider: aylık ciro, gider ve kâr (Gelir-gider tablosundan). `birim`: tutarların para birimi */
+export function YearLineChart({ data, label, birim, className }: { data: YearPoint[]; label: string; birim: string; className?: string }) {
+  const para = paraBicimi(birim);
   const area = data.every((d) => d.revenue >= 0 && d.expenses >= 0 && d.profit >= 0);
   return (
     <div className={cn("arc", className)}>
@@ -50,7 +52,7 @@ export function YearLineChart({ data, label, className }: { data: YearPoint[]; l
         categoryLabel="Ay"
         series={yearSeries(area)}
         data={data.map((d) => ({ key: d.key, label: d.label, axisLabel: d.axis, values: { revenue: d.revenue, expenses: d.expenses, profit: d.profit } }))}
-        formatValue={(v) => tl(v)}
+        formatValue={(v) => para.tl(v)}
         formatTick={compactTl}
         height={260}
         emptyLabel="Bu yıl için Gelir-gider verisi yok"
@@ -69,8 +71,12 @@ export interface DayBar {
   value: number;
 }
 
-/** Genel bakış › ayın günlük cirosu: kasa raporlarından her günün cirosu ve ortalama çizgisi */
-export function DailyRevenueBars({ days, label, period, className }: { days: DayBar[]; label: string; period: string; className?: string }) {
+/**
+ * Genel bakış › ayın günlük cirosu: kasa raporlarından her günün cirosu ve ortalama çizgisi. `birim`: tutarların para
+ * birimi (işareti başlıkta; KES'te "KES")
+ */
+export function DailyRevenueBars({ days, label, period, birim, className }: { days: DayBar[]; label: string; period: string; birim: string; className?: string }) {
+  const para = paraBicimi(birim);
   return (
     <div className={cn("arc", className)}>
       <BarChart
@@ -80,9 +86,10 @@ export function DailyRevenueBars({ days, label, period, className }: { days: Day
         averageLabel="Günlük ortalama"
         valueLabel="Günün cirosu"
         categoryLabel="Gün"
-        // ₺ ayrı birim olarak (başlıkta küçük, eksende yok): eksen etiketleri dar sütuna sığar
-        unit="₺"
-        formatValue={(v) => num(v, 0)}
+        // Para biriminin işareti ayrı birim olarak (başlıkta küçük, eksende yok): eksen etiketleri dar sütuna sığar.
+        // Tanınmayan para biriminde tutar yok ("—")
+        unit={para.simge}
+        formatValue={(v) => (para.bilinen ? num(v, 0) : para.tl(v))}
         height={180}
       />
     </div>

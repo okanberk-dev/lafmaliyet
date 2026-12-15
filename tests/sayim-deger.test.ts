@@ -164,7 +164,8 @@ test("NEW-02: Gelir-gider kartı, Genel bakış ve Claude'un yıl toplamı aynı
   const gg = readFileSync(join(root, "src/app/panel/gelir-gider/page.tsx"), "utf8");
   assert.ok(gg.includes("const yt = yearTotals(model, year);") && gg.includes("const { revenueNet, online, expenses, profit } = yt;"));
   assert.ok(/m <= current && \(calcs\[i\]\.revenue/.test(gg), "aktif aylar bu aya kadar");
-  assert.ok(readFileSync(join(root, "src/app/panel/page.tsx"), "utf8").includes("<YearTotals totals={yearSum} />"));
+  // Kart sayfanın biçimiyle (P10a; Türkiye görünümünde Türk lirası işlevlerinin kendisi)
+  assert.ok(readFileSync(join(root, "src/app/panel/page.tsx"), "utf8").includes("<YearTotals totals={yearSum} para={para} />"));
 });
 
 /** Dışa aktarımın Gelir-Gider sayfasında bir satırın yıl sütunu hücresi (15. sütun) */

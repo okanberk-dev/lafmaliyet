@@ -21,7 +21,9 @@ Kartta en önemli **5** içgörü görünür, kalanı "Tümü (N not daha)" ile 
 
 Kapsam şube seçicisine uyar (`currentBranchScope`): tek şube seçiliyse yalnız o şube, **"Tümü"de her etkin fiziksel şube ayrı
 hesaplanır** (Tuzla'nın rakamı Marina'nınkine, Marina'nın zayisi Tuzla'nın cirosuna karışmaz) ve başlıkta şube adı önek olur
-("Tuzla: …"). Online kanal seçiliyken kasa olmadığından kart çizilmez. Sitesiz işletmede de çalışır: hiçbir içgörü siteye ya da
+("Tuzla: …"). Online kanal seçiliyken kasa olmadığından kart çizilmez. Başka para birimiyle çalışan şube (Kenya, KES;
+0.90.0) seçiliyken Genel bakış'ın kartı yalnız kasa içgörülerini, şubenin para biriminde yazar ("KES'ten"); hesap motorunun
+içgörüleri (maliyet, zam) ve o şubede kapalı ekrana götüren notlar (ör. ikram, Zayi henüz Türk lirasıyla) çıkmaz. Sitesiz işletmede de çalışır: hiçbir içgörü siteye ya da
 `siteBagli`'ya dayanmaz (kasa raporları ve hesap motoru).
 
 Reçete ve hammadde şubeler arasında ortaktır: **ürün maliyeti içgörüleri** (maliyet oranı artışı, marjı düşen ürün) iki şubede de

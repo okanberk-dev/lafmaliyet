@@ -16,6 +16,7 @@ import { modposImportRule } from "@/lib/asilpos/sales";
 import { monthSource } from "@/lib/asilpos/switch";
 import { todayTR } from "@/lib/reminders";
 import { zFormBranch } from "@/lib/branches";
+import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { requireAdmin } from "@/server/auth/dal";
 import { hasTillRowsIn } from "@/server/data/cash-reports";
 import { insertProduct } from "@/server/data/product-create";
@@ -26,7 +27,7 @@ import { yabanciHaric, yabanciOlan, yabanciSatirReddi, yabanciSubeler, yalnizYab
 import { loadBranchSwitchDay } from "@/server/asilpos/branch";
 import { writePosMapping } from "@/server/asilpos/pos-mapping";
 import { rematchPosSalesByName } from "@/server/asilpos/rematch";
-import { paraAcikOlmali } from "@/server/ekran-tipi";
+import { kayitParasi } from "@/server/para";
 import { createLinkedProducts } from "@/server/site-menu/link";
 import { lockMenu } from "@/server/site-menu/sync";
 import { writeCoverage } from "@/server/sales-coverage";
@@ -99,8 +100,11 @@ export async function saveMonthInfo(input: z.input<typeof monthInfoSchema>) {
     const { branchId, ...data } = monthInfoSchema.parse(input);
     // Formun şubesinin ay satırı; kasa raporu okumaları (hasTillRowsIn) da o şubenin
     const sube = await salesBranch(branchId);
-    // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
-    await paraAcikOlmali("/panel/satislar", sube);
+    // Satışlar P10a'dan beri yabancı para birimli şubede de açık ("hazir"; src/lib/ekran-para.ts, P3'ün para kapısı yok):
+    // ciro, indirim ve ödenmez o şubenin kendi ay satırına, kendi para biriminde yazılır (Türk lirası değeri değil);
+    // kuruşsuz para biriminde (KES) küsurat reddedilir
+    const para = await kayitParasi(sube);
+    if ([data.posRevenue, data.discounts, data.offRevenue].some((v) => v !== null && kesirAsar(v, para))) throw new UserError(KESIRSIZ_TUTAR);
     return withBranchScope(sube, async () => {
       const { removed, kasa } = await getDb().transaction(async (tx) => {
         // Kapalı ayın cirosu panelden değişmez (L7); kilit yazımla aynı işlemde
@@ -131,7 +135,7 @@ export async function saveMonthInfo(input: z.input<typeof monthInfoSchema>) {
         "Ay bilgisi",
         removed
           ? `${monthLabel(data.month)}: ${kasa ? "elle yazılanlar boşaltıldı, bilgiler kasa raporlarından" : "bilgiler boşaltıldı"}`
-          : `${monthLabel(data.month)}: ciro ${data.posRevenue === null ? empty : tl(data.posRevenue)}, açık gün ${data.openDays ?? empty}`,
+          : `${monthLabel(data.month)}: ciro ${data.posRevenue === null ? empty : para.tl(data.posRevenue)}, açık gün ${data.openDays ?? empty}`,
       );
       refresh();
       return { removed, kasa };
@@ -592,6 +596,10 @@ export async function createProductForSalesLine(input: z.input<typeof newForLine
     const db = getDb();
     const index = createPosMappingIndex(await db.select().from(s.posMappings));
     const result = await db.transaction(async (tx) => {
+      // Ürünün fiyatı Türk lirasıdır (ürün kataloğu): yabancı para birimli şube seçiliyken ürün açılmaz (P7). Satışlar o
+      // şubede P10a'dan beri açık ("hazir"), ekranın para kapısı artık reddetmez; bu kapı eylemin kendisinde. Satırın
+      // şubesi ayrıca writeMatch'te denetlenir ("Tümü"de yabancı şubenin satırı)
+      yabanciSatirReddi(await yabanciSubeler(tx), [scope]);
       // Ayın satırına ürün bağlar: kapalı ayın maliyeti değişmesin (öteki eşleştirme yolları gibi); ürün de açılmaz
       await assertMonthOpen(tx, data.month);
       // Kilit sırası (src/server/menu/sale-items.ts): önce menü kilidi, sonra yeni ürün önerisinin kilidi
@@ -709,8 +717,10 @@ export async function saveLine(input: { id: number | null; month: string; posNam
     const lineBranch = input.id
       ? (await getDb().select({ b: s.salesLines.branchId }).from(s.salesLines).where(eq(s.salesLines.id, z.number().int().parse(input.id))))[0]?.b
       : await salesBranch(input.branchId);
-    // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
-    if (lineBranch) await paraAcikOlmali("/panel/satislar", lineBranch);
+    // Ciro satırın şubesinin para biriminde yazılır (P10a: Satışlar "hazir", Kenya şubesinde KES); kuruşsuz para biriminde
+    // küsurat reddedilir. Türkiye ürününe bağlanma ve ad hafızası yabancı şubede aşağıda (P7) reddedilir
+    const para = lineBranch ? await kayitParasi(lineBranch) : null;
+    if (para && kesirAsar(data.revenue, para)) throw new UserError(KESIRSIZ_TUTAR);
     const switchDay = await loadBranchSwitchDay(lineBranch);
     if (monthSource(month, switchDay) === "asilpos") {
       throw new UserError(`${monthLabel(month)} AsilPOS'tan geliyor; satırlar her gün sonunda AsilPOS'tan gelir, elle eski kasa satırı eklenmez.`);
@@ -722,8 +732,8 @@ export async function saveLine(input: { id: number | null; month: string; posNam
     const posName = data.posName.replace(/\s+/g, " ");
     const db = getDb();
     const index = createPosMappingIndex(await db.select().from(s.posMappings));
-    // Para birimi ana para birimi olmayan şubenin satırına hafızadaki eşleşme uygulanmaz (P7; satır ürünsüz kalır). Bugün o
-    // şubenin satırı yukarıdaki para kapısında (P3) zaten yazılmaz; kapı açılınca (P10a) bu kural geçerli
+    // Para birimi ana para birimi olmayan şubenin satırına hafızadaki eşleşme uygulanmaz (P7; satır ürünsüz kalır). P10a'dan
+    // beri o şubenin satırı yazılır (para kapısı açık): hafıza Türkiye ürünlerine bağladığı için bu kural geçerli
     const mp = yabanciOlan(await yabanciSubeler(db), [lineBranch]) ? undefined : index.get(posName);
     let linked = false;
     if (input.id) {
@@ -769,7 +779,7 @@ export async function saveLine(input: { id: number | null; month: string; posNam
         }
       });
     }
-    await logActivity(me, input.id ? "Satış satırı düzenlendi" : "Satış satırı eklendi", `${posName}: ${num(data.qty)} adet, ${tl(data.revenue)}`);
+    await logActivity(me, input.id ? "Satış satırı düzenlendi" : "Satış satırı eklendi", `${posName}: ${num(data.qty)} adet, ${para ? para.tl(data.revenue) : num(data.revenue)}`);
     refresh();
     return { linked };
   });

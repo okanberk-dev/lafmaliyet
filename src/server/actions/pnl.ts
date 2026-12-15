@@ -4,15 +4,17 @@ import { and, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
-import { ALL_BRANCHES, companyPnlKey, monthWriteLock, zFormBranch } from "@/lib/branches";
+import { ALL_BRANCHES, companyPnlKey, monthWriteLock, yabanciParaKapsami, zFormBranch } from "@/lib/branches";
 import { daysInMonth } from "@/lib/calc/engine";
 import { fixedCellRefusal, fixedIdOfKey } from "@/lib/fixed-expense-rules";
 import { monthLabel, tl } from "@/lib/format";
+import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
+import { YABANCI_PNL_HUCRESI } from "@/lib/yabanci-rapor";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentBranchScope, formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
-import { paraAcikOlmali } from "@/server/ekran-tipi";
+import { kayitParasi } from "@/server/para";
 
 import { logActivity } from "./log";
 import { attempt, UserError, zMonth } from "./util";
@@ -36,12 +38,13 @@ export async function setPnlCell(month: string, rowKey: string, amount: number |
     const me = await requireAdmin();
     const m = zMonth.parse(month);
     const key = zKey.parse(rowKey);
+    // Elle hücreler (pnl_entries) şubesiz ve Türk lirasıdır: yabancı para birimli şube seçiliyken yazılmaz (P10a; o şubenin
+    // Gelir-gider'i salt okunur). Ekran "hazir" olduğu için P3'ün para kapısı (paraAcikOlmali) reddetmez: kapı burada
+    if (yabanciParaKapsami(await currentBranchScope(), await listBranches())) throw new UserError(YABANCI_PNL_HUCRESI);
     // Devir, personel ve POS komisyonu işletmenin toplamıdır (pnl_entries şubesiz): şube seçiliyken yazılan tutar
     // "Tümü"ye girerdi, şubede görünmezdi (docs/SUBE.md › Şube görünümünde maliyet)
     if (companyPnlKey(key) && (await currentBranchScope()) !== ALL_BRANCHES) throw new UserError("Bu satır işletmenin toplamıdır: yazmak için şube seçiciden Tümü'yü seçin");
     const n = note === undefined ? undefined : zNote.parse(note);
-    // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
-    await paraAcikOlmali("/panel/gelir-gider");
     const db = getDb();
     const fixedId = fixedIdOfKey(key);
     if (fixedId !== null && amount !== null) {
@@ -134,8 +137,10 @@ export async function setMonthField(month: string, field: "posRevenue" | "openDa
     // Alan adı istemciden gelir: tür yalnız derlemede denetlenir, burada da doğrulanır (başka sütuna yazılamaz)
     const openDays = z.enum(["posRevenue", "openDays"]).parse(field) === "openDays";
     const sube = await monthCellBranch(branchId);
-    // Tutar şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
-    if (!openDays) await paraAcikOlmali("/panel/gelir-gider", sube);
+    // Gelir-gider P10a'dan beri yabancı para birimli şubede de açık ("hazir"; P3'ün para kapısı yok): ciro o şubenin kendi
+    // ay satırına, kendi para biriminde yazılır (Satışlar'ın ay bilgisi gibi); kuruşsuz para biriminde (KES) küsurat
+    // reddedilir
+    const para = await kayitParasi(sube);
     const dim = daysInMonth(m);
     const v =
       value === null
@@ -148,12 +153,13 @@ export async function setMonthField(month: string, field: "posRevenue" | "openDa
               .max(dim, `En fazla ${dim} gün (${monthLabel(m)} ${dim} gün çeker)`)
               .parse(Math.round(value))
           : z.number().finite().min(0).parse(value);
+    if (!openDays && v !== null && kesirAsar(v, para)) throw new UserError(KESIRSIZ_TUTAR);
     const cell = openDays ? { openDays: v } : { posRevenue: v };
     await getDb()
       .insert(s.months)
       .values({ month: m, branchId: sube, ...cell })
       .onConflictDoUpdate({ target: [s.months.month, s.months.branchId], set: { ...cell, updatedAt: new Date() } });
-    await logActivity(me, openDays ? "Açık gün" : "Aylık ciro", `${monthLabel(m)} · ${await branchName(sube)}: ${v === null ? "boş (kasa raporu varsa oradan)" : openDays ? `${v} gün` : tl(v)}`);
+    await logActivity(me, openDays ? "Açık gün" : "Aylık ciro", `${monthLabel(m)} · ${await branchName(sube)}: ${v === null ? "boş (kasa raporu varsa oradan)" : openDays ? `${v} gün` : para.tl(v)}`);
     refresh();
     return null;
   });

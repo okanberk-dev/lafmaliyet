@@ -870,8 +870,9 @@ export function bottomNavFor(role: Role, opts: { assistant?: boolean; features?:
   if (role !== "admin" || !opts.assistant) return items;
   const rest = items.filter((i) => i.id !== "genel");
   const out = [...rest.slice(0, 2), ASSISTANT_TAB, ...rest.slice(2)];
-  // Genel bakış zaten yoksa (yabancı para birimli mağaza: yerinde Vardiya, Bugün açık; KP-56) beşi aşan hücre yedekten
-  // gelen son öğedir (Kontrol): hücre sayısı yine beş, boş hücre yok. Kafede ve Türk lirası şubesinde Genel bakış çıkar, liste aynı
+  // Genel bakış zaten yoksa (P10a'ya dek yabancı para birimli mağazada öyleydi: yerinde Vardiya; bugün Genel bakış her
+  // kapsamda açık, kural savunma) beşi aşan hücre yedekten gelen son öğedir: hücre sayısı yine beş, boş hücre yok.
+  // Genel bakış varsa o çıkar, liste aynı
   if (out.length > BOTTOM_NAV[role].length) {
     const yedek = new Set(BOTTOM_SPARES[role].map((s) => s.href));
     const i = out.findLastIndex((x) => !!x.href && yedek.has(x.href));

@@ -1070,7 +1070,9 @@ export function acikIsler<T extends { href?: string }>(tasks: T[], tip: SubeTipi
  *   para birimine hazır olduğu kafede açık; yabancı para birimli mağazada yok (Bugün orada parasız: src/lib/ekran-para.ts ›
  *   "/panel/bugun").
  * - `odemeler`: ödemeler kartı. Ödemeler işletme geneli Türk lirası kayıttır: yalnız ana para biriminde.
- * - `genelBakis`: "Ayın işleri Genel bakış'ta" bağlantısı, Genel bakış o şubede açıksa.
+ * - `genelBakis`: "Ayın işleri Genel bakış'ta" bağlantısı, Genel bakış o şubede ayın işlerini gösteriyorsa. Ayın işleri
+ *   Türkiye'nin aylık işleridir (eşleştirme, fatura, ödeme): yalnız ana para biriminde. Yabancı para birimli şubede Genel
+ *   bakış P10a'dan beri açık ama ayın işleri orada çizilmez; bağlantı da yok.
  * "Tümü"de ve Türk lirası kafede hepsi açık: ekran bugünkü gibi
  */
 export function bugunKartlari(tip: SubeTipi | null, para: string | null): { kafe: boolean; para: boolean; odemeler: boolean; genelBakis: boolean } {
@@ -1079,7 +1081,7 @@ export function bugunKartlari(tip: SubeTipi | null, para: string | null): { kafe
     kafe: !tip || isTuruOf(tip.businessType) !== "perakende",
     para: ana || ekranParaSinifi(EKRAN_PARA_SINIFI["/panel/bugun"], tip) === "hazir",
     odemeler: ana,
-    genelBakis: ekranParadaAcik("/panel", para, tip),
+    genelBakis: ana && ekranParadaAcik("/panel", para, tip),
   };
 }
 

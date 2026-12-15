@@ -24,7 +24,8 @@ import { toast } from "sonner";
 
 import { tryAction, useActionTransition } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
-import { TlCounter } from "@/components/ui/animated-counter";
+import { ParaCounter } from "@/components/ui/animated-counter";
+import { useParaBicimi } from "@/components/panel/para-kapsami";
 import { EASE_OUT, SPRING_SWAP } from "@/components/akmanos/lib/motion-ease";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink, IconButton } from "@/components/ui/button";
@@ -46,6 +47,7 @@ import { createPosMappingIndex, isSummaryRow } from "@/lib/calc/pos-paste";
 import type { MonthField, TillMonth } from "@/lib/calc/types";
 import { missingSentence, MONTH_FIELDS, partialSentence, type AsilposListPart } from "@/lib/cash-month";
 import { num, pct, tl } from "@/lib/format";
+import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { genitive } from "@/lib/recipe-change";
 import { dayMonthTR } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
@@ -146,11 +148,13 @@ export interface SalesRow {
 // ---------------------------------------------------------------- Sayaçlar
 
 /**
- * Kayan rakamlı sayaç (components/ui/animated-counter): yazı `tl()` / `num()` ile aynı. Ekran okuyucu ara
- * değerleri değil, son değeri okur; hareket azaltıldığında rakam doğrudan değişir.
+ * Kayan rakamlı sayaç (components/ui/animated-counter): yazı sayfanın para birimiyle `para.tl()` / `num()` ile aynı
+ * (P10a; Türkiye'de "12.500 ₺", Kenya şubesinde "5.260 KES"). Ekran okuyucu ara değerleri değil, son değeri okur; hareket
+ * azaltıldığında rakam doğrudan değişir. Sayfanın `SayfaParasi`'si içinde çizilir
  */
 export function CountUp({ value, kind = "tl" }: { value: number; kind?: "tl" | "num" }) {
-  return <TlCounter value={value} kind={kind} />;
+  const para = useParaBicimi();
+  return <ParaCounter value={value} birim={para.birim} kind={kind} />;
 }
 
 const COVERAGE_SEGMENTS = 20;
@@ -208,7 +212,8 @@ const INFO_IDS: Record<MonthField, string> = { posRevenue: "m-pos", openDays: "m
  * Ayın bilgileri: POS cirosu, açık gün, indirim, ödenmez ve kartlı satış oranı. Kasa raporu olan ayda boş bırakılan
  * alanlar kasa raporlarından dolar (src/lib/cash-month.ts): alan "Kasadan" rozetiyle salt okunur görünür, dokununca
  * "Elle" kipine geçer; "Kasadakini kullan" geri döndürür. Elle yazılan her zaman geçerlidir. Kaydederken kasa kipindeki
- * ve boş bırakılan alanlar boş (null) gider: değer bir sonraki raporla kendiliğinden değişir.
+ * ve boş bırakılan alanlar boş (null) gider: değer bir sonraki raporla kendiliğinden değişir. Tutarlar sayfanın para
+ * birimiyle (P10a; `SayfaParasi` içinde): Kenya şubesinde etiketler "(KES)", tutarlar kuruşsuz.
  */
 export function MonthInfoForm({
   month,
@@ -223,6 +228,7 @@ export function MonthInfoForm({
   asilposList = null,
   currentMonth,
   recordedIkram,
+  kartOrani = true,
   className,
 }: {
   month: string;
@@ -260,8 +266,14 @@ export function MonthInfoForm({
   /** Personelin bu ay panele girdiği ikram (Zayi & ikram): ödenmez tutarına öneri, ModPOS'un rakamı esas */
   /** Ayın kayıtlı ikramı (`asilpos`: geçiş gününden itibaren AsilPOS'tan gelen satır sayısı, count'un içinde) */
   recordedIkram?: { count: number; menuValue: number; asilpos?: number };
+  /**
+   * Kartlı satış oranı alanı (POS komisyonunun payı). Yabancı para birimli şubede false: komisyon ve KDV hariç ciro orada
+   * henüz hesaplanmıyor (P11), alanın etkisi olmazdı
+   */
+  kartOrani?: boolean;
   className?: string;
 }) {
+  const para = useParaBicimi();
   const kasaValues = kasa?.values ?? null;
   const [modes, setModes] = useState<Record<MonthField, FieldMode>>(() => initialModes(info, kasaValues));
   const [texts, setTexts] = useState<Record<MonthField, string>>(() => ({
@@ -349,7 +361,7 @@ export function MonthInfoForm({
   const chipOf = (f: MonthField) => (kasaOf(f) === null ? null : elle(f) ? <Badge tone="gray">Elle</Badge> : <Badge tone="blue">Kasadan</Badge>);
   /** Alanın altındaki satır: kasanın açıklaması (+ Kasadakini kullan), yoksa alanın kendi açıklaması */
   const hintOf = (f: MonthField, fallback?: ReactNode, extra?: ReactNode): ReactNode => {
-    const k = kasaHint(f, kasa, modes[f], texts[f]);
+    const k = kasaHint(f, kasa, modes[f], texts[f], para);
     if (!k) return extra ? <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">{fallback ? <span>{fallback}</span> : null}{extra}</span> : fallback;
     return (
       <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -442,7 +454,7 @@ export function MonthInfoForm({
           ) : null}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field
-              label="POS ciro, KDV dahil (₺)"
+              label={`POS ciro, KDV dahil (${para.simge})`}
               aside={chipOf("posRevenue")}
               tip="İndirimler düşülmüş, ödenmezler hariç"
               htmlFor="m-pos"
@@ -486,7 +498,7 @@ export function MonthInfoForm({
               })}
             </Field>
             <Field
-              label="Yönetici indirimleri (₺)"
+              label={`Yönetici indirimleri (${para.simge})`}
               aside={chipOf("discounts")}
               tip="KDV dahil"
               htmlFor="m-disc"
@@ -496,7 +508,7 @@ export function MonthInfoForm({
               {input("discounts", { invalid: bad.disc })}
             </Field>
             <Field
-              label="Ödenmez / ikram (₺)"
+              label={`Ödenmez / ikram (${para.simge})`}
               aside={chipOf("offRevenue")}
               tip="Ciro dışı: malzemesi harcanan, geliri olmayan satışlar"
               htmlFor="m-off"
@@ -506,7 +518,7 @@ export function MonthInfoForm({
                 undefined,
                 recordedIkram?.count ? (
                   <span>
-                    {recordedIkram.asilpos ? "Kayıtlı ikram (AsilPOS dahil)" : "Panelde kayıtlı ikram"}: {num(recordedIkram.count)} kayıt, menü fiyatıyla {tl(recordedIkram.menuValue)}.{" "}
+                    {recordedIkram.asilpos ? "Kayıtlı ikram (AsilPOS dahil)" : "Panelde kayıtlı ikram"}: {num(recordedIkram.count)} kayıt, menü fiyatıyla {para.tl(recordedIkram.menuValue)}.{" "}
                     {Math.abs(offValue - recordedIkram.menuValue) >= 1 ? (
                       <button
                         type="button"
@@ -522,16 +534,18 @@ export function MonthInfoForm({
             >
               {input("offRevenue", { invalid: bad.off })}
             </Field>
-            <Field
-              label="Kartlı satış oranı (%)"
-              aside={chipOf("cardShare")}
-              tip="Kredi kartı + yemek kartı ÷ Z toplamı. Satış raporundaki POS komisyonu = ciro × komisyon × bu oran. Gelir-gider'deki banka POS komisyonu yemek kartını saymaz (yemek kartının komisyonu kendi faturasıyla): kasa raporu olan ayda bu orandan kasanın yemek kartı payı düşülür."
-              htmlFor="m-card"
-              error={cardError ?? undefined}
-              hint={hintOf("cardShare", kasaOf("cardShare") === null && !texts.cardShare.trim() ? "Boşsa Ayarlar'daki oran kullanılır" : undefined)}
-            >
-              {input("cardShare", { invalid: bad.card, placeholder: `Ayarlar: ${num(settingsCardShare * 100, 1)}` })}
-            </Field>
+            {kartOrani ? (
+              <Field
+                label="Kartlı satış oranı (%)"
+                aside={chipOf("cardShare")}
+                tip="Kredi kartı + yemek kartı ÷ Z toplamı. Satış raporundaki POS komisyonu = ciro × komisyon × bu oran. Gelir-gider'deki banka POS komisyonu yemek kartını saymaz (yemek kartının komisyonu kendi faturasıyla): kasa raporu olan ayda bu orandan kasanın yemek kartı payı düşülür."
+                htmlFor="m-card"
+                error={cardError ?? undefined}
+                hint={hintOf("cardShare", kasaOf("cardShare") === null && !texts.cardShare.trim() ? "Boşsa Ayarlar'daki oran kullanılır" : undefined)}
+              >
+                {input("cardShare", { invalid: bad.card, placeholder: `Ayarlar: ${num(settingsCardShare * 100, 1)}` })}
+              </Field>
+            ) : null}
           </div>
           <Field label="Not" htmlFor="m-note">
             <Textarea id="m-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} className="max-h-48 min-h-16 [field-sizing:content]" />
@@ -543,7 +557,7 @@ export function MonthInfoForm({
               risk={consistent ? undefined : "para"}
               live="polite"
               className="tabular"
-              title={`${consistent ? "Tutarlı" : "Kontrol edin"}: ürün listesi${byList ? ` (${byList.label})` : ""} ${tl(list)} − indirim ${tl(discNum)} = ${tl(list - discNum)} · ${byList ? `${byList.label} POS cirosu` : "POS cirosu"} ile fark ${tl(diff)}`}
+              title={`${consistent ? "Tutarlı" : "Kontrol edin"}: ürün listesi${byList ? ` (${byList.label})` : ""} ${para.tl(list)} − indirim ${para.tl(discNum)} = ${para.tl(list - discNum)} · ${byList ? `${byList.label} POS cirosu` : "POS cirosu"} ile fark ${para.tl(diff)}`}
             />
           ) : null}
           <div className="mt-auto flex flex-wrap items-center justify-end gap-3 pt-1">
@@ -1602,7 +1616,12 @@ export function SalesTable({
 /** Boş değil ama sayı olarak okunamayan değer */
 const badNumber = (t: string) => t.trim() !== "" && parseNumberTR(t) === null;
 
-function LineDialog({
+/**
+ * Satır ekle / düzenle penceresi. Ciro sayfanın para birimiyle (P10a; `SayfaParasi` içinde): Kenya şubesinde etiket
+ * "(KES)" ve kuruşsuz tutar (küsurat sunucuda da reddedilir, KESIRSIZ_TUTAR). Yabancı para birimli şubenin tablosu da
+ * bunu kullanır (yabanci-satislar.tsx; `mappings` ve `products` boş: satır Türkiye ürünlerine bağlanmaz, P7)
+ */
+export function LineDialog({
   line,
   month,
   mappings,
@@ -1618,12 +1637,13 @@ function LineDialog({
   branches: BranchOption[];
   onClose: () => void;
 }) {
+  const para = useParaBicimi();
   const [branchId, setBranchId] = useState<string | null>(branches.length === 1 ? branches[0].id : null);
   const askBranch = !line.id && branches.length > 1;
   const [posName, setPosName] = useState(line.posName ?? "");
   const index = useMemo(() => createPosMappingIndex(mappings), [mappings]);
   const [qty, setQty] = useState(num(line.qty ?? 1, 2));
-  const [revenue, setRevenue] = useState(line.revenue ? num(line.revenue, 2, 2) : "");
+  const [revenue, setRevenue] = useState(line.revenue ? num(line.revenue, para.kesir, para.kesir) : "");
   const [note, setNote] = useState(line.note ?? "");
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
@@ -1643,6 +1663,7 @@ function LineDialog({
     if (!posName.trim()) return toast.error("POS ürün adını girin");
     if (isTotal) return toast.error("Toplam satırı ürün satırı olarak eklenmez (ciro iki kez sayılır)");
     if (qtyNum === null || bad.revenue) return toast.error("Adet ve ciroyu kontrol edin");
+    if (kesirAsar(revNum, para)) return toast.error(KESIRSIZ_TUTAR);
     if (!line.id && !branchId) return toast.error(BRANCH_REQUIRED);
     setBusy(true);
     keepScroll();
@@ -1655,7 +1676,7 @@ function LineDialog({
     if (!res.ok) return toast.error(res.error);
     const where = askBranch ? ` · ${branches.find((b) => b.id === branchId)?.name ?? ""}` : "";
     toast.success(line.id ? "Satır güncellendi" : "Satır eklendi", {
-      description: `${posName.trim()} · ${num(qtyNum)} adet · ${tl(revNum, 2)}${where}${res.data.linked && linkLabel ? ` · ${linkLabel} ile eşleşti` : ""}`,
+      description: `${posName.trim()} · ${num(qtyNum)} adet · ${para.tl(revNum, 2)}${where}${res.data.linked && linkLabel ? ` · ${linkLabel} ile eşleşti` : ""}`,
     });
     onClose();
   }
@@ -1720,12 +1741,18 @@ function LineDialog({
             <NumberInput id="l-qty" value={qty} onChange={(e) => setQty(e.target.value)} onFocus={(e) => e.currentTarget.select()} aria-invalid={bad.qty || undefined} />
           </Field>
           <Field
-            label="Ciro, KDV dahil (₺)"
+            label={`Ciro, KDV dahil (${para.simge})`}
             htmlFor="l-rev"
-            error={bad.revenue ? "Sayı girin (ör. 1.250,50)" : undefined}
-            hint={qtyNum && revNum ? `Ortalama ${tl(revNum / qtyNum, 2)} / adet` : undefined}
+            error={bad.revenue ? `Sayı girin (ör. ${para.kesir ? "1.250,50" : "1.250"})` : undefined}
+            hint={qtyNum && revNum ? `Ortalama ${para.tl(revNum / qtyNum, 2)} / adet` : undefined}
           >
-            <NumberInput id="l-rev" value={revenue} onChange={(e) => setRevenue(e.target.value)} placeholder="0,00" aria-invalid={bad.revenue || undefined} />
+            <NumberInput
+              id="l-rev"
+              value={revenue}
+              onChange={(e) => setRevenue(e.target.value)}
+              placeholder={para.kesir ? "0,00" : "0"}
+              aria-invalid={bad.revenue || undefined}
+            />
           </Field>
         </div>
         <Field label="Not" htmlFor="l-note" hint="İsteğe bağlı, satırın altında görünür">

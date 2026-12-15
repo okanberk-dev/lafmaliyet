@@ -34,7 +34,7 @@ import { Card, CardContent, CardFooter, CardHeader, Well } from "@/components/ui
 import { Gauge } from "@/components/ui/gauge";
 import { EmptyState, GrowthPill, InfoTip, KeyValue, PageSkeleton, Progress, progressTone, SegmentStrip, Signed, Stat } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
-import { StatBreakdown } from "@/components/ui/stat-breakdown";
+import { ParaStatBreakdown } from "@/components/ui/stat-breakdown";
 import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import { ALL_BRANCHES, BRANCH_PARAM, branchViewNote, type BranchScope } from "@/lib/branches";
 import { sharedRecordsNote } from "@/lib/branch-view";
@@ -56,7 +56,7 @@ import {
   type YearTotals as YearTotalsData,
 } from "@/lib/calc/insights";
 import { priceAlert } from "@/lib/calc/price-impact";
-import { monthLabel, monthShort, num, numPossessive, pct, tl } from "@/lib/format";
+import { monthLabel, monthShort, num, numPossessive, pct, type ParaBicimi } from "@/lib/format";
 import { salesMonthKasa } from "@/lib/asilpos/kasa";
 import { commonListSourceLine, commonListText } from "@/lib/asilpos/sales";
 import { longDateTR } from "@/lib/reminders";
@@ -67,7 +67,11 @@ import { removedNotice } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { businessDate } from "@/lib/cash-report";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
+import { ekranParadaAcik } from "@/lib/ekran-para";
+import { ekranTipteAcik } from "@/lib/sube-tipi";
+import { kdvHaricNotu, subeYeri, yabanciParada } from "@/lib/yabanci-rapor";
 import { requireAdmin } from "@/server/auth/dal";
+import { seciliPara } from "@/server/para";
 import { areaScope, currentBranchScope, paraKutugu } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { aySonuScopeOf, loadAySonu } from "@/server/data/ay-sonu";
@@ -81,8 +85,8 @@ import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { pendingHoldSummary } from "@/server/data/price-holds";
 import { loadStockAlert } from "@/server/data/stock-estimate";
 import { getDb, schema as s } from "@/server/db";
+import { seciliSubeTipi } from "@/server/ekran-tipi";
 import { cariAlerts } from "@/lib/cari/match";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 import { loadUpcoming } from "@/server/notify/digest";
 import { parasutAccountForScope } from "@/server/parasut/accounts";
 import { isParasutConfigured } from "@/server/parasut/config";
@@ -113,6 +117,7 @@ import { monthDays } from "./dashboard-daily";
 import { CountUp } from "./dashboard-number";
 import { DashboardPayments } from "./dashboard-payments";
 import { DashboardTabs, type DashboardTab } from "./dashboard-tabs";
+import { yabanciGunlukDokumu, yabanciPosDokumu } from "./genel-bakis-yabanci";
 import { StockAlertCard } from "./stock-alert-card";
 import { debtFacts, defaultTaskMonth, monthCashOuts, monthTaskFacts, monthTasks, overdueNotice, paymentFacts, taskSummary, type MonthTask, type ParasutFacts } from "./dashboard-tasks";
 import { SystemBanner } from "./system-banner";
@@ -146,10 +151,10 @@ function growthOf(cur: number | null | undefined, before: number | null | undefi
 }
 
 /** AkmanOS büyüme rozeti: önceki aya göre % değişim (olumlu limon, olumsuz kırmızı, nötr gri) */
-function Change({ g, prevMonth, prevValue, basis }: { g: number | null; prevMonth: string; prevValue: number | null | undefined; basis?: string }) {
+function Change({ g, prevMonth, prevValue, basis, para }: { g: number | null; prevMonth: string; prevValue: number | null | undefined; basis?: string; para: ParaBicimi }) {
   if (g === null) return null;
   return (
-    <span className="inline-flex" title={`${monthLabel(prevMonth)}: ${tl(prevValue)}${basis ? ` (${basis})` : ""}`}>
+    <span className="inline-flex" title={`${monthLabel(prevMonth)}: ${para.tl(prevValue)}${basis ? ` (${basis})` : ""}`}>
       <GrowthPill value={g}>
         {g >= 0.0005 ? "+" : ""}
         {pct(g, Math.abs(g) >= 1 ? 0 : 1)}
@@ -210,7 +215,7 @@ async function loadParasut(): Promise<ParasutFacts | null> {
 
 async function DashboardContent({ searchParams }: { searchParams: PageProps<"/panel">["searchParams"] }) {
   await requireAdmin();
-  // Ekranın para birimi kapısı (P3; src/lib/ekran-para.ts): Türk lirası olmayan şubede kapalı
+  // Ekranın para birimi kapısı (P3; src/lib/ekran-para.ts): P10a'dan beri yabancı para birimli şubede de açık ("hazir")
   const kapali = await tipKapisi("/panel", { admin: true });
   if (kapali) {
     return (
@@ -220,6 +225,11 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
       </>
     );
   }
+  // Seçili kapsamın para biçimi (P10a; docs/PARA-BICIMI.md): "Tümü", online kanal ve Türk lirası şubesinde bugünkü tl
+  // ailesinin kendisi (çıktı aynı). Yabancı para birimli şubede (Kenya) Türkiye'nin KDV'siyle, bordrosuyla ve işletme
+  // geneli Türk lirası kayıtlarıyla kurulan kartlar çizilmez: o şubenin kısa görünümü (src/lib/yabanci-rapor.ts)
+  const para = await seciliPara();
+  if (yabanciParada(para.birim)) return <YabanciGenelBakis searchParams={searchParams} para={para} />;
   const sp = await searchParams;
   const removed = removedNotice(sp.kaldirildi);
   const scope = await currentBranchScope();
@@ -236,6 +246,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   });
   const holdP = pendingHoldSummary(scope).catch(() => null);
   const [model, upcoming, branchPayments, parasut, cashOutState, till, branchRows] = await Promise.all([
+    // para-ağacı: Türkiye görünümü; motorun bilgi metinleri (bordro, yemek kartı, komisyon, işletme geneli) Türk lirasıyla yazılır, yabancı şube YabanciGenelBakis'e gider
     loadModel(),
     loadPayments(),
     paymentsArea === ALL_BRANCHES ? Promise.resolve(null) : loadPayments(paymentsArea),
@@ -276,6 +287,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
           // Şube kipinde alan seçili şubeyse sayfanın şube modeli ve ödemeleri yeniden okunmaz (G1); ödemeler yalnız
           // Ödemeler alanının kapsamı da aynıysa
           .then(([area, firmModel]) =>
+            // para-ağacı: nakit planı Türkiye'nin ekranı (işletme geneli Türk lirası ödemelerle); kart yabancı şubede çizilmez
             loadAreaCashPlan(area, {
               model: firmModel ?? undefined,
               upcoming,
@@ -294,12 +306,14 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
       return null;
     }),
   ]);
-  const zam = priceAlerts ? priceAlert(priceAlerts.changes, priceAlerts.actionable, priceAlerts.loss.totalLoss, ANA_PARA_BICIMI) : null;
+  const zam = priceAlerts ? priceAlert(priceAlerts.changes, priceAlerts.actionable, priceAlerts.loss.totalLoss, para) : null;
   // Paraşüt faturasında %40'tan fazla farklı gelen, onay bekleyen fiyatlar (Hammaddeler › Onay bekleyen fiyatlar)
-  const hold = holdAlert((await holdP)?.items ?? [], ANA_PARA_BICIMI);
+  const hold = holdAlert((await holdP)?.items ?? [], para);
   // Cari hesap: faturası 45 gündür gelmeyen alımlar ve faturası gelmiş olabilecek faturasız alımlar (§6.7). Faturasız
   // borç firmanın ("İşletme geneli"): Ödemeler alanının şube kipinde uyarı yok, firma kipinde ve "Tümü"de var
+  // para-ağacı: cari işletme geneli Türk lirası kayıt; uyarı yabancı şubede çizilmez
   const cari = upcoming && paymentsArea === ALL_BRANCHES ? cariAlerts(upcoming.cari) : [];
+  // para-ağacı: uyarılar Türkiye'nin ürün, reçete, hammadde, fatura ve bordro kayıtlarından; yabancı şubede çizilmez
   const alertItems = [...(hold ? [hold] : []), ...(zam ? [zam] : []), ...cari, ...alerts(model, month).filter((a) => !a.href || !/durum=(eslesmeyen|odenmedi)/.test(a.href))];
   const year = Number(month.slice(0, 4));
   const yearMonths = yearTrend(model, year);
@@ -338,7 +352,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
           label: "Satışlar (net ciro)",
           value: t.netSales,
           // Tek satıra sığsın (telefonda kesilmesin): KDV hariç olduğu kartın başlığında yazar
-          sub: t.online ? `${mk.short} ${tl(t.posNetSales)} + laffogato.net ${tl(t.online.revenue)}` : "Ürün satışları ÷ (1 + KDV)",
+          sub: t.online ? `${mk.short} ${para.tl(t.posNetSales)} + laffogato.net ${para.tl(t.online.revenue)}` : "Ürün satışları ÷ (1 + KDV)",
           info: t.online ? `${mk.report} ${mk.source === "modpos" ? "satış listesi" : "satışları"} ve laffogato.net online satışı (kafe, mağaza, karaoke; Gelir-gider'deki gibi), KDV hariç.` : undefined,
           sign: 1,
         },
@@ -354,6 +368,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             : model.salesCommissionIsPnl(month)
               ? `Ciro × %${num(st.komisyon * 100, 1)} × banka kartı payı %${num(model.bankShareOf(month).rate * 100, 1)} (yemek kartı hariç)`
               : `Ciro × %${num(st.komisyon * 100, 1)} × kartlı oran %${num(model.cardShareOf(month).rate * 100, 1)}`,
+          // para-ağacı: POS komisyonu "Para nereye gitti?" kartında (KDV hariç); kart yabancı şubede çizilmez
           info: salesPos ? posCommissionNote(salesPos) : model.salesCommissionIsPnl(month) ? POS_COMMISSION_SALES_NOTE_PNL : POS_COMMISSION_SALES_NOTE,
           sign: -1,
         },
@@ -418,6 +433,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
     let hit = taskCache.get(m);
     if (!hit) {
       const dm = m === month ? d : dashboard(model, m);
+      // para-ağacı: ayın işleri Türkiye'nin aylık işleri (eşleştirme, fatura, harcama, su, sayım, ödeme); yabancı şubede çizilmez
       const all = monthTasks(monthTaskFacts(model, m, dm.monthState, dm.refMonth, { payments, parasut, cashOuts: cashOutState ? monthCashOuts(cashOutState, m) : null }));
       hit = { state: dm.monthState, tasks: all.filter((t) => t.key !== "odeme") };
       taskCache.set(m, hit);
@@ -428,11 +444,14 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
   // Sayfanın rakamları satış listesi olan son ayla açılır; kart ve bağlantıları kendi ayını izler
   const taskMonth = monthParam(sp.ay) ?? defaultTaskMonth(new Date(), (m) => taskSummary(tasksOf(m).tasks).monthOpen);
   const { state: taskState, tasks } = tasksOf(taskMonth);
+  // para-ağacı: ödemeler işletme geneli Türk lirası; geciken ödeme satırı yabancı şubede çizilmez
   const paymentNotice = overdueNotice(payments);
   const shownAlerts = alertItems;
 
   // Reçeteye göre kârın düştüğü sabit gider (süren ayda kısa satış listesinde listenin günlerine düşen pay dahil)
   const fm = t?.fixedBreakdown ?? d.fixedMonth;
+  // para-ağacı: sabit gider dökümü net kâr kartının (KDV hariç, bordro dahil); kart yabancı şubede çizilmez
+  const fixedText = fixedBreakdownText(fm);
   const netTip = t
     ? `Brüt kâr${t.online ? " (laffogato.net online satışı dahil)" : ""} − indirimler (KDV hariç) − o ayın Gelir-gider sabit giderleri (gün oranı + bu aya özel giderler), reçeteye göre.${
         t.listPeriod
@@ -440,7 +459,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
               t.listPeriod.short ? ` ${commonListText(month, t.listPeriod.short, t.listPeriod.through)}` : ""
             }`
           : ""
-      }${differs(t.netProfit, t.netProfitStandard) ? ` Sabit gider: ${fixedBreakdownText(fm)}` : ""} ${
+      }${differs(t.netProfit, t.netProfitStandard) ? ` Sabit gider: ${fixedText}` : ""} ${
         d.profitBasis.invoices
           ? "Faturaya göre değer Gelir-gider tablosundan gelir; stok sayımı olmayan ayda mal maliyeti tahminidir (sayım aralığına dağıtılır ya da reçeteye göre)."
           : "Gelir-gider'e göre değer Gelir-gider tablosundan gelir; şube seçiliyken mal maliyeti şubenin satışından reçeteye göre (faturalar işletme genelinde, şubeye bölünmez)."
@@ -465,7 +484,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                 rows={d.topProducts.map((x) => ({
                   id: x.p.product.id,
                   name: x.p.key,
-                  cells: [`${num(x.qty)} adet`, <span key="v" className="font-semibold">{tl(x.profit)}</span>],
+                  cells: [`${num(x.qty)} adet`, <span key="v" className="font-semibold">{para.tl(x.profit)}</span>],
                 }))}
               />
             ),
@@ -505,9 +524,9 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                   name: x.p.key,
                   cells: [
                     <StatusBadge key="s" status={x.p.status} />,
-                    tl(x.p.price),
+                    para.tl(x.p.price),
                     <span key="o" className={cn(x.p.price < x.p.suggestedPrice && "text-bad")}>
-                      {tl(x.p.suggestedPrice)}
+                      {para.tl(x.p.suggestedPrice)}
                     </span>,
                     <span key="v" className="font-semibold">
                       {pct(x.p.margin)}
@@ -519,7 +538,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
           },
         ]
       : []),
-    { value: "gider", label: "En büyük giderler", short: "Giderler", content: <ExpensesTab month={month} items={d.topExpenses} total={d.breakEven.fixed} expenses={d.breakEven.expensesTotal} /> },
+    { value: "gider", label: "En büyük giderler", short: "Giderler", content: <ExpensesTab month={month} items={d.topExpenses} total={d.breakEven.fixed} expenses={d.breakEven.expensesTotal} para={para} /> },
   ];
 
   return (
@@ -583,7 +602,10 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
         <div className={cn("grid grid-cols-2 gap-3 lg:gap-6 xl:grid-cols-4", KPI_LABELS)}>
           {t ? (
             <>
-              <StatBreakdown {...withComparison(netSalesBreakdown(model, d), { month: prevMonth, value: pt?.netSales, growth: g.netSales })}>
+              <ParaStatBreakdown
+                birim={para.birim}
+                // para-ağacı: net satış Türk KDV'siyle (KDV hariç); kart yabancı şubede çizilmez (P11)
+                {...withComparison(netSalesBreakdown(model, d), { month: prevMonth, value: pt?.netSales, growth: g.netSales }, para)}>
                 {/* Ekranın tek mor vurgusu: ayın cirosu (kit, DESIGN.md §2.1; sayfada ana eylem düğmesi yok) */}
                 <Stat
                   compact
@@ -593,40 +615,46 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                   info={`${mk.report} ürün satışları ÷ (1 + KDV)${
                     t.online ? " + laffogato.net online satışı (kafe, mağaza, karaoke; KDV hariç, Gelir-gider'deki gibi)" : ""
                   }. Kasanıza kalan gerçek gelir.${changeNote(g.netSales)}`}
-                  value={<CountUp value={t.netSales} />}
-                  badge={<Change g={g.netSales} prevMonth={prevMonth} prevValue={pt?.netSales} />}
+                  value={<CountUp value={t.netSales} birim={para.birim} />}
+                  badge={<Change para={para} g={g.netSales} prevMonth={prevMonth} prevValue={pt?.netSales} />}
                   sub={
                     // Dar kartta iki satıra iner: satır "·"dan kırılır, ad tutarından ayrılmaz
                     t.online ? (
                       <>
-                        <span className="whitespace-nowrap">{`${mk.short} ${tl(t.posNetSales)}`}</span> ·{" "}
-                        <span className="whitespace-nowrap">laffogato.net {tl(t.online.revenue)}</span>
+                        <span className="whitespace-nowrap">{`${mk.short} ${para.tl(t.posNetSales)}`}</span> ·{" "}
+                        <span className="whitespace-nowrap">laffogato.net {para.tl(t.online.revenue)}</span>
                       </>
                     ) : (
-                      `${tl(d.sales.revenue)} KDV dahil`
+                      `${para.tl(d.sales.revenue)} KDV dahil`
                     )
                   }
                 />
-              </StatBreakdown>
-              <StatBreakdown {...withComparison(grossProfitBreakdown(model, d), { month: prevMonth, value: pt?.grossProfit, growth: g.gross })}>
+              </ParaStatBreakdown>
+              <ParaStatBreakdown
+                birim={para.birim}
+                // para-ağacı: brüt kâr Türk KDV'siyle ve Türk lirası reçetelerle; kart yabancı şubede çizilmez
+                {...withComparison(grossProfitBreakdown(model, d), { month: prevMonth, value: pt?.grossProfit, growth: g.gross }, para)}>
                 <Stat
                   compact
                   icon={<Coins />}
                   label="Brüt kâr"
                   info={`Net satış − malzeme/ambalaj − POS komisyonu${t.online ? " (laffogato.net online satışı reçeteye göre malzemesiyle dahil)" : ""}. Kira ve personel öncesi kâr.${changeNote(g.gross)}`}
-                  value={<CountUp value={t.grossProfit} />}
-                  badge={<Change g={g.gross} prevMonth={prevMonth} prevValue={pt?.grossProfit} />}
+                  value={<CountUp value={t.grossProfit} birim={para.birim} />}
+                  badge={<Change para={para} g={g.gross} prevMonth={prevMonth} prevValue={pt?.grossProfit} />}
                   sub={`Marj ${pct(t.grossProfit / t.netSales)} · kira ve personel öncesi`}
                 />
-              </StatBreakdown>
-              <StatBreakdown {...withComparison(netProfitBreakdown(model, d), { month: prevMonth, value: pt?.netProfit, growth: g.net })}>
+              </ParaStatBreakdown>
+              <ParaStatBreakdown
+                birim={para.birim}
+                // para-ağacı: net kâr KDV hariç ve bordroyla; kart yabancı şubede çizilmez (P11)
+                {...withComparison(netProfitBreakdown(model, d), { month: prevMonth, value: pt?.netProfit, growth: g.net }, para)}>
                 <Stat
                   compact
                   icon={t.netProfit < 0 ? <TrendingDown /> : <TrendingUp />}
                   label="Net kâr / zarar"
                   info={netTip}
-                  value={<CountUp value={t.netProfit} />}
-                  badge={<Change g={g.net} prevMonth={prevMonth} prevValue={pt?.netProfit} />}
+                  value={<CountUp value={t.netProfit} birim={para.birim} />}
+                  badge={<Change para={para} g={g.net} prevMonth={prevMonth} prevValue={pt?.netProfit} />}
                   tone={t.netProfit < 0 ? "bad" : "good"}
                   sub={
                     <>
@@ -635,65 +663,80 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                         <span className="flex flex-wrap items-center gap-x-1.5">
                           Standart sabit giderle:
                           <Signed value={t.netProfitStandard} className="whitespace-nowrap">
-                            {tl(t.netProfitStandard)}
+                            {para.tl(t.netProfitStandard)}
                           </Signed>
-                          <InfoTip text={fixedBreakdownText(fm)} />
+                          <InfoTip text={fixedText} />
                         </span>
                       ) : null}
                       {d.actual.hasRevenue ? (
                         <span className="block">
                           {d.profitBasis.title}:{" "}
                           <Signed value={d.actual.profit} className="whitespace-nowrap">
-                            {tl(d.actual.profit)}
+                            {para.tl(d.actual.profit)}
                           </Signed>
                         </span>
                       ) : null}
                     </>
                   }
                 />
-              </StatBreakdown>
+              </ParaStatBreakdown>
             </>
           ) : (
             <>
-              <StatBreakdown {...withComparison(posRevenueBreakdown(model, d), { month: prevMonth, value: prevPos, growth: g.pos, basis: same ? `yalnız ${same.kept.join(", ")}` : undefined })}>
+              <ParaStatBreakdown
+                birim={para.birim}
+                // para-ağacı: döküm KDV hariç ciroyu ve Türk KDV'sini yazar; yabancı şubede yabanciPosDokumu
+                {...withComparison(posRevenueBreakdown(model, d), { month: prevMonth, value: prevPos, growth: g.pos, basis: same ? `yalnız ${same.kept.join(", ")}` : undefined }, para)}>
                 <Stat
                   compact
                   icon={<Receipt />}
                   label="POS cirosu (KDV dahil)"
                   info={g.pos !== null ? changeNote(g.pos).trim() : undefined}
-                  value={<CountUp value={d.info?.posRevenue ?? null} />}
-                  badge={<Change g={g.pos} prevMonth={prevMonth} prevValue={prevPos} basis={same ? `yalnız ${same.kept.join(", ")}` : undefined} />}
+                  value={<CountUp value={d.info?.posRevenue ?? null} birim={para.birim} />}
+                  badge={<Change para={para} g={g.pos} prevMonth={prevMonth} prevValue={prevPos} basis={same ? `yalnız ${same.kept.join(", ")}` : undefined} />}
                   sub={d.info?.openDays ? `${d.info.openDays} günde${d.info.sources?.posRevenue === "kasa" ? " · kasa raporlarından" : ""}` : null}
                 />
-              </StatBreakdown>
-              <StatBreakdown {...withComparison(dailyAvgBreakdown(d), { month: prevMonth, value: prevDaily, growth: g.daily, basis: dailyBasis })}>
+              </ParaStatBreakdown>
+              <ParaStatBreakdown
+                birim={para.birim}
+                // para-ağacı: Türkiye görünümünün dökümü (satış listesi temeli); yabancı şubede yabanciGunlukDokumu
+                {...withComparison(dailyAvgBreakdown(d), { month: prevMonth, value: prevDaily, growth: g.daily, basis: dailyBasis }, para)}>
                 <Stat
                   compact
                   icon={<CalendarDays />}
                   label="Günlük ortalama ciro"
                   info={`POS cirosu ÷ açık gün (KDV dahil).${g.daily !== null ? (same ? same.note : ` Rozet: ${monthLabel(prevMonth)} ayına göre, iki ayda da ${dailyBasis}.`) : (same?.noBadge ?? "")}`}
-                  value={<CountUp value={d.dailyAvg} />}
-                  badge={<Change g={g.daily} prevMonth={prevMonth} prevValue={prevDaily} basis={dailyBasis} />}
+                  value={<CountUp value={d.dailyAvg} birim={para.birim} />}
+                  badge={<Change para={para} g={g.daily} prevMonth={prevMonth} prevValue={prevDaily} basis={dailyBasis} />}
                   sub="KDV dahil"
                 />
-              </StatBreakdown>
-              <ThirdStat d={d} aySonu={aySonu} breakdown={d.monthState === "closed" ? actualProfitBreakdown(model, d) : aySonuStatBreakdown(d, aySonu)} />
+              </ParaStatBreakdown>
+              <ThirdStat
+                para={para}
+                d={d}
+                aySonu={aySonu}
+                // para-ağacı: Gelir-gider'in KDV hariç kârı ya da ay sonu tahmini (P11); kart yabancı şubede çizilmez
+                breakdown={d.monthState === "closed" ? actualProfitBreakdown(model, d) : aySonuStatBreakdown(d, aySonu)}
+              />
             </>
           )}
-          <StatBreakdown {...breakEvenBreakdown(model, d)}>
+          <ParaStatBreakdown
+                birim={para.birim}
+                // para-ağacı: başabaş KDV hariç brüt kâr oranı ve bordroyla; kart yabancı şubede çizilmez
+                {...breakEvenBreakdown(model, d)}>
             <Stat
               compact
               icon={<Target />}
               label={BREAK_EVEN_STANDARD_LABEL}
               // Toplam paranteze alınır: (A + B − C) ÷ oran ÷ gün (dökümle aynı)
-              info={`Zarar etmemek için gereken günlük ciro (KDV dahil): ${d.breakEven.expensesTotal || d.onlineCover ? "(" : ""}standart aylık sabit gider ${tl(d.fixedStandardTotal)}${
-                d.breakEven.expensesTotal ? ` + her ay girilen harcamalar ${tl(d.breakEven.expensesTotal)}` : ""
-              }${d.onlineCover ? ` − ${monthLabel(d.onlineCover.month)} laffogato.net online satışının brüt kârı ${tl(d.onlineCover.grossProfit)}` : ""}${d.breakEven.expensesTotal || d.onlineCover ? ")" : ""} ÷ ${d.refMonth ? `${monthLabel(d.refMonth)} ` : ""}brüt kâr oranı (brüt kâr ÷ ciro, ${pct(d.grossRatio)}) ÷ ayda açık gün (${st.acikGun}, Şube ayarları).${d.breakEven.sharedHidden ? " İşletme geneli sabit giderler şubenin başabaşına girmez (Tümü'de sayılır)." : d.breakEven.shared > 0 ? ` İşletme geneli sabit giderler (${tl(d.breakEven.shared)}) şubenin başabaşına girmez; Tümü'de bir kez sayılır.` : ""} ${BREAK_EVEN_STANDARD_NOTE}`}
-              value={<CountUp value={d.breakEvenDaily} />}
+              info={`Zarar etmemek için gereken günlük ciro (KDV dahil): ${d.breakEven.expensesTotal || d.onlineCover ? "(" : ""}standart aylık sabit gider ${para.tl(d.fixedStandardTotal)}${
+                d.breakEven.expensesTotal ? ` + her ay girilen harcamalar ${para.tl(d.breakEven.expensesTotal)}` : ""
+              }${d.onlineCover ? ` − ${monthLabel(d.onlineCover.month)} laffogato.net online satışının brüt kârı ${para.tl(d.onlineCover.grossProfit)}` : ""}${d.breakEven.expensesTotal || d.onlineCover ? ")" : ""} ÷ ${d.refMonth ? `${monthLabel(d.refMonth)} ` : ""}brüt kâr oranı (brüt kâr ÷ ciro, ${pct(d.grossRatio)}) ÷ ayda açık gün (${st.acikGun}, Şube ayarları).${d.breakEven.sharedHidden ? " İşletme geneli sabit giderler şubenin başabaşına girmez (Tümü'de sayılır)." : d.breakEven.shared > 0 ? ` İşletme geneli sabit giderler (${para.tl(d.breakEven.shared)}) şubenin başabaşına girmez; Tümü'de bir kez sayılır.` : ""} ${BREAK_EVEN_STANDARD_NOTE}`}
+              value={<CountUp value={d.breakEvenDaily} birim={para.birim} />}
               sub={
                 showBreakEven ? (
                   <>
-                    Günlük ortalama <span className="whitespace-nowrap">{tl(d.dailyAvg)}</span> · başabaşa göre{" "}
+                    Günlük ortalama <span className="whitespace-nowrap">{para.tl(d.dailyAvg)}</span> · başabaşa göre{" "}
                     <span className="whitespace-nowrap">{pct(d.breakEvenProgress, 0)}</span>
                   </>
                 ) : null
@@ -701,12 +744,15 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             >
               {showBreakEven && d.breakEvenProgress !== null ? <Progress value={d.breakEvenProgress} tone={progressTone(d.breakEvenProgress)} /> : null}
             </Stat>
-          </StatBreakdown>
+          </ParaStatBreakdown>
         </div>
 
         {/* 1b. Süren ayın ay sonu tahmini (docs/AY-SONU-TAHMINI.md): seçili ay ne olursa olsun bu ayın, tam genişlik; online
             kanal seçiliyken yok. Zil ve haftalık özet #ay-sonu-tahmini'ne bağlanır */}
-        {aySonu ? <AySonuCard data={aySonu} role="admin" place="genel-bakis" actions={<ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} />} /> : null}
+        {aySonu ? (
+          // para-ağacı: ay sonu tahmini KDV hariç ciro ve bordroyla kurulur (P11); kart ve kâr hedefi yabancı şubede çizilmez
+          <AySonuCard data={aySonu} role="admin" place="genel-bakis" actions={<ProfitTargetButton {...aySonuScopeOf(model)} amount={aySonu.target?.amount ?? null} />} />
+        ) : null}
 
         {/* 2. Uyarılar + maliyet göstergesi. Yan yana yalnız geniş ekranda: 1024'te kenar çubuğuyla içerik ~750 px
             kalır, 5/12'lik maliyet kartı 270 px'e iner ve "ürün “Düşük kâr”" kutuları sözcük sözcük kırılırdı */}
@@ -714,17 +760,24 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
           <div className="flex min-w-0 flex-col gap-4 lg:gap-6 xl:col-span-7">
             {stockAlert ? <StockAlertCard data={stockAlert} /> : null}
             {shownPayments ? (
+              // para-ağacı: ödemeler işletme geneli Türk lirası; kart yabancı şubede çizilmez
               <DashboardPayments
                 items={shownPayments.items}
                 {...(shownPayments.sharedHiddenDue > 0 ? { note: sharedRecordsNote(shownPayments.sharedHiddenDue), noteHref: `/panel/hatirlaticilar?${BRANCH_PARAM}=${ALL_BRANCHES}` } : {})}
               />
             ) : null}
-            {cashPlan?.view.plan.hasData ? <DashboardCashPlan plan={cashPlan.view.plan} flow={cashPlan.flow} /> : null}
+            {cashPlan?.view.plan.hasData ? (
+              // para-ağacı: nakit planı Türkiye'nin ekranı (işletme geneli Türk lirası); kart yabancı şubede çizilmez
+              <DashboardCashPlan plan={cashPlan.view.plan} flow={cashPlan.flow} />
+            ) : null}
             {/* İçgörüler kendi Suspense'inde: "Tümü"de şube modelleri kurulurken sayfanın geri kalanı beklemez */}
             <Suspense fallback={null}>
-              <IcgoruBolumu model={model} till={till} priceAlerts={priceAlertsP} />
+              <IcgoruBolumu model={model} till={till} priceAlerts={priceAlertsP} birim={para.birim} ozetli />
             </Suspense>
-            <DashboardAlerts items={shownAlerts} className="flex-1" />
+            {
+              // para-ağacı: uyarılar Türkiye'nin ürün, reçete, fatura ve bordro kayıtlarından; kart yabancı şubede çizilmez
+              <DashboardAlerts items={shownAlerts} className="flex-1" />
+            }
           </div>
           <CostCard
             className="xl:col-span-5"
@@ -737,6 +790,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
             year={year}
             month={month}
             months={yearMonths}
+            para={para}
           />
         </div>
 
@@ -745,7 +799,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
         {/* 3. Para nereye gitti + reçete/fatura karşılaştırması (yan yana xl'de: 1024'te kartlar 330 px'e iner) */}
         {t ? (
           <div className="grid grid-cols-1 gap-4 lg:gap-6 xl:grid-cols-2">
-            <WaterfallCard month={month} t={t} rows={waterfall} />
+            <WaterfallCard month={month} t={t} rows={waterfall} para={para} />
             <Card>
               <CardHeader
                 icon={<Scale />}
@@ -761,7 +815,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                 <div className="grid grid-cols-1 gap-2.5 @[18rem]:grid-cols-2 sm:gap-3">
                   <Well className="p-3 sm:p-3.5">
                     <p className="text-xs font-medium text-ink-mute">Reçeteye göre maliyet</p>
-                    <p className="mt-1 text-lg font-semibold tracking-tight whitespace-nowrap text-ink tabular sm:text-xl">{tl(t.material)}</p>
+                    <p className="mt-1 text-lg font-semibold tracking-tight whitespace-nowrap text-ink tabular sm:text-xl">{para.tl(t.material)}</p>
                     <p className="text-xs text-ink-mute">Maliyet oranı {pct(d.recipeCostRatio)}</p>
                   </Well>
                   {!d.profitBasis.invoices ? (
@@ -777,7 +831,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                   ) : (
                     <Well className="p-3 sm:p-3.5">
                       <p className="text-xs font-medium text-ink-mute">Faturaya göre alım</p>
-                      <p className="mt-1 text-lg font-semibold tracking-tight whitespace-nowrap text-ink tabular sm:text-xl">{tl(purchases)}</p>
+                      <p className="mt-1 text-lg font-semibold tracking-tight whitespace-nowrap text-ink tabular sm:text-xl">{para.tl(purchases)}</p>
                       <p className="text-xs text-ink-mute">
                         {/* ⓘ oranla birlikte kırılır: dar kutuda tek başına alt satıra düşmez */}
                         Maliyet oranı{" "}
@@ -801,14 +855,14 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                           <InfoTip text="Faturayla alınan mal − reçeteye göre satışlarda harcanan malzeme. Artı değer: fire, ikram, stokta bekleyen mal ya da reçetede eksik malzeme." />
                         </span>
                       }
-                      value={<span className="font-semibold whitespace-nowrap">{tl(purchases - t.material)}</span>}
+                      value={<span className="font-semibold whitespace-nowrap">{para.tl(purchases - t.material)}</span>}
                     />
                   ) : null}
                   <KeyValue
                     label="Kâr/zarar · reçeteye göre"
                     value={
                       <Signed value={t.netProfit} className="font-semibold whitespace-nowrap">
-                        {tl(t.netProfit)}
+                        {para.tl(t.netProfit)}
                       </Signed>
                     }
                   />
@@ -816,7 +870,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                     label={`Kâr/zarar · ${d.profitBasis.label}`}
                     value={
                       <Signed value={d.actual.profit} className="font-semibold whitespace-nowrap">
-                        {tl(d.actual.profit)}
+                        {para.tl(d.actual.profit)}
                       </Signed>
                     }
                   />
@@ -830,8 +884,8 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                       }
                       value={
                         <>
-                          <span className="whitespace-nowrap">{tl(d.info.offRevenue)}</span>
-                          <span className="block text-xs whitespace-nowrap text-ink-mute">maliyet ≈ {tl((d.info.offRevenue / (1 + st.kdv)) * d.sales.avgCostRatio)}</span>
+                          <span className="whitespace-nowrap">{para.tl(d.info.offRevenue)}</span>
+                          <span className="block text-xs whitespace-nowrap text-ink-mute">maliyet ≈ {para.tl((d.info.offRevenue / (1 + st.kdv)) * d.sales.avgCostRatio)}</span>
                         </>
                       }
                     />
@@ -871,11 +925,12 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
                   }
                 />
                 <CardContent className="space-y-3">
-                  <YearTotals totals={yearSum} />
+                  <YearTotals totals={yearSum} para={para} />
                   {/* Telefonda dar iç boşluk: grafiğin lejantı tek satıra sığar, eksen etiketinin üstüne binmez */}
                   <Well className="p-3 sm:p-4">
                     <YearLineChart
                       label={`${year} aylık gelir-gider`}
+                      birim={para.birim}
                       data={trend.map((x) => ({
                         key: x.month,
                         label: monthLabel(x.month),
@@ -893,10 +948,123 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
         ) : null}
 
         {/* 5. Ayın günlük cirosu (kasa raporlarından; ay POS cirosunu kasadan almıyorsa çizilmez) */}
-        {days.length > 1 ? <DailyRevenueCard month={month} days={days} /> : null}
+        {days.length > 1 ? <DailyRevenueCard month={month} days={days} birim={para.birim} /> : null}
 
         {/* 6. Ayrıntı listeleri tek kartta */}
         <DashboardTabs label="Ayrıntı listesi" tabs={tabs} />
+      </div>
+    </>
+  );
+}
+
+/**
+ * Yabancı para birimli şubenin Genel bakış'ı (P10a; src/lib/yabanci-rapor.ts, docs/PARA-BICIMI.md › P10a). Tutarlar şubenin
+ * para biriminde (`para`; KES tam şilin). Çizilenler şubenin kendi kaydıdır: ayın POS cirosu ve günlük ortalaması (kasa
+ * raporlarından, KDV dahil; önceki aya göre rozet), kasa içgörüleri ve ayın günlük cirosu. Düşenler ve nedenleri:
+ * - Net satış, brüt ve net kâr, başabaş, ay sonu tahmini ve kâr hedefi, "Para nereye gitti?", reçete/fatura kartı, yıl
+ *   grafiği, maliyet hedefi: Türkiye'nin KDV oranlarıyla, bordrosuyla ve Türk lirası fiyatlı ürün reçeteleriyle kurulur
+ *   (KDV hariç ciro ve kâr P11).
+ * - Yaklaşan ödemeler, geciken ödeme satırı, nakit planı, cari uyarıları: işletme geneli Türk lirası kayıtlar.
+ * - Uyarılar, Ayın işleri ve ürün sekmeleri: Türkiye'nin ürün, reçete, hammadde, fatura, sayım ve bordro kayıtlarına bakar;
+ *   bağlantıları bu şubede kapalı ekranlara gider. Kritik stok kartı yalnız Marina'nın.
+ * - İçgörülerin yapay zekâ özeti: içgörü metinlerinden Türkiye görünümünde yazılır; burada yalnız kurallı içgörüler.
+ *   Götürdüğü ekran bu şubede kapalı olan içgörü (ödenmez ve ikram → Zayi & ikram, P10b) düşer.
+ * - Satış kaynağı satırı: Türkiye kasalarının AsilPOS geçişini anlatır; yabancı para biriminde AsilPOS günü P12'de.
+ * Ay seçimi ve dışa aktarımın kapısı (P6) Türkiye görünümündeki gibi.
+ */
+async function YabanciGenelBakis({ searchParams, para }: { searchParams: PageProps<"/panel">["searchParams"]; para: ParaBicimi }) {
+  const sp = await searchParams;
+  const removed = removedNotice(sp.kaldirildi);
+  const scope = await currentBranchScope();
+  const [model, till, branchRows] = await Promise.all([
+    // para-ağacı: modelden yalnız ayın kasa cirosu, açık günü ve satış adedi okunur; motorun Türk lirası metinleri (bordro, yemek kartı, komisyon) bu görünümde yazılmaz
+    loadModel(),
+    // Günlük ciro grafiği ve içgörüler: ay bilgisinin okuduğu kasa satırları (okunamazsa ikisi de çizilmez)
+    tillRows().catch(() => null),
+    listBranches().catch(() => []),
+  ]);
+  // Dışa aktarım dosyasının kapısı (P6; src/lib/cikti-para.ts): başka para birimli şubede bağlantı yerine metin
+  const exportKapali = yabanciKapsamKapali("dosya:/api/export", scope, branchRows);
+  const month = resolveMonth(sp.ay, model);
+  const months = availableMonths(model);
+  const d = dashboard(model, month);
+  const days = till && d.info?.sources?.posRevenue === "kasa" ? monthDays(till, month) : [];
+  // Önceki ayla karşılaştırma: POS cirosu yalnız bitmiş ayda, günlük ortalama iki ayda da POS cirosu ÷ açık gün
+  const prevMonth = shiftMonth(month, -1);
+  const prev = dashboard(model, prevMonth);
+  const gPos = d.monthState === "closed" ? growthOf(d.info?.posRevenue, prev.info?.posRevenue) : null;
+  const gDaily = growthOf(d.dailyPosAvg, prev.dailyPosAvg);
+  const dailyBasis = "POS cirosu ÷ açık gün";
+  const not = kdvHaricNotu("genel-bakis", subeYeri(scope, branchRows), para.birim);
+  return (
+    <>
+      <PageHeader
+        path="/panel"
+        title="Genel bakış"
+        description={
+          <>
+            {monthLabel(month)}
+            {d.monthState === "running" ? " · devam ediyor" : d.monthState === "future" ? " · başlamadı" : ""}
+            {d.info?.openDays ? ` · ${d.info.openDays} açık gün` : ""}
+          </>
+        }
+        // Satış kaynağı satırı yok: Türkiye kasalarının AsilPOS geçişini anlatır, yabancı para biriminde AsilPOS günü P12'de
+        actions={
+          <>
+            <MonthPicker months={months} value={month} />
+            {exportKapali ? (
+              <KapaliDosya metin={exportKapali} />
+            ) : (
+              <a href={`/api/export?ay=${month}&${BRANCH_PARAM}=${encodeURIComponent(scope)}`} download className={buttonClass("secondary")} aria-label={`${monthLabel(month)} çalışma kitabını dışa aktar (.xlsx)`}>
+                <Download size={16} aria-hidden="true" />
+                <span className="max-[420px]:hidden">Dışa aktar</span>
+                <span className="min-[421px]:hidden">Aktar</span>
+              </a>
+            )}
+          </>
+        }
+      />
+
+      <div className="space-y-4 lg:space-y-6">
+        {removed ? <Notice tone="neutral" size="sm" live="polite" title={removed.title} text={removed.text} /> : null}
+        <Suspense fallback={null}>
+          <SystemBanner />
+        </Suspense>
+        <Notice tone="neutral" size="sm" title={not.title} text={not.text} />
+
+        <div className="grid grid-cols-2 gap-3 lg:gap-6">
+          <ParaStatBreakdown birim={para.birim} {...withComparison(yabanciPosDokumu(d, para), { month: prevMonth, value: prev.info?.posRevenue, growth: gPos }, para)}>
+            <Stat
+              compact
+              accent
+              icon={<Receipt />}
+              label="POS cirosu (KDV dahil)"
+              info={`Kasa raporlarının cirosu: indirimler düşülmüş, ödenmez / ikram hariç.${gPos !== null ? ` Rozet: ${monthLabel(prevMonth)} ayına göre değişim.` : ""}`}
+              value={<CountUp value={d.info?.posRevenue ?? null} birim={para.birim} />}
+              badge={<Change para={para} g={gPos} prevMonth={prevMonth} prevValue={prev.info?.posRevenue} />}
+              sub={d.info?.openDays ? `${d.info.openDays} günde${d.info.sources?.posRevenue === "kasa" ? " · kasa raporlarından" : ""}` : null}
+            />
+          </ParaStatBreakdown>
+          <ParaStatBreakdown birim={para.birim} {...withComparison(yabanciGunlukDokumu(d, para), { month: prevMonth, value: prev.dailyPosAvg, growth: gDaily, basis: dailyBasis }, para)}>
+            <Stat
+              compact
+              icon={<CalendarDays />}
+              label="Günlük ortalama ciro"
+              info={`POS cirosu ÷ açık gün (KDV dahil).${gDaily !== null ? ` Rozet: ${monthLabel(prevMonth)} ayına göre, iki ayda da ${dailyBasis}.` : ""}`}
+              value={<CountUp value={d.dailyPosAvg} birim={para.birim} />}
+              badge={<Change para={para} g={gDaily} prevMonth={prevMonth} prevValue={prev.dailyPosAvg} basis={dailyBasis} />}
+              sub="KDV dahil"
+            />
+          </ParaStatBreakdown>
+        </div>
+
+        {/* Kasa içgörüleri (ciro, fiş, ödenmez / ikram, kasa farkı) şubenin para biriminde; modele bağlı olanlar (zayi,
+            personel / ciro, ürün maliyeti) Türkiye'nin bordrosu ve reçeteleriyle kurulduğu için verilmez */}
+        <Suspense fallback={null}>
+          <IcgoruBolumu till={till} birim={para.birim} ozetli={false} />
+        </Suspense>
+
+        {days.length > 1 ? <DailyRevenueCard month={month} days={days} birim={para.birim} /> : null}
       </div>
     </>
   );
@@ -907,7 +1075,7 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
  * günlerin ortalaması, çubuğa gelince o günün cirosu. Satırlar ay bilgisinin okuduğu satırlar (tillRows): toplam ayın POS
  * cirosu
  */
-function DailyRevenueCard({ month, days }: { month: string; days: { date: string; revenue: number }[] }) {
+function DailyRevenueCard({ month, days, birim }: { month: string; days: { date: string; revenue: number }[]; birim: string }) {
   return (
     <Card>
       <CardHeader
@@ -930,6 +1098,7 @@ function DailyRevenueCard({ month, days }: { month: string; days: { date: string
           <DailyRevenueBars
             label={`${monthLabel(month)} günlük ciro`}
             period={monthLabel(month)}
+            birim={birim}
             days={days.map((x) => ({ key: x.date, label: longDateTR(x.date), axis: String(Number(x.date.slice(8))), value: x.revenue }))}
           />
         </Well>
@@ -943,11 +1112,12 @@ function DailyRevenueCard({ month, days }: { month: string; days: { date: string
  * docs/planlar/ay-sonu-tahmini.md §12.1, §12.5), bitmiş ayda Gelir-gider'deki gerçek (faturaya göre) sonuç. Dökümü sayfa
  * kurar (bitmiş ayda Gelir-gider satırları, süren ayda tahminin dökümü).
  */
-function ThirdStat({ d, aySonu, breakdown }: { d: DashboardData; aySonu: AySonu | null; breakdown: CardBreakdown }) {
+// para-ağacı: Gelir-gider'in KDV hariç kârı ya da ay sonu tahmini (P11); Türkiye görünümünün kartı
+function ThirdStat({ d, aySonu, breakdown, para }: { d: DashboardData; aySonu: AySonu | null; breakdown: CardBreakdown; para: ParaBicimi }) {
   if (d.monthState === "closed") {
     const has = d.actual.hasRevenue || d.actual.expenses > 0;
     return (
-      <StatBreakdown {...breakdown}>
+      <ParaStatBreakdown birim={para.birim} {...breakdown}>
         <Stat
           compact
           icon={d.actual.profit < 0 ? <TrendingDown /> : <TrendingUp />}
@@ -955,7 +1125,7 @@ function ThirdStat({ d, aySonu, breakdown }: { d: DashboardData; aySonu: AySonu 
           info={`Ay bitti; tahmin yerine gerçekleşen sonuç: Gelir-gider tablosunda KDV hariç ciro − satılan malın maliyeti − giderler.${
             d.profitBasis.invoices ? "" : " Şube seçiliyken mal maliyeti şubenin satışından reçeteye göre (faturalar işletme genelinde)."
           } Ürün satışları gelince reçeteye göre kâr da hesaplanır.`}
-          value={<CountUp value={has ? d.actual.profit : null} />}
+          value={<CountUp value={has ? d.actual.profit : null} birim={para.birim} />}
           tone={!has ? "default" : d.actual.profit < 0 ? "bad" : "good"}
           sub={
             // Dokunmatikte satır yüksekliğini büyütmeden görünmez kenarla 44px dokunma alanı
@@ -967,7 +1137,7 @@ function ThirdStat({ d, aySonu, breakdown }: { d: DashboardData; aySonu: AySonu 
             </Link>
           }
         />
-      </StatBreakdown>
+      </ParaStatBreakdown>
     );
   }
   // Kartla aynı rakam: orta tahmin, 100 ₺'ye yuvarlı ("≈")
@@ -975,13 +1145,13 @@ function ThirdStat({ d, aySonu, breakdown }: { d: DashboardData; aySonu: AySonu 
   const mid = own?.profit ? roundTl(own.profit.mid) : null;
   const early = own && !own.profit ? aySonuNotes(own).find((n) => n.code === "erken" || n.code === "oran-yok") : undefined;
   return (
-    <StatBreakdown {...breakdown}>
+    <ParaStatBreakdown birim={para.birim} {...breakdown}>
       <Stat
         compact
         icon={mid !== null && mid < 0 ? <TrendingDown /> : <TrendingUp />}
         label="Ay sonu tahmini kâr/zarar"
         info={AY_SONU_STAT_INFO}
-        value={mid === null ? <CountUp value={null} /> : <>≈ <CountUp value={mid} /></>}
+        value={mid === null ? <CountUp value={null} birim={para.birim} /> : <>≈ <CountUp value={mid} birim={para.birim} /></>}
         tone={mid === null ? "default" : mid < 0 ? "bad" : "good"}
         sub={
           own?.profit ? (
@@ -998,7 +1168,7 @@ function ThirdStat({ d, aySonu, breakdown }: { d: DashboardData; aySonu: AySonu 
           )
         }
       />
-    </StatBreakdown>
+    </ParaStatBreakdown>
   );
 }
 
@@ -1013,6 +1183,7 @@ function aySonuStatBreakdown(d: DashboardData, aySonu: AySonu | null): CardBreak
   };
 }
 
+// para-ağacı: maliyet hedefi Türk lirası fiyatlı reçetelerden ve KDV hariç net satıştan; Türkiye görünümünün kartı
 function CostCard({
   className,
   recipeRatio,
@@ -1024,6 +1195,7 @@ function CostCard({
   year,
   month,
   months,
+  para,
 }: {
   className?: string;
   recipeRatio: number | null;
@@ -1035,6 +1207,7 @@ function CostCard({
   year: number;
   month: string;
   months: YearMonth[];
+  para: ParaBicimi;
 }) {
   const gaugeTone = recipeRatio === null ? "brand" : recipeRatio > target + 0.1 ? "bad" : recipeRatio > target ? "warn" : "brand";
   const segTone = (m: YearMonth): "good" | "bad" | "empty" => (!m.active ? "empty" : m.profit < 0 ? "bad" : "good");
@@ -1105,7 +1278,7 @@ function CostCard({
               tone: segTone(m),
               short: monthShort(m.month),
               // Renk tek başına anlam taşımasın: ipucu ve ekran okuyucu metni kâr/zarar ve seçili ayı da söyler
-              label: `${monthLabel(m.month)}: ${m.active ? `${m.profit < 0 ? "zarar" : "kâr"} ${tl(Math.abs(m.profit))}` : m.missingRevenue ? "ciro girilmedi" : m.future ? "henüz başlamadı" : "veri yok"}${
+              label: `${monthLabel(m.month)}: ${m.active ? `${m.profit < 0 ? "zarar" : "kâr"} ${para.tl(Math.abs(m.profit))}` : m.missingRevenue ? "ciro girilmedi" : m.future ? "henüz başlamadı" : "veri yok"}${
                 m.month === month ? " (seçili ay)" : ""
               }`,
             }))}
@@ -1133,7 +1306,8 @@ function CountLink({ href, value, label, tone }: { href: string; value: number; 
   );
 }
 
-function WaterfallCard({ month, t, rows }: { month: string; t: Theoretical; rows: FlowRow[] }) {
+// para-ağacı: "Para nereye gitti?" KDV hariç net satıştan ve bordrolu sabit giderden; Türkiye görünümünün kartı
+function WaterfallCard({ month, t, rows, para }: { month: string; t: Theoretical; rows: FlowRow[]; para: ParaBicimi }) {
   const loss = t.netProfit < 0;
   const f = t.fixedBreakdown;
   return (
@@ -1162,7 +1336,7 @@ function WaterfallCard({ month, t, rows }: { month: string; t: Theoretical; rows
             </span>
             <span className="flex items-baseline gap-1.5">
               <Signed value={t.netProfit} className={cn("text-lg font-semibold tracking-tight", !loss && "text-good")}>
-                {tl(t.netProfit)}
+                {para.tl(t.netProfit)}
               </Signed>
               <span className="text-xs text-ink-mute tabular" title="Net satışa oranı">
                 {pct(t.netSales ? t.netProfit / t.netSales : null, 0)}
@@ -1173,7 +1347,7 @@ function WaterfallCard({ month, t, rows }: { month: string; t: Theoretical; rows
             <p className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-xs text-ink-mute">
               <span>Standart aylık sabit giderle</span>
               <Signed value={t.netProfitStandard} className="font-medium whitespace-nowrap">
-                {tl(t.netProfitStandard)}
+                {para.tl(t.netProfitStandard)}
               </Signed>
             </p>
           ) : null}
@@ -1199,6 +1373,7 @@ function menuAverageRow(products: { status: ProductStatus; costRatio: number; ma
   };
 }
 
+// para-ağacı: kategori marjları Türk lirası fiyatlı ürünlerden; Türkiye görünümünün sekmesi
 function CategoriesTab({ d, target, menu }: { d: DashboardData; target: number; menu: ReturnType<typeof menuAverageRow> }) {
   const other = d.categoryMonthIsOther && d.categoryMonth;
   return (
@@ -1348,7 +1523,7 @@ const KPI_LABELS =
 
 const TOP_EXPENSES = 6;
 
-function ExpensesTab({ month, items, total, expenses }: { month: string; items: { name: string; amount: number }[]; total: number; expenses: number }) {
+function ExpensesTab({ month, items, total, expenses, para }: { month: string; items: { name: string; amount: number }[]; total: number; expenses: number; para: ParaBicimi }) {
   const top = items.slice(0, TOP_EXPENSES);
   const rest = items.slice(TOP_EXPENSES);
   const restSum = rest.reduce((s, e) => s + e.amount, 0);
@@ -1361,7 +1536,7 @@ function ExpensesTab({ month, items, total, expenses }: { month: string; items: 
         description={
           <>
             {monthLabel(month)} standart aylık sabit gider{expenses ? " ve her ay girilen harcamalar" : ""}{" "}
-            <span className="font-medium whitespace-nowrap text-ink tabular">{tl(total)}</span> · yüzde: toplamdaki payı
+            <span className="font-medium whitespace-nowrap text-ink tabular">{para.tl(total)}</span> · yüzde: toplamdaki payı
           </>
         }
         actions={
@@ -1382,7 +1557,7 @@ function ExpensesTab({ month, items, total, expenses }: { month: string; items: 
                       {e.name}
                     </span>
                     <span className="shrink-0 whitespace-nowrap">
-                      <span className="font-semibold text-ink tabular">{tl(e.amount)}</span>
+                      <span className="font-semibold text-ink tabular">{para.tl(e.amount)}</span>
                       <span className="ml-1.5 inline-block min-w-9 text-right text-xs text-ink-mute tabular">{share(e.amount)}</span>
                     </span>
                   </div>
@@ -1394,7 +1569,7 @@ function ExpensesTab({ month, items, total, expenses }: { month: string; items: 
               <p className="mt-4 flex items-baseline justify-between gap-3 border-t border-line pt-3 text-sm text-ink-mute">
                 <span className="min-w-0">Diğer {rest.length} kalem</span>
                 <span className="shrink-0 whitespace-nowrap">
-                  <span className="font-medium text-ink tabular">{tl(restSum)}</span>
+                  <span className="font-medium text-ink tabular">{para.tl(restSum)}</span>
                   <span className="ml-1.5 inline-block min-w-9 text-right text-xs tabular">{share(restSum)}</span>
                 </span>
               </p>
@@ -1417,16 +1592,17 @@ function ExpensesTab({ month, items, total, expenses }: { month: string; items: 
 }
 
 /** Yıl grafiğinin üstünde: veri olan ayların toplam cirosu, gideri ve kâr/zararı */
-function YearTotals({ totals }: { totals: YearTotalsData }) {
+// para-ağacı: Gelir-gider'in KDV hariç yıl toplamları; Türkiye görünümünün kartı
+function YearTotals({ totals, para }: { totals: YearTotalsData; para: ParaBicimi }) {
   const { revenueNet: revenue, expenses, profit } = totals;
   const cells = [
-    { label: "Ciro (KDV hariç)", value: <span className="whitespace-nowrap">{tl(revenue)}</span> },
-    { label: "Giderler", value: <span className="whitespace-nowrap">{tl(expenses)}</span> },
+    { label: "Ciro (KDV hariç)", value: <span className="whitespace-nowrap">{para.tl(revenue)}</span> },
+    { label: "Giderler", value: <span className="whitespace-nowrap">{para.tl(expenses)}</span> },
     {
       label: "Kâr / zarar",
       value: (
         <Signed value={profit} className="whitespace-nowrap">
-          {tl(profit)}
+          {para.tl(profit)}
         </Signed>
       ),
     },
@@ -1453,14 +1629,22 @@ function YearTotals({ totals }: { totals: YearTotalsData }) {
 /**
  * İçgörüler (AI1-a, docs/ICGORULER.md): kurallarla, yapay zekâsız; seçili şubeye uyar, "Tümü"de şube şube ayrı. Kendi
  * Suspense sınırında yüklenir: "Tümü"de her şubenin modeli ve zam okuması ayrıca kurulduğu için Genel bakış'ın geri kalanını
- * bekletmez. Okunamazsa kart çizilmez
+ * bekletmez. Okunamazsa kart çizilmez. `birim` seçili kapsamın para birimi (tutarlar şubenin para biriminde, P8/P10a).
+ * `ozetli`: günlük yapay zekâ özeti okunur ve yazılır (Türkiye görünümü); yabancı şubede özet yok
  */
-async function IcgoruBolumu(props: NonNullable<Parameters<typeof loadIcgoruler>[0]>) {
-  const icgoruler = await loadIcgoruler(props).catch((e: unknown) => {
+async function IcgoruBolumu({ birim, ozetli, ...yukle }: NonNullable<Parameters<typeof loadIcgoruler>[0]> & { birim: string; ozetli: boolean }) {
+  const icgoruler = await loadIcgoruler(yukle).catch((e: unknown) => {
     console.error("[icgoruler]", e);
     return null;
   });
   if (!icgoruler) return null;
+  if (!ozetli) {
+    // Yabancı para birimli şube (P10a): götürdüğü ekran o şubede kapalı olan not düşer (ör. ödenmez ve ikram oranı →
+    // Zayi & ikram, P10b'ye dek kapalı); ölü bağlantı çizilmez
+    const tip = await seciliSubeTipi();
+    const items = icgoruler.items.filter((x) => ekranTipteAcik(x.href, tip) && ekranParadaAcik(x.href, birim, tip));
+    return <IcgoruKarti items={items} veri={icgoruler.veri} birim={birim} ozet={null} />;
+  }
   // Günlük yapay zekâ özeti (AI1 Katman 2, docs/ICGORULER.md › Günlük özet): bugünkü kayıt varsa kartta; yoksa sayfa
   // gönderildikten sonra bir kez yazılır (ayar, anahtar ve aylık tutar sınırı izin verirse), sonraki açılışta görünür
   const [me, scope, on] = await Promise.all([requireAdmin(), currentBranchScope(), insightSummaryOn()]);
@@ -1478,6 +1662,5 @@ async function IcgoruBolumu(props: NonNullable<Parameters<typeof loadIcgoruler>[
         .catch((e: unknown) => console.error("[icgoru-ozeti]", e)),
     );
   }
-  // Genel bakış yabancı para birimli şubede kapalı (P10a'ya dek): içgörüler Türk lirası
-  return <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} birim={ANA_PARA_BICIMI.birim} ozet={ozet?.text ?? null} />;
+  return <IcgoruKarti items={icgoruler.items} veri={icgoruler.veri} birim={birim} ozet={ozet?.text ?? null} />;
 }

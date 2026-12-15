@@ -75,14 +75,13 @@ test("basamak anahtarı sağdan konumdur: sayı büyüyünce eski sütunlar yeri
 test("panel kartlarının sayaçları kayan sayacı kullanır, ekran okuyucuya son değer gider", () => {
   const root = path.join(__dirname, "..");
   const read = (p: string) => readFileSync(path.join(root, p), "utf8");
-  for (const p of [
-    "src/app/panel/dashboard-number.tsx",
-    "src/app/panel/satislar/sales-client.tsx",
-    "src/app/panel/tedarikciler/suppliers-client.tsx",
-  ]) {
-    assert.match(read(p), /<TlCounter /, p);
+  // Genel bakış ve Satışlar (P10a) şubenin para biriminde: ParaCounter (Türk lirasında TlCounter'la aynı dizgi)
+  for (const p of ["src/app/panel/dashboard-number.tsx", "src/app/panel/satislar/sales-client.tsx"]) {
+    assert.match(read(p), /<ParaCounter /, p);
   }
+  assert.match(read("src/app/panel/tedarikciler/suppliers-client.tsx"), /<TlCounter /);
   const counter = read("src/components/ui/animated-counter.tsx");
+  assert.match(counter, /export function ParaCounter\(/);
   assert.match(counter, /className="sr-only"/);
   assert.match(counter, /aria-hidden className="inline-flex select-none/);
   // sunucu HTML'i ve hidrasyon hareketsiz: panelin ortak hareket kancası
