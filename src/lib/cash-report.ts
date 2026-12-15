@@ -31,6 +31,12 @@ export interface CashReportFields {
   mealCard: number;
   online: number;
   other: number;
+  /**
+   * Mobil para (M-Pesa; şube özelliği `mobilpara`, yalnız Kenya; docs/KASA-RAPORU.md › Mobil para): `other`'ın İÇİNDEKİ pay,
+   * toplamlara ayrıca girmez (computeCash değişmez). Boş ya da 0: yok, metin ve ekran bugünkü gibi. Alan sonradan geldi:
+   * eski kopyalarda, istek yüklerinde ve özelliği kapalı şubenin formunda anahtar yok (boş sayılır)
+   */
+  mobileMoney?: number | null;
   /** Kasa: açılış (dünden devir), gün içinde giren ve çıkan, akşam sayılan, sayımdan sonra teslim edilen */
   openingCash: number;
   /**
@@ -336,6 +342,7 @@ export const CHANGE_LABELS: Record<ChangeKey, string> = {
   mealCard: "Yemek kartı",
   online: "Online",
   other: "Diğer",
+  mobileMoney: "Mobil para",
   discounts: "İndirim",
   offRevenue: "Ödenmez / ikram",
   okcTotal: "Yazarkasa toplam",
@@ -380,9 +387,9 @@ export interface FieldChange {
 
 /**
  * Eksik alan (eski bir kopyada olmayan) boş sayılır; gün içinde giren 0 (alan gelmeden önce giren yazılmazdı: eski
- * kopyayla ilk düzeltmede "Gün içinde giren — → 0 ₺" görünmez)
+ * kopyayla ilk düzeltmede "Gün içinde giren — → 0 ₺" görünmez); mobil paranın 0'ı boş (yok)
  */
-const valueOf = (d: Partial<CashRevisionData>, k: ChangeKey) => (k === "cashIn" ? (d.cashIn ?? 0) : (d[k] ?? null));
+const valueOf = (d: Partial<CashRevisionData>, k: ChangeKey) => (k === "cashIn" ? (d.cashIn ?? 0) : k === "mobileMoney" ? mobileMoneyOf(d) || null : (d[k] ?? null));
 
 /**
  * İki sürüm arasındaki değişiklikler. Tutarlar 0,005 hassasiyetle, boş "—"; metin alanı (not, neye çıktı) içeriği
@@ -535,6 +542,8 @@ export function revisionDataOf(r: CashReportFields & { cashDiff: number; counted
     mealCard: r.mealCard,
     online: r.online,
     other: r.other,
+    // Mobil para yalnız varken (Kenya): Türkiye raporlarının kopyası bugünkü anahtarlarla kalır
+    ...(mobileMoneyOf(r) ? { mobileMoney: mobileMoneyOf(r) } : {}),
     openingCash: r.openingCash,
     cashIn: r.cashIn ?? 0,
     cashOut: r.cashOut,
@@ -717,9 +726,38 @@ const PAYMENTS: { key: "cash" | "card" | "mealCard" | "online" | "other"; label:
   { key: "other", label: "Diğer" },
 ];
 
-/** Raporun satırları (WhatsApp metni, e-posta ve ekran aynı sırayı kullanır) */
+/** Raporun "Mobil para" satırının adı (ekran, e-posta, metin); formdaki alan "Mobil para (M-Pesa)" */
+export const MOBILE_MONEY_LABEL = "Mobil para";
+
+/** Mobil paranın formdaki ve sunucudaki kuralları (docs/KASA-RAPORU.md › Mobil para) */
+export const MOBILE_MONEY_TEXT = {
+  /** Diğer'in içindeki pay Diğer'i aşamaz */
+  over: "Mobil para, Diğer'den büyük olamaz: M-Pesa ile alınan tutar Diğer'in içindedir, Diğer'e de yazın",
+  /** Özelliği kapalı şubeden gelen dolu değer */
+  off: "Bu şubede mobil para (M-Pesa) kullanılmıyor",
+} as const;
+
+/** Raporun mobil parası: yoksa, boşsa ya da 0'sa 0 (anahtarı olmayan eski kopya ve Türkiye raporu dahil) */
+export function mobileMoneyOf(f: Pick<CashReportFields, "mobileMoney">): number {
+  return f.mobileMoney && f.mobileMoney > 0 ? f.mobileMoney : 0;
+}
+
+/** Mobil paranın hatası: Diğer'den büyükse (0 ≤ mobil ≤ Diğer; boş ve 0 her zaman geçer); yoksa null */
+export function mobileMoneyError(f: Pick<CashReportFields, "other" | "mobileMoney">): string | null {
+  return mobileMoneyOf(f) - f.other >= 0.005 ? MOBILE_MONEY_TEXT.over : null;
+}
+
+/**
+ * Raporun satırları (WhatsApp metni, e-posta ve ekran aynı sırayı kullanır). Mobil para varsa (Kenya) "Mobil para"
+ * satırı Diğer'den önce, Diğer onu düşülmüş hâliyle (other − mobil; 0 kalırsa satır yok); yoksa satırlar bugünkü gibi
+ */
 export function paymentLines(f: CashReportFields): { label: string; amount: number }[] {
-  return PAYMENTS.filter((p) => p.key === "cash" || p.key === "card" || f[p.key] !== 0).map((p) => ({ label: p.label, amount: f[p.key] }));
+  const mobile = mobileMoneyOf(f);
+  const amountOf = (k: (typeof PAYMENTS)[number]["key"]) => (k === "other" && mobile ? kurus(f.other - mobile) : f[k]);
+  return PAYMENTS.flatMap((p) => {
+    const line = p.key === "cash" || p.key === "card" || amountOf(p.key) !== 0 ? [{ label: p.label, amount: amountOf(p.key) }] : [];
+    return p.key === "other" && mobile ? [{ label: MOBILE_MONEY_LABEL, amount: mobile }, ...line] : line;
+  });
 }
 
 /**

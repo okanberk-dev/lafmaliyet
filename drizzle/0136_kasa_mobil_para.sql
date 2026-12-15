@@ -1,0 +1,1 @@
+ALTER TABLE "cash_reports" ADD COLUMN "mobile_money" double precision;

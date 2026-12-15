@@ -29,6 +29,7 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Bir ajanın yeni göçü `lm_yedek_prova`'da (canlının kopyası) deneme önerisi | Kural göçü önce provada denemeyi söylüyor ama bu göç tetik kuruyordu; canlının tek kopyasını deneme için değiştirmek gereksiz risk | Reddedildi; göç yalnız taze geçici veritabanlarında denendi | 5 Ara 2026 |
 | Her küçük okumayı da alt ajana vermek | Kısa bir dosyayı ya da CI'ın tek hata satırını okumak için ajan açmak, okumanın kendisinden pahalı (haftalık sayaç %89'du) | Bu dosya ve CI'ın tek hata satırı gibi küçük okumaları ana oturum yaptı; büyük okumalar ve bütün yazma alt ajanda kaldı | 5 Ara 2026 |
 | #395'e ve #392'nin son küçük farkına ayrı bağımsız inceleme | Sahip "token harcamasına dikkat" dedi; #395 gizlilik düzeltmesi, canlı veri yazmıyor; #392'nin son farkı küçük | İkisinin farkını ana oturum okudu, bağımsız inceleyiciye verilmedi; para/stok verisine dokunan #396 bağımsız incelemeden geçti ("birleşebilir") | 5 Ara 2026 |
+| P8a-3: hesap sözleşmesinin mobil para cümlesini Kasa raporunun yeni alanıyla güncellemek | Belge kasa deposundaki kopyayla SHA-256 kilitli (iki depoda eş PR ister) ve cümle zaten doğru: gün yükünün sözleşmesi değişmedi, M-Pesa yine `z.other`'ın içinde `kind: mobil`; yeni alan yalnız panelin kaydı | Belge değişmedi; panelin alanı KASA-RAPORU.md › Mobil para ve ASILPOS.md'de | 15 Ara 2026 |
 
 ## 2. Mantıksızdı, şöyle yapıldı
 
@@ -62,6 +63,7 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | #390'da bağımsız inceleme "birleşebilir" dedi ama CI tek testte düştü | Onay CI'ın yerine sayılmadı; düzeltilip CI yeşilken birleşti. Ders: uygulayan ve inceleyen "ilgili testleri" seçerken asistan rehber testini koşmamıştı; asistan metnine dokunan iş o testi de koşar | 5 Ara 2026 |
 | Haftalık sayaç %89–91'e çıktı | Büyük işler (6-3b, AS1-3) yenilenmeye (7 Aralık 08:00) bırakıldı; küçük ve orta işler sürdü | 5 Ara 2026 |
 | KP-47a: DataWedge kurulumunda "karakter düşerse inter-character delay 20–50 ms" önerisi, okutmanın "ortalama ≤ 35 ms" eşiğiyle çelişiyordu (50 ms'de okutma tanınmaz) | Eşik 35 ms kaldı (plan); kurulum listesi 20 ms, yetmezse en çok 30 ms der. 50 ms'de kod insan yazımı gibi kutuya düşer, okutma kutusunda Enter'la elle okutma olarak sayılır (docs/BARKOD.md) | 11 Ara 2026 |
+| P8a-3: kafe sabit veritabanı testi (iade-kafe-sabit-db) Kasa raporunun bütün sütunlarını döküp sabit dosyayla bayt bayt karşılaştırıyor ve "bu test ve dosyaları DEĞİŞMEZ" diyor; yeni mobil para sütunu dökümü kaçınılmaz olarak değiştirirdi (tarif de sabit dosyaları yasaklıyor) | Sabit dosyalar değişmedi. Testte sütunun kafede boş olduğu denetlenip dökümden çıkarıldı (tek satır liste); sonradan gelen, kafede hep boş sütun aynı yolla eklenir | 15 Ara 2026 |
 
 ## 3. Aday (karar bekliyor)
 

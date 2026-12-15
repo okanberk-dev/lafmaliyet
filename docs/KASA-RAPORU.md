@@ -10,7 +10,7 @@ görünür ([BUGUN.md](BUGUN.md)).
 
 | Bölüm | Alanlar |
 |-------|---------|
-| Eski kasa Z raporu | Toplam satış, nakit, kredi / banka kartı; varsa yemek kartı, online, diğer; ödenmez / ikram (ciro dışı); indirim, Z no ve fiş sayısı (isteğe bağlı). Ya da eski kasa Z raporunun fotoğrafını çekin: rakamlar dolar |
+| Eski kasa Z raporu | Toplam satış, nakit, kredi / banka kartı; varsa yemek kartı, online, diğer (Kenya mağazasında içindeki [mobil para](#mobil-para) ayrıca); ödenmez / ikram (ciro dışı); indirim, Z no ve fiş sayısı (isteğe bağlı). Ya da eski kasa Z raporunun fotoğrafını çekin: rakamlar dolar |
 | Kasa (nakit) | Açılış (önceki raporun ertesi güne devrinden kendiliğinden dolar), akşam sayılan nakit, gün içinde kasadan çıkan (harcama, teslim; gün içinde girilen satırlardan dolar) ve neye çıktığı, **gün içinde kasaya giren** (nakit satış dışında çekmeceye konan: bozuk para, nakit tahsilat, nakit bahşiş), sayımdan sonra teslim edilen ve **kime** teslim edildiği ([Teslim defteri](#teslim-defteri)), **kasayı sayan** (gönderen değilse listeden seçilir). Kör sayım açık şubede sayılan nakit önce kilitlenir ([Kör sayım](#kör-sayım)) |
 | Yazarkasa Z raporu | Banka POS'tan (yazarkasa) alınan mali Z: üstünde Z RAPORU ve KDV dökümü yazar; banka gün sonu fişi değil. Fotoğraf ve dört alan: **Günlük toplam** (NET SATIŞ ya da TOPLAM satırı), **Z no** (Z NO / Z SAYAÇ, fiş no değil), **Nakit**, **Kredi kartı** (K.KARTI satırı; altındaki banka satırları değil). **Ayrıntılar** kutusunda: yemek kartı, diğer, toplam KDV, KDV dökümü (%10 ve %20'nin KDV dahil toplamı ve KDV'si; %1 yalnız okunduysa ya da yazılıysa), fiş sayısı ve **Banka gün sonu** (bankanın ayrı gün sonu fişi varsa neti; yedek). Bölüm isteğe bağlı (aşağıda [Yazarkasa Z raporu](#yazarkasa-z-raporu)) |
 | Not | Fark varsa nedeni (bozuk para, iade, yanlış fiş…) |
@@ -997,6 +997,33 @@ düzeltilmesi istenir. Kural üç kaynakta da aynıdır: elle girilen kasa rapor
 Ödenmez alanı olduğu gibi durur (Zayi & ikram tutarlılığı, ödenmezlerin tahmini malzeme maliyeti ve kasa karşılaştırması
 onu okur); değişen yalnız ciroya girmemesidir. **Kartlı satış oranı** da ciroya göre hesaplanır: POS komisyonu tahmini
 (ciro × oran × pay) yine kart tutarını verir.
+
+## Mobil para
+
+P8a-3 (15 Aralık 2026). Kenya mağazasında M-Pesa ile alınan tutar Kasa raporunda ayrıca yazılır. Alan yalnız şubede
+**Mobil para (M-Pesa)** özelliği açıkken görünür (`mobilpara`; katalogda yalnız Kenya'nın ev ve yaşam şubesinde,
+[SUBE.md](SUBE.md); `src/lib/branch-features.ts` `mobilParaAcik`). Türkiye şubelerinde alan yoktur; ekran, metin ve
+e-posta bayt bayt bugünkü gibidir.
+
+- **Alan:** eski kasa Z bölümünün katlı kısmında, Diğer'in altında "Mobil para (M-Pesa)" (`cash_reports.mobile_money`,
+  boş olabilir). Tutar Diğer'in **içindeki** paydır: M-Pesa tutarı Diğer'e de yazılır. Toplamlara ayrıca girmez: olması
+  gereken nakit, kasa farkı, ödeme türleri toplamı ve ciro aynı kalır (`computeCash` değişmez).
+- **Kural** (form ve sunucu aynı metinle; `mobileMoneyError`, `withMobileOf`): 0 ≤ mobil para ≤ Diğer; büyükse "Mobil
+  para, Diğer'den büyük olamaz: …". Tutar alanlarının kuralı da geçerlidir: eksi olamaz, KES'te küsurat yok. Boş ya da
+  0: mobil para yok (boş yazılır).
+- **Özelliği kapalı şube:** dolu değer gelirse ret ("Bu şubede mobil para (M-Pesa) kullanılmıyor"); kapalı özelliğe
+  yazımın öbür yolları gibi, sessizce silinmez. Türkiye'nin formu alanı hiç göndermez; sütun hep boştur.
+- **Gönderilmeyen alan** (eski sayfa): kayıtlı değer kalır (yazarkasa alanları gibi).
+- **Görünüm:** mobil para varsa kayıtlı raporun ekranında, rapor penceresinde, kasa raporu e-postasında ve yöneticinin
+  metninde Diğer'den önce "Mobil para" satırı, Diğer onu düşülmüş hâliyle (Diğer − mobil para; 0 kalırsa satır yok).
+  Yoksa satırlar bugünkü gibidir. WhatsApp metni Türkiye şubelerinindir, değişmez.
+- **Düzeltmeler:** değişiklik ve işlem geçmişinde "Mobil para" satırı (ör. "Mobil para 25.000 KES → 20.000 KES"). Kasa
+  alanı değildir, Z alanları gibi düzeltilir ([Sonradan düzeltme](#sonradan-düzeltme-ve-silme-isteği)). Önceki sürümün
+  kopyası alanı yalnız varken taşır.
+- **AsilPOS gün sonu:** kendiliğinden yazılan raporda alan boş kalır; `payments[].kind = "mobil"` ödemelerinden
+  doldurulması P12'de (Kenya kasasının günü o zamana kadar kabul edilmez; [ASILPOS.md](ASILPOS.md)).
+- Haftalık özet, gelir-gider, Satışlar, muhasebe paketi, asistan ve Onaylar mobil parayı ayrıca göstermez: Diğer'in
+  içinde kalır.
 
 ## Kör sayım
 

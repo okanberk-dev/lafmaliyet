@@ -158,6 +158,8 @@ export function toCashDTO(r: Row, audience: CashAudience = "staff", viewer?: Rol
     mealCard: r.mealCard,
     online: r.online,
     other: r.other,
+    // Mobil para (Kenya; Diğer'in içindeki pay) yalnız varken: Türkiye raporunun DTO'su bugünkü anahtarlarla
+    ...(r.mobileMoney ? { mobileMoney: r.mobileMoney } : {}),
     openingCash: r.openingCash,
     cashIn: r.cashIn,
     cashOut: r.cashOut,

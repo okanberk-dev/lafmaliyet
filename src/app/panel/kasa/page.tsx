@@ -16,6 +16,7 @@ import { Notice, NoticeLink } from "@/components/ui/notice";
 import { Terim } from "@/components/ui/terim";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { bolumTipteAcik } from "@/lib/sube-tipi";
+import { mobilParaAcik } from "@/lib/branch-features";
 import { pavoView } from "@/lib/asilpos/bank-pos";
 import { dayDetailNotes } from "@/lib/asilpos/gun-ayrinti";
 import { kasaMonthLine, resolveMonth, tillMonths, tillOpenedOn } from "@/lib/cash-month";
@@ -237,6 +238,11 @@ interface KasaView {
    * TIPLI_BOLUMLER): ülkesi TR olmayan şubede yok. Verilmezse var (bugünkü gibi)
    */
   whatsappHere?: boolean;
+  /**
+   * Formda mobil para (M-Pesa) alanı var mı (src/lib/branch-features.ts mobilParaAcik; yalnız Kenya, docs/KASA-RAPORU.md ›
+   * Mobil para). Verilmezse yok ("Tümü"nün şube bölümleri Türk lirası kasalarıdır)
+   */
+  mobilPara?: boolean;
   /** Seçili kapsamın adı kasanın şubesi değilse ("Tümü", "laffogato.net"): form hangi şubeye yazdığını söyler */
   scopeLabel: string | null;
   /**
@@ -310,6 +316,7 @@ async function CashContent({ searchParams }: { searchParams: PageProps<"/panel/k
     till,
     branch: many && own ? { id: own.id, name: own.name } : null,
     whatsappHere: own ? bolumTipteAcik("kasaWhatsapp", own) : true,
+    mobilPara: own ? mobilParaAcik(own) : false,
     scopeLabel: many && scope !== till ? branchScopeLabel(scope, branches) : null,
     settings: "rapor-alicilari",
   };
@@ -595,6 +602,7 @@ async function cashContentFor(user: CurrentUser, sp: Awaited<PageProps<"/panel/k
       dayPhotoCard={photoCard !== null}
       blindCount={!admin && countState?.on ? { lock: lockOf(countState.rows) } : null}
       handoverAdmins={kimeAdmins}
+      mobilPara={view.mobilPara === true}
       // Kümülatif ve yazarkasa dışı tahsilat yalnız yöneticiye: personelin yükünde anahtarı da yok
       {...(admin && report ? { okcAdmin: okcAdminView(report, photoInfo?.readings ?? [], prevOkc.cum ?? null, isAdmin(user.role), para) } : {})}
     />

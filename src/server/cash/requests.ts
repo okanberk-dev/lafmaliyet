@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, count, eq } from "drizzle-orm";
 
-import { carryCheck, computeCash, openingNeedsNote, revisionChanges, revisionDataOf, staffCanReport, staffCashGate, type CashReportFields, type FieldChange } from "@/lib/cash-report";
+import { carryCheck, computeCash, mobileMoneyOf, openingNeedsNote, revisionChanges, revisionDataOf, staffCanReport, staffCashGate, type CashReportFields, type FieldChange } from "@/lib/cash-report";
 import {
   CASH_REQUEST_TEXT,
   cashDaySubject,
@@ -195,7 +195,9 @@ export type MergeBase = Pick<CashReportRow, keyof CashReportFields | "cashDiff" 
 
 export function mergedOf(report: MergeBase, p: CorrectionPayloadT, para: ParaBicimi) {
   const current = { data: revisionDataOf(report), countedBy: report.countedBy ?? report.submittedBy };
-  const merged = mergeProposal(current, { data: p.base, countedBy: p.baseCountedBy }, p.proposed);
+  const proposal = mergeProposal(current, { data: p.base, countedBy: p.baseCountedBy }, p.proposed);
+  // Mobil para (Kenya) öneriye girmez: raporun kayıtlı değeri kalır (yazım da korur, withMobileOf); değişiklik sayılmaz
+  const merged = mobileMoneyOf(report) ? { ...proposal, fields: { ...proposal.fields, mobileMoney: report.mobileMoney } } : proposal;
   const mergedData = { ...merged.fields, cashDiff: computeCash(merged.fields).cashDiff, countedByName: merged.countedByName };
   return { current, merged, changes: revisionChanges(current.data, mergedData, para) };
 }
