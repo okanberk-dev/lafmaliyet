@@ -11,6 +11,7 @@
 import { extensionFor, fileSlug, MAX_UPLOAD_BYTES, UPLOAD_MIMES, type DocumentMime } from "./documents";
 import { dateTR, num } from "./format";
 import { daysBetween, isCalendarDate } from "./reminders";
+import { ulkeOf } from "./sube-tipi";
 
 export type DocKind = "hijyen" | "saglik" | "sgk" | "diger";
 export const DOC_KINDS: readonly DocKind[] = ["hijyen", "saglik", "sgk", "diger"];
@@ -270,9 +271,36 @@ export function staffDocFileName(d: { staffName: string; kind: string; label?: s
 /** Her çalışanda beklenen belgeler (eksikse kişinin satırında "Eksik" yazar; hatırlatma değil, bilgi) */
 export const EXPECTED_KINDS: readonly DocKind[] = ["hijyen", "saglik", "sgk"];
 
-/** Kişinin hiç girilmemiş beklenen belgeleri */
-export function missingKinds(docs: readonly { kind: string }[]): DocKind[] {
-  return EXPECTED_KINDS.filter((k) => !docs.some((d) => d.kind === k));
+/** Yalnız Türkiye'deki çalışanın belgesi: SGK işe giriş bildirgesi Türkiye'nin sosyal güvenlik kurumunundur */
+const TURKIYE_KINDS: readonly DocKind[] = ["sgk"];
+
+/** Ülke Türkiye mi (boş ya da tanınmayan değer Türkiye sayılır: profilsiz şube, "Tümü"; src/lib/sube-tipi.ts ulkeOf) */
+const turkiyede = (country: string | null | undefined) => ulkeOf(country).kod === "TR";
+
+/**
+ * Kişinin şubesinin ülkesinde beklenen belgeler: Türkiye'de (ve ülkesi okunmamış kişide) bugünkü üçü; ülkesi TR olmayan
+ * şubenin kişisinde (Kenya mağazası) SGK işe giriş beklenmez
+ */
+export function expectedKinds(country?: string | null): readonly DocKind[] {
+  return turkiyede(country) ? EXPECTED_KINDS : EXPECTED_KINDS.filter((k) => !TURKIYE_KINDS.includes(k));
+}
+
+/**
+ * Kişinin hiç girilmemiş beklenen belgeleri; `country` kişinin şubesinin ülkesi (verilmezse bugünkü gibi Türkiye).
+ * Kayıtlı SGK belgesi hiçbir ülkede silinmez, yalnız TR dışında "eksik" sayılmaz
+ */
+export function missingKinds(docs: readonly { kind: string }[], country?: string | null): DocKind[] {
+  return expectedKinds(country).filter((k) => !docs.some((d) => d.kind === k));
+}
+
+/**
+ * Belge formunun tür seçenekleri: Türkiye'de (ve ülkesi okunmamış kişide) bugünkü dördü; ülkesi TR olmayan şubenin
+ * kişisinde SGK işe giriş yeni seçilemez. `current` düzeltilen belgenin türü: kayıtlı SGK belgesi düzeltilirken türü
+ * seçenekte kalır (seçim sessizce değişmesin)
+ */
+export function docKindsFor(country?: string | null, current?: string | null): readonly DocKind[] {
+  if (turkiyede(country)) return DOC_KINDS;
+  return DOC_KINDS.filter((k) => !TURKIYE_KINDS.includes(k) || k === current);
 }
 
 /** Daha önce bildirilmemiş hatırlatmalar (anahtarı `sent`te olmayan) */

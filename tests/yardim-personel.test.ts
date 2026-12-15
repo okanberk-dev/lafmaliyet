@@ -9,7 +9,10 @@ import { test } from "node:test";
 
 import { textOf } from "../src/app/panel/yardim/faq-build";
 import { staffPathOf } from "../src/app/panel/yardim/nav-paths";
-import { STAFF_FAQ_GROUPS, STAFF_ROUTINE, staffPathText } from "../src/app/panel/yardim/personel/content";
+import { STAFF_FAQ_EKRANI, STAFF_FAQ_GROUPS, STAFF_ROUTINE, staffHelpFor, staffPathText } from "../src/app/panel/yardim/personel/content";
+import type { BranchRow } from "../src/lib/branches";
+import { ekranParadaAcik } from "../src/lib/ekran-para";
+import { ekranTipteAcik } from "../src/lib/sube-tipi";
 import { BOTTOM_NAV, NAV_FOOTER, NAV_GROUPS, NAV_TREE, SECTION_TABS, mobileTitleFor } from "../src/components/panel/nav";
 import { canOpen, STAFF_PATHS } from "../src/lib/roles";
 import { CHANGE_LABELS, SENSITIVE } from "../src/lib/cash-report";
@@ -271,4 +274,41 @@ test("Kasadaki satış fiyatları: Marina'nın eski kasa dönemi kapandı (CONTR
   const text = FAQ_TEXTS.find((t) => t.id === "kasa-fiyatlar")?.text ?? "";
   assert.match(text, /Kasada eski kasa kullanılıyorsa/);
   assert.match(text, /Kasada AsilPOS kullanılıyorsa/);
+});
+
+// Türkiye ve Kenya ayrı (sahibin kararı, 15 Aralık 2026): okuyanın şubesinde kapalı ekranın anlatımı yok (menüyle aynı kural)
+test("şubeye göre: Kenya mağazasının personeli kasa raporu, yazarkasa, bar ekranı, zayi ve sayım anlatımı görmez; kafede bugünkü gibi", () => {
+  // Her soru kimliği gerçek; bağlantısı olan her soru o ekrana bağlı
+  const ids = new Set(STAFF_FAQ_GROUPS.flatMap((g) => g.items.map((f) => f.id)));
+  for (const id of Object.keys(STAFF_FAQ_EKRANI)) assert.ok(ids.has(id), `${id} soru yok`);
+  for (const f of STAFF_FAQ_GROUPS.flatMap((g) => g.items))
+    for (const l of f.links ?? []) assert.equal(STAFF_FAQ_EKRANI[f.id], l.href.replace(/[?#].*$/, ""), `${f.id}: bağlantısı ${l.href}`);
+  const sube = (o: Partial<BranchRow>): BranchRow => ({ id: "x", name: "X", kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 0, country: "TR", currency: "TRY", businessType: "kafe", sector: null, locale: "tr", ...o });
+  const acik = (b: BranchRow) => (href: string) => ekranTipteAcik(href, b) && ekranParadaAcik(href.split(/[?#]/)[0], b.currency, b);
+  const metin = (h: ReturnType<typeof staffHelpFor>) =>
+    [...h.routine.map((r) => `${r.title} ${textOf(r.body, staffPathText)}`), ...h.groups.flatMap((g) => g.items.map((f) => `${g.title} ${f.q} ${textOf(f.a, staffPathText)}`))].join("\n");
+  // Kafe (Tuzla, Marina) ve şubesiz hesap: her adım ve her soru
+  for (const h of [staffHelpFor(acik(sube({ id: "tuzla", name: "Tuzla" }))), staffHelpFor(() => true)]) {
+    assert.deepEqual(h.routine, STAFF_ROUTINE);
+    assert.deepEqual(h.groups.map((g) => g.items.map((f) => f.id)), STAFF_FAQ_GROUPS.map((g) => g.items.map((f) => f.id)));
+  }
+  // Kenya mağazası (KES): kasa raporu, bar ekranı, karaoke, zayi, sayım, reçete yok; listeler, vardiya, Bugün kalır
+  const ke = staffHelpFor(acik(sube({ id: "nairobi", name: "Nairobi", country: "KE", currency: "KES", businessType: "perakende", sector: "ev_yasam", locale: "en" })));
+  const keMetin = metin(ke);
+  // Türkiye'ye özgü kasa anlatımı (yazarkasa, ÖKC'nin Z raporu ve KDV dökümü, Pavo) yok. Genel sorular (onaya gidenler,
+  // Bugün) işletmenin bütün işlerini sayar; onlar kalır
+  for (const yok of ["yazarkasa", "Pavo", "Z raporu", "KDV", "ÖKC"]) assert.ok(!fold(keMetin).includes(fold(yok)), `Kenya: ${yok} yok`);
+  assert.deepEqual(ke.routine.map((r) => r.href), ["/panel/kontrol", "/panel/kontrol"]);
+  const keIds = ke.groups.flatMap((g) => g.items.map((f) => f.id));
+  for (const var_ of ["liste-doldur", "liste-gecmis", "vardiya", "bugun", "hatirlaticilarim", "onaya-gidenler", "hesabim"]) assert.ok(keIds.includes(var_), `Kenya: ${var_} kalır`);
+  for (const yok of ["kasa-aksam", "kasa-yazarkasa", "bar-siparis", "zayi-gir", "sayim", "isteklerim"]) assert.ok(!keIds.includes(yok), `Kenya: ${yok} yok`);
+  assert.ok(ke.groups.every((g) => g.items.length > 0), "boş grup yok");
+  // Türkiye mağazası (TRY): kasa raporu ve yazarkasa kalır; kafeye özgü bar ekranı, zayi, sayım, reçete yok
+  const tr = staffHelpFor(acik(sube({ id: "izmir", name: "İzmir", businessType: "perakende", sector: "ev_yasam" })));
+  const trIds = tr.groups.flatMap((g) => g.items.map((f) => f.id));
+  for (const var_ of ["kasa-aksam", "kasa-yazarkasa", "isteklerim"]) assert.ok(trIds.includes(var_), `Türkiye mağazası: ${var_} kalır`);
+  for (const yok of ["bar-siparis", "karaoke-elle", "zayi-gir", "sayim", "recete"]) assert.ok(!trIds.includes(yok), `Türkiye mağazası: ${yok} yok`);
+  // Sayfa okuyanın şubesini menünün kuralıyla süzer
+  assert.match(STAFF_PAGE, /const \{ routine, groups \} = staffHelpFor\(ekranAcik\(own\)\);/);
+  assert.match(STAFF_PAGE, /return \(href\) => ekranTipteAcik\(href, own\) && ekranParadaAcik\(href\.split\(\/\[\?#\]\/\)\[0\], own\.currency, own\);/);
 });

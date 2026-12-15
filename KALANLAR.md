@@ -139,6 +139,41 @@ kendi okuyucusu ve geri hareketinin pencereyi kapatması, iPhone Safari'de yenil
 sekiz tarayıcı denemesi betiğinde daha vardı: on betik ortak `isLocalDbUrl`'e (`scripts/test-db.ts`) bağlandı, dal
 `e2e-yerel-kapi`; `tests/yerel-veritabani-kapisi.test.ts` kapıyı ve yeni betiklerin onu kullanmasını denetler.
 
+**Türkiye ve Kenya ayrımı (sahibin 15 Aralık kararı: "Türkiye ve Kenya ayrı, mağazalarda ona göre ayrım yap"):** dal
+`tr-ke-ayrimi` (ana daldan, 0.84.0 üstüne), sürüm **0.84.1**, göç yok. Koşul hep şubenin ülkesinden (`branches.country`),
+arayüz dilinden değil; tek kural `src/lib/perakende/vergi.ts` `kraAlanlariVar` (KRA alanları) ve şube tarafında
+`ayarKartiTipteAcik` / `ekranParadaAcik`. Mağaza ekranlarının tarandığı beş bölgede (ürün, içe aktarma, stok belgeleri,
+şube düzeyi, ortak kütüphane) 29 bulgu çıktı, 26'sı doğrulandı ve işlendi; iki bağımsız incelemenin bulguları da.
+
+| Ne | Türkiye mağazası | Kenya mağazası |
+| --- | --- | --- |
+| Ürün formu | KRA bölümü yok; kayıt KRA alanlarını hiç göndermez (kayıtlı değer silinmez) | aynı (KRA bölümü, B/C/A) |
+| Liste ve toplu işlem | "Sınıflandırma kodu ata" düğmesi ve türü yok | aynı |
+| Sunucu | yeni ürüne ya da değişen alana dolu KRA değeri "Vergi dairesi (KRA) alanları yalnız Kenya mağazasında kullanılır"; toplu sınıflandırma reddedilir; boşa çekmek ve eski değerli ürünü kaydetmek serbest | aynı |
+| Katalog dosyası ve içe aktarma | KRA sütunları yok, yüklenen dosyadaki KRA sütunları "Yok sayılan sütunlar"; vergi sütunu "KDV oranı" / "VAT rate" (eski "Vergi kodu" okunur; ek eş adlar `kdvorani`, `vatrate`), değer "%20"; yüzde biçimli hücre (0,2) ve "20,00" oran okunur | aynı |
+| İşlem ve ürün geçmişi | "KDV oranı", toplu özet "%20" | "vergi kodu" (aynı) |
+| Mal kabul belge no örneği | gümrük beyannamesi ve e-Fatura biçimi | aynı (24KE…, INV-…) |
+| Şubeler, Ayarlar özeti, Şube ayarları | Paraşüt çipi ve özeti var | Paraşüt çipi, özeti ve "aynı" bağı yok (iki uçta da sunucu reddeder; kayıtlı bağ okunur, ayrılabilir) |
+| Zil | aynı | kasa raporu satırları yok (kasa raporu KES'te kapalı); Paraşüt eşitleme ve eşleştirme satırları yok |
+| Personel belgeleri, POS kartı | aynı | SGK işe giriş beklenmez; Türk bankası örneği ve yemek kartlı POS ipucu yok |
+| Personelin Yardım'ı | kafeye özgü ekranların anlatımı yok | kasa raporu, yazarkasa, bar ekranı, zayi, sayım anlatımı yok |
+
+Denemenin bulduğu eski bir düzen hatası da giderildi: Şubeler listesinde çok özelliği kapalı mağazanın "Kullanılmıyor"
+etiketi tek satırda kalıp 1280 px'te ekranı 2004 px'e taşırıyordu, artık alt satıra geçiyor. Tuzla ve Marina'da hiçbir şey
+değişmedi (sabit testler ve zilin sabiti aynı). Tarayıcı denemesi elle koşulur (CI'da yok):
+`scripts/magaza-tr-ke-e2e.ts`, 150/150 (predeploy, `next build`, port 3932; 320, 768 ve 1280 px). **Bilerek kalan:** Kenya'nın Banka POS kartındaki "Kasa
+raporu e-postasında görünür" cümlesi (P8'de kasa raporu KES'te açılınca doğru olur); zildeki "Paraşüt'ten N yeni fatura"
+satırı (para birimi kapsamı, P8); sunucu Kenya kişisine eski SGK türünde belgeyi yine kabul eder (yalnız ekranda gizli);
+içe aktarmanın geri alması eski KRA değerini geri yazar; Türkiye'de tekil düzenlemeyle KRA alanını boşa çekmek serbest
+(toplu sınıflandırma reddedilir; sertleştirme sahibin kararıyla); "Vergi kodu" ve "KDV oranı" sütunu birlikte olan dosya
+çift sütun diye reddedilir; Kenya personelinin Yardım'ında genel sorular (onaya gidenler, Bugün) kafenin işlerini de sayar.
+Bu makinedeki Postgres 14'te `tests/iade-kafe-sabit-db.test.ts` veritabanı açarken `locale_provider` seçeneği yüzünden
+düşer (bu işle ilgisiz; CI'ın Postgres 16'sında geçer).
+
+**Kasa (15 Ara):** mağaza kasası okanberk-dev/lafpos#354 birleşti (0.58.0, profil seviyesi 11); eski taslaklar #324 … #332
+kapatıldı (dalları duruyor); kasanın kalanlar notu okanberk-dev/lafpos#358 (yalnız belge). Kenya kasasında ürünün kasa adı
+Türkçe kuralla büyük harfe çevriliyor ("Pillow" → "PİLLOW"; yalnız görünüş), düzeltmesi sahibin onayıyla ayrı PR.
+
 **Bulut kabı notları:** kabın Postgres'i ICU sıralamalı açılıyor; `tests/helpers/para-altin-db.ts:101` aynı sıralama tuzağını
 taşıyor (CI'ın Postgres'inde sorun yok); `tests/stok-kasa-sabit-db.test.ts` kapta aynı nedenle düşebilir (CI'da geçer). Sığ
 klonda `tests/belgeler.test.ts`'in KALAN-ISLER iki testi düşebilir (CI'da geçer). Turbopack derlemesi sembolik bağlı

@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.84.1 (15 Aralık 2026)
+
+- Türkiye ve Kenya mağazaları birbirinden ayrıldı. Türkiye'deki mağazanın ürün formunda, ürün listesinde, toplu işlemde ve ürün dosyasında artık Kenya vergi dairesinin (KRA) alanları ve sınıflandırma kodu yok; dosyadaki vergi sütunu "KDV oranı" diye yazıyor, tablonun yüzde biçimli hücreleri ve "20,00" gibi yazımlar da oran olarak okunuyor; ürün geçmişi bu değişikliği "KDV oranı" diye yazıyor; mal kabulde belge numarası örneği Türkiye'ye göre geliyor. Kenya'daki mağazada Paraşüt, SGK işe giriş belgesi, Türk bankası örneği ve kasa raporu hatırlatması çıkmıyor; personelin Yardım sayfası yalnız şubesinde açık ekranları anlatıyor. Kayıtlı bilgiler silinmedi; kafelerde hiçbir şey değişmedi.
+- Şubeler listesinde çok özelliği kapalı şubenin "Kullanılmıyor" etiketi artık ekrandan taşmıyor, sığmazsa alt satıra geçiyor.
+
 ## 0.84.0 (15 Aralık 2026)
 
 - Mağazada sayım, mal kabul, stok çıkışı ve Ürün bul ekranlarında okutma kutusunun yanına kamera düğmesi geldi: okuyucusu olmayan telefonda barkod telefonun kamerasıyla okutuluyor. Okunan kod okuyucuyla okutulmuş gibi sayılıyor, pencere açık kalıyor; aynı ürün kamerada durdukça bir kez sayılıyor, çekip yeniden gösterince yeniden sayılıyor. Kafelerde hiçbir şey değişmedi.

@@ -25,7 +25,7 @@ import {
   vergiKoduHatasi,
   type SatisBirimi,
 } from "./katalog";
-import { magazaVergisi } from "./vergi";
+import { kraAlanlariVar, magazaVergisi } from "./vergi";
 import {
   hucreMetni,
   ICE_GIRDI_EN_COK,
@@ -261,12 +261,30 @@ export function baslikAnahtari(b: string): { anahtar: string; ayrac: string | nu
   return { anahtar: sadelestir(s), ayrac: null };
 }
 
+/**
+ * Türkiye mağazasında vergi sütununun başlığı (sahibin kararı, 15 Aralık 2026): ürünün vergi kodu orada KDV oranının
+ * kendisidir, şablon "KDV oranı" / "VAT rate" yazar. Eski "Vergi kodu" / "Tax code" başlığı ve eş adları okunmaya devam eder;
+ * bu iki ad (sadeleşmiş: "kdvorani", "vatrate") yalnız Türkiye'de vergi sütunu sayılır. Çıplak "KDV" / "VAT" sayılmaz:
+ * tedarikçi dosyasında KDV tutarı taşıyabilir. Kenya'da hiçbiri tanınmaz (bugünkü gibi yok sayılır)
+ */
+export const KDV_ORANI_BASLIGI = { en: "VAT rate", tr: "KDV oranı" } as const;
+
+/** Alan sütununun şablon başlığı (ayraçsız) şubenin dilinde ve ülkesinde: Türkiye'de vergi kodu "KDV oranı" / "VAT rate" */
+export function sutunBasligi(alan: IceAlan, dil: string | null | undefined, country: string | null | undefined): string {
+  if (alan === "vergiKodu" && !magazaVergisi(country).kodGider) return dil === "en" ? KDV_ORANI_BASLIGI.en : KDV_ORANI_BASLIGI.tr;
+  const s = SUTUN[alan];
+  return dil === "en" ? s.en : s.tr;
+}
+
 /** Normalleştirilmiş başlık → alan (EN ve TR şablon başlıkları ve eş adlar) */
 const BASLIK_ALANI: ReadonlyMap<string, IceAlan> = (() => {
   const m = new Map<string, IceAlan>();
   for (const s of SUTUNLAR) for (const k of [baslikAnahtari(s.en).anahtar, baslikAnahtari(s.tr).anahtar, ...s.esAdlar]) m.set(k, s.anahtar);
   return m;
 })();
+
+/** Yalnız Türkiye'de vergi sütunu sayılan adlar (`KDV_ORANI_BASLIGI`'nın sadeleşmiş hali: "kdvorani", "vatrate") */
+const KDV_ORANI_ADLARI: ReadonlySet<string> = new Set([baslikAnahtari(KDV_ORANI_BASLIGI.tr).anahtar, baslikAnahtari(KDV_ORANI_BASLIGI.en).anahtar]);
 
 /** Normalleştirilmiş başlığın alanı (yoksa null) */
 export function baslikAlani(anahtar: string): IceAlan | null {
@@ -310,11 +328,18 @@ const YOK_SAYILAN_EN_COK = 20;
 
 /**
  * Başlık satırını tanır (1. satır; TR, EN ve eş adlar). Para sütununun ayracı boş ya da şubenin para işareti olmalı; öbür
- * sütunlarda ayraç yok sayılır. Müdürde (`maliyet` false) maliyet sütunu yok sayılır ve not düşülür. Aynı alana iki sütun,
- * aynı niteliğe iki sütun ve geçersiz nitelik adı dosya hatasıdır; hiçbir alan tanınmazsa `baslik_yok`, anahtar sütunu
- * (Panel no, SKU, barkod) yoksa `anahtar_sutun_yok`
+ * sütunlarda ayraç yok sayılır. Müdürde (`maliyet` false) maliyet sütunu yok sayılır ve not düşülür. KRA sütunları (menşe
+ * ülke, ambalaj ve miktar birimi, sınıflandırma kodu) yalnız Kenya'da tanınır (vergi.ts kraAlanlariVar); Türkiye'de tanınmayan
+ * sütun gibi "yok sayılan sütunlar" notuna düşer ve hiçbir alanı değiştirmez. Türkiye'de "KDV oranı" / "VAT rate" de vergi
+ * sütunudur (`KDV_ORANI_BASLIGI`). Aynı alana iki sütun, aynı niteliğe iki sütun ve geçersiz nitelik adı dosya hatasıdır;
+ * hiçbir alan tanınmazsa `baslik_yok`, anahtar sütunu (Panel no, SKU, barkod) yoksa `anahtar_sutun_yok`
  */
-export function basliklariTani(basliklar: readonly (string | null | undefined)[], o: { currency: string | null | undefined; maliyet: boolean }): BaslikTanima {
+export function basliklariTani(
+  basliklar: readonly (string | null | undefined)[],
+  o: { currency: string | null | undefined; country: string | null | undefined; maliyet: boolean },
+): BaslikTanima {
+  const kra = kraAlanlariVar(o.country);
+  const kdvOrani = !magazaVergisi(o.country).kodGider;
   const sutunlar: (SutunTanimi | null)[] = [];
   const notlar: IceSorun[] = [];
   const hatalar: IceSorun[] = [];
@@ -340,8 +365,8 @@ export function basliklariTani(basliklar: readonly (string | null | undefined)[]
     }
     const { anahtar, ayrac } = baslikAnahtari(b);
     if (SESSIZ.has(anahtar)) return void sutunlar.push(null);
-    const alan = BASLIK_ALANI.get(anahtar);
-    if (!alan) {
+    const alan = BASLIK_ALANI.get(anahtar) ?? (kdvOrani && KDV_ORANI_ADLARI.has(anahtar) ? "vergiKodu" : undefined);
+    if (!alan || (!kra && SUTUN[alan].ek === "kra")) {
       yokSayilan.push(b);
       return void sutunlar.push(null);
     }
@@ -373,19 +398,22 @@ export function basliklariTani(basliklar: readonly (string | null | undefined)[]
 
 /**
  * Taslağın sütun adlarından ("sku", "nitelik:Colour") sütun tanımları: önizleme, yeniden önizleme ve uygulama aynı girdiyi
- * aynı biçimde yorumlar (`basliklariTani`'nın verdiği tanımlarla aynı). Tanınmayan ad null
+ * aynı biçimde yorumlar (`basliklariTani`'nın verdiği tanımlarla aynı). Tanınmayan ad null; KRA sütunu Kenya dışında null
+ * (bu kuraldan önce kaydedilmiş Türkiye taslağı da KRA alanı yazmaz: plan değişir, uygulama "yeniden önizleyin" der)
  */
-export function girdiSutunlari(sutunlar: readonly string[]): (SutunTanimi | null)[] {
+export function girdiSutunlari(sutunlar: readonly string[], country: string | null | undefined): (SutunTanimi | null)[] {
+  const kra = kraAlanlariVar(country);
   return sutunlar.map((s) => {
     if (s.startsWith("nitelik:")) return { alan: "nitelik", sutun: s, nitelik: s.slice("nitelik:".length), tur: "metin", temizlenebilir: true };
     const b = Object.hasOwn(SUTUN, s) ? SUTUN[s as IceAlan] : null;
-    return b ? { alan: b.anahtar, sutun: b.anahtar, tur: b.tur, temizlenebilir: b.temizlenebilir } : null;
+    if (!b || (!kra && b.ek === "kra")) return null;
+    return { alan: b.anahtar, sutun: b.anahtar, tur: b.tur, temizlenebilir: b.temizlenebilir };
   });
 }
 
-/** Başlık satırının tanınan sütun sayısı (CSV ayıracını seçmek için puan) */
-export function baslikPuani(basliklar: readonly string[], currency: string | null | undefined): number {
-  return basliklariTani(basliklar, { currency, maliyet: true }).sutunlar.filter(Boolean).length;
+/** Başlık satırının tanınan sütun sayısı (CSV ayıracını seçmek için puan; şubenin ülkesinde tanınan sütunlar) */
+export function baslikPuani(basliklar: readonly string[], currency: string | null | undefined, country: string | null | undefined): number {
+  return basliklariTani(basliklar, { currency, country, maliyet: true }).sutunlar.filter(Boolean).length;
 }
 
 // ---------------------------------------------------------------- Taslağın girdisi
@@ -637,8 +665,12 @@ export function hucreOku(alan: IceAlan | "nitelik", h: HamHucre, ctx: HucreBagla
       return e ? hata("sema", undefined, e) : { deger: v };
     }
   } else if (tur === "kod") {
+    const kdvOrani = alan === "vergiKodu" && ctx.country !== undefined && !magazaVergisi(ctx.country).kodGider;
     let kod: string;
     if (sayi) {
+      // Türkiye'nin KDV oranı: tablonun yüzde biçimli hücresi %20'yi 0,2 diye saklar (biçimi okunmaz); tabloda 0 ile 1
+      // arasında oran yok, belirsizlik doğmaz
+      if (kdvOrani && sayi.n > 0 && sayi.n < 1 && Math.abs(sayi.n * 100 - Math.round(sayi.n * 100)) < 1e-9) return kdvOraniOku(String(Math.round(sayi.n * 100)), ctx.country ?? null);
       if (!Number.isInteger(sayi.n) || sayi.n < 0 || sayi.n >= SAYI_KOD_SINIRI) return hata("sayi_kod");
       kod = sayi.g ? String(sayi.n).padStart(sayi.g, "0") : String(sayi.n);
       if ((alan === "barkod" || alan === "sku") && ctx.sayac) ctx.sayac.sayiKod++;
@@ -651,7 +683,7 @@ export function hucreOku(alan: IceAlan | "nitelik", h: HamHucre, ctx: HucreBagla
       if (!/^\d{1,10}$/.test(t) || Number(t) < 1 || Number(t) > PANEL_NO_EN_COK) return hata("panel_no_gecersiz");
       return { deger: Number(t) };
     }
-    if (alan === "vergiKodu" && ctx.country !== undefined && !magazaVergisi(ctx.country).kodGider) return kdvOraniOku(kod, ctx.country);
+    if (kdvOrani) return kdvOraniOku(kod, ctx.country ?? null);
     deger = kod;
   } else if (tur === "tutar") {
     const r = dosyaTutariOku(sayi ?? metin, ctx.currency);
@@ -671,11 +703,12 @@ export function hucreOku(alan: IceAlan | "nitelik", h: HamHucre, ctx: HucreBagla
 
 /**
  * Türkiye mağazasının vergi kodu hücresi: kod KDV oranının kendisidir (src/lib/perakende/vergi.ts). Ekranlardaki gibi
- * yazılan "%20" ya da "20%" 20 okunur; biçimi tutmayan değer Kenya'nın kod örneğini değil ülkenin oranlarını söyler ("KDV
- * oranı %20, %10, %1 ya da %0 olmalı"). Tabloda olmayan oran (ör. 18) planın kuralında aynı cümleyle reddedilir
+ * yazılan "%20" ya da "20%" 20 okunur, tablonun sıfır ondalığı ("20,00", "%20.00") da atılır; biçimi tutmayan değer
+ * Kenya'nın kod örneğini değil ülkenin oranlarını söyler ("KDV oranı %20, %10, %1 ya da %0 olmalı"). Tabloda olmayan oran
+ * (ör. 18) planın kuralında aynı cümleyle reddedilir
  */
 function kdvOraniOku(kod: string, country: string | null): HucreSonucu {
-  const oran = (kodYaz(kod) ?? "").replace(/^%|%$/g, "");
+  const oran = (kodYaz(kod) ?? "").replace(/^%|%$/g, "").replace(/^(\d+)[.,]0+$/, "$1");
   const r = oran ? alanSemasi("vergiKodu", oran) : null;
   return r && !("hata" in r) ? r : hata("sema", undefined, vergiKoduHatasi({ country }));
 }

@@ -38,6 +38,9 @@ import {
   topluIslemSemasi,
   topluOzetMetni,
   topluSonucu,
+  topluTurleri,
+  TOPLU_SINIFLANDIRMA_YALNIZ_KENYA,
+  TOPLU_TURLERI,
   yolZinciri,
   yuzdeIleYuvarla,
   type AcikSayimKapsami,
@@ -125,10 +128,36 @@ test("toplu: vergi ve sınıflandırma kodu; şubenin ön denetimi; özet satır
   assert.notEqual(topluIslemHatasi(islem({ tur: "vergi", kod: "Q" }), KE), null);
   assert.equal(topluIslemHatasi(islem({ tur: "yuzde", yuzde: 5 }), KE), null);
   const tl = (v: number) => `${(v / 100).toLocaleString("en-KE")} KES`;
-  assert.equal(topluOzetMetni(islem({ tur: "yuzde", yuzde: 10 }), 120, tl), "Toplu fiyat: 120 ürün, %10 artış");
-  assert.equal(topluOzetMetni(islem({ tur: "yuzde", yuzde: -12.5 }), 1200, tl), "Toplu fiyat: 1.200 ürün, %12,5 azalış");
-  assert.equal(topluOzetMetni(islem({ tur: "indirim", yuzde: 10 }), 3, tl), "Toplu indirim: 3 ürün, %10 indirim");
-  assert.equal(topluOzetMetni(islem({ tur: "fiyat", fiyat: 2_500_00 }), 1, tl), "Toplu fiyat: 1 ürün, yeni fiyat 2,500 KES");
+  assert.equal(topluOzetMetni(islem({ tur: "yuzde", yuzde: 10 }), 120, tl, "KE"), "Toplu fiyat: 120 ürün, %10 artış");
+  assert.equal(topluOzetMetni(islem({ tur: "yuzde", yuzde: -12.5 }), 1200, tl, "KE"), "Toplu fiyat: 1.200 ürün, %12,5 azalış");
+  assert.equal(topluOzetMetni(islem({ tur: "indirim", yuzde: 10 }), 3, tl, "KE"), "Toplu indirim: 3 ürün, %10 indirim");
+  assert.equal(topluOzetMetni(islem({ tur: "fiyat", fiyat: 2_500_00 }), 1, tl, "KE"), "Toplu fiyat: 1 ürün, yeni fiyat 2,500 KES");
+  // Vergi: Kenya'da bugünkü gibi "vergi kodu" (kod ve boşta şubenin varsayılanı)
+  assert.equal(topluOzetMetni(islem({ tur: "vergi", kod: "C" }), 12, tl, "KE"), "Toplu vergi kodu: 12 ürün, C");
+  assert.equal(topluOzetMetni(islem({ tur: "vergi", kod: null }), 12, tl, "KE"), "Toplu vergi kodu: 12 ürün, şubenin varsayılanı");
+  assert.equal(topluOzetMetni(islem({ tur: "siniflandirma", kod: "6302600000" }), 4, tl, "KE"), "Toplu sınıflandırma kodu: 4 ürün, 6302600000");
+});
+
+test("toplu (sahibin kararı, 15 Aralık 2026: Türkiye ve Kenya ayrı): sınıflandırma kodu yalnız Kenya'da; Türkiye'de özet KDV oranı", () => {
+  // Tür listesi: Kenya'da altı tür, Türkiye'de sınıflandırma kodu (KRA alanı) yok
+  assert.deepEqual(topluTurleri(true), TOPLU_TURLERI);
+  assert.deepEqual(topluTurleri(false), ["fiyat", "yuzde", "indirim", "indirim_kaldir", "vergi"]);
+  // Sunucunun ön denetimi: Türkiye'de toplu sınıflandırma (eski sekme, elle istek) reddedilir; boşaltmak da (yazım). Kenya'da aynı
+  assert.equal(topluIslemHatasi(islem({ tur: "siniflandirma", kod: "6302600000" }), TR), TOPLU_SINIFLANDIRMA_YALNIZ_KENYA);
+  assert.equal(topluIslemHatasi(islem({ tur: "siniflandirma", kod: null }), TR), TOPLU_SINIFLANDIRMA_YALNIZ_KENYA);
+  assert.equal(topluIslemHatasi(islem({ tur: "siniflandirma", kod: "6302600000" }), { country: null }), TOPLU_SINIFLANDIRMA_YALNIZ_KENYA, "boş ülke Türkiye sayılır");
+  assert.equal(topluIslemHatasi(islem({ tur: "siniflandirma", kod: "6302600000" }), KE), null);
+  assert.equal(topluIslemHatasi(islem({ tur: "siniflandirma", kod: null }), KE), null);
+  assert.equal(hataMetni(TOPLU_SINIFLANDIRMA_YALNIZ_KENYA, "en"), "The classification code is used only in a Kenya store");
+  // Türkiye'de öbür toplu işlemler eskisi gibi (KDV oranı da)
+  assert.equal(topluIslemHatasi(islem({ tur: "vergi", kod: "20" }), TR), null);
+  assert.equal(topluIslemHatasi(islem({ tur: "indirim", yuzde: 10 }), TR), null);
+  // Özet satırı: Türkiye'de alan KDV oranı, değer "%20", boşta mağazanın oranı
+  const tl = (v: number) => `${(v / 100).toLocaleString("tr-TR")} ₺`;
+  assert.equal(topluOzetMetni(islem({ tur: "vergi", kod: "20" }), 12, tl, "TR"), "Toplu KDV oranı: 12 ürün, %20");
+  assert.equal(topluOzetMetni(islem({ tur: "vergi", kod: "0" }), 1, tl, "TR"), "Toplu KDV oranı: 1 ürün, %0");
+  assert.equal(topluOzetMetni(islem({ tur: "vergi", kod: null }), 3, tl, "TR"), "Toplu KDV oranı: 3 ürün, mağazanın oranı");
+  assert.equal(topluOzetMetni(islem({ tur: "yuzde", yuzde: 10 }), 120, tl, "TR"), "Toplu fiyat: 120 ürün, %10 artış");
 });
 
 test("şema: yüzde sıfır değil ve en çok iki ondalık; indirim 0–100 arası; fazla alan ve bilinmeyen tür reddedilir", () => {
@@ -287,6 +316,11 @@ test("metin: veri katmanının ve şemanın her ret cümlesi İngilizceye çevri
   assert.equal(hataMetni("Ürün siz düzenlerken değişti: yeniden yükleyin", "en"), "The product changed while you were editing: reload");
   assert.equal(hataMetni("tanınmayan bir cümle", "en"), genel);
   assert.equal(hataMetni("Türkçe kalır", "tr"), "Türkçe kalır");
+  // Türkçe metinlerin örneği Türkçe (İngilizce metinler aynı): kategori yolu ve nitelik adı
+  assert.equal(urunMetinleri("tr").kategoriIpucu, "Seviyeler > ile: Yatak odası > Ev tekstili > Nevresim takımı");
+  assert.equal(urunMetinleri("en").kategoriIpucu, "Levels separated by >: Bedroom > Bed Linen > Duvet Covers");
+  assert.equal(hataMetni("Niteliğin adını yazın (ör. Renk)", "en"), "Enter the attribute name (e.g. Colour)");
+  assert.doesNotMatch(read("src/lib/perakende/katalog.ts"), /ör\. Colour/, "Türkçe cümlede İngilizce örnek yok");
 });
 
 test("para: KES tam şilin, binlik ayıracıyla; formdaki fiyat şubenin kesriyle okunur", () => {

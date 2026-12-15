@@ -130,6 +130,13 @@ Yöneticinin zilinde (ödemeler başlığında) kasadan tedarikçiye çıkan ama
 "Kasadan tedarikçiye 2 ödeme hesaba işlenmedi (3.800,00 ₺)" (son 60 gün; Tedarikçiler'de işlenmemiş kasa ödemeleri
 penceresine götürür, `?kasa=1`). Personelin zili ve Bugün'ü ödeme göstermez, değişmedi.
 
+**Şubenin ülkesi ve para birimi** (15 Aralık 2026; Türkiye ve Kenya ayrı): zil kasa raporu satırlarını yalnız Kasa raporu
+ekranı kasanın para biriminde açıksa üretir. Para birimi Türk lirası olmayan kasada (Kenya mağazası, KES) yöneticiye
+"Dünkü kasa raporu girilmedi", kasa farkı ve öbür rapor satırları, personele akşamın "Bugünün kasa raporu bekliyor"u
+çıkmaz (kapalı ekrana götürürlerdi); kasa istekleri bugünkü gibi. Paraşüt'ün kullanılmadığı şube (ülkesi Türkiye olmayan)
+seçiliyken **Faturalar** başlığında "Paraşüt eşitlemesi başarısız" ve "N ürün hammaddeye bağlanmayı bekliyor" yok
+([PARASUT.md](PARASUT.md)). Tuzla, Marina ve "Tümü"de değişen bir şey yok.
+
 ## Son ödenenler (geri alma)
 
 "Ödendi" bildirimindeki **Geri al** 8 saniye durur. Kaçırılırsa ya da yanlışlık sonradan fark edilirse, listenin

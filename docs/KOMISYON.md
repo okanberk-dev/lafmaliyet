@@ -403,6 +403,8 @@ metni mevzuat.gov.tr'den denetleyin; "Kurallar ve hesap" kartındaki cümleler o
   günü görür; Marina'nın Multinet'i 15, Tuzla'nınki 30 günse işletmenin Multinet hakedişi 15 günle izlenir. Kanallar
   kartı (Komisyon & hakediş ve Şube ayarları aynı bileşen) seçili şubenin kendi sürelerini düzenler; birden çok kasa
   açıkken "Diğer şubeyle aynı"yı taşır ve "son gün şubelerin en kısa süresiyle" der; bağlı şubede süreler salt okunur.
+  "Aynı" bağı yalnız Türkiye'deki kafeler arasında kurulur (15 Aralık 2026): seçenekte öbür şubeler yok, gönderilirse
+  "… şubesinde komisyon ve yemek kartı kullanılmıyor (Türkiye'deki kafelerde)" ile reddedilir.
   Takibin başladığı gün `integration_state` › `komisyon.since` ve hakediş işaretleri işletme geneli kalır.
 - Yedek: tablo ve anahtarlar kendiliğinden girer (gizli bilgi yok; [YEDEK.md](YEDEK.md)).
 - `npm run db:reset` hakediş işaretlerini ve kanal ayarlarını silmez (faturalar yeniden yüklense de kanal ve ay aynı);

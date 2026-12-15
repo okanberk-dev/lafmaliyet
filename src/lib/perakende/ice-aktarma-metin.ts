@@ -10,9 +10,10 @@
 
 import type { SubeDili } from "../sube-tipi";
 
-import { SUTUN, type IceAlan, type IceSayilar, type IceSorun, type IceSorunKodu } from "./ice-aktarma";
+import { SUTUN, sutunBasligi, type IceAlan, type IceSayilar, type IceSorun, type IceSorunKodu } from "./ice-aktarma";
 import { SATIS_BIRIMI_ADLARI, satisBirimiMi } from "./katalog";
 import { fiyatMetni, hataMetni } from "./urun-metin";
+import { kdvKoduGosterimi, magazaVergisi } from "./vergi";
 
 /** Onay penceresinin sayıları */
 export interface OnaySayilari {
@@ -328,12 +329,15 @@ export function iceAktarmaMetinleri(dil: SubeDili | string | null | undefined): 
   return dil === "en" ? EN : TR;
 }
 
-/** Sütunun şubenin dilindeki adı: alan sütununun şablon başlığı, nitelikte niteliğin adı */
-export function sutunAdi(sutun: string, dil: SubeDili | string | null | undefined): string {
+/**
+ * Sütunun şubenin dilindeki adı: alan sütununun şablon başlığı (şubenin ülkesinde: Türkiye'de vergi kodu "KDV oranı" /
+ * "VAT rate"), nitelikte niteliğin adı
+ */
+export function sutunAdi(sutun: string, dil: SubeDili | string | null | undefined, country: string | null | undefined): string {
   if (sutun.startsWith("nitelik:")) return sutun.slice("nitelik:".length);
-  const s = SUTUN[sutun as IceAlan];
+  const s = Object.hasOwn(SUTUN, sutun) ? SUTUN[sutun as IceAlan] : undefined;
   if (!s) return sutun;
-  return dil === "en" ? s.en : s.tr;
+  return sutunBasligi(s.anahtar, dil, country);
 }
 
 /**
@@ -341,7 +345,7 @@ export function sutunAdi(sutun: string, dil: SubeDili | string | null | undefine
  * sözlükten, değişkenler yerine konarak: `{alan}` sütunun adıyla, fiyat sıçramasının tutarları şubenin para biriminde,
  * sayılar dilin biçimiyle; `{deger}` değişkende yoksa hücrenin metni
  */
-export function iceSorunMetni(s: IceSorun, dil: SubeDili | string | null | undefined): string {
+export function iceSorunMetni(s: IceSorun, dil: SubeDili | string | null | undefined, country: string | null | undefined): string {
   if ((s.kod === "sema" || s.kod === "kural") && s.metin) return hataMetni(s.metin, dil);
   const yerel = dil === "en" ? "en-GB" : "tr-TR";
   const p = s.param ?? {};
@@ -349,7 +353,7 @@ export function iceSorunMetni(s: IceSorun, dil: SubeDili | string | null | undef
     const v = p[k];
     if (k === "deger" && v === undefined) return s.deger ?? "";
     if (v === undefined) return "";
-    if (k === "alan") return sutunAdi(String(v), dil);
+    if (k === "alan") return sutunAdi(String(v), dil, country);
     if (s.kod === "fiyat_sicrama" && (k === "eski" || k === "yeni") && typeof v === "number") return fiyatMetni(v, typeof p.para === "string" ? p.para : null, yerel);
     if (k === "sayi" && typeof v === "number") return v.toLocaleString(yerel);
     return String(v);
@@ -361,20 +365,26 @@ export function iceYerel(dil: SubeDili | string | null | undefined): string {
   return dil === "en" ? "en-GB" : "tr-TR";
 }
 
-/** Değişikliğin alanının şubenin dilindeki adı: sütunun şablon başlığı; nitelikler "Attributes" */
-export function alanEtiketi(alan: string, dil: SubeDili | string | null | undefined): string {
-  return alan === "nitelikler" ? iceAktarmaMetinleri(dil).nitelikler : sutunAdi(alan, dil);
+/** Değişikliğin alanının şubenin dilindeki adı: sütunun şablon başlığı (şubenin ülkesinde); nitelikler "Attributes" */
+export function alanEtiketi(alan: string, dil: SubeDili | string | null | undefined, country: string | null | undefined): string {
+  return alan === "nitelikler" ? iceAktarmaMetinleri(dil).nitelikler : sutunAdi(alan, dil, country);
 }
 
 const TUTAR_ALANLARI = new Set(["fiyat", "listeFiyati", "alisMaliyeti"]);
 
 /**
  * Değişikliğin bir değerinin yazımı (ekran ve rapor dosyası): boş "(empty)", tutar şubenin para biriminde, Satışta Yes/No,
- * birim şubenin dilindeki adıyla, nitelikler "Colour: Navy, Size: L"
+ * birim şubenin dilindeki adıyla, nitelikler "Colour: Navy, Size: L"; Türkiye'de vergi kodu KDV oranı olarak ("%20", İngilizcede
+ * "20%"), Kenya'da kodun kendisi ("B")
  */
-export function alanDegeriMetni(alan: string, v: unknown, o: { dil: SubeDili | string | null | undefined; currency: string | null | undefined; yerel?: string }): string {
+export function alanDegeriMetni(
+  alan: string,
+  v: unknown,
+  o: { dil: SubeDili | string | null | undefined; currency: string | null | undefined; country: string | null | undefined; yerel?: string },
+): string {
   const m = iceAktarmaMetinleri(o.dil);
   if (v == null || v === "" || (Array.isArray(v) && v.length === 0)) return m.bos;
+  if (alan === "vergiKodu" && typeof v === "string" && !magazaVergisi(o.country).kodGider) return kdvKoduGosterimi(v, false, o.dil);
   if (TUTAR_ALANLARI.has(alan) && typeof v === "number") return fiyatMetni(v, o.currency ?? null, o.yerel ?? iceYerel(o.dil));
   if (alan === "aktif" && typeof v === "boolean") return v ? m.evet : m.hayir;
   if (alan === "satisBirimi" && typeof v === "string" && satisBirimiMi(v)) return SATIS_BIRIMI_ADLARI[v][o.dil === "en" ? "en" : "tr"];
@@ -383,10 +393,10 @@ export function alanDegeriMetni(alan: string, v: unknown, o: { dil: SubeDili | s
 }
 
 /** Alan kırılımının satırı: "Price 120, List price 40, Category 12" (alan sırası sabit; sıfırlar yazılmaz) */
-export function alanKirilimiMetni(alanlar: IceSayilar["alanlar"], dil: SubeDili | string | null | undefined): string {
+export function alanKirilimiMetni(alanlar: IceSayilar["alanlar"], dil: SubeDili | string | null | undefined, country: string | null | undefined): string {
   const yerel = iceYerel(dil);
   return Object.entries(alanlar)
     .filter(([, n]) => (n ?? 0) > 0)
-    .map(([a, n]) => `${alanEtiketi(a, dil)} ${(n ?? 0).toLocaleString(yerel)}`)
+    .map(([a, n]) => `${alanEtiketi(a, dil, country)} ${(n ?? 0).toLocaleString(yerel)}`)
     .join(", ");
 }

@@ -5,7 +5,7 @@
  */
 
 import { DEFAULT_BRANCH_ID, type BranchRow } from "@/lib/branches";
-import { type SubeTipi, varsayilanSubeyeOrtukBaglanir } from "@/lib/sube-tipi";
+import { ayarKartiTipteAcik, type SubeTipi, type TipliAyarKarti, varsayilanSubeyeOrtukBaglanir } from "@/lib/sube-tipi";
 
 import type { BranchSettingGroup } from "./groups";
 
@@ -21,11 +21,36 @@ export interface SettingLink {
  */
 export type SettingMode = { kind: "own" } | { kind: "linked"; to: string; implicit: boolean };
 
-type Group = Pick<BranchSettingGroup, "linkable" | "implicitLinkFor">;
+/** Grubun kimliği verilirse (gerçek gruplar hep verir) tipe bağlı grubun kuralı da işler (`TIPLI_GRUPLAR`) */
+type Group = Pick<BranchSettingGroup, "linkable" | "implicitLinkFor"> & { id?: string };
 /** Şube; profili (KP-10: ülke, iş türü) okunmuşsa örtük bağın kuralına girer, okunmamışsa bugünkü şube (kafe, TR) sayılır */
 type Branch = Pick<BranchRow, "id" | "name" | "kind" | "active"> & Pick<SubeTipi, "country" | "businessType">;
 /** Şubenin kimliği ya da profiliyle kendisi (KP-10): kimlik verilirse profil okunmamış sayılır (kafe, TR; bugünkü kural) */
 export type SettingBranch = string | ({ id: string } & Pick<SubeTipi, "country" | "businessType">);
+
+/**
+ * Şube tipine bağlı gruplar (15 Aralık 2026, Türkiye ve Kenya ayrı): grubun kartı yalnız bu tipteki şubede var
+ * (src/lib/sube-tipi.ts TIPLI_AYAR_KARTLARI). Paraşüt hesabı Türkiye'deki şubelerde, komisyon ve yemek kartı kanalları
+ * Türkiye'deki kafelerde. "Aynı" bağı iki ucu da o tipteyse kurulur: Kenya mağazası Tuzla'nın Paraşüt hesabını almaz,
+ * Türkiye şubesi de Kenya mağazasının "hesabına" bağlanmaz. Yalnız yeni bağ reddedilir: kayıtlı bağ okunur (settingSource),
+ * ayrılabilir (unlink), silinmez. Kafe Türkiye şubeleri (Tuzla, Marina) iki uçta da tipte: seçimleri bugünkü gibi
+ */
+export const TIPLI_GRUPLAR: ReadonlyMap<string, { kart: TipliAyarKarti; ad: string; nerede: string }> = new Map([
+  ["parasut", { kart: "parasut", ad: "Paraşüt", nerede: "Türkiye'deki şubelerde" }],
+  ["komisyon", { kart: "komisyon", ad: "komisyon ve yemek kartı", nerede: "Türkiye'deki kafelerde" }],
+]);
+
+/** Grup bu şubenin tipinde kullanılıyor mu (tipe bağlı olmayan grupta, kimliksiz grupta ve kütükte olmayan şubede evet) */
+function grupTipteAcik(group: { id?: string }, branch: Branch | undefined): boolean {
+  const t = group.id ? TIPLI_GRUPLAR.get(group.id) : undefined;
+  return !t || !branch || ayarKartiTipteAcik(t.kart, branch);
+}
+
+/** Tipe bağlı grubun "kullanılmıyor" reddi: "Nairobi şubesinde Paraşüt kullanılmıyor (Türkiye'deki şubelerde)" */
+function grupTipteKapaliMetni(group: { id?: string }, branch: Branch): string {
+  const t = TIPLI_GRUPLAR.get(group.id ?? "");
+  return t ? `${branch.name} şubesinde ${t.ad} kullanılmıyor (${t.nerede})` : `${branch.name} şubesinde bu ayar kullanılmıyor`;
+}
 
 /**
  * Şube bu grupta kendi ayarını mı tutuyor, yoksa başka şubeninkini mi kullanıyor. Örtük bağ (satırı yok, varsayılan
@@ -76,10 +101,10 @@ export function settingDependents(group: Group, branchId: string, rows: readonly
 /**
  * "Diğer şubeyle aynı" seçimi geçerli mi: "aynı" sunulan grup, kendisi değil, açık bir şube, hedefin kendi ayarı var
  * (bağ tek adım), bu şubeye bağlı başka şube yok (yoksa onlar zincire girerdi). Varsayılan şube öbürlerinin örtük
- * hedefidir, kendisi bağlanamaz.
+ * hedefidir, kendisi bağlanamaz. Tipe bağlı grupta (Paraşüt, komisyon; `TIPLI_GRUPLAR`) şube de hedef de o tipte olmalı
  */
 export function settingLinkError(
-  group: Pick<BranchSettingGroup, "linkable" | "label">,
+  group: Pick<BranchSettingGroup, "linkable" | "label"> & { id?: string },
   branchId: string,
   target: string,
   rows: readonly SettingLink[],
@@ -92,16 +117,23 @@ export function settingLinkError(
   if (branchId === defaultBranchId) return `${name(branchId)} öbür şubelerin bağlandığı ana ayardır; başka şubeye bağlanamaz`;
   const t = branches.find((b) => b.id === target);
   if (!isTill(t)) return "Bağlanacak şube açık bir şube olmalı";
+  const self = branches.find((b) => b.id === branchId);
+  if (self && !grupTipteAcik(group, self)) return grupTipteKapaliMetni(group, self);
+  if (!grupTipteAcik(group, t)) return grupTipteKapaliMetni(group, t);
   if (settingMode(group, t, rows, defaultBranchId).kind !== "own") return `${t.name} de başka şubenin ayarını kullanıyor; doğrudan o şubeyi seçin`;
   const deps = settingDependents(group, branchId, rows, branches, defaultBranchId);
   if (deps.length) return `${deps.map((d) => d.name).join(", ")} bu şubenin ayarını kullanıyor; önce onu ayırın`;
   return null;
 }
 
-/** "Aynı" seçilebilecek şubeler: açık, kendisi değil, kendi ayarı olan (ekrandaki seçim listesi) */
+/**
+ * "Aynı" seçilebilecek şubeler: açık, kendisi değil, kendi ayarı olan (ekrandaki seçim listesi). Tipe bağlı grupta
+ * (Paraşüt, komisyon) yalnız o tipteki şubeler; şubenin kendisi o tipte değilse hiçbiri (settingLinkError'ın kuralı)
+ */
 export function settingLinkTargets(group: Group, branchId: string, rows: readonly SettingLink[], branches: readonly Branch[], defaultBranchId = DEFAULT_BRANCH_ID): Branch[] {
   if (!group.linkable || branchId === defaultBranchId) return [];
-  return branches.filter((b) => b.id !== branchId && isTill(b) && settingMode(group, b, rows, defaultBranchId).kind === "own");
+  if (!grupTipteAcik(group, branches.find((b) => b.id === branchId))) return [];
+  return branches.filter((b) => b.id !== branchId && isTill(b) && grupTipteAcik(group, b) && settingMode(group, b, rows, defaultBranchId).kind === "own");
 }
 
 /** Şubeyi kapatmadan önce: bu şubenin ayarını kullanan açık şubeler varsa ret metni (her grup için) */
