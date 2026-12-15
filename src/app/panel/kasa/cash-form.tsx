@@ -28,6 +28,7 @@ import {
   computeCash,
   diffKind,
   diffText,
+  mobileMoneyError,
   openingNeedsNote,
   type CashReportFields,
   type CashRevisionRow,
@@ -91,6 +92,7 @@ type MoneyKey =
   | "mealCard"
   | "online"
   | "other"
+  | "mobileMoney"
   | "openingCash"
   | "cashIn"
   | "cashOut"
@@ -111,6 +113,7 @@ const LABELS: Record<MoneyKey, string> = {
   mealCard: "Yemek kartı",
   online: "Online",
   other: "Diğer",
+  mobileMoney: "Mobil para",
   openingCash: "Açılış",
   cashIn: "Gün içinde kasaya giren",
   cashOut: "Gün içinde çıkan",
@@ -172,6 +175,7 @@ function initialValues(report: CashReportFields | null, carry: { amount: number 
       mealCard: report.mealCard ? input(report.mealCard) : "",
       online: report.online ? input(report.online) : "",
       other: report.other ? input(report.other) : "",
+      mobileMoney: report.mobileMoney ? input(report.mobileMoney) : "",
       openingCash: input(report.openingCash),
       cashIn: report.cashIn ? input(report.cashIn) : "",
       cashOut: report.cashOut ? input(report.cashOut) : "",
@@ -198,6 +202,7 @@ function initialValues(report: CashReportFields | null, carry: { amount: number 
     mealCard: "",
     online: "",
     other: "",
+    mobileMoney: "",
     openingCash: carry ? input(carry.amount) : "",
     cashIn: "",
     cashOut: outsAuto !== null ? input(outsAuto) : "",
@@ -212,8 +217,11 @@ function initialValues(report: CashReportFields | null, carry: { amount: number 
   };
 }
 
-/** Formdan rapor alanları; boş zorunlu ya da okunamayan tutar varsa hatalar */
-function readValues(v: Values, date: string, para: ParaBicimi): { fields: CashReportFields | null; errors: Partial<Record<Key, string>> } {
+/**
+ * Formdan rapor alanları; boş zorunlu ya da okunamayan tutar varsa hatalar. `mobile`: şubede mobil para (M-Pesa) açık
+ * (docs/KASA-RAPORU.md › Mobil para): alan okunur, Diğer'i aşamaz (sunucu da aynı kuralla); kapalıysa anahtar hiç gitmez
+ */
+function readValues(v: Values, date: string, para: ParaBicimi, mobile = false): { fields: CashReportFields | null; errors: Partial<Record<Key, string>> } {
   const errors: Partial<Record<Key, string>> = {};
   const amount = (k: MoneyKey): number | null => {
     const raw = v[k].trim();
@@ -233,7 +241,7 @@ function readValues(v: Values, date: string, para: ParaBicimi): { fields: CashRe
     }
     return kurus(n);
   };
-  const a = Object.fromEntries((Object.keys(LABELS) as MoneyKey[]).map((k) => [k, amount(k)])) as Record<MoneyKey, number | null>;
+  const a = Object.fromEntries((Object.keys(LABELS) as MoneyKey[]).filter((k) => mobile || k !== "mobileMoney").map((k) => [k, amount(k)])) as Record<MoneyKey, number | null>;
   const receiptsRaw = v.receipts.trim();
   const receipts = receiptsRaw ? Number(receiptsRaw.replace(/\D/g, "")) : null;
   // Yazarkasa bölümü (isteğe bağlı; kuralları sunucuyla aynı metinle, okcFieldsOf)
@@ -250,6 +258,7 @@ function readValues(v: Values, date: string, para: ParaBicimi): { fields: CashRe
     mealCard: a.mealCard ?? 0,
     online: a.online ?? 0,
     other: a.other ?? 0,
+    ...(mobile ? { mobileMoney: a.mobileMoney ?? null } : {}),
     openingCash: a.openingCash ?? 0,
     cashIn: a.cashIn ?? 0,
     cashOut: a.cashOut ?? 0,
@@ -263,6 +272,8 @@ function readValues(v: Values, date: string, para: ParaBicimi): { fields: CashRe
     ...okc.fields,
   };
   if (fields.handedOver > fields.countedCash) errors.handedOver = "Teslim edilen, sayılan nakitten fazla olamaz";
+  const mobileError = mobile ? mobileMoneyError(fields) : null;
+  if (mobileError) errors.mobileMoney = mobileError;
   return Object.keys(errors).length ? { fields: null, errors } : { fields, errors };
 }
 
@@ -486,6 +497,7 @@ export function CashForm({
   blindCount = null,
   handoverAdmins = [],
   birim,
+  mobilPara = false,
 }: {
   date: string;
   report: CashReportDTO | null;
@@ -578,6 +590,11 @@ export function CashForm({
    * birimi (`SayfaParasi`)
    */
   birim?: string | null;
+  /**
+   * Şubede mobil para (M-Pesa) açık (src/lib/branch-features.ts mobilParaAcik; yalnız Kenya): Z'nin katlı bölümünde
+   * Diğer'in altında "Mobil para (M-Pesa)" alanı (Diğer'in içindeki pay). Kapalıyken alan yok, anahtar gönderilmez
+   */
+  mobilPara?: boolean;
 }) {
   // Tutarlar formun kasasının para biriminde (docs/PARA-BICIMI.md); KES'te küsuratsız
   const para = useKasaParasi(birim);
@@ -1009,7 +1026,7 @@ export function CashForm({
   }
 
   function submit() {
-    const { fields, errors: errs } = readValues(values, date, para);
+    const { fields, errors: errs } = readValues(values, date, para, mobilPara);
     setErrors(errs);
     if (!fields) {
       // Hatalar hemen çizilir: katlı bölümdeki hatalı alanın katı açılır, alan görünür olur (sonra gidilir)
@@ -1799,11 +1816,14 @@ export function CashForm({
             {isLate ? zNoField : null}
             {field("cash", "Nakit")}
             {field("card", "Kredi / banka kartı")}
-            <Fold label="Diğer ödemeler ve Z ayrıntısı" summary={zSummary || "yemek kartı, online, indirim, fiş sayısı"} attention={zAttention}>
+            <Fold label="Diğer ödemeler ve Z ayrıntısı" summary={zSummary || (mobilPara ? "yemek kartı, online, mobil para, indirim, fiş sayısı" : "yemek kartı, online, indirim, fiş sayısı")} attention={zAttention}>
               {isLate ? null : zNoField}
               {field("mealCard", "Yemek kartı")}
               {field("online", "Online (Yemeksepeti, Getir…)")}
               {field("other", "Diğer (havale, cari…)")}
+              {/* Mobil para (Kenya): Diğer'in içindeki M-Pesa payı; raporda ve e-postada Diğer'den ayrı satır. İpucu yer
+                  tutucuda (katın alanlarında ayrı ipucu satırı yok) */}
+              {mobilPara ? field("mobileMoney", "Mobil para (M-Pesa)", { placeholder: "Diğer'in içindeki pay (isteğe bağlı)" }) : null}
               {field("offRevenue", "Ödenmez / ikram")}
               {field("discounts", "İndirim")}
               <Field label={labelOf("receipts", "Fiş sayısı")} htmlFor={fid("receipts")} hint={hintOf("receipts")}>
@@ -2172,4 +2192,4 @@ export function CashForm({
 const PHOTO_TITLE = { "kasa-z": "Eski kasa Z raporu", "kasa-okc": "Yazarkasa Z raporu" } as const;
 
 /** Z kartının katlı alanları (geç raporda Z no zorunlu, katın dışında) */
-const Z_EXTRA = ["zNo", "mealCard", "online", "other", "offRevenue", "discounts", "receipts"] as const satisfies readonly Key[];
+const Z_EXTRA = ["zNo", "mealCard", "online", "other", "mobileMoney", "offRevenue", "discounts", "receipts"] as const satisfies readonly Key[];

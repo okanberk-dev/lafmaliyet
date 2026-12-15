@@ -245,8 +245,9 @@ hiçbir şey yazılmaz (gövdesiz günlüğe `[asilpos] reddedildi 503 currency_
 öteki 409'lar gibi Ayarlar › AsilPOS kartında görünür.
 
 **Mobil para.** M-Pesa gibi mobil para yeni bir Z alanı açmaz: ödeme satırı `zField: "other"`, `kind: "mobil"` ile gelir,
-`z.other`'ın içindedir. `kind` gün özetine girmez; bugün yalnız kabul edilir ve saklanır (Kasa raporunda ayrı satırı
-sonraki iş).
+`z.other`'ın içindedir. `kind` gün özetine girmez; kabul edilir ve saklanır. Kasa raporunda mobil para ayrı alandır
+(P8a-3, `cash_reports.mobile_money`; Diğer'in içindeki pay, elle girilir): kendiliğinden yazılan raporda boş kalır,
+`kind: "mobil"` ödemelerinden doldurulması P12'de ([KASA-RAPORU.md › Mobil para](KASA-RAPORU.md#mobil-para)).
 
 **Para birimi kilidi.** Şubede para kaydı varken şubenin ülkesi ve para birimi değişmez: "Şubede para kaydı var: ülke ve
 para birimi değişmez" (`src/server/actions/branches.ts` › `paraKaydiVar`). Para kaydı, şubeye bağlı ve tutar taşıyan her
