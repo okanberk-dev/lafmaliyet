@@ -140,7 +140,8 @@ sekiz tarayıcı denemesi betiğinde daha vardı: on betik ortak `isLocalDbUrl`'
 `e2e-yerel-kapi`; `tests/yerel-veritabani-kapisi.test.ts` kapıyı ve yeni betiklerin onu kullanmasını denetler.
 
 **Türkiye ve Kenya ayrımı (sahibin 15 Aralık kararı: "Türkiye ve Kenya ayrı, mağazalarda ona göre ayrım yap"):** dal
-`tr-ke-ayrimi` (ana daldan, 0.84.0 üstüne), sürüm **0.84.1**, göç yok. Koşul hep şubenin ülkesinden (`branches.country`),
+`tr-ke-ayrimi` (ana daldan, 0.84.0 üstüne; P8 temeli #478 dala alındı), sürüm **0.84.1** (okanberk-dev/lafmaliyet#479; sahip
+15 Ara 10:07'de CI yeşil olunca birleştirme izni verdi), göç yok. Koşul hep şubenin ülkesinden (`branches.country`),
 arayüz dilinden değil; tek kural `src/lib/perakende/vergi.ts` `kraAlanlariVar` (KRA alanları) ve şube tarafında
 `ayarKartiTipteAcik` / `ekranParadaAcik`. Mağaza ekranlarının tarandığı beş bölgede (ürün, içe aktarma, stok belgeleri,
 şube düzeyi, ortak kütüphane) 29 bulgu çıktı, 26'sı doğrulandı ve işlendi; iki bağımsız incelemenin bulguları da.
@@ -171,7 +172,7 @@ Bu makinedeki Postgres 14'te `tests/iade-kafe-sabit-db.test.ts` veritabanı aça
 düşer (bu işle ilgisiz; CI'ın Postgres 16'sında geçer).
 
 **Kasa (15 Ara):** mağaza kasası okanberk-dev/lafpos#354 birleşti (0.58.0, profil seviyesi 11); eski taslaklar #324 … #332
-kapatıldı (dalları duruyor); kasanın kalanlar notu okanberk-dev/lafpos#358 (yalnız belge). Kenya kasasında ürünün kasa adı
+kapatıldı (dalları duruyor); kasanın kalanlar notu okanberk-dev/lafpos#358 (yalnız belge) sahibin izniyle 15 Ara 10:13'te birleşti. Kenya kasasında ürünün kasa adı
 Türkçe kuralla büyük harfe çevriliyor ("Pillow" → "PİLLOW"; yalnız görünüş), düzeltmesi sahibin onayıyla ayrı PR.
 
 **Bulut kabı notları:** kabın Postgres'i ICU sıralamalı açılıyor; `tests/helpers/para-altin-db.ts:101` aynı sıralama tuzağını
