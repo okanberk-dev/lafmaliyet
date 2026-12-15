@@ -248,6 +248,20 @@ describe("Uzaktan'ın fiyat ucu: veritabanında, sahte siteyle", { skip: !SERVER
       const r = await oku(branch);
       assert.deepEqual([r.status, r.body.field], [400, "branch"], branch);
     }
+    // Para birimi Türk lirası olmayan şube (Kenya; P9): okuma da yazım da 400, lira tabanı şilin diye görünmez ve yazılmaz
+    await db.execute(sql`INSERT INTO branches (id, name, kind, pos_source, sort_order, features, country, currency, business_type, locale)
+      VALUES ('mombasa', 'Mombasa', 'fiziksel', 'asilpos', 9, '{}', 'KE', 'KES', 'kafe', 'en')`);
+    try {
+      const fiyatlarOnce = await db.select().from(s.saleItemBranchPrices);
+      const r = await oku("mombasa");
+      assert.deepEqual([r.status, r.body.code, r.body.field], [400, "invalid", "branch"]);
+      assert.match(String(r.body.error), /Türk lirası değil/);
+      const yaz = await fiyat("mombasa", { siteMenuId: "mnu-0001" }, "0123456789ab");
+      assert.deepEqual([yaz.status, yaz.body.field], [400, "branch"]);
+      assert.deepEqual(await db.select().from(s.saleItemBranchPrices), fiyatlarOnce, "hiçbir satır yazılmadı");
+    } finally {
+      await db.execute(sql`DELETE FROM branches WHERE id = 'mombasa'`);
+    }
   });
 
   test("oku: Marina'da siteli ve sitesiz kalem; Tuzla'da siteli kalem zamanlı değil, sitesiz kalem kasaya ulaşmaz (kip site), karmada zamanlı; maliyet yok", async () => {

@@ -207,6 +207,28 @@ haftalık özetin kasa geçmişi Türk lirasında; sesli okunuşta yalnız KES'i
 yardımcısı (birleştirilebilir). Gün kabulü KES'e kapalı (`GUN_KABUL_PARA_BIRIMLERI`, P12): Kenya'nın gün sonu e-postası
 hazır ama gün kabul edilmediği için gönderilmez.
 
+**Kenya P9 (açılış kapısına KES):** dal `p9-kes-acilis`, okanberk-dev/lafmaliyet#487, sürüm **0.89.0**, göç yok; 15 Ara
+14:24'te birleşti. Yeni şube sihirbazında Kenya seçilir: şube Kenya şiliniyle açılır, dil İngilizce, perakendede
+M-Pesa önerilir, işletme adı ve fiş başlığı zorunlu. Kapının mekanizması ileride eklenecek para birimi için duruyor
+(testler kapıyı geçici daraltarak sınıyor). Ülke kilidine "kurulu kasa" eklendi: kasası kurulu şubenin ülkesi ve para
+birimi değişmez (önce kasa serbest bırakılır). Para birimi değişen düzenlemede şube satırı kilitlenir; para kaydı ve
+kullanımdaki kasa işlemin içinde yeniden sorulur. Tuzla ve Marina Kenya yapılamaz (siteye bağlı şube kilidi; DB
+testiyle sabit). **Kenya kafesinin kasa menüsü** yalnız şubenin kendi fiyatıyla gider: kalemin lira tabanı kasaya şilin
+diye gitmez, kendi fiyatı olmayan L boyu düşer. Ürünler ve Fiyatlar o şubede kapalı olduğundan (P10) Kenya kafesinin
+menüsü bugün boş gelir; mağazanın menüsü kendi kataloğundan, şilinle gelir. **Uzaktan'ın fiyat ucu** para birimi lira
+olmayan şubede fiyat okumaz ve yazmaz; bağımsız incelemenin bulgusu PR'da kapandı. **KP-51 denetlendi:** Kenya
+şubesinde Paraşüt, e-Fatura ya da muhasebe bağı istenmiyor; eksikliği uyarı, zil, e-posta ya da sağlık hatası üretmiyor;
+kod gerekmedi. Tuzla, Marina ve "Tümü" bayt bayt aynı. Tek fikstür değişti (`profil-kilidi.json`): "Tuzla/Marina → Kenya"
+denemesi yine reddediliyor, ret metni artık siteye bağlı şube kilidinin metni.
+
+**P10'a kalanlar (P9'un bıraktıkları):** panelin fiyat sunucu eylemleri (Fiyatlar, şube üyeliği, sabitleme) Kenya
+şubesine yalnız ekran kapısıyla kapalı, eylem düzeyinde para birimi denetimi yok. Lira şubesi seçiliyken Ürünler › Yeni
+ürün formu Kenya kafesini de listeler; eklenen kalem o kasaya kendi fiyatı verilene dek gitmez. Para değerli şube
+ayarları (eşikler), hatırlatıcı tutarı, kasa işaretlerinin fiyatı ve perakende içe aktarma taslakları para kaydı kilidine
+girmez. Kurulu kasa kilidi yalnız ülke ve para birimi için (iş türü değişikliği kurulu kasada kilitlenmez). Ülke kilidiyle
+yazım arasındaki pencere daraldı ama kapanmadı: kayıt yazan yollar şube satırını kilitlemiyor. KP-51'in (b) bilgi kartı
+("Fatura ve muhasebe bağlantısı: bağlı değil, isteğe bağlı") yazılmadı.
+
 **Kasa (15 Ara):** mağaza kasası okanberk-dev/lafpos#354 birleşti (0.58.0, profil seviyesi 11); eski taslaklar #324 … #332
 kapatıldı (dalları duruyor); kasanın kalanlar notu okanberk-dev/lafpos#358 (yalnız belge) sahibin izniyle 15 Ara 10:13'te birleşti. Kenya kasasında ürün adının
 Türkçe kuralla büyük harfe çevrilmesi ("Pillow" → "PİLLOW") okanberk-dev/lafpos#359 ile düzeltildi (0.58.1; büyük harf şube
@@ -219,7 +241,7 @@ taşıyor (CI'ın Postgres'inde sorun yok); `tests/stok-kasa-sabit-db.test.ts` k
 klonda `tests/belgeler.test.ts`'in KALAN-ISLER iki testi düşebilir (CI'da geçer). Turbopack derlemesi sembolik bağlı
 `node_modules` ile çalışmaz; `cp -al` kopyasıyla derlenir.
 
-**Sıradaki:** Kenya programında P9 (açılış kapısına KES), sonra P10a; KP-20b (kasanın gün yükünde perakende satırının `perakendeId`'si gerekir; kasa oturumu); kasada KP-22'nin
+**Sıradaki:** Kenya programında P10a (Genel bakış, Satışlar, Gelir-gider; §0a "P10'a kalanlar"); KP-20b (kasanın gün yükünde perakende satırının `perakendeId`'si gerekir; kasa oturumu); kasada KP-22'nin
 kasa payı; Türkiye mağazasının ÖKC'sinde KDV departmanları (kasa tarafı); kamerayla okutmanın cihazda elle denemesi
 (sahip); Ocak'ta Vergi'nin 2027 kural dosyası.
 
@@ -894,11 +916,11 @@ kaldı" kaydıdır; ayrıntılar yukarıda §1'in Kenya kayıtlarında ve `docs/
 | #445 | P6: ekran dışı çıktılar (özet e-postaları, asistan, MCP, dışa aktarım, muhasebe paketi) farklı para birimlerini toplamaz | 0.70.3 |
 
 **Durum (15 Aralık 2026):** P7 (#451) ana dalda (§0a). P8 ana dalda: #478 (temel), #480 Kasa raporu 0.85.0, #481 Bugün
-0.86.0, #482 zil, asistan ve gün sonu 0.87.0; mobil para satırı #484 0.88.0 (§0a). Sıradaki P9.
+0.86.0, #482 zil, asistan ve gün sonu 0.87.0; mobil para satırı #484 0.88.0 (§0a). P9 ana dalda: #487 0.89.0, Kenya
+şubesi açılır (§0a "Kenya P9"). Sıradaki P10a.
 
-**İki kapı hâlâ kapalı (kod sabiti, ikisi de `["TRY"]`):** `SUBE_ACILABILIR_PARA_BIRIMLERI` (yabancı para birimli şube
-açılamaz; sihirbazda Kenya "Yakında") ve `GUN_KABUL_PARA_BIRIMLERI` (o şubenin günü kabul edilmez; kasa günü bekletir).
-İlki P9'da, ikincisi P12'de açılır.
+**Kapılar (kod sabiti):** `SUBE_ACILABILIR_PARA_BIRIMLERI` P9'da açıldı (`["TRY", "KES"]`; Kenya şubesi açılır).
+`GUN_KABUL_PARA_BIRIMLERI` hâlâ `["TRY"]`: Kenya şubesinin günü kabul edilmez, kasa günü bekletir; P12'de açılır.
 
 **Kalanlar, sırayla (her biri ayrı dal ve PR):**
 
@@ -907,11 +929,11 @@ açılamaz; sihirbazda Kenya "Yakında") ve `GUN_KABUL_PARA_BIRIMLERI` (o şuben
    ad hafızası işletme geneli kalır. P12'nin koşulu.
 2. ~~**P8:** Bugün, Kasa raporu (mobil ödeme ayrı satır), gün sonu e-postası, zil ve asistanın tutar metinleri şubenin para
    biriminde~~ yapıldı (15 Ara; §0a "Kenya P8"). P12'ye bıraktıkları orada.
-3. **P9:** açılış kapısına KES (koşul: P3, P4, P6 yayında; kasada K1, K2 yayında: ikisi de yayında).
+3. ~~**P9:** açılış kapısına KES~~ yapıldı (15 Ara, #487 0.89.0; §0a "Kenya P9"). P10'a bıraktıkları orada.
 4. **P10a, P10b:** Genel bakış, Satışlar, Gelir-gider; Giderler, Harcamalar, Zayi, Raporlar. **P11:** yabancı şubede KDV
    hariç ciro ve kâr. **P12:** para sızıntısı taraması CI'da, sonra kabul kapısına KES.
-5. **KP-51** (yurt dışı şubede fatura ve muhasebe bağlantısı isteğe bağlı; P9'dan önce) ve **KP-47** (barkod okuyucu
-   bileşeni) araya alınabilir. **Perakende kataloğu** KP-20'den başlar (KP-20b, KP-21, KP-23); **mağaza stoğu** (Dalga 2b:
+5. **KP-51** (yurt dışı şubede fatura ve muhasebe bağlantısı isteğe bağlı) P9'da denetlendi, kod gerekmedi (§0a "Kenya
+   P9"). **KP-47** (barkod okuyucu bileşeni) araya alınabilir. **Perakende kataloğu** KP-20'den başlar (KP-20b, KP-21, KP-23); **mağaza stoğu** (Dalga 2b:
    KP-45 … KP-56) KP-20'den sonra.
 
 **Bilinen küçük açıklar:** şube seçici başka sekmede değişince gezinmede eski değerini gösterir (para biçimini

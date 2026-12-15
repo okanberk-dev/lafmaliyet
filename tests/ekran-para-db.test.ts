@@ -1,5 +1,5 @@
 // Ekranların para birimi kapısı (P3; src/lib/ekran-para.ts), gerçek Postgres'te. Kütüğe fikstürle para birimi KES olan
-// iki şube yazılır (bugün sihirbaz açtırmaz: src/lib/sube-tipi.ts SUBE_ACILABILIR_PARA_BIRIMLERI):
+// iki şube yazılır (sihirbazın P9'dan beri açtığı Kenya şubesinin satırı; burada eylemsiz, doğrudan):
 // - kapı: Nairobi (KES perakende) ya da Mombasa (KES kafe) seçiliyken her "para" ekranının sunucu kapısı (tipKapisi)
 //   kapalı, kartı "Bu ekran bu şubenin para biriminde henüz gösterilmiyor" der ve düğmeleri yalnız Tuzla'ya ve Marina'ya
 //   götürür; tipte de kapalı ekranda tipin metni gelir; her "parasiz" ekran açık (tipte kapalı değilse);

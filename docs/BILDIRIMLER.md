@@ -384,7 +384,8 @@ gönder"de uyarı olarak görünür (`partialError`); hiçbiri gitmediyse sonuç
 
 (P6, 9 Aralık 2026; [SUBE.md](SUBE.md#ekran-dışı-çıktılar-p6-9-aralık-2026).) Sabah özeti Türk lirasıyla yazılır ve henüz
 başka para biriminde verilmiyor. Bu yüzden alıcı grupları yalnız Türk lirasıyla çalışan kasalarla kurulur; "bütün
-şubeler" de onlardır. Bugün böyle bir şube açılamadığı için hiçbir alıcının e-postası değişmedi.
+şubeler" de onlardır. Kenya şubesi 15 Aralık 2026'dan beri açılabilir (P9); Türk lirası şubelerine bağlı ve şubesiz
+alıcıların e-postası onunla değişmez.
 
 | Adresin şubeleri | Ne olur |
 | --- | --- |

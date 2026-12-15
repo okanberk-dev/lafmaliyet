@@ -148,7 +148,9 @@ export async function loadPosMenuContent(db: DB, branchId: string, now: Date): P
   const [sube] = await db.select({ businessType: s.branches.businessType, country: s.branches.country, locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, branchId));
   if (sube && isTuruOf(sube.businessType) === "perakende") return perakendeKasaMenusu(db, { id: branchId, country: sube.country, locale: sube.locale });
   const menu = await loadBranchMenu(branchId, now, db);
-  if (menu.skipped.length) console.warn(`[asilpos menu] sube=${branchId} listeye giremeyen kalem: ${menu.skipped.map((x) => `${x.id}:${x.reason}`).slice(0, 20).join(",")}`);
+  // Kendi fiyatı olmayan kalem (yabancı para birimli şube; P9) beklenen bir durumdur, günlüğe düşmez
+  const bozuk = menu.skipped.filter((x) => x.reason !== "no_branch_price");
+  if (bozuk.length) console.warn(`[asilpos menu] sube=${branchId} listeye giremeyen kalem: ${bozuk.map((x) => `${x.id}:${x.reason}`).slice(0, 20).join(",")}`);
   if (!menu.items.length) return { categories: [], items: [] };
   const [categories, state] = await Promise.all([
     db.select({ id: s.categories.id, name: s.categories.name, sortOrder: s.categories.sortOrder }).from(s.categories),

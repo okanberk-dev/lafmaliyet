@@ -12,6 +12,7 @@ import {
   type SaleItemState,
   type SaleRow,
 } from "@/lib/menu/sale-items";
+import { anaParaSubesi } from "@/lib/branches";
 import { BOUND_BRANCHES_TEXT, planPanelBranchPrice } from "@/lib/menu/branches";
 import { posMenuKasaKey, posMenuStateKey } from "@/lib/menu/pos-menu";
 import { AYNA_ANA_SUBE, planSiteFiyatAynasi, siteAdi, type SiteKopyaFarki } from "@/lib/menu/site-aynasi";
@@ -1188,18 +1189,24 @@ export async function syncSaleItems(
 /**
  * Şubenin satış kalemleri ve `at` anındaki fiyatları (saf okuyucu; src/lib/menu/sale-items.ts › branchMenu). Yalnız
  * okur. Kasanın menü ucu okur (src/server/asilpos/menu.ts); Ürünler ve Fiyatlar P3'te.
+ *
+ * Para birimi ana para birimi olmayan şube (Kenya; P9) yalnız kendi fiyatıyla okunur (`ownPricesOnly`): kalemin tabanı
+ * Türk lirası, o şubenin kasasına şilin diye gitmez. Ana para birimli şubenin (Tuzla, Marina) listesi bugünkü gibi
  */
 export async function loadBranchMenu(branchId: string, at: Date = new Date(), db: ReadDb = getDb()): Promise<BranchMenu> {
-  const branchRows = await db
-    .select({
-      saleItemId: s.saleItemBranches.saleItemId,
-      onMenu: s.saleItemBranches.onMenu,
-      customerMenu: s.saleItemBranches.customerMenu,
-      sortOrder: s.saleItemBranches.sortOrder,
-      rev: s.saleItemBranches.rev,
-    })
-    .from(s.saleItemBranches)
-    .where(eq(s.saleItemBranches.branchId, branchId));
+  const [branchRows, [sube]] = await Promise.all([
+    db
+      .select({
+        saleItemId: s.saleItemBranches.saleItemId,
+        onMenu: s.saleItemBranches.onMenu,
+        customerMenu: s.saleItemBranches.customerMenu,
+        sortOrder: s.saleItemBranches.sortOrder,
+        rev: s.saleItemBranches.rev,
+      })
+      .from(s.saleItemBranches)
+      .where(eq(s.saleItemBranches.branchId, branchId)),
+    db.select({ currency: s.branches.currency }).from(s.branches).where(eq(s.branches.id, branchId)),
+  ]);
   const ids = branchRows.map((r) => r.saleItemId);
   if (!ids.length) return { items: [], skipped: [] };
   const [items, products, prices] = await Promise.all([
@@ -1241,7 +1248,7 @@ export async function loadBranchMenu(branchId: string, at: Date = new Date(), db
   const live = prices
     .filter((p) => !(p.source === "panel" && bound.has(p.saleItemId)))
     .map((p) => ({ saleItemId: p.saleItemId, priceMinor: p.priceMinor, priceMinorL: p.priceMinorL, effectiveFrom: p.effectiveFrom }));
-  return branchMenu({ items, branchRows, prices: live, products, at });
+  return branchMenu({ items, branchRows, prices: live, products, at, ownPricesOnly: !!sube && !anaParaSubesi(sube) });
 }
 
 // ---------------------------------------------------------------- Şube üyeliği ve bağsız kalemin şube fiyatı (P3)
