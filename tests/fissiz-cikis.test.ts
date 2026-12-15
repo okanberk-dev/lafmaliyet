@@ -12,6 +12,7 @@ import { cashOutNoteMissing, cashOutNoteOf } from "../src/lib/cash-outs";
 import { reportChecks } from "../src/lib/cash-report-checks";
 import { cashReportText, whatsappText, type CashReportFields } from "../src/lib/cash-report";
 import { unreceiptedCashOut } from "../src/lib/asilpos/prefill";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
 
 const plain = (t: string) => t.replace(/ /g, " ");
@@ -69,29 +70,29 @@ test("Neye çıktı: fişsiz tutar varken zorunlu; satırların kendiliğinden y
 });
 
 test("yönetici: Kontrol listesinde ve dikkat özetinde 'Fişsiz çıkış: X ₺', neye çıktığıyla", () => {
-  const checks = reportChecks({ report: day, unreceipted: 500 });
+  const checks = reportChecks({ report: day, unreceipted: 500 }, ANA_PARA_BICIMI);
   const row = checks.find((c) => c.key === "unreceipted");
   assert.ok(row, "Kontrol listesinde fişsiz çıkış var");
   assert.equal(plain(row.text), "Fişsiz çıkış: 500 ₺ (kasadan çıkan satırlarından fazla); neye çıktı: süt, buz");
-  assert.match(plain(reportChecks({ report: { ...day, cashOutNote: null }, unreceipted: 500 }).find((c) => c.key === "unreceipted")?.text ?? ""), /neye çıktığı yazılmadı$/);
-  assert.equal(reportChecks({ report: day, unreceipted: null }).some((c) => c.key === "unreceipted"), false);
-  assert.deepEqual(reportAttention(reportFlags(day), { unreceipted: 500 }).map(plain), ["Fişsiz çıkış: 500 ₺"]);
-  assert.deepEqual(reportAttention(reportFlags(day), { unreceipted: 0.5 }), [], "1 ₺ altı yok");
+  assert.match(plain(reportChecks({ report: { ...day, cashOutNote: null }, unreceipted: 500 }, ANA_PARA_BICIMI).find((c) => c.key === "unreceipted")?.text ?? ""), /neye çıktığı yazılmadı$/);
+  assert.equal(reportChecks({ report: day, unreceipted: null }, ANA_PARA_BICIMI).some((c) => c.key === "unreceipted"), false);
+  assert.deepEqual(reportAttention(reportFlags(day, ANA_PARA_BICIMI), ANA_PARA_BICIMI, { unreceipted: 500 }).map(plain), ["Fişsiz çıkış: 500 ₺"]);
+  assert.deepEqual(reportAttention(reportFlags(day, ANA_PARA_BICIMI), ANA_PARA_BICIMI, { unreceipted: 0.5 }), [], "1 ₺ altı yok");
 });
 
 test("e-posta: yöneticinin metninde ve HTML'inde fişsiz çıkış; personelin WhatsApp'ında yok", () => {
-  const meta = { by: "Ayşe", unreceipted: 500 };
+  const meta = { by: "Ayşe", unreceipted: 500, para: ANA_PARA_BICIMI };
   assert.match(plain(cashReportText(day, meta, "admin")), /− Gün içinde çıkan: 650 ₺ \(süt, buz\)\n⚠️ Fişsiz çıkış: 500 ₺ \(kasadan çıkan satırlarından fazla\)\n= Olması gereken/);
   assert.doesNotMatch(plain(whatsappText(day, meta)), /Fişsiz/);
   const m = renderCashReport(day, { ...meta, revision: 1, submittedAt: new Date("2026-11-24T20:00:00Z") });
   // HTML WhatsApp metninin satırlarıyla (5 Aralık 2026): neye çıktığı "Gün içinde çıkan"ın yanında, fişsiz çıkış altında
   assert.match(plain(m.html), /− Gün içinde çıkan[\s\S]{0,600}650 ₺ \(süt, buz\)[\s\S]{0,600}⚠️ Fişsiz çıkış: 500 ₺ \(kasadan çıkan satırlarından fazla\)[\s\S]{0,600}= Olması gereken/);
   assert.match(plain(m.text), /⚠️ Fişsiz çıkış: 500 ₺/);
-  assert.doesNotMatch(renderCashReport(day, { by: "Ayşe", revision: 1, submittedAt: new Date() }).html, /Fişsiz/);
+  assert.doesNotMatch(renderCashReport(day, { by: "Ayşe", revision: 1, submittedAt: new Date(), para: ANA_PARA_BICIMI }).html, /Fişsiz/);
 });
 
 test("Kasa e-postası: fotoğraf okundu ve yazılanlarla tutuyorsa yöneticiye olumlu satır; fark varsa satır yok (sahibin isteği, 25 Kasım 2026)", () => {
-  const base = { by: "Ayşe", revision: 1, submittedAt: new Date("2026-11-24T20:00:00Z") };
+  const base = { by: "Ayşe", revision: 1, submittedAt: new Date("2026-11-24T20:00:00Z"), para: ANA_PARA_BICIMI };
   const ok = renderCashReport(day, { ...base, photoRead: true, photoDiffs: [] });
   assert.match(ok.text, /✓ Z fotoğrafı okundu: yazılan rakamlarla tutuyor/);
   assert.match(ok.html, /Z fotoğrafı okundu: yazılan rakamlarla tutuyor/);

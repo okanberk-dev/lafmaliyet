@@ -1,4 +1,4 @@
-import { dateTR, money } from "@/lib/format";
+import { dateTR, type ParaBicimi } from "@/lib/format";
 
 import { posDaySchema, type PosIadeler } from "./day";
 import { kurus } from "../money";
@@ -36,10 +36,10 @@ export const IADELER_OKUNAMADI_TEXT = "AsilPOS'un önceki gün iadeleri okunamad
  * Gün sonu e-postasının (yalnız yönetici) satırları: cümle ve kasanın kendi olması gerekeni (biliniyorsa; fark ondan
  * okunur)
  */
-export function iadelerOkunamadiRows(expectedCash: number | null | undefined): [string, string][] {
+export function iadelerOkunamadiRows(expectedCash: number | null | undefined, para: ParaBicimi): [string, string][] {
   return [
     ["Durum", IADELER_OKUNAMADI_TEXT],
-    ...(expectedCash === null || expectedCash === undefined ? [] : ([["AsilPOS'ta olması gereken", money(expectedCash)]] as [string, string][])),
+    ...(expectedCash === null || expectedCash === undefined ? [] : ([["AsilPOS'ta olması gereken", para.money(expectedCash)]] as [string, string][])),
   ];
 }
 
@@ -80,12 +80,12 @@ const vatLabel = (v: PosIadeler["vat"][number]) => `KDV ${v.code ? `${v.code} ` 
  * (AsilPOS deposu shared/kasa-raporu-metni.ts `iadeBlock`) bayt bayt aynı satırlar: belge sayısı ve toplam, ödeme yolu
  * başına, KDV oran (ve kod) başına matrah ve KDV, net ciro. İade yoksa boş
  */
-export function iadeTextLines(b: IadeOzeti | null | undefined, zTotal: number): string[] {
+export function iadeTextLines(b: IadeOzeti | null | undefined, zTotal: number, para: ParaBicimi): string[] {
   if (!iadeVar(b)) return [];
-  const out = ["*Önceki gün iadeleri*", `${b.count} iade belgesi: ${money(b.total)} (ciroya girmez)`];
-  for (const p of b.payments) out.push(`• ${p.name}: ${money(p.amount)}`);
-  for (const v of b.vat) out.push(`• ${vatLabel(v)}: matrah ${money(v.base)} · KDV ${money(v.vat)}`);
-  out.push(`Net ciro (satış − iade): ${money(iadeNetCiro(zTotal, b))}`);
+  const out = ["*Önceki gün iadeleri*", `${b.count} iade belgesi: ${para.money(b.total)} (ciroya girmez)`];
+  for (const p of b.payments) out.push(`• ${p.name}: ${para.money(p.amount)}`);
+  for (const v of b.vat) out.push(`• ${vatLabel(v)}: matrah ${para.money(v.base)} · KDV ${para.money(v.vat)}`);
+  out.push(`Net ciro (satış − iade): ${para.money(iadeNetCiro(zTotal, b))}`);
   return out;
 }
 
@@ -109,22 +109,22 @@ export interface IadeDocView {
   detail: string;
 }
 
-export function iadeDocView(d: PosIadeler["docs"][number], i = 0): IadeDocView {
+export function iadeDocView(d: PosIadeler["docs"][number], para: ParaBicimi, i = 0): IadeDocView {
   const original = `${dateTR(d.originalDate)} fişi${d.originalZNo !== null ? ` (Z ${d.originalZNo})` : ""}`;
   const detail = [iadeNedenAdi(d.reason), d.late ? "süre dışı" : null, docLines(d.lines) || null].filter(Boolean).join(" · ");
-  return { key: `${d.no}:${i}`, title: `${d.no} · ${original}`, amount: money(d.total), detail };
+  return { key: `${d.no}:${i}`, title: `${d.no} · ${original}`, amount: para.money(d.total), detail };
 }
 
 /**
  * Özet satırları (etiket, değer): belge sayısı ve toplam (ciroya girmez), ödeme yolu başına, KDV oran (ve kod) başına, net
  * ciro ve nakdin kasadan çıktığı
  */
-export function iadeSummaryRows(b: PosIadeler, zTotal: number): [string, string][] {
-  const rows: [string, string][] = [["İade belgesi", `${b.count} · ${money(b.total)} · ciroya girmez`]];
-  for (const p of b.payments) rows.push([`İade · ${p.name}`, `${p.count} · ${money(p.amount)}`]);
-  for (const v of b.vat) rows.push([vatLabel(v), `matrah ${money(v.base)} · KDV ${money(v.vat)}`]);
-  rows.push(["Net ciro (satış − iade)", money(iadeNetCiro(zTotal, b))]);
-  if (b.cash > 0) rows.push(["Nakit iade", `${money(b.cash)} · kasadan çıktı, olması gerekenden düşüldü`]);
+export function iadeSummaryRows(b: PosIadeler, zTotal: number, para: ParaBicimi): [string, string][] {
+  const rows: [string, string][] = [["İade belgesi", `${b.count} · ${para.money(b.total)} · ciroya girmez`]];
+  for (const p of b.payments) rows.push([`İade · ${p.name}`, `${p.count} · ${para.money(p.amount)}`]);
+  for (const v of b.vat) rows.push([vatLabel(v), `matrah ${para.money(v.base)} · KDV ${para.money(v.vat)}`]);
+  rows.push(["Net ciro (satış − iade)", para.money(iadeNetCiro(zTotal, b))]);
+  if (b.cash > 0) rows.push(["Nakit iade", `${para.money(b.cash)} · kasadan çıktı, olması gerekenden düşüldü`]);
   return rows;
 }
 
@@ -139,16 +139,16 @@ export const IADE_BELGE_BASLIGI = "İade belgeleri (AsilPOS)";
  * Z no'su, tutar, neden, süre dışı, satırlar). İade yoksa boş. Kasa ekranında aynı bilgi ayrı kartta
  * (src/app/panel/kasa/iade-card.tsx)
  */
-export function iadeSections(b: PosIadeler | null | undefined, zTotal: number): { title: string; rows: [string, string][] }[] {
+export function iadeSections(b: PosIadeler | null | undefined, zTotal: number, para: ParaBicimi): { title: string; rows: [string, string][] }[] {
   if (!iadeVar(b)) return [];
   const docs: [string, string][] = b.docs.slice(0, IADE_DOCS_SHOWN).map((d, i) => {
-    const v = iadeDocView(d, i);
+    const v = iadeDocView(d, para, i);
     return [v.title, [v.amount, v.detail].filter(Boolean).join(" · ")];
   });
   const more = iadeDocsMore(b);
   if (more > 0) docs.push(["…", `${more} iade belgesi daha`]);
   return [
-    { title: IADE_OZET_BASLIGI, rows: iadeSummaryRows(b, zTotal) },
+    { title: IADE_OZET_BASLIGI, rows: iadeSummaryRows(b, zTotal, para) },
     ...(docs.length ? [{ title: IADE_BELGE_BASLIGI, rows: docs }] : []),
   ];
 }

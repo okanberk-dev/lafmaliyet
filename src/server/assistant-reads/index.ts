@@ -11,6 +11,7 @@ import { posMatchKey } from "@/lib/calc/pos-paste";
 import { combineTillPos } from "@/lib/prices/pos";
 import { productLabel } from "@/lib/waste";
 import { stockLedgerAudience } from "@/lib/stok-defteri/gorunum";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import type { DayIkramRead, ReadToolDeps, TaskRead } from "@/server/ai/assistant/read-tools";
 import type { StockToolDeps } from "@/server/ai/assistant/stok-tools";
 import { loadPanelNotifications } from "@/server/actions/notifications";
@@ -65,7 +66,7 @@ type ReadUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
 export async function todayFor(user: ReadUser, opts: { ses?: boolean } = {}): ReturnType<ReadToolDeps["today"]> {
   const [data, shifts] = await Promise.all([loadToday(user), safe(todayShifts())]);
   const facts = opts.ses ? sesGunOlgulari(data.facts) : data.facts;
-  const tasks = opts.ses ? dayTasks(facts).map((t) => sesOdemeSatiri(t, facts.payments)) : dayTasks(facts);
+  const tasks = opts.ses ? dayTasks(facts, ANA_PARA_BICIMI).map((t) => sesOdemeSatiri(t, facts.payments)) : dayTasks(facts, ANA_PARA_BICIMI);
   const split = splitTasks(tasks);
   const summary = daySummary(tasks, data.reminders?.length ?? 0);
   const shiftText = todayShiftText(shifts ?? []);

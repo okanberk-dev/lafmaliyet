@@ -39,6 +39,7 @@ import {
   staffResultBell,
   type ProposedFields,
 } from "../src/lib/cash-requests";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { assertNoCostKeys } from "./helpers/leak-scan";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
@@ -78,7 +79,7 @@ const proposedOf = (o: Partial<ProposedFields> = {}): ProposedFields => {
 // ---------------------------------------------------------------- Kapı
 
 test("kapı: bugün doğrudan; ertesi gün kasa alanı ya da sayan istek, metin doğrudan; kilitli günde her değişiklik istek; pencere dışı kapalı", () => {
-  const changes = (after: Partial<CashRevisionData>) => revisionChanges(base, { ...base, ...after });
+  const changes = (after: Partial<CashRevisionData>) => revisionChanges(base, { ...base, ...after }, ANA_PARA_BICIMI);
   const text = changes({ note: "Z yanlış yazıldı" });
   const cash = changes({ handedOver: 2_040 });
   const counter = changes({ countedByName: "Mehmet" });
@@ -177,14 +178,14 @@ test("yazarkasa alanları (dalga 13): eski istek anahtarsız ayrışır, bozuk K
   assert.deepEqual(kept.fields.okcVat, vat);
   assert.equal(kept.fields.handedOver, 2_040);
   // Yöneticinin üç sütunu: döküm satır satır, boşsa "—"
-  assert.equal(n(fieldValue("okcVat", withVat)), "%10 8.110 ₺ · KDV 737,27 ₺; %20 1.240 ₺ · KDV 206,67 ₺");
-  assert.equal(fieldValue("okcVat", base), "—");
-  assert.equal(fieldValue("okcZNo", { ...base, okcZNo: "0188" }), "0188");
+  assert.equal(n(fieldValue("okcVat", withVat, ANA_PARA_BICIMI)), "%10 8.110 ₺ · KDV 737,27 ₺; %20 1.240 ₺ · KDV 206,67 ₺");
+  assert.equal(fieldValue("okcVat", base, ANA_PARA_BICIMI), "—");
+  assert.equal(fieldValue("okcZNo", { ...base, okcZNo: "0188" }, ANA_PARA_BICIMI), "0188");
 });
 
 test("önerinin değişiklikleri: tabana göre; değişiklik yoksa boş (eylem reddeder)", () => {
-  assert.deepEqual(proposalChanges(base, proposedOf()), []);
-  const c = proposalChanges(base, proposedOf({ handedOver: 2_040, note: "teslim yanlış" }));
+  assert.deepEqual(proposalChanges(base, proposedOf(), ANA_PARA_BICIMI), []);
+  const c = proposalChanges(base, proposedOf({ handedOver: 2_040, note: "teslim yanlış" }), ANA_PARA_BICIMI);
   assert.deepEqual(
     c.map((x) => [x.key, x.sensitive]),
     [
@@ -193,11 +194,11 @@ test("önerinin değişiklikleri: tabana göre; değişiklik yoksa boş (eylem r
     ],
   );
   // Sonuç satırları: kasa farkı ve ertesi güne devir
-  const s = proposalSummary(base, proposedOf({ countedCash: 3_500 }));
+  const s = proposalSummary(base, proposedOf({ countedCash: 3_500 }), ANA_PARA_BICIMI);
   assert.deepEqual(s.lines.map(n), ["Sayılan nakit: 3.380 ₺ → 3.500 ₺"]);
   assert.equal(n(s.result), "Kasa farkı: 120 ₺ eksik → Kasa tutuyor");
   assert.equal(n(s.carry), "Ertesi güne devir: 980 ₺ → 1.100 ₺");
-  assert.equal(proposalSummary(base, proposedOf({ note: "x" })).result, null, "fark değişmiyorsa sonuç satırı yok");
+  assert.equal(proposalSummary(base, proposedOf({ note: "x" }), ANA_PARA_BICIMI).result, null, "fark değişmiyorsa sonuç satırı yok");
 });
 
 // ---------------------------------------------------------------- Metinler
@@ -205,11 +206,11 @@ test("önerinin değişiklikleri: tabana göre; değişiklik yoksa boş (eylem r
 test("başlıklar, zil ve işlem geçmişi metinleri: tutar yalnız kasa alanında, neden kısaltılır", () => {
   assert.equal(n(correctionTitle("2026-10-22")), "22 Ekim kasa düzeltmesi");
   assert.equal(n(deleteTitle("2026-10-22")), "22 Ekim kasa raporu silme");
-  const changes = proposalChanges(base, proposedOf({ handedOver: 2_040 }));
-  const bell = correctionBell({ date: "2026-10-22", by: "Mehmet", changes, before: -120, after: -120 + 0 });
+  const changes = proposalChanges(base, proposedOf({ handedOver: 2_040 }), ANA_PARA_BICIMI);
+  const bell = correctionBell({ date: "2026-10-22", by: "Mehmet", changes, before: -120, after: -120 + 0 }, ANA_PARA_BICIMI);
   assert.equal(n(bell.title), "22 Ekim kasa raporu: düzeltme önerisi");
   assert.equal(n(bell.body), "Mehmet · Teslim edilen 2.400 ₺ → 2.040 ₺");
-  const bell2 = correctionBell({ date: "2026-10-22", by: "Mehmet", changes: proposalChanges(base, proposedOf({ countedCash: 3_500 })), before: -120, after: 0 });
+  const bell2 = correctionBell({ date: "2026-10-22", by: "Mehmet", changes: proposalChanges(base, proposedOf({ countedCash: 3_500 }), ANA_PARA_BICIMI), before: -120, after: 0 }, ANA_PARA_BICIMI);
   assert.equal(n(bell2.body), "Mehmet · Sayılan nakit 3.380 ₺ → 3.500 ₺ · kasa farkı 120 ₺ eksik → tutuyor");
   const del = deleteBell({ date: "2026-10-22", by: "Mehmet", reason: "İki kez girildi; ".repeat(10) });
   assert.equal(n(del.title), "22 Ekim kasa raporunun silinmesi istendi");
@@ -244,12 +245,12 @@ test("Değişiklikler geçmişi: onaylanan sürüm önerenin adını taşır; er
   };
   const revisions: CashRevisionRow[] = [{ revision: 1, data: base, submittedBy: 2, submittedByName: "Ayşe", submittedAt: "2026-10-22T18:00:00.000Z" }];
   const proposedBy = new Map([[2, "Mehmet"]]);
-  const h = historyOf(report, revisions, proposedBy);
+  const h = historyOf(report, revisions, ANA_PARA_BICIMI, proposedBy);
   assert.equal(h.entries[0].proposedBy, "Mehmet");
-  assert.equal(historyOf(report, revisions).entries[0].proposedBy, null, "harita yoksa önerici yok");
-  const late = lateCorrections(report, revisions, 99, proposedBy);
+  assert.equal(historyOf(report, revisions, ANA_PARA_BICIMI).entries[0].proposedBy, null, "harita yoksa önerici yok");
+  const late = lateCorrections(report, revisions, 99, ANA_PARA_BICIMI, proposedBy);
   assert.deepEqual(late?.by, ["Mehmet önerdi · Ali onayladı"]);
-  assert.deepEqual(lateCorrections(report, revisions, 99)?.by, ["Ali"]);
+  assert.deepEqual(lateCorrections(report, revisions, 99, ANA_PARA_BICIMI)?.by, ["Ali"]);
 });
 
 // ---------------------------------------------------------------- Yük
@@ -279,18 +280,18 @@ test("isteğin yükü: yalnız raporun alanları; karaoke, site satırı, maliye
 
 test("gün içinde giren: kasa alanı gibi (ertesi gün onaya gider), öneriyle rapora geçer, sonucu hesaba girer; eski yükte yok, 0", () => {
   // Ertesi gün gireni değiştirmek gün içinde çıkanı değiştirmek gibi onaya gider
-  const changes = revisionChanges(base, { ...base, cashIn: 300 });
+  const changes = revisionChanges(base, { ...base, cashIn: 300 }, ANA_PARA_BICIMI);
   assert.deepEqual(changes.map((c) => [c.key, c.sensitive]), [["cashIn", true]]);
   assert.ok(SENSITIVE.includes("cashIn") && SENSITIVE.includes("cashOut"));
   assert.equal(staffCashGate({ date: "2026-10-22", now: tr("2026-10-23T10:00"), hasReport: true, laterReport: false, changes }), "request");
   // Öneri: 300 ₺ bozuk para kasaya kondu (sayılan 3.380 → 3.680): kasa farkı aynı kalır, devir 300 artar
   const proposed = proposedOf({ cashIn: 300, countedCash: 3_680 });
-  const summary = proposalSummary(base, proposed);
+  const summary = proposalSummary(base, proposed, ANA_PARA_BICIMI);
   assert.deepEqual(summary.lines.map(n), ["Gün içinde giren: 0 ₺ → 300 ₺", "Sayılan nakit: 3.380 ₺ → 3.680 ₺"]);
   assert.equal(summary.result, null, "giren sayılanla birlikte yazıldı: fark değişmez");
   assert.equal(n(summary.carry), "Ertesi güne devir: 980 ₺ → 1.280 ₺");
   // Yalnız giren yazılırsa olması gereken artar, eksik görünür
-  assert.equal(n(proposalSummary(base, proposedOf({ cashIn: 300 })).result), "Kasa farkı: 120 ₺ eksik → 420 ₺ eksik");
+  assert.equal(n(proposalSummary(base, proposedOf({ cashIn: 300 }), ANA_PARA_BICIMI).result), "Kasa farkı: 120 ₺ eksik → 420 ₺ eksik");
   // Birleştirmede önerinin değiştirdiği giren alınır, arada yöneticinin düzelttiği giren korunur
   const current = { data: { ...base, cashIn: 50 }, countedBy: 1 };
   assert.equal(mergeProposal(current, { data: base, countedBy: 2 }, proposedOf({ cashIn: 300 })).fields.cashIn, 300);
@@ -300,7 +301,7 @@ test("gün içinde giren: kasa alanı gibi (ertesi gün onaya gider), öneriyle 
   const old = CorrectionPayload.parse({ date: "2026-10-22", reportId: 5, baseRevision: 1, base: strip(base), baseCountedBy: 2, proposed: strip(proposedOf({ handedOver: 2_040 })), gate: "gec" });
   assert.equal(old.base.cashIn, 0);
   assert.equal(old.proposed.cashIn, 0);
-  assert.deepEqual(proposalChanges(old.base, old.proposed).map((c) => c.key), ["handedOver"], "eski yükte giren değişmiş görünmez");
+  assert.deepEqual(proposalChanges(old.base, old.proposed, ANA_PARA_BICIMI).map((c) => c.key), ["handedOver"], "eski yükte giren değişmiş görünmez");
   assert.equal(DeletePayload.parse({ date: "2026-10-22", reportId: 5, baseRevision: 2, snapshot: strip(base), photos: 0 }).snapshot.cashIn, 0);
   const late = LatePayload.parse({ ...strip(fields), zNo: "1204", handedTo: null, photos: [{ id: 1, kind: "kasa-z" }], cashDiff: -120 });
   assert.equal(late.cashIn, 0, "bekleyen geç rapor");

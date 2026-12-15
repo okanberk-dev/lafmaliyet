@@ -21,6 +21,7 @@ import { staffAutoNote } from "../src/lib/asilpos/foto";
 import { asilposOpeningNote, autoNote } from "../src/lib/asilpos/gun-sonu";
 import { BLIND_TEXT, blindReport } from "../src/lib/asilpos/kor-kasa";
 import type { PhotoDiff } from "../src/lib/photo-read/kasa";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const plain = (t: string) => t.replace(/ /g, " ");
 
@@ -29,7 +30,7 @@ const DATE = "2026-11-27";
 const NOTE = autoNote({
   gaps: ["Banka POS: AsilPOS'tan Pavo gün sonu gelmedi"],
   carry: null,
-  opening: asilposOpeningNote({ expectedOpening: 1_199, openingDiff: 35, openingReason: "bozuk para" }, false),
+  opening: asilposOpeningNote({ expectedOpening: 1_199, openingDiff: 35, openingReason: "bozuk para" }, false, ANA_PARA_BICIMI),
   closeNote: "sakin geçti",
 });
 /**
@@ -61,7 +62,7 @@ const report: CashReportFields & { cashDiff: number; handedToName: string | null
 };
 const carry = carryCheck(DATE, report.openingCash, { date: "2026-11-26", amount: 1_199 })!;
 const next: CarryCheck = { date: "2026-11-28", prevDate: DATE, carry: 1_357, opening: 1_300, diff: -57, gapDays: 0 };
-const changes = revisionChanges({ ...report, countedCash: 5_600, countedByName: "Ayşe" }, { ...report, countedByName: "Ayşe" });
+const changes = revisionChanges({ ...report, countedCash: 5_600, countedByName: "Ayşe" }, { ...report, countedByName: "Ayşe" }, ANA_PARA_BICIMI);
 const asilposDiffs: AsilposDiff[] = [
   { field: "countedCash", label: "Sayılan nakit", saved: 5_678, asilpos: 5_600 },
   { field: "cashOut", label: "Gün içinde çıkan", saved: 420, asilpos: 440 },
@@ -83,6 +84,7 @@ const meta = {
   carry,
   next,
   changes,
+  para: ANA_PARA_BICIMI,
 };
 const asilposMeta = { ...meta, kasa: "AsilPOS" as const, asilposDiffs };
 

@@ -29,6 +29,7 @@ import { monthSummary } from "../src/lib/mcp/answers/month";
 import { asilposMonthNotes, asilposMonthStatus, mergeSalesSources } from "../src/lib/asilpos/sales";
 import { IPTAL_ZAYI_REASON, iptalWasteLines, asilposCompKind, asilposIkramCheck, asilposLineKind, asilposListByKind, asilposReasonText, asilposZKinds, recordedOffRevenue } from "../src/lib/asilpos/ikram";
 import { okcReconcile } from "../src/lib/okc-z";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
 
@@ -270,15 +271,15 @@ test("kasa e-postasının denetimi: AsilPOS'un Z'sindeki türe göre toplamlar l
   const byKind = asilposListByKind(r.data.ikram);
   assert.deepEqual(byKind, { ikram: 160, odenmez: 410, zayi: 60 });
   const totals = { ikram: z.ikramTotal!, odenmez: z.odenmezTotal!, zayi: z.zayiTotal! };
-  assert.equal(asilposIkramCheck(z.offRevenue, 630, { z: totals, list: byKind }), null, "altın gövde tutar");
+  assert.equal(asilposIkramCheck(z.offRevenue, 630, ANA_PARA_BICIMI, { z: totals, list: byKind }), null, "altın gövde tutar");
   // Listede bir ödenmez satırı eksik: tür türe söylenir (ödenmez 130 az)
-  const short = asilposIkramCheck(z.offRevenue, 500, { z: totals, list: { ...byKind, odenmez: 280 } });
+  const short = asilposIkramCheck(z.offRevenue, 500, ANA_PARA_BICIMI, { z: totals, list: { ...byKind, odenmez: 280 } });
   assert.equal(plain(short), "AsilPOS'un ödenmez toplamı (Z) ikram listesindeki ödenmezden 130 ₺ fazla: AsilPOS'ta ödenmez işaretlenen ama listeye girmeyen satır olabilir.");
   // AsilPOS'un kendi toplamları offRevenue'yu tutmuyor (sürüm hatası): ayrıca söylenir
-  const own = asilposIkramCheck(700, 630, { z: totals, list: byKind });
+  const own = asilposIkramCheck(700, 630, ANA_PARA_BICIMI, { z: totals, list: byKind });
   assert.match(plain(own), /AsilPOS'un ödenmez tutarı \(Z\) türlerin toplamından \(630 ₺\) 70 ₺ fazla/);
   // Türe göre toplam yoksa (eski AsilPOS) bugünkü kural
-  assert.equal(plain(asilposIkramCheck(520, 340)), "AsilPOS'un ödenmez tutarı (Z) ikram ve zayi listesinden 180 ₺ fazla: AsilPOS'ta ödenmez işaretlenen ama listeye girmeyen satır olabilir.");
+  assert.equal(plain(asilposIkramCheck(520, 340, ANA_PARA_BICIMI)), "AsilPOS'un ödenmez tutarı (Z) ikram ve zayi listesinden 180 ₺ fazla: AsilPOS'ta ödenmez işaretlenen ama listeye girmeyen satır olabilir.");
 });
 
 test("kasa e-postasının denetimi: AsilPOS'un Z'si kendi içinde tutmuyorsa (liste − indirim − ikram − ödenmez ≠ toplam satış) söylenir; z.listValue okunur", () => {
@@ -288,13 +289,13 @@ test("kasa e-postasının denetimi: AsilPOS'un Z'si kendi içinde tutmuyorsa (li
   const kinds = asilposZKinds(z);
   assert.deepEqual(kinds, { ikram: 130, odenmez: 935, zayi: 0, sale: { listValue: 7440, discounts: 90, zTotal: 6285 } });
   const list = asilposListByKind(r.data.ikram);
-  assert.equal(asilposIkramCheck(z.offRevenue, 1065, { z: kinds, list }), null, "kabul günü tutar: 7.440 − 90 − 130 − 935 = 6.285");
+  assert.equal(asilposIkramCheck(z.offRevenue, 1065, ANA_PARA_BICIMI, { z: kinds, list }), null, "kabul günü tutar: 7.440 − 90 − 130 − 935 = 6.285");
   // Listenin değerinden bir satır düşmüş (15 ₺): Z kendi içinde tutmuyor
-  const broken = asilposIkramCheck(z.offRevenue, 1065, { z: asilposZKinds({ ...z, listValue: 7425 }), list });
+  const broken = asilposIkramCheck(z.offRevenue, 1065, ANA_PARA_BICIMI, { z: asilposZKinds({ ...z, listValue: 7425 }), list });
   assert.equal(plain(broken), "AsilPOS'un Z'si kendi içinde tutmuyor: liste 7.425 ₺ − indirim 90 ₺ − ikram 130 ₺ − ödenmez 935 ₺ = 6.270 ₺, toplam satış 6.285 ₺ (15 ₺ fazla).");
   // listValue'yu göndermeyen AsilPOS: eşitlik denetlenmez, türler yine karşılaştırılır
   assert.equal(asilposZKinds({ ...z, listValue: undefined })?.sale, undefined);
-  assert.equal(asilposIkramCheck(z.offRevenue, 1065, { z: asilposZKinds({ ...z, listValue: undefined }), list }), null);
+  assert.equal(asilposIkramCheck(z.offRevenue, 1065, ANA_PARA_BICIMI, { z: asilposZKinds({ ...z, listValue: undefined }), list }), null);
   // Türe göre toplamı olmayan eski AsilPOS: null (eski kural)
   assert.equal(asilposZKinds({ ...z, ikramTotal: undefined }), null);
   // Kasa e-postasının okuyucusu aynı yardımcıyla kurar
@@ -304,11 +305,11 @@ test("kasa e-postasının denetimi: AsilPOS'un Z'si kendi içinde tutmuyorsa (li
 test("Pavo: cihazın hata kodu karşılaştırmada görünür", () => {
   const r = parsePosDay(golden(), NOW);
   assert.ok(r.ok && r.data.bankPos, "altın gövdenin Pavo sonucu");
-  const v = pavoView(r.data.bankPos);
+  const v = pavoView(r.data.bankPos, ANA_PARA_BICIMI);
   assert.equal(v.state, "yok");
   assert.equal(plain(v.headline), "Pavo sonucu alınamadı (Gün sonu alınamadı; hata kodu 5085).");
   assert.deepEqual(v.rows.at(-1), ["Hata kodu", "5085"]);
-  const ok = pavoView({ ...r.data.bankPos, errorCode: null });
+  const ok = pavoView({ ...r.data.bankPos, errorCode: null }, ANA_PARA_BICIMI);
   assert.equal(ok.rows.some(([l]) => l === "Hata kodu"), false);
 });
 
@@ -316,9 +317,9 @@ test("kasa raporunun kart karşılaştırması yazarkasadan geçmeyen kartı yaz
   const r = parsePosDay(kabul(), NOW);
   assert.ok(r.ok, r.ok ? "" : r.field);
   const z = r.data.z;
-  const day = asilposDayOf(z, "2026-11-22T21:30:00.000Z", r.data.offDevice);
+  const day = asilposDayOf(z, "2026-11-22T21:30:00.000Z", ANA_PARA_BICIMI, r.data.offDevice);
   assert.deepEqual(day.offDevice, { card: 870, cash: 200 });
-  assert.equal(asilposDayOf(z, "2026-11-22T21:30:00.000Z").offDevice, null, "eski gövde: alan yok");
+  assert.equal(asilposDayOf(z, "2026-11-22T21:30:00.000Z", ANA_PARA_BICIMI).offDevice, null, "eski gövde: alan yok");
   const f: CashReportFields = {
     date: "2026-11-22",
     zNo: "11",
@@ -349,32 +350,32 @@ test("kasa raporunun kart karşılaştırması yazarkasadan geçmeyen kartı yaz
   const withDay = withCardExtra(okc, day.cardExtra, day.offDevice);
   assert.equal(computeCash(withDay).cardDiff, 0);
   assert.equal(computeCash(withDay).cardSource, "okc");
-  const staff = okcReconcile(withDay, "staff", "AsilPOS");
+  const staff = okcReconcile(withDay, "staff", ANA_PARA_BICIMI, "AsilPOS");
   assert.equal(staff[0].key, "okc-card");
   assert.equal(staff[0].tone, "good", staff[0].text);
   assert.equal(plain(staff[0].text), "Kart: yazarkasa ile AsilPOS aynı. AsilPOS'ta yazarkasadan geçmeyen kart düşüldü.");
-  const admin = okcReconcile(withDay, "admin", "AsilPOS");
+  const admin = okcReconcile(withDay, "admin", ANA_PARA_BICIMI, "AsilPOS");
   const line = (key: string) => admin.find((l) => l.key === key);
   assert.equal(plain(line("okc-card")?.text), "Kart: yazarkasa ile AsilPOS aynı. AsilPOS'ta yazarkasadan geçmeyen kart (870 ₺) düşüldü.");
   assert.equal(line("okc-cash")?.tone, "good", line("okc-cash")?.text);
   assert.equal(plain(line("okc-cash")?.text), "Nakit: yazarkasa ile AsilPOS aynı. AsilPOS'ta yazarkasadan geçmeyen nakit (200 ₺) düşüldü.");
   assert.equal(plain(line("okc-total")?.text), "AsilPOS toplamı 1.070 ₺ fazla; yazarkasadan geçmeyen satışlar kadar.");
   assert.deepEqual(
-    reportChecks({ report: okc, cardExtra: day.cardExtra, offDevice: day.offDevice, kasa: "AsilPOS" }).map((c) => c.key),
+    reportChecks({ report: okc, cardExtra: day.cardExtra, offDevice: day.offDevice, kasa: "AsilPOS" }, ANA_PARA_BICIMI).map((c) => c.key),
     [],
     "kayıtlı raporun kontrol listesinde kart uyarısı yok",
   );
   assert.deepEqual(
-    reportChecks({ report: okc, cardExtra: day.cardExtra, kasa: "AsilPOS" }).map((c) => c.key),
+    reportChecks({ report: okc, cardExtra: day.cardExtra, kasa: "AsilPOS" }, ANA_PARA_BICIMI).map((c) => c.key),
     ["okc-card"],
     "yazarkasadan geçmeyen kart verilmezse eski kural (870 eksik)",
   );
   // WhatsApp (personel): kart aynı, tutar yok
-  const wa = plain(whatsappText(okc, { by: "Ayşe", kasa: "AsilPOS", cardExtra: day.cardExtra, offDevice: day.offDevice }));
+  const wa = plain(whatsappText(okc, { by: "Ayşe", kasa: "AsilPOS", cardExtra: day.cardExtra, offDevice: day.offDevice, para: ANA_PARA_BICIMI }));
   assert.match(wa, /✅ Kart AsilPOS ile aynı \(yazarkasadan geçmeyen kart düşüldü\)/);
   assert.doesNotMatch(wa, /870/);
   // Yöneticinin e-postası (yalnız banka gün sonu yazılmış): satır tutarıyla, fark yok
-  const mail = renderCashReport(bank, { by: "Ayşe", revision: 1, submittedAt: new Date("2026-11-22T21:40:00Z"), kasa: "AsilPOS", cardExtra: day.cardExtra, offDevice: day.offDevice });
+  const mail = renderCashReport(bank, { by: "Ayşe", revision: 1, submittedAt: new Date("2026-11-22T21:40:00Z"), kasa: "AsilPOS", cardExtra: day.cardExtra, offDevice: day.offDevice, para: ANA_PARA_BICIMI });
   const html = plain(mail.html);
   // HTML WhatsApp metninin kart satırıyla (gün sonu e-postası WhatsApp düzeninde; 5 Aralık 2026)
   assert.match(htmlText(html).replace(/&#39;/g, "'"), /Banka POS: 4\.160 ₺ ✅ AsilPOS ile aynı \(AsilPOS'ta yazarkasadan geçmeyen kart 870 ₺ düşüldü\)/);
@@ -384,21 +385,21 @@ test("kasa raporunun kart karşılaştırması yazarkasadan geçmeyen kartı yaz
   const both = withCardExtra(bank, 150, day.offDevice);
   assert.equal(computeCash({ ...both, bankPos: 4310 }).cardDiff, 0);
   assert.match(
-    plain(whatsappText({ ...bank, bankPos: 4310 }, { by: "Ayşe", kasa: "AsilPOS", cardExtra: 150, offDevice: day.offDevice })),
+    plain(whatsappText({ ...bank, bankPos: 4310 }, { by: "Ayşe", kasa: "AsilPOS", cardExtra: 150, offDevice: day.offDevice, para: ANA_PARA_BICIMI })),
     /Banka POS: 4\.310 ₺ ✅ AsilPOS ile aynı \(bahşiş \/ cari tahsilatı ve yazarkasadan geçmeyen kart düşüldü\)/,
   );
   // Her okur aynı özeti alır: formun kartı, kayıtlı görünüm, yöneticinin penceresi, Onaylar, günden güne, metinler
   assert.match(read("src/server/data/cash-photos.ts"), /offDevice: asilpos\.day\?\.offDevice \?\? null/);
   // Gün sonu tam: cihazda iptal edilen belge de (okc.voided) yazarkasadan geçmeyene eklenir
   // Önceki gün iadeleri (KP-17a, mağaza kasası) da aynı okuyuculardan: nakit iade gün içinde çıkana katılır
-  assert.equal(read("src/server/data/asilpos-day.ts").match(/asilposDayOf\(z\.data, r(ow)?\.receivedAt, offDeviceOf\(r(ow)?\.offDevice\), okcOf\(r(ow)?\.okc\), iadelerOf\(r(ow)?\.iadeler\)\)/g)?.length, 2);
+  assert.equal(read("src/server/data/asilpos-day.ts").match(/asilposDayOf\(z\.data, r(ow)?\.receivedAt, ANA_PARA_BICIMI, offDeviceOf\(r(ow)?\.offDevice\), okcOf\(r(ow)?\.okc\), iadelerOf\(r(ow)?\.iadeler\)\)/g)?.length, 2);
   const form = read("src/app/panel/kasa/cash-form.tsx");
   assert.match(form, /offDevice=\{asilpos\?\.offDevice \?\? null\}/);
   assert.match(form, /cardExtra: asilpos\?\.cardExtra \?\? null, offDevice: asilpos\?\.offDevice \?\? null/);
   assert.match(read("src/app/panel/onaylar/kasa-cards.tsx"), /offDevice=\{card\.asilpos\.day\?\.offDevice \?\? null\}/);
   const history = read("src/app/panel/kasa/cash-history.tsx");
   // Ay listesinin rozetleri (ve gün görünümünün döküm özeti) cash-attention.ts'ten: kart farkı yazarkasadan geçmeyeni düşer
-  assert.match(history, /reportFlags\(report, photos\[report\.id\]\?\.extras \?\? \{\}\)/);
+  assert.match(history, /reportFlags\(report, ANA_PARA_BICIMI, photos\[report\.id\]\?\.extras \?\? \{\}\)/);
   assert.match(read("src/lib/cash-attention.ts"), /computeCash\(withCardExtra\(report, extras\.cardExtra, extras\.offDevice, extras\.kasa\)\)/);
   assert.match(history, /offDevice=\{openPhotos\?\.extras\.offDevice\}/);
   assert.match(read("src/app/panel/kasa/report-sheet.tsx"), /reportChecks\(\{ report, cardExtra, offDevice,/);
@@ -408,11 +409,11 @@ test("Kasa raporu: yazarkasanın Z no'su (okcZNo) otomatik alan; elle ya da foto
   const r = parsePosDay(kabul(), NOW);
   assert.ok(r.ok, r.ok ? "" : r.field);
   const z: PosDayZ = r.data.z;
-  const v = autoValuesOf("2026-11-22", z, { count: 0, total: 0, note: null }, null);
+  const v = autoValuesOf("2026-11-22", z, { count: 0, total: 0, note: null }, null, ANA_PARA_BICIMI);
   assert.equal(v.okcZNo, "11");
   assert.equal(v.zNo, "11", "AsilPOS'un Z'si ayrı alan (zNo)");
   // Yazarkasa Z no'su olmayan gün (Pavo satış sonucunda Z yok): boş, kayıtlı değer kalır
-  const none = autoValuesOf("2026-11-22", { ...z, okcZNo: null }, { count: 0, total: 0, note: null }, null);
+  const none = autoValuesOf("2026-11-22", { ...z, okcZNo: null }, { count: 0, total: 0, note: null }, null, ANA_PARA_BICIMI);
   assert.equal(none.okcZNo, null);
   assert.equal(mergeAuto({ ...none, okcZNo: "0011" }, none, none).values.okcZNo, "0011");
   // Bu alan yokken yazılmış otomatik rapor: fotoğraftan okunan Z no ezilmez (son otomatik değer bilinmiyor)
@@ -594,7 +595,7 @@ test("gün sonu e-postasının özeti: Faz 2 alanları özeti değiştirmez (yü
 test("gün ayrıntısı (kabul günü): yazarkasadan geçmeyen, ödeme iptalleri, iptal edilen kalemler, yazarkasa Z no, KDV, sıra", () => {
   const r = parsePosDay(kabul(), NOW);
   assert.ok(r.ok, r.ok ? "" : r.field);
-  const d = asilposDayDetail(r.data);
+  const d = asilposDayDetail(r.data, ANA_PARA_BICIMI);
   const rows = Object.fromEntries(d.sections.flatMap((x) => x.rows).map(([l, v]) => [l, plain(v)]));
   assert.equal(rows["Yazarkasadan geçmeyen kart"], "870 ₺");
   assert.equal(rows["Yazarkasadan geçmeyen nakit"], "200 ₺");
@@ -614,7 +615,7 @@ test("gün ayrıntısı (kabul günü): yazarkasadan geçmeyen, ödeme iptalleri
   // Altın gövde: düzeltme ve Pavo'nun hata kodu
   const g = parsePosDay(golden(), NOW);
   assert.ok(g.ok, g.ok ? "" : g.field);
-  const gd = asilposDayDetail(g.data);
+  const gd = asilposDayDetail(g.data, ANA_PARA_BICIMI);
   assert.equal(plain(gd.correction), "Düzeltme: gün yeniden açıldı (Geç gelen masa)");
   // Eski AsilPOS'un günü: Faz 2 (ve Faz 3) satırları yok
   const old = asilposDayDetail({
@@ -630,7 +631,7 @@ test("gün ayrıntısı (kabul günü): yazarkasadan geçmeyen, ödeme iptalleri
     shiftCounts: undefined,
     discountLines: undefined,
     z: { ...g.data.z, okcZNo: undefined, vat: undefined, expectedOpening: undefined, openingDiff: undefined, openingReason: undefined, cashTips: undefined, closeNote: undefined, methodCounts: undefined },
-  });
+  }, ANA_PARA_BICIMI);
   assert.deepEqual(old.sections, []);
   assert.equal(old.correction, null);
 });
@@ -652,9 +653,9 @@ test("gün sonu e-postası: Faz 2 satırları (yazarkasadan geçmeyen, iptaller,
     lastWeek: { date: "2026-10-19", zTotal: null },
     online: null,
     link: "https://ladmin.laffogato.net/panel/kasa",
-    detail: asilposDayDetail(r.data),
+    detail: asilposDayDetail(r.data, ANA_PARA_BICIMI),
   };
-  const rows = dayEndSections(mail).flatMap((x) => x.rows.map(([l, v]) => `${l}: ${plain(v)}`));
+  const rows = dayEndSections(mail, ANA_PARA_BICIMI).flatMap((x) => x.rows.map(([l, v]) => `${l}: ${plain(v)}`));
   assert.ok(rows.includes("Yazarkasadan geçmeyen kart: 1.509 ₺"), rows.join("\n"));
   assert.ok(rows.includes("Ödeme iptalleri: 2 · 255 ₺"));
   assert.ok(rows.includes("İptal, hazırlanmıştı (zayi): 1 kalem · 200 ₺"));

@@ -33,6 +33,7 @@ import {
 import type { TillRow } from "../src/lib/cash-month";
 import type { KiyasBranch } from "../src/lib/kiyas";
 import { addDays } from "../src/lib/reminders";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
 const TUZLA: KiyasBranch = { id: "tuzla", name: "Tuzla", openedOn: null };
@@ -70,7 +71,7 @@ const nb = (v: string) => v.replace(/\u00a0/g, " ");
 function sp<T extends Icgoru | null | undefined>(x: T): T {
   return x ? ({ ...x, baslik: nb(x.baslik), konu: nb(x.konu), rakam: nb(x.rakam), neden: nb(x.neden) } as T) : x;
 }
-const kasaIcgoruleri = (g: CiroGirdisi) => kasaHam(g).map((x) => sp(x));
+const kasaIcgoruleri = (g: CiroGirdisi) => kasaHam(g, ANA_PARA_BICIMI).map((x) => sp(x));
 const subeIcgoruleri = (...a: Parameters<typeof subeHam>) => subeHam(...a).map((x) => sp(x));
 const kasaFarkiIcgorusu = (...a: Parameters<typeof kasaFarkiHam>) => sp(kasaFarkiHam(...a));
 const fireIcgorusu = (...a: Parameters<typeof fireHam>) => sp(fireHam(...a));
@@ -278,12 +279,12 @@ test("kasa farkı: art arda 3 eksi gün orta, 5 önemli; 2 gün ve eşik altı f
   const seri = (n: number, fark = -25) => Array.from({ length: n }, (_, i) => gun(addDays("2026-11-22", -(n - 1 - i)), fark));
   const s2 = kasaFarkiSerisi(seri(2), TODAY);
   assert.equal(s2?.gun, 2);
-  assert.equal(kasaFarkiIcgorusu({ sube: { id: "tuzla", name: "Tuzla" }, onek: false }, s2), null, "2 gün yetmez");
-  const orta = kasaFarkiIcgorusu({ sube: { id: "tuzla", name: "Tuzla" }, onek: false }, kasaFarkiSerisi(seri(3), TODAY));
+  assert.equal(kasaFarkiIcgorusu({ sube: { id: "tuzla", name: "Tuzla" }, onek: false }, s2, ANA_PARA_BICIMI), null, "2 gün yetmez");
+  const orta = kasaFarkiIcgorusu({ sube: { id: "tuzla", name: "Tuzla" }, onek: false }, kasaFarkiSerisi(seri(3), TODAY), ANA_PARA_BICIMI);
   assert.equal(orta?.onem, "orta");
   assert.match(orta?.baslik ?? "", /kasa 3 gün üst üste eksik çıktı/);
   assert.match(orta?.rakam ?? "", /Toplam −75 ₺ · son rapor 22 Kasım/);
-  const yuksek = kasaFarkiIcgorusu({ sube: { id: "tuzla", name: "Tuzla" }, onek: false }, kasaFarkiSerisi(seri(5), TODAY));
+  const yuksek = kasaFarkiIcgorusu({ sube: { id: "tuzla", name: "Tuzla" }, onek: false }, kasaFarkiSerisi(seri(5), TODAY), ANA_PARA_BICIMI);
   assert.equal(yuksek?.onem, "yuksek");
   // 1 ₺'den küçük eksik tolerans içindedir
   assert.equal(kasaFarkiSerisi(seri(4, -0.5), TODAY), null);
@@ -315,7 +316,7 @@ test("kasa farkı: Tuzla ve Marina ayrı seri (öteki şubenin günü seriyi boz
 
 test("fire: zayi maliyeti ÷ ciro; %1,5 altı çıkmaz, üstü orta, %3 üstü önemli; ciro ya da zayi yoksa sessiz", () => {
   const sube = { id: "tuzla", name: "Tuzla" };
-  const f = (zayi: number, netCiro: number | null) => fireIcgorusu({ sube, onek: false }, { ay: "2026-11", netCiro, zayiMaliyeti: zayi });
+  const f = (zayi: number, netCiro: number | null) => fireIcgorusu({ sube, onek: false }, { ay: "2026-11", netCiro, zayiMaliyeti: zayi }, ANA_PARA_BICIMI);
   assert.equal(f(1000, 100_000), null, "%1");
   assert.equal(f(1400, 100_000), null, "%1,4");
   assert.equal(f(2000, 100_000)?.onem, "orta");
@@ -506,7 +507,7 @@ test("modelOlgulari: ay, KDV hariç ciro, zayi maliyeti ve personel oranı motor
   const bos = modelOlgulari(model, "2027-06-20");
   assert.equal(bos.netCiro, null);
   assert.equal(bos.personelOrani, null);
-  assert.equal(fireIcgorusu({ sube: { id: "tuzla", name: "Tuzla" }, onek: false }, bos), null);
+  assert.equal(fireIcgorusu({ sube: { id: "tuzla", name: "Tuzla" }, onek: false }, bos, ANA_PARA_BICIMI), null);
 });
 
 test("kişi adı ve maaş içgörü metnine girmez (personel yalnız oran)", () => {

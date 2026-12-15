@@ -13,6 +13,7 @@ import { allDroppedSentence, droppedListText, recipientRefusal } from "@/lib/not
 import { longDateTR } from "@/lib/reminders";
 import { emailErrorFor } from "@/lib/staff-errors";
 import { adminActor, asActor, cashAudience, opsLevel } from "@/lib/roles";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { requireAdmin, requireCan, requireUser } from "@/server/auth/dal";
 import { formTillBranch, staffBranchRefusal, withBranchScope } from "@/server/branch-scope";
 import { logSetting } from "@/server/branch-settings";
@@ -80,7 +81,7 @@ export async function submitCashReport(input: z.input<typeof submitSchema>) {
     await logActivity(
       me,
       saved.revision > 1 ? "Kasa raporu güncellendi" : "Kasa raporu",
-      `${longDateTR(data.date)}: ${diffText(cashDiff)}${changes.length ? ` · ${changesText(changes)}` : ""}`,
+      `${longDateTR(data.date)}: ${diffText(cashDiff, ANA_PARA_BICIMI)}${changes.length ? ` · ${changesText(changes)}` : ""}`,
       { branchId: saved.branchId },
     );
     refresh();
@@ -173,7 +174,7 @@ export async function deleteCashReport(id: number) {
     await logActivity(
       me,
       "Kasa raporu silindi",
-      [longDateTR(row.date), till, `Z ${money(row.zTotal)}`, `sayılan ${money(row.countedCash)}`, diffText(row.cashDiff), row.countedByName ?? row.by, photos ? `${photos} fotoğraf` : null]
+      [longDateTR(row.date), till, `Z ${money(row.zTotal)}`, `sayılan ${money(row.countedCash)}`, diffText(row.cashDiff, ANA_PARA_BICIMI), row.countedByName ?? row.by, photos ? `${photos} fotoğraf` : null]
         .filter(Boolean)
         .join(" · "),
       { branchId: row.branchId },
@@ -365,7 +366,7 @@ export async function sendCashTestEmail(branchId?: string | null) {
     };
     // Son rapor birden çok kasa açıkken şubesiyle (gerçek e-postadaki gibi konuda ve "Panelde aç"ta)
     const branch = last ? namedTill(await listBranches(), last.branchId) : null;
-    const msg = renderCashReport(sample, { by: last?.submittedByName ?? "Örnek", revision: 1, submittedAt: new Date(), branch });
+    const msg = renderCashReport(sample, { by: last?.submittedByName ?? "Örnek", revision: 1, submittedAt: new Date(), para: ANA_PARA_BICIMI, branch });
     const notify = await loadNotifySettings();
     const res = await sendEmail({ from: resolveFrom(notify.from), to: recipients, ...msg, subject: `[Deneme] ${msg.subject}` });
     if (!res.ok) throw new UserError(res.error);

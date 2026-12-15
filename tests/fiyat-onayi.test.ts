@@ -41,6 +41,7 @@ import {
   unitPriceFor,
   vsCurrentText,
 } from "../src/lib/price-hold";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
 test("priceStep: ilk fiyat çarpanı kesinse yazılır, %0,5'ten küçük fark yazılmaz, %40'tan büyük fark onaya düşer", () => {
@@ -282,8 +283,8 @@ test("holdImpact: sütü kullanan etkin ürünler, en çok değişen önce; dü�
 const WJ = "\u2060";
 
 test("holdAlert ve özet: boşta yok, tek, beş öneride 've 2 hammadde daha'", () => {
-  assert.equal(holdAlert([]), null);
-  const one = holdAlert([{ name: "Süt", pct: 0.52 }]);
+  assert.equal(holdAlert([], ANA_PARA_BICIMI), null);
+  const one = holdAlert([{ name: "Süt", pct: 0.52 }], ANA_PARA_BICIMI);
   assert.deepEqual(one, {
     level: "warning",
     title: "Fiyat onayı: 1 hammadde",
@@ -297,7 +298,7 @@ test("holdAlert ve özet: boşta yok, tek, beş öneride 've 2 hammadde daha'", 
     { name: "Kakao", pct: 11 },
     { name: "Bardak", pct: 0.6 },
     { name: "Kapak", pct: null },
-  ]);
+  ], ANA_PARA_BICIMI);
   assert.equal(five?.title, "Fiyat onayı: 5 hammadde");
   assert.ok(five?.detail.includes(`: Süt +${WJ}%52, Kahve −${WJ}%45, Kakao +${WJ}%1.100 ve 2 hammadde daha. `), five?.detail);
   // Şimdiki fiyatı olmayan (ya da sonradan 0 yapılmış) hammadde: yüzde yerine ilk fiyat
@@ -306,7 +307,7 @@ test("holdAlert ve özet: boşta yok, tek, beş öneride 've 2 hammadde daha'", 
   assert.equal(holdReason([{ pct: null }]), "faturadan gelen ilk fiyat, çarpanı kesin değil");
   assert.equal(holdReason([{ pct: 0.52 }, { pct: null }]), "faturadaki fiyat şimdikinden %40'tan fazla farklı ya da ilk fiyat");
   // İlk fiyatı bekleyenin şimdiki fiyatı yok: maliyette 0 ₺ (denetim B03 incelemesi)
-  assert.deepEqual(holdAlert([{ name: "Karton bardak", pct: null }])?.detail, "Faturadan gelen ilk fiyat, çarpanı kesin değil: Karton bardak (ilk fiyat). Onaylanana kadar maliyetlerde 0 ₺ sayılır.");
+  assert.deepEqual(holdAlert([{ name: "Karton bardak", pct: null }], ANA_PARA_BICIMI)?.detail, "Faturadan gelen ilk fiyat, çarpanı kesin değil: Karton bardak (ilk fiyat). Onaylanana kadar maliyetlerde 0 ₺ sayılır.");
   assert.ok(five?.detail.endsWith("Onaylanana kadar maliyetler şimdiki fiyatla hesaplanır; ilk fiyatı bekleyenler 0 ₺ sayılır."), five?.detail);
   assert.equal(livePct(0.05, 0), null);
   assert.ok(Math.abs(livePct(0.0486, 0.032)! - 0.51875) < 1e-12);

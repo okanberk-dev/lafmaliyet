@@ -24,6 +24,7 @@ import {
 import { branchPnlEntry } from "../src/lib/branches";
 import { createModel, shiftMonth } from "../src/lib/calc/engine";
 import type { Dataset, PnlEntry } from "../src/lib/calc/types";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
 const root = join(__dirname, "..");
@@ -122,13 +123,13 @@ test("#19/#24 kayıt şubeye göre: kilit, eşleme, güncelleme, silme ve ekleme
 test("#19/#24 fiyatsız ek kalem uyarısı şube başına: birden çok şube açıkken adı ve o şubenin sayımı", () => {
   const u = { month: "2026-11", count: 1, names: ["Peçete"], newestId: 7 };
   // Tek şube: metin ve adres bugünkü gibi
-  assert.deepEqual(unpricedExtrasNotice({ ...u, branch: null }), unpricedExtrasNotice(u));
-  assert.equal(unpricedExtrasNotice(u)!.title, "Kasım 2026: 1 ek kalemin fiyatı yok");
-  assert.equal(unpricedExtrasNotice(u)!.href, "/panel/sayim?ay=2026-11#listede-olmayanlar");
-  const marina = unpricedExtrasNotice({ ...u, branch: { id: "marina", name: "Marina" } })!;
+  assert.deepEqual(unpricedExtrasNotice({ ...u, branch: null }, ANA_PARA_BICIMI), unpricedExtrasNotice(u, ANA_PARA_BICIMI));
+  assert.equal(unpricedExtrasNotice(u, ANA_PARA_BICIMI)!.title, "Kasım 2026: 1 ek kalemin fiyatı yok");
+  assert.equal(unpricedExtrasNotice(u, ANA_PARA_BICIMI)!.href, "/panel/sayim?ay=2026-11#listede-olmayanlar");
+  const marina = unpricedExtrasNotice({ ...u, branch: { id: "marina", name: "Marina" } }, ANA_PARA_BICIMI)!;
   assert.equal(marina.title, "Kasım 2026 (Marina): 1 ek kalemin fiyatı yok");
   assert.equal(marina.href, "/panel/sayim?ay=2026-11&sube=marina#listede-olmayanlar");
-  assert.equal(marina.id, unpricedExtrasNotice(u)!.id, "kimlik en yeni kalemden (şubeler arasında tek)");
+  assert.equal(marina.id, unpricedExtrasNotice(u, ANA_PARA_BICIMI)!.id, "kimlik en yeni kalemden (şubeler arasında tek)");
   const alerts = read("src/server/data/count-alerts.ts");
   assert.match(alerts, /\.groupBy\(s\.stockExtras\.month, s\.stockExtras\.branchId\)/);
   assert.match(alerts, /branch: namedTill\(branches, t\.branchId\),/);

@@ -13,6 +13,7 @@ import { ASILPOS_PHOTO_TEXT, ASILPOS_STAFF_BEFORE_DAY_END_TEXT, ASILPOS_STAFF_BE
 import { autoGaps, autoMissing, autoNote, bankPosAuto, GAP_TEXT, missingLabelOf, MISSING_LABEL } from "../src/lib/asilpos/gun-sonu";
 import { OKC_SOFTWARE_Z_ASILPOS_TEXT, OKC_SOFTWARE_Z_BEKO_TEXT, OKC_SOFTWARE_Z_PAVO_TEXT, okcReadingOnAsilposDay } from "../src/lib/photo-read/okc";
 import type { CashReading } from "../src/lib/photo-read/kasa";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const DAY = "2026-11-24";
 const NOW = new Date("2026-11-25T00:30:00+03:00");
@@ -254,12 +255,12 @@ test("Bugün satırı: bekleyen fotoğrafın metni Beko günlerinde Beko'dan al�
     stock: { month: "2026-11", counted: 40, total: 40, prevMonth: "2026-10", prevHasData: true, prevCounted: 40, prevTotal: 40 },
   });
   const beko = staffPhotoLine(asilposPhotoNeed({ bankPos: null, okc: BEKO }), 0, null);
-  const today = dayTasks(facts(r({ asilposPhoto: "pending", asilposPhotoText: beko }))).find((t) => t.key === "kasa")!;
+  const today = dayTasks(facts(r({ asilposPhoto: "pending", asilposPhotoText: beko })), ANA_PARA_BICIMI).find((t) => t.key === "kasa")!;
   assert.deepEqual([today.title, today.status, today.detail], ["Gün sonu fotoğrafı", "todo", "Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin"]);
-  const yesterday = dayTasks(facts(null, r({ asilposPhoto: "pending", asilposPhotoText: beko }), tr("2026-11-25T11:00"))).find((t) => t.key === "kasa-dun");
+  const yesterday = dayTasks(facts(null, r({ asilposPhoto: "pending", asilposPhotoText: beko }), tr("2026-11-25T11:00")), ANA_PARA_BICIMI).find((t) => t.key === "kasa-dun");
   assert.equal(yesterday?.detail, "Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin");
   // Metin yoksa (Marina ve öteki cihazlar) eski Pavo metni aynen
-  const pavo = dayTasks(facts(r({ asilposPhoto: "pending" }))).find((t) => t.key === "kasa")!;
+  const pavo = dayTasks(facts(r({ asilposPhoto: "pending" })), ANA_PARA_BICIMI).find((t) => t.key === "kasa")!;
   assert.equal(pavo.detail, ASILPOS_PHOTO_TEXT.slip);
 });
 
@@ -275,7 +276,7 @@ test("Gün sonundan önceki personel metni: Beko'lu şubede Pavo anılmaz, öbü
   // Bugün'ün akşam satırı: kasanın beko olgusu (CashTill / cash.beko) metni seçer
   const evening = new Date("2026-11-24T21:00:00+03:00");
   const base = { role: "staff", now: evening, waste: { count: 0, zayi: null, ikram: null }, asilposSwitch: "2026-11-23", stock: { month: "2026-11", counted: 40, total: 40, prevMonth: "2026-10", prevHasData: true, prevCounted: 40, prevTotal: 40 } } as const;
-  const detail = (beko: boolean | undefined) => dayTasks({ ...base, cash: { today: null, yesterday: null, firstDate: "2026-11-01", ...(beko ? { beko } : {}) } } as DayFacts).find((t) => t.key === "kasa")!.detail;
+  const detail = (beko: boolean | undefined) => dayTasks({ ...base, cash: { today: null, yesterday: null, firstDate: "2026-11-01", ...(beko ? { beko } : {}) } } as DayFacts, ANA_PARA_BICIMI).find((t) => t.key === "kasa")!.detail;
   assert.match(detail(true), /Beko yazarkasadan alınan Z raporunun fotoğrafını eklersiniz/);
   assert.doesNotMatch(detail(true), /Pavo/);
   assert.match(detail(false), /Pavo'nun gün sonu fişinin/);

@@ -10,6 +10,7 @@ import { test } from "node:test";
 
 import { dayTasks, splitTasks, type CashLite, type DayFacts, type DayTask } from "../src/app/panel/bugun/logic";
 import type { ChecklistLite, IssueLite, RunLite } from "../src/lib/checklists";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const tr = (local: string) => new Date(`${local}:00+03:00`);
 const STOCK = { month: "2026-10", counted: 0, total: 40, prevMonth: "2026-09", prevHasData: true, prevCounted: 40, prevTotal: 40 };
@@ -70,7 +71,7 @@ const yesterday = (...lists: ChecklistLite[]) => ({ day: YESTERDAY, lists });
 const row = (tasks: DayTask[]) => tasks.find((t) => t.key === "liste-dun");
 
 test("1. personel: dünün başlamış listesinin eksiği yapılacak satırı; Geçmişe bak; son 7 günün geçmişine", () => {
-  const r = row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: yesterday(checklist(2, "Kapanış", "22:00", "02:00", { done: 13, required: 16, missing: ["A", "B", "C"] })) })));
+  const r = row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: yesterday(checklist(2, "Kapanış", "22:00", "02:00", { done: 13, required: 16, missing: ["A", "B", "C"] })) }), ANA_PARA_BICIMI));
   assert.ok(r);
   assert.equal(r.status, "todo");
   assert.equal(r.title, "Dünkü kontrol listeleri");
@@ -85,7 +86,7 @@ test("2. personel 09:00: Açılış açık + dünün listesi: sıradaki Açılı
     checklists: { day: "2026-10-22", lists: [checklist(1, "Açılış", "08:00", "11:00")] },
     checklistsYesterday: yesterday(checklist(2, "Kapanış", "22:00", "02:00", { done: 13, required: 16 })),
   });
-  const tasks = dayTasks(f);
+  const tasks = dayTasks(f, ANA_PARA_BICIMI);
   assert.ok(row(tasks));
   assert.equal(splitTasks(tasks).next?.key, "liste-1");
 });
@@ -95,20 +96,20 @@ test("3. personel 10:30: dünün kasası girilmedi + dünün listesi: sıradaki 
     cash: { today: null, yesterday: null, firstDate: "2026-10-01" },
     checklistsYesterday: yesterday(checklist(2, "Kapanış", "22:00", "02:00", { done: 13, required: 16 })),
   });
-  const tasks = dayTasks(f);
+  const tasks = dayTasks(f, ANA_PARA_BICIMI);
   const order = tasks.map((t) => t.key);
   assert.ok(order.indexOf("kasa-dun") >= 0 && order.indexOf("kasa-dun") < order.indexOf("liste-dun"), order.join());
   assert.equal(order.indexOf("liste-dun"), order.indexOf("kasa-dun") + 1);
   assert.equal(splitTasks(tasks).next?.key, "kasa-dun");
   // Yalnız dünün listesi açıksa o sıradaki olur
-  const alone = dayTasks(staff(tr("2026-10-22T10:30"), { checklistsYesterday: yesterday(checklist(2, "Kapanış", "22:00", "02:00", { done: 13, required: 16 })) }));
+  const alone = dayTasks(staff(tr("2026-10-22T10:30"), { checklistsYesterday: yesterday(checklist(2, "Kapanış", "22:00", "02:00", { done: 13, required: 16 })) }), ANA_PARA_BICIMI);
   assert.equal(splitTasks(alone).next?.key, "liste-dun");
 });
 
 test("4. personel: düzeltilmiş sorun (open: false) sayılmaz; açık sorun sayılır", () => {
   const done = { complete: true, done: 11 };
-  assert.equal(row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: yesterday(checklist(1, "Açılış", "08:00", "11:00", { ...done, issues: [FIXED] })) }))), undefined);
-  const r = row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: yesterday(checklist(1, "Açılış", "08:00", "11:00", { ...done, issues: [FIXED, RANGE] })) })));
+  assert.equal(row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: yesterday(checklist(1, "Açılış", "08:00", "11:00", { ...done, issues: [FIXED] })) }), ANA_PARA_BICIMI)), undefined);
+  const r = row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: yesterday(checklist(1, "Açılış", "08:00", "11:00", { ...done, issues: [FIXED, RANGE] })) }), ANA_PARA_BICIMI));
   assert.ok(r);
   assert.equal(r.badge, "1 sorun");
   assert.equal(r.detail, "Bar buzdolabı sıcaklığı: 6 °C (0–4 °C)");
@@ -117,12 +118,12 @@ test("4. personel: düzeltilmiş sorun (open: false) sayılmaz; açık sorun say
 
 test("5. personel: hiç açılmamış liste yalnız dünün kasa raporu varken yazılır", () => {
   const lists = yesterday(checklist(1, "Açılış", "08:00", "11:00", { complete: true, done: 11 }), checklist(2, "Kapanış", "22:00", "02:00"));
-  const open = row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: lists })));
+  const open = row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: lists }), ANA_PARA_BICIMI));
   assert.equal(open?.detail, "Kapanış: hiç açılmadı");
   assert.equal(open?.badge, "1 eksik");
   // Kasa raporu yok (ya da kasa hiç kullanılmadı): açılmamış liste yazılmaz, başka bir şey yoksa satır yok
-  assert.equal(row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: lists, cash: { today: null, yesterday: null, firstDate: "2026-10-01" } }))), undefined);
-  assert.equal(row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: lists, cash: { today: null, yesterday: null, firstDate: null } }))), undefined);
+  assert.equal(row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: lists, cash: { today: null, yesterday: null, firstDate: "2026-10-01" } }), ANA_PARA_BICIMI)), undefined);
+  assert.equal(row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: lists, cash: { today: null, yesterday: null, firstDate: null } }), ANA_PARA_BICIMI)), undefined);
   // Başlamış listenin eksiği kasa yokken de yazılır, açılmamışı yazılmaz
   const mixed = row(
     dayTasks(
@@ -130,6 +131,7 @@ test("5. personel: hiç açılmamış liste yalnız dünün kasa raporu varken y
         checklistsYesterday: yesterday(checklist(1, "Açılış", "08:00", "11:00", { done: 9 }), checklist(2, "Kapanış", "22:00", "02:00")),
         cash: { today: null, yesterday: null, firstDate: "2026-10-01" },
       }),
+      ANA_PARA_BICIMI,
     ),
   );
   assert.equal(mixed?.detail, "Açılış: 2 madde yapılmadı");
@@ -139,8 +141,8 @@ test("6. kapalı gün (§2.9): onaylıysa ve liste açılmadıysa satır yok; be
   const lists = yesterday(checklist(2, "Kapanış", "22:00", "02:00", { done: 13, required: 16 }));
   const closedFacts = (state: "approved" | "pending") => ({ yesterday: { state, by: "Ali", requestId: 7 } });
   const unopened = yesterday(checklist(2, "Kapanış", "22:00", "02:00"));
-  assert.equal(row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: unopened, closed: closedFacts("approved") }))), undefined);
-  const pending = row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: lists, closed: closedFacts("pending") })));
+  assert.equal(row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: unopened, closed: closedFacts("approved") }), ANA_PARA_BICIMI)), undefined);
+  const pending = row(dayTasks(staff(tr("2026-10-22T14:00"), { checklistsYesterday: lists, closed: closedFacts("pending") }), ANA_PARA_BICIMI));
   assert.equal(pending?.detail, "Kapanış: 3 madde yapılmadı · Personel kapalıydık dedi (onay bekliyor)");
   assert.equal(pending?.href, "/panel/kontrol/gecmis?gun=2026-10-21");
   assert.equal(pending?.action, "Geçmişe bak");
@@ -157,7 +159,7 @@ test("7. yönetici değişmedi: sorun var, hiç açılmayan liste yazılır", ()
     invoices: { review: 0 },
     checklistsYesterday: yesterday(checklist(2, "Kapanış", "22:00", "02:00")),
   };
-  const r = row(dayTasks(f));
+  const r = row(dayTasks(f, ANA_PARA_BICIMI));
   assert.equal(r?.status, "warn");
   assert.equal(r?.detail, "Kapanış: hiç açılmadı");
 });

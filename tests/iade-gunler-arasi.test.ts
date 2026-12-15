@@ -22,6 +22,7 @@ import { asilposMonthNotes, asilposMonthStatus } from "../src/lib/asilpos/sales"
 import { cashOutNoteOf, cashOutNoteVisible } from "../src/lib/cash-outs";
 import { cashReportSections, computeCash, type CashReportFields } from "../src/lib/cash-report";
 import { kurus } from "../src/lib/money";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const fixture = (name: string) => readFileSync(join(process.cwd(), "tests/fixtures", name), "utf8");
 const GOVDE = fixture("asilpos-gun-iade.json");
@@ -127,7 +128,7 @@ function autoOf(d: PosDayPush): AutoValues {
   const iade = iadeNakdi(d.iadeler);
   const noteLines = iade > 0 ? [...lines, { kind: "harcama" as const, amount: iade, store: null, description: IADE_NAKIT_ETIKETI }] : lines;
   const total = lines.reduce((a, l) => a + l.amount, 0);
-  return autoValuesOf(d.date, d.z, { count: lines.length, total, note: cashOutNoteOf(noteLines) }, null, { bankPos: d.bankPos ?? null, okc: d.okc ?? null, offDevice: d.offDevice ?? null }, iade);
+  return autoValuesOf(d.date, d.z, { count: lines.length, total, note: cashOutNoteOf(noteLines) }, null, ANA_PARA_BICIMI, { bankPos: d.bankPos ?? null, okc: d.okc ?? null, offDevice: d.offDevice ?? null }, iade);
 }
 
 // ─── Okuma ────────────────────────────────────────────────────────────────────
@@ -229,7 +230,7 @@ test("iadeler: belge listesi kasada kesildiyse (2000; liste sayıdan kısa) belg
 
 test("beklenen nakit: Kasa raporunun ön doldurması kasanın expectedCash'i, sayılanla fark 0", () => {
   const d = oku(GOVDE);
-  const day = asilposDayOf(d.z, RECEIVED, d.offDevice ?? null, d.okc ?? null, d.iadeler);
+  const day = asilposDayOf(d.z, RECEIVED, ANA_PARA_BICIMI, d.offDevice ?? null, d.okc ?? null, d.iadeler);
   assert.deepEqual(day.till, { spent: 120, handed: 200, iade: 112.3 });
   assert.equal(day.prefill.values.cashOut?.value, 432.3);
   const form = formOf(d.date, day.prefill.values as Record<string, { value: number | string }>);
@@ -251,7 +252,7 @@ test("beklenen nakit: Kasa raporunun ön doldurması kasanın expectedCash'i, sa
 
 test("beklenen nakit: formun Gün içinde çıkan'ı Kasadan çıkanlar + nakit iade (AsilPOS'la aynı, turuncu değil)", () => {
   const d = oku(GOVDE);
-  const day = asilposDayOf(d.z, RECEIVED, d.offDevice ?? null, d.okc ?? null, d.iadeler);
+  const day = asilposDayOf(d.z, RECEIVED, ANA_PARA_BICIMI, d.offDevice ?? null, d.okc ?? null, d.iadeler);
   // AsilPOS'un kasa hareketleri Kasadan çıkanlar'a satır olarak düşer (harcama 120 + teslim 200); iade satır değildir
   const outsTotal = outsOf(d).reduce((a, o) => a + o.amount, 0);
   assert.equal(outsTotal, 320);
@@ -286,10 +287,10 @@ test("beklenen nakit: örnek (açılış 28.630, nakit iade 11.230, sayılan 17.
   };
   assert.equal(iadeTutarsizligi(iadeler), null);
   // 1) Ön doldurma
-  const day = asilposDayOf(z, RECEIVED, null, null, iadeler);
+  const day = asilposDayOf(z, RECEIVED, ANA_PARA_BICIMI, null, null, iadeler);
   const pre = computeCash(formOf(d.date, day.prefill.values as Record<string, { value: number | string }>));
   // 2) Otomatik rapor
-  const auto = autoValuesOf(d.date, z, { count: 0, total: 0, note: IADE_NAKIT_ETIKETI }, null, {}, iadeNakdi(iadeler));
+  const auto = autoValuesOf(d.date, z, { count: 0, total: 0, note: IADE_NAKIT_ETIKETI }, null, ANA_PARA_BICIMI, {}, iadeNakdi(iadeler));
   const rep = computeCash(fieldsOfAuto(d.date, auto));
   // 3) Gün sonu e-postası, rapor yokken (AsilPOS'un rakamı) ve raporla
   const mail = (o: Partial<DayEndMail>) =>
@@ -339,7 +340,7 @@ test("beklenen nakit: otomatik rapor ve gün sonu e-postası altın iade gövdes
   assert.equal(c.cashDiff, 0);
   // İade yoksa (kafe) değerler bugünkü gibi: iade parametresi 0
   const kafe = oku(KAFE);
-  const kafeAuto = autoValuesOf(kafe.date, kafe.z, { count: 0, total: 0, note: null }, null, {});
+  const kafeAuto = autoValuesOf(kafe.date, kafe.z, { count: 0, total: 0, note: null }, null, ANA_PARA_BICIMI, {});
   assert.equal(kafeAuto.cashOut, 320);
   assert.equal(kafeAuto.cashOutNote, null);
 });
@@ -357,7 +358,7 @@ test("gün özeti: iade yalnız varken özete girer (kafenin özeti bugünkü gi
 
 test("gün ekranı: önceki gün iadeleri özeti ve belgeleri ayrı bölümde, Z bölümünden önce", () => {
   const d = oku(GOVDE);
-  const detail = asilposDayDetail({ ...d });
+  const detail = asilposDayDetail({ ...d }, ANA_PARA_BICIMI);
   const titles = detail.sections.map((x) => x.title);
   assert.deepEqual(titles.slice(0, 2), [IADE_OZET_BASLIGI, IADE_BELGE_BASLIGI]);
   const [ozet, belgeler] = detail.sections;
@@ -376,10 +377,10 @@ test("gün ekranı: önceki gün iadeleri özeti ve belgeleri ayrı bölümde, Z
     ["R-000003 · 01.10.2026 fişi (Z 20)", "137,70 ₺ · Müşteri vazgeçti · süre dışı · Kupa ×1"],
   ]);
   // Öteki bölümler iadesiz gövdeninkiyle aynı
-  const kafe = asilposDayDetail({ ...oku(KAFE) });
+  const kafe = asilposDayDetail({ ...oku(KAFE) }, ANA_PARA_BICIMI);
   assert.deepEqual(detail.sections.slice(2), kafe.sections);
   // Kasa ekranının kartı aynı belgeyi okur
-  const view = iadeDocView(d.iadeler!.docs[2], 2);
+  const view = iadeDocView(d.iadeler!.docs[2], ANA_PARA_BICIMI, 2);
   assert.deepEqual({ ...view, amount: sp(view.amount) }, {
     key: "R-000003:2",
     title: "R-000003 · 01.10.2026 fişi (Z 20)",
@@ -388,8 +389,8 @@ test("gün ekranı: önceki gün iadeleri özeti ve belgeleri ayrı bölümde, Z
   });
   // Belge listesi kesikse kalanı tek satır
   const kesik = { ...d.iadeler!, count: 30 };
-  assert.deepEqual(iadeSections(kesik, d.z.zTotal)[1].rows.at(-1), ["…", "27 iade belgesi daha"]);
-  assert.deepEqual(iadeSections(null, 100), []);
+  assert.deepEqual(iadeSections(kesik, d.z.zTotal, ANA_PARA_BICIMI)[1].rows.at(-1), ["…", "27 iade belgesi daha"]);
+  assert.deepEqual(iadeSections(null, 100, ANA_PARA_BICIMI), []);
 });
 
 test("saklı sütun: iadelerOf şemayla okur, yoksa ya da tutmuyorsa null", () => {
@@ -422,7 +423,7 @@ test("Satışlar: ayın iadesi ayrı satır, net ciro Z − iade; iade yoksa sat
 
 test("Kasa raporu metni: Z, önceki gün iadeleri ve Kasa bölümleri kasanın metniyle bayt bayt aynı", () => {
   const d = oku(GOVDE);
-  const day = asilposDayOf(d.z, RECEIVED, d.offDevice ?? null, d.okc ?? null, d.iadeler);
+  const day = asilposDayOf(d.z, RECEIVED, ANA_PARA_BICIMI, d.offDevice ?? null, d.okc ?? null, d.iadeler);
   const auto = autoOf(d);
   const f = fieldsOfAuto(d.date, auto);
   const iade = iadeNakdi(d.iadeler);
@@ -435,6 +436,7 @@ test("Kasa raporu metni: Z, önceki gün iadeleri ve Kasa bölümleri kasanın m
     cardExtra: day.cardExtra,
     offDevice: day.offDevice,
     iadeler: day.iadeler,
+    para: ANA_PARA_BICIMI,
   };
   const kasaBlocks = KASA_METNI.split("\n\n");
   const kasaBlock = (title: string) => kasaBlocks.find((b) => b.startsWith(title));
@@ -451,7 +453,7 @@ test("Kasa raporu metni: Z, önceki gün iadeleri ve Kasa bölümleri kasanın m
       ["z", "iade", "kasa"],
     );
   }
-  assert.deepEqual(iadeTextLines(d.iadeler, d.z.zTotal), kasaBlock("*Önceki gün iadeleri*")!.split("\n"));
+  assert.deepEqual(iadeTextLines(d.iadeler, d.z.zTotal, ANA_PARA_BICIMI), kasaBlock("*Önceki gün iadeleri*")!.split("\n"));
   // İade yoksa bölüm yok
   assert.equal(
     cashReportSections(f, { ...meta, iadeler: null }, "admin").some((x) => x.key === "iade"),
@@ -461,7 +463,7 @@ test("Kasa raporu metni: Z, önceki gün iadeleri ve Kasa bölümleri kasanın m
 
 test("gün sonu e-postası: iade bölümü WhatsApp düzeninde bir kez, belgeler ek bölümde", () => {
   const d = oku(GOVDE);
-  const detail = asilposDayDetail({ ...d });
+  const detail = asilposDayDetail({ ...d }, ANA_PARA_BICIMI);
   const mail = (o: Partial<DayEndMail>) =>
     renderDayEnd({
       branchName: "Marina",

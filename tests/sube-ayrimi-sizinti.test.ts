@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { dayTasks, type DayFacts } from "../src/app/panel/bugun/logic";
 import { ALL_BRANCHES, CHANNEL_NO_TILL, DEFAULT_BRANCHES, selectedChannel } from "../src/lib/branches";
 import { pendingLateDays } from "../src/lib/cash-month";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 const BRANCHES = DEFAULT_BRANCHES.map((b) => ({ ...b, active: true }));
@@ -48,10 +49,10 @@ const facts = (role: "admin" | "staff", channel: string | null): DayFacts => ({
 
 test("Bugün: online kanal seçiliyken kasa ve sayım satırları yerine 'Bu kanalın kasası ve stoğu yok' (iki rolde)", () => {
   for (const role of ["admin", "staff"] as const) {
-    const plain = dayTasks(facts(role, null)).map((t) => t.key);
+    const plain = dayTasks(facts(role, null), ANA_PARA_BICIMI).map((t) => t.key);
     assert.ok(plain.includes("kasa") && plain.includes("kasa-dun") && plain.includes("sayim-son"), `${role}: ${plain.join(",")}`);
     assert.equal(plain.includes("kanal"), false);
-    const tasks = dayTasks(facts(role, "laffogato.net"));
+    const tasks = dayTasks(facts(role, "laffogato.net"), ANA_PARA_BICIMI);
     const keys = tasks.map((t) => t.key);
     assert.equal(keys.some((k) => k.startsWith("kasa") || k.startsWith("sayim") || k === "zayi"), false, `${role}: ${keys.join(",")}`);
     const row = tasks.find((t) => t.key === "kanal")!;

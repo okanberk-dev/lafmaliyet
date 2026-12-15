@@ -8,6 +8,7 @@ import { asilposPhotoCheck, type AsilposPhotoCheck } from "../src/lib/asilpos/fo
 import { deviceCompareReport, renderPhotoMail } from "../src/lib/asilpos/gun-sonu";
 import { okcDocumentLabel, okcReadRows } from "../src/lib/photo-read/summary";
 import type { AmountRaw, KasaOkc } from "../src/lib/photo-read/schemas";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { emailPayload } from "../src/server/notify/resend-http";
 
 const DAY = "2026-11-24";
@@ -85,7 +86,7 @@ test("AsilPOS'un kendi kâğıdı: Z'si mali değildir, yalnız banka kısmı ya
 
 test("Fotoğraf e-postası: uyumlu fotoğraf da gider; okunan bölümü, ekleyen ve ek satırı", () => {
   const report = deviceCompareReport({ bankPos: null, okc: { provider: "pavo", zReport: false, docs: 4, cash: 390, card: 800, mealCard: 0, other: 0, total: 1_190, vat: [{ rate: 10, total: 1_190, vat: 108.18 }] } as never, asilposZNo: null });
-  const check: AsilposPhotoCheck = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: z({ batches: [] }), error: null, source: "ai", model: "claude-haiku-5-5" }], bankPos: null, okc: null, report });
+  const check: AsilposPhotoCheck = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: z({ batches: [] }), error: null, source: "ai", model: "claude-haiku-5-5" }], bankPos: null, okc: null, report }, ANA_PARA_BICIMI);
   const mail = renderPhotoMail({ branchName: "Marina", date: DAY, check, link: "https://x/panel/kasa", reads: [okcReadRows(z())], by: "Ayşe", attachments: 1 });
   const t = plain(mail.text);
   assert.match(t, /Ekleyen: Ayşe/);

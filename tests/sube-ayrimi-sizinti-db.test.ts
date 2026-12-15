@@ -18,6 +18,7 @@ import postgres from "postgres";
 
 import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { STOCK_ESTIMATE_OTHER_BRANCH } from "../src/lib/stock-estimate";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.SUBE_SIZINTI_TEST_DATABASE_URL;
@@ -217,7 +218,7 @@ describe("şube ayrımı parça 2: sızıntılar veritabanında", { skip: !SERVE
     assert.equal(channel.facts.channel, "laffogato.net");
     assert.equal(channel.facts.cash, null);
     assert.equal(channel.facts.stock, null);
-    const keys = dayTasks(channel.facts).map((t) => t.key);
+    const keys = dayTasks(channel.facts, ANA_PARA_BICIMI).map((t) => t.key);
     assert.ok(keys.includes("kanal"));
     assert.equal(keys.some((k) => k === "kasa" || k === "kasa-dun" || k.startsWith("kasa:") || k.startsWith("sayim-")), false, keys.join(","));
   });

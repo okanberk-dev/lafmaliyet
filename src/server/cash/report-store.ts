@@ -46,6 +46,7 @@ import { getPhoto, keepPhoto, linkable, releasePhoto } from "@/server/storage/ph
 import { UserError } from "@/server/user-error";
 import { currentVia } from "@/server/activity-via";
 import { kurus } from "@/lib/money";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 
 /*
  * Kasa raporunun yazım yolu (docs/KASA-RAPORU.md): formun şeması, raporun kaydı (yeni ya da yeni sürüm) ve silinmesi.
@@ -389,7 +390,7 @@ export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashRe
   // Açılış önceki raporun devriyle tutmuyorsa nedeni nota yazılır (yeni raporda ya da açılış değiştiyse)
   const check = o.skipOpeningNote ? null : carryCheck(data.date, data.openingCash, await carryBefore(tx, data.date, o.branchId));
   if (check && openingNeedsNote({ check, openingCash: data.openingCash, prevOpening: prev?.openingCash ?? null, note: data.note })) {
-    throw new UserError(`Açılış önceki günün devrinden farklı (${carryDiffText(check)}): nedenini nota yazın`);
+    throw new UserError(`Açılış önceki günün devrinden farklı (${carryDiffText(check, ANA_PARA_BICIMI)}): nedenini nota yazın`);
   }
   // Yerine yenisi gelen sürüm geçmişe: satır kilitliyken aynı işlemde (iki gönderim bir sürümü kaybetmez)
   if (prev) {
@@ -469,7 +470,7 @@ export async function writeCashReport(tx: CashTx, actor: CashActor, data: CashRe
   return {
     row,
     prev,
-    changes: prev ? revisionChanges(revisionDataOf(prev), revisionDataOf(row)) : [],
+    changes: prev ? revisionChanges(revisionDataOf(prev), revisionDataOf(row), ANA_PARA_BICIMI) : [],
     prevCarry: prev ? kurus(prev.countedCash - prev.handedOver) : null,
   };
 }
@@ -619,7 +620,7 @@ export async function saveCashReport(db: DB, me: CashActor, input: ReportInput, 
       const counter = await resolveCounter(tx, countedBy ?? me.id, prev.countedBy ?? prev.submittedBy);
       // Gönderilmeyen yazarkasa alanı (eski sayfa) kayıtlı değerdir, değişiklik sayılmaz
       const sent = withOkcOf(data, prev);
-      const changes = revisionChanges(revisionDataOf(prev), { ...sent, discounts: sent.discounts ?? null, cashDiff: computeCash(sent).cashDiff, countedByName: counter.name });
+      const changes = revisionChanges(revisionDataOf(prev), { ...sent, discounts: sent.discounts ?? null, cashDiff: computeCash(sent).cashDiff, countedByName: counter.name }, ANA_PARA_BICIMI);
       const gate = staffCashGate({ date: data.date, now, hasReport: true, laterReport, changes });
       if (gate === "closed") throw new UserError(CASH_REQUEST_TEXT.closed);
       if (gate === "request") return { kind: "needsApproval" as const, request: "kasa-duzeltme" as const, gate: laterReport ? ("kilitli" as const) : ("gec" as const) };

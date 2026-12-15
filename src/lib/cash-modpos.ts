@@ -5,6 +5,7 @@ import { modposCompare, modposDiffs, type ModposCompareRow, type ModposDiff, typ
 import { MODPOS_UYARI, type FoyAraKasa, type FoyGider, type FoyKasa, type FoyOdeme, type FoyTahsilat, type KasaFoyu } from "@/lib/modpos/foy";
 import { timeText } from "@/lib/modpos/gecmis";
 import { foysuzBucket, foyWarnings, modposBucket, type ModposSheetPrevious, type ModposZ } from "@/lib/modpos/z";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { kurus } from "./money";
 
 /**
@@ -289,7 +290,7 @@ export function modposFacts(z: ModposZ): DayFact[] {
     { label: "Bahşiş", value: money(z.tips), sub: null },
     {
       label: "Kasa farkı",
-      value: counted ? diffText(z.cashDiff!) : z.countedCash !== null ? "–" : "Sayım yok",
+      value: counted ? diffText(z.cashDiff!, ANA_PARA_BICIMI) : z.countedCash !== null ? "–" : "Sayım yok",
       sub: counted ? (noOpening(z) ? "açılışsız (eski kasada yok)" : "sayılan − beklenen") : noCount,
       tone: counted && !noOpening(z) ? (diffKind(z.cashDiff!) === "even" ? "good" : "warn") : null,
     },
@@ -333,7 +334,7 @@ export function modposCash(z: ModposZ, foy: KasaFoyu): DayLine[] {
     },
     {
       label: "Fark",
-      value: z.cashDiff !== null ? diffText(z.cashDiff) : "–",
+      value: z.cashDiff !== null ? diffText(z.cashDiff, ANA_PARA_BICIMI) : "–",
       sub: z.cashDiff !== null && noOpening(z) ? "Eski kasanın hesabı açılışsız: kasa raporunun farkı esastır" : null,
       tone: z.cashDiff === null || noOpening(z) ? null : diffKind(z.cashDiff) === "even" ? "good" : "warn",
       strong: true,

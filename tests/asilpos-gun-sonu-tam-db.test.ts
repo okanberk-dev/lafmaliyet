@@ -24,6 +24,7 @@ import { TEL_KART_ALANI } from "../src/lib/asilpos/eski-adlar";
 import { ASILPOS_AUTO_BY } from "../src/lib/asilpos/gun-sonu";
 import { okcReconcile } from "../src/lib/okc-z";
 import { opsActor } from "../src/lib/roles";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -192,7 +193,7 @@ describe("Gün sonu tam: veritabanında", { skip: !SERVER_URL && "ASILPOS_TEST_D
     const f = withCardExtra(rep, laf.cardExtra, laf.offDevice, "AsilPOS");
     assert.equal(computeCash(f).cardDiff, 0);
     assert.deepEqual(
-      okcReconcile(f, "admin", "AsilPOS").filter((l) => l.tone === "warn"),
+      okcReconcile(f, "admin", ANA_PARA_BICIMI, "AsilPOS").filter((l) => l.tone === "warn"),
       [],
     );
     // Personelin sayfası: istenen tek fotoğraf

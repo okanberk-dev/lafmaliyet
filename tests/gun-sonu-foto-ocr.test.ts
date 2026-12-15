@@ -12,6 +12,7 @@ import { asilposPhotoCheck } from "../src/lib/asilpos/foto";
 import type { BankPos, PosOkc } from "../src/lib/asilpos/day";
 import { ESKI_KAGIT_ADI, TEL_KART_ALANI } from "../src/lib/asilpos/eski-adlar";
 import { parsePavoOcr } from "../src/lib/photo-read/pavo-ocr";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { OCR_LANG_DIR, ocrImage } from "../src/server/photo-read/ocr";
 
 import { slipPng } from "./helpers/fis-gorsel";
@@ -89,14 +90,14 @@ test("Sentetik Pavo fişi kodla okunur: Z no, tarih, toplam, nakit, kart, batch;
     [["0001", 4_160]],
   );
   // KDV dökümü karşılaştırılmayan raporda (yazarkasa KDV'si boş) bütün satırlar yüksek güvenle okundu: uyumlu
-  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw, error: null, source: "kod" }], bankPos: BANK, okc: OKC, report: { ...REPORT, okcVat: null } });
+  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw, error: null, source: "kod" }], bankPos: BANK, okc: OKC, report: { ...REPORT, okcVat: null } }, ANA_PARA_BICIMI);
   assert.equal(c.state, "uyumlu", JSON.stringify(c.rows));
   assert.equal(c.source, "kod");
 });
 
 test("Gerçek OCR'ın şüphelendiği satır (ör. '%10' işareti) 'fark' üretmez: okunamadı — yönetici baksın", { timeout: 60_000 }, async () => {
   const { raw } = parsePavoOcr(await ocrImage(image(), { timeoutMs: 45_000 }));
-  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw, error: null, source: "kod" }], bankPos: BANK, okc: OKC, report: REPORT });
+  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw, error: null, source: "kod" }], bankPos: BANK, okc: OKC, report: REPORT }, ANA_PARA_BICIMI);
   assert.notEqual(c.state, "fark", JSON.stringify(c.rows));
   // OCR % işaretini güvenle okuduysa uyumlu; okuyamadıysa yalnız KDV satırı okunmamış ve sonuç "yönetici baksın"
   if (c.state !== "uyumlu") {
@@ -140,7 +141,7 @@ test("Sentetik AsilPOS kör kâğıdı kodla okunur: banka gün sonu fişi, iki 
     seen,
   );
   const bank = { ...BANK, acquirers: [{ name: "Garanti BBVA", count: 3, total: 3_000 }, { name: "Akbank", count: 2, total: 1_160 }] };
-  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw, error: null, source: "kod" }], bankPos: bank, okc: OKC, report: { ...REPORT, asilposZNo: null, okcZNo: null } });
+  const c = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw, error: null, source: "kod" }], bankPos: bank, okc: OKC, report: { ...REPORT, asilposZNo: null, okcZNo: null } }, ANA_PARA_BICIMI);
   assert.equal(c.state, "uyumlu", JSON.stringify(c.rows));
   assert.equal(c.zNoFromPhoto, null);
 });

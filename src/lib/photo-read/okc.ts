@@ -8,7 +8,7 @@
  */
 
 import type { OkcProvider } from "@/lib/asilpos/day";
-import { money } from "@/lib/format";
+import type { ParaBicimi } from "@/lib/format";
 import { normalizeVat, OKC_PREFILL_ENABLED, OKC_SUGGEST_TEXT, okcChecks, SUM_TOL, zNoNumber, type OkcContext, type OkcField, type OkcFigures, type OkcVatGroup } from "@/lib/okc-z";
 import { addDays, dayMonthTR } from "@/lib/reminders";
 
@@ -177,7 +177,7 @@ const PAY_FIELD = { cash: "okcCash", card: "okcCard", meal_card: "okcMealCard", 
 const slipDayFits = (slipDay: string, day: string) => slipDay === day || slipDay === addDays(day, 1);
 
 /** Banka gün sonu fişlerinin neti (net yoksa satış − iade) ve uyarıları (bugünkü normalizePos kuralları) */
-function batchesOf(raw: KasaOkc, day: string): { value: number; confidence: Confidence; count: number; checks: ReadCheck[]; dayWarned: boolean } | null {
+function batchesOf(raw: KasaOkc, day: string, para: ParaBicimi): { value: number; confidence: Confidence; count: number; checks: ReadCheck[]; dayWarned: boolean } | null {
   let value = 0;
   let confidence: Confidence = "high";
   let count = 0;
@@ -200,7 +200,7 @@ function batchesOf(raw: KasaOkc, day: string): { value: number; confidence: Conf
       value += net.value;
       confidence = lowest(confidence, net.confidence);
       if (computed !== null && Math.abs(net.value - computed) >= 1) {
-        checks.push({ fields: ["bankPos"], level: "warn", text: `Banka gün sonunda net ${money(net.value)}, satış − iade ${money(computed)}; fişle karşılaştırın.` });
+        checks.push({ fields: ["bankPos"], level: "warn", text: `Banka gün sonunda net ${para.money(net.value)}, satış − iade ${para.money(computed)}; fişle karşılaştırın.` });
       }
     } else if (computed !== null) {
       value += computed;
@@ -220,7 +220,7 @@ function batchesOf(raw: KasaOkc, day: string): { value: number; confidence: Conf
  * Yazarkasa Z okuması → forma gidecek değerler, alan durumları ve denetimler. `ctx.prev.cum` yalnız sunucuda verilir
  * (zincir, K6); formdaki canlı denetim kümülatifsiz çalışır.
  */
-export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext): CashReading {
+export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext, para: ParaBicimi): CashReading {
   const raw = okcPaperView(read);
   if (raw.documentType !== "z_report" && raw.documentType !== "batch_slip") return wrongOkcDocument(raw.documentType);
   if (!raw.readable || raw.issues.includes("not_a_document")) return failed("kasa-okc", raw !== read && raw.documentType === "batch_slip" && !raw.batches.length ? OKC_ASILPOS_BANK_UNREAD_TEXT : UNREADABLE_TEXT);
@@ -231,10 +231,10 @@ export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext): CashReading {
 
   // Yalnız banka gün sonu fişi: yalnız Banka gün sonu okunur (doldurma kapısı açıksa dolar), yazarkasa alanları boş kalır (plan §5.5)
   if (raw.documentType === "batch_slip") {
-    const b = batchesOf(raw, ctx.day);
+    const b = batchesOf(raw, ctx.day, para);
     if (b) values.bankPos = { value: b.value, confidence: b.confidence };
     checks.push(...(b?.checks ?? []));
-    if (b && b.count > 1) checks.push({ fields: [], level: "info", text: `${b.count} banka gün sonu toplandı: ${money(b.value)}.` });
+    if (b && b.count > 1) checks.push({ fields: [], level: "info", text: `${b.count} banka gün sonu toplandı: ${para.money(b.value)}.` });
     checks.push({ fields: [], level: "info", text: OKC_BATCH_SLIP_TEXT });
     const printedDay = businessDayOf(raw.date, raw.time);
     // Fişin başlık tarihi partilerinkiyle aynı kuralla (ertesi gün de olur) ve partiler zaten uyarmadıysa: tek tarih
@@ -303,7 +303,7 @@ export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext): CashReading {
     add(field, a.value, a.confidence);
     if (a.mismatch) checks.push(mismatchCheck(field, line.amount));
     if (line.kind === "unknown") {
-      checks.push({ fields: ["okcOther"], level: "warn", text: `Tanınmayan ödeme satırı “${label}” (${a.value === null ? "okunamadı" : money(a.value)}) Diğer'e eklendi; doğru mu?` });
+      checks.push({ fields: ["okcOther"], level: "warn", text: `Tanınmayan ödeme satırı “${label}” (${a.value === null ? "okunamadı" : para.money(a.value)}) Diğer'e eklendi; doğru mu?` });
     }
   }
   if (!hasCardLine && subRead) {
@@ -334,8 +334,8 @@ export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext): CashReading {
   const outsideLines = raw.outside.map((o) => printedAmount(o.amount).value).filter((v): v is number => v !== null);
   const outside = outsideLines.length ? round2(outsideLines.reduce((a, v) => a + v, 0)) : null;
   const voids = raw.voids.text === null ? null : printedAmount(raw.voids).value;
-  if (outside !== null && outside > 1) checks.push({ fields: [], level: "info", admin: true, text: `Z'de toplam dışında ${money(outside)} tahsilat var (faturalı satış, bilgi fişi…); toplama eklenmedi.` });
-  if (voids !== null && voids > 0) checks.push({ fields: [], level: "info", admin: true, text: `Z'de ${money(voids)} fiş iptali var (toplamdan zaten düşülmüş).` });
+  if (outside !== null && outside > 1) checks.push({ fields: [], level: "info", admin: true, text: `Z'de toplam dışında ${para.money(outside)} tahsilat var (faturalı satış, bilgi fişi…); toplama eklenmedi.` });
+  if (voids !== null && voids > 0) checks.push({ fields: [], level: "info", admin: true, text: `Z'de ${para.money(voids)} fiş iptali var (toplamdan zaten düşülmüş).` });
 
   // Kimlikler (okc-z.ts): alan durumları ve nedenleri
   const num = (f: OkcField) => (values[f] === undefined ? null : Number(values[f]!.value));
@@ -355,7 +355,7 @@ export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext): CashReading {
     cumVat,
     totalLabel: raw.dailyTotalLabel,
   };
-  const res = okcChecks(figures, ctx);
+  const res = okcChecks(figures, ctx, para);
   for (const [f, s] of Object.entries(res.status) as [OkcField, "confirmed" | "failed"][]) {
     const v = values[f];
     if (!v) continue;
@@ -374,11 +374,11 @@ export function normalizeOkc(read: KasaOkc, ctx: OkcReadContext): CashReading {
   }
 
   // Aynı şeritte banka gün sonu: Banka gün sonu da okunur (iki fiş toplanır); metin kapıdan bağımsız (dolmayabilir)
-  const b = batchesOf(raw, ctx.day);
+  const b = batchesOf(raw, ctx.day, para);
   if (b) {
     values.bankPos = { value: b.value, confidence: b.confidence };
     checks.push(...b.checks);
-    checks.push({ fields: [], level: "info", text: b.count > 1 ? `${b.count} banka gün sonu toplandı: ${money(b.value)}.` : `Aynı fişte banka gün sonu da var: Banka gün sonu ${money(b.value)}.` });
+    checks.push({ fields: [], level: "info", text: b.count > 1 ? `${b.count} banka gün sonu toplandı: ${para.money(b.value)}.` : `Aynı fişte banka gün sonu da var: Banka gün sonu ${para.money(b.value)}.` });
   }
 
   // Tarih (plan §5.4): düşük güvenli tarih denetlenmez; ertesi sabah alınan Z yalnız istisna açıkken bu güne sayılır

@@ -1,5 +1,5 @@
 import { CASH_TOLERANCE, carryDiffText, computeCash, nextWarning, revenueWord, unreceiptedText, withCardExtra, type CarryCheck, type CashOffDevice, type CashReportFields } from "./cash-report";
-import { money } from "./format";
+import type { ParaBicimi } from "./format";
 import { asilposDiffText, type AsilposDiff } from "./asilpos/diffs";
 import { kasaIc } from "./asilpos/kasa-adi";
 import { okcHasFigures, okcReconcile } from "./okc-z";
@@ -32,7 +32,7 @@ export function reportChecks(i: {
   emailError?: string | null;
   /** Fişsiz çıkış (bulgu 2; unreceiptedCashOut): "Gün içinde çıkan"ın kasadan çıkan satırlarından fazlası */
   unreceipted?: number | null;
-}): ReportCheck[] {
+}, para: ParaBicimi): ReportCheck[] {
   const kasa = i.kasa ?? "Eski kasa";
   const f = withCardExtra(i.report, i.cardExtra, i.offDevice, kasa);
   const c = computeCash(f);
@@ -43,22 +43,22 @@ export function reportChecks(i: {
     out.push({
       key: "payments",
       tone: "warn",
-      text: `Ödeme türleri toplamı ${money(c.paymentsTotal)}: ${revenueWord(c)} ${money(Math.abs(c.paymentsDiff))} ${c.paymentsDiff > 0 ? "fazla" : "az"}`,
+      text: `Ödeme türleri toplamı ${para.money(c.paymentsTotal)}: ${revenueWord(c)} ${para.money(Math.abs(c.paymentsDiff))} ${c.paymentsDiff > 0 ? "fazla" : "az"}`,
     });
   }
   // Fişsiz çıkış: satır girilmeden yazılan çıkış olması gerekeni düşürür, açığı örtebilir; neye çıktığı yanında (bulgu 2)
   if (i.unreceipted && i.unreceipted >= CASH_TOLERANCE) {
     const note = i.report.cashOutNote?.trim();
-    out.push({ key: "unreceipted", tone: "warn", text: `${unreceiptedText(i.unreceipted)}${note ? `; neye çıktı: ${note}` : "; neye çıktığı yazılmadı"}` });
+    out.push({ key: "unreceipted", tone: "warn", text: `${unreceiptedText(i.unreceipted, para)}${note ? `; neye çıktı: ${note}` : "; neye çıktığı yazılmadı"}` });
   }
-  if (i.carry) out.push({ key: "carry", tone: "warn", text: `Açılış ${money(i.carry.opening)}, ${dayMonthTR(i.carry.prevDate)} devri ${money(i.carry.carry)}: ${carryDiffText(i.carry)}` });
-  if (i.next) out.push({ key: "next", tone: "warn", text: nextWarning(i.next) });
+  if (i.carry) out.push({ key: "carry", tone: "warn", text: `Açılış ${para.money(i.carry.opening)}, ${dayMonthTR(i.carry.prevDate)} devri ${para.money(i.carry.carry)}: ${carryDiffText(i.carry, para)}` });
+  if (i.next) out.push({ key: "next", tone: "warn", text: nextWarning(i.next, para) });
   if (okcHasFigures(f)) {
-    for (const l of okcReconcile({ ...f, bankPos: f.bankPos ?? null }, "admin", kasa)) if (l.tone === "warn") out.push({ key: l.key, tone: "warn", text: l.text });
+    for (const l of okcReconcile({ ...f, bankPos: f.bankPos ?? null }, "admin", para, kasa)) if (l.tone === "warn") out.push({ key: l.key, tone: "warn", text: l.text });
   } else if (c.cardDiff !== null && Math.abs(c.cardDiff) >= CASH_TOLERANCE) {
-    out.push({ key: "card", tone: "warn", text: `Banka POS ${kasaIc(kasa)} kartından ${money(Math.abs(c.cardDiff))} ${c.cardDiff > 0 ? "fazla" : "az"}` });
+    out.push({ key: "card", tone: "warn", text: `Banka POS ${kasaIc(kasa)} kartından ${para.money(Math.abs(c.cardDiff))} ${c.cardDiff > 0 ? "fazla" : "az"}` });
   }
-  for (const d of i.asilposDiffs ?? []) out.push({ key: `asilpos:${d.field}`, tone: "warn", text: `AsilPOS'tan farklı: ${asilposDiffText(d)}` });
-  for (const [n, d] of (i.photoDiffs ?? []).entries()) out.push({ key: `photo:${n}`, tone: "warn", text: `Fotoğraftan farklı: ${photoDiffText(d)}` });
+  for (const d of i.asilposDiffs ?? []) out.push({ key: `asilpos:${d.field}`, tone: "warn", text: `AsilPOS'tan farklı: ${asilposDiffText(d, para)}` });
+  for (const [n, d] of (i.photoDiffs ?? []).entries()) out.push({ key: `photo:${n}`, tone: "warn", text: `Fotoğraftan farklı: ${photoDiffText(d, para)}` });
   return out;
 }

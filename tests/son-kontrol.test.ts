@@ -18,6 +18,7 @@ import { asilposDayDetail } from "../src/lib/asilpos/gun-ayrinti";
 import { ASILPOS_CASH_OUT_TEXT, ASILPOS_STAFF_ENTRY_LINE, staffAsilposEntryClosed } from "../src/lib/asilpos/cash-moves";
 import { ASILPOS_STAFF_BEFORE_DAY_END_TEXT, ASILPOS_STAFF_WRITE_TEXT, staffBeforeAsilposDayEnd } from "../src/lib/asilpos/foto";
 import type { BankPos, PosDayPush } from "../src/lib/asilpos/day";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 const plain = (s: string) => s.replace(/[  ]/g, " ").replace(/⁠/g, "");
@@ -61,13 +62,13 @@ test("Bugün: AsilPOS gününde akşam satırı Günü kapat'ı ve fotoğrafı s
   const S = "2026-11-10";
   assert.equal(eveningCashText("AsilPOS"), ASILPOS_STAFF_BEFORE_DAY_END_TEXT);
   assert.equal(eveningCashText("Eski kasa"), "Kapanışta eski kasadan Z raporunu alın, kasadaki nakdi sayıp girin.", "Eski kasa değişmez");
-  const evening = byKey(dayTasks(staff(tr("2026-11-12T21:00"), { asilposSwitch: S }))).kasa;
+  const evening = byKey(dayTasks(staff(tr("2026-11-12T21:00"), { asilposSwitch: S }), ANA_PARA_BICIMI)).kasa;
   assert.deepEqual([evening.detail, evening.action], [ASILPOS_STAFF_BEFORE_DAY_END_TEXT, "Kasa raporu"]);
-  const noon = byKey(dayTasks(staff(tr("2026-11-12T14:00"), { asilposSwitch: S }))).kasa;
+  const noon = byKey(dayTasks(staff(tr("2026-11-12T14:00"), { asilposSwitch: S }), ANA_PARA_BICIMI)).kasa;
   assert.equal(noon.detail, "Kapanışta AsilPOS'ta Günü kapat'a basılır; rapor AsilPOS'tan gelir.");
-  const modpos = byKey(dayTasks(staff(tr("2026-11-12T14:00")))).kasa;
+  const modpos = byKey(dayTasks(staff(tr("2026-11-12T14:00")), ANA_PARA_BICIMI)).kasa;
   assert.deepEqual([modpos.detail, modpos.action], ["Kapanışta girilir: Z raporu ve kasa sayımı.", "Kasa raporu"]);
-  assert.equal(byKey(dayTasks(staff(tr("2026-11-12T21:00")))).kasa.action, "Raporu gir");
+  assert.equal(byKey(dayTasks(staff(tr("2026-11-12T21:00")), ANA_PARA_BICIMI)).kasa.action, "Raporu gir");
 });
 
 test("zil: AsilPOS gününde personelin akşam hatırlatması 'kasayı girin' demez", () => {
@@ -93,15 +94,15 @@ test("Pavo: gün sonu alınamadığı günde AsilPOS'un kart toplamı bütün g�
     batches: [],
     dayCard: 995,
   } as BankPos;
-  const rows = Object.fromEntries(pavoView(failed).rows);
+  const rows = Object.fromEntries(pavoView(failed, ANA_PARA_BICIMI).rows);
   assert.equal(plain(rows["AsilPOS kart toplamı"]), "995 ₺");
   assert.equal(rows["Pavo kart toplamı"], "yok");
-  assert.equal(pavoView(failed).state, "yok", "karşılaştırma yine yapılamadı");
+  assert.equal(pavoView(failed, ANA_PARA_BICIMI).state, "yok", "karşılaştırma yine yapılamadı");
   // dayCard da yoksa eskisi gibi "yok"
-  assert.equal(Object.fromEntries(pavoView({ ...failed, dayCard: null }).rows)["AsilPOS kart toplamı"], "yok");
+  assert.equal(Object.fromEntries(pavoView({ ...failed, dayCard: null }, ANA_PARA_BICIMI).rows)["AsilPOS kart toplamı"], "yok");
   // Başarılı günde son batch'in AsilPOS tutarı (dayCard'a dönmez)
   const ok = { ...failed, status: "ok", [TEL_KART_ALANI]: 755, pavoCard: 755, diff: 0, batchNo: "279" } as BankPos;
-  assert.equal(plain(Object.fromEntries(pavoView(ok).rows)["AsilPOS kart toplamı"]), "755 ₺");
+  assert.equal(plain(Object.fromEntries(pavoView(ok, ANA_PARA_BICIMI).rows)["AsilPOS kart toplamı"]), "755 ₺");
 });
 
 // ---------------------------------------------------------------- İptal ve iade
@@ -113,12 +114,12 @@ test("iptal edilen kalemler: kapanmış adisyondan iade ayrı satırda ('İade')
     { posName: "TÜRK KAHVESİ", siteMenuId: null, slot: "M", qty: 1, listValue: 130, prepared: false, reason: "Vazgeçti", refund: false },
     { posName: "BROWNİE", siteMenuId: null, slot: "M", qty: 1, listValue: 280, prepared: true, reason: "Yanlış ürün", refund: false },
   ] as NonNullable<PosDayPush["iptal"]>;
-  const rows = Object.fromEntries(asilposDayDetail({ z, iptal } as Parameters<typeof asilposDayDetail>[0]).sections.find((x) => x.title === "İptal edilen kalemler")!.rows);
+  const rows = Object.fromEntries(asilposDayDetail({ z, iptal } as Parameters<typeof asilposDayDetail>[0], ANA_PARA_BICIMI).sections.find((x) => x.title === "İptal edilen kalemler")!.rows);
   assert.equal(plain(rows["İptal, hazırlanmıştı (zayi)"]), "1 kalem · 280 ₺");
   assert.equal(plain(rows["İptal, hazırlanmamıştı"]), "1 kalem · 130 ₺ · tüketim değil");
   assert.equal(plain(rows["İade (kapanmış adisyondan)"]), "1 kalem · 110 ₺");
   // İade yoksa satır yok (eski gövde, iadesiz gün)
-  const none = Object.fromEntries(asilposDayDetail({ z, iptal: iptal.slice(1) } as Parameters<typeof asilposDayDetail>[0]).sections.find((x) => x.title === "İptal edilen kalemler")!.rows);
+  const none = Object.fromEntries(asilposDayDetail({ z, iptal: iptal.slice(1) } as Parameters<typeof asilposDayDetail>[0], ANA_PARA_BICIMI).sections.find((x) => x.title === "İptal edilen kalemler")!.rows);
   assert.equal(none["İade (kapanmış adisyondan)"], undefined);
 });
 

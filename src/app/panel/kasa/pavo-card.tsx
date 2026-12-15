@@ -4,6 +4,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { PAVO_TITLE, pavoView } from "@/lib/asilpos/bank-pos";
 import type { BankPos } from "@/lib/asilpos/day";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 
 /**
  * Yöneticinin Kasa gün görünümünde AsilPOS gününün Pavo – AsilPOS kart karşılaştırması (src/lib/asilpos/bank-pos.ts):
@@ -12,7 +13,7 @@ import type { BankPos } from "@/lib/asilpos/day";
  * karşılaştırması altındaki kartta (asilpos-photo.tsx). Sunucu bileşeni.
  */
 export function PavoCard({ bankPos }: { bankPos: BankPos }) {
-  const v = pavoView(bankPos);
+  const v = pavoView(bankPos, ANA_PARA_BICIMI);
   return (
     <Card>
       <CardHeader icon={<CreditCard />} title={PAVO_TITLE} description="Banka POS'unun (Pavo) gün sonu kart toplamı ile AsilPOS'un kart toplamı" />

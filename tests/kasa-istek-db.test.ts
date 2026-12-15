@@ -21,6 +21,7 @@ import { CASH_OUT_NOTE_REQUIRED } from "../src/lib/cash-outs";
 import { historyOf, type CashReportFields } from "../src/lib/cash-report";
 import { CASH_REQUEST_TEXT } from "../src/lib/cash-requests";
 import { REQUEST_TEXT } from "../src/lib/staff-requests";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 import { UserError } from "../src/server/user-error";
@@ -373,7 +374,7 @@ describe("Kasa istekleri: veritabanında düzeltme ve silme isteği, karar", { s
     await db.execute(sql`update cash_report_revisions set data = data - 'cashIn' where report_id = ${first.id}`);
     const revs = await reports.cashRevisionsFor([first.id]);
     assert.ok(!("cashIn" in revs[0].data));
-    const entry = historyOf(reports.toCashDTO(night.row), revs).entries[0];
+    const entry = historyOf(reports.toCashDTO(night.row), revs, ANA_PARA_BICIMI).entries[0];
     assert.deepEqual(entry.changes.map((c) => [c.key, c.from.replace(/\u00a0/g, " ")]), [["cashIn", "0 ₺"], ["countedCash", "3.500 ₺"]]);
     // Ertesi gün gireni değiştirmek kasa alanı değişikliği: hiçbir şey yazılmaz, onaya döner
     const now = tr("2039-01-11T10:00");

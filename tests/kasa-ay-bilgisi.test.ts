@@ -29,6 +29,7 @@ import {
 } from "../src/lib/cash-month";
 import { prorationDays } from "../src/lib/calc/engine";
 import { addDays } from "../src/lib/reminders";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
 /** Boşlukları (₺ ve gün-ay arasındaki bölünmez boşluk dahil) düz boşluğa çevirir */
@@ -245,14 +246,14 @@ test("eksik günler, ay ortası ve Kasa sayfasındaki tek satır", () => {
   assert.equal(plain(partialSentence({ partialFrom: "2026-10-20" })), "Kasa raporları 20 Ekim'de başladı; bu ayın ciro, açık gün, indirim ve ödenmezi elle girilir. Kartlı oran kasadan.");
 
   const [oct, nov] = tillMonths([row("2026-10-20"), ...november()], "2026-12-01");
-  assert.equal(kasaMonthLine(resolveMonth("2026-11", undefined, nov)), "Bu ayın açık gün ve cirosu kasa raporlarından");
+  assert.equal(kasaMonthLine(resolveMonth("2026-11", undefined, nov), ANA_PARA_BICIMI), "Bu ayın açık gün ve cirosu kasa raporlarından");
   assert.equal(
-    plain(kasaMonthLine(resolveMonth("2026-11", entry("2026-11", { openDays: 30, posRevenue: 310_000 }), nov))!),
+    plain(kasaMonthLine(resolveMonth("2026-11", entry("2026-11", { openDays: 30, posRevenue: 310_000 }), nov), ANA_PARA_BICIMI)!),
     "Bu ayın açık gün ve cirosu elle girildi (kasa raporlarında 30 gün, 300.000 ₺)",
   );
-  assert.equal(kasaMonthLine(resolveMonth("2026-11", entry("2026-11", { posRevenue: 310_000 }), nov)), "Bu ayın açık günü kasa raporlarından, cirosu elle girildi");
-  assert.equal(plain(kasaMonthLine(resolveMonth("2026-10", entry("2026-10", { openDays: 16 }), oct))!), "Kasa raporları 20 Ekim'de başladı; bu ayın açık gün ve cirosu elle girilir");
-  assert.equal(kasaMonthLine(resolveMonth("2026-09", entry("2026-09", { openDays: 30 }), undefined)), null, "raporu olmayan ayda satır yok");
+  assert.equal(kasaMonthLine(resolveMonth("2026-11", entry("2026-11", { posRevenue: 310_000 }), nov), ANA_PARA_BICIMI), "Bu ayın açık günü kasa raporlarından, cirosu elle girildi");
+  assert.equal(plain(kasaMonthLine(resolveMonth("2026-10", entry("2026-10", { openDays: 16 }), oct), ANA_PARA_BICIMI)!), "Kasa raporları 20 Ekim'de başladı; bu ayın açık gün ve cirosu elle girilir");
+  assert.equal(kasaMonthLine(resolveMonth("2026-09", entry("2026-09", { openDays: 30 }), undefined), ANA_PARA_BICIMI), null, "raporu olmayan ayda satır yok");
 });
 
 // ---------------------------------------------------------------- Motor
@@ -446,7 +447,7 @@ test("şube görünümü: Marina'nın açılış ayı yarım sayılmaz; ciro, a�
     assert.deepEqual([m.openDays, m.posRevenue, m.sources?.openDays, m.sources?.posRevenue], [16, 160_000, "kasa", "kasa"]);
     // Sabit gider ve personel açılıştan bu yana geçen günle (raporların kapsadığı takvim günü), 0 değil
     assert.equal(prorationDays(m), 16);
-    assert.equal(kasaMonthLine(m), "Bu ayın açık gün ve cirosu kasa raporlarından");
+    assert.equal(kasaMonthLine(m, ANA_PARA_BICIMI), "Bu ayın açık gün ve cirosu kasa raporlarından");
   }
   // Açılış günü yazılmış ama raporlar sonra başlamış: o ay yine elle girilir
   const [late] = tillMonths(marina, "2026-11-20", undefined, undefined, undefined, undefined, undefined, "2026-11-01");

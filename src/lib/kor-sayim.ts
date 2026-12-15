@@ -1,4 +1,4 @@
-import { money } from "./format";
+import type { ParaBicimi } from "./format";
 import { clockTR } from "./ozel-gun";
 
 /**
@@ -75,11 +75,11 @@ export function countNeedsReason(o: { counts: number; hasReport: boolean }): boo
  * - kayıtlı raporun sayılanı değişmediyse geçer (yönetici düzeltmiş ya da ayar açılmadan önce girilmiş rapor);
  * - sayım yoksa "önce kilitleyin", farklıysa "Sayımı değiştir".
  */
-export function blindCountRefusal(o: { lock: number | null; counted: number; prevCounted: number | null }): string | null {
+export function blindCountRefusal(o: { lock: number | null; counted: number; prevCounted: number | null }, para: ParaBicimi): string | null {
   if (o.lock !== null && same(o.counted, o.lock)) return null;
   if (o.prevCounted !== null && same(o.counted, o.prevCounted)) return null;
   if (o.lock === null) return BLIND_COUNT_TEXT.lockFirst;
-  return `Sayılan nakit kilitli sayımdan (${money(o.lock)}) farklı; değiştirmek için “Sayımı değiştir”e basıp nedenini yazın.`;
+  return `Sayılan nakit kilitli sayımdan (${para.money(o.lock)}) farklı; değiştirmek için “Sayımı değiştir”e basıp nedenini yazın.`;
 }
 
 /** Değişikliğin nedeni yeterli mi; değilse metin */
@@ -91,9 +91,9 @@ export function countReasonError(reason: string | null | undefined): string | nu
  * Yöneticinin "Kör sayım" satırları, sırayla: "Kör sayım 6.400 ₺ · Ayşe · 20:14", "Sayım değişti: 6.450 ₺ · Ayşe ·
  * 20:31 · Çekmecenin altında 50 ₺ çıktı"
  */
-export function countLines(rows: readonly CashCountRow[]): string[] {
+export function countLines(rows: readonly CashCountRow[], para: ParaBicimi): string[] {
   return rows.map((r, i) =>
-    [i === 0 ? `Kör sayım ${money(r.amount)}` : `Sayım değişti: ${money(r.amount)}`, r.userName, clockTR(r.at), i > 0 && r.reason ? r.reason : null].filter(Boolean).join(" · "),
+    [i === 0 ? `Kör sayım ${para.money(r.amount)}` : `Sayım değişti: ${para.money(r.amount)}`, r.userName, clockTR(r.at), i > 0 && r.reason ? r.reason : null].filter(Boolean).join(" · "),
   );
 }
 
@@ -102,12 +102,12 @@ export function countLines(rows: readonly CashCountRow[]): string[] {
  * rapordaki sayılan geçerli sayımdan farklı (yönetici düzeltti ya da düzeltme onaylandı: "Raporda 6.350 ₺, kilitli sayım
  * 6.400 ₺"). Yoksa null
  */
-export function countAttention(rows: readonly CashCountRow[], reportCounted: number | null): string | null {
+export function countAttention(rows: readonly CashCountRow[], reportCounted: number | null, para: ParaBicimi): string | null {
   const first = rows[0];
   const last = rows.at(-1);
   if (!first || !last) return null;
-  if (!same(first.amount, last.amount)) return `Sayım kilitlendikten sonra değişti: ${money(first.amount)} → ${money(last.amount)}`;
-  if (reportCounted !== null && !same(reportCounted, last.amount)) return `Raporda sayılan ${money(reportCounted)}, kilitli sayım ${money(last.amount)}`;
+  if (!same(first.amount, last.amount)) return `Sayım kilitlendikten sonra değişti: ${para.money(first.amount)} → ${para.money(last.amount)}`;
+  if (reportCounted !== null && !same(reportCounted, last.amount)) return `Raporda sayılan ${para.money(reportCounted)}, kilitli sayım ${para.money(last.amount)}`;
   return null;
 }
 

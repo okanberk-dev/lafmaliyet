@@ -728,6 +728,8 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/lib/calc/pos-paste": ["posMatchKey"],
     "@/lib/prices/pos": ["combineTillPos"],
     "@/lib/kisisel-ucret": ["sesGunOlgulari", "sesOdemeSatiri"],
+    // Bugün'ün satırlarının para biçimi (dayTasks)
+    "@/lib/para": ["ANA_PARA_BICIMI"],
     "@/lib/user-reminders": ["dueGroup"],
     "@/lib/waste": ["productLabel"],
     "@/server/ai/assistant/read-tools": ["DayIkramRead", "ReadToolDeps", "TaskRead"],

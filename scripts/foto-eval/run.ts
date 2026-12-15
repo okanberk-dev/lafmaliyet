@@ -24,6 +24,7 @@ import { normalizeOkc, okcPaperView, okcReadingOnAsilposDay, type AsilposOkcDevi
 import { OKC_SHORT_TASK, OKC_TASK, POS_TASK, RECEIPT_TASK, SYSTEM, Z_TASK } from "../../src/lib/photo-read/prompts";
 import { normalizeReceipt, type ReceiptField, type ReceiptReading } from "../../src/lib/photo-read/receipt";
 import { KasaOkcRaw, KasaPosRaw, KasaZRaw, ReceiptRaw, type KasaOkc, type KasaPos, type KasaZ, type Receipt } from "../../src/lib/photo-read/schemas";
+import { ANA_PARA_BICIMI } from "../../src/lib/para";
 import { costUsd } from "../../src/server/ai/pricing";
 import { replayClient } from "../../src/server/ai/replay";
 import { AI_MODEL, OKC_EFFORT, OKC_MAX_TOKENS, runExtraction, type AiClient, type AiFeature, type ExtractRequest } from "../../src/server/ai/run";
@@ -100,11 +101,11 @@ type Reading = { kind: "cash"; r: CashReading } | { kind: "receipt"; r: ReceiptR
 
 function normalize(c: Case, raw: KasaZ | KasaPos | KasaOkc | Receipt): Reading {
   if (c.feature === "kasa-okc") {
-    const r = normalizeOkc(raw as KasaOkc, { day: c.day, prev: { z: null } });
+    const r = normalizeOkc(raw as KasaOkc, { day: c.day, prev: { z: null } }, ANA_PARA_BICIMI);
     return { kind: "cash", r: c.asilposDevice ? okcReadingOnAsilposDay(r, c.asilposDevice) : r };
   }
-  if (c.feature === "kasa-z") return { kind: "cash", r: normalizeZ(raw as KasaZ, { day: c.day, prevZNo: c.prevZNo ?? null }) };
-  if (c.feature === "kasa-pos") return { kind: "cash", r: normalizePos(raw as KasaPos, { day: c.day }) };
+  if (c.feature === "kasa-z") return { kind: "cash", r: normalizeZ(raw as KasaZ, { day: c.day, prevZNo: c.prevZNo ?? null }, ANA_PARA_BICIMI) };
+  if (c.feature === "kasa-pos") return { kind: "cash", r: normalizePos(raw as KasaPos, { day: c.day }, ANA_PARA_BICIMI) };
   return { kind: "receipt", r: normalizeReceipt(raw as Receipt, { day: c.day, categories: CATEGORIES, recent: [], staff: true }) };
 }
 

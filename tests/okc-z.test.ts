@@ -29,6 +29,7 @@ import { photoDiffs, prefillPlan, prefillSummary, savedFields, UNSURE_TEXT, type
 import { normalizeOkc, OKC_CUT_OFF_TEXT, okcNeedsHalves, okcReadFigures, toStaffReading } from "../src/lib/photo-read/okc";
 import { OKC_TASK } from "../src/lib/photo-read/prompts";
 import { KasaOkcRaw, type AmountRaw, type KasaOkc } from "../src/lib/photo-read/schemas";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 // ---------------------------------------------------------------- sentetik okumalar
 
@@ -136,7 +137,7 @@ test("şema: örnek Z ayrışır, API biçimi kapalı nesne; istem günü taşı
 // ---------------------------------------------------------------- örnek Z: doğrulanan alanlar
 
 test("örnek Z: iki oran ve nakit + kart kimlikleri alanları doğrular; KASA NAKİT ve banka alt satırı toplanmaz", () => {
-  const r = normalizeOkc(z(), { day: DAY, prev: PREV });
+  const r = normalizeOkc(z(), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.equal(r.ok, true);
   assert.equal(r.kind, "kasa-okc");
   assert.equal(r.values.okcTotal?.value, 9350);
@@ -158,7 +159,7 @@ test("örnek Z: iki oran ve nakit + kart kimlikleri alanları doğrular; KASA NA
 
 test("personelin yanıtı: kümülatif, toplam dışı tahsilat ve yöneticinin satırları yok (D17)", () => {
   const raw = z({ outside: [{ label: "FATURALI SATIŞ", amount: A(1250) }], voids: A(85) });
-  const admin = normalizeOkc(raw, { day: DAY, prev: PREV });
+  const admin = normalizeOkc(raw, { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.ok(admin.checks.some((c) => c.admin && c.text.includes("toplam dışında 1.250\u00a0₺")));
   assert.ok(admin.checks.some((c) => c.admin && c.text.includes("85\u00a0₺ fiş iptali")));
   const staff = toStaffReading(admin);
@@ -173,9 +174,9 @@ test("personelin yanıtı: kümülatif, toplam dışı tahsilat ve yöneticinin 
 // ---------------------------------------------------------------- toleranslar
 
 test("K1 toleransı: 0,04\u00a0₺ tutar, 0,06\u00a0₺ tutmaz (toplam K4 ile doğrulanmış kalır)", () => {
-  const held = okcChecks(fig({ groups: [{ rate: 10, total: 8110.04, vat: 737.27 }, { rate: 20, total: 1240, vat: 206.67 }] }), NO_PREV);
+  const held = okcChecks(fig({ groups: [{ rate: 10, total: 8110.04, vat: 737.27 }, { rate: 20, total: 1240, vat: 206.67 }] }), NO_PREV, ANA_PARA_BICIMI);
   assert.equal(held.status.okcT10, "confirmed");
-  const broke = okcChecks(fig({ groups: [{ rate: 10, total: 8110.06, vat: 737.27 }, { rate: 20, total: 1240, vat: 206.67 }] }), NO_PREV);
+  const broke = okcChecks(fig({ groups: [{ rate: 10, total: 8110.06, vat: 737.27 }, { rate: 20, total: 1240, vat: 206.67 }] }), NO_PREV, ANA_PARA_BICIMI);
   assert.equal(broke.status.okcT10, "failed");
   assert.equal(broke.status.okcT20, "failed");
   assert.equal(broke.status.okcTotal, "confirmed", "K4 (nakit + kart) doğruladı; K1 yalnız oranları düşürür");
@@ -186,21 +187,21 @@ test("K3 payı fiş sayısıyla büyür: 300 fişte 1,50\u00a0₺", () => {
   assert.equal(vatTol(300), 1.5);
   assert.equal(vatTol(null), 1);
   assert.equal(vatTol(2), 0.05);
-  const ok = okcChecks(fig({ receipts: 300, vatTotal: 945.34, groups: [{ rate: 10, total: 8110, vat: 738.67 }, { rate: 20, total: 1240, vat: 206.67 }] }), NO_PREV);
+  const ok = okcChecks(fig({ receipts: 300, vatTotal: 945.34, groups: [{ rate: 10, total: 8110, vat: 738.67 }, { rate: 20, total: 1240, vat: 206.67 }] }), NO_PREV, ANA_PARA_BICIMI);
   assert.ok(!ok.checks.some((c) => c.key === "k3-10"));
-  const bad = okcChecks(fig({ receipts: 300, groups: [{ rate: 10, total: 8110, vat: 738.87 }, { rate: 20, total: 1240, vat: 206.67 }] }), NO_PREV);
+  const bad = okcChecks(fig({ receipts: 300, groups: [{ rate: 10, total: 8110, vat: 738.87 }, { rate: 20, total: 1240, vat: 206.67 }] }), NO_PREV, ANA_PARA_BICIMI);
   assert.ok(bad.checks.some((c) => c.key === "k3-10" && c.text === "%10 KDV'si 738,87\u00a0₺; bu toplamdan beklenen 737,27\u00a0₺. Rakamlardan biri yanlış okunmuş olabilir."));
   // K1 %10 toplamını doğruladı: K3 suçu doğrulanmamış KDV'de bulur
   assert.equal(bad.status.okcT10, "confirmed");
   assert.equal(bad.status.okcV10, "failed");
   // İki ucu da başka kimliklerle doğrulanmışsa K3 ikisini de düşürür (çelişki)
-  const both = okcChecks(fig({ receipts: 300, vatTotal: 945.54, groups: [{ rate: 10, total: 8110, vat: 738.87 }, { rate: 20, total: 1240, vat: 206.67 }] }), NO_PREV);
+  const both = okcChecks(fig({ receipts: 300, vatTotal: 945.54, groups: [{ rate: 10, total: 8110, vat: 738.87 }, { rate: 20, total: 1240, vat: 206.67 }] }), NO_PREV, ANA_PARA_BICIMI);
   assert.equal(both.status.okcT10, "failed");
   assert.equal(both.status.okcV10, "failed");
 });
 
 test("K3 hiçbir alanı doğrulamaz ve 143 fişte toplamdaki 5\u00a0₺'lik hatayı göremez (yalnız çürütür)", () => {
-  const r = okcChecks(fig({ receipts: 143, total: 8115, vatTotal: 737.27, groups: [{ rate: 10, total: 8115, vat: 737.27 }], cash: 0, card: 8115 }), NO_PREV);
+  const r = okcChecks(fig({ receipts: 143, total: 8115, vatTotal: 737.27, groups: [{ rate: 10, total: 8115, vat: 737.27 }], cash: 0, card: 8115 }), NO_PREV, ANA_PARA_BICIMI);
   assert.ok(!r.checks.some((c) => c.key.startsWith("k3")));
   assert.equal(r.status.okcT10, undefined);
   assert.equal(r.status.okcV10, undefined);
@@ -208,10 +209,10 @@ test("K3 hiçbir alanı doğrulamaz ve 143 fişte toplamdaki 5\u00a0₺'lik hata
 });
 
 test("K4: yazarkasa dışı tahsilat ödemelerin fazlasını açıklar", () => {
-  const r = okcChecks(fig({ other: 1250, outside: 1250 }), NO_PREV);
+  const r = okcChecks(fig({ other: 1250, outside: 1250 }), NO_PREV, ANA_PARA_BICIMI);
   assert.equal(r.status.okcCash, "confirmed");
   assert.equal(r.status.okcOther, "confirmed");
-  const bad = okcChecks(fig({ other: 1250 }), NO_PREV);
+  const bad = okcChecks(fig({ other: 1250 }), NO_PREV, ANA_PARA_BICIMI);
   assert.equal(bad.status.okcOther, "failed");
   // Fazlanın tutarı personelin metninde yok (toplam dışı tahsilatın tutarı olabilir, D17); yöneticinin satırında var
   assert.equal(bad.reasons.okcOther, "Nakit, kart ve öteki ödemeler toplanınca günlük toplamdan fazla çıkıyor; fişle karşılaştırın.");
@@ -222,22 +223,22 @@ test("K4: yazarkasa dışı tahsilat ödemelerin fazlasını açıklar", () => {
 
 test("kopya kimlikler: tek oranlı ve tek ödemeli günde aynı yanlış üç yerde tutar ama alan doğrulanmaz", () => {
   // 9.350 soluk basılmış, üç yerde 9.530 okunmuş: K1, K2, K4 tutar (aynı rakamın kopyaları)
-  const r = normalizeOkc(single(9530, "medium"), { day: DAY, prev: { z: null } });
+  const r = normalizeOkc(single(9530, "medium"), { day: DAY, prev: { z: null } }, ANA_PARA_BICIMI);
   for (const f of ["okcTotal", "okcT10", "okcV10", "okcVatTotal", "okcCard"] as const) assert.equal(r.values[f]?.status, undefined, f);
   const plan = prefillPlan(r, emptyForm(), ON);
   const total = plan.fill.find((f) => f.field === "okcTotal");
   assert.equal(total?.warn, UNSURE_TEXT, "orta güvende turuncu dolar");
   // İki oranlı, nakit + kartlı gün: orta güvende de mavi dolar
-  const two = normalizeOkc(z({ dailyTotal: A(9350, "medium") }), { day: DAY, prev: { z: null } });
+  const two = normalizeOkc(z({ dailyTotal: A(9350, "medium") }), { day: DAY, prev: { z: null } }, ANA_PARA_BICIMI);
   assert.equal(two.values.okcTotal?.status, "confirmed");
   assert.equal(prefillPlan(two, emptyForm(), ON).fill.find((f) => f.field === "okcTotal")?.warn, null);
 });
 
 test("tek ödemeli gün (hepsi kart) K4 ile doğrulanmaz; iki ödeme türüyle doğrular", () => {
-  const one = okcChecks(fig({ cash: 0, card: 9350 }), NO_PREV);
+  const one = okcChecks(fig({ cash: 0, card: 9350 }), NO_PREV, ANA_PARA_BICIMI);
   assert.equal(one.status.okcCard, undefined);
   assert.equal(one.status.okcTotal, "confirmed", "iki oran (K1) hâlâ doğrular");
-  const oneRate = okcChecks(fig({ cash: 0, card: 9350, groups: [{ rate: 10, total: 9350, vat: 850 }], vatTotal: 850 }), NO_PREV);
+  const oneRate = okcChecks(fig({ cash: 0, card: 9350, groups: [{ rate: 10, total: 9350, vat: 850 }], vatTotal: 850 }), NO_PREV, ANA_PARA_BICIMI);
   assert.equal(oneRate.status.okcTotal, undefined);
   assert.equal(oneRate.status.okcT10, undefined);
 });
@@ -254,6 +255,7 @@ test("kart satırı olmayan cihaz: kart = Σ banka satırları ve yöneticiye bi
       ],
     }),
     { day: DAY, prev: PREV },
+    ANA_PARA_BICIMI,
   );
   assert.equal(r.values.okcCard?.value, 6900);
   assert.equal(r.values.okcCard?.status, "confirmed");
@@ -269,6 +271,7 @@ test("kart satırı olmayan cihaz: kart = Σ banka satırları ve yöneticiye bi
       ],
     }),
     { day: DAY, prev: PREV },
+    ANA_PARA_BICIMI,
   );
   assert.equal(mismatch.values.okcCard?.value, 6900);
   assert.ok(mismatch.checks.some((c) => c.text === "Banka satırlarının toplamı kart satırını tutmuyor; kartı fişle karşılaştırın."));
@@ -278,7 +281,7 @@ test("kart satırı olmayan cihaz: kart = Σ banka satırları ve yöneticiye bi
 
 test("tuzak: kümülatif günlük diye okunmuş (eşitlik, K1, büyüklük, K6)", () => {
   const raw = z({ dailyTotal: A(1_259_350), totalVat: A(118_943.94) });
-  const r = normalizeOkc(raw, { day: DAY, prev: PREV, recentTotals: [9000, 9500, 10000, 8800] });
+  const r = normalizeOkc(raw, { day: DAY, prev: PREV, recentTotals: [9000, 9500, 10000, 8800] }, ANA_PARA_BICIMI);
   assert.equal(r.values.okcTotal?.status, "failed");
   assert.equal(r.values.okcVatTotal?.status, "failed");
   const admin = r.checks.filter((c) => c.admin).map((c) => c.text);
@@ -293,28 +296,28 @@ test("tuzak: kümülatif günlük diye okunmuş (eşitlik, K1, büyüklük, K6)"
 });
 
 test("tuzak: GENEL TOPLAM yalnız iki ayrı rakamla doğrulanırsa kabul", () => {
-  const lone = okcChecks(fig({ totalLabel: "GENEL TOPLAM", cash: 0, card: 9350, groups: [{ rate: 10, total: 9350, vat: 850 }], vatTotal: 850 }), NO_PREV);
+  const lone = okcChecks(fig({ totalLabel: "GENEL TOPLAM", cash: 0, card: 9350, groups: [{ rate: 10, total: 9350, vat: 850 }], vatTotal: 850 }), NO_PREV, ANA_PARA_BICIMI);
   assert.equal(lone.status.okcTotal, "failed");
   assert.ok(lone.checks.some((c) => c.key === "general-total"));
-  const backed = okcChecks(fig({ totalLabel: "GENEL TOPLAM" }), NO_PREV);
+  const backed = okcChecks(fig({ totalLabel: "GENEL TOPLAM" }), NO_PREV, ANA_PARA_BICIMI);
   assert.equal(backed.status.okcTotal, "confirmed");
 });
 
 test("tuzak: MATRAH grup toplamı diye, TOPKDV grup toplamı diye", () => {
-  const base = okcChecks(fig({ groups: [{ rate: 10, total: 7372.73, vat: 737.27 }, { rate: 20, total: 1240, vat: 206.67 }] }), NO_PREV);
+  const base = okcChecks(fig({ groups: [{ rate: 10, total: 7372.73, vat: 737.27 }, { rate: 20, total: 1240, vat: 206.67 }] }), NO_PREV, ANA_PARA_BICIMI);
   assert.equal(base.status.okcT10, "failed");
   assert.equal(base.status.okcV10, "confirmed", "K2 doğruladı: K3 suçu toplamda bulur");
   assert.equal(base.status.okcTotal, "confirmed");
   assert.ok(base.checks.some((c) => c.key === "k3-10"));
-  const vat = okcChecks(fig({ groups: [{ rate: 10, total: 737.27, vat: 737.27 }, { rate: 20, total: 1240, vat: 206.67 }] }), NO_PREV);
+  const vat = okcChecks(fig({ groups: [{ rate: 10, total: 737.27, vat: 737.27 }, { rate: 20, total: 1240, vat: 206.67 }] }), NO_PREV, ANA_PARA_BICIMI);
   assert.equal(vat.status.okcT10, "failed");
   // MATRAH basılı ve grup toplamı yerine MATRAH okunmuş: MATRAH + KDV = toplam tutmaz
-  const printed = okcChecks(fig({ groups: [{ rate: 10, total: 8110, vat: 737.27, base: 8110 }, { rate: 20, total: 1240, vat: 206.67, base: 1033.33 }] }), NO_PREV);
+  const printed = okcChecks(fig({ groups: [{ rate: 10, total: 8110, vat: 737.27, base: 8110 }, { rate: 20, total: 1240, vat: 206.67, base: 1033.33 }] }), NO_PREV, ANA_PARA_BICIMI);
   assert.ok(printed.checks.some((c) => c.key === "k3b-10"));
 });
 
 test("tuzak: kart satırı toplam diye, banka alt satırı iki kez, adet tutar diye", () => {
-  const cardAsTotal = okcChecks(fig({ total: 6900 }), NO_PREV);
+  const cardAsTotal = okcChecks(fig({ total: 6900 }), NO_PREV, ANA_PARA_BICIMI);
   assert.equal(cardAsTotal.status.okcTotal, "failed");
   const twice = normalizeOkc(
     z({
@@ -325,40 +328,41 @@ test("tuzak: kart satırı toplam diye, banka alt satırı iki kez, adet tutar d
       ],
     }),
     { day: DAY, prev: { z: null } },
+    ANA_PARA_BICIMI,
   );
   assert.equal(twice.values.okcCard?.value, 13800);
   assert.equal(twice.values.okcCard?.status, "failed");
   assert.equal(twice.values.okcTotal?.status, "confirmed", "oranlar doğruladı");
-  const count = okcChecks(fig({ card: 31 }), NO_PREV);
+  const count = okcChecks(fig({ card: 31 }), NO_PREV, ANA_PARA_BICIMI);
   assert.equal(count.status.okcCard, "failed");
   assert.equal(count.status.okcCash, "failed");
 });
 
 test("tuzak: virgül kaybı (×100), iptal ikinci kez düşülmüş, soluk 3/8", () => {
   for (const total of [935_000, 9265, 9850]) {
-    const r = okcChecks(fig({ total }), { prev: { z: null }, recentTotals: [9000, 9500, 10000] });
+    const r = okcChecks(fig({ total }), { prev: { z: null }, recentTotals: [9000, 9500, 10000] }, ANA_PARA_BICIMI);
     assert.equal(r.status.okcTotal, "failed", String(total));
   }
-  const comma = okcChecks(fig({ total: 935_000 }), NO_PREV);
+  const comma = okcChecks(fig({ total: 935_000 }), NO_PREV, ANA_PARA_BICIMI);
   assert.equal(comma.status.okcVatTotal, "failed", "K5: KDV oranı aralık dışında");
   assert.ok(comma.checks.some((c) => c.key === "k5" && c.text.includes("%9–%17 olmalı")));
 });
 
 test("tuzak: FİŞ NO / EKÜ NO Z no diye (önceki Z'den küçük), TOPLAM FİŞ ADEDİ yalnız sınırda", () => {
-  const r = okcChecks(fig({ zNo: "0001" }), { prev: PREV });
+  const r = okcChecks(fig({ zNo: "0001" }), { prev: PREV }, ANA_PARA_BICIMI);
   assert.equal(r.status.okcZNo, "failed");
   assert.ok(r.checks.some((c) => c.text === "Z no (0001) önceki yazarkasa Z'sinden (0100) küçük; eski bir Z raporu ya da FİŞ NO / EKÜ NO okunmuş olabilir."));
   assert.equal(r.reasons.okcZNo, "Z no (0001) önceki Z'den (0100) büyük olmalı.");
-  assert.equal(okcChecks(fig({ receipts: 71 }), NO_PREV).status.okcReceipts, undefined);
-  const k9 = okcChecks(fig({ receipts: 71_000 }), NO_PREV);
+  assert.equal(okcChecks(fig({ receipts: 71 }), NO_PREV, ANA_PARA_BICIMI).status.okcReceipts, undefined);
+  const k9 = okcChecks(fig({ receipts: 71_000 }), NO_PREV, ANA_PARA_BICIMI);
   assert.equal(k9.status.okcReceipts, "failed");
   assert.ok(k9.checks.some((c) => c.text === "Fiş sayısı alışılmadık (71.000); fişe bakın."));
 });
 
 test("tuzak: eski oran (%18) satırında tutar, alışılmadık oran", () => {
-  const r = okcChecks(fig({ total: 9450, cash: 2550, groups: [{ rate: 10, total: 8110, vat: 737.27 }, { rate: 20, total: 1240, vat: 206.67 }, { rate: 18, total: 100, vat: 15.25 }], vatTotal: 959.19 }), NO_PREV);
+  const r = okcChecks(fig({ total: 9450, cash: 2550, groups: [{ rate: 10, total: 8110, vat: 737.27 }, { rate: 20, total: 1240, vat: 206.67 }, { rate: 18, total: 100, vat: 15.25 }], vatTotal: 959.19 }), NO_PREV, ANA_PARA_BICIMI);
   assert.ok(r.checks.some((c) => c.text === "Eski KDV oranı (%18) satırında tutar var; fişe bakın."));
-  const odd = okcChecks(fig({ groups: [{ rate: 10, total: 8110, vat: 737.27 }, { rate: 7, total: 1240, vat: 81.12 }], vatTotal: 818.39 }), NO_PREV);
+  const odd = okcChecks(fig({ groups: [{ rate: 10, total: 8110, vat: 737.27 }, { rate: 7, total: 1240, vat: 81.12 }], vatTotal: 818.39 }), NO_PREV, ANA_PARA_BICIMI);
   assert.ok(odd.checks.some((c) => c.key === "k8-7"));
 });
 
@@ -366,7 +370,7 @@ test("tuzak: eski oran (%18) satırında tutar, alışılmadık oran", () => {
 
 test("alan durumu: tutmadı > doğrulandı > denetlenemedi; tutmayan dolmaz, nedeniyle öneri olur", () => {
   // %10 toplam yanlış: K1 tutmaz (oranlar düşer), K4 toplamı doğrular
-  const r = normalizeOkc(z({ kdvGroups: [{ rate: 10, total: A(8150), vat: A(737.27), base: null }, { rate: 20, total: A(1240), vat: A(206.67), base: null }] }), { day: DAY, prev: PREV });
+  const r = normalizeOkc(z({ kdvGroups: [{ rate: 10, total: A(8150), vat: A(737.27), base: null }, { rate: 20, total: A(1240), vat: A(206.67), base: null }] }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.equal(r.values.okcT10?.status, "failed");
   assert.equal(r.values.okcTotal?.status, "confirmed");
   const plan = prefillPlan(r, emptyForm(), ON);
@@ -378,11 +382,11 @@ test("alan durumu: tutmadı > doğrulandı > denetlenemedi; tutmayan dolmaz, ned
   assert.equal(okcNeedsHalves(r), false);
   assert.equal(prefillSummary("kasa-okc", plan), `Banka POS Z raporundan dolduruldu: ${plan.fill.length} alan. Turuncu olanları fişle karşılaştırıp gönderin.`);
   // Düşük güvenli temel alan: üst / alt yarı önerisi
-  assert.equal(okcNeedsHalves(normalizeOkc(z({ dailyTotal: A(9350, "low") }), { day: DAY, prev: PREV })), true);
+  assert.equal(okcNeedsHalves(normalizeOkc(z({ dailyTotal: A(9350, "low") }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI)), true);
 });
 
 test("kaydedilen rapor: yazarkasa alanları kendi anahtarlarıyla karşılaştırılır, eski kasanınkilerle değil; tutmayan alan özürlü", () => {
-  const r = normalizeOkc(z(), { day: DAY, prev: PREV });
+  const r = normalizeOkc(z(), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   const base = { zTotal: 10_785.5, cash: 2450, card: 6900, mealCard: 0, online: 1000, other: 435.5, offRevenue: null, zNo: "0412", receipts: 52, bankPos: null };
   const same = savedFields({ ...base, okcZNo: "101", okcReceipts: 40, okcTotal: 9350, okcVatTotal: 943.94, okcCash: 2450, okcCard: 6900, okcVat: [{ rate: 10, total: 8110, vat: 737.27 }, { rate: 20, total: 1240, vat: 206.67 }] });
   assert.deepEqual(photoDiffs([r], same), []);
@@ -390,13 +394,13 @@ test("kaydedilen rapor: yazarkasa alanları kendi anahtarlarıyla karşılaştı
   assert.deepEqual(diff.map((d) => [d.field, d.label]), [["okcTotal", "Günlük toplam"]]);
   // Yazarkasa bölümü boş eski rapor: yazarkasa anahtarı karşılaştırılmaz
   assert.ok(!("okcTotal" in savedFields(base)));
-  const failedRead = normalizeOkc(z({ dailyTotal: A(1_259_350) }), { day: DAY, prev: PREV });
+  const failedRead = normalizeOkc(z({ dailyTotal: A(1_259_350) }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   const d = photoDiffs([failedRead], same).find((x) => x.field === "okcTotal");
   assert.equal(d?.excused, true);
 });
 
 test("kaydedilen rapor: Ayrıntılar boş bırakıldıysa (doldurma kapısı kapalı) fiş sayısı, KDV ve döküm farklı sayılmaz", () => {
-  const r = normalizeOkc(z(), { day: DAY, prev: PREV });
+  const r = normalizeOkc(z(), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   const base = { zTotal: 10_785.5, cash: 2450, card: 6900, mealCard: 0, online: 1000, other: 435.5, offRevenue: null, zNo: "0412", receipts: 52, bankPos: null };
   // Yalnız dört ana alan: alarm yok, fotoğraf kaldırılabilir kalır
   const four = savedFields({ ...base, okcZNo: "0101", okcTotal: 9350, okcCash: 2450, okcCard: 6900 });
@@ -414,26 +418,26 @@ test("kaydedilen rapor: Ayrıntılar boş bırakıldıysa (doldurma kapısı kap
 // ---------------------------------------------------------------- Z no sürekliliği
 
 test("Z no: +1 doğrular, +2 bilgi (önceki gün ise uyarı), aynı okumayı durdurur, küçük tutmadı, önceki yok", () => {
-  assert.equal(okcChecks(fig(), { prev: { z: { date: "2026-10-23", zNo: "0100" } }, day: DAY }).status.okcZNo, "confirmed");
-  const gap = okcChecks(fig({ zNo: "0102" }), { prev: { z: { date: "2026-10-20", zNo: "0100" } }, day: DAY });
+  assert.equal(okcChecks(fig(), { prev: { z: { date: "2026-10-23", zNo: "0100" } }, day: DAY }, ANA_PARA_BICIMI).status.okcZNo, "confirmed");
+  const gap = okcChecks(fig({ zNo: "0102" }), { prev: { z: { date: "2026-10-20", zNo: "0100" } }, day: DAY }, ANA_PARA_BICIMI);
   assert.equal(gap.status.okcZNo, undefined);
   const g = gap.checks.find((c) => c.key === "zno-gap");
   assert.equal(g?.level, "info");
   assert.equal(g?.text, "Önceki yazarkasa Z'si 0100 (20 Ekim); bu 0102. Arada 1 Z raporu girilmemiş.");
   assert.equal(g?.staff, "Önceki Z 0100; bu 0102. Arada bir Z raporu girilmemiş olabilir.");
-  const twice = okcChecks(fig({ zNo: "0102" }), { prev: { z: { date: "2026-10-23", zNo: "0100" } }, day: DAY });
+  const twice = okcChecks(fig({ zNo: "0102" }), { prev: { z: { date: "2026-10-23", zNo: "0100" } }, day: DAY }, ANA_PARA_BICIMI);
   const t = twice.checks.find((c) => c.key === "zno-gap");
   assert.equal(t?.level, "warn");
   assert.ok(t?.text.endsWith("Bir günde iki Z alınmış ya da Z no yanlış okunmuş olabilir."));
 
-  const same = normalizeOkc(z({ zNo: { text: "0100", value: 100, confidence: "high" } }), { day: DAY, prev: PREV });
+  const same = normalizeOkc(z({ zNo: { text: "0100", value: 100, confidence: "high" } }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   const stop = "Bu Z no (0100) 23 Ekim raporunda da var; dünkü Z raporu olabilir.";
   assert.ok(same.checks.some((c) => c.whole && c.text === stop && !c.admin));
   assert.ok(Object.values(same.values).every((v) => v?.status === "failed"));
   assert.equal(prefillPlan(same, emptyForm(), ON).fill.length, 0);
 
-  assert.equal(okcChecks(fig({ zNo: "0099" }), { prev: PREV }).status.okcZNo, "failed");
-  assert.equal(okcChecks(fig(), NO_PREV).status.okcZNo, undefined);
+  assert.equal(okcChecks(fig({ zNo: "0099" }), { prev: PREV }, ANA_PARA_BICIMI).status.okcZNo, "failed");
+  assert.equal(okcChecks(fig(), NO_PREV, ANA_PARA_BICIMI).status.okcZNo, undefined);
 });
 
 // ---------------------------------------------------------------- kümülatifin saklanması
@@ -451,11 +455,11 @@ test("kümülatif: zincir tutuyor → saklanır; önceki yok → saklanır; tutm
   // Ertesi gün doğru okunmuş: zincir hâlâ 0100'e bağlı (aralık 2), kümülatif büyümüş → saklanır, toplam "tutmadı" olmaz
   const next = { savedZNo: "0102", savedTotal: 9000, readZNo: "0102", readTotal: 9000, readVatTotal: 818.18, cumTotal: 1_268_350, cumVat: 119_762.12, outside: null, prevCum: PREV.cum };
   assert.equal(okcCumulativeToStore(next).basis, "gap");
-  const day2 = okcChecks(fig({ zNo: "0102", total: 9000, vatTotal: 818.18, groups: [{ rate: 10, total: 9000, vat: 818.18 }], cash: 0, card: 9000, cumTotal: 1_268_350 }), { prev: { z: { date: DAY, zNo: "0101" }, cum: PREV.cum }, day: "2026-10-25" });
+  const day2 = okcChecks(fig({ zNo: "0102", total: 9000, vatTotal: 818.18, groups: [{ rate: 10, total: 9000, vat: 818.18 }], cash: 0, card: 9000, cumTotal: 1_268_350 }), { prev: { z: { date: DAY, zNo: "0101" }, cum: PREV.cum }, day: "2026-10-25" }, ANA_PARA_BICIMI);
   assert.notEqual(day2.status.okcTotal, "failed");
   assert.ok(!day2.checks.some((c) => c.key === "k6"));
   // Aralıkta kümülatif günlük toplamdan az büyümüş: çürütür
-  const shrink = okcChecks(fig({ zNo: "0102", cumTotal: 1_255_000 }), { prev: { z: null, cum: PREV.cum } });
+  const shrink = okcChecks(fig({ zNo: "0102", cumTotal: 1_255_000 }), { prev: { z: null, cum: PREV.cum } }, ANA_PARA_BICIMI);
   assert.ok(shrink.checks.some((c) => c.key === "k6"));
 
   // Elle düzeltilmiş rapor (okuma kaydedilenle aynı değil): üçü de boş
@@ -475,53 +479,53 @@ test("kümülatif: cihaz değişti / sayaç sıfırlandı (Z no ve kümülatif k
   assert.equal(okcCumulativeToStore({ ...day1, cumTotal: 9_809_000 }).basis, null);
 
   const one = fig({ zNo: "0001", total: 9000, vatTotal: 818.18, groups: [{ rate: 10, total: 9000, vat: 818.18 }], cash: 2000, card: 7000, cumTotal: 9000, cumVat: 818.18 });
-  const res = okcChecks(one, { prev: { z: { date: "2026-10-23", zNo: "1500" }, cum: old }, day: DAY });
+  const res = okcChecks(one, { prev: { z: { date: "2026-10-23", zNo: "1500" }, cum: old }, day: DAY }, ANA_PARA_BICIMI);
   assert.notEqual(res.status.okcTotal, "failed");
   assert.notEqual(res.status.okcZNo, "failed");
   assert.ok(!res.checks.some((c) => c.key === "cum-same" || c.key === "zno-low"), JSON.stringify(res.checks));
   assert.equal(res.checks.find((c) => c.key === "zno-reset")?.level, "info");
   // Kümülatif yoksa (ya da büyükse) küçük Z no tutmadı kalır
-  assert.equal(okcChecks({ ...one, cumTotal: null }, { prev: { z: { date: "2026-10-23", zNo: "1500" }, cum: old }, day: DAY }).status.okcZNo, "failed");
+  assert.equal(okcChecks({ ...one, cumTotal: null }, { prev: { z: { date: "2026-10-23", zNo: "1500" }, cum: old }, day: DAY }, ANA_PARA_BICIMI).status.okcZNo, "failed");
 });
 
 // ---------------------------------------------------------------- tarih
 
 test("tarih: gece 00:30 Z'si önceki güne; ertesi sabah yalnız istisna açıkken; başka gün bütünü şüpheli yapar", () => {
-  const night = normalizeOkc(z({ date: "2026-10-25", time: "00:30" }), { day: DAY, prev: PREV });
+  const night = normalizeOkc(z({ date: "2026-10-25", time: "00:30" }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.equal(night.printedDay, DAY);
   assert.ok(!night.checks.some((c) => c.whole));
 
   const morning = z({ date: "2026-10-25", time: "09:12" });
-  const on = normalizeOkc(morning, { day: DAY, prev: PREV, nextMorningZ: true });
+  const on = normalizeOkc(morning, { day: DAY, prev: PREV, nextMorningZ: true }, ANA_PARA_BICIMI);
   assert.ok(on.checks.some((c) => c.admin && c.text === "Z ertesi sabah alınmış (25 Ekim 09:12); bu güne yazıldı."));
   assert.ok(!on.checks.some((c) => c.whole));
-  const off = normalizeOkc(morning, { day: DAY, prev: PREV });
+  const off = normalizeOkc(morning, { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.ok(off.checks.some((c) => c.whole && c.text.startsWith("Fişteki tarih")));
 
-  const other = normalizeOkc(z({ date: "2026-10-20" }), { day: DAY, prev: PREV });
+  const other = normalizeOkc(z({ date: "2026-10-20" }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.ok(other.checks.some((c) => c.whole));
-  const unsure = normalizeOkc(z({ date: "2026-10-20", dateConfidence: "low" }), { day: DAY, prev: PREV });
+  const unsure = normalizeOkc(z({ date: "2026-10-20", dateConfidence: "low" }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.ok(!unsure.checks.some((c) => c.whole));
 });
 
 // ---------------------------------------------------------------- belge türleri
 
 test("belge türü: X raporu, dönem raporu, eski kasa Z'si (BİLGİ FİŞİ dahil) ve başka belge alan doldurmaz", () => {
-  const x = normalizeOkc(z({ documentType: "x_report" }), { day: DAY, prev: PREV });
+  const x = normalizeOkc(z({ documentType: "x_report" }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.equal(x.ok, false);
   assert.equal(x.error, "Bu bir X raporu (gün içi) gibi görünüyor; yazarkasadan Z raporunu alıp çekin.");
   assert.deepEqual(x.values, {});
-  assert.equal(normalizeOkc(z({ documentType: "period_report" }), { day: DAY, prev: PREV }).error, "Bu bir mali hafıza / dönem raporu gibi görünüyor; günün Z raporunu çekin.");
-  const sw = normalizeOkc(z({ documentType: "software_z", title: "BİLGİ FİŞİ" }), { day: DAY, prev: PREV });
+  assert.equal(normalizeOkc(z({ documentType: "period_report" }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI).error, "Bu bir mali hafıza / dönem raporu gibi görünüyor; günün Z raporunu çekin.");
+  const sw = normalizeOkc(z({ documentType: "software_z", title: "BİLGİ FİŞİ" }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.equal(sw.error, "Bu eski kasanın Z raporu gibi görünüyor.");
   assert.equal(sw.switchTo, "kasa-z");
-  assert.equal(normalizeOkc(z({ documentType: "other" }), { day: DAY, prev: PREV }).error, "Bu başka bir belge gibi görünüyor. Yazarkasanın Z raporunun fotoğrafını çekin.");
-  assert.equal(normalizeOkc(z({ readable: false }), { day: DAY, prev: PREV }).ok, false);
+  assert.equal(normalizeOkc(z({ documentType: "other" }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI).error, "Bu başka bir belge gibi görünüyor. Yazarkasanın Z raporunun fotoğrafını çekin.");
+  assert.equal(normalizeOkc(z({ readable: false }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI).ok, false);
 });
 
 test("banka gün sonu: yalnız fişse yalnız Banka gün sonu; Z ile aynı şeritte iki fiş toplanır", () => {
   const slip = (net: number, bank: string) => ({ bank, batchNo: "112", date: DAY, salesTotal: A(net), refundTotal: NONE, netTotal: A(net), transactionCount: 10 });
-  const only = normalizeOkc(z({ documentType: "batch_slip", batches: [slip(6900, "ÖRNEKBANK")] }), { day: DAY, prev: PREV });
+  const only = normalizeOkc(z({ documentType: "batch_slip", batches: [slip(6900, "ÖRNEKBANK")] }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.equal(only.ok, true);
   assert.deepEqual(Object.keys(only.values), ["bankPos"]);
   assert.equal(only.values.bankPos?.value, 6900);
@@ -533,11 +537,11 @@ test("banka gün sonu: yalnız fişse yalnız Banka gün sonu; Z ile aynı şeri
   assert.equal(prefillSummary("kasa-okc", offPlan), "Banka gün sonu fişi okundu; turuncu alanı fişle karşılaştırıp yazın.");
   assert.equal(prefillSummary("kasa-okc", prefillPlan(only, { ...emptyForm(), bankPos: "6800" })), "Banka gün sonu fişi okundu; Banka gün sonu yazdığınızdan farklı.");
 
-  const both = normalizeOkc(z({ batches: [slip(4000, "GARANTİ"), slip(2900, "YAPI KREDİ")] }), { day: DAY, prev: PREV });
+  const both = normalizeOkc(z({ batches: [slip(4000, "GARANTİ"), slip(2900, "YAPI KREDİ")] }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.equal(both.values.bankPos?.value, 6900);
   assert.equal(both.values.okcTotal?.status, "confirmed");
   assert.ok(both.checks.some((c) => c.text === "2 banka gün sonu toplandı: 6.900\u00a0₺."));
-  const one = normalizeOkc(z({ batches: [slip(6900, "ÖRNEKBANK")] }), { day: DAY, prev: PREV });
+  const one = normalizeOkc(z({ batches: [slip(6900, "ÖRNEKBANK")] }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.ok(toStaffReading(one).checks.some((c) => c.text === "Aynı fişte banka gün sonu da var: Banka gün sonu 6.900\u00a0₺."));
 });
 
@@ -545,34 +549,34 @@ test("banka gün sonu fişi tek tarih uyarısı verir; ertesi sabah basılmış 
   const slip = (date: string) => ({ bank: "ÖRNEKBANK", batchNo: "112", date, salesTotal: A(6900), refundTotal: NONE, netTotal: A(6900), transactionCount: 10 });
   const dayWarnings = (r: CashReading) => r.checks.filter((c) => /tarih/i.test(c.text));
   // Üç gün kaymış fiş: partinin ve başlığın tarihi aynı, tek uyarı
-  const late = normalizeOkc(z({ documentType: "batch_slip", date: "2026-10-27", time: "23:10", batches: [slip("2026-10-27")] }), { day: DAY, prev: PREV });
+  const late = normalizeOkc(z({ documentType: "batch_slip", date: "2026-10-27", time: "23:10", batches: [slip("2026-10-27")] }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.equal(dayWarnings(late).length, 1, JSON.stringify(late.checks));
   assert.equal(late.checks.filter((c) => c.level === "warn").length, 1);
   // Ertesi sabah 10:00'da basılmış fiş: ne parti ne başlık uyarır
-  const morning = normalizeOkc(z({ documentType: "batch_slip", date: "2026-10-25", time: "10:00", batches: [slip("2026-10-25")] }), { day: DAY, prev: PREV });
+  const morning = normalizeOkc(z({ documentType: "batch_slip", date: "2026-10-25", time: "10:00", batches: [slip("2026-10-25")] }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.deepEqual(dayWarnings(morning), []);
   // Partide tarih yok: başlık tarihi yine tek uyarıyla denetlenir (bütün okumaya dair)
-  const noBatchDay = normalizeOkc(z({ documentType: "batch_slip", date: "2026-10-20", time: "23:10", batches: [{ ...slip(DAY), date: null }] }), { day: DAY, prev: PREV });
+  const noBatchDay = normalizeOkc(z({ documentType: "batch_slip", date: "2026-10-20", time: "23:10", batches: [{ ...slip(DAY), date: null }] }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.equal(dayWarnings(noBatchDay).length, 1);
   assert.equal(dayWarnings(noBatchDay)[0].whole, true);
   // Tarihi düşük güvende okunmuşsa başlık uyarmaz
-  const unsure = normalizeOkc(z({ documentType: "batch_slip", date: "2026-10-20", dateConfidence: "low", batches: [{ ...slip(DAY), date: null }] }), { day: DAY, prev: PREV });
+  const unsure = normalizeOkc(z({ documentType: "batch_slip", date: "2026-10-20", dateConfidence: "low", batches: [{ ...slip(DAY), date: null }] }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.deepEqual(dayWarnings(unsure), []);
   // İki POS'un partisi aynı yanlış günden: yine tek uyarı (kutunun dört satırından ikisi aynı uyarı olmasın)
   const twoBanks = [slip("2026-10-27"), { ...slip("2026-10-27"), bank: "BAŞKABANK", batchNo: "7" }];
-  const both = normalizeOkc(z({ documentType: "batch_slip", date: "2026-10-27", time: "23:10", batches: twoBanks }), { day: DAY, prev: PREV });
+  const both = normalizeOkc(z({ documentType: "batch_slip", date: "2026-10-27", time: "23:10", batches: twoBanks }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.equal(dayWarnings(both).length, 1, JSON.stringify(both.checks));
   assert.ok(both.checks.some((c) => /2 banka gün sonu toplandı/.test(c.text)));
   // Z raporunun içindeki partiler de aynı kuralla
-  const inZ = normalizeOkc(z({ batches: twoBanks }), { day: DAY, prev: PREV });
+  const inZ = normalizeOkc(z({ batches: twoBanks }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.equal(inZ.checks.filter((c) => /Banka gün sonu fişinin tarihi/.test(c.text)).length, 1, JSON.stringify(inZ.checks));
   // Partiler iki ayrı yanlış günden: her gün bir kez söylenir
-  const apart = normalizeOkc(z({ documentType: "batch_slip", date: "2026-10-27", time: "23:10", batches: [slip("2026-10-27"), { ...slip("2026-10-20"), bank: "BAŞKABANK" }] }), { day: DAY, prev: PREV });
+  const apart = normalizeOkc(z({ documentType: "batch_slip", date: "2026-10-27", time: "23:10", batches: [slip("2026-10-27"), { ...slip("2026-10-20"), bank: "BAŞKABANK" }] }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.equal(apart.checks.filter((c) => /Banka gün sonu fişinin tarihi/.test(c.text)).length, 2);
 });
 
 test("kesik fişin metni bu türde: kalan kısmını ayrıca çekin", () => {
-  const r = normalizeOkc(z({ issues: ["cut_off"] }), { day: DAY, prev: PREV });
+  const r = normalizeOkc(z({ issues: ["cut_off"] }), { day: DAY, prev: PREV }, ANA_PARA_BICIMI);
   assert.ok(r.checks.some((c) => c.text === OKC_CUT_OFF_TEXT));
 });
 
@@ -595,8 +599,8 @@ const form = (o: Partial<OkcFormValues> = {}): OkcFormValues => ({
 });
 
 test("okcFormChecks: elle yazılanda aynı denetimler, alan başına tek sade neden ve tek özet; jargon yok", () => {
-  assert.deepEqual(okcFormChecks(form(), { prevZ: { date: "2026-10-23", zNo: "0100" } }), { fields: {}, summary: null, admin: [] });
-  const r = okcFormChecks(form({ okcCard: 6780 }), { prevZ: null });
+  assert.deepEqual(okcFormChecks(form(), { prevZ: { date: "2026-10-23", zNo: "0100" } }, ANA_PARA_BICIMI), { fields: {}, summary: null, admin: [] });
+  const r = okcFormChecks(form({ okcCard: 6780 }), { prevZ: null }, ANA_PARA_BICIMI);
   assert.deepEqual(Object.keys(r.fields).sort(), ["okcCard", "okcCash"]);
   assert.equal(r.fields.okcCash, "Nakit, kart ve öteki ödemeler toplanınca günlük toplam çıkmıyor (120\u00a0₺ az).");
   assert.equal(r.summary, "2 rakam birbirini tutmuyor; turuncu olanları fişle karşılaştırın.");
@@ -611,23 +615,23 @@ test("okcFormChecks: elle yazılanda aynı denetimler, alan başına tek sade ne
     form({ okcTotal: 1_259_350, okcVat: null, okcVatTotal: null }),
   ];
   for (const v of cases) {
-    const c = okcFormChecks(v, { prevZ: { date: "2026-10-23", zNo: "0100" }, recentTotals: [9000, 9500, 10000] });
+    const c = okcFormChecks(v, { prevZ: { date: "2026-10-23", zNo: "0100" }, recentTotals: [9000, 9500, 10000] }, ANA_PARA_BICIMI);
     assert.ok(Object.keys(c.fields).length > 0, JSON.stringify(v));
     for (const t of [...Object.values(c.fields), c.summary ?? ""]) assert.doesNotMatch(t!, JARGON);
   }
-  const z0 = okcFormChecks(form({ okcZNo: "0099" }), { prevZ: { date: "2026-10-23", zNo: "0100" } });
+  const z0 = okcFormChecks(form({ okcZNo: "0099" }), { prevZ: { date: "2026-10-23", zNo: "0100" } }, ANA_PARA_BICIMI);
   assert.equal(z0.fields.okcZNo, "Z no (0099) önceki Z'den (0100) büyük olmalı.");
   assert.equal(z0.summary, "1 rakam fişteki ötekileri tutmuyor; turuncu olanı fişle karşılaştırın.");
-  const vat = okcFormChecks(cases[1], { prevZ: null });
+  const vat = okcFormChecks(cases[1], { prevZ: null }, ANA_PARA_BICIMI);
   assert.equal(vat.fields.okcV10, "Bu oranın KDV'si toplamına göre 773,27\u00a0₺ değil, 737,27\u00a0₺ civarında olmalı.");
 });
 
 test("okcFormChecks: parçalı okuma (üst parça KDV dökümü, alt parça ödemeler) formda birlikte tutar", () => {
   const top = { okcTotal: 9350, okcVatTotal: 943.94, okcVat: form().okcVat, okcZNo: "0101", okcReceipts: 40 };
   const bottom = { okcCash: 2450, okcCard: 6900 };
-  assert.equal(okcFormChecks({ ...form(), ...top, ...bottom, okcMealCard: null, okcOther: null }, { prevZ: null }).summary, null);
+  assert.equal(okcFormChecks({ ...form(), ...top, ...bottom, okcMealCard: null, okcOther: null }, { prevZ: null }, ANA_PARA_BICIMI).summary, null);
   // Yalnız üst parça: ödemeler yok, kimlik çalışmaz, tutmayan yok
-  assert.equal(okcFormChecks(form({ okcCash: null, okcCard: null }), { prevZ: null }).summary, null);
+  assert.equal(okcFormChecks(form({ okcCash: null, okcCard: null }), { prevZ: null }, ANA_PARA_BICIMI).summary, null);
 });
 
 // ---------------------------------------------------------------- mutabakat
@@ -654,63 +658,63 @@ const report = (o: Partial<OkcReportFields> = {}): OkcReportFields => ({
 test("okcReconcile: yöneticide yazarkasa dışı tahsilat K4'te sayılır (okumayla aynı); kayıtlı rapor 'tutmuyor' demez", () => {
   // Fatura ile kartla alınan 500 ₺: ödemeler toplamdan 500 fazla, okuma doğruladı
   const f = report({ okcVat: null, okcVatTotal: null, okcCash: 2450, okcCard: 7400 });
-  const read = okcChecks(fig({ vatTotal: null, groups: [], card: 7400, outside: 500 }), NO_PREV);
+  const read = okcChecks(fig({ vatTotal: null, groups: [], card: 7400, outside: 500 }), NO_PREV, ANA_PARA_BICIMI);
   assert.deepEqual([read.status.okcTotal, read.status.okcCash, read.status.okcCard], ["confirmed", "confirmed", "confirmed"]);
-  assert.ok(!okcReconcile({ ...f, okcOutside: 500 }, "admin").some((l) => l.key === "okc-self"));
+  assert.ok(!okcReconcile({ ...f, okcOutside: 500 }, "admin", ANA_PARA_BICIMI).some((l) => l.key === "okc-self"));
   // Tutar tutmuyorsa yine uyarır; sunucu sütunu olmayan (personel) görünüm bugünkü gibi
-  assert.ok(okcReconcile({ ...f, okcOutside: 300 }, "admin").some((l) => l.key === "okc-self"));
-  assert.ok(okcReconcile(f, "staff").some((l) => l.key === "okc-self"));
+  assert.ok(okcReconcile({ ...f, okcOutside: 300 }, "admin", ANA_PARA_BICIMI).some((l) => l.key === "okc-self"));
+  assert.ok(okcReconcile(f, "staff", ANA_PARA_BICIMI).some((l) => l.key === "okc-self"));
 });
 
 test("personel toplam dışı tahsilatın tutarını hiçbir yerde görmez; yalnız var olduğunu bilir ve fazlası turuncu olmaz", () => {
   // Faturalı satış 1.250 ₺ kartla: ödemeler (2.450 + 8.150) toplamdan (9.350) 1.250 fazla
   const v = form({ okcVat: null, okcVatTotal: null, okcCard: 8150 });
-  const plain = okcFormChecks(v, { prevZ: null });
+  const plain = okcFormChecks(v, { prevZ: null }, ANA_PARA_BICIMI);
   assert.ok(plain.summary !== null, "var olduğu bilinmiyorsa yine uyarır (S6)");
   for (const t of [plain.summary, ...Object.values(plain.fields)]) assert.ok(!/1\.250|1250/.test(t ?? ""), `tutar: ${t}`);
   assert.equal(plain.fields.okcCash, "Nakit, kart ve öteki ödemeler toplanınca günlük toplamdan fazla çıkıyor; fişle karşılaştırın.");
   // Sunucu var olduğunu söyledi (okuma ya da kayıtlı rapor): fazlası tutmadı sayılmaz, doğrulanmış da sayılmaz
-  assert.deepEqual(okcFormChecks(v, { prevZ: null, extraTakings: true }), { fields: {}, summary: null, admin: [] });
+  assert.deepEqual(okcFormChecks(v, { prevZ: null, extraTakings: true }, ANA_PARA_BICIMI), { fields: {}, summary: null, admin: [] });
   // Eksik (az) hâlâ tutarıyla uyarır: toplam dışı tahsilat ödemeleri azaltmaz
-  const short = okcFormChecks(form({ okcVat: null, okcVatTotal: null, okcCard: 6800 }), { prevZ: null, extraTakings: true });
+  const short = okcFormChecks(form({ okcVat: null, okcVatTotal: null, okcCard: 6800 }), { prevZ: null, extraTakings: true }, ANA_PARA_BICIMI);
   assert.equal(short.fields.okcCash, "Nakit, kart ve öteki ödemeler toplanınca günlük toplam çıkmıyor (100\u00a0₺ az).");
   // Kayıtlı rapor: personelin DTO'sunda yalnız işaret
   const saved = report({ okcVat: null, okcVatTotal: null, okcCard: 8150 });
-  assert.ok(okcReconcile(saved, "staff").some((l) => l.key === "okc-self"));
-  assert.ok(!okcReconcile({ ...saved, okcExtraTakings: true }, "staff").some((l) => l.key === "okc-self"));
+  assert.ok(okcReconcile(saved, "staff", ANA_PARA_BICIMI).some((l) => l.key === "okc-self"));
+  assert.ok(!okcReconcile({ ...saved, okcExtraTakings: true }, "staff", ANA_PARA_BICIMI).some((l) => l.key === "okc-self"));
   // Okuma: personelin yanıtında işaret var, tutar yok
-  const staff = toStaffReading(normalizeOkc(z({ outside: [{ label: "FATURALI SATIŞ", amount: A(1250) }] }), { day: DAY, prev: { z: null } }));
+  const staff = toStaffReading(normalizeOkc(z({ outside: [{ label: "FATURALI SATIŞ", amount: A(1250) }] }), { day: DAY, prev: { z: null } }, ANA_PARA_BICIMI));
   assert.equal(staff.extraTakings, true);
   assert.ok(!/1\.250|1250/.test(JSON.stringify(staff)));
-  assert.equal(toStaffReading(normalizeOkc(z(), { day: DAY, prev: { z: null } })).extraTakings, undefined);
+  assert.equal(toStaffReading(normalizeOkc(z(), { day: DAY, prev: { z: null } }, ANA_PARA_BICIMI)).extraTakings, undefined);
 });
 
 test("okcReconcile: tolerans sınırı, online + diğer açıklaması, banka satırı, eski rapor, personelin satırları", () => {
-  assert.equal(okcReconcile(report({ okcCard: 6900.99 }), "admin").find((l) => l.key === "okc-card")?.tone, "good");
-  const over = okcReconcile(report({ okcCard: 6901 }), "admin").find((l) => l.key === "okc-card");
+  assert.equal(okcReconcile(report({ okcCard: 6900.99 }), "admin", ANA_PARA_BICIMI).find((l) => l.key === "okc-card")?.tone, "good");
+  const over = okcReconcile(report({ okcCard: 6901 }), "admin", ANA_PARA_BICIMI).find((l) => l.key === "okc-card");
   assert.equal(over?.tone, "warn");
   assert.equal(over?.text, "Yazarkasa kartı, eski kasadaki karttan 1\u00a0₺ fazla. Kartla alınan bir ödeme eski kasada başka ödeme türüyle girilmiş olabilir.");
-  const admin = okcReconcile(report({ bankPos: 6940 }), "admin");
+  const admin = okcReconcile(report({ bankPos: 6940 }), "admin", ANA_PARA_BICIMI);
   assert.equal(admin.find((l) => l.key === "okc-total")?.text, "Eski kasa toplamı 1.435,50\u00a0₺ fazla; online ve diğer satışlar kadar (yazarkasadan geçmez).");
   assert.equal(admin.find((l) => l.key === "okc-cash")?.text, "Nakit: yazarkasa ile eski kasa aynı.");
   assert.equal(admin.find((l) => l.key === "okc-bank")?.text, "Banka gün sonu, yazarkasa kartından 40\u00a0₺ fazla (bir gün gün sonu alınmadıysa iki günü kapsar).");
-  assert.equal(okcReconcile(report({ zTotal: 11_450 }), "admin").find((l) => l.key === "okc-total")?.text, "Eski kasa toplamı yazarkasadan 2.100\u00a0₺ fazla.");
-  assert.equal(okcReconcile(report({ okcMealCard: 450, mealCard: 500 }), "admin").find((l) => l.key === "okc-meal")?.text, "Yazarkasa yemek kartı, eski kasadakinden 50\u00a0₺ az.");
+  assert.equal(okcReconcile(report({ zTotal: 11_450 }), "admin", ANA_PARA_BICIMI).find((l) => l.key === "okc-total")?.text, "Eski kasa toplamı yazarkasadan 2.100\u00a0₺ fazla.");
+  assert.equal(okcReconcile(report({ okcMealCard: 450, mealCard: 500 }), "admin", ANA_PARA_BICIMI).find((l) => l.key === "okc-meal")?.text, "Yazarkasa yemek kartı, eski kasadakinden 50\u00a0₺ az.");
 
   // Personel yalnız Kart ve Kendi içinde
-  const staff = okcReconcile(report({ bankPos: 6940, okcCard: 6780, zTotal: 11_450 }), "staff");
+  const staff = okcReconcile(report({ bankPos: 6940, okcCard: 6780, zTotal: 11_450 }), "staff", ANA_PARA_BICIMI);
   assert.ok(staff.length > 0);
   assert.ok(staff.every((l) => l.key === "okc-card" || l.key === "okc-self"), JSON.stringify(staff));
   const self = staff.find((l) => l.key === "okc-self");
   // Kayıtlı raporda turuncu alan yok: formun cümlesi değil
   assert.equal(self?.text, "Yazarkasa rakamları birbirini tutmuyor; fişle karşılaştırın, yanlışsa raporu düzeltin.");
-  assert.ok(okcReconcile(report({ okcCard: 6780 }), "admin").find((l) => l.key === "okc-self")?.text.startsWith("Yazarkasa Z'si kendi içinde tutmuyor: Ödemelerin toplamı (9.230\u00a0₺)"));
+  assert.ok(okcReconcile(report({ okcCard: 6780 }), "admin", ANA_PARA_BICIMI).find((l) => l.key === "okc-self")?.text.startsWith("Yazarkasa Z'si kendi içinde tutmuyor: Ödemelerin toplamı (9.230\u00a0₺)"));
 
   // Eski rapor (yazarkasa yok, Banka POS dolu): bugünkü metin
-  const old = okcReconcile({ zTotal: 10_000, cash: 3000, card: 6900, mealCard: 0, online: 0, other: 100, bankPos: 7020 }, "staff");
+  const old = okcReconcile({ zTotal: 10_000, cash: 3000, card: 6900, mealCard: 0, online: 0, other: 100, bankPos: 7020 }, "staff", ANA_PARA_BICIMI);
   assert.deepEqual(old, [{ key: "okc-card", tone: "warn", text: "Banka POS, eski kasadaki karttan 120\u00a0₺ fazla.", diff: 120 }]);
   // Yazarkasa kartı yok ama yazarkasa toplamı var: banka gün sonu
-  assert.equal(okcReconcile(report({ okcCard: null, bankPos: 6900 }), "staff")[0].text, "Kart: banka gün sonu ile eski kasa aynı.");
+  assert.equal(okcReconcile(report({ okcCard: null, bankPos: 6900 }), "staff", ANA_PARA_BICIMI)[0].text, "Kart: banka gün sonu ile eski kasa aynı.");
 });
 
 // ---------------------------------------------------------------- sameVat
@@ -820,15 +824,15 @@ test("okcFormError (§3.2, form ve sunucu aynı metin): boş bölüm serbest; tu
 });
 
 test("okcReadFigures: parçalı okumada her rakam onu okuyan son okumadan; kümülatif çifti aynı okumadan; Z değilse null", () => {
-  const top = normalizeOkc(z({ cumulativeTotal: NONE, cumulativeVat: NONE, payments: [] }), { day: DAY, prev: { z: null } });
-  const bottom = normalizeOkc(z({ zNo: { text: null, value: null, confidence: "low" }, dailyTotal: NONE, kdvGroups: [], totalVat: NONE }), { day: DAY, prev: { z: null } });
+  const top = normalizeOkc(z({ cumulativeTotal: NONE, cumulativeVat: NONE, payments: [] }), { day: DAY, prev: { z: null } }, ANA_PARA_BICIMI);
+  const bottom = normalizeOkc(z({ zNo: { text: null, value: null, confidence: "low" }, dailyTotal: NONE, kdvGroups: [], totalVat: NONE }), { day: DAY, prev: { z: null } }, ANA_PARA_BICIMI);
   const f = okcReadFigures([top, bottom]);
   assert.deepEqual(f, { zNo: "0101", total: 9350, vatTotal: 943.94, cumTotal: 1_259_350, cumVat: 118_943.94, outside: null });
   // Yazarkasa dışı tahsilat okunduysa
-  const withOutside = normalizeOkc(z({ outside: [{ label: "FATURALI SATIŞ", amount: A(1250) }] }), { day: DAY, prev: { z: null } });
+  const withOutside = normalizeOkc(z({ outside: [{ label: "FATURALI SATIŞ", amount: A(1250) }] }), { day: DAY, prev: { z: null } }, ANA_PARA_BICIMI);
   assert.equal(okcReadFigures([withOutside])?.outside, 1250);
   // Yanlış belge, yalnız banka fişi ya da personelin okuması (kümülatifsiz): rakam yok
-  assert.equal(okcReadFigures([normalizeOkc(z({ documentType: "x_report" }), { day: DAY, prev: { z: null } })]), null);
+  assert.equal(okcReadFigures([normalizeOkc(z({ documentType: "x_report" }), { day: DAY, prev: { z: null } }, ANA_PARA_BICIMI)]), null);
   assert.equal(okcReadFigures([toStaffReading(top)]), null);
   assert.equal(okcReadFigures([]), null);
 });
@@ -839,27 +843,27 @@ test("okcLateChain: Z no iki yanda, kümülatif iki yanda tutuyor ya da tutmayan
   const prev = { z: { date: "2026-10-21", zNo: "0187" }, cum: { date: "2026-10-21", zNo: "0187", cumTotal: 1_000_000 } };
   const next = { date: "2026-10-23", zNo: "0189", total: 9_180, cumTotal: 1_021_480 };
   // Geç gün 22 Ekim: Z 0188, toplam 12.300, kümülatif 1.012.300
-  const held = okcLateChain({ zNo: "0188", total: 12_300, cumTotal: 1_012_300 }, prev, next)!;
+  const held = okcLateChain({ zNo: "0188", total: 12_300, cumTotal: 1_012_300 }, prev, next, ANA_PARA_BICIMI)!;
   assert.equal(held.ok, true);
   assert.equal(sp(held.text), "Banka POS Z no 0188: önceki 0187 (21 Ekim) ✓ · sonraki 0189 (23 Ekim) ✓ · kümülatif iki yanda da tutuyor");
   // Sonraki halka tutmuyor: o günün kümülatif artışı ile toplamı yazılır
-  const broken = okcLateChain({ zNo: "0188", total: 12_300, cumTotal: 1_012_360 }, prev, next)!;
+  const broken = okcLateChain({ zNo: "0188", total: 12_300, cumTotal: 1_012_360 }, prev, next, ANA_PARA_BICIMI)!;
   assert.equal(broken.ok, false);
   assert.match(sp(broken.text), /önceki Z'den bu yana kümülatif artışı 12\.360 ₺, bu günün toplamı 12\.300 ₺/);
   assert.match(sp(broken.text), /sonraki günün kümülatif artışı 9\.120 ₺, o günün toplamı 9\.180 ₺/);
   // Kendi kümülatifi okunmamış: önceki ve sonraki saklanan kümülatifin farkı iki günün toplamı
-  assert.equal(sp(okcLateChain({ zNo: "0188", total: 12_300 }, prev, next)!.text).endsWith("kümülatif iki yanda da tutuyor"), true);
-  assert.equal(okcLateChain({ zNo: "0188", total: 12_000 }, prev, next)!.ok, false);
+  assert.equal(sp(okcLateChain({ zNo: "0188", total: 12_300 }, prev, next, ANA_PARA_BICIMI)!.text).endsWith("kümülatif iki yanda da tutuyor"), true);
+  assert.equal(okcLateChain({ zNo: "0188", total: 12_000 }, prev, next, ANA_PARA_BICIMI)!.ok, false);
   // Z no sırası bozuk: önceki büyük ya da eşit, sonraki küçük ya da eşit
-  const bad = okcLateChain({ zNo: "0187", total: 12_300 }, { z: prev.z, cum: null }, { date: "2026-10-23", zNo: "0186" })!;
+  const bad = okcLateChain({ zNo: "0187", total: 12_300 }, { z: prev.z, cum: null }, { date: "2026-10-23", zNo: "0186" }, ANA_PARA_BICIMI)!;
   assert.equal(bad.ok, false);
   assert.match(sp(bad.text), /önceki 0187 \(21 Ekim\) bu Z no'dan büyük ya da eşit · sonraki 0186 \(23 Ekim\) bu Z no'dan küçük ya da eşit/);
   // Aralık (girilmemiş Z'ler): bilgi, yargı yok; komşu yoksa yalnız Z no; yazarkasa Z no'su yoksa satır yok
-  const gap = okcLateChain({ zNo: "0190", total: 12_300 }, { z: prev.z, cum: null }, null)!;
+  const gap = okcLateChain({ zNo: "0190", total: 12_300 }, { z: prev.z, cum: null }, null, ANA_PARA_BICIMI)!;
   assert.equal(gap.ok, null);
   assert.equal(sp(gap.text), "Banka POS Z no 0190: önceki 0187 (21 Ekim); arada 2 Z girilmemiş");
-  assert.deepEqual(okcLateChain({ zNo: "0188", total: 1 }, { z: null }, null), { ok: null, text: "Banka POS Z no 0188" });
-  assert.equal(okcLateChain({ zNo: null, total: null }, prev, next), null);
+  assert.deepEqual(okcLateChain({ zNo: "0188", total: 1 }, { z: null }, null, ANA_PARA_BICIMI), { ok: null, text: "Banka POS Z no 0188" });
+  assert.equal(okcLateChain({ zNo: null, total: null }, prev, next, ANA_PARA_BICIMI), null);
 });
 
 // ---------------------------------------------------------------- Form (yazarkasa kartı, src/app/panel/kasa/okc-form.ts)

@@ -28,6 +28,7 @@ import {
 import { unmatchedIkramNames } from "../src/lib/asilpos/ikram";
 import { rejectionText, type AsilposRejection } from "../src/lib/asilpos/status";
 import { siteBranchMatches, siteBranchOf } from "../src/lib/site-sales/calc";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const plain = (v: string) => v.replace(/[\u00a0\u202f]/g, " ");
 
@@ -53,7 +54,7 @@ const Z: PosDayZ = {
 const NO_OUTS = { count: 0, total: 0, note: null };
 
 test("Otomatik rapor: AsilPOS'un Z'si raporun alanlarına; teslim gün içinde çıkana, Banka POS eksik", () => {
-  const v = autoValuesOf("2026-11-22", Z, NO_OUTS, { date: "2026-11-21", amount: 1_500 });
+  const v = autoValuesOf("2026-11-22", Z, NO_OUTS, { date: "2026-11-21", amount: 1_500 }, ANA_PARA_BICIMI);
   assert.equal(v.zNo, "14");
   assert.equal(v.zTotal, 20_000);
   assert.equal(v.cashOut, 5_450);
@@ -65,17 +66,17 @@ test("Otomatik rapor: AsilPOS'un Z'si raporun alanlarına; teslim gün içinde �
   // Gün sonu tam (24 Kasım 2026): not cihazların boşluğunu tam söyler, personelden bir şey istemez ("panelden ekleyin" yok)
   assert.equal(v.note, "AsilPOS gün sonundan otomatik yazıldı. Eksik: Banka POS: AsilPOS\x27tan Pavo gün sonu gelmedi · Yazarkasa: AsilPOS\x27ta cihaz belgesi yok.");
   // Panelde Kasadan çıkanlar girildiyse o kaynaktır (E-35)
-  const outs = autoValuesOf("2026-11-22", Z, { count: 2, total: 700, note: "Migros, buz" }, null);
+  const outs = autoValuesOf("2026-11-22", Z, { count: 2, total: 700, note: "Migros, buz" }, null, ANA_PARA_BICIMI);
   assert.equal(outs.cashOut, 700);
   assert.equal(outs.cashOutNote, "Migros, buz");
   // Açılış önceki devirden farklıysa nota yazılır (uydurulmaz: AsilPOS'taki açılış kalır)
-  const carry = autoValuesOf("2026-11-22", Z, NO_OUTS, { date: "2026-11-21", amount: 1_000 });
+  const carry = autoValuesOf("2026-11-22", Z, NO_OUTS, { date: "2026-11-21", amount: 1_000 }, ANA_PARA_BICIMI);
   assert.equal(carry.openingCash, 1_500);
   assert.match(plain(String(carry.note)), /Açılış önceki raporun devrinden 500 ₺ fazla; AsilPOS'taki açılış yazıldı\./);
 });
 
 test("Sayım yoksa sayılan nakit boş ve eksik (rapor yazılmaz, uydurma değer yok)", () => {
-  const v = autoValuesOf("2026-11-22", { ...Z, countedCash: null, cashDiff: null }, NO_OUTS, null);
+  const v = autoValuesOf("2026-11-22", { ...Z, countedCash: null, cashDiff: null }, NO_OUTS, null, ANA_PARA_BICIMI);
   assert.equal(v.countedCash, null);
   assert.deepEqual(autoMissing({ countedCash: null }), ["bankPos", "okc", "countedCash"]);
   // Sayım yokken rapor hiç yazılmaz: not cihazların boşluğunu söyler, sayım eksiği asilpos_day_ends.missing ve e-postada
@@ -83,10 +84,10 @@ test("Sayım yoksa sayılan nakit boş ve eksik (rapor yazılmaz, uydurma değer
 });
 
 test("Düzeltme: elle değişen alan ezilmez, değişmeyen alan AsilPOS'un yeni rakamını alır", () => {
-  const first = autoValuesOf("2026-11-22", Z, NO_OUTS, null);
+  const first = autoValuesOf("2026-11-22", Z, NO_OUTS, null, ANA_PARA_BICIMI);
   // Personel sayılan nakdi 9.300 diye düzeltti, Banka POS'u ekledi (Banka POS otomatik alan değil)
   const current: AutoValues = { ...first, countedCash: 9_300 };
-  const corrected = autoValuesOf("2026-11-22", { ...Z, zTotal: 21_000, cash: 13_000, countedCash: 10_350 }, NO_OUTS, null);
+  const corrected = autoValuesOf("2026-11-22", { ...Z, zTotal: 21_000, cash: 13_000, countedCash: 10_350 }, NO_OUTS, null, ANA_PARA_BICIMI);
   const m = mergeAuto(current, first, corrected);
   assert.equal(m.values.zTotal, 21_000);
   assert.equal(m.values.cash, 13_000);
@@ -118,7 +119,7 @@ const mail = (o: Partial<DayEndMail> = {}): DayEndMail => ({
     { name: "Kredi kartı", zField: "card", channel: null, count: 23, amount: 8_000 },
   ],
   ikram: [{ posName: "LATTE", siteMenuId: null, slot: null, qty: 2, menuValue: 250, reason: "Müşteri" }],
-  values: autoValuesOf("2026-11-22", Z, NO_OUTS, null),
+  values: autoValuesOf("2026-11-22", Z, NO_OUTS, null, ANA_PARA_BICIMI),
   missing: ["bankPos"],
   report: "auto",
   corrected: false,
@@ -174,13 +175,13 @@ test("Z'nin online alanı paket platformlarının ödemesi: e-postada 'sitede ö
   assert.doesNotMatch(t, /sitede ödendi/);
   // Rapor da taşıyorsa satır WhatsApp'taki adıyla Z bölümünde, Ödemeler'de yinelenmez
   const z = { ...Z, card: 7_550, online: 450 };
-  const same = plain(renderDayEnd(mail({ z, values: autoValuesOf("2026-11-22", z, NO_OUTS, null) })).text);
+  const same = plain(renderDayEnd(mail({ z, values: autoValuesOf("2026-11-22", z, NO_OUTS, null, ANA_PARA_BICIMI) })).text);
   assert.match(same, /• Online: 450 ₺/);
   assert.doesNotMatch(same, /Online ödeme \(paket platformu\)/);
 });
 
 test("Düzeltme e-postası: konuda ve başta 'düzeltildi'; kasa farkı raporun rakamıyla", () => {
-  const values = { ...autoValuesOf("2026-11-22", Z, NO_OUTS, null), countedCash: 9_300 };
+  const values = { ...autoValuesOf("2026-11-22", Z, NO_OUTS, null, ANA_PARA_BICIMI), countedCash: 9_300 };
   const m = renderDayEnd(mail({ corrected: true, report: "updated", values }));
   assert.equal(plain(m.subject), "Kasa raporu KR-20261122 · Marina · 22 Kasım Pazar · 50 ₺ eksik · düzeltildi");
   const t = plain(m.text);
@@ -216,23 +217,23 @@ test("Sayımsız giden gün sayımla gelince: konu 'kasa sayıldı', 'düzeltild
 
 test("Çalışanların e-postası: sayım varsa 'alındı' ve teşekkür; sayım yoksa uyarı, teşekkür yok", () => {
   const z = { zNo: 14, receipts: 63, zTotal: 20_000, cash: 12_000, card: 8_000, mealCard: 0, other: 0 };
-  const ok = renderStaffDayEnd({ branchName: "Marina", date: "2026-11-22", kind: "alindi", z, amounts: false });
+  const ok = renderStaffDayEnd({ branchName: "Marina", date: "2026-11-22", kind: "alindi", z, amounts: false }, ANA_PARA_BICIMI);
   assert.equal(ok.subject, "Marina · gün sonu alındı · 22 Kasım Pazar");
   assert.match(ok.text, /Z no: 14/);
   assert.match(ok.text, /Emeğiniz için teşekkürler/);
   assert.doesNotMatch(ok.text, /Toplam satış/, "tutarlar kapalıyken ciro yok");
-  assert.match(plain(renderStaffDayEnd({ branchName: "Marina", date: "2026-11-22", kind: "alindi", z, amounts: true }).text), /Toplam satış: 20\.000,00 ₺/);
-  const none = renderStaffDayEnd({ branchName: "Marina", date: "2026-11-22", kind: "sayim-yok", z, amounts: true });
+  assert.match(plain(renderStaffDayEnd({ branchName: "Marina", date: "2026-11-22", kind: "alindi", z, amounts: true }, ANA_PARA_BICIMI).text), /Toplam satış: 20\.000,00 ₺/);
+  const none = renderStaffDayEnd({ branchName: "Marina", date: "2026-11-22", kind: "sayim-yok", z, amounts: true }, ANA_PARA_BICIMI);
   assert.equal(none.subject, "Marina · kasa sayılmadı · 22 Kasım Pazar");
   assert.match(none.text, /Kasa › Geçmiş günler › Kasa föyü/);
   assert.doesNotMatch(none.text, /teşekkür|alındı|Toplam satış/i);
 });
 
 test("Kıyas metni", () => {
-  assert.equal(plain(compareText(100, 80)), "80 ₺ (%25 fazla)");
-  assert.equal(plain(compareText(80, 100)), "100 ₺ (%20 az)");
-  assert.equal(plain(compareText(100, 100)), "100 ₺ (aynı)");
-  assert.equal(compareText(100, null), "bilinmiyor");
+  assert.equal(plain(compareText(100, 80, ANA_PARA_BICIMI)), "80 ₺ (%25 fazla)");
+  assert.equal(plain(compareText(80, 100, ANA_PARA_BICIMI)), "100 ₺ (%20 az)");
+  assert.equal(plain(compareText(100, 100, ANA_PARA_BICIMI)), "100 ₺ (aynı)");
+  assert.equal(compareText(100, null, ANA_PARA_BICIMI), "bilinmiyor");
   assert.equal(dayEndSubject("Marina", "2026-11-23", { result: "sayım yok" }), "Kasa raporu KR-20261123 · Marina · 23 Kasım Pazartesi · sayım yok");
 });
 
@@ -324,17 +325,17 @@ const PAVO = bankPosSchema.parse({
 
 test("Pavo: fark 0 'Uyumlu', fark varsa 'FARK VAR' (konu dahil), sonuç alınamadıysa karşılaştırılamadı", () => {
   assert.equal(pavoState(PAVO), "uyumlu");
-  assert.match(pavoView(PAVO).headline, /^Uyumlu/);
+  assert.match(pavoView(PAVO, ANA_PARA_BICIMI).headline, /^Uyumlu/);
   const fark = { ...PAVO, pavoCard: 8_120, diff: 120 };
   assert.equal(pavoState(fark), "fark");
-  assert.match(plain(pavoView(fark).headline), /^FARK VAR: 120 ₺ \(Pavo fazla\)/);
+  assert.match(plain(pavoView(fark, ANA_PARA_BICIMI).headline), /^FARK VAR: 120 ₺ \(Pavo fazla\)/);
   assert.equal(pavoSubject("Marina", "2026-11-22", fark), "Kasa raporu KR-20261122 · Marina · 22 Kasım Pazar · Pavo karşılaştırması · FARK VAR");
   assert.equal(pavoSubject("Marina", "2026-11-22", PAVO), "Kasa raporu KR-20261122 · Marina · 22 Kasım Pazar · Pavo karşılaştırması");
   // Fark gelmediyse iki tutardan
   assert.equal(pavoState({ ...PAVO, pavoCard: 7_900, diff: null }), "fark");
   assert.equal(pavoState({ ...PAVO, status: "failed", message: "Pavo yanıt vermedi" }), "yok");
-  assert.match(pavoView({ ...PAVO, status: "failed", message: "Pavo yanıt vermedi" }).headline, /alınamadı \(Pavo yanıt vermedi\)/);
-  const mail = renderPavoMail({ branchName: "Marina", date: "2026-11-22", bankPos: fark, link: "https://ladmin.laffogato.net/panel/kasa?gun=2026-11-22" });
+  assert.match(pavoView({ ...PAVO, status: "failed", message: "Pavo yanıt vermedi" }, ANA_PARA_BICIMI).headline, /alınamadı \(Pavo yanıt vermedi\)/);
+  const mail = renderPavoMail({ branchName: "Marina", date: "2026-11-22", bankPos: fark, link: "https://ladmin.laffogato.net/panel/kasa?gun=2026-11-22" }, ANA_PARA_BICIMI);
   assert.match(mail.html, /FARK VAR/);
   assert.match(plain(mail.text), /AsilPOS kart toplamı: 8\.000 ₺/);
 });

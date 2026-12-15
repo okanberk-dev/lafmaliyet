@@ -21,11 +21,12 @@ import { isAsilposDay } from "@/lib/asilpos/switch";
 import type { TillRow } from "@/lib/cash-month";
 import { CASH_TOLERANCE } from "@/lib/cash-report";
 import { dayRevenue } from "@/lib/cash-revenue";
-import { monthLabel, num, pct, tl } from "@/lib/format";
+import { monthLabel, num, pct, type ParaBicimi } from "@/lib/format";
 import { kurus } from "@/lib/money";
 import { cellReader, comparePairs, diffText, mondayOf, pickKiyasDay, type KiyasBranch, type KiyasInput } from "@/lib/kiyas";
 import { switchDayFor, type SwitchDays } from "@/lib/pos/tills";
 import { addDays, dayMonthTR, shiftMonth } from "@/lib/reminders";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 
 import type { Model, ProductStatus } from "./engine";
 
@@ -183,7 +184,7 @@ const kiyasInput = (g: CiroGirdisi): KiyasInput => ({
 type DonemKiyasi = ReturnType<typeof comparePairs>;
 
 /** İki dönemin ciro içgörüsü (hafta ya da yıl); kıyas yapılamıyorsa, tarafların açık günü azsa ya da değişim eşik altındaysa null */
-export function ciroIcgorusu(tur: "ciro-hafta" | "ciro-yil", g: Pick<CiroGirdisi, "sube" | "onek">, k: DonemKiyasi, p: Pencere, onceki: { from: string; to: string }): Icgoru | null {
+export function ciroIcgorusu(tur: "ciro-hafta" | "ciro-yil", g: Pick<CiroGirdisi, "sube" | "onek">, k: DonemKiyasi, p: Pencere, onceki: { from: string; to: string }, para: ParaBicimi): Icgoru | null {
   const e = tur === "ciro-hafta" ? ICGORU_ESIK.ciroHafta : ICGORU_ESIK.ciroYil;
   if (k.state !== "ok" || k.change === null || k.diff === null || !k.cur || !k.prev) return null;
   if (k.cur.openDays < e.enAzGun || k.prev.openDays < e.enAzGun) return null;
@@ -201,7 +202,7 @@ export function ciroIcgorusu(tur: "ciro-hafta" | "ciro-yil", g: Pick<CiroGirdisi
     sube: { id: g.sube.id, name: g.sube.name },
     konu,
     baslik: prefix(g.sube, g.onek, konu),
-    rakam: `${tl(k.cur.revenue)} (öncesi ${tl(k.prev.revenue)}, ${diffText(k.diff)})`,
+    rakam: `${para.tl(k.cur.revenue)} (öncesi ${para.tl(k.prev.revenue)}, ${diffText(k.diff, para)})`,
     neden: `${dayMonthTR(from)} – ${dayMonthTR(to)} günlerinin ciro toplamı, ${dayMonthTR(onceki.from)} – ${dayMonthTR(onceki.to)}${yil ? ` ${onceki.to.slice(0, 4)}` : ""} ile kıyaslandı${hepsi ? " (yalnız iki tarafı da bilinen günler)" : ""}; ciro KDV dahil, ödenmez ve ikram hariç.`,
     href: "/panel/kasa",
     bak: "Kasa raporları",
@@ -212,7 +213,7 @@ export function ciroIcgorusu(tur: "ciro-hafta" | "ciro-yil", g: Pick<CiroGirdisi
 }
 
 /** Fiş sayısı ve ortalama fiş içgörüsü (haftalık kıyastan); ikisinden biri bilinmiyorsa ya da değişim eşik altındaysa null */
-export function fisIcgorusu(g: Pick<CiroGirdisi, "sube" | "onek">, k: DonemKiyasi, p: Pencere): Icgoru | null {
+export function fisIcgorusu(g: Pick<CiroGirdisi, "sube" | "onek">, k: DonemKiyasi, p: Pencere, para: ParaBicimi): Icgoru | null {
   const e = ICGORU_ESIK.fis;
   if (k.state !== "ok" || !k.cur || !k.prev) return null;
   if (k.cur.openDays < ICGORU_ESIK.ciroHafta.enAzGun || k.prev.openDays < ICGORU_ESIK.ciroHafta.enAzGun) return null;
@@ -250,7 +251,7 @@ export function fisIcgorusu(g: Pick<CiroGirdisi, "sube" | "onek">, k: DonemKiyas
     sube: { id: g.sube.id, name: g.sube.name },
     konu: baslik,
     baslik: prefix(g.sube, g.onek, baslik),
-    rakam: `Fiş ${num(k.prev.receipts)} → ${num(k.cur.receipts)} · ortalama fiş ${tl(k.prev.avgReceipt)} → ${tl(k.cur.avgReceipt)}`,
+    rakam: `Fiş ${num(k.prev.receipts)} → ${num(k.cur.receipts)} · ortalama fiş ${para.tl(k.prev.avgReceipt)} → ${para.tl(k.cur.avgReceipt)}`,
     neden: `${p.adi} fiş sayısı ve ortalama fiş (ciro ÷ fiş), ${p.onceki} ile aynı günlerde kıyaslandı.`,
     href: "/panel/kasa",
     bak: "Kasa raporları",
@@ -305,7 +306,7 @@ export function ikramOzeti(rows: readonly TillRow[], sube: KiyasBranch, switchDa
 }
 
 /** Ödenmez / ikram oranı içgörüsü */
-export function ikramIcgorusu(g: Pick<CiroGirdisi, "sube" | "onek">, o: IkramOzeti | null): Icgoru | null {
+export function ikramIcgorusu(g: Pick<CiroGirdisi, "sube" | "onek">, o: IkramOzeti | null, para: ParaBicimi): Icgoru | null {
   const e = ICGORU_ESIK.ikram;
   if (!o || o.oran < e.orta) return null;
   const konu = `ödenmez ve ikram oranı ${pct(o.oran, 1)}`;
@@ -315,7 +316,7 @@ export function ikramIcgorusu(g: Pick<CiroGirdisi, "sube" | "onek">, o: IkramOze
     sube: { id: g.sube.id, name: g.sube.name },
     konu,
     baslik: prefix(g.sube, g.onek, konu),
-    rakam: `${tl(o.tutar)} (son ${o.gun} gün)`,
+    rakam: `${para.tl(o.tutar)} (son ${o.gun} gün)`,
     neden: `${dayMonthTR(o.from)} – ${dayMonthTR(o.to)} kasa raporlarındaki ödenmez ve ikram tutarı ÷ (ciro + ödenmez ve ikram); eşikler ${pct(e.orta, 0)} dikkat, ${pct(e.yuksek, 0)} önemli.`,
     href: "/panel/zayi",
     bak: "Zayi ve ikram",
@@ -326,7 +327,7 @@ export function ikramIcgorusu(g: Pick<CiroGirdisi, "sube" | "onek">, o: IkramOze
 }
 
 /** Bir şubenin ciro, fiş ve ödenmez / ikram içgörüleri (kasa satırlarından) */
-export function kasaIcgoruleri(g: CiroGirdisi): Icgoru[] {
+export function kasaIcgoruleri(g: CiroGirdisi, para: ParaBicimi): Icgoru[] {
   const input = kiyasInput(g);
   const read = cellReader(input);
   const date = pickKiyasDay(input, read);
@@ -336,14 +337,14 @@ export function kasaIcgoruleri(g: CiroGirdisi): Icgoru[] {
   const out: (Icgoru | null)[] = [];
 
   const hafta = comparePairs(read, [g.sube], p.gunler.map((d) => [d, addDays(d, -7)] as const));
-  out.push(ciroIcgorusu("ciro-hafta", g, hafta, p, { from: addDays(ilk, -7), to: addDays(son, -7) }));
-  out.push(fisIcgorusu(g, hafta, p));
+  out.push(ciroIcgorusu("ciro-hafta", g, hafta, p, { from: addDays(ilk, -7), to: addDays(son, -7) }, para));
+  out.push(fisIcgorusu(g, hafta, p, para));
 
   const fark = ICGORU_ESIK.ciroYil.gunFarki;
   const yil = comparePairs(read, [g.sube], p.gunler.map((d) => [d, addDays(d, -fark)] as const));
-  out.push(ciroIcgorusu("ciro-yil", g, yil, p, { from: addDays(ilk, -fark), to: addDays(son, -fark) }));
+  out.push(ciroIcgorusu("ciro-yil", g, yil, p, { from: addDays(ilk, -fark), to: addDays(son, -fark) }, para));
 
-  out.push(ikramIcgorusu(g, ikramOzeti(g.rows, g.sube, g.switchDays, date)));
+  out.push(ikramIcgorusu(g, ikramOzeti(g.rows, g.sube, g.switchDays, date), para));
   return out.filter((x): x is Icgoru => x !== null);
 }
 
@@ -382,7 +383,7 @@ export function kasaFarkiSerisi(gunler: readonly KasaFarkiGunu[], today: string)
   return n ? { gun: n, toplam: kurus(toplam), son: last.date } : null;
 }
 
-export function kasaFarkiIcgorusu(g: { sube: IcgoruSube; onek: boolean }, s: KasaFarkiSerisi | null): Icgoru | null {
+export function kasaFarkiIcgorusu(g: { sube: IcgoruSube; onek: boolean }, s: KasaFarkiSerisi | null, para: ParaBicimi): Icgoru | null {
   const e = ICGORU_ESIK.kasaFarki;
   if (!s || s.gun < e.orta) return null;
   const konu = `kasa ${s.gun} gün üst üste eksik çıktı`;
@@ -392,7 +393,7 @@ export function kasaFarkiIcgorusu(g: { sube: IcgoruSube; onek: boolean }, s: Kas
     sube: g.sube,
     konu,
     baslik: prefix(g.sube, g.onek, konu),
-    rakam: `Toplam ${diffText(s.toplam)} · son rapor ${dayMonthTR(s.son)}`,
+    rakam: `Toplam ${diffText(s.toplam, para)} · son rapor ${dayMonthTR(s.son)}`,
     neden: `Son ${s.gun} kasa raporunda sayılan nakit olması gerekenden ${num(CASH_TOLERANCE)} ₺'den fazla eksikti; art arda ${e.orta} günden dikkat, ${e.yuksek} günden önemli sayılır.`,
     href: "/panel/raporlar/kayip",
     bak: "Kayıp önleme",
@@ -481,7 +482,7 @@ export function modelOlgulari(model: Model, today: string, urunler: readonly Uru
 }
 
 /** Zayi (fire) maliyetinin ciroya oranı */
-export function fireIcgorusu(g: { sube: IcgoruSube; onek: boolean }, m: Pick<ModelOlgulari, "ay" | "netCiro" | "zayiMaliyeti">): Icgoru | null {
+export function fireIcgorusu(g: { sube: IcgoruSube; onek: boolean }, m: Pick<ModelOlgulari, "ay" | "netCiro" | "zayiMaliyeti">, para: ParaBicimi): Icgoru | null {
   const e = ICGORU_ESIK.fire;
   if (m.netCiro === null || !(m.zayiMaliyeti > 0)) return null;
   const oran = m.zayiMaliyeti / m.netCiro;
@@ -493,7 +494,7 @@ export function fireIcgorusu(g: { sube: IcgoruSube; onek: boolean }, m: Pick<Mod
     sube: g.sube,
     konu,
     baslik: prefix(g.sube, g.onek, konu),
-    rakam: `${tl(m.zayiMaliyeti)} · ${monthLabel(m.ay)}`,
+    rakam: `${para.tl(m.zayiMaliyeti)} · ${monthLabel(m.ay)}`,
     neden: `${monthLabel(m.ay)} ayında kayıtlı zayi (atılan, dökülen, bozulan) malzemenin maliyeti ÷ KDV hariç ciro; eşikler ${pct(e.orta, 1)} dikkat, ${pct(e.yuksek, 0)} önemli.`,
     href: "/panel/zayi",
     bak: "Zayi ve ikram",
@@ -595,11 +596,13 @@ export interface SubeGirdisi extends Omit<CiroGirdisi, "onek"> {
 
 /** Bir şubenin bütün içgörüleri (sıralanmamış) */
 export function subeIcgoruleri(g: SubeGirdisi, onek: boolean): Icgoru[] {
+  // tests/para-altin.test.ts bu işlevi parasız çağırır (dosya değişmez): biçim burada ana para birimi
+  const para = ANA_PARA_BICIMI;
   const sube: IcgoruSube = { id: g.sube.id, name: g.sube.name };
-  const out: (Icgoru | null)[] = [...kasaIcgoruleri({ ...g, onek })];
-  if (g.kasaFarklari) out.push(kasaFarkiIcgorusu({ sube, onek }, kasaFarkiSerisi(g.kasaFarklari, g.today)));
+  const out: (Icgoru | null)[] = [...kasaIcgoruleri({ ...g, onek }, para)];
+  if (g.kasaFarklari) out.push(kasaFarkiIcgorusu({ sube, onek }, kasaFarkiSerisi(g.kasaFarklari, g.today), para));
   if (g.model) {
-    out.push(fireIcgorusu({ sube, onek }, g.model));
+    out.push(fireIcgorusu({ sube, onek }, g.model, para));
     out.push(personelCiroIcgorusu({ sube, onek }, g.model));
     out.push(maliyetOraniIcgorusu({ sube, onek }, g.model.urunler));
     out.push(marjDusenIcgorusu({ sube, onek }, g.model.urunler));

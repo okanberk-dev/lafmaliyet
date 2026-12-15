@@ -19,6 +19,7 @@ import { autoValuesOf, renderDayEnd, type AutoValues, type DayEndMail } from "..
 import { asilposDayOf, unreceiptedCashOut } from "../src/lib/asilpos/prefill";
 import { asilposMonthNotes, asilposMonthStatus } from "../src/lib/asilpos/sales";
 import { cashReportText, computeCash, type CashReportFields } from "../src/lib/cash-report";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 import { sabit } from "./helpers/iade-sabit";
 
@@ -109,7 +110,7 @@ for (const { ad, body } of govdeler()) {
 
   test(`kafe sabit (${ad}): Kasa raporunun ön doldurması, olması gereken ve fark`, () => {
     const d = oku(body);
-    const day = asilposDayOf(d.z, RECEIVED, d.offDevice ?? null, d.okc ?? null);
+    const day = asilposDayOf(d.z, RECEIVED, ANA_PARA_BICIMI, d.offDevice ?? null, d.okc ?? null);
     const form = formOf(d.date, day.prefill.values as Record<string, { value: number | string }>);
     const c = computeCash(form);
     sabit(`${ad}/on-doldurma`, { day, beklenen: c.expectedCash, fark: c.cashDiff, devir: c.carryOver });
@@ -126,8 +127,8 @@ for (const { ad, body } of govdeler()) {
   test(`kafe sabit (${ad}): otomatik raporun değerleri, olması gereken ve fark`, () => {
     const d = oku(body);
     const device = { bankPos: d.bankPos ?? null, okc: d.okc ?? null, offDevice: d.offDevice ?? null };
-    const bos = autoValuesOf(d.date, d.z, { count: 0, total: 0, note: null }, null, device);
-    const satirli = autoValuesOf(d.date, d.z, { count: 2, total: 120, note: "Bim, teslim (Ali)" }, { date: "2026-10-25", amount: 1_400 }, device);
+    const bos = autoValuesOf(d.date, d.z, { count: 0, total: 0, note: null }, null, ANA_PARA_BICIMI, device);
+    const satirli = autoValuesOf(d.date, d.z, { count: 2, total: 120, note: "Bim, teslim (Ali)" }, { date: "2026-10-25", amount: 1_400 }, ANA_PARA_BICIMI, device);
     const out = (v: AutoValues) => {
       const c = computeCash(fieldsOfAuto(d.date, v));
       return { v, beklenen: c.expectedCash, fark: c.cashDiff };
@@ -138,7 +139,7 @@ for (const { ad, body } of govdeler()) {
   test(`kafe sabit (${ad}): gün sonu e-postası (raporlu ve raporsuz) ve AsilPOS gün ekranı`, () => {
     const d = oku(body);
     const device = { bankPos: d.bankPos ?? null, okc: d.okc ?? null, offDevice: d.offDevice ?? null };
-    const detail = asilposDayDetail({ ...d });
+    const detail = asilposDayDetail({ ...d }, ANA_PARA_BICIMI);
     sabit(`${ad}/gun-ekrani`, detail);
     const mail = (o: Partial<DayEndMail>): DayEndMail => ({
       branchName: ad === "tuzla" ? "Tuzla" : "Marina",
@@ -146,7 +147,7 @@ for (const { ad, body } of govdeler()) {
       z: d.z,
       payments: d.payments,
       ikram: d.ikram,
-      values: autoValuesOf(d.date, d.z, { count: 0, total: 0, note: null }, null, device),
+      values: autoValuesOf(d.date, d.z, { count: 0, total: 0, note: null }, null, ANA_PARA_BICIMI, device),
       missing: [],
       report: "auto",
       corrected: false,
@@ -167,7 +168,7 @@ for (const { ad, body } of govdeler()) {
 
   test(`kafe sabit (${ad}): Kasa raporu metni (personel ve yönetici)`, () => {
     const d = oku(body);
-    const day = asilposDayOf(d.z, RECEIVED, d.offDevice ?? null, d.okc ?? null);
+    const day = asilposDayOf(d.z, RECEIVED, ANA_PARA_BICIMI, d.offDevice ?? null, d.okc ?? null);
     const form = { ...formOf(d.date, day.prefill.values as Record<string, { value: number | string }>), cashOutNote: "Bim, teslim (Ali)" };
     const meta = {
       by: "AsilPOS (otomatik)",
@@ -177,6 +178,7 @@ for (const { ad, body } of govdeler()) {
       cardExtra: day.cardExtra,
       offDevice: day.offDevice,
       unreceipted: unreceiptedCashOut(form.cashOut, OUTS, day.till, d.date).unreceipted || null,
+      para: ANA_PARA_BICIMI,
     };
     sabit(`${ad}/kasa-raporu-metni`, { personel: cashReportText(form, meta, "staff"), yonetici: cashReportText(form, meta, "admin") });
   });

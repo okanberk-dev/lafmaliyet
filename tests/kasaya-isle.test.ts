@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { dayTasks, splitTasks, type DayFacts, type DayTask } from "../src/app/panel/bugun/logic";
 import { mobileTitleFor } from "../src/components/panel/nav";
 import { groupPosMarks, posBell, posMarksText, type RecentPosMark } from "../src/lib/prices/pos";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const tr = (local: string) => new Date(`${local}:00+03:00`);
 const NOON = tr("2026-10-22T14:00");
@@ -26,7 +27,7 @@ const row = (tasks: DayTask[]) => tasks.find((t) => t.key === "modpos");
 const POS = { count: 3, oldest: tr("2026-10-20T10:00").toISOString() };
 
 test("1. personel: Kasadaki fiyatlar satırı; Listeyi aç; zayi satırından önce", () => {
-  const tasks = dayTasks(staff(NOON, { pos: POS }));
+  const tasks = dayTasks(staff(NOON, { pos: POS }), ANA_PARA_BICIMI);
   const r = row(tasks);
   assert.ok(r);
   assert.equal(r.title, "Kasadaki fiyatlar");
@@ -39,21 +40,21 @@ test("1. personel: Kasadaki fiyatlar satırı; Listeyi aç; zayi satırından ö
   assert.ok(keys.includes("zayi"), keys.join());
   assert.equal(keys.indexOf("zayi"), keys.indexOf("modpos") + 1, keys.join());
   // Bekleyen yoksa satır yok
-  assert.equal(row(dayTasks(staff(NOON, { pos: { count: 0, oldest: null } }))), undefined);
-  assert.equal(row(dayTasks(staff(NOON))), undefined);
+  assert.equal(row(dayTasks(staff(NOON, { pos: { count: 0, oldest: null } }), ANA_PARA_BICIMI)), undefined);
+  assert.equal(row(dayTasks(staff(NOON), ANA_PARA_BICIMI)), undefined);
   // Bugünden beri
-  assert.match(row(dayTasks(staff(NOON, { pos: { count: 1, oldest: tr("2026-10-22T09:00").toISOString() } })))!.detail, /En eskisi bugünden beri bekliyor\.$/);
+  assert.match(row(dayTasks(staff(NOON, { pos: { count: 1, oldest: tr("2026-10-22T09:00").toISOString() } }), ANA_PARA_BICIMI))!.detail, /En eskisi bugünden beri bekliyor\.$/);
 });
 
 test("2. yönetici: bekleyen fiyat + son 48 saatte personel işareti; bekleyen yoksa Tamamlananlar", () => {
   const marks = [{ by: "Ayşe", count: 3, at: tr("2026-10-21T22:10").toISOString() }];
-  const withPending = row(dayTasks(admin(NOON, { pos: POS, ops: { posMarks: marks } })));
+  const withPending = row(dayTasks(admin(NOON, { pos: POS, ops: { posMarks: marks } }), ANA_PARA_BICIMI));
   assert.ok(withPending);
   assert.equal(withPending.status, "todo");
   assert.equal(withPending.href, "/panel/urunler/fiyatlar?sekme=kasa");
   assert.equal(withPending.action, "Kasaya işle");
   assert.match(withPending.detail, /^Kasada değişecek 3 fiyat: eski kasada elle değiştirip Fiyatlar › Kasaya işle'de işaretleyin\. En eskisi 2 gündür bekliyor\. Ayşe dün 3 fiyatı kasada işaretledi\.$/);
-  const done = row(dayTasks(admin(NOON, { pos: { count: 0, oldest: null }, ops: { posMarks: marks } })));
+  const done = row(dayTasks(admin(NOON, { pos: { count: 0, oldest: null }, ops: { posMarks: marks } }), ANA_PARA_BICIMI));
   assert.ok(done);
   assert.equal(done.status, "done");
   assert.equal(done.title, "Kasadaki fiyatlar");
@@ -62,9 +63,9 @@ test("2. yönetici: bekleyen fiyat + son 48 saatte personel işareti; bekleyen y
   assert.equal(done.action, "Son işaretlenenler");
   assert.equal(splitTasks([done]).done.length, 1);
   // İşaret de bekleyen de yoksa satır yok
-  assert.equal(row(dayTasks(admin(NOON, { pos: { count: 0, oldest: null }, ops: { posMarks: [] } }))), undefined);
+  assert.equal(row(dayTasks(admin(NOON, { pos: { count: 0, oldest: null }, ops: { posMarks: [] } }), ANA_PARA_BICIMI)), undefined);
   // Personelin olgusunda işaret satırı yok (işaretler yalnız yöneticiye)
-  assert.doesNotMatch(row(dayTasks(staff(NOON, { pos: POS, ops: { posMarks: marks } })))!.detail, /Ayşe/);
+  assert.doesNotMatch(row(dayTasks(staff(NOON, { pos: POS, ops: { posMarks: marks } }), ANA_PARA_BICIMI))!.detail, /Ayşe/);
 });
 
 test("3. işaret metni: kişi başına gün ve sayı; birden çok kişi", () => {

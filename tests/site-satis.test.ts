@@ -31,6 +31,7 @@ import {
   tillRowOrNull,
 } from "../src/lib/site-sales/calc";
 import { monthRange, parseSiteSales, readSalesRecord, SiteSalesFormatError, type SiteSales, type SiteSalesMonth } from "../src/lib/site-sales/schema";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { renderCashReport } from "../src/server/notify/cash-report-template";
 import { datasetFromSeed, type SeedData } from "./fixtures/baslangic";
 
@@ -323,7 +324,7 @@ test("kasa e-postası: online satır bilgi bölümü; kasa farkı ve Z rakamlar�
     note: null,
   };
   const online = { day: "2026-10-22", online: 1240, karaoke: 500, text: "Online (site + uygulama): 1.240 ₺ · Karaoke ön ödeme: 500 ₺ — kasadan geçmez" };
-  const meta = { by: "Selin", revision: 1, submittedAt: new Date("2026-10-22T20:00:00Z") };
+  const meta = { by: "Selin", revision: 1, submittedAt: new Date("2026-10-22T20:00:00Z"), para: ANA_PARA_BICIMI };
   const withRow = renderCashReport(f, { ...meta, online });
   const without = renderCashReport(f, { ...meta, online: null });
   assert.match(withRow.html, /laffogato\.net \(kasadan geçmez\)/);

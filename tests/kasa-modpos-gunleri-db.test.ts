@@ -29,6 +29,7 @@ import { importedMonthLine, monthDays, monthTotals } from "../src/lib/kasa-gunde
 import { parseKasaFoyu, type KasaFoyu } from "../src/lib/modpos/foy";
 import { MODPOS_FALLBACK_KEY } from "../src/lib/modpos/gecmis";
 import { addDays } from "../src/lib/reminders";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 
@@ -264,6 +265,6 @@ describe("Kasa raporu › Günden güne: içe aktarılan eski kasa günleri, ver
     assert.deepEqual(totalsAfter, totalsBefore);
     assert.deepEqual(totalsAfter, { zTotal: 1_000, cash: 400, card: 600, short: 0, over: 0, reported: 1, days: 31 });
     const tuzla = await modpos.loadKasaImportedDays(db, MODPOS_SUBE, "2026-07-01", "2026-07-31");
-    assert.equal(importedMonthLine(tuzla), `Eski kasadan içe aktarılan: 2 gün, ${money(2_175 + 2_375)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`);
+    assert.equal(importedMonthLine(tuzla, ANA_PARA_BICIMI), `Eski kasadan içe aktarılan: 2 gün, ${money(2_175 + 2_375)} (ay rakamına ayrıca girmez; ay rakamı Satışlar'dan)`);
   });
 });

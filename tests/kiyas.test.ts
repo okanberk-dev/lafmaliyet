@@ -14,6 +14,7 @@ import type { TillRow } from "../src/lib/cash-month";
 import { businessDate } from "../src/lib/cash-report";
 import { changeSpeech, changeText, diffText, kiyasSummary, mondayOf, pickKiyasDay, sameDayLastMonth, type KiyasInput, type KiyasSummary } from "../src/lib/kiyas";
 import { addDays } from "../src/lib/reminders";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const TODAY = "2026-11-22"; // pazar
 const DAY = "2026-11-21"; // cumartesi: bugün kapanmadıysa gösterilen gün
@@ -56,8 +57,8 @@ test("biçim: ok, işaret ve Türkçe yüzde; ₺ fark işaretli; ekran okuyucu 
   assert.equal(changeText(0.831), "↑ +%83,1");
   assert.equal(changeText(-0.634), "↓ %63,4");
   assert.equal(changeText(0), "→ %0,0");
-  assert.equal(diffText(1234.4), "+1.234 ₺");
-  assert.equal(diffText(-950), "−950 ₺");
+  assert.equal(diffText(1234.4, ANA_PARA_BICIMI), "+1.234 ₺");
+  assert.equal(diffText(-950, ANA_PARA_BICIMI), "−950 ₺");
   assert.equal(changeSpeech(0.124), "artış %12,4");
   assert.equal(changeSpeech(-0.081), "düşüş %8,1");
   // Hap "→ %0,0" diyorsa ekran okuyucu "değişim yok" der (eskiden 0,0004'te "artış" diyordu)

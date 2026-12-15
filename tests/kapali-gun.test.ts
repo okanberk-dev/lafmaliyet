@@ -35,6 +35,7 @@ import {
 } from "../src/lib/closed-days";
 import type { ChecklistLite } from "../src/lib/checklists";
 import { channelTill } from "../src/lib/commission/report";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { assertNoCostKeys } from "./helpers/leak-scan";
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
@@ -92,24 +93,24 @@ const closed = (state: "approved" | "pending" | "rejected", note: string | null 
 
 test("Bugün › dünkü kasa raporu: bildirim yok, bekliyor, onaylandı, reddedildi (iki rol)", () => {
   // Yok: personele "kapalıysa … “Kafe kapalıydı” deyin"
-  assert.match(row(dayTasks(staff()), "kasa-dun")!.detail, /kapalıysa raporun sayfasında “Kafe kapalıydı” deyin/);
+  assert.match(row(dayTasks(staff(), ANA_PARA_BICIMI), "kasa-dun")!.detail, /kapalıysa raporun sayfasında “Kafe kapalıydı” deyin/);
   // Bekliyor
-  const sp1 = row(dayTasks(staff({ closed: closed("pending") })), "kasa-dun")!;
+  const sp1 = row(dayTasks(staff({ closed: closed("pending") }), ANA_PARA_BICIMI), "kasa-dun")!;
   assert.equal(sp1.status, "todo");
   assert.equal(sp1.badge, "Onayda");
   assert.equal(sp1.detail, "Ahmet kapalıydı dedi (onay bekliyor). Kafe açıktıysa raporu bugün girin; yarından itibaren yöneticinin onayıyla girilir.");
-  const ad1 = row(dayTasks(admin({ closed: closed("pending") })), "kasa-dun")!;
+  const ad1 = row(dayTasks(admin({ closed: closed("pending") }), ANA_PARA_BICIMI), "kasa-dun")!;
   assert.equal(ad1.badge, "Onay bekliyor");
   assert.equal(ad1.action, "Onaya bak");
   assert.equal(ad1.href, "/panel/onaylar#istek-7");
   // Onaylandı: iki rolde satır yok
-  assert.equal(row(dayTasks(staff({ closed: closed("approved") })), "kasa-dun"), null);
-  assert.equal(row(dayTasks(admin({ closed: closed("approved") })), "kasa-dun"), null);
+  assert.equal(row(dayTasks(staff({ closed: closed("approved") }), ANA_PARA_BICIMI), "kasa-dun"), null);
+  assert.equal(row(dayTasks(admin({ closed: closed("approved") }), ANA_PARA_BICIMI), "kasa-dun"), null);
   // Reddedildi: personele yöneticinin notu; yöneticide olağan "Girilmedi"
-  const sp2 = row(dayTasks(staff({ closed: closed("rejected", "Z raporu çıkmış") })), "kasa-dun")!;
+  const sp2 = row(dayTasks(staff({ closed: closed("rejected", "Z raporu çıkmış") }), ANA_PARA_BICIMI), "kasa-dun")!;
   assert.equal(sp2.detail, "Yönetici bildirimi reddetti: Z raporu çıkmış. Raporu bugün girin.");
-  assert.equal(row(dayTasks(staff({ closed: closed("rejected") })), "kasa-dun")!.detail, "Yönetici bildirimi reddetti. Raporu bugün girin.");
-  assert.equal(row(dayTasks(admin({ closed: closed("rejected") })), "kasa-dun")!.badge, "Girilmedi");
+  assert.equal(row(dayTasks(staff({ closed: closed("rejected") }), ANA_PARA_BICIMI), "kasa-dun")!.detail, "Yönetici bildirimi reddetti. Raporu bugün girin.");
+  assert.equal(row(dayTasks(admin({ closed: closed("rejected") }), ANA_PARA_BICIMI), "kasa-dun")!.badge, "Girilmedi");
 });
 
 function list(name: string, run: boolean): ChecklistLite {
@@ -127,11 +128,11 @@ function list(name: string, run: boolean): ChecklistLite {
 
 test("Bugün › dünkü kontrol listeleri (yönetici): onaylı kapalıda açılmamış liste satır değil; bekleyende 'Onaya bak'", () => {
   const yesterday = { day: "2026-10-21", lists: [list("Açılış", false), list("Kapanış", false)] };
-  assert.ok(row(dayTasks(admin({ checklistsYesterday: yesterday })), "liste-dun"));
-  assert.equal(row(dayTasks(admin({ checklistsYesterday: yesterday, closed: closed("approved") })), "liste-dun"), null);
+  assert.ok(row(dayTasks(admin({ checklistsYesterday: yesterday }), ANA_PARA_BICIMI), "liste-dun"));
+  assert.equal(row(dayTasks(admin({ checklistsYesterday: yesterday, closed: closed("approved") }), ANA_PARA_BICIMI), "liste-dun"), null);
   // Açılmış bir liste varsa kapalı olsa da görünür (kanıt)
-  assert.ok(row(dayTasks(admin({ checklistsYesterday: { day: "2026-10-21", lists: [list("Açılış", true)] }, closed: closed("approved") })), "liste-dun"));
-  const pend = row(dayTasks(admin({ checklistsYesterday: yesterday, closed: closed("pending") })), "liste-dun")!;
+  assert.ok(row(dayTasks(admin({ checklistsYesterday: { day: "2026-10-21", lists: [list("Açılış", true)] }, closed: closed("approved") }), ANA_PARA_BICIMI), "liste-dun"));
+  const pend = row(dayTasks(admin({ checklistsYesterday: yesterday, closed: closed("pending") }), ANA_PARA_BICIMI), "liste-dun")!;
   assert.match(pend.detail, /· Personel kapalıydık dedi \(onay bekliyor\)$/);
   assert.equal(pend.action, "Onaya bak");
   assert.equal(pend.href, "/panel/onaylar#istek-7");
@@ -286,8 +287,8 @@ test("kanıt: Z no boşluğu, açılış sürekliliği, kırmızı satırlar ve 
   assert.equal(zGapOf("2026-10-22", prev, { ...next, zNo: "1306" }, 0), null);
   assert.equal(zGapOf("2026-10-22", prev, { ...next, zNo: "Z-1" }, 0), null);
   assert.equal(zGapOf("2026-10-22", null, next, 0), null);
-  assert.equal(sp(openingText({ date: "2026-10-21", carry: 1100 }, { date: "2026-10-23", opening: 1100 })!.text), "23 Ekim açılışı 21 Ekim devriyle tutuyor");
-  assert.equal(sp(openingText({ date: "2026-10-21", carry: 1100 }, { date: "2026-10-23", opening: 500 })!.text), "23 Ekim açılışı 21 Ekim devriyle tutmuyor: 600 ₺ az");
+  assert.equal(sp(openingText({ date: "2026-10-21", carry: 1100 }, { date: "2026-10-23", opening: 1100 }, ANA_PARA_BICIMI)!.text), "23 Ekim açılışı 21 Ekim devriyle tutuyor");
+  assert.equal(sp(openingText({ date: "2026-10-21", carry: 1100 }, { date: "2026-10-23", opening: 500 }, ANA_PARA_BICIMI)!.text), "23 Ekim açılışı 21 Ekim devriyle tutmuyor: 600 ₺ az");
   assert.deepEqual(closedEvidenceText(EMPTY_EVIDENCE), { red: [], warn: [], info: [] });
   const e = { ...EMPTY_EVIDENCE, cashOuts: 2, karaoke: 1, staffWrites: 3, zGap: { level: "red" as const, text: "Z eksik" }, site: { cafe: 4, manual: 0, counter: 1, shop: 2 } };
   const lines = closedEvidenceText(e);
@@ -309,11 +310,11 @@ test("kanıt şube başına (denetim 21 Kasım #1): Z no ve açılış aynı şu
   // Tuzla 1240 → 1241 (arada yalnız bu gün: boşluk yok), Marina 30 → 31; şubeler arası karşılaştırma (30 → 1241) kırmızıydı
   const tuzla = {
     zGap: zGapOf("2026-11-18", { date: "2026-11-17", zNo: "1240" }, { date: "2026-11-19", zNo: "1241" }, 0),
-    opening: openingText({ date: "2026-11-17", carry: 1100 }, { date: "2026-11-19", opening: 1100 }),
+    opening: openingText({ date: "2026-11-17", carry: 1100 }, { date: "2026-11-19", opening: 1100 }, ANA_PARA_BICIMI),
   };
   const marina = {
     zGap: zGapOf("2026-11-18", { date: "2026-11-17", zNo: "0030" }, { date: "2026-11-19", zNo: "0031" }, 0),
-    opening: openingText({ date: "2026-11-17", carry: 400 }, { date: "2026-11-19", opening: 400 }),
+    opening: openingText({ date: "2026-11-17", carry: 400 }, { date: "2026-11-19", opening: 400 }, ANA_PARA_BICIMI),
   };
   assert.equal(zGapOf("2026-11-18", { date: "2026-11-17", zNo: "0030" }, { date: "2026-11-19", zNo: "1241" }, 0)?.level, "red", "eski hata: Marina'nın Z'si Tuzla'nınkiyle");
   const both = mergeBranchContinuity([marina, tuzla]);

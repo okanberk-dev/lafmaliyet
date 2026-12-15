@@ -27,6 +27,7 @@
 import { DEFAULT_BRANCH_ID } from "@/lib/branches";
 import type { TillRow } from "@/lib/cash-month";
 import { dayRevenue } from "@/lib/cash-revenue";
+import type { ParaBicimi } from "@/lib/format";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { switchDayFor, type SwitchDays } from "@/lib/pos/tills";
 import { addDays, monthTitleTR, shiftMonth } from "@/lib/reminders";
@@ -496,7 +497,7 @@ export function changeSpeech(g: number): string {
 }
 
 /** "+1.234 ₺" / "−1.234 ₺" */
-export function diffText(v: number): string {
+export function diffText(v: number, para: ParaBicimi): string {
   const s = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 }).format(Math.abs(Math.round(v)));
-  return `${Math.round(v) > 0 ? "+" : Math.round(v) < 0 ? "−" : "±"}${s} ₺`;
+  return `${Math.round(v) > 0 ? "+" : Math.round(v) < 0 ? "−" : "±"}${s} ${para.simge}`;
 }

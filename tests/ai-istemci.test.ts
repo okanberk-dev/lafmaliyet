@@ -19,6 +19,7 @@ import { KasaOkcRaw, KasaPosRaw, KasaZRaw, ReceiptRaw } from "../src/lib/photo-r
 import { OKC_PREFILL_ENABLED, OKC_SUGGEST_TEXT } from "../src/lib/okc-z";
 import { FISCAL_Z_CARD_TEXT, prefillPlan, type ReadField } from "../src/lib/photo-read/kasa";
 import { normalizeOkc, okcToLegacyPos, toStaffReading } from "../src/lib/photo-read/okc";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { costUsd, priceOf } from "../src/server/ai/pricing";
 import { replayAnswer, replayClient, replayEnabled } from "../src/server/ai/replay";
 import {
@@ -423,7 +424,7 @@ test("AI_REPLAY: kasa-okc görsele göre yanıt seçer; yalnız next dev'de aç�
 test("sunucu yolu (AI_REPLAY yanıtlarıyla): yazarkasa okuması, personelin yanıtı, eski kasa-pos sayfasının yanıtı", () => {
   const DAY = "2026-10-21";
   const ctx = { day: DAY, prev: { z: null, cum: null } };
-  const read = (name: string) => normalizeOkc(KasaOkcRaw.parse(fixture(name).json), ctx);
+  const read = (name: string) => normalizeOkc(KasaOkcRaw.parse(fixture(name).json), ctx, ANA_PARA_BICIMI);
   const empty = Object.fromEntries((["okcZNo", "okcReceipts", "okcTotal", "okcVatTotal", "okcCash", "okcCard", "okcMealCard", "okcOther", "okcT1", "okcV1", "okcT10", "okcV10", "okcT20", "okcV20", "bankPos"] as ReadField[]).map((f) => [f, ""]));
 
   // Örnek Z: iki oran ve üç ödeme türü toplamı doğrular; kümülatif ve fiş iptali yalnız yöneticide
@@ -471,7 +472,7 @@ test("sunucu yolu (AI_REPLAY yanıtlarıyla): yazarkasa okuması, personelin yan
   assert.deepEqual(on.values.bankPos, { value: 8915, confidence: "high" });
   assert.deepEqual(prefillPlan(on, { bankPos: "" }).fill, [{ field: "bankPos", text: "8915", warn: null }]);
   // ModPOS Z'si yazarkasa bölümüne: eski sayfada da ModPOS bölümüne okutulur
-  const soft = okcToLegacyPos(normalizeOkc(KasaOkcRaw.parse(replayAnswer("kasa-okc", { width: 864, height: 1390 }).json), ctx));
+  const soft = okcToLegacyPos(normalizeOkc(KasaOkcRaw.parse(replayAnswer("kasa-okc", { width: 864, height: 1390 }).json), ctx, ANA_PARA_BICIMI));
   assert.deepEqual([soft.kind, soft.ok, soft.switchTo], ["kasa-pos", false, "kasa-z"]);
 });
 

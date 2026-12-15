@@ -6,6 +6,7 @@ import type { Role } from "@/lib/constants";
 import { staffAsilposAutoOf, staffAutoNote, staffPhotoDiffs } from "@/lib/asilpos/foto";
 import { blindReport } from "@/lib/asilpos/kor-kasa";
 import { cashAudience } from "@/lib/roles";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { asilposAutoReport } from "@/server/asilpos/foto";
 import { listBranches } from "@/server/branches";
 import { cashReportExtras } from "@/server/data/cash-photos";
@@ -41,12 +42,12 @@ export async function cashWhatsapp(r: CashReportDTO, viewer: { role: Role }, opt
     const shown = blindReport(r);
     const extras = await cashReportExtras(shown, viewer.role, true);
     const photoDiffs = staffPhotoDiffs(extras.photoDiffs ?? null, { admin: false, asilposAuto });
-    const text = whatsappText(shown, { by: r.submittedByName, revision: r.revision, waste, branchName, ...extras, photoDiffs, countedBy: r.countedByName }, { blind: true });
+    const text = whatsappText(shown, { by: r.submittedByName, revision: r.revision, waste, branchName, ...extras, photoDiffs, countedBy: r.countedByName, para: ANA_PARA_BICIMI }, { blind: true });
     return { text, link: whatsappLink(text, settings.whatsapp) };
   }
   const [extras, integrity] = await Promise.all([cashReportExtras(r, viewer.role), cashReportIntegrity(r)]);
   const shown = asilposAuto ? { ...r, note: staffAutoNote(r.note, r) } : r;
   const photoDiffs = staffPhotoDiffs(extras.photoDiffs ?? null, { admin, asilposAuto });
-  const text = whatsappText(shown, { by: r.submittedByName, revision: r.revision, waste, branchName, ...extras, photoDiffs, ...integrity });
+  const text = whatsappText(shown, { by: r.submittedByName, revision: r.revision, waste, branchName, ...extras, photoDiffs, ...integrity, para: ANA_PARA_BICIMI });
   return { text, link: whatsappLink(text, settings.whatsapp) };
 }

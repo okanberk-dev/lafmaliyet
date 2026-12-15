@@ -3,6 +3,7 @@ import { Undo2 } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/card";
 import type { PosIadeler } from "@/lib/asilpos/day";
 import { IADE_DOCS_SHOWN, iadeDocsMore, iadeDocView, iadeSummaryRows, iadeVar } from "@/lib/asilpos/iadeler";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 
 /**
  * Kasa raporu ekranında AsilPOS gününün önceki gün iadeleri (KP-17a, mağaza kasası; src/lib/asilpos/iadeler.ts): belge
@@ -11,14 +12,14 @@ import { IADE_DOCS_SHOWN, iadeDocsMore, iadeDocView, iadeSummaryRows, iadeVar } 
  */
 export function IadeCard({ iadeler, zTotal }: { iadeler: PosIadeler | null | undefined; zTotal: number }) {
   if (!iadeVar(iadeler)) return null;
-  const docs = iadeler.docs.slice(0, IADE_DOCS_SHOWN).map((d, i) => iadeDocView(d, i));
+  const docs = iadeler.docs.slice(0, IADE_DOCS_SHOWN).map((d, i) => iadeDocView(d, ANA_PARA_BICIMI, i));
   const more = iadeDocsMore(iadeler);
   return (
     <Card>
       <CardHeader icon={<Undo2 />} title="Önceki gün iadeleri" description="Önceki günlerin fişinden yapılan iadeler; ciroya girmez, nakdi Gün içinde çıkan'da" />
       <div className="space-y-3 px-5 pb-5 text-sm">
         <ul className="divide-y divide-line" aria-label="İadelerin özeti">
-          {iadeSummaryRows(iadeler, zTotal).map(([label, value]) => (
+          {iadeSummaryRows(iadeler, zTotal, ANA_PARA_BICIMI).map(([label, value]) => (
             <li key={label} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-1.5">
               <span className="min-w-0 break-words text-ink">{label}</span>
               <span className="min-w-0 break-words text-right text-ink tabular">{value}</span>

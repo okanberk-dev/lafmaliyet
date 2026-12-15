@@ -35,6 +35,7 @@ import { loadKasaAsilpos } from "@/server/data/asilpos-day";
 import { getDb, schema as s } from "@/server/db";
 import { ownRequests } from "@/server/staff-requests/core";
 import { kurus } from "@/lib/money";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 
 /*
  * Kasa isteklerinin okuyucuları (docs/KASA-RAPORU.md › Sonradan düzeltme ve silme isteği; docs/ONAYLAR.md). Personelin
@@ -109,7 +110,7 @@ export async function pendingCashForDay(day: string, me: { id: number }): Promis
     if (r.kind === "kasa-silme") return [{ ...common, kind: "kasa-silme" }];
     const p = CorrectionPayload.safeParse(r.payload);
     if (!p.success) return [];
-    const summary = proposalSummary(p.data.base, p.data.proposed);
+    const summary = proposalSummary(p.data.base, p.data.proposed, ANA_PARA_BICIMI);
     return [{ ...common, kind: "kasa-duzeltme", gate: p.data.gate, baseRevision: p.data.baseRevision, proposed: proposedNow(report, p.data), lines: summary.lines, result: summary.result, carry: summary.carry }];
   });
   return {
@@ -355,7 +356,7 @@ async function dayRequestCards(now: Date): Promise<((CorrectionCard | DeleteCard
       const summary = [
         `Z ${money(report.zTotal)}`,
         `sayılan ${money(report.countedCash)}`,
-        diffText(report.cashDiff),
+        diffText(report.cashDiff, ANA_PARA_BICIMI),
         `sayan ${report.countedByName ?? report.submittedByName}`,
         n ? `${n} fotoğraf` : null,
       ]
@@ -375,13 +376,13 @@ async function dayRequestCards(now: Date): Promise<((CorrectionCard | DeleteCard
     const p = parsed.data;
     const { current, merged, changes } = mergedOf(report, p);
     const after: CashRevisionData = { ...merged.fields, discounts: merged.fields.discounts ?? null, cashDiff: computeCash(merged.fields).cashDiff, countedByName: merged.countedByName };
-    const lines = resultLines(current.data, after);
+    const lines = resultLines(current.data, after, ANA_PARA_BICIMI);
     const threeCols =
       report.revision !== p.baseRevision
         ? threeColumns(p.base, current.data, after, [
-            ...proposalChanges(p.base, p.proposed).map((c) => c.key),
+            ...proposalChanges(p.base, p.proposed, ANA_PARA_BICIMI).map((c) => c.key),
             // Öneriden sonra değişen alanlar da (yöneticinin arada yaptığı düzeltme: onayda korunur)
-            ...revisionChanges(p.base, current.data).map((c) => c.key),
+            ...revisionChanges(p.base, current.data, ANA_PARA_BICIMI).map((c) => c.key),
             ...changes.map((c) => c.key),
           ])
         : null;
@@ -415,7 +416,7 @@ function threeColumns(atProposal: CashRevisionData, now: CashRevisionData, after
   const wanted = new Set(keys);
   return (Object.keys(CHANGE_LABELS) as FieldChange["key"][])
     .filter((k) => wanted.has(k))
-    .map((k) => ({ label: CHANGE_LABELS[k], atProposal: fieldValue(k, atProposal), now: fieldValue(k, now), after: fieldValue(k, after) }));
+    .map((k) => ({ label: CHANGE_LABELS[k], atProposal: fieldValue(k, atProposal, ANA_PARA_BICIMI), now: fieldValue(k, now, ANA_PARA_BICIMI), after: fieldValue(k, after, ANA_PARA_BICIMI) }));
 }
 
 // ---------------------------------------------------------------- Zil (yönetici)
@@ -451,8 +452,8 @@ async function dayBellRows(): Promise<{ id: number; bumpedAt: Date; createdAt: D
     if (r.kind === "kasa-silme") return [{ id: r.id, bumpedAt: r.bumpedAt, createdAt: r.createdAt, branchId, ...deleteBell({ date: r.day, by: r.requestedByName, reason: r.message }) }];
     const p = CorrectionPayload.safeParse(r.payload);
     if (!p.success) return [];
-    const changes = proposalChanges(p.data.base, p.data.proposed);
+    const changes = proposalChanges(p.data.base, p.data.proposed, ANA_PARA_BICIMI);
     const after = computeCash({ ...p.data.proposed }).cashDiff;
-    return [{ id: r.id, bumpedAt: r.bumpedAt, createdAt: r.createdAt, branchId, ...correctionBell({ date: r.day, by: r.requestedByName, changes, before: computeCash(p.data.base).cashDiff, after }) }];
+    return [{ id: r.id, bumpedAt: r.bumpedAt, createdAt: r.createdAt, branchId, ...correctionBell({ date: r.day, by: r.requestedByName, changes, before: computeCash(p.data.base).cashDiff, after }, ANA_PARA_BICIMI) }];
   });
 }

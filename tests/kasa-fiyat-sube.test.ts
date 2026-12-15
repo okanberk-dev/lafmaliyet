@@ -11,6 +11,7 @@ import { test } from "node:test";
 
 import { dayTasks, type DayFacts } from "../src/app/panel/bugun/logic";
 import { combineTillPos, tillPosCounts, type TillPosSummary } from "../src/lib/prices/pos";
+import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const at = (iso: string) => new Date(iso);
@@ -52,7 +53,7 @@ test("Bugün: Tümü'de kasa başına sayı satırın açıklamasında; tek kasa
   const NOON = at("2026-11-24T11:00:00Z");
   const stock = { month: "2026-11", counted: 0, total: 40, prevMonth: "2026-10", prevHasData: true, prevCounted: 40, prevTotal: 40 };
   const base: DayFacts = { role: "admin", now: NOON, cash: { today: null, yesterday: null, firstDate: null }, stock, system: [], payments: [], invoices: { review: 0 } };
-  const row = (pos: DayFacts["pos"]) => dayTasks({ ...base, pos }).find((t) => t.key === "modpos");
+  const row = (pos: DayFacts["pos"]) => dayTasks({ ...base, pos }, ANA_PARA_BICIMI).find((t) => t.key === "modpos");
   const both = combineTillPos([tuzla(), marina()]);
   const r = row({ count: both.count, oldest: both.oldest!.toISOString(), kasa: both.kasa, byBranch: both.byBranch });
   assert.ok(r, "satır var");
@@ -60,7 +61,7 @@ test("Bugün: Tümü'de kasa başına sayı satırın açıklamasında; tek kasa
   const single = row({ count: 3, oldest: tuzla().oldest!.toISOString(), kasa: "Eski kasa", byBranch: null });
   assert.match(single!.detail, /^Kasada değişecek 3 fiyat: eski kasada elle/);
   // Personel: yalnız ModPOS kasaları (today-ops süzer), sayı yine kasa başına
-  const staff = dayTasks({ role: "staff", now: NOON, cash: { today: null, yesterday: null, firstDate: null }, stock, waste: { count: 0, zayi: null, ikram: null }, pos: { count: 3, oldest: null, kasa: "Eski kasa", byBranch: [{ name: "Tuzla", count: 3 }] } }).find(
+  const staff = dayTasks({ role: "staff", now: NOON, cash: { today: null, yesterday: null, firstDate: null }, stock, waste: { count: 0, zayi: null, ikram: null }, pos: { count: 3, oldest: null, kasa: "Eski kasa", byBranch: [{ name: "Tuzla", count: 3 }] } }, ANA_PARA_BICIMI).find(
     (t) => t.key === "modpos",
   );
   assert.equal(staff?.detail, "Eski kasada değişecek 3 fiyat (Tuzla 3); değiştirdikçe işaretleyin.");
