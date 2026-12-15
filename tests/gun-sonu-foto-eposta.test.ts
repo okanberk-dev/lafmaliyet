@@ -112,6 +112,7 @@ test("Gün sonu e-postası: fotoğraf ↔ AsilPOS farkı satır satır ve okuyan
   const m: DayEndMail = {
     branchName: "Marina",
     date: DAY,
+    para: ANA_PARA_BICIMI,
     z: Z,
     payments: [],
     ikram: [],

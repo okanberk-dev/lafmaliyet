@@ -45,7 +45,7 @@ const z = (o: Partial<KasaOkc> = {}): KasaOkc => ({
 });
 
 test("Okunanın dökümü: belge, tarih, Z no, fiş sayısı, toplam, ödemeler, KDV, batch; kümülatif yazılmaz", () => {
-  const rows = okcReadRows(z());
+  const rows = okcReadRows(z(), ANA_PARA_BICIMI);
   const t = plain(rows.map(([a, b]) => `${a}: ${b}`).join("\n"));
   assert.match(t, /^Belge: Z raporu ve banka gün sonu \(tek fişte\)/);
   assert.match(t, /Tarih: 24\.11\.2026 23:10/);
@@ -61,11 +61,11 @@ test("Okunanın dökümü: belge, tarih, Z no, fiş sayısı, toplam, ödemeler,
 });
 
 test("Okunmayan rakam yazılmaz, güveni düşük rakam '(belirsiz)'; okunamayan belge söylenir", () => {
-  const rows = okcReadRows(z({ dailyTotal: amt(1_190, "low"), zNo: NONE, receiptCount: NONE, payments: [{ label: "NAKİT", count: null, amount: NONE, kind: "cash" }] }));
+  const rows = okcReadRows(z({ dailyTotal: amt(1_190, "low"), zNo: NONE, receiptCount: NONE, payments: [{ label: "NAKİT", count: null, amount: NONE, kind: "cash" }] }), ANA_PARA_BICIMI);
   const t = plain(rows.map(([a, b]) => `${a}: ${b}`).join("\n"));
   assert.match(t, /Günün toplamı: 1\.190 ₺ \(belirsiz\)/);
   assert.doesNotMatch(t, /Z no|Fiş sayısı|Nakit/);
-  const bad = okcReadRows(z({ readable: false, documentType: "other", batches: [] }));
+  const bad = okcReadRows(z({ readable: false, documentType: "other", batches: [] }), ANA_PARA_BICIMI);
   assert.deepEqual(bad.slice(0, 2), [
     ["Belge", "Tanınmayan belge"],
     ["Durum", "rakamlar seçilmedi (bulanık, kesik ya da soluk)"],
@@ -76,7 +76,7 @@ test("AsilPOS'un kendi kâğıdı: Z'si mali değildir, yalnız banka kısmı ya
   const paper = z({ title: "GÜN SONU · Z 31", dailyTotalLabel: "NET CİRO", fiscalMarks: { mfLogo: false, ekuNo: false, cumulativeLines: false, vatBlock: false } });
   assert.match(okcDocumentLabel(paper), /AsilPOS'un gün sonu kâğıdı/);
   const t = plain(
-    okcReadRows(paper)
+    okcReadRows(paper, ANA_PARA_BICIMI)
       .map(([a, b]) => `${a}: ${b}`)
       .join("\n"),
   );
@@ -87,7 +87,7 @@ test("AsilPOS'un kendi kâğıdı: Z'si mali değildir, yalnız banka kısmı ya
 test("Fotoğraf e-postası: uyumlu fotoğraf da gider; okunan bölümü, ekleyen ve ek satırı", () => {
   const report = deviceCompareReport({ bankPos: null, okc: { provider: "pavo", zReport: false, docs: 4, cash: 390, card: 800, mealCard: 0, other: 0, total: 1_190, vat: [{ rate: 10, total: 1_190, vat: 108.18 }] } as never, asilposZNo: null });
   const check: AsilposPhotoCheck = asilposPhotoCheck({ day: DAY, reads: [{ photoId: 1, raw: z({ batches: [] }), error: null, source: "ai", model: "claude-haiku-5-5" }], bankPos: null, okc: null, report }, ANA_PARA_BICIMI);
-  const mail = renderPhotoMail({ branchName: "Marina", date: DAY, check, link: "https://x/panel/kasa", reads: [okcReadRows(z())], by: "Ayşe", attachments: 1 });
+  const mail = renderPhotoMail({ branchName: "Marina", date: DAY, check, link: "https://x/panel/kasa", reads: [okcReadRows(z(), ANA_PARA_BICIMI)], by: "Ayşe", attachments: 1 });
   const t = plain(mail.text);
   assert.match(t, /Ekleyen: Ayşe/);
   assert.match(t, /Fotoğraf ek olarak bu e-postada\./);
@@ -95,7 +95,7 @@ test("Fotoğraf e-postası: uyumlu fotoğraf da gider; okunan bölümü, ekleyen
   assert.match(t, /Okuyan: Yapay zekâ \(Claude Haiku 5\.5\)/);
   assert.match(plain(mail.html), /Fotoğrafta okunan/);
   // İki fotoğrafta bölümler numaralı
-  const two = plain(renderPhotoMail({ branchName: "Marina", date: DAY, check, link: "x", reads: [okcReadRows(z()), okcReadRows(z())] }).text);
+  const two = plain(renderPhotoMail({ branchName: "Marina", date: DAY, check, link: "x", reads: [okcReadRows(z(), ANA_PARA_BICIMI), okcReadRows(z(), ANA_PARA_BICIMI)] }).text);
   assert.match(two, /Fotoğrafta okunan \(1\. fotoğraf\)/);
   assert.match(two, /Fotoğrafta okunan \(2\. fotoğraf\)/);
 });

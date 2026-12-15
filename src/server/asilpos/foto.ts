@@ -7,6 +7,7 @@ import { businessDate, LATE_REPORT_DAYS, revisionDataOf } from "@/lib/cash-repor
 import { bankPosSchema, okcSchema, posZSchema, type BankPos, type OkcProvider, type PosDayZ, type PosOkc } from "@/lib/asilpos/day";
 import { asilposPhotoCheck, asilposPhotoDone, asilposPhotoNeed, staffPhotoLine, type AsilposPhotoCheck, type AsilposPhotoNeed, type AsilposPhotoRead } from "@/lib/asilpos/foto";
 import { ASILPOS_AUTO_BY, autoMissing, deviceCompareReport } from "@/lib/asilpos/gun-sonu";
+import type { ParaBicimi } from "@/lib/format";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { OCR_MODEL, readingSourceOf } from "@/lib/photo-read/models";
 import { KasaOkcRaw } from "@/lib/photo-read/schemas";
@@ -172,10 +173,11 @@ const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "
 
 /**
  * Fotoğraf e-postasının parçaları: her fotoğrafta okunan (okcReadRows; okunmadıysa satır yok), ekleyen(ler)in adı ve
- * fotoğrafların kendisi (ek). Depo yoksa ya da fotoğraf okunamazsa ek düşer, e-posta yine gider
+ * fotoğrafların kendisi (ek). Depo yoksa ya da fotoğraf okunamazsa ek düşer, e-posta yine gider. Okunan tutarlar
+ * şubenin para biriminde (`para`, gönderen verir)
  */
-export async function photoMailParts(db: Reader, date: string, ids: readonly number[]): Promise<{ reads: [string, string][][]; by: string | null; attachments: EmailAttachment[] }> {
-  const reads = (await photoReads(db, ids)).map((r) => (r.raw ? okcReadRows(r.raw) : []));
+export async function photoMailParts(db: Reader, date: string, ids: readonly number[], para: ParaBicimi): Promise<{ reads: [string, string][][]; by: string | null; attachments: EmailAttachment[] }> {
+  const reads = (await photoReads(db, ids)).map((r) => (r.raw ? okcReadRows(r.raw, para) : []));
   const rows = ids.length ? await db.select({ id: s.photos.id, by: s.photos.createdByName }).from(s.photos).where(inArray(s.photos.id, [...ids])) : [];
   const names = [...new Set(rows.map((r) => r.by).filter((x): x is string => Boolean(x)))];
   const attachments: EmailAttachment[] = [];

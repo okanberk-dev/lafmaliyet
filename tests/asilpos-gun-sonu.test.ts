@@ -113,6 +113,7 @@ test("Günün içerik özeti: aynı içerik aynı, değişen rakam farklı", () 
 const mail = (o: Partial<DayEndMail> = {}): DayEndMail => ({
   branchName: "Marina",
   date: "2026-11-22",
+  para: ANA_PARA_BICIMI,
   z: Z,
   payments: [
     { name: "Nakit", zField: "cash", channel: null, count: 40, amount: 12_000 },

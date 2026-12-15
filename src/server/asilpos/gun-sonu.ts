@@ -39,6 +39,7 @@ import { BILDIRIM_ONEKI, RESEND_ONEKI } from "@/lib/asilpos/eski-adlar";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { emailKey } from "@/lib/notify-recipients";
 import { DELETED_REPORT_DAYS } from "@/lib/photo-rules";
+import { paraBicimi, type ParaBicimi } from "@/lib/format";
 import { addDays, longDateTR } from "@/lib/reminders";
 import { reportTextSections } from "@/server/cash/report-email";
 import { adoptPendingDayPhotos, lockCashReport, lockLateDay, okcServerColumns, type CashTx } from "@/server/cash/report-store";
@@ -57,7 +58,7 @@ import { supersede } from "@/server/staff-requests/core";
 import { loadCardExpenseLines } from "./card-expenses";
 import { applyPhotoZNo, dayPhotoIds, linkPendingPhotos, pendingPhotoCheck, photoCheckOf, photoMailParts, refreshDayPhotoCheck } from "./foto";
 import { kurus } from "@/lib/money";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { ANA_PARA_BICIMI, kutukParasi, subeParasi } from "@/lib/para";
 
 /*
  * AsilPOS gün sonunun otomasyonu (docs/ASILPOS.md › Gün sonu otomasyonu): her AsilPOS kasasının (şubenin; çok şube)
@@ -136,6 +137,8 @@ interface StoredDay {
   hash: string;
   /** Son gönderimin geldiği an */
   receivedAt: Date;
+  /** Günün şubesinin para biçimi (subeParasi; P8): e-postaların tutarları bununla. Şube kütükte yoksa her tutar "—" */
+  para: ParaBicimi;
 }
 
 async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): Promise<StoredDay | null> {
@@ -158,11 +161,15 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
       discountLines: s.posDayReports.discountLines,
       iadeler: s.posDayReports.iadeler,
       receivedAt: s.posDayReports.receivedAt,
+      currency: s.branches.currency,
     })
     .from(s.posDayReports)
+    .leftJoin(s.branches, eq(s.branches.id, s.posDayReports.branchId))
     .where(and(eq(s.posDayReports.date, date), eq(s.posDayReports.branchId, branchId)))
     .limit(1);
   if (!row) return null;
+  // Sessizce Türk lirası değil: şube yoksa tutarlar "—"
+  const para = row.currency === null ? paraBicimi(null) : subeParasi({ currency: row.currency });
   const z = posZSchema.safeParse(row.z);
   if (!z.success) return null;
   const bankPos = row.bankPos ? bankPosSchema.safeParse(row.bankPos) : null;
@@ -186,7 +193,7 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
     shiftCounts: row.shiftCounts ? sh.shiftCounts.parse(row.shiftCounts) : undefined,
     discountLines: row.discountLines ? sh.discountLines.parse(row.discountLines) : undefined,
     iadeler: iadeler ?? undefined,
-  }, ANA_PARA_BICIMI);
+  }, para);
   return {
     z: z.data,
     payments: row.payments ?? [],
@@ -198,6 +205,7 @@ async function loadStoredDay(db: DB | CashTx, date: string, branchId: string): P
     iadeler,
     iadelerOkunamadi: iadelerOkunamadiOf(row.iadeler) !== null,
     hash: dayHash({ z: row.z, payments: row.payments, ikram: row.ikram, iadeler: row.iadeler }),
+    para,
     receivedAt: row.receivedAt,
   };
 }
@@ -579,7 +587,7 @@ export async function sendStaffDayEnd(db: DB, date: string, branchId: string, no
   if (opts?.retryOnly && !prev) return "skipped";
   if (!isEmailConfigured()) return "skipped";
   const [branch] = await db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
-  const msg = renderStaffDayEnd({ branchName: branch?.name ?? branchId, date, kind, z: day.z, amounts: cash.staffAmounts === true }, ANA_PARA_BICIMI);
+  const msg = renderStaffDayEnd({ branchName: branch?.name ?? branchId, date, kind, z: day.z, amounts: cash.staffAmounts === true }, day.para);
   // Anahtar gün ve tür başına sabit: aynı anda iki tetik aynı e-postayı iki kez göndermez (Resend 24 saat hatırlar)
   const res = await sendEmail({ from: resolveFrom((await loadNotifySettings()).from), to, ...msg, idempotencyKey: key.replace(/:/g, "-") }, opts);
   await db
@@ -678,12 +686,12 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
     // Rapor yokken bekleyen fotoğraf otomatik raporun yazacağı değerlerle karşılaştırılır (fotoğraf e-postasıyla aynı)
     const photoCheck = auto ? (st.photoCheck ?? null) : !rep[0] ? await pendingPhotoCheck(db, date, branchId, photoIds, now) : null;
     // Fotoğrafta okunan ve fotoğrafın kendisi (ek): yönetici gün sonu e-postasında da görür
-    const parts = photoIds.length ? await photoMailParts(db, date, photoIds) : null;
+    const parts = photoIds.length ? await photoMailParts(db, date, photoIds, day.para) : null;
     const photo = auto || !rep[0] ? { need: asilposPhotoNeed(day), attached: photoIds.length, check: photoCheck, reads: parts?.reads ?? [] } : null;
     // Gövde kayıtlı raporun WhatsApp metninin bölümleriyle başlar (sahibin isteği, 5 Aralık 2026). Okunamazsa e-posta yine
     // gider: başlık, Z ve kasa AsilPOS'un gün sonundan (renderDayEnd)
     const sections = rep[0]
-      ? await reportTextSections(rep[0], branch?.name ?? branchId).catch((e) => {
+      ? await reportTextSections(rep[0], branch?.name ?? branchId, day.para).catch((e) => {
           console.error("[asilpos] gün sonu e-postasının rapor bölümleri okunamadı:", date, e instanceof Error ? e.message : e);
           return null;
         })
@@ -691,6 +699,7 @@ export async function sendDayEndEmail(db: DB, date: string, branchId: string, re
     const msg = renderDayEnd({
       branchName: branch?.name ?? branchId,
       date,
+      para: day.para,
       z: day.z,
       payments: day.payments,
       ikram: day.ikram,
@@ -782,7 +791,7 @@ export async function sendPavoEmail(db: DB, date: string, branchId: string, now 
       return "failed";
     }
     const [branch] = await db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
-    const msg = renderPavoMail({ branchName: branch?.name ?? branchId, date, bankPos: day.bankPos, link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}` }, ANA_PARA_BICIMI);
+    const msg = renderPavoMail({ branchName: branch?.name ?? branchId, date, bankPos: day.bankPos, link: `${APP_URL}/panel/kasa?gun=${date}&sube=${encodeURIComponent(branchId)}` }, day.para);
     const notify = await loadNotifySettings();
     const res = await sendEmail({ from: resolveFrom(notify.from), to, ...msg, idempotencyKey: `${RESEND_ONEKI.pavo}${branchId}-${date}-${hash}` }, opts);
     await db
@@ -870,7 +879,10 @@ export async function sendPhotoEmail(db: DB, date: string, branchId: string, now
       await done({ ok: false, error: "E-posta kurulmamış (RESEND_API_KEY)" });
       return "failed";
     }
-    const [[branch], parts] = await Promise.all([db.select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1), photoMailParts(db, date, ids)]);
+    // Şube para birimiyle okunur (okunan tutarlar; P8): kütükte yoksa tutarlar "—"
+    const branches = await db.select({ id: s.branches.id, name: s.branches.name, currency: s.branches.currency }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+    const branch = branches[0];
+    const parts = await photoMailParts(db, date, ids, kutukParasi(branches, branchId));
     const msg = renderPhotoMail({
       branchName: branch?.name ?? branchId,
       date,

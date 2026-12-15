@@ -1,4 +1,4 @@
-import { dateTR, num, tl } from "@/lib/format";
+import { dateTR, num, type ParaBicimi } from "@/lib/format";
 import { daysLeftLabel, type UpcomingItem } from "@/lib/reminders";
 
 /** Zilin Ödemeler grubunda en çok kaç satır (sığmayanlar tek özet satırında) */
@@ -23,11 +23,11 @@ type Item = Pick<UpcomingItem, "ref" | "title" | "amount" | "dueDate" | "detail"
 
 const idOf = (i: Item) => `odeme-${i.ref}-${i.dueDate}`;
 
-function row(i: Item): PaymentBellRow {
+function row(i: Item, para: ParaBicimi): PaymentBellRow {
   return {
     id: idOf(i),
     kind: i.status === "overdue" ? "danger" : i.status === "today" ? "warning" : "info",
-    title: `${i.title}${i.amount !== null ? ` · ${tl(i.amount)}` : ""}`,
+    title: `${i.title}${i.amount !== null ? ` · ${para.tl(i.amount)}` : ""}`,
     body: [`Son ödeme ${dateTR(i.dueDate)}`, i.detail, i.hint?.text].filter(Boolean).join(" · "),
     timeLabel: daysLeftLabel(i.daysLeft),
     unread: i.status !== "soon",
@@ -41,11 +41,12 @@ function row(i: Item): PaymentBellRow {
  * tek tek, kalanı tek bir "N ödeme daha" satırında: kaçının gecikmiş, bugün ve yakında olduğunu ve ilk üçünün adını
  * söyler, okununca içindekiler de okunmuş sayılır (`covers`), içindeki gecikmiş sayısını taşır (`overdue`) ki alt
  * menünün rozeti gerçek gecikmiş sayısını göstersin (önceden 8'de takılıyor, "9+" hiç çıkmıyordu). Kimlik gizlenenlerin
- * en geç vadelisinden: yeni bir ödeme sığmayınca özet yeniden okunmamış olur.
+ * en geç vadelisinden: yeni bir ödeme sığmayınca özet yeniden okunmamış olur. `para`: ödemelerin biçimi (işletme geneli
+ * kayıt: Türk lirası)
  */
-export function paymentBellRows(items: readonly Item[], limit = BELL_PAYMENT_LIMIT): PaymentBellRow[] {
+export function paymentBellRows(items: readonly Item[], para: ParaBicimi, limit = BELL_PAYMENT_LIMIT): PaymentBellRow[] {
   const due = items.filter((i) => i.status !== "later");
-  if (due.length <= limit) return due.map(row);
+  if (due.length <= limit) return due.map((i) => row(i, para));
   const shown = due.slice(0, Math.max(0, limit - 1));
   const hidden = due.slice(shown.length);
   const late = hidden.filter((i) => i.status === "overdue").length;
@@ -56,7 +57,7 @@ export function paymentBellRows(items: readonly Item[], limit = BELL_PAYMENT_LIM
   const more = hidden.length - names.length;
   const last = hidden[hidden.length - 1];
   return [
-    ...shown.map(row),
+    ...shown.map((i) => row(i, para)),
     {
       id: `odeme-diger-${last.ref}-${last.dueDate}`,
       kind: late ? "danger" : today ? "warning" : "info",

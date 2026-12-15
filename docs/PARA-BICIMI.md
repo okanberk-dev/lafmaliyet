@@ -172,6 +172,19 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
   `subeParasi(null)`'dan alır; yabancı şubede `acikIsler` onları düşürür (kapalı ekrana götürürler). Ödemeler kartı yalnız
   ana para biriminde (`bugunKartlari().odemeler`), Genel bakış bağlantısı Genel bakış açıkken. Yabancı şubede zam satırı
   için maliyet modeli kurulmaz. Kasa satırları seçili şubenin biçimiyle (Kasa raporu hazır).
+- **Zil, asistan ve gün sonu e-postaları (P8b-3, 0.87.0).** Zilin satırları satırın şubesinin biçimiyle: kasa (P8a),
+  kasa istekleri (`kutukParasi(kütük, şube)`; kütükte olmayan şubede "—"), sayım (`seciliPara()`). İşletme geneli Türk
+  lirası satırlar (ödeme, kasadan tedarikçiye, fatura, menü önerisi) biçimi `subeParasi(null)`'dan alır; komisyon satırı
+  satır içi istisnalı. `loadPanelNotifications` en sonda Bugün'ün süzgecinden geçer (`acikIsler`): yabancı şubede kapalı
+  ekrana (Ödemeler, Faturalar, Onaylar …) giden satır düşer. Maliyet modelinin satırları yalnız ana para biriminde kurulur
+  (`modelNotifications` yabancı şubede modeli okumaz). Asistanın `bugun_ozeti`'si Bugün'ün aynısı (`seciliPara()`,
+  `acikIsler`, `bugunKartlari`), `bekleyen_isler` zilin aynısı, `gun_sonu` satır başına şubenin biçimiyle (`diffWord`,
+  `pavoView`; kaynak metni Türk lirasında "TL", öbüründe kod). Sesli asistan okunuşu hedef şubenin biçimiyle
+  (`sesParasi`; "Tümü" ana para birimi): "5.260 Kenya şilini". Gün sonu e-postaları (`DayEndMail.para`, personelin,
+  Pavo ve fotoğraf e-postası) günün şubesinin biçimiyle (`loadStoredDay` şubenin para birimini okur). `cikti-para`'da
+  `eposta:gun-sonu` ve üç araç `hazir`; tarama kök işlevden (`hazirEkranBulgulari(dosya, { kokAd })`). P12 borcu:
+  yabancı şubenin AsilPOS günü kabul edilmez (gün sonu e-postası oluşmaz); otomatik raporun notu (`autoValuesOf`)
+  Türk lirasıyla yazılır.
 - **Türkçe ek:** para işaretinden sonraki ek `paraEki(para, "den" | "de")` (`src/lib/format.ts`): Türk lirasında bayt bayt
   "₺'den", KES'te "KES'ten". Elle "₺'den" yazmayın.
 - **Ortak kartlar `birim` alır:** iki ekranda kullanılan istemci kartı (içgörü kartı `IcgoruKarti`, çizgi `MoneySparkline`)

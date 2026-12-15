@@ -144,6 +144,7 @@ for (const { ad, body } of govdeler()) {
     const mail = (o: Partial<DayEndMail>): DayEndMail => ({
       branchName: ad === "tuzla" ? "Tuzla" : "Marina",
       date: d.date,
+      para: ANA_PARA_BICIMI,
       z: d.z,
       payments: d.payments,
       ikram: d.ikram,

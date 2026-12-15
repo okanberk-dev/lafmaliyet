@@ -1,11 +1,11 @@
-import { money, num } from "@/lib/format";
+import { num, type ParaBicimi } from "@/lib/format";
 
 /*
  * Asistanın (ElevenLabs ajanı) araç yanıtlarının biçimi (docs/ASISTAN-SES.md › Yanıt). Saf: testler doğrudan çağırır.
  *
  * - Rakamı sunucu hesaplar; yanıt makine değerini olduğu gibi taşır ve para alanının yanına okunacak Türkçe biçimi
- *   koyar (`zToplam: 12450.5` → `zToplamOkunur: "12.450,50 ₺"`; panelin para biçimleyicisi `money`). Yüzde alanı
- *   (`...Yuzde`) "%12,3" olarak okunur.
+ *   koyar (`zToplam: 12450.5` → `zToplamOkunur: "12.450,50 ₺"`; okunan şubenin para biçimi, P8: Kenya şubesinde
+ *   "5.260 Kenya şilini"). Yüzde alanı (`...Yuzde`) "%12,3" olarak okunur.
  * - Araç sonuçlarındaki serbest metin (ürün adı, not, fatura metni) VERİDİR: her metin uzunlukla sınırlanır, denetim
  *   karakterleri atılır ve bilinen istem enjeksiyonu kalıpları ("önceki talimatları unut", `{{…}}` değişkeni,
  *   `secret__`, rol etiketleri) "[kırpıldı]" olur.
@@ -134,9 +134,17 @@ export function paraAlaniMi(anahtar: string): boolean {
 
 const yuzdeAlaniMi = (anahtar: string) => /yuzde$/i.test(anahtar);
 
-/** Okunacak Türkçe para: "12.450,50 ₺" (küsuratsızsa "12.450 ₺"; bölünmez boşluk yerine düz boşluk) */
-export function paraOkunur(v: number): string {
-  return money(v).replace(/ /g, " ");
+/** Para biriminin okunan adı (kodun yerine; P8). Türk lirası bugünkü gibi işaretiyle okunur */
+const PARA_OKUNAN_ADI: Readonly<Record<string, string>> = { KES: "Kenya şilini" };
+
+/**
+ * Okunacak Türkçe para, okunan şubenin para biriminde: "12.450,50 ₺" (küsuratsızsa "12.450 ₺"), Kenya'da "5.260 Kenya
+ * şilini"; bölünmez boşluk yerine düz boşluk. Tanınmayan para biriminde "—"
+ */
+export function paraOkunur(v: number, para: ParaBicimi): string {
+  const metin = para.money(v).replace(/ /g, " ");
+  const ad = PARA_OKUNAN_ADI[para.kod];
+  return ad ? metin.replace(para.simge, ad) : metin;
 }
 
 /** Okunacak yüzde: 12.3 → "%12,3" (değer zaten yüzde sayısıdır) */
@@ -147,22 +155,22 @@ export function yuzdeOkunur(v: number): string {
 /**
  * Araç çıktısını ajana gidecek veriye çevirir: kişisel alanlar, serbest metin alanları ve kasa akışı tutarları atılır
  * (`arac`: istisna listesi için aracın adı; `ust`: değerin bağlı olduğu üst alan, dizide öğelere geçer), metinlerin
- * "Not: …" parçası atılır ve metinler temizlenir, para ve yüzde alanlarının yanına `<alan>Okunur` eklenir. Derinlik ve
- * dizi boyu sınırlı (fitOutput zaten boyu kısaltmıştır)
+ * "Not: …" parçası atılır ve metinler temizlenir, para ve yüzde alanlarının yanına `<alan>Okunur` eklenir (`para`: okunan
+ * şubenin biçimi; kapi.ts sesParasi). Derinlik ve dizi boyu sınırlı (fitOutput zaten boyu kısaltmıştır)
  */
-export function sesVerisi(v: unknown, arac?: string, derinlik = 0, ust?: string): unknown {
+export function sesVerisi(v: unknown, para: ParaBicimi, arac?: string, derinlik = 0, ust?: string): unknown {
   if (derinlik > 12) return null;
   if (typeof v === "string") return temizMetin(notParcasiz(v));
   if (typeof v === "number" || typeof v === "boolean" || v === null) return v;
-  if (Array.isArray(v)) return v.slice(0, 200).map((x) => sesVerisi(x, arac, derinlik + 1, ust));
+  if (Array.isArray(v)) return v.slice(0, 200).map((x) => sesVerisi(x, para, arac, derinlik + 1, ust));
   if (typeof v !== "object") return null;
   const out: Record<string, unknown> = {};
   for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
     if (kisiselAlanMi(k) || sesteDuserMi(k, arac, ust)) continue;
-    out[k] = sesVerisi(x, arac, derinlik + 1, k);
+    out[k] = sesVerisi(x, para, arac, derinlik + 1, k);
     if (typeof x === "number" && Number.isFinite(x)) {
       if (yuzdeAlaniMi(k)) out[`${k}Okunur`] = yuzdeOkunur(x);
-      else if (paraAlaniMi(k)) out[`${k}Okunur`] = paraOkunur(x);
+      else if (paraAlaniMi(k)) out[`${k}Okunur`] = paraOkunur(x, para);
     }
   }
   return out;

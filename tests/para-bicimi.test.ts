@@ -359,3 +359,30 @@ test("hazır ekran: listedeki ekranın ağacı tl ailesini doğrudan almaz, ₺ 
   }
   assert.equal(relative(root, join(root, "src")), "src");
 });
+
+test("hazır çıktılar (P8b-3): zil, asistanın üç aracı, sesli asistan ve gün sonu e-postaları kök işlevden taranır (kokAd)", () => {
+  // Zil bütün satırlarıyla; asistanın Bugün özeti, bekleyen işleri ve gün sonu; sesli asistanın kapısı; gün sonu e-postalarının
+  // gönderenleri ve kurucuları. İstisnalar satır içi ve gerekçeli (tests/ekran-para.test.ts: komisyon, maliyet modeli, "TL")
+  const kokler: [string, string][] = [
+    ["src/server/actions/notifications.ts", "loadPanelNotifications"],
+    ["src/server/assistant-reads/index.ts", "todayFor"],
+    ["src/server/assistant-reads/index.ts", "pendingFor"],
+    ["src/server/ai/assistant/read-tools.ts", "bugunOzeti"],
+    ["src/server/ai/assistant/read-tools.ts", "bekleyenIsler"],
+    ["src/server/ai/assistant/read-tools.ts", "gunSonu"],
+    ["src/server/asistan-ses/kapi.ts", "aracIstegi"],
+    ["src/server/asilpos/gun-sonu.ts", "sendDayEndEmail"],
+    ["src/server/asilpos/gun-sonu.ts", "sendStaffDayEnd"],
+    ["src/server/asilpos/gun-sonu.ts", "sendPavoEmail"],
+    ["src/server/asilpos/gun-sonu.ts", "sendPhotoEmail"],
+    ["src/lib/asilpos/gun-sonu.ts", "renderDayEnd"],
+    ["src/lib/asilpos/gun-sonu.ts", "renderStaffDayEnd"],
+    ["src/lib/asilpos/gun-sonu.ts", "renderPhotoMail"],
+    ["src/lib/asilpos/bank-pos.ts", "renderPavoMail"],
+  ];
+  for (const [kok, kokAd] of kokler) assert.deepEqual(hazirEkranBulgulari(kok, { kokAd }).map(bulguMetni), [], `${kok}#${kokAd}`);
+  // Kök daralır: dosyanın öbür işlevleri taranmaz (otomatik raporun notu veritabanına yazılır, P12); dosya bütünüyle
+  // taranınca bulunur. Olmayan ad hata
+  assert.ok(hazirEkranBulgulari("src/server/asilpos/gun-sonu.ts").length > 0);
+  assert.throws(() => hazirEkranBulgulari("src/lib/asilpos/gun-sonu.ts", { kokAd: "yokBoyleBirIslev" }), /yokBoyleBirIslev bildirimi yok/);
+});

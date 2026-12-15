@@ -11,7 +11,8 @@
  *            şubeyi adıyla soruyor) AÇIKÇA KAPALI: tutar yerine tek, kararlı metin döner (`paraKapaliMetni`; MCP ve asistan
  *            aracında `{ kapsam, kapali }` yanıtı, işlem kartında aracın sonucu, dosyada ekranda bağlantı yerine metin ve
  *            uçta 409, e-postada gönderilmez ve bildirim günlüğüne yazılır).
- *   hazir    Biçimleyiciye geçti; yabancı şubede açık. Bugün yalnız kasa raporu e-postası ve deneme e-postası (P8a).
+ *   hazir    Biçimleyiciye geçti; yabancı şubede açık: kasa raporu e-postası ve deneme e-postası (P8a), gün sonu e-postası
+ *            ve asistanın bugun_ozeti, bekleyen_isler, gun_sonu araçları (P8).
  *            Çıktıyı biçimleyiciye geçiren iş (P8, P10) onu buraya taşır: kapı tek yerdedir (`yabanciKapsamKapali`),
  *            çağıranların hiçbiri değişmez.
  *
@@ -60,7 +61,7 @@ export const CIKTI_PARA_SINIFI = {
   "eposta:sabah-ozeti": para("sabah özeti", "eposta", "Alıcı grupları ana para birimindeki kasalarla kurulur; yabancı şubeye bağlı alıcı günlüğe yazılır (digestForeignSkips)"),
   "eposta:haftalik-ozet": para("haftalık özet", "eposta", "İşletme geneli, yalnız ana para birimi (toplamaSubeleri); alıcıları yöneticiler, şubeye bağlı değil", true),
   "eposta:kasa-raporu": hazir("kasa raporu e-postası", "eposta", "P8a. Raporun şubesinin para biriminde (emailReport › subeninParasi; KES tam şilin)"),
-  "eposta:gun-sonu": para("gün sonu e-postası", "eposta", "P8. Yabancı şubenin günü kabul edilmez (GUN_KABUL_PARA_BIRIMLERI): gün sonu oluşmaz, e-posta tetiklenmez"),
+  "eposta:gun-sonu": hazir("gün sonu e-postası", "eposta", "P8. Gün sonu, personelin gün sonu, banka POS ve fotoğraf e-postası şubenin para biriminde (subeParasi). Yabancı şubenin günü P12'ye dek kabul edilmez (GUN_KABUL_PARA_BIRIMLERI): gün oluşmaz, e-posta tetiklenmez"),
   "eposta:deneme": parasiz("deneme e-postası", "eposta", "Örnek satır; şubenin verisi yok"),
 
   // ---- Claude bağlantısının araçları (asistan da kullanır: src/server/mcp/tools.ts)
@@ -75,13 +76,13 @@ export const CIKTI_PARA_SINIFI = {
   // ---- Panel asistanının öteki okuma araçları
   "arac:panel_rehberi": parasiz("panel rehberi", "arac", "Belgelerden metin; rakam yok"),
   "arac:parasut_bekleyenler": para("Paraşüt'te bekleyen ürünler", "arac", "Son birim fiyat; Paraşüt faturaları Türk lirasıdır", true),
-  "arac:gun_sonu": para("gün sonu özeti", "arac"),
+  "arac:gun_sonu": hazir("gün sonu özeti", "arac", "P8. Satır başına şubenin para biriminde (diffWord, pavoView); kaynak metninde Türk lirası bugünkü gibi, öbür para birimi kodla"),
   "arac:gunluk_satislar": para("günlük satışlar", "arac"),
   "arac:asilpos_durumu": para("AsilPOS durumu", "arac", "Son günlerin Z toplamları"),
   "arac:menu_durumu": parasiz("menü durumu", "arac", "Tükendi ve kasaya işlenecek fiyat sayısı; tutar yok"),
   "arac:vardiya": parasiz("vardiya", "arac", "Para dışı: Tümü'de bütün şubeler"),
-  "arac:bugun_ozeti": para("Bugün özeti", "arac", "Bugün ekranı ve kasanın tutarları (P8)"),
-  "arac:bekleyen_isler": para("bekleyen işler", "arac", "Zilin satırları tutar taşır (P8)"),
+  "arac:bugun_ozeti": hazir("Bugün özeti", "arac", "P8. Bugün ekranıyla aynı: okumanın kapsamının para biriminde, kapalı ekrana giden satır düşer (acikIsler)"),
+  "arac:bekleyen_isler": hazir("bekleyen işler", "arac", "P8. Zilin satırları: satırın şubesinin para biriminde, kapalı ekrana giden satır düşer"),
   "arac:stok_tahmini": parasiz("tahmini stok", "arac", "Miktar ve gün; tutar yok. Tümü'de soru ana para birimindeki kasalarla (tahmin ekranı gibi)"),
   "arac:stok_durumu": para("stok durumu", "arac", "Defterin değeri; kapı yalnız yöneticinin görünümünde (müdür ve personel ad ve durum görür, tutar yok)"),
   "arac:stok_donemi": para("stok dönemi", "arac", "Dönemin değeri ve mal girişleri"),
@@ -156,7 +157,7 @@ export const CIKTI_PARA_SINIFI = {
 
 export type CiktiAdi = keyof typeof CIKTI_PARA_SINIFI;
 
-/** Biçimleyiciye geçmiş çıktılar (yabancı şubenin para biriminde verilenler): kasa raporu e-postası ve deneme e-postası */
+/** Biçimleyiciye geçmiş çıktılar (yabancı şubenin para biriminde verilenler): kasa raporu, deneme ve gün sonu e-postası, üç asistan aracı */
 export const CIKTI_HAZIR: readonly CiktiAdi[] = (Object.keys(CIKTI_PARA_SINIFI) as CiktiAdi[]).filter((k) => (CIKTI_PARA_SINIFI[k] as CiktiParaKaydi).sinif === "hazir");
 
 const FIIL: Record<CiktiTuru, string> = { eposta: "verilmiyor", arac: "verilmiyor", islem: "hazırlanamıyor", dosya: "verilmiyor", bildirim: "verilmiyor" };

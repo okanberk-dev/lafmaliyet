@@ -258,8 +258,8 @@ async function adminFacts(now: Date, viewer: number, cash: Promise<CashReportDTO
             if (!(await countPendingRequests(scope))) return { changes: 0, newProducts: 0, names: [] as string[], oldest: null };
             const { pending } = await loadReviewQueue(0, scope);
             const changes = pending.filter((r) => r.kind === "change");
-            // para-ağacı: öneriden yalnız ad ve sayı okunur; fiyatsız öneride tutar metni kurulmaz
-            const proposals = groupNewProposals(pending.filter((r) => r.kind === "new").map((r) => ({ id: r.id, name: r.productName, size: r.size, by: r.requestedByName, message: r.message })));
+            // Öneriden yalnız ad ve sayı okunur (fiyatsız öneride tutar metni kurulmaz); menü Türkiye'nin
+            const proposals = groupNewProposals(pending.filter((r) => r.kind === "new").map((r) => ({ id: r.id, name: r.productName, size: r.size, by: r.requestedByName, message: r.message })), subeParasi(null));
             const names = [...new Set([...changes.map((r) => r.productName), ...proposals.map((p) => p.name)])];
             return { changes: changes.length, newProducts: proposals.length, names, oldest: pending[0]?.createdAt ?? null };
           })(),

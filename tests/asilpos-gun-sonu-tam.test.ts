@@ -501,6 +501,7 @@ test("Gün sonu e-postası: Banka POS (batch'leriyle ya da tam hata metniyle), y
   const m: DayEndMail = {
     branchName: "Marina",
     date: DAY,
+    para: ANA_PARA_BICIMI,
     z: Z,
     payments: [],
     ikram: [],

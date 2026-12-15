@@ -5,7 +5,6 @@ import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { branchDayKey, businessDate, carryCheck, LATE_REPORT_DAYS, lateMissingDays, type CarryCheck, type CashReportFields } from "@/lib/cash-report";
 import { partialStart, tillOpenedOn, type TillOpening } from "@/lib/cash-month";
 import { cashDaySubject, cashSubjectBranch, handedToText, lateBell, lateBranchOf, lateByText, LatePayload, lateFields, type LatePayloadT } from "@/lib/cash-requests";
-import { money } from "@/lib/format";
 import { asilposDiffs, type AsilposDiff } from "@/lib/asilpos/diffs";
 import { formAsilposDay, unreceiptedCashOut, type AsilposDay } from "@/lib/asilpos/prefill";
 import { isAsilposDay } from "@/lib/asilpos/switch";
@@ -15,7 +14,7 @@ import { photoDiffs, savedFields, type CashReading, type PhotoDiff } from "@/lib
 import { okcReadFigures } from "@/lib/photo-read/okc";
 import { addDays, dayLocativeTR, monthGenitiveTR, todayTR } from "@/lib/reminders";
 import { waitedText, type StaffRequestStatus } from "@/lib/staff-requests";
-import { currentTillBranch } from "@/server/branch-scope";
+import { currentBranches, currentTillBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { chainNeighbours, type ChainLink } from "@/server/cash/late-chain";
 import { closedDaysBetween } from "@/server/closed-days";
@@ -28,7 +27,7 @@ import { loadSwitchDays } from "@/server/pos/tills";
 import { getDb, schema as s } from "@/server/db";
 import { kayitParasi } from "@/server/para";
 import { kurus } from "@/lib/money";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { kutukParasi } from "@/lib/para";
 
 /*
  * Geç kasa raporunun okuyucuları (docs/KASA-RAPORU.md › Geç rapor; plan docs/planlar/personel-yetki.md §2.6). Personelin
@@ -319,6 +318,8 @@ export async function lateCards(now = new Date()): Promise<(LateCard & { branchI
     const date = x.day;
     const branchId = lateBranchOf(p);
     const fields = lateFields(p);
+    // Tutarlar isteğin şubesinin para biriminde
+    const para = kutukParasi(branches, branchId);
     const [photos, chain, outs, entry, okcPrev, okcNext, asilpos] = await Promise.all([
       kayitParasi(branchId).then((para) =>
         heldPhotoInfo(
@@ -339,7 +340,7 @@ export async function lateCards(now = new Date()): Promise<(LateCard & { branchI
     // sütunlarının kuralı, plan §6.1); değilse zincir önceki ve sonraki saklanan kümülatifle denetlenir
     const read = okcReadFigures(photos.readings);
     const sameRead = read !== null && zNoNumber(read.zNo) !== null && zNoNumber(read.zNo) === zNoNumber(fields.okcZNo) && read.total !== null && fields.okcTotal != null && Math.abs(read.total - fields.okcTotal) <= 0.01;
-    const okcChain = okcLateChain({ zNo: fields.okcZNo, total: fields.okcTotal, cumTotal: sameRead ? read.cumTotal : null }, okcPrev, okcNext, ANA_PARA_BICIMI);
+    const okcChain = okcLateChain({ zNo: fields.okcZNo, total: fields.okcTotal, cumTotal: sameRead ? read.cumTotal : null }, okcPrev, okcNext, para);
     const carry = kurus(fields.countedCash - fields.handedOver);
     const prevCheck = chain.prev ? carryCheck(date, fields.openingCash, { date: chain.prev.date, amount: chain.prev.carry }) : null;
     const nextCheck = chain.next ? carryCheck(chain.next.date, chain.next.openingCash, { date, amount: carry }) : null;
@@ -391,12 +392,12 @@ export async function lateCards(now = new Date()): Promise<(LateCard & { branchI
           Math.abs(outsGap) < 1
             ? null
             : split !== null
-              ? `Gün içinde çıkan ${money(fields.cashOut)}; o güne kayıtlı kasadan çıkan ${money(outsTotal)}. ${
+              ? `Gün içinde çıkan ${para.money(fields.cashOut)}; o güne kayıtlı kasadan çıkan ${para.money(outsTotal)}. ${
                   split.rest
-                    ? `${money(split.handed)} AsilPOS'ta olup girilmemiş teslim, ${money(split.rest)} fişsiz`
-                    : `Fark AsilPOS'ta olup girilmemiş teslim (${money(split.handed)}), fişsiz değil`
+                    ? `${para.money(split.handed)} AsilPOS'ta olup girilmemiş teslim, ${para.money(split.rest)} fişsiz`
+                    : `Fark AsilPOS'ta olup girilmemiş teslim (${para.money(split.handed)}), fişsiz değil`
                 }: teslimi Kasadan çıkanlar'a "Teslim" olarak ekleyin.`
-              : `Gün içinde çıkan ${money(fields.cashOut)}; o güne kayıtlı kasadan çıkan ${money(outsTotal)}${outsGap > 0 ? ` (${money(outsGap)} fişsiz)` : ""}`,
+              : `Gün içinde çıkan ${para.money(fields.cashOut)}; o güne kayıtlı kasadan çıkan ${para.money(outsTotal)}${outsGap > 0 ? ` (${para.money(outsGap)} fişsiz)` : ""}`,
         asilposHanded: u.asilposHanded,
         unreceipted: u.unreceipted,
       },
@@ -418,8 +419,9 @@ export async function lateCards(now = new Date()): Promise<(LateCard & { branchI
   return cards;
 }
 
-/** Yöneticinin zilinde bekleyen geç raporlar: istek başına satır ("Geç kasa raporu onay bekliyor") */
+/** Yöneticinin zilinde bekleyen geç raporlar: istek başına satır ("Geç kasa raporu onay bekliyor"), isteğin şubesinin para biriminde */
 export async function lateBellRows(): Promise<{ id: number; bumpedAt: Date; createdAt: Date; title: string; body: string; branchId: string }[]> {
+  const branches = await currentBranches();
   const rows = await getDb()
     .select({ id: r.id, day: r.day, payload: r.payload, requestedByName: r.requestedByName, bumpedAt: r.bumpedAt, createdAt: r.createdAt })
     .from(r)
@@ -428,6 +430,7 @@ export async function lateBellRows(): Promise<{ id: number; bumpedAt: Date; crea
   return rows.flatMap((x) => {
     const p = LatePayload.safeParse(x.payload);
     if (!x.day || !p.success) return [];
-    return [{ id: x.id, bumpedAt: x.bumpedAt, createdAt: x.createdAt, branchId: lateBranchOf(p.data), ...lateBell({ date: x.day, by: x.requestedByName, zTotal: p.data.zTotal, cashDiff: p.data.cashDiff }, ANA_PARA_BICIMI) }];
+    const branchId = lateBranchOf(p.data);
+    return [{ id: x.id, bumpedAt: x.bumpedAt, createdAt: x.createdAt, branchId, ...lateBell({ date: x.day, by: x.requestedByName, zTotal: p.data.zTotal, cashDiff: p.data.cashDiff }, kutukParasi(branches, branchId)) }];
   });
 }

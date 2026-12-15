@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.87.0 (15 Aralık 2026)
+
+- Kenya şubesi seçiliyken zildeki kasa satırları, asistanın Bugün özeti, bekleyen işleri ve gün sonu, sesli asistanın okuduğu tutarlar ve gün sonu e-postaları şubenin para biriminde (Kenya şilini, kuruşsuz) yazılıyor. O şubede açılmayan ekranlara (ödemeler, faturalar, Onaylar gibi) giden zil satırları ve maliyet uyarıları orada gösterilmiyor. Türkiye şubelerinde ve Tümü'de hiçbir şey değişmedi.
+
 ## 0.86.0 (15 Aralık 2026)
 
 - Kenya'daki kafe şubesinde Bugün ekranı açılıyor; şubenin içgörüleri ve şubelerin günü kartı Kenya şiliniyle yazılıyor. İşletme genelindeki ödemeler, faturalar ve fiyat satırları orada gösterilmiyor. Türkiye şubelerinde ve Tümü'de hiçbir şey değişmedi.

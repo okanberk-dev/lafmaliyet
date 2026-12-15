@@ -4,7 +4,6 @@ import { button, callout, emailShell, esc, heading, para as paragraph, section, 
 import type { ParaBicimi } from "@/lib/format";
 import { normalizeVat, sameVat, type OkcVatLine } from "@/lib/okc-z";
 import { addDays, longDateTR } from "@/lib/reminders";
-import { ANA_PARA_BICIMI } from "@/lib/para";
 
 import { pavoSectionHtml, pavoSectionText, pavoState } from "./bank-pos";
 import { BILDIRIM_ONEKI, ESKI_KASA_KAYNAGI, OTOMATIK_YAZAR } from "./eski-adlar";
@@ -466,6 +465,8 @@ export type ReportState = "auto" | "updated" | "human" | "no-count" | "none";
 export interface DayEndMail {
   branchName: string;
   date: string;
+  /** Şubenin para biçimi (subeParasi): konu, gövde ve Pavo bölümünün bütün tutarları bununla (P8) */
+  para: ParaBicimi;
   z: PosDayZ;
   payments: readonly PosPayment[];
   ikram: readonly PosIkram[];
@@ -1004,8 +1005,7 @@ function mailRow([label, value]: [string, string]): Row | string {
  * "Panelde aç"
  */
 export function renderDayEnd(m: DayEndMail): { subject: string; html: string; text: string } {
-  // tests/para-altin.test.ts bu işlevi parasız çağırır (dosya değişmez): biçim burada ana para birimi
-  const para = ANA_PARA_BICIMI;
+  const para = m.para;
   const subject = `${dayEndSubject(m.branchName, m.date, { result: dayEndCashResult(m, para), corrected: m.corrected, recount: m.recount })}${m.bankPos && pavoState(m.bankPos) === "fark" ? " · Pavo FARK VAR" : ""}${m.photo?.check?.state === "fark" ? " · Fotoğraf FARKLI" : ""}`;
   const textSections = dayEndTextSections(m, para);
   const sections = dayEndSections(m, para);
@@ -1065,7 +1065,8 @@ ${callout("warn", [STAFF_NO_COUNT_TEXT], { top: 18 })}`,
     return { subject, html, text };
   }
   const z = m.z;
-  const tlText = (v: number) => `${v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${para.simge}`;
+  // Düz boşluklu, şubenin kesiriyle (Türk lirası "1.234,50 ₺", şilin "5.260 KES"); para birimi bilinmiyorsa "—"
+  const tlText = (v: number) => (para.bilinen ? `${v.toLocaleString("tr-TR", { minimumFractionDigits: para.kesir, maximumFractionDigits: para.kesir })} ${para.simge}` : para.money(v));
   const rows: [string, string][] = [["Z no", String(z.zNo)], ["Fiş sayısı", String(z.receipts)]];
   if (m.amounts) {
     rows.push(["Toplam satış", tlText(z.zTotal)], ["Nakit", tlText(z.cash)], ["Kart", tlText(z.card)]);

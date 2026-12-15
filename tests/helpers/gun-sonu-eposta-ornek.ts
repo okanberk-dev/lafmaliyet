@@ -170,6 +170,7 @@ const marinaCheck: AsilposPhotoCheck = {
 const marinaDayEnd: DayEndMail = {
   branchName: "Marina",
   date: MARINA_DATE,
+  para: ANA_PARA_BICIMI,
   z: MARINA_Z,
   payments: marinaPayments,
   ikram: marinaIkram,
@@ -310,6 +311,7 @@ const tuzlaCheck: AsilposPhotoCheck = {
 const tuzlaDayEnd: DayEndMail = {
   branchName: "Tuzla",
   date: TUZLA_DATE,
+  para: ANA_PARA_BICIMI,
   z: TUZLA_Z,
   payments: [
     { name: "Nakit", zField: "cash", channel: null, count: 19, amount: 3_640, kind: "nakit" },

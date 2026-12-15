@@ -200,9 +200,10 @@ function gez(
   ziyaret: (dosya: string, ad: string, yol: string[]) => "dur" | "devam",
   metin?: (m: { yol: string[]; dosya: string; satir: number; text: string }) => void,
   sabit?: (m: { yol: string[]; dosya: string; satir: number; text: string }) => void,
+  kokAd = "*",
 ): void {
   const goruldu = new Set<string>();
-  const kuyruk: { dosya: string; ad: string; yol: string[] }[] = [{ dosya: join(ROOT, kok), ad: "*", yol: [] }];
+  const kuyruk: { dosya: string; ad: string; yol: string[] }[] = [{ dosya: join(ROOT, kok), ad: kokAd, yol: [] }];
   while (kuyruk.length) {
     const { dosya, ad, yol } = kuyruk.shift()!;
     const anahtar = `${dosya}#${ad}`;
@@ -259,9 +260,11 @@ function gez(
 
 /**
  * Kök dosyanın (sayfa) bütün üst düzey bildirimlerinden başlayıp tl ailesine ve "₺" / " TL" metnine ulaşan yolları
- * bulur. `sinir` verilirse o dosyalara girilmez (ör. kapı bileşeni: kendisi kapıdır)
+ * bulur. `sinir` verilirse o dosyalara girilmez (ör. kapı bileşeni: kendisi kapıdır). `kokAd` verilirse kök dosyanın
+ * yalnız o bildiriminden başlar (ekran olmayan çıktı: zilin eylemi, e-postanın göndereni; dosyanın öbür işlevleri taranmaz)
  */
-export function paraAgaci(kok: string, opts: { sinir?: readonly string[]; sabit?: boolean } = {}): ParaBulgusu[] {
+export function paraAgaci(kok: string, opts: { sinir?: readonly string[]; sabit?: boolean; kokAd?: string } = {}): ParaBulgusu[] {
+  if (opts.kokAd !== undefined && !modul(join(ROOT, kok)).bildirimler.has(opts.kokAd)) throw new Error(`${kok} içinde ${opts.kokAd} bildirimi yok`);
   const sinir = new Set((opts.sinir ?? []).map((p) => join(ROOT, p)));
   const bulgular: ParaBulgusu[] = [];
   gez(
@@ -292,6 +295,7 @@ export function paraAgaci(kok: string, opts: { sinir?: readonly string[]; sabit?
           }
         }
       : undefined,
+    opts.kokAd,
   );
   return bulgular;
 }
@@ -321,7 +325,7 @@ export function ulasimYolu(kok: string, hedef: string, adlar: readonly string[])
  * `seciliPara` / `useParaBicimi` / `subeParasi` / `kapsamParasi` üstünden ya da onlardan gelen değişken birimle
  * `paraBicimi(birim)` ile biçimlenir. Boş liste kurala uyar
  */
-export function hazirEkranBulgulari(kok: string, opts: { sinir?: readonly string[] } = {}): ParaBulgusu[] {
+export function hazirEkranBulgulari(kok: string, opts: { sinir?: readonly string[]; kokAd?: string } = {}): ParaBulgusu[] {
   return paraAgaci(kok, { ...opts, sabit: true });
 }
 

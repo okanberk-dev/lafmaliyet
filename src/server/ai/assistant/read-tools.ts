@@ -30,7 +30,7 @@ import { zGun, zLimit } from "@/lib/mcp/schemas";
 import { addDays } from "@/lib/reminders";
 import { daysLeftText, stockQty, STOCK_ESTIMATE_PATH, type StockEstimateLine, type StockEstimate } from "@/lib/stock-estimate";
 import { clockOf, DAY_NAMES, shiftMinutes, shiftTimes, weekStart, type ShiftCell } from "@/lib/vardiya";
-import { ANA_PARA_BICIMI } from "@/lib/para";
+import { subeParasi } from "@/lib/para";
 
 import type { AssistantTool, ToolContext } from "./tool-adapter";
 
@@ -241,12 +241,21 @@ function requireAdmin(ctx: ToolContext) {
   if (user && user.role !== "admin") throw new ToolInputError("Bu bilgi yalnız yöneticiye açıktır.");
 }
 
-/** Kasa farkının sözlü durumu (1 ₺'nin altı tutuyor sayılır) */
-function diffWord(d: number | null, para: ParaBicimi): string {
+/**
+ * Kasa farkının sözlü durumu, şubenin para biriminde (1 birimin altı tutuyor sayılır): "eksik 120,5 ₺", "fazla 300 KES"
+ * (kesirsiz para biriminde tam). Tanınmayan para biriminde tutar "—"
+ */
+export function diffWord(d: number | null, para: ParaBicimi): string {
   if (d === null) return "sayım yok (AsilPOS'ta gün sonu sayımı yapılmadı)";
   if (Math.abs(d) < 1) return "tuttu";
-  return d < 0 ? `eksik ${r2(Math.abs(d)).toLocaleString("tr-TR")} ${para.simge}` : `fazla ${r2(d).toLocaleString("tr-TR")} ${para.simge}`;
+  if (!para.bilinen) return d < 0 ? "eksik —" : "fazla —";
+  const tutar = (v: number) => (para.kesir === 0 ? Math.round(v) : r2(v)).toLocaleString("tr-TR");
+  return d < 0 ? `eksik ${tutar(Math.abs(d))} ${para.simge}` : `fazla ${tutar(d)} ${para.simge}`;
 }
+
+/** Kaynak metnindeki para birimi: Türk lirasında bugünkü gibi "TL", öbüründe kod ("KES") */
+// para-ağacı: Türk lirasında kaynak metni bugünkü gibi "TL" yazar; öbür para biriminde kod
+const tutarBirimi = (para: ParaBicimi) => (para.kod === "TRY" ? "TL" : para.kod || "bilinmiyor");
 
 const Z_FIELD: Record<PosPayment["zField"], string> = { cash: "nakit", card: "kart", meal_card: "yemek kartı", online: "online", other: "diğer" };
 
@@ -404,14 +413,17 @@ export function gunSonu(deps: ReadToolDeps): AssistantTool<typeof gunSonuInput> 
             });
             return;
           }
-          out.push(dayEndRow(d, b, end, ikram, totals, ANA_PARA_BICIMI));
+          // Tutar metinleri şubenin para biriminde (P8)
+          out.push(dayEndRow(d, b, end, ikram, totals, subeParasi(b)));
         });
       }
       if (earliestSwitchDay(switchDays) === null) uyarilar.push("AsilPOS'a geçiş günü seçilmemiş: bütün şubeler eski kasada.");
+      // Tek şube ya da "Tümü"nün ana para birimindeki kasaları: tutarların para birimi tek
+      const para = branches.length === 1 ? subeParasi(branches[0]) : subeParasi(null);
       return {
         donem: from === to ? from : `${from} – ${to}`,
         gunSonlari: out,
-        kaynak: "AsilPOS'un gün sonunda panele ittiği Z özeti, ödeme türleri ve ikramlar (pos_day_reports); otomatik kasa raporunun durumu. Tutarlar TL, KDV dahil. Ürün ve fiyat siteden, maliyet panelden.",
+        kaynak: `AsilPOS'un gün sonunda panele ittiği Z özeti, ödeme türleri ve ikramlar (pos_day_reports); otomatik kasa raporunun durumu. Tutarlar ${tutarBirimi(para)}, KDV dahil. Ürün ve fiyat siteden, maliyet panelden.`,
         ...(uyarilar.length ? { uyarilar } : {}),
       };
     },

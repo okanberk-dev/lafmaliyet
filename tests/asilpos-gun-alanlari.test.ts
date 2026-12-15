@@ -642,6 +642,7 @@ test("gün sonu e-postası: Faz 2 satırları (yazarkasadan geçmeyen, iptaller,
   const mail: DayEndMail = {
     branchName: "Marina",
     date: r.data.date,
+    para: ANA_PARA_BICIMI,
     z: r.data.z,
     payments: r.data.payments,
     ikram: r.data.ikram,
