@@ -620,9 +620,12 @@ kuralları araçta yine uygulanır ve sınanır (`tests/asistan-stok.test.ts`), 
 10. **Tükendi.** Önizleme yerel kopyadan (`menu_site_items`) okur, siteye istek atmaz; eylem siteye yazar. Geri al aynı
     eylemle ters yönde.
 11. **Model ve maliyet.** Asistanın isteği değişmedi (docs/ASISTAN.md): `claude-sonnet-5-5`, efor `medium`, yedek model.
-    İşlem araçları da araç listesinin sonunda; strict kümesi sıraya değil önceliğe göre seçilir: yapılandırılmış
-    girdinin karmaşıklık sınırına önce işlem araçları (az karmaşık olan önce; 13 aracın 10'u sığar), sonra okuma
-    araçları sığdıkça `strict` gider, kalanlar strict'siz ama girdileri her durumda zod'dan geçer. Araç sonucu
+    İşlem araçları da araç listesinin sonunda; strict kümesi sıraya değil önceliğe göre ve küçük bir bütçeyle seçilir
+    (en çok 8 araç, toplam 8 isteğe bağlı ve 4 birleşim türlü parametre): önce işlem araçları (az karmaşık olan önce),
+    sonra okuma araçları bütçeye sığdıkça `strict` gider, kalanlar strict'siz ama girdileri her durumda zod'dan geçer.
+    Bütçe belgenin açık sınırlarının (20 araç, 24, 16) çok altında: 9 ve 16 Aralık 2026'da 18 strict araçla istek "The
+    compiled grammar is too large" ile 400 aldı ve asistan yanıt vermedi. API yine reddederse aynı tur strict'siz bir
+    kez yeniden gönderilir ve o sunucu örneği sonraki soruları baştan strict'siz gönderir. Araç sonucu
     (`cardResult`) yalnız durum verisidir; "işlemi yaptığını söyleme" kuralı sistem isteminde ve aracın açıklamasında.
     Araç süre sınırını (15 sn) aşarsa ya da yanıt durdurulursa aracın sinyali kesilir: plan satırı açılmaz, geç gelen
     kart ekrana konmaz, yanıtın kart hakkı geri verilir.

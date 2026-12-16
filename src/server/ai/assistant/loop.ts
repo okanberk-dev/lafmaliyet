@@ -32,7 +32,7 @@ import { ASSISTANT_DEEP_WEIGHT, type AssistantDone, type AssistantEvent, type As
 
 import { costUsd, type UsageLike } from "../pricing";
 import { AI_FALLBACK_BETA, aiErrorText, mapAiError, type AiErrorCode } from "../run";
-import { runToolUse, toolParams, type AssistantTool, type ToolContext } from "./tool-adapter";
+import { isStrictGrammarRejection, runToolUse, toolParams, type AssistantTool, type ToolContext } from "./tool-adapter";
 
 type BetaMessage = Anthropic.Beta.Messages.BetaMessage;
 type BetaMessageParam = Anthropic.Beta.Messages.BetaMessageParam;
@@ -168,6 +168,8 @@ export interface AssistantRun {
   signal?: AbortSignal;
   timing?: Partial<AssistantTiming>;
   onToolError?: (tool: string, e: unknown) => void;
+  /** API strict şemaların dilbilgisini reddetti, tur strict'siz yeniden gönderiliyor (günlük için) */
+  onStrictRejected?: (e: unknown) => void;
   /** Saat (testte) */
   clock?: () => number;
 }
@@ -179,6 +181,13 @@ function mergeUsage(prev: UsageLike | null, next: Partial<Record<keyof UsageLike
   return out;
 }
 
+/** Bu sunucu örneğinde API strict dilbilgisini reddetti mi (sonraki istekler baştan strict'siz gider) */
+let strictRejected = false;
+/** Testte: örneğin hafızasını sıfırlar */
+export function resetStrictRejection(): void {
+  strictRejected = false;
+}
+
 export async function runAssistant(client: AssistantClient, run: AssistantRun): Promise<AssistantOutcome> {
   const deepTiming = { maxToolRounds: ASSISTANT_DEEP.maxToolRounds, softMs: ASSISTANT_DEEP.softMs, hardMs: ASSISTANT_DEEP.hardMs };
   const timing = { ...ASSISTANT_TIMING, ...(run.deep ? deepTiming : {}), ...run.timing };
@@ -187,7 +196,9 @@ export async function runAssistant(client: AssistantClient, run: AssistantRun): 
   const deadline = new AbortController();
   const timer = setTimeout(() => deadline.abort(), timing.hardMs);
   const signal = run.signal ? AbortSignal.any([run.signal, deadline.signal]) : deadline.signal;
-  const tools = toolParams(run.tools);
+  // Dilbilgisi bu örnekte bir kez reddedildiyse baştan strict'siz (aynı araç listesi her istekte yine reddedilirdi)
+  let tools = toolParams(run.tools, { loose: strictRejected });
+  let looseRetried = false;
   const labels = new Map(run.tools.map((t) => [t.name, t.label]));
   const messages = assistantMessages(run.history, run.message);
   const out: AssistantOutcome = { done: null, error: null, cost: { ...ZERO_COST }, servedModel: null, stopReason: null, requestId: null, apiCalls: 0, toolCalls: 0 };
@@ -259,6 +270,14 @@ export async function runAssistant(client: AssistantClient, run: AssistantRun): 
         out.requestId = stream.request_id ?? out.requestId;
         if (run.signal?.aborted) return finish("aborted");
         if (deadline.signal.aborted) return finish("deadline");
+        // Strict şemaların dilbilgisi reddedildi (400, akış başlamadan): aynı tur strict'siz bir kez yeniden gönderilir
+        if (usage === null && !looseRetried && tools.some((t) => t.strict) && isStrictGrammarRejection(e)) {
+          looseRetried = true;
+          strictRejected = true;
+          tools = toolParams(run.tools, { loose: true });
+          run.onStrictRejected?.(e);
+          continue;
+        }
         throw e;
       }
       addCost(message.usage, message.model);

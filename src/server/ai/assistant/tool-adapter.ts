@@ -3,23 +3,24 @@
  * (MCP) araçları olduğu gibi kullanılır: aynı zod girdi şeması, aynı `run(args, ctx)`, aynı çıktı boyu kuralı
  * (fitOutput); kopya yok. Burada yalnız:
  *
- * - zod şeması → araç tanımı (`input_schema`, `strict: true`; claudeToolSchema). Yapılandırılmış çıktının karmaşıklık
- *   sınırı istekteki strict şemaların toplamına uygulanır: önce işlem araçları (onay kartı; girdisi en önemli olanlar),
- *   sonra okuma araçları sınıra sığdıkça strict gider, kalanlar strict'siz (istek 400 almasın); girdi her durumda
- *   zod'dan geçer.
+ * - zod şeması → araç tanımı (`input_schema`, `strict: true`; claudeToolSchema). Strict şemalar derlenmiş bir dilbilgisine
+ *   çevrilir; istekteki bütün strict şemaların toplamı için belgenin açık sınırları (20 araç, 24 isteğe bağlı, 16 birleşim
+ *   türlü parametre) yetmez, derlenen dilbilgisinin bir de iç boyut sınırı var. Strict kümesi bu yüzden küçük bir bütçeyle
+ *   seçilir (TOOL_STRICT_LIMITS): önce işlem araçları (onay kartı; girdisi en önemli olanlar), kalanlar strict'siz; girdi
+ *   her durumda zod'dan geçer. API yine de dilbilgisini reddederse döngü aynı turu strict'siz yeniden gönderir (loop.ts).
  * - `tool_use` bloğu → `tool_result`: ad (büyük / küçük harf farkı tek bir araca çıkıyorsa kabul), girdi zod'dan geçer,
  *   araç süre sınırıyla çalışır; süre dolunca (ya da yanıt durdurulunca) aracın bağlamındaki `signal` kesilir: uzun
  *   süren işlem aracı geç gelen sonucu yazmaz ve kartı ekrana koymaz (op-tools.ts). Girdi hatası, aracın kendi uyarısı (ToolInputError) ve beklenmeyen hata `is_error: true`
  *   ile döner; Claude hatayı görüp düzeltir ya da kullanıcıya söyler. Beklenmeyen hatanın ayrıntısı Claude'a gitmez.
  */
 
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
 
 import { ESKI_ARAC_ADI } from "@/lib/asilpos/eski-adlar";
 import { errorTag } from "@/lib/assistant/error-tag";
 import { fitOutput, ToolInputError } from "@/lib/mcp/answers/common";
-import { claudeToolSchema, fitsStructuredOutputs, schemaComplexity } from "@/lib/photo-read/claude-schema";
+import { claudeToolSchema, schemaComplexity } from "@/lib/photo-read/claude-schema";
 import type { ToolContext as McpToolContext, ToolDef } from "@/server/mcp/tools";
 
 /** Aracın bağlamı: MCP'ninki + bu çağrının iptal sinyali (süre sınırı ya da Durdur) */
@@ -42,22 +43,36 @@ export const TOOL_TIMEOUT_MS = 15_000;
 export const TOOL_FAILED = "Panel verisi şu an okunamadı. Biraz sonra yeniden deneyin.";
 
 /**
- * Claude'a giden araç tanımları (sıra ve strict kümesi sabit: önbellek araçların baytlarına bakar). Yapılandırılmış
- * girdinin karmaşıklık sınırı istekteki strict şemaların TOPLAMINA uygulanır. Strict kümesi sırayla değil önceliğe göre
- * seçilir: önce işlem araçları (`strictFirst`; bozuk girdi fazladan bir API turu demek), her grupta az karmaşık olan
- * önce (sınıra en çok araç sığsın); sığmayan atlanır, sonrakiler denenir. Kalanlar strict'siz gider (istek 400 almasın;
- * girdileri yine zod'dan geçer). Parametresiz ve zorunlu parametreli araçlar sınırı tüketmez, hep strict'tir.
+ * Strict kümesinin bütçesi (istekteki bütün strict araçların toplamı). Belgenin açık sınırları 20 strict araç, 24 isteğe
+ * bağlı ve 16 birleşim türlü parametredir; ama derlenen dilbilgisinin iç boyut sınırı da var: 9 ve 16 Aralık 2026'da 18
+ * strict araç, 24 isteğe bağlı ve 0 birleşim türlü parametreyle (açık sınırların içinde) istek "The compiled grammar is
+ * too large" ile 400 aldı ve asistan hiç yanıt vermedi. Bütçe bu yüzden açık sınırların çok altında. Parametresiz araç da
+ * strict araç sayısına girer.
  */
-export function toolParams(tools: readonly AssistantTool[]): Anthropic.Beta.BetaTool[] {
+export const TOOL_STRICT_LIMITS = { tools: 8, optionalParams: 8, unionParams: 4 } as const;
+
+/**
+ * Claude'a giden araç tanımları (sıra ve strict kümesi sabit: önbellek araçların baytlarına bakar). Strict kümesi sırayla
+ * değil önceliğe göre seçilir: önce işlem araçları (`strictFirst`; bozuk girdi fazladan bir API turu demek), her grupta az
+ * karmaşık olan önce (bütçeye en çok araç sığsın); bütçeyi aşacak olan atlanır, sonrakiler denenir. Kalanlar strict'siz
+ * gider (girdileri yine zod'dan geçer). `loose` ile hiçbiri strict değil (API dilbilgisini reddettiyse; loop.ts).
+ */
+export function toolParams(tools: readonly AssistantTool[], opts: { loose?: boolean } = {}): Anthropic.Beta.BetaTool[] {
   const schemas = tools.map((t) => claudeToolSchema(t.inputSchema));
-  const cost = schemas.map((sc) => {
-    const c = schemaComplexity(sc);
-    return c.unionParams + c.optionalParams;
-  });
+  const cx = schemas.map((sc) => schemaComplexity(sc));
+  const cost = cx.map((c) => c.unionParams + c.optionalParams);
   const order = tools.map((_, i) => i).sort((a, b) => Number(!!tools[b].strictFirst) - Number(!!tools[a].strictFirst) || cost[a] - cost[b] || a - b);
   const strict = new Set<number>();
-  for (const i of order) {
-    if (fitsStructuredOutputs([...[...strict].map((j) => schemas[j]), schemas[i]])) strict.add(i);
+  if (!opts.loose) {
+    let optional = 0;
+    let union = 0;
+    for (const i of order) {
+      if (strict.size >= TOOL_STRICT_LIMITS.tools) break;
+      if (optional + cx[i].optionalParams > TOOL_STRICT_LIMITS.optionalParams || union + cx[i].unionParams > TOOL_STRICT_LIMITS.unionParams) continue;
+      strict.add(i);
+      optional += cx[i].optionalParams;
+      union += cx[i].unionParams;
+    }
   }
   return tools.map((t, i) => ({
     name: t.name,
@@ -65,6 +80,17 @@ export function toolParams(tools: readonly AssistantTool[]): Anthropic.Beta.Beta
     input_schema: schemas[i] as Anthropic.Beta.BetaTool.InputSchema,
     ...(strict.has(i) ? { strict: true } : {}),
   }));
+}
+
+/**
+ * API strict şemaların dilbilgisini reddetti mi (400): "The compiled grammar is too large", "Schema is too complex for
+ * compilation" ya da strict araç sayısı. Bu durumda aynı tur strict'siz yeniden gönderilir.
+ */
+export function isStrictGrammarRejection(e: unknown): boolean {
+  if (!(e instanceof Anthropic.BadRequestError)) return false;
+  const inner = (e.error as { error?: { message?: unknown } } | undefined)?.error?.message;
+  const text = typeof inner === "string" ? inner : e.message;
+  return /compiled grammar is too large|too complex for compilation|strict tools/i.test(text);
 }
 
 /** Adıyla araç; tam ad yoksa büyük / küçük harf farkıyla tek bir araç (Claude bazen "Ay_ozeti" yazar) */
