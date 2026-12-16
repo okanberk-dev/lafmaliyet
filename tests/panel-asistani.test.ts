@@ -45,6 +45,7 @@ import {
   assistantMessages,
   assistantParams,
   echoContent,
+  resetStrictRejection,
   runAssistant,
   type AssistantClient,
   type AssistantOutcome,
@@ -54,7 +55,7 @@ import {
 } from "../src/server/ai/assistant/loop";
 import { contextBlock, GLOSSARY, screenLines, SYSTEM_PROMPT } from "../src/server/ai/assistant/prompt";
 import { scriptedMessage, scriptedStream } from "../src/server/ai/assistant/scripted";
-import { findTool, runToolUse, TOOL_FAILED, toolParams, type AssistantTool } from "../src/server/ai/assistant/tool-adapter";
+import { findTool, isStrictGrammarRejection, runToolUse, TOOL_FAILED, TOOL_STRICT_LIMITS, toolParams, type AssistantTool } from "../src/server/ai/assistant/tool-adapter";
 import { assistantTools, TOOL_LABELS, TOOL_TAIL, type UnlinkedProduct } from "../src/server/ai/assistant/tool-defs";
 import { costUsd, priceOf } from "../src/server/ai/pricing";
 import { replayAssistantMessage, replayEnabled } from "../src/server/ai/replay";
@@ -212,14 +213,12 @@ test("istek: araçlar = bağlantının yedi aracı (aynı sıra, aynı şema) + 
     params.map((t) => t.name),
     [...MCP_NAMES, "panel_rehberi", "parasut_bekleyenler"],
   );
-  // Şube ayrımı parça 4 (`gorunum`, tedarikci_ozeti'nin `sube`'si) isteğe bağlı alanları 24'ün üstüne çıkardı: en karmaşık
-  // araç (tedarikci_ozeti) strict'siz gider (toolParams; girdisi yine zod'la doğrulanır), ötekiler strict
-  assert.deepEqual(
-    params.filter((t) => !t.strict).map((t) => t.name),
-    ["tedarikci_ozeti"],
-  );
+  // Strict kümesi bütçeyle (TOOL_STRICT_LIMITS; derlenen dilbilgisinin iç boyut sınırı): bütçeye sığanlar strict
+  const strictParams = params.filter((t) => t.strict);
+  const sum = schemaComplexity(strictParams.map((t) => t.input_schema));
+  assert.ok(strictParams.length > 0 && strictParams.length <= TOOL_STRICT_LIMITS.tools, String(strictParams.length));
+  assert.ok(sum.optionalParams <= TOOL_STRICT_LIMITS.optionalParams && sum.unionParams <= TOOL_STRICT_LIMITS.unionParams, JSON.stringify(sum));
   for (const t of params) {
-    if (t.name !== "tedarikci_ozeti") assert.equal(t.strict, true, t.name);
     assert.ok(t.description?.endsWith(TOOL_TAIL), t.name);
     const schema = JSON.stringify(t.input_schema);
     assert.equal(t.input_schema.type, "object");
@@ -233,17 +232,24 @@ test("istek: araçlar = bağlantının yedi aracı (aynı sıra, aynı şema) + 
   const urun = params.find((t) => t.name === "urun_karliligi")!;
   assert.equal(urun.input_schema.required, undefined);
   assert.deepEqual((urun.input_schema.properties as Record<string, { enum?: string[] }>).siralama.enum, ["toplam_kar", "birim_kar", "marj", "adet", "zarar"]);
-  // Yapılandırılmış çıktının karmaşıklık sınırı istekteki bütün şemaların toplamına uygulanır: sığıyor
-  const schemas = params.filter((t) => t.strict).map((t) => t.input_schema);
+  // Yapılandırılmış çıktının açık sınırlarına da sığıyor (bütçe onların altında)
+  const schemas = strictParams.map((t) => t.input_schema);
   assert.equal(fitsStructuredOutputs(schemas), true, JSON.stringify(schemaComplexity(schemas)));
-  // Sığmayan araçlar strict'siz gider (istek 400 almasın): sınıra sığan önek strict, kalanı değil
+  // Bütçeyi aşacak araçlar strict'siz gider: 30 aynı araçtan bütçeye sığan önek strict, kalanı değil; parametresiz
+  // araç da strict araç sayısına girer
   const many = Array.from({ length: 30 }, (_, i) => ({ ...TOOLS[0], name: `arac_${i}`, inputSchema: urunKarliligiInput }));
   const manyParams = toolParams(many);
   const strictCount = manyParams.filter((t) => t.strict).length;
   assert.ok(strictCount > 0 && strictCount < many.length, String(strictCount));
   assert.ok(manyParams.slice(0, strictCount).every((t) => t.strict) && manyParams.slice(strictCount).every((t) => !("strict" in t)));
-  assert.equal(fitsStructuredOutputs(manyParams.slice(0, strictCount).map((t) => t.input_schema)), true);
-  assert.equal(fitsStructuredOutputs(manyParams.slice(0, strictCount + 1).map((t) => t.input_schema)), false);
+  const per = schemaComplexity(manyParams[0].input_schema).optionalParams;
+  assert.equal(strictCount, Math.min(TOOL_STRICT_LIMITS.tools, Math.floor(TOOL_STRICT_LIMITS.optionalParams / Math.max(per, 1))));
+  const bare = Array.from({ length: 30 }, (_, i) => ({ ...TOOLS[0], name: `bos_${i}`, inputSchema: z.object({}).strict() }));
+  assert.equal(toolParams(bare).filter((t) => t.strict).length, TOOL_STRICT_LIMITS.tools);
+  // `loose`: hiçbiri strict değil, şemalar ve sıra aynı
+  const loose = toolParams(TOOLS, { loose: true });
+  assert.equal(loose.some((t) => "strict" in t), false);
+  assert.deepEqual(loose.map((t) => [t.name, t.input_schema]), params.map((t) => [t.name, t.input_schema]));
 });
 
 test("sistem istemi: kurallar, araç seçimi, yönetici ekranları ve sözlük; değişen bilgi (tarih, şube) yalnız bağlamda", () => {
@@ -490,6 +496,47 @@ test("döngü: kullanıcı durdurunca 'aborted', API hatası Türkçe koda; yar�
   const bad = await run(fakeClient(() => new Anthropic.BadRequestError(400, { error: { type: "invalid_request_error", message: "x" } }, "400", new Headers())).client).promise;
   assert.equal(bad.error?.code, "badrequest");
   assert.equal(assistantErrorText("cap", 60), "Bugünkü soru sınırı doldu (60); yarın yeniden açılır.");
+});
+
+test("döngü: API strict dilbilgisini reddederse (400) aynı tur strict'siz bir kez yeniden gönderilir; örnek sonrakileri baştan strict'siz gönderir", async () => {
+  resetStrictRejection();
+  const grammar = () => new Anthropic.BadRequestError(400, { error: { type: "invalid_request_error", message: "The compiled grammar is too large, which would cause performance issues. Simplify your tool schemas or reduce the number of strict tools." } }, "400", new Headers());
+  assert.equal(isStrictGrammarRejection(grammar()), true);
+  assert.equal(isStrictGrammarRejection(new Anthropic.BadRequestError(400, { error: { type: "invalid_request_error", message: "Schema is too complex for compilation." } }, "400", new Headers())), true);
+  assert.equal(isStrictGrammarRejection(new Anthropic.BadRequestError(400, { error: { type: "invalid_request_error", message: "x" } }, "400", new Headers())), false);
+  assert.equal(isStrictGrammarRejection(new Anthropic.RateLimitError(429, { error: { type: "rate_limit_error", message: "too large" } }, "429", new Headers())), false);
+
+  const rejected: unknown[] = [];
+  const f = fakeClient((params) => (params.tools?.some((t) => (t as { strict?: boolean }).strict) ? grammar() : scriptedMessage({ content: [text("Tamam.")], stop_reason: "end_turn" })));
+  const out = await run(f.client, { onStrictRejected: (e) => rejected.push(e) }).promise;
+  assert.equal(out.error, null);
+  assert.equal(out.done, "end");
+  assert.equal(f.calls.length, 2);
+  assert.equal(out.apiCalls, 2);
+  assert.ok(f.calls[0].params.tools?.some((t) => (t as { strict?: boolean }).strict));
+  assert.equal(f.calls[1].params.tools?.some((t) => "strict" in t), false);
+  assert.deepEqual(f.calls[1].params.messages, f.calls[0].params.messages);
+  assert.equal(rejected.length, 1);
+
+  // Aynı örnekte sonraki soru baştan strict'siz (boşa bir 400 yok)
+  const g = fakeClient(() => scriptedMessage({ content: [text("Tamam.")], stop_reason: "end_turn" }));
+  await run(g.client).promise;
+  assert.equal(g.calls.length, 1);
+  assert.equal(g.calls[0].params.tools?.some((t) => "strict" in t), false);
+  resetStrictRejection();
+
+  // Strict'siz istek de reddedilirse ikinci kez denenmez: hata yöneticiye gider
+  const always = fakeClient(() => grammar());
+  const bad = await run(always.client).promise;
+  assert.equal(always.calls.length, 2);
+  assert.equal(bad.error?.code, "badrequest");
+  resetStrictRejection();
+
+  // Başka bir 400 yeniden denenmez
+  const other = fakeClient(() => new Anthropic.BadRequestError(400, { error: { type: "invalid_request_error", message: "x" } }, "400", new Headers()));
+  await run(other.client).promise;
+  assert.equal(other.calls.length, 1);
+  resetStrictRejection();
 });
 
 test("döngü: yedek model yanıtın ortasında devraldıysa sınırdan önceki düşünme ve araç çağrısı geri gönderilmez", () => {

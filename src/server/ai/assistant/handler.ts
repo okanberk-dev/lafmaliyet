@@ -203,6 +203,8 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
             signal: stop.signal,
             timing: deps.timing,
             onToolError: deps.onToolError,
+            // Yanıt gövdesinin hata metni (istek kimliği ve API iletisi; istemin hiçbir parçası yok)
+            onStrictRejected: (e) => console.warn(`[asistan] strict dilbilgisi reddedildi, tur strict'siz yeniden gönderildi · ${e instanceof Error ? e.message.slice(0, 300) : ""}`),
           }),
         );
         if (outcome.error) send({ type: "error", code: outcome.error.code, message: assistantErrorText(outcome.error.code), left });
