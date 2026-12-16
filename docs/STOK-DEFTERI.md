@@ -75,6 +75,10 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
 - Açılış her açılışta sayımdan yeniden okunur: sayımdaki düzeltme (personelin ertesi ayın 10'una kadarki penceresi dahil)
   deftere de yansır. Sayım kesinleşince (ertesi ayın 11'i) sabahki günlük iş açılışı dondurur; ondan sonra sayımdaki düzeltme
   defterin açılışını değiştirmez (§10d). Başlatıldıktan sonra sayımdan kalem silinirse ekran "sayım artık tam değil" der.
+- **Tek istisna, açılışa eksik kalem eklemek (0.94.0):** açılış donduktan sonra açılış ayının sayımına "Listeye ekle" ile alınıp
+  sayılan kalem defterde izlenmez ("Başlangıç sayımında olmayan malzemeler izlenmiyor"). Yönetici Eldeki stok'taki **Açılışa
+  ekle** ile bu kalemleri açılışa geçirebilir: yalnız eklenir, açılıştaki eski satırlar (miktar, katman, fiyat) değişmez, açılış
+  değeri eklenen kalemlerin değeri kadar artar (§10d "Açılışa eksik kalemleri ekle").
 - Miktarlar malzemenin kendi biriminde (gr, ml, adet, dilim) tutulur, ekranda sayım biriminde (KG, LT, ADET, DİLİM)
   yazar. Değerler KDV hariçtir.
 - Sayım anındaki birim sayımın kendi çarpanından çıkar (KG / LT → gr / ml, ADET / DİLİM → adet / dilim). Sayımdan sonra
@@ -343,7 +347,9 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   uzun süre engellendi) her koşu bir dönem mühürler. Sabah işinin notu "sıradaki dönem sonraki koşuda" der.
 - **Donan açılış değişmez:** açılış sayımı kesinleşince dondurulan açılış (ilk dönemde 11 Aralık 2026 sabahı, Kasım sayımıyla),
   sayım sonradan düzeltilse de değişmez. Mühürlü dönem de öyle: mühürden sonra sayımdaki düzeltme o döneme kendiliğinden
-  yansımaz; yönetici "Yeniden mühürle" ile geçirir (aşağıda). Sabah işi yeniden mühürlemez.
+  yansımaz; yönetici "Yeniden mühürle" ile geçirir (aşağıda). Sabah işi yeniden mühürlemez. **İstisna (0.94.0):** açılış
+  ayının sayımına sonradan eklenip sayılan kalem, yönetici "Açılışa ekle"ye basınca açılışa EKLENİR; eski satırlar yine
+  değişmez (aşağıda, "Açılışa eksik kalemleri ekle").
 - **Bildirim:** kendiliğinden yazılan her açılış dondurma ve mühür işlem geçmişine "Sistem" adıyla yazılır ve yöneticilere telefon
   bildirimi gider ("Tuzla: Aralık 2026 stok dönemi kendiliğinden mühürlendi"; hatırlatıcı bildirimi açık cihazlara). Kaydı Ödemeler
   › Son gönderimler'de görünür; bildirim hiçbir cihaza gidemezse orada "gitmedi" yazar. Elle mühür (Dönemi mühürle) bildirim
@@ -477,6 +483,62 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   deneyin". Her yeniden mühür işlem geçmişine yazılır ("Sürekli stok dönemi yeniden mühürlendi"; kaçıncı mühür, kaç kalem).
 - **Kayıt:** her yeniden mühür `stock_ledger_reseals`'a bir satır yazar (kaçıncı mühür, değişen kalem sayısı, önceki özet ve
   önceki sonraki açılış, kim). Satır değişmez ve silinmez.
+### Açılışa eksik kalemleri ekle (yalnız yönetici, 0.94.0)
+
+- **Neden:** açılış ayının sayımı dondurulduktan sonra o aya "Listeye ekle" ile alınıp sayılan kalem (ör. Tuzla, 16 Aralık:
+  Kasım sayımına eklenen 13 kalem) donmuş açılışta yoktur; defter onu izlemez, satışı ve faturası düşmez ("Başlangıç sayımında
+  olmayan malzemeler izlenmiyor"). Bir sonraki mühürle deftere girerdi; "Açılışa ekle" bunu dönem bitmeden yapar.
+- **Nerede:** Eldeki stok'taki bildirim, yalnız yöneticinin sayfasında. Bildirim hareketi olup izlenmeyen kalemleri ve açılış
+  ayının sayımında sayılmış olup açılışta olmayan kalemleri ("Kasım 2026 sayımında sayılmış 13 kalem açılışa eklenebilir")
+  söyler; eklenecek kalem varsa **Açılışa ekle** düğmesi çıkar. Sayılmamış (boş) kalem alınmaz, bildirim ve onay penceresi
+  bunu söyler; sayılınca ayrıca eklenebilir. Personel Eldeki stok'ta yalnız kendi uyarılarını görür; bu bildirimi görmez.
+  Açılış dondurulurken sayımda boş kalem vardıysa çıkan "sayımı artık tam değil" uyarısı, o kalemler sonradan sayılınca
+  (eklenebilir ya da eklendi) kalkar; açılış ayının sayımında açılışta olmayan sayılmamış kalem kaldıkça durur.
+- **Ne eklenir:** açılış ayının BUGÜNKÜ sayımında sayılmış (0 dahil) olup donmuş açılışın satırlarında olmayan kalemler,
+  dondurmanın aynı kuralıyla (Stok sayımı'nın şube kipindeki FIFO katmanları, dönemin ilk gününde). Su ve buz satır değildir,
+  alınmaz. **İkiz alınmaz:** donmuş açılışın izlenmeyenlerinde aynı adla (sayımın ad anahtarı: büyük/küçük harf, boşluk ve
+  düzeltme işareti sayılmaz) duran kalem eklenmez. Örnek: Kasım'da "Listede olmayanlar"a yazılan peçete kolisi, sonra Stok
+  sayımı'nın ikiz uyarısıyla ("aynı kalemse miktarı yeni satıra yazın ve ek kalemi kaldırın") listeye alınıp sayılır; değeri
+  donmuş açılışta izlenmeyen olarak zaten var, izlenmeyenler değişmediği için eklenirse iki kez sayılırdı. Sonradan su olmaktan
+  çıkan kalem de böyledir. Bildirim ve onay penceresi bu kalemleri söyler; bir sonraki sayımla (mühürle) deftere girerler.
+  Sınır: eşleşme yalnız adladır. Adı aynı ama başka bir şey olan kalem de bu dönem eklenmez (yalnız gecikir, para hatası yok);
+  adı farklı yazılmış ikiz yakalanmaz: basmadan önce penceredeki kalemleri açılışın "Listede olmayanlar"ıyla karşılaştırın.
+### Açılışa ekle: yalnız ekleme, hareketler ve onay
+
+- **Yalnız ekleme:** açılıştaki eski satırlar (miktar, katman, fiyat), izlenmeyenler (su, Listede olmayanlar) ve sıraları bit
+  bit aynı kalır; sayımda sonradan düzeltilen eski kalem düzeltilmez (donan açılış). Yeni satırlar sona eklenir, açılış değeri
+  eklenenlerin değeri kadar artar. Stok sayımı, Gelir-gider ve kapalı aylar değişmez.
+- **Hareketler kendiliğinden:** defter hareketleri her okunuşta kaynaktan (gün sonu, fatura, mal girişi, zayi, transfer)
+  hesapladığı için eklenen kalemin dönemin ilk gününden beri satışı, faturası, mal girişi ve zayisi hemen düşer; kalem
+  izlenmeyenlerden çıkar. Dönem mühürlenince kalem izlenen kalem olarak mühre girer.
+- **Onay penceresi:** hangi kalemler ve miktarları ("Kış çayı 0,2 KG (120,00 ₺)"), açılış kaç TL artar (eski → yeni), eski
+  satırların değişmediği, eklenen kalemin ilk günden beri hareketlerinin işleyeceği, sayılmamış kalemlerin alınmadığı ve
+  eklemenin geri alınamadığı. Düğme ekranda gördüğünüzü gönderir: bu arada eklenecek kalemler ya da tutarları (sayım, fiyat,
+  fatura) değiştiyse yazılmaz ("Eklenecek kalemler ya da tutarları ekrandakinden farklı (bu arada değişti); sayfayı yenileyip
+  yeniden bakın."). Her ekleme işlem geçmişine yazılır ("Sürekli stok açılışına kalem eklendi"; şube, ay, kalemler, açılış değeri
+  eski → yeni).
+### Açılışa ekle: aynı anda, mühür uyumu ve kayıt
+
+- **Aynı anda:** açılış dondurma ve mühürle aynı düzen. Sayımın damgası hesaptan önce alınır; şubenin defter kilidi ve dönem
+  satırının kilidi içinde dönemin hâlâ açık olduğuna (mühür, durdurma), açılışın hesaptakiyle aynı olduğuna (başka bir sekmeden
+  ekleme) ve sayımın damgasına yeniden bakılır; değiştiyse hiçbir şey yazılmaz ("Dönem okunurken değişti …; yeniden
+  deneyin."). Kilit birkaç saniyede alınamazsa "biraz sonra yeniden deneyin". Yanıt koparsa açılışın yazılıp yazılmadığı
+  yeniden okunur: yazıldıysa başarı sayılır. Fatura girişleri damgada değildir: hesapla yazım arasında Paraşüt'ten gelen fatura
+  eklenen kalemin katmanını değiştirebilir (açılış dondurmadaki gibi); değer hesap anının değerlemesidir.
+- **Yalnız "Sürekli stoğu başlat" ile açılan dönemde:** önceki dönemin mührüyle açılan dönemin açılışı o mührün özetine bağlıdır
+  (sonraki açılış değeri, izlenmeyenler). Orada mühürden sonra sayıma eklenen kalemi **Yeniden mühürle** açılışa geçirir (izlenmeyen
+  değişiklik olarak; önceki açılış saklanır). İki yol çakışmasın diye o dönemde Açılışa ekle yoktur; uygulama ve veritabanı
+  reddeder ("Bu dönem önceki dönemin mührüyle açıldı; …"). Stok sayımı › Listeye ekle de buna göre uyarır (aşağıda).
+- **Mühür ve yeniden mühür tutarlı:** eklenmiş açılışla mühür, kalem dondurmada sayılmış olsaydı çıkacak mührün aynısıdır (satır
+  satır ve toplamlar; testte kanıtlı): özetin açılış değeri eklenmiş açılışın değeri, kalem izlenen satırdır. Bu dönem mühürlendikten
+  sonra yeniden mühürlenirse eklenmiş açılış (mühürlü dönemin açılışı) değişmez; eklenen kalemin sayımı da öbür kalemler gibi
+  düzeltilir.
+- **Stok sayımı › Listeye ekle:** yönetici, gösterilen ay bir şubenin sürekli stokunun dondurulmuş açılış ayıysa (açık dönem,
+  önceli mühürlü değil) kalemi ekleyince uyarı görür: "Bu ay Tuzla şubesinde sürekli stokun dondurulmuş açılışı; kalemi sayınca
+  Eldeki stok'ta Açılışa ekle ile deftere geçirin."
+- **Kayıt:** her ekleme `stock_ledger_opening_additions`'a bir satır yazar (dönem, eklenen malzemeler, önceki açılış ve değeri,
+  yeni değer, kim, ne zaman). Satır değişmez ve silinmez.
+
 ### Veritabanı güvencesi (0122, 0123)
 
 - **Veritabanı (göç 0122):** mührün girdi fotoğrafı ayrı sütunda (`stock_ledger_periods.seal_inputs`); yalnız mühürde (açık →
@@ -517,6 +579,31 @@ orta, düşük) ve tek cümle gerekçe. Kart: `Öneri: Yenilebilir bardak, 1 Kol
   mühürlenmez (veri bozulmaz). Göçü geri almak yeni bir göçtür: `stock_ledger_periods_islem` tetiğinin ve işlevinin,
   `stok_sonraki_muhurlu_var` işlevinin düşürülmesi; `stock_ledger_moves_muhurlu_ekleme`, `stock_ledger_reseals_islem` ve
   `stock_ledger_periods_muhur` işlevlerinin ve `stock_ledger_periods_eklendi` tetiğinin 0122'deki hâline dönmesi; sütun kalabilir.
+### Veritabanı güvencesi: açılışa ekleme (0137)
+
+- **Açılışa ekleme (göç 0137, 0.94.0):** açık dönemin kesinleşmiş açılışı artık iki yolla değişir: yeniden mühür (0123'teki gibi)
+  ya da açılışa ekleme. İkincisi yalnız AYNI işlemde bu döneme yazılmış bir ekleme kaydıyla (`stock_ledger_opening_additions`;
+  işlem kimliğini tetik yazar, elle verilemez) geçer; oturum ayarı geçmez, önceki işlemin kaydı geçmez. Kayıt yalnız şubenin
+  açık, açılışı kesinleşmiş ve önceli mühürlü olmayan dönemine, dönemin bugünkü açılışını ve değerini "önceki" olarak yazar;
+  sonra değişmez ve silinmez. Kayıtla bile tetik yalnız eklemeye izin verir: yeni açılışın satırları eski satırlarla aynen ve
+  aynı sırayla başlamalı, en az bir satır eklenmeli; ay, ilk gün, izlenmeyenler ve tamlık aynı kalmalı; eklenen kalem açılışta
+  olmamalı ve tekrar etmemeli; değer eskisi + eklenen satırların değeri olmalı (milyarda bir göreli pay); kayıt önceki açılışı,
+  eklenen malzemeleri ve yeni değeri aynen söylemeli. Eklenen satırın kendisi de denetlenir: malzemesi kütükte ve su ya da buz
+  değil; açılış ayının sayımında bu şubede sayılmış ve miktarı sayımınki (sayım × kayıtlı çarpan; çarpanı boş eski sayımda
+  miktara bakılmaz); miktarı, değeri, katmanlarının miktarı ve birim maliyeti eksi değil; katmanların toplam miktarı satırın miktarı, toplam
+  maliyeti satırın değeri (eksi ya da katmansız değerle açılış oynatılamaz); açılışın izlenmeyenlerinde aynı adla duran kalem
+  eklenmez (iki kez sayılmasın; ad anahtarı Stok sayımı'nınki). Açılış boşaltılamaz (0123). Bunlardan biri tutmazsa nedenini
+  söyleyen iletiyle, kayıt yoksa 0123'teki iletiyle ("kesinleşmiş açılış yalnız yeniden mühürde değişir") reddedilir. Önceli
+  mühürlü dönemde kayıt da açılış değişikliği de reddedilir. Kayıt bir değişikliğin kaydıdır: bir işlemde bir dönemin açılışına
+  tek kayıt yazılır ve işlem biterken açılış kayıttaki önceki açılış değilse ve değeri kayıttaki yeni değerse geçer; açılışı
+  değiştirmeyen kayıt işlemle birlikte geri alınır. Geri yükleme yine çalışır: aynı işlemde eklenen dönemin kayıtları kuralsız
+  yüklenir (yedek önce dönemleri yazar; testte yedekten geri yükleme turu) ve işlem sonu denetimi kuyruğa bile girmez, geri
+  yüklemenin aynı işlemde koşturduğu sonraki göçler bu tabloyu değiştirebilir.
+- **Geri dönüş (0137):** uygulamayı önceki sürüme almak tetikleri kaldırmayı gerektirmez: önceki sürüm açılışa ekleme yazmaz,
+  eklenmiş açılışları olduğu gibi okur (eklenen satırlar öbürlerinden ayrılmaz; mühür onları izlenen kalem sayar). Göçü geri
+  almak yeni bir göçtür: `stock_ledger_periods_muhur` işlevinin 0123'teki hâline dönmesi; `stock_ledger_opening_additions_islem`,
+  `_degisiklik` ve `_yalniz_ekleme` tetiklerinin ve işlevlerinin, `stok_onceki_muhurlu_var`, `stok_ad_anahtari`,
+  `stok_donem_islemi` ve `stok_acilis_ekleme_denetle` işlevlerinin düşürülmesi. Kayıt tablosu önceki açılışları taşır: düşürülecekse önce yedeklenmeli.
 
 ## 10e. Panel asistanında stok (5 Aralık 2026)
 
@@ -537,7 +624,7 @@ girişleri neler?". Asistan Eldeki stok ve Mal girişi ekranlarının **aynı he
 ## 11. Değişmeyenler
 
 - Defter yalnız kendi tablolarına (`stock_ledger_periods`; mühürlü hareketler için `stock_ledger_moves`; yeniden mühür kaydı için
-  `stock_ledger_reseals`, §10d) ve
+  `stock_ledger_reseals` ve açılışa ekleme kaydı için `stock_ledger_opening_additions`, §10d) ve
   işlem geçmişine yazar; satış düşüşü ve fatura girişi yalnız okur (göç yok: hareketler kaynaktan türetilir). Stok paketi 1 iki küçük
   **yalnız ekleme** iz tablosu ekledi: `stock_invoice_accepts` (§9) ve `stock_count_zero_fills` (§2; göç 0112, geri almak için tablolar
   düşürülür, veri kaybı yok). Stok paketi 2 öneriler için `invoice_line_suggestions`'ı ekledi (§6a; göç 0113, yalnız ekleme;

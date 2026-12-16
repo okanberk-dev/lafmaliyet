@@ -1137,6 +1137,18 @@ giderlerle kâr (§0a "Kenya P11"). P12 yerelde bitti (16 Ara, 0.93.0; §0a "Ken
 etkilemez); adreslerin hepsi öbür şubeye bağlıyken sabah işi "kısmen" sayılır; zil eyleminde şube seçimi kütüğü her
 çağrıda okur (eski davranış); yurt dışı şubenin çalışanı Türkiye'nin SGK oranlarıyla hesaplanır (ülkeye göre bordro ayrı iş).
 
+## Sürekli stok: "Açılışa ekle" (16 Aralık 2026, 0.94.0, dal `stok-acilis-ekle`)
+
+- Sahibin 16 Aralık isteği yapıldı; PR açık, birleştirme sahipte (göç 0137 var: 22:00–03:00 birleşmez). Birleşince Tuzla'da
+  Kasım sayımına sonradan eklenen kalemler Eldeki stok'taki bildirimin "Açılışa ekle" düğmesiyle açılışa geçer: yönetici basar,
+  onay penceresi kalemleri, miktarları ve kaç TL eklendiğini söyler; geri alınamaz, işlem geçmişine yazılır.
+- Yalnız ekleme: donmuş açılışın eski satırları değişmez; veritabanı yalnız aynı işlemdeki ekleme kaydıyla ve yalnız satır
+  eklemeye izin verir (docs/STOK-DEFTERI.md §10d "Açılışa eksik kalemleri ekle"). Önceki dönemin mührüyle açılan dönemde yok:
+  orada kalemi Yeniden mühürle geçirir (MANTIKSIZLAR 16 Ara).
+- Canlıda doğrulanamadı (yerel `lm_yedek_prova` bu Mac'te yok): Tuzla'da düğmeye basmadan önce penceredeki kalem sayısı (13
+  bekleniyor) ve TL'ye bakılmalı. Pencere sayılmamış kalemleri ve açılışta "Listede olmayanlar"da aynı adla duran kalemleri
+  (iki kez sayılmasın diye eklenmez) ayrıca söyler; 13'ten az eklenirse nedeni oradadır.
+
 ## 2. Kurallar (sahibin)
 
 **Dal, PR, birleştirme**

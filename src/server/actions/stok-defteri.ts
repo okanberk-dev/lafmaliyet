@@ -8,11 +8,11 @@ import { countFactor } from "@/lib/calc/engine";
 import { businessDate } from "@/lib/cash-report";
 import { monthLabel } from "@/lib/format";
 import { dayAblativeTR } from "@/lib/reminders";
-import { resealDoneText, sheetCounts, startIssue, startsOnFor } from "@/lib/stok-defteri";
+import { openingAdditionDoneText, openingAdditionLogText, resealDoneText, sheetCounts, startIssue, startsOnFor } from "@/lib/stok-defteri";
 import { requireAdmin } from "@/server/auth/dal";
 import { branchStockModel, loadLedgerView } from "@/server/data/stok-defteri";
 import { assertMonthOpen } from "@/server/closed-period";
-import { resealLedgerPeriod, sealLedgerPeriod } from "@/server/stok-defteri-muhur";
+import { addToLedgerOpening, resealLedgerPeriod, sealLedgerPeriod } from "@/server/stok-defteri-muhur";
 import { ledgerBranchLock } from "@/server/stok-defteri-muhurlu";
 import { getDb, schema as s } from "@/server/db";
 import { invoiceSourceOf } from "@/server/parasut/accounts";
@@ -179,6 +179,40 @@ export async function resealStockLedger(input: { branchId: string; periodId: num
     }
     refresh();
     return { periodId: res.periodId, closingMonth: res.closingMonth, sealNo: res.sealNo, changed: res.changed, moves: res.moves, text: resealDoneText(res) };
+  });
+}
+
+/**
+ * "Açılışa ekle" (yönetici, onaylı; docs/STOK-DEFTERI.md §10d): açık dönemin dondurulmuş açılışına, açılış ayının sayımına
+ * sonradan eklenip sayılan kalemleri yalnız ekleyerek geçirir (src/server/stok-defteri-muhur.ts addToLedgerOpening). `key`:
+ * onay penceresinin gösterdiği ekleme; sunucunun hesabı farklıysa yazmaz. İşlem geçmişine eklenen kalemler ve değer yazılır.
+ */
+export async function addToStockLedgerOpening(input: { branchId: string; periodId: number; key: string }) {
+  return attempt(async () => {
+    const me = await requireAdmin();
+    await ekranAcikOlmali("/panel/sayim/eldeki");
+    const branchId = zBranch.parse(input.branchId);
+    await paraAcikOlmali("/panel/sayim/eldeki", branchId);
+    const periodId = z.number().int().positive().parse(input.periodId);
+    const key = z.string().max(200_000).parse(input.key);
+    const res = await addToLedgerOpening(branchId, { by: me.name, periodId, expectKey: key });
+    if (res.status !== "eklendi") throw new UserError(res.reason);
+    const text = openingAdditionDoneText({ count: res.added.length, previousValue: res.previousValue, value: res.value });
+    let name = branchId;
+    try {
+      const [branch] = await getDb().select({ name: s.branches.name }).from(s.branches).where(eq(s.branches.id, branchId));
+      name = branch?.name ?? branchId;
+    } catch (e) {
+      console.error("Sürekli stok açılışına kalem eklendi; şube adı okunamadı", e);
+    }
+    try {
+      const detail = openingAdditionLogText({ branch: name, month: res.month, names: res.added.map((a) => a.name), previousValue: res.previousValue, value: res.value });
+      await logActivity(me, "Sürekli stok açılışına kalem eklendi", detail, { branchId });
+    } catch (e) {
+      console.error("Sürekli stok açılışına kalem eklendi; işlem geçmişine yazılamadı", e);
+    }
+    refresh();
+    return { periodId: res.periodId, count: res.added.length, value: res.value, text };
   });
 }
 

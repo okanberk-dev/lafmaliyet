@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
 
 import {
   adminSealedListNote,
@@ -13,6 +13,7 @@ import {
   staffSealedListIssue,
   type SealedSpan,
 } from "@/lib/stok-defteri/muhur";
+import { frozenOpeningListNote } from "@/lib/stok-defteri/acilis-ekle";
 import { isLockTimeout } from "@/server/closed-period";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
@@ -148,16 +149,46 @@ export async function sealedClosingsOf(db: Reader, month: string): Promise<{ bra
 }
 
 /**
+ * Ay hangi şubelerin sürekli stokunun dondurulmuş açılış ayı: açık dönem bu aydan açılmış, açılışı kesinleşmiş ve önceli
+ * mühürlü değil (dönem "Sürekli stoğu başlat" ile açıldı). O aya listeye eklenen kalem sayılınca Eldeki stok'taki "Açılışa
+ * ekle" ile deftere geçer (docs/STOK-DEFTERI.md §10d). Önceli mühürlü dönemin açılış ayı önceki dönemin mühürlü kapanış
+ * ayıdır: yönetici orada adminSealedListNote'u görür; kalem sayılınca açılışa Eldeki stok'taki Yeniden mühürle geçer
+ */
+export async function frozenOpeningsOf(db: Reader, month: string): Promise<{ branchId: string; name: string }[]> {
+  const p = s.stockLedgerPeriods;
+  const rows = await db
+    .select({ branchId: p.branchId, name: s.branches.name })
+    .from(p)
+    .innerJoin(s.branches, eq(s.branches.id, p.branchId))
+    .where(
+      and(
+        eq(p.status, "acik"),
+        eq(p.openingCountMonth, month),
+        isNotNull(p.openingLayers),
+        sql`not exists (select 1 from ${s.stockLedgerPeriods} q where q.branch_id = ${p.branchId} and q.status = 'muhurlu' and q.closing_count_month = ${p.openingCountMonth})`,
+      ),
+    );
+  return rows.sort((a, b) => (a.branchId < b.branchId ? -1 : a.branchId > b.branchId ? 1 : 0));
+}
+
+/**
  * Listeye ekleme (sayım listesi şubelerde ortak; açık soru 1, karar b): ay HERHANGİ bir şubenin mühürlü dönemini kapatıyorsa
  * personel ekleyemez (`issue`; kendi şubesi mühürlüyse STAFF_SEALED_COUNT_MESSAGE, başka şube mühürlüyse
- * staffSealedListIssue), yönetici ekler ve yanıtta uyarı görür (`note`). İkisi de yoksa null'lar. Sayım kilidinin içinde
- * çağrılır (createCountItem)
+ * staffSealedListIssue), yönetici ekler ve yanıtta uyarı görür (`note`). Ay bir şubenin dondurulmuş açılış ayıysa yönetici
+ * ayrıca "Açılışa ekle" uyarısını görür (frozenOpeningsOf). Hiçbiri yoksa null'lar. Sayım kilidinin içinde çağrılır
+ * (createCountItem)
  */
 export async function sealedListCheck(db: Reader, role: string, month: string, branchId: string): Promise<{ issue: string | null; note: string | null }> {
   const sealed = await sealedClosingsOf(db, month);
-  if (!sealed.length) return { issue: null, note: null };
   const names = sealed.map((x) => x.name);
-  if (role === "admin") return { issue: null, note: adminSealedListNote(month, names) };
+  if (role === "admin") {
+    const frozen = await frozenOpeningsOf(db, month);
+    const notes = [sealed.length ? adminSealedListNote(month, names) : null, frozen.length ? frozenOpeningListNote(frozen.map((x) => x.name)) : null].filter(
+      (x): x is string => x !== null,
+    );
+    return { issue: null, note: notes.length ? notes.join(" ") : null };
+  }
+  if (!sealed.length) return { issue: null, note: null };
   if (sealed.some((x) => x.branchId === branchId)) return { issue: STAFF_SEALED_COUNT_MESSAGE, note: null };
   return { issue: staffSealedListIssue(month, names), note: null };
 }

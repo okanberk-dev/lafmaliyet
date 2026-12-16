@@ -28,6 +28,8 @@ import {
   ledgerOutflows,
   mergeMoves,
   onHand,
+  openingAddition,
+  openingAdditionState,
   openingFromSheet,
   recipelessCounted,
   resealChanges,
@@ -43,6 +45,7 @@ import {
   type InvoiceToStockChange,
   type LedgerMoveInput,
   type LedgerOpening,
+  type LedgerOpeningAdditionState,
   type LedgerOutflows,
   type LedgerResealState,
   type LedgerSealState,
@@ -252,6 +255,12 @@ export interface LedgerView {
    * mühürle"); değişmediyse, mühürlü dönem yoksa ya da mühür durumu istenmediyse null
    */
   reseal: LedgerResealState | null;
+  /**
+   * "Açılışa ekle" durumu (docs/STOK-DEFTERI.md §10d): açık dönemin açılışı dondurulmuş ve dönem önceki dönemin mührüyle
+   * açılmamışsa, açılış ayının bugünkü sayımında sayılmış olup açılışta olmayan kalemler ve sayılmamış olanlar (boş olabilir).
+   * Sorgusuz (model ve dönemler elde; ay tablosu modelin önbelleğinde): her okuyucuda aynı, düğmeyi yalnız yönetici sayfası gösterir
+   */
+  addition: LedgerOpeningAdditionState | null;
   /** Başlatma: seçilebilen tek ay (en son tam sayım), ilk günü, Stok sayımı tutarı ve başlatılamamanın sebebi */
   start: {
     month: string | null;
@@ -452,6 +461,14 @@ export async function loadLedger(
   // "Sayım mühürden sonra değişti" (ST1-6 dilim 6-3b): son mühürlü dönemin saklı özeti bugünkü sayımla karşılaştırılır (yalnız
   // miktarlar; bildirim yok, kendiliğinden yeniden mühür yok). Yalnız mühür durumunu isteyene (Eldeki stok'un yönetici sayfası)
   const reseal = opts.seal ? await resealStateOf(periods, model) : null;
+  // Açılışa ekle (§10d): açık, açılışı donmuş ve önceli mühürlü olmayan dönemde açılış ayının sayımı açılışla karşılaştırılır
+  // (sorgu yok: model ve dönemler elde; mühür durumunu istemeyen okuyucuda da aynı). Önceli mühürlü dönemde sonradan sayılan
+  // kalemi Yeniden mühürle geçirir
+  const sealedBefore = open ? periods.some((p) => p.status === "muhurlu" && p.closingCountMonth === open.openingCountMonth) : false;
+  const addition =
+    open?.openingLayers && !sealedBefore
+      ? openingAdditionState(open.id, open.openingLayers, openingAddition(open.openingLayers, model.stockSheet(open.openingCountMonth)))
+      : null;
   const recipeIds = new Set(model.ds.recipeItems.map((r) => r.ingredientId));
   const view: LedgerView = {
     branch,
@@ -479,6 +496,7 @@ export async function loadLedger(
     invoiceInfo: inflows ? Object.fromEntries(inflows.invoiceInfo) : {},
     seal,
     reseal,
+    addition,
     start: {
       month: latest,
       startsOn: latest ? startsOnFor(latest) : null,

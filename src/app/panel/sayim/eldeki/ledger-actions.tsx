@@ -8,7 +8,18 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Notice } from "@/components/ui/notice";
 import { dateTR } from "@/lib/format";
-import { acceptInvoicesToStock, pullInvoicesNow, resealStockLedger, sealStockLedger, startStockLedger, stopStockLedger, undoZeroFill, zeroRemainingCounts } from "@/server/actions/stok-defteri";
+import { OPENING_ADD_LABEL } from "@/lib/stok-defteri/acilis-ekle";
+import {
+  acceptInvoicesToStock,
+  addToStockLedgerOpening,
+  pullInvoicesNow,
+  resealStockLedger,
+  sealStockLedger,
+  startStockLedger,
+  stopStockLedger,
+  undoZeroFill,
+  zeroRemainingCounts,
+} from "@/server/actions/stok-defteri";
 
 /**
  * Sürekli stoğu başlat (yönetici; docs/STOK-DEFTERI.md): onay penceresi başlangıç sayımını, ilk günü ve geri alınamaz
@@ -339,6 +350,68 @@ export function ResealLedgerButton({
           </div>
         }
         confirmLabel="Yeniden mühürle"
+        pending={pending}
+      />
+    </>
+  );
+}
+
+/**
+ * "Açılışa ekle" (yönetici; docs/STOK-DEFTERI.md §10d): açık dönemin dondurulmuş açılışına, açılış ayının sayımına sonradan
+ * eklenip sayılan kalemleri yalnız ekleyerek geçirir. Onay penceresi kalemleri, miktarları, kaç TL eklendiğini, eski satırların
+ * değişmediğini, sayılmayanların alınmadığını ve geri alınamadığını söyler (`openingAdditionConfirmText`); düğme dönemi ve
+ * pencerenin gösterdiği eklemenin anahtarını gönderir, sunucu farklı bulursa yazmaz. Yazılmazsa neden pencerede kalır
+ */
+export function AddOpeningButton({ branchId, branchName, periodId, addKey, title, lines }: { branchId: string; branchName: string; periodId: number; addKey: string; title: string; lines: string[] }) {
+  const [open, setOpen] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [pending, start] = useActionTransition();
+  // Geçiş başlamadan gelen ikinci tıklama (aynı karede) ikinci istek göndermesin
+  const sending = useRef(false);
+  function confirm() {
+    if (sending.current) return;
+    sending.current = true;
+    setFailure(null);
+    start(async () => {
+      try {
+        const res = await addToStockLedgerOpening({ branchId, periodId, key: addKey });
+        if (!res.ok) {
+          setFailure(res.error);
+          return;
+        }
+        setOpen(false);
+        toast.success(`${branchName}: kalemler açılışa eklendi`, { description: res.data.text });
+      } finally {
+        sending.current = false;
+      }
+    });
+  }
+  return (
+    <>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={() => {
+          setFailure(null);
+          setOpen(true);
+        }}
+      >
+        {OPENING_ADD_LABEL}
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        onConfirm={confirm}
+        title={title}
+        description={
+          <div className="space-y-2">
+            {lines.map((l) => (
+              <p key={l}>{l}</p>
+            ))}
+            {failure ? <Notice tone="warn" size="sm" title="Açılışa eklenmedi" text={failure} live="polite" /> : null}
+          </div>
+        }
+        confirmLabel={OPENING_ADD_LABEL}
         pending={pending}
       />
     </>
