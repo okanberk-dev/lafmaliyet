@@ -4,7 +4,7 @@ import { businessDate } from "@/lib/cash-report";
 import { slotRows, type SaleRow } from "@/lib/menu/sale-items";
 import { isCalendarDate } from "@/lib/reminders";
 import { SITE_MENU_ID } from "@/lib/site-menu/schema";
-import { ANA_PARA_BIRIMI, PARA_BIRIMLERI, type ParaBirimi } from "@/lib/sube-tipi";
+import { ANA_PARA_BIRIMI, PARA_BIRIMLERI, SUBE_ACILABILIR_PARA_BIRIMLERI, type ParaBirimi } from "@/lib/sube-tipi";
 
 import { TEL_KAYNAK, TEL_KART_ALANI } from "./eski-adlar";
 import { sortStaffRefs, STAFF_REF, STAFF_REFS_MAX } from "./personel";
@@ -291,7 +291,7 @@ const companyCardExpensesSchema = z
 /**
  * Ödeme türünün cinsi (AsilPOS payment_methods.kind): "Diğer"in içinde cari ile havaleyi ayırır. `mobil` (KP-8): mobil para
  * (M-Pesa), `zField: other` ile gelir; kabul edilir ve saklanır. Kasa raporunun mobil para alanı (P8a-3) elle girilir;
- * bu ödemelerden kendiliğinden dolması P12'de (docs/KASA-RAPORU.md › Mobil para)
+ * P12'den beri şubede mobil para açıkken otomatik raporda bu ödemelerden dolar (docs/KASA-RAPORU.md › Mobil para)
  */
 export const PAYMENT_KINDS = ["nakit", "kart", "yemek", "havale", "cari", "online", "diger", "mobil"] as const;
 const paymentKind = z.enum(PAYMENT_KINDS);
@@ -586,19 +586,48 @@ export function posDayCurrency(day: { currency?: string }): string {
   return day.currency ?? ANA_PARA_BIRIMI;
 }
 
+/** Z'nin kasa raporuna geçen tutar alanları (posDayTutarlari) */
+const Z_TUTAR_ALANLARI = ["zTotal", "cash", "card", "mealCard", "online", "other", "offRevenue", "discounts", "openingCash", "cashOut", "countedCash", "handedOver", "cashDiff", "cashIn", "expectedCash"] as const;
+
+/**
+ * Günün kasa raporuna, satışlara, kasadan çıkanlara ve Aylık harcamalar'a yazılan tutarları, alan yoluyla ("z.zTotal",
+ * "lines.3.revenue"): Z'nin tutar alanları, ödemeler, satış satırlarının cirosu, kasa hareketleri, şirket kartı harcamaları
+ * (Aylık harcamalar'a yazılır; küsuratlı kayıt sonra düzenlenemezdi) ve yazarkasadan geçmeyen. Türkiye'nin cihaz alanları
+ * (`bankPos`, `okc`) yok: ülkesi TR olmayan şubede gelmez, kasa da kesirsiz birimde tam sayıya zorlar. KDV dökümü
+ * (`z.vat`) yok: kasanın hesap sözleşmesinde KDV iki ondalıklıdır. Kesirsiz para biriminde (KES) alım bunların tam
+ * sayı olduğunu denetler (src/server/asilpos/ingest.ts, kesirAsar): otomatik kasa raporu kasa formundan geçmeden yazılır,
+ * küsuratlı tutar yazılsaydı personelin sonraki düzeltmesi KESIRSIZ_TUTAR ile takılırdı. Boş alan (null, gelmeyen) yok
+ */
+export function posDayTutarlari(day: Pick<PosDayPush, "z" | "payments" | "lines" | "cashMoves" | "offDevice" | "companyCardExpenses">): [string, number][] {
+  const out: [string, number][] = [];
+  const ekle = (yol: string, v: number | null | undefined) => {
+    if (typeof v === "number") out.push([yol, v]);
+  };
+  for (const k of Z_TUTAR_ALANLARI) ekle(`z.${k}`, day.z[k]);
+  day.payments.forEach((p, i) => ekle(`payments.${i}.amount`, p.amount));
+  day.lines.forEach((l, i) => ekle(`lines.${i}.revenue`, l.revenue));
+  day.cashMoves?.forEach((m, i) => ekle(`cashMoves.${i}.amount`, m.amount));
+  day.companyCardExpenses?.forEach((m, i) => ekle(`companyCardExpenses.${i}.amount`, m.amount));
+  if (day.offDevice) for (const k of ["card", "cash", "cardTips"] as const) ekle(`offDevice.${k}`, day.offDevice[k]);
+  return out;
+}
+
 /** Kod panelin tanıdığı bir para birimi mi (src/lib/sube-tipi.ts PARA_BIRIMLERI) */
 export function isParaBirimi(code: string): code is ParaBirimi {
   return (PARA_BIRIMLERI as readonly string[]).includes(code);
 }
 
 /**
- * Günü kabul edilen para birimleri (KP-8 kabul kapısı). Bu bir AYAR DEĞİL, kod sabitidir: panel bugün yalnız ana para
- * biriminin (TRY) tutarını gösterebilir. Para birimi bu listede olmayan şubenin günü yazılmaz, 503 `currency_not_ready`
- * alır ve kasanın kuyruğunda bekler (kasa 503'ü kendiliğinden yeniden dener). KES'i bu listeye para sızıntısı taramasını
- * CI'a getiren ve Kenya'nın gününü açan iş ekler (AsilPOS deposu docs/09-KENYA-PERAKENDE.md §5.1 P12); tests/asilpos-gun-para-birimi.test.ts
+ * Günü kabul edilen para birimleri (KP-8 kabul kapısı). Bu bir AYAR DEĞİL, kod sabitidir: şube açılabilen her para birimi
+ * (src/lib/sube-tipi.ts SUBE_ACILABILIR_PARA_BIRIMLERI; aynı dizi). P12 (16 Aralık 2026) kapıyı ana para biriminden
+ * açılabilen listeye genişletti: yabancı para birimli şubenin günü Türkiye'ninkiyle aynı yoldan yazılır (kasa raporu,
+ * gün sonu e-postası ve satışlar şubenin para biriminde; para sızıntısı taraması CI'da: tests/para-sizinti-gun-db.test.ts).
+ * Para birimi bu listede olmayan şubenin ya da tanınmayan kodun günü yazılmaz, 503 `currency_not_ready` alır ve kasanın
+ * kuyruğunda bekler (kasa 503'ü kendiliğinden yeniden dener). Yeni para birimi şube açılış kapısına girince günü de kabul
+ * edilir; para sızıntısı taraması o para biriminin fikstürünü ister (genellik bekçisi). tests/asilpos-gun-para-birimi.test.ts
  * listeyi bağlar
  */
-export const GUN_KABUL_PARA_BIRIMLERI: readonly ParaBirimi[] = [ANA_PARA_BIRIMI];
+export const GUN_KABUL_PARA_BIRIMLERI: readonly ParaBirimi[] = SUBE_ACILABILIR_PARA_BIRIMLERI;
 
 export const posDaySchema = z.object({
   version: z.literal(ASILPOS_VERSION),

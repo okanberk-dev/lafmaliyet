@@ -151,7 +151,8 @@ dışa aktarım ve muhasebe paketi para birimlerini karıştırmaz, sabah e-post
 kurulur ([Ekran dışı çıktılar](#ekran-dışı-çıktılar-p6-9-aralık-2026)); Kasa raporu, Bugün, zil, asistanın tutarları ve
 gün sonu e-postaları şubenin para biriminde (P8, [PARA-BICIMI.md](PARA-BICIMI.md)). Henüz dönüşmemiş ekranlar Kenya
 şubesinde kapalı kalır ([para birimi](#şube-tipine-göre-ekranlar-para-birimi-9-aralık-2026)); kasanın gününün kabulü
-ayrı kapıdır ve hâlâ yalnız `TRY` (P12; [ASILPOS.md](ASILPOS.md)).
+P12'den (16 Aralık 2026) beri şube açılış kapısıyla aynı listedir: Kenya kasasının günü kabul edilir
+([ASILPOS.md › Para birimi](ASILPOS.md#para-birimi-kp-8-9-aralık-2026)).
 
 Sihirbazda Kenya kartı seçilir: para birimi Kenya şilini (KES) olur, dil İngilizceye döner, perakendede M-Pesa önerilir,
 kafede yemek kartı düşer; işletme adı ve fiş başlığı zorunludur. Paraşüt, e-Fatura ya da muhasebe bağlantısı sorulmaz
@@ -292,8 +293,7 @@ değilse boş. P8 ve P10 bir çıktıyı açarken yalnız kaydını `hazir` yapa
 | Kasa raporu e-postası (P8a) | Değişmedi | Raporun şubesinin para biriminde gider (KES kuruşsuz; "₺" ve "TL" yok): elle rapor, yeniden gönderim ve deneme e-postası açık |
 | Zil (P8b-3) | Değişmedi; yabancı şubenin satırı (kasa isteği) satırın şubesinin para biriminde | Kasa satırları şubenin para biriminde; kapalı ekrana (Ödemeler, Faturalar, Onaylar, Komisyon …) giden satır ve maliyet modelinin satırları (uyarılar, ay sonu, zam) yok |
 | Asistanın Bugün özeti, bekleyen işleri ve gün sonu (P8b-3) | Değişmedi | Açık: Bugün ve zil gibi süzülür, tutarlar şubenin para biriminde (gün sonu kaynağı "Tutarlar KES"); sesli asistan "5.260 Kenya şilini" okur |
-| Gün sonu e-postaları (P8b-3) | Değişmedi | Günün şubesinin para biriminde (gün sonu, personelin, Pavo, fotoğraf); yabancı şubenin AsilPOS günü kabul edilmediği için bugün gitmez (P12) |
-| Gün sonu e-postası (P12) | Değişmedi | Tetiklenmez: günü kabul edilmez (`GUN_KABUL_PARA_BIRIMLERI`) |
+| Gün sonu e-postaları (P8b-3, P12) | Değişmedi | Günün şubesinin para biriminde (gün sonu, personelin, Pavo, fotoğraf). P12'den beri yabancı şubenin AsilPOS günü kabul edilir (`GUN_KABUL_PARA_BIRIMLERI` = şube açılabilen para birimleri): gün sonu e-postası gider, Pavo ve yazarkasa gelmediyse boşluk diye yazılmaz |
 | Öteki gönderenler | Davet, cihaz, sistem uyarısı, kontrol listesi, vardiya, sayım, sipariş ve onay bildirimleri tutar taşımaz (`parasiz`); karaoke hatırlatması yalnız karaoke özelliği olan şubede | Kayıtta |
 
 Yabancı şube yokken bu dosyaların ürettiği SQL taban dalla aynıdır: Türkiye altınının bütün kataloğu (MCP, asistan, işlem
@@ -324,8 +324,8 @@ maliyetine bağlanmaz; satır ürünsüz kalır, stoktan bir şey düşmez.
 
 Kural tek yerde, şubenin para birimindedir: para birimi Türk lirası olan (ya da boş bırakılan) şubenin satırı bağlanır,
 başka para birimiyle çalışanınki bağlanmaz. Satırı ürüne bağlayan her yol aynı kapıdan geçer. Kural yalnız yabancı şubenin
-satırına dokunur ve o şubenin günü bugün kabul edilmez (P12): Tuzla, Marina ve "Tümü"de hiçbir ekran, rakam ya da bağ
-değişmedi.
+satırına dokunur (o şubenin günü P12'den beri kabul edilir; satırları ürünsüz kalır, Ayarlar › AsilPOS kartı bağlanmayan
+adlar listesini göstermez): Tuzla, Marina ve "Tümü"de hiçbir ekran, rakam ya da bağ değişmedi.
 
 "Eski ürün: tahmini maliyetle bırak" ad hafızasına istekteki adı yazar. Ad eski kasa satırının adından farklı olsa da (sayfa
 bayatken satır başka sekmede yeniden adlandırılmışsa) Tuzla ve Marina'da önceki gibi kabul edilir; yalnız yabancı şubede
@@ -820,8 +820,8 @@ birindedir:
   harcamalar'a yazıldıysa girer. Genel bakış'ta "Net satış (KDV hariç)" ve "Kâr / zarar (kayıtlı giderlerle)" kartları,
   Gelir-gider'de "Aylık ciro (KDV hariç)" ve kâr satırı; iki ekran aynı sayıyı verir. Ay sonu tahmini, kâr hedefi,
   başabaş ve brüt marj kapalı kalır (Türkiye bordrosu ve Türk lirası mal maliyeti). Ülkenin vergi tablosu yoksa KDV
-  hariç ciro hesaplanmaz, P10a'nın notu kalır. Kenya'nın kasa günü P12'ye kadar kabul edilmediği için bugün bütün
-  günler oranla bölünür. Türkiye şubelerinde ve "Tümü"de hiçbir şey değişmedi. Kural ve gerekçe
+  hariç ciro hesaplanmaz, P10a'nın notu kalır. Kenya'nın kasa günü P12'den beri kabul edilir: geçiş gününden sonraki
+  günler kasanın dökümünden, öncekiler oranla. Türkiye şubelerinde ve "Tümü"de hiçbir şey değişmedi. Kural ve gerekçe
   [PARA-BICIMI.md › Dönüşen ekranlar](PARA-BICIMI.md#dönüşen-ekranlar).
 - **Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme yabancı para birimli şubede açık** (P10b, 0.91.0,
   15 Aralık 2026): şubenin kendi kalemleri, harcamaları, zayi kayıtları ve kasa farkları şubenin para biriminde (KES
@@ -835,7 +835,7 @@ birindedir:
 - **Kafenin hazır ekranları Kasa raporu, Bugün, Genel bakış, Satışlar, Gelir-gider, Sabit giderler, Aylık harcamalar,
   Zayi & ikram ve Kayıp önleme** (öbür hazır ekranlar mağazanın; mağazada Zayi & ikram tipte kapalı). Biçimleyicinin
   temeli geldi (P5; `paraBicimi`, `seciliPara`, `useParaBicimi`; adımlar [PARA-BICIMI.md](PARA-BICIMI.md)); KDV hariç
-  ciro ve kayıtlı giderlerle kâr P11'de geldi; sıradaki iş P12 (kasanın günü). Ekranını dönüştüren iş onu "hazır"a taşır ve
+  ciro ve kayıtlı giderlerle kâr P11'de, kasanın günü P12'de (0.93.0) geldi. Ekranını dönüştüren iş onu "hazır"a taşır ve
   sekme çubuğuna seçili şubenin para birimini verir; hazır ekranın ağacı tl ailesini doğrudan almaz, "₺" / " TL" yazmaz.
 
 ### Para birimi: kapalı ekranlar ve eylemler

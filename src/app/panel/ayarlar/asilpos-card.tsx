@@ -10,8 +10,9 @@ import { dateTimeTR, money, num } from "@/lib/format";
 import { durumMetni, hedefUyumlu, KASA_RAPORU_GUN } from "@/lib/asilpos/anahtar-uyumu";
 import { clearedText, isUnverifiedAfterOk, asilposCardSummary, rejectionText, unverifiedText } from "@/lib/asilpos/status";
 import { dayMonthYearTR } from "@/lib/asilpos/switch";
-import type { BranchRow } from "@/lib/branches";
+import { anaParaSubesi, type BranchRow } from "@/lib/branches";
 import { asilposCardView } from "@/lib/pos-cards";
+import { ulkeOf } from "@/lib/sube-tipi";
 import { longDateTR } from "@/lib/reminders";
 import { konsolSubeYolu, panelden } from "@/lib/yonetim-host";
 import { loadAnahtarUyumuKarti, type AnahtarUyumuKarti } from "@/server/asilpos/anahtar-uyumu";
@@ -118,11 +119,22 @@ export async function AsilposCard({
             now={now}
             products={products}
             branchName={view.named ? nameOf(data.branchId) : null}
+            yabanci={yabanciKasa(branches.find((b) => b.id === data.branchId))}
           />
         ))}
       </CardContent>
     </SectionCard>
   );
+}
+
+/**
+ * Para birimi ana para birimi olmayan kasa (P12; ör. Kenya): bölümün günlerinde Z tutarı yazılmaz (kart Türk lirası
+ * biçimiyle çizer; "Tümü"de şilin lira diye görünmesin) ve satırlar paneldeki ürünlere bağlanmaz (urunBaglanir): bağlanmayan
+ * adlar listesi yerine tek satır, ülkenin adıyla. Ana para birimli kasada null (bölüm bugünkü gibi)
+ */
+function yabanciKasa(branch: BranchRow | undefined): { ulke: string } | null {
+  if (!branch || anaParaSubesi(branch)) return null;
+  return { ulke: ulkeOf(branch.country).ad.tr };
 }
 
 /** "Marina ve Tuzla" */
@@ -181,12 +193,15 @@ function TillSection({
   products,
   branchName,
   anaAdmin,
+  yabanci,
 }: {
   data: AsilposCardData;
   now: Date;
   products: ProductOption[];
   branchName: string | null;
   anaAdmin: boolean;
+  /** Para birimi ana para birimi olmayan kasa (yabanciKasa); null: bölüm bugünkü gibi */
+  yabanci: { ulke: string } | null;
 }) {
   const sum = asilposCardSummary(data);
   const { state, today } = data;
@@ -277,9 +292,16 @@ function TillSection({
                         </Badge>
                       )}
                     </p>
-                    <p className="mt-0.5 text-[13px] text-ink-mute tabular">
-                      Z {d.zNo} · {num(d.receipts)} fiş · {money(d.zTotal)} · {num(d.lines)} satır · alındı {dateTimeTR(d.receivedAt)}
-                    </p>
+                    {yabanci ? (
+                      // Yabancı para birimli kasa (P12): Z tutarı yazılmaz
+                      <p className="mt-0.5 text-[13px] text-ink-mute tabular">
+                        Z {d.zNo} · {num(d.receipts)} fiş · {num(d.lines)} satır · alındı {dateTimeTR(d.receivedAt)}
+                      </p>
+                    ) : (
+                      <p className="mt-0.5 text-[13px] text-ink-mute tabular">
+                        Z {d.zNo} · {num(d.receipts)} fiş · {money(d.zTotal)} · {num(d.lines)} satır · alındı {dateTimeTR(d.receivedAt)}
+                      </p>
+                    )}
                   </div>
                   <AsilposDayDelete branchId={data.branchId} date={d.date} zNo={d.zNo} lines={d.lines} />
                 </li>
@@ -288,7 +310,12 @@ function TillSection({
           </div>
         ) : null}
 
-        {data.unmatchedCount ? (
+        {yabanci ? (
+          // Yabancı para birimli kasanın satırları ürüne bağlanmaz (P12): bağlanmayan adlar listesi ve Bağla yok
+          data.unmatchedCount || data.unmatchedIkramCount ? (
+            <p className="text-[13px] leading-5 text-pretty text-ink-mute">Bu şubenin satırları ürüne bağlanmaz ({yabanci.ulke} kataloğu ayrı).</p>
+          ) : null
+        ) : data.unmatchedCount ? (
           <div className="space-y-1.5">
             <p className="text-[13px] font-medium text-ink-soft">
               Ürüne bağlanamayan POS adları: {num(data.unmatchedCount)}{" "}
@@ -302,7 +329,7 @@ function TillSection({
           </div>
         ) : null}
 
-        {data.unmatchedIkramCount ? (
+        {!yabanci && data.unmatchedIkramCount ? (
           // Yalnız ikram edilen kalem satış listesine düşmez: tüketime girmesi için burada bağlanır (denetim B10)
           <div className="space-y-1.5">
             <p className="text-[13px] font-medium text-ink-soft">

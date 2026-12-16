@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
 
-import { TILL_DEVICE_GROUP } from "@/lib/branch-settings/groups";
+import { TILL_DEVICE_GROUP, turkiyeCihaziOf } from "@/lib/branch-settings/groups";
 import { businessDate, LATE_REPORT_DAYS, revisionDataOf } from "@/lib/cash-report";
 import { bankPosSchema, okcSchema, posZSchema, type BankPos, type OkcProvider, type PosDayZ, type PosOkc } from "@/lib/asilpos/day";
 import { asilposPhotoCheck, asilposPhotoDone, asilposPhotoNeed, staffPhotoLine, type AsilposPhotoCheck, type AsilposPhotoNeed, type AsilposPhotoRead } from "@/lib/asilpos/foto";
@@ -39,10 +39,11 @@ import { kayitParasi } from "@/server/para";
 type Reader = DB | CashTx;
 
 /** Günün AsilPOS cihaz verisi (Z, Pavo sonucu, yazarkasa belgeleri); gün gelmediyse null */
-export async function asilposDayDevice(db: Reader, date: string, branchId: string): Promise<{ z: PosDayZ; bankPos: BankPos | null; okc: PosOkc | null } | null> {
+export async function asilposDayDevice(db: Reader, date: string, branchId: string): Promise<{ z: PosDayZ; bankPos: BankPos | null; okc: PosOkc | null; turkiyeCihazi: boolean } | null> {
   const [row] = await db
-    .select({ z: s.posDayReports.z, bankPos: s.posDayReports.bankPos, okc: s.posDayReports.okc })
+    .select({ z: s.posDayReports.z, bankPos: s.posDayReports.bankPos, okc: s.posDayReports.okc, country: s.branches.country })
     .from(s.posDayReports)
+    .leftJoin(s.branches, eq(s.branches.id, s.posDayReports.branchId))
     .where(and(eq(s.posDayReports.date, date), eq(s.posDayReports.branchId, branchId)))
     .limit(1);
   if (!row) return null;
@@ -50,7 +51,9 @@ export async function asilposDayDevice(db: Reader, date: string, branchId: strin
   if (!z.success) return null;
   const bank = row.bankPos ? bankPosSchema.safeParse(row.bankPos) : null;
   const okc = row.okc ? okcSchema.safeParse(row.okc) : null;
-  return { z: z.data, bankPos: bank?.success ? bank.data : null, okc: okc?.success ? okc.data : null };
+  // Şubede Türkiye'nin cihazları beklenir mi (P12; ülkesi TR): değilse gelmeyen Pavo ve yazarkasa eksik sayılmaz, fotoğraf
+  // istenmez (autoMissing, asilposPhotoNeed)
+  return { z: z.data, bankPos: bank?.success ? bank.data : null, okc: okc?.success ? okc.data : null, turkiyeCihazi: turkiyeCihaziOf(row.country) };
 }
 
 /**

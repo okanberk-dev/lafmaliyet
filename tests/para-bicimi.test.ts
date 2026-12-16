@@ -381,8 +381,10 @@ test("hazır çıktılar (P8b-3): zil, asistanın üç aracı, sesli asistan ve 
     ["src/lib/asilpos/bank-pos.ts", "renderPavoMail"],
   ];
   for (const [kok, kokAd] of kokler) assert.deepEqual(hazirEkranBulgulari(kok, { kokAd }).map(bulguMetni), [], `${kok}#${kokAd}`);
-  // Kök daralır: dosyanın öbür işlevleri taranmaz (otomatik raporun notu veritabanına yazılır, P12); dosya bütünüyle
-  // taranınca bulunur. Olmayan ad hata
-  assert.ok(hazirEkranBulgulari("src/server/asilpos/gun-sonu.ts").length > 0);
+  // Kök daralır: dosyanın öbür işlevleri taranmaz; dosya bütünüyle taranınca bulunur (zilin dosyasında içgörü uyarılarının
+  // Türk lirası metni). P12'den beri gün sonu dosyası bütünüyle temiz: otomatik raporun notu ve düzeltmenin işlem geçmişi
+  // günün şubesinin biçimiyle (day.para), dosya artık ana para biçimini almaz. Olmayan ad hata
+  assert.ok(hazirEkranBulgulari("src/server/actions/notifications.ts").length > 0);
+  assert.deepEqual(hazirEkranBulgulari("src/server/asilpos/gun-sonu.ts").map(bulguMetni), []);
   assert.throws(() => hazirEkranBulgulari("src/lib/asilpos/gun-sonu.ts", { kokAd: "yokBoyleBirIslev" }), /yokBoyleBirIslev bildirimi yok/);
 });

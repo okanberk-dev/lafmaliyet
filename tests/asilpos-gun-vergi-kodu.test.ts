@@ -2,8 +2,8 @@
 // kod başına gönderir (`{ rate, code, base, vat }`); aynı orandaki iki kod (Kenya'da sıfır oranlı ve muaf, ikisi de %0) iki
 // ayrı satırdır. Panelin ayrıştırıcısı satırları birleştirmez, ikisini de tutar; `code` bugün saklanmaz (şema bilmediği
 // alanı düşürür; kodu kullanacak işler KP-50 ve P11). Türkiye'nin kasası alanı göndermez: altın gövdenin okunmuş hâli ve
-// gün özeti aynı kalır. Kenya'nın günü bugün kabul kapısında reddedilir (KES GUN_KABUL_PARA_BIRIMLERI'nde değil, P12;
-// 503 veritabanında: tests/asilpos-gun-para-birimi-db.test.ts); burada yalnız ayrıştırıcı sınanır.
+// gün özeti aynı kalır. Kenya'nın günü P12'den beri kabul kapısından geçer (KES GUN_KABUL_PARA_BIRIMLERI'nde; kabul ve
+// retler veritabanında: tests/asilpos-gun-para-birimi-db.test.ts); burada yalnız ayrıştırıcı sınanır.
 // Çalıştırma: npx tsx --test tests/asilpos-gun-vergi-kodu.test.ts
 
 import assert from "node:assert/strict";
@@ -84,8 +84,9 @@ test("kodlu satırın kodu bozuksa da satır okunur (kod yok sayılır); döküm
   assert.ok(q.ok && q.data.z.vat === undefined);
 });
 
-test("P12: Kenya'nın günü bugün kabul kapısında reddedilir (KES kabul listesinde değil); ayrıştırıcı gövdeyi okur", () => {
-  assert.ok(!(GUN_KABUL_PARA_BIRIMLERI as readonly string[]).includes("KES"));
+test("P12: kapı açık, Kenya'nın günü kabul listesinde; ayrıştırıcı kodlu satırları saklar (üç satır, kodsuz)", () => {
+  assert.ok((GUN_KABUL_PARA_BIRIMLERI as readonly string[]).includes("KES"));
   const p = parse(kenya());
   assert.ok(p.ok && p.data.currency === "KES");
+  assert.equal(p.data.z.vat?.length, 3, "kodlu satırların üçü de saklanır");
 });
