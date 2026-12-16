@@ -431,8 +431,8 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     assert.doesNotMatch(`${kasa[0].subject} ${kasa[0].html} ${kasa[0].text}`, /₺|\bTL\b/);
     assert.match(kasa[0].text, /KES/);
     const bas = o.giden.length;
-    // AsilPOS günü: Nairobi'nin günü kabul edilmez (503 currency_not_ready; tests/asilpos-gun-para-birimi-db.test.ts), saklanan
-    // gün olmadığı için geçiş günü verilse de gün sonu e-postası oluşmaz
+    // AsilPOS günü: Nairobi'nin d2 günü kasadan gelmedi (P12'den beri kabul edilir; kabul edilen günün e-postası
+    // tests/para-sizinti-gun-db.test.ts), saklanan gün olmadığı için geçiş günü verilse de gün sonu e-postası oluşmaz
     const { putBranchSetting } = await import("../src/server/branch-settings");
     const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
     await o.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, "nairobi", { switchDay: "2026-11-01" }, "P6 testi"));

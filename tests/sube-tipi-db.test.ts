@@ -21,7 +21,8 @@
 //   tests/helpers/para-kapisi.ts, üretim kodunda kanca yok) Kenya şubesi açılmaz ve Türkiye şubesinin ülkesi Kenya
 //   yapılmaz, hiçbir şey yazılmaz; var olan Kenya şubesinin ülkeye dokunmayan düzenlemesi geçer;
 // - para birimi kilidi (KP-8): şubede para kaydı (kasa raporu, Kasadan çıkanlar, kira, elle aylık ciro, maaş, yatırım,
-//   kasa sayımı, sürüm geçmişi, tutarlı mal girişi…) varken ülke ve para birimi değişmez; ülkeye dokunmayan düzenleme,
+//   kasa sayımı, sürüm geçmişi, tutarlı mal girişi, P10c'den beri tutarlı ödeme hatırlatıcısı ve ömrü dolmamış içe
+//   aktarma taslağı…) varken ülke ve para birimi değişmez; ülkeye dokunmayan düzenleme,
 //   kaydı olmayan şube ve tutar taşımayan satırı olan şube bugünkü gibi;
 // - ülke kilidi (P9): Tuzla'nın ve Marina'nın ülkesi Kenya yapılmaz (siteye bağlı; site bağı olmasa da para kaydı ve
 //   kullanımdaki kasa kilitler), kasası kurulu Türkiye şubesininki de (kasa serbest bırakılınca çevrilir); kaydı ve
@@ -558,6 +559,8 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
     // Kasa dışındaki para kayıtları da kilitler (bağımsız inceleme: kira, elle aylık ciro, maaş, yatırım, kasa sayımı,
     // silinmiş günün sürüm geçmişi, tutarlı mal girişi; her şubede yalnız biri)
     const [malzeme] = await db.insert(s.ingredients).values({ name: "Kenya testi süt", category: "Süt", unit: "ml" }).returning({ id: s.ingredients.id });
+    /** Perakende içe aktarmanın satırı (ham hücreler taslakta; özetler biçim kısıtına uyar) */
+    const aktarma = (branchId: string) => ({ branchId, dosyaAdi: "katalog.csv", bicim: "csv", dosyaOzeti: "a".repeat(64), planOzeti: "b".repeat(64), satirSayisi: 1, olusturanAdi: "Coco" });
     const yalnizBir: [string, () => Promise<unknown>][] = [
       ["kira", () => db.insert(s.fixedExpenses).values({ branchId: "kira", name: "Kira", section: "kira", amount: 150000 })],
       ["ciro", () => db.insert(s.months).values({ branchId: "ciro", month: "2026-11", posRevenue: 520000 })],
@@ -566,17 +569,27 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
       ["sayim", () => db.insert(s.cashCounts).values({ branchId: "sayim", date: "2026-12-01", amount: 5260, userName: "Coco" })],
       ["gecmis", () => db.insert(s.posDayRevisions).values({ branchId: "gecmis", date: "2026-12-01", zNo: 1, body: {} as never })],
       ["giris", () => db.insert(s.stockEntries).values({ branchId: "giris", date: "2026-12-01", kind: "giris", ingredientId: malzeme!.id, qty: 1000, enteredQty: 1, enteredUnit: "LT", amount: 250 })],
+      // P10c: tutarlı ödeme hatırlatıcısı ve perakende içe aktarmanın bekleyen taslağı (dosyanın fiyatları)
+      ["hatirlatici", () => db.insert(s.reminders).values({ branchId: "hatirlatici", title: "Kira", amount: 150000, dueDate: "2026-12-05", anchorDate: "2026-12-05" })],
+      ["taslak", () => db.insert(s.perakendeIceAktarmalar).values({ ...aktarma("taslak"), durum: "taslak", girdi: { basliklar: [], satirlar: [] } as never })],
+      // Ömrünün sonundaki taslak (23 saat önce önizlenmiş) hâlâ uygulanabilir: kilitler
+      ["eskitaslak", () => db.insert(s.perakendeIceAktarmalar).values({ ...aktarma("eskitaslak"), durum: "taslak", girdi: { basliklar: [], satirlar: [] } as never, onizlendiAt: new Date(Date.now() - 23 * 3_600_000) })],
     ];
-    await db.insert(s.branches).values([...yalnizBir.map(([id]) => kenya(id)), kenya("bosay"), kenya("tutarsiz")]);
+    await db.insert(s.branches).values([...yalnizBir.map(([id]) => kenya(id)), kenya("bosay"), kenya("tutarsiz"), kenya("hatirsiz"), kenya("uygulanmis"), kenya("bayat")]);
     for (const [, yaz] of yalnizBir) await yaz();
-    // Tutar taşımayan satırlar para kaydı değildir: yalnız açık gün sayılı ay satırı, tutarsız mal girişi
+    // Tutar taşımayan satırlar para kaydı değildir: yalnız açık gün sayılı ay satırı, tutarsız mal girişi, tutarsız
+    // hatırlatıcı, geri alınmış içe aktarma (yazdığı ürünleri katalog kilidi tutar), ömrü dolmuş taslak (24 saatten eski:
+    // uygulanamaz, yeniden önizlenemez, atılacak yolu da yok; kilitleseydi kayıtsız şubenin ülkesi hiç düzeltilemezdi)
     await db.insert(s.months).values({ branchId: "bosay", month: "2026-11", openDays: 26 });
     await db.insert(s.stockEntries).values({ branchId: "tutarsiz", date: "2026-12-01", kind: "giris", ingredientId: malzeme!.id, qty: 1000, enteredQty: 1, enteredUnit: "LT" });
+    await db.insert(s.reminders).values({ branchId: "hatirsiz", title: "Sayaç okuma", dueDate: "2026-12-05", anchorDate: "2026-12-05" });
+    await db.insert(s.perakendeIceAktarmalar).values({ ...aktarma("uygulanmis"), durum: "geri_alindi", uygulandiAt: new Date("2026-12-01T10:00:00Z"), geriAlindiAt: new Date("2026-12-01T11:00:00Z") });
+    await db.insert(s.perakendeIceAktarmalar).values({ ...aktarma("bayat"), durum: "taslak", girdi: { basliklar: [], satirlar: [] } as never, onizlendiAt: new Date(Date.now() - 25 * 3_600_000) });
     for (const [id] of yalnizBir) {
       assert.deepEqual(await branches.updateBranch({ id, ulke: "TR" }), kilit, id);
       assert.deepEqual([(await branchRow(id)).country, (await branchRow(id)).currency], ["KE", "KES"], id);
     }
-    for (const id of ["bosay", "tutarsiz"]) assert.equal((await branches.updateBranch({ id, ulke: "TR" })).ok, true, `${id}: tutar taşımayan satır kilitlemez`);
+    for (const id of ["bosay", "tutarsiz", "hatirsiz", "uygulanmis", "bayat"]) assert.equal((await branches.updateBranch({ id, ulke: "TR" })).ok, true, `${id}: tutar taşımayan satır kilitlemez`);
     // Türkiye şubesi: kayıt yokken de varken de ülkeye dokunmayan düzenleme bugünkü gibi. Kapı P9'dan beri KES'e açık:
     // para kaydı olan Türkiye şubesinin ülkesini Kenya yapmayı kilit reddeder (aynı çağrıdaki öteki alanlar da yazılmaz);
     // kayıtsız şube de kimliği (işletme adı, fiş başlığı) yazılmadan Kenya'ya geçmez

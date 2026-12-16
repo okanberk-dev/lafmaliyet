@@ -383,6 +383,12 @@ function onizlemeYaniti(
 }
 
 const bayatKosulu = () => sql<boolean>`${A.onizlendiAt} < now() - make_interval(hours => ${ICE_TASLAK_OMRU_SAAT}::int)`;
+/**
+ * Ömrü dolmamış taslak (`bayatKosulu`'nun tersi): uygulanabilir, yeniden önizlenebilir. Şubenin para kaydı kilidi
+ * (src/server/actions/branches.ts paraKaydiVar) yalnız bunu sayar: ömrü dolmuş taslak uygulanamaz, yeniden önizlenemez ve
+ * atılacak yolu yok (yalnız aynı şubedeki yeni önizleme siler, o da yeni taslak yazar)
+ */
+export const canliTaslakKosulu = () => sql<boolean>`${A.durum} = 'taslak' and not (${bayatKosulu()})`;
 const eskiKosulu = () => sql<boolean>`coalesce(${A.uygulandiAt} <= now() - make_interval(days => ${ICE_GERI_ALMA_GUN}::int), false)`;
 
 /**

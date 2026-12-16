@@ -7,6 +7,7 @@ import {
   BACKFILL_KEY_PREFIX,
   backfillBatchKey,
   type BackfillBatch,
+  backfillForeignTargetText,
   backfillKindLabel,
   type BackfillItem,
   type BackfillKind,
@@ -21,6 +22,7 @@ import {
   investmentReview,
   reminderStartDay,
 } from "@/lib/branch-backfill";
+import { anaParaSubesi } from "@/lib/branches";
 import { accountDate, lockRefusal, type ClosedPeriods } from "@/lib/closed-period";
 import { dateTR, dayTR, tl } from "@/lib/format";
 import { currentVia } from "@/server/activity-via";
@@ -179,6 +181,9 @@ export async function applyBackfill(me: { id?: number; name: string }, targetId:
   if (!ref.ok) throw new UserError(ref.reason);
   const target = ref.targets.find((b) => b.id === targetId);
   if (!target) throw new UserError("Hedef şube bulunamadı ya da kapalı; sayfayı yenileyin");
+  // Adaylar işletme geneli (Türk lirası) kayıtlar: yabancı para birimli şubeye atanmaz (P10c; para dönüşümü yok)
+  const hedef = branches.find((b) => b.id === target.id);
+  if (hedef && !anaParaSubesi(hedef)) throw new UserError(backfillForeignTargetText(target.name, hedef.currency));
   const batchId = crypto.randomUUID();
   const short = backfillShortId(batchId);
   const result = await db.transaction(async (tx) => {

@@ -12,6 +12,11 @@
 //    silinir ve çıktı Türkiye altınıyla aynı olmak zorunda kalır; sabitlenen dosya da silinir.
 // 3. (verili) Kenya'nın işaretli tutarı Tuzla ve Marina kapsamındaki hiçbir çıktıda yok; "Tümü"de görünen yerler tam liste.
 //
+// `secenek` (isteğe bağlı; tests/para-sizinti-gun-db.test.ts): `hazirla` kurulumdan sonra, çıktılar okunmadan önce veri
+// ekler (P12: Kenya'nın kabul edilen günü ve otomatik kasa raporu); eklenen satırların damgaları da sabit ana çekilir. Aynı
+// beklenti dosyası ve fikstürler kullanılır (altınlar yeniden üretilmez): Türkiye'nin çıktısı aynı kalmak zorundadır. `ek`
+// aynı kurulumda ek denetimler tanımlar (çıktılar okunduktan sonra koşar).
+//
 // `parasiz`: para DIŞI bilginin "Tümü"de Kenya'yı göstermeye devam ettiği yerler (P4 kararı: vardiya, personel, kontrol
 // listesi, denetim kaydı). Bunlar yanlış değil, doğrudur: o yolun Kenya değeri Nairobi'yi anar ve hiçbir tutar taşımaz
 // (denetlenir); çıktının geri kalanı Türkiye altınıyla bayt bayt aynı olmak zorundadır.
@@ -21,7 +26,7 @@ import { createHash } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 
 import { altin, altinOku, ilkFark, kararli, KENYA_YAZ } from "./para-altin";
-import { hepsiniOku, KATALOG, KENYA_IZ, kur, type KenyaDurumu, type Ortam } from "./para-altin-db";
+import { damgalariSabitle, hepsiniOku, KATALOG, KENYA_IZ, kur, type KenyaDurumu, type Ortam } from "./para-altin-db";
 
 /**
  * Üst düzey anahtar Tuzla'nın ya da Marina'nın tek şube kapsamı mı ("tuzla", "sabah:marina", `{"sube":"tuzla"}`,
@@ -79,14 +84,30 @@ export interface KenyaBeklentisi {
   isaretli?: Record<string, string[]>;
 }
 
-export function kenyaDenetle(durum: Exclude<KenyaDurumu, "yok">, serverUrl: string | undefined, dbName: string, beklenti: KenyaBeklentisi): void {
-  const envAdi = durum === "verisiz" ? "PARA_KENYA_VERISIZ_TEST_DATABASE_URL" : "PARA_KENYA_VERILI_TEST_DATABASE_URL";
-  describe(`para altın, Kenya şubesi var (${durum === "verisiz" ? "verisi yok" : "verisi var"})`, { skip: !serverUrl && `${envAdi} yok` }, () => {
+/** Aynı denetimin kurulumu genişleten kullanımı (tests/para-sizinti-gun-db.test.ts) */
+export interface KenyaSecenegi {
+  /** Testin ortam değişkeni (atlanma iletisinde) ve başlığı */
+  envAdi: string;
+  baslik: string;
+  /** Kurulumdan sonra, çıktılar okunmadan önce: Kenya'ya veri ekler (Türkiye'nin verisine dokunmaz) */
+  hazirla: (o: Ortam) => Promise<void>;
+  /** Aynı kurulumda ek denetimler; `ortam()` before'dan sonra kurulu ortamı verir */
+  ek?: (ortam: () => Ortam) => void;
+}
+
+export function kenyaDenetle(durum: Exclude<KenyaDurumu, "yok">, serverUrl: string | undefined, dbName: string, beklenti: KenyaBeklentisi, secenek?: KenyaSecenegi): void {
+  const envAdi = secenek?.envAdi ?? (durum === "verisiz" ? "PARA_KENYA_VERISIZ_TEST_DATABASE_URL" : "PARA_KENYA_VERILI_TEST_DATABASE_URL");
+  const baslik = secenek?.baslik ?? `para altın, Kenya şubesi var (${durum === "verisiz" ? "verisi yok" : "verisi var"})`;
+  describe(baslik, { skip: !serverUrl && `${envAdi} yok` }, () => {
     let o: Ortam;
     let cikti: Map<string, unknown>;
 
     before(async () => {
       o = await kur(serverUrl!, dbName, durum);
+      if (secenek) {
+        await secenek.hazirla(o);
+        await damgalariSabitle(o.db);
+      }
       cikti = await hepsiniOku(o);
     });
     after(async () => {
@@ -161,5 +182,7 @@ export function kenyaDenetle(durum: Exclude<KenyaDurumu, "yok">, serverUrl: stri
         assert.deepEqual(bulunan, beklenti.isaretli ?? {});
       });
     }
+
+    secenek?.ek?.(() => o);
   });
 }

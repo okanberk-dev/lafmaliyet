@@ -973,7 +973,8 @@ async function DashboardContent({ searchParams }: { searchParams: PageProps<"/pa
  *   bağlantıları bu şubede kapalı ekranlara gider. Kritik stok kartı yalnız Marina'nın.
  * - İçgörülerin yapay zekâ özeti: içgörü metinlerinden Türkiye görünümünde yazılır; burada yalnız kurallı içgörüler.
  *   Götürdüğü ekran bu şubede kapalı olan içgörü (ödenmez ve ikram → Zayi & ikram, P10b) düşer.
- * - Satış kaynağı satırı: Türkiye kasalarının AsilPOS geçişini anlatır; yabancı para biriminde AsilPOS günü P12'de.
+ * - Satış kaynağı satırı: Türkiye kasalarının AsilPOS geçişini anlatır (yabancı şubenin AsilPOS günü P12'den beri kabul
+ *   edilir; satırın o şubeye göre metni ayrı iş).
  * Ay seçimi ve dışa aktarımın kapısı (P6) Türkiye görünümündeki gibi.
  */
 async function YabanciGenelBakis({ searchParams, para }: { searchParams: PageProps<"/panel">["searchParams"]; para: ParaBicimi }) {
@@ -1020,7 +1021,7 @@ async function YabanciGenelBakis({ searchParams, para }: { searchParams: PagePro
             {d.info?.openDays ? ` · ${d.info.openDays} açık gün` : ""}
           </>
         }
-        // Satış kaynağı satırı yok: Türkiye kasalarının AsilPOS geçişini anlatır, yabancı para biriminde AsilPOS günü P12'de
+        // Satış kaynağı satırı yok: Türkiye kasalarının AsilPOS geçişini anlatır (yabancı şubenin günü P12'den beri kabul edilir; metni ayrı iş)
         actions={
           <>
             <MonthPicker months={months} value={month} />

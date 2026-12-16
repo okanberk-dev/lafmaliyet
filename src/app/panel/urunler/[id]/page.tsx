@@ -12,6 +12,7 @@ import { hasFeature, siteScopeVisible } from "@/lib/branch-features";
 import { ALL_BRANCHES, tillBranches } from "@/lib/branches";
 import { productSalesHistory, soldWithOnline } from "@/lib/calc/insights";
 import { monthLabel } from "@/lib/format";
+import { urunKartiSubeleri } from "@/lib/menu/branches";
 import { gorselKaynagi, kasaGorseli, siteGorselAdresi, siteKoku } from "@/lib/menu/urun-gorseli";
 import { branchPriceAt, defaultEffectiveFrom, HOME_BRANCH_ID } from "@/lib/prices/branch";
 import { productBranchPrice } from "@/lib/prices/branch-view";
@@ -347,7 +348,8 @@ async function productBranchesInfo(
   const now = new Date();
   const t = now.getTime();
   const base = { M: fromMinor(item.base.priceMinor), L: fromMinor(item.base.priceMinorL) };
-  const selling = tillBranches(branchList);
+  // Yabancı para birimli şube yalnız kalem orada menüdeyse (P10c; menüye alınmaz, çıkarılabilir)
+  const selling = urunKartiSubeleri(tillBranches(branchList), item.branches);
   // Bağlı kalemde şube fiyatı sitenin satırıdır (Fiyatlar › Şube fiyatı'nın kopyası); ana şubede taban
   const siteRows = item.bound && siteMenuId ? await Promise.all(selling.filter((b) => b.id !== HOME_BRANCH_ID).map((b) => loadBranchPrices(b.id, now).catch(() => null))) : [];
   // P5: bağlı kalemde ana şube dışındaki site şubesinin "Müşteri menüsünde de göster"i (site `writes.listed` duyurduysa
@@ -427,7 +429,8 @@ async function productMenuInfo(
   if (link && !ctx.siteVisible) return null;
   const item = await loadItemBranchesForProduct(product.id);
   if (!item || item.archived) return null;
-  const selling = tillBranches(ctx.branchList);
+  // Yabancı para birimli şube yalnız kalem orada menüdeyse (P10c; menüye alınmaz, çıkarılabilir)
+  const selling = urunKartiSubeleri(tillBranches(ctx.branchList), item.branches);
   const branchNames = selling
     .filter((b) => item.branches.some((r) => r.branchId === b.id && r.onMenu))
     .map((b) => b.name)

@@ -109,7 +109,11 @@ async function ExpensesContent() {
   const own = model.fixedOwnInMonth(cur);
   // Bölüm kartları kira stopajını da sayar: toplamları sayfanın başındaki aylık sabit giderle aynı (section-totals.ts).
   // Yabancı şubede maaş ve stopaj yok: toplam şubenin kendi kalemlerinin aylık karşılığı
-  const bySection = yabanci ? fixedSectionTotals(own, st, cur, 0, false) : fixedSectionTotals(own, st, cur, model.personnel.total);
+  // Yabancı şubede maaş satırı yok: personel bölümünde şubenin kendi kalemi yoksa özetin parçalarına girmez ("Personel
+  // giderleri 0" çizilmez; P10c). Toplam değişmez
+  const bySection = yabanci
+    ? fixedSectionTotals(own, st, cur, 0, false).filter((x) => x.key !== "personel" || own.some((f) => f.section === "personel"))
+    : fixedSectionTotals(own, st, cur, model.personnel.total);
   // Başabaş Genel bakış ve Analiz'le aynı kuraldan (breakEvenOf, denetim E-59): her ay girilen harcamalar dahil, son
   // kapanmış online ayın brüt kârı düşülmüş. Yabancı şubede çizilmez (brüt marj Türk lirası mal maliyetiyle ve reçeteyle)
   const be = yabanci ? null : breakEvenOf(model, cur);

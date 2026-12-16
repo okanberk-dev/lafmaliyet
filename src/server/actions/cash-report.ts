@@ -234,7 +234,7 @@ export async function attachAsilposDayPhoto(input: z.input<typeof asilposPhotoSc
       } catch (e) {
         console.error("[asilpos] okunmamış gün sonu fotoğrafı", data.date, e instanceof Error ? e.message : e);
       }
-      // para-ağacı: fotoğraf e-postası gün sonuna bağlı; yabancı şubenin AsilPOS günü kabul edilmez (P12)
+      // para-ağacı: fotoğraf e-postası gün sonuna bağlı, günün şubesinin biçimiyle; yabancı şubede (Pavo ve yazarkasa yok) gün sonu fotoğrafı istenmez (P12)
       await sendPhotoEmail(db, data.date, data.branchId).catch((e) => console.error("[asilpos] fotoğraf e-postası", data.date, e));
     });
     refresh();

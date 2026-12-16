@@ -70,6 +70,7 @@ import { branchUsageCount, getBranch, listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { applySettingChange, settingValueAt } from "@/server/setting-versions";
 import { forgetPosBranches, asilposInUse } from "@/server/asilpos/branch";
+import { canliTaslakKosulu } from "@/server/perakende/ice-aktarma";
 import { katalogSatiriVar } from "@/server/perakende/katalog";
 import { stokBelgesiVar } from "@/server/perakende/stok-belgesi";
 
@@ -671,10 +672,16 @@ const KASA_KURULU_KILIDI = "Şubede kurulu kasa var: ülke ve para birimi deği�
  *   doluysa: ay satırı stok ve satış işlemleriyle tutarsız da açılır), gider, sabit gider (kira…; sürümleri ona bağlı),
  *   yatırım, personel (maaş, günlük ücret), şubeye bağlı ya da şubenin Paraşüt hesabından gelmiş fatura;
  * - stok: tutarlı mal girişi, birim fiyatlı ek stok kalemi, stok defteri (açılış değeri, hareketlerin değeri);
- * - menü: şubenin kendi satış fiyatı (yalnız fiyatlı satır; boş satır tabana dönüştür).
+ * - menü: şubenin kendi satış fiyatı (yalnız fiyatlı satır; boş satır tabana dönüştür);
+ * - P10c: tutarlı ödeme hatırlatıcısı (Ödemeler; tutarsız hatırlatıcı sayılmaz) ve perakende içe aktarmanın ömrü dolmamış
+ *   taslağı (dosyanın fiyatları; `canliTaslakKosulu`: ömrü dolmuş taslak uygulanamaz ve atılacak yolu yok, sayılsaydı
+ *   önizlenip uygulanmamış dosyası olan kayıtsız şubenin ülkesi hiç düzeltilemezdi; uygulanmış aktarmanın yazdığı
+ *   ürünleri katalog kilidi tutar).
  * Tutarlar şubenin para biriminin ana biriminde saklanır, ayrı para birimi sütunu yoktur (branches.currency'den
  * türetilir): kayıt varken para birimi değişirse eski tutarlar yeni birimde okunurdu. Ayarların sürümlü değerleri
- * (setting_versions) kayıt değil ayardır, sayılmaz. Tek sorgu, yalnız exists
+ * (setting_versions) kayıt değil ayardır, sayılmaz: şubeye bağlı tek sürümlü ayar POS oranıdır (oran, tutar değil); şube
+ * ayarı grupları (src/lib/branch-settings/groups.ts) tutar taşımaz. Kasa işaretleri (pos_marks) ürünün Türk lirası satış
+ * fiyatını taşır, şubenin para birimini değil: sayılmaz. Tek sorgu, yalnız exists
  */
 async function paraKaydiVar(branchId: string, db: Pick<ReturnType<typeof getDb>, "execute">): Promise<boolean> {
   const varMi = (t: Table & { branchId: AnyColumn }, kosul?: SQL) =>
@@ -702,6 +709,8 @@ async function paraKaydiVar(branchId: string, db: Pick<ReturnType<typeof getDb>,
     varMi(s.stockLedgerPeriods),
     varMi(s.stockLedgerMoves),
     varMi(s.saleItemBranchPrices, sql`${s.saleItemBranchPrices.priceMinor} is not null or ${s.saleItemBranchPrices.priceMinorL} > 0`),
+    varMi(s.reminders, sql`${s.reminders.amount} is not null`),
+    varMi(s.perakendeIceAktarmalar, canliTaslakKosulu()),
   ];
   const [row] = await db.execute<{ var: boolean }>(sql`select (${sql.join(kosullar, sql` or `)}) as "var"`);
   return row?.var === true;
