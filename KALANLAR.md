@@ -1,28 +1,115 @@
-# Kalanlar (15 Aralık 2026; §1 10 Aralık sabahı)
+# Kalanlar (16 Aralık 2026; §1 10 Aralık sabahı)
 
-Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §4'teki sıradan devam et.
-Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır (§2). Tarihçe burada tutulmaz:
-git geçmişi, `SURUM-NOTLARI.md` ve saatli günlük `~/Downloads/lafmaliyet-ekler/DURUM.md`'dedir (çelişkide günlüğün en yeni
-satırı geçerli).
+Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse baştan sona oku, §0'ın başındaki "Sıradaki
+(16 Aralık planı)"ndan devam et. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
+(§2). Tarihçe burada tutulmaz: git geçmişi, `SURUM-NOTLARI.md` ve saatli günlük `~/Downloads/lafmaliyet-ekler/DURUM.md`'dedir
+(çelişkide günlüğün en yeni satırı geçerli).
 
 ## 0. Nasıl devam edilir
 
-**Diğer oturuma devir notu (15 Ara 21:15, panelin bulut oturumundan; sahibin isteğiyle buraya yazıldı):** panel
+### Sıradaki (16 Aralık planı)
+
+16 Aralık 2026'da iki deponun kalanları taranıp dalgalara ve dilimlere bölündü (plan dosyası depo dışında; aşağıdaki satır
+dilimin kapsamını kısaca söyler, ayrıntı aşağıdaki kayıtlarda). Önce Kenya (Madame Coco ve ileride başka yabancı mağazalar;
+şubenin profil alanı okunur, ülke ya da para birimi sabiti yazılmaz, para dönüşümü yok), sonra öbürleri. Her dilim ayrı dal
+ve PR; bir dalganın panel dilimleri birbirinin üstüne zincirlenir, ana dala tek birleştirmeyle girer. Kasa dilimleri (KS, DK)
+kasa deposunun `docs/KALANLAR.md`'sinde. Kodlar: K- ve N- planın tarama maddeleri, KP- Kenya planının (kasa deposu
+`docs/09-KENYA-PERAKENDE.md`) görevleri, S- sahibin kararları (aşağıda).
+
+| Dalga | Dilim | Ne | Durum |
+| --- | --- | --- | --- |
+| 0 | B2 | Bu dosyanın ve YAPILACAKLAR.md'nin güncellemesi (yalnız belge, sürüm yok) | yazılıyor |
+| 1 | PN01 | Özellik kataloğunda bugün çalışan mağaza özellikleri "var": barkod, stok, mal kabul, sayım, iade, başka POS'tan kart; M-Pesa "işlem koduyla elle" (K-07). Varyant ve mağaza kredisi "sırada" kalır | yazılıyor |
+| 1 | PN02 | Kurulu ama henüz gün göndermemiş kasası olan şubede iş türü değişikliği de kilitli (K-04). K-01 ve K-02 P10c'de kapandı (aşağıda "Kapsam kararları") | yazılıyor |
+| 2 | PN03 | Para kaydı kilidinin genişlemesi (K-03) | düştü: P10c kapsadı (aşağıda) |
+| 2 | PN04 | Kenya şubesinin dört küçük gösterim açığı: gün ayrıntısında vergi kodlu KDV satırının etiketi kodu taşır (K-14); Ayarlar › AsilPOS kartının eşleşmemiş adları seçili kapsama göre (K-15); Gelir-gider'in değersiz personel sütunu (K-16); Şube ayarları'nda "Fatura ve muhasebe bağlantısı: bağlı değil, isteğe bağlı" bilgi kartı (K-06, KP-51 b) | yazılıyor |
+| 3 | PN05 | Önceki gün iadeleri Gelir-gider ve Genel bakış'ta ciroyu ve KDV'yi düşürür; yabancı şubede KDV hariç ciro ve kâr da (K-08) | yazılıyor |
+| 3 | PN06 | Yabancı şubede Satışlar'ın kart komisyonu: şubenin POS oranı × kart tutarı, şubenin parasıyla (K-09) | yazılıyor |
+| 3 | PN-K | P12'nin kapsamadığı para artıkları: fotoğraf okuma isteminin para birimi, sesli okunuşta para adları, iki fark sözcüğü yardımcısının birleşmesi, elle "AsilPOS'tan doldur"un mobil parası | yazılıyor |
+| 4 | PN07 | Gün alımında mağazanın satış satırı kasanın gönderdiği perakende kimliğiyle aynı şubenin katalog ürününe bağlanır, Türkiye ürününe hiçbir yoldan bağlanmaz (K-11; KP-20b'nin panel payı; kasanın payı kasa #370 ile ana dalda) | sırada |
+| 4 | PN08 | Asistanın ve MCP bağlantısının "hazır" ekran araçları Kenya'da şubenin parasıyla, KDV hariç ciro ve kâr dahil (K-10a) | sırada |
+| 5 | PN09 | Sabah ve haftalık özet Kenya'da şubenin parasıyla; haftalık özetin kasa geçmişi dahil (K-10b) | sırada |
+| 5 | PN10 | İşlem kartları ve dışa aktarım dosyası Kenya'da şubenin parasıyla ya da kapalı; muhasebe paketi perakendede kapalı kalır (K-10c) | sırada |
+| 6 | PN11 | Muhasebeci için aylık Excel, yabancı şube: gün gün satış, vergi koduna göre matrah ve vergi, ödeme türleri (M-Pesa ayrı), önceki gün iadeleri, stok çıkışları (KP-50; S-01, S-05) | sırada |
+| 6 | PN12 | Yabancı mağazada brüt marj, perakende alış fiyatıyla (K-12a) | sırada |
+| 7 | PN13 | Kaçak raporu yabancı şubede (K-13) | sırada |
+| 7 | PN14 | Para kaydı yazan yollar şube satırını paylaşımlı kilitler: ülke kilidiyle ilk kayıt arasındaki pencere kapanır (K-05) | sırada |
+| 8 | PN15 | Kenya kişisine SGK türünde belge sunucuda reddedilir; Türkiye mağazasında içe aktarmanın geri alması KRA alanını yazmaz; iki vergi sütunlu dosyada kod öncelikli; sayım onayında "ret" satırı kasanın listesiyle aynı sayılır (KP-24b); GS1 sağlama hanesi tek kopya (K-17, K-18, K-20) | sırada |
+| 8 | PN16 | Ürün formunda boş KDV seçeneğinin 320 px taşması; zilde "Ödendi" ve karaoke eylemlerine para kapısı; şube seçici başka sekmede değişince yenilenir; adreslerin hepsi öbür şubeye bağlıyken sabah işi "kısmen" sayılmaz; zil eyleminde kütük bir kez okunur (K-19, K-21, K-22) | sırada |
+| 10 | DP1 | Belgelerdeki Hobby dönemi anmaları (yalnız belge; §4 "Küçük artıklar") | sırada |
+| 10 | DP2 | Vergi takviminde KDV-2 yalnız tevkifatlı alış ya da yurt dışı hizmeti olan ayda | sırada |
+| 10 | DP3 | Bağsız iki boylu üründe tek boyun adı değişince yeni kalem şube üyeliğini devralır, o boy kasa menüsünden düşmez (§4 satır 11b) | sırada |
+| 10 | DP4 | Paraşüt'te başı silinmiş eski söz notta kesik kalmaz | sırada |
+| 11 | DP5 | P6a: fatura kategorileri tablodan, Ayarlar'da düzenlenir; kodda ve belgede kişi adı değil rol ("ortak hesabı"); göçlü | sırada |
+| 11 | DP6 | P6b: hammadde kategorileri ve sayım grupları tablodan | sırada |
+| 11 | DP7 | P6c: sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalem kartında seçilir | sırada |
+| 11 | DP8 | Tasarım kiti: sayfa kodunda elle yazılmış köşe sınıfları, birinci yarı | sırada |
+| 11 | DP9 | Köşelerin kalanı; Gelir-gider'in telefondaki ay çubuğu 24 px | sırada |
+| 11 | DP10 | ŞUBE-SABİTLE'nin siteye toplu yazımı; canlı site fiyatına yazdığı için birleştirmeden önce sahibe sorulur | sırada |
+| 12 | DP11 | AS1-1 asistan işlem sözleşmesinin çekirdeği (`docs/planlar/asistan-2.md` §9) | sırada |
+| 12 | DP12 | AS1-2 vardiya haftası (toplu kart, fark, part-time maliyeti, tek Geri al) | sırada |
+| 12 | DP13 | AS1-3 netleştirme ve doğrulama bütün sözleşmelerde | sırada |
+| 12 | DP-A3 | Bağlantı yanıtı Uzaktan anahtarlarını yeni adla gönderir (kasanın A3'ü); Tuzla ve Marina kasaları bir kez yeniden başlar | sahibe sorulur |
+| 13 | DP14, DP15 | L9-d: `src/lib/calc/engine.ts` ve `src/server/db/schema.ts`'i bölmek; en sona, açık PR yokken | sırada |
+
+**Koşula bağlı (koşul gelince dilim olur):** yabancı kafede Ürünler ve Fiyatlar şubenin parasıyla, zayi ve ikram maliyeti,
+ikram içgörüsü (K-23; yabancı para birimli bir kafe açılınca, Kenya kafesinin menüsü bugün boş); Kenya personelinin Yardım'ı
+(K-24; S-08 ve kasanın İngilizcesi); yabancı şubede ay sonu tahmini, başabaş, kâr hedefi ve İşçilik / ciro (K-12b; ülkeye
+göre bordro, S-09); gerçek katalogla kasaya giden liste boyutunun yeniden ölçülmesi (Madame Coco'nun gerçek ürün dosyası).
+
+**Sahipte:** §5 (gider denetiminin soruları, sahibe sorular, anahtar ve hesap, kararlar, veri, avukat) ve §6 Takvim.
+Ayrıca canlı veride geri alınamayan işler: Marina'nın kasa komutları ve ikiz satırları (§4 "Önce bu"), kasa deposundaki
+dokuz eski dal, ModPOS tablolarının silinmesi (MK3), G2 kurulum kodlarının iptali (`--uygula`; kodlar en geç 18 Aralık'ta
+kendiliğinden düşer, o güne dek §4 ve §5'te kalır), sitedeki `PARASUT_*` değerlerinin silinmesi (§6), DP-A3, DP10; Kenya
+açılış koşulları (kasanın elle gönderime alınması, açılış sayımı, ürün dosyası, Kenya personeline panel hesabı) ve canlıda
+"Mobil para (M-Pesa)" özelliğinin açılması; kasa farkı toleransı (aşağıda "Kapsam kararları"). Dış bilgi bekleyenler:
+müşavirin fiş metinleri, M-Pesa otomatik onayı (Daraja hesabı), kart cihazı, gerçek okuyucu ve yazıcı denemeleri, fotoğraf
+okuma için gerçek Z ve fiş fotoğrafları (P8), 2027 bordro değerleri (L10).
+
+**Sahibin 16 Aralık yetkisiyle önerilen seçildi** (sahip 16 Aralık'ta "önerdiğin gibi ilerle, benim kararlarımda da" dedi;
+her biri sonradan değiştirilebilir):
+
+| No | Soru | Seçilen | Gerekçe |
+| --- | --- | --- | --- |
+| S-01, S-02, S-05 | eTIMS ve KRA PIN; muhasebe yazılımı | İlk aşamada muhasebeciye aylık Excel (PN11); eTIMS ve PIN sonra | eTIMS hesap, sertifika ve cihaz ister; Excel bugün yapılabilir. Fiş "vergi faturası değildir" uyarısını korur |
+| S-03 | Kasiyer stok adedini görür mü | Evet, mağaza satış ekranının "Ürün bul"unda; Ayarlar'da kapatılabilir (kasa işi) | Müşteri "var mı?" diye sorar; kör sayımda kapsam dışı ürünün adedi gizli kalır |
+| S-04 | Değişim ve mağaza kredisi | Açılışta yok, yalnız iade (`magazakredisi` "sırada" kalır) | Kredi muhasebe ve sahtecilik yükü getirir |
+| S-07 | Kenya'da fatura bağlantısı ve Paraşüt | Yok (Paraşüt Türkiye'ye özgü); PN04'ün bilgi kartı "bağlı değil, isteğe bağlı" | — |
+| S-08 | Kenya'yı kim yönetecek | Panel şimdilik Türkçe (sahip yönetiyor); kasanın mağaza ekranları şubenin dilinde; Şube sahibi rolü (KP-34) sonra | Kasa personeli İngilizce, panel sahibin |
+| S-09 | Ülkeye göre bordro | Şimdi değil; maaş gider olarak girilir | Hukuki ayrıntı ve yıllık değişim; muhasebeci hesaplar |
+| S-10 | Şube karşılaştırmada kur dönüşümü | Yok (Şube karşılaştırma yabancı şubede "para"da kalır) | Programın kuralı: para dönüşümü yok |
+| S-12 | Kenya'da "Giderler & maaşlar" başlığı | Aynı kalır | — |
+| S-13 | Kenya ürünleri QR menüde ve uygulamada | Hayır | Mağaza, kafe değil |
+| S-14 | Numune ayrı çıkış nedeni mi | Evet (kasanın mal çıkışında) | Az iş, raporda ayrı görünür |
+| — | Kesirli satış (metre, kilo) | Şimdi değil | Mağaza adetle satıyor |
+| — | Açık hesap tahsilatının iptali | Önce yalnız mağazada (kasa); Tuzla ve Marina'ya sonra | Canlı kafeyi değiştirmemek |
+
+**Kapsam kararları (16 Aralık 2026, panel dilimleri yazılırken):**
+- **PN02:** K-01 ve K-02 P10c'de kapandı: `setBranchPrice`, `applyBranchPrices`, `pinBranch` ve `setPanelBranchPrice` ekran
+  kapısından sonra `yabanciMenuSubesiHatasi`'ndan geçer; `setSaleItemBranches` ana para birimi olmayan şubeyi menüye
+  almaz, Yeni ürün listesi onu önermez. `cancelBranchPriceRow` ve `undoBranchPin` tutar yazmadığı için kapıya gerek yok
+  (P10c "Gereksiz çıkanlar"). PN02'den yalnız K-04 kalır: kurulu kasa kilidi bugün yalnız ülke ve para birimi değişikliğini
+  reddeder, iş türü değişikliğini de reddetmeli.
+- **PN03 (K-03) düştü:** P10c para kaydı kilidine tutarlı hatırlatıcıyı ve ömrü dolmamış içe aktarma taslağını kattı; para
+  değerli şube ayarı (şubeye bağlı tutarlı ayar yok) ve kasa işaretleri (ürünün Türk lirası fiyatı) gereksiz çıktı
+  (`src/server/actions/branches.ts` `paraKaydiVar`'ın yorumu bunu söylüyor).
+- **PN-K:** P12 otomatik kasa notunu, açılış notunu, düzeltme metnini, mobil paranın otomatik rapordan dolmasını ve
+  Satışlar'da AsilPOS ay satırlarının salt okunurluğunu kapattı. Kalanlar PN-K'de: fotoğraf okuma isteminin para birimi,
+  sesli okunuşta para adları, iki fark sözcüğü yardımcısı, elle "AsilPOS'tan doldur"un mobil parası. Haftalık özetin kasa
+  geçmişi aynı dosyaya dokunan PN09'a (K-10b) bırakıldı. Kasa farkı toleransı (1 ana birim) iki depoda SHA'yla sabit hesap
+  sözleşmesinde "1 TL" diye yazılı: iki depo aynı gün birlikte değiştirilmeden yapılmaz, sahipte kalır.
+
+**Diğer oturuma devir notu (15 Ara 21:15, panelin bulut oturumundan; 16 Aralık'ta güncellendi):** panel
 (lafmaliyet) tarafındaki bulut oturumu bitti ve main'e artık dokunmuyor; açık PR'ı, yarım işi, çalışan görevi yok.
 
-- **Bugün main'e birleşenler:** #489 P10a (0.90.0), #490 Paraşüt testinin kararlılığı (sürüm yok), #492 P10b (0.91.0),
-  #494 P11 (0.92.0); yalnız belge: #491, #493, #495 ve bu not. Hepsi okanberk-dev/lafmaliyet; yayınlar sağlıklı
-  (`/api/health` ok).
-- **Main şu an 0.92.0.** Yeni PR sürümü buna göre artırır (özellik 0.93.0, düzeltme 0.92.1).
-- **Açık kalan tek PR senin:** okanberk-dev/lafmaliyet#486 (`sihirbaz-fis-dili`, 0.90.1). Ana dal 0.92.0'a çıktığı için
-  birleşmeden önce sürümü 0.92.1'e çekilmeli ve sürüm notu satırı yeni başlığa taşınmalı (AGENTS.md "Sürüm ve sürüm
-  notları"); ana dalı dala almak gerekir (`package.json`, `package-lock.json`, `SURUM-NOTLARI.md` çakışır).
-- **16 Ara güncel:** zincir #486 (`sihirbaz-fis-dili`, ana dal alındı, **0.92.2**) ← #497 (`p10c-para-kapilari`,
-  **0.92.3**) ← P12 (`p12-gun-kabul`, **0.93.0**, PR açık, taban `p10c-para-kapilari`) ← canlı hata düzeltmesi
-  (`kutuk-baglanti-denemesi`, **0.93.1**). Birleştirme koordinatörde, yukarıdan aşağı, ana dala tek birleştirme.
-- **Kenya P12 (kasanın günü)** (16 Ara, dal `p12-gun-kabul`, 0.93.0; §0a "Kenya P12"); bağımsız inceleme yapıldı,
-  birleştirme sahipte. Sıradaki §0a sonu "Sıradaki". Kasa tarafına (okanberk-dev/lafpos) bu oturum hiçbir şey yazmadı.
-- **Canlı hata "şube kütüğü okunamadı; seçim Tümü'ye düştü"** (16 Ara, dal `kutuk-baglanti-denemesi`, taban P12, 0.93.1):
+- **Ana dal 0.93.1 (16 Ara).** 15 Ara'da #489 P10a (0.90.0), #490 Paraşüt testinin kararlılığı (sürüm yok), #492 P10b
+  (0.91.0), #494 P11 (0.92.0); yalnız belge #491, #493, #495, #496. 16 Ara'da #498 panel asistanının istek sınırı (0.92.1),
+  sonra zincir 15:56–15:57'de tek birleştirmeyle: #500 şube kütüğü okumasının yinelenmesi (0.93.1) → #499 P12 (0.93.0) →
+  #497 P10c (0.92.3) → #486 sihirbazın fiş dili (0.92.2) → ana dal. Yeni PR sürümü buna göre artırır (özellik 0.94.0,
+  düzeltme 0.93.2).
+- **Kenya P12 (kasanın günü) ana dalda** (#499; §0a "Kenya P12"). Oradaki "Canlıda dikkat" geçerli: Kenya kasasının
+  `switchDay`'i ve Nairobi'nin Kasa raporu alıcıları kurulmalı.
+- **Canlı hata "şube kütüğü okunamadı; seçim Tümü'ye düştü"** (16 Ara, #500, 0.93.1, ana dalda):
   uyanan işlevde sayfanın ilk sorgusu (şube kütüğü) isteğin ilk 60–80 ms'inde CONNECT_TIMEOUT ile düşüyor, sorgunun
   kendi yeniden denemesi de düşüyordu (7 günde 31 kez). Kütük okuması artık bağlantı hatasında 250 ms sonra bir kez daha
   baştan okunuyor (`okumayiYinele`). Bilerek kalan: CONNECT_TIMEOUT'un kendisi (bağlantının 10 sn dolmadan zaman aşımı
@@ -61,7 +148,7 @@ Başlangıç metni (yeni oturuma yapıştırılır):
 ```text
 Panel (lafmaliyet), kasa (okanberk-dev/lafpos), site (laffogato) ve mobil (lafmobil) depolarında kaldığımız yerden devam et.
 ~/Downloads/lafmaliyet'te main'e geç, git pull; KALANLAR.md'yi baştan sona, sonra DURUM.md'nin son satırlarını oku.
-Önce §1'deki açık PR'ları sırayla bitir, sonra §4'teki sırayı sürdür. Kurallar §2'de. Bana sade Türkçe yaz.
+Önce açık PR'ları sırayla bitir, sonra §0'daki "Sıradaki (16 Aralık planı)"nı sürdür. Kurallar §2'de. Bana sade Türkçe yaz.
 ```
 
 Yardımcılar `~/Downloads/lafmaliyet-ekler/`: `DURUM.md` (saatli günlük), `panel-birlestir.sh`, `marina-ikiz-secenek-onerisi.md`,
@@ -150,9 +237,8 @@ taban ana dal 5ded7934 (0.81.0, #471 birleşti), sürüm **0.82.0**, göç yok.
   personele açık mı (varsayım: açık); (3) pasif mağazanın personeli oturumsuz mu (varsayım: evet); (4) şubesiz yeni hesap
   kuralının okuması; (5) farkın ve stoğun para değeri (varsayım: yalnız yönetici, KP-24).
 
-**Açık kalanlar:** Vergi: Ocak'ta 2027 kural dosyası (§6 Takvim). Ödemeler'in vergi şablonları, KP-56'nın şube seçicisi ve
-mağazanın "onay bekliyor" bildirimi (KP-53) #471 ile birleşti. Mağaza paketinden bilerek kalanlar: KP-22'nin kasa payı
-(`lafpos`). Şube seçicisinin tarayıcı adımı, Stok özeti'nin telefon ve tablet görünümü ve kart uyarısının görünümü 14 Ara'da
+**Açık kalanlar:** Vergi: Ocak'ta 2027 kural dosyası (§6 Takvim). Mağaza paketinden bilerek kalan KP-22'nin kasa payı
+kasa #368 ile kasanın ana dalında. Şube seçicisinin tarayıcı adımı, Stok özeti'nin telefon ve tablet görünümü ve kart uyarısının görünümü 14 Ara'da
 bakıldı (tablonun son sütunu).
 
 **KP-24b (sayım onayında farkın para değeri, yalnız yönetici) yapıldı:** dal `kp24b-fark-degeri` (ana daldan, 0.81.0 üstüne),
@@ -239,12 +325,10 @@ değişiklik geçmişinde "Mobil para" satırı, Diğer onu düşülmüş hâliy
 AsilPOS'un otomatik raporunun alanı ödeme satırlarından doldurması P12'de geldi (§0a "Kenya P12"). Bilerek kalan: katalogdaki mobil para özelliği "sırada" kaldı (kasada M-Pesa ile ödeme alma ayrı iş). Canlıda alanın görünmesi
 için Kenya mağazasında Şube ayarları › Özellikler'de "Mobil para (M-Pesa)" açık olmalı.
 
-**P12'ye kalanlar (P8'in bilerek bıraktıkları):** veritabanına yazılan otomatik kasa notu, açılış notu ve düzeltmenin
-değişiklik metni ana para biriminde; fotoğraf okuma istemi Türk lirası varsayar; Onaylar "para" sınıfında (Kenya'da kasa
-istek satırları zilde süzgeçle düşer, "Tümü"de şilinle görünür); kasa farkı toleransı (1) KES'e de aynı uygulanıyor;
-haftalık özetin kasa geçmişi Türk lirasında; sesli okunuşta yalnız KES'in adı var ("Kenya şilini"); iki ayrı fark sözcüğü
-yardımcısı (birleştirilebilir). Gün kabulü, otomatik notun, açılış notunun ve düzeltme metninin para birimi P12'de kapandı
-(§0a "Kenya P12"); kalanlar orada "Bilerek kalanlar".
+**P8'in bıraktıkları (16 Aralık'ta dağıtıldı):** otomatik kasa notu, açılış notu ve düzeltme metninin para birimi P12'de
+kapandı. Fotoğraf okuma istemi, sesli okunuşta para adları ve iki fark sözcüğü yardımcısı PN-K'de; haftalık özetin kasa
+geçmişi PN09'da; kasa farkı toleransı sahipte (§0 "Kapsam kararları"). Onaylar yabancı şubede "para" sınıfında kalır (P8'in
+kararı: onaya giden istekler orada kapalı, yönetici Kasa raporundan düzeltir).
 
 **Kenya P9 (açılış kapısına KES):** dal `p9-kes-acilis`, okanberk-dev/lafmaliyet#487, sürüm **0.89.0**, göç yok; 15 Ara
 14:24'te birleşti. Yeni şube sihirbazında Kenya seçilir: şube Kenya şiliniyle açılır, dil İngilizce, perakendede
@@ -260,11 +344,10 @@ olmayan şubede fiyat okumaz ve yazmaz; bağımsız incelemenin bulgusu PR'da ka
 kod gerekmedi. Tuzla, Marina ve "Tümü" bayt bayt aynı. Tek fikstür değişti (`profil-kilidi.json`): "Tuzla/Marina → Kenya"
 denemesi yine reddediliyor, ret metni artık siteye bağlı şube kilidinin metni.
 
-**P10'a kalanlar (P9'un bıraktıkları):** fiyat eylemlerinin para birimi denetimi, Yeni ürün listesi, hatırlatıcı tutarı
-ve içe aktarma taslağının kilidi P10c'de kapandı; para değerli şube ayarı ve kasa işaretlerinin fiyatı gereksiz çıktı
-(gerekçe aşağıda "Kenya P10c"). Açık kalanlar: kurulu kasa kilidi yalnız ülke ve para birimi için (iş türü değişikliği
-kurulu kasada kilitlenmez). Ülke kilidiyle yazım arasındaki pencere daraldı ama kapanmadı: kayıt yazan yollar şube
-satırını kilitlemiyor. KP-51'in (b) bilgi kartı ("Fatura ve muhasebe bağlantısı: bağlı değil, isteğe bağlı") yazılmadı.
+**P9'un bıraktıkları (16 Aralık'ta dağıtıldı):** fiyat eylemlerinin para birimi denetimi, Yeni ürün listesi, hatırlatıcı
+tutarı ve içe aktarma taslağının kilidi P10c'de kapandı; para değerli şube ayarı ve kasa işaretlerinin fiyatı gereksiz
+çıktı (gerekçe aşağıda "Kenya P10c"). Kurulu kasada iş türü kilidi PN02'de (K-04), ülke kilidiyle ilk kayıt arasındaki
+pencere PN14'te (K-05), KP-51'in (b) bilgi kartı PN04'te (K-06).
 
 **Kenya P10a (Genel bakış, Satışlar, Gelir-gider):** dal `p10a-raporlar`, okanberk-dev/lafmaliyet#489, sürüm
 **0.90.0**, göç yok; 15 Ara 16:59'da birleşti. Üç ekran "hazır": Kenya şubesinde menüde, komut paletinde ve alt menüde
@@ -281,15 +364,9 @@ işleri Genel bakış'ta" bağlantısı Kenya'da yok. Tuzla, Marina, online ve "
 verisiyle ve verisiz 135 karşılaştırma); para altınları ve fikstürler değişmedi. Ayrıntı docs/PARA-BICIMI.md › P10a.
 Bağımsız inceleme yüksek güvenli bulgu çıkarmadı; düşük güvenli notları aşağıda.
 
-**P10b'ye ve sonrasına kalanlar (P10a'nın bıraktıkları):** Gelir-gider elle hücresi (`setPnlCell`) anahtarın şubesine
-bakmıyor: "Tümü" ya da Tuzla seçiliyken elle kurulmuş bir istek Kenya'nın sabit gider satırına (`fixed:<id>`) lira tutar
-yazabilir ve Kenya görünümünde o ayın değerini ezer (arayüz bu isteği üretmez, P10a'dan önce de açıktı; Giderler "hazır"
-olurken kapanmalı). Kenya Gelir-gider'inde ay sütunu gösterilmeyen personel gideriyle de etkin sayılır (şubeye bağlı
-personel varsa değersiz sütun; yalnız görünüş; P10c'de gereksiz çıktı: Kenya şubesine personel yazılamaz, Maaşlar'ın
-eylemleri kapalı, personel kaydı para kilidinde). Kenya Satışlar tablosunda AsilPOS ay toplamı satırlarının salt okunur
-ayrımı P12'de eklendi ("AsilPOS · N gün" rozeti; §0a "Kenya P12"). Genel bakış'ın dışa
-aktarımı Kenya'da kapalı (dosya o para biriminde yok). Gelir-gider elle hücresinin açığı P10b'de, "P10'a kalanlar"daki
-fiyat eylemleri ve Yeni ürün listesi P10c'de kapandı; kilit penceresi duruyor.
+**P10a'nın bıraktıkları (16 Aralık'ta dağıtıldı):** Gelir-gider elle hücresinin Kenya'nın sabit gider satırına lira
+yazabilmesi P10b'de, Satışlar'da AsilPOS ay satırlarının salt okunurluğu P12'de kapandı. Değersiz personel sütunu PN04'te
+(K-16; P10c'den beri Kenya şubesine personel yazılamıyor). Genel bakış'ın dışa aktarımı Kenya'da kapalı: PN10.
 
 **Kenya P10b (Sabit giderler, Aylık harcamalar, Zayi & ikram, Kayıp önleme):** dal `p10b-raporlar`,
 okanberk-dev/lafmaliyet#492, sürüm **0.91.0**, göç yok; 15 Ara 19:18'de birleşti. Dört ekran "hazır", tutarlar
@@ -309,12 +386,11 @@ yazılmamış kart harcaması uyarısı ve Zayi'nin AsilPOS ikram araması Kenya
 docs/PARA-BICIMI.md › P10b. Bağımsız inceleme üç bulgu çıkardı (Ödemeler kapısı, "Tümü"de kart harcaması ve ikram), üçü
 aynı PR'da kapandı.
 
-**P11'e ve sonrasına kalanlar (P10b'nin bıraktıkları):** sabit gider durdurma ve silme, yatırım silme kapısı ve "Personel
+**P10b'nin bıraktıkları (16 Aralık'ta dağıtıldı):** sabit gider durdurma ve silme, yatırım silme kapısı ve "Personel
 giderleri 0 KES" kartı P10c'de kapandı; harcamanın KDV alanına yabancı şube ve kuruş kapısı, sabit gideri aylık harcamaya
-çevirmenin elle hücreleri ve Kenya kaleminin eski `fixed:` hücresi gereksiz çıktı (gerekçe "Kenya P10c"). Açık kalanlar:
-Kenya'da menü başlığı "Giderler & maaşlar" kalıyor, Maaşlar kapalıyken (ad değişikliği ayrı karar). Zayi ve ikram maliyeti
-ile Genel bakış'ın ikram içgörüsü şubenin para biriminde reçete fiyatı ister (P7'nin devamı). Asistanın ve Claude
-bağlantısının bu dört ekrana ait araçları değişmedi.
+çevirmenin elle hücreleri ve Kenya kaleminin eski `fixed:` hücresi gereksiz çıktı (gerekçe "Kenya P10c"). Menü başlığı
+"Giderler & maaşlar" aynı kalır (S-12). Zayi ve ikram maliyeti ile ikram içgörüsü koşula bağlı (K-23: yabancı para birimli
+kafe). Asistanın ve MCP bağlantısının bu ekranlara ait araçları PN08'de.
 
 **Kenya P11 (KDV hariç ciro ve kayıtlı giderlerle kâr):** dal `yabanci-kdv`, okanberk-dev/lafmaliyet#494, sürüm **0.92.0**,
 göç yok; 15 Ara 20:53'te birleşti. Kenya şubesinde Genel bakış'ta "Net satış (KDV hariç)" ve "Kâr / zarar (kayıtlı giderlerle)" kartları,
@@ -328,17 +404,14 @@ kabul edilmediği için bugün bütün günler oranla bölünür; döküm gelinc
 "Tümü" değişmedi (Genel bakış, Gelir-gider, Satışlar, Sabit giderler; 4 rol × 5 kapsam, Kenya verisiyle ve verisiz 2 × 200
 çizim ana dalla bayt bayt aynı). Tam DB takımı yerelde 215 dosya geçti. Bağımsız inceleme yüksek güvenli bulgu çıkarmadı; düşük önemli notu: şilin kuruşsuz gösterildiği için ekranda "net ciro − giderler" kârdan 1 birim farklı görünebilir (hesap iki ondalıkla). CodeQL'in test yardımcısındaki kaçırma uyarısı aynı PR'da kapandı. Ayrıntı docs/PARA-BICIMI.md › P11.
 
-**P12'ye ve sonrasına kalanlar (P11'in bıraktıkları):** ay sonu tahmini ve kâr hedefi (`YABANCI_KAR_HEDEFI`), başabaş ve
-brüt marj yabancı şubede kapalı: tahmin ve marj Türkiye bordrosu ve Türk lirası mal maliyetiyle kurulur; ülkeye göre bordro
-ve şubenin para biriminde mal maliyeti (reçete fiyatı ya da perakende alış fiyatı) gelince açılır. Şube karşılaştırma (lira
-ile şilin aynı tabloda olmaz) ve İşçilik / ciro (ülkeye göre bordro yok) "para"da. Satışlar'ın kart komisyonu yabancı şubede
-yok (KDV'ye bağlı değil, ayrı iş: şubenin POS oranı × kart tutarı). Özet e-postaları, asistan, Claude bağlantısı, dışa
-aktarım ve muhasebe paketi yabancı şubenin KDV hariç cirosunu ve kârını söylemez (P6'daki gibi kapalı); KP-50 (muhasebeci
-için dışa aktarım) bunun üstüne kurulur. Hizmet (karaoke) payı yabancı şubede ülkenin oranıyla bölünür (yabancı şubenin
-satırı hizmet işaretlenemiyor).
+**P11'in bıraktıkları (16 Aralık'ta dağıtıldı):** yabancı mağazada brüt marj perakende alış fiyatıyla PN12'de; ay sonu
+tahmini, kâr hedefi (`YABANCI_KAR_HEDEFI`), başabaş ve İşçilik / ciro ülkeye göre bordroya bağlı, koşulda (K-12b, S-09).
+Şube karşılaştırma "para"da kalır (S-10: kur dönüşümü yok). Kart komisyonu PN06'da. Özet e-postaları PN09'da, asistan ve
+MCP bağlantısı PN08'de, dışa aktarım PN10'da; muhasebe paketi perakendede kapalı kalır, muhasebeci için aylık Excel PN11'de
+(KP-50).
 
-**Kenya P10c (para kapıları):** dal `p10c-para-kapilari` (taban 407a46c5: ana dal 0.92.0 + #486), sürüm **0.92.2**, göç
-yok; 16 Ara'da yerelde bitti, push ve PR yok (birleştirme sahipte). İş: ana dala girmemiş ikinci P10b kopyasındaki
+**Kenya P10c (para kapıları):** dal `p10c-para-kapilari` (taban 407a46c5: ana dal 0.92.0 + #486), sürüm **0.92.3**, göç
+yok; okanberk-dev/lafmaliyet#497, 16 Ara 15:56'da zincirle ana dala girdi. İş: ana dala girmemiş ikinci P10b kopyasındaki
 (`p10b-giderler`, 5cc9744b) para kapıları ana dalla karşılaştırıldı; ana dalda açık olanlar ana dalın koduna göre yeniden
 yazıldı, P9 ve P10b'nin bıraktıkları da eklendi. Kural şubenin para biriminden (`anaParaSubesi`, `yabanciParada`), ülke ya da
 para birimi sabiti yok. **Yapılanlar:** (1) Para birimi ana para birimi olmayan şube ürünün menüsüne alınmaz
@@ -360,8 +433,8 @@ ayar POS oranı; nakit toleransı işletme geneli, P12); kasa işaretleri (ürü
 etkin ay; çevirmenin ve eski `fixed:` hücrenin yabancı yolu (böyle hücre yok); fiyat satırı iptali ve sabitlemeyi geri
 alma (tutar yazmaz); harcamanın KDV alanına yabancı şube kapısı ve KDV'nin kuruş kapısı (yabancı şubenin harcaması Vergi'ye
 ve muhasebe paketine girmez, `paraBranchWhere`; Kasa raporu'nun "Kasadan çıkan" penceresi KDV'yi şubenin para biriminde,
-küsuratıyla alır ve bağlı harcamaya yazar: kapı o harcamanın geri alınmasını reddederdi). **Bilerek kalanlar:** kilit penceresi (kayıt yazan her yol şube satırını kilitlemeli; büyük iş), kurulu
-kasada iş türü kilidi (para kapısı değil), KP-51'in (b) bilgi kartı, menü başlığı, ürün kartında yabancı şube satırının
+küsuratıyla alır ve bağlı harcamaya yazar: kapı o harcamanın geri alınmasını reddederdi). **Bilerek kalanlar:** kilit penceresi (kayıt yazan her yol şube satırını kilitlemeli; büyük iş; PN14), kurulu
+kasada iş türü kilidi (para kapısı değil; PN02), KP-51'in (b) bilgi kartı (PN04), menü başlığı (S-12: aynı kalır), ürün kartında yabancı şube satırının
 taban fiyatı (P12 sızıntı taraması), toplu atamanın hedef listesi yabancı şubeyi hâlâ gösterir (uygulama reddeder; önizleme
 "Tümü" çıktısı aynı kalsın diye değişmedi). Tuzla, Marina, online ve "Tümü": P10b'nin aynılık betiği ürünler, ürün kartı,
 fiyatlar, şubeler sayfaları ve menü, fiyat, toplu atama, kasa bağlı geri alma eylemleriyle genişletildi (134 çizim, 52 eylem,
@@ -375,7 +448,7 @@ düzeltilemezdi); sürüm notu sabit gider kapısını "yalnız kaydın şubesi 
 genişledi (ömrü dolmuş taslak kilitlemez, 23 saatlik taslak kilitler). Ayrıntı docs/PARA-BICIMI.md › P10c.
 
 **Kenya P12 (kasanın günü):** dal `p12-gun-kabul` (taban `p10c-para-kapilari`: P10c, 0.92.3), sürüm **0.93.0**, göç yok;
-16 Ara'da bitti, PR açık (birleştirme sahipte). Kural şubenin para biriminden ve ülkesinden; Kenya ya da KES
+okanberk-dev/lafmaliyet#499, 16 Ara 15:56'da zincirle ana dala girdi. Kural şubenin para biriminden ve ülkesinden; Kenya ya da KES
 sabiti yok, para dönüşümü yok. **Yapılanlar:** (A) kabul kapısı `GUN_KABUL_PARA_BIRIMLERI` artık
 `SUBE_ACILABILIR_PARA_BIRIMLERI`'nin kendisi (aynı dizi): şube açılabilen her para biriminin günü kabul edilir. Alım üç
 retle: tanınmayan kod 503, uyuşmazlık (alansız gövde dahil) 409, kesirsiz birimde küsuratlı tutar 400 `invalid` + alanın
@@ -426,7 +499,10 @@ KP-50, ay sonu tahmini, kâr hedefi, başabaş; asistanın "Tümü"deki AsilPOS 
 (KP-20, KP-20b); iadeler bölümünün tutarları küsurat denetimine girmez; gün ayrıntısının KDV bölümü yabancı şubede de
 "Yazarkasa ve KDV" başlığıyla (ÖKC'siz şubede adı, eTIMS ile birlikte); ham sunucu verisinde kullanıcıya ulaşmayan iki Türk
 lirası metni (motorun personel hücresi notu, Bugün'ün kasadan faturalı alım özeti) taramanın gerekçeli izin listesinde. Satış kaynağı satırı (Genel bakış) yabancı şubede
-yine yok. Testler: `tests/asilpos-gun-sonu-yabanci.test.ts` (10), `tests/asilpos-gun-para-birimi.test.ts` ve
+yine yok. **16 Aralık planına bağlananlar:** fotoğraf okuma istemi, sesli okunuş, iki fark sözcüğü yardımcısı ve elle
+"AsilPOS'tan doldur"un mobil parası PN-K'de; haftalık özetin kasa geçmişi PN09'da; kart komisyonu PN06'da; KP-50 PN11'de;
+perakende kataloğuna bağlama (KP-20b) PN07'de; ay sonu tahmini, kâr hedefi ve başabaş koşulda (K-12b); kasa farkı toleransı
+sahipte; ÖKC'siz şubede satışın anlamı ve KDV bölümünün adı eTIMS ile birlikte (S-01: sonra). Testler: `tests/asilpos-gun-sonu-yabanci.test.ts` (10), `tests/asilpos-gun-para-birimi.test.ts` ve
 `-vergi-kodu.test.ts` (kapı, küsurat yolu), `tests/asilpos-gun-para-birimi-db.test.ts` (503/409/400/200),
 `tests/para-sizinti-gun-db.test.ts` (kabul, e-posta, ekranlar, çıktılar, Ayarlar kartı, Türkiye aynılığı). Ayrıntı
 docs/PARA-BICIMI.md › Kasanın günü, docs/ASILPOS.md › Para birimi.
@@ -445,10 +521,11 @@ klonda `tests/belgeler.test.ts`'in KALAN-ISLER iki testi düşebilir (CI'da geç
 düşüyordu (süre tam 15 sn sınırında, saatin bir milisaniyelik tıkı ilk hesabı da erteliyordu): okanberk-dev/lafmaliyet#490
 ilk hesabı her zaman dener, testi saati ilerleterek sabitler (canlıda davranış aynı, sürüm yok).
 
-**Sıradaki:** P12'nin birleştirilmesi (sahipte; önce Kenya kasasının `switchDay`'i, yukarıda "Kenya P12" › Canlıda dikkat),
-sonra P12'nin bilerek kalanları ("Kenya P12", "P12'ye ve sonrasına kalanlar", "Kenya P10c"); KP-20b (kasanın gün yükünde perakende satırının `perakendeId`'si gerekir; kasa oturumu); kasada KP-22'nin
-kasa payı; Türkiye mağazasının ÖKC'sinde KDV departmanları (kasa tarafı); kamerayla okutmanın cihazda elle denemesi
-(sahip); Ocak'ta Vergi'nin 2027 kural dosyası.
+**Sıradaki:** §0'ın başındaki "Sıradaki (16 Aralık planı)". Bu paragrafın eski maddeleri: P12 birleşti (#499, 16 Ara;
+"Canlıda dikkat" geçerli); P12'nin, P11'in ve P10c'nin bilerek kalanları planın dilimlerine bağlandı (yukarıdaki
+paragraflar); KP-20b PN07'de (kasanın payı, gün yükünde perakende kimliği, kasa #370 ile kasanın ana dalında); KP-22'nin
+kasa payı kasa #368 ile kasanın ana dalında; Türkiye mağazasının ÖKC'sinde KDV departmanları ve kamerayla okutmanın cihazda
+denenmesi dış bilgi bekler (cihaz); Vergi'nin 2027 kural dosyası Ocak'ta (§6).
 
 ## 1. Durum (10 Aralık 2026, sabah)
 
@@ -634,9 +711,8 @@ KDV-2'ye ve aynı ayın indirimine girer (oran: kalemin KDV oranı, yoksa bölü
 her satırı kendi şablonuyla açılır (KDV-2 ve gelir vergisi taksitleri yalnız bağlantıyla açılan şablonlar, Ödemeler'in şablon
 seçiminde kart yok); doğrulanmamış oran, tip seçilmeden önceki metinde de "doğrulanmadı" çekincesiyle yazılır.
 **Açık:** yurt dışı internet reklamının stopajı maaş kartının muhtasarına girmiyor (eski modül sayıyordu; kural ve oran
-haritada doğrulanmadı, sahibe sorulacak); Ödemeler'in vergi şablonları şirket tipine göre süzülmüyor (mağaza paketinde
-yapıldı, 0.81.0; §0a); KDV-2 takvim
-satırları pencerenin her ayında çıkar (yalnız bu ayki yurt dışı gider geçen ayın tutarsız satırını da gösterir).
+haritada doğrulanmadı, sahibe sorulacak); KDV-2 takvim satırları pencerenin her ayında çıkar (yalnız bu ayki yurt dışı
+gider geçen ayın tutarsız satırını da gösterir; DP2).
 **Sahibe sorular (varsayımla ilerlendi; yanıtlar yalnız ayar, sabit ve metin değiştirir; docs/VERGI.md):** (1) şirket
 hangi tipte; şahıs ise tek sahip mi, ortaklık mı; limited ya da anonimse ilk kez mi kuruldu (varsayım: panel tipi uydurmaz,
 yönetici seçer; şahıs tek sahip sayılır, ortaklık ekranda bir cümleyle söylenir); (2) tahmin hangi ciroya dayansın:
@@ -817,8 +893,8 @@ biçiminin son eki Enter'ın donanım zamanı metinden önce kalınca tanınmıy
 `metinSonekiMi` damgalar arası mutlak farka ya da işlenme anlarının farkına bakar; okutma kutusu da metni arada gelen her
 tuşta unutur. (3) Kanca her kutuya tek seferde gelen 8/12/13 haneli sayıyı barkod
 sayıyordu (pano önerisiyle telefon, fatura no): tel, email, url, password, tarih/saat türleri, tel/email/url kipleri, tel*,
-email, one-time-code, cc-* belirteçleri ve `data-barkod-yok` işaretli kutular hariç (`barkodDisiKutu`); **KP-48/49 fatura no,
-belge no ve telefon alanlarına `data-barkod-yok` koyar**. Tarayıcı denemesi 48 adım (yeni 11 adımın 10'u eski kodda düşüyor).
+email, one-time-code, cc-* belirteçleri ve `data-barkod-yok` işaretli kutular hariç (`barkodDisiKutu`); KP-48/49'un fatura
+no, belge no ve telefon alanları `data-barkod-yok` taşır (`src/components/magaza/`). Tarayıcı denemesi 48 adım (yeni 11 adımın 10'u eski kodda düşüyor).
 Doğrulayıcının tarayıcıdaki "90 ms" örneği gerçekte 105 ms ara üretiyor (CDP gidiş dönüşü) ve diziyi `KOPMA_MS`'de bölüyor:
 bilinen kısıt, deneme 75 ms bekler.
 Önek ayırma kaldırıldı (11 Ara, ana oturumun kararı): okutmadan 100 ms'den kısa önce insanın bastığı tuşu koddan ayıran
@@ -892,8 +968,8 @@ Sıfırla, varsayılansız; "Onay geri alınmaz; kasa uygulamadan önce geri çe
 (neden zorunlu, hazır nedenler); uygulanmışta "Kasa uyguladı: geri çekilemez" ve uygulanmayan satırlar. Her eylem belgenin
 sürümünü taşır ("Belge değişti, yeniden yükleyin"). Kör sayım sayfa, RSC, eylem ve uçlarda değerle sınandı. 12.000 ürünlük
 fark listesi sunucuda süzülür: sayfa 49–90 ms ortanca, 12 KB (bütün belge 4 MB). Tarayıcı denemesi
-`scripts/magaza-sayim-onay-e2e.ts` 59 denetim geçti; docs/MAGAZA-STOK.md §11. Açık: iptal ve geri çekme nedeni zorunlu kaldı
-(kararda isteğe bağlıydı; sözleşme `neden` istiyor), "onay bekliyor" bildirimi yok, para değeri KP-56'da. Sıradaki: KP-48c
+`scripts/magaza-sayim-onay-e2e.ts` 59 denetim geçti; docs/MAGAZA-STOK.md §11. İptal ve geri çekmede neden bilerek zorunlu
+(kararda isteğe bağlıydı; sözleşme `neden` istiyor). Sıradaki: KP-48c
 (dosyadan açılış sayımı), KP-49 (mal kabul ve stok çıkışı ekranı; ROLLER.md satırları o zaman yorumdan çıkar), KP-56 (rol tablosu
 ve farkın para değeri), kasada KP-16b (belgeyi alan, uygulayan ve sonucu gönderen yan).
 
@@ -907,8 +983,8 @@ taşır. Menü: Stok grubunda Sayım, Mal kabul, Stok çıkışı; telefonda per
 kapalı; kafenin menüsü ve paleti aynı. Testler `tests/magaza-mal-kabul.test.ts`, `tests/magaza-mal-kabul-db.test.ts`; tarayıcı
 denemesi `scripts/magaza-mal-kabul-e2e.ts` 83 denetim geçti, KP-48b denemesi geçti; KP-48a denemesinin 4x CPU ölçümünde okuyucu
 kodu bölündü (üç denetim), taban dalda da aynı makinede aynısı düştü; docs/MAGAZA-STOK.md §12. Açık: numune ayrı neden değil ("iç
-kullanım"), Zayi'nin mağazadaki kapalı kartı kafenin Türkçe kartı, sube-tipi kataloğunda "malkabul" hâlâ "sırada", "onay
-bekliyor" bildirimi yok (KP-53), ROLLER.md satırları yorumda (KP-56 gelince tabloya girer). Sıradaki: KP-48c (dosyadan açılış
+kullanım"; S-14 ile ayrı neden, kasada), Zayi'nin mağazadaki kapalı kartı kafenin Türkçe kartı, sube-tipi kataloğunda
+"malkabul" hâlâ "sırada" (PN01), ROLLER.md satırları yorumda (KP-56 gelince tabloya girer). Sıradaki: KP-48c (dosyadan açılış
 sayımı), KP-56 (rol tablosu ve farkın para değeri), KP-53 (mağaza belgelerinin bildirimi), KP-24 (şubenin stok özeti), kasada
 KP-17 (iade).
 
@@ -1048,11 +1124,8 @@ kontrol listesi satırlarını, zilini ve geçmişini görmez; ortak listenin ş
 (`gorunurSubeler`, `gorunmeyenSubeRet`); formun şubesi, kasa raporu, kasa, sayım, kontrol listesi cevabı ve fotoğraf yolları
 böyle kişiden gelen mağaza ya da yurt dışı şube kimliğini reddeder (`formBranch`, `staffBranchRefusal`, `runBranchPick`);
 asistan bilgisindeki kesik cümleler, SUBE.md'nin para tablosundaki Bugün satırı ve İngilizce kartın ekran okuyucu etiketi
-düzeldi. **Açık:** kasa, vardiya ve sayım sayfalarındaki şube seçici (`BranchChooser`) kilitsiz personele Türk lirası mağazayı
-hâlâ listeler; tıklanınca yazım reddedilir, seçim "Tümü"ye düşer (sızıntı yok, çıkmaz var; seçiciler `gorunurSubeler`'le
-beslenebilir; mağaza paketinde yapıldı, 0.81.0; §0a). Açık notlar: şubesiz personel "Tümü"de kafenin verisini bugünkü
-gibi görür (kafe kuralı, KP-56'nın dışında); "onay bekliyor" bildirimi yok (KP-53, kart yalnız ekranda söyler; mağaza
-paketinde yapıldı). Sahibe sorular (varsayımla ilerlendi; MAGAZA-STOK.md §14):
+düzeldi. Bilerek: şubesiz personel "Tümü"de kafenin verisini bugünkü gibi görür (kafe kuralı, KP-56'nın dışında). Sahibe
+sorular (varsayımla ilerlendi; MAGAZA-STOK.md §14):
 (1) S13: müdür kendi mağazasının ürününü, satış ve liste fiyatını yönetsin mi, yalnız önersin mi (varsayım: yönetir; maliyetsiz
 içe aktarır); (2) S16: kör sayımda kapsam dışındaki ürünün son bilinen adedi personele açık mı (varsayım: açık; kasiyerin satış
 ekranı kasanın işi); (3) pasif mağazanın personeli oturumsuz kalsın mı (varsayım: evet, müdürün emsali); (4) "böyle şubeye bağlı
@@ -1125,10 +1198,10 @@ kaldı" kaydıdır; ayrıntılar yukarıda §1'in Kenya kayıtlarında ve `docs/
 şubesi açılır (§0a "Kenya P9"). P10a ana dalda: #489 0.90.0, Genel bakış, Satışlar ve Gelir-gider Kenya'da şilinle
 (§0a "Kenya P10a"). P10b ana dalda: #492 0.91.0, Sabit giderler, Aylık harcamalar, Zayi & ikram ve Kayıp önleme
 Kenya'da şilinle (§0a "Kenya P10b"). P11: #494 0.92.0, Genel bakış ve Gelir-gider'de KDV hariç ciro ve kayıtlı
-giderlerle kâr (§0a "Kenya P11"). P12 yerelde bitti (16 Ara, 0.93.0; §0a "Kenya P12").
+giderlerle kâr (§0a "Kenya P11"). P10c (#497, 0.92.3) ve P12 (#499, 0.93.0) 16 Ara'da ana dala girdi (§0a).
 
 **Kapılar (kod sabiti):** `SUBE_ACILABILIR_PARA_BIRIMLERI` P9'da açıldı (`["TRY", "KES"]`; Kenya şubesi açılır).
-`GUN_KABUL_PARA_BIRIMLERI` P12'den beri aynı dizi: Kenya şubesinin günü kabul edilir (P12 birleşince).
+`GUN_KABUL_PARA_BIRIMLERI` P12'den beri aynı dizi: Kenya şubesinin günü kabul edilir (16 Ara'dan beri ana dalda).
 
 **Kalanlar, sırayla (her biri ayrı dal ve PR):**
 
@@ -1141,15 +1214,16 @@ giderlerle kâr (§0a "Kenya P11"). P12 yerelde bitti (16 Ara, 0.93.0; §0a "Ken
 4. ~~**P10a:** Genel bakış, Satışlar, Gelir-gider~~ yapıldı (15 Ara, #489 0.90.0; §0a "Kenya P10a"). ~~**P10b:** Giderler,
    Harcamalar, Zayi, Raporlar~~ yapıldı (15 Ara, #492 0.91.0; §0a "Kenya P10b"). ~~**P11:** yabancı şubede KDV
    hariç ciro ve kâr~~ yapıldı (15 Ara, #494 0.92.0; §0a "Kenya P11"). ~~**P10c:** para kapıları~~ yapıldı (16 Ara,
-   yerelde, 0.92.2; §0a "Kenya P10c"). ~~**P12:** para sızıntısı taraması CI'da, sonra kabul
-   kapısına KES~~ yapıldı (16 Ara, yerelde, 0.93.0; §0a "Kenya P12").
-5. **KP-51** (yurt dışı şubede fatura ve muhasebe bağlantısı isteğe bağlı) P9'da denetlendi, kod gerekmedi (§0a "Kenya
-   P9"). **KP-47** (barkod okuyucu bileşeni) araya alınabilir. **Perakende kataloğu** KP-20'den başlar (KP-20b, KP-21, KP-23); **mağaza stoğu** (Dalga 2b:
-   KP-45 … KP-56) KP-20'den sonra.
+   #497 0.92.3; §0a "Kenya P10c"). ~~**P12:** para sızıntısı taraması CI'da, sonra kabul
+   kapısına KES~~ yapıldı (16 Ara, #499 0.93.0; §0a "Kenya P12").
+5. Kalanlar 16 Aralık planının dilimlerinde: §0 "Sıradaki (16 Aralık planı)". KP-51'in denetimi P9'da bitti (bilgi kartı
+   PN04'te); barkod okuyucu (KP-47), perakende kataloğu (KP-20, KP-21, KP-23) ve mağaza stoğu (KP-45 … KP-56) ana dalda
+   (§0a); KP-20b'nin panel payı PN07.
 
 **Bilinen küçük açıklar:** şube seçici başka sekmede değişince gezinmede eski değerini gösterir (para biçimini
 etkilemez); adreslerin hepsi öbür şubeye bağlıyken sabah işi "kısmen" sayılır; zil eyleminde şube seçimi kütüğü her
-çağrıda okur (eski davranış); yurt dışı şubenin çalışanı Türkiye'nin SGK oranlarıyla hesaplanır (ülkeye göre bordro ayrı iş).
+çağrıda okur (eski davranış): üçü PN16'da. Yurt dışı şubenin çalışanı Türkiye'nin SGK oranlarıyla hesaplanır (ülkeye göre
+bordro şimdi değil, S-09).
 
 ## Sürekli stok: "Açılışa ekle" (16 Aralık 2026, 0.94.0, dal `stok-acilis-ekle`)
 
@@ -1245,7 +1319,6 @@ etkilemez); adreslerin hepsi öbür şubeye bağlıyken sabah işi "kısmen" say
 | Ne | Ne yapılır |
 | --- | --- |
 | **Marina yerel ikizlerinde tam yetki (sahip, 8 Ara 00:0x)** | Elle "Uygula", onay ve ürün ürün düzeltme sormadan yapılır. Ücret değiştiren satırda önce neden giderilir (seçenek bağlanır, fiyat eşitlenir), sonra uygulanır; her uygulama yedekli. Tuzla'ya ikiz işlemi yapılmaz |
-| **Marina'da Kenya ürünleri iki kez satışta** | Uzaktan'dan eklenen 16 yerel kopya + panelden gelen aynıları. Yerel kopyalara sahibin açık "evet"i olmadan dokunulmaz (§5); geri alınır (Kasada gizli › Geri koy) |
 | Panelden Marina'ya eklenen ürün kasaya, uygulamaya ve QR'a gitmez | Marina karma kipte; GEÇİŞ Marina'ya dek (§4) |
 | `lafpos` projesinde `ELEVENLABS_API_KEY` boş | Kasa asistanının sesli kısmı kapalı ve zararsız; sahip girer (§5) |
 | Telefonda (Uzaktan) "Tümü" seçiliyken işlem gönderilmez | Önce şube seçilir |
@@ -1258,9 +1331,6 @@ etkilemez); adreslerin hepsi öbür şubeye bağlıyken sabah işi "kısmen" say
 Her iş: uygula → (gerekirse) bağımsız inceleme → düzelt → fark okunur → CI yeşil → birleştir → yokla → günlük. Ajan CI'ı
 beklemez, tek rapor verir; CI'ı ana oturum izler. Effort: koordinasyon ve salt okuma medium, canlıya/paraya/stok değerine
 dokunan iş high, inceleme xhigh.
-
-**Şimdi sürenler:** Marina'nın 0.46.0'ı açılınca kurması. Panel zinciri ve #444 birleşti (§1). Kenya programının sıradaki
-PR'ları başka oturumda: panel #445, kasa #319, #320 (taslak).
 
 **Önce bu (10 Ara):** 1 ve 4 tamam (9 Ara 22:5x okundu: 70 satır 8 Ara 22:05'te yedekle uygulandı; Tuzla 0.42.0 kurdu).
 2 ve 3 Marina kasası çevrimiçiyken yapılır (9 Ara gece kapalıydı).
@@ -1280,7 +1350,7 @@ PR'ları başka oturumda: panel #445, kasa #319, #320 (taslak).
 
 Sahibin bu konudaki yetkisi §2'de ("Marina yerel ikizlerinde tam yetki"): sormadan yapılır.
 
-**Sıradaki:** aşağıdaki tablodaki ilk açık satır.
+**Sıradaki:** §0 "Sıradaki (16 Aralık planı)". Aşağıdaki tablonun açık satırları orada dilime bağlandı (satırın notunda).
 
 **Sırayla (alt ajana verilir):**
 
@@ -1288,7 +1358,7 @@ Sahibin bu konudaki yetkisi §2'de ("Marina yerel ikizlerinde tam yetki"): sorma
 | --- | --- | --- | --- | --- |
 | 1b | 6-3b'den kalan küçük artıklar | — | — | **#407 birleşti, 0.55.5, göç 0123, 6 Ara** ✓: (a) geri yükleme istisnası işlem-yerel ayarla değil, aynı işlemin kimliğiyle (`created_txid`); (b) "yalnız son mühürlü dönem" ve "fotoğraf şart" veritabanında da denetleniyor. (c) #402 ve (d) #404 önceden birleşti |
 | 2 | "Eksik sayımda dönem sessizce uzar" + 2b küçükleri | — | — | **#399 birleşti, 0.55.1, 5 Ara** ✓ |
-| 3 | Paraşüt: kapalı ayda değişen fatura kilitlenir, onaya düşer (soru 12) | — | — | **#411 birleşti, 0.57.2, 6 Ara** ✓. Kalan açıklar (ayrı iş): Paraşüt gider faturası olmadan e-faturadan açılmış kaydın e-faturası değişince kapalı ayda hâlâ yazılır; tevkifatlı e-faturada boş KDV doldurma (DONEM-KAPANISI §2) |
+| 3 | Paraşüt: kapalı ayda değişen fatura kilitlenir, onaya düşer (soru 12) | — | — | **#411 birleşti, 0.57.2, 6 Ara** ✓. Kalan iki açık #418 ve #419 ile kapandı ✓ |
 | 3b | #411'in üçüncü incelemesinden kalan 4 küçük not (para yanlış yazılmaz): İşlem geçmişi satırı 500 karakterde kesiliyor; bekleyen not birikince 1000 karakteri aşabilir; eski bir kayıttaki sahibin elle yazdığı not metninin silinme riski; "bekleyen değişiklik kalmadı / yazıldı" sözlerinin hangi durumda çıktığı | — | — | **#414 birleşti, 0.58.1, 6 Ara** ✓: işlem geçmişi satırı dönem ve tutarlarla başlar, kalemler sonda ve 500 karaktere sığdığı kadar ("ve N kalem daha"); sonuçlanan söz kısalır (değişenler ve "yazılması için …" çıkar), aynı kısa söz bir kez kalır (dört kapan-aç döngüsünde not 1000'in altında, pencere kaydeder); bekleyenin başı silinmişse eski sonuçlanmış sözden başlanmaz, sahibin metni kalır; ürün bilgisi gelmeyen çalışmada geri alınan değişiklik "kalmadı" der. Testler `tests/parasut-esitleme-db.test.ts` |
 | 5 | **Hesap kuralı sürüm 3'ün üç noktası doğrulandı ✓** (5 Aralık; DEVAM › Bilinen açıklar): (1) bordro ayarı kapalı sürüm 3 ayını kaydırabilir ama bugün yazan kod yok, #7 kilidi de eklemeli; (2) Ayarlar cümlesi, AYARLAR §7 ve SUBE kayıt tablosu eski (düzeltmesi 5b); (3) süren ayda Tümü − Σ şube hücre başına en çok 1 kuruş, personel bölümü ve kârda 2 kuruşa çıkabilir; hata değil | — | — | Kalanı 5b ve #7'de |
 | 5b | Sürüm 3 metinleri | küçük | medium | **#401 birleşti, 0.55.2, 5 Ara** ✓ (para hesabı değişmez). Yapılanlar: Ayarlar › Personel yemek kartı'nın SGK cümlesi bu ay sürüm 3'teyse "tam zamanlı personeli bu oranlarla değil, yılın bordro kuralıyla" der, değilse "her ayı kendi oranıyla" (sürüm 3 ayı varsa parantezle); "yasal orandan farklı" uyarısı Maaşlar'la aynı yardımcıyla (`src/lib/month-settings.ts` `sgkRateMonths`) sürüm 3 aylarını saymaz, ay listesi motordan (`model.yasalBordroAt`, Maaşlar sayfasıyla aynı kaynak); `docs/AYARLAR.md` §3/§7 (kayıt reddeder, bordro ayarı #7'de, bölüm/kâr 2 kuruş), `docs/SUBE.md` Personel satırı, DEVAM › Bilinen açıklar 2, asistan bilgisi yenilendi. Testler `tests/ay-ayarlari.test.ts` (sürüm 3 ayında uyarı yok, sürüm 2 ayında var), `tests/surum3-kapali-ay.test.ts` |
@@ -1300,16 +1370,16 @@ Sahibin bu konudaki yetkisi §2'de ("Marina yerel ikizlerinde tam yetki"): sorma
 | 6e | KT1 gün sonu fotoğrafı eksik notu | — | — | ✓ eksik fotoğraf `asilpos_day_ends.missing` "photo" (`src/lib/asilpos/gun-sonu.ts`), Günden güne'de "Gün sonu fotoğrafı yok" rozeti (`src/app/panel/kasa/cash-history.tsx`), Bugün'de personelin işi, e-postada fotoğraf durumu; testler `tests/asilpos-gun-sonu-tam.test.ts` "Eksikler: … fotoğraf …", "Bugün: AsilPOS gününün raporu fotoğraf bekliyorsa …" |
 | 6f | TERİM-1 kasa düğmelerinin yeni adları | — | — | ✓ `src/lib/asilpos/kasa-yollari.ts` `KASA_MENU_DUGMELERI` (yeni ad, parantezde eski kasanın adı); test `tests/gorunen-adlar.test.ts` "kasa yolu sabitleri …". İsteğe bağlı küçük artık (para yok): iki kasa 0.33.x'te olduğundan "eski kasada …" ekleri (Şube › Menünün kaynağı kartı, `src/lib/menu/pos-menu.ts`) ileride sadeleşebilir; sahip istemedikçe sıraya girmez |
 | 7 | Nakit planının üç eski Vergi ayarı Ayarlar › Personel'e | — | — | **#408 birleşti, 0.56.0, 6 Ara** ✓ (Ayarlar › Personel bordrosu kartı; kapanmış sürüm 3 aylarının kilidi; Tuzla ve Marina kişileri birlikte) |
-| 8 | P6: sabit listeler ekrandan düzenlenebilsin (DEVAM › P6) | orta | medium | Göçlü |
-| 9 | AS1-3 asistan işlem dalgası (`docs/planlar/asistan-2.md`) | büyük | high | PEL-3b (**#409, 0.57.0** ✓) ve L9-b ölü yollar (**#406, 0.55.6** ✓) 6 Ara birleşti |
-| 10 | ŞUBE-SABİTLE'nin siteye toplu yazımı | orta | high | #392 girdikten sonra (aynı fiyat alanı) |
+| 8 | P6: sabit listeler ekrandan düzenlenebilsin (DEVAM › P6) | orta | medium | Göçlü; DP5, DP6, DP7 |
+| 9 | AS1-3 asistan işlem dalgası (`docs/planlar/asistan-2.md`) | büyük | high | PEL-3b (**#409, 0.57.0** ✓) ve L9-b ölü yollar (**#406, 0.55.6** ✓) 6 Ara birleşti; AS1-1…3: DP11, DP12, DP13 |
+| 10 | ŞUBE-SABİTLE'nin siteye toplu yazımı | orta | high | DP10; canlı site fiyatına yazar, birleştirmeden önce sahibe sorulur |
 | 11 | Siteye bağlamada fiyat işleri (a) Tuzla'nın elle fiyatı, (b) kalem bölünmesinde kalan boyun fiyatı, (c) ileri tarihli satırların sessizce silinmesi | — | — | **#410 birleşti, 0.57.1, 6 Ara** ✓ (üç bağımsız inceleme; sahibin 10. ve 11. soru yanıtıyla) |
-| 11b | #410'dan kalan küçükler (üçüncü incelemenin notları; canlıda seyrek): N1 bağı kalkan M sonra iki boyuyla başka bir site kalemine bağlanırsa sitenin ileri tarihli M satırı (`source='site'`) kalır, ertesi gün kasada eski planlı fiyat satılabilir (bir sonraki tam çekme siler; birleşme satırları `source='panel'` yazılsın ya da bağ alırken ileri tarihli bütün satırlar silinip önizlemede sayılsın); N3 M'nin adı ya da boyu değişip yeni kaleme çıkıp geri dönünce şube M fiyatı tabana düşer (yeni kalem açılınca M'nin satırları taşınsın); N4 aynı anda silme ve ad değişikliğinde L iki kez çevrilebilir (`deleteProduct` işlem içindeki `delete … returning` değerini kullansın); N2 yalnız metin (sitenin kendi "tabana dön" planı için yersiz "uygulanmayacak" uyarısı). Ayrıca kapsam dışı, ana dalda da var: bağsız iki boylu üründe yalnız bir boyun adı değişince o boy şube üyeliği olmayan yeni kaleme geçip kasa menüsünden düşüyor | küçük–orta | high | **#415 birleşti, 0.58.2, 6 Ara** ✓ (inceleme bulgusu da düzeldi: iki boyun adı önce M değişince L'nin şube fiyatı yeni kaleme yazılır): N1 birleşme satırı `panel` yazılır, bağ alırken ileri tarihli bütün satırlar silinir ve önizlemede sayılır; N2 sitenin aynı anda aynı fiyatlı kendi planı söylenmez; N3 yeni kaleme çıkan boyun şube fiyatları taşınır; N4 silme kalemi ve boyu `delete … returning`'den okur. Testler `tests/marina-bagla-fiyat-db.test.ts` "11b". Kapsam dışı madde (yeni kalemin şube üyeliği) duruyor. **#415 incelemesinin kalan bulgusu #417 ile kapandı (0.58.3, 7 Ara)** ✓. **#417'den kapsam dışı kalan (M'nin fiyatı L yuvasında M sütunundan okunuyordu) #423 ile kapandı (0.60.2, 7 Ara)** ✓. Para; bağımsız inceleme. `src/server/menu/sale-items.ts`, `src/server/actions/products.ts`. Eski bölünmüş tek L'li kalemler için tek seferlik göç sahibin kararında (§5 soru 13) |
+| 11b | #410'dan kalan küçükler (üçüncü incelemenin notları; canlıda seyrek): N1 bağı kalkan M sonra iki boyuyla başka bir site kalemine bağlanırsa sitenin ileri tarihli M satırı (`source='site'`) kalır, ertesi gün kasada eski planlı fiyat satılabilir (bir sonraki tam çekme siler; birleşme satırları `source='panel'` yazılsın ya da bağ alırken ileri tarihli bütün satırlar silinip önizlemede sayılsın); N3 M'nin adı ya da boyu değişip yeni kaleme çıkıp geri dönünce şube M fiyatı tabana düşer (yeni kalem açılınca M'nin satırları taşınsın); N4 aynı anda silme ve ad değişikliğinde L iki kez çevrilebilir (`deleteProduct` işlem içindeki `delete … returning` değerini kullansın); N2 yalnız metin (sitenin kendi "tabana dön" planı için yersiz "uygulanmayacak" uyarısı). Ayrıca kapsam dışı, ana dalda da var: bağsız iki boylu üründe yalnız bir boyun adı değişince o boy şube üyeliği olmayan yeni kaleme geçip kasa menüsünden düşüyor | küçük–orta | high | **#415 birleşti, 0.58.2, 6 Ara** ✓ (inceleme bulgusu da düzeldi: iki boyun adı önce M değişince L'nin şube fiyatı yeni kaleme yazılır): N1 birleşme satırı `panel` yazılır, bağ alırken ileri tarihli bütün satırlar silinir ve önizlemede sayılır; N2 sitenin aynı anda aynı fiyatlı kendi planı söylenmez; N3 yeni kaleme çıkan boyun şube fiyatları taşınır; N4 silme kalemi ve boyu `delete … returning`'den okur. Testler `tests/marina-bagla-fiyat-db.test.ts` "11b". Kapsam dışı madde (yeni kalemin şube üyeliği) duruyor: DP3. **#415 incelemesinin kalan bulgusu #417 ile kapandı (0.58.3, 7 Ara)** ✓. **#417'den kapsam dışı kalan (M'nin fiyatı L yuvasında M sütunundan okunuyordu) #423 ile kapandı (0.60.2, 7 Ara)** ✓. Para; bağımsız inceleme. `src/server/menu/sale-items.ts`, `src/server/actions/products.ts`. Eski bölünmüş tek L'li kalemler için tek seferlik göç sahibin kararında (§5 soru 13) |
 | 12 | **Uzaktan'da menüden fiyat düzenleme (sahibin 5 Ara isteği: menüye dokununca fiyat değişsin, kasada en geç 2 dakikada).** P1 panel **#412 birleşti, 0.58.0, 6 Ara** ✓ (Tuzla değişince Marina sabitlenir; "birlikte" yalnız sahip; `oku` yanıtında `takipci` yetenek alanı). K1 kasa **#298 birleşti, kasa 0.34.0, 6 Ara, iki kasada kurulu** ✓: menüde dokun-düzenle (siteye ya da panele bağlı ürün ve yalnız kasadaki ürün), büyük değişiklik uyarısı, Tuzla için iki seçenek, "Kasaya geçti" kanıtı, hızlı komut yolu (kasa 20–30 sn'de bir Uzaktan'a sorar; Uzaktan açıkken komut ~10–25 sn'de kasada), panel yazım süresi 45 sn. **Dalga 2 birleşti (panel #421 0.60.0, kasa #301 0.36.0, 7 Ara)** ✓: Tuzla'da zamanlı fiyat ve bekleyen fiyatı iptal, iki şubeyi tek pencereden, ürün görseli düğmesi, toplu % değişikliği. Not: Marina'da kasada görünen 119 ürün kasada açılmış yerel kopya (siteye bağlı 101'i gizli; İKİZ bekliyor), Tuzla'da 28 yerel ürün: bunların fiyatı yalnız komutla gider | büyük | high | Tasarım ve haritalar oturum scratch'indeydi (kalıcı değil); kasa deposunun `docs/UZAKTAN-YONETIM.md`'si K1 ile güncellendi |
 | 12b | **Marina İKİZ-OTO onayı** (yalnız Marina; Tuzla'ya verilmez). Kasa 0.34.1 Marina'da kurulunca Uzaktan › Kasa › Yerel ikizler'de önce "Kuru çalıştır" (sonuçta "gösterilemedi" uyarısı olmamalı), sonra "Gün kapalıyken kendiliğinden uygula › Onay ver"; kasa sonraki gün kapanışında uygular. **Elle "Uygula"ya basılmaz.** Ertesi sabah sonuç okunur, DURUM.md'ye yazılır; sonra notlu satırlar ve KASA-TEMİZ ürün ürün (§3) | küçük | medium | 7 Ara: 27 satır uygulandı ✓. 8 Ara: notlar Uzaktan'dan giderildi, 70 satıra onay verildi ✓; sonuç gün kapanışından sonra okunur. Kalan: L'AF CHOCOLATE, Burger Yiyelim MEDIUM TEA, LOTUS MAGNOLYA fiyatı |
-| 13 | Panelde "gelecek hafta vardiya çizelgesi yazılmadı" uyarısı (6 Ara sabah işi): çizelge yazılır ya da uyarının yerinde olup olmadığı okunur | küçük | medium | Veri işi olabilir (sahip/yönetici yazar) |
-| 14 | Görünüm: AsilPOS yönetim kiti (0.62.0) | büyük | medium | #427 birleşti (7 Ara 21:43); uygulama kipi #428 birleşti (22:07, 0.63.0); grafikler ve profil kartı #431 birleşti (8 Ara 01:12, 0.64.0). Kalan küçükler (sırası gelince): sayfa kodunda elle yazılmış ~430 köşe sınıfı (`rounded-lg/xl/2xl`; iç karolar, satırlar, fotoğraflar) kite tek tek bakılmadı, ortak bileşenler ve kabuk kitte; aynı görünümde iki ana düğme 39 ekranda Playwright ile sayıldı ve düzeldi (TASARIM.md §1 kuralı); uzun sayfalarda ayrı bölümlerin kendi kaydı (Ayarlar, Kasa'nın şube kartları, Tutarlılık) bilerek birer ana düğme; Gelir-gider'in telefondaki ay çubukları 23 px genişlikte (12 ay 343 px'e sığsın diye, 24'ün 1 px altı) |
-| son | L9-d büyük dosyaları bölme (`engine.ts`, `schema.ts`) | büyük | medium | En sona; çakışma çok |
+| 13 | Panelde "gelecek hafta vardiya çizelgesi yazılmadı" uyarısı (6 Ara sabah işi): çizelge yazılır ya da uyarının yerinde olup olmadığı okunur | küçük | medium | Veri işi olabilir (sahip/yönetici yazar); sahipte |
+| 14 | Görünüm: AsilPOS yönetim kiti (0.62.0) | büyük | medium | #427 birleşti (7 Ara 21:43); uygulama kipi #428 birleşti (22:07, 0.63.0); grafikler ve profil kartı #431 birleşti (8 Ara 01:12, 0.64.0). Kalan küçükler (sırası gelince): sayfa kodunda elle yazılmış ~430 köşe sınıfı (`rounded-lg/xl/2xl`; iç karolar, satırlar, fotoğraflar) kite tek tek bakılmadı, ortak bileşenler ve kabuk kitte; aynı görünümde iki ana düğme 39 ekranda Playwright ile sayıldı ve düzeldi (TASARIM.md §1 kuralı); uzun sayfalarda ayrı bölümlerin kendi kaydı (Ayarlar, Kasa'nın şube kartları, Tutarlılık) bilerek birer ana düğme; Gelir-gider'in telefondaki ay çubukları 23 px genişlikte (12 ay 343 px'e sığsın diye, 24'ün 1 px altı): DP8, DP9 |
+| son | L9-d büyük dosyaları bölme (`engine.ts`, `schema.ts`) | büyük | medium | En sona; çakışma çok; DP14, DP15 |
 
 **Sahibin yanıtını bekleyen işler** (soru §5 › Sahibe sorular): MK4-b2 → b3 → b4 (ModPOS tablolarının kopyası; ön adım taze tam
 yedek ve yerelde geri yükleme provası, göç önce `lm_yedek_prova`'da); L12 aşama 2 (daraltma göçü, sonra kasada `pos-env` yeni
@@ -1323,15 +1393,14 @@ süre sınırı depoda testle değil deneyle doğrulandı. Canlıdaki stok döne
 
 **Okumalar (5 Ara 23:40, ana oturum, salt okur; sonuçlar §1'de):** kasa sürümleri ve gün sonları iki şubede ayrı ayrı okundu;
 Hata kaydı "güvenlik politikası uygulanabilir" dedi, `CSP_ENFORCE=1` sahibin yetkisiyle girildi ve 6 Ara'da doğrulandı. **Sıradaki
-okumalar:** kasa 0.36.0'ın iki kasada kurulumu (Uzaktan › Merkez; akşam ve sabah birer kez, yoklama yok); Marina İKİZ-OTO
-(#12b); sonra notlu satırlar ve KASA-TEMİZ ürün ürün; GEÇİŞ ölçütü (c) ürünsüz POS satırı ≈ 0 (hiç ölçülmedi); ModPOS ürünleri ay ay ve Tuzla geçmiş
+okumalar:** Marina İKİZ-OTO (#12b); sonra notlu satırlar ve KASA-TEMİZ ürün ürün; GEÇİŞ ölçütü (c) ürünsüz POS satırı ≈ 0 (hiç ölçülmedi); ModPOS ürünleri ay ay ve Tuzla geçmiş
 cirosu (Uzaktan › Raporlar).
 
 **Ön koşul bekleyenler:**
 
 | İş | Bekliyor |
 | --- | --- |
-| **GEÇİŞ Marina** ("Menüyü tamamen panelden al", yalnız Marina; geri alma "Menüyü yine siteden al") | Marina fiyat düzeltmesi ✓ (#392, 0.54.1). Beş ölçüt: (a) "Yalnız sitede" 0 ✓, (b) "Şubesiz" 0 ✓, (e) fiyat iki kasada ≤ 5 dk ✓ (4 Ara 17:4x); (d) ikiz engeli yok: Marina İKİZ-OTO uygulandı ✓ (27 satır), kalan 72 notlu satır + 16 Kenya kopyası kararı (şube sayfası "99 engel"); (c) ölçülecek |
+| **GEÇİŞ Marina** ("Menüyü tamamen panelden al", yalnız Marina; geri alma "Menüyü yine siteden al") | Marina fiyat düzeltmesi ✓ (#392, 0.54.1). Beş ölçüt: (a) "Yalnız sitede" 0 ✓, (b) "Şubesiz" 0 ✓, (e) fiyat iki kasada ≤ 5 dk ✓ (4 Ara 17:4x); (d) ikiz engeli yok: Marina İKİZ-OTO uygulandı ✓ (27 satır), kalan 72 notlu satır (şube sayfası "99 engel"; 16 Kenya kopyası sahibin 14 Aralık kararıyla satışta kalır); (c) ölçülecek |
 | GEÇİŞ Tuzla | Marina panelde 1–2 gün sorunsuz; P5-Ş1-b tamam (0.50.0) |
 | Ş-E5 (uygulamada şube ayrımı), S7 / Ş-E12 (Marina'da online sipariş) | İki GEÇİŞ'ten sonra; mobilde şube menülü mağaza derlemesi sahibin hesabından |
 | B1 bağlantısız akışlar envanteri (`docs/planlar/baglantisiz-akislar.md`, yazılacak) | GEÇİŞ Marina'dan sonra |
@@ -1343,18 +1412,18 @@ cirosu (Uzaktan › Raporlar).
 
 **Küçük artıklar:**
 - **Paraşüt kapalı ay boşlukları #418, #419 ve #423 ile kapandı** ✓. Küçük iz: başı silinmiş eski söz notta kesik kalır,
-  yeni söz arkasına eklenir (yalnız metin).
+  yeni söz arkasına eklenir (yalnız metin): DP4.
 - **Şirket kartı kalanları #425 ile kapandı** ✓. Kalan: kasa kart harcaması yokken alanı hiç göndermiyor; kasada günün tek
   kart harcaması silinirse panel o kaydı kaldırmaz (kasada alan bir kez gönderildiyse sonra `[]` gönderilmeli; kasa işi,
-  küçük). Kategorisiz harcamanın Aylık harcamalar'daki uyarısı mağaza paketinde yapıldı (0.81.0; §0a).
+  küçük: kasanın DK1'i). Kategorisiz harcamanın Aylık harcamalar'daki uyarısı mağaza paketinde yapıldı (0.81.0; §0a).
 - **Ürün görseli (#424, kasa #302):** kalan: fotoğraf yükleme için Cloudflare R2 kovası ve anahtarı sahipte (gelince panele
   `URUN_GORSEL_S3_*` değişkenleri ve yükleme ekranı); sitede R2'ye (`pub-….r2.dev`) taşınmış fotoğraflar laffogato.net
   kökünde olmadığı için kasaya gitmez (bugün de gitmiyordu); kasa 0.37.0'ı kurmadan önce panelin gönderdiği görsel,
   şubede menü değişmezse (304) sonraki menü değişikliğine kadar görünmez; kasada "Ürün kartlarında görsel" ayarı kapalıysa
   görünmez. Raporlar'da ayın 1'i Pazartesi olan haftada "Bu hafta" kıyası önceki ayla yapılır (patron panelinden farklı
   görünür; ürün kararı).
-- **Başlanmadı:** P6 ve ŞUBE-SABİTLE'nin siteye toplu yazımı (§4 #10); temiz bir oturumda ele alınması önerilir. AS1–3 yapılmadı.
-- Hobby döneminden kalan anmalar (plan artık Pro; davranışı anlattıkları için dokunulmadı, Pro'da sınırın gevşeyip gevşemediği
+- **Başlanmadı:** P6 (DP5–DP7), ŞUBE-SABİTLE'nin siteye toplu yazımı (DP10), AS1–3 (DP11–DP13).
+- Hobby döneminden kalan anmalar (DP1; plan artık Pro; davranışı anlattıkları için dokunulmadı, Pro'da sınırın gevşeyip gevşemediği
   doğrulanmadı): `docs/DEPLOY.md:81` (26 Ekim dağıtım sınırı olayı) ve `:784` ("Hobby esnek"), `docs/BILDIRIMLER.md:161` ve
   `:426`, `docs/HAFTALIK-OZET.md:17`, `docs/KONTROL-LISTELERI.md:274`, `docs/PARASUT.md:986`; `docs/planlar/` altındaki eski
   plan ve denetim belgeleri (BRIEF2, CRITIQUE2, HIZ-OLCUMU, fotograf, haftalik, k5-p7-tasarim, mcp, modpos-api, ops, siparis,
@@ -1384,7 +1453,8 @@ cirosu (Uzaktan › Raporlar).
 5. Yeni şube kurulum sihirbazının (KS1) 9 sorusu (`docs/planlar/ks1-sube-sihirbazi.md`).
 6. Sitedeki e-Arşiv belgesinde muhasebeciye yazılmış 11 soru kalsın mı (MANTIKSIZLAR §3)?
 7. EX1 PR12 kesinti sorusu; EX1 PR16 tahminde takvim günü (~%3 oynar); ST1-9 şube görünümünde mal maliyeti defterden.
-8. Marina'daki 16 yerel Kenya kopyası satıştan kalksın mı (öneri: evet). İkiz düzeltmesinin sonucu #12b'den sonra okunur.
+8. ~~Marina'daki 16 yerel Kenya kopyası satıştan kalksın mı?~~ **Yanıtlandı (14 Ara): satışta kalır** (kasa deposunun
+   `docs/KALANLAR.md`'si).
 9. Kasada gözünüze batan somut bir tasarım kusuru var mı? Varsa gösterin, düzeltilir.
 10. (8 Ara, #433) Şunlar kaldırılsın mı? Kullanılmayan kıyas kartı (`kiyas-card.tsx`), kör sayım kartı (geçiş öncesi için),
     `/panel/sube-ekleme` yönlendirmesi, Ayarlar'daki geriye dönük şube atama kartı, Yardım'daki `ModposOnly` düzeneği,
@@ -1419,7 +1489,6 @@ cirosu (Uzaktan › Raporlar).
   Sentry, mağaza işleri; Gafdigi'deki ModPOS API anahtarının iptali. Kasa: kod imzası sertifikası; şube başına kafe anahtarı; Merkez TOTP.
 
 **Kararlar (hepsinin önerisi var; işi durdurmaz)**
-- Kenya ürünleri QR menüde ve uygulamada olsun mu.
 - Fiyatlar: Java House Cinnamon Cookies 150 mi 169 mu (Marina satırı 169); FİYAT-ONAY paketi (Lotus Magnolya Marina, Crunchy
   Granola, Cinnamon Cookies, Kış Çayı, Protein Shake L 270 ₺).
 - Nakit planında yemek kartı komisyonu kesintiyle mi faturayla mı (şimdi %6 kesinti; "faturayla" → `MEAL_CARD_CUT=0`).

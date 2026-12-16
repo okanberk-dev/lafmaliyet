@@ -24,6 +24,9 @@ Kaynak metnine bakan testler (`assert.match(src, /…/)`) yeni işlerde davranı
 
 ### P6. Excel'den kalan sabit listeler ekrandan düzenlenebilsin (orta)
 
+KALANLAR §0'da üç dilim: DP5 fatura kategorileri, DP6 hammadde kategorileri ve sayım grupları, DP7 sabit giderin grubu
+ve stopajı.
+
 Fatura kategorileri (mal / kafe dışı / demirbaş… rolüyle), hammadde kategorileri ve sayım grupları `src/lib/constants.ts`'te
 sabit (eski tablonun sütunları). `invoice_categories` gibi tablolar + Ayarlar'da düzenleme; mevcut değerler göçle tohumlanır.
 Sabit giderin "Para nereye gitti?" grubu ve stopaj tahmini kalemin adından bulunuyor: kalem kartında seçilsin.
@@ -49,61 +52,20 @@ olduğu iş başlamadan koddan bakılır.
 
 ## Bilinen açıklar ve doğrulanmamışlar (izleme)
 
-- **Hesap kuralı sürümü 3** (personel maliyeti yasal bordrodan, Aralık 2026'dan; üç nokta 5 Aralık 2026'da kodda doğrulandı,
-  açık kalanlar KALANLAR §4'te):
-  1. Bordro ayarı (hesap dönemi başı, SGK işveren elle değeri) kapalı sürüm 3 ayını kaydırabilir: **doğrulandı ✓;
-     kapatıldı (6 Aralık 2026, 0.56.0).** Üç ayar Ayarlar › Personel bordrosu'nda düzenlenir
-     (`src/server/actions/payroll-settings.ts` `savePayrollSettings`, yalnız yönetici, `tax.settings`'e birleştirerek yazar);
-     kayıt yazımdan önce aynı işlemde `src/server/staff-legal-lock.ts` `assertPayrollSettingsKeepClosed`'dan geçer: her
-     kişinin her kapanmış sürüm 3 ayındaki maliyet anahtarı (`legalMonthKey`) eski ve yeni ayarla karşılaştırılır, değişen
-     varsa UserError, hiçbir şey yazılmaz. Koddan doğrulanan: motor iki değeri yalnız sürüm 3 ayında okur (`engine.ts`
-     `legalInputOf` sürüm 1/2'de null): kapalı sürüm 1/2 aylarının rakamı değişmez; asgari ücret desteği motora girmez,
-     yalnız nakit planı. Ayar işletme geneli (Tuzla ve Marina aynı değer). Testler `tests/bordro-ayarlari.test.ts`,
-     `tests/bordro-ayarlari-db.test.ts` (iki şube ayrı); belge `docs/AYARLAR.md` §8.
-  2. Ayarlar'daki "o oranla hesaplar" cümlesi, `docs/AYARLAR.md` §7, `docs/SUBE.md` kayıt tablosu: **doğrulandı ✓, üçü de
-     eski.** Ayarlar `src/app/panel/ayarlar/settings-client.tsx` (Personel yemek kartı kartı) sürüm 3 ayında da "Gelir-gider
-     ve Maaşlar o oranla hesaplar" der; SGK uyarısı (`sgkOffLegal`) Maaşlar'ın tersine sürüm 3 aylarını dışlamaz, salt
-     okunur aya oran girmeyi söyleyebilir (`src/app/panel/personel/staff-editor.tsx` dışlar). AYARLAR §7 "kayıt bunu henüz
-     reddetmiyor" diyor; PR 10-b'den beri reddediyor (`tests/surum3-kapali-ay.test.ts` "şube değişince … reddedilir").
-     SUBE.md "Yazarken hangi şube: gider, personel" tablosunun Personel satırı bu kilidi anmıyor. **Düzeltildi (5b, 0.55.2):**
-     Ayarlar cümlesi sürüm 3 ayında bordro kuralını söyler, uyarı Maaşlar'la aynı yardımcıyla (`src/lib/month-settings.ts`
-     `sgkRateMonths`) sürüm 3 aylarını saymaz; AYARLAR §3/§7 ve SUBE Personel satırı güncel.
-  3. "Tümü" = Σ şube personel hücreleri süren ayda 1 kuruş ayrılabilir: **doğrulandı ✓.** Hücre başına en çok 1 kuruş
-     (geçici test, iki şube, 1–29 açık gün × 4 maaş: sürüm 3'te 348 hücrenin 91'i, sürüm 2'de 75'i ±1 kuruş); ay bitince
-     fark yok (`tests/personel-bordro-surum3.test.ts` "Tuzla, Marina ve Tümü ayrı doğru"). Belgede yazmayan: iki hücre aynı
-     yönde kayınca personel bölümü (ve kâr) 2 kuruş ayrılabilir (örnek: Kasım, 4 açık gün, −2 kuruş). Hata değil
-     (tek kuruş politikası); para etkisi yalnız süren ayın görünümünde en çok birkaç kuruş.
+- **Hesap kuralı sürümü 3** (personel maliyeti yasal bordrodan, Aralık 2026'dan): 5 Aralık 2026'da doğrulanan üç noktanın
+  ikisi kapandı (bordro ayarının kapalı sürüm 3 ayını kaydırması 0.56.0, eski metinler 0.55.2; docs/AYARLAR.md §3, §7, §8).
+  Bilinen, hata değil: süren ayda "Tümü" ile şube personel hücrelerinin toplamı hücre başına en çok 1 kuruş, personel
+  bölümü ve kâr 2 kuruş ayrılabilir; ay bitince fark yok (tek kuruş politikası;
+  `tests/personel-bordro-surum3.test.ts`).
 - **Paraşüt'ten gelen İADE e-faturası:** ilk include reddedilirse (`active_e_document` yok) tedarikçi kartlı içeri alınmış
   İADE eksi gider yazılır (eski davranış). `cardOf` (Tedarikçiler kartı) adla eşleşince kartın vergi nosu gönderenin geçerli
   ve farklı vergi nosuyla çelişse de tedarikçi sayar (kural yalnız `invoicedFrom`'da). Tek eksi fatura eşleşen bütün kayıtları
   kapatır (aynı tedarikçi, ±31 gün, ±1 ₺); döviz iade e-faturası ham tutarıyla ₺ diye görünür; iadenin etiketi sonraki
   eşitlemede müşteri → tedarikçi değişebilir, özette duyurulmaz.
-- **Paraşüt eşitlemesinin kapalı aya yazımı (KALANLAR §4 #3; 5 Aralık 2026 kodda doğrulandı, geçici veritabanında deneme
-  çalıştırılmadı):** kapalı ay denetimi yalnız kaldırma yolunda var (`src/server/parasut/sync.ts` `retire` →
-  `closedMonthOf`, e-faturada `applyEInvoice`); `applyDraft` (`sync.ts` 521–735) kapalı aya hiç bakmaz, `assertMonthOpen`
-  çağrılmaz.
-  1. **Yeni fatura:** kapalı aya tarihli olsa da yazılır (`sync.ts` ~679 insert); `created_at` kapanıştan sonra olduğu için
-     bekler (`src/lib/closed-period.ts` `periodStateOf`), `countedRecords`/`redateLots` (`src/server/data/dataset.ts`
-     231–232) onu hesaptan çıkarır: Gelir-gider, Genel bakış, FIFO partileri ve muhasebe paketi değişmez, kayıt "Kapalı
-     döneme düşenler"e gelir. İstisna: `recomputePurchaseQuantities` (`sync.ts` ~1969) kalemleri faturanın tarihiyle,
-     bekleme süzgeci olmadan sayar; kapalı ayın alınan miktarı (Tutarlılık) değişir (belgede bilinen).
-  2. **Var olan faturanın güncellenmesi:** eşleşen kayda `amount`, `vat`, `payable`, `date` ve kalemler kilitsiz yazılır
-     (`sync.ts` ~622–629, `writeLines`). Kapalı ayda sayılan faturanın tutarı değişirse ayın gideri ve KDV'si, kalemleri
-     değişirse FIFO partileri değişir. Örnek: Ekim kapalı, Tuzla'nın 15 Ekim faturası Paraşüt'te 1.000 ₺ + KDV'den
-     1.500 ₺ + KDV'ye düzeltildi → Tuzla'nın Ekim gideri 550 ₺ artar, Ekim'in sağlaması "Kapanıştan sonra değişti" der.
-     Yeniden tarihleme: kapalı aydan çıkan fatura ayı azaltır; kapanıştan önce açılmış açık ay faturası kapalı aya
-     taşınırsa bekletilmez (`created_at` kapanıştan önce), doğrudan kapalı ayda sayılır. Sağlama yalnız sayı ve ödenecek
-     toplamına bakar: kalem (miktar, FIFO) değişikliğini göremez.
-  3. **Tuzla ve Marina:** kapalı aylar şubesiz, işletme geneli (`parseClosedPeriods`, `donem.kapali`); `applyDraft`
-     hesaptan bağımsız; güncelleme şubeyi değiştirmez. İki şube (ve ayrı Paraşüt hesabı) aynı davranır; etki kaydın
-     şubesinin Gelir-giderine düşer.
-  4. Durum belgeyle tutarlı: `docs/DONEM-KAPANISI.md` §2 ("Eşitlemenin kapalı ayın rakamına hâlâ dokunabildiği yollar")
-     ve §6 ("Paraşüt'te değişen eski fatura kilitlenmez, sağlama uyarısıyla görünür") bunu bilerek bırakıyor; yani hata
-     değil, açık bir karar. Kapatmak isteniyorsa en küçük düzeltme: güncelleme dalında `closedMonthOf(match)` ya da yeni
-     tarih kapalı aydaysa ve tutar/tarih/kalem değişiyorsa bunları yazmamak, `keepInClosedMonth` gibi bir kez not +
-     kontrol (ödeme ipuçları, vade, e-fatura bağı yine yazılır). §6'yı değiştirdiği için önce sahibin kararı, sonra
-     bağımsız inceleme; deneme testi `tests/fatura-tek-islem-db.test.ts` kalıbıyla (sahte Paraşüt, `lm_*` geçici
-     veritabanı) yazılmalı.
+- **Paraşüt eşitlemesinin kapalı aya yazımı:** Paraşüt'te değişen fatura kapalı ayda kilitlenir ve onaya düşer (#411,
+  0.57.2); e-faturadan açılmış kaydın e-fatura değişikliği ve tevkifatlı e-faturada boş KDV #418 ve #419 ile kilitli.
+  Hâlâ kilitsiz iki yol (kapalı ay faturasının kalemlerinin yeniden okunması, bekleyen kaydın alış miktarları):
+  `docs/DONEM-KAPANISI.md` §2 "Eşitlemenin henüz kilitlenmemiş yolları".
 - **Sesli asistan (EL1):** canlı ElevenLabs'te telaffuz sözlüğünün yüklenmesi ve ajana bağlanması, Türkçe sesin alias'ları
   okuyuşu, gerçek tarayıcıda mikrofon (iPhone Safari, Android Chrome) ve canlı ajanla uçtan uca görüşme doğrulanmadı;
   kurulum betiğinin (`scripts/elevenlabs-setup.ts`, önce `--kuru`) PEL-3 ve PEL-4'ten sonra canlıya karşı çalıştırıldığı
