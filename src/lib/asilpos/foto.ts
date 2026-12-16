@@ -33,12 +33,20 @@ export const ASILPOS_PHOTO_TEXT = {
    */
   waiting: "Pavo'dan gün sonu fişini (detaylı Z) alın ve fotoğrafını ekleyin",
   retry: "Fotoğraf okunamadı / yanlış belge, yeniden çekin",
+  /**
+   * Türkiye'nin cihazları (Pavo, ÖKC) olmayan şube (P12; ülkesi TR olmayan, ör. Kenya): banka gün sonu fişi ve yazarkasa Z'si
+   * yok, fotoğraf istenmez (AsilposPhotoNeed.istenmez)
+   */
+  istenmez: "Bu şubede gün sonu fotoğrafı istenmez; rakamlar AsilPOS'tan gelir",
 } as const;
 
 /** Personelin Kasa sayfasının alt başlığı, AsilPOS'un otomatik gününde (rakam girmez, yalnız fotoğraf) */
 export const ASILPOS_STAFF_DESCRIPTION = "Rakamlar AsilPOS'tan geldi; Pavo'dan gün sonu fişini (detaylı Z) alıp fotoğrafını ekleyin.";
 /** Sayım bekleyen AsilPOS günü (gün sonu geldi, rapor yok): rakam henüz yok, rapor AsilPOS'tan gelecek */
 export const ASILPOS_STAFF_WAITING_DESCRIPTION = "Kasa raporu AsilPOS'tan gelecek; Pavo'dan gün sonu fişini (detaylı Z) alıp fotoğrafını ekleyin.";
+/** Türkiye'nin cihazları olmayan şubede (P12; AsilposPhotoNeed.istenmez): fotoğraf istenmez */
+export const ASILPOS_STAFF_DESCRIPTION_CIHAZSIZ = "Rakamlar AsilPOS'tan geldi.";
+export const ASILPOS_STAFF_WAITING_DESCRIPTION_CIHAZSIZ = "Kasa raporu AsilPOS'tan gelecek.";
 /** Aynı iki alt başlık Tuzla'nın Beko'sunda (tokenkablo): Pavo yok, Z raporu Beko yazarkasadan elle alınır */
 export const ASILPOS_STAFF_DESCRIPTION_BEKO = "Rakamlar AsilPOS'tan geldi; Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin.";
 export const ASILPOS_STAFF_WAITING_DESCRIPTION_BEKO = "Kasa raporu AsilPOS'tan gelecek; Beko yazarkasadan alınan Z raporunun fotoğrafını ekleyin.";
@@ -85,8 +93,9 @@ export const ASILPOS_STAFF_WRITE_TEXT = {
 } as const;
 
 /** Personelin alt başlığı: AsilPOS günü değilse null (eski metin); otomatik raporlu gün ya da sayım bekleyen gün */
-export function staffAsilposDescriptionOf(state: { auto: boolean; need?: Pick<AsilposPhotoNeed, "beko"> } | null): string | null {
+export function staffAsilposDescriptionOf(state: { auto: boolean; need?: Pick<AsilposPhotoNeed, "beko" | "istenmez"> } | null): string | null {
   if (!state) return null;
+  if (state.need?.istenmez) return state.auto ? ASILPOS_STAFF_DESCRIPTION_CIHAZSIZ : ASILPOS_STAFF_WAITING_DESCRIPTION_CIHAZSIZ;
   if (state.need?.beko) return state.auto ? ASILPOS_STAFF_DESCRIPTION_BEKO : ASILPOS_STAFF_WAITING_DESCRIPTION_BEKO;
   return state.auto ? ASILPOS_STAFF_DESCRIPTION : ASILPOS_STAFF_WAITING_DESCRIPTION;
 }
@@ -150,12 +159,19 @@ export interface AsilposPhotoNeed {
   count: number;
   /** Cihaz Tuzla'nın Beko'su (tokenkablo): metinler cihazın adını söyler; öbür cihazlarda alan yok */
   beko?: true;
+  /**
+   * Fotoğraf istenmez (P12): şubede Türkiye'nin cihazları (Pavo, ÖKC) yok (`turkiyeCihazi: false`, ülkesi TR olmayan şube)
+   * ve AsilPOS ne banka gün sonu ne yazarkasa belgesi gönderdi. İstenen 0 burada "Pavo'nun sonucu bekleniyor" demek değildir:
+   * fotoğrafsız gün tamamdır. Türkiye şubesinde alan hiç yok
+   */
+  istenmez?: true;
 }
 
-export function asilposPhotoNeed(d: { bankPos: BankPos | null | undefined; okc: PosOkc | null | undefined }): AsilposPhotoNeed {
+export function asilposPhotoNeed(d: { bankPos: BankPos | null | undefined; okc: PosOkc | null | undefined; turkiyeCihazi?: boolean }): AsilposPhotoNeed {
   const slip = Boolean(d.bankPos);
   const z = okcPrintsOwnZ(d.okc);
-  return { slip, z, count: (slip ? 1 : 0) + (z ? 1 : 0), ...(isBekoOkc(d.okc) ? { beko: true as const } : {}) };
+  const count = (slip ? 1 : 0) + (z ? 1 : 0);
+  return { slip, z, count, ...(isBekoOkc(d.okc) ? { beko: true as const } : {}), ...(d.turkiyeCihazi === false && count === 0 ? { istenmez: true as const } : {}) };
 }
 
 /**
@@ -541,7 +557,7 @@ export function photoUnsureText(check: Pick<AsilposPhotoCheck, "rows">): string 
  * yanlış belgeyse yeniden çekmesi. Fotoğrafla AsilPOS'un farkı personele söylenmez (yöneticinin uyarısı)
  */
 export function staffPhotoLine(need: AsilposPhotoNeed, attached: number, check: Pick<AsilposPhotoCheck, "state"> | null): string {
-  if (need.count === 0 && attached === 0) return ASILPOS_PHOTO_TEXT.waiting;
+  if (need.count === 0 && attached === 0) return need.istenmez ? ASILPOS_PHOTO_TEXT.istenmez : ASILPOS_PHOTO_TEXT.waiting;
   if (attached < need.count) {
     if (need.slip && need.z && attached === 0) return `${ASILPOS_PHOTO_TEXT.slip}. ${zPhotoText(need)}`;
     return need.slip && attached === 0 ? ASILPOS_PHOTO_TEXT.slip : zPhotoText(need);
@@ -552,16 +568,17 @@ export function staffPhotoLine(need: AsilposPhotoNeed, attached: number, check: 
 
 /**
  * Fotoğraf tamam mı (günün raporu bitti): istenen sayı eklendi ve okunamadı / yanlış belge değil. Pavo'nun sonucu henüz
- * gelmediyse (istenen 0) fotoğrafsız gün tamam sayılmaz: Pavo'nun fişi gün sonunda basılır, çekilince tamamlanır
+ * gelmediyse (istenen 0) fotoğrafsız gün tamam sayılmaz: Pavo'nun fişi gün sonunda basılır, çekilince tamamlanır. Fotoğraf
+ * istenmeyen şubede (P12, `istenmez`) fotoğrafsız gün tamamdır
  */
 export function asilposPhotoDone(need: AsilposPhotoNeed, attached: number, check: Pick<AsilposPhotoCheck, "state"> | null): boolean {
-  if (need.count === 0 && attached === 0) return false;
+  if (need.count === 0 && attached === 0) return need.istenmez === true;
   return attached >= need.count && check?.state !== "okunamadi";
 }
 
 /** Yöneticinin kısa satırı (ay satırının rozeti, e-posta): "Fotoğraf ↔ AsilPOS: farklı (2)" */
 export function photoCheckText(check: AsilposPhotoCheck | null, need: AsilposPhotoNeed, attached: number): string {
-  if (need.count === 0 && attached === 0) return "bekleniyor (Pavo gün sonu henüz gelmedi)";
+  if (need.count === 0 && attached === 0) return need.istenmez ? "istenmiyor (şubede banka gün sonu ve yazarkasa yok)" : "bekleniyor (Pavo gün sonu henüz gelmedi)";
   if (attached < need.count) return `bekleniyor (${[need.slip && attached === 0 ? "Pavo gün sonu fişi" : null, need.z ? (need.beko ? "Beko yazarkasadan alınan Z raporu" : "yazarkasa Z") : null].filter(Boolean).join(", ") || "fotoğraf"})`;
   if (!check) return "alındı";
   switch (check.state) {

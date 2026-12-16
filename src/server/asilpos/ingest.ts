@@ -12,6 +12,7 @@ import {
   lineSaleItemId,
   parsePosDay,
   posDayCurrency,
+  posDayTutarlari,
   POS_DAY_MAX_BYTES,
   resolvePosLine,
   siteSlotKey,
@@ -20,6 +21,8 @@ import {
 } from "@/lib/asilpos/day";
 import { ASILPOS_AUTO_BY } from "@/lib/asilpos/gun-sonu";
 import { checkAsilposRequest } from "@/lib/asilpos/request";
+import { paraBicimi } from "@/lib/format";
+import { kesirAsar } from "@/lib/para";
 import { longDateTR } from "@/lib/reminders";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { VARSAYILAN_PARA_BIRIMI } from "@/lib/sube-tipi";
@@ -52,8 +55,8 @@ export interface EndpointResult {
 }
 
 /**
- * 503 `currency_not_ready`'nin Retry-After'ı (saniye). Bugünkü kasa başlığı okumaz: 503'ü geçici sayar ve kendi üstel
- * beklemesiyle yeniden dener (AsilPOS deposu server/sync/lafmaliyet.ts); başlık sözleşmenin önerisidir
+ * 503 `currency_not_ready`'nin Retry-After'ı (saniye). Kasa (AsilPOS deposu server/sync/lafmaliyet.ts) 503'ü geçici sayar,
+ * üstel beklemesiyle yeniden dener; başlık beklemeye taban olur
  */
 export const CURRENCY_RETRY_AFTER_S = 3600;
 
@@ -61,10 +64,14 @@ export const CURRENCY_RETRY_AFTER_S = 3600;
  * Para birimi denetimi (KP-8; docs/ASILPOS.md › Para birimi): şubenin para birimi (branches.currency) okunur, hiçbir şey
  * yazılmaz. Önce kabul kapısı: şubenin para birimi GUN_KABUL_PARA_BIRIMLERI'nde değilse ya da yükün para birimi panelin
  * tanımadığı bir kodsa 503 `{ error: "currency_not_ready", currency }` (`currency`: hazır olmayan birim, tanınmayan kod ya
- * da şubeninki) ve Retry-After. 503: kasa onu kendiliğinden yeniden dener, 400 ve 409'u ise kalıcı ret sayıp günü park
- * eder; panel hazır olunca gün kendiliğinden gider. Kapı önce: kapalı kapıda uyuşmazlık da 503 alır. Kapı açıkken yükün para
+ * da şubeninki) ve Retry-After. 503: kasa onu kendiliğinden yeniden dener; panel hazır olunca gün kendiliğinden gider. 409
+ * `currency_mismatch`'i kasa park etmez, alarm çıkarmaz: günde bir ve şube profili gelince yeniden gönderir. 400'ü kalıcı
+ * ret sayar (günü park eder, patrona alarm). Kapı önce: kapalı kapıda uyuşmazlık da 503 alır. Kapı açıkken yükün para
  * birimi (alan yoksa TRY) şubeninkinden başkaysa 409 `{ error: "currency_mismatch", currency, expected }`. Türkiye'nin
- * kasası alanı göndermez: TRY şubesinde TRY sayılır, denetim geçer
+ * kasası alanı göndermez: TRY şubesinde TRY sayılır, denetim geçer; P12'den beri kapı açık olan yabancı para birimli şubeye
+ * alansız yük 409 alır (eskiden 503). Son olarak kesirsiz para biriminde (KES) tutarlar tam sayı olmalı (posDayTutarlari,
+ * kesirAsar): küsuratlı tutar sessizce yuvarlanmaz, 400 `{ error: "invalid", field }` (ilk alanın yolu; hepsi günlüğe, değer
+ * yazılmaz). Türk lirasında bu denetim hiçbir şey reddetmez
  */
 async function currencyRejection(db: DB, branchId: string, day: PosDayPush): Promise<EndpointResult | null> {
   const sent = posDayCurrency(day);
@@ -74,6 +81,12 @@ async function currencyRejection(db: DB, branchId: string, day: PosDayPush): Pro
   const notReady = !isParaBirimi(sent) ? sent : !kabul ? expected : null;
   if (notReady !== null) return { status: 503, body: { error: "currency_not_ready", currency: notReady }, headers: { "Retry-After": String(CURRENCY_RETRY_AFTER_S) } };
   if (sent !== expected) return { status: 409, body: { error: "currency_mismatch", currency: sent, expected } };
+  const para = paraBicimi(expected);
+  const kesirli = posDayTutarlari(day).filter(([, v]) => kesirAsar(v, para)).map(([yol]) => yol);
+  if (kesirli.length) {
+    console.warn("[asilpos] kesirsiz para biriminde küsuratlı tutar, gün yazılmadı:", day.date, expected, kesirli.slice(0, 20).join(", "));
+    return { status: 400, body: { error: "invalid", field: kesirli[0] } };
+  }
   return null;
 }
 
@@ -266,7 +279,8 @@ export async function receivePosDay(
   const expected = input.branchId;
   if (expected === null) return { status: 401, body: { error: "unauthorized" } };
   if (parsed.data.sube && parsed.data.sube !== expected) return { status: 409, body: { error: "wrong_branch", sube: parsed.data.sube, expected } };
-  // Para birimi (KP-8): şubeden sonra; kapı kapalıysa ya da birim tanınmıyorsa 503, uyuşmuyorsa 409. Hiçbir şey yazılmaz
+  // Para birimi (KP-8): şubeden sonra; kapı kapalıysa ya da birim tanınmıyorsa 503, uyuşmuyorsa 409, kesirsiz para biriminde
+  // küsuratlı tutar 400. Hiçbir şey yazılmaz
   const para = await currencyRejection(db, expected, parsed.data);
   if (para) return para;
   const r = await storePosDay(db, parsed.data, now, expected, parsed.iadelerOkunamadi !== undefined ? { iadelerOkunamadi: parsed.iadelerOkunamadi } : {});

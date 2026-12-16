@@ -61,13 +61,25 @@ export const AUTO_FIELDS = [
 ] as const;
 export type AutoField = (typeof AUTO_FIELDS)[number];
 export type AutoValue = number | string | OkcVatLine[] | null;
-export type AutoValues = Record<AutoField, AutoValue>;
+/**
+ * Otomatik değerler. `mobileMoney` (mobil para, M-Pesa; P12) AUTO_FIELDS'ta değil: yalnız şubede mobil para açıkken
+ * (mobilParaAcik) anahtarı vardır; Türkiye günlerinde anahtar hiç yoktur (auto_values ve birleştirme bugünkü gibi)
+ */
+export type AutoValues = Record<AutoField, AutoValue> & { mobileMoney?: number | null };
+/** Birleştirmenin dolaştığı alanlar: AUTO_FIELDS ve şubede mobil para açıkken `mobileMoney` */
+export type MergeField = AutoField | "mobileMoney";
 
 /** Günün cihaz verisi (gövdenin bankPos'u, okc'si ve offDevice'ı; eski AsilPOS'ta yok) */
 export interface AutoDevice {
   bankPos?: BankPos | null;
   okc?: PosOkc | null;
   offDevice?: PosOffDevice | null;
+  /**
+   * Şubede Türkiye'nin cihazları (Pavo banka gün sonu, ÖKC yazarkasa) beklenir mi: şubenin ülkesi TR (P12; Şube ayarları'nın
+   * cihaz listesiyle aynı ayrım, src/lib/branch-settings/groups.ts tillDevicesFor). Verilmezse true (bugünkü davranış).
+   * false iken gelmeyen Banka POS ve yazarkasa belgesi eksik sayılmaz, fotoğraf istenmez; gelirse bugünkü kural işler
+   */
+  turkiyeCihazi?: boolean;
 }
 
 /**
@@ -191,10 +203,13 @@ export function okcAuto(okc: PosOkc | null | undefined): Pick<AutoValues, "okcRe
  */
 export function autoGaps(z: Pick<PosDayZ, "countedCash" | "okcZNo">, device: AutoDevice = {}): { key: string; text: string }[] {
   const out: { key: string; text: string }[] = [];
+  // Türkiye'nin cihazı olmayan şubede (P12) gelmeyen Banka POS ve yazarkasa belgesi boşluk değildir
+  const turkiye = device.turkiyeCihazi !== false;
   const bank = bankPosAuto(device.bankPos, device.okc?.provider);
-  if (bank.gap) out.push({ key: "bankPos", text: bank.gap });
-  if (!device.okc) out.push({ key: "okc", text: GAP_TEXT.okcMissing });
-  else if (device.okc.zReport && !z.okcZNo) out.push({ key: "okcZNo", text: isBekoOkc(device.okc) ? GAP_TEXT.okcZNoBeko : GAP_TEXT.okcZNo });
+  if (bank.gap && (turkiye || device.bankPos)) out.push({ key: "bankPos", text: bank.gap });
+  if (!device.okc) {
+    if (turkiye) out.push({ key: "okc", text: GAP_TEXT.okcMissing });
+  } else if (device.okc.zReport && !z.okcZNo) out.push({ key: "okcZNo", text: isBekoOkc(device.okc) ? GAP_TEXT.okcZNoBeko : GAP_TEXT.okcZNo });
   if (z.countedCash === null) out.push({ key: "countedCash", text: MISSING_LABEL.countedCash });
   return out;
 }
@@ -217,7 +232,8 @@ export function autoMissing(
   photo?: { attached: number; check?: Pick<AsilposPhotoCheck, "state"> | null },
 ): string[] {
   const keys = autoGaps({ countedCash: z.countedCash, okcZNo: z.okcZNo ?? null }, device).map((g) => g.key);
-  if (photo && !asilposPhotoDone(asilposPhotoNeed({ bankPos: device.bankPos, okc: device.okc }), photo.attached, photo.check ?? null)) keys.push("photo");
+  const need = asilposPhotoNeed({ bankPos: device.bankPos, okc: device.okc, ...(device.turkiyeCihazi === false ? { turkiyeCihazi: false } : {}) });
+  if (photo && !asilposPhotoDone(need, photo.attached, photo.check ?? null)) keys.push("photo");
   return keys;
 }
 
@@ -226,13 +242,15 @@ export function autoMissing(
  * cihaz boşluklarının tam metni. Personelden bir şey istemez ("panelden ekleyin" yok): cihazın rakamı AsilPOS'ta alınır,
  * fotoğraf ayrı (asilpos_day_ends.missing)
  */
-export function autoNote(o: { gaps: readonly string[]; carry: string | null; opening?: string | null; closeNote?: string | null; iadeOkunamadi?: boolean }): string {
+export function autoNote(o: { gaps: readonly string[]; carry: string | null; opening?: string | null; closeNote?: string | null; iadeOkunamadi?: boolean; mobil?: string | null }): string {
   const parts = ["AsilPOS gün sonundan otomatik yazıldı."];
   if (o.carry) parts.push(o.carry);
   if (o.opening) parts.push(o.opening);
   if (o.closeNote) parts.push(`Kapanış notu (AsilPOS): ${o.closeNote}.`);
   // Mağaza kasasının önceki gün iadeleri gönderildi ama okunamadı (KP-17a): fark iade kadar yanlış olabilir, sessiz kalmaz
   if (o.iadeOkunamadi) parts.push(IADELER_OKUNAMADI_TEXT);
+  // Mobil para Diğer'i aştığı için yazılmadı (P12, autoMobileOf): sessiz kalmaz
+  if (o.mobil) parts.push(o.mobil);
   if (o.gaps.length) parts.push(`Eksik: ${o.gaps.join(" · ")}.`);
   return parts.join(" ");
 }
@@ -244,7 +262,8 @@ export function autoNote(o: { gaps: readonly string[]; carry: string | null; ope
  * nota yazılır, AsilPOS'taki açılış kalır). `iade`: mağaza kasasının önceki gün nakit iadesi (KP-17a; iadeNakdi, kafede
  * 0): çekmeceden çıktı, gün içinde çıkana katılır (olması gereken kasanınkiyle tutar); "Neye çıktı" notunu sunucu o satırla
  * kurar (`outs.note`; kasanın metni gibi "…, Önceki gün nakit iadesi"). Kasadan çıkanlar'a satır olmaz. `iadeOkunamadi`:
- * kasa bloğu gönderdi ama okunamadı (saklı işaret, IadelerOkunamadi): nakit iade düşülemedi, not bunu söyler
+ * kasa bloğu gönderdi ama okunamadı (saklı işaret, IadelerOkunamadi): nakit iade düşülemedi, not bunu söyler. `mobil`:
+ * şubede mobil para açıksa günün ödemeleri (P12, autoMobileOf; kapalıysa null, `mobileMoney` anahtarı hiç olmaz)
  */
 export function autoValuesOf(
   date: string,
@@ -255,6 +274,7 @@ export function autoValuesOf(
   device: AutoDevice = {},
   iade = 0,
   iadeOkunamadi = false,
+  mobil: readonly Pick<PosPayment, "amount" | "kind">[] | null = null,
 ): AutoValues {
   const check = carryCheck(date, z.openingCash, prevCarry);
   const carry =
@@ -262,6 +282,7 @@ export function autoValuesOf(
       ? `Açılış önceki raporun devrinden ${carryDiffText(check, para)}; AsilPOS'taki açılış yazıldı.`
       : null;
   const opening = asilposOpeningNote(z, carry !== null, para);
+  const mobile = mobil === null ? null : autoMobileOf(mobil, z.other, para);
   return {
     zNo: String(z.zNo),
     okcZNo: z.okcZNo ?? null,
@@ -281,10 +302,32 @@ export function autoValuesOf(
     countedCash: z.countedCash,
     handedOver: 0,
     // Sayım yoksa rapor yazılmaz (sayılan nakdin boşluğu e-postada): not yalnız cihazların boşluklarını söyler
-    note: autoNote({ gaps: autoGaps(z, device).filter((g) => g.key !== "countedCash").map((g) => g.text), carry, opening, closeNote: z.closeNote ?? null, ...(iadeOkunamadi ? { iadeOkunamadi } : {}) }),
+    note: autoNote({
+      gaps: autoGaps(z, device)
+        .filter((g) => g.key !== "countedCash")
+        .map((g) => g.text),
+      carry,
+      opening,
+      closeNote: z.closeNote ?? null,
+      ...(iadeOkunamadi ? { iadeOkunamadi } : {}),
+      ...(mobile?.note ? { mobil: mobile.note } : {}),
+    }),
     bankPos: bankPosAuto(device.bankPos).value,
     ...okcAuto(device.okc),
+    ...(mobile ? { mobileMoney: mobile.value } : {}),
   };
+}
+
+/**
+ * Otomatik raporun mobil parası (P12; docs/KASA-RAPORU.md › Mobil para): AsilPOS'un mobil para ödemelerinin toplamı
+ * (`kind: "mobil"`, kasa onları `zField: other` ile gönderir: Diğer'in içindeki pay). Hiç yoksa 0 (alan boş yazılır). Kasa
+ * raporunun kuralı (mobileMoneyError: 0 ≤ mobil ≤ Diğer) aşılırsa yazılmaz (`value` null: birleştirme kayıtlı değere
+ * dokunmaz) ve not nedenini söyler. Yalnız şubede mobil para açıkken çağrılır
+ */
+export function autoMobileOf(payments: readonly Pick<PosPayment, "amount" | "kind">[], other: number, para: ParaBicimi): { value: number | null; note: string | null } {
+  const sum = kurus(payments.reduce((a, p) => a + (p.kind === "mobil" ? p.amount : 0), 0));
+  if (sum - other >= 0.005) return { value: null, note: `Mobil para yazılmadı: AsilPOS'taki mobil para ödemeleri (${para.money(sum)}) Diğer'den (${para.money(other)}) büyük.` };
+  return { value: sum, note: null };
 }
 
 /**
@@ -333,22 +376,37 @@ const same = (a: AutoValue | undefined, b: AutoValue | undefined) =>
  * (personel ya da yönetici düzeltti) kayıtlı kalır. Yeni değer boşsa (ör. sayım yok) kayıtlı kalır. `auto`: bundan
  * sonra karşılaştırılacak otomatik değerler (korunan alanda eskisi)
  */
-export function mergeAuto(current: AutoValues, lastAuto: AutoValues, next: AutoValues): { values: AutoValues; auto: AutoValues; changed: AutoField[]; kept: AutoField[] } {
-  const values = { ...current };
-  const auto = { ...lastAuto };
-  const changed: AutoField[] = [];
-  const kept: AutoField[] = [];
-  for (const f of AUTO_FIELDS) {
+export function mergeAuto(current: AutoValues, lastAuto: AutoValues, next: AutoValues): { values: AutoValues; auto: AutoValues; changed: MergeField[]; kept: MergeField[] } {
+  // Mobil para (P12) yalnız `next` taşıyorsa (şubede açık) dolaşılır; Türkiye günlerinde alan listesi ve nesneler bugünkü
+  // gibi. Boş kayıtlı değer ve eski otomatik değerde olmayan anahtar 0 sayılır (raporun boş mobil parası 0'dır, mobileMoneyOf)
+  const mobil = "mobileMoney" in next;
+  const cur: AutoValues = mobil ? { ...current, mobileMoney: current.mobileMoney ?? 0 } : current;
+  const last: AutoValues = mobil ? { ...lastAuto, mobileMoney: lastAuto.mobileMoney ?? 0 } : lastAuto;
+  const values = { ...cur };
+  const auto = { ...last };
+  const changed: MergeField[] = [];
+  const kept: MergeField[] = [];
+  const fields: readonly MergeField[] = mobil ? [...AUTO_FIELDS, "mobileMoney"] : AUTO_FIELDS;
+  for (const f of fields) {
     if (next[f] === null && f !== "cashOutNote" && f !== "offRevenue" && f !== "discounts") continue;
-    if (!same(current[f], lastAuto[f])) {
-      if (!same(current[f], next[f])) kept.push(f);
+    if (!same(cur[f], last[f])) {
+      if (!same(cur[f], next[f])) kept.push(f);
       continue;
     }
-    auto[f] = next[f];
-    if (!same(current[f], next[f])) {
-      values[f] = next[f];
+    auto[f] = next[f] as never;
+    if (!same(cur[f], next[f])) {
+      values[f] = next[f] as never;
       changed.push(f);
     }
+  }
+  // Yeni mobil para birleşmiş raporun Diğer'ini aşarsa (Diğer elle düşürülmüş) yazılmaz: kasa raporunun kuralı (0 ≤ mobil ≤
+  // Diğer) bozulur, sonraki her elle kayıt reddedilirdi. Kayıtlı değer kalır, alan korunan sayılır
+  const mobilAsar = (v: AutoValues) => typeof v.mobileMoney === "number" && typeof v.other === "number" && v.mobileMoney - v.other >= 0.005;
+  if (mobil && changed.includes("mobileMoney") && mobilAsar(values)) {
+    values.mobileMoney = cur.mobileMoney;
+    auto.mobileMoney = last.mobileMoney;
+    changed.splice(changed.indexOf("mobileMoney"), 1);
+    kept.push("mobileMoney");
   }
   return { values, auto, changed, kept };
 }
@@ -490,6 +548,12 @@ export interface DayEndMail {
   bankPos?: BankPos | null;
   /** Gün sonu tam: yazarkasanın cihaz belgeleri (gövdenin okc'si; yoksa null) */
   okc?: PosOkc | null;
+  /**
+   * Şubede Türkiye'nin cihazları beklenir mi (AutoDevice.turkiyeCihazi; P12). false iken "Cihazlar ve fotoğraf" bölümü
+   * yalnız gelen cihazı ve istenen ya da eklenen fotoğrafı yazar (gelmeyen Pavo ve yazarkasa boşluk değildir); hiçbiri
+   * yoksa bölüm yok. Verilmezse true (bugünkü bölüm)
+   */
+  turkiyeCihazi?: boolean;
   /** Gün sonu tam: istenen gün sonu fotoğrafı, eklenen sayı ve fotoğraf ↔ AsilPOS karşılaştırması (verilmezse bölüm yok) */
   /** `reads`: fotoğraf başına okunan satırlar (okcReadRows); yoksa bölüm yok */
   photo?: { need: AsilposPhotoNeed; attached: number; check: AsilposPhotoCheck | null; reads?: readonly (readonly [string, string])[][] } | null;
@@ -766,6 +830,7 @@ export function dayEndSections(m: DayEndMail, para: ParaBicimi): { title: string
     ...(!inZ(offLine) ? ([["Ödenmez / ikram (Z)", para.money(z.offRevenue)]] as [string, string][]) : []),
     ["İkram edilen", m.ikram.length ? `${ikramQty} adet · menü değeri ${para.money(ikramValue)}` : "yok"],
   ];
+  const devices = m.bankPos !== undefined || m.okc !== undefined || m.photo ? deviceRows(m, para) : [];
   return [
     // Önceki gün iadeleri gönderildi ama okunamadı (KP-17a): fark iade kadar yanlış olabilir; AsilPOS'un olması gerekeni
     ...(m.iadelerOkunamadi ? [{ title: IADELER_OKUNAMADI_BASLIGI, rows: iadelerOkunamadiRows(z.expectedCash, para) }] : []),
@@ -784,7 +849,7 @@ export function dayEndSections(m: DayEndMail, para: ParaBicimi): { title: string
     },
     ...(m.online !== null ? [{ title: "laffogato.net (kasadan geçmez)", rows: [["Online sipariş", para.money(m.online)]] as [string, string][] }] : []),
     // Gün sonu tam: Banka POS ve yazarkasa cihazlardan (AsilPOS), personelin fotoğrafı ve AsilPOS'la karşılaştırması
-    ...(m.bankPos !== undefined || m.okc !== undefined || m.photo ? [{ title: "Cihazlar ve fotoğraf", rows: deviceRows(m, para) }] : []),
+    ...(devices.length ? [{ title: "Cihazlar ve fotoğraf", rows: devices }] : []),
     // Fotoğraf ↔ AsilPOS satır satır (yalnız yönetici e-postası; sahibin isteği, 24 Kasım 2026: "farklı olunca belirsin")
     ...(m.photo?.check && (m.photo.check.rows.length || m.photo.check.state === "belirsiz") ? [{ title: PHOTO_TITLE, rows: photoRows(m.photo.check) }] : []),
     // Fotoğrafta okunan rakamlar (karşılaştırmadan bağımsız; sahibin isteği, 25 Kasım 2026)
@@ -936,15 +1001,19 @@ ${button(m.link, "Panelde aç")}`,
 /** "Banka POS: 995 ₺ (000278 240 ₺ + 000279 755 ₺)", ya da "boş · <tam neden>"; yazarkasanın kaynağı; fotoğraf */
 function deviceRows(m: DayEndMail, para: ParaBicimi): [string, string][] {
   const rows: [string, string][] = [];
+  // Türkiye'nin cihazı olmayan şubede (P12) yalnız gelen cihaz ve istenen ya da eklenen fotoğraf
+  const turkiye = m.turkiyeCihazi !== false;
   const bank = bankPosAuto(m.bankPos, m.okc?.provider);
-  if (bank.value === null) rows.push(["Banka POS", `boş · ${bank.gap}`]);
-  else {
-    const batches = m.bankPos?.batches?.length ? m.bankPos.batches : null;
-    const parts = batches ? batches.map((b) => `${b.batchNo ?? "batch"} ${para.money(b.total)}`).join(" + ") : m.bankPos?.batchNo ? `batch ${m.bankPos.batchNo}` : null;
-    rows.push(["Banka POS", `${para.money(bank.value)}${parts ? ` (${parts})` : ""}`]);
+  if (turkiye || m.bankPos) {
+    if (bank.value === null) rows.push(["Banka POS", `boş · ${bank.gap}`]);
+    else {
+      const batches = m.bankPos?.batches?.length ? m.bankPos.batches : null;
+      const parts = batches ? batches.map((b) => `${b.batchNo ?? "batch"} ${para.money(b.total)}`).join(" + ") : m.bankPos?.batchNo ? `batch ${m.bankPos.batchNo}` : null;
+      rows.push(["Banka POS", `${para.money(bank.value)}${parts ? ` (${parts})` : ""}`]);
+    }
   }
-  rows.push(["Yazarkasa", m.okc ? `AsilPOS cihaz belgeleri · ${m.okc.docs} belge · ${para.money(m.okc.total)}` : GAP_TEXT.okcMissing.replace(/^Yazarkasa: /, "")]);
-  if (m.photo) rows.push(["Fotoğraf", photoCheckText(m.photo.check, m.photo.need, m.photo.attached)]);
+  if (turkiye || m.okc) rows.push(["Yazarkasa", m.okc ? `AsilPOS cihaz belgeleri · ${m.okc.docs} belge · ${para.money(m.okc.total)}` : GAP_TEXT.okcMissing.replace(/^Yazarkasa: /, "")]);
+  if (m.photo && (turkiye || !m.photo.need.istenmez || m.photo.attached > 0)) rows.push(["Fotoğraf", photoCheckText(m.photo.check, m.photo.need, m.photo.attached)]);
   return rows;
 }
 

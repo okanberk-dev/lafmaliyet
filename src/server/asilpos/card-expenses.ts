@@ -18,6 +18,7 @@ import { posDaySchema, type PosCompanyCardExpense } from "@/lib/asilpos/day";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { switchDayFor } from "@/lib/pos/tills";
 import { longDateTR } from "@/lib/reminders";
+import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
 import type { CashOutTx } from "@/server/cash-outs/write";
 import { schema as s, type DB } from "@/server/db";
 import { loadSwitchDays } from "@/server/pos/tills";
@@ -179,9 +180,12 @@ type Reader = Pick<DB, "select">;
 
 /**
  * Günün olası çift kayıt adayları: şubenin o günkü kayıtları ve işletme geneli (şubesiz) kayıtlar (cardTwinIds bunlardan
- * eşleri bulur)
+ * eşleri bulur). İşletme geneli kayıt ana para birimindedir (Türk lirası): para birimi başka olan şubede (P12; ör. Kenya)
+ * aday değildir, 1.500 KES'lik kart harcaması 1.500 ₺'lik işletme geneli giderin eşi sayılmaz
  */
 async function twinCandidates(db: Reader, date: string, branchId: string) {
+  const [sube] = await db.select({ currency: s.branches.currency }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1);
+  const ortak = !sube || sube.currency === ANA_PARA_BIRIMI;
   return db
     .select({
       id: s.expenseEntries.id,
@@ -194,7 +198,7 @@ async function twinCandidates(db: Reader, date: string, branchId: string) {
       cashOutId: s.expenseEntries.cashOutId,
     })
     .from(s.expenseEntries)
-    .where(and(eq(s.expenseEntries.date, date), or(eq(s.expenseEntries.branchId, branchId), isNull(s.expenseEntries.branchId))));
+    .where(and(eq(s.expenseEntries.date, date), ortak ? or(eq(s.expenseEntries.branchId, branchId), isNull(s.expenseEntries.branchId)) : eq(s.expenseEntries.branchId, branchId)));
 }
 
 /**

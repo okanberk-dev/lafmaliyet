@@ -21,8 +21,11 @@ export const maxDuration = 60;
  * 409 `{ error: "z_conflict", date, zNo }` (hiçbir şey yazılmaz), kasa başka şubeye ayarlıysa 409 `{ error:
  * "wrong_branch", sube, expected }`. Para birimi (KP-8; gövdenin `currency`'si, yoksa TRY): şubenin para birimi günü
  * kabul edilenlerde değilse ya da kod panelce tanınmıyorsa 503 `{ error: "currency_not_ready", currency }` ve
- * `Retry-After: 3600` (kasa 503'ü kendiliğinden yeniden dener, 400 ve 409'u kalıcı ret sayar), kapı açıkken şubeninkiyle
- * uyuşmuyorsa 409 `{ error: "currency_mismatch", currency, expected }`; ikisinde de hiçbir şey yazılmaz. Yazılınca 200 `{ ok: true, date, lines, matched, unmatched, counted, switchDay }`
+ * `Retry-After: 3600` (kasa 503'ü kendiliğinden yeniden dener; 409 `currency_mismatch`'i günde bir ve profil gelince yeniden
+ * gönderir; 400'ü kalıcı ret sayar), kapı açıkken şubeninkiyle
+ * uyuşmuyorsa 409 `{ error: "currency_mismatch", currency, expected }`, kesirsiz para biriminde (KES) küsuratlı tutar 400
+ * `{ error: "invalid", field }` (P12); üçünde de hiçbir şey yazılmaz. Kabul edilenler P12'den beri şube açılabilen para
+ * birimleridir (GUN_KABUL_PARA_BIRIMLERI = SUBE_ACILABILIR_PARA_BIRIMLERI). Yazılınca 200 `{ ok: true, date, lines, matched, unmatched, counted, switchDay }`
  * (`matched`: ürüne ya da hizmete bağlanan satır, `unmatched`: bağlanamayan POS adları, `counted`: gün AsilPOS'a geçiş
  * gününden önce değil). Kabul edilen her gövde sürüm geçmişine yazılır (pos_day_revisions). Denetim ve yazım src/server/asilpos/ingest.ts'te;
  * sonuç Ayarlar'daki AsilPOS kartı için durum satırına yazılır (src/server/asilpos/status.ts; anahtar yokken hiçbir şey).

@@ -222,32 +222,50 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
 
 Gövdenin `currency`'si günün para birimidir; alan yoksa TRY (Türkiye'nin kasası göndermez, yanıtı ve gün özeti
 değişmez). Şubenin para birimi `branches.currency`'dir (ülkeden gelir); ayrı bir para birimi sütunu ya da göç yoktur.
-Denetim `wrong_branch`'tan sonra, yazımdan önce yapılır (`src/server/asilpos/ingest.ts` › `currencyRejection`); iki retin
-ikisinde de hiçbir şey yazılmaz (gün, sürüm geçmişi, satış satırı, stok, Kasadan çıkanlar, denetim kaydı, bildirim):
+Denetim `wrong_branch`'tan sonra, yazımdan önce yapılır (`src/server/asilpos/ingest.ts` › `currencyRejection`); üç retin
+üçünde de hiçbir şey yazılmaz (gün, sürüm geçmişi, satış satırı, stok, Kasadan çıkanlar, denetim kaydı, bildirim):
 
 1. **Kabul kapısı önce.** Şubenin para birimi `GUN_KABUL_PARA_BIRIMLERI`'nde değilse ya da gövdenin para birimi panelin
    tanımadığı bir kodsa (`src/lib/sube-tipi.ts` `PARA_BIRIMLERI`'nde yok; ör. `USD`):
-   `503 {"error":"currency_not_ready","currency":"KES"}` ve `Retry-After: 3600` (`currency`: hazır olmayan birim, tanınmayan
-   kod ya da şubeninki). Kapı kapalıyken şubeyle uyuşmayan gövde de 503 alır. Kapı `src/lib/asilpos/day.ts`'te bir kod
-   sabitidir, ayar değildir; bugün yalnız `["TRY"]`. KES'i, para sızıntısı taramasını CI'a getirip Kenya'nın gününü açan iş
-   ekler (AsilPOS deposu `docs/09-KENYA-PERAKENDE.md` §5.1 P12).
-2. **Uyuşmazlık.** Kapı açıkken gövdenin para birimi (yoksa TRY) şubeninkinden başkaysa
-   `409 {"error":"currency_mismatch","currency":"KES","expected":"TRY"}`. Bugün yalnız TRY kabul edildiği için bu, TRY
-   şubesine KES (ya da tanınan başka bir birim) gönderen kasada görülür.
+   `503 {"error":"currency_not_ready","currency":"USD"}` ve `Retry-After: 3600` (`currency`: hazır olmayan birim, tanınmayan
+   kod ya da şubeninki). Kapı `src/lib/asilpos/day.ts`'te bir kod sabitidir, ayar değildir. P12'den (16 Aralık 2026) beri
+   şube açılabilen para birimlerinin kendisidir (`GUN_KABUL_PARA_BIRIMLERI = SUBE_ACILABILIR_PARA_BIRIMLERI`, bugün TRY ve
+   KES): şube açılabilen her para biriminin günü Türkiye'ninkiyle aynı yoldan kabul edilir. Yeni para birimi şube açılış
+   kapısına girince günü de kabul edilir; para sızıntısı taraması (`tests/para-sizinti-gun-db.test.ts`) o birimin fikstürünü
+   ister (genellik bekçisi).
+2. **Uyuşmazlık.** Gövdenin para birimi (yoksa TRY) şubeninkinden başkaysa
+   `409 {"error":"currency_mismatch","currency":"TRY","expected":"KES"}`. Alansız (TRY sayılan) gövde KES şubesinde de 409
+   alır (P12'den önce kapı önce geldiği için 503'tü); TRY şubesine KES gönderen kasa da 409 alır.
+3. **Kesirsiz para biriminde küsurat.** Şubenin para birimi kesirsizse (KES; `ULKELER[…].kesir` 0) günün para alanları
+   (Z'nin tutarları, ödemeler, satış satırlarının cirosu, kasa hareketleri, yazarkasadan geçmeyen; KDV dökümü hariç,
+   `posDayTutarlari`) tam sayı olmalıdır; değilse `400 {"error":"invalid","field":"lines.6.revenue"}` (ilk alanın yolu;
+   hepsi günlüğe, değer yazılmaz). Otomatik kasa raporu kasa formundan geçmeden yazılır: küsurat sessizce yuvarlanmaz.
+   Türk lirasında bu denetim hiçbir şey reddetmez.
 
-**Neden 503.** Bugünkü kasa 400, 409, 413 ve 422'yi kalıcı ret sayar: günü 365 gün park eder ve patrona alarm gönderir
-(yalnız `wrong_branch` günde bir yeniden denenir). Öteki 2xx olmayan yanıtları (503 dahil) geçici sayar ve üstel beklemeyle
-kendiliğinden yeniden dener (bugün en çok yaklaşık 4 saatte bir); `Retry-After`'ı okumaz. Böylece panel o para birimini
+**Kapı açıldıktan sonra (P12).** Kasanın kuyruğunda 503 ile bekleyen Kenya günleri kendiliğinden gelir (kasa üstel
+beklemeyle en çok yaklaşık 4 saatte bir dener) ve şubenin geçiş gününden itibaren sayılan gün olur: geçiş günü (Ayarlar ›
+AsilPOS kartı, Yönetim konsolu) doğru olmalıdır. Kabul edilen günün kasa raporu, gün sonu e-postası ve satışları şubenin
+para biriminde yazılır (otomatik raporun notu `day.para` ile); şubenin ülkesi TR değilse gelmeyen Banka POS (Pavo) ve
+yazarkasa belgesi eksik sayılmaz, gün sonu fotoğrafı istenmez (gelirse bugünkü kural işler; ayrım Şube ayarları'nın cihaz
+listesiyle aynı, `turkiyeCihaziOf`). Satışlar'da AsilPOS'un ay satırları salt okunurdur; Ayarlar › AsilPOS kartı yabancı
+para birimli kasanın gününde Z tutarını yazmaz ve bağlanmayan adlar listesi yerine "Bu şubenin satırları ürüne bağlanmaz"
+der.
+
+**Neden 503.** Kasa 400, 413 ve 422'yi ve öteki 409'ları kalıcı ret sayar: günü 365 gün park eder ve patrona alarm gönderir
+(`wrong_branch` günde bir yeniden denenir). Para biriminin iki reti günü kaybettirmez (kasa 0.6x, AsilPOS deposu
+server/sync/lafmaliyet.ts): 503 `currency_not_ready` geçicidir, üstel beklemeyle kendiliğinden yeniden denenir ve
+`Retry-After` beklemeye taban olur; 409 `currency_mismatch` park edilmez, alarm çıkmaz, günde bir ve şube profili gelince
+yeniden gönderilir. Küsurat reti (400 `invalid`) ise kalıcıdır: kasa kesirsiz birimde tutarı zaten tam sayıya zorlar. Böylece panel o para birimini
 kabul etmeye hazır olana dek Kenya'nın günü kasanın kuyruğunda bekler, kapı açılınca kendiliğinden gider; hiçbir gün
-kaybolmaz. Kasa 503'ün metnini bugün "panel şu an yanıt vermiyor" diye yazar; `currency_not_ready` ve
-`currency_mismatch`'in kendi metni ve `wrong_branch` gibi bekletilmesi kasanın payıdır (K2). 503'te durum satırına
+kaybolmaz. Kasa iki retin kendi metnini yazar ("bekliyor"; hata sayılmaz). 503'te durum satırına
 hiçbir şey yazılmaz (gövdesiz günlüğe `[asilpos] reddedildi 503 currency_not_ready` düşer); 409 `currency_mismatch`
 öteki 409'lar gibi Ayarlar › AsilPOS kartında görünür.
 
 **Mobil para.** M-Pesa gibi mobil para yeni bir Z alanı açmaz: ödeme satırı `zField: "other"`, `kind: "mobil"` ile gelir,
 `z.other`'ın içindedir. `kind` gün özetine girmez; kabul edilir ve saklanır. Kasa raporunda mobil para ayrı alandır
-(P8a-3, `cash_reports.mobile_money`; Diğer'in içindeki pay, elle girilir): kendiliğinden yazılan raporda boş kalır,
-`kind: "mobil"` ödemelerinden doldurulması P12'de ([KASA-RAPORU.md › Mobil para](KASA-RAPORU.md#mobil-para)).
+(P8a-3, `cash_reports.mobile_money`; Diğer'in içindeki pay). P12'den beri şubede mobil para açıksa (`mobilParaAcik`)
+kendiliğinden yazılan rapor onu `kind: "mobil"` ödemelerinin toplamından doldurur; toplam Diğer'i aşarsa yazılmaz ve not
+nedenini söyler. Elle düzeltilen mobil para sonraki otomatik değerle ezilmez ([KASA-RAPORU.md › Mobil para](KASA-RAPORU.md#mobil-para)).
 
 **Para birimi kilidi.** Şubede para kaydı varken şubenin ülkesi ve para birimi değişmez: "Şubede para kaydı var: ülke ve
 para birimi değişmez" (`src/server/actions/branches.ts` › `paraKaydiVar`). Para kaydı, şubeye bağlı ve tutar taşıyan her

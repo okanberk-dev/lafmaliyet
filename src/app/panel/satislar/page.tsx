@@ -490,7 +490,15 @@ async function YabanciSatislar({ searchParams, para }: { searchParams: PageProps
   // Online kanalın kasa satışı yok; ayı AsilPOS'tan gelen şubeye elle satır yazılmaz (Türkiye görünümüyle aynı kural)
   const kasali = sube?.kind === "fiziksel";
   const yazilir = kasali && monthSource(month, switchDayFor(model.ds.posSwitchDays ?? {}, sube.id)) !== "asilpos";
-  const rows: YabanciSatisSatiri[] = sales.lines.map((l) => ({ id: l.line.id, posName: l.line.posName, qty: l.line.qty, revenue: l.line.revenue, note: l.line.note }));
+  // AsilPOS'un ay toplamı satırları (P12; kimliği eksi) salt okunur: tablo düzenle ve sil çizmez
+  const rows: YabanciSatisSatiri[] = sales.lines.map((l) => ({
+    id: l.line.id,
+    posName: l.line.posName,
+    qty: l.line.qty,
+    revenue: l.line.revenue,
+    note: l.line.note,
+    ...(l.line.asilpos ? { asilposGun: l.line.asilpos.days } : {}),
+  }));
   const listPeriod = sales.lines.length ? model.listPeriod(month) : null;
   const infoValues = {
     openDays: manualOf(formInfo, "openDays"),

@@ -349,7 +349,8 @@ export async function posDayPhotoStatus(
       durum: day.durum,
       istenir,
       var: day.attached,
-      etiket: day.need ? asilposPhotoLabel(day.need) : null,
+      // Fotoğraf istenmeyen şubede (P12, need.istenmez) etiket yok: "Pavo gün sonu fişi" demesin
+      etiket: day.need && !day.need.istenmez ? asilposPhotoLabel(day.need) : null,
       beko: Boolean(day.need?.beko),
       sinir: { gunluk: POS_FOTO_GUNLUK, kalan: Math.max(0, POS_FOTO_GUNLUK - used), bolum: MAX_OKC_PHOTOS },
     },

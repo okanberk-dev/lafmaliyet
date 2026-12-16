@@ -2,8 +2,9 @@
 // docs/ASILPOS.md › Para birimi): gövdenin isteğe bağlı `currency`'si üç büyük harfli kod biçimindeyse şemadan geçer, biçimi
 // bozuksa 400 (`field: "currency"`), yoksa TRY sayılır; gün özetine (dayHash) girmez, Türkiye'nin özeti aynı kalır. Ödeme
 // türünün cinsine `mobil` eklendi (mobil para, `zField: other`); `kind` özete girmez. Kabul kapısı (GUN_KABUL_PARA_BIRIMLERI)
-// bugün yalnız TRY: bu test sabiti bağlar. Retler (503 currency_not_ready, 409 currency_mismatch) ve para birimi kilidi
-// veritabanında: tests/asilpos-gun-para-birimi-db.test.ts ve tests/sube-tipi-db.test.ts.
+// P12'den beri şube açılabilen para birimlerinin kendisi (SUBE_ACILABILIR_PARA_BIRIMLERI): bu test bağı sabitler. Retler
+// (503 currency_not_ready, 409 currency_mismatch, kesirsiz birimde küsurat 400) ve para birimi kilidi veritabanında:
+// tests/asilpos-gun-para-birimi-db.test.ts ve tests/sube-tipi-db.test.ts.
 // Çalıştırma: npx tsx --test tests/asilpos-gun-para-birimi.test.ts
 
 import assert from "node:assert/strict";
@@ -11,10 +12,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { GUN_KABUL_PARA_BIRIMLERI, isParaBirimi, parsePosDay, PAYMENT_KINDS, posDayCurrency } from "../src/lib/asilpos/day";
+import { GUN_KABUL_PARA_BIRIMLERI, isParaBirimi, parsePosDay, PAYMENT_KINDS, posDayCurrency, posDayTutarlari } from "../src/lib/asilpos/day";
 import { dayHash } from "../src/lib/asilpos/gun-sonu";
 import { rejectionText } from "../src/lib/asilpos/status";
-import { ANA_PARA_BIRIMI, PARA_BIRIMLERI, ULKELER } from "../src/lib/sube-tipi";
+import { paraBicimi } from "../src/lib/format";
+import { kesirAsar } from "../src/lib/para";
+import { ANA_PARA_BIRIMI, PARA_BIRIMLERI, SUBE_ACILABILIR_PARA_BIRIMLERI, ULKELER } from "../src/lib/sube-tipi";
 
 const root = join(__dirname, "..");
 /** Ortak altın gövde (AsilPOS deposundaki kopyanın baytı; tests/asilpos-adi.test.ts sabitler): Marina, 26 Ekim 2026 */
@@ -30,10 +33,13 @@ const GOLDEN_PARSED_LENGTH = 6741;
 const parse = (body: unknown) => parsePosDay(typeof body === "string" ? body : JSON.stringify(body), NOW);
 const golden = () => JSON.parse(GOLDEN) as Record<string, unknown> & { payments: Record<string, unknown>[] };
 
-test("kabul kapısı: GUN_KABUL_PARA_BIRIMLERI yalnız TRY (kod sabiti); ana para birimi ve tanınan birimlerle tutarlı", () => {
-  // KES'i bu listeye para sızıntısı taramasını CI'a getiren iş ekler (plan §5.1 P12); o PR bu satırı bilerek değiştirir
-  assert.deepEqual([...GUN_KABUL_PARA_BIRIMLERI], ["TRY"]);
+test("kabul kapısı: GUN_KABUL_PARA_BIRIMLERI şube açılabilen para birimlerinin kendisi (P12); ana para birimi ve tanınan birimlerle tutarlı", () => {
+  // P12: kapı açıldı. Şube açılabilen her birimin günü kabul edilir; ayrı bir liste tutulmaz (biri eklenince öbürü unutulmasın).
+  // Yeni birimin para sızıntısı fikstürü olmadan kapıdan geçmesini tests/para-sizinti-gun-db.test.ts durdurur
+  assert.equal(GUN_KABUL_PARA_BIRIMLERI, SUBE_ACILABILIR_PARA_BIRIMLERI, "aynı dizi");
+  assert.deepEqual([...GUN_KABUL_PARA_BIRIMLERI], ["TRY", "KES"]);
   assert.ok(GUN_KABUL_PARA_BIRIMLERI.includes(ANA_PARA_BIRIMI), "ana para birimi kabul edilir");
+  for (const b of GUN_KABUL_PARA_BIRIMLERI) assert.ok(isParaBirimi(b), `${b} isParaBirimi`);
   for (const b of GUN_KABUL_PARA_BIRIMLERI) assert.ok((PARA_BIRIMLERI as readonly string[]).includes(b), `${b} panelin tanıdığı bir birim`);
   assert.deepEqual([...PARA_BIRIMLERI], ["TRY", "KES"]);
   assert.equal(ULKELER.TR.paraBirimi, ANA_PARA_BIRIMI);
@@ -110,4 +116,33 @@ test("Ayarlar › AsilPOS kartı: para birimi uyuşmazlığının metni (409 cur
   assert.match(rejectionText({ ...e, currency: undefined }, "2026-12-09"), /gün sonunu şubenin para biriminden \(TRY\) farklı bir para birimiyle gönderdi \([^)]+\); hiçbir/);
   assert.match(rejectionText({ ...e, currency: undefined, expected: undefined }, "2026-12-09"), /gün sonunu şubenin para biriminden farklı bir para birimiyle gönderdi \([^)]+\); hiçbir/);
   for (const x of [e, { ...e, currency: undefined, expected: undefined }]) assert.doesNotMatch(rejectionText(x, "2026-12-09"), /KES gönderdi|birimi başka|\bbaşka\b,/);
+});
+
+test("kesirsiz birimde küsurat: şirket kartı harcamaları da denetlenir (Aylık harcamalar'a yazılır; küsuratlı kayıt sonra düzenlenemezdi)", () => {
+  const p = parse(GOLDEN);
+  assert.ok(p.ok);
+  const kart = { ...p.data, companyCardExpenses: [{ id: "kart-1", amount: 3_000.5, description: "Yakıt", at: "2026-10-26T10:00:00.000Z", categoryId: null }, { id: "kart-2", amount: 1_200, description: "Kırtasiye", at: "2026-10-26T11:00:00.000Z", categoryId: null }] };
+  const yollar = posDayTutarlari(kart);
+  assert.deepEqual(yollar.filter(([y]) => y.startsWith("companyCardExpenses.")), [["companyCardExpenses.0.amount", 3_000.5], ["companyCardExpenses.1.amount", 1_200]]);
+  assert.deepEqual(yollar.filter(([y, v]) => y.startsWith("companyCardExpenses.") && kesirAsar(v, paraBicimi("KES"))).map(([y]) => y), ["companyCardExpenses.0.amount"]);
+  assert.deepEqual(yollar.filter(([, v]) => kesirAsar(v, paraBicimi(ANA_PARA_BIRIMI))), [], "Türk lirasında kuruşlu kart harcaması serbest");
+  // Türkiye'nin cihaz alanları denetlenmez (ülkesi TR olmayan şubede gelmez; kasa kesirsiz birimde tam sayıya zorlar)
+  assert.ok(!yollar.some(([y]) => y.startsWith("okc") || y.startsWith("bankPos")));
+});
+
+test("kesirsiz birimde küsurat (P12): posDayTutarlari günün para alanlarını yoluyla verir, KDV dökümü hariç; altın gövdede küsuratlı satırlar bulunur", () => {
+  const p = parse(GOLDEN);
+  assert.ok(p.ok);
+  const yollar = posDayTutarlari(p.data);
+  const ad = yollar.map(([y]) => y);
+  assert.ok(ad.includes("z.zTotal") && ad.includes("z.cash") && ad.includes("payments.0.amount") && ad.includes("lines.0.revenue"), ad.join(","));
+  assert.ok(!ad.some((y) => y.includes("vat")), "KDV dökümü denetlenmez (vergi küsuratlı olabilir)");
+  // Türk lirası iki haneli: altın gövdenin hiçbir tutarı ana birimde aşmaz
+  assert.deepEqual(
+    yollar.filter(([, v]) => kesirAsar(v, paraBicimi(ANA_PARA_BIRIMI))),
+    [],
+  );
+  // Şilin kesirsiz: altın gövdenin küsuratlı satır cirosu (175,5 ve 148,5) yakalanır
+  const kes = yollar.filter(([, v]) => kesirAsar(v, paraBicimi("KES"))).map(([y]) => y);
+  assert.ok(kes.length >= 2 && kes.every((y) => y.startsWith("lines.") && y.endsWith(".revenue")), kes.join(","));
 });
