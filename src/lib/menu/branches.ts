@@ -1,7 +1,8 @@
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, type BranchRow, type BranchScope } from "@/lib/branches";
 import { branchPriceAt, BRANCH_PRICE_MAX_AHEAD_MS, BRANCH_PRICE_PAST_SLACK_MS, type BranchPriceRule, type BranchPriceSet, type SlotPrices } from "@/lib/prices/branch";
 import { SITE_MONEY_MAX_MINOR } from "@/lib/site-menu/schema";
 import { fromMinor, toMinor } from "@/lib/site-menu/slot";
+import { paraBirimiAdi } from "@/lib/yabanci-rapor";
 
 /**
  * "Hangi şubede satılacak" (Ş-E4; tasarım docs/planlar/kasa-menu-panelden.md §2.4, §2.5, §8.1; P3). Saf modül: Yeni ürün,
@@ -17,6 +18,27 @@ import { fromMinor, toMinor } from "@/lib/site-menu/slot";
  *   (P3 kararı; yönetici şubesini seçince yalnız o şubenin listesinde kalır). Liste yalnız satılabilen (açık, fiziksel)
  *   şube seçiliyken süzülür; online kanalda bugünkü gibi hepsi, sitesiz şubede siteye bağlı ürünler de (`inBranchList`).
  */
+
+/**
+ * Menünün fiyatı ana para biriminde (P10c; docs/PARA-BICIMI.md › P10c): ürünün satış fiyatı (taban) ve panelin şube fiyatı
+ * satırları Türk lirasıdır, şubenin kasası ise yalnız kendi para birimindeki fiyatı satar (P9). Para birimi ana para birimi
+ * olmayan şube kalemin menüsüne panelden alınmaz (P5-Ş1 tabanı ona kendi fiyatı diye yazardı), ona şube fiyatı yazılmaz ve
+ * fiyat sabitlenmez; para dönüşümü yok. Şubeden çıkarmak ve anı gelmemiş satırı iptal serbest. Ret metni; ana para
+ * birimindeki şubede null. Yeni ürün penceresi ve ürün kartı böyle şubeyi önermez (üye olduğu şube çıkarılabilsin diye
+ * kartta kalır)
+ */
+export function yabanciMenuSubesiHatasi(b: Pick<BranchRow, "name" | "currency">): string | null {
+  if (anaParaSubesi(b)) return null;
+  return `${b.name} şubesi ${paraBirimiAdi(b.currency)} ile çalışıyor; ürünün fiyatı Türk lirasıyla tutulur. Bu şubenin menüsüne ürün ve fiyat buradan yazılmaz.`;
+}
+
+/**
+ * Ürün kartının şube listeleri ("Satıldığı şubeler", "Menüde"; P10c): ana para birimindeki şubeler; yabancı para birimli
+ * şube yalnız kalem orada menüdeyse listede kalır (çıkarılabilsin). Yabancı şube yokken liste olduğu gibi
+ */
+export function urunKartiSubeleri<T extends Pick<BranchRow, "id" | "currency">>(branches: readonly T[], uyelik: readonly { branchId: string; onMenu: boolean }[]): T[] {
+  return branches.filter((b) => anaParaSubesi(b) || uyelik.some((r) => r.branchId === b.id && r.onMenu));
+}
 
 /** Kalemin şubedeki satırı (ekranların okuduğu kısmı) */
 export interface MembershipRow {

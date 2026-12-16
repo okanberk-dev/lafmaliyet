@@ -15,7 +15,7 @@ import { Notice } from "@/components/ui/notice";
 import { StatBreakdown } from "@/components/ui/stat-breakdown";
 import { kasaIc } from "@/lib/asilpos/kasa-adi";
 import { hasFeature, siteScopeVisible } from "@/lib/branch-features";
-import { ALL_BRANCHES, kapsamKasalari, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, kapsamKasalari, tillBranches } from "@/lib/branches";
 import { canFilterUnassigned, defaultNewProductBranches, inBranchList, isUnassigned, menuBranchIds, productListScope, type ItemMembership } from "@/lib/menu/branches";
 import { soldWithOnline } from "@/lib/calc/insights";
 import { monthLabel, num, pct } from "@/lib/format";
@@ -102,7 +102,9 @@ async function ProductsContent({ searchParams }: { searchParams: PageProps<"/pan
   ]);
   // Bağsız ürünün şubedeki fiyatı (panelin satırı; Ş-E4): şube seçiliyken kâr ve oran onunla, siteye bağlıdaki gibi
   const [scope, branchList, aliases] = await Promise.all([currentBranchScope(), listBranches(), loadProductAliases()]);
-  const selling = tillBranches(branchList);
+  // Yeni ürünün "Hangi şubede satılacak" seçenekleri: kasası olan, ana para birimindeki şubeler (P10c: menünün fiyatı Türk
+  // lirası; yabancı para birimli şube menüye alınmaz, src/lib/menu/branches.ts yabanciMenuSubesiHatasi)
+  const selling = tillBranches(branchList).filter(anaParaSubesi);
   // Kasada açılmış, panelde karşılığı olmayan ürünler (HER-ÜRÜN; kasa K7): düğmenin sayacı, seçimin kasaları. Ötekilerle
   // birlikte başlar, düğmeye gelince beklenir (okunamazsa 0; reddetmez)
   // "Tümü"de ana para birimindeki kasalar (P7: yabancı para birimli şubenin kasa ürünü panele alınmaz)

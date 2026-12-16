@@ -13,8 +13,9 @@ kapısına KES; [SUBE.md › Kenya ve para birimi kapısı](SUBE.md#yeni-şube-k
 Gelir-gider) ve P10b (0.91.0: Sabit giderler, Aylık harcamalar, Zayi & ikram, Kayıp önleme) bitti; Şube karşılaştırma,
 İşçilik / ciro ve Kaçak raporu "para"da kaldı (gerekçe P10b'de). P11 (0.92.0) bitti: yabancı şubenin Genel bakış ve
 Gelir-gider'i KDV hariç ciroyu (ülkenin oranıyla) ve kayıtlı giderlerle kârı gösterir (aşağıda "KDV hariç ciro ve
-kayıtlı giderlerle kâr"); kasanın gününün kabulü hâlâ yalnız Türk lirası (P12). Sıradaki dönüşüm bir ekranı bu
-belgedeki adımlarla "hazır"a alır.
+kayıtlı giderlerle kâr"); kasanın gününün kabulü hâlâ yalnız Türk lirası (P12). P10c (0.92.2) para kapılarını tamamladı:
+menünün fiyatı, sabit gider durdurma ve silme, yatırım silme, harcamanın kasa bağı, toplu atama, para kaydı kilidi
+(aşağıda "Para kapıları"). Sıradaki dönüşüm bir ekranı bu belgedeki adımlarla "hazır"a alır.
 
 ## Araçlar
 
@@ -294,7 +295,7 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
       Onaylar'ın kapısından geçer.
     - Gelir-gider'in elle hücresi (`setPnlCell`) yabancı para birimli şubenin sabit giderine (`fixed:<id>`,
       `stopaj:<id>`) hangi kapsamda olursa olsun `YABANCI_SABIT_HUCRESI` ile reddedilir (P10a'nın açığı).
-    - Sabit gideri durdurma ve silme, yatırımı silme tutar yazmaz: kapı eklenmedi (ana dalda da yoktu).
+    - Sabit gideri durdurma ve silme, yatırımı silme de P10c'den beri `ayniParaKaydi`'den geçer (aşağıda "Para kapıları").
     - Maaşlar'ın eylemleri (`saveStaff`, `endStaff`, `deleteStaffVersion`) `paraYazilir("/panel/personel")` ile kapalı
       kaldı.
   - **İstisnalar (`// para-ağacı:`, 11 satır):** maliyet modeli (`loadModel`) yalnız kalem, harcama ve zayi için okunur
@@ -357,6 +358,49 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     ekranın aynı sayısı) ve `tests/yabanci-kdv-db.test.ts` (sunucu çizimi: ay bilgisiyle ve kasanın gün dökümüyle elle
     hesaplanan sayılar, Tuzla ve "Tümü" bayt bayt aynı); P10a'nın `tests/yabanci-rapor-db.test.ts` beklentileri yeni
     nota göre.
+- **Para kapıları (P10c, 0.92.2).** P9, P10b ve P11'in bıraktığı kapılar; ekran sınıfı değişmedi, göç yok. Kural her yerde
+  şubenin para biriminden (`anaParaSubesi`, `yabanciParada`); ülke ya da para birimi sabiti yok, metin para biriminin adını
+  tablodan söyler (`paraBirimiAdi`). Tuzla, Marina, online ve "Tümü"nün sunucu çıktısı ve eylem sonuçları taban dalla
+  aynı (aşağıda "Türkiye").
+  - **Menünün fiyatı ana para biriminde:** ürünün satış fiyatı (taban) ve panelin şube fiyatı satırları Türk lirasıdır;
+    şubenin kasası yalnız kendi para birimindeki fiyatı satar (P9). `yabanciMenuSubesiHatasi` (`src/lib/menu/branches.ts`)
+    para birimi ana para birimi olmayan şubeyi reddeder: `setSaleItemBranches` böyle şubeyi kalemin menüsüne almaz (ürün
+    kartı, Yeni ürün, yeni ürün önerisinin onayı; P5-Ş1 tabanı o şubeye kendi fiyatı diye yazardı), çıkarmak serbest; şube
+    fiyatı (`setBranchPrice`, `applyBranchPrices`, `setPanelBranchPrice`) ve sabitleme (`pinBranch`) ekranın para
+    kapısından sonra aynı denetimden geçer: ekran sınıfı "hazir"a geçse de durur. Anı gelmemiş satırı iptal ve sabitlemeyi
+    geri alma tutar yazmaz, serbest. Yeni ürün penceresi ve öneri onayı böyle şubeyi önermez; ürün kartının şube listeleri
+    (`urunKartiSubeleri`) onu yalnız kalem orada menüdeyse gösterir (çıkarılabilsin).
+  - **Sabit gider ve yatırım:** `endFixedExpense`, `deleteFixedExpense`, `deleteInvestment` kaydın şubesiyle
+    `ayniParaKaydi`'den geçer: kaydın para birimi seçiminkiyle aynı olmalı (Tuzla ya da "Tümü" seçiliyken Marina'nın ve
+    işletme genelinin kaydı bugünkü gibi; kaydı olmayan kimlik bugünkü gibi). Silmede kapı işlemden önce: arada kalemin para birimi
+    değişmez (yalnız aynı para birimli şubeye taşınır, kalemi olan şubenin para birimi kilitli).
+  - **Harcama:** geri almada kasadan çıkan satır yalnız aynı para birimli şubedeyse bağlanır, değilse kayıt bağsız döner
+    (bağlı kaydın tutarı kasanın düzeltmesiyle yazılır). Harcamanın KDV'sine yabancı şube kapısı yok, bilerek: yabancı
+    şubenin harcaması Vergi'nin KDV zincirine ve muhasebe paketine girmez (`paraBranchWhere`), Kasa raporu'nun "Kasadan
+    çıkan" penceresi KDV'yi şubenin para biriminde (küsuratıyla) alır ve bağlı harcamaya yazar. İlk hâlde eklenen kapı
+    (`YABANCI_FIS_KDV`) bağımsız incelemede kaldırıldı: Kenya kasasının KDV'li harcaması Aylık harcamalar'da silinince
+    "Geri al"ı reddediyordu (`tests/para-kapilari-db.test.ts`).
+  - **Toplu atama:** açılış öncesi kayıtlar (işletme geneli, Türk lirası) yabancı para birimli şubeye atanmaz
+    (`applyBackfill`, `backfillForeignTargetText`); önizleme ve hedef listesi değişmedi.
+  - **Para kaydı kilidi (`paraKaydiVar`):** tutarlı ödeme hatırlatıcısı ve perakende içe aktarmanın ömrü dolmamış taslağı
+    da sayılır (`canliTaslakKosulu`, `src/server/perakende/ice-aktarma.ts`: önizlemesi 24 saatten yeni, `bayatKosulu`'nun
+    tersi). Sayılmayanlar ve gerekçesi kodun yorumunda: tutarsız hatırlatıcı, ömrü dolmuş taslak (uygulanamaz, yeniden
+    önizlenemez, atılacak yolu yok; sayılsaydı önizlenip uygulanmamış dosyası olan kayıtsız şubenin ülkesi hiç
+    düzeltilemezdi), uygulanmış ya da geri alınmış aktarma (ürünleri katalog kilidinde), kasa işaretleri (ürünün Türk lirası fiyatı), sürümlü ayarlar (şubeye bağlı tek sürümlü
+    ayar POS oranı; şube ayarı grupları tutar taşımaz).
+  - **Sabit giderler özeti:** yabancı şubede personel bölümünde kendi kalemi yoksa "Personel giderleri" parçası çizilmez
+    (toplam aynı).
+  - **Türkiye:** P10b'nin betiği P10c için genişletildi (ürünler, ürün kartı, fiyatlar, şubeler; menü, fiyat, toplu atama,
+    kasa bağlı geri alma eylemleri): Kenya şubesi yokken 135 çıktı bayt bayt aynı; Kenya şubesi varken eylem sonuçları ve
+    tablolar aynı, fark yalnız Onaylar'ın yeni ürün listesinden ve ürün kartının şube listelerinden Kenya şubesinin
+    düşmesi. Para altınları ve fikstürler değişmedi.
+  - **Testler:** `tests/para-kapilari.test.ts` (metinler, liste kuralı, kapıların kaynaktaki yeri) ve
+    `tests/para-kapilari-db.test.ts` (eylemler gerçek veritabanında; fiyat eylemleri ekran sınıfı geçici "hazir"ken de;
+    Kenya kasasının KDV'li harcaması silinip geri alınır); kilit `tests/sube-tipi-db.test.ts` (ömrü dolmuş taslak
+    kilitlemez, 23 saatlik taslak kilitler).
+  - **Bilerek kalanlar:** ülke kilidiyle yazım arasındaki pencere (kayıt yazan her yolun şube satırını kilitlemesi
+    gerekir); kurulu kasada iş türü kilidi (para kapısı değil); KP-51'in (b) bilgi kartı; ürün kartında yabancı şube
+    satırının taban fiyatı (P12'nin sızıntı taraması).
 - **Türkçe ek:** para işaretinden sonraki ek `paraEki(para, "den" | "de")` (`src/lib/format.ts`): Türk lirasında bayt bayt
   "₺'den", KES'te "KES'ten". Elle "₺'den" yazmayın.
 - **Ortak kartlar `birim` alır:** iki ekranda kullanılan istemci kartı (içgörü kartı `IcgoruKarti`, çizgi `MoneySparkline`)

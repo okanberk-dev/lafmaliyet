@@ -19,6 +19,7 @@ import {
   siteSellsAt,
   type SlotPrices,
 } from "@/lib/prices/branch";
+import { yabanciMenuSubesiHatasi } from "@/lib/menu/branches";
 import { nothingToUndoText, undoPlan } from "@/lib/prices/history";
 import { fromMinor, toMinor } from "@/lib/site-menu/slot";
 import { requireAdmin } from "@/server/auth/dal";
@@ -123,10 +124,20 @@ const zSiteMenuId = z.string().regex(/^[a-z0-9][a-z0-9-]{1,63}$/, "Kalem bulunam
  * Şube kimliği: açık, fiziksel; `home` verilmezse ana şube (Tuzla) dışı. Tek kalemin "Değiştir"i ve iptali Tuzla'yı da
  * alır (Hemen: taban yazımı; ileri an: sitenin `writes.homeBranchPrice`'ı, src/server/prices/branch-write.ts denetler)
  */
-async function branchOf(id: string, opts: { home?: boolean } = {}): Promise<{ id: string; name: string }> {
+async function branchOf(id: string, opts: { home?: boolean } = {}): Promise<{ id: string; name: string; currency?: string }> {
   const branch = branchPriceTargets(await listBranches(), opts).find((b) => b.id === id);
   if (!branch) throw new UserError("Bu şubeye şube fiyatı yazılmaz; şubeyi seçin");
   return branch;
+}
+
+/**
+ * Eylem düzeyinde para birimi denetimi (P10c): şube fiyatı, toplu şube fiyatı ve sabitleme ana para birimindeki şubeye
+ * yazılır (src/lib/menu/branches.ts yabanciMenuSubesiHatasi). Ekranın para kapısı (paraAcikOlmali) bugün de reddeder; bu
+ * denetim ekran sınıfı değişse de durur
+ */
+function tabanParasiOlmali(branch: { name: string; currency?: string }): void {
+  const yabanci = yabanciMenuSubesiHatasi(branch);
+  if (yabanci) throw new UserError(yabanci);
 }
 
 /** "Hemen" seçildiğinde an sunucunun saatidir (saniyeye yuvarlı): tabletin saati geri ya da ileriyse kayıt düşmesin, gecikmesin */
@@ -224,8 +235,10 @@ export async function setBranchPrice(input: z.input<typeof branchSetSchema>) {
     const me = await requireAdmin();
     const data = branchSetSchema.parse(input);
     const branch = await branchOf(data.branch, { home: true });
-    // Şube fiyatı şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts)
+    // Şube fiyatı şubenin para biriminde gösterilemiyorsa yazılmaz (P3; src/lib/ekran-para.ts); ekran kapısından bağımsız
+    // olarak menünün fiyatı ana para biriminde: yabancı para birimli şubeye şube fiyatı yazılmaz (P10c)
     await paraAcikOlmali("/panel/urunler/fiyatlar", branch.id);
+    tabanParasiOlmali(branch);
     const set = data.base ? ({ base: true } as const) : { ...(data.M !== undefined ? { M: data.M } : {}), ...(data.L !== undefined ? { L: data.L } : {}) };
     const effectiveFrom = data.immediate ? serverNow() : data.effectiveFrom;
     const expectFrom = data.expectFrom ?? {};
@@ -288,6 +301,7 @@ export async function applyBranchPrices(input: z.input<typeof branchBulkSchema>)
     const branch = await branchOf(data.branch);
     await paraAcikOlmali("/panel/urunler/fiyatlar", branch.id);
     const items = data.items.filter((i) => toMinor(i.to) !== toMinor(i.from));
+    tabanParasiOlmali(branch);
     if (!items.length) throw new UserError("Değişecek fiyat yok");
     const effectiveFrom = data.immediate ? serverNow() : data.effectiveFrom;
     const result = await applyBranchPriceBatch(me, { branch: branch.id, effectiveFrom, items });
@@ -329,6 +343,8 @@ export async function pinBranch(input: z.input<typeof pinSchema>) {
     const data = pinSchema.parse(input);
     const branch = await branchOf(data.branch);
     await paraAcikOlmali("/panel/urunler/fiyatlar", branch.id);
+    // Sabitleme tabanı (Türk lirası) şubenin kendi fiyatı yapar: yabancı para birimli şubede yok (P10c)
+    tabanParasiOlmali(branch);
     if (!data.site.length && !data.panel.length) throw new UserError("Sabitlenecek kalem yok: bütün kalemlerin kendi fiyatı var");
     const result = await pinBranchPrices(me, branch.id, { site: data.site, panel: data.panel });
     if (!result.applied.length && !result.failed.length) throw new UserError("Sabitlenecek kalem kalmadı; sayfayı yenileyin");

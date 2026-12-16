@@ -10,7 +10,7 @@ import { COMMISSION_CATEGORY, FIXED_ESTIMATE_DESCRIPTION, GOODS_CATEGORIES, INVO
 import { ASILPOS_CARD_TEXT } from "@/lib/asilpos/card-expenses";
 import { EXPENSE_SHARED, zFormBranch } from "@/lib/branches";
 import { dateTR, monthLabel, type ParaBicimi } from "@/lib/format";
-import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
+import { KESIRSIZ_TUTAR, kesirAsar, kutukParasi } from "@/lib/para";
 import { requireAdmin } from "@/server/auth/dal";
 import { currentExpenseBranch, formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -264,10 +264,12 @@ export async function restoreExpenseEntry(snap: ExpenseEntrySnapshot) {
     const [cat] = await db.select().from(s.expenseCategories).where(eq(s.expenseCategories.id, data.categoryId)).limit(1);
     if (!cat) throw new UserError("Kategori bulunamadı; sayfayı yenileyin");
     // Şube yerine döner (kütükte yoksa işletme geneli); eski anlık görüntüde şube yoksa seçili şube
-    const branchId =
-      snap.branchId === undefined ? await currentExpenseBranch().catch(() => null) : snap.branchId && (await listBranches()).some((b) => b.id === snap.branchId) ? snap.branchId : null;
+    const kutuk = await listBranches();
+    const branchId = snap.branchId === undefined ? await currentExpenseBranch().catch(() => null) : snap.branchId && kutuk.some((b) => b.id === snap.branchId) ? snap.branchId : null;
     // Geri alma da saveExpenseEntry'nin kapısından geçer (P10b): kaydın şubesi (işletme geneli dahil) seçimin para biriminde,
-    // kuruşsuz para biriminde küsurat yok
+    // kuruşsuz para biriminde küsurat yok. KDV kopyadaki değeriyle döner, her şubede: yabancı para birimli şubenin harcaması
+    // Vergi'ye ve muhasebe paketine girmez (paraBranchWhere), Kasa raporu'nun "Kasadan çıkan" penceresi KDV'yi o şubenin para
+    // biriminde yazar; kapı o harcamanın geri alınmasını reddederdi (P10c'nin bağımsız incelemesi)
     const para = await ayniParaKaydi(branchId);
     if (kesirAsar(data.amount, para)) throw new UserError(KESIRSIZ_TUTAR);
     const saved = await db.transaction(async (tx) => {
@@ -276,7 +278,10 @@ export async function restoreExpenseEntry(snap: ExpenseEntrySnapshot) {
       if (link.cashOutId) {
         const [out] = await tx.select().from(s.cashOuts).where(eq(s.cashOuts.id, link.cashOutId)).limit(1);
         const [taken] = await tx.select({ id: s.expenseEntries.id }).from(s.expenseEntries).where(eq(s.expenseEntries.cashOutId, link.cashOutId)).limit(1);
-        if (out && !taken) {
+        // Kasadan çıkan satır yalnız aynı para birimli şubedeyse bağlanır (P10c): bağlı kaydın tutarı ve günü kasanın
+        // düzeltmesiyle yazılır; başka para birimli şubenin satırına bağlanırsa o tutar bu kayda kendi para birimiyle
+        // inerdi. Bağ kurulamazsa kayıt bugünkü gibi bağsız döner; Türk lirası şubeleri arasında bağ bugünkü gibi
+        if (out && !taken && kutukParasi(kutuk, out.branchId).birim === para.birim) {
           cashOutId = out.id;
           photoId = out.photoId;
         }

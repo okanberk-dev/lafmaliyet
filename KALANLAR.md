@@ -238,13 +238,11 @@ olmayan şubede fiyat okumaz ve yazmaz; bağımsız incelemenin bulgusu PR'da ka
 kod gerekmedi. Tuzla, Marina ve "Tümü" bayt bayt aynı. Tek fikstür değişti (`profil-kilidi.json`): "Tuzla/Marina → Kenya"
 denemesi yine reddediliyor, ret metni artık siteye bağlı şube kilidinin metni.
 
-**P10'a kalanlar (P9'un bıraktıkları):** panelin fiyat sunucu eylemleri (Fiyatlar, şube üyeliği, sabitleme) Kenya
-şubesine yalnız ekran kapısıyla kapalı, eylem düzeyinde para birimi denetimi yok. Lira şubesi seçiliyken Ürünler › Yeni
-ürün formu Kenya kafesini de listeler; eklenen kalem o kasaya kendi fiyatı verilene dek gitmez. Para değerli şube
-ayarları (eşikler), hatırlatıcı tutarı, kasa işaretlerinin fiyatı ve perakende içe aktarma taslakları para kaydı kilidine
-girmez. Kurulu kasa kilidi yalnız ülke ve para birimi için (iş türü değişikliği kurulu kasada kilitlenmez). Ülke kilidiyle
-yazım arasındaki pencere daraldı ama kapanmadı: kayıt yazan yollar şube satırını kilitlemiyor. KP-51'in (b) bilgi kartı
-("Fatura ve muhasebe bağlantısı: bağlı değil, isteğe bağlı") yazılmadı.
+**P10'a kalanlar (P9'un bıraktıkları):** fiyat eylemlerinin para birimi denetimi, Yeni ürün listesi, hatırlatıcı tutarı
+ve içe aktarma taslağının kilidi P10c'de kapandı; para değerli şube ayarı ve kasa işaretlerinin fiyatı gereksiz çıktı
+(gerekçe aşağıda "Kenya P10c"). Açık kalanlar: kurulu kasa kilidi yalnız ülke ve para birimi için (iş türü değişikliği
+kurulu kasada kilitlenmez). Ülke kilidiyle yazım arasındaki pencere daraldı ama kapanmadı: kayıt yazan yollar şube
+satırını kilitlemiyor. KP-51'in (b) bilgi kartı ("Fatura ve muhasebe bağlantısı: bağlı değil, isteğe bağlı") yazılmadı.
 
 **Kenya P10a (Genel bakış, Satışlar, Gelir-gider):** dal `p10a-raporlar`, okanberk-dev/lafmaliyet#489, sürüm
 **0.90.0**, göç yok; 15 Ara 16:59'da birleşti. Üç ekran "hazır": Kenya şubesinde menüde, komut paletinde ve alt menüde
@@ -265,10 +263,11 @@ Bağımsız inceleme yüksek güvenli bulgu çıkarmadı; düşük güvenli notl
 bakmıyor: "Tümü" ya da Tuzla seçiliyken elle kurulmuş bir istek Kenya'nın sabit gider satırına (`fixed:<id>`) lira tutar
 yazabilir ve Kenya görünümünde o ayın değerini ezer (arayüz bu isteği üretmez, P10a'dan önce de açıktı; Giderler "hazır"
 olurken kapanmalı). Kenya Gelir-gider'inde ay sütunu gösterilmeyen personel gideriyle de etkin sayılır (şubeye bağlı
-personel varsa değersiz sütun; yalnız görünüş). Kenya Satışlar tablosunda AsilPOS ay toplamı satırlarının salt okunur
+personel varsa değersiz sütun; yalnız görünüş; P10c'de gereksiz çıktı: Kenya şubesine personel yazılamaz, Maaşlar'ın
+eylemleri kapalı, personel kaydı para kilidinde). Kenya Satışlar tablosunda AsilPOS ay toplamı satırlarının salt okunur
 ayrımı yok: bugün böyle satır yazılmaz (gün kabulü KES'e kapalı), P12 gün kabulünü açarken eklenmeli. Genel bakış'ın dışa
-aktarımı Kenya'da kapalı (dosya o para biriminde yok). "P10'a kalanlar"daki fiyat eylemleri, Yeni ürün listesi, para
-değerli ayarlar ve kilit penceresi duruyor (P10a'nın kapsamı dışında). Gelir-gider elle hücresinin açığı P10b'de kapandı.
+aktarımı Kenya'da kapalı (dosya o para biriminde yok). Gelir-gider elle hücresinin açığı P10b'de, "P10'a kalanlar"daki
+fiyat eylemleri ve Yeni ürün listesi P10c'de kapandı; kilit penceresi duruyor.
 
 **Kenya P10b (Sabit giderler, Aylık harcamalar, Zayi & ikram, Kayıp önleme):** dal `p10b-raporlar`,
 okanberk-dev/lafmaliyet#492, sürüm **0.91.0**, göç yok; 15 Ara 19:18'de birleşti. Dört ekran "hazır", tutarlar
@@ -288,14 +287,11 @@ yazılmamış kart harcaması uyarısı ve Zayi'nin AsilPOS ikram araması Kenya
 docs/PARA-BICIMI.md › P10b. Bağımsız inceleme üç bulgu çıkardı (Ödemeler kapısı, "Tümü"de kart harcaması ve ikram), üçü
 aynı PR'da kapandı.
 
-**P11'e ve sonrasına kalanlar (P10b'nin bıraktıkları):** tutar yazmayan sabit gider durdurma ve silme, yatırım silme
-`ayniParaKaydi`'den geçmez (yalnız elle kurulmuş istekle ulaşılır; ana dalda da kapı yoktu). Harcamayı geri almada ve
-fotoğraftan harcamada KDV alanına yabancı şube denetimi ve kuruş kapısı yok (arayüz Kenya'da göndermez). Sabit gideri aylık
-harcamaya çevirme eski elle hücreleri kuruş kapısı olmadan taşır. Kenya kaleminin P10b'den önce yazılmış `fixed:` elle
-hücresi artık silinemez (silme de ret alır; bugün böyle hücre yok). Kenya'da menü başlığı "Giderler & maaşlar" kalıyor,
-Maaşlar kapalıyken (ad değişikliği ayrı karar); Sabit giderler özetinde "Personel giderleri 0 KES" kartı çiziliyor (yalnız
-görünüş). Zayi ve ikram
-maliyeti ile Genel bakış'ın ikram içgörüsü şubenin para biriminde reçete fiyatı ister (P7'nin devamı). Asistanın ve Claude
+**P11'e ve sonrasına kalanlar (P10b'nin bıraktıkları):** sabit gider durdurma ve silme, yatırım silme kapısı ve "Personel
+giderleri 0 KES" kartı P10c'de kapandı; harcamanın KDV alanına yabancı şube ve kuruş kapısı, sabit gideri aylık harcamaya
+çevirmenin elle hücreleri ve Kenya kaleminin eski `fixed:` hücresi gereksiz çıktı (gerekçe "Kenya P10c"). Açık kalanlar:
+Kenya'da menü başlığı "Giderler & maaşlar" kalıyor, Maaşlar kapalıyken (ad değişikliği ayrı karar). Zayi ve ikram maliyeti
+ile Genel bakış'ın ikram içgörüsü şubenin para biriminde reçete fiyatı ister (P7'nin devamı). Asistanın ve Claude
 bağlantısının bu dört ekrana ait araçları değişmedi.
 
 **Kenya P11 (KDV hariç ciro ve kayıtlı giderlerle kâr):** dal `yabanci-kdv`, okanberk-dev/lafmaliyet#494, sürüm **0.92.0**,
@@ -319,6 +315,43 @@ aktarım ve muhasebe paketi yabancı şubenin KDV hariç cirosunu ve kârını s
 için dışa aktarım) bunun üstüne kurulur. Hizmet (karaoke) payı yabancı şubede ülkenin oranıyla bölünür (yabancı şubenin
 satırı hizmet işaretlenemiyor).
 
+**Kenya P10c (para kapıları):** dal `p10c-para-kapilari` (taban 407a46c5: ana dal 0.92.0 + #486), sürüm **0.92.2**, göç
+yok; 16 Ara'da yerelde bitti, push ve PR yok (birleştirme sahipte). İş: ana dala girmemiş ikinci P10b kopyasındaki
+(`p10b-giderler`, 5cc9744b) para kapıları ana dalla karşılaştırıldı; ana dalda açık olanlar ana dalın koduna göre yeniden
+yazıldı, P9 ve P10b'nin bıraktıkları da eklendi. Kural şubenin para biriminden (`anaParaSubesi`, `yabanciParada`), ülke ya da
+para birimi sabiti yok. **Yapılanlar:** (1) Para birimi ana para birimi olmayan şube ürünün menüsüne alınmaz
+(`setSaleItemBranches`: ürün kartı, Yeni ürün, öneri onayı; P5-Ş1 lira tabanını o şubeye kendi fiyatı diye yazar, P9'dan beri
+Kenya kafesinin kasası onu şilin diye satardı); çıkarmak serbest. Şube fiyatı ve sabitleme (`setBranchPrice`,
+`applyBranchPrices`, `pinBranch`, `setPanelBranchPrice`) ekran kapısından sonra aynı denetimden geçer. Ürünler'in ve
+Onaylar'ın Yeni ürün listesi bu şubeyi önermez; ürün kartının şube listeleri onu yalnız menüdeyse gösterir. (2) Sabit gider
+durdurma ve silme, yatırım silme `ayniParaKaydi`'den geçer (kaydın para birimi seçiminkiyle aynı olmalı: Türk lirası
+şubeleri arasında bugünkü gibi). (3) Harcamayı geri almada kasa satırı yalnız aynı para birimli şubedeyse bağlanır. (4)
+Toplu atama açılış öncesi kayıtları yabancı şubeye atamaz. (5) Para kaydı kilidine tutarlı hatırlatıcı ve ömrü dolmamış
+(24 saat) içe aktarma taslağı girdi (`canliTaslakKosulu`; ömrü dolmuş taslak uygulanamaz, atılacak yolu da yok). (6)
+Kenya'nın Sabit giderler özetinde boş "Personel giderleri" parçası çizilmez.
+**Kopyada olup ana dalda zaten olanlar (alınmadı):** Gelir-gider elle hücresinin anahtar şubesi (`YABANCI_SABIT_HUCRESI`;
+kopyanın "boşaltmak serbest"i anlamsız: böyle hücre yazılamaz), sabit gider sürüm silmenin kapısı ve şubenin para
+birimindeki geçmişi, kalem silme engelinin şubenin kendi aylarıyla bakması, zayi isteklerinin kapısı, hatırlatıcı ad
+eşleşmesi, çevirmenin KES yuvarlaması, harcama ekle, düzelt, sil, geri al kapıları. **Gereksiz çıkanlar:** "para değerli şube
+ayarı" kilidi (şubeye bağlı tutarlı ayar yok: şube ayarı grupları alıcı, gün ve bayrak tutar, şubeye bağlı tek sürümlü
+ayar POS oranı; nakit toleransı işletme geneli, P12); kasa işaretleri (ürünün lira fiyatı, TL etiketli); Kenya personelinden
+etkin ay; çevirmenin ve eski `fixed:` hücrenin yabancı yolu (böyle hücre yok); fiyat satırı iptali ve sabitlemeyi geri
+alma (tutar yazmaz); harcamanın KDV alanına yabancı şube kapısı ve KDV'nin kuruş kapısı (yabancı şubenin harcaması Vergi'ye
+ve muhasebe paketine girmez, `paraBranchWhere`; Kasa raporu'nun "Kasadan çıkan" penceresi KDV'yi şubenin para biriminde,
+küsuratıyla alır ve bağlı harcamaya yazar: kapı o harcamanın geri alınmasını reddederdi). **Bilerek kalanlar:** kilit penceresi (kayıt yazan her yol şube satırını kilitlemeli; büyük iş), kurulu
+kasada iş türü kilidi (para kapısı değil), KP-51'in (b) bilgi kartı, menü başlığı, ürün kartında yabancı şube satırının
+taban fiyatı (P12 sızıntı taraması), toplu atamanın hedef listesi yabancı şubeyi hâlâ gösterir (uygulama reddeder; önizleme
+"Tümü" çıktısı aynı kalsın diye değişmedi). Tuzla, Marina, online ve "Tümü": P10b'nin aynılık betiği ürünler, ürün kartı,
+fiyatlar, şubeler sayfaları ve menü, fiyat, toplu atama, kasa bağlı geri alma eylemleriyle genişletildi (134 çizim, 52 eylem,
+üç durum): Kenya yokken 135 dosya bayt bayt aynı; Kenya şubesi varken eylem sonuçları ve tablolar aynı, fark yalnız
+Onaylar'ın yeni ürün listesinden ve yeni ürünün kartındaki şube listelerinden Kenya şubesinin düşmesi (7 dosya, yalnız
+çıkan satır). Para altınları ve fikstürler değişmedi. Bağımsız inceleme üç bulgu çıkardı, üçü kapandı: ilk hâlde
+eklenen KDV kapısı Kenya kasasının KDV'li harcamasının Aylık harcamalar'da geri alınmasını reddediyordu (kapı kaldırıldı,
+yukarıda); kilit ömrü dolmuş taslağı da sayıyordu (önizlenip uygulanmamış dosyası olan kayıtsız mağazanın ülkesi hiç
+düzeltilemezdi); sürüm notu sabit gider kapısını "yalnız kaydın şubesi seçiliyken" diye yanlış anlatıyordu. Testler
+`tests/para-kapilari.test.ts` (7) ve `tests/para-kapilari-db.test.ts` (6); kilit `tests/sube-tipi-db.test.ts`'de
+genişledi (ömrü dolmuş taslak kilitlemez, 23 saatlik taslak kilitler). Ayrıntı docs/PARA-BICIMI.md › P10c.
+
 **Kasa (15 Ara):** mağaza kasası okanberk-dev/lafpos#354 birleşti (0.58.0, profil seviyesi 11); eski taslaklar #324 … #332
 kapatıldı (dalları duruyor); kasanın kalanlar notu okanberk-dev/lafpos#358 (yalnız belge) sahibin izniyle 15 Ara 10:13'te birleşti. Kenya kasasında ürün adının
 Türkçe kuralla büyük harfe çevrilmesi ("Pillow" → "PİLLOW") okanberk-dev/lafpos#359 ile düzeltildi (0.58.1; büyük harf şube
@@ -334,8 +367,8 @@ düşüyordu (süre tam 15 sn sınırında, saatin bir milisaniyelik tıkı ilk 
 ilk hesabı her zaman dener, testi saati ilerleterek sabitler (canlıda davranış aynı, sürüm yok).
 
 **Sıradaki:** Kenya programında P12 (para sızıntısı taraması CI'da: Kenya kapsamında "₺" ve " TL" yok; "Tümü", Tuzla ve
-Marina'da Kenya'nın tutarı yok; zil ve asistan yanıtları dahil; sonra gün kabul kapısına KES; §0a "P10'a kalanlar", "P11'e ve
-sonrasına kalanlar" ve "P12'ye ve sonrasına kalanlar"); KP-20b (kasanın gün yükünde perakende satırının `perakendeId`'si gerekir; kasa oturumu); kasada KP-22'nin
+Marina'da Kenya'nın tutarı yok; zil ve asistan yanıtları dahil; sonra gün kabul kapısına KES; §0a "P12'ye ve sonrasına
+kalanlar" ve "Kenya P10c"nin bilerek kalanları); KP-20b (kasanın gün yükünde perakende satırının `perakendeId`'si gerekir; kasa oturumu); kasada KP-22'nin
 kasa payı; Türkiye mağazasının ÖKC'sinde KDV departmanları (kasa tarafı); kamerayla okutmanın cihazda elle denemesi
 (sahip); Ocak'ta Vergi'nin 2027 kural dosyası.
 
@@ -1029,7 +1062,8 @@ giderlerle kâr (§0a "Kenya P11"). Sıradaki P12.
 3. ~~**P9:** açılış kapısına KES~~ yapıldı (15 Ara, #487 0.89.0; §0a "Kenya P9"). P10'a bıraktıkları orada.
 4. ~~**P10a:** Genel bakış, Satışlar, Gelir-gider~~ yapıldı (15 Ara, #489 0.90.0; §0a "Kenya P10a"). ~~**P10b:** Giderler,
    Harcamalar, Zayi, Raporlar~~ yapıldı (15 Ara, #492 0.91.0; §0a "Kenya P10b"). ~~**P11:** yabancı şubede KDV
-   hariç ciro ve kâr~~ yapıldı (15 Ara, #494 0.92.0; §0a "Kenya P11"). **P12:** para sızıntısı taraması CI'da, sonra kabul
+   hariç ciro ve kâr~~ yapıldı (15 Ara, #494 0.92.0; §0a "Kenya P11"). ~~**P10c:** para kapıları~~ yapıldı (16 Ara,
+   yerelde, 0.92.2; §0a "Kenya P10c"). **P12:** para sızıntısı taraması CI'da, sonra kabul
    kapısına KES.
 5. **KP-51** (yurt dışı şubede fatura ve muhasebe bağlantısı isteğe bağlı) P9'da denetlendi, kod gerekmedi (§0a "Kenya
    P9"). **KP-47** (barkod okuyucu bileşeni) araya alınabilir. **Perakende kataloğu** KP-20'den başlar (KP-20b, KP-21, KP-23); **mağaza stoğu** (Dalga 2b:

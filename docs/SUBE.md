@@ -172,7 +172,7 @@ Kenya kafesinin kasa menüsü bugün boş gelir. Mağazanın (perakende) kasa me
 Var olan şubenin ülkesi (para birimi ondan gelir) yalnız Yönetim konsolunda, asıl yönetici değiştirir ve şu durumlarda
 değişmez (`src/server/actions/branches.ts` `profilDegisimi`, ilk tutan ret döner, hiçbir şey yazılmaz): şube siteye bağlıysa (Tuzla ve Marina: "Siteye bağlı şubenin ülkesi ve iş türü
 değişmez"); kasa kullanımdaysa (geçiş günü ya da kasadan gelmiş gün); şubede para kaydı varsa (kasa raporu, gider, kira,
-maaş, fatura, tutarlı mal girişi…; KP-8); perakende kataloğunda ürün ya da şubenin stok belgesi varsa; kasası kuruluysa
+maaş, fatura, tutarlı mal girişi, tutarlı ödeme hatırlatıcısı, 24 saatlik süresi dolmamış içe aktarma taslağı…; KP-8, P10c); perakende kataloğunda ürün ya da şubenin stok belgesi varsa; kasası kuruluysa
 (kasadan henüz gün gelmemiş olsa da; P9): "Şubede kurulu kasa var: ülke ve para birimi değişmez (önce kasayı serbest
 bırakın)". Kasa profili kurulumda uygular ve gerçek kullanımdan sonra ülke değişikliğini kendisi de reddeder; panelde
 ülke değişip kasada değişmeseydi günler para birimi uyuşmazlığıyla beklerdi. Kaydı ve kasası olmayan şubenin ülkesi
@@ -561,7 +561,8 @@ Eski şubesiz kayıtlar için **Ayarlar › Açılış öncesi kayıtlar** (yaln
   araçta yok (Faturalar › Şube ata kendi aracıdır).
 - **Önizleme** kayıt kayıt, her satırda işaret kutusu; açılıştan önce olduğu kesin kayıtlar **seçili gelir**, ortak kalacakları işaretten çıkarırsınız. Belirsiz kayıtlar (açılış ayında başlayan sabit gider; yalnız ayı açılış ayı olan, tarihsiz ya da tarihi okunamayan yatırım) listelenir ama **işaretsiz gelir**, nedeni yanında yazar (açılıştan sonra girilmiş olabilirler; işaretlerseniz atanır).
   Kapalı döneme düşen harcama (Aylık harcamalar'ın kuralı) işaret kutusuz, nedeniyle listelenir ve atlanır.
-- **Uygula** tek işlemde seçilenleri hedef şubeye yazar; sunucu adayları yeniden okur (bu arada şubesi dolan ya da aday olmaktan
+- **Uygula** tek işlemde seçilenleri hedef şubeye yazar; hedef ana para birimli (Türk lirası) şube olmalı: işletme geneli
+  kayıtlar liradır, para birimi başka şubeye atanmaz (P10c; ret metni şubenin para birimini adıyla söyler). Sunucu adayları yeniden okur (bu arada şubesi dolan ya da aday olmaktan
   çıkan kayıt atlanır ve nedeniyle döner). Her kayıt İşlem geçmişi'ne ("Kaydın şubesi değişti · Sabit giderler · Elektrik:
   İşletme geneli → Tuzla · toplu atama 3f9a1c2e") hedef şubenin kaydı olarak düşer.
 - **Geri al** toplu kimlikle (`sube.toplu-atama:<kimlik>`, `integration_state`; ekranda "Son toplu atamalar" ve atamadan hemen
